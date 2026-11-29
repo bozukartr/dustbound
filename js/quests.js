@@ -658,11 +658,23 @@ const Story = {
     for (const m of src.matchAll(/<b>([\s\S]*?)<\/b>/g)) { const t = qNorm(m[1]); if (t.length >= 2 && !terms.includes(t)) terms.push(t); }
     return (st._qt[k] = terms);
   },
+  /* Görev rehberinin (parlayan seçenek, istem, menü başlığı, hızlı kullanım) hedef aldığı adım: adım sürüyorsa o.
+     Konuşma sürerken ya da adım arasında görev panosundaki sıradaki adım (qPreview): hedef değişince gösterge
+     konuşmanın bitmesini beklemeden parlar; bu sırada yapılan eylem o adımda sayılır (qEvent → _qPend). Konuşma
+     eylemi beklemeye alınmadığı için "konuş" adımı beklemede parlamaz */
+  qGoalStep() {
+    const S = this.story;
+    if (!S || !S.on || S.done) return null;
+    const st = this.qStep();
+    if (st && !S.wait) return st;
+    const pv = this.qPreview();
+    return pv && pv.st.ev !== 'talk' ? pv.st : null;
+  },
   /* bu seçenek (menü öğesi ya da etkileşim eylemi: label/n, qe, qn) görevin şu anki adımını ilerletir mi */
   qGoal(o) {
     const S = this.story;
-    if (!o || !S || !S.on || S.done || S.wait || this.cine) return false;
-    const st = this.qStep();
+    if (!o || !S || !S.on || S.done || this.cine) return false;
+    const st = this.qGoalStep();
     if (!st) return false;
     // olayı bilinen seçenek yalnızca olayıyla karar verir (ör. "4 Saat Uyu" adı "Uyu"yu içerse de "sabaha kadar" değildir)
     if (o.qe) { if (o.qe[0] !== st.ev) return false; try { return !st.ok || !!st.ok.call(this, o.qe[1], S); } catch (e) { return false; } }
@@ -674,14 +686,14 @@ const Story = {
      şeyler sayılır (ör. konuşulacak kişi; kasabadaki her "Konuş" değil) */
   qPromptGoal(it) {
     const S = this.story;
-    if (!it || !it.actions || !S || !S.on || S.done || S.wait) return -1;
+    if (!it || !it.actions || !S || !S.on || S.done) return -1;
     const m = this.questMark();
     if (m && it.x !== undefined && dist(m.x, m.y, it.x, it.y) > 200) return -1;
     return it.actions.findIndex(a => this.qGoal(a));
   },
   /* görevi ilerleten seçeneği olan menünün başındaki hatırlatma */
   questBanner() {
-    const S = this.story, st = this.qStep();
+    const S = this.story, st = this.qGoalStep();
     let t = '';
     try { t = st ? st.t.call(this, S) : ''; } catch (e) {}
     return Tr`<b>Görev:</b> ${t} — parlayan seçeneği seç`;
@@ -706,7 +718,7 @@ const Story = {
   /* görev "bir şeyler ye" diyorsa hızlı kullanımda yenecek şey: pişmiş ve doyurucu olan önce, çiğ et asla
      (yoksa susuzken matara içilir, tokken hiçbir şey seçilmez, adım hiç bitmezdi) */
   questFood() {
-    const S = this.story, st = S && S.on && !S.done && !S.wait && this.qStep();
+    const S = this.story, st = this.qGoalStep();   // konuşma sürerken de: panodaki "bir şeyler ye"
     if (!st || st.ev !== 'eat') return null;
     const P = this.player, ok = (id) => { try { return !st.ok || st.ok.call(this, id, S); } catch (e) { return false; } };
     const ids = Object.keys(P.inv).filter(id => P.count(id) > 0 && ITEMS[id] && ITEMS[id].c === 'food' && !ITEMS[id].raw && !(ITEMS[id].e || {}).drunk && ok(id));

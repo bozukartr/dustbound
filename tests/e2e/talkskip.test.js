@@ -84,5 +84,39 @@ module.exports = {
       await p.waitForFunction(() => G.story.ch === 2 && G.story.st === 0 && !G.story.wait, null, { timeout: 15000 });
       t.ok(true, 'Boşluk ile geçildi, ilk adım başladı');
     });
+
+    await t.step('hedef değişince parlayan seçenek konuşmayı beklemez: mağazada Alışveriş ve yiyecekler parlar; alınan yiyecek sayılır', async () => {
+      // 2. bölüm (Karnını Doyur): açılış konuşması sürerken görev panosunda "Mağazadan yiyecek satın al" yazar
+      await p.evaluate(() => { UI.closeAll(); G.story.wait = false; G.qChapter(1); });
+      await p.waitForFunction(() => G.story.ch === 1 && G.storyTalking(), null, { timeout: 8000 });
+      const r = await p.evaluate(() => {
+        const S = G.story, buy = G.qCh().steps[0], P = G.player, b = G.sBld('general'), m = G.questMark();
+        const prompt = m ? G.qPromptGoal({ x: m.x, y: m.y, actions: [{ n: Tr('Konuş') }, { n: Tr('Alışveriş') }] }) : -2;
+        TH.inside(b); P.money = Math.max(P.money, 5);
+        UI.openBuilding(b);
+        const bq = [...UI.top().el.querySelectorAll('.p-item.q-goal .pi-l')].map(n => n.textContent);
+        TH.clickItem(/Alışveriş/);
+        const M = UI.top(), food = [...M.el.querySelectorAll('.p-item.q-goal')];
+        const banner = (M.el.querySelector('.p-quest') || {}).textContent || '';
+        const n0 = Object.keys(P.inv).filter(id => ITEMS[id] && ITEMS[id].c === 'food').reduce((s, id) => s + P.count(id), 0);
+        if (food[0]) food[0].click();   // konuşma bitmeden bir yiyecek al
+        const n1 = Object.keys(P.inv).filter(id => ITEMS[id] && ITEMS[id].c === 'food').reduce((s, id) => s + P.count(id), 0);
+        return { st: S.st, talking: G.storyTalking(), goal: G.qGoalStep() === buy, prompt, bq, food: food.map(n => n.querySelector('.pi-l').textContent), banner, want: buy.t.call(G, S), bought: n1 - n0 };
+      });
+      t.ok(r.st === -1 && r.talking && r.goal, 'açılış konuşması sürüyor; rehberin hedefi bölümün ilk adımı', r);
+      t.eq(r.prompt, 1, 'etkileşim isteminde Alışveriş parlıyor');
+      t.ok(r.bq.some(x => /Alışveriş/.test(x)), 'mağaza menüsünde Alışveriş parlıyor', r.bq);
+      t.ok(r.food.length > 0, 'alışverişte yiyecekler parlıyor', r.food);
+      t.ok(r.banner.includes(r.want), 'menünün başındaki hatırlatma sıradaki hedefi yazar', r.banner);
+      t.eq(r.bought, 1, 'konuşma sürerken yiyecek alındı');
+      // konuşma geçilince adım başlar ve konuşma sırasında yapılan alışveriş sayılır: sıradaki adım "Bir şeyler ye"
+      await p.evaluate(() => UI.closeAll());
+      await p.keyboard.down('Space');
+      await p.waitForFunction(() => !G.storyTalking(), null, { timeout: 8000 }).catch(() => {});
+      await p.keyboard.up('Space');
+      await p.waitForFunction(() => G.story.ch === 1 && G.story.st === 1 && !G.story.wait, null, { timeout: 15000 }).catch(() => {});
+      const s = await S();
+      t.ok(s.ch === 1 && s.st === 1, 'alışveriş sayıldı, sıradaki adım başladı', s);
+    });
   },
 };
