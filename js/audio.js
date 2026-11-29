@@ -324,6 +324,9 @@ const Audio_ = {
     this.loops.water = mk('bandpass', 700, 0.6);
     this.loops.gallop = mk('lowpass', 300);
   },
+  /* oyunda kamp ateşinin çıtırtısı (ateşin dibinde; uzaklaştıkça azalır): örnekli döngü bu düzeyde, LOOPGAIN.fire ile.
+     Sinematik sahnelerin ateşi kendi düzeyiyle çalar (CINE_LOOPS) */
+  FIRE_AMB: 0.05,
   /* ortam döngüsü seviyesi: örnekli döngü hazırsa o çalar, prosedürel olan susar */
   LOOPGAIN: { wind: 0.95, rain: 1.6, fire: 3.9, water: 2.0, crickets: 1.28, crowd: 0.5, storm: 1.2 },
   /* döngüye özel süzgeç: kasaba uğultusu uzaktan, duvar ardından gelir gibi boğuk (sözler seçilmez) */
@@ -337,7 +340,7 @@ const Audio_ = {
     if (!this.ctx || this.cineL) return;   // sinematik sürerken ortamı sahne belirler
     this.setLoop('rain', env.rain * (this.sloops.rain ? 0.35 : 0.075));
     this.setLoop('wind', env.wind * 0.3);
-    this.setLoop('fire', env.fire * (this.sloops.fire ? 0.12 : 0.06));
+    this.setLoop('fire', env.fire * (this.sloops.fire ? this.FIRE_AMB : this.FIRE_AMB * 0.5));
     this.setLoop('water', env.water * 0.12);
     this.loops.wind.f.frequency.setTargetAtTime(300 + Math.sin(this.ctx.currentTime * 0.3) * 150, this.ctx.currentTime, 1);
     this.setLoop('storm', env.storm ? 0.25 : Math.max(0, env.wind - 0.5) * 0.3);
