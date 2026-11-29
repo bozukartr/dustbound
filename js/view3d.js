@@ -1127,7 +1127,7 @@
     const near = (e) => Math.abs(e.x - mx) < VR && Math.abs(e.y - my) < VR && (e.x - mx) ** 2 + (e.y - my) ** 2 < VR * VR;
     for (const e of g.ents) if (near(e) && !(e.rider === P) && !g.floorHid(e) && !Juice.lowerHid(e)) vis.push(e);
     if (P.riding) vis.push(P.riding);
-    vis.push(P);
+    if (!(P.passenger && P.passenger.ride)) vis.push(P);   // trendeki yolcu vagonun içinde (js/trainride.js)
     for (const gh of Juice.ghosts || []) if (near(gh)) vis.push(gh);
     capture(g, vis, x0, y0);
     S.nearFn = (x, y, pad) => inV(x, y, mx, my, VR + pad);

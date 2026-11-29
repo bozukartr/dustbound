@@ -466,6 +466,7 @@
     return c;
   }
   const R0 = (k) => (k % 3) - 1;
+  Object.assign(K, { locoParts, carMesh });   // trenle yolculuk sinematiği de kullanır (js/storycine.js trip_train)
   Cinema.addScene('rail', (R, look, o) => {
     o = o || {};
     const L = LIGHT([-0.88, 0.22, -0.4], 0.52, 0.85, '#a0a8c8', '#ffc898');

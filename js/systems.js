@@ -1724,7 +1724,7 @@ const GameSystems = {
     }
     // rastgele olaylar
     this.eventT -= 1;
-    if (this.eventT <= 0 && !inTown) { this.eventT = rndi(80, 170); this.spawnEvent(); }
+    if (this.eventT <= 0 && !inTown && !this.player.passenger) { this.eventT = rndi(80, 170); this.spawnEvent(); }   // yolcuyken (tren, fayton) olay çıkmaz
     // tümünü temizle
     this.ents = this.ents.filter(e => !e.remove);
     if (this.horse && this.horse.remove) this.horse = null;
@@ -2140,6 +2140,7 @@ const GameSystems = {
     const P = this.player, W = this.world;
     if (scan && (P.passenger || P.carry || P.riding)) return null;
     // faytonda yolcuyken: yalnızca inmek
+    if (P.passenger && this.trainRide) return this.trainRideInteraction();   // trende: E basılı tutulunca yol atlanır (js/trainride.js)
     if (P.passenger) return this.ride ? { x: P.x, y: P.y, riding: true, label: Tr`Özel Faytonun · ${this.ride.d.n}`, actions: [{ n: Tr('Faytondan İn'), fn: () => this.rideEnd(false) }] } : null;
     const cands = [], R = scan || 0;
     let ck = null;   // adayın anahtarı (tarama kipinde belirteç aynı şeye bağlı kalır)

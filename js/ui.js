@@ -759,6 +759,12 @@ const UI = {
       lines.push(`<div class="prompt ${hp > 0 ? 'holding' : ''}" style="--p:${hp.toFixed(2)}">${I.glyph('confirm')}<span>${Tr`Yolu Atla <em>(basılı tut)</em>`}</span></div>`);
       lines.push(`<div class="prompt dim"><span>${left >= 60 ? Tr`Kalan yol: ~${Math.round(left / 6) / 10} sa` : Tr`Kalan yol: ~${Math.max(1, Math.round(left))} dk`}</span></div>`);
     }
+    // trende: kalan yol (js/trainride.js)
+    const TRd = G.trainRide;
+    if (P.passenger && TRd) {
+      const left = (Math.max(0, TRd.line.len - TRd.tr.s) / TRAIN_RIDE.SPD + Math.max(0, TRd.tr.wait)) * MIN_PER_SEC;
+      lines.push(`<div class="prompt dim"><span>${left >= 60 ? Tr`Kalan yol: ~${Math.round(left / 6) / 10} sa` : Tr`Kalan yol: ~${Math.max(1, Math.round(left))} dk`}</span></div>`);
+    }
     const key = lines.join('');
     if (this._pk !== key) { this._pk = key; this.el.prompts.innerHTML = key; }
     if (this._pn !== lines.length) { this._pn = lines.length; this.dangerFit(); }   // istem bloğu büyüdü ya da küçüldü: tehlike kartı sığıyor mu
@@ -2935,25 +2941,17 @@ const UI = {
     this.menu({
       title: Tr('Tren Bileti'), sub: Tr`${here.n} İstasyonu`, cls: 'small', wallet: true,
       build: () => stations.map(t => {
-        const d = dist(here.cx, here.cy, t.cx, t.cy);
         const pr = G.trainPrice(here, t);
-        const hrs = Math.max(1, Math.round(d / 4400));
-        return { icon: '🚂', label: t.n, right: Tr`${fmtMoney(pr)} • ${hrs} sa`, fn: () => {
+        // yolculuğun süresi (oyun saati): rayın boyu trenin hızıyla (js/trainride.js)
+        const m = G.trainMins(here, t), tm = m >= 60 ? Tr`~${Math.round(m / 6) / 10} sa` : Tr`~${Math.max(5, Math.round(m / 5) * 5)} dk`;
+        return { icon: '🚂', label: t.n, right: `${fmtMoney(pr)} • ${tm}`, fn: () => {
           if (G.law.level > 0) { this.feed(Tr('Aranırken trene binemezsin!'), 'warn'); return; }
           if (!G.spend(pr)) return;
           this.closeAll();
-          this.fade(() => {
-            G.advanceClock(hrs * 60);
-            G.survivalUpdate(hrs * 60, false, true);
-            const st = t.station;
-            if (P.riding) P.dismount();
-            P.x = st.door.x; P.y = st.door.y + 12;
-            if (G.horse && !G.horse.dead) { G.horseBeside(G.horse, P.x, P.y); G.horse.state = 'idle'; }
-            G.cam.x = P.x; G.cam.y = P.y;
-            G.stat('trainRides', 1);
-            G.prefetch(true);
-            G.qEvent('train', t);
-          }, Tr`${t.n} yolunda...`);
+          // istasyonda bekleyen yolcu trenine biniş: tren rayda gerçekten yol alır; E basılı tutulunca kısa sinematikle
+          // varılır. Raylar bağlı değilse doğrudan sinematik
+          if (G.railRoute(here, t)) this.fade(() => G.trainStart(here, t), Tr`${t.n} trenine biniliyor...`);
+          else G.trainStart(here, t);
         } };
       }),
     });
