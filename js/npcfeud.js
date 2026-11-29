@@ -307,7 +307,7 @@ const FeudSystems = {
       if (v.dead) return;
       v.say(line, 3);
       const m = Math.min(v.money || 0, rnd(0.5, 2)) || rnd(0.25, 1);
-      this.earn(Math.round(m * 4) / 4, Tr('Teşekkür'));
+      this.earn(Math.max(0.25, Math.round(m * 4) / 4), Tr('Teşekkür'));
       this.addHonor(5); this.stat('helped', 1);
     }, 700);
   },
@@ -347,8 +347,10 @@ const FeudSystems = {
       this.addEnt(a);
       a.prey = prey; a.state = 'hunt'; a.t = 30;
     }
+    const hunter = this.ents.find(o => o.prey === prey);
+    if (!hunter) return;   // yırtıcıya yer bulunamadı: av kendi hâlinde kalır
     if (pred === 'wolf' || pred === 'cougar') Audio_.growl(pred, x, y);
-    this.feudThreat(prey, this.ents.find(o => o.prey === prey) || prey);
+    this.feudThreat(prey, hunter);
   },
   /* kanun adamları bir haydudu kovalıyor: haydut karşılık vererek kaçar */
   feudChaseEvent(ev, x, y) {
