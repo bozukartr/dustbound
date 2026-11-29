@@ -155,7 +155,7 @@ const HaulSystems = {
   /* Yakında temizlenmemiş haydut kampı varsa baskın olasılığı artar */
   haulDanger(x, y) {
     let k = 1;
-    for (const p of this.world.pois) if (p.kind === 'camp' && !this.campCleared[p.id] && dist2(p.x, p.y, x, y) < 1600 * 1600) k += 1;
+    for (const p of this.world.pois) if (p.kind === 'camp' && !p.gone && !this.campCleared[p.id] && dist2(p.x, p.y, x, y) < 1600 * 1600) k += 1;
     return k;
   },
   /* Günlük maaşlar: önce banka, sonra cüzdan. İki gün ödenmezse nakliyeci bırakır. */

@@ -33,7 +33,8 @@ module.exports = {
           tab: document.querySelector('.st-tabs .tab.on').textContent,
           keys: [...el.querySelectorAll('.st-row')].map(n => n.dataset.k),
           hdr: [...el.querySelectorAll('.st-hdr')].map(n => n.textContent),
-          tags: [...el.querySelectorAll('.st-row .st-tag')].map(n => n.closest('.st-row').dataset.k),
+          tags: [...new Set([...el.querySelectorAll('.st-row .st-tag')].map(n => n.closest('.st-row').dataset.k))],
+          tagTxt: [...el.querySelectorAll('.st-row[data-k="hyRes"] .st-tag')].map(n => n.textContent),
           preset: el.querySelector('.st-row[data-k="gfxPreset"] .st-seg span.on').textContent,
           shown: getComputedStyle(el.querySelector('.st-hdr')).display !== 'none',
           disp: [...document.querySelectorAll('.panel.settings')].length,
@@ -48,7 +49,8 @@ module.exports = {
       t.eq(r.keys, ['gfxPreset', 'gfx', 'hyRes', 'fpsCap', 'gpu', 'shadows', 'ao', 'lightN', 'lightOcc', 'bloom', 'clouds', 'weather', 'parts', 'tracks', 'smoke', 'sway', 'ambient', 'grade', 'vignette', 'tone', 'bright'], 'satırlar');
       t.eq(r.hdr.length, 4, 'dört bölüm başlığı', r.hdr);
       t.ok(r.shown, 'başlıklar görünür');
-      t.eq(r.tags, ['hyRes', 'ao', 'lightOcc'], 'yalnızca Melez\'de etkili ayarların etiketi');
+      t.eq(r.tags, ['hyRes', 'ao', 'lightOcc'], 'yalnızca Melez\'de (Çözünürlük: Melez ve 3B\'de) etkili ayarların etiketi');
+      t.eq(r.tagTxt, ['Melez', '3B'], 'Çözünürlük Melez ve 3B çizimde etkili');
       t.eq(r.preset, 'Yüksek', 'hazır ayar Yüksek');
       t.ok(!r.disp2.includes('gfx') && !r.disp2.includes('fxq') && r.disp2.includes('zoom'), 'Görüntü sekmesinde grafik satırları kalmadı', r.disp2);
     });
@@ -97,7 +99,7 @@ module.exports = {
         return { mel, kla };
       });
       t.eq(r.mel.dim, [], 'Melez\'de soluk satır yok');
-      t.ok(/yalnızca Melez/i.test(r.mel.side), 'Melez\'de de not var', r.mel.side);
+      t.ok(/Melez ve 3B çizimde etkili/i.test(r.mel.side), 'Melez\'de de not var (Çözünürlük: Melez ve 3B)', r.mel.side);
       t.eq(r.kla.dim, ['hyRes', 'ao', 'lightOcc'], 'Klasik\'te üç satır soluk');
       t.ok(/şu an Klasik/i.test(r.kla.side), 'yan panel Klasik\'te etkisiz olduğunu söyler', r.kla.side);
     });

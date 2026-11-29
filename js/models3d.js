@@ -545,6 +545,22 @@
     m.set({ mat: MAT.SOLID });
     for (const k of [-0.5, 0.5]) m.tube([0, 0, hl * k - 0.35], [0, 0, hl * k + 0.35], r + 0.16, r + 0.16, C('#c8a870'), { seg: 10, caps: false });
   };
+  // oyuncunun kampı (js/entities.js Camp, 2D çizimindeki düzen): ortada taş halka, çapraz odunlar ve alev; kuzeydoğuda
+  // küçük çadır, batıda oturak kütüğü; merkez ateş, yer y = 0
+  P3.campsite = (m) => {
+    m.set({ mat: MAT.STONE, wind: 0, flags: 0, bone: 0 });
+    for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2; m.ell(Math.cos(a) * 4.5, 0.6, Math.sin(a) * 4, 1.4, 1.0, 1.2, C('#6a6660'), { nu: 6, nv: 4 }); }
+    m.set({ mat: MAT.SOLID });
+    const wood = C('#4a3222');
+    m.tube([-3, 0.7, -1.1], [3, 0.7, 1.1], 0.6, 0.6, wood, { seg: 6 });
+    m.tube([-3, 0.7, 1.1], [3, 0.7, -1.1], 0.6, 0.6, wood, { seg: 6 });
+    m.tube([-16, 2, 4], [-6, 2, 4], 2, 2, (p, n) => Math.abs(n[0]) > 0.8 ? C('#a07a4a') : C('#6a4424'), { seg: 8 });   // kesik yüzleri açık renk
+    m.set({ mat: MAT.FIRE, flags: F.NOSHADOW });
+    m.cyl(0, 1, 0, 2.4, 5.2, C('#f0a030'), { seg: 7, r2: 0.3 });
+    m.set({ mat: MAT.CLOTH, flags: F.TWOSIDED });
+    m.cyl(16, 0, -9, 7.5, 12, C('#b8a880'), { seg: 4, r2: 0.2, a0: Math.PI / 4, a1: Math.PI / 4 + Math.PI * 2 });
+    m.set({ mat: MAT.SOLID, flags: 0 });
+  };
   // sokak lambası (gaz): direk, cam fener (kendinden yanar, gece)
   P3.lamp = (m, x, y, z, el) => {
     const iron = C(el ? '#2e3834' : '#3a322c');

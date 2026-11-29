@@ -81,12 +81,15 @@ const CarrySystems = {
   },
   /* Oyuncunun yakınındaki kendi atı (dükkân ve şerif ofisi önüne bağlanmış olabilir) */
   nearHorse(r = 300) { const h = this.horse, P = this.player; return h && !h.dead && dist(h.x, h.y, P.x, P.y) < r ? h : null; },
-  /* Taşınan ve yakındaki eyerdeki yükler: [{ e, h }] (h: yüklendiği at, omuzdaysa null) */
+  /* Taşınan, yakındaki eyerdeki ve yük arabanın kasasındaki yükler: [{ e, h }] (h: yüklendiği at ya da araba, omuzdaysa null) */
   carriedAll() {
     const out = [], P = this.player;
     if (P.carry) out.push({ e: P.carry, h: null });
     const h = this.nearHorse();
     if (h) for (const e of h.load) out.push({ e, h });
+    // yakındaki kendi yük arabanın kasasındakiler (sandıklar ayrı: işletmeye teslim)
+    const w = this.myWagon;
+    if (w && !w.remove && w.load && w.load.length && dist(w.bx, w.by, P.x, P.y) < 300) for (const e of w.load) out.push({ e, h: w });
     return out;
   },
   takeCarried(it) {
@@ -290,6 +293,9 @@ const CarrySystems = {
     const shop = this.shopHere('shop');
     if (shop && e.kind !== 'npc') { const v = this.loadValue(e, shop.def.shop); if (v > 0) acts.push({ n: Tr`Sat (${fmtMoney(v)})`, fn: () => this.sellCarried(shop.def.shop, { e, h: null }) }); }
     if (e.kind === 'crate') this.bizCarryActions(e, acts);
+    // kendi yük arabanın herhangi bir yanında (arkası, yanları, atlar): her yük kasaya konur
+    const w = this.myWagonReach(P.x, P.y);
+    if (w) acts.push({ n: Tr`Arabaya Yükle (${this.wagonUsed(w)}/${WAGON_CAP})`, fn: () => this.stowOnWagon(w) });
     const h = this.horse;
     if (h && !h.dead && dist(h.x, h.y, P.x, P.y) < 34) acts.push({ n: Tr`${h.name} Atına Yükle`, fn: () => this.stowOnHorse(h) });
     if (e.dead || e.kind === 'animal') {

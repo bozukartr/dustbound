@@ -43,6 +43,44 @@ module.exports = {
       });
       t.ok(!r.wrongHasDeliver, 'yanlış mal teslim edilememeli'); t.eq(r.gained, 1, 'stok 1 artmalı'); t.ok(!r.carry, 'omuz boşalmalı');
     });
+    await t.step('omuzdaki post, leş ve ceset arabanın arkasından kasaya konur, tek tek indirilir, kayıtta kalır', async () => {
+      const r = await p.evaluate(() => {
+        const P = G.player, w = G.myWagon, o = TH.openSpot(SHOP.door.x, SHOP.door.y, 70);
+        w.x = o[0]; w.y = o[1]; w.ang = 0; w.trail(true); w.crates.length = 0; w.load.length = 0;
+        // arabanın arkası: gövdenin arkasında, atlardan uzakta
+        const back = () => { TH.goto(w.bx - Math.cos(w.bang) * (WAGON_HL + 8), w.by - Math.sin(w.bang) * (WAGON_HL + 8)); P.ang = w.bang; };
+        const stow = (e) => { back(); P.carry = e; const acts = G.findInteraction().actions.map(a => a.n); const ok = TH.act(/^Arabaya Yükle/); return { acts, ok, carry: !!P.carry }; };
+        const deer = new Animal(0, 0, 'deer'); deer.dead = true; deer.state = 'dead'; deer.hp = 0;
+        const body = new NPC(0, 0, 'bandit', {}); body.dead = true; body.state = 'dead';
+        const res = [stow(new Pelt(0, 0, 'wolf_pelt', 1)), stow(deer), stow(body), stow(new Crate(0, 0, BIZ[SHOP.type].goods))];
+        const used = G.wagonUsed(w), loadKinds = w.load.map(e => e.kind).sort(), crates = w.crates.length;
+        // arkasındayken (yük yokken) arabanın eylemlerinde her yük tek tek indirilir
+        P.carry = null; back();
+        const it = G.findInteraction(), acts = it ? it.actions.map(a => a.n) : [];
+        const un = it && it.actions.find(a => /^İndir: .*Kurt/.test(a.n));
+        if (un) un.fn();
+        const took = P.carry && P.carry.kind, after = w.load.length;
+        P.carry = null;
+        const sv = G.saveBiz();
+        return { res, used, loadKinds, crates, acts, took, after, saved: sv.wagon.load.length, savedKinds: sv.wagon.load.map(x => x.k || x.kind).sort() };
+      });
+      for (const s of r.res) { t.ok(s.acts.some(n => /^Arabaya Yükle/.test(n)), 'arabanın arkasında Arabaya Yükle olmalı', s.acts); t.ok(s.ok && !s.carry, 'yük kasaya konmalı'); }
+      t.eq(r.used, 4, 'kasada 4 yük'); t.eq(r.crates, 1, 'sandık sandıkların arasında'); t.eq(r.loadKinds.join(), 'animal,npc,pelt', 'post, leş ve ceset kasada');
+      t.ok(r.acts.some(n => /^İndir: .*Kurt/.test(n)) && r.acts.some(n => /^İndir: /.test(n)), 'her yük için İndir', r.acts);
+      t.eq(r.took, 'pelt', 'post omza alınmalı'); t.eq(r.after, 2, 'kasada iki yük kalmalı'); t.eq(r.saved, 2, 'kayıtta iki yük');
+    });
+    await t.step('kasadaki yükler kayıttan geri gelir; araba dolunca yüklenmez', async () => {
+      const r = await p.evaluate(() => {
+        const w = G.myWagon, sv = JSON.parse(JSON.stringify(G.saveBiz()));
+        const back = sv.wagon.load.map(x => G.deserCarry(x)).map(e => e && e.kind).sort();
+        while (G.wagonUsed(w) < WAGON_CAP) w.crates.push(BIZ[SHOP.type].goods);
+        const P = G.player; P.carry = new Pelt(0, 0, 'wolf_pelt', 1);
+        const ok = G.stowOnWagon(w), carry = !!P.carry; P.carry = null;
+        w.crates.length = 0; w.load.length = 0;
+        return { back, ok, carry };
+      });
+      t.eq(r.back.join(), 'animal,npc', 'kayıttan leş ve ceset'); t.ok(!r.ok && r.carry, 'dolu arabaya yüklenmemeli');
+    });
     await t.step('günler geçince gelir kasada birikir, stok azalır; kasa alınır', async () => {
       const r = await p.evaluate(() => {
         const z = G.bizOf(SHOP); z.stock = BIZ[z.type].cap; const s0 = z.stock;
