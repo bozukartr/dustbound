@@ -374,6 +374,9 @@ const Story = {
   questNpc(e, dt) {
     if (e.quest === 'drunk') return this.drunkNpc(e, dt);   // Sully, Bölüm 8: saloondaki sarhoş haydut
     if (e.quest !== 'mentor' && e.quest !== 'kin') return false;
+    // kaldırılmayı bekleyen eski kopya (temizlik saniyede bir; o arada yenisi belirmiş olabilir) bir şey yapmaz:
+    // ışınlanıp ortak hedefi (S.sully) değiştirmesin, ateş etmesin
+    if (e.remove) { e.mv = 0; e.spd = 0; return true; }
     const S = this.story, g = S && (e.quest === 'kin' ? S.kin : S.sully), P = this.player, MH = this.storyDef().mentor.horse;
     e.hp = e.maxHp = 9999; e.hostile = false; e.witness = null;
     // akıl hocasının feneri (Sully, Bölüm 4: çakal gecesi)
@@ -1605,7 +1608,8 @@ Object.assign(Story, {
     if (!S.supOn) return false;
     const g = S.sully;
     if (!g || dist2(e.x, e.y, g.x, g.y) > 20 * 20) return false;
-    if (g.ride) { g.ride = false; this.npcDismount(e); }
+    if (g.ride) g.ride = false;
+    if (e.mounted) this.npcDismount(e);   // destek yerinde atlı kalmaz (hedefin ride'ı başka bir kopyada kapanmış olsa da)
     e.mv = 0; e.spd = 0; e.weapon = 'repeater';
     const tg = e.supFoe;
     if (!tg || tg.dead || tg.remove || tg.bound || tg.state === 'surrender') { e.gAim = false; if (g.ang !== undefined) e.ang = turnTo(e.ang, g.ang, dt * 2); return true; }

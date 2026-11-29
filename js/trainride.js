@@ -129,7 +129,7 @@ const TrainRideSystems = {
     const st = B.station, env = STORY_ENV[this.storyBiome(st.door.x, st.door.y)] || 'plains';
     const h = (((this.clock + mins) / 60) % 24 + 24) % 24, tod = h >= 5 && h < 8 ? 'dawn' : h >= 8 && h < 17.5 ? 'day' : h >= 17.5 && h < 20.5 ? 'dusk' : 'night';
     const fin = () => { this.cine = false; run(); };
-    Cinema.play('trip_train', { look: this.player.look, seed: (this.seed || 1) + (this.day || 0) * 7, env, tod, cap: { k: Tr('Trenle Yolculuk'), n: B.n, s: '' }, capAt: 0.5 }).then(fin, fin);
+    Cinema.play('trip_train', { look: this.player.look, seed: (this.seed || 1) + (this.day || 0) * 7, env, tod, cap: { k: Tr('Trenle Yolculuk'), n: B.n, s: '' } }).then(fin, fin);   // yazı varış çekiminde (sahnenin capAt'i)
   },
   /* Varış: tren durakta durur, oyuncu vagonundan perona (istasyon tarafına) iner; atı yanında. mins: atlanan yolun
      süresi (sinematikten sonra; 0: yol gerçekten alındı) */
