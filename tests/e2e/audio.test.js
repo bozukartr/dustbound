@@ -272,6 +272,44 @@ module.exports = {
       t.ok(r.now.db > -80, 'yine de duyulur (sessiz değil)', r);
       t.ok(r.now.bright < r.old.bright * 0.35, 'tizler süzülmüş: boğuk', r);
     });
+    await t.step('kamp ateşinin çıtırtısı eskisinden en az 6 dB alçak; ateşten uzaklaştıkça azalır', async () => {
+      const q = await t.page({ sfx: true });
+      await q.evaluate(() => Audio_.unlock());
+      await q.waitForFunction(() => Audio_.has('amb_fire') && Audio_.sloops.fire, null, { timeout: 90000 });
+      const r = await q.evaluate(async () => {
+        const SR = 44100, RealAC = window.AudioContext;
+        const saved = { ctx: Audio_.ctx, sloops: Audio_.sloops, loops: Audio_.loops, loadBank: Audio_.loadBank, amb: Audio_.FIRE_AMB, vol: Object.assign({}, Audio_.vol) };
+        const meas = async (k, fire) => {
+          const off = new OfflineAudioContext(1, SR * 4, SR);
+          window.AudioContext = function () { return off; };
+          Audio_.ctx = null; Audio_.sloops = {}; Audio_.loops = {}; Audio_.loadBank = () => {};
+          Audio_.FIRE_AMB = k;
+          Object.assign(Audio_.vol, { master: 0.7, sfx: 0.7, music: 0.4, amb: 0.5 });
+          Audio_.unlock();
+          const rnd = Math.random; Math.random = () => 0;
+          Audio_.loopReady('amb_fire');
+          Math.random = () => 0.999;   // ortamın tekil sesleri (kuş, şahin, uluma) bu ölçümde çalmasın
+          Audio_.ambientTick({ town: 0, night: 0, rain: 0, wind: 0, fire, water: 0, nature: 0 });
+          Math.random = rnd;
+          const d = (await off.startRendering()).getChannelData(0), a = SR * 2;
+          let e = 0;
+          for (let i = a; i < d.length; i++) e += d[i] * d[i];
+          return 10 * Math.log10(e / (d.length - a) || 1e-12);
+        };
+        try { return { old: await meas(0.12, 1), now: await meas(saved.amb, 1), edge: await meas(saved.amb, 0.3) }; }
+        finally { window.AudioContext = RealAC; Object.assign(Audio_, { ctx: saved.ctx, sloops: saved.sloops, loops: saved.loops, loadBank: saved.loadBank, FIRE_AMB: saved.amb }); Object.assign(Audio_.vol, saved.vol); }
+      });
+      // oyunun verdiği düzey: ateşin dibinde 1, kenarında azalır, uzakta 0
+      const lv = await p.evaluate(() => {
+        const P = G.player, o = TH.openSpot(P.x, P.y, 60), keep = G.camp; TH.goto(o[0], o[1]);
+        const at = (dx) => { G.camp = { x: o[0] + dx, y: o[1] }; G.checkFire(); return clamp((G.fireHeat || 0) / 18, 0, 1); };
+        try { return [at(10), at(60), at(80), at(200)]; } finally { G.camp = keep; G.checkFire(); }
+      });
+      t.ok(r.now < r.old - 6, 'eskisinden en az 6 dB alçak', r);
+      t.ok(r.now > -80, 'yine de duyulur', r);
+      t.ok(r.edge < r.now - 6, 'ateşin kenarında daha alçak', r);
+      t.ok(lv[0] === 1 && lv[1] > 0 && lv[1] < 1 && lv[2] < lv[1] && lv[3] === 0, 'düzey uzaklıkla azalır', lv);
+    });
     await t.step('at toynakları yürüyüş biçimine göre: adım 4, tırıs 2, eşkin 3, dörtnala 4 vuruşluk döngü', async () => {
       const r = await p.evaluate(() => {
         const st = Audio_.step, calls = [];

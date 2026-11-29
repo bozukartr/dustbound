@@ -25,7 +25,7 @@
   const AHEAD = 0.13;            // oyuncu ekran merkezinin bu kadar (görüntü yüksekliği oranı) altında: önde daha çok yer
   const AIM_TOP = 0.12, P_LOW = 0.86;  // nişan ekranın tepesinden bu paydan yukarı çıkmaz; oyuncu bu çizgiden aşağı inmez
   const AIM_H = 11;              // nişan ve imleç bu yükseklikteki düzleme bakar (gövde hizası)
-  const S = D3.state = { ok: true, scene: null, err: null, cap: [], pool: [], meshes: new Map(), skels: new Map(), ms: 0, frames: 0, loads: [],
+  const S = D3.state = { ok: true, scene: null, err: null, cap: [], pool: [], meshes: new Map(), skels: new Map(), ms: 0, frames: 0, loads: [], leafK: new WeakMap(),
     yaw: 0, pitch: PITCH, aim: AIM_DEF, look: false, relock: false, vc: null, ahead: 1, la: null, wantLock: 0,
     cam: { c: 1, s: 0, st: Math.sin(PITCH), ct: Math.cos(PITCH), u: 0, w: 0, cx: 0, cy: 0, ox: 0, oy: 0, vw: 1, vh: 1, la: 0, ok: false } };
   // fare hassasiyeti (Ayarlar > Kontroller): 0..1, ortası 1×; çarpan 0,25× .. 4×
@@ -452,7 +452,7 @@
           root = M4.mul(M4.translate(X, 0, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6, -21), M4.rotX(Math.PI / 2))));
         } else {
           if (st.rear > 0.05) pose = HPOSE.rear(st.rear);
-          else if (st.graze) pose = HPOSE.graze(t, ph);
+          else if (st.graze && (st.mv || 0) <= 0.05) pose = HPOSE.graze(t, ph);   // yürürken otlamaz
           else if ((st.mv || 0) > 0.05) pose = HPOSE.walk(st.phase || 0, st.mv);
           else pose = HPOSE.stand(t, ph, st.nod || 0);
           root = M4.mul(M4.translate(X, 0, Z), M4.rotY(-ang));
@@ -521,6 +521,30 @@
       const mesh = meshFor('batwing|' + w, () => { const m = new Mesh(160); P3.batwing(m, w); return m; });
       for (const sg of [-1, 1]) {
         const B = bones(); B.set(M4.mul(M4.translate(sw[0] + sg * w - sc.OX, 0, sw[1] - sc.OZ), M4.rotY(sg < 0 ? -a : Math.PI + a)), 0); next();
+        out.push({ mesh, bones: B });
+      }
+    }
+    // kapı kanatları: yapı açıkken içe açık, kapalıyken (kapanış saati, kilitli ev, tahta perde, içine girilmeyen yapı)
+    // kasada; durum değişince yaklaşık yarım saniyede döner (oyunun kapı kuralı G.doorOpen; 2D'de kapı hep kapalı çizilir)
+    const nowL = performance.now(), dtL = Math.min(0.25, Math.max(0, (nowL - (S.leafT || nowL)) / 1000));
+    S.leafT = nowL;
+    for (const part of sc.bparts.values()) {
+      const L = part.leaf;
+      if (!L || part.cut || !near(L.x, L.z, 30)) continue;
+      const b = part.b, open = !!b.enter && !b.shut && (typeof g.doorOpen !== 'function' || g.doorOpen(b)), tgt = open ? 1 : 0;
+      const k0 = S.leafK.has(b) ? S.leafK.get(b) : tgt, k = clamp(k0 + clamp(tgt - k0, -dtL * 2.2, dtL * 2.2), 0, 1);
+      S.leafK.set(b, k);
+      const e = k * k * (3 - 2 * k);
+      const mesh = meshFor('leaf|' + L.w + '|' + L.h + '|' + (L.barn ? 1 : 0), () => { const m = new Mesh(400); P3.doorLeaf(m, L.barn ? L.w : L.w * 2, L.h, L.barn); return m; });
+      if (L.barn) {
+        // ahır: iki kanat dışa açılır
+        for (const sg of [-1, 1]) {
+          const B = bones(); B.set(M4.mul(M4.translate(L.x + sg * L.w - sc.OX, 0, L.z - 1 - sc.OZ), M4.rotY(sg < 0 ? -1.3 * e : Math.PI + 1.3 * e)), 0); next();
+          out.push({ mesh, bones: B });
+        }
+      } else {
+        // tek kanat: kapalıyken duvarın ortasında, açıkken içe dönük (menteşe solda)
+        const B = bones(); B.set(M4.mul(M4.translate(L.x - L.w - sc.OX, 0, L.z - 2 - e - sc.OZ), M4.rotY(-1.25 * e)), 0); next();
         out.push({ mesh, bones: B });
       }
     }
@@ -1186,8 +1210,15 @@
     try { const r = G.canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
   }
   function vcStart() { S.vc = [innerWidth / 2, innerHeight / 2]; Input.mouse.x = S.vc[0]; Input.mouse.y = S.vc[1]; }
-  // kilit isteği: tuş ya da tıklama (bir sonraki karede; o tuş bir pencere açtıysa istenmez)
-  window.addEventListener('keydown', (ev) => { if (!locked() && ev.code !== 'Escape' && !ev.repeat) S.wantLock = performance.now(); }, true);
+  // kilit isteği: tuş ya da tıklama (bir sonraki karede; o tuş bir pencere açtıysa istenmez). Esc basılıyken kilit hiç
+  // istenmez: menüyü Esc ile kapatınca kilit hemen geri alınırsa tarayıcı aynı tuşun bırakılışını kilidi bırakma sayar ve
+  // oyun bunu duraklatma isteği sanırdı (menü kapanır kapanmaz duraklat menüsü açılırdı)
+  window.addEventListener('keydown', (ev) => {
+    if (ev.code === 'Escape') { S.escDown = true; return; }
+    if (!locked() && !ev.repeat) S.wantLock = performance.now();
+  }, true);
+  window.addEventListener('keyup', (ev) => { if (ev.code === 'Escape') { S.escDown = false; S.escUpT = performance.now(); } }, true);
+  window.addEventListener('blur', () => { S.escDown = false; }, true);
   window.addEventListener('mousedown', (ev) => { if (!locked() && ev.target === G.canvas) S.wantLock = performance.now(); }, true);
   window.addEventListener('mousemove', (ev) => {
     const lk = locked();
@@ -1212,7 +1243,7 @@
   document.addEventListener('pointerlockchange', () => {
     const was = S.look;
     S.look = locked();
-    if (S.look) { S.relock = false; S.wantLock = 0; }
+    if (S.look) { S.relock = false; S.wantLock = 0; S.lockT = performance.now(); }
     // kilidi oyuncu bıraktı (Esc ya da pencere değişti): oyun birkaç kare içinde bir pencere açmazsa duraklat menüsü
     // açılır (imleç orada görünür); menü kapanınca kilit geri gelir
     else if (was) S.lostN = 1;
@@ -1401,7 +1432,11 @@
   const uiUpdate = UI.update;
   UI.update = function (...a) {
     const r = uiUpdate.apply(this, a);
+    const now = performance.now(), md = !!(UI.isModal && UI.isModal());
+    if (S.md && !md) S.closeT = now;   // pencerenin kapandığı an
+    S.md = md;
     // fare kilidi: menü, harita, konuşma ya da 2D'de bırakılır; yalnız oyun içi pencere kapanınca kendiliğinden geri gelir
+    // (Esc bırakılınca: yukarıdaki keyup)
     if (S.look && !playing()) {
       S.relock = G.state === 'play' && want3D();
       S.look = false;
@@ -1409,8 +1444,8 @@
     } else if (!S.look && S.lostN && !playing()) {
       S.relock = G.state === 'play' && want3D();
       S.lostN = 0;
-    } else if (!S.look && playing() && !document.pointerLockElement && performance.now() - (S.lockReqT || 0) > 700
-      && (S.relock || (S.wantLock && performance.now() - S.wantLock < 4000) || !S.autoTried)) {
+    } else if (!S.look && playing() && !document.pointerLockElement && now - (S.lockReqT || 0) > 700 && !S.escDown && now - (S.escUpT || 0) > 150
+      && (S.relock || (S.wantLock && now - S.wantLock < 4000) || !S.autoTried)) {
       // pencere kapandı, tuşa basıldı ya da tıklandı (oyuna ilk girişte de bir kez denenir: yeni oyun tıklaması sayılabilir)
       S.relock = false; S.wantLock = 0; S.autoTried = true; lockNow();
     }
@@ -1418,7 +1453,12 @@
     cursorState();
     if (S.lostN && ++S.lostN > 4) {
       S.lostN = 0;
-      if (playing() && !locked()) { S.relock = true; try { UI.openPause(); } catch (e) {} }
+      // pencere kapandıktan hemen sonra geri alınan kilit hemen düştüyse (aynı Esc basışı) duraklatılmaz: kilit bir
+      // sonraki tuşta ya da tıklamada geri gelir
+      if (playing() && !locked()) {
+        if (now - (S.lockT || 0) < 450 && now - (S.closeT || 0) < 1500) S.relock = false;
+        else { S.relock = true; try { UI.openPause(); } catch (e) {} }
+      }
     }
     // 3B'ye ilk geçişte kontrollerin kısa hatırlatması (oturum başına bir kez)
     if (playing() && S.cam.ok && !S.hinted) { S.hinted = true; try { UI.feed(Tr('3B: fare bakış yönü ve nişan · Esc duraklatır')); } catch (e) {} }
