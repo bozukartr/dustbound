@@ -43,13 +43,13 @@ module.exports = {
       const r = await p.evaluate(() => {
         const S = D3.state, A = S.area, P = G.player, sc = S.scene;
         return { ok: S.ok, on: G.settings.gfx === 2, town: A && A.town, inside: A && P.x >= A.px0 && P.x <= A.px1 && P.y >= A.py0 && P.y <= A.py1, w: A && A.x1 - A.x0, h: A && A.y1 - A.y0,
-          hy: G.hy, cv: [G.canvas.width, G.canvas.height, G.vw, G.vh], parts: sc && sc.parts.length, bld: sc && sc.bparts.size, story: !!(G.story && G.story.on), errs: window.__errs };
+          hy: G.hy, cv: [G.canvas.width, G.canvas.height, G.vw, G.vh], ds: G.settings.hyRes ? 1 : 2, parts: sc && sc.parts.length, bld: sc && sc.bparts.size, story: !!(G.story && G.story.on), errs: window.__errs };
       });
       t.ok(r.ok && r.on, '3B çizim açık', r);
       t.eq(r.town, 'harlow', 'kasaba');
       t.ok(r.inside, 'oyuncu sınırlı alanın içinde', r);
       t.ok(r.w >= 40 && r.h >= 30, 'alan kasabanın ortasını kapsar', r);
-      t.ok(!r.hy && r.cv[0] === r.cv[2] && r.cv[1] === r.cv[3], 'tuval dünya pikseli başına bir piksel', r.cv);
+      t.ok(!r.hy && r.cv[0] === r.cv[2] * r.ds && r.cv[1] === r.cv[3] * r.ds, 'tuval yoğunluğu Çözünürlük ayarıyla (Tam: dünya pikseli başına 2, Yarım: 1)', r);
       t.ok(r.parts > 10 && r.bld >= 5, 'sahnede zemin, binalar ve nesneler', r);
       t.ok(!r.story, 'hikâye kapalı');
       t.eq(r.errs, [], 'konsol hatası yok');
