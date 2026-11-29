@@ -9,8 +9,13 @@ module.exports = {
     await p.evaluate(() => {
       UI.closeAll(); G.godMode = true; G.eventT = 1e9; G.travelT = 1e9; G.hunterTick = () => {};
       window.WK = {
+        // her adım başka bir açık yerde: önceki adımdan kalan post, leş ya da omuzdaki yük istemi çalmasın
         spot() {
-          const s = TH.openSpot(); TH.goto(s[0], s[1]); TH.clearNpcs(); const P = G.player; P.ang = 0; P.aiming = false; if (P.carry) G.dropCarry();
+          const P = G.player;
+          if (P.carry) G.dropCarry();
+          for (const e of G.ents) if (e.kind === 'pelt' || e.kind === 'crate' || (e.kind === 'animal' && e.dead)) e.remove = true;
+          WK.k = (WK.k || 0) + 1;
+          const s = TH.openSpot(P.x + 500 * WK.k, P.y + 260); TH.goto(s[0], s[1]); TH.clearNpcs(); P.ang = 0; P.aiming = false;
           if (G.horse) { G.horse.x = P.x + 1500; G.horse.y = P.y + 1500; }   // at uzakta: istemi çalmasın
           return P;
         },
@@ -30,7 +35,8 @@ module.exports = {
       // basılı tutma oyun saatiyle dolar: yük altında daha uzun sürebilir, yüzülene dek (en çok 8 sn) basılı tutulur
       await p.keyboard.down('KeyQ');
       try { await until(() => DEER.skinned); } finally { await p.keyboard.up('KeyQ'); }
-      t.ok(await p.evaluate(() => !!DEER.skinned && !G.player.carry), 'Q ile deri yüzüldü, omza alınmadı');
+      // geyik postu büyüktür: yüzülünce omza alınır (leşin kendisi değil)
+      t.ok(await p.evaluate(() => !!DEER.skinned && G.player.carry !== DEER), 'Q ile deri yüzüldü, leş omza alınmadı');
     });
 
     await t.step('E ile leş omuza alınır; E basılı tutmak deri yüzmez', async () => {
