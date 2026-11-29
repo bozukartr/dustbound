@@ -262,7 +262,7 @@ STORIES.immigrant = {
         { t: () => Tr('Terk edilmiş galeriye in'), ev: 'explore', ok(b, S) { return !!b && b.id === S.gallery; }, at() { const g = this.imGallery(); return g ? this.sDoor(g, 4) : null; }, wp: true,
           skip() { return !this.imGallery(); },
           on() { const g = this.imGallery(); if (g) { const p = this.sDoor(g, 30); this.sullyGo(p.x + 30, p.y, true); } },
-          hint: () => Tr`Maden ağzının önünde ${Input.glyph('interact')} basılı tut: <b>Madene Gir</b>. Fenerin yanında olmalı.`,
+          hint: () => Tr`Maden ağzının önünde ${Input.glyph('work')} basılı tut: <b>Madene Gir</b>. Fenerin yanında olmalı.`,
           after: () => [
             ['P', Tr('Duvarda kazınmış harfler var... "A." ve bir tarih. Altında bir çetele: yüzlerce çizgi.')],
             ['S', Tr('Gün saymış. Kaç gün çalıştığını, kaç gün borç ödediğini.')],
@@ -294,7 +294,7 @@ STORIES.immigrant = {
           hint: () => Tr`Kilitli kapının önünde ${Input.glyph('interact')} ile <b>Maymuncukla Aç</b>. Kimse görmezse suç yazılmaz; gece daha güvenli.` },
         { t: () => Tr('Evi ara: borç defterini bul'), ev: 'search', ok(b, S) { return !!b && b.id === S.office; },
           skip() { return !this.world.buildings[this.story.office]; },
-          hint: () => Tr`Evin içindeki masada ${Input.glyph('interact')} basılı tut: <b>Evi Ara</b>.`,
+          hint: () => Tr`Evin içindeki masada ${Input.glyph('work')} basılı tut: <b>Evi Ara</b>.`,
           after: () => [
             ['P', Tr('İşte. "Anton: borç 42 dolar. Ödenen: 57 dolar. Kalan: 38 dolar."')],
             ['P', Tr('Ödedikçe borcu artırmış. Her sayfada aynı hile. Onlarca isim.')],
@@ -337,7 +337,7 @@ STORIES.immigrant = {
           hint: () => Tr`Kampa fazla yaklaşmadan ${Input.glyph('satchel')} <b>Çanta</b> → <b>Alet & Giysi</b> sekmesi → <b>Dürbün</b> → ${Input.glyph('confirm')} ile kullan ve kampa bak.`,
           after: () => [['P', Tr('Anton... ateşin yanında, elleri bağlı. Etrafında silahlı adamlar.')]] },
         { t: () => Tr('Anton\'u kurtar'), ev: 'free', at() { return this.kinEnt() || this.story.kin; },
-          hint: () => Tr`Çömelerek yaklaş (${Input.glyph('crouch')}). Nöbetçileri kementle bağla ya da etkisiz hâle getir. Anton'un yanında ${Input.glyph('interact')} basılı tut: <b>İplerini Kes</b>.`,
+          hint: () => Tr`Çömelerek yaklaş (${Input.glyph('crouch')}). Nöbetçileri kementle bağla ya da etkisiz hâle getir. Anton'un yanında ${Input.glyph('work')} basılı tut: <b>İplerini Kes</b>.`,
           after: () => [
             ['K', Tr('{ad}? Sen... Sen burada ne arıyorsun? Sana gelme demiştim!')],
             ['P', Tr('"Ya da gel" de demiştin.')],
@@ -364,10 +364,10 @@ STORIES.immigrant = {
       },
       steps: [
         { t: () => Tr('Pike\'ı etkisiz hâle getir'), how: 'subdue', chk() { const j = this.rivalEnt(); return !!(j && (j.dead || j.bound)); }, at() { return this.rivalEnt() || this.story.camp; }, wp: true,
-          hint: () => Tr`Pike'ı canlı istiyorsan kementi seç (${Input.glyph('wheel')}), ${Input.glyph('fire')} ile at, sonra yaklaşıp ${Input.glyph('interact')} basılı tutarak bağla. ${Input.glyph('deadeye')} ile <b>Odak</b>'ı açmayı unutma.`,
+          hint: () => Tr`Pike'ı canlı istiyorsan kementi seç (${Input.glyph('wheel')}), ${Input.glyph('fire')} ile at, sonra yaklaşıp ${Input.glyph('work')} basılı tutarak bağla. ${Input.glyph('deadeye')} ile <b>Odak</b>'ı açmayı unutma.`,
           done() { const j = this.rivalEnt(); this.story.alive = !!(j && !j.dead); } },
         { t: () => Tr('Borç senetlerini Pike\'ın üstünden al'), ev: 'deed', at() { return this.rivalEnt(); }, skip() { return this.story.deed; }, chk() { return this.story.deed; },
-          hint: () => Tr`Pike'ın yanında ${Input.glyph('interact')} basılı tut: <b>Senetleri Al</b>.` },
+          hint: () => Tr`Pike'ın yanında ${Input.glyph('work')} basılı tut: <b>Senetleri Al</b>.` },
         { t() { return this.story.alive ? Tr('Pike\'ı şerife canlı teslim et') : Tr('Pike\'ın cesedini şerife götür'); }, ev: 'deliver', ok: (e) => e && e.quest === 'rival',
           at() { const j = this.rivalEnt(), P = this.player; if (j && j !== P.carry && !(this.horse && this.horse.load && this.horse.load.includes(j))) return j; return this.sDoor(this.sBld('sheriff'), 4); }, wp: true,
           on(S) { if (S.jack === 'delivered') { const st = this.qStep(); setTimeout(() => { if (this.qStep() === st && !S.wait) this.qDone(); }, 60); } },

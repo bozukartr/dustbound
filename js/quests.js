@@ -808,7 +808,7 @@ const QUEST_HOW = {
   fill: () => Tr`Kuyunun yanında ${QK('interact')} basılı tut → <b>Matarayı Doldur</b>`,
   whistle: () => Tr`${QK('whistle')} ile ıslık çal`,
   kill: () => Tr`${QK('wheel')} silahını seç → ${QK('aim')} nişan al → ${QK('fire')} ateş et`,
-  skin: () => Tr`Avın yanında ${QK('interact')} basılı tut → <b>Derisini Yüz</b>`,
+  skin: () => Tr`Avın yanında ${QK('work')} basılı tut → <b>Derisini Yüz</b>`,
   work: () => Tr`İşverene ${QK('interact')} → parlayan işi seç → <b>Çalış</b>`,
   deposit: () => Tr`Bankada ${QK('interact')} → <b>Banka İşlemleri</b> → <b>Yatır</b>`,
   board: () => Tr`Şerifin masasında ${QK('interact')} → <b>Ödül İlanları</b>`,
@@ -821,11 +821,16 @@ const QUEST_HOW = {
   reload: () => Tr`${QK('wheel')} tabancanı seç → ${QK('reload')} doldur`,
   brush: () => Tr`Atının yanında ${QK('interact')} basılı tut → <b>Fırçala</b>`,
   horse: () => Tr`Ahırda seyise ${QK('interact')} → <b>At Satın Al</b>`,
-  free: () => Tr`${QK('crouch')} çömelerek yaklaş → ${QK('interact')} basılı tut → <b>İplerini Kes</b>`,
+  free: () => Tr`${QK('crouch')} çömelerek yaklaş → ${QK('work')} basılı tut → <b>İplerini Kes</b>`,
   deliver: () => Tr`${QK('interact')} omzuna al → atına yükle → şerifin masasında <b>Teslim Et</b>`,
-  explore: () => Tr`Fener çantanda olsun → girişte ${QK('interact')} basılı tut → <b>Madene Gir</b>`,
+  explore: () => Tr`Fener çantanda olsun → girişte ${QK('work')} basılı tut → <b>Madene Gir</b>`,
   // başka olaylar: ipucundaki ilk kalın seçenek (Tapuyu Al, Evi Ara, Posta Çantasını Ara...)
-  act(st) { const t = this.qTerms(st, true)[0], raw = t && qBold(st, this, t); return raw ? Tr`İşarete git → ${QK('interact')} → <b>${raw}</b>` : ''; },
+  act(st) {
+    const t = this.qTerms(st, true)[0], raw = t && qBold(st, this, t);
+    if (!raw) return '';
+    let h = ''; try { h = st.hint ? st.hint.call(this, this.story) : ''; } catch (e) {}
+    return h.includes(QK('work')) ? Tr`İşarete git → ${QK('work')} basılı tut → <b>${raw}</b>` : Tr`İşarete git → ${QK('interact')} → <b>${raw}</b>`;
+  },
   // koşullu (chk) adımlar
   travel: () => Tr`Haritadaki işarete git · ${QK('map')} Harita`,
   ride: () => Tr`Posta arabası, tren ya da atınla git · ${QK('map')} Harita`,
@@ -836,7 +841,7 @@ const QUEST_HOW = {
   bow: () => Tr`${QK('wheel')} <b>Yay</b>'ı seç → ${QK('fire')} basılı tutup ger, bırakınca atar`,
   binoc: () => Tr`${QK('satchel')} <b>Çanta</b> → <b>Dürbün</b> → ${QK('confirm')} kullan, hedefe bak`,
   crouch: () => Tr`${QK('crouch')} ile çömel, yavaşça yaklaş`,
-  subdue: () => Tr`Canlı için ${QK('wheel')} <b>Kement</b> → ${QK('fire')} at → ${QK('interact')} basılı tut: bağla`,
+  subdue: () => Tr`Canlı için ${QK('wheel')} <b>Kement</b> → ${QK('fire')} at → ${QK('work')} basılı tut: bağla`,
   lasso: () => Tr`${QK('wheel')} <b>Kement</b>'i seç → ${QK('aim')} nişan → ${QK('fire')} at`,
   carry: () => Tr`${QK('interact')} <b>Omzuna Al</b> → işarete götür → ${QK('interact')} <b>Yere Bırak</b>`,
   loadhorse: () => Tr`${QK('interact')} <b>Omzuna Al</b> → atının yanında <b>Atına Yükle</b>`,
@@ -845,8 +850,8 @@ const QUEST_HOW = {
   escape: () => Tr`Radardaki kırmızı alanın dışına çık, görünmeden bekle`,
   unseen: () => Tr`Kanun adamlarından uzak dur, kasabanın dışına çık`,
   roam: () => Tr`Atına bin, kamptan uzaklaşıp etrafta dolaş`,
-  hunters: () => Tr`Avcılara seslen: ${QK('interact')} basılı tut → <b>Teslim Ol</b>, kısa bas → <b>Parayla Kurtul</b>; ya da çatış`,
-  pickaxe: () => Tr`Kayanın yanında ${QK('interact')} basılı tut → <b>Kazmayla Kır</b>`,
+  hunters: () => Tr`Avcılara seslen: ${QK('work')} basılı tut → <b>Teslim Ol</b>, ${QK('interact')} → <b>Parayla Kurtul</b>; ya da çatış`,
+  pickaxe: () => Tr`Kayanın yanında ${QK('work')} basılı tut → <b>Kazmayla Kır</b>`,
   dynamite: () => Tr`${QK('wheel')} <b>Dinamit</b> → ${QK('aim')} nişan → ${QK('fire')} at, sonra uzaklaş`,
   wagon: () => Tr`Arabanın yanında ${QK('interact')} → <b>Arabayı Sür</b>`,
   wholesale: () => Tr`Arabayı mağaza kapısına sür → tezgâhta <b>Toptan Mal Al</b>`,
@@ -996,7 +1001,7 @@ const STORY_SULLY = [
         how() { return Tr`Rüzgâr ${this.windFrom()} esiyor: rüzgârı karşına alarak yaklaş · ${QK('crouch')} çömel · tek atış = kusursuz post`; },
         hint: () => Tr`Rüzgâr kokunu hayvanlara taşırsa seni uzaktan fark edip kaçarlar: rüzgârı karşına alarak yaklaş. ${Input.glyph('crouch')} ile çömel; nişan alırken biraz beklersen elin titremez. Tek atışta temiz vurursan post kusursuz olur.` },
       { t: () => Tr('Hayvanın derisini yüz'), ev: 'skin', ok(a, S) { if (a.type !== S.game) return false; S.cleanShot = !!a.clean; return true; },
-        hint: () => Tr`Avın yanında ${Input.glyph('interact')} basılı tut: <b>Derisini Yüz</b>. Büyük postlar omzuna alınır; atının yanında <b>eyere yükleyebilirsin</b>.` },
+        hint: () => Tr`Avın yanında ${Input.glyph('work')} basılı tut: <b>Derisini Yüz</b>. Büyük postlar omzuna alınır; atının yanında <b>eyere yükleyebilirsin</b>.` },
       { t: () => Tr('Çiftliğe dön, Sully ile konuş'), ev: 'talk', at() { return this.sullyEnt() || this.story.ranch; }, wp: true,
         say: (S) => [
           S && S.cleanShot ? ['S', Tr('Tek atışta, ha? Post da kusursuz. Kasap bunu görünce yüzü güler.')] : ['S', Tr('Post biraz delik deşik olmuş ama olsun; et de et.')],
@@ -1044,7 +1049,7 @@ const STORY_SULLY = [
         on(S) { this.choreInit(S); },
         at() { return this.choreNext(this.story) || this.sullyEnt() || this.story.ranch; },
         how: () => Tr`Merdivende ${QK('interact')} basılı tut: <b>Çatıyı Onar</b> · balyayı <b>Omzuna Al</b>, ambarın kapısına bırak · kırık direkte <b>Direği Çak</b>`,
-        hint: () => Tr`Ambarın önündeki merdivenlerden çatıyı onar (${Input.glyph('interact')} basılı tut: <b>Çatıyı Onar</b>), samanlığın yanındaki balyaları <b>Omzuna Al</b> ve ambarın kapısına bırak, güney çitindeki kırık direkleri yenile (<b>Direği Çak</b>). Her iş zaman alır ve yorar; bitirdiğin iş kadar para alırsın. Yeterince çalışınca Sully ile konuşup günü bitirebilirsin.`,
+        hint: () => Tr`Ambarın önündeki merdivenlerden çatıyı onar (${Input.glyph('work')} basılı tut: <b>Çatıyı Onar</b>), samanlığın yanındaki balyaları <b>Omzuna Al</b> ve ambarın kapısına bırak, güney çitindeki kırık direkleri yenile (<b>Direği Çak</b>). Her iş zaman alır ve yorar; bitirdiğin iş kadar para alırsın. Yeterince çalışınca Sully ile konuşup günü bitirebilirsin.`,
         done(S) { const n = S.n, pay = n * CHORE.PAY; if (pay > 0) this.earn(pay, 'Sully'); S.choresPaid = n; this.choreClear(S); },
         after(S) {
           const n = S.choresPaid || 0;
@@ -1163,14 +1168,14 @@ const STORY_SULLY = [
         hint: () => Tr`${Input.glyph('satchel')} <b>Çanta</b> → <b>Alet & Giysi</b> sekmesi → <b>Dürbün</b> → ${Input.glyph('confirm')} ile kullan ve kampa doğru bak. Gördüğün kişiler etiketlenir.`,
         after: () => [['P', Tr('İkisi ateşin başında uyuyor, biri nöbette dolaşıyor. Jack ayakta, ateşe bakıyor.')], ['P', Tr('Arkasından yaklaşabilirsem...')]] },
       { t: () => Tr('Kampa sessizce yaklaş'), how: 'crouch', chk() { const S = this.story, P = this.player; return dist(P.x, P.y, S.camp.x, S.camp.y) < 300; }, at() { return this.story.camp; },
-        hint: () => Tr`${Input.glyph('crouch')} ile çömel: daha az ses çıkarır, daha geç fark edilirsin. Atını geride bırak. Uyuyanın ya da sırtı dönük birinin yanına çömelerek sokulursan ${Input.glyph('interact')} basılı tutarak <b>Bayılt</b> ya da <b>Sessizce Bağla</b>.` },
+        hint: () => Tr`${Input.glyph('crouch')} ile çömel: daha az ses çıkarır, daha geç fark edilirsin. Atını geride bırak. Uyuyanın ya da sırtı dönük birinin yanına çömelerek sokulursan ${Input.glyph('work')} basılı tutarak <b>Bayılt</b> ya da <b>Sessizce Bağla</b>.` },
       { t() { const j = this.jackEnt(); return j && j.fleeing ? Tr('Kaçan Jack\'i yakala') : j && j.cornered ? Tr('Jack\'i saklandığı yerde yakala') : Tr('Kızıl Jack\'i etkisiz hâle getir'); },
-        how() { const j = this.jackEnt(); return j && j.fleeing && j.mounted ? QUEST_HOW.lasso.call(this) : Tr`${QK('crouch')} çömel, arkasından sokul → ${QK('interact')} basılı tut: <b>Bayılt</b> · ya da ${QK('wheel')} <b>Kement</b>`; },
+        how() { const j = this.jackEnt(); return j && j.fleeing && j.mounted ? QUEST_HOW.lasso.call(this) : Tr`${QK('crouch')} çömel, arkasından sokul → ${QK('work')} basılı tut: <b>Bayılt</b> · ya da ${QK('wheel')} <b>Kement</b>`; },
         chk() { const j = this.jackEnt(); return !!(j && (j.dead || j.state === 'tied' || j.state === 'downed')); }, at() { return this.jackEnt() || this.story.camp; },
-        hint: () => Tr`Jack'i canlı istiyorsan arkasından çömelerek sokulup <b>Bayılt</b>, ya da <b>kementi</b> seç (${Input.glyph('wheel')}), ${Input.glyph('fire')} ile at, yaklaşıp ${Input.glyph('interact')} basılı tutarak bağla. Arkadaşları dağılınca atına atlayıp kaçar. Nişan alırken ${Input.glyph('deadeye')} <b>Odak</b> zamanı yavaşlatır.`,
+        hint: () => Tr`Jack'i canlı istiyorsan arkasından çömelerek sokulup <b>Bayılt</b>, ya da <b>kementi</b> seç (${Input.glyph('wheel')}), ${Input.glyph('fire')} ile at, yaklaşıp ${Input.glyph('work')} basılı tutarak bağla. Arkadaşları dağılınca atına atlayıp kaçar. Nişan alırken ${Input.glyph('deadeye')} <b>Odak</b> zamanı yavaşlatır.`,
         done() { const j = this.jackEnt(), S = this.story; S.alive = !!(j && !j.dead); if (j) { j.fleeing = false; j.cornered = false; } } },
       { t: () => Tr('Tapuyu Jack\'in üstünden al'), ev: 'deed', at() { return this.jackEnt(); }, skip() { return this.story.deed; }, chk() { return this.story.deed; },
-        hint: () => Tr`Jack'in yanında ${Input.glyph('interact')} basılı tut: <b>Tapuyu Al</b>.` },
+        hint: () => Tr`Jack'in yanında ${Input.glyph('work')} basılı tut: <b>Tapuyu Al</b>.` },
       { t() { return this.story.alive ? Tr('Jack\'i şerife canlı teslim et') : Tr('Jack\'in cesedini şerife götür'); }, ev: 'deliver', ok: (e) => e && e.quest === 'rival', at() { const j = this.jackEnt(), P = this.player; if (j && j !== P.carry && !(this.horse && this.horse.load && this.horse.load.includes(j))) return j; return this.sDoor(this.sBld('sheriff'), 4); }, wp: true,
         on(S) {
           this.storyRaidEnd(S);

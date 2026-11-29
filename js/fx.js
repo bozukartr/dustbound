@@ -63,10 +63,10 @@ const LEAF_C = ['#b86a24', '#c89032', '#9a4a1e', '#d0a040', '#a85a20'];
 
 const FX = {
   wind: { a: 0.3, s: 0.25, x: 0.25, y: 0, gust: 0, gustT: 5, gustTo: 0 },
-  tracks: [], snowTracks: [], prints: new Map(), smoke: [], leaves: [], ripples: [], srcs: [], movers: [], scratches: [],
+  tracks: [], snowTracks: [], prints: new Map(), smoke: [], leaves: [], ripples: [], srcs: [], movers: [],
   cloudOff: { x: 0, y: 0 },
   g: { gold: 0, blue: 0, desert: 0, rain: 0, cold: 0, swamp: 0, hurt: 0, drunk: 0, frost: 0, poison: 0, de: 0 },
-  temp: 20, tempT: 0, hb: 0, dub: false, grainT: 0, grainI: 0, drunkCss: false,
+  temp: 20, tempT: 0, hb: 0, dub: false, drunkCss: false,
 
   /* Chunk'a gömülmeyip her karede salınarak çizilen nesne mi? (Ayarlar → Grafik → Salınan Bitkiler) */
   dyn(o) { return !!G.settings.sway && SWAY_O[o] !== undefined; },
@@ -94,24 +94,11 @@ const FX = {
       return v;
     };
     this.vigRed = vig('rgba(120,0,0,0)', 'rgba(110,4,0,0.95)', 0.42);
-    this.vigDark = vig('rgba(20,10,0,0)', 'rgba(20,10,0,0.9)', 0.35);
     this.vigGreen = vig('rgba(70,96,12,0)', 'rgba(58,84,8,0.92)', 0.4);
-    // film greni
-    this.grain = [];
-    for (let k = 0; k < 4; k++) {
-      const n = makeCanvas(96, 96), nc = n.getContext('2d'), img = nc.createImageData(96, 96), d = img.data;
-      for (let i = 0; i < d.length; i += 4) {
-        const r = Math.random();
-        if (r < 0.2) { d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = 40 + Math.random() * 70; }
-        else if (r < 0.42) { d[i] = d[i + 1] = d[i + 2] = 0; d[i + 3] = 50 + Math.random() * 90; }
-      }
-      nc.putImageData(img, 0, 0);
-      this.grain.push(n);
-    }
     this.frostC = null;
   },
   reset() {
-    this.tracks.length = 0; this.snowTracks.length = 0; this.smoke.length = 0; this.leaves.length = 0; this.ripples.length = 0; this.srcs.length = 0; this.scratches.length = 0;
+    this.tracks.length = 0; this.snowTracks.length = 0; this.smoke.length = 0; this.leaves.length = 0; this.ripples.length = 0; this.srcs.length = 0;
     for (const k in this.g) this.g[k] = 0;
     this.gradeInit = false;
   },
@@ -192,8 +179,6 @@ const FX = {
       } else q.life -= dt;
       if (q.life <= 0 || q.x < x0 - 200 || q.x > x1 + 200 || q.y < y0 - 200 || q.y > y1 + 200) L.splice(i, 1);
     }
-    // ekran kaydırma çizikleri (odak)
-    for (let i = this.scratches.length - 1; i >= 0; i--) { this.scratches[i].t -= rdt; if (this.scratches[i].t <= 0) this.scratches.splice(i, 1); }
   },
   /* Bir varlığın adımları: iz bırak, suda halka, soğukta nefes */
   mover(e, kind, dt, cold) {
@@ -637,19 +622,7 @@ const FX = {
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, k * (0.4 + pulse * 0.45));
       ctx.drawImage(this.vigRed, 0, 0, vw, vh);
     } else this.hb = 0;
-    // --- Odak: sepya (CSS) + koyu kenar + film greni + çizikler
-    if (g.de > 0.02) {
-      const k = g.de;
-      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = k * 0.55;
-      ctx.drawImage(this.vigDark, 0, 0, vw, vh);
-      this.grainT -= dt;
-      if (this.grainT <= 0) { this.grainT = 1 / 20; this.grainI = (this.grainI + 1 + (Math.random() * 2 | 0)) % this.grain.length; this.gox = Math.random() * 96 | 0; this.goy = Math.random() * 96 | 0; if (Math.random() < 0.3) this.scratches.push({ x: Math.random() * vw | 0, t: rnd(0.08, 0.25), a: rnd(0.15, 0.35) }); }
-      ctx.globalAlpha = k * 0.38; ctx.globalCompositeOperation = 'overlay';
-      const gr = this.grain[this.grainI];
-      for (let y = -this.goy; y < vh; y += 96) for (let x = -this.gox; x < vw; x += 96) ctx.drawImage(gr, x, y);
-      ctx.globalCompositeOperation = 'source-over';
-      for (const s of this.scratches) { ctx.globalAlpha = s.a * k; ctx.fillStyle = '#f0e0c0'; ctx.fillRect(s.x, 0, 1, vh); }
-    }
+    // --- Odak: renk süzgeci ve yumuşak kenar karartması CSS'te (body.deadeye, #fx-deadeye); film greni ve çizik yok
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     // sarhoşken tuvalin hafifçe dönmesi (CSS dönüşümü; sadece gerektiğinde yazılır)
     const cs = G.canvas.style;

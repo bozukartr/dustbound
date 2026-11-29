@@ -9,19 +9,19 @@ const PS = { X: 0, O: 1, SQ: 2, TRI: 3, L1: 4, R1: 5, L2: 6, R2: 7, SHARE: 8, OP
 /* Değiştirilebilir oyun eylemleri (klavye ve kol ayrı) */
 const GAME_ACTIONS = [
   { id: 'moveUp', n: 'İleri', kbOnly: 1 }, { id: 'moveDown', n: 'Geri', kbOnly: 1 }, { id: 'moveLeft', n: 'Sol', kbOnly: 1 }, { id: 'moveRight', n: 'Sağ', kbOnly: 1 },
-  { id: 'sprint', n: 'Koş / Dörtnala' }, { id: 'interact', n: 'Etkileşim / Ata Bin' }, { id: 'aim', n: 'Nişan Al' }, { id: 'fire', n: 'Ateş Et' },
-  { id: 'reload', n: 'Şarjör Değiştir' }, { id: 'melee', n: 'Yakın Dövüş' }, { id: 'crouch', n: 'Çömel / Gizlen' }, { id: 'deadeye', n: 'Odak / Kışkırt' },
+  { id: 'sprint', n: 'Koş / Dörtnala' }, { id: 'interact', n: 'Etkileşim / Ata Bin' }, { id: 'work', n: 'İş (basılı tut) / Kışkırt' }, { id: 'aim', n: 'Nişan Al' }, { id: 'fire', n: 'Ateş Et' },
+  { id: 'reload', n: 'Şarjör Değiştir' }, { id: 'melee', n: 'Yakın Dövüş' }, { id: 'crouch', n: 'Çömel / Gizlen' }, { id: 'deadeye', n: 'Odak (Ağır Çekim)' },
   { id: 'wheel', n: 'Silah Çarkı' }, { id: 'quick', n: 'Hızlı İyileş / Ye' }, { id: 'whistle', n: 'Atı Çağır' }, { id: 'lantern', n: 'Fener' },
   { id: 'mask', n: 'Maske Tak / Çıkar' }, { id: 'satchel', n: 'Çanta' }, { id: 'camp', n: 'Kamp Kur (basılı) / Geniş Radar' }, { id: 'map', n: 'Harita' },
   { id: 'journal', n: 'Günlük' }, { id: 'pause', n: 'Duraklat' }, { id: 'zoomIn', n: 'Yakınlaştır (Piksel Ölçeği +)' }, { id: 'zoomOut', n: 'Uzaklaştır (Piksel Ölçeği −)' },
 ];
 const DEFAULT_KB = {
-  moveUp: ['KeyW'], moveDown: ['KeyS'], moveLeft: ['KeyA'], moveRight: ['KeyD'], sprint: ['ShiftLeft'], interact: ['KeyE'], aim: ['Mouse2'], fire: ['Mouse0'],
-  reload: ['KeyR'], melee: ['KeyF'], crouch: ['KeyC'], deadeye: ['KeyQ'], wheel: ['Tab'], quick: ['KeyT'], whistle: ['KeyH'], lantern: ['KeyL'],
+  moveUp: ['KeyW'], moveDown: ['KeyS'], moveLeft: ['KeyA'], moveRight: ['KeyD'], sprint: ['ShiftLeft'], interact: ['KeyE'], work: ['KeyQ'], aim: ['Mouse2'], fire: ['Mouse0'],
+  reload: ['KeyR'], melee: ['KeyF'], crouch: ['KeyC'], deadeye: ['AltLeft'], wheel: ['Tab'], quick: ['KeyT'], whistle: ['KeyH'], lantern: ['KeyL'],
   mask: ['KeyV'], satchel: ['KeyI'], camp: ['KeyB'], map: ['KeyM'], journal: ['KeyJ'], pause: ['KeyP'], zoomIn: ['Equal', 'NumpadAdd'], zoomOut: ['Minus', 'NumpadSubtract'],
 };
 const DEFAULT_PAD = {
-  sprint: PS.X, interact: PS.TRI, aim: PS.L2, fire: PS.R2, reload: PS.SQ, melee: PS.O, crouch: PS.L3, deadeye: PS.R3, wheel: PS.L1, quick: PS.R1,
+  sprint: PS.X, interact: PS.TRI, work: PS.R3, aim: PS.L2, fire: PS.R2, reload: PS.SQ, melee: PS.O, crouch: PS.L3, deadeye: PS.R3, wheel: PS.L1, quick: PS.R1,
   whistle: PS.UP, lantern: PS.LEFT, mask: null, satchel: PS.RIGHT, camp: PS.DOWN, map: PS.TP, journal: PS.SHARE, pause: PS.OPT, zoomIn: null, zoomOut: null,
 };
 /* Her zaman geçerli ek tuşlar (değiştirilemez) */
@@ -89,11 +89,12 @@ const Input = {
       this.tapped.add(e.code);
       if (!e.repeat) this.justKeys.add(e.code);
       this.device = 'kb';
-      if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace'].includes(e.code) && !this.textFocus) e.preventDefault();
+      if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace', 'AltLeft', 'AltRight'].includes(e.code) && !this.textFocus) e.preventDefault();
       if (e.code === 'Tab') e.preventDefault();
       if (typeof Audio_ !== 'undefined') Audio_.unlock();
     });
-    window.addEventListener('keyup', e => { this.keys.delete(e.code); });
+    // Alt bırakılınca tarayıcı kendi menüsüne odaklanmasın (Odak tuşu Alt)
+    window.addEventListener('keyup', e => { this.keys.delete(e.code); if ((e.code === 'AltLeft' || e.code === 'AltRight') && !this.textFocus) e.preventDefault(); });
     window.addEventListener('blur', () => { this.keys.clear(); this.mouse.b = [false, false, false]; });
     window.addEventListener('mousemove', e => {
       this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.moved = true;
@@ -203,6 +204,13 @@ const Input = {
   pressed(a) { return this.state[a] && !this.prev[a]; },
   released(a) { return !this.state[a] && this.prev[a]; },
   held(a) { return this.hold[a]; },
+  /* iki eylem şu anki cihazda aynı tuşta mı (kolda Odak ile iş varsayılan olarak R3'te: nişan alırken Odak, almıyorken iş) */
+  sameKey(a, b) {
+    if (!this.binds) return false;
+    if (this.device === 'pad') return this.binds.pad[a] != null && this.binds.pad[a] === this.binds.pad[b];
+    const A = this.binds.kb[a] || [], B = this.binds.kb[b] || [];
+    return A.some(c => c && B.includes(c));
+  },
   /* Menülerde tekrar eden basış */
   nav(a, dt) {
     if (this.pressed(a)) { this.repeatT[a] = 0.38; return true; }
@@ -293,6 +301,15 @@ const Input = {
       kb[g.id] = (saved && saved.kb && Array.isArray(saved.kb[g.id])) ? saved.kb[g.id].slice(0, 2) : DEFAULT_KB[g.id].slice();
       if (!g.kbOnly) pad[g.id] = (saved && saved.pad && g.id in saved.pad) ? saved.pad[g.id] : DEFAULT_PAD[g.id];
     }
+    // iş tuşundan önceki kayıt: Odak (ve kışkırt) Q'daydı. Q artık iş tuşudur (basılı tutulan işler, kışkırt), Odak Alt'a
+    // geçer. Odak başka tuşa alınmışsa ona dokunulmaz; Q başka bir eylemdeyse iş tuşsuz kalır (Tuş Atamaları'ndan seçilir).
+    // Kolda iş, Odak'ın (eskiden kışkırtmanın da) tuşunda kalır: nişan alırken Odak, almıyorken iş
+    if (saved && saved.kb && !Array.isArray(saved.kb.work)) {
+      const used = (c, but) => GAME_ACTIONS.some(g => g.id !== but && (kb[g.id] || []).includes(c));
+      if (kb.deadeye.includes('KeyQ') && !used('AltLeft', 'deadeye')) kb.deadeye = DEFAULT_KB.deadeye.slice();
+      if (used('KeyQ', 'work')) kb.work = [null];
+    }
+    if (saved && saved.pad && !('work' in saved.pad)) pad.work = pad.deadeye;
     this.binds = { kb, pad };
   },
   resetBinds(device) {

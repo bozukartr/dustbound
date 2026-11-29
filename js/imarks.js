@@ -72,8 +72,10 @@ const InteractMarks = {
     for (const e of G.ents) if (e.hostile && !e.dead && (e.aggro || (e.kind === 'animal' && e.state === 'attack')) && Math.abs(e.x - P.x) + Math.abs(e.y - P.y) < 520) return true;
     return false;
   },
-  /* görünen eylem: görevin hedefi seçeneklerin içindeyse onun adı */
-  act(ea, gi) { const a = ea[gi > 0 ? gi : 0]; return a ? a.n : ''; },
+  /* görünen eylem: görevin hedefi seçeneklerin içindeyse o, yoksa hedefin öne çıkan eylemi (E'ninki; E'de yoksa Q'nun işi) */
+  pick(c, all, gi) { return gi >= 0 ? all[gi] : UI.primary(c); },
+  /* eylemin tuşu: basılı tutulan iş Q'da, öbürleri E'de */
+  gk(a) { return UI.isWork(a) ? 'work' : 'interact'; },
   /* aday listesini tara: menzildekileri işaretle, görünmeye hazır olanlara sıra ver */
   scan() {
     const P = G.player, W = G.world, now = this.now;
@@ -88,9 +90,10 @@ const InteractMarks = {
       if (key === null || key === undefined || seen.has(key)) continue;
       const kd = this.kind(key);
       const d = dist(P.x, P.y, c.x, c.y);
-      const ea = UI.eActs(c);
-      if (!ea.length) continue;
-      const gi = G.qPromptGoal({ x: c.x, y: c.y, actions: ea }), q = gi >= 0;
+      const all = UI.allActs(c);
+      if (!all.length) continue;
+      const gi = G.qPromptGoal({ x: c.x, y: c.y, actions: all }), q = gi >= 0, A = this.pick(c, all, gi);
+      if (!A) continue;
       // menzil türüne göre; görevin hedefi her zaman tarama menzilinde
       if (!q) {
         if (kd === 'folk' && (d > IMARK.NPC || Math.abs(angDiff(P.ang, Math.atan2(c.y - P.y, c.x - P.x))) > 1.15)) continue;
@@ -104,7 +107,7 @@ const InteractMarks = {
       // ekranda
       if (c.x < C.ox - mx || c.x > C.ox + G.vw + mx || c.y < C.oy - mx || c.y > C.oy + G.vh + mx) continue;
       // aynı eylemin yan yana karoları (ör. birkaç karoluk tezgâh) tek simge: yakındaki aynısı alındıysa atla
-      const act = this.act(ea, gi);
+      const act = A.n;
       if (took.some(t => t.act === act && Math.abs(t.x - c.x) < 56 && Math.abs(t.y - c.y) < 56)) continue;
       took.push({ act, x: c.x, y: c.y });
       seen.add(key);
@@ -113,7 +116,7 @@ const InteractMarks = {
       // menzilden yeterince uzun çıkıp döndüyse (ve epey zaman geçtiyse) yeniden görünebilir
       if (s.out && now - s.out >= IMARK.GONE && s.t0 !== null && now - s.t0 >= (kd === 'folk' ? IMARK.NPC_AGAIN : IMARK.AGAIN)) s.t0 = null;
       if (q && !s.q && s.t0 !== null && now - s.t0 >= IMARK.SHOW) s.t0 = null;   // görevin hedefi oldu: yeniden
-      s.out = 0; s.seen = now; s.q = q; s.kd = kd; s.c = c; s.d = d; s.act = act;
+      s.out = 0; s.seen = now; s.q = q; s.kd = kd; s.c = c; s.d = d; s.act = act; s.gk = this.gk(A);
     }
     // menzilden çıkanlar
     for (const [k, s] of this.st) {
@@ -139,14 +142,16 @@ const InteractMarks = {
   /* odak ("üstüne gelinmiş"): sağ alttaki istemin gösterdiği şey. Belirteci yoksa (ör. tezgâhın başka karosu) aynı
      eylemin yakındaki belirteci, o da yoksa yeni bir belirteç */
   focus() {
-    const cur = UI.holdTarget || UI.curInteract;
+    const cur = UI.holdTarget || UI.workTarget || UI.curInteract;
     if (!cur || cur.key === null || cur.key === undefined || cur.riding || cur.far) return null;
     let s = this.st.get(cur.key);
-    const ea = UI.eActs(cur), gi = G.qPromptGoal({ x: cur.x, y: cur.y, actions: ea }), act = this.act(ea, gi);
+    const all = UI.allActs(cur), gi = G.qPromptGoal({ x: cur.x, y: cur.y, actions: all }), A = this.pick(cur, all, gi);
+    if (!A) return null;
+    const act = A.n;
     if (!s) for (const o of this.st.values()) if (o.c && o.act === act && Math.abs(o.c.x - cur.x) < 56 && Math.abs(o.c.y - cur.y) < 56 && this.now - o.seen < 1) { s = o; break; }
     if (!s) { s = { t0: this.now - IMARK.SHOW, seen: this.now, out: 0, kd: this.kind(cur.key) }; this.st.set(cur.key, s); }
     if (!s.c || s.c.key === cur.key) s.c = cur;
-    s.q = gi >= 0; s.act = act; s.seen = this.now; s.d = 0;
+    s.q = gi >= 0; s.act = act; s.gk = this.gk(A); s.seen = this.now; s.d = 0;
     return s;
   },
   update(dt) {
@@ -165,10 +170,11 @@ const InteractMarks = {
     vis.sort((a, b) => (b === fs) - (a === fs) || a.d - b.d);
     const placed = [];
     for (const s of vis) {
-      if (!s.el) { s.el = document.createElement('div'); s.el.className = 'imk'; s.el.innerHTML = `${Input.glyph('interact')}<i></i>`; root.appendChild(s.el); s.html_ = null; s.cls = ''; s.fadeT = 0; }
+      const gk = s.gk || 'interact';
+      if (!s.el) { s.el = document.createElement('div'); s.el.className = 'imk'; s.el.innerHTML = `${Input.glyph(gk)}<i></i>`; root.appendChild(s.el); s.html_ = null; s.cls = ''; s.fadeT = 0; }
       const f = s === fs, txt = f ? s.act : '';
-      const key = txt + '|' + Input.device;
-      if (s.html_ !== key) { s.html_ = key; s.el.innerHTML = `${Input.glyph('interact')}<i>${txt}</i>`; s.w = 0; }
+      const key = txt + '|' + Input.device + '|' + gk;
+      if (s.html_ !== key) { s.html_ = key; s.el.innerHTML = `${Input.glyph(gk)}<i>${txt}</i>`; s.w = 0; }
       const cls = 'imk on' + (f ? ' f' : '') + (s.q ? ' q' : '');
       if (s.cls !== cls) { s.cls = cls; s.el.className = cls; s.w = 0; }
       if (!s.w || f) { s.w = s.el.offsetWidth || 24; s.h = s.el.offsetHeight || 22; }   // odaktaki genişlerken boyu değişir

@@ -27,12 +27,12 @@ module.exports = {
       const moved = await p.evaluate((d0) => dist(TG.x, TG.y, d0[0], d0[1]), d0);
       t.ok(moved > 15, 'kementli kişi sürüklenmeli', moved);
     });
-    await t.step('E basılı tutunca bağlanır, omuza alınır; yükle koşulamaz', async () => {
+    await t.step('Q basılı tutunca bağlanır, E ile omuza alınır; yükle koşulamaz', async () => {
       await p.evaluate(() => { const P = G.player; P.x = TG.x - 10; P.y = TG.y; P.ang = 0; });
       await t.sleep(250);
       // basılı tutma süresi oyun saatiyle sayılır: makine yüklüyken kare hızı düşse de bağlanana dek (en çok 5 sn) basılı tutulur
-      await p.keyboard.down('KeyE');
-      try { for (let k = 0; k < 50 && (await p.evaluate(() => TG.state)) !== 'tied'; k++) await t.sleep(100); } finally { await p.keyboard.up('KeyE'); }
+      await p.keyboard.down('KeyQ');
+      try { for (let k = 0; k < 50 && (await p.evaluate(() => TG.state)) !== 'tied'; k++) await t.sleep(100); } finally { await p.keyboard.up('KeyQ'); }
       await t.sleep(200);
       t.eq(await p.evaluate(() => TG.state), 'tied', 'bağlanmalı');
       // etkileşim taraması bağlı kişiyi görünce kısa basılır (basış ve bırakış ayrı karelerde işlenir: yükte beklenir)

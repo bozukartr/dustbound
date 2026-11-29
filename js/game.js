@@ -690,14 +690,15 @@ const G = {
     if (I.pressed('map')) { UI.openMap(); return; }
     if (I.pressed('satchel')) { UI.openSatchel(); return; }
     if (I.pressed('journal')) { UI.openJournal(); return; }
-    // dead eye
+    // Odak (ağır çekim; klavyede Alt, kolda R3): nişan alırken açılır. Kolda aynı tuş nişan almıyorken iş tuşudur (klavyede
+    // Q): önünde basılı tutulacak bir iş ya da kışkırtılacak biri varsa o işler (UI.workUpdate)
     if (I.pressed('deadeye')) {
       if (P.deadeye) { P.deadeye = false; }
       else if (P.aiming && P.isArmed && P.de > 12) {
         P.deadeye = true; this.stat('deadeyes', 1); Audio_.tone(120, 0.6, 'sine', 0.15, null, 0, 60);
         this.hintOnce('deadeye', Tr`Odak zamanı yavaşlatır. Çubuk bitince ya da nişanı bırakınca kapanır; ${I.glyph('deadeye')} ile erken kapatabilirsin.`, 7);
       }
-      else if (!P.aiming && UI.qAction()) {}   // nişan almadan, önünde biri varsa: kışkırt
+      else if (!P.aiming && I.sameKey('deadeye', 'work') && UI.workFor(UI.curInteract)) {}   // tuş önündeki işte
       else if (!P.aiming && I.device === 'pad' && !this.binds_zoom()) this.quickZoom(0);   // kolda nişan almadan R3: piksel ölçeğini değiştir
       else if (!P.aiming) UI.feed(Tr('Odak için önce nişan al.'), 'warn');
     }
@@ -1261,14 +1262,15 @@ const G = {
         for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.fillRect(L.x + sx * r - (sx > 0 ? 2 : 0), L.y + sy * r - (sy > 0 ? 0.6 : 0), 2.6, 0.9); ctx.fillRect(L.x + sx * r - (sx > 0 ? 0.6 : 0), L.y + sy * r - (sy > 0 ? 2 : 0), 0.9, 2.6); }
         enemy = hostile;
       }
-      const col = P.deadeye ? '#e03020' : enemy ? '#ff5040' : 'rgba(255,255,255,0.9)';
+      const col = P.deadeye ? '#ff3b26' : enemy ? '#ff5040' : 'rgba(255,255,255,0.9)';
       ctx.fillStyle = col;
       if (P.aiming || P.rsAim) {
         const hk = this.hgK(P, { x: rx, y: ry });   // yüksek zemin (js/highground.js): dağılım ve ▲/▼ işareti
         const sp = P.W && P.W.spread ? P.W.spread * d * (P.deadeye ? 0.2 : 1) * (P.aiming ? 1 : 1.7) * (1 - 0.45 * clamp((P.aimSteady || 0) / 0.7, 0, 1)) * this.hgSpreadMul(hk) + 2 : 3;
-        ctx.fillRect(rx - 0.5, ry - 0.5, 1, 1);
-        ctx.fillRect(rx - sp - 2, ry - 0.5, 2, 1); ctx.fillRect(rx + sp, ry - 0.5, 2, 1);
-        ctx.fillRect(rx - 0.5, ry - sp - 2, 1, 2); ctx.fillRect(rx - 0.5, ry + sp, 1, 2);
+        const XR = [[rx - 0.5, ry - 0.5, 1, 1], [rx - sp - 2, ry - 0.5, 2, 1], [rx + sp, ry - 0.5, 2, 1], [rx - 0.5, ry - sp - 2, 1, 2], [rx - 0.5, ry + sp, 1, 2]];
+        // Odak: koyu dış çizgi (soluk renk süzgecinde de nişangâh seçilsin)
+        if (P.deadeye) { ctx.fillStyle = 'rgba(24,12,6,0.85)'; for (const r of XR) ctx.fillRect(r[0] - 0.75, r[1] - 0.75, r[2] + 1.5, r[3] + 1.5); ctx.fillStyle = col; }
+        for (const r of XR) ctx.fillRect(r[0], r[1], r[2], r[3]);
         this.hgMark(ctx, rx, ry, sp, hk); ctx.fillStyle = col;
         if (P.weapon === 'dynamite') { ctx.strokeStyle = 'rgba(255,200,100,0.6)'; ctx.beginPath(); ctx.arc(rx, ry, 20, 0, TAU); ctx.stroke(); }
       } else { ctx.globalAlpha = 0.5; ctx.fillRect(rx - 0.5, ry - 0.5, 1, 1); ctx.globalAlpha = 1; }

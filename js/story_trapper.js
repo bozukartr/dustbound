@@ -216,7 +216,7 @@ STORIES.trapper = {
           hint: () => Tr`${Input.glyph('wheel')} Silah Çarkı'ndan <b>Yay</b>'ı seç. ${Input.glyph('fire')} basılı tutarak yayı ger, bırakınca ok uçar; tam gerilmiş yay daha uzağa ve sert atar.` },
         { t: () => Tr('Geyiğin derisini yüz'), ev: 'skin', ok: (a) => !!(a && a.type === 'deer'),
           at() { return this.ents.find(e => e.storyDeer && e.dead && !e.skinned && !e.remove) || null; },
-          hint: () => Tr`Avın yanında ${Input.glyph('interact')} basılı tut: <b>Derisini Yüz</b>. Geyik derisi büyüktür; omzuna alınır ya da <b>eyere yüklenir</b>.`,
+          hint: () => Tr`Avın yanında ${Input.glyph('work')} basılı tut: <b>Derisini Yüz</b>. Geyik derisi büyüktür; omzuna alınır ya da <b>eyere yüklenir</b>.`,
           after: () => [
             ['S', Tr('Temiz atış. Hayvan acı çekmedi; ormanın tek kuralı bu.')],
             ['S', Tr('Postu Cedar Falls\'taki kasap dükkânına götür. Kasap kürk de alır; baban da hep ona satardı.')],
@@ -356,7 +356,7 @@ STORIES.trapper = {
           after: () => [['S', Tr('Kemikler... taze değil. Ayı burayı çoktan bırakmış.')], ['S', Tr('Ama bir insan buraya girmiş. Şu ayak izine bak: sağ topuğu içe basıyor. Abel.')]] },
         { t: () => Tr('Fenerle mağarayı keşfet'), ev: 'explore', ok(b) { return !!(b && b.id === this.story.cave.bid); }, at() { return this.story.cave; },
           skip() { return this.story.cave.bid < 0; },
-          hint: () => Tr`Mağara ağzında ${Input.glyph('interact')} basılı tut: <b>Madene Gir</b>. Fenerin çantanda olmalı.`,
+          hint: () => Tr`Mağara ağzında ${Input.glyph('work')} basılı tut: <b>Madene Gir</b>. Fenerin çantanda olmalı.`,
           after: () => [
             ['P', Tr('Babamın bıçağı... Kabzasına bir kâğıt sıkıştırılmış.')],
             ['P', Tr('"Kim bulursa: kulübeme dönüyorum. Ayı peşimde. — A."')],
@@ -376,7 +376,7 @@ STORIES.trapper = {
           after: () => [['P', Tr('Kapı açık. Ocak soğuk. Günlerdir kimse yok.')], ['S', Tr('Etrafa bak. Baban iz bırakmadan bir yere gitmez.')]] },
         { t: () => Tr('Kulübede ipuçlarını incele'), n: 3, ev: 'clue',
           at() { const S = this.story, e = this.ents.find(x => x.trKey && x.trKey.startsWith('clue') && !(S.clues || []).includes(x.ci) && !x.remove); return e || S.fc; },
-          hint: () => Tr`Kulübenin çevresindeki şeylerin yanında ${Input.glyph('interact')} basılı tut: <b>İncele</b>. Üç ipucu var.`,
+          hint: () => Tr`Kulübenin çevresindeki şeylerin yanında ${Input.glyph('work')} basılı tut: <b>İncele</b>. Üç ipucu var.`,
           after: () => [
             ['S', Tr('Günlük, kopmuş kapan, pençe izi. Yaşlı Kral hattı bozmuş; baban da onu durdurmaya kalkmış.')],
             ['S', Tr('Yirmi yıl dedim ya; o ayı yirmi yıldır kimseden korkmadı.')],
@@ -432,7 +432,7 @@ STORIES.trapper = {
       start(S) { const P = this.player; if (!P.has('bandage')) { P.addItem('bandage', 1, true); S.flags.bandGiven = 1; } },
       steps: [
         { t: () => Tr('Babanın yarasını sar'), ev: 'bandage', at() { return this.trWardEnt() || this.story.fp; },
-          hint: () => Tr`Babanın yanında ${Input.glyph('interact')} basılı tut: <b>Yarasını Sar</b>.`,
+          hint: () => Tr`Babanın yanında ${Input.glyph('work')} basılı tut: <b>Yarasını Sar</b>.`,
           after: () => [['K', Tr('Ahh... Elias\'tan daha iyi sarıyorsun. O beni bir keresinde ağaca bağlamıştı.')], ['S', Tr('Kanaması durdu. Hadi, atına.')]] },
         { t: () => Tr('Babanı atının eyerine yükle'), how: 'loadhorse', chk() { return this.trWardHeld() > 0; }, at() { const w = this.trWardEnt(), P = this.player; return P.carry && P.carry.quest === 'ward' ? this.horse : w || this.horse; },
           hint: () => Tr`Babanın yanında ${Input.glyph('interact')} ile <b>Omzuna Al</b>. Atın uzaktaysa ${Input.glyph('whistle')} ile çağır, yanındayken <b>Atına Yükle</b>.`,
