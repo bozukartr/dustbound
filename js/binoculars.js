@@ -12,12 +12,12 @@
      daha uzağa bakar (en çok BINOC_R × 2,2), bakılan yerin çevresinde
      haritanın daha geniş bir kısmı açılır; tepede dürbünü kaldırınca
      çevre bir anda görünür. Görüşe giren hayvanlar, haydutlar, kanun
-     adamları ve yolcular SPOT.T saniye işaretli kalır: radarda, haritada
+     adamları ve yolcular SCOUT.T saniye işaretli kalır: radarda, haritada
      ve başlarının üstünde (yırtıcı ve haydut kırmızı).
    ========================================================== */
 
 const BINOC_R = 420;
-const SPOT = { T: 180, R: 260, LOOK: 120, K: 1.2 };   // işaretin süresi; yüksekliğin ölçüldüğü çevre; gözetleme tepesi yakınlığı; menzil artışı
+const SCOUT = { T: 180, R: 260, LOOK: 120, K: 1.2 };   // işaretin süresi; yüksekliğin ölçüldüğü çevre; gözetleme tepesi yakınlığı; menzil artışı
 
 const BinocSystems = {
   toggleBinoc() {
@@ -70,18 +70,18 @@ const BinocSystems = {
     P.mv = 0; P.spd = 0;
     if ((B.scan = (B.scan || 0) - dt) <= 0) { B.scan = 0.2; this.binocScan(); }
   },
-  /* Gözcülüğün yükseklik payı (0-1): gözetleme tepesinde 1; yoksa oyuncunun yükseltisinin çevresinden (SPOT.R) farkı */
+  /* Gözcülüğün yükseklik payı (0-1): gözetleme tepesinde 1; yoksa oyuncunun yükseltisinin çevresinden (SCOUT.R) farkı */
   binocK() {
     const P = this.player, W = this.world;
     if (!W || W.indoorPx(P.x, P.y)) return 0;
-    if (W.pois.some(p => p.kind === 'landmark' && p.type === 'lookout' && dist2(p.x, p.y, P.x, P.y) < SPOT.LOOK * SPOT.LOOK)) return 1;
+    if (W.pois.some(p => p.kind === 'landmark' && p.type === 'lookout' && dist2(p.x, p.y, P.x, P.y) < SCOUT.LOOK * SCOUT.LOOK)) return 1;
     const e0 = this.elevAt(P.x, P.y);
     let s = 0;
-    for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; s += this.elevAt(P.x + Math.cos(a) * SPOT.R, P.y + Math.sin(a) * SPOT.R); }
+    for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; s += this.elevAt(P.x + Math.cos(a) * SCOUT.R, P.y + Math.sin(a) * SCOUT.R); }
     return clamp((e0 - s / 8) / 28, 0, 1);
   },
   /* dürbünün bakabildiği en uzak yer (px): tepede daha uzak */
-  binocR() { const B = this.binoc; return BINOC_R * (1 + SPOT.K * (B ? B.hk || 0 : 0)); },
+  binocR() { const B = this.binoc; return BINOC_R * (1 + SCOUT.K * (B ? B.hk || 0 : 0)); },
   /* gözcülük işareti: ne olduğuna göre simge ve renk (radar, harita, dünya) */
   spotKind(e) {
     if (e.kind === 'animal') return { ic: 'paw', bad: e.def.beh === 'hostile' || e.def.beh === 'skittish' };
@@ -99,7 +99,7 @@ const BinocSystems = {
     // gözcülük: görüşe giren canlı işaretlenir (yeniyse sayılır)
     const spot = (e) => {
       const was = (e.spotT || 0) > this.t;
-      e.spotT = this.t + SPOT.T;
+      e.spotT = this.t + SCOUT.T;
       if (was) return;
       if (e.kind === 'animal') { if (e.def.beh === 'hostile' || e.def.beh === 'skittish') fresh.beast++; }
       else if (e.role === 'bandit' || e.role === 'target' || e.hostile) fresh.bad++;
@@ -142,7 +142,7 @@ const BinocSystems = {
       if (F.beast) parts.push(Tr`${F.beast} yırtıcı`);
       if (F.law) parts.push(Tr`${F.law} kanun adamı`);
       if (F.man) parts.push(Tr`${F.man} yolcu`);
-      if (parts.length) { UI.feed(Tr`🔭 İşaretlendi: ${parts.join(', ')}. Radarda ve haritada ${Math.round(SPOT.T / 60)} dakika görünür.`); B.ft = 2; }
+      if (parts.length) { UI.feed(Tr`🔭 İşaretlendi: ${parts.join(', ')}. Radarda ve haritada ${Math.round(SCOUT.T / 60)} dakika görünür.`); B.ft = 2; }
       B.fresh = { bad: 0, beast: 0, law: 0, man: 0 };
     }
   },
