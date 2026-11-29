@@ -160,6 +160,19 @@
     m.surf(seg, 1, P2, shade(col, 0.1), [0, y, 0]);
   }
 
+  /* bacağın iki eklemli ters kinematiği: kalçadan ayağa (ileri dx, aşağı dy) → [uyluk, diz] dönmesi (z: uyluk öne +, diz
+     arkaya -). Uyluk 4,2, baldır 5,2 (HUMAN_SK: kalça 9,4, diz 5,2, taban 0); ulaşılamazsa bacak düz uzanır */
+  const LEG1 = 4.2, LEG2 = 5.2;
+  function legIK(dx, dy) {
+    const D = Math.max(1, Math.min(LEG1 + LEG2 - 0.02, Math.hypot(dx, dy)));
+    const a = Math.atan2(dx, dy), cl = (v) => Math.max(-1, Math.min(1, v));
+    const al = Math.acos(cl((LEG1 * LEG1 + D * D - LEG2 * LEG2) / (2 * LEG1 * D)));
+    const kn = Math.acos(cl((LEG1 * LEG1 + LEG2 * LEG2 - D * D) / (2 * LEG1 * LEG2)));
+    return [a + al, -(Math.PI - kn)];
+  }
+  /* çömelmenin ölçüleri: kalça ötelemesi (geri, aşağı), ayağın kök önündeki yeri, adımın yarı boyu ve ayağın kalkışı,
+     gövdenin öne eğimi (radyan) */
+  const CROUCH = { hipX: -0.9, hipY: -4.1, footX: 0.6, stride: 2.1, lift: 1.1, lean: 0.42 };
   /* duruşlar: kemik başına [x, y, z] dönme (x yana açma, y burulma, z öne-arkaya); t: kemik ötelemesi */
   const POSE = {
     stand(t, ph = 0) {
@@ -200,6 +213,40 @@
       return { t: { 1: [-0.4, -3.6, 0] }, 2: [0, 0, 0.35], 3: [0, 0, 0.2], 8: [0, 0, 1.4], 9: [0, 0, -1.55], 10: [0, 0, -0.1], 11: [0, 0, -1.55], 4: [0.1, 0, 0.9], 5: [0, 0, 0.5], 6: [-0.1, 0, 1.0], 7: [0, 0, 0.6] };
     },
     lie() { return { 2: [0, 0, 0], 3: [0, 0.4, 0], 4: [0.25, 0, 0.1], 6: [-0.25, 0, 0.1], 5: [0, 0, 0.2], 7: [0, 0, 0.2] }; },
+    /* çömelme (sinsice): kalça alçak ve biraz geride, gövde öne eğik (CROUCH.lean), baş ileri bakar, kollar dizlerin önünde.
+       Bacaklar iki eklemli ters kinematikle (uyluk 4,2, baldır 5,2) ayağı yere koyar; yürürken her ayak bir adım yolu izler
+       (ileri giderken kalkar, geri giderken yere basar), kalça adımla hafifçe iner kalkar, gövde adıma göre burulur.
+       w: oyunun adım evresi, mv: hız (0-1). cower: korkudan sinmiş (eller başın üstünde, baş eğik) */
+    crouch(t, ph = 0, w = 0, mv = 0, cower = false) {
+      const C = CROUCH, k = Math.min(1, mv * 1.6), s = Math.sin(w), c = Math.cos(w);
+      const hx = C.hipX, hy = 9.4 + C.hipY + (Math.abs(c) * 0.3 - 0.15) * k + Math.sin(t * 1.6 + ph) * 0.04;
+      const leg = (wv) => {
+        const fx = C.footX + C.stride * Math.sin(wv) * k, fy = C.lift * Math.max(0, Math.cos(wv)) * k;
+        return legIK(fx - hx, hy - fy);
+      };
+      const L = leg(w), R = leg(w + Math.PI);
+      const p = {
+        t: { 1: [hx, hy - 9.4, 0] },
+        2: [0, s * 0.06 * k, -C.lean - 0.03 * k], 3: [0, -s * 0.04 * k, C.lean * 0.78],
+        8: [0.1, 0, L[0]], 9: [0, 0, L[1]], 10: [-0.1, 0, R[0]], 11: [0, 0, R[1]],
+        4: [0.14, 0, 0.5 - 0.2 * s * k], 5: [0, 0, 0.85], 6: [-0.14, 0, 0.5 + 0.2 * s * k], 7: [0, 0, 0.85],
+      };
+      if (cower) { p[2] = [0, 0, -0.6]; p[3] = [0, 0, -0.1]; p[4] = [0.5, 0, 2.5]; p[5] = [0, 0, 1.9]; p[6] = [-0.5, 0, 2.5]; p[7] = [0, 0, 1.9]; }
+      return p;
+    },
+    /* iki duruşu karıştır (geçiş): her kemiğin dönmesi ve ötelemesi f oranında */
+    mix(a, b, f) {
+      if (f <= 0) return a;
+      if (f >= 1) return b;
+      const o = { t: {} }, Z = [0, 0, 0], ta = a.t || {}, tb = b.t || {};
+      for (let i = 0; i < 12; i++) {
+        const u = a[i] || Z, v = b[i] || Z;
+        if (a[i] || b[i]) o[i] = [u[0] + (v[0] - u[0]) * f, u[1] + (v[1] - u[1]) * f, u[2] + (v[2] - u[2]) * f];
+        const p = ta[i] || Z, q = tb[i] || Z;
+        if (ta[i] || tb[i]) o.t[i] = [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f];
+      }
+      return o;
+    },
     // omza atılmış beden: kalçadan f kadar bükük (gövde ve bacaklar aşağı sarkar); kollar ve baş yerçekimiyle aşağıda.
     // kök, gövdeyle bacakların açıortayı dik olacak biçimde -(π/2 - f/2) eğilir (js/view3d.js)
     slung(f) {
@@ -384,7 +431,8 @@
     if (mv > 0.05) {
       P[3] = [0, 0, 0.6 * s * mv]; P[4] = [0, 0, -0.6 * s * mv]; P[5] = [0, 0, -0.6 * s * mv]; P[6] = [0, 0, 0.6 * s * mv];
       P.t = { 1: [0, Math.abs(s) * 0.4 * mv, 0] };
-    } else P[2] = [0, Math.sin(t * 0.4 + (a.id || 0)) * 0.3, Math.sin(t * 0.7) * 0.05 - 0.05];
+    } else if (a.state === 'eat') P[2] = [0, Math.sin(t * 2.6 + (a.id || 0)) * 0.12, -0.75 + Math.sin(t * 5.3 + (a.id || 0)) * 0.1];   // avının başında: baş aşağıda, çekiştirir (js/npcfeud.js)
+    else P[2] = [0, Math.sin(t * 0.4 + (a.id || 0)) * 0.3, Math.sin(t * 0.7) * 0.05 - 0.05];
     P[7] = [Math.sin(t * 2 + p) * 0.25, 0, 0];
     return P;
   }
@@ -1514,5 +1562,5 @@
     generic(m, x, z, col = '#6a4a2c', h = 8) { m.set({ mat: MAT.SOLID, flags: 0, bone: 0 }); m.box(x, h / 2, z, 6, h / 2, 5, C(col), { top: shade(C(col), 0.1) }); },
   };
 
-  Object.assign(D3, { HUMAN_SK, HORSE_SK, skelPose, buildHuman, POSE, armPose, reach, buildHorse, HPOSE, buildAnimal, animalSkel, animalPose, P3, FURN });
+  Object.assign(D3, { HUMAN_SK, HORSE_SK, skelPose, buildHuman, POSE, CROUCH, legIK, armPose, reach, buildHorse, HPOSE, buildAnimal, animalSkel, animalPose, P3, FURN });
 })();

@@ -248,6 +248,8 @@ module.exports = {
         const L = W.lines[li], pts = L.pts, q0 = pts[Math.max(0, best[2] - 4)], q1 = pts[Math.min(pts.length - 1, best[2] + 4)], ux = q1[0] - q0[0], uy = q1[1] - q0[1], ul = Math.hypot(ux, uy) || 1;
         const P = G.player; P.x = best[0] + uy / ul * 24; P.y = best[1] - ux / ul * 24;
         if (W.indoorPx(P.x, P.y) || W.blocked(P.x, P.y, 4)) { P.x = best[0] - uy / ul * 24; P.y = best[1] + ux / ul * 24; }
+        // kamera ışınlanmayı yumuşakça izler; yetişmeden bakılırsa trenin arka vagonları görüş çemberinin dışında kalabilir
+        G.cam.x = P.x; G.cam.y = P.y;
         const tr = G.trains.find(x => x.line === L);
         tr.s = L.cum[best[2]] + 40; tr.wait = 60; tr.spd = 0; tr.dir = 1; tr.update(0.016);
         window.__tr = tr;

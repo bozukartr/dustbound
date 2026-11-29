@@ -16,7 +16,7 @@
      - Yürüyüş ve kolun sağ çubuğu kameraya göre; radar kamerayla döner (js/ui.js, D3.radarRot)
    ===================================================================== */
 (() => {
-  const { M4, C, Renderer, GPUMesh, Mesh, LineMesh, MAT, F, buildHuman, buildHorse, buildAnimal, animalSkel, animalPose, skelPose, HUMAN_SK, HORSE_SK, POSE, HPOSE, armPose, reach, P3 } = D3;
+  const { M4, C, Renderer, GPUMesh, Mesh, LineMesh, MAT, F, buildHuman, buildHorse, buildAnimal, animalSkel, animalPose, skelPose, HUMAN_SK, HORSE_SK, POSE, CROUCH, HPOSE, armPose, reach, P3 } = D3;
   const DEG = Math.PI / 180;
   const PITCH = 38 * DEG;        // kamera eğimi (yerden yükseklik açısı)
   const LOOK_YAW = 0.0032;       // fare pikseli başına dönüş (radyan; hassasiyet ayarı ortadayken)
@@ -25,7 +25,7 @@
   const AHEAD = 0.13;            // oyuncu ekran merkezinin bu kadar (görüntü yüksekliği oranı) altında: önde daha çok yer
   const AIM_TOP = 0.12, P_LOW = 0.86;  // nişan ekranın tepesinden bu paydan yukarı çıkmaz; oyuncu bu çizgiden aşağı inmez
   const AIM_H = 11;              // nişan ve imleç bu yükseklikteki düzleme bakar (gövde hizası)
-  const S = D3.state = { ok: true, scene: null, err: null, cap: [], pool: [], meshes: new Map(), skels: new Map(), ms: 0, frames: 0, loads: [], leafK: new WeakMap(),
+  const S = D3.state = { ok: true, scene: null, err: null, cap: [], pool: [], meshes: new Map(), skels: new Map(), ms: 0, frames: 0, loads: [], leafK: new WeakMap(), crouchK: new WeakMap(),
     yaw: 0, pitch: PITCH, aim: AIM_DEF, look: false, relock: false, vc: null, ahead: 1, la: null, wantLock: 0,
     cam: { c: 1, s: 0, st: Math.sin(PITCH), ct: Math.cos(PITCH), u: 0, w: 0, cx: 0, cy: 0, ox: 0, oy: 0, vw: 1, vh: 1, la: 0, ok: false } };
   // fare hassasiyeti (Ayarlar > Kontroller): 0..1, ortası 1×; çarpan 0,25× .. 4×
@@ -401,6 +401,8 @@
   }
   function actors(g, sc, t) {
     const out = [], P = g.player, W = g.world;
+    const nowA = performance.now(), dtA = Math.min(0.1, Math.max(0, (nowA - (S.actT || nowA)) / 1000));   // geçişler için gerçek süre
+    S.actT = nowA;
     let pi = 0;
     const bones = () => S.pool[pi] || (S.pool[pi] = new Float32Array(24 * 16)), next = () => pi++;
     const K = { out, bones, next, sc, hb: new Map() };
@@ -430,9 +432,18 @@
         } else if (st.kneel) pose = POSE.kneel();
         else if ((st.mv || 0) > 0.05) pose = POSE.walk(st.walk || 0, st.mv);
         else pose = POSE.stand(t, ph);
+        // çömelme: ayakta duruştan yumuşakça geçilir (yaklaşık 0,2 sn); yürürken çömelerek adım atılır
+        let ck = 0;
+        if (!lie && !st.riding && st.sit === undefined && !st.kneel) {
+          const want = st.crouch ? 1 : 0, ent = c.e;
+          if (ent) { const k0 = S.crouchK.has(ent) ? S.crouchK.get(ent) : want; ck = clamp(k0 + clamp(want - k0, -dtA * 5, dtA * 5), 0, 1); S.crouchK.set(ent, ck); }
+          else ck = want;
+          if (ck > 0) { const e = ck * ck * (3 - 2 * ck); pose = POSE.mix(pose, POSE.crouch(t, ph, st.walk || 0, st.mv || 0, !!st.cower), e); ck = e; }
+        }
         if (!lie) armPose(pose, st);
-        if (st.crouch && !lie) { pose.t = pose.t || {}; const t1 = pose.t[1] || [0, 0, 0]; pose.t[1] = [t1[0], t1[1] - 2.4, t1[2]]; pose[8] = [0, 0, 0.9]; pose[9] = [0, 0, -1.4]; pose[10] = [0, 0, 0.9]; pose[11] = [0, 0, -1.4]; pose[2] = [0, 0, 0.25]; }
-        if (st.head && !lie) pose[3] = [0, -st.head, 0];
+        // nişan alırken kollar ve baş gövdenin öne eğimini telafi eder (namlu düz kalır)
+        if (ck > 0 && st.aim) { const L = CROUCH.lean * ck; for (const i of [4, 6]) if (pose[i]) pose[i] = [pose[i][0], pose[i][1], pose[i][2] + L]; const h = pose[3] || [0, 0, 0]; pose[3] = [h[0], h[1], L * 0.8]; }
+        if (st.head && !lie) pose[3] = [0, -st.head, (pose[3] && pose[3][2]) || 0];
         let root;
         if (lie) root = M4.mul(M4.translate(X + Math.cos(ang) * 13 * scl, 2.6 * scl, Z + Math.sin(ang) * 13 * scl), M4.mul(M4.rotY(-ang), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(scl, scl, scl))));
         else root = M4.mul(M4.translate(X, y * scl, Z), M4.mul(M4.rotY(-ang), M4.scale(scl, scl, scl)));
@@ -1262,7 +1273,7 @@
       const r = binocUpdate.call(this, dt);
       const B = this.binoc;
       if (B && on3D() && Input.device === 'kb') {
-        const K = S.cam, RB = typeof BINOC_R !== 'undefined' ? BINOC_R : 420, d = clamp(S.aim * 1.6, 40, RB);
+        const K = S.cam, RB = typeof this.binocR === 'function' ? this.binocR() : 420, d = clamp(S.aim * 1.6 * RB / 420, 40, RB);   // tepede daha uzağa (gözcülük)
         B.x = K.fx * d; B.y = K.fy * d; B.mouse = false;
         this.player.ang = Math.atan2(B.y, B.x);
       }
@@ -1352,8 +1363,10 @@
         X.fillStyle = col;
         if (far) X.globalAlpha = 0.7;
         if (P.aiming || P.rsAim) {
-          const sp = Math.round(P.W && P.W.spread ? P.W.spread * d * (P.deadeye ? 0.2 : 1) * (P.aiming ? 1 : 1.7) * (1 - 0.45 * clamp((P.aimSteady || 0) / 0.7, 0, 1)) + 2 : 3);
+          const hk = g.hgK(P, { x: rx, y: ry });   // yüksek zemin (js/highground.js): dağılım ve ▲/▼ işareti
+          const sp = Math.round(P.W && P.W.spread ? P.W.spread * d * (P.deadeye ? 0.2 : 1) * (P.aiming ? 1 : 1.7) * (1 - 0.45 * clamp((P.aimSteady || 0) / 0.7, 0, 1)) * g.hgSpreadMul(hk) + 2 : 3);
           marks(col, [[rx - 0.5, ry - 0.5, 1, 1], [rx - sp - 2.5, ry - 0.5, 2, 1], [rx + sp + 0.5, ry - 0.5, 2, 1], [rx - 0.5, ry - sp - 2.5, 1, 2], [rx - 0.5, ry + sp + 0.5, 1, 2]]);
+          g.hgMark(X, rx, ry, sp, hk); X.fillStyle = col;
           if (P.weapon === 'dynamite') {
             // dinamit en çok 140 birim atılır: çember düşeceği yerde, zeminde
             base(null); X.globalAlpha = 1;
@@ -1366,6 +1379,8 @@
         X.globalAlpha = 1;
         base(null);
       }
+      // gözcülükle işaretlenenler (js/binoculars.js): başlarının üstünde ok
+      if (typeof g.spotDraw === 'function') g.spotDraw(X, P.x - 1000, P.y - 1000, P.x + 1000, P.y + 1000, (x, y) => base(x, y));
       const HP = g.homePreview;
       if (HP) {
         if (HP.t !== undefined && (HP.t -= dt) <= 0) g.homePreview = null;

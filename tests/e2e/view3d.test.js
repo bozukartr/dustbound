@@ -74,13 +74,15 @@ module.exports = {
       t.ok(r.f >= f0 + 2, '3B kareler çiziliyor', { f0, f: r.f });
       t.ok(r.ok && !r.hy && !r.on, 'melez kapalı, 3B açık', r);
       t.eq([r.ds, r.cw, r.ch], [2, r.vw * 2, r.vh * 2], 'tuval yoğunluğu 2 (Çözünürlük: Tam)');
-      // Çözünürlük: Yarım → dünya pikseli başına 1 piksel; Tam'a dönülür
-      const half = await p.evaluate(() => { G.settings.hyRes = 1; G.applySettings(); const o = { ds: G.ds, cw: G.canvas.width, vw: G.vw }; G.settings.hyRes = 0; G.applySettings(); return Object.assign(o, { back: G.ds }); });
-      t.eq([half.ds, half.cw, half.back], [1, half.vw, 2], 'yarım çözünürlükte yoğunluk 1, tama dönülür');
       t.ok(r.parts > 10 && r.bld > 3, 'kasabanın parçaları ve binaları kuruldu', r);
       t.eq(r.saved, 2, 'ayar kaydedildi');
       const l = await look();
       t.ok(l.mean > 40 && l.sd > 8, 'gündüz sahnesi aydınlık ve ayrıntılı', l);
+      // Çözünürlük: Yarım → dünya pikseli başına 1 piksel; Tam'a dönülür (tuval yeniden boyutlanınca temizlenir: görüntü
+      // ölçümünden sonra, ardından birkaç kare)
+      const half = await p.evaluate(() => { G.settings.hyRes = 1; G.applySettings(); const o = { ds: G.ds, cw: G.canvas.width, vw: G.vw }; G.settings.hyRes = 0; G.applySettings(); return Object.assign(o, { back: G.ds }); });
+      t.eq([half.ds, half.cw, half.back], [1, half.vw, 2], 'yarım çözünürlükte yoğunluk 1, tama dönülür');
+      await frames(2);
     });
 
     await t.step('Kontroller: 3B fare hassasiyeti satırı 3B\'de etkin; radar kamerayla döner', async () => {
@@ -440,12 +442,14 @@ module.exports = {
         const closed = { want, mid, k: S.leafK.get(shop) };
         day(13); await fr(5);
         const again = S.leafK.get(shop);
-        return { type: shop.type, open, closed, again, house: house ? { leaf: !!(hp && hp.leaf), k: S.leafK.get(house), known: !!hp } : null };
+        let hk = null;
+        if (house) { TH.goto(house.door.x, house.door.y + 46); await fr(4); const q = S.scene.bparts.get(house.id); hk = { leaf: !!(q && q.leaf), k: S.leafK.get(house), known: !!q, want: G.doorOpen(house) }; }
+        return { type: shop.type, open, closed, again, house: hk };
       });
       t.ok(r.open.leaf && r.open.want && r.open.k === 1, 'açık dükkânın kapısı açık', r);
       t.ok(!r.closed.want && r.closed.mid < 1 && r.closed.k === 0, 'kapanınca kanat döner ve kasada kapalı kalır', r);
       t.eq(r.again, 1, 'açılınca yeniden açık');
-      if (r.house && r.house.known) t.ok(r.house.leaf && r.house.k === 0, 'kilitli ev kapalı', r.house);
+      if (r.house && r.house.known) t.ok(r.house.leaf && !r.house.want && r.house.k === 0, 'kilitli ev kapalı', r.house);
     });
 
     await t.step('ıslıkla çağrılan at otlamaz: gelirken yürür (bacaklar oynar), varınca yeniden otlayabilir', async () => {
@@ -462,6 +466,33 @@ module.exports = {
       });
       t.eq(r.state, 'come', 'at çağrıldı');
       t.ok(!r.graze && r.st && !r.st.graze && r.st.mv > 0.05, 'gelirken otlama duruşunda değil, yürüyor', r);
+    });
+
+    await t.step('çömelme: ayaklar yerde (ters kinematik), çömelerek yürürken ayak kalkıp basar, ayağa kalkış yumuşak', async () => {
+      const r = await p.evaluate(async () => {
+        const S = D3.state, P = G.player, { POSE, legIK } = D3;
+        const fr = async (n) => { const f0 = S.frames; while (S.frames < f0 + n) await new Promise(r => requestAnimationFrame(r)); };
+        // ileri kinematik: kalçadan ayağa (uyluk 4,2, baldır 5,2)
+        const foot = (p, th, kn) => { const hy = 9.4 + p.t[1][1], hx = p.t[1][0]; const kx = hx + 4.2 * Math.sin(th), ky = hy - 4.2 * Math.cos(th); return [kx + 5.2 * Math.sin(th + kn), ky - 5.2 * Math.cos(th + kn)]; };
+        const ik = legIK(1.5, 5.3), fk = [4.2 * Math.sin(ik[0]) + 5.2 * Math.sin(ik[0] + ik[1]), 4.2 * Math.cos(ik[0]) + 5.2 * Math.cos(ik[0] + ik[1])];
+        const still = POSE.crouch(0, 0, 0, 0), fs = foot(still, still[8][2], still[9][2]);
+        let minY = 9, maxY = -9, stanceMax = 0, lowHip = 9;
+        for (let k = 0; k < 16; k++) {
+          const w = k / 16 * Math.PI * 2, q = POSE.crouch(0, 0, w, 0.7), f = foot(q, q[8][2], q[9][2]);
+          minY = Math.min(minY, f[1]); maxY = Math.max(maxY, f[1]); if (Math.cos(w) < -0.2) stanceMax = Math.max(stanceMax, f[1]);
+          lowHip = Math.min(lowHip, 9.4 + q.t[1][1]);
+        }
+        // geçiş: çömelince oyuncunun katsayısı 1'e, kalkınca 0'a gider
+        const o = TH.openSpot(HOME[0], HOME[1], 60); TH.goto(o[0], o[1]); UI.closeAll();
+        P.crouch = true; await fr(1); const k1 = S.crouchK.get(P); await fr(4); const k2 = S.crouchK.get(P);
+        P.crouch = false; await fr(4); const k3 = S.crouchK.get(P);
+        return { fk, still: fs, minY, maxY, stanceMax, lowHip, k1, k2, k3 };
+      });
+      t.ok(Math.abs(r.fk[0] - 1.5) < 0.02 && Math.abs(r.fk[1] - 5.3) < 0.02, 'ters kinematik ayağı hedefe koyar', r.fk);
+      t.ok(Math.abs(r.still[1]) < 0.05, 'çömelmiş dururken ayak yerde', r.still);
+      t.ok(r.minY > -0.05 && r.maxY > 0.6 && r.stanceMax < 0.05, 'çömelerek yürürken ayak yere girmez, adımda kalkar, basan ayak yerde', r);
+      t.ok(r.lowHip < 6, 'kalça alçak', r);
+      t.ok(r.k1 > 0 && r.k2 === 1 && r.k3 === 0, 'çömelip kalkarken yumuşak geçiş', r);
     });
 
     await t.step('dürbün, harita ve ölüm ekranı 3B\'de hatasız', async () => {

@@ -939,9 +939,13 @@ class Player extends Ent {
     const n = Wp.pellets || 1;
     const sa = this.shotAng();
     const ox = this.x + Math.cos(sa) * 8, oy = this.y + Math.sin(sa) * 8;
+    // yüksek zemin (js/highground.js): nişan noktasından yüksekteysen dağılım daralır, menzil uzar; aşağıdaysan tersi
+    const hk = G.hgAim(this);
+    spread *= G.hgSpreadMul(hk);
+    if (hk > 0.5) G.hintOnce('highground', Tr('Yukarıdan ateş ediyorsun: isabetin ve menzilin arttı (nişangâhın yanında ▲). Aşağıdakinin nişanı zayıftır; tepeyi tutan haydutlara karşı da aynısı geçerli.'), 8);
     for (let i = 0; i < n; i++) {
       const a = sa + (Math.random() - 0.5) * spread * 2;
-      G.fireRay(ox, oy, a, Wp.range, Wp.dmg * (1 + lvl * 0.03), this, { weapon: this.weapon, gd: (this.aiming || this.rsAim) ? this.aimDist + rnd(6, 60) : 0 });
+      G.fireRay(ox, oy, a, Wp.range * G.hgRangeK(hk), Wp.dmg * (1 + lvl * 0.03), this, { weapon: this.weapon, gd: (this.aiming || this.rsAim) ? this.aimDist + rnd(6, 60) : 0 });
     }
     G.parts.add('flash', ox, oy, 0, 0, 0.06, 4);
     FX.gunSmoke(ox, oy, sa, Wp.kind === 'long');
@@ -1144,18 +1148,22 @@ class Animal extends Ent {
     if (by === 'player') this.hits = (this.hits || 0) + 1;
     G.parts.burst('blood', this.x, this.y, 3 + dmg / 15, 35, 0.5, 1.4);
     if (this.def.shape === 'bird') G.parts.burst('feather', this.x, this.y, 5, 30, 1, 1, this.def.col);
+    const src = this.hurtBy; this.hurtBy = null;   // vuran ya da ısıran (oyuncu değilse: NPC ya da yırtıcı, js/npcfeud.js)
     if (this.hp <= 0) {
       this.hp = 0; this.dead = true; this.state = 'dead'; this.deadT = 0; this.mv = 0;
       // temiz vuruş: tek kurşunla ya da okla, ilk isabette düştü (post kusursuz çıkar)
       this.clean = by === 'player' && this.hits === 1 && (how === 'gun' || how === 'arrow');
       if (G.player.rope === this) G.player.rope = null;
       if (this.legend) G.legendKilled(this);   // efsane kim vurursa vursun bir daha gelmez (js/legends.js)
-      if (by === 'player') G.onAnimalKill(this, how);
+      if (by === 'player') { G.onAnimalKill(this, how); if (this.prey) G.preyKilled(this); }
       return;
     }
     if (this.bound) { if (this.def.owned && by === 'player') G.crime('livestockHurt', this.x, this.y); return; }
     if (this.legend && G.legendHurt(this)) return;   // efsanenin huyu: kudurur, saldırır ya da çekilir
-    if (this.def.beh === 'flee' || this.def.beh === 'passive') { this.state = 'flee'; this.t = rnd(5, 9); this.fleeFrom(G.player); }
+    const foe = by !== 'player' && src && !src.dead ? src : null;
+    if (this.def.beh === 'flee' || this.def.beh === 'passive') { this.state = 'flee'; this.t = rnd(5, 9); this.threat = foe; this.fleeFrom(foe || G.player); }
+    else if (foe && foe.kind === 'npc' && FEUD.PRED[this.type] && this.def.beh === 'hostile') { this.prey = foe; this.state = 'hunt'; this.t = 20; }   // ateş eden NPC'ye döner
+    else if (foe && this.def.beh === 'skittish') { this.state = 'flee'; this.t = 8; this.threat = foe; this.fleeFrom(foe); }
     else { this.state = 'attack'; this.t = 20; }
     if (this.def.owned && by === 'player') G.crime('livestockHurt', this.x, this.y);
   }
@@ -1221,8 +1229,43 @@ class Animal extends Ent {
     if (this.state === 'wander') target = d.spd * 0.25;
     else if (this.state === 'flee') {
       target = d.spd;
-      if (this.t <= 0) { this.state = 'idle'; this.t = 2; }
-      if (pd < sense * 1.2 && pd > 1 && !(this.railT > 0)) this.ang = turnTo(this.ang, Math.atan2(this.y - P.y, this.x - P.x), dt * 3);
+      const th = this.threat && !this.threat.dead && !this.threat.remove ? this.threat : null;
+      if (th) {
+        // yırtıcıdan kaçar (js/npcfeud.js): peşindeyken kaçış sürer, hafifçe zikzak çizer
+        const td = dist(this.x, this.y, th.x, th.y);
+        if (td < 420 && !(this.railT > 0)) this.ang = turnTo(this.ang, Math.atan2(this.y - th.y, this.x - th.x) + Math.sin(G.t * 1.7 + this.id) * 0.35, dt * 3.5);
+        if (this.t <= 0 && td < 260) this.t = 1.5;
+      }
+      if (this.t <= 0) { this.state = 'idle'; this.t = 2; this.threat = null; }
+      if (!th && pd < sense * 1.2 && pd > 1 && !(this.railT > 0)) this.ang = turnTo(this.ang, Math.atan2(this.y - P.y, this.x - P.x), dt * 3);
+    } else if (this.state === 'hunt') {
+      // av (js/npcfeud.js): yırtıcı avının peşinde; yetişince ısırır, av düşünce başında yer. Oyuncu yaklaşırsa ona döner
+      const tg = this.prey;
+      if (d.beh === 'hostile' && pd < d.aggro * 0.6 && P.hp > 0 && !P.riding) { this.state = 'attack'; this.t = 20; this.prey = null; }
+      else if (!tg || tg.remove || tg.hide || (tg.kind === 'npc' && (tg.mounted || tg.bound))) { this.prey = null; this.state = 'idle'; this.t = 2; }
+      else if (tg.dead) { this.state = 'eat'; this.t = rnd(FEUD.EAT[0], FEUD.EAT[1]); }
+      else {
+        const td = dist(this.x, this.y, tg.x, tg.y), a = Math.atan2(tg.y - this.y, tg.x - this.x);
+        this.ang = turnTo(this.ang, a, dt * 5);
+        target = d.spd * (td > 60 ? 1 : 0.85);
+        if (td < this.r + (tg.r || 4) + 6) {
+          target = 0;
+          if (this.atkCd <= 0) {
+            this.atkCd = 1.1;
+            tg.hurtBy = this;
+            tg.hurt(d.dmg * (tg.kind === 'npc' ? 0.8 : 1.3), 'animal', 'bite');
+            if (this.type === 'bear' || this.type === 'wolf' || this.type === 'cougar') Audio_.growl(this.type, this.x, this.y);
+          }
+        }
+        if (this.t <= 0 || td > 560) { this.prey = null; this.state = 'idle'; this.t = 3; this.huntCd = 20; }
+      }
+    } else if (this.state === 'eat') {
+      // düşürdüğü avın başında yer; yaklaşan oyuncuya avını korumak için saldırır
+      const tg = this.prey;
+      if (tg && !tg.remove) { const td = dist(this.x, this.y, tg.x, tg.y); if (td > this.r + (tg.r || 4) + 5) { target = d.spd * 0.3; this.ang = turnTo(this.ang, Math.atan2(tg.y - this.y, tg.x - this.x), dt * 3); } }
+      if (d.beh === 'hostile' && pd < d.aggro * 0.8 && P.hp > 0 && !P.riding) { this.state = 'attack'; this.t = 20; this.prey = null; }
+      else if (d.beh === 'skittish' && pd < d.aggro * 1.5) { this.state = 'flee'; this.t = 6; this.prey = null; this.fleeFrom(P); }
+      else if (this.t <= 0 || !tg || tg.remove) { this.state = 'idle'; this.t = 4; this.prey = null; this.huntCd = 60; }
     } else if (this.state === 'attack') {
       const tgt = P;
       const a = Math.atan2(tgt.y - this.y, tgt.x - this.x);
@@ -1335,6 +1378,9 @@ class NPC extends Ent {
     this.hp -= dmg;
     if (how !== 'drown') this.hitAt = G.t;   // vuruldu: fark etmemişse atışın geldiği yöne alarm (js/npcsense.js)
     if (how !== 'drown') G.parts.burst('blood', this.x, this.y, 3 + Math.min(dmg, 200) / 12, 35, 0.6, 1.4);
+    const src = this.hurtBy; this.hurtBy = null;   // vuran ya da ısıran (oyuncu değilse, js/npcfeud.js)
+    if (by === 'player' && this.feud) this.feud.player = true;
+    if (by !== 'player' && this.hp > 0 && src) G.feudHurt(this, src);   // başka bir NPC ya da yırtıcı: kaçar ya da karşılık verir
     if (by === 'player' && this.guard) G.guardHit(this);   // kendi korumanı vurdun (js/guards.js)
     else if (by === 'player') {
       // yumruk kavgası: kasabalıya yumruk hemen suç sayılmaz, karakterine göre karşılık verir (brawl.js)
@@ -1376,6 +1422,7 @@ class NPC extends Ent {
       this.hp = 0; this.dead = true; this.state = 'dead'; this.deadT = 0;
       Juice.die(this, how, ps);   // sendeleyip dizlerine çöker, yığılır (js/juice.js)
       G.dropNpcWeapon(this);
+      G.feudDied(this, by === 'player');   // soyguncu öldü: kurtarılan teşekkür eder (js/npcfeud.js)
       if (by === 'player') G.onNpcKill(this, how);
       else if (this.event && this.event.onDeath) this.event.onDeath(this);
     }
@@ -1468,6 +1515,7 @@ class NPC extends Ent {
     this.t -= dt; this.cool -= dt;
     const P = G.player;
     const pd = dist(this.x, this.y, P.x, P.y);
+    if (this.feud && G.feudNpc(this, dt, pd)) return;   // soygun, kurban, savunma (js/npcfeud.js)
     // aranırken kanun adamı seni ancak görür ya da duyarsa düşman olur: ışık, bakış yönü, duruş ve örtü (js/npcsense.js)
     if (this.isLaw && !this.hostile) { if (G.law.level > 0 && G.suspect()) G.senseTick(this, dt); else if (this.awState || this.lkp) G.senseReset(this); }
     if (this.isLaw && this.hostile && (G.law.level === 0 || !G.suspect()) && !this.personal) { if (G.law.level > 0 && pd < 300) this.say(pick([Tr('Nereye kayboldu bu maskeli?'), Tr('Onu gördün mü? Maskeli biri!'), Tr('İzini kaybettik!')]), 2); this.hostile = false; this.state = 'idle'; G.senseReset(this); }
@@ -1492,9 +1540,11 @@ class NPC extends Ent {
       return;
     }
     if (this.state === 'flee') {
-      if (this.mounted) { this.ang = turnTo(this.ang, Math.atan2(this.y - P.y, this.x - P.x), dt * 4); this.walk(dt, 140); }
-      else G.fleeStep(this, P.x, P.y, dt, 80);
-      if (this.t <= 0) { this.state = 'idle'; this.t = 2; this.fleePt = null; this.nav = null; if (this.res) this.goal = null; }
+      // tehditten kaçar: oyuncu ya da (js/npcfeud.js) haydut, yırtıcı
+      const th = this.threat && !this.threat.dead && !this.threat.remove ? this.threat : P;
+      if (this.mounted) { this.ang = turnTo(this.ang, Math.atan2(this.y - th.y, this.x - th.x), dt * 4); this.walk(dt, 140); }
+      else G.fleeStep(this, th.x, th.y, dt, 80);
+      if (this.t <= 0) { this.state = 'idle'; this.t = 2; this.fleePt = null; this.nav = null; this.threat = null; if (this.res) this.goal = null; }
       return;
     }
     if (this.state === 'cower' || this.state === 'hurt' || this.state === 'sit' || this.state === 'static' || this.state === 'sleep') {
@@ -1640,8 +1690,8 @@ class NPC extends Ent {
     if (chance(0.6)) this.say(pick([Tr('Şarjör!'), Tr('Doldurmam lazım!'), Tr('Örtün beni!'), Tr('Mermi!')]), 1.6);
   }
   fight(dt, pd) {
-    // onu vuran korumayı (js/guards.js) bir süre hedef alır
-    if (this.foe && (this.foe.dead || this.foe.remove || !this.foe.guard || (this.foeT -= dt) <= 0)) this.foe = null;
+    // onu vuran korumayı (js/guards.js), kanun adamını ya da direnen yolcuyu (js/npcfeud.js) bir süre hedef alır
+    if (this.foe && (this.foe.dead || this.foe.remove || this.foe.bound || (this.foeT -= dt) <= 0)) this.foe = null;
     const P = this.foe || G.player, W = WEAPONS[this.weapon] || WEAPONS.cattleman;
     if (this.foe) pd = dist(this.x, this.y, P.x, P.y);
     if (this.mag === undefined) this.ammoInit();
@@ -1696,6 +1746,9 @@ class NPC extends Ent {
     if (this.strafeT <= 0) { this.strafe = chance(0.5) ? 1 : -1; this.strafeT = this.mounted ? rnd(4, 7) : rnd(1, 2.5); }
     const tw = this.mounted ? 1.1 : 0.7;
     mx += -Math.sin(a) * tw * this.strafe; my += Math.cos(a) * tw * this.strafe;
+    // yüksek zemine kayar (js/highground.js): yanlarken yokuş yukarı
+    const up = !reloading && !this.mounted ? G.uphill(this.x, this.y) : null;
+    if (up) { mx += up[0] * 0.55; my += up[1] * 0.55; }
     this.walk(dt, (this.mounted ? 120 : 48) * (reloading ? 0.8 : 1), Math.atan2(my, mx));
     if (this.stuck > 0.25) { this.strafe *= -1; this.stuck = 0; }
     this.ang = turnTo(this.ang, a, dt * 8);
@@ -1705,16 +1758,16 @@ class NPC extends Ent {
   /* Atış (yanlayarak çatışma ve siper ortak): yüzü hedefe dönmüş, şarjörde mermi varken. Sapma açısı G.npcSpread
      (js/npccombat.js): rol, mesafe, yürüme, nişan oturtma, hedefin hareketi, ışık, baskı */
   npcFire(P, W, moving) {
-    const pd = dist(this.x, this.y, P.x, P.y);
-    if (this.reloadT > 0 || this.mag <= 0 || this.cool > 0 || pd >= W.range * 0.85) return false;
+    const pd = dist(this.x, this.y, P.x, P.y), hr = G.hgRange(this, P);   // yüksek zemin: menzil (js/highground.js)
+    if (this.reloadT > 0 || this.mag <= 0 || this.cool > 0 || pd >= W.range * 0.85 * hr) return false;
     if (Math.abs(angDiff(this.ang, Math.atan2(P.y - this.y, P.x - this.x))) > 0.35) return false;
     // tetiği çekmeden önce bir kez daha bakar: hedef az önce duvarın ardına geçtiyse ateş etmez
     if (!G.los(this.x, this.y, P.x, P.y)) { this.sees = false; this.seeT = 0.2; this.cool = 0.3; return false; }
     this.cool = W.rate * rnd(3, 5.5) + (this.isLaw ? 0 : 0.3);
     this.mag--;
-    const acc = G.npcSpread(this, P, pd, moving), n = W.pellets ? 4 : 1;
+    const acc = Math.max(0.01, G.npcSpread(this, P, pd, moving) + G.hgSpread(this, P)), n = W.pellets ? 4 : 1;
     const dmg = this.weapon === 'shotgun' ? 7 : this.weapon === 'repeater' ? 13 : this.weapon === 'rifle' ? 22 : 11;
-    for (let i = 0; i < n; i++) G.fireRay(this.x + Math.cos(this.ang) * 7, this.y + Math.sin(this.ang) * 7, this.ang + rnd(-acc, acc), W.range, dmg * (G.difficulty === 'hard' ? 1.25 : 1), this, { npc: true, gd: pd + rnd(4, 50) });
+    for (let i = 0; i < n; i++) G.fireRay(this.x + Math.cos(this.ang) * 7, this.y + Math.sin(this.ang) * 7, this.ang + rnd(-acc, acc), W.range * hr, dmg * (G.difficulty === 'hard' ? 1.25 : 1), this, { npc: true, gd: pd + rnd(4, 50) });
     G.parts.add('flash', this.x + Math.cos(this.ang) * 8, this.y + Math.sin(this.ang) * 8, 0, 0, 0.06, 3.5);
     Juice.muzzle(this.x + Math.cos(this.ang) * 8, this.y + Math.sin(this.ang) * 8);
     if (pd < 500) FX.gunSmoke(this.x + Math.cos(this.ang) * 8, this.y + Math.sin(this.ang) * 8, this.ang, W.kind === 'long');
@@ -1772,7 +1825,7 @@ class NPC extends Ent {
         head: this.lookAt != null ? clamp(angDiff(this.ang, this.lookAt), -1.2, 1.2) : 0,
       });
     } else Spr.human(ctx, this.x + fx, this.y + fy, this.ang + fa, this.look, {
-      walk: this.phase, mv: Math.min(1, this.mv), dead: this.dead, reload: rl, noPool: this.inWater, pool: this.dead ? Math.min(1, (this.deadT || 0) / 6) : 0, soak: this.dead ? Juice.soak(this) : 0, crouch: this.state === 'cower' || this.state === 'sit' || this.state === 'sleep' || this.held || (this.anim && this.anim.k === 'tie') || (this.cov && this.cov.st === 'hide' && !this.dead),
+      walk: this.phase, mv: Math.min(1, this.mv), dead: this.dead, reload: rl, noPool: this.inWater, pool: this.dead ? Math.min(1, (this.deadT || 0) / 6) : 0, soak: this.dead ? Juice.soak(this) : 0, crouch: this.state === 'cower' || this.state === 'sit' || this.state === 'sleep' || this.held || (this.anim && this.anim.k === 'tie') || (this.cov && this.cov.st === 'hide' && !this.dead), cower: this.state === 'cower' && !this.dead,
       anim: this.anim && !this.dead ? this.anim.k : null, animT: this.anim ? this.anim.t : 0, gait: this.walkStyle || (this.gt && this.gt.style),
       hatK: this.anim && this.anim.k === 'tiphat' ? Math.sin(Math.min(1, this.anim.t / this.anim.dur) * Math.PI) : 0,
       aim: !rl && ((this.hostile && (this.aggro || this.isLaw) && !!this.weapon) || this.state === 'robbing' || !!this.gAim), wk: this.weapon ? WEAPONS[this.weapon].kind : (this.state === 'fightFist' ? 'fists' : null),

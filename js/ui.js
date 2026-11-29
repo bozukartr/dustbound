@@ -872,6 +872,8 @@ const UI = {
       icon(p.x, p.y, G.rumored.has(p.id) && !G.discovered.has(p.id) ? 'question' : (PICON[p.kind === 'landmark' ? p.type : p.kind] || 'eye'), '#efe6d2', p.kind === 'camp' ? 'rgba(130,20,14,0.9)' : null);
     }
     if (G.camp) icon(G.camp.x, G.camp.y, 'tent', '#efe6d2');
+    // gözcülükle işaretlenenler (js/binoculars.js): yırtıcı ve haydut kırmızı
+    for (const e of G.ents) if (e.spotT > G.t && !e.dead && !e.remove && !e.hide) { const K = G.spotKind(e); icon(e.x, e.y, K.ic, '#f0e4c8', K.bad ? 'rgba(150,24,18,0.9)' : 'rgba(40,30,20,0.85)', 11); }
     if (G.tycoon && G.year >= OIL.year) G.tycoon.oil.f.forEach((f, i) => { if (!f.known) return; const p = G.oilPos(i); if (Math.abs(p.x - P.x) < 1400 && Math.abs(p.y - P.y) < 1400) icon(p.x, p.y, 'derrick', '#efe6d2', f.own === 'p' ? 'rgba(150,110,20,0.95)' : null, 14); });
     if (G.myWagon && P.riding !== G.myWagon) icon(G.myWagon.x, G.myWagon.y, 'bag', '#f0d8a8', 'rgba(60,36,20,0.95)', 13, true);
     if (G.myCar && P.riding !== G.myCar) icon(G.myCar.x, G.myCar.y, 'car', '#f0d8a8', 'rgba(60,36,20,0.95)', 13, true);
@@ -1368,6 +1370,7 @@ const UI = {
     if (!hid.has('paw')) G.legendMap(c, toS, M.zoom, badge);
     if (G.activeBounty && !G.activeBounty.done && G.activeBounty.status !== 'carried') badge(G.activeBounty.bx || G.activeBounty.x, G.activeBounty.by || G.activeBounty.y, 'skull', 'rgba(150,20,20,0.9)');
     if (G.camp) badge(G.camp.x, G.camp.y, 'tent', 'rgba(30,20,12,0.85)', '#efe6d2');
+    for (const e of G.ents) if (e.spotT > G.t && !e.dead && !e.remove && !e.hide) { const K = G.spotKind(e); badge(e.x, e.y, K.ic, K.bad ? 'rgba(150,24,18,0.9)' : 'rgba(40,30,20,0.85)', '#f0e4c8', 6); }   // gözcülük
     // işletmelerin (altın) ve yük araban
     for (const z of G.biz) { if (z.site) { const l = W.lots.find(x => x.id === z.lot); if (l) badge((l.x + l.w / 2) * TS, (l.y + l.h / 2) * TS, 'pick', 'rgba(170,130,30,0.95)', '#fff', 9); continue; } const b = G.bizBuilding(z); if (b) badge(b.door.x, b.door.y, BICON[b.type] || 'store', 'rgba(170,130,30,0.95)', '#fff', 9); }
     if (G.myWagon && G.player.riding !== G.myWagon) badge(G.myWagon.x, G.myWagon.y, 'bag', 'rgba(60,36,20,0.9)', '#f0d8a8', 9);
