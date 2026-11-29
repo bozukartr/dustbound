@@ -201,7 +201,9 @@ class Horse extends Ent {
     const P = G.player;
     // yaklaşan tren: raydan kaçar; çağrıldıysa rayın kenarında bekler
     const rail = G.railShy(this);
-    if (rail === 'wait') { this.spd = lerp(this.spd, 0, 1 - Math.exp(-dt * 4)); this.mv = this.spd / 60; this.phase += dt * 4; Juice.idle(this, dt, false); return; }
+    if (rail === 'wait') { this.graze = false; this.spd = lerp(this.spd, 0, 1 - Math.exp(-dt * 4)); this.mv = this.spd / 60; this.phase += dt * 4; Juice.idle(this, dt, false); return; }
+    // otlama yalnız boşta: ıslıkla çağrılan ya da ürken at başını kaldırıp yürür (3B'de otlama duruşu bacakları durdururdu)
+    if (this.state === 'come' || this.state === 'flee') this.graze = false;
     if (this.state === 'come') {
       // oyuncu bir binanın içindeyse at kapının yanındaki boş yere gelip bekler (duvara yürümez)
       const B = G.world.buildingAtPx(P.x, P.y);

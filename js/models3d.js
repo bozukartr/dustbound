@@ -1109,6 +1109,22 @@
     m.set({ mat: MAT.SOLID });
     m.box(w / 2, 18.6, 0, w / 2 - 0.15, 0.45, 0.42, trimC); m.box(w / 2, 8.2, 0, w / 2 - 0.15, 0.4, 0.42, trimC);
   };
+  /* yapının kapı kanadı (js/scene3d.js kasası, js/view3d.js açıp kapar): menteşe yerel 0'da, kanat +x yönünde w boyunca,
+     dış yüzü +z. Tek kanatta dış yüzde pirinç tokmak (2D'deki gibi); ahırın iki kanadında çapraz destek (2D'deki X) */
+  P3.doorLeaf = (m, w, h, barn) => {
+    m.set({ mat: MAT.PLANKV, wind: 0, flags: 0, bone: 0, param: 0 });
+    if (barn) {
+      m.box(w / 2, h / 2, 0, w / 2, h / 2, 0.5, C('#5a3a22'));
+      m.set({ mat: MAT.SOLID });
+      const d = Math.hypot(w, h), a = Math.atan2(h, w);
+      for (const sg of [-1, 1]) { m.push(M4.mul(M4.translate(w / 2, h / 2, 0), M4.rotZ(sg * a))); m.box(0, 0, 0.56, d / 2 - 0.7, 0.5, 0.1, C('#a08a68')); m.box(0, 0, -0.56, d / 2 - 0.7, 0.5, 0.1, C('#a08a68')); m.pop(); }
+    } else {
+      m.box(w / 2, (h - 0.5) / 2, 0, w / 2, (h - 0.5) / 2, 0.45, C('#5a3e26'));
+      m.set({ mat: MAT.SOLID });
+      m.box(w - 1.7, h * 0.45, 0.62, 0.45, 0.45, 0.2, BRASS);
+      m.box(w - 1.7, h * 0.45, -0.62, 0.45, 0.45, 0.2, BRASS);
+    }
+  };
   /* yuvarlanan çalı: kuru dallardan top (merkez yerel 0, yarıçap r) */
   P3.tumble = (m, r) => {
     const rng = RNG(Math.round(r * 977));

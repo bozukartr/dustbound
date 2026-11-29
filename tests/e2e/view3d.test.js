@@ -7,7 +7,9 @@
    ot kaybolur, kışın zemin karlanır, elektrik telleri direklere bağlanır. Bina içi ve otelin üst katı (iç duvarlar, oda
    kapıları, merdiven boşluğu, kilitli odaların örtüsü), dürbün, harita ve ölüm ekranı hatasız; taşınan yük karakterin
    elinde ya da omzunda (yerde sürüklenmez), eyerdeki yük atın sırtında, bırakılan sandık yerde, yük arabasının kasasındaki
-   post, leş ve ceset kasada; kamp 3B modeldir ve ateşi kurulduğu anda ışık verir; kayıt yüklenince sahne
+   post, leş ve ceset kasada; kamp 3B modeldir ve ateşi kurulduğu anda ışık verir; menüde Esc yalnız menüyü kapatır (fare
+   kilidi Esc bırakılınca gelir, duraklat menüsü açılmaz); kapı kanadı yapı açıkken açık, kapanınca kasada kapalı; ıslıkla
+   çağrılan at otlamadan yürür; kayıt yüklenince sahne
    yeni dünyayla kurulur; Melez'e dönünce 3B çizim durur.
    Test tarayıcısı ekran kartsız (yazılımla) çizer: 3B kare orada yaklaşık bir saniye sürer, test bu yüzden az kare bekler. */
 const WAGON_HL_T = 9.5 * 1.8 + 4;   // yük arabası gövdesinin yarı boyu (js/townlife.js WAGON_HL) ve pay
@@ -378,6 +380,88 @@ module.exports = {
       for (const k of ['pelt', 'deer', 'body']) t.ok(r.wag[k] && r.wag[k].by && r.wag[k].h > 12 && r.wag[k].d < WAGON_HL_T, k + ' kasada (yerde değil)', r.wag);
       t.ok(r.camp && r.mesh, 'kamp 3B model', r);
       t.ok(r.light && r.light.k > 1 && r.light.r > 80, 'kamp ateşi gece ışık verir', r);
+    });
+
+    await t.step('menüde Esc menüyü kapatır, duraklat menüsü açılmaz; fare kilidi Esc bırakılınca geri gelir; oynarken kilit düşerse duraklatılır', async () => {
+      // başsız tarayıcı fareyi kilitlemez: kilit isteği ve bırakma taklit edilir (pointerlockchange olayıyla)
+      await p.evaluate(() => {
+        const c = G.canvas, F = window.FAKELOCK = { el: null, req: 0, rq: c.requestPointerLock, ex: document.exitPointerLock };
+        const fire = () => document.dispatchEvent(new Event('pointerlockchange'));
+        Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => F.el });
+        c.requestPointerLock = () => { F.req++; F.el = c; setTimeout(fire, 0); };
+        document.exitPointerLock = () => { F.el = null; setTimeout(fire, 0); };
+        F.fire = fire;
+        UI.closeAll(); TH.goto(HOME[0], HOME[1]);
+        F.el = c; fire();
+      });
+      await frames(2);
+      const r0 = await p.evaluate(() => { UI.openShop('general', 'Mağaza'); return { look: D3.state.look }; });
+      await frames(3);
+      const inMenu = await p.evaluate(() => ({ look: D3.state.look, pl: !!FAKELOCK.el, stack: UI.stack.length, req: FAKELOCK.req }));
+      await p.keyboard.down('Escape');
+      await frames(3);
+      const down = await p.evaluate(() => ({ stack: UI.stack.length, req: FAKELOCK.req, paused: document.body.classList.contains('paused') }));
+      await p.keyboard.up('Escape');
+      await t.sleep(300);
+      await frames(3);
+      const up = await p.evaluate(() => ({ stack: UI.stack.length, req: FAKELOCK.req, look: D3.state.look, paused: document.body.classList.contains('paused') }));
+      // oynarken kilit düşerse (tarayıcıda Esc) birkaç kare sonra duraklat menüsü açılır
+      await t.sleep(600);
+      await p.evaluate(() => { FAKELOCK.el = null; FAKELOCK.fire(); });
+      await frames(7);
+      const lost = await p.evaluate(() => ({ paused: document.body.classList.contains('paused'), stack: UI.stack.length }));
+      await p.evaluate(() => {
+        const F = FAKELOCK; UI.closeAll();
+        delete document.pointerLockElement; G.canvas.requestPointerLock = F.rq; document.exitPointerLock = F.ex;
+      });
+      t.ok(r0.look && !inMenu.look && !inMenu.pl && inMenu.stack === 1, 'menü açılınca kilit bırakıldı', { r0, inMenu });
+      t.ok(down.stack === 0 && !down.paused, 'Esc menüyü kapattı, duraklat menüsü açılmadı', down);
+      t.eq(down.req, inMenu.req, 'Esc basılıyken kilit istenmedi');
+      t.ok(up.req === inMenu.req + 1 && up.look && up.stack === 0 && !up.paused, 'Esc bırakılınca kilit geri geldi, duraklatılmadı', up);
+      t.ok(lost.paused && lost.stack === 1, 'oynarken kilit düşünce duraklat menüsü açıldı', lost);
+    });
+
+    await t.step('kapı kanadı: açık dükkânda içe açık, kapanınca kasada kapalı (döner); kilitli ev ve içine girilmeyen yapı kapalı', async () => {
+      const r = await p.evaluate(async () => {
+        const S = D3.state, W = G.world;
+        const fr = async (n) => { const f0 = S.frames; while (S.frames < f0 + n) await new Promise(r => requestAnimationFrame(r)); };
+        const day = (h) => { G.clock = Math.floor(G.clock / 1440) * 1440 + h * 60; };
+        const T = W.towns.slice().sort((a, b) => Math.hypot(a.cx - HOME[0], a.cy - HOME[1]) - Math.hypot(b.cx - HOME[0], b.cy - HOME[1]))[0];
+        const shop = T.buildings.find(b => b.type === 'general' && b.enter && !b.shut) || T.buildings.find(b => ['butcher', 'tailor', 'barber', 'bank'].includes(b.type) && b.enter && !b.shut);
+        const house = T.buildings.find(b => b !== shop && !b.shut && b.def && b.def.lock && b.type !== 'saloon');
+        UI.closeAll(); day(13);
+        TH.goto(shop.door.x, shop.door.y + 46); G.player.ang = -Math.PI / 2;
+        await fr(4);
+        const part = S.scene.bparts.get(shop.id), hp = house && S.scene.bparts.get(house.id);
+        const open = { leaf: !!(part && part.leaf), want: G.doorOpen(shop), k: S.leafK.get(shop) };
+        day(23.5); await fr(1);
+        const want = G.doorOpen(shop), mid = S.leafK.get(shop);
+        await fr(5);
+        const closed = { want, mid, k: S.leafK.get(shop) };
+        day(13); await fr(5);
+        const again = S.leafK.get(shop);
+        return { type: shop.type, open, closed, again, house: house ? { leaf: !!(hp && hp.leaf), k: S.leafK.get(house), known: !!hp } : null };
+      });
+      t.ok(r.open.leaf && r.open.want && r.open.k === 1, 'açık dükkânın kapısı açık', r);
+      t.ok(!r.closed.want && r.closed.mid < 1 && r.closed.k === 0, 'kapanınca kanat döner ve kasada kapalı kalır', r);
+      t.eq(r.again, 1, 'açılınca yeniden açık');
+      if (r.house && r.house.known) t.ok(r.house.leaf && r.house.k === 0, 'kilitli ev kapalı', r.house);
+    });
+
+    await t.step('ıslıkla çağrılan at otlamaz: gelirken yürür (bacaklar oynar), varınca yeniden otlayabilir', async () => {
+      const r = await p.evaluate(async () => {
+        const S = D3.state, P = G.player, h = G.horse;
+        const fr = async (n) => { const f0 = S.frames; while (S.frames < f0 + n) await new Promise(r => requestAnimationFrame(r)); };
+        const o = TH.openSpot(HOME[0], HOME[1], 90); TH.goto(o[0], o[1]);
+        h.dead = false; if (P.riding) P.dismount(); h.rider = null;
+        h.x = o[0] + 160; h.y = o[1]; h.spd = 0; h.state = 'idle'; h.graze = true; h.t = 5;
+        G._whistleT = -99; G.whistle();
+        await fr(2);
+        const cap = S.cap.find(c => c.k === 'horse' && c.e === h);
+        return { state: h.state, graze: h.graze, st: cap && { graze: !!cap.st.graze, mv: cap.st.mv } };
+      });
+      t.eq(r.state, 'come', 'at çağrıldı');
+      t.ok(!r.graze && r.st && !r.st.graze && r.st.mv > 0.05, 'gelirken otlama duruşunda değil, yürüyor', r);
     });
 
     await t.step('dürbün, harita ve ölüm ekranı 3B\'de hatasız', async () => {
