@@ -1772,7 +1772,7 @@ class NPC extends Ent {
         head: this.lookAt != null ? clamp(angDiff(this.ang, this.lookAt), -1.2, 1.2) : 0,
       });
     } else Spr.human(ctx, this.x + fx, this.y + fy, this.ang + fa, this.look, {
-      walk: this.phase, mv: Math.min(1, this.mv), dead: this.dead, reload: rl, noPool: this.inWater, pool: this.dead ? Math.min(1, (this.deadT || 0) / 6) : 0, soak: this.dead ? Juice.soak(this) : 0, crouch: this.state === 'cower' || this.state === 'sit' || this.state === 'sleep' || this.held || (this.anim && this.anim.k === 'tie') || (this.cov && this.cov.st === 'hide' && !this.dead),
+      walk: this.phase, mv: Math.min(1, this.mv), dead: this.dead, reload: rl, noPool: this.inWater, pool: this.dead ? Math.min(1, (this.deadT || 0) / 6) : 0, soak: this.dead ? Juice.soak(this) : 0, crouch: this.state === 'cower' || this.state === 'sit' || this.state === 'sleep' || this.held || (this.anim && this.anim.k === 'tie') || (this.cov && this.cov.st === 'hide' && !this.dead), cower: this.state === 'cower' && !this.dead,
       anim: this.anim && !this.dead ? this.anim.k : null, animT: this.anim ? this.anim.t : 0, gait: this.walkStyle || (this.gt && this.gt.style),
       hatK: this.anim && this.anim.k === 'tiphat' ? Math.sin(Math.min(1, this.anim.t / this.anim.dur) * Math.PI) : 0,
       aim: !rl && ((this.hostile && (this.aggro || this.isLaw) && !!this.weapon) || this.state === 'robbing' || !!this.gAim), wk: this.weapon ? WEAPONS[this.weapon].kind : (this.state === 'fightFist' ? 'fists' : null),
