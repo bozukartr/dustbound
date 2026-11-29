@@ -868,7 +868,7 @@ const UI = {
     }
     for (let pi = 0; pi < W.pois.length; pi++) {
       const p = W.pois[pi];
-      if (!G.discovered.has(p.id) && !G.rumored.has(p.id)) continue;
+      if (p.gone || (!G.discovered.has(p.id) && !G.rumored.has(p.id))) continue;   // toplanan kamp haritadan kalkar
       icon(p.x, p.y, G.rumored.has(p.id) && !G.discovered.has(p.id) ? 'question' : (PICON[p.kind === 'landmark' ? p.type : p.kind] || 'eye'), '#efe6d2', p.kind === 'camp' ? 'rgba(130,20,14,0.9)' : null);
     }
     if (G.camp) icon(G.camp.x, G.camp.y, 'tent', '#efe6d2');
@@ -1123,7 +1123,7 @@ const UI = {
     const known = (t) => G.visited.has(t.id) || G.reveal[((t.cy / TS / 4) | 0) * FW + ((t.cx / TS / 4) | 0)];
     const types = MAP_LEGEND_B[key];
     if (types) for (const t of W.towns) if (known(t)) for (const b of t.buildings) if (types.includes(b.type)) out.push({ x: b.door.x, y: b.door.y, n: b.name });
-    const poi = (f) => { for (const p of W.pois) if (f(p, G.discovered.has(p.id), G.rumored.has(p.id))) out.push({ x: p.x, y: p.y, n: p.n }); };
+    const poi = (f) => { for (const p of W.pois) if (!p.gone && f(p, G.discovered.has(p.id), G.rumored.has(p.id))) out.push({ x: p.x, y: p.y, n: p.n }); };
     if (key === 'house') poi((p, k) => k && (p.kind === 'property' || p.kind === 'home'));
     else if (key === 'tent') poi((p, k) => k && p.kind === 'camp');
     else if (key === 'eye') poi((p, k) => k && !['camp', 'property', 'home'].includes(p.kind));
@@ -1191,7 +1191,7 @@ const UI = {
   mapSetWaypoint(wx, wy) {
     // yakın bir simgeye yapış
     let best = null, bd = (30 / this.map.zoom * TS) ** 2;
-    for (const p of G.world.pois) if (G.discovered.has(p.id) || G.rumored.has(p.id)) { const d = dist2(p.x, p.y, wx, wy); if (d < bd) { bd = d; best = p; } }
+    for (const p of G.world.pois) if (!p.gone && (G.discovered.has(p.id) || G.rumored.has(p.id))) { const d = dist2(p.x, p.y, wx, wy); if (d < bd) { bd = d; best = p; } }
     if (best) { wx = best.x; wy = best.y; }
     G.setWaypoint(wx, wy, best && G.discovered.has(best.id) ? best.n : null);
     this.feed(Tr('📍 Hedef işaretlendi'));
@@ -1230,7 +1230,7 @@ const UI = {
     let best = null, bd = (26 / this.map.zoom * TS) ** 2;
     const pin = this.mapPinAt(wx, wy);
     if (pin) { best = { n: pin.n, desc: Input.device === 'pad' ? Tr`Senin işaretin · ${Input.glyph('alt')} sil` : Tr('Senin işaretin · tıkla: hedef, sağ tık: sil') }; bd = 0; }
-    for (const p of G.world.pois) if (G.discovered.has(p.id) || G.rumored.has(p.id)) { const d = dist2(p.x, p.y, wx, wy); if (d < bd) { bd = d; best = p; } }
+    for (const p of G.world.pois) if (!p.gone && (G.discovered.has(p.id) || G.rumored.has(p.id))) { const d = dist2(p.x, p.y, wx, wy); if (d < bd) { bd = d; best = p; } }
     for (const t of G.world.towns) if (G.visited.has(t.id) || G.reveal[((t.cy / TS / 4) | 0) * FW + ((t.cx / TS / 4) | 0)]) { const d = dist2(t.cx, t.cy, wx, wy); if (d < bd * 4) { bd = d / 4; best = { n: t.n, desc: t.desc + (G.visited.has(t.id) ? '' : Tr(' (Henüz ziyaret edilmedi)')) }; } }
     let html = '';
     const lh = !best && G.legendMapInfo(wx, wy, 26 / this.map.zoom * TS);   // efsane işareti (js/legends.js)
@@ -1338,6 +1338,7 @@ const UI = {
     // yerler
     c.font = '13px serif';
     for (const p of W.pois) {
+      if (p.gone) continue;   // toplanan haydut kampı
       const known = G.discovered.has(p.id), rum = G.rumored.has(p.id);
       let show = known || rum;
       if (hid.has(!known ? 'question' : p.kind === 'camp' ? 'tent' : p.kind === 'property' || p.kind === 'home' ? 'house' : 'eye')) continue;
@@ -2137,7 +2138,7 @@ const UI = {
         ['gfxPreset', Tr('Hazır Ayar'), 'opt', Tr('Bütün grafik ayarlarını tek seçimle kurar. Düşük: zayıf bilgisayarlar ve tümleşik ekran kartları için; Melez yarım çözünürlükte, gölge, parlama, bulut ve süslemeler kapalı. Orta: yarım çözünürlük, sade gölge ve temel efektler. Yüksek: oyunun tam görünümü. Ultra: daha ince güneş gölgesi ve daha çok parçacık. Aşağıdan tek bir ayarı değiştirince seviye Özel olur.')],
         ['_hDraw', Tr('Çizim'), 'hdr'],
         ['gfx', Tr('Çizim Yöntemi'), 'opt', Tr('Melez: iki kat piksel ayrıntısı, güneşe göre gölgeler, duvarda duran gece ışıkları, ışıyan pencereler ve fenerler. Klasik: eski düz çizim; zayıf bilgisayarlar için daha hafif. 3B: dünya üç boyutlu çizilir; fare kamerayı döndürür ve nişanı taşır, radar kamerayla döner (geliştirme aşamasında). Ekran kartı bulunamazsa Klasik kullanılır.')],
-        ['hyRes', Tr('Çözünürlük'), 'opt', Tr('Melez çizimin ekrana çizildiği yoğunluk. Tam: dünya pikseli başına 2x2 piksel; ışık ve gölge daha ince, kamera yarım piksel adımlarla kayar. Yarım: dünya pikseli başına 1 piksel; ekran kartının işi dörtte bire iner, kare sayısı en çok bu ayarla artar.'), 'hy'],
+        ['hyRes', Tr('Çözünürlük'), 'opt', Tr('Melez ve 3B çizimin ekrana çizildiği yoğunluk. Tam: dünya pikseli başına 2x2 piksel; pikseller daha ince, ışık, gölge ve dış hatlar daha keskin, kamera yarım piksel adımlarla kayar. Yarım: dünya pikseli başına 1 piksel; ekran kartının işi dörtte bire iner, kare sayısı en çok bu ayarla artar.'), 'hy3'],
         ['fpsCap', Tr('Kare Hızı Sınırı'), 'opt', Tr('Saniyede en çok kaç kare çizileceği. Sınırsız: ekranın tazeleme hızı kadar. 60\'ı tutturamayan bilgisayarda 30 seçmek, 30 ile 50 arasında dalgalanan kare hızından daha akıcı görünür; dizüstünde pil ve ısı da azalır.')],
         ['gpu', Tr('Ekran Kartı'), 'opt', Tr('Oyunun çizileceği ekran kartı. Otomatik, varsa güçlü (harici) kartı kullanır. Dizüstünde tasarruflu (tümleşik) kart pili uzatır ama Melez çizimde kare sayısı düşer.')],
         ['_hLight', Tr('Işık ve Gölge'), 'hdr'],
@@ -2189,11 +2190,11 @@ const UI = {
     };
     // yalnızca Melez (satırın 5. öğesi 'hy') ya da yalnızca 3B çizimde ('d3') etkili ayar: öbür çizimde soluk görünür,
     // yan panel söyler
-    const hyOnly = (row) => (row[4] === 'hy' && !G.hybridOn()) || (row[4] === 'd3' && G.settings.gfx !== 2);
+    const hyOnly = (row) => (row[4] === 'hy' && !G.hybridOn()) || (row[4] === 'd3' && G.settings.gfx !== 2) || (row[4] === 'hy3' && !G.hybridOn() && G.settings.gfx !== 2);
     const side = (row) => {
       const [k, n, t, d0] = row;
       const now = G.settings.gfx === 2 ? Tr('Bu ayar yalnızca Melez çizimde etkilidir; şu an 3B çizim kullanılıyor.') : Tr('Bu ayar yalnızca Melez çizimde etkilidir; şu an Klasik çizim kullanılıyor.');
-      const d = d0 + (row[4] === 'hy' ? `<div class="st-hyn">${hyOnly(row) ? now : Tr('Yalnızca Melez çizimde etkilidir.')}</div>` : row[4] === 'd3' ? `<div class="st-hyn">${hyOnly(row) ? Tr('Bu ayar yalnızca 3B çizimde etkilidir; Çizim Yöntemi şu an 3B değil.') : Tr('Yalnızca 3B çizimde etkilidir.')}</div>` : '');
+      const d = d0 + (row[4] === 'hy3' ? `<div class="st-hyn">${hyOnly(row) ? Tr('Bu ayar Melez ve 3B çizimde etkilidir; şu an Klasik çizim kullanılıyor.') : Tr('Melez ve 3B çizimde etkilidir.')}</div>` : row[4] === 'hy' ? `<div class="st-hyn">${hyOnly(row) ? now : Tr('Yalnızca Melez çizimde etkilidir.')}</div>` : row[4] === 'd3' ? `<div class="st-hyn">${hyOnly(row) ? Tr('Bu ayar yalnızca 3B çizimde etkilidir; Çizim Yöntemi şu an 3B değil.') : Tr('Yalnızca 3B çizimde etkilidir.')}</div>` : '');
       const T = TABS[m.tab];
       return `<div class="st-side-ic">${Icons.glyph(T.g, '#c9a45c')}</div><div class="ps-t">${n}</div>${t !== 'link' ? `<div class="st-side-v">${valTxt(k, t)}</div>` : ''}<div class="ps-d st-desc">${d}</div>${k === 'gpu' ? this.gpuSide() : ''}${k in DEF ? `<div class="st-def">${Tr`Varsayılan:`} ${t === 'vol' ? Math.round(DEF[k] * 100) + '%' : t === 'bool' || t === 'tog' ? (DEF[k] ? Tr('Açık') : Tr('Kapalı')) : OPTL[k][DEF[k]]}</div>` : ''}`;
     };
@@ -2249,7 +2250,7 @@ const UI = {
       const fk = m.focusEl ? m.focusEl.dataset.k : focusKey;
       el.innerHTML = `<div class="p-head st-head"><div class="p-title">${Tr`Ayarlar`}</div></div>
         <div class="p-tabs st-tabs">${Input.glyph('tabL')}${TABS.map((x, i) => `<span class="tab ${i === m.tab ? 'on' : ''}" data-tab="${i}">${Icons.glyph(x.g, 'currentColor')}${x.n}</span>`).join('')}${Input.glyph('tabR')}</div>
-        <div class="p-body st-body"><div class="p-list scroll st-list">${T.rows.map(r => r[2] === 'hdr' ? `<div class="st-hdr">${r[1]}</div>` : `<div class="p-item nav st-row${hyOnly(r) ? ' st-dim' : ''}" data-k="${r[0]}" data-t="${r[2]}" ${r[2] !== 'link' ? 'data-lr' : ''}><span class="pi-l">${r[1]}${r[4] === 'hy' ? `<i class="st-tag">${Tr('Melez')}</i>` : r[4] === 'd3' ? `<i class="st-tag">${Tr('3B')}</i>` : ''}</span><span class="st-ctl">${control(r[0], r[2])}</span></div>`).join('')}</div><div class="p-side st-side"></div></div>
+        <div class="p-body st-body"><div class="p-list scroll st-list">${T.rows.map(r => r[2] === 'hdr' ? `<div class="st-hdr">${r[1]}</div>` : `<div class="p-item nav st-row${hyOnly(r) ? ' st-dim' : ''}" data-k="${r[0]}" data-t="${r[2]}" ${r[2] !== 'link' ? 'data-lr' : ''}><span class="pi-l">${r[1]}${r[4] === 'hy' ? `<i class="st-tag">${Tr('Melez')}</i>` : r[4] === 'd3' ? `<i class="st-tag">${Tr('3B')}</i>` : r[4] === 'hy3' ? `<i class="st-tag">${Tr('Melez')}</i><i class="st-tag">${Tr('3B')}</i>` : ''}</span><span class="st-ctl">${control(r[0], r[2])}</span></div>`).join('')}</div><div class="p-side st-side"></div></div>
         <div class="p-foot st-foot"><span class="st-hint">${Tr`${Input.glyph('left')}${Input.glyph('right')} Değiştir &nbsp; ${Input.glyph('tabL')}${Input.glyph('tabR')} Sekme`}</span>
           <span class="st-btns"><button class="st-btn nav" data-act="reset">${Input.glyph('alt')} ${Tr`Sekmeyi Varsayılana Döndür`}</button><button class="st-btn nav pref" data-act="close">${Input.glyph('back')} ${Tr`Kaydet ve Kapat`}</button></span></div>`;
       $('[data-act="close"]', el).onclick = () => { Audio_.ui('ok'); m.onBack(); };
@@ -2684,7 +2685,7 @@ const UI = {
   rumor() {
     if (!G.spend(SVC.rumor)) return;
     if (G.storyRumor()) return;
-    const unk = G.world.pois.filter(p => (p.kind === 'landmark' || p.kind === 'camp') && !G.discovered.has(p.id) && !G.rumored.has(p.id));
+    const unk = G.world.pois.filter(p => (p.kind === 'landmark' || p.kind === 'camp') && !p.gone && !G.discovered.has(p.id) && !G.rumored.has(p.id));
     const line = pick(LINES.rumor);
     // tanınmış birine barmen bir kasabanın şerifinin rüşvet alıp almadığını da fısıldar (js/influence.js)
     const shs = G.infLv(G.influence()) >= 1 ? G.world.towns.filter(t => t.buildings.some(x => x.type === 'sheriff' && !x.shut) && !G.onPay(t)) : [];
@@ -2735,7 +2736,7 @@ const UI = {
         { icon: '⏳', label: Tr('Ateş Başında Bekle'), fn: () => this.openWait() },
         ...(P.has('harmonica') ? [{ icon: '🎵', label: Tr('Mızıka Çal'), fn: () => { const d = Audio_.harmonica(); P.deCore = Math.min(100, P.deCore + 15); P.energy = Math.min(100, P.energy + 3); G.advanceClock(15); this.feed(Tr('🎵 Ateşin başında hüzünlü bir ezgi çaldın.')); } }] : []),
         { icon: '💾', label: Tr('Oyunu Kaydet'), fn: () => G.saveGame() },
-        { icon: '⛺', label: Tr('Kampı Topla'), fn: () => { if (G.camp) { G.camp.remove = true; G.ents = G.ents.filter(e => e !== G.camp); G.camp = null; } this.pop(); } },
+        { icon: '⛺', label: Tr('Kampı Topla'), fn: () => { G.packCamp(); this.pop(); } },
       ],
     });
   },
@@ -2967,7 +2968,7 @@ const UI = {
       const crimes = [Tr('Tren soygunu'), Tr('Cinayet'), Tr('At hırsızlığı'), Tr('Banka soygunu'), Tr('Posta arabası soygunu'), Tr('Firar'), Tr('Sığır hırsızlığı')];
       G.bounties = [];
       for (let k = 0; k < 3; k++) {
-        const cands = W.pois.filter(p => p.kind === 'landmark' || p.kind === 'camp');
+        const cands = W.pois.filter(p => (p.kind === 'landmark' || p.kind === 'camp') && !p.gone);
         const p = pick(cands);
         const sex = chance(0.85) ? 'm' : 'f';
         G.bounties.push({ id: 'b' + G.day + k, name: pick(NAMES[sex]) + ' "' + pick([Tr('Kara'), Tr('Deli'), Tr('Sessiz'), Tr('Kör'), Tr('Kızıl'), Tr('Tilki'), Tr('Çakal'), Tr('Topal')]) + '" ' + pick(NAMES.last), crime: pick(crimes), reward: rndi(5, 20) * 5, x: p.x + rnd(-60, 60), y: p.y + rnd(-60, 60), where: p.n, hench: rndi(1, 3) });

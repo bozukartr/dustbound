@@ -36,10 +36,10 @@ const DevSystems = {
     for (const t of this.world.towns) { const d = dist2(x, y, t.cx, t.cy); if (d < bd) { bd = d; best = t; } }
     return best;
   },
-  /* Kasabanın çevresindeki haydut kampları (dünyaya göre sabit) */
+  /* Kasabanın çevresindeki haydut kampları (dünyaya göre; toplanan kamp sayılmaz, haydutların ele geçirdiği eski kamp sayılır) */
   devCamps(t) {
     const C = this._devCamps || (this._devCamps = {});
-    if (C[t.id] === undefined) C[t.id] = this.world.pois.filter(p => p.kind === 'camp' && dist2(p.x, p.y, t.cx, t.cy) < DEV_CAMP_R * DEV_CAMP_R).length;
+    if (C[t.id] === undefined) C[t.id] = this.world.pois.filter(p => p.kind === 'camp' && !p.gone && dist2(p.x, p.y, t.cx, t.cy) < DEV_CAMP_R * DEV_CAMP_R).length;
     return C[t.id];
   },
   /* Kader olayları: dünya tohumundan, kasaba başına bir kez hesaplanır */

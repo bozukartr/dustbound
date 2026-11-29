@@ -1,14 +1,16 @@
 'use strict';
 /* 3B çizim tam oyunda (js/gl3d.js, models3d.js, scene3d.js, view3d.js): Ayarlar → Grafik → Çizim Yöntemi'nde Melez ve
-   Klasik'in yanında 3B seçeneği; seçilince dünya 3B çizilir (tuval yoğunluğu 1, melez kapalı), Kontroller'deki 3B fare
+   Klasik'in yanında 3B seçeneği; seçilince dünya 3B çizilir (tuval yoğunluğu Çözünürlük ayarıyla: Tam 2, Yarım 1; melez kapalı), Kontroller'deki 3B fare
    hassasiyeti satırı etkinleşir, radar kamerayla döner. Ekran kartı yoksa (tarayıcı yazılımla çiziyor) 3B açılmaz:
    ayar geri döner ve bildirilir. Sahne akışlıdır: kameranın çevresindeki parçalar kurulur, uzaklaşanlar atılır; dünya
    değişince ilgili parça yeniden kurulur. Her dış nesne türünün, uçurumun, köprünün ve otomobilin 3B modeli var; toplanan
    ot kaybolur, kışın zemin karlanır, elektrik telleri direklere bağlanır. Bina içi ve otelin üst katı (iç duvarlar, oda
    kapıları, merdiven boşluğu, kilitli odaların örtüsü), dürbün, harita ve ölüm ekranı hatasız; taşınan yük karakterin
-   elinde ya da omzunda (yerde sürüklenmez), eyerdeki yük atın sırtında, bırakılan sandık yerde; kayıt yüklenince sahne
+   elinde ya da omzunda (yerde sürüklenmez), eyerdeki yük atın sırtında, bırakılan sandık yerde, yük arabasının kasasındaki
+   post, leş ve ceset kasada; kamp 3B modeldir ve ateşi kurulduğu anda ışık verir; kayıt yüklenince sahne
    yeni dünyayla kurulur; Melez'e dönünce 3B çizim durur.
    Test tarayıcısı ekran kartsız (yazılımla) çizer: 3B kare orada yaklaşık bir saniye sürer, test bu yüzden az kare bekler. */
+const WAGON_HL_T = 9.5 * 1.8 + 4;   // yük arabası gövdesinin yarı boyu (js/townlife.js WAGON_HL) ve pay
 module.exports = {
   name: '3B çizim (tam oyun)',
   timeout: 300000,
@@ -69,7 +71,10 @@ module.exports = {
       }));
       t.ok(r.f >= f0 + 2, '3B kareler çiziliyor', { f0, f: r.f });
       t.ok(r.ok && !r.hy && !r.on, 'melez kapalı, 3B açık', r);
-      t.eq([r.ds, r.cw, r.ch], [1, r.vw, r.vh], 'tuval yoğunluğu 1');
+      t.eq([r.ds, r.cw, r.ch], [2, r.vw * 2, r.vh * 2], 'tuval yoğunluğu 2 (Çözünürlük: Tam)');
+      // Çözünürlük: Yarım → dünya pikseli başına 1 piksel; Tam'a dönülür
+      const half = await p.evaluate(() => { G.settings.hyRes = 1; G.applySettings(); const o = { ds: G.ds, cw: G.canvas.width, vw: G.vw }; G.settings.hyRes = 0; G.applySettings(); return Object.assign(o, { back: G.ds }); });
+      t.eq([half.ds, half.cw, half.back], [1, half.vw, 2], 'yarım çözünürlükte yoğunluk 1, tama dönülür');
       t.ok(r.parts > 10 && r.bld > 3, 'kasabanın parçaları ve binaları kuruldu', r);
       t.eq(r.saved, 2, 'ayar kaydedildi');
       const l = await look();
@@ -341,6 +346,38 @@ module.exports = {
       t.ok(r.horse && r.horse.by && r.horse.h > 24, 'eyerdeki yük atın sırtında', r);
       t.ok(r.ground && !r.ground.by && r.ground.h < 6, 'bırakılan sandık yerde, 3B', r);
       await p.evaluate(() => { G.ents = G.ents.filter(e => e.kind !== 'crate' && !(e.kind === 'npc' && e.dead)); });
+    });
+
+    await t.step('yük arabasının kasasındaki post, leş ve ceset kasada; kamp 3B model, ateşi kurulduğu anda ışık verir (gece)', async () => {
+      const r = await p.evaluate(async () => {
+        const P = G.player, S = D3.state;
+        const fr = async (n) => { const f0 = S.frames; while (S.frames < f0 + n) await new Promise(r => requestAnimationFrame(r)); };
+        const o = TH.openSpot(HOME[0], HOME[1], 70); TH.goto(o[0], o[1]);
+        // kasada: sandık, post, leş, ceset
+        if (G.myWagon) { G.myWagon.remove = true; G.myWagon = null; }
+        const w = G.spawnMyWagon(o[0] + 40, o[1] + 30, 0, ['dry']);
+        const pelt = new Pelt(0, 0, 'wolf_pelt', 1), deer = new Animal(0, 0, 'deer'); deer.dead = true; deer.state = 'dead'; deer.hp = 0;
+        const body = new NPC(0, 0, 'bandit', {}); body.dead = true; body.hp = 0; body.state = 'dead';
+        w.load = [pelt, deer, body];
+        await fr(2);
+        const at = (it) => S.loads.find(l => l.it === it), bed = (it) => { const l = at(it); return l && { h: l.h, by: l.by === w, d: Math.hypot(l.x - w.bx, l.y - w.by) }; };
+        const wag = { pelt: bed(pelt), deer: bed(deer), body: bed(body) };
+        w.remove = true; G.myWagon = null;
+        // gece kamp kurulur
+        G.clock = Math.floor(G.clock / 1440) * 1440 + 23 * 60;
+        if (!P.has('bedroll')) P.addItem('bedroll', 1, true);
+        for (const e of G.ents) if (e.hostile) e.remove = true;
+        G.law.level = 0; if (G.camp) G.packCamp();
+        G.setupCamp(); UI.closeAll();
+        await fr(2);
+        const C = G.camp, L = C && (S.lights || []).find(l => Math.abs(l.x - C.x) < 1 && Math.abs(l.y - C.y) < 1);
+        const out = { wag, camp: !!C, light: L && { r: L.r, k: L.k }, mesh: S.meshes.has('campsite') };
+        G.packCamp(); G.clock = Math.floor(G.clock / 1440) * 1440 + 13 * 60;
+        return out;
+      });
+      for (const k of ['pelt', 'deer', 'body']) t.ok(r.wag[k] && r.wag[k].by && r.wag[k].h > 12 && r.wag[k].d < WAGON_HL_T, k + ' kasada (yerde değil)', r.wag);
+      t.ok(r.camp && r.mesh, 'kamp 3B model', r);
+      t.ok(r.light && r.light.k > 1 && r.light.r > 80, 'kamp ateşi gece ışık verir', r);
     });
 
     await t.step('dürbün, harita ve ölüm ekranı 3B\'de hatasız', async () => {

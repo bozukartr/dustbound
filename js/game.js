@@ -48,6 +48,7 @@ const G = {
     this.visited = new Set(); this.discovered = new Set(); this.rumored = new Set();
     this.props = []; this.family = { spouse: null, children: [] }; this.romances = {}; this.stable = [];
     this.campCleared = {}; this.chestsOpened = {}; this.graves = {}; this.dailyTalk = {}; this.robbed = {}; this.lostItems = []; this.events = [];
+    this.dynCamps = []; this.campsGone = {}; this.dynCampSeq = 0;   // haydutların ele geçirdiği eski kamplar, toplanan haydut kampları
     this.treasure = null; this.activeBounty = null; this.bounties = null; this.stash = {}; this.resMem = {}; this._feltOk = false; this.fireHeat = 0; this.heatLoad = 0; this.coldLoad = 0; this.debugUsed = false;
     if (typeof Bubbles !== 'undefined') Bubbles.clear();
     if (typeof AwareMarks !== 'undefined') AwareMarks.clear();
@@ -192,9 +193,10 @@ const G = {
     this.os = OVERSCAN;
     this.vw = Math.ceil(W / s * OVERSCAN); this.vh = Math.ceil(H / s * OVERSCAN);
     const c = this.canvas;
-    // melez çizimde tuval iki kat yoğun (dünya pikseli başına 2x2 piksel); klasikte ve Melez yarım çözünürlükte 1.
+    // melez ve 3B çizimde tuval iki kat yoğun (dünya pikseli başına 2x2 piksel); klasikte ve yarım çözünürlükte 1.
     // hy: melez çizim açık mı (yoğunluktan ayrı: yarım çözünürlükte melez açık, yoğunluk 1)
-    const hy = this.hybridOn(), ds = hy && !this.settings.hyRes ? 2 : 1;
+    const hy = this.hybridOn(), d3 = typeof D3 !== 'undefined' && typeof D3.want3D === 'function' && D3.want3D();
+    const ds = (hy || d3) && !this.settings.hyRes ? 2 : 1;
     if (hy && !this.hy && this.world) HY.flush(this.world);   // klasikteyken değişen yerler eskimiş kalmasın
     this.hy = hy; this.ds = ds;
     document.body.classList.toggle('hyb', hy);   // melezde renk tonu ışık geçişinde (tuvalde CSS süzgeci yok)
@@ -339,7 +341,7 @@ const G = {
       weather: this.weather, loads: [this.heatLoad || 0, this.coldLoad || 0], law: this.law, honor: this.honor, bank: this.bank, scars: this.scars, stats: this.stats, skills: this.skills, achieved: this.achieved,
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
-      story: this.saveStory(), hideout: this.hideout, upB: this.upB ? this.upB.id : null, hotelRent: this.hotelRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, debugUsed: !!this.debugUsed, savedAt: Date.now(),
+      story: this.saveStory(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, hotelRent: this.hotelRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
     try {
       Platform.set(slotKey(this.slot, kind), JSON.stringify(data));
@@ -463,6 +465,8 @@ const G = {
     this.loadLegends(d.legends);
     this.pokerTables = d.poker || {};
     this.loadHaul(d.haul);
+    // kurulu kamp, haydutların ele geçirdiği eski kamplar ve toplanan kamplar (kamp yerlerinin haydutları anlık görüntüde)
+    try { this.loadCamps(d.camps); } catch (e) { console.warn('kamplar yüklenemedi', e); }
     // çevredeki dünya kaldığı gibi: NPC'ler, hayvanlar, arabalar, cesetler, yerdeki eşyalar
     try { this.loadEnts(d.world); } catch (e) { console.warn('dünya anlık görüntüsü yüklenemedi', e); }
     this.hideout = d.hideout || null; this.placeHideout();

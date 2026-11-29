@@ -170,6 +170,15 @@ const BizSystems = {
     return need;
   },
   myWagonNear(x, y, r = 90) { const w = this.myWagon; return w && !w.remove && dist(w.x, w.y, x, y) < r ? w : null; },
+  /* Kendi yük arabanın herhangi bir yanına (atlar, gövdenin önü ya da arkası) r px'ten yakın mı */
+  myWagonReach(x, y, r = 16) {
+    const w = this.myWagon;
+    if (!w || w.remove || w.bx === undefined) return null;
+    for (const c of w.circles()) if (dist(c[0], c[1], x, y) < c[2] + r) return w;
+    return null;
+  },
+  /* Arabadaki yük sayısı: sandıklar ve omuzdan konan yükler (post, leş, ceset, bağlı kişi); en çok WAGON_CAP */
+  wagonUsed(w) { return w.crates.length + (w.load ? w.load.length : 0); },
   /* Satın alınan sandıkları yerleştir: önce yakındaki yük arabası, sonra at, sonra omuz, kalanı kapının önüne */
   buyGoods(b, g, p, n) {
     if (!this.spend(p * n)) return;
@@ -207,6 +216,7 @@ const BizSystems = {
     if (h) for (const e of h.load) if ((e.kind === 'crate' && ok(e.g)) || (B.goods === 'meat' && e.kind === 'animal' && e.dead)) out.push({ from: 'h', h, e, meat: e.kind === 'animal' });
     const w = this.myWagonNear(b.door.x, b.door.y, 140);
     if (w) w.crates.forEach((g, k) => { if (ok(g)) out.push({ from: 'w', w, g }); });
+    if (w && B.goods === 'meat') for (const e of w.load) if (e.kind === 'animal' && e.dead) out.push({ from: 'h', h: w, e, meat: true });   // kasada leş
     return out;
   },
   deliverGoods(b) {
@@ -226,11 +236,9 @@ const BizSystems = {
     this.skillXp('strength', 1);
     UI.feed(Tr`📦 ${b.name}: ${n} ${GOODS[B.goods].n} teslim edildi. Stok ${this.bizStockWord(z)}.`);
   },
-  /* Omuzdaki sandık için ek eylemler (taşıma menüsü) */
+  /* Omuzdaki sandık için ek eylemler (taşıma menüsü; Arabaya Yükle her yük için: carryInteraction) */
   bizCarryActions(e, acts) {
     const P = this.player, W = this.world;
-    const w = this.myWagonNear(P.x, P.y, 40) || (this.myWagon && dist(this.myWagon.bx, this.myWagon.by, P.x, P.y) < 30 ? this.myWagon : null);
-    if (w) acts.push({ n: Tr`Arabaya Yükle (${w.crates.length}/${WAGON_CAP})`, fn: () => this.stowOnWagon(w) });
     const b = W.buildingAtPx(P.x, P.y) || W.buildings.find(bb => dist2(bb.door.x, bb.door.y, P.x, P.y) < 40 * 40);
     const z = this.bizOf(b);
     if (z && !z.site) {
@@ -238,13 +246,15 @@ const BizSystems = {
       else acts.push({ n: Tr('Bu işletme bu malı kullanmaz'), fn: () => UI.feed(Tr`${b.name} ${BIZ[z.type].goods ? GOODS[BIZ[z.type].goods].n : Tr('mal')} istiyor.`, 'warn') });
     }
   },
+  /* Omuzdaki yük arabanın kasasına: mal sandığı (işletmeye teslim için sayılır) ya da post, leş, ceset, bağlı kişi */
   stowOnWagon(w) {
     const P = this.player, e = P.carry;
     if (!e) return true;
-    if (e.kind !== 'crate') { UI.feed(Tr('Arabaya yalnızca mal sandıkları yüklenir.'), 'warn'); return false; }
-    if (w.crates.length >= WAGON_CAP) { UI.feed(Tr('Araba dolu.'), 'warn'); return false; }
-    P.carry = null; w.crates.push(e.g);
+    if (this.wagonUsed(w) >= WAGON_CAP) { UI.feed(Tr('Araba dolu.'), 'warn'); return false; }
+    P.carry = null; P.lift = null;
+    if (e.kind === 'crate') w.crates.push(e.g); else w.load.push(e);
     Audio_.thud(0.2);
+    UI.feed(Tr`${this.carryName(e)} arabaya yüklendi (${this.wagonUsed(w)}/${WAGON_CAP}).`);
     return true;
   },
   /* Kendi yük arabanın eylemleri */
@@ -252,6 +262,8 @@ const BizSystems = {
     const P = this.player, acts = [{ n: Tr('Arabayı Sür'), fn: () => P.mount(w) }];
     const kinds = [...new Set(w.crates)];
     for (const g of kinds) acts.push({ n: Tr`İndir: ${GOODS[g].n} (${w.crates.filter(x => x === g).length})`, fn: () => { if (P.carry) { UI.feed(Tr('Elin dolu.'), 'warn'); return; } w.crates.splice(w.crates.indexOf(g), 1); P.carry = new Crate(0, 0, g); Audio_.thud(0.2); } });
+    // kasadaki öbür yükler (post, leş, ceset, bağlı kişi) tek tek omza alınır
+    for (const e of w.load) acts.push({ n: Tr`İndir: ${this.carryName(e)}`, fn: () => { if (P.carry) { UI.feed(Tr('Elin dolu.'), 'warn'); return; } const k = w.load.indexOf(e); if (k < 0) return; w.load.splice(k, 1); P.carry = e; Audio_.thud(0.2); } });
     return acts;
   },
   /* At ya da araba üstünden, kendi işletmenin kapısında: malı boşalt */
@@ -271,7 +283,7 @@ const BizSystems = {
     const p = this.vehSpot(b, false, 1);   // kapının sağ önünde; lamba, direk, çit ya da başka bir araç varsa boş bir yerde
     this.spawnMyWagon(p.x, p.y, p.ang, []);
     UI.toast(Tr('Yük Arabası'), Tr`Ahırın önünde seni bekliyor. ${WAGON_CAP} sandık taşır.`, 'horse');
-    this.hintOnce('mywagon', Tr`Yük arabana binip at gibi sürersin. Sandığı omzundayken arabanın yanında <b>Arabaya Yükle</b>; işletmenin kapısına arabayla gelince <b>Malı Boşalt</b>. Arabanı herhangi bir ahıra getirtebilirsin.`, 10);
+    this.hintOnce('mywagon', Tr`Yük arabana binip at gibi sürersin. Omzundaki yükü (sandık, post, leş, ceset) arabanın yanında <b>Arabaya Yükle</b>; işletmenin kapısına arabayla gelince <b>Malı Boşalt</b>. Arabanı herhangi bir ahıra getirtebilirsin.`, 10);
   },
   spawnMyWagon(x, y, ang, crates) {
     const w = Wagon.owned(x, y, ang);
@@ -360,7 +372,7 @@ const BizSystems = {
     const w = this.myWagon;
     const ground = this.ents.filter(e => e.kind === 'crate' && !e.remove).map(e => ({ x: Math.round(e.x), y: Math.round(e.y), g: e.g }));
     const c = this.myCar;
-    return { list: this.biz, lots: this.lotsOwned, wagon: w ? { x: Math.round(w.x), y: Math.round(w.y), ang: w.ang, crates: w.crates, riding: this.player.riding === w } : null, ground,
+    return { list: this.biz, lots: this.lotsOwned, wagon: w ? { x: Math.round(w.x), y: Math.round(w.y), ang: w.ang, crates: w.crates, load: (w.load || []).map(e => this.serCarry(e)), riding: this.player.riding === w } : null, ground,
       car: c ? { x: Math.round(c.x), y: Math.round(c.y), ang: c.ang, riding: this.player.riding === c } : null };
   },
   loadBiz(d) {
@@ -369,6 +381,7 @@ const BizSystems = {
     this.bizApplyWorld();
     if (d.wagon) {
       const w = this.spawnMyWagon(d.wagon.x, d.wagon.y, d.wagon.ang || 0, d.wagon.crates || []);
+      w.load = (d.wagon.load || []).map(x => this.deserCarry(x));
       if (d.wagon.riding && !this.player.riding) { w.x = this.player.x; w.y = this.player.y; w.trail(true); this.player.mount(w, true); }
     }
     if (d.car) {

@@ -667,6 +667,8 @@ class Wagon extends Ent {
       ctx.fillStyle = shadeHex(this.body, -0.25); ctx.fillRect(-9, -4, 16, 8);
       ctx.fillStyle = shadeHex(this.body, 0.2); ctx.fillRect(-10, -5, 18, 1.2); ctx.fillRect(-10, 3.8, 18, 1.2);
       this.crates.forEach((g, k) => { const cx = -7.5 + (k >> 1) * 3.8, cy = (k & 1) ? 1.8 : -1.8; Spr.goods(ctx, cx, cy, g, 0.55); });
+      // kasaya konan öbür yükler (post, leş, ceset): sandıklardan sonraki yerlerde
+      if (this.load) this.load.forEach((e, j) => { const k = this.crates.length + j, cx = -7.5 + (k >> 1) * 3.8, cy = (k & 1) ? 1.8 : -1.8; Spr.carried(ctx, e, cx, cy, 0, 0.5); });
     } else {
       ctx.fillStyle = this.body; ctx.fillRect(-10, -5, 18, 10);
       ctx.fillStyle = '#e8e0cc'; ctx.beginPath(); ctx.ellipse(-3, 0, 7.5, 5.6, 0, 0, TAU); ctx.fill();   // branda
@@ -1051,7 +1053,7 @@ const TownLifeSystems = {
     const P = this.player, acts = [];
     if (w.rider) return;
     if (w.coach) { if (!w.passenger) add(w.x, w.y, w.name, this.coachActions(w), 3); return; }
-    if (w.mine) { add(w.x, w.y, w.name, this.myWagonActions(w), 3); return; }
+    if (w.mine) { const nb = dist2(P.x, P.y, w.bx, w.by) < dist2(P.x, P.y, w.x, w.y); add(nb ? w.bx : w.x, nb ? w.by : w.y, w.name, this.myWagonActions(w), 3); return; }   // arkasından da (gövdeye yakınsan gövdede)
     if (w.hauler) { this.haulerActions(w, add); return; }
     if (w.driver) {
       // sürücüyle araba giderken de selamlaşılır; durmuş arabanın sürücüsü zorla indirilebilir (seçeneklerde)

@@ -116,14 +116,15 @@
     const sh = document.createElement('canvas').getContext('2d');   // oyunun dönüşüm yığını (gölge)
     let real = null;
     const st = { base: null, h: 0, snap: false };
+    // dönüşüm tuval pikseliyledir (dünya pikseli başına S.D piksel): dayanak noktası dünya pikseline çevrilip izdüşürülür
     const place = (x, y) => {
-      const M = sh.getTransform();
+      const M = sh.getTransform(), D = S.D || 1;
       let sx, sy, h = st.h;
-      if (st.base) { sx = st.base[0]; sy = st.base[1]; h = st.base[2] || 0; } else { sx = M.a * x + M.c * y + M.e; sy = M.b * x + M.d * y + M.f; }
+      if (st.base) { sx = st.base[0]; sy = st.base[1]; h = st.base[2] || 0; } else { sx = (M.a * x + M.c * y + M.e) / D; sy = (M.b * x + M.d * y + M.f) / D; }
       const q = flat2s(sx, sy, h);
       // snap: dayanak piksel merkezine oturur (nişangâh ve işaretler yarım piksel payıyla çizildiğinden keskin kalır)
-      if (st.snap) { q[0] = Math.floor(q[0]) + 0.5; q[1] = Math.floor(q[1]) + 0.5; }
-      real.setTransform(M.a, M.b, M.c, M.d, M.e + q[0] - sx, M.f + q[1] - sy);
+      if (st.snap) { q[0] = (Math.floor(q[0] * D) + 0.5) / D; q[1] = (Math.floor(q[1] * D) + 0.5) / D; }
+      real.setTransform(M.a, M.b, M.c, M.d, M.e + (q[0] - sx) * D, M.f + (q[1] - sy) * D);
     };
     const XF = new Set(['translate', 'rotate', 'scale', 'transform', 'setTransform', 'resetTransform']);
     const PT = { moveTo: 0, lineTo: 0, quadraticCurveTo: 2, bezierCurveTo: 4, arcTo: 2, arc: 0, ellipse: 0, fillText: 1, strokeText: 1 };
@@ -179,6 +180,7 @@
         S.curEnt = e;
         rec.mark(e);
         const mark = rec.log.length;
+        S.capMark = S.cap.length;
         try {
           if (e.rider === P) { e.draw(ctx); if (e.kind === 'horse' || P.mountAnim) { S.curEnt = P; P.draw(ctx); } }
           else if (e.child) { ctx.save(); ctx.translate(e.x, e.y); ctx.scale(0.7, 0.7); ctx.translate(-e.x, -e.y); e.draw(ctx); ctx.restore(); }
@@ -186,11 +188,17 @@
         } catch (err) { if (!S.drawErr) { S.drawErr = true; console.warn('3B: varlık çizimi', err); } }
         // araba: gövdesi 3B çizilir, 2D gövde çizimi atılır (atlar ve sürücü yakalandı); yük arabasındaki sandıklar kasada
         if (e.kind === 'wagon' && !e.motor && e.bx !== undefined) {
-          rec.log.length = mark; S.cap.push({ k: 'wagon', M: null, x: e.bx, y: e.by, ang: e.bang, col: e.body, stage: e.stage, cab: e.cab });
+          rec.log.length = mark;
+          // 2D çizimin kasadaki yükleri (Spr.carried) atılır: kasada 3B yerleriyle (yuvasıyla) aşağıda eklenir
+          for (let i = S.cap.length - 1; i >= 0 && i >= S.capMark; i--) if (S.cap[i].k === 'load' && S.cap[i].by === e) S.cap.splice(i, 1);
+          S.cap.push({ k: 'wagon', M: null, x: e.bx, y: e.by, ang: e.bang, col: e.body, stage: e.stage, cab: e.cab });
           if (e.crates) e.crates.forEach((g, k) => S.cap.push({ k: 'load', M: null, it: { kind: 'crate', g }, by: e, slot: k }));
+          if (e.load && e.mine) e.load.forEach((it, j) => S.cap.push({ k: 'load', M: null, it, by: e, slot: (e.crates ? e.crates.length : 0) + j }));
         }
         // yerdeki mal sandığı ve post: 3B model
         if (e.kind === 'crate' || e.kind === 'pelt') { rec.log.length = mark; S.cap.push({ k: 'load', M: null, it: e, by: null }); }
+        // oyuncunun kampı: taş halka, odunlar, alev, çadır ve oturak kütüğü 3B model (ışığı lightsOf'ta)
+        if (e.kind === 'camp') { rec.log.length = mark; S.cap.push({ k: 'campsite', M: null, x: e.x, y: e.y }); }
         // otomobil: gövdesi 3B; sürücü (2D'de tentenin altında gizli) ön koltukta oturur; oyuncu nişan alırken 2D çizim onu zaten verdi
         if (e.kind === 'wagon' && e.motor && e.bx !== undefined) {
           S.cap.push({ k: 'car', M: null, x: e.bx, y: e.by, ang: e.bang, col: e.body || '#16161a' });
@@ -275,7 +283,7 @@
   function loadModel(it, style, f) {
     if (it.kind === 'crate') return { mesh: meshFor('goods|' + P3.goodsLook(it.g) + (it.g === 'meds' ? '+' : ''), () => { const m = new Mesh(1500); P3.goods(m, it.g); return m; }) };
     if (it.kind === 'pelt') return { mesh: meshFor('pelt|' + it.col + '|' + (it.big ? 1 : 0), () => { const m = new Mesh(800); P3.peltRoll(m, it.col, it.big); return m; }) };
-    if (it.kind === 'npc') { const L = humanLook(it.look || {}, {}); return { mesh: meshFor('h|' + JSON.stringify(L), () => buildHuman(L)), sk: HUMAN_SK, pose: POSE.slung(f) }; }
+    if (it.kind === 'npc') { const L = humanLook(it.look || {}, {}); return { mesh: meshFor('h|' + JSON.stringify(L), () => buildHuman(L)), sk: HUMAN_SK, pose: style === 'lie' ? POSE.lie() : POSE.slung(f) }; }
     const am = animalMesh(it);
     return { mesh: am.mesh, sk: am.sk, pose: style === 'hang' ? hangRig(am.d, animalDims(am.d)).pose : {} };
   }
@@ -372,8 +380,14 @@
         if (it.kind === 'crate') M = M4.mul(M4.translate(X, P3.goodsH(it.g)[1] * 1.2, Z), M4.mul(M4.rotY(-(it.ang || 0)), M4.scale(1.2, 1.2, 1.2)));
         else M = M4.mul(M4.translate(X, P3.peltR(it.big), Z), M4.rotY(Math.PI / 2 - (it.ang || 0)));
       } else if (by.kind === 'wagon') {
-        const s = 0.7, k = c.slot;
-        M = M4.mul(M4.translate(by.bx - sc.OX, 0, by.by - sc.OZ), M4.mul(M4.rotY(-by.bang), M4.mul(M4.scale(WAGON_K, WAGON_K, WAGON_K), M4.mul(M4.translate(-8.85 + (k >> 1) * 5.9, 8 + P3.goodsH(it.g)[1] * s, k & 1 ? 2.35 : -2.35), M4.mul(M4.rotY(Math.PI / 2), M4.scale(s, s, s))))));
+        // kasada: sekiz yer (dört sıra, iki yan); sandık dik, post rulo, leş yan yatmış, ceset sırtüstü (boyuna)
+        const k = c.slot, X = -8.85 + (k >> 1) * 5.9, Z = k & 1 ? 2.35 : -2.35, bed = 8;
+        let A;
+        if (it.kind === 'crate') { const s = 0.7; A = M4.mul(M4.translate(X, bed + P3.goodsH(it.g)[1] * s, Z), M4.mul(M4.rotY(Math.PI / 2), M4.scale(s, s, s))); }
+        else if (it.kind === 'pelt') { const s = 0.75; A = M4.mul(M4.translate(X, bed + P3.peltR(it.big) * s, Z), M4.mul(M4.rotY(Math.PI / 2), M4.scale(s, s, s))); }
+        else if (it.kind === 'npc') { const s = 0.55; A = M4.mul(M4.translate(X + 12 * s, bed + 2.65 * s, Z), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(s, s, s))); style = 'lie'; }
+        else { const s = 0.55, D = animalDims(it.def || {}); A = M4.mul(M4.translate(X, bed + D.W * 0.5 * s, Z), M4.mul(M4.scale(s, s, s), M4.mul(M4.rotX(Math.PI / 2), M4.translate(0, -D.yb, 0)))); style = 'yoke'; }
+        M = M4.mul(M4.translate(by.bx - sc.OX, 0, by.by - sc.OZ), M4.mul(M4.rotY(-by.bang), M4.mul(M4.scale(WAGON_K, WAGON_K, WAGON_K), A)));
       } else {
         const HB = K.hb.get(by);
         if (!HB) continue;
@@ -469,6 +483,10 @@
         const mesh = meshFor('car|' + c.col, () => { const m = new Mesh(6000); P3.car(m, c.col); return m; });
         const B = bones(); B.set(M4.mul(M4.translate(X, 0, Z), M4.rotY(-ang)), 0); next();
         out.push({ mesh, bones: B });
+      } else if (c.k === 'campsite') {
+        const mesh = meshFor('campsite', () => { const m = new Mesh(3000); P3.campsite(m); return m; });
+        const B = bones(); B.set(M4.translate(X, 0, Z), 0); next();
+        out.push({ mesh, bones: B });
       } else if (c.k === 'wagon') {
         const key = 'wagon|' + c.col + '|' + (c.stage ? 1 : 0) + (c.cab ? 1 : 0);
         const mesh = meshFor(key, () => { const m = new Mesh(4000); P3.wagon(m, 0, 0, 0, 0, c.col, c.stage); return m; });
@@ -554,9 +572,22 @@
       else if (L.type === 'fire') add(L.x, L.y, 8, L.r * 1.2 * Juice.flicker(L.x, g.t, 0.08), [1.0, 0.6, 0.28], 0.4 + nk);
       else if (L.type === 'beacon') { if (night) add(L.x, L.y, 76, L.r, [1.0, 0.92, 0.6], nk); }
     }
+    // oyuncunun kampının ve göçebe kamplarının ateşi (Melez çizimdeki gibi; kampın ateşi kurulduğu anda yanar)
+    if (g.camp) add(g.camp.x, g.camp.y, 8, 96 * 1.2 * Juice.flicker(3.1, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
+    if (g.nomads) for (const c of g.nomads) if (c.spawned) add(c.x, c.y, 8, 100 * 1.2, [1.0, 0.6, 0.28], 0.4 + nk);
     for (const f of Juice.flashes || []) add(f.x, f.y, 14, 80, [1.0, 0.9, 0.6], Math.min(1.6, f.t * 14));
     if (P.lantern && P.has && P.has('lantern')) add(P.x + Math.cos(P.ang) * 6, P.y + Math.sin(P.ang) * 6, 16, 110, [1.0, 0.82, 0.52], 1.2 * Math.max(0.3, nk));
     if (g.fx && g.fx.muzzle > 0) add(P.x + Math.cos(P.aimAng || P.ang) * 10, P.y + Math.sin(P.aimAng || P.ang) * 10, 14, 90, [1.0, 0.9, 0.6], Math.min(1.6, g.fx.muzzle * 14));
+    if (night) {
+      // lokomotifin feneri, motorlu taşıtların farları (motoru çalışırken), elinde fenerli NPC, Ak Hayalet'in soluk ışığı
+      for (const tr of g.trains || []) if (tr.pos[0]) { const [x, y, a] = tr.pos[0]; add(x + Math.cos(a) * (27 + TRAIN_HL), y + Math.sin(a) * (27 + TRAIN_HL), 10 * TRAIN_K, 90, [1.0, 0.95, 0.8], 0.9); }
+      for (const e of g.ents) {
+        if (e.dead || e.remove) continue;
+        if (e.motor && (e.driver || e.rider) && !e.driverEnt) add(e.x + Math.cos(e.ang) * 24, e.y + Math.sin(e.ang) * 24, 8, 70, [1.0, 0.95, 0.82], 0.95 * nk);
+        else if (e.lantern) add(e.x + Math.cos(e.ang + 0.9) * 4, e.y + Math.sin(e.ang + 0.9) * 4, 14, 100 * Juice.flicker(e.x, g.t, 0.04), [1.0, 0.82, 0.52], 1.1 * Math.max(0.3, nk));
+        else if (e.legend === 'ghost') add(e.x, e.y, 10, 50, [0.74, 0.82, 1.0], 0.6 * nk);
+      }
+    }
     out.sort((a, b) => (b.inner - a.inner) || ((a.x - mx) ** 2 + (a.y - my) ** 2) - ((b.x - mx) ** 2 + (b.y - my) ** 2));
     return out;
   }
@@ -1048,7 +1079,7 @@
     const ctx = g.ctx, P = g.player, Cm = g.cam, vw = g.vw, vh = g.vh;
     const x0 = Cm.ox, y0 = Cm.oy, x1 = x0 + vw, y1 = y0 + vh;
     const lw = g.canvas.width, lh = g.canvas.height, ds = lw / vw;
-    S.x0 = x0; S.y0 = y0;
+    S.x0 = x0; S.y0 = y0; S.D = ds;
     // yeni dünya (yeni oyun, kayıt): sahne baştan kurulur; oyuna girişte fare kilidi bir kez kendiliğinden denenir
     if (S.world !== g.world) { S.world = g.world; S.autoTried = false; S.la = null; }
     camFrame(g);
@@ -1073,7 +1104,7 @@
     const act = actors(g, sc, g.t);
     const S0 = sunState(g), env = envOf(g, S0);
     buildingState(g, sc, env.night);
-    const lights = lightsOf(g, sc, mx, my, VR - 10, S0);
+    const lights = S.lights = lightsOf(g, sc, mx, my, VR - 10, S0);
     const IB = g.insideB, ip = IB && sc.bparts.get(IB.id);
     const indoor = ip ? [IB.x * 16 - sc.OX + 3, IB.y * 16 - sc.OZ + 12, (IB.x + IB.w) * 16 - sc.OX - 3, (IB.y + IB.h) * 16 - sc.OZ - 2, ip.Hw - 1] : null;
     // çiziciye kamera yerel birimle (sahne kökü OX, OZ)
@@ -1091,7 +1122,9 @@
     ctx.drawImage(D3.renderer.cv, 0, 0);
     ctx.restore();
     // 2D: varlıkların ek çizimleri, mermiler (gövde hizasında), parçacıklar; dünya koordinatından 3B görüntüye izdüşürülür
+    // (tuval dünya pikseli başına ds piksel: Ayarlar → Grafik → Çözünürlük)
     ctx.save();
+    ctx.setTransform(ds, 0, 0, ds, 0, 0);
     ctx.translate(-x0, -y0);
     RP.begin(ctx);
     try {
@@ -1124,7 +1157,8 @@
     swap(FX, 'drawClouds', () => {});
     swap(g, 'drawWorldUI', function (c, dt2) { worldUI(this, c, dt2); });
     swap(Juice, 'drawGlow', scr(glow3D));
-    try { g.renderTail(ctx, dt, x0, y0, x1, y1, [], false); } finally { for (let i = swaps.length - 1; i >= 0; i--) { const [o, k, f] = swaps[i]; o[k] = f; } }
+    ctx.setTransform(ds, 0, 0, ds, 0, 0);
+    try { g.renderTail(ctx, dt, x0, y0, x1, y1, [], false); } finally { for (let i = swaps.length - 1; i >= 0; i--) { const [o, k, f] = swaps[i]; o[k] = f; } ctx.setTransform(1, 0, 0, 1, 0, 0); }
     S.frames++;
     sweepMeshes();
     S.ms = S.ms * 0.9 + (performance.now() - t0) * 0.1;

@@ -512,7 +512,7 @@ Object.assign(UI, {
     G.dailyTalk.clubPaper = 1;
     G.advanceClock(30);
     const [h, t] = G.devHeadline(G.world.towns.find(x => x.id === G.curTown)) || pick(HEADLINES);
-    const unk = G.world.pois.filter(p => (p.kind === 'landmark' || p.kind === 'camp') && !G.discovered.has(p.id) && !G.rumored.has(p.id));
+    const unk = G.world.pois.filter(p => (p.kind === 'landmark' || p.kind === 'camp') && !p.gone && !G.discovered.has(p.id) && !G.rumored.has(p.id));
     let extra = '';
     if (unk.length) { const p = pick(unk); G.rumored.add(p.id); extra = `<p class="dim">${Tr`Koltuklarda gazetelerini okuyan üyeler <b>${p.n}</b> hakkında konuşuyor. Haritanda işaretlendi.`}</p>`; }
     this.info(Tr('Okuma Odası'), `<div class="news"><div class="nw-h">${h}</div><p>${t}</p></div>${extra}`);
