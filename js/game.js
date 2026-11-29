@@ -1264,10 +1264,12 @@ const G = {
       const col = P.deadeye ? '#e03020' : enemy ? '#ff5040' : 'rgba(255,255,255,0.9)';
       ctx.fillStyle = col;
       if (P.aiming || P.rsAim) {
-        const sp = P.W && P.W.spread ? P.W.spread * d * (P.deadeye ? 0.2 : 1) * (P.aiming ? 1 : 1.7) * (1 - 0.45 * clamp((P.aimSteady || 0) / 0.7, 0, 1)) + 2 : 3;
+        const hk = this.hgK(P, { x: rx, y: ry });   // yüksek zemin (js/highground.js): dağılım ve ▲/▼ işareti
+        const sp = P.W && P.W.spread ? P.W.spread * d * (P.deadeye ? 0.2 : 1) * (P.aiming ? 1 : 1.7) * (1 - 0.45 * clamp((P.aimSteady || 0) / 0.7, 0, 1)) * this.hgSpreadMul(hk) + 2 : 3;
         ctx.fillRect(rx - 0.5, ry - 0.5, 1, 1);
         ctx.fillRect(rx - sp - 2, ry - 0.5, 2, 1); ctx.fillRect(rx + sp, ry - 0.5, 2, 1);
         ctx.fillRect(rx - 0.5, ry - sp - 2, 1, 2); ctx.fillRect(rx - 0.5, ry + sp, 1, 2);
+        this.hgMark(ctx, rx, ry, sp, hk); ctx.fillStyle = col;
         if (P.weapon === 'dynamite') { ctx.strokeStyle = 'rgba(255,200,100,0.6)'; ctx.beginPath(); ctx.arc(rx, ry, 20, 0, TAU); ctx.stroke(); }
       } else { ctx.globalAlpha = 0.5; ctx.fillRect(rx - 0.5, ry - 0.5, 1, 1); ctx.globalAlpha = 1; }
     }
@@ -1278,6 +1280,8 @@ const G = {
       ctx.strokeStyle = HP.bad ? 'rgba(230,80,60,0.9)' : 'rgba(240,220,140,0.9)'; ctx.lineWidth = 1; ctx.setLineDash([3, 2]);
       ctx.strokeRect(HP.tx * TS + 0.5, HP.ty * TS + 0.5, HOME_FW * TS - 1, HOME_FH * TS - 1); ctx.setLineDash([]);
     }
+    // gözcülükle işaretlenenler (js/binoculars.js): başlarının üstünde ok
+    this.spotDraw(ctx, this.cam.ox, this.cam.oy, this.cam.ox + this.vw, this.cam.oy + this.vh);
     // hikâye hedefi: üstünde salınan altın elmas
     const qm = this.questMark();
     if (qm && !this.storyTalking() && Math.abs(qm.x - this.cam.x) < this.vw / 2 + 10 && Math.abs(qm.y - this.cam.y) < this.vh / 2 + 10) {
@@ -1453,6 +1457,8 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(BizSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(TycoonSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(InfluenceSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(GuardSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(FeudSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(HighGround));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HaulSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(LegendSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(RailSystems));

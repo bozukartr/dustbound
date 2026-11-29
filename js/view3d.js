@@ -1273,7 +1273,7 @@
       const r = binocUpdate.call(this, dt);
       const B = this.binoc;
       if (B && on3D() && Input.device === 'kb') {
-        const K = S.cam, RB = typeof BINOC_R !== 'undefined' ? BINOC_R : 420, d = clamp(S.aim * 1.6, 40, RB);
+        const K = S.cam, RB = typeof this.binocR === 'function' ? this.binocR() : 420, d = clamp(S.aim * 1.6 * RB / 420, 40, RB);   // tepede daha uzağa (gözcülük)
         B.x = K.fx * d; B.y = K.fy * d; B.mouse = false;
         this.player.ang = Math.atan2(B.y, B.x);
       }
@@ -1363,8 +1363,10 @@
         X.fillStyle = col;
         if (far) X.globalAlpha = 0.7;
         if (P.aiming || P.rsAim) {
-          const sp = Math.round(P.W && P.W.spread ? P.W.spread * d * (P.deadeye ? 0.2 : 1) * (P.aiming ? 1 : 1.7) * (1 - 0.45 * clamp((P.aimSteady || 0) / 0.7, 0, 1)) + 2 : 3);
+          const hk = g.hgK(P, { x: rx, y: ry });   // yüksek zemin (js/highground.js): dağılım ve ▲/▼ işareti
+          const sp = Math.round(P.W && P.W.spread ? P.W.spread * d * (P.deadeye ? 0.2 : 1) * (P.aiming ? 1 : 1.7) * (1 - 0.45 * clamp((P.aimSteady || 0) / 0.7, 0, 1)) * g.hgSpreadMul(hk) + 2 : 3);
           marks(col, [[rx - 0.5, ry - 0.5, 1, 1], [rx - sp - 2.5, ry - 0.5, 2, 1], [rx + sp + 0.5, ry - 0.5, 2, 1], [rx - 0.5, ry - sp - 2.5, 1, 2], [rx - 0.5, ry + sp + 0.5, 1, 2]]);
+          g.hgMark(X, rx, ry, sp, hk); X.fillStyle = col;
           if (P.weapon === 'dynamite') {
             // dinamit en çok 140 birim atılır: çember düşeceği yerde, zeminde
             base(null); X.globalAlpha = 1;
@@ -1377,6 +1379,8 @@
         X.globalAlpha = 1;
         base(null);
       }
+      // gözcülükle işaretlenenler (js/binoculars.js): başlarının üstünde ok
+      if (typeof g.spotDraw === 'function') g.spotDraw(X, P.x - 1000, P.y - 1000, P.x + 1000, P.y + 1000, (x, y) => base(x, y));
       const HP = g.homePreview;
       if (HP) {
         if (HP.t !== undefined && (HP.t -= dt) <= 0) g.homePreview = null;

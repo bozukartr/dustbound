@@ -69,6 +69,7 @@ const NpcCombat = {
       let sc = dE + Math.abs(dT - pref) * 0.5 + Math.max(0, dE0 - dT - 40) * (e.retreat ? 2 : 0.8);
       if (gb !== undefined) { const da = Math.abs(angDiff(Math.atan2(py - ty, px - tx), gb)); if (da < 1.05) sc += (1.05 - da) * 260; }
       for (const c of taken) if (dist2(c.x, c.y, px, py) < 34 * 34) sc += 90;
+      sc -= (this.elevAt(px, py) - this.elevAt(tx, ty)) * HG.COVER;   // yüksek zemindeki siper yeğlenir (js/highground.js)
       if (sc < bestS) { bestS = sc; best = { x: px, y: py, peek, t: this.t }; }
     }
     return best;

@@ -227,7 +227,8 @@ const GuardSystems = {
     e.mag--;
     const acc = T.acc + (tg.mounted ? 0.03 : 0), n = W.pellets ? 4 : 1, ox = e.x + Math.cos(e.ang) * 7, oy = e.y + Math.sin(e.ang) * 7;
     let hit = null;
-    for (let i = 0; i < n; i++) hit = this.fireRay(ox, oy, e.ang + rnd(-acc, acc), W.range, T.dmg * (this.difficulty === 'hard' ? 0.85 : 1), e, { guard: true, gd: d + rnd(4, 40) }) || hit;
+    const acc2 = Math.max(0.01, acc + this.hgSpread(e, tg)), rng = W.range * this.hgRange(e, tg);   // yüksek zemin (js/highground.js)
+    for (let i = 0; i < n; i++) hit = this.fireRay(ox, oy, e.ang + rnd(-acc2, acc2), rng, T.dmg * (this.difficulty === 'hard' ? 0.85 : 1), e, { guard: true, gd: d + rnd(4, 40) }) || hit;
     this.parts.add('flash', ox + Math.cos(e.ang), oy + Math.sin(e.ang), 0, 0, 0.06, 3.5);
     Juice.muzzle(ox + Math.cos(e.ang), oy + Math.sin(e.ang));
     if (dist2(e.x, e.y, P.x, P.y) < 500 * 500) FX.gunSmoke(ox, oy, e.ang, W.kind === 'long');

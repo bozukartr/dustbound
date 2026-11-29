@@ -1188,8 +1188,9 @@ const GameSystems = {
       }
     }
     let hit = null, hd = wallD;
-    // koruma (js/guards.js) yalnızca düşmana ve saldıran hayvana isabet ettirir; atışından önce yolun açık olduğuna bakar
-    const cands = opts.guard ? this.ents.filter(e => (e.kind === 'npc' && e.hostile && !e.dead) || (e.kind === 'animal' && !e.dead && e.state === 'attack'))
+    // koruma (js/guards.js) yalnızca düşmana ve saldıran hayvana isabet ettirir; atışından önce yolun açık olduğuna bakar.
+    // Savunan NPC (js/npcfeud.js: kanun adamı, direnen yolcu) haydudu ve avlanan, saldıran yırtıcıyı vurur
+    const cands = opts.guard || opts.def ? this.ents.filter(e => (e.kind === 'npc' && e.hostile && !e.dead) || (e.kind === 'animal' && !e.dead && (e.state === 'attack' || (opts.def && (e.state === 'hunt' || e.state === 'eat')))))
       : opts.npc ? [this.player, ...(this.horse && !this.horse.dead ? [this.horse] : []), ...this.ents.filter(e => e.kind === 'npc' && !e.hostile && !e.dead)] : this.ents;
     for (const e of cands) {
       if (e === owner || e.dead || e.remove || e.hide || this.floorHid(e)) continue;   // üst kattayken alt kattakiler vurulmaz
@@ -1214,7 +1215,12 @@ const GameSystems = {
       if (hit === this.player) { if (owner) Juice.hurtFrom(owner.x, owner.y); hit.hurt(dmg, owner && owner.role === 'law' ? 'kanun' : owner && owner.role === 'hunter' ? 'avci' : 'haydut', false, owner, opts.weapon || (owner && owner.weapon)); }
       // korumanın (js/guards.js) vurduğu kanun adamı senin suçun; ödül hedefi ve hikâye kişileri de senin vurduğun gibi
       // yere yığılabilir (canlı yakalanabilsin, hikâye bozulmasın)
-      else hit.hurt(dmg, owner === this.player || (opts.guard && (hit.isLaw || hit.role === 'target' || hit.quest || hit.storyNpc)) ? 'player' : 'npc', 'gun');
+      else {
+        if (owner && owner !== this.player) hit.hurtBy = owner;   // vuranı bilsin: kaçar ya da karşılık verir (js/npcfeud.js)
+        hit.hurt(dmg, owner === this.player || (opts.guard && (hit.isLaw || hit.role === 'target' || hit.quest || hit.storyNpc)) ? 'player' : 'npc', 'gun');
+        // savunan NPC'nin vurduğu haydut ona döner
+        if (opts.def && hit.kind === 'npc' && hit.hostile && !hit.dead) { hit.foe = owner; hit.foeT = 10; hit.aggro = true; }
+      }
       if (hit !== this.player && hit.kind === 'npc' && !hit.dead) Juice.flinch(hit, Math.atan2(dy, dx), dmg / 35);   // isabet tepkisi: vuruş yönünde sarsılır
       if (hit.kind === 'npc' || hit.kind === 'animal' || hit === this.player) Audio_.play('hit_flesh', { x: ex, y: ey, vol: hit === this.player ? 1.2 : 0.8 });
       else if (hit.kind === 'wagon') Audio_.play('hit_wood', { x: ex, y: ey });
@@ -1689,6 +1695,7 @@ const GameSystems = {
       }
     }
     this.ownCampTick();
+    this.feudTick();   // yırtıcılar avlanır, haydutlar yolcuları soyar, kanun adamları müdahale eder (js/npcfeud.js)
     // av hayvanları
     const inTown = W.townAt(P.x, P.y, 20);
     const nearAnimals = ents.filter(e => e.kind === 'animal' && !e.dead && !e.def.owned && dist2(e.x, e.y, P.x, P.y) < 1000 * 1000).length;
@@ -1985,8 +1992,8 @@ const GameSystems = {
     const pos = this.findSpawnPos(cx, cy, 0, 120);
     if (!pos) return;
     const [x, y] = pos;
-    const types = ['injured', 'snakebite', 'robbery', 'ambush', 'wagon', 'peddler', 'lostitem', 'duel'];
-    if (this.isNight) types.push('wolves', 'wolves');
+    const types = ['injured', 'snakebite', 'robbery', 'robbery', 'ambush', 'wagon', 'peddler', 'lostitem', 'duel', 'hunt', 'lawchase'];
+    if (this.isNight) types.push('wolves', 'wolves', 'hunt');
     const type = pick(types);
     const ev = { type, x, y, done: false };
     if (type === 'injured' || type === 'snakebite') {
@@ -1994,23 +2001,19 @@ const GameSystems = {
       n.eventType = type; this.addEnt(n);
       setTimeout(() => n.say(type === 'injured' ? Tr('Yardım edin... lütfen... vuruldum...') : Tr('Yılan... yılan soktu beni! Yardım edin!')), 400);
     } else if (type === 'robbery') {
-      const v = new NPC(x, y, 'stranger', { state: 'cower', event: ev });
-      v.eventType = 'victim'; this.addEnt(v);
-      const b = new NPC(x + 14, y + 4, 'bandit', { hostile: true, home: { x, y, r: 20 } });
-      b.state = 'robbing'; b.ang = Math.PI; b.event = ev; b.aggro = false; this.addEnt(b);
-      ev.bandit = b; ev.victim = v;
-      ev.onDeath = (who) => {
-        if (who === b && !v.dead && !ev.done) {
-          ev.done = true;
-          setTimeout(() => { if (v.dead) return; v.say(Tr('Hayatımı kurtardın! Al, bu senin.')); this.earn(rnd(0.5, 2), Tr('Teşekkür')); this.addHonor(6); this.stat('helped', 1); v.state = 'idle'; v.path = null; }, 800);
-        }
-      };
-      setTimeout(() => v.say(Tr('Yardım edin! Soyuluyorum!')), 300);
+      // yolda soygun: haydut yolcuya yaklaşıp soyar; oyuncu karışmazsa soygun tamamlanır ya da yolcu direnir (js/npcfeud.js)
+      this.feudRobberyEvent(ev, x, y);
+    } else if (type === 'hunt') {
+      // yırtıcılar bir yolcuyu ya da geyiği avlıyor (js/npcfeud.js)
+      this.feudHuntEvent(ev, x, y);
+    } else if (type === 'lawchase') {
+      // kanun adamları bir haydudu kovalıyor, çatışma (js/npcfeud.js)
+      this.feudChaseEvent(ev, x, y);
     } else if (type === 'ambush') {
       const n = rndi(2, 4);
       // pusu: yolu gözetlerler (yüzleri gelen oyuncuya dönük) ve tetiktedirler (js/npcsense.js); yine de gece ya da
       // çömelerek yandan dolaşan fark edilmeden geçebilir
-      for (let k = 0; k < n; k++) { const p = this.findSpawnPos(x, y, 10, 90); if (p) { const b = new NPC(p[0], p[1], 'bandit', { hostile: true, home: { x, y, r: 50 } }); b.aggro = false; b.ang = Math.atan2(P.y - p[1], P.x - p[0]) + rnd(-0.6, 0.6); b.alertUntil = this.t + 600; this.addEnt(b); } }
+      for (let k = 0; k < n; k++) { const p = this.highSpot(x, y, 10, 110, 10); if (p) { const b = new NPC(p[0], p[1], 'bandit', { hostile: true, home: { x: p[0], y: p[1], r: 50 } }); b.aggro = false; b.ang = Math.atan2(P.y - p[1], P.x - p[0]) + rnd(-0.6, 0.6); b.alertUntil = this.t + 600; this.addEnt(b); } }
     } else if (type === 'wagon') {
       const n = new NPC(x, y, 'stranger', { state: 'static', event: ev });
       n.eventType = 'wagon'; this.addEnt(n);
@@ -2025,8 +2028,12 @@ const GameSystems = {
       n.eventType = 'duel'; this.addEnt(n);
       setTimeout(() => n.say(Tr('Hey sen! Bu topraklara ikimiz fazlayız. Düello mu, yoksa korkak mısın?')), 400);
     } else if (type === 'wolves') {
-      for (let k = 0; k < rndi(3, 4); k++) { const p = this.findSpawnPos(x, y, 0, 60); if (p) { const a = new Animal(p[0], p[1], 'wolf'); a.state = 'attack'; a.t = 30; this.addEnt(a); } }
-      Audio_.growl();
+      // gece kurtlar: yarısında bir yolcuyu ya da geyiği avlıyorlar, yarısında doğrudan sana saldırırlar
+      if (chance(0.5)) this.feudHuntEvent(ev, x, y);
+      else {
+        for (let k = 0; k < rndi(3, 4); k++) { const p = this.findSpawnPos(x, y, 0, 60); if (p) { const a = new Animal(p[0], p[1], 'wolf'); a.state = 'attack'; a.t = 30; this.addEnt(a); } }
+        Audio_.growl();
+      }
     } else if (type === 'lostitem') {
       ev.item = pick(['pocket_watch', 'gold_ring', 'old_coin', 'cig_card', 'necklace']);
       this.lostItems.push({ x, y, item: ev.item });

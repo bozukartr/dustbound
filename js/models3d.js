@@ -431,7 +431,8 @@
     if (mv > 0.05) {
       P[3] = [0, 0, 0.6 * s * mv]; P[4] = [0, 0, -0.6 * s * mv]; P[5] = [0, 0, -0.6 * s * mv]; P[6] = [0, 0, 0.6 * s * mv];
       P.t = { 1: [0, Math.abs(s) * 0.4 * mv, 0] };
-    } else P[2] = [0, Math.sin(t * 0.4 + (a.id || 0)) * 0.3, Math.sin(t * 0.7) * 0.05 - 0.05];
+    } else if (a.state === 'eat') P[2] = [0, Math.sin(t * 2.6 + (a.id || 0)) * 0.12, -0.75 + Math.sin(t * 5.3 + (a.id || 0)) * 0.1];   // avının başında: baş aşağıda, çekiştirir (js/npcfeud.js)
+    else P[2] = [0, Math.sin(t * 0.4 + (a.id || 0)) * 0.3, Math.sin(t * 0.7) * 0.05 - 0.05];
     P[7] = [Math.sin(t * 2 + p) * 0.25, 0, 0];
     return P;
   }
