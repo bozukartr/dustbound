@@ -139,7 +139,7 @@ STORIES.rail = {
       } }];
     }
     if (e.rlKey === 'rock3') return [{ n: Tr('Dinamit gerekli'), fn: () => UI.feed(Tr('Bu kaya kazmayla kırılmaz. Dinamit at ve uzaklaş.'), 'warn') }];
-    if (e.rlKey === 'chest' && st && st.ev === 'chest') return [{ n: Tr('Maaş Sandığını Al'), hold: 1, fn: () => { S.flags.chest = 1; Audio_.ui('pick'); this.qEvent('chest', e); } }];
+    if (e.rlKey === 'chest' && st && st.ev === 'chest') return [{ n: Tr('Maaş Sandığını Al'), hold: 1, e: 1, fn: () => { S.flags.chest = 1; Audio_.ui('pick'); this.qEvent('chest', e); } }];
     return [];
   },
   npcActions(e, S) {
@@ -223,7 +223,7 @@ STORIES.rail = {
         { t: () => Tr('Raydaki heyelana git'), chk() { const L = this.story.slide, P = this.player; return dist(P.x, P.y, L.x, L.y) < 160; }, at() { return this.story.slide; }, wp: true },
         { t: () => Tr('Küçük kayaları kazmayla kır'), how: 'pickaxe', n: 3, chk() { const S = this.story, n = S.rocks.filter(r => !r.big && r.gone).length; if (n !== S.n) { S.n = n; this.questHud(); } return n >= 3; },
           at() { const S = this.story, r = S.rocks.find(x => !x.big && !x.gone); return r || S.slide; },
-          hint: () => Tr`Kayanın yanında ${Input.glyph('interact')} basılı tut: <b>Kazmayla Kır</b>. Her vuruş seni biraz yorar.` },
+          hint: () => Tr`Kayanın yanında ${Input.glyph('work')} basılı tut: <b>Kazmayla Kır</b>. Her vuruş seni biraz yorar.` },
         { t: () => Tr('Büyük kayayı dinamitle patlat'), how: 'dynamite', chk() { return this.story.rocks.some(r => r.big && r.gone); }, at() { const r = this.story.rocks.find(x => x.big); return r; },
           talk: () => [
             ['S', Tr('Dinamit. Dinle beni, çünkü bunu bir kez söyleyeceğim.')],
@@ -312,7 +312,7 @@ STORIES.rail = {
         { t: () => Tr('Yoldaki arabaya git'), chk() { const R = this.story.rob, P = this.player; return dist(P.x, P.y, R.x, R.y) < 120; }, at() { return this.story.rob; }, wp: true,
           after: () => [['P', Tr('Araba devrilmiş. Sandığın kilidi kırılmış... boş.')]] },
         { t: () => Tr('Yaralı arabacıyı dinle'), ev: 'witness', at() { return this.ents.find(e => e.storyNpc === 'driver' && !e.remove) || this.story.rob; },
-          hint: () => Tr`Arabacının yanında ${Input.glyph('interact')} basılı tut: <b>Yarasını Sar ve Dinle</b>. Tanıklar gördüklerini anlatır.`,
+          hint: () => Tr`Arabacının yanında ${Input.glyph('work')} basılı tut: <b>Yarasını Sar ve Dinle</b>. Tanıklar gördüklerini anlatır.`,
           after: () => [
             ['D', Tr('Dört atlı... Yüzleri bantlıydı. Biri silahı alnıma dayadı.')],
             ['D', Tr('Ama sandığın anahtarı birindeydi. Kırmadılar bile, açtılar. Anahtar yalnızca şirkette olur.')],
@@ -391,7 +391,7 @@ STORIES.rail = {
           at() { return this.story.camp; },
           hint: () => Tr`Kayaların ve ağaçların arkasına geç: siperdeyken daha az isabet alırsın. Nişan alırken ${Input.glyph('deadeye')} ile <b>Odak</b>'ı aç; zaman yavaşlar.` },
         { t: () => Tr('Hale\'i etkisiz hâle getir'), how: 'subdue', chk() { const j = this.rivalEnt(); return !!(j && (j.dead || j.bound)); }, at() { return this.rivalEnt() || this.story.camp; },
-          hint: () => Tr`Hale'i canlı istiyorsan kementi seç (${Input.glyph('wheel')}), ${Input.glyph('fire')} ile at, sonra yaklaşıp ${Input.glyph('interact')} basılı tutarak bağla.`,
+          hint: () => Tr`Hale'i canlı istiyorsan kementi seç (${Input.glyph('wheel')}), ${Input.glyph('fire')} ile at, sonra yaklaşıp ${Input.glyph('work')} basılı tutarak bağla.`,
           done() { const j = this.rivalEnt(); this.story.alive = !!(j && !j.dead); } },
         { t: () => Tr('Maaş sandığını al'), ev: 'chest', at() { return this.ents.find(e => e.rlKey === 'chest' && !e.remove) || this.story.camp; },
           hint: () => Tr`Sandığın yanında ${Input.glyph('interact')} basılı tut: <b>Maaş Sandığını Al</b>.`,

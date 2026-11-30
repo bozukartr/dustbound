@@ -237,12 +237,12 @@ module.exports = {
       t.ok(/Yaşın ilerliyor/.test(r.aging.help) && /Ayrıntılar/.test(r.aging.help) && r.aging.flag === 1, '33 yaşında: Yaşlanma konusu yeni', r.aging);
     });
 
-    await t.step('Odak ilk kez açılınca ipucu ve konu (gerçek tuşlar: sağ tık nişan, Q)', async () => {
+    await t.step('Odak ilk kez açılınca ipucu ve konu (gerçek tuşlar: sağ tık nişan, Alt)', async () => {
       await p.evaluate(() => { reset(); G.hints = {}; const P = G.player; P.giveWeapon('cattleman', true); P.weapon = 'cattleman'; P.de = 80; P.deadeye = false; });
       await p.mouse.move(820, 360); await p.mouse.down({ button: 'right' });
       try {
         await p.waitForFunction(() => G.player.aiming, null, { timeout: 4000 });
-        await p.keyboard.press('KeyQ');
+        await p.keyboard.press('AltLeft');
         await p.waitForFunction(() => G.player.deadeye, null, { timeout: 4000 });
       } finally { await p.mouse.up({ button: 'right' }); }
       const r = await p.evaluate(() => ({ help: helpText(), flag: G.hints['new:deadeye'], once: G.hints.deadeye }));

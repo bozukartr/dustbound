@@ -58,7 +58,7 @@ const G = {
     this.playtime = 0; this.autoT = 0; this.posse = null; this.pokerTables = {}; this.homes = []; this.homeSeq = 0; this.homePreview = null; this.hitStopT = 0; Juice.reset();
     this.dmgLog = []; this.deathInfo = null;   // ölüm ekranının son anlar dökümü
     this.upB = null; this.hotelRent = null; this.stairLatch = false;   // otelin üst katı (oyuncu oradaysa), kiralık oda, merdivenden geçince yön kilidi
-    this.estate = null; this.club = null; this.carriage = null; this.coach = null; this.ride = null; this._serv = null; this._manB = null; this._estIn = null;   // malikane, kulüp, özel fayton
+    this.estate = null; this.club = null; this.carriage = null; this.coach = null; this.ride = null; this.trainRide = null; this._serv = null; this._manB = null; this._estIn = null;   // malikane, kulüp, özel fayton
     this.dev = null; this._devF = null; this._devCamps = null; this._devB = null; this._bq = null;   // kasabaların gelişimi (js/develop.js, js/devworld.js)
     this.tycoon = null; this._sec = null;   // tekelleşme (js/tycoon.js)
     this.infl = null;   // nüfuz (js/influence.js)
@@ -338,6 +338,7 @@ const G = {
       profile: this.profile,
       player: { x: P.x, y: P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: !!P.riding },
       horse: h ? { breed: h.breed, name: h.name, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead } : null,
+      train: this.trainSave(),   // trenle yolculuk sürüyorsa (js/trainride.js): yüklenince kaldığı yerden
       weather: this.weather, loads: [this.heatLoad || 0, this.coldLoad || 0], law: this.law, honor: this.honor, bank: this.bank, scars: this.scars, stats: this.stats, skills: this.skills, achieved: this.achieved,
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
@@ -471,6 +472,7 @@ const G = {
     try { this.loadEnts(d.world); } catch (e) { console.warn('dünya anlık görüntüsü yüklenemedi', e); }
     this.hideout = d.hideout || null; this.placeHideout();
     try { this.loadStory(d.story); } catch (e) { console.warn('hikâye yüklenemedi', e); this.story = null; }
+    try { this.trainLoad(d.train); } catch (e) { console.warn('tren yolculuğu yüklenemedi', e); }
     Platform.syncAchievements(this.achieved);
     this.startPlay();
     UI.feed(Tr('Kayıt yüklendi. Hoş geldin, ') + P.name + '.');
@@ -584,6 +586,7 @@ const G = {
     this.updateProjectiles(sdt);
     this.ambientLife(sdt);
     for (const tr of this.trains) tr.update(sdt);
+    this.trainTick(sdt);   // trenle yolculuk (js/trainride.js): yolcunun yeri, varış
     // demiryolu: tehlike koridorları (herkes yaklaşan trenden kaçınır), raya girmiş araba kenara itilir
     this.railTick();
     for (const tr of this.trains) this.trainShove(tr);
@@ -690,14 +693,15 @@ const G = {
     if (I.pressed('map')) { UI.openMap(); return; }
     if (I.pressed('satchel')) { UI.openSatchel(); return; }
     if (I.pressed('journal')) { UI.openJournal(); return; }
-    // dead eye
+    // Odak (ağır çekim; klavyede Alt, kolda R3): nişan alırken açılır. Kolda aynı tuş nişan almıyorken iş tuşudur (klavyede
+    // Q): önünde basılı tutulacak bir iş ya da kışkırtılacak biri varsa o işler (UI.workUpdate)
     if (I.pressed('deadeye')) {
       if (P.deadeye) { P.deadeye = false; }
       else if (P.aiming && P.isArmed && P.de > 12) {
         P.deadeye = true; this.stat('deadeyes', 1); Audio_.tone(120, 0.6, 'sine', 0.15, null, 0, 60);
         this.hintOnce('deadeye', Tr`Odak zamanı yavaşlatır. Çubuk bitince ya da nişanı bırakınca kapanır; ${I.glyph('deadeye')} ile erken kapatabilirsin.`, 7);
       }
-      else if (!P.aiming && UI.qAction()) {}   // nişan almadan, önünde biri varsa: kışkırt
+      else if (!P.aiming && I.sameKey('deadeye', 'work') && UI.workFor(UI.curInteract)) {}   // tuş önündeki işte
       else if (!P.aiming && I.device === 'pad' && !this.binds_zoom()) this.quickZoom(0);   // kolda nişan almadan R3: piksel ölçeğini değiştir
       else if (!P.aiming) UI.feed(Tr('Odak için önce nişan al.'), 'warn');
     }
@@ -1261,14 +1265,15 @@ const G = {
         for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.fillRect(L.x + sx * r - (sx > 0 ? 2 : 0), L.y + sy * r - (sy > 0 ? 0.6 : 0), 2.6, 0.9); ctx.fillRect(L.x + sx * r - (sx > 0 ? 0.6 : 0), L.y + sy * r - (sy > 0 ? 2 : 0), 0.9, 2.6); }
         enemy = hostile;
       }
-      const col = P.deadeye ? '#e03020' : enemy ? '#ff5040' : 'rgba(255,255,255,0.9)';
+      const col = P.deadeye ? '#ff3b26' : enemy ? '#ff5040' : 'rgba(255,255,255,0.9)';
       ctx.fillStyle = col;
       if (P.aiming || P.rsAim) {
         const hk = this.hgK(P, { x: rx, y: ry });   // yüksek zemin (js/highground.js): dağılım ve ▲/▼ işareti
         const sp = P.W && P.W.spread ? P.W.spread * d * (P.deadeye ? 0.2 : 1) * (P.aiming ? 1 : 1.7) * (1 - 0.45 * clamp((P.aimSteady || 0) / 0.7, 0, 1)) * this.hgSpreadMul(hk) + 2 : 3;
-        ctx.fillRect(rx - 0.5, ry - 0.5, 1, 1);
-        ctx.fillRect(rx - sp - 2, ry - 0.5, 2, 1); ctx.fillRect(rx + sp, ry - 0.5, 2, 1);
-        ctx.fillRect(rx - 0.5, ry - sp - 2, 1, 2); ctx.fillRect(rx - 0.5, ry + sp, 1, 2);
+        const XR = [[rx - 0.5, ry - 0.5, 1, 1], [rx - sp - 2, ry - 0.5, 2, 1], [rx + sp, ry - 0.5, 2, 1], [rx - 0.5, ry - sp - 2, 1, 2], [rx - 0.5, ry + sp, 1, 2]];
+        // Odak: koyu dış çizgi (soluk renk süzgecinde de nişangâh seçilsin)
+        if (P.deadeye) { ctx.fillStyle = 'rgba(24,12,6,0.85)'; for (const r of XR) ctx.fillRect(r[0] - 0.75, r[1] - 0.75, r[2] + 1.5, r[3] + 1.5); ctx.fillStyle = col; }
+        for (const r of XR) ctx.fillRect(r[0], r[1], r[2], r[3]);
         this.hgMark(ctx, rx, ry, sp, hk); ctx.fillStyle = col;
         if (P.weapon === 'dynamite') { ctx.strokeStyle = 'rgba(255,200,100,0.6)'; ctx.beginPath(); ctx.arc(rx, ry, 20, 0, TAU); ctx.stroke(); }
       } else { ctx.globalAlpha = 0.5; ctx.fillRect(rx - 0.5, ry - 0.5, 1, 1); ctx.globalAlpha = 1; }
@@ -1462,6 +1467,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(HighGround));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HaulSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(LegendSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(RailSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(TrainRideSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(BrawlSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HunterSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(PokerSystems));

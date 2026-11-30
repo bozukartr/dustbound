@@ -45,12 +45,13 @@ body.vivid { --tone: saturate(1) brightness(var(--bri)); }
 /* Melez çizimde ton son ışık geçişinde (js/hybrid.js): tuvalde süzgeç yok, ekranın tam çözünürlüğünde ayrı bir geçiş olmaz */
 body.hyb { --tone: saturate(1); }
 body.hyb #game { filter: none; }
-body.deadeye #game { filter: var(--tone) sepia(0.85) saturate(1.8) contrast(1.2) hue-rotate(-12deg) brightness(0.95); }
+/* Odak: renkler hafifçe çekilir, ılık bir tona kayar; kontrast ancak biraz artar (göz yormaz, hedefin kırmızı işareti öne çıkar) */
+body.deadeye #game { filter: var(--tone) saturate(0.6) sepia(0.18) contrast(1.05) brightness(1.03); }
 body.drunk #game { filter: var(--tone) blur(0.5px); }
 #fx-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.5) 100%); }
 body.glvig #fx-vignette, body.novig #fx-vignette { display: none; }   /* melez çizim köşe karartmasını son ışık geçişinde uygular (tam ekran katman her karede yeniden karıştırılmaz) */
 #fx-hurt { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 40%, rgba(150, 0, 0, 0.85) 100%); }
-#fx-deadeye { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.3s; background: radial-gradient(ellipse at center, transparent 30%, rgba(90, 30, 0, 0.5) 100%); }
+#fx-deadeye { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.35s; background: radial-gradient(ellipse at center, transparent 55%, rgba(34, 22, 12, 0.3) 85%, rgba(24, 16, 8, 0.45) 100%); }
 body.deadeye #fx-deadeye { opacity: 1; }
 
 /* ---------------- Tuş simgeleri ---------------- */

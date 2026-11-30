@@ -451,4 +451,63 @@
     S.particles = (t, add) => { if (Math.random() < 0.3) add([R.range(-2, 2) + 3.4, 6.6, -1.5], [R.range(-0.2, 0.2), 0.9, 0], [0.35, 0.33, 0.33, 0.45], 1, 2.5); };
     return S;
   });
+  /* ---------- Trenle yolculuk (oyunda yolu atlayınca, js/trainride.js): kırda hızla giden yolcu treni, ray kenarından
+     geçişi, varış istasyonuna yanaşıp duruşu. Ortam varış yerinin doğası (o.env), ışık varış saati (o.tod); lokomotif
+     ve vagonlar açılış sinematiğinin modelleri (js/opencine.js) ---------- */
+  Cinema.addScene('trip_train', (R, look, o) => {
+    o = def(o, R);
+    const tod = TOD[o.tod] ? o.tod : 'day', night = tod === 'night';
+    // lokomotifin z'si (tren −z yönünde gider): seyir hızıyla gelir, T1'den sonra düzgün yavaşlayıp ZS'de durur
+    const ZS = -40, V0 = 26, T1 = 3.8, T = 6.0, DEC = V0 * (T - T1) / 2;
+    const F = (t) => t <= T1 ? ZS + DEC + V0 * (T1 - t) : t < T ? ZS + V0 * (T - t) * (T - t) / (2 * (T - T1)) : ZS;
+    const hf = (x, z) => (Math.sin(x * 0.02) * Math.cos(z * 0.018) * 5 + Math.sin(x * 0.05 + z * 0.03) * 1.4) * Math.min(1, Math.max(0, (Math.abs(x) - 5) / 18)) * flatW(x, z, -42, 14, ZS - 32, ZS + 52, 25);
+    const S = base(R, o, tod, hf, [-260, -260, 260, 260], (x, z) => Math.abs(x) < 10 || (x > -44 && x < 16 && z > ZS - 34 && z < ZS + 54));
+    const m = S.m, g = new Mesh(GLOW), L = S.L;
+    // ray: traversler, raylar, telgraf direkleri
+    for (let z = -258; z < 258; z += 1.15) m.box(0, 0.05, z, 2.8, 0.14, 0.32, '#5a3e26');
+    for (const s of [-1, 1]) m.box(s * 0.75, 0.19, 0, 0.12, 0.14, 258, '#8a8a92');
+    for (let z = -250; z < 250; z += 26) { m.box(4.2, 0, z, 0.25, 6, 0.25, '#5a3a22'); m.box(4.2, 5.4, z, 1.6, 0.15, 0.15, '#5a3a22'); }
+    // istasyon: peron, bina (geceleyin pencereler yanar), su deposu
+    m.box(-4.4, 0, ZS + 12, 4, 0.7, 34, '#7a5a3a');
+    m.at(-11, 0, ZS + 12, Math.PI / 2, () => {
+      m.box(0, 0, 0, 16, 4.2, 7, '#8a6a4a'); m.roof(0, 4.2, 0, 16, 1.6, 7, '#3a4a5a', 0.3); m.box(0, 2.5, 5.2, 18, 0.2, 3.4, '#3a4a5a');
+      for (const sx of [-7.5, -2.5, 2.5, 7.5]) m.box(sx, 0, 6.6, 0.18, 2.5, 0.18, '#4a3422');
+      const w = night ? g : m;
+      for (const sx of [-5, 0, 5]) w.box(sx, 1.4, 3.56, 1.4, 1.2, 0.06, night ? '#ffc870' : '#6a8aa0');
+    });
+    m.at(9, 0, ZS + 30, 0, () => { for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) m.box(a * 1.4, 0, b * 1.4, 0.3, 6, 0.3, '#5a3a22'); m.cyl(0, 6, 0, 2.2, 2.4, 12, '#7a5a3a', 'y', '#6a4a2a'); m.cone(0, 8.4, 0, 2.4, 1.1, 12, '#5a4030'); });
+    finish(S, [g]);
+    // yolcu treni: lokomotif, kömür vagonu, iki yolcu vagonu, yük vagonu
+    const lg = new Mesh(GLOW), LB = K.build(K.locoParts(L, lg)), LG = K.build(lg);
+    const TB = K.build((() => { const t = new Mesh(L); t.box(0, 0.6, 0, 2.4, 2.2, 4.5, '#2a2a2e'); t.box(0, 2.8, 0, 2.2, 0.5, 4.2, '#1a1410'); return t; })());
+    const PB = K.build(K.carMesh(L, 'pass')), BB = K.build(K.carMesh(L, 'box'));
+    S.dyn = (t, D) => {
+      const z = F(t), bob = t < T ? Math.sin(t * 23) * 0.015 : 0;
+      D.push([LB, M4.chain(M4.tr(0, 0.2 + bob, z), M4.ry(Math.PI))]); D.push([LG, M4.chain(M4.tr(0, 0.2 + bob, z), M4.ry(Math.PI))]);
+      D.push([TB, M4.tr(0, 0.2 + bob, z + 8.2)]); D.push([PB, M4.tr(0, 0.2 - bob, z + 15.5)]); D.push([PB, M4.tr(0, 0.2 + bob, z + 27)]); D.push([BB, M4.tr(0, 0.2 - bob, z + 38.5)]);
+      S.focus = [0, 2, z + 10];
+    };
+    S.shots = [
+      // yanından: kırda hızla giden tren, buhar arkaya savrulur
+      { d: 2.2, cam: (t, u) => { const z = F(t); return { e: [15 - u * 2, 4.6 + u * 0.8, z + 20], c: [0, 2.4, z + 12], shake: 0.006 }; } },
+      // ray kenarından: lokomotif kameranın yanından geçer
+      { d: T1 - 2.2, cam: (t) => ({ e: [4.6, 1.5, F(2.2) - 28], c: [0, 2.6, F(t) + 4], shake: 0.012 }) },
+      // peron: tren istasyona yanaşıp durur
+      { d: T - T1 + 0.4, cam: (t, u) => ({ e: [-5.6, 2.4, ZS - 13 + u * 1.5], c: [-0.4, 2.1, F(t) + 7] }) },
+    ];
+    S.capAt = T1 + 0.3; S.capEnd = T + 0.4;
+    S.cap = { k: '', n: '', s: '' };
+    // düdük, rüzgâr, ray tıkırtısı (seyirde sık, yavaşlarken seyrek)
+    S.sound = { amb: { wind: 0.08, crickets: night ? 0.03 : 0 }, cues: [[0.2, 'train_whistle', { vol: 0.5 }], [T1 + 0.2, 'train_whistle', { vol: 0.38, rate: 0.95 }]],
+      tick: (t, t0, play) => { for (const b of K.beats(t0, t, 0, T1, 2.6)) play('step_wood', { vol: 0.12, rate: 0.7 }); for (const b of K.beats(t0, t, 0, T1, 2.6, 0.3)) play('step_wood', { vol: 0.09, rate: 0.75 }); for (const b of K.beats(t0, t, T1, T - 0.3, 1.1)) play('step_wood', { vol: 0.08, rate: 0.7 }); } };
+    S.particles = (t, add) => {
+      if (S.T.stars) stars(S, R, add);
+      const z = F(t), moving = t < T;
+      // bacadan buhar: giderken arkaya savrulur, dururken yukarı kabarır
+      if (Math.random() < (moving ? 0.85 : 0.3)) add([R.range(-0.2, 0.2), 5.2, z - 2.2], [R.range(-0.3, 0.3), moving ? 1.6 : 2.4, moving ? 4 + R.range(0, 3) : R.range(-0.3, 0.3)], [0.86, 0.86, 0.84, 0.6], 1.3, 2.4);
+      // tekerleklerin kaldırdığı toz
+      if (moving && Math.random() < 0.35) add([R.pick([-1.6, 1.6]), 0.25, z + R.range(4, 40)], [R.range(-0.5, 0.5), 0.3, 2], [0.72, 0.64, 0.5, 0.35], 1.2, 1);
+    };
+    return S;
+  });
 })();

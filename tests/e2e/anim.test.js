@@ -147,11 +147,11 @@ module.exports = {
       await setup();
       await p.evaluate(() => { const P = G.player; if (!P.weapons.has('lasso')) P.giveWeapon('lasso', true); P.weapon = 'lasso'; const n = window.__k = mk(12, 0); G.lassoHit(n); P.ang = Math.PI; });   // elde kement yoksa ip bırakılır
       await p.waitForFunction(() => { const it = UI.curInteract; return !!(it && it.actions[0].n === 'Bağla'); }, null, { timeout: 8000 }).catch(() => {});
-      await p.keyboard.down('KeyE');
+      await p.keyboard.down('KeyQ');   // basılı tutulan iş (bağla) Q'da
       await p.waitForFunction(() => !!G.player.kneel, null, { timeout: 5000 }).catch(() => {});
       const r0 = await p.evaluate(() => { const k = G.player.kneelPose(); return { k: G.player.kneel && G.player.kneel.k, pose: k && k.st.kneel, face: k ? +Math.cos(k.ang).toFixed(2) : null }; });
       await p.waitForFunction(() => window.__k.state === 'tied', null, { timeout: 8000 }).catch(() => {});
-      await p.keyboard.up('KeyE');
+      await p.keyboard.up('KeyQ');
       await p.waitForFunction(() => !G.player.kneel, null, { timeout: 3000 }).catch(() => {});
       const r1 = await p.evaluate(() => ({ tied: window.__k.state === 'tied', kneel: !!G.player.kneel }));
       t.eq(r0.k, 'work', 'bağlarken diz çöker', r0);

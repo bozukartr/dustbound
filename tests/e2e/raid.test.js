@@ -165,23 +165,60 @@ module.exports = {
         TH.goto(C.x + 40, C.y + 120);
         const e = new NPC(C.x - 20, C.y - 10, 'bandit', { hostile: true, home: { x: C.x, y: C.y, r: 60 }, hp: 900 }); e.camp = C.pid; G.addEnt(e);
         G.senseAlert(e, { x: P.x, y: P.y }, 'see');
-        window.__sup = e; window.__shots = [];
+        window.__sup = e; window.__shots = []; window.__s0 = null;
         const f0 = G.fireRay;
-        G.fireRay = function (ox, oy, ang, range, dmg, owner, o) { if (owner && owner.quest === 'mentor') window.__shots.push(this.ents.indexOf(owner.supFoe) >= 0 && owner.supFoe.quest !== 'rival'); return f0.apply(this, arguments); };
+        // her atışta hedef kamptaki biri mi (Jack değil); ilk atışta Sully'nin yeri, atı ve hedefi (kamptan seni gören
+        // başka biri de olabilir: en yakın düşmanı seçer)
+        G.fireRay = function (ox, oy, ang, range, dmg, owner, o) {
+          if (owner && owner.quest === 'mentor') {
+            const f = owner.supFoe;
+            window.__shots.push(this.ents.indexOf(f) >= 0 && f.quest !== 'rival');
+            if (!window.__s0) window.__s0 = { at: Math.round(dist(owner.x, owner.y, S.supPt.x, S.supPt.y)), mounted: !!owner.mounted, foe: !!f && f.hostile && f.quest !== 'rival' && (f === window.__sup || f.camp === C.pid) };
+          }
+          return f0.apply(this, arguments);
+        };
         return true;
       });
       t.ok(r0, 'kampta çatışma');
       await p.waitForFunction(() => G.story.supOn && G.sullyEnt() && G.sullyEnt().weapon === 'repeater', null, { timeout: 10000 });
       await p.waitForFunction(() => window.__shots.length >= 1, null, { timeout: 25000 });
-      const r = await p.evaluate(() => { const e = G.sullyEnt(), S = G.story; return { shots: window.__shots, at: dist(e.x, e.y, S.supPt.x, S.supPt.y), mounted: !!e.mounted, foe: e.supFoe === window.__sup }; });
+      const r = await p.evaluate(() => Object.assign({ shots: window.__shots, n: G.ents.filter(o => o.quest === 'mentor' && !o.remove).length }, window.__s0));
       t.ok(r.shots.every(Boolean), 'yalnız kamptakilere, Jack\'e değil', r);
-      t.ok(r.at < 24 && !r.mounted && r.foe, 'destek yerinde, attan inmiş', r);
+      t.ok(r.at < 24 && !r.mounted && r.foe && r.n === 1, 'destek yerinde, attan inmiş, kamptakine ateş ediyor', r);
       // arada sen varsan ateş etmez
       const c = await p.evaluate(() => { const e = G.sullyEnt(), tg = window.__sup, P = G.player; e.ang = Math.atan2(tg.y - e.y, tg.x - e.x); TH.goto((e.x + tg.x) / 2, (e.y + tg.y) / 2); return G.mentorClear(e, tg, dist(e.x, e.y, tg.x, tg.y)); });
       t.ok(!c, 'atış yolunda sen varken ateş etmez');
       await p.evaluate(() => { window.__sup.remove = true; G.storyRaidEnd(G.story); });
       const w = await p.evaluate(() => ({ w: G.sullyEnt().weapon, aim: !!G.sullyEnt().gAim }));
       t.ok(!w.w && !w.aim, 'baskın bitince silahını bırakır', w);
+    });
+
+    // Sully uzakta kalınca kaldırılır, yenisi belirir; kaldırılan kopya temizlenene dek (saniyede bir) listede kalır
+    await t.step('Sully\'nin kaldırılan eski kopyası bir şey yapmaz; destek yerine gelen her kopya atından iner', async () => {
+      const r = await p.evaluate(async () => {
+        const S = G.story, P = G.player, C = S.camp, MH = G.storyDef().mentor.horse, g0 = S.sully, out = {};
+        UI.closeAll(); S.talkQ = null; S.talkCb = null; S.wait = false;
+        TH.goto(C.x + 40, C.y + 120);
+        const frames = async (n) => { for (let k = 0; k < n; k++) await new Promise(res => requestAnimationFrame(res)); };
+        const copy = (x, y) => { const e = new NPC(x, y, 'mentor', { name: 'Sully', look: Object.assign({}, G.storyDef().mentor.look), hp: 9999 }); e.quest = 'mentor'; e.keep = true; e.mounted = Object.assign({}, MH); G.addEnt(e); return e; };
+        const b = new NPC(C.x - 20, C.y - 10, 'bandit', { hostile: true, home: { x: C.x, y: C.y, r: 60 }, hp: 900 }); b.camp = C.pid; G.addEnt(b); G.senseAlert(b, { x: P.x, y: P.y }, 'see');
+        for (const pass of ['stale', 'live']) {
+          for (const e of G.ents) if (e.quest === 'mentor') e.remove = true;
+          G.ents = G.ents.filter(e => !e.remove);
+          S.raid = 1; S.supOn = 1; S.supPt = G.mentorSupportSpot(S);
+          // stale: eski kopya (önce güncellenir) kaldırılmış; live: hedefin ride bayrağı başka bir kopyada kapanmış
+          S.sully = { x: S.supPt.x, y: S.supPt.y, ride: pass === 'stale', ang: 0 };
+          const A = copy(S.supPt.x, S.supPt.y), B = copy(S.supPt.x, S.supPt.y), a0 = [A.x, A.y];
+          if (pass === 'stale') A.remove = true;
+          await frames(24);
+          out[pass] = { A: !!A.mounted, Amoved: Math.round(Math.hypot(A.x - a0[0], A.y - a0[1])), B: !!B.mounted, ride: !!S.sully.ride };
+        }
+        for (const e of G.ents) if (e.quest === 'mentor') e.remove = true;
+        b.remove = true; G.storyRaidEnd(S); S.sully = g0;
+        return out;
+      });
+      t.ok(r.stale.A && r.stale.Amoved === 0 && !r.stale.B && !r.stale.ride, 'kaldırılan kopyaya dokunulmaz; yenisi destek yerinde iner', r.stale);
+      t.ok(!r.live.A && !r.live.B, 'ride bayrağı kapalıyken de destek yerindeki kopyalar iner', r.live);
     });
 
     await t.step('kaçan haydut sayılır; Jack\'i canlı götürürken dönüş yolunda pusu (bir kez)', async () => {

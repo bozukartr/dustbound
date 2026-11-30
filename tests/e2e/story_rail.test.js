@@ -66,6 +66,9 @@ module.exports = {
     await t.step('bölüm 3: trenle Hale\'in kasabasına, mektup, kampa dönüş', async () => {
       const ok = await p.evaluate(() => { const st = G.sBld('station'); TH.inside(st); UI.openTrain(st); return TH.clickItem(new RegExp(G.rlDest().n)); });
       t.ok(ok, 'tren bileti');
+      // trene binilir (js/trainride.js); test yolu atlar (oyunda E basılı tutulur)
+      await p.waitForFunction(() => !!G.trainRide, null, { timeout: 15000 });
+      await p.evaluate(() => G.trainSkip());
       await waitStep(2, 1, 20000);
       const acts = await p.evaluate(() => { const b = G.world.buildings[G.story.hotel]; TH.inside(b); UI.openBuilding(b); return TH.menuLabels(); });
       t.ok(acts.some(a => /Boone'un Mektubunu Ver/.test(a)), 'mektubu verme seçeneği', acts);

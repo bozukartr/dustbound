@@ -665,71 +665,87 @@ const UI = {
   },
 
   /* ================= ETKİLEŞİM İSTEMLERİ ================= */
-  /* Kişiyle ikinci konuşma eylemi (q: Kışkırt) Odak tuşunda (Q, kolda R3; nişan almıyorken); E'nin eylemleri ve
-     basılı tutunca açılan seçenekler onsuzdur */
+  /* Tuşlar: E (etkileşim) dokunulan eylemler, omuza alma (Omzuna Al) ve yerden toplama (ot, mantar, parlayan şey: basılı
+     tutulsa da E'dedir, e: 1); E basılı tutulunca bütün seçenekler açılır. Q (iş; kolda R3, nişan almıyorken) basılı
+     tutulan işler (deri yüzme, ceset arama, bağlama, gömme, kapı kırma, yıkanma...) ve kişiyle ikinci konuşma eylemi
+     (q: Kışkırt). Odak (ağır çekim) Alt'tadır */
+  isWork(a) { return !!(a && a.hold && !a.e); },
   qAct(it) { return it && it.actions.find(a => a.q) || null; },
+  /* E'nin eylemleri: omuza alma (adayın ikincil eylemi) önce, sonra dokunulanlar; işler ve kışkırtma yok */
   eActs(it) {
     if (it._ea) return it._ea;
-    const a = it.actions.filter(x => !x.q);
-    return (it._ea = a.length ? a : it.actions);
+    const a = it.actions.filter(x => !x.q && !this.isWork(x));
+    return (it._ea = it.alt ? [it.alt, ...a] : a);
   },
-  /* Odak tuşu nişan almıyorken: önündeki kişiyi kışkırt; kişi yoksa false (tuş Odak uyarısına ya da yakınlaştırmaya kalır) */
-  qAction() {
-    const a = this.qAct(this.curInteract);
-    if (!a || this.holdTarget) return false;
-    a.fn(); this.curInteract = null; this._scanT = 0.05;
-    return true;
-  },
+  /* Q'nun işleri (basılı tutulur) */
+  wActs(it) { return it._wa || (it._wa = it.actions.filter(x => !x.q && this.isWork(x))); },
+  /* seçenekler menüsü: E'nin eylemleri, sonra işler */
+  allActs(it) { return it._aa || (it._aa = this.eActs(it).concat(this.wActs(it))); },
+  /* İlk eylemi bir işse (ör. kanun adamına Teslim Ol, aranan atlıyı Attan İndir) E'ye kısa basış seçenekleri açar:
+     dokununca istenmeden para ödenmesin, aranan kişi selamlanmasın */
+  menuFirst(it) { const a = it.actions.find(x => !x.q); return !it.alt && this.isWork(a) && this.eActs(it).length > 0; },
+  /* hedefin öne çıkan eylemi (dünyadaki belirteç): E'ninki; E'de yoksa ya da E seçenekleri açıyorsa Q'nun işi */
+  primary(it) { const ea = this.eActs(it), wa = this.wActs(it); return (!this.menuFirst(it) && ea[0]) || wa[0] || ea[0] || null; },
+  /* iş tuşunun bu hedefte yapacağı bir şey var mı: basılı tutulan iş ya da kışkırtma */
+  workFor(it) { return !!it && (this.wActs(it).length > 0 || !!this.qAct(it)); },
   interactUpdate(dt) {
     const P = G.player, I = Input;
-    if (!I.down('interact') && !I.released('interact')) {
+    if (!I.down('interact') && !I.released('interact') && !this.workTarget) {
       this._scanT = (this._scanT || 0) - dt;
       if (this._scanT <= 0) { this.curInteract = G.findInteraction(); this._scanT = 0.1; }
     }
     const it = this.curInteract;
-    if (I.pressed('interact') && it) { this.holdTarget = it; this.holdT = 0; this.menuOpened = false; }
-    // ikincil eylem (ör. Omzuna Al) şarjör tuşunda
-    if (it && it.alt && !this.holdTarget && I.pressed('reload')) { it.alt.fn(); this.curInteract = null; this._scanT = 0.05; }
+    if (I.pressed('interact') && it && !this.workTarget) { this.holdTarget = it; this.holdT = 0; this.menuOpened = false; }
     const tgt = this.holdTarget;
     let holdPct = 0;
     if (tgt) {
-      const ea = this.eActs(tgt), a0 = ea[0];
-      const hasMenu = ea.length > 1 && !a0.hold;
+      const ea = this.eActs(tgt), all = this.allActs(tgt), mf = this.menuFirst(tgt), a0 = mf ? null : ea[0];
+      const hasMenu = all.length > 1 && !(a0 && a0.hold);
       // far: uzaktan seslenilen hedef (ör. bekleyişteki ödül avcısı, tutuklamaya gelen kanun adamı)
       if (!tgt.riding && !tgt.far && dist(P.x, P.y, tgt.x, tgt.y) > 48) this.holdTarget = null;
       else if (I.down('interact')) {
         this.holdT += dt;
-        if (a0.hold) {
+        if (a0 && a0.hold) {
+          // E'de basılı tutulan yalnız yerden toplamadır (ot, mantar, parlayan şey)
           holdPct = Math.min(1, this.holdT / a0.hold);
-          if (a0.kneel) P.kneelAt(a0.kneel, tgt.x, tgt.y, 0.2);   // yerdeki işte diz çöker (bağlama, arama, deri yüzme...)
-          // live: koşul basılı tutarken de sürmeli (ör. gizlice bayıltırken haydut dönüp seni görürse yarıda kalır)
-          if (a0.live && a0.check && !a0.check()) { this.holdTarget = null; this.curInteract = null; this._scanT = 0; holdPct = 0; if (a0.fail) a0.fail(); }
-          else if (this.holdT >= a0.hold) { this.holdTarget = null; this.curInteract = null; this._scanT = 0; if (!a0.check || a0.check()) a0.fn(); else if (a0.fail) a0.fail(); else this.feed(Tr`Önce çömelerek (${I.glyph('crouch')}) sakince yaklaş.`, 'warn'); }
+          if (a0.kneel) P.kneelAt(a0.kneel, tgt.x, tgt.y, 0.2);
+          if (this.holdT >= a0.hold) { this.holdTarget = null; this.curInteract = null; this._scanT = 0; a0.fn(); }
         } else if (hasMenu && this.holdT > 0.35 && !this.menuOpened) {
           this.menuOpened = true; this.holdTarget = null;
           this.contextMenu(tgt);
         }
       } else if (I.released('interact')) {
         this.holdTarget = null;
-        if (!a0.hold && !this.menuOpened) { if (a0.dip) P.kneelAt('work', tgt.x, tgt.y, 0.42); a0.fn(); this.curInteract = null; this._scanT = 0.05; }
-        // ilk eylem basılı tutmalıysa kısa basış seçenekleri açar (ör. Teslim Ol basılı tutulur, Parayla Kurtul seçeneklerde)
-        else if (a0.hold && ea.length > 1 && this.holdT < 0.25) this.contextMenu(tgt);
+        if (this.menuOpened) { /* seçenekler açıldı */ }
+        else if (a0 && !a0.hold) { if (a0.dip) P.kneelAt('work', tgt.x, tgt.y, 0.42); a0.fn(); this.curInteract = null; this._scanT = 0.05; }
+        // ilk eylem basılı tutulan bir toplamaysa kısa basış seçenekleri açar
+        else if (a0) { if (all.length > 1 && this.holdT < 0.25) this.contextMenu(tgt); }
+        // ilk eylem bir işse kısa basış seçenekleri açar (ör. Teslim Ol Q'da, Parayla Kurtul seçeneklerde)
+        else if (mf) this.contextMenu(tgt);
+        // E'de eylem yok, yalnız iş var: iş tuşu hatırlatılır
+        else if (this.wActs(tgt).length && !(this._wkT > G.t)) { this._wkT = G.t + 3; this.feed(Tr`${I.glyph('work')} basılı tut: <b>${this.wActs(tgt)[0].n}</b>`); }
       }
     }
+    const workPct = this.workUpdate(dt, it);
     const lines = [];
-    const shown = this.holdTarget || it;
+    const shown = this.holdTarget || this.workTarget || it;
     if (shown) {
-      const ea = this.eActs(shown), a0 = ea[0], qa = this.qAct(shown);
-      const opt = ea.length < 2 ? null : a0.hold ? Tr`Seçenekler <em>(kısa bas)</em>` : Tr`Seçenekler <em>(basılı tut)</em>`;
-      // görev rehberi: görevi ilerleten eylem işaretlenir; seçeneklerin içindeyse adı istemde yazar
-      if (shown._qgT === undefined || G.t - shown._qgT > 0.25) { shown._qgT = G.t; shown._qg = G.qPromptGoal({ x: shown.x, y: shown.y, actions: ea }); shown._qa = !!shown.alt && G.qPromptGoal({ x: shown.x, y: shown.y, actions: [shown.alt] }) === 0; shown._qq = !!qa && G.qPromptGoal({ x: shown.x, y: shown.y, actions: [qa] }) === 0; }
-      const gi = shown._qg;
+      const ea = this.eActs(shown), wa = this.wActs(shown), all = this.allActs(shown), qa = this.qAct(shown), mf = this.menuFirst(shown);
+      const a0 = mf ? null : ea[0], w0 = wa[0];
+      // görev rehberi: görevi ilerleten eylem işaretlenir; doğrudan ulaşılmayan bir seçenekse adı istemde yazar
+      if (shown._qgT === undefined || G.t - shown._qgT > 0.25) { shown._qgT = G.t; shown._qg = G.qPromptGoal({ x: shown.x, y: shown.y, actions: all }); shown._qq = !!qa && G.qPromptGoal({ x: shown.x, y: shown.y, actions: [qa] }) === 0; }
+      const ga = shown._qg >= 0 ? all[shown._qg] : null;
       lines.push(`<div class="prompt-title">${shown.label}</div>`);
-      lines.push(`<div class="prompt ${holdPct > 0 ? 'holding' : ''}${gi === 0 ? ' q-goal' : ''}" style="--p:${holdPct.toFixed(2)}">${I.glyph('interact')}<span>${a0.n}${a0.hold ? Tr(' <em>(basılı tut)</em>') : ''}</span></div>`);
-      // at üstünde yakında biri varsa seçeneklerin yanında onunla ilk eylem (ör. Selamla: Ad) görünür
-      if (opt) lines.push(gi > 0 ? `<div class="prompt q-goal">${I.glyph('interact')}<span>${opt} → <b>${ea[gi].n}</b></span></div>` : `<div class="prompt dim">${I.glyph('interact')}<span>${opt}${shown.peek ? ' → ' + shown.actions[shown.peek].n : ''}</span></div>`);
-      if (qa) lines.push(`<div class="prompt${shown._qq ? ' q-goal' : ''}">${I.glyph('deadeye')}<span>${qa.n}</span></div>`);
-      if (shown.alt) lines.push(`<div class="prompt${shown._qa ? ' q-goal' : ''}">${I.glyph('reload')}<span>${shown.alt.n}</span></div>`);
+      if (a0) lines.push(`<div class="prompt ${holdPct > 0 ? 'holding' : ''}${ga === a0 ? ' q-goal' : ''}" style="--p:${holdPct.toFixed(2)}">${I.glyph('interact')}<span>${a0.n}${a0.hold ? Tr(' <em>(basılı tut)</em>') : ''}</span></div>`);
+      // seçenekler: E'nin ilk eylemi ve Q'nun ilk işi dışında bir eylem varsa (ilk eylemi iş olanda E'nin kendisi).
+      // At üstünde yakında biri varsa seçeneklerin yanında onunla ilk eylem (ör. Selamla: Ad) görünür
+      const more = mf || all.some(a => a !== a0 && a !== w0);
+      if (more) {
+        const opt = mf || (a0 && a0.hold) ? Tr`Seçenekler <em>(kısa bas)</em>` : Tr`Seçenekler <em>(basılı tut)</em>`, gx = ga && ga !== a0 && ga !== w0 ? ga : null;
+        lines.push(gx ? `<div class="prompt q-goal">${I.glyph('interact')}<span>${opt} → <b>${gx.n}</b></span></div>` : `<div class="prompt${mf ? '' : ' dim'}">${I.glyph('interact')}<span>${opt}${shown.peek ? ' → ' + shown.actions[shown.peek].n : ''}</span></div>`);
+      }
+      if (w0) lines.push(`<div class="prompt ${workPct > 0 ? 'holding' : ''}${ga === w0 ? ' q-goal' : ''}" style="--p:${workPct.toFixed(2)}">${I.glyph('work')}<span>${w0.n}${Tr(' <em>(basılı tut)</em>')}</span></div>`);
+      if (qa) lines.push(`<div class="prompt${shown._qq ? ' q-goal' : ''}">${I.glyph('work')}<span>${qa.n}${w0 ? Tr(' <em>(kısa bas)</em>') : ''}</span></div>`);
     }
     // nişan almayı henüz öğrenmediyse, ateşli silah elindeyken istemlerde hatırlatılır
     if (P.W.clip && !P.aiming && !P.deadeye && !P.carry && !this.coachLearned('aim')) lines.push(`<div class="prompt dim">${I.glyph('aim')}<span>${Tr`Nişan Al <em>(basılı tut)</em>`}</span></div>`);
@@ -743,17 +759,62 @@ const UI = {
       lines.push(`<div class="prompt ${hp > 0 ? 'holding' : ''}" style="--p:${hp.toFixed(2)}">${I.glyph('confirm')}<span>${Tr`Yolu Atla <em>(basılı tut)</em>`}</span></div>`);
       lines.push(`<div class="prompt dim"><span>${left >= 60 ? Tr`Kalan yol: ~${Math.round(left / 6) / 10} sa` : Tr`Kalan yol: ~${Math.max(1, Math.round(left))} dk`}</span></div>`);
     }
+    // trende: kalan yol (js/trainride.js)
+    const TRd = G.trainRide;
+    if (P.passenger && TRd) {
+      const left = (Math.max(0, TRd.line.len - TRd.tr.s) / TRAIN_RIDE.SPD + Math.max(0, TRd.tr.wait)) * MIN_PER_SEC;
+      lines.push(`<div class="prompt dim"><span>${left >= 60 ? Tr`Kalan yol: ~${Math.round(left / 6) / 10} sa` : Tr`Kalan yol: ~${Math.max(1, Math.round(left))} dk`}</span></div>`);
+    }
     const key = lines.join('');
     if (this._pk !== key) { this._pk = key; this.el.prompts.innerHTML = key; }
     if (this._pn !== lines.length) { this._pn = lines.length; this.dangerFit(); }   // istem bloğu büyüdü ya da küçüldü: tehlike kartı sığıyor mu
   },
-  contextMenu(it) {
+  /* İş tuşu (Q; kolda R3, nişan almıyorken): ilk iş basılı tutulur (yerdeki işte diz çöker, istemdeki halka dolar).
+     Kısa basış kişiyi kışkırtır; kışkırtma yoksa birden çok işin seçeneklerini açar. Kışkırtması da olan hedefte
+     (atlı yolcu) iş ancak basılı tutulunca başlar. Döner: halkanın doluluğu */
+  workUpdate(dt, it) {
+    const P = G.player, I = Input;
+    if (P.aiming || P.deadeye) { this.workTarget = null; return 0; }   // kolda aynı tuş nişandayken Odak'tır
+    if (I.pressed('work') && it && !this.holdTarget) {
+      if (this.wActs(it).length) { this.workTarget = it; this.workT = 0; }
+      else { const qa = this.qAct(it); if (qa) { qa.fn(); this.curInteract = null; this._scanT = 0.05; } }
+    }
+    const tgt = this.workTarget;
+    if (!tgt) return 0;
+    const wa = this.wActs(tgt), w0 = wa[0], qa = this.qAct(tgt);
+    if (!w0 || (!tgt.riding && !tgt.far && dist(P.x, P.y, tgt.x, tgt.y) > 48)) { this.workTarget = null; return 0; }
+    if (I.down('work')) {
+      this.workT += dt;
+      const t = this.workT - (qa ? 0.25 : 0);
+      if (t <= 0) return 0;
+      if (w0.kneel) P.kneelAt(w0.kneel, tgt.x, tgt.y, 0.2);   // yerdeki işte diz çöker (bağlama, arama, deri yüzme...)
+      // live: koşul basılı tutarken de sürmeli (ör. gizlice bayıltırken haydut dönüp seni görürse yarıda kalır)
+      if (w0.live && w0.check && !w0.check()) { this.workTarget = null; this.curInteract = null; this._scanT = 0; if (w0.fail) w0.fail(); return 0; }
+      if (t >= w0.hold) {
+        this.workTarget = null; this.curInteract = null; this._scanT = 0;
+        if (!w0.check || w0.check()) w0.fn(); else if (w0.fail) w0.fail(); else this.feed(Tr`Önce çömelerek (${I.glyph('crouch')}) sakince yaklaş.`, 'warn');
+        return 0;
+      }
+      return Math.min(1, t / w0.hold);
+    }
+    // bırakıldı: kısa basış
+    this.workTarget = null;
+    if (this.workT < 0.25) {
+      if (qa) { qa.fn(); this.curInteract = null; this._scanT = 0.05; }
+      else if (wa.length > 1) this.contextMenu(tgt, wa);
+    }
+    return 0;
+  },
+  /* Seçenekler: verilen eylemler (yoksa hedefin bütün eylemleri: E'ninkiler ve işler). Basılı tutulan iş menüden
+     seçilince kararmayla yapılır; koşulu tutmuyorsa (ör. gizlice bayıltma fark edilince) yapılmaz */
+  contextMenu(it, list) {
     // peek: menü bu seçenekte açılır (at üstünde yakındakiyle ilk eylem); görevi ilerleten seçenek varsa o
-    const pi = it.peek && !it.actions.some(a => G.qGoal(a)) ? it.peek : -1;
+    const acts = list || this.allActs(it), pa = it.peek && !acts.some(a => G.qGoal(a)) ? it.actions[it.peek] : null;
     this.menu({
-      title: it.label, cls: 'context', items: this.eActs(it).map((a, i) => ({
-        label: a.n, qe: a.qe, qn: a.qn, cls: i === pi ? 'pref' : '', fn: () => {
+      title: it.label, cls: 'context', items: acts.map(a => ({
+        label: a.n, qe: a.qe, qn: a.qn, cls: a === pa ? 'pref' : '', fn: () => {
           this.pop();
+          if (a.check && !a.check()) { if (a.fail) a.fail(); else this.feed(Tr`Önce çömelerek (${Input.glyph('crouch')}) sakince yaklaş.`, 'warn'); return; }
           if (a.hold) { this.fade(() => a.fn(), ''); } else { if (a.dip) G.player.kneelAt('work', it.x, it.y, 0.42); a.fn(); }
         },
       })),
@@ -2880,25 +2941,17 @@ const UI = {
     this.menu({
       title: Tr('Tren Bileti'), sub: Tr`${here.n} İstasyonu`, cls: 'small', wallet: true,
       build: () => stations.map(t => {
-        const d = dist(here.cx, here.cy, t.cx, t.cy);
         const pr = G.trainPrice(here, t);
-        const hrs = Math.max(1, Math.round(d / 4400));
-        return { icon: '🚂', label: t.n, right: Tr`${fmtMoney(pr)} • ${hrs} sa`, fn: () => {
+        // yolculuğun süresi (oyun saati): rayın boyu trenin hızıyla (js/trainride.js)
+        const m = G.trainMins(here, t), tm = m >= 60 ? Tr`~${Math.round(m / 6) / 10} sa` : Tr`~${Math.max(5, Math.round(m / 5) * 5)} dk`;
+        return { icon: '🚂', label: t.n, right: `${fmtMoney(pr)} • ${tm}`, fn: () => {
           if (G.law.level > 0) { this.feed(Tr('Aranırken trene binemezsin!'), 'warn'); return; }
           if (!G.spend(pr)) return;
           this.closeAll();
-          this.fade(() => {
-            G.advanceClock(hrs * 60);
-            G.survivalUpdate(hrs * 60, false, true);
-            const st = t.station;
-            if (P.riding) P.dismount();
-            P.x = st.door.x; P.y = st.door.y + 12;
-            if (G.horse && !G.horse.dead) { G.horseBeside(G.horse, P.x, P.y); G.horse.state = 'idle'; }
-            G.cam.x = P.x; G.cam.y = P.y;
-            G.stat('trainRides', 1);
-            G.prefetch(true);
-            G.qEvent('train', t);
-          }, Tr`${t.n} yolunda...`);
+          // istasyonda bekleyen yolcu trenine biniş: tren rayda gerçekten yol alır; E basılı tutulunca kısa sinematikle
+          // varılır. Raylar bağlı değilse doğrudan sinematik
+          if (G.railRoute(here, t)) this.fade(() => G.trainStart(here, t), Tr`${t.n} trenine biniliyor...`);
+          else G.trainStart(here, t);
         } };
       }),
     });

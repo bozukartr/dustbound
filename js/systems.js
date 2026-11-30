@@ -898,7 +898,7 @@ const GameSystems = {
     const cop = this.arrestingCop(260);
     if (!cop) { L.fleeT = Math.max(0, (L.fleeT || 0) - dt); return; }
     const d = dist(cop.x, cop.y, P.x, P.y);
-    if (!this.truce) this.hintOnce('surrender', Tr`Kanun seni tutuklamak istiyor. Kanun adamının yanında ${Input.glyph('interact')} basılı tutarak <b>teslim olabilirsin</b>. Ateş edersen, silah doğrultursan ya da kaçarsan ateş açarlar.`, 9);
+    if (!this.truce) this.hintOnce('surrender', Tr`Kanun seni tutuklamak istiyor. Kanun adamının yanında ${Input.glyph('work')} basılı tutarak <b>teslim olabilirsin</b>. Ateş edersen, silah doğrultursan ya da kaçarsan ateş açarlar.`, 9);
     // kanun adamına silah doğrultmak
     if (P.aiming && P.isArmed && Math.abs(angDiff(P.aimAng, Math.atan2(cop.y - P.y, cop.x - P.x))) < 0.3) { L.aimT = (L.aimT || 0) + dt; if (L.aimT > 1.1) { this.lawResist(Tr('Kanun adamına silah doğrulttun')); return; } } else L.aimT = 0;
     // şerif ofisinde kaçmak ve beklemek sayılmaz: süreyi ateşkes tutar, ofisten çıkınca ateşkes biter
@@ -1290,7 +1290,7 @@ const GameSystems = {
     if (a.type === 'bear') this.stat('bears', 1);
     this.skillXp('hunting', a.def.xp);
     if (a.def.owned) this.crime('livestock', a.x, a.y, a);
-    else this.hintOnce('hunt', Tr`İlk avın! Leşin yanında ${Input.glyph('interact')} basılı tutup <b>derisini yüz</b> ya da leşi bütün olarak omzuna al. Postu ve leşi kasap ya da tuzakçı alır.`, 9);
+    else this.hintOnce('hunt', Tr`İlk avın! Leşin yanında ${Input.glyph('work')} basılı tutup <b>derisini yüz</b> ya da ${Input.glyph('interact')} ile leşi bütün olarak omzuna al. Postu ve leşi kasap ya da tuzakçı alır.`, 9);
     const d = dist(this.player.x, this.player.y, a.x, a.y);
     if (d > 400) this.stat('longKills', 1);
     a.how = how;   // hikâye: ör. yayla avlanmış mı
@@ -1724,7 +1724,7 @@ const GameSystems = {
     }
     // rastgele olaylar
     this.eventT -= 1;
-    if (this.eventT <= 0 && !inTown) { this.eventT = rndi(80, 170); this.spawnEvent(); }
+    if (this.eventT <= 0 && !inTown && !this.player.passenger) { this.eventT = rndi(80, 170); this.spawnEvent(); }   // yolcuyken (tren, fayton) olay çıkmaz
     // tümünü temizle
     this.ents = this.ents.filter(e => !e.remove);
     if (this.horse && this.horse.remove) this.horse = null;
@@ -2140,6 +2140,7 @@ const GameSystems = {
     const P = this.player, W = this.world;
     if (scan && (P.passenger || P.carry || P.riding)) return null;
     // faytonda yolcuyken: yalnızca inmek
+    if (P.passenger && this.trainRide) return this.trainRideInteraction();   // trende: E basılı tutulunca yol atlanır (js/trainride.js)
     if (P.passenger) return this.ride ? { x: P.x, y: P.y, riding: true, label: Tr`Özel Faytonun · ${this.ride.d.n}`, actions: [{ n: Tr('Faytondan İn'), fn: () => this.rideEnd(false) }] } : null;
     const cands = [], R = scan || 0;
     let ck = null;   // adayın anahtarı (tarama kipinde belirteç aynı şeye bağlı kalır)
@@ -2237,9 +2238,10 @@ const GameSystems = {
       if (H) {
         const hv = W.harvested.get(i);
         if (hv !== undefined && hv > this.day) continue;
-        if (o === O.ARTIFACT) { add(ox, oy, Tr('Parlayan Bir Şey'), [{ n: Tr('İncele'), hold: 0.5, kneel: 'look', fn: () => this.pickArtifact(i) }]); continue; }
+        // yerden toplama E'de kalır (e: 1); aletle kazmak Q'nun işidir (js/ui.js isWork)
+        if (o === O.ARTIFACT) { add(ox, oy, Tr('Parlayan Bir Şey'), [{ n: Tr('İncele'), hold: 0.5, e: 1, kneel: 'look', fn: () => this.pickArtifact(i) }]); continue; }
         if (H.tool && !P.has(H.tool)) { add(ox, oy, Tr('Cevher Kayası'), [{ n: Tr('Kazma gerekli'), fn: () => UI.feed(Tr('Cevher kazmak için bir kazmaya ihtiyacın var.'), 'warn') }]); continue; }
-        add(ox, oy, H.label.split(' ')[0], [{ n: H.label, hold: H.tool ? 2 : 0.6, kneel: isHerbO(o) ? 'work' : null, fn: () => this.harvest(i, o) }]);
+        add(ox, oy, H.label.split(' ')[0], [{ n: H.label, hold: H.tool ? 2 : 0.6, e: H.tool ? 0 : 1, kneel: isHerbO(o) ? 'work' : null, fn: () => this.harvest(i, o) }]);
         continue;
       }
       switch (o) {

@@ -139,7 +139,7 @@ const CarrySystems = {
     e.say(pick([Tr('Hey! Bırak beni!'), Tr('Ne yapıyorsun?!'), Tr('Lanet olsun!')]), 2);
     if (e.isLaw) e.hostile = true;
     if (!e.hostile && !outlaw && !e.assaulted) { e.assaulted = true; this.crime(e.isLaw ? 'assaultLaw' : 'assault', e.x, e.y, e); }
-    this.hintOnce('lasso', Tr`Kementle yakaladın! Yaklaş ve ${Input.glyph('interact')} basılı tutarak <b>bağla</b>. Uzaklaşırsan onu peşinden sürüklersin. Ateş tuşu ipi bırakır.`, 9);
+    this.hintOnce('lasso', Tr`Kementle yakaladın! Yaklaş ve ${Input.glyph('work')} basılı tutarak <b>bağla</b>. Uzaklaşırsan onu peşinden sürüklersin. Ateş tuşu ipi bırakır.`, 9);
     this.skillXp('riding', 2);
   },
   /* Hayvanı kementle yakala: küçük ve orta boy hayvanlar bağlanabilir, yabani at evcilleştirilebilir */
@@ -151,7 +151,7 @@ const CarrySystems = {
     P.rope = a;
     Audio_.thud(0.3);
     if (a.type === 'whorse') Audio_.neigh();
-    this.hintOnce('lassoAnimal', Tr`Kementle bir hayvan yakaladın. Küçük ve orta boy hayvanlara yaklaşıp ${Input.glyph('interact')} basılı tutarak <b>bağlayabilirsin</b>. Yabani at kementteyken çok daha kolay evcilleşir. Bağlı hayvan suda boğulur.`, 9);
+    this.hintOnce('lassoAnimal', Tr`Kementle bir hayvan yakaladın. Küçük ve orta boy hayvanlara yaklaşıp ${Input.glyph('work')} basılı tutarak <b>bağlayabilirsin</b>. Yabani at kementteyken çok daha kolay evcilleşir. Bağlı hayvan suda boğulur.`, 9);
     this.skillXp('riding', 1);
   },
   canTieAnimal(a) { return a.def.len <= 13 && a.def.shape !== 'snake' && !a.legend; },

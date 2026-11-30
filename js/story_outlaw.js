@@ -165,7 +165,7 @@ STORIES.outlaw = {
           at() { const P = this.player; let best = null, bd = 1e9; for (const e of this.ents) if (e.storyGame && !e.dead && !e.remove) { const d = dist(e.x, e.y, P.x, P.y); if (d < bd) { bd = d; best = e; } } return best; },
           hint: () => Tr`${Input.glyph('crouch')} ile çömelip rüzgârı arkana almadan yaklaş. ${Input.glyph('aim')} ile nişan al; biraz beklersen elin titremez.` },
         { t: () => Tr('Hayvanın derisini yüz'), ev: 'skin', ok(a, S) { return a.type === S.game; },
-          hint: () => Tr`Avın yanında ${Input.glyph('interact')} basılı tut: <b>Derisini Yüz</b>.` },
+          hint: () => Tr`Avın yanında ${Input.glyph('work')} basılı tut: <b>Derisini Yüz</b>.` },
         { t: () => Tr('Avı kampa getir'), how: 'carry', chk() { const H = this.story.hideout, P = this.player; return dist(P.x, P.y, H.x, H.y) < 160; }, at() { return this.story.hideout; }, wp: true,
           after: () => [
             ['Dutch', Tr('Et! Tanrı seni korusun, {ad}. Üç gündür fasulye yiyoruz.')],
@@ -238,7 +238,7 @@ STORIES.outlaw = {
           on(S) { S.wagonT = 0; },
           hint: () => Tr`Kementi seç (${Input.glyph('wheel')}), arabaya nişan al ve ${Input.glyph('fire')} ile at: sürücü yere iner. Ateş etme; Hollis kimsenin ölmesini istemiyor.` },
         { t: () => Tr('Posta çantasını ara'), ev: 'loot', ok: (w) => !!(w && w.storyWagon), at() { return this.olWagon(); },
-          hint: () => Tr`Arabanın yanında ${Input.glyph('interact')} basılı tut: <b>Posta Çantasını Ara</b>.`,
+          hint: () => Tr`Arabanın yanında ${Input.glyph('work')} basılı tut: <b>Posta Çantasını Ara</b>.`,
           after(S) {
             return S.flags.blood ? [['S', Tr('Söz vermiştin.')], ['S', Tr('...Neyse. Şimdi kaç. Sonra konuşuruz.')]]
               : [['S', Tr('Kimse ölmedi. Otuz yılda ilk kez bir iş temiz bitti.')], ['S', Tr('Şimdi dağıl. Sürücü kasabaya koşuyordur.')]];
@@ -299,7 +299,7 @@ STORIES.outlaw = {
           hint: () => Tr`Kampa fazla yaklaşmadan ${Input.glyph('satchel')} <b>Çanta</b> → <b>Alet & Giysi</b> sekmesi → <b>Dürbün</b> → ${Input.glyph('confirm')} ile kullan ve kampa bak.`,
           after: () => [['P', Tr('Hollis ateşin yanında, bağlı. Vance\'in adamları etrafında.')]] },
         { t: () => Tr('Hollis\'i kurtar'), ev: 'free', at() { return this.mentorEnt() || this.story.sully; },
-          hint: () => Tr`Çömelerek yaklaş (${Input.glyph('crouch')}). Nöbetçileri sessizce ya da kementle etkisiz hâle getir. Hollis'in yanında ${Input.glyph('interact')} basılı tut: <b>İplerini Kes</b>.`,
+          hint: () => Tr`Çömelerek yaklaş (${Input.glyph('crouch')}). Nöbetçileri sessizce ya da kementle etkisiz hâle getir. Hollis'in yanında ${Input.glyph('work')} basılı tut: <b>İplerini Kes</b>.`,
           after: () => [
             ['S', Tr('Geldin. Gelmezsin sanmıştım. Vance de öyle sandı.')],
             ['S', Tr('Avcıları sana o yolladı. Seni satıp benim ağzımı kapatacaktı.')],
@@ -323,7 +323,7 @@ STORIES.outlaw = {
           done() { const S = this.story, H = S.hideout; if (S.choice === 'self') { const p = this.sDoor(this.sBld('sheriff'), 22); if (p) this.sullyGo(p.x - 14, p.y); } else this.sullyGo(H.x - 26, H.y + 8, true); } },
         { t: () => Tr('Vance\'i etkisiz hâle getir'), how: 'subdue', chk() { const j = this.rivalEnt(); return !!(j && (j.dead || j.bound)); }, skip() { return this.story.choice !== 'law'; },
           at() { return this.rivalEnt() || this.story.camp; },
-          hint: () => Tr`Vance'i canlı istiyorsan kementi seç ve at, sonra yaklaşıp ${Input.glyph('interact')} basılı tutarak bağla. ${Input.glyph('deadeye')} ile <b>Odak</b>'ı açmayı unutma.`,
+          hint: () => Tr`Vance'i canlı istiyorsan kementi seç ve at, sonra yaklaşıp ${Input.glyph('work')} basılı tutarak bağla. ${Input.glyph('deadeye')} ile <b>Odak</b>'ı açmayı unutma.`,
           done() { const j = this.rivalEnt(); this.story.alive = !!(j && !j.dead); } },
         { t() { return this.story.alive ? Tr('Vance\'i şerife canlı teslim et') : Tr('Vance\'in cesedini şerife götür'); }, ev: 'deliver', ok: (e) => e && e.quest === 'rival', skip() { return this.story.choice !== 'law'; },
           at() { const j = this.rivalEnt(), P = this.player; if (j && j !== P.carry && !(this.horse && this.horse.load && this.horse.load.includes(j))) return j; return this.sDoor(this.sBld('sheriff'), 4); }, wp: true,

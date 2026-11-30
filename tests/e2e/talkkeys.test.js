@@ -1,6 +1,6 @@
 'use strict';
-/* Kişiyle konuşma tuşları: E selam, Q (Odak tuşu, nişan almıyorken) kışkırt. Kışkırtma E'nin seçeneklerinde yok;
-   kanun adamında ve at üstünde Q kışkırtmaz; nişan alırken Q Odak'tır */
+/* Kişiyle konuşma tuşları: E selam, Q (iş tuşu) kışkırt. Kışkırtma E'nin seçeneklerinde yok; kanun adamında ve at
+   üstünde Q kışkırtmaz; nişan alırken Q bir şey yapmaz, Odak Alt'tadır (nişan almıyorken Alt Odak uyarısı verir) */
 module.exports = {
   name: 'Konuşma tuşları: E selam, Q kışkırt',
   async run(t) {
@@ -44,21 +44,27 @@ module.exports = {
       t.ok(labels.includes('Selamla') && labels.includes('Attan İndir') && !labels.includes('Kışkırt'), 'menüde kışkırtma yok', labels);
     });
 
-    await t.step('kanun adamında Q satırı yok, Q kışkırtmaz (Odak uyarısı)', async () => {
+    await t.step('kanun adamında Q satırı yok, Q kışkırtmaz; nişan almadan Alt Odak uyarısı verir', async () => {
       await p.evaluate(() => { window.N = KT.put('law', { sex: 'm' }); G.honor = 0; TH.feeds.length = 0; });
       await t.sleep(300);
       const lines = await p.evaluate(() => KT.lines());
       t.ok(!lines.some(l => /Kışkırt/.test(l)), 'kışkırt satırı yok', lines);
       await p.keyboard.press('KeyQ'); await t.sleep(200);
-      const r = await p.evaluate(() => ({ honor: G.honor, feeds: TH.feeds.slice() }));
-      t.ok(r.honor === 0 && r.feeds.some(f => /Odak için önce nişan al/.test(f)), 'kışkırtma yok, Odak uyarısı', r);
+      const q = await p.evaluate(() => ({ honor: G.honor, feeds: TH.feeds.slice() }));
+      t.ok(q.honor === 0 && !q.feeds.some(f => /Odak/.test(f)), 'Q kışkırtmaz, Odak uyarısı da vermez', q);
+      await p.keyboard.press('AltLeft'); await t.sleep(200);
+      const r = await p.evaluate(() => ({ honor: G.honor, feeds: TH.feeds.slice(), de: !!G.player.deadeye }));
+      t.ok(r.honor === 0 && !r.de && r.feeds.some(f => /Odak için önce nişan al/.test(f)), 'Alt: Odak uyarısı', r);
     });
 
-    await t.step('nişan alırken Q Odak açar, kışkırtmaz', async () => {
+    await t.step('nişan alırken Alt Odak açar; Q kışkırtmaz', async () => {
       await p.evaluate(() => { window.N = KT.put('town'); G.honor = 0; const P = G.player; P.giveWeapon('cattleman', true); P.weapon = 'cattleman'; P.clip.cattleman = 6; P.de = 100; });
       await p.mouse.move(900, 360); await p.mouse.down({ button: 'right' }); await t.sleep(300);
       await p.keyboard.press('KeyQ'); await t.sleep(200);
+      const q = await p.evaluate(() => ({ de: !!G.player.deadeye, honor: G.honor }));
+      await p.keyboard.press('AltLeft'); await t.sleep(200);
       const r = await p.evaluate(() => ({ de: !!G.player.deadeye, honor: G.honor }));
+      t.ok(!q.de && q.honor === 0, 'nişandayken Q ne Odak açar ne kışkırtır', q);
       await p.mouse.up({ button: 'right' }); await t.sleep(200);
       await p.evaluate(() => { G.player.deadeye = false; G.player.weapon = 'fists'; });
       t.ok(r.de && r.honor === 0, 'Odak açıldı, kışkırtma yok', r);

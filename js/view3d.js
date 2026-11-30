@@ -1127,7 +1127,7 @@
     const near = (e) => Math.abs(e.x - mx) < VR && Math.abs(e.y - my) < VR && (e.x - mx) ** 2 + (e.y - my) ** 2 < VR * VR;
     for (const e of g.ents) if (near(e) && !(e.rider === P) && !g.floorHid(e) && !Juice.lowerHid(e)) vis.push(e);
     if (P.riding) vis.push(P.riding);
-    vis.push(P);
+    if (!(P.passenger && P.passenger.ride)) vis.push(P);   // trendeki yolcu vagonun içinde (js/trainride.js)
     for (const gh of Juice.ghosts || []) if (near(gh)) vis.push(gh);
     capture(g, vis, x0, y0);
     S.nearFn = (x, y, pad) => inV(x, y, mx, my, VR + pad);
@@ -1318,7 +1318,7 @@
     // imleç görünmediğinden nişan işaretleri bir piksellik koyu payla çizilir (açık zeminde de seçilir); önce bütün
     // paylar, sonra işaretler (paylar üst üste binip koyulaşmasın)
     const marks = (col, R) => {
-      X.fillStyle = 'rgba(20,12,8,0.45)';
+      X.fillStyle = G.player && G.player.deadeye ? 'rgba(20,12,8,0.85)' : 'rgba(20,12,8,0.45)';   // Odak: soluk süzgeçte de seçilsin
       for (const r of R) X.fillRect(r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2);
       X.fillStyle = col;
       for (const r of R) X.fillRect(r[0], r[1], r[2], r[3]);
@@ -1359,7 +1359,7 @@
         }
         base(rx, ry, AIM_H);
         // menzil dışında soluk
-        const col = P.deadeye ? '#e03020' : enemy ? '#ff5040' : 'rgba(255,255,255,0.92)';
+        const col = P.deadeye ? '#ff3b26' : enemy ? '#ff5040' : 'rgba(255,255,255,0.92)';
         X.fillStyle = col;
         if (far) X.globalAlpha = 0.7;
         if (P.aiming || P.rsAim) {
