@@ -60,8 +60,11 @@ const HotelSystems = {
     const P = this.player, b = this.insideB;
     if (!b || P.riding || !upPlan(b)) return;
     const q = stairUV(b, P.x, P.y);
-    if (!q || q.u < STAIR.FL || q.v < STAIR.LAND) return;   // kolda değil (sahanlık ve balkon katı değiştirmez)
+    if (!q || q.u < STAIR.U0) return;
     const up = b.floor === 1;
+    // sahanlık üst kat hizasındadır: oraya başka yoldan (ışınlanma, kayıt) gelinmişse üst kata geçilir
+    if (q.v < STAIR.LAND) { if (!up) this.setFloor(b, 1); return; }
+    if (q.u < STAIR.FL) return;   // balkon katı değiştirmez
     if (!up && q.v < STAIR.SWAP[0]) {
       if (this.law.level > 0 || P.carry) {
         P.y = b.y * TS + STAIR.SWAP[1] + 3; P.vx = P.vy = 0;

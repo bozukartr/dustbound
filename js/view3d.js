@@ -608,24 +608,26 @@
     for (const L of W.lightsIn(mx - VR, my - VR, mx + VR, my + VR)) {
       if (L.type === 'window') { if (night && Juice.windowLit(L)) add(L.x, L.y + 16, 9, L.r * 1.5, [1.0, 0.75, 0.42], 0.9 * nk); }
       else if (L.type === 'lamp') { if (night && !L.off) { if (L.el) add(L.x, L.y + 4, 30, 110, [0.94, 0.95, 1.0], 1.5 * nk); else add(L.x, L.y + 4, 21, 92 * Juice.flicker(L.x + L.y, g.t * 0.6, 0.035), [1.0, 0.72, 0.42], 1.5 * nk); } }
-      else if (L.type === 'inner') { if (IB && IB.id === L.b) add(L.x, L.y, 30, L.r * 1.7, [1.0, 0.8, 0.52], night ? 1.25 : 0.32, true); }
-      else if (L.type === 'hearth') { if (IB && IB.id === L.b) add(L.x, L.y + 8, 9, L.r * 1.4 * Juice.flicker(L.x + L.y * 0.3, g.t, 0.07), [1.0, 0.6, 0.3], night ? 1.1 : 0.4, true); }
+      else if (L.type === 'inner') { if (IB && IB.id === L.b) add(L.x, L.y, 30 + (g.upB === IB ? STAIR.H : 0), L.r * 1.7, [1.0, 0.8, 0.52], night ? 1.25 : 0.32, true); }   // üst kattayken üst katın tavanında
+      else if (L.type === 'hearth') { if (IB && IB.id === L.b && g.upB !== IB) add(L.x, L.y + 8, 9, L.r * 1.4 * Juice.flicker(L.x + L.y * 0.3, g.t, 0.07), [1.0, 0.6, 0.3], night ? 1.1 : 0.4, true); }   // üst kattayken alttaki ocak ışımaz
       else if (L.type === 'fire') add(L.x, L.y, 8, L.r * 1.2 * Juice.flicker(L.x, g.t, 0.08), [1.0, 0.6, 0.28], 0.4 + nk);
       else if (L.type === 'beacon') { if (night) add(L.x, L.y, 76, L.r, [1.0, 0.92, 0.6], nk); }
     }
     // oyuncunun kampının ve göçebe kamplarının ateşi (Melez çizimdeki gibi; kampın ateşi kurulduğu anda yanar)
     if (g.camp) add(g.camp.x, g.camp.y, 8, 96 * 1.2 * Juice.flicker(3.1, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
     if (g.nomads) for (const c of g.nomads) if (c.spawned) add(c.x, c.y, 8, 100 * 1.2, [1.0, 0.6, 0.28], 0.4 + nk);
-    for (const f of Juice.flashes || []) add(f.x, f.y, 14, 80, [1.0, 0.9, 0.6], Math.min(1.6, f.t * 14));
-    if (P.lantern && P.has && P.has('lantern')) add(P.x + Math.cos(P.ang) * 6, P.y + Math.sin(P.ang) * 6, 16, 110, [1.0, 0.82, 0.52], 1.2 * Math.max(0.3, nk));
-    if (g.fx && g.fx.muzzle > 0) add(P.x + Math.cos(P.aimAng || P.ang) * 10, P.y + Math.sin(P.aimAng || P.ang) * 10, 14, 90, [1.0, 0.9, 0.6], Math.min(1.6, g.fx.muzzle * 14));
+    // ışıklar döşemenin yüksekliğinde (iki katlı yapının merdiveni ve üst katı)
+    for (const f of Juice.flashes || []) add(f.x, f.y, 14 + fz(f.x, f.y), 80, [1.0, 0.9, 0.6], Math.min(1.6, f.t * 14));
+    const pz = fz(P.x, P.y);
+    if (P.lantern && P.has && P.has('lantern')) add(P.x + Math.cos(P.ang) * 6, P.y + Math.sin(P.ang) * 6, 16 + pz, 110, [1.0, 0.82, 0.52], 1.2 * Math.max(0.3, nk));
+    if (g.fx && g.fx.muzzle > 0) add(P.x + Math.cos(P.aimAng || P.ang) * 10, P.y + Math.sin(P.aimAng || P.ang) * 10, 14 + pz, 90, [1.0, 0.9, 0.6], Math.min(1.6, g.fx.muzzle * 14));
     if (night) {
       // lokomotifin feneri, motorlu taşıtların farları (motoru çalışırken), elinde fenerli NPC, Ak Hayalet'in soluk ışığı
       for (const tr of g.trains || []) if (tr.pos[0]) { const [x, y, a] = tr.pos[0]; add(x + Math.cos(a) * (27 + TRAIN_HL), y + Math.sin(a) * (27 + TRAIN_HL), 10 * TRAIN_K, 90, [1.0, 0.95, 0.8], 0.9); }
       for (const e of g.ents) {
         if (e.dead || e.remove) continue;
         if (e.motor && (e.driver || e.rider) && !e.driverEnt) add(e.x + Math.cos(e.ang) * 24, e.y + Math.sin(e.ang) * 24, 8, 70, [1.0, 0.95, 0.82], 0.95 * nk);
-        else if (e.lantern) add(e.x + Math.cos(e.ang + 0.9) * 4, e.y + Math.sin(e.ang + 0.9) * 4, 14, 100 * Juice.flicker(e.x, g.t, 0.04), [1.0, 0.82, 0.52], 1.1 * Math.max(0.3, nk));
+        else if (e.lantern) add(e.x + Math.cos(e.ang + 0.9) * 4, e.y + Math.sin(e.ang + 0.9) * 4, 14 + fz(e.x, e.y), 100 * Juice.flicker(e.x, g.t, 0.04), [1.0, 0.82, 0.52], 1.1 * Math.max(0.3, nk));
         else if (e.legend === 'ghost') add(e.x, e.y, 10, 50, [0.74, 0.82, 1.0], 0.6 * nk);
       }
     }
