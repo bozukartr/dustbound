@@ -1489,30 +1489,6 @@
       m.set({ mat: MAT.CLOTH }); m.box(x, 6, z + 0.5, 4.2, 1.2, 3.8, C('#8a2020')); m.box(x, 10.5, z - 3.4, 4.2, 4.5, 0.9, C('#6a1818'));
       m.set({ mat: MAT.SOLID }); for (const sd of [-1, 1]) m.box(x + sd * 4.6, 8, z + 0.5, 0.4, 0.4, 3.4, C('#c0c4c8'));
     },
-    stairs(m, x, z, n) {
-      // merdiven: güneyden kuzeye yükselir (n: basamak ızgarası karosu sırası)
-      m.set({ mat: MAT.PLANKH, flags: 0, bone: 0 });
-      const w = C('#6a4a2c');
-      for (let k = 0; k < 4; k++) m.box(x, (n * 4 + k + 1) * 2.2 / 2, z + 6 - k * 4, 7, (n * 4 + k + 1) * 2.2 / 2, 2, shade(w, k % 2 ? 0 : 0.06));
-    },
-    stairsDown(m, x, z, left, p, n) {
-      // üst kattaki merdiven boşluğu (2D'deki gibi): basamaklar kuzeye doğru kararır (aşağı iner), dipte karanlık;
-      // iç kenarda korkuluk ve parmaklıklar, merdiven başında pirinç başlıklı dikme. p: bu karonun kuzeyindeki merdiven
-      // karosu sayısı, n: merdivenin karo boyu
-      m.set({ mat: MAT.PLANKH, flags: 0, bone: 0 });
-      const st = C('#8a6440');
-      for (let j = 0; j < 4; j++) {
-        const u = (p * 4 + j) / (n * 4 - 1);
-        m.box(x, 0.35, z - 6.5 + j * 4, 7, 0.15, 1.5, shade(st, -0.62 * (1 - u)));
-        m.box(x, 0.32, z - 4.5 + j * 4, 7, 0.12, 0.5, shade(C('#4a3020'), -0.4 * (1 - u)));
-      }
-      if (p === 0) m.box(x, 0.4, z - 6.5, 7, 0.15, 1.5, C('#120c08'));
-      const rx = left ? x + 7 : x - 7;
-      m.set({ mat: MAT.SOLID });
-      m.box(rx, 9, z, 0.6, 0.45, 8, C('#3a2416'));
-      for (let k = -6; k <= 6; k += 4) m.box(rx, 4.5, z + k, 0.3, 4.5, 0.3, C('#5a3a22'));
-      if (p === n - 1) { m.box(rx, 5.5, z + 7, 0.9, 5.5, 0.9, C('#2a1a10')); m.box(rx, 11.3, z + 7, 1.0, 0.35, 1.0, BRASS); }
-    },
     vat(m, x, z) {
       // bakır mayşe kazanı: perçinli kuşaklı gövde, kubbe kapak, arka duvara giden boru, pirinç musluk
       m.set({ mat: MAT.SOLID, flags: 0, bone: 0 });

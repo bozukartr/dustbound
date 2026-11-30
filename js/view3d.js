@@ -92,13 +92,18 @@
     const la = S.la;
     const cx = bx + fx * la, cy = by + fy * la;
     Object.assign(K, { c, s, st, ct, la, vw, vh, ox: g.cam.ox, oy: g.cam.oy, fx, fy });
+    // oyuncu merdivende ya da üst kattaysa kamera onunla yükselir (görüntüde aynı yerde kalır)
+    const pz = fz(P.x, P.y);
+    S.camZ = S.camZ === undefined || !dt || Math.abs(pz - S.camZ) > 40 ? pz : S.camZ + (pz - S.camZ) * Math.min(1, dt * 10);
     K.u = Math.round((c * cx - s * cy) * ds) / ds;
-    K.w = Math.round((s * cx + c * cy) * st * ds) / ds;
-    // piksele oturmuş merkez (dünya)
-    const b = K.w / st;
+    K.w = Math.round(((s * cx + c * cy) * st - S.camZ * ct) * ds) / ds;
+    // piksele oturmuş merkez (dünya; zemin düzleminde)
+    const b = (K.w + S.camZ * ct) / st;
     K.cx = c * K.u + s * b; K.cy = -s * K.u + c * b;
     K.ok = true;
   }
+  // iki katlı yapıda döşemenin yüksekliği (merdiven kolunda rampa, üst kattayken üst kat; js/hotel.js G.floorZ)
+  const fz = (x, y) => typeof G.floorZ === 'function' ? G.floorZ(x, y) : 0;
   // dünya (x, y zemin; h yükseklik) → görüntü pikseli
   const w2s = (x, y, h) => { const K = S.cam; return [K.vw / 2 + K.c * x - K.s * y - K.u, K.vh / 2 + (K.s * x + K.c * y) * K.st - K.w - (h || 0) * K.ct]; };
   // görüntü pikseli → h yüksekliğindeki düzlemde dünya noktası
@@ -412,6 +417,7 @@
       if (c.M) { const M = c.M; wx = M.a * c.x + M.c * c.y + M.e + S.x0; wy = M.b * c.x + M.d * c.y + M.f + S.y0; scl = Math.hypot(M.a, M.b) || 1; rot = Math.atan2(M.b, M.a); }
       const X = wx - sc.OX, Z = wy - sc.OZ, ang = (c.ang || 0) + rot;
       if (c.k === 'h') {
+        const fh = fz(wx, wy);   // iki katlı yapıda merdiven ve üst kat
         const st = c.st, L = humanLook(c.look || {}, st);
         const key = 'h|' + JSON.stringify(L);
         const mesh = meshFor(key, () => buildHuman(L));
@@ -445,8 +451,8 @@
         if (ck > 0 && st.aim) { const L = CROUCH.lean * ck; for (const i of [4, 6]) if (pose[i]) pose[i] = [pose[i][0], pose[i][1], pose[i][2] + L]; const h = pose[3] || [0, 0, 0]; pose[3] = [h[0], h[1], L * 0.8]; }
         if (st.head && !lie) pose[3] = [0, -st.head, (pose[3] && pose[3][2]) || 0];
         let root;
-        if (lie) root = M4.mul(M4.translate(X + Math.cos(ang) * 13 * scl, 2.6 * scl, Z + Math.sin(ang) * 13 * scl), M4.mul(M4.rotY(-ang), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(scl, scl, scl))));
-        else root = M4.mul(M4.translate(X, y * scl, Z), M4.mul(M4.rotY(-ang), M4.scale(scl, scl, scl)));
+        if (lie) root = M4.mul(M4.translate(X + Math.cos(ang) * 13 * scl, 2.6 * scl + fh, Z + Math.sin(ang) * 13 * scl), M4.mul(M4.rotY(-ang), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(scl, scl, scl))));
+        else root = M4.mul(M4.translate(X, y * scl + fh, Z), M4.mul(M4.rotY(-ang), M4.scale(scl, scl, scl)));
         const B = bones(); skelPose(HUMAN_SK, pose, root, B); next();
         // yük taşıyan: oyuncunun omzundaki ya da elindeki yük, kasabalının elindeki sandık
         const ld = lie || !c.e ? null : c.e === P ? playerLoad(P) : st.hold === 'crate' ? NPC_CRATE : null;
@@ -633,6 +639,8 @@
     for (const part of sc.bparts.values()) {
       const b = part.b, bx = b.x * 16, by = b.y * 16, bw = b.w * 16;
       part.cut = !!(IB && IB.id === b.id);
+      // kesit oyuncunun döşemesinin üstünden: merdivende onunla yükselir, üst kattayken üst katın duvarları alçalır
+      part.cutH = 6 + (part.cut ? S.camZ || 0 : 0);
       // bina oyuncunun önüne geçerse (kamera hangi yönde olursa olsun) oyuncunun çevresinde delinir: delik yalnızca
       // ekranda oyuncunun çevresinde ve oyuncudan kameraya yakın parçaları atar (2D'de çatı saydamlaşır)
       part.holeAll = !part.cut && Math.abs(P.x - (bx + bw / 2)) < bw / 2 + 90 && Math.abs(P.y - (by + b.h * 8)) < b.h * 8 + 90;
@@ -932,6 +940,7 @@
       let h = (p.h0 || 0) - ry;
       if (p.type === 'chip' || p.type === 'drop' || p.type === 'bile' || p.type === 'casing') h = p.z;
       else if (p.type === 'blood' || p.type === 'feather') h = (p.h0 || 6) * a;
+      h += fz(gx, gy);
       const q = w2s(gx, gy, h), X = q[0], Y = q[1];
       switch (p.type) {
         case 'smoke': c.fillStyle = `rgba(${p.col || '200,200,200'},${a * 0.35})`; c.beginPath(); c.arc(X, Y, p.size, 0, TAU2); c.fill(); break;
@@ -959,11 +968,11 @@
   function projs3D(c, g) {
     for (const p of g.projs) {
       if (p.type === 'arrow') {
-        const a = w2s(p.x, p.y, 10), b = w2s(p.x - Math.cos(p.ang) * 7, p.y - Math.sin(p.ang) * 7, 10);
+        const h = 10 + fz(p.x, p.y), a = w2s(p.x, p.y, h), b = w2s(p.x - Math.cos(p.ang) * 7, p.y - Math.sin(p.ang) * 7, h);
         c.strokeStyle = '#6a4a2a'; c.lineWidth = 1; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
         c.fillStyle = '#e8e0d0'; c.fillRect(b[0] - 1, b[1] - 1, 2, 2);
       } else if (p.type === 'dynamite') {
-        const sh = w2s(p.x, p.y, 0), q = w2s(p.x, p.y, (p.z || 0) + 3);
+        const f0 = fz(p.x, p.y), sh = w2s(p.x, p.y, f0), q = w2s(p.x, p.y, (p.z || 0) + 3 + f0);
         c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(sh[0], sh[1], 3, 3 * S.cam.st, 0, 0, TAU2); c.fill();
         c.save(); c.translate(q[0], q[1]); c.rotate(p.t * 12); c.fillStyle = '#b02a20'; c.fillRect(-3, -1, 6, 2.4); c.restore();
       }
@@ -1148,7 +1157,7 @@
     // ton titreşiminin kayması: kamera bir piksel kayınca desen de kayar (gl_FragCoord y aşağıdan yukarı)
     const m4 = (v) => ((Math.round(v * ds) % 4) + 4) % 4;
     cam.px = m4(K.u); cam.py = m4(-K.w);
-    const view = { lw, lh, ds, cam, indoor, hole: { p: [P.x - sc.OX, 13, P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc) };
+    const view = { lw, lh, ds, cam, indoor, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc) };
     S.view = view;
     D3.renderer.render(sc, view, act, lights, env, g.t);
     ctx.save();
@@ -1163,7 +1172,7 @@
     ctx.translate(-x0, -y0);
     RP.begin(ctx);
     try {
-      rec.replay(RP.ctx, (e) => { RP.st.base = e ? [e.x - x0, e.y - y0] : null; });
+      rec.replay(RP.ctx, (e) => { RP.st.base = e ? [e.x - x0, e.y - y0, fz(e.x, e.y)] : null; });
       RP.st.base = null;
       RP.ctx.globalAlpha = 1; RP.ctx.globalCompositeOperation = 'source-over';
       // kement ve kementteki kişiye uzanan ip (ok ve dinamit aşağıda, yükseklikleriyle)
@@ -1314,7 +1323,7 @@
     const P = g.player, x0 = g.cam.ox, y0 = g.cam.oy, K = S.cam;
     RP.begin(c);
     RP.st.snap = true;
-    const X = RP.ctx, base = (x, y, h) => { RP.st.base = x === null ? null : [x - x0, y - y0, h || 0]; };
+    const X = RP.ctx, base = (x, y, h) => { RP.st.base = x === null ? null : [x - x0, y - y0, (h || 0) + fz(x, y)]; };
     // imleç görünmediğinden nişan işaretleri bir piksellik koyu payla çizilir (açık zeminde de seçilir); önce bütün
     // paylar, sonra işaretler (paylar üst üste binip koyulaşmasın)
     const marks = (col, R) => {
@@ -1415,7 +1424,7 @@
     const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(orig);
     if (!m) return;
     const r = G.canvasRect(), k = r.width / G.vw, fx = bx - G.cam.ox, fy = by - G.cam.oy;
-    const [rx, ry] = w2s(bx, by);
+    const [rx, ry] = w2s(bx, by, fz(bx, by));
     const out = orig.replace(m[0], `translate(${(+m[1] + (rx - fx) * k).toFixed(1)}px, ${(+m[2] + (ry - fy) * k).toFixed(1)}px)`);
     el._d3 = { orig, out };
     if (cur !== out) el.style.transform = out;

@@ -846,12 +846,11 @@ const HY = (() => {
       stamp((g) => Spr.furn(g, o, cx, cy, W, i, b, h), cx - 16, cy - 16, 40, 32, (x, y) => (wyOf(y) > lip ? Math.max(0, ht - (wyOf(y) - lip) * ht / 6) : ht), (x, y) => (wyOf(y) > lip ? SOUTH : UP), (c) => c[0] + c[1] + c[2] > 0.05);
       return;
     }
-    // otel merdiveni yan duvara kadar uzanır (geniş kutu); yükseklik: çıkan merdiven kuzeye doğru yükselir, inen boşluk
-    // zemin seviyesinde, kapı kanadı ve kanepe kendi boyunda
+    // iki katlı yapının merdiveni yan duvara kadar uzanır (geniş kutu; js/world.js STAIR); yükseklik: zemin katta sahanlık
+    // ve balkon üst kat hizasında, kol kuzeye doğru yükselir; üst katta döşeme hizasında. Kapı kanadı ve kanepe kendi boyunda
     if (o === O.STAIRS || o === O.STAIRSD || o === O.SOFA || o === O.RDOOR) {
-      let p = 0, n = 1; for (let q = i - WW; W.obj[q] === o; q -= WW) { p++; n++; } for (let q = i + WW; W.obj[q] === o; q += WW) n++;
-      const hf = o === O.STAIRS ? (x, y) => { const u = clamp01((p * 16 + (wyOf(y) - (cy - 8))) / (n * 16)); return 2 + 14 * (1 - u); }
-        : o === O.STAIRSD ? () => 0.5 : o === O.SOFA ? (x, y) => (wyOf(y) > cy ? 7 : 4) : () => 10;
+      const SB = (x, y) => { const q = stairUV(b, wxOf(x), wyOf(y)); return q && q.u >= STAIR.FL && q.v >= STAIR.LAND ? 16 * clamp01((STAIR.V1 - q.v) / (STAIR.V1 - STAIR.LAND)) : 16; };
+      const hf = o === O.STAIRS ? SB : o === O.STAIRSD ? () => 0.5 : o === O.SOFA ? (x, y) => (wyOf(y) > cy ? 7 : 4) : () => 10;
       stamp((g) => Spr.furn(g, o, cx, cy, W, i, b, h), cx - 20, cy - 16, 44, 32, hf, o === O.STAIRSD ? UP : SOUTH, (c) => c[0] + c[1] + c[2] > 0.05);
       return;
     }

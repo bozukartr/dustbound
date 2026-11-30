@@ -1847,23 +1847,41 @@ const Spr = {
         break;
       }
       case O.STAIRS: case O.STAIRSD: {
-        // otel merdiveni (kuzey-güney): dış kenarı yan duvara dayanır, iç kenarda korkuluk. Zemin katta kuzeye doğru
-        // yükselir (basamaklar açılır), üst katta boşluğun içinde aşağı iner (kuzeye doğru kararır)
-        const lx = (i % WW) - b.x, left = lx < b.w / 2, down = o === O.STAIRSD;
-        let p = 0, n = 1;
-        for (let q = i - WW; world.obj[q] === o; q -= WW) { p++; n++; }
-        for (let q = i + WW; world.obj[q] === o; q += WW) n++;
-        const x0 = left ? cx - 19 : cx - 8, x1 = left ? cx + 8 : cx + 19, w = x1 - x0;
-        for (let j = 0; j < 4; j++) {
-          const u = (p * 4 + j) / (n * 4 - 1), k = down ? -0.6 * (1 - u) : 0.26 * (1 - u) - 0.1;
-          g.fillStyle = shadeHex('#8a6440', k); g.fillRect(x0, cy - 8 + j * 4, w, 3);
-          g.fillStyle = shadeHex('#4a3020', down ? k * 0.6 : 0); g.fillRect(x0, cy - 5 + j * 4, w, 1);
+        // iki katlı yapının merdiveni (js/world.js STAIR; karonun dilimi): yan duvar boyunca balkon (zemin katta altı kapalı,
+        // üstten tahtası görünür), lobi korkuluğu tarafında kuzeye yükselen kol, arka duvarın dibinde sahanlık. Zemin katta
+        // basamaklar yukarı çıktıkça açılır; üst katta kol boşluktur, koridora doğru derinleşip kararır, ucunda korkuluk
+        const S = STAIR, lx = (i % WW) - b.x, left = lx < b.w / 2, down = o === O.STAIRSD;
+        let p = 0;
+        for (let q = i - WW; world.obj[q] === o; q -= WW) p++;
+        const v0 = S.V0 + p * TS, X = (u) => left ? cx - 24 + u : cx + 24 - u, Y = (v) => cy - 8 + v - v0;
+        const band = (u0, u1, va, vb, col) => {
+          const a = Math.max(va, v0), z = Math.min(vb, v0 + TS);
+          if (z <= a) return;
+          const xa = Math.min(X(u0), X(u1)), xb = Math.max(X(u0), X(u1));
+          g.fillStyle = col; g.fillRect(xa, Y(a), xb - xa, z - a);
+        };
+        const plank = '#8a6440';
+        // sahanlık ve balkon: tahta döşeme (zemin katta yukarıda olduğu için biraz açık), tahta aralıkları
+        band(S.U0, S.U1, S.V0, S.LAND, shadeHex(plank, down ? 0 : 0.1));
+        band(S.U0, S.DIV, S.LAND, S.V1, shadeHex(plank, down ? 0 : 0.1));
+        for (let v = S.V0 + 3; v < S.V1; v += 5) band(S.U0, v < S.LAND ? S.U1 : S.DIV, v, v + 0.6, shadeHex(plank, -0.25));
+        if (!down) band(S.U0, S.DIV, S.V1 - 1, S.V1, 'rgba(0,0,0,0.35)');   // balkonun kenarı (altında dolap)
+        // kol: sekiz basamak (zemin katta yukarı doğru açılır; üst katta boşluğun dibine doğru kararır)
+        const N = 8, D = (S.V1 - S.LAND) / N;
+        for (let k = 0; k < N; k++) {
+          const vb = S.V1 - k * D, va = vb - D, f = k / (N - 1);
+          band(S.FL, S.U1, va, vb, shadeHex('#8a6440', down ? -0.62 * (1 - f) : 0.26 * f - 0.12));
+          band(S.FL, S.U1, vb - 0.8, vb, shadeHex('#4a3020', down ? -0.4 * (1 - f) : 0));
         }
-        if (down && !same(-WW)) { g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(x0, cy - 8, w, 4); }   // boşluğun dibi
-        const rx = left ? x1 - 2 : x0;
-        g.fillStyle = '#3a2416'; g.fillRect(rx, cy - 8, 2, 16);
-        g.fillStyle = '#5a3a22'; for (let y = cy - 7; y < cy + 8; y += 4) g.fillRect(left ? rx - 1.5 : rx + 2, y, 1.5, 1);
-        if (!same(WW)) { g.fillStyle = '#2a1a10'; g.fillRect(rx - 0.5, cy + 3, 3, 5); g.fillStyle = '#c8a040'; g.fillRect(rx, cy + 3, 2, 1); }   // merdiven başındaki dikme
+        if (down) band(S.FL, S.U1, S.V1 - D, S.V1, 'rgba(0,0,0,0.35)');   // boşluğun dibi
+        // korkuluklar: balkonla kolun arası, kolun ve sahanlığın lobi kenarı; üst katta kolun koridora bakan ucu
+        band(S.DIV, S.FL, S.LAND, S.V1, '#3a2416');
+        band(S.U1 - 2, S.U1, S.V0, S.V1, '#3a2416');
+        for (let v = S.V0 + 2; v < S.V1; v += 4) { if (v >= S.LAND) band(S.DIV - 1.2, S.DIV, v, v + 1, '#5a3a22'); band(S.U1 - 3.5, S.U1 - 2, v, v + 1, '#5a3a22'); }
+        if (down) band(S.FL, S.U1 - 2, S.CLOSE, S.CLOSE + 2, '#3a2416');
+        // dikmeler: kolun dibi ve tepesi (pirinç başlık)
+        band(S.U1 - 2.5, S.U1 + 0.5, S.V1 - 5, S.V1, '#2a1a10'); band(S.U1 - 2, S.U1, S.V1 - 5, S.V1 - 4, '#c8a040');
+        band(S.U1 - 2.5, S.U1 + 0.5, S.LAND - 2, S.LAND + 2, '#2a1a10'); band(S.U1 - 2, S.U1, S.LAND - 2, S.LAND - 1, '#c8a040');
         break;
       }
       case O.SOFA: {

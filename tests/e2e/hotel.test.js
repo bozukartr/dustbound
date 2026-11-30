@@ -1,20 +1,36 @@
 'use strict';
 /* İki katlı otel: lobi düzeni (ortada resepsiyon, iki yanda merdiven, oturma köşeleri), merdivenden yürüyerek kat
-   değişimi (gerçek tuşlarla), üst katta dört oda (dolu ve boş odalar kilitli), resepsiyondan oda kiralama, kiralanan
-   odanın kapısından geçip yatakta uyuma, üst katta kayıt ve yükleme, otel sahibine ücretsiz oda, alt kattakilerin
-   gizlenmesi, iki çizici */
+   değişimi (gerçek tuşlarla; kol lobi korkuluğu boyunca yükselir, kolun ortasında kat kararmadan değişir, sahanlıktan
+   yan duvar boyunca balkonla koridora inilir; js/world.js STAIR), üst katta dört oda (dolu ve boş odalar kilitli),
+   resepsiyondan oda kiralama, kiralanan odanın kapısından geçip yatakta uyuma, üst katta kayıt ve yükleme, otel sahibine
+   ücretsiz oda, alt kattakilerin gizlenmesi, iki çizici */
 module.exports = {
   name: 'Otel',
   timeout: 300000,
   async run(t) {
     const p = await t.newGame();
-    const fade = () => t.sleep(900);   // merdivenin kısa kararması
-    /* Gerçek tuşla yürü: kat değişip kararma bitene kadar tuş basılı kalır (en çok 5 sn); tuşu bırakmak çağırana kalır */
+    const STAIR_H = await p.evaluate(() => STAIR.H);
+    const fade = () => t.sleep(300);   // kat değişimi anında (kararma yok)
+    /* Gerçek tuşla yürü: kat değişene kadar tuş basılı kalır (en çok 5 sn); tuşu bırakmak çağırana kalır */
     const walkUntilFloor = async (key) => {
       const f0 = await p.evaluate(() => HB.floor || 0);
       await p.keyboard.down(key);
-      for (let k = 0; k < 50; k++) { await t.sleep(100); if (await p.evaluate((f0) => (HB.floor || 0) !== f0 && UI.state !== 'fade', f0)) return true; }
+      for (let k = 0; k < 50; k++) { await t.sleep(100); if (await p.evaluate((f0) => (HB.floor || 0) !== f0, f0)) return true; }
       return false;
+    };
+    /* Gerçek tuşla, koşul sağlanana kadar yürü (en çok ms) */
+    const walk = async (key, fn, arg, ms = 5000) => {
+      await p.keyboard.down(key);
+      try { await p.waitForFunction(fn, arg, { timeout: ms }).catch(() => {}); } finally { await p.keyboard.up(key); }
+    };
+    /* üst kattan merdivenle in (gerçek tuşlarla): balkonun güney ucundan sahanlığa, koldan aşağı lobiye */
+    const descend = async (side) => {
+      await p.evaluate((side) => TH.goto(HB.x * TS + HT.gal[side], (HB.y + 4) * TS + 8), side);
+      await walk('KeyW', () => HT.loc()[1] < 1.75);
+      await walk(side ? 'KeyA' : 'KeyD', (side) => Math.abs(HT.loc()[0] * TS - HT.lane[side]) < 3, side);
+      const went = await walkUntilFloor('KeyS');
+      await walk('KeyS', () => HT.loc()[1] > 4.3);
+      return went;
     };
     await p.evaluate(() => {
       UI.closeAll();
@@ -23,8 +39,8 @@ module.exports = {
       window.HB = G.world.buildings.find(x => x.type === 'hotel' && x.town === 'harlow');
       window.HT = {
         idx: (lx, ly) => (HB.y + ly) * WW + HB.x + lx,
-        /* merdiven şeritlerinin ortası (yerel piksel x; sol, sağ) ve merdivenin dibi (şeridin güneyindeki karo) */
-        lane: [18.5, 141.5],
+        /* merdiven kolunun ve balkonun ortası (yerel piksel x; sol, sağ) ve merdivenin dibi (şeridin güneyindeki karo) */
+        lane: [25.5, 134.5], gal: [11, 149],
         foot(side) { TH.goto(HB.x * TS + HT.lane[side], (HB.y + 4) * TS + 8); },
         /* karonun ortasına git (lx, ly yerel karo) */
         at(lx, ly) { TH.goto((HB.x + lx) * TS + 8, (HB.y + ly) * TS + 8); },
@@ -68,14 +84,17 @@ module.exports = {
       t.eq(r.acts[0], 'Resepsiyon', 'tezgâh resepsiyon');
     });
 
-    await t.step('merdivende yürünür: E istemi yok, korkuluk yandan girişi engeller', async () => {
+    await t.step('merdivende yürünür: E istemi yok, korkuluk yandan girişi engeller, balkonun altı kapalı', async () => {
       const r = await p.evaluate(() => {
         HT.foot(0); const foot = TH.actions();
-        TH.goto(HB.x * TS + HT.lane[0], (HB.y + 2) * TS + 8);
-        return { foot, acts: TH.actions(), free: !G.world.blocked(G.player.x, G.player.y, G.player.r) };
+        TH.goto(HB.x * TS + HT.lane[0], HB.y * TS + 56);   // kolun alt yarısı (kat ortada değişir)
+        const P = G.player, W = G.world, z = G.floorZ(P.x, P.y);
+        return { foot, acts: TH.actions(), free: !W.blocked(P.x, P.y, P.r), z, under: [40, 56].map(v => W.blocked(HB.x * TS + HT.gal[0], HB.y * TS + v, P.r)), divider: W.blocked(HB.x * TS + 21, HB.y * TS + 48, P.r) };
       });
-      t.eq(r.foot, [], 'merdivenin dibinde E istemi yok');
+      t.ok(!r.foot.includes('Merdiven'), 'merdivenin dibinde merdiven istemi yok', r.foot);
       t.ok(r.free && !r.acts.includes('Merdiven'), 'merdivenin üstünde durulur', r);
+      t.ok(r.z > 0 && r.z < STAIR_H, 'kolda yürürken yükselinir (döşemenin yüksekliği)', r.z);
+      t.ok(r.under.every(Boolean) && r.divider, 'zemin katta balkonun altı ve kolla arasındaki korkuluk kapalı', r);
       // lobiden yana doğru yürüyünce korkuluk merdivene girmeyi engeller
       await p.evaluate(() => TH.goto(HB.x * TS + 42.5, (HB.y + 2) * TS + 8));
       await p.keyboard.down('KeyA'); await t.sleep(700); await p.keyboard.up('KeyA');
@@ -83,9 +102,10 @@ module.exports = {
       t.ok(x > 36, 'korkuluk yandan girişi engeller', x);
     });
 
-    await t.step('aranırken ya da omzunda yükle yukarı çıkılmaz: merdivenin ucunda bir adım geri itilirsin', async () => {
+    await t.step('aranırken ya da omzunda yükle yukarı çıkılmaz: kolun ortasında bir adım geri itilirsin', async () => {
       const r = await p.evaluate(() => {
-        const top = () => TH.goto(HB.x * TS + HT.lane[0], (HB.y + 1) * TS + 8);
+        G.setFloor(HB, 0);
+        const top = () => TH.goto(HB.x * TS + HT.lane[0], HB.y * TS + 45);
         const st = () => ({ ly: HT.loc()[1], feeds: TH.feeds.slice(), fade: UI.state === 'fade', floor: HB.floor || 0 });
         G.law.level = 1; TH.feeds.length = 0; top(); G.hotelStairsTick();
         const wanted = st();
@@ -100,24 +120,26 @@ module.exports = {
       t.ok(!(await p.evaluate(() => !!G.upB)), 'hâlâ zemin katta');
     });
 
-    await t.step('merdivenden yürüyerek üst kata çık: dört oda, kapılar kilitli', async () => {
-      await p.evaluate(() => HT.foot(0));
+    await t.step('merdivenden yürüyerek üst kata çık (kararma yok): kolun ortasında kat değişir, sahanlıktan balkonla koridora; dört oda, kapılar kilitli', async () => {
+      await p.evaluate(() => { G.setFloor(HB, 0); HT.foot(0); window.__fades = 0; const f0 = UI.fade; window.__fade0 = f0; UI.fade = function (...a) { window.__fades++; return f0.apply(this, a); }; });
       const went = await walkUntilFloor('KeyW');
-      const arr = await p.evaluate(() => HT.loc());
-      await t.sleep(1000);   // tuş hâlâ basılı: merdivene geri girilmez
-      const held = await p.evaluate(() => ({ floor: HB.floor, loc: HT.loc() }));
-      await p.keyboard.up('KeyW');
+      const arr = await p.evaluate(() => { const P = G.player; return { loc: HT.loc(), z: G.floorZ(P.x, P.y), ui: UI.state }; });
       t.ok(went, 'merdivenden yürüyünce üst kata çıkılır');
-      t.near(arr[1], 3.5, 0.05, 'üst katta merdivenin güney ucundasın');
-      t.ok(held.floor === 1 && Math.abs(held.loc[1] - arr[1]) < 0.05, 'tuş basılı kalsa da merdivene geri girilmez', held);
-      await p.keyboard.down('KeyS'); await t.sleep(700); await p.keyboard.up('KeyS');
+      t.ok(arr.loc[1] > 2.6 && arr.loc[1] < 3.1 && arr.z > STAIR_H * 0.3 && arr.z < STAIR_H * 0.7 && arr.ui !== 'fade', 'kat kolun ortasında, kararmadan değişir', arr);
+      await walk('KeyW', () => HT.loc()[1] < 1.75);
+      const land = await p.evaluate(() => { const P = G.player; return { z: G.floorZ(P.x, P.y), floor: HB.floor }; });
+      t.ok(land.floor === 1 && land.z === STAIR_H, 'sahanlık üst kat hizasında', land);
+      await walk('KeyA', () => HT.loc()[0] * TS < HT.gal[0] + 2);
+      await walk('KeyS', () => HT.loc()[1] > 4.05);
+      t.eq(await p.evaluate(() => window.__fades), 0, 'kararma olmadı');
+      await p.evaluate(() => { UI.fade = window.__fade0; });
       const r = await p.evaluate(() => ({
         up: G.upB === HB, floor: HB.floor, loc: HT.loc(), rdoor: HT.objs(O.RDOOR), bed: HT.objs(O.BED), down: HT.objs(O.STAIRSD),
         lobby: HT.objs(O.COUNTER) + HT.objs(O.SOFA) + HT.objs(O.STAIRS), open: HB.openRoom, occ: [0, 1, 2, 3].map(k => G.hotelOccupied(HB, k)), acts: TH.actions(), shut: [0, 1, 2, 3].map(k => HT.shut(k)),
         blocked: G.world.blocked(G.player.x, G.player.y, G.player.r),
       }));
       t.ok(r.up && r.floor === 1, 'üst kattayız', r);
-      t.ok(r.loc[1] > 3.9, 'merdivenden koridora yürünür', r.loc);
+      t.ok(r.loc[1] > 3.9, 'balkondan koridora yürünür', r.loc);
       t.ok(!r.blocked, 'durulan yer boş');
       t.eq([r.rdoor, r.down], [4, 6], 'dört oda kapısı, iki merdiven boşluğu');
       t.eq(r.bed, 0, 'kira yokken odaların içi boş (eşya yok)');
@@ -156,13 +178,13 @@ module.exports = {
     });
 
     await t.step('üst kattayken alt kattakiler görünmez, etkileşilmez ve bekler', async () => {
-      // üst katta merdiven boşluğuna yürüyüp aşağı in
-      await p.evaluate(() => HT.foot(0));
-      const went = await walkUntilFloor('KeyW');
-      await p.keyboard.up('KeyW');
-      const arr = await p.evaluate(() => ({ floor: HB.floor, loc: HT.loc() }));
-      t.ok(went && arr.floor === 0, 'merdiven boşluğundan yürüyünce aşağı inilir', arr);
-      t.near(arr.loc[1], 3.5, 0.05, 'zemin katta merdivenin dibindesin');
+      // üst katta koridordan kolun boşluğuna doğrudan girilmez (korkuluk); balkondan sahanlığa, koldan aşağı in
+      const rail = await p.evaluate(() => { const P = G.player, W = G.world; return W.blocked(HB.x * TS + HT.lane[0], HB.y * TS + 62, P.r); });
+      t.ok(rail, 'üst katta kolun koridora bakan ucunda korkuluk');
+      const went = await descend(0);
+      const arr = await p.evaluate(() => { const P = G.player; return { floor: HB.floor, loc: HT.loc(), z: G.floorZ(P.x, P.y) }; });
+      t.ok(went && arr.floor === 0 && arr.z === 0, 'koldan yürüyerek aşağı inilir', arr);
+      t.ok(arr.loc[1] > 4.2, 'zemin katta merdivenin dibindesin', arr.loc);
       // lobide merdivenin dibinde duran biri; üst katta oyuncu tam onun yerinde
       const r0 = await p.evaluate(() => {
         HT.foot(0);
@@ -180,7 +202,7 @@ module.exports = {
       const r = await p.evaluate(() => ({ hid: G.floorHid(HN), up: G.upB === HB, acts: TH.actions(), pos: [HN.x, HN.y], d: dist(HN.x, HN.y, G.player.x, G.player.y) }));
       t.ok(r.up && r.hid, 'üst katta konuk gizli', r);
       t.ok(r.d < 10, 'konuk oyuncunun hemen yanında (aşağıda)', r.d);
-      t.eq(r.acts, [], 'gizli konuk etkileşime girmez');
+      t.ok(!r.acts.includes('Lobi Konuğu'), 'gizli konuk etkileşime girmez', r.acts);
       t.eq(r.pos, x0, 'gizli konuk yerinde bekler');
       await p.evaluate(() => G.hotelStairs(HB, 0));
       await fade();

@@ -132,8 +132,8 @@ const isHerbO = o => o >= 20 && o <= 28;
    satır 1-3); ortada koridor, arkada iki, önde iki oda. Oda duvarları karo kenarındaki ince bantlardır (wall: karo başına
    çarpışma maskesi: 1 üst, 2 alt, 4 sol, 8 sağ); kapı karosunun bandı yalnızca kapı kapalıyken eklenir (side).
    area: odanın kapladığı karolar [x0, y0, x1, y1] (yatağa yalnızca odanın içinden uzanılır).
-   Merdivenlerde yürünür: iki katta da merdivenin şeridi yan duvarla korkuluk arasıdır (sol merdivende karo 0'ın duvar
-   dışı ve karo 1, sağda karo 8 ve karo 9'un duvar dışı) ve şeride yalnızca güney ucundan girilir (G.hotelStairsTick). */
+   Merdivenlerde yürünür: merdivenin şeridi yan duvarla lobi korkuluğu arasıdır (sol merdivende karo 0'ın duvar dışı ve
+   karo 1, sağda karo 8 ve karo 9'un duvar dışı); düzeni STAIR'de. */
 const HOTEL_UP = {
   w: 10, h: 8, stairs: [1, 8],
   rooms: [
@@ -180,6 +180,36 @@ const FLOOR0_WALL = { club: [[5, 1, 8], [5, 2, 8], [5, 3, 8], [5, 4, 8], [5, 5, 
 /* İki katlı yapılar: tür → üst kat planı (bina o boyda olmalı) */
 const UPPER = { hotel: HOTEL_UP, mansion: MANSION_UP, club: CLUB_UP };
 const upPlan = (b) => { const P = b && UPPER[b.type]; return P && b.w === P.w && b.h === P.h ? P : null; };
+/* İki katlı yapıların merdiveni (yerel piksel; u: merdivenin dayandığı yan duvardan içeri, v: binanın arka kenarından
+   güneye). Şerit u 5-32, v 16-64 (karo sırası 1-3); lobiden ve üst katın koridorundan şeride güney ucundan girilir.
+   - Kol (u 19-32, lobi korkuluğu tarafı): güneyden kuzeye yükselir; dibi zemin kat, tepesi (v 32) üst kat hizası (H).
+   - Sahanlık (v 16-32, şeridin bütün genişliği): arka duvarın dibinde, üst kat hizasında.
+   - Balkon (u 5-17, yan duvar boyunca): sahanlıktan üst katın koridoruna uzanan yol, üst kat hizasında; zemin katta
+     altı kapalıdır (merdiven altı dolabı). Balkonla kolun arasında korkuluk (u 17-19); üst katta kolun koridora bakan
+     ucunda da korkuluk (v 61-64): yukarıdan boşluğa düşülmez.
+   Oyuncu kolda yürüdükçe yükselir; kolun ortasını geçince kat kararmadan değişir (SWAP: çıkarken v < 47, inerken
+   v > 49; G.hotelStairsTick). 3B'de üst kat H yüksekliğinde çizilir (js/scene3d.js), oyuncu döşemesinin yüksekliğinde
+   (G.floorZ). */
+const STAIR = { H: 26, U0: 5, DIV: 17, FL: 19, U1: 32, V0: 16, LAND: 32, V1: 64, CLOSE: 61, SWAP: [47, 49] };
+/* (px, py) iki katlı yapı b'nin bir merdiven şeridindeyse yerel { u, v }, değilse null */
+const stairUV = (b, px, py) => {
+  const UP = upPlan(b);
+  if (!UP) return null;
+  const lx = px - b.x * TS, v = py - b.y * TS;
+  if (v < STAIR.V0 || v >= STAIR.V1) return null;
+  if (lx < STAIR.U1 && UP.stairs.includes(1)) return { u: lx, v };
+  const W = b.w * TS;
+  if (lx >= W - STAIR.U1 && UP.stairs.includes(b.w - 2)) return { u: W - lx, v };
+  return null;
+};
+/* Merdiven şeridinde (u, v) noktası katı mı (o anki kata göre) */
+const stairSolid = (b, u, v) => {
+  if (u < STAIR.U0) return true;                                  // yan duvar
+  if (v < STAIR.LAND) return false;                               // sahanlık
+  if (u >= STAIR.DIV && u < STAIR.FL) return true;                // balkonla kolun arasındaki korkuluk
+  if (b.floor !== 1) return u < STAIR.FL;                         // zemin kat: balkonun altı kapalı
+  return u >= STAIR.FL && v >= STAIR.CLOSE;                       // üst kat: kolun koridora bakan ucunda korkuluk
+};
 /* Binanın o anki katındaki iç duvar bantları: üst katta odaların duvarları, zemin katta (varsa) ara duvar */
 const floorWalls = (b) => { const UP = upPlan(b); return !UP ? [] : b.floor === 1 ? UP.wall : FLOOR0_WALL[b.type] || []; };
 /* Üst katın ön duvar pencereleri (yerel piksel x): öndeki her odanın ortasında, geniş odada iki */
@@ -574,6 +604,7 @@ class World {
     if (s < 2) return s === 1;
     if (s === 3) return !this.doorOpen(i);
     if (s === 5) { const dx = (px & 15) - 8, dy = (py & 15) - TRUNK_DY; return dx * dx + dy * dy < TRUNK_R * TRUNK_R; }
+    if (s === 6) { const b = this.buildings[this.bid[i]], q = b && stairUV(b, px, py); return !!q && stairSolid(b, q.u, q.v); }   // merdiven kolu (STAIR)
     const lx = px & 15, ly = py & 15;
     return ((s & 1) && ly < 6) || ((s & 2) && ly >= 12) || ((s & 4) && lx < 5) || ((s & 8) && lx >= 11);
   }
@@ -591,6 +622,10 @@ class World {
     // köşe örneklemesi (gövde karoları hariç: onlar aşağıda daire–daire testiyle)
     const sp = (x, y) => { const s = this.solid[(y >> 4) * WW + (x >> 4)]; return s !== 5 && this.isSolidPx(x, y); };
     if (sp(px - r, py - r) || sp(px + r, py - r) || sp(px - r, py + r) || sp(px + r, py + r)) return true;
+    // merdiven kolu: ince korkuluklar köşe örneklemesinin arasında kalmasın diye gövde kutusuyla denetlenir
+    const s6 = (x, y) => { const i = (y >> 4) * WW + (x >> 4); return this.solid[i] === 6 ? i : -1; };
+    const k6 = Math.max(s6(px - r, py - r), s6(px + r, py - r), s6(px - r, py + r), s6(px + r, py + r));
+    if (k6 >= 0 && this.stairBox(this.buildings[this.bid[k6]], px, py, r)) return true;
     // ağaç gövdeleri: köşe örneklemesi ince gövdeyi kaçırabilir, daire–daire testi yap
     const tx0 = (px - r - 4) >> 4, tx1 = (px + r + 4) >> 4, ty0 = (py - r - 12) >> 4, ty1 = (py + r) >> 4;
     const rr = (r + TRUNK_R) * (r + TRUNK_R);
@@ -598,6 +633,24 @@ class World {
       if (tx < 0 || ty < 0 || tx >= WW || ty >= WH || this.solid[ty * WW + tx] !== 5) continue;
       const dx = px - (tx * TS + 8), dy = py - (ty * TS + TRUNK_DY);
       if (dx * dx + dy * dy < rr) return true;
+    }
+    return false;
+  }
+  /* Merdiven şeridinde (px±r, py±r) kutusu bir korkuluğa ya da kapalı yere değiyor mu (STAIR; o anki kata göre) */
+  stairBox(b, px, py, r) {
+    const UP = upPlan(b);
+    if (!UP) return false;
+    const S = STAIR, lx = px - b.x * TS, W = b.w * TS, v = py - b.y * TS;
+    const va = Math.max(v - r, S.V0), vb = Math.min(v + r, S.V1);
+    if (va >= vb) return false;
+    const up = b.floor === 1;
+    for (const left of [true, false]) {
+      if (!UP.stairs.includes(left ? 1 : b.w - 2)) continue;
+      const ua = left ? lx - r : W - lx - r, ub = left ? lx + r : W - lx + r;
+      if (ub <= 0 || ua >= S.U1) continue;
+      const hit = (u0, u1, v0, v1) => ua < u1 && ub > u0 && va < v1 && vb > v0;
+      if (hit(S.DIV, S.FL, S.LAND, S.V1)) return true;
+      if (up ? hit(S.FL, S.U1, S.CLOSE, S.V1) : hit(TS, S.FL, S.LAND, S.V1)) return true;
     }
     return false;
   }
@@ -2120,7 +2173,12 @@ class World {
       if (lx === 0) m |= 4;
       if (lx === b.w - 1) m |= 8;
       if (ly === b.h - 1) m |= 2;
-      if (UP && ly >= 1 && ly <= 3) { if (lx === 2 && rL) m |= 4; if (lx === b.w - 3 && rR) m |= 8; }   // merdiven korkuluğu: merdivene yalnızca güney ucundan girilir (iki katta da)
+      if (UP && ly >= 1 && ly <= 3) {
+        if (lx === 2 && rL) m |= 4; if (lx === b.w - 3 && rR) m |= 8;   // lobi korkuluğu: merdivene yalnızca güney ucundan girilir (iki katta da)
+        // merdiven (STAIR): kolun karosu ayrıntılı düzenle; yan duvar karosunda zemin katta balkonun altı (dolap) kapalı
+        if ((lx === 1 && rL) || (lx === b.w - 2 && rR)) { this.solid[i] = 6; continue; }
+        if (!upF && ly >= 2 && ((lx === 0 && rL) || (lx === b.w - 1 && rR))) { this.solid[i] = 1; continue; }
+      }
       if (mask) m |= mask[ly * b.w + lx];
       this.solid[i] = m ? 16 | m : 0;
     }
