@@ -57,7 +57,7 @@ const G = {
     this.biz = []; this.lotsOwned = []; this.myWagon = null; this.myCar = null; this.haulers = []; this.raids = [];
     this.playtime = 0; this.autoT = 0; this.posse = null; this.pokerTables = {}; this.homes = []; this.homeSeq = 0; this.homePreview = null; this.hitStopT = 0; Juice.reset();
     this.dmgLog = []; this.deathInfo = null;   // ölüm ekranının son anlar dökümü
-    this.upB = null; this.hotelRent = null; this.stairLatch = false;   // otelin üst katı (oyuncu oradaysa), kiralık oda, merdivenden geçince yön kilidi
+    this.upB = null; this.hotelRent = null;   // otelin üst katı (oyuncu oradaysa), kiralık oda
     this.estate = null; this.club = null; this.carriage = null; this.coach = null; this.ride = null; this.trainRide = null; this._serv = null; this._manB = null; this._estIn = null;   // malikane, kulüp, özel fayton
     this.dev = null; this._devF = null; this._devCamps = null; this._devB = null; this._bq = null;   // kasabaların gelişimi (js/develop.js, js/devworld.js)
     this.tycoon = null; this._sec = null;   // tekelleşme (js/tycoon.js)

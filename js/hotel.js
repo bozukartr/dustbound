@@ -7,8 +7,10 @@
    - Üst katta dört oda vardır. Bazıları o gece başka konuklarla doludur; boş odalar da
      kilitlidir, yalnızca resepsiyondan kiralanan odanın kapısı açılır. Otel oyuncunun
      işletmesiyse oda ücretsizdir. Uyumak için üst kata çıkılır, odadaki yatakta uyunur.
-   - Kat değişince binanın iç mekânı o katınkiyle değişir (World.setFloor); üst kattayken
-     alt kattaki kişiler görünmez ve beklemede kalır (floorHid).
+   - Merdiven lobi korkuluğu boyunca kuzeye yükselen tek kollu bir merdivendir: tepesindeki sahanlıktan yan duvar
+     boyunca uzanan balkon üst katın koridoruna iner (düzeni js/world.js STAIR). Kolun ortası geçilince kat kararmadan
+     değişir; binanın iç mekânı o katınkiyle değişir (World.setFloor). Üst kattayken alt kattaki kişiler görünmez ve
+     beklemede kalır (floorHid). 3B'de üst kat yukarıda çizilir, oyuncu döşemenin yüksekliğindedir (floorZ).
    ========================================================== */
 const HotelSystems = {
   /* Bu otelde geçerli kiralık odan varsa oda sırası (0-3), yoksa -1 */
@@ -51,34 +53,48 @@ const HotelSystems = {
     this.qEvent('rent', b);
     return true;
   },
-  /* Merdiven: merdivenin şeridinde kuzey ucuna kadar yürüyünce öbür kata geçilir (zemin katta merdiveni çıkarsın, üst
-     katta merdiven boşluğundan inersin). İki katlı her yapıda (otel, malikane, kulüp) aynı; merdiven sütunları üst kat
-     planından gelir. Aranırken ya da omzunda yükle yukarı çıkılmaz: bir adım geri itilirsin. */
+  /* Merdiven (js/world.js STAIR): kolda yürürken ortası geçilince kat kararmadan değişir (çıkarken v < 47, inerken
+     v > 49; arada kat olduğu gibi kalır, sınırda gidip gelince titremez). İki katlı her yapıda (otel, malikane, kulüp)
+     aynı. Aranırken ya da omzunda yükle yukarı çıkılmaz: kolun ortasında bir adım geri itilirsin. */
   hotelStairsTick() {
-    const P = this.player, b = this.insideB, UP = upPlan(b);
-    if (!UP || P.riding || UI.state === 'fade') return;
-    const lx = (P.x - b.x * TS) / TS, ly = (P.y - b.y * TS) / TS;
-    const onL = lx < 2 && UP.stairs.includes(1), onR = lx >= b.w - 2 && UP.stairs.includes(b.w - 2);
-    if (!(onL || onR) || ly < 1 || ly >= 1.65) return;   // merdiven şeridinin kuzey ucunda değil
-    const up = b.floor !== 1;
-    if (up && (this.law.level > 0 || P.carry)) {
-      P.y = (b.y + 2) * TS + 8; P.vx = P.vy = 0;
-      if (!(this.t < this._stairWarnT)) { UI.feed(this.law.level > 0 ? (b.type === 'hotel' ? Tr('"Kanun peşindeyken yukarı çıkamazsın!" diye bağırıyor resepsiyondaki.') : Tr('Kanun peşindeyken yukarı çıkıp saklanamazsın.')) : Tr('Omzunda yükle merdiveni çıkamazsın.'), 'warn'); this._stairWarnT = this.t + 3; }
-      return;
-    }
-    this.hotelStairs(b, up ? 1 : 0);
+    const P = this.player, b = this.insideB;
+    if (!b || P.riding || !upPlan(b)) return;
+    const q = stairUV(b, P.x, P.y);
+    if (!q || q.u < STAIR.U0) return;
+    const up = b.floor === 1;
+    // sahanlık üst kat hizasındadır: oraya başka yoldan (ışınlanma, kayıt) gelinmişse üst kata geçilir
+    if (q.v < STAIR.LAND) { if (!up) this.setFloor(b, 1); return; }
+    if (q.u < STAIR.FL) return;   // balkon katı değiştirmez
+    if (!up && q.v < STAIR.SWAP[0]) {
+      if (this.law.level > 0 || P.carry) {
+        P.y = b.y * TS + STAIR.SWAP[1] + 3; P.vx = P.vy = 0;
+        if (!(this.t < this._stairWarnT)) { UI.feed(this.law.level > 0 ? (b.type === 'hotel' ? Tr('"Kanun peşindeyken yukarı çıkamazsın!" diye bağırıyor resepsiyondaki.') : Tr('Kanun peşindeyken yukarı çıkıp saklanamazsın.')) : Tr('Omzunda yükle merdiveni çıkamazsın.'), 'warn'); this._stairWarnT = this.t + 3; }
+        return;
+      }
+      this.setFloor(b, 1);
+    } else if (up && q.v > STAIR.SWAP[1]) this.setFloor(b, 0);
   },
-  /* Kısa bir kararmayla öbür kata geç: öbür katta merdivenin güney ucunda, merdivenden çıkış yönüne (güneye) bakarak
-     durursun. Basılı tutulan yön seni merdivene geri sokmasın diye tuş bırakılana kadar kuzeye yürünmez (stairLatch). */
+  /* Öbür kata doğrudan geç (testler, kayıttan dönüş): üst katta balkonun, zemin katta merdiven kolunun güney ucunun
+     önünde, güneye bakarak durursun */
   hotelStairs(b, lv) {
-    const P = this.player;
-    UI.fade(() => {
-      this.setFloor(b, lv);
-      P.y = (b.y + 3) * TS + 8; P.vx = P.vy = 0; P.ang = Math.PI / 2; P.mv = 0;
-      this.stairLatch = true;
-      this.cam.x = P.x; this.cam.y = P.y;
-      Audio_.step(0.4, true);
-    }, '', true);
+    const P = this.player, UP = upPlan(b);
+    if (!UP || !this.setFloor(b, lv)) return;
+    const left = UP.stairs.includes(1), u = lv ? (STAIR.U0 + STAIR.DIV) / 2 : (STAIR.FL + STAIR.U1) / 2;
+    P.x = left ? b.x * TS + u : (b.x + b.w) * TS - u; P.y = b.y * TS + STAIR.V1 + 8;
+    P.vx = P.vy = 0; P.ang = Math.PI / 2; P.mv = 0;
+    this.cam.x = P.x; this.cam.y = P.y;
+  },
+  /* İki katlı yapıda (x, y) noktasının döşeme yüksekliği (3B; dünya pikseli): merdiven kolunda rampa, sahanlıkta üst kat
+     hizası (STAIR.H); balkon ve binanın geri kalanı o anki katın hizasında. Başka her yerde 0 */
+  floorZ(x, y) {
+    const b = this.world.buildingAtPx(x, y);
+    if (!b || !b.enter || !upPlan(b)) return 0;
+    const q = stairUV(b, x, y), H = STAIR.H;
+    if (q && q.u >= STAIR.U0) {
+      if (q.v < STAIR.LAND) return H;
+      if (q.u >= STAIR.FL) return H * clamp((STAIR.V1 - q.v) / (STAIR.V1 - STAIR.LAND), 0, 1);
+    }
+    return b.floor === 1 ? H : 0;
   },
   /* Kat değiştir: binanın iç mekânı, çarpışması ve çizimi o katınki olur; üst kattayken alt kattakiler gizlenir */
   setFloor(b, lv) {

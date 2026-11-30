@@ -72,9 +72,9 @@
     const dx = b.door.x - OX, DW = type === 'stable' || type === 'barn' ? 9 : 7, DH = type === 'stable' || type === 'barn' ? 30 : 27;
     const nWin = Math.max(1, Math.floor(b.w / 3)), wins = [];
     for (let k = 0; k < nWin; k++) { const cx = X0 + (k + 0.5) * Wd / nWin; if (Math.abs(cx - dx) >= 10) wins.push(cx); }
-    // iki katlı yapının üst katında (oyuncu yukarıdayken) ön duvarda kapı açıklığı yok (2D'deki gibi)
-    const up = b.floor === 1;
-    const ops = up ? [] : [{ u0: dx - DW, u1: dx + DW, y0: 0, y1: DH, door: true }];
+    // iki katlı yapı (otel, malikane, kulüp): oyuncu üst kattayken üst kat STAIR.H yüksekliğinde çizilir; kapı zemin katta kalır
+    const UPP = enter && typeof upPlan === 'function' ? upPlan(b) : null, up = !!UPP && b.floor === 1, FH = up ? STAIR.H : 0;
+    const ops = [{ u0: dx - DW, u1: dx + DW, y0: 0, y1: DH, door: true }];
     const WY0 = 11, WY1 = 25, WW2 = 5;
     for (const cx of wins) { ops.push({ u0: cx - WW2, u1: cx + WW2, y0: WY0, y1: WY1 }); if (d.tall) ops.push({ u0: cx - WW2, u1: cx + WW2, y0: 33, y1: 45 }); }
     const cuts = [X0, X1];
@@ -110,7 +110,7 @@
     // kapı: kasa; kanat ayrı çizilir (js/view3d.js): yapı açıkken içe açık, kapalıyken (kapanış saati, kilit, tahta perde,
     // içine girilmeyen yapı) kasada kapalı, açılıp kapanırken döner. Saloonun yarım kanatları da ayrı: içinden geçen itince sallanır
     let swing = null, leaf = null;
-    if (!up) {
+    {
       m.set({ mat: MAT.SOLID, flags: F.HIDECUT, param: SIDE.s });
       m.box(dx, DH + 0.7, Z1 + 0.3, DW + 1.2, 0.7, 0.4, trim);
       m.box(dx - DW - 0.6, DH / 2, Z1 + 0.3, 0.6, DH / 2, 0.4, trim); m.box(dx + DW + 0.6, DH / 2, Z1 + 0.3, 0.6, DH / 2, 0.4, trim);
@@ -228,7 +228,24 @@
       }
       extra.laundry = [lx0 + OX, lx1 + OX, lz + OZ];
     }
-    if (enter) interior(m, b, W, OX, OZ, Hw, rng);
+    if (enter) {
+      if (up) { m.push(M4.translate(0, FH, 0)); interior(m, b, W, OX, OZ, Hw, rng); m.pop(); }
+      else interior(m, b, W, OX, OZ, Hw, rng);
+    }
+    // merdiven (js/world.js STAIR) iki katta da aynı; üst kattayken döşeme kolun boşluğu dışında her yeri örter
+    if (UPP) {
+      for (const lx of UPP.stairs) stairCore(m, lx === 1, X0, X1, Z0, flC);
+      if (up) {
+        const L = UPP.stairs.includes(1), R = UPP.stairs.includes(b.w - 2), S = STAIR, zi0 = Z0 + 15.5, zi1 = Z1 - 4;
+        m.set({ mat: flMat, flags: 0, param: 0 });
+        const slab = (x0, x1, z0, z1) => { if (x1 - x0 > 0.1 && z1 - z0 > 0.1) m.box((x0 + x1) / 2, FH - 0.6, (z0 + z1) / 2, (x1 - x0) / 2, 0.6, (z1 - z0) / 2, flC, { side: shade(flC, -0.35) }); };
+        const xa = L ? X0 + S.U1 : X0 + 5, xb = R ? X1 - S.U1 : X1 - 5;
+        slab(xa, xb, zi0, zi1);
+        if (L) slab(X0 + 5, X0 + S.U1, Z0 + S.V1, zi1);
+        if (R) slab(X1 - S.U1, X1 - 5, Z0 + S.V1, zi1);
+        extra.upper = 1;
+      }
+    }
     // iki katlı yapılar: o katın iç bölme duvarları (üst katta oda duvarları, kulübün zemin katında okuma odası; karo
     // kenarındaki bantlar). Kesitte kamera hangi yönde olursa olsun alçalır. Üst katta kilitli odaların (otel) içi
     // görünmez: üstleri alçalan duvarların hizasında karanlık bir tavanla örtülür
@@ -237,13 +254,13 @@
       for (const [lx, ly, v] of floorWalls(b)) {
         const x = X0 + lx * 16, z = Z0 + ly * 16;
         const r = v === 1 ? [x, x + 16, z, z + 5] : v === 2 ? [x, x + 16, z + 12, z + 16] : v === 4 ? [x, x + 5, z, z + 16] : [x + 11, x + 16, z, z + 16];
-        wallBox(r[0], r[1], r[2], r[3], 0, Hw, inMat, inC, F.CUT, SIDE.any);
+        wallBox(r[0], r[1], r[2], r[3], FH, Hw, inMat, inC, F.CUT, SIDE.any);
         n++;
       }
       extra.iw = n;
       if (up && typeof hotelShut === 'function') {
         m.set({ mat: MAT.PLANKH, flags: F.NOSHADOW, param: 0 });
-        for (const [x, y, w, h] of hotelShut(b)) { m.box(X0 + x + w / 2, 6.5, Z0 + y + h / 2, w / 2, 0.45, h / 2, C('#1c130d')); extra.shut = (extra.shut || 0) + 1; }
+        for (const [x, y, w, h] of hotelShut(b)) { m.box(X0 + x + w / 2, FH + 6.5, Z0 + y + h / 2, w / 2, 0.45, h / 2, C('#1c130d')); extra.shut = (extra.shut || 0) + 1; }
         m.set({ flags: 0 });
       }
     }
@@ -261,9 +278,56 @@
     m.set({ wind: 0, flags: 0, mat: MAT.SOLID });
   }
 
+  /* ---------------- iki katlı yapının merdiveni ----------------
+     js/world.js STAIR düzeni (u: yan duvardan içeri, v: arka kenardan güneye; yerel piksel). Lobi korkuluğu tarafında
+     kuzeye yükselen kol (sekiz basamak), arka duvarın dibinde üst kat hizasında sahanlık, yan duvar boyunca sahanlıktan
+     koridora uzanan balkon (altı ahşap kaplı dolap, küçük kapısıyla); balkonun iç kenarında, kolun lobi kenarında ve
+     üst katta kolun koridora bakan ucunda korkuluk; kolun dibinde ve tepesinde pirinç başlıklı dikme. İki katta aynı. */
+  function stairCore(m, left, X0, X1, Z0, flC) {
+    const S = STAIR, H = S.H, X = (u) => left ? X0 + u : X1 - u, Z = (v) => Z0 + v;
+    const boxU = (u0, u1, y0, y1, v0, v1, col, o) => { const a = X(u0), c = X(u1); m.box((a + c) / 2, (y0 + y1) / 2, (Z(v0) + Z(v1)) / 2, Math.abs(c - a) / 2, (y1 - y0) / 2, (Z(v1) - Z(v0)) / 2, col, o); };
+    const tread = C('#8a6440'), riser = C('#5a3a22'), panel = C('#6a4a2c'), dark = C('#3a2416'), bal = C('#5a3a22');
+    m.set({ mat: MAT.PLANKH, flags: 0, param: 0, bone: 0 });
+    // balkon ve altındaki dolap (korkuluğun altına kadar), sahanlık
+    boxU(S.U0, S.FL, 0, H, S.LAND, S.V1, panel, { top: flC });
+    boxU(S.U0, S.U1, 0, H, S.V0, S.LAND, panel, { top: flC });
+    m.set({ mat: MAT.SOLID });
+    boxU(S.U0 + 3, S.DIV - 2, 0.4, 13, S.V1 - 0.2, S.V1 + 0.3, dark);   // dolabın kapısı
+    boxU(S.DIV - 3.2, S.DIV - 2.6, 6.5, 7.5, S.V1 + 0.2, S.V1 + 0.6, BRASSC);
+    // kol: sekiz basamak, her biri dibine kadar dolu
+    m.set({ mat: MAT.PLANKH });
+    const N = 8, D = (S.V1 - S.LAND) / N;
+    for (let k = 0; k < N; k++) {
+      const v1 = S.V1 - k * D, v0 = v1 - D, top = (k + 1) * H / N;
+      boxU(S.FL, S.U1, 0, top, v0, v1, k % 2 ? tread : shade(tread, 0.06), { side: riser, s: riser });
+      boxU(S.FL, S.U1, top - 0.35, top, v1 - 0.6, v1 + 0.15, shade(tread, 0.12));   // basamak burnu
+    }
+    // korkuluklar: tırabzan ve parmaklıklar
+    m.set({ mat: MAT.SOLID });
+    const rail = (u, v0, y0, v1, y1, n) => {
+      const L = Math.hypot(v1 - v0, y1 - y0);
+      for (let i = 0; i <= n; i++) { const t = i / n, v = v0 + (v1 - v0) * t, y = y0 + (y1 - y0) * t; boxU(u - 0.3, u + 0.3, y - 8.4, y, v - 0.3, v + 0.3, bal); }
+      const steps = Math.max(1, Math.ceil(L / 3));
+      for (let i = 0; i < steps; i++) { const t0 = i / steps, t1 = (i + 1) / steps; boxU(u - 0.6, u + 0.6, y0 + (y1 - y0) * t0 - 0.5, y0 + (y1 - y0) * t1 + 0.5, v0 + (v1 - v0) * t0, v0 + (v1 - v0) * t1, dark); }
+    };
+    const top = (v) => H * Math.min(1, Math.max(0, (S.V1 - v) / (S.V1 - S.LAND)));
+    // kolun lobi kenarı (basamak burunlarına basan parmaklıklar), sahanlığın lobi kenarı
+    rail(S.U1 - 0.8, S.V1 - 1, top(S.V1 - 1) + 9, S.LAND, H + 9, 8);
+    rail(S.U1 - 0.8, S.LAND, H + 9, S.V0 + 0.8, H + 9, 4);
+    // balkonun iç kenarı (kolun boşluğuna bakan), üst katta kolun koridora bakan ucu
+    rail(S.DIV + 1, S.LAND + 1, H + 9, S.V1 - 0.5, H + 9, 7);
+    rail((S.FL + S.U1) / 2, S.V1 - 1.5, H + 9, S.V1 - 1.5, H + 9, 1);
+    boxU(S.FL, S.U1 - 0.8, H + 8.6, H + 9.4, S.V1 - 2.1, S.V1 - 0.9, dark);
+    // dikmeler: kolun dibi ve tepesi
+    boxU(S.U1 - 2, S.U1 + 0.4, 0, 12, S.V1 - 2.2, S.V1 + 0.2, C('#2a1a10'));
+    boxU(S.U1 - 2.2, S.U1 + 0.6, 12, 12.7, S.V1 - 2.4, S.V1 + 0.4, BRASSC);
+    boxU(S.U1 - 2, S.U1 + 0.4, H, H + 11, S.LAND - 1.2, S.LAND + 1.2, C('#2a1a10'));
+    boxU(S.U1 - 2.2, S.U1 + 0.6, H + 11, H + 11.7, S.LAND - 1.4, S.LAND + 1.4, BRASSC);
+  }
+
   /* ---------------- iç mekân ---------------- */
   function interior(m, b, W, OX, OZ, Hw, rng) {
-    const X0 = b.x * 16 - OX, Z0 = b.y * 16 - OZ, wallZ = Z0 + 15.5;
+    const X0 = b.x * 16 - OX, Z0 = b.y * 16 - OZ, wallZ = Z0 + 15.5, UPs = typeof upPlan === 'function' ? upPlan(b) : null;
     const at = (lx, ly) => (lx < 0 || ly < 0 || lx >= b.w || ly >= b.h) ? -1 : W.obj[(b.y + ly) * WW + b.x + lx];
     const busyX = [];
     const blanket = ['#8a2a2a', '#2a4a6a', '#6a5a2a', '#4a6a3a'];
@@ -323,8 +387,7 @@
         case O.SCALE: FURN.scale(m, x, z); break;
         case O.TELEGRAPH: FURN.telegraph(m, x, z); break;
         case O.SADDLE: FURN.saddle(m, x, z); break;
-        case O.STAIRS: { let n = 0; while (at(lx, ly - 1 - n) === O.STAIRS) n++; FURN.stairs(m, x, z, 2 - Math.min(2, n)); break; }
-        case O.STAIRSD: { let p = 0, n = 1; while (at(lx, ly - 1 - p) === o) p++; n += p; for (let q = ly + 1; at(lx, q) === o; q++) n++; FURN.stairsDown(m, x, z, lx < b.w / 2, p, n); break; }
+        case O.STAIRS: case O.STAIRSD: break;   // merdiven şeridin bütünüyle bir kez kurulur (stairCore)
         case O.RDOOR: {
           const UP = typeof upPlan === 'function' ? upPlan(b) : null, k = UP ? UP.rooms.findIndex(R => R.door[0] === lx && R.door[1] === ly) : -1;
           if (k >= 0) FURN.roomDoor(m, x, z, roomOpen(b, k), UP.rooms[k].side === 2, b.type === 'hotel');
@@ -346,6 +409,7 @@
     for (let k = 0; k < frames; k++) {
       const x = X0 + (k + 0.5 + (rng() - 0.5) * 0.3) * b.w * 16 / frames;
       if (x < X0 + 14 || x > X0 + b.w * 16 - 14 || busyX.some(q => Math.abs(q - x) < 14) || (barRow <= 3 && x > barX0 - 10 && x < barX1 + 10)) continue;
+      if (UPs && ((UPs.stairs.includes(1) && x < X0 + 40) || (UPs.stairs.includes(b.w - 2) && x > X0 + b.w * 16 - 40))) continue;   // merdivenin sahanlığı
       const fc = C(['#6a5a3a', '#5a6a4a', '#4a5a6a', '#7a4a3a'][Math.floor(rng() * 4)]), w = 3.5 + rng() * 2, h = 3 + rng() * 1.6, y = 19 + rng() * 4;
       m.set({ mat: MAT.SOLID, flags: 0, param: 0 });
       m.box(x, y, wallZ + 0.3, w, h, 0.3, C('#3a2416'));

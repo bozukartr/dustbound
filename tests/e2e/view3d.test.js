@@ -5,7 +5,8 @@
    ayar geri döner ve bildirilir. Sahne akışlıdır: kameranın çevresindeki parçalar kurulur, uzaklaşanlar atılır; dünya
    değişince ilgili parça yeniden kurulur. Her dış nesne türünün, uçurumun, köprünün ve otomobilin 3B modeli var; toplanan
    ot kaybolur, kışın zemin karlanır, elektrik telleri direklere bağlanır. Bina içi ve otelin üst katı (iç duvarlar, oda
-   kapıları, merdiven boşluğu, kilitli odaların örtüsü), dürbün, harita ve ölüm ekranı hatasız; taşınan yük karakterin
+   kapıları, merdiven boşluğu, kilitli odaların örtüsü; üst kat yukarıda çizilir, merdivende ve üst katta oyuncu, kamera
+   ve kesit döşemenin yüksekliğinde), dürbün, harita ve ölüm ekranı hatasız; taşınan yük karakterin
    elinde ya da omzunda (yerde sürüklenmez), eyerdeki yük atın sırtında, bırakılan sandık yerde, yük arabasının kasasındaki
    post, leş ve ceset kasada; kamp 3B modeldir ve ateşi kurulduğu anda ışık verir; menüde Esc yalnız menüyü kapatır (fare
    kilidi Esc bırakılınca gelir, duraklat menüsü açılmaz); kapı kanadı yapı açıkken açık, kapanınca kasada kapalı; ıslıkla
@@ -307,6 +308,9 @@ module.exports = {
       });
       t.eq(r.floor, 1, 'üst kattayız');
       t.ok(r.cut, 'üst katta da kesit', r);
+      // üst kat yukarıda (döşeme STAIR.H yüksekliğinde): kamera, kesit ve oyuncunun çevresindeki delik onunla
+      const z = await p.evaluate(() => { const q = D3.state.scene.bparts.get(HB.id), S = D3.state; return { H: STAIR.H, upper: q.upper || 0, cutH: q.cutH, camZ: S.camZ, hole: S.view.hole.p[1] }; });
+      t.ok(z.upper === 1 && Math.abs(z.camZ - z.H) < 0.5 && Math.abs(z.cutH - (6 + z.H)) < 0.5 && Math.abs(z.hole - (13 + z.H)) < 0.5, 'üst kat yukarıda çizilir, kamera ve kesit üst katın hizasında', z);
       t.ok(r.iw >= 20, 'oda duvarları kuruldu', r);
       t.eq(r.shut, 6, 'kiralanmamış dört odanın üstü örtülü (arka odalarda arka duvar şeridiyle)');
       if (r.staffHid) t.ok(!r.staffCap, 'alt kattaki görevli çizilmez', r);
@@ -315,6 +319,12 @@ module.exports = {
       await p.evaluate(() => { G.setFloor(HB, 0); });
       await frames(3);
       t.eq(await p.evaluate(() => D3.state.scene.bparts.get(HB.id).iw || 0), 0, 'aşağı inince zemin katın parçası');
+      // merdiven kolunun alt yarısında (zemin kat): oyuncu ve kamera rampanın yüksekliğinde
+      await p.evaluate(() => { const P = G.player; TH.goto(HB.x * 16 + 25.5, HB.y * 16 + 56); P.ang = -Math.PI / 2; });
+      await frames(3);
+      const m = await p.evaluate(() => { const P = G.player, S = D3.state, q = S.scene.bparts.get(HB.id); return { floor: HB.floor || 0, fz: G.floorZ(P.x, P.y), camZ: S.camZ, upper: q.upper || 0 }; });
+      t.ok(m.floor === 0 && m.fz > 3 && m.fz < 10 && Math.abs(m.camZ - m.fz) < 0.5 && !m.upper, 'merdivende oyuncuyla kamera yükselir (zemin kat çizimi)', m);
+      await p.evaluate(() => { TH.inside(HB); });
     });
 
     await t.step('taşınan yük elde ya da omuzda: sandık önde göğüs hizasında, ceset omuzda, eyerdeki yük atın sırtında, bırakılan sandık yerde', async () => {
