@@ -552,6 +552,15 @@ class Player extends Ent {
       if (this.reloadT <= 0) this.finishReload();
     }
     const mv = G.uiBlocksMove ? { x: 0, y: 0, m: 0 } : I.moveVec();
+    // ateşin başında oturuyor (js/roadevents.js): yürümek, nişan almak, yara almak ya da yük kalkmaktır
+    if (this.sitAt) {
+      const S0 = this.sitAt;
+      if (S0.hp === undefined) S0.hp = this.hp;
+      // başka bir yere taşındı (yolculuk, ölüm, ışınlanma) ya da kamp kalktı: oturuş biter
+      if (dist2(this.x, this.y, S0.x, S0.y) > 64 || !S0.ev || S0.ev.gone || this.dead) this.sitAt = null;
+      else if (mv.m > 0.3 || (!G.uiBlocksMove && I.down('aim')) || this.riding || this.carry || this.hp < S0.hp - 0.5) G.campStand();
+      else { this.vx = this.vy = 0; this.mv = 0; this.aiming = false; this.x = S0.x; this.y = S0.y; this.ang = turnTo(this.ang, S0.ang, dt * 6); return; }
+    }
     // nişan
     this.aiming = !G.uiBlocksMove && I.down('aim') && this.weapon !== 'fists' && !this.carry;
     this.updateAim(dt, mv);
@@ -1052,6 +1061,7 @@ class Player extends Ent {
   drawBody(ctx) {
     const A = this.mountAnim;
     if (this.rise) { const p = Juice.risePose(this); Spr.human(ctx, this.x, this.y, p.ang, this.lookNow(), Juice.riseSt(p)); return; }
+    if (this.sitAt) { Spr.human(ctx, this.x, this.y, this.ang, this.lookNow(), { sit: 1, chair: false }); return; }   // ateşin başında yerde
     if (A) {
       // sıçrarken yerden yükselir; eyere yaklaşınca binici duruşuna geçer
       const k = Math.min(1, A.t / A.dur), hop = Math.sin(k * Math.PI) * (A.on ? 6 : 5), seated = A.on ? k > 0.7 : k < 0.3;
@@ -1514,6 +1524,7 @@ class NPC extends Ent {
     const P = G.player;
     const pd = dist(this.x, this.y, P.x, P.y);
     if (this.feud && G.feudNpc(this, dt, pd)) return;   // soygun, kurban, savunma (js/npcfeud.js)
+    if (this.evAI && G.eventAI(this, dt, pd)) return;   // yol olaylarının kişileri: kaçıranların atlıları (js/roadevents.js)
     // aranırken kanun adamı seni ancak görür ya da duyarsa düşman olur: ışık, bakış yönü, duruş ve örtü (js/npcsense.js)
     if (this.isLaw && !this.hostile) { if (G.law.level > 0 && G.suspect()) G.senseTick(this, dt); else if (this.awState || this.lkp) G.senseReset(this); }
     if (this.isLaw && this.hostile && (G.law.level === 0 || !G.suspect()) && !this.personal) { if (G.law.level > 0 && pd < 300) this.say(pick([Tr('Nereye kayboldu bu maskeli?'), Tr('Onu gördün mü? Maskeli biri!'), Tr('İzini kaybettik!')]), 2); this.hostile = false; this.state = 'idle'; G.senseReset(this); }
@@ -2002,6 +2013,28 @@ class Prop extends Ent {
       Spr.fire(ctx, x, y, G.t);
     } else if (this.type === 'wagon') {
       Spr.object(ctx, ctx, O.WAGON, x, y, 0.3, G.world);
+    } else if (this.type === 'wreck') {
+      // devrilmiş yük arabası (js/roadevents.js): gövde yan yatmış, yukarıda kalan iki tekerleğin yüzü gökyüzüne bakar,
+      // çeki oku yerde; koşumlu iki at önünde bekler (3B'de at modelleri yakalanır, gövde 3B model)
+      const c = Math.cos(this.ang), s = Math.sin(this.ang), hd = WAGON_OFF + WAGON_HITCH, hx = x + c * hd, hy = y + s * hd;
+      for (const k of [-1, 1]) Spr.horse(ctx, hx - s * k * WAGON_TEAM, hy + c * k * WAGON_TEAM, this.ang, { col: this.hc ? this.hc[k < 0 ? 0 : 1] : '#6a4a2e', mane: '#1a1410' }, { phase: k, mv: 0 });
+      ctx.save(); ctx.translate(x, y); ctx.rotate(this.ang); ctx.scale(WAGON_K, WAGON_K);
+      Spr.shadow(ctx, 0.5, 2.2, 12.5, 5, 0.3);
+      const b = this.col, sd = this.side || 1;
+      ctx.fillStyle = '#4a3020'; ctx.fillRect(10.5, -0.5 + sd * 1.2, 7, 1);                      // çeki oku yerde
+      ctx.fillStyle = shadeHex(b, -0.3); ctx.fillRect(-11, -4.5, 22, 9);                          // yukarı bakan yan tahta
+      ctx.fillStyle = shadeHex(b, -0.05); ctx.fillRect(-11, -4.5, 22, 1.6); ctx.fillRect(-11, 2.9, 22, 1.6);
+      ctx.fillStyle = shadeHex(b, -0.45); for (let k = -11; k < 11; k += 3.6) ctx.fillRect(k, -2.9, 0.5, 5.8);
+      ctx.fillStyle = 'rgba(20,12,6,0.55)'; ctx.fillRect(-11, sd > 0 ? 3.8 : -4.5, 22, 0.8);      // kasanın döküldüğü ağız
+      for (const [wx, r] of [[-6.5, 4.4], [6.5, 3.6]]) {                                          // tekerlekler (yüzleri yukarı)
+        ctx.fillStyle = '#2e2014'; ctx.beginPath(); ctx.arc(wx, 0, r, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#6a4a2c'; ctx.beginPath(); ctx.arc(wx, 0, r - 0.9, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#3a2818'; ctx.lineWidth = 0.45; ctx.beginPath();
+        for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + 0.3; ctx.moveTo(wx, 0); ctx.lineTo(wx + Math.cos(a) * (r - 0.9), Math.sin(a) * (r - 0.9)); }
+        ctx.stroke();
+        ctx.fillStyle = '#2a1a10'; ctx.beginPath(); ctx.arc(wx, 0, 0.9, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
     } else if (this.type === 'rack') {
       ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x - 8, y - 10, 1.5, 12); ctx.fillRect(x + 7, y - 10, 1.5, 12); ctx.fillRect(x - 8, y - 10, 16.5, 1.5);
       ctx.fillStyle = '#a0703e'; ctx.fillRect(x - 6, y - 8, 5, 7); ctx.fillStyle = '#7a5236'; ctx.fillRect(x + 1, y - 8, 5, 8);

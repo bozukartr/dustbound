@@ -378,7 +378,8 @@ class Wagon extends Ent {
   /* Oyuncunun ateşi: sürücü isabet alabilir, almazsa atları kamçılayıp kaçar */
   hurt(dmg, by) {
     if (by !== 'player' || this.rider === G.player || !this.driver || this.hauler || this.coach) return;
-    if (chance(0.45)) { const n = this.throwDriver(); n.hurt(dmg, 'player', 'gun'); return; }
+    if (this.kidnap) G.kidAlarm(this.kidnap);   // kaçıranların arabası (js/roadevents.js)
+    if (chance(this.kidnap ? 0.6 : 0.45)) { const n = this.throwDriver(); n.hurt(dmg, 'player', 'gun'); return; }
     if (!(this.panicT > 0)) Bubbles.add(this, pick([Tr('Haydut var!'), Tr('Deh! Deh!'), Tr('Vurmayın!')]), 2);
     this.panicT = 14;
   }
@@ -392,8 +393,10 @@ class Wagon extends Ent {
     this.driver = null; this.route = null; this.parkT = 0;
     // o yan kapalıysa (çit, duvar, su) çaprazlara, en son öbür yana düşer
     const [x, y] = G.fallSpot(st.x, st.y, side, this.motor ? CAR_DIM.w * 0.5 + 9 : WAGON_HW + 5);
-    const n = new NPC(x, y, 'traveler', { look: d.look, name: d.name, money: this.stage ? rnd(1, 4) : rnd(0.3, 2) });
+    const n = d.bandit ? new NPC(x, y, 'bandit', { hostile: true, look: d.look, name: d.name, money: rnd(2, 6), weapon: 'cattleman' })
+      : new NPC(x, y, 'traveler', { look: d.look, name: d.name, money: this.stage ? rnd(1, 4) : rnd(0.3, 2) });
     n.ang = this.ang;
+    if (d.bandit) { n.event = this.kidnap || null; n.aggro = true; }
     G.addEnt(n);
     Juice.fall(n, { x0: st.x, y0: st.y, x1: x, y1: y, dur: 0.5, peak: 7, then: (e) => { if (!e.dead && !e.bound) Juice.rise(e, 0.75); } });
     return n;
@@ -481,6 +484,7 @@ class Wagon extends Ent {
     for (let i = 0; i < E.length; i++) {
       const o = E[i];
       if (o === this || o.remove || o.hide || (o === this.ignoreO && this.ignoreT > 0) || Math.abs(o.x - this.x) > R || Math.abs(o.y - this.y) > R) continue;
+      if (o.evAI && o.evAI.w === this) continue;   // kendi atlıları (kaçıranların arabası, js/roadevents.js) yolu kesmez
       if (o.kind === 'wagon') { const C = o.circles(); for (let k = 0; k < 3; k++) this.aheadChk(A, C[k][0], C[k][1], C[k][2], o, 46); }
       else if (o.kind === 'horse' && !o.dead) this.aheadChk(A, o.x, o.y, 5, o, 26);
       else if (o.kind === 'npc' && !o.dead) this.aheadChk(A, o.x, o.y, 3, o, 26);
@@ -550,7 +554,7 @@ class Wagon extends Ent {
       }
     } else if (this.city) { G.cityNext(this); return; }
     else { pt = this.path[this.pi + this.dir]; prev = this.path[this.pi]; }
-    if (!pt) { if (!this.enterTown()) this.remove = true; return; }
+    if (!pt) { if (this.kidnap) { this.dir = -this.dir; return; } if (!this.enterTown()) this.remove = true; return; }
     // sağdan gidiş: hedef nokta yolun sağ şeridine kaydırılır; karşıdan gelene yol verirken daha da sağa,
     // duran bir arabayı sollarken sola geçer
     const sa = prev ? Math.atan2(pt[1] - prev[1], pt[0] - prev[0]) : Math.atan2(pt[1] - this.y, pt[0] - this.x);
@@ -662,7 +666,7 @@ class Wagon extends Ent {
       ctx.fillStyle = shadeHex(this.body, 0.2); ctx.fillRect(-10, -5.5, 19, 2);
       ctx.fillStyle = '#c8a040'; ctx.fillRect(-9, -5.5, 1, 11); ctx.fillRect(7, -5.5, 1, 11);
       if (this.cargo) { ctx.fillStyle = '#5a3a20'; ctx.fillRect(-7, -3, 9, 6); ctx.fillStyle = '#8a6a44'; ctx.fillRect(-6, -2, 3, 4); ctx.fillStyle = '#6a2a1a'; ctx.fillRect(-2, -2.4, 3, 4.8); }   // tavandaki bagaj
-    } else if (this.mine || this.hauler) {
+    } else if (this.mine || this.hauler || this.open) {
       ctx.fillStyle = this.body; ctx.fillRect(-10, -5, 18, 10);
       ctx.fillStyle = shadeHex(this.body, -0.25); ctx.fillRect(-9, -4, 16, 8);
       ctx.fillStyle = shadeHex(this.body, 0.2); ctx.fillRect(-10, -5, 18, 1.2); ctx.fillRect(-10, 3.8, 18, 1.2);
@@ -1052,6 +1056,9 @@ const TownLifeSystems = {
   wagonActions(w, add) {
     const P = this.player, acts = [];
     if (w.rider) return;
+    // yol olayları (js/roadevents.js): kaçıranların arabası (kasada bağlı yolcu), doğrultulan yük arabası
+    const ra = w.kidnap ? this.kidWagonActs(w) : w.wreck ? this.wrWagonActs(w) : null;
+    if (ra) { if (ra.length) add(w.kidnap ? w.bx : w.x, w.kidnap ? w.by : w.y, w.kidnap ? Tr('Kaçırılan Yolcu') : w.name, ra, w.kidnap ? 6 : 3); return; }   // kasadaki yolcu önce gelir (yakındaki ceset ve atlardan)
     if (w.coach) { if (!w.passenger) add(w.x, w.y, w.name, this.coachActions(w), 3); return; }
     if (w.mine) { const nb = dist2(P.x, P.y, w.bx, w.by) < dist2(P.x, P.y, w.x, w.y); add(nb ? w.bx : w.x, nb ? w.by : w.y, w.name, this.myWagonActions(w), 3); return; }   // arkasından da (gövdeye yakınsan gövdede)
     if (w.hauler) { this.haulerActions(w, add); return; }

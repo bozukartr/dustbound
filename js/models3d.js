@@ -713,7 +713,7 @@
     m.set({ wind: 0, flags: 0 });
   };
   // araba gövdesi: yük arabası açık kasa; posta arabası kapalı kabin (col: gövde rengi)
-  P3.wagon = (m, x, y, z, ang, col, stage) => {
+  P3.wagon = (m, x, y, z, ang, col, stage, noPole) => {
     m.set({ mat: MAT.PLANKH, wind: 0, flags: 0, bone: 0 });
     m.push(M4.mul(M4.translate(x, y, z), M4.rotY(-ang)));
     const w = C(col || '#7a5836'), d = shade(w, -0.28);
@@ -732,8 +732,18 @@
       m.cyl(0, -0.5, 0, r, 1, C('#3a2a1a'), { seg: 12, bottom: true, topCol: C('#5a4028') });
       m.pop();
     }
-    m.tube([12, 6, 0], [24, 5, 0], 0.5, 0.5, d, { seg: 4 });
+    if (!noPole) m.tube([12, 6, 0], [24, 5, 0], 0.5, 0.5, d, { seg: 4 });
     m.pop();
+  };
+  // devrilmiş yük arabası (js/roadevents.js): gövde uzun ekseni çevresinde yan yatmış, açık kasası döküldüğü yana (side)
+  // bakar; bir çift tekerlek yerde, öbürü havada; çeki oku yere düşmüş
+  P3.wagonWreck = (m, col, side) => {
+    const sd = side < 0 ? -1 : 1;
+    m.push(M4.mul(M4.translate(0, 6.9, -6 * sd), M4.rotX(sd * Math.PI / 2)));
+    P3.wagon(m, 0, 0, 0, 0, col, false, true);
+    m.pop();
+    m.set({ mat: MAT.PLANKH, wind: 0, flags: 0, bone: 0 });
+    m.tube([12, 0.7, sd * 0.6], [23.5, 0.5, sd * 2.4], 0.5, 0.5, shade(C(col || '#7a5836'), -0.28), { seg: 4 });
   };
 
   /* ---------------- otlar, maden, petrol, park süsleri, yaban yerleri (2D çizimlerinin ölçüleriyle) ---------------- */

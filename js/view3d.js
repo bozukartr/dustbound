@@ -198,8 +198,10 @@
           for (let i = S.cap.length - 1; i >= 0 && i >= S.capMark; i--) if (S.cap[i].k === 'load' && S.cap[i].by === e) S.cap.splice(i, 1);
           S.cap.push({ k: 'wagon', M: null, x: e.bx, y: e.by, ang: e.bang, col: e.body, stage: e.stage, cab: e.cab });
           if (e.crates) e.crates.forEach((g, k) => S.cap.push({ k: 'load', M: null, it: { kind: 'crate', g }, by: e, slot: k }));
-          if (e.load && e.mine) e.load.forEach((it, j) => S.cap.push({ k: 'load', M: null, it, by: e, slot: (e.crates ? e.crates.length : 0) + j }));
+          if (e.load && (e.mine || e.open)) e.load.forEach((it, j) => S.cap.push({ k: 'load', M: null, it, by: e, slot: (e.crates ? e.crates.length : 0) + j }));
         }
+        // devrilmiş yük arabası (js/roadevents.js): gövde 3B model, koşumlu atları yakalandı
+        if (e.kind === 'prop' && e.type === 'wreck') { rec.log.length = mark; S.cap.push({ k: 'wreck', M: null, x: e.x, y: e.y, ang: e.ang, col: e.col, side: e.side || 1 }); }
         // yerdeki mal sandığı ve post: 3B model
         if (e.kind === 'crate' || e.kind === 'pelt') { rec.log.length = mark; S.cap.push({ k: 'load', M: null, it: e, by: null }); }
         // oyuncunun kampı: taş halka, odunlar, alev, çadır ve oturak kütüğü 3B model (ışığı lightsOf'ta)
@@ -504,6 +506,10 @@
         const mesh = meshFor('campsite', () => { const m = new Mesh(3000); P3.campsite(m); return m; });
         const B = bones(); B.set(M4.translate(X, 0, Z), 0); next();
         out.push({ mesh, bones: B });
+      } else if (c.k === 'wreck') {
+        const mesh = meshFor('wreck|' + c.col + '|' + c.side, () => { const m = new Mesh(4000); P3.wagonWreck(m, c.col, c.side); return m; });
+        const B = bones(); B.set(M4.mul(M4.translate(X, 0, Z), M4.mul(M4.rotY(-ang), M4.scale(WAGON_K, WAGON_K, WAGON_K))), 0); next();
+        out.push({ mesh, bones: B });
       } else if (c.k === 'wagon') {
         const key = 'wagon|' + c.col + '|' + (c.stage ? 1 : 0) + (c.cab ? 1 : 0);
         const mesh = meshFor(key, () => { const m = new Mesh(4000); P3.wagon(m, 0, 0, 0, 0, c.col, c.stage); return m; });
@@ -615,6 +621,7 @@
     }
     // oyuncunun kampının ve göçebe kamplarının ateşi (Melez çizimdeki gibi; kampın ateşi kurulduğu anda yanar)
     if (g.camp) add(g.camp.x, g.camp.y, 8, 96 * 1.2 * Juice.flicker(3.1, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
+    if (g.evFires) for (const [fx, fy] of g.evFires()) add(fx, fy, 8, 96 * 1.2 * Juice.flicker(fx * 0.37 + fy, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);   // yol kenarındaki yabancının ateşi
     if (g.nomads) for (const c of g.nomads) if (c.spawned) add(c.x, c.y, 8, 100 * 1.2, [1.0, 0.6, 0.28], 0.4 + nk);
     // ışıklar döşemenin yüksekliğinde (iki katlı yapının merdiveni ve üst katı)
     for (const f of Juice.flashes || []) add(f.x, f.y, 14 + fz(f.x, f.y), 80, [1.0, 0.9, 0.6], Math.min(1.6, f.t * 14));

@@ -293,6 +293,7 @@ const CarrySystems = {
     const shop = this.shopHere('shop');
     if (shop && e.kind !== 'npc') { const v = this.loadValue(e, shop.def.shop); if (v > 0) acts.push({ n: Tr`Sat (${fmtMoney(v)})`, fn: () => this.sellCarried(shop.def.shop, { e, h: null }) }); }
     if (e.kind === 'crate') this.bizCarryActions(e, acts);
+    if (e.kind === 'crate' && e.wreck) this.wrCarryActs(e, acts);   // devrilmiş arabanın sandığı (js/roadevents.js)
     // kendi yük arabanın herhangi bir yanında (arkası, yanları, atlar): her yük kasaya konur
     const w = this.myWagonReach(P.x, P.y);
     if (w) acts.push({ n: Tr`Arabaya Yükle (${this.wagonUsed(w)}/${WAGON_CAP})`, fn: () => this.stowOnWagon(w) });
@@ -311,7 +312,13 @@ const CarrySystems = {
   carryableActions(e, add, d) {
     const P = this.player;
     const take = { n: Tr('Omzuna Al'), fn: () => this.pickUp(e) };
-    if (e.kind === 'pelt' || e.kind === 'crate') { add(e.x, e.y, e.kind === 'crate' ? GOODS[e.g].n : e.name, [take]); return true; }
+    if (e.kind === 'pelt' || e.kind === 'crate') {
+      const acts = [take];
+      // devrilmiş arabadan saçılan sandık: açılıp yağmalanabilir (js/roadevents.js)
+      if (e.wreck && !e.wreck.gone) acts.push({ n: Tr('Sandığı Aç'), hold: 1.2, kneel: 'work', fn: () => this.wrLoot(e) });
+      add(e.x, e.y, e.kind === 'crate' ? GOODS[e.g].n : e.name, acts);
+      return true;
+    }
     if (e.kind === 'animal' && !e.dead && e.state === 'lassoed') {
       const acts = [];
       if (this.canTieAnimal(e)) acts.push({ n: Tr('Bağla'), hold: 1, kneel: 'work', fn: () => this.hogtieAnimal(e) });

@@ -1724,7 +1724,8 @@ const GameSystems = {
     }
     // rastgele olaylar
     this.eventT -= 1;
-    if (this.eventT <= 0 && !inTown && !this.player.passenger) { this.eventT = rndi(80, 170); this.spawnEvent(); }   // yolcuyken (tren, fayton) olay çıkmaz
+    if (this.eventT <= 0 && !inTown && !this.player.passenger) { this.eventT = rndi(60, 120); this.spawnEvent(); }   // yolcuyken (tren, fayton) olay çıkmaz
+    this.roadEvTick();   // yol olayları: kaçırma, kamp ateşi, devrilmiş araba (js/roadevents.js)
     // tümünü temizle
     this.ents = this.ents.filter(e => !e.remove);
     if (this.horse && this.horse.remove) this.horse = null;
@@ -1992,10 +1993,19 @@ const GameSystems = {
     const pos = this.findSpawnPos(cx, cy, 0, 120);
     if (!pos) return;
     const [x, y] = pos;
-    const types = ['injured', 'snakebite', 'robbery', 'robbery', 'ambush', 'wagon', 'peddler', 'lostitem', 'duel', 'hunt', 'lawchase'];
-    if (this.isNight) types.push('wolves', 'wolves', 'hunt');
-    const type = pick(types);
+    const types = ['injured', 'snakebite', 'robbery', 'robbery', 'ambush', 'wagon', 'peddler', 'lostitem', 'duel', 'hunt', 'lawchase', 'kidnap', 'kidnap'];
+    if (this.isNight) types.push('wolves', 'wolves', 'hunt', 'campfire', 'campfire', 'campfire');
+    if (this.wreckNear()) types.push('wreck', 'wreck', 'wreck');   // kasabanın çevresinde
+    let type = this.forceEvent || pick(types);
+    const forced = !!this.forceEvent;
+    this.forceEvent = null;
     const ev = { type, x, y, done: false };
+    // yol olayları kendi yerlerini seçer (js/roadevents.js); yer bulunamazsa başka bir olay çıkar
+    if (type === 'kidnap' || type === 'campfire' || type === 'wreck') {
+      if ((type === 'kidnap' ? this.evKidnap(ev) : type === 'campfire' ? this.evCampfire(ev) : this.evWreck(ev))) { this.events.push(ev); return; }
+      if (forced) return;
+      type = ev.type = pick(types.filter(t => t !== 'kidnap' && t !== 'campfire' && t !== 'wreck'));
+    }
     if (type === 'injured' || type === 'snakebite') {
       const n = new NPC(x, y, 'stranger', { state: 'hurt', event: ev });
       n.eventType = type; this.addEnt(n);
@@ -2174,7 +2184,8 @@ const GameSystems = {
     for (const e of this.ents) {
       if (e.hide || this.floorHid(e)) continue;
       if (e.remove || e.fall) continue;   // eyerden düşen kişiyle o yarım saniyede etkileşim yok
-      const d = e.kind === 'wagon' ? Math.min(dist(P.x, P.y, e.x, e.y), dist(P.x, P.y, e.bx, e.by)) : dist(P.x, P.y, e.x, e.y);   // arabanın gövdesi atların arkasında
+      const d = e.kind === 'wagon' ? Math.min(dist(P.x, P.y, e.x, e.y), dist(P.x, P.y, e.bx, e.by))   // arabanın gövdesi atların arkasında
+        : e.type === 'wreck' ? this.wrReach(e) : dist(P.x, P.y, e.x, e.y);   // yan yatmış araba: gövdenin boyunca
       if (d > (R || (e.held ? 50 : e.mounted ? 40 : 30))) continue;   // atlının atı uzun: yanındaki yayaya biraz daha uzaktan yetişir
       ck = e;
       if (e.kind === 'horse') {
@@ -2201,9 +2212,13 @@ const GameSystems = {
         if (!e.dead && e.def.tame && d < 30) add(e.x, e.y, e.def.n, [{ n: Tr('Sakinleştir ve Evcilleştir'), hold: 2.5, fn: () => this.tameHorse(e), check: () => P.crouch || e.state !== 'flee' }]);
         continue;
       }
+      // kamp ateşindeki yabancının kampı (js/roadevents.js)
+      if (e.kind === 'camp' && e.stranger) { const acts = this.cfActs(e.stranger); if (acts.length) add(e.x, e.y, Tr('Yolcunun Kampı'), acts, 3); continue; }
       if (e.kind === 'camp') { add(e.x, e.y, Tr('Kamp'), [{ n: Tr('Kamp Menüsü'), fn: () => UI.openCamp() }, { n: Tr('Kampı Topla'), hold: 1.2, kneel: 'work', fn: () => this.packCamp() }], 4); continue; }
       // efsanenin izi: incelenince arama çemberi daralır (js/legends.js)
       if (e.kind === 'prop' && e.lgClue) { add(e.x, e.y, e.label, [{ n: Tr('İzi İncele'), hold: 0.8, kneel: 'look', fn: () => this.legendClue(e) }], 1); continue; }
+      // devrilmiş yük arabası (js/roadevents.js)
+      if (e.kind === 'prop' && e.type === 'wreck' && e.event) { const acts = this.wrPropActs(e.event), q = this.wrPoint(e); if (acts.length) add(q[0], q[1], Tr('Devrilmiş Araba'), acts, 1); continue; }
       // hikâyenin yerleştirdiği nesneler (kaya, sandık vb.)
       if (e.kind === 'prop' && e.storyAct) { const acts = this.storyPropActions(e); if (acts.length) add(e.x, e.y, e.label || e.type, acts, e.big ? 1 : 4); continue; }
       if (e.kind === 'wagon') { this.wagonActions(e, add); continue; }
@@ -2383,6 +2398,10 @@ const GameSystems = {
     // az önce sana laf attı: karşılık verebilirsin
     if (e.teased && this.t - e.teased.rt < 8 && !e.hostile && !e.dead) acts.push({ n: Tr('Karşılık Ver'), mt: 1, fn: () => this.retort(e) });
     const ev = e.event;
+    // yol olaylarının kişileri (js/roadevents.js)
+    if (e.eventType === 'campfire') return this.cfActs(ev);
+    if (e.eventType === 'wreck') return this.wrNpcActs(e);
+    if (e.eventType === 'freed') return [{ n: Tr('Konuş'), mt: 1, fn: () => e.say(pick([Tr('Seni hiç unutmayacağım.'), Tr('Kasabaya varınca herkese anlatacağım.'), Tr('Bir daha o yoldan tek başıma geçmem.')]), 2.6) }];
     if (e.eventType === 'injured' || e.eventType === 'snakebite') {
       if (!ev.done) {
         acts.push({ n: Tr('Yardım Et'), fn: () => this.helpStranger(e) });
