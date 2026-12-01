@@ -1861,6 +1861,7 @@ const HY = (() => {
     }
     for (const [x, y] of fires) add(x, y, 8, 86 * Juice.flicker(x * 0.37 + y, G.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
     if (G.camp) add(G.camp.x, G.camp.y, 8, 96 * Juice.flicker(3.1, G.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
+    if (G.evFires) for (const [fx, fy] of G.evFires()) add(fx, fy, 8, 96 * Juice.flicker(fx * 0.37 + fy, G.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);   // yol kenarındaki yabancının ateşi
     for (const f of Juice.flashes) add(f.x, f.y, 14, 80, [1.0, 0.9, 0.6], Math.min(1.6, f.t * 14));
     if (G.nomads) for (const c of G.nomads) if (c.spawned) add(c.x, c.y, 8, 100, [1.0, 0.6, 0.28], 0.4 + nk);
     if (P.lantern && P.has('lantern')) add(P.x + Math.cos(P.ang) * 6, P.y + Math.sin(P.ang) * 6, 16, 110, [1.0, 0.82, 0.52], 1.2 * Math.max(0.3, nk));
