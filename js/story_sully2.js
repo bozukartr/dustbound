@@ -26,6 +26,7 @@ STORY_SULLY.push(
   /* 11 — Bankadan Gelen Mektup: Sully'nin senedi bir arazi şirketine satılmış. Bankaya, şerife; Jack tütün karşılığı konuşur */
   {
     t: () => Tr('Bankadan Gelen Mektup'),
+    sum: () => Tr('Sully\'nin senedi Ovalar Arazi Şirketi\'ne satılmıştı. Bankacı Pell on iki çiftliğin senedini sattığını itiraf etti; Jack tapuyu Ezra Thorne için çaldığını söyledi.'),
     sub: () => Tr('İkinci Kısım · Ovanın Fiyatı'),
     startAt(S) { const R = S.ranch; return { x: R.x, y: R.y, r: 110, from: 8, to: 19, ok: (S2_) => this.day > (S2_.flags.p1Day || 0), wait: () => Tr('Sully seni yarın sabah bekliyor.'), n: () => Tr('Sully\'nin çiftliği') }; },
     awaitOn(S) { this.s2Setup(S); const R = S.ranch; this.sullyGo(R.x + 6, R.y - 4); },
@@ -106,6 +107,7 @@ STORY_SULLY.push(
      çadırdan güzergâh haritasını çal, peşine düşen atlılardan kurtul, haritayı Sully'ye götür */
   {
     t: () => Tr('Kuzey Sırtındaki Ölçümcüler'),
+    sum: () => Tr('Ustabaşı Danner\'ı izleyip Thorne\'la konuşmasını dinledin: şube hattı ovadan geçecekti. Güzergâh haritasını çalıp kaçtın.'),
     startAt(S) { const R = S.ranch; return { x: R.x, y: R.y, r: 110, from: 5, to: 12, n: () => Tr('Sully\'nin çiftliği') }; },
     awaitOn(S) { this.s2Setup(S); const R = S.ranch; this.sullyGo(R.x + 6, R.y - 4); },
     cp: true,
@@ -203,6 +205,7 @@ STORY_SULLY.push(
      tutuşturup kaçar: kovala, kementle düşür, üstünü ara (Thorne'un notu) */
   {
     t: () => Tr('Ateş Gecesi'),
+    sum: () => Tr('Çiftliğe gelen atlıları püskürttün, ahırı tutuşturan kundakçıyı yakaladın; cebinden Thorne\'un notu çıktı.'),
     startAt(S) { const R = S.ranch; return { x: R.x, y: R.y, r: 110, from: 19, to: 23, n: () => Tr('Sully\'nin çiftliği (akşam)') }; },
     awaitOn(S) { const R = S.ranch; this.sullyGo(R.x + 6, R.y - 4); },
     cp: true,
@@ -274,6 +277,7 @@ STORY_SULLY.push(
      adamları hapishaneyi basar, Jack'i kaçırır: baskını durdur */
   {
     t: () => Tr('Mezat Günü'),
+    sum: () => Tr('Sully\'nin çiftliğinin mezatını durdurdun; ardından Thorne\'un adamları hapishaneyi basıp Jack\'i kaçırdı.'),
     startAt(S) { const q = this.s2Square(); return q ? { x: q.x, y: q.y, r: 110, from: 10, to: 16, ok: (S2_) => this.day > (S2_.flags.p13Day || 0), wait: () => Tr('Mezat yarın.'), n: () => Tr('Harlow, şerif ofisinin önü (mezat)') } : null; },
     awaitOn(S) { const q = this.s2Square(); if (q) this.sullyGo(q.x - 24, q.y + 10); },
     cp: true,
@@ -341,6 +345,7 @@ STORY_SULLY.push(
      yakala, şerife teslim et */
   {
     t: () => Tr('Hesaplaşma'),
+    sum: () => Tr('Ölçümcülerin kampını basıp Jack\'i kurtardın; kaçan Thorne\'u kementle yakalayıp şerife teslim ettin.'),
     cp: true,
     goals: [{ t: () => Tr('Jack\'e hiç zarar gelmesin'), ok: (S) => !S.flags.jackHurt }, { t: () => Tr('Thorne\'u yaralamadan yakala'), ok: (S) => !S.flags.thorneHurt }],
     scene(S) { this.s2Setup(S); this.s2Camp(S, 'fort'); },
@@ -420,6 +425,7 @@ STORY_SULLY.push(
      sür, kapıdaki banka zincirini kır, ailenin gelişini bekle */
   {
     t: () => Tr('Eve Dönüş'),
+    sum: () => Tr('Mahkeme hileli senetleri iptal etti; kapıdaki banka zincirini kırdın ve ailen toprağına döndü.'),
     startAt(S) { const R = S.ranch; return { x: R.x, y: R.y, r: 110, from: 9, to: 18, ok: (S2_) => this.day > (S2_.flags.p15Day || 0) + 1, wait: () => Tr('Yargıcın kararı henüz çıkmadı.'), n: () => Tr('Sully\'nin çiftliği') }; },
     awaitOn(S) { const R = S.ranch; this.sullyGo(R.x + 6, R.y - 4); },
     // Pell yargıcın kararını ve senedi çiftliğe getirir

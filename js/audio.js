@@ -228,6 +228,16 @@ const Audio_ = {
     else if (kind === 'cash') { this.tone(1568, 0.1, 'triangle', 0.035, this.uiBus); this.tone(2093, 0.22, 'sine', 0.03, this.uiBus, 0.07); }
     else if (kind === 'pick') this.tone(1200, 0.06, 'sine', 0.08, null, 0, 1600);
   },
+  /* tok, sade bir "tak" (tahta vuruşu gibi): bölüm bitiş kartı (js/scenario.js) */
+  tok() {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime, B = this.uiBus || this.sfx;
+    this.tone(196, 0.16, 'triangle', 0.11, this.uiBus, 0, 110);
+    this.tone(392, 0.07, 'sine', 0.03, this.uiBus, 0.004, 300);
+    const n = this.noiseSrc(), f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1900; f.Q.value = 1.6;
+    const g = c.createGain(); this.env(g, t, 0.002, 0.05, 0.03);
+    n.connect(f); f.connect(g); g.connect(B); n.start(t, Math.random()); n.stop(t + 0.06);
+  },
   chime() {
     if (!this.ctx) return;
     if (this.play('chime')) return;

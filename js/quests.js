@@ -795,10 +795,11 @@ const Story = {
     const S = this.story;
     if (!S) return `<p class="jr-note">${Tr`Bu hayatta hikâyeli başlangıç kapalı. Yeni bir hayata başlarken "Hikâyeli Başlangıç"ı açabilirsin.`}</p>`;
     const D = this.storyDef();
-    let h = `<div class="qj"><div class="qj-h">${D.title()}</div><p class="jr-note">${D.intro()}</p><ol class="qj-l">`;
+    let h = `${this.scnProgressHtml(false)}<div class="qj"><div class="qj-h">${D.title()}</div><p class="jr-note">${D.intro()}</p><ol class="qj-l">`;
     D.chapters.forEach((c, i) => {
       const cls = S.done || i < S.ch ? 'ok' : i === S.ch && S.on ? 'on' : '';
       h += `<li class="${cls}"><b>${Tr`Bölüm ${i + 1}`}</b> ${i <= S.ch || S.done ? c.t() : '???'}`;
+      if (cls === 'ok' && c.sum) h += `<div class="qj-sum">${c.sum()}</div>`;
       if (i === S.ch && S.on && !S.done) h += `<ul>${c.steps.map((st, k) => { if (k < S.st) return `<li class="ok">${st.t.call(this, S)}</li>`; if (k !== S.st) return ''; const how = this.questHow(st, S); return `<li class="on">${st.t.call(this, S)}${how ? `<div class="qj-how"><b>${Tr`Nasıl:`}</b> ${how}</div>` : ''}</li>`; }).join('')}</ul>`;
       h += '</li>';
     });
@@ -923,6 +924,7 @@ const STORY_SULLY = [
   /* 1 — Tanıdık Yüzler: Sully'den iş iste, selamlaş, mağazaya gir */
   {
     t: () => Tr('Tanıdık Yüzler'),
+    sum: () => Tr('Harlow\'a döndün; babanın eski komşusu Dunham Sully sana çiftliğinde iş verdi, kasabalılar seni yeniden selamladı.'),
     start() { setTimeout(() => UI.help(Tr`Harlow ovalarında büyüdün. İki kurak yaz üst üste gelince borç birikti; banka ailenin toprağına el koydu, ailen de doğudaki akrabaların yanına gitti.<br>Sen kaldın. Babanın eski komşusu <b>Dunham Sully</b> kasabada; belki ona bir el lazımdır.`, 12), 600); },
     resume(S) { if (S.st >= 1) { const b = this.sBld('general'), p = this.sDoor(b); if (p) this.sullyGo(p.x, p.y); } },
     steps: [
@@ -947,6 +949,7 @@ const STORY_SULLY = [
   /* 2 — Karnını Doyur: alışveriş, yemek, matara */
   {
     t: () => Tr('Karnını Doyur'),
+    sum: () => Tr('Sully\'nin verdiği bir dolarla karnını doyurdun, matarayı doldurdun ve onun çiftliğine gitmeye hazırlandın.'),
     talk() {
       const P = this.player, out = [
         ['S', Tr('Ne zamandır bir şey yemedin?')],
@@ -975,6 +978,7 @@ const STORY_SULLY = [
   /* 3 — Sully'nin Çiftliği: ıslık, ata bin, sür */
   {
     t: () => Tr('Sully\'nin Çiftliği'),
+    sum: () => Tr('Atınla Sully\'nin peşinden çiftliğe sürdün; yolda Sully otuz bir yıl önce Martha\'yla bu ovaya gelişini anlattı.'),
     talk() {
       const S = this.story;
       return S.lent ? [['S', Tr('Atın yok, değil mi? Kömür\'ü al. Yaşlıdır ama yolu bilir. Benden az şikâyet eder.')]] : [['S', Tr('Atın nerede? Islık çal, gelsin. İyi at sahibini bekletmez.')]];
@@ -1018,6 +1022,7 @@ const STORY_SULLY = [
      sabah sürünün izini sür (toynak izi, dışkı), rüzgârı karşına alarak yaklaş, tek atışla temiz vur, deri yüz */
   {
     t: () => Tr('Kümesteki Çakallar'),
+    sum: () => Tr('Gece kümese dadanan çakalları dalga dalga püskürttün; sabah sürünün izini sürüp avlandın.'),
     goals: [{ t: () => Tr('Bütün tavukları kurtar'), ok: (S) => (S.hensSaved || 0) >= COY.HENS }, { t: () => Tr('Avı tek atışta temiz vur'), ok: (S) => !!S.cleanShot }],
     cine() {
       return { sc: 'q_coyote', lines: [
@@ -1074,6 +1079,7 @@ const STORY_SULLY = [
   /* 5 — Kasabın Terazisi: sat, geri dön */
   {
     t: () => Tr('Kasabın Terazisi'),
+    sum: () => Tr('Avının postunu ve etini kasapta sattın, çiftliğe döndün.'),
     steps: [
       { t: () => Tr('Postu ya da eti kasapta sat'), ev: 'sell', ok: (d) => !!(d && (d.carried || d.all || (d.id && (STORY_MEAT.includes(d.id) || (ITEMS[d.id] && ITEMS[d.id].c === 'animal'))))), at() { return this.sDoor(this.sBld('butcher') || this.sBld('general'), 4); }, wp: true,
         skip() { return !this.storyHasGoods(); },
@@ -1084,6 +1090,7 @@ const STORY_SULLY = [
   /* 6 — Alın Teri: itiraf (gece), sabah çalış */
   {
     t: () => Tr('Alın Teri'),
+    sum: () => Tr('Sully tapusunu Kızıl Jack\'e kaptırdığını itiraf etti; ertesi gün ahırın çatısını, samanı ve çiti onardın.'),
     goals: [{ t: () => Tr('Bütün işleri bitir'), ok: (S) => (S.choresPaid || 0) >= CHORE.N }],
     pre: () => [['S', Tr('Döndün mü? Kasap seni kazıklamadı, değil mi?')], ['S', Tr('Gel, otur şöyle. Gece uzun.')]],
     cine() {
@@ -1122,6 +1129,7 @@ const STORY_SULLY = [
   /* 7 — Kanunun Kapısı: banka, şerif, pano */
   {
     t: () => Tr('Kanunun Kapısı'),
+    sum: () => Tr('Şerif ofisinde Kızıl Jack\'in başına konan ödülü öğrendin; şerifin peşine düşecek adamı yoktu.'),
     cine() {
       return { sc: 'q_town', lines: [
         ['S', Tr('Konuşmayı bana bırak. Şerif beni sever.')],
@@ -1150,6 +1158,7 @@ const STORY_SULLY = [
   /* 8 — Saloon Söylentileri: içki, söylenti, kampın yeri */
   {
     t: () => Tr('Saloon Söylentileri'),
+    sum: () => Tr('Saloonda Jack\'in adamlarından birinin dilini çözdün ve haydut kampının yerini öğrendin.'),
     goals: [{ t: () => Tr('Kampın yerini barmene para vermeden öğren'), ok: (S) => !!S.campHow && S.campHow !== 'bartender' }],
     cine() {
       return { sc: 'q_saloon', lines: [
@@ -1190,6 +1199,7 @@ const STORY_SULLY = [
   /* 9 — Ateş Başında: kamp, pişir, uyu */
   {
     t: () => Tr('Ateş Başında'),
+    sum: () => Tr('Kampa yakın bir sırtta Sully\'yle ateş başında bir gece geçirdin; Sully sana neden yardım ettiğini anlattı.'),
     steps: [
       { t: () => Tr('Kamp yerine git'), chk() { const s = this.story.site, P = this.player; return dist(P.x, P.y, s.x, s.y) < 150; }, at() { return this.story.site; }, wp: true, follow: true,
         on() { const s = this.story.site; this.sullyGo(s.x + 30, s.y - 10, true); },
@@ -1223,6 +1233,7 @@ const STORY_SULLY = [
      et (kaçan haydut kaldıysa yolda pusu), tapuyu ver. Silah sesi duyan Sully gelip siperden destek atışı yapar */
   {
     t: () => Tr('Kızıl Jack'),
+    sum: () => Tr('Şafaktan önce kampı bastın, Kızıl Jack\'i şerife teslim ettin ve tapuyu Sully\'ye geri verdin.'),
     cp: true,
     goals: [{ t: () => Tr('Jack\'i canlı yakala'), ok: (S) => !!S.alive }, { t: () => Tr('Kimseyi öldürmeden'), ok: (S, M) => !(M.kills > 0) }],
     // başarım bitiş kartının arkasında kalmasın

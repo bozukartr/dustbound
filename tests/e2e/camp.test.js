@@ -17,7 +17,14 @@ module.exports = {
       if (G.camp) G.packCamp();   // saklı kamp (kanun kaçağı geçmişi) testi karıştırmasın
       G.camp = null;
       window.CALM = () => { for (const e of G.ents) if ((e.kind === 'npc' && e.hostile) || (e.kind === 'animal' && e.state === 'attack')) e.remove = true; G.ents = G.ents.filter(e => !e.remove); G.law.level = 0; };
-      window.A = TH.openSpot(P.x, P.y, 60);
+      // kamp yeri: kamp kurulabilir (kasabadan, demiryolundan uzak, açık) ve ele geçirilince ateşin, iki çadırın ve sandığın
+      // konacağı karolar boş (nesne, yol, su, bina yok; js/systems.js addDynCamp). Başlangıç hep Harlow (Tam Sürüm kilidi):
+      // ilk açık yer tarla ya da çit kenarı olabilir
+      const W0 = G.world, cell = (cx, cy, obj) => { if (!W0.inb(cx, cy)) return false; const i = cy * WW + cx, tt = W0.tile[i], ti = TINFO[tt]; return !(W0.flags[i] & 8) && !ti.solid && !ti.water && tt !== T.BRIDGE && (!obj || (!W0.obj[i] && tt !== T.ROAD)); };
+      const campOk = (x, y) => { const cy0 = y + 14, tx = Math.floor(x / TS), ty = Math.floor(cy0 / TS); return !W0.townAt(x, y, 30) && !W0.railNear(x, cy0, CAMP_OWN.rail) && !W0.blocked(x, cy0, 6) && cell(tx, ty, false) && [[3, -2], [-3, -2], [2, 3]].every(([dx, dy]) => cell(tx + dx, ty + dy, true)); };
+      let A0 = null;
+      for (let r = 60; r < 1400 && !A0; r += 50) for (let k = 0; k < 18 && !A0; k++) { const s = TH.openSpot(P.x + Math.cos(k / 18 * TAU) * r, P.y + Math.sin(k / 18 * TAU) * r, 20); if (s && campOk(s[0], s[1])) A0 = s; }
+      window.A = A0 || TH.openSpot(P.x, P.y, 60);
       window.B = TH.openSpot(A[0] + 900, A[1], 60);
       // haydut kampları dışında kalan (hikâyenin kampı değil) bir dünya kampı
       window.WCAMP = G.world.pois.find(q => q.kind === 'camp' && !q.dyn && !(G.story && G.story.camp && G.story.camp.pid === q.pid));

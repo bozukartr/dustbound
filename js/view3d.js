@@ -977,6 +977,7 @@
   }
   // ok (gövde hizasında uçar) ve atılan dinamit (havada yay çizer, gölgesi yerde)
   function projs3D(c, g) {
+    if (typeof Rope !== 'undefined') Rope.all3D(c, g, w2s, fz);   // kement: baş üstünde dönen ilmek, uçan ilmek, ip fiziği
     for (const p of g.projs) {
       if (p.type === 'arrow') {
         const h = 10 + fz(p.x, p.y), a = w2s(p.x, p.y, h), b = w2s(p.x - Math.cos(p.ang) * 7, p.y - Math.sin(p.ang) * 7, h);
@@ -1191,7 +1192,7 @@
       // kement ve kementteki kişiye uzanan ip (ok ve dinamit aşağıda, yükseklikleriyle)
       RP.st.h = 9;
       const PJ = g.projs, keep = PJ.slice();
-      try { g.projs = keep.filter(q => q.type !== 'arrow' && q.type !== 'dynamite'); g.drawProjs(RP.ctx); } finally { g.projs = PJ; }
+      try { g._rope3D = true; g.projs = keep.filter(q => q.type !== 'arrow' && q.type !== 'dynamite'); g.drawProjs(RP.ctx); } finally { g.projs = PJ; g._rope3D = false; }
       RP.st.h = 0;
     } finally { RP.end(); }
     ctx.restore();

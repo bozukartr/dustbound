@@ -24,7 +24,7 @@ module.exports = {
       await p.evaluate(() => { const S = G.story; S.jack = 'delivered'; S.deed = true; S.alive = true; S.talkQ = null; S.talkCb = null; S.ch = 9; S.st = 6; S.wait = false; G.qNext(); });
       await p.waitForFunction(() => document.getElementById('scn-end') && !document.getElementById('scn-end').classList.contains('hidden'), null, { timeout: 5000 });
       const card = await p.evaluate(() => document.getElementById('scn-end').textContent);
-      t.ok(/Bölüm Tamamlandı/.test(card) && /Kızıl Jack/.test(card) && /Süre/.test(card), 'bitiş kartı', card.slice(0, 160));
+      t.ok(/Bölüm Tamamlandı/.test(card) && /Kızıl Jack/.test(card) && /\d+:\d\d/.test(card), 'bitiş kartı (süre)', card.slice(0, 160));
       t.ok(/canlı yakala/.test(card) && /Kimseyi öldürmeden/.test(card), 'ek hedefler kartta', card);
       await waitAwait(10);
       const r = await p.evaluate(() => ({ ach: !!G.achieved.story, rep: G.player.weapons.has('repeater'), hud: document.getElementById('hud-quest').textContent, mark: G.questMark(), ranch: G.story.ranch, done: G.story.done }));
@@ -136,7 +136,8 @@ module.exports = {
       await startAt(12, 20);
       await p.evaluate(() => { const b = G.s2Barn(); TH.goto(b.x, b.y + 30); });
       await waitStep(12, 1, 20000);
-      for (let k = 0; k < 40; k++) {
+      // dalgalar gelince öldür (yük altında yavaş: adım ilerleyene dek, en çok ~60 sn)
+      for (let k = 0, t0 = Date.now(); Date.now() - t0 < 60000; k++) {
         const r = await p.evaluate(() => {
           const S = G.story, a = G.scnFind('arson'), b = G.s2Barn();
           if (a && !S.flags.fire) { a.x = b.x; a.y = b.y + 14; }
@@ -155,8 +156,9 @@ module.exports = {
         t.ok(f.sup, 'Sully destek atışına hazır (savunulan yer)');
         await p.evaluate(() => { const a = G.scnFind('arson'); TH.goto(a.x + 30, a.y); G.lassoHit(a); G.hogtie(a); });
       } else t.ok(await p.evaluate(() => G.story.flags.arsonDown), 'kundakçı ahıra varmadan düştü: kovalamaca atlandı');
-      await waitStep(12, 3);
-      await p.evaluate(() => { const a = G.scnFind('arson'); TH.goto(a.x + 10, a.y); });
+      // kundakçının cesedi kalkmışsa üstünü arama adımı hemen geçer
+      await p.waitForFunction(() => G.story.ch > 12 || (G.story.st >= 3 && !G.story.wait), null, { timeout: 15000 });
+      await p.evaluate(() => { const a = G.scnFind('arson'); if (a && G.story.st === 3) TH.goto(a.x + 10, a.y); });
       await waitStep(12, 4);
       t.ok(await p.evaluate(() => G.story.flags.note && (G.story.flags.arsonAlive || G.story.flags.arsonDown)), 'Thorne\'un notu bulundu');
       await p.evaluate(() => { const R = G.story.ranch; TH.goto(R.x, R.y + 10); });
@@ -245,6 +247,38 @@ module.exports = {
       t.ok(r.hud, 'izleyici kapanır');
       t.ok(!r.poi || r.poi.includes(r.name.split(' ').slice(-1)[0]), 'aile çiftliği adıyla', r.poi);
       t.eq(r.errs, [], 'konsolda hata yok');
+    });
+
+    await t.step('ilerleme: Rehber\'de tamamlanma yüzdesi ve geçmiş görevlerin özetleri; Görevler sekmesinde çubuk; bitiş kartı kendiliğinden kapanır', async () => {
+      const r = await p.evaluate(() => {
+        const P = G.scnProgress(), st = P.parts.find(x => x.k === 'story');
+        UI.openJournal(8); const hb = document.querySelector('.journal').textContent; UI.closeAll();
+        UI.openJournal(6); const qj = document.querySelector('.journal').textContent, bars = document.querySelectorAll('.journal .pg-bar').length; UI.closeAll();
+        return { pct: P.pct, st: st && [st.have, st.total], hb, qj, bars, m: (hb.match(/Bölüm \d+ · /g) || []).length };
+      });
+      t.ok(r.st && r.st[0] === 16 && r.st[1] === 16, 'hikâye 16/16', r.st);
+      t.ok(r.pct > 40 && r.pct <= 100, 'tamamlanma yüzdesi', r.pct);
+      t.ok(/Tamamlanma: %/.test(r.hb) && /Geçmiş Görevler/.test(r.hb), 'Rehber: ilerleme ve geçmiş görevler', r.hb.slice(0, 200));
+      t.eq(r.m, 16, 'on altı görevin özeti');
+      t.ok(/Harlow'a döndün/.test(r.hb) && /ailen toprağına döndü/.test(r.hb), 'ilk ve son bölümün özeti');
+      t.ok(/Tamamlanma: %/.test(r.qj) && r.bars >= 2, 'Görevler sekmesinde tamamlanma çubuğu', r.bars);
+      // bitiş kartı küçük ve kendiliğinden kaybolur (tuş beklemez)
+      const card = await p.evaluate(async () => {
+        window.__storyFast = false;
+        const S = G.story, c = G.storyDef().chapters[3];
+        S.m = { t: 95, shots: 4, hits: 3, kills: 0, earn: 0.3 }; S.hensSaved = 6; S.cleanShot = true;
+        let fired = 0; const ch0 = S.ch;
+        G.scnEnd(c, S, () => { fired++; });
+        await new Promise(r => setTimeout(r, 400));
+        const el = document.getElementById('scn-end'), shown = el.classList.contains('show'), txt = el.textContent, w = el.getBoundingClientRect().width;
+        await new Promise(r => setTimeout(r, 3200));
+        window.__storyFast = true;
+        return { shown, txt, w, gone: !el.classList.contains('show'), fired, ch: S.ch === ch0 };
+      });
+      t.ok(card.shown && /Kümesteki Çakallar/.test(card.txt) && /1:35/.test(card.txt) && /%75 isabet/.test(card.txt), 'kart: süre ve isabet', card.txt);
+      t.ok(/✓Bütün tavukları kurtar/.test(card.txt.replace(/\s+/g, '')) || /Bütün tavukları kurtar/.test(card.txt), 'ek hedefler kartta', card.txt);
+      t.ok(card.w < 600, 'kart küçük', card.w);
+      t.ok(card.gone && card.fired === 1, '~2,6 sn sonra kendiliğinden kapandı', card);
     });
   },
 };

@@ -27,7 +27,7 @@
 const SCN = {
   OBJ: 4.8,        // hedef yazısı ekranda (sn)
   TITLE: 3.8,      // başlık kartı (sn)
-  END: 6,          // bitiş kartı (sn; tuşla ya da tıklayınca geçer)
+  END: 2.6,        // bitiş kartı (sn; kendiliğinden kaybolur)
   NEAR: 230,       // at üstünde konuşma: akıl hocasına yakınlık (px; uzaklaşan atlı akıl hocası ~260 px önde belirir)
   CALL: 8,         // uzaklaşınca seslenme aralığı (sn)
   HEAR: 1100,      // daha uzaktaysa seslenmez
@@ -110,24 +110,25 @@ const Scenario = {
   scnEarn(v) { const M = this.scnStats(); if (M && v > 0) M.earn = (M.earn || 0) + v; },
 
   /* ---------------- bitiş kartı ---------------- */
+  /* Bölüm bitince ekranın üst kısmında küçük bir kart: süre, isabet, kazanç ve ek hedefler (✓/✗). Tok, sade bir sesle
+     belirir, ~2,6 sn sonra kendiliğinden kaybolur (oyun durmaz). Sayaçlar bölümün kaydına da yazılır (S.log: günlükteki
+     geçmiş görevler ve tamamlanma yüzdesi) */
   scnEnd(c, S, next) {
     const M = S.m || {};
-    const rows = [];
     const t = Math.max(0, Math.round(M.t || 0));
-    rows.push([Tr('Süre'), `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`]);
-    if (M.shots) rows.push([Tr('İsabet'), `%${Math.round(100 * (M.hits || 0) / M.shots)} <i>(${M.hits || 0}/${M.shots})</i>`]);
-    if (M.kills) rows.push([Tr('Etkisiz bırakılan'), String(M.kills)]);
-    if (M.earn > 0.004) rows.push([Tr('Kazanç'), fmtMoney(M.earn)]);
+    const bits = [`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`];
+    if (M.shots) bits.push(Tr`%${Math.round(100 * (M.hits || 0) / M.shots)} isabet`);
+    if (M.earn > 0.004) bits.push(fmtMoney(M.earn));
     const goals = (c.goals || []).map(g => { let ok = false; try { ok = !!g.ok.call(this, S, M); } catch (e) {} return { t: g.t.call(this, S), ok }; });
     const all = goals.length > 0 && goals.every(g => g.ok);
     if (goals.length) { const G_ = S.gold || (S.gold = {}); G_[S.ch] = all ? 1 : 0; }
+    const L = S.log || (S.log = {});
+    L[S.ch] = { t, shots: M.shots || 0, hits: M.hits || 0, kills: M.kills || 0, earn: Math.round((M.earn || 0) * 100) / 100, g: goals.map(g => g.ok ? 1 : 0), day: this.day };
     const e = this.scnEl('scn-end');
-    e.innerHTML = `<div class="sce-k">${Tr('Bölüm Tamamlandı')}</div><div class="sce-n">${c.t()}</div>
-      <div class="sce-rows">${rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
-      ${goals.length ? `<div class="sce-g ${all ? 'all' : ''}"><div class="sce-gh">${all ? Tr('Bütün ek hedefler tamam') : Tr('Ek hedefler')}</div>${goals.map(g => `<div class="${g.ok ? 'ok' : ''}"><i>${g.ok ? '✓' : '✗'}</i>${g.t}</div>`).join('')}</div>` : ''}
-      <div class="sce-f">${Tr`${Input.glyph('confirm')} Devam`}</div>`;
+    e.innerHTML = `<div class="sce-k">${Tr('Bölüm Tamamlandı')}</div><div class="sce-n">${c.t()}</div><div class="sce-s">${bits.join(' · ')}</div>`
+      + (goals.length ? `<div class="sce-g ${all ? 'all' : ''}">${goals.map(g => `<span class="${g.ok ? 'ok' : ''}"><i>${g.ok ? '✓' : '✗'}</i>${g.t}</span>`).join('')}</div>` : '');
     e.classList.remove('hidden', 'show'); void e.offsetWidth; e.classList.add('show');
-    Audio_.tone(392, 0.5, 'triangle', 0.05, null, 0); Audio_.tone(523, 0.7, 'triangle', 0.05, null, 0.16); Audio_.tone(659, 1.1, 'triangle', 0.045, null, 0.32);
+    Audio_.tok();
     let done = false;
     const close = () => {
       if (done) return; done = true;
@@ -139,15 +140,7 @@ const Scenario = {
     };
     e.onclick = close;
     this._scnEndClose = close;
-    this._scnEndHold = 0.6;   // kart açılırken basılı kalan tuş onu hemen kapatmasın
     this._scnEndT = setTimeout(close, (window.__storyFast ? 0.15 : SCN.END) * 1000);
-  },
-  /* bitiş kartı açıkken onay tuşu (Enter, Boşluk ya da kolun onayı) kartı geçer */
-  scnEndTick(dt) {
-    if (!this._scnEndClose) return;
-    if ((this._scnEndHold -= dt) > 0) return;
-    const I = Input;
-    if (I.keys.has('Enter') || I.keys.has('NumpadEnter') || I.keys.has('Space') || (I.down && I.down('interact'))) this._scnEndClose();
   },
 
   /* ---------------- kontrol noktası ve başarısızlık ---------------- */
@@ -479,12 +472,56 @@ const Scenario = {
     return true;
   },
 
+  /* ---------------- ilerleme: oyunun tamamlanma yüzdesi ----------------
+     Hikâye bölümleri (45), ek hedefler (10), başarımlar (20) ve keşfedilen yerler (25). Hikâyesiz hayatta ağırlıklar
+     kalan kalemlere dağılır. Günlük → Rehber (İlerleme ve Geçmiş Görevler) ve Görevler sekmesinde gösterilir */
+  scnProgress() {
+    const S = this.story, parts = [];
+    const add = (k, n, have, total, w) => { if (total > 0) parts.push({ k, n, have: Math.max(0, Math.min(have, total)), total, w }); };
+    if (S) {
+      const C = this.storyDef().chapters;
+      add('story', Tr('Hikâye'), S.done ? C.length : Math.min(Math.max(0, S.ch), C.length), C.length, 45);
+      const gi = C.map((c, i) => c.goals ? i : -1).filter(i => i >= 0);
+      add('gold', Tr('Ek hedefler'), gi.filter(i => S.gold && S.gold[i]).length, gi.length, 10);
+    }
+    const A = this.achieved || {};
+    add('ach', Tr('Başarımlar'), ACHIEVEMENTS.filter(a => A[a.id]).length, ACHIEVEMENTS.length, 20);
+    const P = this.world ? this.world.pois.filter(p => !p.dyn) : [];
+    add('map', Tr('Keşif'), P.filter(p => this.discovered.has(p.id)).length, P.length, 25);
+    const W = parts.reduce((a, p) => a + p.w, 0);
+    return { pct: W ? parts.reduce((a, p) => a + p.w * p.have / p.total, 0) / W * 100 : 0, parts };
+  },
+  /* full: geçmiş görevlerin özetleriyle (Rehber) */
+  scnProgressHtml(full) {
+    const R = this.scnProgress(), S = this.story;
+    const num = (v) => { const s = (Math.floor(v * 10) / 10).toFixed(1); return I18N.lang === 'tr' ? s.replace('.', ',') : s; };
+    const bar = (f) => `<div class="pg-bar"><i style="width:${Math.max(0, Math.min(100, f * 100)).toFixed(1)}%"></i></div>`;
+    let h = `<div class="pg"><div class="pg-h">${Tr`Tamamlanma: %${num(R.pct)}`}</div>${bar(R.pct / 100)}<div class="pg-parts">`
+      + R.parts.map(p => `<div class="pg-r"><span>${p.n}</span><em>${p.have}/${p.total}</em>${bar(p.have / p.total)}</div>`).join('') + '</div>';
+    if (full) {
+      const C = S ? this.storyDef().chapters : [], n = S ? (S.done ? C.length : Math.min(Math.max(0, S.ch), C.length)) : 0;
+      h += `<div class="pg-ml"><h4>${Tr('Geçmiş Görevler')}</h4>`;
+      if (!n) h += `<p class="dim">${Tr('Henüz tamamlanmış görev yok.')}</p>`;
+      for (let i = 0; i < n; i++) {
+        const c = C[i], L = S.log && S.log[i], st = [];
+        if (L) {
+          st.push(`${Math.floor(L.t / 60)}:${String(L.t % 60).padStart(2, '0')}`);
+          if (L.shots) st.push(Tr`%${Math.round(100 * L.hits / L.shots)} isabet`);
+          if (L.earn > 0.004) st.push(fmtMoney(L.earn));
+        }
+        const gl = (c.goals || []).map((g, k) => { const ok = L && L.g ? !!L.g[k] : !!(S.gold && S.gold[i]); let t = ''; try { t = g.t.call(this, S); } catch (e) {} return `<span class="${ok ? 'ok' : 'no'}">${ok ? '✓' : '✗'} ${t}</span>`; });
+        h += `<div class="pg-m"><div class="pg-mt"><b>${Tr`Bölüm ${i + 1}`}</b> · ${c.t()}</div>${c.sum ? `<p>${c.sum()}</p>` : ''}${st.length || gl.length ? `<div class="pg-ms">${st.join(' · ')}${gl.length ? ` <span class="pg-g">${gl.join(' ')}</span>` : ''}</div>` : ''}</div>`;
+      }
+      h += '</div>';
+    }
+    return h + '</div>';
+  },
+
   /* ---------------- her kare (storyTick'ten) ---------------- */
   scnTick(dt) {
     const S = this.story;
     if (!S || !S.on) return;
     if (S.m && !S.done && S.await === undefined && this.state === 'play' && !UI.isModal() && !this.cine) S.m.t = (S.m.t || 0) + dt;
-    this.scnEndTick(dt);
     this.scnStartTick();
     this.scnFollowTick(dt);
     this.scnBeatTick(dt);

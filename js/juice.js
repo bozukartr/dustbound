@@ -454,6 +454,7 @@ const Juice = {
   locPt(x, y, ang, lx, ly) { const c = Math.cos(ang), s = Math.sin(ang); return [x + c * lx - s * ly, y + s * lx + c * ly]; },
   throwOver(ctx, x, y, ang, wk, swing, skin) {
     if (swing > 0) return;
+    if (wk === 'lasso' && typeof D3 !== 'undefined' && D3.on3D && D3.on3D()) return;   // 3B'de ilmek gerçek yükseklikte, baş üstünde (Rope.overhead3D)
     if (wk === 'lasso') {
       // ilmek eli çevresinde döner (el ilmeğin kenarında); kısa ip elden düğüme gider, düğüm dönüşü belli eder
       const [hx, hy] = this.locPt(x, y, ang, 1.2, 2.4), a = G.t * 12, R = 4.4, cx = hx + Math.cos(a) * R, cy = hy + Math.sin(a) * R;

@@ -1563,18 +1563,34 @@ body.scn-bars #subtitle { z-index: 2; }
 #scn-obj span b { color: #ffd890; font-weight: normal; }
 #scn-obj .hq-n { color: #c8b890; font-size: 16px; }
 #scn-obj.warn span { color: #ffb8a0; font-family: var(--sc); letter-spacing: 1px; }
-#scn-end { left: 50%; top: 50%; transform: translate(-50%, -50%) scale(var(--hs)); min-width: 380px; padding: 20px 34px 16px; text-align: center; color: #efe6d2; background: radial-gradient(ellipse at center, rgba(22, 14, 8, 0.95), rgba(14, 9, 5, 0.92)); border-top: 2px solid var(--gold); border-bottom: 2px solid var(--gold); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7); opacity: 0; transition: opacity 0.4s; pointer-events: auto; cursor: pointer; }
-#scn-end.show { opacity: 1; }
-#scn-end .sce-k { font-family: var(--sc); font-size: 15px; letter-spacing: 5px; color: var(--gold); }
-#scn-end .sce-n { font-family: var(--serif); font-size: 34px; margin: 2px 0 12px; }
-#scn-end .sce-rows div { display: flex; justify-content: space-between; gap: 40px; font-size: 17px; padding: 3px 0; border-bottom: 1px solid rgba(201, 164, 92, 0.18); }
-#scn-end .sce-rows span { color: #c8b890; }
-#scn-end .sce-rows i { color: #a89870; font-style: normal; font-size: 14px; }
-#scn-end .sce-g { margin-top: 12px; text-align: left; font-size: 16px; }
-#scn-end .sce-gh { font-family: var(--sc); letter-spacing: 1px; color: #c8b890; margin-bottom: 3px; }
-#scn-end .sce-g.all .sce-gh { color: #ffd890; }
-#scn-end .sce-g div i { display: inline-block; width: 22px; color: #c05040; font-style: normal; }
-#scn-end .sce-g div.ok i { color: #8ac070; }
-#scn-end .sce-f { margin-top: 12px; font-family: var(--sc); font-size: 13px; color: rgba(232, 214, 176, 0.7); }
+#scn-end { left: 50%; top: 17%; transform: translateX(-50%) scale(calc(var(--hs) * 0.92)); transform-origin: center top; min-width: 250px; max-width: 520px; padding: 9px 22px 10px; text-align: center; color: #efe6d2; background: linear-gradient(180deg, rgba(24, 16, 9, 0.94), rgba(14, 9, 5, 0.94)); border-top: 2px solid var(--gold); border-bottom: 2px solid var(--gold); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.6); opacity: 0; transition: opacity 0.25s, transform 0.25s; pointer-events: auto; cursor: pointer; }
+#scn-end.show { opacity: 1; transform: translateX(-50%) scale(var(--hs)); }
+#scn-end .sce-k { font-family: var(--sc); font-size: 12px; letter-spacing: 4px; color: var(--gold); }
+#scn-end .sce-n { font-family: var(--serif); font-size: 25px; line-height: 1.15; margin: 1px 0 3px; }
+#scn-end .sce-s { font-size: 15px; color: #d8c8a4; }
+#scn-end .sce-g { margin-top: 5px; font-size: 14px; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; color: #c8b890; }
+#scn-end .sce-g span i { font-style: normal; margin-right: 4px; color: #c05040; }
+#scn-end .sce-g span.ok i { color: #8ac070; }
+#scn-end .sce-g.all { color: #ffd890; }
 body.scn-failfx #app canvas { filter: var(--tone) grayscale(0.85) contrast(1.1) brightness(0.8); transition: filter 1.2s; }
 .menu.scn-failm .p-title { color: #e07050; }
+
+/* ilerleme: tamamlanma yüzdesi ve geçmiş görevler (Günlük → Rehber, Görevler) */
+.pg { margin: 4px 0 14px; }
+.pg-h { font-family: var(--sc); font-size: 19px; color: #f0d890; margin-bottom: 5px; letter-spacing: 0.5px; }
+.pg-bar { position: relative; height: 10px; background: rgba(0, 0, 0, 0.45); border: 1px solid var(--brass-line); overflow: hidden; }
+.pg-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #7a5a22, #e8c060); }
+.pg-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 22px; margin-top: 9px; }
+.pg-r { font-size: 14px; color: #e8dcc4; }
+.pg-r em { float: right; font-style: normal; color: #c8b890; }
+.pg-r .pg-bar { height: 5px; margin-top: 3px; }
+.pg-ml { margin-top: 14px; }
+.pg-ml h4 { font-family: var(--sc); color: #f0d890; margin: 0 0 4px; font-weight: normal; font-size: 17px; }
+.pg-m { padding: 7px 0; border-bottom: 1px solid rgba(201, 164, 92, 0.15); }
+.pg-mt { font-family: var(--sc); color: #f0d890; font-size: 15px; }
+.pg-m p { margin: 3px 0; color: #e8dcc4; }
+.pg-ms { font-size: 13px; color: #b8a888; }
+.pg-ms .pg-g span { margin-right: 8px; }
+.pg-ms .ok { color: #8ac070; }
+.pg-ms .no { color: #c86050; }
+.qj-sum { font-size: 13px; color: #b8a888; margin: 1px 0 3px; }

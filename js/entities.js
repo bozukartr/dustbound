@@ -1017,22 +1017,28 @@ class Player extends Ent {
     // ip sesi ilmekle birlikte biter (ilmek değince ya da düşünce kısılır): kayıttaki dönen ip animasyondan sonra sürmez
     const snd = Audio_.play('lasso');
     if (!snd) Audio_.tone(380, 0.18, 'sine', 0.04, null, 0, 220);
-    G.projs.push({ type: 'lasso', x: this.x + Math.cos(a) * 6, y: this.y + Math.sin(a) * 6, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: R / sp, owner: this, ang: a, t: 0, tg: tg && (tg.kind === 'npc' || tg.kind === 'animal') ? tg : null, snd });
+    // ilmek baş üstünden yay çizerek uçar (js/rope.js): hedefin gövde hizasına iner; ip elden arkasından açılır
+    const tgt = tg && (tg.kind === 'npc' || tg.kind === 'animal') ? tg : null, hand = Rope.hand(this);
+    const td = tgt ? Math.max(20, dist(this.x, this.y, tgt.x, tgt.y)) : R, A = tgt && Rope.anchor(tgt);
+    G.projs.push({ type: 'lasso', x: this.x + Math.cos(a) * 6, y: this.y + Math.sin(a) * 6, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: R / sp, owner: this, ang: a, t: 0, tg: tgt, snd,
+      z: hand.z, z0: hand.z, z1: A ? A.z : 3, dur: td / sp, rope: Rope.make(hand) });
     this.swing = 1;
     this.sta = Math.max(0, this.sta - 4);
   }
   releaseRope(say) {
     const e = this.rope;
     this.rope = null;
+    if (this.ropeSim && e) G.ropeBack({ rope: this.ropeSim, x: e.x, y: e.y, owner: this });   // bırakılan ip ele geri sarılır
+    this.ropeSim = null;
     if (say && e) UI.feed(Tr`Kementi bıraktın. ${e.name} kurtuluyor.`);
   }
   /* Kementteki kişi ip boyundan uzaklaşamaz: oyuncu (ya da atı) onu peşinden sürükler */
   ropeUpdate(dt) {
     const e = this.rope;
-    if (!e) return;
-    if (e.dead || e.remove || e.state !== 'lassoed') { this.rope = null; return; }
+    if (!e) { this.ropeSim = null; return; }
+    if (e.dead || e.remove || e.state !== 'lassoed') { this.rope = null; this.ropeSim = null; return; }
     const L = 44, d = dist(this.x, this.y, e.x, e.y);
-    if (d > 150) { this.rope = null; UI.feed(Tr('Kement koptu!'), 'warn'); return; }
+    if (d > 150) { if (this.ropeSim) G.ropeBack({ rope: this.ropeSim, x: e.x, y: e.y, owner: this }); this.rope = null; this.ropeSim = null; UI.feed(Tr('Kement koptu!'), 'warn'); return; }
     // oyuncu (ya da atı) bu karede ne kadar hareket etti: yalnız gerçekten sürüklerken kurtulma süresi dolmaz
     const pulled = this._ropeX !== undefined && dist(this.x, this.y, this._ropeX, this._ropeY) > 12 * dt;
     this._ropeX = this.x; this._ropeY = this.y;
@@ -1043,6 +1049,8 @@ class Player extends Ent {
       if (pulled) e.lasT = Math.max(e.lasT, 2);           // sürüklenirken kurtulamaz (ipi kendisi germesi sayılmaz)
       if (this.riding && this.riding.spd > 90) { e.dragT = (e.dragT || 0) + dt; if (e.dragT > 0.5) { e.dragT = 0; e.hurt(4, 'player', 'drag'); } }
     }
+    // ip fiziği: yakındayken yere sarkar, çekince gerilir; ilmek gövdede sıkılır (js/rope.js)
+    if (this.ropeSim) { this.ropeCatchT = (this.ropeCatchT || 0) + dt; Rope.step(this.ropeSim, Rope.hand(this), Rope.anchor(e), ROPE.HOLD, dt); }
   }
   melee(bash) {
     this.meleeCd = 0.5;
