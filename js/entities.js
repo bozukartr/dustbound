@@ -561,7 +561,8 @@ class Player extends Ent {
       this.reloadT -= dt;
       if (this.reloadT <= 0) this.finishReload();
     }
-    const mv = G.uiBlocksMove ? { x: 0, y: 0, m: 0 } : I.moveVec();
+    // takip (js/scenario.js): kontroller bırakılınca at akıl hocasının yanında gider
+    const mv = G.uiBlocksMove ? { x: 0, y: 0, m: 0 } : (G.scnAuto && G.scnAutoMove(this)) || I.moveVec();
     // ateşin başında oturuyor (js/roadevents.js): yürümek, nişan almak, yara almak ya da yük kalkmaktır
     if (this.sitAt) {
       const S0 = this.sitAt;
@@ -826,18 +827,19 @@ class Player extends Ent {
     } else if (mv.m > 0.1) {
       if (h.back && h.spd > 2) brake = true;
       else {
-        h.back = false; urge = true; gal = wantGal;
+        h.back = false; urge = true; gal = mv.spd !== undefined ? mv.spd > 92 * B.spd && h.sta > 2 : wantGal;
         const want = Math.atan2(mv.y, mv.x);
         yaw(angDiff(h.ang, turnTo(h.ang, want, (h.spd > 130 ? 2.4 : 3.6) * (h.motor ? clamp(h.spd / 45, 0.15, 1) : 1) * dt)));
         steer = clamp(angDiff(h.ang, want) * 1.5, -0.5, 0.5);
         const align = Math.max(0, Math.cos(angDiff(h.ang, want)));
         target = (gal ? 165 * B.spd * sBonus : mv.m > 0.6 ? 95 * B.spd : mv.m > 0.25 ? 60 : 36) * (0.4 + 0.6 * align);
+        if (mv.spd !== undefined) target = Math.min(mv.spd, gal ? 165 * B.spd * sBonus : 95 * B.spd) * (0.35 + 0.65 * align);   // takipte hız akıl hocasına uyar
       }
     }
     this.galloping = gal;
     // otomobilin ön tekerlekleri direksiyonu izler, bırakınca yavaşça ortaya döner (çizim: Spr.motor)
     if (h.motor) h.steer = (h.steer || 0) + (steer - (h.steer || 0)) * Math.min(1, dt * (steer ? 10 : 5));
-    if (gal && !h.motor) { h.sta = Math.max(0, h.sta - dt * 9 * (G.hasPerk('rider') ? 0.75 : 1) * (1 - riding * 0.03)); }   // motor yorulmaz
+    if (gal && !h.motor && mv.spd === undefined) { h.sta = Math.max(0, h.sta - dt * 9 * (G.hasPerk('rider') ? 0.75 : 1) * (1 - riding * 0.03)); }   // motor yorulmaz
     else h.sta = Math.min(h.maxSta, h.sta + dt * (urge ? 4 : 7));
     if (this.aiming) target = Math.min(target, 70);
     if (h.load && h.load.length) target *= 1 - 0.035 * G.loadWeight(h.load);
@@ -960,10 +962,13 @@ class Player extends Ent {
     const hk = G.hgAim(this);
     spread *= G.hgSpreadMul(hk);
     if (hk > 0.5) G.hintOnce('highground', Tr('Yukarıdan ateş ediyorsun: isabetin ve menzilin arttı (nişangâhın yanında ▲). Aşağıdakinin nişanı zayıftır; tepeyi tutan haydutlara karşı da aynısı geçerli.'), 8);
+    let shotHit = null;
     for (let i = 0; i < n; i++) {
       const a = sa + (Math.random() - 0.5) * spread * 2;
-      G.fireRay(ox, oy, a, Wp.range * G.hgRangeK(hk), Wp.dmg * (1 + lvl * 0.03), this, { weapon: this.weapon, gd: (this.aiming || this.rsAim) ? this.aimDist + rnd(6, 60) : 0 });
+      const hit = G.fireRay(ox, oy, a, Wp.range * G.hgRangeK(hk), Wp.dmg * (1 + lvl * 0.03), this, { weapon: this.weapon, gd: (this.aiming || this.rsAim) ? this.aimDist + rnd(6, 60) : 0 });
+      if (hit) shotHit = hit;
     }
+    G.scnShot(shotHit);   // görev bölümünün isabet sayacı (js/scenario.js)
     G.parts.add('flash', ox, oy, 0, 0, 0.06, 4);
     FX.gunSmoke(ox, oy, sa, Wp.kind === 'long');
     // kollu tüfekler her atışta kovan fırlatır; toplu tabanca, av tüfeği ve tek atımlık tüfek dolumda boşaltır
@@ -1528,7 +1533,7 @@ class NPC extends Ent {
     }
     G.animTick(this, dt);
     if (G.railDodge(this, dt)) return;   // yaklaşan tren: raydan çekil ya da geçmeden bekle
-    if (this.quest && G.questNpc(this, dt)) return;   // hikâyenin akıl hocası kendi yolunu izler
+    if ((this.quest || this.scnAI) && G.questNpc(this, dt)) return;   // hikâyenin akıl hocası kendi yolunu izler
     if (this.guard && G.guardNpc(this, dt)) return;   // koruman (js/guards.js)
     this.t -= dt; this.cool -= dt;
     const P = G.player;
@@ -2021,6 +2026,12 @@ class Prop extends Ent {
     } else if (this.type === 'fire') {
       for (let k = 0; k < 7; k++) { const a = k / 7 * TAU; Spr.circ(ctx, x + Math.cos(a) * 5, y + Math.sin(a) * 3.5, 1.5, '#6a6660'); }
       Spr.fire(ctx, x, y, G.t);
+    } else if (this.type === 'chain') {
+      // kapının önünde çapraz zincir ve asma kilit
+      ctx.strokeStyle = '#5a5a5e'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(x - 6, y - 12); ctx.lineTo(x + 6, y - 2); ctx.moveTo(x + 6, y - 12); ctx.lineTo(x - 6, y - 2); ctx.stroke();
+      ctx.fillStyle = '#8a7a3a'; ctx.fillRect(x - 2, y - 8, 4, 4);
+      ctx.strokeStyle = '#6a6a6e'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y - 8, 1.6, Math.PI, 0); ctx.stroke();
     } else if (this.type === 'wagon') {
       Spr.object(ctx, ctx, O.WAGON, x, y, 0.3, G.world);
     } else if (this.type === 'wreck') {

@@ -3611,13 +3611,14 @@ const UI = {
   },
   showDeath() {
     const el = el_('div', 'modal deathscreen');
-    const hard = G.difficulty === 'hard', det = this.deathDetails();
+    const hard = G.difficulty === 'hard', det = this.deathDetails(), cp = G.scnCanRetry();   // görevde öldün: son kontrol noktası (js/scenario.js)
     el.innerHTML = `<div class="ds-inner${det ? ' full' : ''}"><div class="ds-t">${Tr`ÖLDÜN`}</div><div class="ds-rule"></div><div class="ds-c">${Tr`Ölüm sebebi: ${G.deathCause}`}</div>${det}<div class="ds-a">${Tr`${G.player.name}, ${G.age} yaşında`}</div>
-      <div class="ds-items"><div class="p-item nav pref" id="ds-cont">${hard ? Tr('Hayatının Özeti') : Tr('Devam Et (Doktor)')}</div>${!hard ? `<div class="p-item nav" id="ds-legacy">${Tr`Bu Hayatı Bitir`}</div>` : ''}<div class="p-item nav" id="ds-menu">${Tr`Ana Menü`}</div></div></div>`;
+      <div class="ds-items">${cp ? `<div class="p-item nav pref" id="ds-cp">${Tr('Kontrol Noktasından Tekrar Dene')}</div>` : ''}<div class="p-item nav ${cp ? '' : 'pref'}" id="ds-cont">${hard ? Tr('Hayatının Özeti') : Tr('Devam Et (Doktor)')}</div>${!hard ? `<div class="p-item nav" id="ds-legacy">${Tr`Bu Hayatı Bitir`}</div>` : ''}<div class="p-item nav" id="ds-menu">${Tr`Ana Menü`}</div></div></div>`;
     document.body.classList.add('dying');
     const m = this.makeModal(el, { onBack: () => {}, onClose: () => document.body.classList.remove('dying') });
     this.push(m);
     $('#ds-cont', el).onclick = () => { this.pop(m); if (hard) { G.deleteSave(); this.showLegacy(); } else G.respawn(); };
+    if (cp) $('#ds-cp', el).onclick = () => { this.pop(m); G.scnDeathRetry(); };
     const lg = $('#ds-legacy', el);
     if (lg) lg.onclick = () => { this.pop(m); G.deleteSave(); this.showLegacy(); };
     $('#ds-menu', el).onclick = () => { this.closeAll(); if (hard) G.deleteSave(); this.showMainMenu(); };

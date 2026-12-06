@@ -1539,3 +1539,42 @@ body.binoc-on #hud-help, body.binoc-on #hud-tr, body.binoc-on #hud-bl, body.bino
 #coach { bottom: calc(180px * var(--hs)); transform: translateX(-50%) scale(var(--hs)); transform-origin: center bottom; }
 #coach.show { transform: translateX(-50%) scale(var(--hs)); }
 .bubble { font-size: calc(14px * var(--hs)); max-width: calc(220px * var(--hs)); }
+
+/* ==========================================================
+   Senaryo sistemi (js/scenario.js): sinema bantları, bölüm başlık kartı, hedef yazısı, bitiş kartı, başarısızlık
+   ========================================================== */
+#app::before, #app::after { content: ''; position: absolute; left: 0; right: 0; height: 0; background: #050302; z-index: 1; pointer-events: none; transition: height 0.7s ease; }
+#app::before { top: 0; }
+#app::after { bottom: 0; }
+body.scn-bars #app::before, body.scn-bars #app::after { height: 7.5vh; }
+body.scn-bars #subtitle { z-index: 2; }
+.scn { position: absolute; pointer-events: none; z-index: 2; }
+.scn.hidden { display: none; }
+#scn-title { left: 0; right: 0; top: 12%; text-align: center; opacity: 0; transition: opacity 0.9s; }
+#scn-title.show { opacity: 1; }
+#scn-title > div { transform: scale(var(--hs)); }
+#scn-title .sct-k { font-family: var(--sc); font-size: 20px; letter-spacing: 6px; color: var(--gold); text-shadow: 0 2px 6px #000; }
+#scn-title .sct-n { font-family: var(--serif); font-size: 54px; color: #f4ead2; text-shadow: 0 3px 10px #000, 0 0 30px rgba(0, 0, 0, 0.6); margin-top: 2px; }
+#scn-title .sct-s { font-family: var(--serif); font-style: italic; font-size: 19px; color: #d8c8a4; text-shadow: 0 2px 5px #000; margin-top: 6px; }
+#scn-title .sct-n::after { content: ''; display: block; width: 260px; max-width: 60vw; height: 2px; margin: 10px auto 0; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
+#scn-obj { left: 50%; bottom: calc(58px * var(--hs)); transform: translateX(-50%) scale(var(--hs)); transform-origin: center bottom; max-width: 70vw; text-align: center; opacity: 0; transition: opacity 0.6s; }
+#scn-obj.show { opacity: 1; }
+#scn-obj span { display: inline-block; font-size: 20px; color: #f4ead2; padding: 4px 26px 6px; background: linear-gradient(90deg, rgba(12, 8, 5, 0), rgba(12, 8, 5, 0.62) 18%, rgba(12, 8, 5, 0.62) 82%, rgba(12, 8, 5, 0)); text-shadow: 0 1px 3px #000; }
+#scn-obj span b { color: #ffd890; font-weight: normal; }
+#scn-obj .hq-n { color: #c8b890; font-size: 16px; }
+#scn-obj.warn span { color: #ffb8a0; font-family: var(--sc); letter-spacing: 1px; }
+#scn-end { left: 50%; top: 50%; transform: translate(-50%, -50%) scale(var(--hs)); min-width: 380px; padding: 20px 34px 16px; text-align: center; color: #efe6d2; background: radial-gradient(ellipse at center, rgba(22, 14, 8, 0.95), rgba(14, 9, 5, 0.92)); border-top: 2px solid var(--gold); border-bottom: 2px solid var(--gold); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7); opacity: 0; transition: opacity 0.4s; pointer-events: auto; cursor: pointer; }
+#scn-end.show { opacity: 1; }
+#scn-end .sce-k { font-family: var(--sc); font-size: 15px; letter-spacing: 5px; color: var(--gold); }
+#scn-end .sce-n { font-family: var(--serif); font-size: 34px; margin: 2px 0 12px; }
+#scn-end .sce-rows div { display: flex; justify-content: space-between; gap: 40px; font-size: 17px; padding: 3px 0; border-bottom: 1px solid rgba(201, 164, 92, 0.18); }
+#scn-end .sce-rows span { color: #c8b890; }
+#scn-end .sce-rows i { color: #a89870; font-style: normal; font-size: 14px; }
+#scn-end .sce-g { margin-top: 12px; text-align: left; font-size: 16px; }
+#scn-end .sce-gh { font-family: var(--sc); letter-spacing: 1px; color: #c8b890; margin-bottom: 3px; }
+#scn-end .sce-g.all .sce-gh { color: #ffd890; }
+#scn-end .sce-g div i { display: inline-block; width: 22px; color: #c05040; font-style: normal; }
+#scn-end .sce-g div.ok i { color: #8ac070; }
+#scn-end .sce-f { margin-top: 12px; font-family: var(--sc); font-size: 13px; color: rgba(232, 214, 176, 0.7); }
+body.scn-failfx #app canvas { filter: var(--tone) grayscale(0.85) contrast(1.1) brightness(0.8); transition: filter 1.2s; }
+.menu.scn-failm .p-title { color: #e07050; }

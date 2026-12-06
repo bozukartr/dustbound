@@ -212,6 +212,7 @@ const CarrySystems = {
   /* Şerifin bu kişi için ödeyeceği para (0: aranmıyor) */
   wantedValue(e) {
     if (e.kind !== 'npc') return 0;
+    if (e.scnDeliver) return e.dead ? Math.round(e.scnDeliver / 2) : e.scnDeliver;   // hikâyenin aranan kişisi (js/story_sully2.js)
     const B = this.activeBounty;
     if (B && e.bountyId === B.id) return e.dead ? Math.round(B.reward * 0.5) : B.reward;
     if (e.quest === 'rival') return this.rivalValue(e);
@@ -225,6 +226,12 @@ const CarrySystems = {
     this.devNote(this.player.x, this.player.y, 'bounty');   // teslim edilen kaçak kasabayı güvenli kılar
     const alive = !e.dead, target = this.isBountyTarget(e);
     this.takeCarried(it);
+    if (e.scnDeliver) {
+      this.earn(v, alive ? Tr('Canlı teslim') : Tr('Ceset teslimi')); this.addHonor(alive ? 4 : 1); this.stat('captures', 1); Audio_.ui('cash');
+      e.remove = true;
+      this.qEvent('deliver', e);
+      return;
+    }
     if (e.quest === 'rival') {
       this.earn(v, alive ? Tr('Canlı teslim') : Tr('Ceset teslimi')); this.addHonor(alive ? 5 : 2); this.stat('captures', 1); Audio_.ui('cash');
       const S = this.story;

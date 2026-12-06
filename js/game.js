@@ -564,6 +564,7 @@ const G = {
     let ts = 1;
     if (this.wheelOpen) ts = 0.2;
     if (P.deadeye) ts = 0.35;
+    if (this.scnSlow) ts = Math.min(ts, 0.3);   // görev başarısız: ağır çekim (js/scenario.js)
     this.timeScale = ts;
     const sdt = dt * ts;
     this.t += dt;
@@ -1503,3 +1504,4 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(EstateSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DevSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DevWorldSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(Story));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(Scenario));

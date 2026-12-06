@@ -53,7 +53,7 @@ const Story = {
   /* oynanan hikâyenin tanımı (eski kayıtlar: Sully) */
   storyDef() { const S = this.story; return STORIES[(S && S.id) || 'sully'] || STORIES.sully; },
   sName(w) { const D = this.storyDef(); return w === 'S' ? D.mentor.short : w === 'R' ? D.rival.name() : w === 'K' && D.kin ? D.kin.short.call(this) : D.speakers && D.speakers[w] ? D.speakers[w]() : w === 'P' ? this.player.name : w === 'W' ? Tr('Şerif') : w === 'B' ? Tr('Barmen') : w; },
-  sFmt(t) { const S = this.story, T = S && this.world.towns.find(x => x.id === S.town); return String(t).replace(/\{ad\}/g, this.player.name.split(' ')[0]).replace(/\{kasaba\}/g, T ? T.n : '').replace(/\{kamp\}/g, S && S.camp ? S.camp.n : ''); },
+  sFmt(t) { const S = this.story, T = S && this.world.towns.find(x => x.id === S.town); return String(t).replace(/\{ad\}/g, this.player.name.split(' ')[0]).replace(/\{soyad\}/g, this.player.name.split(' ').slice(-1)[0]).replace(/\{kasaba\}/g, T ? T.n : '').replace(/\{kamp\}/g, S && S.camp ? S.camp.n : ''); },
   sTown() { return this.world.towns.find(t => t.id === this.story.town); },
   sBld(type) {
     const t = this.sTown(), P = this.player, types = Array.isArray(type) ? type : [type];
@@ -127,7 +127,7 @@ const Story = {
   /* Adım arası (konuşma sürerken ya da adım biterken): sıradaki hedef. Bu sırada yapılanlar o adımda sayılır (_qPend). */
   qPreview() {
     const S = this.story, c = this.qCh();
-    if (!S || !c || S.done) return null;
+    if (!S || !c || S.done || S.await !== undefined) return null;
     const cur = this.qStep();
     if (cur && !S.wait) return null;
     for (let k = S.st + 1; k < c.steps.length; k++) {
@@ -138,14 +138,23 @@ const Story = {
     return null;
   },
   qStep() { const c = this.qCh(), S = this.story; return c && c.steps[S.st]; },
-  qChapter(i) {
+  /* now: başlama yeri olan bölümü hemen başlat (oyuncu işarete geldi) */
+  qChapter(i, now) {
     const S = this.story, c = this.storyDef().chapters[i];
     S.ch = i; S.st = -1; S.n = 0; S.wait = true;
-    if (!c) { this.storyFinish(); return; }
-    const go = () => {
+    if (!c) { delete S.await; this.storyFinish(); return; }
+    // yeni bölüm haritada işaretli yerde başlar (js/scenario.js): oraya gelene dek oyun serbest
+    if (c.startAt && !now) { S.await = i; this.scnClear(); if (c.awaitOn) c.awaitOn.call(this, S); this.scnAwaitTell(c, i); this.questHud(); this.saveGame(true); return; }
+    delete S.await;
+    this.scnClear();
+    S.m = { t: 0, shots: 0, hits: 0, kills: 0, earn: 0 };
+    S.cp = null;
+    // card: sinematiği olmayan bölüm başlık kartıyla açılır (sinematiğin kendi başlığı var)
+    const go = (card) => {
       S.wait = false;
-      UI.toast(Tr`Bölüm ${i + 1}`, c.t(), 'quest');
-      Audio_.chime();
+      if (card === true) { const k = Tr`Bölüm ${i + 1}`, n = c.t(), sub = c.sub ? c.sub.call(this, S) : ''; if (i === 0 && !window.__storyFast) setTimeout(() => { if (this.story === S && S.ch === 0) this.scnTitle(k, n, sub); }, 5200); else this.scnTitle(k, n, sub); }
+      else Audio_.chime();
+      if (c.scene) c.scene.call(this, S);   // bölümün sahnesi (kişiler, çadırlar): kontrol noktasında yeniden kurulur
       if (c.start) c.start.call(this, S);
       const next = () => this.qNext();
       if (c.talk) this.qSay(c.talk.call(this, S), next, c.talkDelay); else next();
@@ -153,18 +162,32 @@ const Story = {
     const cine = () => { const k = c.cine.call(this, S); this.qCine(k.sc, k.lines, { k: Tr`Bölüm ${i + 1}`, n: c.t(), s: k.sub || '' }, () => { if (k.after) k.after.call(this, S); go(); }, k.cast); };
     if (c.cine && c.pre) this.qSay(c.pre.call(this, S), cine);
     else if (c.cine) cine();
-    else go();
+    else go(true);
     this.questHud();
   },
   qNext() {
     const S = this.story, c = this.qCh();
     S.st++; S.n = 0; S.wait = false; S.fin = -1;
     const st = this.qStep();
-    if (!st) { if (c.end) c.end.call(this, S); this.saveGame(true); setTimeout(() => { if (this.story === S && S.on) this.qChapter(S.ch + 1); }, 1200); S.wait = true; this.questHud(); return; }
+    if (!st) {
+      if (c.end) c.end.call(this, S);
+      S.wait = true; this.scnAutoOff(); this._scnBeat = null; this.scnWarn('');
+      this.saveGame(true); this.questHud();
+      // bölüm bitiş kartı (süre, isabet, ek hedefler), kapanınca sıradaki bölüm
+      const nx = () => { if (this.story === S && S.on) this.qChapter(S.ch + 1); };
+      if (c.noCard) setTimeout(nx, 1200); else this.scnEnd(c, S, nx);
+      return;
+    }
     if (st.skip && st.skip.call(this, S)) { this.qNext(); return; }
+    S.leashT = 0; this.scnWarn('');
+    // kontrol noktası: adım (ya da bölümün ilk adımı) başlarken; başarısızlıkta buradan yeniden denenir
+    if (st.cp || (c.cp && !S.cp)) this.scnCheckpoint();
     if (st.on) st.on.call(this, S);
     if (st.talk) this.qSay(st.talk.call(this, S), st.choice ? () => this.storyChoice(st) : null, 0, st);
     else if (st.choice) this.storyChoice(st);
+    // yolculukta at üstünde konuşma: oyuncu akıl hocasının yanındayken söylenir, uzaklaşınca bekler
+    if (st.ride) this.qSay(st.ride.call(this, S), null, st.rideDelay !== undefined ? st.rideDelay : 1.5, st, 'ride');
+    this.scnBeatStart(st);
     // konuşma sırasında yapılmış eylemler
     const pend = this._qPend; this._qPend = null;
     if (pend && st.ev) for (const [type, d] of pend) { if (this.qStep() !== st || S.wait) break; this.qEvent(type, d); }
@@ -225,8 +248,9 @@ const Story = {
 
   /* ---------------- konuşma ---------------- */
   /* satırlar: [kim, söz]; S = Sully, P = oyuncu, W = şerif, B = barmen */
-  qSay(lines, cb, delay = 0, tag) {
-    const S = this.story, L = (lines || []).filter(Boolean).map(([w, x]) => ({ w, x: this.sFmt(x), raw: x, tag }));
+  /* hold: satırın söylenmesi için koşul ('ride': oyuncu akıl hocasının yanında; işlev: doğru dönünce), js/scenario.js */
+  qSay(lines, cb, delay = 0, tag, hold) {
+    const S = this.story, L = (lines || []).filter(Boolean).map(([w, x]) => ({ w, x: this.sFmt(x), raw: x, tag, hold }));
     // süren bir konuşma varsa arkasına eklenir (bekleyen geri çağrı kaybolmaz)
     if (S.talkQ && (S.talkQ.length || S.talkCb)) {
       S.talkQ.push(...L);
@@ -234,7 +258,7 @@ const Story = {
       S.talkCb = old || cb ? () => { if (old) old(); if (cb) cb(); } : null;
       return;
     }
-    S.talkQ = L;
+    S.talkQ = L; S.talkHeld = false;
     S.talkT = -delay; S.talkCb = cb || null;
     if (!S.talkQ.length) { S.talkCb = null; if (cb) cb(); }
   },
@@ -243,7 +267,9 @@ const Story = {
     const S = this.story;
     if (S && S.talkQ && tag) S.talkQ = S.talkQ.filter(l => l.tag !== tag);
   },
-  storyTalking() { const S = this.story; return !!(S && S.talkQ && (S.talkQ.length || S.talkCb)); },
+  /* konuşma sürüyor mu. Bekleyen satırlar (at üstünde konuşma, oyuncu uzakta: talkHeld) sayılmaz: o sırada akıl hocasıyla
+     etkileşilebilir, takılınca ipucu gelir, Enter/Boşluk satırları yutmaz */
+  storyTalking() { const S = this.story; return !!(S && S.talkQ && (S.talkQ.length || S.talkCb) && !S.talkHeld); },
   /* Konuşmayı geç: satır atlanır; all ile konuşmanın kalanı atlanır, hikâye hemen sıradaki adıma geçer */
   storySkip(all) {
     const S = this.story;
@@ -271,12 +297,15 @@ const Story = {
     if (!S.talkQ) return;
     S.talkT -= dt;
     if (S.talkT > 0) return;
+    const nx = S.talkQ[0];
+    if (nx && nx.hold && this.scnHold(nx, 0.25)) { S.talkT = 0.25; S.talkHeld = true; return; }
+    S.talkHeld = false;
     const ln = S.talkQ.shift();
     if (!ln) { const cb = S.talkCb; S.talkCb = null; S.talkQ = null; if (cb) cb(); return; }
     // oyun içi konuşmalar seslendirilmez (seslendirme yalnızca sinematiklerde)
     const me = this.mentorEnt(), d = this.talkDur(ln.x);
     UI.subtitle(this.sName(ln.w), ln.x, d - 0.2, ln.w === 'P', this.skipHint());
-    const who = ln.w === 'S' ? me : ln.w === 'R' ? this.rivalEnt() : ln.w === 'K' ? this.kinEnt() || this.ents.find(e => e.quest === 'ward' && !e.remove) : ln.w === 'P' ? this.player : null;
+    const who = ln.w === 'S' ? me : ln.w === 'R' ? this.rivalEnt() || this.ents.find(e => e.scnSay === 'R' && !e.remove) : ln.w === 'K' ? this.kinEnt() || this.ents.find(e => e.quest === 'ward' && !e.remove) : ln.w === 'P' ? this.player : this.ents.find(e => e.scnSay === ln.w && !e.remove) || null;
     // söz bir kez, altyazıda yazılır; konuşanın üstünde yalnızca konuşma işareti
     if (who && (who === this.player || dist(who.x, who.y, this.player.x, this.player.y) < 300)) Bubbles.add(who, '', d - 0.2, true);
     if (ln.w === 'S' && me && !me.anim && chance(0.4)) this.setAnim(me, pick(['gesture', 'point', 'shrug', 'rub', 'scratch']));
@@ -326,6 +355,7 @@ const Story = {
     const S = this.story;
     if (!S || !S.on) return;
     this.storyTalkTick(dt);
+    this.scnTick(dt);
     if (!S.done) this.questNudge(dt);
     this.storyMentor(dt);
     if (!S.done) this.storyRival();
@@ -334,8 +364,9 @@ const Story = {
     if ((S.chkT = (S.chkT || 0) - dt) > 0) return;
     S.chkT = 0.25;
     const st = this.qStep();
-    if (st && !S.wait && st.chk && st.chk.call(this, S)) this.qDone();
-    if (st && st.tick) st.tick.call(this, S, 0.25);
+    if (st && !S.wait && !S.failing && st.chk && st.chk.call(this, S)) this.qDone();
+    if (st && st.tick && !S.failing) st.tick.call(this, S, 0.25);
+    this.scnFailCheck();
     this.questHud();
   },
   /* Akıl hocası: istenen yere yürür ya da atla gider; uzaktaysa görünmeden yerini alır */
@@ -372,6 +403,7 @@ const Story = {
   },
   /* NPC.update'ten çağrılır: true dönerse olağan davranış atlanır */
   questNpc(e, dt) {
+    if (e.scnAI) return this.scnNpc(e, dt);   // sahne kişisi (js/scenario.js)
     if (e.quest === 'drunk') return this.drunkNpc(e, dt);   // Sully, Bölüm 8: saloondaki sarhoş haydut
     if (e.quest !== 'mentor' && e.quest !== 'kin') return false;
     // kaldırılmayı bekleyen eski kopya (temizlik saniyede bir; o arada yenisi belirmiş olabilir) bir şey yapmaz:
@@ -505,6 +537,7 @@ const Story = {
   questMark() {
     const S = this.story;
     if (!S || !S.on || S.done) return null;
+    if (S.await !== undefined) { const A = this.scnStart(); return A ? { x: A.x, y: A.y } : null; }
     let st = this.qStep();
     if (!st || S.wait) { const pv = this.qPreview(); if (pv) st = pv.st; }
     if (!st || !st.at) return null;
@@ -561,7 +594,8 @@ const Story = {
   },
   sullyChat(e) {
     const S = this.story, M = this.storyDef().mentor;
-    const L = S && S.done ? M.chatDone() : M.chatBusy();
+    // bölümler arası (sıradaki görev haritada bekliyor): akıl hocası acele ettirmez
+    const L = S && S.done ? M.chatDone() : S && S.await !== undefined && M.chatWait ? M.chatWait() : M.chatBusy();
     const x = this.sFmt(pick(L));
     UI.subtitle(M.short, x, 3.5); Bubbles.add(e, '', 3.5, true);
     e.ang = Math.atan2(this.player.y - e.y, this.player.x - e.x);
@@ -736,6 +770,7 @@ const Story = {
     const S = this.story, c = S && S.on && !S.done && this.storyDef().chapters[S.ch], st = c && this.qStep();
     if (!c) { el.classList.add('hidden'); return; }
     el.classList.remove('hidden');
+    if (S.await !== undefined && this.scnAwaitHud(el, S)) return;
     // konuşma sürerken ya da adım biterken "…" yerine sıradaki hedef görünür; oyuncu beklemeden ona yönelebilir
     const pv = this.qPreview();
     const shown = pv ? pv.st : st, idx = pv ? pv.k : S.st, done = !pv && S.wait;
@@ -753,7 +788,7 @@ const Story = {
     // "nasıl" satırı · ile ayrılan parçalarından bölünür (kısa yol bir alt satıra iner, seçenek adı ikiye bölünmez)
     const howH = how ? Icons.iconize(how).split(' · ').map(s => `<span class="hq-hs">${s}</span>`).join(' · ') : '';
     el.innerHTML = `<div class="hq-t">${fresh ? `<span class="hq-new">${Tr`Yeni Hedef`}</span>` : ''}${Tr`Bölüm ${S.ch + 1}`} · ${c.t()}</div><div class="hq-o ${done ? 'done' : ''}"><i></i>${txt}</div>${how ? `<div class="hq-h">${howH}</div>` : ''}<div class="hq-d"></div>`;
-    if (fresh) { el.classList.remove('hq-pulse'); void el.offsetWidth; el.classList.add('hq-pulse'); }
+    if (fresh) { el.classList.remove('hq-pulse'); void el.offsetWidth; el.classList.add('hq-pulse'); if (!this.cine) this.scnObjective(txt); }
   },
   /* Günlük: Görevler sekmesi */
   questJournal() {
@@ -773,15 +808,26 @@ const Story = {
     else h += `<p class="qj-end">${Tr`Hikâyeyi bıraktın.`}</p>`;
     return h + '</div>';
   },
-  saveStory() { const S = this.story; if (!S) return null; const o = Object.assign({}, S); delete o.talkQ; delete o.talkCb; delete o.chkT; return o; },
+  saveStory() { const S = this.story; if (!S) return null; const o = Object.assign({}, S); delete o.talkQ; delete o.talkCb; delete o.chkT; delete o.failing; delete o.leashT; delete o.talkHeld; return o; },
   loadStory(d) {
     if (!d) { this.story = null; return; }
     this.story = d; d.wait = false;
     if (!d.id || !STORIES[d.id]) d.id = 'sully';   // eski kayıtlar
     this.storyApplyWorld();
+    const D = this.storyDef();
+    // hikâye sonradan uzadı (ör. Sully'nin Senedi'ne yeni bölümler): bitmiş kayıt sıradaki bölümü bekler
+    if (d.on && d.done && d.ch < D.chapters.length) { d.done = false; this.qChapter(d.ch); return; }
     if (d.on && !d.done) {
+      if (d.await !== undefined) { this.qChapter(d.await); return; }
       // yarıda kalan bölüm başını yeniden kur (konuşmalar geri gelmez)
       if (d.st < 0) { d.ch = Math.max(0, d.ch); this.qChapter(d.ch); return; }
+      // bölüm bitmiş, sıradaki başlamadan kaydedilmiş
+      if (D.chapters[d.ch] && d.st >= D.chapters[d.ch].steps.length) { const c0 = D.chapters[d.ch]; if (c0.afterCard) c0.afterCard.call(this, d); this.qChapter(d.ch + 1); return; }
+      // sahneli bölüm (js/scenario.js): son kontrol noktasından sürer, sahne yeniden kurulur
+      if (D.chapters[d.ch] && D.chapters[d.ch].scene) {
+        if (d.cp && d.cp.ch === d.ch) { this.scnRetry(true); return; }
+        const st0 = d.st; d.st = Math.max(0, d.st); D.chapters[d.ch].scene.call(this, d); d.st = st0;
+      }
       // adım bitmiş, sonrası (konuşma ya da sinematik) sürerken kaydedilmiş
       if (d.fin === d.st) { this.qNext(); return; }
       const c = this.storyDef().chapters[d.ch];
@@ -945,9 +991,19 @@ const STORY_SULLY = [
       { t: () => Tr('Atına bin'), how: 'mount', chk() { return this.player.riding && this.player.riding === this.horse; }, at() { return this.horse; },
         hint: () => Tr`Atına yaklaş ve ${Input.glyph('interact')} ile bin.`,
         done() { const R = this.story.ranch; this.sullyGo(R.x - 30, R.y + 10, true); } },
-      { t: () => Tr('Sully\'nin peşinden çiftliğe git'), chk() { const R = this.story.ranch, P = this.player; return dist(P.x, P.y, R.x, R.y) < 150; }, at() { return this.story.ranch; }, wp: true,
-        hint: () => Tr`Sully'nin ardından sür. ${Input.glyph('sprint')} ile hızlan, basılı tutarsan dörtnala gidersin. ${Input.glyph('map')} Harita'da rota görünür.`,
+      { t: () => Tr('Sully\'nin peşinden çiftliğe git'), chk() { const R = this.story.ranch, P = this.player; return dist(P.x, P.y, R.x, R.y) < 150; }, at() { return this.story.ranch; }, wp: true, follow: true,
+        hint: () => Tr`Sully'nin ardından sür. ${Input.glyph('sprint')} ile hızlan, basılı tutarsan dörtnala gidersin. ${Input.glyph('map')} Harita'da rota görünür. Sully'nin yanında kontrolleri bırakırsan atın onunla yan yana gider.`,
         talk: () => [['S', Tr('Arkamdan gel. Gerçi bu yolları benden iyi bilirsin; çatalda şaşırırsam sen düzeltirsin.')]],
+        // yolda at üstünde sohbet (yanındayken)
+        ride: () => [
+          ['S', Tr('Baban doğuya giderken bir şey bıraktı mı? Bir mektup, bir not?')],
+          ['P', Tr('Bir not. "Sully\'ye uğra" yazıyordu, o kadar.')],
+          ['S', Tr('Hah. Konuşmayı hiç sevmezdi zaten. Ama toprağın dilini bilirdi; ektiği tutardı.')],
+          ['S', Tr('O iki kurak yazı kimse unutmaz. Kuyular kurudu, sığırlar çitlere yaslanıp öldü.')],
+          ['P', Tr('Banka beklemedi ama.')],
+          ['S', Tr('Banka hiç beklemez, evlat. Beklemeyi bilen tek şey topraktır.')],
+          ['S', Tr('Şu sırtı aşınca çiftliğim görünür. Çatısı biraz yamuk; görünce sen de söylersin zaten.')],
+        ],
         cine: () => ({ sc: 'q_ride', lines: [
           ['S', Tr('Otuz bir yıl oldu bu yolu ilk sürdüğüm.')],
           ['S', Tr('Martha arabanın üstündeydi, ben yanında yürüyordum. At alacak paramız yoktu.')],
@@ -962,6 +1018,7 @@ const STORY_SULLY = [
      sabah sürünün izini sür (toynak izi, dışkı), rüzgârı karşına alarak yaklaş, tek atışla temiz vur, deri yüz */
   {
     t: () => Tr('Kümesteki Çakallar'),
+    goals: [{ t: () => Tr('Bütün tavukları kurtar'), ok: (S) => (S.hensSaved || 0) >= COY.HENS }, { t: () => Tr('Avı tek atışta temiz vur'), ok: (S) => !!S.cleanShot }],
     cine() {
       return { sc: 'q_coyote', lines: [
         ['S', Tr('Şşt. Duydun mu?')],
@@ -1027,6 +1084,7 @@ const STORY_SULLY = [
   /* 6 — Alın Teri: itiraf (gece), sabah çalış */
   {
     t: () => Tr('Alın Teri'),
+    goals: [{ t: () => Tr('Bütün işleri bitir'), ok: (S) => (S.choresPaid || 0) >= CHORE.N }],
     pre: () => [['S', Tr('Döndün mü? Kasap seni kazıklamadı, değil mi?')], ['S', Tr('Gel, otur şöyle. Gece uzun.')]],
     cine() {
       return { sc: 'q_porch', lines: [
@@ -1092,6 +1150,7 @@ const STORY_SULLY = [
   /* 8 — Saloon Söylentileri: içki, söylenti, kampın yeri */
   {
     t: () => Tr('Saloon Söylentileri'),
+    goals: [{ t: () => Tr('Kampın yerini barmene para vermeden öğren'), ok: (S) => !!S.campHow && S.campHow !== 'bartender' }],
     cine() {
       return { sc: 'q_saloon', lines: [
         ['S', Tr('Barmene bir içki ısmarla. Sonra sus.')],
@@ -1132,9 +1191,18 @@ const STORY_SULLY = [
   {
     t: () => Tr('Ateş Başında'),
     steps: [
-      { t: () => Tr('Kamp yerine git'), chk() { const s = this.story.site, P = this.player; return dist(P.x, P.y, s.x, s.y) < 150; }, at() { return this.story.site; }, wp: true,
+      { t: () => Tr('Kamp yerine git'), chk() { const s = this.story.site, P = this.player; return dist(P.x, P.y, s.x, s.y) < 150; }, at() { return this.story.site; }, wp: true, follow: true,
         on() { const s = this.story.site; this.sullyGo(s.x + 30, s.y - 10, true); },
-        hint: () => Tr`Haritadaki işarete sür. Sully seni orada bekleyecek.` },
+        hint: () => Tr`Haritadaki işarete sür. Sully seni orada bekleyecek. Yanında kontrolleri bırakırsan atın onunla gider.`,
+        ride: () => [
+          ['S', Tr('Jack\'i ilk gördüğümde çocuktu. Babası bu ovada demircilik yapardı.')],
+          ['P', Tr('Ne oldu da böyle oldu?')],
+          ['S', Tr('Ne olacak? Babası öldü, demirhane satıldı, çocuk sokakta kaldı. Bir gün eline tabanca geçti, sonrası malum.')],
+          ['S', Tr('Bunu ona acıyasın diye anlatmıyorum. Kızıl Jack\'in canı, birini incitince artık yanmıyor.')],
+          ['S', Tr('Yarın kampa yaklaşınca acele etme. Önce gözle, sonra say, sonra karar ver.')],
+          ['P', Tr('Sen bunları nerede öğrendin?')],
+          ['S', Tr('Gençken bir sığır sürüsüyle güneye indim. Orada herkes acele ederdi; çoğu da geri dönmedi.')],
+        ] },
       { t: () => Tr('Kamp kur'), ev: 'camp',
         hint: () => Tr`${Input.glyph('camp')} basılı tutarak kamp kur. Kasabanın dışında ve yakında tehlike yokken kurulabilir.`,
         cine: () => ({ sc: 'q_fire', lines: [
@@ -1155,6 +1223,19 @@ const STORY_SULLY = [
      et (kaçan haydut kaldıysa yolda pusu), tapuyu ver. Silah sesi duyan Sully gelip siperden destek atışı yapar */
   {
     t: () => Tr('Kızıl Jack'),
+    cp: true,
+    goals: [{ t: () => Tr('Jack\'i canlı yakala'), ok: (S) => !!S.alive }, { t: () => Tr('Kimseyi öldürmeden'), ok: (S, M) => !(M.kills > 0) }],
+    // başarım bitiş kartının arkasında kalmasın
+    afterCard() { this.unlock('story'); },
+    // birinci kısmın sonu: Sully'nin teşekkürü, tüfeği; hikâye sürer (js/story_sully2.js)
+    end(S) {
+      const P = this.player;
+      this.earn(S.alive ? 10 : 6, Tr('Sully\'nin teşekkürü'));
+      if (!P.weapons.has('repeater')) { P.giveWeapon('repeater'); P.ammo.repeater = Math.min(AMMO.repeater.max, (P.ammo.repeater || 0) + 24); UI.feed(Tr`Sully'nin eski tüfeği artık senin: ${WEAPONS.repeater.n}`); }
+      this.addHonor(5);
+      S.flags.p1Day = this.day;
+      this.sullyGo(S.ranch.x + 6, S.ranch.y - 4);
+    },
     cine() {
       return { sc: 'q_dawn', lines: [
         ['S', Tr('Dört kişi. Biri nöbette, o da uyukluyor.')],
@@ -1174,15 +1255,32 @@ const STORY_SULLY = [
         hint: () => Tr`${Input.glyph('crouch')} ile çömel: daha az ses çıkarır, daha geç fark edilirsin. Atını geride bırak. Uyuyanın ya da sırtı dönük birinin yanına çömelerek sokulursan ${Input.glyph('work')} basılı tutarak <b>Bayılt</b> ya da <b>Sessizce Bağla</b>.` },
       { t() { const j = this.jackEnt(); return j && j.fleeing ? Tr('Kaçan Jack\'i yakala') : j && j.cornered ? Tr('Jack\'i saklandığı yerde yakala') : Tr('Kızıl Jack\'i etkisiz hâle getir'); },
         how() { const j = this.jackEnt(); return j && j.fleeing && j.mounted ? QUEST_HOW.lasso.call(this) : Tr`${QK('crouch')} çömel, arkasından sokul → ${QK('work')} basılı tut: <b>Bayılt</b> · ya da ${QK('wheel')} <b>Kement</b>`; },
-        chk() { const j = this.jackEnt(); return !!(j && (j.dead || j.state === 'tied' || j.state === 'downed')); }, at() { return this.jackEnt() || this.story.camp; },
+        chk() { const j = this.jackEnt(); return !!(j && (j.dead || j.state === 'tied' || j.state === 'downed')); }, at() { return this.jackEnt() || this.story.camp; }, cp: true,
         hint: () => Tr`Jack'i canlı istiyorsan arkasından çömelerek sokulup <b>Bayılt</b>, ya da <b>kementi</b> seç (${Input.glyph('wheel')}), ${Input.glyph('fire')} ile at, yaklaşıp ${Input.glyph('work')} basılı tutarak bağla. Arkadaşları dağılınca atına atlayıp kaçar. Nişan alırken ${Input.glyph('deadeye')} <b>Odak</b> zamanı yavaşlatır.`,
         done() { const j = this.jackEnt(), S = this.story; S.alive = !!(j && !j.dead); if (j) { j.fleeing = false; j.cornered = false; } } },
       { t: () => Tr('Tapuyu Jack\'in üstünden al'), ev: 'deed', at() { return this.jackEnt(); }, skip() { return this.story.deed; }, chk() { return this.story.deed; },
         hint: () => Tr`Jack'in yanında ${Input.glyph('work')} basılı tut: <b>Tapuyu Al</b>.` },
-      { t() { return this.story.alive ? Tr('Jack\'i şerife canlı teslim et') : Tr('Jack\'in cesedini şerife götür'); }, ev: 'deliver', ok: (e) => e && e.quest === 'rival', at() { const j = this.jackEnt(), P = this.player; if (j && j !== P.carry && !(this.horse && this.horse.load && this.horse.load.includes(j))) return j; return this.sDoor(this.sBld('sheriff'), 4); }, wp: true,
+      { t() { return this.story.alive ? Tr('Jack\'i şerife canlı teslim et') : Tr('Jack\'in cesedini şerife götür'); }, ev: 'deliver', ok: (e) => e && e.quest === 'rival', at() { const j = this.jackEnt(), P = this.player; if (j && j !== P.carry && !(this.horse && this.horse.load && this.horse.load.includes(j))) return j; return this.sDoor(this.sBld('sheriff'), 4); }, wp: true, cp: true, follow: true,
+        // kasabaya dönüş: Sully yanında sürer; Jack sağsa konuşur (ikinci kısmın ilk ipucu)
+        ride(S) {
+          return S.alive ? [
+            ['R', Tr('Bu iş burada bitti mi sanıyorsun, çiftçi?')],
+            ['P', Tr('Senin için bitti.')],
+            ['R', Tr('Hah! O tapuyu canım sıkıldı diye mi çaldım sanıyorsun? Yaşlı bir adamın kâğıdı bana ne kazandırır?')],
+            ['S', Tr('Konuş o zaman, Jack. Kimin için çaldın?')],
+            ['R', Tr('Benim dilim şerifin önünde çözülür. Belki. Tütün getiren olursa.')],
+            ['S', Tr('Duydun mu, {ad}? Bunun arkasında başka biri var.')],
+          ] : [
+            ['S', Tr('Ölüler konuşmaz. Ama bir şeyi merak ediyorum, {ad}.')],
+            ['S', Tr('Jack gibi biri bir çiftçinin tapusunu neden çalsın? Kimseye satamaz ki.')],
+            ['P', Tr('Belki birine satmıştır.')],
+            ['S', Tr('Belki. Belki de biri ona çaldırmıştır.')],
+          ];
+        },
+        rideDelay: 2.5,
         on(S) {
           this.storyRaidEnd(S);
-          const p = this.sDoor(this.sBld('sheriff'), 22); if (p) this.sullyGo(p.x - 14, p.y);
+          const p = this.sDoor(this.sBld('sheriff'), 22); if (p) this.sullyGo(p.x - 14, p.y, true);
           // tapu alınmadan teslim edildiyse bu adım zaten olmuştur
           if (S.jack === 'delivered') { const st = this.qStep(); setTimeout(() => { if (this.qStep() === st && !S.wait) this.qDone(); }, 60); }
         },
@@ -1193,7 +1291,7 @@ const STORY_SULLY = [
         after() { return this.story.alive ? [['W', Tr('Kızıl Jack. Hem de canlı! On yıldır bu masada bunu bekliyordum.')], ['W', Tr('Sully\'ye söyle... Neyse, ben söylerim. Borcum var ona.')]] : [['W', Tr('Kızıl Jack... Keşke canlı olsaydı. Ama bu da bir şey.')]]; } },
       { t: () => Tr('Tapuyu Sully\'ye ver'), ev: 'talk', at() { return this.sullyEnt() || this.story.sully; },
         say: () => [['P', Tr('Bunu kaybetmişsin galiba.')], ['S', Tr('...')], ['S', Tr('Bu benim... Martha\'nın el yazısı, şurada, köşede.')]],
-        cine: () => ({ sc: 'q_finale', cap: { k: Tr('Son'), n: Tr('Sully\'nin Senedi'), s: '' }, lines: [
+        cine: () => ({ sc: 'q_finale', cap: { k: Tr('Birinci Kısım Sonu'), n: Tr('Sully\'nin Senedi'), s: '' }, lines: [
           ['S', Tr('Otuz bir yıl... ve bir kâğıt parçası.')],
           ['S', Tr('Martha görse gülerdi. "Dunham, kâğıda bu kadar bağlanma" derdi.')],
           ['P', Tr('Ama bağlandın.')],
@@ -1237,6 +1335,8 @@ const STORIES = {
         Tr('Yorgun görünüyorsun, {ad}. Otur biraz, toprak kaçmaz.'), Tr('Ne zaman istersen gel. Ahırda yer var, sofrada da.'),
       ],
       chatBusy: () => [Tr('Şimdi değil, evlat. Önce işimizi bitirelim.'), Tr('Bir şey mi unuttun? Ben de çok unuturum, yaştan.'), Tr('Konuşacak çok vaktimiz olacak. Hadi.')],
+      // bölümler arasında (sıradaki görev haritada işaretli)
+      chatWait: () => [Tr('Acele yok. Hazır olduğunda gel; ben buralardayım.'), Tr('Biraz dinlen, {ad}. Ova bir yere kaçmıyor.'), Tr('İşin bitince uğra. Kahve ocakta.')],
       // baskında silah sesini duyunca gelip siperden destek atışı yapar (Jack'e asla)
       support: true,
     },
@@ -1286,13 +1386,7 @@ const STORIES = {
     // çiftlik işlerinde yeterince çalışınca günü bitirmek
     mentorActions(e, S, acts) { return this.choreMentorActs(e, S, acts); },
     tick(S, dt) { this.drunkTick(S, dt); this.choreTick(S, dt); this.storyTrailTick(S, dt); },
-    finish(S) {
-      const P = this.player;
-      this.earn(S.alive ? 10 : 6, Tr('Sully\'nin teşekkürü'));
-      if (!P.weapons.has('repeater')) { P.giveWeapon('repeater'); P.ammo.repeater = Math.min(AMMO.repeater.max, (P.ammo.repeater || 0) + 24); UI.feed(Tr`Sully'nin eski tüfeği artık senin: ${WEAPONS.repeater.n}`); }
-      this.addHonor(5);
-      this.sullyGo(S.ranch.x + 6, S.ranch.y - 4);
-    },
+    finish(S) { this.sullyGo(S.ranch.x + 6, S.ranch.y - 4); },   // hikâyenin sonu: js/story_sully2.js
     epilogue: () => Tr`Hikâye bitti ama hayat sürüyor. Artık ne yapacağın sana kalmış: avlan, çalış, ev kur, âşık ol ya da kanunun öbür yanına geç. <b>Hedefin hâlâ itibar sahibi ve zengin biri olmak.</b> Sully'nin çiftliğinin kapısı sana hep açık.`,
     chapters: STORY_SULLY,
   },
@@ -1603,7 +1697,7 @@ Object.assign(Story, {
   /* questNpc'den: true dönerse olağan davranış atlanır. Destek yerine giderken false (questNpc yürütür) */
   mentorSupport(e, dt) {
     const S = this.story, M = S && this.storyDef().mentor;
-    if (!S || !S.raid || !S.on || S.done || !M.support || !S.camp || !S.site) return false;
+    if (!S || !S.on || S.done || !M.support || !(S.supAt || (S.raid && S.camp && S.site))) return false;
     if ((e.supScan = (e.supScan || 0) - dt) <= 0) { e.supScan = 0.35; this.mentorSupportScan(e, S); }
     if (!S.supOn) return false;
     const g = S.sully;
@@ -1630,14 +1724,14 @@ Object.assign(Story, {
   },
   /* kampta çatışma var mı (kamptan biri seni fark edip saldırıyor ya da Jack kaçıyor); varsa en yakın hedef */
   mentorSupportScan(e, S) {
-    const C = S.camp;
+    const C = S.supAt || S.camp;
     let foe = null, bd = Infinity, fight = false;
     for (const o of this.ents) {
       if (o.kind !== 'npc' || o.dead || o.remove || o.bound || !o.hostile || o.state === 'surrender') continue;
-      if (!((C.pid >= 0 && o.camp === C.pid) || o.quest === 'rival' || dist2(o.x, o.y, C.x, C.y) < 450 * 450)) continue;
+      if (!((C.pid >= 0 && o.camp === C.pid) || o.quest === 'rival' || o.scnFoe || dist2(o.x, o.y, C.x, C.y) < 450 * 450)) continue;
       if (!o.aggro && !o.fleeing) continue;
       fight = true;
-      if (o.quest === 'rival') continue;   // "Onu canlı istiyorum"
+      if (o.quest === 'rival' || o.scnSpare) continue;   // "Onu canlı istiyorum"
       const d = dist(o.x, o.y, e.x, e.y);
       if (d < RAID.SUP.R && d < bd && this.los(e.x, e.y, o.x, o.y)) { bd = d; foe = o; }
     }

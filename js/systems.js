@@ -415,7 +415,7 @@ const GameSystems = {
       Audio_.chime();
     }
   },
-  stat(k, v) { this.stats[k] = (this.stats[k] || 0) + v; },
+  stat(k, v) { this.stats[k] = (this.stats[k] || 0) + v; if (k === 'kills') this.scnKill(v); },
   hasPerk(id) { return !!this.achieved[id]; },
   checkAchievements() {
     const S = this.stats, P = this.player;
@@ -454,6 +454,7 @@ const GameSystems = {
   earn(v, why) {
     this.player.money += v;
     this.stats.earned += v;
+    this.scnEarn(v);
     UI.feed(`💵 +${fmtMoney(v)}${why ? ' — ' + why : ''}`, 'money');
     Audio_.ui('cash');
   },
