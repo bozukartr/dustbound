@@ -26,8 +26,9 @@ const SURV = {
 
 /* Oyuncunun kampı: near: kur tuşuna basınca menünün açıldığı uzaklık (px); see: kampı "gördüğün" uzaklık; lose: görülmeden
    geçince haydutların yerleşebildiği süre (oyun dakikası); far: oyuncu en az bu kadar uzaktayken; perHour: o zaman her oyun
-   saati ele geçirilme olasılığı; pid0: eski kamplardan doğan haydut kamplarının POI kimliklerinin başlangıcı */
-const CAMP_OWN = { near: 120, see: 700, lose: 2880, far: 1600, perHour: 0.05, pid0: 50000 };
+   saati ele geçirilme olasılığı; pid0: eski kamplardan doğan haydut kamplarının POI kimliklerinin başlangıcı; rail: kampın
+   demiryolu hattına en az uzaklığı (px) */
+const CAMP_OWN = { near: 120, see: 700, lose: 2880, far: 1600, perHour: 0.05, pid0: 50000, rail: 96 };
 
 const GameSystems = {
   /* ================= ZAMAN ================= */
@@ -1845,6 +1846,7 @@ const GameSystems = {
       if (dT < 80 || dT > 240) continue;
       if (W.pois.some(p => dist2(p.tx, p.ty, x, y) < 26 * 26)) continue;
       if (others.some(o => dist2(o.x / TS, o.y / TS, x, y) < 90 * 90)) continue;
+      if (W.railNear(x * TS + 8, y * TS + 8, 160)) continue;   // demiryolunun üstüne ya da dibine kurulmaz
       let bad = 0;
       for (let yy = -5; yy <= 5; yy++) for (let xx = -6; xx <= 6; xx++) { const j = (y + yy) * WW + x + xx, tt = W.tile[j]; if (isWaterT(tt) || isCliffT(tt) || (W.flags[j] & 14) || SOLID_O[W.obj[j]] === 1 && W.obj[j] < 20 && (Math.abs(xx) < 3 && Math.abs(yy) < 3)) bad++; }
       if (bad > 3) continue;
@@ -3029,7 +3031,7 @@ const GameSystems = {
       const a = a0 + k / 16 * TAU, x = town.cx + Math.cos(a) * r, y = town.cy + Math.sin(a) * r;
       if (x < 400 || y < 400 || x > WW * TS - 400 || y > WH * TS - 400) continue;
       const s = this.findSpawnPos(x, y, 0, 90);
-      if (!s || W.townAt(s[0], s[1], 45) || W.blocked(s[0], s[1] + 14, 12) || W.nearWater(s[0], s[1], 30)) continue;
+      if (!s || W.townAt(s[0], s[1], 45) || W.blocked(s[0], s[1] + 14, 12) || W.nearWater(s[0], s[1], 30) || W.railNear(s[0], s[1], 260)) continue;
       if (W.towns.some(t => t !== town && dist(t.cx, t.cy, s[0], s[1]) < 1400)) continue;
       if (W.pois.some(p => dist(p.x, p.y, s[0], s[1]) < (p.kind === 'camp' ? 1300 : 380))) continue;
       return { x: s[0], y: s[1] };
@@ -3062,6 +3064,7 @@ const GameSystems = {
     }
     if (!P.has('bedroll')) { UI.feed(Tr('Kamp kurmak için bir Uyku Tulumu gerekir. Genel mağazalarda satılır.'), 'warn'); return; }
     if (W.townAt(P.x, P.y, 30)) { UI.feed(Tr('Kasabaya bu kadar yakın kamp kuramazsın.'), 'warn'); return; }
+    if (W.railNear(P.x, P.y + 14, CAMP_OWN.rail)) { UI.feed(Tr('Demiryoluna bu kadar yakın kamp kuramazsın.'), 'warn'); return; }
     if (this.law.level > 0) { UI.feed(Tr('Aranırken kamp kuramazsın.'), 'warn'); return; }
     for (const e of this.ents) if (!e.dead && ((e.kind === 'npc' && e.hostile && !e.bound) || (e.kind === 'animal' && e.state === 'attack')) && dist2(e.x, e.y, P.x, P.y) < 400 * 400) { UI.feed(Tr('Yakında tehlike var!'), 'warn'); return; }
     if (W.blocked(P.x, P.y + 14, 6)) { UI.feed(Tr('Burası kamp için uygun değil.'), 'warn'); return; }
