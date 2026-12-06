@@ -32,7 +32,8 @@ module.exports = {
           if (!D) { out.missing.push(bg + ': tanım yok'); continue; }
           for (const k of ['title', 'intro', 'outro', 'welcome', 'epilogue']) if (typeof D[k] !== 'function' || String(D[k]()).length < (k === 'title' ? 4 : 20)) out.missing.push(id + '.' + k);
           if (!ACHIEVEMENTS.some(a => a.id === D.ach)) out.missing.push(id + ': başarım ' + D.ach);
-          if (D.chapters.length !== 10) out.missing.push(id + ': ' + D.chapters.length + ' bölüm');
+          // Sully'nin Senedi iki kısım (on altı bölüm, js/story_sully2.js), öbürleri on bölüm
+          if (D.chapters.length !== (id === 'sully' ? 16 : 10)) out.missing.push(id + ': ' + D.chapters.length + ' bölüm');
         }
         I18N.setLang('en');
         for (const bg of BGS) { const D = STORIES[STORY_FOR_BG[bg]]; for (const k of ['title', 'intro', 'welcome']) if (/[ğüşıöçİĞÜŞÖÇ]/.test(D[k]())) out.en.push(D.id + '.' + k); }
@@ -46,7 +47,8 @@ module.exports = {
 
     for (const bg of BGS) {
       await t.step(`${bg}: hikâyesiz başlangıç doğru yerde açılır, hikâye başlamaz`, async () => {
-        const p = await t.page({ init: () => { window.__testNoStory = true; window.__errs = []; const ce = console.error; console.error = (...a) => { window.__errs.push(String(a[0] && a[0].stack || a[0]).slice(0, 300)); ce(...a); }; } });
+        // öbür geçmişler tam sürümde açılır (js/data.js FULL_ONLY_BG)
+        const p = await t.page({ init: () => { window.__testNoStory = true; window.__fullVersion = true; window.__errs = []; const ce = console.error; console.error = (...a) => { window.__errs.push(String(a[0] && a[0].stack || a[0]).slice(0, 300)); ce(...a); }; } });
         const lab = await start(p, bg);
         t.ok(/Açık/.test(lab), 'karakter ekranında hikâye seçeneği açık', lab);
         await t.sleep(2500);
