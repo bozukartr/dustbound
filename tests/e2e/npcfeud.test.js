@@ -37,6 +37,8 @@ module.exports = {
       const r = await p.evaluate(() => {
         const s = ARENA(), P = G.player;
         const deer = new Animal(s[0] + 60, s[1], 'deer'); G.addEnt(deer);
+        // geyik biraz yavaş: kaçış yolu dünyaya göre değişir; kurt (yakında 0,85 hızla) av süresi dolmadan yetişsin
+        deer.def = Object.assign({}, deer.def, { spd: 84 });
         const w = new Animal(s[0] - 40, s[1], 'wolf'); G.addEnt(w);
         TH.goto(s[0] - 300, s[1]);
         G.feudHunt(w, deer);
@@ -54,6 +56,8 @@ module.exports = {
         const s = ARENA(), P = G.player;
         TH.goto(s[0] - 320, s[1]);
         const v = NPCX(s[0] + 40, s[1], 'traveler', { money: 3 }); v.weapon = null;
+        // yolcu ağır kaçar: kovalamaca açık alanın (±150 px) içinde biter (kurt suya girmez; ötedeki bir dere onu yolcudan ayırmasın)
+        v.slow = () => 0.55;
         const w = new Animal(s[0] - 30, s[1], 'wolf'); G.addEnt(w);
         G.feudHunt(w, v);
         const fled = { st: v.state, th: v.threat === w };
@@ -100,7 +104,8 @@ module.exports = {
         const b = NPCX(s[0] - 50, s[1] + 10, 'bandit', { hostile: true, weapon: 'cattleman', home: { x: s[0] - 220, y: s[1], r: 30 } }); b.aggro = false;
         const l = NPCX(s[0] - 40, s[1] + 160, 'law', { weapon: 'repeater' });
         G.robStart(b, v);
-        G.feudTick();
+        // aradaki çalı görüşü yarı olasılıkla keser (losTrace): kanun adamı soygunu birkaç bakışta görür
+        for (let k = 0; k < 30 && !l.feud; k++) G.feudTick();
         const st = { def: l.feud && l.feud.role, tgt: l.feud && l.feud.tgt === b, foe: b.foe === l, aggro: !!b.aggro };
         const tt = RUN(30, () => b.hp < b.maxHp || b.dead || l.hp < l.maxHp);
         return { st, t: tt, bhp: b.hp, lhp: l.hp };

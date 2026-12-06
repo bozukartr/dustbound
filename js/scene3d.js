@@ -36,6 +36,49 @@
   const BACKWALL_O = new Set([O.SHELF, O.BOOKCASE, O.CABINET, O.WARDROBE, O.DRESSER, O.GCLOCK, O.FIREPLACE, O.OVEN, O.ORGAN, O.RACK, O.WASHSTAND, O.SAFE]);
   const HEARTHS = new Set([O.FIREPLACE, O.STOVE, O.FORGE, O.OVEN]);
 
+  /* tabela yazısı: 2D ve Melez'deki yazının (SIGN_TEXT) aynısı. Yazı küçük bir tuvale çizilir (Melez'deki gibi kalın
+     12 px eş aralıklı), saydam olmayan pikseller satır satır birleşik şeritlere ayrılır: [x0, x1, y] (tuval pikseli) ve
+     dolu kutu (x0..x1, y0..y1). Şeritler tabelanın ön yüzüne ince yüzeyler olarak işlenir; aynı yazı bir kez çizilir */
+  const SIGN_RUNS = new Map();
+  function signRuns(txt) {
+    let R = SIGN_RUNS.get(txt);
+    if (R) return R;
+    const cv = signRuns.cv || (signRuns.cv = document.createElement('canvas'));
+    cv.width = 256; cv.height = 24;
+    const c = cv.getContext('2d', { willReadFrequently: true });
+    c.clearRect(0, 0, 256, 24); c.font = 'bold 12px monospace'; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillStyle = '#fff';
+    c.fillText(txt, 2, 12);
+    const d = c.getImageData(0, 0, 256, 24).data, runs = [];
+    let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+    for (let y = 0; y < 24; y++) {
+      let st = -1;
+      for (let x = 0; x <= 256; x++) {
+        const on = x < 256 && d[(y * 256 + x) * 4 + 3] > 120;
+        if (on && st < 0) st = x;
+        else if (!on && st >= 0) { runs.push([st, x, y]); x0 = Math.min(x0, st); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); st = -1; }
+      }
+    }
+    R = { runs, x0, x1, y0, y1 };
+    SIGN_RUNS.set(txt, R);
+    return R;
+  }
+  /* yazıyı iç levhanın ön yüzüne (z) ortalayarak işle. Yazının her pikseli Tam çözünürlükte (dünya birimine 2 piksel)
+     ve kameranın açılış yönünde 1,25 ekran pikseline düşer: yatayda 0,625 birim, dikeyde 38° eğimin kısaltmasını
+     karşılayan 0,625/cos 38° birim. Bir pikselden biraz büyük olduğu için hiçbir satır ya da sütun yuvarlamada düşmez
+     (harf bozulmaz); boyu Melez'deki yazıya yakın. Levhaya sığmazsa küçülür */
+  const SIGN_KX = 0.625, SIGN_KY = 0.625 / Math.cos(38 * Math.PI / 180);
+  function signText(m, txt, cx, cy, z, pw, ph, col) {
+    const R = signRuns(txt), tw = R.x1 - R.x0, th = R.y1 - R.y0;
+    if (!R.runs.length || tw <= 0 || th <= 0) return false;
+    const f = Math.min(1, ph * 2 * 0.94 / (th * SIGN_KY), pw * 2 * 0.92 / (tw * SIGN_KX)), kx = SIGN_KX * f, ky = SIGN_KY * f;
+    const left = cx - tw * kx / 2, top = cy + th * ky / 2, n = [0, 0, 1];
+    for (const [a, e, y] of R.runs) {
+      const xa = left + (a - R.x0) * kx, xb = left + (e - R.x0) * kx, ya = top - (y - R.y0) * ky, yb = ya - ky;
+      m.quad([xa, yb, z], [xb, yb, z], [xb, ya, z], [xa, ya, z], col, n);
+    }
+    return true;
+  }
+
   /* ---------------- bina ---------------- */
   function building(b, W, OX, OZ) {
     const m = new Mesh(24000);
@@ -119,11 +162,12 @@
     }
     // veranda: döşeme, direkler, saçak (oyuncu altındayken delinir)
     const porch = !d.ruin && type !== 'station' && type !== 'barn' && type !== 'hermit';
+    const pTop = Math.min(Hw - 1, type === 'stable' ? DH + 5 : 34), pPH = pTop - 2, pAD = 6.5;   // saçağın üst kenarı, ucu, derinliği
     m.set({ mat: MAT.FLOOR, flags: 0, param: 0 });
     m.box(X0 + Wd / 2, 0.45, Z1 + 8, Wd / 2, 0.45, 8, C(b.modern ? '#a89c88' : '#86663f'));
     if (porch) {
       // dar saçak: kapı ve pencerelerin üstünde kalır (yukarıdan bakışta cepheyi örtmez); uçlarda ince direk
-      const top = Math.min(Hw - 1, type === 'stable' ? DH + 5 : 34), PH = top - 2, AD = 6.5;
+      const top = pTop, PH = pPH, AD = pAD;
       const posts = b.w >= 10 ? 3 : 2;
       for (let i = 0; i < posts; i++) {
         const x = X0 + 1.5 + i * (Wd - 3) / (posts - 1);
@@ -179,18 +223,26 @@
       m.box(X0 + Wd / 2, yt + 0.8, Z1 - 0.8, Wd / 2 + 2.6, 0.9, 2.2, shade(wallC, -0.32));
       m.box(X0 + Wd / 2, Hw + 0.4, Z1 + 0.6, Wd / 2 + 1.5, 0.5, 0.8, shade(wallC, -0.25));
     }
-    if (d.sign) {
-      const sc = C(d.sign), sy = gable ? (type === 'stable' || type === 'barn' ? DH + 5 : Hw - 6) : Hw + (d.tall ? 4.5 : 6.5), sw = gable ? Math.min(Wd * 0.3, 22) : Wd * 0.32, sh = gable ? 3.6 : (d.tall ? 4 : 5);
-      if (type !== 'church' && type !== 'house') {
-        m.set({ mat: MAT.SOLID, flags: F.HIDECUT, param: SIDE.s });
-        m.box(X0 + Wd / 2, sy, Z1 + 0.5, sw, sh, 0.45, mixc(sc, C('#3a2a1a'), 0.15));
-        m.box(X0 + Wd / 2, sy, Z1 + 0.75, sw - 1, sh - 1, 0.35, sc);
-        const ink = mixc(sc, INK, 0.75), nl = Math.max(4, Math.round(sw / 3.6));
-        for (let k = 0; k < nl; k++) m.box(X0 + Wd / 2 - sw + 2.4 + k * (2 * sw - 4.8) / Math.max(1, nl - 1), sy, Z1 + 1.15, 0.8 + rng() * 0.5, sh * 0.42, 0.12, ink);
-      }
+    let signTxt = '';
+    if (d.sign && type !== 'church' && type !== 'house') {
+      // tabela ve yazısı (2D ve Melez'deki gibi: modern binada koyu levhada altın yazı, öbürlerinde levha renginde koyu yazı).
+      // Yeri eğik kameradan görünür olmalı: yalancı cephede saçağın üstünde; alınlığı sokağa bakan yapıda alınlıkta, saçağın
+      // üstünde; çatısı sokağa eğik yapıda duvarın üst kısmı saçakların arasında kaldığından veranda saçağının ucunda durur
+      const sc = b.modern ? C('#1e2a24') : C(d.sign), sx = X0 + Wd / 2;
+      let sy, sz = Z1, sw, sh;
+      if (!gable) { sh = 5; sw = Wd * 0.32; sy = Hw + (d.tall ? 5 : 6.5); }
+      else if (gz) { sh = 5; sw = Math.min(Wd * 0.34, 32); sy = Hw + sh + 1.2; }
+      else if (porch) { sh = 5; sw = Math.min(Wd * 0.34, 32); sy = pPH + sh + 0.3; sz = Z1 + pAD - 1.4; }
+      else { sh = 5; sw = Math.min(Wd * 0.34, 32); sy = Hw - 6; }
+      m.set({ mat: MAT.SOLID, flags: F.HIDECUT, param: SIDE.s });
+      m.box(sx, sy, sz + 0.5, sw, sh, 0.45, b.modern ? C('#c8a850') : mixc(sc, C('#3a2a1a'), 0.15));
+      m.box(sx, sy, sz + 0.75, sw - 1, sh - 1, 0.35, sc);
+      const txt = typeof SIGN_TEXT === 'undefined' ? '' : type === 'property' ? (b.owned ? 'HOME' : 'FOR SALE') : SIGN_TEXT[type];
+      if (txt && signText(m, txt, sx, sy, sz + 1.16, sw - 1, sh - 1, b.modern ? C('#ead490') : C('#1a120c'))) signTxt = txt;
     }
     // baca: ocaklı yapıda arka duvarda (duman bu tepeden çıkar)
     const extra = {};
+    if (signTxt) extra.sign = signTxt;   // tabelaya işlenen yazı
     if (swing) extra.swing = swing;
     if (leaf) extra.leaf = leaf;
     let hearthX = null;
@@ -692,5 +744,5 @@
     return { mesh: new GPUMesh(gl, gm), ground: true, tex, rect: [tx0, ty0, tw, th] };
   }
 
-  Object.assign(D3, { STD, buildingPart, objectsPart, railsPart, terrainPart, palette, poleDir });
+  Object.assign(D3, { STD, buildingPart, objectsPart, railsPart, terrainPart, palette, poleDir, signRuns });
 })();

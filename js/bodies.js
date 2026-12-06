@@ -8,6 +8,7 @@
    tamamını öbürü alır. Sayılmayanlar: oturan, uyuyan, yatan (yaralı, baygın), bağlı, kementteki, ölü, gizli ve
    başka kattaki gövdeler, hikâye kişileri. Yerinden oynamayan (sabit): bağlı at; olduğu yerde duran NPC (esnaf, nöbetçi)
    ağırdır, zorla itilir (yolu kapatıp kimseyi kilitlemez).
+   Yırtıcı ile avladığı (kovaladığı) hayvan ya da kişi birbirini itmez: yetişip ısırabilir.
    Kaçış: ilerleyemeden yürümeye çalışan NPC ya da hayvan (dar kapıda karşılaşma, park etmiş arabanın arkasında
    sıkışma) kısa süre gövdelerin ve arabaların içinden geçebilir (ghostT): kimse kalıcı olarak takılmaz.
    ========================================================== */
@@ -103,6 +104,7 @@ const BodySystems = {
           if (j <= i) continue;
           const B = list[j];
           if (A.fixed && B.fixed) continue;
+          if (A.e.prey === B.e || B.e.prey === A.e) continue;   // yırtıcı ile avı: yetişip ısırabilsin
           // en derin örtüşen daire çifti
           const na = this.bodyCircles(A, ca), nb = this.bodyCircles(B, cb), rr = A.r + B.r;
           let best = 0, nx = 0, ny = 0;

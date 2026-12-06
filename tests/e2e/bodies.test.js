@@ -68,6 +68,29 @@ module.exports = {
       t.ok(r[0].aa === 0 && r[1].aa === 1 && r[2].aa === 1, 'yumuşatmada kenar yumuşatma geçişi çizilir, kapalıyken çizilmez', r);
     });
 
+    await t.step('3B tabelalarda 2D ve Melez\'deki yazı: saloon, genel mağaza, ahır', async () => {
+      const r = await p.evaluate(async () => {
+        const frames = (n) => new Promise(res => { let k = 0; const f = () => (++k >= n ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+        window.__d3Soft = true; G.settings.gfx = 2; G.applySettings();
+        const out = {};
+        for (const ty of ['saloon', 'general', 'stable']) {
+          const tw = TH.town('harlow'), b = G.world.buildings.find(q => q.town === tw.id && q.type === ty) || G.world.buildings.find(q => q.type === ty);
+          if (!b) continue;
+          TH.goto(b.door.x, b.door.y + 40);
+          let part = null;
+          for (let k = 0; k < 40 && !part; k++) { await frames(2); part = D3.state.scene && D3.state.scene.bparts.get(b.id); }
+          const R = D3.signRuns(SIGN_TEXT[ty]);
+          out[ty] = { sign: part && part.sign, runs: R.runs.length, h: R.y1 - R.y0 };
+        }
+        G.settings.gfx = 0; G.applySettings();
+        return out;
+      });
+      for (const ty of ['saloon', 'general', 'stable']) {
+        t.ok(r[ty] && r[ty].sign === { saloon: 'SALOON', general: 'GENERAL', stable: 'STABLE' }[ty], `${ty}: tabelaya yazı işlendi`, r);
+        t.ok(r[ty].runs > 15 && r[ty].h >= 7, `${ty}: yazı pikselleri var`, r[ty]);
+      }
+    });
+
     await t.step('oyuncu yayanın içinden geçemez, onu iter; üst üste doğan yayalar ayrılır', async () => {
       const r0 = await p.evaluate(() => { const o = ARENA(), P = G.player; window.N1 = NPCX(P.x + 14, P.y); return { x0: N1.x }; });
       await p.keyboard.down('KeyD'); await t.sleep(1500); await p.keyboard.up('KeyD');
@@ -174,12 +197,12 @@ module.exports = {
         const d = new Animal(o[0] - 80, o[1] + 40, 'deer'); d.ang = 0; d.state = 'idle'; d.t = 99; G.addEnt(d);
         out.rump = G.fireRay(d.x - 5, d.y - 50, Math.PI / 2, 120, 1, P, {}) === d;
         out.miss = G.fireRay(d.x + 30, d.y - 50, Math.PI / 2, 120, 1, P, {}) === null;
-        // ok: karede ~23 px giden ok, enlemesine duran geyiği atlamaz
-        const hp0 = d.hp;
-        G.projs.push({ type: 'arrow', x: d.x, y: d.y - 60, vx: 0, vy: 700, life: 1, dmg: 5, owner: P, ang: Math.PI / 2 });
-        d.ang = 0;
+        // ok: karede ~23 px giden ok, enlemesine duran (yerinden kıpırdamayan) geyiği atlamaz
+        const d2 = new Animal(o[0] + 60, o[1] + 60, 'deer'); d2.ang = 0; d2.update = () => {}; G.addEnt(d2);
+        const hp0 = d2.hp;
+        G.projs.push({ type: 'arrow', x: d2.x + 3, y: d2.y - 60, vx: 0, vy: 700, life: 1, dmg: 5, owner: P, ang: Math.PI / 2 });
         RUN(0.3);
-        out.arrow = d.hp < hp0;
+        out.arrow = d2.hp < hp0;
         return out;
       });
       t.ok(r.head, 'atlının atının başına gelen mermi atlıyı vurdu', r);

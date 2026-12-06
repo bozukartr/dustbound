@@ -1326,7 +1326,7 @@ const UI = {
   },
   drawMapStatic(c, w, h) {
     const W = G.world, M = this.map, d = this.mapDPR;
-    const ok = (im) => im.complete || !(this._mapPend = true);   // simge yüklenmediyse katman kısa süre sonra yeniden çizilir
+    const ok = (im) => !!im && (im.complete || !(this._mapPend = true));   // simge yüklenmediyse katman kısa süre sonra yeniden çizilir (bilinmeyen simge: çizilmez)
     c.setTransform(d, 0, 0, d, 0, 0);
     // masa: koyu deri, haritanın çevresinde yanık kenarlı kâğıt
     c.fillStyle = '#3a2a1c'; c.fillRect(0, 0, w, h);

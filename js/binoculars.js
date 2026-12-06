@@ -87,7 +87,7 @@ const BinocSystems = {
     if (e.kind === 'animal') return { ic: 'paw', bad: e.def.beh === 'hostile' || e.def.beh === 'skittish' };
     if (e.role === 'bandit' || e.role === 'target' || e.hostile) return { ic: 'skull', bad: true };
     if (e.isLaw) return { ic: 'star', bad: false };
-    return { ic: 'hat', bad: false };
+    return { ic: 'talk', bad: false };   // sıradan biri (simge kümesinde şapka simgesi yok)
   },
   /* Görüşteki şeyleri etiketle, uzaktaki yerleri haritada işaretle */
   binocScan() {
