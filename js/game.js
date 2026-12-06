@@ -28,8 +28,9 @@ const G = {
   fx: { flash: 0, shake: 0, muzzle: 0, boom: 0, lightning: 0 },
   cam: { x: 0, y: 0, ox: 0, oy: 0, sx(x) { return x - G.cam.ox; }, sy(y) { return y - G.cam.oy; } },
   scale: 3, vw: 640, vh: 360,
-  settings: { awareMarks: true, imarks: true, master: 0.7, music: 0.4, sfx: 0.7, amb: 0.5, mixV: 2, zoom: 0, fps: false, shake: true, aimAssist: 2, aimSens: 1, d3Sens: 0.5, tone: 0, lang: null, padGlyphs: 0, guideNew: true, hudScale: 2, meters: 0, mapHide: [], gfx: 0, gpu: 0,
-    // grafik (Ayarlar → Grafik): hazır seviye Yüksek, kare hızı sınırsız, parlaklık normal (js/fx.js GFX)
+  settings: { awareMarks: true, imarks: true, master: 0.7, music: 0.4, sfx: 0.7, amb: 0.5, mixV: 2, zoom: 0, fps: false, shake: true, aimAssist: 2, aimSens: 1, d3Sens: 0.5, tone: 0, lang: null, padGlyphs: 0, guideNew: true, hudScale: 2, meters: 0, mapHide: [], gfx: 2, gfxAuto: true, gfxV: 1, smooth: 1, gpu: 0,
+    // grafik (Ayarlar → Grafik): çizim 3B (gfxAuto: oyuncu kendisi seçmedi; ekran kartı desteklemezse sessizce Melez'e döner),
+    // hazır seviye Yüksek, kare hızı sınırsız, parlaklık normal (js/fx.js GFX)
     gfxPreset: 2, fpsCap: 0, bright: 2, ...GFX_PRESETS[2] },
   timers: { spawn: 0, disc: 0, ach: 0, fire: 0, amb: 0, gps: 0, hud: 0, radar: 0, dev: 0, leg: 0 },
   coldness: 0, hotness: 0, feltTemp: 20, nearFire: false, heatLoad: 0, coldLoad: 0,
@@ -109,6 +110,8 @@ const G = {
       if (s) {
         // eski varsayılan ses seviyeleri (fazla yüksekti) yeni varsayılanlara iner; oyuncunun kendi seçtiği değer korunur
         if (!s.mixV) { const D = { master: [0.8, 0.7], sfx: [0.8, 0.7], music: [0.5, 0.4], amb: [0.6, 0.5] }; for (const k in D) if (s[k] === D[k][0]) s[k] = D[k][1]; s.mixV = 2; }
+        // 3B artık varsayılan çizim: eski varsayılanda (Melez) kalan ayar bir kez 3B'ye geçer; Klasik seçen Klasik'te kalır
+        if (!s.gfxV) { if (!s.gfx) { s.gfx = 2; s.gfxAuto = true; } s.gfxV = 1; }
         Object.assign(this.settings, s);
       }
       GFX.migrate(this.settings, s);
@@ -583,6 +586,7 @@ const G = {
       }
       e.update(sdt);
     }
+    this.bodyTick(sdt);   // gövde çarpışmaları: canlılar birbirinin içinden geçmez (js/bodies.js)
     this.updateProjectiles(sdt);
     this.ambientLife(sdt);
     for (const tr of this.trains) tr.update(sdt);
@@ -855,14 +859,25 @@ const G = {
       const p = L[i];
       if (p.type === 'arrow') {
         p.life -= dt;
-        const steps = 3;
+        // ara adımlar hıza göre (adım ≤ 3 px): ince duvar bandı ve dar gövde atlanmaz; isabet kutusu mermininkiyle aynı
+        const steps = Math.max(2, Math.min(16, Math.ceil(Math.hypot(p.vx, p.vy) * dt / 3)));
         let done = false;
         for (let s = 0; s < steps && !done; s++) {
           p.x += p.vx * dt / steps; p.y += p.vy * dt / steps;
           if (this.world.isSolidPx(p.x, p.y) && !this.world.isWaterPx(p.x, p.y)) { done = true; break; }
           for (const e of this.ents) {
             if (e.dead || e === p.owner || e === this.player.riding || e.kind === 'camp' || e.kind === 'prop' || e.kind === 'pelt' || e.kind === 'crate' || e.kind === 'gun' || e === this.horse || this.floorHid(e)) continue;
-            if (dist2(e.x, e.y, p.x, p.y) < (e.r + 2) * (e.r + 2)) { e.hurt(p.dmg, 'player', 'arrow'); if (e.kind === 'npc' && !e.dead) Juice.flinch(e, Math.atan2(p.vy, p.vx), 0.9); done = true; break; }
+            if (Math.abs(e.x - p.x) > 40 || Math.abs(e.y - p.y) > 40) continue;
+            if (e.kind === 'wagon') {
+              // arabada: koltuk sürücüye isabet, gövde ve atlar oku tutar
+              if (e.seat && dist2(e.seat.x, e.seat.y, p.x, p.y) < 81) { e.hurt(p.dmg, 'player', 'arrow'); done = true; break; }
+              if (e.bx !== undefined && e.circles().some(c => dist2(c[0], c[1], p.x, p.y) < (c[2] + 1) * (c[2] + 1))) { e.hurt(p.dmg, 'player', 'body'); done = true; break; }
+              continue;
+            }
+            const n = this.hitCircles(e, HITC, 0.5);
+            let hitE = false;
+            for (let k = 0; k < n && !hitE; k++) hitE = dist2(HITC[k * 3], HITC[k * 3 + 1], p.x, p.y) < HITC[k * 3 + 2] * HITC[k * 3 + 2];
+            if (hitE) { e.hurt(p.dmg, 'player', 'arrow'); if (e.kind === 'npc' && !e.dead) Juice.flinch(e, Math.atan2(p.vy, p.vx), 0.9); done = true; break; }
           }
         }
         if (done || p.life <= 0) L.splice(i, 1);
@@ -871,20 +886,25 @@ const G = {
         p.life -= dt; p.t += dt;
         const tg = p.tg;
         if (tg && !tg.dead && !tg.bound && !tg.remove) { const sp = Math.hypot(p.vx, p.vy), aa = Math.atan2(tg.y - p.y, tg.x - p.x); p.vx = Math.cos(aa) * sp; p.vy = Math.sin(aa) * sp; }
-        p.x += p.vx * dt; p.y += p.vy * dt;
-        let hit = null;
+        let hit = null, wall = false;
         const end = () => { if (p.snd) p.snd.stop(0.15); L.splice(i, 1); };   // ip sesi ilmekle biter
-        if (this.world.isSolidPx(p.x, p.y) && !this.world.isWaterPx(p.x, p.y)) { end(); continue; }
-        for (const e of this.ents) {
-          if (e.dead || e.remove || e.bound || this.floorHid(e)) continue;
-          let r;
-          if (e.kind === 'npc') { if (e.role === 'spouse' || e.role === 'child') continue; r = e.r + (e.mounted ? 7 : 4); }
-          else if (e.kind === 'animal') { if (e.def.shape === 'snake' || e.def.shape === 'gator') continue; r = e.r + 4; }
-          else if (e.kind === 'wagon') { if (!e.driver || e.hauler || e.coach) continue; r = 12; }   // sürücüyü arabadan çeker
-          else continue;
-          const hc = e.kind === 'wagon' ? e.seat : e;
-          if (dist2(hc.x, hc.y, p.x, p.y) < r * r) { hit = e; break; }
+        // ara adımlar (adım ≤ 4 px): ilmek ince duvarın ya da dar gövdenin içinden geçmez
+        const n = Math.max(1, Math.min(10, Math.ceil(Math.hypot(p.vx, p.vy) * dt / 4)));
+        for (let s = 0; s < n && !hit && !wall; s++) {
+          p.x += p.vx * dt / n; p.y += p.vy * dt / n;
+          if (this.world.isSolidPx(p.x, p.y) && !this.world.isWaterPx(p.x, p.y)) { wall = true; break; }
+          for (const e of this.ents) {
+            if (e.dead || e.remove || e.bound || this.floorHid(e)) continue;
+            let r;
+            if (e.kind === 'npc') { if (e.role === 'spouse' || e.role === 'child') continue; r = e.r + (e.mounted ? 7 : 4); }
+            else if (e.kind === 'animal') { if (e.def.shape === 'snake' || e.def.shape === 'gator') continue; r = e.r + 4; }
+            else if (e.kind === 'wagon') { if (!e.driver || e.hauler || e.coach) continue; r = 12; }   // sürücüyü arabadan çeker
+            else continue;
+            const hc = e.kind === 'wagon' ? e.seat : e;
+            if (dist2(hc.x, hc.y, p.x, p.y) < r * r) { hit = e; break; }
+          }
         }
+        if (wall) { end(); continue; }
         if (hit) {
           if (hit.kind === 'animal') this.lassoAnimal(hit);
           else if (hit.kind === 'wagon') this.lassoHit(hit.throwDriver());
@@ -1466,6 +1486,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(InfluenceSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(GuardSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(FeudSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(RoadEventSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(BodySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HighGround));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HaulSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(LegendSystems));

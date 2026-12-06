@@ -2164,7 +2164,7 @@ const UI = {
      Sağda odaktaki ayarın açıklaması durur. ◀ ▶ değiştirir, Q/E sekme, Alt varsayılana döndürür. */
   openSettings(tab = 0, focusKey = null) {
     const S = G.settings;
-    const DEF = { awareMarks: true, imarks: true, master: 0.8, music: 0.5, sfx: 0.8, amb: 0.6, zoom: 0, fps: false, shake: true, aimAssist: 2, aimSens: 1, d3Sens: 0.5, tone: 0, padGlyphs: 0, guideNew: true, hudScale: 2, meters: 0, gfx: 0, gpu: 0,
+    const DEF = { awareMarks: true, imarks: true, master: 0.8, music: 0.5, sfx: 0.8, amb: 0.6, zoom: 0, fps: false, shake: true, aimAssist: 2, aimSens: 1, d3Sens: 0.5, tone: 0, padGlyphs: 0, guideNew: true, hudScale: 2, meters: 0, gfx: 2, smooth: 1, gpu: 0,
       gfxPreset: 2, fpsCap: 0, bright: 2, ...GFX_PRESETS[2] };
     const OPTL = {
       aimAssist: [Tr('Kapalı'), Tr('Hafif'), Tr('Standart'), Tr('Tam Kilit')], aimSens: [Tr('Düşük'), Tr('Normal'), Tr('Yüksek')],
@@ -2172,7 +2172,7 @@ const UI = {
       zoom: [Tr('Otomatik'), '1x', '2x', '3x', '4x', '5x'],
       hudScale: HUD_SCALES.map(v => Math.round(v * 100) + '%'), meters: [Tr('Gerektiğinde'), Tr('Her Zaman')],
       gpu: this.gpuOpts(),
-      gfxPreset: [Tr('Düşük'), Tr('Orta'), Tr('Yüksek'), Tr('Ultra'), Tr('Özel')], hyRes: [Tr('Tam'), Tr('Yarım')],
+      gfxPreset: [Tr('Düşük'), Tr('Orta'), Tr('Yüksek'), Tr('Ultra'), Tr('Özel')], hyRes: [Tr('Tam'), Tr('Yarım')], smooth: [Tr('Kapalı'), Tr('Hafif'), Tr('Güçlü')],
       fpsCap: [Tr('Sınırsız'), '144', '120', '60', '30'], shadows: [Tr('Kapalı'), Tr('Düşük'), Tr('Yüksek'), Tr('Ultra')],
       lightN: GFX.LIGHTS.map(String), weather: [Tr('Az'), Tr('Tam')], parts: [Tr('Az'), Tr('Normal'), Tr('Çok')], smoke: [Tr('Az'), Tr('Tam')],
       bright: ['−20%', '−10%', Tr('Normal'), '+10%', '+20%'],
@@ -2201,8 +2201,9 @@ const UI = {
       { n: Tr('Grafik'), g: 'sun', rows: [
         ['gfxPreset', Tr('Hazır Ayar'), 'opt', Tr('Bütün grafik ayarlarını tek seçimle kurar. Düşük: zayıf bilgisayarlar ve tümleşik ekran kartları için; Melez yarım çözünürlükte, gölge, parlama, bulut ve süslemeler kapalı. Orta: yarım çözünürlük, sade gölge ve temel efektler. Yüksek: oyunun tam görünümü. Ultra: daha ince güneş gölgesi ve daha çok parçacık. Aşağıdan tek bir ayarı değiştirince seviye Özel olur.')],
         ['_hDraw', Tr('Çizim'), 'hdr'],
-        ['gfx', Tr('Çizim Yöntemi'), 'opt', Tr('Melez: iki kat piksel ayrıntısı, güneşe göre gölgeler, duvarda duran gece ışıkları, ışıyan pencereler ve fenerler. Klasik: eski düz çizim; zayıf bilgisayarlar için daha hafif. 3B: dünya üç boyutlu çizilir; fare kamerayı döndürür ve nişanı taşır, radar kamerayla döner (geliştirme aşamasında). Ekran kartı bulunamazsa Klasik kullanılır.')],
+        ['gfx', Tr('Çizim Yöntemi'), 'opt', Tr('3B (varsayılan): dünya üç boyutlu çizilir; fare kamerayı döndürür ve nişanı taşır, radar kamerayla döner. Melez: iki kat piksel ayrıntısı, güneşe göre gölgeler, duvarda duran gece ışıkları, ışıyan pencereler ve fenerler. Klasik: eski düz çizim; zayıf bilgisayarlar için daha hafif. Ekran kartı 3B çizimi desteklemiyorsa oyun Melez çizime (o da açılamazsa Klasik çizime) geçer.')],
         ['hyRes', Tr('Çözünürlük'), 'opt', Tr('Melez ve 3B çizimin ekrana çizildiği yoğunluk. Tam: dünya pikseli başına 2x2 piksel; pikseller daha ince, ışık, gölge ve dış hatlar daha keskin, kamera yarım piksel adımlarla kayar. Yarım: dünya pikseli başına 1 piksel; ekran kartının işi dörtte bire iner, kare sayısı en çok bu ayarla artar.'), 'hy3'],
+        ['smooth', Tr('Yumuşatma'), 'opt', Tr('3B görüntünün yumuşaklığı. Hafif: ışık tonları arasında yumuşak geçiş, daha hafif titreşim deseni ve dış hatlar, yumuşak gölge kenarı ve kenar tırtıklarının yumuşatılması; piksel görünümü korunur. Güçlü: tonlar daha akıcı, titreşim ve dış hatlar daha silik, gölge kenarı daha geniş. Kapalı: keskin piksel görünümü (eski çizim).'), 'd3'],
         ['fpsCap', Tr('Kare Hızı Sınırı'), 'opt', Tr('Saniyede en çok kaç kare çizileceği. Sınırsız: ekranın tazeleme hızı kadar. 60\'ı tutturamayan bilgisayarda 30 seçmek, 30 ile 50 arasında dalgalanan kare hızından daha akıcı görünür; dizüstünde pil ve ısı da azalır.')],
         ['gpu', Tr('Ekran Kartı'), 'opt', Tr('Oyunun çizileceği ekran kartı. Otomatik, varsa güçlü (harici) kartı kullanır. Dizüstünde tasarruflu (tümleşik) kart pili uzatır ama Melez çizimde kare sayısı düşer.')],
         ['_hLight', Tr('Işık ve Gölge'), 'hdr'],
@@ -2287,6 +2288,7 @@ const UI = {
       // hazır seviye: ←/→ dört seviye arasında döner (Özel'den sağa Düşük, sola Ultra); Özel yalnızca tıklanarak seçilir
       else if (k === 'gfxPreset' && direct === undefined) { const c = S.gfxPreset; S.gfxPreset = c >= GFX.CUSTOM ? (d > 0 ? 0 : GFX.CUSTOM - 1) : (c + d + GFX.CUSTOM) % GFX.CUSTOM; }
       else if (t === 'opt') { const n = OPTL[k].length; S[k] = direct !== undefined ? direct : ((S[k] === undefined ? 1 : S[k]) + d + n) % n; }
+      if (k === 'gfx') S.gfxAuto = false;   // çizim yöntemini oyuncu seçti: 3B açılamazsa bildirilir
       // hazır seviye seçilince bütün grafik ayarları kurulur (Özel seçilirse değerler kalır); tek ayar değişince seviye yeniden bulunur
       if (k === 'gfxPreset') GFX.apply(S, S.gfxPreset);
       else if (GFX_KEYS.includes(k)) S.gfxPreset = GFX.presetOf(S);
@@ -2365,6 +2367,7 @@ const UI = {
       onAlt: () => {
         const g0 = S.gpu || 0;
         for (const r of TABS[m.tab].rows) if (r[0] in DEF) S[r[0]] = DEF[r[0]];
+        if (TABS[m.tab].rows.some(r => r[0] === 'gfx')) S.gfxAuto = true;   // varsayılan 3B: açılamazsa sessizce Melez
         if ((S.gpu || 0) !== g0) this.gpuAsk = true;
         G.applySettings(); G.saveSettings(); gpuLoad(); render(); this.feed(Tr('Bu sekmedeki ayarlar varsayılana döndü.'));
       },

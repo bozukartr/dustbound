@@ -112,7 +112,17 @@ class Ent {
     }
     return true;
   }
+  /* Hareket: tek karedeki yol gövde yarıçapından uzunsa (dörtnala at, otomobil, savrulma, düşük kare hızı) ara adımlara
+     bölünür; her adım çarpışma denetiminden geçer, ince duvar bandı ya da direk atlanıp içinden geçilmez */
   move(dx, dy) {
+    const L = Math.abs(dx) + Math.abs(dy), st = Math.max(2, (this.r || 4) * 0.9);
+    if (L <= st) return this.move1(dx, dy);
+    const n = Math.min(10, Math.ceil(Math.hypot(dx, dy) / st)), sx = dx / n, sy = dy / n;
+    let any = false;
+    for (let k = 0; k < n; k++) { if (this.move1(sx, sy)) any = true; else break; }
+    return any;
+  }
+  move1(dx, dy) {
     // noIndoor: bina içine giremez; uzun gövdeliler (at) için burun ve sağrı da denetlenir, baş kapıdan içeri uzanmasın
     const ba = this.mounted && this.hAng !== undefined ? this.hAng : this.ang;   // atlı NPC'de gövde atın baktığı yöndedir
     const c = this.len ? Math.cos(ba) : 0, s = this.len ? Math.sin(ba) : 0;

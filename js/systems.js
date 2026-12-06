@@ -1169,6 +1169,21 @@ const GameSystems = {
     }
     return v;
   },
+  /* İsabet kutusu: insan (yaya) tek daire; at, atlı ve uzun hayvan boyunca üç daire (baş, gövde, sağrı). out: [x, y, r]×n */
+  hitCircles(e, out, pad = 0) {
+    const horse = e.kind === 'horse', mnt = e.kind === 'npc' && e.mounted;
+    const r = (e.r || 4) + (horse ? 3 : 1.5) + pad;
+    let len = 0, a = e.ang;
+    if (horse) len = e.len || 11;
+    else if (mnt) { len = 11; a = e.hAng === undefined ? e.ang : e.hAng; }
+    else if (e.kind === 'animal' && e.def && e.def.len) len = e.def.len * 0.5;
+    out[0] = e.x; out[1] = e.y; out[2] = r;
+    if (len <= r) return 1;
+    const c = Math.cos(a), s = Math.sin(a), rr = Math.max(2.5, r - (mnt ? 1 : 0.5));
+    out[3] = e.x + c * len * 0.7; out[4] = e.y + s * len * 0.7; out[5] = rr;
+    out[6] = e.x - c * len * 0.6; out[7] = e.y - s * len * 0.6; out[8] = rr;
+    return 3;
+  },
   fireRay(ox, oy, ang, range, dmg, owner, opts = {}) {
     const dx = Math.cos(ang), dy = Math.sin(ang);
     const W = this.world;
@@ -1187,7 +1202,7 @@ const GameSystems = {
         if ((W.flags[idx] & 8) || isCliffT(W.tile[idx]) || o === O.BOULDER || o === O.RUINWALL || o === O.CRATE || o === O.BARREL || o === O.WAGON || (o && o < 20 && Math.random() < 0.6)) { wallD = s; break; }
       }
     }
-    let hit = null, hd = wallD;
+    let hit = null, hd = wallD, hitBody = false;
     // koruma (js/guards.js) yalnızca düşmana ve saldıran hayvana isabet ettirir; atışından önce yolun açık olduğuna bakar.
     // Savunan NPC (js/npcfeud.js: kanun adamı, direnen yolcu) haydudu ve avlanan, saldıran yırtıcıyı vurur
     const cands = opts.guard || opts.def ? this.ents.filter(e => (e.kind === 'npc' && e.hostile && !e.dead) || (e.kind === 'animal' && !e.dead && (e.state === 'attack' || (opts.def && (e.state === 'hunt' || e.state === 'eat')))))
@@ -1199,11 +1214,32 @@ const GameSystems = {
       if (e.kind === 'camp' || e.kind === 'prop' || e.kind === 'pelt' || e.kind === 'crate' || e.kind === 'gun' || (e === this.horse && owner === this.player)) continue;
       if (e === this.player.riding && owner === this.player) continue;
       if (opts.npc && e.kind === 'npc' && owner.role === e.role) continue;
-      const r = e.kind === 'wagon' ? 9 : (e.r || 4) + (e.kind === 'horse' ? 3 : 1.5);
-      if (Math.abs(e.x - ox) > range + 20 || Math.abs(e.y - oy) > range + 20) continue;
-      const hc = e.kind === 'wagon' ? e.seat : e;   // arabada isabet: sürücü koltuğu çevresi
-      const t = rayCircle(ox, oy, dx, dy, hc.x, hc.y, r);
-      if (t >= 0 && t < hd) { hd = t; hit = e; }
+      if (Math.abs(e.x - ox) > range + 40 || Math.abs(e.y - oy) > range + 40) continue;
+      // isabet kutusu: insan tek daire; at, atlı ve uzun hayvan boyunca iki daire (baş ve sağrı da vurulur); arabada
+      // sürücü koltuğu (sürücüye isabet), gövde ve atlar mermiyi tutar (siper)
+      let t = -1, body = false;
+      if (e.kind === 'wagon') {
+        if (e.seat) t = rayCircle(ox, oy, dx, dy, e.seat.x, e.seat.y, 9);
+        if (e.bx !== undefined) for (const c of e.circles()) { const tc = rayCircle(ox, oy, dx, dy, c[0], c[1], c[2] + 1); if (tc >= 0 && (t < 0 || tc < t - 1)) { t = tc; body = true; } }
+      } else {
+        const n = this.hitCircles(e, HITC);
+        for (let k = 0; k < n; k++) { const tc = rayCircle(ox, oy, dx, dy, HITC[k * 3], HITC[k * 3 + 1], HITC[k * 3 + 2]); if (tc >= 0 && (t < 0 || tc < t)) t = tc; }
+      }
+      if (t >= 0 && t < hd) { hd = t; hit = e; hitBody = body; }
+    }
+    // NPC'lerin ve korumanın mermisini de arabalar ve tren vagonları tutar (oyuncunun mermisi arabayı yukarıda vurur)
+    let cover = false;
+    const block = (cx, cy, r) => { const tc = rayCircle(ox, oy, dx, dy, cx, cy, r); if (tc >= 0 && tc < hd) { hd = tc; hit = null; cover = true; } };
+    if (opts.npc || opts.guard || opts.def) for (const w of this.wagonsNow || []) {
+      if (w === owner || w.rider === owner || w.bx === undefined || Math.abs(w.x - ox) > range + 60 || Math.abs(w.y - oy) > range + 60) continue;
+      if (w.rider === this.player && opts.npc) continue;   // oyuncunun sürdüğü araba: mermi sürücüye (oyuncuya) gider
+      for (const c of w.circles()) block(c[0], c[1], c[2] + 1);
+    }
+    for (const tr of this.trains || []) {
+      const B = tr.box, cc = tr.circles;
+      if (!B || !cc || (this.player.passenger && this.player.passenger === tr)) continue;
+      if (Math.max(ox, ox + dx * hd) < B[0] || Math.min(ox, ox + dx * hd) > B[2] || Math.max(oy, oy + dy * hd) < B[1] || Math.min(oy, oy + dy * hd) > B[3]) continue;
+      for (let i = 0; i < cc.length; i++) block(cc[i][0], cc[i][1], TRAIN_HW);
     }
     // ıskalayan mermi nişan noktasının biraz ötesinde yere saplanır (opts.gd): toz görünür yerde kalkar
     if (!hit && opts.gd && opts.gd < hd) hd = opts.gd;
@@ -1217,7 +1253,7 @@ const GameSystems = {
       // yere yığılabilir (canlı yakalanabilsin, hikâye bozulmasın)
       else {
         if (owner && owner !== this.player) hit.hurtBy = owner;   // vuranı bilsin: kaçar ya da karşılık verir (js/npcfeud.js)
-        hit.hurt(dmg, owner === this.player || (opts.guard && (hit.isLaw || hit.role === 'target' || hit.quest || hit.storyNpc)) ? 'player' : 'npc', 'gun');
+        hit.hurt(dmg, owner === this.player || (opts.guard && (hit.isLaw || hit.role === 'target' || hit.quest || hit.storyNpc)) ? 'player' : 'npc', hitBody ? 'body' : 'gun');
         // savunan NPC'nin vurduğu haydut ona döner
         if (opts.def && hit.kind === 'npc' && hit.hostile && !hit.dead) { hit.foe = owner; hit.foeT = 10; hit.aggro = true; }
       }
@@ -1236,7 +1272,7 @@ const GameSystems = {
       if (Math.abs(ex - this.player.x) < 700 && Math.abs(ey - this.player.y) < 500) FX.impact(ex, ey, ang);
       // isabetsiz mermi: duvar/taşta sekme, toprakta gömülme
       const W2 = this.world, st = W2.tileAtPx(ex, ey);
-      if (hd < range - 2) Audio_.play(W2.buildingAtPx(ex, ey) || W2.indoorPx(ex, ey) ? 'hit_wood' : (st === T.ROCK || st === T.CLIFF || st === T.REDROCK || st === T.MESA) || Math.random() < 0.25 ? 'ricochet' : 'hit_dirt', { x: ex, y: ey });
+      if (hd < range - 2) Audio_.play(cover || W2.buildingAtPx(ex, ey) || W2.indoorPx(ex, ey) ? 'hit_wood' : (st === T.ROCK || st === T.CLIFF || st === T.REDROCK || st === T.MESA) || Math.random() < 0.25 ? 'ricochet' : 'hit_dirt', { x: ex, y: ey });
     }
     return hit;
   },

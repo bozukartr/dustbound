@@ -376,10 +376,11 @@ class Wagon extends Ent {
     return { x: this.bx + Math.cos(this.bang) * 8 * WAGON_K, y: this.by + Math.sin(this.bang) * 8 * WAGON_K };
   }
   /* Oyuncunun ateşi: sürücü isabet alabilir, almazsa atları kamçılayıp kaçar */
-  hurt(dmg, by) {
+  hurt(dmg, by, how) {
     if (by !== 'player' || this.rider === G.player || !this.driver || this.hauler || this.coach) return;
     if (this.kidnap) G.kidAlarm(this.kidnap);   // kaçıranların arabası (js/roadevents.js)
-    if (chance(this.kidnap ? 0.6 : 0.45)) { const n = this.throwDriver(); n.hurt(dmg, 'player', 'gun'); return; }
+    // gövdeye ya da atlara gelen mermi sürücüye değmez: sürücü yalnızca atları kamçılar
+    if (how !== 'body' && chance(this.kidnap ? 0.6 : 0.45)) { const n = this.throwDriver(); n.hurt(dmg, 'player', 'gun'); return; }
     if (!(this.panicT > 0)) Bubbles.add(this, pick([Tr('Haydut var!'), Tr('Deh! Deh!'), Tr('Vurmayın!')]), 2);
     this.panicT = 14;
   }

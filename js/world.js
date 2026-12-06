@@ -622,6 +622,8 @@ class World {
     // köşe örneklemesi (gövde karoları hariç: onlar aşağıda daire–daire testiyle)
     const sp = (x, y) => { const s = this.solid[(y >> 4) * WW + (x >> 4)]; return s !== 5 && this.isSolidPx(x, y); };
     if (sp(px - r, py - r) || sp(px + r, py - r) || sp(px - r, py + r) || sp(px + r, py + r)) return true;
+    // kenar ortaları ve merkez: köşelerin arasına düşen ince duvar bandı (4–6 px) gövdenin içine girmesin
+    if (r >= 2 && (sp(px, py) || sp(px - r, py) || sp(px + r, py) || sp(px, py - r) || sp(px, py + r))) return true;
     // merdiven kolu: ince korkuluklar köşe örneklemesinin arasında kalmasın diye gövde kutusuyla denetlenir
     const s6 = (x, y) => { const i = (y >> 4) * WW + (x >> 4); return this.solid[i] === 6 ? i : -1; };
     const k6 = Math.max(s6(px - r, py - r), s6(px + r, py - r), s6(px - r, py + r), s6(px + r, py + r));

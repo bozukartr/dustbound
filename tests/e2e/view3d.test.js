@@ -44,7 +44,8 @@ module.exports = {
         return !!ri && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(c.getParameter(ri.UNMASKED_RENDERER_WEBGL));
       });
       if (!soft) return;   // ekran kartlı makinede bu yol sınanamaz
-      await p.evaluate(() => { G.settings.gfx = 2; G.applySettings(); });
+      // oyuncu 3B'yi kendisi seçti (gfxAuto false): açılamazsa bildirilir. Varsayılan 3B sessizce döner (bodies testi)
+      await p.evaluate(() => { G.settings.gfx = 2; G.settings.gfxAuto = false; G.applySettings(); });
       await frames(3);
       const r = await p.evaluate(() => ({ gfx: G.settings.gfx, ok: D3.state.ok, toast: [...[...document.querySelectorAll('.toast')].map(e => e._key), ...(UI.toastQ || []).map(q => q.key)].join(' | ') }));
       t.eq(r.gfx, 0, 'ayar Melez\'e döndü');

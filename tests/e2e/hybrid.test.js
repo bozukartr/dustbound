@@ -32,10 +32,10 @@ module.exports = {
       t.ok(await p.evaluate(() => G.hybridOn()), 'zorlanınca melez açılır');
     });
 
-    await t.step('ayarlarda Grafik sekmesinde Çizim Yöntemi satırı var; varsayılan Melez', async () => {
-      const r = await p.evaluate(() => { UI.openSettings(3); const has = !!document.querySelector('.st-row[data-k="gfx"]') && /Grafik|Graphics/.test(document.querySelector('.st-tabs .tab.on').textContent); UI.closeAll(); return { has, gfx: G.settings.gfx }; });
+    await t.step('ayarlarda Grafik sekmesinde Çizim Yöntemi satırı var; varsayılan 3B, yazılım çiziminde Melez\'e döner', async () => {
+      const r = await p.evaluate(() => { UI.openSettings(3); const has = !!document.querySelector('.st-row[data-k="gfx"]') && /Grafik|Graphics/.test(document.querySelector('.st-tabs .tab.on').textContent); UI.closeAll(); return { has, gfx: G.settings.gfx, auto: G.settings.gfxAuto, d3: D3.state.ok }; });
       t.ok(r.has, 'Grafik sekmesinde');
-      t.eq(r.gfx, 0, 'varsayılan Melez');
+      t.ok(r.gfx === 0 && r.auto && !r.d3, 'varsayılan 3B açılamadı (yazılım çizimi): sessizce Melez', r);
     });
 
     await t.step('kasabayı iki kat piksel yoğunluğuyla çizer, bina örtüsü ve parçalar pişer', async () => {
