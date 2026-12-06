@@ -4,7 +4,9 @@
    - at arabası geçitten önce durur, tren geçince karşıya geçer
    - rayda duran araba görünce tren fren yapıp önünde durur, yol açılınca devam eder
    - duran trenin vagonları katıdır: kimse içinden geçemez
-   - yoldaki hayvan arabadan ürküp kenara kaçar, araba onu ezmez */
+   - yoldaki hayvan arabadan ürküp kenara kaçar, araba onu ezmez
+   - ray yatağı boştur (kaya, ağaç, çadır yok), telgraf direkleri rayın dibinde durmaz; haydut kampları ve işaretli yerler
+     raydan uzaktır, rayın dibine kamp kurulmaz */
 module.exports = {
   name: 'Demiryolu güvenliği',
   timeout: 300000,
@@ -177,6 +179,61 @@ module.exports = {
       t.ok(r.fled && !r.dead, 'geyik ürküp kaçtı', r);
       t.eq(r.overlap, 0, 'araba geyiğin üstünden geçmedi');
       t.ok(r.moved > 60, 'araba yoluna devam etti', r);
+    });
+
+    await t.step('ray yatağı boş (kaya, ağaç, çadır yok); direkler rayın dibinde değil; kamplar ve işaretli yerler raydan uzak; raya yakın kamp kurulmaz', async () => {
+      const r = await p.evaluate(() => {
+        const W = G.world, ON = {};
+        for (const k in O) ON[O[k]] = k;
+        // hattın noktalarının 18 px yakınındaki nesneler (bina içi hariç)
+        const near = new Map();
+        for (const L of W.rails) for (const [px, py] of L) {
+          const cx = Math.floor(px / 16), cy = Math.floor(py / 16);
+          for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+            const x = cx + dx, y = cy + dy, i = y * WW + x, o = W.obj[i];
+            if (!o || (W.flags[i] & 8) || near.has(i)) continue;
+            if (Math.hypot(x * 16 + 8 - px, y * 16 + 8 - py) < 18) near.set(i, ON[o] || o);
+          }
+        }
+        // telgraf direkleri ve kamplar
+        let poles = 0, polesNear = 0;
+        for (let i = 0; i < W.obj.length; i++) if (W.obj[i] === O.POLE) { poles++; if (W.railNear((i % WW) * 16 + 8, ((i / WW) | 0) * 16 + 8, 20)) polesNear++; }
+        const camps = W.pois.filter(q => q.kind === 'camp' && !q.dyn).map(q => W.railNear(q.x, q.y, 144));
+        const marks = W.pois.filter(q => q.kind === 'landmark').map(q => W.railNear(q.x, q.y, 128));
+        // açık arazide bir ray noktası: yanına kamp kurulmaz, 200+ px ötesine kurulur
+        TH.clearNpcs(); G.law.level = 0;
+        if (!G.player.has('bedroll')) G.player.addItem('bedroll');
+        let res = null;
+        for (const L of W.rails) for (let k = 4; k < L.length - 4 && !res; k += 6) {
+          const [x, y] = L[k], [qx, qy] = L[k + 2], a = Math.atan2(qy - y, qx - x), nx = -Math.sin(a), ny = Math.cos(a);
+          if (W.townAt(x, y, 40)) continue;
+          const nearP = [x + nx * 30, y + ny * 30];
+          if (W.blocked(nearP[0], nearP[1] + 14, 7) || W.isWaterPx(nearP[0], nearP[1])) continue;
+          let far = null;
+          for (let o = 200; o <= 520 && !far; o += 20) for (const sg of [1, -1]) {
+            const fx = x + nx * o * sg, fy = y + ny * o * sg;
+            if (!W.blocked(fx, fy + 14, 7) && !W.isWaterPx(fx, fy) && !W.townAt(fx, fy, 40) && !W.railNear(fx, fy + 14, 100) && !W.indoorPx(fx, fy)) { far = [fx, fy]; break; }
+          }
+          if (!far) continue;
+          if (G.camp) { G.camp.remove = true; G.camp = null; }
+          TH.goto(nearP[0], nearP[1]);
+          G.setupCamp(); UI.closeAll();
+          const nearCamp = !!(G.camp && !G.camp.remove);
+          const cf = G.cfFree(nearP[0], nearP[1]);
+          TH.goto(far[0], far[1]);
+          G.setupCamp(); UI.closeAll();
+          const farCamp = !!(G.camp && !G.camp.remove);
+          if (G.camp) G.packCamp();
+          res = { nearCamp, farCamp, cf };
+        }
+        return { near: [...near.values()], poles, polesNear, camps: camps.length, campsNear: camps.filter(Boolean).length, marks: marks.length, marksNear: marks.filter(Boolean).length, res };
+      });
+      t.eq(r.near.length, 0, 'hattın dibinde nesne yok', r.near.slice(0, 10));
+      t.ok(r.poles > 20 && r.polesNear === 0, 'telgraf direkleri hattın 20 px yakınında değil', { poles: r.poles, near: r.polesNear });
+      t.ok(r.camps > 0 && r.campsNear === 0, 'haydut kampları raydan en az 9 karo uzak', r);
+      t.eq(r.marksNear, 0, 'işaretli yerler raydan en az 8 karo uzak');
+      t.ok(r.res && !r.res.nearCamp && !r.res.cf, 'rayın dibine kamp kurulmaz (oyuncu ve yoldaki yabancı)', r.res);
+      t.ok(r.res && r.res.farCamp, 'raydan uzakta kamp kurulur', r.res);
     });
   },
 };

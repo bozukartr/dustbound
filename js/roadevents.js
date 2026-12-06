@@ -197,6 +197,7 @@ const RoadEventSystems = {
   cfFree(x, y) {
     const W = this.world, C = ROADEV.CAMP;
     if (W.blocked(x, y, 8) || W.blocked(x + C.LOG[0], y + C.LOG[1], 5) || W.blocked(x + 16, y - 9, 9) || W.blocked(x + C.SEAT[0], y + C.SEAT[1], 5) || W.isWaterPx(x, y) || W.indoorPx(x, y)) return false;
+    if (W.railNear(x, y, 96)) return false;   // demiryolunun üstüne ya da dibine kurulmaz
     // yolun üstüne değil, kenarına kurulur (yol, köprü, döşeli zemin)
     for (const [dx, dy] of [[0, 0], [C.LOG[0], C.LOG[1]], [16, -9], [C.SEAT[0], C.SEAT[1]], [-14, -10], [26, 6]]) {
       const t = W.tileAtPx(x + dx, y + dy);

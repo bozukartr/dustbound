@@ -704,6 +704,7 @@ I18N.add('en', {
     "{0} saat geçti...": "{0} {0:hour|hours} passed...",
     "Kamp kurmak için bir Uyku Tulumu gerekir. Genel mağazalarda satılır.": "You need a Bedroll to set up camp. General stores sell them.",
     "Kasabaya bu kadar yakın kamp kuramazsın.": "You can't camp this close to town.",
+    "Demiryoluna bu kadar yakın kamp kuramazsın.": "You can't camp this close to the railroad.",
     "Aranırken kamp kuramazsın.": "You can't set up camp while wanted.",
     "Yakında tehlike var!": "There's danger nearby!",
     "Burası kamp için uygun değil.": "This isn't a good spot for a camp.",

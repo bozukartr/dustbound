@@ -767,6 +767,8 @@ class World {
     await step(Tr('Ormanlar büyüyor...'), 0.72);
     this.genObjects();
     this.clearDoorways();
+    this.clearRailBed();
+    delete this._railG;   // üretimin geçici ızgarası (dünyanın alanı değil: önbellek ve kayıt bilmez)
     this.computeSolid();
     await step(Tr('Harita çiziliyor...'), 0.85);
     this.buildMapImage();
@@ -1522,6 +1524,8 @@ class World {
             if (isCliffT(t)) this.tile[idx] = T.ROCK;
             this.flags[idx] |= 1;
           }
+          // ray yatağı boş kalır: binaların çevresinden dolaşan hat, önceden konmuş kaya, ağaç ve çadırın üstünden geçmez
+          if (kind === 'rail' && d <= r + 0.9) this.obj[idx] = 0;
         });
       }
     }
@@ -1596,8 +1600,11 @@ class World {
   findSpot(near, bio, opts = {}) {
     const cx = Math.round(near[0] * WW), cy = Math.round(near[1] * WH);
     const minD = opts.minD || 30;
+    // demiryolundan uzak: yapının alanı (yoksa 9 karo) ve 4 karo pay raya değmez (kamp, kaya, ağaç rayın üstüne düşmez)
+    const F0 = opts.foot, rg = this.railGrid((F0 ? Math.max(-F0[0], -F0[1], F0[2], F0[3]) : 9) + 4);
     const ok = (x, y) => {
       if (x < 12 || y < 12 || x >= WW - 12 || y >= WH - 12) return false;
+      if (rg[((y / CG) | 0) * CW + ((x / CG) | 0)]) return false;
       const t = this.tile[y * WW + x];
       if (opts.coast) {
         if (isWaterT(t) || isCliffT(t)) return false;
@@ -1629,6 +1636,40 @@ class World {
       foot = null;
     }
     return [cx, cy];
+  }
+  /* Demiryoluna yakın kaba hücreler (CG karo): hattın d karo çevresi işaretli. Önemli yerler (haydut kampı dahil) raydan
+     uzak kurulur. Hat sayısı değişince (ya da üretim sonunda) yeniden kurulur */
+  railGrid(d) {
+    const C = this._railG && this._railG.n === this.rails.length ? this._railG : (this._railG = { n: this.rails.length, m: new Map() });
+    let g = C.m.get(d);
+    if (g) return g;
+    g = new Uint8Array(CW * CHH);
+    const rc = Math.ceil(d / CG), P = TS * CG;
+    for (const r of this.rails) for (let k = 0; k < r.length; k += (k + 2 < r.length ? 2 : 1)) {
+      const cx = Math.floor(r[k][0] / P), cy = Math.floor(r[k][1] / P);
+      for (let y = Math.max(0, cy - rc); y <= Math.min(CHH - 1, cy + rc); y++) for (let x = Math.max(0, cx - rc); x <= Math.min(CW - 1, cx + rc); x++) g[y * CW + x] = 1;
+    }
+    C.m.set(d, g);
+    return g;
+  }
+  /* (px, py) demiryolu hattına d pikselden yakın mı (oyun sırasında: kamp kurma, yol olayının kampı, saklı kamp) */
+  railNear(px, py, d) {
+    const R = 64, d2 = d * d;
+    for (const r of this.rails) {
+      const bb = r.bb || (r.bb = World.railBoxes(r, R));
+      for (let k = 0; k * 4 < bb.length; k++) {
+        if (px < bb[k * 4] - d || px > bb[k * 4 + 2] + d || py < bb[k * 4 + 1] - d || py > bb[k * 4 + 3] + d) continue;
+        for (let i = k * R; i < Math.min((k + 1) * R, r.length - 1); i++) if (segDist2(px, py, r[i][0], r[i][1], r[i + 1][0], r[i + 1][1]) < d2) return true;
+      }
+    }
+    return false;
+  }
+  /* Ray yatağı: hattın 1,3 karo yakınında hiçbir nesne kalmaz (kaya, ağaç, çit, çadır, tabela...); bina içine dokunulmaz.
+     Üretimin son adımı: hangi aşamada konmuş olursa olsun rayın üstünde nesne durmaz */
+  clearRailBed() {
+    for (const r of this.rails) for (let k = 0; k < r.length; k++) {
+      this.carveCircle((r[k][0] - 8) / TS, (r[k][1] - 8) / TS, 1.3, (tx, ty, d, i) => { if (!(this.flags[i] & 8)) this.obj[i] = 0; });
+    }
   }
   /* Yapının kaplayacağı alan [dx0, dy0, dx1, dy1] (karo): yol, köprü, ray, kasaba, bina ve tarla yok */
   footClear(x, y, f) {
@@ -1712,16 +1753,20 @@ class World {
      çevresinden yumuşak bir kavisle dolaştırılır. Noktaların sayısı değişmez (kayıtlardaki yol indeksleri korunur),
      yalnızca yerleri kayar. Yapılar zaten yoldan ve raydan uzak kurulur; bu adım yalnızca güvencedir. */
   routeAroundBuildings() {
-    const obs = [];
-    const fp = (x0, y0, x1, y1) => obs.push([x0 * TS, y0 * TS, x1 * TS, y1 * TS]);
+    // obs: yolların ve rayların dolaştığı engeller; obsR yalnızca rayların (haydut kampı ve işaretli yerler de)
+    const obs = [], obsR = [];
+    const fp = (x0, y0, x1, y1, railOnly) => { const b = [x0 * TS, y0 * TS, x1 * TS, y1 * TS]; if (!railOnly) obs.push(b); obsR.push(b); };
+    this._railG = null;   // hat değişebilir
     for (const p of this.pois) {
       if (p.kind === 'farm') fp(p.tx - 12, p.ty - 8, p.tx + 14, p.ty + 11);
       else if (p.kind === 'property') fp(p.tx - 6, p.ty - 5, p.tx + 8, p.ty + 7);
+      else if (p.kind === 'camp') fp(p.tx - 9, p.ty - 9, p.tx + 10, p.ty + 10, true);   // haydut kampı: çadırlar, ateş, sandık
+      else if (p.kind === 'landmark') fp(p.tx - 9, p.ty - 9, p.tx + 10, p.ty + 10, true);   // işaretli yer: kaya, ağaç, duvar halkası
     }
     for (const b of this.buildings) if (!b.town) fp(b.x, b.y, b.x + b.w, b.y + b.h + 1);
     // yedek rota (A*) için kapalı kaba hücreler: engel, su, köprü, uçurum, kasaba ve bina
     const blocked = new Uint8Array(CW * CHH), PX = CG * TS;
-    for (const o of obs) for (let cy = Math.max(0, Math.floor((o[1] - 16) / PX)); cy <= Math.min(CHH - 1, Math.floor((o[3] + 16) / PX)); cy++)
+    for (const o of obsR) for (let cy = Math.max(0, Math.floor((o[1] - 16) / PX)); cy <= Math.min(CHH - 1, Math.floor((o[3] + 16) / PX)); cy++)
       for (let cx = Math.max(0, Math.floor((o[0] - 16) / PX)); cx <= Math.min(CW - 1, Math.floor((o[2] + 16) / PX)); cx++) blocked[cy * CW + cx] = 1;
     for (let cy = 0; cy < CHH; cy++) for (let cx = 0; cx < CW; cx++) {
       if (blocked[cy * CW + cx]) continue;
@@ -1735,7 +1780,7 @@ class World {
     }
     for (const r of this.roads) if (!r.spur) this.routeAround(r.pts, obs, 14, false, blocked);
     for (const l of this.lines) {
-      if (!this.routeAround(l.pts, obs, 12, true, blocked)) continue;
+      if (!this.routeAround(l.pts, obsR, 12, true, blocked)) continue;
       l.cum = [0];
       for (let i = 1; i < l.pts.length; i++) l.cum.push(l.cum[i - 1] + dist(l.pts[i - 1][0], l.pts[i - 1][1], l.pts[i][0], l.pts[i][1]));
       l.len = l.cum[l.cum.length - 1];
@@ -2121,12 +2166,20 @@ class World {
         }
       }
     }
-    // telgraf direkleri demiryolu boyunca
+    // telgraf direkleri demiryolu boyunca: hattın yönüne dik, 2,25 karo yanında; hat boyunca hep aynı yanda (ilki kuzeyde,
+    // dikey hatta doğuda). Başka bir rayın dibine, yola, binaya ve suya konmaz
+    const railAdj = (x, y) => { for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 1; xx <= x + 1; xx++) if (this.inb(xx, yy) && (this.flags[yy * WW + xx] & 2)) return true; return false; };
     for (const r of this.rails) {
-      for (let k = 0; k < r.length; k += 9) {
-        const [px, py] = r[k];
-        const nx = (px >> 4) + 2, ny = (py >> 4) - 2;
-        if (this.inb(nx, ny) && !(this.flags[ny * WW + nx] & 10) && !isWaterT(this.t(nx, ny))) this.obj[ny * WW + nx] = O.POLE;
+      let sx = 0, sy = 0;
+      for (let k = 0; k + 1 < r.length; k += 9) {
+        const [px, py] = r[k], [qx, qy] = r[Math.min(r.length - 1, k + 2)];
+        const L = Math.hypot(qx - px, qy - py) || 1;
+        let nx = -(qy - py) / L, ny = (qx - px) / L;
+        if (sx || sy ? nx * sx + ny * sy < 0 : ny > 0.01 || (Math.abs(ny) <= 0.01 && nx < 0)) { nx = -nx; ny = -ny; }
+        sx = nx; sy = ny;
+        const tx = Math.floor((px + nx * 36) / TS), ty = Math.floor((py + ny * 36) / TS), i = ty * WW + tx;
+        if (!this.inb(tx, ty) || (this.flags[i] & 10) || isWaterT(this.tile[i]) || this.tile[i] === T.ROAD || this.tile[i] === T.BRIDGE || railAdj(tx, ty)) continue;
+        this.obj[i] = O.POLE;
       }
     }
     function pick6(h, arr) { return arr[Math.floor(h * arr.length) % arr.length]; }
