@@ -25,6 +25,7 @@
   const AHEAD = 0.13;            // oyuncu ekran merkezinin bu kadar (görüntü yüksekliği oranı) altında: önde daha çok yer
   const AIM_TOP = 0.12, P_LOW = 0.86;  // nişan ekranın tepesinden bu paydan yukarı çıkmaz; oyuncu bu çizgiden aşağı inmez
   const AIM_H = 11;              // nişan ve imleç bu yükseklikteki düzleme bakar (gövde hizası)
+  const SOFT = [0, 0.5, 1];      // yumuşatma (Ayarlar → Grafik): Kapalı, Hafif, Güçlü → çizicinin yumuşatma gücü
   const S = D3.state = { ok: true, scene: null, err: null, cap: [], pool: [], meshes: new Map(), skels: new Map(), ms: 0, frames: 0, loads: [], leafK: new WeakMap(), crouchK: new WeakMap(),
     yaw: 0, pitch: PITCH, aim: AIM_DEF, look: false, relock: false, vc: null, ahead: 1, la: null, wantLock: 0,
     cam: { c: 1, s: 0, st: Math.sin(PITCH), ct: Math.cos(PITCH), u: 0, w: 0, cx: 0, cy: 0, ox: 0, oy: 0, vw: 1, vh: 1, la: 0, ok: false } };
@@ -604,6 +605,7 @@
       sunCol: day ? dd.sunCol : NIGHT.sunCol, sky: mix3(NIGHT.sky, dd.sky, n), ground: mix3(NIGHT.ground, dd.ground, n),
       sunK: day ? 0.62 * fade * k * Math.max(0.3, dl) : 0.28 * (1 - dl),
       ambK: lerp(0.22, 0.33, dl) + S0.cloud * 0.05 * dl, nightMul: lerp(0.5, 1, n), night: S0.dark > 0.35, wind: 1,
+      soft: SOFT[g.settings.smooth] !== undefined ? SOFT[g.settings.smooth] : SOFT[1],   // Ayarlar → Grafik → Yumuşatma
     };
   }
   // mx, my: görüntü merkezi (dünya), VR: görünen alanın yarıçapı
@@ -1100,11 +1102,13 @@
      Melez'e döner (o da açılamıyorsa oyun Klasik çizer), kaydedilir ve bildirilir. 3B yeniden seçilirse yine bildirilir. */
   function fallback(g, e) {
     console.warn('3B çizim açılamadı', e);
-    S.ok = false; S.soft = !!(e && e.soft); S.err = String((e && e.message) || e);
+    // yazılım çizimi bilgisi korunur: aynı hata yeniden bildirilince (yalnızca ileti) testlerin zorla açması çalışsın
+    S.ok = false; S.soft = e && typeof e === 'object' ? !!e.soft : !!S.soft; S.err = String((e && e.message) || e);
     g.settings.gfx = 0;
     try { g.saveSettings(); } catch (x) {}
     const hy = g.hybridOn();
-    try { UI.toast(Tr('3B çizim kapatıldı'), hy ? Tr('Ekran kartı 3B çizimi desteklemiyor; oyun Melez çizimle sürüyor.') : Tr('Ekran kartı 3B çizimi desteklemiyor; oyun Klasik çizimle sürüyor.'), 'warn'); } catch (x) {}
+    // 3B oyuncunun kendi seçimiyse bildirilir; varsayılan 3B açılamadıysa oyun sessizce Melez (ya da Klasik) çizer
+    if (!g.settings.gfxAuto) try { UI.toast(Tr('3B çizim kapatıldı'), hy ? Tr('Ekran kartı 3B çizimi desteklemiyor; oyun Melez çizimle sürüyor.') : Tr('Ekran kartı 3B çizimi desteklemiyor; oyun Klasik çizimle sürüyor.'), 'warn'); } catch (x) {}
     g.resize();
   }
   const render = G.render;

@@ -59,17 +59,19 @@ const RailSystems = {
       const B = tr.box || (tr.box = [0, 0, 0, 0]), m = TRAIN_HL + 7;
       B[0] = bx0 - m; B[1] = by0 - m; B[2] = bx1 + m; B[3] = by1 + m;
     }
-    // katı arabalar: hayvanlar ve sahipsiz atlar içlerinden geçemez (yayalar ve oyuncu kasaba içinde
-    // park etmiş arabaların arasından geçebilir; arabalar onlar için zaten durur, onlar da arabadan kaçar)
+    // katı arabalar: oyuncu, yayalar, atlılar, hayvanlar ve atlar içlerinden geçemez (park etmiş arabanın arkasında
+    // sıkışan NPC kısa süre içinden geçebilir: ghostT, js/bodies.js)
     const wn = this.wagonsNow || (this.wagonsNow = []);
     wn.length = 0;
     for (let i = 0; i < this.ents.length; i++) { const o = this.ents[i]; if (o.kind === 'wagon' && !o.remove && !o.hide) wn.push(o); }
   },
-  /* (x, y, r) bir arabanın gövdesine ya da atlarına giriyor mu: yalnızca hayvanlar ve atlar için */
+  /* (x, y, r) bir arabanın gövdesine ya da atlarına giriyor mu: oyuncu (yaya), NPC, hayvan ve at için */
   wagonBlock(x, y, r, self) {
     const L = this.wagonsNow;
-    if (!L || !self || (self.kind !== 'animal' && self.kind !== 'horse')) return null;
+    if (!L || !self) return null;
     const P = this.player;
+    if (self.kind !== 'animal' && self.kind !== 'horse' && self.kind !== 'npc' && self !== P) return null;
+    if (self.ghostT > this.t) return null;   // sıkışmış NPC: kısa süre içinden geçer
     for (const o of L) {
       if (o === self || Math.abs(o.x - x) > 80 || Math.abs(o.y - y) > 80) continue;
       if (self && (o.rider === self || self.riding === o || o.driverEnt === self || (self === P && P.riding === o))) continue;

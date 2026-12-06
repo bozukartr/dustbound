@@ -46,10 +46,10 @@ module.exports = {
         return o;
       });
       t.ok(/Grafik/.test(r.tab), 'Grafik sekmesi', r.tab);
-      t.eq(r.keys, ['gfxPreset', 'gfx', 'hyRes', 'fpsCap', 'gpu', 'shadows', 'ao', 'lightN', 'lightOcc', 'bloom', 'clouds', 'weather', 'parts', 'tracks', 'smoke', 'sway', 'ambient', 'grade', 'vignette', 'tone', 'bright'], 'satırlar');
+      t.eq(r.keys, ['gfxPreset', 'gfx', 'hyRes', 'smooth', 'fpsCap', 'gpu', 'shadows', 'ao', 'lightN', 'lightOcc', 'bloom', 'clouds', 'weather', 'parts', 'tracks', 'smoke', 'sway', 'ambient', 'grade', 'vignette', 'tone', 'bright'], 'satırlar');
       t.eq(r.hdr.length, 4, 'dört bölüm başlığı', r.hdr);
       t.ok(r.shown, 'başlıklar görünür');
-      t.eq(r.tags, ['hyRes', 'ao', 'lightOcc'], 'yalnızca Melez\'de (Çözünürlük: Melez ve 3B\'de) etkili ayarların etiketi');
+      t.eq(r.tags, ['hyRes', 'smooth', 'ao', 'lightOcc'], 'yalnızca Melez\'de (Çözünürlük: Melez ve 3B\'de, Yumuşatma: 3B\'de) etkili ayarların etiketi');
       t.eq(r.tagTxt, ['Melez', '3B'], 'Çözünürlük Melez ve 3B çizimde etkili');
       t.eq(r.preset, 'Yüksek', 'hazır ayar Yüksek');
       t.ok(!r.disp2.includes('gfx') && !r.disp2.includes('fxq') && r.disp2.includes('zoom'), 'Görüntü sekmesinde grafik satırları kalmadı', r.disp2);
@@ -98,9 +98,9 @@ module.exports = {
         G.settings.gfx = 0; G.applySettings();
         return { mel, kla };
       });
-      t.eq(r.mel.dim, [], 'Melez\'de soluk satır yok');
+      t.eq(r.mel.dim, ['smooth'], 'Melez\'de yalnızca 3B\'ye özgü Yumuşatma soluk');
       t.ok(/Melez ve 3B çizimde etkili/i.test(r.mel.side), 'Melez\'de de not var (Çözünürlük: Melez ve 3B)', r.mel.side);
-      t.eq(r.kla.dim, ['hyRes', 'ao', 'lightOcc'], 'Klasik\'te üç satır soluk');
+      t.eq(r.kla.dim, ['hyRes', 'smooth', 'ao', 'lightOcc'], 'Klasik\'te dört satır soluk (Yumuşatma 3B\'ye özgü)');
       t.ok(/şu an Klasik/i.test(r.kla.side), 'yan panel Klasik\'te etkisiz olduğunu söyler', r.kla.side);
     });
 
