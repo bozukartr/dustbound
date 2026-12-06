@@ -30,6 +30,8 @@ const SURV = {
    demiryolu hattına en az uzaklığı (px) */
 const CAMP_OWN = { near: 120, see: 700, lose: 2880, far: 1600, perHour: 0.05, pid0: 50000, rail: 96 };
 
+/* Kapı kırma (breakDoor): basılı tutma, ilk vuruş, vuruş arası, omuz atma süresi, vuruş sayısı, son vuruştan sonra */
+const DOOR_BASH = { HOLD: 0.5, FIRST: 0.12, GAP: 0.42, LUNGE: 0.3, HITS: 3, AFTER: 0.5 };
 const GameSystems = {
   /* ================= ZAMAN ================= */
   get dpy() { return (LIFE_PACES.find(p => p.id === this.pace) || LIFE_PACES[1]).dpy; },
@@ -982,12 +984,46 @@ const GameSystems = {
     const t = this.hour;
     setTimeout(() => UI.subtitle(Tr('İçeriden bir ses'), t < 6 || t > 21 ? pick([Tr('Gecenin bu saatinde ne istiyorsun?!'), Tr('Git buradan, yoksa şerifi çağırırım!')]) : pick([Tr('Kim o? Bir şey almıyoruz!'), Tr('Evde kimse yok... yani, git!'), Tr('Kapıyı çalan kim? Yabancılara açmam.')]), 3), 600);
   },
+  /* Kapıyı kır: ekran kararmaz. Oyuncu kapıya döner, üç kez omuz atar (gövde öne atılır); her vuruşta tahta sesi,
+     sarsıntı ve kıymık, 3B'de kapı kanadı sarsılır; üçüncüde kapı içe savrulur, gürültü kasabaya yayılır */
   breakDoor(b) {
-    b.forced = this.day;
-    Audio_.thud(0.8); this.fx.shake = 3;
-    this.noise(b.door.x, b.door.y, 260, 'loud');
-    this.crime('trespass', b.door.x, b.door.y);
-    UI.feed(Tr('Kapıyı kırdın.'), 'warn');
+    if (this.doorBash) return;
+    const P = this.player, x = b.door.x + 8, y = b.door.y + 4;
+    if (P.riding) { P.dismount(); P.mountAnim = null; }
+    P.aiming = false; P.vx = P.vy = 0; P.ang = Math.atan2(y - P.y, x - P.x);
+    this.doorBash = { b, t: 0, n: 0, x, y };
+  },
+  doorBashTick(dt) {
+    const B = this.doorBash;
+    if (!B) return;
+    const P = this.player;
+    B.t += dt;
+    P.vx = P.vy = 0; P.ang = Math.atan2(B.y - P.y, B.x - P.x);
+    if (B.n < DOOR_BASH.HITS && B.t >= DOOR_BASH.FIRST + B.n * DOOR_BASH.GAP) {
+      B.n++;
+      const last = B.n === DOOR_BASH.HITS;
+      P.bash = { t: 0, dur: DOOR_BASH.LUNGE };
+      if (!Audio_.play('hit_wood', { vol: last ? 1.3 : 0.9, rate: last ? 0.8 : 1 + B.n * 0.06 })) Audio_.thud(last ? 0.9 : 0.6);
+      this.fx.shake = last ? 4.5 : 2.5;
+      this.doorChips(B, last ? 16 : 6);
+      B.b.jolt = 1;
+      this.noise(B.x, B.y, last ? 260 : 150, 'loud');
+      if (last) {
+        B.b.forced = this.day; B.b.burst = this.t;
+        Audio_.play('door_open', { vol: 1.1, rate: 0.8 });
+        this.crime('trespass', B.x, B.y);
+        UI.feed(Tr('Kapıyı kırdın.'), 'warn');
+      }
+    }
+    if (B.n >= DOOR_BASH.HITS && B.t >= DOOR_BASH.FIRST + (DOOR_BASH.HITS - 1) * DOOR_BASH.GAP + DOOR_BASH.AFTER) this.doorBash = null;
+  },
+  /* kapıdan oyuncuya doğru savrulan tahta kıymıkları */
+  doorChips(B, n) {
+    const a = Math.atan2(this.player.y - B.y, this.player.x - B.x);
+    for (let k = 0; k < n; k++) {
+      const s = rnd(20, 75), aa = a + rnd(-1.1, 1.1), p = this.parts.add('chip', B.x + rnd(-3, 3), B.y + rnd(-2, 2), Math.cos(aa) * s, Math.sin(aa) * s, rnd(0.6, 1.3), Math.random() < 0.3 ? 1.5 : 1, pick(['#6a4a2a', '#8a6a3a', '#3a2818']));
+      if (p) { p.vz = rnd(20, 70); p.z = rnd(4, 14); }
+    }
   },
   /* Maymuncukla açılan kapı: gürültü yok, yalnızca görülürse suç */
   pickLock(b) {
@@ -2378,10 +2414,10 @@ const GameSystems = {
       const pickA = P.has('lockpick') ? [{ n: Tr('Maymuncukla Aç'), fn: () => UI.openLockpick(b) }] : [];
       if (b.type === 'mansion') { add(b.door.x, b.door.y, b.name, [{ n: Tr('Malikaneyi İncele'), fn: () => UI.openMansion(b) }, ...pickA], 5); continue; }
       if (b.type === 'club') { add(b.door.x, b.door.y, b.name, [{ n: Tr('Kapı Görevlisiyle Konuş'), fn: () => UI.openClubJoin(b) }], 5); continue; }
-      if (b.home !== undefined) { add(b.door.x, b.door.y, Tr('Mühürlü Kapı'), [{ n: Tr('Mührü Oku'), fn: () => UI.feed(Tr('İlçe mührü: tapusuz yapı. Tapuya bağlanana kadar girmek yasak.'), 'warn') }, ...pickA, { n: Tr('Kapıyı Kır'), hold: 1.6, fn: () => this.breakDoor(b) }], 5); continue; }
-      if (b.def.lock) { add(b.door.x, b.door.y, Tr('Kilitli Kapı'), [{ n: Tr('Kapıyı Çal'), fn: () => this.knock(b) }, ...pickA, { n: Tr('Kapıyı Kır'), hold: 1.6, fn: () => this.breakDoor(b) }], 5); continue; }
+      if (b.home !== undefined) { add(b.door.x, b.door.y, Tr('Mühürlü Kapı'), [{ n: Tr('Mührü Oku'), fn: () => UI.feed(Tr('İlçe mührü: tapusuz yapı. Tapuya bağlanana kadar girmek yasak.'), 'warn') }, ...pickA, { n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) }], 5); continue; }
+      if (b.def.lock) { add(b.door.x, b.door.y, Tr('Kilitli Kapı'), [{ n: Tr('Kapıyı Çal'), fn: () => this.knock(b) }, ...pickA, { n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) }], 5); continue; }
       const acts = [{ n: Tr('Kapalı (06:00\'da açılır)'), fn: () => UI.feed(Tr`${b.name} kapalı. Sabah 06:00'da açılır.`) }, ...pickA];
-      if (b.def.svc.includes('rob') || b.def.svc.includes('robbank')) acts.push({ n: Tr('Kapıyı Kır'), hold: 1.6, fn: () => this.breakDoor(b) });
+      if (b.def.svc.includes('rob') || b.def.svc.includes('robbank')) acts.push({ n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) });
       add(b.door.x, b.door.y, b.name, acts, 5);
     }
     // hazine

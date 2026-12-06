@@ -613,6 +613,7 @@ const G = {
     P.hp = Math.min(P.hp, P.maxHp);
     this.lawUpdate(dt);
     this.storyTick(dt);
+    this.doorBashTick(dt);   // kapı kırma animasyonu (js/systems.js breakDoor)
     this.hunterTick(dt);
     this.guardTick();
     this.oilTick(dt);

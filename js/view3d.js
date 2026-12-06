@@ -556,9 +556,12 @@
       const L = part.leaf;
       if (!L || part.cut || !near(L.x, L.z, 30)) continue;
       const b = part.b, open = !!b.enter && !b.shut && (typeof g.doorOpen !== 'function' || g.doorOpen(b)), tgt = open ? 1 : 0;
-      const k0 = S.leafK.has(b) ? S.leafK.get(b) : tgt, k = clamp(k0 + clamp(tgt - k0, -dtL * 2.2, dtL * 2.2), 0, 1);
+      const sp = b.burst !== undefined && g.t - b.burst < 1.2 ? 9 : 2.2;   // kırılan kapı içe savrulur
+      const k0 = S.leafK.has(b) ? S.leafK.get(b) : tgt, k = clamp(k0 + clamp(tgt - k0, -dtL * sp, dtL * sp), 0, 1);
       S.leafK.set(b, k);
-      const e = k * k * (3 - 2 * k);
+      const jo = b.jolt || 0;
+      if (jo) b.jolt = Math.max(0, jo - dtL * 3.5);
+      const e = k * k * (3 - 2 * k) + jo * 0.12 * Math.sin(jo * 28);   // omuz atılınca kanat sarsılır
       const mesh = meshFor('leaf|' + L.w + '|' + L.h + '|' + (L.barn ? 1 : 0), () => { const m = new Mesh(400); P3.doorLeaf(m, L.barn ? L.w : L.w * 2, L.h, L.barn); return m; });
       if (L.barn) {
         // ahır: iki kanat dışa açılır

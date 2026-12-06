@@ -72,6 +72,38 @@ module.exports = {
       t.ok(r.ok.every(Boolean), 'her araba park yeri bulmalı', r);
       t.ok(r.minD >= 30, 'park yerleri ayrı olmalı', r.minD);
     });
+    await t.step('burun buruna gelen iki araba kilitlenmez: biri yol verir, öbürü geçer; kasabaya en çok üç araba park eder', async () => {
+      const r = await p.evaluate(() => {
+        const W = G.world, P = G.player;
+        for (const e of G.ents) if (e.kind === 'wagon') e.remove = true; G.ents = G.ents.filter(e => !e.remove);
+        // açık, düz bir şerit: aynı şeritte karşılıklı iki araba (kasaba sokağındaki gibi dar)
+        let S0 = null;
+        for (let k = 0; k < 60 && !S0; k++) {
+          const c = TH.openSpot(P.x + (k % 8) * 300 - 1200, P.y + Math.floor(k / 8) * 300 - 1200, 40);
+          if (!c || W.townAt(c[0], c[1], 40)) continue;
+          let ok = true;
+          for (let x = c[0] - 220; x <= c[0] + 220 && ok; x += 10) if (W.blocked(x, c[1], 14) || W.isWaterPx(x, c[1])) ok = false;
+          if (ok) S0 = c;
+        }
+        if (!S0) return { err: 'açık şerit yok' };
+        TH.goto(S0[0], S0[1] + 120); G.eventT = 1e9; G.travelT = 1e9;
+        const y = S0[1], x0 = S0[0] - 150, x1 = S0[0] + 150;
+        const mk = (x, ang, to) => { const w = new Wagon(null, 0, 1, false, { x, y, ang }); w.path = [[to, y]]; w.route = [[to, y]]; w.ri = 0; w.leg = 'out'; G.addEnt(w); return w; };
+        const a = mk(x0, 0, x1 + 260), b = mk(x1, Math.PI, x0 - 260);
+        let ax = a.x, bx = b.x;
+        for (let f = 0; f < 30 * 25; f++) { G.fno++; G.update(1 / 30); if (!a.remove) ax = Math.max(ax, a.x); if (!b.remove) bx = Math.min(bx, b.x); if (ax > x1 + 40 && bx < x0 - 40) break; }
+        // kasabada park sınırı
+        for (const e of G.ents) if (e.kind === 'wagon') e.remove = true; G.ents = G.ents.filter(e => !e.remove);
+        const tw = TH.town('harlow'), g = tw.gates[0], ok = [];
+        TH.goto(tw.spawn.x, tw.spawn.y);
+        for (let k = 0; k < 5; k++) { const w = new Wagon(null, 0, 1, false, { x: g.x * TS + 8, y: g.y * TS + 8, ang: 0 }); w.path = [[w.x, w.y]]; G.addEnt(w); ok.push(w.enterTown()); }
+        return { passA: ax - x0, passB: x1 - bx, need: x1 - x0, ok };
+      });
+      t.ok(!r.err, r.err);
+      t.ok(r.passA > r.need + 30 && r.passB > r.need + 30, 'iki araba da öbürünün yerini geçti', r);
+      t.eq(r.ok.filter(Boolean).length, 3, 'kasabaya en çok üç araba park eder');
+    });
+
     await t.step('sakinler kendi aralarında satır satır sohbet eder (yakındaysan baloncuklar görünür)', async () => {
       await p.evaluate(() => {
         for (const e of G.ents) if (e.kind === 'wagon') e.remove = true; G.ents = G.ents.filter(e => !e.remove);

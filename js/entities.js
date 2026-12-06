@@ -530,8 +530,10 @@ class Player extends Ent {
   /* öğürürken gövdenin öne kasılması (çizimde bakış yönüne kayma, px) */
   get heave() {
     const r = this.retchT > 0 ? Math.abs(Math.sin((1 - this.retchT / Player.RETCH) * Math.PI * 2)) * 1.3 : 0;
-    return r + (this.yank ? Player.yankOff(Math.min(1, this.yank.t / this.yank.dur)) : 0);
+    return r + (this.yank ? Player.yankOff(Math.min(1, this.yank.t / this.yank.dur)) : 0) + (this.bash ? Player.bashOff(Math.min(1, this.bash.t / this.bash.dur)) : 0);
   }
+  /* kapıya omuz atma (G.breakDoor): gövde hızla öne atılır, çarpınca yavaşça geri çekilir */
+  static bashOff(k) { return k < 0.35 ? 5 * Math.sin(k / 0.35 * Math.PI / 2) : 5 * Math.pow(1 - (k - 0.35) / 0.65, 2); }
   /* Uzanıp çekme (atlıyı eyerden indirirken): öne uzanır, kolları uzanmış yakalar, geriye asılır, toparlanır. Bu sürede
      yürümez. Gövde baktığı yönde kayar (heave), kol duruşu yumruk duruşudur (elinde silah olsa da). */
   startYank(ang, dur = 0.42) { this.yank = { t: 0, dur, ang }; this.ang = ang; this.vx = this.vy = 0; this.mv = 0; this.aiming = false; }
@@ -549,6 +551,8 @@ class Player extends Ent {
     if (this.passenger) { this.vx = this.vy = 0; this.mv = 0; this.aiming = false; return; }   // faytonda ya da trende yolcu: konumu G.rideTick / G.trainTick verir
     if (this.mountAnim) { if (this.mountAnim.on && (!this.riding || this.riding.dead)) this.mountAnim = null; else { this.mountAnimUpdate(dt); return; } }
     if (this.yank) { if ((this.yank.t += dt) >= this.yank.dur || this.riding) this.yank = null; else { this.mv = 0; this.ang = this.yank.ang; return; } }
+    if (this.bash && (this.bash.t += dt) >= this.bash.dur) this.bash = null;
+    if (G.doorBash) { this.mv = 0; this.vx = this.vy = 0; return; }   // kapı kırılırken yürümez
     if (this.rise) { Juice.riseTick(this, dt); this.vx = this.vy = 0; this.aiming = false; return; }   // bayıldıktan sonra yerden kalkıyor
     if (this.lift || this.lower) { Juice.liftTick(this, dt); this.vx = this.vy = 0; this.mv = 0; this.aiming = false; return; }   // yükü omzuna alıyor ya da yere koyuyor
     if (this.act) Juice.actTick(this, dt);   // yiyor, içiyor (js/juice.js)
