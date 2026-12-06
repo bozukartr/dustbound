@@ -15,7 +15,8 @@
    ========================================================== */
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'dist-demo'), ZIP = path.join(ROOT, 'dist-demo.zip');
-const DROP_JS = ['story_outlaw.js', 'story_immigrant.js', 'story_rail.js', 'story_trapper.js', 'debug.js'];
+// demo dokuzuncu bölümde biter: Sully'nin ikinci kısmı (story_sully2.js) da pakete girmez
+const DROP_JS = ['story_outlaw.js', 'story_immigrant.js', 'story_rail.js', 'story_trapper.js', 'story_sully2.js', 'debug.js'];
 const fail = (m) => { console.error('demo paketi: ' + m); process.exit(1); };
 
 /* ---- 1) kopya ---- */

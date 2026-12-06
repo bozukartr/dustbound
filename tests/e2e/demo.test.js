@@ -35,7 +35,7 @@ module.exports = {
       t.ok(vo.length > 0 && vo.every(k => sully.has(k)) && man.en.length === sully.size && man.en.every(k => sully.has(k)), 'pakette yalnızca Sully hikâyesinin seslendirmesi', { vo: vo.length, man: man.en.length, sully: sully.size });
       t.ok(!fs.existsSync(path.join(D, 'audio', 'vo', 'lines.json')) && fs.readdirSync(path.join(D, 'audio', 'vo')).every(f => !f.endsWith('.csv')) && fs.existsSync(path.join(D, 'audio', 'vo', 'KAYNAKLAR.md')), 'satır listesi ve senaryo yok, kaynaklar var');
       // depodaki oyun dosyaları yerinde
-      for (const f of ['story_outlaw.js', 'story_immigrant.js', 'story_rail.js', 'story_trapper.js', 'debug.js']) t.ok(fs.existsSync(path.join(ROOT, 'js', f)), `tam oyunda ${f} duruyor`);
+      for (const f of ['story_outlaw.js', 'story_immigrant.js', 'story_rail.js', 'story_trapper.js', 'story_sully2.js', 'debug.js']) t.ok(fs.existsSync(path.join(ROOT, 'js', f)), `tam oyunda ${f} duruyor`);
     });
 
     await t.step('ana menü: DEMO işareti, yalnızca Çiftçi Çocuğu ve Sully', async () => {
