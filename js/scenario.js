@@ -178,7 +178,7 @@ const Scenario = {
   },
   scnFail(why) {
     const S = this.story;
-    if (!S || !S.on || S.done || S.failing || this.cine) return;
+    if (!S || !S.on || S.done || S.failing || this.cine || this.state !== 'play') return;   // ölüm ekranı önceliklidir (orada da kontrol noktası var)
     S.failing = true;
     this._scnBeat = null;
     this.scnAutoOff(); this.scnWarn('');
@@ -188,6 +188,7 @@ const Scenario = {
     const show = () => {
       if (this.story !== S) return;
       this.scnSlow = false;
+      if (this.state !== 'play') { document.body.classList.remove('scn-failfx'); return; }   // bu arada öldü: ölüm ekranı açık
       if (UI.isModal()) UI.closeAll();
       UI.menu({
         title: Tr('Görev Başarısız'), cls: 'small scn-failm', sub: why || '', onBack: () => {}, noClose: true,
