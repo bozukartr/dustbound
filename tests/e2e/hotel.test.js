@@ -210,6 +210,31 @@ module.exports = {
       await p.evaluate(() => { HN.remove = true; });
     });
 
+    await t.step('gece de resepsiyonda biri var: sahibi evindeyken gece görevlisi durur (oda tutulur), sabah sahibi devralır', async () => {
+      const r = await p.evaluate(() => {
+        const T0 = G.world.towns.find(x => x.id === HB.town), day0 = Math.floor(G.clock / 1440) * 1440, ib = G.insideB;
+        G.clock = day0 + 2 * 60;   // 02:00: otel sahibi evinde
+        const kr = G.keeperOf(HB);
+        if (kr) { if (kr.ent) kr.ent.remove = true; kr.ent = null; kr.inside = null; }
+        if (HB.staffNpc) HB.staffNpc.remove = true; HB.staffNpc = null; HB.staffDead = -1;
+        G.ents = G.ents.filter(e => !e.remove);
+        G.townStaff(T0);
+        const s = HB.staffNpc, night = { staff: !!s && !s.dead, clerk: !!(s && s.nightClerk), open: G.isOpen(HB) };
+        // sabah: sahibi işe gelince gece görevlisi çekilir, tezgâhı sahibi alır
+        G.clock = day0 + 9 * 60; G.insideB = null;
+        if (kr) { kr.inside = HB; kr.ent = null; }
+        G.townStaff(T0); G.ents = G.ents.filter(e => !e.remove); G.townStaff(T0);
+        const s2 = HB.staffNpc, morning = { staff: !!s2, keeper: !!(kr && s2 && s2.res === kr), clerk: !!(s2 && s2.nightClerk) };
+        G.insideB = ib;
+        return { kr: !!kr, night, morning };
+      });
+      t.ok(r.night.open && r.night.staff, 'gece otel açık ve resepsiyonda biri var', r);
+      if (r.kr) {
+        t.ok(r.night.clerk, 'gece görevlisi', r.night);
+        t.ok(r.morning.keeper && !r.morning.clerk, 'sabah tezgâhı otelin sahibi alır', r.morning);
+      }
+    });
+
     await t.step('resepsiyondan oda kirala: ücret ödenir, boş bir oda senin olur', async () => {
       const r = await p.evaluate(() => {
         const P = G.player; P.money = 50;

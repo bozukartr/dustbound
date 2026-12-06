@@ -2024,11 +2024,16 @@ const GameSystems = {
         let kr = b.type === 'sheriff' ? null : this.keeperOf(b);
         if (z && (!kr || kr.name !== z.mgr.name)) kr = null;
         const mg = z && !kr ? z.mgr : null;
-        if (open && !alive(b.staffNpc) && b.staffDead !== day && (!kr || kr.inside === b && !kr.ent)) {
-          const role = b.type === 'sheriff' ? 'law' : 'clerk';
-          const n = new NPC(b.staff.x, b.staff.y, role, { state: 'static', home: { x: b.staff.x, y: b.staff.y, r: 6 }, money: rnd(1, 4), look: kr ? kr.look : mg ? mg.look : undefined, name: kr ? kr.name : mg ? mg.name : undefined });
+        // her saat açık yapıda (otel, saloon, istasyon...) sahibi gece evindeyken tezgâhta gece görevlisi durur: otelde
+        // oda tutulur, saloonda içki alınır. Sabah sahibi işe gelince görevi ona bırakıp çekilir
+        const keeperIn = !kr || (kr.inside === b && !kr.ent), shift = open && !!kr && !keeperIn && ALWAYS_OPEN.has(b.type);
+        if (alive(b.staffNpc) && b.staffNpc.nightClerk && keeperIn && this.insideB !== b) { b.staffNpc.remove = true; b.staffNpc = null; }
+        if (open && !alive(b.staffNpc) && b.staffDead !== day && (keeperIn || shift)) {
+          const role = b.type === 'sheriff' ? 'law' : 'clerk', own = kr && keeperIn;
+          const n = new NPC(b.staff.x, b.staff.y, role, { state: 'static', home: { x: b.staff.x, y: b.staff.y, r: 6 }, money: rnd(1, 4), look: own ? kr.look : mg ? mg.look : undefined, name: own ? kr.name : mg ? mg.name : undefined });
           n.ang = Math.PI / 2; n.town = t.id; n.work = b.id; n.keepTown = true;
-          if (kr) { n.res = kr; n.staffOf = b; kr.ent = n; kr.inside = null; }
+          if (own) { n.res = kr; n.staffOf = b; kr.ent = n; kr.inside = null; }
+          else if (shift) n.nightClerk = true;
           if (b.type === 'church') { n.look = Object.assign({}, n.look, { coat: '#1a1a1e', hat: 'none', shirt: '#f0ece0' }); n.name = Tr('Peder ') + n.name.split(' ')[1]; }
           this.addEnt(n); b.staffNpc = n;
         } else if (!open && alive(b.staffNpc) && this.insideB !== b) { b.staffNpc.remove = true; b.staffNpc = null; }
