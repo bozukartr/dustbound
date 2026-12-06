@@ -15,7 +15,8 @@
 const BODY = {
   R: 520,          // oyuncunun bu çevresindeki gövdeler çözülür (px)
   CELL: 48,        // komşu arama ızgarası
-  K: 0.6,          // karede açılan örtüşme payı (yumuşak itişme; titreme olmaz)
+  K: 0.6,          // 60 FPS'lik karede açılan örtüşme payı (yumuşak itişme; titreme olmaz). Kare uzadıkça pay büyür:
+                   // düşük kare hızında da gövdeler birbirine aynı ölçüde girer (saniyede açılan pay sabit)
   STUCK: 0.8,      // bu kadar süre ilerleyemeyen NPC/hayvan ...
   GHOST: 1.4,      // ... bu kadar süre gövdelerin ve arabaların içinden geçebilir (sn)
 };
@@ -95,6 +96,7 @@ const BodySystems = {
       a.push(i);
     }
     const ca = this._bca || (this._bca = new Float32Array(4)), cb = this._bcb || (this._bcb = new Float32Array(4));
+    const K = 1 - Math.pow(1 - BODY.K, Math.min(4, dt * 60));
     for (let i = 0; i < list.length; i++) {
       const A = list[i], gx = (A.e.x / C) | 0, gy = (A.e.y / C) | 0;
       for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
@@ -117,7 +119,7 @@ const BodySystems = {
             if (d > 1e-4) { nx = dx / d; ny = dy / d; } else { const a = ((A.e.id * 7 + B.e.id * 13) % 16) / 16 * TAU; nx = Math.cos(a); ny = Math.sin(a); }
           }
           if (best <= 0) continue;
-          const tot = best * BODY.K, wa = A.fixed ? 0 : B.fixed ? 1 : B.m / (A.m + B.m), wb = 1 - wa;
+          const tot = best * K, wa = A.fixed ? 0 : B.fixed ? 1 : B.m / (A.m + B.m), wb = 1 - wa;
           const okA = wa > 0 && this.bodyPush(A, -nx * tot * wa, -ny * tot * wa);
           const okB = wb > 0 && this.bodyPush(B, nx * tot * wb, ny * tot * wb);
           // biri duvara dayandıysa itişin kalanını öbürü alır

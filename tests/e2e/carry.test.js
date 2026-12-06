@@ -23,7 +23,10 @@ module.exports = {
       const r = await p.evaluate(() => ({ state: TG.state, rope: G.player.rope === TG }));
       t.eq(r.state, 'lassoed', 'hedefin durumu'); t.ok(r.rope, 'ip oyuncuda olmalı');
       const d0 = await p.evaluate(() => [TG.x, TG.y]);
-      await p.keyboard.down('KeyA'); await t.sleep(1000); await p.keyboard.up('KeyA');
+      // yük altında kare süresi kısıldığından (en çok 0,05 sn) oyun gerçek zamandan yavaş ilerler: ip sürükleyene dek (en çok 4 sn) yürür
+      await p.keyboard.down('KeyA');
+      await p.waitForFunction((d0) => dist(TG.x, TG.y, d0[0], d0[1]) > 15, d0, { timeout: 4000 }).catch(() => {});
+      await p.keyboard.up('KeyA');
       const moved = await p.evaluate((d0) => dist(TG.x, TG.y, d0[0], d0[1]), d0);
       t.ok(moved > 15, 'kementli kişi sürüklenmeli', moved);
     });

@@ -68,26 +68,27 @@ module.exports = {
       t.ok(r[0].aa === 0 && r[1].aa === 1 && r[2].aa === 1, 'yumuşatmada kenar yumuşatma geçişi çizilir, kapalıyken çizilmez', r);
     });
 
-    await t.step('3B tabelalarda 2D ve Melez\'deki yazı: saloon, genel mağaza, ahır', async () => {
+    await t.step('3B tabelalarda 2D ve Melez\'deki yazı: saloon, genel mağaza, ahır, posta; uzun yazıda levha genişler', async () => {
       const r = await p.evaluate(async () => {
         const frames = (n) => new Promise(res => { let k = 0; const f = () => (++k >= n ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); });
         window.__d3Soft = true; G.settings.gfx = 2; G.applySettings();
         const out = {};
-        for (const ty of ['saloon', 'general', 'stable']) {
+        for (const ty of ['saloon', 'general', 'stable', 'post']) {
           const tw = TH.town('harlow'), b = G.world.buildings.find(q => q.town === tw.id && q.type === ty) || G.world.buildings.find(q => q.type === ty);
           if (!b) continue;
           TH.goto(b.door.x, b.door.y + 40);
           let part = null;
           for (let k = 0; k < 40 && !part; k++) { await frames(2); part = D3.state.scene && D3.state.scene.bparts.get(b.id); }
-          const R = D3.signRuns(SIGN_TEXT[ty]);
-          out[ty] = { sign: part && part.sign, runs: R.runs.length, h: R.y1 - R.y0 };
+          const R = D3.signRuns(SIGN_TEXT[ty]), sb = part && part.signBox;
+          out[ty] = { sign: part && part.sign, runs: R.runs.length, h: R.y1 - R.y0, tw: R.x1 - R.x0, pw: sb ? (sb[2] - 1) * 2 : 0 };
         }
         G.settings.gfx = 0; G.applySettings();
         return out;
       });
-      for (const ty of ['saloon', 'general', 'stable']) {
-        t.ok(r[ty] && r[ty].sign === { saloon: 'SALOON', general: 'GENERAL', stable: 'STABLE' }[ty], `${ty}: tabelaya yazı işlendi`, r);
-        t.ok(r[ty].runs > 15 && r[ty].h >= 7, `${ty}: yazı pikselleri var`, r[ty]);
+      for (const ty of ['saloon', 'general', 'stable', 'post']) {
+        t.ok(r[ty] && r[ty].sign === { saloon: 'SALOON', general: 'GENERAL', stable: 'STABLE', post: 'POST & TELEGRAPH' }[ty], `${ty}: tabelaya yazı işlendi`, r);
+        t.ok(r[ty].runs > 15 && r[ty].h === 7, `${ty}: yazı pikselleri var (5x7 harf)`, r[ty]);
+        t.ok(r[ty].pw >= r[ty].tw + 2, `${ty}: yazı küçülmeden levhaya sığar`, r[ty]);
       }
     });
 
