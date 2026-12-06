@@ -12,6 +12,7 @@ module.exports = {
     await t.step('Kanun Kaçağı hikâyeyle başlar: saklı kamp, Hollis ve çete ateşin başında', async () => {
       await t.sleep(300); await p.keyboard.press('Enter'); await t.sleep(500);
       const lab = await p.evaluate(() => {
+        window.__fullVersion = true;   // öbür geçmişler tam sürümde (js/data.js FULL_ONLY_BG)
         document.querySelectorAll('.cr-tab')[3].click();
         [...document.querySelectorAll('.cr-card')].find(n => n.dataset.bg === 'outlaw').click();
         return [...document.querySelectorAll('.opt')].find(n => /Hikâyeli/.test(n.textContent)).textContent;

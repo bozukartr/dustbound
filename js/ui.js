@@ -3819,7 +3819,8 @@ const UI = {
       { t: 2, k: 'hatCol', n: Tr('Şapka Rengi'), opts: LOOKS.hatCol, sw: 1 },
       { t: 2, k: 'coat', n: Tr('Ceket'), opts: LOOKS.coat, sw: 1 },
       { t: 2, k: 'shirt', n: Tr('Gömlek'), opts: LOOKS.shirt, sw: 1 },
-      { t: 3, k: 'bg', n: Tr('Geçmiş'), opts: BACKGROUNDS.map(b => b.id), lab: v => BACKGROUNDS.find(b => b.id === v).n, prof: 1 },
+      // kilitli geçmişler (tam sürümde) ◀ ▶ ile seçilmez; kartları etiketli görünür
+      { t: 3, k: 'bg', n: Tr('Geçmiş'), get opts() { return BACKGROUNDS.filter(b => !bgLocked(b.id)).map(b => b.id); }, lab: v => BACKGROUNDS.find(b => b.id === v).n, prof: 1 },
       { t: 3, k: 'difficulty', n: Tr('Zorluk'), opts: DIFFICULTIES.map(b => b.id), lab: v => DIFFICULTIES.find(b => b.id === v).n, prof: 1 },
       { t: 3, k: 'pace', n: Tr('Yaşlanma Hızı'), opts: LIFE_PACES.map(b => b.id), lab: v => LIFE_PACES.find(b => b.id === v).n, prof: 1 },
       { t: 3, k: 'story', n: Tr('Hikâyeli Başlangıç'), opts: [true, false], lab: v => (!STORY_FOR_BG[prof.bg] ? Tr('Bu geçmiş için yakında') : v ? Tr('Açık (önerilir)') : Tr('Kapalı')), prof: 1 },
@@ -3845,7 +3846,7 @@ const UI = {
         h += `<div class="cr-row cr-fix"><span class="cr-l">${Tr`Doğum Yılı`}</span><span class="v">${START_YEAR - 18}</span></div>`;
         h += `<div class="cr-row cr-fix"><span class="cr-l">${Tr`Veriliş`}</span><span class="v">${Tr`${place}, 18 Nisan ${START_YEAR}`}</span></div>`;
       }
-      if (tab === 3) h += `<div class="cr-cards">${BACKGROUNDS.map(b => `<div class="cr-card ${b.id === prof.bg ? 'on' : ''}" data-bg="${b.id}">${Icons.glyph(BGI[b.id] || 'star', b.id === prof.bg ? '#f0d890' : '#6a4a24')}<span>${b.n}</span></div>`).join('')}</div>`;
+      if (tab === 3) h += `<div class="cr-cards">${BACKGROUNDS.map(b => { const lk = bgLocked(b.id); return `<div class="cr-card ${b.id === prof.bg ? 'on' : ''} ${lk ? 'locked' : ''}" data-bg="${b.id}" ${lk ? `title="${Tr('Bu hikâye tam sürümde oynanabilir.')}"` : ''}>${Icons.glyph(BGI[b.id] || 'star', b.id === prof.bg ? '#f0d890' : '#6a4a24')}<span>${b.n}</span>${lk ? `<em class="cr-lock">${Tr('Tam Sürümde')}</em>` : ''}</div>`; }).join('')}</div>`;
       return h;
     };
     const html = () => `
@@ -3920,7 +3921,7 @@ const UI = {
         $('#cr-name-row', el).dataset.lr = '';
       }
       $$('.cr-tab', el).forEach(n => (n.onclick = () => setTab(+n.dataset.t, true)));
-      $$('.cr-card', el).forEach(n => (n.onclick = () => { prof.bg = n.dataset.bg; const f = m.focusEl && m.focusEl.dataset.i; build(); const back = f !== undefined && $(`.opt[data-i="${f}"]`, el); m.setFocus(back || $('.cr-list .nav', el), true); Audio_.ui('move'); }));
+      $$('.cr-card', el).forEach(n => (n.onclick = () => { if (bgLocked(n.dataset.bg)) { Audio_.ui('error'); n.classList.toggle('shake', false); void n.offsetWidth; n.classList.toggle('shake', true); return; } prof.bg = n.dataset.bg; const f = m.focusEl && m.focusEl.dataset.i; build(); const back = f !== undefined && $(`.opt[data-i="${f}"]`, el); m.setFocus(back || $('.cr-list .nav', el), true); Audio_.ui('move'); }));
       $$('.opt', el).forEach(n => {
         const r = rows[+n.dataset.i];
         const setV = (v) => {

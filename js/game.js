@@ -230,6 +230,7 @@ const G = {
     this.devInit();
     this.tycoonInit();
     this.infInit();
+    if (bgLocked(profile.bg)) profile.bg = 'farm';   // tam sürümde açılan geçmiş (js/data.js FULL_ONLY_BG)
     const BG = BACKGROUNDS.find(b => b.id === profile.bg);
     const town = this.world.towns.find(t => t.id === BG.town);
     // kanun kaçağı kasabada değil, çetenin saklı kampında başlar (kanun adamları tanımasın)

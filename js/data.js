@@ -932,6 +932,11 @@ const BACKGROUNDS = [
     skills: { hunting: 3, survival: 1 }, items: { jerky: 4, canteen: 1, bedroll: 1, coat_sheep: 1 }, weapons: ['knife', 'lasso', 'bow'], ammo: { arrow: 20 }, horse: 'morgan' },
 ];
 
+/* Tam sürümde açılan geçmişler: şimdilik yalnızca Çiftçi Çocuğu oynanır. Öbürlerinin hikâyeleri yerinde durur; karakter
+   ekranında kartları "Tam Sürümde" etiketiyle kilitli görünür, seçilemez. window.__fullVersion hepsini açar (testler) */
+const FULL_ONLY_BG = ['immigrant', 'outlaw', 'rail', 'trapper'];
+const bgLocked = (id) => FULL_ONLY_BG.includes(id) && !(typeof window !== 'undefined' && window.__fullVersion);
+
 const DIFFICULTIES = [
   { id: 'story', n: 'Hikaye', d: 'Ölürsen doktor seni kurtarır ama paranın bir kısmını ve sağlığından bir parça kaybedersin.' },
   { id: 'hard',  n: 'Tek Hayat', d: 'Ölüm kalıcıdır. Kayıt silinir. Gerçek hayatta kalma.' },
