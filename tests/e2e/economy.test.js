@@ -56,11 +56,16 @@ module.exports = {
         const P = G.player, W = G.world; P.money = 100; let opened = 0;
         for (let i = 0; i < 5; i++) { const n0 = UI.stack.length; UI.openArmWrestle(); if (UI.stack.length > n0) { opened++; UI.pop(); } }
         const house = W.buildings.find(b => b.type === 'house' && b.enter);
-        G.breakDoor(house); const open = G.doorOpen(house);
+        // kapı kırma: ekran kararmaz; üç omuz vuruşu (kıymık, sarsıntı), sonra kapı açılır (js/systems.js breakDoor)
+        const ch0 = G.doorChips; let hits = 0; G.doorChips = function (...x) { hits++; return ch0.apply(this, x); };
+        let early, fade;
+        try { G.breakDoor(house); early = G.doorOpen(house); for (let k = 0; k < 90 && G.doorBash; k++) { G.doorBashTick(1 / 30); if (G.player.bash) G.player.bash.t += 1 / 30; } fade = UI.el.fader.classList.contains('on'); } finally { G.doorChips = ch0; }
+        const open = G.doorOpen(house);
         let m0 = P.money; G.searchHouse(house); const h1 = P.money - m0; m0 = P.money; G.searchHouse(house); const h2 = P.money - m0;
-        return { opened, open, h1, h2 };
+        return { opened, open, h1, h2, early, hits, fade };
       });
       t.ok(r.opened <= 3, 'günde en fazla 3 bilek güreşi', r.opened); t.ok(r.open, 'kırılan kapı açık kalmalı'); t.eq(r.h2, 0, 'ev ikinci kez aranınca boş');
+      t.ok(!r.early && r.hits === 3 && !r.fade, 'kapı üç omuz vuruşunda kırılır, ekran kararmaz', r);
     });
     await t.step('soyulan dükkânlar kayda geçer', async () => {
       const n = await p.evaluate(() => { G.saveGame(true); return Object.keys(JSON.parse(Platform.get(slotKey(G.slot, 'auto'))).robbed || {}).length; });

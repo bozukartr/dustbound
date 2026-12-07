@@ -16,7 +16,7 @@
      - Yürüyüş ve kolun sağ çubuğu kameraya göre; radar kamerayla döner (js/ui.js, D3.radarRot)
    ===================================================================== */
 (() => {
-  const { M4, C, Renderer, GPUMesh, Mesh, LineMesh, MAT, F, buildHuman, buildHorse, buildAnimal, animalSkel, animalPose, skelPose, HUMAN_SK, HORSE_SK, POSE, CROUCH, HPOSE, armPose, reach, P3 } = D3;
+  const { M4, C, Renderer, GPUMesh, Mesh, LineMesh, MAT, F, buildHuman, buildHorse, buildAnimal, animalSkel, animalPose, skelPose, HUMAN_SK, HORSE_SK, POSE, CROUCH, HPOSE, armPose, reach, ropeAttach, buildRopeBind, P3 } = D3;
   const DEG = Math.PI / 180;
   const PITCH = 38 * DEG;        // kamera eğimi (yerden yükseklik açısı)
   const LOOK_YAW = 0.0032;       // fare pikseli başına dönüş (radyan; hassasiyet ayarı ortadayken)
@@ -407,6 +407,25 @@
       emitLoad(K, loadModel(it, style, f), M, it, by);
     }
   }
+  /* Kement: oyuncunun sağ avucu (insan modelinde sağ ön kolun, kemik 7, ucundaki el) bu karede; ip tam buradan çıkar
+     (js/rope.js Rope.hand) */
+  const HAND_R = [0.6, 9.25, 4.55];
+  function handOf(P, B, sc, g) {
+    const H = M4.xform(B.subarray(112, 128), HAND_R), x = H[0] + sc.OX, y = H[2] + sc.OZ;
+    P._hand3D = { x, y, z: H[1] - fz(x, y), t: g.t };
+  }
+  /* İpli canlı (kementte ya da bağlı): gövdeyi saran ip sargıları canlının kemiğine bağlı model olarak çizilir; ipin
+     ucu halkanın oyuncuya bakan yanına bağlanır (e._ring3D: dünyada merkez ve yarı eksenler, Rope.anchor). Kementteki
+     kişinin ilmeği sıkılırken sargı yerine daralan ilmek çizilir (Rope.all3D) */
+  function ropeBound(K, e, kind, d, tied, B, sc, g) {
+    const at = ropeAttach(kind, d), M = B.subarray(at.b * 16, at.b * 16 + 16);
+    const Cw = M4.xform(M, at.C), U = M4.xdir(M, at.U), V = M4.xdir(M, at.V), x = Cw[0] + sc.OX, y = Cw[2] + sc.OZ;
+    e._ring3D = { x, y, z: Cw[1] - fz(x, y), U: [U[0], U[2], U[1]], V: [V[0], V[2], V[1]], t: g.t };
+    const P = g.player, TT = typeof ROPE !== 'undefined' ? ROPE.TIGHT_T : 0.28;
+    if (e === P.rope && (P.ropeCatchT || 0) < TT) return;
+    const key = 'ropeB|' + kind + (tied ? 't' : '') + (d ? '|' + d.len + ',' + d.wid + ',' + (d.shape || '') : '');
+    K.out.push({ mesh: meshFor(key, () => buildRopeBind(kind, d, tied)), bones: B });
+  }
   function actors(g, sc, t) {
     const out = [], P = g.player, W = g.world;
     const nowA = performance.now(), dtA = Math.min(0.1, Math.max(0, (nowA - (S.actT || nowA)) / 1000));   // geçişler için gerçek süre
@@ -450,6 +469,11 @@
           if (ck > 0) { const e = ck * ck * (3 - 2 * ck); pose = POSE.mix(pose, POSE.crouch(t, ph, st.walk || 0, st.mv || 0, !!st.cower), e); ck = e; }
         }
         if (!lie) armPose(pose, st);
+        else if (st.tied || st.lasso) {
+          // ipli: kollar gövdeye bağlı (sargılar kolların üstünden geçer); bağlıysa bacaklar bitişik
+          pose[4] = [0, 0, 0.04]; pose[6] = [0, 0, 0.04]; pose[5] = [0, 0, 0.06]; pose[7] = [0, 0, 0.06];
+          if (st.tied) { pose[8] = [-0.05, 0, 0]; pose[10] = [0.05, 0, 0]; }
+        }
         // nişan alırken kollar ve baş gövdenin öne eğimini telafi eder (namlu düz kalır)
         if (ck > 0 && st.aim) { const L = CROUCH.lean * ck; for (const i of [4, 6]) if (pose[i]) pose[i] = [pose[i][0], pose[i][1], pose[i][2] + L]; const h = pose[3] || [0, 0, 0]; pose[3] = [h[0], h[1], L * 0.8]; }
         if (st.head && !lie) pose[3] = [0, -st.head, (pose[3] && pose[3][2]) || 0];
@@ -457,6 +481,8 @@
         if (lie) root = M4.mul(M4.translate(X + Math.cos(ang) * 13 * scl, 2.6 * scl + fh, Z + Math.sin(ang) * 13 * scl), M4.mul(M4.rotY(-ang), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(scl, scl, scl))));
         else root = M4.mul(M4.translate(X, y * scl + fh, Z), M4.mul(M4.rotY(-ang), M4.scale(scl, scl, scl)));
         const B = bones(); skelPose(HUMAN_SK, pose, root, B); next();
+        if (c.e === P && !lie) handOf(P, B, sc, g);
+        if (lie && (st.tied || st.lasso) && c.e) ropeBound(K, c.e, 'h', null, !!st.tied, B, sc, g);
         // yük taşıyan: oyuncunun omzundaki ya da elindeki yük, kasabalının elindeki sandık
         const ld = lie || !c.e ? null : c.e === P ? playerLoad(P) : st.hold === 'crate' ? NPC_CRATE : null;
         if (ld) carryOn(K, ld, pose, root, B, ang);
@@ -491,6 +517,7 @@
           const root = a.dead ? M4.mul(M4.translate(X, 0, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6, -21), M4.rotX(Math.PI / 2)))) : M4.mul(M4.translate(X, 0, Z), M4.rotY(-ang));
           const B = bones(); skelPose(HORSE_SK, pose, root, B); next();
           out.push({ mesh, bones: B });
+          if (!a.dead && (a.state === 'lassoed' || a.state === 'tied')) ropeBound(K, a, 'horse', null, false, B, sc, g);
           continue;
         }
         const { mesh, sk } = animalMesh(a);
@@ -499,6 +526,7 @@
         else root = M4.mul(M4.translate(X, 0, Z), M4.mul(M4.rotY(-ang), M4.scale(scl, scl, scl)));
         const B = bones(); skelPose(sk, a.dead ? {} : animalPose(a, t), root, B); next();
         out.push({ mesh, bones: B });
+        if (!a.dead && (a.state === 'lassoed' || a.state === 'tied') && d.shape !== 'snake') ropeBound(K, a, 'a', d, false, B, sc, g);
       } else if (c.k === 'car') {
         const mesh = meshFor('car|' + c.col, () => { const m = new Mesh(6000); P3.car(m, c.col); return m; });
         const B = bones(); B.set(M4.mul(M4.translate(X, 0, Z), M4.rotY(-ang)), 0); next();
@@ -556,9 +584,12 @@
       const L = part.leaf;
       if (!L || part.cut || !near(L.x, L.z, 30)) continue;
       const b = part.b, open = !!b.enter && !b.shut && (typeof g.doorOpen !== 'function' || g.doorOpen(b)), tgt = open ? 1 : 0;
-      const k0 = S.leafK.has(b) ? S.leafK.get(b) : tgt, k = clamp(k0 + clamp(tgt - k0, -dtL * 2.2, dtL * 2.2), 0, 1);
+      const sp = b.burst !== undefined && g.t - b.burst < 1.2 ? 9 : 2.2;   // kırılan kapı içe savrulur
+      const k0 = S.leafK.has(b) ? S.leafK.get(b) : tgt, k = clamp(k0 + clamp(tgt - k0, -dtL * sp, dtL * sp), 0, 1);
       S.leafK.set(b, k);
-      const e = k * k * (3 - 2 * k);
+      const jo = b.jolt || 0;
+      if (jo) b.jolt = Math.max(0, jo - dtL * 3.5);
+      const e = k * k * (3 - 2 * k) + jo * 0.12 * Math.sin(jo * 28);   // omuz atılınca kanat sarsılır
       const mesh = meshFor('leaf|' + L.w + '|' + L.h + '|' + (L.barn ? 1 : 0), () => { const m = new Mesh(400); P3.doorLeaf(m, L.barn ? L.w : L.w * 2, L.h, L.barn); return m; });
       if (L.barn) {
         // ahır: iki kanat dışa açılır
@@ -977,6 +1008,7 @@
   }
   // ok (gövde hizasında uçar) ve atılan dinamit (havada yay çizer, gölgesi yerde)
   function projs3D(c, g) {
+    if (typeof Rope !== 'undefined') Rope.all3D(c, g, w2s, fz);   // kement: baş üstünde dönen ilmek, uçan ilmek, ip fiziği
     for (const p of g.projs) {
       if (p.type === 'arrow') {
         const h = 10 + fz(p.x, p.y), a = w2s(p.x, p.y, h), b = w2s(p.x - Math.cos(p.ang) * 7, p.y - Math.sin(p.ang) * 7, h);
@@ -1191,7 +1223,7 @@
       // kement ve kementteki kişiye uzanan ip (ok ve dinamit aşağıda, yükseklikleriyle)
       RP.st.h = 9;
       const PJ = g.projs, keep = PJ.slice();
-      try { g.projs = keep.filter(q => q.type !== 'arrow' && q.type !== 'dynamite'); g.drawProjs(RP.ctx); } finally { g.projs = PJ; }
+      try { g._rope3D = true; g.projs = keep.filter(q => q.type !== 'arrow' && q.type !== 'dynamite'); g.drawProjs(RP.ctx); } finally { g.projs = PJ; g._rope3D = false; }
       RP.st.h = 0;
     } finally { RP.end(); }
     ctx.restore();

@@ -1,5 +1,6 @@
 'use strict';
-/* Hikâyeli başlangıç: Sully'nin Senedi — on bölüm baştan sona, kayıt/yükleme, bırakma */
+/* Hikâyeli başlangıç: Sully'nin Senedi — birinci kısım (on bölüm) baştan sona, kayıt/yükleme, bırakma.
+   İkinci kısım (Bölüm 11–16) ve senaryo sistemi: tests/e2e/story_sully2.test.js */
 module.exports = {
   name: 'Hikâyeli başlangıç',
   timeout: 300000,
@@ -198,7 +199,7 @@ module.exports = {
       t.ok(d > 300 && d < 700, 'şafakta kampa yakın bir sırtta', d);
     });
 
-    await t.step('bölüm 10: gözetle, yaklaş, Jack\'i bağla, tapuyu al, teslim et, final', async () => {
+    await t.step('bölüm 10: gözetle, yaklaş, Jack\'i bağla, tapuyu al, teslim et, birinci kısmın finali', async () => {
       await p.evaluate(() => { G.toggleBinoc(); const S = G.story, P = G.player; G.binoc.x = S.camp.x - P.x; G.binoc.y = S.camp.y - P.y; });
       await waitStep(9, 1, 8000);
       await p.evaluate(() => { if (G.binoc) G.binocOff(); const S = G.story; TH.goto(S.camp.x + 200, S.camp.y + 60); });
@@ -221,9 +222,10 @@ module.exports = {
       t.ok(m1 - m0 >= 24.9, 'canlı teslim ödülü', m1 - m0);
       await p.waitForFunction(() => G.sullyEnt() && dist(G.sullyEnt().x, G.sullyEnt().y, G.player.x, G.player.y) < 400, null, { timeout: 15000 });
       t.ok(await talk(), 'tapuyu ver');
-      await p.waitForFunction(() => G.story.done, null, { timeout: 15000 });
-      const r = await p.evaluate(() => ({ ach: !!G.achieved.story, hud: document.getElementById('hud-quest').classList.contains('hidden'), rep: G.player.weapons.has('repeater'), near: dist(G.player.x, G.player.y, G.story.ranch.x, G.story.ranch.y) }));
-      t.ok(r.ach, 'başarım'); t.ok(r.hud, 'izleyici kapanır'); t.ok(r.rep, 'Sully\'nin tüfeği'); t.ok(r.near < 200, 'final çiftlikte biter', r.near);
+      // birinci kısmın sonu: bitiş kartı, ödüller; hikâye ikinci kısımla sürer (Bölüm 11 haritada işaretli bekler)
+      await p.waitForFunction(() => G.story.await === 10, null, { timeout: 15000 });
+      const r = await p.evaluate(() => ({ ach: !!G.achieved.story, hud: document.getElementById('hud-quest').textContent, done: G.story.done, rep: G.player.weapons.has('repeater'), near: dist(G.player.x, G.player.y, G.story.ranch.x, G.story.ranch.y) }));
+      t.ok(r.ach, 'başarım'); t.ok(!r.done && /Sıradaki Görev/.test(r.hud), 'hikâye sürer: sıradaki görev', r.hud); t.ok(r.rep, 'Sully\'nin tüfeği'); t.ok(r.near < 200, 'final çiftlikte biter', r.near);
     });
 
     await t.step('olası hatalar: gece yarısı saat atlatma, konuşmada yapılan eylem, tapusuz teslim, Sully dokunulmaz', async () => {

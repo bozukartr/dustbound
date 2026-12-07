@@ -230,6 +230,7 @@ const G = {
     this.devInit();
     this.tycoonInit();
     this.infInit();
+    if (bgLocked(profile.bg)) profile.bg = 'farm';   // tam sürümde açılan geçmiş (js/data.js FULL_ONLY_BG)
     const BG = BACKGROUNDS.find(b => b.id === profile.bg);
     const town = this.world.towns.find(t => t.id === BG.town);
     // kanun kaçağı kasabada değil, çetenin saklı kampında başlar (kanun adamları tanımasın)
@@ -563,6 +564,7 @@ const G = {
     let ts = 1;
     if (this.wheelOpen) ts = 0.2;
     if (P.deadeye) ts = 0.35;
+    if (this.scnSlow) ts = Math.min(ts, 0.3);   // görev başarısız: ağır çekim (js/scenario.js)
     this.timeScale = ts;
     const sdt = dt * ts;
     this.t += dt;
@@ -611,6 +613,7 @@ const G = {
     P.hp = Math.min(P.hp, P.maxHp);
     this.lawUpdate(dt);
     this.storyTick(dt);
+    this.doorBashTick(dt);   // kapı kırma animasyonu (js/systems.js breakDoor)
     this.hunterTick(dt);
     this.guardTick();
     this.oilTick(dt);
@@ -904,14 +907,30 @@ const G = {
             if (dist2(hc.x, hc.y, p.x, p.y) < r * r) { hit = e; break; }
           }
         }
-        if (wall) { end(); continue; }
+        // ilmeğin yayı: elden hedefin gövde hizasına (yolun ortasında en yüksekte); ip arkasından açılır
+        const u = Math.min(1, p.t / (p.dur || 0.4));
+        p.z = (p.z0 !== undefined ? p.z0 : 14) + ((p.z1 !== undefined ? p.z1 : 3) - (p.z0 !== undefined ? p.z0 : 14)) * u + ROPE.ARC * Math.sin(Math.PI * u);
+        // ip avuçtan ilmeğin arkasındaki düğüme uzanır
+        if (p.rope) { const h = Rope.hand(p.owner), k = Rope.knot(p); Rope.step(p.rope, h, k, Math.hypot(k.x - h.x, k.y - h.y, k.z - h.z) * 1.06 + 4, dt); }
+        if (wall) { this.ropeBack(p); end(); continue; }
         if (hit) {
           if (hit.kind === 'animal') this.lassoAnimal(hit);
           else if (hit.kind === 'wagon') this.lassoHit(hit.throwDriver());
           else this.lassoHit(hit);
+          // tuttu: ip kementteki kişiye bağlı kalır (ilmek gövdede sıkılır); tutmadıysa ip geri sarılır
+          const P = this.player;
+          if (p.rope && p.owner === P && P.rope) { P.ropeSim = p.rope; P.ropeCatchT = 0; } else this.ropeBack(p);
           end();
         }
-        else if (p.life <= 0) end();
+        else if (p.life <= 0) { this.ropeBack(p); end(); }
+      } else if (p.type === 'lassoback') {
+        // ıskalanan ya da bırakılan ilmek yere düşer, ip ele geri sarılır
+        p.t += dt;
+        const h = Rope.hand(p.owner), k = Math.min(1, p.t / ROPE.BACK), e2 = k * k;
+        const bx = p.x + (h.x - p.x) * e2, by = p.y + (h.y - p.y) * e2, bz = k < 0.8 ? 0.4 : 0.4 + (k - 0.8) / 0.2 * (h.z - 0.4);
+        Rope.step(p.rope, h, { x: bx, y: by, z: bz }, Math.hypot(bx - h.x, by - h.y) + 3, dt);
+        p.bx = bx; p.by = by; p.bz = bz;
+        if (k >= 1) L.splice(i, 1);
       } else if (p.type === 'dynamite') {
         p.t += dt; p.fuse -= dt;
         const f = Math.min(1, p.t / p.dur);
@@ -1184,11 +1203,23 @@ const G = {
     const P = this.player;
     for (const p of this.projs) {
       if (p.type === 'arrow') { ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - Math.cos(p.ang) * 7, p.y - Math.sin(p.ang) * 7); ctx.stroke(); ctx.fillStyle = '#e8e0d0'; ctx.fillRect(p.x - Math.cos(p.ang) * 7 - 1, p.y - Math.sin(p.ang) * 7 - 1, 2, 2); }
-      else if (p.type === 'lasso') { const o = p.owner; Spr.rope(ctx, o.x, o.y, p.x, p.y, 2); ctx.strokeStyle = '#c8a870'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(p.x, p.y, 4.5, 3.2, p.t * 14, 0, TAU); ctx.stroke(); }
+      else if (p.type === 'lasso') {
+        // 3B görünümde ip gerçek yüksekliğiyle ayrıca çizilir (Rope.all3D)
+        if (this._rope3D) continue;
+        // yay: ilmek ekranda düz yolundan yayın yüksekliği kadar yukarıda; ip elden ilmeğin düğümüne
+        const u = Math.min(1, p.t / (p.dur || 0.4)), z0 = p.z0 !== undefined ? p.z0 : 14, zb = z0 + ((p.z1 !== undefined ? p.z1 : 3) - z0) * u, dz = (p.z || 8) - zb;
+        if (p.rope) Rope.draw2D(ctx, p.rope, undefined, Rope.knot(p).z - dz); else { const o = p.owner; Spr.rope(ctx, o.x, o.y, p.x, p.y, 2); }
+        Rope.fly2D(ctx, p, dz * ROPE.ZK);
+      } else if (p.type === 'lassoback') { if (!this._rope3D && p.rope) Rope.draw2D(ctx, p.rope); }
       else if (p.type === 'dynamite') { Spr.shadow(ctx, p.x, p.y + 2, 3, 1.5, 0.3); ctx.save(); ctx.translate(p.x, p.y - p.z); ctx.rotate(p.t * 12); ctx.fillStyle = '#b02a20'; ctx.fillRect(-3, -1, 6, 2.4); ctx.restore(); }
     }
     // kementteki kişiye uzanan ip
-    if (P.rope) { const e = P.rope, d = dist(P.x, P.y, e.x, e.y); Spr.rope(ctx, P.x, P.y, e.x, e.y, Math.max(0, 44 - d) * 0.25); }
+    if (P.rope && !this._rope3D) {
+      const e = P.rope;
+      // ip avuçtan göğüsteki (hayvanda boyundaki) sargıya; ilmek önce gövdede sıkılır
+      if (P.ropeSim) { Rope.draw2D(ctx, P.ropeSim); const k = Math.min(1, (P.ropeCatchT || 0) / ROPE.TIGHT_T); if (k < 1) Rope.cinch2D(ctx, e, 1 - k); }
+      else { const d = dist(P.x, P.y, e.x, e.y); Spr.rope(ctx, P.x, P.y, e.x, e.y, Math.max(0, 44 - d) * 0.25); }
+    }
   },
   /* Üst katmanlar: kuşlar, bulutlar, dünya arayüzü, hava, (2D'de) ışık, renk tonu ve flaşlar */
   renderTail(ctx, dt, x0, y0, x1, y1, fires, lit2d) {
@@ -1502,3 +1533,4 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(EstateSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DevSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DevWorldSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(Story));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(Scenario));

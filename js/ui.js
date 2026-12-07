@@ -815,7 +815,8 @@ const UI = {
         label: a.n, qe: a.qe, qn: a.qn, cls: a === pa ? 'pref' : '', fn: () => {
           this.pop();
           if (a.check && !a.check()) { if (a.fail) a.fail(); else this.feed(Tr`Önce çömelerek (${Input.glyph('crouch')}) sakince yaklaş.`, 'warn'); return; }
-          if (a.hold) { this.fade(() => a.fn(), ''); } else { if (a.dip) G.player.kneelAt('work', it.x, it.y, 0.42); a.fn(); }
+          // nofade: kendi animasyonu olan iş (ör. kapı kırma) kararmadan yapılır
+          if (a.hold && !a.nofade) { this.fade(() => a.fn(), ''); } else { if (a.dip) G.player.kneelAt('work', it.x, it.y, 0.42); a.fn(); }
         },
       })),
     });
@@ -3611,13 +3612,14 @@ const UI = {
   },
   showDeath() {
     const el = el_('div', 'modal deathscreen');
-    const hard = G.difficulty === 'hard', det = this.deathDetails();
+    const hard = G.difficulty === 'hard', det = this.deathDetails(), cp = G.scnCanRetry();   // görevde öldün: son kontrol noktası (js/scenario.js)
     el.innerHTML = `<div class="ds-inner${det ? ' full' : ''}"><div class="ds-t">${Tr`ÖLDÜN`}</div><div class="ds-rule"></div><div class="ds-c">${Tr`Ölüm sebebi: ${G.deathCause}`}</div>${det}<div class="ds-a">${Tr`${G.player.name}, ${G.age} yaşında`}</div>
-      <div class="ds-items"><div class="p-item nav pref" id="ds-cont">${hard ? Tr('Hayatının Özeti') : Tr('Devam Et (Doktor)')}</div>${!hard ? `<div class="p-item nav" id="ds-legacy">${Tr`Bu Hayatı Bitir`}</div>` : ''}<div class="p-item nav" id="ds-menu">${Tr`Ana Menü`}</div></div></div>`;
+      <div class="ds-items">${cp ? `<div class="p-item nav pref" id="ds-cp">${Tr('Kontrol Noktasından Tekrar Dene')}</div>` : ''}<div class="p-item nav ${cp ? '' : 'pref'}" id="ds-cont">${hard ? Tr('Hayatının Özeti') : Tr('Devam Et (Doktor)')}</div>${!hard ? `<div class="p-item nav" id="ds-legacy">${Tr`Bu Hayatı Bitir`}</div>` : ''}<div class="p-item nav" id="ds-menu">${Tr`Ana Menü`}</div></div></div>`;
     document.body.classList.add('dying');
     const m = this.makeModal(el, { onBack: () => {}, onClose: () => document.body.classList.remove('dying') });
     this.push(m);
     $('#ds-cont', el).onclick = () => { this.pop(m); if (hard) { G.deleteSave(); this.showLegacy(); } else G.respawn(); };
+    if (cp) $('#ds-cp', el).onclick = () => { this.pop(m); G.scnDeathRetry(); };
     const lg = $('#ds-legacy', el);
     if (lg) lg.onclick = () => { this.pop(m); G.deleteSave(); this.showLegacy(); };
     $('#ds-menu', el).onclick = () => { this.closeAll(); if (hard) G.deleteSave(); this.showMainMenu(); };
@@ -3819,7 +3821,8 @@ const UI = {
       { t: 2, k: 'hatCol', n: Tr('Şapka Rengi'), opts: LOOKS.hatCol, sw: 1 },
       { t: 2, k: 'coat', n: Tr('Ceket'), opts: LOOKS.coat, sw: 1 },
       { t: 2, k: 'shirt', n: Tr('Gömlek'), opts: LOOKS.shirt, sw: 1 },
-      { t: 3, k: 'bg', n: Tr('Geçmiş'), opts: BACKGROUNDS.map(b => b.id), lab: v => BACKGROUNDS.find(b => b.id === v).n, prof: 1 },
+      // kilitli geçmişler (tam sürümde) ◀ ▶ ile seçilmez; kartları etiketli görünür
+      { t: 3, k: 'bg', n: Tr('Geçmiş'), get opts() { return BACKGROUNDS.filter(b => !bgLocked(b.id)).map(b => b.id); }, lab: v => BACKGROUNDS.find(b => b.id === v).n, prof: 1 },
       { t: 3, k: 'difficulty', n: Tr('Zorluk'), opts: DIFFICULTIES.map(b => b.id), lab: v => DIFFICULTIES.find(b => b.id === v).n, prof: 1 },
       { t: 3, k: 'pace', n: Tr('Yaşlanma Hızı'), opts: LIFE_PACES.map(b => b.id), lab: v => LIFE_PACES.find(b => b.id === v).n, prof: 1 },
       { t: 3, k: 'story', n: Tr('Hikâyeli Başlangıç'), opts: [true, false], lab: v => (!STORY_FOR_BG[prof.bg] ? Tr('Bu geçmiş için yakında') : v ? Tr('Açık (önerilir)') : Tr('Kapalı')), prof: 1 },
@@ -3845,7 +3848,7 @@ const UI = {
         h += `<div class="cr-row cr-fix"><span class="cr-l">${Tr`Doğum Yılı`}</span><span class="v">${START_YEAR - 18}</span></div>`;
         h += `<div class="cr-row cr-fix"><span class="cr-l">${Tr`Veriliş`}</span><span class="v">${Tr`${place}, 18 Nisan ${START_YEAR}`}</span></div>`;
       }
-      if (tab === 3) h += `<div class="cr-cards">${BACKGROUNDS.map(b => `<div class="cr-card ${b.id === prof.bg ? 'on' : ''}" data-bg="${b.id}">${Icons.glyph(BGI[b.id] || 'star', b.id === prof.bg ? '#f0d890' : '#6a4a24')}<span>${b.n}</span></div>`).join('')}</div>`;
+      if (tab === 3) h += `<div class="cr-cards">${BACKGROUNDS.map(b => { const lk = bgLocked(b.id); return `<div class="cr-card ${b.id === prof.bg ? 'on' : ''} ${lk ? 'locked' : ''}" data-bg="${b.id}" ${lk ? `title="${Tr('Bu hikâye tam sürümde oynanabilir.')}"` : ''}>${Icons.glyph(BGI[b.id] || 'star', b.id === prof.bg ? '#f0d890' : '#6a4a24')}<span>${b.n}</span>${lk ? `<em class="cr-lock">${Tr('Tam Sürümde')}</em>` : ''}</div>`; }).join('')}</div>`;
       return h;
     };
     const html = () => `
@@ -3920,7 +3923,7 @@ const UI = {
         $('#cr-name-row', el).dataset.lr = '';
       }
       $$('.cr-tab', el).forEach(n => (n.onclick = () => setTab(+n.dataset.t, true)));
-      $$('.cr-card', el).forEach(n => (n.onclick = () => { prof.bg = n.dataset.bg; const f = m.focusEl && m.focusEl.dataset.i; build(); const back = f !== undefined && $(`.opt[data-i="${f}"]`, el); m.setFocus(back || $('.cr-list .nav', el), true); Audio_.ui('move'); }));
+      $$('.cr-card', el).forEach(n => (n.onclick = () => { if (bgLocked(n.dataset.bg)) { Audio_.ui('error'); n.classList.toggle('shake', false); void n.offsetWidth; n.classList.toggle('shake', true); return; } prof.bg = n.dataset.bg; const f = m.focusEl && m.focusEl.dataset.i; build(); const back = f !== undefined && $(`.opt[data-i="${f}"]`, el); m.setFocus(back || $('.cr-list .nav', el), true); Audio_.ui('move'); }));
       $$('.opt', el).forEach(n => {
         const r = rows[+n.dataset.i];
         const setV = (v) => {

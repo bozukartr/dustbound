@@ -258,6 +258,8 @@
   function armPose(p, st) {
     const wk = st.wk;
     if (st.reload || st.act) { p[6] = [-0.1, 0, 0.9]; p[7] = [0, 0, 1.6]; p[4] = [0.1, 0, 0.7]; p[5] = [0, 0, 1.2]; return; }
+    if (st.rope !== undefined && st.rope !== null) { ropeArm(p, st); return; }
+    if (st.aim && wk === 'lasso' && !(st.swing > 0)) { p[6] = [-0.3, 0, 2.75]; p[7] = [0, 0, 0.25]; return; }   // ilmeği baş üstünde çevirir
     if (st.aim && (wk === 'long' || wk === 'bow' || wk === 'shotgun' || wk === 'rifle')) { p[4] = [0.35, 0, 1.45]; p[5] = [0, 0, 0.2]; p[6] = [-0.2, 0, 1.35]; p[7] = [0, 0, 0.5]; p[3] = [0, 0.15, 0]; return; }
     if (st.aim && (wk === 'fists' || wk === 'knife')) { const s3 = (st.swing || 0) > 0.2 ? 0.6 : 0; p[4] = [0.25, 0, 1.0]; p[5] = [0, 0, 1.0]; p[6] = [-0.15, 0, 1.0 + s3]; p[7] = [0, 0, 0.9 - s3]; return; }
     if (st.aim && (wk === 'throw' || wk === 'lasso')) { p[6] = [-0.4, 0, 2.6 - (st.swing || 0) * 2.2]; p[7] = [0, 0, 0.3]; return; }
@@ -265,6 +267,48 @@
     if (st.hold === 'rod') { p[6] = [-0.1, 0, 0.9]; p[7] = [0, 0, 0.5]; }
     else if (st.hold === 'broom') { p[6] = [-0.1, 0, 0.35]; p[7] = [0, 0, 0.35]; }
     else if (st.hold === 'paper') { p[6] = [-0.12, 0, 0.1]; p[7] = [0, 0, 0.75]; }
+  }
+  /* kement ipi elde (st.rope: ipin gövdeye göre yönü, sağa +): sağ kol ipin yönüne uzanır; ip arkadaysa kol geride
+     (sürükler). Fırlatışta (st.swing 1 → 0) el baş üstünden öne iner. Sol kol olduğu gibi (binicide dizgin) */
+  function ropeArm(p, st) {
+    const rel = st.rope, e = Math.pow(Math.max(0, Math.min(1, st.swing || 0)), 2);
+    let x, y, z, el;
+    if (Math.abs(rel) > 1.9) { x = -0.1; y = 0; z = -0.5; el = 0.3; }
+    else { x = -0.12; y = -Math.max(-0.9, Math.min(1.3, rel)); z = 1.0; el = 0.35; }
+    p[6] = [x + (-0.3 - x) * e, y * (1 - e), z + (2.75 - z) * e]; p[7] = [0, 0, el + (0.25 - el) * e];
+  }
+  /* ip sargıları (kemiğe bağlı model): ipin ucunun bağlandığı halka (kemik b, merkez C, yarı eksenler U ve V; modelin
+     dinlenme çerçevesinde). İnsan: göğüste kolların üstünden (kollar gövdeye bağlı); at: boyun; dört ayaklı: boynun dibi;
+     kuş: göğüs */
+  function ropeAttach(kind, d) {
+    if (kind === 'h') return { b: 2, C: [-0.1, 13.9, 0], U: [3.15, 0, 0], V: [0, 0, 5.95] };
+    if (kind === 'horse') { const r = 3.35; return { b: 2, C: [10.4, 25.7, 0], U: [-0.79 * r, 0.61 * r, 0], V: [0, 0, r] }; }
+    const L = (d.len || 8) * 1.25, W = (d.wid || 3) * 0.85;
+    if (d.shape === 'bird') { const h = L * 0.55; return { b: 1, C: [L * 0.16, h + L * 0.03, 0], U: [0, L * 0.36 + 0.3, 0], V: [0, 0, W * 0.52 + 0.3] }; }
+    const legH = Math.max(2.4, L * (d.shape === 'small' ? 0.18 : 0.42)), bodyR = Math.max(1.6, W * 0.55), y = legH + bodyR * 0.8;
+    return { b: 1, C: [L * 0.4, y + bodyR * 0.22, 0], U: [-bodyR * 0.24, bodyR * 0.7 + 0.3, 0], V: [0, 0, W * 0.25 + 0.32] };
+  }
+  const ROPE_A = C('#dcc28c'), ROPE_B = C('#b8945a');
+  // elips boyunca kısa borular (iki tonlu: ipin bükümü)
+  function ropeRing(m, Cc, U, V, r, n = 24) {
+    let prev = null;
+    for (let i = 0; i <= n; i++) {
+      const a = i / n * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      const p = [Cc[0] + U[0] * ca + V[0] * sa, Cc[1] + U[1] * ca + V[1] * sa, Cc[2] + U[2] * ca + V[2] * sa];
+      if (prev) m.tube(prev, p, r, r, i % 2 ? ROPE_A : ROPE_B, { seg: 5, caps: false });
+      prev = p;
+    }
+  }
+  /* kementteki ya da bağlı canlının ip sargıları; bağlı insanın ayak bileklerinde de iki sargı (bacaklar bitişik) */
+  function buildRopeBind(kind, d, tied) {
+    const m = new Mesh(2600), at = ropeAttach(kind, d);
+    m.set({ bone: at.b, mat: MAT.CLOTH, flags: 0 });
+    if (kind === 'h') {
+      ropeRing(m, at.C, at.U, at.V, 0.4);
+      ropeRing(m, [-0.1, 12.2, 0], [3.02, 0, 0], [0, 0, 5.9], 0.4);
+      if (tied) { m.set({ bone: 1 }); ropeRing(m, [0.05, 2.4, 0], [1.5, 0, 0], [0, 0, 3.05], 0.36); ropeRing(m, [0.05, 3.4, 0], [1.5, 0, 0], [0, 0, 3.05], 0.36); }
+    } else ropeRing(m, at.C, at.U, at.V, kind === 'horse' ? 0.36 : Math.max(0.22, Math.min(0.34, ((d && d.len) || 8) * 0.025)));
+    return m;
   }
   /* kol erişimi: el, gövde kemiğinin dinlenme çerçevesindeki bir hedefe uzanır (yük taşırken eller yükü kavrar). Omuz
      açma (x), öne kaldırma (z) ve dirsek bükümü kaba bir aramayla bulunur; key verilirse sonuç önbellekte (sabit hedef).
@@ -1548,5 +1592,5 @@
     generic(m, x, z, col = '#6a4a2c', h = 8) { m.set({ mat: MAT.SOLID, flags: 0, bone: 0 }); m.box(x, h / 2, z, 6, h / 2, 5, C(col), { top: shade(C(col), 0.1) }); },
   };
 
-  Object.assign(D3, { HUMAN_SK, HORSE_SK, skelPose, buildHuman, POSE, CROUCH, legIK, armPose, reach, buildHorse, HPOSE, buildAnimal, animalSkel, animalPose, P3, FURN });
+  Object.assign(D3, { HUMAN_SK, HORSE_SK, skelPose, buildHuman, POSE, CROUCH, legIK, armPose, reach, ropeAttach, buildRopeBind, buildHorse, HPOSE, buildAnimal, animalSkel, animalPose, P3, FURN });
 })();

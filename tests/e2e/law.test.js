@@ -223,5 +223,32 @@ module.exports = {
       t.ok(!r.truce && r.resist && r.spent, 'ateş edince ateşkes bozulmalı', r);
       await p.evaluate(() => { G.fireRay = window.fr0; window.fr0 = null; Object.assign(G.law, { level: 0, bounty: 0, resist: false }); G.player.hp = G.player.maxHp; });
     });
+    // kanun takviyesi oyuncunun dibinde ya da ekranında "yoktan" belirmez (js/systems.js LAW_SPAWN)
+    await t.step('takviye: ekranın dışında, uzakta, şerifli kasabanın yönünden atlı gelir; gözden kaybolunca son görülen yeri arar; kaçana gelmez', async () => {
+      await setup();
+      await t.sleep(300);   // kamera oyuncunun yeni yerine otursun
+      const r = await p.evaluate(() => {
+        const P = G.player, L = G.law;
+        G.truceUpdate = () => {}; G.arrestUpdate = () => {};
+        const born = (fn) => { TH.clearNpcs(); const b0 = new Set(G.ents); fn(); G.lawUpdate(0.01); const f = G.ents.filter(e => !b0.has(e) && e.kind === 'npc' && e.isLaw); for (const e of f) e.remove = true; G.ents = G.ents.filter(e => !e.remove); return f; };
+        const tw = G.nearestTown(P.x, P.y, (t) => t.buildings.some(b => b.type === 'sheriff')), aT = Math.atan2(tw.cy - P.y, tw.cx - P.x);
+        // görülüyor (çatışma): oyuncunun çevresine, kasabanın yönünden
+        const a = born(() => Object.assign(L, { level: 2, bounty: 40, masked: false, resist: true, lastX: P.x, lastY: P.y, unseen: 0, spawnT: 0 }));
+        const A = a.map(e => ({ d: Math.round(dist(e.x, e.y, P.x, P.y)), vis: G.inSight(e.x, e.y, 0), mounted: !!e.mounted, da: +Math.abs(angDiff(aT, Math.atan2(e.y - P.y, e.x - P.x))).toFixed(2) }));
+        // gözden kayboldu, arama çemberinin içinde: son görüldüğü yeri arar
+        const lx = P.x + 200, ly = P.y;
+        const b = born(() => Object.assign(L, { lastX: lx, lastY: ly, unseen: 5, spawnT: 0 }));
+        const B = b.map(e => ({ d: Math.round(dist(e.x, e.y, P.x, P.y)), vis: G.inSight(e.x, e.y, 0), lkp: Math.round(dist(e.lkp.x, e.lkp.y, lx, ly)) }));
+        // gözden kayboldu ve arama çemberinin dışında (kaçıyor): takviye gelmez
+        const c = born(() => Object.assign(L, { lastX: P.x - 2000, lastY: P.y, unseen: 5, spawnT: 0 }));
+        Object.assign(L, { level: 0, bounty: 0, resist: false });
+        return { A, B, c: c.length };
+      });
+      t.ok(r.A.length > 0 && r.B.length > 0, 'takviye doğdu', r);
+      t.ok(r.A.every(i => i.d >= 520 && !i.vis && i.mounted), 'uzakta, ekranın dışında, atlı', r.A);
+      t.ok(r.A.every(i => i.da <= 1.35), 'şerifli kasabanın yönünden', r.A);
+      t.ok(r.B.every(i => i.d >= 520 && !i.vis && i.lkp <= 60), 'gözden kaybolunca son görülen yere gelir', r.B);
+      t.eq(r.c, 0, 'kaçan oyuncuya takviye gelmez');
+    });
   },
 };

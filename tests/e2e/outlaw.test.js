@@ -7,6 +7,7 @@ module.exports = {
     await t.step('karakter ekranında Kanun Kaçağı: başlangıç saklı kamp; hikâye kapalı da seçilebilir', async () => {
       await t.sleep(300); await p.keyboard.press('Enter'); await t.sleep(500);
       const r = await p.evaluate(() => {
+        window.__fullVersion = true;   // öbür geçmişler tam sürümde (js/data.js FULL_ONLY_BG)
         document.querySelectorAll('.cr-tab')[3].click();
         const card = [...document.querySelectorAll('.cr-card')].find(n => n.dataset.bg === 'outlaw'); card.click();
         const facts = document.querySelector('.cr-facts').textContent;

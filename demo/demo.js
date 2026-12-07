@@ -26,14 +26,14 @@
   /* sınırlar: dokuzuncu bölümün başı ya da gün sınırı */
   let ended = false;
   const qChapter = G.qChapter;
-  G.qChapter = function (i) {
+  G.qChapter = function (i, now) {   // now: başlama yerine gelince (js/scenario.js)
     const S = this.story;
     if (i >= DEMO.lastCh && S && (S.id || 'sully') === 'sully') {
       // kayıt dokuzuncu bölümün başında dursun: yeniden yüklenince demo sonu yine açılır
       S.ch = i; S.st = -1; S.wait = true;
       demoEnd(); return;
     }
-    return qChapter.call(this, i);
+    return qChapter.call(this, i, now);
   };
   const update = G.update;
   G.update = function (dt) {

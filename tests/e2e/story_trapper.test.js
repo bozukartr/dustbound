@@ -21,6 +21,7 @@ module.exports = {
     await t.step('Tuzakçı hikâyeyle başlar: Cedar Falls, Elias, kamp ve yerler', async () => {
       await t.sleep(300); await p.keyboard.press('Enter'); await t.sleep(500);
       const lab = await p.evaluate(() => {
+        window.__fullVersion = true;   // öbür geçmişler tam sürümde (js/data.js FULL_ONLY_BG)
         document.querySelectorAll('.cr-tab')[3].click();
         [...document.querySelectorAll('.cr-card')].find(n => n.dataset.bg === 'trapper').click();
         return [...document.querySelectorAll('.opt')].find(n => /Hikâyeli/.test(n.textContent)).textContent;

@@ -530,8 +530,10 @@ class Player extends Ent {
   /* öğürürken gövdenin öne kasılması (çizimde bakış yönüne kayma, px) */
   get heave() {
     const r = this.retchT > 0 ? Math.abs(Math.sin((1 - this.retchT / Player.RETCH) * Math.PI * 2)) * 1.3 : 0;
-    return r + (this.yank ? Player.yankOff(Math.min(1, this.yank.t / this.yank.dur)) : 0);
+    return r + (this.yank ? Player.yankOff(Math.min(1, this.yank.t / this.yank.dur)) : 0) + (this.bash ? Player.bashOff(Math.min(1, this.bash.t / this.bash.dur)) : 0);
   }
+  /* kapıya omuz atma (G.breakDoor): gövde hızla öne atılır, çarpınca yavaşça geri çekilir */
+  static bashOff(k) { return k < 0.35 ? 5 * Math.sin(k / 0.35 * Math.PI / 2) : 5 * Math.pow(1 - (k - 0.35) / 0.65, 2); }
   /* Uzanıp çekme (atlıyı eyerden indirirken): öne uzanır, kolları uzanmış yakalar, geriye asılır, toparlanır. Bu sürede
      yürümez. Gövde baktığı yönde kayar (heave), kol duruşu yumruk duruşudur (elinde silah olsa da). */
   startYank(ang, dur = 0.42) { this.yank = { t: 0, dur, ang }; this.ang = ang; this.vx = this.vy = 0; this.mv = 0; this.aiming = false; }
@@ -549,6 +551,8 @@ class Player extends Ent {
     if (this.passenger) { this.vx = this.vy = 0; this.mv = 0; this.aiming = false; return; }   // faytonda ya da trende yolcu: konumu G.rideTick / G.trainTick verir
     if (this.mountAnim) { if (this.mountAnim.on && (!this.riding || this.riding.dead)) this.mountAnim = null; else { this.mountAnimUpdate(dt); return; } }
     if (this.yank) { if ((this.yank.t += dt) >= this.yank.dur || this.riding) this.yank = null; else { this.mv = 0; this.ang = this.yank.ang; return; } }
+    if (this.bash && (this.bash.t += dt) >= this.bash.dur) this.bash = null;
+    if (G.doorBash) { this.mv = 0; this.vx = this.vy = 0; return; }   // kapı kırılırken yürümez
     if (this.rise) { Juice.riseTick(this, dt); this.vx = this.vy = 0; this.aiming = false; return; }   // bayıldıktan sonra yerden kalkıyor
     if (this.lift || this.lower) { Juice.liftTick(this, dt); this.vx = this.vy = 0; this.mv = 0; this.aiming = false; return; }   // yükü omzuna alıyor ya da yere koyuyor
     if (this.act) Juice.actTick(this, dt);   // yiyor, içiyor (js/juice.js)
@@ -561,7 +565,8 @@ class Player extends Ent {
       this.reloadT -= dt;
       if (this.reloadT <= 0) this.finishReload();
     }
-    const mv = G.uiBlocksMove ? { x: 0, y: 0, m: 0 } : I.moveVec();
+    // takip (js/scenario.js): kontroller bırakılınca at akıl hocasının yanında gider
+    const mv = G.uiBlocksMove ? { x: 0, y: 0, m: 0 } : (G.scnAuto && G.scnAutoMove(this)) || I.moveVec();
     // ateşin başında oturuyor (js/roadevents.js): yürümek, nişan almak, yara almak ya da yük kalkmaktır
     if (this.sitAt) {
       const S0 = this.sitAt;
@@ -826,18 +831,19 @@ class Player extends Ent {
     } else if (mv.m > 0.1) {
       if (h.back && h.spd > 2) brake = true;
       else {
-        h.back = false; urge = true; gal = wantGal;
+        h.back = false; urge = true; gal = mv.spd !== undefined ? mv.spd > 92 * B.spd && h.sta > 2 : wantGal;
         const want = Math.atan2(mv.y, mv.x);
         yaw(angDiff(h.ang, turnTo(h.ang, want, (h.spd > 130 ? 2.4 : 3.6) * (h.motor ? clamp(h.spd / 45, 0.15, 1) : 1) * dt)));
         steer = clamp(angDiff(h.ang, want) * 1.5, -0.5, 0.5);
         const align = Math.max(0, Math.cos(angDiff(h.ang, want)));
         target = (gal ? 165 * B.spd * sBonus : mv.m > 0.6 ? 95 * B.spd : mv.m > 0.25 ? 60 : 36) * (0.4 + 0.6 * align);
+        if (mv.spd !== undefined) target = Math.min(mv.spd, gal ? 165 * B.spd * sBonus : 95 * B.spd) * (0.35 + 0.65 * align);   // takipte hız akıl hocasına uyar
       }
     }
     this.galloping = gal;
     // otomobilin ön tekerlekleri direksiyonu izler, bırakınca yavaşça ortaya döner (çizim: Spr.motor)
     if (h.motor) h.steer = (h.steer || 0) + (steer - (h.steer || 0)) * Math.min(1, dt * (steer ? 10 : 5));
-    if (gal && !h.motor) { h.sta = Math.max(0, h.sta - dt * 9 * (G.hasPerk('rider') ? 0.75 : 1) * (1 - riding * 0.03)); }   // motor yorulmaz
+    if (gal && !h.motor && mv.spd === undefined) { h.sta = Math.max(0, h.sta - dt * 9 * (G.hasPerk('rider') ? 0.75 : 1) * (1 - riding * 0.03)); }   // motor yorulmaz
     else h.sta = Math.min(h.maxSta, h.sta + dt * (urge ? 4 : 7));
     if (this.aiming) target = Math.min(target, 70);
     if (h.load && h.load.length) target *= 1 - 0.035 * G.loadWeight(h.load);
@@ -960,10 +966,13 @@ class Player extends Ent {
     const hk = G.hgAim(this);
     spread *= G.hgSpreadMul(hk);
     if (hk > 0.5) G.hintOnce('highground', Tr('Yukarıdan ateş ediyorsun: isabetin ve menzilin arttı (nişangâhın yanında ▲). Aşağıdakinin nişanı zayıftır; tepeyi tutan haydutlara karşı da aynısı geçerli.'), 8);
+    let shotHit = null;
     for (let i = 0; i < n; i++) {
       const a = sa + (Math.random() - 0.5) * spread * 2;
-      G.fireRay(ox, oy, a, Wp.range * G.hgRangeK(hk), Wp.dmg * (1 + lvl * 0.03), this, { weapon: this.weapon, gd: (this.aiming || this.rsAim) ? this.aimDist + rnd(6, 60) : 0 });
+      const hit = G.fireRay(ox, oy, a, Wp.range * G.hgRangeK(hk), Wp.dmg * (1 + lvl * 0.03), this, { weapon: this.weapon, gd: (this.aiming || this.rsAim) ? this.aimDist + rnd(6, 60) : 0 });
+      if (hit) shotHit = hit;
     }
+    G.scnShot(shotHit);   // görev bölümünün isabet sayacı (js/scenario.js)
     G.parts.add('flash', ox, oy, 0, 0, 0.06, 4);
     FX.gunSmoke(ox, oy, sa, Wp.kind === 'long');
     // kollu tüfekler her atışta kovan fırlatır; toplu tabanca, av tüfeği ve tek atımlık tüfek dolumda boşaltır
@@ -1012,22 +1021,41 @@ class Player extends Ent {
     // ip sesi ilmekle birlikte biter (ilmek değince ya da düşünce kısılır): kayıttaki dönen ip animasyondan sonra sürmez
     const snd = Audio_.play('lasso');
     if (!snd) Audio_.tone(380, 0.18, 'sine', 0.04, null, 0, 220);
-    G.projs.push({ type: 'lasso', x: this.x + Math.cos(a) * 6, y: this.y + Math.sin(a) * 6, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: R / sp, owner: this, ang: a, t: 0, tg: tg && (tg.kind === 'npc' || tg.kind === 'animal') ? tg : null, snd });
+    // ilmek baş üstünden yay çizerek uçar (js/rope.js): hedefin gövde hizasına iner; ip elden arkasından açılır
+    const tgt = tg && (tg.kind === 'npc' || tg.kind === 'animal') ? tg : null, hand = Rope.hand(this);
+    const td = tgt ? Math.max(20, dist(this.x, this.y, tgt.x, tgt.y)) : R, A = tgt && Rope.anchor(tgt);
+    G.projs.push({ type: 'lasso', x: this.x + Math.cos(a) * 6, y: this.y + Math.sin(a) * 6, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: R / sp, owner: this, ang: a, t: 0, tg: tgt, snd,
+      z: hand.z, z0: hand.z, z1: A ? A.z : 3, dur: td / sp, rope: Rope.make(hand) });
     this.swing = 1;
     this.sta = Math.max(0, this.sta - 4);
+  }
+  /* elden çıkan ipin gövdeye göre yönü (sağa +): kementteki canlı, uçan ilmek ya da geri sarılan ip; ip yoksa null.
+     ba: gövdenin çizildiği açı (verilmezse ang) */
+  ropeRel(ba) {
+    let tx, ty;
+    if (this.rope && this.ropeSim) { tx = this.rope.x; ty = this.rope.y; }
+    else for (const p of G.projs) {
+      if (p.owner !== this || !p.rope) continue;
+      if (p.type === 'lasso') { tx = p.x; ty = p.y; break; }
+      if (p.type === 'lassoback') { tx = p.bx !== undefined ? p.bx : p.x; ty = p.by !== undefined ? p.by : p.y; break; }
+    }
+    if (tx === undefined || (Math.abs(tx - this.x) < 0.5 && Math.abs(ty - this.y) < 0.5)) return tx === undefined ? null : 0;
+    return angDiff(ba === undefined ? this.ang : ba, Math.atan2(ty - this.y, tx - this.x));
   }
   releaseRope(say) {
     const e = this.rope;
     this.rope = null;
+    if (this.ropeSim && e) G.ropeBack({ rope: this.ropeSim, x: e.x, y: e.y, owner: this });   // bırakılan ip ele geri sarılır
+    this.ropeSim = null;
     if (say && e) UI.feed(Tr`Kementi bıraktın. ${e.name} kurtuluyor.`);
   }
   /* Kementteki kişi ip boyundan uzaklaşamaz: oyuncu (ya da atı) onu peşinden sürükler */
   ropeUpdate(dt) {
     const e = this.rope;
-    if (!e) return;
-    if (e.dead || e.remove || e.state !== 'lassoed') { this.rope = null; return; }
+    if (!e) { this.ropeSim = null; return; }
+    if (e.dead || e.remove || e.state !== 'lassoed') { this.rope = null; this.ropeSim = null; return; }
     const L = 44, d = dist(this.x, this.y, e.x, e.y);
-    if (d > 150) { this.rope = null; UI.feed(Tr('Kement koptu!'), 'warn'); return; }
+    if (d > 150) { if (this.ropeSim) G.ropeBack({ rope: this.ropeSim, x: e.x, y: e.y, owner: this }); this.rope = null; this.ropeSim = null; UI.feed(Tr('Kement koptu!'), 'warn'); return; }
     // oyuncu (ya da atı) bu karede ne kadar hareket etti: yalnız gerçekten sürüklerken kurtulma süresi dolmaz
     const pulled = this._ropeX !== undefined && dist(this.x, this.y, this._ropeX, this._ropeY) > 12 * dt;
     this._ropeX = this.x; this._ropeY = this.y;
@@ -1038,6 +1066,8 @@ class Player extends Ent {
       if (pulled) e.lasT = Math.max(e.lasT, 2);           // sürüklenirken kurtulamaz (ipi kendisi germesi sayılmaz)
       if (this.riding && this.riding.spd > 90) { e.dragT = (e.dragT || 0) + dt; if (e.dragT > 0.5) { e.dragT = 0; e.hurt(4, 'player', 'drag'); } }
     }
+    // ip fiziği: yakındayken yere sarkar, çekince gerilir; ilmek gövdede sıkılır (js/rope.js)
+    if (this.ropeSim) { this.ropeCatchT = (this.ropeCatchT || 0) + dt; Rope.step(this.ropeSim, Rope.hand(this), Rope.anchor(e), ROPE.HOLD, dt); }
   }
   melee(bash) {
     this.meleeCd = 0.5;
@@ -1084,8 +1114,9 @@ class Player extends Ent {
     if (this.riding) {
       const rb = 1 + Juice.rearK(this.riding) * 3, fo = Juice.flinchOff(this), rl = this.reloadPose(), ak = this.aimKind(), thr = ak === 'throw' || ak === 'lasso';   // şahlanınca binici geriye yaslanır
       const rx = this.x - Math.cos(this.riding.ang) * rb + (fo ? fo[0] : 0), ry = this.y - Math.sin(this.riding.ang) * rb + (fo ? fo[1] : 0), ra = this.ang + (fo ? fo[2] : 0), ra2 = !rl && (this.aiming || (thr && this.swing > 0));
-      Spr.human(ctx, rx, ry, ra, this.lookNow(), { riding: true, aim: ra2, wk: ak, swing: thr ? this.swing : 0, draw: this.draw_, reload: rl, act: this.act });
-      if (thr && ra2) Juice.throwOver(ctx, rx, ry, ra, ak, this.swing, this.lookNow().skin);
+      const rh = this.weapon === 'lasso' ? this.ropeRel(ra) : null;   // aimKind ipte biri varken boş döner
+      Spr.human(ctx, rx, ry, ra, this.lookNow(), { riding: true, aim: ra2, wk: ak, swing: thr ? this.swing : 0, draw: this.draw_, reload: rl, act: this.act, rope: rh });
+      if (thr && ra2 && rh === null) Juice.throwOver(ctx, rx, ry, ra, ak, this.swing, this.lookNow().skin);
       return;
     }
     if (this.lift || this.lower) {
@@ -1102,12 +1133,13 @@ class Player extends Ent {
     const ak = Y ? 'fists' : this.aimKind(), thr = ak === 'throw' || ak === 'lasso', aim = Y ? true : !rl && (this.aiming || this.swing > (thr ? 0 : 0.2));   // fırlatışta kol sonuna dek savrulur
     const fish = G.fishing && !this.carry;   // balık tutuyor: olta elde (kamış ve misina dünyada ayrı)
     const bx = this.x + Math.cos(this.ang) * hv + (fo ? fo[0] : 0), by = this.y + Math.sin(this.ang) * hv + (fo ? fo[1] : 0), ba = this.ang + (fo ? fo[2] : 0);
+    const rh = this.weapon === 'lasso' && !this.carry && !Y ? this.ropeRel(ba) : null;   // kement ipi elde: kol ipin yönüne uzanır
     Spr.human(ctx, bx, by, ba, this.lookNow(), {
-      walk: this.phase, mv: Math.min(1, this.mv), aim, wk: ak, crouch: this.crouch || this.retchT > 0, swing: Y ? yk : this.swing, draw: this.draw_, head: this.idleA || 0, hatK: this.hatK || 0,
+      walk: this.phase, mv: Math.min(1, this.mv), aim, wk: ak, crouch: this.crouch || this.retchT > 0, swing: Y ? yk : this.swing, draw: this.draw_, head: this.idleA || 0, hatK: this.hatK || 0, rope: rh,
       reload: rl || null, act: !Y && !rl ? this.act : null, hold: fish ? 'rod' : null,
       hasGun: this.weapons.has('cattleman') || this.weapons.has('schofield'), backGun: this.weapons.has('repeater') || this.weapons.has('winchester') || this.weapons.has('rifle') || this.weapons.has('shotgun'),
     });
-    if (thr && aim && !this.carry) Juice.throwOver(ctx, bx, by, ba, ak, this.swing, this.lookNow().skin);
+    if (thr && aim && !this.carry && rh === null) Juice.throwOver(ctx, bx, by, ba, ak, this.swing, this.lookNow().skin);
     if (fish) Juice.fishDraw(ctx, this, G.fishing);
     // omuzdaki yük omuz hattı boyunca yatar
     if (this.carry) Spr.carried(ctx, this.carry, this.x - Math.cos(this.ang) * 0.8, this.y - Math.sin(this.ang) * 0.8, this.ang + Math.PI / 2, this.carry.kind === 'pelt' ? 0.9 : 0.8);
@@ -1330,13 +1362,8 @@ class Animal extends Ent {
   }
   draw(ctx) {
     Spr.animal(ctx, this);
-    if (this.bound && !this.dead) {
-      // boynundaki ilmek; bağlıysa bacaklarında da ip
-      const c = Math.cos(this.ang), s = Math.sin(this.ang), h = this.def.len * 0.32;
-      ctx.strokeStyle = '#c8a870'; ctx.lineWidth = 0.9;
-      ctx.beginPath(); ctx.ellipse(this.x + c * h, this.y + s * h, 2.4, 1.8, this.ang, 0, TAU); ctx.stroke();
-      if (this.state === 'tied') { ctx.beginPath(); ctx.ellipse(this.x - c * h * 0.6, this.y - s * h * 0.6, 1.2, this.def.wid * 0.55, this.ang, 0, TAU); ctx.stroke(); }
-    }
+    // boynundaki ilmek, bağlıysa arka bacaklarında da ip: 2B'de enine şerit; 3B'de kemiğe bağlı model (js/view3d.js)
+    if (this.bound && !this.dead && !(typeof D3 !== 'undefined' && D3.on3D && D3.on3D())) Rope.neck2D(ctx, this);
   }
 }
 
@@ -1528,7 +1555,7 @@ class NPC extends Ent {
     }
     G.animTick(this, dt);
     if (G.railDodge(this, dt)) return;   // yaklaşan tren: raydan çekil ya da geçmeden bekle
-    if (this.quest && G.questNpc(this, dt)) return;   // hikâyenin akıl hocası kendi yolunu izler
+    if ((this.quest || this.scnAI) && G.questNpc(this, dt)) return;   // hikâyenin akıl hocası kendi yolunu izler
     if (this.guard && G.guardNpc(this, dt)) return;   // koruman (js/guards.js)
     this.t -= dt; this.cool -= dt;
     const P = G.player;
@@ -1828,8 +1855,8 @@ class NPC extends Ent {
       return;
     }
     if (this.bound) {
-      Spr.human(ctx, this.x, this.y, this.ang, this.look, { lying: true, tied: this.state === 'tied', wriggle: this.wrig ? this.wrig : 0, noPool: this.inWater });
-      if (this.state === 'lassoed') { ctx.strokeStyle = '#c8a870'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.ellipse(this.x, this.y, 4.2, 3, this.ang, 0, TAU); ctx.stroke(); }
+      // kementte ya da bağlı: ip göğsü kolların üstünden sarar (2B'de sprite'ın parçası, 3B'de model)
+      Spr.human(ctx, this.x, this.y, this.ang, this.look, { lying: true, tied: this.state === 'tied', lasso: this.state === 'lassoed', wriggle: this.wrig ? this.wrig : 0, noPool: this.inWater });
       if (this.state === 'downed' && this.downT > 0 && Math.sin(G.t * 3) > 0.6) { ctx.fillStyle = 'rgba(240,230,200,0.7)'; ctx.fillRect(this.x - 0.6, this.y - 9, 1.2, 1.2); ctx.fillRect(this.x + 2, this.y - 10, 1, 1); }
       return;
     }
@@ -2021,6 +2048,12 @@ class Prop extends Ent {
     } else if (this.type === 'fire') {
       for (let k = 0; k < 7; k++) { const a = k / 7 * TAU; Spr.circ(ctx, x + Math.cos(a) * 5, y + Math.sin(a) * 3.5, 1.5, '#6a6660'); }
       Spr.fire(ctx, x, y, G.t);
+    } else if (this.type === 'chain') {
+      // kapının önünde çapraz zincir ve asma kilit
+      ctx.strokeStyle = '#5a5a5e'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(x - 6, y - 12); ctx.lineTo(x + 6, y - 2); ctx.moveTo(x + 6, y - 12); ctx.lineTo(x - 6, y - 2); ctx.stroke();
+      ctx.fillStyle = '#8a7a3a'; ctx.fillRect(x - 2, y - 8, 4, 4);
+      ctx.strokeStyle = '#6a6a6e'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y - 8, 1.6, Math.PI, 0); ctx.stroke();
     } else if (this.type === 'wagon') {
       Spr.object(ctx, ctx, O.WAGON, x, y, 0.3, G.world);
     } else if (this.type === 'wreck') {

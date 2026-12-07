@@ -118,6 +118,23 @@ const CarrySystems = {
   },
 
   /* ---------------- kement ---------------- */
+  /* Bağlı ya da baygın birinin üstünü ara: cesetteki gibi para, kemerdeki yedek mermi, cepteki eşyalar. Haydut ya da
+     sana saldıran biriyse suç değildir; masumsa soygundur (görülürse ödül konur). Bir kez aranır; ölse de cesedi
+     yeniden aranmaz */
+  searchNpc(e) {
+    if (!e || e.looted || e.dead) return;
+    e.looted = true; e.robbed = true;
+    const P = this.player, innocent = !(e.role === 'bandit' || e.role === 'target' || e.hostile);
+    if (e.money > 0.05) { this.earn(e.money * (this.hasPerk('devil') ? 1.5 : 1), Tr('Üstünü aradın')); e.money = 0; }
+    if (e.weapon) { const W = WEAPONS[e.weapon]; if (W && W.ammo) { const n = rndi(2, 6); P.ammo[W.ammo] = Math.min(AMMO[W.ammo].max, (P.ammo[W.ammo] || 0) + n); UI.feed(`+${n} ${AMMO[W.ammo].n}`); } }
+    if (chance(0.35)) P.addItem(pick(['jerky', 'bread', 'tobacco', 'whiskey', 'cigarette', 'bandage']));
+    if (chance(0.1)) P.addItem(pick(['pocket_watch', 'gold_ring', 'necklace', 'cig_card']));
+    if (e.state === 'tied' && chance(0.6)) e.say(pick(LINES.robbed));
+    if (innocent) this.crime('robbery', e.x, e.y, e);
+    Audio_.ui('pick');
+  },
+  /* ıskalanan ya da bırakılan ilmek: ip ele geri sarılır (js/rope.js, game.js 'lassoback') */
+  ropeBack(p) { if (p && p.rope) this.projs.push({ type: 'lassoback', rope: p.rope, x: p.x, y: p.y, t: 0, owner: p.owner }); },
   lassoHit(e) {
     const P = this.player;
     if (e.mounted) {
@@ -212,6 +229,7 @@ const CarrySystems = {
   /* Şerifin bu kişi için ödeyeceği para (0: aranmıyor) */
   wantedValue(e) {
     if (e.kind !== 'npc') return 0;
+    if (e.scnDeliver) return e.dead ? Math.round(e.scnDeliver / 2) : e.scnDeliver;   // hikâyenin aranan kişisi (js/story_sully2.js)
     const B = this.activeBounty;
     if (B && e.bountyId === B.id) return e.dead ? Math.round(B.reward * 0.5) : B.reward;
     if (e.quest === 'rival') return this.rivalValue(e);
@@ -225,6 +243,12 @@ const CarrySystems = {
     this.devNote(this.player.x, this.player.y, 'bounty');   // teslim edilen kaçak kasabayı güvenli kılar
     const alive = !e.dead, target = this.isBountyTarget(e);
     this.takeCarried(it);
+    if (e.scnDeliver) {
+      this.earn(v, alive ? Tr('Canlı teslim') : Tr('Ceset teslimi')); this.addHonor(alive ? 4 : 1); this.stat('captures', 1); Audio_.ui('cash');
+      e.remove = true;
+      this.qEvent('deliver', e);
+      return;
+    }
     if (e.quest === 'rival') {
       this.earn(v, alive ? Tr('Canlı teslim') : Tr('Ceset teslimi')); this.addHonor(alive ? 5 : 2); this.stat('captures', 1); Audio_.ui('cash');
       const S = this.story;
@@ -353,10 +377,12 @@ const CarrySystems = {
     }
     if (e.state === 'lassoed') { add(e.x, e.y, e.name, [{ n: Tr('Bağla'), hold: 1, kneel: 'work', fn: () => this.hogtie(e) }], 2); return true; }
     if (e.state === 'surrender') { add(e.x, e.y, Tr`${e.name} (teslim oldu)`, [{ n: Tr('Bağla'), hold: 1, kneel: 'work', fn: () => this.hogtie(e) }], 2); return true; }
-    if (e.state === 'downed') { add(e.x, e.y, Tr`${e.name} (yaralı)`, [{ n: Tr('Bağla'), hold: 1, kneel: 'work', fn: () => this.hogtie(e) }], 2, take); return true; }
+    // bağlı ya da baygın birinin üstü öldürmeden aranır (masumsa soygun sayılır)
+    const search = { n: Tr('Üstünü Ara'), hold: 0.8, kneel: 'work', fn: () => this.searchNpc(e) };
+    if (e.state === 'downed') { add(e.x, e.y, Tr`${e.name} (yaralı)`, [{ n: Tr('Bağla'), hold: 1, kneel: 'work', fn: () => this.hogtie(e) }].concat(e.looted ? [] : [search]), 2, take); return true; }
     if (e.state === 'tied') {
       const acts = [take, { n: Tr('Serbest Bırak'), hold: 0.8, kneel: 'work', fn: () => this.untie(e) }];
-      if (!e.robbed && !e.hostile && e.role !== 'bandit' && e.role !== 'target') acts.push({ n: Tr('Soy'), fn: () => this.robNpc(e) });
+      if (!e.looted) acts.push(search);
       add(e.x, e.y, Tr`${e.name} (bağlı)`, acts, 2);
       return true;
     }

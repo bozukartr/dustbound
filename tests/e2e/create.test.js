@@ -85,8 +85,29 @@ module.exports = {
       t.ok(!/pantolon/i.test(r.guide), 'açıklamada pantolon yok', r.guide);
       t.eq(r.end, 'Şapkasız', 'şapka satırından şapkasıza dönülür');
     });
+    await t.step('öbür geçmişler "Tam Sürümde" kilitli: kartı seçilmez, ◀ ▶ yalnızca Çiftçi Çocuğu', async () => {
+      const r = await p.evaluate(() => {
+        document.querySelectorAll('.cr-tab')[3].click();
+        const cards = () => [...document.querySelectorAll('.cr-card')], on = () => cards().find(n => n.classList.contains('on')).dataset.bg;
+        const locked = cards().filter(n => n.classList.contains('locked')).map(n => n.dataset.bg);
+        const labels = cards().filter(n => n.querySelector('.cr-lock')).map(n => n.querySelector('.cr-lock').textContent);
+        cards().find(n => n.dataset.bg === 'rail').click();
+        const afterCard = on();
+        const row = [...document.querySelectorAll('.opt')].find(n => /Geçmiş/.test(n.querySelector('.cr-l').textContent));
+        row._lr(1); const r1 = on();
+        const row2 = [...document.querySelectorAll('.opt')].find(n => /Geçmiş/.test(n.querySelector('.cr-l').textContent));
+        row2._lr(-1); const r2 = on();
+        return { locked, labels, afterCard, r1, r2 };
+      });
+      t.eq(r.locked, ['immigrant', 'outlaw', 'rail', 'trapper'], 'Çiftçi Çocuğu dışındaki dört geçmiş kilitli');
+      t.ok(r.labels.length === 4 && r.labels.every(l => l === 'Tam Sürümde'), '"Tam Sürümde" etiketi', r.labels);
+      t.eq(r.afterCard, 'farm', 'kilitli kart tıklanınca seçim değişmez');
+      t.ok(r.r1 === 'farm' && r.r2 === 'farm', '◀ ▶ kilitli geçmişi seçmez', r);
+    });
+
     await t.step('bütün bölümler görülünce Hayata Başla; isim temizlenir, seçimler oyuna geçer', async () => {
-      await p.evaluate(() => { document.querySelectorAll('.cr-tab')[3].click(); document.querySelectorAll('.cr-card')[3].click(); });
+      // öbür geçmişler tam sürümde açılır: tam sürüm bayrağıyla dördüncü kart seçilir
+      await p.evaluate(() => { window.__fullVersion = true; document.querySelectorAll('.cr-tab')[3].click(); document.querySelectorAll('.cr-card')[3].click(); });
       for (let k = 0; k < 6 && (await st()).state !== 'play'; k++) { await p.evaluate(() => document.querySelector('#cr-go') && document.querySelector('#cr-go').click()); await t.sleep(150); }
       await p.waitForFunction(() => G.state === 'play', null, { timeout: 150000 });
       const r = await p.evaluate(() => ({ name: G.player.name, bg: G.background, want: BACKGROUNDS[3].id, tf: Input.textFocus, hat: G.player.look.hat, pants: LOOKS.pants.includes(G.player.look.pants) }));
