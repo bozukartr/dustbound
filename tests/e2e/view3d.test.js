@@ -447,11 +447,13 @@ module.exports = {
         await fr(4);
         const part = S.scene.bparts.get(shop.id), hp = house && S.scene.bparts.get(house.id);
         const open = { leaf: !!(part && part.leaf), want: G.doorOpen(shop), k: S.leafK.get(shop) };
-        day(23.5); await fr(1);
+        // dükkânı sahibi kapatır ve açar (js/systems.js isOpen): akşam çıkarken kilitler, sabah gelince açar; burada yalnızca
+        // kanadın dönüşü sınanır, sahibinin yürüyüşü beklenmez
+        day(23.5); shop.kOpen = false; await fr(1);
         const want = G.doorOpen(shop), mid = S.leafK.get(shop);
         await fr(5);
         const closed = { want, mid, k: S.leafK.get(shop) };
-        day(13); await fr(5);
+        day(13); shop.kOpen = true; await fr(5);
         const again = S.leafK.get(shop);
         let hk = null;
         if (house) { TH.goto(house.door.x, house.door.y + 46); await fr(4); const q = S.scene.bparts.get(house.id); hk = { leaf: !!(q && q.leaf), k: S.leafK.get(house), known: !!q, want: G.doorOpen(house) }; }
