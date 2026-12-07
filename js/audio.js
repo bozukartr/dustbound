@@ -941,6 +941,18 @@ Object.assign(Audio_, {
     });
   },
   voDur(text, lang, sex) { const id = this.voId(text, lang, sex), b = id && this.vo.bufs[id]; return b ? b.duration : 0; },
+  /* Kaydın şiddet zarfı (50 Hz, 0-1; en yüksek %5 dilime göre): sinematikte konuşanın ağzı ve jestleri bununla oynar */
+  voEnv(text, lang, sex) {
+    const id = this.voId(text, lang, sex), b = id && this.vo.bufs[id];
+    if (!b) return null;
+    const E = this.vo.env || (this.vo.env = {});
+    if (E[id]) return E[id];
+    const d = b.getChannelData(0), hop = Math.max(1, Math.round(b.sampleRate / 50)), n = Math.floor(d.length / hop), out = new Float32Array(n);
+    for (let i = 0; i < n; i++) { let s = 0; for (let k = i * hop, e = k + hop; k < e; k++) s += d[k] * d[k]; out[i] = Math.sqrt(s / hop); }
+    const ref = Array.from(out).sort((a, c) => a - c)[Math.floor(n * 0.95)] || 1;
+    for (let i = 0; i < n; i++) out[i] = Math.min(1, out[i] / ref);
+    return (E[id] = out);
+  },
   voiceStop() { if (this.voCur) { this.voCur.stop(0.05); this.voCur = null; this.voiceOn = false; this.duck(0, 0, 1); } },
   /* Satırı seslendir; süresini döndürür (dosya yoksa ya da hazır değilse 0). o.sex: oyuncunun satırı için cinsiyet */
   voice(text, lang, o = {}) {

@@ -3,611 +3,1009 @@
   "lang": "tr",
   "key": "b3af806f",
   "story": "sully",
+  "file": "quests.js",
   "where": "açılış",
   "w": "F",
   "sex": null,
   "name": "Baba / Father",
   "text": "Son kez soruyorum, {ad}. Doğuda akrabaların yanında hepimize iş var.",
-  "read": "Son kez soruyorum. Doğuda akrabaların yanında hepimize iş var."
+  "read": "Son kez soruyorum. Doğuda akrabaların yanında hepimize iş var.",
+  "dir": {
+   "g": "point",
+   "m": "tired"
+  }
  },
  {
   "lang": "tr",
   "key": "9b1aceb2.m",
   "story": "sully",
+  "file": "quests.js",
   "where": "açılış",
   "w": "P",
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Ben bu ovadan başka yer bilmem, baba.",
-  "read": "Ben bu ovadan başka yer bilmem, baba."
+  "read": "Ben bu ovadan başka yer bilmem, baba.",
+  "dir": {
+   "l": "away",
+   "m": "quiet"
+  }
  },
  {
   "lang": "tr",
   "key": "9b1aceb2.f",
   "story": "sully",
+  "file": "quests.js",
   "where": "açılış",
   "w": "P",
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Ben bu ovadan başka yer bilmem, baba.",
-  "read": "Ben bu ovadan başka yer bilmem, baba."
+  "read": "Ben bu ovadan başka yer bilmem, baba.",
+  "dir": {
+   "l": "away",
+   "m": "quiet"
+  }
  },
  {
   "lang": "tr",
   "key": "3a164be0",
   "story": "sully",
+  "file": "quests.js",
   "where": "açılış",
   "w": "F",
   "sex": null,
   "name": "Baba / Father",
   "text": "Bilirim. Ben de bilmezdim.",
-  "read": "Bilirim. Ben de bilmezdim."
+  "read": "Bilirim. Ben de bilmezdim.",
+  "dir": {
+   "g": "still",
+   "l": "down",
+   "m": "sad"
+  }
  },
  {
   "lang": "tr",
   "key": "854cd03e",
   "story": "sully",
+  "file": "quests.js",
   "where": "açılış",
   "w": "F",
   "sex": null,
   "name": "Baba / Father",
   "text": "Kasabada Sully'ye uğra. Seni sorar.",
-  "read": "Kasabada Sully'ye uğra. Seni sorar."
+  "read": "Kasabada Sully'ye uğra. Seni sorar.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
  },
  {
   "lang": "tr",
   "key": "4b42c34f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Otuz bir yıl oldu bu yolu ilk sürdüğüm.",
-  "read": "Otuz bir yıl oldu bu yolu ilk sürdüğüm."
+  "read": "Otuz bir yıl oldu bu yolu ilk sürdüğüm.",
+  "dir": {
+   "l": "horizon",
+   "m": "wistful"
+  }
  },
  {
   "lang": "tr",
   "key": "614a02ae",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Martha arabanın üstündeydi, ben yanında yürüyordum. At alacak paramız yoktu.",
-  "read": "Martha arabanın üstündeydi, ben yanında yürüyordum. At alacak paramız yoktu."
+  "read": "Martha arabanın üstündeydi, ben yanında yürüyordum. At alacak paramız yoktu.",
+  "dir": {
+   "m": "wistful"
+  }
  },
  {
   "lang": "tr",
   "key": "4abf7370.m",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 1",
   "w": "P",
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Ya şimdi?",
-  "read": "Ya şimdi?"
+  "read": "Ya şimdi?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "tr",
   "key": "4abf7370.f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 1",
   "w": "P",
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Ya şimdi?",
-  "read": "Ya şimdi?"
+  "read": "Ya şimdi?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "tr",
   "key": "07e0d136",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Şimdi at var.",
-  "read": "Şimdi at var."
+  "read": "Şimdi at var.",
+  "dir": {
+   "g": "touch",
+   "m": "wry"
+  }
  },
  {
   "lang": "tr",
   "key": "d396c91f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "...Martha yok.",
-  "read": "...Martha yok."
+  "read": "...Martha yok.",
+  "dir": {
+   "g": "still",
+   "l": "down",
+   "m": "sad"
+  }
  },
  {
   "lang": "tr",
   "key": "254038d9",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Neyse. Tavuklar beni bekler, ben de onları.",
-  "read": "Neyse. Tavuklar beni bekler, ben de onları."
+  "read": "Neyse. Tavuklar beni bekler, ben de onları.",
+  "dir": {
+   "g": "small",
+   "m": "wry"
+  }
  },
  {
   "lang": "tr",
   "key": "736d0a96",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Şşt. Duydun mu?",
-  "read": "Şşt. Duydun mu?"
+  "read": "Şşt. Duydun mu?",
+  "dir": {
+   "g": "shh",
+   "l": "away",
+   "m": "whisper"
+  }
  },
  {
   "lang": "tr",
   "key": "99f296df.m",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 2",
   "w": "P",
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Rüzgâr mı?",
-  "read": "Rüzgâr mı?"
+  "read": "Rüzgâr mı?",
+  "dir": {
+   "g": "ask",
+   "l": "away",
+   "m": "quiet"
+  }
  },
  {
   "lang": "tr",
   "key": "99f296df.f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 2",
   "w": "P",
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Rüzgâr mı?",
-  "read": "Rüzgâr mı?"
+  "read": "Rüzgâr mı?",
+  "dir": {
+   "g": "ask",
+   "l": "away",
+   "m": "quiet"
+  }
  },
  {
   "lang": "tr",
   "key": "3d4657b7",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Rüzgâr tavuk kaçırmaz.",
-  "read": "Rüzgâr tavuk kaçırmaz."
+  "read": "Rüzgâr tavuk kaçırmaz.",
+  "dir": {
+   "g": "small",
+   "m": "wry"
+  }
  },
  {
   "lang": "tr",
   "key": "dbb5b6b8",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Çakallar. Üç gecedir geliyorlar. Kümesin oraya, çabuk!",
-  "read": "Çakallar. Üç gecedir geliyorlar. Kümesin oraya, çabuk!"
+  "read": "Çakallar. Üç gecedir geliyorlar. Kümesin oraya, çabuk!",
+  "dir": {
+   "g": "point",
+   "m": "urgent"
+  }
  },
  {
   "lang": "tr",
   "key": "da6bbd9b",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Sana bir şey söylemem lazım. Bunu duymayı hak ediyorsun.",
-  "read": "Sana bir şey söylemem lazım. Bunu duymayı hak ediyorsun."
+  "read": "Sana bir şey söylemem lazım. Bunu duymayı hak ediyorsun.",
+  "dir": {
+   "g": "still",
+   "l": "down",
+   "m": "grave"
+  }
  },
  {
   "lang": "tr",
   "key": "e7b4f85f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Geçen ay bankaya gidiyordum. Tapu yanımdaydı; kredi için göstermem gerekiyordu.",
-  "read": "Geçen ay bankaya gidiyordum. Tapu yanımdaydı; kredi için göstermem gerekiyordu."
+  "read": "Geçen ay bankaya gidiyordum. Tapu yanımdaydı; kredi için göstermem gerekiyordu.",
+  "dir": {
+   "m": "grave"
+  }
  },
  {
   "lang": "tr",
   "key": "53bf8619",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Yolda üç atlı çıktı önüme. Önde giden kızıl sakallıydı. Gülüyordu.",
-  "read": "Yolda üç atlı çıktı önüme. Önde giden kızıl sakallıydı. Gülüyordu."
+  "read": "Yolda üç atlı çıktı önüme. Önde giden kızıl sakallıydı. Gülüyordu.",
+  "dir": {
+   "l": "horizon",
+   "m": "bitter"
+  }
  },
  {
   "lang": "tr",
   "key": "5ba55452.m",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "P",
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Ne aldılar?",
-  "read": "Ne aldılar?"
+  "read": "Ne aldılar?",
+  "dir": {
+   "g": "ask",
+   "m": "quiet"
+  }
  },
  {
   "lang": "tr",
   "key": "5ba55452.f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "P",
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Ne aldılar?",
-  "read": "Ne aldılar?"
+  "read": "Ne aldılar?",
+  "dir": {
+   "g": "ask",
+   "m": "quiet"
+  }
  },
  {
   "lang": "tr",
   "key": "f5c08dd6",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Cüzdanımı. Saatimi. Bir de tapuyu.",
-  "read": "Cüzdanımı. Saatimi. Bir de tapuyu."
+  "read": "Cüzdanımı. Saatimi. Bir de tapuyu.",
+  "dir": {
+   "g": "beat",
+   "m": "bitter"
+  }
  },
  {
   "lang": "tr",
   "key": "b63b9d2b",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Tapu kimdeyse toprak onundur, öyle diyorlar. Şu ev, şu tavuklar, Martha'nın mezarı... hepsi bir kâğıt parçasına bağlı.",
-  "read": "Tapu kimdeyse toprak onundur, öyle diyorlar. Şu ev, şu tavuklar, Martha'nın mezarı... hepsi bir kâğıt parçasına bağlı."
+  "read": "Tapu kimdeyse toprak onundur, öyle diyorlar. Şu ev, şu tavuklar, Martha'nın mezarı... hepsi bir kâğıt parçasına bağlı.",
+  "dir": {
+   "l": "away",
+   "m": "sad"
+  }
  },
  {
   "lang": "tr",
   "key": "094846c2.m",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "P",
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Şerife gitmedin mi?",
-  "read": "Şerife gitmedin mi?"
+  "read": "Şerife gitmedin mi?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "tr",
   "key": "094846c2.f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "P",
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Şerife gitmedin mi?",
-  "read": "Şerife gitmedin mi?"
+  "read": "Şerife gitmedin mi?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "tr",
   "key": "51e75e80",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Gittim. \"Adamım yok, Sully\" dedi. Otuz yıl vergi ödedim, adamı yokmuş.",
-  "read": "Gittim. \"Adamım yok, Sully\" dedi. Otuz yıl vergi ödedim, adamı yokmuş."
+  "read": "Gittim. \"Adamım yok, Sully\" dedi. Otuz yıl vergi ödedim, adamı yokmuş.",
+  "dir": {
+   "g": "strong",
+   "m": "bitter"
+  }
  },
  {
   "lang": "tr",
   "key": "4a022de1",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Neyse. Yarın erken kalk. Banka faiz bekler, ben de ahırın çatısını.",
-  "read": "Neyse. Yarın erken kalk. Banka faiz bekler, ben de ahırın çatısını."
+  "read": "Neyse. Yarın erken kalk. Banka faiz bekler, ben de ahırın çatısını.",
+  "dir": {
+   "g": "small",
+   "m": "wry"
+  }
  },
  {
   "lang": "tr",
   "key": "348998e5",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Konuşmayı bana bırak. Şerif beni sever.",
-  "read": "Konuşmayı bana bırak. Şerif beni sever."
+  "read": "Konuşmayı bana bırak. Şerif beni sever.",
+  "dir": {
+   "g": "chest",
+   "m": "confident"
+  }
  },
  {
   "lang": "tr",
   "key": "f42eeedd",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Yani... eskiden severdi.",
-  "read": "Yani... eskiden severdi."
+  "read": "Yani... eskiden severdi.",
+  "dir": {
+   "g": "shrug",
+   "m": "wry"
+  }
  },
  {
   "lang": "tr",
   "key": "7a5a0e67",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 5",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Barmene bir içki ısmarla. Sonra sus.",
-  "read": "Barmene bir içki ısmarla. Sonra sus."
+  "read": "Barmene bir içki ısmarla. Sonra sus.",
+  "dir": {
+   "m": "calm"
+  }
  },
  {
   "lang": "tr",
   "key": "44767e06.m",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 5",
   "w": "P",
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Susmak mı?",
-  "read": "Susmak mı?"
+  "read": "Susmak mı?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "tr",
   "key": "44767e06.f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 5",
   "w": "P",
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Susmak mı?",
-  "read": "Susmak mı?"
+  "read": "Susmak mı?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "tr",
   "key": "80cbeda6",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 5",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "İnsanlar sessizliğe dayanamaz. Doldurmak için ağızlarından ne çıktığını bilmezler.",
-  "read": "İnsanlar sessizliğe dayanamaz. Doldurmak için ağızlarından ne çıktığını bilmezler."
+  "read": "İnsanlar sessizliğe dayanamaz. Doldurmak için ağızlarından ne çıktığını bilmezler.",
+  "dir": {
+   "g": "open",
+   "m": "wry"
+  }
  },
  {
   "lang": "tr",
   "key": "f20d2caa",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 6",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Senin yaşındayken ben de böyle toprakta uyurdum. Sırtım daha az ağrırdı.",
-  "read": "Senin yaşındayken ben de böyle toprakta uyurdum. Sırtım daha az ağrırdı."
+  "read": "Senin yaşındayken ben de böyle toprakta uyurdum. Sırtım daha az ağrırdı.",
+  "dir": {
+   "g": "small",
+   "m": "wry"
+  }
  },
  {
   "lang": "tr",
   "key": "3b471b00.m",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 6",
   "w": "P",
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Neden yardım ediyorsun bana, Sully? İlk günden beri.",
-  "read": "Neden yardım ediyorsun bana, Sully? İlk günden beri."
+  "read": "Neden yardım ediyorsun bana, Sully? İlk günden beri.",
+  "dir": {
+   "g": "ask",
+   "m": "quiet"
+  }
  },
  {
   "lang": "tr",
   "key": "3b471b00.f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 6",
   "w": "P",
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Neden yardım ediyorsun bana, Sully? İlk günden beri.",
-  "read": "Neden yardım ediyorsun bana, Sully? İlk günden beri."
+  "read": "Neden yardım ediyorsun bana, Sully? İlk günden beri.",
+  "dir": {
+   "g": "ask",
+   "m": "quiet"
+  }
  },
  {
   "lang": "tr",
   "key": "73ead3e5",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 6",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Bilmem.",
-  "read": "Bilmem."
+  "read": "Bilmem.",
+  "dir": {
+   "g": "still",
+   "l": "away",
+   "m": "quiet"
+  }
  },
  {
   "lang": "tr",
   "key": "1cb699a9",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 6",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Belki bana edilmeyen yardımı ödüyorumdur. Belki de konuşacak birini arıyordum.",
-  "read": "Belki bana edilmeyen yardımı ödüyorumdur. Belki de konuşacak birini arıyordum."
+  "read": "Belki bana edilmeyen yardımı ödüyorumdur. Belki de konuşacak birini arıyordum.",
+  "dir": {
+   "l": "away",
+   "m": "tender"
+  }
  },
  {
   "lang": "tr",
   "key": "20432c28",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 6",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Ye bir şeyler, sonra uyu. Nöbeti ben tutarım; zaten uyuyamam.",
-  "read": "Ye bir şeyler, sonra uyu. Nöbeti ben tutarım; zaten uyuyamam."
+  "read": "Ye bir şeyler, sonra uyu. Nöbeti ben tutarım; zaten uyuyamam.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
  },
  {
   "lang": "tr",
   "key": "71826252",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 7",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Dört kişi. Biri nöbette, o da uyukluyor.",
-  "read": "Dört kişi. Biri nöbette, o da uyukluyor."
+  "read": "Dört kişi. Biri nöbette, o da uyukluyor.",
+  "dir": {
+   "m": "whisper"
+  }
  },
  {
   "lang": "tr",
   "key": "aef3d4a4",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 7",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Kızıl olanı görüyor musun? Ateşin başında, ayakta.",
-  "read": "Kızıl olanı görüyor musun? Ateşin başında, ayakta."
+  "read": "Kızıl olanı görüyor musun? Ateşin başında, ayakta.",
+  "dir": {
+   "g": "point",
+   "m": "whisper"
+  }
  },
  {
   "lang": "tr",
   "key": "88a3a553",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 7",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Onu canlı istiyorum, {ad}. Ölüsü bana tapuyu geri verir ama hesap vermez.",
-  "read": "Onu canlı istiyorum. Ölüsü bana tapuyu geri verir ama hesap vermez."
+  "read": "Onu canlı istiyorum. Ölüsü bana tapuyu geri verir ama hesap vermez.",
+  "dir": {
+   "m": "stern"
+  }
  },
  {
   "lang": "tr",
   "key": "84df38cb.m",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 7",
   "w": "P",
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Ya diğerleri?",
-  "read": "Ya diğerleri?"
+  "read": "Ya diğerleri?",
+  "dir": {
+   "g": "ask",
+   "m": "whisper"
+  }
  },
  {
   "lang": "tr",
   "key": "84df38cb.f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 7",
   "w": "P",
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Ya diğerleri?",
-  "read": "Ya diğerleri?"
+  "read": "Ya diğerleri?",
+  "dir": {
+   "g": "ask",
+   "m": "whisper"
+  }
  },
  {
   "lang": "tr",
   "key": "05f4f005",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 7",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Diğerleri senin bileceğin iş. Ben atların yanındayım; silah sesi duyarsam gelirim.",
-  "read": "Diğerleri senin bileceğin iş. Ben atların yanındayım; silah sesi duyarsam gelirim."
+  "read": "Diğerleri senin bileceğin iş. Ben atların yanındayım; silah sesi duyarsam gelirim.",
+  "dir": {
+   "m": "calm"
+  }
  },
  {
   "lang": "tr",
   "key": "3376823e",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 8",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Otuz bir yıl... ve bir kâğıt parçası.",
-  "read": "Otuz bir yıl... ve bir kâğıt parçası."
+  "read": "Otuz bir yıl... ve bir kâğıt parçası.",
+  "dir": {
+   "g": "still",
+   "l": "down",
+   "m": "tender"
+  }
  },
  {
   "lang": "tr",
   "key": "82aa3132",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 8",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Martha görse gülerdi. \"Dunham, kâğıda bu kadar bağlanma\" derdi.",
-  "read": "Martha görse gülerdi. \"Dunham, kâğıda bu kadar bağlanma\" derdi."
+  "read": "Martha görse gülerdi. \"Dunham, kâğıda bu kadar bağlanma\" derdi.",
+  "dir": {
+   "l": "horizon",
+   "m": "tender"
+  }
  },
  {
   "lang": "tr",
   "key": "e691868c.m",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 8",
   "w": "P",
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Ama bağlandın.",
-  "read": "Ama bağlandın."
+  "read": "Ama bağlandın.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
  },
  {
   "lang": "tr",
   "key": "e691868c.f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 8",
   "w": "P",
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Ama bağlandın.",
-  "read": "Ama bağlandın."
+  "read": "Ama bağlandın.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
  },
  {
   "lang": "tr",
   "key": "aa1d1a62",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 8",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Bağlandım. Ama kâğıda değil.",
-  "read": "Bağlandım. Ama kâğıda değil."
+  "read": "Bağlandım. Ama kâğıda değil.",
+  "dir": {
+   "g": "open",
+   "m": "tender"
+  }
  },
  {
   "lang": "tr",
   "key": "303f36ba",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 8",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Bu çiftliğin kapısı sana hep açık, {ad}. Ne zaman istersen gel. Bu sefer kahve de alırım.",
-  "read": "Bu çiftliğin kapısı sana hep açık. Ne zaman istersen gel. Bu sefer kahve de alırım."
+  "read": "Bu çiftliğin kapısı sana hep açık. Ne zaman istersen gel. Bu sefer kahve de alırım.",
+  "dir": {
+   "g": "point",
+   "m": "warm"
+  }
  },
  {
   "lang": "tr",
   "key": "cede324f.m",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 8",
   "w": "P",
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Belki bir gün yine kendi toprağım olur.",
-  "read": "Belki bir gün yine kendi toprağım olur."
+  "read": "Belki bir gün yine kendi toprağım olur.",
+  "dir": {
+   "l": "horizon",
+   "m": "hopeful"
+  }
  },
  {
   "lang": "tr",
   "key": "cede324f.f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 8",
   "w": "P",
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Belki bir gün yine kendi toprağım olur.",
-  "read": "Belki bir gün yine kendi toprağım olur."
+  "read": "Belki bir gün yine kendi toprağım olur.",
+  "dir": {
+   "l": "horizon",
+   "m": "hopeful"
+  }
  },
  {
   "lang": "tr",
   "key": "823167ae",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 8",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Olur. Yalnız tapunu benim gibi cebinde gezdirme.",
-  "read": "Olur. Yalnız tapunu benim gibi cebinde gezdirme."
+  "read": "Olur. Yalnız tapunu benim gibi cebinde gezdirme.",
+  "dir": {
+   "g": "pocket",
+   "m": "wry"
+  }
+ },
+ {
+  "lang": "tr",
+  "key": "d690f080",
+  "story": "sully",
+  "file": "story_sully2.js",
+  "where": "sinematik 1",
+  "w": "S",
+  "sex": null,
+  "name": "Dunham Sully",
+  "text": "Otuz bir yıl önce bu ovaya bir arabayla geldim. Bakıyorum da... ova hâlâ burada.",
+  "read": "Otuz bir yıl önce bu ovaya bir arabayla geldim. Bakıyorum da... ova hâlâ burada.",
+  "dir": {
+   "l": "horizon",
+   "m": "wistful"
+  }
+ },
+ {
+  "lang": "tr",
+  "key": "8c3dadd1.m",
+  "story": "sully",
+  "file": "story_sully2.js",
+  "where": "sinematik 1",
+  "w": "P",
+  "sex": "m",
+  "name": "Oyuncu / Player",
+  "text": "Ova hep buradaydı, Sully. Gidip gelen bizdik.",
+  "read": "Ova hep buradaydı, Sully. Gidip gelen bizdik.",
+  "dir": {
+   "m": "warm"
+  }
+ },
+ {
+  "lang": "tr",
+  "key": "8c3dadd1.f",
+  "story": "sully",
+  "file": "story_sully2.js",
+  "where": "sinematik 1",
+  "w": "P",
+  "sex": "f",
+  "name": "Oyuncu / Player",
+  "text": "Ova hep buradaydı, Sully. Gidip gelen bizdik.",
+  "read": "Ova hep buradaydı, Sully. Gidip gelen bizdik.",
+  "dir": {
+   "m": "warm"
+  }
+ },
+ {
+  "lang": "tr",
+  "key": "ca7bb780",
+  "story": "sully",
+  "file": "story_sully2.js",
+  "where": "sinematik 1",
+  "w": "S",
+  "sex": null,
+  "name": "Dunham Sully",
+  "text": "Bilge laflar. Yaşlanıyorsun, {ad}.",
+  "read": "Bilge laflar. Yaşlanıyorsun.",
+  "dir": {
+   "g": "small",
+   "m": "wry"
+  }
+ },
+ {
+  "lang": "tr",
+  "key": "0e0acecb",
+  "story": "sully",
+  "file": "story_sully2.js",
+  "where": "sinematik 1",
+  "w": "S",
+  "sex": null,
+  "name": "Dunham Sully",
+  "text": "Artık benim kapıma gelmene gerek yok. Kendi kapın var.",
+  "read": "Artık benim kapıma gelmene gerek yok. Kendi kapın var.",
+  "dir": {
+   "g": "open",
+   "m": "tender"
+  }
+ },
+ {
+  "lang": "tr",
+  "key": "0c3b9e10.m",
+  "story": "sully",
+  "file": "story_sully2.js",
+  "where": "sinematik 1",
+  "w": "P",
+  "sex": "m",
+  "name": "Oyuncu / Player",
+  "text": "Yine de gelirim. Kahve için.",
+  "read": "Yine de gelirim. Kahve için.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
+ },
+ {
+  "lang": "tr",
+  "key": "0c3b9e10.f",
+  "story": "sully",
+  "file": "story_sully2.js",
+  "where": "sinematik 1",
+  "w": "P",
+  "sex": "f",
+  "name": "Oyuncu / Player",
+  "text": "Yine de gelirim. Kahve için.",
+  "read": "Yine de gelirim. Kahve için.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
+ },
+ {
+  "lang": "tr",
+  "key": "9fbdff7a",
+  "story": "sully",
+  "file": "story_sully2.js",
+  "where": "sinematik 1",
+  "w": "S",
+  "sex": null,
+  "name": "Dunham Sully",
+  "text": "Kahve için. Hah.",
+  "read": "Kahve için. Hah.",
+  "dir": {
+   "g": "small",
+   "m": "amused"
+  }
  },
  {
   "lang": "tr",
   "key": "4741e1f9",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "açılış",
   "w": "S",
   "sex": null,
@@ -619,6 +1017,7 @@
   "lang": "tr",
   "key": "cfce834b",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "açılış",
   "w": "S",
   "sex": null,
@@ -630,6 +1029,7 @@
   "lang": "tr",
   "key": "6a55f512",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -641,6 +1041,7 @@
   "lang": "tr",
   "key": "9fa9ffe2.m",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 1",
   "w": "P",
   "sex": "m",
@@ -652,6 +1053,7 @@
   "lang": "tr",
   "key": "9fa9ffe2.f",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 1",
   "w": "P",
   "sex": "f",
@@ -663,6 +1065,7 @@
   "lang": "tr",
   "key": "6ba8e431",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -674,6 +1077,7 @@
   "lang": "tr",
   "key": "38c9a28f",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -685,6 +1089,7 @@
   "lang": "tr",
   "key": "db47fbdc",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 2",
   "w": "R",
   "sex": null,
@@ -696,6 +1101,7 @@
   "lang": "tr",
   "key": "0376d6f8",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 2",
   "w": "R",
   "sex": null,
@@ -707,6 +1113,7 @@
   "lang": "tr",
   "key": "3e276a93.m",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 2",
   "w": "P",
   "sex": "m",
@@ -718,6 +1125,7 @@
   "lang": "tr",
   "key": "3e276a93.f",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 2",
   "w": "P",
   "sex": "f",
@@ -729,6 +1137,7 @@
   "lang": "tr",
   "key": "4fe0783b",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 2",
   "w": "R",
   "sex": null,
@@ -740,6 +1149,7 @@
   "lang": "tr",
   "key": "5e97f0ac",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 2",
   "w": "R",
   "sex": null,
@@ -751,6 +1161,7 @@
   "lang": "tr",
   "key": "13d31d79",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 3",
   "w": "R",
   "sex": null,
@@ -762,6 +1173,7 @@
   "lang": "tr",
   "key": "c6f33714",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
@@ -773,6 +1185,7 @@
   "lang": "tr",
   "key": "9899fa58",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 3",
   "w": "R",
   "sex": null,
@@ -784,6 +1197,7 @@
   "lang": "tr",
   "key": "9a78217c",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 3",
   "w": "R",
   "sex": null,
@@ -795,6 +1209,7 @@
   "lang": "tr",
   "key": "22fe8125",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
@@ -806,6 +1221,7 @@
   "lang": "tr",
   "key": "e1123b54",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 3",
   "w": "R",
   "sex": null,
@@ -817,6 +1233,7 @@
   "lang": "tr",
   "key": "819bda96",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -828,6 +1245,7 @@
   "lang": "tr",
   "key": "4875a8da",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -839,6 +1257,7 @@
   "lang": "tr",
   "key": "4d326ed4.m",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 4",
   "w": "P",
   "sex": "m",
@@ -850,6 +1269,7 @@
   "lang": "tr",
   "key": "4d326ed4.f",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 4",
   "w": "P",
   "sex": "f",
@@ -861,6 +1281,7 @@
   "lang": "tr",
   "key": "4cc3db31",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -872,6 +1293,7 @@
   "lang": "tr",
   "key": "eddf5f4b",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -883,6 +1305,7 @@
   "lang": "tr",
   "key": "8e17e357",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -894,6 +1317,7 @@
   "lang": "tr",
   "key": "d684b1fb",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "açılış",
   "w": "S",
   "sex": null,
@@ -905,6 +1329,7 @@
   "lang": "tr",
   "key": "8ef9d89a",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "açılış",
   "w": "Mick",
   "sex": null,
@@ -916,6 +1341,7 @@
   "lang": "tr",
   "key": "f36fbc81",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "açılış",
   "w": "S",
   "sex": null,
@@ -927,6 +1353,7 @@
   "lang": "tr",
   "key": "2fd324f4",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -938,6 +1365,7 @@
   "lang": "tr",
   "key": "2f0a7c5c",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -949,6 +1377,7 @@
   "lang": "tr",
   "key": "68159063.m",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 1",
   "w": "P",
   "sex": "m",
@@ -960,6 +1389,7 @@
   "lang": "tr",
   "key": "68159063.f",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 1",
   "w": "P",
   "sex": "f",
@@ -971,6 +1401,7 @@
   "lang": "tr",
   "key": "b245360a",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -982,6 +1413,7 @@
   "lang": "tr",
   "key": "0911c0c1",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
@@ -993,6 +1425,7 @@
   "lang": "tr",
   "key": "211e1fdf",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 2",
   "w": "Sven",
   "sex": null,
@@ -1004,6 +1437,7 @@
   "lang": "tr",
   "key": "ecdf3da0",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
@@ -1015,6 +1449,7 @@
   "lang": "tr",
   "key": "b3aad046.m",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 2",
   "w": "P",
   "sex": "m",
@@ -1026,6 +1461,7 @@
   "lang": "tr",
   "key": "b3aad046.f",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 2",
   "w": "P",
   "sex": "f",
@@ -1037,6 +1473,7 @@
   "lang": "tr",
   "key": "bf07856d",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
@@ -1048,6 +1485,7 @@
   "lang": "tr",
   "key": "c12fd8dd",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
@@ -1059,6 +1497,7 @@
   "lang": "tr",
   "key": "6683a9ca",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
@@ -1070,6 +1509,7 @@
   "lang": "tr",
   "key": "150de5f0",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
@@ -1081,6 +1521,7 @@
   "lang": "tr",
   "key": "61499c64",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -1092,6 +1533,7 @@
   "lang": "tr",
   "key": "1266dcee",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -1103,6 +1545,7 @@
   "lang": "tr",
   "key": "322a9c2b",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -1114,6 +1557,7 @@
   "lang": "tr",
   "key": "13f54255.m",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 4",
   "w": "P",
   "sex": "m",
@@ -1125,6 +1569,7 @@
   "lang": "tr",
   "key": "13f54255.f",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 4",
   "w": "P",
   "sex": "f",
@@ -1136,6 +1581,7 @@
   "lang": "tr",
   "key": "8b35b1eb",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -1147,6 +1593,7 @@
   "lang": "tr",
   "key": "5d11406e",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -1158,6 +1605,7 @@
   "lang": "tr",
   "key": "1898b056.m",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "açılış",
   "w": "P",
   "sex": "m",
@@ -1169,6 +1617,7 @@
   "lang": "tr",
   "key": "1898b056.f",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "açılış",
   "w": "P",
   "sex": "f",
@@ -1180,6 +1629,7 @@
   "lang": "tr",
   "key": "c0f524c8.m",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "açılış",
   "w": "P",
   "sex": "m",
@@ -1191,6 +1641,7 @@
   "lang": "tr",
   "key": "c0f524c8.f",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "açılış",
   "w": "P",
   "sex": "f",
@@ -1202,6 +1653,7 @@
   "lang": "tr",
   "key": "4096c9f2",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 1",
   "w": "K",
   "sex": null,
@@ -1213,6 +1665,7 @@
   "lang": "tr",
   "key": "d9f2ee03",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 1",
   "w": "K",
   "sex": null,
@@ -1224,6 +1677,7 @@
   "lang": "tr",
   "key": "a2b711e9",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 1",
   "w": "K",
   "sex": null,
@@ -1235,6 +1689,7 @@
   "lang": "tr",
   "key": "e3c930d7",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 1",
   "w": "K",
   "sex": null,
@@ -1246,6 +1701,7 @@
   "lang": "tr",
   "key": "358bbce0",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -1257,6 +1713,7 @@
   "lang": "tr",
   "key": "8141a7ae.m",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 1",
   "w": "P",
   "sex": "m",
@@ -1268,6 +1725,7 @@
   "lang": "tr",
   "key": "8141a7ae.f",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 1",
   "w": "P",
   "sex": "f",
@@ -1279,6 +1737,7 @@
   "lang": "tr",
   "key": "4b5c7ef8",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -1290,6 +1749,7 @@
   "lang": "tr",
   "key": "e0a54042",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
@@ -1301,6 +1761,7 @@
   "lang": "tr",
   "key": "e21cbf46.m",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 2",
   "w": "P",
   "sex": "m",
@@ -1312,6 +1773,7 @@
   "lang": "tr",
   "key": "e21cbf46.f",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 2",
   "w": "P",
   "sex": "f",
@@ -1323,6 +1785,7 @@
   "lang": "tr",
   "key": "0f40bdc4",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
@@ -1334,6 +1797,7 @@
   "lang": "tr",
   "key": "91f81837",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 3",
   "w": "K",
   "sex": null,
@@ -1345,6 +1809,7 @@
   "lang": "tr",
   "key": "7e7aa97e",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 3",
   "w": "K",
   "sex": null,
@@ -1356,6 +1821,7 @@
   "lang": "tr",
   "key": "d4e61c67",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
@@ -1367,6 +1833,7 @@
   "lang": "tr",
   "key": "2bec90ec",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 3",
   "w": "W",
   "sex": null,
@@ -1378,6 +1845,7 @@
   "lang": "tr",
   "key": "34d87949",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 3",
   "w": "K",
   "sex": null,
@@ -1389,6 +1857,7 @@
   "lang": "tr",
   "key": "bb5bb0cd.m",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 3",
   "w": "P",
   "sex": "m",
@@ -1400,6 +1869,7 @@
   "lang": "tr",
   "key": "bb5bb0cd.f",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 3",
   "w": "P",
   "sex": "f",
@@ -1411,6 +1881,7 @@
   "lang": "tr",
   "key": "fe3b77ea",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 4",
   "w": "K",
   "sex": null,
@@ -1422,6 +1893,7 @@
   "lang": "tr",
   "key": "0d87ee87.m",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 4",
   "w": "P",
   "sex": "m",
@@ -1433,6 +1905,7 @@
   "lang": "tr",
   "key": "0d87ee87.f",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 4",
   "w": "P",
   "sex": "f",
@@ -1444,6 +1917,7 @@
   "lang": "tr",
   "key": "b54aae56",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 4",
   "w": "K",
   "sex": null,
@@ -1455,6 +1929,7 @@
   "lang": "tr",
   "key": "d1b5dc10",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -1466,6 +1941,7 @@
   "lang": "tr",
   "key": "6a9c8624",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -1477,6 +1953,7 @@
   "lang": "tr",
   "key": "5fede0e5",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 4",
   "w": "K",
   "sex": null,
@@ -1488,6 +1965,7 @@
   "lang": "tr",
   "key": "fa4c0f40.m",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "açılış",
   "w": "P",
   "sex": "m",
@@ -1499,6 +1977,7 @@
   "lang": "tr",
   "key": "fa4c0f40.f",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "açılış",
   "w": "P",
   "sex": "f",
@@ -1510,6 +1989,7 @@
   "lang": "tr",
   "key": "827c1963.m",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "açılış",
   "w": "P",
   "sex": "m",
@@ -1521,6 +2001,7 @@
   "lang": "tr",
   "key": "827c1963.f",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "açılış",
   "w": "P",
   "sex": "f",
@@ -1532,6 +2013,7 @@
   "lang": "tr",
   "key": "43cb4c9d",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -1543,6 +2025,7 @@
   "lang": "tr",
   "key": "fa3724d9",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -1554,6 +2037,7 @@
   "lang": "tr",
   "key": "8ef595eb.m",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 1",
   "w": "P",
   "sex": "m",
@@ -1565,6 +2049,7 @@
   "lang": "tr",
   "key": "8ef595eb.f",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 1",
   "w": "P",
   "sex": "f",
@@ -1576,6 +2061,7 @@
   "lang": "tr",
   "key": "8d6fb978",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -1587,6 +2073,7 @@
   "lang": "tr",
   "key": "74bd457f",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
@@ -1598,6 +2085,7 @@
   "lang": "tr",
   "key": "da736ecc",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
@@ -1609,6 +2097,7 @@
   "lang": "tr",
   "key": "de010ece.m",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 2",
   "w": "P",
   "sex": "m",
@@ -1620,6 +2109,7 @@
   "lang": "tr",
   "key": "de010ece.f",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 2",
   "w": "P",
   "sex": "f",
@@ -1631,6 +2121,7 @@
   "lang": "tr",
   "key": "1b7291c2",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
@@ -1642,6 +2133,7 @@
   "lang": "tr",
   "key": "dacda2f2",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
@@ -1653,6 +2145,7 @@
   "lang": "tr",
   "key": "44057c5e",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
@@ -1664,6 +2157,7 @@
   "lang": "tr",
   "key": "00145f0a",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
@@ -1675,6 +2169,7 @@
   "lang": "tr",
   "key": "7f290489.m",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 3",
   "w": "P",
   "sex": "m",
@@ -1686,6 +2181,7 @@
   "lang": "tr",
   "key": "7f290489.f",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 3",
   "w": "P",
   "sex": "f",
@@ -1697,6 +2193,7 @@
   "lang": "tr",
   "key": "fce92ecc",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
@@ -1708,6 +2205,7 @@
   "lang": "tr",
   "key": "c8bf3dd9",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 4",
   "w": "K",
   "sex": null,
@@ -1719,6 +2217,7 @@
   "lang": "tr",
   "key": "d63f1058.m",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 4",
   "w": "P",
   "sex": "m",
@@ -1730,6 +2229,7 @@
   "lang": "tr",
   "key": "d63f1058.f",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 4",
   "w": "P",
   "sex": "f",
@@ -1741,6 +2241,7 @@
   "lang": "tr",
   "key": "4384cd1f",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 4",
   "w": "K",
   "sex": null,
@@ -1752,6 +2253,7 @@
   "lang": "tr",
   "key": "c917b92a",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -1763,6 +2265,7 @@
   "lang": "tr",
   "key": "b3e61a54",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 4",
   "w": "K",
   "sex": null,
@@ -1774,6 +2277,7 @@
   "lang": "tr",
   "key": "442629ac.m",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 4",
   "w": "P",
   "sex": "m",
@@ -1785,6 +2289,7 @@
   "lang": "tr",
   "key": "442629ac.f",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 4",
   "w": "P",
   "sex": "f",
@@ -1796,611 +2301,1009 @@
   "lang": "en",
   "key": "7487257d",
   "story": "sully",
+  "file": "quests.js",
   "where": "açılış",
   "w": "F",
   "sex": null,
   "name": "Baba / Father",
   "text": "I'm asking one last time, {ad}. Back east with our kin, there's work for all of us.",
-  "read": "I'm asking one last time. Back east with our kin, there's work for all of us."
+  "read": "I'm asking one last time. Back east with our kin, there's work for all of us.",
+  "dir": {
+   "g": "point",
+   "m": "tired"
+  }
  },
  {
   "lang": "en",
   "key": "6123b07e.m",
   "story": "sully",
+  "file": "quests.js",
   "where": "açılış",
   "w": "P",
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "I don't know anywhere but these plains, Pa.",
-  "read": "I don't know anywhere but these plains, Pa."
+  "read": "I don't know anywhere but these plains, Pa.",
+  "dir": {
+   "l": "away",
+   "m": "quiet"
+  }
  },
  {
   "lang": "en",
   "key": "6123b07e.f",
   "story": "sully",
+  "file": "quests.js",
   "where": "açılış",
   "w": "P",
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "I don't know anywhere but these plains, Pa.",
-  "read": "I don't know anywhere but these plains, Pa."
+  "read": "I don't know anywhere but these plains, Pa.",
+  "dir": {
+   "l": "away",
+   "m": "quiet"
+  }
  },
  {
   "lang": "en",
   "key": "ec4979cc",
   "story": "sully",
+  "file": "quests.js",
   "where": "açılış",
   "w": "F",
   "sex": null,
   "name": "Baba / Father",
   "text": "I know. Neither did I.",
-  "read": "I know. Neither did I."
+  "read": "I know. Neither did I.",
+  "dir": {
+   "g": "still",
+   "l": "down",
+   "m": "sad"
+  }
  },
  {
   "lang": "en",
   "key": "5660a647",
   "story": "sully",
+  "file": "quests.js",
   "where": "açılış",
   "w": "F",
   "sex": null,
   "name": "Baba / Father",
   "text": "Stop in and see Sully in town. He'll be asking after you.",
-  "read": "Stop in and see Sully in town. He'll be asking after you."
+  "read": "Stop in and see Sully in town. He'll be asking after you.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
  },
  {
   "lang": "en",
   "key": "296e0551",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Thirty-one years since I first rode this road.",
-  "read": "Thirty-one years since I first rode this road."
+  "read": "Thirty-one years since I first rode this road.",
+  "dir": {
+   "l": "horizon",
+   "m": "wistful"
+  }
  },
  {
   "lang": "en",
   "key": "4007a09d",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Martha sat up on the wagon and I walked alongside. We couldn't afford a horse.",
-  "read": "Martha sat up on the wagon and I walked alongside. We couldn't afford a horse."
+  "read": "Martha sat up on the wagon and I walked alongside. We couldn't afford a horse.",
+  "dir": {
+   "m": "wistful"
+  }
  },
  {
   "lang": "en",
   "key": "3451a687.m",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 1",
   "w": "P",
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "And now?",
-  "read": "And now?"
+  "read": "And now?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "en",
   "key": "3451a687.f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 1",
   "w": "P",
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "And now?",
-  "read": "And now?"
+  "read": "And now?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "en",
   "key": "a8cc3c6d",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Now there's a horse.",
-  "read": "Now there's a horse."
+  "read": "Now there's a horse.",
+  "dir": {
+   "g": "touch",
+   "m": "wry"
+  }
  },
  {
   "lang": "en",
   "key": "113c36d1",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "...No Martha.",
-  "read": "...No Martha."
+  "read": "...No Martha.",
+  "dir": {
+   "g": "still",
+   "l": "down",
+   "m": "sad"
+  }
  },
  {
   "lang": "en",
   "key": "c456223f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Anyway. The chickens are waiting on me, and me on them.",
-  "read": "Anyway. The chickens are waiting on me, and me on them."
+  "read": "Anyway. The chickens are waiting on me, and me on them.",
+  "dir": {
+   "g": "small",
+   "m": "wry"
+  }
  },
  {
   "lang": "en",
   "key": "f180508b",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Shh. You hear that?",
-  "read": "Shh. You hear that?"
+  "read": "Shh. You hear that?",
+  "dir": {
+   "g": "shh",
+   "l": "away",
+   "m": "whisper"
+  }
  },
  {
   "lang": "en",
   "key": "c24ee03f.m",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 2",
   "w": "P",
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "The wind?",
-  "read": "The wind?"
+  "read": "The wind?",
+  "dir": {
+   "g": "ask",
+   "l": "away",
+   "m": "quiet"
+  }
  },
  {
   "lang": "en",
   "key": "c24ee03f.f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 2",
   "w": "P",
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "The wind?",
-  "read": "The wind?"
+  "read": "The wind?",
+  "dir": {
+   "g": "ask",
+   "l": "away",
+   "m": "quiet"
+  }
  },
  {
   "lang": "en",
   "key": "cb519241",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Wind doesn't carry off chickens.",
-  "read": "Wind doesn't carry off chickens."
+  "read": "Wind doesn't carry off chickens.",
+  "dir": {
+   "g": "small",
+   "m": "wry"
+  }
  },
  {
   "lang": "en",
   "key": "fe34d940",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Coyotes. Third night running. To the coop, quick!",
-  "read": "Coyotes. Third night running. To the coop, quick!"
+  "read": "Coyotes. Third night running. To the coop, quick!",
+  "dir": {
+   "g": "point",
+   "m": "urgent"
+  }
  },
  {
   "lang": "en",
   "key": "7e3d4310",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "There's something I need to tell you. You deserve to hear it.",
-  "read": "There's something I need to tell you. You deserve to hear it."
+  "read": "There's something I need to tell you. You deserve to hear it.",
+  "dir": {
+   "g": "still",
+   "l": "down",
+   "m": "grave"
+  }
  },
  {
   "lang": "en",
   "key": "85e6642a",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Last month I was riding to the bank. Had the deed on me; needed to show it for a loan.",
-  "read": "Last month I was riding to the bank. Had the deed on me; needed to show it for a loan."
+  "read": "Last month I was riding to the bank. Had the deed on me; needed to show it for a loan.",
+  "dir": {
+   "m": "grave"
+  }
  },
  {
   "lang": "en",
   "key": "1db82b09",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Three riders came out on the road. The one in front had a red beard. He was laughing.",
-  "read": "Three riders came out on the road. The one in front had a red beard. He was laughing."
+  "read": "Three riders came out on the road. The one in front had a red beard. He was laughing.",
+  "dir": {
+   "l": "horizon",
+   "m": "bitter"
+  }
  },
  {
   "lang": "en",
   "key": "978bd18c.m",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "P",
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "What did they take?",
-  "read": "What did they take?"
+  "read": "What did they take?",
+  "dir": {
+   "g": "ask",
+   "m": "quiet"
+  }
  },
  {
   "lang": "en",
   "key": "978bd18c.f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "P",
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "What did they take?",
-  "read": "What did they take?"
+  "read": "What did they take?",
+  "dir": {
+   "g": "ask",
+   "m": "quiet"
+  }
  },
  {
   "lang": "en",
   "key": "d2c5394d",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "My wallet. My watch. And the deed.",
-  "read": "My wallet. My watch. And the deed."
+  "read": "My wallet. My watch. And the deed.",
+  "dir": {
+   "g": "beat",
+   "m": "bitter"
+  }
  },
  {
   "lang": "en",
   "key": "0b92827a",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Whoever holds the deed holds the land, so they say. This house, those chickens, Martha's grave... all of it hangs on a scrap of paper.",
-  "read": "Whoever holds the deed holds the land, so they say. This house, those chickens, Martha's grave... all of it hangs on a scrap of paper."
+  "read": "Whoever holds the deed holds the land, so they say. This house, those chickens, Martha's grave... all of it hangs on a scrap of paper.",
+  "dir": {
+   "l": "away",
+   "m": "sad"
+  }
  },
  {
   "lang": "en",
   "key": "9f42e7e8.m",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "P",
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Didn't you go to the sheriff?",
-  "read": "Didn't you go to the sheriff?"
+  "read": "Didn't you go to the sheriff?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "en",
   "key": "9f42e7e8.f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "P",
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Didn't you go to the sheriff?",
-  "read": "Didn't you go to the sheriff?"
+  "read": "Didn't you go to the sheriff?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "en",
   "key": "874bd58e",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "I did. \"I don't have the men, Sully,\" he says. Thirty years I paid my taxes, and he doesn't have the men.",
-  "read": "I did. \"I don't have the men, Sully,\" he says. Thirty years I paid my taxes, and he doesn't have the men."
+  "read": "I did. \"I don't have the men, Sully,\" he says. Thirty years I paid my taxes, and he doesn't have the men.",
+  "dir": {
+   "g": "strong",
+   "m": "bitter"
+  }
  },
  {
   "lang": "en",
   "key": "5b824610",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Anyway. Get up early tomorrow. The bank wants its interest, and the barn wants a roof.",
-  "read": "Anyway. Get up early tomorrow. The bank wants its interest, and the barn wants a roof."
+  "read": "Anyway. Get up early tomorrow. The bank wants its interest, and the barn wants a roof.",
+  "dir": {
+   "g": "small",
+   "m": "wry"
+  }
  },
  {
   "lang": "en",
   "key": "bb1e86e6",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Let me do the talking. The sheriff likes me.",
-  "read": "Let me do the talking. The sheriff likes me."
+  "read": "Let me do the talking. The sheriff likes me.",
+  "dir": {
+   "g": "chest",
+   "m": "confident"
+  }
  },
  {
   "lang": "en",
   "key": "ce6731a4",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Well... he used to.",
-  "read": "Well... he used to."
+  "read": "Well... he used to.",
+  "dir": {
+   "g": "shrug",
+   "m": "wry"
+  }
  },
  {
   "lang": "en",
   "key": "9b320a65",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 5",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Buy a drink at the bar. Then keep quiet.",
-  "read": "Buy a drink at the bar. Then keep quiet."
+  "read": "Buy a drink at the bar. Then keep quiet.",
+  "dir": {
+   "m": "calm"
+  }
  },
  {
   "lang": "en",
   "key": "0d83dbfd.m",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 5",
   "w": "P",
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Keep quiet?",
-  "read": "Keep quiet?"
+  "read": "Keep quiet?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "en",
   "key": "0d83dbfd.f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 5",
   "w": "P",
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Keep quiet?",
-  "read": "Keep quiet?"
+  "read": "Keep quiet?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "en",
   "key": "53dc12fb",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 5",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "People can't stand silence. They'll say anything to fill it.",
-  "read": "People can't stand silence. They'll say anything to fill it."
+  "read": "People can't stand silence. They'll say anything to fill it.",
+  "dir": {
+   "g": "open",
+   "m": "wry"
+  }
  },
  {
   "lang": "en",
   "key": "e0100396",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 6",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "At your age I slept on the ground like this too. My back hurt less.",
-  "read": "At your age I slept on the ground like this too. My back hurt less."
+  "read": "At your age I slept on the ground like this too. My back hurt less.",
+  "dir": {
+   "g": "small",
+   "m": "wry"
+  }
  },
  {
   "lang": "en",
   "key": "c0bc0ce2.m",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 6",
   "w": "P",
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Why are you helping me, Sully? From the very first day.",
-  "read": "Why are you helping me, Sully? From the very first day."
+  "read": "Why are you helping me, Sully? From the very first day.",
+  "dir": {
+   "g": "ask",
+   "m": "quiet"
+  }
  },
  {
   "lang": "en",
   "key": "c0bc0ce2.f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 6",
   "w": "P",
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Why are you helping me, Sully? From the very first day.",
-  "read": "Why are you helping me, Sully? From the very first day."
+  "read": "Why are you helping me, Sully? From the very first day.",
+  "dir": {
+   "g": "ask",
+   "m": "quiet"
+  }
  },
  {
   "lang": "en",
   "key": "eaca3d66",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 6",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Couldn't say.",
-  "read": "Couldn't say."
+  "read": "Couldn't say.",
+  "dir": {
+   "g": "still",
+   "l": "away",
+   "m": "quiet"
+  }
  },
  {
   "lang": "en",
   "key": "b7ce57c1",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 6",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Maybe I'm paying back the help nobody gave me. Maybe I was just looking for someone to talk to.",
-  "read": "Maybe I'm paying back the help nobody gave me. Maybe I was just looking for someone to talk to."
+  "read": "Maybe I'm paying back the help nobody gave me. Maybe I was just looking for someone to talk to.",
+  "dir": {
+   "l": "away",
+   "m": "tender"
+  }
  },
  {
   "lang": "en",
   "key": "4f687798",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 6",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Eat something, then sleep. I'll keep watch; I can't sleep anyway.",
-  "read": "Eat something, then sleep. I'll keep watch; I can't sleep anyway."
+  "read": "Eat something, then sleep. I'll keep watch; I can't sleep anyway.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
  },
  {
   "lang": "en",
   "key": "0080a495",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 7",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Four of them. One on watch, and he's dozing.",
-  "read": "Four of them. One on watch, and he's dozing."
+  "read": "Four of them. One on watch, and he's dozing.",
+  "dir": {
+   "m": "whisper"
+  }
  },
  {
   "lang": "en",
   "key": "73416ba7",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 7",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "See the red one? By the fire, standing.",
-  "read": "See the red one? By the fire, standing."
+  "read": "See the red one? By the fire, standing.",
+  "dir": {
+   "g": "point",
+   "m": "whisper"
+  }
  },
  {
   "lang": "en",
   "key": "32795038",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 7",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "I want him alive, {ad}. His corpse would give me back the deed, but it can't answer for anything.",
-  "read": "I want him alive. His corpse would give me back the deed, but it can't answer for anything."
+  "read": "I want him alive. His corpse would give me back the deed, but it can't answer for anything.",
+  "dir": {
+   "m": "stern"
+  }
  },
  {
   "lang": "en",
   "key": "4e4911e1.m",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 7",
   "w": "P",
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "And the others?",
-  "read": "And the others?"
+  "read": "And the others?",
+  "dir": {
+   "g": "ask",
+   "m": "whisper"
+  }
  },
  {
   "lang": "en",
   "key": "4e4911e1.f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 7",
   "w": "P",
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "And the others?",
-  "read": "And the others?"
+  "read": "And the others?",
+  "dir": {
+   "g": "ask",
+   "m": "whisper"
+  }
  },
  {
   "lang": "en",
   "key": "edc9bdaa",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 7",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "The others are your call. I'll be with the horses; if I hear shots, I'll come.",
-  "read": "The others are your call. I'll be with the horses; if I hear shots, I'll come."
+  "read": "The others are your call. I'll be with the horses; if I hear shots, I'll come.",
+  "dir": {
+   "m": "calm"
+  }
  },
  {
   "lang": "en",
   "key": "808a326c",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 8",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Thirty-one years... and a scrap of paper.",
-  "read": "Thirty-one years... and a scrap of paper."
+  "read": "Thirty-one years... and a scrap of paper.",
+  "dir": {
+   "g": "still",
+   "l": "down",
+   "m": "tender"
+  }
  },
  {
   "lang": "en",
   "key": "23d6de07",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 8",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "Martha would've laughed. \"Dunham, don't get so attached to paper,\" she'd say.",
-  "read": "Martha would've laughed. \"Dunham, don't get so attached to paper,\" she'd say."
+  "read": "Martha would've laughed. \"Dunham, don't get so attached to paper,\" she'd say.",
+  "dir": {
+   "l": "horizon",
+   "m": "tender"
+  }
  },
  {
   "lang": "en",
   "key": "452d9fc0.m",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 8",
   "w": "P",
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "But you did.",
-  "read": "But you did."
+  "read": "But you did.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
  },
  {
   "lang": "en",
   "key": "452d9fc0.f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 8",
   "w": "P",
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "But you did.",
-  "read": "But you did."
+  "read": "But you did.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
  },
  {
   "lang": "en",
   "key": "3a24fff9",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 8",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "I did. But not to the paper.",
-  "read": "I did. But not to the paper."
+  "read": "I did. But not to the paper.",
+  "dir": {
+   "g": "open",
+   "m": "tender"
+  }
  },
  {
   "lang": "en",
   "key": "2ed27cae",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 8",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "This ranch's door is always open to you, {ad}. Come whenever you like. I'll even buy coffee this time.",
-  "read": "This ranch's door is always open to you. Come whenever you like. I'll even buy coffee this time."
+  "read": "This ranch's door is always open to you. Come whenever you like. I'll even buy coffee this time.",
+  "dir": {
+   "g": "point",
+   "m": "warm"
+  }
  },
  {
   "lang": "en",
   "key": "a5346d31.m",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 8",
   "w": "P",
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Maybe someday I'll have land of my own again.",
-  "read": "Maybe someday I'll have land of my own again."
+  "read": "Maybe someday I'll have land of my own again.",
+  "dir": {
+   "l": "horizon",
+   "m": "hopeful"
+  }
  },
  {
   "lang": "en",
   "key": "a5346d31.f",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 8",
   "w": "P",
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Maybe someday I'll have land of my own again.",
-  "read": "Maybe someday I'll have land of my own again."
+  "read": "Maybe someday I'll have land of my own again.",
+  "dir": {
+   "l": "horizon",
+   "m": "hopeful"
+  }
  },
  {
   "lang": "en",
   "key": "92eaa2a6",
   "story": "sully",
+  "file": "quests.js",
   "where": "sinematik 8",
   "w": "S",
   "sex": null,
   "name": "Dunham Sully",
   "text": "You will. Just don't go carrying the deed around in your pocket like me.",
-  "read": "You will. Just don't go carrying the deed around in your pocket like me."
+  "read": "You will. Just don't go carrying the deed around in your pocket like me.",
+  "dir": {
+   "g": "pocket",
+   "m": "wry"
+  }
+ },
+ {
+  "lang": "en",
+  "key": "687b8d1c",
+  "story": "sully",
+  "file": "story_sully2.js",
+  "where": "sinematik 1",
+  "w": "S",
+  "sex": null,
+  "name": "Dunham Sully",
+  "text": "Thirty-one years ago I came to this plain on a wagon. And looking at it now... the plain's still here.",
+  "read": "Thirty-one years ago I came to this plain on a wagon. And looking at it now... the plain's still here.",
+  "dir": {
+   "l": "horizon",
+   "m": "wistful"
+  }
+ },
+ {
+  "lang": "en",
+  "key": "dbe654cc.m",
+  "story": "sully",
+  "file": "story_sully2.js",
+  "where": "sinematik 1",
+  "w": "P",
+  "sex": "m",
+  "name": "Oyuncu / Player",
+  "text": "The plain was always here, Sully. We were the ones coming and going.",
+  "read": "The plain was always here, Sully. We were the ones coming and going.",
+  "dir": {
+   "m": "warm"
+  }
+ },
+ {
+  "lang": "en",
+  "key": "dbe654cc.f",
+  "story": "sully",
+  "file": "story_sully2.js",
+  "where": "sinematik 1",
+  "w": "P",
+  "sex": "f",
+  "name": "Oyuncu / Player",
+  "text": "The plain was always here, Sully. We were the ones coming and going.",
+  "read": "The plain was always here, Sully. We were the ones coming and going.",
+  "dir": {
+   "m": "warm"
+  }
+ },
+ {
+  "lang": "en",
+  "key": "cc6faded",
+  "story": "sully",
+  "file": "story_sully2.js",
+  "where": "sinematik 1",
+  "w": "S",
+  "sex": null,
+  "name": "Dunham Sully",
+  "text": "Wise words. You're getting old, {ad}.",
+  "read": "Wise words. You're getting old.",
+  "dir": {
+   "g": "small",
+   "m": "wry"
+  }
+ },
+ {
+  "lang": "en",
+  "key": "1576c86d",
+  "story": "sully",
+  "file": "story_sully2.js",
+  "where": "sinematik 1",
+  "w": "S",
+  "sex": null,
+  "name": "Dunham Sully",
+  "text": "You don't need to come to my door anymore. You have your own.",
+  "read": "You don't need to come to my door anymore. You have your own.",
+  "dir": {
+   "g": "open",
+   "m": "tender"
+  }
+ },
+ {
+  "lang": "en",
+  "key": "083eb310.m",
+  "story": "sully",
+  "file": "story_sully2.js",
+  "where": "sinematik 1",
+  "w": "P",
+  "sex": "m",
+  "name": "Oyuncu / Player",
+  "text": "I'll come anyway. For the coffee.",
+  "read": "I'll come anyway. For the coffee.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
+ },
+ {
+  "lang": "en",
+  "key": "083eb310.f",
+  "story": "sully",
+  "file": "story_sully2.js",
+  "where": "sinematik 1",
+  "w": "P",
+  "sex": "f",
+  "name": "Oyuncu / Player",
+  "text": "I'll come anyway. For the coffee.",
+  "read": "I'll come anyway. For the coffee.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
+ },
+ {
+  "lang": "en",
+  "key": "d4fd3172",
+  "story": "sully",
+  "file": "story_sully2.js",
+  "where": "sinematik 1",
+  "w": "S",
+  "sex": null,
+  "name": "Dunham Sully",
+  "text": "For the coffee. Hah.",
+  "read": "For the coffee. Hah.",
+  "dir": {
+   "g": "small",
+   "m": "amused"
+  }
  },
  {
   "lang": "en",
   "key": "fee2ec68",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "açılış",
   "w": "S",
   "sex": null,
@@ -2412,6 +3315,7 @@
   "lang": "en",
   "key": "c059a913",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "açılış",
   "w": "S",
   "sex": null,
@@ -2423,6 +3327,7 @@
   "lang": "en",
   "key": "9fb94728",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -2434,6 +3339,7 @@
   "lang": "en",
   "key": "22e0440c.m",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 1",
   "w": "P",
   "sex": "m",
@@ -2445,6 +3351,7 @@
   "lang": "en",
   "key": "22e0440c.f",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 1",
   "w": "P",
   "sex": "f",
@@ -2456,6 +3363,7 @@
   "lang": "en",
   "key": "09f7f341",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -2467,6 +3375,7 @@
   "lang": "en",
   "key": "b2087f70",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -2478,6 +3387,7 @@
   "lang": "en",
   "key": "8754d5b1",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 2",
   "w": "R",
   "sex": null,
@@ -2489,6 +3399,7 @@
   "lang": "en",
   "key": "99229e9a",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 2",
   "w": "R",
   "sex": null,
@@ -2500,6 +3411,7 @@
   "lang": "en",
   "key": "af6c8eae.m",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 2",
   "w": "P",
   "sex": "m",
@@ -2511,6 +3423,7 @@
   "lang": "en",
   "key": "af6c8eae.f",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 2",
   "w": "P",
   "sex": "f",
@@ -2522,6 +3435,7 @@
   "lang": "en",
   "key": "4c77be63",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 2",
   "w": "R",
   "sex": null,
@@ -2533,6 +3447,7 @@
   "lang": "en",
   "key": "68c9ff21",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 2",
   "w": "R",
   "sex": null,
@@ -2544,6 +3459,7 @@
   "lang": "en",
   "key": "d86be4b0",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 3",
   "w": "R",
   "sex": null,
@@ -2555,6 +3471,7 @@
   "lang": "en",
   "key": "0c707566",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
@@ -2566,6 +3483,7 @@
   "lang": "en",
   "key": "c4c92801",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 3",
   "w": "R",
   "sex": null,
@@ -2577,6 +3495,7 @@
   "lang": "en",
   "key": "e5599e6e",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 3",
   "w": "R",
   "sex": null,
@@ -2588,6 +3507,7 @@
   "lang": "en",
   "key": "0d08b78a",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
@@ -2599,6 +3519,7 @@
   "lang": "en",
   "key": "504e0692",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 3",
   "w": "R",
   "sex": null,
@@ -2610,6 +3531,7 @@
   "lang": "en",
   "key": "d5fa27bd",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -2621,6 +3543,7 @@
   "lang": "en",
   "key": "74d1e4f7",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -2632,6 +3555,7 @@
   "lang": "en",
   "key": "7f3a77a4.m",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 4",
   "w": "P",
   "sex": "m",
@@ -2643,6 +3567,7 @@
   "lang": "en",
   "key": "7f3a77a4.f",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 4",
   "w": "P",
   "sex": "f",
@@ -2654,6 +3579,7 @@
   "lang": "en",
   "key": "d40e79d3",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -2665,6 +3591,7 @@
   "lang": "en",
   "key": "153cf1a9",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -2676,6 +3603,7 @@
   "lang": "en",
   "key": "09fce139",
   "story": "outlaw",
+  "file": "story_outlaw.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -2687,6 +3615,7 @@
   "lang": "en",
   "key": "a1acb4c7",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "açılış",
   "w": "S",
   "sex": null,
@@ -2698,6 +3627,7 @@
   "lang": "en",
   "key": "5d7566a4",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "açılış",
   "w": "Mick",
   "sex": null,
@@ -2709,6 +3639,7 @@
   "lang": "en",
   "key": "81c2b9cc",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "açılış",
   "w": "S",
   "sex": null,
@@ -2720,6 +3651,7 @@
   "lang": "en",
   "key": "78d681a9",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -2731,6 +3663,7 @@
   "lang": "en",
   "key": "b05c0d17",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -2742,6 +3675,7 @@
   "lang": "en",
   "key": "b111f154.m",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 1",
   "w": "P",
   "sex": "m",
@@ -2753,6 +3687,7 @@
   "lang": "en",
   "key": "b111f154.f",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 1",
   "w": "P",
   "sex": "f",
@@ -2764,6 +3699,7 @@
   "lang": "en",
   "key": "c3129b63",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -2775,6 +3711,7 @@
   "lang": "en",
   "key": "79cf5581",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
@@ -2786,6 +3723,7 @@
   "lang": "en",
   "key": "a5d62804",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 2",
   "w": "Sven",
   "sex": null,
@@ -2797,6 +3735,7 @@
   "lang": "en",
   "key": "6b85af97",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
@@ -2808,6 +3747,7 @@
   "lang": "en",
   "key": "5a7658f0.m",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 2",
   "w": "P",
   "sex": "m",
@@ -2819,6 +3759,7 @@
   "lang": "en",
   "key": "5a7658f0.f",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 2",
   "w": "P",
   "sex": "f",
@@ -2830,6 +3771,7 @@
   "lang": "en",
   "key": "0f833dae",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
@@ -2841,6 +3783,7 @@
   "lang": "en",
   "key": "f95c2969",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
@@ -2852,6 +3795,7 @@
   "lang": "en",
   "key": "b7a96a5a",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
@@ -2863,6 +3807,7 @@
   "lang": "en",
   "key": "2b20ea5b",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
@@ -2874,6 +3819,7 @@
   "lang": "en",
   "key": "2399a0aa",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -2885,6 +3831,7 @@
   "lang": "en",
   "key": "c037a0f9",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -2896,6 +3843,7 @@
   "lang": "en",
   "key": "214cedf8",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -2907,6 +3855,7 @@
   "lang": "en",
   "key": "03d48b95.m",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 4",
   "w": "P",
   "sex": "m",
@@ -2918,6 +3867,7 @@
   "lang": "en",
   "key": "03d48b95.f",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 4",
   "w": "P",
   "sex": "f",
@@ -2929,6 +3879,7 @@
   "lang": "en",
   "key": "17617f40",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -2940,6 +3891,7 @@
   "lang": "en",
   "key": "9f9d6554",
   "story": "rail",
+  "file": "story_rail.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -2951,6 +3903,7 @@
   "lang": "en",
   "key": "b33def29.m",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "açılış",
   "w": "P",
   "sex": "m",
@@ -2962,6 +3915,7 @@
   "lang": "en",
   "key": "b33def29.f",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "açılış",
   "w": "P",
   "sex": "f",
@@ -2973,6 +3927,7 @@
   "lang": "en",
   "key": "0d2d0887.m",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "açılış",
   "w": "P",
   "sex": "m",
@@ -2984,6 +3939,7 @@
   "lang": "en",
   "key": "0d2d0887.f",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "açılış",
   "w": "P",
   "sex": "f",
@@ -2995,6 +3951,7 @@
   "lang": "en",
   "key": "ce450e80",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 1",
   "w": "K",
   "sex": null,
@@ -3006,6 +3963,7 @@
   "lang": "en",
   "key": "517d7455",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 1",
   "w": "K",
   "sex": null,
@@ -3017,6 +3975,7 @@
   "lang": "en",
   "key": "a5e338ee",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 1",
   "w": "K",
   "sex": null,
@@ -3028,6 +3987,7 @@
   "lang": "en",
   "key": "b62b7df6",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 1",
   "w": "K",
   "sex": null,
@@ -3039,6 +3999,7 @@
   "lang": "en",
   "key": "0919128c",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -3050,6 +4011,7 @@
   "lang": "en",
   "key": "f0f95069.m",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 1",
   "w": "P",
   "sex": "m",
@@ -3061,6 +4023,7 @@
   "lang": "en",
   "key": "f0f95069.f",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 1",
   "w": "P",
   "sex": "f",
@@ -3072,6 +4035,7 @@
   "lang": "en",
   "key": "80994463",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -3083,6 +4047,7 @@
   "lang": "en",
   "key": "42c5eb9f",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
@@ -3094,6 +4059,7 @@
   "lang": "en",
   "key": "c2b23f94.m",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 2",
   "w": "P",
   "sex": "m",
@@ -3105,6 +4071,7 @@
   "lang": "en",
   "key": "c2b23f94.f",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 2",
   "w": "P",
   "sex": "f",
@@ -3116,6 +4083,7 @@
   "lang": "en",
   "key": "6032c3d9",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
@@ -3127,6 +4095,7 @@
   "lang": "en",
   "key": "b710e441",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 3",
   "w": "K",
   "sex": null,
@@ -3138,6 +4107,7 @@
   "lang": "en",
   "key": "997ab5ba",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 3",
   "w": "K",
   "sex": null,
@@ -3149,6 +4119,7 @@
   "lang": "en",
   "key": "b179dd51",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
@@ -3160,6 +4131,7 @@
   "lang": "en",
   "key": "b6fca2bc",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 3",
   "w": "W",
   "sex": null,
@@ -3171,6 +4143,7 @@
   "lang": "en",
   "key": "93476585",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 3",
   "w": "K",
   "sex": null,
@@ -3182,6 +4155,7 @@
   "lang": "en",
   "key": "c06e9c41.m",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 3",
   "w": "P",
   "sex": "m",
@@ -3193,6 +4167,7 @@
   "lang": "en",
   "key": "c06e9c41.f",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 3",
   "w": "P",
   "sex": "f",
@@ -3204,6 +4179,7 @@
   "lang": "en",
   "key": "e5170874",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 4",
   "w": "K",
   "sex": null,
@@ -3215,6 +4191,7 @@
   "lang": "en",
   "key": "4fe97300.m",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 4",
   "w": "P",
   "sex": "m",
@@ -3226,6 +4203,7 @@
   "lang": "en",
   "key": "4fe97300.f",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 4",
   "w": "P",
   "sex": "f",
@@ -3237,6 +4215,7 @@
   "lang": "en",
   "key": "55ce6be3",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 4",
   "w": "K",
   "sex": null,
@@ -3248,6 +4227,7 @@
   "lang": "en",
   "key": "029788e1",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -3259,6 +4239,7 @@
   "lang": "en",
   "key": "da676e1f",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -3270,6 +4251,7 @@
   "lang": "en",
   "key": "4fcb3a1e",
   "story": "immigrant",
+  "file": "story_immigrant.js",
   "where": "sinematik 4",
   "w": "K",
   "sex": null,
@@ -3281,6 +4263,7 @@
   "lang": "en",
   "key": "4918a2c6.m",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "açılış",
   "w": "P",
   "sex": "m",
@@ -3292,6 +4275,7 @@
   "lang": "en",
   "key": "4918a2c6.f",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "açılış",
   "w": "P",
   "sex": "f",
@@ -3303,6 +4287,7 @@
   "lang": "en",
   "key": "d0d7e74c.m",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "açılış",
   "w": "P",
   "sex": "m",
@@ -3314,6 +4299,7 @@
   "lang": "en",
   "key": "d0d7e74c.f",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "açılış",
   "w": "P",
   "sex": "f",
@@ -3325,6 +4311,7 @@
   "lang": "en",
   "key": "4997b70c",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -3336,6 +4323,7 @@
   "lang": "en",
   "key": "8a033e4f",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -3347,6 +4335,7 @@
   "lang": "en",
   "key": "35ee5718.m",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 1",
   "w": "P",
   "sex": "m",
@@ -3358,6 +4347,7 @@
   "lang": "en",
   "key": "35ee5718.f",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 1",
   "w": "P",
   "sex": "f",
@@ -3369,6 +4359,7 @@
   "lang": "en",
   "key": "62a798ad",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 1",
   "w": "S",
   "sex": null,
@@ -3380,6 +4371,7 @@
   "lang": "en",
   "key": "96ba5f4c",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
@@ -3391,6 +4383,7 @@
   "lang": "en",
   "key": "b091fde1",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
@@ -3402,6 +4395,7 @@
   "lang": "en",
   "key": "70316cfc.m",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 2",
   "w": "P",
   "sex": "m",
@@ -3413,6 +4407,7 @@
   "lang": "en",
   "key": "70316cfc.f",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 2",
   "w": "P",
   "sex": "f",
@@ -3424,6 +4419,7 @@
   "lang": "en",
   "key": "70104240",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
@@ -3435,6 +4431,7 @@
   "lang": "en",
   "key": "c5737872",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 2",
   "w": "S",
   "sex": null,
@@ -3446,6 +4443,7 @@
   "lang": "en",
   "key": "3e4f42a3",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
@@ -3457,6 +4455,7 @@
   "lang": "en",
   "key": "b8c5d943",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
@@ -3468,6 +4467,7 @@
   "lang": "en",
   "key": "3a08907f.m",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 3",
   "w": "P",
   "sex": "m",
@@ -3479,6 +4479,7 @@
   "lang": "en",
   "key": "3a08907f.f",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 3",
   "w": "P",
   "sex": "f",
@@ -3490,6 +4491,7 @@
   "lang": "en",
   "key": "2a7a1134",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 3",
   "w": "S",
   "sex": null,
@@ -3501,6 +4503,7 @@
   "lang": "en",
   "key": "5d8e9c21",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 4",
   "w": "K",
   "sex": null,
@@ -3512,6 +4515,7 @@
   "lang": "en",
   "key": "d66f2d7e.m",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 4",
   "w": "P",
   "sex": "m",
@@ -3523,6 +4527,7 @@
   "lang": "en",
   "key": "d66f2d7e.f",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 4",
   "w": "P",
   "sex": "f",
@@ -3534,6 +4539,7 @@
   "lang": "en",
   "key": "6c395f3c",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 4",
   "w": "K",
   "sex": null,
@@ -3545,6 +4551,7 @@
   "lang": "en",
   "key": "0fc4de3e",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 4",
   "w": "S",
   "sex": null,
@@ -3556,6 +4563,7 @@
   "lang": "en",
   "key": "2bf3929f",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 4",
   "w": "K",
   "sex": null,
@@ -3567,6 +4575,7 @@
   "lang": "en",
   "key": "971dbc4a.m",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 4",
   "w": "P",
   "sex": "m",
@@ -3578,6 +4587,7 @@
   "lang": "en",
   "key": "971dbc4a.f",
   "story": "trapper",
+  "file": "story_trapper.js",
   "where": "sinematik 4",
   "w": "P",
   "sex": "f",

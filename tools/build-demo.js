@@ -10,7 +10,7 @@
    sürümü ve testler bu betikten etkilenmez.
      - Öbür dört geçmişin hikâye dosyaları, açılış sahneleri ve çevirileri pakete girmez
      - Geliştirici araçları (debug.js) ve seslendirme metin tabloları pakete girmez; seslendirmeden yalnızca
-       Sully'nin hikâyesinin kayıtları girer
+       Sully'nin hikâyesinin birinci kısmının kayıtları girer
      - Kod küçültülür (terser); okunabilir kaynak pakette yer almaz
    ========================================================== */
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
@@ -26,10 +26,12 @@ fs.mkdirSync(OUT, { recursive: true });
 for (const it of ['index.html', 'css', 'js', 'lang', 'audio', 'fonts', 'video', 'LICENSE']) if (fs.existsSync(path.join(ROOT, it))) fs.cpSync(path.join(ROOT, it), path.join(OUT, it), { recursive: true });
 for (const f of DROP_JS) fs.rmSync(path.join(OUT, 'js', f));
 for (const f of fs.readdirSync(path.join(OUT, 'audio', 'vo'))) if (f.endsWith('.csv')) fs.rmSync(path.join(OUT, 'audio', 'vo', f));
-// seslendirme: yalnızca Sully'nin hikâyesinin kayıtları kalır (öbür hikâyelerin sesleri ve satır listesi girmez; KAYNAKLAR.md kalır)
+// seslendirme: yalnızca Sully'nin hikâyesinin birinci kısmının kayıtları kalır (öbür hikâyelerin ve ikinci kısmın sesleri, satır listesi
+// girmez; KAYNAKLAR.md kalır)
 {
   const VO = path.join(OUT, 'audio', 'vo'), L = JSON.parse(fs.readFileSync(path.join(VO, 'lines.json'), 'utf8'));
-  const keep = new Set(L.filter(l => l.story === 'sully').map(l => l.lang + '/' + l.key));
+  // Sully'nin hikâyesinin birinci kısmı (ikinci kısım, story_sully2.js, pakette yok)
+  const keep = new Set(L.filter(l => l.story === 'sully' && !DROP_JS.includes(l.file)).map(l => l.lang + '/' + l.key));
   fs.rmSync(path.join(VO, 'lines.json'));
   const man = JSON.parse(fs.readFileSync(path.join(VO, 'manifest.json'), 'utf8'));
   for (const lang of Object.keys(man)) {

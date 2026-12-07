@@ -1138,10 +1138,31 @@ const GameSystems = {
     const k = 'piano' + b.id;
     if (!this.dailyTalk[k]) { this.dailyTalk[k] = 1; if (chance(0.5)) { const tip = rnd(0.05, 0.3); setTimeout(() => this.earn(tip, Tr('Bahşiş')), tune.length * 230); } this.skillXp('charisma', 1); }
   },
-  isOpen(b) {
+  /* Çalışma saatleri: kasaba yapıları 06–22, her saat açık yapılar (otel, saloon...) hep. Dükkân sahibi bu saatlerde işe
+     gelir; dükkânın açık olması ayrıca sahibinin gelip kapıyı açmasına bağlıdır (isOpen) */
+  shopHours(b) {
     if (b.shut) return false;   // kasaba gerilerken tahta perdeyle kapanan bina (js/devworld.js)
     if (ALWAYS_OPEN.has(b.type)) return true;
     return !(this.hour < 6 || this.hour > 22);
+  },
+  /* Açık mı: çalışma saatlerinde ve sahibi olan dükkânda sahibi gelip kapıyı açmışsa (b.kOpen; akşam çıkarken kilitler).
+     Saat gelince dükkân kendiliğinden açılmaz, tezgâhtar gelince açılır. Sahibi olmayan (şerif ofisi, sahibi ölmüş,
+     işletmecisi tutulmuş) ya da kasabası yüklü olmayan yapıda yalnızca saatler */
+  isOpen(b) {
+    if (!this.shopHours(b)) return false;
+    return !this.keeperRun(b) || !!b.kOpen;
+  },
+  /* Dükkânı sahibi açıp kapatıyor mu: sahibi (kasabanın sakini) kim; yoksa null. Saniyede bir yenilenir */
+  keeperRun(b) {
+    if (!b.staff || !b.town || ALWAYS_OPEN.has(b.type) || b.type === 'sheriff' || (b.def && b.def.lock) || !this.keeperOf) return null;
+    const C = this._krC || (this._krC = new Map()), c = C.get(b);
+    if (c && Math.abs(this.t - c.t) < 1) return c.r;
+    const t = this.world.towns.find(x => x.id === b.town);
+    let kr = t && t.spawned ? this.keeperOf(b) : null;
+    const z = kr && this.bizOf ? this.bizOf(b) : null;
+    if (z && z.mgr && kr.name !== z.mgr.name) kr = null;
+    C.set(b, { r: kr, t: this.t });
+    return kr;
   },
   doorOpen(b) {
     if (!b) return true;
@@ -1157,6 +1178,7 @@ const GameSystems = {
     if (b.type === 'mansion') return !!this.estate;   // malikane yalnızca sahibine
     if (b.type === 'club') return !!this.club;        // kulüp yalnızca üyelere
     if (b.def.lock) return false;
+    if (b.kOpen && this.keeperRun(b)) return true;   // kapanışta sahibi içeriden çıkıp kilitleyene dek kapı açık (js/systems.js townStaff)
     return this.isOpen(b);
   },
 
@@ -2046,8 +2068,20 @@ const GameSystems = {
       if (!b.enter) continue;
       // çalışan
       if (b.staff) {
-        const open = this.isOpen(b) && !b.def.lock;
         if (b.staffNpc && b.staffNpc.dead) { b.staffDead = day; b.staffNpc = null; }
+        // sahibi olan dükkânın kapısını sahibi açar (içeride ya da tezgâhta) ve akşam binadan çıkınca kilitler; kilitlerken
+        // içeride kalan müşteriler de çıkmış sayılır (oyuncu içeride değilken)
+        const ko = this.keeperRun(b);
+        if (ko) {
+          const hrs = this.shopHours(b), ke = ko.ent && !ko.ent.remove && !ko.ent.dead ? ko.ent : null;
+          const kIn = (ko.inside === b && !ke) || (ke && (ke.staffOf === b || this.world.buildingAtPx(ke.x, ke.y) === b));
+          if (hrs && kIn) b.kOpen = true;
+          else if (!hrs && !kIn && b.kOpen && this.insideB !== b) {
+            b.kOpen = false;
+            for (const o of this.ents) if (o.res && !o.remove && !o.dead && !o.staffOf && this.world.buildingAtPx(o.x, o.y) === b) { o.res.inside = b; o.res.ent = null; o.remove = true; o.entered = true; }
+          }
+        }
+        const open = this.isOpen(b) && !b.def.lock;
         // tezgâhtaki kişi, kasabanın kalıcı sakinlerinden dükkân sahibidir: işe yürüyerek gelir
         // oyuncunun işletmesi: tezgâhta işletmecisi durur (dükkânı satan eski sahip ya da sonradan tutulan biri)
         const z = this.bizOf(b);
@@ -2066,7 +2100,12 @@ const GameSystems = {
           else if (shift) n.nightClerk = true;
           if (b.type === 'church') { n.look = Object.assign({}, n.look, { coat: '#1a1a1e', hat: 'none', shirt: '#f0ece0' }); n.name = Tr('Peder ') + n.name.split(' ')[1]; }
           this.addEnt(n); b.staffNpc = n;
-        } else if (!open && alive(b.staffNpc) && this.insideB !== b) { b.staffNpc.remove = true; b.staffNpc = null; }
+        } else if (!open && alive(b.staffNpc) && this.insideB !== b) {
+          // kapanış: sahibi tezgâhtan kalkıp kapıdan çıkar, evine gider (kapıyı arkasından kilitler); uzaktaysa görünmeden
+          const s = b.staffNpc;
+          if (s.staffOf === b && s.res && dist2(t.cx, t.cy, this.player.x, this.player.y) < 1400 * 1400) this.leaveWork(s, b, s.res);
+          else { s.remove = true; b.staffNpc = null; }
+        }
       }
       // saloon müşterileri ve piyanist
       if ((b.type === 'saloon' || b.type === 'gambling' || b.type === 'cantina') && !b.shut) {
@@ -2451,7 +2490,8 @@ const GameSystems = {
       if (b.type === 'club') { add(b.door.x, b.door.y, b.name, [{ n: Tr('Kapı Görevlisiyle Konuş'), fn: () => UI.openClubJoin(b) }], 5); continue; }
       if (b.home !== undefined) { add(b.door.x, b.door.y, Tr('Mühürlü Kapı'), [{ n: Tr('Mührü Oku'), fn: () => UI.feed(Tr('İlçe mührü: tapusuz yapı. Tapuya bağlanana kadar girmek yasak.'), 'warn') }, ...pickA, { n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) }], 5); continue; }
       if (b.def.lock) { add(b.door.x, b.door.y, Tr('Kilitli Kapı'), [{ n: Tr('Kapıyı Çal'), fn: () => this.knock(b) }, ...pickA, { n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) }], 5); continue; }
-      const acts = [{ n: Tr('Kapalı (06:00\'da açılır)'), fn: () => UI.feed(Tr`${b.name} kapalı. Sabah 06:00'da açılır.`) }, ...pickA];
+      const early = this.shopHours(b) && !!this.keeperRun(b);   // saat geldi ama sahibi henüz gelip açmadı
+      const acts = [early ? { n: Tr('Kapalı (sahibi yolda)'), fn: () => UI.feed(Tr`${b.name} henüz açılmadı; sahibi işe geliyor.`) } : { n: Tr('Kapalı (06:00\'da açılır)'), fn: () => UI.feed(Tr`${b.name} kapalı. Sabah 06:00'da açılır.`) }, ...pickA];
       if (b.def.svc.includes('rob') || b.def.svc.includes('robbank')) acts.push({ n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) });
       add(b.door.x, b.door.y, b.name, acts, 5);
     }

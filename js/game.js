@@ -267,7 +267,7 @@ const G = {
     else try {
       const lines = SD && SD.opening ? await this.openingLines(SD) : null;   // seslendirme dosyaları yüklenince başlar
       await Cinema.play(profile.bg, { look: profile.look, seed, story: !!SD, sully: SD && SD.mentor.look, horseCol: this.horse && this.horse.look && this.horse.look.col,
-        lines, onLine: (ln) => this.cineVoice(ln) });
+        lines, onLine: (ln, sc) => this.cineVoice(ln, sc) });
     } catch (e) { console.warn(e); }
     this.unlock('begin');
     this.startPlay();

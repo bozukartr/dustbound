@@ -40,6 +40,9 @@ const KEEPER_N = {
 };
 const TOWN_POP = { l: 56, m: 38, s: 22 };
 const PUBLIC_B = ['saloon', 'hotel', 'general', 'station', 'church', 'barber', 'cantina', 'gambling', 'post'];
+/* Bina içine yürüme (sakinler kapıda kaybolmaz): bir yapıda aynı anda görünen en çok müşteri; tezgâhın önünde bakınma
+   süresi (gerçek sn; oyun dakikası ≈ ×2,2) */
+const WALKIN = { MAX: 3, BROWSE: [6, 14] };
 
 /* Sakinlerin kendi aralarındaki konuşmaları: [soru, cevap] */
 const CHAT = {
@@ -803,7 +806,7 @@ const TownLifeSystems = {
     const evening = h >= 18 && h < 21.5;
     switch (r.occ) {
       case 'keeper':
-        if (this.isOpen(r.work) && !r.work.def.lock && h >= 6 && h < 22) return { act: 'in', b: r.work };
+        if (this.shopHours(r.work) && !r.work.def.lock && h >= 6 && h < 22) return { act: 'in', b: r.work };
         return home;
       case 'laborer':
         if (h >= 7 && h < 12 || h >= 13 && h < 18) return bad ? { act: 'in', b: b('general') || r.home } : { act: 'haul' };
@@ -887,6 +890,8 @@ const TownLifeSystems = {
       }
       // gizli (içeride ya da kasaba dışında)
       if (!near) { r.inside = this.indoorAct(plan) ? plan.b : plan.act === 'away' ? 'away' : r.inside; continue; }
+      // oyuncu aynı yapının içindeyse içerideki sakin içeride görünür (tezgâhın önünde bakınır; çıkacaksa kapıya yürür)
+      if (r.inside && r.inside !== 'away' && this.insideB === r.inside && this.spawnInside(r, plan, r.inside)) continue;
       if (r.until && this.clock < r.until) continue;
       if (this.indoorAct(plan) && r.inside === plan.b) {
         if (plan.act === 'saloon') this.seatPatron(r, plan.b);
@@ -910,7 +915,11 @@ const TownLifeSystems = {
   spawnResident(r, plan) {
     const t = r.t, W = this.world;
     let x, y;
-    if (r.inside && r.inside !== 'away') { x = r.inside.door.x + rnd(-2, 2); y = r.inside.door.y + 4; }
+    if (r.inside && r.inside !== 'away') {
+      // içeriden çıkar: açık yapıda kapının iç yanında belirip kapıdan yürüyerek çıkar (kilitli evin kapısında belirir)
+      const ib = r.inside, inn = ib.enter && ib.type !== 'house' && ib.home === undefined && !(ib.def && ib.def.lock) && this.doorOpen(ib);
+      x = ib.door.x + rnd(-2, 2); y = inn ? ib.door.y - 12 : ib.door.y + 4;
+    }
     else if (r.inside === 'away') { const g = pick(t.gates); x = g.x * TS + 8; y = g.y * TS + 8; }
     else {
       // ilk açılış: programa uygun bir yerde başlar
@@ -953,6 +962,7 @@ const TownLifeSystems = {
       this.standTick(e, dt, 0.5);   // sigara, saat, kaşınma, gerinme...
       return;
     }
+    if (e.browseB) { this.browseDone(e); if (e.remove) return; }
     if (!p) { e.mv = 0; return; }
     if (!e.goal) this.pickGoal(e);
     const g = e.goal;
@@ -960,7 +970,7 @@ const TownLifeSystems = {
     const o = OCCS[r.occ] || {}, env = this.envCache || {};
     let sp = p.act === 'play' ? 52 : r.occ === 'elder' ? 20 : ['home', 'in', 'away', 'saloon', 'shelter', 'errand', 'church', 'school'].includes(p.act) ? 34 : 26;
     if ((env.rain || 0) > 0.3 && r.occ !== 'elder') sp *= 1.4;   // yağmurda acele eder
-    const res = this.navStep(e, g.x, g.y, dt, sp * (o.kid ? 1.1 : 1), { near: g.kind === 'door' || g.kind === 'gate' ? 7 : g.kind === 'sit' ? 9 : 5 });
+    const res = this.navStep(e, g.x, g.y, dt, sp * (o.kid ? 1.1 : 1), { near: g.kind === 'door' || g.kind === 'gate' ? 7 : g.kind === 'sit' ? 9 : 5, enter: g.kind === 'inside' || g.kind === 'sit' });
     if (res === 'arrived') { e.goalFails = 0; this.arrive(e); }
     else if (res === 'moving' && ['stroll', 'errand', 'news', 'play'].includes(p.act) && g.kind !== 'door' && Math.random() < dt * 0.035 && dist2(e.x, e.y, g.x, g.y) > 50 * 50) {
       // gezerken arada durup bakınır: vitrine, gökyüzüne, gelen geçene
@@ -970,6 +980,8 @@ const TownLifeSystems = {
       e.goalFails = (e.goalFails || 0) + 1;
       // kapıya ya da kasaba çıkışına bir türlü varamıyorsa ve görünmüyorsa içeri girmiş say
       if ((g.kind === 'door' || g.kind === 'gate') && e.goalFails >= 2 && !this.onScreen(e.x, e.y, 30)) { this.arrive(e); return; }
+      // içerideki yere (tezgâh, sandalye) bir türlü varamıyorsa varmış say
+      if ((g.kind === 'inside' || (g.kind === 'sit' && g.seatIn)) && e.goalFails >= 2) { this.arrive(e); return; }
       if (e.goalFails >= 5 && !this.onScreen(e.x, e.y, 30)) { e.remove = true; r.ent = null; return; }
       e.goal = null; e.pauseT = rnd(0.6, 1.6);
     }
@@ -978,6 +990,12 @@ const TownLifeSystems = {
   pickGoal(e) {
     const r = e.res, p = e.plan, t = r.t, W = this.world;
     const street = (maxD) => { for (let k = 0; k < 8; k++) { const s = pick(t.streetPts); if (!maxD || dist2(s.x, s.y, e.x, e.y) < maxD * maxD) return { x: s.x + rnd(-6, 6), y: s.y + rnd(-6, 6), kind: 'spot' }; } return null; };
+    // planın yapısının içinde (alışveriş, sığınma, iş): içeride başka bir yere geçer (kapıdan çıkıp yeniden girmez)
+    const inB = W.buildingAtPx(e.x, e.y);
+    if (inB && p.b === inB && p.act !== 'home') {
+      const s = this.browseSpot(inB, e);
+      if (s) { e.goal = { x: s.x, y: s.y, kind: 'inside', b: inB, role: 'shop' }; e.nav = null; return; }
+    }
     switch (p.act) {
       case 'home': case 'in': case 'saloon': case 'shelter': case 'church': case 'school': case 'errand':
         e.goal = { x: p.b.door.x, y: p.b.door.y + 3, kind: 'door', b: p.b }; break;
@@ -1007,15 +1025,177 @@ const TownLifeSystems = {
     const g = e.goal, r = e.res;
     e.goal = null; e.nav = null;
     if (g.kind === 'door' || g.kind === 'gate') {
-      // içeri gir / kasabadan çık: görünmez olur
+      // açık yapıya içeri yürür (dükkân, saloon...): kapıda kaybolmaz
+      if (g.kind === 'door') {
+        const w = this.walkIn(e, g.b);
+        if (w === true) return;
+        if (w === 'skip') { r.ei++; e.planKey = null; e.pauseT = rnd(0.8, 2); return; }   // dükkân kapalı: sıradaki işe
+      }
+      // kilitli yapıya (ev) girer ya da kasabadan çıkar: görünmez olur
       r.inside = g.kind === 'gate' ? 'away' : g.b;
       if (e.plan.act === 'errand') r.until = this.clock + rnd(20, 45);
       e.remove = true; e.entered = true; r.ent = null;
       return;
     }
-    if (g.kind === 'sit') { e.state = 'sit'; e.x = g.x; e.y = g.y; if (g.ang !== undefined) e.ang = g.ang; return; }
+    if (g.kind === 'inside') { this.insideArrive(e, g); return; }
+    if (g.kind === 'sit') {
+      e.state = 'sit'; e.x = g.x; e.y = g.y; if (g.ang !== undefined) e.ang = g.ang;
+      // saloonda boş sandalyeye oturdu: müşteri sayılır (kalkınca kapıdan yürüyerek çıkar)
+      if (g.seatIn && g.b) { e.seat = g.seatIn; e.seatB = g.b; g.b.patrons = (g.b.patrons || []).filter(q => !q.dead && !q.remove && q !== e); g.b.patrons.push(e); }
+      return;
+    }
     if (g.toggle === 'crate') e.carry2 = e.carry2 === 'crate' ? null : 'crate';
     if (g.pause) e.pauseT = rnd(g.pause[0], g.pause[1]);
+  },
+  /* Kapıya varan sakin kapıda kaybolmaz, içeri yürür:
+     - dükkân sahibi kapıyı açar (dükkân o zaman açılır), tezgâhın arkasına geçip tezgâhtar olur;
+     - müşteri (alışveriş, sığınma, işyeri) tezgâhın önüne gider, bakınır;
+     - saloona gelen boş bir sandalyeye oturur;
+     - öbür açık yapılarda (kilise, otel, istasyon...) kapıdan bir iki adım içeri girer.
+     Oyuncu o yapının içinde değilse içeri girince gizlenir (dışarıdan duvarlar örter; eski zamanlama sürer).
+     Kilitli yapıda (ev) kapıda gizlenir: false; kapalı ya da dolu dükkândaki alışveriş atlanır: 'skip' (kapıdan döner) */
+  walkIn(e, b) {
+    const r = e.res, p = e.plan || {};
+    if (!b || !b.enter || b.shut || !b.door || b.type === 'house' || b.home !== undefined || (b.def && b.def.lock)) return false;
+    const keeper = r.occ === 'keeper' && r.work === b && p.act === 'in' && !!b.staff;
+    if (keeper && this.shopHours(b)) b.kOpen = true;   // sahibi kapıyı açar
+    if (!this.doorOpen(b)) return p.act === 'errand' ? 'skip' : false;
+    if (keeper) {
+      const s = b.staffNpc;
+      if (s && !s.dead && !s.remove && !s.nightClerk && s.res !== r) return false;   // tezgâhta başkası (işletmeci)
+      e.goal = { x: b.staff.x, y: b.staff.y, kind: 'inside', b, role: 'keeper' };
+      return true;
+    }
+    if (p.act === 'saloon' && b.seats && b.seats.length) {
+      const s = this.freeInSeat(b, e);
+      if (s) { e.goal = { x: s.x, y: s.y, kind: 'sit', ang: s.ang, b, seatIn: s }; return true; }
+      // boş sandalye yok: kapıda kaybolmaz, içeri girip ayakta durur (aşağıda)
+    } else if (b.staff && ['errand', 'shelter', 'in'].includes(p.act)) {
+      // dükkân dolu: alışverişe gelen kapıda kaybolmaz, kapıdan döner (sıradaki işine); sığınan ya da işi olan içeri girer
+      const full = this.customers(b, e) >= WALKIN.MAX;
+      if (full && p.act === 'errand') return 'skip';
+      const s = !full && this.browseSpot(b, e);
+      if (s) { e.goal = { x: s.x, y: s.y, kind: 'inside', b, role: 'shop' }; return true; }
+    }
+    // kapıdan bir iki adım içeri
+    e.goal = { x: b.door.x + rnd(-3, 3), y: b.door.y - 26, kind: 'inside', b, role: 'enter' };
+    return true;
+  },
+  /* İçerideki yere vardı */
+  insideArrive(e, g) {
+    const r = e.res, b = g.b;
+    if (g.role === 'keeper') {
+      // tezgâhın arkasına vardı: tezgâhtar olur (aynı kişi, aynı yerde); gece görevlisi görevi ona bırakıp kapıdan çıkar
+      const s = b.staffNpc;
+      if (s && !s.dead && !s.remove && s.nightClerk) this.leaveWork(s, b);
+      e.remove = true; e.entered = true; r.ent = null; r.inside = b;
+      if (r.t) this.townStaff(r.t);
+      return;
+    }
+    if (this.insideB !== b) {
+      // oyuncu içeride değil: içeride kalır (görünmez; alışverişin süresi işler)
+      r.inside = b; if (e.plan && e.plan.act === 'errand') r.until = this.clock + rnd(14, 30);
+      e.remove = true; e.entered = true; r.ent = null;
+      return;
+    }
+    if (g.role === 'enter') {
+      // oyuncu içeride: kapının dibinde durmaz, içeride bir yere geçer
+      const s = this.browseSpot(b, e);
+      if (s) { e.goal = { x: s.x, y: s.y, kind: 'inside', b, role: 'shop' }; return; }
+    }
+    // tezgâha dönüp bakınır, alışverişini yapar
+    const S = b.staff;
+    e.ang = S ? Math.atan2(S.y - e.y, S.x - e.x) : -Math.PI / 2;
+    e.browseB = b; e.pauseT = rnd(WALKIN.BROWSE[0], WALKIN.BROWSE[1]);
+  },
+  /* Bakınma bitti: alışverişse iş tamam (sıradaki dükkâna ya da eve, kapıdan yürüyerek çıkar); başka işte oyuncu
+     içeride değilse içeride kalır (görünmez), içerideyse içeride başka bir yere geçer */
+  browseDone(e) {
+    const r = e.res, b = e.browseB, p = e.plan;
+    e.browseB = null;
+    if (p && p.act === 'errand' && p.b === b) {
+      r.ei++;
+      const np = this.errandPlan(r) || { act: 'home', b: r.home };
+      e.plan = np; e.planKey = np.act + ':' + (np.b ? np.b.id : ''); e.goal = null; e.nav = null;
+      return;
+    }
+    // hâlâ o yapının içindeyse (başka bir sebeple dışarı çıkmadıysa) içeride kalır
+    if (p && p.b === b && this.insideB !== b && this.world.buildingAtPx(e.x, e.y) === b) { r.inside = b; e.remove = true; e.entered = true; r.ent = null; return; }
+    e.goal = null;
+  },
+  /* Yapının içinde görünen müşteriler (tezgâhtar hariç; içeri yürüyenler dahil) */
+  customers(b, self) {
+    const W = this.world;
+    let n = 0;
+    for (const o of this.ents) {
+      if (o === self || !o.res || o.remove || o.dead || o.staffOf) continue;
+      if ((o.goal && o.goal.b === b && (o.goal.kind === 'inside' || o.goal.kind === 'sit')) || o.browseB === b || W.buildingAtPx(o.x, o.y) === b) n++;
+    }
+    return n;
+  },
+  /* Müşterinin duracağı yer: tezgâhın önünde (çalışanın karşısında) boş bir karo; tezgâh yoksa içeride boş bir yer.
+     Kapının önü ve başkasının durduğu yer boş bırakılır */
+  browseSpot(b, e) {
+    const W = this.world, S = b.staff, out = [];
+    for (let ly = 1; ly < b.h; ly++) for (let lx = 1; lx < b.w - 1; lx++) {
+      const x = (b.x + lx) * TS + 8, y = (b.y + ly) * TS + 8;
+      if (W.buildingAtPx(x, y) !== b || W.blocked(x, y, 3.5)) continue;
+      if (S && y <= S.y + 20) continue;   // tezgâhın arkası ve tezgâhın sırası çalışanın
+      if (Math.abs(x - b.door.x) < 10 && y > b.door.y - 40) continue;   // kapının önü
+      if (this.ents.some(o => o !== e && o.kind === 'npc' && !o.remove && !o.dead && dist2(o.x, o.y, x, y) < 12 * 12)) continue;
+      out.push({ x: x + rnd(-2, 2), y: y + rnd(-2, 2), d: S ? dist2(x, y, S.x, S.y + 26) : Math.random() });
+    }
+    if (!out.length) return null;
+    out.sort((a, c) => a.d - c.d);
+    return out[Math.min(out.length - 1, rndi(0, 3))];
+  },
+  /* Saloonda boş sandalye (oturan ya da oraya yürüyen yok; oyuncunun dibinde değil) */
+  freeInSeat(b, e) {
+    const P = this.player, taken = (s) => this.ents.some(o => o !== e && !o.remove && !o.dead && (o.seat === s || (o.goal && o.goal.seatIn === s)));
+    const fs = b.seats.filter(s => !taken(s) && dist2(s.x, s.y, P.x, P.y) > 24 * 24);
+    return fs.length ? pick(fs) : null;
+  },
+  /* Oyuncu bir yapının içindeyken orada gizli duran sakin içeride görünür: saloonda sandalyesinde (seatPatron),
+     dükkânda tezgâhın önünde bakınır; işi bittiyse içeriden kapıya yürüyüp çıkar. Sahibi tezgâhta (townStaff), evde ve
+     müşteri sınırında gizli kalır. Görünürse true */
+  spawnInside(r, plan, b) {
+    if (r.occ === 'keeper' && r.work === b) return false;
+    if (b.type === 'house' || b.home !== undefined || !b.enter) return false;
+    if (plan.act === 'saloon' && plan.b === b && b.seats) return false;   // seatPatron oturtur
+    if (this.customers(b) >= WALKIN.MAX) return false;
+    const s = this.browseSpot(b, null);
+    if (!s) return false;
+    const n = new NPC(s.x, s.y, 'town', { look: r.look, name: r.name, money: rnd(0.05, 1.2) });
+    n.town = r.t.id; n.keepTown = true; n.res = r; n.plan = plan; n.planKey = plan.act + ':' + (plan.b ? plan.b.id : '');
+    const S = b.staff; n.ang = S ? Math.atan2(S.y - s.y, S.x - s.x) : -Math.PI / 2;
+    const o = OCCS[r.occ];
+    if (o && o.kid) { n.child = true; n.maxHp = n.hp = 40; }
+    if (plan.b === b && (plan.act === 'errand' || this.indoorAct(plan))) {
+      // hâlâ burada işi var: kalan süre kadar bakınır
+      n.browseB = b; n.pauseT = r.until && this.clock < r.until ? Math.max(3, (r.until - this.clock) / MIN_PER_SEC) : rnd(WALKIN.BROWSE[0], WALKIN.BROWSE[1]);
+    }
+    r.inside = null; r.until = 0; r.ent = n;
+    this.addEnt(n);
+    return true;
+  },
+  /* Tezgâhtaki kişi işi bırakır (akşam dükkânı kapatan sahibi ya da sabah görevi devreden gece görevlisi): aynı yerde
+     yürüyen biri olur, tezgâhın arkasından kapıya yürüyüp çıkar; sahibi evine, gece görevlisi kasabadaki bir eve gider */
+  leaveWork(s, b, r) {
+    const t = this.world.towns.find(x => x.id === b.town);
+    s.remove = true; if (b.staffNpc === s) b.staffNpc = null;
+    if (!t) return null;
+    let res = r;
+    if (!res) {
+      const hs = t.buildings.filter(x => x.type === 'house');
+      res = { id: 'nc' + b.id, t, occ: 'laborer', home: hs.length ? pick(hs) : null, jit: 0, look: s.look, name: s.name, temp: true };
+    }
+    const n = new NPC(s.x, s.y, 'town', { look: s.look, name: s.name, money: s.money || rnd(0.1, 1) });
+    n.town = t.id; n.keepTown = true; n.res = res; n.ang = s.ang;
+    const plan = r ? this.schedule(r) : res.home ? { act: 'home', b: res.home } : { act: 'away' };
+    n.plan = plan; n.planKey = plan.act + ':' + (plan.b ? plan.b.id : '');
+    res.ent = n; res.inside = null;
+    this.addEnt(n);
+    return n;
   },
   townLamps(t) {
     if (t._lamps) return t._lamps;

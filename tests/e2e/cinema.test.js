@@ -49,7 +49,9 @@ module.exports = {
           for (const sex of ['m', 'f']) {
             G.player.sex = sex;
             const lines = await G.openingLines(D), vs = (l) => (l.self ? sex : null);
-            res[lang + '.' + sex] = lines.map(l => ({ d: +l.d.toFixed(2), vd: +Audio_.voDur(l.raw, lang, vs(l)).toFixed(2), self: l.self, id: Audio_.voId(l.raw, lang, vs(l)) }));
+            // satırda konuşanın harfi, oyun yönergesi ve kaydın şiddet zarfı (sinematikte ağız ve jestler)
+            res[lang + '.' + sex] = lines.map(l => ({ d: +l.d.toFixed(2), vd: +Audio_.voDur(l.raw, lang, vs(l)).toFixed(2), self: l.self, id: Audio_.voId(l.raw, lang, vs(l)),
+              k: l.k, dir: !!l.dir, env: l.env ? { n: l.env.length, max: Math.max(...l.env), min: Math.min(...l.env) } : null }));
           }
         }
         G.player.sex = sex0; I18N.setLang('tr');
@@ -59,6 +61,8 @@ module.exports = {
         const R = r[lang + '.' + sex];
         t.ok(R.length === 4 && R.every(l => l.vd > 0.4 && l.d >= l.vd + 0.3), `satırların sesi yüklü, satır sesin süresi kadar (${lang}, ${sex})`, R);
         t.ok(R.filter(l => l.self).every(l => l.id.endsWith('.' + sex)) && R.some(l => l.self), `oyuncunun satırı ${sex} kaydı (${lang})`, R);
+        t.ok(R.every(l => l.env && Math.abs(l.env.n / 50 - l.vd) < 0.1 && l.env.max <= 1 && l.env.max > 0.9 && l.env.min >= 0), `satırların şiddet zarfı (${lang}, ${sex})`, R);
+        t.ok(R.every(l => (l.k === 'F' || l.k === 'P') && l.dir), `konuşanın harfi ve oyun yönergesi (${lang}, ${sex})`, R);
       }
       t.ok(Object.values(r).every(R => R.every(l => l.id && l.id.startsWith('en/'))), 'iki dilde de İngilizce kayıtlar', r);
       t.eq(r['tr.m'].map(l => l.id), r['en.m'].map(l => l.id), 'Türkçe oyunda aynı kayıtlar');

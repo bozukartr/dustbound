@@ -1,20 +1,23 @@
 #!/usr/bin/env python3
 """FRONTIER'S END — İngilizce sinematik seslendirmesini yapay sesle üretir.
 
-Yalnızca sinematik satırları (audio/vo/lines.json, tools/vo-script.js yazar) seslendirilir. Motor: Chatterbox Turbo
-(Resemble AI, MIT lisansı): sesi kısa bir örnek kayıttan kopyalayan, tonlaması doğal bir metinden sese modeli.
-Her karakterin örnek kaydı tools/vo-ref/<ses>.ogg dosyasıdır: LibriTTS-R (CC BY 4.0) okurlarının birkaç cümlesi,
-gırtlak rengi ve perdesi değiştirilerek yeni bir karakter sesine dönüştürülmüştür (tools/vo-ref.py, kaynaklar:
-audio/vo/KAYNAKLAR.md). Oyuncunun satırları erkek ve kadın sesiyle iki kayıttır (<anahtar>.m / .f). Türkçe ses yok:
-Türkçe oyunda da İngilizce kayıtlar çalar; Türkçe senaryo (script_tr.csv) kayda hazırdır.
+Yalnızca sinematik satırları (audio/vo/lines.json, tools/vo-script.js yazar) seslendirilir. Motor: Chatterbox (Resemble
+AI, MIT lisansı): sesi kısa bir örnek kayıttan kopyalayan metinden sese modeli. Çiftçi Çocuğu hikâyesinin sesleri
+(Sully, baba, oyuncu) asıl Chatterbox modeliyle üretilir: satırın duygusu (lines.json'da dir.m: oyun yönergesi,
+js/quests.js) duygu yoğunluğunu (exaggeration), konuşma hızını (cfg_weight) ve değişkenliği (temperature) belirler;
+öbür hikâyeler Chatterbox Turbo ile. Her karakterin örnek kaydı tools/vo-ref/<ses>.ogg dosyasıdır: LibriTTS-R
+(CC BY 4.0) okurlarının birkaç cümlesi (tools/vo-ref.py, kaynaklar: audio/vo/KAYNAKLAR.md). Oyuncunun satırları erkek
+ve kadın sesiyle iki kayıttır (<anahtar>.m / .f). Türkçe ses yok: Türkçe oyunda da İngilizce kayıtlar çalar; Türkçe
+senaryo (script_tr.csv) kayda hazırdır.
 
 Kurulum ve çalıştırma (bir kez; Python 3.11):
     python3 -m venv .venv-tts && .venv-tts/bin/pip install chatterbox-tts faster-whisper
     node tools/vo-script.js                       # satır listesi
     .venv-tts/bin/python tools/vo-tts.py --utmos  # eksik kayıtları üretir (--force: hepsini yeniden)
+    .venv-tts/bin/python tools/vo-tts.py --utmos --force --story sully --takes 4   # Çiftçi Çocuğu'nu yeniden
 
-Chatterbox Turbo ilk çalıştırmada Hugging Face'ten (ResembleAI/chatterbox-turbo) indirilir. İşlemcide (4 çekirdek)
-bir saniyelik ses yaklaşık iki saniyede üretilir.
+Modeller ilk çalıştırmada Hugging Face'ten (ResembleAI/chatterbox, ResembleAI/chatterbox-turbo) indirilir. İşlemcide
+(4 çekirdek) bir saniyelik ses Turbo'yla yaklaşık iki, asıl modelle yaklaşık on saniyede üretilir.
 
 Seçim: sentez her seferinde biraz farklıdır. Her satır için en çok --takes aday üretilir; konuşma tanıma
 (faster-whisper, small.en) metni doğru duymazsa ya da doğallık tahmini (--utmos: UTMOS, insan dinleyici puanını
@@ -47,6 +50,23 @@ CAST = {
     ('trapper', 'S'): 'elias',      # Elias Crowe: yaşlı tuzakçı
     ('trapper', 'K'): 'abel',       # Abel, baba
 }
+
+
+# asıl model (duygu ayarlı) kullanan sesler: Çiftçi Çocuğu hikâyesi
+NATURAL = {'sully', 'pa', 'player_m', 'player_f'}
+# satırın duygusu → (duygu yoğunluğu, konuşma hızı: düşük cfg daha ağır ve oturaklı, değişkenlik)
+MOOD = {
+    None: (0.5, 0.5, 0.8),
+    'calm': (0.42, 0.5, 0.75), 'quiet': (0.38, 0.5, 0.72), 'tired': (0.38, 0.42, 0.75), 'whisper': (0.3, 0.5, 0.7),
+    'sad': (0.45, 0.35, 0.78), 'tender': (0.48, 0.38, 0.8), 'grave': (0.45, 0.4, 0.75), 'wistful': (0.48, 0.38, 0.8),
+    'warm': (0.55, 0.45, 0.8), 'wry': (0.58, 0.45, 0.82), 'amused': (0.62, 0.45, 0.85), 'confident': (0.58, 0.48, 0.8), 'hopeful': (0.55, 0.45, 0.8),
+    'bitter': (0.62, 0.42, 0.8), 'stern': (0.6, 0.45, 0.78), 'urgent': (0.78, 0.35, 0.82),
+}
+
+
+def mood_of(item):
+    d = item.get('dir') or {}
+    return MOOD.get(d.get('m'), MOOD[None])
 
 
 def voice_for(item):
@@ -191,6 +211,7 @@ def main():
     ap.add_argument('--force', action='store_true', help='var olan kayıtları da yeniden üret')
     ap.add_argument('--only', nargs='*', help='yalnızca bu anahtarlar (ör. 6123b07e.m)')
     ap.add_argument('--voice', nargs='*', help='yalnızca bu sesler (ör. sully player_f)')
+    ap.add_argument('--story', nargs='*', help='yalnızca bu hikâyeler (ör. sully)')
     ap.add_argument('--takes', type=int, default=3, help='satır başına en çok bu kadar aday')
     ap.add_argument('--utmos', action='store_true', help='adaylar arasında doğallık tahminiyle de seç')
     ap.add_argument('--recheck', action='store_true', help='var olan kayıtları dinle; metni yanlış duyulanları yeniden üret (eskisi de aday)')
@@ -198,7 +219,6 @@ def main():
     import numpy as np
     import soundfile as sf
     import torch
-    from chatterbox.tts_turbo import ChatterboxTurboTTS
     from faster_whisper import WhisperModel
     torch.set_num_threads(max(1, os.cpu_count() or 1))
     cache = Path(args.cache).expanduser()
@@ -208,6 +228,8 @@ def main():
         items = [x for x in items if x['key'] in args.only]
     if args.voice:
         items = [x for x in items if voice_for(x) in args.voice]
+    if args.story:
+        items = [x for x in items if x['story'] in args.story]
     out = VO / 'en'
     out.mkdir(parents=True, exist_ok=True)
     have = lambda x: (out / (x['key'] + '.ogg')).exists() and (out / (x['key'] + '.mp3')).exists()
@@ -215,7 +237,17 @@ def main():
     if not items:
         print('kayıtlar hazır')
     else:
-        tts = ChatterboxTurboTTS.from_pretrained(device='cpu')
+        models = {}
+        def engine(v):
+            k = 'orig' if v in NATURAL else 'turbo'
+            if k not in models:
+                if k == 'orig':
+                    from chatterbox.tts import ChatterboxTTS
+                    models[k] = ChatterboxTTS.from_pretrained(device='cpu')
+                else:
+                    from chatterbox.tts_turbo import ChatterboxTurboTTS
+                    models[k] = ChatterboxTurboTTS.from_pretrained(device='cpu')
+            return k, models[k]
         asr = WhisperModel('small.en', device='cpu', compute_type='int8', download_root=str(cache / 'whisper'))
         mos = utmos_model(cache) if args.utmos else None
         def judge(y, sr, text, plain, n_words):
@@ -233,7 +265,7 @@ def main():
                     q = float(mos(torch.tensor(np.clip(y16 * 32767, -32768, 32767).astype(np.int16)).unsqueeze(0)).item())
             return e, q, heard
 
-        done, cur, sr = 0, None, tts.sr
+        done, cur = 0, None
         for it in sorted(items, key=voice_for):
             v = voice_for(it)
             text, plain = speech_text(it['read']), speech_text(it['read'], say=False)
@@ -247,13 +279,20 @@ def main():
                 if e == 0:
                     continue
                 best = (e, q, y0.astype(np.float32), heard, -1)
-            if v != cur:
-                tts.prepare_conditionals(str(REF / f'{v}.ogg'))
-                cur = v
+            kind, tts = engine(v)
+            sr = tts.sr
+            ex, cfg, temp = mood_of(it)
+            if (v, kind) != cur:
+                if kind == 'orig':
+                    tts.prepare_conditionals(str(REF / f'{v}.ogg'), exaggeration=ex)
+                else:
+                    tts.prepare_conditionals(str(REF / f'{v}.ogg'))
+                cur = (v, kind)
             again = 100 if best else 0   # yeniden denetimde ilk üretimden farklı tohumlar
             for k in range(max(1, args.takes)):
                 torch.manual_seed(int(it['key'][:8], 16) + 7919 * (k + again))
-                y = process(tts.generate(text).squeeze(0).numpy().astype(np.float64), sr, np)
+                w = tts.generate(text, exaggeration=ex, cfg_weight=cfg, temperature=temp) if kind == 'orig' else tts.generate(text)
+                y = process(w.squeeze(0).numpy().astype(np.float64), sr, np)
                 e, q, heard = judge(y, sr, text, plain, n_words)
                 if best is None or (e, -q) < (best[0], -best[1]):
                     best = (e, q, y, heard, k)
@@ -267,7 +306,7 @@ def main():
             sf.write(str(ogg), y, sr, format='OGG', subtype='VORBIS', compression_level=0.55)
             sf.write(str(mp3), y, sr, format='MP3', subtype='MPEG_LAYER_III', compression_level=0.45, bitrate_mode='VARIABLE')
             done += 1
-            print(f"{it['key']:<12} {len(y) / sr:5.2f} sn  {v:<9} aday {k + 1}  WER {e:.2f}" + (f'  UTMOS {q:.2f}' if mos is not None else '')
+            print(f"{it['key']:<12} {len(y) / sr:5.2f} sn  {v:<9} {kind:<5} aday {k + 1}  WER {e:.2f}" + (f'  UTMOS {q:.2f}' if mos is not None else '')
                   + f"  {it['read'][:50]}" + (f'  [duyulan: {heard[:50]}]' if e > 0 else ''), flush=True)
         print(f'{done} kayıt üretildi.')
     try:

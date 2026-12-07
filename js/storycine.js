@@ -129,10 +129,53 @@
     if (Math.random() < 0.3 * k) add([x, y + 1.2, z], [R.range(-0.2, 0.2), 1.2, R.range(-0.2, 0.2)], [0.25, 0.24, 0.26, 0.5], 1.2, 3);
   };
 
-  /* ---------- Bölüm 3: çiftliğe giden yol (gündüz, iki atlı) ---------- */
+  /* ---------- oyuncular ve kurgu (js/cineactors.js) ----------
+     İki kişilik sahnelerde P oyuncu, S karşısındaki (akıl hocası; hikâyeye göre rakip ya da akraba: o.sully görünüşü).
+     Satırlar sahneye S.plan'da verilir (sesin şiddet zarfı, yönerge); konuşma kurgusu K.cutDialog'dan. */
+  const SCL = (k) => new Float32Array([k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1]);
+  // fener (sol elde): demir çerçeve, ışıyan cam (gölgelendiricide ışığı yok: parlar), sapı avuçta
+  const lantern = (L) => {
+    const frame = K.prop(L, (m) => {
+      const ir = D3.C('#2a2420');
+      m.tube([0.6, 9.25, -4.55], [0.6, 8.5, -4.55], 0.12, 0.12, ir, { seg: 4 });
+      m.cyl(0.6, 8.05, -4.55, 0.95, 0.45, ir, { seg: 8, r2: 0.4 });
+      m.cyl(0.6, 5.85, -4.55, 1.0, 0.3, ir, { seg: 8 });
+      for (const [a, b] of [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]) m.box(0.6 + a, 7.0, -4.55 + b, 0.08, 0.95, 0.08, ir);
+    });
+    const gm = new Mesh(GLOW); gm.box(0.6, 6.15, -4.55, 1.2, 1.85, 1.2, '#ffd890'); gm.box(0.6, 6.6, -4.55, 0.5, 0.7, 0.5, '#fff4c0');
+    return { frame, glow: K.build(gm) };
+  };
+  const cupProp = (L) => K.prop(L, (m) => { m.cyl(0.95, 8.7, 4.55, 0.55, 1.05, D3.C('#7a7a80'), { seg: 8 }); m.tube([1.5, 9.5, 4.55], [1.7, 9.0, 4.55], 0.12, 0.12, D3.C('#6a6a70'), { seg: 4 }); });
+  // tapu kâğıdı: iki elin önünde, yüze doğru eğik (göğüs kemiğine bağlı)
+  const deedProp = (L) => K.prop(L, (m) => {
+    m.push(D3.M4.mul(D3.M4.translate(4.9, 15.0, 0), D3.M4.rotZ(0.55)));
+    m.box(0, 0, 0, 0.05, 1.7, 1.3, D3.C('#efe4c8'));
+    for (let k = 0; k < 6; k++) m.box(0.06, 1.1 - k * 0.38, 0, 0.01, 0.05, k ? 0.95 : 0.6, D3.C('#5a4a3a'));
+    m.box(0.06, -1.2, 0.55, 0.01, 0.2, 0.2, D3.C('#a8281e'));
+    m.pop();
+  });
+  /* iki kişilik konuşma: S.plan satırları alır, konuşma kurgusunu kurar. c: { A: oyuncu (P), B: karşıdaki (S),
+     side, est, out, cu, over, a0 (satırsızken konuşmanın bittiği an), cams (setup ayarları) } */
+  function dialog(S, tl, c) {
+    S.plan = (lines, dur) => {
+      tl.T = K.talk(lines || []);
+      const last = tl.T.L[tl.T.L.length - 1];
+      tl.a = last ? last.t + Math.min(last.d, last.vd + 0.3) : c.a0 || 4;
+      const out = typeof c.out === 'function' ? c.out() : c.out, outD = out.seq ? out.seq.reduce((a, x) => a + x.d, 0) : out.d;
+      tl.total = Math.max(dur || 0, tl.a + outD, c.min || 0);
+      if (c.onPlan) c.onPlan(tl);
+      const hP = () => c.A.head || c.hp, hS = () => c.B.head || c.hs;
+      const cams = K.dialogCams(hP, hS, c.side || 1, c.cams || {});
+      return K.cutDialog({ talk: tl.T, total: tl.total, min: c.minShot || 1.8, est: typeof c.est === 'function' ? c.est() : c.est, cam: c.cam || ((kind, who, l) => cams(kind, who, l)), out, cu: c.cu, over: c.over });
+    };
+  }
+
+  /* ---------- Bölüm 3: çiftliğe giden yol (gündüz, iki atlı) ----------
+     Yan yana adımla giderler, konuşurlar; Sully atının boynunu okşar ("şimdi at var"), Martha'yı anınca başı düşer.
+     Konuşma bitince tırısa kalkarlar; vinç sırtın ardındaki çiftliği gösterir. */
   Cinema.addScene('q_ride', (R, look, o) => {
     o = def(o, R);
-    const trail = (z) => Math.sin(z * 0.04) * 3;
+    const trail = (z) => Math.sin(z * 0.04) * 3, slope = (z) => 0.12 * Math.cos(z * 0.04);
     const hf = (x, z) => (Math.sin(x * 0.03) * Math.cos(z * 0.025) * 5 + Math.sin(x * 0.07 + z * 0.04) * 1.2 + Math.max(0, -z - 60) * 0.06) * Math.min(1, Math.abs(x - trail(z)) / 10) * flatW(x, z, -25, 25, -110, -75, 25);
     const S = base(R, o, 'day', hf, [-240, -220, 240, 200], (x, z) => Math.abs(x - trail(z)) < 7 || (Math.abs(x) < 35 && z < -60 && z > -120));
     const E = S.E, m = S.m, g = new Mesh(GLOW);
@@ -140,85 +183,132 @@
     const ry = hf(0, -92);
     ranch(m, g, R, 0, ry, -92, 0, false);
     finish(S, [g]);
-    const hp = K.horseParts(S.L, o.horseCol || '#6a4a2e', look), hs = K.horseParts(S.L, '#3a2a20', o.sully);
-    const pz = (t) => 46 - t * 2.7, sz = (t) => pz(t) - 2.2;
+    const PH = new K.Horse(S.L, { col: o.horseCol || '#6a4a2e', saddle: true, bags: true }, { seed: 7 }), SH = new K.Horse(S.L, { col: '#3a2a20', mane: '#1a1410', saddle: true, blanket: '#6a2a20' }, { seed: 8 });
+    const PL = new K.Human(S.L, look, { seed: 21 }), SU = new K.Human(S.L, o.sully, { seed: 22 });
+    const tl = { T: K.talk([]), a: 9 }, Z0 = 52;
+    // yol: konuşurken adım (1.7 m/sn), konuşma bitince 1.5 sn'de tırısa (3.4 m/sn)
+    const dist = (t) => { const u = Math.max(0, t - tl.a - 0.3); return 1.7 * t + 1.7 * (u < 1.5 ? u * u / 3 : 0.75 + (u - 1.5)); };
+    const mvAt = (t) => 0.35 + 0.25 * cl01((t - tl.a - 0.3) / 1.5);
+    const at = (t, side) => { const z = Z0 - dist(t), x = trail(z) + side, a = Math.atan2(-slope(z), -1); return { p: [x, hf(x, z), z], a, z }; };
     S.dyn = (t, D) => {
-      const z1 = pz(t), x1 = trail(z1) - 1.3, z2 = sz(t), x2 = trail(z2) + 1.4;
-      K.drawHorse(D, hp, x1, hf(x1, z1), z1, Math.PI, t * 6.2, false);
-      K.drawHorse(D, hs, x2, hf(x2, z2), z2, Math.PI, t * 6.2 + 1.3, false);
-      S.focus = [0, 2, z1];
+      const T = tl.T, d = dist(t), ph = K.gait(d, 'horse'), mv = mvAt(t), pp = at(t, -1.05), sp = at(t, 1.05);
+      PH.draw(D, PH.root(pp.p, pp.a), D3.HPOSE.walk(ph, mv));
+      SH.draw(D, SH.root(sp.p, sp.a), D3.HPOSE.walk(ph + 1.9, mv));
+      const ahead = [trail(pp.z - 60), hf(0, pp.z - 60) + 4, pp.z - 60];
+      PL.act(D, t, { R: PH.seat(), base: K.P.ride(t, mv, ph, 21), arms: 'reins', talk: T, key: 'P', other: SU, otherKey: 'S', away: ahead, blob: false });
+      const pat = (() => { const l = T.own('S', t); if (!l || l.g !== 'touch') return 0; const u = t - l.t; return K.sm(u / 0.5) * K.sm((l.vd + 0.2 - u) / 0.5); })();
+      SU.act(D, t, { R: SH.seat(), base: K.P.ride(t, mv, ph + 1.9, 22), arms: 'reins', talk: T, key: 'S', other: PL, otherKey: 'P', away: ahead, touch: SH.at(2, [10.6, 28.6, 1.9]), blob: false,
+        pose: pat ? (p) => { p[2] = [p[2][0], p[2][1], p[2][2] - 0.35 * pat]; } : null });
+      S.focus = [pp.p[0] + 1, pp.p[1] + 1.5, pp.z];
     };
-    S.shots = [
-      { d: 5.2, cam: (t, u) => { const z = pz(t), x = trail(z), y = hf(x, z); return { e: [x + 8.5 - u * 1.2, y + 3.1, z - 8 + u * 1.5], c: [x + 0.2, y + 2.2, z - 1] }; } },
-      { d: 4.6, cam: (t, u) => { const z = pz(t), x = trail(z), y = hf(x, z); return { e: [x + 1 - u * 0.6, y + 1.6, z - 10 + u * 1.5], c: [x, y + 2.3, z] }; } },
-      { d: 5.6, cam: (t, u) => { const z = pz(t), x = trail(z), k = ease(u); return { e: V.lerp([x - 2.5, hf(x, z) + 3.2, z + 8], [x - 7, hf(x, z) + 13, z + 19], k), c: V.lerp([x, hf(x, z) + 2.4, z - 6], [0, ry + 3, -92], ease(cl01(u * 1.3))) }; } },
-    ];
+    dialog(S, tl, { A: PL, B: SU, side: -1, hp: [0, 2.4, Z0], hs: [2, 2.4, Z0], cams: { ots: { back: 1.3, off: 1.1, fov: 0.55 }, cu: { dist: 2.1 } },
+      est: { through: true, cam: (t, u) => { const p = at(t, 0); return { e: [p.p[0] + 8.5 - u * 1.4, p.p[1] + 3.0, p.z - 9 + u * 2], c: [p.p[0] + 0.2, p.p[1] + 2.0, p.z - 0.5], fov: 0.75 }; } },
+      out: { d: 6.2, cam: (t, u) => { const p = at(t, 0), x = p.p[0], z = p.z, k = ease(u); return { e: V.lerp([x - 2.5, hf(x, z) + 3.0, z + 8], [x - 7, hf(x, z) + 13, z + 19], k), c: V.lerp([x, hf(x, z) + 2.2, z - 6], [0, ry + 3, -92], ease(cl01(u * 1.3))), fov: 0.85 }; } } });
     S.capAt = 0.4; S.capEnd = 3.6;
-    // iki atlı tırısta: nal sesleri, rüzgâr, kuşlar ve şahin
-    S.sound = { amb: { wind: 0.07 }, cues: [[2.2, 'bird', { vol: 0.28 }], [7.5, 'hawk', { vol: 0.3 }], [12.4, 'bird', { vol: 0.22 }]],
-      tick: (t, t0, play) => { for (const b of K.beats(t0, t, 0, 60, 3.1)) play('hoof_dirt', { vol: 0.36 }); for (const b of K.beats(t0, t, 0, 60, 3.1, 0.45)) play('hoof_dirt', { vol: 0.26 }); } };
-    S.particles = (t, add) => { if (Math.random() < 0.4) { const z = pz(t); add([trail(z) + R.range(-1.5, 1.5), hf(0, z) + 0.2, z + 1.4], [0, 0.3, 0.8], [0.75, 0.64, 0.48, 0.45], 1.1, 1.3); } };
+    // iki atlı: adımda dört vuruş, tırısta sık; rüzgâr, kuşlar ve şahin
+    S.sound = { rev: 'open', voRev: 0.35, amb: { wind: 0.07 }, cues: [[2.2, 'bird', { vol: 0.28 }], [7.5, 'hawk', { vol: 0.3 }], [12.4, 'bird', { vol: 0.22 }]],
+      tick: (t, t0, play) => { const hz = 2.6 + 1.2 * cl01((t - tl.a - 0.3) / 1.5), v = 0.26 + 0.1 * cl01((t - tl.a) / 1.5); for (const b of K.beats(t0, t, 0, 90, hz)) play('hoof_dirt', { vol: v }); for (const b of K.beats(t0, t, 0, 90, hz, 0.45)) play('hoof_dirt', { vol: v * 0.75 }); } };
+    S.particles = (t, add) => { if (Math.random() < 0.25 + 0.3 * cl01(t - tl.a)) { const p = at(t, 0); add([p.p[0] + R.range(-1.5, 1.5), p.p[1] + 0.2, p.z + 1.4], [0, 0.3, 0.8], [0.75, 0.64, 0.48, 0.45], 1.1, 1.3); } };
     return S;
   });
 
-  /* ---------- Bölüm 4: akşam, kümese sokulan çakallar ---------- */
+  /* ---------- Bölüm 4: akşam, kümese sokulan çakallar ----------
+     Verandada fenerli Sully birden susar, dinler ("Şşt"); oyuncunun sorusu karanlıktaki çakalların üstünden duyulur;
+     Sully kümesi gösterir, oyuncu verandadan koşar. */
   Cinema.addScene('q_coyote', (R, look, o) => {
     o = def(o, R);
     const hf = (x, z) => (Math.sin(x * 0.025) * Math.cos(z * 0.03) * 4 + Math.sin(x * 0.06 + z * 0.05)) * flatW(x, z, -30, 30, -20, 25, 25);
     const S = base(R, o, 'dusk', hf, [-220, -240, 220, 160], (x, z) => Math.abs(x) < 40 && z > -30 && z < 40);
     const m = S.m, g = new Mesh(GLOW);
     ranch(m, g, R, 0, 0, 0, 0, true);
-    g.box(-3.2, 2.2, 5.6, 0.25, 0.35, 0.25, '#ffd080');                               // verandadaki fener
     finish(S, [g]);
-    const cp = coyoteParts(S.L), ch = K.build(chickenMesh(S.L));
-    const sm = new Mesh(S.L); figure(sm, o.sully, -2.4, 0.25, 5.2, 1.3, 'stand'); const SB = K.build(sm);
-    const pm = new Mesh(S.L); figure(pm, look, 1.2, 0.25, 4.9, 1.4, 'stand'); const PB = K.build(pm);
-    const hens = []; for (let k = 0; k < 6; k++) hens.push([9 + R.range(-2.5, 2.5), 8 + R.range(-1, 2.5), R.range(0, TAU)]);
-    const coy = [[30, 26, 0], [36, 18, 1.4], [26, 34, 2.6]];
-    const cpos = (c, t) => { const k = Math.min(1, t / 11); return [c[0] + (12 - c[0]) * k * 0.75 + Math.sin(t * 0.7 + c[2]) * 0.6, c[1] + (10 - c[1]) * k * 0.75]; };
+    const PL = new K.Human(S.L, look, { seed: 21 }), SU = new K.Human(S.L, o.sully, { seed: 22 }), LN = lantern(S.L);
+    const coy = [0, 1, 2].map(() => new K.Beast(S.L, 'coyote')), hen = new K.Beast(S.L, 'chicken');
+    // çakalın gözleri: karanlıkta ışığı geri verir (başa bağlı iki küçük parlak nokta)
+    const shine = (() => { const d = ANIMALS.coyote, Lh = d.len * 1.25, W = d.wid * 0.85, legH = Math.max(2.4, Lh * 0.42), bodyR = Math.max(1.6, W * 0.55), y = legH + bodyR * 0.8, e = new Mesh(GLOW);
+      for (const sd of [-1, 1]) e.box(Lh * 0.62, y + bodyR * 0.62, sd * W * 0.17, 0.16, 0.14, 0.16, '#fff0a0'); return K.build(e); })();
+    const hens = []; for (let k = 0; k < 6; k++) hens.push([9 + R.range(-2.5, 2.5), 8 + R.range(-1, 2.5), R.range(0, TAU), k]);
+    const COOP = [9, 0.8, 6.5], FIELD = [26, 1.0, 24];
+    const tl = { T: K.talk([]), a: 9 };
+    // çakallar çalılıktan kümese sokulur: yol boyunca ilerler, başları alçakta
+    const C0 = [[30, 26, 0], [36, 18, 1.4], [26, 34, 2.6]];
+    const cpos = (c, t) => { const k = Math.min(1, t / 14); return [c[0] + (12.5 - c[0]) * k * 0.78 + Math.sin(t * 0.7 + c[2]) * 0.5, c[1] + (10.5 - c[1]) * k * 0.78]; };
     S.dyn = (t, D) => {
-      D.push([SB, M4.id()]); D.push([PB, M4.id()]);
-      for (const [x, z, a] of hens) { const s = t > 7 ? 1 : 0; D.push([ch, M4.chain(M4.tr(x + Math.sin(t * 3 + a) * 0.2 * s, Math.abs(Math.sin(t * 9 + a)) * 0.1 * s, z), M4.ry(a + t * s))]); }
-      for (const c of coy) { const [x, z] = cpos(c, t), a = Math.atan2(12 - x, 10 - z); drawBeast(D, cp, x, hf(x, z), z, a, t * 7 + c[2], false); }
-      S.focus = [10, 1, 10];
+      const T = tl.T, run = t > tl.a + 0.2;
+      const ru = Math.max(0, t - tl.a - 0.2), rd = ru * 4.2, pp = run ? [0.85 + rd * 0.55, 0.25 * Math.max(0, 1 - ru * 2), 5.0 + rd * 0.48] : [0.8, 0.25, 4.95];
+      SU.act(D, t, { R: SU.root([-0.55, 0.25, 5.15], 1.05), talk: T, key: 'S', other: run ? null : PL, otherKey: 'P', away: FIELD, look: run ? COOP : null, pointAt: COOP, arms: 'lantern',
+        pose: run ? (p) => { p[4] = [0.25, 0, 1.6]; p[5] = [0, 0, 0.2]; } : null });
+      PL.act(D, t, { R: PL.root(pp, run ? 0.86 : -1.75), base: run ? K.P.walk(K.gait(rd, 'gallop') * 1.6, 1, t, 21) : null, talk: T, key: 'P', other: run ? null : SU, otherKey: 'S', away: FIELD, look: run ? COOP : null });
+      // fener sol elde; ışığı elin yerinden
+      SU.hold(D, LN.frame, 5); SU.hold(D, LN.glow, 5);
+      S.lamp = SU.at(5, [0.6, 6.6, -4.55]);
+      for (let i = 0; i < 3; i++) {
+        const c = C0[i], [x, z] = cpos(c, t), [x1, z1] = cpos(c, t + 0.1), a = Math.atan2(x1 - x, z1 - z), mv = 0.45;
+        const pose = D3.animalPose({ phase: t * 3.2 + c[2], mv, id: i }, t); pose[2] = [0, 0, -0.35 + Math.sin(t * 2 + i) * 0.06];
+        coy[i].draw(D, coy[i].root([x, hf(x, z), z], a), pose, { bs: 1.3, yaw: a });
+        D.push([shine, M4.mul(coy[i].R, coy[i].W[2])]);
+      }
+      const fl = t > 6;
+      for (const [x, z, a, k] of hens) { const st = fl ? { phase: t * 9 + k, mv: 0.6, id: k } : { phase: 0, mv: 0, id: k, state: (k + Math.floor(t * 0.5)) % 3 ? 'eat' : 'idle' }; hen.draw(D, hen.root([x + (fl ? Math.sin(t * 3 + a) * 0.25 : 0), 0, z], a + (fl ? t * 1.5 : 0)), D3.animalPose(st, t), { bs: 0.6 }); }
+      S.focus = run ? [pp[0], 1, pp[2]] : [0, 1.4, 5];
     };
-    S.shots = [
-      { d: 4.6, cam: (t, u) => ({ e: [-1 + u * 1.2, 2.4, 13 - u * 1.5], c: [-1.5, 2, 4.5] }) },
-      { d: 4.4, cam: (t, u) => { const [x, z] = cpos(coy[0], t); return { e: [x + 3.5, 0.9, z + 4.5 - u], c: [x - 2, 0.7, z - 3] }; } },
-      { d: 5, cam: (t, u) => { const k = ease(u); return { e: V.lerp([2, 3, 18], [-6, 8, 24], k), c: V.lerp([9, 1, 8], [14, 1, 14], k) }; } },
-    ];
+    S.lights = (t) => [{ p: S.lamp || [-1.2, 1.0, 5.2], c: '#ffb060', i: 1.0, r: 6, flick: true }];
+    dialog(S, tl, { A: PL, B: SU, side: 1, hp: [0.8, 1.85, 4.95], hs: [-0.55, 1.85, 5.15], cams: { ots: { back: 1.3, off: 0.7, fov: 0.5 } },
+      est: { d: 3.2, cam: (t, u) => ({ e: [-0.5 + u * 0.8, 2.2, 12.5 - u * 1.4], c: [-0.2, 1.6, 5], fov: 0.7 }) },
+      // oyuncunun sorusu karanlıktaki çakalların üstünden: yerden, otların arasından
+      // gün batımına karşı, yerden: otların arasından sokulan çakalların karaltısı
+      over: (l) => l.who === 'P' && l.i <= 2 ? (t, u) => { const [x, z] = cpos(C0[0], t); return { e: [x + 1.5 - u * 0.4, 0.38, z + 7.5], c: [x - 1.2, 0.55, z - 6], fov: 0.5 }; } : null,
+      out: { d: 3.6, cam: (t, u) => ({ e: [14.5 - u * 0.6, 1.5, 15.5], c: [5.5, 1.1, 6.5], fov: 0.75 }) } });
     S.capAt = 0.4; S.capEnd = 3.6;
-    // alacakaranlık: yaklaşan çakalların ulumaları, hırıltı
-    S.sound = { amb: { wind: 0.05, crickets: 0.07 }, cues: [[1.6, 'coyote_howl', { vol: 0.38 }], [4.9, 'coyote_howl', { vol: 0.3, rate: 1.06 }], [7.4, 'growl', { vol: 0.28 }], [9.8, 'coyote_howl', { vol: 0.42 }]] };
+    // alacakaranlık: yaklaşan çakalların ulumaları, hırıltı; kaçışan tavuklar
+    S.sound = { rev: 'open', voRev: 0.35, amb: { wind: 0.05, crickets: 0.07 }, cues: [[1.6, 'coyote_howl', { vol: 0.38 }], [4.9, 'coyote_howl', { vol: 0.3, rate: 1.06 }], [7.4, 'growl', { vol: 0.28 }], [9.8, 'coyote_howl', { vol: 0.42 }]] };
     S.particles = (t, add) => { if (Math.random() < 0.06) add([R.range(-30, 30), R.range(1, 4), R.range(-10, 30)], [0, 0.2, 0], [0.9, 0.95, 0.5, 0.8], -1.2, 2); };
     return S;
   });
 
-  /* ---------- Bölüm 6: gece, verandada itiraf ---------- */
+  /* ---------- Bölüm 6: gece, verandada itiraf ----------
+     Verandada iki sandalye, aralarında fener. Sully öne eğilmiş, dirsekleri dizlerinde anlatır; oyuncu dinler, sorar.
+     Martha'nın mezarını anarken uzağa bakar. Sonunda dizlerine vurup kalkar, eve girer; oyuncu gecede yalnız kalır. */
   Cinema.addScene('q_porch', (R, look, o) => {
     o = def(o, R);
     const hf = (x, z) => (Math.sin(x * 0.025) * Math.cos(z * 0.03) * 4) * flatW(x, z, -30, 30, -20, 25, 25);
     const S = base(R, o, 'night', hf, [-220, -240, 220, 160], (x, z) => Math.abs(x) < 40 && z > -30 && z < 40);
     const m = S.m, g = new Mesh(GLOW);
     ranch(m, g, R, 0, 0, 0, 0, true);
-    g.box(0.2, 1.05, 5.0, 0.22, 0.32, 0.22, '#ffd080');
-    m.box(0.2, 0.25, 5.0, 0.8, 0.8, 0.6, '#5a3a22');                                      // sandık-masa
-    for (const sx of [-1.4, 1.6]) { m.box(sx, 0.25, 4.9, 0.8, 0.5, 0.8, '#6a4a2a'); m.box(sx, 0.75, 4.45, 0.8, 0.9, 0.12, '#6a4a2a'); }
-    const f = new Mesh(warm(0.55));
-    figure(f, o.sully, -1.4, 0.3, 4.95, 0.15, 'sit');
-    figure(f, look, 1.6, 0.3, 4.95, -0.25, 'sit');
-    finish(S, [g, f]);
-    S.dyn = (t, D) => { S.focus = [0, 1.5, 5]; };
+    // iki sandalye direklerin arasında (önleri avluya açık), aralarında fenerli sandık
+    const SX = -2.7, PX = -0.25, TX = -1.45;
+    g.box(TX, 1.05, 5.0, 0.22, 0.32, 0.22, '#ffd080');
+    m.box(TX, 0.25, 5.0, 0.7, 0.8, 0.6, '#5a3a22');                                      // sandık-masa
+    for (const sx of [SX, PX]) { m.box(sx, 0.25, 4.9, 0.8, 0.5, 0.8, '#6a4a2a'); m.box(sx, 0.75, 4.45, 0.8, 0.9, 0.12, '#6a4a2a'); }
+    // Martha'nın mezarı: evin yanında, küçük tepede tahta haç
+    m.at(-14, hf(-14, 14), 14, 0.2, () => { m.box(0, 0, 0, 0.14, 1.2, 0.14, '#8a7a62'); m.box(0, 0.75, 0, 0.7, 0.12, 0.12, '#8a7a62'); m.box(0, 0, 0.6, 1.0, 0.15, 1.6, '#4a4030'); });
+    finish(S, [g]);
+    const AL = warm(0.5), PL = new K.Human(AL, look, { seed: 21 }), SU = new K.Human(AL, o.sully, { seed: 22 });
+    const tl = { T: K.talk([]), a: 9 }, SEAT = K.sitY(0.75), GRAVE = [-14, 1.0, 14.6];
+    S.dyn = (t, D) => {
+      const T = tl.T, u = cl01((t - tl.a - 0.2) / 0.9), gone = t > tl.a + 3.3;
+      // Sully: anlatırken öne eğik; konuşma bitince kalkar, kapıya yürür
+      if (!gone) {
+        // kapıya yürüyüş: sandalyeden kapının önüne (2.4 m)
+        const up = ease(u), wk = cl01((t - tl.a - 1.1) / 2.0), dd = ease(wk) * 2.4, dir = [0.84, -0.54];
+        const base = up < 1 ? K.P.mix(K.P.sit(t, 22, 0.32), K.P.stand(t, 22), up) : K.P.walk(K.gait(dd, 'h'), wk > 0 && wk < 1 ? 0.45 : 0, t, 22);
+        SU.act(D, t, { R: SU.root([SX + dd * dir[0], SEAT + (0.25 - SEAT) * up, 4.95 + dd * dir[1]], 0.38 + (2.14 - 0.38) * ease(cl01((t - tl.a - 0.85) / 0.5))), base, arms: up > 0.5 ? null : 'clasp', armsK: 1 - up, talk: T, key: 'S', other: PL, otherKey: 'P', away: GRAVE, lookK: wk > 0 ? 0.2 : 1, blob: false });
+      }
+      PL.act(D, t, { R: PL.root([PX, SEAT, 4.95], -0.38), base: K.P.sit(t, 21, 0.05), arms: 'lap', talk: T, key: 'P', other: gone ? null : SU, otherKey: 'S', look: gone ? [6, 1.2, 30] : null, blob: false });
+      S.focus = [0, 1.5, 5];
+    };
     // fener ve pencerelerden sıcak ışık: verandada oturanlar karanlıkta kalmasın
-    S.lights = [{ p: [0.2, 1.4, 5.3], c: '#ffb060', i: 1.15, r: 5.5, flick: true }, { p: [-2.6, 1.4, 4.0], c: '#ffc070', i: 0.55, r: 3.6 }, { p: [2.6, 1.4, 4.0], c: '#ffc070', i: 0.55, r: 3.6 }];
-    S.shots = [
-      { d: 5, cam: (t, u) => { const k = ease(u); return { e: V.lerp([0, 5, 30], [0, 3, 18], k), c: [0, 1.6, 4] }; } },
-      { d: 5, cam: (t, u) => ({ e: [-4.2 + u * 0.4, 1.9, 9.5 - u * 0.5], c: [-1.2, 1.5, 5] }) },
-      { d: 5, cam: (t, u) => ({ e: [4.8 - u * 0.4, 1.9, 9.2], c: [1.4, 1.5, 5] }) },
-    ];
+    S.lights = [{ p: [TX, 1.4, 5.3], c: '#ffb060', i: 1.15, r: 5.5, flick: true }, { p: [-2.6, 1.4, 4.0], c: '#ffc070', i: 0.55, r: 3.6 }, { p: [2.6, 1.4, 4.0], c: '#ffc070', i: 0.55, r: 3.6 }];
+    dialog(S, tl, { A: PL, B: SU, side: -1, hp: [PX, 1.35, 4.95], hs: [SX, 1.3, 4.95], cams: { ots: { back: 1.2, off: 0.7, fov: 0.5 }, cu: { dist: 1.9, nk: 0.22 } },
+      est: { d: 4.2, cam: (t, u) => { const k = ease(u); return { e: V.lerp([0, 5, 30], [0, 2.6, 17], k), c: [0, 1.5, 4.5], fov: 0.7 }; } },
+      out: { seq: [
+        { d: 3.2, cam: (t, u) => ({ e: [1.0 - u * 0.4, 1.4, 9.6], c: [-1.2, 1.3, 4.6], fov: 0.62 }) },
+        { d: 3.0, cam: (t, u) => { const k = ease(u); return { e: V.lerp([2, 2.2, 12], [4, 6.5, 30], k), c: [0, 1.6, 4.5], fov: 0.7 }; } },
+      ] } });
     S.capAt = 0.4; S.capEnd = 3.6;
-    // gece verandası: cırcır böcekleri, baykuş, çok uzakta bir çakal
-    S.sound = { amb: { crickets: 0.16, wind: 0.03 }, cues: [[3.6, 'owl', { vol: 0.3 }], [10.6, 'coyote_howl', { vol: 0.14, muffle: 2200 }]] };
+    // gece verandası: cırcır böcekleri, baykuş, çok uzakta bir çakal; Sully kalkınca tahta gıcırdar, kapı
+    S.sound = { rev: 'open', voRev: 0.45, amb: { crickets: 0.16, wind: 0.03 }, cues: [[3.6, 'owl', { vol: 0.3 }], [10.6, 'coyote_howl', { vol: 0.14, muffle: 2200 }]],
+      tick: (t, t0, play) => { const a = tl.a; if (t0 < a + 0.3 && t >= a + 0.3) play('step_wood', { vol: 0.3, rate: 0.8 }); for (const b of K.beats(t0, t, a + 1.2, a + 3.1, 1.6)) play('step_wood', { vol: 0.28 }); if (t0 < a + 3.2 && t >= a + 3.2) play('door_close', { vol: 0.3 }); } };
     S.particles = (t, add) => {
       stars(S, R, add);
       if (Math.random() < 0.08) add([R.range(-14, 14), R.range(0.5, 2.5), R.range(6, 16)], [R.range(-0.2, 0.2), R.range(-0.1, 0.2), 0], [0.9, 1, 0.5, 0.9], -1.4, 2.5);
@@ -233,31 +323,44 @@
     const S = base(R, o, 'day', hf, [-240, -200, 240, 220], (x, z) => Math.abs(x) < 50 && z < 60);
     const m = S.m;
     // haritadaki kasaba: atlılar ana caddenin kapısından girer (cadde -z yönüne döner)
-    const T = o.town && typeof G !== 'undefined' && G.world && G.world.towns.find(t => t.id === o.town);
-    const g0 = T && T.gates[0], g1 = T && T.gates[T.gates.length - 1];
-    const WT = g0 && g1 ? K.worldTown(m, new Mesh(GLOW), T.id, { anchor: [g0.x * TS + 8, g0.y * TS + 8], at: [0, 0, 30], rot: -Math.PI / 2 - Math.atan2(g1.y - g0.y, g1.x - g0.x) }) : null;
+    const T0 = o.town && typeof G !== 'undefined' && G.world && G.world.towns.find(t => t.id === o.town);
+    const g0 = T0 && T0.gates[0], g1 = T0 && T0.gates[T0.gates.length - 1];
+    const WT = g0 && g1 ? K.worldTown(m, new Mesh(GLOW), T0.id, { anchor: [g0.x * TS + 8, g0.y * TS + 8], at: [0, 0, 30], rot: -Math.PI / 2 - Math.atan2(g1.y - g0.y, g1.x - g0.x) }) : null;
     if (!WT) {
       K.town(m, R, 0, -70, 30, { street: 6, gable: o.env === 'forest' ? 0.7 : 0.25, church: o.env !== 'desert' });
       for (let z = -80; z < 30; z += 2) m.box(0, 0.02, z, 6, 0.05, 2.2, S.E.road);
     }
     for (let z = 30; z < 200; z += 2) m.box(0, 0.02, z, 6, 0.05, 2.2, S.E.road);
-    // sokakta birkaç kişi (gerçek kasabada cadde noktalarında)
-    for (let k = 0; k < 7; k++) { const L = randomLook(R.chance(0.5) ? 'm' : 'f', R);
-      if (WT && T.streetPts.length) { const sp = R.pick(T.streetPts), [x, z] = WT.P(sp.x, sp.y); figure(m, L, x + R.range(-1, 1), 0.1, z, R.range(0, TAU), 'stand'); }
-      else figure(m, L, R.pick([-4.6, 4.6]) + R.range(-0.4, 0.4), 0, R.range(-60, 20), R.range(0, TAU), 'stand'); }
     finish(S);
-    const hp = K.horseParts(S.L, o.horseCol || '#6a4a2e', look), hs = K.horseParts(S.L, '#3a2a20', o.sully);
-    const pz = (t) => 64 - t * 2.9;
-    S.dyn = (t, D) => { const z = pz(t); K.drawHorse(D, hp, -1.1, 0, z, Math.PI, t * 6.4, false); K.drawHorse(D, hs, 1.2, 0, z - 1.6, Math.PI, t * 6.4 + 1, false); S.focus = [0, 2, z]; };
-    S.shots = [
-      { d: 5, cam: (t, u) => { const z = pz(t); return { e: [0.4, 1.3, z - 12 + u * 2], c: [0, 2.2, z] }; } },
-      { d: 5, cam: (t, u) => { const z = pz(t); return { e: [4.6, 2.7, z - 2.5], c: [0.6, 2.4, z - 1] }; } },
-      { d: 5, cam: (t, u) => { const z = pz(t), k = ease(u); return { e: V.lerp([-2, 3, z + 7], [-3, 9, z + 16], k), c: V.lerp([0, 2.3, z - 6], [0, 3, -40], k) }; } },
-    ];
+    // sokakta kasabalılar: kimi yürür, kimi durup bakar (gerçek kasabada cadde noktalarında)
+    const folk = [];
+    for (let k = 0; k < 6; k++) {
+      const lk = randomLook(R.chance(0.5) ? 'm' : 'f', R);
+      let x, z; if (WT && T0.streetPts.length) { const sp = R.pick(T0.streetPts); [x, z] = WT.P(sp.x, sp.y); x += R.range(-1, 1); } else { x = R.pick([-4.6, 4.6]) + R.range(-0.4, 0.4); z = R.range(-50, 20); }
+      folk.push({ A: new K.Human(S.L, lk, { seed: 40 + k }), x, z, a: R.range(0, TAU), walk: k % 2 === 0, sp: R.range(1.0, 1.4), dir: R.chance(0.5) ? 1 : -1 });
+    }
+    const PH = new K.Horse(S.L, { col: o.horseCol || '#6a4a2e', saddle: true, bags: true }, { seed: 7 }), SH = new K.Horse(S.L, { col: '#3a2a20', mane: '#1a1410', saddle: true, blanket: '#6a2a20' }, { seed: 8 });
+    const PL = new K.Human(S.L, look, { seed: 21 }), SU = new K.Human(S.L, o.sully, { seed: 22 });
+    const tl = { T: K.talk([]), a: 7 }, pz = (t) => 47 - t * 1.75;
+    S.dyn = (t, D) => {
+      const T = tl.T, z = pz(t), d = t * 1.75, ph = K.gait(d, 'horse');
+      PH.draw(D, PH.root([-1.0, 0, z], Math.PI), D3.HPOSE.walk(ph, 0.35));
+      SH.draw(D, SH.root([1.05, 0, z + 0.3], Math.PI), D3.HPOSE.walk(ph + 2.2, 0.35));
+      PL.act(D, t, { R: PH.seat(), base: K.P.ride(t, 0.35, ph, 21), arms: 'reins', talk: T, key: 'P', other: SU, otherKey: 'S', away: [0, 3, z - 40], blob: false });
+      SU.act(D, t, { R: SH.seat(), base: K.P.ride(t, 0.35, ph + 2.2, 22), arms: 'reins', talk: T, key: 'S', other: PL, otherKey: 'P', away: [6, 2, z - 20], blob: false });
+      for (const f of folk) {
+        if (f.walk) { const w = (t - 6) * f.sp * f.dir; f.A.act(D, t, { R: f.A.root([f.x, 0.1, f.z + w], f.dir > 0 ? 0 : Math.PI), base: K.P.walk(K.gait(Math.abs(w), 'h'), 0.5, t, f.A.seed), look: [f.x, 1.6, f.z + w + f.dir * 5] }); }
+        else f.A.act(D, t, { R: f.A.root([f.x, 0.1, f.z], Math.atan2(-f.x, z - f.z)), look: PL.head || [0, 2.4, z] });
+      }
+      S.focus = [0, 2, z];
+    };
+    dialog(S, tl, { A: PL, B: SU, side: 1, hp: [-1, 2.4, 62], hs: [1, 2.4, 62], cams: { ots: { back: 1.2, off: 1.0, fov: 0.55 }, cu: { dist: 2.0 } },
+      est: { through: true, cam: (t, u) => { const z = pz(t); return { e: [0.4, 1.3, z - 12 + u * 2], c: [0, 2.1, z], fov: 0.72 }; } },
+      out: { d: 5.5, cam: (t, u) => { const z = pz(t), k = ease(u); return { e: V.lerp([-2, 3, z + 7], [-3, 9, z + 16], k), c: V.lerp([0, 2.3, z - 6], [0, 3, -40], k), fov: 0.8 }; } } });
     S.capAt = 0.4; S.capEnd = 3.6;
-    // sabah kasabası: kalabalık uğultusu, adımlayan iki atın nalları taşta ve toprakta
-    S.sound = { amb: { crowd: 0.09, wind: 0.04 }, cues: [[3.2, 'horse_neigh', { vol: 0.28 }], [8.6, 'door_open', { vol: 0.16 }], [11.4, 'saloon_door', { vol: 0.2 }]],
-      tick: (t, t0, play) => { for (const b of K.beats(t0, t, 0, 60, 2.4)) play('hoof_dirt', { vol: 0.34 }); for (const b of K.beats(t0, t, 0, 60, 2.4, 0.5)) play('hoof_dirt', { vol: 0.26 }); } };
+    // sabah kasabası: kalabalık uğultusu, adımlayan iki atın nalları
+    S.sound = { rev: 'street', voRev: 0.5, amb: { crowd: 0.09, wind: 0.04 }, cues: [[3.2, 'horse_neigh', { vol: 0.28 }], [8.6, 'door_open', { vol: 0.16 }], [11.4, 'saloon_door', { vol: 0.2 }]],
+      tick: (t, t0, play) => { for (const b of K.beats(t0, t, 0, 60, 2.4)) play('hoof_dirt', { vol: 0.32 }); for (const b of K.beats(t0, t, 0, 60, 2.4, 0.5)) play('hoof_dirt', { vol: 0.24 }); } };
     return S;
   });
 
@@ -273,7 +376,8 @@
     return { len, at, dir };
   }
 
-  /* ---------- Bölüm 8: gece, saloonun ışıkları ---------- */
+  /* ---------- Bölüm 8: gece, saloonun ışıkları ----------
+     İkisi yan yana saloona yürür; konuşurken birbirine döner. Verandada sızmış bir sarhoş, bağlı atlar kuyruk sallar. */
   Cinema.addScene('q_saloon', (R, look, o) => {
     o = def(o, R);
     const hf = (x, z) => (Math.sin(x * 0.03) * Math.cos(z * 0.02) * 4) * Math.min(1, Math.abs(x) / 12) * flatW(x, z, -40, 40, -80, 40);
@@ -313,58 +417,80 @@
       if (!path) for (const c of T.streetPts.map(q => ({ q, d: Math.hypot(q.x - ax, q.y - ay) / TS })).filter(c => c.d > 15 && c.d < 26).sort((a, b) => Math.abs(a.d - 19) - Math.abs(b.d - 19)).slice(0, 16)) if ((path = tryFrom(c.q.x, c.q.y, 2))) break;
     }
     if (!path) path = scenePath([[2.2, 44], [2.2, 25.3]]);
-    const NF = [-1, 0], end = path.at(path.len);
+    const NF = [-1, 0];
     // yanal yön: cepheden uzağa (cadde tarafı); kamera hep o yandan bakar
     const out = (f) => { const v = [-f[1], f[0]]; return v[0] * NF[0] + v[1] * NF[1] >= 0 ? v : [-v[0], -v[1]]; };
     // bağlı atlar kapının yolun gelmediği yanında (yürüyenler atların içinden geçmesin)
     const from = Math.sign(path.at(path.len - 4)[1] - DOOR[1]) || 1, HZ = DOOR[1] - from * 3, HX = WT ? 4.6 : 3.4;
-    // verandada sızmış bir sarhoş, bağlı atlar
-    figure(m, randomLook('m', R), DOOR[0], 0.22, DOOR[1] - from * 2.5, -Math.PI / 2, 'sit');
     finish(S, [g]);
-    const hp = K.horseParts(S.L, o.horseCol || '#6a4a2e', null), hs = K.horseParts(S.L, '#3a2a20', null);
-    const pm = new Mesh(warm(0.5)); figure(pm, look, 0, 0, 0, 0, 'stand'); const PB = K.build(pm);
-    const sm = new Mesh(warm(0.5)); figure(sm, o.sully, 0, 0, 0, 0, 'stand'); const SB = K.build(sm);
-    const v = clamp(path.len / 12, 1.4, 2.1), ws = (t) => Math.min(path.len, t * v), walking = (t) => t * v < path.len;
+    const AL = warm(0.5);
+    const H1 = new K.Horse(S.L, { col: o.horseCol || '#6a4a2e', saddle: true, bags: true }, { seed: 7 }), H2 = new K.Horse(S.L, { col: '#3a2a20', mane: '#1a1410', saddle: true, blanket: '#6a2a20' }, { seed: 8 });
+    const PL = new K.Human(AL, look, { seed: 21 }), SU = new K.Human(AL, o.sully, { seed: 22 }), DR = new K.Human(AL, randomLook('m', R), { seed: 30 });
+    const tl = { T: K.talk([]), a: 9 };
+    const v = clamp(path.len / 12, 1.1, 1.7), ws = (t) => Math.min(path.len, t * v), walking = (t) => t * v < path.len;
+    // yürüyenlerin yeri: yolun s noktasında oyuncu solda, Sully sağda ve çeyrek adım geride
+    const place = (s) => { const p = path.at(s), f = path.dir(s), sv = [-f[1], f[0]]; return { p, f, pp: [p[0] - sv[0] * 0.75, 0, p[1] - sv[1] * 0.75], sp: [p[0] + sv[0] * 0.75 - f[0] * 0.25, 0, p[1] + sv[1] * 0.75 - f[1] * 0.25] }; };
     S.dyn = (t, D) => {
-      K.drawHorse(D, hp, HX, 0, HZ, Math.PI / 2, 0.4, false); K.drawHorse(D, hs, HX, 0, HZ - from * 2.5, Math.PI / 2, 1.8, false);
-      const s = ws(t), p = path.at(s), f = path.dir(s), sv = [-f[1], f[0]], a = Math.atan2(f[0], f[1]), sw = walking(t) ? Math.sin(t * 6) * 0.05 : 0;
-      D.push([PB, M4.chain(M4.tr(p[0] - sv[0] * 0.9, sw, p[1] - sv[1] * 0.9), M4.ry(a))]);
-      D.push([SB, M4.chain(M4.tr(p[0] + sv[0] * 0.9 - f[0] * 0.3, -sw, p[1] + sv[1] * 0.9 - f[1] * 0.3), M4.ry(a))]);
+      const TT = tl.T;
+      H1.draw(D, H1.root([HX, 0, HZ], Math.PI / 2), D3.HPOSE.stand(t, 0.4, 0)); H2.draw(D, H2.root([HX, 0, HZ - from * 2.5], Math.PI / 2), D3.HPOSE.stand(t, 1.8, 0));
+      // verandada sızmış sarhoş: başı göğsünde, ağır ağır soluk alır
+      DR.act(D, t, { R: DR.root([DOOR[0], K.sitY(0.22 + 0.42), DOOR[1] - from * 2.5], -Math.PI / 2), base: K.P.sit(t * 0.6, 30, 0.45), arms: 'lap', eyesShut: true, lookK: 0, pose: (p) => { p[3] = [0.15, 0, -0.55]; }, blob: false });
+      const s = ws(t), { p, f, pp, sp } = place(s), a = Math.atan2(f[0], f[1]), wk = walking(t) ? 0.5 : 0;
+      PL.act(D, t, { R: PL.root(pp, a), base: wk ? K.P.walk(K.gait(s, 'h'), wk, t, 21) : null, talk: TT, key: 'P', other: SU, otherKey: 'S', away: [DOOR[0] + 2.4, 2.2, DOOR[1]], lookK: 0.8 });
+      SU.act(D, t, { R: SU.root(sp, a), base: wk ? K.P.walk(K.gait(s + 0.35, 'h'), wk, t, 22) : null, talk: TT, key: 'S', other: PL, otherKey: 'P', away: [DOOR[0] + 2.4, 2.2, DOOR[1]], lookK: 0.8 });
       S.focus = [p[0], 1.6, p[1]];
     };
     // saloonun içi (kapıdan bakınca ışıklı salon)
     const IN = [DOOR[0] + 2.4, 2.4, DOOR[1]];
     /* kamera yerleşimi: sokağın genişliği kasabadan kasabaya değişir; her çekim için adaylar arasından, çekim boyunca
-       o kasabanın binalarına çarpmayan (en çok örnekte açık kalan) seçilir */
-    const kD = o.dur && o.dur > 15.2 ? o.dur / 15.2 : 1;
-    const pickCam = (cands, mk, a, b) => { let best = cands[0], bn = -1; for (const cd of cands) { let n = 0; for (let k = 0; k <= 16; k++) { const q = mk(cd)(a + (b - a) * k / 16, k / 16); if (K.camClear(q.e, q.c)) n++; } if (n > bn) { bn = n; best = cd; } if (n === 17) break; } return mk(best); };
+       o kasabanın binalarına çarpmayan ve (see) yürüyen ikisinin de başını bir köşenin arkasında bırakmayan (en çok
+       örnekte açık kalan) seçilir */
+    const heads = (t) => { const w = place(ws(t)); return [[w.pp[0], 1.5, w.pp[2]], [w.sp[0], 1.5, w.sp[2]]]; };
+    const pickCam = (cands, mk, a, b, see) => {
+      let best = cands[0], bn = -1; const top = see ? 34 : 17;
+      for (const cd of cands) {
+        let n = 0;
+        for (let k = 0; k <= 16; k++) { const tt = a + (b - a) * k / 16, q = mk(cd)(tt, k / 16); if (K.camClear(q.e, q.c)) n++; if (see && heads(tt).every(h => K.camSees(q.e, h))) n++; }
+        if (n > bn) { bn = n; best = cd; } if (n === top) break;
+      }
+      return mk(best);
+    };
     // sokaktan saloona: yolun başından alçalan vinç
     const crane = (cd) => (t, u) => { const k = ease(u), p0 = path.at(0), p1 = path.at(Math.min(path.len, 4)), f0 = path.dir(0), o0 = out(f0);
       return { e: V.lerp([p0[0] + o0[0] * cd.l - f0[0] * 2, cd.y, p0[1] + o0[1] * cd.l - f0[1] * 2], [p1[0] + o0[0] * cd.l * 0.75, 3.5, p1[1] + o0[1] * cd.l * 0.75], k), c: [DOOR[0] + 3.4, 3, DOOR[1]] }; };
     // önden: yürüyen iki kişi (cadde tarafından ya da öbür yandan); dar sokakta kamera yolun üstünde, önlerinde geri geri gider
     const front = (cd) => (t, u) => { const s = ws(t), p = path.at(s), f = path.dir(s), ov = out(f);
-      if (cd.lead) { const q = path.at(s + cd.d); return { e: [q[0] + ov[0] * cd.l, cd.y, q[1] + ov[1] * cd.l], c: [p[0], 1.6, p[1]] }; }
-      return { e: [p[0] + f[0] * cd.d + ov[0] * cd.l, cd.y, p[1] + f[1] * cd.d + ov[1] * cd.l], c: [p[0], 1.6, p[1]] }; };
+      if (cd.lead) { const q = path.at(s + cd.d); return { e: [q[0] + ov[0] * cd.l, cd.y, q[1] + ov[1] * cd.l], c: [p[0], 1.55, p[1]], fov: 0.7 }; }
+      return { e: [p[0] + f[0] * cd.d + ov[0] * cd.l, cd.y, p[1] + f[1] * cd.d + ov[1] * cd.l], c: [p[0], 1.55, p[1]], fov: 0.7 }; };
     // arkadan: saloonun kapısına yürürler (dar sokakta kamera yolun üstünde, arkalarından gelir)
     const back = (cd) => (t, u) => { const s = ws(t), p = path.at(s), f = path.dir(s), ov = out(f);
-      if (cd.trail) { const q = path.at(s - cd.d + u); return { e: [q[0] + ov[0] * cd.l, cd.y, q[1] + ov[1] * cd.l], c: IN }; }
-      return { e: [p[0] - f[0] * (cd.d - u) + ov[0] * cd.l, cd.y, p[1] - f[1] * (cd.d - u) + ov[1] * cd.l], c: IN }; };
-    S.shots = [
-      { d: 5.2, cam: pickCam([{ l: 4, y: 7 }, { l: 2, y: 7 }, { l: 0, y: 8 }, { l: -2, y: 8 }, { l: 1, y: 11 }, { l: 0, y: 14 }, { l: 3, y: 14 }], crane, 0, 5.2 * kD) },
-      { d: 5, cam: pickCam([{ d: 5, l: 3.6, y: 1.8 }, { d: 5, l: -3.6, y: 1.8 }, { d: 4, l: 2.2, y: 1.8 }, { d: 4, l: -2.2, y: 1.8 }, { lead: 1, d: 4.5, l: 0.7, y: 1.8 }, { lead: 1, d: 4, l: -0.7, y: 1.8 }, { lead: 1, d: 4, l: 0, y: 2.4 }], front, 5.2 * kD, 10.2 * kD) },
-      { d: 5, cam: pickCam([{ d: 5, l: 2.2, y: 2.1 }, { d: 5, l: -2.2, y: 2.1 }, { d: 4, l: 1.2, y: 2.1 }, { d: 4, l: -1.2, y: 2.1 }, { trail: 1, d: 5, l: 0.7, y: 2.1 }, { trail: 1, d: 4.5, l: -0.7, y: 2.1 }, { trail: 1, d: 4, l: 0, y: 2.6 }], back, 10.2 * kD, 15.2 * kD) },
-    ];
+      // bakış: yürüyenlerle kapının arası (ikisi kadrajda kalsın)
+      const c = V.lerp([p[0], 1.5, p[1]], IN, 0.4);
+      if (cd.trail) { const q = path.at(s - cd.d + u); return { e: [q[0] + ov[0] * cd.l, cd.y, q[1] + ov[1] * cd.l], c, fov: 0.75 }; }
+      return { e: [p[0] - f[0] * (cd.d - u) + ov[0] * cd.l, cd.y, p[1] - f[1] * (cd.d - u) + ov[1] * cd.l], c, fov: 0.75 }; };
+    S.plan = (lines, dur) => {
+      tl.T = K.talk(lines || []);
+      const last = tl.T.L[tl.T.L.length - 1];
+      tl.a = last ? last.t + Math.min(last.d, last.vd + 0.3) : 9;
+      const total = Math.max(dur || 0, 15.2, tl.a + 3.2), kD = total / 15.2;
+      return [
+        { d: 5.2 * kD, cam: pickCam([{ l: 4, y: 7 }, { l: 2, y: 7 }, { l: 0, y: 8 }, { l: -2, y: 8 }, { l: 1, y: 11 }, { l: 0, y: 14 }, { l: 3, y: 14 }], crane, 0, 5.2 * kD) },
+        { d: 5 * kD, cam: pickCam([{ d: 4, l: 2.6, y: 1.75 }, { d: 4, l: -2.6, y: 1.75 }, { d: 3.4, l: 1.8, y: 1.75 }, { d: 3.4, l: -1.8, y: 1.75 }, { lead: 1, d: 3.8, l: 0.7, y: 1.75 }, { lead: 1, d: 3.4, l: -0.7, y: 1.75 }, { lead: 1, d: 3.4, l: 0, y: 2.3 }], front, 5.2 * kD, 10.2 * kD, true) },
+        { d: 5 * kD, cam: pickCam([{ d: 5, l: 2.2, y: 2.1 }, { d: 5, l: -2.2, y: 2.1 }, { d: 4, l: 1.2, y: 2.1 }, { d: 4, l: -1.2, y: 2.1 }, { trail: 1, d: 5, l: 0.7, y: 2.1 }, { trail: 1, d: 4.5, l: -0.7, y: 2.1 }, { trail: 1, d: 4, l: 0, y: 2.6 }], back, 10.2 * kD, 15.2 * kD, true) },
+      ];
+    };
     // saloonun kapısından ve pencerelerinden sokağa vuran sıcak ışık (yürüyenler yaklaştıkça aydınlanır)
     S.lights = [{ p: [5.4, 1.9, DOOR[1]], c: '#ffb050', i: 1.1, r: 7, flick: true }, { p: [5.4, 1.6, DOOR[1] - 3.8], c: '#ffc070', i: 0.6, r: 4.5 }, { p: [5.4, 1.6, DOOR[1] + 3.8], c: '#ffc070', i: 0.6, r: 4.5 }];
     S.capAt = 0.4; S.capEnd = 3.6;
     // gece kasabası: içeriden boğuk piyano ve kalabalık, cırcır böcekleri, yürüyenlerin adımları; sonunda kanatlı kapı
-    S.sound = { amb: { crickets: 0.07, crowd: 0.05, piano: 0.55, pianoMuf: 0.45 }, cues: [[4.0, 'horse_neigh', { vol: 0.2 }], [path.len / v + 0.4, 'saloon_door', { vol: 0.35 }]],
-      tick: (t, t0, play) => { for (const b of K.beats(t0, t, 0, path.len / v, v * 1.15)) play('step_dirt', { vol: 0.3 }); } };
+    S.sound = { rev: 'street', voRev: 0.55, amb: { crickets: 0.07, crowd: 0.05, piano: 0.55, pianoMuf: 0.45 }, cues: [[4.0, 'horse_neigh', { vol: 0.2 }], [path.len / v + 0.4, 'saloon_door', { vol: 0.35 }]],
+      tick: (t, t0, play) => { for (const b of K.beats(t0, t, 0, path.len / v, v * 1.38)) play('step_dirt', { vol: 0.28 }); } };
     S.particles = (t, add) => { stars(S, R, add); if (Math.random() < 0.3) add([13 + R.range(-0.3, 0.3), 9, 18], [R.range(-0.2, 0.2), 1, 0], [0.3, 0.3, 0.34, 0.5], 1, 2.5); };
     return S;
   });
 
-  /* ---------- Bölüm 9: kamp ateşi başında ---------- */
+  /* ---------- Bölüm 9: kamp ateşi başında ----------
+     Kütüklerde karşılıklı otururlar; Sully elinde teneke kupa, ateşe bakarak konuşur. Atlar arkada otlar. */
   Cinema.addScene('q_fire', (R, look, o) => {
     o = def(o, R);
     const hf = (x, z) => (Math.sin(x * 0.04) * Math.cos(z * 0.03) * 5 + Math.sin(x * 0.09 + z * 0.06) * 1.4) * flatW(x, z, -10, 10, -10, 10, 18);
@@ -374,27 +500,38 @@
     campfire(m, g, 0, 0, 0);
     m.at(-2.2, 0, 0.4, 0.2, () => m.box(0, 0, 0, 0.6, 0.5, 2.4, '#5a3a22'));
     m.at(2.3, 0, -0.3, -0.3, () => m.box(0, 0, 0, 0.6, 0.5, 2.4, '#5a3a22'));
-    const f = new Mesh({ dir: V.norm([0, 0.5, 0.2]), amb: 0.45, dif: 0.2, ambC: C('#ffb070'), sunC: C('#ffc080') });
-    figure(f, o.sully, -2.2, 0.0, 0.4, Math.PI / 2 + 0.2, 'sit');
-    figure(f, look, 2.3, 0.0, -0.3, -Math.PI / 2 - 0.3, 'sit');
     m.at(1.4, 0, 2.6, 0.3, () => { m.box(0, 0, 0, 2, 0.25, 0.9, '#6a2a20'); m.box(0.8, 0.2, 0, 0.4, 0.2, 0.8, '#d8c8a8'); });   // uyku tulumu
-    finish(S, [g, f]);
-    const hp = K.horseParts(S.L, o.horseCol || '#6a4a2e', null), hs = K.horseParts(S.L, '#3a2a20', null);
-    S.dyn = (t, D) => { K.drawHorse(D, hp, -6, hf(-6, -5), -5, 0.6, 0.3, false); K.drawHorse(D, hs, -7.5, hf(-7.5, -3), -3, 0.9, 1.2, false); S.focus = [0, 1, 0]; };
-    S.shots = [
-      { d: 5, cam: (t, u) => { const a = 0.6 + u * 0.5; return { e: [Math.cos(a) * 9, 3.2, Math.sin(a) * 9], c: [0, 0.8, 0] }; } },
-      { d: 5, cam: (t, u) => ({ e: [1.8, 1.4, 3.2 - u * 0.3], c: [-2.2, 1.2, 0.3] }) },
-      { d: 5, cam: (t, u) => ({ e: [-1.6, 1.4, 3.0 - u * 0.3], c: [2.3, 1.2, -0.3] }) },
-    ];
+    finish(S, [g]);
+    // ateşin karşısındakiler: ay ışığı gibi soğuk ortam, sıcak ışık ateşten (nokta ışık)
+    const AL = { dir: V.norm([0.2, 1, 0.1]), amb: 0.5, dif: 0.12, ambC: C('#6a78a8'), sunC: C('#a8b8e0') };
+    const PL = new K.Human(AL, look, { seed: 21 }), SU = new K.Human(AL, o.sully, { seed: 22 }), CUP = cupProp(AL);
+    const H1 = new K.Horse(S.L, { col: o.horseCol || '#6a4a2e', saddle: true }, { seed: 7 }), H2 = new K.Horse(S.L, { col: '#3a2a20', mane: '#1a1410', saddle: true, blanket: '#6a2a20' }, { seed: 8 });
+    const tl = { T: K.talk([]), a: 9 }, FIRE = [0, 0.45, 0], SEAT = K.sitY(0.5);
+    S.dyn = (t, D) => {
+      const T = tl.T;
+      H1.draw(D, H1.root([-6, hf(-6, -5), -5], 0.6), D3.HPOSE.graze(t, 0.3)); H2.draw(D, H2.root([-7.5, hf(-7.5, -3), -3], 0.9), D3.HPOSE.stand(t, 1.2, 0));
+      SU.act(D, t, { R: SU.root([-2.2, SEAT, 0.4], Math.PI / 2 + 0.2), base: K.P.sit(t, 22, 0.22), arms: 'cup', talk: T, key: 'S', other: PL, otherKey: 'P', away: FIRE, blob: false });
+      SU.hold(D, CUP, 7);
+      PL.act(D, t, { R: PL.root([2.3, SEAT, -0.3], -Math.PI / 2 - 0.3), base: K.P.sit(t, 21, 0.28), arms: 'fire', talk: T, key: 'P', other: SU, otherKey: 'S', away: FIRE, blob: false });
+      S.focus = [0, 1, 0];
+    };
+    dialog(S, tl, { A: PL, B: SU, side: 1, hp: [2.3, 1.2, -0.3], hs: [-2.2, 1.2, 0.4], cams: { ots: { back: 1.5, off: 0.8, fov: 0.48, up: 0.1 }, cu: { dist: 1.9 } },
+      est: { d: 4.0, cam: (t, u) => { const a = 0.6 + u * 0.45; return { e: [Math.cos(a) * 8.5, 2.6, Math.sin(a) * 8.5], c: [0, 0.8, 0], fov: 0.72 }; } },
+      out: { seq: [
+        { d: 2.6, cam: (t, u) => ({ e: [0.5, 0.55, 3.2 - u * 0.4], c: [0, 0.5, 0], fov: 0.6 }) },
+        { d: 3.2, cam: (t, u) => { const k = ease(u); return { e: V.lerp([4, 2.2, 7], [8, 9, 14], k), c: V.lerp([0, 0.8, 0], [0, 3, -6], k), fov: 0.75 }; } },
+      ] } });
     S.capAt = 0.4; S.capEnd = 3.6;
     // kamp ateşi: çıtırtı, cırcır böcekleri, uzakta kurt ve baykuş
-    S.sound = { amb: { fire: 0.19, crickets: 0.1, wind: 0.03 }, cues: [[5.8, 'wolf_howl', { vol: 0.16 }], [11.2, 'owl', { vol: 0.24 }]] };
-    S.lights = [{ p: [0, 0.8, 0], c: '#ff8a3a', i: 1.1, r: 7, flick: true }];
+    S.sound = { rev: 'open', voRev: 0.3, amb: { fire: 0.19, crickets: 0.1, wind: 0.03 }, cues: [[5.8, 'wolf_howl', { vol: 0.16 }], [11.2, 'owl', { vol: 0.24 }]] };
+    S.lights = [{ p: [0, 0.8, 0], c: '#ff8a3a', i: 1.25, r: 7.5, flick: true }];
     S.particles = (t, add) => { stars(S, R, add); fireParts(R, add, 0, 0, 0, 1.6); };
     return S;
   });
 
-  /* ---------- Bölüm 10: şafak, sırttan haydut kampı ---------- */
+  /* ---------- Bölüm 10: şafak, sırttan haydut kampı ----------
+     İkisi sırtta yüzüstü yatıp kampı gözetler; Sully'nin fısıltısı dürbünden görülen kampın üstünden duyulur
+     (nöbetçi uyukluyor, Kızıl Jack ateşin başında ayakta). */
   Cinema.addScene('q_dawn', (R, look, o) => {
     o = def(o, R);
     const hf = (x, z) => { const ridge = Math.max(0, 1 - Math.abs(z - 40) / 14) * 7; return (Math.sin(x * 0.03) * Math.cos(z * 0.025) * 4 + Math.sin(x * 0.08) * 1.2) * flatW(x, z, -14, 14, -14, 14, 20) + ridge; };
@@ -404,29 +541,58 @@
     for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + 0.4; tent(m, Math.cos(a) * 7, 0, Math.sin(a) * 7, -a + Math.PI / 2, R.pick(['#c8b890', '#a89870', '#8a7a5a'])); }
     m.box(3, 0, -6, 1.2, 1, 1.2, '#7a5a3a'); m.cyl(-6, 0, 3, 0.55, 1.2, 8, '#6a4a2a', 'y', '#4a3020');
     const bl = o.bandits || [randomLook('m', R), randomLook('m', R), randomLook('m', R)];
-    m.at(-2.4, 0, 1.2, 0, () => m.box(0, 0, 0, 1.8, 0.3, 0.7, '#5a4a3a')); figure(m, bl[0], -2.4, -0.1, 1.2, 0.3, 'sit');        // nöbetçi, uyukluyor
-    m.at(2.6, 0, 2.4, 0.4, () => { m.box(0, 0, 0, 0.9, 0.3, 2, '#5a2a20'); });                                                   // uyuyan biri
-    figure(m, o.jack, 1.6, 0, -2.4, Math.PI * 0.9, 'stand');                                                                     // Kızıl Jack
-    // sırttaki iki gözcü (oyuncu ve Sully), yüzüstü uzanmış
+    m.at(-2.4, 0, 1.2, 0, () => m.box(0, 0, 0, 1.8, 0.3, 0.7, '#5a4a3a'));                       // nöbetçinin oturağı
+    m.at(2.6, 0, 2.4, 0.4, () => { m.box(0, 0, 0, 0.9, 0.3, 2, '#5a2a20'); });                   // uyuyanın yatağı
+    m.at(-4.6, 0, -2.2, -0.5, () => { m.box(0, 0, 0, 0.9, 0.3, 2, '#3a4a5a'); });
     finish(S, [g]);
-    const lie = (look2) => { const lm = new Mesh(S.L); lm.at(0, 0, 0, 0, () => { lm.T = M4.mul(lm.T, M4.rx(Math.PI / 2 - 0.25)); K.rider(lm, look2, 0, 0, 0, false); lm.box(-0.12, -0.85, 0, 0.17, 0.85, 0.2, look2.pants); lm.box(0.12, -0.85, 0, 0.17, 0.85, 0.2, look2.pants); }); return K.build(lm); };
-    const PL = lie(look), SL = lie(o.sully);
-    const ry = hf(0, 40) + 0.3;
-    S.dyn = (t, D) => { D.push([PL, M4.chain(M4.tr(-0.8, ry, 41.5), M4.ry(Math.PI))]); D.push([SL, M4.chain(M4.tr(0.9, ry, 41.8), M4.ry(Math.PI))]); S.focus = [0, 1, 0]; };
-    S.shots = [
-      { d: 5, cam: (t, u) => { const k = ease(u); return { e: V.lerp([0, ry + 1.4, 46], [0, ry + 1.8, 44], k), c: V.lerp([0, ry + 0.5, 30], [0, 0.8, 0], k) }; } },
-      { d: 5, cam: (t, u) => ({ e: [-9 + u * 1.5, 1.2, 8], c: [0.6, 1.2, -1] }) },
-      { d: 5, cam: (t, u) => ({ e: [0.3 - u * 0.3, 1.7, -6.4 + u * 0.6], c: [1.6, 1.65, -2.4] }) },
-    ];
+    const AL = S.L;
+    const GU = new K.Human(AL, bl[0], { seed: 31 }), SL = new K.Human(AL, bl[1], { seed: 32 }), S2 = new K.Human(AL, bl[2], { seed: 33 }), JK = new K.Human(AL, o.jack, { seed: 34 });
+    const PL = new K.Human(AL, look, { seed: 21 }), SU = new K.Human(AL, o.sully, { seed: 22 });
+    const HS = [0, 1, 2].map(k => new K.Horse(AL, { col: ['#5a4030', '#2a2420', '#8a6a48'][k], saddle: true }, { seed: 50 + k }));
+    const tl = { T: K.talk([]), a: 9 }, ry = hf(0, 40) + 0.02, JP = [1.6, 0, -2.4], GP = [-2.4, 0, 1.2];
+    S.dyn = (t, D) => {
+      const T = tl.T;
+      // nöbetçi: oturduğu yerde uyuklar (başı düşer, birden kalkar)
+      const dz = (t * 0.23) % 1, nod = dz < 0.8 ? -0.55 * ease(dz / 0.8) : -0.55 * (1 - ease((dz - 0.8) / 0.2));
+      GU.act(D, t, { R: GU.root([GP[0], K.sitY(0.3), GP[2]], 0.3), base: K.P.sit(t, 31, 0.3), arms: 'lap', lookK: 0, eyesShut: nod < -0.3, pose: (p) => { p[3] = [0, 0, nod]; } });
+      // uyuyanlar: yataklarında sırtüstü, ağır soluk
+      SL.act(D, t, { R: K.lie(SL, [2.6, 0.3, 2.4], 0.4 + Math.PI / 2), base: K.P.lie(t, 32), lookK: 0, eyesShut: true, blob: false });
+      S2.act(D, t, { R: K.lie(S2, [-4.6, 0.3, -2.2], -0.5 + Math.PI / 2), base: K.P.lie(t, 33), lookK: 0, eyesShut: true, blob: false });
+      // Kızıl Jack: ateşin başında ayakta, ellerini ısıtır, arada kampa bakar
+      JK.act(D, t, { R: JK.root(JP, Math.PI * 0.9), arms: 'fire', armsK: 0.8, look: (tt) => Math.sin(tt * 0.4) > 0.3 ? [8, 1.4, 6] : [0, 0.4, 0] });
+      HS.forEach((H, k) => H.draw(D, H.root([-9 + k * 1.6, 0, -8], -0.3 + k * 0.1), k === 1 ? D3.HPOSE.graze(t, k) : D3.HPOSE.stand(t, k * 1.7, 0)));
+      // sırttaki iki gözcü
+      // gözcüler kampı izler; fısıldarken başlarını birbirine yarı döndürür, el yalnızca Jack'i göstermek için kalkar
+      PL.act(D, t, { R: K.prone(PL, [-0.85, ry, 41.2], Math.PI), base: K.P.prone(t, 21), talk: T, key: 'P', other: SU, otherKey: 'S', away: [0, 1, 0], lookK: 0.45, gestOnly: [], blob: false });
+      SU.act(D, t, { R: K.prone(SU, [0.85, ry, 41.4], Math.PI - 0.05), base: K.P.prone(t, 22), talk: T, key: 'S', other: PL, otherKey: 'P', away: [0, 1, 0], lookK: 0.45, pointAt: JK.head || [1.6, 1.6, -2.4], gestOnly: ['point'], gest: 0.7, blob: false });
+      S.focus = [0, 1, 0];
+    };
+    // dürbünden: kampın bir köşesi, el titremesiyle
+    const bino = (q) => (t, u) => { const sh = [Math.sin(t * 2.1) * 0.012, Math.sin(t * 2.7 + 1) * 0.01, 0]; return { e: [0.1, ry + 0.5, 40.4], c: [q[0] + sh[0], q[1] + sh[1], q[2]], fov: 0.14, bino: 1 }; };
+    let over = 0;
+    // sırtta yatanlar: kamera önlerinde, kampın yamacında alçakta; yüzlerine aşağıdan, arkada şafak göğü
+    const front = (A, def, sd) => (t, u) => { const a = A.head || def; return { e: [a[0] + sd * 0.85, ry + 0.18, a[2] - 2.3 + u * 0.12], c: [a[0] - sd * 0.1, a[1] - 0.04, a[2]], fov: 0.46 }; };
+    dialog(S, tl, { A: PL, B: SU, side: 1, hp: [-0.85, ry + 0.4, 40.3], hs: [0.85, ry + 0.4, 40.5],
+      cam: (kind, who) => kind === 'two' ? (t, u) => ({ e: [0, ry + 0.25, 38.3], c: [0, ry + 0.42, 41], fov: 0.6 }) : who === 'P' ? front(PL, [-0.85, ry + 0.4, 40.3], -1) : front(SU, [0.85, ry + 0.4, 40.5], 1),
+      est: { d: 4.4, cam: (t, u) => { const k = ease(u); return { e: V.lerp([0.2, ry + 1.5, 45.5], [0.1, ry + 1.2, 43.8], k), c: V.lerp([0, ry + 0.3, 30], [0, 0.6, 0], k), fov: 0.7 }; } },
+      onPlan: () => { over = 0; },
+      // ilk iki satır (Sully'nin fısıltısı) dürbünden görülen kampın üstünden: önce nöbetçi, sonra Jack
+      over: (l) => l.who === 'S' && over < 2 && l.i < 3 ? bino(over++ === 0 ? [GP[0], 1.0, GP[2]] : [JP[0], 1.5, JP[2]]) : null,
+      out: { seq: [
+        { d: 3.4, cam: (t, u) => ({ e: [-9 + u * 1.5, 1.2, 8], c: [0.6, 1.2, -1], fov: 0.62 }) },
+        { d: 3.0, cam: (t, u) => ({ e: [7.5, ry + 0.6, 45 - u * 0.5], c: [0, ry + 0.2, 41], fov: 0.55 }) },
+      ] } });
     S.capAt = 0.4; S.capEnd = 3.6;
     // şafak: sönmeye yüz tutmuş ateş, rüzgâr, uyanan kuşlar
-    S.sound = { amb: { fire: 0.07, wind: 0.06 }, cues: [[1.5, 'bird', { vol: 0.26 }], [4.2, 'bird', { vol: 0.22 }], [8.4, 'horse_neigh', { vol: 0.2 }], [11.5, 'bird', { vol: 0.25 }]] };
+    S.sound = { rev: 'open', voRev: 0.2, amb: { fire: 0.07, wind: 0.06 }, cues: [[1.5, 'bird', { vol: 0.26 }], [4.2, 'bird', { vol: 0.22 }], [8.4, 'horse_neigh', { vol: 0.2 }], [11.5, 'bird', { vol: 0.25 }]] };
     S.lights = [{ p: [0, 0.8, 0], c: '#ff8a3a', i: 0.8, r: 6, flick: true }];
     S.particles = (t, add) => { fireParts(R, add, 0, 0, 0, 0.5); if (Math.random() < 0.12) add([R.range(-60, 60), R.range(0.5, 3), R.range(-60, 30)], [0.4, 0, 0], [0.95, 0.9, 0.85, 0.35], 6, 6); };
     return S;
   });
 
-  /* ---------- Final: gün batımında çiftlik, senet yerinde ---------- */
+  /* ---------- Final: gün batımında çiftlik ----------
+     Verandada ayakta; birinci kısmın sonunda Sully'nin elinde tapu (o.props.deed): kâğıda bakar, Martha'yı anarken
+     ufka, kapıyı gösterir, sonunda cebine vurup güler. Vinç gün batımına yükselir. */
   Cinema.addScene('q_finale', (R, look, o) => {
     o = def(o, R);
     const hf = (x, z) => (Math.sin(x * 0.025) * Math.cos(z * 0.03) * 4 + Math.sin(x * 0.06 + z * 0.05)) * flatW(x, z, -30, 30, -20, 25, 25);
@@ -434,23 +600,30 @@
     const m = S.m, g = new Mesh(GLOW);
     S.sky.sun = [0.1, 0.06, -1]; S.L.dir = V.norm([0.35, 0.35, 1]); S.L.ambC = C('#a888a8');
     ranch(m, g, R, 0, 0, 0, 0, false);
-    figure(m, o.sully, -1.0, 0.25, 5.4, 0.15, 'stand');
-    figure(m, look, 1.0, 0.25, 5.3, -0.15, 'stand');
-    m.box(-0.62, 1.25, 5.75, 0.36, 0.46, 0.03, '#efe4c8');                                 // tapu kâğıdı
     finish(S, [g]);
-    const hens = K.build(chickenMesh(S.L)), hp = K.horseParts(S.L, o.horseCol || '#6a4a2e', null);
-    S.dyn = (t, D) => { for (let k = 0; k < 4; k++) D.push([hens, M4.chain(M4.tr(7 + k * 0.9, 0, 9 + Math.sin(k * 2) * 0.8), M4.ry(k + t * 0.4))]); K.drawHorse(D, hp, -7, 0, 14, 0.3, t * 0.5, false); S.focus = [0, 1.6, 5]; };
-    S.shots = [
-      { d: 5, cam: (t, u) => ({ e: [0.2, 1.7, 11 - u * 1.5], c: [0, 1.6, 5.4] }) },
-      { d: 5, cam: (t, u) => ({ e: [-3.4, 1.8, 9.4], c: [-0.8, 1.6, 5.4] }) },
-      { d: 6, cam: (t, u) => { const k = ease(u); return { e: V.lerp([2, 3, 16], [-8, 16, 34], k), c: V.lerp([0, 1.8, 5], [0, 3, -40], ease(cl01(u * 1.2))) }; } },
-    ];
+    const PL = new K.Human(S.L, look, { seed: 21 }), SU = new K.Human(S.L, o.sully, { seed: 22 });
+    const deed = !!(o.props && o.props.deed), DEED = deed ? deedProp(S.L) : null;
+    const hen = new K.Beast(S.L, 'chicken'), HO = new K.Horse(S.L, { col: o.horseCol || '#6a4a2e', saddle: true, bags: true }, { seed: 7 });
+    const tl = { T: K.talk([]), a: 9 }, DOOR = [0, 1.3, 3.3], SUN = [12, 4, 80];
+    S.dyn = (t, D) => {
+      const T = tl.T;
+      for (let k = 0; k < 4; k++) { const st = { phase: t * 2 + k, mv: (k + Math.floor(t * 0.4)) % 3 ? 0 : 0.25, id: k, state: k % 2 ? 'eat' : 'idle' }; hen.draw(D, hen.root([7 + k * 0.9 + Math.sin(t * 0.3 + k) * 0.6, 0, 9 + Math.sin(k * 2) * 0.8], k + t * 0.15), D3.animalPose(st, t), { bs: 0.6 }); }
+      HO.draw(D, HO.root([-7, 0, 14], 0.3), D3.HPOSE.graze(t, 0.7));
+      SU.act(D, t, { R: SU.root([-0.95, 0.25, 5.4], 0.55), arms: deed ? 'paper' : null, talk: T, key: 'S', other: PL, otherKey: 'P', away: SUN, pointAt: DOOR, blob: false });
+      if (DEED) SU.hold(D, DEED, 2);
+      PL.act(D, t, { R: PL.root([0.95, 0.25, 5.3], -0.6), talk: T, key: 'P', other: SU, otherKey: 'S', away: SUN, blob: false });
+      S.focus = [0, 1.6, 5];
+    };
+    dialog(S, tl, { A: PL, B: SU, side: 1, hp: [0.95, 1.85, 5.3], hs: [-0.95, 1.85, 5.4], cams: { ots: { fov: 0.5 }, cu: { dist: 1.9 } },
+      est: { d: 4.2, cam: (t, u) => ({ e: [0.2, 1.75, 11.5 - u * 1.6], c: [0, 1.55, 5.4], fov: 0.62 }) },
+      out: { d: 6.5, cam: (t, u) => { const k = ease(u); return { e: V.lerp([2, 3, 16], [-8, 16, 34], k), c: V.lerp([0, 1.8, 5], [0, 3, -40], ease(cl01(u * 1.2))), fov: 0.75 }; } } });
     S.capAt = 0.4; S.capEnd = 3.6;
     // son: akşam rüzgârı, kuşlar, atın kişnemesi
-    S.sound = { amb: { wind: 0.07, crickets: 0.04 }, cues: [[2.0, 'bird', { vol: 0.25 }], [6.4, 'horse_neigh', { vol: 0.24 }], [12.0, 'hawk', { vol: 0.24 }]] };
+    S.sound = { rev: 'open', voRev: 0.35, amb: { wind: 0.07, crickets: 0.04 }, cues: [[2.0, 'bird', { vol: 0.25 }], [6.4, 'horse_neigh', { vol: 0.24 }], [12.0, 'hawk', { vol: 0.24 }]] };
     S.particles = (t, add) => { if (Math.random() < 0.3) add([R.range(-2, 2) + 3.4, 6.6, -1.5], [R.range(-0.2, 0.2), 0.9, 0], [0.35, 0.33, 0.33, 0.45], 1, 2.5); };
     return S;
   });
+
   /* ---------- Trenle yolculuk (oyunda yolu atlayınca, js/trainride.js): kırda hızla giden yolcu treni, ray kenarından
      geçişi, varış istasyonuna yanaşıp duruşu. Ortam varış yerinin doğası (o.env), ışık varış saati (o.tod); lokomotif
      ve vagonlar açılış sinematiğinin modelleri (js/opencine.js) ---------- */

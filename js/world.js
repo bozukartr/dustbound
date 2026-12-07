@@ -1115,6 +1115,46 @@ class World {
     }
     // kapı ve kapı önü açık kalsın
     for (let ly = 2; ly <= H - 1; ly++) { const i = (b.y + ly) * WW + b.x + D; if (ly >= F - 1 && this.obj[i] !== O.COUNTER) this.obj[i] = 0; }
+    this.staffPassage(b);
+  }
+  /* Tezgâhın arkasına geçit: dükkân sahibi sabah kapıdan girip yerine yürür, akşam oradan kapıya yürüyüp çıkar
+     (js/townlife.js). Kapıdan çalışanın yerine en ucuz yol aranır: boş döşeme 1, kaldırılabilir eşya (raf, sandalye...) 6,
+     tezgâhın ucu 5 (kapak), tezgâhın ortası ve iri eşya (yatak, küvet, kasa, piyano) 40; merdiven ve duvar geçilmez.
+     Yoldaki eşyalar kaldırılır: çoğu dükkânda arka duvardaki bir raf ya da tezgâhın bir ucu */
+  staffPassage(b) {
+    if (!b.staff) return;
+    const W = b.w, H = b.h, N = W * H, sx = (b.staff.x >> 4) - b.x, sy = (b.staff.y >> 4) - b.y, s0 = (H - 1) * W + Math.floor(W / 2);
+    if (sx < 0 || sy < 1 || sx >= W || sy >= H) return;
+    const at = (lx, ly) => this.obj[(b.y + ly) * WW + b.x + lx];
+    const BIG = new Set([O.BED, O.IBLOCK, O.TUB, O.SAFE, O.PIANO, O.CELL, O.ALTAR]);
+    const tc = (lx, ly) => {
+      if (lx < 0 || ly < 1 || lx >= W || ly >= H) return Infinity;
+      const o = at(lx, ly);
+      if (!o || !SOLID_O[o]) return 1;
+      if (o === O.STAIRS || o === O.STAIRSD) return Infinity;
+      if (o === O.COUNTER) return lx > 0 && lx < W - 1 && at(lx - 1, ly) === O.COUNTER && at(lx + 1, ly) === O.COUNTER ? 40 : 5;
+      return BIG.has(o) ? 40 : 6;
+    };
+    const cost = new Float32Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), done = new Uint8Array(N), g = sy * W + sx;
+    cost[s0] = 0;
+    for (;;) {
+      let k = -1, best = Infinity;
+      for (let i = 0; i < N; i++) if (!done[i] && cost[i] < best) { best = cost[i]; k = i; }
+      if (k < 0 || k === g) break;
+      done[k] = 1;
+      const lx = k % W, ly = (k / W) | 0;
+      for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const c = tc(lx + ax, ly + ay);
+        if (c === Infinity) continue;
+        const j = (ly + ay) * W + lx + ax;
+        if (cost[k] + c < cost[j]) { cost[j] = cost[k] + c; prev[j] = k; }
+      }
+    }
+    if (cost[g] === Infinity) return;
+    for (let k = prev[g]; k >= 0 && k !== s0; k = prev[k]) {
+      const i = (b.y + ((k / W) | 0)) * WW + b.x + k % W;
+      if (this.obj[i] && SOLID_O[this.obj[i]]) this.obj[i] = 0;
+    }
   }
 
   genTowns() {

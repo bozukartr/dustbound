@@ -28,6 +28,7 @@ const key = (text) => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++
 // hikâyeler: dosya, ad ve konuşan harflerinin kimliği (harf yerine doğrudan isim de yazılabilir: 'Mick')
 const STORIES = [
   ['quests.js', 'sully', "Sully'nin Senedi (Çiftçi Çocuğu)", { S: 'Dunham Sully', R: 'Kızıl Jack / Red Jack', F: 'Baba / Father' }],
+  ['story_sully2.js', 'sully', "Sully'nin Senedi, ikinci kısım (Çiftçi Çocuğu)", { S: 'Dunham Sully', M: 'Horace Pell', T: 'Ezra Thorne', D: 'Cole Danner', O: 'Anne / Mother' }],
   ['story_outlaw.js', 'outlaw', 'Kanun Kaçağı', { S: 'Hollis Crane', R: 'Silas Vance' }],
   ['story_rail.js', 'rail', 'Demiryolu İşçisi', { S: 'Walt Boone', R: 'Cyrus Hale', D: 'Arabacı / Driver' }],
   ['story_immigrant.js', 'immigrant', 'Göçmen', { S: 'Greta Halvorsen', R: 'Ambrose Pike', K: 'Anton', M: 'Madenci / Miner' }],
@@ -48,8 +49,10 @@ function blockAt(src, i) {
   }
   return '';
 }
-// ['S', Tr('...')] biçimli satırlar
-const LINE = /\[\s*'([A-Z][A-Za-z]*)'\s*,\s*Tr\(\s*(['"])((?:\\.|(?!\2).)*)\2\s*\)\s*\]/g;
+// ['S', Tr('...')] biçimli satırlar; isteğe bağlı üçüncü öğe satırın oyun yönergesi: { g: jest, l: bakış, m: duygu }
+// (sinematikte jest ve bakış, seslendirmede duygu: tools/vo-tts.py)
+const LINE = /\[\s*'([A-Z][A-Za-z]*)'\s*,\s*Tr\(\s*(['"])((?:\\.|(?!\2).)*)\2\s*\)\s*(?:,\s*(\{[^{}]*\}))?\s*\]/g;
+const dirOf = (s) => { const o = {}; if (s) for (const m of s.matchAll(/(\w+)\s*:\s*'([^']*)'/g)) o[m[1]] = m[2]; return Object.keys(o).length ? o : null; };
 const lines = [];
 for (const [f, id, title, who] of STORIES) {
   const src = fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'), names = Object.assign({}, COMMON, who);
@@ -60,7 +63,7 @@ for (const [f, id, title, who] of STORIES) {
     const b = blockAt(src, m.index + m[0].length - 1), li = b.search(/lines:\s*\[/);
     if (li >= 0) { const s2 = b.slice(li); blocks.push([`sinematik ${++n}`, blockAt(s2, s2.indexOf('['))]); }
   }
-  for (const [where, b] of blocks) for (const m of b.matchAll(LINE)) lines.push({ story: id, title, where, w: m[1], name: names[m[1]] || m[1], tr: m[3].replace(/\\(['"\\])/g, '$1') });
+  for (const [where, b] of blocks) for (const m of b.matchAll(LINE)) lines.push({ story: id, file: f, title, where, w: m[1], name: names[m[1]] || m[1], tr: m[3].replace(/\\(['"\\])/g, '$1'), dir: dirOf(m[4]) });
 }
 
 // İngilizce karşılıklar
@@ -90,7 +93,8 @@ for (const lang of ['tr', 'en']) {
     const vars = l.w === 'P' ? [['.m', ' (erkek oyuncu / male player)'], ['.f', ' (kadın oyuncu / female player)']] : [['', '']];
     for (const [v, note] of vars) {
       rows.push([`${lang}/${k}${v}.ogg`, l.title, l.where, l.name + note, text, read].map(csv).join(','));
-      list.push({ lang, key: k + v, story: l.story, where: l.where, w: l.w, sex: v ? v.slice(1) : null, name: l.name, text, read });
+      // file: satırın kaynak dosyası (demo paketi ikinci kısmın kayıtlarını almaz: js/story_sully2.js pakette yok)
+      list.push(Object.assign({ lang, key: k + v, story: l.story, file: l.file, where: l.where, w: l.w, sex: v ? v.slice(1) : null, name: l.name, text, read }, l.dir ? { dir: l.dir } : {}));
     }
   }
   fs.writeFileSync(path.join(VO, `script_${lang}.csv`), rows.join('\n') + '\n');
