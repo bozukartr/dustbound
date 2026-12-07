@@ -595,6 +595,8 @@ I18N.add('en', {
     "Kapıyı Çal": "Knock",
     "Kapalı (06:00'da açılır)": "Closed (opens at 06:00)",
     "{0} kapalı. Sabah 06:00'da açılır.": "{0} is closed. It opens at 06:00 in the morning.",
+    "Kapalı (sahibi yolda)": "Closed (owner on the way)",
+    "{0} henüz açılmadı; sahibi işe geliyor.": "{0} isn't open yet; the owner is on the way.",
     "Kapıyı Kır": "Break Down the Door",
     "Taze Toprak": "Fresh Dirt",
     "Kaz": "Dig",

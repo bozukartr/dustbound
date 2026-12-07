@@ -320,18 +320,22 @@ const NpcNav = {
       if (TownPath.busy() && (N.wait = (N.wait || 0) + 1) <= 8) return 'moving';
       N.wait = 0;
       const t = W.townAt(e.x, e.y, 10) || W.townAt(x, y, 10);
-      // opt.enter (binaya kaçan oyuncuyu kovalayan): hedef başka bir binanın içindeyse rota önce kapının önüne gider,
-      // sonra kapıdan girer (yoksa dış rota duvarın dibinde biter)
-      const B = W.buildingAtPx(e.x, e.y), TB = opt && opt.enter ? W.buildingAtPx(x, y) : null, into = !!(TB && TB.door && TB !== B);
-      const gx = into ? TB.door.x : x, gy = into ? TB.door.y + 8 : y;
-      // kasabada kasaba ızgarası; dışarıda (ya da ızgara yol bulamazsa) kaya, ağaç ve uçurumların etrafından karo yolu
-      let R = t ? TownPath.find(t, e.x, e.y, gx, gy) : null;
-      if (!R) R = WildPath.find(e.x, e.y, gx, gy, e.mounted ? WildPath.R[1] : 4.2);
-      N.partial = !!(R && R.partial);
-      N.route = this.bendRoute(e, R || [[gx, gy]]); N.ri = 0;
-      if (into) N.route.push([TB.door.x, TB.door.y - 10], [x, y]);
-      // bina içindeyse önce kapıdan çıkar (dış rota duvarın öbür yanından başlar)
-      if (B && B.door && !W.buildingAtPx(x, y)) N.route.unshift([B.door.x, B.door.y - 10], [B.door.x, B.door.y + 8]);
+      // opt.enter (binaya kaçan oyuncuyu kovalayan, dükkâna giren sakin): hedef başka bir binanın içindeyse rota önce kapının
+      // önüne gider, kapıdan girer, içeride eşyaların arasından (interiorRoute: tezgâhın, masaların çevresinden) hedefe.
+      // Aynı binanın içindeyse yalnızca iç rota; binanın içinden dışarı çıkarken önce içeriden kapıya, kapıdan dışarı
+      const B = W.buildingAtPx(e.x, e.y), TBx = W.buildingAtPx(x, y), TB = opt && opt.enter ? TBx : null, into = !!(TB && TB.door && TB !== B);
+      if (B && TBx === B) { N.route = this.interiorRoute(B, e.x, e.y, x, y); N.ri = 0; N.partial = false; }
+      else {
+        const out = !!(B && B.door), sx = out ? B.door.x : e.x, sy = out ? B.door.y + 8 : e.y;
+        const gx = into ? TB.door.x : x, gy = into ? TB.door.y + 8 : y;
+        // kasabada kasaba ızgarası; dışarıda (ya da ızgara yol bulamazsa) kaya, ağaç ve uçurumların etrafından karo yolu
+        let R = t ? TownPath.find(t, sx, sy, gx, gy) : null;
+        if (!R) R = WildPath.find(sx, sy, gx, gy, e.mounted ? WildPath.R[1] : 4.2);
+        N.partial = !!(R && R.partial);
+        N.route = this.bendRoute(e, R || [[gx, gy]]); N.ri = 0;
+        if (into) N.route.push([TB.door.x, TB.door.y - 10], ...this.interiorRoute(TB, TB.door.x, TB.door.y - 10, x, y));
+        if (out) N.route.unshift(...this.interiorRoute(B, e.x, e.y, B.door.x, B.door.y - 10), [B.door.x, B.door.y + 8]);
+      }
     }
     const wp = N.route[N.ri], last = N.ri >= N.route.length - 1;
     const d2 = dist2(e.x, e.y, wp[0], wp[1]), d = Math.sqrt(d2);
@@ -347,7 +351,9 @@ const NpcNav = {
     // kalabalıktan kaçarken rotadan saptıysa ve önündeki ara noktaya düz yol kalmadıysa yeniden rota
     if ((N.losT = (N.losT || 0) - dt) <= 0) {
       N.losT = 0.6;
-      if (N.route.length > 1 && !TownPath.walkable([e.x, e.y], wp, cr)) { N.route = null; N.best = Infinity; return 'moving'; }
+      // bina içinde (ve kapıda) kasaba ızgarası geçmez: yalnızca engellere bakılır
+      const inW = W.indoorPx(e.x, e.y) || W.indoorPx(wp[0], wp[1]);
+      if (N.route.length > 1 && !(inW ? this.segFree([e.x, e.y], wp, cr) : TownPath.walkable([e.x, e.y], wp, cr))) { N.route = null; N.best = Infinity; return 'moving'; }
     }
     // ilerleme takibi: duvar boyunca kayıyor, dönüp duruyor ya da itişiyorsa takılmış say
     if (d < (N.best === undefined ? Infinity : N.best) - 1.5) { N.best = d; N.noProg = 0; } else N.noProg = (N.noProg || 0) + dt;
@@ -397,6 +403,39 @@ const NpcNav = {
       else { e.nav = null; return 'fail'; }
     }
     return 'moving';
+  },
+  /* Bina içinde karo yolu (genişlik öncelikli arama): iç döşeme karoları; duvarlar, tezgâh, raf ve masalar engel. Başlangıç
+     karosundan hedefe ara noktalar (karo ortaları), son nokta hedefin kendisi; yol yoksa doğrudan hedef */
+  interiorRoute(b, x0, y0, x1, y1) {
+    const W = this.world, X0 = b.x, Y0 = b.y, bw = b.w, bh = b.h;
+    const sx = x0 >> 4, sy = y0 >> 4, gx = x1 >> 4, gy = y1 >> 4;
+    const inR = (tx, ty) => tx >= X0 && ty >= Y0 && tx < X0 + bw && ty < Y0 + bh;
+    if (!inR(sx, sy) || !inR(gx, gy)) return [[x1, y1]];
+    const id = (tx, ty) => (ty - Y0) * bw + (tx - X0), prev = new Int32Array(bw * bh).fill(-2);
+    const free = (tx, ty) => { const cx = tx * TS + 8, cy = ty * TS + 8; return W.buildingAtPx(cx, cy) === b && !W.blocked(cx, cy, 2.5); };
+    const q = [id(sx, sy)], g = id(gx, gy);
+    prev[q[0]] = -1;
+    for (let h = 0; h < q.length && prev[g] === -2; h++) {
+      const k = q[h], tx = X0 + k % bw, ty = Y0 + ((k / bw) | 0);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = tx + dx, ny = ty + dy;
+        if (!inR(nx, ny)) continue;
+        const j = id(nx, ny);
+        if (prev[j] !== -2 || (j !== g && !free(nx, ny))) continue;
+        prev[j] = k; q.push(j);
+      }
+    }
+    if (prev[g] === -2) return [[x1, y1]];
+    const path = [];
+    for (let k = prev[g]; k !== -1 && k !== q[0]; k = prev[k]) path.push([(X0 + k % bw) * TS + 8, (Y0 + ((k / bw) | 0)) * TS + 8]);
+    path.reverse(); path.push([x1, y1]);
+    return path;
+  },
+  /* İki nokta arası gövdeyle (r) engelsiz mi (bina içi ve kapı dahil; TownPath.walkable bina içini geçmez) */
+  segFree(a, b, r) {
+    const W = this.world, d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(d / 3);
+    for (let i = 1; i <= n; i++) if (W.blocked(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, r)) return false;
+    return true;
   },
   /* Uzun düz rota parçalarını hafifçe büker: insanlar cetvelle çizilmiş gibi yürümez */
   bendRoute(e, R) {
