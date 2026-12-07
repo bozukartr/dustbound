@@ -31,7 +31,7 @@ module.exports = {
       t.eq(r.who, ['S', 'P'], 'konuşanlar'); t.eq(r.g[1], 'ask', 'soruda soran jest');
     });
 
-    await t.step('kurgu: açılış, konuşana düz kesme, duygulu satırda yakın çekim, uzağa bakılan satırda ikili, kapanış', async () => {
+    await t.step('kurgu: açılış, konuşana düz kesme, duygulu satırda yakın çekim, uzağa bakılan satırda ikili, kısa sorudan sonra geç kesme, kapanış', async () => {
       const r = await p.evaluate(() => {
         const K = Cinema.kit, cam = (kind, who) => { const f = () => ({ e: [0, 0, 0], c: [0, 0, 1] }); f.k = kind + ':' + who; return f; };
         const T = K.talk([
@@ -42,9 +42,19 @@ module.exports = {
         ]);
         const est = () => ({}), out = () => ({}); est.k = 'est'; out.k = 'out';
         const sh = K.cutDialog({ talk: T, total: 20, est: { d: 3, cam: est }, out: { d: 4, cam: out }, cam });
-        return { kinds: sh.map(s => s.cam.k), cuts: sh.map(s => s.cut || 'dip'), sum: +sh.reduce((a, s) => a + s.d, 0).toFixed(2) };
+        // kısa bir satırın (soru) ardından gelen satırda da konuşana kesilir: kesme en kısa çekim dolunca, satırın ilk yarısında
+        const T2 = K.talk([
+          { t: 3.4, d: 3, k: 'S', x: 'Martha sat up on the wagon and I walked alongside.' },
+          { t: 6.7, d: 1.3, k: 'P', self: true, x: 'And now?' },
+          { t: 8.3, d: 1.8, k: 'S', x: 'Now there is a horse.', dir: { g: 'touch' } },
+        ]);
+        const sh2 = K.cutDialog({ talk: T2, total: 14, min: 1.8, est: { d: 3, cam: est }, out: { d: 3, cam: out }, cam });
+        let t0 = 0; const st2 = sh2.map(s => { const o = { k: s.cam.k, t0: +t0.toFixed(2) }; t0 += s.d; return o; });
+        return { kinds: sh.map(s => s.cam.k), cuts: sh.map(s => s.cut || 'dip'), sum: +sh.reduce((a, s) => a + s.d, 0).toFixed(2), st2 };
       });
       t.eq(r.kinds, ['est', 'ots:S', 'ots:P', 'cu:S', 'two:S', 'out'], 'çekimler');
+      t.eq(r.st2.map(s => s.k), ['est', 'ots:S', 'ots:P', 'ots:S', 'out'], 'kısa sorudan sonra da konuşana kesilir');
+      t.ok(r.st2[3].t0 >= 8.3 && r.st2[3].t0 < 8.3 + 0.9 && r.st2[3].t0 - r.st2[2].t0 >= 1.79, 'kesme en kısa çekim dolunca, satırın ilk yarısında', r.st2);
       t.eq(r.cuts.slice(1, 5), ['hard', 'hard', 'hard', 'hard'], 'konuşmada düz kesme');
       t.near(r.sum, 20, 0.01, 'çekimlerin toplamı sahnenin süresi');
     });

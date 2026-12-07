@@ -527,7 +527,9 @@
         if (!cuWant && kind === 'ots') kind = cur.kind === 'ots' ? 'cu' : 'ots';
       }
       let cutT = Math.max(estEnd, l.t - 0.12);
-      if (cutT - cur.t0 < min) { if (cur.kind === 'est') cutT = cur.t0 + min; else continue; }
+      // önceki çekim daha kısa kalacaksa kesme biraz gecikir (ses resmin önünden gider): satırın yarısı geçmeden;
+      // geçecekse bu satırda kesilmez
+      if (cutT - cur.t0 < min) { const late = cur.t0 + min; if (cur.kind === 'est' || late < l.t + l.d * 0.5) cutT = late; else continue; }
       if (cutT > outStart - min * 0.8) break;
       segs.push({ t0: cutT, cam: ov || o.cam(kind, l.who, l), hard: true });
       cur = { who: l.who, kind, t0: cutT };
