@@ -157,6 +157,7 @@ const Cinema = (() => {
   const DVS = `attribute vec3 aP; uniform mat4 uLVP; uniform mat4 uM; void main(){ gl_Position = uLVP * uM * vec4(aP, 1.0); }`;
   const DFS = `${HP} ${PACK} void main(){ gl_FragColor = pack(gl_FragCoord.z); }`;
   const NL = 4;   // en fazla nokta ışık (ateş, fener, pencere)
+  const DOF_R = 3.5;   // alan derinliği: en büyük bulanıklık yarıçapı (640x360 ara tamponun pikseli)
   const DITHER = `float b2(vec2 a){ a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
     float bay(vec2 a){ return b2(0.5 * a) * 0.25 + b2(a); }
     vec3 post(vec3 c){ float d = bay(gl_FragCoord.xy); return floor(c * 26.0 + d) / 26.0; }`;
@@ -170,7 +171,7 @@ const Cinema = (() => {
     uniform vec3 uFog; uniform float uFogD; uniform float uFogH; uniform float uA;
     uniform sampler2D uSh0; uniform sampler2D uSh1; uniform mat4 uLV0; uniform mat4 uLV1; uniform vec2 uNO; uniform float uTex; uniform float uShOn; uniform float uShK;
     uniform vec4 uLP[${NL}]; uniform vec3 uLC[${NL}];
-    uniform float uDyn; uniform vec3 uLD; uniform vec3 uLAmb; uniform vec3 uLSun; uniform vec3 uEye; uniform vec3 uRimC;
+    uniform float uDyn; uniform vec3 uLD; uniform vec3 uLAmb; uniform vec3 uLSun; uniform vec3 uEye; uniform vec3 uRimC; uniform vec2 uDof;
     float shd(sampler2D t, vec3 w, mat4 M){ vec4 q = M * vec4(w, 1.0); vec3 p = q.xyz * 0.5 + 0.5;
       if (p.x < 0.003 || p.y < 0.003 || p.x > 0.997 || p.y > 0.997 || p.z > 0.999) return -1.0;
       float s = 0.0; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) s += step(p.z - 0.0007, unpack(texture2D(t, p.xy + vec2(float(i), float(j)) * uTex)));
@@ -186,20 +187,24 @@ const Cinema = (() => {
       if (uShOn > 0.5 && sh.r + sh.g + sh.b > 0.003) { float s = shd(uSh0, vW + vN * uNO.x, uLV0); if (s < 0.0) s = shd(uSh1, vW + vN * uNO.y, uLV1); if (s < 0.0) s = 1.0; c -= sh * (1.0 - s) * uShK; }
       if (vN.x != 0.0 || vN.y != 0.0 || vN.z != 0.0) for (int i = 0; i < ${NL}; i++) { float r = uLP[i].w; if (r > 0.0) { vec3 d = uLP[i].xyz - vW; float dd = dot(d, d); float a = clamp(1.0 - dd / (r * r), 0.0, 1.0); a *= a;
         c += vA * uLC[i] * a * (max(dot(vN, d * inversesqrt(dd + 0.0001)), 0.0) * 0.8 + 0.2); } }
-      float f = 1.0 - exp(-vD * uFogD); f *= clamp(1.0 - (vW.y - uFogH) * 0.012, 0.35, 1.0); gl_FragColor = vec4(mix(c, uFog, clamp(f, 0.0, 1.0)), uA); }`;
+      float f = 1.0 - exp(-vD * uFogD); f *= clamp(1.0 - (vW.y - uFogH) * 0.012, 0.35, 1.0);
+      // opak geçişte saydamlık kanalı alan derinliğinin bulanıklık payıdır (0.5: netlik uzaklığında; uDof: netlik uzaklığı, diyafram)
+      float coc = 0.5 + 0.5 * clamp(uDof.y * (1.0 - uDof.x / max(vD, 0.05)), -1.0, 1.0);
+      gl_FragColor = vec4(mix(c, uFog, clamp(f, 0.0, 1.0)), uA < 0.999 ? uA : uDof.y > 0.0 ? coc : 1.0); }`;
   // su: dalga normalleri, gökyüzü yansıması (Fresnel), güneş parıltısı, sis
   const WVS = `attribute vec3 aP; uniform mat4 uVP; varying vec3 vW; void main(){ vW = aP; gl_Position = uVP * vec4(aP, 1.0); }`;
-  const WFS = `${HP} varying vec3 vW; uniform vec3 uCam; uniform float uT; uniform vec3 uSunD; uniform vec3 uSunC; uniform vec3 uSkyH; uniform vec3 uSkyT; uniform vec3 uDeep; uniform vec3 uFog; uniform float uFogD; uniform float uCalm;
+  const WFS = `${HP} varying vec3 vW; uniform vec3 uCam; uniform float uT; uniform vec3 uSunD; uniform vec3 uSunC; uniform vec3 uSkyH; uniform vec3 uSkyT; uniform vec3 uDeep; uniform vec3 uFog; uniform float uFogD; uniform float uCalm; uniform vec2 uDof;
     vec2 wv(vec2 p, vec2 d, float f, float a, float sp){ float ph = dot(p, d) * f + uT * sp; return d * cos(ph) * f * a; }
     void main(){ vec2 p = vW.xz; vec2 g = wv(p, vec2(0.8, 0.6), 0.35, 0.22, 1.3) + wv(p, vec2(-0.5, 0.86), 0.62, 0.12, 1.9) + wv(p, vec2(0.17, -0.98), 1.3, 0.05, 2.7) + wv(p, vec2(-0.93, -0.37), 2.4, 0.025, 3.6);
       vec3 n = normalize(vec3(-g.x * uCalm, 1.0, -g.y * uCalm)); vec3 v = normalize(uCam - vW); float fr = pow(1.0 - max(dot(n, v), 0.0), 4.0);
       vec3 r = reflect(-v, n); vec3 sky = mix(uSkyH, uSkyT, clamp(r.y * 2.2, 0.0, 1.0));
       vec3 c = mix(uDeep, sky, 0.18 + 0.8 * fr) + uSunC * pow(max(dot(r, uSunD), 0.0), 140.0) * 2.2;
-      float dd = length(uCam - vW); float f = 1.0 - exp(-dd * uFogD); gl_FragColor = vec4(mix(c, uFog, clamp(f, 0.0, 1.0)), 1.0); }`;
+      float dd = length(uCam - vW); float f = 1.0 - exp(-dd * uFogD);
+      gl_FragColor = vec4(mix(c, uFog, clamp(f, 0.0, 1.0)), uDof.y > 0.0 ? 0.5 + 0.5 * clamp(uDof.y * (1.0 - uDof.x / max(dd, 0.05)), -1.0, 1.0) : 1.0); }`;
   const SVS = `attribute vec2 aP; varying vec2 vU; void main(){ vU = aP; gl_Position = vec4(aP, 0.999, 1.0); }`;
   // gökyüzü: ufuk degradesi, güneş halesi ve kameranın yönüne bağlı akan bulutlar
   const SFS = `precision mediump float; varying vec2 vU; uniform vec3 uTop; uniform vec3 uHor; uniform float uHorY; uniform vec2 uSun; uniform vec3 uSunC; uniform float uSunR;
-    uniform float uTime; uniform float uYaw; uniform float uCloud; uniform vec3 uCloudC;
+    uniform float uTime; uniform float uYaw; uniform float uCloud; uniform vec3 uCloudC; uniform float uSkyCoc;
     float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float nse(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hsh(i), hsh(i + vec2(1.0, 0.0)), f.x), mix(hsh(i + vec2(0.0, 1.0)), hsh(i + vec2(1.0, 1.0)), f.x), f.y); }
     float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * nse(p); p *= 2.03; a *= 0.5; } return v; }
@@ -213,13 +218,27 @@ const Cinema = (() => {
         c = mix(c, mix(uCloudC * lit, uSunC, smoothstep(0.35, 0.0, r) * 0.6), cl * 0.9);
       }
       if (r < uSunR) c = mix(uSunC, vec3(1.0), 0.35);
-      gl_FragColor = vec4(c, 1.0); }`;
+      gl_FragColor = vec4(c, uSkyCoc); }`;
   // son geçiş: parlama, güneş huzmesi, renk tonu, vinyet, gren, piksel kademesi
   const QFS = `precision mediump float; varying vec2 vU; uniform sampler2D uT; uniform vec2 uSun; uniform float uSunVis; uniform vec3 uSunC;
     uniform vec3 uLift; uniform vec3 uGain; uniform float uSat; uniform float uCon; uniform float uTime; uniform float uFade; uniform float uBino;
+    uniform float uDofR;
     ${DITHER}
     void main(){ vec2 uv = vU * 0.5 + 0.5; vec2 px = vec2(${(1 / RW).toFixed(6)}, ${(1 / RH).toFixed(6)});
-      vec3 c = texture2D(uT, uv).rgb;
+      vec4 c0 = texture2D(uT, uv); vec3 c = c0.rgb;
+      if (uDofR > 0.0) {
+        float cc = c0.a * 2.0 - 1.0, cs = abs(cc) * uDofR, tot = 1.0, rad = 0.5, ang = 0.0;
+        for (int i = 0; i < 28; i++) {
+          if (rad > uDofR) break;
+          vec4 s = texture2D(uT, uv + vec2(cos(ang), sin(ang)) * px * rad);
+          float sc = s.a * 2.0 - 1.0, ss = abs(sc) * uDofR;
+          if (sc > cc) ss = clamp(ss, 0.0, cs * 2.0);
+          float m = smoothstep(rad - 0.5, rad + 0.5, ss);
+          c += mix(c / tot, s.rgb, m); tot += 1.0;
+          ang += 2.39996; rad += 0.5 / rad;
+        }
+        c /= tot;
+      }
       vec3 b = vec3(0.0);
       for (int i = 0; i < 8; i++) { float a = float(i) * 0.785; vec2 o = vec2(cos(a), sin(a)) * px;
         b += max(texture2D(uT, uv + o * 3.0).rgb - 0.7, 0.0) + max(texture2D(uT, uv + o * 7.0).rgb - 0.7, 0.0) * 0.7; }
@@ -240,7 +259,7 @@ const Cinema = (() => {
     void main(){ vec2 q = gl_PointCoord - 0.5; float e = 1.0 - smoothstep(0.2, 0.5, length(q)); if (vC.a * e < bay(gl_FragCoord.xy) * 0.94 + 0.03) discard; gl_FragColor = vec4(vC.rgb, 1.0); }`;
 
   let gl = null, P = null, SP = null, PP = null, QP = null, DP = null, WP = null, skyBuf = null, ptBuf = null, wBuf = null, fb = null, fbTex = null, blob = null;
-  let SM = 0, stat = null, playId = 0; const shadow = [];   // gölge kademeleri: [{ fb, tex }] (0: yakın, her kare; 1: uzak, sahne başına bir kez)
+  let SM = 0, stat = null, cur = null, playId = 0; const shadow = [];   // gölge kademeleri: [{ fb, tex }] (0: yakın, her kare; 1: uzak, sahne başına bir kez)
   function shadowTargets(size) {
     if (SM === size) return true;
     for (const s of shadow) { gl.deleteFramebuffer(s.fb); gl.deleteTexture(s.tex); }
@@ -790,7 +809,8 @@ const Cinema = (() => {
       sk.innerHTML = '<svg class="cn-ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15"/><circle class="p" cx="18" cy="18" r="15"/></svg>' + Tr`${Input.glyph('confirm')} Geçmek için basılı tut`;
       const ringP = sk.querySelector('.p'); sk.classList.remove('hold');
       el.classList.remove('out'); el.classList.add('on');
-      const fd = el.querySelector('.cn-fade'); fd.style.animation = 'none'; void fd.offsetWidth; fd.style.animation = '';
+      // açılış ve kapanış kararması sinematiğin zamanıyla (kare kare çekimde de doğru): sahne süreleri verebilir (S.fadeIn, S.fadeOut)
+      const fd = el.querySelector('.cn-fade'); fd.style.animation = 'none'; fd.style.opacity = '1';
       const parts = [];
       const addP = (p, v, col, size, life) => { if (parts.length < 900) parts.push({ p: p.slice(), v, col, size, life, max: life }); };
       let pAcc = 0;   // parçacık doğumları 60 Hz adımlarla: yüksek tazelemeli ekranda çoğalmaz
@@ -810,8 +830,8 @@ const Cinema = (() => {
       for (const [n, f] of EV) window.addEventListener(n, f, true);
       window.addEventListener('resize', fit);
       // ses: sahnenin ortam döngüleri ve tekil sesleri (dondurulmuş karelerde ses yok); bitince ya da geçilince susar
-      const SND = opts.freeze === undefined && typeof Audio_ !== 'undefined' ? S.sound || {} : null;
-      if (SND) Audio_.cineStart(SND.amb);
+      const SND = opts.freeze === undefined && !opts.clock && typeof Audio_ !== 'undefined' ? S.sound || {} : null;
+      if (SND) Audio_.cineStart(SND.amb, SND.music);
       // sahnenin yankısı (ova, sokak, oda): seslendirme ve sesler o mekânda duyulur; bitince oyunun yankısına dönülür
       const rev0 = SND && SND.rev && Audio_.ctx ? Audio_.revName : null;
       if (rev0) Audio_.setReverb(SND.rev, true);
@@ -840,6 +860,7 @@ const Cinema = (() => {
         if (opts.dur && opts.dur > base) shots = shots.map(sh => Object.assign({}, sh, { d: sh.d * opts.dur / base }));
       }
       const total = shots.reduce((a, sh) => a + sh.d, 0);
+      cur = { S, lines, total, shots };
       stat = { scene: bgId, frames: 0, glErr: 0, shadow: false, lines: lines.length, dur: total };
       const cut1 = shots.length > 1 ? shots[0].d : 0;
       // çekim geçişleri: kısa kararma; konuşma kurgusundaki kesmeler (cut: 'hard') düz kesmedir
@@ -874,24 +895,28 @@ const Cinema = (() => {
         if (dyn) for (const [o, mm, al] of dyn) if (al === undefined) dd(o, mm);
         gl.disableVertexAttribArray(a);
       };
-      fd.style.animationDuration = total + 's';
+      const fIn = S.fadeIn !== undefined ? S.fadeIn : total * 0.1, fOut = S.fadeOut !== undefined ? S.fadeOut : total * 0.12;
       const frame = (now) => {
         if (done) return;
         // opts.freeze: zamanı sabitler (kapak karesi ve testler için)
         // ilk karenin zaman damgası kurulumdan önceye düşebilir (kare başı): süreler eksiye gitmez
-        const t = opts.freeze !== undefined ? opts.freeze : Math.max(0, (now - t0) / 1000), dt = clamp((now - last) / 1000, 0, 0.05); last = Math.max(last, now);
+        const t = opts.clock ? opts.clock.t : opts.freeze !== undefined ? opts.freeze : Math.max(0, (now - t0) / 1000);
+        const dt = opts.clock ? opts.clock.dt : clamp((now - last) / 1000, 0, 0.05); last = Math.max(last, now);
         // basılı tutma: gerçek zamanla dolar (yavaş karelerde uzamaz), bırakınca geri boşalır
         const rdt = clamp((now - lastReal) / 1000, 0, 0.25); lastReal = Math.max(lastReal, now);
         const padDown = !!(Input.pad && (Input.btn[PS.X] > 0.5 || Input.btn[PS.O] > 0.5 || Input.btn[PS.OPT] > 0.5));
         if (!padDown) padArmed = true;   // sinematikten önce basılı kalan kol tuşu önce bırakılmalı
         hold = held.size || (padArmed && padDown) ? Math.min(1, hold + rdt / HOLD) : Math.max(0, hold - rdt * 3);
         ringP.style.strokeDashoffset = (94.25 * (1 - hold)).toFixed(2); sk.classList.toggle('hold', hold > 0);
-        if (hold >= 1 || (t > total && opts.freeze === undefined)) { finish(); return; }
+        if (hold >= 1 || (t > total && opts.freeze === undefined && !opts.clock)) { finish(); return; }
         if (SND && t > sndT) {
           if (SND.cues) for (const c of SND.cues) if (c[0] > sndT && c[0] <= t) Audio_.cineSfx(c[1], c[2]);
+          // müzik: sahnenin istediği anda ana tema (baştan ya da verilen yerden) yükselir
+          if (SND.music && SND.music.at !== undefined && SND.music.at > sndT && SND.music.at <= t) Audio_.cineTheme(SND.music.from || 0, SND.music.vol, SND.music.fade);
           if (SND.tick) try { SND.tick(t, sndT, (n, o) => Audio_.cineSfx(n, o)); } catch (e) {}
           sndT = t;
         }
+        fd.style.opacity = (t < fIn ? 1 - t / fIn : t > total - fOut ? 0.85 * cl01((t - total + fOut) / fOut) : 0).toFixed(3);
         // başlık ikinci çekimde (geniş açı) belirir
         el.querySelector('.cn-cap').style.opacity = clamp((t - capAt) * 1.4, 0, 1) * clamp((Math.min(total, capEnd) - t) * 2, 0, 1);
         // altyazı: alttaki siyah şeritte konuşan kişinin adı ve sözü
@@ -902,6 +927,10 @@ const Cinema = (() => {
         const cam = shotAt(t), fx = camFixAt(camPlan, t);
         if (fx) cam.e = camAt(cam, fx[0], fx[1]);
         if (cam.shake) { const k = cam.shake; cam.e = [cam.e[0] + (Math.sin(t * 1.7) + Math.sin(t * 2.9) * 0.5) * k, cam.e[1] + Math.sin(t * 2.3 + 1) * k * 0.7, cam.e[2] + Math.sin(t * 1.3 + 2) * k]; }
+        // alan derinliği: cam.dof diyafram (0: kapalı, 1: yakın çekimde belirgin), cam.focus netlik (dünya noktası ya da uzaklık;
+        // verilmezse bakılan nokta). Ara tampon yoksa kapalı (bulanıklık son geçişte)
+        const dofA = fb ? Math.max(0, cam.dof !== undefined ? cam.dof : S.dof || 0) : 0, fpt = cam.focus !== undefined ? cam.focus : cam.c;
+        const dofF = Math.max(0.05, typeof fpt === 'number' ? fpt : Math.hypot(fpt[0] - cam.e[0], fpt[1] - cam.e[1], fpt[2] - cam.e[2]));
         // yakın gölge kademesi: özneyi izler (dinamik parçalar dahil), her kare yeniden çizilir
         let nearM = null;
         if (shadowOn) {
@@ -926,12 +955,14 @@ const Cinema = (() => {
         gl.uniform3fv(SP.u.uTop, C(sky.top)); gl.uniform3fv(SP.u.uHor, C(sky.hor)); gl.uniform1f(SP.u.uHorY, hq[1] / hw - 0.02);
         gl.uniform2f(SP.u.uSun, sunX, sunY); gl.uniform3fv(SP.u.uSunC, C(sky.sunC)); gl.uniform1f(SP.u.uSunR, sky.sunR);
         gl.uniform1f(SP.u.uTime, t); gl.uniform1f(SP.u.uYaw, Math.atan2(fwd[0], -fwd[2])); gl.uniform1f(SP.u.uCloud, S.cloud || 0); gl.uniform3fv(SP.u.uCloudC, C(S.cloudC || '#ffffff'));
+        gl.uniform1f(SP.u.uSkyCoc, dofA > 0 ? 0.5 + 0.5 * Math.min(1, dofA) : 1);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.disableVertexAttribArray(sa);
         // sahne: önce opak parçalar, sonra su, en son yarı saydam gölgeler
         gl.enable(gl.DEPTH_TEST);
         gl.useProgram(P.p);
         gl.uniformMatrix4fv(P.u.uVP, false, VP); gl.uniform3fv(P.u.uCam, cam.e); gl.uniform3fv(P.u.uFog, C(S.fog)); gl.uniform1f(P.u.uFogD, S.fogD); gl.uniform1f(P.u.uFogH, S.fogH || 0);
+        gl.uniform2f(P.u.uDof, dofF, dofA);
         // gölge kademeleri
         const shOn = shadowOn && nearM ? 1 : 0;
         gl.uniform1f(P.u.uShOn, shOn); gl.uniform1f(P.u.uShK, S.shadowK !== undefined ? S.shadowK : 0.92);
@@ -974,18 +1005,19 @@ const Cinema = (() => {
           gl.uniformMatrix4fv(WP.u.uVP, false, VP); gl.uniform3fv(WP.u.uCam, cam.e); gl.uniform1f(WP.u.uT, t);
           gl.uniform3fv(WP.u.uSunD, V.norm(sky.sun)); gl.uniform3fv(WP.u.uSunC, C(sky.sunC)); gl.uniform3fv(WP.u.uSkyH, C(sky.hor)); gl.uniform3fv(WP.u.uSkyT, C(sky.top));
           gl.uniform3fv(WP.u.uDeep, C(Wt.deep || '#1e4a5e')); gl.uniform3fv(WP.u.uFog, C(S.fog)); gl.uniform1f(WP.u.uFogD, S.fogD); gl.uniform1f(WP.u.uCalm, Wt.calm || 1);
+          gl.uniform2f(WP.u.uDof, dofF, dofA);
           gl.bindBuffer(gl.ARRAY_BUFFER, wBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([Wt.x0, Wt.y, Wt.z0, Wt.x1, Wt.y, Wt.z0, Wt.x1, Wt.y, Wt.z1, Wt.x0, Wt.y, Wt.z0, Wt.x1, Wt.y, Wt.z1, Wt.x0, Wt.y, Wt.z1]), gl.DYNAMIC_DRAW);
           const wa = WP.a('aP'); gl.enableVertexAttribArray(wa); gl.vertexAttribPointer(wa, 3, gl.FLOAT, false, 0, 0);
           gl.drawArrays(gl.TRIANGLES, 0, 6); gl.disableVertexAttribArray(wa);
           gl.useProgram(P.p);
         }
         for (const a of AT) gl.enableVertexAttribArray(a);
-        gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.colorMask(true, true, true, false);
         gl.uniform1f(P.u.uShOn, 0);
         shNow = 0; passSh = 0;
         for (const [o, mm, al] of D) if (al !== undefined) draw(o, mm, al);
         if (dynOn) { gl.uniform1f(P.u.uDyn, 0); dynOn = false; }
-        gl.disable(gl.BLEND); gl.depthMask(true);
+        gl.disable(gl.BLEND); gl.depthMask(true); gl.colorMask(true, true, true, true);
         for (const a of AT) gl.disableVertexAttribArray(a);
         // parçacıklar
         if (S.particles) { pAcc = Math.min(pAcc + dt, 3 / 60); for (; pAcc >= 1 / 60; pAcc -= 1 / 60) S.particles(t, addP); }
@@ -998,7 +1030,7 @@ const Cinema = (() => {
           arr.push(q.p[0], q.p[1], q.p[2], q.col[0], q.col[1], q.col[2], q.col[3] * a, q.size * (1.6 - a * 0.6));
         }
         if (arr.length) {
-          gl.useProgram(PP.p); gl.depthMask(false);
+          gl.useProgram(PP.p); gl.depthMask(false); gl.colorMask(true, true, true, false);
           gl.uniformMatrix4fv(PP.u.uVP, false, VP);
           gl.bindBuffer(gl.ARRAY_BUFFER, ptBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.DYNAMIC_DRAW);
           const a0 = PP.a('aP'), a1 = PP.a('aC'), a2 = PP.a('aS');
@@ -1006,7 +1038,7 @@ const Cinema = (() => {
           gl.vertexAttribPointer(a0, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(a1, 4, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(a2, 1, gl.FLOAT, false, 32, 28);
           gl.drawArrays(gl.POINTS, 0, arr.length / 8);
           gl.disableVertexAttribArray(a0); gl.disableVertexAttribArray(a1); gl.disableVertexAttribArray(a2);
-          gl.depthMask(true);
+          gl.depthMask(true); gl.colorMask(true, true, true, true);
         }
         // son geçiş: ara tampondan ekrana
         if (fb) {
@@ -1021,6 +1053,7 @@ const Cinema = (() => {
           // çekim geçişinde kısa bir kararma, başta ve sonda yumuşak açılış/kapanış
           let cutDip = 1; for (const c of cuts) cutDip = Math.min(cutDip, 1 - 0.85 * Math.max(0, 1 - Math.abs(t - c) / 0.12));
           gl.uniform1f(QP.u.uTime, t); gl.uniform1f(QP.u.uFade, cutDip); gl.uniform1f(QP.u.uBino, cam.bino || 0);
+          gl.uniform1f(QP.u.uDofR, dofA > 0 ? DOF_R : 0);
           gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf);
           const qa = QP.a('aP'); gl.enableVertexAttribArray(qa); gl.vertexAttribPointer(qa, 2, gl.FLOAT, false, 0, 0);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -1048,5 +1081,5 @@ const Cinema = (() => {
     VSZ, persp: M4.persp,
   };
   function addScene(id, fn) { SCENES[id] = fn; }
-  return { play, addScene, kit, has: (id) => !!SCENES[id], stat: () => stat, RW, RH, DUR };
+  return { play, addScene, kit, has: (id) => !!SCENES[id], stat: () => stat, cur: () => cur, RW, RH, DUR };
 })();

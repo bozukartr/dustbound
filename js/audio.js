@@ -551,7 +551,10 @@ const Audio_ = {
     tw *= 1 - Math.min(1, P.fade * 1.4);            // piyano duyulurken tema kısılır
     T.fade += (tw - T.fade) * Math.min(1, dt * (tw > T.fade ? 0.5 : 0.9));
     if (tw === 0 && T.fade < 0.003 && T.busy && !T.el.paused && (!this.phase || this.phase.k !== 'theme')) { T.el.pause(); T.busy = false; }
-    this.applyTrack(T, T.fade * (this.mode === 'menu' ? this.GAIN.theme : this.GAIN.themePlay));
+    // sinematiğin müziği (cineStart / cineTheme): başta tema kısılır, sahnenin istediği anda yükselir; bitince oyuna döner
+    const cm = this.cineMus, cmT = cm ? cm.k : 1;
+    this.cmV = this.cmV === undefined ? 1 : this.cmV + (cmT - this.cmV) * Math.min(1, dt * (cm ? cm.rate : 0.6));
+    this.applyTrack(T, T.fade * (this.mode === 'menu' ? this.GAIN.theme : this.GAIN.themePlay) * this.cmV);
   },
   playSeq(name) {
     if (!this.ctx) { this.pendingMusic = name; return; }
@@ -874,7 +877,10 @@ Object.assign(Audio_, {
      (düdük, nal, adım, uluma) sinematik zamanına göre cineSfx ile çalar. Sinematik bitince ya da geçilince tekil
      sesler ve seslendirme susar, ortam yeniden oyuna geçer. */
   CINE_LOOPS: ['rain', 'wind', 'fire', 'water', 'storm', 'crickets', 'crowd'],
-  cineStart(amb) {
+  /* music: { start: temanın sinematik başındaki düzeyi (0: kısılır), at: ana temanın yükseldiği an, from: temanın neresinden,
+     vol, fade: yükselme süresi } (js/cinema.js S.sound.music) */
+  cineStart(amb, music) {
+    this.cineMus = music ? { k: music.start !== undefined ? music.start : 0, rate: 1.2 } : null;
     if (!this.ctx) return;
     this.cineL = Object.assign({}, amb || {}); this.cineV = [];
     for (const k of this.CINE_LOOPS) this.setLoop(k, this.cineL[k] || 0);
@@ -885,7 +891,18 @@ Object.assign(Audio_, {
     if (V) { this.cineV = this.cineV.filter(v => !v.done); this.cineV.push(V); }
     return V;
   },
+  /* sinematikte ana tema: verilen yerinden başlar (çalıyorsa oraya sarılır), fade saniyede yükselir */
+  cineTheme(from = 0, vol = 1, fade = 3) {
+    const T = this.track('theme', false);
+    if (T.failed) return;
+    this.stopSeq();
+    this.phase = { k: 'theme', started: true, loop: this.mode === 'menu' };
+    T.el.loop = this.mode === 'menu';
+    this.startEl(T, this.FILES.theme, Math.max(0.01, from));
+    this.cineMus = { k: vol, rate: 1 / Math.max(0.3, fade) };
+  },
   cineEnd() {
+    this.cineMus = null;
     if (!this.ctx) return;
     this.voiceStop();
     if (!this.cineL) return;

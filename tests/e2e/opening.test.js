@@ -36,7 +36,8 @@ module.exports = {
           t.ok(r.st.std > 12 && r.st.mean > 20 && r.st.mean < 235, 'görüntü boş ya da tek renk değil', r.st);
         }
         t.ok(R[0].st.dur >= 13, 'sahne en az 13 sn', R[0].st.dur);
-        t.ok(R[0].line.length > 5, 'hikâye satırı altyazıda', R[0].line);
+        // açılış satırları sahnenin istediği anda başlar (çiftlikte şafak ve ilan çekiminden sonra): örneklerden birinde altyazıda
+        t.ok(R.some(r => r.line.length > 5), 'hikâye satırı altyazıda', R.map(r => r.line));
         t.ok(R[2].cap.length > 3 && R[2].sub.length > 5, 'son çekimde yer adı ve alt başlık', [R[2].cap, R[2].sub]);
       });
     }
