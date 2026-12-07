@@ -4,7 +4,7 @@
    FRONTIER'S END — web sürümü (Firebase Hosting)
    Tam oyunun tarayıcıda çalışan dosyalarını dist-web/ klasörüne toplar; firebase.json bu klasörü yayınlar.
      npm run build:web          (yalnızca klasörü kurar)
-     npm run deploy:web         (kurar ve Firebase Hosting'e yayınlar; önce bir kez: npx firebase-tools login)
+     npm run deploy:web         (kurar ve Firebase Hosting'e yayınlar; önce bir kez: npx firebase-tools@latest login)
    Pakete girmeyenler: geliştirme araçları ve testler, masaüstü/Steam dosyaları, demo katmanları, seslendirme
    senaryoları (audio/vo/*.csv, lines.json: oyun çalışırken okunmaz). Kod küçültülmez (tam oyun).
    ========================================================== */

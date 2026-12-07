@@ -10,7 +10,7 @@
     "build:demo": "node tools/build-demo.js",
     "build:demo3d": "node tools/build-demo3d.js",
     "build:web": "node tools/build-web.js",
-    "deploy:web": "node tools/build-web.js && npx --yes firebase-tools deploy --only hosting"
+    "deploy:web": "node tools/build-web.js && npx --yes firebase-tools@latest deploy --only hosting"
   },
   "devDependencies": {
     "playwright": "^1.56.0",
