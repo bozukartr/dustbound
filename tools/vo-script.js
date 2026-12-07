@@ -63,7 +63,7 @@ for (const [f, id, title, who] of STORIES) {
     const b = blockAt(src, m.index + m[0].length - 1), li = b.search(/lines:\s*\[/);
     if (li >= 0) { const s2 = b.slice(li); blocks.push([`sinematik ${++n}`, blockAt(s2, s2.indexOf('['))]); }
   }
-  for (const [where, b] of blocks) for (const m of b.matchAll(LINE)) lines.push({ story: id, title, where, w: m[1], name: names[m[1]] || m[1], tr: m[3].replace(/\\(['"\\])/g, '$1'), dir: dirOf(m[4]) });
+  for (const [where, b] of blocks) for (const m of b.matchAll(LINE)) lines.push({ story: id, file: f, title, where, w: m[1], name: names[m[1]] || m[1], tr: m[3].replace(/\\(['"\\])/g, '$1'), dir: dirOf(m[4]) });
 }
 
 // İngilizce karşılıklar
@@ -93,7 +93,8 @@ for (const lang of ['tr', 'en']) {
     const vars = l.w === 'P' ? [['.m', ' (erkek oyuncu / male player)'], ['.f', ' (kadın oyuncu / female player)']] : [['', '']];
     for (const [v, note] of vars) {
       rows.push([`${lang}/${k}${v}.ogg`, l.title, l.where, l.name + note, text, read].map(csv).join(','));
-      list.push(Object.assign({ lang, key: k + v, story: l.story, where: l.where, w: l.w, sex: v ? v.slice(1) : null, name: l.name, text, read }, l.dir ? { dir: l.dir } : {}));
+      // file: satırın kaynak dosyası (demo paketi ikinci kısmın kayıtlarını almaz: js/story_sully2.js pakette yok)
+      list.push(Object.assign({ lang, key: k + v, story: l.story, file: l.file, where: l.where, w: l.w, sex: v ? v.slice(1) : null, name: l.name, text, read }, l.dir ? { dir: l.dir } : {}));
     }
   }
   fs.writeFileSync(path.join(VO, `script_${lang}.csv`), rows.join('\n') + '\n');

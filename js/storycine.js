@@ -166,7 +166,7 @@
       if (c.onPlan) c.onPlan(tl);
       const hP = () => c.A.head || c.hp, hS = () => c.B.head || c.hs;
       const cams = K.dialogCams(hP, hS, c.side || 1, c.cams || {});
-      return K.cutDialog({ talk: tl.T, total: tl.total, min: c.minShot || 1.8, est: typeof c.est === 'function' ? c.est() : c.est, cam: c.cam || ((kind, who) => cams(kind, who)), out, cu: c.cu, over: c.over });
+      return K.cutDialog({ talk: tl.T, total: tl.total, min: c.minShot || 1.8, est: typeof c.est === 'function' ? c.est() : c.est, cam: c.cam || ((kind, who, l) => cams(kind, who, l)), out, cu: c.cu, over: c.over });
     };
   }
 
@@ -196,7 +196,9 @@
       SH.draw(D, SH.root(sp.p, sp.a), D3.HPOSE.walk(ph + 1.9, mv));
       const ahead = [trail(pp.z - 60), hf(0, pp.z - 60) + 4, pp.z - 60];
       PL.act(D, t, { R: PH.seat(), base: K.P.ride(t, mv, ph, 21), arms: 'reins', talk: T, key: 'P', other: SU, otherKey: 'S', away: ahead, blob: false });
-      SU.act(D, t, { R: SH.seat(), base: K.P.ride(t, mv, ph + 1.9, 22), arms: 'reins', talk: T, key: 'S', other: PL, otherKey: 'P', away: ahead, touch: SH.at(2, [11.5, 27.5, 1.2]), blob: false });
+      const pat = (() => { const l = T.own('S', t); if (!l || l.g !== 'touch') return 0; const u = t - l.t; return K.sm(u / 0.5) * K.sm((l.vd + 0.2 - u) / 0.5); })();
+      SU.act(D, t, { R: SH.seat(), base: K.P.ride(t, mv, ph + 1.9, 22), arms: 'reins', talk: T, key: 'S', other: PL, otherKey: 'P', away: ahead, touch: SH.at(2, [10.6, 28.6, 1.9]), blob: false,
+        pose: pat ? (p) => { p[2] = [p[2][0], p[2][1], p[2][2] - 0.35 * pat]; } : null });
       S.focus = [pp.p[0] + 1, pp.p[1] + 1.5, pp.z];
     };
     dialog(S, tl, { A: PL, B: SU, side: -1, hp: [0, 2.4, Z0], hs: [2, 2.4, Z0], cams: { ots: { back: 1.3, off: 1.1, fov: 0.55 }, cu: { dist: 2.1 } },
@@ -426,13 +428,14 @@
     const PL = new K.Human(AL, look, { seed: 21 }), SU = new K.Human(AL, o.sully, { seed: 22 }), DR = new K.Human(AL, randomLook('m', R), { seed: 30 });
     const tl = { T: K.talk([]), a: 9 };
     const v = clamp(path.len / 12, 1.1, 1.7), ws = (t) => Math.min(path.len, t * v), walking = (t) => t * v < path.len;
+    // yürüyenlerin yeri: yolun s noktasında oyuncu solda, Sully sağda ve çeyrek adım geride
+    const place = (s) => { const p = path.at(s), f = path.dir(s), sv = [-f[1], f[0]]; return { p, f, pp: [p[0] - sv[0] * 0.75, 0, p[1] - sv[1] * 0.75], sp: [p[0] + sv[0] * 0.75 - f[0] * 0.25, 0, p[1] + sv[1] * 0.75 - f[1] * 0.25] }; };
     S.dyn = (t, D) => {
       const TT = tl.T;
       H1.draw(D, H1.root([HX, 0, HZ], Math.PI / 2), D3.HPOSE.stand(t, 0.4, 0)); H2.draw(D, H2.root([HX, 0, HZ - from * 2.5], Math.PI / 2), D3.HPOSE.stand(t, 1.8, 0));
       // verandada sızmış sarhoş: başı göğsünde, ağır ağır soluk alır
       DR.act(D, t, { R: DR.root([DOOR[0], K.sitY(0.22 + 0.42), DOOR[1] - from * 2.5], -Math.PI / 2), base: K.P.sit(t * 0.6, 30, 0.45), arms: 'lap', eyesShut: true, lookK: 0, pose: (p) => { p[3] = [0.15, 0, -0.55]; }, blob: false });
-      const s = ws(t), p = path.at(s), f = path.dir(s), sv = [-f[1], f[0]], a = Math.atan2(f[0], f[1]), wk = walking(t) ? 0.5 : 0;
-      const pp = [p[0] - sv[0] * 0.75, 0, p[1] - sv[1] * 0.75], sp = [p[0] + sv[0] * 0.75 - f[0] * 0.25, 0, p[1] + sv[1] * 0.75 - f[1] * 0.25];
+      const s = ws(t), { p, f, pp, sp } = place(s), a = Math.atan2(f[0], f[1]), wk = walking(t) ? 0.5 : 0;
       PL.act(D, t, { R: PL.root(pp, a), base: wk ? K.P.walk(K.gait(s, 'h'), wk, t, 21) : null, talk: TT, key: 'P', other: SU, otherKey: 'S', away: [DOOR[0] + 2.4, 2.2, DOOR[1]], lookK: 0.8 });
       SU.act(D, t, { R: SU.root(sp, a), base: wk ? K.P.walk(K.gait(s + 0.35, 'h'), wk, t, 22) : null, talk: TT, key: 'S', other: PL, otherKey: 'P', away: [DOOR[0] + 2.4, 2.2, DOOR[1]], lookK: 0.8 });
       S.focus = [p[0], 1.6, p[1]];
@@ -440,8 +443,18 @@
     // saloonun içi (kapıdan bakınca ışıklı salon)
     const IN = [DOOR[0] + 2.4, 2.4, DOOR[1]];
     /* kamera yerleşimi: sokağın genişliği kasabadan kasabaya değişir; her çekim için adaylar arasından, çekim boyunca
-       o kasabanın binalarına çarpmayan (en çok örnekte açık kalan) seçilir */
-    const pickCam = (cands, mk, a, b) => { let best = cands[0], bn = -1; for (const cd of cands) { let n = 0; for (let k = 0; k <= 16; k++) { const q = mk(cd)(a + (b - a) * k / 16, k / 16); if (K.camClear(q.e, q.c)) n++; } if (n > bn) { bn = n; best = cd; } if (n === 17) break; } return mk(best); };
+       o kasabanın binalarına çarpmayan ve (see) yürüyen ikisinin de başını bir köşenin arkasında bırakmayan (en çok
+       örnekte açık kalan) seçilir */
+    const heads = (t) => { const w = place(ws(t)); return [[w.pp[0], 1.5, w.pp[2]], [w.sp[0], 1.5, w.sp[2]]]; };
+    const pickCam = (cands, mk, a, b, see) => {
+      let best = cands[0], bn = -1; const top = see ? 34 : 17;
+      for (const cd of cands) {
+        let n = 0;
+        for (let k = 0; k <= 16; k++) { const tt = a + (b - a) * k / 16, q = mk(cd)(tt, k / 16); if (K.camClear(q.e, q.c)) n++; if (see && heads(tt).every(h => K.camSees(q.e, h))) n++; }
+        if (n > bn) { bn = n; best = cd; } if (n === top) break;
+      }
+      return mk(best);
+    };
     // sokaktan saloona: yolun başından alçalan vinç
     const crane = (cd) => (t, u) => { const k = ease(u), p0 = path.at(0), p1 = path.at(Math.min(path.len, 4)), f0 = path.dir(0), o0 = out(f0);
       return { e: V.lerp([p0[0] + o0[0] * cd.l - f0[0] * 2, cd.y, p0[1] + o0[1] * cd.l - f0[1] * 2], [p1[0] + o0[0] * cd.l * 0.75, 3.5, p1[1] + o0[1] * cd.l * 0.75], k), c: [DOOR[0] + 3.4, 3, DOOR[1]] }; };
@@ -462,8 +475,8 @@
       const total = Math.max(dur || 0, 15.2, tl.a + 3.2), kD = total / 15.2;
       return [
         { d: 5.2 * kD, cam: pickCam([{ l: 4, y: 7 }, { l: 2, y: 7 }, { l: 0, y: 8 }, { l: -2, y: 8 }, { l: 1, y: 11 }, { l: 0, y: 14 }, { l: 3, y: 14 }], crane, 0, 5.2 * kD) },
-        { d: 5 * kD, cam: pickCam([{ d: 4, l: 2.6, y: 1.75 }, { d: 4, l: -2.6, y: 1.75 }, { d: 3.4, l: 1.8, y: 1.75 }, { d: 3.4, l: -1.8, y: 1.75 }, { lead: 1, d: 3.8, l: 0.7, y: 1.75 }, { lead: 1, d: 3.4, l: -0.7, y: 1.75 }, { lead: 1, d: 3.4, l: 0, y: 2.3 }], front, 5.2 * kD, 10.2 * kD) },
-        { d: 5 * kD, cam: pickCam([{ d: 5, l: 2.2, y: 2.1 }, { d: 5, l: -2.2, y: 2.1 }, { d: 4, l: 1.2, y: 2.1 }, { d: 4, l: -1.2, y: 2.1 }, { trail: 1, d: 5, l: 0.7, y: 2.1 }, { trail: 1, d: 4.5, l: -0.7, y: 2.1 }, { trail: 1, d: 4, l: 0, y: 2.6 }], back, 10.2 * kD, 15.2 * kD) },
+        { d: 5 * kD, cam: pickCam([{ d: 4, l: 2.6, y: 1.75 }, { d: 4, l: -2.6, y: 1.75 }, { d: 3.4, l: 1.8, y: 1.75 }, { d: 3.4, l: -1.8, y: 1.75 }, { lead: 1, d: 3.8, l: 0.7, y: 1.75 }, { lead: 1, d: 3.4, l: -0.7, y: 1.75 }, { lead: 1, d: 3.4, l: 0, y: 2.3 }], front, 5.2 * kD, 10.2 * kD, true) },
+        { d: 5 * kD, cam: pickCam([{ d: 5, l: 2.2, y: 2.1 }, { d: 5, l: -2.2, y: 2.1 }, { d: 4, l: 1.2, y: 2.1 }, { d: 4, l: -1.2, y: 2.1 }, { trail: 1, d: 5, l: 0.7, y: 2.1 }, { trail: 1, d: 4.5, l: -0.7, y: 2.1 }, { trail: 1, d: 4, l: 0, y: 2.6 }], back, 10.2 * kD, 15.2 * kD, true) },
       ];
     };
     // saloonun kapısından ve pencerelerinden sokağa vuran sıcak ışık (yürüyenler yaklaştıkça aydınlanır)

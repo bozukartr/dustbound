@@ -69,7 +69,9 @@
     B(2);
     m.ell(-0.1, 13.9, 0, 2.75, 4.6, 4.0, coat, { nu: 16, nv: 10 });
     m.set({ mat: MAT.CLOTH });
-    m.push(M4.mul(M4.translate(2.42, 15.0, 0), M4.rotZ(-0.32)));
+    // gömlek şeridi: oyunda üstten görünsün diye öne yatık; flatShirt: göğse yatışık (sinematiğin yakın çekimlerinde
+    // göğüsten dışarı taşmasın: js/cineactors.js; oyunda yok)
+    m.push(L.flatShirt ? M4.mul(M4.translate(2.45, 15.0, 0), M4.rotZ(0.15)) : M4.mul(M4.translate(2.42, 15.0, 0), M4.rotZ(-0.32)));
     m.box(0, 0, 0, 0.32, 2.7, 0.62, shirt);
     m.pop();
     m.tube([-0.25, 16.8, -3.4], [-0.25, 16.8, 3.4], 1.6, 1.6, coat, { seg: 8 });

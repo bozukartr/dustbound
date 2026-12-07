@@ -66,6 +66,8 @@
   const rootM = (p, yaw, s) => M4.chain(M4.tr(p[0], p[1], p[2]), M4.ry(yaw || 0), AX, SC3(s, s, s));
 
   /* ---------------- insan ---------------- */
+  // göz hizasından bakınca şapka başın üstünde havada durmasın: başa bu kadar daha derin oturur (modelin biriminde)
+  const HAT_DROP = { bowler: 1.15, top: 1.05, flat: 0.7, fur: 0.35, bonnet: 0, cloche: 0 };
   function hLook(L, o) {
     const fem = L.sex === 'f', hs = L.hairStyle | 0;
     return {
@@ -73,8 +75,7 @@
       coat: L.coat || '#5a4a3a', coatLen: L.coatLen || 0, shirt: L.shirt || '#d8cdb4', pants: L.pants || '#3a3024', beard: L.beard | 0, mask: L.mask || null, fem,
       longHair: fem ? [0, 1, 4, 5, 7].includes(hs) : [1, 4, 7].includes(hs), bun: fem && (hs === 2 || hs === 6),
       gun: !!o.gun, backGun: !!o.backGun, rod: false, broom: false, paper: false, badge: !!o.badge,
-      // göz hizasından bakınca şapka başın üstünde havada durmasın: başa oturur
-      hatDrop: { bowler: 1.15, top: 1.05, flat: 0.7, fur: 0.35, bonnet: 0, cloche: 0 }[L.hat] !== undefined ? { bowler: 1.15, top: 1.05, flat: 0.7, fur: 0.35, bonnet: 0, cloche: 0 }[L.hat] : 0.95,
+      hatDrop: HAT_DROP[L.hat] !== undefined ? HAT_DROP[L.hat] : 0.95, flatShirt: true,
     };
   }
   const ellX = (cx, cy, rx, ry, y) => { const q = (y - cy) / ry; return q * q >= 1 ? -1e9 : cx + rx * Math.sqrt(1 - q * q); };
@@ -111,6 +112,7 @@
   }
   class Human {
     constructor(L, look, o = {}) {
+      look = look || randomLook('m', new RNG(o.seed || 1));
       this.look = look; this.hl = hLook(look, o); this.sk = humanSk(this.hl); this.seed = o.seed || 1; this.sc = HS * (o.scale || 1);
       const dm = D3.buildHuman(this.hl), m = mouthAt(this.hl), hair = D3C(this.hl.hair);
       dm.set({ bone: 12, mat: D3.MAT.SOLID, flags: 0 });
@@ -362,7 +364,8 @@
     const S = [{ t: -1e9, to: 'other' }];
     for (const l of T.L) {
       if (l.who === k) {
-        const look = (l.dir && l.dir.l) || (l.m === 'sad' ? 'down' : null);
+        // gösterirken gösterdiği yere, dokunurken dokunduğu yere bakar
+        const look = (l.dir && l.dir.l) || (l.g === 'point' ? 'point' : l.g === 'touch' ? 'touch' : null) || (l.m === 'sad' ? 'down' : null);
         if (look) { S.push({ t: l.t - 0.15, to: look }); S.push({ t: l.t + Math.max(0.8, l.vd - 0.5), to: 'other' }); }
         else if (l.vd > 3.6) { const a = l.t + l.vd * (0.32 + hsh(l.sd, 3) * 0.1); S.push({ t: a, to: hsh(l.sd, 4) < 0.5 ? 'away' : 'down' }); S.push({ t: a + 0.9 + hsh(l.sd, 5) * 0.5, to: 'other' }); }
       } else S.push({ t: l.t + 0.12 + hsh(l.sd, 9) * 0.2, to: 'other' });
@@ -404,6 +407,8 @@
       if (to === 'away' || to === 'horizon') { const f = fw(), r = rt(), sg = hsh(this.seed, 2) < 0.5 ? 1 : -1; return [eye[0] + f[0] * 8 + r[0] * 5 * sg, eye[1] + (to === 'horizon' ? 0.3 : -0.4), eye[2] + f[2] * 8 + r[2] * 5 * sg]; }
       if (to === 'front') { const f = fw(); return [eye[0] + f[0] * 6, eye[1], eye[2] + f[2] * 6]; }
       if (to === 'point' && o.pointAt) return o.pointAt;
+      if (to === 'touch' && o.touch) return o.touch;
+      if (to === 'point' || to === 'touch') return o.other && o.other.head ? o.other.head : null;
       return null;
     };
     const ang = (to) => { const q = tgt(to); return q ? aim(R, eye, q) : [0, 0]; };
@@ -491,9 +496,11 @@
   };
   /* iki kişilik konuşmanın kamera kuruluşları: hP oyuncunun, hO karşısındakinin göz noktası; çizgi hep P'den
      karşıdakine tanımlıdır, böylece iki omuz üstü çekim de aynı yanda kalır (180° kuralı) */
-  K.dialogCams = (hP, hO, side, o = {}) => (kind, who) => {
+  K.dialogCams = (hP, hO, side, o = {}) => (kind, who, l) => {
     const sp = who === 'P' ? hP : hO, ls = who === 'P' ? hO : hP, sd = who === 'P' ? side : -side;
-    return kind === 'cu' ? K.setup.cu(sp, ls, sd, o.cu) : kind === 'two' ? K.setup.two(hP, hO, side, o.two) : K.setup.ots(sp, ls, sd, o.ots);
+    // başı öne düşen (hüzünlü, aşağı bakan) konuşanın yakın çekimi biraz aşağıdan: yüz şapkanın kenarının altında kalmasın
+    const down = l && (l.m === 'sad' || (l.dir && l.dir.l === 'down')), cu = down ? Object.assign({}, o.cu || {}, { up: -0.2 }) : o.cu;
+    return kind === 'cu' ? K.setup.cu(sp, ls, sd, cu) : kind === 'two' ? K.setup.two(hP, hO, side, o.two) : K.setup.ots(sp, ls, sd, o.ots);
   };
   /* Konuşma kurgusu: o = { talk, total, est: { d, cam, through }, out: { d, cam }, cam(kind, who, line) → kamera işlevi,
      min (en kısa çekim, sn), cu(l): yakın çekim istenen satır }. Döner: play()'in çekim listesi. */

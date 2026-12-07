@@ -322,13 +322,15 @@ const Story = {
     const all = Promise.all((lines || []).map(([w, x0]) => Audio_.voPreload(x0, I18N.lang, this.voSex(w))));
     return Promise.race([all, new Promise(r => setTimeout(r, 3000))]).catch(() => {});
   },
+  /* satırdan sonraki sessizlik: duyguya göre (hüzünlü, ağır satırdan sonra uzun; acil ve fısıltılı satırda kısa) */
+  cineGap(dir) { const m = dir && dir.m; return m === 'sad' || m === 'tender' || m === 'grave' || m === 'wistful' ? 0.75 : m === 'urgent' || m === 'whisper' ? 0.15 : 0.3; },
   async cineLines(lines, start = 3.4) {
     await this.voWait(lines);
     let t = start; const out = [];
     for (const [w, x0, dir] of lines || []) {
       const x = this.sFmt(x0), vd = Audio_.voDur(x0, I18N.lang, this.voSex(w)), d = Math.max(this.talkDur(x) * 0.95, vd ? vd + 0.35 : 0);
       // k: konuşanın harfi, dir: satırın oyun yönergesi (jest, bakış, duygu), env: kaydın şiddet zarfı (ağız ve jestler)
-      out.push({ t, d, w: this.sName(w), x, raw: x0, self: w === 'P', k: w, dir: dir || null, env: Audio_.voEnv(x0, I18N.lang, this.voSex(w)) }); t += d + 0.3;
+      out.push({ t, d, w: this.sName(w), x, raw: x0, self: w === 'P', k: w, dir: dir || null, env: Audio_.voEnv(x0, I18N.lang, this.voSex(w)) }); t += d + this.cineGap(dir);
     }
     return { lines: out, dur: t + 1.2 };
   },
@@ -340,7 +342,7 @@ const Story = {
     let t = 0;
     return src.map(([w, x0, dir]) => {
       const x = this.sFmt(x0), vd = Audio_.voDur(x0, I18N.lang, this.voSex(w)), d = Math.max(this.talkDur(x) * 0.95, vd ? vd + 0.35 : 0);
-      const o = { t, d, w: nm(w), x, raw: x0, self: w === 'P', k: w, dir: dir || null, env: Audio_.voEnv(x0, I18N.lang, this.voSex(w)) }; t += d + 0.3; return o;
+      const o = { t, d, w: nm(w), x, raw: x0, self: w === 'P', k: w, dir: dir || null, env: Audio_.voEnv(x0, I18N.lang, this.voSex(w)) }; t += d + this.cineGap(dir); return o;
     });
   },
   // props: sahneye özel eşyalar (ör. { deed: true }: finalde Sully'nin elinde tapu)

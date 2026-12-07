@@ -268,10 +268,10 @@
       return K.cutDialog({ talk: tl.T, total, min: 1.8,
         // ilan: kapı direğinde, yavaşça yaklaşır
         est: { d: lines.length ? 0 : 3.6, through: true, cam: (t, u) => ({ e: [6.9 - u * 0.45, 1.1 + u * 0.06, 13.7 - u * 0.22], c: [5.3, 0.95, 13.02], fov: 0.62, shake: 0.004 }) },
-        cam: (kind, who) => cams(kind, who === 'P' ? 'P' : 'S'),
+        cam: (kind, who, l) => cams(kind, who === 'P' ? 'P' : 'S', l),
         out: { seq: [
           // oyuncunun yüzü: babası arabaya dönerken
-          { d: OUT[0], hard: true, cam: K.setup.cu(hP, () => [FP[0] + 1, 1.6, FP[2] + 0.4], -1, { dist: 1.9, fov: 0.46 }) },
+          { d: OUT[0], hard: true, cam: K.setup.cu(hP, () => [FP[0] + 1, 1.6, FP[2] + 0.4], 1, { dist: 1.9, fov: 0.46 }) },
           // aile arabası doğan güneşe: oyuncu önde, sırtı kameraya
           { d: OUT[1], cam: (t, u) => ({ e: [PP[0] - 2.4 - u * 0.3, 1.75, PP[2] - 1.5], c: [WX0 + 6 + wDist(t) * 0.6, 1.5, WZ + 0.3], fov: 0.72 }) },
           // batıya sürüş: vinç yükselir, boş çiftlik ve ova

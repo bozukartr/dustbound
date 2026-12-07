@@ -736,6 +736,12 @@ const Cinema = (() => {
   }
   // sahne kurulurken: bu göz noktası (o ana kadar kurulan kasaba binalarına göre) açık mı
   const camClear = (e, c) => !solidAcc || !camRay(solidAcc, e, c).bad;
+  // görüş: gözden bu noktaya giden çizgiyi bir katı kesiyor mu (saçak tablası ve noktayı içine alan bina sayılmaz)
+  const camSees = (e, p) => {
+    if (!solidAcc) return true;
+    for (const B of solidAcc) { if (B.soft) continue; const lp = locP(B, p); if (inBox(B, lp)) continue; if (segBox(B, lp, locP(B, e), 0.05)) return false; }
+    return true;
+  };
 
   /* ---------------- Oynatıcı ---------------- */
   let el = null;
@@ -825,7 +831,9 @@ const Cinema = (() => {
       const sky = S.sky;
       /* çekimler: sahne satırlara göre kendi kurgusunu yapabilir (S.plan: konuşana kesme, tepki çekimi); yapmazsa sabit
          çekimler satırlara yetmediğinde orantılı uzatılır. Sahne tek bir S.cam veriyorsa tek çekim sayılır. */
-      let shots = S.plan ? S.plan(lines, opts.dur) : null;
+      // kurgu kurulurken kamera seçimi (camClear, camSees) sahnenin katılarını görür
+      let shots = null;
+      if (S.plan) { solidAcc = solids; try { shots = S.plan(lines, opts.dur); } finally { solidAcc = null; } }
       if (!shots) {
         shots = S.shots || [{ d: DUR, cam: (t) => S.cam(t) }];
         const base = shots.reduce((a, sh) => a + sh.d, 0);
@@ -1033,7 +1041,7 @@ const Cinema = (() => {
   }
   /* Başka dosyalardaki sahneler (hikâye sinematikleri) aynı yapı taşlarını kullanır */
   const kit = {
-    M4, V, C, ease, cl01, flatW, Mesh, building, town, tree, mountain, mesa, horseParts, rider, personParts, drawHorse, tufts, rock, worldTown, camClear, flame, beats,
+    M4, V, C, ease, cl01, flatW, Mesh, building, town, tree, mountain, mesa, horseParts, rider, personParts, drawHorse, tufts, rock, worldTown, camClear, camSees, flame, beats,
     build: (m) => m.build(gl), blob: () => blob,
     /* hazır köşe dizisinden (VSZ düzeninde) hareketli parça: ışığı gölgelendiricide hesaplanır (L: parçanın ışığı) */
     raw: (f32, L) => { const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, f32, gl.STATIC_DRAW); return { buf, n: f32.length / VSZ, emit: false, dyn: true, L: L || null }; },

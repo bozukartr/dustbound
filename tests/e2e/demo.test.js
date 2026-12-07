@@ -30,7 +30,7 @@ module.exports = {
       const q = fs.readFileSync(path.join(D, 'js', 'quests.js'), 'utf8');
       t.ok(!/\/\*|\n {2}/.test(q.slice(0, 4000)), 'kod küçültülmüş');
       // seslendirme: yalnızca Sully'nin hikâyesinin kayıtları (satır listesi ve senaryolar yok, kaynaklar var)
-      const L = JSON.parse(fs.readFileSync(path.join(ROOT, 'audio', 'vo', 'lines.json'), 'utf8')), sully = new Set(L.filter(l => l.story === 'sully' && l.lang === 'en').map(l => l.key));
+      const L = JSON.parse(fs.readFileSync(path.join(ROOT, 'audio', 'vo', 'lines.json'), 'utf8')), sully = new Set(L.filter(l => l.story === 'sully' && l.file !== 'story_sully2.js' && l.lang === 'en').map(l => l.key));
       const vo = fs.readdirSync(path.join(D, 'audio', 'vo', 'en')).map(f => f.replace(/\.(ogg|mp3)$/, '')), man = JSON.parse(fs.readFileSync(path.join(D, 'audio', 'vo', 'manifest.json'), 'utf8'));
       t.ok(vo.length > 0 && vo.every(k => sully.has(k)) && man.en.length === sully.size && man.en.every(k => sully.has(k)), 'pakette yalnızca Sully hikâyesinin seslendirmesi', { vo: vo.length, man: man.en.length, sully: sully.size });
       t.ok(!fs.existsSync(path.join(D, 'audio', 'vo', 'lines.json')) && fs.readdirSync(path.join(D, 'audio', 'vo')).every(f => !f.endsWith('.csv')) && fs.existsSync(path.join(D, 'audio', 'vo', 'KAYNAKLAR.md')), 'satır listesi ve senaryo yok, kaynaklar var');
