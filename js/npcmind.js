@@ -378,7 +378,9 @@ const NpcNav = {
       if (!this.world.blocked(e.x + Math.cos(a + wob * 2) * 9, e.y + Math.sin(a + wob * 2) * 9, e.r)) a += wob;
     }
     const av = this.avoidSteer(e, a, opt && opt.ignore), avSteer = av.steer, avSlow = av.slow, avWait = av.wait;   // ortak nesne: hemen kopyala
-    a += avSteer;
+    // uzun bekleyen (dar kapıda karşısındaki çekilmiyor) yana kaymaz, yavaşça düz ilerler: yana kayış pervaza sürtüp
+    // takılmaya, yeniden rotaya ve yeniden beklemeye döner (sıkışan gövdeler kısa süre birbirinin içinden geçer: ghostT)
+    if (!(avWait && (N.waitT || 0) >= 1.6)) a += avSteer;
     // dönüş hızı sınırlı: köşeler kavisle alınır; ters yöne dönerken olduğu yerde yavaşlar
     const turn = Math.abs(angDiff(e.ang, a));
     e.ang = turnTo(e.ang, a, dt * (Math.abs(avSteer) > 0.3 ? 8 : 4.6));
@@ -502,6 +504,9 @@ const NpcNav = {
         if (fwd < 0) continue;
         const lat = -dx * fy + dy * fx, R = rr + er;
         if (Math.abs(lat) > R || fwd > 26) continue;
+        // karşı karşıya yürüyen iki yayadan yalnızca biri yol verir: kimliği küçük olan öbürünü saymaz, düz geçer (öbürü
+        // onu bekler, beklerken de). İkisi birden yol verirse dar kapıda yana kayamayıp sırayla bekler, kilitlenirler
+        if (o !== P && o.kind === 'npc' && o.id > e.id && o.nav && Math.cos(o.ang - a) < -0.5) continue;
         // karşıdan gelen ya da duran: sağdan geç (ortadaysa sağ, yandaysa uzak taraf)
         steer += (Math.abs(lat) < 1.2 ? 1 : -Math.sign(lat)) * (1 - fwd / 26) * 0.9;
         if (fwd < R + 2) { if (slow > 0.35) slow = 0.35; if (fwd < R && Math.abs(lat) < R * 0.6) wait = true; }
