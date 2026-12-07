@@ -1145,7 +1145,13 @@ const HY = (() => {
     if (st.backGun) P.push({ c: [-3.4, -3.4, -1.3, 4.2, 0.62], col: rgb('#4a3020'), h: 18.4, dome: 0.5 });   // sırtta tüfek
     if (st.reload) reloadParts(P, L, st, coat, skin);
     else if (st.act) actParts(P, L, st, coat, skin, sw);
-    else if (st.aim && (st.wk === 'fists' || st.wk === 'knife')) {
+    else if (st.ropeH) {
+      // kement ipi elde: sağ el ipin yönüne uzanır (ip arkadaysa geride sürükler; fırlatışta baş üstünden öne iner);
+      // ip tam bu elden çıkar (Rope.holdLocal). Sol kol serbest, binerken dizginde
+      const h = st.ropeH;
+      armPart(P, coat, skin, 1, h[0], h[1], h[3]);
+      if (st.riding) armPart(P, coat, skin, -1, 4.8, -2.4, 18.6); else hangArm(P, coat, skin, -1, sw);
+    } else if (st.aim && (st.wk === 'fists' || st.wk === 'knife')) {
       // yumruk ya da bıçakla saldırı duruşu: iki el önde (silah yok), vuruşta öndeki el uzanır
       const s3 = st.swing > 0.2 ? 3 : 0;
       armPart(P, coat, skin, -1, 4.5 + s3, -2, 19); armPart(P, coat, skin, 1, 4.5, 2.5, 19);
@@ -1216,17 +1222,23 @@ const HY = (() => {
   /* Yerde yatan beden (ölü, yaralı, bağlı, uyuyan): gövde, bacaklar ve çizmeler, kollar yanda, baş */
   function lyingParts(L, st) {
     const coat = rgb(L.coat), pants = rgb(L.pants), skin = rgb(L.skin), shirt = rgb(L.shirt), hair = rgb(L.hairNow || L.hair), P = [];
+    const bnd = st.tied || st.lasso, ak = bnd ? 0.88 : 1;   // ipli: kollar gövdeye bağlı
     for (const sd of [-1, 1]) {
-      P.push({ c: [-3.6, sd * 1.45, -8.2, sd * 1.7, 1.0], col: pants, h: 3, dome: 1, tex: cloth });
-      P.push({ e: [-9, sd * 1.75, 1.0, 0.95], col: BOOT, h: 3.6, dome: 0.8 });
-      P.push({ c: [2.4, sd * 3.5, -1.2, sd * 4.5, 0.95], col: armCol(coat), h: 4.6, dome: 0.9, tex: cloth });
-      P.push({ e: [-1.8, sd * 4.65, 0.8, 0.78], col: skin, h: 4.8, dome: 0.6 });
+      P.push({ c: [-3.6, sd * 1.45 * (st.tied ? 0.8 : 1), -8.2, sd * 1.7 * (st.tied ? 0.7 : 1), 1.0], col: pants, h: 3, dome: 1, tex: cloth });
+      P.push({ e: [-9, sd * 1.75 * (st.tied ? 0.7 : 1), 1.0, 0.95], col: BOOT, h: 3.6, dome: 0.8 });
+      P.push({ c: [2.4, sd * 3.5 * ak, -1.2, sd * 4.5 * ak, 0.95], col: armCol(coat), h: 4.6, dome: 0.9, tex: cloth });
+      P.push({ e: [-1.8, sd * 4.65 * ak, 0.8, 0.78], col: skin, h: 4.8, dome: 0.6 });
     }
     P.push({ e: [0, 0, 5.2, 3.3], col: (x, y) => (x > 1.4 && Math.abs(y) < 0.7 + (x - 1.4) * 0.25) ? shirt : coat, h: 5, dome: 2.2, tex: cloth });
     // başın arkası saç, yüzü yukarı (şapkası düşmüş)
     P.push({ e: [5.7, 0, 2.3, 2.25], col: (x, y) => x > 6.7 - Math.abs(y) * 0.45 || Math.abs(y) > 1.75 ? hair : skin, h: 5.6, dome: 1.6, tex: (x, y) => x > 6.7 - Math.abs(y) * 0.45 ? strands(x, y) : 0 });
     P.push({ e: [5.5, 0, 0.45, 0.4], col: mix(skin, SHD, 0.1), h: 7.3, dome: 0.3 });
-    if (st.tied) { P.push({ e: [-7.6, 0, 0.6, 2.8], col: ROPE, h: 4, dome: 0.4 }); P.push({ e: [-0.6, 0, 0.6, 3.5], col: ROPE, h: 5.6, dome: 0.4 }); }
+    if (bnd) {
+      // ip gövdeyi sarar: göğüste kolların üstünden iki sargı; bağlıysa ayak bileklerinde de iki sargı (bükümlü, iki ton)
+      const tw = (lx, ly) => (Math.floor((lx + ly) * 1.5) & 1) ? ROPE : sh(ROPE, -0.24);
+      for (const x of [1.3, -0.1]) P.push({ c: [x, -5.1, x - 0.15, 5.1, 0.5], col: tw, h: 6.4, dome: 0.5 });
+      if (st.tied) for (const x of [-7.95, -7.15]) P.push({ c: [x, -2.6, x, 2.6, 0.42], col: tw, h: 4.4, dome: 0.4 });
+    }
     if (st.sleep !== undefined) {
       // uyku: başı eyerde, battaniye ayaklardan göğse (göğüs nefesle kabarır), şapka yüzünde
       const bc = rgb(st.blanket || '#6a3a2a'), bd = sh(bc, -0.22), b = st.sleep;
@@ -1594,9 +1606,11 @@ const HY = (() => {
      (sıçrama, düşüş), sc ölçek (çocuk) */
   function drawHuman(ctx, x, y, ang, L, st, z = 0, sc = 1, dens = S) {
     const wk = st.walkKey || walkKey(st.walk || 0, Math.min(1, st.mv || 0));
-    let key = wk + (st.aim && st.wk ? 'a' + st.wk : '') + (st.riding ? 'r' : '') + (st.lying ? 'l' + (st.tied ? 't' : '') : '') + (st.hasGun ? 'g' : '') + (st.backGun ? 'b' : '') + (st.hold || '') + (st.swing > 0.2 ? 's' : '');
+    let key = wk + (st.aim && st.wk ? 'a' + st.wk : '') + (st.riding ? 'r' : '') + (st.lying ? 'l' + (st.tied ? 't' : '') + (st.lasso ? 'L' : '') : '') + (st.hasGun ? 'g' : '') + (st.backGun ? 'b' : '') + (st.hold || '') + (st.swing > 0.2 ? 's' : '');
     // yeni duruşlar birkaç kareye nicemlenir (her kare ayrı önbellek sprite'ı)
     const ex = {};
+    // kement ipi elde: kolun yeri ipin yönüne göre (nicemli; ip aynı elden çıkar, Rope.holdLocal)
+    if (st.rope !== undefined && st.rope !== null && typeof Rope !== 'undefined') { const h = Rope.holdLocal(st.rope, st.swing || 0); ex.ropeH = h; key += 'P' + h[0].toFixed(1) + ',' + h[1].toFixed(1) + ',' + h[3]; } else ex.ropeH = null;
     if (st.sit !== undefined) { const qs = st.sit < 0.3 ? 0.15 : st.sit < 0.65 ? 0.5 : 0.9; ex.sit = qs; key += 'S' + qs + (st.chair && qs > 0.8 ? 'h' : ''); }
     if (st.sleep !== undefined) { const b = st.sleep > 0 ? 1 : 0; ex.sleep = b; key += 'z' + b + (st.blanket || ''); }
     if (st.kneel) {
@@ -2118,8 +2132,9 @@ const HY = (() => {
         const hv = P.heave, Y = P.yank, yk = Y ? Player.yankArm(Math.min(1, Y.t / Y.dur)) : 0, fo = Juice.flinchOff(P), rl = !Y && P.reloadPose();   // öğürürken gövde öne kasılır; atlıyı çekerken uzanıp asılır
         const ak = Y ? 'fists' : P.aimKind(), thr = ak === 'throw' || ak === 'lasso', aim = Y ? true : !rl && (P.aiming || P.swing > (thr ? 0 : 0.2)), fish = G.fishing && !P.carry;
         const bx = P.x + Math.cos(P.ang) * hv + (fo ? fo[0] : 0), by = P.y + Math.sin(P.ang) * hv + (fo ? fo[1] : 0), ba = P.ang + (fo ? fo[2] : 0);
-        human(bx, by, ba, P.lookNow(), { reload: rl || null, act: !Y && !rl ? P.act : null, walk: P.phase, mv: Math.min(1, P.mv), aim, wk: ak, crouch: P.crouch || P.retchT > 0, swing: Y ? yk : P.swing, draw: P.draw_, head: P.idleA || 0, hatK: P.hatK || 0, hold: fish ? 'rod' : null, hasGun: P.weapons.has('cattleman') || P.weapons.has('schofield'), backGun: P.weapons.has('repeater') || P.weapons.has('winchester') || P.weapons.has('rifle') || P.weapons.has('shotgun') }, P);
-        if (thr && aim && !P.carry) Juice.throwOver(fc, bx, by, ba, ak, P.swing);   // dönen ilmek, yanan fitil
+        const rh = P.weapon === 'lasso' && !P.carry && !Y ? P.ropeRel(ba) : null;   // kement ipi elde (js/rope.js holdLocal)
+        human(bx, by, ba, P.lookNow(), { reload: rl || null, act: !Y && !rl ? P.act : null, walk: P.phase, mv: Math.min(1, P.mv), aim, wk: ak, crouch: P.crouch || P.retchT > 0, swing: Y ? yk : P.swing, draw: P.draw_, head: P.idleA || 0, hatK: P.hatK || 0, hold: fish ? 'rod' : null, rope: rh, hasGun: P.weapons.has('cattleman') || P.weapons.has('schofield'), backGun: P.weapons.has('repeater') || P.weapons.has('winchester') || P.weapons.has('rifle') || P.weapons.has('shotgun') }, P);
+        if (thr && aim && !P.carry && rh === null) Juice.throwOver(fc, bx, by, ba, ak, P.swing);   // dönen ilmek, yanan fitil
         if (fish) Juice.fishDraw(fc, P, G.fishing);   // kamış, misina, şamandıra
         if (P.carry) Spr.carried(fc, P.carry, P.x - Math.cos(P.ang) * 0.8, P.y - Math.sin(P.ang) * 0.8, P.ang + Math.PI / 2, P.carry.kind === 'pelt' ? 0.9 : 0.8);
         continue;
@@ -2131,8 +2146,9 @@ const HY = (() => {
         if (!P.mountAnim) {
           const fo = Juice.flinchOff(P), rl = P.reloadPose(), rb = 1 + Juice.rearK(e) * 3, rc = P.rec, ak = P.aimKind(), thr = ak === 'throw' || ak === 'lasso';   // şahlanınca binici geriye yaslanır
           const rx = P.x - Math.cos(e.ang) * rb + (fo ? fo[0] : 0) + (rc ? rc.x : 0), ry = P.y - Math.sin(e.ang) * rb + (fo ? fo[1] : 0) + (rc ? rc.y : 0), ra = P.ang + (fo ? fo[2] : 0), ra2 = !rl && (P.aiming || (thr && P.swing > 0));
-          human(rx, ry, ra, P.lookNow(), { riding: true, aim: ra2, wk: ak, swing: thr ? P.swing : 0, draw: P.draw_, reload: rl, act: P.act }, P, 0);
-          if (thr && ra2) Juice.throwOver(fc, rx, ry, ra, ak, P.swing);
+          const rh = P.weapon === 'lasso' ? P.ropeRel(ra) : null;
+          human(rx, ry, ra, P.lookNow(), { riding: true, aim: ra2, wk: ak, swing: thr ? P.swing : 0, draw: P.draw_, reload: rl, act: P.act, rope: rh }, P, 0);
+          if (thr && ra2 && rh === null) Juice.throwOver(fc, rx, ry, ra, ak, P.swing);
         }
         else { const A = P.mountAnim, k = Math.min(1, A.t / A.dur), hop = Math.sin(k * Math.PI) * (A.on ? 6 : 5), seated = A.on ? k > 0.7 : k < 0.3; human(P.x, P.y, P.ang, P.lookNow(), seated ? { riding: true } : { walk: P.phase, mv: 0.5 }, P, hop); }
         continue;
@@ -2157,11 +2173,10 @@ const HY = (() => {
         const sc = e.child ? 0.7 : 1;
         if (e.dead || e.state === 'hurt' || e.bound) {
           if (e.dead && !e.inWater) { const pk = Math.min(1, (e.deadT || 0) / 6), r = 3 + 6 * pk; fc.fillStyle = `rgba(${130 - 62 * pk | 0},10,10,${(0.5 + 0.2 * pk) * (1 - 0.7 * Juice.soak(e))})`; fc.beginPath(); fc.ellipse(e.x + 2, e.y + 2, r * 1.1, r * 0.66, 0, 0, TAU); fc.fill(); }
-          human(e.x, e.y, e.ang, e.look, { lying: true, tied: e.state === 'tied' }, e, 0, sc);
+          human(e.x, e.y, e.ang, e.look, { lying: true, tied: e.state === 'tied', lasso: e.state === 'lassoed' }, e, 0, sc);   // ipliyse göğüste sargılar
           if (e.bound) {
             const ca = Math.cos(e.ang), sa = Math.sin(e.ang);
             if (e.wrig) { const o = 6.5 + Math.sin(e.wrig * 20); fc.fillStyle = 'rgba(255,255,255,0.5)'; fc.fillRect(e.x + ca * o - 0.6, e.y + sa * o - 0.4, 1.2, 0.8); }   // ipte kıvranma
-            if (e.state === 'lassoed') { fc.strokeStyle = '#c8a870'; fc.lineWidth = 0.9; fc.beginPath(); fc.ellipse(e.x, e.y, 4.2, 3, e.ang, 0, TAU); fc.stroke(); }
             if (e.state === 'downed' && e.downT > 0 && Math.sin(G.t * 3) > 0.6) { fc.fillStyle = 'rgba(240,230,200,0.7)'; fc.fillRect(e.x - 0.6, e.y - 9, 1.2, 1.2); fc.fillRect(e.x + 2, e.y - 10, 1, 1); }
           }
           continue;

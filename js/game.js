@@ -910,7 +910,8 @@ const G = {
         // ilmeğin yayı: elden hedefin gövde hizasına (yolun ortasında en yüksekte); ip arkasından açılır
         const u = Math.min(1, p.t / (p.dur || 0.4));
         p.z = (p.z0 !== undefined ? p.z0 : 14) + ((p.z1 !== undefined ? p.z1 : 3) - (p.z0 !== undefined ? p.z0 : 14)) * u + ROPE.ARC * Math.sin(Math.PI * u);
-        if (p.rope) { const h = Rope.hand(p.owner); Rope.step(p.rope, h, { x: p.x, y: p.y, z: p.z }, Math.hypot(p.x - h.x, p.y - h.y, p.z - h.z) * 1.06 + 4, dt); }
+        // ip avuçtan ilmeğin arkasındaki düğüme uzanır
+        if (p.rope) { const h = Rope.hand(p.owner), k = Rope.knot(p); Rope.step(p.rope, h, k, Math.hypot(k.x - h.x, k.y - h.y, k.z - h.z) * 1.06 + 4, dt); }
         if (wall) { this.ropeBack(p); end(); continue; }
         if (hit) {
           if (hit.kind === 'animal') this.lassoAnimal(hit);
@@ -1205,15 +1206,18 @@ const G = {
       else if (p.type === 'lasso') {
         // 3B görünümde ip gerçek yüksekliğiyle ayrıca çizilir (Rope.all3D)
         if (this._rope3D) continue;
-        if (p.rope) Rope.draw2D(ctx, p.rope); else { const o = p.owner; Spr.rope(ctx, o.x, o.y, p.x, p.y, 2); }
-        Rope.loop2D(ctx, p.x, p.y, p.z || 8, ROPE.LOOP, p.t * 14);
+        // yay: ilmek ekranda düz yolundan yayın yüksekliği kadar yukarıda; ip elden ilmeğin düğümüne
+        const u = Math.min(1, p.t / (p.dur || 0.4)), z0 = p.z0 !== undefined ? p.z0 : 14, zb = z0 + ((p.z1 !== undefined ? p.z1 : 3) - z0) * u, dz = (p.z || 8) - zb;
+        if (p.rope) Rope.draw2D(ctx, p.rope, undefined, Rope.knot(p).z - dz); else { const o = p.owner; Spr.rope(ctx, o.x, o.y, p.x, p.y, 2); }
+        Rope.fly2D(ctx, p, dz * ROPE.ZK);
       } else if (p.type === 'lassoback') { if (!this._rope3D && p.rope) Rope.draw2D(ctx, p.rope); }
       else if (p.type === 'dynamite') { Spr.shadow(ctx, p.x, p.y + 2, 3, 1.5, 0.3); ctx.save(); ctx.translate(p.x, p.y - p.z); ctx.rotate(p.t * 12); ctx.fillStyle = '#b02a20'; ctx.fillRect(-3, -1, 6, 2.4); ctx.restore(); }
     }
     // kementteki kişiye uzanan ip
     if (P.rope && !this._rope3D) {
       const e = P.rope;
-      if (P.ropeSim) { Rope.draw2D(ctx, P.ropeSim); const A = Rope.anchor(e), k = Math.min(1, (P.ropeCatchT || 0) / ROPE.TIGHT_T); Rope.loop2D(ctx, A.x, A.y, A.z, ROPE.LOOP + (ROPE.TIGHT - ROPE.LOOP) * k, 0.6); }
+      // ip avuçtan göğüsteki (hayvanda boyundaki) sargıya; ilmek önce gövdede sıkılır
+      if (P.ropeSim) { Rope.draw2D(ctx, P.ropeSim); const k = Math.min(1, (P.ropeCatchT || 0) / ROPE.TIGHT_T); if (k < 1) Rope.cinch2D(ctx, e, 1 - k); }
       else { const d = dist(P.x, P.y, e.x, e.y); Spr.rope(ctx, P.x, P.y, e.x, e.y, Math.max(0, 44 - d) * 0.25); }
     }
   },

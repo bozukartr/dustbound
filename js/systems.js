@@ -32,6 +32,12 @@ const CAMP_OWN = { near: 120, see: 700, lose: 2880, far: 1600, perHour: 0.05, pi
 
 /* Kapı kırma (breakDoor): basılı tutma, ilk vuruş, vuruş arası, omuz atma süresi, vuruş sayısı, son vuruştan sonra */
 const DOOR_BASH = { HOLD: 0.5, FIRST: 0.12, GAP: 0.42, LUNGE: 0.3, HITS: 3, AFTER: 0.5 };
+/* Kanun takviyesi (aranırken, lawUpdate): yeni kanun adamı oyuncunun dibinde ya da ekranında "yoktan" belirmez. En az
+   MIN px uzakta ve ekranın (PAD payıyla) dışında doğar, atlıdır; en yakın şerif ofisinin bulunduğu kasabanın yönünden
+   (oradan atla gelir) R uzaklıklarında yer aranır. Oyuncu SEEN sn'den beri görülmüyorsa takviye oyuncunun şimdiki yerine
+   değil son görüldüğü yere gelir (orayı arar); arama çemberinin dışına çıkıp gözden kaybolan oyuncuya hiç takviye gelmez
+   (kaçışın süresi işler) */
+const LAW_SPAWN = { MIN: 520, R: [560, 680, 800], SEEN: 3, PAD: 60 };
 const GameSystems = {
   /* ================= ZAMAN ================= */
   get dpy() { return (LIFE_PACES.find(p => p.id === this.pace) || LIFE_PACES[1]).dpy; },
@@ -804,12 +810,12 @@ const GameSystems = {
     L.spawnT -= dt;
     if (L.spawnT <= 0) {
       L.spawnT = 7;
-      const want = Math.min(8, 1 + L.level * 2);
-      if (lawmen.filter(e => e.hostile).length < want && this.suspect()) {
+      const want = Math.min(8, 1 + L.level * 2), away = out && L.unseen > LAW_SPAWN.SEEN;
+      if (!away && lawmen.filter(e => e.hostile).length < want && this.suspect()) {
         for (let k = 0; k < 2; k++) {
-          const pos = this.findSpawnPos(P.x, P.y, 330, 430);
+          const pos = this.lawSpawnPos();
           if (!pos) continue;
-          const n = new NPC(pos[0], pos[1], 'law', { hostile: true, mounted: P.riding ? true : chance(0.3), weapon: L.level >= 3 ? 'repeater' : pick(['cattleman', 'repeater']) });
+          const n = new NPC(pos[0], pos[1], 'law', { hostile: true, mounted: true, weapon: L.level >= 3 ? 'repeater' : pick(['cattleman', 'repeater']) });
           n.personal = false;
           // ekip son bildirilen yere gelir (oyuncunun şimdiki yerini bilmez), görünce izler (js/npcsense.js)
           n.lkp = { x: L.lastX + rnd(-40, 40), y: L.lastY + rnd(-40, 40) }; n.sees = false; n.aw = 1; n.awState = 'alert'; n.alertT = -9;
@@ -1503,6 +1509,30 @@ const GameSystems = {
 
   /* ================= DOĞMA (SPAWN) ================= */
   addEnt(e) { this.ents.push(e); return e; },
+  /* Kanun takviyesinin doğacağı yer (LAW_SPAWN): görülüyorsa oyuncunun, değilse son görüldüğü yerin çevresinde, en
+     yakın şerifli kasabanın yönünden başlayarak; oyuncudan en az MIN px uzakta ve ekranın dışında. Bulunamazsa null */
+  lawSpawnPos() {
+    const L = this.law, P = this.player, seen = L.unseen < LAW_SPAWN.SEEN;
+    const bx = seen ? P.x : L.lastX, by = seen ? P.y : L.lastY;
+    const t = this.nearestTown(bx, by, (t) => t.buildings.some(b => b.type === 'sheriff')) || this.nearestTown(bx, by);
+    const a0 = t ? Math.atan2(t.cy - by, t.cx - bx) : Math.random() * TAU;
+    const ok = (x, y) => dist(x, y, P.x, P.y) >= LAW_SPAWN.MIN && !this.inSight(x, y, LAW_SPAWN.PAD);
+    for (const da of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 2, -2, Math.PI]) for (const r of LAW_SPAWN.R) {
+      const x = bx + Math.cos(a0 + da) * r, y = by + Math.sin(a0 + da) * r;
+      if (!ok(x, y)) continue;
+      const pos = this.findSpawnPos(x, y, 0, 40);
+      if (pos && ok(pos[0], pos[1])) return pos;
+    }
+    return null;
+  },
+  /* (x, y) oyuncunun ekranında mı: 2B'de kamera dikdörtgeni; 3B'de eğik kameranın izdüşümü (yerde ya da baş hizasında) */
+  inSight(x, y, pad = 0) {
+    if (typeof D3 !== 'undefined' && D3.on3D && D3.on3D() && D3.w2s) {
+      const K = D3.state.cam, on = (h) => { const q = D3.w2s(x, y, h); return q[0] > -pad && q[0] < K.vw + pad && q[1] > -pad && q[1] < K.vh + pad; };
+      return on(0) || on(26);
+    }
+    return this.onScreen(x, y, pad);
+  },
   findSpawnPos(cx, cy, r0, r1, road) {
     const W = this.world;
     for (let k = 0; k < 24; k++) {

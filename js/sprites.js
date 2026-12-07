@@ -2237,7 +2237,7 @@ const Spr = {
           this.ell(ctx, x + 2, y + 2, r * 1.1, r * 0.66, `rgba(${130 - 62 * pk | 0},10,10,${(0.5 + 0.2 * pk) * (1 - 0.7 * (st.soak || 0))})`);
         } else if (!st.noPool) this.shadow(ctx, x, y + 1.5, 7, 3.4, 0.22);
       }
-      HY.drawHuman(ctx, x, y, ang, look, { lying: true, tied: st.tied, sleep: st.sleep, blanket: st.blanket }, 0, 1, dens);
+      HY.drawHuman(ctx, x, y, ang, look, { lying: true, tied: st.tied, lasso: st.lasso, sleep: st.sleep, blanket: st.blanket }, 0, 1, dens);
       if (st.wriggle) { const o = 6.5 + Math.sin(st.wriggle * 20); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(x + Math.cos(ang) * o - 0.6, y + Math.sin(ang) * o - 0.4, 1.2, 0.8); }   // ipte kıvranma
       return;
     }
