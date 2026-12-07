@@ -1,9 +1,9 @@
 'use strict';
 /* Kasaba sakinleri binalara yürüyerek girer, kapıda kaybolmaz (js/townlife.js walkIn, js/npcmind.js interiorRoute):
    dükkân sahibi sabah gelip kapıyı açar (saat gelince dükkân kendiliğinden açılmaz), içeri yürür, tezgâhın arkasına geçip
-   tezgâhtar olur; müşteri içeri yürür, tezgâhın önünde bakınır, kapıdan yürüyerek çıkar; saloona gelen boş bir sandalyeye
-   yürüyüp oturur; akşam sahibi tezgâhtan kalkar, kapıdan çıkar, çıkınca dükkânı kilitler. Her dükkânda tezgâhın arkasına
-   kapıdan yürüyerek varılır (js/world.js staffPassage) */
+   tezgâhtar olur; müşteri içeri yürür, tezgâhın önünde bakınır, kapıdan yürüyerek çıkar; dükkân doluyken gelen müşteri
+   kapıda kaybolmaz, kapıdan döner; saloona gelen boş bir sandalyeye yürüyüp oturur; akşam sahibi tezgâhtan kalkar, kapıdan
+   çıkar, çıkınca dükkânı kilitler. Her dükkânda tezgâhın arkasına kapıdan yürüyerek varılır (js/world.js staffPassage) */
 module.exports = {
   name: 'Binalara yürüyerek girme, dükkânı sahibinin açması',
   timeout: 300000,
@@ -16,6 +16,33 @@ module.exports = {
       window.SB = TW.buildings.find(b => b.type === 'general');
       window.KR = G.keeperOf(SB);
       // dükkânın yakınında (60 px) iki kare arasındaki en büyük sıçrama: ışınlanma yok
+      // kapının önünde boş bir yer (dünya rastgele: kapının önünde çit, yalak ya da park etmiş araba olabilir)
+      window.FREE = (b, NPCo) => {
+        for (const dy of [44, 36, 52, 28, 60]) for (const dx of [26, -26, 14, -14, 38, -38, 0]) {
+          const x = b.door.x + dx, y = b.door.y + dy;
+          if (G.world.blocked(x, y, 7) || G.world.buildingAtPx(x, y) || G.solidAt(x, y, 7, NPCo)) continue;
+          if (G.ents.some(o => o !== NPCo && !o.remove && (o.kind === 'npc' || o.kind === 'horse') && dist(o.x, o.y, x, y) < 12)) continue;
+          return [x, y];
+        }
+        return [b.door.x + 30, b.door.y + 50];
+      };
+      // yapının görünen müşterilerini (içeride ya da içeri yürüyen) evlerine yolla: dükkân dolu olmasın
+      window.EMPTY = (b) => {
+        for (const o of G.ents) {
+          if (!o.res || o.remove || o.dead || o.staffOf) continue;
+          if ((o.goal && o.goal.b === b) || o.browseB === b || o.seatB === b || G.world.buildingAtPx(o.x, o.y) === b) { o.remove = true; if (o.res.ent === o) { o.res.ent = null; o.res.inside = o.res.home; } }
+        }
+        if (b.patrons) b.patrons = b.patrons.filter(o => !o.remove);
+        G.ents = G.ents.filter(e => !e.remove);
+      };
+      // sakini kapının önünde boş bir yerde, verilen planla yürüt
+      window.WALKER = (r0, b, plan) => {
+        if (r0.ent) r0.ent.remove = true; r0.ent = null; r0.inside = null; G.ents = G.ents.filter(e => !e.remove);
+        const n = new NPC(b.door.x, b.door.y + 40, 'town', { look: r0.look, name: r0.name }); n.town = TW.id; n.keepTown = true; n.res = r0; r0.ent = n;
+        [n.x, n.y] = FREE(b, n);
+        n.plan = plan; n.planKey = plan.act + ':' + b.id; G.addEnt(n);
+        return n;
+      };
       window.JUMP = () => { let last = null, m = 0; return (e, b) => { if (!e) return m; if (last && last.e === e && dist(e.x, e.y, b.door.x, b.door.y) < 120) m = Math.max(m, Math.hypot(e.x - last.x, e.y - last.y)); last = { e, x: e.x, y: e.y }; return m; }; };
     });
 
@@ -69,12 +96,10 @@ module.exports = {
     await t.step('müşteri kapıda kaybolmaz: içeri yürür, tezgâhın önünde bakınır, kapıdan yürüyerek çıkar', async () => {
       const r = await p.evaluate(() => {
         const b = SB;
-        TH.inside(b); RUN(0.5);
+        TH.inside(b); RUN(0.5); EMPTY(b);
         const r0 = G.residents(TW).find(x => x.occ === 'homemaker' && !x.dead);
-        if (r0.ent) r0.ent.remove = true; r0.ent = null; r0.inside = null; G.ents = G.ents.filter(e => !e.remove);
-        const n = new NPC(b.door.x + 30, b.door.y + 50, 'town', { look: r0.look, name: r0.name }); n.town = TW.id; n.keepTown = true; n.res = r0; r0.ent = n;
         r0.errDay = G.day + (G.hour >= 14 ? 0.5 : 0); r0.ei = 0; r0.errands = [b];
-        n.plan = { act: 'errand', b }; n.planKey = 'errand:' + b.id; G.addEnt(n);
+        WALKER(r0, b, { act: 'errand', b });
         const S = G.schedule; G.schedule = (r) => r === r0 ? { act: 'errand' } : S.call(G, r);
         let inside = 0, browse = null, out = false, vanished = false;
         const J = JUMP();
@@ -97,15 +122,45 @@ module.exports = {
       t.ok(r.jump < 6, 'ışınlanma yok', r.jump);
     });
 
+    await t.step('dükkân doluyken gelen müşteri kapıda kaybolmaz: kapıdan döner, sıradaki işine gider', async () => {
+      const r = await p.evaluate(() => {
+        const b = SB;
+        TH.goto(b.door.x + 60, b.door.y + 90); RUN(0.5); EMPTY(b);
+        const r0 = G.residents(TW).filter(x => x.occ === 'homemaker' && !x.dead)[1] || G.residents(TW).find(x => x.occ === 'homemaker' && !x.dead);
+        r0.errDay = G.day + (G.hour >= 14 ? 0.5 : 0); r0.ei = 0; r0.errands = [b];
+        WALKER(r0, b, { act: 'errand', b });
+        // dükkân dolu (içeride üç müşteri)
+        const C = G.customers; G.customers = (x, self) => x === b ? 3 : C.call(G, x, self);
+        const S = G.schedule; G.schedule = (r) => r === r0 ? { act: 'errand' } : S.call(G, r);
+        let inside = 0, vanished = false, atDoor = false, left = false, walked = 0, last = null;
+        try {
+          RUN(60, () => {
+            const e = r0.ent;
+            if (!e || e.remove) { vanished = true; return true; }
+            if (G.world.buildingAtPx(e.x, e.y) === b) inside++;
+            if (dist(e.x, e.y, b.door.x, b.door.y) < 12) atDoor = true;
+            if (atDoor && r0.ei > 0) left = true;
+            // döndükten sonra yürüdüğü yol
+            if (left && last) walked += Math.hypot(e.x - last.x, e.y - last.y);
+            last = { x: e.x, y: e.y };
+            return walked > 32;
+          });
+        } finally { G.customers = C; G.schedule = S; }
+        const e = r0.ent;
+        return { inside, vanished, atDoor, left, walked: Math.round(walked), plan: e && e.plan && e.plan.act };
+      });
+      t.ok(r.atDoor && !r.vanished, 'kapıya geldi, kaybolmadı', r);
+      t.ok(r.inside === 0 && r.left, 'dolu dükkâna girmedi, alışverişi atladı', r);
+      t.ok(r.walked > 30, 'kapıdan yürüyerek uzaklaştı', r);
+    });
+
     await t.step('saloona gelen kapıda kaybolmaz: boş bir sandalyeye yürüyüp oturur', async () => {
       const r = await p.evaluate(() => {
         const b = TW.buildings.find(x => (x.type === 'saloon' || x.type === 'cantina') && x.seats && x.seats.length);
         if (!b) return { none: true };
-        TH.inside(b); RUN(0.5);
+        TH.inside(b); RUN(0.5); EMPTY(b);
         const r0 = G.residents(TW).find(x => x.occ === 'drifter' && !x.dead) || G.residents(TW).find(x => x.occ === 'laborer' && !x.dead);
-        if (r0.ent) r0.ent.remove = true; r0.ent = null; r0.inside = null; G.ents = G.ents.filter(e => !e.remove);
-        const n = new NPC(b.door.x + 20, b.door.y + 40, 'town', { look: r0.look, name: r0.name }); n.town = TW.id; n.keepTown = true; n.res = r0; r0.ent = n;
-        n.plan = { act: 'saloon', b }; n.planKey = 'saloon:' + b.id; G.addEnt(n);
+        WALKER(r0, b, { act: 'saloon', b });
         const S = G.schedule; G.schedule = (r) => r === r0 ? { act: 'saloon', b } : S.call(G, r);
         let inside = 0, vanished = false;
         try {

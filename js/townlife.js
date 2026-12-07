@@ -1053,7 +1053,7 @@ const TownLifeSystems = {
      - saloona gelen boş bir sandalyeye oturur;
      - öbür açık yapılarda (kilise, otel, istasyon...) kapıdan bir iki adım içeri girer.
      Oyuncu o yapının içinde değilse içeri girince gizlenir (dışarıdan duvarlar örter; eski zamanlama sürer).
-     Kilitli yapıda (ev) kapıda gizlenir: false; kapalı dükkândaki alışveriş atlanır: 'skip' */
+     Kilitli yapıda (ev) kapıda gizlenir: false; kapalı ya da dolu dükkândaki alışveriş atlanır: 'skip' (kapıdan döner) */
   walkIn(e, b) {
     const r = e.res, p = e.plan || {};
     if (!b || !b.enter || b.shut || !b.door || b.type === 'house' || b.home !== undefined || (b.def && b.def.lock)) return false;
@@ -1069,11 +1069,12 @@ const TownLifeSystems = {
     if (p.act === 'saloon' && b.seats && b.seats.length) {
       const s = this.freeInSeat(b, e);
       if (s) { e.goal = { x: s.x, y: s.y, kind: 'sit', ang: s.ang, b, seatIn: s }; return true; }
-      return false;
-    }
-    if (b.staff && ['errand', 'shelter', 'in'].includes(p.act)) {
-      if (this.customers(b, e) >= WALKIN.MAX) return false;
-      const s = this.browseSpot(b, e);
+      // boş sandalye yok: kapıda kaybolmaz, içeri girip ayakta durur (aşağıda)
+    } else if (b.staff && ['errand', 'shelter', 'in'].includes(p.act)) {
+      // dükkân dolu: alışverişe gelen kapıda kaybolmaz, kapıdan döner (sıradaki işine); sığınan ya da işi olan içeri girer
+      const full = this.customers(b, e) >= WALKIN.MAX;
+      if (full && p.act === 'errand') return 'skip';
+      const s = !full && this.browseSpot(b, e);
       if (s) { e.goal = { x: s.x, y: s.y, kind: 'inside', b, role: 'shop' }; return true; }
     }
     // kapıdan bir iki adım içeri
