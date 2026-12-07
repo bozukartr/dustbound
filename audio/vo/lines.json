@@ -8,7 +8,11 @@
   "sex": null,
   "name": "Baba / Father",
   "text": "Son kez soruyorum, {ad}. Doğuda akrabaların yanında hepimize iş var.",
-  "read": "Son kez soruyorum. Doğuda akrabaların yanında hepimize iş var."
+  "read": "Son kez soruyorum. Doğuda akrabaların yanında hepimize iş var.",
+  "dir": {
+   "g": "point",
+   "m": "tired"
+  }
  },
  {
   "lang": "tr",
@@ -19,7 +23,11 @@
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Ben bu ovadan başka yer bilmem, baba.",
-  "read": "Ben bu ovadan başka yer bilmem, baba."
+  "read": "Ben bu ovadan başka yer bilmem, baba.",
+  "dir": {
+   "l": "away",
+   "m": "quiet"
+  }
  },
  {
   "lang": "tr",
@@ -30,7 +38,11 @@
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Ben bu ovadan başka yer bilmem, baba.",
-  "read": "Ben bu ovadan başka yer bilmem, baba."
+  "read": "Ben bu ovadan başka yer bilmem, baba.",
+  "dir": {
+   "l": "away",
+   "m": "quiet"
+  }
  },
  {
   "lang": "tr",
@@ -41,7 +53,12 @@
   "sex": null,
   "name": "Baba / Father",
   "text": "Bilirim. Ben de bilmezdim.",
-  "read": "Bilirim. Ben de bilmezdim."
+  "read": "Bilirim. Ben de bilmezdim.",
+  "dir": {
+   "g": "still",
+   "l": "down",
+   "m": "sad"
+  }
  },
  {
   "lang": "tr",
@@ -52,7 +69,11 @@
   "sex": null,
   "name": "Baba / Father",
   "text": "Kasabada Sully'ye uğra. Seni sorar.",
-  "read": "Kasabada Sully'ye uğra. Seni sorar."
+  "read": "Kasabada Sully'ye uğra. Seni sorar.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
  },
  {
   "lang": "tr",
@@ -63,7 +84,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Otuz bir yıl oldu bu yolu ilk sürdüğüm.",
-  "read": "Otuz bir yıl oldu bu yolu ilk sürdüğüm."
+  "read": "Otuz bir yıl oldu bu yolu ilk sürdüğüm.",
+  "dir": {
+   "l": "horizon",
+   "m": "wistful"
+  }
  },
  {
   "lang": "tr",
@@ -74,7 +99,10 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Martha arabanın üstündeydi, ben yanında yürüyordum. At alacak paramız yoktu.",
-  "read": "Martha arabanın üstündeydi, ben yanında yürüyordum. At alacak paramız yoktu."
+  "read": "Martha arabanın üstündeydi, ben yanında yürüyordum. At alacak paramız yoktu.",
+  "dir": {
+   "m": "wistful"
+  }
  },
  {
   "lang": "tr",
@@ -85,7 +113,10 @@
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Ya şimdi?",
-  "read": "Ya şimdi?"
+  "read": "Ya şimdi?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "tr",
@@ -96,7 +127,10 @@
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Ya şimdi?",
-  "read": "Ya şimdi?"
+  "read": "Ya şimdi?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "tr",
@@ -107,7 +141,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Şimdi at var.",
-  "read": "Şimdi at var."
+  "read": "Şimdi at var.",
+  "dir": {
+   "g": "touch",
+   "m": "wry"
+  }
  },
  {
   "lang": "tr",
@@ -118,7 +156,12 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "...Martha yok.",
-  "read": "...Martha yok."
+  "read": "...Martha yok.",
+  "dir": {
+   "g": "still",
+   "l": "down",
+   "m": "sad"
+  }
  },
  {
   "lang": "tr",
@@ -129,7 +172,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Neyse. Tavuklar beni bekler, ben de onları.",
-  "read": "Neyse. Tavuklar beni bekler, ben de onları."
+  "read": "Neyse. Tavuklar beni bekler, ben de onları.",
+  "dir": {
+   "g": "small",
+   "m": "wry"
+  }
  },
  {
   "lang": "tr",
@@ -140,7 +187,12 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Şşt. Duydun mu?",
-  "read": "Şşt. Duydun mu?"
+  "read": "Şşt. Duydun mu?",
+  "dir": {
+   "g": "shh",
+   "l": "away",
+   "m": "whisper"
+  }
  },
  {
   "lang": "tr",
@@ -151,7 +203,12 @@
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Rüzgâr mı?",
-  "read": "Rüzgâr mı?"
+  "read": "Rüzgâr mı?",
+  "dir": {
+   "g": "ask",
+   "l": "away",
+   "m": "quiet"
+  }
  },
  {
   "lang": "tr",
@@ -162,7 +219,12 @@
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Rüzgâr mı?",
-  "read": "Rüzgâr mı?"
+  "read": "Rüzgâr mı?",
+  "dir": {
+   "g": "ask",
+   "l": "away",
+   "m": "quiet"
+  }
  },
  {
   "lang": "tr",
@@ -173,7 +235,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Rüzgâr tavuk kaçırmaz.",
-  "read": "Rüzgâr tavuk kaçırmaz."
+  "read": "Rüzgâr tavuk kaçırmaz.",
+  "dir": {
+   "g": "small",
+   "m": "wry"
+  }
  },
  {
   "lang": "tr",
@@ -184,7 +250,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Çakallar. Üç gecedir geliyorlar. Kümesin oraya, çabuk!",
-  "read": "Çakallar. Üç gecedir geliyorlar. Kümesin oraya, çabuk!"
+  "read": "Çakallar. Üç gecedir geliyorlar. Kümesin oraya, çabuk!",
+  "dir": {
+   "g": "point",
+   "m": "urgent"
+  }
  },
  {
   "lang": "tr",
@@ -195,7 +265,12 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Sana bir şey söylemem lazım. Bunu duymayı hak ediyorsun.",
-  "read": "Sana bir şey söylemem lazım. Bunu duymayı hak ediyorsun."
+  "read": "Sana bir şey söylemem lazım. Bunu duymayı hak ediyorsun.",
+  "dir": {
+   "g": "still",
+   "l": "down",
+   "m": "grave"
+  }
  },
  {
   "lang": "tr",
@@ -206,7 +281,10 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Geçen ay bankaya gidiyordum. Tapu yanımdaydı; kredi için göstermem gerekiyordu.",
-  "read": "Geçen ay bankaya gidiyordum. Tapu yanımdaydı; kredi için göstermem gerekiyordu."
+  "read": "Geçen ay bankaya gidiyordum. Tapu yanımdaydı; kredi için göstermem gerekiyordu.",
+  "dir": {
+   "m": "grave"
+  }
  },
  {
   "lang": "tr",
@@ -217,7 +295,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Yolda üç atlı çıktı önüme. Önde giden kızıl sakallıydı. Gülüyordu.",
-  "read": "Yolda üç atlı çıktı önüme. Önde giden kızıl sakallıydı. Gülüyordu."
+  "read": "Yolda üç atlı çıktı önüme. Önde giden kızıl sakallıydı. Gülüyordu.",
+  "dir": {
+   "l": "horizon",
+   "m": "bitter"
+  }
  },
  {
   "lang": "tr",
@@ -228,7 +310,11 @@
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Ne aldılar?",
-  "read": "Ne aldılar?"
+  "read": "Ne aldılar?",
+  "dir": {
+   "g": "ask",
+   "m": "quiet"
+  }
  },
  {
   "lang": "tr",
@@ -239,7 +325,11 @@
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Ne aldılar?",
-  "read": "Ne aldılar?"
+  "read": "Ne aldılar?",
+  "dir": {
+   "g": "ask",
+   "m": "quiet"
+  }
  },
  {
   "lang": "tr",
@@ -250,7 +340,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Cüzdanımı. Saatimi. Bir de tapuyu.",
-  "read": "Cüzdanımı. Saatimi. Bir de tapuyu."
+  "read": "Cüzdanımı. Saatimi. Bir de tapuyu.",
+  "dir": {
+   "g": "beat",
+   "m": "bitter"
+  }
  },
  {
   "lang": "tr",
@@ -261,7 +355,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Tapu kimdeyse toprak onundur, öyle diyorlar. Şu ev, şu tavuklar, Martha'nın mezarı... hepsi bir kâğıt parçasına bağlı.",
-  "read": "Tapu kimdeyse toprak onundur, öyle diyorlar. Şu ev, şu tavuklar, Martha'nın mezarı... hepsi bir kâğıt parçasına bağlı."
+  "read": "Tapu kimdeyse toprak onundur, öyle diyorlar. Şu ev, şu tavuklar, Martha'nın mezarı... hepsi bir kâğıt parçasına bağlı.",
+  "dir": {
+   "l": "away",
+   "m": "sad"
+  }
  },
  {
   "lang": "tr",
@@ -272,7 +370,10 @@
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Şerife gitmedin mi?",
-  "read": "Şerife gitmedin mi?"
+  "read": "Şerife gitmedin mi?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "tr",
@@ -283,7 +384,10 @@
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Şerife gitmedin mi?",
-  "read": "Şerife gitmedin mi?"
+  "read": "Şerife gitmedin mi?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "tr",
@@ -294,7 +398,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Gittim. \"Adamım yok, Sully\" dedi. Otuz yıl vergi ödedim, adamı yokmuş.",
-  "read": "Gittim. \"Adamım yok, Sully\" dedi. Otuz yıl vergi ödedim, adamı yokmuş."
+  "read": "Gittim. \"Adamım yok, Sully\" dedi. Otuz yıl vergi ödedim, adamı yokmuş.",
+  "dir": {
+   "g": "strong",
+   "m": "bitter"
+  }
  },
  {
   "lang": "tr",
@@ -305,7 +413,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Neyse. Yarın erken kalk. Banka faiz bekler, ben de ahırın çatısını.",
-  "read": "Neyse. Yarın erken kalk. Banka faiz bekler, ben de ahırın çatısını."
+  "read": "Neyse. Yarın erken kalk. Banka faiz bekler, ben de ahırın çatısını.",
+  "dir": {
+   "g": "small",
+   "m": "wry"
+  }
  },
  {
   "lang": "tr",
@@ -316,7 +428,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Konuşmayı bana bırak. Şerif beni sever.",
-  "read": "Konuşmayı bana bırak. Şerif beni sever."
+  "read": "Konuşmayı bana bırak. Şerif beni sever.",
+  "dir": {
+   "g": "chest",
+   "m": "confident"
+  }
  },
  {
   "lang": "tr",
@@ -327,7 +443,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Yani... eskiden severdi.",
-  "read": "Yani... eskiden severdi."
+  "read": "Yani... eskiden severdi.",
+  "dir": {
+   "g": "shrug",
+   "m": "wry"
+  }
  },
  {
   "lang": "tr",
@@ -338,7 +458,10 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Barmene bir içki ısmarla. Sonra sus.",
-  "read": "Barmene bir içki ısmarla. Sonra sus."
+  "read": "Barmene bir içki ısmarla. Sonra sus.",
+  "dir": {
+   "m": "calm"
+  }
  },
  {
   "lang": "tr",
@@ -349,7 +472,10 @@
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Susmak mı?",
-  "read": "Susmak mı?"
+  "read": "Susmak mı?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "tr",
@@ -360,7 +486,10 @@
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Susmak mı?",
-  "read": "Susmak mı?"
+  "read": "Susmak mı?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "tr",
@@ -371,7 +500,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "İnsanlar sessizliğe dayanamaz. Doldurmak için ağızlarından ne çıktığını bilmezler.",
-  "read": "İnsanlar sessizliğe dayanamaz. Doldurmak için ağızlarından ne çıktığını bilmezler."
+  "read": "İnsanlar sessizliğe dayanamaz. Doldurmak için ağızlarından ne çıktığını bilmezler.",
+  "dir": {
+   "g": "open",
+   "m": "wry"
+  }
  },
  {
   "lang": "tr",
@@ -382,7 +515,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Senin yaşındayken ben de böyle toprakta uyurdum. Sırtım daha az ağrırdı.",
-  "read": "Senin yaşındayken ben de böyle toprakta uyurdum. Sırtım daha az ağrırdı."
+  "read": "Senin yaşındayken ben de böyle toprakta uyurdum. Sırtım daha az ağrırdı.",
+  "dir": {
+   "g": "small",
+   "m": "wry"
+  }
  },
  {
   "lang": "tr",
@@ -393,7 +530,11 @@
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Neden yardım ediyorsun bana, Sully? İlk günden beri.",
-  "read": "Neden yardım ediyorsun bana, Sully? İlk günden beri."
+  "read": "Neden yardım ediyorsun bana, Sully? İlk günden beri.",
+  "dir": {
+   "g": "ask",
+   "m": "quiet"
+  }
  },
  {
   "lang": "tr",
@@ -404,7 +545,11 @@
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Neden yardım ediyorsun bana, Sully? İlk günden beri.",
-  "read": "Neden yardım ediyorsun bana, Sully? İlk günden beri."
+  "read": "Neden yardım ediyorsun bana, Sully? İlk günden beri.",
+  "dir": {
+   "g": "ask",
+   "m": "quiet"
+  }
  },
  {
   "lang": "tr",
@@ -415,7 +560,12 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Bilmem.",
-  "read": "Bilmem."
+  "read": "Bilmem.",
+  "dir": {
+   "g": "still",
+   "l": "away",
+   "m": "quiet"
+  }
  },
  {
   "lang": "tr",
@@ -426,7 +576,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Belki bana edilmeyen yardımı ödüyorumdur. Belki de konuşacak birini arıyordum.",
-  "read": "Belki bana edilmeyen yardımı ödüyorumdur. Belki de konuşacak birini arıyordum."
+  "read": "Belki bana edilmeyen yardımı ödüyorumdur. Belki de konuşacak birini arıyordum.",
+  "dir": {
+   "l": "away",
+   "m": "tender"
+  }
  },
  {
   "lang": "tr",
@@ -437,7 +591,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Ye bir şeyler, sonra uyu. Nöbeti ben tutarım; zaten uyuyamam.",
-  "read": "Ye bir şeyler, sonra uyu. Nöbeti ben tutarım; zaten uyuyamam."
+  "read": "Ye bir şeyler, sonra uyu. Nöbeti ben tutarım; zaten uyuyamam.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
  },
  {
   "lang": "tr",
@@ -448,7 +606,10 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Dört kişi. Biri nöbette, o da uyukluyor.",
-  "read": "Dört kişi. Biri nöbette, o da uyukluyor."
+  "read": "Dört kişi. Biri nöbette, o da uyukluyor.",
+  "dir": {
+   "m": "whisper"
+  }
  },
  {
   "lang": "tr",
@@ -459,7 +620,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Kızıl olanı görüyor musun? Ateşin başında, ayakta.",
-  "read": "Kızıl olanı görüyor musun? Ateşin başında, ayakta."
+  "read": "Kızıl olanı görüyor musun? Ateşin başında, ayakta.",
+  "dir": {
+   "g": "point",
+   "m": "whisper"
+  }
  },
  {
   "lang": "tr",
@@ -470,7 +635,10 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Onu canlı istiyorum, {ad}. Ölüsü bana tapuyu geri verir ama hesap vermez.",
-  "read": "Onu canlı istiyorum. Ölüsü bana tapuyu geri verir ama hesap vermez."
+  "read": "Onu canlı istiyorum. Ölüsü bana tapuyu geri verir ama hesap vermez.",
+  "dir": {
+   "m": "stern"
+  }
  },
  {
   "lang": "tr",
@@ -481,7 +649,11 @@
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Ya diğerleri?",
-  "read": "Ya diğerleri?"
+  "read": "Ya diğerleri?",
+  "dir": {
+   "g": "ask",
+   "m": "whisper"
+  }
  },
  {
   "lang": "tr",
@@ -492,7 +664,11 @@
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Ya diğerleri?",
-  "read": "Ya diğerleri?"
+  "read": "Ya diğerleri?",
+  "dir": {
+   "g": "ask",
+   "m": "whisper"
+  }
  },
  {
   "lang": "tr",
@@ -503,7 +679,10 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Diğerleri senin bileceğin iş. Ben atların yanındayım; silah sesi duyarsam gelirim.",
-  "read": "Diğerleri senin bileceğin iş. Ben atların yanındayım; silah sesi duyarsam gelirim."
+  "read": "Diğerleri senin bileceğin iş. Ben atların yanındayım; silah sesi duyarsam gelirim.",
+  "dir": {
+   "m": "calm"
+  }
  },
  {
   "lang": "tr",
@@ -514,7 +693,12 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Otuz bir yıl... ve bir kâğıt parçası.",
-  "read": "Otuz bir yıl... ve bir kâğıt parçası."
+  "read": "Otuz bir yıl... ve bir kâğıt parçası.",
+  "dir": {
+   "g": "still",
+   "l": "down",
+   "m": "tender"
+  }
  },
  {
   "lang": "tr",
@@ -525,7 +709,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Martha görse gülerdi. \"Dunham, kâğıda bu kadar bağlanma\" derdi.",
-  "read": "Martha görse gülerdi. \"Dunham, kâğıda bu kadar bağlanma\" derdi."
+  "read": "Martha görse gülerdi. \"Dunham, kâğıda bu kadar bağlanma\" derdi.",
+  "dir": {
+   "l": "horizon",
+   "m": "tender"
+  }
  },
  {
   "lang": "tr",
@@ -536,7 +724,11 @@
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Ama bağlandın.",
-  "read": "Ama bağlandın."
+  "read": "Ama bağlandın.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
  },
  {
   "lang": "tr",
@@ -547,7 +739,11 @@
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Ama bağlandın.",
-  "read": "Ama bağlandın."
+  "read": "Ama bağlandın.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
  },
  {
   "lang": "tr",
@@ -558,7 +754,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Bağlandım. Ama kâğıda değil.",
-  "read": "Bağlandım. Ama kâğıda değil."
+  "read": "Bağlandım. Ama kâğıda değil.",
+  "dir": {
+   "g": "open",
+   "m": "tender"
+  }
  },
  {
   "lang": "tr",
@@ -569,7 +769,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Bu çiftliğin kapısı sana hep açık, {ad}. Ne zaman istersen gel. Bu sefer kahve de alırım.",
-  "read": "Bu çiftliğin kapısı sana hep açık. Ne zaman istersen gel. Bu sefer kahve de alırım."
+  "read": "Bu çiftliğin kapısı sana hep açık. Ne zaman istersen gel. Bu sefer kahve de alırım.",
+  "dir": {
+   "g": "point",
+   "m": "warm"
+  }
  },
  {
   "lang": "tr",
@@ -580,7 +784,11 @@
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Belki bir gün yine kendi toprağım olur.",
-  "read": "Belki bir gün yine kendi toprağım olur."
+  "read": "Belki bir gün yine kendi toprağım olur.",
+  "dir": {
+   "l": "horizon",
+   "m": "hopeful"
+  }
  },
  {
   "lang": "tr",
@@ -591,7 +799,11 @@
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Belki bir gün yine kendi toprağım olur.",
-  "read": "Belki bir gün yine kendi toprağım olur."
+  "read": "Belki bir gün yine kendi toprağım olur.",
+  "dir": {
+   "l": "horizon",
+   "m": "hopeful"
+  }
  },
  {
   "lang": "tr",
@@ -602,7 +814,129 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Olur. Yalnız tapunu benim gibi cebinde gezdirme.",
-  "read": "Olur. Yalnız tapunu benim gibi cebinde gezdirme."
+  "read": "Olur. Yalnız tapunu benim gibi cebinde gezdirme.",
+  "dir": {
+   "g": "pocket",
+   "m": "wry"
+  }
+ },
+ {
+  "lang": "tr",
+  "key": "d690f080",
+  "story": "sully",
+  "where": "sinematik 1",
+  "w": "S",
+  "sex": null,
+  "name": "Dunham Sully",
+  "text": "Otuz bir yıl önce bu ovaya bir arabayla geldim. Bakıyorum da... ova hâlâ burada.",
+  "read": "Otuz bir yıl önce bu ovaya bir arabayla geldim. Bakıyorum da... ova hâlâ burada.",
+  "dir": {
+   "l": "horizon",
+   "m": "wistful"
+  }
+ },
+ {
+  "lang": "tr",
+  "key": "8c3dadd1.m",
+  "story": "sully",
+  "where": "sinematik 1",
+  "w": "P",
+  "sex": "m",
+  "name": "Oyuncu / Player",
+  "text": "Ova hep buradaydı, Sully. Gidip gelen bizdik.",
+  "read": "Ova hep buradaydı, Sully. Gidip gelen bizdik.",
+  "dir": {
+   "m": "warm"
+  }
+ },
+ {
+  "lang": "tr",
+  "key": "8c3dadd1.f",
+  "story": "sully",
+  "where": "sinematik 1",
+  "w": "P",
+  "sex": "f",
+  "name": "Oyuncu / Player",
+  "text": "Ova hep buradaydı, Sully. Gidip gelen bizdik.",
+  "read": "Ova hep buradaydı, Sully. Gidip gelen bizdik.",
+  "dir": {
+   "m": "warm"
+  }
+ },
+ {
+  "lang": "tr",
+  "key": "ca7bb780",
+  "story": "sully",
+  "where": "sinematik 1",
+  "w": "S",
+  "sex": null,
+  "name": "Dunham Sully",
+  "text": "Bilge laflar. Yaşlanıyorsun, {ad}.",
+  "read": "Bilge laflar. Yaşlanıyorsun.",
+  "dir": {
+   "g": "small",
+   "m": "wry"
+  }
+ },
+ {
+  "lang": "tr",
+  "key": "0e0acecb",
+  "story": "sully",
+  "where": "sinematik 1",
+  "w": "S",
+  "sex": null,
+  "name": "Dunham Sully",
+  "text": "Artık benim kapıma gelmene gerek yok. Kendi kapın var.",
+  "read": "Artık benim kapıma gelmene gerek yok. Kendi kapın var.",
+  "dir": {
+   "g": "open",
+   "m": "tender"
+  }
+ },
+ {
+  "lang": "tr",
+  "key": "0c3b9e10.m",
+  "story": "sully",
+  "where": "sinematik 1",
+  "w": "P",
+  "sex": "m",
+  "name": "Oyuncu / Player",
+  "text": "Yine de gelirim. Kahve için.",
+  "read": "Yine de gelirim. Kahve için.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
+ },
+ {
+  "lang": "tr",
+  "key": "0c3b9e10.f",
+  "story": "sully",
+  "where": "sinematik 1",
+  "w": "P",
+  "sex": "f",
+  "name": "Oyuncu / Player",
+  "text": "Yine de gelirim. Kahve için.",
+  "read": "Yine de gelirim. Kahve için.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
+ },
+ {
+  "lang": "tr",
+  "key": "9fbdff7a",
+  "story": "sully",
+  "where": "sinematik 1",
+  "w": "S",
+  "sex": null,
+  "name": "Dunham Sully",
+  "text": "Kahve için. Hah.",
+  "read": "Kahve için. Hah.",
+  "dir": {
+   "g": "small",
+   "m": "amused"
+  }
  },
  {
   "lang": "tr",
@@ -1801,7 +2135,11 @@
   "sex": null,
   "name": "Baba / Father",
   "text": "I'm asking one last time, {ad}. Back east with our kin, there's work for all of us.",
-  "read": "I'm asking one last time. Back east with our kin, there's work for all of us."
+  "read": "I'm asking one last time. Back east with our kin, there's work for all of us.",
+  "dir": {
+   "g": "point",
+   "m": "tired"
+  }
  },
  {
   "lang": "en",
@@ -1812,7 +2150,11 @@
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "I don't know anywhere but these plains, Pa.",
-  "read": "I don't know anywhere but these plains, Pa."
+  "read": "I don't know anywhere but these plains, Pa.",
+  "dir": {
+   "l": "away",
+   "m": "quiet"
+  }
  },
  {
   "lang": "en",
@@ -1823,7 +2165,11 @@
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "I don't know anywhere but these plains, Pa.",
-  "read": "I don't know anywhere but these plains, Pa."
+  "read": "I don't know anywhere but these plains, Pa.",
+  "dir": {
+   "l": "away",
+   "m": "quiet"
+  }
  },
  {
   "lang": "en",
@@ -1834,7 +2180,12 @@
   "sex": null,
   "name": "Baba / Father",
   "text": "I know. Neither did I.",
-  "read": "I know. Neither did I."
+  "read": "I know. Neither did I.",
+  "dir": {
+   "g": "still",
+   "l": "down",
+   "m": "sad"
+  }
  },
  {
   "lang": "en",
@@ -1845,7 +2196,11 @@
   "sex": null,
   "name": "Baba / Father",
   "text": "Stop in and see Sully in town. He'll be asking after you.",
-  "read": "Stop in and see Sully in town. He'll be asking after you."
+  "read": "Stop in and see Sully in town. He'll be asking after you.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
  },
  {
   "lang": "en",
@@ -1856,7 +2211,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Thirty-one years since I first rode this road.",
-  "read": "Thirty-one years since I first rode this road."
+  "read": "Thirty-one years since I first rode this road.",
+  "dir": {
+   "l": "horizon",
+   "m": "wistful"
+  }
  },
  {
   "lang": "en",
@@ -1867,7 +2226,10 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Martha sat up on the wagon and I walked alongside. We couldn't afford a horse.",
-  "read": "Martha sat up on the wagon and I walked alongside. We couldn't afford a horse."
+  "read": "Martha sat up on the wagon and I walked alongside. We couldn't afford a horse.",
+  "dir": {
+   "m": "wistful"
+  }
  },
  {
   "lang": "en",
@@ -1878,7 +2240,10 @@
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "And now?",
-  "read": "And now?"
+  "read": "And now?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "en",
@@ -1889,7 +2254,10 @@
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "And now?",
-  "read": "And now?"
+  "read": "And now?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "en",
@@ -1900,7 +2268,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Now there's a horse.",
-  "read": "Now there's a horse."
+  "read": "Now there's a horse.",
+  "dir": {
+   "g": "touch",
+   "m": "wry"
+  }
  },
  {
   "lang": "en",
@@ -1911,7 +2283,12 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "...No Martha.",
-  "read": "...No Martha."
+  "read": "...No Martha.",
+  "dir": {
+   "g": "still",
+   "l": "down",
+   "m": "sad"
+  }
  },
  {
   "lang": "en",
@@ -1922,7 +2299,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Anyway. The chickens are waiting on me, and me on them.",
-  "read": "Anyway. The chickens are waiting on me, and me on them."
+  "read": "Anyway. The chickens are waiting on me, and me on them.",
+  "dir": {
+   "g": "small",
+   "m": "wry"
+  }
  },
  {
   "lang": "en",
@@ -1933,7 +2314,12 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Shh. You hear that?",
-  "read": "Shh. You hear that?"
+  "read": "Shh. You hear that?",
+  "dir": {
+   "g": "shh",
+   "l": "away",
+   "m": "whisper"
+  }
  },
  {
   "lang": "en",
@@ -1944,7 +2330,12 @@
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "The wind?",
-  "read": "The wind?"
+  "read": "The wind?",
+  "dir": {
+   "g": "ask",
+   "l": "away",
+   "m": "quiet"
+  }
  },
  {
   "lang": "en",
@@ -1955,7 +2346,12 @@
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "The wind?",
-  "read": "The wind?"
+  "read": "The wind?",
+  "dir": {
+   "g": "ask",
+   "l": "away",
+   "m": "quiet"
+  }
  },
  {
   "lang": "en",
@@ -1966,7 +2362,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Wind doesn't carry off chickens.",
-  "read": "Wind doesn't carry off chickens."
+  "read": "Wind doesn't carry off chickens.",
+  "dir": {
+   "g": "small",
+   "m": "wry"
+  }
  },
  {
   "lang": "en",
@@ -1977,7 +2377,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Coyotes. Third night running. To the coop, quick!",
-  "read": "Coyotes. Third night running. To the coop, quick!"
+  "read": "Coyotes. Third night running. To the coop, quick!",
+  "dir": {
+   "g": "point",
+   "m": "urgent"
+  }
  },
  {
   "lang": "en",
@@ -1988,7 +2392,12 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "There's something I need to tell you. You deserve to hear it.",
-  "read": "There's something I need to tell you. You deserve to hear it."
+  "read": "There's something I need to tell you. You deserve to hear it.",
+  "dir": {
+   "g": "still",
+   "l": "down",
+   "m": "grave"
+  }
  },
  {
   "lang": "en",
@@ -1999,7 +2408,10 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Last month I was riding to the bank. Had the deed on me; needed to show it for a loan.",
-  "read": "Last month I was riding to the bank. Had the deed on me; needed to show it for a loan."
+  "read": "Last month I was riding to the bank. Had the deed on me; needed to show it for a loan.",
+  "dir": {
+   "m": "grave"
+  }
  },
  {
   "lang": "en",
@@ -2010,7 +2422,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Three riders came out on the road. The one in front had a red beard. He was laughing.",
-  "read": "Three riders came out on the road. The one in front had a red beard. He was laughing."
+  "read": "Three riders came out on the road. The one in front had a red beard. He was laughing.",
+  "dir": {
+   "l": "horizon",
+   "m": "bitter"
+  }
  },
  {
   "lang": "en",
@@ -2021,7 +2437,11 @@
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "What did they take?",
-  "read": "What did they take?"
+  "read": "What did they take?",
+  "dir": {
+   "g": "ask",
+   "m": "quiet"
+  }
  },
  {
   "lang": "en",
@@ -2032,7 +2452,11 @@
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "What did they take?",
-  "read": "What did they take?"
+  "read": "What did they take?",
+  "dir": {
+   "g": "ask",
+   "m": "quiet"
+  }
  },
  {
   "lang": "en",
@@ -2043,7 +2467,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "My wallet. My watch. And the deed.",
-  "read": "My wallet. My watch. And the deed."
+  "read": "My wallet. My watch. And the deed.",
+  "dir": {
+   "g": "beat",
+   "m": "bitter"
+  }
  },
  {
   "lang": "en",
@@ -2054,7 +2482,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Whoever holds the deed holds the land, so they say. This house, those chickens, Martha's grave... all of it hangs on a scrap of paper.",
-  "read": "Whoever holds the deed holds the land, so they say. This house, those chickens, Martha's grave... all of it hangs on a scrap of paper."
+  "read": "Whoever holds the deed holds the land, so they say. This house, those chickens, Martha's grave... all of it hangs on a scrap of paper.",
+  "dir": {
+   "l": "away",
+   "m": "sad"
+  }
  },
  {
   "lang": "en",
@@ -2065,7 +2497,10 @@
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Didn't you go to the sheriff?",
-  "read": "Didn't you go to the sheriff?"
+  "read": "Didn't you go to the sheriff?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "en",
@@ -2076,7 +2511,10 @@
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Didn't you go to the sheriff?",
-  "read": "Didn't you go to the sheriff?"
+  "read": "Didn't you go to the sheriff?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "en",
@@ -2087,7 +2525,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "I did. \"I don't have the men, Sully,\" he says. Thirty years I paid my taxes, and he doesn't have the men.",
-  "read": "I did. \"I don't have the men, Sully,\" he says. Thirty years I paid my taxes, and he doesn't have the men."
+  "read": "I did. \"I don't have the men, Sully,\" he says. Thirty years I paid my taxes, and he doesn't have the men.",
+  "dir": {
+   "g": "strong",
+   "m": "bitter"
+  }
  },
  {
   "lang": "en",
@@ -2098,7 +2540,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Anyway. Get up early tomorrow. The bank wants its interest, and the barn wants a roof.",
-  "read": "Anyway. Get up early tomorrow. The bank wants its interest, and the barn wants a roof."
+  "read": "Anyway. Get up early tomorrow. The bank wants its interest, and the barn wants a roof.",
+  "dir": {
+   "g": "small",
+   "m": "wry"
+  }
  },
  {
   "lang": "en",
@@ -2109,7 +2555,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Let me do the talking. The sheriff likes me.",
-  "read": "Let me do the talking. The sheriff likes me."
+  "read": "Let me do the talking. The sheriff likes me.",
+  "dir": {
+   "g": "chest",
+   "m": "confident"
+  }
  },
  {
   "lang": "en",
@@ -2120,7 +2570,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Well... he used to.",
-  "read": "Well... he used to."
+  "read": "Well... he used to.",
+  "dir": {
+   "g": "shrug",
+   "m": "wry"
+  }
  },
  {
   "lang": "en",
@@ -2131,7 +2585,10 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Buy a drink at the bar. Then keep quiet.",
-  "read": "Buy a drink at the bar. Then keep quiet."
+  "read": "Buy a drink at the bar. Then keep quiet.",
+  "dir": {
+   "m": "calm"
+  }
  },
  {
   "lang": "en",
@@ -2142,7 +2599,10 @@
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Keep quiet?",
-  "read": "Keep quiet?"
+  "read": "Keep quiet?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "en",
@@ -2153,7 +2613,10 @@
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Keep quiet?",
-  "read": "Keep quiet?"
+  "read": "Keep quiet?",
+  "dir": {
+   "g": "ask"
+  }
  },
  {
   "lang": "en",
@@ -2164,7 +2627,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "People can't stand silence. They'll say anything to fill it.",
-  "read": "People can't stand silence. They'll say anything to fill it."
+  "read": "People can't stand silence. They'll say anything to fill it.",
+  "dir": {
+   "g": "open",
+   "m": "wry"
+  }
  },
  {
   "lang": "en",
@@ -2175,7 +2642,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "At your age I slept on the ground like this too. My back hurt less.",
-  "read": "At your age I slept on the ground like this too. My back hurt less."
+  "read": "At your age I slept on the ground like this too. My back hurt less.",
+  "dir": {
+   "g": "small",
+   "m": "wry"
+  }
  },
  {
   "lang": "en",
@@ -2186,7 +2657,11 @@
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Why are you helping me, Sully? From the very first day.",
-  "read": "Why are you helping me, Sully? From the very first day."
+  "read": "Why are you helping me, Sully? From the very first day.",
+  "dir": {
+   "g": "ask",
+   "m": "quiet"
+  }
  },
  {
   "lang": "en",
@@ -2197,7 +2672,11 @@
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Why are you helping me, Sully? From the very first day.",
-  "read": "Why are you helping me, Sully? From the very first day."
+  "read": "Why are you helping me, Sully? From the very first day.",
+  "dir": {
+   "g": "ask",
+   "m": "quiet"
+  }
  },
  {
   "lang": "en",
@@ -2208,7 +2687,12 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Couldn't say.",
-  "read": "Couldn't say."
+  "read": "Couldn't say.",
+  "dir": {
+   "g": "still",
+   "l": "away",
+   "m": "quiet"
+  }
  },
  {
   "lang": "en",
@@ -2219,7 +2703,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Maybe I'm paying back the help nobody gave me. Maybe I was just looking for someone to talk to.",
-  "read": "Maybe I'm paying back the help nobody gave me. Maybe I was just looking for someone to talk to."
+  "read": "Maybe I'm paying back the help nobody gave me. Maybe I was just looking for someone to talk to.",
+  "dir": {
+   "l": "away",
+   "m": "tender"
+  }
  },
  {
   "lang": "en",
@@ -2230,7 +2718,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Eat something, then sleep. I'll keep watch; I can't sleep anyway.",
-  "read": "Eat something, then sleep. I'll keep watch; I can't sleep anyway."
+  "read": "Eat something, then sleep. I'll keep watch; I can't sleep anyway.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
  },
  {
   "lang": "en",
@@ -2241,7 +2733,10 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Four of them. One on watch, and he's dozing.",
-  "read": "Four of them. One on watch, and he's dozing."
+  "read": "Four of them. One on watch, and he's dozing.",
+  "dir": {
+   "m": "whisper"
+  }
  },
  {
   "lang": "en",
@@ -2252,7 +2747,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "See the red one? By the fire, standing.",
-  "read": "See the red one? By the fire, standing."
+  "read": "See the red one? By the fire, standing.",
+  "dir": {
+   "g": "point",
+   "m": "whisper"
+  }
  },
  {
   "lang": "en",
@@ -2263,7 +2762,10 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "I want him alive, {ad}. His corpse would give me back the deed, but it can't answer for anything.",
-  "read": "I want him alive. His corpse would give me back the deed, but it can't answer for anything."
+  "read": "I want him alive. His corpse would give me back the deed, but it can't answer for anything.",
+  "dir": {
+   "m": "stern"
+  }
  },
  {
   "lang": "en",
@@ -2274,7 +2776,11 @@
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "And the others?",
-  "read": "And the others?"
+  "read": "And the others?",
+  "dir": {
+   "g": "ask",
+   "m": "whisper"
+  }
  },
  {
   "lang": "en",
@@ -2285,7 +2791,11 @@
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "And the others?",
-  "read": "And the others?"
+  "read": "And the others?",
+  "dir": {
+   "g": "ask",
+   "m": "whisper"
+  }
  },
  {
   "lang": "en",
@@ -2296,7 +2806,10 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "The others are your call. I'll be with the horses; if I hear shots, I'll come.",
-  "read": "The others are your call. I'll be with the horses; if I hear shots, I'll come."
+  "read": "The others are your call. I'll be with the horses; if I hear shots, I'll come.",
+  "dir": {
+   "m": "calm"
+  }
  },
  {
   "lang": "en",
@@ -2307,7 +2820,12 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Thirty-one years... and a scrap of paper.",
-  "read": "Thirty-one years... and a scrap of paper."
+  "read": "Thirty-one years... and a scrap of paper.",
+  "dir": {
+   "g": "still",
+   "l": "down",
+   "m": "tender"
+  }
  },
  {
   "lang": "en",
@@ -2318,7 +2836,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "Martha would've laughed. \"Dunham, don't get so attached to paper,\" she'd say.",
-  "read": "Martha would've laughed. \"Dunham, don't get so attached to paper,\" she'd say."
+  "read": "Martha would've laughed. \"Dunham, don't get so attached to paper,\" she'd say.",
+  "dir": {
+   "l": "horizon",
+   "m": "tender"
+  }
  },
  {
   "lang": "en",
@@ -2329,7 +2851,11 @@
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "But you did.",
-  "read": "But you did."
+  "read": "But you did.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
  },
  {
   "lang": "en",
@@ -2340,7 +2866,11 @@
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "But you did.",
-  "read": "But you did."
+  "read": "But you did.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
  },
  {
   "lang": "en",
@@ -2351,7 +2881,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "I did. But not to the paper.",
-  "read": "I did. But not to the paper."
+  "read": "I did. But not to the paper.",
+  "dir": {
+   "g": "open",
+   "m": "tender"
+  }
  },
  {
   "lang": "en",
@@ -2362,7 +2896,11 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "This ranch's door is always open to you, {ad}. Come whenever you like. I'll even buy coffee this time.",
-  "read": "This ranch's door is always open to you. Come whenever you like. I'll even buy coffee this time."
+  "read": "This ranch's door is always open to you. Come whenever you like. I'll even buy coffee this time.",
+  "dir": {
+   "g": "point",
+   "m": "warm"
+  }
  },
  {
   "lang": "en",
@@ -2373,7 +2911,11 @@
   "sex": "m",
   "name": "Oyuncu / Player",
   "text": "Maybe someday I'll have land of my own again.",
-  "read": "Maybe someday I'll have land of my own again."
+  "read": "Maybe someday I'll have land of my own again.",
+  "dir": {
+   "l": "horizon",
+   "m": "hopeful"
+  }
  },
  {
   "lang": "en",
@@ -2384,7 +2926,11 @@
   "sex": "f",
   "name": "Oyuncu / Player",
   "text": "Maybe someday I'll have land of my own again.",
-  "read": "Maybe someday I'll have land of my own again."
+  "read": "Maybe someday I'll have land of my own again.",
+  "dir": {
+   "l": "horizon",
+   "m": "hopeful"
+  }
  },
  {
   "lang": "en",
@@ -2395,7 +2941,129 @@
   "sex": null,
   "name": "Dunham Sully",
   "text": "You will. Just don't go carrying the deed around in your pocket like me.",
-  "read": "You will. Just don't go carrying the deed around in your pocket like me."
+  "read": "You will. Just don't go carrying the deed around in your pocket like me.",
+  "dir": {
+   "g": "pocket",
+   "m": "wry"
+  }
+ },
+ {
+  "lang": "en",
+  "key": "687b8d1c",
+  "story": "sully",
+  "where": "sinematik 1",
+  "w": "S",
+  "sex": null,
+  "name": "Dunham Sully",
+  "text": "Thirty-one years ago I came to this plain on a wagon. And looking at it now... the plain's still here.",
+  "read": "Thirty-one years ago I came to this plain on a wagon. And looking at it now... the plain's still here.",
+  "dir": {
+   "l": "horizon",
+   "m": "wistful"
+  }
+ },
+ {
+  "lang": "en",
+  "key": "dbe654cc.m",
+  "story": "sully",
+  "where": "sinematik 1",
+  "w": "P",
+  "sex": "m",
+  "name": "Oyuncu / Player",
+  "text": "The plain was always here, Sully. We were the ones coming and going.",
+  "read": "The plain was always here, Sully. We were the ones coming and going.",
+  "dir": {
+   "m": "warm"
+  }
+ },
+ {
+  "lang": "en",
+  "key": "dbe654cc.f",
+  "story": "sully",
+  "where": "sinematik 1",
+  "w": "P",
+  "sex": "f",
+  "name": "Oyuncu / Player",
+  "text": "The plain was always here, Sully. We were the ones coming and going.",
+  "read": "The plain was always here, Sully. We were the ones coming and going.",
+  "dir": {
+   "m": "warm"
+  }
+ },
+ {
+  "lang": "en",
+  "key": "cc6faded",
+  "story": "sully",
+  "where": "sinematik 1",
+  "w": "S",
+  "sex": null,
+  "name": "Dunham Sully",
+  "text": "Wise words. You're getting old, {ad}.",
+  "read": "Wise words. You're getting old.",
+  "dir": {
+   "g": "small",
+   "m": "wry"
+  }
+ },
+ {
+  "lang": "en",
+  "key": "1576c86d",
+  "story": "sully",
+  "where": "sinematik 1",
+  "w": "S",
+  "sex": null,
+  "name": "Dunham Sully",
+  "text": "You don't need to come to my door anymore. You have your own.",
+  "read": "You don't need to come to my door anymore. You have your own.",
+  "dir": {
+   "g": "open",
+   "m": "tender"
+  }
+ },
+ {
+  "lang": "en",
+  "key": "083eb310.m",
+  "story": "sully",
+  "where": "sinematik 1",
+  "w": "P",
+  "sex": "m",
+  "name": "Oyuncu / Player",
+  "text": "I'll come anyway. For the coffee.",
+  "read": "I'll come anyway. For the coffee.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
+ },
+ {
+  "lang": "en",
+  "key": "083eb310.f",
+  "story": "sully",
+  "where": "sinematik 1",
+  "w": "P",
+  "sex": "f",
+  "name": "Oyuncu / Player",
+  "text": "I'll come anyway. For the coffee.",
+  "read": "I'll come anyway. For the coffee.",
+  "dir": {
+   "g": "small",
+   "m": "warm"
+  }
+ },
+ {
+  "lang": "en",
+  "key": "d4fd3172",
+  "story": "sully",
+  "where": "sinematik 1",
+  "w": "S",
+  "sex": null,
+  "name": "Dunham Sully",
+  "text": "For the coffee. Hah.",
+  "read": "For the coffee. Hah.",
+  "dir": {
+   "g": "small",
+   "m": "amused"
+  }
  },
  {
   "lang": "en",

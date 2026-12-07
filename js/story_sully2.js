@@ -474,12 +474,12 @@ STORY_SULLY.push(
           S.flags.family = 1;
         },
         cine: () => ({ sc: 'q_finale', cap: { k: Tr('Son'), n: Tr('Sully\'nin Senedi'), s: '' }, lines: [
-          ['S', Tr('Otuz bir yıl önce bu ovaya bir arabayla geldim. Bakıyorum da... ova hâlâ burada.')],
-          ['P', Tr('Ova hep buradaydı, Sully. Gidip gelen bizdik.')],
-          ['S', Tr('Bilge laflar. Yaşlanıyorsun, {ad}.')],
-          ['S', Tr('Artık benim kapıma gelmene gerek yok. Kendi kapın var.')],
-          ['P', Tr('Yine de gelirim. Kahve için.')],
-          ['S', Tr('Kahve için. Hah.')],
+          ['S', Tr('Otuz bir yıl önce bu ovaya bir arabayla geldim. Bakıyorum da... ova hâlâ burada.'), { l: 'horizon', m: 'wistful' }],
+          ['P', Tr('Ova hep buradaydı, Sully. Gidip gelen bizdik.'), { m: 'warm' }],
+          ['S', Tr('Bilge laflar. Yaşlanıyorsun, {ad}.'), { g: 'small', m: 'wry' }],
+          ['S', Tr('Artık benim kapıma gelmene gerek yok. Kendi kapın var.'), { g: 'open', m: 'tender' }],
+          ['P', Tr('Yine de gelirim. Kahve için.'), { g: 'small', m: 'warm' }],
+          ['S', Tr('Kahve için. Hah.'), { g: 'small', m: 'amused' }],
         ], after() { const H = this.story.p2.home; this.sullyGo(H.x - 26, H.y + 8); } }) },
     ],
   },

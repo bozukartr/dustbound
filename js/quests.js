@@ -159,7 +159,7 @@ const Story = {
       const next = () => this.qNext();
       if (c.talk) this.qSay(c.talk.call(this, S), next, c.talkDelay); else next();
     };
-    const cine = () => { const k = c.cine.call(this, S); this.qCine(k.sc, k.lines, { k: Tr`Bölüm ${i + 1}`, n: c.t(), s: k.sub || '' }, () => { if (k.after) k.after.call(this, S); go(); }, k.cast); };
+    const cine = () => { const k = c.cine.call(this, S); this.qCine(k.sc, k.lines, { k: Tr`Bölüm ${i + 1}`, n: c.t(), s: k.sub || '' }, () => { if (k.after) k.after.call(this, S); go(); }, k.cast, k.props); };
     if (c.cine && c.pre) this.qSay(c.pre.call(this, S), cine);
     else if (c.cine) cine();
     else go(true);
@@ -215,7 +215,7 @@ const Story = {
     Audio_.tone(660, 0.12, 'triangle', 0.06); Audio_.tone(880, 0.16, 'triangle', 0.05, null, 0.1);
     const go = () => { if (this.story === S && S.on) this.qNext(); };
     const after = () => { if (st.after) this.qSay(st.after.call(this, S), go); else go(); };
-    if (st.cine) { const k = st.cine.call(this, S); this.qCine(k.sc, k.lines, k.cap || {}, () => { if (k.after) k.after.call(this, S); after(); }, k.cast); }
+    if (st.cine) { const k = st.cine.call(this, S); this.qCine(k.sc, k.lines, k.cap || {}, () => { if (k.after) k.after.call(this, S); after(); }, k.cast, k.props); }
     else setTimeout(after, 500);
     this.questHud();
   },
@@ -316,7 +316,8 @@ const Story = {
      Seslendirme yalnızca sinematiklerde: satırların ses dosyaları sinematikten önce yüklenir (en çok 3 sn
      beklenir), her satır sesi bitene kadar ekranda kalır. Oyuncunun satırı oyuncunun cinsiyetine göre seslendirilir. */
   voSex(w) { return w === 'P' && this.player ? this.player.sex : null; },
-  cineVoice(ln) { Audio_.voice(ln.raw, I18N.lang, { sex: ln.self ? this.voSex('P') : null }); },
+  // sahnenin yankısına göre seslendirmenin oda payı (sc.sound.voRev: açık ovada az, sokakta ve odada çok)
+  cineVoice(ln, sc) { const r = sc && sc.sound && sc.sound.voRev; Audio_.voice(ln.raw, I18N.lang, Object.assign({ sex: ln.self ? this.voSex('P') : null }, r !== undefined ? { rev: r } : {})); },
   voWait(lines) {
     const all = Promise.all((lines || []).map(([w, x0]) => Audio_.voPreload(x0, I18N.lang, this.voSex(w))));
     return Promise.race([all, new Promise(r => setTimeout(r, 3000))]).catch(() => {});
@@ -324,9 +325,10 @@ const Story = {
   async cineLines(lines, start = 3.4) {
     await this.voWait(lines);
     let t = start; const out = [];
-    for (const [w, x0] of lines || []) {
+    for (const [w, x0, dir] of lines || []) {
       const x = this.sFmt(x0), vd = Audio_.voDur(x0, I18N.lang, this.voSex(w)), d = Math.max(this.talkDur(x) * 0.95, vd ? vd + 0.35 : 0);
-      out.push({ t, d, w: this.sName(w), x, raw: x0, self: w === 'P' }); t += d + 0.3;
+      // k: konuşanın harfi, dir: satırın oyun yönergesi (jest, bakış, duygu), env: kaydın şiddet zarfı (ağız ve jestler)
+      out.push({ t, d, w: this.sName(w), x, raw: x0, self: w === 'P', k: w, dir: dir || null, env: Audio_.voEnv(x0, I18N.lang, this.voSex(w)) }); t += d + 0.3;
     }
     return { lines: out, dur: t + 1.2 };
   },
@@ -336,18 +338,19 @@ const Story = {
     const src = D.opening();
     await this.voWait(src);
     let t = 0;
-    return src.map(([w, x0]) => {
+    return src.map(([w, x0, dir]) => {
       const x = this.sFmt(x0), vd = Audio_.voDur(x0, I18N.lang, this.voSex(w)), d = Math.max(this.talkDur(x) * 0.95, vd ? vd + 0.35 : 0);
-      const o = { t, d, w: nm(w), x, raw: x0, self: w === 'P' }; t += d + 0.3; return o;
+      const o = { t, d, w: nm(w), x, raw: x0, self: w === 'P', k: w, dir: dir || null, env: Audio_.voEnv(x0, I18N.lang, this.voSex(w)) }; t += d + 0.3; return o;
     });
   },
-  qCine(sc, lines, cap, after, cast) {
+  // props: sahneye özel eşyalar (ör. { deed: true }: finalde Sully'nin elinde tapu)
+  qCine(sc, lines, cap, after, cast, props) {
     const fin = () => { this.cine = false; this.timeScale = 1; try { if (after) after(); } catch (e) { console.warn(e); } };
     if (window.__testNoCine || typeof Cinema === 'undefined' || !Cinema.has(sc)) { fin(); return; }
     this.cine = true; this._qPend = null; Bubbles.clear(); UI.el.sub.classList.add('hidden');
     const h = this.horse, S = this.story, D = this.storyDef();
     // dünya bekler (this.cine); satırların sesleri yüklenince sinematik başlar
-    this.cineLines(lines).then((L) => Cinema.play(sc, { look: this.player.look, seed: (this.seed || 1) + S.ch * 31, env: S.env, town: S.town, sully: cast === 'rival' ? D.rival.look : cast === 'kin' && D.kin ? Object.assign({}, D.kin.look, S.kinLook || {}) : D.mentor.look, jack: D.rival ? D.rival.look : null, horseCol: h && h.look && h.look.col, cap, lines: L.lines, dur: L.dur, capAt: 0.4, onLine: (ln) => this.cineVoice(ln) })).then(fin, fin);
+    this.cineLines(lines).then((L) => Cinema.play(sc, { look: this.player.look, seed: (this.seed || 1) + S.ch * 31, env: S.env, town: S.town, sully: cast === 'rival' ? D.rival.look : cast === 'kin' && D.kin ? Object.assign({}, D.kin.look, S.kinLook || {}) : D.mentor.look, jack: D.rival ? D.rival.look : null, horseCol: h && h.look && h.look.col, cap, lines: L.lines, dur: L.dur, capAt: 0.4, story: D.id, props: props || null, onLine: (ln, sc) => this.cineVoice(ln, sc) })).then(fin, fin);
   },
 
   /* ---------------- her kare ---------------- */
@@ -1009,12 +1012,12 @@ const STORY_SULLY = [
           ['S', Tr('Şu sırtı aşınca çiftliğim görünür. Çatısı biraz yamuk; görünce sen de söylersin zaten.')],
         ],
         cine: () => ({ sc: 'q_ride', lines: [
-          ['S', Tr('Otuz bir yıl oldu bu yolu ilk sürdüğüm.')],
-          ['S', Tr('Martha arabanın üstündeydi, ben yanında yürüyordum. At alacak paramız yoktu.')],
-          ['P', Tr('Ya şimdi?')],
-          ['S', Tr('Şimdi at var.')],
-          ['S', Tr('...Martha yok.')],
-          ['S', Tr('Neyse. Tavuklar beni bekler, ben de onları.')],
+          ['S', Tr('Otuz bir yıl oldu bu yolu ilk sürdüğüm.'), { l: 'horizon', m: 'wistful' }],
+          ['S', Tr('Martha arabanın üstündeydi, ben yanında yürüyordum. At alacak paramız yoktu.'), { m: 'wistful' }],
+          ['P', Tr('Ya şimdi?'), { g: 'ask' }],
+          ['S', Tr('Şimdi at var.'), { g: 'touch', m: 'wry' }],
+          ['S', Tr('...Martha yok.'), { g: 'still', l: 'down', m: 'sad' }],
+          ['S', Tr('Neyse. Tavuklar beni bekler, ben de onları.'), { g: 'small', m: 'wry' }],
         ], after() { const R = this.story.ranch; this.sullyGo(R.x + 6, R.y - 4); const e = this.sullyEnt(); if (e) { e.x = R.x + 6; e.y = R.y - 4; e.mounted = null; } } }) },
     ],
   },
@@ -1026,10 +1029,10 @@ const STORY_SULLY = [
     goals: [{ t: () => Tr('Bütün tavukları kurtar'), ok: (S) => (S.hensSaved || 0) >= COY.HENS }, { t: () => Tr('Avı tek atışta temiz vur'), ok: (S) => !!S.cleanShot }],
     cine() {
       return { sc: 'q_coyote', lines: [
-        ['S', Tr('Şşt. Duydun mu?')],
-        ['P', Tr('Rüzgâr mı?')],
-        ['S', Tr('Rüzgâr tavuk kaçırmaz.')],
-        ['S', Tr('Çakallar. Üç gecedir geliyorlar. Kümesin oraya, çabuk!')],
+        ['S', Tr('Şşt. Duydun mu?'), { g: 'shh', l: 'away', m: 'whisper' }],
+        ['P', Tr('Rüzgâr mı?'), { g: 'ask', l: 'away', m: 'quiet' }],
+        ['S', Tr('Rüzgâr tavuk kaçırmaz.'), { g: 'small', m: 'wry' }],
+        ['S', Tr('Çakallar. Üç gecedir geliyorlar. Kümesin oraya, çabuk!'), { g: 'point', m: 'urgent' }],
       ], after() { this.sSkipTo(19.25, 18); } };
     },
     talk(S) { return S.flags.gun ? [['S', Tr('Silahın yok mu? Al, babamın tabancası. Geri isterim ama.')]] : []; },
@@ -1095,15 +1098,15 @@ const STORY_SULLY = [
     pre: () => [['S', Tr('Döndün mü? Kasap seni kazıklamadı, değil mi?')], ['S', Tr('Gel, otur şöyle. Gece uzun.')]],
     cine() {
       return { sc: 'q_porch', lines: [
-        ['S', Tr('Sana bir şey söylemem lazım. Bunu duymayı hak ediyorsun.')],
-        ['S', Tr('Geçen ay bankaya gidiyordum. Tapu yanımdaydı; kredi için göstermem gerekiyordu.')],
-        ['S', Tr('Yolda üç atlı çıktı önüme. Önde giden kızıl sakallıydı. Gülüyordu.')],
-        ['P', Tr('Ne aldılar?')],
-        ['S', Tr('Cüzdanımı. Saatimi. Bir de tapuyu.')],
-        ['S', Tr('Tapu kimdeyse toprak onundur, öyle diyorlar. Şu ev, şu tavuklar, Martha\'nın mezarı... hepsi bir kâğıt parçasına bağlı.')],
-        ['P', Tr('Şerife gitmedin mi?')],
-        ['S', Tr('Gittim. "Adamım yok, Sully" dedi. Otuz yıl vergi ödedim, adamı yokmuş.')],
-        ['S', Tr('Neyse. Yarın erken kalk. Banka faiz bekler, ben de ahırın çatısını.')],
+        ['S', Tr('Sana bir şey söylemem lazım. Bunu duymayı hak ediyorsun.'), { g: 'still', l: 'down', m: 'grave' }],
+        ['S', Tr('Geçen ay bankaya gidiyordum. Tapu yanımdaydı; kredi için göstermem gerekiyordu.'), { m: 'grave' }],
+        ['S', Tr('Yolda üç atlı çıktı önüme. Önde giden kızıl sakallıydı. Gülüyordu.'), { l: 'horizon', m: 'bitter' }],
+        ['P', Tr('Ne aldılar?'), { g: 'ask', m: 'quiet' }],
+        ['S', Tr('Cüzdanımı. Saatimi. Bir de tapuyu.'), { g: 'beat', m: 'bitter' }],
+        ['S', Tr('Tapu kimdeyse toprak onundur, öyle diyorlar. Şu ev, şu tavuklar, Martha\'nın mezarı... hepsi bir kâğıt parçasına bağlı.'), { l: 'away', m: 'sad' }],
+        ['P', Tr('Şerife gitmedin mi?'), { g: 'ask' }],
+        ['S', Tr('Gittim. "Adamım yok, Sully" dedi. Otuz yıl vergi ödedim, adamı yokmuş.'), { g: 'strong', m: 'bitter' }],
+        ['S', Tr('Neyse. Yarın erken kalk. Banka faiz bekler, ben de ahırın çatısını.'), { g: 'small', m: 'wry' }],
       ], after() { const P = this.player; this.sSkipTo(21.5, 21); this.sSkipTo(7); P.energy = Math.max(P.energy, 90); P.sta = P.maxSta; const R = this.story.ranch; this.sullyGo(R.x + 6, R.y - 4); this.saveGame(true); } };
     },
     steps: [
@@ -1132,8 +1135,8 @@ const STORY_SULLY = [
     sum: () => Tr('Şerif ofisinde Kızıl Jack\'in başına konan ödülü öğrendin; şerifin peşine düşecek adamı yoktu.'),
     cine() {
       return { sc: 'q_town', lines: [
-        ['S', Tr('Konuşmayı bana bırak. Şerif beni sever.')],
-        ['S', Tr('Yani... eskiden severdi.')],
+        ['S', Tr('Konuşmayı bana bırak. Şerif beni sever.'), { g: 'chest', m: 'confident' }],
+        ['S', Tr('Yani... eskiden severdi.'), { g: 'shrug', m: 'wry' }],
       ], after() { const t = this.sTown(), s = this.sSpot(t.spawn.x, t.spawn.y, 0, 40); this.sTeleport(s[0], s[1]); if (this.hour < 9) this.sSkipTo(10); const e = this.sullyEnt(); this.story.sully = { x: s[0] + 24, y: s[1] + 4 }; if (e) { e.x = s[0] + 24; e.y = s[1] + 4; e.mounted = null; } } };
     },
     steps: [
@@ -1162,9 +1165,9 @@ const STORY_SULLY = [
     goals: [{ t: () => Tr('Kampın yerini barmene para vermeden öğren'), ok: (S) => !!S.campHow && S.campHow !== 'bartender' }],
     cine() {
       return { sc: 'q_saloon', lines: [
-        ['S', Tr('Barmene bir içki ısmarla. Sonra sus.')],
-        ['P', Tr('Susmak mı?')],
-        ['S', Tr('İnsanlar sessizliğe dayanamaz. Doldurmak için ağızlarından ne çıktığını bilmezler.')],
+        ['S', Tr('Barmene bir içki ısmarla. Sonra sus.'), { m: 'calm' }],
+        ['P', Tr('Susmak mı?'), { g: 'ask' }],
+        ['S', Tr('İnsanlar sessizliğe dayanamaz. Doldurmak için ağızlarından ne çıktığını bilmezler.'), { g: 'open', m: 'wry' }],
       ], after() { this.sSkipTo(20, 19); const b = this.sBld(['saloon', 'cantina']), p = this.sDoor(b, 22); if (b) this.story.sal = b.id; if (p) { const s = this.sSpot(p.x - 30, p.y + 10, 0, 30); this.sTeleport(s[0], s[1]); this.sullyGo(p.x + 16, p.y); } } };
     },
     steps: [
@@ -1216,11 +1219,11 @@ const STORY_SULLY = [
       { t: () => Tr('Kamp kur'), ev: 'camp',
         hint: () => Tr`${Input.glyph('camp')} basılı tutarak kamp kur. Kasabanın dışında ve yakında tehlike yokken kurulabilir.`,
         cine: () => ({ sc: 'q_fire', lines: [
-          ['S', Tr('Senin yaşındayken ben de böyle toprakta uyurdum. Sırtım daha az ağrırdı.')],
-          ['P', Tr('Neden yardım ediyorsun bana, Sully? İlk günden beri.')],
-          ['S', Tr('Bilmem.')],
-          ['S', Tr('Belki bana edilmeyen yardımı ödüyorumdur. Belki de konuşacak birini arıyordum.')],
-          ['S', Tr('Ye bir şeyler, sonra uyu. Nöbeti ben tutarım; zaten uyuyamam.')],
+          ['S', Tr('Senin yaşındayken ben de böyle toprakta uyurdum. Sırtım daha az ağrırdı.'), { g: 'small', m: 'wry' }],
+          ['P', Tr('Neden yardım ediyorsun bana, Sully? İlk günden beri.'), { g: 'ask', m: 'quiet' }],
+          ['S', Tr('Bilmem.'), { g: 'still', l: 'away', m: 'quiet' }],
+          ['S', Tr('Belki bana edilmeyen yardımı ödüyorumdur. Belki de konuşacak birini arıyordum.'), { l: 'away', m: 'tender' }],
+          ['S', Tr('Ye bir şeyler, sonra uyu. Nöbeti ben tutarım; zaten uyuyamam.'), { g: 'small', m: 'warm' }],
         ], after() { this.sSkipTo(21.5, 20); const c = this.camp; if (c) { this.sullyGo(c.x - 26, c.y + 4, false); const e = this.sullyEnt(); if (e) { e.x = c.x - 26; e.y = c.y + 4; e.mounted = null; } } if (c && !UI.isModal()) UI.openCamp(); } }) },
       { t: () => Tr('Ateşte et pişir'), ev: 'cook', ok: (r) => /^cook_/.test(r), skip() { return !this.player.has('raw_game') && !this.player.has('raw_big') && !this.player.has('raw_bird'); },
         hint: () => Tr`Kamp ateşinin yanında ${Input.glyph('interact')} ile <b>Kamp Menüsü</b>'nü aç → <b>Pişir ve Üret</b> → parlayan tarifi seç. Çiğ et pişince hem daha çok doyurur hem hasta etmez.` },
@@ -1249,11 +1252,11 @@ const STORY_SULLY = [
     },
     cine() {
       return { sc: 'q_dawn', lines: [
-        ['S', Tr('Dört kişi. Biri nöbette, o da uyukluyor.')],
-        ['S', Tr('Kızıl olanı görüyor musun? Ateşin başında, ayakta.')],
-        ['S', Tr('Onu canlı istiyorum, {ad}. Ölüsü bana tapuyu geri verir ama hesap vermez.')],
-        ['P', Tr('Ya diğerleri?')],
-        ['S', Tr('Diğerleri senin bileceğin iş. Ben atların yanındayım; silah sesi duyarsam gelirim.')],
+        ['S', Tr('Dört kişi. Biri nöbette, o da uyukluyor.'), { m: 'whisper' }],
+        ['S', Tr('Kızıl olanı görüyor musun? Ateşin başında, ayakta.'), { g: 'point', m: 'whisper' }],
+        ['S', Tr('Onu canlı istiyorum, {ad}. Ölüsü bana tapuyu geri verir ama hesap vermez.'), { m: 'stern' }],
+        ['P', Tr('Ya diğerleri?'), { g: 'ask', m: 'whisper' }],
+        ['S', Tr('Diğerleri senin bileceğin iş. Ben atların yanındayım; silah sesi duyarsam gelirim.'), { m: 'calm' }],
       ], after() { const S = this.story, h = this.hour; if (!(h >= 3.5 && h < 5.2)) this.sSkipTo(RAID.WAKE); const a = Math.atan2(S.site.y - S.camp.y, S.site.x - S.camp.x), s = this.sSpot(S.camp.x + Math.cos(a) * 470, S.camp.y + Math.sin(a) * 470, 0, 80); this.sTeleport(s[0], s[1]); this.sullyGo(S.site.x + 20, S.site.y); } };
     },
     talk(S) { return S.flags.lasso ? [['S', Tr('Şu kementi de al. Bağlamayı bilirsin, değil mi? Bilmiyorsan öğrenirsin.')]] : []; },
@@ -1302,14 +1305,14 @@ const STORY_SULLY = [
         after() { return this.story.alive ? [['W', Tr('Kızıl Jack. Hem de canlı! On yıldır bu masada bunu bekliyordum.')], ['W', Tr('Sully\'ye söyle... Neyse, ben söylerim. Borcum var ona.')]] : [['W', Tr('Kızıl Jack... Keşke canlı olsaydı. Ama bu da bir şey.')]]; } },
       { t: () => Tr('Tapuyu Sully\'ye ver'), ev: 'talk', at() { return this.sullyEnt() || this.story.sully; },
         say: () => [['P', Tr('Bunu kaybetmişsin galiba.')], ['S', Tr('...')], ['S', Tr('Bu benim... Martha\'nın el yazısı, şurada, köşede.')]],
-        cine: () => ({ sc: 'q_finale', cap: { k: Tr('Birinci Kısım Sonu'), n: Tr('Sully\'nin Senedi'), s: '' }, lines: [
-          ['S', Tr('Otuz bir yıl... ve bir kâğıt parçası.')],
-          ['S', Tr('Martha görse gülerdi. "Dunham, kâğıda bu kadar bağlanma" derdi.')],
-          ['P', Tr('Ama bağlandın.')],
-          ['S', Tr('Bağlandım. Ama kâğıda değil.')],
-          ['S', Tr('Bu çiftliğin kapısı sana hep açık, {ad}. Ne zaman istersen gel. Bu sefer kahve de alırım.')],
-          ['P', Tr('Belki bir gün yine kendi toprağım olur.')],
-          ['S', Tr('Olur. Yalnız tapunu benim gibi cebinde gezdirme.')],
+        cine: () => ({ sc: 'q_finale', props: { deed: true }, cap: { k: Tr('Birinci Kısım Sonu'), n: Tr('Sully\'nin Senedi'), s: '' }, lines: [
+          ['S', Tr('Otuz bir yıl... ve bir kâğıt parçası.'), { g: 'still', l: 'down', m: 'tender' }],
+          ['S', Tr('Martha görse gülerdi. "Dunham, kâğıda bu kadar bağlanma" derdi.'), { l: 'horizon', m: 'tender' }],
+          ['P', Tr('Ama bağlandın.'), { g: 'small', m: 'warm' }],
+          ['S', Tr('Bağlandım. Ama kâğıda değil.'), { g: 'open', m: 'tender' }],
+          ['S', Tr('Bu çiftliğin kapısı sana hep açık, {ad}. Ne zaman istersen gel. Bu sefer kahve de alırım.'), { g: 'point', m: 'warm' }],
+          ['P', Tr('Belki bir gün yine kendi toprağım olur.'), { l: 'horizon', m: 'hopeful' }],
+          ['S', Tr('Olur. Yalnız tapunu benim gibi cebinde gezdirme.'), { g: 'pocket', m: 'wry' }],
         ], after() { const R = this.story.ranch; this.sSkipTo(18.5, 17); const s = this.sSpot(R.x + 20, R.y + 24, 0, 40); this.sTeleport(s[0], s[1]); this.sullyGo(R.x + 6, R.y - 4); const e = this.sullyEnt(); if (e) { e.x = R.x + 6; e.y = R.y - 4; } } }) },
     ],
   },
@@ -1331,10 +1334,10 @@ const STORIES = {
     // açılış sinematiği: aile doğuya gider, oyuncu ovada kalır
     speakers: { F: () => Tr('Baban') },
     opening: () => [
-      ['F', Tr('Son kez soruyorum, {ad}. Doğuda akrabaların yanında hepimize iş var.')],
-      ['P', Tr('Ben bu ovadan başka yer bilmem, baba.')],
-      ['F', Tr('Bilirim. Ben de bilmezdim.')],
-      ['F', Tr('Kasabada Sully\'ye uğra. Seni sorar.')],
+      ['F', Tr('Son kez soruyorum, {ad}. Doğuda akrabaların yanında hepimize iş var.'), { g: 'point', m: 'tired' }],
+      ['P', Tr('Ben bu ovadan başka yer bilmem, baba.'), { l: 'away', m: 'quiet' }],
+      ['F', Tr('Bilirim. Ben de bilmezdim.'), { g: 'still', l: 'down', m: 'sad' }],
+      ['F', Tr('Kasabada Sully\'ye uğra. Seni sorar.'), { g: 'small', m: 'warm' }],
     ],
     mentor: {
       name: 'Dunham Sully', short: 'Sully', look: SULLY_LOOK, horse: SULLY_HORSE, work: 'ranch',

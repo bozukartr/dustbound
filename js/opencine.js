@@ -223,42 +223,95 @@
     S.grade = { lift: [0.04, 0.02, 0.01], gain: [1.08, 1.0, 0.9], sat: 1.04, con: 1.08 };
     S.cloud = 0.4; S.cloudC = '#ffe0c8';
     done(S, [m, g]);
-    // aile, araba, atlar; oyuncu ve atı
+    /* aile, araba, atlar; oyuncu ve atı: oyunun modelleri (js/cineactors.js). Akış satırlara göre kurulur (S.plan):
+         ilan: kapı direğindeki banka ilanına yakın çekim, babanın ilk sözü ilanın üstünden duyulur
+         konuşma: baba arabanın yanında, oyuncu atının önünde; konuşana omuz üstü çekim, duygulu satırda yakın çekim
+         veda: baba arabaya döner (oyuncunun yüzünde), aile arabası doğan güneşe gider (anne el sallar),
+         oyuncu atıyla batıya, Harlow'a sürer; vinç yükselip boş çiftliği ve ovayı gösterir */
     const fa = kinLook(look, 'm', R), mo = kinLook(look, 'f', R);
-    const WB = K.build(wagonMesh(L, [[fa, 0.42], [mo, -0.42]])), WH = K.build(wheelMesh(L)), WHP = K.horseParts(L, '#5a4030', null);
-    const arm = armMesh(L, mo);
-    const PW = walker(L, look), hcol = o.horseCol || '#6a4a2e';
-    const HP = K.horseParts(L, hcol, null), HR = K.horseParts(L, hcol, look);
-    const wx = (t) => 8 + Math.max(0, t - 3.2) * 2.3;
-    const T1 = 4.4, T2 = 10.2;
-    const px = (t) => 1.8 - Math.max(0, t - T2) * 3.4;
-    S.dyn = (t, D) => {
-      const x = wx(t);
-      drawWagon(D, WB, WH, WHP, x, hf(x, RZ + 1), RZ + 1, Math.PI / 2, t, t > 3.2 ? 1 : 0);
-      // anne el sallar (arabanın solunda, oyuncuya dönük)
-      if (t > 5.4) D.push([arm, M4.chain(M4.tr(x + 1.35, hf(x, RZ + 1) + 1.95 + 0.72, RZ + 1 - 0.42 - 0.3), M4.ry(Math.PI / 2), M4.rz(-0.15), M4.rx(-2.5 + Math.sin(t * 6) * 0.35))]);
-      if (t < T2) { drawWalker(D, PW, 3.6, 0, 14.6, Math.PI / 2 - 0.15, 0, 0); K.drawHorse(D, HP, 0.6, 0, 15.6, Math.PI / 2 + 0.3, t * 0.4, false); S.focus = t < T1 ? [5.2, 1, 13] : [4, 1, 15]; }
-      else { const p = px(t); K.drawHorse(D, HR, p, hf(p, RZ), RZ - 0.3, -Math.PI / 2, (t - T2) * 7, false); S.focus = [p, 1, RZ]; }
+    const WB = K.build(wagonMesh(L, null)), WH = K.build(wheelMesh(L));
+    const FA = new K.Human(L, fa, { seed: 11 }), MO = new K.Human(L, mo, { seed: 12 }), PL = new K.Human(L, look, { seed: 13 });
+    const hcol = o.horseCol || '#6a4a2e', PH = new K.Horse(L, { col: hcol, mane: '#1a1410', saddle: true, bags: true }, { seed: 4 });
+    const WHS = [new K.Horse(L, { col: '#5a4030', mane: '#2a1c14', saddle: false }, { harness: true, seed: 5 }), new K.Horse(L, { col: '#7a6a58', mane: '#3a2a1e', saddle: false }, { harness: true, seed: 6 })];
+    const WX0 = 10.8, WZ = RZ + 1, FP = [7.35, 0, 15.3], PP = [5.8, 0, 15.05], HPOS = [3.4, 0, 15.75], EAST = [80, 3, 18], WEST = [-60, 1.6, 22], PLAINS = [34, 1.0, 64];
+    const OUT = [1.7, 4.2, 5.2];   // vedanın çekimleri: oyuncunun yüzü, gün doğumuna giden araba, batıya sürüş
+    const tl = { T: K.talk([], { F: 'S' }), a: 3.6 };
+    tl.go = tl.a + OUT[0]; tl.ride = tl.go + OUT[1];
+    // arabanın yolu: kalkınca yavaşça hızlanır (2 sn'de 2.3 m/sn)
+    const wDist = (t) => { const u = Math.max(0, t - tl.go - 0.2); return u < 2 ? 0.575 * u * u : 2.3 + 2.3 * (u - 2); };
+    const rDist = (t) => Math.max(0, t - tl.ride + 0.6) * 3.7;   // oyuncunun atı: tırıs
+    // aile arabası: anne sürücü yerinde, baba vedadan sonra yanında; arabanın kökü doğuya bakar
+    const drawWagon3 = (D, t) => {
+      const d = wDist(t), x = WX0 + d, base = M4.chain(M4.tr(x, 0, WZ), M4.ry(Math.PI / 2));
+      D.push([K.blob(), M4.chain(M4.tr(x, 0.05, WZ), M4.ry(Math.PI / 2), SC(1.6, 1, 2.6)), 0.3]);
+      D.push([WB, base]);
+      for (const [wx, wz] of [[1.05, 1.1], [-1.05, 1.1], [1.05, -1.1], [-1.05, -1.1]]) D.push([WH, M4.chain(base, M4.tr(wx, 0.62, wz), M4.ry(wx > 0 ? 0 : Math.PI), M4.rx(d / 0.62 * (wx > 0 ? 1 : -1)))]);
+      const mv = d > 0.05 ? Math.min(0.42, 0.15 + d * 0.1) : 0;
+      WHS.forEach((H, i) => { const s = i ? 1 : -1, hx = x + 4.5, hz = WZ + s * 0.6; H.draw(D, H.root([hx, 0, hz], Math.PI / 2), mv ? D3.HPOSE.walk(K.gait(d, 'horse') + i * 1.3, mv) : D3.HPOSE.stand(t, i * 2.1, 0)); });
+      // sürücü yeri: arabanın önü (yerel z 1.35), oturak 2.1 m
+      const seat = (sx) => M4.chain(base, M4.tr(sx, K.sitY(2.1), 1.35), M4.ry(0), K.AXM, new Float32Array([K.HS, 0, 0, 0, 0, K.HS, 0, 0, 0, 0, K.HS, 0, 0, 0, 0, 1]));
+      const waving = t > tl.go + 1.0;
+      MO.act(D, t, { R: seat(0.42), base: K.P.sit(t, 12), arms: waving ? null : 'reins', talk: tl.T, key: 'M', other: t < tl.go ? FA : PL, gest: 0, blob: false,
+        pose: waving ? (p) => { p[6] = [-0.35, 0, 2.6 + Math.sin(t * 7) * 0.25]; p[7] = [0, 0, 0.55 + Math.sin(t * 7 + 1) * 0.3]; p[4] = [0.1, 0, 0.7]; p[5] = [0, 0, 0.9]; } : null });
+      if (t >= tl.go) FA.act(D, t, { R: seat(-0.42), base: K.P.sit(t, 11), arms: 'lap', other: PL, blob: false });
+      return x;
     };
-    S.shots = [
-      // yakın: kapı direğindeki banka ilanı, zincir ve kilit
-      { d: T1, cam: (t, u) => ({ e: [6.9 - u * 0.5, 1.1 + u * 0.08, 13.7 - u * 0.25], c: [5.3, 0.95, 13.02], shake: 0.006 }) },
-      // omuz üstünden: aile arabası doğan güneşe doğru gider
-      { d: T2 - T1, cam: (t, u) => { const x = wx(t); return { e: [0.9 + u * 0.4, 1.9, 15.9 + u * 0.2], c: [Math.min(x, 30), 1.6, RZ + 0.4], shake: 0.01 }; } },
-      // geniş: oyuncu batıya, Harlow'a sürer; vinç yükselip boş çiftliği ve ovayı gösterir
-      { d: 6.2, cam: (t, u) => { const p = px(t), k = ease(u); return { e: V.lerp([p - 7.5, 1.5, RZ + 3.6], [p + 8, 7, RZ + 12], k), c: V.lerp([p + 0.4, 1.9, RZ], [p - 30, -1, RZ - 2], ease(cl01((u - 0.3) / 0.7))) }; } },
-    ];
-    S.capAt = T2 + 0.8; S.lineAt = 0.9;
-    S.sound = { amb: { wind: 0.09 }, cues: [[0.5, 'bird', { vol: 0.3 }], [2.9, 'horse_neigh', { vol: 0.32 }], [7.2, 'bird', { vol: 0.25 }], [10.4, 'horse_neigh', { vol: 0.45 }]],
+    S.plan = (lines, dur) => {
+      tl.T = K.talk(lines, { F: 'S' });
+      const last = tl.T.L[tl.T.L.length - 1];
+      tl.a = last ? last.t + Math.min(last.d, last.vd + 0.3) : 3.6;
+      tl.go = tl.a + OUT[0]; tl.ride = tl.go + OUT[1];
+      const total = Math.max(dur || 0, tl.ride + OUT[2]);
+      S.capAt = tl.ride + 0.6; S.capEnd = total;
+      const hP = () => PL.head || [PP[0], 1.6, PP[2]], hF = () => FA.head || [FP[0], 1.62, FP[2]];
+      const cams = K.dialogCams(hP, hF, 1, { ots: { fov: 0.5 } });
+      return K.cutDialog({ talk: tl.T, total, min: 1.8,
+        // ilan: kapı direğinde, yavaşça yaklaşır
+        est: { d: lines.length ? 0 : 3.6, through: true, cam: (t, u) => ({ e: [6.9 - u * 0.45, 1.1 + u * 0.06, 13.7 - u * 0.22], c: [5.3, 0.95, 13.02], fov: 0.62, shake: 0.004 }) },
+        cam: (kind, who) => cams(kind, who === 'P' ? 'P' : 'S'),
+        out: { seq: [
+          // oyuncunun yüzü: babası arabaya dönerken
+          { d: OUT[0], hard: true, cam: K.setup.cu(hP, () => [FP[0] + 1, 1.6, FP[2] + 0.4], -1, { dist: 1.9, fov: 0.46 }) },
+          // aile arabası doğan güneşe: oyuncu önde, sırtı kameraya
+          { d: OUT[1], cam: (t, u) => ({ e: [PP[0] - 2.4 - u * 0.3, 1.75, PP[2] - 1.5], c: [WX0 + 6 + wDist(t) * 0.6, 1.5, WZ + 0.3], fov: 0.72 }) },
+          // batıya sürüş: vinç yükselir, boş çiftlik ve ova
+          { d: OUT[2], cam: (t, u) => { const x = 2 - rDist(t), k = ease(u); return { e: V.lerp([x - 6.5, 1.6, RZ + 4.2], [x + 9, 7.5, RZ + 12.5], k), c: V.lerp([x + 0.4, 1.9, RZ], [x - 30, -1, RZ - 2], ease(cl01((u - 0.25) / 0.75))), fov: 0.8 }; } },
+        ] } });
+    };
+    S.dyn = (t, D) => {
+      const T = tl.T;
+      drawWagon3(D, t);
+      if (t < tl.ride) {
+        // oyuncu atının önünde; konuşma bitince arabaya, sonra uzaklaşan aileye bakar
+        PH.draw(D, PH.root(HPOS, -Math.PI / 2 + 0.12), D3.HPOSE.stand(t, 4.2, 0));
+        PL.act(D, t, { R: PL.root(PP, Math.PI / 2 + 0.05), talk: T, key: 'P', other: t < tl.go ? FA : null, otherKey: 'S', away: PLAINS, look: t >= tl.go ? [WX0 + 4 + wDist(t), 1.9, WZ] : null, arms: t >= tl.go ? null : 'belt', armsK: 0.6 });
+        if (t < tl.go) {
+          // baba: konuşurken oyuncuya döner; sonra arkasını dönüp arabaya yürür
+          const u = cl01((t - tl.a - 0.25) / 1.3), yaw = -Math.PI / 2 + Math.PI * ease(cl01(u * 1.6)), dx = 1.6 * ease(u);
+          const walk = u > 0.15 && u < 1;
+          FA.act(D, t, { R: FA.root([FP[0] + dx, 0, FP[2] + dx * 0.4], yaw), base: walk ? K.P.walk(K.gait(dx, 'h'), 0.5, t, 11) : null, talk: T, key: 'S', other: PL, otherKey: 'P', pointAt: EAST, lookK: walk ? 0.3 : 1 });
+        }
+        S.focus = [PP[0], 1, PP[2]];
+      } else {
+        const d = rDist(t), x = 2 - d;
+        PH.draw(D, PH.root([x, 0, RZ - 0.3], -Math.PI / 2), D3.HPOSE.walk(K.gait(d, 'trot'), 0.6));
+        PL.act(D, t, { R: PH.seat(), base: K.P.ride(t, 0.6, K.gait(d, 'trot'), 13), arms: 'reins', look: WEST, blob: false });
+        S.focus = [x, 1, RZ];
+      }
+    };
+    S.lineAt = 1.2; S.tail = OUT[0] + OUT[1] + OUT[2] + 0.2;
+    S.sound = { rev: 'open', voRev: 0.5, amb: { wind: 0.09 }, cues: [[0.5, 'bird', { vol: 0.3 }], [2.9, 'horse_neigh', { vol: 0.24 }]],
       tick: (t, t0, play) => {
-        for (const b of K.beats(t0, t, 3.4, T2, 2.7)) play('hoof_dirt', { vol: 0.4 * Math.max(0.12, 1 - (b - 3.4) / 7) });   // araba atları uzaklaşır
-        for (const b of K.beats(t0, t, T2, T2 + 7, 5.2)) play('hoof_dirt', { vol: 0.55 * Math.max(0.2, 1 - (b - T2) / 7) });   // oyuncunun atı
+        if (t0 < tl.go + 0.3 && t >= tl.go + 0.3) play('horse_neigh', { vol: 0.3 });
+        for (const b of K.beats(t0, t, tl.go + 0.4, tl.go + 9, 2.4)) play('hoof_dirt', { vol: 0.42 * Math.max(0.12, 1 - (b - tl.go) / 8) });   // araba atları uzaklaşır
+        for (const b of K.beats(t0, t, tl.ride - 0.4, tl.ride + 8, 5.0)) play('hoof_dirt', { vol: 0.55 * Math.max(0.2, 1 - (b - tl.ride) / 7) });   // oyuncunun atı
+        if (t0 < tl.ride + 1.8 && t >= tl.ride + 1.8) play('bird', { vol: 0.25 });
       } };
     S.cap = { n: Tr('Harlow Ovaları'), s: Tr('Toprak gitti. Ova kaldı.') };
     S.particles = (t, add) => {
       if (Math.random() < 0.5) add([R.range(-6, 12), R.range(0.3, 2.5), R.range(10, 20)], [R.range(0.3, 0.8), R.range(-0.05, 0.1), R.range(-0.1, 0.1)], [1, 0.92, 0.75, 0.5], -1, 3);   // güneşte uçuşan toz
-      if (t > 3.2) { const x = wx(t); if (Math.random() < 0.7) add([x - 1.6 + R.range(-0.6, 0.6), 0.2, RZ + 1 + R.range(-0.8, 0.8)], [R.range(-1.2, -0.3), R.range(0.2, 0.7), R.range(-0.3, 0.3)], [0.82, 0.68, 0.5, 0.55], 1.4, 1.8); }
-      if (t > T2) { const p = px(t); if (Math.random() < 0.6) add([p + 0.8, 0.2, RZ + R.range(-0.4, 0.4)], [R.range(0.5, 1.5), R.range(0.2, 0.6), R.range(-0.3, 0.3)], [0.82, 0.68, 0.5, 0.5], 1.1, 1.4); }
+      if (t > tl.go + 0.3) { const x = WX0 + wDist(t); if (Math.random() < 0.7) add([x - 1.6 + R.range(-0.6, 0.6), 0.2, WZ + R.range(-0.8, 0.8)], [R.range(-1.2, -0.3), R.range(0.2, 0.7), R.range(-0.3, 0.3)], [0.82, 0.68, 0.5, 0.55], 1.4, 1.8); }
+      if (t > tl.ride) { const x = 2 - rDist(t); if (Math.random() < 0.6) add([x + 0.8, 0.2, RZ + R.range(-0.4, 0.4)], [R.range(0.5, 1.5), R.range(0.2, 0.6), R.range(-0.3, 0.3)], [0.82, 0.68, 0.5, 0.5], 1.1, 1.4); }
     };
     return S;
   });

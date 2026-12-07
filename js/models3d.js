@@ -117,6 +117,8 @@
     if (L.longHair) { B(3, MAT.HAIR); m.ell(-1.6, 19.9, 0, 1.6, L.fem ? 3.6 : 2.8, 2.45, hair, { nu: 10, nv: 7 }); }
     if (L.bun) { B(3, MAT.HAIR); m.ell(-1.2, 24.4, 0, 1.4, 1.3, 1.4, shade(hair, -0.1), { nu: 8, nv: 5 }); }
     if (hatOn) {
+      // hatDrop: şapka başa bu kadar daha derin oturur (sinematiğin göz hizası çekimleri: js/cineactors.js; oyunda 0)
+      if (L.hatDrop) m.push(M4.translate(0, -L.hatDrop, 0));
       const hc = C(L.hatCol || '#3a2a1e'), band = L.hat === 'straw' ? C('#8a3a2a') : mixc(hc, INK, 0.55);
       B(3, L.hat === 'straw' ? MAT.STRAW : MAT.SOLID);
       if (L.hat === 'bowler') {
@@ -141,6 +143,7 @@
         m.cyl(-0.1, 24.6, 0, 2.45, L.hat === 'boss' ? 3.6 : L.hat === 'fedora' ? 2.5 : 3.0, hc, { seg: 14, r2: 2.15, dome: -0.55 });
         m.cyl(-0.1, 24.6, 0, 2.5, 0.75, band, { seg: 14, r2: 2.42, top: false });
       }
+      if (L.hatDrop) m.pop();
     }
     return m;
   }

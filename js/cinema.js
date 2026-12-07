@@ -149,7 +149,7 @@ const Cinema = (() => {
     `;
   const VS = `attribute vec3 aP; attribute vec3 aC; attribute vec3 aS; attribute vec3 aA; attribute vec3 aN; uniform mat4 uVP; uniform mat4 uM; uniform vec3 uCam;
     varying vec3 vC; varying vec3 vS; varying vec3 vA; varying vec3 vN; varying vec3 vW; varying float vD;
-    void main(){ vec4 w = uM * vec4(aP, 1.0); vC = aC; vS = aS; vA = aA; vec3 n = (uM * vec4(aN, 0.0)).xyz; vN = dot(n, n) > 0.01 ? normalize(n) : vec3(0.0);
+    void main(){ vec4 w = uM * vec4(aP, 1.0); vC = aC; vS = aS; vA = aA; vec3 n = (uM * vec4(aN, 0.0)).xyz; vN = dot(n, n) > 1e-12 ? normalize(n) : vec3(0.0);
       vW = w.xyz; vD = length(w.xyz - uCam); gl_Position = uVP * w; }`;
   // gölge haritası: derinlik RGBA'ya paketlenir (WebGL1'de derinlik dokusu eklentisi gerekmesin)
   const PACK = `vec4 pack(float d){ vec4 e = fract(d * vec4(1.0, 255.0, 65025.0, 16581375.0)); e -= e.yzww * vec4(1.0 / 255.0, 1.0 / 255.0, 1.0 / 255.0, 0.0); return e; }
@@ -162,17 +162,28 @@ const Cinema = (() => {
     vec3 post(vec3 c){ float d = bay(gl_FragCoord.xy); return floor(c * 26.0 + d) / 26.0; }`;
   // sahne: renkler doğrusal olarak ara tampona yazılır (kademe son geçişte)
   // sahne: güneş gölgesi (iki kademe, 3x3 süzme), nokta ışıklar, yükseklik sisi
+  /* hareketli parçalar (uDyn: oyuncuların kemik kemik çizilen modelleri): ışık kuruluşta işlenmez, burada ham renk ve
+     dünyadaki normalden hesaplanır (parça döndükçe ışık doğru yandan düşer). Gölge sınırı yumuşaktır (sarmalayan ışık),
+     kenarda gökyüzünden ve arkadaki güneşten ince bir kontur ışığı (uRimC) figürü arka plandan ayırır. */
   const FS = `${HP} ${PACK}
     varying vec3 vC; varying vec3 vS; varying vec3 vA; varying vec3 vN; varying vec3 vW; varying float vD;
     uniform vec3 uFog; uniform float uFogD; uniform float uFogH; uniform float uA;
     uniform sampler2D uSh0; uniform sampler2D uSh1; uniform mat4 uLV0; uniform mat4 uLV1; uniform vec2 uNO; uniform float uTex; uniform float uShOn; uniform float uShK;
     uniform vec4 uLP[${NL}]; uniform vec3 uLC[${NL}];
+    uniform float uDyn; uniform vec3 uLD; uniform vec3 uLAmb; uniform vec3 uLSun; uniform vec3 uEye; uniform vec3 uRimC;
     float shd(sampler2D t, vec3 w, mat4 M){ vec4 q = M * vec4(w, 1.0); vec3 p = q.xyz * 0.5 + 0.5;
       if (p.x < 0.003 || p.y < 0.003 || p.x > 0.997 || p.y > 0.997 || p.z > 0.999) return -1.0;
       float s = 0.0; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) s += step(p.z - 0.0007, unpack(texture2D(t, p.xy + vec2(float(i), float(j)) * uTex)));
       return s / 9.0; }
-    void main(){ vec3 c = vC;
-      if (uShOn > 0.5 && vS.r + vS.g + vS.b > 0.003) { float s = shd(uSh0, vW + vN * uNO.x, uLV0); if (s < 0.0) s = shd(uSh1, vW + vN * uNO.y, uLV1); if (s < 0.0) s = 1.0; c -= vS * (1.0 - s) * uShK; }
+    void main(){ vec3 c = vC, sh = vS;
+      if (uDyn > 0.5) {
+        float d = max((dot(vN, uLD) + 0.25) / 1.25, 0.0);
+        vec3 a = vA * (uLAmb + vN.y * 0.06);
+        c = min(a + vA * uLSun * d, vec3(1.2)); sh = max(c - min(max(a, 0.0), vec3(1.2)), 0.0);
+        vec3 v = normalize(uEye - vW); float r = 1.0 - max(dot(vN, v), 0.0);
+        c += (vA * 0.6 + 0.4) * uRimC * (r * r * r) * (0.3 + 0.7 * max(dot(-v, uLD), 0.0));
+      }
+      if (uShOn > 0.5 && sh.r + sh.g + sh.b > 0.003) { float s = shd(uSh0, vW + vN * uNO.x, uLV0); if (s < 0.0) s = shd(uSh1, vW + vN * uNO.y, uLV1); if (s < 0.0) s = 1.0; c -= sh * (1.0 - s) * uShK; }
       if (vN.x != 0.0 || vN.y != 0.0 || vN.z != 0.0) for (int i = 0; i < ${NL}; i++) { float r = uLP[i].w; if (r > 0.0) { vec3 d = uLP[i].xyz - vW; float dd = dot(d, d); float a = clamp(1.0 - dd / (r * r), 0.0, 1.0); a *= a;
         c += vA * uLC[i] * a * (max(dot(vN, d * inversesqrt(dd + 0.0001)), 0.0) * 0.8 + 0.2); } }
       float f = 1.0 - exp(-vD * uFogD); f *= clamp(1.0 - (vW.y - uFogH) * 0.012, 0.35, 1.0); gl_FragColor = vec4(mix(c, uFog, clamp(f, 0.0, 1.0)), uA); }`;
@@ -205,7 +216,7 @@ const Cinema = (() => {
       gl_FragColor = vec4(c, 1.0); }`;
   // son geçiş: parlama, güneş huzmesi, renk tonu, vinyet, gren, piksel kademesi
   const QFS = `precision mediump float; varying vec2 vU; uniform sampler2D uT; uniform vec2 uSun; uniform float uSunVis; uniform vec3 uSunC;
-    uniform vec3 uLift; uniform vec3 uGain; uniform float uSat; uniform float uCon; uniform float uTime; uniform float uFade;
+    uniform vec3 uLift; uniform vec3 uGain; uniform float uSat; uniform float uCon; uniform float uTime; uniform float uFade; uniform float uBino;
     ${DITHER}
     void main(){ vec2 uv = vU * 0.5 + 0.5; vec2 px = vec2(${(1 / RW).toFixed(6)}, ${(1 / RH).toFixed(6)});
       vec3 c = texture2D(uT, uv).rgb;
@@ -219,6 +230,8 @@ const Cinema = (() => {
       c = c * uGain + uLift * (1.0 - c);
       float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, uSat); c = (c - 0.5) * uCon + 0.5;
       vec2 q = (uv - 0.5) * vec2(1.15, 1.35); c *= 1.0 - dot(q, q) * 0.85;
+      // dürbünle bakış (çekimin bino'su): iki yuvarlak mercek, kenarı yumuşak karanlık
+      if (uBino > 0.0) { vec2 a = (uv - vec2(0.5, 0.5)) * vec2(${(RW / RH).toFixed(3)}, 1.0); float m = max(smoothstep(0.47, 0.43, length(a - vec2(0.2, 0.0))), smoothstep(0.47, 0.43, length(a + vec2(0.2, 0.0)))); c *= mix(1.0, m, uBino); }
       float n = fract(sin(dot(gl_FragCoord.xy + fract(uTime * 7.3) * 91.0, vec2(12.9898, 78.233))) * 43758.5453); c += (n - 0.5) * 0.04;
       gl_FragColor = vec4(post(clamp(c * uFade, 0.0, 1.0)), 1.0); }`;
   const PVS = `attribute vec3 aP; attribute vec4 aC; attribute float aS; uniform mat4 uVP; varying vec4 vC;
@@ -762,7 +775,7 @@ const Cinema = (() => {
       let lines = opts.lines || [];
       if (lines.length && S.lineAt !== undefined && opts.dur === undefined) {
         const sh = S.lineAt - lines[0].t; lines = lines.map(l => Object.assign({}, l, { t: l.t + sh }));
-        const end = lines[lines.length - 1]; opts = Object.assign({}, opts, { dur: end.t + end.d + 1.2 });
+        const end = lines[lines.length - 1]; opts = Object.assign({}, opts, { dur: end.t + end.d + (S.tail !== undefined ? S.tail : 1.2) });
       }
       let curLine = null;
       lineEl.innerHTML = '';
@@ -793,11 +806,15 @@ const Cinema = (() => {
       // ses: sahnenin ortam döngüleri ve tekil sesleri (dondurulmuş karelerde ses yok); bitince ya da geçilince susar
       const SND = opts.freeze === undefined && typeof Audio_ !== 'undefined' ? S.sound || {} : null;
       if (SND) Audio_.cineStart(SND.amb);
+      // sahnenin yankısı (ova, sokak, oda): seslendirme ve sesler o mekânda duyulur; bitince oyunun yankısına dönülür
+      const rev0 = SND && SND.rev && Audio_.ctx ? Audio_.revName : null;
+      if (rev0) Audio_.setReverb(SND.rev, true);
       let sndT = 0;
       const finish = () => {
         if (done) return; done = true;
         cancelAnimationFrame(raf);
         if (SND) Audio_.cineEnd();
+        if (rev0) Audio_.setReverb(rev0, true);
         for (const [n, f] of EV) window.removeEventListener(n, f, true);
         window.removeEventListener('resize', fit);
         el.classList.add('out');
@@ -806,15 +823,19 @@ const Cinema = (() => {
         setTimeout(() => { if (playId === myId) el.classList.remove('on', 'out'); }, 700);
       };
       const sky = S.sky;
-      // çekimler: sahne tek bir S.cam veriyorsa tek çekim sayılır
-      let shots = S.shots || [{ d: DUR, cam: (t) => S.cam(t) }];
-      // konuşma satırları sahneden uzun sürerse çekimler orantılı uzatılır
-      const base = shots.reduce((a, sh) => a + sh.d, 0);
-      if (opts.dur && opts.dur > base) shots = shots.map(sh => Object.assign({}, sh, { d: sh.d * opts.dur / base }));
+      /* çekimler: sahne satırlara göre kendi kurgusunu yapabilir (S.plan: konuşana kesme, tepki çekimi); yapmazsa sabit
+         çekimler satırlara yetmediğinde orantılı uzatılır. Sahne tek bir S.cam veriyorsa tek çekim sayılır. */
+      let shots = S.plan ? S.plan(lines, opts.dur) : null;
+      if (!shots) {
+        shots = S.shots || [{ d: DUR, cam: (t) => S.cam(t) }];
+        const base = shots.reduce((a, sh) => a + sh.d, 0);
+        if (opts.dur && opts.dur > base) shots = shots.map(sh => Object.assign({}, sh, { d: sh.d * opts.dur / base }));
+      }
       const total = shots.reduce((a, sh) => a + sh.d, 0);
       stat = { scene: bgId, frames: 0, glErr: 0, shadow: false, lines: lines.length, dur: total };
       const cut1 = shots.length > 1 ? shots[0].d : 0;
-      const cuts = []; { let a = 0; for (const sh of shots.slice(0, -1)) cuts.push(a += sh.d); }
+      // çekim geçişleri: kısa kararma; konuşma kurgusundaki kesmeler (cut: 'hard') düz kesmedir
+      const cuts = []; { let a = 0; shots.forEach((sh, i) => { if (i && sh.cut !== 'hard') cuts.push(a); a += sh.d; }); }
       const capAt = opts.capAt !== undefined ? opts.capAt : S.capAt !== undefined ? S.capAt : cut1 + 0.5, capEnd = S.capEnd || total;
       const shotAt = (t) => { let a = 0; for (const sh of shots) { if (t < a + sh.d || sh === shots[shots.length - 1]) return sh.cam(t, cl01((t - a) / sh.d)); a += sh.d; } };
       const cst = { n: 0, pre: 0, post: 0 }, camPlan = planCam(shots, solids, opts.probe ? cst : null);
@@ -867,7 +888,7 @@ const Cinema = (() => {
         el.querySelector('.cn-cap').style.opacity = clamp((t - capAt) * 1.4, 0, 1) * clamp((Math.min(total, capEnd) - t) * 2, 0, 1);
         // altyazı: alttaki siyah şeritte konuşan kişinin adı ve sözü
         const ln = lines.find(l => t >= l.t && t < l.t + l.d) || null;
-        if (ln !== curLine) { curLine = ln; if (ln && opts.onLine) try { opts.onLine(ln); } catch (e) {} lineEl.innerHTML = ln ? `<span class="cl-box"><span class="cl-n ${ln.self ? 'self' : ''}">${escapeHtml(ln.w)}</span> ${escapeHtml(ln.x)}</span>` : ''; lineEl.classList.toggle('on', !!ln); }
+        if (ln !== curLine) { curLine = ln; if (ln && opts.onLine) try { opts.onLine(ln, S); } catch (e) {} lineEl.innerHTML = ln ? `<span class="cl-box"><span class="cl-n ${ln.self ? 'self' : ''}">${escapeHtml(ln.w)}</span> ${escapeHtml(ln.x)}</span>` : ''; lineEl.classList.toggle('on', !!ln); }
         const D = [];
         S.dyn(t, D); drawFlames(D, flames, t);
         const cam = shotAt(t), fx = camFixAt(camPlan, t);
@@ -879,7 +900,8 @@ const Cinema = (() => {
           if (!farM) { farM = lightMat(S.shadowC || [0, 0, 0], farH); shadowPass(1, farM, null); }
           nearM = lightMat(S.focus || cam.c, nearH); shadowPass(0, nearM, D);
         }
-        const proj = M4.persp(0.9, RW / RH, 0.4, 900), view = M4.look(cam.e, cam.c), VP = M4.mul(proj, view);
+        // görüş açısı çekime göre: geniş çekim 0.9 rad, yakın çekimde dar açı (tele: yüz basık değil, arka plan sıkışık)
+        const proj = M4.persp(cam.fov || 0.9, RW / RH, cam.near || 0.4, 900), view = M4.look(cam.e, cam.c), VP = M4.mul(proj, view);
         gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
         gl.viewport(0, 0, RW, RH);
         gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -923,7 +945,18 @@ const Cinema = (() => {
         const aP = P.a('aP'), aC = P.a('aC'), aS = P.a('aS'), aA = P.a('aA'), aN = P.a('aN'), AT = [aP, aC, aS, aA, aN];
         for (const a of AT) gl.enableVertexAttribArray(a);
         const I = M4.id();
-        const draw = (o, mm, al) => { gl.bindBuffer(gl.ARRAY_BUFFER, o.buf); for (let k = 0; k < 5; k++) gl.vertexAttribPointer(AT[k], 3, gl.FLOAT, false, VSZ * 4, k * 12); gl.uniformMatrix4fv(P.u.uM, false, mm); gl.uniform1f(P.u.uA, al === undefined ? 1 : al); gl.drawArrays(gl.TRIANGLES, 0, o.n); };
+        // hareketli parçaların ışığı gölgelendiricide (parçanın kendi ışığı ya da sahnenin güneşi); kontur ışığı gökten
+        gl.uniform3fv(P.u.uEye, cam.e); gl.uniform3fv(P.u.uRimC, S.rim ? C(S.rim) : C(sky.hor).map(v => v * 0.32)); gl.uniform1f(P.u.uDyn, 0);
+        let dynOn = false, dynL = null, shNow = shOn, passSh = shOn;
+        const shSet = (v) => { if (v !== shNow) { gl.uniform1f(P.u.uShOn, v); shNow = v; } };
+        const setDyn = (o) => {
+          if (!o.dyn) { if (dynOn) { gl.uniform1f(P.u.uDyn, 0); dynOn = false; } shSet(passSh); return; }
+          if (!dynOn) { gl.uniform1f(P.u.uDyn, 1); dynOn = true; }
+          shSet(o.L ? 0 : passSh);
+          const L = o.L || S.L; if (L === dynL) return; dynL = L;
+          gl.uniform3fv(P.u.uLD, V.norm(L.dir)); gl.uniform3fv(P.u.uLAmb, L.ambC.map(v => v * L.amb)); gl.uniform3fv(P.u.uLSun, L.sunC.map(v => v * L.dif));
+        };
+        const draw = (o, mm, al) => { setDyn(o); gl.bindBuffer(gl.ARRAY_BUFFER, o.buf); for (let k = 0; k < 5; k++) gl.vertexAttribPointer(AT[k], 3, gl.FLOAT, false, VSZ * 4, k * 12); gl.uniformMatrix4fv(P.u.uM, false, mm); gl.uniform1f(P.u.uA, al === undefined ? 1 : al); gl.drawArrays(gl.TRIANGLES, 0, o.n); };
         for (const o of S.static) draw(o, I);
         for (const [o, mm, al] of D) if (al === undefined) draw(o, mm);
         for (const a of AT) gl.disableVertexAttribArray(a);
@@ -941,7 +974,9 @@ const Cinema = (() => {
         for (const a of AT) gl.enableVertexAttribArray(a);
         gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
         gl.uniform1f(P.u.uShOn, 0);
+        shNow = 0; passSh = 0;
         for (const [o, mm, al] of D) if (al !== undefined) draw(o, mm, al);
+        if (dynOn) { gl.uniform1f(P.u.uDyn, 0); dynOn = false; }
         gl.disable(gl.BLEND); gl.depthMask(true);
         for (const a of AT) gl.disableVertexAttribArray(a);
         // parçacıklar
@@ -977,7 +1012,7 @@ const Cinema = (() => {
           gl.uniform3fv(QP.u.uLift, GR.lift); gl.uniform3fv(QP.u.uGain, GR.gain); gl.uniform1f(QP.u.uSat, GR.sat); gl.uniform1f(QP.u.uCon, GR.con);
           // çekim geçişinde kısa bir kararma, başta ve sonda yumuşak açılış/kapanış
           let cutDip = 1; for (const c of cuts) cutDip = Math.min(cutDip, 1 - 0.85 * Math.max(0, 1 - Math.abs(t - c) / 0.12));
-          gl.uniform1f(QP.u.uTime, t); gl.uniform1f(QP.u.uFade, cutDip);
+          gl.uniform1f(QP.u.uTime, t); gl.uniform1f(QP.u.uFade, cutDip); gl.uniform1f(QP.u.uBino, cam.bino || 0);
           gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf);
           const qa = QP.a('aP'); gl.enableVertexAttribArray(qa); gl.vertexAttribPointer(qa, 2, gl.FLOAT, false, 0, 0);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -986,6 +1021,10 @@ const Cinema = (() => {
         }
         // test ve hata ayıklama: kare sayısı, GL hatası, gölge durumu, ekrandan örnek pikseller
         stat.frames++; stat.shadow = !!nearM; stat.t = t; const ge = gl.getError(); if (ge) stat.glErr = ge;
+        // testler için: hareketli (kemikli) parça sayısı, geçerli çekim ve çekim listesi
+        stat.dyn = D.reduce((a, d) => a + (d[0].dyn ? 1 : 0), 0); stat.fov = cam.fov || 0.9;
+        { let a = 0; stat.shot = shots.length - 1; for (let i = 0; i < shots.length; i++) { if (t < a + shots[i].d) { stat.shot = i; break; } a += shots[i].d; } }
+        stat.shots = shots.map(sh => ({ d: +sh.d.toFixed(2), cut: sh.cut || 'dip' }));
         if (opts.probe) { const px = new Uint8Array(4); let sum = 0, sq = 0, n = 0; for (let y = 1; y < 9; y++) for (let x = 1; x < 16; x++) { gl.readPixels(Math.floor(RW * x / 16), Math.floor(RH * y / 9), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const l = px[0] * 0.3 + px[1] * 0.59 + px[2] * 0.11; sum += l; sq += l * l; n++; } stat.mean = sum / n; stat.std = Math.sqrt(Math.max(0, sq / n - (sum / n) ** 2)); }
         raf = requestAnimationFrame(frame);
       };
@@ -996,6 +1035,9 @@ const Cinema = (() => {
   const kit = {
     M4, V, C, ease, cl01, flatW, Mesh, building, town, tree, mountain, mesa, horseParts, rider, personParts, drawHorse, tufts, rock, worldTown, camClear, flame, beats,
     build: (m) => m.build(gl), blob: () => blob,
+    /* hazır köşe dizisinden (VSZ düzeninde) hareketli parça: ışığı gölgelendiricide hesaplanır (L: parçanın ışığı) */
+    raw: (f32, L) => { const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, f32, gl.STATIC_DRAW); return { buf, n: f32.length / VSZ, emit: false, dyn: true, L: L || null }; },
+    VSZ, persp: M4.persp,
   };
   function addScene(id, fn) { SCENES[id] = fn; }
   return { play, addScene, kit, has: (id) => !!SCENES[id], stat: () => stat, RW, RH, DUR };

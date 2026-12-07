@@ -3,9 +3,10 @@
 
 tools/vo-tts.py her karakterin sesini bu örnek kayıtlardan kopyalar. Örnekler LibriTTS-R veri kümesinin (CC BY 4.0,
 LibriVox'un kamu malı sesli kitaplarından) dev-clean bölümünden alınır: bir okurun iki üç cümlesi art arda konur
-(10-14 sn). Sonra Praat'ın "Change gender" işlemiyle gırtlak rengi (formant oranı) ve perdesi değiştirilir:
-çıkan ses okurun kendi sesinin aynısı değil, yaşına ve yapısına göre yeni bir karakter sesidir (<1 oran daha iri ve
-yaşlı, >1 daha genç). Kaynaklar ve değişiklikler audio/vo/KAYNAKLAR.md içinde yazılıdır.
+(10-14 sn). Çiftçi Çocuğu hikâyesinin sesleri (Sully, baba, oyuncu) işlenmez: okurun doğal sesi, karaktere uygun
+okur seçilerek (yaş, perde, konuşma hızı; doğallık tahmini UTMOS) kullanılır. Öbür hikâyelerin seslerinde Praat'ın
+"Change gender" işlemiyle gırtlak rengi (formant oranı) ve perdesi değiştirilir (<1 oran daha iri ve yaşlı, >1 daha
+genç). Kaynaklar ve değişiklikler audio/vo/KAYNAKLAR.md içinde yazılıdır.
 
 Örnek kayıtlar depodadır; bu araç yalnızca onları yeniden kurmak ya da yeni ses eklemek için gerekir:
     .venv-tts/bin/pip install praat-parselmouth "pyarrow<19"
@@ -23,8 +24,9 @@ SHARDS = [f'dev.clean-0000{i}-of-00004.parquet' for i in range(4)]
 
 # ses → (LibriTTS-R okuru, cümleler, formant oranı, yeni perde ortancası Hz, perde aralığı katsayısı, kim)
 VOICES = {
-    'sully': ('652', ['652_130737_000012_000000', '652_129742_000010_000003', '652_130737_000035_000000'], 0.95, 100, 1.0, 'Dunham Sully: yaşlı çiftçi'),
-    'pa': ('6295', ['6295_64301_000007_000003', '6295_244435_000032_000000'], 0.96, 104, 1.1, 'baba (Çiftçi Çocuğu)'),
+    # Çiftçi Çocuğu (Sully'nin Senedi): işlenmemiş doğal sesler (formant ve perde değişmez: None)
+    'sully': ('2803', ['2803_154320_000012_000000', '2803_154328_000048_000000', '2803_154328_000035_000000'], None, None, None, 'Dunham Sully: yaşlı çiftçi'),
+    'pa': ('6295', ['6295_244435_000015_000000', '6295_244435_000032_000000', '6295_64301_000009_000003'], None, None, None, 'baba (Çiftçi Çocuğu)'),
     'hollis': ('3752', ['3752_4943_000029_000002', '3752_4943_000018_000001'], 0.94, 98, 1.0, 'Hollis Crane: yaşlı kanun kaçağı'),
     'silas': ('8297', ['8297_275155_000022_000002', '8297_275155_000029_000001'], 1.04, 112, 1.0, 'Silas Vance'),
     'walt': ('6241', ['6241_61943_000032_000000', '6241_61943_000006_000000'], 0.95, 108, 1.0, 'Walt Boone: ustabaşı'),
@@ -35,8 +37,8 @@ VOICES = {
     'sheriff': ('2086', ['2086_149220_000035_000000', '2086_149220_000046_000000'], 0.95, 112, 1.0, 'şerif'),
     'elias': ('3000', ['3000_15664_000013_000001', '3000_15664_000002_000003'], 0.95, 98, 1.0, 'Elias Crowe: yaşlı tuzakçı'),
     'abel': ('1272', ['1272_141231_000022_000000', '1272_135031_000053_000002', '1272_141231_000019_000000'], 0.95, 112, 1.0, 'Abel, baba (Tuzakçı)'),
-    'player_m': ('251', ['251_137823_000051_000001', '251_137823_000025_000002'], 1.05, 142, 1.0, 'oyuncu (erkek)'),
-    'player_f': ('1462', ['1462_170142_000038_000006', '1462_170145_000008_000003'], 1.05, 215, 1.0, 'oyuncu (kadın)'),
+    'player_m': ('5694', ['5694_64038_000004_000000', '5694_64038_000006_000000', '5694_64038_000024_000025'], None, None, None, 'oyuncu (erkek)'),
+    'player_f': ('1462', ['1462_170142_000002_000008', '1462_170142_000030_000000', '1462_170142_000026_000001'], None, None, None, 'oyuncu (kadın)'),
 }
 
 
@@ -88,11 +90,15 @@ def main():
         for u in utts:
             parts += [clips[u][0], np.zeros(int(sr * 0.25))]
         y = np.concatenate(parts[:-1])
-        snd = call(parselmouth.Sound(y / np.abs(y).max() * 0.9, sampling_frequency=sr), 'Change gender', 60, 450, fr, f0, rng, 1.0)
-        z = snd.values[0]
+        if fr is None:
+            # doğal ses: okurun kaydı olduğu gibi (yalnızca düzey)
+            z, zsr = y, sr
+        else:
+            snd = call(parselmouth.Sound(y / np.abs(y).max() * 0.9, sampling_frequency=sr), 'Change gender', 60, 450, fr, f0, rng, 1.0)
+            z, zsr = snd.values[0], int(snd.sampling_frequency)
         z = z / max(1e-9, np.abs(z).max()) * 0.9
-        sf.write(str(REF / f'{name}.ogg'), z.astype(np.float32), int(snd.sampling_frequency), format='OGG', subtype='VORBIS', compression_level=0.1)
-        print(f'{name:<9} {len(z) / snd.sampling_frequency:5.1f} sn  okur {spk}, formant x{fr}, perde {f0} Hz  ({who})', flush=True)
+        sf.write(str(REF / f'{name}.ogg'), z.astype(np.float32), zsr, format='OGG', subtype='VORBIS', compression_level=0.1)
+        print(f'{name:<9} {len(z) / zsr:5.1f} sn  okur {spk}, ' + ('işlenmedi' if fr is None else f'formant x{fr}, perde {f0} Hz') + f'  ({who})', flush=True)
 
 
 if __name__ == '__main__':
