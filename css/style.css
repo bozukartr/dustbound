@@ -1662,7 +1662,7 @@ body.touchdev #game, body.touchdev #hud, body.touchdev #mapcanvas { touch-action
 body.touch #hud-bl { left: calc(var(--tk) * 6px); top: calc(var(--tk) * 4px); bottom: auto; transform: scale(calc(var(--tk) * 0.46)); transform-origin: left top; }
 body.touch #hud-br { right: calc(var(--tk) * 236px); bottom: calc(var(--tk) * 10px); transform: scale(min(var(--hs), 0.8)); }
 body.touch #feed { top: calc(var(--tk) * 112px); }
-body.touch #hud-help { left: 50%; top: calc(var(--tk) * 6px); transform: translateX(-50%) scale(var(--hs)); transform-origin: center top; }
+body.touch #hud-help { left: 50%; top: calc(var(--tk) * 106px); transform: translateX(-50%) scale(var(--hs)); transform-origin: center top; }
 body.touch #weapon-hud #w-key, body.touch #weapon-hud.learn::after { display: none; }
 body.touch #wheel { pointer-events: auto; touch-action: none; }
 body.touch #wheel .wh-tabs span { padding: 4px 10px; }

@@ -73,7 +73,7 @@ const Touch = {
   stick: null, look: null,
   aimOn: false, aimHold: false, aimT: 0,
   wheelCyc: 0, wheelUseReq: false,
-  lastT: -1e9, tk: 1,
+  lastT: -1e9, lastPT: null, tk: 1,
   el: null, btns: {},
 
   init() {
@@ -85,6 +85,10 @@ const Touch = {
     // dokunuş: dokunmatik düzen açılır (klavye, fare ya da kol kullanılınca Input başka cihaza geçer)
     window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' || e.pointerType === 'pen' || this.force) this.note(); }, true);
     window.addEventListener('touchstart', () => this.note(), { capture: true, passive: true });
+    // son işaretçinin türü: gerçek fare her fare olayından önce 'mouse' işaretçi olayı üretir; dokunuşun ardından gelen
+    // taklit fare olaylarının önünde 'touch' kalır (kare ne kadar gecikirse geciksin)
+    const pt = (e) => { this.lastPT = e.pointerType; };
+    for (const k of ['pointerdown', 'pointermove', 'pointerup']) window.addEventListener(k, pt, true);
     // iOS: iki parmakla sayfa yakınlaşmasın, uzun basınca seçim/menü çıkmasın
     document.addEventListener('gesturestart', (e) => e.preventDefault());
     window.addEventListener('resize', () => this.layout());
@@ -123,12 +127,15 @@ const Touch = {
     if (!this.avail) return false;
     if (this.force && this.on) return true;
     if (e && e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) return true;
+    if (this.lastPT) return this.lastPT !== 'mouse';
     return performance.now() - this.lastT < 900;
   },
   note() {
     this.lastT = performance.now();
     this.live = true;
     if (Input.device !== 'touch') Input.device = 'touch';
+    // dokunmatik ekranlı dizüstü: fareyle oynarken (3B'de fare kilitli) ekrana dokunulunca kilit bırakılır
+    if (document.pointerLockElement) try { document.exitPointerLock(); } catch (e) {}
   },
 
   build() {

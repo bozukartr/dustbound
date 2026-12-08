@@ -1301,6 +1301,7 @@
   // dokunuşun taklit fare olayı fareyi kilitlemez (telefonda kilit yok; js/touch.js)
   window.addEventListener('mousedown', (ev) => { if (!locked() && ev.target === G.canvas && !(typeof Touch !== 'undefined' && Touch.fromTouch(ev))) S.wantLock = performance.now(); }, true);
   window.addEventListener('mousemove', (ev) => {
+    if (typeof Touch !== 'undefined' && Touch.fromTouch(ev)) return;   // dokunuşun taklit fare olayı kamerayı döndürmez
     const lk = locked();
     if (!lk && !(playing() && S.cam.ok && !(ev.target && /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(ev.target.tagName)))) return;
     const dx = ev.movementX || 0, dy = ev.movementY || 0;
@@ -1326,7 +1327,7 @@
     if (S.look) { S.relock = false; S.wantLock = 0; S.lockT = performance.now(); }
     // kilidi oyuncu bıraktı (Esc ya da pencere değişti): oyun birkaç kare içinde bir pencere açmazsa duraklat menüsü
     // açılır (imleç orada görünür); menü kapanınca kilit geri gelir
-    else if (was) S.lostN = 1;
+    else if (was && Input.device !== 'touch') S.lostN = 1;   // ekrana dokunulunca bırakılan kilit (js/touch.js) duraklatmaz
     S.vc = null;
     if (D3.onLock) D3.onLock();
   });
@@ -1545,7 +1546,7 @@
       }
     }
     // 3B'ye ilk geçişte kontrollerin kısa hatırlatması (oturum başına bir kez)
-    if (playing() && S.cam.ok && !S.hinted) { S.hinted = true; try { UI.feed(Tr('3B: fare bakış yönü ve nişan · Esc duraklatır')); } catch (e) {} }
+    if (playing() && S.cam.ok && !S.hinted) { S.hinted = true; try { UI.feed(Input.device === 'touch' ? Tr('3B: ekranın sağ yarısında sürükle: kamerayı döndür') : Tr('3B: fare bakış yönü ve nişan · Esc duraklatır')); } catch (e) {} }
     if (D3.onUiUpdate) D3.onUiUpdate();
     return r;
   };

@@ -230,11 +230,21 @@ module.exports = {
       t.eq(await p.evaluate(() => getComputedStyle(document.getElementById('rotate')).display), 'none', 'yatayda gizli');
     });
 
-    await t.step('3B bağlamı kopunca çizici yeniden kurulur, ayar 3B kalır', async () => {
+    await t.step('3B: fareyle oynarken dokununca kilit bırakılır, duraklamaz; bağlam kopunca çizici yeniden kurulur, ayar 3B kalır', async () => {
       await p.evaluate(() => { window.__d3Soft = true; G.settings.gfx = 2; G.applySettings(); UI.closeAll(); });
       await frames(4);
       const r0 = await p.evaluate(() => ({ ok: D3.state.ok, ren: !!D3.renderer }));
       t.ok(r0.ok && r0.ren, '3B açık', r0);
+      // dokunmatik ekranlı dizüstü: klavye/fareyle oynarken (3B'de fare kilitli) ekrana dokununca kilit bırakılır, oyun
+      // duraklamaz (kilidin bırakılması Esc sayılmaz), taklit fare hareketi cihazı klavyeye çevirmez
+      await p.keyboard.press('KeyX');
+      await frames(3);
+      const lk = await p.evaluate(() => !!document.pointerLockElement);
+      await p.touchscreen.tap(W * 0.5, H * 0.06);
+      await frames(4);
+      const r1 = await p.evaluate(() => ({ lock: !!document.pointerLockElement, dev: Input.device, modal: UI.isModal(), vis: Touch.vis }));
+      if (lk) t.eq(r1, { lock: false, dev: 'touch', modal: false, vis: true }, 'dokununca kilit bırakıldı, duraklamadı, düğmeler görünür');
+      else t.eq([r1.dev, r1.modal, r1.vis], ['touch', false, true], 'dokunmatik kipte, duraklamadı');
       await p.evaluate(() => { window.__oldRen = D3.renderer; D3.renderer.gl.getExtension('WEBGL_lose_context').loseContext(); });
       await frames(5);
       const r = await p.evaluate(() => ({ gfx: G.settings.gfx, ok: D3.state.ok, fresh: !!D3.renderer && D3.renderer !== window.__oldRen, lost: D3.state.lost, f0: D3.state.frames }));

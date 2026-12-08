@@ -6231,6 +6231,7 @@ I18N.add('en', {
     "Dilime dokun: seç • yeniden dokun: aynı türde değiştir • ortaya dokun: kullan • dışarı dokun: kapat • üstteki sekmeye dokun: Silahlar": "Tap a slice: select • tap again: next of the same kind • tap the center: use • tap outside: close • tap the tab at the top: Weapons",
     "Dilime dokun: seç • yeniden dokun: aynı türde değiştir • ortaya ya da dışarı dokun: kuşan • üstteki sekmeye dokun: Eşyalar": "Tap a slice: select • tap again: next of the same kind • tap the center or outside: equip • tap the tab at the top: Items",
     "Telefonunu yatay çevir": "Turn your phone sideways",
+    "3B: ekranın sağ yarısında sürükle: kamerayı döndür": "3D: drag on the right half of the screen to turn the camera",
     "Frontier's End yatay ekranda oynanır.": "Frontier's End is played in landscape.",
     "Ateş": "Fire",
     "Nişan": "Aim",
