@@ -6,6 +6,7 @@ window.addEventListener('load', () => {
   I18N.setLang(I18N.detect());
   Input.init();
   UI.init();
+  Touch.init();   // telefon ve tablet: dokunmatik düğmeler (ilk dokunuşta belirir)
   G.resetState();
   G.init();
   Audio_.prewarm();   // ses bağlamı şimdi kurulur: ilk tuşta menü takılmasın
@@ -26,7 +27,9 @@ window.addEventListener('load', () => {
   const quickSave = () => { try { if (G.state === 'play' && G.player) G.saveGame(true); } catch (e) {} };
   window.addEventListener('pagehide', quickSave);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') quickSave(); });
-  // ilk kullanıcı etkileşiminde ses bağlamını aç
-  const unlock = () => { Audio_.unlock(); window.removeEventListener('pointerdown', unlock); };
-  window.addEventListener('pointerdown', unlock);
+  // ilk kullanıcı etkileşiminde ses bağlamını aç. Dokunmatikte tarayıcı sesi ancak parmak kalkınca (pointerup, touchend)
+  // açtırır; dokunuşun başı (pointerdown) yetmez
+  const EV = ['pointerdown', 'pointerup', 'touchend', 'click'];
+  const unlock = () => { Audio_.unlock(); if (Audio_.ctx && Audio_.ctx.state === 'running') for (const k of EV) window.removeEventListener(k, unlock, true); };
+  for (const k of EV) window.addEventListener(k, unlock, true);
 });

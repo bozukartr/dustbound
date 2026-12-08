@@ -88,8 +88,12 @@ const Platform = {
     if (this.native) { try { this.native.setFullscreen(!!on); } catch (e) {} return; }
     try {
       if (on && !document.fullscreenElement) {
-        const p = document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-        if (p && p.then) p.then(() => this.lockEsc()).catch(() => {});
+        const el = document.documentElement, rq = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (!rq) return;   // iPhone Safari'de öğe tam ekranı yok (ana ekrana eklenince zaten tam ekran açılır)
+        const p = rq.call(el, { navigationUI: 'hide' });
+        // telefonda tam ekrana geçince ekran yatay kilitlenir (Android; desteklemeyen tarayıcı yok sayar)
+        const lock = () => { try { if (document.body.classList.contains('touchdev') && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} };
+        if (p && p.then) p.then(() => { this.lockEsc(); lock(); }).catch(() => {});
       } else if (!on && document.fullscreenElement) { this.leaving = true; this.unlockEsc(); document.exitFullscreen(); }
     } catch (e) {}
   },
@@ -119,7 +123,10 @@ const Platform = {
       if (this.leaving) { this.leaving = false; return; }
       if (want()) pending = true;
     });
-    window.addEventListener('pointerdown', again, true);
+    window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') again(); }, true);
+    // dokunmatikte tarayıcı tam ekranı parmak kalkınca (pointerup, touchend) verir; dokunuşun başı yetmez
+    window.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') again(); }, true);
+    window.addEventListener('touchend', again, true);
     window.addEventListener('keydown', (e) => { if (e.code !== 'Escape' && e.code !== 'F11') again(); }, true);
     // açılışta tercih açıksa ilk etkileşimde tam ekrana geç (tarayıcı kullanıcı hareketi ister)
     if (want()) pending = true;

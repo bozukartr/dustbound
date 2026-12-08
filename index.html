@@ -6,6 +6,14 @@
   <title>Frontier's End</title>
   <meta name="description" content="Frontier's End — 1890'lar Amerika'sında geçen 2D açık dünya hayatta kalma ve rol yapma oyunu.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'">
+  <!-- telefon ve tablet: ana ekrana eklenince tam ekran ve yatay açılır (web/manifest.webmanifest) -->
+  <link rel="manifest" href="web/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="web/apple-touch-icon.png">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Frontier's End">
   <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -150,6 +158,15 @@
     </div>
 
     <div id="fader"><div id="fader-text"></div></div>
+
+    <!-- Dokunmatik cihaz dik tutulunca: yatay çevir (js/touch.js, body.touchdev) -->
+    <div id="rotate" aria-hidden="true">
+      <div class="rt-in">
+        <svg class="rt-ph" viewBox="0 0 64 64"><rect x="20" y="8" width="24" height="44" rx="4" fill="none" stroke="#e6c27a" stroke-width="3"/><circle cx="32" cy="46" r="2" fill="#e6c27a"/><path d="M50 30a18 18 0 0 0-12-17" fill="none" stroke="#c9a45c" stroke-width="2.5" stroke-linecap="round"/><path d="M36 9l3 5-5 1" fill="none" stroke="#c9a45c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="rt-t" data-i18n="Telefonunu yatay çevir">Telefonunu yatay çevir</div>
+        <div class="rt-s" data-i18n="Frontier's End yatay ekranda oynanır.">Frontier's End yatay ekranda oynanır.</div>
+      </div>
+    </div>
   </div>
 
   <script src="js/util.js"></script>
@@ -159,6 +176,7 @@
   <script src="js/icons.js"></script>
   <script src="js/data.js"></script>
   <script src="js/input.js"></script>
+  <script src="js/touch.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/world.js"></script>
   <script src="js/sprites.js"></script>

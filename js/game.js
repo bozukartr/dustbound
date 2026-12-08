@@ -107,6 +107,7 @@ const G = {
   loadSettings() {
     try {
       const s = JSON.parse(Platform.get(SET_KEY));
+      if (!s) this.mobileDefaults();
       if (s) {
         // eski varsayılan ses seviyeleri (fazla yüksekti) yeni varsayılanlara iner; oyuncunun kendi seçtiği değer korunur
         if (!s.mixV) { const D = { master: [0.8, 0.7], sfx: [0.8, 0.7], music: [0.5, 0.4], amb: [0.6, 0.5] }; for (const k in D) if (s[k] === D[k][0]) s[k] = D[k][1]; s.mixV = 2; }
@@ -120,6 +121,42 @@ const G = {
     if (Platform.gpuLaunch) this.settings.gpu = Platform.GPU_PREFS.indexOf(Platform.gpuLaunch);
     Input.setBinds(this.settings.binds);
     this.applySettings();
+  },
+  /* Telefon ve tablet (dokunmatik, ince imleç yok): ilk açılışta tam ekran, Orta grafik seviyesi (Melez yarım çözünürlük,
+     düşük gölge, az ışık, bulut/hava/duman/salınım kapalı) ve 60 kare sınırı (120 Hz ekranda pil ve ısı). Grafik
+     oyuncunun seçimi olmadıkça kare hızı bekçisi (perfWatch) gerekirse bir kademe daha düşürür. */
+  isMobile() {
+    if (Platform.native) return false;
+    try { return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches && (navigator.maxTouchPoints || 0) > 0); } catch (e) { return false; }
+  },
+  mobileDefaults() {
+    if (!this.isMobile()) return;
+    const S = this.settings;
+    S.fullscreen = true;
+    GFX.apply(S, 1);
+    S.fpsCap = 3;
+    S.gfxMobile = true;
+  },
+  /* Telefonda kare hızı bekçisi: grafik seviyesi oyuncunun seçimi değilken oyun 8 sn boyunca ortalama 24 karenin altında
+     kalırsa seviye bir kademe düşer (en çok Düşük'e) ve duyurulur; en düşükte bekçi kapanır */
+  perfWatch(ts) {
+    const S = this.settings;
+    if (!S.gfxMobile || this.state !== 'play' || UI.isModal() || UI.mapShown() || document.hidden) { this._pw = null; return; }
+    const w = this._pw || (this._pw = { t0: ts, n: 0 });
+    w.n++;
+    if (ts - w.t0 < 8000) return;
+    const fps = (w.n * 1000) / (ts - w.t0);
+    this._pw = null;
+    if (fps >= 24) return;
+    const cur = S.gfxPreset;
+    if (cur === GFX.CUSTOM || cur <= 0) {
+      // en düşük seviyede de yavaş: en hafif çizim önerilir (çizim yöntemi oyuncunun seçimidir, kendiliğinden değişmez)
+      if (S.gfx !== 1) UI.feed(Tr('Oyun hâlâ yavaşsa Ayarlar → Grafik → Çizim Yöntemi: Klasik en hafif çizimdir.'));
+      S.gfxMobile = false; this.saveSettings(); return;
+    }
+    GFX.apply(S, cur - 1);
+    this.saveSettings();
+    UI.feed(Tr`Oyun akıcı olsun diye grafik seviyesi düşürüldü: ${[Tr('Düşük'), Tr('Orta'), Tr('Yüksek'), Tr('Ultra')][cur - 1]}`);
   },
   /* Tam ekran tercihi: ayarlarda ve F11 ile değişir, kayıtta saklanır */
   setFullscreenPref(on) {
@@ -518,6 +555,7 @@ const G = {
       if (!this._errShown) { this._errShown = true; UI.feed(Tr('Hata: ') + e.message, 'warn'); }
     }
     Input.endFrame();
+    this.perfWatch(ts);
     this.presenceTick(dt);
     this.jsMs = performance.now() - tf0;   // son karenin işlemci süresi (darboğaz ölçümü)
     // FPS ve kare başına işlemci süresi (oyunun kendi işi): FPS düşük ama süre kısaysa darboğaz ekran kartında. Melez

@@ -288,7 +288,7 @@ const Story = {
     if (S.skipHold > 0.6) this.storySkip(true);
     else if (I.keyTap('Enter', 'NumpadEnter', 'Space') || (free && I.pressed('interact'))) this.storySkip(false);
   },
-  skipHint() { return Tr`${Input.device === 'pad' ? Input.glyph('interact') : Input.glyph('confirm')} Geç · basılı tut: tümü`; },
+  skipHint() { return Tr`${Input.device === 'pad' || Input.device === 'touch' ? Input.glyph('interact') : Input.glyph('confirm')} Geç · basılı tut: tümü`; },
   talkDur(x) { return window.__storyFast ? 0.05 : clamp(1.5 + x.length * 0.052, 2.2, 6.5); },
   storyTalkTick(dt) {
     const S = this.story;

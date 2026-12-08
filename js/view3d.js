@@ -26,7 +26,7 @@
   const AIM_TOP = 0.12, P_LOW = 0.86;  // nişan ekranın tepesinden bu paydan yukarı çıkmaz; oyuncu bu çizgiden aşağı inmez
   const AIM_H = 11;              // nişan ve imleç bu yükseklikteki düzleme bakar (gövde hizası)
   const SOFT = [0, 0.5, 1];      // yumuşatma (Ayarlar → Grafik): Kapalı, Hafif, Güçlü → çizicinin yumuşatma gücü
-  const S = D3.state = { ok: true, scene: null, err: null, cap: [], pool: [], meshes: new Map(), skels: new Map(), ms: 0, frames: 0, loads: [], leafK: new WeakMap(), crouchK: new WeakMap(),
+  const S = D3.state = { ok: true, scene: null, err: null, cap: [], pool: [], relost: 0, okN: 0, meshes: new Map(), skels: new Map(), ms: 0, frames: 0, loads: [], leafK: new WeakMap(), crouchK: new WeakMap(),
     yaw: 0, pitch: PITCH, aim: AIM_DEF, look: false, relock: false, vc: null, ahead: 1, la: null, wantLock: 0,
     cam: { c: 1, s: 0, st: Math.sin(PITCH), ct: Math.cos(PITCH), u: 0, w: 0, cx: 0, cy: 0, ox: 0, oy: 0, vw: 1, vh: 1, la: 0, ok: false } };
   // fare hassasiyeti (Ayarlar > Kontroller): 0..1, ortası 1×; çarpan 0,25× .. 4×
@@ -1143,6 +1143,15 @@
     if (!g.settings.gfxAuto) try { UI.toast(Tr('3B çizim kapatıldı'), hy ? Tr('Ekran kartı 3B çizimi desteklemiyor; oyun Melez çizimle sürüyor.') : Tr('Ekran kartı 3B çizimi desteklemiyor; oyun Klasik çizimle sürüyor.'), 'warn'); } catch (x) {}
     g.resize();
   }
+  /* Bağlam koptu (telefonda uygulama arka plana geçince ya da bellek darlığında olur): ayar değişmez. Sayfa görünür olunca
+     eski bağlamın bütün GL nesneleri (model ağları, akan sahne parçaları, zemin dokusu) bırakılır, çizici ve sahne baştan
+     kurulur; arka arkaya üç kez kurulamazsa 3B kapanır (Melez). Kopukken o kareler 2D çizilir. */
+  function rebuild() {
+    try { streamReset(); } catch (e) {}
+    S.meshes.clear(); S.skels.clear();
+    D3.renderer = null;
+    S.lost = false;
+  }
   const render = G.render;
   G.render = function (dt) {
     if (this.settings.gfx === 2 && !S.ok) {
@@ -1151,12 +1160,17 @@
     }
     if (!want3D() || !this.world || !this.player) return render.call(this, dt);
     try {
+      if (S.lost) {
+        if (document.hidden) return render.call(this, dt);
+        if ((S.relost = (S.relost || 0) + 1) > 3) throw new Error('3B bağlamı koptu');
+        rebuild();
+      }
       if (!D3.renderer) {
         D3.renderer = new Renderer();
         D3.renderer.cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); S.lost = true; });
       }
-      if (S.lost) throw new Error('3B bağlamı koptu');
       draw(this, dt);
+      if (S.relost && ++S.okN > 600) { S.relost = 0; S.okN = 0; }   // uzun süre sorunsuz: sayaç sıfırlanır
       if (this.binoc) this.binocDraw();
     } catch (e) {
       fallback(this, e);
@@ -1284,7 +1298,8 @@
   }, true);
   window.addEventListener('keyup', (ev) => { if (ev.code === 'Escape') { S.escDown = false; S.escUpT = performance.now(); } }, true);
   window.addEventListener('blur', () => { S.escDown = false; }, true);
-  window.addEventListener('mousedown', (ev) => { if (!locked() && ev.target === G.canvas) S.wantLock = performance.now(); }, true);
+  // dokunuşun taklit fare olayı fareyi kilitlemez (telefonda kilit yok; js/touch.js)
+  window.addEventListener('mousedown', (ev) => { if (!locked() && ev.target === G.canvas && !(typeof Touch !== 'undefined' && Touch.fromTouch(ev))) S.wantLock = performance.now(); }, true);
   window.addEventListener('mousemove', (ev) => {
     const lk = locked();
     if (!lk && !(playing() && S.cam.ok && !(ev.target && /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(ev.target.tagName)))) return;
@@ -1513,7 +1528,7 @@
     } else if (!S.look && S.lostN && !playing()) {
       S.relock = G.state === 'play' && want3D();
       S.lostN = 0;
-    } else if (!S.look && playing() && !document.pointerLockElement && now - (S.lockReqT || 0) > 700 && !S.escDown && now - (S.escUpT || 0) > 150
+    } else if (!S.look && playing() && Input.device !== 'touch' && !document.pointerLockElement && now - (S.lockReqT || 0) > 700 && !S.escDown && now - (S.escUpT || 0) > 150
       && (S.relock || (S.wantLock && now - S.wantLock < 4000) || !S.autoTried)) {
       // pencere kapandı, tuşa basıldı ya da tıklandı (oyuna ilk girişte de bir kez denenir: yeni oyun tıklaması sayılabilir)
       S.relock = false; S.wantLock = 0; S.autoTried = true; lockNow();

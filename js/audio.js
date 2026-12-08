@@ -31,7 +31,7 @@ const Audio_ = {
     try { this._pre = new AC(); } catch (e) { this._pre = null; }
   },
   unlock() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); this.kickTracks(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const pre = this._pre; this._pre = null;
@@ -431,8 +431,21 @@ const Audio_ = {
       const seek = () => { try { el.currentTime = Math.min(offset, (el.duration || offset + 1) * 0.85); } catch (e) {} };
       if (el.readyState >= 1) seek(); else el.addEventListener('loadedmetadata', seek, { once: true });
     }
+    // tarayıcı engellediyse (dokunuş beklenir) her karede yeniden denenmez: bir sonraki dokunuşta kickTracks başlatır
+    if (t.blocked) { t.busy = false; return; }
     const pr = el.play();
-    if (pr && pr.catch) pr.catch(() => { t.busy = false; });
+    if (pr && pr.catch) pr.catch((e) => { t.busy = false; if (e && e.name === 'NotAllowedError') t.blocked = true; });
+  },
+  /* Dokunmatik tarayıcılar (iOS) ses dosyasını ancak bir dokunuşun içinde çaldırır: çalması istenip engellenen müzik
+     (tema, piyano) kullanıcının dokunuşunda (unlock) yeniden başlatılır */
+  kickTracks() {
+    if (!this.tr) return;
+    for (const k in this.tr) {
+      const t = this.tr[k];
+      if (!t.blocked) continue;
+      t.blocked = false; t.busy = true;
+      try { const pr = t.el.play(); if (pr && pr.catch) pr.catch((e) => { t.busy = false; if (e && e.name === 'NotAllowedError') t.blocked = true; }); } catch (e) { t.busy = false; }
+    }
   },
   applyTrack(t, v, muffle = 0) {
     if (Math.abs(v - t.vol) < 0.0005 && Math.abs(muffle - (t.muf || 0)) < 0.002) return;

@@ -96,7 +96,11 @@ const Input = {
     // Alt bırakılınca tarayıcı kendi menüsüne odaklanmasın (Odak tuşu Alt)
     window.addEventListener('keyup', e => { this.keys.delete(e.code); if ((e.code === 'AltLeft' || e.code === 'AltRight') && !this.textFocus) e.preventDefault(); });
     window.addEventListener('blur', () => { this.keys.clear(); this.mouse.b = [false, false, false]; });
+    // dokunuşun ardından tarayıcının ürettiği taklit fare olayları (js/touch.js) yok sayılır: cihaz klavyeye geçmez,
+    // pencerede bir seçeneğe dokunmak "sol tık = ateş" sayılmaz
+    const fake = (e) => typeof Touch !== 'undefined' && Touch.fromTouch(e);
     window.addEventListener('mousemove', e => {
+      if (fake(e)) return;
       this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.moved = true;
       // kol kullanılırken masadaki farenin ufak kaymaları nişanı fareye kilitlemesin
       if (this.device !== 'kb') { this._mm = (this._mm || 0) + Math.abs(e.movementX) + Math.abs(e.movementY); if (this._mm > 60) { this.device = 'kb'; this._mm = 0; } }
@@ -106,11 +110,12 @@ const Input = {
       // Ardından gelen tıklama olayı yutulur; yalnız sol düğme "click" üretir (sağ ve orta düğmede bayrak asılı kalıp
       // oyuncunun bir sonraki sol tıklamasını yutmasın)
       if (this.capture && this.capture.device === 'kb') { e.preventDefault(); this.finishCapture('Mouse' + e.button); if (e.button === 0) this.suppressClick = true; return; }
+      if (fake(e)) { if (typeof Audio_ !== 'undefined') Audio_.unlock(); return; }
       this.justMouse[e.button] = true;
       this.mouse.b[e.button] = true; this.mtapped[e.button] = true; this.device = 'kb'; if (typeof Audio_ !== 'undefined') Audio_.unlock();
     });
     window.addEventListener('click', e => { if (this.suppressClick) { this.suppressClick = false; e.stopPropagation(); e.preventDefault(); } }, true);
-    window.addEventListener('mouseup', e => { this.mouse.b[e.button] = false; });
+    window.addEventListener('mouseup', e => { if (!fake(e)) this.mouse.b[e.button] = false; });
     window.addEventListener('contextmenu', e => e.preventDefault());
     window.addEventListener('wheel', e => { this.mouse.wheel += Math.sign(e.deltaY); }, { passive: true });
     window.addEventListener('gamepadconnected', e => {
@@ -121,6 +126,9 @@ const Input = {
   },
 
   poll(dt) {
+    // dokunmatik düzen (js/touch.js): düğmeler, çubuklar ve görünürlük
+    const T = typeof Touch !== 'undefined' && Touch.avail ? Touch : null;
+    if (T) T.frame(dt);
     // kol: önceki karenin düğmeleri (her karede yeni dizi oluşturmadan)
     if (!this.btnPrev) this.btnPrev = new Float32Array(this.btn.length);
     this.btnPrev.set(this.btn);
@@ -159,6 +167,8 @@ const Input = {
         if (active) { this.device = 'pad'; this._mm = 0; }
       } else { this.btn.fill(0); this.axes.fill(0); }
     }
+    // dokunmatik düzende çubuklar parmaktan gelir
+    if (T && this.device === 'touch') T.axesInto(this.axes);
     // tuş yakalama (ayarlar ekranı)
     if (this.capture) {
       if (this.capture.device === 'pad') {
@@ -168,6 +178,7 @@ const Input = {
       if (this.capture && performance.now() - this.capture.t0 > 6000) this.finishCapture(undefined);
       for (const a in this.state) { this.prev[a] = this.state[a] = false; this.hold[a] = 0; }
       this.tapped.clear(); this.mtapped[0] = this.mtapped[1] = this.mtapped[2] = false;
+      if (T) T.afterPoll();
       return;
     }
     const kdown = (code) => {
@@ -183,6 +194,7 @@ const Input = {
       if (!d && fk) for (let j = 0; j < fk.length; j++) if (kdown(fk[j])) { d = true; break; }
       const pb = this.binds.pad[a];
       if (!d && pb !== null && pb !== undefined && this.btn[pb] > 0.35) d = true;
+      if (!d && T && (T.act[a] || T.tap[a])) d = true;
       upd(a, d);
     }
     for (const a in BINDS) {
@@ -195,6 +207,7 @@ const Input = {
     }
     this.tapped.clear();
     this.mtapped[0] = this.mtapped[1] = this.mtapped[2] = false;
+    if (T) T.afterPoll();
   },
   endFrame() { this.mouse.wheel = 0; this.mouse.moved = false; this.justKeys.clear(); this.justMouse[0] = this.justMouse[1] = this.justMouse[2] = false; },
   /* Bu karede basılan ham tuşlar (eylem eşlemesinden bağımsız) */
@@ -239,6 +252,8 @@ const Input = {
     return { x: ax, y: ay, m };
   },
   rumble(strong, weak, ms) {
+    // dokunmatikte yalnız güçlü sarsıntılar (vurulma, patlama) kısa titreşimdir
+    if (this.device === 'touch') { if (strong >= 0.35 && navigator.vibrate) try { navigator.vibrate(Math.min(70, ms | 0)); } catch (e) {} return; }
     const p = this.pad;
     if (!p || this.device !== 'pad') return;
     try {
@@ -281,6 +296,11 @@ const Input = {
   kbGlyph(code) { return `<span class="btn kb ${code ? '' : 'none'}">${this.keyLabel(code)}</span>`; },
   glyph(action) {
     const isGame = this.binds && this.binds.kb[action] !== undefined;
+    // dokunmatik: ekrandaki düğmenin simgesi; pencere tuşları dokunulabilir simge (js/touch.js)
+    if (this.device === 'touch' && typeof Touch !== 'undefined') {
+      const t = Touch.glyph(action);
+      if (t !== null) return isGame || !t ? t : this.actGlyph(action, t);
+    }
     if (this.device === 'pad') {
       if (isGame) { if (this.binds.pad[action] !== null && this.binds.pad[action] !== undefined) return this.padGlyph(this.binds.pad[action]); }
       else if (BINDS[action] && BINDS[action].p !== undefined) return this.actGlyph(action, this.padGlyph(BINDS[action].p));

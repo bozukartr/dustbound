@@ -96,6 +96,7 @@ const UI = {
       el.addEventListener('click', (e) => {
         const a = e.target.closest ? e.target.closest('[data-act]') : null;
         if (!a || !el.contains(a) || this.top() !== el._modal || a.disabled) return;
+        if (typeof Touch !== 'undefined' && Touch.ateClick(a.dataset.act)) { e.stopPropagation(); return; }   // parmakla basıldı (js/touch.js)
         if (Input.tapAction(a.dataset.act)) e.stopPropagation();   // pencerelerin kendi data-act düğmeleri (kayıt yuvaları, ayarlar) etkilenmez
       });
     }
@@ -729,6 +730,7 @@ const UI = {
     const workPct = this.workUpdate(dt, it);
     const lines = [];
     const shown = this.holdTarget || this.workTarget || it;
+    let th = null;   // dokunmatik düğmelerin yanında yazan iş adı (js/touch.js)
     if (shown) {
       const ea = this.eActs(shown), wa = this.wActs(shown), all = this.allActs(shown), qa = this.qAct(shown), mf = this.menuFirst(shown);
       const a0 = mf ? null : ea[0], w0 = wa[0];
@@ -746,7 +748,9 @@ const UI = {
       }
       if (w0) lines.push(`<div class="prompt ${workPct > 0 ? 'holding' : ''}${ga === w0 ? ' q-goal' : ''}" style="--p:${workPct.toFixed(2)}">${I.glyph('work')}<span>${w0.n}${Tr(' <em>(basılı tut)</em>')}</span></div>`);
       if (qa) lines.push(`<div class="prompt${shown._qq ? ' q-goal' : ''}">${I.glyph('work')}<span>${qa.n}${w0 ? Tr(' <em>(kısa bas)</em>') : ''}</span></div>`);
+      th = { e: a0 ? a0.n : more ? Tr('Seçenekler') : null, w: w0 ? w0.n : qa ? qa.n : null };
     }
+    this.touchHint = th;
     // nişan almayı henüz öğrenmediyse, ateşli silah elindeyken istemlerde hatırlatılır
     if (P.W.clip && !P.aiming && !P.deadeye && !P.carry && !this.coachLearned('aim')) lines.push(`<div class="prompt dim">${I.glyph('aim')}<span>${Tr`Nişan Al <em>(basılı tut)</em>`}</span></div>`);
     if (P.rope && !shown) lines.push(`<div class="prompt dim">${I.glyph('fire')}<span>${Tr('Kementi Bırak')}</span></div>`);
@@ -756,7 +760,7 @@ const UI = {
     const R = G.ride;
     if (P.passenger && R) {
       const left = Math.max(0, R.len - R.done) / CARRIAGE_SPD * MIN_PER_SEC, hp = Math.min(1, R.hold);
-      lines.push(`<div class="prompt ${hp > 0 ? 'holding' : ''}" style="--p:${hp.toFixed(2)}">${I.glyph('confirm')}<span>${Tr`Yolu Atla <em>(basılı tut)</em>`}</span></div>`);
+      lines.push(`<div class="prompt ${hp > 0 ? 'holding' : ''}" style="--p:${hp.toFixed(2)}">${I.glyph(I.device === 'touch' ? 'interact' : 'confirm')}<span>${Tr`Yolu Atla <em>(basılı tut)</em>`}</span></div>`);
       lines.push(`<div class="prompt dim"><span>${left >= 60 ? Tr`Kalan yol: ~${Math.round(left / 6) / 10} sa` : Tr`Kalan yol: ~${Math.max(1, Math.round(left))} dk`}</span></div>`);
     }
     // trende: kalan yol (js/trainride.js)
@@ -1117,7 +1121,8 @@ const UI = {
     const el = $('#map-pins');
     if (!el) return;
     const pins = G.pins || [], add = Input.device === 'pad' ? Input.glyph('tabL') : Tr('Shift+Tık');
-    el.innerHTML = `<div class="ml-t">${Tr`İşaretlerin`}</div>` + (pins.length ? pins.map((p, i) => `<div class="mp-i" data-i="${i}"><span>${Icons.glyph('pin', '#f0e4c8')}</span><em>${escapeHtml(p.n)}</em><b class="mp-x" title="${Tr('Sil')}">×</b></div>`).join('') : `<div class="mp-e">${Tr`${add}: imlecin olduğu yere işaret koy`}</div>`);
+    const empty = Input.device === 'touch' ? Tr('Haritada bir yere basılı tut: oraya işaret koy') : Tr`${add}: imlecin olduğu yere işaret koy`;
+    el.innerHTML = `<div class="ml-t">${Tr`İşaretlerin`}</div>` + (pins.length ? pins.map((p, i) => `<div class="mp-i" data-i="${i}"><span>${Icons.glyph('pin', '#f0e4c8')}</span><em>${escapeHtml(p.n)}</em><b class="mp-x" title="${Tr('Sil')}">×</b></div>`).join('') : `<div class="mp-e">${empty}</div>`);
     $$('.mp-i', el).forEach(n => { n.onclick = (e) => {
       e.stopPropagation();
       const p = pins[+n.dataset.i];
@@ -1218,7 +1223,8 @@ const UI = {
     $$('#map-legend .ml-i').forEach(n => n.classList.toggle('on', +n.dataset.i === i));
   },
   mapResize() {
-    const c = this.mapCanvas, d = window.devicePixelRatio || 1;
+    // telefonda (yoğunluk 3) harita tuvali ikiden yoğun çizilmez: bellek ve çizim süresi
+    const c = this.mapCanvas, d = Math.min(window.devicePixelRatio || 1, G.isMobile && G.isMobile() ? 2 : 4);
     c.width = innerWidth * d; c.height = innerHeight * d;
     c.style.width = innerWidth + 'px'; c.style.height = innerHeight + 'px';
     this.mapDPR = d;
@@ -1247,6 +1253,68 @@ const UI = {
       this.mapDirty = true;
     });
     c.addEventListener('wheel', e => { e.preventDefault(); this.map.zoom = clamp(this.map.zoom * (e.deltaY > 0 ? 0.85 : 1.18), 0.25, 8); this.mapDirty = true; }, { passive: false });
+    this.setupMapTouch(c);
+  },
+  /* Dokunmatik harita: tek parmak kaydırır, iki parmakla kıstırınca yakınlaşır (parmakların ortası yerinde kalır).
+     Dokunuş hedef koyar (işarete dokunuş onu hedef yapar, hedefin üstüne dokunuş hedefi kaldırır); basılı tutmak
+     işaret koyar, işaretin üstünde basılı tutmak işareti siler */
+  setupMapTouch(c) {
+    const tp = new Map();
+    let pinch = null, tap = null;
+    const M = () => this.map, shown = () => !$('#mapscreen').classList.contains('hidden') && this.top() !== undefined;
+    const press = (x, y, long) => {
+      const [wx, wy] = this.mapToWorld(x, y), pin = this.mapPinAt(wx, wy), W = G.waypoint;
+      if (long) { if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) {} if (pin) this.mapDelPin(pin); else this.mapAddPin(wx, wy); }
+      else if (pin) { G.setWaypoint(pin.x, pin.y, pin.n); this.feed(Tr`📍 Hedef: ${pin.n}`); }
+      else if (W && Math.hypot(W.x - wx, W.y - wy) < 14 / M().zoom * TS) { G.setWaypoint(null); this.feed(Tr('📍 Hedef kaldırıldı')); }
+      else this.mapSetWaypoint(wx, wy);
+      this.mapDirty = true;
+    };
+    c.addEventListener('touchstart', e => e.preventDefault(), { passive: false });   // taklit fare olayları gelmesin
+    c.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'touch') return;
+      e.preventDefault();
+      try { c.setPointerCapture(e.pointerId); } catch (x) {}
+      tp.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (tp.size === 1) {
+        tap = { x: e.clientX, y: e.clientY, cx: M().cx, cy: M().cy, moved: false, done: false };
+        const T0 = tap;
+        T0.timer = setTimeout(() => { if (tap === T0 && !T0.moved && tp.size === 1 && shown()) { T0.done = true; press(T0.x, T0.y, true); } }, 550);
+      } else if (tp.size === 2) {
+        const [a, b] = [...tp.values()];
+        pinch = { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), z: M().zoom, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, cx: M().cx, cy: M().cy };
+        if (tap) tap.moved = true;
+      }
+    });
+    c.addEventListener('pointermove', e => {
+      const p = tp.get(e.pointerId);
+      if (!p) return;
+      p.x = e.clientX; p.y = e.clientY;
+      const m = M();
+      if (pinch && tp.size >= 2) {
+        const [a, b] = [...tp.values()], z = clamp(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, 0.25, 8);
+        const wx = pinch.cx + (pinch.mx - innerWidth / 2) / pinch.z, wy = pinch.cy + (pinch.my - innerHeight / 2) / pinch.z;
+        m.zoom = z; m.cx = wx - ((a.x + b.x) / 2 - innerWidth / 2) / z; m.cy = wy - ((a.y + b.y) / 2 - innerHeight / 2) / z;
+        this.mapDirty = true;
+      } else if (tap) {
+        const dx = p.x - tap.x, dy = p.y - tap.y;
+        if (Math.abs(dx) + Math.abs(dy) > 10) tap.moved = true;
+        if (tap.moved) { m.cx = tap.cx - dx / m.zoom; m.cy = tap.cy - dy / m.zoom; this.mapDirty = true; }
+      }
+    });
+    const end = e => {
+      if (!tp.has(e.pointerId)) return;
+      tp.delete(e.pointerId);
+      if (tp.size < 2) pinch = null;
+      if (tp.size === 1) { const [q] = [...tp.values()]; if (tap) clearTimeout(tap.timer); tap = { x: q.x, y: q.y, cx: M().cx, cy: M().cy, moved: true, done: true }; return; }
+      if (tp.size) return;
+      const t = tap; tap = null;
+      if (!t) return;
+      clearTimeout(t.timer);
+      if (!t.moved && !t.done && e.type === 'pointerup' && shown()) press(t.x, t.y, false);
+    };
+    c.addEventListener('pointerup', end);
+    c.addEventListener('pointercancel', end);
   },
   mapToWorld(sx, sy) {
     const M = this.map;
@@ -1302,7 +1370,8 @@ const UI = {
     else if (lh) html = lh;
     else html = `<div class="mi-n">${G.world.regionAt(wx, wy)}</div>`;
     if (this._mh !== html) { this._mh = html; $('#map-info').innerHTML = html; }
-    const hint = Tr`${Input.device === 'pad' ? Input.padGlyph(PS.UP) + Input.padGlyph(PS.DOWN) + Tr(' Açıklamalar &nbsp; ') + Input.glyph('confirm') + Tr(' Hedef Koy &nbsp; ') + Input.glyph('alt') + Tr(' Hedefi Kaldır &nbsp; ') + Input.glyph('tabL') + Tr(' İşaret &nbsp; ') + Input.glyph('tabR') + Tr(' Gizle/Göster &nbsp; ') + Input.padGlyph(PS.R2) + Input.padGlyph(PS.L2) + Tr(' Yakınlaştır &nbsp; ') + Input.glyph('alt2') + Tr(' Konumum') : Tr('Sol Tık: Hedef &nbsp; Shift+Tık: İşaret &nbsp; Açıklamaya Tık: En Yakın Yer &nbsp; Sağ Tık / X: Kaldır &nbsp; Tekerlek: Yakınlaştır &nbsp; Sürükle: Kaydır')} &nbsp; ${Input.glyph('back')} Kapat`;
+    const hint = Input.device === 'touch' ? Tr`Dokun: Hedef &nbsp; Basılı Tut: İşaret &nbsp; Sürükle: Kaydır &nbsp; İki Parmak: Yakınlaştır &nbsp; ${Input.glyph('back')} Kapat`
+      : Tr`${Input.device === 'pad' ? Input.padGlyph(PS.UP) + Input.padGlyph(PS.DOWN) + Tr(' Açıklamalar &nbsp; ') + Input.glyph('confirm') + Tr(' Hedef Koy &nbsp; ') + Input.glyph('alt') + Tr(' Hedefi Kaldır &nbsp; ') + Input.glyph('tabL') + Tr(' İşaret &nbsp; ') + Input.glyph('tabR') + Tr(' Gizle/Göster &nbsp; ') + Input.padGlyph(PS.R2) + Input.padGlyph(PS.L2) + Tr(' Yakınlaştır &nbsp; ') + Input.glyph('alt2') + Tr(' Konumum') : Tr('Sol Tık: Hedef &nbsp; Shift+Tık: İşaret &nbsp; Açıklamaya Tık: En Yakın Yer &nbsp; Sağ Tık / X: Kaldır &nbsp; Tekerlek: Yakınlaştır &nbsp; Sürükle: Kaydır')} &nbsp; ${Input.glyph('back')} Kapat`;
     if (this._mhint !== hint) { this._mhint = hint; $('#map-hint').innerHTML = hint; }
   },
   /* Harita: durağan katman (kâğıt, arazi, yollar, sis, etiketler, simgeler, işaretler) ayrı tuvalde tutulur. Harita açıkken
@@ -1637,6 +1706,7 @@ const UI = {
       <div class="wh-tabs"><span class="${page === 0 ? 'on' : ''}">${Tr('Silahlar')}</span><i></i><span class="${page === 1 ? 'on' : ''}">${Tr('Eşyalar')}</span></div>`;
     const sc = Math.min(1.25, Math.min(innerWidth, innerHeight) * 0.86 / 540);
     $('#wheel-ring').style.transform = `scale(${sc.toFixed(3)})`;
+    this.wheelScale = sc;
     $('#wheel-hint').innerHTML = I_WHEEL_HINT(page);
     this._whSel = -1;
     this.drawWheelSel(true);
@@ -1663,6 +1733,7 @@ const UI = {
     // aynı kategorideki girdiler arasında geç: D-Pad ←/→ (kol), tekerlek ya da ←/→ (klavye)
     let cyc = 0;
     if (I.padTap(PS.LEFT)) cyc = -1; else if (I.padTap(PS.RIGHT)) cyc = 1;
+    if (typeof Touch !== 'undefined' && Touch.wheelCyc) { cyc = Touch.wheelCyc; Touch.wheelCyc = 0; }   // seçili dilime yeniden dokunuldu
     if (I.device === 'kb') { if (I.mouse.wheel) cyc = I.mouse.wheel > 0 ? 1 : -1; else if (I.keyTap('ArrowLeft')) cyc = -1; else if (I.keyTap('ArrowRight')) cyc = 1; }
     let changed = false;
     if (cyc) {
@@ -1674,7 +1745,7 @@ const UI = {
       }
     }
     // eşya kullan: ✕ (kol) / sol tık, Enter, Boşluk (klavye)
-    if (page === 1 && (I.padTap(PS.X) || I.justMouse[0] || I.keyTap('Enter', 'Space'))) {
+    if (page === 1 && (I.padTap(PS.X) || I.justMouse[0] || I.keyTap('Enter', 'Space') || (typeof Touch !== 'undefined' && Touch.takeWheelUse()))) {
       const e = this.wheelPickOf(1, sel);
       if (e) { this.wheelUse(e); changed = true; } else Audio_.ui('error');
     }
@@ -2049,14 +2120,18 @@ const UI = {
     rows.unshift([Tr('Hareket'), Tr('Sol Analog'), `${k('moveUp')}${k('moveLeft')}${k('moveDown')}${k('moveRight')}`], [Tr('At / Araba Sür'), Tr('Sol Analog'), Tr`${k('moveUp')} ileri · ${k('moveLeft')}${k('moveRight')} dön · ${k('moveDown')} fren, geri`], [Tr('Nişan Yönü'), Tr('Sağ Analog'), Tr('Fare')]);
     return `<table class="ctrl"><tr><th>${Tr`Eylem`}</th><th>${Tr`Oyun Kolu`}</th><th>${Tr`Klavye / Fare`}</th></tr>${rows.filter(r => ![Tr('İleri'), Tr('Geri'), Tr('Sol'), Tr('Sağ')].includes(r[0])).map(r => `<tr><td>${r[0]}</td><td class="c-ps">${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</table><p class="dim">${Tr`Tuşları Ayarlar → Tuş Atamaları'ndan değiştirebilirsin.`}</p>`;
   },
-  openControls(tab = Input.device === 'pad' ? 1 : 0) {
+  openControls(tab = Input.device === 'pad' ? 1 : Input.device === 'touch' ? 2 : 0) {
     let capturing = null;
+    // dokunmatik cihazda üçüncü sekme: ekrandaki düğmelerin anlatımı (değiştirilmez; js/touch.js TOUCH_HELP)
+    const touch = typeof Touch !== 'undefined' && Touch.avail;
+    if (!touch && tab === 2) tab = 0;
     const m = this.menu({
-      title: Tr('Tuş Atamaları'), cls: 'shop controls', tabs: [Tr('Klavye / Fare'), Tr('Oyun Kolu')], tab,
-      sub: (mm) => mm.tab === 0 ? Tr('Bir eyleme bas, ardından yeni tuşa ya da fare düğmesine bas. Esc iptal eder.') : Tr`Bir eyleme bas, ardından koldaki yeni tuşa bas. 6 saniye beklersen iptal olur. Menülerde ${Input.padGlyph(PS.X)} seç, ${Input.padGlyph(PS.O)} geri sabittir.`,
+      title: Tr('Tuş Atamaları'), cls: 'shop controls', tabs: touch ? [Tr('Klavye / Fare'), Tr('Oyun Kolu'), Tr('Dokunmatik')] : [Tr('Klavye / Fare'), Tr('Oyun Kolu')], tab,
+      sub: (mm) => mm.tab === 2 ? Tr('Dokunmatik düğmeler oyunda ekranda durur; burada ne işe yaradıkları yazar.') : mm.tab === 0 ? Tr('Bir eyleme bas, ardından yeni tuşa ya da fare düğmesine bas. Esc iptal eder.') : Tr`Bir eyleme bas, ardından koldaki yeni tuşa bas. 6 saniye beklersen iptal olur. Menülerde ${Input.padGlyph(PS.X)} seç, ${Input.padGlyph(PS.O)} geri sabittir.`,
       altLabel: Tr('Varsayılana Dön'), okLabel: Tr('Değiştir'),
       side: (it) => it.sideHtml || '',
       build: (mm) => {
+        if (mm.tab === 2) return TOUCH_HELP.map(([ic, n, d]) => ({ label: `${ic ? Icons.glyph(ic, '#e6c27a') : ''} ${n}`, right: '', sideHtml: `<div class="ps-t">${n}</div><div class="ps-d">${d}</div>`, fn: () => {} }));
         const dev = mm.tab === 0 ? 'kb' : 'pad';
         const items = [];
         for (const g of GAME_ACTIONS) {
@@ -2087,7 +2162,7 @@ const UI = {
         items.push({ label: Tr('Bu Sekmeyi Varsayılana Döndür'), cls: 'danger', fn: () => { Input.resetBinds(dev); G.saveSettings(); } });
         return items;
       },
-      onAlt: () => { const dev = m.tab === 0 ? 'kb' : 'pad'; Input.resetBinds(dev); G.saveSettings(); this.feed(Tr('Tuşlar varsayılana döndü.')); },
+      onAlt: () => { if (m.tab === 2) return; const dev = m.tab === 0 ? 'kb' : 'pad'; Input.resetBinds(dev); G.saveSettings(); this.feed(Tr('Tuşlar varsayılana döndü.')); },
       onClose: () => { if (Input.capture) Input.finishCapture(undefined); G.saveSettings(); },
     });
     return m;
@@ -2290,6 +2365,7 @@ const UI = {
       else if (k === 'gfxPreset' && direct === undefined) { const c = S.gfxPreset; S.gfxPreset = c >= GFX.CUSTOM ? (d > 0 ? 0 : GFX.CUSTOM - 1) : (c + d + GFX.CUSTOM) % GFX.CUSTOM; }
       else if (t === 'opt') { const n = OPTL[k].length; S[k] = direct !== undefined ? direct : ((S[k] === undefined ? 1 : S[k]) + d + n) % n; }
       if (k === 'gfx') S.gfxAuto = false;   // çizim yöntemini oyuncu seçti: 3B açılamazsa bildirilir
+      if (k === 'gfx' || k === 'gfxPreset' || k === 'fpsCap' || GFX_KEYS.includes(k)) S.gfxMobile = false;   // grafiği oyuncu seçti: telefonun kare hızı bekçisi (G.perfWatch) kapanır
       // hazır seviye seçilince bütün grafik ayarları kurulur (Özel seçilirse değerler kalır); tek ayar değişince seviye yeniden bulunur
       if (k === 'gfxPreset') GFX.apply(S, S.gfxPreset);
       else if (GFX_KEYS.includes(k)) S.gfxPreset = GFX.presetOf(S);
@@ -3669,6 +3745,12 @@ const UI = {
     this.info(Tr('Kayıt Açılamadı'), `<p>${why}</p>`);
     return false;
   },
+  /* ana menünün alt satırı: son kullanılan girişe göre (dokunmatikte tuş yok; js/touch.js cihaz değişince yeniler) */
+  mmFoot() {
+    const f = $('#mm-foot');
+    if (!f) return;
+    f.innerHTML = (Input.device === 'touch' ? Tr('Seçmek için dokun') : Tr`${Input.glyph('confirm')} Seç &nbsp;&nbsp; Oyun kolu desteklenir`) + `<span class="mm-ver">v${GAME_VERSION}</span>`;
+  },
   showMainMenu() {
     G.state = 'menu';
     this.closeAll();
@@ -3686,7 +3768,7 @@ const UI = {
     items.push(['set', Tr('Ayarlar'), ''], ['ctrl', Tr('Kontroller'), ''], ['about', Tr('Hakkında'), '']);
     if (Platform.canQuit) items.push(['quit', Tr('Masaüstüne Çık'), '']);
     $('#mm-items').innerHTML = items.map(([id, n, s], i) => `<div class="mm-item nav" data-id="${id}" style="--i:${i}"><div class="mm-n">${n}</div>${s ? `<div class="mm-s">${s}</div>` : ''}</div>`).join('');
-    $('#mm-foot').innerHTML = Tr`${Input.glyph('confirm')} Seç &nbsp;&nbsp; Oyun kolu desteklenir` + `<span class="mm-ver">v${GAME_VERSION}</span>`;
+    this.mmFoot();
     // son hayatın kartı: ekran görüntüsü, isim, yer, oynama süresi
     const card = $('#mm-card');
     if (info) {
@@ -3968,7 +4050,8 @@ const UI = {
     const go = $('#cr-go', el); m.setFocus(go, true);
     // klavyeyle oynayan doğrudan ismini yazabilsin (Enter yazmayı bitirir, ikinci Enter ileri götürür);
     // Steam Deck'te kendiliğinden odaklanmaz: ekran klavyesi yalnızca isim satırı seçilince açılır
-    if (Input.device !== 'pad' && !Platform.deck) { const ni = $('#cr-name', el); if (ni) { ni.focus(); ni.select(); } }
+    // kolda, Steam Deck'te ve dokunmatikte ad kutusu kendiliğinden seçilmez (ekran klavyesi açılıp karakteri örtmesin)
+    if (Input.device !== 'pad' && Input.device !== 'touch' && !Platform.deck) { const ni = $('#cr-name', el); if (ni) { ni.focus(); ni.select(); } }
   },
 
   /* Ana menü arka planı: gün batımında çöl (paralaks, döngüsel) */
@@ -4143,6 +4226,9 @@ const GAME_VERSION = '0.9.0';
 /* Oyunun çevrimiçi rehberi (bozukartr/frontiersend deposu, GitHub Pages); ana menüdeki Wiki düğmesi açar */
 const WIKI_URL = 'https://bozukartr.github.io/frontiersend/';
 const I_WHEEL_HINT = (page) => {
+  // dokunmatik (js/touch.js): dilime dokunarak seçilir, ortaya ya da dışarı dokununca kapanır
+  if (Input.device === 'touch') return page ? Tr('Dilime dokun: seç • yeniden dokun: aynı türde değiştir • ortaya dokun: kullan • dışarı dokun: kapat • üstteki sekmeye dokun: Silahlar')
+    : Tr('Dilime dokun: seç • yeniden dokun: aynı türde değiştir • ortaya ya da dışarı dokun: kuşan • üstteki sekmeye dokun: Eşyalar');
   const pad = Input.device === 'pad';
   const sw = pad ? Input.padGlyph(PS.R1) : `${Input.kbGlyph('KeyQ')}${Input.kbGlyph('KeyE')}`;
   const cyc = pad ? `${Input.padGlyph(PS.LEFT)}${Input.padGlyph(PS.RIGHT)}` : Tr('Tekerlek');

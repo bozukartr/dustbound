@@ -12,7 +12,7 @@ const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'dist-web');
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
-for (const it of ['index.html', 'css', 'js', 'lang', 'audio', 'fonts', 'video', 'LICENSE']) if (fs.existsSync(path.join(ROOT, it))) fs.cpSync(path.join(ROOT, it), path.join(OUT, it), { recursive: true });
+for (const it of ['index.html', 'css', 'js', 'lang', 'audio', 'fonts', 'video', 'web', 'LICENSE']) if (fs.existsSync(path.join(ROOT, it))) fs.cpSync(path.join(ROOT, it), path.join(OUT, it), { recursive: true });
 const VO = path.join(OUT, 'audio', 'vo');
 for (const f of fs.readdirSync(VO)) if (f.endsWith('.csv') || f === 'lines.json') fs.rmSync(path.join(VO, f));
 // boyut özeti

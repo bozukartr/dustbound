@@ -1594,3 +1594,126 @@ body.scn-failfx #app canvas { filter: var(--tone) grayscale(0.85) contrast(1.1) 
 .pg-ms .ok { color: #8ac070; }
 .pg-ms .no { color: #c86050; }
 .qj-sum { font-size: 13px; color: #b8a888; margin: 1px 0 3px; }
+
+/* ==========================================================
+   Dokunmatik düzen (js/touch.js)
+   body.touchdev: dokunmatik cihaz (yön uyarısı, sayfa jestleri kapalı); body.touch: son giriş dokunma (düğmeler,
+   dokunmatik HUD yerleşimi). --tk: düğme ölçeği (kısa telefonda küçük, tablette büyük)
+   ========================================================== */
+:root { --tk: 1; }
+body.touchdev { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+body.touchdev #game, body.touchdev #hud, body.touchdev #mapcanvas { touch-action: none; }
+#touch { position: absolute; inset: 0; z-index: 20; pointer-events: none; user-select: none; -webkit-user-select: none; }
+#touch.hidden { display: none; }
+#touch .tz { position: absolute; pointer-events: auto; touch-action: none; }
+#touch .tz-l { left: 0; top: 24%; width: 46%; bottom: 0; }
+#touch .tz-r { right: 0; top: 16%; width: 54%; bottom: 0; }
+/* kayan çubuk: taban parmağın değdiği yerde; dokunulmazken sol altta soluk bir gölgesi durur */
+#touch .t-stick { position: absolute; left: 0; top: 0; width: calc(var(--tk) * 104px); height: calc(var(--tk) * 104px); margin: calc(var(--tk) * -52px) 0 0 calc(var(--tk) * -52px); border-radius: 50%;
+  border: 2px solid rgba(230, 194, 122, 0.55); background: radial-gradient(circle, rgba(20, 14, 9, 0.18), rgba(20, 14, 9, 0.42)); pointer-events: none; transition: border-color 0.12s, box-shadow 0.12s; }
+#touch .t-stick i { position: absolute; left: 50%; top: 50%; width: calc(var(--tk) * 46px); height: calc(var(--tk) * 46px); margin: calc(var(--tk) * -23px) 0 0 calc(var(--tk) * -23px); border-radius: 50%;
+  background: radial-gradient(circle at 45% 38%, rgba(246, 232, 200, 0.85), rgba(201, 164, 92, 0.75) 60%, rgba(120, 88, 40, 0.7)); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
+#touch .t-stick.ghost { left: calc(var(--tk) * 104px); top: auto; bottom: calc(var(--tk) * 52px); margin: 0 0 0 calc(var(--tk) * -52px); transform: none; opacity: 0.35; transition: opacity 0.3s; }
+#touch .t-stick.run { border-color: #ffcf7a; box-shadow: 0 0 12px rgba(255, 190, 90, 0.55), inset 0 0 10px rgba(255, 190, 90, 0.25); }
+/* düğmeler */
+#touch .tb { position: absolute; pointer-events: auto; touch-action: none; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 50%; box-sizing: border-box;
+  background: radial-gradient(circle at 50% 38%, rgba(46, 32, 20, 0.66), rgba(14, 9, 6, 0.58)); border: 1.5px solid rgba(201, 164, 92, 0.6); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  color: #f3e6c8; transition: transform 0.08s, background 0.1s, border-color 0.1s, opacity 0.2s; }
+#touch .tb .ti { display: flex; pointer-events: none; }
+#touch .tb .ic { width: calc(var(--tk) * 19px); height: calc(var(--tk) * 19px); }
+#touch .tb .ic.wpn { width: calc(var(--tk) * 30px); height: calc(var(--tk) * 15px); }
+#touch .tb .tg.tp { font-family: Arial, sans-serif; font-size: calc(var(--tk) * 12px); letter-spacing: -1px; color: #f3e6c8; }
+#touch .tb .tl { max-width: 92%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; font-family: var(--sc); font-size: calc(var(--tk) * 8.5px); line-height: 1.15; letter-spacing: 0.3px; color: #e9dcc0; text-shadow: 0 1px 2px #000; }
+#touch .tb.on { transform: scale(0.92); background: radial-gradient(circle at 50% 38%, rgba(150, 40, 24, 0.82), rgba(70, 16, 10, 0.76)); border-color: #e6c27a; }
+#touch .tb.act { background: radial-gradient(circle at 50% 38%, rgba(150, 40, 24, 0.84), rgba(70, 16, 10, 0.8)); border-color: #ffd78a; box-shadow: 0 0 10px rgba(255, 190, 90, 0.45); }
+#touch .tb.ctx { border-color: #ffd78a; box-shadow: 0 0 9px rgba(255, 200, 110, 0.5); }
+#touch .tb.ctx .tl { color: #fff3d6; }
+#touch .tb.dim { opacity: 0.42; }
+#touch .tb.off { display: none; }
+#touch .tb.b { width: calc(var(--tk) * 76px); height: calc(var(--tk) * 76px); }
+#touch .tb.b .ic { width: calc(var(--tk) * 30px); height: calc(var(--tk) * 30px); }
+#touch .tb.b .tl { font-size: calc(var(--tk) * 10px); }
+#touch .tb.m { width: calc(var(--tk) * 58px); height: calc(var(--tk) * 58px); }
+#touch .tb.m .ic { width: calc(var(--tk) * 23px); height: calc(var(--tk) * 23px); }
+#touch .tb.s { width: calc(var(--tk) * 46px); height: calc(var(--tk) * 46px); }
+#touch .tb.t { width: calc(var(--tk) * 40px); height: calc(var(--tk) * 40px); border-radius: calc(var(--tk) * 9px); }
+#touch .tb.t .tl { display: none; }
+#touch .tb.t .ic { width: calc(var(--tk) * 21px); height: calc(var(--tk) * 21px); }
+/* sağ alt küme (sağ başparmak): ortada Ateş, solunda Nişan, üstünde Etkileşim; çevresinde ikinciler */
+#touch .tb-fire { right: calc(var(--tk) * 22px); bottom: calc(var(--tk) * 22px); }
+#touch .tb-aim { right: calc(var(--tk) * 111px); bottom: calc(var(--tk) * 15px); }
+#touch .tb-interact { right: calc(var(--tk) * 29px); bottom: calc(var(--tk) * 113px); }
+#touch .tb-work { right: calc(var(--tk) * 107px); bottom: calc(var(--tk) * 92px); width: calc(var(--tk) * 54px); height: calc(var(--tk) * 54px); }
+#touch .tb-reload { right: calc(var(--tk) * 185px); bottom: calc(var(--tk) * 13px); }
+#touch .tb-melee { right: calc(var(--tk) * 181px); bottom: calc(var(--tk) * 71px); }
+#touch .tb-crouch { right: calc(var(--tk) * 173px); bottom: calc(var(--tk) * 127px); }
+#touch .tb-deadeye { right: calc(var(--tk) * 117px); bottom: calc(var(--tk) * 159px); }
+#touch .tb-wheel { right: calc(var(--tk) * 37px); bottom: calc(var(--tk) * 191px); }
+/* sol üst: radarın yanında pencere düğmeleri, altında sık kullanılan işler */
+#touch .tb-pause { left: calc(var(--tk) * 150px); top: calc(var(--tk) * 8px); }
+#touch .tb-map { left: calc(var(--tk) * 196px); top: calc(var(--tk) * 8px); }
+#touch .tb-satchel { left: calc(var(--tk) * 242px); top: calc(var(--tk) * 8px); }
+#touch .tb-journal { left: calc(var(--tk) * 288px); top: calc(var(--tk) * 8px); }
+#touch .tb-whistle { left: calc(var(--tk) * 150px); top: calc(var(--tk) * 56px); }
+#touch .tb-quick { left: calc(var(--tk) * 202px); top: calc(var(--tk) * 56px); }
+#touch .tb-lantern { left: calc(var(--tk) * 254px); top: calc(var(--tk) * 56px); }
+#touch .tb-camp { left: calc(var(--tk) * 306px); top: calc(var(--tk) * 56px); }
+/* dokunmatik HUD: radar sol üstte küçük (sol alt çubuğun yeri), silah kartı ve istemler sağ alt kümenin solunda */
+body.touch #hud-bl { left: calc(var(--tk) * 6px); top: calc(var(--tk) * 4px); bottom: auto; transform: scale(calc(var(--tk) * 0.46)); transform-origin: left top; }
+body.touch #hud-br { right: calc(var(--tk) * 236px); bottom: calc(var(--tk) * 10px); transform: scale(min(var(--hs), 0.8)); }
+body.touch #feed { top: calc(var(--tk) * 112px); }
+body.touch #hud-help { left: 50%; top: calc(var(--tk) * 6px); transform: translateX(-50%) scale(var(--hs)); transform-origin: center top; }
+body.touch #weapon-hud #w-key, body.touch #weapon-hud.learn::after { display: none; }
+body.touch #wheel { pointer-events: auto; touch-action: none; }
+body.touch #wheel .wh-tabs span { padding: 4px 10px; }
+/* dokunmatik tuş simgesi: düğmedeki simgenin küçüğü; pencerelerde dokunulabilir */
+.btn.tch { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 5px; margin: 0 3px; box-sizing: border-box; border-radius: 13px; vertical-align: middle;
+  background: radial-gradient(circle at 50% 38%, rgba(46, 32, 20, 0.92), rgba(14, 9, 6, 0.9)); border: 1.5px solid rgba(201, 164, 92, 0.75); color: #f3e6c8; font-family: Arial, sans-serif; font-size: 13px; font-weight: bold; line-height: 1; }
+.btn.tch .ic { width: 16px; height: 16px; }
+.btn.tch.stk { width: 26px; padding: 0; border-radius: 50%; }
+.btn.tch.stk i { width: 10px; height: 10px; border-radius: 50%; background: #e6c27a; }
+body.touch .modal .btn.tch[data-act], body.touch #map-hint .btn.tch[data-act] { min-width: 34px; height: 34px; border-radius: 17px; font-size: 15px; }
+/* yön uyarısı: dokunmatik cihaz dik tutulunca */
+#rotate { display: none; position: fixed; inset: 0; z-index: 90; background: radial-gradient(ellipse at 50% 45%, #2a1c12, #0a0604 80%); align-items: center; justify-content: center; text-align: center; color: #efe6d2; }
+#rotate .rt-in { padding: 24px; max-width: 320px; }
+#rotate .rt-ph { width: 92px; height: 92px; animation: rtTurn 2.4s ease-in-out infinite; }
+#rotate .rt-t { font-family: var(--sc); font-size: 22px; letter-spacing: 1.5px; color: #f6ecd4; margin-top: 14px; }
+#rotate .rt-s { font-size: 15px; color: #c2b69f; margin-top: 8px; }
+@keyframes rtTurn { 0%, 20% { transform: rotate(0); } 50%, 75% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@media (orientation: portrait) { body.touchdev #rotate { display: flex; } }
+/* Kısa ekran (yatay telefon): ana menü ve harita sığsın */
+@media (max-height: 500px) {
+  .mm-inner { padding: 3.5vh 5vw 3vh; }
+  .mm-pre { font-size: 13px; letter-spacing: 4px; }
+  .mm-title h1 { font-size: clamp(30px, 5.6vw, 64px); letter-spacing: 3px; }
+  .mm-rule { margin: 4px 0 0; }
+  .mm-sub { font-size: 16px; margin-top: 2px; }
+  .mm-items { gap: 0; }
+  .mm-item { padding: 4px 16px 4px 26px; }
+  .mm-item .mm-n { font-size: 20px; }
+  .mm-item::before { top: 17px; }
+  .mm-item .mm-s { font-size: 12px; }
+  .mm-item.focus .mm-s { max-height: 30px; }
+  .mm-foot { font-size: 12px; }
+  .mm-card { width: min(250px, 30vw); right: 3vw; bottom: 4vh; padding: 8px 8px 10px; }
+  #mainmenu.vid .mm-card { width: min(230px, 28vw); top: 3vh; padding: 8px 10px 9px; }
+  #mainmenu.vid .mmc-n { font-size: 20px; }
+  #mainmenu.vid .mmc-r { font-size: 13px; }
+  #mainmenu.vid .mmc-r.dim { font-size: 12px; }
+  .mm-wiki { width: 54px; }
+  #map-legend { left: 18px; top: 18px; min-width: 0; max-height: calc(100vh - 96px); overflow-y: auto; font-size: 12px; padding: 6px 6px 4px; }
+  #map-legend .ml-i { padding: 1px 6px; }
+  #map-legend span { width: 16px; height: 16px; }
+  #map-legend span .ic { width: 11px; height: 11px; }
+  #map-pins { right: 18px; top: auto; bottom: 54px; max-height: 32vh; min-width: 0; max-width: 200px; font-size: 12px; padding: 6px 6px 4px; }
+  #map-pins:has(> .mp-e) { display: none; }
+  #map-info { top: 16px; padding: 4px 22px 5px; max-width: 44vw; }
+  .mi-n { font-size: 18px; }
+  .mi-d { font-size: 12px; }
+  #map-me { left: auto; right: 18px; top: 18px; bottom: auto; min-width: 0; max-width: 220px; padding: 7px 10px 8px; }
+  .mme-p { font-size: 17px; }
+  .mme-k { font-size: 10px; }
+  .mme-q { font-size: 13px; }
+  #map-hint { font-size: 13px; padding: 5px 12px 6px; bottom: 8px; }
+  .ml-t { font-size: 12px; letter-spacing: 2px; padding-bottom: 5px; }
+}

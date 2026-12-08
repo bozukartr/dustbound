@@ -1,0 +1,376 @@
+'use strict';
+/* ==========================================================
+   FRONTIER'S END — dokunmatik kontroller (telefon ve tablet)
+   Dokunmatik ekranda ilk dokunuşla belirir; klavye, fare ya da kol kullanılınca gizlenir (Input.device).
+   - Sol yarı: kayan çubuk. Parmağın değdiği yerde doğar, yürütür; halkanın dışına itince koşturur (atta dörtnala).
+     Parmak çok uzaklaşırsa taban onu izler.
+   - Sağ yarı: sürükleme. 3B çizimde kamerayı döndürür (yatay) ve bakışı uzatıp kısaltır (dikey); Klasik ve Melez
+     çizimde kolun sağ çubuğudur (nişan yönü). Nişan açıkken her çizimde sağ çubuktur: savurunca hedef değişir.
+   - Sağ alt: Ateş, Nişan (dokun: aç/kapa; basılı tut: bırakınca kapanır), Etkileşim ve İş (kolun tuşu gibi kısa ya
+     da basılı; o an yapılacak iş düğmenin yanında yazar), Şarjör, Dövüş, Çömel, Odak (nişan alırken) ve Silah (çark).
+   - Solda: atı çağır, hızlı iyileş, fener, kamp (basılı); üstte: Duraklat, Harita, Çanta, Günlük.
+   - Silah çarkı dokunarak kullanılır: dilime dokun (seçer; seçili dilime yeniden dokununca aynı türde sıradaki),
+     ortaya dokun (eşya sayfasında kullanır), dışarı ya da silah sayfasında ortaya dokun (kapatır, seçilen silah alınır).
+   Eylemler kolun yolundan geçer (Input.device = 'touch'): nişan kilidi ve nişan yardımı koldakiyle aynıdır.
+   index.html?touch: masaüstünde fareyle denemek için dokunmatik düzeni zorlar.
+   ========================================================== */
+
+/* a: eylem (Input), ic: simge (Icons.glyph), n: yazı, sz: b büyük, m orta, s küçük, t üst sıra; kind: aim | wheel */
+const TOUCH_BTNS = [
+  { a: 'fire', ic: 'gun', n: 'Ateş', sz: 'b' },
+  { a: 'aim', ic: 'eye', n: 'Nişan', sz: 'm', kind: 'aim' },
+  { a: 'interact', ic: 'talk', n: 'Etkileşim', sz: 'm' },
+  { a: 'work', ic: 'pick', n: 'İş', sz: 'm' },
+  { a: 'reload', ic: 'ammo', n: 'Şarjör', sz: 's' },
+  { a: 'melee', ic: 'fist', n: 'Dövüş', sz: 's' },
+  { a: 'crouch', ic: 'feet', n: 'Çömel', sz: 's' },
+  { a: 'deadeye', ic: 'deadeye', n: 'Odak', sz: 's' },
+  { a: 'wheel', ic: 'gun', n: 'Silah', sz: 's', kind: 'wheel' },
+  { a: 'whistle', ic: 'horse', n: 'Islık', sz: 's' },
+  { a: 'quick', ic: 'heartp', n: 'İyileş', sz: 's' },
+  { a: 'lantern', ic: 'lamp', n: 'Fener', sz: 's' },
+  { a: 'camp', ic: 'tent', n: 'Kamp', sz: 's' },
+  { a: 'pause', ic: null, n: 'Duraklat', sz: 't' },
+  { a: 'map', ic: 'map', n: 'Harita', sz: 't' },
+  { a: 'satchel', ic: 'satchel', n: 'Çanta', sz: 't' },
+  { a: 'journal', ic: 'book', n: 'Günlük', sz: 't' },
+];
+/* Ayarlar > Kontroller > Dokunmatik: [simge, ad, anlatım] */
+const TOUCH_HELP = [
+  ['feet', 'Sol Çubuk', 'Ekranın sol yarısına dokun ve sürükle: yürürsün. Halkanın dışına itince koşarsın (atta dörtnala, arabada gaz).'],
+  ['eye', 'Sağa Sürükle', '3B çizimde kamerayı döndürür (yukarı-aşağı bakışı uzatıp kısaltır). Klasik ve Melez çizimde nişan yönüdür. Nişan açıkken savurursan hedef değişir.'],
+  ['gun', 'Ateş', 'Ateş eder; silahsızken yumruk atar, yakın dövüş silahıyla vurur.'],
+  ['eye', 'Nişan', 'Dokun: nişan açılır ve en uygun hedefe kilitlenir; yeniden dokun: kapanır. Basılı tutarsan bırakınca kapanır.'],
+  ['talk', 'Etkileşim', 'Düğmede o an yapılacak iş yazar (Konuş, Ata Bin, Topla…). Kısa dokun: o iş. Basılı tut: seçenekler.'],
+  ['pick', 'İş', 'Basılı tut: deri yüz, ara, bağla, göm, kapıyı kır… Kısa dokun: önündekini kışkırt.'],
+  ['ammo', 'Şarjör', 'Silahı doldurur.'],
+  ['fist', 'Dövüş', 'Yakın dövüş vuruşu.'],
+  ['feet', 'Çömel', 'Çömelir ve gizlenirsin; yeniden dokun: kalkarsın.'],
+  ['deadeye', 'Odak', 'Nişan alırken görünür: zaman yavaşlar.'],
+  ['gun', 'Silah', 'Silah çarkını açar. Dilime dokun: seç; seçili dilime yeniden dokun: aynı türde sıradaki. Ortaya ya da dışarı dokun: kuşan ve kapat. Üstteki sekme: Eşyalar.'],
+  ['horse', 'Islık', 'Atını çağırır.'],
+  ['heartp', 'İyileş', 'Hızlı iyileş ya da ye (zehirliyken önce panzehir).'],
+  ['lamp', 'Fener', 'Feneri yakar ya da söndürür.'],
+  ['tent', 'Kamp', 'Basılı tut: kamp kurarsın.'],
+  ['map', 'Harita', 'Dokun: hedef koy. Basılı tut: işaret koy (işaretin üstünde: sil). Sürükle: kaydır. İki parmak: yakınlaştır.'],
+  ['satchel', 'Pencereler', 'Seçeneklere ve alttaki simgelere dokun: ✓ seçer, ✕ geri döner, ‹ › sekme değiştirir. Listeler parmakla kayar.'],
+];
+/* Pencere tuşlarının dokunmatik simgesi (pencerelerde simgeye dokunmak o tuşa basmaktır) */
+const TOUCH_MENU_G = { confirm: '✓', back: '✕', alt: '◆', alt2: '▲', tabL: '‹', tabR: '›', up: '▲', down: '▼', left: '◀', right: '▶' };
+/* Oyun eylemlerinin simgesi (istemlerde ve ipuçlarında; düğmedekiyle aynı) */
+const TOUCH_ICON = Object.assign({ sprint: 'bolt', mask: 'mask', zoomIn: null, zoomOut: null }, ...TOUCH_BTNS.map(b => ({ [b.a]: b.ic })));
+
+const Touch = {
+  avail: false,          // cihazda dokunmatik ekran var (ya da ?touch)
+  force: false,
+  live: false,           // en az bir kez dokunuldu
+  on: false,             // dokunmatik düzen etkin (son kullanılan giriş dokunma)
+  vis: false,            // düğmeler ekranda
+  act: Object.create(null),   // eylem → basılı
+  tap: Object.create(null),   // eylem → bir yoklamada okunacak basış (iki kare arasında bırakılan kısa dokunuş)
+  ax: [0, 0, 0, 0],      // sol çubuk (0, 1), sağ çubuk (2, 3)
+  ptr: new Map(),        // parmak → { k: 'btn' | 'stick' | 'look', a, el }
+  stick: null, look: null,
+  aimOn: false, aimHold: false, aimT: 0,
+  wheelCyc: 0, wheelUseReq: false,
+  lastT: -1e9, tk: 1,
+  el: null, btns: {},
+
+  init() {
+    this.force = typeof location !== 'undefined' && /[?&]touch\b/.test(location.search);
+    this.avail = this.force || 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
+    document.body.classList.toggle('touchdev', this.avail);
+    if (!this.avail) return;
+    this.build();
+    // dokunuş: dokunmatik düzen açılır (klavye, fare ya da kol kullanılınca Input başka cihaza geçer)
+    window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' || e.pointerType === 'pen' || this.force) this.note(); }, true);
+    window.addEventListener('touchstart', () => this.note(), { capture: true, passive: true });
+    // iOS: iki parmakla sayfa yakınlaşmasın, uzun basınca seçim/menü çıkmasın
+    document.addEventListener('gesturestart', (e) => e.preventDefault());
+    window.addEventListener('resize', () => this.layout());
+    // pencerelerde basılı tutma: alt simgeye (ya da balık panelinin herhangi bir yerine) basılı tutan parmak o pencere
+    // tuşunu basılı tutar (olta atmak, makara sarmak); bırakınca bırakılır. Ardından gelen tıklama ikinci basış sayılmaz
+    document.addEventListener('pointerdown', (e) => this.menuDown(e), true);
+    document.addEventListener('pointerup', (e) => this.menuUp(e), true);
+    document.addEventListener('pointercancel', (e) => this.menuUp(e), true);
+    this.layout();
+  },
+  mk: new Map(), menuT: 0, menuAct: null,
+  menuDown(e) {
+    if (e.pointerType !== 'touch' || typeof UI === 'undefined' || !UI.isModal()) return;
+    const top = UI.top(), root = top && top.el, t = e.target;
+    if (!root || !root.contains(t)) return;
+    const a = t.closest ? t.closest('[data-act]') : null;
+    let act = a && root.contains(a) ? a.dataset.act : null;
+    if (!act && !a && root.classList.contains('fishing')) act = 'confirm';   // balık paneli: her yeri onay tuşu
+    const B = act && BINDS[act];
+    if (!B || !B.k || MENU_NAV[act]) return;
+    const code = B.k[0];
+    Input.keys.add(code); Input.tapped.add(code);
+    this.mk.set(e.pointerId, code);
+    this.menuT = performance.now(); this.menuAct = act;
+  },
+  menuUp(e) {
+    const code = this.mk.get(e.pointerId);
+    if (code === undefined) return;
+    this.mk.delete(e.pointerId);
+    Input.keys.delete(code);
+  },
+  /* pencerenin tıklama dinleyicisi (UI.mouseExits): bu tuşa az önce parmakla basıldıysa tıklama yeniden basmaz */
+  ateClick(act) { return this.avail && act === this.menuAct && performance.now() - this.menuT < 900; },
+  /* Dokunmadan gelen (taklit) fare olayı mı: Input bunları yok sayar (cihaz klavyeye geçmesin, dokunuş ateş sayılmasın) */
+  fromTouch(e) {
+    if (!this.avail) return false;
+    if (this.force && this.on) return true;
+    if (e && e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) return true;
+    return performance.now() - this.lastT < 900;
+  },
+  note() {
+    this.lastT = performance.now();
+    this.live = true;
+    if (Input.device !== 'touch') Input.device = 'touch';
+  },
+
+  build() {
+    const r = document.createElement('div');
+    r.id = 'touch'; r.className = 'hidden';
+    const ic = (b) => b.ic ? Icons.glyph(b.ic, '#f3e6c8', 'ic tg') : '<b class="tg tp">❚❚</b>';
+    r.innerHTML = '<div class="tz tz-l"></div><div class="tz tz-r"></div><div class="t-stick ghost"><i></i></div>'
+      + TOUCH_BTNS.map(b => `<div class="tb tb-${b.a} ${b.sz}" data-tb="${b.a}"><span class="ti">${ic(b)}</span><span class="tl"></span></div>`).join('');
+    const hud = document.getElementById('hud');
+    (hud && hud.parentNode ? hud.parentNode : document.body).insertBefore(r, hud ? hud.nextSibling : null);
+    this.el = r;
+    for (const b of TOUCH_BTNS) { const n = r.querySelector(`[data-tb="${b.a}"]`); this.btns[b.a] = { el: n, lb: n.querySelector('.tl'), ic: n.querySelector('.ti'), def: b }; }
+    this.stickEl = r.querySelector('.t-stick'); this.knobEl = this.stickEl.querySelector('i');
+    this.labels();
+    r.addEventListener('pointerdown', (e) => this.down(e));
+    r.addEventListener('pointermove', (e) => this.move(e));
+    r.addEventListener('pointerup', (e) => this.up(e));
+    r.addEventListener('pointercancel', (e) => this.up(e));
+    r.addEventListener('lostpointercapture', (e) => this.up(e));
+    // dokunuştan taklit fare olayı, çift dokunuş yakınlaşması ve kaydırma çıkmasın
+    r.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+    r.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+    r.addEventListener('contextmenu', (e) => e.preventDefault());
+    // silah çarkı: dokunarak seç (çark açıkken bütün ekranı kaplar)
+    const wh = document.getElementById('wheel');
+    if (wh) {
+      wh.addEventListener('pointerup', (e) => this.wheelTap(e));
+      wh.addEventListener('touchstart', (e) => { if (this.on) e.preventDefault(); }, { passive: false });
+    }
+  },
+  /* düğme yazıları (dil değişince yeniden) */
+  labels() {
+    if (!this.el) return;
+    // TOUCH_BTNS çeviri tablolarındadır (I18N.TABLES): dil değişince yerinde çevrilir
+    for (const a in this.btns) { const B = this.btns[a]; B.lb.textContent = B.def.n; B.el.setAttribute('aria-label', B.def.n); }
+    this._lang = I18N.lang; this._ce = this._cw = undefined;
+  },
+  /* Ölçek: kısa telefonda küçük, tablette büyük düğmeler */
+  layout() {
+    this.tk = clamp(Math.min(innerHeight / 400, innerWidth / 800), 0.82, 1.4);
+    document.documentElement.style.setProperty('--tk', this.tk.toFixed(3));   // düğmeler ve dokunmatik HUD yerleşimi
+  },
+  R() { return 48 * this.tk; },    // çubuk yarıçapı
+  cam3D() { return typeof D3 !== 'undefined' && D3.on3D && D3.on3D(); },
+  /* sağ sürükleme kamerayı mı döndürür (3B, nişan kapalı) yoksa sağ çubuk mu */
+  camLook() { return this.cam3D() && !this.aimOn; },
+
+  wantShow() {
+    if (typeof G === 'undefined' || G.state !== 'play' || !G.player || G.wheelOpen) return false;
+    if (UI.isModal() || UI.mapShown()) return false;
+    const c = document.getElementById('cinema');
+    if (c && c.classList.contains('on')) return false;
+    return !document.body.classList.contains('dying');
+  },
+
+  down(e) {
+    if (!this.vis) return;
+    e.preventDefault();
+    const id = e.pointerId, t = e.target, b = t.closest ? t.closest('[data-tb]') : null;
+    try { this.el.setPointerCapture(id); } catch (x) {}
+    const x = e.clientX, y = e.clientY;
+    if (b) {
+      const a = b.dataset.tb;
+      this.ptr.set(id, { k: 'btn', a, el: b });
+      b.classList.add('on');
+      this.press(a);
+      return;
+    }
+    if (t.classList.contains('tz-l') && !this.stick) {
+      this.stick = { id, x0: x, y0: y, x, y };
+      this.ptr.set(id, { k: 'stick' });
+      this.drawStick();
+    } else if (t.classList.contains('tz-r') && !this.look) {
+      this.look = { id, x0: x, y0: y, x, y, lx: x, ly: y, cam: this.camLook() };
+      this.ptr.set(id, { k: 'look' });
+    }
+  },
+  move(e) {
+    const p = this.ptr.get(e.pointerId);
+    if (!p) return;
+    const x = e.clientX, y = e.clientY;
+    if (p.k === 'stick' && this.stick) {
+      const s = this.stick, R = this.R(), F = R * 1.6;
+      s.x = x; s.y = y;
+      const dx = x - s.x0, dy = y - s.y0, d = Math.hypot(dx, dy);
+      if (d > F) { s.x0 = x - (dx / d) * F; s.y0 = y - (dy / d) * F; }   // taban parmağı izler
+      this.drawStick();
+    } else if (p.k === 'look' && this.look) {
+      const L = this.look, dx = x - L.lx, dy = y - L.ly;
+      L.lx = L.x = x; L.ly = L.y = y;
+      if (L.cam && this.camLook() && D3.lookBy) D3.lookBy(dx * 1.6, dy * 1.6);
+    }
+  },
+  up(e) {
+    const p = this.ptr.get(e.pointerId);
+    if (!p) return;
+    this.ptr.delete(e.pointerId);
+    if (p.k === 'btn') { p.el.classList.remove('on'); this.release(p.a); }
+    else if (p.k === 'stick') { this.stick = null; this.drawStick(); }
+    else if (p.k === 'look') this.look = null;
+  },
+  press(a) {
+    if (navigator.vibrate) try { navigator.vibrate(6); } catch (x) {}
+    if (a === 'aim') {
+      if (this.aimOn) { this.aimOn = false; this.aimHold = false; }
+      else { this.aimOn = true; this.aimHold = true; this.aimT = performance.now(); this.tap.aim = true; }
+      this.act.aim = this.aimOn;
+      return;
+    }
+    if (a === 'wheel') { this.wheelToggle(); return; }
+    this.act[a] = true; this.tap[a] = true;
+  },
+  release(a) {
+    if (a === 'aim') {
+      // basılı tutulduysa (bırakınca) kapanır; kısa dokunuşta açık kalır
+      if (this.aimHold && performance.now() - this.aimT > 350) { this.aimOn = false; this.act.aim = false; }
+      this.aimHold = false;
+      return;
+    }
+    if (a === 'wheel') return;
+    this.act[a] = false;
+  },
+  /* bütün basışları bırak (düğmeler gizlenince); keepWheel: çarkı açık tutan basış kalsın */
+  reset(keepWheel) {
+    const w = keepWheel && this.act.wheel;
+    this.act = Object.create(null); this.tap = Object.create(null);
+    if (w) this.act.wheel = true;
+    this.ax.fill(0);
+    this.ptr.clear(); this.stick = null; this.look = null;
+    this.aimOn = false; this.aimHold = false;
+    if (this.el) { this.el.querySelectorAll('.tb.on').forEach(n => n.classList.remove('on')); this.drawStick(); }
+  },
+  drawStick() {
+    const s = this.stick, E = this.stickEl;
+    if (!E) return;
+    if (!s) { E.classList.add('ghost'); E.style.transform = ''; this.knobEl.style.transform = ''; E.classList.remove('run'); return; }
+    const R = this.R(), dx = s.x - s.x0, dy = s.y - s.y0, d = Math.hypot(dx, dy), k = d > R ? R / d : 1;
+    E.classList.remove('ghost');
+    E.style.transform = `translate(${(s.x0).toFixed(1)}px, ${(s.y0).toFixed(1)}px)`;
+    this.knobEl.style.transform = `translate(${(dx * k).toFixed(1)}px, ${(dy * k).toFixed(1)}px)`;
+    E.classList.toggle('run', d > R * 1.18);
+  },
+
+  /* ---- silah çarkı ---- */
+  wheelToggle() {
+    if (G.wheelOpen || this.act.wheel) { this.act.wheel = false; return; }
+    this.act.wheel = true; this.tap.wheel = true;
+    // çark fareyle seçer: işaretçi ortada başlar (son dokunuşun yeri bir dilimi seçmesin)
+    Input.mouse.x = innerWidth / 2; Input.mouse.y = innerHeight / 2;
+  },
+  wheelTap(e) {
+    if (!this.on || !G.wheelOpen) return;
+    e.preventDefault();
+    const tab = e.target.closest ? e.target.closest('.wh-tabs span') : null;
+    if (tab) {
+      const i = Array.prototype.indexOf.call(tab.parentNode.querySelectorAll('span'), tab);
+      if (i >= 0 && i !== UI.wheelPage) { UI.wheelPage = i; Audio_.ui('move'); UI.renderWheel(); }
+      return;
+    }
+    const sc = UI.wheelScale || 1, dx = e.clientX - innerWidth / 2, dy = e.clientY - innerHeight / 2, d = Math.hypot(dx, dy);
+    if (d < 92 * sc) { if (UI.wheelPage === 1) this.wheelUseReq = true; else this.act.wheel = false; return; }
+    if (d > 252 * sc) { this.act.wheel = false; return; }
+    const N = UI.wheelSlots(UI.wheelPage).length, i = ((Math.round(((Math.atan2(dy, dx) + Math.PI / 2) / TAU) * N) % N) + N) % N;
+    if (UI.wheelSelP && i === UI.wheelSelP[UI.wheelPage]) this.wheelCyc = 1;   // seçili dilim: aynı türde sıradaki
+    Input.mouse.x = e.clientX; Input.mouse.y = e.clientY;
+  },
+  takeWheelUse() { const u = this.wheelUseReq; this.wheelUseReq = false; return u; },
+
+  /* ---- her kare (Input.poll başında) ---- */
+  frame() {
+    if (!this.avail) return;
+    const on = this.live && Input.device === 'touch';
+    // gövde sınıfları her karede korunur (ana menü body.className'i sıfırlar)
+    const bc = document.body.classList;
+    if (!bc.contains('touchdev')) bc.add('touchdev');
+    if (bc.contains('touch') !== on) bc.toggle('touch', on);
+    if (on !== this.on) {
+      this.on = on;
+      if (!on) { this.reset(); if (G.wheelOpen) this.act.wheel = false; }
+      if (G.state === 'menu' && UI.mmFoot) UI.mmFoot();
+    }
+    if (this._lang !== I18N.lang) this.labels();
+    const vis = on && this.wantShow();
+    if (vis !== this.vis) { this.vis = vis; this.el.classList.toggle('hidden', !vis); if (!vis) this.reset(true); }
+    // çark kapandıysa (ör. pencere açıldı) basış bırakılır
+    if (this.act.wheel && !G.wheelOpen && !this.tap.wheel && (G.state !== 'play' || UI.isModal())) this.act.wheel = false;
+    if (!vis) { this.ax.fill(0); return; }
+    // sol çubuk: yön ve itiş; halkanın dışında koşu
+    const s = this.stick, R = this.R();
+    if (s) {
+      const dx = s.x - s.x0, dy = s.y - s.y0, d = Math.hypot(dx, dy), m = Math.min(1, d / R);
+      this.ax[0] = d ? (dx / d) * m : 0; this.ax[1] = d ? (dy / d) * m : 0;
+      this.act.sprint = d > R * 1.18;
+    } else { this.ax[0] = this.ax[1] = 0; this.act.sprint = false; }
+    // sağ sürükleme: 3B'de kamera (nişan kapalıyken), değilse sağ çubuk; kip değişince başlangıç noktası yenilenir
+    const L = this.look;
+    if (L) {
+      const cam = this.camLook();
+      if (cam !== L.cam) { L.cam = cam; L.x0 = L.x; L.y0 = L.y; }
+    }
+    if (L && !L.cam) {
+      const Rr = R * 1.15, dx = L.x - L.x0, dy = L.y - L.y0, d = Math.hypot(dx, dy), m = Math.min(1, d / Rr);
+      this.ax[2] = d ? (dx / d) * m : 0; this.ax[3] = d ? (dy / d) * m : 0;
+    } else { this.ax[2] = this.ax[3] = 0; }
+    this.hud();
+  },
+  /* düğmelerin durumu: bağlama göre gizli/soluk, etkileşim ve işin o anki adı */
+  hud() {
+    const P = G.player, B = this.btns, W = P.W || {}, ride = !!P.riding;
+    const st = (a, cls, v) => { const n = B[a].el; if (n.classList.contains(cls) !== v) n.classList.toggle(cls, v); };
+    st('aim', 'act', this.aimOn);
+    st('deadeye', 'off', !(P.aiming && P.isArmed));
+    st('reload', 'dim', !W.clip);
+    st('crouch', 'off', ride);
+    st('whistle', 'off', ride);
+    st('camp', 'off', ride);
+    st('melee', 'off', ride);
+    // silah düğmesi elindeki silahın simgesini taşır
+    if (this._wpn !== P.weapon) { this._wpn = P.weapon; const s = Icons.weapon(P.weapon, 'ic wpn tg'); B.wheel.ic.innerHTML = s || Icons.glyph('gun', '#f3e6c8', 'ic tg'); }
+    const H = UI.touchHint || {};
+    this.ctxLabel('interact', 'e', H.e); this.ctxLabel('work', 'w', H.w);
+  },
+  /* Etkileşim ve İş düğmesinin yazısı o an yapılacak iştir (Konuş, Ata Bin, Deri Yüz…); iş varken düğme parlar */
+  ctxLabel(a, k, txt) {
+    const v = txt ? String(txt).replace(/<[^>]*>/g, '').trim() : '';
+    if (this['_c' + k] === v) return;
+    this['_c' + k] = v;
+    const B = this.btns[a];
+    B.lb.textContent = v || B.def.n;
+    B.el.classList.toggle('ctx', !!v);
+  },
+  /* Input.poll: eksenler (dokunmatik düzen etkinken kolun yerine) */
+  axesInto(axes) { for (let i = 0; i < 4; i++) axes[i] = this.ax[i]; },
+  afterPoll() { for (const k in this.tap) delete this.tap[k]; },
+  /* İstemlerdeki ve ipuçlarındaki tuş simgesi */
+  glyph(action) {
+    if (action in TOUCH_MENU_G) return `<span class="btn tch">${TOUCH_MENU_G[action]}</span>`;
+    if (action === 'moveUp') return `<span class="btn tch stk"><i></i></span>`;
+    if (action === 'moveDown' || action === 'moveLeft' || action === 'moveRight') return '';
+    if (action === 'pause') return '<span class="btn tch">❚❚</span>';
+    const ic = TOUCH_ICON[action];
+    if (ic) return `<span class="btn tch">${Icons.glyph(ic, '#f3e6c8')}</span>`;
+    return null;
+  },
+};
