@@ -630,13 +630,22 @@
     const fade = day ? clamp(Math.min(h - 5.2, 20.3 - h) / 0.8, 0, 1) : 0;
     const low = day ? clamp(1 - (S0.e - 0.36) / 0.45, 0, 1) : 0, k = 1 - S0.cloud * 0.65;
     const dd = { sunCol: mix3(DAY.sunCol, DUSK.sunCol, low), sky: mix3(DAY.sky, DUSK.sky, low), ground: mix3(DAY.ground, DUSK.ground, low) };
-    const n = Math.pow(dl, 0.8);
+    const n = Math.pow(dl, 0.8), nk = clamp(S0.dark * 1.4, 0, 1), GS = g.settings;
+    // yağmur: zemin yağdıkça ıslanır, dinince birkaç dakikada kurur (gerçek zaman)
+    const rain = (g.envCache && g.envCache.rain) || 0, now = performance.now(), dts = S.wetT ? Math.min(0.25, (now - S.wetT) / 1000) : 1;
+    S.wetT = now;
+    S.wet = S.wet === undefined ? rain : S.wet + (rain - S.wet) * Math.min(1, dts * (rain > S.wet ? 0.6 : 0.006));
     return {
       sunDir: [S0.dir[0], S0.dir[2], S0.dir[1]],
       sunCol: day ? dd.sunCol : NIGHT.sunCol, sky: mix3(NIGHT.sky, dd.sky, n), ground: mix3(NIGHT.ground, dd.ground, n),
       sunK: day ? 0.62 * fade * k * Math.max(0.3, dl) : 0.28 * (1 - dl),
-      ambK: lerp(0.22, 0.33, dl) + S0.cloud * 0.05 * dl, nightMul: lerp(0.5, 1, n), night: S0.dark > 0.35, wind: 1,
-      soft: SOFT[g.settings.smooth] !== undefined ? SOFT[g.settings.smooth] : SOFT[1],   // Ayarlar → Grafik → Yumuşatma
+      // gece: ortam daha koyu ve serin, ışık havuzları daha belirgin
+      ambK: lerp(0.18, 0.33, dl) + S0.cloud * 0.05 * dl, nightMul: lerp(0.44, 1, n), night: S0.dark > 0.35, wind: 1,
+      soft: SOFT[GS.smooth] !== undefined ? SOFT[GS.smooth] : SOFT[1],   // Ayarlar → Grafik → Yumuşatma
+      // Ayarlar → Grafik → Parlama: ışıkların halesi (gece belirgin, gündüz yalnız çok parlak yerlerde hafif)
+      bloom: GS.bloom ? lerp(0.16, 0.6, nk) : 0, bloomTh: lerp(0.86, 0.55, nk),
+      grade: 0.75 * nk,   // gece renk tonu: gölgeler serin, ışıklar sıcak
+      wet: S.wet > 0.02 ? Math.min(1, S.wet * 1.15) : 0, refl: !!GS.weather,   // Hava Efektleri: ışıkların ıslak zemindeki yansıması
     };
   }
   // mx, my: görüntü merkezi (dünya), VR: görünen alanın yarıçapı
@@ -645,8 +654,8 @@
     const inView = (x, y, r) => (x - mx) ** 2 + (y - my) ** 2 < (VR + r) ** 2;
     const add = (x, y, z, r, c, k, inner) => { if (k > 0.01 && inView(x, y, r)) out.push({ p: [x - sc.OX, z, y - sc.OZ], r, c, k, inner: inner ? 1 : 0, x, y }); };
     for (const L of W.lightsIn(mx - VR, my - VR, mx + VR, my + VR)) {
-      if (L.type === 'window') { if (night && Juice.windowLit(L)) add(L.x, L.y + 16, 9, L.r * 1.5, [1.0, 0.75, 0.42], 0.9 * nk); }
-      else if (L.type === 'lamp') { if (night && !L.off) { if (L.el) add(L.x, L.y + 4, 30, 110, [0.94, 0.95, 1.0], 1.5 * nk); else add(L.x, L.y + 4, 21, 92 * Juice.flicker(L.x + L.y, g.t * 0.6, 0.035), [1.0, 0.72, 0.42], 1.5 * nk); } }
+      if (L.type === 'window') { if (night && Juice.windowLit(L)) add(L.x, L.y + 16, 9, L.r * 2.0, [1.0, 0.72, 0.38], 1.0 * nk); }
+      else if (L.type === 'lamp') { if (night && !L.off) { if (L.el) add(L.x, L.y + 4, 30, 110, [0.94, 0.95, 1.0], 1.5 * nk); else add(L.x, L.y + 4, 21, 104 * Juice.flicker(L.x + L.y, g.t * 0.6, 0.035), [1.0, 0.72, 0.4], 1.45 * nk); } }
       else if (L.type === 'inner') { if (IB && IB.id === L.b) add(L.x, L.y, 30 + (g.upB === IB ? STAIR.H : 0), L.r * 1.7, [1.0, 0.8, 0.52], night ? 1.25 : 0.32, true); }   // üst kattayken üst katın tavanında
       else if (L.type === 'hearth') { if (IB && IB.id === L.b && g.upB !== IB) add(L.x, L.y + 8, 9, L.r * 1.4 * Juice.flicker(L.x + L.y * 0.3, g.t, 0.07), [1.0, 0.6, 0.3], night ? 1.1 : 0.4, true); }   // üst kattayken alttaki ocak ışımaz
       else if (L.type === 'fire') add(L.x, L.y, 8, L.r * 1.2 * Juice.flicker(L.x, g.t, 0.08), [1.0, 0.6, 0.28], 0.4 + nk);

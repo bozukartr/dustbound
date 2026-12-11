@@ -1401,7 +1401,9 @@ const G = {
     if (this.insideB) return;
     const wind = clamp(FX.wind.x * 0.55, -0.4, 0.4), wk = this.settings.weather ? 1 : 0.4;   // Ayarlar → Grafik → Hava Efektleri: Az
     if (env.rain > 0.05) {
-      ctx.strokeStyle = `rgba(190,205,225,${0.25 + env.rain * 0.35})`; ctx.lineWidth = 1;
+      // yoğun çizimde (Melez, 3B) damlalar bir tuval pikseli inceliğinde ve daha saydam: ince, sık yağmur
+      const fine = this.ds === 2;
+      ctx.strokeStyle = fine ? `rgba(180,198,224,${0.16 + env.rain * 0.26})` : `rgba(190,205,225,${0.25 + env.rain * 0.35})`; ctx.lineWidth = fine ? 0.5 : 1;
       ctx.beginPath();
       const n = Math.floor(this.rain.length * env.rain * wk);
       for (let i = 0; i < n; i++) {
@@ -1410,7 +1412,7 @@ const G = {
         if (r.y > 1) { r.y -= 1; r.x = Math.random(); }
         if (r.x > 1) r.x -= 1; if (r.x < 0) r.x += 1;
         const x = r.x * vw, y = r.y * vh;
-        ctx.moveTo(x, y); ctx.lineTo(x - wind * 10, y - 8 * r.s);
+        ctx.moveTo(x, y); ctx.lineTo(x - wind * 10, y - (fine ? 10 : 8) * r.s);
       }
       ctx.stroke();
     }

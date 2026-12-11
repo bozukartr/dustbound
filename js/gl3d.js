@@ -633,7 +633,7 @@ void main(){
 const vec2 P[3] = vec2[3](vec2(-1,-1), vec2(3,-1), vec2(-1,3));
 void main(){ gl_Position = vec4(P[gl_VertexID], 0.0, 1.0); }`;
 
-  const NL = 24;
+  const NL = 32;
   const FS_COMP = `#version 300 es
 precision highp float;
 precision highp int;
@@ -649,6 +649,8 @@ uniform float uSunK, uAmbK;
 uniform int uNL;
 uniform vec4 uLP[${NL}];   // xyz konum, w yarıçap
 uniform vec4 uLC[${NL}];   // rgb renk, a şiddet
+uniform float uWet, uRefl;  // yağmur: zeminin ıslaklığı (0-1), ışıkların ıslak zemindeki yansıması (Hava Efektleri)
+uniform vec3 uViewDir, uCamRight;   // bakış yönü (dünya, birim) ve ekranın sağı (dünya, yatay)
 out vec4 o;
 const vec3 SHD = vec3(46.0, 36.0, 66.0) / 255.0, HIL = vec3(255.0, 244.0, 210.0) / 255.0, INK = vec3(16.0, 10.0, 8.0) / 255.0;
 const float BAY[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
@@ -669,6 +671,9 @@ vec3 toneTo(vec3 c, int k, float ink){
   return mix(c, INK, ink);
 }
 int matAt(ivec2 p){ return int(texelFetch(uAlb, p, 0).a * 255.0 + 0.5); }
+float hash2(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y); }
 vec3 worldAt(ivec2 p, float dz){
   vec2 ndc = (vec2(p) + 0.5) / uRes * 2.0 - 1.0;
   vec4 w = uInvVP * vec4(ndc, dz * 2.0 - 1.0, 1.0);
@@ -724,6 +729,37 @@ vec3 shade(ivec2 p, int mat, vec3 alb, int kf, float ink){
   }
   return c * tint * mix(uNightMul, 1.0, lamp);
 }
+/* Yağmurda dışarıdaki düz zemin: ıslanınca koyulaşır, çukurlarda birikinti olur (gökyüzünü soluk yansıtır). Işıklar
+   ıslak zeminde aynalanır: ışığın zemindeki yansıması bakış yönünde uzayan ince bir çizgidir (damlalar kırar, kıpırdar) */
+vec3 wetGround(ivec2 p, vec3 col, vec3 alb){
+  vec4 N = texelFetch(uNor, p, 0);
+  if (N.a < 0.5) return col;
+  vec3 n = normalize(N.rgb * 2.0 - 1.0);
+  if (n.y < 0.8) return col;
+  vec3 wp = worldAt(p, texelFetch(uDep, p, 0).r);
+  // çim su tutmaz ve ayna gibi parlamaz: birikinti ve yansıma çıplak toprakta, yolda, tahtada ve taşta
+  float grass = smoothstep(0.012, 0.06, alb.g - max(alb.r, alb.b) * 0.94);
+  float pud = smoothstep(0.52, 0.72, vnoise(wp.xz * 0.04) * 0.72 + vnoise(wp.xz * 0.13 + 7.3) * 0.28) * (1.0 - 0.8 * grass);
+  float w = uWet * (0.5 + 0.5 * pud) * (1.0 - 0.55 * grass);
+  vec3 c = col * mix(1.0, 0.66, w);
+  c = mix(c, uSky * (0.18 + uAmbK * 0.6), pud * uWet * 0.22);
+  if (uRefl > 0.0) {
+    vec3 R = vec3(uViewDir.x, -uViewDir.y, uViewDir.z), refl = vec3(0.0);
+    float rip = (vnoise(vec2(wp.x * 0.42, wp.z * 0.42 - uTime * 5.0)) - 0.5) * 3.2 * (1.0 - pud * 0.6);
+    for (int i = 0; i < ${NL}; i++) {
+      if (i >= uNL) break;
+      vec3 D = uLP[i].xyz - wp;
+      float t = dot(D, R);
+      if (t <= 0.0 || t > 260.0) continue;
+      vec3 E = D - R * t;
+      float lat = dot(E, uCamRight) + rip, rem = length(E - uCamRight * dot(E, uCamRight));
+      float wl = 1.4 + pud * 1.2, wv = 26.0 + 30.0 * (1.0 - pud);
+      refl += uLC[i].rgb * uLC[i].a * exp(-lat * lat / (2.0 * wl * wl) - rem * rem / (2.0 * wv * wv));
+    }
+    c += refl * w * (0.3 + 0.7 * pud) * (1.0 - 0.85 * grass) * uRefl;
+  }
+  return c;
+}
 void main(){
   ivec2 p = ivec2(gl_FragCoord.xy);
   ivec2 hi = ivec2(uRes) - 1;
@@ -768,7 +804,9 @@ void main(){
   if (bg) { o = vec4(uBg, ea); return; }
   if (mat == 22) { o = vec4(shade(p, 0, A.rgb, 1, 0.0), ea); return; }
   if (inner) { o = vec4(shade(p, mat, A.rgb, uSoft > 0.75 ? 1 : 0, 0.35 - 0.17 * uSoft), ea); return; }
-  o = vec4(shade(p, mat, A.rgb, -1, 0.0), ea);
+  vec3 c = shade(p, mat, A.rgb, -1, 0.0);
+  if (uWet > 0.0 && (mat == 4 || mat == 5 || mat == 16 || mat == 19)) c = wetGround(p, c, A.rgb);
+  o = vec4(c, ea);
 }`;
 
   /* kenar yumuşatma (FXAA): birleştirilmiş görüntünün parlaklık kenarları boyunca birkaç örnek karıştırılır. Yalnızca
@@ -778,22 +816,28 @@ void main(){
      uAmt: karışımın gücü */
   const FS_FXAA = `#version 300 es
 precision highp float;
-uniform sampler2D uTex;
+uniform sampler2D uTex, uBloom;
 uniform vec2 uRes;
-uniform float uAmt;
+uniform float uAmt, uBloomK, uGrade;
 out vec4 o;
 float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
+/* parlama (ışıkların halesi) ve gece renk tonu: gölgeler serin (camgöbeği), ışıklar sıcak (turuncu) */
+vec3 post(vec3 c, vec2 uv){
+  if (uBloomK > 0.0) c += texture(uBloom, uv).rgb * uBloomK;
+  if (uGrade > 0.0) c *= mix(vec3(1.0), mix(vec3(0.84, 0.97, 1.12), vec3(1.1, 0.98, 0.84), smoothstep(0.12, 0.6, lum(c))), uGrade);
+  return c;
+}
 void main(){
   vec2 px = 1.0 / uRes, uv = gl_FragCoord.xy * px;
   vec4 cM4 = texture(uTex, uv);
   vec3 cM = cM4.rgb;
   // geometri kenarı değilse olduğu gibi: birleştirme geçişi kenarı saydamlığa yazar (komşularla derinlik sıçraması)
-  if (cM4.a < 0.5) { o = vec4(cM, 1.0); return; }
+  if (uAmt <= 0.0 || cM4.a < 0.5) { o = vec4(post(cM, uv), 1.0); return; }
   vec3 cNW = texture(uTex, uv + vec2(-1.0, -1.0) * px).rgb, cNE = texture(uTex, uv + vec2(1.0, -1.0) * px).rgb;
   vec3 cSW = texture(uTex, uv + vec2(-1.0, 1.0) * px).rgb, cSE = texture(uTex, uv + vec2(1.0, 1.0) * px).rgb;
   float lM = lum(cM), lNW = lum(cNW), lNE = lum(cNE), lSW = lum(cSW), lSE = lum(cSE);
   float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE))), lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
-  if (lMax - lMin < max(0.04, lMax * 0.12)) { o = vec4(cM, 1.0); return; }   // kenar yok
+  if (lMax - lMin < max(0.04, lMax * 0.12)) { o = vec4(post(cM, uv), 1.0); return; }   // kenar yok
   vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
   float red = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0);
   float rcp = 1.0 / (min(abs(dir.x), abs(dir.y)) + red);
@@ -802,7 +846,35 @@ void main(){
   vec3 cB = cA * 0.5 + 0.25 * (texture(uTex, uv - dir * 0.5).rgb + texture(uTex, uv + dir * 0.5).rgb);
   float lB = lum(cB);
   vec3 r = (lB < lMin || lB > lMax) ? cA : cB;
-  o = vec4(mix(cM, r, uAmt), 1.0);
+  o = vec4(post(mix(cM, r, uAmt), uv), 1.0);
+}`;
+
+  /* parlama: birleştirilmiş görüntünün parlak yerleri (pencere, fener, ateş, ışık havuzları) dörtte bir boyda süzülür
+     (4×4 blok, dört doğrusal örnek), sonra iki tur yatay ve dikey bulanıklaştırılır (9 örneklik Gauss, 5 okuma) */
+  const FS_BRIGHT = `#version 300 es
+precision highp float;
+uniform sampler2D uTex;
+uniform vec2 uRes;
+uniform float uTh;
+out vec4 o;
+void main(){
+  vec2 px = 1.0 / uRes, c = (floor(gl_FragCoord.xy) * 4.0 + 2.0) * px;
+  vec3 s = (texture(uTex, c + vec2(-1.0, -1.0) * px).rgb + texture(uTex, c + vec2(1.0, -1.0) * px).rgb
+    + texture(uTex, c + vec2(-1.0, 1.0) * px).rgb + texture(uTex, c + vec2(1.0, 1.0) * px).rgb) * 0.25;
+  float l = max(s.r, max(s.g, s.b));
+  o = vec4(s * smoothstep(uTh, uTh + 0.3, l), 1.0);
+}`;
+  const FS_BLUR = `#version 300 es
+precision highp float;
+uniform sampler2D uTex;
+uniform vec2 uRes, uDir;
+out vec4 o;
+void main(){
+  vec2 px = 1.0 / uRes, uv = gl_FragCoord.xy * px, d = uDir * px;
+  vec3 c = texture(uTex, uv).rgb * 0.2270270270;
+  c += (texture(uTex, uv + d * 1.3846153846).rgb + texture(uTex, uv - d * 1.3846153846).rgb) * 0.3162162162;
+  c += (texture(uTex, uv + d * 3.2307692308).rgb + texture(uTex, uv - d * 3.2307692308).rgb) * 0.0702702703;
+  o = vec4(c, 1.0);
 }`;
 
   /* ---------------- GL yardımcıları ---------------- */
@@ -884,6 +956,8 @@ void main(){
       this.pShadow = program(gl, VS_MAIN, FS_SHADOW);
       this.pComp = program(gl, VS_FULL, FS_COMP);
       this.pFxaa = program(gl, VS_FULL, FS_FXAA);
+      this.pBright = program(gl, VS_FULL, FS_BRIGHT);
+      this.pBlur = program(gl, VS_FULL, FS_BLUR);
       this.emptyVao = gl.createVertexArray();
       this.SH = 2048;
       this.shadowTex = tex(gl, this.SH, this.SH, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT);
@@ -1080,8 +1154,10 @@ void main(){
       drawParts(pm, false);
       if (scene.lines) { gl.uniform1f(U.uCutOn, 0); scene.lines.draw(); draws++; }
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindSampler(3, null);   // gölge haritası sonraki karede çizim hedefi
-      // 3) birleştirme: yumuşatma kapalıysa doğrudan tuvale, açıksa dokuya (4. geçiş kenarları yumuşatıp tuvale yazar)
-      gl.bindFramebuffer(gl.FRAMEBUFFER, soft > 0 ? this.cFB : null);
+      // 3) birleştirme: son geçiş yoksa doğrudan tuvale; yumuşatma, parlama ya da gece renk tonu varsa dokuya (son geçiş
+      // kenarları yumuşatır, haleyi ekler, tonu verir ve tuvale yazar)
+      const bloomK = Math.max(0, env.bloom || 0), grade = Math.max(0, env.grade || 0), post = soft > 0 || bloomK > 0 || grade > 0;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, post ? this.cFB : null);
       gl.viewport(0, 0, lw, lh);
       gl.disable(gl.DEPTH_TEST);
       const pc = this.pComp, UC = pc.U;
@@ -1113,24 +1189,70 @@ void main(){
       }
       gl.uniform1i(UC.uNL, n);
       gl.uniform4fv(UC.uLP, lp); gl.uniform4fv(UC.uLC, lcol);
+      // yağmur: ıslak zemin ve ışıkların yansıması; bakış yönü ve ekranın sağı (dünya) kameradan
+      const Kc = view.cam;
+      gl.uniform1f(UC.uWet, Math.max(0, env.wet || 0));
+      gl.uniform1f(UC.uRefl, env.refl ? 1 : 0);
+      const vd = V3.norm([-Kc.ct * Kc.s, -Kc.st, -Kc.ct * Kc.c]);
+      gl.uniform3f(UC.uViewDir, vd[0], vd[1], vd[2]);
+      gl.uniform3f(UC.uCamRight, Kc.c, 0, -Kc.s);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       for (let i = 0; i < 3; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); }
-      // 4) kenar yumuşatma (FXAA): birleştirilmiş görüntüden tuvale
-      if (soft > 0) {
+      // 3b) parlama: parlak yerler dörtte bir boyda süzülür ve bulanıklaştırılır
+      if (bloomK > 0) { this.bloomPass(env.bloomTh || 0.6); draws += 5; }
+      // 4) son geçiş: kenar yumuşatma (FXAA), parlama ve renk tonu; birleştirilmiş görüntüden tuvale
+      if (post) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, lw, lh);
         const pf = this.pFxaa, UF = pf.U;
         gl.useProgram(pf.p);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tComp); gl.uniform1i(UF.uTex, 0);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bloomK > 0 ? this.tB1 : null); gl.uniform1i(UF.uBloom, 1);
         gl.uniform2f(UF.uRes, lw, lh);
-        gl.uniform1f(UF.uAmt, 0.6 + 0.4 * soft);
+        gl.uniform1f(UF.uAmt, soft > 0 ? 0.6 + 0.4 * soft : 0);
+        gl.uniform1f(UF.uBloomK, bloomK);
+        gl.uniform1f(UF.uGrade, grade);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
-        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
         draws++;
       }
       this.stats.ms = performance.now() - t0;
       this.stats.draws = draws;
       this.stats.aa = soft > 0 ? 1 : 0;   // kenar yumuşatma geçişi çizildi
+      this.stats.bloom = bloomK > 0 ? 1 : 0;
+    }
+    /* parlama geçişleri: birleştirilmiş doku (tComp) → parlak yerler dörtte bir boyda (tB1) → yatay (tB2) ve dikey (tB1)
+       bulanıklaştırma, iki tur. Sonuç tB1'de; son geçiş ekler */
+    bloomPass(th) {
+      const gl = this.gl, w = Math.max(1, this.lowW >> 2), h = Math.max(1, this.lowH >> 2);
+      if (this.bW !== w || this.bH !== h) {
+        for (const t of [this.tB1, this.tB2]) if (t) gl.deleteTexture(t);
+        this.tB1 = tex(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
+        this.tB2 = tex(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
+        if (!this.bFB1) { this.bFB1 = gl.createFramebuffer(); this.bFB2 = gl.createFramebuffer(); }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.bFB1); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tB1, 0);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.bFB2); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tB2, 0);
+        this.bW = w; this.bH = h;
+      }
+      gl.viewport(0, 0, w, h);
+      const pb = this.pBright, UB = pb.U;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.bFB1);
+      gl.useProgram(pb.p);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tComp); gl.uniform1i(UB.uTex, 0);
+      gl.uniform2f(UB.uRes, this.lowW, this.lowH);
+      gl.uniform1f(UB.uTh, th);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const pl = this.pBlur, UL = pl.U;
+      gl.useProgram(pl.p);
+      gl.uniform2f(UL.uRes, w, h);
+      gl.uniform1i(UL.uTex, 0);
+      for (let k = 0; k < 2; k++) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.bFB2); gl.bindTexture(gl.TEXTURE_2D, this.tB1); gl.uniform2f(UL.uDir, 1, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.bFB1); gl.bindTexture(gl.TEXTURE_2D, this.tB2); gl.uniform2f(UL.uDir, 0, 1); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.viewport(0, 0, this.lowW, this.lowH);
     }
   }
 
