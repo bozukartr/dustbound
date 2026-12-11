@@ -11,7 +11,8 @@
    bulut gölgesi, zemin izleri), birleştirme (oyunun 5 tonlu rampası, Bayer titreşimi, seçici dış hat,
    iç çizgi, lambalar). Yumuşatma açıkken (Ayarlar → Grafik → Yumuşatma) gölge kenarı çok örnekle yumuşar,
    tonlar arasında yumuşak geçiş olur, titreşim ve dış hat hafifler, birleştirme dokuya çizilir ve dördüncü
-   geçiş (kenar yumuşatma: FXAA) tuvale yazar. Her şey tek ad alanında (D3): oyunun genel adlarıyla çakışmaz.
+   geçiş (FXAA) tuvale yazar. Su yakınında yumuşatma kapalıyken de son geçiş çalışır. Tam çözünürlükte suyu
+   iki kat sık ızgarada hesaplar, öbür yüzeylerin sahne piksellerini korur.
    ===================================================================== */
 const D3 = window.D3 = window.D3 || {};
 (() => {
@@ -353,6 +354,20 @@ precision highp float;
 out vec4 o;
 void main(){ o = vec4(1.0); }`;
 
+  const SHORE_GLSL = `
+// Karo dokusunun süzülen BA kanalları: kıyı uzaklığı ve derin su ağırlığı.
+// R (karo türü) ve G (kar) hâlâ texelFetch ile tam sayı konumundan okunur.
+vec2 shoreAt(vec2 q){
+  vec2 field = textureLod(uTiles, (q / 16.0 - uTileRect.xy) / uTileRect.zw, 0.0).ba;
+  float d = field.x * 255.0 - 8.0;
+  if (d > -7.5 && d < 48.0) {
+    float edge = (vnoise(q * 0.083) - 0.5) * 4.5 + (vnoise(q * 0.31) - 0.5) * 1.6;
+    d += edge * (1.0 - smoothstep(5.0, 48.0, d));
+  }
+  return vec2(d, field.y);
+}
+`;
+
   /* zemin: karo sınıfı dokusundan (R: karo türü) her sınıfın kendi rampası; sınırlar gürültüyle kırık */
   const FS_GBUF = `#version 300 es
 precision highp float;
@@ -360,12 +375,11 @@ precision highp int;
 in vec3 vPos; in vec3 vNor; in vec4 vCol; in vec4 vAux; in vec4 vLS;
 uniform highp sampler2D uShadow;
 uniform highp sampler2D uTiles;
-uniform vec4 uTileRect;      // x0, z0 (yerel birim), genişlik, yükseklik (karo)
+uniform vec4 uTileRect;      // x0, z0, genişlik, yükseklik (karo)
 uniform vec3 uSunDir;
 uniform float uTime, uCell, uNight, uWinLit;
 uniform vec3 uTB[25];        // karo türlerinin taban rengi (oyunun doğal tonu)
 uniform vec3 uGrass[6];
-uniform vec3 uWaterR[6];
 uniform vec4 uInRect;        // oyuncunun içinde olduğu bina (yerel x0, z0, x1, z1); z1 < z0 ise yok
 uniform float uInH;
 uniform vec3 uHole;          // oyuncunun ekran konumu (piksel) ve derinliği: önündeki taç ve saçak delinir
@@ -379,6 +393,7 @@ uniform highp sampler2DShadow uShadowCmp;   // aynı gölge haritası, donanım 
 layout(location=0) out vec4 oAlb;
 layout(location=1) out vec4 oNor;
 ${NOISE_GLSL}
+${SHORE_GLSL}
 float shadowVis(){
   vec3 p = vLS.xyz / vLS.w * 0.5 + 0.5;
   if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0) return 1.0;
@@ -466,37 +481,6 @@ vec3 terrain(vec3 p, vec3 n, int t, out float matOut){
   }
   return col;
 }
-// su derinliği: komşu karolardan kıyıya uzaklık (yaklaşık)
-float waterDepth(vec2 q){
-  float d = 1.0;
-  for (int i = 0; i < 8; i++) {
-    float a = float(i) * 0.785398, r = 9.0;
-    if (!isWater(tileAt(q + vec2(cos(a), sin(a)) * r))) d = min(d, 0.12);
-    if (!isWater(tileAt(q + vec2(cos(a), sin(a)) * 20.0))) d = min(d, 0.45);
-  }
-  return d;
-}
-vec3 waterCol(vec3 p, out float glint){
-  vec2 q = floor(p.xz / uCell) * uCell;
-  float b = bayer(p.xz / uCell);
-  float t = uTime;
-  glint = 0.0;
-  float d = clamp(waterDepth(q) + (vnoise(q * 0.08) - 0.5) * 0.2, 0.0, 1.0);
-  int wi = int(clamp(d * 5.2 + (b - 0.5) * 0.9, 0.0, 5.0));
-  vec3 col = uWaterR[wi];
-  if (d < 0.42) {
-    float c1 = sin(q.x * 0.21 + t * 1.1 + sin(q.y * 0.17 + t * 0.7) * 1.5);
-    float c2 = sin(q.y * 0.23 - t * 0.9 + sin(q.x * 0.19 - t * 0.6) * 1.5);
-    if (abs(c1 + c2) < 0.16 * (1.0 - d * 2.0)) col = mix(col, vec3(0.78, 0.92, 0.86), 0.5);
-  }
-  float dash = vnoise(vec2(q.x * 0.09 - t * 0.6, q.y * 0.5));
-  if (dash > 0.78 && d > 0.2) col = mix(col, uWaterR[0], 0.55);
-  float wave = 0.05 + 0.045 * sin(t * 0.9 + vnoise(q * 0.05) * 6.0);
-  if (d < wave) col = vec3(0.91, 0.95, 0.92);
-  float gk = hash12(floor(q / 2.0) + floor(t * 2.5));
-  if (gk > 0.985 && d > 0.15) glint = 1.0;
-  return col;
-}
 void main(){
   int fl = int(vAux.z * 255.0 + 0.5);
   if (((fl & 64) != 0 || uHoleAll > 0.5) && uHoleR > 0.0) {
@@ -508,13 +492,21 @@ void main(){
   if (!gl_FrontFacing) n = -n;
   float mat = floor(vCol.a * 255.0 + 0.5);
   vec3 alb = vCol.rgb;
-  float glint = 0.0;
   vec3 ap = vPos;
   if (mat == 4.0) {
     int tt = tileJit(vPos);
-    if (isWater(tt)) { alb = waterCol(vPos, glint); mat = 2.0; n = vec3(0.0, 1.0, 0.0); }
-    else {
+    vec2 q = (floor(vPos.xz / uCell) + 0.5) * uCell;
+    vec2 shore = shoreAt(q);
+    bool beach = tt >= 2 && tt <= 8;
+    bool wetSand = (tt == 2 || isWater(tt)) && shore.x >= -2.5;
+    if (wetSand || (beach && shore.x >= 0.0)) {
+      // Son geçişe referans su rengi: gölge, lamba ve su halkaları bunun üstünde hesaplanır.
+      alb = uTB[1];
+      mat = 2.0; n = vec3(0.0, 1.0, 0.0);
+    } else {
+      if (isWater(tt)) tt = 2;   // kıyı çekilince görünen kum
       alb = terrain(vPos, n, tt, mat);
+      if (tt == 2 && shore.x > -3.0) alb *= 0.83;   // ıslak kum
       float sn = snowAt(vPos);
       if (sn > 0.0) {
         vec2 qq = floor(vPos.xz / uCell) * uCell;
@@ -625,7 +617,6 @@ void main(){
   }
   oAlb = vec4(alb, mat / 255.0);
   oNor = vec4(n * 0.5 + 0.5, indoor ? sun * 0.49 : 0.51 + sun * 0.49);
-  if (glint > 0.5) oAlb.a = 21.0 / 255.0;
   if ((fl & 16) != 0) oAlb.a = 22.0 / 255.0;
 }`;
 
@@ -707,7 +698,6 @@ vec3 shade(ivec2 p, int mat, vec3 alb, int kf, float ink){
   float L; vec3 tint; float lamp;
   lightAt(p, L, tint, lamp);
   if (mat == 3 || mat == 15) return kf >= 0 ? toneTo(alb, 1, 0.2) : alb;   // kendinden yanan
-  if (mat == 21) return vec3(1.0, 0.98, 0.9);                               // su pırıltısı
   ivec2 bp = (p + uPixOff) & 3;
   float bay = (BAY[bp.y * 4 + bp.x] + 0.5) / 16.0;
   float Ld = L + (bay - 0.5) * 0.05 * (1.0 - uSoft * 0.85);   // yumuşatmada titreşim deseni silikleşir
@@ -745,13 +735,13 @@ void main(){
       float dq = uNear + dqr * (uFar - uNear);
       int mq = matAt(q);
       bool tq = mq == 4 || mq == 12;
-      if (mq == 2 || mq == 21 || mq == 22) continue;
+      if (mq == 2 || mq == 22) continue;
       if (bg) { if (!tq && dq < best) { best = dq; bq = q; } continue; }
       float dr = uNear + texelFetch(uDep, r, 0).r * (uFar - uNear);
       float second = (dq - d0) - (d0 - dr);          // düzlemde ~0: eğimli yüzey çizgi almaz
       float thr = ((tq && tp) ? 9.0 : 3.2) * uPx;
       if (dq < d0 - thr && second < -thr && dq < best) { best = dq; bq = q; }
-      if (!tp && !tq && mat != 2 && mat != 21 && dq > d0 + 1.6 * uPx && second > 1.6 * uPx && dq < d0 + thr) inner = true;
+      if (!tp && !tq && mat != 2 && dq > d0 + 1.6 * uPx && second > 1.6 * uPx && dq < d0 + thr) inner = true;
     }
   } else if (uSoft > 0.0) {
     for (int i = 0; i < 4; i++) dm = max(dm, abs(texelFetch(uDep, clamp(p + off[i], ivec2(0), hi), 0).r - dz));
@@ -768,6 +758,8 @@ void main(){
   if (bg) { o = vec4(uBg, ea); return; }
   if (mat == 22) { o = vec4(shade(p, 0, A.rgb, 1, 0.0), ea); return; }
   if (inner) { o = vec4(shade(p, mat, A.rgb, uSoft > 0.75 ? 1 : 0, 0.35 - 0.17 * uSoft), ea); return; }
+  // Alfa 0 ve 1 geometrinin kenar bayrağıdır. Aradaki değerler su ve güneş payını taşır.
+  if (mat == 2) ea = 0.125 + 0.25 * clamp((texelFetch(uNor, p, 0).a - 0.51) / 0.49, 0.0, 1.0);
   o = vec4(shade(p, mat, A.rgb, -1, 0.0), ea);
 }`;
 
@@ -776,19 +768,98 @@ void main(){
      (pencere, tahta, zemin) olduğu gibi keskin kalır, piksel görünümü bozulmaz. Kenar bayrağını birleştirme geçişi
      saydamlığa yazar (dış hat için zaten okuduğu dört komşu derinlikten): kenar olmayan piksel tek okumayla geçer.
      uAmt: karışımın gücü */
-  const FS_FXAA = `#version 300 es
+  const FS_PRESENT = `#version 300 es
 precision highp float;
 uniform sampler2D uTex;
 uniform vec2 uRes;
-uniform float uAmt;
+uniform float uAmt, uScale;
+uniform highp sampler2D uTiles;
+uniform vec4 uTileRect;
 out vec4 o;
+${NOISE_GLSL}
+${SHORE_GLSL}
+// G-tamponu yalnız görünen suyu ve aydınlatmasını belirler. Her çıktı pikseli için
+// kamera ışınının y=0 düzlemine değdiği yerde dalgayı yeniden hesapla.
+uniform vec4 uWaterCam;       // u, w, cos(yaw), sin(yaw)
+uniform vec2 uWaterPx;        // bir çıktı pikselinin yatay ve derinlikteki dünya boyu
+uniform vec3 uWaterR[6];
+uniform vec3 uSunDir;
+uniform float uTime, uWaterSun, uChop;
+vec3 sea(vec4 light){
+  vec2 screen = gl_FragCoord.xy - uRes * (uScale * 0.5);
+  vec2 uv = uWaterCam.xy + vec2(screen.x, -screen.y) * uWaterPx;
+  vec2 q = mat2(uWaterCam.z, -uWaterCam.w, uWaterCam.w, uWaterCam.z) * uv;
+  q = (floor(q / uWaterPx.x) + 0.5) * uWaterPx.x;
+  vec2 shore = shoreAt(q);
+  float d = shore.x, t = uTime;
+  float sun = clamp((light.a - 0.125) * 5.8, 0.0, 1.0) * uWaterSun;
+  bool hot = int(texelFetch(uTiles, ivec2(floor(q / 16.0) - uTileRect.xy), 0).r * 255.0 + 0.5) == 20;
+  // Açıkta iki farklı dalga boyu ve yönde kabarma. Kıyıya yaklaşınca dalga
+  // cepheleri sığlık eğrilerine döner, sıklaşır ve yavaşlar (d azalır).
+  float exposure = smoothstep(3.0, 28.0, d);
+  float seaState = hot ? 0.05 : mix(0.45, 0.94, exposure) + 0.45 * uChop;
+  float swell = vnoise(q * vec2(0.027, 0.047) + vec2(0.10, 0.19) * t);
+  float phase = 1.58 * t + 0.205 * d + 2.3 * (swell - 0.5) + dot(q, vec2(0.026, 0.021));
+  float bend = 1.0 - smoothstep(9.0, 38.0, d);
+  float ocean = sin(dot(q, vec2(0.084, 0.148)) + t * 1.43 + swell * 2.8);
+  float crossWave = sin(dot(q, vec2(-0.12, 0.25)) + t * 1.98 + ocean);
+  float wave = mix(ocean * 0.70 + crossWave * 0.30, sin(phase), bend);
+  vec2 w = q + vec2(2.4, 4.6) * (swell - 0.5) + vec2(1.1, 1.7) * wave * seaState;
+  float roll = vnoise(w * vec2(0.070, 0.24) + vec2(0.23, 0.56) * t);
+  float ripple = vnoise((w + vec2(0.0, roll * 1.8)) * vec2(0.19, 0.67) - vec2(0.32, 0.84) * t);
+  float slope = (roll - 0.5) * 0.64 + (ripple - 0.5) * 0.36;
+  float depth = smoothstep(0.0, 42.0, d) * 3.9 + shore.y * 1.1;
+  float tone = clamp(depth + (0.5 - swell) * 1.2 - slope - wave * 0.3, 0.0, 5.0);
+  int i = min(4, int(tone));
+  vec3 col = mix(uWaterR[i], uWaterR[i+1], floor((tone - float(i)) * 3.0 + 0.5) / 3.0);
+  if (hot) col = mix(col, vec3(0.35, 0.58, 0.60), 0.6);
+  // Rüzgârda dikleşen dalga yüzleri. Parıltı güneş ve bakış yönüyle değişir, gölgede ve gece söner.
+  vec2 slopeDir = vec2(crossWave * 0.21 + ripple - 0.5, slope + 0.17 * wave);
+  vec3 normal = normalize(vec3(slopeDir.x * seaState, 1.0, slopeDir.y * seaState));
+  float st = uWaterPx.x / uWaterPx.y, ct = sqrt(max(0.0, 1.0 - st * st));
+  vec3 eye = vec3(uWaterCam.w * ct, st, uWaterCam.z * ct);
+  float spec = max(0.0, dot(normal, normalize(eye + uSunDir)));
+  float crest = smoothstep(0.10, 0.40, slope + 0.055 * wave) * smoothstep(0.42, 0.88, ripple);
+  col *= 1.0 + floor((slope * 6.0 + wave * 0.7) * seaState + 0.5) * 0.053;
+  col = mix(col, vec3(0.61, 0.87, 0.87), floor(crest * 5.0 + 0.5) * 0.077 * seaState);
+  float sparkle = smoothstep(0.73, 0.98, crest) * smoothstep(0.3, 0.82, swell);
+  float glint = max(sparkle, smoothstep(0.985, 0.999, spec) * ripple);
+  float fleck = vnoise(w * vec2(0.55, 1.45) + vec2(-0.84, 1.7) * t);
+  glint *= 0.35 + 0.65 * smoothstep(0.3, 0.73, fleck);
+  col *= 1.0 + floor((fleck - 0.5) * 4.0 + 0.5) * 0.025 * seaState;
+  col = mix(col, vec3(1.0, 0.97, 0.82), glint * sun * smoothstep(4.0, 16.0, d));
+  if (d < 26.0 && !hot) {
+    vec2 ray = sin(w * 0.45 + vec2(0.74, -0.54) * t + 1.3 * sin(q.yx * 0.28 + t * 0.47));
+    float net = 1.0 - smoothstep(0.02, 0.16, abs(ray.x + ray.y));
+    col = mix(col, vec3(0.76, 0.96, 0.83), 0.28 * net * sun * (1.0 - smoothstep(5.0, 22.0, d)));
+    // Tepe kırılır, su ıslak kuma tırmanır, çekilirken ince bir köpük izi bırakır.
+    float edge = d - 0.22 + (1.55 + 0.55 * uChop) * sin(phase - 0.205 * d - 0.9) + (ripple - 0.5) * 0.95;
+    float lip = 1.0 - smoothstep(0.17, 0.95, abs(edge + (fleck - 0.5) * 0.74));
+    float wash = 1.0 - smoothstep(0.0, 4.0, edge);
+    float breaker = smoothstep(0.90 - 0.08 * uChop, 1.0, sin(phase + 0.35 * (ripple - 0.5)));
+    float froth = breaker * smoothstep(0.18, 0.70, roll) * (1.0 - smoothstep(4.0, 23.0, d));
+    col = mix(col, vec3(0.69, 0.88, 0.80), wash * 0.44);
+    vec3 sand = vec3(0.56, 0.49, 0.37) * (0.96 + 0.12 * hash12(floor(q * 2.0)));
+    col = mix(sand, col, smoothstep(-0.85, 0.0, edge));
+    float bubbles = smoothstep(0.19, 0.54, 0.44 * ripple + 0.56 * fleck);
+    col = mix(col, vec3(0.94, 0.98, 0.91), max(lip, froth) * bubbles);
+  }
+  // Koyu suyun ışık oranı açık köpüğü yakmasın. Açık tonlarda farkı doğrusal taşı.
+  vec3 gain = light.rgb / uWaterR[3];
+  vec3 pale = light.rgb + (col - uWaterR[3]) * min(gain, vec3(0.82));
+  return mix(col * gain, pale, smoothstep(0.28, 0.56, col.r));
+}
+
 float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
 void main(){
-  vec2 px = 1.0 / uRes, uv = gl_FragCoord.xy * px;
-  vec4 cM4 = texture(uTex, uv);
+  // Su dışında aynı sahne pikselini tekrarla. Kenar filtresi de ilk çözünürlükte örneklenir.
+  vec2 p = floor(gl_FragCoord.xy / uScale);
+  vec2 px = 1.0 / uRes, uv = (p + 0.5) * px;
+  vec4 cM4 = texelFetch(uTex, ivec2(p), 0);
+  if (cM4.a > 0.05 && cM4.a < 0.45) { o = vec4(sea(cM4), 1.0); return; }
   vec3 cM = cM4.rgb;
   // geometri kenarı değilse olduğu gibi: birleştirme geçişi kenarı saydamlığa yazar (komşularla derinlik sıçraması)
-  if (cM4.a < 0.5) { o = vec4(cM, 1.0); return; }
+  if (uAmt == 0.0 || cM4.a < 0.5) { o = vec4(cM, 1.0); return; }
   vec3 cNW = texture(uTex, uv + vec2(-1.0, -1.0) * px).rgb, cNE = texture(uTex, uv + vec2(1.0, -1.0) * px).rgb;
   vec3 cSW = texture(uTex, uv + vec2(-1.0, 1.0) * px).rgb, cSE = texture(uTex, uv + vec2(1.0, 1.0) * px).rgb;
   float lM = lum(cM), lNW = lum(cNW), lNE = lum(cNE), lSW = lum(cSW), lSE = lum(cSE);
@@ -883,7 +954,7 @@ void main(){
       this.pMain = program(gl, VS_MAIN, FS_GBUF);
       this.pShadow = program(gl, VS_MAIN, FS_SHADOW);
       this.pComp = program(gl, VS_FULL, FS_COMP);
-      this.pFxaa = program(gl, VS_FULL, FS_FXAA);
+      this.pPresent = program(gl, VS_FULL, FS_PRESENT);
       this.emptyVao = gl.createVertexArray();
       this.SH = 2048;
       this.shadowTex = tex(gl, this.SH, this.SH, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT);
@@ -907,9 +978,8 @@ void main(){
       if (w === this.lowW && h === this.lowH) return;
       const gl = this.gl;
       this.lowW = w; this.lowH = h;
-      this.cv.width = w; this.cv.height = h;
       for (const t of [this.tAlb, this.tNor, this.tDep, this.tComp]) if (t) gl.deleteTexture(t);
-      // yumuşatmada birleştirme bu dokuya çizilir, kenar yumuşatma onu süzerek tuvale yazar
+      // Su veya yumuşatma varsa birleştirme bu dokuya çizilir, son geçiş tuvale yazar.
       this.tComp = tex(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
       if (!this.cFB) this.cFB = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.cFB);
@@ -927,7 +997,7 @@ void main(){
     }
     tileTexture(bytes, w, h) {
       const gl = this.gl;
-      return tex(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.NEAREST, bytes);
+      return tex(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR, bytes);
     }
     /* zemin izleri dokusu: 2D tuvalden (dünya pikseli başına bir piksel) yüklenir */
     decalUpload(cv) {
@@ -968,6 +1038,10 @@ void main(){
       const gl = this.gl;
       const t0 = performance.now();
       const lw = view.lw, lh = view.lh;
+      const scale = view.waterScale || 1;
+      if (this.cv.width !== lw * scale || this.cv.height !== lh * scale) {
+        this.cv.width = lw * scale; this.cv.height = lh * scale;
+      }
       this.resizeLow(lw, lh);
       this.DR = 1400;
       const VP = this.viewProj(view);
@@ -1067,7 +1141,6 @@ void main(){
       gl.uniform1f(U.uNight, env.night ? 1 : 0);
       gl.uniform3fv(U.uTB, scene.pal.tb);
       gl.uniform3fv(U.uGrass, scene.pal.grass);
-      gl.uniform3fv(U.uWaterR, scene.pal.water);
       const ir = view.indoor;
       if (ir) { gl.uniform4f(U.uInRect, ir[0], ir[1], ir[2], ir[3]); gl.uniform1f(U.uInH, ir[4]); }
       else { gl.uniform4f(U.uInRect, 0, 1, 0, -1); gl.uniform1f(U.uInH, 0); }
@@ -1080,8 +1153,9 @@ void main(){
       drawParts(pm, false);
       if (scene.lines) { gl.uniform1f(U.uCutOn, 0); scene.lines.draw(); draws++; }
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindSampler(3, null);   // gölge haritası sonraki karede çizim hedefi
-      // 3) birleştirme: yumuşatma kapalıysa doğrudan tuvale, açıksa dokuya (4. geçiş kenarları yumuşatıp tuvale yazar)
-      gl.bindFramebuffer(gl.FRAMEBUFFER, soft > 0 ? this.cFB : null);
+      // 3) Birleştirme: su ve kenar filtresi yoksa doğrudan tuvale.
+      const present = soft > 0 || view.water;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, present ? this.cFB : null);
       gl.viewport(0, 0, lw, lh);
       gl.disable(gl.DEPTH_TEST);
       const pc = this.pComp, UC = pc.U;
@@ -1115,17 +1189,28 @@ void main(){
       gl.uniform4fv(UC.uLP, lp); gl.uniform4fv(UC.uLC, lcol);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       for (let i = 0; i < 3; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); }
-      // 4) kenar yumuşatma (FXAA): birleştirilmiş görüntüden tuvale
-      if (soft > 0) {
+      // 4) Çıktı: yalnız su yeni piksel ızgarasında hesaplanır, diğer yüzeyler eski ölçekte kalır.
+      if (present) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        gl.viewport(0, 0, lw, lh);
-        const pf = this.pFxaa, UF = pf.U;
+        gl.viewport(0, 0, lw * scale, lh * scale);
+        const pf = this.pPresent, UF = pf.U;
         gl.useProgram(pf.p);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tComp); gl.uniform1i(UF.uTex, 0);
         gl.uniform2f(UF.uRes, lw, lh);
-        gl.uniform1f(UF.uAmt, 0.6 + 0.4 * soft);
+        gl.uniform1f(UF.uAmt, soft > 0 ? 0.6 + 0.4 * soft : 0);
+        gl.uniform1f(UF.uScale, scale);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, scene.tiles.tex); gl.uniform1i(UF.uTiles, 1);
+        gl.uniform4fv(UF.uTileRect, tr);
+        gl.uniform3fv(UF.uWaterR, scene.pal.water);
+        gl.uniform3fv(UF.uSunDir, sd);
+        gl.uniform1f(UF.uWaterSun, env.waterSun);
+        gl.uniform1f(UF.uChop, env.chop);
+        gl.uniform1f(UF.uTime, t);
+        gl.uniform4f(UF.uWaterCam, K.u, K.w / K.st, K.c, K.s);
+        gl.uniform2f(UF.uWaterPx, 1 / (view.ds * scale), 1 / (view.ds * scale * K.st));
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
         draws++;
       }
       this.stats.ms = performance.now() - t0;

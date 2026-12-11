@@ -646,12 +646,35 @@
   /* ---------------- zemin dokusu ---------------- */
   function tileTex(W, tx0, ty0, w, h) {
     const bytes = new Uint8Array(w * h * 4);
+    let wet = 0;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const gx = tx0 + x, gy = ty0 + y, o = (y * w + x) * 4;
       const ib = gx >= 0 && gy >= 0 && gx < WW && gy < WH, t = ib ? W.tile[gy * WW + gx] : T.GRASS;
       // kışın kar miktarı (oyunun snowyTile kuralı: karonun kendi payıyla 0.25 üstü karlı); suda kar yok
       const sn = ib && W.season === 3 && !isWaterT(t) ? Math.max(0, Math.min(1, W.snowAmt(gy * WW + gx, (hash2(gx, gy, 71) - 0.5) * 0.8))) : 0;
-      bytes[o] = t; bytes[o + 1] = Math.round(sn * 255); bytes[o + 2] = 0; bytes[o + 3] = 255;
+      bytes[o] = t; bytes[o + 1] = Math.round(sn * 255);
+      // B: karaya uzaklık, A: derin su ağırlığı. Köprü suyu kesmez, tahta üstüne köpük çizilmez.
+      if (isWaterT(t) || t === T.BRIDGE) { bytes[o + 2] = 255; wet++; }
+      if (t === T.DEEP) bytes[o + 3] = 255;
+    }
+    // Kıyıyı parça kurulduğunda bir kez hesapla. İki yönde pah dönüşümü, bir karo 16, çaprazı ~23 piksel.
+    // Karada sıfır, ilk ıslak karo merkezinde 16: gölgelendiricide 8 çıkınca sıfır çizgisi kıyıdan geçer.
+    if (wet && wet < w * h) {
+      for (const s of [1, -1]) {
+        const dx = 4 * s, dy = w * dx;
+        let o = s > 0 ? 2 : bytes.length - 2;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++, o += dx) {
+          let d = bytes[o];
+          if (!d) continue;
+          if (x) d = Math.min(d, bytes[o - dx] + 16);
+          if (y) {
+            d = Math.min(d, bytes[o - dy] + 16);
+            if (x) d = Math.min(d, bytes[o - dy - dx] + 23);
+            if (x + 1 < w) d = Math.min(d, bytes[o - dy + dx] + 23);
+          }
+          bytes[o] = d;
+        }
+      }
     }
     return bytes;
   }

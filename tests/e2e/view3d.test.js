@@ -1,6 +1,6 @@
 'use strict';
 /* 3B çizim tam oyunda (js/gl3d.js, models3d.js, scene3d.js, view3d.js): Ayarlar → Grafik → Çizim Yöntemi'nde Melez ve
-   Klasik'in yanında 3B seçeneği; seçilince dünya 3B çizilir (tuval yoğunluğu Çözünürlük ayarıyla: Tam 2, Yarım 1; melez kapalı), Kontroller'deki 3B fare
+   Klasik'in yanında 3B seçeneği; seçilince dünya 3B çizilir (sahne yoğunluğu Tam 2, Yarım 1, Tam’da su yakında ise çıktı 4; melez kapalı), Kontroller'deki 3B fare
    hassasiyeti satırı etkinleşir, radar kamerayla döner. Ekran kartı yoksa (tarayıcı yazılımla çiziyor) 3B açılmaz:
    ayar geri döner ve bildirilir. Sahne akışlıdır: kameranın çevresindeki parçalar kurulur, uzaklaşanlar atılır; dünya
    değişince ilgili parça yeniden kurulur. Her dış nesne türünün, uçurumun, köprünün ve otomobilin 3B modeli var; toplanan
@@ -71,11 +71,14 @@ module.exports = {
       await frames(3);
       const r = await p.evaluate(() => ({
         f: D3.state.frames, ok: D3.state.ok, hy: G.hy, on: G.hybridOn(), ds: G.ds, cw: G.canvas.width, ch: G.canvas.height, vw: G.vw, vh: G.vh,
+        wet: D3.state.view.water, base: [D3.renderer.lowW, D3.renderer.lowH],
         parts: D3.state.scene.parts.length, bld: D3.state.scene.bparts.size, saved: JSON.parse(Platform.get(SET_KEY) || '{}').gfx,
       }));
       t.ok(r.f >= f0 + 2, '3B kareler çiziliyor', { f0, f: r.f });
       t.ok(r.ok && !r.hy && !r.on, 'melez kapalı, 3B açık', r);
-      t.eq([r.ds, r.cw, r.ch], [2, r.vw * 2, r.vh * 2], 'tuval yoğunluğu 2 (Çözünürlük: Tam)');
+      t.eq([r.ds, ...r.base], [2, r.vw * 2, r.vh * 2], 'sahne yoğunluğu 2 (Çözünürlük: Tam)');
+      const density = r.wet ? 4 : 2;
+      t.eq([r.cw, r.ch], [r.vw * density, r.vh * density], 'su yakındayken çıktı iki kat yoğun');
       t.ok(r.parts > 10 && r.bld > 3, 'kasabanın parçaları ve binaları kuruldu', r);
       t.eq(r.saved, 2, 'ayar kaydedildi');
       const l = await look();

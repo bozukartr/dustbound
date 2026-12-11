@@ -77,7 +77,7 @@
   /* önden bakış payı ve nişan: nişan ekranın tepesine yaklaşınca kamera öne kayar (oyuncu ekranın altına iner); oyuncu
      alt çizgiye inince nişan daha uzağa gidemez. İçeride (kamera binaya oturur) ve dürbünde kamera kaymaz. */
   function camFrame(g) {
-    const K = S.cam, vw = g.vw, vh = g.vh, ds = g.canvas.width / vw, P = g.player;
+    const K = S.cam, vw = g.vw, vh = g.vh, ds = g.ds, P = g.player;
     const now = performance.now(), dt = camT ? Math.min(0.1, (now - camT) / 1000) : 0;
     camT = now;
     const c = Math.cos(S.yaw), s = Math.sin(S.yaw), st = Math.sin(S.pitch), ct = Math.cos(S.pitch);
@@ -634,6 +634,8 @@
     return {
       sunDir: [S0.dir[0], S0.dir[2], S0.dir[1]],
       sunCol: day ? dd.sunCol : NIGHT.sunCol, sky: mix3(NIGHT.sky, dd.sky, n), ground: mix3(NIGHT.ground, dd.ground, n),
+      chop: clamp(FX.wind.s, 0, 1),
+      waterSun: day && g.settings.ambient ? fade * k * dl : 0,
       sunK: day ? 0.62 * fade * k * Math.max(0.3, dl) : 0.28 * (1 - dl),
       ambK: lerp(0.22, 0.33, dl) + S0.cloud * 0.05 * dl, nightMul: lerp(0.5, 1, n), night: S0.dark > 0.35, wind: 1,
       soft: SOFT[g.settings.smooth] !== undefined ? SOFT[g.settings.smooth] : SOFT[1],   // Ayarlar → Grafik → Yumuşatma
@@ -1163,12 +1165,28 @@
       return render.call(this, dt);
     }
   };
+  // Yalnız kameranın zeminde gördüğü dikdörtgendeki su için çıkışı büyüt.
+  // Bir karo payı kıyı ekrana girmeden, daha geniş dönüş payı da çıkarken tuvali sabit tutar.
+  function waterInView(W, K) {
+    const pad = S.view && S.view.water ? 48 : 16;
+    const u = K.vw / 2 + pad, v = K.vh / (2 * K.st) + pad;
+    const cx = K.c * K.u + K.s * K.w / K.st, cy = -K.s * K.u + K.c * K.w / K.st;
+    const rx = Math.abs(K.c) * u + Math.abs(K.s) * v, ry = Math.abs(K.s) * u + Math.abs(K.c) * v;
+    const x0 = Math.max(0, (cx - rx) >> 4), x1 = Math.min(WW - 1, (cx + rx) >> 4);
+    const y0 = Math.max(0, (cy - ry) >> 4), y1 = Math.min(WH - 1, (cy + ry) >> 4);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      if (!isWaterT(W.tile[y * WW + x])) continue;
+      const dx = x * 16 + 8 - cx, dy = y * 16 + 8 - cy;
+      if (Math.abs(K.c * dx - K.s * dy) <= u && Math.abs(K.s * dx + K.c * dy) <= v) return true;
+    }
+    return false;
+  }
   function draw(g, dt) {
     const t0 = performance.now();
     const ctx = g.ctx, P = g.player, Cm = g.cam, vw = g.vw, vh = g.vh;
     const x0 = Cm.ox, y0 = Cm.oy, x1 = x0 + vw, y1 = y0 + vh;
-    const lw = g.canvas.width, lh = g.canvas.height, ds = lw / vw;
-    S.x0 = x0; S.y0 = y0; S.D = ds;
+    const lw = vw * g.ds, lh = vh * g.ds;
+    S.x0 = x0; S.y0 = y0;
     // yeni dünya (yeni oyun, kayıt): sahne baştan kurulur; oyuna girişte fare kilidi bir kez kendiliğinden denenir
     if (S.world !== g.world) { S.world = g.world; S.autoTried = false; S.la = null; }
     camFrame(g);
@@ -1177,6 +1195,14 @@
     FX.beginFrame();
     // görünen alan: dönmüş ve derinliği uzamış zemin dikdörtgenini (ve kameraya yakın uzun canlıları) kapsayan çember
     const vis = [], mx = K.cx, my = K.cy, VR = Math.hypot(vw, vh / K.st) / 2 + 70;
+    // Kamera, ağlar ve G-tamponu eski yoğunlukta kalır. Su yakındayken yalnız çıktı tuvali büyür.
+    const water = waterInView(g.world, K);
+    const waterScale = water && g.ds === 2 ? 2 : 1, ds = g.ds * waterScale;
+    S.D = ds;
+    if (g.canvas.width !== vw * ds || g.canvas.height !== vh * ds) {
+      g.canvas.width = vw * ds; g.canvas.height = vh * ds;
+      ctx.imageSmoothingEnabled = false;
+    }
     const sc = stream(g, mx, my, VR);
     const near = (e) => Math.abs(e.x - mx) < VR && Math.abs(e.y - my) < VR && (e.x - mx) ** 2 + (e.y - my) ** 2 < VR * VR;
     for (const e of g.ents) if (near(e) && !(e.rider === P) && !g.floorHid(e) && !Juice.lowerHid(e)) vis.push(e);
@@ -1200,9 +1226,9 @@
     const cam = { c: K.c, s: K.s, st: K.st, ct: K.ct, u: K.u - (K.c * sc.OX - K.s * sc.OZ), w: K.w - (K.s * sc.OX + K.c * sc.OZ) * K.st, cx: K.cx - sc.OX, cz: K.cy - sc.OZ };
     cam.zc = K.s * cam.cx + K.c * cam.cz;
     // ton titreşiminin kayması: kamera bir piksel kayınca desen de kayar (gl_FragCoord y aşağıdan yukarı)
-    const m4 = (v) => ((Math.round(v * ds) % 4) + 4) % 4;
+    const m4 = (v) => ((Math.round(v * g.ds) % 4) + 4) % 4;
     cam.px = m4(K.u); cam.py = m4(-K.w);
-    const view = { lw, lh, ds, cam, indoor, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc) };
+    const view = { lw, lh, ds: g.ds, water, waterScale, cam, indoor, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc) };
     S.view = view;
     D3.renderer.render(sc, view, act, lights, env, g.t);
     ctx.save();
