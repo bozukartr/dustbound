@@ -573,10 +573,7 @@ const G = {
       // birkaç dakikada bir sessiz otomatik kayıt (kovalamaca ya da baskın sırasında değil)
       if ((this.autoT += dt) > 240 && this.law.level === 0) { this.autoT = 0; this.saveGame(true); }
     }
-    if (this.state === 'play' && !this.binoc) {
-      P.update(sdt);
-      if (!P.passenger) Swimming.wake(P.riding || P, sdt);
-    }
+    if (this.state === 'play' && !this.binoc) P.update(sdt);
     for (const e of this.ents) {
       if (e === P) continue;
       if ((e.kind === 'npc' && !e.dead && !e.bound && !e.hide) || (e.kind === 'horse' && !e.rider && !e.dead) || (e.kind === 'wagon' && e !== P.riding)) {
@@ -590,7 +587,6 @@ const G = {
         continue;
       }
       e.update(sdt);
-      if (e !== P.riding && Math.abs(e.x - P.x) + Math.abs(e.y - P.y) < 900) Swimming.wake(e, sdt);
     }
     this.bodyTick(sdt);   // gövde çarpışmaları: canlılar birbirinin içinden geçmez (js/bodies.js)
     this.updateProjectiles(sdt);

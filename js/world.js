@@ -1024,8 +1024,7 @@ class World {
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
       if (!this.inb(x, y)) continue;
       const i = y * WW + x;
-      this.solid[i] = SOLID_O[this.obj[i]] || (this.flags[i] & 8) ? 1 : this.tile[i] === T.DEEP ? 2 : TINFO[this.tile[i]].solid || 0;
-      if (this.solid[i] && TRUNK_O[this.obj[i]] && !TINFO[this.tile[i]].solid && !(this.flags[i] & 8)) this.solid[i] = 5;
+      this.solid[i] = this.baseSolid(i);
     }
     if (lot.built && lot.built.enter) this.buildingSolid(lot.built);
     const t = this.towns.find(tw => tw.id === lot.town);
@@ -1040,8 +1039,7 @@ class World {
     tx0 = Math.max(0, tx0); ty0 = Math.max(0, ty0); tx1 = Math.min(WW - 1, tx1); ty1 = Math.min(WH - 1, ty1);
     for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
       const i = y * WW + x;
-      this.solid[i] = SOLID_O[this.obj[i]] || (this.flags[i] & 8) ? 1 : this.tile[i] === T.DEEP ? 2 : TINFO[this.tile[i]].solid || 0;
-      if (this.solid[i] && TRUNK_O[this.obj[i]] && !TINFO[this.tile[i]].solid && !(this.flags[i] & 8)) this.solid[i] = 5;
+      this.solid[i] = this.baseSolid(i);
     }
     // büyük nesneler (computeSolid'deki gibi; çevredekiler de bölgeye taşabilir)
     for (let y = Math.max(1, ty0 - 3); y <= Math.min(WH - 2, ty1 + 3); y++) for (let x = Math.max(4, tx0 - 3); x <= Math.min(WW - 5, tx1 + 3); x++) {
@@ -2258,12 +2256,20 @@ class World {
       }
     }
   }
+  // Yalnız çıplak derin su (2) yüzücülere açıktır. Gemi, bina ve
+  // diğer engeller suda da katıdır. Bölgesel yenilemede aynı kuralı kullan.
+  baseSolid(i) {
+    const tile = this.tile[i], obj = this.obj[i];
+    if (this.flags[i] & 8) return 1;
+    if (tile === T.DEEP) return SOLID_O[obj] ? 1 : 2;
+    if (TINFO[tile].solid) return 1;
+    return SOLID_O[obj] ? (TRUNK_O[obj] ? 5 : 1) : 0;
+  }
   computeSolid() {
     this.pathVer++;
     const N = WW * WH;
     for (let i = 0; i < N; i++) {
-      this.solid[i] = SOLID_O[this.obj[i]] || (this.flags[i] & 8) ? 1 : this.tile[i] === T.DEEP ? 2 : TINFO[this.tile[i]].solid || 0;
-      if (this.solid[i] && TRUNK_O[this.obj[i]] && !TINFO[this.tile[i]].solid && !(this.flags[i] & 8)) this.solid[i] = 5;
+      this.solid[i] = this.baseSolid(i);
     }
     // sekoya ve kemer daha büyük
     for (let i = 0; i < N; i++) {

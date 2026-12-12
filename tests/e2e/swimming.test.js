@@ -8,9 +8,11 @@ module.exports = {
         const W = G.world, P = G.player, [px, py] = TH.openSpot();
         const x = Math.floor(px / TS) * TS, y = Math.floor(py / TS) * TS + 8;
         TH.goto(x - 12, y);
+        TH.swimOrigin = { x, y };
         const tx = x >> 4, ty = y >> 4;
         for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++)
           W.tile[(ty+j)*WW+tx+i] = i === -3 || i === 0 ? T.WATER : i > 0 ? T.DEEP : T.GRASS;
+        W.flags[ty*WW+tx+1] = 0;
         W.tile[(ty+3)*WW+tx+2] = T.BRIDGE;
         W.refreshArea(tx-4, ty-4, tx+4, ty+4);
         const depth = [-40,-1,2,9,16,21,30].map(dx => W.waterDepth(x+dx,y));
@@ -28,6 +30,42 @@ module.exports = {
       });
       t.eq(result.depth, [8,0,2,9,16,21,26], 'Su seviyesi');
       t.ok(!result.bridge && result.landOnly && result.free && result.obstacle && result.ford && result.crossed.every(Boolean), 'Geçiş', result);
+    });
+    await t.step('Derin suda attan inme, kıyıya dönüş, dört ayrı tekerlek', async () => {
+      const result = await p.evaluate(() => {
+        const { x, y } = TH.swimOrigin, P = G.player;
+        const h = new Horse(x + 36, y, 'morgan');
+        h.ang = 0;
+        P.mount(h, true);
+        P.dismount(false, true);
+        const apart = !P.riding && !h.rider && !P.mountAnim && Math.abs(P.y - h.y) > 9;
+        for (let i = 0; i < 12; i++) P.move(-4, 0);
+        const dry = P.x < x && P.slow() === 1;
+        const w = new Wagon(null, 0, 1, false, { x, y });
+        w.bx = x - 8; w.by = y; w.bang = 0;
+        const wheels = Swimming.wheels(w).map(q => q.depth > 0);
+        w.bang = Math.PI / 2;
+        const across = Swimming.wheels(w).map(q => q.depth > 0);
+        return { apart, dry, wheels, across };
+      });
+      t.ok(result.apart && result.dry, 'Atla çakışmadan karaya çıkış', result);
+      t.eq(result.wheels, [false, false, true, true], 'Ön aks suda');
+      t.eq(result.across, [true, false, true, false], 'Sol taraf suda');
+    });
+    await t.step('İzler bakışa değil harekete uyar ve durunca söner', async () => {
+      const result = await p.evaluate(() => {
+        const { x, y } = TH.swimOrigin;
+        const e = new NPC(x + 24, y, 'civilian');
+        e.ang = Math.PI;
+        FX.mover(e, 'foot', 0.05, 0);
+        e.x += 1;
+        FX.mover(e, 'foot', 0.05, 0);
+        const forward = FX.ripples.at(-1).angle === 0;
+        FX.mover(e, 'foot', 0.05, 0);
+        const resting = FX.ripples.at(-1).angle === undefined;
+        return { forward, resting };
+      });
+      t.ok(result.forward && result.resting, 'İz ve bekleme halkası', result);
     });
     await t.step('Kulaç, su üstünde bekleme ve hayvan hareketi', async () => {
       const ok = await p.evaluate(() => {

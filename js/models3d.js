@@ -790,7 +790,7 @@
     m.set({ wind: 0, flags: 0 });
   };
   // araba gövdesi: yük arabası açık kasa; posta arabası kapalı kabin (col: gövde rengi)
-  P3.wagon = (m, x, y, z, ang, col, stage, noPole) => {
+  P3.wagon = (m, x, y, z, ang, col, stage, noPole, rolling = false) => {
     m.set({ mat: MAT.PLANKH, wind: 0, flags: 0, bone: 0 });
     m.push(M4.mul(M4.translate(x, y, z), M4.rotY(-ang)));
     const w = C(col || '#7a5836'), d = shade(w, -0.28);
@@ -805,10 +805,19 @@
     }
     m.set({ mat: MAT.SOLID });
     for (const [wx, r] of [[-8, 5], [8, 4]]) for (const sd of [-1, 1]) {
+      if (rolling) m.set({ bone: wx < 0 ? 1 : 2 });
       m.push(M4.mul(M4.translate(wx, r, sd * 6.2), M4.rotX(Math.PI / 2)));
       m.cyl(0, -0.5, 0, r, 1, C('#3a2a1a'), { seg: 12, bottom: true, topCol: C('#5a4028') });
+      if (rolling) {
+        for (let k = 0; k < 4; k++) {
+          m.push(M4.rotY(k * Math.PI / 4));
+          m.box(0, sd * 0.53, 0, r * 0.91, 0.08, 0.18, C('#8d6941'));
+          m.pop();
+        }
+      }
       m.pop();
     }
+    m.set({ bone: 0 });
     if (!noPole) m.tube([12, 6, 0], [24, 5, 0], 0.5, 0.5, d, { seg: 4 });
     m.pop();
   };

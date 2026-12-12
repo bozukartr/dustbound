@@ -373,10 +373,15 @@ class Wagon extends Ent {
       this.bx = this.x - Math.cos(this.bang) * l; this.by = this.y - Math.sin(this.bang) * l;
       return;
     }
+    const oldX = this.bx, oldY = this.by;
     const hx = this.x - Math.cos(this.ang) * WAGON_HITCH, hy = this.y - Math.sin(this.ang) * WAGON_HITCH;
     if (init || this.bx === undefined) this.bang = this.ang;
     else this.bang = Math.atan2(hy - this.by, hx - this.bx);
     this.bx = hx - Math.cos(this.bang) * WAGON_OFF; this.by = hy - Math.sin(this.bang) * WAGON_OFF;
+    if (!init && oldX !== undefined) {
+      const travel = (this.bx - oldX) * Math.cos(this.bang) + (this.by - oldY) * Math.sin(this.bang);
+      this.wheelTravel = (this.wheelTravel || 0) + travel;
+    }
   }
   get seat() {
     // otomobilde sürücü solda, ön koltukta
@@ -626,7 +631,7 @@ class Wagon extends Ent {
     this.ang = turnTo(this.ang, a, dt * 2.6);
     this.spd += clamp(target - this.spd, -90 * dt, (this.motor ? 48 : 30) * dt);
     // son güvence: bu adım başka bir arabayla üst üste binmeyi artırıyorsa atma
-    const ox = this.x, oy = this.y, obx = this.bx, oby = this.by, obang = this.bang, ov0 = this.maxOverlap();
+    const ox = this.x, oy = this.y, obx = this.bx, oby = this.by, obang = this.bang, travel = this.wheelTravel, ov0 = this.maxOverlap();
     const step = this.spd * dt * (G.world.isWaterPx(ox, oy) ? this.slow() : 1);
     const nx = ox + Math.cos(this.ang) * step, ny = oy + Math.sin(this.ang) * step;
     const deep = Swimming.tooDeep(this, nx, ny);
@@ -634,7 +639,7 @@ class Wagon extends Ent {
     this.trail();
     const ov1 = this.maxOverlap();
     if (deep || (ov1 > 0.5 && ov1 > ov0 + 0.02 && !(this.ghostT > 0))) {
-      this.x = ox; this.y = oy; this.bx = obx; this.by = oby; this.bang = obang; this.spd = 0;
+      this.x = ox; this.y = oy; this.bx = obx; this.by = oby; this.bang = obang; this.wheelTravel = travel; this.spd = 0;
       this.jamT = (this.jamT || 0) + dt;
       // kilitlenme: görünmüyorsa yoluna gitmiş say, görünüyorsa geri dön ya da kısa süre sıkışarak geç
       if (this.jamT > 8 && !G.onScreen(this.x, this.y, 60)) { this.remove = true; return; }
@@ -673,15 +678,16 @@ class Wagon extends Ent {
     ctx.strokeStyle = '#3a2616'; ctx.lineWidth = 1.2 * WAGON_K; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(this.x + c * 4, this.y + s * 4); ctx.stroke();
     // gövde çizimi 19×11 px ölçüsünde: WAGON_K katına büyütülür
     ctx.save(); ctx.translate(this.bx, this.by); ctx.rotate(this.bang); ctx.scale(WAGON_K, WAGON_K);
-    const immersion = Swimming.wagonDepth(this) / 9;
-    if (!immersion) Spr.shadow(ctx, 1, 2, 14, 7, 0.28);
-    // ön tekerlekler oka bağlı döner
+    const wheels = Swimming.wheels(this);
+    if (!wheels.some(q => q.depth)) Spr.shadow(ctx, 1, 2, 14, 7, 0.28);
     const steer = clamp(angDiff(this.bang, this.ang), -0.6, 0.6);
-    ctx.save();
-    ctx.globalAlpha *= 1 - immersion * 0.9;
     ctx.fillStyle = '#1e140c';
-    for (const wy of [-6, 6]) { ctx.fillRect(-7 - 2.5, wy - 1, 5, 2); ctx.save(); ctx.translate(6, wy); ctx.rotate(steer); ctx.fillRect(-2.5, -1, 5, 2); ctx.restore(); }
-    ctx.restore();
+    for (let i = 0; i < 4; i++) {
+      ctx.save(); ctx.translate(i < 2 ? -7 : 6, i % 2 ? 6 : -6);
+      if (i >= 2) ctx.rotate(steer);
+      ctx.globalAlpha *= 1 - wheels[i].depth / 10;
+      ctx.fillRect(-2.5, -1, 5, 2); ctx.restore();
+    }
     if (this.cab) {
       // fayton: koyu gövde, arkada katlanır körük, önde sürücü yeri ve fenerler; yolcu taşırken körük arkaya katlıdır
       ctx.fillStyle = this.body; ctx.fillRect(-9, -5, 16, 10);

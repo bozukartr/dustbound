@@ -106,33 +106,20 @@ const Swimming = {
     if (d.shape === 'bird') return d.len * 0.62;
     return Math.max(2.4, d.len * (d.shape === 'small' ? 0.225 : 0.525)) + Math.max(1.6, d.wid * 0.47) * 0.8;
   },
-  wagonDepth(w) {
-    const dx = Math.cos(w.bang) * 11, dy = Math.sin(w.bang) * 11, W = G.world;
-    return (Math.min(9, W.waterDepth(w.bx + dx, w.by + dy)) +
-            Math.min(9, W.waterDepth(w.bx - dx, w.by - dy))) / 2;
+  // Gerçek aks aralığı ve iz genişliği. Sıra: arka sol/sağ, ön sol/sağ.
+  wheels(w) {
+    const W = G.world, c = Math.cos(w.bang), s = Math.sin(w.bang);
+    const dx = c * 8 * WAGON_K, dy = s * 8 * WAGON_K, rx = -s * 6.2 * WAGON_K, ry = c * 6.2 * WAGON_K;
+    const d = [];
+    for (const axle of [-1, 1]) for (const side of [-1, 1]) {
+      const x = w.bx + axle * dx + side * rx, y = w.by + axle * dy + side * ry;
+      d.push({ x, y, depth: Math.min(9, W.waterDepth(x, y)) });
+    }
+    return d;
   },
   tooDeep(w, x, y) {
     const W = G.world, depth = W.waterDepth(x, y);
     return depth > 10 && depth > W.waterDepth(w.x, w.y);
-  },
-  wake(e, dt) {
-    if (e.dead || e.bound || e.riding || e.passenger || e.hide || e.remove) return;
-    if (e.kind !== 'player' && e.kind !== 'horse' && e.kind !== 'npc' && e.kind !== 'animal' && e.kind !== 'wagon') return;
-    const W = G.world, wagon = e.kind === 'wagon';
-    if (!W.isWaterPx(e.x, e.y) && !(wagon && W.isWaterPx(e.bx, e.by))) return;
-    const moving = e.mv > 0.05;
-    if ((e._wakeT = (e._wakeT || 0) - dt) > 0) return;
-    e._wakeT = moving ? 0.19 : 1.1;
-    const a = e.hAng ?? e.ang, c = Math.cos(a), s = Math.sin(a);
-    const r = wagon ? 7 : e.kind === 'horse' || e.mounted ? 5 : e.kind === 'animal' ? e.def.wid * 0.46 : 4;
-    for (const side of [-1, 1]) {
-      const x = e.x - s * side * r, y = e.y + c * side * r;
-      if (W.isWaterPx(x, y)) G.parts.add('splash', x, y, moving ? -c * 7 : 0, moving ? -s * 7 : 0, moving ? 0.72 : 1, moving ? r + 1 : r * 0.65);
-      if (wagon && moving) {
-        const wx = e.bx - Math.sin(e.bang) * side * 10, wy = e.by + Math.cos(e.bang) * side * 10;
-        if (W.isWaterPx(wx, wy)) G.parts.add('splash', wx, wy, 0, 0, 0.65, 5);
-      }
-    }
   },
 };
 
@@ -474,9 +461,9 @@ class Player extends Ent {
     // otomobilde yön gövdeye oturur (yolda sürüklenen gövdenin açısı ön noktanınkinden biraz farklı olabilir)
     if (h.motor && h.bx !== undefined) { h.ang = h.bang; h.x = h.bx + Math.cos(h.bang) * CAR_DIM.l; h.y = h.by + Math.sin(h.bang) * CAR_DIM.l; }
     const d = dist(this.x, this.y, h.x, h.y);
-    if (instant || d < 2) { this.x = h.x; this.y = h.y; this.ang = h.ang; }
+    if (instant || d < 2 || G.world.waterDepth(h.x, h.y) > 10) { this.x = h.x; this.y = h.y; this.ang = h.ang; }
     else this.mountAnim = { on: true, h, t: 0, dur: 0.34 + Math.min(0.3, d / 140), fx: this.x, fy: this.y, fa: this.ang };
-    Audio_.step(0.2, true);
+    if (!G.world.isWaterPx(this.x, this.y)) Audio_.step(0.2, true);
   }
   /* İn: eyerden yana atlar. fall: düşerek (anında, hasarlı); anim: etkileşimle inerken sıçrama */
   dismount(fall, anim) {
@@ -487,8 +474,12 @@ class Player extends Ent {
     const cx = h.kind === 'wagon' ? h.seat.x : h.x, cy = h.kind === 'wagon' ? h.seat.y : h.y;
     const off = h.kind === 'wagon' ? (h.motor ? CAR_DIM.w * 0.5 + 9 : WAGON_HW + 6) : 10, ox = Math.cos(side) * off, oy = Math.sin(side) * off;
     const fx = this.x, fy = this.y;
-    if (!G.world.blocked(cx + ox, cy + oy, this.r)) { this.x = cx + ox; this.y = cy + oy; }
-    else if (!G.world.blocked(cx - ox, cy - oy, this.r)) { this.x = cx - ox; this.y = cy - oy; }
+    if (!G.world.blocked(cx + ox, cy + oy, this.r, true)) { this.x = cx + ox; this.y = cy + oy; }
+    else if (!G.world.blocked(cx - ox, cy - oy, this.r, true)) { this.x = cx - ox; this.y = cy - oy; }
+    if (G.world.waterDepth(this.x, this.y) > 10) {
+      FX.ripple(this.x, this.y, 3, 12, 0.8);
+      anim = false;
+    }
     if (fall) { this.hurt(12, 'fall', true, h); UI.feed(Tr('Attan düştün!')); }
     else if (anim) { this.mountAnim = { on: false, h, t: 0, dur: 0.36, fx, fy, tx: this.x, ty: this.y, fa: this.ang }; this.x = fx; this.y = fy; Audio_.step(0.2, true); }
     h.spd *= h.back ? 0 : 0.3; h.back = false;

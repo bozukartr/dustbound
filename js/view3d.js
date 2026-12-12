@@ -395,7 +395,7 @@
         else if (it.kind === 'pelt') { const s = 0.75; A = M4.mul(M4.translate(X, bed + P3.peltR(it.big) * s, Z), M4.mul(M4.rotY(Math.PI / 2), M4.scale(s, s, s))); }
         else if (it.kind === 'npc') { const s = 0.55; A = M4.mul(M4.translate(X + 12 * s, bed + 2.65 * s, Z), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(s, s, s))); style = 'lie'; }
         else { const s = 0.55, D = animalDims(it.def || {}); A = M4.mul(M4.translate(X, bed + D.W * 0.5 * s, Z), M4.mul(M4.scale(s, s, s), M4.mul(M4.rotX(Math.PI / 2), M4.translate(0, -D.yb, 0)))); style = 'yoke'; }
-        M = M4.mul(M4.translate(by.bx - sc.OX, -Swimming.wagonDepth(by), by.by - sc.OZ), M4.mul(M4.rotY(-by.bang), M4.mul(M4.scale(WAGON_K, WAGON_K, WAGON_K), A)));
+        M = M4.mul(wagonFrame(K, by), M4.mul(M4.scale(WAGON_K, WAGON_K, WAGON_K), A));
       } else {
         const HB = K.hb.get(by);
         if (!HB) continue;
@@ -426,6 +426,18 @@
     const key = 'ropeB|' + kind + (tied ? 't' : '') + (d ? '|' + d.len + ',' + d.wid + ',' + (d.shape || '') : '');
     K.out.push({ mesh: meshFor(key, () => buildRopeBind(kind, d, tied)), bones: B });
   }
+  // Bir karede kasa, biniciler ve yükler aynı eğik düzlemi paylaşır.
+  function wagonFrame(K, w) {
+    if (K.wagons.has(w)) return K.wagons.get(w);
+    const [a, b, c, d] = Swimming.wheels(w).map(q => q.depth);
+    const pitch = Math.atan((a + b - c - d) / (32 * WAGON_K));
+    const roll = Math.atan((b + d - a - c) / (24.8 * WAGON_K));
+    const tilt = M4.mul(M4.rotZ(pitch), M4.rotX(roll));
+    const base = M4.mul(M4.translate(w.bx - K.sc.OX, -(a+b+c+d) / 4, w.by - K.sc.OZ), M4.rotY(-w.bang));
+    const frame = M4.mul(base, tilt);
+    K.wagons.set(w, frame);
+    return frame;
+  }
   function horseSink(depth, t) {
     return Math.min(depth, 22) - Swimming.blend(depth, 22) * 0.45 * Math.sin(t * 3);
   }
@@ -435,7 +447,7 @@
     S.actT = nowA;
     let pi = 0;
     const bones = () => S.pool[pi] || (S.pool[pi] = new Float32Array(24 * 16)), next = () => pi++;
-    const K = { out, bones, next, sc, hb: new Map() };
+    const K = { out, bones, next, sc, hb: new Map(), wagons: new Map() };
     S.loads.length = 0;
     for (const c of S.cap) {
       let wx = c.x, wy = c.y, scl = 1, rot = 0;
@@ -480,10 +492,15 @@
         // nişan alırken kollar ve baş gövdenin öne eğimini telafi eder (namlu düz kalır)
         if (ck > 0 && st.aim) { const L = CROUCH.lean * ck; for (const i of [4, 6]) if (pose[i]) pose[i] = [pose[i][0], pose[i][1], pose[i][2] + L]; const h = pose[3] || [0, 0, 0]; pose[3] = [h[0], h[1], L * 0.8]; }
         if (st.head && !lie) pose[3] = [0, -st.head, (pose[3] && pose[3][2]) || 0];
+        let seatRoot;
         if (st.riding) {
           const mount = c.e === P ? P.riding : c.e;
           if (mount && mount.kind === 'wagon') {
-            if (!mount.motor) y -= Swimming.wagonDepth(mount);
+            if (!mount.motor) {
+              const dx = wx - mount.bx, dz = wy - mount.by, ca = Math.cos(mount.bang), sa = Math.sin(mount.bang);
+              const seat = M4.translate(dx * ca + dz * sa, y, dz * ca - dx * sa);
+              seatRoot = M4.mul(wagonFrame(K, mount), M4.mul(seat, M4.rotY(mount.bang - ang)));
+            }
           } else if (mount) y -= horseSink(W.waterDepth(mount.x, mount.y), t);
         } else if (!lie && !fh && st.sit === undefined && !st.kneel) {
           const depth = W.waterDepth(wx, wy) / scl, swim = Swimming.blend(depth, 17);
@@ -496,6 +513,7 @@
         }
         let root;
         if (lie) root = M4.mul(M4.translate(X + Math.cos(ang) * 13 * scl, 2.6 * scl + fh, Z + Math.sin(ang) * 13 * scl), M4.mul(M4.rotY(-ang), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(scl, scl, scl))));
+        else if (seatRoot) root = seatRoot;
         else root = M4.mul(M4.translate(X, y * scl + fh, Z), M4.mul(M4.rotY(-ang), M4.scale(scl, scl, scl)));
         const B = bones(); skelPose(HUMAN_SK, pose, root, B); next();
         if (c.e === P && !lie) handOf(P, B, sc, g);
@@ -566,8 +584,15 @@
         out.push({ mesh, bones: B });
       } else if (c.k === 'wagon') {
         const key = 'wagon|' + c.col + '|' + (c.stage ? 1 : 0) + (c.cab ? 1 : 0);
-        const mesh = meshFor(key, () => { const m = new Mesh(4000); P3.wagon(m, 0, 0, 0, 0, c.col, c.stage); return m; });
-        const B = bones(); B.set(M4.mul(M4.translate(X, -Swimming.wagonDepth(c.e), Z), M4.mul(M4.rotY(-ang), M4.scale(WAGON_K, WAGON_K, WAGON_K))), 0); next();
+        const mesh = meshFor(key, () => { const m = new Mesh(4000); P3.wagon(m, 0, 0, 0, 0, c.col, c.stage, false, true); return m; });
+        const B = bones(), base = M4.mul(wagonFrame(K, c.e), M4.scale(WAGON_K, WAGON_K, WAGON_K));
+        B.set(base, 0);
+        for (const [i, ax, r] of [[1, -8, 5], [2, 8, 4]]) {
+          const spin = M4.rotZ(-(c.e.wheelTravel || 0) / (r * WAGON_K));
+          const pivot = M4.mul(M4.translate(ax, r, 0), M4.mul(spin, M4.translate(-ax, -r, 0)));
+          B.set(M4.mul(base, pivot), i * 16);
+        }
+        next();
         out.push({ mesh, bones: B });
       }
     }
