@@ -1412,9 +1412,15 @@ const HY = (() => {
   function lowParts(L, st) {
     const coat = rgb(L.coat), pants = rgb(L.pants), skin = rgb(L.skin), shirt = rgb(L.shirt), hair = rgb(L.hairNow || L.hair), boot = BOOT, P = [];
     if (st.sit !== undefined) {
+      const lower = st.lower === undefined ? 1 : st.lower;
       const q = clamp01(st.sit), lr = (a, b) => a + (b - a) * q, ch = st.chair && q > 0.8, gs = q > 0.8 && !!st.anim;
       // bankta ya da sandalyede dizler kırık (uyluklar öne, baldırlar aşağıda): oturak yüksekliğinde
-      if (ch) for (const sd of [-1, 1]) { P.push({ c: [2.6, sd * 1.55, 6.4, sd * 1.55, 0.95], col: pants, h: 9, dome: 1 }); P.push({ e: [6.9, sd * 1.55, 0.8, 0.95], col: boot, h: 8, dome: 1 }); }
+      if (ch && lower === 1) for (const sd of [-1, 1]) { P.push({ c: [2.6, sd * 1.55, 6.4, sd * 1.55, 0.95], col: pants, h: 9, dome: 1 }); P.push({ e: [6.9, sd * 1.55, 0.8, 0.95], col: boot, h: 8, dome: 1 }); }
+      else if (lower < 1) for (const sd of [-1, 1]) {
+        const x = 1.3 + (ch ? 5.6 : 7.8) * lower;
+        P.push({ c: [2.6 * lower, sd * 1.55, x - 0.5, sd * 1.65, 1], col: pants, h: 7, dome: 1 });
+        P.push({ e: [x, sd * 1.65, 1.1, 0.95], col: boot, h: 8, dome: 1 });
+      }
       else for (const sd of [-1, 1]) { P.push({ c: [3.4, sd * 1.5, 8.6, sd * 1.5, 0.95], col: pants, h: 3, dome: 1 }); P.push({ e: [9.1, sd * 1.5, 0.95, 1], col: boot, h: 3.5, dome: 1 }); }
       if (L.coatLen) P.push({ e: [lr(-1, -0.6), 0, lr(5.4, 3.6) + L.coatLen, lr(3.3, 4.6)], col: sh(coat, -0.15), h: lr(3.5, 9), dome: 2 });
       // eller geride yere dayalı (kollar omuzdan iner)
@@ -1425,7 +1431,7 @@ const HY = (() => {
       if (gs) { const n0 = P.length; gd = gestureParts(P, st, coat, skin, 0); if (gd) shiftParts(P, n0, 0.9); }
       if (!gd && ch) { armPart(P, coat, skin, -1, 4.6, -2.3, 14); armPart(P, coat, skin, 1, 4.6, 2.3, 14); }   // eller dizlerde
       else if (!gd && gs) backArms();
-      const hx = lr(-5.5, 0.9);
+      const hx = lr(-5.5, 0.9) + Math.sin(Math.PI * lower) * 1.55;
       if (q < 0.45) P.push({ e: [hx, 0, 2.3, 2.25], col: (x, y) => x < hx - 0.7 + Math.abs(y) * 0.3 ? hair : skin, h: 5, dome: 1.6 });   // sırtüstü: yüz yukarı
       else headParts(P, L, hx, { head: st.head });
       return P;
@@ -1513,8 +1519,9 @@ const HY = (() => {
     // bacaklar: yürürken öne arkaya; alt bacaklar koyu, toynaklar (fl: şahlanınca havaya kalkan ön bacak)
     for (const [x, y, ph] of [[6.1, -3.0, 0], [6.1, 3.0, Math.PI], [-6.4, -3.1, Math.PI * 0.6], [-6.4, 3.1, Math.PI * 1.6]]) {
       const f = x > 0 ? 1 : -1, o = Math.sin(p + ph) * 3.2 * m, fl = x > 0 ? 1 : 0;
-      P.push({ c: [x, y, x + f * 0.9 + o, y * 1.1, 1.05], col: pts, h: 4, dome: 1, fl });
-      P.push({ e: [x + f * 1.3 + o, y * 1.12, 0.85, 0.8], col: hoof, h: 2.5, dome: 0.5, fl });
+      const sideStep = f * (st.pivot || 0) * Math.sin(p + ph) * 2;
+      P.push({ c: [x, y, x + f * 0.9 + o, y * 1.1 + sideStep, 1.05], col: pts, h: 4, dome: 1, fl });
+      P.push({ e: [x + f * 1.3 + o, y * 1.12 + sideStep, 0.85, 0.8], col: hoof, h: 2.5, dome: 0.5, fl });
     }
     // kuyruk: yürürken adımla, dururken ara ara savrulur
     const ty = Math.sin(p) * 1.5 * m + (st.tail || 0) * 1.4;
@@ -1586,19 +1593,30 @@ const HY = (() => {
   function cached(owner, kind, ang, key, mk, dens = S, water = 0) {
     let m = SPR.get(owner); if (!m) { m = new Map(); SPR.set(owner, m); }
     m.t = sprTick;
-    const ab = Math.round(((ang % TAU) + TAU) % TAU / TAU * 32) % 32, k = kind + dens + ':' + ab + key + (water ? '~' + water : '');
+    const dirs = kind === 'H' ? 64 : 32;
+    const ab = Math.round(((ang % TAU) + TAU) % TAU / TAU * dirs) % dirs, k = kind + dens + ':' + ab + key + (water ? '~' + water : '');
     let s = m.get(k);
-    if (!s) { if (sprCount > 6000) sprTrim(); LO = dens < 2; s = sprite(mk(), ab / 32 * TAU, dens, kind === 'h' ? 2.2 : 1.4, water); LO = false; m.set(k, s); sprCount++; }
+    if (!s) { if (sprCount > 6000) sprTrim(); LO = dens < 2; s = sprite(mk(), ab / dirs * TAU, dens, kind === 'h' ? 2.2 : 1.4, water); LO = false; m.set(k, s); sprCount++; }
     return s;
   }
   /* Sınır aşılınca en uzun süredir çizilmeyen görünümlerin sprite'ları atılır. Eskiden hepsi birden atılıyordu: ekrandaki
      herkesin sprite'ı aynı karede yeniden üretilir, kalabalık kasabada kare donardı. */
   function sprTrim() {
     const owners = [...SPR.entries()].sort((a, b) => a[1].t - b[1].t);
-    for (const [o, m] of owners) { if (sprCount <= 4500) break; if (m.t === sprTick) continue; sprCount -= m.size; SPR.delete(o); }
+    for (const [o, m] of owners) {
+      if (sprCount <= 4500) break;
+      if (m.t !== sprTick) { sprCount -= m.size; SPR.delete(o); }
+      else {
+        // Tek bir sahnede çok sayıda açı ve adım birikirse sınırı yine koru.
+        for (const key of m.keys()) {
+          if (sprCount <= 4500 || m.size <= 32) break;
+          m.delete(key); sprCount--;
+        }
+      }
+    }
   }
-  const walkKey = (phase, mv) => mv < 0.08 ? 'i' : 'w' + (Math.round(((phase % TAU) + TAU) % TAU / TAU * 8) % 8) + (mv > 0.6 ? 'f' : 's');
-  const phaseOf = (key) => key[0] === 'i' ? 0 : (+key[1]) / 8 * TAU;
+  const walkKey = (phase, mv) => mv < 0.08 ? 'i' : 'w' + (Math.round(((phase % TAU) + TAU) % TAU / TAU * 16) % 16).toString(16) + (mv > 0.6 ? 'f' : 's');
+  const phaseOf = (key) => key[0] === 'i' ? 0 : parseInt(key[1], 16) / 16 * TAU;
 
   /* ---------------- canlı çizimi (Melez ve Klasik ortak) ----------------
      Melez kendi tuvaline dünya pikseli başına 2 pikselle (S), Klasik 1 pikselle çizer: aynı parçalar, aynı gölgelendirme.
@@ -1630,12 +1648,38 @@ const HY = (() => {
       blitS(ctx, frame, x, y - z + Math.sin(G.t * 5) * 0.45, sc);
       return;
     }
+    if (!st.lying && !st.dead && typeof G !== 'undefined') {
+      const m = ActorMotion.sample(L, 'human2', G.t, x, y, ang, st, G.timeScale || 1);
+      const ph = ((String(L.skin).charCodeAt(2) || 0) + (String(L.coat).charCodeAt(3) || 0)) * 1.37;
+      if (m.shiftX || m.shiftY) {
+        const shift = 1 - ActorMotion.ease(m.seat / 0.55);
+        x += m.shiftX * shift; y += m.shiftY * shift;
+      }
+      const idle = !st.aim && !st.kneel && !st.act && !st.anim && m.mv < 0.08;
+      ang = m.ang;
+      st = { ...st, walk: m.phase, mv: Math.max(m.mv, m.pivot * 0.46), head: m.head };
+      if (idle && Math.abs(st.head) < 0.001) st.head = 0.33 * Math.sin(G.t * 0.74 + ph);
+      if (idle) sc *= 1 + 0.012 * Math.sin(G.t * 1.63 + ph);
+      if (st.riding && st.mount) {
+        const h = st.mount;
+        const track = ActorMotion.tracks.get(h.mounted || h.look);
+        const gait = track && track.horse2 || h;
+        z += 0.46 * Math.sin((gait.phase || 0) * 2) * Math.min(1, gait.mv || 0);
+      }
+      if (st.seatK !== undefined || (m.seat > 0 && m.seat < 1 && !st.riding && !st.kneel)) {
+        if (st.sit === undefined) { st.sit = 1; st.chair = m.chair; }
+        const f = ActorMotion.ease(m.seat);
+        st.lower = Math.round(f * 8) / 8;
+        if (st.lower === 0) delete st.sit;
+      }
+    }
     const wk = st.walkKey || walkKey(st.walk || 0, Math.min(1, st.mv || 0));
     let key = wk + (st.aim && st.wk ? 'a' + st.wk : '') + (st.riding ? 'r' : '') + (st.lying ? 'l' + (st.tied ? 't' : '') + (st.lasso ? 'L' : '') : '') + (st.hasGun ? 'g' : '') + (st.backGun ? 'b' : '') + (st.hold || '') + (st.swing > 0.2 ? 's' : '');
     // yeni duruşlar birkaç kareye nicemlenir (her kare ayrı önbellek sprite'ı)
     const ex = {};
     // kement ipi elde: kolun yeri ipin yönüne göre (nicemli; ip aynı elden çıkar, Rope.holdLocal)
     if (st.rope !== undefined && st.rope !== null && typeof Rope !== 'undefined') { const h = Rope.holdLocal(st.rope, st.swing || 0); ex.ropeH = h; key += 'P' + h[0].toFixed(1) + ',' + h[1].toFixed(1) + ',' + h[3]; } else ex.ropeH = null;
+    if (st.lower) key += 'L' + st.lower;
     if (st.sit !== undefined) { const qs = st.sit < 0.3 ? 0.15 : st.sit < 0.65 ? 0.5 : 0.9; ex.sit = qs; key += 'S' + qs + (st.chair && qs > 0.8 ? 'h' : ''); }
     if (st.sleep !== undefined) { const b = st.sleep > 0 ? 1 : 0; ex.sleep = b; key += 'z' + b + (st.blanket || ''); }
     if (st.kneel) {
@@ -1695,12 +1739,17 @@ const HY = (() => {
       st = { ...st, graze: false, rear: 0, phase: G.t * 5, mv: 0.5, nod: Math.sin(G.t * 3) * 0.95 };
       y += 0.45 * Math.sin(G.t * 3);
     }
+    if (!st.dead && depth <= 13) {
+      const m = ActorMotion.sample(L, 'horse2', G.t, x, y, ang, st, G.timeScale || 1);
+      ang = m.ang;
+      st = { ...st, phase: m.phase, mv: m.mv, pivot: m.pivot > 0.16 ? Math.sign(m.turn) : 0 };
+    }
     const O = horseOwner(L), wk = walkKey(st.phase || 0, Math.min(1, st.mv || 0));
     const rq = !st.rear ? 0 : st.rear < 0.35 ? 0.3 : st.rear < 0.7 ? 0.65 : 1, nq = st.nod ? Math.round(clamp(st.nod, -1.6, 1.6) / 0.8) * 0.8 : 0;
     let tw = 0;
     if (wk === 'i' && !st.dead && !rq && typeof G !== 'undefined') { const q = Math.sin(G.t * 1.3 + O.tp * 7) * Math.sin(G.t * 0.37 + O.tp); tw = q > 0.45 ? 1 : q < -0.45 ? -1 : 0; }
-    const key = wk + (st.saddle ? 's' : '') + (st.bags ? 'b' : '') + (st.graze ? 'g' : '') + (st.dead ? 'd' : '') + (rq ? 'R' + rq : '') + (nq ? 'N' + nq.toFixed(1) : '') + (tw ? 'T' + tw : '');
-    blitS(ctx, cached(O, 'H', ang, key, () => horseParts(O, Object.assign({}, st, { phase: phaseOf(wk), mv: wk[0] === 'i' ? 0 : wk[2] === 'f' ? 1 : 0.5, rear: rq, nod: nq, tail: tw })), dens, water), x, y, 1);
+    const key = wk + (st.pivot ? 'P' + st.pivot + walkKey(st.phase, 1) : '') + (st.saddle ? 's' : '') + (st.bags ? 'b' : '') + (st.graze ? 'g' : '') + (st.dead ? 'd' : '') + (rq ? 'R' + rq : '') + (nq ? 'N' + nq.toFixed(1) : '') + (tw ? 'T' + tw : '');
+    blitS(ctx, cached(O, 'H', ang, key, () => horseParts(O, Object.assign({}, st, { phase: phaseOf(st.pivot ? walkKey(st.phase, 1) : wk), mv: wk[0] === 'i' ? 0 : wk[2] === 'f' ? 1 : 0.5, rear: rq, nod: nq, tail: tw })), dens, water), x, y, 1);
   }
 
   /* ---------------- WebGL ışık geçişi ---------------- */
@@ -2159,6 +2208,7 @@ const HY = (() => {
       fc.translate(nx - sdx, ny - sdy); sdx = nx; sdy = ny;
       if (e === P) {
         if (P.passenger) continue;   // fayton yolcuyu kendisi çizer
+        if (P.sitAt) { human(P.x, P.y, P.ang, P.lookNow(), { sit: 1, chair: false }, P); continue; }
         if (P.rise) { const p = Juice.risePose(P); if (p.stage !== 'lie') creatureShadow(fc, P.x, P.y, 2.8, 2.4, 14, sd, shk); human(P.x, P.y, p.ang, P.lookNow(), Juice.riseSt(p), P); continue; }
         if (P.mountAnim) { const A = P.mountAnim, k = Math.min(1, A.t / A.dur), hop = Math.sin(k * Math.PI) * (A.on ? 6 : 5), seated = A.on ? k > 0.7 : k < 0.3; human(P.x, P.y, P.ang, P.lookNow(), seated ? { riding: true } : { walk: P.phase, mv: 0.5 }, P, hop); continue; }
         if (P.lift || P.lower) {
@@ -2191,7 +2241,7 @@ const HY = (() => {
           const fo = Juice.flinchOff(P), rl = P.reloadPose(), rb = 1 + Juice.rearK(e) * 3, rc = P.rec, ak = P.aimKind(), thr = ak === 'throw' || ak === 'lasso';   // şahlanınca binici geriye yaslanır
           const rx = P.x - Math.cos(e.ang) * rb + (fo ? fo[0] : 0) + (rc ? rc.x : 0), ry = P.y - Math.sin(e.ang) * rb + (fo ? fo[1] : 0) + (rc ? rc.y : 0), ra = P.ang + (fo ? fo[2] : 0), ra2 = !rl && (P.aiming || (thr && P.swing > 0));
           const rh = P.weapon === 'lasso' ? P.ropeRel(ra) : null;
-          human(rx, ry, ra, P.lookNow(), { riding: true, aim: ra2, wk: ak, swing: thr ? P.swing : 0, draw: P.draw_, reload: rl, act: P.act, rope: rh }, P, 0);
+          human(rx, ry, ra, P.lookNow(), { riding: true, mount: e, aim: ra2, wk: ak, swing: thr ? P.swing : 0, draw: P.draw_, reload: rl, act: P.act, rope: rh }, P, 0);
           if (thr && ra2 && rh === null) Juice.throwOver(fc, rx, ry, ra, ak, P.swing);
         }
         else { const A = P.mountAnim, k = Math.min(1, A.t / A.dur), hop = Math.sin(k * Math.PI) * (A.on ? 6 : 5), seated = A.on ? k > 0.7 : k < 0.3; human(P.x, P.y, P.ang, P.lookNow(), seated ? { riding: true } : { walk: P.phase, mv: 0.5 }, P, hop); }
@@ -2213,7 +2263,7 @@ const HY = (() => {
         if (e.die && e.dead) { const p = Juice.diePose(e); if (p.stage !== 'lie') { creatureShadow(fc, e.x, e.y, 2.8, 2.4, p.stage === 'stagger' ? 22 : 14, sd, shk); human(e.x, e.y, p.ang, e.look, Juice.dieSt(p), e, 0, e.child ? 0.7 : 1); continue; } }
         const fo = Juice.flinchOff(e), fx = fo ? fo[0] : 0, fy = fo ? fo[1] : 0, fa = fo ? fo[2] : 0;
         const rl = e.weapon && e.reloadT > 0 && !e.dead ? Juice.reloadSt(e, e.weapon, e.reloadDur) : null;
-        if (e.mounted && !e.dead) { creatureShadow(fc, e.x, e.y, 6, 4, 26, sd, shk); horse(e.x, e.y, e.hAng === undefined ? e.ang : e.hAng, e.mounted, { phase: e.phase, mv: e.mv, saddle: true }); human(e.x + fx, e.y + fy, e.ang + fa, e.look, { riding: true, aim: !rl && e.hostile && e.aggro !== false, wk: e.weapon ? WEAPONS[e.weapon].kind : null, reload: rl }, e); continue; }
+        if (e.mounted && !e.dead) { creatureShadow(fc, e.x, e.y, 6, 4, 26, sd, shk); horse(e.x, e.y, e.hAng === undefined ? e.ang : e.hAng, e.mounted, { phase: e.phase, mv: e.mv, saddle: true }); human(e.x + fx, e.y + fy, e.ang + fa, e.look, { riding: true, mount: e, aim: !rl && e.hostile && e.aggro !== false, wk: e.weapon ? WEAPONS[e.weapon].kind : null, reload: rl }, e); continue; }
         const sc = e.child ? 0.7 : 1;
         if (e.dead || e.state === 'hurt' || e.bound) {
           if (e.dead && !e.inWater) { const pk = Math.min(1, (e.deadT || 0) / 6), r = 3 + 6 * pk; fc.fillStyle = `rgba(${130 - 62 * pk | 0},10,10,${(0.5 + 0.2 * pk) * (1 - 0.7 * Juice.soak(e))})`; fc.beginPath(); fc.ellipse(e.x + 2, e.y + 2, r * 1.1, r * 0.66, 0, 0, TAU); fc.fill(); }

@@ -484,6 +484,16 @@ const G = {
   },
 
   /* ---------------- Döngü ---------------- */
+  onScreenResident(e) {
+    if (typeof D3 !== 'undefined' && D3.on3D && D3.on3D()) {
+      const cam = D3.state.cam;
+      const dx = e.x - cam.cx, dy = e.y - cam.cy;
+      return Math.abs(dx * cam.c - dy * cam.s) < cam.vw / 2 + 64 &&
+        Math.abs(dx * cam.s + dy * cam.c) * cam.st < cam.vh / 2 + 64;
+    }
+    return Math.abs(e.x - this.cam.ox - this.vw / 2) < this.vw / 2 + 64 &&
+      Math.abs(e.y - this.cam.oy - this.vh / 2) < this.vh / 2 + 64;
+  },
   frame(ts) {
     // kare hızı sınırı (Ayarlar → Grafik): sıradaki karenin zamanı gelmediyse bu ekran yenilemesi atlanır. Ekranın
     // tazeleme aralığı sınırı tam bölmüyorsa (144 Hz'de 60) kareler ortalamada sınırda kalır; geride kalınca yeniden başlar
@@ -579,8 +589,10 @@ const G = {
       if ((e.kind === 'npc' && !e.dead && !e.bound && !e.hide) || (e.kind === 'horse' && !e.rider && !e.dead) || (e.kind === 'wagon' && e !== P.riding)) {
         if (Math.abs(e.x - P.x) < 300 && Math.abs(e.y - P.y) < 220 && !this.world.isWaterPx(e.x, e.y)) Audio_.footTick(e, sdt); else e._sx = undefined;
       }
-      // uzaktaki kasaba sakinleri seyrek güncellenir (kalabalık kasabalarda performans)
-      if (e.res && !e.hostile && e.state !== 'flee' && e.state !== 'report' && !e.bound && Math.abs(e.x - P.x) + Math.abs(e.y - P.y) > 620) {
+      // Kamerada görünen kasabalılar uzaklaşınca 5 Hz hızına düşmesin.
+      // 3B kameranın son çizilen görüş alanına da bak (serbest kamera).
+      if (e.res && !e.hostile && e.state !== 'flee' && e.state !== 'report' && !e.bound && Math.abs(e.x - P.x) + Math.abs(e.y - P.y) > 620 &&
+          !this.onScreenResident(e)) {
         e.lodT = (e.lodT || 0) + sdt;
         if (e.lodT < 0.2) continue;
         e.update(e.lodT); e.lodT = 0;

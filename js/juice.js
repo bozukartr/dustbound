@@ -113,6 +113,12 @@ const Juice = {
   /* o anki aşama (tek nesne): lie (yatış), sit (q: doğrulma), kneel, crouch (q: kalkış); ang çizim açısı */
   risePose(e) {
     const R = e.rise, u = Math.min(1, R.t / R.dur), k = R.k0 === undefined ? u : u < 0 ? R.k0 : R.k0 + (R.k1 - R.k0) * u, p = this._rp || (this._rp = { stage: '', ang: 0, q: 0 }), face = R.a0 + Math.PI;
+    // Oturma geçişini kesikli yatış aşamalarına bölme.
+    if (R.seat) {
+      p.stage = 'seat'; p.ang = face; p.q = R.k1 < R.k0 ? Math.max(0, u) : 1 - Math.max(0, u);
+      p.chair = R.seat === 'chair';
+      return p;
+    }
     if (k < 0.14) { p.stage = 'lie'; p.ang = R.a0; p.q = 0; }
     else if (k < 0.5) { p.stage = 'sit'; p.ang = face; p.q = (k - 0.14) / 0.36; }
     else if (k < 0.76) { p.stage = 'kneel'; p.ang = face; p.q = 0; }
@@ -121,6 +127,7 @@ const Juice = {
   },
   /* Spr.human / melez human duruş seçenekleri */
   riseSt(p) {
+    if (p.stage === 'seat') return { sit: 1, chair: p.chair, seatK: p.q };
     return p.stage === 'lie' ? { lying: true, noPool: true } : p.stage === 'sit' ? { sit: p.q } : p.stage === 'kneel' ? { kneel: 'rise' } : p.q < 0.6 ? { crouch: true } : {};
   },
   riseTick(e, dt) {
@@ -150,7 +157,8 @@ const Juice = {
     else if (p === 'sleep') this.rise(e, this.RISE_T, 0, { a0: a });                        // uyanıp kalkar
     else if (p === 'sit') this.rise(e, ch ? 0.35 : 0.55, 0, { a0: a, k0: ch ? 0.76 : 0.5 });  // oturduğu yerden kalkar
     else if (s === 'sit') this.rise(e, ch ? 0.35 : 0.6, 0, { a0: a, k0: 1, k1: ch ? 0.76 : 0.5 });   // oturur
-    else this.rise(e, 0.9, 0, { a0: a, k0: 1, k1: 0 });                                    // yatar
+    else this.rise(e, 0.9, 0, { a0: a, k0: 1, k1: 0 });
+    if ((p === 'sit' && !s) || (!p && s === 'sit')) e.rise.seat = ch ? 'chair' : 'ground';
   },
   near(e) { const P = G.player; return Math.abs(e.x - P.x) < 700 && Math.abs(e.y - P.y) < 500; },
 

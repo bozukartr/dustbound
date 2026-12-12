@@ -26,7 +26,7 @@
   const AIM_TOP = 0.12, P_LOW = 0.86;  // nişan ekranın tepesinden bu paydan yukarı çıkmaz; oyuncu bu çizgiden aşağı inmez
   const AIM_H = 11;              // nişan ve imleç bu yükseklikteki düzleme bakar (gövde hizası)
   const SOFT = [0, 0.5, 1];      // yumuşatma (Ayarlar → Grafik): Kapalı, Hafif, Güçlü → çizicinin yumuşatma gücü
-  const S = D3.state = { ok: true, scene: null, err: null, cap: [], pool: [], meshes: new Map(), skels: new Map(), ms: 0, frames: 0, loads: [], leafK: new WeakMap(), crouchK: new WeakMap(),
+  const S = D3.state = { ok: true, scene: null, err: null, cap: [], pool: [], meshes: new Map(), skels: new Map(), ms: 0, frames: 0, loads: [], leafK: new WeakMap(),
     yaw: 0, pitch: PITCH, aim: AIM_DEF, look: false, relock: false, vc: null, ahead: 1, la: null, wantLock: 0,
     cam: { c: 1, s: 0, st: Math.sin(PITCH), ct: Math.cos(PITCH), u: 0, w: 0, cx: 0, cy: 0, ox: 0, oy: 0, vw: 1, vh: 1, la: 0, ok: false } };
   // fare hassasiyeti (Ayarlar > Kontroller): 0..1, ortası 1×; çarpan 0,25× .. 4×
@@ -209,7 +209,7 @@
         if (e.kind === 'camp') { rec.log.length = mark; S.cap.push({ k: 'campsite', M: null, x: e.x, y: e.y }); }
         // otomobil: gövdesi 3B; sürücü (2D'de tentenin altında gizli) ön koltukta oturur; oyuncu nişan alırken 2D çizim onu zaten verdi
         if (e.kind === 'wagon' && e.motor && e.bx !== undefined) {
-          S.cap.push({ k: 'car', M: null, x: e.bx, y: e.by, ang: e.bang, col: e.body || '#16161a' });
+          S.cap.push({ k: 'car', e, M: null, x: e.bx, y: e.by, ang: e.bang, col: e.body || '#16161a' });
           const st = e.seat, aimP = e.rider === P && (P.aiming || P.rsAim);
           const L = e.rider === P ? P.lookNow() : e.driver && e.driver.look;
           if (L && !aimP && !(e.rider === P && P.mountAnim)) S.cap.push({ k: 'h', M: null, x: st.x, y: st.y, ang: e.bang, look: L, st: { riding: true, car: true }, e });
@@ -441,47 +441,85 @@
   function horseSink(depth, t) {
     return Math.min(depth, 22) - Swimming.blend(depth, 22) * 0.45 * Math.sin(t * 3);
   }
+  function wheelBone(B, base, i, ax, r, z, travel, steer = 0) {
+    let spin = M4.rotZ(-travel / r);
+    if (steer) spin = M4.mul(M4.rotY(-steer), spin);
+    const pivot = M4.mul(M4.translate(ax, r, z), M4.mul(spin, M4.translate(-ax, -r, -z)));
+    M4.mul(base, pivot, B.subarray(i * 16, i * 16 + 16));
+  }
   function actors(g, sc, t) {
     const out = [], P = g.player, W = g.world;
-    const nowA = performance.now(), dtA = Math.min(0.1, Math.max(0, (nowA - (S.actT || nowA)) / 1000));   // geçişler için gerçek süre
-    S.actT = nowA;
     let pi = 0;
     const bones = () => S.pool[pi] || (S.pool[pi] = new Float32Array(24 * 16)), next = () => pi++;
-    const K = { out, bones, next, sc, hb: new Map(), wagons: new Map() };
+    const K = { out, bones, next, sc, hb: new Map(), saddles: new Map(), wagons: new Map() };
     S.loads.length = 0;
     for (const c of S.cap) {
       let wx = c.x, wy = c.y, scl = 1, rot = 0;
       if (c.M) { const M = c.M; wx = M.a * c.x + M.c * c.y + M.e + S.x0; wy = M.b * c.x + M.d * c.y + M.f + S.y0; scl = Math.hypot(M.a, M.b) || 1; rot = Math.atan2(M.b, M.a); }
-      const X = wx - sc.OX, Z = wy - sc.OZ, ang = (c.ang || 0) + rot;
+      let X = wx - sc.OX, Z = wy - sc.OZ, ang = (c.ang || 0) + rot;
       if (c.k === 'h') {
         const fh = fz(wx, wy);   // iki katlı yapıda merdiven ve üst kat
         const st = c.st, L = humanLook(c.look || {}, st);
         const key = 'h|' + JSON.stringify(L);
         const mesh = meshFor(key, () => buildHuman(L));
         const ph = ((c.e && c.e.id) || 0) * 1.7;
-        let pose, y = 0, lie = false;
-        if (st.lying || st.dead) { pose = POSE.lie(); lie = true; }
-        else if (st.riding && (st.car || (c.e && c.e.motor))) { pose = POSE.sit(t, ph, 'table'); y = CAR_SEAT_Y; }   // otomobilde koltukta, eller direksiyonda
-        else if (st.riding) {
-          const veh = c.e && (c.e.kind === 'wagon' || c.e.cab || c.e.stage);
-          const mv = c.e && c.e.kind === 'horse' ? c.e.mv || 0 : c.e && c.e.mounted ? c.e.mv || 0 : P.riding ? P.riding.mv || 0 : 0;
-          // at arabasının sürücüsü önündeki oturakta (posta arabasında yüksek sürücü yerinde): model WAGON_K katı
-          pose = POSE.ride(t, Math.min(1, mv), ph); y = veh ? (c.e.stage ? 8.6 : 6.7) * WAGON_K : 18.4;
-        } else if (st.sit !== undefined) {
-          const an = st.anim, arms = an === 'drink' ? 'drink' : an === 'piano' ? 'piano' : an === 'eat' || an === 'cards' || an === 'read' ? 'table' : 'lap';
-          pose = POSE.sit(t, ph, arms);
-          if (!st.chair) y = -4.2;
-          else { const o = W.obj[(Math.floor(wy / 16)) * WW + Math.floor(wx / 16)]; y = o === O.STOOL ? 1.8 : o === O.SOFA ? 0.8 : 0; }
-        } else if (st.kneel) pose = POSE.kneel();
-        else if ((st.mv || 0) > 0.05) pose = POSE.walk(st.walk || 0, st.mv);
-        else pose = POSE.stand(t, ph);
-        // çömelme: ayakta duruştan yumuşakça geçilir (yaklaşık 0,2 sn); yürürken çömelerek adım atılır
-        let ck = 0;
-        if (!lie && !st.riding && st.sit === undefined && !st.kneel) {
-          const want = st.crouch ? 1 : 0, ent = c.e;
-          if (ent) { const k0 = S.crouchK.has(ent) ? S.crouchK.get(ent) : want; ck = clamp(k0 + clamp(want - k0, -dtA * 5, dtA * 5), 0, 1); S.crouchK.set(ent, ck); }
-          else ck = want;
-          if (ck > 0) { const e = ck * ck * (3 - 2 * ck); pose = POSE.mix(pose, POSE.crouch(t, ph, st.walk || 0, st.mv || 0, !!st.cower), e); ck = e; }
+        const mount = c.e === P ? P.riding : c.e;
+        const veh = mount && mount.kind === 'wagon';
+        const hop = c.e && (c.e.mountAnim || c.e.hop);
+        const mounting = hop && !(hop.h && hop.h.kind === 'wagon');
+        const saddle = !veh && (st.riding || mounting) && K.saddles.get(mount);
+        const motion = ActorMotion.sample((veh ? c.look : c.e) || c.look || c, 'human', t, wx, wy, ang, st, g.timeScale || 1);
+        ang = motion.ang;
+        let pose, y = 0, lie = false, ck = 0, seatRoot;
+        if (st.lying || st.dead) {
+          pose = POSE.lie(); lie = true;
+          if (st.sleep !== undefined) pose.t = { 2: [0.19 * st.sleep, 0, 0] };
+        } else if (mounting) {
+          // Sıçramanın 2B ekran kaymasını dünya derinliğinden çıkar.
+          const u = clamp(hop.t / hop.dur, 0, 1), k = hop.on ? u : 1 - u;
+          const h = Math.sin(u * Math.PI) * (hop.on ? 6 : 5);
+          if (c.M) Z += h;
+          y = 18.4 * ActorMotion.ease(k) + 0.56 * h;
+          const rise = POSE.crouch(t, ph, motion.phase, 0.4);
+          const base = POSE.mix(POSE.stand(t, ph), rise, Math.sin(k * Math.PI) * 0.55);
+          pose = POSE.mix(base, POSE.ride(t, 0, ph), ActorMotion.ease((k - 0.18) / 0.78));
+        } else if (st.riding && (st.car || (mount && mount.motor))) {
+          pose = POSE.sit(t, ph, 'table'); y = CAR_SEAT_Y;
+        } else if (st.riding) {
+          if (veh) {
+            pose = POSE.sit(t, ph, 'table');
+            y = (mount.stage ? 8.6 : 6.7) * WAGON_K + 4;
+          } else {
+            const gait = saddle ? saddle.motion : mount || {};
+            pose = POSE.ride(t, gait.mv || 0, ph, gait.phase || 0, gait.turn || 0, saddle ? saddle.pitch : 0);
+            y = 18.4;
+            if (saddle) {
+              // Kalça ve bacaklar eyerle döner. Baş ve omuzlar bağımsız bakabilir.
+              seatRoot = M4.mul(saddle.body, M4.translate(-0.45, y, 0));
+              const twist = clamp(angDiff(saddle.ang, ang), -1.55, 1.55);
+              pose[2][1] -= twist * 0.78; pose[3][1] -= twist * 0.22;
+            }
+          }
+        } else {
+          const m = motion, walking = ActorMotion.ease((m.mv + m.pivot) / 0.38);
+          pose = POSE.stand(t, ph);
+          if (walking) pose = POSE.mix(pose, POSE.walk(m.phase, m.mv, m.turn, m.pivot, st.gait), walking);
+          ck = ActorMotion.ease(m.crouch);
+          if (ck) pose = POSE.mix(pose, POSE.crouch(t, ph, m.phase, m.mv, !!st.cower), ck);
+          if (m.kneel) pose = POSE.mix(pose, POSE.kneel(), ActorMotion.ease(m.kneel));
+          if (m.shiftX || m.shiftY) {
+            const shift = 1 - ActorMotion.ease(m.seat / 0.55);
+            X += m.shiftX * shift; Z += m.shiftY * shift;
+          }
+          if (m.seat) {
+            const an = st.anim, arms = an === 'piano' ? 'piano' : an === 'eat' || an === 'cards' || an === 'read' ? 'table' : 'lap';
+            const o = W.obj[(wy >> 4) * WW + (wx >> 4)];
+            y = ActorMotion.ease(m.seat) * (!m.chair ? -3.45 : o === O.STOOL ? 1.8 : o === O.SOFA ? 0.8 : 0);
+            pose = POSE.lower(pose, POSE.sit(t, ph, arms), m.seat, m.chair);
+          }
+          if (!st.aim && !st.act && !st.hold && !st.reload && !st.swing && st.rope == null) {
+            POSE.gesture(pose, st, t, ph);
+          }
         }
         if (!lie) armPose(pose, st);
         else if (st.tied || st.lasso) {
@@ -491,21 +529,22 @@
         }
         // nişan alırken kollar ve baş gövdenin öne eğimini telafi eder (namlu düz kalır)
         if (ck > 0 && st.aim) { const L = CROUCH.lean * ck; for (const i of [4, 6]) if (pose[i]) pose[i] = [pose[i][0], pose[i][1], pose[i][2] + L]; const h = pose[3] || [0, 0, 0]; pose[3] = [h[0], h[1], L * 0.8]; }
-        if (st.head && !lie) pose[3] = [0, -st.head, (pose[3] && pose[3][2]) || 0];
-        let seatRoot;
-        if (st.riding) {
-          const mount = c.e === P ? P.riding : c.e;
+        if (Math.abs(motion.head) > 0.001 && !lie && !st.aim) {
+          const h = pose[3] || [0, 0, 0];
+          pose[3] = [h[0], h[1] * (1 - Math.min(1, Math.abs(motion.head) * 3)) - motion.head, h[2]];
+        }
+        if (!mounting && st.riding) {
           if (mount && mount.kind === 'wagon') {
             if (!mount.motor) {
               const dx = wx - mount.bx, dz = wy - mount.by, ca = Math.cos(mount.bang), sa = Math.sin(mount.bang);
               const seat = M4.translate(dx * ca + dz * sa, y, dz * ca - dx * sa);
               seatRoot = M4.mul(wagonFrame(K, mount), M4.mul(seat, M4.rotY(mount.bang - ang)));
             }
-          } else if (mount) y -= horseSink(W.waterDepth(mount.x, mount.y), t);
-        } else if (!lie && !fh && st.sit === undefined && !st.kneel) {
+          } else if (mount && !seatRoot) y -= horseSink(W.waterDepth(mount.x, mount.y), t);
+        } else if (!mounting && !lie && !fh && st.sit === undefined && !st.kneel) {
           const depth = W.waterDepth(wx, wy) / scl, swim = Swimming.blend(depth, 17);
           if (swim) {
-            pose = POSE.mix(pose, POSE.swim(t, ph, st.mv || 0), swim);
+            pose = POSE.mix(pose, POSE.swim(t, ph, motion.mv), swim);
             // Omuzları yüzeye sabitle: yatay pozda kalça ile omuz arası dikey mesafe kısalır.
             y += 7.3 * (1 - Math.cos(pose[1][2])) + swim * 0.34 * Math.sin(t * 4.8 + ph);
           }
@@ -527,32 +566,42 @@
         const HL = { col: L.col || '#7a5434', mane: L.mane || '#1a1410', blaze: !!L.blaze, saddle: !!st.saddle, bags: !!st.bags, blanket: L.blanket || L.rug || '#8a2a20' };
         const mesh = meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL));
         const ph = ((c.e && c.e.id) || 0) * 2.3;
-        let pose, root;
+        let pose, root, horseMotion;
         if (st.dead) {
           pose = {};
           root = M4.mul(M4.translate(X, 0, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6, -21), M4.rotX(Math.PI / 2))));
         } else {
-          if (st.rear > 0.05) pose = HPOSE.rear(st.rear);
-          else if (st.graze && (st.mv || 0) <= 0.05) pose = HPOSE.graze(t, ph);   // yürürken otlamaz
-          else if ((st.mv || 0) > 0.05) pose = HPOSE.walk(st.phase || 0, st.mv);
-          else pose = HPOSE.stand(t, ph, st.nod || 0);
+          const owner = c.e || c.look || c;
+          const team = owner.kind === 'wagon' || owner.kind === 'prop';
+          const right = team && ((wy - owner.y) * Math.cos(ang) - (wx - owner.x) * Math.sin(ang) > 0);
+          const slot = right ? 'horseR' : 'horse';
+          const m = ActorMotion.sample(owner, slot, t, wx, wy, ang, st, g.timeScale || 1);
+          horseMotion = m; ang = m.ang;
+          const idle = owner._idle;
+          const paw = idle && idle.act === 'paw' ? Math.sin(Math.PI * Math.min(1.35, idle.a) / 0.45) ** 2 : 0;
+          pose = HPOSE.motion(m, t, ph + (slot === 'horseR' ? 1.8 : 0), st, paw);
           const depth = W.waterDepth(wx, wy), swim = Swimming.blend(depth, 22);
           if (swim) pose = POSE.mix(pose, HPOSE.swim(t, ph), swim, 13);
           root = M4.mul(M4.translate(X, -horseSink(depth, t), Z), M4.rotY(-ang));
         }
         const B = bones(); skelPose(HORSE_SK, pose, root, B); next();
-        if (c.e && c.e.kind === 'horse' && c.e.load && c.e.load.length) K.hb.set(c.e, B.subarray(16, 32));   // eyerdeki yükler gövdeye bağlı
+        if (c.e && !st.dead && c.e.kind !== 'wagon') {
+          const body = B.subarray(16, 32);
+          K.hb.set(c.e, body);
+          K.saddles.set(c.e, { body, ang, pitch: pose[1] ? pose[1][2] : 0, motion: horseMotion });
+        }
         out.push({ mesh, bones: B });
       } else if (c.k === 'animal') {
         const a = c.a, d = a.def || (typeof ANIMALS !== 'undefined' && ANIMALS[a.type]) || { len: 8, wid: 3, col: '#8a7050' };
         const depth = a.dead || a.bound ? 0 : W.waterDepth(wx, wy) / scl;
         const level = Swimming.animalLevel(d), swim = Swimming.blend(depth, level);
+        const m = ActorMotion.sample(a, d.shape === 'horse' ? 'horse' : 'animal', t, wx, wy, ang, a, g.timeScale || 1);
+        if (!a.dead && !a.bound) ang = m.ang;
         if (d.shape === 'horse') {
           // yabani at: at modeli, eyersiz
           const HL = { col: a.skinned ? '#9a3a2a' : d.col, mane: d.col2 || '#2a1c14', blaze: false, saddle: false, bags: false, blanket: '#8a2a20' };
           const mesh = meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL));
-          const mv = a.dead ? 0 : Math.min(1, a.mv || 0);
-          let pose = a.dead ? {} : mv > 0.05 ? HPOSE.walk(a.phase || 0, mv) : HPOSE.stand(t, (a.id || 0) * 1.3);
+          let pose = a.dead ? {} : HPOSE.motion(m, t, (a.id || 0) * 1.3, a);
           if (swim) pose = POSE.mix(pose, HPOSE.swim(t, a.id || 0), swim, 13);
           const root = a.dead ? M4.mul(M4.translate(X, 0, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6, -21), M4.rotX(Math.PI / 2)))) : M4.mul(M4.translate(X, -horseSink(depth, t), Z), M4.rotY(-ang));
           const B = bones(); skelPose(HORSE_SK, pose, root, B); next();
@@ -567,12 +616,19 @@
           const sink = Math.min(depth, level) - swim * Math.min(0.28, level * 0.1) * Math.sin(t * 4 + a.id);
           root = M4.mul(M4.translate(X, -sink * scl, Z), M4.mul(M4.rotY(-ang), M4.scale(scl, scl, scl)));
         }
-        const B = bones(); skelPose(sk, a.dead ? {} : animalPose(a, t, swim), root, B); next();
+        const B = bones(); skelPose(sk, a.dead ? {} : animalPose(a, t, swim, m), root, B); next();
         out.push({ mesh, bones: B });
         if (!a.dead && (a.state === 'lassoed' || a.state === 'tied') && d.shape !== 'snake') ropeBound(K, a, 'a', d, false, B, sc, g);
       } else if (c.k === 'car') {
         const mesh = meshFor('car|' + c.col, () => { const m = new Mesh(6000); P3.car(m, c.col); return m; });
-        const B = bones(); B.set(M4.mul(M4.translate(X, 0, Z), M4.rotY(-ang)), 0); next();
+        const B = bones(), base = M4.mul(M4.translate(X, 0, Z), M4.rotY(-ang));
+        B.set(base, 0);
+        const steer = c.e.steer ?? angDiff(ang, c.e.ang);
+        let wheel = 0;
+        for (const [ax, z] of P3.carAxles) for (const side of [-1, 1]) {
+          wheelBone(B, base, ++wheel, ax * CAR_K, P3.carRadius(CAR_K), side * z * CAR_K, c.e.wheelTravel || 0, ax > 0 ? steer : 0);
+        }
+        next();
         out.push({ mesh, bones: B });
       } else if (c.k === 'campsite') {
         const mesh = meshFor('campsite', () => { const m = new Mesh(3000); P3.campsite(m); return m; });
@@ -588,9 +644,7 @@
         const B = bones(), base = M4.mul(wagonFrame(K, c.e), M4.scale(WAGON_K, WAGON_K, WAGON_K));
         B.set(base, 0);
         for (const [i, ax, r] of [[1, -8, 5], [2, 8, 4]]) {
-          const spin = M4.rotZ(-(c.e.wheelTravel || 0) / (r * WAGON_K));
-          const pivot = M4.mul(M4.translate(ax, r, 0), M4.mul(spin, M4.translate(-ax, -r, 0)));
-          B.set(M4.mul(base, pivot), i * 16);
+          wheelBone(B, base, i, ax, r, 0, (c.e.wheelTravel || 0) / WAGON_K);
         }
         next();
         out.push({ mesh, bones: B });
@@ -603,7 +657,10 @@
       const q = tr.pos[i], kind = tr.cars[i];
       if (!q || !near(q[0], q[1], 30 * TRAIN_K)) continue;
       const mesh = meshFor('train|' + kind, () => { const m = new Mesh(9000); P3.trainCar(m, kind); return m; });
-      const B = bones(); B.set(M4.mul(M4.translate(q[0] - sc.OX, 0, q[1] - sc.OZ), M4.mul(M4.rotY(-q[2]), M4.scale(TRAIN_K, TRAIN_K, TRAIN_K))), 0); next();
+      const B = bones(), base = M4.mul(M4.translate(q[0] - sc.OX, 0, q[1] - sc.OZ), M4.mul(M4.rotY(-q[2]), M4.scale(TRAIN_K, TRAIN_K, TRAIN_K)));
+      B.set(base, 0);
+      for (const [index, ax] of P3.trainAxles.entries()) wheelBone(B, base, index + 1, ax, 2.5, 0, tr.s * tr.dir / TRAIN_K);
+      next();
       out.push({ mesh, bones: B });
     }
     // çatı bayrakları: kumaş rüzgârın estiği yöne döner (direk binanın parçası)

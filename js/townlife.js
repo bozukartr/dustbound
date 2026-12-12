@@ -363,6 +363,7 @@ class Wagon extends Ent {
   trail(init) {
     // otomobil: oyuncu sürerken gövde ön noktanın tam arkasındadır (dönüşü arka dingilin çevresinde: updateRiding);
     // yolda giden otomobilde arka dingil ön noktanın izinden sürüklenir: arka tekerlekler yana kaymaz, virajın içinden geçer
+    const oldX = this.bx, oldY = this.by;
     if (this.motor) {
       const l = CAR_DIM.l, ra = CAR_DIM.ra;
       if (init || this.bx === undefined || this.rider === G.player) this.bang = this.ang;
@@ -371,13 +372,12 @@ class Wagon extends Ent {
         this.bang = this.ang - clamp(angDiff(this.bang, this.ang), -0.6, 0.6);   // direksiyon kilidi: keskin köşede arka biraz savrulur
       }
       this.bx = this.x - Math.cos(this.bang) * l; this.by = this.y - Math.sin(this.bang) * l;
-      return;
+    } else {
+      const hx = this.x - Math.cos(this.ang) * WAGON_HITCH, hy = this.y - Math.sin(this.ang) * WAGON_HITCH;
+      if (init || this.bx === undefined) this.bang = this.ang;
+      else this.bang = Math.atan2(hy - this.by, hx - this.bx);
+      this.bx = hx - Math.cos(this.bang) * WAGON_OFF; this.by = hy - Math.sin(this.bang) * WAGON_OFF;
     }
-    const oldX = this.bx, oldY = this.by;
-    const hx = this.x - Math.cos(this.ang) * WAGON_HITCH, hy = this.y - Math.sin(this.ang) * WAGON_HITCH;
-    if (init || this.bx === undefined) this.bang = this.ang;
-    else this.bang = Math.atan2(hy - this.by, hx - this.bx);
-    this.bx = hx - Math.cos(this.bang) * WAGON_OFF; this.by = hy - Math.sin(this.bang) * WAGON_OFF;
     if (!init && oldX !== undefined) {
       const travel = (this.bx - oldX) * Math.cos(this.bang) + (this.by - oldY) * Math.sin(this.bang);
       this.wheelTravel = (this.wheelTravel || 0) + travel;

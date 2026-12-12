@@ -24,15 +24,28 @@
       [6.6, 18.8, -2.6], [6.9, 9.2, -2.6], [6.6, 18.8, 2.6], [6.9, 9.2, 2.6],
       [-7.6, 19.6, -2.7], [-8.5, 9.6, -2.7], [-7.6, 19.6, 2.7], [-8.5, 9.6, 2.7]],
   };
+  // Aynı çıktı tamponunda kemik görünümlerini tekrar kullan. Her eklem
+  // için ayrı öteleme ve dönme matrisleri üretmeden Ry · Rz · Rx yaz.
+  const boneViews = new WeakMap(), localBone = new Float32Array(16);
   function skelPose(sk, pose, rootM, out) {
-    const W = new Array(sk.n);
+    let W = boneViews.get(out);
+    if (!W) boneViews.set(out, W = []);
+    const L = localBone;
     for (let i = 0; i < sk.n; i++) {
-      const P = sk.piv[i], r = pose[i] || null, tr = pose.t && pose.t[i];
-      let L = M4.translate(P[0] + (tr ? tr[0] : 0), P[1] + (tr ? tr[1] : 0), P[2] + (tr ? tr[2] : 0));
-      if (r) { if (r[1]) L = M4.mul(L, M4.rotY(r[1])); if (r[2]) L = M4.mul(L, M4.rotZ(r[2])); if (r[0]) L = M4.mul(L, M4.rotX(r[0])); }
-      L = M4.mul(L, M4.translate(-P[0], -P[1], -P[2]));
-      W[i] = i === 0 ? M4.mul(rootM, L) : M4.mul(W[sk.par[i]], L);
-      out.set(W[i], i * 16);
+      const P = sk.piv[i], r = pose[i], tr = pose.t && pose.t[i];
+      const parent = i ? W[sk.par[i]] : rootM;
+      const dst = W[i] || (W[i] = out.subarray(i * 16, i * 16 + 16));
+      if (!r && !tr) { dst.set(parent); continue; }
+      const x = r ? r[0] : 0, y = r ? r[1] : 0, z = r ? r[2] : 0;
+      const cx = Math.cos(x), cy = Math.cos(y), cz = Math.cos(z);
+      const sx = Math.sin(x), sy = Math.sin(y), sz = Math.sin(z);
+      L[0] = cy * cz; L[1] = sz; L[2] = -sy * cz;
+      L[4] = sy * sx - cy * sz * cx; L[5] = cz * cx; L[6] = sy * sz * cx + cy * sx;
+      L[8] = sy * cx + cy * sz * sx; L[9] = -cz * sx; L[10] = cy * cx - sy * sz * sx;
+      for (let j = 0; j < 3; j++)
+        L[12 + j] = P[j] + (tr ? tr[j] : 0) - L[j] * P[0] - L[j + 4] * P[1] - L[j + 8] * P[2];
+      L[15] = 1;
+      M4.mul(parent, L, dst);
     }
     return W;
   }
@@ -194,23 +207,96 @@
       return pose;
     },
     stand(t, ph = 0) {
-      const b = Math.sin(t * 1.3 + ph) * 0.02;
-      return { 2: [0, 0, b], 3: [0, Math.sin(t * 0.37 + ph) * 0.2, 0], 4: [0.05, 0, 0.02], 6: [-0.05, 0, 0.02], 5: [0, 0, 0.12], 7: [0, 0, 0.12] };
-    },
-    // w: oyunun adım evresi (radyan), mv: hız (0–1)
-    walk(w, mv) {
-      const s = Math.sin(w), c = Math.cos(w), k = Math.min(1, mv * 1.2);
+      const b = Math.sin(t * (1.65 + 0.18 * Math.sin(ph)) + ph);
+      const weight = Math.sin(t * 0.84 + ph) * 0.7 + Math.sin(t * 0.39 - ph) * 0.3;
+      const glance = ActorMotion.ease((Math.sin(t * 0.73 + ph) - 0.35) / 0.65);
       return {
-        t: { 1: [0, (Math.abs(c) * 0.45 - 0.2) * k, 0] },
-        2: [0, s * 0.08 * k, -0.04 * k], 3: [0, -s * 0.06 * k, 0.02],
-        8: [0, 0, 0.5 * s * k], 9: [0, 0, (-0.75 * Math.max(0, -c) - 0.05) * k], 10: [0, 0, -0.5 * s * k], 11: [0, 0, (-0.75 * Math.max(0, c) - 0.05) * k],
-        4: [0.06, 0, -0.42 * s * k], 5: [0, 0, 0.28], 6: [-0.06, 0, 0.42 * s * k], 7: [0, 0, 0.28],
+        t: { 1: [0, -0.08, weight * 0.48], 2: [0.035 * b, 0.16 * b, 0] },
+        2: [weight * 0.045, 0.09 * weight, -0.035 + b * 0.036],
+        3: [-weight * 0.03, 0.42 * glance * Math.sin(t * 0.34 + ph) - weight * 0.08, 0.025 - b * 0.029],
+        4: [0.09, 0, 0.02 - 0.08 * weight], 6: [-0.09, 0, 0.05 + 0.08 * weight],
+        5: [0, 0, 0.19 + 0.06 * b], 7: [0, 0, 0.21 - 0.055 * b],
+        8: [weight * 0.05, 0, 0.06], 9: [0, 0, -0.12],
+        10: [weight * 0.05, 0, 0.06], 11: [0, 0, -0.12],
       };
+    },
+    walk(w, mv, turn = 0, pivot = 0, gait) {
+      const run = ActorMotion.ease((mv - 0.62) / 0.48), k = Math.min(1, mv * 1.45);
+      const s = Math.sin(w), c = Math.cos(w), step = (2.2 + 1.65 * k + run * 0.5) * k;
+      const sway = (gait === 'drunk' ? 0.85 : 0.31) * c;
+      const hip = -0.14 - (0.64 + 0.36 * run) * k * s * s + (gait === 'kid' ? 0.22 : 0.12) * run * c * c;
+      const pose = { t: { 1: [0, hip, sway] },
+        2: [-turn * 0.08 + sway * 0.075, s * 0.145 * k, -0.06 - run * 0.16],
+        3: [turn * 0.05, -s * 0.115 * k - turn * 0.21, 0.045 + run * 0.12] };
+      for (const side of [-1, 1]) {
+        const arm = side < 0 ? 4 : 6, leg = arm + 4;
+        const swing = Math.max(0, -side * c);
+        const lift = (1.32 * k + 1.18 * run + 0.95 * pivot) * swing * swing;
+        const x = -side * s * step + s * turn * pivot * 1.15;
+        const q = legIK(x, 9.4 + hip - lift);
+        pose[leg] = [sway * 0.105, 0, q[0]]; pose[leg + 1] = [0, 0, q[1]];
+        pose[arm] = [-side * 0.09, 0, -0.08 + side * s * (0.42 + run * 0.19) * k];
+        pose[arm + 1] = [0, 0, 0.35 + run * 0.68 + side * 0.1 * c];
+      }
+      return pose;
+    },
+    gesture(p, st, t, ph) {
+      const q = st.animT || 0, wave = Math.sin(q * 6 + ph);
+      let f = st.hatK || (st.anim ? ActorMotion.ease(Math.min(q, (st.animDur || Infinity) - q) / 0.28) : 0);
+      if (!f) return;
+      if (st.anim === 'drink' || st.anim === 'eat' || st.anim === 'smoke') {
+        const cycle = st.anim === 'eat' ? 2.7 : 5.5;
+        f *= ActorMotion.ease(Math.min(q % cycle, 1.7 - q % cycle) / 0.55);
+      }
+      const g = {};
+      const hand = (side, xyz, key) => reach(g, side, xyz, 'idle-' + key);
+      if (st.hatK) hand(1, [2.7, 22.9, 2.4], 'hat');
+      else switch (st.anim) {
+        case 'drink': case 'eat': case 'smoke':
+          hand(1, [2.85, 20.2, 0.55], 'mouth');
+          g[3] = [0, -0.08, 0.09 + wave * 0.035]; break;
+        case 'watch': case 'scratch':
+          hand(1, [1.2, 21.7, 2.7], 'temple');
+          g[3] = [-0.13, wave * 0.08, -0.1]; break;
+        case 'cross': case 'rub': case 'read':
+          for (const side of [-1, 1]) hand(side, [3.55, 14.8, side * (st.anim === 'cross' ? -1.6 : 1)], st.anim);
+          g[3] = [0, 0, -0.24]; break;
+        case 'wave': case 'point': case 'gesture': case 'fan': case 'pat':
+          g[6] = [-0.45, 0.21 * wave, st.anim === 'wave' ? 1.95 : 1.1 + wave * 0.29];
+          g[7] = [0, 0, st.anim === 'point' ? 0.22 : 0.76 + 0.24 * wave]; break;
+        case 'hips': case 'handsup': case 'stretch': case 'shrug':
+          for (const side of [-1, 1]) {
+            const i = side < 0 ? 4 : 6;
+            const high = st.anim === 'handsup' || st.anim === 'stretch';
+            g[i] = [-side * (high ? 0.68 : 0.4), 0, high ? 2.55 : st.anim === 'hips' ? -0.3 : 0.48];
+            g[i + 1] = [0, 0, high ? 0.5 : 1.2];
+          }
+          break;
+        case 'laugh': g[2] = [0, 0, 0.15 + 0.07 * Math.sin(q * 16)]; g[3] = [0, 0, 0.16]; break;
+        default: return;
+      }
+      for (const i in g) {
+        const a = p[i] || [0, 0, 0], b = g[i];
+        p[i] = [lerp(a[0], b[0], f), lerp(a[1], b[1], f), lerp(a[2], b[2], f)];
+      }
+    },
+    lower(base, seated, q, chair) {
+      const f = ActorMotion.ease(q), lean = 0.35 * Math.sin(Math.PI * f);
+      if (!chair) {
+        // Yerde iki bacak da öne uzanır, topuklar zeminin üstünde kalır.
+        seated[8] = [0.18, 0, 1.93]; seated[9] = [0, 0, -0.84];
+        seated[10] = [-0.2, 0, 1.78]; seated[11] = [0, 0, -0.59];
+      }
+      const pose = POSE.mix(base, seated, f);
+      pose[2][2] -= lean; pose[3][2] += lean * 0.7;
+      pose.t[1][0] -= 0.95 * lean;
+      return pose;
     },
     sit(t, ph = 0, arms = 'lap') {
       const p = {
         t: { 1: [-0.6, -4.0, 0] },
-        2: [0, 0, 0.05 + Math.sin(t * 1.1 + ph) * 0.015], 3: [0, Math.sin(t * 0.3 + ph) * 0.2, 0.05],
+        2: [Math.sin(t * 0.63 + ph) * 0.052, Math.sin(t * 0.53 + ph) * 0.095, -0.09 + Math.sin(t * 1.6 + ph) * 0.052],
+        3: [0, Math.sin(t * 0.65 + ph) * 0.32, 0.065 + Math.cos(t * 1.6 + ph) * 0.033],
         8: [0.08, 0, 1.52], 9: [0, 0, -1.5], 10: [-0.08, 0, 1.52], 11: [0, 0, -1.5],
       };
       if (arms === 'table') { p[4] = [0.15, 0, 0.75]; p[5] = [0, 0, 0.9]; p[6] = [-0.15, 0, 0.75]; p[7] = [0, 0, 0.9]; }
@@ -219,12 +305,18 @@
       else { p[4] = [0.12, 0, 0.45]; p[5] = [0, 0, 0.6]; p[6] = [-0.12, 0, 0.45]; p[7] = [0, 0, 0.6]; }
       return p;
     },
-    ride(t, mv = 0, ph = 0) {
+    ride(t, mv = 0, ph = 0, stride = 0, turn = 0, pitch = 0) {
+      const k = Math.min(1, mv), breath = Math.sin(t * 1.63 + ph);
+      const beat = Math.sin(stride * 2 - 0.55) * k;
+      const lean = -0.06 - 0.21 * k - 0.055 * beat - pitch * 0.75 + 0.035 * breath;
       return {
-        t: { 1: [0, Math.abs(Math.sin(t * 4.6 * Math.max(0.2, mv) + ph)) * 0.6 * mv, 0] },
-        2: [0, 0, 0.06], 3: [0, 0, 0],
-        8: [0.62, 0, 1.0], 9: [0, 0, -1.15], 10: [-0.62, 0, 1.0], 11: [0, 0, -1.15],
-        4: [0.12, 0, 0.75], 5: [0, 0, 0.75], 6: [-0.12, 0, 0.75], 7: [0, 0, 0.75],
+        t: { 1: [0.12 * beat, 0.18 * k * (1 + beat), 0.14 * turn] },
+        2: [-turn * 0.115, -turn * 0.12, lean],
+        3: [turn * 0.06, 0.26 * Math.sin(t * 0.69 + ph) * (1 - k) - turn * 0.21, -lean * 0.83],
+        8: [0.68, 0, 1.02 + 0.04 * beat], 9: [0, 0, -1.17 - 0.07 * beat],
+        10: [-0.68, 0, 1.02 + 0.04 * beat], 11: [0, 0, -1.17 - 0.07 * beat],
+        4: [0.12, 0, 0.75 - 0.12 * turn - 0.08 * beat], 5: [0, 0, 0.77 + 0.1 * turn - 0.05 * breath],
+        6: [-0.12, 0, 0.75 + 0.12 * turn - 0.08 * beat], 7: [0, 0, 0.77 - 0.1 * turn - 0.05 * breath],
       };
     },
     kneel() {
@@ -430,29 +522,58 @@
       }
       return pose;
     },
-    stand(t, ph = 0, nod = 0) {
-      const sw = Math.sin(t * 0.9 + ph);
-      return { 2: [0, 0, Math.sin(t * 0.5 + ph) * 0.03 - nod * 0.25], 3: [0, Math.sin(t * 0.33 + ph) * 0.12, 0], 4: [0.25 * Math.max(0, sw) * Math.sin(t * 6 + ph), 0, 0] };
+    stand(t, ph = 0, nod = 0, paw = 0) {
+      const b = Math.sin(t * 1.48 + ph), sw = Math.sin(t * 0.9 + ph);
+      const look = Math.sin(0.61 * t + ph), flick = ActorMotion.ease(sw);
+      return { t: { 1: [0, 0.12 * b, 0] },
+        2: [0, 0.12 * look, 0.05 * b - nod * 0.22],
+        3: [0.035 * sw, 0.17 * look, 0.04 * Math.sin(t * 1.7 + ph + 0.6)],
+        4: [0.44 * flick * Math.sin(t * 6 + ph), 0.14 * sw, -0.08 * flick],
+        5: [0, 0, 0.47 * paw], 6: [0, 0, -0.81 * paw] };
     },
     graze(t, ph = 0) {
       return { 2: [0, Math.sin(t * 0.4 + ph) * 0.08, -0.95], 3: [0, 0, -0.55 + Math.sin(t * 2.2 + ph) * 0.06], 4: [Math.sin(t * 1.1 + ph) * 0.2, 0, 0], 5: [0, 0, 0.12], 6: [0, 0, -0.05] };
     },
-    // p: oyunun adım evresi; mv: hız (1 dörtnala)
-    walk(p, mv) {
-      const P = {}, gal = mv > 0.7, a = Math.min(1, mv * 1.6) * (gal ? 1.35 : 1);
-      P.t = { 1: [0, Math.sin(p * 2) * 0.35 * a, 0] };
-      P[1] = [0, 0, Math.sin(p * 2) * 0.015 * a];
-      P[2] = [0, 0, Math.sin(p * 2 + 0.6) * 0.06 * a];
-      P[3] = [0, 0, Math.sin(p * 2 + 1.0) * 0.05 * a];
-      P[4] = [Math.sin(p) * 0.16, 0, gal ? 0.3 : 0];
-      const L = gal ? [[5, 6, 0, 1], [7, 8, 0.5, 1], [9, 10, Math.PI, -1], [11, 12, Math.PI + 0.5, -1]] : [[5, 6, 0, 1], [7, 8, Math.PI, 1], [9, 10, Math.PI * 0.6, -1], [11, 12, Math.PI * 1.6, -1]];
-      for (const [bu, bl, off, fr] of L) {
-        const s = Math.sin(p + off), c = Math.cos(p + off);
-        P[bu] = [0, 0, 0.38 * s * a];
-        const lift = Math.max(0, c) * a;
-        P[bl] = [0, 0, fr > 0 ? -1.05 * lift : 0.75 * lift];
+    walk(p, mv, turn = 0, pivot = 0, normalized = true) {
+      // Ara sahnelerdeki 0–1 hız aralığını oyundaki at hızına çevir.
+      if (normalized) mv *= 2.5;
+      // Adım, tırıs ve dörtnal arasında her toynağın evresi sürekli kalır.
+      const trot = ActorMotion.ease((mv - 0.45) / 0.85), gal = ActorMotion.ease((mv - 1.4) / 0.96);
+      const k = Math.min(1, mv * 1.65), stride = (4.2 + 1.75 * trot + 1.8 * gal) * k;
+      const bounce = Math.sin(2 * p) * (0.24 + 0.36 * trot) * (1 - gal) + Math.sin(p) * gal * 0.94;
+      const pitch = (Math.sin(2 * p + 0.4) * 0.022 + gal * Math.cos(p) * 0.073) * k;
+      const y = k * (bounce - 0.65 - 0.36 * trot) - 0.25 * pivot;
+      const sway = 0.44 * pivot * Math.cos(p);
+      const P = { t: { 1: [0, y, sway] }, 1: [0, 0, pitch],
+        2: [0, -0.23 * turn, 0.077 * Math.sin(2 * p + 0.55) * k - pitch],
+        3: [0, -0.14 * turn, 0.055 * Math.sin(2 * p + 1.1) * k],
+        4: [0.24 * Math.sin(p) - 0.28 * turn, 0, 0.26 * gal] };
+      for (const i of [5, 7, 9, 11]) {
+        const front = i < 9, side = i === 5 || i === 9 ? -1 : 1;
+        const off = (side > 0 ? Math.PI - 2.55 * gal : 0) + (front ? 0 : Math.PI * (0.52 + 0.48 * trot));
+        const a = p + off, s = Math.sin(a), up = Math.max(0, Math.cos(a));
+        // Yerinde dönüşte ön ve arka çiftler ters yönde yana basar.
+        const across = turn * pivot * (front ? 2.25 : -1.7);
+        const lift = up * up * ((2.1 + 2.6 * gal) * k + pivot * 1.75);
+        const dx = s * (stride - side * turn * (pivot * 0.85 + k * 0.46));
+        const dz = s * across - sway;
+        const l1 = front ? 9.6 : 10, l2 = front ? 9.2 : 9.6;
+        const dy = l1 + l2 + y + pitch * (front ? 6.6 : -7.6) - lift;
+        const h = Math.hypot(dy, dz), len = Math.min(l1 + l2, Math.hypot(dx, h));
+        const bend = (front ? 1 : -1) * Math.acos(clamp((len * len - l1 * l1 - l2 * l2) / (2 * l1 * l2), -1, 1));
+        const upper = Math.atan2(dx, h) + Math.atan2(l2 * Math.sin(bend), l1 + l2 * Math.cos(bend));
+        P[i] = [-Math.atan2(dz, dy), 0, upper - pitch];
+        P[i + 1] = [0, 0, -bend];
       }
       return P;
+    },
+    motion(m, t, ph, st, paw = 0) {
+      const k = ActorMotion.ease((m.mv + m.pivot) / 0.35);
+      let pose = HPOSE.stand(t, ph, st.nod || 0, paw * (1 - k));
+      if (m.graze > 0.001) pose = POSE.mix(pose, HPOSE.graze(t, ph), m.graze, 13);
+      if (k) pose = POSE.mix(pose, HPOSE.walk(m.phase, m.mv, m.turn, m.pivot, false), k, 13);
+      if (st.rear > 0) pose = POSE.mix(pose, HPOSE.rear(st.rear), ActorMotion.ease(st.rear / 0.25), 13);
+      return pose;
     },
     rear(k) { return { t: { 1: [0, 4 * k, 0] }, 1: [0, 0, 0.55 * k], 2: [0, 0, 0.2 * k], 5: [0, 0, 0.9 * k], 6: [0, 0, -1.4 * k], 7: [0, 0, 0.7 * k], 8: [0, 0, -1.2 * k], 9: [0, 0, -0.5 * k], 11: [0, 0, -0.5 * k] }; },
   };
@@ -476,7 +597,10 @@
       return m;
     }
     if (d.shape === 'snake') {
-      B(1); for (let k = 0; k < 6; k++) m.ell(L * 0.4 - k * L * 0.16, 0.9, Math.sin(k * 1.3) * 1.6, L * 0.11, 0.9, 1.0, k % 2 ? col : col2, { nu: 8, nv: 5 });
+      for (let k = 0; k < 6; k++) {
+        B(k + 1);
+        m.ell(L * 0.4 - k * L * 0.16, 0.9, Math.sin(k * 1.3) * 1.6, L * 0.11, 0.9, 1.0, k % 2 ? col : col2, { nu: 8, nv: 5 });
+      }
       return m;
     }
     const legH = Math.max(2.4, L * (d.shape === 'small' ? 0.18 : 0.42)), bodyR = Math.max(1.6, W * 0.55), y = legH + bodyR * 0.8;
@@ -497,14 +621,23 @@
     const legH = Math.max(2.4, L * (d.shape === 'small' ? 0.18 : 0.42)), bodyR = Math.max(1.6, W * 0.55), y = legH + bodyR * 0.8;
     return { n: 8, par: ANIM_SK.par, piv: [[0, 0, 0], [0, y, 0], [L * 0.42, y + bodyR * 0.3, 0], [L * 0.3, y - bodyR * 0.3, -W * 0.3], [L * 0.3, y - bodyR * 0.3, W * 0.3], [-L * 0.3, y - bodyR * 0.3, -W * 0.3], [-L * 0.3, y - bodyR * 0.3, W * 0.3], [-L * 0.44, y + bodyR * 0.3, 0]] };
   }
-  function animalPose(a, t, swim = 0) {
-    const p = a.phase || 0, mv = a.dead ? 0 : Math.min(1, a.mv || 0), s = Math.sin(p * 2), P = {};
-    if (mv > 0.05) {
-      P[3] = [0, 0, 0.6 * s * mv]; P[4] = [0, 0, -0.6 * s * mv]; P[5] = [0, 0, -0.6 * s * mv]; P[6] = [0, 0, 0.6 * s * mv];
-      P.t = { 1: [0, Math.abs(s) * 0.4 * mv, 0] };
-    } else if (a.state === 'eat') P[2] = [0, Math.sin(t * 2.6 + (a.id || 0)) * 0.12, -0.75 + Math.sin(t * 5.3 + (a.id || 0)) * 0.1];   // avının başında: baş aşağıda, çekiştirir (js/npcfeud.js)
-    else P[2] = [0, Math.sin(t * 0.4 + (a.id || 0)) * 0.3, Math.sin(t * 0.7) * 0.05 - 0.05];
-    P[7] = [Math.sin(t * 2 + p) * 0.25, 0, 0];
+  function animalPose(a, t, swim = 0, m = a) {
+    const ph = a.id || 0, p = m.phase || 0, mv = a.dead ? 0 : Math.min(1, m.mv || 0);
+    const s = Math.sin(p * 2), bird = a.def && a.def.shape === 'bird';
+    const idle = 1 - mv, b = Math.sin(t * 2.3 + ph), look = Math.sin(t * 0.85 + ph);
+    const P = { t: {} };
+    if (a.def && a.def.shape === 'snake') {
+      const f = 0.09 + 0.91 * Math.max(mv, swim);
+      for (let i = 1; i < 6; i++) P.t[i + 1] = [0, 0, f * (1.6 * Math.sin(i * 1.3 - t * 6 + ph) - 1.6 * Math.sin(i * 1.3))];
+      return P;
+    }
+    P[3] = [0, 0, 0.6 * s * mv]; P[4] = [0, 0, -0.6 * s * mv];
+    P[5] = [0, 0, -0.6 * s * mv]; P[6] = [0, 0, 0.6 * s * mv];
+    P.t[1] = [0, s * s * 0.38 * mv + 0.085 * b * idle, 0];
+    const peck = bird ? ActorMotion.ease((Math.sin(t * 2.75 + ph) - 0.4) / 0.6) : 0;
+    const eat = a.state === 'eat' ? 0.75 - Math.sin(t * 5.3 + ph) * 0.1 : 0;
+    P[2] = [0, look * 0.39 * idle - (m.turn || 0) * 0.21, (0.09 * b - eat - 0.9 * peck) * idle + 0.105 * s * mv];
+    P[7] = [0.19 * Math.sin(t * 2 + ph), Math.sin(t * 3 + ph) * 0.42, 0.12 * s * mv];
     if (swim) {
       const q = t * 6 + (a.id || 0), kick = Math.sin(q) * 0.72;
       const paddle = { 1: [0.05 * Math.cos(q), 0.065 * Math.sin(q), 0.05], 2: [0, 0, 0.14],
@@ -1105,17 +1238,22 @@
      ön cam, iki sıra deri koltuk, dört kemerli kumaş tente; arkada kırmızı lamba */
   /* otomobil: oyunun kuşbakışı çizimiyle (js/sprites.js motor, 26×12 px) aynı yerleşim, yatayda CAR_K, dikeyde V katı;
      tekerlekler ölçekli çerçevenin dışında gerçek yarıçapla (yuvarlak kalır). Ön dingil FA, arka RA (gövde ortasına göre) */
+  P3.carAxles = [[9.2, 5.75], [-8.6, 5.5]];
+  P3.carRadius = k => 3.6 * (1 + (k - 1) * 0.9);
   P3.car = (m, col) => {
     const blk = C(col || '#16161a'), gloss = C('#50505c'), brass = C('#c8a040'), tire = C('#0d0c0b'), hub = C('#3a342c');
-    const K = typeof CAR_K !== 'undefined' ? CAR_K : 1, V = 1 + (K - 1) * 0.27, FA = 9.2, RA = -8.6, WR = 3.6 * (1 + (K - 1) * 0.9);
+    const K = typeof CAR_K !== 'undefined' ? CAR_K : 1, V = 1 + (K - 1) * 0.27, FA = P3.carAxles[0][0], RA = P3.carAxles[1][0], WR = P3.carRadius(K);
     m.set({ mat: MAT.SOLID, wind: 0, flags: 0, bone: 0, param: 0 });
     // ince, yüksek tekerlekler (dingil boyunca yatık silindir), pirinç göbek
-    for (const [ax, sz] of [[FA, 5.75], [RA, 5.5]]) for (const sd of [-1, 1]) {
+    let wheel = 0;
+    for (const [ax, sz] of P3.carAxles) for (const sd of [-1, 1]) {
+      m.set({ bone: ++wheel });
       m.push(M4.mul(M4.translate(ax * K, WR, sd * sz * K), M4.rotX(Math.PI / 2)));
       m.cyl(0, -0.65 * K, 0, WR, 1.3 * K, tire, { seg: 14, bottom: true, topCol: hub });
       m.pop();
       m.box(ax * K, WR, sd * (sz + 0.7) * K, 0.55 * K, 0.55 * K, 0.1 * K, brass);
     }
+    m.set({ bone: 0 });
     m.push(M4.scale(K, V, K));
     const wy = WR / V, wx = WR / K;   // ölçekli çerçevede tekerleğin yarıçapı (dikey, yatay)
     // şasi, basamaklar, tekerleklerin üstünde kavisli çamurluklar
@@ -1174,17 +1312,21 @@
      Oyunun vagon çizimi (js/sprites.js trainCar) ölçüsünde: yerel x ileri (lokomotifin burnu +x), z yanlar, y yukarı;
      boy 28 (±14), en 12 (±6). Lokomotif: siyah kazan ve bantlar, önde baca ve buhar kubbesi, arkada kırmızı makinist
      kabini, önde kırmızı mahmuz ve fener; kömür vagonu; yeşil yolcu vagonu (sarı pencereler); kırmızı-kahve yük vagonu. */
+  P3.trainAxles = [-10, -4.5, 4.5, 10];
   P3.trainCar = (m, kind) => {
     m.set({ mat: MAT.SOLID, wind: 0, flags: 0, bone: 0, param: 0 });
     const iron = C('#1e1c1c'), dark = C('#2e2a2a'), wheelC = C('#141212'), rim = C('#3a3030');
     // şasi, iki boji ve tekerlekler (her yanda dört; raylar ekseninden 3 birim uzakta: oyunun RAIL_GAUGE / TRAIN_K'sı)
     m.box(0, 3.6, 0, 13.6, 0.7, 5.2, dark, { top: C('#3a3434') });
     for (const bx of [-7.25, 7.25]) for (const sd of [-1, 1]) m.box(bx, 2.4, sd * 3.75, 4.2, 1.0, 0.3, iron);
-    for (const wx of [-10, -4.5, 4.5, 10]) for (const sd of [-1, 1]) {
+    for (const [i, wx] of P3.trainAxles.entries()) for (const sd of [-1, 1]) {
+      m.set({ bone: i + 1 });
       m.push(M4.mul(M4.translate(wx, 2.5, sd * 3.2), M4.rotX(Math.PI / 2)));
       m.cyl(0, -0.5, 0, 2.5, 1, wheelC, { seg: 10, bottom: true, topCol: rim });
       m.pop();
+      m.box(wx + 1.25, 2.5, sd * 3.75, 0.27, 0.27, 0.12, C('#66564b'));
     }
+    m.set({ bone: 0 });
     if (kind === 'loco') {
       const boiler = C('#24201f'), band = C('#c8a040'), red = C('#6a1a14');
       m.box(0, 4.6, 0, 14, 0.5, 6, iron);   // yürüme sahanlığı

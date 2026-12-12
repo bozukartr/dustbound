@@ -93,6 +93,65 @@ class Particles {
 }
 
 /* ---------------- Temel varlık ---------------- */
+// Yalnız çizim için. Aynı varlığın binicisi ve atı farklı izler kullanır.
+// Önbellek kayda girmez ve oyun durunca aynı zaman örneği tekrar kullanılır.
+const ActorMotion = {
+  tracks: new WeakMap(),
+  ease(q) { q = clamp(q, 0, 1); return q * q * (3 - 2 * q); },
+  sample(owner, slot, t, x, y, ang, st, scale = 1) {
+    let slots = this.tracks.get(owner);
+    if (!slots) this.tracks.set(owner, slots = Object.create(null));
+    const horse = slot.startsWith('horse'), animal = slot === 'animal';
+    const speed = clamp(st.mv || 0, 0, horse ? 3 : 1.4);
+    const seated = st.sit !== undefined, low = seated || st.riding || st.kneel || st.lying || st.dead;
+    const target = low ? 0 : speed;
+    let m = slots[slot];
+    if (!m || t < m.t || t - m.t > 0.25 || dist2(x, y, m.x, m.y) > 32 * 32) {
+      m = slots[slot] = { t, x, y, ang, turn: 0, mv: target, pivot: 0,
+        phase: st.walk || st.phase || 0, head: st.head || 0, graze: +!!st.graze,
+        seat: +seated, shiftX: 0, shiftY: 0, chair: !!st.chair, crouch: +!!st.crouch, kneel: +!!st.kneel };
+    }
+    const dt = (t - m.t) * scale;
+    if (dt > 0) {
+      const follow = (a, b, hz) => b + (a - b) * Math.exp(-dt * hz);
+      const dx = x - m.x, dy = y - m.y, distance = Math.hypot(dx, dy);
+      // Dönüş kısa yayı izler. Ani yön değişiminde gövdeyi ayaklar taşır.
+      const da = angDiff(m.ang, ang), limit = (horse ? 4.8 : animal ? 7 : 12) * dt;
+      const step = st.aim || st.dead || st.lying || st.riding ? da : clamp(da, -limit, limit);
+      m.ang += step;
+      m.turn = follow(m.turn, clamp(step / dt / (horse ? 1.8 : 4), -1, 1), 14);
+      const pivot = (low || st.aim ? 0 : Math.abs(m.turn)) * (1 - this.ease(speed / 0.45));
+      m.pivot = follow(m.pivot, pivot, 19);
+      m.mv = follow(m.mv, target, target > m.mv ? 16 : 13);
+      if (m.mv < 0.002) m.mv = 0;
+      const stride = horse ? 32 + 22 * this.ease(m.mv / 2.6) : 16 + 10 * this.ease(m.mv);
+      const reverse = dx * Math.cos(m.ang) + dy * Math.sin(m.ang) < -0.45 * distance;
+      if (animal) {
+        // Küçük ve büyük türlerin ayrı tempo bilgisini koru.
+        m.phase += angDiff(m.phase, st.phase || 0);
+      } else {
+        const travel = low || !target ? 0 : Math.min(distance / stride * TAU, dt * (horse ? 23 : 18));
+        m.phase += (reverse ? -travel : travel) + dt * m.pivot * (horse ? 10 : 9);
+      }
+      m.head = follow(m.head, st.head || 0, 10);
+      m.graze = follow(m.graze, st.graze && speed < 0.05 && pivot < 0.1 ? 1 : 0, 6);
+      const approach = (a, b, dur) => a + clamp(b - a, -dt / dur, dt / dur);
+      // Hedefe varışta mantıksal konum sandalye merkezine taşınabilir.
+      // Görsel son adımı oturma hareketinin ilk yarısına yay.
+      if (seated && !m.seat && distance < 16) { m.shiftX = -dx; m.shiftY = -dy; }
+      if (!seated) { m.shiftX = 0; m.shiftY = 0; }
+      if (seated) m.chair = !!st.chair;
+      m.seat = approach(m.seat, +seated, 0.42);
+      m.crouch = approach(m.crouch, +!!st.crouch, 0.22);
+      m.kneel = approach(m.kneel, +!!st.kneel, 0.3);
+      m.t = t; m.x = x; m.y = y;
+    }
+    if (st.seatK !== undefined) m.seat = st.seatK;
+    if (m.seat >= 0.55) m.shiftX = m.shiftY = 0;
+    return m;
+  },
+};
+
 // Aynı eşikler iki çizicide de kullanılır. Süreyi adım sayacından bağımsız
 // tutarak hareketsizken de su üstünde kalma hareketini sürdür.
 const Swimming = {
@@ -1159,7 +1218,7 @@ class Player extends Ent {
       const rb = 1 + Juice.rearK(this.riding) * 3, fo = Juice.flinchOff(this), rl = this.reloadPose(), ak = this.aimKind(), thr = ak === 'throw' || ak === 'lasso';   // şahlanınca binici geriye yaslanır
       const rx = this.x - Math.cos(this.riding.ang) * rb + (fo ? fo[0] : 0), ry = this.y - Math.sin(this.riding.ang) * rb + (fo ? fo[1] : 0), ra = this.ang + (fo ? fo[2] : 0), ra2 = !rl && (this.aiming || (thr && this.swing > 0));
       const rh = this.weapon === 'lasso' ? this.ropeRel(ra) : null;   // aimKind ipte biri varken boş döner
-      Spr.human(ctx, rx, ry, ra, this.lookNow(), { riding: true, aim: ra2, wk: ak, swing: thr ? this.swing : 0, draw: this.draw_, reload: rl, act: this.act, rope: rh });
+      Spr.human(ctx, rx, ry, ra, this.lookNow(), { riding: true, mount: this.riding, aim: ra2, wk: ak, swing: thr ? this.swing : 0, draw: this.draw_, reload: rl, act: this.act, rope: rh });
       if (thr && ra2 && rh === null) Juice.throwOver(ctx, rx, ry, ra, ak, this.swing, this.lookNow().skin);
       return;
     }
@@ -1893,7 +1952,7 @@ class NPC extends Ent {
     const rl = this.weapon && this.reloadT > 0 && !this.dead ? Juice.reloadSt(this, this.weapon, this.reloadDur) : null;
     if (this.mounted && !this.dead) {
       Spr.horse(ctx, this.x, this.y, this.hAng === undefined ? this.ang : this.hAng, this.mounted, { phase: this.phase, mv: this.mv, saddle: true });
-      Spr.human(ctx, this.x + fx, this.y + fy, this.ang + fa, this.look, { riding: true, aim: !rl && this.hostile && (this.isLaw || !!this.aggro), wk: this.weapon ? WEAPONS[this.weapon].kind : null, reload: rl });
+      Spr.human(ctx, this.x + fx, this.y + fy, this.ang + fa, this.look, { riding: true, mount: this, aim: !rl && this.hostile && (this.isLaw || !!this.aggro), wk: this.weapon ? WEAPONS[this.weapon].kind : null, reload: rl });
       return;
     }
     if (this.state === 'hurt' && !this.dead) {
@@ -1913,12 +1972,12 @@ class NPC extends Ent {
       Juice.sleepZ(ctx, this);
     } else if (seat) {
       Spr.human(ctx, this.x + fx, this.y + fy, this.ang + fa, this.look, {
-        sit: 1, chair: Juice.seatChair(this), anim: this.anim ? this.anim.k : null, animT: this.anim ? this.anim.t : 0,
+        sit: 1, chair: Juice.seatChair(this), anim: this.anim ? this.anim.k : null, animT: this.anim ? this.anim.t : 0, animDur: this.anim && this.anim.dur,
         head: this.lookAt != null ? clamp(angDiff(this.ang, this.lookAt), -1.2, 1.2) : 0,
       });
     } else Spr.human(ctx, this.x + fx, this.y + fy, this.ang + fa, this.look, {
       walk: this.phase, mv: Math.min(1, this.mv), dead: this.dead, reload: rl, noPool: this.inWater, pool: this.dead ? Math.min(1, (this.deadT || 0) / 6) : 0, soak: this.dead ? Juice.soak(this) : 0, crouch: this.state === 'cower' || this.state === 'sit' || this.state === 'sleep' || this.held || (this.anim && this.anim.k === 'tie') || (this.cov && this.cov.st === 'hide' && !this.dead), cower: this.state === 'cower' && !this.dead,
-      anim: this.anim && !this.dead ? this.anim.k : null, animT: this.anim ? this.anim.t : 0, gait: this.walkStyle || (this.gt && this.gt.style),
+      anim: this.anim && !this.dead ? this.anim.k : null, animT: this.anim ? this.anim.t : 0, animDur: this.anim && this.anim.dur, gait: this.walkStyle || (this.gt && this.gt.style),
       hatK: this.anim && this.anim.k === 'tiphat' ? Math.sin(Math.min(1, this.anim.t / this.anim.dur) * Math.PI) : 0,
       aim: !rl && ((this.hostile && (this.aggro || this.isLaw) && !!this.weapon) || this.state === 'robbing' || !!this.gAim), wk: this.weapon ? WEAPONS[this.weapon].kind : (this.state === 'fightFist' ? 'fists' : null),
       swing: this.swing > 0 ? this.swing : 0, hasGun: !!this.weapon, hold: this.state === 'flee' || this.state === 'report' ? null : this.carry2,
