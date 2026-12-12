@@ -228,7 +228,7 @@
       hatDrop: ['bowler', 'top', 'flat', 'cowboy', 'wide', 'straw', 'boss', 'fedora'].includes(L.hat) ? 0.57 : 0,
       eyes: L.eyes || '#3a2a1a', beardLen: Math.round((L.beardLen ?? 1) * 10) / 10, hairStyle: hs, age: Math.floor(age),
       skin: L.skin || '#e0b48c', hair: L.hairNow || L.hair || '#3a2618', hat: L.hat || 'none', hatCol: hatCol(L), coat: L.coat || '#5a4a3a', coatLen: L.coatLen || 0,
-      shirt: L.shirt || '#d8cdb4', pants: L.pants || '#3a3024', beard: L.beard | 0, mask: L.mask || null, fem,
+      outfit: L.outfit || 'jacket', shirt: L.shirt || '#d8cdb4', pants: L.pants || '#3a3024', beard: L.beard | 0, mask: L.mask || null, fem,
       longHair: fem ? [0, 1, 4, 5, 7].includes(hs) : [1, 4, 7].includes(hs), bun: fem && (hs === 2 || hs === 6),
       gun: !!st.hasGun, backGun: !!st.backGun, rod: st.hold === 'rod', broom: st.hold === 'broom', paper: st.hold === 'paper',
     };

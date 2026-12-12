@@ -1267,7 +1267,7 @@ class Player extends Ent {
     if (!this._lk || this._lkAge !== age || this._lkCoat !== this.coat || this._lkHat !== L.hat || this._lkMask !== mask) {
       const grey = clamp((age - 42) / 30, 0, 1);
       const coat = this.coat ? ITEMS[this.coat].coat : null;
-      this._lk = Object.assign({}, L, { hairNow: grey > 0 ? mixHex(L.hair, '#d8d4cc', grey) : L.hair, coat: coat && coat.col ? coat.col : L.coat, coatLen: coat ? coat.len : 0, mask });
+      this._lk = Object.assign({}, L, { hairNow: grey > 0 ? mixHex(L.hair, '#d8d4cc', grey) : L.hair, coat: coat && coat.col ? coat.col : L.coat, coatLen: coat ? coat.len : 0, outfit: coat?.style || 'jacket', mask });
       this._lkAge = age; this._lkCoat = this.coat; this._lkHat = L.hat; this._lkMask = mask; this._lkP = null;
     }
     // zehirliyken ten solgun yeşile çalar (ayrı ve kalıcı bir nesne: melez çizicinin sprite önbelleği bozulmaz)

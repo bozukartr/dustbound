@@ -94,7 +94,7 @@ const D3 = window.D3 = window.D3 || {};
   const MAT = {
     SOLID: 0, FOLIAGE: 1, WATER: 2, EMIT: 3, TERRAIN: 4, PLANKH: 5, PLANKV: 6, SHINGLE: 7, LOG: 8, FLOOR: 9,
     PAPER: 10, GLASS: 11, STRATA: 12, CLOTH: 13, HAIR: 14, FIRE: 15, STONE: 16, CHECK: 17, PLASTER: 18, BRICK: 19, STRAW: 20,
-    FACE: 23, EYE: 24, LID: 25, LOCK: 26, BEARD: 27,
+    FACE: 23, EYE: 24, LID: 25, LOCK: 26, BEARD: 27, SUIT: 28, HIDE: 29, TAIL: 30, PONCHO: 31,
   };
   // aux.z: CUT kesitte kameraya bakan duvar alçalır; HIDECUT kesitte gizlenir (süs); ROOF kesitte gizlenir ama gölge düşürür;
   // HOLE oyuncunun önünü kapatınca oyuncunun çevresinde delinir (taç, saçak); CLOTH kumaş: rüzgârda dalgalanır (bayrak,
@@ -322,6 +322,37 @@ void main(){
     float seam = 21.94 + 0.18 * z*z + 0.065 * z;
     float w = material == 24 ? 1.0 : 1.0 - smoothstep(0.27, 0.45, abs(local.y - seam));
     local.y = mix(local.y, seam, w * uBlink);
+  }
+  // Kumaş dikişinin iki tarafı ekleme aynı ağırlıkla bağlanır.
+  if (material == 28) {
+    float y = local.y;
+    if (bi == 2) {
+      float r = smoothstep(10.56, 13.24, y);
+      B = uBones[1] * (1.0-r) + B * r;
+    } else if (bi >= 4 && bi <= 11) {
+      int upper = bi - (bi & 1);
+      bool leg = upper >= 8;
+      float h = leg ? 5.25 : 13.2;
+      float lower = 1.0 - smoothstep(h-.72, h+.72, y);
+      B = uBones[upper] * (1.0-lower) + uBones[upper+1] * lower;
+      float join = leg ? smoothstep(8.28, 10.14, y) : smoothstep(16.17, 18.05, y);
+      B = B * (1.0-join) + uBones[leg ? 1 : 2] * join;
+    }
+  } else if (material == 31) {
+    // Pançonun dış kenarı hareket eden üst kolu örter.
+    float side = smoothstep(2.15, 4.95, abs(local.z));
+    float w = side * (1.0 - smoothstep(16.2, 18.05, local.y));
+    B = B * (1.0-w) + uBones[local.z < 0.0 ? 4 : 6] * w;
+  } else if (material == 30) {
+    // Palto etekleri önde bacağa, sırtta kalçaya yakın kalır.
+    mat4 thigh = uBones[local.z < 0.0 ? 8 : 10];
+    float bend = clamp(1.0 - dot(B[1].xyz, thigh[1].xyz), 0.0, 1.0);
+    float free = 1.0 - smoothstep(7.25, 10.7, local.y);
+    float front = smoothstep(-2.35, 1.34, local.x);
+    float follow = free * mix(0.11, 0.84, front);
+    local.y += max(0.0, 8.1-local.y) * bend * (1.0 - front);
+    local.z *= 1.0 + 0.13 * free * bend;
+    B = B * (1.0-follow) + thigh * follow;
   }
   vec4 wp = B * vec4(local, 1.0);
   vec3 n = mat3(B) * aNor;
@@ -639,6 +670,13 @@ void main(){
     float detail = 1.0 - smoothstep(1.0, 3.0, fwidth(strand));
     alb *= 1.0 + 0.077 * sin(strand) * detail + 0.08 * sin(a*21.0 + vAux.y);
   }
+  // Doku örnekleri model uzayında kalır, yürüyüşte kumaş üzerinden kaymaz.
+  if (mat == 28.0 || mat == 30.0 || mat == 31.0) {
+    vec2 uv = vec2(vAux.x + vAux.w, vAux.y);
+    float twill = sin(dot(uv, vec2(34.0, 31.0)));
+    float fade = 1.0 - smoothstep(0.025, 0.09, fwidth(uv.y));
+    alb *= 0.97 + 0.06 * vnoise(uv * 2.8) + 0.022 * twill * fade;
+  }
   // Islak yüzeyde koyulaşma ve dalgalanan ince su çizgisi.
   if (mat != 2.0 && mat != 4.0 && vPos.y >= 0.0 && vPos.y < 2.0 && isWater(tileAt(vPos.xz))) {
     float line = 0.3 + 0.16 * sin(dot(vPos.xz, vec2(0.7, 0.52)) + uTime * 4.0);
@@ -651,7 +689,8 @@ void main(){
   if (mat >= 23.0) {
     vec3 h = normalize(uViewDir + uSunDir);
     float gloss = max(dot(n, h), 0.0);
-    float spec = mat == 24.0 ? 0.95 * pow(gloss, 115.0) : mat >= 26.0 ? 0.085 * pow(gloss, 16.0) : 0.065 * pow(gloss, 25.0);
+    float spec = mat == 24.0 ? 0.95 * pow(gloss, 115.0) : mat == 29.0 ? 0.14 * pow(gloss, 24.0) :
+      mat >= 28.0 ? 0.025 * pow(gloss, 8.0) : mat >= 26.0 ? 0.085 * pow(gloss, 16.0) : 0.065 * pow(gloss, 25.0);
     alb += vec3(1.0, 0.94, 0.82) * spec * visibility;
     sun = clamp((dot(n, uSunDir) + 0.19) / 1.19, 0.0, 1.0);
   }

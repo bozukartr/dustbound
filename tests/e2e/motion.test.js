@@ -154,6 +154,40 @@ module.exports = {
       t.ok(results.every(r => r.depth && r.eyes && r.beard) && results[0].count < results[1].count,
         'Her iki ayrıntı düzeyinde yüz hacmi ve görünüm seçimleri korunmalı', results);
     });
+    await t.step('Giysi kesimi, eklem dikişleri ve çizme tabanı', async () => {
+      const results = await page.evaluate(() => {
+        const p = new Player(0, 0, { name: 'Test', look: { ...G.player.look } });
+        const cases = [['coat_duster', 'jacket'], ['coat_cougar', 'vest'], ['coat_poncho', 'poncho'],
+          ['coat_linen', 'linen'], ['coat_fur', 'fur']];
+        return cases.map(([id, style], index) => {
+          p.coat = id;
+          const look = p.lookNow(), smallFace = !!(index % 2);
+          const { count, f32, u8 } = D3.buildHuman({ ...look, smallFace, portrait: true, hat: 'none' }, true);
+          const seams = Array.from({ length: 12 }, () => new Set());
+          let tail = false, poncho = false, ball = 0, tip = 0, arch = Infinity, heel = false, sole = false;
+          for (let i = 0; i < count; i++) {
+            const bone = u8[i*32+28], mat = u8[i*32+27], x = f32[i*8], y = f32[i*8+1], z = f32[i*8+2];
+            if (mat === D3.MAT.TAIL) tail = true;
+            if (mat === D3.MAT.PONCHO) poncho = true;
+            if (mat === D3.MAT.SUIT && bone >= 4 && bone <= 11 && Math.abs(y - (bone < 8 ? 13.2 : 5.25)) < .001)
+              seams[bone].add(x + ',' + z);
+            if (bone !== 12) continue;
+            const width = Math.abs(z + 1.85);
+            if (x > 2.4) tip = Math.max(tip, width);
+            if (x > 1.3 && x < 2) ball = Math.max(ball, width);
+            if (x > .45 && x < .9) arch = Math.min(arch, y);
+            if (x < 0 && y === 0) heel = true;
+            if (x > 1 && y === 0) sole = true;
+          }
+          return { id, fit: look.outfit === style && poncho === (style === 'poncho') &&
+              tail === (style === 'jacket' || style === 'fur'),
+            seams: [4, 6, 8, 10].every(b => seams[b].size >= 8 && seams[b].size === seams[b+1].size &&
+              [...seams[b]].every(v => seams[b+1].has(v))),
+            boot: heel && sole && arch > .15 && Number.isFinite(arch) && tip > 0 && tip < .75 * ball };
+        });
+      });
+      t.ok(results.every(r => r.fit && r.seams && r.boot), 'Kesim, dikiş ve topuk biçimi korunmalı', results);
+    });
     await t.step('Bekleme, duraklatma, sahne değişimi ve ortak eyer ritmi', async () => {
       const result = await page.evaluate(() => {
         const e = {}, st = { mv: 0.6 };
