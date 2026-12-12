@@ -466,26 +466,18 @@ vec3 terrain(vec3 p, vec3 n, int t, out float matOut){
   }
   return col;
 }
-// World.waterDepth ile aynı kıyı uzaklığı. Kara karesinin en yakın
-// noktasını örnekle; kıyıya paralel keskin renk basamakları oluşmasın.
-float waterDepth(vec2 q){
-  vec2 cell = (floor(q / 16.0) + 0.5) * 16.0;
-  float best = tileAt(q) == 20 ? 36.0 : 676.0;
-  for (int j = -2; j <= 2; ++j) for (int i = -2; i <= 2; ++i) {
-    if (i == 0 && j == 0) continue;
-    vec2 center = cell + vec2(i, j) * 16.0;
-    vec2 d = max(abs(q - center) - 8.0, 0.0);
-    float d2 = dot(d, d);
-    if (d2 < best && !isWater(tileAt(center))) best = d2;
-  }
-  return sqrt(best) / 26.0;
+// Mavi kanalda karo merkezinin su tonu. Tür ve kar için texelFetch
+// kullanıldığından doğrusal süzme yalnızca su rengine uygulanır.
+float waterTone(vec2 q){
+  return textureLod(uTiles, (q / 16.0 - uTileRect.xy) / uTileRect.zw, 0.0).b;
 }
 vec3 waterCol(vec3 p, out float glint){
   vec2 q = floor(p.xz / uCell) * uCell;
   float b = bayer(p.xz / uCell);
   float t = uTime;
   glint = 0.0;
-  float d = clamp(waterDepth(q) + (vnoise(q * 0.08) - 0.5) * 0.09, 0.0, 1.0);
+  float tone = waterTone(q);
+  float d = clamp(tone + (vnoise(q * 0.08) - 0.5) * 0.09, 0.0, 1.0);
   int wi = int(clamp(d * 5.2 + (b - 0.5) * 0.9, 0.0, 5.0));
   vec3 col = uWaterR[wi];
   if (d < 0.42) {
@@ -495,8 +487,8 @@ vec3 waterCol(vec3 p, out float glint){
   }
   float dash = vnoise(vec2(q.x * 0.09 - t * 0.6, q.y * 0.5));
   if (dash > 0.78 && d > 0.2) col = mix(col, uWaterR[0], 0.55);
-  float wave = 0.05 + 0.045 * sin(t * 0.9 + vnoise(q * 0.05) * 6.0);
-  if (d < wave) col = vec3(0.91, 0.95, 0.92);
+  float wave = 0.029 + 0.012 * sin(t * 0.9 + vnoise(q * 0.05) * 6.0);
+  if (tone < wave) col = vec3(0.91, 0.95, 0.92);
   // Parıltı yüzey dalgasıyla hareket eder, iri kareler halinde yanıp sönmez.
   float gk = hash12(floor(q * vec2(0.58, 1.65)));
   if (gk > 0.976 && dash > 0.63 && d > 0.15) glint = 1.0;
@@ -938,7 +930,7 @@ void main(){
     }
     tileTexture(bytes, w, h) {
       const gl = this.gl;
-      return tex(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.NEAREST, bytes);
+      return tex(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR, bytes);
     }
     /* zemin izleri dokusu: 2D tuvalden (dünya pikseli başına bir piksel) yüklenir */
     decalUpload(cv) {

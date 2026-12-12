@@ -200,8 +200,11 @@ const FX = {
         k.rp = wake ? clamp(4 / spd, 0.12, 0.32) : 1.35;
         const a = Math.atan2(dy, dx), r = wagon ? 9 : kind === 'hoof' ? 6 : kind === 'paw' ? Math.max(1.5, e.def.wid * 0.48) : 4;
         if (wet) {
-          if (wake) this.wake(e.x, e.y, r, a, spd);
-          else this.ripple(e.x, e.y, r * 0.7, r + 4, 1.35);
+          // Sığda yalnız küçük adım halkaları, derinde gövdenin izi.
+          const f = Math.min(1, W.waterDepth(e.x, e.y) / 10);
+          const radius = r * (0.35 + 0.65 * f);
+          if (wake && f > 0.2) this.wake(e.x, e.y, radius, a, spd * f);
+          else if (!wagon) this.ripple(e.x, e.y, radius * 0.7, radius + 1.5 + 2.5 * f, wake ? 0.5 : 1.35);
         }
         if (wagon && wake && !e.motor) for (const wheel of Swimming.wheels(e)) {
           if (wheel.depth > 0) this.wake(wheel.x, wheel.y, 1.2, a, spd);
@@ -422,7 +425,7 @@ const FX = {
       // Su izleri dünya düzleminde kalır; iskele, köprü ve kumsala taşmaz.
       const W = G.world;
       if (r.angle !== undefined) ctx.strokeStyle = `rgba(217,245,238,${(1 - k) * 0.86})`;
-      if (r.angle === undefined && W.waterDepth(r.x, r.y) > rr + 0.5) {
+      if (r.angle === undefined && W.shoreDistance(r.x, r.y) > rr + 0.5) {
         ctx.beginPath(); ctx.ellipse(r.x, r.y, rr, rr * 0.55, 0, 0, TAU); ctx.stroke();
         continue;
       }
