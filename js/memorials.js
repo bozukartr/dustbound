@@ -131,13 +131,15 @@ const MemorialSystems = {
     const x = r.tile%WW*TS+8, y = (Math.floor(r.tile/WW)+1)*TS+8;
     if (v.phase === 'pray') {
       e.mv = 0;
-      e.ang = turnTo(e.ang,-Math.PI/2,dt*3);
+      e.ang = turnTo(e.ang,Math.atan2(y-TS-e.y,x-e.x),dt*3);
       v.time += dt;
       if (v.time >= 2 && r.last !== this.day) this.finishVisit(r,this.day);
       if (v.time >= 11) v.phase = 'back';
       return;
     }
-    const status = this.navStep(e,v.phase === 'across' ? x : site.x,v.phase === 'out' ? site.y+13*TS : y,dt,27,{near:3});
+    // Oyuncu mezarın önünde bekliyorsa aynı noktaya girmeye çalışmadan yanında dur.
+    const occupied = v.phase === 'across' && dist2(this.player.x,this.player.y,x,y) < 10**2;
+    const status = this.navStep(e,v.phase === 'across' ? x : site.x,v.phase === 'out' ? site.y+13*TS : y,dt,27,{near:occupied ? 14 : 3});
     if (status === 'fail') { e.remove = true; return; }
     if (status !== 'arrived') return;
     if (v.phase === 'out') { e.remove = true; return; }

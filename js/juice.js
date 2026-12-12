@@ -543,6 +543,7 @@ const Juice = {
     if (!k.act) return;
     k.a += dt;
     const u = k.a;
+    if (k.act === 'count') { Antics.countHooves(e,k,dt); return; }
     if (k.act === 'look') { e.idleA = k.dir * Math.sin(Math.min(1, u / 2.4) * TAU) * 0.7; if (u > 2.4) k.act = null; }
     else if (k.act === 'hat') { e.hatK = Math.sin(Math.min(1, u / 0.7) * Math.PI); if (u > 0.7) k.act = null; }
     else if (k.act === 'shake') { e.nod = Math.sin(u * 22) * 1.6 * (1 - u / 0.8); if (u > 0.8) k.act = null; }
@@ -761,6 +762,7 @@ const Juice = {
   },
   /* Çatıların ve ağaçların üstü: bayraklar, çamaşır ipleri, toz şeytanları */
   drawHigh(ctx, x0, y0, x1, y1) {
+    if (G.antics.fish) Antics.drawFish(ctx,G.antics.fish,(x,y,z) => [x,y-z]);
     const W = G.world, t = G.t, w = FX.wind, BS = W.buildings;
     for (let bi = 0; bi < BS.length; bi++) {
       const b = BS[bi], bx = b.x * TS, by = b.y * TS;
@@ -807,6 +809,7 @@ const Juice = {
   },
   /* Işıklandırmadan sonra: ateş böcekleri ve birikintilerde gece ışığı yansıması */
   drawGlow(ctx, x0, y0) {
+    if (G.antics.swarm) Antics.drawSwarm(ctx,G.antics.swarm,(x,y,z) => [x-x0,y-y0-z]);
     const t = G.t;
     if (this.flies.length) {
       ctx.globalCompositeOperation = 'lighter';

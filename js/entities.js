@@ -1370,8 +1370,8 @@ class Animal extends Ent {
     if (this.drownT > 6) this.hurt(9999, 'player', 'drown');
   }
   update(dt) {
-    if (this.dead) { this.deadT += dt; return; }
-    if (this.bound) { this.boundUpdate(dt); return; }
+    if (this.dead) { this.parade = null; this.deadT += dt; return; }
+    if (this.bound) { this.parade = null; this.boundUpdate(dt); return; }
     if (this.storyCoy && G.storyAnimal(this, dt)) return;   // hikâye çakalı tavuğa koşar
     const P = G.player, d = this.def;
     const pd = dist(this.x, this.y, P.x, P.y);
@@ -1383,7 +1383,8 @@ class Animal extends Ent {
     const sc = d.beh === 'flee' || d.beh === 'skittish' ? G.scentK(this) : 1;
     sense *= sc;
     if (d.tame && P.crouch && !P.riding) sense = 16;
-    if (this.state === 'idle' || this.state === 'wander') {
+    const paradeSpeed = this.parade ? Antics.follow(G,this,dt) : null;
+    if (paradeSpeed === null && (this.state === 'idle' || this.state === 'wander')) {
       if (d.beh === 'hostile' && pd < d.aggro * (G.isNight && d.night ? 1.3 : 1) * G.coatFx('aggro')) { this.state = 'attack'; this.t = 25; if (this.type === 'bear' || this.type === 'wolf' || this.type === 'cougar') Audio_.growl(this.type, this.x, this.y); }
       else if (d.beh === 'skittish' && pd < d.aggro && (P.hp < P.maxHp * 0.35 || G.isNight)) { this.state = 'attack'; this.t = 12; }
       else if ((d.beh === 'flee' || d.beh === 'skittish') && pd < sense) { this.state = 'flee'; this.t = rnd(5, 9); this.fleeFrom(P); if (sc > 1.2 && pd > sense / sc) G.scentFled(this); }
@@ -1394,7 +1395,8 @@ class Animal extends Ent {
       }
     }
     let target = 0;
-    if (this.state === 'wander') target = d.spd * 0.25;
+    if (paradeSpeed !== null) target = paradeSpeed;
+    else if (this.state === 'wander') target = d.spd * 0.25;
     else if (this.state === 'flee') {
       target = d.spd;
       const th = this.threat && !this.threat.dead && !this.threat.remove ? this.threat : null;

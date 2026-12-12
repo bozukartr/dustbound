@@ -1538,11 +1538,17 @@ const GameSystems = {
       !e.hide && !e.hostile && !e.mourning && !e.quest && !e.storyNpc && !e.child &&
       (e.state === 'idle' || e.state === 'walk' || e.state === 'sit') &&
       dist2(P.x,P.y,e.x,e.y) < 85*85 && !this.floorHid(e) && this.los(e.x,e.y,P.x,P.y));
-    if (!witness) return;
-    const line = kind === 'lantern'
-      ? this.oddLine(kind,witness.id,8,Tr('Mors biliyorum evlat. Az önce bir çuval patates sipariş ettin.'))
-      : this.oddLine(kind,witness.id,10,Tr('Boşuna eğilip kalkma. Düşürdüğün parayı tavuk yuttu.'));
-    if (line) witness.say(line,3.5);
+    const light = kind === 'lantern';
+    const birds = light ? [] : Antics.flock(this);
+    const signal = light && this.isNight && !this.insideB;
+    if (!witness && !birds.length && !signal) return;
+    const line = light
+      ? this.oddLine(kind,0,8,Tr('Mors biliyorum evlat. Az önce bir çuval patates sipariş ettin.'))
+      : this.oddLine(kind,0,10,Tr('Boşuna eğilip kalkma. Düşürdüğün parayı tavuk yuttu.'));
+    if (!line) return;
+    if (birds.length) Antics.march(this,birds);
+    if (signal) Antics.signal(this);
+    if (witness) witness.say(line,3.5);
   },
   whistle() {
     const P = this.player, h = this.horse;
@@ -1554,7 +1560,7 @@ const GameSystems = {
     if (P.riding) {
       if (P.riding === h) {
         const line = this.oddLine('saddle',h.id,2,Tr('Atın kulaklarını geriye çevirdi. Seni bulmuş gibi görünüyor.'));
-        if (line) UI.feed(line);
+        if (line) { Antics.answer(h,2); UI.feed(line); }
       }
       return;
     }
@@ -1563,7 +1569,7 @@ const GameSystems = {
     const d = dist(P.x, P.y, h.x, h.y);
     if (d <= 26) {
       const line = this.oddLine('nearby',h.id,3,Tr('At bir adım daha yaklaşırsa bu sefer o sana binecek.'));
-      if (line) UI.feed(line);
+      if (line) { Antics.answer(h,3); UI.feed(line); }
     }
     h.cnav = null; h._doorB = null;   // yeni çağrı: rota (ve oyuncu içerideyse kapıdaki bekleme yeri) baştan
     if (d > 1100) {
@@ -2537,12 +2543,17 @@ const GameSystems = {
     for (const p of W.pois) if (p.kind === 'camp' && !p.gone && dist2(P.x, P.y, p.x, p.y) < 26 * 26 && W.obj[p.ty * WW + p.tx] !== O.CAMPFIRE && this.campTakeable(p)) add(p.x, p.y, p.n, this.campPackActions(p), 2);
     // rafineri (3×3: merkezine yaklaşılamaz)
     { const r = this.refActs(P.x, P.y); if (r) add(r.x, r.y, r.label, r.acts, 4); }
+    const fish = this.antics.fish;
+    if (Antics.catchable(this,fish)) {
+      ck = fish;
+      add(fish.x,fish.y,Tr('Çırpınan Levrek'),[{ n:Tr('Balığı Yakala'), fn:() => Antics.catchFish(this,fish) }],20);
+    }
     // su
     const onT = W.tileAtPx(P.x, P.y);
     let wx = null, wy = null;
     for (const [dx, dy] of [[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10]]) { const t = W.tileAtPx(P.x + dx, P.y + dy); if (t === T.WATER || t === T.DEEP) { wx = P.x + dx; wy = P.y + dy; break; } if (t === T.HOTWATER) { add(P.x + dx, P.y + dy, Tr('Sıcak Kaynak'), [{ n: Tr('Kaplıcada Dinlen'), fn: () => this.hotSpring() }]); break; } }
     if (wx !== null) {
-      const acts = [{ n: Tr('Su İç'), fn: () => this.drinkWater(false) }, { n: Tr('Matarayı Doldur'), fn: () => this.fillCanteen() }, { n: Tr('Yıkan'), hold: 1.5, kneel: 'mouth', fn: () => this.wash() }];
+      const acts = [{ n: Tr('Su İç'), fn: () => this.drinkWater(false) }, { n: Tr('Matarayı Doldur'), fn: () => this.fillCanteen() }, { n: Tr('Yıkan'), hold: 1.5, kneel: 'mouth', fn: () => this.wash(wx,wy) }];
       if (P.has('fishing_rod')) acts.push({ n: Tr('Balık Tut'), fn: () => UI.startFishing() });
       if (P.has('gold_pan')) acts.push({ n: Tr('Altın Ele'), hold: 3, kneel: 'work', fn: () => this.panGold() });
       add(wx, wy, onT === T.WATER ? Tr('Nehir') : Tr('Su Kenarı'), acts, -6);
@@ -2972,13 +2983,15 @@ const GameSystems = {
     const P = this.player;
     if (!P.has('canteen')) { UI.feed(Tr('Mataran yok. Genel mağazadan alabilirsin.'), 'warn'); return; }
     const line = P.canteen === 5 && this.oddLine('canteen',0,2,Tr('Matara hâlâ 5/5. Altıncı yudumu cebine koymayı denedin.'));
+    if (line) Antics.spill(this);
     P.canteen = 5; UI.feed(line || Tr('🫗 Matara dolduruldu (5/5)'));
     this.qEvent('fill');
     Audio_.tone(300, 0.4, 'sine', 0.04, null, 0, 600);
   },
-  wash() {
+  wash(wx,wy) {
     const P = this.player;
     const line = P.clean >= 99 && this.oddLine('wash',0,2,Tr('Bu sefer de suyu sen temizledin.'));
+    if (line) Antics.beach(this,wx,wy);
     P.clean = 100;
     if (this.ambientTemp(P.x, P.y) < 8) {
       P.warmBuff = 0;

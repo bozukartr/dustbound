@@ -616,7 +616,7 @@
           const m = ActorMotion.sample(owner, slot, t, wx, wy, ang, st, g.timeScale || 1);
           horseMotion = m; ang = m.ang;
           const idle = owner._idle;
-          const paw = idle && idle.act === 'paw' ? Math.sin(Math.PI * Math.min(1.35, idle.a) / 0.45) ** 2 : 0;
+          const paw = idle?.act === 'count' ? Antics.paw(idle) : idle && idle.act === 'paw' ? Math.sin(Math.PI * Math.min(1.35, idle.a) / 0.45) ** 2 : 0;
           pose = HPOSE.motion(m, t, ph + (slot === 'horseR' ? 1.8 : 0), st, paw);
           const depth = W.waterDepth(wx, wy), swim = Swimming.blend(depth, 22);
           if (swim) pose = POSE.mix(pose, HPOSE.swim(t, ph), swim, 13);
@@ -1186,6 +1186,7 @@
   }
   // toz şeytanları: dönen toz halkaları yerden yükselir (bayrak ve çamaşır 3B sahnede)
   function juiceHigh3D(c, mx, my, VR) {
+    if (G.antics.fish) Antics.drawFish(c,G.antics.fish,w2s);
     const W = G.world, t = G.t, st = S.cam.st;
     for (const d of Juice.devils || []) {
       if (!inV(d.x, d.y, mx, my, VR + 60)) continue;
@@ -1225,6 +1226,7 @@
     c.globalCompositeOperation = 'source-over';
   }
   function glow3D(c, mx, my, VR) {
+    if (G.antics.swarm) Antics.drawSwarm(c,G.antics.swarm,w2s);
     const F = Juice.flies;
     if (!F || !F.length || !G.glowSpr) return;
     c.globalCompositeOperation = 'lighter';
