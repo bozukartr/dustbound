@@ -97,7 +97,11 @@ class Particles {
 // Önbellek kayda girmez ve oyun durunca aynı zaman örneği tekrar kullanılır.
 const ActorMotion = {
   tracks: new WeakMap(),
+  lootDuration: 1.25,
   ease(q) { q = clamp(q, 0, 1); return q * q * (3 - 2 * q); },
+  stride(speed, horse) {
+    return horse ? 32 + 22 * this.ease(speed / 2.6) : 13 + 8 * this.ease(speed);
+  },
   sample(owner, slot, t, x, y, ang, st, scale = 1) {
     let slots = this.tracks.get(owner);
     if (!slots) this.tracks.set(owner, slots = Object.create(null));
@@ -124,7 +128,7 @@ const ActorMotion = {
       m.pivot = follow(m.pivot, pivot, 19);
       m.mv = follow(m.mv, target, target > m.mv ? 16 : 13);
       if (m.mv < 0.002) m.mv = 0;
-      const stride = horse ? 32 + 22 * this.ease(m.mv / 2.6) : 16 + 10 * this.ease(m.mv);
+      const stride = this.stride(m.mv, horse);
       const reverse = dx * Math.cos(m.ang) + dy * Math.sin(m.ang) < -0.45 * distance;
       if (animal) {
         // Küçük ve büyük türlerin ayrı tempo bilgisini koru.
@@ -628,7 +632,7 @@ class Player extends Ent {
     const o = this._kp || (this._kp = { ang: 0, st: { kneel: '', kneelT: 0, kneelQ: 0 } });
     if (A) { o.ang = this.ang; o.st.kneel = 'mouth'; o.st.kneelQ = A.q; o.st.kneelT = A.t; return o; }
     o.ang = dist2(K.x, K.y, this.x, this.y) > 4 ? Math.atan2(K.y - this.y, K.x - this.x) : this.ang;
-    o.st.kneel = K.k; o.st.kneelT = K.t; o.st.kneelQ = K.k === 'mouth' ? Math.abs(Math.sin(K.t * Math.PI * 1.4)) : 0;
+    o.st.kneel = K.k; o.st.kneelT = K.t; o.st.kneelQ = K.k === 'loot' ? Math.min(1, K.t / ActorMotion.lootDuration) : K.k === 'mouth' ? Math.abs(Math.sin(K.t * Math.PI * 1.4)) : 0;
     return o;
   }
   /* öğürürken gövdenin öne kasılması (çizimde bakış yönüne kayma, px) */
@@ -1263,7 +1267,7 @@ class Player extends Ent {
     if (!this._lk || this._lkAge !== age || this._lkCoat !== this.coat || this._lkHat !== L.hat || this._lkMask !== mask) {
       const grey = clamp((age - 42) / 30, 0, 1);
       const coat = this.coat ? ITEMS[this.coat].coat : null;
-      this._lk = Object.assign({}, L, { hairNow: grey > 0 ? mixHex(L.hair, '#d8d4cc', grey) : L.hair, coat: coat && coat.col ? coat.col : L.coat, coatLen: coat ? coat.len : 0, mask });
+      this._lk = Object.assign({}, L, { hairNow: grey > 0 ? mixHex(L.hair, '#d8d4cc', grey) : L.hair, coat: coat && coat.col ? coat.col : L.coat, coatLen: coat ? coat.len : 0, outfit: coat?.style || 'jacket', mask });
       this._lkAge = age; this._lkCoat = this.coat; this._lkHat = L.hat; this._lkMask = mask; this._lkP = null;
     }
     // zehirliyken ten solgun yeşile çalar (ayrı ve kalıcı bir nesne: melez çizicinin sprite önbelleği bozulmaz)
@@ -1953,6 +1957,10 @@ class NPC extends Ent {
     if (this.mounted && !this.dead) {
       Spr.horse(ctx, this.x, this.y, this.hAng === undefined ? this.ang : this.hAng, this.mounted, { phase: this.phase, mv: this.mv, saddle: true });
       Spr.human(ctx, this.x + fx, this.y + fy, this.ang + fa, this.look, { riding: true, mount: this, aim: !rl && this.hostile && (this.isLaw || !!this.aggro), wk: this.weapon ? WEAPONS[this.weapon].kind : null, reload: rl });
+      return;
+    }
+    if (this.feud?.st === 'loot' && this.feud.searchT && !this.dead && !this.bound) {
+      Spr.human(ctx, this.x, this.y, this.ang, this.look, { kneel: 'loot', kneelQ: this.feud.searchT / ActorMotion.lootDuration });
       return;
     }
     if (this.state === 'hurt' && !this.dead) {

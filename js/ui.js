@@ -695,7 +695,7 @@ const UI = {
       if (this._scanT <= 0) { this.curInteract = G.findInteraction(); this._scanT = 0.1; }
     }
     const it = this.curInteract;
-    if (I.pressed('interact') && it && !this.workTarget) { this.holdTarget = it; this.holdT = 0; this.menuOpened = false; }
+    if (I.pressed('interact') && it && !this.workTarget && !this.autoSearch) { this.holdTarget = it; this.holdT = 0; this.menuOpened = false; }
     const tgt = this.holdTarget;
     let holdPct = 0;
     if (tgt) {
@@ -728,8 +728,10 @@ const UI = {
     }
     const workPct = this.workUpdate(dt, it);
     const lines = [];
-    const shown = this.holdTarget || this.workTarget || it;
-    if (shown) {
+    const shown = this.autoSearch || this.holdTarget || this.workTarget || it;
+    if (this.autoSearch) {
+      lines.push(`<div class="prompt-title">${shown.label}</div><div class="prompt holding" style="--p:${workPct.toFixed(2)}"><span>${this.autoSearch.action.n}</span></div>`);
+    } else if (shown) {
       const ea = this.eActs(shown), wa = this.wActs(shown), all = this.allActs(shown), qa = this.qAct(shown), mf = this.menuFirst(shown);
       const a0 = mf ? null : ea[0], w0 = wa[0];
       // görev rehberi: görevi ilerleten eylem işaretlenir; doğrudan ulaşılmayan bir seçenekse adı istemde yazar
@@ -774,6 +776,18 @@ const UI = {
      (atlı yolcu) iş ancak basılı tutulunca başlar. Döner: halkanın doluluğu */
   workUpdate(dt, it) {
     const P = G.player, I = Input;
+    // Menüden seçilen arama da oyun zamanı ile ilerler. Yürümek işlemi keser.
+    if (this.autoSearch) {
+      const { player, action, x, y } = this.autoSearch;
+      if (player !== P || P.mv > 0.15 || P.riding || P.carry || P.aiming || P.deadeye || P.hp <= 0 ||
+          dist(P.x, P.y, x, y) > 48 || !action.check()) { this.autoSearch = null; return 0; }
+      P.kneelAt('loot', x, y, 0.2);
+      const q = (this.autoSearch.t += dt) / action.hold;
+      if (q < 1) return q;
+      this.autoSearch = null; this.curInteract = null; this._scanT = 0;
+      action.fn();
+      return 0;
+    }
     if (P.aiming || P.deadeye) { this.workTarget = null; return 0; }   // kolda aynı tuş nişandayken Odak'tır
     if (I.pressed('work') && it && !this.holdTarget) {
       if (this.wActs(it).length) { this.workTarget = it; this.workT = 0; }
@@ -787,6 +801,9 @@ const UI = {
       this.workT += dt;
       const t = this.workT - (qa ? 0.25 : 0);
       if (t <= 0) return 0;
+      if (w0.kneel === 'loot' && (P.mv > 0.15 || P.riding || P.carry || !w0.check())) {
+        this.workTarget = null; return 0;
+      }
       if (w0.kneel) P.kneelAt(w0.kneel, tgt.x, tgt.y, 0.2);   // yerdeki işte diz çöker (bağlama, arama, deri yüzme...)
       // live: koşul basılı tutarken de sürmeli (ör. gizlice bayıltırken haydut dönüp seni görürse yarıda kalır)
       if (w0.live && w0.check && !w0.check()) { this.workTarget = null; this.curInteract = null; this._scanT = 0; if (w0.fail) w0.fail(); return 0; }
@@ -815,6 +832,11 @@ const UI = {
         label: a.n, qe: a.qe, qn: a.qn, cls: a === pa ? 'pref' : '', fn: () => {
           this.pop();
           if (a.check && !a.check()) { if (a.fail) a.fail(); else this.feed(Tr`Önce çömelerek (${Input.glyph('crouch')}) sakince yaklaş.`, 'warn'); return; }
+          if (a.kneel === 'loot') {
+            this.workTarget = this.holdTarget = null;
+            this.autoSearch = { player: G.player, action: a, label: it.label, x: it.x, y: it.y, t: 0 };
+            return;
+          }
           // nofade: kendi animasyonu olan iş (ör. kapı kırma) kararmadan yapılır
           if (a.hold && !a.nofade) { this.fade(() => a.fn(), ''); } else { if (a.dip) G.player.kneelAt('work', it.x, it.y, 0.42); a.fn(); }
         },

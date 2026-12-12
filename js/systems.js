@@ -2555,7 +2555,7 @@ const GameSystems = {
     if (e.eventType === 'injured' || e.eventType === 'snakebite') {
       if (!ev.done) {
         acts.push({ n: Tr('Yardım Et'), fn: () => this.helpStranger(e) });
-        acts.push({ n: Tr('Üstünü Ara (Soy)'), fn: () => { ev.done = true; this.earn(rnd(0.25, 1.5), ''); this.crime('robbery', e.x, e.y, e); this.addHonor(-4); e.say(Tr('Seni... alçak...')); } });
+        acts.push({ n: Tr('Üstünü Ara (Soy)'), hold: ActorMotion.lootDuration, kneel: 'loot', check: () => !ev.done && !e.remove && !e.dead, fn: () => { ev.done = true; this.earn(rnd(0.25, 1.5), ''); this.crime('robbery', e.x, e.y, e); this.addHonor(-4); e.say(Tr('Seni... alçak...')); } });
       } else acts.push({ n: Tr('Konuş'), fn: () => e.say(Tr('Sağ ol yabancı. Seni unutmayacağım.')) });
       return acts;
     }
