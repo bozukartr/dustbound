@@ -58,6 +58,59 @@
 
   /* ---------------- insan ---------------- */
   const BRIM = { cowboy: 4.1, boss: 4.2, wide: 4.6, straw: 4.6, fedora: 3.7 };
+  // Çene, elmacık kemiği, kaş ve alın için yükseklik, yarı genişlik,
+  // yüzün önü, ense ve burun çıkıntısı. X ileri, Z sağ.
+  function liveHead(m, L, skin, hair) {
+    const beard = L.beard === 4 ? L.beardLen : 0;
+    const rings = [
+      [19.05 - beard, 0.06, 1.17, 1.05, 0], [19.25 - beard * 0.8, 1.04, 2.04, -0.12, 0],
+      [19.68 - beard * 0.35, L.fem ? 1.4 : 1.64, 2.37, -0.9, 0], [20.3, 1.88, 2.48, -1.42, 0],
+      [20.93, 2.05, 2.43, -1.83, 0.14], [21.12, 2.14, 2.45, -1.98, 0.65],
+      [21.53, 2.21, 2.46, -2.08, 0.43], [22, 2.19, 2.33, -2.15, 0.27],
+      [22.51, 2.21, 2.53, -2.15, 0.06], [23.26, 2.25, 2.36, -2.07, 0],
+      [23.94, 2.01, 1.91, -1.82, 0], [24.42, 1.28, 1.22, -1.15, 0], [24.62, 0, 0, 0, 0],
+    ];
+    m.faceLook = { ...L, sex: L.fem ? 'f' : 'm', hair: L.baseHair || L.hair };
+    m.set({ bone: 3, mat: MAT.FACE });
+    m.surf(28, rings.length - 1, (u, v) => {
+      const [y, width, front, back, nose] = rings[Math.round(v * (rings.length - 1))];
+      const a = u * TAU, z = Math.sin(a) * width, c = Math.cos(a);
+      const x = lerp(back, front, (c + 1) / 2) + (c > 0 ? nose * Math.exp(-z*z / 0.18) : 0);
+      return [x, y, z];
+    }, ([x, y, z]) => {
+      const line = (L.hairStyle === 9 ? 24 : 23.75) - 0.16 * Math.abs(z) + (L.hairStyle === 5 ? 0.16 * z : 0);
+      if (y > line || (x < 0.55 && y > 20.5)) return hair;
+      return skin;
+    }, [0.1, 21.8, 0]);
+    // Ayrımın iki yanındaki saç alnı ve şakakları sarar.
+    const hs = L.hairStyle, bare = !L.hat || L.hat === 'none';
+    if (L.fem || hs !== 3) {
+      const wave = hs === 4 || hs === 7, lift = bare ? (wave ? 0.65 : 0.39) : 0;
+      const part = hs === 5 ? -0.88 : L.fem ? 0 : 0.78;
+      m.set({ mat: MAT.SOLID });
+      m.surf(28, 9, (u, v) => {
+        const a = (u - 0.5) * TAU, c = Math.cos(a), side = Math.sin(a);
+        const edge = 21.2 + 2.16 * ActorMotion.ease(c / 0.93) - 0.78 * Math.max(0, -c)
+          + 0.38 * Math.exp(-((a - part) ** 2) * 8) + (hs === 9 ? 0.38 : 0);
+        const top = 25.05 + lift, y = lerp(edge, top, Math.sin(v * Math.PI / 2));
+        const r = Math.sqrt(1 - Math.max(0, (y - 22.3) / (top - 22.3)) ** 2);
+        const curl = wave ? 0.095 * Math.sin(10 * a + 4 * v) : 0;
+        return [(2.73 + curl) * r * c + 0.12, y, (2.52 + curl) * r * side];
+      }, (p) => shade(hair, 0.067 * Math.sin(12 * Math.atan2(p[2], p[0]) + p[1])), [0, 22.2, 0]);
+      if (L.longHair) for (const side of [-1, 1]) {
+        m.tube([-0.75, 23, side * 1.77], [-1.3, 19, side * 1.85], 0.69, 0.78, hair, { seg: 7 });
+        if (wave) {
+          m.tube([1.1, 23.3, side * 1.87], [0.72, 21.8, side * 2.18], 0.45, 0.38, hair, { seg: 7 });
+          m.tube([0.72, 21.8, side * 2.18], [1.15, 20.25, side * 2.11], 0.38, 0.04, hair, { seg: 7 });
+        }
+      }
+    }
+    m.set({ mat: MAT.SOLID });
+    for (const side of [-1, 1]) {
+      m.ell(0.1, 21.63, side * 2.18, 0.39, 0.63, 0.29, skin, { nu: 8, nv: 5 });
+      m.ell(0.26, 21.65, side * 2.36, 0.18, 0.35, 0.12, shade(skin, -0.24), { nu: 6, nv: 4 });
+    }
+  }
   function buildHuman(L, ankles = false) {
     const m = new Mesh(6000);
     const skin = C(L.skin), coat = C(L.coat), pants = C(L.pants), shirt = C(L.shirt), hair = C(L.hair || '#3a2618');
@@ -94,6 +147,12 @@
     m.push(L.flatShirt ? M4.mul(M4.translate(2.45, 15.0, 0), M4.rotZ(0.15)) : M4.mul(M4.translate(2.42, 15.0, 0), M4.rotZ(-0.32)));
     m.box(0, 0, 0, 0.32, 2.7, 0.62, shirt);
     m.pop();
+    if (L.portrait) {
+      m.cyl(0, 17.7, 0, 1.57, 1.08, shade(coat, -0.13), { r2: 1.46, seg: 14, top: false });
+      for (const sd of [-1, 1]) {
+        m.tube([0.95, 18.32, sd * 1.27], [2.52, 16.2, sd * 0.75], 0.55, 0.21, shade(coat, 0.13), { seg: 5 });
+      }
+    }
     m.tube([-0.25, 16.8, -3.4], [-0.25, 16.8, 3.4], 1.6, 1.6, coat, { seg: 8 });
     if (L.badge) { B(2, MAT.SOLID); m.box(2.55, 15.2, -1.7, 0.25, 0.62, 0.62, C('#e0c050')); }
     if (L.backGun) { B(2, MAT.SOLID); m.push(M4.mul(M4.translate(-3.0, 14.5, 0), M4.rotX(0.75))); m.box(0, 0, 0, 0.5, 7.5, 0.6, C('#4a3020')); m.box(0, 5.5, 0, 0.3, 4, 0.3, IRON); m.pop(); }
@@ -119,23 +178,27 @@
     B(3, MAT.SOLID);
     m.tube([0, 17.4, 0], [0.12, 19.6, 0], 1.08, 1.0, skin, { seg: 8, caps: false });
     const hatOn = L.hat && L.hat !== 'none';
-    const faceCol = (p, n) => (n[0] > 0.12 && p[1] < 23.1 - Math.abs(p[2]) * 0.12) || (n[0] > -0.35 && p[1] < 20.6) ? skin : hair;
-    B(3, MAT.HAIR);
-    m.ell(0.2, 21.75, 0, 2.4, 2.55, 2.3, faceCol, { nu: 14, nv: 10 });
-    B(3, MAT.SOLID);
-    for (const sd of [-1, 1]) {
-      m.ell(0.2, 21.6, sd * 2.3, 0.55, 0.75, 0.35, skin, { nu: 6, nv: 4 });
-      m.box(2.38, 22.25, sd * 0.85, 0.2, 0.3, 0.26, HEYE);
+    if (L.portrait && L.mask !== 'sack') {
+      liveHead(m, L, skin, hair);
+    } else {
+      const faceCol = (p, n) => (n[0] > 0.12 && p[1] < 23.1 - Math.abs(p[2]) * 0.12) || (n[0] > -0.35 && p[1] < 20.6) ? skin : hair;
+      B(3, MAT.HAIR);
+      m.ell(0.2, 21.75, 0, 2.4, 2.55, 2.3, faceCol, { nu: 14, nv: 10 });
+      B(3, MAT.SOLID);
+      for (const sd of [-1, 1]) {
+        m.ell(0.2, 21.6, sd * 2.3, 0.55, 0.75, 0.35, skin, { nu: 6, nv: 4 });
+        m.box(2.38, 22.25, sd * 0.85, 0.2, 0.3, 0.26, HEYE);
+      }
+      m.box(2.56, 21.45, 0, 0.36, 0.45, 0.33, shade(skin, -0.12));
+      const bd = L.beard | 0, bc = shade(hair, -0.1);
+      if (bd === 1 || bd === 6) m.box(2.45, 20.75, 0, 0.26, 0.3, bd === 6 ? 1.4 : 1.05, bc);
+      else if (bd === 2 || bd === 7) { m.box(2.2, 19.6, 0, 0.5, 0.8, 0.7, bc); if (bd === 2) m.box(2.45, 20.75, 0, 0.26, 0.3, 1.0, bc); }
+      else if (bd === 4 || bd === 8) { B(3, MAT.HAIR); m.ell(1.55, 20.1, 0, 1.25, bd === 4 ? 1.35 : 1.0, 1.85, bc, { nu: 10, nv: 6 }); }
+      else if (bd === 5) for (const sd of [-1, 1]) m.box(0.9, 21.2, sd * 2.2, 0.6, 1.1, 0.3, bc);
     }
-    m.box(2.56, 21.45, 0, 0.36, 0.45, 0.33, shade(skin, -0.12));
-    const bd = L.beard | 0, bc = shade(hair, -0.1);
-    if (bd === 1 || bd === 6) m.box(2.45, 20.75, 0, 0.26, 0.3, bd === 6 ? 1.4 : 1.05, bc);
-    else if (bd === 2 || bd === 7) { m.box(2.2, 19.6, 0, 0.5, 0.8, 0.7, bc); if (bd === 2) m.box(2.45, 20.75, 0, 0.26, 0.3, 1.0, bc); }
-    else if (bd === 4 || bd === 8) { B(3, MAT.HAIR); m.ell(1.55, 20.1, 0, 1.25, bd === 4 ? 1.35 : 1.0, 1.85, bc, { nu: 10, nv: 6 }); }
-    else if (bd === 5) for (const sd of [-1, 1]) m.box(0.9, 21.2, sd * 2.2, 0.6, 1.1, 0.3, bc);
     if (L.mask === 'bandana') { B(3, MAT.CLOTH); m.ell(1.6, 20.2, 0, 1.4, 1.3, 2.25, C('#a02a20'), { nu: 10, nv: 6 }); }
     else if (L.mask === 'sack') { B(3, MAT.CLOTH); m.ell(0.2, 22.0, 0, 2.7, 2.95, 2.6, C('#b8a070'), { nu: 12, nv: 8 }); }
-    if (!hatOn && L.mask !== 'sack') { B(3, MAT.HAIR); m.ell(-0.25, 22.9, 0, 2.35, 1.6, 2.35, hair, { nu: 12, nv: 6, ymin: -0.2 }); }
+    if (!hatOn && L.mask !== 'sack' && !L.portrait) { B(3, MAT.HAIR); m.ell(-0.25, 22.9, 0, 2.35, 1.6, 2.35, hair, { nu: 12, nv: 6, ymin: -0.2 }); }
     if (L.longHair) { B(3, MAT.HAIR); m.ell(-1.6, 19.9, 0, 1.6, L.fem ? 3.6 : 2.8, 2.45, hair, { nu: 10, nv: 7 }); }
     if (L.bun) { B(3, MAT.HAIR); m.ell(-1.2, 24.4, 0, 1.4, 1.3, 1.4, shade(hair, -0.1), { nu: 8, nv: 5 }); }
     if (hatOn) {
@@ -374,6 +437,14 @@
         6: [-0.12, 0, 0.75 + 0.12 * turn - 0.08 * beat], 7: [0, 0, 0.77 - 0.1 * turn - 0.05 * breath],
       };
     },
+    loot(q) {
+      const p = POSE.kneel(), pocket = ActorMotion.ease((q - 0.68) / 0.28);
+      const search = Math.sin(q * 16) * (1 - pocket);
+      p.t[1] = [0.25, -3.9, 0.22 * search];
+      p[2] = [0.05 * search, 0.12 * search, -0.91 + 0.31 * pocket];
+      p[3] = [0, -0.14 * search, -0.06 + pocket * 0.18];
+      return p;
+    },
     kneel() {
       return { t: { 1: [-0.4, -3.6, 0] }, 2: [0, 0, 0.35], 3: [0, 0, 0.2], 8: [0, 0, 1.4], 9: [0, 0, -1.55], 10: [0, 0, -0.1], 11: [0, 0, -1.55], 4: [0.1, 0, 0.9], 5: [0, 0, 0.5], 6: [-0.1, 0, 1.0], 7: [0, 0, 0.6] };
     },
@@ -505,6 +576,29 @@
     p[side < 0 ? 4 : 6] = [q[0], 0, q[1]]; p[side < 0 ? 5 : 7] = [0, 0, q[2]];
   }
 
+  // Hareketli bir hedefi iki eklemle yakala. Önce dirseğin açısını kol
+  // uzunluklarından, sonra omuzun eğim ve yönünü el vektöründen bul.
+  // Açılar göğüs uzayındadır, gövdenin dönüşü tutuşu bozamaz.
+  function contactHands(p, B, frame, weight, lootQ) {
+    const local = M4.mul(M4.invert(B.subarray(32, 48)), frame);
+    const pocket = lootQ == null ? 0 : ActorMotion.ease((lootQ - 0.68) / 0.28);
+    for (const side of [-1, 1]) {
+      const arm = side < 0 ? 4 : 6, pull = side > 0 ? pocket : 0;
+      const s = lootQ == null ? 0 : Math.sin(lootQ * 16) * side;
+      const target = lootQ == null ? [3.55, 29.55, side * 1.02] :
+        V3.lerp([7 + s, 4.35 + 0.35 * s, side * (1.85 + 0.5 * s)], [1.5, 6.6, 3.15], pull);
+      const [x, y, z] = V3.sub(M4.xform(local, target), HUMAN_SK.piv[arm]);
+      const a = Math.hypot(0.35, 3.7), b = Math.hypot(0.35, 3.95);
+      const bend = Math.acos(clamp((x*x + y*y + z*z - 0.45**2 - a*a - b*b) / (2*a*b), -0.95, 0.9999))
+        + Math.atan2(0.35, 3.7) - Math.atan2(0.35, 3.95);
+      const v = V3.add([0.35, -3.7, side * 0.35], rZ([0.35, -3.95, side * 0.1], bend));
+      const tilt = Math.asin(clamp(y / Math.hypot(v[0], v[1]), -1, 1)) - Math.atan2(v[1], v[0]);
+      const yaw = Math.atan2(v[2], rZ(v, tilt)[0]) - Math.atan2(z, x);
+      p[arm] = V3.lerp(p[arm], [0, yaw, tilt], weight);
+      p[arm + 1] = V3.lerp(p[arm + 1], [0, 0, bend], weight);
+    }
+  }
+
   /* ---------------- at ---------------- */
   function buildHorse(L) {
     const m = new Mesh(8000);
@@ -556,8 +650,8 @@
       m.set({ flags: 0 });
       B(1);
       m.ell(0.3, 26.6, 0, 3.7, 1.05, 2.75, (p) => Math.hypot((p[0] - 0.3) / 3.7, p[2] / 2.75) < 0.62 ? lh : lc, { nu: 14, nv: 6 });
-      m.cyl(3.55, 26.6, 0, 0.75, 1.8, lc, { seg: 8 });
-      m.ell(3.65, 28.5, 0, 0.75, 0.42, 0.75, lh, { nu: 8, nv: 4 });
+      m.cyl(3.55, 26.6, 0, 0.7, 2.95, lc, { seg: 8 });
+      m.ell(3.55, 29.55, 0, 0.88, 0.45, 1.12, lh, { nu: 8, nv: 4 });
       m.box(-2.9, 27.6, 0, 0.6, 0.95, 2.25, lc);
       for (const sd of [-1, 1]) {
         m.box(0.4, 22.0, sd * 4.75, 0.45, 4.0, 0.16, lc);
@@ -1834,5 +1928,5 @@
     generic(m, x, z, col = '#6a4a2c', h = 8) { m.set({ mat: MAT.SOLID, flags: 0, bone: 0 }); m.box(x, h / 2, z, 6, h / 2, 5, C(col), { top: shade(C(col), 0.1) }); },
   };
 
-  Object.assign(D3, { HUMAN_SK, LIVE_SK, HORSE_SK, skelPose, buildHuman, POSE, CROUCH, legIK, armPose, reach, ropeAttach, buildRopeBind, buildHorse, HPOSE, buildAnimal, animalSkel, animalPose, P3, FURN });
+  Object.assign(D3, { HUMAN_SK, LIVE_SK, HORSE_SK, skelPose, contactHands, buildHuman, POSE, CROUCH, legIK, armPose, reach, ropeAttach, buildRopeBind, buildHorse, HPOSE, buildAnimal, animalSkel, animalPose, P3, FURN });
 })();

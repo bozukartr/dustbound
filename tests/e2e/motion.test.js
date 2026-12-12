@@ -73,6 +73,68 @@ module.exports = {
       }));
       t.ok(ok, 'Üzengi adımı ve son eyer pozu');
     });
+    await t.step('Binici dönüşte ve koşuda eyer kaşını bırakmaz', async () => {
+      const err = await page.evaluate(() => {
+        let max = 0;
+        for (let i = 0; i < 90; i++) {
+          const phase = i / 9, turn = Math.sin(phase), root = D3.M4.translate(-0.45, 18.4, 0);
+          const pose = D3.POSE.ride(i / 30, i / 60, 0.7, phase, turn, 0.1 * turn);
+          pose[2][1] -= turn * 0.38; pose[2][2] -= 0.22;
+          const B = new Float32Array(16 * D3.LIVE_SK.n);
+          D3.skelPose(D3.LIVE_SK, pose, root, B);
+          D3.contactHands(pose, B, D3.M4.ident(), 1, null);
+          D3.skelPose(D3.LIVE_SK, pose, root, B);
+          for (const side of [-1, 1]) {
+            const i = side < 0 ? 5 : 7;
+            const [x, y, z] = D3.M4.xform(B.subarray(i * 16, i * 16 + 16), [0.6, 9.25, side * 4.55]);
+            max = Math.max(max, Math.hypot(x - 3.55, y - 29.55, z - side * 1.02));
+          }
+        }
+        return max;
+      });
+      t.ok(err < 0.05, 'İki el de eyerle temas etmeli', err);
+    });
+    await t.step('NPC aramayı bitirmeden para aktarılmaz', async () => {
+      const ok = await page.evaluate(() => {
+        const v = { x: 9, y: 0, dead: true, money: 4 };
+        const b = { x: 0, y: 0, ang: 0, money: 1, feud: { v, st: 'loot', t: 4 } };
+        const tick = dt => FeudSystems.robberStep.call({ player: {} }, b, dt, 300);
+        tick(0.4);
+        if (!b.feud.searchT || b.money !== 1 || v.looted) return false;
+        tick(ActorMotion.lootDuration - 0.39);
+        return v.looted && v.money === 0 && b.money === 5 && b.feud.st === 'leave';
+      });
+      t.ok(ok, 'Ganimet son harekette alınmalı');
+    });
+    await t.step('Menüden başlatılan arama yürüyünce iptal olur', async () => {
+      const ok = await page.evaluate(() => {
+        const p = G.player, old = { mv: p.mv, kneel: p.kneel };
+        const ui = Object.create(UI);
+        let taken = 0;
+        const start = () => {
+          ui.autoSearch = { player: p, x: p.x + 9, y: p.y, t: 0,
+            action: { hold: ActorMotion.lootDuration, check: () => true, fn: () => taken++ } };
+        };
+        try {
+          start(); p.mv = 0; ui.workUpdate(0.2);
+          if (p.kneelPose()?.st.kneel !== 'loot' || taken) return false;
+          p.mv = 1; ui.workUpdate(0.1);
+          if (ui.autoSearch || taken) return false;
+          start(); p.mv = 0; ui.workUpdate(ActorMotion.lootDuration);
+          return !ui.autoSearch && taken === 1;
+        } finally { Object.assign(p, old); }
+      });
+      t.ok(ok, 'Yalnızca tamamlanan arama sonuç vermeli');
+    });
+    await t.step('Portre detayları oyun yüzüne yansır', async () => {
+      const result = await page.evaluate(() => {
+        const L = { ...G.player.look, sex: 'm', beard: 0, eyes: '#4a6a8a' };
+        const pixels = l => PortraitArt.faceMap(l).getContext('2d').getImageData(0, 0, 192, 256).data;
+        const a = pixels(L), b = pixels({ ...L, eyes: '#3a2a1a' }), c = pixels({ ...L, beard: 4 });
+        return { eyes: a.some((v, i) => v !== b[i]), beard: a.some((v, i) => v !== c[i]) };
+      });
+      t.ok(result.eyes && result.beard, 'Göz rengi ve sakal görünmeli', result);
+    });
     await t.step('Bekleme, duraklatma, sahne değişimi ve ortak eyer ritmi', async () => {
       const result = await page.evaluate(() => {
         const e = {}, st = { mv: 0.6 };

@@ -82,10 +82,7 @@ const PortraitArt = {
   },
 
   /* ---------------- ana çizim ---------------- */
-  draw(ctx, W, H, look, age) {
-    ctx.save();
-    ctx.clearRect(0, 0, W, H);
-    ctx.scale(W / 200, H / 240);
+  features(look, age) {
     const f = look.sex === 'f';
     const grey = clamp((age - 42) / 30, 0, 1);
     const hat = look.hat && look.hat !== 'none' && LOOKS.hatN[look.hat] ? look.hat : null;
@@ -103,6 +100,24 @@ const PortraitArt = {
     // şapkanın alnı kestiği çizgi (saç bunun üstünde gizlenir)
     P.hatLine = hat === 'bonnet' ? P.by - 6 : hat === 'cloche' ? P.by + 5 : P.by;
     P.dark = this.lum(P.skin) < 0.42;
+    return P;
+  },
+  // Portre ile aynı yüz katmanları. Doku 96×128 portre birimini kaplar.
+  faceMap(look) {
+    const canvas = makeCanvas(192, 256), ctx = canvas.getContext('2d');
+    const P = this.features(look, look.age || 30);
+    P.map = true;
+    ctx.setTransform(2, 0, 0, 2, -104, -96);
+    this.head(ctx, P);
+    this.face(ctx, P);
+    this.beard(ctx, P);
+    return canvas;
+  },
+  draw(ctx, W, H, look, age) {
+    ctx.save();
+    ctx.clearRect(0, 0, W, H);
+    ctx.scale(W / 200, H / 240);
+    const P = this.features(look, age), { hat } = P;
     this.backdrop(ctx, P);
     ctx.save();
     ctx.translate(100, 141); ctx.scale(1.22, 1.22); ctx.translate(-100, -112);
@@ -858,7 +873,7 @@ const PortraitArt = {
     if (o.shade !== false) { this.soft(g, 85, P.cy + 20, 14, 14, this.hi(h, 0.3), 0.3); this.soft(g, 118, P.cy + 30, 14, 24, this.sh(h, -0.6), 0.4); }
     if (o.lines) for (const line of o.lines(r)) { const mp = line[(line.length / 2) | 0], v = clamp(0.65 - (mp[0] - 94) / 50 + (r() - 0.5) * 0.4, 0, 1); this.clump(g, line, 1.6 + r() * 1.1, this.mix(this.sh(h, -0.35), this.hi(h, 0.12), v), this.mix(h, this.hi(h, 0.4), v), this.sh(h, -0.62)); }
     // kıllar renk, saydamlık ve kalınlık gruplarına toplanıp tek seferde çizilir (binlerce ayrı çizim yerine)
-    const n = Math.round((x1 - x0) * (y1 - y0) * (o.dens || 1.2)), B = new Map();
+    const n = Math.round((x1 - x0) * (y1 - y0) * (o.dens || 1.2) * (P.map ? 0.17 : 1)), B = new Map();
     for (let i = 0; i < n; i++) {
       const x = lerp(x0, x1, r()), y = lerp(y0, y1, r()), a = o.dir(x, y) + (r() - 0.5) * 0.6, l = (o.len || 2.6) * (0.55 + r() * 0.8), b = (r() - 0.5) * l * 0.6;
       const L = clamp(0.62 - (x - 96) / 50 - (y - y0) / Math.max(10, y1 - y0) * 0.35, 0, 1);

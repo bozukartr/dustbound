@@ -221,9 +221,10 @@
 
   /* ---------------- canlılar: yakalanan çizimlerden 3B aktörler ---------------- */
   const hatCol = (L) => (typeof hatColor === 'function' ? hatColor(L.hat, L.hatCol) : L.hatCol) || '#3a2a1e';
-  function humanLook(L, st) {
+  function humanLook(L, st, age = 30) {
     const fem = L.sex === 'f', hs = L.hairStyle | 0;
     return {
+      portrait: true, baseHair: L.hair, eyes: L.eyes || '#3a2a1a', beardLen: Math.round((L.beardLen ?? 1) * 10) / 10, hairStyle: hs, age: Math.floor(age),
       skin: L.skin || '#e0b48c', hair: L.hairNow || L.hair || '#3a2618', hat: L.hat || 'none', hatCol: hatCol(L), coat: L.coat || '#5a4a3a', coatLen: L.coatLen || 0,
       shirt: L.shirt || '#d8cdb4', pants: L.pants || '#3a3024', beard: L.beard | 0, mask: L.mask || null, fem,
       longHair: fem ? [0, 1, 4, 5, 7].includes(hs) : [1, 4, 7].includes(hs), bun: fem && (hs === 2 || hs === 6),
@@ -459,7 +460,7 @@
       let X = wx - sc.OX, Z = wy - sc.OZ, ang = (c.ang || 0) + rot;
       if (c.k === 'h') {
         const fh = fz(wx, wy);   // iki katlı yapıda merdiven ve üst kat
-        const st = c.st, L = humanLook(c.look || {}, st);
+        const st = c.st, L = humanLook(c.look || {}, st, c.e === P ? g.age : c.e?.age);
         const key = 'live|' + JSON.stringify(L);
         const mesh = meshFor(key, () => buildHuman(L, true));
         const ph = ((c.e && c.e.id) || 0) * 1.7;
@@ -470,7 +471,8 @@
         const saddle = !veh && (st.riding || mounting) && K.saddles.get(mount);
         const motion = ActorMotion.sample((veh ? c.look : c.e) || c.look || c, 'human', t, wx, wy, ang, st, g.timeScale || 1);
         ang = motion.ang;
-        let pose, y = 0, lie = false, ck = 0, seatRoot;
+        let pose, y = 0, lie = false, ck = 0, seatRoot, grip = 0;
+        const handsFree = !st.aim && !st.act && !st.hold && !st.reload && !st.swing && st.rope == null;
         if (st.lying || st.dead) {
           pose = POSE.lie(); lie = true;
           if (st.sleep !== undefined) pose.t = { 2: [0.19 * st.sleep, 0, 0] };
@@ -496,6 +498,7 @@
           const gait = saddle && saddle.motion;
           const ride = POSE.ride(t, gait ? gait.mv : 0, ph, gait ? gait.phase : 0, gait ? gait.turn : 0, saddle ? saddle.pitch : 0);
           pose = POSE.mount(t, ph, k, side, ride);
+          if (saddle && handsFree) grip = ActorMotion.ease((k - 0.48) / 0.42);
         } else if (st.riding && (st.car || (mount && mount.motor))) {
           pose = POSE.sit(t, ph, 'table'); y = CAR_SEAT_Y;
         } else if (st.riding) {
@@ -510,7 +513,9 @@
               // Kalça ve bacaklar eyerle döner. Baş ve omuzlar bağımsız bakabilir.
               seatRoot = M4.mul(saddle.body, M4.translate(-0.45, y, 0));
               const twist = clamp(angDiff(saddle.ang, ang), -1.55, 1.55);
-              pose[2][1] -= twist * 0.78; pose[3][1] -= twist * 0.22;
+              grip = handsFree ? 1 : 0;
+              const bodyTurn = grip ? 0.25 : 0.78;
+              pose[2][1] -= twist * bodyTurn; pose[3][1] -= twist * (1 - bodyTurn);
             }
           }
         } else {
@@ -519,7 +524,9 @@
           if (walking) pose = POSE.mix(pose, POSE.walk(m.phase, m.mv, m.turn, m.pivot, st.gait, !m.kneel), walking);
           ck = ActorMotion.ease(m.crouch);
           if (ck) pose = POSE.mix(pose, POSE.crouch(t, ph, m.phase, m.mv, !!st.cower), ck);
-          if (m.kneel) pose = POSE.mix(pose, POSE.kneel(), ActorMotion.ease(m.kneel));
+          if (st.kneel === 'loot') m.lootQ = st.kneelQ || 0;
+          else if (!m.kneel || st.kneel) m.lootQ = null;
+          if (m.kneel) pose = POSE.mix(pose, m.lootQ != null ? POSE.loot(m.lootQ) : POSE.kneel(), ActorMotion.ease(m.kneel));
           if (m.shiftX || m.shiftY) {
             const shift = 1 - ActorMotion.ease(m.seat / 0.55);
             X += m.shiftX * shift; Z += m.shiftY * shift;
@@ -538,10 +545,11 @@
               pose = POSE.mix(pose, kneeling, ActorMotion.ease(m.kneel), LIVE_SK.n);
             }
           }
-          if (!st.aim && !st.act && !st.hold && !st.reload && !st.swing && st.rope == null) {
+          if (handsFree) {
             POSE.gesture(pose, st, t, ph);
           }
         }
+        if (grip) pose[2][2] -= 0.22 * grip;
         if (!lie) armPose(pose, st);
         else if (st.tied || st.lasso) {
           // ipli: kollar gövdeye bağlı (sargılar kolların üstünden geçer); bağlıysa bacaklar bitişik
@@ -576,12 +584,19 @@
         else if (seatRoot) root = seatRoot;
         else root = M4.mul(M4.translate(X, y * scl + fh, Z), M4.mul(M4.rotY(-ang), M4.scale(scl, scl, scl)));
         const B = bones(); skelPose(LIVE_SK, pose, root, B); next();
+        const search = !lie && !st.riding && !mounting && handsFree && motion.lootQ != null && motion.kneel;
+        if (grip || search) {
+          D3.contactHands(pose, B, grip ? saddle.body : root, grip || ActorMotion.ease(search), grip ? null : motion.lootQ);
+          skelPose(LIVE_SK, pose, root, B);
+        }
         if (c.e === P && !lie) handOf(P, B, sc, g);
         if (lie && (st.tied || st.lasso) && c.e) ropeBound(K, c.e, 'h', null, !!st.tied, B, sc, g);
         // yük taşıyan: oyuncunun omzundaki ya da elindeki yük, kasabalının elindeki sandık
         const ld = lie || !c.e ? null : c.e === P ? playerLoad(P) : st.hold === 'crate' ? NPC_CRATE : null;
         if (ld) carryOn(K, ld, pose, root, B, ang);
-        out.push({ mesh, bones: B });
+        const blinkTime = (t + ph) % (3.8 + 0.85 * Math.sin(ph));
+        const blink = lie ? +(!!st.dead || st.sleep !== undefined) : 1 - ActorMotion.ease(Math.abs(blinkTime - 1.83) / 0.095);
+        out.push({ mesh, bones: B, blink, player: c.e === P });
       } else if (c.k === 'horse') {
         const st = c.st, L = c.look || {};
         const HL = { col: L.col || '#7a5434', mane: L.mane || '#1a1410', blaze: !!L.blaze, saddle: !!st.saddle, bags: !!st.bags, blanket: L.blanket || L.rug || '#8a2a20' };

@@ -1193,8 +1193,8 @@ const HY = (() => {
         P.push({ c: [7.2, 0, 11.8, 0, 0.62], col: IRON, h: 19.9, dome: 0.4 }); P.push({ e: [8, 0, 0.95, 0.85], col: rgb('#3a3a40'), h: 20.1, dome: 0.5 });
       }
     } else if (st.riding) {
-      // dizginler önde iki elde
-      armPart(P, coat, skin, -1, 4.8, -2.4, 18.6); armPart(P, coat, skin, 1, 4.8, 2.4, 18.6);
+      // Eller eyer kaşının iki yanında.
+      armPart(P, coat, skin, -1, 3.45, -0.9, 17.4); armPart(P, coat, skin, 1, 3.45, 0.9, 17.4);
     } else {
       const swg = st.swing || 0;
       if (!swg && !st.hold && st.anim && gestureParts(P, st, coat, skin, sw)) { /* jest (Klasik'te de elinde yük varken jest yok) */ }
@@ -1436,7 +1436,7 @@ const HY = (() => {
       else headParts(P, L, hx, { head: st.head });
       return P;
     }
-    const K = st.kneel, lean = K === 'work' || K === 'mouth' || K === 'lift' ? 1 : K === 'clutch' ? 0.8 : K === 'pray' ? 0.6 : 0.3;
+    const K = st.kneel, lean = K === 'work' || K === 'loot' || K === 'mouth' || K === 'lift' ? 1 : K === 'clutch' ? 0.8 : K === 'pray' ? 0.6 : 0.3;
     for (const sd of [-1, 1]) {
       P.push({ e: [-5.2, sd * 2.25, 1.2, 0.95], col: boot, h: 3, dome: 1 });
       P.push({ c: [-4.4, sd * 2.2, 2.8, sd * 2.2, 1.1], col: pants, h: 6, dome: 1.5 });
@@ -1445,7 +1445,12 @@ const HY = (() => {
     if (L.coatLen) P.push({ e: [-2.6, 0, 2.6 + L.coatLen * 1.2, 4.4], col: sh(coat, -0.15), h: 10, dome: 2.5 });
     const tx = -0.4 + lean * 0.5;
     P.push({ e: [tx, 0, 3.0, 4.5], col: (x, y) => x > tx + 1.2 && Math.abs(y) < 0.75 + (x - tx - 1.2) * 0.4 ? shirt : coat, h: 16, dome: 3.6, tex: cloth });
-    if (K === 'work') { const j = st.kneelJ || 0; armPart(P, coat, skin, -1, 6.9 + j, -2, 14, 3.4, -4.3); armPart(P, coat, skin, 1, 6.9 - j, 2, 14, 3.4, 4.3); }
+    if (K === 'loot') {
+      const q = st.kneelQ || 0, pull = ActorMotion.ease((q - 0.68) / 0.28);
+      armPart(P, coat, skin, -1, 6.1 + Math.sin(q * 13), -2, 14, 3.4, -4.3);
+      armPart(P, coat, skin, 1, 7.4 - 6 * pull - Math.sin(q * 13), 1.4 + 2 * pull, 14 + 3 * pull, 3.4, 4.3);
+    }
+    else if (K === 'work') { const j = st.kneelJ || 0; armPart(P, coat, skin, -1, 6.9 + j, -2, 14, 3.4, -4.3); armPart(P, coat, skin, 1, 6.9 - j, 2, 14, 3.4, 4.3); }
     else if (K === 'look') { armPart(P, coat, skin, -1, 3.2, -2.7, 14); armPart(P, coat, skin, 1, 7.3, 1.3, 14, 3.6, 4.2); }
     else if (K === 'mouth') { const q = clamp01(st.kneelQ || 0), hx = 7 + (4.4 - 7) * q; armPart(P, coat, skin, -1, hx, -0.9, q > 0.5 ? 27.5 : 14, 3, -4.3); armPart(P, coat, skin, 1, hx, 0.9, q > 0.5 ? 27.5 : 14, 3, 4.3); }
     else if (K === 'pray') { armPart(P, coat, skin, -1, 4.4, -0.7, 17, 2.4, -3.6); armPart(P, coat, skin, 1, 4.4, 0.7, 17, 2.4, 3.6); }
@@ -1684,6 +1689,7 @@ const HY = (() => {
     if (st.sleep !== undefined) { const b = st.sleep > 0 ? 1 : 0; ex.sleep = b; key += 'z' + b + (st.blanket || ''); }
     if (st.kneel) {
       key += 'K' + st.kneel;
+      if (st.kneel === 'loot') { ex.kneelQ = Math.round((st.kneelQ || 0) * 14) / 14; key += ex.kneelQ; }
       if (st.kneel === 'work') { const j = Math.sin((st.kneelT || 0) * 9) > 0 ? 0.9 : -0.9; ex.kneelJ = j; key += j > 0 ? 1 : 0; }
       if (st.kneel === 'mouth') { const qm = (st.kneelQ || 0) < 0.33 ? 0 : (st.kneelQ || 0) < 0.67 ? 0.5 : 1; ex.kneelQ = qm; key += qm; }
     }
@@ -2263,6 +2269,11 @@ const HY = (() => {
         if (e.die && e.dead) { const p = Juice.diePose(e); if (p.stage !== 'lie') { creatureShadow(fc, e.x, e.y, 2.8, 2.4, p.stage === 'stagger' ? 22 : 14, sd, shk); human(e.x, e.y, p.ang, e.look, Juice.dieSt(p), e, 0, e.child ? 0.7 : 1); continue; } }
         const fo = Juice.flinchOff(e), fx = fo ? fo[0] : 0, fy = fo ? fo[1] : 0, fa = fo ? fo[2] : 0;
         const rl = e.weapon && e.reloadT > 0 && !e.dead ? Juice.reloadSt(e, e.weapon, e.reloadDur) : null;
+        if (e.feud?.st === 'loot' && e.feud.searchT && !e.dead && !e.bound && !e.mounted) {
+          creatureShadow(fc, e.x, e.y, 2.8, 2.4, 14, sd, shk);
+          human(e.x, e.y, e.ang, e.look, { kneel: 'loot', kneelQ: e.feud.searchT / ActorMotion.lootDuration }, e);
+          continue;
+        }
         if (e.mounted && !e.dead) { creatureShadow(fc, e.x, e.y, 6, 4, 26, sd, shk); horse(e.x, e.y, e.hAng === undefined ? e.ang : e.hAng, e.mounted, { phase: e.phase, mv: e.mv, saddle: true }); human(e.x + fx, e.y + fy, e.ang + fa, e.look, { riding: true, mount: e, aim: !rl && e.hostile && e.aggro !== false, wk: e.weapon ? WEAPONS[e.weapon].kind : null, reload: rl }, e); continue; }
         const sc = e.child ? 0.7 : 1;
         if (e.dead || e.state === 'hurt' || e.bound) {

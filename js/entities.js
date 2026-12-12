@@ -97,6 +97,7 @@ class Particles {
 // Önbellek kayda girmez ve oyun durunca aynı zaman örneği tekrar kullanılır.
 const ActorMotion = {
   tracks: new WeakMap(),
+  lootDuration: 1.25,
   ease(q) { q = clamp(q, 0, 1); return q * q * (3 - 2 * q); },
   stride(speed, horse) {
     return horse ? 32 + 22 * this.ease(speed / 2.6) : 13 + 8 * this.ease(speed);
@@ -631,7 +632,7 @@ class Player extends Ent {
     const o = this._kp || (this._kp = { ang: 0, st: { kneel: '', kneelT: 0, kneelQ: 0 } });
     if (A) { o.ang = this.ang; o.st.kneel = 'mouth'; o.st.kneelQ = A.q; o.st.kneelT = A.t; return o; }
     o.ang = dist2(K.x, K.y, this.x, this.y) > 4 ? Math.atan2(K.y - this.y, K.x - this.x) : this.ang;
-    o.st.kneel = K.k; o.st.kneelT = K.t; o.st.kneelQ = K.k === 'mouth' ? Math.abs(Math.sin(K.t * Math.PI * 1.4)) : 0;
+    o.st.kneel = K.k; o.st.kneelT = K.t; o.st.kneelQ = K.k === 'loot' ? Math.min(1, K.t / ActorMotion.lootDuration) : K.k === 'mouth' ? Math.abs(Math.sin(K.t * Math.PI * 1.4)) : 0;
     return o;
   }
   /* öğürürken gövdenin öne kasılması (çizimde bakış yönüne kayma, px) */
@@ -1956,6 +1957,10 @@ class NPC extends Ent {
     if (this.mounted && !this.dead) {
       Spr.horse(ctx, this.x, this.y, this.hAng === undefined ? this.ang : this.hAng, this.mounted, { phase: this.phase, mv: this.mv, saddle: true });
       Spr.human(ctx, this.x + fx, this.y + fy, this.ang + fa, this.look, { riding: true, mount: this, aim: !rl && this.hostile && (this.isLaw || !!this.aggro), wk: this.weapon ? WEAPONS[this.weapon].kind : null, reload: rl });
+      return;
+    }
+    if (this.feud?.st === 'loot' && this.feud.searchT && !this.dead && !this.bound) {
+      Spr.human(ctx, this.x, this.y, this.ang, this.look, { kneel: 'loot', kneelQ: this.feud.searchT / ActorMotion.lootDuration });
       return;
     }
     if (this.state === 'hurt' && !this.dead) {
