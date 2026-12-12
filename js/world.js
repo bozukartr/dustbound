@@ -83,7 +83,7 @@ const O = {
   // elektrik gelen kasabada: elektrikli sokak lambası ve elektrik direği (js/devworld.js)
   ELAMP: 32, UPOLE: 33,
   // petrol (js/tycoon.js): yüzeydeki kara sızıntı, sondaj kulesi, depolama tankı, rafineri (3×3)
-  SEEP: 34, DERRICK: 35, OILTANK: 36, REFINERY: 37, FIELDNOTE: 38,
+  SEEP: 34, DERRICK: 35, OILTANK: 36, REFINERY: 37, FIELDNOTE: 38, HEADSTONE: 39,
   FENCEH: 40, FENCEV: 41, CRATE: 42, BARREL: 43, LAMP: 44, WELL: 45, TROUGH: 46, GRAVE: 47, CAMPFIRE: 48, TENT: 49, HAY: 50, SIGN: 51, WINDMILL: 52, CHEST: 53, POLE: 54,
   RUINWALL: 55, BONES: 56, WAGON: 57, HITCH: 58, BENCH: 59, BIGBONES: 60, SEQUOIA: 61, ARCH: 62, STEAM: 63, GALLOWS: 64, CROSS: 65, BOARD: 66, PUMP: 67, SHIP: 68,
   // iç mekân eşyaları
@@ -102,7 +102,7 @@ const O = {
 const isFurnO = o => (o >= 70 && o <= 93) || (o >= 98 && o <= 127);
 const SOLID_O = new Uint8Array(128);
 [O.PINE, O.OAK, O.DEAD, O.CACTUS, O.SAGUARO, O.BOULDER, O.CYPRESS, O.BIRCH, O.SNOWPINE, O.APPLE, O.FENCEH, O.FENCEV, O.CRATE, O.BARREL, O.LAMP, O.WELL, O.TROUGH, O.TENT, O.HAY,
-  O.FIELDNOTE, O.SIGN, O.WINDMILL, O.POLE, O.RUINWALL, O.WAGON, O.HITCH, O.BIGBONES, O.SEQUOIA, O.GALLOWS, O.BOARD, O.PUMP, O.SHIP, O.LOTSIGN, O.ELAMP, O.UPOLE,
+  O.HEADSTONE, O.FIELDNOTE, O.SIGN, O.WINDMILL, O.POLE, O.RUINWALL, O.WAGON, O.HITCH, O.BIGBONES, O.SEQUOIA, O.GALLOWS, O.BOARD, O.PUMP, O.SHIP, O.LOTSIGN, O.ELAMP, O.UPOLE,
   O.DERRICK, O.OILTANK, O.REFINERY,
   O.COUNTER, O.BAR, O.TABLE, O.PIANO, O.CARDTABLE, O.BED, O.STOVE, O.DESK, O.CELL, O.PEW, O.ALTAR, O.SAFE, O.TUB, O.BCHAIR, O.RACK, O.WORKBENCH, O.STALL, O.TICKET,
   O.SHELF, O.PLANT, O.HOMECHEST, O.IBLOCK, O.MANNEQUIN, O.FOUNTAIN, O.HEDGE, O.STATUE, O.SOFA].forEach(o => (SOLID_O[o] = 1));   // otel merdiveninde yürünür; oda kapısı kapalıyken duvar bandı olur (buildingSolid)
@@ -801,6 +801,7 @@ class World {
     this.clearDoorways();
     this.clearRailBed();
     this.genTrails();
+    this.genCemeteries();
     delete this._railG;   // üretimin geçici ızgarası (dünyanın alanı değil: önbellek ve kayıt bilmez)
     this.computeSolid();
     await step(Tr('Harita çiziliyor...'), 0.85);
@@ -1773,6 +1774,48 @@ class World {
     });
   }
   addChest(x, y, loot) { this.setObj(x, y, O.CHEST); this.chests.set(y * WW + x, { loot }); }
+  // Eski kayıtların arazi, yerleşim ve yol notu sırasını değiştirmeyen ayrı tohum.
+  genCemeteries() {
+    const R = new RNG(this.seed ^ 0x491dea), rail = this.railGrid(22);
+    const clear = (x,y) => {
+      if (rail[Math.floor(y/CG)*CW + Math.floor(x/CG)] || this.townAt(x*TS,y*TS,115)) return false;
+      if (this.pois.some(p => dist2(x,y,p.tx,p.ty) < 100*100) || !this.footClear(x,y,[-14,-13,14,13])) return false;
+      for (let j=-13; j<=13; j++) for (let i=-14; i<=14; i++) {
+        const k=(y+j)*WW+x+i, t=this.tile[k];
+        if (isWaterT(t) || isCliffT(t) || TINFO[t].solid || this.flags[k] || this.obj[k] === O.SEEP) return false;
+      }
+      return true;
+    };
+    const names = [Tr('Çamlık Mezarlığı'), Tr('Gün Doğusu Mezarlığı'), Tr('Akşam Tepesi Mezarlığı'), Tr('İki Selvi Mezarlığı')];
+    names.forEach((n,region) => {
+      const cx = WW*(.25+.5*(region%2)), cy = WH*(region<2 ? .25 : .75);
+      for (let a=0; a<4000; a++) {
+        const spread = a<250 ? .12 : a<2000 ? .22 : .35;
+        const x=Math.round(cx+WW*R.range(-spread,spread)), y=Math.round(cy+WH*R.range(-spread,spread));
+        if (!clear(x,y)) continue;
+        this.addPOI({ id:'cemetery_'+region, tx:x, ty:y, n, kind:'cemetery', type:'cemetery', icon:'grave',
+          desc:Tr('Kasabaların ortak mezarlığı. Girişteki taşta defin kayıtları var.') });
+        for (let j=-11; j<=11; j++) for (let i=-12; i<=12; i++) {
+          const k=(y+j)*WW+x+i;
+          this.obj[k]=0; this.flags[k]|=1;
+          if (Math.abs(i)===12) this.obj[k]=O.FENCEV;
+          else if (j===-11 || j===11 && Math.abs(i)>1) this.obj[k]=O.FENCEH;
+          else if (!i || j===8) this.tile[k]=T.GRAVEL;
+          else if (Math.abs(j)===10 && Math.abs(i)>4 && R.chance(.26)) this.obj[k]=O.FLOWERS;
+        }
+        for (const s of [-1,1]) {
+          this.setObj(x+s*10,y-10,region===0 ? O.PINE : O.CYPRESS);
+          this.setObj(x+s*10,y+9,O.CYPRESS);
+          this.setObj(x+s*6,y+9,O.BENCH);
+          this.setObj(x+s*2,y+11,O.LAMP);
+          this.lights.push({ x:(x+s*2)*TS+8, y:(y+11)*TS+2, r:85, type:'lamp' });
+        }
+        for (let j=12; j<=13; j++) for (let i=-1; i<=1; i++) this.setObj(x+i,y+j,O.NONE);
+        this.setObj(x-2,y+9,O.HEADSTONE);
+        break;
+      }
+    });
+  }
   // Eski dünyadaki bina, sandık, bitki ve POI kimlikleri değişmesin diye
   // bütün olağan üretim bittikten sonra kendi tohumuyla küçük açıklıklar kurar.
   genTrails() {

@@ -632,6 +632,23 @@
           m.set({ mat: MAT.FIRE, flags: F.NOSHADOW }); m.cyl(x, y + 1, z, 2.6, 5.5, C('#f0a030'), { seg: 7, r2: 0.3 }); m.set({ flags: 0 });
           break;
         }
+        case O.HEADSTONE: {
+          const plot = W.memorialPlots?.get(i), book = plot?.register;
+          const stone = C(book ? '#8b8276' : '#acaaa0');
+          m.set({ mat:MAT.SOLID, flags:0, wind:0, bone:0 });
+          m.ell(x,y+.3,z+2,5.5,.9,6,C('#725a42'),{ nu:10, nv:4 });
+          m.box(x,y+1,z-2,6,1,2.8,C('#757065'));
+          m.box(x,y+6,z-2,5,5,1.4,stone);
+          m.ell(x,y+11,z-2,5,3,1.4,stone,{ nu:12, nv:6 });
+          m.box(x,y+7,z-.55,4.1,2.6,.13,C(book ? '#654b31' : '#878679'));
+          const year = plot?.records[0]?.year;
+          if (book || year) signText(m,book ? 'RIP' : String(year),x,y+7,z-.36,4,2,C('#f3e6c7'));
+          if (plot?.flowers) for (let k=0; k<5; k++) {
+            m.ell(x+k-2,y+1.3,z+4,1,.5,2,C('#54643d'),{ nu:6,nv:4 });
+            m.ell(x+k-2,y+2,z+3+(k%2),.9,.85,.9,C(k%2 ? '#e9c153' : '#fff4da'),{ nu:6,nv:4 });
+          }
+          break;
+        }
         case O.GRAVE: case O.CROSS: m.set({ mat: MAT.SOLID, flags: 0 }); m.box(x, y + 6, z, 0.7, 6, 0.6, C('#6a5a48')); m.box(x, y + 9, z, 3, 0.6, 0.6, C('#6a5a48')); break;
         case O.TENT: m.set({ mat: MAT.CLOTH, flags: F.TWOSIDED }); m.cyl(x, y, z, 9, 14, C('#d8ccb0'), { seg: 4, r2: 0.2, a0: Math.PI / 4, a1: Math.PI / 4 + Math.PI * 2 }); m.set({ flags: 0 }); break;
         case O.RUINWALL: m.set({ mat: MAT.STONE, flags: 0 }); m.box(x, y + 5, z, 8, 5 + rng() * 3, 2.5, C('#8a7a64')); break;

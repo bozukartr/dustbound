@@ -696,14 +696,25 @@ class Player extends Ent {
     if (!G.uiBlocksMove && !G.wheelOpen) this.updateCombat(dt);
     // fener ışığı
     if (I.pressed('lantern') && !G.wheelOpen) {
-      if (this.has('lantern')) { this.lantern = !this.lantern; Audio_.ui('pick'); UI.feed(this.lantern ? Tr('🏮 Fener yakıldı') : Tr('🏮 Fener söndürüldü')); }
+      if (this.has('lantern')) { this.lantern = !this.lantern; G.bystanderRemark('lantern'); Audio_.ui('pick'); UI.feed(this.lantern ? Tr('🏮 Fener yakıldı') : Tr('🏮 Fener söndürüldü')); }
       else UI.feed(Tr('Fenerin yok. Genel mağazadan alabilirsin.'), 'warn');
     }
     if (!G.wheelOpen) {
-      if (I.pressed('crouch') && !this.riding) { this.crouch = !this.crouch; }
+      if (I.pressed('crouch') && !this.riding) { this.crouch = !this.crouch; G.bystanderRemark('squat'); }
       if (I.pressed('mask')) G.toggleMask();
       if (I.pressed('whistle')) G.whistle();
     }
+    // Haritanın dışına doğru ısrarla yürüyen ya da yüzen oyuncu.
+    const edge = 10;
+    if ((this.x < edge && mv.x < -.5) || (this.y < edge && mv.y < -.5) ||
+        (this.x > WW*TS-edge && mv.x > .5) || (this.y > WH*TS-edge && mv.y > .5)) {
+      this.edgeTime = (this.edgeTime || 0) + dt;
+      if (this.edgeTime >= 3) {
+        this.edgeTime = 0;
+        const line = G.oddLine('edge',0,1,Tr('Haritacı burada kâğıdın sonuna gelmiş. Sen de öyle.'));
+        if (line) UI.feed(line);
+      }
+    } else this.edgeTime = 0;
     // mesafe istatistikleri
     const dd = dist(this.x, this.y, this.lastPos.x, this.lastPos.y);
     if (dd > 0 && dd < 50) {
@@ -1574,6 +1585,7 @@ class NPC extends Ent {
       if (G.player.rope === this) G.player.rope = null;
       const ps = this.state;
       this.hp = 0; this.dead = true; this.state = 'dead'; this.deadT = 0;
+      G.recordDeath(this, by === 'player');
       Juice.die(this, how, ps);   // sendeleyip dizlerine çöker, yığılır (js/juice.js)
       G.dropNpcWeapon(this);
       G.feudDied(this, by === 'player');   // soyguncu öldü: kurtarılan teşekkür eder (js/npcfeud.js)
@@ -1713,6 +1725,7 @@ class NPC extends Ent {
     if (this.state === 'fightFist') { this.fistFight(dt, pd); return; }
     if (this.state === 'glare') { G.glareTick(this, dt, pd); return; }
     if (this.role !== 'law' && G.perceive(this, dt)) return;   // atlıdan kaç, silaha el kaldır, bak
+    if (this.mourning) { G.mourningStep(this, dt); return; }
     if (this.job) { G.jobUpdate(this, dt); return; }             // araba sürücüsü, yolcu
     if (this.res) { G.drive(this, dt); return; }   // kasaba sakini: günlük programını izler
     this.idleUpdate(dt, pd);
@@ -1957,6 +1970,10 @@ class NPC extends Ent {
     if (this.mounted && !this.dead) {
       Spr.horse(ctx, this.x, this.y, this.hAng === undefined ? this.ang : this.hAng, this.mounted, { phase: this.phase, mv: this.mv, saddle: true });
       Spr.human(ctx, this.x + fx, this.y + fy, this.ang + fa, this.look, { riding: true, mount: this, aim: !rl && this.hostile && (this.isLaw || !!this.aggro), wk: this.weapon ? WEAPONS[this.weapon].kind : null, reload: rl });
+      return;
+    }
+    if (this.mourning?.phase === 'pray' && !this.dead && !this.bound && this.state === 'idle') {
+      Spr.human(ctx, this.x, this.y, this.ang, this.look, { kneel:'pray', kneelT:this.mourning.time });
       return;
     }
     if (this.feud?.st === 'loot' && this.feud.searchT && !this.dead && !this.bound) {

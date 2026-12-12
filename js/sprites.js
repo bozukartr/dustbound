@@ -778,6 +778,20 @@ const Spr = {
         g.fillStyle = '#3e6a78'; g.fillRect(x - 8.5, y - 2.5, 17, 4);
         break;
       }
+      case O.HEADSTONE: {
+        const plot = world?.memorialPlots?.get(ty*WW+tx);
+        this.ell(g,x,y+2,5,6,'#715841');
+        g.fillStyle='#6d695e'; g.fillRect(x-6,y-2,12,3);
+        this.ell(g,x,y-10,5,3,'#b7b1a1');
+        g.fillStyle='#b7b1a1'; g.fillRect(x-5,y-10,10,9);
+        g.fillStyle=plot?.register ? '#7c5433' : '#6f6a5e';
+        g.fillRect(x-3.5,y-8,7,1.5); g.fillRect(x-2,y-5,4,1);
+        if (plot?.flowers) {
+          this.ell(g,x,y+4,3,1.6,'#576240');
+          for (let k=-2; k<=2; k++) this.ell(g,x+k,y+2+k%2,1,1,k%2 ? '#e9c153' : '#fff4da');
+        }
+        break;
+      }
       case O.GRAVE: {
         this.ell(g, x, y + 2, 3.5, 5, '#6a5a42');
         g.fillStyle = '#8a8680'; g.fillRect(x - 3, y - 7, 6, 5); this.ell(g, x, y - 7, 3, 1.5, '#8a8680');

@@ -1008,6 +1008,7 @@ const TownLifeSystems = {
       a.talk ? Tr('Bu akşam birkaç dostu görmeyi umuyorum.') : Tr('Acele etmiyorum. Biraz dolaşacağım.')), 4);
   },
   schedule(r) {
+    if (this.visitDue.has(r.id) && this.hour >= 7 && this.hour < 19) return { act:'away' };
     const a = this.personalDay(r), day = this.day, t = r.t;
     const h = (this.hour + r.jit + a.shift + 24) % 24;
     const b = (ty) => t.buildings.find(x => x.type === ty && !x.shut);

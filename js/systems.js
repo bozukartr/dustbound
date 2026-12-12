@@ -70,6 +70,7 @@ const GameSystems = {
     this.census(d-1);
     if (d % this.dpy === 0) this.devYear(START_YEAR + d / this.dpy);   // yıl dönümü: kasabaların gelişimi
     this.settleDay(d);
+    this.memorialDay(d);
     if (this.world && this.world.setSeason(this.season)) {
       const msg = [Tr('İlkbahar geldi. Karlar eriyor, ovalar yeşeriyor.'), Tr('Yaz geldi. Güneş yakıyor, suyunu eksik etme.'), Tr('Sonbahar geldi. Yapraklar sararıyor, geceler serinliyor.'), Tr('Kış geldi. Kuzey ve ovalar karla örtüldü; sıkı giyin, bitki bulmak zorlaşacak.')][this.season];
       UI.toast(SEASONS[this.season], msg, 'ok');
@@ -1123,7 +1124,10 @@ const GameSystems = {
         const k = this.hotelRoomAt(b, i, 'door');
         if (k < 0 || b.openRoom === k) return null;   // açık kapıdan geçilir
         const occ = this.hotelOccupied(b, k);
-        return { label: Tr`${k + 1} Numaralı Oda`, acts: [{ n: occ ? Tr('Kilitli (Dolu)') : Tr('Kilitli'), fn: () => UI.feed(occ ? pick([Tr('İçeriden horultu geliyor. Oda dolu.'), Tr('"Meşgul!" diye sesleniyor biri içeriden.')]) : Tr('Oda boş ama kilitli. Resepsiyondan kiralayabilirsin.'), 'warn') }] };
+        return { label: Tr`${k + 1} Numaralı Oda`, acts: [{ n: occ ? Tr('Kilitli (Dolu)') : Tr('Kilitli'), fn: () => {
+          const line = occ && this.oddLine('door',b.id + ':' + k,3,Tr('“Madem uyutmuyorsun, sabah altıda bir daha vur. Treni kaçırmayayım.”'));
+          UI.feed(line || (occ ? pick([Tr('İçeriden horultu geliyor. Oda dolu.'), Tr('"Meşgul!" diye sesleniyor biri içeriden.')]) : Tr('Oda boş ama kilitli. Resepsiyondan kiralayabilirsin.')), 'warn');
+        } }] };
       }
       case O.SOFA: return { label: Tr('Kanepe'), acts: [{ n: Tr('Otur ve Bekle'), fn: () => U.openWait() }] };
       case O.CELL: return { label: Tr('Hücre'), acts: [{ n: Tr('Parmaklıklara Bak'), fn: () => UI.subtitle(Tr('Mahkum'), pick([Tr('Bir sigaran var mı, dostum?'), Tr('Masumum, yemin ederim!'), Tr('Beni buradan çıkar, sana altının yerini söylerim...')]), 3) }] };
@@ -1514,6 +1518,32 @@ const GameSystems = {
   },
 
   /* ================= AT ================= */
+  // Tepki yalnızca gerçekleşen eylemde sayılır. Etkileşim taraması sayacı ilerletmez.
+  oddLine(key, target, count, line) {
+    if (this.law?.level || this.player.dead || this.ents.some(e => e.mourning && !e.remove && !e.dead &&
+        dist2(e.x,e.y,this.player.x,this.player.y) < 160*160)) return '';
+    const prev = this.oddities.get(key);
+    const hits = prev && prev.target === target && this.t - prev.t < 24 ? prev.hits + 1 : 1;
+    const item = { target, t:this.t, hits, shown:prev?.shown ?? -Infinity };
+    this.oddities.set(key,item);
+    if (hits < count || this.t-item.shown < 180 || this.t-(this.oddities.get('last') ?? -Infinity) < 12) return '';
+    item.shown = this.t;
+    item.hits = 0;
+    this.oddities.set('last',this.t);
+    return line;
+  },
+  bystanderRemark(kind) {
+    const P = this.player;
+    const witness = this.ents.find(e => e.kind === 'npc' && e.role === 'town' && !e.remove && !e.dead &&
+      !e.hide && !e.hostile && !e.mourning && !e.quest && !e.storyNpc && !e.child &&
+      (e.state === 'idle' || e.state === 'walk' || e.state === 'sit') &&
+      dist2(P.x,P.y,e.x,e.y) < 85*85 && !this.floorHid(e) && this.los(e.x,e.y,P.x,P.y));
+    if (!witness) return;
+    const line = kind === 'lantern'
+      ? this.oddLine(kind,witness.id,8,Tr('Mors biliyorum evlat. Az önce bir çuval patates sipariş ettin.'))
+      : this.oddLine(kind,witness.id,10,Tr('Boşuna eğilip kalkma. Düşürdüğün parayı tavuk yuttu.'));
+    if (line) witness.say(line,3.5);
+  },
   whistle() {
     const P = this.player, h = this.horse;
     // art arda basılırsa (3 sn içinde) ne ıslık çalar ne at yeniden çağrılır: ses spam olmasın
@@ -1521,10 +1551,20 @@ const GameSystems = {
     this._whistleT = this.t;
     Audio_.whistle();
     this.qEvent('whistle');
-    if (P.riding) return;
+    if (P.riding) {
+      if (P.riding === h) {
+        const line = this.oddLine('saddle',h.id,2,Tr('Atın kulaklarını geriye çevirdi. Seni bulmuş gibi görünüyor.'));
+        if (line) UI.feed(line);
+      }
+      return;
+    }
     if (!h) { UI.feed(Tr('Bir atın yok. Ahırdan satın alabilir ya da yabani bir atı evcilleştirebilirsin.'), 'warn'); return; }
     if (h.dead) { UI.feed(Tr`${h.name} yaralı yatıyor. At Diriltici gerekli.`, 'warn'); return; }
     const d = dist(P.x, P.y, h.x, h.y);
+    if (d <= 26) {
+      const line = this.oddLine('nearby',h.id,3,Tr('At bir adım daha yaklaşırsa bu sefer o sana binecek.'));
+      if (line) UI.feed(line);
+    }
     h.cnav = null; h._doorB = null;   // yeni çağrı: rota (ve oyuncu içerideyse kapıdaki bekleme yeri) baştan
     if (d > 1100) {
       // çok uzaktaysa oyuncunun yakınında, ekranın hemen dışında belirir (gövdesi boş bir yerde, tercihen oyuncuya yolu açık)
@@ -1770,6 +1810,7 @@ const GameSystems = {
     return n;
   },
   spawnTick() {
+    this.memorialTick();
     const P = this.player, W = this.world;
     const ents = this.ents;
     // uzaktakileri temizle
@@ -2452,6 +2493,11 @@ const GameSystems = {
           add(ox, oy, Tr('Sandık'), [{ n: Tr('Sandığı Aç'), hold: 0.9, kneel: 'work', fn: () => this.openChest(i, c) }]);
           break;
         }
+        case O.HEADSTONE: {
+          const plot = W.memorialPlots?.get(i);
+          if (plot) add(ox,oy,plot.register ? plot.site.n : escapeHtml(plot.records[0].name), this.memorialActions(plot,i),4);
+          break;
+        }
         case O.GRAVE: case O.CROSS:
           if (!this.graves[i]) add(ox, oy, Tr('Mezar'), [{ n: Tr('Saygı Göster'), hold: 1, kneel: 'pray', fn: () => { this.graves[i] = 1; this.addHonor(1); UI.feed(Tr('Ölüye saygı gösterdin. Huzur içinde yatsın.')); } }]);
           break;
@@ -2562,6 +2608,7 @@ const GameSystems = {
     return best;
   },
   npcActions(e) {
+    if (e.mourning) return [{ n:Tr('Başsağlığı Dile'), mt:1, fn:() => e.say(Tr('Sağ ol. Biraz yalnız kalacağım.'),3) }];
     if (e.guard) return this.guardActions(e);
     if (e.servant) return this.servantActions(e);
     if (e.role === 'hunter') return this.hunterActions(e);
@@ -2636,7 +2683,14 @@ const GameSystems = {
     let line;
     const ack = this.helloAck(e);   // sakin önce selam verdiyse ve karşılık bekliyorsa sevinir
     const rl = !ack && !P.masked && this.residentGreet(e);
+    let joke = '';
+    if (!ack && !P.masked && !e.hostile && !e.mourning && !e.quest && !e.storyNpc) {
+      if (P.crouch && !P.riding && e.state !== 'sit') joke = this.oddLine('crouch',e.id,2,Tr('Şapkanı görüyorum. Gerisini de tahmin edebiliyorum.'));
+      else if (P.riding?.kind === 'horse' && P.riding.name === P.name) joke = this.oddLine('names',e.id,1,Tr('İkinizden hangisine selam verdim, ben de bilmiyorum.'));
+      else joke = this.oddLine('greet',e.id,4,Tr('Bir dahakine ben selam vereyim. Sen biraz dinlen.'));
+    }
     if (ack) line = ack;
+    else if (joke) line = joke;
     else if (P.masked) line = pick(LINES.maskTown);
     else if (rl) line = rl;
     else if (P.clean < 20 && chance(0.5)) line = pick(LINES.dirty);
@@ -2917,15 +2971,20 @@ const GameSystems = {
   fillCanteen() {
     const P = this.player;
     if (!P.has('canteen')) { UI.feed(Tr('Mataran yok. Genel mağazadan alabilirsin.'), 'warn'); return; }
-    P.canteen = 5; UI.feed(Tr('🫗 Matara dolduruldu (5/5)'));
+    const line = P.canteen === 5 && this.oddLine('canteen',0,2,Tr('Matara hâlâ 5/5. Altıncı yudumu cebine koymayı denedin.'));
+    P.canteen = 5; UI.feed(line || Tr('🫗 Matara dolduruldu (5/5)'));
     this.qEvent('fill');
     Audio_.tone(300, 0.4, 'sine', 0.04, null, 0, 600);
   },
   wash() {
     const P = this.player;
+    const line = P.clean >= 99 && this.oddLine('wash',0,2,Tr('Bu sefer de suyu sen temizledin.'));
     P.clean = 100;
-    if (this.ambientTemp(P.x, P.y) < 8) { P.warmBuff = 0; UI.feed(Tr('Buz gibi suda yıkandın. Brrr!')); }
-    else UI.feed(Tr('🧼 Yıkandın. Tertemiz oldun.'));
+    if (this.ambientTemp(P.x, P.y) < 8) {
+      P.warmBuff = 0;
+      UI.feed(Tr('Buz gibi suda yıkandın. Brrr!'));
+      if (line) UI.feed(line);
+    } else UI.feed(line || Tr('🧼 Yıkandın. Tertemiz oldun.'));
     this.advanceClock(15);
   },
   /* Başkasının evini aramak: suçtur (görülürse), her ev haftada bir kez bir şey verir */
