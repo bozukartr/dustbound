@@ -127,14 +127,15 @@ const FX = {
     const cold = clamp((5 - this.temp) / 7, 0, 1);
     const env = G.envCache || {};
     for (const e of G.ents) {
-      if (e.dead || e.remove || !inView(e)) continue;
-      if (e === P) { if (!P.riding) this.mover(e, 'foot', dt, cold); }
+      if (e.dead || e.remove || e.hide || !inView(e)) continue;
+      if (e === P) { if (!P.riding && !P.passenger) this.mover(e, 'foot', dt, cold); }
       else if (e.kind === 'horse') this.mover(e, 'hoof', dt, cold);
-      else if (e.kind === 'npc') this.mover(e, 'foot', dt, cold);
-      else if (e.kind === 'animal' && e.r >= 5) this.mover(e, 'paw', dt, 0);
+      else if (e.kind === 'npc') this.mover(e, e.mounted ? 'hoof' : 'foot', dt, cold);
+      else if (e.kind === 'wagon' && !e.motor) this.mover(e, 'wagon', dt, 0);
+      else if (e.kind === 'animal' && (e.r >= 5 || W.isWaterPx(e.x, e.y))) this.mover(e, e.def.shape === 'horse' ? 'hoof' : 'paw', dt, 0);
     }
-    if (!G.ents.includes(P) && !P.riding) this.mover(P, 'foot', dt, cold);
-    if (P.riding && !G.ents.includes(P.riding)) this.mover(P.riding, 'hoof', dt, cold);
+    if (!G.ents.includes(P) && !P.riding && !P.passenger) this.mover(P, 'foot', dt, cold);
+    if (P.riding && !G.ents.includes(P.riding)) this.mover(P.riding, P.riding.kind === 'wagon' ? 'wagon' : 'hoof', dt, cold);
     // izler solar
     for (let i = this.tracks.length - 1; i >= 0; i--) { const t = this.tracks[i]; t.life -= dt; if (t.life <= 0) this.tracks.splice(i, 1); }
     // kardaki izler yağan karla dolar
@@ -184,21 +185,37 @@ const FX = {
   mover(e, kind, dt, cold) {
     const W = G.world;
     const k = e._fx || (e._fx = { x: e.x, y: e.y, s: 1, rp: 0, br: Math.random() * 2, mx: e.x, my: e.y });
-    const dx = e.x - k.mx, dy = e.y - k.my, moved = dx * dx + dy * dy > 0.01 * dt * 60;
+    const dx = e.x - k.mx, dy = e.y - k.my;
     const spd = Math.hypot(dx, dy) / Math.max(dt, 1e-4);
     k.mx = e.x; k.my = e.y;
-    // su halkaları
-    if (W.isWaterPx(e.x, e.y) && !(W.flags[(e.y >> 4) * WW + (e.x >> 4)] & 2)) {
+    // Dalga yönü bakış açısından bağımsızdır. Kıyıda dururken, duvara
+    // dayanırken ve ışınlanınca arkada hareket izi oluşmaz.
+    const wagon = kind === 'wagon', wake = spd > 2 && spd < 300;
+    const wet = W.isWaterPx(e.x, e.y) && !(W.flags[(e.y >> 4) * WW + (e.x >> 4)] & 2);
+    if (wet || wagon) {
+      if (k.wake !== wake || k.wet !== wet) k.rp = 0;
+      k.wake = wake; k.wet = wet;
       k.rp -= dt;
       if (k.rp <= 0) {
-        const big = kind === 'hoof';
-        k.rp = moved ? (big ? 0.2 : 0.28) : 1.4;
-        this.ripple(e.x + rnd(-1, 1), e.y + (big ? 2 : 1), 2, moved ? (big ? 13 : 9) : 7, moved ? 1 : 1.5);
-        if (moved && spd > 50 && Math.random() < 0.6) G.parts.add('splash', e.x + rnd(-3, 3), e.y + rnd(-2, 2), 0, 0, 0.35, 2);
+        k.rp = wake ? clamp(4 / spd, 0.12, 0.32) : 1.35;
+        const a = Math.atan2(dy, dx), r = wagon ? 9 : kind === 'hoof' ? 6 : kind === 'paw' ? Math.max(1.5, e.def.wid * 0.48) : 4;
+        if (wet) {
+          // Sığda yalnız küçük adım halkaları, derinde gövdenin izi.
+          const f = Math.min(1, W.waterDepth(e.x, e.y) / 10);
+          const radius = r * (0.35 + 0.65 * f);
+          if (wake && f > 0.2) this.wake(e.x, e.y, radius, a, spd * f);
+          else if (!wagon) this.ripple(e.x, e.y, radius * 0.7, radius + 1.5 + 2.5 * f, wake ? 0.5 : 1.35);
+        }
+        if (wagon && wake && !e.motor) for (const wheel of Swimming.wheels(e)) {
+          if (wheel.depth > 0) this.wake(wheel.x, wheel.y, 1.2, a, spd);
+        }
       }
-    } else if (G.settings.tracks) this.trackStep(e, k, kind);
+    } else {
+      k.wet = false;
+      if (G.settings.tracks) this.trackStep(e, k, kind);
+    }
     // nefes buharı
-    if (cold > 0 && !W.indoorPx(e.x, e.y) && !(e === G.player && G.insideB)) {
+    if (!wet && cold > 0 && !W.indoorPx(e.x, e.y) && !(e === G.player && G.insideB)) {
       k.br -= dt * (spd > 70 ? 2 : 1);
       if (k.br <= 0) {
         k.br = rnd(2.1, 2.9);
@@ -263,9 +280,13 @@ const FX = {
     this.prints.set(key, sp);
     return sp;
   },
-  ripple(x, y, r0, r1, life) {
+  wake(x, y, radius, angle, speed) {
+    const strength = Math.min(1, speed / 30);
+    this.ripple(x, y, radius * 0.75, radius + 2 + strength * 5, 0.55 + strength * 0.35, angle);
+  },
+  ripple(x, y, r0, r1, life, angle) {
     if (this.ripples.length >= 90) this.ripples.shift();
-    this.ripples.push({ x, y, r0, r1, life, max: life });
+    this.ripples.push({ x, y, r0, r1, life, max: life, angle });
   },
   breath(e, horse) {
     const a = horse ? e.ang : (e.ang || 0);
@@ -401,7 +422,36 @@ const FX = {
       if (r.x < x0 || r.x > x1 || r.y < y0 || r.y > y1) continue;
       const k = 1 - r.life / r.max, rr = r.r0 + (r.r1 - r.r0) * Math.sqrt(k);
       ctx.strokeStyle = `rgba(222,236,244,${(1 - k) * 0.5})`;
-      ctx.beginPath(); ctx.ellipse(r.x, r.y, rr, rr * 0.55, 0, 0, TAU); ctx.stroke();
+      // Su izleri dünya düzleminde kalır; iskele, köprü ve kumsala taşmaz.
+      const W = G.world;
+      if (r.angle !== undefined) ctx.strokeStyle = `rgba(217,245,238,${(1 - k) * 0.86})`;
+      if (r.angle === undefined && W.shoreDistance(r.x, r.y) > rr + 0.5) {
+        ctx.beginPath(); ctx.ellipse(r.x, r.y, rr, rr * 0.55, 0, 0, TAU); ctx.stroke();
+        continue;
+      }
+      ctx.beginPath();
+      if (r.angle === undefined) {
+        let pen = false;
+        for (let j = 0; j <= 24; j++) {
+          const a = j * TAU / 24, x = r.x + rr * Math.cos(a), y = r.y + rr * 0.55 * Math.sin(a);
+          if (!W.isWaterPx(x, y)) { pen = false; continue; }
+          if (pen) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+          pen = true;
+        }
+      } else {
+        const c = Math.cos(r.angle), s = Math.sin(r.angle);
+        for (const side of [-1, 1]) {
+          let pen = false;
+          for (let j = 0; j <= 8; j++) {
+            const u = j / 8, forward = (0.6 - u * 1.45) * rr, outward = side * rr * (0.48 + 0.85 * u - 0.3 * u * u);
+            const x = r.x + c * forward - s * outward, y = r.y + s * forward + c * outward;
+            if (!W.isWaterPx(x, y)) { pen = false; continue; }
+            if (pen) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+            pen = true;
+          }
+        }
+      }
+      ctx.stroke();
     }
     for (const q of this.leaves) {
       if (q.z > 0) continue;

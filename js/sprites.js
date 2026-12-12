@@ -2242,6 +2242,7 @@ const Spr = {
       return;
     }
     // güneşe göre gölge: oturan ve diz çöken daha kısa
+    if (G.world && G.world.isWaterPx(x, y)) { HY.drawHuman(ctx, x, y, ang, look, st, 0, 1, dens); return; }
     const [sdx, sl] = Juice.sun(6);
     if (st.sit !== undefined) this.shadow(ctx, x + 1 + sdx * 0.6, y + 2, 6.6 * sl, 3.6, 0.24);
     else if (st.kneel) this.shadow(ctx, x + 1 + sdx * 0.7, y + 2.2, 5.6 * sl, 3.6, 0.27);
@@ -2390,6 +2391,7 @@ const Spr = {
 
   /* At: parçalı, gölgelendirilmiş sprite (js/hybrid.js drawHorse); burada güneşe göre gölge ya da ölü atın kan gölü */
   horse(ctx, x, y, ang, look, st) {
+    if (!st.dead && G.world && G.world.isWaterPx(x, y)) { HY.drawHorse(ctx, x, y, ang, look, st, G.hy ? 2 : 1); return; }
     const c = Math.cos(ang), s = Math.sin(ang);
     ctx.save();
     if (st.dead) { ctx.translate(x - s * 3, y + c * 3); ctx.rotate(ang); this.ell(ctx, 0, 0, 13, 7, 'rgba(110,10,10,0.5)'); }
@@ -2400,6 +2402,7 @@ const Spr = {
 
   /* ---------- Hayvanlar ---------- */
   animal(ctx, a) {
+    if (HY.drawWaterAnimal(ctx, a, G.hy ? 2 : 1)) return;
     const d = a.def, x = a.x, y = a.y, ty = a.type;   // tür adıyla: efsanenin def'i kendi kopyası (js/legends.js)
     ctx.save(); ctx.translate(x, y); ctx.rotate(a.ang);
     const L = d.len, Wd = d.wid, c = d.col, c2 = d.col2;

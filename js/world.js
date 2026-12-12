@@ -596,12 +596,12 @@ class World {
   inb(x, y) { return x >= 0 && y >= 0 && x < WW && y < WH; }
   t(x, y) { return (x < 0 || y < 0 || x >= WW || y >= WH) ? T.DEEP : this.tile[y * WW + x]; }
   tileAtPx(px, py) { return this.t(px >> 4, py >> 4); }
-  /* solid: 0 boş, 1 dolu, 3 kapı, 5 ağaç gövdesi (yuvarlak), 16+maske kısmi duvar (1 üst, 2 alt, 4 sol, 8 sağ bant) */
+  /* solid: 0 boş, 1 dolu, 2 yüzülebilir derin su, 3 kapı, 5 ağaç gövdesi (yuvarlak), 16+maske kısmi duvar (1 üst, 2 alt, 4 sol, 8 sağ bant) */
   isSolidPx(px, py) {
     const x = px >> 4, y = py >> 4;
     if (x < 0 || y < 0 || x >= WW || y >= WH) return true;
     const i = y * WW + x, s = this.solid[i];
-    if (s < 2) return s === 1;
+    if (s <= 2) return s !== 0;
     if (s === 3) return !this.doorOpen(i);
     if (s === 5) { const dx = (px & 15) - 8, dy = (py & 15) - TRUNK_DY; return dx * dx + dy * dy < TRUNK_R * TRUNK_R; }
     if (s === 6) { const b = this.buildings[this.bid[i]], q = b && stairUV(b, px, py); return !!q && stairSolid(b, q.u, q.v); }   // merdiven kolu (STAIR)
@@ -616,11 +616,12 @@ class World {
     const i = y * WW + x;
     return (this.flags[i] & 16) ? this.buildings[this.bid[i]] : null;
   }
-  blocked(px, py, r) {
+  blocked(px, py, r, swim = false) {
+    if (swim && (px - r < 0 || py - r < 0 || px + r >= WW * TS || py + r >= WH * TS)) return true;
     const D = this.dyn;
     if (D.length) for (let k = 0; k < D.length; k++) { const d = D[k]; if (px + r > d.x0 && px - r < d.x1 && py + r > d.y0 && py - r < d.y1) return true; }
     // köşe örneklemesi (gövde karoları hariç: onlar aşağıda daire–daire testiyle)
-    const sp = (x, y) => { const s = this.solid[(y >> 4) * WW + (x >> 4)]; return s !== 5 && this.isSolidPx(x, y); };
+    const sp = (x, y) => { const s = this.solid[(y >> 4) * WW + (x >> 4)]; return s !== 5 && !(swim && s === 2) && this.isSolidPx(x, y); };
     if (sp(px - r, py - r) || sp(px + r, py - r) || sp(px - r, py + r) || sp(px + r, py + r)) return true;
     // kenar ortaları ve merkez: köşelerin arasına düşen ince duvar bandı (4–6 px) gövdenin içine girmesin
     if (r >= 2 && (sp(px, py) || sp(px - r, py) || sp(px + r, py) || sp(px, py - r) || sp(px, py + r))) return true;
@@ -655,6 +656,37 @@ class World {
       if (up ? hit(S.FL, S.U1, S.CLOSE, S.V1) : hit(TS, S.FL, S.LAND, S.V1)) return true;
     }
     return false;
+  }
+  // En yakın kuru karonun kenarına uzaklık. Karşı kıyı da hesaba
+  // katıldığı için dar dereler ortada bile sığ kalır.
+  shoreDistance(px, py) {
+    const tx = Math.floor(px / TS), ty = Math.floor(py / TS);
+    if (!this.inb(tx, ty) || !isWaterT(this.t(tx, ty))) return 0;
+    let best = (5 * TS) ** 2;
+    for (let j = ty - 5; j <= ty + 5; j++) {
+      const dy = Math.max(0, Math.abs(py - (j + 0.5) * TS) - TS / 2);
+      if (dy * dy >= best) continue;
+      for (let i = tx - 5; i <= tx + 5; i++) {
+        if (isWaterT(this.t(i, j))) continue;
+        const dx = Math.max(0, Math.abs(px - (i + 0.5) * TS) - TS / 2);
+        best = Math.min(best, dx * dx + dy * dy);
+      }
+    }
+    return Math.sqrt(best);
+  }
+  // İlk iki karoda en çok 1,5 model birimi. Sonraki üç karoda
+  // eğim yumuşak başlayıp açık denizde tekrar düzleşir.
+  waterDepth(px, py, distance = this.shoreDistance(px, py)) {
+    if (!distance) return 0;
+    const u = Math.min(1, distance / (2 * TS));
+    const v = Math.max(0, (distance / TS - 2) / 3);
+    const d = 1.5 * u * u * (3 - 2 * u) + 24.5 * v * v * (3 - 2 * v);
+    return this.tileAtPx(px, py) === T.HOTWATER ? Math.min(2, d) : d;
+  }
+  // İki çizici de aynı karo merkezi örneklerini ara değerleyerek kullanır.
+  waterTone(tx, ty) {
+    const x = (tx + 0.5) * TS, y = (ty + 0.5) * TS, dist = this.shoreDistance(x, y);
+    return 0.45 * dist / (5 * TS) + 0.55 * this.waterDepth(x, y, dist) / 26;
   }
   isWaterPx(px, py) { return isWaterT(this.tileAtPx(px, py)); }
   biomeAt(px, py) { return TNAME[this.tileAtPx(px, py)]; }
@@ -1006,8 +1038,7 @@ class World {
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
       if (!this.inb(x, y)) continue;
       const i = y * WW + x;
-      this.solid[i] = (TINFO[this.tile[i]].solid || SOLID_O[this.obj[i]] || (this.flags[i] & 8)) ? 1 : 0;
-      if (this.solid[i] && TRUNK_O[this.obj[i]] && !TINFO[this.tile[i]].solid && !(this.flags[i] & 8)) this.solid[i] = 5;
+      this.solid[i] = this.baseSolid(i);
     }
     if (lot.built && lot.built.enter) this.buildingSolid(lot.built);
     const t = this.towns.find(tw => tw.id === lot.town);
@@ -1022,8 +1053,7 @@ class World {
     tx0 = Math.max(0, tx0); ty0 = Math.max(0, ty0); tx1 = Math.min(WW - 1, tx1); ty1 = Math.min(WH - 1, ty1);
     for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
       const i = y * WW + x;
-      this.solid[i] = (TINFO[this.tile[i]].solid || SOLID_O[this.obj[i]] || (this.flags[i] & 8)) ? 1 : 0;
-      if (this.solid[i] && TRUNK_O[this.obj[i]] && !TINFO[this.tile[i]].solid && !(this.flags[i] & 8)) this.solid[i] = 5;
+      this.solid[i] = this.baseSolid(i);
     }
     // büyük nesneler (computeSolid'deki gibi; çevredekiler de bölgeye taşabilir)
     for (let y = Math.max(1, ty0 - 3); y <= Math.min(WH - 2, ty1 + 3); y++) for (let x = Math.max(4, tx0 - 3); x <= Math.min(WW - 5, tx1 + 3); x++) {
@@ -2240,12 +2270,20 @@ class World {
       }
     }
   }
+  // Yalnız çıplak derin su (2) yüzücülere açıktır. Gemi, bina ve
+  // diğer engeller suda da katıdır. Bölgesel yenilemede aynı kuralı kullan.
+  baseSolid(i) {
+    const tile = this.tile[i], obj = this.obj[i];
+    if (this.flags[i] & 8) return 1;
+    if (tile === T.DEEP) return SOLID_O[obj] ? 1 : 2;
+    if (TINFO[tile].solid) return 1;
+    return SOLID_O[obj] ? (TRUNK_O[obj] ? 5 : 1) : 0;
+  }
   computeSolid() {
     this.pathVer++;
     const N = WW * WH;
     for (let i = 0; i < N; i++) {
-      this.solid[i] = (TINFO[this.tile[i]].solid || SOLID_O[this.obj[i]] || (this.flags[i] & 8)) ? 1 : 0;
-      if (this.solid[i] && TRUNK_O[this.obj[i]] && !TINFO[this.tile[i]].solid && !(this.flags[i] & 8)) this.solid[i] = 5;
+      this.solid[i] = this.baseSolid(i);
     }
     // sekoya ve kemer daha büyük
     for (let i = 0; i < N; i++) {
@@ -2645,19 +2683,20 @@ class World {
      yuvarlanır, karo kenarından en çok birkaç piksel sapar. Kıyıya uzaklık (3-4 pah dönüşümü, her taraf kendi içinde)
      suyun derinlik tonunu, kumsalın genişliğini, köpüğü ve ışık ağlarını belirler. MG kenar payıyla bölgede su yoksa null.
      WT: görünen su, D: kıyıya uzaklık x3, LT: karosu su ama görüntüsü kara olan pikselin kara türü, OP: karo başına 5x5
-     komşulukta su karosu sayısı (göl ve denizde geniş kumsal, derede dar kıyı), TT: bölgenin karoları */
+     komşulukta su karosu sayısı (göl ve denizde geniş kumsal, derede dar kıyı), tone: su renk katsayısı */
   *shorePrep(ox, oy, PW, PH) {
     const MG = 32, RW = PW + 2 * MG, RH = PH + 2 * MG, x0 = ox - MG, y0 = oy - MG, tile = this.tile;
     const tx0 = (x0 >> 4) - 3, ty0 = (y0 >> 4) - 3, TW = ((x0 + RW - 1) >> 4) - tx0 + 4, TH = ((y0 + RH - 1) >> 4) - ty0 + 4;
     const WETT = World.WETT || (World.WETT = new Uint8Array(TINFO.map((t, i) => (i === T.WATER || i === T.DEEP || i === T.BRIDGE ? 1 : 0))));
     const tl = (x, y) => (x < 0 || y < 0 || x >= WW || y >= WH) ? T.DEEP : tile[y * WW + x];
-    const TG = new Uint8Array(TW * TH), TT = new Uint8Array(TW * TH);
+    const TG = new Uint8Array(TW * TH), TT = new Uint8Array(TW * TH), tone = new Float32Array(TW * TH);
     let any = 0, dry = 0;
     for (let j = 0; j < TH; j++) for (let i = 0; i < TW; i++) {
       const x = tx0 + i, y = ty0 + j, t = tl(x, y);
       let w = WETT[t];
       // suya uzanan iskele suyun parçası sayılır: altından su geçer, yanında kumsal olmaz (kasabadaki veranda sayılmaz)
       if (t === T.PLANK) w = (WETT[tl(x - 1, y)] + WETT[tl(x + 1, y)] + WETT[tl(x, y - 1)] + WETT[tl(x, y + 1)]) >= 2 ? 1 : 0;
+      if (isWaterT(t)) tone[j * TW + i] = this.inb(x, y) ? this.waterTone(x, y) : 1;
       TG[j * TW + i] = w; TT[j * TW + i] = t; any |= w; dry |= 1 - w;
     }
     if (!any) return null;
@@ -2717,7 +2756,7 @@ class World {
     if (performance.now() - tY > World.STEP) { yield 0; tY = performance.now(); }
     const OP = new Uint8Array(TW * TH);
     for (let j = 2; j < TH - 2; j++) for (let i = 2; i < TW - 2; i++) { let c = 0; for (let yy = -2; yy <= 2; yy++) for (let xx = -2; xx <= 2; xx++) c += TG[(j + yy) * TW + i + xx]; OP[j * TW + i] = c; }
-    return { MG, RW, RH, x0, y0, tx0, ty0, TW, WT, D, LT, OP, TT };
+    return { MG, RW, RH, x0, y0, tx0, ty0, TW, WT, D, LT, OP, tone };
   }
   /* Zemin tonları (piksel sanatı: az sayıda seçilmiş ton, sınırlar sıralı titreşimli): su derinliği, kum, ıslak kum ve çamur,
      çimen ve kuru çimen. Zemin paletinden türetilir (doğal/canlı ton ve mevsim renklerini izler); renk dizisine göre önbellekli */
@@ -2860,10 +2899,8 @@ class World {
     const WS = SH && wout ? new Uint8Array(PW * PH) : null;
     const deepAt = (wx, wy) => {
       const u = (wx + 0.5 - 8) / 16 - SH.tx0, q = (wy + 0.5 - 8) / 16 - SH.ty0, i0 = Math.floor(u), j0 = Math.floor(q), fu = u - i0, fq = q - j0;
-      const kk = j0 * SH.TW + i0, TT = SH.TT, D0 = T.DEEP, a = TT[kk] === D0 ? 1 : 0, b = TT[kk + 1] === D0 ? 1 : 0, c = TT[kk + SH.TW] === D0 ? 1 : 0, e = TT[kk + SH.TW + 1] === D0 ? 1 : 0;
-      if (a === b && b === c && c === e) return a;   // çoğu su pikseli: dört karo aynı
-      const su = fu * fu * (3 - 2 * fu), sq = fq * fq * (3 - 2 * fq);
-      return (a * (1 - su) + b * su) * (1 - sq) + (c * (1 - su) + e * su) * sq;
+      const k = j0 * SH.TW + i0, z = SH.tone, l = k + SH.TW;
+      return (z[k] * (1 - fu) + z[k + 1] * fu) * (1 - fq) + (z[l] * (1 - fu) + z[l + 1] * fu) * fq;
     };
     const dryCol = season === 2 ? AUT[T.DRY] : season === 1 ? SUM[T.DRY] : TPAL[T.DRY];
     let gC = null, gR = null;
@@ -2984,8 +3021,8 @@ class World {
           } else if (season === 1 && LEAFY[t]) col = SUM[t];
         }
         if (wpx) {
-          // su: kıyıdan uzaklaştıkça ve derin karoda koyulaşır (sığda kumlu turkuaz); büyük dalga deseni tonu kaydırır. Buz kalır
-          if (col !== ICE) { col = dpick(WR, sdist / 6.5 + deepAt(wx, wy) * 1.6 + (WN[(((wy * 4.6 + 31) | 0) & 255) << 8 | (((wx * 4.6 + 77) | 0) & 255)] - 0.5) * 0.8, wx, wy); v = 0; if (WS) WS[py * PW + px] = 1; }
+          // su: kıyıdan uzaklaşıp derinleştikçe koyulaşır (sığda kumlu turkuaz); büyük dalga deseni tonu kaydırır. Buz kalır
+          if (col !== ICE) { col = dpick(WR, deepAt(wx, wy) * 5 + (WN[(((wy * 4.6 + 31) | 0) & 255) << 8 | (((wx * 4.6 + 77) | 0) & 255)] - 0.5) * 0.8, wx, wy); v = 0; if (WS) WS[py * PW + px] = 1; }
         } else if (sdist < 12 && SOFT[t] && col !== SNOWC && col !== SNOWM) {
           // kumsal: genişliği kıyı boyunca değişir, göl ve denizde geniş, derede dar; suya en yakın şerit ıslak kum (bataklıkta çamur)
           const tj = ((wy >> 4) - SH.ty0) * SH.TW + (wx >> 4) - SH.tx0, open = SH.OP[tj] <= 5 ? 0 : SH.OP[tj] >= 12 ? 1 : (SH.OP[tj] - 5) / 7;

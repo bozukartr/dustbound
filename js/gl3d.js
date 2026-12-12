@@ -466,22 +466,18 @@ vec3 terrain(vec3 p, vec3 n, int t, out float matOut){
   }
   return col;
 }
-// su derinliği: komşu karolardan kıyıya uzaklık (yaklaşık)
-float waterDepth(vec2 q){
-  float d = 1.0;
-  for (int i = 0; i < 8; i++) {
-    float a = float(i) * 0.785398, r = 9.0;
-    if (!isWater(tileAt(q + vec2(cos(a), sin(a)) * r))) d = min(d, 0.12);
-    if (!isWater(tileAt(q + vec2(cos(a), sin(a)) * 20.0))) d = min(d, 0.45);
-  }
-  return d;
+// Mavi kanalda karo merkezinin su tonu. Tür ve kar için texelFetch
+// kullanıldığından doğrusal süzme yalnızca su rengine uygulanır.
+float waterTone(vec2 q){
+  return textureLod(uTiles, (q / 16.0 - uTileRect.xy) / uTileRect.zw, 0.0).b;
 }
 vec3 waterCol(vec3 p, out float glint){
   vec2 q = floor(p.xz / uCell) * uCell;
   float b = bayer(p.xz / uCell);
   float t = uTime;
   glint = 0.0;
-  float d = clamp(waterDepth(q) + (vnoise(q * 0.08) - 0.5) * 0.2, 0.0, 1.0);
+  float tone = waterTone(q);
+  float d = clamp(tone + (vnoise(q * 0.08) - 0.5) * 0.09, 0.0, 1.0);
   int wi = int(clamp(d * 5.2 + (b - 0.5) * 0.9, 0.0, 5.0));
   vec3 col = uWaterR[wi];
   if (d < 0.42) {
@@ -491,10 +487,11 @@ vec3 waterCol(vec3 p, out float glint){
   }
   float dash = vnoise(vec2(q.x * 0.09 - t * 0.6, q.y * 0.5));
   if (dash > 0.78 && d > 0.2) col = mix(col, uWaterR[0], 0.55);
-  float wave = 0.05 + 0.045 * sin(t * 0.9 + vnoise(q * 0.05) * 6.0);
-  if (d < wave) col = vec3(0.91, 0.95, 0.92);
-  float gk = hash12(floor(q / 2.0) + floor(t * 2.5));
-  if (gk > 0.985 && d > 0.15) glint = 1.0;
+  float wave = 0.029 + 0.012 * sin(t * 0.9 + vnoise(q * 0.05) * 6.0);
+  if (tone < wave) col = vec3(0.91, 0.95, 0.92);
+  // Parıltı yüzey dalgasıyla hareket eder, iri kareler halinde yanıp sönmez.
+  float gk = hash12(floor(q * vec2(0.58, 1.65)));
+  if (gk > 0.976 && dash > 0.63 && d > 0.15) glint = 1.0;
   return col;
 }
 void main(){
@@ -610,6 +607,12 @@ void main(){
   } else if (mat == 20.0) {           // saman döşeme
     float t = sin(ap.x * 1.7 + vnoise(ap.xz * 0.5) * 6.0) * cos(ap.z * 1.3);
     alb = t > 0.5 ? shade3(alb, 0.1) : t < -0.5 ? shade3(alb, -0.12) : alb;
+  }
+  // Islak yüzeyde koyulaşma ve dalgalanan ince su çizgisi.
+  if (mat != 2.0 && mat != 4.0 && vPos.y >= 0.0 && vPos.y < 2.0 && isWater(tileAt(vPos.xz))) {
+    float line = 0.3 + 0.16 * sin(dot(vPos.xz, vec2(0.7, 0.52)) + uTime * 4.0);
+    alb *= mix(0.68, 1.0, smoothstep(line, 2.0, vPos.y));
+    alb = mix(alb, uWaterR[0], 0.64 * (1.0 - smoothstep(line, line + 0.34, vPos.y)));
   }
   float sun = max(dot(n, uSunDir), 0.0);
   if (mat == 1.0) sun = clamp(dot(n, uSunDir) * 0.55 + 0.45, 0.0, 1.0);
@@ -927,7 +930,7 @@ void main(){
     }
     tileTexture(bytes, w, h) {
       const gl = this.gl;
-      return tex(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.NEAREST, bytes);
+      return tex(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR, bytes);
     }
     /* zemin izleri dokusu: 2D tuvalden (dünya pikseli başına bir piksel) yüklenir */
     decalUpload(cv) {

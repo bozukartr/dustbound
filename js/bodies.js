@@ -64,7 +64,7 @@ const BodySystems = {
   bodyPush(b, dx, dy) {
     if (b.fixed) return false;
     const e = b.e, nx = e.x + dx, ny = e.y + dy, W = this.world;
-    if (W.blocked(nx, ny, b.r) || (this.solidAt && this.solidAt(nx, ny, b.r, e))) return false;
+    if (W.blocked(nx, ny, b.r, e.canSwim) || (this.solidAt && this.solidAt(nx, ny, b.r, e))) return false;
     if (e.noIndoor && W.indoorPx(nx, ny)) return false;
     e.x = nx; e.y = ny;
     const P = this.player;

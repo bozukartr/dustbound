@@ -1725,7 +1725,7 @@ const GameSystems = {
     let n = 0;
     const m = P.riding;
     for (const h of [this.horse, m && m.kind === 'horse' && m !== this.horse ? m : null]) {
-      if (!h || h.dead || h.remove || (h.rider && h.rider !== P) || (!W.blocked(h.x, h.y, h.r) && !W.indoorPx(h.x, h.y))) continue;
+      if (!h || h.dead || h.remove || (h.rider && h.rider !== P) || (!W.blocked(h.x, h.y, h.r, true) && !W.indoorPx(h.x, h.y))) continue;
       const a0 = h.ang, f = this.spiralFree(h.x, h.y, 200, (x, y) => this.horseFree(x, y, a0, h) ? [x, y, a0] : this.horseFree(x, y, a0 + Math.PI, h) ? [x, y, a0 + Math.PI] : null);
       if (!f) continue;
       h.x = f[0]; h.y = f[1]; h.ang = f[2]; h.spd = 0; h.cnav = null; n++;
@@ -1740,7 +1740,7 @@ const GameSystems = {
       if (w.rider === P) { P.x = w.x; P.y = w.y; }
       n++;
     }
-    if (!P.riding && !P.mountAnim && W.blocked(P.x, P.y, P.r)) {
+    if (!P.riding && !P.mountAnim && W.blocked(P.x, P.y, P.r, true)) {
       if (this._pStuck) {
         const ind = W.indoorPx(P.x, P.y);
         const f = this.spiralFree(P.x, P.y, 120, (x, y) => !W.blocked(x, y, P.r + 1) && W.indoorPx(x, y) === ind && !W.isWaterPx(x, y) ? [x, y] : null);
