@@ -93,6 +93,49 @@ class Particles {
 }
 
 /* ---------------- Temel varlık ---------------- */
+// Aynı eşikler iki çizicide de kullanılır. Süreyi adım sayacından bağımsız
+// tutarak hareketsizken de su üstünde kalma hareketini sürdür.
+const Swimming = {
+  blend(depth, level) {
+    const f = clamp((depth / level - 0.62) / 0.38, 0, 1);
+    return f * f * (3 - 2 * f);
+  },
+  animalLevel(d) {
+    if (d.shape === 'horse') return 22;
+    if (d.shape === 'snake') return 0.85;
+    if (d.shape === 'bird') return d.len * 0.62;
+    return Math.max(2.4, d.len * (d.shape === 'small' ? 0.225 : 0.525)) + Math.max(1.6, d.wid * 0.47) * 0.8;
+  },
+  wagonDepth(w) {
+    const dx = Math.cos(w.bang) * 11, dy = Math.sin(w.bang) * 11, W = G.world;
+    return (Math.min(9, W.waterDepth(w.bx + dx, w.by + dy)) +
+            Math.min(9, W.waterDepth(w.bx - dx, w.by - dy))) / 2;
+  },
+  tooDeep(w, x, y) {
+    const W = G.world, depth = W.waterDepth(x, y);
+    return depth > 10 && depth > W.waterDepth(w.x, w.y);
+  },
+  wake(e, dt) {
+    if (e.dead || e.bound || e.riding || e.passenger || e.hide || e.remove) return;
+    if (e.kind !== 'player' && e.kind !== 'horse' && e.kind !== 'npc' && e.kind !== 'animal' && e.kind !== 'wagon') return;
+    const W = G.world, wagon = e.kind === 'wagon';
+    if (!W.isWaterPx(e.x, e.y) && !(wagon && W.isWaterPx(e.bx, e.by))) return;
+    const moving = e.mv > 0.05;
+    if ((e._wakeT = (e._wakeT || 0) - dt) > 0) return;
+    e._wakeT = moving ? 0.19 : 1.1;
+    const a = e.hAng ?? e.ang, c = Math.cos(a), s = Math.sin(a);
+    const r = wagon ? 7 : e.kind === 'horse' || e.mounted ? 5 : e.kind === 'animal' ? e.def.wid * 0.46 : 4;
+    for (const side of [-1, 1]) {
+      const x = e.x - s * side * r, y = e.y + c * side * r;
+      if (W.isWaterPx(x, y)) G.parts.add('splash', x, y, moving ? -c * 7 : 0, moving ? -s * 7 : 0, moving ? 0.72 : 1, moving ? r + 1 : r * 0.65);
+      if (wagon && moving) {
+        const wx = e.bx - Math.sin(e.bang) * side * 10, wy = e.by + Math.cos(e.bang) * side * 10;
+        if (W.isWaterPx(wx, wy)) G.parts.add('splash', wx, wy, 0, 0, 0.65, 5);
+      }
+    }
+  },
+};
+
 class Ent {
   constructor(x, y) {
     this.x = x; this.y = y; this.ang = 0; this.r = 4; this.hp = 100; this.maxHp = 100;
@@ -103,7 +146,8 @@ class Ent {
      inSolid: içinde kalınan katı; araba ise pen0'dan derine gidilmez. c, s: uzun gövdenin (at) yön kosinüs ve sinüsü */
   moveOk(x, y, inSolid, pen0, c, s) {
     const W = G.world, r = this.r;
-    if (W.blocked(x, y, r)) return false;
+    if (W.blocked(x, y, r, this.canSwim)) return false;
+    if (this.kind === 'wagon' && Swimming.tooDeep(this, x, y)) return false;
     if (inSolid) { if (inSolid.kind === 'wagon' && inSolid.penAt(x, y, r) > pen0 + 1e-6) return false; }
     else if (G.solidAt && G.solidAt(x, y, r, this)) return false;
     if (this.noIndoor) {
@@ -157,7 +201,13 @@ class Ent {
     this._slide = 0;
     return moved;
   }
-  slow() { return TINFO[G.world.tileAtPx(this.x, this.y)].slow || 1; }
+  get canSwim() { return this.kind === 'player' || this.kind === 'npc' || this.kind === 'horse' || this.kind === 'animal'; }
+  slow() {
+    const W = G.world, t = W.tileAtPx(this.x, this.y);
+    if (!isWaterT(t)) return TINFO[t].slow || 1;
+    const d = W.waterDepth(this.x, this.y);
+    return this.type === 'gator' ? 1 : 1 - 0.65 * Math.min(1, d / 17);
+  }
   dTo(e) { return dist(this.x, this.y, e.x, e.y); }
 }
 Ent.nextId = 1;
@@ -233,13 +283,17 @@ class Horse extends Ent {
       this.move(Math.cos(this.ang) * this.spd * dt * this.slow(), Math.sin(this.ang) * this.spd * dt * this.slow());
     } else if (this.state === 'flee') {
       this.spd = lerp(this.spd, 130, 1 - Math.exp(-dt * 1.5));
-      this.move(Math.cos(this.ang) * this.spd * dt, Math.sin(this.ang) * this.spd * dt);
+      const step = this.spd * dt * this.slow();
+      this.move(Math.cos(this.ang) * step, Math.sin(this.ang) * step);
       if (this.t <= 0) { this.state = this.after || 'idle'; this.after = null; }
     } else {
       // otlarken birkaç adım yürür: hız yavaşça çıkar, yavaşça iner
       if ((this.ambleT = (this.ambleT || 0) - dt) > 0) this.spd = lerp(this.spd, 20, 1 - Math.exp(-dt * 2));
       else this.spd = lerp(this.spd, 0, 1 - Math.exp(-dt * 2.2));
-      if (this.spd > 1) this.move(Math.cos(this.ang) * this.spd * dt, Math.sin(this.ang) * this.spd * dt);
+      if (this.spd > 1) {
+        const step = this.spd * dt * this.slow();
+        this.move(Math.cos(this.ang) * step, Math.sin(this.ang) * step);
+      }
       if (this.t <= 0) {
         this.t = rnd(3, 8);
         if (chance(0.4) && !this.hitch) { this.ang += rnd(-1.2, 1.2); this.ambleT = rnd(0.8, 1.6); }
@@ -780,10 +834,9 @@ class Player extends Ent {
       this.stepT -= dt * vs;
       if (this.stepT <= 0) {
         this.stepT = 22;
-        Audio_.step(this.crouch ? 0.03 : this.sprinting ? 0.09 : 0.05);
         const t = G.world.tileAtPx(this.x, this.y);
-        if (t === T.WATER || t === T.HOTWATER) G.parts.add('splash', this.x, this.y + 2, 0, 0, 0.5, 4);
-        else if ((t === T.DESERT || t === T.SAND || t === T.ROAD || t === T.DRY || t === T.GRAVEL) && this.sprinting) G.parts.add('dust', this.x, this.y + 3, rnd(-5, 5), rnd(-5, 5), 0.6, 2);
+        if (!isWaterT(t)) Audio_.step(this.crouch ? 0.03 : this.sprinting ? 0.09 : 0.05);
+        if ((t === T.DESERT || t === T.SAND || t === T.ROAD || t === T.DRY || t === T.GRAVEL) && this.sprinting) G.parts.add('dust', this.x, this.y + 3, rnd(-5, 5), rnd(-5, 5), 0.6, 2);
         if (t === T.MUD || t === T.SWAMP) this.clean = Math.max(0, this.clean - 0.3);
       }
     }
@@ -858,7 +911,7 @@ class Player extends Ent {
     else if (urge && h.spd < 90) h.brk = false;
     if (h.brk && !urge && h.spd < 25) { h.brk = false; if (!h.motor && Math.random() < 0.6) Juice.rear(h); }
     const t = G.world.tileAtPx(h.x, h.y), dir = h.back ? -1 : 1;
-    const sl = (t === T.WATER ? 0.6 : t === T.SWAMP || t === T.MUD ? 0.8 : t === T.SNOW ? 0.85 : (t === T.ROAD || isStoneT(t) ? 1.05 : 1)) * (h.spd > 1 ? G.slopeMul(h.x, h.y, h.back ? h.ang + Math.PI : h.ang) : 1);
+    const sl = (isWaterT(t) ? h.slow() : t === T.SWAMP || t === T.MUD ? 0.8 : t === T.SNOW ? 0.85 : (t === T.ROAD || isStoneT(t) ? 1.05 : 1)) * (h.spd > 1 ? G.slopeMul(h.x, h.y, h.back ? h.ang + Math.PI : h.ang) : 1);
     const vx = Math.cos(h.ang) * h.spd * sl * dt * dir, vy = Math.sin(h.ang) * h.spd * sl * dt * dir;
     const ox = h.x, oy = h.y;
     h.move(vx, vy);
@@ -868,7 +921,7 @@ class Player extends Ent {
     h.phase += dt * (3 + h.spd * 0.1);
     // toynak sesi yürüyüş biçimine göre (adım, tırıs, eşkin, dörtnala); her vuruşta toz. Motorlu taşıtta motor sesi
     if (h.motor) Audio_.engineTick(h, dt, h.spd, h.x, h.y, 1.6);
-    else if (Audio_.hoofTick(h, dt, h.spd)) Juice.hoof(h, t);
+    else if (!isWaterT(t) && Audio_.hoofTick(h, dt, h.spd)) Juice.hoof(h, t);
     // atla çarpma (NPC ve hayvanlara)
     if (h.spd > 110) {
       for (const e of G.ents) {
@@ -1347,7 +1400,9 @@ class Animal extends Ent {
       const vx = Math.cos(this.ang) * this.spd * dt, vy = Math.sin(this.ang) * this.spd * dt;
       const W = G.world;
       const nt = W.tileAtPx(this.x + vx * 4, this.y + vy * 4);
-      if ((nt === T.DEEP || (nt === T.WATER && this.type !== 'gator' && this.state !== 'attack')) || !this.move(vx, vy)) {
+      const avoid = isWaterT(nt) && !W.isWaterPx(this.x, this.y) && this.type !== 'gator' && this.state !== 'attack' && this.state !== 'flee';
+      const drag = W.isWaterPx(this.x, this.y) ? this.slow() : 1;
+      if (avoid || !this.move(vx * drag, vy * drag)) {
         // engelde her karede yön değiştirmek hayvanı pervane gibi döndürür: bir kez yeni yön seç, kısa süre koru
         this.spd *= 0.5;
         if (this.turnCd <= 0) {

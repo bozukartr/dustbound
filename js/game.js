@@ -447,7 +447,7 @@ const G = {
     this.hotelRent = d.hotelRent || null;
     if (d.upB != null && upPlan(this.world.buildings[d.upB]) && this.world.buildingAtPx(P.x, P.y) === this.world.buildings[d.upB]) this.setFloor(this.world.buildings[d.upB], 1);
     // kayıttaki yer bir duvarın içine düştüyse (dünya üretimi değiştiyse) kasabada başla
-    if (this.world.blocked(P.x, P.y, 4)) { const t = this.nearestTown(P.x, P.y); P.x = t.spawn.x; P.y = t.spawn.y; }
+    if (this.world.blocked(P.x, P.y, 4, true)) { const t = this.nearestTown(P.x, P.y); P.x = t.spawn.x; P.y = t.spawn.y; }
     if (!this.romances || !Object.keys(this.romances).length) this.initRomances();
     if (d.horse) {
       const h = new Horse(d.horse.x, d.horse.y, d.horse.breed, { owner: 'player', name: d.horse.name, look: d.horse.look, bond: d.horse.bond, hp: d.horse.hp });
@@ -573,11 +573,14 @@ const G = {
       // birkaç dakikada bir sessiz otomatik kayıt (kovalamaca ya da baskın sırasında değil)
       if ((this.autoT += dt) > 240 && this.law.level === 0) { this.autoT = 0; this.saveGame(true); }
     }
-    if (this.state === 'play' && !this.binoc) P.update(sdt);
+    if (this.state === 'play' && !this.binoc) {
+      P.update(sdt);
+      if (!P.passenger) Swimming.wake(P.riding || P, sdt);
+    }
     for (const e of this.ents) {
       if (e === P) continue;
       if ((e.kind === 'npc' && !e.dead && !e.bound && !e.hide) || (e.kind === 'horse' && !e.rider && !e.dead) || (e.kind === 'wagon' && e !== P.riding)) {
-        if (Math.abs(e.x - P.x) < 300 && Math.abs(e.y - P.y) < 220) Audio_.footTick(e, sdt); else e._sx = undefined;
+        if (Math.abs(e.x - P.x) < 300 && Math.abs(e.y - P.y) < 220 && !this.world.isWaterPx(e.x, e.y)) Audio_.footTick(e, sdt); else e._sx = undefined;
       }
       // uzaktaki kasaba sakinleri seyrek güncellenir (kalabalık kasabalarda performans)
       if (e.res && !e.hostile && e.state !== 'flee' && e.state !== 'report' && !e.bound && Math.abs(e.x - P.x) + Math.abs(e.y - P.y) > 620) {
@@ -587,6 +590,7 @@ const G = {
         continue;
       }
       e.update(sdt);
+      if (e !== P.riding && Math.abs(e.x - P.x) + Math.abs(e.y - P.y) < 900) Swimming.wake(e, sdt);
     }
     this.bodyTick(sdt);   // gövde çarpışmaları: canlılar birbirinin içinden geçmez (js/bodies.js)
     this.updateProjectiles(sdt);

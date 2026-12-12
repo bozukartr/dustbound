@@ -1,0 +1,42 @@
+'use strict';
+module.exports = {
+  name: 'Kıyı, yüzme, sığ geçit ve derin su çarpışması',
+  async run(t) {
+    const p = await t.newGame({ viewport: { width: 800, height: 560 } });
+    await t.step('Kıyıda kademeli derinlik, köprü ve katı engeller', async () => {
+      const result = await p.evaluate(() => {
+        const W = G.world, P = G.player, [px, py] = TH.openSpot();
+        const x = Math.floor(px / TS) * TS, y = Math.floor(py / TS) * TS + 8;
+        TH.goto(x - 12, y);
+        const tx = x >> 4, ty = y >> 4;
+        for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++)
+          W.tile[(ty+j)*WW+tx+i] = i === -3 || i === 0 ? T.WATER : i > 0 ? T.DEEP : T.GRASS;
+        W.tile[(ty+3)*WW+tx+2] = T.BRIDGE;
+        W.refreshArea(tx-4, ty-4, tx+4, ty+4);
+        const depth = [-40,-1,2,9,16,21,30].map(dx => W.waterDepth(x+dx,y));
+        const bridge = W.waterDepth(x+40,y+48);
+        const landOnly = W.blocked(x+32,y,3), free = !W.blocked(x+32,y,3,true);
+        W.dyn.push({ x0:x+28, x1:x+36, y0:y-4, y1:y+4 });
+        const obstacle = W.blocked(x+32,y,3,true);
+        W.dyn.pop();
+        const team = [P, new Horse(x-12,y,'morgan'), new NPC(x-12,y,'civilian'), new Animal(x-12,y,'deer')];
+        const crossed = team.map(e => { for (let i=0;i<12;i++) e.move(4,0); return e.x > x+28 && e.slow() < 0.5; });
+        const w = new Wagon(null,0,1,false,{x:x-12,y});
+        for (let i=0;i<12;i++) w.move(3,0);
+        const ford = w.x > x && w.x <= x+10;
+        return { depth, bridge, landOnly, free, obstacle, crossed, ford };
+      });
+      t.eq(result.depth, [8,0,2,9,16,21,26], 'Su seviyesi');
+      t.ok(!result.bridge && result.landOnly && result.free && result.obstacle && result.ford && result.crossed.every(Boolean), 'Geçiş', result);
+    });
+    await t.step('Kulaç, su üstünde bekleme ve hayvan hareketi', async () => {
+      const ok = await p.evaluate(() => {
+        const h = D3.POSE.swim(0,0,1), idle = D3.POSE.swim(0,0,0);
+        const a = D3.animalPose({ id: 4 }, 0, 1), b = D3.animalPose({ id: 4 }, 0.3, 1);
+        return h[1][2] < idle[1][2] && h[4][0] !== D3.POSE.swim(0.45,0,1)[4][0] &&
+          D3.HPOSE.swim(0,0)[5][2] !== D3.HPOSE.swim(0.3,0)[5][2] && a[3][2] !== b[3][2];
+      });
+      t.ok(ok, 'Pozlar değişmeli');
+    });
+  },
+};

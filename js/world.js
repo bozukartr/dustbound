@@ -596,12 +596,12 @@ class World {
   inb(x, y) { return x >= 0 && y >= 0 && x < WW && y < WH; }
   t(x, y) { return (x < 0 || y < 0 || x >= WW || y >= WH) ? T.DEEP : this.tile[y * WW + x]; }
   tileAtPx(px, py) { return this.t(px >> 4, py >> 4); }
-  /* solid: 0 boş, 1 dolu, 3 kapı, 5 ağaç gövdesi (yuvarlak), 16+maske kısmi duvar (1 üst, 2 alt, 4 sol, 8 sağ bant) */
+  /* solid: 0 boş, 1 dolu, 2 yüzülebilir derin su, 3 kapı, 5 ağaç gövdesi (yuvarlak), 16+maske kısmi duvar (1 üst, 2 alt, 4 sol, 8 sağ bant) */
   isSolidPx(px, py) {
     const x = px >> 4, y = py >> 4;
     if (x < 0 || y < 0 || x >= WW || y >= WH) return true;
     const i = y * WW + x, s = this.solid[i];
-    if (s < 2) return s === 1;
+    if (s <= 2) return s !== 0;
     if (s === 3) return !this.doorOpen(i);
     if (s === 5) { const dx = (px & 15) - 8, dy = (py & 15) - TRUNK_DY; return dx * dx + dy * dy < TRUNK_R * TRUNK_R; }
     if (s === 6) { const b = this.buildings[this.bid[i]], q = b && stairUV(b, px, py); return !!q && stairSolid(b, q.u, q.v); }   // merdiven kolu (STAIR)
@@ -616,11 +616,12 @@ class World {
     const i = y * WW + x;
     return (this.flags[i] & 16) ? this.buildings[this.bid[i]] : null;
   }
-  blocked(px, py, r) {
+  blocked(px, py, r, swim = false) {
+    if (swim && (px - r < 0 || py - r < 0 || px + r >= WW * TS || py + r >= WH * TS)) return true;
     const D = this.dyn;
     if (D.length) for (let k = 0; k < D.length; k++) { const d = D[k]; if (px + r > d.x0 && px - r < d.x1 && py + r > d.y0 && py - r < d.y1) return true; }
     // köşe örneklemesi (gövde karoları hariç: onlar aşağıda daire–daire testiyle)
-    const sp = (x, y) => { const s = this.solid[(y >> 4) * WW + (x >> 4)]; return s !== 5 && this.isSolidPx(x, y); };
+    const sp = (x, y) => { const s = this.solid[(y >> 4) * WW + (x >> 4)]; return s !== 5 && !(swim && s === 2) && this.isSolidPx(x, y); };
     if (sp(px - r, py - r) || sp(px + r, py - r) || sp(px - r, py + r) || sp(px + r, py + r)) return true;
     // kenar ortaları ve merkez: köşelerin arasına düşen ince duvar bandı (4–6 px) gövdenin içine girmesin
     if (r >= 2 && (sp(px, py) || sp(px - r, py) || sp(px + r, py) || sp(px, py - r) || sp(px, py + r))) return true;
@@ -655,6 +656,23 @@ class World {
       if (up ? hit(S.FL, S.U1, S.CLOSE, S.V1) : hit(TS, S.FL, S.LAND, S.V1)) return true;
     }
     return false;
+  }
+  // Su yüksekliği model biriminde. Kıyıdaki kuru karo dikdörtgenlerine uzaklık,
+  // tek karoluk derede en çok 8, açık denizde 26. Kaplıca sığ kalır.
+  waterDepth(px, py) {
+    const tx = Math.floor(px / TS), ty = Math.floor(py / TS), tile = this.t(tx, ty);
+    if (!isWaterT(tile) || !this.inb(tx, ty)) return 0;
+    let best = tile === T.HOTWATER ? 36 : 676;
+    for (let j = ty - 2; j <= ty + 2; j++) {
+      const dy = Math.max(0, Math.abs(py - (j * TS + 8)) - 8);
+      if (dy * dy >= best) continue;
+      for (let i = tx - 2; i <= tx + 2; i++) {
+        if (isWaterT(this.t(i, j))) continue;
+        const dx = Math.max(0, Math.abs(px - (i * TS + 8)) - 8);
+        best = Math.min(best, dx * dx + dy * dy);
+      }
+    }
+    return Math.sqrt(best);
   }
   isWaterPx(px, py) { return isWaterT(this.tileAtPx(px, py)); }
   biomeAt(px, py) { return TNAME[this.tileAtPx(px, py)]; }
@@ -1006,7 +1024,7 @@ class World {
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
       if (!this.inb(x, y)) continue;
       const i = y * WW + x;
-      this.solid[i] = (TINFO[this.tile[i]].solid || SOLID_O[this.obj[i]] || (this.flags[i] & 8)) ? 1 : 0;
+      this.solid[i] = SOLID_O[this.obj[i]] || (this.flags[i] & 8) ? 1 : this.tile[i] === T.DEEP ? 2 : TINFO[this.tile[i]].solid || 0;
       if (this.solid[i] && TRUNK_O[this.obj[i]] && !TINFO[this.tile[i]].solid && !(this.flags[i] & 8)) this.solid[i] = 5;
     }
     if (lot.built && lot.built.enter) this.buildingSolid(lot.built);
@@ -1022,7 +1040,7 @@ class World {
     tx0 = Math.max(0, tx0); ty0 = Math.max(0, ty0); tx1 = Math.min(WW - 1, tx1); ty1 = Math.min(WH - 1, ty1);
     for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
       const i = y * WW + x;
-      this.solid[i] = (TINFO[this.tile[i]].solid || SOLID_O[this.obj[i]] || (this.flags[i] & 8)) ? 1 : 0;
+      this.solid[i] = SOLID_O[this.obj[i]] || (this.flags[i] & 8) ? 1 : this.tile[i] === T.DEEP ? 2 : TINFO[this.tile[i]].solid || 0;
       if (this.solid[i] && TRUNK_O[this.obj[i]] && !TINFO[this.tile[i]].solid && !(this.flags[i] & 8)) this.solid[i] = 5;
     }
     // büyük nesneler (computeSolid'deki gibi; çevredekiler de bölgeye taşabilir)
@@ -2244,7 +2262,7 @@ class World {
     this.pathVer++;
     const N = WW * WH;
     for (let i = 0; i < N; i++) {
-      this.solid[i] = (TINFO[this.tile[i]].solid || SOLID_O[this.obj[i]] || (this.flags[i] & 8)) ? 1 : 0;
+      this.solid[i] = SOLID_O[this.obj[i]] || (this.flags[i] & 8) ? 1 : this.tile[i] === T.DEEP ? 2 : TINFO[this.tile[i]].solid || 0;
       if (this.solid[i] && TRUNK_O[this.obj[i]] && !TINFO[this.tile[i]].solid && !(this.flags[i] & 8)) this.solid[i] = 5;
     }
     // sekoya ve kemer daha büyük

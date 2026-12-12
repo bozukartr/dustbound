@@ -180,6 +180,19 @@
   const CROUCH = { hipX: -0.9, hipY: -4.1, footX: 0.6, stride: 2.1, lift: 1.1, lean: 0.42 };
   /* duruşlar: kemik başına [x, y, z] dönme (x yana açma, y burulma, z öne-arkaya); t: kemik ötelemesi */
   const POSE = {
+    swim(t, ph, mv) {
+      // İlerlerken gövde yataylaşır, baş yüzeyde ileri bakar.
+      const k = clamp(mv * 3, 0, 1), p = t * 4.8 + ph, lean = 0.24 + k * 0.85;
+      const pose = { 1: [0, 0, -lean], 2: [0.09 * Math.sin(p), 0, 0], 3: [0, 0, lean - 0.06] };
+      for (const side of [-1, 1]) {
+        const arm = side < 0 ? 4 : 6, leg = arm + 4, s = side * Math.sin(p), c = side * Math.cos(p);
+        pose[arm] = [-side * (0.85 + 0.55 * c), 0, lean + 1.35 + s * (0.3 + k * 0.78)];
+        pose[arm + 1] = [0, 0, 0.48 + 0.35 * c];
+        pose[leg] = [-side * 0.16, 0, side * 0.31 * Math.sin(2 * p)];
+        pose[leg + 1] = [0, 0, -0.35 + 0.26 * s];
+      }
+      return pose;
+    },
     stand(t, ph = 0) {
       const b = Math.sin(t * 1.3 + ph) * 0.02;
       return { 2: [0, 0, b], 3: [0, Math.sin(t * 0.37 + ph) * 0.2, 0], 4: [0.05, 0, 0.02], 6: [-0.05, 0, 0.02], 5: [0, 0, 0.12], 7: [0, 0, 0.12] };
@@ -240,11 +253,11 @@
       return p;
     },
     /* iki duruşu karıştır (geçiş): her kemiğin dönmesi ve ötelemesi f oranında */
-    mix(a, b, f) {
+    mix(a, b, f, count = 12) {
       if (f <= 0) return a;
       if (f >= 1) return b;
       const o = { t: {} }, Z = [0, 0, 0], ta = a.t || {}, tb = b.t || {};
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < count; i++) {
         const u = a[i] || Z, v = b[i] || Z;
         if (a[i] || b[i]) o[i] = [u[0] + (v[0] - u[0]) * f, u[1] + (v[1] - u[1]) * f, u[2] + (v[2] - u[2]) * f];
         const p = ta[i] || Z, q = tb[i] || Z;
@@ -408,6 +421,15 @@
     return m;
   }
   const HPOSE = {
+    swim(t, ph) {
+      const p = t * 5 + ph, pose = { 1: [0.04 * Math.sin(p), 0, 0.035], 2: [0, 0, 0.13], 3: [0, 0, 0.11 + 0.05 * Math.sin(p)], 4: [0.18 * Math.sin(p), 0, -0.5] };
+      for (const i of [5, 7, 9, 11]) {
+        const a = p + (i === 7 || i === 9 ? Math.PI : 0);
+        pose[i] = [0, 0, (i < 9 ? 0.48 : -0.45) + 0.6 * Math.sin(a)];
+        pose[i + 1] = [0, 0, -0.75 + 0.46 * Math.cos(a)];
+      }
+      return pose;
+    },
     stand(t, ph = 0, nod = 0) {
       const sw = Math.sin(t * 0.9 + ph);
       return { 2: [0, 0, Math.sin(t * 0.5 + ph) * 0.03 - nod * 0.25], 3: [0, Math.sin(t * 0.33 + ph) * 0.12, 0], 4: [0.25 * Math.max(0, sw) * Math.sin(t * 6 + ph), 0, 0] };
@@ -475,7 +497,7 @@
     const legH = Math.max(2.4, L * (d.shape === 'small' ? 0.18 : 0.42)), bodyR = Math.max(1.6, W * 0.55), y = legH + bodyR * 0.8;
     return { n: 8, par: ANIM_SK.par, piv: [[0, 0, 0], [0, y, 0], [L * 0.42, y + bodyR * 0.3, 0], [L * 0.3, y - bodyR * 0.3, -W * 0.3], [L * 0.3, y - bodyR * 0.3, W * 0.3], [-L * 0.3, y - bodyR * 0.3, -W * 0.3], [-L * 0.3, y - bodyR * 0.3, W * 0.3], [-L * 0.44, y + bodyR * 0.3, 0]] };
   }
-  function animalPose(a, t) {
+  function animalPose(a, t, swim = 0) {
     const p = a.phase || 0, mv = a.dead ? 0 : Math.min(1, a.mv || 0), s = Math.sin(p * 2), P = {};
     if (mv > 0.05) {
       P[3] = [0, 0, 0.6 * s * mv]; P[4] = [0, 0, -0.6 * s * mv]; P[5] = [0, 0, -0.6 * s * mv]; P[6] = [0, 0, 0.6 * s * mv];
@@ -483,6 +505,12 @@
     } else if (a.state === 'eat') P[2] = [0, Math.sin(t * 2.6 + (a.id || 0)) * 0.12, -0.75 + Math.sin(t * 5.3 + (a.id || 0)) * 0.1];   // avının başında: baş aşağıda, çekiştirir (js/npcfeud.js)
     else P[2] = [0, Math.sin(t * 0.4 + (a.id || 0)) * 0.3, Math.sin(t * 0.7) * 0.05 - 0.05];
     P[7] = [Math.sin(t * 2 + p) * 0.25, 0, 0];
+    if (swim) {
+      const q = t * 6 + (a.id || 0), kick = Math.sin(q) * 0.72;
+      const paddle = { 1: [0.05 * Math.cos(q), 0.065 * Math.sin(q), 0.05], 2: [0, 0, 0.14],
+        3: [0, 0, kick], 4: [0, 0, -kick], 5: [0, 0, -kick], 6: [0, 0, kick], 7: [0, 0.45 * Math.sin(q), 0] };
+      return POSE.mix(P, paddle, swim, 8);
+    }
     return P;
   }
 

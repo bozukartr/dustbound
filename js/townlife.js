@@ -627,10 +627,13 @@ class Wagon extends Ent {
     this.spd += clamp(target - this.spd, -90 * dt, (this.motor ? 48 : 30) * dt);
     // son güvence: bu adım başka bir arabayla üst üste binmeyi artırıyorsa atma
     const ox = this.x, oy = this.y, obx = this.bx, oby = this.by, obang = this.bang, ov0 = this.maxOverlap();
-    this.x += Math.cos(this.ang) * this.spd * dt; this.y += Math.sin(this.ang) * this.spd * dt;
+    const step = this.spd * dt * (G.world.isWaterPx(ox, oy) ? this.slow() : 1);
+    const nx = ox + Math.cos(this.ang) * step, ny = oy + Math.sin(this.ang) * step;
+    const deep = Swimming.tooDeep(this, nx, ny);
+    this.x = nx; this.y = ny;
     this.trail();
     const ov1 = this.maxOverlap();
-    if (ov1 > 0.5 && ov1 > ov0 + 0.02 && !(this.ghostT > 0)) {
+    if (deep || (ov1 > 0.5 && ov1 > ov0 + 0.02 && !(this.ghostT > 0))) {
       this.x = ox; this.y = oy; this.bx = obx; this.by = oby; this.bang = obang; this.spd = 0;
       this.jamT = (this.jamT || 0) + dt;
       // kilitlenme: görünmüyorsa yoluna gitmiş say, görünüyorsa geri dön ya da kısa süre sıkışarak geç
@@ -670,11 +673,15 @@ class Wagon extends Ent {
     ctx.strokeStyle = '#3a2616'; ctx.lineWidth = 1.2 * WAGON_K; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(this.x + c * 4, this.y + s * 4); ctx.stroke();
     // gövde çizimi 19×11 px ölçüsünde: WAGON_K katına büyütülür
     ctx.save(); ctx.translate(this.bx, this.by); ctx.rotate(this.bang); ctx.scale(WAGON_K, WAGON_K);
-    Spr.shadow(ctx, 1, 2, 14, 7, 0.28);
+    const immersion = Swimming.wagonDepth(this) / 9;
+    if (!immersion) Spr.shadow(ctx, 1, 2, 14, 7, 0.28);
     // ön tekerlekler oka bağlı döner
     const steer = clamp(angDiff(this.bang, this.ang), -0.6, 0.6);
+    ctx.save();
+    ctx.globalAlpha *= 1 - immersion * 0.9;
     ctx.fillStyle = '#1e140c';
     for (const wy of [-6, 6]) { ctx.fillRect(-7 - 2.5, wy - 1, 5, 2); ctx.save(); ctx.translate(6, wy); ctx.rotate(steer); ctx.fillRect(-2.5, -1, 5, 2); ctx.restore(); }
+    ctx.restore();
     if (this.cab) {
       // fayton: koyu gövde, arkada katlanır körük, önde sürücü yeri ve fenerler; yolcu taşırken körük arkaya katlıdır
       ctx.fillStyle = this.body; ctx.fillRect(-9, -5, 16, 10);

@@ -1053,7 +1053,7 @@ const HY = (() => {
     if (ink) { r += (INK[0] - r) * ink; g += (INK[1] - g) * ink; b += (INK[2] - b) * ink; }
     d[o] = r * 255; d[o + 1] = g * 255; d[o + 2] = b * 255; d[o + 3] = 255;
   }
-  function sprite(parts, ang, dens = S, inner = 2.2) {
+  function sprite(parts, ang, dens = S, inner = 2.2, water = 0) {
     let R = 0; for (const p of parts) { const q = p.e ? Math.hypot(p.e[0], p.e[1]) + Math.max(p.e[2], p.e[3]) : p.b ? Math.hypot(p.b[0], p.b[1]) + Math.hypot(p.b[2], p.b[3]) : Math.max(Math.hypot(p.c[0], p.c[1]), Math.hypot(p.c[2], p.c[3])) + p.c[4]; R = Math.max(R, q); }
     const half = Math.ceil((R + 1.5) * dens), size = half * 2, n = size * size, ca = Math.cos(ang), sa = Math.sin(ang), texK = dens < 2 ? 0.35 : 1;
     if (dens < 2) inner = Math.max(inner, 4.5);   // 1x'te kol-gövde çizgisi kalın düşer: yalnız baş ve şapka omuzdan ayrılır
@@ -1117,6 +1117,14 @@ const HY = (() => {
       // daha yüksek komşu parçanın sol üstten düşen gölgesi
       if (x > 0 && y > 0) { const u = i - size - 1; if (id[u] >= 0 && id[u] !== me && hh[u] > hh[i] + 1.1) L -= 0.32; }
       toneTo(d, o, col[i * 3], col[i * 3 + 1], col[i * 3 + 2], L < 0.12 ? 0 : L < 0.36 ? 1 : L < 0.72 ? 2 : L < 0.88 ? 3 : 4, 0);
+    }
+    // Yükseklik tamponundaki su altı piksellerini sığda renklendir, derinde gizle.
+    if (water) for (let i = 0; i < n; i++) {
+      const sub = water - hh[i], o = i * 4;
+      if (sub <= 0 || !d[o + 3]) continue;
+      const f = Math.min(1, sub / 3);
+      d[o] += (62 - d[o]) * f; d[o + 1] += (122 - d[o + 1]) * f;
+      d[o + 2] += (133 - d[o + 2]) * f; d[o + 3] *= 1 - f;
     }
     g.putImageData(img, 0, 0);
     return { c: cv, h: half, d: dens };
@@ -1575,12 +1583,12 @@ const HY = (() => {
   let sprCount = 0, sprTick = 0;
   // LO: parçalar düşük yoğunluk (Klasik, 1x) için kuruluyor: piksel altı ayrıntılar (şapka bandı, hasır örgüsü, eyer
   // örtüsünün iç halkaları, dizgin) dağınık noktalara dönüşeceği için çizilmez
-  function cached(owner, kind, ang, key, mk, dens = S) {
+  function cached(owner, kind, ang, key, mk, dens = S, water = 0) {
     let m = SPR.get(owner); if (!m) { m = new Map(); SPR.set(owner, m); }
     m.t = sprTick;
-    const ab = Math.round(((ang % TAU) + TAU) % TAU / TAU * 32) % 32, k = kind + dens + ':' + ab + key;
+    const ab = Math.round(((ang % TAU) + TAU) % TAU / TAU * 32) % 32, k = kind + dens + ':' + ab + key + (water ? '~' + water : '');
     let s = m.get(k);
-    if (!s) { if (sprCount > 6000) sprTrim(); LO = dens < 2; s = sprite(mk(), ab / 32 * TAU, dens, kind === 'h' ? 2.2 : 1.4); LO = false; m.set(k, s); sprCount++; }
+    if (!s) { if (sprCount > 6000) sprTrim(); LO = dens < 2; s = sprite(mk(), ab / 32 * TAU, dens, kind === 'h' ? 2.2 : 1.4, water); LO = false; m.set(k, s); sprCount++; }
     return s;
   }
   /* Sınır aşılınca en uzun süredir çizilmeyen görünümlerin sprite'ları atılır. Eskiden hepsi birden atılıyordu: ekrandaki
@@ -1605,6 +1613,23 @@ const HY = (() => {
   /* İnsan: st duruş (yürüyüş, nişan, binicilik, jest, doldurma, yeme-içme, oturma, diz çökme, yatış...), z yerden yükseklik
      (sıçrama, düşüş), sc ölçek (çocuk) */
   function drawHuman(ctx, x, y, ang, L, st, z = 0, sc = 1, dens = S) {
+    const depth = !st.riding && !st.lying && !st.kneel && st.sit === undefined && G.world ? G.world.waterDepth(x, y) / sc : 0;
+    const water = Math.min(17, Math.round(depth / 2) * 2);
+    if (water >= 12) {
+      const phase = Math.floor(G.t * 8) % 12, moving = st.mv > 0.08;
+      const frame = cached(L, 'h', ang, 'swim' + phase + (moving ? 'm' : 'i'), () => {
+        const P = [], coat = rgb(L.coat), skin = rgb(L.skin), p = phase * TAU / 12;
+        P.push({ e: [-1, 0, moving ? 5 : 3, 4.3], col: coat, h: 18, dome: 3, tex: cloth });
+        for (const side of [-1, 1]) {
+          const s = side * Math.sin(p), c = side * Math.cos(p);
+          armPart(P, coat, skin, side, 2 + s * (moving ? 6 : 2), side * (5 + 2 * c), 17.6 + 1.6 * c, s * 3, side * (5.6 + c));
+        }
+        headParts(P, L, moving ? 2 : 0, {});
+        return P;
+      }, dens, water);
+      blitS(ctx, frame, x, y - z + Math.sin(G.t * 5) * 0.45, sc);
+      return;
+    }
     const wk = st.walkKey || walkKey(st.walk || 0, Math.min(1, st.mv || 0));
     let key = wk + (st.aim && st.wk ? 'a' + st.wk : '') + (st.riding ? 'r' : '') + (st.lying ? 'l' + (st.tied ? 't' : '') + (st.lasso ? 'L' : '') : '') + (st.hasGun ? 'g' : '') + (st.backGun ? 'b' : '') + (st.hold || '') + (st.swing > 0.2 ? 's' : '');
     // yeni duruşlar birkaç kareye nicemlenir (her kare ayrı önbellek sprite'ı)
@@ -1639,7 +1664,7 @@ const HY = (() => {
     }
     if (st.anim === 'laugh') sc *= 1 + Math.abs(Math.sin((st.animT || 0) * 16)) * 0.05;
     if (st.crouch && !st.riding && !st.lying && st.sit === undefined && !st.kneel) sc *= 0.88;
-    const s = cached(L, 'h', ang, key, () => humanParts(L, Object.assign({}, st, { walk: phaseOf(wk), mv: wk[0] === 'i' ? 0 : wk[2] === 'f' ? 1 : 0.5, swing: st.swing > 0.2 ? 1 : 0 }, ex)), dens);
+    const s = cached(L, 'h', ang, key, () => humanParts(L, Object.assign({}, st, { walk: phaseOf(wk), mv: wk[0] === 'i' ? 0 : wk[2] === 'f' ? 1 : 0.5, swing: st.swing > 0.2 ? 1 : 0 }, ex)), dens, water);
     blitS(ctx, s, x, y - z, sc);
   }
   // atın görünümü içerikle tekilleşir: her karede yeni nesneyle çizilen atlar (araba atı, yabani at) önbelleği şişirmez,
@@ -1651,13 +1676,31 @@ const HY = (() => {
     if (!o) { let h = 0; for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) | 0; o = { col: L.col, mane: L.mane, blaze: L.blaze, blanket: L.blanket, tp: (h >>> 0) % 1000 / 100 }; HLK.set(k, o); }
     return o;
   }
+  function drawWaterAnimal(ctx, a, dens) {
+    const d = a.def;
+    if (a.dead || a.bound || d.shape === 'horse' || !G.world) return false;
+    const depth = G.world.waterDepth(a.x, a.y);
+    if (!depth) return false;
+    const f = Math.min(1, depth / Swimming.animalLevel(d));
+    const level = d.shape === 'snake' ? 1.6 : d.shape === 'bird' ? 5 : d.shape === 'gator' ? 3 : d.wid + 3.5;
+    const wk = walkKey(f > 0.65 ? G.t * 6 : a.phase || 0, f > 0.65 ? 1 : a.mv || 0);
+    const frame = cached(d, 'wet', a.ang, wk, () => animalParts({ def: d, phase: phaseOf(wk), mv: wk === 'i' ? 0 : 1 }), dens, Math.round(f * 5) * level / 5);
+    blitS(ctx, frame, a.x, a.y + f * Math.sin(G.t * 4 + a.id) * 0.38, 1);
+    return true;
+  }
   function drawHorse(ctx, x, y, ang, L, st, dens = S) {
+    const depth = !st.dead && G.world ? G.world.waterDepth(x, y) : 0;
+    const water = Math.round(Math.min(22, depth) / 4) * 1.95;
+    if (depth > 13) {
+      st = { ...st, graze: false, rear: 0, phase: G.t * 5, mv: 0.5, nod: Math.sin(G.t * 3) * 0.95 };
+      y += 0.45 * Math.sin(G.t * 3);
+    }
     const O = horseOwner(L), wk = walkKey(st.phase || 0, Math.min(1, st.mv || 0));
     const rq = !st.rear ? 0 : st.rear < 0.35 ? 0.3 : st.rear < 0.7 ? 0.65 : 1, nq = st.nod ? Math.round(clamp(st.nod, -1.6, 1.6) / 0.8) * 0.8 : 0;
     let tw = 0;
     if (wk === 'i' && !st.dead && !rq && typeof G !== 'undefined') { const q = Math.sin(G.t * 1.3 + O.tp * 7) * Math.sin(G.t * 0.37 + O.tp); tw = q > 0.45 ? 1 : q < -0.45 ? -1 : 0; }
     const key = wk + (st.saddle ? 's' : '') + (st.bags ? 'b' : '') + (st.graze ? 'g' : '') + (st.dead ? 'd' : '') + (rq ? 'R' + rq : '') + (nq ? 'N' + nq.toFixed(1) : '') + (tw ? 'T' + tw : '');
-    blitS(ctx, cached(O, 'H', ang, key, () => horseParts(O, Object.assign({}, st, { phase: phaseOf(wk), mv: wk[0] === 'i' ? 0 : wk[2] === 'f' ? 1 : 0.5, rear: rq, nod: nq, tail: tw })), dens), x, y, 1);
+    blitS(ctx, cached(O, 'H', ang, key, () => horseParts(O, Object.assign({}, st, { phase: phaseOf(wk), mv: wk[0] === 'i' ? 0 : wk[2] === 'f' ? 1 : 0.5, rear: rq, nod: nq, tail: tw })), dens, water), x, y, 1);
   }
 
   /* ---------------- WebGL ışık geçişi ---------------- */
@@ -2008,6 +2051,7 @@ const HY = (() => {
   const SHC = new Map();
   let shcK = '';
   function creatureShadow(c, x, y, rx, ry, h, sd, k) {
+    if (G.world.isWaterPx(x, y)) return;
     if (k < 0.02) return;
     if (!sd[0] && !sd[1]) h = Math.min(h, 4);   // güneş gölgesi kapalı: üst üste binen katmanlar koyu bir leke olmasın
     const qx = Math.round(sd[0] * 64) / 64, qy = Math.round(sd[1] * 64) / 64, gk = qx + ',' + qy + ',' + k;
@@ -2218,8 +2262,10 @@ const HY = (() => {
         if (e.dead) { e.draw(fc); continue; }
         if (e.bound) { e.draw(fc); continue; }
         creatureShadow(fc, e.x, e.y, e.def.len * 0.35, e.def.wid * 0.4, e.def.wid + 4, sd, shk);
-        const wk = walkKey(e.phase || 0, Math.min(1, e.mv || 0));
-        blit(cached(e.def, 'A' + (e.skinned ? 's' : ''), e.ang, wk, () => animalParts({ def: e.def, skinned: e.skinned, phase: phaseOf(wk), mv: wk[0] === 'i' ? 0 : 1 })), e.x, e.y);
+        if (!drawWaterAnimal(fc, e, S)) {
+          const wk = walkKey(e.phase || 0, Math.min(1, e.mv || 0));
+          blit(cached(e.def, 'A' + (e.skinned ? 's' : ''), e.ang, wk, () => animalParts({ def: e.def, skinned: e.skinned, phase: phaseOf(wk), mv: wk[0] === 'i' ? 0 : 1 })), e.x, e.y);
+        }
         continue;
       }
       e.draw(fc);   // araba, sandık, post, kamp, dekor: 2D çizim
@@ -2391,7 +2437,7 @@ const HY = (() => {
   return {
     render, stat, reset, flush: (W) => flush(W || world),
     // canlı sprite'ları Klasik çizici de kullanır (Spr.human / Spr.horse, yoğunluk 1); beat: Klasik'in her karesi (önbellek yaşı)
-    drawHuman, drawHorse, beat() { sprTick++; },
+    drawHuman, drawHorse, drawWaterAnimal, beat() { sprTick++; },
     // testler için: bir noktanın parçasını ve bir binanın örtüsünü hemen pişir; bekleyen işleri yürüt, örtü sırada mı
     _bake(W, x, y) { return chunk(W, Math.floor(x / HC), Math.floor(y / HC), true); }, _cover(b, W) { return cover(b, W); },
     _jobs(ms) { runJobs(ms, queue(-1e9, -1e9, 1e9, 1e9)); return { chunks: jobs.size, covers: coverJobs.size }; }, _coverQueued(b) { return coverJobs.has(b); },
