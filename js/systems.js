@@ -2458,7 +2458,12 @@ const GameSystems = {
     for (let i = 0; i < this.lostItems.length; i++) {
       const L = this.lostItems[i];
       ck = L;
-      if (dist2(P.x, P.y, L.x, L.y) < (R || 26) * (R || 26)) add(L.x, L.y, Tr('Yerde bir şey parlıyor'), [{ n: Tr('Al'), dip: true, fn: () => { P.addItem(L.item); this.lostItems.splice(i, 1); } }]);
+      if (dist2(P.x, P.y, L.x, L.y) < (R || 26) * (R || 26)) add(L.x, L.y, Tr('Yerde bir şey parlıyor'), [{
+        n: Tr('Al'), kneel:'pick', check:() => this.lostItems.includes(L), fn:() => {
+          const index=this.lostItems.indexOf(L);
+          if (index>=0 && P.addItem(L.item)) this.lostItems.splice(index,1);
+        }
+      }]);
     }
     // olay arabası
     for (const ev of this.events) if (ev.wagon && !ev.done && dist2(P.x, P.y, ev.wagon.x, ev.wagon.y) < (R || 30) * (R || 30) && (ck = ev)) add(ev.wagon.x, ev.wagon.y, Tr('Kırık Araba'), [{ n: Tr('Tekerleği Tamir Et'), hold: 3, kneel: 'work', fn: () => { ev.done = true; this.earn(rnd(0.25, 1), Tr('Tamir')); this.addHonor(4); this.stat('helped', 1); UI.subtitle(Tr('Yolcu'), Tr('Allah razı olsun dostum!'), 3); this.skillXp('strength', 5); } }]);
@@ -2477,9 +2482,11 @@ const GameSystems = {
         const hv = W.harvested.get(i);
         if (hv !== undefined && hv > this.day) continue;
         // yerden toplama E'de kalır (e: 1); aletle kazmak Q'nun işidir (js/ui.js isWork)
-        if (o === O.ARTIFACT) { add(ox, oy, Tr('Parlayan Bir Şey'), [{ n: Tr('İncele'), hold: 0.5, e: 1, kneel: 'look', fn: () => this.pickArtifact(i) }]); continue; }
+        const available = () => W.obj[i]===o && (W.harvested.get(i) ?? -1)<=this.day;
+        if (o === O.ARTIFACT) { add(ox, oy, Tr('Parlayan Bir Şey'), [{ n: Tr('İncele'), hold: 0.5, e: 1, kneel: 'inspect', check:available, fn: () => this.pickArtifact(i) }]); continue; }
         if (H.tool && !P.has(H.tool)) { add(ox, oy, Tr('Cevher Kayası'), [{ n: Tr('Kazma gerekli'), fn: () => UI.feed(Tr('Cevher kazmak için bir kazmaya ihtiyacın var.'), 'warn') }]); continue; }
-        add(ox, oy, H.label.split(' ')[0], [{ n: H.label, hold: H.tool ? 2 : 0.6, e: H.tool ? 0 : 1, kneel: isHerbO(o) ? 'work' : null, fn: () => this.harvest(i, o) }]);
+        const kneel = H.tool ? null : o===O.APPLE ? 'fruit' : o===O.CROP ? 'crop' : 'pluck';
+        add(ox, oy, H.label.split(' ')[0], [{ n: H.label, hold: H.tool ? 2 : 0.6, e: H.tool ? 0 : 1, kneel, check:available, fn: () => this.harvest(i, o) }]);
         continue;
       }
       switch (o) {
@@ -2496,7 +2503,7 @@ const GameSystems = {
           const c = W.chests.get(i);
           const op = this.chestsOpened[i];
           if (op !== undefined && this.day - op < 7) break;
-          add(ox, oy, Tr('Sandık'), [{ n: Tr('Sandığı Aç'), hold: 0.9, kneel: 'work', fn: () => this.openChest(i, c) }]);
+          add(ox, oy, Tr('Sandık'), [{ n: Tr('Sandığı Aç'), hold: 0.9, kneel: 'chest', fn: () => this.openChest(i, c) }]);
           break;
         }
         case O.HEADSTONE: {
@@ -2546,7 +2553,7 @@ const GameSystems = {
     const fish = this.antics.fish;
     if (Antics.catchable(this,fish)) {
       ck = fish;
-      add(fish.x,fish.y,Tr('Çırpınan Levrek'),[{ n:Tr('Balığı Yakala'), fn:() => Antics.catchFish(this,fish) }],20);
+      add(fish.x,fish.y,Tr('Çırpınan Levrek'),[{ n:Tr('Balığı Yakala'), kneel:'pick', check:() => Antics.catchable(this,fish), fn:() => Antics.catchFish(this,fish) }],20);
     }
     // su
     const onT = W.tileAtPx(P.x, P.y);
@@ -2555,7 +2562,7 @@ const GameSystems = {
     if (wx !== null) {
       const acts = [{ n: Tr('Su İç'), fn: () => this.drinkWater(false) }, { n: Tr('Matarayı Doldur'), fn: () => this.fillCanteen() }, { n: Tr('Yıkan'), hold: 1.5, kneel: 'mouth', fn: () => this.wash(wx,wy) }];
       if (P.has('fishing_rod')) acts.push({ n: Tr('Balık Tut'), fn: () => UI.startFishing() });
-      if (P.has('gold_pan')) acts.push({ n: Tr('Altın Ele'), hold: 3, kneel: 'work', fn: () => this.panGold() });
+      if (P.has('gold_pan')) acts.push({ n: Tr('Altın Ele'), hold: 3, kneel: 'pan', fn: () => this.panGold() });
       add(wx, wy, onT === T.WATER ? Tr('Nehir') : Tr('Su Kenarı'), acts, -6);
     }
     // binalar: kapılar
@@ -2879,7 +2886,7 @@ const GameSystems = {
       this.skillXp('strength', 3);
       Audio_.thud(0.4);
     } else {
-      P.addItem(H.item, n);
+      if (!P.addItem(H.item, n)) return;
       if (isHerbO(o)) { this.stat('herbs', 1); this.skillXp('survival', 1.5); }
       Audio_.ui('pick');
     }
@@ -2890,7 +2897,7 @@ const GameSystems = {
     const tx = i % WW, ty = (i / WW) | 0;
     const t = W.tile[i];
     const item = (t === T.DESERT || t === T.REDROCK) && chance(0.4) ? 'dino_bone' : pick(['arrowhead', 'arrowhead', 'old_coin', 'cig_card']);
-    P.addItem(item, 1);
+    if (!P.addItem(item, 1)) return;
     W.harvested.set(i, 99999);
     Audio_.ui('pick');
   },

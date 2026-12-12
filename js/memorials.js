@@ -161,7 +161,7 @@ const MemorialSystems = {
   memorialActions(plot,i) {
     const list = [{ n:plot.register ? Tr('Defin Defterini Oku') : Tr('Mezar Taşını Oku'),
       fn:() => UI.info(plot.site.n,plot.records.length ? this.memorialList(plot.records) : Tr('Henüz kayıt yok.')) }];
-    if (!plot.register && !this.graves[i]) list.push({ n:Tr('Çiçek Bırak'), hold:1.4, kneel:'pray', fn:() => {
+    if (!plot.register && !this.graves[i]) list.push({ n:Tr('Çiçek Bırak'), hold:1.4, kneel:'place', fn:() => {
       const r = plot.records[0];
       this.graves[i] = 1;
       r.flowerDay = this.day;

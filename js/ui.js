@@ -688,6 +688,20 @@ const UI = {
   primary(it) { const ea = this.eActs(it), wa = this.wActs(it); return (!this.menuFirst(it) && ea[0]) || wa[0] || ea[0] || null; },
   /* iş tuşunun bu hedefte yapacağı bir şey var mı: basılı tutulan iş ya da kışkırtma */
   workFor(it) { return !!it && (this.wActs(it).length > 0 || !!this.qAct(it)); },
+  // Yürüyüş tuşu bırakılınca kalan kısa süzülme ilk komutu yutmasın.
+  settling(p) { return p.mv>.15 && !Input.moveVec().m; },
+  startReach(it,action) {
+    this.workTarget = this.holdTarget = null;
+    this.autoSearch = { player:G.player, action, label:it.label, x:it.x, y:it.y, t:0 };
+  },
+  // Basılı tutma, kısa dokunma ve menü aynı kavrama anını kullanır.
+  reachStep(p,it,a,t) {
+    const duration = a.hold || GroundMotion.tap, kind = a.dip ? 'pick' : a.kneel || 'loot';
+    if (p.mv>.15 || p.riding || p.carry || p.aiming || p.deadeye || p.hp<=0 ||
+        dist(p.x,p.y,it.x,it.y) > (kind==='pick' && !a.dip ? 26 : 48) || (!a.live && a.check && !a.check())) return false;
+    p.reachAt(kind,it.x,it.y,t,duration);
+    return true;
+  },
   interactUpdate(dt) {
     const P = G.player, I = Input;
     if (!I.down('interact') && !I.released('interact') && !this.workTarget) {
@@ -704,12 +718,14 @@ const UI = {
       // far: uzaktan seslenilen hedef (ör. bekleyişteki ödül avcısı, tutuklamaya gelen kanun adamı)
       if (!tgt.riding && !tgt.far && dist(P.x, P.y, tgt.x, tgt.y) > 48) this.holdTarget = null;
       else if (I.down('interact')) {
-        this.holdT += dt;
-        if (a0 && a0.hold) {
+        if (this.holdT || !a0?.hold || !GroundMotion.kinds.has(a0.kneel) || !this.settling(P)) this.holdT += dt;
+        if (a0 && a0.hold && this.holdT>0) {
           // E'de basılı tutulan yalnız yerden toplamadır (ot, mantar, parlayan şey)
           holdPct = Math.min(1, this.holdT / a0.hold);
-          if (a0.kneel) P.kneelAt(a0.kneel, tgt.x, tgt.y, 0.2);
-          if (this.holdT >= a0.hold) { this.holdTarget = null; this.curInteract = null; this._scanT = 0; a0.fn(); }
+          if (GroundMotion.kinds.has(a0.kneel)) {
+            if (!this.reachStep(P,tgt,a0,this.holdT)) { this.holdTarget=null; holdPct=0; }
+          } else if (a0.kneel) P.kneelAt(a0.kneel, tgt.x, tgt.y, 0.2);
+          if (this.holdTarget && this.holdT >= a0.hold) { this.holdTarget = null; this.curInteract = null; this._scanT = 0; a0.fn(); }
         } else if (hasMenu && this.holdT > 0.35 && !this.menuOpened) {
           this.menuOpened = true; this.holdTarget = null;
           this.contextMenu(tgt);
@@ -717,7 +733,8 @@ const UI = {
       } else if (I.released('interact')) {
         this.holdTarget = null;
         if (this.menuOpened) { /* seçenekler açıldı */ }
-        else if (a0 && !a0.hold) { if (a0.dip) P.kneelAt('work', tgt.x, tgt.y, 0.42); a0.fn(); this.curInteract = null; this._scanT = 0.05; }
+        else if (a0?.kneel==='pick' || a0?.dip) this.startReach(tgt,a0);
+        else if (a0 && !a0.hold) { a0.fn(); this.curInteract = null; this._scanT = 0.05; }
         // ilk eylem basılı tutulan bir toplamaysa kısa basış seçenekleri açar
         else if (a0) { if (all.length > 1 && this.holdT < 0.25) this.contextMenu(tgt); }
         // ilk eylem bir işse kısa basış seçenekleri açar (ör. Teslim Ol Q'da, Parayla Kurtul seçeneklerde)
@@ -778,11 +795,14 @@ const UI = {
     const P = G.player, I = Input;
     // Menüden seçilen arama da oyun zamanı ile ilerler. Yürümek işlemi keser.
     if (this.autoSearch) {
-      const { player, action, x, y } = this.autoSearch;
-      if (player !== P || P.mv > 0.15 || P.riding || P.carry || P.aiming || P.deadeye || P.hp <= 0 ||
-          dist(P.x, P.y, x, y) > 48 || !action.check()) { this.autoSearch = null; return 0; }
-      P.kneelAt('loot', x, y, 0.2);
-      const q = (this.autoSearch.t += dt) / action.hold;
+      const job=this.autoSearch, { player, action }=job;
+      if (!job.t && player===P && this.settling(P)) {
+        job.wait=(job.wait || 0)+dt;
+        if (job.wait<.35) return 0;
+      }
+      job.t+=dt;
+      if (player !== P || !this.reachStep(P,job,action,job.t)) { this.autoSearch=null; return 0; }
+      const q = job.t / (action.hold || GroundMotion.tap);
       if (q < 1) return q;
       this.autoSearch = null; this.curInteract = null; this._scanT = 0;
       action.fn();
@@ -798,13 +818,13 @@ const UI = {
     const wa = this.wActs(tgt), w0 = wa[0], qa = this.qAct(tgt);
     if (!w0 || (!tgt.riding && !tgt.far && dist(P.x, P.y, tgt.x, tgt.y) > 48)) { this.workTarget = null; return 0; }
     if (I.down('work')) {
+      if (!this.workT && GroundMotion.kinds.has(w0.kneel) && this.settling(P)) return 0;
       this.workT += dt;
       const t = this.workT - (qa ? 0.25 : 0);
       if (t <= 0) return 0;
-      if (w0.kneel === 'loot' && (P.mv > 0.15 || P.riding || P.carry || !w0.check())) {
-        this.workTarget = null; return 0;
-      }
-      if (w0.kneel) P.kneelAt(w0.kneel, tgt.x, tgt.y, 0.2);   // yerdeki işte diz çöker (bağlama, arama, deri yüzme...)
+      if (GroundMotion.kinds.has(w0.kneel)) {
+        if (!this.reachStep(P,tgt,w0,t)) { this.workTarget=null; return 0; }
+      } else if (w0.kneel) P.kneelAt(w0.kneel, tgt.x, tgt.y, 0.2);   // yerdeki işte diz çöker (bağlama, arama, deri yüzme...)
       // live: koşul basılı tutarken de sürmeli (ör. gizlice bayıltırken haydut dönüp seni görürse yarıda kalır)
       if (w0.live && w0.check && !w0.check()) { this.workTarget = null; this.curInteract = null; this._scanT = 0; if (w0.fail) w0.fail(); return 0; }
       if (t >= w0.hold) {
@@ -831,14 +851,13 @@ const UI = {
       title: it.label, cls: 'context', items: acts.map(a => ({
         label: a.n, qe: a.qe, qn: a.qn, cls: a === pa ? 'pref' : '', fn: () => {
           this.pop();
-          if (a.check && !a.check()) { if (a.fail) a.fail(); else this.feed(Tr`Önce çömelerek (${Input.glyph('crouch')}) sakince yaklaş.`, 'warn'); return; }
-          if (a.kneel === 'loot') {
-            this.workTarget = this.holdTarget = null;
-            this.autoSearch = { player: G.player, action: a, label: it.label, x: it.x, y: it.y, t: 0 };
+          if (a.check && !a.check()) { if (a.fail) a.fail(); else if (!GroundMotion.kinds.has(a.kneel)) this.feed(Tr`Önce çömelerek (${Input.glyph('crouch')}) sakince yaklaş.`, 'warn'); return; }
+          if ((a.dip || GroundMotion.kinds.has(a.kneel)) && !a.live && !a.nofade) {
+            this.startReach(it,a);
             return;
           }
           // nofade: kendi animasyonu olan iş (ör. kapı kırma) kararmadan yapılır
-          if (a.hold && !a.nofade) { this.fade(() => a.fn(), ''); } else { if (a.dip) G.player.kneelAt('work', it.x, it.y, 0.42); a.fn(); }
+          if (a.hold && !a.nofade) this.fade(() => a.fn(), ''); else a.fn();
         },
       })),
     });

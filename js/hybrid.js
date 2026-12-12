@@ -1138,6 +1138,7 @@ const HY = (() => {
   const armCol = (coat) => mix(coat, SHD, 0.06);
   function humanParts(L, st) {
     const coat = rgb(L.coat), pants = rgb(L.pants), skin = rgb(L.skin), shirt = rgb(L.shirt);
+    if (st.ground) return groundParts(L,st.ground,coat,pants,shirt,skin);
     if (st.sit !== undefined || st.kneel) return lowParts(L, st);
     if (st.lying) return lyingParts(L, st);
     const mv = st.riding ? 0 : st.mv, sw = Math.sin(st.walk || 0) * 2.7 * mv, P = [];
@@ -1409,6 +1410,30 @@ const HY = (() => {
     return false;
   }
   /* Yere yakın duruşlar (iki çizici): sit (0-1) yerde ya da sandalyede oturuş, kneel diz çökmüş */
+  function groundParts(L,f,coat,pants,shirt,skin) {
+    const P=[], hip=f.hip, chest=hip+Math.sin(f.lean)*4.3, sleeve=armCol(coat);
+    for (const side of [-1,1]) {
+      const foot=side<0 ? f.front : f.back, z=side*1.85;
+      const knee=(hip+foot)*.5+3.4*f.bend;
+      P.push({ e:[foot+1.25,z,1.4,.96], col:BOOT,h:4,dome:1 });
+      P.push({ c:[foot,z,knee,z,1.05], col:pants,h:6,dome:1,tex:cloth });
+      P.push({ c:[knee,z,hip,z,1.2], col:pants,h:8,dome:1,tex:cloth });
+    }
+    if (L.coatLen) P.push({ e:[hip-2.1,0,2.6+L.coatLen*1.3,4.25],col:sh(coat,-.12),h:11,dome:2,tex:cloth });
+    P.push({ e:[(hip+chest)*.5-.3,0,2.8+Math.abs(chest-hip)*.55,4.35],
+      col:(x,y)=>x>chest+.9 && Math.abs(y)<.82 ? shirt : coat,h:17,dome:3.4,tex:cloth });
+    for (const side of [-1,1]) {
+      const goal=side<0 ? f.left : f.right;
+      const hx=lerp(hip+.6,goal[0],f.grip), hz=lerp(4.55*side,goal[2],f.grip);
+      const elbow=lerp(chest,hx,.43)-.8*f.grip;
+      const ez=side*(4.25+.7*f.grip), h=goal[1]>14 && f.grip>.7 ? 22 : 15;
+      P.push({ c:[chest-.2,side*3.65,elbow,ez,1.1],col:sleeve,h:16,dome:1,tex:cloth });
+      P.push({ c:[elbow,ez,hx,hz,1],col:sleeve,h,dome:1,tex:cloth });
+      P.push({ e:[hx,hz,.97,.9],col:skin,h:h+.9,dome:.9 });
+    }
+    headParts(P,L,chest+.55+.25*f.bend);
+    return P;
+  }
   function lowParts(L, st) {
     const coat = rgb(L.coat), pants = rgb(L.pants), skin = rgb(L.skin), shirt = rgb(L.shirt), hair = rgb(L.hairNow || L.hair), boot = BOOT, P = [];
     if (st.sit !== undefined) {
@@ -1689,8 +1714,11 @@ const HY = (() => {
     if (st.sleep !== undefined) { const b = st.sleep > 0 ? 1 : 0; ex.sleep = b; key += 'z' + b + (st.blanket || ''); }
     if (st.kneel) {
       key += 'K' + st.kneel;
-      if (st.kneel === 'loot') { ex.kneelQ = Math.round((st.kneelQ || 0) * 14) / 14; key += ex.kneelQ; }
-      if (st.kneel === 'work') { const j = Math.sin((st.kneelT || 0) * 9) > 0 ? 0.9 : -0.9; ex.kneelJ = j; key += j > 0 ? 1 : 0; }
+      if (st.ground) {
+        const f=st.ground;
+        key += ':reach:' + [f.d,f.hip,f.front,f.back,f.lean*5,f.grip*5,...f.right,...f.left].map(v=>Math.round(v*2)).join(',');
+      } else if (st.kneel === 'loot') { ex.kneelQ = Math.round((st.kneelQ || 0) * 14) / 14; key += ex.kneelQ; }
+      if (!st.ground && st.kneel === 'work') { const j = Math.sin((st.kneelT || 0) * 9) > 0 ? 0.9 : -0.9; ex.kneelJ = j; key += j > 0 ? 1 : 0; }
       if (st.kneel === 'mouth') { const qm = (st.kneelQ || 0) < 0.33 ? 0 : (st.kneelQ || 0) < 0.67 ? 0.5 : 1; ex.kneelQ = qm; key += qm; }
     }
     if (st.act) { const A = st.act, qa = A.q < 0.33 ? 0 : A.q < 0.67 ? 0.5 : 1; ex.act = { k: A.k, q: qa, col: A.col }; key += 'E' + A.k + qa + (A.col || ''); }
@@ -2271,7 +2299,7 @@ const HY = (() => {
         const rl = e.weapon && e.reloadT > 0 && !e.dead ? Juice.reloadSt(e, e.weapon, e.reloadDur) : null;
         if (e.feud?.st === 'loot' && e.feud.searchT && !e.dead && !e.bound && !e.mounted) {
           creatureShadow(fc, e.x, e.y, 2.8, 2.4, 14, sd, shk);
-          human(e.x, e.y, e.ang, e.look, { kneel: 'loot', kneelQ: e.feud.searchT / ActorMotion.lootDuration }, e);
+          human(e.x, e.y, e.ang, e.look, GroundMotion.search(e), e);
           continue;
         }
         if (e.mounted && !e.dead) { creatureShadow(fc, e.x, e.y, 6, 4, 26, sd, shk); horse(e.x, e.y, e.hAng === undefined ? e.ang : e.hAng, e.mounted, { phase: e.phase, mv: e.mv, saddle: true }); human(e.x + fx, e.y + fy, e.ang + fa, e.look, { riding: true, mount: e, aim: !rl && e.hostile && e.aggro !== false, wk: e.weapon ? WEAPONS[e.weapon].kind : null, reload: rl }, e); continue; }

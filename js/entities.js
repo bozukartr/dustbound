@@ -113,7 +113,7 @@ const ActorMotion = {
     if (!m || t < m.t || t - m.t > 0.25 || dist2(x, y, m.x, m.y) > 32 * 32) {
       m = slots[slot] = { t, x, y, ang, turn: 0, mv: target, pivot: 0,
         phase: st.walk || st.phase || 0, head: st.head || 0, graze: +!!st.graze,
-        seat: +seated, shiftX: 0, shiftY: 0, chair: !!st.chair, crouch: +!!st.crouch, kneel: +!!st.kneel };
+        seat: +seated, shiftX: 0, shiftY: 0, chair: !!st.chair, crouch: +!!st.crouch, kneel: +(!!st.kneel && !st.ground) };
     }
     const dt = (t - m.t) * scale;
     if (dt > 0) {
@@ -147,7 +147,7 @@ const ActorMotion = {
       if (seated) m.chair = !!st.chair;
       m.seat = approach(m.seat, +seated, 0.42);
       m.crouch = approach(m.crouch, +!!st.crouch, 0.22);
-      m.kneel = approach(m.kneel, +!!st.kneel, 0.3);
+      m.kneel = st.ground ? 0 : approach(m.kneel, +!!st.kneel, 0.3);
       m.t = t; m.x = x; m.y = y;
     }
     if (st.seatK !== undefined) m.seat = st.seatK;
@@ -420,6 +420,61 @@ class Horse extends Ent {
 }
 
 /* ---------------- Oyuncu ---------------- */
+// İki çizici de aynı hedefi, adımı ve elin temas anını kullanır.
+// İleri eksen x, y yerden yükseklik, z oyuncunun sağıdır.
+const GroundMotion = {
+  tap: .42,
+  recover: .46,
+  kinds: new Set(['pick','pluck','crop','fruit','inspect','chest','place','pan','work','look','loot']),
+  sample(kind, distance, elapsed, duration, release = 0) {
+    const ease = ActorMotion.ease;
+    const high = kind === 'fruit', waist = kind === 'crop', leaf = kind === 'pluck';
+    // Yakındaki dala uzan, ağacın merkezine kadar adım atma.
+    const d = high ? clamp(distance-5,3,18) : clamp(distance,0,26);
+    const both = ['work','chest','pan','lift','loot','scoop'].includes(kind);
+    const inspect = kind === 'inspect' || kind === 'look';
+    const height = high ? 19 : waist ? 10 : kind === 'chest' ? 7 : kind === 'loot' ? 4 :
+      kind === 'lift' || kind === 'work' ? 3.2 : leaf ? 1.8 : 1.05;
+    const approach = clamp(elapsed / Math.min(duration,.54),0,1);
+    const down = ease(approach/.84) * (1-ease((release-.15)/.85));
+    const bend = ease((approach-.08)/.82) * (1-ease((release-.14)/.8));
+    const grip = ease((approach-.23)/.69) * (1-ease((release-.68)/.32));
+    const pull = ease(release/.66);
+    const sway = Math.sin(elapsed*12) * ease((elapsed-.47)/.23) * (1-pull);
+    const offset = clamp(d-(high ? 5 : waist ? 6 : 8.6),-4.5,16.3);
+    // Uzak hedefe önce kısa bir hazırlık adımı at. Bir ayak basmadan diğeri kalkmaz.
+    const stride = Math.max(0,offset-(high ? 1.2 : waist ? 4.2 : 5.7));
+    const start = .29*ease(stride/5), stop = 1-.26*ease(stride/5);
+    const prep = start ? ease(down/start) : 0;
+    const step = ease((down-start)/(stop-start));
+    const follow = stop<1 ? ease((down-stop)/(1-stop)) : 0;
+    const hip = offset*down;
+    const low = high ? .03 : waist ? .39 : kind === 'chest' ? .7 : kind === 'loot' ? .87 : 1;
+    const front = (offset+(high ? .3 : 1.5))*step, back = stride*(.69*prep+.31*follow);
+    const arc = Math.sin(Math.PI*step)*Math.min(1,Math.abs(offset+1.5));
+    const rearArc = (Math.sin(Math.PI*prep)+Math.sin(Math.PI*follow))*ease(stride/4);
+    // Dizlerin erişimine göre ağırlığı indir. İki taban aynı anda havada kalmasın.
+    const limit = (x,h) => Math.sqrt(Math.max(.04,8.35**2-(x-hip)**2))+h-8.27;
+    const drop = Math.min(-5.2*low*down,limit(front,arc*1.05),limit(back,rearArc*.72));
+    const lean = (high ? -.08 : waist ? .51 : kind === 'chest' ? .76 : kind === 'loot' ? 1.04 : 1.17)*bend;
+    const twist = (leaf ? .28*Math.sin(approach*Math.PI*2) : 0) + (kind==='pan' ? 1.6*sway : 0);
+    const reach = kind==='loot' ? sway*.9 : kind==='work' ? .62*sway : 0;
+    const lift = kind==='scoop' ? 20 : inspect ? 16 : kind==='lift' ? 15 : kind==='place' ? 7 : 10;
+    const end = kind==='scoop' || inspect ? 3 : 1.5;
+    const right = [lerp(d+reach,hip+end,pull),lerp(height,lift,pull)+Math.sin(pull*Math.PI)*(leaf ? 3 : 1.6),
+      lerp((both ? 1.75 : .18)+twist,inspect || kind==='scoop' ? .65 : 3.5,pull)];
+    const left = both ? [lerp(d-reach,hip+end,pull),lerp(height,lift,pull),lerp(-1.75+twist,-2,pull)] :
+      [hip+3.1,10.2+drop+(high ? 2 : 0),-2.4];
+    return { kind, d, down, bend, grip, pull, hip, drop, lean, right, left, front, back, arc, rearArc, both };
+  },
+  // Arama sonunda el cepten çekilir. NPC de oyuncuyla aynı iskelet çözümünü kullanır.
+  search(e) {
+    const f=e.feud, q=f.searchT/ActorMotion.lootDuration;
+    const d=f.v ? dist(e.x,e.y,f.v.x,f.v.y) : 8;
+    return { kneel:'loot', kneelQ:q, ground:this.sample('loot',d,f.searchT,.47,clamp((q-.68)/.32,0,1)) };
+  },
+};
+
 class Player extends Ent {
   constructor(x, y, profile) {
     super(x, y);
@@ -621,6 +676,15 @@ class Player extends Ent {
     if (this.kneel && this.kneel.k === k) { this.kneel.x = x; this.kneel.y = y; this.kneel.hold = Math.max(this.kneel.hold, ttl); }
     else this.kneel = { k, x, y, t: 0, hold: ttl };
   }
+  reachAt(kind,x,y,t,duration) {
+    this.kneelAt(kind,x,y,.11);
+    const k=this.kneel;
+    if (!k || k.k!==kind) return;
+    k.elapsed=Math.min(t,duration); k.duration=duration;
+    k.release=0; k.hold=.11;
+    if (t>=duration) { k.returning=true; k.hold=GroundMotion.recover; }
+    else k.returning=false;
+  }
   /* Doldururken çizilecek duruş (js/juice.js reloadSt); yoksa null */
   reloadPose() { return this.reloadT > 0 && !this.swing ? Juice.reloadSt(this, this.weapon, this.reloadDur) : null; }
   /* Diz çökmüş duruş: basılı tutulan yer işi (bağlama, arama, deri yüzme...), yerden alma ya da avuçla su; hedefe döner.
@@ -630,8 +694,14 @@ class Player extends Ent {
     const K = this.kneel, A = this.act && this.act.k === 'scoop' ? this.act : null;
     if (!K && !A) return null;
     const o = this._kp || (this._kp = { ang: 0, st: { kneel: '', kneelT: 0, kneelQ: 0 } });
-    if (A) { o.ang = this.ang; o.st.kneel = 'mouth'; o.st.kneelQ = A.q; o.st.kneelT = A.t; return o; }
+    o.st.ground = null;
+    if (A) {
+      o.ang = this.ang; o.st.kneel = 'mouth'; o.st.kneelQ = A.q; o.st.kneelT = A.t;
+      o.st.ground = GroundMotion.sample('scoop',8,Math.min(A.t,.48),.48,clamp((A.t-.48)/(A.dur-.48),0,1));
+      return o;
+    }
     o.ang = dist2(K.x, K.y, this.x, this.y) > 4 ? Math.atan2(K.y - this.y, K.x - this.x) : this.ang;
+    if (K.duration) o.st.ground = GroundMotion.sample(K.k,dist(this.x,this.y,K.x,K.y),K.elapsed,K.duration,K.release);
     o.st.kneel = K.k; o.st.kneelT = K.t; o.st.kneelQ = K.k === 'loot' ? Math.min(1, K.t / ActorMotion.lootDuration) : K.k === 'mouth' ? Math.abs(Math.sin(K.t * Math.PI * 1.4)) : 0;
     return o;
   }
@@ -665,8 +735,15 @@ class Player extends Ent {
     if (this.lift || this.lower) { Juice.liftTick(this, dt); this.vx = this.vy = 0; this.mv = 0; this.aiming = false; return; }   // yükü omzuna alıyor ya da yere koyuyor
     if (this.act) Juice.actTick(this, dt);   // yiyor, içiyor (js/juice.js)
     // basılı tutulan yer işinde diz çöker (UI her karede tazeler); anlık yerden almada kısa bir eğilme
-    if (this.kneel && ((this.kneel.hold -= dt) <= 0 || this.riding || this.carry)) this.kneel = null;
-    if (this.kneel) this.kneel.t += dt;
+    if (this.kneel) {
+      const k = this.kneel;
+      k.t += dt; k.hold -= dt;
+      if (k.returning) k.release = clamp(1-k.hold/GroundMotion.recover,0,1);
+      // Tuş erken bırakıldıysa eşya çekmeden başladığı hareketi geri sar.
+      const interrupted=k.duration && !k.returning && k.hold<=0;
+      if (interrupted) k.elapsed=Math.max(0,Math.min(.54,k.elapsed)-dt*1.6);
+      if ((interrupted ? !k.elapsed : k.hold<=0) || this.riding || this.carry || (k.duration && (this.mv>.15 || this.aiming))) this.kneel=null;
+    }
     if (this.swing > 0) this.swing = Math.max(0, this.swing - dt * 4);
     // yeniden doldurma
     if (this.reloadT > 0) {
@@ -1979,7 +2056,7 @@ class NPC extends Ent {
       return;
     }
     if (this.feud?.st === 'loot' && this.feud.searchT && !this.dead && !this.bound) {
-      Spr.human(ctx, this.x, this.y, this.ang, this.look, { kneel: 'loot', kneelQ: this.feud.searchT / ActorMotion.lootDuration });
+      Spr.human(ctx, this.x, this.y, this.ang, this.look, GroundMotion.search(this));
       return;
     }
     if (this.state === 'hurt' && !this.dead) {

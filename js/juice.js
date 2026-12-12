@@ -166,7 +166,7 @@ const Juice = {
      Yükü alırken yüke dönüp diz çöker, iki eliyle kavrar; doğrulurken yük yay çizerek yerden omzuna kalkar. Bırakırken
      omuzdan indirip önüne koyar, doğrulur. Kısa sürer, bu sürede oyuncu kıpırdamaz. Yük bırakıldığı an yerdedir (yalnız
      çizimi iner); kaldırırken bırakılırsa o yükseklikten iner. */
-  LIFT_T: 0.55, LOWER_T: 0.45,
+  LIFT_T: 0.86, LOWER_T: 0.74,
   lift(P, e) {
     P.lift = { t: 0, dur: this.LIFT_T, x: e.x, y: e.y, a: e.ang || 0 }; P.lower = null;
     if (dist2(e.x, e.y, P.x, P.y) > 9) P.ang = Math.atan2(e.y - P.y, e.x - P.x);
@@ -179,11 +179,12 @@ const Juice = {
     if (P.lift) return u < 0.35 ? 0 : u < 0.8 ? ez((u - 0.35) / 0.45) : 1;
     return u < 0.7 ? P.lower.h0 * (1 - ez(u / 0.7)) : 0;
   },
-  // oyuncunun duruşu: kaldırırken diz, doğrulurken çömelik; indirirken tersi
+  // Yükün yere değdiği karede iki el de kavrama noktasında.
   liftSt(P) {
-    const u = this.liftU(P);
-    if (P.lift) return u < 0.35 ? { kneel: 'lift' } : u < 0.8 ? { crouch: true } : {};
-    return u < 0.2 ? { crouch: true } : u < 0.75 ? { kneel: 'lift' } : { crouch: true };
+    const u = this.liftU(P), dest = P.lift || P.lower.e;
+    const down = P.lift ? u/.35 : u/.7;
+    const up = P.lift ? this.liftH(P) : clamp((u-.7)/.3,0,1);
+    return { kneel:'lift', ground:GroundMotion.sample('lift',dist(P.x,P.y,dest.x,dest.y),Math.min(1,down)*.4,.4,up) };
   },
   liftTick(P, dt) {
     const L = P.lift || P.lower, h1 = this.liftH(P);

@@ -539,7 +539,10 @@
             y = ActorMotion.ease(m.seat) * (!m.chair ? -3.45 : o === O.STOOL ? 1.8 : o === O.SOFA ? 0.8 : 0);
             pose = POSE.lower(pose, POSE.sit(t, ph, arms), m.seat, m.chair);
           }
-          if (m.kneel < 1) {
+          if (st.ground) {
+            POSE.ground(pose,st.ground);
+            POSE.plant(pose,m,y,scl,st.ground);
+          } else if (m.kneel < 1) {
             if (!m.kneel) POSE.plant(pose, m, y, scl);
             else {
               const kneeling = { ...pose };
@@ -587,8 +590,10 @@
         else root = M4.mul(M4.translate(X, y * scl + fh, Z), M4.mul(M4.rotY(-ang), M4.scale(scl, scl, scl)));
         const B = bones(); skelPose(LIVE_SK, pose, root, B); next();
         const search = !lie && !st.riding && !mounting && handsFree && motion.lootQ != null && motion.kneel;
-        if (grip || search) {
-          D3.contactHands(pose, B, grip ? saddle.body : root, grip || ActorMotion.ease(search), grip ? null : motion.lootQ);
+        const ground = handsFree && !lie && !st.riding && !mounting && st.ground;
+        if (ground || grip || search) {
+          if (ground) D3.contactHands(pose,B,root,ground.grip,null,ground);
+          else D3.contactHands(pose, B, grip ? saddle.body : root, grip || ActorMotion.ease(search), grip ? null : motion.lootQ);
           skelPose(LIVE_SK, pose, root, B);
         }
         if (c.e === P && !lie) handOf(P, B, sc, g);
