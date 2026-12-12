@@ -93,7 +93,8 @@ const D3 = window.D3 = window.D3 || {};
   /* ---------------- malzemeler ve bayraklar ---------------- */
   const MAT = {
     SOLID: 0, FOLIAGE: 1, WATER: 2, EMIT: 3, TERRAIN: 4, PLANKH: 5, PLANKV: 6, SHINGLE: 7, LOG: 8, FLOOR: 9,
-    PAPER: 10, GLASS: 11, STRATA: 12, CLOTH: 13, HAIR: 14, FIRE: 15, STONE: 16, CHECK: 17, PLASTER: 18, BRICK: 19, STRAW: 20, FACE: 23,
+    PAPER: 10, GLASS: 11, STRATA: 12, CLOTH: 13, HAIR: 14, FIRE: 15, STONE: 16, CHECK: 17, PLASTER: 18, BRICK: 19, STRAW: 20,
+    FACE: 23, EYE: 24, LID: 25, LOCK: 26, BEARD: 27,
   };
   // aux.z: CUT kesitte kameraya bakan duvar alçalır; HIDECUT kesitte gizlenir (süs); ROOF kesitte gizlenir ama gölge düşürür;
   // HOLE oyuncunun önünü kapatınca oyuncunun çevresinde delinir (taç, saçak); CLOTH kumaş: rüzgârda dalgalanır (bayrak,
@@ -306,13 +307,23 @@ layout(location=2) in vec4 aCol;
 layout(location=3) in vec4 aAux;
 uniform mat4 uVP, uLVP;
 uniform mat4 uBones[24];
+uniform float uBlink;
 uniform float uTime, uCutOn, uCutH, uShadowPass, uWind;
 uniform vec2 uCamH;       // yatayda sahneden kameraya doğru yön (dünya x, z)
 out vec3 vPos; out vec3 vNor; out vec4 vCol; out vec4 vAux; out vec4 vLS;
 void main(){
   int bi = int(aAux.x * 255.0 + 0.5);
   mat4 B = uBones[bi];
-  vec4 wp = B * vec4(aPos, 1.0);
+  vec3 local = aPos;
+  int material = int(aCol.a * 255.0 + 0.5);
+  // Kapakların dış kenarı sabit kalır. İç kenarlar gözün önünde buluşur.
+  if (material == 24 || material == 25) {
+    float z = abs(local.z) - 0.90;
+    float seam = 21.94 + 0.18 * z*z + 0.065 * z;
+    float w = material == 24 ? 1.0 : 1.0 - smoothstep(0.27, 0.45, abs(local.y - seam));
+    local.y = mix(local.y, seam, w * uBlink);
+  }
+  vec4 wp = B * vec4(local, 1.0);
   vec3 n = mat3(B) * aNor;
   int fl = int(aAux.z * 255.0 + 0.5);
   float w = aAux.y * uWind;
@@ -344,11 +355,7 @@ void main(){
     }
   }
   vPos = wp.xyz; vNor = n; vCol = aCol; vAux = aAux;
-  // Yüzün portre koordinatları kemik dönüşümünden önce hesaplanır.
-  if (aCol.a * 255.0 > 22.5) {
-    float jaw = smoothstep(0.0, 1.1, 20.5 - aPos.y);
-    vAux.xyw = vec3(-aPos.z * 14.0, (22.0 - aPos.y) * (17.0 - 1.55 * jaw), aPos.x);
-  }
+  if (material >= 23) vAux.xyw = local;
   vLS = uLVP * vec4(wp.xyz + normalize(n) * 0.8, 1.0);
   gl_Position = hide ? vec4(2.0, 2.0, 2.0, 1.0) : (uShadowPass > 0.5 ? uLVP : uVP) * wp;
 }`;
@@ -366,7 +373,7 @@ in vec3 vPos; in vec3 vNor; in vec4 vCol; in vec4 vAux; in vec4 vLS;
 uniform highp sampler2D uShadow;
 uniform highp sampler2D uTiles;
 uniform vec4 uTileRect;      // x0, z0 (yerel birim), genişlik, yükseklik (karo)
-uniform vec3 uSunDir;
+uniform vec3 uSunDir, uViewDir;
 uniform float uTime, uCell, uNight, uWinLit;
 uniform vec3 uTB[25];        // karo türlerinin taban rengi (oyunun doğal tonu)
 uniform vec3 uGrass[6];
@@ -375,8 +382,6 @@ uniform vec4 uInRect;        // oyuncunun içinde olduğu bina (yerel x0, z0, x1
 uniform float uInH;
 uniform vec3 uHole;          // oyuncunun ekran konumu (piksel) ve derinliği: önündeki taç ve saçak delinir
 uniform float uHoleR, uHoleAll;
-uniform sampler2D uFace;
-uniform float uBlink;
 uniform sampler2D uDecal;     // zemin izleri (ayak/toynak izi, birikinti, yanık): dünya pikseli başına bir doku pikseli
 uniform vec4 uDecalRect;      // yerel x0, z0, genişlik, yükseklik (birim); genişlik 0 ise yok
 uniform vec4 uCloud;          // bulut gölgesi: desen kayması (yerel x, z), güç (0 kapalı), örtü
@@ -614,17 +619,26 @@ void main(){
   } else if (mat == 20.0) {           // saman döşeme
     float t = sin(ap.x * 1.7 + vnoise(ap.xz * 0.5) * 6.0) * cos(ap.z * 1.3);
     alb = t > 0.5 ? shade3(alb, 0.1) : t < -0.5 ? shade3(alb, -0.12) : alb;
-  } else if (mat == 23.0 && uBlink >= 0.0) {
-    vec2 uv = vAux.xy;
-    vec2 eye = vec2(abs(uv.x) - 13.2, uv.y);
-    float lid = smoothstep(0.0, 1.0, uBlink) * (1.0 - smoothstep(5.6, 9.0, abs(eye.x)));
-    uv.y += lid * (eye.y < 0.0 ? -4.0 : 4.0) * (1.0 - smoothstep(0.0, 6.0, abs(eye.y)));
-    vec4 paint = texture(uFace, (uv + vec2(48.0, 56.0)) / vec2(96.0, 128.0), -0.65);
-    float mask = smoothstep(0.52, 1.24, vAux.w) * smoothstep(-32.0, -24.0, uv.y);
-    paint.rgb *= 1.0 - lid * 0.58 * (1.0 - smoothstep(0.1, 1.0, abs(eye.y)));
-    alb = mix(alb, paint.rgb, paint.a * mask);
   }
-  if (mat == 23.0) mat = 0.0;
+  // İris, göz akı ve gözyaşı filmi göz küresinin yerel uzayında kalır.
+  if (mat == 24.0) {
+    vec2 eye = vec2(abs(vAux.w) - 0.90, vAux.y - 22.023);
+    float r = length(eye);
+    float aa = clamp(fwidth(r) * 0.65, 0.006, 0.12);
+    vec3 iris = alb * (0.85 + 0.42 * (1.0 - smoothstep(-0.15, 0.13, eye.y)));
+    iris *= 1.0 - 0.62 * smoothstep(0.13, 0.18, r);
+    iris = mix(vec3(0.05, 0.033, 0.025), iris, smoothstep(0.085-aa, 0.085+aa, r));
+    alb = mix(iris, vec3(0.78, 0.72, 0.63), smoothstep(0.188-aa, 0.188+aa, r));
+    alb *= 1.0 - 0.40 * smoothstep(-0.065, 0.12, eye.y);
+    float gleam = length(eye - vec2(sign(vAux.w)*0.046, 0.046));
+    alb += 0.79 * (1.0 - smoothstep(0.017, 0.045, gleam));
+  } else if (mat == 26.0 || mat == 27.0) {
+    // Teller uzaklaştıkça sönerek titreşimi engeller.
+    float a = atan(vAux.w, vAux.x);
+    float strand = a * 153.0 + 11.0 * sin(4.0*a + vAux.y * 1.4) + 2.0*sin(a*19.0+vAux.y);
+    float detail = 1.0 - smoothstep(1.0, 3.0, fwidth(strand));
+    alb *= 1.0 + 0.077 * sin(strand) * detail + 0.08 * sin(a*21.0 + vAux.y);
+  }
   // Islak yüzeyde koyulaşma ve dalgalanan ince su çizgisi.
   if (mat != 2.0 && mat != 4.0 && vPos.y >= 0.0 && vPos.y < 2.0 && isWater(tileAt(vPos.xz))) {
     float line = 0.3 + 0.16 * sin(dot(vPos.xz, vec2(0.7, 0.52)) + uTime * 4.0);
@@ -633,7 +647,15 @@ void main(){
   }
   float sun = max(dot(n, uSunDir), 0.0);
   if (mat == 1.0) sun = clamp(dot(n, uSunDir) * 0.55 + 0.45, 0.0, 1.0);
-  sun *= shadowVis();
+  float visibility = shadowVis();
+  if (mat >= 23.0) {
+    vec3 h = normalize(uViewDir + uSunDir);
+    float gloss = max(dot(n, h), 0.0);
+    float spec = mat == 24.0 ? 0.95 * pow(gloss, 115.0) : mat >= 26.0 ? 0.085 * pow(gloss, 16.0) : 0.065 * pow(gloss, 25.0);
+    alb += vec3(1.0, 0.94, 0.82) * spec * visibility;
+    sun = clamp((dot(n, uSunDir) + 0.19) / 1.19, 0.0, 1.0);
+  }
+  sun *= visibility;
   bool indoor = vPos.x > uInRect.x && vPos.x < uInRect.z && vPos.z > uInRect.y && vPos.z < uInRect.w && vPos.y < uInH;
   // rüzgârla kayan bulut gölgeleri: dünyaya oturan desen (güneşe göre kayık), zemine, çatıya ve canlılara düşer
   if (uCloud.z > 0.0 && !indoor) {
@@ -728,6 +750,13 @@ vec3 shade(ivec2 p, int mat, vec3 alb, int kf, float ink){
   lightAt(p, L, tint, lamp);
   if (mat == 3 || mat == 15) return kf >= 0 ? toneTo(alb, 1, 0.2) : alb;   // kendinden yanan
   if (mat == 21) return vec3(1.0, 0.98, 0.9);                               // su pırıltısı
+  // Yüzde ışığı basamaklara yuvarlama. Çukur ve çıkıntılar yön değiştirirken
+  // sürekli bir ton geçişi ve az miktarda sıcak yansıma alır.
+  if (mat >= 23 && kf < 0) {
+    float f = clamp(L, 0.0, 1.25);
+    vec3 c = alb * (vec3(0.57, 0.51, 0.49) + vec3(0.72, 0.79, 0.81) * f);
+    return mix(c, INK, ink) * tint * mix(uNightMul, 1.0, lamp);
+  }
   ivec2 bp = (p + uPixOff) & 3;
   float bay = (BAY[bp.y * 4 + bp.x] + 0.5) / 16.0;
   float Ld = L + (bay - 0.5) * 0.05 * (1.0 - uSoft * 0.85);   // yumuşatmada titreşim deseni silikleşir
@@ -765,7 +794,7 @@ void main(){
       float dq = uNear + dqr * (uFar - uNear);
       int mq = matAt(q);
       bool tq = mq == 4 || mq == 12;
-      if (mq == 2 || mq == 21 || mq == 22) continue;
+      if (mq == 2 || mq == 21 || mq == 22 || (mq >= 23 && mat >= 23)) continue;
       if (bg) { if (!tq && dq < best) { best = dq; bq = q; } continue; }
       float dr = uNear + texelFetch(uDep, r, 0).r * (uFar - uNear);
       float second = (dq - d0) - (d0 - dr);          // düzlemde ~0: eğimli yüzey çizgi almaz
@@ -864,7 +893,6 @@ void main(){
     constructor(gl, mesh, mode) {
       this.gl = gl; this.mode = mode || gl.TRIANGLES;
       this.count = mesh.count;
-      this.faceLook = mesh.faceLook;
       this.bb = mesh.bb.slice();
       this.vao = gl.createVertexArray();
       gl.bindVertexArray(this.vao);
@@ -878,17 +906,7 @@ void main(){
       gl.bindVertexArray(null);
     }
     draw() { const gl = this.gl; gl.bindVertexArray(this.vao); gl.drawArrays(this.mode, 0, this.count); }
-    makeFace() {
-      const gl = this.gl, canvas = PortraitArt.faceMap(this.faceLook);
-      this.face = gl.createTexture();
-      gl.activeTexture(gl.TEXTURE4);
-      gl.bindTexture(gl.TEXTURE_2D, this.face);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
-      gl.generateMipmap(gl.TEXTURE_2D);
-    }
-    dispose() { if (this.face) this.gl.deleteTexture(this.face); this.gl.deleteBuffer(this.buf); this.gl.deleteVertexArray(this.vao); }
+    dispose() { this.gl.deleteBuffer(this.buf); this.gl.deleteVertexArray(this.vao); }
   }
 
   /* ---------------- çizici ----------------
@@ -1045,10 +1063,7 @@ void main(){
         gl.uniform1f(U.uCutOn, 0);
         if (U.uHoleAll) gl.uniform1f(U.uHoleAll, 0);
         for (const a of actors) {
-          if (!shadowPass && a.mesh.faceLook) {
-            gl.bindTexture(gl.TEXTURE_2D, a.mesh.face || scene.tiles.tex);
-            gl.uniform1f(U.uBlink, a.mesh.face ? a.blink || 0 : -1);
-          }
+          if (a.blink !== undefined) gl.uniform1f(U.uBlink, a.blink);
           gl.uniformMatrix4fv(U.uBones, false, a.bones);
           a.mesh.draw(); draws++;
         }
@@ -1095,6 +1110,7 @@ void main(){
       const tr = scene.tiles.rect;
       gl.uniform4f(U.uTileRect, tr[0], tr[1], tr[2], tr[3]);
       gl.uniform3fv(U.uSunDir, sd);
+      gl.uniform3f(U.uViewDir, K.s * K.ct, K.st, K.c * K.ct);
       const soft = Math.min(1, Math.max(0, env.soft || 0));
       gl.uniform1f(U.uSoft, soft);
       gl.uniform1f(U.uSoftUV, soft * 1.6 / (2 * R));   // gölge kenarı: hafifte ~0,8, güçlüde ~1,6 dünya pikseli
@@ -1112,16 +1128,7 @@ void main(){
         gl.uniform3f(U.uHole, hp[0], hp[1], hp[2]);
         gl.uniform1f(U.uHoleR, hole.r * view.ds);
       } else gl.uniform1f(U.uHoleR, 0);
-      // Kalabalıkta portreleri karelere yay. Aynı görünüm tekrar çizilmez.
-      let pending;
-      for (const a of actors) if (a.mesh.faceLook && !a.mesh.face) {
-        if (a.player) a.mesh.makeFace();
-        else if (!pending) pending = a.mesh;
-      }
-      if (pending && !pending.face) pending.makeFace();
-      gl.activeTexture(gl.TEXTURE4); gl.uniform1i(U.uFace, 4);
       drawParts(pm, false);
-      gl.bindTexture(gl.TEXTURE_2D, null);
       if (scene.lines) { gl.uniform1f(U.uCutOn, 0); scene.lines.draw(); draws++; }
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindSampler(3, null);   // gölge haritası sonraki karede çizim hedefi
       // 3) birleştirme: yumuşatma kapalıysa doğrudan tuvale, açıksa dokuya (4. geçiş kenarları yumuşatıp tuvale yazar)

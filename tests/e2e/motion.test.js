@@ -126,14 +126,33 @@ module.exports = {
       });
       t.ok(ok, 'Yalnızca tamamlanan arama sonuç vermeli');
     });
-    await t.step('Portre detayları oyun yüzüne yansır', async () => {
-      const result = await page.evaluate(() => {
-        const L = { ...G.player.look, sex: 'm', beard: 0, eyes: '#4a6a8a' };
-        const pixels = l => PortraitArt.faceMap(l).getContext('2d').getImageData(0, 0, 192, 256).data;
-        const a = pixels(L), b = pixels({ ...L, eyes: '#3a2a1a' }), c = pixels({ ...L, beard: 4 });
-        return { eyes: a.some((v, i) => v !== b[i]), beard: a.some((v, i) => v !== c[i]) };
-      });
-      t.ok(result.eyes && result.beard, 'Göz rengi ve sakal görünmeli', result);
+    await t.step('Göz çukuru, burun ve sakal 3B geometride ayrışır', async () => {
+      const results = await page.evaluate(() => [true, false].map(smallFace => {
+        const L = { ...G.player.look, portrait: true, mask: null, fem: false, smallFace,
+          beard: 0, beardLen: 0.9, eyes: '#4a6a8a', hat: 'none' };
+        const sample = look => {
+          const mesh = D3.buildHuman(look, true), { u8, f32 } = mesh;
+          let nose = 0, socket = 0, brow = 0, chin = Infinity, eye, lids = 0;
+          for (let i = 0; i < mesh.count; i++) {
+            const b = i * 32, mat = u8[b + 27];
+            if (u8[b + 28] !== 3) continue;
+            if (mat === D3.MAT.EYE) eye = u8[b + 26];
+            if (mat === D3.MAT.LID) lids++;
+            if (mat !== D3.MAT.FACE) continue;
+            const x = f32[i*8], y = f32[i*8+1], z = Math.abs(f32[i*8+2]);
+            chin = Math.min(chin, y);
+            if (z < 0.2 && y > 21 && y < 21.4) nose = Math.max(nose, x);
+            if (z > 0.6 && z < 1.15 && Math.abs(y - 22) < 0.1) socket = Math.max(socket, x);
+            if (z > 0.6 && z < 1.15 && Math.abs(y - 22.5) < 0.2) brow = Math.max(brow, x);
+          }
+          return { nose, socket, brow, chin, eye, lids, count: mesh.count };
+        };
+        const a = sample(L), b = sample({ ...L, eyes: '#3a2a1a', beard: 4 });
+        return { depth: a.socket > 1 && a.nose > a.brow + 0.35 && a.brow > a.socket + 0.12,
+          eyes: a.lids > 0 && a.eye === 138 && b.eye === 26, beard: a.chin > b.chin + 0.5, count: a.count };
+      }));
+      t.ok(results.every(r => r.depth && r.eyes && r.beard) && results[0].count < results[1].count,
+        'Her iki ayrıntı düzeyinde yüz hacmi ve görünüm seçimleri korunmalı', results);
     });
     await t.step('Bekleme, duraklatma, sahne değişimi ve ortak eyer ritmi', async () => {
       const result = await page.evaluate(() => {

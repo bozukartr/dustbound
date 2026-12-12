@@ -224,7 +224,9 @@
   function humanLook(L, st, age = 30) {
     const fem = L.sex === 'f', hs = L.hairStyle | 0;
     return {
-      portrait: true, baseHair: L.hair, eyes: L.eyes || '#3a2a1a', beardLen: Math.round((L.beardLen ?? 1) * 10) / 10, hairStyle: hs, age: Math.floor(age),
+      portrait: true, smallFace: S.D > 0 && S.D < 5,
+      hatDrop: ['bowler', 'top', 'flat', 'cowboy', 'wide', 'straw', 'boss', 'fedora'].includes(L.hat) ? 0.57 : 0,
+      eyes: L.eyes || '#3a2a1a', beardLen: Math.round((L.beardLen ?? 1) * 10) / 10, hairStyle: hs, age: Math.floor(age),
       skin: L.skin || '#e0b48c', hair: L.hairNow || L.hair || '#3a2618', hat: L.hat || 'none', hatCol: hatCol(L), coat: L.coat || '#5a4a3a', coatLen: L.coatLen || 0,
       shirt: L.shirt || '#d8cdb4', pants: L.pants || '#3a3024', beard: L.beard | 0, mask: L.mask || null, fem,
       longHair: fem ? [0, 1, 4, 5, 7].includes(hs) : [1, 4, 7].includes(hs), bun: fem && (hs === 2 || hs === 6),
@@ -299,7 +301,7 @@
   function emitLoad(K, md, M, it, by) {
     const B = K.bones();
     if (md.sk) skelPose(md.sk, md.pose, M, B); else B.set(M, 0);
-    K.next(); K.out.push({ mesh: md.mesh, bones: B });
+    K.next(); K.out.push({ mesh: md.mesh, bones: B, blink: it.kind === 'npc' ? +!!it.dead : undefined });
     // çizilen yükler (dünya pikseli ve yükseklik; sınama ve hata ayıklama için)
     S.loads.push({ it, by, x: M[12] + K.sc.OX, y: M[14] + K.sc.OZ, h: M[13] });
   }
@@ -596,7 +598,7 @@
         if (ld) carryOn(K, ld, pose, root, B, ang);
         const blinkTime = (t + ph) % (3.8 + 0.85 * Math.sin(ph));
         const blink = lie ? +(!!st.dead || st.sleep !== undefined) : 1 - ActorMotion.ease(Math.abs(blinkTime - 1.83) / 0.095);
-        out.push({ mesh, bones: B, blink, player: c.e === P });
+        out.push({ mesh, bones: B, blink });
       } else if (c.k === 'horse') {
         const st = c.st, L = c.look || {};
         const HL = { col: L.col || '#7a5434', mane: L.mane || '#1a1410', blaze: !!L.blaze, saddle: !!st.saddle, bags: !!st.bags, blanket: L.blanket || L.rug || '#8a2a20' };
