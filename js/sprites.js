@@ -809,6 +809,17 @@ const Spr = {
         g.fillStyle = '#8a6a30'; g.fillRect(x - 3, y - 5, 1, 8); g.fillRect(x + 3, y - 5, 1, 8);
         break;
       }
+      case O.PIANO: case O.STOOL: case O.DISPLAY: case O.DESK: case O.SACKS: case O.CHAIR:
+        this.furn(g, type, x, y, world, ty*WW+tx, { type:'trail' }, h); break;
+      case O.FIELDNOTE: {
+        this.shadow(g,x+2,y+2,4,2,.25);
+        g.fillStyle = '#5a3e26'; g.fillRect(x-1,y-12,2,14);
+        o.fillStyle = '#79452b'; o.fillRect(x-7,y-16,14,10);
+        o.fillStyle = '#f4dda8'; o.fillRect(x-3,y-15,6,8);
+        o.fillStyle = '#783920'; o.fillRect(x-2,y-12,4,1); o.fillRect(x-2,y-10,3,1);
+        o.fillStyle = '#ab3117'; o.fillRect(x-1,y-15,2,2);
+        break;
+      }
       case O.SIGN: {
         this.shadow(g, x + 2, y + 2, 3, 1.5, 0.25);
         g.fillStyle = '#5a3e26'; g.fillRect(x - 0.8, y - 10, 1.6, 12);

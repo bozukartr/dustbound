@@ -67,7 +67,9 @@ const GameSystems = {
   },
   /* last: birden çok gün birden geçerken (bekleme, yolculuk) kayıt yalnızca son günde alınır */
   onNewDay(d, last = true) {
+    this.census(d-1);
     if (d % this.dpy === 0) this.devYear(START_YEAR + d / this.dpy);   // yıl dönümü: kasabaların gelişimi
+    this.settleDay(d);
     if (this.world && this.world.setSeason(this.season)) {
       const msg = [Tr('İlkbahar geldi. Karlar eriyor, ovalar yeşeriyor.'), Tr('Yaz geldi. Güneş yakıyor, suyunu eksik etme.'), Tr('Sonbahar geldi. Yapraklar sararıyor, geceler serinliyor.'), Tr('Kış geldi. Kuzey ve ovalar karla örtüldü; sıkı giyin, bitki bulmak zorlaşacak.')][this.season];
       UI.toast(SEASONS[this.season], msg, 'ok');
@@ -1143,7 +1145,24 @@ const GameSystems = {
   shopHours(b) {
     if (b.shut) return false;   // kasaba gerilerken tahta perdeyle kapanan bina (js/devworld.js)
     if (ALWAYS_OPEN.has(b.type)) return true;
-    return !(this.hour < 6 || this.hour > 22);
+    const owner = this.keeperRun(b);
+    if (!owner || this.bizOf(b)) return this.hour >= 6 && this.hour <= 22;
+    const a = this.personalDay(owner);
+    return this.hour >= a.start && this.hour < a.end;
+  },
+  shopNotice(b) {
+    const owner = this.keeperRun(b);
+    if (owner && !this.bizOf(b)) {
+      const a = this.personalDay(owner);
+      if (this.hour < a.start) {
+        const mins = Math.ceil(a.start*60);
+        const time = pad2(Math.floor(mins/60)) + ':' + pad2(mins%60);
+        return Tr`${owner.name} bugün ${time} civarı gelecek.`;
+      }
+      if (a.short && this.hour >= a.end) return Tr`${owner.name} bugün erken kapattı. Yarın uğra.`;
+      if (this.hour < a.end) return Tr`${owner.name} henüz gelmedi.`;
+    }
+    return Tr('Dükkân kapalı. Sabah tekrar uğra.');
   },
   /* Açık mı: çalışma saatlerinde ve sahibi olan dükkânda sahibi gelip kapıyı açmışsa (b.kOpen; akşam çıkarken kilitler).
      Saat gelince dükkân kendiliğinden açılmaz, tezgâhtar gelince açılır. Sahibi olmayan (şerif ofisi, sahibi ölmüş,
@@ -2068,7 +2087,13 @@ const GameSystems = {
       if (!b.enter) continue;
       // çalışan
       if (b.staff) {
-        if (b.staffNpc && b.staffNpc.dead) { b.staffDead = day; b.staffNpc = null; }
+        if (b.staffNpc && b.staffNpc.dead) {
+          if (b.type === 'sheriff') {
+            const S = this.census();
+            S.offices[t.id] = day;
+          }
+          b.staffDead = day; b.staffNpc = null;
+        }
         // sahibi olan dükkânın kapısını sahibi açar (içeride ya da tezgâhta) ve akşam binadan çıkınca kilitler; kilitlerken
         // içeride kalan müşteriler de çıkmış sayılır (oyuncu içeride değilken)
         const ko = this.keeperRun(b);
@@ -2094,7 +2119,8 @@ const GameSystems = {
         if (alive(b.staffNpc) && b.staffNpc.nightClerk && keeperIn && this.insideB !== b) { b.staffNpc.remove = true; b.staffNpc = null; }
         if (open && !alive(b.staffNpc) && b.staffDead !== day && (keeperIn || shift)) {
           const role = b.type === 'sheriff' ? 'law' : 'clerk', own = kr && keeperIn;
-          const n = new NPC(b.staff.x, b.staff.y, role, { state: 'static', home: { x: b.staff.x, y: b.staff.y, r: 6 }, money: rnd(1, 4), look: own ? kr.look : mg ? mg.look : undefined, name: own ? kr.name : mg ? mg.name : undefined });
+          const staff = b.type === 'sheriff' ? this.identity(this.sheriffId(t)) : own ? kr : mg;
+          const n = new NPC(b.staff.x, b.staff.y, role, { state: 'static', home: { x: b.staff.x, y: b.staff.y, r: 6 }, money: rnd(1, 4), look: staff?.look, name: staff?.name });
           n.ang = Math.PI / 2; n.town = t.id; n.work = b.id; n.keepTown = true;
           if (own) { n.res = kr; n.staffOf = b; kr.ent = n; kr.inside = null; }
           else if (shift) n.nightClerk = true;
@@ -2252,6 +2278,7 @@ const GameSystems = {
           UI.locationTitle(p.n, Tr('Keşfedildi'));
           Audio_.discover();
           this.skillXp('survival', 8);
+          if (p.type === 'trail') UI.help(Tr('Tabeladaki notu oku. Bulduklarını Günlük → Görevler altında tekrar okuyabilirsin.'), 6);
           if (p.type === 'lookout') { this.revealAt(p.x, p.y, 1400); UI.help(Tr('Bu yüksek noktadan etrafı gözlemledin. <b>Haritanın büyük bir kısmı açıldı.</b>'), 6); }
         } else UI.feed(Tr`📍 Keşfedildi: ${p.n}`);
       }
@@ -2428,6 +2455,11 @@ const GameSystems = {
         case O.GRAVE: case O.CROSS:
           if (!this.graves[i]) add(ox, oy, Tr('Mezar'), [{ n: Tr('Saygı Göster'), hold: 1, kneel: 'pray', fn: () => { this.graves[i] = 1; this.addHonor(1); UI.feed(Tr('Ölüye saygı gösterdin. Huzur içinde yatsın.')); } }]);
           break;
+        case O.FIELDNOTE: {
+          const page = W.pois.find(p => p.type === 'trail' && p.ty*WW+p.tx === i);
+          if (page) { add(ox, oy, page.n, [{ n: Tr('Notu Oku'), fn: () => this.readTrail(page) }], 4); }
+          break;
+        }
         case O.SIGN: { const hm = this.homes.find(h => h.sign === i); if (hm) { add(ox, oy, this.homeSignLabel(hm), this.homeSignActs(hm)); break; } }
           add(ox, oy, Tr('Yol Tabelası'), [{ n: Tr('Tabelayı Oku'), fn: () => UI.showSign(ox, oy) }]); break;
         case O.BENCH: add(ox, oy, 'Bank', [{ n: Tr('Otur ve Bekle'), fn: () => UI.openWait() }]); break;
@@ -2490,8 +2522,7 @@ const GameSystems = {
       if (b.type === 'club') { add(b.door.x, b.door.y, b.name, [{ n: Tr('Kapı Görevlisiyle Konuş'), fn: () => UI.openClubJoin(b) }], 5); continue; }
       if (b.home !== undefined) { add(b.door.x, b.door.y, Tr('Mühürlü Kapı'), [{ n: Tr('Mührü Oku'), fn: () => UI.feed(Tr('İlçe mührü: tapusuz yapı. Tapuya bağlanana kadar girmek yasak.'), 'warn') }, ...pickA, { n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) }], 5); continue; }
       if (b.def.lock) { add(b.door.x, b.door.y, Tr('Kilitli Kapı'), [{ n: Tr('Kapıyı Çal'), fn: () => this.knock(b) }, ...pickA, { n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) }], 5); continue; }
-      const early = this.shopHours(b) && !!this.keeperRun(b);   // saat geldi ama sahibi henüz gelip açmadı
-      const acts = [early ? { n: Tr('Kapalı (sahibi yolda)'), fn: () => UI.feed(Tr`${b.name} henüz açılmadı; sahibi işe geliyor.`) } : { n: Tr('Kapalı (06:00\'da açılır)'), fn: () => UI.feed(Tr`${b.name} kapalı. Sabah 06:00'da açılır.`) }, ...pickA];
+      const acts = [{ n: Tr('Kapalı · Saatlere Bak'), fn: () => UI.feed(this.shopNotice(b)) }, ...pickA];
       if (b.def.svc.includes('rob') || b.def.svc.includes('robbank')) acts.push({ n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) });
       add(b.door.x, b.door.y, b.name, acts, 5);
     }
@@ -2581,6 +2612,11 @@ const GameSystems = {
     if (e.role === 'nomad') { const a = this.nomadActions(e); if (P.aiming && P.isArmed && !e.robbed) a.push({ n: Tr('Soy'), fn: () => this.robNpc(e) }); return a; }
     if (e.role === 'child') { acts.push({ n: Tr('Oyna'), fn: () => { e.say(pick([Tr('Baba/Anne bak ne buldum!'), Tr('Hikaye anlatır mısın?'), Tr('Ben de büyüyünce kovboy olacağım!')])); } }); return acts; }
     acts.push({ n: Tr('Selamla'), mt: 1, fn: () => this.greet(e) });
+    if (e.res && !e.res.temp && !e.bound) {
+      acts.push({ n: Tr('Bugünkü Planını Sor'), mt: 1, fn: () => this.askPlans(e) });
+      if (e.res.occ === 'elder' || e.res.occ === 'drifter' || this.moodOf(e.res) === 'gossip')
+        acts.push({ n: Tr('Yöreyi Sor'), mt: 1, fn: () => this.askTrail(e) });
+    }
     if (e.role === 'romance') {
       const R = this.romances[e.town];
       acts.push({ n: Tr`Sohbet Et (Yakınlık ${Math.round(R.rel)})`, fn: () => this.courtTalk(e, R) });
@@ -2792,6 +2828,32 @@ const GameSystems = {
     P.addItem(item, 1);
     W.harvested.set(i, 99999);
     Audio_.ui('pick');
+  },
+  // İlk okunmayan sayfayı işaretle. Son sayfa önce bulunursa başa dön.
+  readTrail(p) {
+    const pages = this.world.pois.filter(q => q.type === 'trail' && q.group === p.group);
+    const first = !this.fieldNotes[p.id];
+    this.fieldNotes[p.id] = true;
+    this.discovered.add(p.id);
+    const left = pages.filter(q => !this.fieldNotes[q.id]);
+    const next = left.find(q => q.step > p.step) || left[0];
+    let hint;
+    if (next) {
+      this.rumored.add(next.id);
+      const miles = (dist(p.x,p.y,next.x,next.y) / 1609 * 3.2).toFixed(1);
+      const a = Math.round(Math.atan2(next.y-p.y,next.x-p.x) * 4 / Math.PI);
+      const arrow = ['→','↘','↓','↙','←','↖','↑','↗'][(a+8)%8];
+      hint = Tr`${arrow} ${next.n} · ${miles} mil. Haritana işledin.`;
+    } else {
+      hint = Tr('Öykünün bütün sayfalarını topladın.');
+      if (first) {
+        this.skillXp('survival', 35);
+        this.revealAt(p.x,p.y,1650);
+        this.earn(12, Tr('Keşif ödülü'));
+        hint += ' ' + Tr('Yakın çevrenin haritası açıldı.');
+      }
+    }
+    UI.info(p.n, `<p><b>${p.title} · ${pages.length-left.length}/${pages.length}</b></p><p>${p.note}</p><p>${hint}</p>`);
   },
   openChest(i, c) {
     const P = this.player;

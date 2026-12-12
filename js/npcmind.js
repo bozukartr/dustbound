@@ -673,7 +673,9 @@ const NpcMind = {
     }
     // sohbet: yürüyüşte, otururken, oyunda
     if (!e.plan || !['stroll', 'sit', 'play', 'sweep', 'news', 'haul', 'errand'].includes(e.plan.act)) return;
-    if (e.talkCd > this.clock || !chance(0.06 * M.chat)) return;
+    const a = this.personalDay(r);
+    if (a.hurry && this.hour < 11) return;
+    if (e.talkCd > this.clock || !chance((a.talk ? .095 : .04) * M.chat)) return;
     const o = this.ents.find(o => o !== e && o.res && !o.dead && !o.hostile && !o.talk && !(o.talkCd > this.clock) && o.state !== 'flee' && o.plan && !['home', 'in', 'away', 'church', 'school'].includes(o.plan.act) && dist2(o.x, o.y, e.x, e.y) < 38 * 38);
     if (!o) return;
     // çocuklar kendi aralarında, büyükler kendi aralarında (çoğunlukla)
