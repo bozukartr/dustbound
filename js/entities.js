@@ -98,6 +98,9 @@ class Particles {
 const ActorMotion = {
   tracks: new WeakMap(),
   ease(q) { q = clamp(q, 0, 1); return q * q * (3 - 2 * q); },
+  stride(speed, horse) {
+    return horse ? 32 + 22 * this.ease(speed / 2.6) : 13 + 8 * this.ease(speed);
+  },
   sample(owner, slot, t, x, y, ang, st, scale = 1) {
     let slots = this.tracks.get(owner);
     if (!slots) this.tracks.set(owner, slots = Object.create(null));
@@ -124,7 +127,7 @@ const ActorMotion = {
       m.pivot = follow(m.pivot, pivot, 19);
       m.mv = follow(m.mv, target, target > m.mv ? 16 : 13);
       if (m.mv < 0.002) m.mv = 0;
-      const stride = horse ? 32 + 22 * this.ease(m.mv / 2.6) : 16 + 10 * this.ease(m.mv);
+      const stride = this.stride(m.mv, horse);
       const reverse = dx * Math.cos(m.ang) + dy * Math.sin(m.ang) < -0.45 * distance;
       if (animal) {
         // Küçük ve büyük türlerin ayrı tempo bilgisini koru.

@@ -16,6 +16,12 @@
     piv: [[0, 0, 0], [0, 9.6, 0], [0, 10.4, 0], [0, 18.6, 0], [-0.1, 16.9, -4.1], [0.25, 13.2, -4.45], [-0.1, 16.9, 4.1], [0.25, 13.2, 4.45],
       [0, 9.4, -1.75], [0.25, 5.2, -1.8], [0, 9.4, 1.75], [0.25, 5.2, 1.8]],
   };
+  // Sinematiklerde 12 ve 13 yüz için ayrılmıştır. Yalnız oynanış
+  // ağında botu baldırdan ayırıp iki bilek ekle.
+  const LIVE_SK = {
+    n: 14, par: [...HUMAN_SK.par, 9, 11],
+    piv: [...HUMAN_SK.piv, [0.05, 1.05, -1.85], [0.05, 1.05, 1.85]],
+  };
   // at: 0 kök, 1 gövde, 2 boyun, 3 baş, 4 kuyruk, 5-12 bacaklar (üst/alt)
   const HORSE_SK = {
     n: 13,
@@ -52,7 +58,7 @@
 
   /* ---------------- insan ---------------- */
   const BRIM = { cowboy: 4.1, boss: 4.2, wide: 4.6, straw: 4.6, fedora: 3.7 };
-  function buildHuman(L) {
+  function buildHuman(L, ankles = false) {
     const m = new Mesh(6000);
     const skin = C(L.skin), coat = C(L.coat), pants = C(L.pants), shirt = C(L.shirt), hair = C(L.hair || '#3a2618');
     const armC = mixc(coat, SHD, 0.06);
@@ -64,6 +70,7 @@
       m.tube([0.25, 5.2, sd * 1.8], [0.05, 2.4, sd * 1.85], 1.15, 1.05, pants, { seg: 8 });
       B(sd < 0 ? 9 : 11, MAT.SOLID);
       m.tube([0.05, 0.9, sd * 1.85], [0.05, 3.3, sd * 1.85], 1.12, 1.12, BOOT, { seg: 8 });
+      if (ankles) B(sd < 0 ? 12 : 13, MAT.SOLID);
       m.box(0.75, 0.75, sd * 1.85, 1.75, 0.75, 1.08, BOOT, { top: shade(BOOT, 0.08) });
     }
     B(1);
@@ -220,7 +227,7 @@
         10: [weight * 0.05, 0, 0.06], 11: [0, 0, -0.12],
       };
     },
-    walk(w, mv, turn = 0, pivot = 0, gait) {
+    walk(w, mv, turn = 0, pivot = 0, gait, plant = false) {
       const run = ActorMotion.ease((mv - 0.62) / 0.48), k = Math.min(1, mv * 1.45);
       const s = Math.sin(w), c = Math.cos(w), step = (2.2 + 1.65 * k + run * 0.5) * k;
       const sway = (gait === 'drunk' ? 0.85 : 0.31) * c;
@@ -230,15 +237,49 @@
         3: [turn * 0.05, -s * 0.115 * k - turn * 0.21, 0.045 + run * 0.12] };
       for (const side of [-1, 1]) {
         const arm = side < 0 ? 4 : 6, leg = arm + 4;
-        const swing = Math.max(0, -side * c);
-        const lift = (1.32 * k + 1.18 * run + 0.95 * pivot) * swing * swing;
-        const x = -side * s * step + s * turn * pivot * 1.15;
-        const q = legIK(x, 9.4 + hip - lift);
-        pose[leg] = [sway * 0.105, 0, q[0]]; pose[leg + 1] = [0, 0, q[1]];
+        if (!plant) {
+          const swing = Math.max(0, -side * c);
+          const lift = (1.32 * k + 1.18 * run + 0.95 * pivot) * swing * swing;
+          const x = -side * s * step + s * turn * pivot * 1.15;
+          const q = legIK(x, 9.4 + hip - lift);
+          pose[leg] = [sway * 0.105, 0, q[0]]; pose[leg + 1] = [0, 0, q[1]];
+        }
         pose[arm] = [-side * 0.09, 0, -0.08 + side * s * (0.42 + run * 0.19) * k];
         pose[arm + 1] = [0, 0, 0.35 + run * 0.68 + side * 0.1 * c];
       }
       return pose;
+    },
+    // Destek ayağı, gövdenin aldığı yol kadar geriye gider. Salınan ayak
+    // aynı hızla yerden ayrılıp yumuşak bir yayla bir sonraki adıma gelir.
+    plant(p, m, seatHeight, size = 1) {
+      const hip = p.t[1], seated = ActorMotion.ease(m.seat), crouch = ActorMotion.ease(m.crouch);
+      const run = ActorMotion.ease((m.mv - 0.58) / 0.52);
+      const stride = ActorMotion.stride(m.mv, false) / size;
+      const contact = Math.min(0.49 - 0.17 * run, 7.1 / stride);
+      const moving = ActorMotion.ease(m.mv / 0.34) * (1 - seated);
+      const pivot = m.pivot * (1 - seated);
+      for (const side of [-1, 1]) {
+        const leg = side < 0 ? 8 : 10, foot = side < 0 ? 12 : 13;
+        const q = m.phase / TAU + (side < 0 ? 0.25 : 0.75);
+        const cycle = q - Math.floor(q), swing = Math.min(1, cycle / (1 - contact));
+        const wave = Math.sin(Math.PI * swing) ** 2;
+        const reach = ActorMotion.ease(swing) - cycle - contact / 2;
+        const drive = stride * moving * (1 - 0.4 * crouch) - side * 3.5 * m.turn * pivot;
+        const x = reach * drive + seated * (m.chair ? 3.7 : 6.95) + 0.3 * crouch;
+        const height = wave * ((1.52 + 0.88 * run) * moving + pivot) + seated * 0.04;
+        const toe = wave * (swing - 0.5) * 0.91 * moving;
+        // Diz ve ayak bileği mafsallarının gerçek merkezlerine göre çöz.
+        const dx = x - hip[0], dy = 8.35 + hip[1] + seatHeight - height;
+        const upper = Math.hypot(4.2, 0.25), lower = Math.hypot(4.15, 0.2);
+        const d = clamp(Math.hypot(dx, dy), 0.2, upper + lower - 0.001);
+        const knee = Math.acos(clamp((d*d - upper*upper - lower*lower) / (2*upper*lower), -1, 1));
+        const a = Math.atan2(dx, dy) + Math.atan2(lower * Math.sin(knee), upper + lower * Math.cos(knee));
+        const thigh = a - Math.atan2(0.25, 4.2), shin = a - knee + Math.atan2(0.2, 4.15);
+        const roll = Math.atan2(hip[2], Math.max(1, dy));
+        p[leg] = [roll, 0, thigh];
+        p[leg + 1] = [0, 0, shin - thigh];
+        p[foot] = [-roll, 0, toe - shin];
+      }
     },
     gesture(p, st, t, ph) {
       const q = st.animT || 0, wave = Math.sin(q * 6 + ph);
@@ -303,6 +344,20 @@
       else if (arms === 'drink') { const u = (Math.sin(t * 0.6 + ph) + 1) / 2, lift = u > 0.8 ? (u - 0.8) * 5 : 0; p[4] = [0.15, 0, 0.7]; p[5] = [0, 0, 0.9]; p[6] = [-0.1, 0, 0.7 + lift * 0.9]; p[7] = [0, 0, 0.9 + lift * 1.1]; }
       else if (arms === 'piano') { const k = Math.sin(t * 7 + ph) * 0.06, k2 = Math.sin(t * 6.1 + ph + 1) * 0.06; p[4] = [0.1, 0, 0.85 + k]; p[5] = [0.1, 0, 0.75]; p[6] = [-0.1, 0, 0.85 + k2]; p[7] = [-0.1, 0, 0.75]; }
       else { p[4] = [0.12, 0, 0.45]; p[5] = [0, 0, 0.6]; p[6] = [-0.12, 0, 0.45]; p[7] = [0, 0, 0.6]; }
+      return p;
+    },
+    mount(t, ph, k, side, ride) {
+      const q = ActorMotion.ease(k), arc = Math.sin(Math.PI * q);
+      const p = POSE.mix(POSE.stand(t, ph), ride, ActorMotion.ease((k - 0.15) / 0.8));
+      // Üzengiye yakın diz önce bükülür. Diğer bacak sağrı üzerinden geçer.
+      const near = side < 0 ? 8 : 10, far = near === 8 ? 10 : 8;
+      const step = Math.sin(Math.PI * ActorMotion.ease(k / 0.78));
+      const swing = Math.sin(Math.PI * ActorMotion.ease((k - 0.32) / 0.66));
+      p[near][2] += 0.87 * step; p[near + 1][2] -= 1.27 * step;
+      p[far][0] += side * 0.89 * swing; p[far][2] -= 1.12 * swing;
+      p[2][0] -= side * 0.31 * arc; p[2][2] -= 0.45 * arc;
+      p[3][2] += 0.24 * arc;
+      p[4][2] += 0.88 * step; p[6][2] += 0.88 * step;
       return p;
     },
     ride(t, mv = 0, ph = 0, stride = 0, turn = 0, pitch = 0) {
@@ -552,11 +607,14 @@
         const front = i < 9, side = i === 5 || i === 9 ? -1 : 1;
         const off = (side > 0 ? Math.PI - 2.55 * gal : 0) + (front ? 0 : Math.PI * (0.52 + 0.48 * trot));
         const a = p + off, s = Math.sin(a), up = Math.max(0, Math.cos(a));
-        // Yerinde dönüşte ön ve arka çiftler ters yönde yana basar.
-        const across = turn * pivot * (front ? 2.25 : -1.7);
+        // Basan toynak gövdenin dönüşünü ters yönde izler. Havada
+        // yeni basış konumuna taşınır. Ön ve arka çiftler ayrı yay çizer.
+        const f = a / TAU + 0.25, cycle = f - Math.floor(f);
+        const yaw = (ActorMotion.ease(cycle * 2) - cycle - 0.25) * TAU * 0.18 * clamp(turn * 4, -1, 1) * ActorMotion.ease(pivot / 0.45);
+        const x = front ? 7.15 : -8.25, z = side * (front ? 2.6 : 2.7);
         const lift = up * up * ((2.1 + 2.6 * gal) * k + pivot * 1.75);
-        const dx = s * (stride - side * turn * (pivot * 0.85 + k * 0.46));
-        const dz = s * across - sway;
+        const dx = s * (stride - side * turn * k * 0.46) + (Math.cos(yaw) - 1) * x - Math.sin(yaw) * z;
+        const dz = Math.sin(yaw) * x + (Math.cos(yaw) - 1) * z - sway;
         const l1 = front ? 9.6 : 10, l2 = front ? 9.2 : 9.6;
         const dy = l1 + l2 + y + pitch * (front ? 6.6 : -7.6) - lift;
         const h = Math.hypot(dy, dz), len = Math.min(l1 + l2, Math.hypot(dx, h));
@@ -1776,5 +1834,5 @@
     generic(m, x, z, col = '#6a4a2c', h = 8) { m.set({ mat: MAT.SOLID, flags: 0, bone: 0 }); m.box(x, h / 2, z, 6, h / 2, 5, C(col), { top: shade(C(col), 0.1) }); },
   };
 
-  Object.assign(D3, { HUMAN_SK, HORSE_SK, skelPose, buildHuman, POSE, CROUCH, legIK, armPose, reach, ropeAttach, buildRopeBind, buildHorse, HPOSE, buildAnimal, animalSkel, animalPose, P3, FURN });
+  Object.assign(D3, { HUMAN_SK, LIVE_SK, HORSE_SK, skelPose, buildHuman, POSE, CROUCH, legIK, armPose, reach, ropeAttach, buildRopeBind, buildHorse, HPOSE, buildAnimal, animalSkel, animalPose, P3, FURN });
 })();

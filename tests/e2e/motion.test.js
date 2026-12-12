@@ -41,6 +41,38 @@ module.exports = {
       });
       t.ok(ok, 'Oturma ile kalkma aynı yolu izlemeli');
     });
+    await t.step('Destek ayağı yürüyüşte yerini korur', async () => {
+      const result = await page.evaluate(() => [12, 13].map(foot => {
+        const m = { mv: 0.54, pivot: 0, turn: 0, seat: 0, crouch: 0 };
+        const bones = new Float32Array(D3.LIVE_SK.n * 16), xs = [];
+        let min = Infinity, max = -Infinity;
+        for (let i = 0; i <= 30; i++) {
+          const cycle = 0.64 + i / 100;
+          m.phase = (cycle - (foot === 12 ? 0.25 : 0.75)) * TAU;
+          const pose = D3.POSE.walk(m.phase, m.mv, 0, 0, undefined, true);
+          D3.POSE.plant(pose, m, 0);
+          const x = cycle * ActorMotion.stride(m.mv, false);
+          D3.skelPose(D3.LIVE_SK, pose, D3.M4.translate(x, 0, 0), bones);
+          const mat = bones.subarray(foot * 16, (foot + 1) * 16);
+          const tip = D3.M4.xform(mat, [2.5, 0, foot === 12 ? -1.85 : 1.85]);
+          xs.push(tip[0]);
+          min = Math.min(min, tip[1]); max = Math.max(max, tip[1]);
+        }
+        return { slip: Math.max(...xs) - Math.min(...xs), min, max };
+      }));
+      t.ok(result.every(r => r.slip < 0.08 && r.min > -0.04 && r.max < 0.15), 'Taban teması', result);
+    });
+    await t.step('Ata iki yandan binerken önce yakın diz bükülür', async () => {
+      const ok = await page.evaluate(() => [-1, 1].every(side => {
+        const near = side < 0 ? 8 : 10, far = near === 8 ? 10 : 8;
+        const ride = () => D3.POSE.ride(0, 0, 0);
+        const step = D3.POSE.mount(0, 0, 0.39, side, ride());
+        const end = D3.POSE.mount(0, 0, 1, side, ride());
+        return step[near + 1][2] < step[far + 1][2] - 1 &&
+          [2, 3, 8, 9, 10, 11].every(i => end[i].every((a, j) => Math.abs(a - ride()[i][j]) < 1e-6));
+      }));
+      t.ok(ok, 'Üzengi adımı ve son eyer pozu');
+    });
     await t.step('Bekleme, duraklatma, sahne değişimi ve ortak eyer ritmi', async () => {
       const result = await page.evaluate(() => {
         const e = {}, st = { mv: 0.6 };

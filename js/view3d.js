@@ -16,7 +16,7 @@
      - Yürüyüş ve kolun sağ çubuğu kameraya göre; radar kamerayla döner (js/ui.js, D3.radarRot)
    ===================================================================== */
 (() => {
-  const { M4, C, Renderer, GPUMesh, Mesh, LineMesh, MAT, F, buildHuman, buildHorse, buildAnimal, animalSkel, animalPose, skelPose, HUMAN_SK, HORSE_SK, POSE, CROUCH, HPOSE, armPose, reach, ropeAttach, buildRopeBind, P3 } = D3;
+  const { M4, C, Renderer, GPUMesh, Mesh, LineMesh, MAT, F, buildHuman, buildHorse, buildAnimal, animalSkel, animalPose, skelPose, HUMAN_SK, LIVE_SK, HORSE_SK, POSE, CROUCH, HPOSE, armPose, reach, ropeAttach, buildRopeBind, P3 } = D3;
   const DEG = Math.PI / 180;
   const PITCH = 38 * DEG;        // kamera eğimi (yerden yükseklik açısı)
   const LOOK_YAW = 0.0032;       // fare pikseli başına dönüş (radyan; hassasiyet ayarı ortadayken)
@@ -334,7 +334,7 @@
       if (rig.hands) {
         const key = style + '|' + (it.g || (it.def ? it.def.len + 'x' + it.def.wid : '')) + '|' + s;
         rig.hands.forEach((T, i) => T && reach(pose, i ? 1 : -1, T, key));
-        skelPose(HUMAN_SK, pose, root, B); W2 = B.subarray(32, 48);
+        skelPose(LIVE_SK, pose, root, B); W2 = B.subarray(32, 48);
       }
       M = M4.mul(W2, rig.A);
     } else {
@@ -364,7 +364,7 @@
       // iki el yüke uzanır
       const q = M4.xform(M4.invert(W2), ctr), hw = style === 'front' ? Math.min(P3.goodsH(it.g)[2] * lerp(1.2, s, h) + 0.7, 5.8) : 3;
       reach(pose, -1, [q[0], q[1], q[2] - hw]); reach(pose, 1, [q[0], q[1], q[2] + hw]);
-      skelPose(HUMAN_SK, pose, root, B);
+      skelPose(LIVE_SK, pose, root, B);
     }
     emitLoad(K, loadModel(it, h < 1 && style === 'hang' ? 'yoke' : style, f), M, it, G.player);
   }
@@ -460,10 +460,10 @@
       if (c.k === 'h') {
         const fh = fz(wx, wy);   // iki katlı yapıda merdiven ve üst kat
         const st = c.st, L = humanLook(c.look || {}, st);
-        const key = 'h|' + JSON.stringify(L);
-        const mesh = meshFor(key, () => buildHuman(L));
+        const key = 'live|' + JSON.stringify(L);
+        const mesh = meshFor(key, () => buildHuman(L, true));
         const ph = ((c.e && c.e.id) || 0) * 1.7;
-        const mount = c.e === P ? P.riding : c.e;
+        const mount = c.e === P ? P.riding || P.mountAnim?.h : c.e;
         const veh = mount && mount.kind === 'wagon';
         const hop = c.e && (c.e.mountAnim || c.e.hop);
         const mounting = hop && !(hop.h && hop.h.kind === 'wagon');
@@ -475,14 +475,27 @@
           pose = POSE.lie(); lie = true;
           if (st.sleep !== undefined) pose.t = { 2: [0.19 * st.sleep, 0, 0] };
         } else if (mounting) {
-          // Sıçramanın 2B ekran kaymasını dünya derinliğinden çıkar.
+          // 2B sıçrama ekran ekseninde yapılır. 3B'de hareketi eyer ve
+          // zemin arasında kur, ekrandaki kaymayı dünya konumuna ekleme.
           const u = clamp(hop.t / hop.dur, 0, 1), k = hop.on ? u : 1 - u;
-          const h = Math.sin(u * Math.PI) * (hop.on ? 6 : 5);
-          if (c.M) Z += h;
-          y = 18.4 * ActorMotion.ease(k) + 0.56 * h;
-          const rise = POSE.crouch(t, ph, motion.phase, 0.4);
-          const base = POSE.mix(POSE.stand(t, ph), rise, Math.sin(k * Math.PI) * 0.55);
-          pose = POSE.mix(base, POSE.ride(t, 0, ph), ActorMotion.ease((k - 0.18) / 0.78));
+          const weight = ActorMotion.ease(k), arc = Math.sin(Math.PI * weight);
+          const face = saddle ? saddle.ang : hop.h ? hop.h.ang : hop.ha;
+          const groundX = hop.h ? (hop.on ? hop.fx : hop.tx) : hop.on ? hop.sx : c.e.x;
+          const groundY = hop.h ? (hop.on ? hop.fy : hop.ty) : hop.on ? hop.sy : c.e.y;
+          const hx = hop.h ? hop.h.x : hop.hx, hy = hop.h ? hop.h.y : hop.hy;
+          const side = (groundY - hy) * Math.cos(face) - (groundX - hx) * Math.sin(face) < 0 ? -1 : 1;
+          const sink = horseSink(W.waterDepth(hx, hy), t);
+          const foot = Math.min(10, W.waterDepth(groundX, groundY));
+          const seat = saddle ? M4.xform(saddle.body, [-0.45, 18.4, 0]) :
+            [hx - sc.OX - 0.45 * Math.cos(face), 18.4 - sink, hy - sc.OZ - 0.45 * Math.sin(face)];
+          const sideStep = 2.2 * side * arc;
+          X = lerp(groundX - sc.OX, seat[0], weight) - Math.sin(face) * sideStep;
+          Z = lerp(groundY - sc.OZ, seat[2], weight) + Math.cos(face) * sideStep;
+          y = lerp(-foot, seat[1], weight) + 2.1 * arc;
+          ang += angDiff(ang, face) * ActorMotion.ease((k - 0.12) / 0.65);
+          const gait = saddle && saddle.motion;
+          const ride = POSE.ride(t, gait ? gait.mv : 0, ph, gait ? gait.phase : 0, gait ? gait.turn : 0, saddle ? saddle.pitch : 0);
+          pose = POSE.mount(t, ph, k, side, ride);
         } else if (st.riding && (st.car || (mount && mount.motor))) {
           pose = POSE.sit(t, ph, 'table'); y = CAR_SEAT_Y;
         } else if (st.riding) {
@@ -503,7 +516,7 @@
         } else {
           const m = motion, walking = ActorMotion.ease((m.mv + m.pivot) / 0.38);
           pose = POSE.stand(t, ph);
-          if (walking) pose = POSE.mix(pose, POSE.walk(m.phase, m.mv, m.turn, m.pivot, st.gait), walking);
+          if (walking) pose = POSE.mix(pose, POSE.walk(m.phase, m.mv, m.turn, m.pivot, st.gait, !m.kneel), walking);
           ck = ActorMotion.ease(m.crouch);
           if (ck) pose = POSE.mix(pose, POSE.crouch(t, ph, m.phase, m.mv, !!st.cower), ck);
           if (m.kneel) pose = POSE.mix(pose, POSE.kneel(), ActorMotion.ease(m.kneel));
@@ -516,6 +529,14 @@
             const o = W.obj[(wy >> 4) * WW + (wx >> 4)];
             y = ActorMotion.ease(m.seat) * (!m.chair ? -3.45 : o === O.STOOL ? 1.8 : o === O.SOFA ? 0.8 : 0);
             pose = POSE.lower(pose, POSE.sit(t, ph, arms), m.seat, m.chair);
+          }
+          if (m.kneel < 1) {
+            if (!m.kneel) POSE.plant(pose, m, y, scl);
+            else {
+              const kneeling = { ...pose };
+              POSE.plant(pose, m, y, scl);
+              pose = POSE.mix(pose, kneeling, ActorMotion.ease(m.kneel), LIVE_SK.n);
+            }
           }
           if (!st.aim && !st.act && !st.hold && !st.reload && !st.swing && st.rope == null) {
             POSE.gesture(pose, st, t, ph);
@@ -544,7 +565,7 @@
         } else if (!mounting && !lie && !fh && st.sit === undefined && !st.kneel) {
           const depth = W.waterDepth(wx, wy) / scl, swim = Swimming.blend(depth, 17);
           if (swim) {
-            pose = POSE.mix(pose, POSE.swim(t, ph, motion.mv), swim);
+            pose = POSE.mix(pose, POSE.swim(t, ph, motion.mv), swim, LIVE_SK.n);
             // Omuzları yüzeye sabitle: yatay pozda kalça ile omuz arası dikey mesafe kısalır.
             y += 7.3 * (1 - Math.cos(pose[1][2])) + swim * 0.34 * Math.sin(t * 4.8 + ph);
           }
@@ -554,7 +575,7 @@
         if (lie) root = M4.mul(M4.translate(X + Math.cos(ang) * 13 * scl, 2.6 * scl + fh, Z + Math.sin(ang) * 13 * scl), M4.mul(M4.rotY(-ang), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(scl, scl, scl))));
         else if (seatRoot) root = seatRoot;
         else root = M4.mul(M4.translate(X, y * scl + fh, Z), M4.mul(M4.rotY(-ang), M4.scale(scl, scl, scl)));
-        const B = bones(); skelPose(HUMAN_SK, pose, root, B); next();
+        const B = bones(); skelPose(LIVE_SK, pose, root, B); next();
         if (c.e === P && !lie) handOf(P, B, sc, g);
         if (lie && (st.tied || st.lasso) && c.e) ropeBound(K, c.e, 'h', null, !!st.tied, B, sc, g);
         // yük taşıyan: oyuncunun omzundaki ya da elindeki yük, kasabalının elindeki sandık
