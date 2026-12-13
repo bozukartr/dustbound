@@ -700,7 +700,7 @@ const UI = {
   settling(p) { return p.mv>.15 && !Input.moveVec().m; },
   startReach(it,action) {
     this.workTarget = this.holdTarget = null;
-    this.autoSearch = { player:G.player, action, label:it.label, x:it.x, y:it.y, t:0 };
+    this.autoSearch = { player:G.player, key:it.key, action, label:it.label, x:it.x, y:it.y, t:0 };
   },
   // Basılı tutma, kısa dokunma ve menü aynı kavrama anını kullanır.
   reachStep(p,it,a,t) {
@@ -781,7 +781,7 @@ const UI = {
       if (a0) lines.push(`<div class="prompt ${holdPct > 0 ? 'holding' : ''}${ga === a0 ? ' q-goal' : ''}" style="--p:${holdPct.toFixed(2)}">${I.glyph('interact')}<span>${a0.n}${a0.hold ? Tr(' <em>(basılı tut)</em>') : ''}</span></div>`);
       // seçenekler: E'nin ilk eylemi ve Q'nun ilk işi dışında bir eylem varsa (ilk eylemi iş olanda E'nin kendisi).
       // At üstünde yakında biri varsa seçeneklerin yanında onunla ilk eylem (ör. Selamla: Ad) görünür
-      const more = mf || all.some(a => a !== a0 && a !== w0);
+      const more = mf || all.some(a => a.menu || (a !== a0 && a !== w0));
       if (more) {
         const key = I.glyph(mf ? 'interact' : 'context');
         const opt = mf ? Tr`Seçenekler <em>(kısa bas)</em>` : Tr('Seçenekler'), gx = ga && ga !== a0 && ga !== w0 ? ga : null;
@@ -2528,7 +2528,14 @@ const UI = {
       build: () => {
         const it = [];
         const closed = !G.shopHours(b);
-        if (closed) { it.push({ html: `<p class="closed">${G.shopNotice(b)}</p>` }); if (svc.includes('rob')) it.push({ label: Tr('Kapıyı Kır ve Soy'), icon: '🔫', fn: () => this.robStore(b, true) }); return it; }
+        if (closed) {
+          it.push({ html: `<p class="closed">${G.shopNotice(b)}</p>` });
+          if (G.insideB === b && G.closingForGuest(b))
+            it.push({ label: Tr('Dışarı Çık'), fn: () => { this.closeAll(); G.leaveShop(b); } });
+          else if (!b.enter && svc.includes('rob') && !G.bizOf(b))
+            it.push({ label: Tr('Kapıyı Kır ve Soy'), icon: '🔫', fn: () => this.robStore(b, true) });
+          return it;
+        }
         if (P.masked && b.type !== 'fence') {
           it.push({ html: `<p class="closed">${b.type === 'sheriff' ? Tr('"Maskeyle şerif ofisine mi giriyorsun? Çıkar onu, hemen!"') : b.type === 'bank' ? Tr('"Maskeli müşteriye hizmet yok. Çıkar onu ya da defol."') : Tr('"Maskeni çıkar, yoksa sana hizmet etmem."')}</p>` });
           it.push({ icon: '🎭', label: Tr('Maskeyi Çıkar'), fn: () => G.toggleMask(null, true) });
@@ -2567,8 +2574,8 @@ const UI = {
         if (L.length) it.push({ icon: '🦌', qe: ['sell', { carried: L.length }], label: Tr`Getirdiğin Avı Sat (${L.length})`, right: fmtMoney(L.reduce((a, c) => a + G.loadValue(c.e, d.shop), 0)), fn: () => { G.sellCarried(d.shop); this.pop(); } });
         break;
       }
-      case 'meal': it.push({ icon: '🍲', qe: ['eat', 'meal'], label: Tr('Sıcak Yemek Ye'), right: fmtMoney(0.5 * G.priceMul(true)), fn: () => { if (G.spend(0.5 * G.priceMul(true))) { P.hunger = Math.min(100, P.hunger + 60); P.thirst = Math.min(100, P.thirst + 25); P.hp = Math.min(P.maxHp, P.hp + 20); P.warmBuff = 120; G.stat('eaten', 1); this.feed(Tr('🍲 Doyasıya yedin.')); G.advanceClock(20); G.qEvent('eat', 'meal'); } } });
-        it.push({ icon: '🥃', qe: ['drink', 'whiskey'], label: Tr('Bir Viski İç'), right: fmtMoney(0.2), fn: () => { if (G.spend(0.2)) { P.addItem('whiskey', 1, true); G.consume('whiskey'); G.qEvent('drink', 'whiskey'); } } }); break;
+      case 'meal': it.push({ icon: '🍲', qe: ['eat', 'meal'], label: Tr('Sıcak Yemek Ye'), right: fmtMoney(0.5 * G.priceMul(true)), fn: () => { if (G.spend(0.5 * G.priceMul(true))) { this.closeAll(); Juice.act(P, 'eat'); P.hunger = Math.min(100, P.hunger + 60); P.thirst = Math.min(100, P.thirst + 25); P.hp = Math.min(P.maxHp, P.hp + 20); P.warmBuff = 120; G.stat('eaten', 1); this.feed(Tr('🍲 Doyasıya yedin.')); G.advanceClock(20); G.qEvent('eat', 'meal'); } } });
+        it.push({ icon: '🥃', qe: ['drink', 'whiskey'], label: Tr('Bir Viski İç'), right: fmtMoney(0.2), fn: () => { if (G.spend(0.2)) { this.closeAll(); P.addItem('whiskey', 1, true); G.consume('whiskey'); G.qEvent('drink', 'whiskey'); } } }); break;
       case 'poker': it.push({ icon: '♠', label: Tr('Poker Oyna'), fn: () => this.openPoker(b) }); break;
       case 'blackjack': it.push({ icon: '🃏', label: Tr('Yirmi Bir Oyna'), fn: () => this.openBlackjack() }); break;
       case 'arm': it.push({ icon: '💪', label: Tr('Bilek Güreşi (25¢ bahis)'), fn: () => this.openArmWrestle() }); break;
@@ -2592,7 +2599,7 @@ const UI = {
         else it.push({ icon: '🔑', label: Tr('Oda Kirala'), right: G.bizOf(b) ? Tr('Ücretsiz') : fmtMoney(SVC.room * G.priceMul(true)), fn: () => G.rentRoom(b) });
         break;
       }
-      case 'bath': it.push({ icon: '🛁', label: Tr('Sıcak Banyo'), right: fmtMoney(SVC.bath), fn: () => { if (G.spend(SVC.bath)) { P.clean = 100; P.warmBuff = 60; this.feed(Tr('🛁 Tertemiz oldun. Kokun bile değişti.')); G.advanceClock(30); } } }); break;
+      case 'bath': it.push({ icon: '🛁', label: Tr('Sıcak Banyo'), right: fmtMoney(SVC.bath), fn: () => { if (G.spend(SVC.bath)) { this.closeAll(); Juice.act(P, 'rinse'); P.clean = 100; P.warmBuff = 60; this.feed(Tr('🛁 Tertemiz oldun. Kokun bile değişti.')); G.advanceClock(30); } } }); break;
       case 'heal': { const c = SVC.heal * (G.hasPerk('saint') ? 0.5 : 1); it.push({ icon: '✚', label: Tr('Tedavi Ol (Sağlık, hastalık, zehir)'), right: fmtMoney(c), fn: () => { if (G.spend(c)) { P.hp = P.maxHp; P.sick = 0; P.poison = 0; this.feed(Tr('✚ Doktor seni muayene edip tedavi etti.')); G.advanceClock(30); } } }); break; }
       case 'bounty':
         // aranırken masada teslim olunur (ceza ya da hapis); aranmıyorsan başındaki ödül doğrudan ödenir

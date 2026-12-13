@@ -16,6 +16,12 @@ module.exports = {
           for (const e of G.ents) if (e.kind === 'pelt' || e.kind === 'crate' || (e.kind === 'animal' && e.dead)) e.remove = true;
           WK.k = (WK.k || 0) + 1;
           const s = TH.openSpot(P.x + 500 * WK.k, P.y + 260); TH.goto(s[0], s[1]); TH.clearNpcs(); P.ang = 0; P.aiming = false;
+          // Testteki leşin hemen altında rastgele bir ot, etkileşimi devralmasın.
+          const w = G.world;
+          for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++) {
+            const i = ((P.y>>4)+dy)*WW + (P.x>>4)+dx;
+            if (HARVEST[w.obj[i]]) w.obj[i] = 0;
+          }
           if (G.horse) { G.horse.x = P.x + 1500; G.horse.y = P.y + 1500; }   // at uzakta: istemi çalmasın
           return P;
         },

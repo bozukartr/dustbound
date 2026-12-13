@@ -425,7 +425,7 @@ class Horse extends Ent {
 const GroundMotion = {
   tap: .42,
   recover: .46,
-  kinds: new Set(['pick','pluck','crop','fruit','inspect','chest','place','pan','work','look','loot']),
+  kinds: new Set(['pick','pluck','crop','fruit','inspect','chest','place','pan','work','look','loot','wash']),
   sample(kind, distance, elapsed, duration, release = 0) {
     const ease = ActorMotion.ease;
     const high = kind === 'fruit', waist = kind === 'crop', leaf = kind === 'pluck';
@@ -466,6 +466,23 @@ const GroundMotion = {
     const left = both ? [lerp(d-reach,hip+end,pull),lerp(height,lift,pull),lerp(-1.75+twist,-2,pull)] :
       [hip+3.1,10.2+drop+(high ? 2 : 0),-2.4];
     return { kind, d, down, bend, grip, pull, hip, drop, lean, right, left, front, back, arc, rearArc, both };
+  },
+  // Önce dizler bükülür. Eller suya birlikte iner, başa yaklaşırken gövde doğrulur.
+  water(wash, t, dur, release) {
+    const u = clamp(t/dur,0,1);
+    const q = Juice.actQ({ k:'scoop', t, dur });
+    const f = this.sample('scoop',8,Math.min(t,.46),.46,release);
+    f.lean *= 1 - .78*q;
+    const face = f.hip + Math.sin(f.lean)*11 + 2.6;
+    const lower = ActorMotion.ease((u-.73)/.27);
+    const rub = wash ? q * Math.sin((u-.47)*Math.PI*13) : 0;
+    for (const side of [-1,1]) {
+      const hand = side < 0 ? f.left : f.right;
+      hand[0] = lerp(lerp(8,face,q),3.4,lower);
+      hand[1] = lerp(lerp(1.1,20.2 + f.drop + .85*side*rub,q),10 + f.drop,lower);
+      hand[2] = side*lerp(lerp(1.55,wash ? 1.36 : .83,q),3.6,lower);
+    }
+    return f;
   },
   // Arama sonunda el cepten çekilir. NPC de oyuncuyla aynı iskelet çözümünü kullanır.
   search(e) {
@@ -680,6 +697,8 @@ class Player extends Ent {
     this.kneelAt(kind,x,y,.11);
     const k=this.kneel;
     if (!k || k.k!==kind) return;
+    if (kind === 'wash' && (k.elapsed || 0) < .43*duration && t >= .43*duration)
+      Juice.splashHands(this,Math.atan2(y-this.y,x-this.x));
     k.elapsed=Math.min(t,duration); k.duration=duration;
     k.release=0; k.hold=.11;
     if (t>=duration) { k.returning=true; k.hold=GroundMotion.recover; }
@@ -691,17 +710,18 @@ class Player extends Ent {
      Yürürken ya da atlıyken yoktur. Dönen nesne her çağrıda yeni değil (tek nesne). */
   kneelPose() {
     if (this.riding || this.carry || this.mv > 0.15) return null;
-    const K = this.kneel, A = this.act && this.act.k === 'scoop' ? this.act : null;
+    const K = this.kneel, A = this.act && (this.act.k === 'scoop' || this.act.k === 'rinse') ? this.act : null;
     if (!K && !A) return null;
     const o = this._kp || (this._kp = { ang: 0, st: { kneel: '', kneelT: 0, kneelQ: 0 } });
     o.st.ground = null;
     if (A) {
       o.ang = this.ang; o.st.kneel = 'mouth'; o.st.kneelQ = A.q; o.st.kneelT = A.t;
-      o.st.ground = GroundMotion.sample('scoop',8,Math.min(A.t,.48),.48,clamp((A.t-.48)/(A.dur-.48),0,1));
+      o.st.ground = GroundMotion.water(A.k === 'rinse', A.t, A.dur, clamp((A.t/A.dur-.75)*4,0,1));
       return o;
     }
     o.ang = dist2(K.x, K.y, this.x, this.y) > 4 ? Math.atan2(K.y - this.y, K.x - this.x) : this.ang;
-    if (K.duration) o.st.ground = GroundMotion.sample(K.k,dist(this.x,this.y,K.x,K.y),K.elapsed,K.duration,K.release);
+    if (K.k === 'wash') o.st.ground = GroundMotion.water(true,K.elapsed,K.duration,K.release);
+    else if (K.duration) o.st.ground = GroundMotion.sample(K.k,dist(this.x,this.y,K.x,K.y),K.elapsed,K.duration,K.release);
     o.st.kneel = K.k; o.st.kneelT = K.t; o.st.kneelQ = K.k === 'loot' ? Math.min(1, K.t / ActorMotion.lootDuration) : K.k === 'mouth' ? Math.abs(Math.sin(K.t * Math.PI * 1.4)) : 0;
     return o;
   }
@@ -762,7 +782,8 @@ class Player extends Ent {
       else { this.vx = this.vy = 0; this.mv = 0; this.aiming = false; this.x = S0.x; this.y = S0.y; this.ang = turnTo(this.ang, S0.ang, dt * 6); return; }
     }
     // nişan
-    this.aiming = !G.uiBlocksMove && I.down('aim') && this.weapon !== 'fists' && !this.carry;
+    this.aiming = !G.uiBlocksMove && I.down('aim') && this.weapon !== 'fists' && !this.carry &&
+      !(this.rope?.kind === 'animal' && dist2(this.x,this.y,this.rope.x,this.rope.y) <= 30*30);
     this.updateAim(dt, mv);
     this.steadyUpdate(dt);
     if (this.riding) this.updateRiding(dt, mv);
@@ -1249,15 +1270,25 @@ class Player extends Ent {
     const e = this.rope;
     if (!e) { this.ropeSim = null; return; }
     if (e.dead || e.remove || e.state !== 'lassoed') { this.rope = null; this.ropeSim = null; return; }
-    const L = 44, d = dist(this.x, this.y, e.x, e.y);
+    const animal = e.kind === 'animal';
+    const d = dist(this.x, this.y, e.x, e.y);
+    // İp kısaldıkça boşluk geri verilmez. Yaklaşan oyuncudan kaçış döngüsü oluşmaz.
+    if (animal) {
+      const rest = this.riding ? 25 : 15;
+      e.leadLength = Math.max(rest, Math.min(e.leadLength ?? d, d) - dt * 48);
+      e.leadStep = 0;
+    }
+    const L = animal ? e.leadLength : 44;
     if (d > 150) { if (this.ropeSim) G.ropeBack({ rope: this.ropeSim, x: e.x, y: e.y, owner: this }); this.rope = null; this.ropeSim = null; UI.feed(Tr('Kement koptu!'), 'warn'); return; }
     // oyuncu (ya da atı) bu karede ne kadar hareket etti: yalnız gerçekten sürüklerken kurtulma süresi dolmaz
     const pulled = this._ropeX !== undefined && dist(this.x, this.y, this._ropeX, this._ropeY) > 12 * dt;
     this._ropeX = this.x; this._ropeY = this.y;
     if (d > L) {
-      const k = (d - L) / d;
-      e.move((this.x - e.x) * k, (this.y - e.y) * k);
-      e.ang = Math.atan2(e.y - this.y, e.x - this.x);
+      const k = (animal ? Math.min(d - L, 165 * dt) : d - L) / d;
+      const x = e.x, y = e.y;
+      e.move((this.x - x) * k, (this.y - y) * k);
+      if (animal) e.leadStep = dist(x, y, e.x, e.y);
+      else e.ang = Math.atan2(e.y - this.y, e.x - this.x);
       if (pulled) e.lasT = Math.max(e.lasT, 2);           // sürüklenirken kurtulamaz (ipi kendisi germesi sayılmaz)
       if (this.riding && this.riding.spd > 90) { e.dragT = (e.dragT || 0) + dt; if (e.dragT > 0.5) { e.dragT = 0; e.hurt(4, 'player', 'drag'); } }
     }
@@ -1419,12 +1450,13 @@ class Animal extends Ent {
     this.spd = 0;
     if (this.state === 'lassoed') {
       if (P.rope !== this) { this.freeUp(); return; }
-      // ipi gerip kaçmaya çalışır; ip onu oyuncuya bağlı tutar
-      const a = Math.atan2(this.y - P.y, this.x - P.x);
-      this.ang = turnTo(this.ang, a + Math.sin(G.t * 5 + this.id) * 0.5, dt * 5);
-      this.move(Math.cos(this.ang) * this.def.spd * 0.3 * dt, Math.sin(this.ang) * this.def.spd * 0.3 * dt);
-      this.mv = 0.8; this.phase += dt * 9;
-      this.lasT -= dt;
+      const step = this.leadStep || 0;
+      this.leadStep = 0;
+      this.ang = turnTo(this.ang, Math.atan2(P.y-this.y, P.x-this.x) + .12*Math.sin(G.t*5 + this.id), dt*6);
+      this.mv = Math.min(1, step / Math.max(.001, dt * this.def.spd));
+      this.phase += step * .19;
+      // Başlamış ve hâlâ geçerli olan bir etkileşim bitmeden süre dolmasın.
+      if ((UI.workTarget?.key !== this && UI.autoSearch?.key !== this) || dist2(P.x,P.y,this.x,this.y) > 30*30) this.lasT -= dt;
       if (this.lasT <= 0) { P.rope = null; UI.feed(Tr`${this.def.n} kementten kurtuldu!`, 'warn'); this.freeUp(); }
     } else {
       this.mv = 0; this.tieT -= dt;
@@ -2043,7 +2075,7 @@ class NPC extends Ent {
     if (this.fall) { Juice.fallDraw(ctx, this); return; }
     if (this.rise && !this.dead) { const p = Juice.risePose(this); Spr.human(ctx, this.x, this.y, p.ang, this.look, Juice.riseSt(p)); return; }
     if (this.hop && !this.dead) { Juice.hopDraw(ctx, this); return; }
-    if (this.die && this.dead) { const p = Juice.diePose(this); if (p.stage !== 'lie') { Spr.human(ctx, this.x, this.y, p.ang, this.look, Juice.dieSt(p)); return; } }   // yığılıyor
+    if (this.collapse || this.die && this.dead) { const p = Juice.diePose(this); if (p.stage !== 'lie') { Spr.human(ctx, this.x, this.y, p.ang, this.look, Juice.dieSt(p)); return; } }   // yığılıyor
     const fo = Juice.flinchOff(this), fx = fo ? fo[0] : 0, fy = fo ? fo[1] : 0, fa = fo ? fo[2] : 0;
     const rl = this.weapon && this.reloadT > 0 && !this.dead ? Juice.reloadSt(this, this.weapon, this.reloadDur) : null;
     if (this.mounted && !this.dead) {

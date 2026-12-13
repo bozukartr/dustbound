@@ -165,16 +165,20 @@ const CarrySystems = {
     a.state = 'lassoed'; a.wrig = 0; a.spd = 0;
     a.lasT = a.legend ? rnd(0.6, 1) : a.type === 'whorse' ? rnd(7, 10) : a.type === 'bear' ? rnd(1, 1.6) : d.beh === 'hostile' ? rnd(2.2, 3.2) : clamp(11 - d.len * 0.45, 2, 9);   // efsane kemente dayanmaz
     a.lasT *= 1 + this.skill('riding') * 0.04;
+    a.leadLength = dist(P.x,P.y,a.x,a.y); a.leadStep = 0;
+    P._ropeX = P.x; P._ropeY = P.y;
     P.rope = a;
     Audio_.thud(0.3);
     if (a.type === 'whorse') Audio_.neigh();
-    this.hintOnce('lassoAnimal', Tr`Kementle bir hayvan yakaladın. Küçük ve orta boy hayvanlara yaklaşıp ${Input.glyph('work')} basılı tutarak <b>bağlayabilirsin</b>. Yabani at kementteyken çok daha kolay evcilleşir. Bağlı hayvan suda boğulur.`, 9);
+    this.hintOnce('lassoAnimal', Tr`İp kısalınca hayvan sana yaklaşır. Küçük ve orta boy hayvanları yaya haldeyken ${Input.glyph('work')} basılı tutarak <b>bağlayabilirsin</b>. Yabani at kementteyken çok daha kolay evcilleşir. Bağlı hayvan suda boğulur.`, 9);
     this.skillXp('riding', 1);
   },
-  canTieAnimal(a) { return a.def.len <= 13 && a.def.shape !== 'snake' && !a.legend; },
+  canTieAnimal(a) { return !a.legend && !a.def.tame && a.def.shape !== 'snake' && a.def.len <= (a.def.beh === 'hostile' ? 13 : 16); },
   hogtieAnimal(a) {
     const P = this.player;
-    if (P.rope === a) P.rope = null;
+    if (P.rope !== a || a.state !== 'lassoed' || a.dead || a.remove || !this.canTieAnimal(a) || dist2(P.x,P.y,a.x,a.y) > 30*30) return;
+    P.rope = P.ropeSim = null;
+    a.mv = a.spd = 0;
     a.state = 'tied'; a.tieT = rnd(150, 220) + this.skill('hunting') * 10;
     Audio_.tone(260, 0.1, 'triangle', 0.05);
     this.skillXp('hunting', 2);
@@ -345,14 +349,16 @@ const CarrySystems = {
     }
     if (e.kind === 'animal' && !e.dead && e.state === 'lassoed') {
       const acts = [];
-      if (this.canTieAnimal(e)) acts.push({ n: Tr('Bağla'), hold: 1, kneel: 'work', fn: () => this.hogtieAnimal(e) });
-      if (e.def.tame) acts.push({ n: Tr('Sakinleştir ve Evcilleştir'), hold: 2, fn: () => this.tameHorse(e, true) });
+      const check = () => this.player.rope === e && e.state === 'lassoed' && !e.remove && !e.dead &&
+        dist2(this.player.x,this.player.y,e.x,e.y) <= 30*30;
+      if (this.canTieAnimal(e)) acts.push({ n: Tr('Bağla'), hold: 1, kneel: 'work', check, fn: () => this.hogtieAnimal(e) });
+      if (e.def.tame) acts.push({ n: Tr('Sakinleştir ve Evcilleştir'), hold: 2, check, fn: () => this.tameHorse(e, true) });
       if (!acts.length) return false;
-      add(e.x, e.y, e.def.n, acts, 2);
+      add(e.x, e.y, e.def.n, acts, this.player.rope === e ? 50 : 2);
       return true;
     }
     if (e.kind === 'animal' && !e.dead && e.state === 'tied') {
-      add(e.x, e.y, Tr`${e.def.n} (bağlı)`, [{ n: Tr('Kes'), hold: 0.8, kneel: 'work', fn: () => e.hurt(9999, 'player', 'knife') }, { n: Tr('Serbest Bırak'), hold: 0.6, kneel: 'work', fn: () => e.freeUp() }], 2, take);
+      add(e.x, e.y, Tr`${e.def.n} (bağlı)`, [{ n: Tr('Kes'), hold: 0.8, kneel: 'work', fn: () => e.hurt(9999, 'player', 'knife') }, { n: Tr('Serbest Bırak'), hold: 0.6, kneel: 'work', fn: () => e.freeUp() }], 2, this.heavyCarcass(e) ? null : take);
       return true;
     }
     if (e.kind === 'animal' && e.dead && !e.skinned) {

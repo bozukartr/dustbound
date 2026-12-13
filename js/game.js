@@ -309,7 +309,7 @@ const G = {
     this.world = w;
     w.doorFn = (b) => this.doorOpen(b);
     this._lgSp = null; this.legendSpots();   // efsanelerin inleri ve suları: oyuncunun evleri dünyaya eklenmeden (js/legends.js)
-    this.insideB = null; this.exitB = null;
+    this.insideB = null; this.exitB = null; this.closing = null; this.nightVisit = null;
     this.trains = w.lines.map((l, i) => new Train(l, i));
     Audio_.revWarm();   // mekân yankıları yükleme ekranında hazırlanır (menüde ve oyunda takılma olmasın)
     UI.loading(Tr('Hazır.'), 1);
@@ -646,6 +646,7 @@ const G = {
       if (db && db.door) Audio_.play(db.type === 'saloon' || db.type === 'cantina' ? 'saloon_door' : 'door_open', { x: db.door.x, y: db.door.y, vol: 0.8 });
       this.insideB = ib;
     }
+    this.closingTick(ib, dt);
     this.floorTick();
     this.hotelStairsTick();
     this.estateTick(dt);

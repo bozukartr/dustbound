@@ -57,7 +57,10 @@ module.exports = {
         const s = TH.openSpot(); TH.goto(s[0], s[1]); const P = G.player;
         P.giveWeapon('lasso', true); P.weapon = 'lasso';
         const d = new Animal(s[0] + 60, s[1], 'deer'); G.addEnt(d); P.ang = 0; P.aimAng = 0; P.throwLasso();
-        await new Promise(res => setTimeout(res, 800));
+        // Duvar saati yerine oyun içinde hedefin etkileşim mesafesine girmesini bekle.
+        const start = G.t, deadline = performance.now()+10000;
+        while (G.t-start < 4 && performance.now()<deadline && (P.rope !== d || dist(d.x,d.y,P.x,P.y)>27))
+          await new Promise(requestAnimationFrame);
         const s1 = d.state; G.hogtieAnimal(d); const s2 = d.state;
         const bear = new Animal(G.player.x - 30, G.player.y, 'bear'); G.addEnt(bear); G.player.weapon = 'lasso'; G.lassoAnimal(bear);
         await new Promise(res => setTimeout(res, 3000)); const bs = bear.state; bear.remove = true;

@@ -873,6 +873,33 @@
   // kollar: nişan (silaha göre), yumruk, eylem (yeme/içme), doldurma
   function armPose(p, st) {
     const wk = st.wk;
+    if (st.act && !st.reload && !['rub','bandage'].includes(st.act.k)) {
+      const a = st.act, frame = Juice.activityFrame(a);
+      const { q, arc, nod, tilt } = frame;
+      const blend = (side, target, key, amount) => {
+        const goal = {}, i = side < 0 ? 4 : 6;
+        reach(goal, side, target, key);
+        for (const j of [i,i+1]) p[j] = V3.lerp(p[j] || [0,0,0], goal[j], amount);
+      };
+      if (a.k === 'subdue') {
+        for (const side of [-1,1]) blend(side, [6,16.1,side*2.2], 'brace', q);
+        p[2][2] -= .22*q;
+        p[3][2] += .09*q;
+        return;
+      }
+      const smoke = a.k === 'smoke', eat = a.k === 'eat';
+      // Bilek önce öne açılır. Dirsek daha sonra bükülür, yudumda baş geriye gider.
+      blend(1,[4.8,13,3.3],'lift',arc*.78);
+      if (smoke) blend(1,[3.25,20.25,1.1],'cig',q);
+      else if (eat) blend(1,[3.42,20.12,.82],'bite',q);
+      else blend(1,[3.75,19.95,.95],'sip',q);
+      if (!st.riding && (a.k === 'canteen' || a.k === 'cup'))
+        blend(-1,[4.35,18.75,-.42],'steady',ActorMotion.ease((q-.2)/.8)*.93);
+      p[2][2] += .049*tilt - .065*q*(smoke || eat ? 1 : 0);
+      p[3][2] += nod;
+      p[3][1] -= .065*q;
+      return;
+    }
     if (st.reload || st.act) { p[6] = [-0.1, 0, 0.9]; p[7] = [0, 0, 1.6]; p[4] = [0.1, 0, 0.7]; p[5] = [0, 0, 1.2]; return; }
     if (st.rope !== undefined && st.rope !== null) { ropeArm(p, st); return; }
     if (st.aim && wk === 'lasso' && !(st.swing > 0)) { p[6] = [-0.3, 0, 2.75]; p[7] = [0, 0, 0.25]; return; }   // ilmeği baş üstünde çevirir

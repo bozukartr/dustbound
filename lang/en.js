@@ -19,6 +19,9 @@ I18N.add('en', {
   /* Çevrilmeden aynen kalan özel isimler (denetleyici eksik saymasın) */
   same: ["Morgan","Tennessee Walker","Mustang","Shire","Standardbred","Harlow","Saint Clement","Dust Creek","Silver Ridge","Cedar Falls","Cypress Bend","Fort Redstone","Coyote Springs","Frostcrown","Ironpeak Range","Pinewood","Big Sky Plains","Sundown Desert","Red Canyon","Lowland Bayou","Eastmoor Coast","Dry Mesa","Hollow Rock","Hayes Ranch","Carver Ranch","Whitaker Ranch","Alt","AltGr","Esc","Enter","Tab","Caps","PgUp","PgDn","Share","Options","D-Pad ↑","D-Pad ↓","D-Pad ←","D-Pad →","Touchpad","@canteen","@lantern","@harmonica","Kit","Sultan","Ginseng","Bandana"],
   t: {
+    "Paydos vakti. Kusura bakma, dükkânı kapatıyorum.": "Sorry, it's closing time. I need to lock up.",
+    "Dükkân kapandı": "Shop closed",
+    "Dışarı Çık": "Step Outside",
     "Ne düşünüyorsun öyle?": "What's on your mind?",
     "Evde ocağı söndürdüm mü, onu.": "Trying to remember if I put the fire out.",
     "Buralardan hiç ayrıldın mı?": "Ever leave this place?",
@@ -3249,7 +3252,7 @@ I18N.add('en', {
     "Posta geldi!": "Mail's here!",
     "Yolcular, inin!": "All passengers off!",
     // kement, boğulma, at arabası gaspı
-    "Kementle bir hayvan yakaladın. Küçük ve orta boy hayvanlara yaklaşıp {0} basılı tutarak <b>bağlayabilirsin</b>. Yabani at kementteyken çok daha kolay evcilleşir. Bağlı hayvan suda boğulur.": "You roped an animal. Walk up to small and medium animals and hold {0} to <b>hogtie</b> them. A wild horse is much easier to tame while it's roped. A hogtied animal drowns in water.",
+    "İp kısalınca hayvan sana yaklaşır. Küçük ve orta boy hayvanları yaya haldeyken {0} basılı tutarak <b>bağlayabilirsin</b>. Yabani at kementteyken çok daha kolay evcilleşir. Bağlı hayvan suda boğulur.": "The rope draws the animal closer. On foot, hold {0} to <b>hogtie</b> small and medium animals. A wild horse is much easier to tame while it's roped. A hogtied animal drowns in water.",
     "Kes": "Slaughter",
     "{0} suyun dibini boyladı.": "{0} sank to the bottom.",
     "Blub... Çıkar beni!": "Blub... Get me out!",

@@ -1036,8 +1036,8 @@ const GameSystems = {
   },
   /* Maymuncukla açılan kapı: gürültü yok, yalnızca görülürse suç */
   pickLock(b) {
-    b.picked = this.day;
     this.advanceClock(5);
+    b.picked = this.day;
     this.crime('trespass', b.door.x, b.door.y);
     this.stat('locksPicked', 1);
     UI.feed(Tr('🗝️ Kilit sessizce açıldı.'));
@@ -1057,6 +1057,20 @@ const GameSystems = {
       if (b.def.svc.includes('rob') && !this.bizOf(b)) acts.push({ n: Tr('Kasayı Boşalt'), fn: () => U.robStore(b, true) });
       return { label, acts };
     };
+    if (this.tradingHouse(b) && !this.bizOf(b) && (!this.shopHours(b) || (this.nightEntry(b) && !this.isOpen(b)))) {
+      if (this.closingForGuest(b)) return null;
+      // Gece satış ve gündüz hizmetleri yok. Kasa içeriden, mevcut onayla açılır.
+      if (b.def.svc.includes('robbank')) {
+        if (o !== O.SAFE) return null;
+      } else {
+        // Berberde tezgâh yerine koltuk, imalathanede iş masası var.
+        const register = b.type === 'barber' ? O.BCHAIR : b.type === 'brewery' ? O.DESK : O.COUNTER;
+        if (o !== register) return null;
+        return { label: b.name, acts: [{ n: Tr('Kasayı Boşalt'), fn: () => {
+          if (this.insideB === b && this.nightEntry(b) && !this.isOpen(b) && !this.bizOf(b)) U.robStore(b, true);
+        } }] };
+      }
+    }
     if (b.home !== undefined) { const r = this.homeFurn(b, o); if (r !== undefined) return r; }
     if (b.type === 'mansion') { const r = this.mansionFurn(b, o); if (r !== undefined) return r; }
     if (b.type === 'club') { const r = this.clubFurn(b, o); if (r !== undefined) return r; }
@@ -1154,6 +1168,51 @@ const GameSystems = {
     const a = this.personalDay(owner);
     return this.hour >= a.start && this.hour < a.end;
   },
+  // Yalnızca müşteriye hizmet veren fiziksel işletmeler. Kamu binaları ve evler ayrı kalır.
+  tradingHouse(b) {
+    return !!(b?.enter && !b.shut && !b.def.lock && b.home === undefined &&
+      !ALWAYS_OPEN.has(b.type) && b.def.svc?.some(s => ['shop','rob','robbank','barber','bath'].includes(s)));
+  },
+  nightEntry(b) {
+    return b.forced === this.day || b.picked === this.day || this.nightVisit === b;
+  },
+  closingForGuest(b) {
+    return this.tradingHouse(b) && !this.shopHours(b) && !this.bizOf(b) && !this.nightEntry(b);
+  },
+  closingTick(b, dt) {
+    // Gece yarısı gün değişse de içerideki oyuncu çıkana veya mesai başlayana dek kalabilir.
+    if (b !== this.nightVisit) this.nightVisit = null;
+    if (b && this.nightEntry(b)) this.nightVisit = this.tradingHouse(b) && !this.isOpen(b) ? b : null;
+    if (!this.closingForGuest(b)) { this.closing = null; return; }
+    if (this.closing?.b !== b) {
+      this.closing = { b, left: 7 };
+      const text = Tr('Paydos vakti. Kusura bakma, dükkânı kapatıyorum.');
+      const clerk = b.staffNpc;
+      if (clerk && !clerk.dead && !clerk.remove) clerk.say(text, 4);
+      else UI.feed(this.shopNotice(b));
+      UI.curInteract = null; UI._scanT = 0;
+    }
+    if (this.cine || this.storyTalking() || UI.isModal() || this.player.carry || this.player.rise || this.player.hp <= 0) return;
+    this.closing.left -= dt;
+    if (this.closing.left <= 0) this.leaveShop(b);
+  },
+  leaveShop(b) {
+    const p = this.player, w = this.world;
+    if (this.insideB !== b || !this.closingForGuest(b) || this.closing?.leaving) return;
+    const dest = [10, 18, 26, 34].map(d => ({ x:b.door.x, y:b.door.y+d }))
+      .find(q => !w.buildingAtPx(q.x,q.y) && !w.blocked(q.x,q.y,p.r || 4) && !this.solidAt(q.x,q.y,p.r || 4,p));
+    if (!dest) return; // normal çıkış hâlâ açık
+    this.closing = { b, leaving: true, left: 0 };
+    UI.fade(() => {
+      this.closing = null;
+      if (this.player !== p || w.buildingAtPx(p.x,p.y) !== b || !this.closingForGuest(b)) return;
+      p.x = dest.x; p.y = dest.y; p.vx = p.vy = p.mv = 0; p.ang = Math.PI/2;
+      this.insideB = this.exitB = null; // görevli de çıkınca townStaff kapıyı kilitler
+      UI.curInteract = UI.workTarget = UI.holdTarget = UI.autoSearch = null; UI._scanT = 0;
+      Audio_.play('door_open');
+      UI.feed(this.shopNotice(b));
+    }, Tr('Dükkân kapandı'));
+  },
   shopNotice(b) {
     const owner = this.keeperRun(b);
     if (owner && !this.bizOf(b)) {
@@ -1191,7 +1250,7 @@ const GameSystems = {
     if (!b) return true;
     if (this.insideB === b) return true;
     // içeriden çıkan oyuncu kapıda sıkışmasın: kapanış saati geçmiş ya da kilitli olsa da çıkış hep açık
-    if (this.exitB === b) return true;
+    if (this.exitB === b && (!this.closingForGuest(b) || this.player.y < b.door.y)) return true;
     const P = this.player;
     if (P) { const W = this.world, i = (P.y >> 4) * WW + (P.x >> 4); if (W.solid[i] === 3 && W.buildings[W.bid[i]] === b) return true; }   // tam kapı eşiğindeyken kapanırsa
     if (b.shut) return false;
@@ -2403,6 +2462,10 @@ const GameSystems = {
       // at sırtından kapı/tren vb. yok
       return { x: P.x, y: P.y, label: P.riding.name || Tr('At'), actions: acts, riding: true, peek: so ? k : 0 };
     }
+    if (!scan && this.closingForGuest(this.insideB)) {
+      const b = this.insideB;
+      return { x: P.x, y: P.y, label: b.name, actions: [{ n: Tr('Dışarı Çık'), fn: () => this.leaveShop(b) }] };
+    }
     // varlıklar
     for (const e of this.ents) {
       if (e.hide || this.floorHid(e)) continue;
@@ -2491,10 +2554,10 @@ const GameSystems = {
       }
       switch (o) {
         case O.FOUNTAIN:
-          add(ox, oy, Tr('Çeşme'), [{ n: Tr('Su İç'), fn: () => this.drinkWater(true) }, { n: Tr('Matarayı Doldur'), fn: () => this.fillCanteen() }, { n: Tr('Yüzünü Yıka'), fn: () => { Juice.act(P, 'scoop'); P.clean = Math.min(100, P.clean + 25); UI.feed(Tr('Biraz temizlendin.')); } }, { n: Tr('Bozuk Para At'), fn: () => { if (this.spend(0.01)) { P.deCore = Math.min(100, (P.deCore || 0) + 5); UI.feed(Tr('Bir dilek tuttun. İçin biraz ferahladı.')); } } }]);
+          add(ox, oy, Tr('Çeşme'), [{ n: Tr('Su İç'), fn: () => this.drinkWater(true) }, { n: Tr('Matarayı Doldur'), fn: () => this.fillCanteen() }, { n: Tr('Yüzünü Yıka'), fn: () => { Juice.act(P, 'rinse'); P.clean = Math.min(100, P.clean + 25); UI.feed(Tr('Biraz temizlendin.')); } }, { n: Tr('Bozuk Para At'), fn: () => { if (this.spend(0.01)) { P.deCore = Math.min(100, (P.deCore || 0) + 5); UI.feed(Tr('Bir dilek tuttun. İçin biraz ferahladı.')); } } }]);
           break;
         case O.WELL: case O.PUMP: case O.TROUGH:
-          { const acts = [{ n: Tr('Su İç'), fn: () => this.drinkWater(true) }, { n: Tr('Matarayı Doldur'), fn: () => this.fillCanteen() }, { n: Tr('Yüzünü Yıka'), fn: () => { Juice.act(P, 'scoop'); P.clean = Math.min(100, P.clean + 25); UI.feed(Tr('Biraz temizlendin.')); } }];
+          { const acts = [{ n: Tr('Su İç'), fn: () => this.drinkWater(true) }, { n: Tr('Matarayı Doldur'), fn: () => this.fillCanteen() }, { n: Tr('Yüzünü Yıka'), fn: () => { Juice.act(P, 'rinse'); P.clean = Math.min(100, P.clean + 25); UI.feed(Tr('Biraz temizlendin.')); } }];
             const hm = o === O.TROUGH ? this.homeAtIdx(i) : null;
             if (hm && this.horse && !this.horse.dead && dist(this.horse.x, this.horse.y, ox, oy) < 90) acts.unshift({ n: Tr('Atını Besle ve Dinlendir'), fn: () => this.homeRestHorse(hm) });
             add(ox, oy, o === O.TROUGH ? (hm ? Tr('Yemlik') : Tr('Yalak')) : Tr('Kuyu'), acts); }
@@ -2540,7 +2603,9 @@ const GameSystems = {
           if (isFurnO(o) && W.bid[i] >= 0) {
             const fi = o === O.IBLOCK ? (W.obj[i - WW] === O.BED ? i - WW : i - 1) : i, fo = W.obj[fi];
             if (fo !== O.RDOOR && !this.upSameRoom(W.buildings[W.bid[i]], fi)) break;   // üst katta duvarın öbür yanındaki eşya
-            const fa = this.furnActions(W.buildings[W.bid[i]], fo, fi);
+            const room = W.buildings[W.bid[i]];
+            if (this.tradingHouse(room) && room !== W.buildingAtPx(P.x, P.y)) break;
+            const fa = this.furnActions(room, fo, fi);
             if (fa) add(ox, oy, fa.label, fa.acts, 2);
           }
       }
@@ -2560,7 +2625,7 @@ const GameSystems = {
     let wx = null, wy = null;
     for (const [dx, dy] of [[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10]]) { const t = W.tileAtPx(P.x + dx, P.y + dy); if (t === T.WATER || t === T.DEEP) { wx = P.x + dx; wy = P.y + dy; break; } if (t === T.HOTWATER) { add(P.x + dx, P.y + dy, Tr('Sıcak Kaynak'), [{ n: Tr('Kaplıcada Dinlen'), fn: () => this.hotSpring() }]); break; } }
     if (wx !== null) {
-      const acts = [{ n: Tr('Su İç'), fn: () => this.drinkWater(false) }, { n: Tr('Matarayı Doldur'), fn: () => this.fillCanteen() }, { n: Tr('Yıkan'), hold: 1.5, kneel: 'mouth', fn: () => this.wash(wx,wy) }];
+      const acts = [{ n: Tr('Su İç'), fn: () => this.drinkWater(false) }, { n: Tr('Matarayı Doldur'), fn: () => this.fillCanteen() }, { n: Tr('Yıkan'), hold: 2.05, kneel: 'wash', fn: () => this.wash(wx,wy) }];
       if (P.has('fishing_rod')) acts.push({ n: Tr('Balık Tut'), fn: () => UI.startFishing() });
       if (P.has('gold_pan')) acts.push({ n: Tr('Altın Ele'), hold: 3, kneel: 'pan', fn: () => this.panGold() });
       add(wx, wy, onT === T.WATER ? Tr('Nehir') : Tr('Su Kenarı'), acts, -6);
@@ -2587,7 +2652,9 @@ const GameSystems = {
       if (b.home !== undefined) { add(b.door.x, b.door.y, Tr('Mühürlü Kapı'), [{ n: Tr('Mührü Oku'), fn: () => UI.feed(Tr('İlçe mührü: tapusuz yapı. Tapuya bağlanana kadar girmek yasak.'), 'warn') }, ...pickA, { n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) }], 5); continue; }
       if (b.def.lock) { add(b.door.x, b.door.y, Tr('Kilitli Kapı'), [{ n: Tr('Kapıyı Çal'), fn: () => this.knock(b) }, ...pickA, { n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) }], 5); continue; }
       const acts = [{ n: Tr('Kapalı · Saatlere Bak'), fn: () => UI.feed(this.shopNotice(b)) }, ...pickA];
-      if (b.def.svc.includes('rob') || b.def.svc.includes('robbank')) acts.push({ n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) });
+      if (this.tradingHouse(b) && !this.bizOf(b)) acts.push({ n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, menu: true,
+        check: () => !this.doorOpen(b) && !b.shut && !this.bizOf(b) && dist2(P.x,P.y,b.door.x,b.door.y) <= 36*36,
+        fail: () => { UI._scanT = 0; }, fn: () => this.breakDoor(b) });
       add(b.door.x, b.door.y, b.name, acts, 5);
     }
     // hazine
