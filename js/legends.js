@@ -556,13 +556,13 @@ Object.assign(UI, {
         it.push({ header: Tr('Giysiler') });
         for (const R of TAILOR) {
           const o = { k: 'coat', id: R.id }, why = G.orderWhy(o);
-          it.push({ icon: Icons.item(R.id), label: ITEMS[R.id].n, ok: Tr('Sipariş Ver'), right: this.shopRight(Tr`${G.orderHours(R)} sa`, fmtMoney(R.fee), G.player.money < R.fee), disabled: !!why, why, side: this.orderSide(o), fn: () => G.placeOrder(o, b) });
+          it.push({ focusKey: R.id, icon: Icons.item(R.id), label: ITEMS[R.id].n, ok: Tr('Sipariş Ver'), right: this.shopRight(Tr`${G.orderHours(R)} sa`, fmtMoney(R.fee), G.player.money < R.fee), disabled: !!why, why, side: this.orderSide(o), fn: () => G.placeOrder(o, b) });
         }
         it.push({ header: Tr('Heybe') });
         SATCHEL.forEach((S, tier) => {
           if (!tier) return;
           const o = { k: 'bag', tier }, why = G.orderWhy(o), done = G.gear.bag >= tier;
-          it.push({ icon: Icons.glyph('satchel', '#efe6d2'), label: S.n, ok: Tr('Sipariş Ver'), right: done ? this.shopRight('✓', Tr('Sende')) : this.shopRight(Tr`${G.orderHours(S)} sa`, fmtMoney(S.fee), G.player.money < S.fee), disabled: !!why, why, side: this.orderSide(o), fn: () => G.placeOrder(o, b) });
+          it.push({ focusKey: 'bag:' + tier, icon: Icons.glyph('satchel', '#efe6d2'), label: S.n, ok: Tr('Sipariş Ver'), right: done ? this.shopRight('✓', Tr('Sende')) : this.shopRight(Tr`${G.orderHours(S)} sa`, fmtMoney(S.fee), G.player.money < S.fee), disabled: !!why, why, side: this.orderSide(o), fn: () => G.placeOrder(o, b) });
         });
         return it;
       },
@@ -580,7 +580,7 @@ Object.assign(UI, {
         SADDLE.forEach((S, tier) => {
           if (!tier) return;
           const o = { k: 'saddle', tier }, why = G.orderWhy(o), done = G.gear.saddle >= tier;
-          it.push({ icon: Icons.glyph('horseshoe', '#efe6d2'), label: S.n, ok: Tr('Sipariş Ver'), right: done ? this.shopRight('✓', Tr('Sende')) : this.shopRight(Tr`${G.orderHours(S)} sa`, fmtMoney(S.fee), G.player.money < S.fee), disabled: !!why, why, side: this.orderSide(o), fn: () => G.placeOrder(o, b) });
+          it.push({ focusKey: 'saddle:' + tier, icon: Icons.glyph('horseshoe', '#efe6d2'), label: S.n, ok: Tr('Sipariş Ver'), right: done ? this.shopRight('✓', Tr('Sende')) : this.shopRight(Tr`${G.orderHours(S)} sa`, fmtMoney(S.fee), G.player.money < S.fee), disabled: !!why, why, side: this.orderSide(o), fn: () => G.placeOrder(o, b) });
         });
         return it;
       },
