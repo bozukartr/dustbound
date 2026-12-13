@@ -58,8 +58,8 @@
     const k = randomLook(sex, R);
     k.skin = look.skin; k.eyes = look.eyes;
     k.hair = sex === 'm' ? shadeHex(look.hair, 0.25) : look.hair;
-    if (sex === 'm') { k.beard = 3; k.beardLen = 0.6; k.hat = 'wide'; k.hatCol = '#5a4a38'; k.coat = '#4a4238'; }
-    else { k.hat = 'none'; k.hairStyle = 1; k.coat = '#5a4a5a'; k.shirt = '#d8d0c0'; k.scarf = '#6a5a7a'; }
+    if (sex === 'm') { k.age = 54; k.hairStyle = 0; k.beard = 3; k.beardLen = 0.6; k.hat = 'wide'; k.hatCol = '#5a4a38'; k.coat = '#4a4238'; }
+    else { k.age = 49; k.hat = 'none'; k.hairStyle = 1; k.coat = '#5a4a5a'; k.shirt = '#d8d0c0'; k.scarf = '#6a5a7a'; }
     return k;
   }
 
@@ -126,7 +126,7 @@
     if (look2) for (const [lk, sx] of look2) K.rider(w, lk, sx, 1.95, 1.35, true);
     return w;
   }
-  function wheelMesh(L) { const wh = new Mesh(L); wh.cyl(-0.1, 0, 0, 0.62, 0.2, 12, '#5a3a22', 'x', '#8a6a44'); for (let k = 0; k < 4; k++) wh.at(0, 0, 0, 0, () => { wh.T = M4.mul(wh.T, M4.rx(k * Math.PI / 4)); wh.box(0.05, -0.6, 0, 0.08, 1.2, 0.08, '#3a2616'); }); return wh; }
+  function wheelMesh(L) { const wh = new Mesh(L); wh.cyl(-0.1, 0, 0, 0.62, 0.2, 12, '#5a3a22', 'x', '#8a6a44'); for (let k = 0; k < 4; k++) wh.at(0, 0, 0, 0, () => { wh.T = M4.mul(wh.T, M4.rx(k * Math.PI / 4)); wh.box(0.112, -0.6, 0, 0.048, 1.2, 0.064, '#3a2616'); }); return wh; }
   function drawWagon(D, WB, WH, HP, x, y, z, ang, t, speed) {
     const base = M4.chain(M4.tr(x, y, z), M4.ry(ang));
     D.push([K.blob(), M4.chain(M4.tr(x, y + 0.05, z), M4.ry(ang), SC(1.6, 1, 2.6)), 0.3]);
@@ -194,10 +194,17 @@
     });
     // ahır: kapısı açık, içi boş
     m.at(-21, 0, -7, 0.12, () => { m.box(0, 0, 0, 7, 5, 9, '#7a3a2a'); m.roof(0, 5, 0, 7, 2.6, 9, '#4a2e26', 0.4); m.box(0, 0, 4.52, 3, 3.6, 0.06, '#140c08'); m.at(1.6, 0, 4.6, 0, () => { m.T = M4.mul(m.T, M4.ry(-1.1)); m.box(0.75, 0, 0, 1.5, 3.6, 0.1, '#6a2a20'); }); });
-    // yel değirmeni: kanatlar duruyor
+    // Ağır ağır dönen kanatları kuleden ayrı çiz.
+    const rotor = new Mesh(L);
+    for (let k = 0; k < 8; k++) rotor.at(0, 0, 0, 0, () => {
+      rotor.T = M4.mul(rotor.T, M4.rz(k * Math.PI / 4));
+      rotor.box(0, 0, 0, .09, 2.34, .07, '#786650');
+      rotor.box(0, .72, .04, .37, 1.64, .05, k === 3 ? '#8a8270' : '#d0c8b8');
+    });
+    const blades = K.build(rotor);
     m.at(13, 0, -12, 0, () => { for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) m.at(a * 0.55, 0, b * 0.55, 0, () => { m.T = M4.mul(m.T, M4.rz(-a * 0.05), M4.rx(b * 0.05)); m.box(0, 0, 0, 0.16, 9.2, 0.16, '#7a6a54'); });
       m.box(0, 9, 0.3, 0.4, 0.4, 0.7, '#5a4a3a'); m.box(0, 9.1, -1.1, 0.06, 0.9, 1.6, '#c8c0b0');
-      for (let k = 0; k < 8; k++) m.at(0, 9.2, 0.75, 0, () => { m.T = M4.mul(m.T, M4.rz(k * Math.PI / 4 + 0.2)); m.box(0, 0, 0, 0.35, 2.4, 0.05, k === 3 ? '#8a8270' : '#d0c8b8'); }); });
+    });
     // kuru yalak, el arabası, boş kümes
     m.box(-1.5, 0, 9, 2.4, 0.6, 0.8, '#6a5440'); m.box(-1.5, 0.45, 9, 2.2, 0.08, 0.6, '#5a4a38');
     m.at(-12, 0, 8, 0.6, () => { m.box(0, 0.35, 0, 0.9, 0.35, 1.3, '#6a5a44'); m.cyl(-0.05, 0.25, 0.8, 0.25, 0.1, 8, '#4a3a2a', 'x'); m.box(-0.3, 0.3, -1, 0.06, 0.06, 0.9, '#4a3a2a'); m.box(0.3, 0.3, -1, 0.06, 0.06, 0.9, '#4a3a2a'); });
@@ -207,11 +214,30 @@
     for (const gx of [1.8, 5.2]) m.box(gx, 0, 13, 0.24, 1.75, 0.24, '#5a4030');
     m.at(1.9, 0, 13, 0, () => { m.T = M4.mul(m.T, M4.ry(0.9)); for (const yy of [0.35, 0.75, 1.15]) m.box(0, yy, 1.5, 0.08, 0.12, 3.0, '#8a6a48'); m.box(0, 0.3, 2.9, 0.1, 1.0, 0.1, '#6a5038'); });
     // ilan kâğıdı: doğuya bakan yüzde, sabah güneşinde
-    m.box(5.34, 0.78, 13, 0.02, 0.58, 0.44, '#efe6cc');
-    for (let k = 0; k < 6; k++) m.box(5.355, 1.24 - k * 0.07, 13 + (k === 0 ? 0 : 0.02), 0.01, 0.025, k === 0 ? 0.3 : 0.34 - (k % 2) * 0.08, '#3a3028');
-    m.cyl(5.355, 0.92, 12.9, 0.05, 0.01, 8, '#a8281e', 'x'); m.box(5.36, 1.33, 13, 0.02, 0.04, 0.04, '#8a8a8a');      // mühür, çivi
-    for (let k = 0; k < 5; k++) m.box(5.4, 0.62 - k * 0.07, 13.24, 0.06, 0.05, 0.07, '#6a6a70');                        // zincir
-    m.box(5.42, 0.26, 13.24, 0.12, 0.14, 0.1, '#5a5a60');                                                               // asma kilit
+    m.box(5.34, .78, 13, .02, .58, .44, '#d4c6a1');
+    const ink = (y, z, h, w, color = '#503c29') => m.box(5.353, y, 13 + z, .005, h, w, color);
+    // Basılı antet, çift çizgi ve mum mühür.
+    const bank = ['111001110100101001', '100101010110101010', '111001110101101100', '100101010100101010', '111001010100101001'];
+    bank.forEach((row, i) => {
+      for (let j = 0; j < row.length; j++) if (row[j] === '1') ink(1.286 - i * .014, (.5 * (row.length - 1) - j) * .014, .0145, .0145);
+    });
+    ink(1.198, 0, .007, .368);
+    ink(1.184, 0, .004, .368);
+    for (let i = 0; i < 8; i++) {
+      const y = 1.146 - i * .029, w = .068 + .061 * hash2(i, 11, 7);
+      ink(y, .172 - w / 2, .011, w);
+      ink(y, -.014, .011, .33 - w - (i % 3) * .018);
+    }
+    ink(.842, .098, .009, .135);
+    m.cyl(5.358, .897, 12.9, .051, .012, 12, '#791d14', 'x');
+    m.cyl(5.37, .897, 12.9, .037, .004, 12, '#a02f1c', 'x');
+    m.cyl(5.352, 1.332, 13, .014, .015, 8, '#514137', 'x');
+    for (let k = 0; k < 5; k++) {
+      const z = 13.22 + .03 * Math.cos(k * 1.26);
+      m.box(5.33, .735 - k * .068, z, .038, .092, .034, '#484648');
+    }
+    m.box(5.34, .33, 13.23, .087, .128, .105, '#765833');
+    m.box(5.39, .378, 13.23, .012, .04, .02, '#27231d');
     deadTree(m, R, 9, hf(9, 18.5), 18.5, 1.3);
     // uzak: Harlow batıda, yolun sonunda; çevrede ağaç, dağ
     placeTown(m, g, R, 'harlow', [HX, 0, RZ], -HG.ang, 0, false, () => m.at(HX, 0, RZ, Math.PI / 2, () => K.town(m, R, 0, -22, 26, { street: 6, gable: 0.4, tower: false })));
@@ -230,13 +256,47 @@
          oyuncu atıyla batıya, Harlow'a sürer; vinç yükselip boş çiftliği ve ovayı gösterir */
     const fa = kinLook(look, 'm', R), mo = kinLook(look, 'f', R);
     const WB = K.build(wagonMesh(L, null)), WH = K.build(wheelMesh(L));
-    const FA = new K.Human(L, fa, { seed: 11 }), MO = new K.Human(L, mo, { seed: 12 }), PL = new K.Human(L, look, { seed: 13 });
+    // Şapka gölgesindeki yüzlere gökten ve topraktan yansıyan ışık.
+    const fill = LIGHT(L.dir, .62, .61, '#bfbace', '#ffd4ab');
+    const FA = new K.Human(fill, fa, { seed: 11 }), PL = new K.Human(fill, look, { seed: 13 });
+    const MO = new K.Human(fill, mo, { seed: 12, props: (mesh, hl) => {
+      mesh.set({ bone: 7, mat: D3.MAT.FACE });
+      for (let j = 0; j < 4; j++) {
+        const x = (j - 1.5) * .31;
+        mesh.tube([.6 + x, 8.92, 4.55], [.57 + x * 1.24, 7.38 + .15 * Math.abs(j - 2), 4.42], .19, .137, C(hl.skin), { seg: 6 });
+      }
+    } });
+    // İki ucunu her karede ele ve atın başlığına bağla.
+    const leather = K.prop(L, mesh => mesh.tube([0, 0, 0], [0, 0, 1], .012, .012, C('#3e271c'), { seg: 5 }));
+    const reins = (D, rider, horses) => {
+      for (const side of [-1, 1]) {
+        const h = horses[side < 0 ? 0 : horses.length - 1];
+        let a = rider.at(side < 0 ? 5 : 7, [.6, 9.27, side * 4.55]);
+        const start = a, end = h.at(3, [18.6, 29.4, side * 1.55]);
+        for (let i = 1; i <= 4; i++) {
+          const b = V.lerp(start, end, i / 4);
+          b[1] -= .077 * Math.sin(i * Math.PI / 4);
+          const [x, y, z] = V.sub(b, a);
+          D.push([leather, M4.chain(M4.tr(...a), M4.ry(Math.atan2(x, z)), M4.rx(-Math.atan2(y, Math.hypot(x, z))), SC(1, 1, Math.hypot(x, y, z)))]);
+          a = b;
+        }
+      }
+    };
     const hcol = o.horseCol || '#6a4a2e', PH = new K.Horse(L, { col: hcol, mane: '#1a1410', saddle: true, bags: true }, { seed: 4 });
     const WHS = [new K.Horse(L, { col: '#5a4030', mane: '#2a1c14', saddle: false }, { harness: true, seed: 5 }), new K.Horse(L, { col: '#7a6a58', mane: '#3a2a1e', saddle: false }, { harness: true, seed: 6 })];
-    const WX0 = 10.8, WZ = RZ + 1, FP = [7.35, 0, 15.3], PP = [5.8, 0, 15.05], HPOS = [3.4, 0, 15.75], EAST = [80, 3, 18], WEST = [-60, 1.6, 22], PLAINS = [34, 1.0, 64];
-    const OUT = [1.7, 4.2, 5.2];   // vedanın çekimleri: oyuncunun yüzü, gün doğumuna giden araba, batıya sürüş
+    const WX0 = 10.8, WZ = RZ + 1, FP = [7.35, 0, 15.3], PP = [5.8, 0, 15.05], HPOS = [3.4, 0, 15.75], EAST = [80, 3, 18], PLAINS = [46, -.95, 31];
+    const OUT = [3.8, 6.1, 6.5];   // omuzda el, annenin vedası ve arabanın uzaklaşması, batı yolu
     const tl = { T: K.talk([], { F: 'S' }), a: 3.6 };
-    tl.go = tl.a + OUT[0]; tl.ride = tl.go + OUT[1];
+    const approach = t => kk(t - tl.a, -1.74, -.57);
+    const contact = t => kk(t - tl.a, -.66, .09) * (1 - kk(t - tl.a, .84, 1.51));
+    const depart = t => kk(t - tl.a, 1.43, 2.54);
+    const playerEye = [PP[0] + .07, 1.59, PP[2]];
+    const fatherPos = t => {
+      const step = approach(t), dx = 1.65 * Math.max(0, t - tl.a - 2.03) * depart(t);
+      return [FP[0] - .85 * step + dx, 0, FP[2] - .19 * step + dx * .42];
+    };
+    const fatherEye = t => V.add(fatherPos(t), [-.06, 1.6, 0]);
+    const pulse = (t, at, width) => Math.exp(-(((t - at) / width) ** 2));
     // arabanın yolu: kalkınca yavaşça hızlanır (2 sn'de 2.3 m/sn)
     const wDist = (t) => { const u = Math.max(0, t - tl.go - 0.2); return u < 2 ? 0.575 * u * u : 2.3 + 2.3 * (u - 2); };
     const rDist = (t) => Math.max(0, t - tl.ride + 0.6) * 3.7;   // oyuncunun atı: tırıs
@@ -246,14 +306,27 @@
       D.push([K.blob(), M4.chain(M4.tr(x, 0.05, WZ), M4.ry(Math.PI / 2), SC(1.6, 1, 2.6)), 0.3]);
       D.push([WB, base]);
       for (const [wx, wz] of [[1.05, 1.1], [-1.05, 1.1], [1.05, -1.1], [-1.05, -1.1]]) D.push([WH, M4.chain(base, M4.tr(wx, 0.62, wz), M4.ry(wx > 0 ? 0 : Math.PI), M4.rx(d / 0.62 * (wx > 0 ? 1 : -1)))]);
-      const mv = d > 0.05 ? Math.min(0.42, 0.15 + d * 0.1) : 0;
+      const mv = .42 * kk(t - tl.go, .2, 2.2);
       WHS.forEach((H, i) => { const s = i ? 1 : -1, hx = x + 4.5, hz = WZ + s * 0.6; H.draw(D, H.root([hx, 0, hz], Math.PI / 2), mv ? D3.HPOSE.walk(K.gait(d, 'horse') + i * 1.3, mv) : D3.HPOSE.stand(t, i * 2.1, 0)); });
       // sürücü yeri: arabanın önü (yerel z 1.35), oturak 2.1 m
       const seat = (sx) => M4.chain(base, M4.tr(sx, K.sitY(2.1), 1.35), M4.ry(0), K.AXM, new Float32Array([K.HS, 0, 0, 0, 0, K.HS, 0, 0, 0, 0, K.HS, 0, 0, 0, 0, 1]));
-      const waving = t > tl.go + 1.0;
-      MO.act(D, t, { R: seat(0.42), base: K.P.sit(t, 12), arms: waving ? null : 'reins', talk: tl.T, key: 'M', other: t < tl.go ? FA : PL, gest: 0, blob: false,
-        pose: waving ? (p) => { p[6] = [-0.35, 0, 2.6 + Math.sin(t * 7) * 0.25]; p[7] = [0, 0, 0.55 + Math.sin(t * 7 + 1) * 0.3]; p[4] = [0.1, 0, 0.7]; p[5] = [0, 0, 0.9]; } : null });
-      if (t >= tl.go) FA.act(D, t, { R: seat(-0.42), base: K.P.sit(t, 11), arms: 'lap', other: PL, blob: false });
+      // Önce annesi döner, sonra elini kaldırır. Araba hızlanırken eli yeniden dizine iner.
+      const u = t - tl.go, wave = kk(u, .24, 1.03) * (1 - kk(u, 2.31, 3.18));
+      const turn = kk(u, -.2, .68) * (1 - kk(u, 2.4, 3.6));
+      const sway = Math.sin(d * 4) * mv;
+      MO.act(D, t, { R: seat(-.42), base: K.P.sit(t, 12), arms: 'lap', blob: false,
+        look: [x + 3 - turn * 5, 2.7 - turn, WZ + .6 + turn * 4], browAdd: .09 * turn,
+        pose: p => {
+          p[2][0] += .036 * sway;
+          p[2][1] -= .34 * turn;
+          p[3][0] += .085 * wave;
+          const beat = Math.sin((u - .95) * 6.4);
+          p[6] = V.lerp(p[6], [-.52, -.15, 1.78 + beat * .09], wave);
+          p[7] = V.lerp(p[7], [-.25 + beat * .31, -.24, 1.32], wave);
+        } });
+      if (u >= 0) FA.act(D, t, { R: seat(.42), base: K.P.sit(t, 11, .08), arms: 'reins', look: EAST, blob: false,
+        pose: p => { p[2][0] += .03 * sway; p[2][2] -= .048 * pulse(u, .55, .38); } });
+      if (u >= 0) reins(D, FA, WHS);
       return x;
     };
     S.plan = (lines, dur) => {
@@ -263,43 +336,101 @@
       tl.go = tl.a + OUT[0]; tl.ride = tl.go + OUT[1];
       const total = Math.max(dur || 0, tl.ride + OUT[2]);
       S.capAt = tl.ride + 0.6; S.capEnd = total;
-      const hP = () => PL.head || [PP[0], 1.6, PP[2]], hF = () => FA.head || [FP[0], 1.62, FP[2]];
-      const cams = K.dialogCams(hP, hF, 1, { ots: { fov: 0.5 } });
-      return K.cutDialog({ talk: tl.T, total, min: 1.8,
-        // ilan: kapı direğinde, yavaşça yaklaşır
-        est: { d: lines.length ? 0 : 3.6, through: true, cam: (t, u) => ({ e: [6.9 - u * 0.45, 1.1 + u * 0.06, 13.7 - u * 0.22], c: [5.3, 0.95, 13.02], fov: 0.62, shake: 0.004 }) },
-        cam: (kind, who, l) => cams(kind, who === 'P' ? 'P' : 'S', l),
-        out: { seq: [
-          // oyuncunun yüzü: babası arabaya dönerken
-          { d: OUT[0], hard: true, cam: K.setup.cu(hP, () => [FP[0] + 1, 1.6, FP[2] + 0.4], 1, { dist: 1.9, fov: 0.46 }) },
-          // aile arabası doğan güneşe: oyuncu önde, sırtı kameraya
-          { d: OUT[1], cam: (t, u) => ({ e: [PP[0] - 2.4 - u * 0.3, 1.75, PP[2] - 1.5], c: [WX0 + 6 + wDist(t) * 0.6, 1.5, WZ + 0.3], fov: 0.72 }) },
-          // batıya sürüş: vinç yükselir, boş çiftlik ve ova
-          { d: OUT[2], cam: (t, u) => { const x = 2 - rDist(t), k = ease(u); return { e: V.lerp([x - 6.5, 1.6, RZ + 4.2], [x + 9, 7.5, RZ + 12.5], k), c: V.lerp([x + 0.4, 1.9, RZ], [x - 30, -1, RZ - 2], ease(cl01((u - 0.25) / 0.75))), fov: 0.8 }; } },
-        ] } });
+      // Diyalog boyunca kameralar yolun aynı yanında. Kesme, yanıtın hemen öncesinde dinleyene geçer.
+      const shots = [];
+      let cursor = 0;
+      const until = (end, cam, cut = 'hard') => {
+        if (end <= cursor + .05) return;
+        shots.push({ d: end - cursor, cam, cut });
+        cursor = end;
+      };
+      const dolly = (from, to, c, fov) => (t, u) => ({ e: V.lerp(from, to, ease(u)), c, fov, shake: .002 });
+      const notice = dolly([7.58, 1.25, 14.16], [6.73, 1.1, 13.59], [5.31, 1.015, 13.09], .64);
+      const two = dolly([6.87, 1.4, 18.74], [6.66, 1.48, 18.2], [6.57, 1.34, 15.17], .54);
+      const father = dolly([5.33, 1.57, 15.91], [5.63, 1.6, 15.88], [7.24, 1.51, 15.22], .39);
+      const child = dolly([7.25, 1.56, 16.07], [7.04, 1.59, 15.87], [5.94, 1.515, 15.17], .46);
+      const [ask, answer, memory, advice] = tl.T.L;
+      if (ask) {
+        until(ask.t - 1.78, dolly([13, 5.9, 33], [9, 3.28, 27], [3, 1.55, 10], .76));
+        until(ask.t + .72, notice);
+        until(Math.min(ask.t + 2.73, tl.a), two);
+        until(answer ? answer.t - .49 : tl.a, father);
+        if (answer) until(memory ? memory.t - .56 : tl.a, child);
+        if (memory) until(advice ? advice.t + .22 : tl.a, father);
+        if (advice) until(tl.a - 1.66, two);
+      } else until(tl.a, notice);
+      until(tl.a + 1.73, (t, u) => {
+        const step = kk(u, 0, .65);
+        return { e: [6.72 - .41 * u, 1.51, 18.75 - .92 * ease(u)], c: [6.58 - .41 * step, 1.42, 15.13], fov: .44 };
+      });
+      until(tl.go, dolly([6.94, 1.52, 16.22], [7.08, 1.6, 16.18], [5.9, 1.53, 15.13], .5));
+      // İki zaman atlaması da kesmede gerçekleşir. Biniciyle aynı yanda kalan kamera en sonda geride kalır.
+      until(tl.go + 3.25, (t,u) => {
+        const x = WX0 + wDist(t);
+        return { e: [x + 4.25 - 1.68 * u, 2.81, WZ + 3.5], c: [x + 1.4, 2.77, WZ], fov: .46 };
+      }, 'dip');
+      until(tl.ride, (t,u) => ({ e: [3.91 - .46 * u, 1.66, 14.37], c: [WX0 + 3 + wDist(t) * .65, 1.66, WZ + .94], fov: .69 }));
+      until(total, (t,u) => {
+        const x = 2 - rDist(t), lift = kk(u, .08, 1);
+        return { e: [x - 3.8 + 18 * lift, 1.86 + lift * 7.7, RZ + 4.85 + lift * 8.6],
+          c: [x - .13 - lift * 9, 1.45 - lift * 1.65, RZ - .6], fov: .69 + .14 * lift };
+      }, 'dip');
+      return shots;
     };
     S.dyn = (t, D) => {
       const T = tl.T;
+      D.push([blades, M4.chain(M4.tr(13, 9.2, .75 - 12), M4.rz(.2 - .205 * t + .09 * Math.sin(.72 * t)))]);
       drawWagon3(D, t);
       if (t < tl.ride) {
-        // oyuncu atının önünde; konuşma bitince arabaya, sonra uzaklaşan aileye bakar
+        // Oyuncu atının önünde. Konuşma bitince bakışı uzaklaşan aileyi izler.
         PH.draw(D, PH.root(HPOS, -Math.PI / 2 + 0.12), D3.HPOSE.stand(t, 4.2, 0));
-        PL.act(D, t, { R: PL.root(PP, Math.PI / 2 + 0.05), talk: T, key: 'P', other: t < tl.go ? FA : null, otherKey: 'S', away: PLAINS, look: t >= tl.go ? [WX0 + 4 + wDist(t), 1.9, WZ] : null, arms: t >= tl.go ? null : 'belt', armsK: 0.6 });
+        const u = t - tl.a, away = kk(u, 1.5, 2.95), touch = contact(t);
+        const watch = [WX0 + 4 + wDist(t), 2.62, WZ];
+        PL.act(D, t, { R: PL.root(PP, Math.PI / 2 + .05), talk: T, key: 'P', otherKey: 'S',
+          look: (time, to) => to === 'away' ? PLAINS : V.lerp(fatherEye(t), watch, away),
+          arms: 'belt', armsK: .62 * (1 - away), gest: .32,
+          blink: pulse(u, .33, .087), browAdd: -.055 * touch,
+          pose: p => {
+            p[3][2] -= .154 * pulse(u, .54, .34) + .086 * pulse(u, 2.08, .55);
+            p[3][0] += .046 * touch;
+            p[2][2] -= .036 * touch;
+          } });
         if (t < tl.go) {
-          // baba: konuşurken oyuncuya döner; sonra arkasını dönüp arabaya yürür
-          const u = cl01((t - tl.a - 0.25) / 1.3), yaw = -Math.PI / 2 + Math.PI * ease(cl01(u * 1.6)), dx = 1.6 * ease(u);
-          const walk = u > 0.15 && u < 1;
-          FA.act(D, t, { R: FA.root([FP[0] + dx, 0, FP[2] + dx * 0.4], yaw), base: walk ? K.P.walk(K.gait(dx, 'h'), 0.5, t, 11) : null, talk: T, key: 'S', other: PL, otherKey: 'P', pointAt: EAST, lookK: walk ? 0.3 : 1 });
+          const step = approach(t), turn = depart(t), pos = fatherPos(t);
+          const stride = Math.sin(step * Math.PI) * .5 + .68 * kk(u, 1.92, 2.52);
+          const dist = .85 * step + Math.max(0, pos[0] - FP[0] + .85 * step);
+          const pose = K.P.stand(t, 11);
+          if (stride > 0) {
+            const walk = K.P.walk(K.gait(dist, 'h'), .67, t, 11);
+            for (let i = 1; i < 12; i++) if (walk[i]) pose[i] = V.lerp(pose[i], walk[i], stride);
+          }
+          FA.act(D, t, { R: FA.root(pos, -Math.PI / 2 + 2.74 * turn), base: pose, talk: T, key: 'S', otherKey: 'P',
+            look: (time, to) => to === 'down' ? [5.84, 1.12, 15.18] : playerEye,
+            lookK: 1 - kk(u, 1.35, 1.93), gestOf: l => l.g === 'point' ? 'open' : l.g, gest: .52, brow: .76,
+            pose: p => {
+              p[2][2] -= .069 * touch;
+              p[3][0] -= .074 * touch;
+              p[3][2] -= .078 * pulse(u, .15, .41);
+              if (touch) {
+                const hand = {};
+                D3.reach(hand, -1, [7.45, 18.32, -3.35], 'farm-shoulder');
+                for (const i of [4, 5]) p[i] = V.lerp(p[i], hand[i], touch);
+              }
+            } });
         }
         S.focus = [PP[0], 1, PP[2]];
       } else {
         const d = rDist(t), x = 2 - d;
         PH.draw(D, PH.root([x, 0, RZ - 0.3], -Math.PI / 2), D3.HPOSE.walk(K.gait(d, 'trot'), 0.6));
-        PL.act(D, t, { R: PH.seat(), base: K.P.ride(t, 0.6, K.gait(d, 'trot'), 13), arms: 'reins', look: WEST, blob: false });
+        const glance = 1 - kk(t - tl.ride, .38, 1.85);
+        PL.act(D, t, { R: PH.seat(), base: K.P.ride(t, .6, K.gait(d, 'trot'), 13), arms: 'reins',
+          look: [x - 6 + 8 * glance, 1.6 + .7 * glance, RZ + 1 + 4 * glance], blob: false,
+          pose: p => { p[3][2] -= .08 * pulse(t - tl.ride, 1.61, .32); } });
+        reins(D, PL, [PH]);
         S.focus = [x, 1, RZ];
       }
     };
-    S.lineAt = 1.2; S.tail = OUT[0] + OUT[1] + OUT[2] + 0.2;
+    S.lineAt = 5.6; S.tail = OUT[0] + OUT[1] + OUT[2] + 0.2;
     S.sound = { rev: 'open', voRev: 0.5, amb: { wind: 0.09 }, cues: [[0.5, 'bird', { vol: 0.3 }], [2.9, 'horse_neigh', { vol: 0.24 }]],
       tick: (t, t0, play) => {
         if (t0 < tl.go + 0.3 && t >= tl.go + 0.3) play('horse_neigh', { vol: 0.3 });

@@ -77,7 +77,7 @@
   ];
   const bell = (v, w) => Math.exp(-((v / w) ** 2));
   function liveHead(m, L, skin, hair) {
-    const small = L.smallFace;
+    const small = L.smallFace, rig = L.faceRig;
     const fem = L.fem, age = clamp(((L.age || 30) - 32) / 45, 0, 1);
     const bd = fem || L.beardLen <= 0.05 ? 0 : L.beard | 0;
     const full = bd === 4 || bd === 8, chin = bd === 2 || bd === 7;
@@ -159,10 +159,20 @@
         const lens = 2.151 - 0.195 * a - 0.156 * a*a - 0.96 * (y - 22.0) ** 2;
         return [lerp(frontAt(y, z) + 0.012, lens, ActorMotion.ease(h * 1.7)), y, z];
       };
-      m.set({ mat: MAT.EYE });
-      m.surf(small ? 6 : 10, small ? 2 : 4, eye, C(L.eyes || '#3a2a1a'), [1.4, 22, side * 0.9], false);
-      m.set({ mat: MAT.LID });
+      // Oyun gözü gölgelendiricide boyar. Sinematikte iris ve ışık yansıması kapaklarla birlikte hareket eder.
+      m.set({ mat: MAT.EYE, bone: rig ? rig.eye : 3 });
+      m.surf(small ? 6 : 10, small ? 2 : 4, eye, C(rig ? '#d8c7aa' : L.eyes || '#3a2a1a'), [1.4, 22, side * 0.9], false);
+      if (rig) {
+        m.set({ bone: rig.iris });
+        const iris = C(L.eyes || '#3a2a1a');
+        m.surf(16, 5, (u, v) => {
+          const a = u * Math.PI * 2, dz = .163 * v * Math.cos(a), dy = .143 * v * Math.sin(a);
+          return [2.178 - side * .39 * dz - .62 * dz*dz - .96 * dy*dy, 22.02 + dy, side * .9 + dz, v];
+        }, ([x,y,z,v]) => v < .45 ? C('#170f0d') : shade(iris, v > .9 ? -.55 : .08), [1.4,22,side*.9], false);
+        m.ell(2.196 - side * .017, 22.072, side * .9 + .044, .016, .022, .022, C('#ffebc5'), { nu: 6, nv: 4 });
+      }
       for (const top of [0, 1]) {
+        m.set({ mat: MAT.LID, bone: rig ? (top ? rig.upperLid : rig.lowerLid) : 3 });
         m.surf(small ? 6 : 10, small ? 2 : 4, (u, v) => {
           const [x, y, z] = eye(u, top), a = (u - 0.5) * 2;
           const yy = lerp(y, 22 + (top ? 0.47 : -0.52) + a * 0.04, v);
@@ -174,23 +184,35 @@
           return shade(skin, top ? -0.055 : -0.02);
         }, [1.1, 22, side * 0.9], false);
       }
-      m.set({ mat: MAT.FACE });
+      m.set({ mat: MAT.FACE, bone: rig ? rig.brow : 3 });
       // Kaş kemiği üzerindeki kavis dış uca doğru incelir.
       m.surf(small ? 5 : 10, small ? 1 : 3, (u, v) => {
         const z = side * (0.33 + u * 1.20);
         const y = 22.45 + (fem ? .11 : 0) + .137 * Math.sin(u * 3.35) + (v - .5) * (fem ? .092 : .154) * (1.05 - .85 * u);
         return [frontAt(y, z) + 0.027 + 0.047 * Math.sin(v * Math.PI), y, z];
       }, dark, root, false);
+      if (rig) m.set({ bone: 3 });
       if (!small) m.ell(2.726, 21.027, side * 0.296, .085, .034, .09, shade(skin, -0.72), { nu: 7, nv: 4 });
     }
+    const lipWidth = fem ? .72 : .78;
+    const seam = a => 20.35 + .009 * a*a + .016 * Math.cos(a * 6);
+    if (rig && L.mask !== 'bandana') {
+      m.set({ bone: rig.mouth });
+      m.surf(16, 3, (u, v) => {
+        const a = u * 2 - 1, z = a * lipWidth, h = 1 - a*a;
+        return [frontAt(seam(a), z) + .042 * h, 20.36 + (.009 + .009 * h) * (1 - v) - (.015 + .022 * h) * v, z];
+      }, C('#341615'), root, false);
+    }
     for (const top of [0, 1]) {
+      if (rig && L.mask !== 'bandana') m.set({ bone: top ? rig.upperLip : rig.lowerLip });
       const lip = mixc(skin, [0.51, 0.158, 0.126], fem ? 0.53 : 0.34);
       m.surf(small ? 6 : 14, small ? 2 : 4, (u, v) => {
-        const a = 2*u - 1, z = a * (fem ? 0.72 : 0.78), h = 1 - a*a;
-        const y = 20.35 + 0.009 * a*a + 0.016 * Math.cos(a * 6) + v * h * (top ? 0.127 + 0.064 * bell(Math.abs(a) - 0.32, 0.24) : -0.178);
+        const a = 2*u - 1, z = a * lipWidth, h = 1 - a*a;
+        const y = seam(a) + v * h * (top ? 0.127 + 0.064 * bell(Math.abs(a) - 0.32, 0.24) : -0.178);
         return [frontAt(y, z) + h * (0.047 + 0.083 * Math.sin(v * Math.PI)) - 0.025 * v, y, z, v];
       }, ([x,y,z,v]) => !v ? shade(lip, -.61) : shade(lip, top ? -.15 : .025), root, false);
     }
+    if (rig) m.set({ bone: 3 });
     if ([1, 2, 4, 6, 8].includes(bd)) for (const side of [-1, 1]) {
       m.set({ mat: MAT.BEARD });
       m.surf(small ? 6 : 12, small ? 2 : 5, (u, v) => {
