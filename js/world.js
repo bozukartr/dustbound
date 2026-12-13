@@ -1254,6 +1254,8 @@ class World {
       const mainPts = [...extend(core[1], core[0]).reverse(), ...core, ...extend(core[3], core[4])];
       const streets = [{ pts: World.chaikin(mainPts, 3), r: 1.55, main: true }];
       const mainS = streets[0].pts;
+      // Kapıdan kapıya ana yol. Ara sokaklarla karıştırmadan piksel konumlarını sakla.
+      town.ridePath = mainS.map(([x, y]) => [x * TS + 8, y * TS + 8]);
       town.gates.push({ x: Math.round(mainS[0][0]), y: Math.round(mainS[0][1]) }, { x: Math.round(mainS[mainS.length - 1][0]), y: Math.round(mainS[mainS.length - 1][1]) });
       const nSide = { s: 2, m: 3, l: 5 }[td.sz];
       for (let k = 0; k < nSide; k++) {

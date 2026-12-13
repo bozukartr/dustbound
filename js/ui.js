@@ -357,7 +357,9 @@ const UI = {
     return true;
   },
   coachHide() { const el = $('#coach'); if (el) el.classList.remove('show'); this._coachK = null; clearTimeout(this._coachTO); },
-  coachWheel() { return this.coach('wheel', Tr`<b>Silah Çarkı</b> için ${Input.glyph('wheel')} tuşuna bas. Seçimini yapmak için tekrar bas.`, 6); },
+  coachWheel() {
+    if (Input.device === 'kb') return this.coach('wheel', Tr`${Input.glyph('wheel')} kısa bas: yumruk / son silah • Basılı tut, fareyle seç ve bırak.`, 6);
+    return this.coach('wheel', Tr`<b>Silah Çarkı</b> için ${Input.glyph('wheel')} tuşuna bas. Seçimini yapmak için tekrar bas.`, 6); },
   coachAim(dur = 5) { return this.coach('aim', Tr`<b>Nişan almak</b> için ${Input.glyph('aim')} basılı tut — atışların çok daha isabetli olur`, dur); },
   /* görev adımı ateş etmeyi istiyor: önce silahı eline almak (çark), sonra nişan ipucu; adım değişince vazgeçilir */
   coachStep() {
@@ -1736,7 +1738,7 @@ const UI = {
     this.wheelPage = 0;
     this.wheelSelP = this.wheelSelP || [0, 0];
     this.wheelSelP[0] = Math.max(0, WHEEL_SLOTS.findIndex(sl => sl.w.includes(P.weapon)));
-    this.wheelOpenT = 0;
+    this.wheelOpenT = 0; this.wheelHover = false;
     this.coachLearn('wheel');
     Audio_.tone(500, 0.1, 'sine', 0.05);
     this.renderWheel();
@@ -1781,8 +1783,8 @@ const UI = {
     const page = this.wheelPage, S = this.wheelSlots(page), N = S.length;
     this.wheelOpenT += 1;
     // sayfa değiştir: R1 (kol) / Q-E ya da sağ tık (klavye)
-    if ((I.padTap(PS.R1) || (this.wheelOpenT > 2 && I.keyTap('KeyQ', 'KeyE')) || I.justMouse[2])) {
-      this.wheelPage = 1 - page; Audio_.ui('move'); this.renderWheel(); return;
+    if ((I.padTap(PS.R1) || ((G.wheelHold || this.wheelOpenT > 2) && I.keyTap('KeyQ', 'KeyE')) || I.justMouse[2])) {
+      this.wheelHover = false; this.wheelPage = 1 - page; Audio_.ui('move'); this.renderWheel(); return;
     }
     let sel = this.wheelSelP[page];
     let ang = null;
@@ -1791,7 +1793,8 @@ const UI = {
       if (a.m > 0.55) ang = Math.atan2(a.y, a.x);
     } else {
       const dx = I.mouse.x - innerWidth / 2, dy = I.mouse.y - innerHeight / 2;
-      if (Math.hypot(dx, dy) > 60) ang = Math.atan2(dy, dx);
+      this.wheelHover = Math.hypot(dx, dy) > (G.wheelHold ? 90 * this.wheelScale : 60);
+      if (this.wheelHover) ang = Math.atan2(dy, dx);
     }
     if (ang !== null) { let i = Math.round(((ang + Math.PI / 2) / TAU) * N); sel = ((i % N) + N) % N; }
     this.wheelSelP[page] = sel;
@@ -1810,7 +1813,7 @@ const UI = {
       }
     }
     // eşya kullan: ✕ (kol) / sol tık, Enter, Boşluk (klavye)
-    if (page === 1 && (I.padTap(PS.X) || I.justMouse[0] || I.keyTap('Enter', 'Space') || (typeof Touch !== 'undefined' && Touch.takeWheelUse()))) {
+    if (!G.wheelHold && page === 1 && (I.padTap(PS.X) || I.justMouse[0] || I.keyTap('Enter', 'Space') || (typeof Touch !== 'undefined' && Touch.takeWheelUse()))) {
       const e = this.wheelPickOf(1, sel);
       if (e) { this.wheelUse(e); changed = true; } else Audio_.ui('error');
     }
@@ -1852,13 +1855,20 @@ const UI = {
     if (e.id === '@harmonica') { Audio_.harmonica(); P.deCore = Math.min(100, P.deCore + 8); this.feed(Tr('🎵 Mızıkayla kısa bir ezgi çaldın.')); return; }
     G.consume(e.id);
   },
-  closeWheel() {
+  closeWheel(commit = true, useItem = false) {
     $('#wheel').classList.add('hidden'); document.body.classList.remove('wheel-open');
     const P = G.player;
-    if (this.wheelPage !== 0) return;          // eşya sayfasında ikinci basış yalnızca kapatır
+    if (!commit) return;
+    if (this.wheelPage === 1) {
+      const item = useItem && this.wheelPickOf(1, this.wheelSelP[1]);
+      if (item) this.wheelUse(item);
+      return;
+    }
     const e = this.wheelPickOf(0, this.wheelSelP[0]);
     const owned = e && e.id;
-    if (owned && owned !== P.weapon) { P.weapon = owned; P.reloadT = 0; P.draw_ = 0; Audio_.tone(700, 0.05, 'square', 0.05); if (owned === 'dynamite') P.weapons.add('dynamite'); }
+    if (owned && owned !== P.weapon) {
+      P.lastWeapon = owned === 'fists' ? P.weapon : owned;
+      P.weapon = owned; P.reloadT = 0; P.draw_ = 0; Audio_.tone(700, 0.05, 'square', 0.05); if (owned === 'dynamite') P.weapons.add('dynamite'); }
   },
 
   /* ================= ÇANTA ================= */
@@ -4165,6 +4175,9 @@ const I_WHEEL_HINT = (page) => {
   const sw = pad ? Input.padGlyph(PS.R1) : `${Input.kbGlyph('KeyQ')}${Input.kbGlyph('KeyE')}`;
   const cyc = pad ? `${Input.padGlyph(PS.LEFT)}${Input.padGlyph(PS.RIGHT)}` : Tr('Tekerlek');
   const sel = pad ? Tr('Sağ analog') : Tr('Fare');
+  if (G.wheelHold) return page
+    ? Tr`${sel}: seç • ${cyc}: değiştir • ${Input.glyph('wheel')} bırak: kullan • ${sw} Silahlar`
+    : Tr`${sel}: seç • ${cyc}: değiştir • ${Input.glyph('wheel')} bırak: kuşan • ${sw} Eşyalar`;
   return page ? Tr`${sel}: seç • ${cyc}: aynı türde değiştir • ${pad ? Input.padGlyph(PS.X) : Input.kbGlyph('Mouse0')} kullan • ${sw} Silahlar` : Tr`${sel}: seç • ${cyc}: aynı türde değiştir • ${Input.glyph('wheel')} tekrar bas: kuşan • ${sw} Eşyalar`;
 };
 /* Radar: yol ve ray çizgisinin 64 noktalık parçaları ve sınır kutuları [minx, miny, maxx, maxy, i0, i1]; bir kez hesaplanır

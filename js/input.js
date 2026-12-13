@@ -95,7 +95,7 @@ const Input = {
     });
     // Alt bırakılınca tarayıcı kendi menüsüne odaklanmasın (Odak tuşu Alt)
     window.addEventListener('keyup', e => { this.keys.delete(e.code); if ((e.code === 'AltLeft' || e.code === 'AltRight') && !this.textFocus) e.preventDefault(); });
-    window.addEventListener('blur', () => { this.keys.clear(); this.mouse.b = [false, false, false]; });
+    window.addEventListener('blur', () => { G.cancelWheel(); this.keys.clear(); this.mouse.b = [false, false, false]; });
     // dokunuşun ardından tarayıcının ürettiği taklit fare olayları (js/touch.js) yok sayılır: cihaz klavyeye geçmez,
     // pencerede bir seçeneğe dokunmak "sol tık = ateş" sayılmaz
     const fake = (e) => typeof Touch !== 'undefined' && Touch.fromTouch(e);

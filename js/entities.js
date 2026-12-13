@@ -1851,7 +1851,9 @@ class NPC extends Ent {
       this.ang = turnTo(this.ang, a, dt * 3);
       this.walk(dt, this.mounted ? 70 : 30);
       if (dist(this.x, this.y, pt[0], pt[1]) < 10) { this.pi += this.pdir; if (this.pi < 0 || this.pi >= this.path.length) this.remove = true; }
-      if (this.stuck > 2) { this.x = pt[0]; this.y = pt[1]; this.stuck = 0; }
+      if (this.stuck > 2 && !G.onScreenResident(this) && !G.onScreenResident({x:pt[0],y:pt[1]})) {
+        this.x = pt[0]; this.y = pt[1]; this.stuck = 0;
+      }
       return;
     }
     if (this.state === 'walk') {
@@ -2039,14 +2041,16 @@ class NPC extends Ent {
   npcFire(P, W, moving) {
     const pd = dist(this.x, this.y, P.x, P.y), hr = G.hgRange(this, P);   // yüksek zemin: menzil (js/highground.js)
     if (this.reloadT > 0 || this.mag <= 0 || this.cool > 0 || pd >= W.range * 0.85 * hr) return false;
-    if (Math.abs(angDiff(this.ang, Math.atan2(P.y - this.y, P.x - this.x))) > 0.35) return false;
+    // Dönüş tamamlanmadan ateş etme. Yön hatası ve rastgele sapma üst üste binmesin.
+    const facing = Math.atan2(P.y - this.y, P.x - this.x);
+    if (Math.abs(angDiff(this.ang, facing)) > (moving ? .15 : .085)) return false;
     // tetiği çekmeden önce bir kez daha bakar: hedef az önce duvarın ardına geçtiyse ateş etmez
     if (!G.los(this.x, this.y, P.x, P.y)) { this.sees = false; this.seeT = 0.2; this.cool = 0.3; return false; }
-    this.cool = W.rate * rnd(3, 5.5) + (this.isLaw ? 0 : 0.3);
+    this.cool = W.rate * rnd(3.75, 4.75) + (this.isLaw ? 0 : 0.3);
     this.mag--;
     const acc = Math.max(0.01, G.npcSpread(this, P, pd, moving) + G.hgSpread(this, P)), n = W.pellets ? 4 : 1;
     const dmg = this.weapon === 'shotgun' ? 7 : this.weapon === 'repeater' ? 13 : this.weapon === 'rifle' ? 22 : 11;
-    for (let i = 0; i < n; i++) G.fireRay(this.x + Math.cos(this.ang) * 7, this.y + Math.sin(this.ang) * 7, this.ang + rnd(-acc, acc), W.range * hr, dmg * (G.difficulty === 'hard' ? 1.25 : 1), this, { npc: true, gd: pd + rnd(4, 50) });
+    for (let i = 0; i < n; i++) G.fireRay(this.x + Math.cos(this.ang) * 7, this.y + Math.sin(this.ang) * 7, facing + acc * (Math.random() - Math.random()), W.range * hr, dmg * (G.difficulty === 'hard' ? 1.25 : 1), this, { npc: true, gd: pd + rnd(4, 50) });
     G.parts.add('flash', this.x + Math.cos(this.ang) * 8, this.y + Math.sin(this.ang) * 8, 0, 0, 0.06, 3.5);
     Juice.muzzle(this.x + Math.cos(this.ang) * 8, this.y + Math.sin(this.ang) * 8);
     if (pd < 500) FX.gunSmoke(this.x + Math.cos(this.ang) * 8, this.y + Math.sin(this.ang) * 8, this.ang, W.kind === 'long');

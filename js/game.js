@@ -36,6 +36,7 @@ const G = {
   coldness: 0, hotness: 0, feltTemp: 20, nearFire: false, heatLoad: 0, coldLoad: 0,
 
   resetState() {
+    this.wheelOpen = this.wheelHold = false; this.wheelStart = null;
     this.ents = []; this.projs = []; this.trains = []; this.parts = new Particles();
     this.clock = 8 * 60; this.pace = 'normal'; this.difficulty = 'story';
     this.weather = { type: 'clear', t: 180, i: 0, cloud: 0, fogI: 0 };
@@ -379,7 +380,7 @@ const G = {
     const data = {
       v: SAVE_V, seed: this.seed, clock: this.clock, pace: this.pace, difficulty: this.difficulty, background: this.background,
       profile: this.profile,
-      player: { x: P.x, y: P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: !!P.riding },
+      player: { x: P.x, y: P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: !!P.riding },
       horse: h ? { breed: h.breed, name: h.name, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead } : null,
       train: this.trainSave(),   // trenle yolculuk sürüyorsa (js/trainride.js): yüklenince kaldığı yerden
       weather: this.weather, loads: [this.heatLoad || 0, this.coldLoad || 0], law: this.law, honor: this.honor, bank: this.bank, scars: this.scars, stats: this.stats, skills: this.skills, achieved: this.achieved,
@@ -481,7 +482,7 @@ const G = {
     this.rebuildFog();
     const p = d.player;
     const P = this.player = new Player(p.x, p.y, { name: p.name, look: p.look });
-    Object.assign(P, { inv: p.inv, ammo: p.ammo, clip: p.clip, weapon: p.weapon, money: p.money, hp: p.hp, sta: p.sta, de: p.de, hunger: p.hunger, thirst: p.thirst, energy: p.energy, clean: p.clean, deCore: p.deCore, sick: p.sick, immuneT: p.immuneT || 0, painT: p.painT || 0, limberT: p.limberT || 0, coolT: p.coolT || 0, poison: p.poison || 0, poisonBy: p.poisonBy || null, faintCd: p.faintCd || 0, canteen: p.canteen, coat: p.coat, mask: p.mask || null, lastMask: p.lastMask || null, lantern: p.lantern });
+    Object.assign(P, { inv: p.inv, ammo: p.ammo, clip: p.clip, weapon: p.weapon, lastWeapon: p.lastWeapon, money: p.money, hp: p.hp, sta: p.sta, de: p.de, hunger: p.hunger, thirst: p.thirst, energy: p.energy, clean: p.clean, deCore: p.deCore, sick: p.sick, immuneT: p.immuneT || 0, painT: p.painT || 0, limberT: p.limberT || 0, coolT: p.coolT || 0, poison: p.poison || 0, poisonBy: p.poisonBy || null, faintCd: p.faintCd || 0, canteen: p.canteen, coat: p.coat, mask: p.mask || null, lastMask: p.lastMask || null, lantern: p.lantern });
     P.weapons = new Set(p.weapons);
     // otelin üst katında kaydedildiyse o kat geri kurulur (oyuncunun yeri zemin katta bir eşyanın içine düşebilir)
     this.hotelRent = d.hotelRent || null;
@@ -524,15 +525,15 @@ const G = {
   },
 
   /* ---------------- Döngü ---------------- */
-  onScreenResident(e) {
+  onScreenResident(e, pad = 64) {
     if (typeof D3 !== 'undefined' && D3.on3D && D3.on3D()) {
       const cam = D3.state.cam;
       const dx = e.x - cam.cx, dy = e.y - cam.cy;
-      return Math.abs(dx * cam.c - dy * cam.s) < cam.vw / 2 + 64 &&
-        Math.abs(dx * cam.s + dy * cam.c) * cam.st < cam.vh / 2 + 64;
+      return Math.abs(dx * cam.c - dy * cam.s) < cam.vw / 2 + pad &&
+        Math.abs(dx * cam.s + dy * cam.c) * cam.st < cam.vh / 2 + pad;
     }
-    return Math.abs(e.x - this.cam.ox - this.vw / 2) < this.vw / 2 + 64 &&
-      Math.abs(e.y - this.cam.oy - this.vh / 2) < this.vh / 2 + 64;
+    return Math.abs(e.x - this.cam.ox - this.vw / 2) < this.vw / 2 + pad &&
+      Math.abs(e.y - this.cam.oy - this.vh / 2) < this.vh / 2 + pad;
   },
   frame(ts) {
     // kare hızı sınırı (Ayarlar → Grafik): sıradaki karenin zamanı gelmediyse bu ekran yenilemesi atlanır. Ekranın
@@ -602,11 +603,12 @@ const G = {
   update(dt) {
     const P = this.player, I = Input;
     // hikâye sinematiği oynarken dünya bekler
-    if (this.cine) { this.uiBlocksMove = true; return; }
+    if (this.cine) { this.cancelWheel(); this.uiBlocksMove = true; return; }
     const modal = UI.isModal() || UI.state === 'fade';
     this.uiBlocksMove = modal || this.state !== 'play';
     if (this.binoc) { if (modal || this.state !== 'play') this.binocOff(); else this.binocUpdate(dt); }
     if (this.state === 'play' && !modal) this.handleGlobalInput(dt);
+    else this.cancelWheel();
     if (modal || this.state !== 'play') { Bubbles.clear(); AwareMarks.clear(); } else { this.talkTick(dt); Bubbles.update(dt); AwareMarks.update(); }
     if (modal) { this.updateCamera(dt); return; }
     // isabet anında mikro duraklama: dünya bir anlığına durur, çizim sürer
@@ -744,9 +746,45 @@ const G = {
     }
     Audio_.pianoLevel = lvl; Audio_.pianoMuffle = muf;
   },
+  cancelWheel() {
+    this.wheelStart = null;
+    if (this.wheelOpen) UI.closeWheel(false);
+    this.wheelOpen = this.wheelHold = false;
+  },
+  quickWeapon() {
+    const p = this.player;
+    const owned = id => id && id !== 'fists' && (id === 'dynamite' ? p.has(id) : p.weapons.has(id));
+    const next = p.weapon !== 'fists' ? 'fists' : owned(p.lastWeapon) ? p.lastWeapon :
+      ['cattleman', ...p.weapons].find(owned);
+    if (!next) return;
+    if (p.weapon !== 'fists') p.lastWeapon = p.weapon;
+    p.weapon = next; p.reloadT = 0; p.draw_ = 0;
+    Audio_.ui('move');
+  },
   handleGlobalInput(dt) {
     const I = Input, P = this.player;
     // silah / eşya çarkı (açıkken diğer kısayollar çalışmaz)
+    if (P.weapon !== 'fists') P.lastWeapon = P.weapon;
+    if (!this.wheelOpen && I.device === 'kb' && I.pressed('wheel')) this.wheelStart = performance.now();
+    if (this.wheelStart != null) {
+      if (I.pressed('pause')) { this.cancelWheel(); return; }
+      if (!I.down('wheel')) { this.wheelStart = null; this.quickWeapon(); return; }
+      if (performance.now() - this.wheelStart >= 165) {
+        this.wheelStart = null;
+        this.wheelOpen = this.wheelHold = true;
+        UI.openWheel();
+      }
+      return;
+    }
+    if (this.wheelHold) {
+      if (I.pressed('pause')) { this.cancelWheel(); return; }
+      UI.updateWheel();
+      if (!I.down('wheel')) {
+        this.wheelOpen = this.wheelHold = false;
+        UI.closeWheel(UI.wheelHover, true);
+      }
+      return;
+    }
     if (I.pressed('wheel') || (this.wheelOpen && I.pressed('pause'))) {
       this.wheelOpen = !this.wheelOpen;
       if (this.wheelOpen) UI.openWheel();
