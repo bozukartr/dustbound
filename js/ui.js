@@ -4068,29 +4068,87 @@ const UI = {
     if (!v || v.dataset.ready || window.__testNoMenuVid) return;
     v.dataset.ready = '1';
     v.muted = true;
+    v.playsInline = true;
     v.poster = window.__menuVidPoster || this.MENUPOSTER;
-    v.addEventListener('playing', () => v.classList.add('on'));
-    // kaynakların hepsi açılamazsa çizilen sahneye dön
-    const fail = () => { this._mvFail = true; v.classList.remove('on'); $('#mainmenu').classList.remove('vid'); };
-    for (const src of window.__menuVidSrc || this.MENUVID) {
-      const s = document.createElement('source');
-      s.src = src; s.type = src.endsWith('.webm') ? 'video/webm' : 'video/mp4';
-      v.appendChild(s);
-    }
-    const last = v.querySelector('source:last-child');
-    if (last) last.addEventListener('error', fail);
-    v.addEventListener('error', fail);
     $('#mainmenu').classList.add('vid');
-    v.load();
+    const sources = window.__menuVidSrc || this.MENUVID;
+    const type = src => /\.webm(?:[?#]|$)/i.test(src) ? 'video/webm' : 'video/mp4';
+
+    // Otomatik oynatma engellenirse menüdeki ilk hareketi kullan. Girdiyi tüketme.
+    const resume = () => {
+      if (this._mvOn && !this._mvFail && v.paused && !document.hidden && v.dataset.source) {
+        const play = v.play();
+        if (play) play.catch(() => {}); // izin reddinde sonraki dokunmayı bekle
+      }
+    };
+    this._mvResume = resume;
+    for (const event of ['pointerdown', 'keydown', 'touchend', 'pageshow'])
+      window.addEventListener(event, resume, true);
+    document.addEventListener('visibilitychange', resume);
+    v.addEventListener('playing', () => v.classList.add('on'));
+
+    const fail = () => {
+      this._mvFail = true;
+      v.classList.remove('on');
+      $('#mainmenu').classList.remove('vid');
+    };
+    // Pages, masaüstü paket ve doğrudan yükleme için tarayıcının kaynak seçimini koru.
+    const direct = () => {
+      v.removeAttribute('src');
+      for (const src of sources) {
+        const s = document.createElement('source');
+        s.src = src; s.type = type(src);
+        v.appendChild(s);
+      }
+      const last = v.querySelector('source:last-child');
+      if (!last) return fail();
+      last.addEventListener('error', fail);
+      v.addEventListener('error', fail);
+      v.dataset.source = 'direct';
+      v.load();
+      resume();
+    };
+    // Firebase bazı Range isteklerine 206 yerine tam dosya (200) gönderiyor.
+    // Kısa döngüyü tek istekte al. Oynatıcı aramayı bellekteki dosyada yapar.
+    const firebase = /\.(web\.app|firebaseapp\.com)$/.test(location.hostname);
+    if (!firebase || !window.fetch || !URL.createObjectURL || !window.AbortController) return direct();
+    const queue = sources.filter(src => v.canPlayType(type(src)));
+    const next = async () => {
+      const src = queue.shift();
+      if (!src) return direct();
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10000);
+      let url;
+      try {
+        const response = await fetch(src, { signal: controller.signal, cache: 'no-cache' });
+        if (response.status !== 200) return next();
+        const blob = await response.blob();
+        if (!blob.size || /^text\//i.test(blob.type)) return next();
+        url = URL.createObjectURL(blob.type === type(src) ? blob : blob.slice(0, blob.size, type(src)));
+      } catch {
+        return next();
+      } finally {
+        clearTimeout(timer);
+      }
+      // Geçerli adres menüye dönerken ve döngüde tekrar kullanılır.
+      v.addEventListener('error', () => {
+        URL.revokeObjectURL(url);
+        delete v.dataset.source;
+        next();
+      }, { once: true });
+      v.src = url;
+      v.dataset.source = 'blob';
+      v.load();
+      resume();
+    };
+    next();
   },
   menuVid(on) {
     const v = document.getElementById('menuvid');
     if (!v || this._mvOn === on) return;
     this._mvOn = on;
     if (!on) { if (!v.paused) v.pause(); return; }
-    if (this._mvFail || !v.dataset.ready) return;
-    const p = v.play();
-    if (p && p.catch) p.catch(() => {});
+    if (this._mvResume) this._mvResume();
   },
   menuBg(dt) {
     // video (ya da yüklenirken ilk karesi) görünüyorsa çizilen sahne çizilmez
