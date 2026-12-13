@@ -25,11 +25,10 @@ const UI = {
     this.mapCanvas = $('#mapcanvas');
     this.mctx = this.mapCanvas.getContext('2d');
     this.menuCanvas = $('#menubg');
-    this.bgctx = this.menuCanvas.getContext('2d');
+    this.camp = new MenuCamp(this.menuCanvas);
     this.map = { zoom: 1, cx: 512, cy: 512, drag: null };
     $$('[data-g]').forEach(n => { n.innerHTML = Icons.glyph(n.dataset.g, n.closest('.core') ? (n.dataset.g === 'deadeye' ? '#7a1a10' : '#1a1612') : '#efe6d2'); });
     this.setupMapMouse();
-    this.menuVidInit();
     // karakter belgesinin yazı tipleri önceden yüklenir: ekran açılınca yedek yazı tipinden geçiş görünmesin
     if (document.fonts) for (const f of ["400 1em 'Old Standard TT'", "italic 400 1em 'Old Standard TT'", "700 1em 'Playfair Display'", "900 1em 'Playfair Display'", "400 1em 'Playfair Display SC'", "700 1em 'Playfair Display SC'", "400 1em 'Pinyon Script'"]) document.fonts.load(f, 'AaİıŞşĞğ').catch(() => {});
   },
@@ -3796,7 +3795,7 @@ const UI = {
     m.focusFirst();
     this.updatePauseState();
     Audio_.playMusic('menu');
-    this.initMenuBg();
+    this.menuBg(0);
   },
   /* Kayıt yuvaları. mode: 'load' (yükle) ya da 'new' (yeni hayat için yuva seç) */
   openSlots(mode) {
@@ -4033,228 +4032,9 @@ const UI = {
     if (Input.device !== 'pad' && !Platform.deck) { const ni = $('#cr-name', el); if (ni) { ni.focus(); ni.select(); } }
   },
 
-  /* Ana menü arka planı: gün batımında çöl (paralaks, döngüsel) */
-  initMenuBg() {
-    const c = this.menuCanvas;
-    const W = 480, H = clamp(Math.round(480 * innerHeight / Math.max(1, innerWidth)), 200, 420);
-    c.width = W; c.height = H;
-    const R = new RNG(77);
-    const L = W * 2; // döngü uzunluğu
-    const wave = (n, amp) => { const a = []; for (let k = 0; k < n; k++) a.push([R.int(1, 3 + k * 3), R.range(0, TAU), amp / (k + 1)]); return a; };
-    const hor = Math.round(H * 0.64);
-    this.bg = {
-      t: 0, W, H, L, hor, rider: -60, dust: [],
-      layers: [
-        { w: wave(4, 1), base: hor - 4, amp: 46, mesa: true, col: '#6a3048', spd: 3 },
-        { w: wave(5, 1), base: hor + 6, amp: 26, mesa: false, col: '#44202e', spd: 8 },
-        { w: wave(5, 1), base: hor + 26, amp: 14, mesa: false, col: '#2a1219', spd: 16 },
-      ],
-      stars: Array.from({ length: 70 }, () => [R.range(0, W), R.range(0, hor * 0.55), R.range(0.3, 1), R.range(0, 6)]),
-      clouds: Array.from({ length: 7 }, () => [R.range(0, W), R.range(hor * 0.18, hor * 0.62), R.range(40, 110), R.range(2, 5), R.range(1, 3)]),
-      cacti: Array.from({ length: 7 }, () => [R.range(0, L), R.range(0.7, 1.3), R.int(0, 2)]),
-      poles: Array.from({ length: 6 }, (_, i) => i * (L / 6)),
-      scrub: Array.from({ length: 40 }, () => [R.range(0, L), R.range(0, 1), R.range(2, 5)]),
-      birds: Array.from({ length: 5 }, (_, i) => [W * 0.62 + i * 9, hor * 0.34 + (i % 2) * 6 + i * 2, R.range(0, 6)]),
-    };
-  },
-  /* Ana menü arka plan videosu (video/menu.mp4, yoksa menu.webm): sessiz döngü.
-     Oyun açılırken (açılış videosu sürerken) önden yüklenir; menü açılır açılmaz ilk karesi (menu.jpg)
-     görünür, video hazır olunca kesintisiz oynamaya başlar. Çizilen piksel sahne yalnızca video
-     açılamazsa çizilir. Menüden çıkınca durur, menüye dönünce yeniden oynar. */
-  MENUVID: ['video/menu.mp4', 'video/menu.webm'],
-  MENUPOSTER: 'video/menu.jpg',
-  menuVidInit() {
-    const v = document.getElementById('menuvid');
-    if (!v || v.dataset.ready || window.__testNoMenuVid) return;
-    v.dataset.ready = '1';
-    v.muted = true;
-    v.playsInline = true;
-    v.poster = window.__menuVidPoster || this.MENUPOSTER;
-    $('#mainmenu').classList.add('vid');
-    const sources = window.__menuVidSrc || this.MENUVID;
-    const type = src => /\.webm(?:[?#]|$)/i.test(src) ? 'video/webm' : 'video/mp4';
-
-    // Otomatik oynatma engellenirse menüdeki ilk hareketi kullan. Girdiyi tüketme.
-    const resume = () => {
-      if (this._mvOn && !this._mvFail && v.paused && !document.hidden && v.dataset.source) {
-        const play = v.play();
-        if (play) play.catch(() => {}); // izin reddinde sonraki dokunmayı bekle
-      }
-    };
-    this._mvResume = resume;
-    for (const event of ['pointerdown', 'keydown', 'touchend', 'pageshow'])
-      window.addEventListener(event, resume, true);
-    document.addEventListener('visibilitychange', resume);
-    v.addEventListener('playing', () => v.classList.add('on'));
-
-    const fail = () => {
-      this._mvFail = true;
-      v.classList.remove('on');
-      $('#mainmenu').classList.remove('vid');
-    };
-    // Pages, masaüstü paket ve doğrudan yükleme için tarayıcının kaynak seçimini koru.
-    const direct = () => {
-      v.removeAttribute('src');
-      for (const src of sources) {
-        const s = document.createElement('source');
-        s.src = src; s.type = type(src);
-        v.appendChild(s);
-      }
-      const last = v.querySelector('source:last-child');
-      if (!last) return fail();
-      last.addEventListener('error', fail);
-      v.addEventListener('error', fail);
-      v.dataset.source = 'direct';
-      v.load();
-      resume();
-    };
-    // Firebase bazı Range isteklerine 206 yerine tam dosya (200) gönderiyor.
-    // Kısa döngüyü tek istekte al. Oynatıcı aramayı bellekteki dosyada yapar.
-    const firebase = /\.(web\.app|firebaseapp\.com)$/.test(location.hostname);
-    if (!firebase || !window.fetch || !URL.createObjectURL || !window.AbortController) return direct();
-    const queue = sources.filter(src => v.canPlayType(type(src)));
-    const next = async () => {
-      const src = queue.shift();
-      if (!src) return direct();
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 10000);
-      let url;
-      try {
-        const response = await fetch(src, { signal: controller.signal, cache: 'no-cache' });
-        if (response.status !== 200) return next();
-        const blob = await response.blob();
-        if (!blob.size || /^text\//i.test(blob.type)) return next();
-        url = URL.createObjectURL(blob.type === type(src) ? blob : blob.slice(0, blob.size, type(src)));
-      } catch {
-        return next();
-      } finally {
-        clearTimeout(timer);
-      }
-      // Geçerli adres menüye dönerken ve döngüde tekrar kullanılır.
-      v.addEventListener('error', () => {
-        URL.revokeObjectURL(url);
-        delete v.dataset.source;
-        next();
-      }, { once: true });
-      v.src = url;
-      v.dataset.source = 'blob';
-      v.load();
-      resume();
-    };
-    next();
-  },
-  menuVid(on) {
-    const v = document.getElementById('menuvid');
-    if (!v || this._mvOn === on) return;
-    this._mvOn = on;
-    if (!on) { if (!v.paused) v.pause(); return; }
-    if (this._mvResume) this._mvResume();
-  },
+  // Intro ayrı oynar. Kamp sadece ana menü görünürken oyun saatiyle ilerler.
   menuBg(dt) {
-    // video (ya da yüklenirken ilk karesi) görünüyorsa çizilen sahne çizilmez
-    if ($('#mainmenu').classList.contains('vid')) return;
-    const c = this.bgctx;
-    if (!this.bg || this.bg.W !== this.menuCanvas.width || Math.abs(this.bg.H - clamp(Math.round(480 * innerHeight / Math.max(1, innerWidth)), 200, 420)) > 4) this.initMenuBg();
-    const B = this.bg, W = B.W, H = B.H, hor = B.hor, L = B.L;
-    B.t += dt;
-    // gökyüzü
-    const g = c.createLinearGradient(0, 0, 0, hor + 10);
-    g.addColorStop(0, '#120c26'); g.addColorStop(0.35, '#3c1d44'); g.addColorStop(0.62, '#a8384a'); g.addColorStop(0.84, '#e8763a'); g.addColorStop(1, '#f8c068');
-    c.fillStyle = g; c.fillRect(0, 0, W, hor + 10);
-    for (const [x, y, a, p] of B.stars) { c.fillStyle = `rgba(255,240,220,${a * (0.55 + 0.45 * Math.sin(B.t * 1.5 + p)) * (1 - y / (hor * 0.55))})`; c.fillRect(x, y, 1, 1); }
-    // güneş
-    const sx = W * 0.64, sy = hor - 6;
-    const sg = c.createRadialGradient(sx, sy, 4, sx, sy, W * 0.45);
-    sg.addColorStop(0, 'rgba(255,220,150,0.55)'); sg.addColorStop(0.25, 'rgba(255,160,80,0.22)'); sg.addColorStop(1, 'rgba(255,120,60,0)');
-    c.fillStyle = sg; c.fillRect(0, 0, W, hor + 10);
-    c.fillStyle = '#ffe2a0'; c.beginPath(); c.arc(sx, sy, 22, 0, TAU); c.fill();
-    c.fillStyle = '#fff2c8'; c.beginPath(); c.arc(sx, sy, 16, 0, TAU); c.fill();
-    // bulutlar
-    for (const cl of B.clouds) {
-      cl[0] -= dt * cl[4];
-      if (cl[0] + cl[2] < 0) cl[0] = W + 10;
-      const [x, y, w, h] = cl;
-      const warm = y / hor;
-      c.fillStyle = `rgba(${Math.round(120 + warm * 130)},${Math.round(60 + warm * 70)},${Math.round(90 - warm * 20)},0.55)`;
-      c.beginPath(); c.ellipse(x + w / 2, y, w / 2, h, 0, 0, TAU); c.fill();
-      c.fillStyle = `rgba(255,${Math.round(150 + warm * 60)},120,${0.18 + warm * 0.2})`;
-      c.fillRect(x + w * 0.15, y + h * 0.4, w * 0.7, 1);
-    }
-    // kuşlar
-    c.strokeStyle = 'rgba(30,10,20,0.8)'; c.lineWidth = 1;
-    for (const b of B.birds) {
-      b[0] -= dt * 10; if (b[0] < -10) b[0] = W + 20;
-      const f = Math.sin(B.t * 7 + b[2]) * 2;
-      c.beginPath(); c.moveTo(b[0] - 3, b[1] - f); c.lineTo(b[0], b[1]); c.lineTo(b[0] + 3, b[1] - f); c.stroke();
-    }
-    // tepe katmanları (periyodik)
-    const hAt = (Lr, x) => {
-      let s = 0;
-      for (const [k, ph, a] of Lr.w) s += Math.sin(TAU * k * x / L + ph) * a;
-      if (Lr.mesa) { const m = clamp((s - 0.15) * 5, 0, 1); return Lr.base - m * Lr.amp - (s + 1) * 3; }
-      return Lr.base - (s + 1) * Lr.amp * 0.5;
-    };
-    for (const Lr of B.layers) {
-      const off = (B.t * Lr.spd) % L;
-      c.fillStyle = Lr.col;
-      c.beginPath(); c.moveTo(0, H);
-      for (let x = 0; x <= W + 2; x += 2) c.lineTo(x, hAt(Lr, (x + off) % L));
-      c.lineTo(W, H); c.closePath(); c.fill();
-      if (Lr.mesa) { // güneşin vurduğu kenar
-        c.strokeStyle = 'rgba(255,170,110,0.35)'; c.lineWidth = 1; c.beginPath();
-        for (let x = 0; x <= W; x += 2) { const y = hAt(Lr, (x + off) % L); x ? c.lineTo(x, y) : c.moveTo(x, y); }
-        c.stroke();
-      }
-    }
-    // zemin
-    const gy = hor + 34;
-    const gg = c.createLinearGradient(0, gy, 0, H);
-    gg.addColorStop(0, '#5a2c1c'); gg.addColorStop(0.5, '#3a1a12'); gg.addColorStop(1, '#1c0c08');
-    c.fillStyle = gg; c.fillRect(0, gy, W, H - gy);
-    c.fillStyle = 'rgba(255,150,90,0.12)'; c.fillRect(0, gy, W, 1);
-    const goff = (B.t * 26) % L;
-    c.fillStyle = 'rgba(120,60,40,0.8)';
-    for (const [x0, yy, w] of B.scrub) { const x = ((x0 - goff) % L + L) % L; if (x < W + 10) c.fillRect(x, gy + 4 + yy * (H - gy - 8), w, 1); }
-    // telgraf direkleri
-    c.fillStyle = '#0e0606'; c.strokeStyle = 'rgba(14,6,6,0.9)'; c.lineWidth = 0.7;
-    const poff = (B.t * 20) % L;
-    const px = B.poles.map(p => ((p - poff) % L + L) % L).sort((a, b) => a - b);
-    for (const x of px) { if (x > W + 20) continue; c.fillRect(x, gy - 30, 2, 32); c.fillRect(x - 6, gy - 28, 14, 1.5); }
-    c.beginPath();
-    for (let i = 0; i < px.length - 1; i++) { const a = px[i], b = px[i + 1]; if (a > W + 20) break; c.moveTo(a - 5, gy - 27); c.quadraticCurveTo((a + b) / 2, gy - 21, b - 5, gy - 27); }
-    c.stroke();
-    // kaktüsler
-    c.fillStyle = '#0a0404';
-    const coff = (B.t * 30) % L;
-    for (const [x0, s, kind] of B.cacti) {
-      const x = ((x0 - coff) % L + L) % L;
-      if (x > W + 30) continue;
-      const by = H - 6 - (1.3 - s) * 20;
-      c.fillRect(x, by - 30 * s, 5 * s, 30 * s);
-      c.beginPath(); c.arc(x + 2.5 * s, by - 30 * s, 2.5 * s, Math.PI, 0); c.fill();
-      if (kind !== 1) { c.fillRect(x - 7 * s, by - 17 * s, 7 * s, 3 * s); c.fillRect(x - 7 * s, by - 25 * s, 3 * s, 10 * s); }
-      if (kind !== 2) { c.fillRect(x + 5 * s, by - 13 * s, 6 * s, 3 * s); c.fillRect(x + 8 * s, by - 21 * s, 3 * s, 10 * s); }
-    }
-    // atlı siluet
-    B.rider += dt * 34;
-    if (B.rider > W + 60) B.rider = -60;
-    const rx = B.rider, ry = gy + (H - gy) * 0.35, p = B.t * 12;
-    c.fillStyle = '#080303';
-    c.beginPath(); c.ellipse(rx, ry, 13, 6, 0, 0, TAU); c.fill();
-    c.beginPath(); c.moveTo(rx + 10, ry - 2); c.lineTo(rx + 19, ry - 12); c.lineTo(rx + 23, ry - 10); c.lineTo(rx + 15, ry + 1); c.fill();
-    for (const [lx, ph] of [[-9, 0], [-6, 2], [7, 1], [10, 3]]) { c.save(); c.translate(rx + lx, ry + 3); c.rotate(Math.sin(p + ph) * 0.6); c.fillRect(-1, 0, 2, 11); c.restore(); }
-    c.beginPath(); c.moveTo(rx - 12, ry - 2); c.quadraticCurveTo(rx - 20, ry + 2, rx - 18, ry + 9); c.lineTo(rx - 15, ry + 2); c.fill();
-    c.fillRect(rx - 3, ry - 17, 7, 12); c.beginPath(); c.arc(rx + 0.5, ry - 20, 3.4, 0, TAU); c.fill();
-    c.fillRect(rx - 7, ry - 23, 15, 2); c.fillRect(rx - 3, ry - 27, 7, 5);
-    if (Math.random() < 0.5) B.dust.push([rx - 12, ry + 8, 1]);
-    c.fillStyle = 'rgba(120,60,40,0.3)';
-    for (const d of B.dust) { d[2] -= dt * 0.8; d[0] -= dt * 14; d[1] -= dt * 4; c.globalAlpha = Math.max(0, d[2]); c.beginPath(); c.arc(d[0], d[1], (1 - d[2]) * 6 + 1, 0, TAU); c.fill(); }
-    c.globalAlpha = 1;
-    B.dust = B.dust.filter(d => d[2] > 0);
-    // vinyet
-    const v = c.createRadialGradient(W / 2, H * 0.55, H * 0.3, W / 2, H * 0.55, W * 0.75);
-    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.5)');
-    c.fillStyle = v; c.fillRect(0, 0, W, H);
+    if (!document.hidden && !$('#mainmenu').classList.contains('hidden')) this.camp.update(dt);
   },
 };
 
