@@ -220,8 +220,7 @@ const HomeSystems = {
     // çarpışma, bina iç çarpışması, chunk ve harita
     for (let y = h.ty - 2; y < h.ty + FH + 2; y++) for (let x = h.tx - 2; x < h.tx + FW + 2; x++) {
       const i = y * WW + x;
-      W.solid[i] = (TINFO[W.tile[i]].solid || SOLID_O[W.obj[i]] || (W.flags[i] & 8)) ? 1 : 0;
-      if (W.solid[i] && TRUNK_O[W.obj[i]] && !TINFO[W.tile[i]].solid && !(W.flags[i] & 8)) W.solid[i] = 5;
+      W.solid[i] = W.baseSolid(i);
     }
     if (b && b.enter) W.buildingSolid(b);
     W.pathVer++;

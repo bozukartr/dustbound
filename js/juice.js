@@ -113,6 +113,12 @@ const Juice = {
   /* o anki aşama (tek nesne): lie (yatış), sit (q: doğrulma), kneel, crouch (q: kalkış); ang çizim açısı */
   risePose(e) {
     const R = e.rise, u = Math.min(1, R.t / R.dur), k = R.k0 === undefined ? u : u < 0 ? R.k0 : R.k0 + (R.k1 - R.k0) * u, p = this._rp || (this._rp = { stage: '', ang: 0, q: 0 }), face = R.a0 + Math.PI;
+    // Oturma geçişini kesikli yatış aşamalarına bölme.
+    if (R.seat) {
+      p.stage = 'seat'; p.ang = face; p.q = R.k1 < R.k0 ? Math.max(0, u) : 1 - Math.max(0, u);
+      p.chair = R.seat === 'chair';
+      return p;
+    }
     if (k < 0.14) { p.stage = 'lie'; p.ang = R.a0; p.q = 0; }
     else if (k < 0.5) { p.stage = 'sit'; p.ang = face; p.q = (k - 0.14) / 0.36; }
     else if (k < 0.76) { p.stage = 'kneel'; p.ang = face; p.q = 0; }
@@ -121,6 +127,7 @@ const Juice = {
   },
   /* Spr.human / melez human duruş seçenekleri */
   riseSt(p) {
+    if (p.stage === 'seat') return { sit: 1, chair: p.chair, seatK: p.q };
     return p.stage === 'lie' ? { lying: true, noPool: true } : p.stage === 'sit' ? { sit: p.q } : p.stage === 'kneel' ? { kneel: 'rise' } : p.q < 0.6 ? { crouch: true } : {};
   },
   riseTick(e, dt) {
@@ -150,7 +157,8 @@ const Juice = {
     else if (p === 'sleep') this.rise(e, this.RISE_T, 0, { a0: a });                        // uyanıp kalkar
     else if (p === 'sit') this.rise(e, ch ? 0.35 : 0.55, 0, { a0: a, k0: ch ? 0.76 : 0.5 });  // oturduğu yerden kalkar
     else if (s === 'sit') this.rise(e, ch ? 0.35 : 0.6, 0, { a0: a, k0: 1, k1: ch ? 0.76 : 0.5 });   // oturur
-    else this.rise(e, 0.9, 0, { a0: a, k0: 1, k1: 0 });                                    // yatar
+    else this.rise(e, 0.9, 0, { a0: a, k0: 1, k1: 0 });
+    if ((p === 'sit' && !s) || (!p && s === 'sit')) e.rise.seat = ch ? 'chair' : 'ground';
   },
   near(e) { const P = G.player; return Math.abs(e.x - P.x) < 700 && Math.abs(e.y - P.y) < 500; },
 
@@ -158,7 +166,7 @@ const Juice = {
      Yükü alırken yüke dönüp diz çöker, iki eliyle kavrar; doğrulurken yük yay çizerek yerden omzuna kalkar. Bırakırken
      omuzdan indirip önüne koyar, doğrulur. Kısa sürer, bu sürede oyuncu kıpırdamaz. Yük bırakıldığı an yerdedir (yalnız
      çizimi iner); kaldırırken bırakılırsa o yükseklikten iner. */
-  LIFT_T: 0.55, LOWER_T: 0.45,
+  LIFT_T: 0.86, LOWER_T: 0.74,
   lift(P, e) {
     P.lift = { t: 0, dur: this.LIFT_T, x: e.x, y: e.y, a: e.ang || 0 }; P.lower = null;
     if (dist2(e.x, e.y, P.x, P.y) > 9) P.ang = Math.atan2(e.y - P.y, e.x - P.x);
@@ -171,11 +179,12 @@ const Juice = {
     if (P.lift) return u < 0.35 ? 0 : u < 0.8 ? ez((u - 0.35) / 0.45) : 1;
     return u < 0.7 ? P.lower.h0 * (1 - ez(u / 0.7)) : 0;
   },
-  // oyuncunun duruşu: kaldırırken diz, doğrulurken çömelik; indirirken tersi
+  // Yükün yere değdiği karede iki el de kavrama noktasında.
   liftSt(P) {
-    const u = this.liftU(P);
-    if (P.lift) return u < 0.35 ? { kneel: 'lift' } : u < 0.8 ? { crouch: true } : {};
-    return u < 0.2 ? { crouch: true } : u < 0.75 ? { kneel: 'lift' } : { crouch: true };
+    const u = this.liftU(P), dest = P.lift || P.lower.e;
+    const down = P.lift ? u/.35 : u/.7;
+    const up = P.lift ? this.liftH(P) : clamp((u-.7)/.3,0,1);
+    return { kneel:'lift', ground:GroundMotion.sample('lift',dist(P.x,P.y,dest.x,dest.y),Math.min(1,down)*.4,.4,up) };
   },
   liftTick(P, dt) {
     const L = P.lift || P.lower, h1 = this.liftH(P);
@@ -535,6 +544,7 @@ const Juice = {
     if (!k.act) return;
     k.a += dt;
     const u = k.a;
+    if (k.act === 'count') { Antics.countHooves(e,k,dt); return; }
     if (k.act === 'look') { e.idleA = k.dir * Math.sin(Math.min(1, u / 2.4) * TAU) * 0.7; if (u > 2.4) k.act = null; }
     else if (k.act === 'hat') { e.hatK = Math.sin(Math.min(1, u / 0.7) * Math.PI); if (u > 0.7) k.act = null; }
     else if (k.act === 'shake') { e.nod = Math.sin(u * 22) * 1.6 * (1 - u / 0.8); if (u > 0.8) k.act = null; }
@@ -753,6 +763,7 @@ const Juice = {
   },
   /* Çatıların ve ağaçların üstü: bayraklar, çamaşır ipleri, toz şeytanları */
   drawHigh(ctx, x0, y0, x1, y1) {
+    if (G.antics.fish) Antics.drawFish(ctx,G.antics.fish,(x,y,z) => [x,y-z]);
     const W = G.world, t = G.t, w = FX.wind, BS = W.buildings;
     for (let bi = 0; bi < BS.length; bi++) {
       const b = BS[bi], bx = b.x * TS, by = b.y * TS;
@@ -799,6 +810,7 @@ const Juice = {
   },
   /* Işıklandırmadan sonra: ateş böcekleri ve birikintilerde gece ışığı yansıması */
   drawGlow(ctx, x0, y0) {
+    if (G.antics.swarm) Antics.drawSwarm(ctx,G.antics.swarm,(x,y,z) => [x-x0,y-y0-z]);
     const t = G.t;
     if (this.flies.length) {
       ctx.globalCompositeOperation = 'lighter';

@@ -25,11 +25,10 @@ const UI = {
     this.mapCanvas = $('#mapcanvas');
     this.mctx = this.mapCanvas.getContext('2d');
     this.menuCanvas = $('#menubg');
-    this.bgctx = this.menuCanvas.getContext('2d');
+    this.camp = new MenuCamp(this.menuCanvas);
     this.map = { zoom: 1, cx: 512, cy: 512, drag: null };
     $$('[data-g]').forEach(n => { n.innerHTML = Icons.glyph(n.dataset.g, n.closest('.core') ? (n.dataset.g === 'deadeye' ? '#7a1a10' : '#1a1612') : '#efe6d2'); });
     this.setupMapMouse();
-    this.menuVidInit();
     // karakter belgesinin yazı tipleri önceden yüklenir: ekran açılınca yedek yazı tipinden geçiş görünmesin
     if (document.fonts) for (const f of ["400 1em 'Old Standard TT'", "italic 400 1em 'Old Standard TT'", "700 1em 'Playfair Display'", "900 1em 'Playfair Display'", "400 1em 'Playfair Display SC'", "700 1em 'Playfair Display SC'", "400 1em 'Pinyon Script'"]) document.fonts.load(f, 'AaİıŞşĞğ').catch(() => {});
   },
@@ -689,6 +688,20 @@ const UI = {
   primary(it) { const ea = this.eActs(it), wa = this.wActs(it); return (!this.menuFirst(it) && ea[0]) || wa[0] || ea[0] || null; },
   /* iş tuşunun bu hedefte yapacağı bir şey var mı: basılı tutulan iş ya da kışkırtma */
   workFor(it) { return !!it && (this.wActs(it).length > 0 || !!this.qAct(it)); },
+  // Yürüyüş tuşu bırakılınca kalan kısa süzülme ilk komutu yutmasın.
+  settling(p) { return p.mv>.15 && !Input.moveVec().m; },
+  startReach(it,action) {
+    this.workTarget = this.holdTarget = null;
+    this.autoSearch = { player:G.player, action, label:it.label, x:it.x, y:it.y, t:0 };
+  },
+  // Basılı tutma, kısa dokunma ve menü aynı kavrama anını kullanır.
+  reachStep(p,it,a,t) {
+    const duration = a.hold || GroundMotion.tap, kind = a.dip ? 'pick' : a.kneel || 'loot';
+    if (p.mv>.15 || p.riding || p.carry || p.aiming || p.deadeye || p.hp<=0 ||
+        dist(p.x,p.y,it.x,it.y) > (kind==='pick' && !a.dip ? 26 : 48) || (!a.live && a.check && !a.check())) return false;
+    p.reachAt(kind,it.x,it.y,t,duration);
+    return true;
+  },
   interactUpdate(dt) {
     const P = G.player, I = Input;
     if (!I.down('interact') && !I.released('interact') && !this.workTarget) {
@@ -696,7 +709,7 @@ const UI = {
       if (this._scanT <= 0) { this.curInteract = G.findInteraction(); this._scanT = 0.1; }
     }
     const it = this.curInteract;
-    if (I.pressed('interact') && it && !this.workTarget) { this.holdTarget = it; this.holdT = 0; this.menuOpened = false; }
+    if (I.pressed('interact') && it && !this.workTarget && !this.autoSearch) { this.holdTarget = it; this.holdT = 0; this.menuOpened = false; }
     const tgt = this.holdTarget;
     let holdPct = 0;
     if (tgt) {
@@ -705,12 +718,14 @@ const UI = {
       // far: uzaktan seslenilen hedef (ör. bekleyişteki ödül avcısı, tutuklamaya gelen kanun adamı)
       if (!tgt.riding && !tgt.far && dist(P.x, P.y, tgt.x, tgt.y) > 48) this.holdTarget = null;
       else if (I.down('interact')) {
-        this.holdT += dt;
-        if (a0 && a0.hold) {
+        if (this.holdT || !a0?.hold || !GroundMotion.kinds.has(a0.kneel) || !this.settling(P)) this.holdT += dt;
+        if (a0 && a0.hold && this.holdT>0) {
           // E'de basılı tutulan yalnız yerden toplamadır (ot, mantar, parlayan şey)
           holdPct = Math.min(1, this.holdT / a0.hold);
-          if (a0.kneel) P.kneelAt(a0.kneel, tgt.x, tgt.y, 0.2);
-          if (this.holdT >= a0.hold) { this.holdTarget = null; this.curInteract = null; this._scanT = 0; a0.fn(); }
+          if (GroundMotion.kinds.has(a0.kneel)) {
+            if (!this.reachStep(P,tgt,a0,this.holdT)) { this.holdTarget=null; holdPct=0; }
+          } else if (a0.kneel) P.kneelAt(a0.kneel, tgt.x, tgt.y, 0.2);
+          if (this.holdTarget && this.holdT >= a0.hold) { this.holdTarget = null; this.curInteract = null; this._scanT = 0; a0.fn(); }
         } else if (hasMenu && this.holdT > 0.35 && !this.menuOpened) {
           this.menuOpened = true; this.holdTarget = null;
           this.contextMenu(tgt);
@@ -718,7 +733,8 @@ const UI = {
       } else if (I.released('interact')) {
         this.holdTarget = null;
         if (this.menuOpened) { /* seçenekler açıldı */ }
-        else if (a0 && !a0.hold) { if (a0.dip) P.kneelAt('work', tgt.x, tgt.y, 0.42); a0.fn(); this.curInteract = null; this._scanT = 0.05; }
+        else if (a0?.kneel==='pick' || a0?.dip) this.startReach(tgt,a0);
+        else if (a0 && !a0.hold) { a0.fn(); this.curInteract = null; this._scanT = 0.05; }
         // ilk eylem basılı tutulan bir toplamaysa kısa basış seçenekleri açar
         else if (a0) { if (all.length > 1 && this.holdT < 0.25) this.contextMenu(tgt); }
         // ilk eylem bir işse kısa basış seçenekleri açar (ör. Teslim Ol Q'da, Parayla Kurtul seçeneklerde)
@@ -729,9 +745,11 @@ const UI = {
     }
     const workPct = this.workUpdate(dt, it);
     const lines = [];
-    const shown = this.holdTarget || this.workTarget || it;
+    const shown = this.autoSearch || this.holdTarget || this.workTarget || it;
     let th = null;   // dokunmatik düğmelerin yanında yazan iş adı (js/touch.js)
-    if (shown) {
+    if (this.autoSearch) {
+      lines.push(`<div class="prompt-title">${shown.label}</div><div class="prompt holding" style="--p:${workPct.toFixed(2)}"><span>${this.autoSearch.action.n}</span></div>`);
+    } else if (shown) {
       const ea = this.eActs(shown), wa = this.wActs(shown), all = this.allActs(shown), qa = this.qAct(shown), mf = this.menuFirst(shown);
       const a0 = mf ? null : ea[0], w0 = wa[0];
       // görev rehberi: görevi ilerleten eylem işaretlenir; doğrudan ulaşılmayan bir seçenekse adı istemde yazar
@@ -778,6 +796,21 @@ const UI = {
      (atlı yolcu) iş ancak basılı tutulunca başlar. Döner: halkanın doluluğu */
   workUpdate(dt, it) {
     const P = G.player, I = Input;
+    // Menüden seçilen arama da oyun zamanı ile ilerler. Yürümek işlemi keser.
+    if (this.autoSearch) {
+      const job=this.autoSearch, { player, action }=job;
+      if (!job.t && player===P && this.settling(P)) {
+        job.wait=(job.wait || 0)+dt;
+        if (job.wait<.35) return 0;
+      }
+      job.t+=dt;
+      if (player !== P || !this.reachStep(P,job,action,job.t)) { this.autoSearch=null; return 0; }
+      const q = job.t / (action.hold || GroundMotion.tap);
+      if (q < 1) return q;
+      this.autoSearch = null; this.curInteract = null; this._scanT = 0;
+      action.fn();
+      return 0;
+    }
     if (P.aiming || P.deadeye) { this.workTarget = null; return 0; }   // kolda aynı tuş nişandayken Odak'tır
     if (I.pressed('work') && it && !this.holdTarget) {
       if (this.wActs(it).length) { this.workTarget = it; this.workT = 0; }
@@ -788,10 +821,13 @@ const UI = {
     const wa = this.wActs(tgt), w0 = wa[0], qa = this.qAct(tgt);
     if (!w0 || (!tgt.riding && !tgt.far && dist(P.x, P.y, tgt.x, tgt.y) > 48)) { this.workTarget = null; return 0; }
     if (I.down('work')) {
+      if (!this.workT && GroundMotion.kinds.has(w0.kneel) && this.settling(P)) return 0;
       this.workT += dt;
       const t = this.workT - (qa ? 0.25 : 0);
       if (t <= 0) return 0;
-      if (w0.kneel) P.kneelAt(w0.kneel, tgt.x, tgt.y, 0.2);   // yerdeki işte diz çöker (bağlama, arama, deri yüzme...)
+      if (GroundMotion.kinds.has(w0.kneel)) {
+        if (!this.reachStep(P,tgt,w0,t)) { this.workTarget=null; return 0; }
+      } else if (w0.kneel) P.kneelAt(w0.kneel, tgt.x, tgt.y, 0.2);   // yerdeki işte diz çöker (bağlama, arama, deri yüzme...)
       // live: koşul basılı tutarken de sürmeli (ör. gizlice bayıltırken haydut dönüp seni görürse yarıda kalır)
       if (w0.live && w0.check && !w0.check()) { this.workTarget = null; this.curInteract = null; this._scanT = 0; if (w0.fail) w0.fail(); return 0; }
       if (t >= w0.hold) {
@@ -818,9 +854,13 @@ const UI = {
       title: it.label, cls: 'context', items: acts.map(a => ({
         label: a.n, qe: a.qe, qn: a.qn, cls: a === pa ? 'pref' : '', fn: () => {
           this.pop();
-          if (a.check && !a.check()) { if (a.fail) a.fail(); else this.feed(Tr`Önce çömelerek (${Input.glyph('crouch')}) sakince yaklaş.`, 'warn'); return; }
+          if (a.check && !a.check()) { if (a.fail) a.fail(); else if (!GroundMotion.kinds.has(a.kneel)) this.feed(Tr`Önce çömelerek (${Input.glyph('crouch')}) sakince yaklaş.`, 'warn'); return; }
+          if ((a.dip || GroundMotion.kinds.has(a.kneel)) && !a.live && !a.nofade) {
+            this.startReach(it,a);
+            return;
+          }
           // nofade: kendi animasyonu olan iş (ör. kapı kırma) kararmadan yapılır
-          if (a.hold && !a.nofade) { this.fade(() => a.fn(), ''); } else { if (a.dip) G.player.kneelAt('work', it.x, it.y, 0.42); a.fn(); }
+          if (a.hold && !a.nofade) this.fade(() => a.fn(), ''); else a.fn();
         },
       })),
     });
@@ -935,7 +975,7 @@ const UI = {
     for (let pi = 0; pi < W.pois.length; pi++) {
       const p = W.pois[pi];
       if (p.gone || (!G.discovered.has(p.id) && !G.rumored.has(p.id))) continue;   // toplanan kamp haritadan kalkar
-      icon(p.x, p.y, G.rumored.has(p.id) && !G.discovered.has(p.id) ? 'question' : (PICON[p.kind === 'landmark' ? p.type : p.kind] || 'eye'), '#efe6d2', p.kind === 'camp' ? 'rgba(130,20,14,0.9)' : null);
+      icon(p.x, p.y, G.rumored.has(p.id) && !G.discovered.has(p.id) ? 'question' : (p.icon || PICON[p.kind === 'landmark' ? p.type : p.kind] || 'eye'), '#efe6d2', p.kind === 'camp' ? 'rgba(130,20,14,0.9)' : null);
     }
     if (G.camp) icon(G.camp.x, G.camp.y, 'tent', '#efe6d2');
     // gözcülükle işaretlenenler (js/binoculars.js): yırtıcı ve haydut kırmızı
@@ -1480,7 +1520,7 @@ const UI = {
       const [x, y] = toS(p.x, p.y);
       c.fillStyle = p.kind === 'camp' ? 'rgba(150,20,20,0.85)' : 'rgba(40,24,12,0.85)';
       c.beginPath(); c.arc(x, y, 9, 0, TAU); c.fill();
-      const im = Icons.img(rum && !known ? 'question' : (PICON[p.kind === 'landmark' ? p.type : p.kind] || 'eye'), '#f0e4c8', 32);
+      const im = Icons.img(rum && !known ? 'question' : (p.icon || PICON[p.kind === 'landmark' ? p.type : p.kind] || 'eye'), '#f0e4c8', 32);
       if (ok(im)) c.drawImage(im, x - 6.5, y - 6.5, 13, 13);
       if (M.zoom > 2.2 && known) { c.font = 'italic 12px "IM Fell English", serif'; c.fillStyle = '#2a1a0e'; c.fillText(p.n, x, y + 17); c.font = '13px serif'; }
       if ((p.kind === 'property' && G.props.includes(p.prop)) || p.kind === 'home') { c.strokeStyle = '#e8c860'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 11, 0, TAU); c.stroke(); }
@@ -1937,25 +1977,46 @@ const UI = {
       return h + `</div><p class="jr-note">${Tr`Her kasabada tanışabileceğin biri yaşıyor (haritada ♥). Onlarla her gün sohbet et, hediye ver. Yakınlık 80'e ulaştığında ve bir mülkün olduğunda evlenme teklif edebilirsin.`}</p>`;
     }
     if (t === 5) return this.bizJournal();
-    if (t === 6) return G.questJournal();
+    if (t === 6) return G.questJournal() + this.fieldJournal();
     if (t === 7) return this.townsJournal();
     return this.guideHtml();
   },
   /* Kasabalar: her kasabanın gelişmişliği ve gidişatı, son gelişmeler (js/develop.js) */
+  fieldJournal() {
+    const pages = G.world.pois.filter(p => p.type === 'trail');
+    const read = p => G.fieldNotes[p.id];
+    let h = `<h3 class="jr-sub">${Tr('Yol notları')} · ${pages.filter(read).length}/${pages.length}</h3>`;
+    for (const group of new Set(pages.map(p => p.group))) {
+      const list = pages.filter(p => p.group === group);
+      if (!list.some(p => read(p) || G.discovered.has(p.id) || G.rumored.has(p.id))) continue;
+      h += `<h3 class="jr-sub">${list[0].title} · ${list.filter(read).length}/${list.length}</h3>`;
+      for (const p of list) {
+        if (!read(p) && !G.discovered.has(p.id) && !G.rumored.has(p.id)) continue;
+        h += `<p class="jr-note"><b>${p.step+1}. ${p.n}</b> · ${read(p) ? p.note : Tr('Haritada işaretli. Tabelaya bak.')}</p>`;
+      }
+    }
+    return h;
+  },
   townsJournal() {
     const D = G.dev;
     if (!D) return '';
     const y = G.year, rank = (t) => (D.towns[t.id].ghost ? -1 : D.towns[t.id].tier);
     let h = `<div class="jr-dev-h">${Tr`${y} • ${G.eraOf(y).n} dönemi`}</div>`;
+    h += `<p class="jr-note">${Tr`Toplam nüfus · ${G.population()} kişi`}</p>`;
     h += `<table class="jr-biz jr-towns"><tr><th>${Tr`Kasaba`}</th><th>${Tr`Durum`}</th><th>${Tr`Nüfus`}</th><th>${Tr`Gidişat`}</th><th>${Tr`Türü`}</th></tr>`;
     for (const t of [...G.world.towns].sort((a, b) => rank(b) - rank(a) || a.n.localeCompare(b.n))) {
       const S = D.towns[t.id];
       const tr = S.ghost ? ['gh', Tr('terk edilmiş')] : D.y <= START_YEAR ? ['eq', '—'] : S.g > 0.01 ? ['up', Tr('▲ büyüyor')] : S.g < -0.01 ? ['dn', Tr('▼ geriliyor')] : ['eq', Tr('■ durgun')];
       // nüfus; altında kuruluştan beri gelen yeni binalar ve tahta perdeyle kapananlar
       const nb = G.devBuilt(t), ns = G.devShutN(t), sub = [nb ? Tr`${nb} yeni bina` : '', ns ? Tr`${ns} kapalı` : ''].filter(Boolean).join(' · ');
-      h += `<tr><td>${t.n}${t.station ? ' 🚂' : ''}</td><td>${G.devTierName(t)}<div class="dv-bar"><i style="width:${S.ghost ? 0 : Math.round(clamp(S.prog, 0, 1) * 100)}%"></i></div></td><td>${G.devPop(t)}${sub ? `<div class="jr-sm">${sub}</div>` : ''}</td><td class="dv-${tr[0]}">${tr[1]}</td><td>${G.devKind(t).n}</td></tr>`;
+      h += `<tr><td>${t.n}${t.station ? ' 🚂' : ''}</td><td>${G.devTierName(t)}<div class="dv-bar"><i style="width:${S.ghost ? 0 : Math.round(clamp(S.prog, 0, 1) * 100)}%"></i></div></td><td>${G.population(t)}${sub ? `<div class="jr-sm">${sub}</div>` : ''}</td><td class="dv-${tr[0]}">${tr[1]}</td><td>${G.devKind(t).n}</td></tr>`;
     }
-    h += `</table><h3 class="jr-sub">${Tr`Son gelişmeler`}</h3>`;
+    h += '</table>';
+    if (G.memorials.length) h += '<h3 class="jr-sub">' + Tr('Son vefatlar') + '</h3>' + G.memorialList(G.memorials.slice(-8));
+    const news = (G.settlement?.news || []).slice(-10).reverse();
+    if (news.length) h += `<h3 class="jr-sub">${Tr('Kasaba haberleri')}</h3><ul class="jr-news">${news.map(n =>
+      `<li><b>${START_YEAR + Math.floor(n.d/G.dpy)}</b>${escapeHtml(n.text)}</li>`).join('')}</ul>`;
+    h += `<h3 class="jr-sub">${Tr`Son gelişmeler`}</h3>`;
     const L = D.log.slice(-12).reverse().map(e => G.devStory(e)).filter(Boolean);
     h += L.length ? `<ul class="jr-news">${L.map(s => `<li><b>${s.y}</b>${s.s}</li>`).join('')}</ul>`
       : `<p class="jr-note">${Tr`Henüz kayda değer bir gelişme yok. Kasabalar yıllar içinde büyür ya da geriler; gazeteler ve kasabalılar olan biteni anlatır.`}</p>`;
@@ -2517,8 +2578,8 @@ const UI = {
       title: b.name, sub: () => Tr`${sub ? sub.n + ' • ' : ''}${G.timeStr()}`, wallet: true, cls: 'building',
       build: () => {
         const it = [];
-        const closed = (G.hour < 6 || G.hour > 22) && !['saloon', 'hotel', 'sheriff', 'station', 'church', 'mine', 'lumber', 'docks', 'ranch', 'stable', 'cantina', 'gambling', 'warehouse', 'club'].includes(b.type);
-        if (closed) { it.push({ html: `<p class="closed">${Tr`Dükkan kapalı. Açılış saati 06:00.`}</p>` }); if (svc.includes('rob')) it.push({ label: Tr('Kapıyı Kır ve Soy'), icon: '🔫', fn: () => this.robStore(b, true) }); return it; }
+        const closed = !G.shopHours(b);
+        if (closed) { it.push({ html: `<p class="closed">${G.shopNotice(b)}</p>` }); if (svc.includes('rob')) it.push({ label: Tr('Kapıyı Kır ve Soy'), icon: '🔫', fn: () => this.robStore(b, true) }); return it; }
         if (P.masked && b.type !== 'fence') {
           it.push({ html: `<p class="closed">${b.type === 'sheriff' ? Tr('"Maskeyle şerif ofisine mi giriyorsun? Çıkar onu, hemen!"') : b.type === 'bank' ? Tr('"Maskeli müşteriye hizmet yok. Çıkar onu ya da defol."') : Tr('"Maskeni çıkar, yoksa sana hizmet etmem."')}</p>` });
           it.push({ icon: '🎭', label: Tr('Maskeyi Çıkar'), fn: () => G.toggleMask(null, true) });
@@ -3816,7 +3877,7 @@ const UI = {
     m.focusFirst();
     this.updatePauseState();
     Audio_.playMusic('menu');
-    this.initMenuBg();
+    this.menuBg(0);
   },
   /* Kayıt yuvaları. mode: 'load' (yükle) ya da 'new' (yeni hayat için yuva seç) */
   openSlots(mode) {
@@ -4054,170 +4115,9 @@ const UI = {
     if (Input.device !== 'pad' && Input.device !== 'touch' && !Platform.deck) { const ni = $('#cr-name', el); if (ni) { ni.focus(); ni.select(); } }
   },
 
-  /* Ana menü arka planı: gün batımında çöl (paralaks, döngüsel) */
-  initMenuBg() {
-    const c = this.menuCanvas;
-    const W = 480, H = clamp(Math.round(480 * innerHeight / Math.max(1, innerWidth)), 200, 420);
-    c.width = W; c.height = H;
-    const R = new RNG(77);
-    const L = W * 2; // döngü uzunluğu
-    const wave = (n, amp) => { const a = []; for (let k = 0; k < n; k++) a.push([R.int(1, 3 + k * 3), R.range(0, TAU), amp / (k + 1)]); return a; };
-    const hor = Math.round(H * 0.64);
-    this.bg = {
-      t: 0, W, H, L, hor, rider: -60, dust: [],
-      layers: [
-        { w: wave(4, 1), base: hor - 4, amp: 46, mesa: true, col: '#6a3048', spd: 3 },
-        { w: wave(5, 1), base: hor + 6, amp: 26, mesa: false, col: '#44202e', spd: 8 },
-        { w: wave(5, 1), base: hor + 26, amp: 14, mesa: false, col: '#2a1219', spd: 16 },
-      ],
-      stars: Array.from({ length: 70 }, () => [R.range(0, W), R.range(0, hor * 0.55), R.range(0.3, 1), R.range(0, 6)]),
-      clouds: Array.from({ length: 7 }, () => [R.range(0, W), R.range(hor * 0.18, hor * 0.62), R.range(40, 110), R.range(2, 5), R.range(1, 3)]),
-      cacti: Array.from({ length: 7 }, () => [R.range(0, L), R.range(0.7, 1.3), R.int(0, 2)]),
-      poles: Array.from({ length: 6 }, (_, i) => i * (L / 6)),
-      scrub: Array.from({ length: 40 }, () => [R.range(0, L), R.range(0, 1), R.range(2, 5)]),
-      birds: Array.from({ length: 5 }, (_, i) => [W * 0.62 + i * 9, hor * 0.34 + (i % 2) * 6 + i * 2, R.range(0, 6)]),
-    };
-  },
-  /* Ana menü arka plan videosu (video/menu.mp4, yoksa menu.webm): sessiz döngü.
-     Oyun açılırken (açılış videosu sürerken) önden yüklenir; menü açılır açılmaz ilk karesi (menu.jpg)
-     görünür, video hazır olunca kesintisiz oynamaya başlar. Çizilen piksel sahne yalnızca video
-     açılamazsa çizilir. Menüden çıkınca durur, menüye dönünce yeniden oynar. */
-  MENUVID: ['video/menu.mp4', 'video/menu.webm'],
-  MENUPOSTER: 'video/menu.jpg',
-  menuVidInit() {
-    const v = document.getElementById('menuvid');
-    if (!v || v.dataset.ready || window.__testNoMenuVid) return;
-    v.dataset.ready = '1';
-    v.muted = true;
-    v.poster = window.__menuVidPoster || this.MENUPOSTER;
-    v.addEventListener('playing', () => v.classList.add('on'));
-    // kaynakların hepsi açılamazsa çizilen sahneye dön
-    const fail = () => { this._mvFail = true; v.classList.remove('on'); $('#mainmenu').classList.remove('vid'); };
-    for (const src of window.__menuVidSrc || this.MENUVID) {
-      const s = document.createElement('source');
-      s.src = src; s.type = src.endsWith('.webm') ? 'video/webm' : 'video/mp4';
-      v.appendChild(s);
-    }
-    const last = v.querySelector('source:last-child');
-    if (last) last.addEventListener('error', fail);
-    v.addEventListener('error', fail);
-    $('#mainmenu').classList.add('vid');
-    v.load();
-  },
-  menuVid(on) {
-    const v = document.getElementById('menuvid');
-    if (!v || this._mvOn === on) return;
-    this._mvOn = on;
-    if (!on) { if (!v.paused) v.pause(); return; }
-    if (this._mvFail || !v.dataset.ready) return;
-    const p = v.play();
-    if (p && p.catch) p.catch(() => {});
-  },
+  // Intro ayrı oynar. Kamp sadece ana menü görünürken oyun saatiyle ilerler.
   menuBg(dt) {
-    // video (ya da yüklenirken ilk karesi) görünüyorsa çizilen sahne çizilmez
-    if ($('#mainmenu').classList.contains('vid')) return;
-    const c = this.bgctx;
-    if (!this.bg || this.bg.W !== this.menuCanvas.width || Math.abs(this.bg.H - clamp(Math.round(480 * innerHeight / Math.max(1, innerWidth)), 200, 420)) > 4) this.initMenuBg();
-    const B = this.bg, W = B.W, H = B.H, hor = B.hor, L = B.L;
-    B.t += dt;
-    // gökyüzü
-    const g = c.createLinearGradient(0, 0, 0, hor + 10);
-    g.addColorStop(0, '#120c26'); g.addColorStop(0.35, '#3c1d44'); g.addColorStop(0.62, '#a8384a'); g.addColorStop(0.84, '#e8763a'); g.addColorStop(1, '#f8c068');
-    c.fillStyle = g; c.fillRect(0, 0, W, hor + 10);
-    for (const [x, y, a, p] of B.stars) { c.fillStyle = `rgba(255,240,220,${a * (0.55 + 0.45 * Math.sin(B.t * 1.5 + p)) * (1 - y / (hor * 0.55))})`; c.fillRect(x, y, 1, 1); }
-    // güneş
-    const sx = W * 0.64, sy = hor - 6;
-    const sg = c.createRadialGradient(sx, sy, 4, sx, sy, W * 0.45);
-    sg.addColorStop(0, 'rgba(255,220,150,0.55)'); sg.addColorStop(0.25, 'rgba(255,160,80,0.22)'); sg.addColorStop(1, 'rgba(255,120,60,0)');
-    c.fillStyle = sg; c.fillRect(0, 0, W, hor + 10);
-    c.fillStyle = '#ffe2a0'; c.beginPath(); c.arc(sx, sy, 22, 0, TAU); c.fill();
-    c.fillStyle = '#fff2c8'; c.beginPath(); c.arc(sx, sy, 16, 0, TAU); c.fill();
-    // bulutlar
-    for (const cl of B.clouds) {
-      cl[0] -= dt * cl[4];
-      if (cl[0] + cl[2] < 0) cl[0] = W + 10;
-      const [x, y, w, h] = cl;
-      const warm = y / hor;
-      c.fillStyle = `rgba(${Math.round(120 + warm * 130)},${Math.round(60 + warm * 70)},${Math.round(90 - warm * 20)},0.55)`;
-      c.beginPath(); c.ellipse(x + w / 2, y, w / 2, h, 0, 0, TAU); c.fill();
-      c.fillStyle = `rgba(255,${Math.round(150 + warm * 60)},120,${0.18 + warm * 0.2})`;
-      c.fillRect(x + w * 0.15, y + h * 0.4, w * 0.7, 1);
-    }
-    // kuşlar
-    c.strokeStyle = 'rgba(30,10,20,0.8)'; c.lineWidth = 1;
-    for (const b of B.birds) {
-      b[0] -= dt * 10; if (b[0] < -10) b[0] = W + 20;
-      const f = Math.sin(B.t * 7 + b[2]) * 2;
-      c.beginPath(); c.moveTo(b[0] - 3, b[1] - f); c.lineTo(b[0], b[1]); c.lineTo(b[0] + 3, b[1] - f); c.stroke();
-    }
-    // tepe katmanları (periyodik)
-    const hAt = (Lr, x) => {
-      let s = 0;
-      for (const [k, ph, a] of Lr.w) s += Math.sin(TAU * k * x / L + ph) * a;
-      if (Lr.mesa) { const m = clamp((s - 0.15) * 5, 0, 1); return Lr.base - m * Lr.amp - (s + 1) * 3; }
-      return Lr.base - (s + 1) * Lr.amp * 0.5;
-    };
-    for (const Lr of B.layers) {
-      const off = (B.t * Lr.spd) % L;
-      c.fillStyle = Lr.col;
-      c.beginPath(); c.moveTo(0, H);
-      for (let x = 0; x <= W + 2; x += 2) c.lineTo(x, hAt(Lr, (x + off) % L));
-      c.lineTo(W, H); c.closePath(); c.fill();
-      if (Lr.mesa) { // güneşin vurduğu kenar
-        c.strokeStyle = 'rgba(255,170,110,0.35)'; c.lineWidth = 1; c.beginPath();
-        for (let x = 0; x <= W; x += 2) { const y = hAt(Lr, (x + off) % L); x ? c.lineTo(x, y) : c.moveTo(x, y); }
-        c.stroke();
-      }
-    }
-    // zemin
-    const gy = hor + 34;
-    const gg = c.createLinearGradient(0, gy, 0, H);
-    gg.addColorStop(0, '#5a2c1c'); gg.addColorStop(0.5, '#3a1a12'); gg.addColorStop(1, '#1c0c08');
-    c.fillStyle = gg; c.fillRect(0, gy, W, H - gy);
-    c.fillStyle = 'rgba(255,150,90,0.12)'; c.fillRect(0, gy, W, 1);
-    const goff = (B.t * 26) % L;
-    c.fillStyle = 'rgba(120,60,40,0.8)';
-    for (const [x0, yy, w] of B.scrub) { const x = ((x0 - goff) % L + L) % L; if (x < W + 10) c.fillRect(x, gy + 4 + yy * (H - gy - 8), w, 1); }
-    // telgraf direkleri
-    c.fillStyle = '#0e0606'; c.strokeStyle = 'rgba(14,6,6,0.9)'; c.lineWidth = 0.7;
-    const poff = (B.t * 20) % L;
-    const px = B.poles.map(p => ((p - poff) % L + L) % L).sort((a, b) => a - b);
-    for (const x of px) { if (x > W + 20) continue; c.fillRect(x, gy - 30, 2, 32); c.fillRect(x - 6, gy - 28, 14, 1.5); }
-    c.beginPath();
-    for (let i = 0; i < px.length - 1; i++) { const a = px[i], b = px[i + 1]; if (a > W + 20) break; c.moveTo(a - 5, gy - 27); c.quadraticCurveTo((a + b) / 2, gy - 21, b - 5, gy - 27); }
-    c.stroke();
-    // kaktüsler
-    c.fillStyle = '#0a0404';
-    const coff = (B.t * 30) % L;
-    for (const [x0, s, kind] of B.cacti) {
-      const x = ((x0 - coff) % L + L) % L;
-      if (x > W + 30) continue;
-      const by = H - 6 - (1.3 - s) * 20;
-      c.fillRect(x, by - 30 * s, 5 * s, 30 * s);
-      c.beginPath(); c.arc(x + 2.5 * s, by - 30 * s, 2.5 * s, Math.PI, 0); c.fill();
-      if (kind !== 1) { c.fillRect(x - 7 * s, by - 17 * s, 7 * s, 3 * s); c.fillRect(x - 7 * s, by - 25 * s, 3 * s, 10 * s); }
-      if (kind !== 2) { c.fillRect(x + 5 * s, by - 13 * s, 6 * s, 3 * s); c.fillRect(x + 8 * s, by - 21 * s, 3 * s, 10 * s); }
-    }
-    // atlı siluet
-    B.rider += dt * 34;
-    if (B.rider > W + 60) B.rider = -60;
-    const rx = B.rider, ry = gy + (H - gy) * 0.35, p = B.t * 12;
-    c.fillStyle = '#080303';
-    c.beginPath(); c.ellipse(rx, ry, 13, 6, 0, 0, TAU); c.fill();
-    c.beginPath(); c.moveTo(rx + 10, ry - 2); c.lineTo(rx + 19, ry - 12); c.lineTo(rx + 23, ry - 10); c.lineTo(rx + 15, ry + 1); c.fill();
-    for (const [lx, ph] of [[-9, 0], [-6, 2], [7, 1], [10, 3]]) { c.save(); c.translate(rx + lx, ry + 3); c.rotate(Math.sin(p + ph) * 0.6); c.fillRect(-1, 0, 2, 11); c.restore(); }
-    c.beginPath(); c.moveTo(rx - 12, ry - 2); c.quadraticCurveTo(rx - 20, ry + 2, rx - 18, ry + 9); c.lineTo(rx - 15, ry + 2); c.fill();
-    c.fillRect(rx - 3, ry - 17, 7, 12); c.beginPath(); c.arc(rx + 0.5, ry - 20, 3.4, 0, TAU); c.fill();
-    c.fillRect(rx - 7, ry - 23, 15, 2); c.fillRect(rx - 3, ry - 27, 7, 5);
-    if (Math.random() < 0.5) B.dust.push([rx - 12, ry + 8, 1]);
-    c.fillStyle = 'rgba(120,60,40,0.3)';
-    for (const d of B.dust) { d[2] -= dt * 0.8; d[0] -= dt * 14; d[1] -= dt * 4; c.globalAlpha = Math.max(0, d[2]); c.beginPath(); c.arc(d[0], d[1], (1 - d[2]) * 6 + 1, 0, TAU); c.fill(); }
-    c.globalAlpha = 1;
-    B.dust = B.dust.filter(d => d[2] > 0);
-    // vinyet
-    const v = c.createRadialGradient(W / 2, H * 0.55, H * 0.3, W / 2, H * 0.55, W * 0.75);
-    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.5)');
-    c.fillStyle = v; c.fillRect(0, 0, W, H);
+    if (!document.hidden && !$('#mainmenu').classList.contains('hidden')) this.camp.update(dt);
   },
 };
 

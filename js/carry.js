@@ -367,7 +367,7 @@ const CarrySystems = {
     // Kızıl Jack: tapuyu üstünden alma eylemi öbür seçeneklerin başına eklenir
     if (e.quest === 'rival') { const ja = this.rivalActions(e); if (ja.length) { const add0 = add; add = (x, y, l, acts, p, tk) => add0(x, y, l, ja.concat(acts), p, tk); } }
     if (e.dead) {
-      if (!e.looted) add(e.x, e.y, e.name, [{ n: Tr('Cesedi Ara'), hold: 0.8, kneel: 'work', fn: () => this.lootBody(e) }], 0, take);
+      if (!e.looted) add(e.x, e.y, e.name, [{ n: Tr('Cesedi Ara'), hold: ActorMotion.lootDuration, kneel: 'loot', check: () => e.dead && !e.looted && !e.remove, fn: () => this.lootBody(e) }], 0, take);
       else {
         const acts = [take];
         if (P.has('shovel')) acts.push({ n: Tr('Göm'), hold: 3, kneel: 'work', fn: () => this.buryBody(e) });
@@ -378,7 +378,7 @@ const CarrySystems = {
     if (e.state === 'lassoed') { add(e.x, e.y, e.name, [{ n: Tr('Bağla'), hold: 1, kneel: 'work', fn: () => this.hogtie(e) }], 2); return true; }
     if (e.state === 'surrender') { add(e.x, e.y, Tr`${e.name} (teslim oldu)`, [{ n: Tr('Bağla'), hold: 1, kneel: 'work', fn: () => this.hogtie(e) }], 2); return true; }
     // bağlı ya da baygın birinin üstü öldürmeden aranır (masumsa soygun sayılır)
-    const search = { n: Tr('Üstünü Ara'), hold: 0.8, kneel: 'work', fn: () => this.searchNpc(e) };
+    const search = { n: Tr('Üstünü Ara'), hold: ActorMotion.lootDuration, kneel: 'loot', check: () => (e.state === 'downed' || e.state === 'tied') && !e.looted && !e.dead && !e.remove, fn: () => this.searchNpc(e) };
     if (e.state === 'downed') { add(e.x, e.y, Tr`${e.name} (yaralı)`, [{ n: Tr('Bağla'), hold: 1, kneel: 'work', fn: () => this.hogtie(e) }].concat(e.looted ? [] : [search]), 2, take); return true; }
     if (e.state === 'tied') {
       const acts = [take, { n: Tr('Serbest Bırak'), hold: 0.8, kneel: 'work', fn: () => this.untie(e) }];

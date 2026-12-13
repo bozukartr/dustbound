@@ -19,6 +19,7 @@
 /* Meslekler. out: dışarıda görünen iş, away: kasaba dışında çalışır */
 const OCCS = {
   keeper:    { n: 'Esnaf' },
+  employee:  { n: 'Dükkân çalışanı' },
   laborer:   { n: 'Hamal', out: 'haul' },
   sweeper:   { n: 'Lambacı', out: 'sweep' },
   newsboy:   { n: 'Gazeteci Çocuk', out: 'news', kid: 1 },
@@ -363,6 +364,7 @@ class Wagon extends Ent {
   trail(init) {
     // otomobil: oyuncu sürerken gövde ön noktanın tam arkasındadır (dönüşü arka dingilin çevresinde: updateRiding);
     // yolda giden otomobilde arka dingil ön noktanın izinden sürüklenir: arka tekerlekler yana kaymaz, virajın içinden geçer
+    const oldX = this.bx, oldY = this.by;
     if (this.motor) {
       const l = CAR_DIM.l, ra = CAR_DIM.ra;
       if (init || this.bx === undefined || this.rider === G.player) this.bang = this.ang;
@@ -371,12 +373,16 @@ class Wagon extends Ent {
         this.bang = this.ang - clamp(angDiff(this.bang, this.ang), -0.6, 0.6);   // direksiyon kilidi: keskin köşede arka biraz savrulur
       }
       this.bx = this.x - Math.cos(this.bang) * l; this.by = this.y - Math.sin(this.bang) * l;
-      return;
+    } else {
+      const hx = this.x - Math.cos(this.ang) * WAGON_HITCH, hy = this.y - Math.sin(this.ang) * WAGON_HITCH;
+      if (init || this.bx === undefined) this.bang = this.ang;
+      else this.bang = Math.atan2(hy - this.by, hx - this.bx);
+      this.bx = hx - Math.cos(this.bang) * WAGON_OFF; this.by = hy - Math.sin(this.bang) * WAGON_OFF;
     }
-    const hx = this.x - Math.cos(this.ang) * WAGON_HITCH, hy = this.y - Math.sin(this.ang) * WAGON_HITCH;
-    if (init || this.bx === undefined) this.bang = this.ang;
-    else this.bang = Math.atan2(hy - this.by, hx - this.bx);
-    this.bx = hx - Math.cos(this.bang) * WAGON_OFF; this.by = hy - Math.sin(this.bang) * WAGON_OFF;
+    if (!init && oldX !== undefined) {
+      const travel = (this.bx - oldX) * Math.cos(this.bang) + (this.by - oldY) * Math.sin(this.bang);
+      this.wheelTravel = (this.wheelTravel || 0) + travel;
+    }
   }
   get seat() {
     // otomobilde sürücü solda, ön koltukta
@@ -626,12 +632,15 @@ class Wagon extends Ent {
     this.ang = turnTo(this.ang, a, dt * 2.6);
     this.spd += clamp(target - this.spd, -90 * dt, (this.motor ? 48 : 30) * dt);
     // son güvence: bu adım başka bir arabayla üst üste binmeyi artırıyorsa atma
-    const ox = this.x, oy = this.y, obx = this.bx, oby = this.by, obang = this.bang, ov0 = this.maxOverlap();
-    this.x += Math.cos(this.ang) * this.spd * dt; this.y += Math.sin(this.ang) * this.spd * dt;
+    const ox = this.x, oy = this.y, obx = this.bx, oby = this.by, obang = this.bang, travel = this.wheelTravel, ov0 = this.maxOverlap();
+    const step = this.spd * dt * (G.world.isWaterPx(ox, oy) ? this.slow() : 1);
+    const nx = ox + Math.cos(this.ang) * step, ny = oy + Math.sin(this.ang) * step;
+    const deep = Swimming.tooDeep(this, nx, ny);
+    this.x = nx; this.y = ny;
     this.trail();
     const ov1 = this.maxOverlap();
-    if (ov1 > 0.5 && ov1 > ov0 + 0.02 && !(this.ghostT > 0)) {
-      this.x = ox; this.y = oy; this.bx = obx; this.by = oby; this.bang = obang; this.spd = 0;
+    if (deep || (ov1 > 0.5 && ov1 > ov0 + 0.02 && !(this.ghostT > 0))) {
+      this.x = ox; this.y = oy; this.bx = obx; this.by = oby; this.bang = obang; this.wheelTravel = travel; this.spd = 0;
       this.jamT = (this.jamT || 0) + dt;
       // kilitlenme: görünmüyorsa yoluna gitmiş say, görünüyorsa geri dön ya da kısa süre sıkışarak geç
       if (this.jamT > 8 && !G.onScreen(this.x, this.y, 60)) { this.remove = true; return; }
@@ -670,11 +679,16 @@ class Wagon extends Ent {
     ctx.strokeStyle = '#3a2616'; ctx.lineWidth = 1.2 * WAGON_K; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(this.x + c * 4, this.y + s * 4); ctx.stroke();
     // gövde çizimi 19×11 px ölçüsünde: WAGON_K katına büyütülür
     ctx.save(); ctx.translate(this.bx, this.by); ctx.rotate(this.bang); ctx.scale(WAGON_K, WAGON_K);
-    Spr.shadow(ctx, 1, 2, 14, 7, 0.28);
-    // ön tekerlekler oka bağlı döner
+    const wheels = Swimming.wheels(this);
+    if (!wheels.some(q => q.depth)) Spr.shadow(ctx, 1, 2, 14, 7, 0.28);
     const steer = clamp(angDiff(this.bang, this.ang), -0.6, 0.6);
     ctx.fillStyle = '#1e140c';
-    for (const wy of [-6, 6]) { ctx.fillRect(-7 - 2.5, wy - 1, 5, 2); ctx.save(); ctx.translate(6, wy); ctx.rotate(steer); ctx.fillRect(-2.5, -1, 5, 2); ctx.restore(); }
+    for (let i = 0; i < 4; i++) {
+      ctx.save(); ctx.translate(i < 2 ? -7 : 6, i % 2 ? 6 : -6);
+      if (i >= 2) ctx.rotate(steer);
+      ctx.globalAlpha *= 1 - wheels[i].depth / 10;
+      ctx.fillRect(-2.5, -1, 5, 2); ctx.restore();
+    }
     if (this.cab) {
       // fayton: koyu gövde, arkada katlanır körük, önde sürücü yeri ve fenerler; yolcu taşırken körük arkaya katlıdır
       ctx.fillStyle = this.body; ctx.fillRect(-9, -5, 16, 10);
@@ -715,6 +729,131 @@ class Wagon extends Ent {
 
 const TownLifeSystems = {
   /* ---------------- sakinler ---------------- */
+  // Kasaba basamağının nüfusu ayrı kalır. Kayıtta göç edenlerin yalnızca
+  // kimliği, adresi ve kararları var. Varlıklar yakında yeniden kurulur.
+  census(start = this.day) {
+    if (!this.settlement) this.settlement = { people: [], news: [], offices: {}, start, last: -1, total: this.population() };
+    return this.settlement;
+  },
+  population(t) {
+    const places = t ? [t] : this.world.towns;
+    let n = places.reduce((s, a) => s + this.devPop(a), 0);
+    for (const p of this.settlement?.people || []) if ((!t || t.id === p.town) && this.resMem[p.id]?.dead === undefined) n++;
+    return n;
+  },
+  personalSeed(id) {
+    let n = this.seed | 0;
+    for (let i = 0; i < id.length; i++) n = Math.imul(n ^ id.charCodeAt(i), 16777619);
+    return n;
+  },
+  identity(id) {
+    const R = new RNG(this.personalSeed(id)), sex = R.chance(.52) ? 'f' : 'm';
+    const name = R.pick(NAMES[sex]) + ' ' + R.pick(NAMES.last);
+    const look = randomLook(sex,R);
+    look.coatLen = R.chance(.24) ? .65 : 0;
+    return { id, name, sex, look, jit: R.range(-.45,.45), soc: R.next() };
+  },
+  sheriffId(t) {
+    return t.id + ':office:' + (this.settlement?.offices[t.id] ?? 'first');
+  },
+  serviceYears(t) {
+    return 8 + Math.floor(hash2(this.personalSeed(this.sheriffId(t)), 14, 9)*5);
+  },
+  jobs(t) {
+    return t.buildings.filter(b => !b.shut && b.enter && b.staff && !b.def.lock &&
+      ['general','hotel','saloon','tailor','bakery','laundry','warehouse','cantina','mill','stable'].includes(b.type));
+  },
+  immigrant(p, t) {
+    const r = this.identity(p.id), R = new RNG(this.personalSeed(p.id) ^ 896);
+    const homes = t.buildings.filter(b => b.type === 'house' && !b.shut);
+    r.home = R.pick(homes) || t.buildings.find(b => b.enter && !b.shut) || t.buildings[0];
+    r.t = t; r.record = p; r.ei = 0; r.until = 0; r.ent = null;
+    r.inside = p.day === this.day ? 'away' : null;
+    if (p.retired) {
+      r.occ = 'elder'; r.look.hair = '#b3aba0'; r.inside = r.home;
+    } else {
+      const vacancy = R.pick(this.jobs(t));
+      if (vacancy && R.chance(.48)) { r.occ = 'employee'; r.work = vacancy; }
+      else r.occ = R.pick(['laborer','farmhand','drifter','sweeper']);
+    }
+    return r;
+  },
+  settleDay(d) {
+    const S = this.census(d-1);
+    if (S.last >= d) return;
+    S.last = d;
+    const towns = this.world.towns, active = towns.filter(t => !t.ghost);
+    const R = new RNG(this.personalSeed('settle:' + d));
+    const news = text => { S.news.push({ d, text }); if (S.news.length > 18) S.news.shift(); };
+    const join = (p,t) => {
+      S.people.push(p);
+      if (t._res) t._res.push(this.immigrant(p,t));
+    };
+    // Dönem bittiğinde eski şerif aynı kimlikle kasabada kalır.
+    for (const t of active) {
+      const since = S.offices[t.id] ?? S.start;
+      if (d-since < this.serviceYears(t)*this.dpy) continue;
+      const b = t.buildings.find(b => b.type === 'sheriff' && !b.shut);
+      if (!b) continue;
+      const id = this.sheriffId(t);
+      S.offices[t.id] = d;
+      const s = b.staffNpc;
+      if (s && !s.remove) { s.remove = true; b.staffNpc = null; }
+      if (s?.dead || this.resMem[id]?.dead !== undefined) continue;
+      join({ id, day:d, town:t.id, retired:Math.floor((d-since)/this.dpy) }, t);
+      news(Tr`${t.n} şerifi ${this.identity(id).name} emekli oldu. Görevi ${this.identity(this.sheriffId(t)).name} aldı.`);
+    }
+    if (!active.length) return;
+    // İş ve tren bağlantısı yeni gelenler için çekici. Bir yere yığıldıkça ağırlığı azalır.
+    const counts = new Map(active.map(t => [t, this.population(t)]));
+    const destination = (except, reason) => {
+      const options = active.filter(t => t.id !== except);
+      const weights = options.map(t => {
+        const trade = reason === 'work' ? this.jobs(t).length : 0;
+        const train = t.station ? (reason === 'travel' ? 4 : 1) : 0;
+        return (1 + (t.tier || 1) + train + trade) / counts.get(t);
+      });
+      let a = R.next()*weights.reduce((v,w) => v+w,0);
+      return options.find((t,i) => (a -= weights[i]) <= 0);
+    };
+    // Taşınma bir gün önce kararlaştırılır. Görünür ya da taşınan kişi
+    // yerinden silinmez. Kapıya ulaşıp şehirden çıkması beklenir.
+    let planned = false;
+    for (const p of S.people) {
+      if (p.retired || this.resMem[p.id]?.dead !== undefined) continue;
+      const src = towns.find(t => t.id === p.town);
+      if (!src) continue;
+      if (p.to) {
+        const to = active.find(t => t.id === p.to);
+        if (!to) { delete p.to; continue; }
+        const r = src._res?.find(v => v.id === p.id);
+        if (r?.ent || this.ents.some(e => !e.remove && e.res?.id === p.id) || this.player?.carry?.res?.id === p.id || this.horse?.load?.some(e => e?.res?.id === p.id)) continue;
+        if (r) src._res.splice(src._res.indexOf(r),1);
+        p.from = src.id; p.town = to.id; p.day = d; delete p.to;
+        if (to._res) to._res.push(this.immigrant(p,to));
+        news(Tr`${this.identity(p.id).name}, ${src.n} kasabasından ${to.n} kasabasına taşındı.`);
+      } else if (!planned) {
+        const mem = this.resMem[p.id], id = this.personalSeed(p.id);
+        const unsettled = src.ghost || mem?.robbed === d-1 || mem?.hurt === d-1;
+        const restless = hash2(id,1,62);
+        const work = this.devOf(src)?.g < -.01 && hash2(id,7,61) > .5;
+        const odds = .0006 + .012*restless**3 + (work ? .016 : 0);
+        if (!unsettled && (d-p.day <= this.dpy || hash2(id,d,193) >= odds)) continue;
+        const reason = unsettled ? 'quiet' : work ? 'work' : 'travel';
+        const to = destination(src.id, reason);
+        if (to) { p.to = to.id; p.reason = reason; planned = true; }
+      }
+    }
+    // En az bir yeni gelen. Kasaba gerilerse eksilen nüfusu başka kasabalar karşılar.
+    const now = this.population(), incoming = Math.max(1,S.total+1-now);
+    for (let i = 0; i < incoming; i++) {
+      const t = destination(), id = 'arrival:' + d + ':' + i;
+      join({ id, day:d, town:t.id },t);
+      counts.set(t,counts.get(t)+1);
+      if (!i) news(Tr`${this.identity(id).name}, ${t.n} kasabasına yerleşti.`);
+    }
+    S.total = now + incoming;
+  },
   residents(t) {
     if (t._res) return t._res;
     const W = this.world;
@@ -760,6 +899,14 @@ const TownLifeSystems = {
       }
     }
     for (const r of list) r.dead = !!(mem[r.id] && mem[r.id].dead !== undefined);
+    // Yeni iş rolleri eski sakinlerin kimlik ve yüz sırasını değiştirmez.
+    const jobs = this.jobs(t);
+    for (const r of list) if (jobs.length && r.occ === 'laborer' && hash2(this.personalSeed(r.id),8,22) < .36) {
+      r.occ = 'employee'; r.work = jobs[Math.floor(hash2(this.personalSeed(r.id),9,22)*jobs.length)];
+    }
+    for (const p of this.settlement?.people || []) {
+      if (p.town === t.id && mem[p.id]?.dead === undefined) list.push(this.immigrant(p,t));
+    }
     // kasaba yeniden yüklenirken dünyada kalan (omuzda, eyerde, bağlı) sakinler kendi kaydına yeniden bağlanır
     const P = this.player, h = this.horse;
     for (const e of [P && P.carry, ...((h && h.load) || []), ...this.ents]) {
@@ -772,7 +919,7 @@ const TownLifeSystems = {
   },
   mem(r) { this.resMem = this.resMem || {}; return this.resMem[r.id] || (this.resMem[r.id] = { op: 0 }); },
   opOf(r) { const m = this.resMem && this.resMem[r.id]; return (m && m.op) || 0; },   // kayıt oluşturmadan okur
-  occName(r) { return r.occ === 'keeper' ? KEEPER_N[r.work.type] || OCCS.keeper.n : OCCS[r.occ].n; },
+  occName(r) { return r.record?.retired ? Tr('Emekli şerif') : r.occ === 'employee' ? Tr`${r.work.name} çalışanı` : r.occ === 'keeper' ? KEEPER_N[r.work.type] || OCCS.keeper.n : OCCS[r.occ].n; },
   keeperOf(b) {
     const t = this.world.towns.find(x => x.id === b.town);
     if (!t) return null;
@@ -788,30 +935,120 @@ const TownLifeSystems = {
   },
 
   /* ---------------- günlük program ---------------- */
+  // Kişiliği sabit, koşulları günlük. Menü açmak, kasabadan çıkmak veya
+  // kaydı yeniden yüklemek aynı sabah için başka bir karar üretmez.
+  personalDay(r) {
+    const d = this.day;
+    if (r.today?.day === d) return r.today;
+    const id = this.personalSeed(r.id), roll = k => hash2(id,d,k);
+    const duty = hash2(id,7,61), sociable = r.soc ?? .5;
+    const m = this.resMem?.[r.id] || {};
+    const scared = Math.max(m.robbed ?? -10,m.hurt ?? -10,m.threat ?? -10) === d-1;
+    const tired = m.lateNight === d-1 || (d > 0 && hash2(id,d-1,21) < .1 + .32*sociable);
+    const late = roll(12) < .045 + (1-duty)*.29 + (tired ? .19 : 0);
+    const delay = late ? .4 + roll(13)*1.55 : roll(13)*.27 - .19*duty;
+    const early = scared || roll(14) < .035 + .16*(1-duty) + (tired ? .11 : 0);
+    const short = early ? 1.2 + roll(15)*2.7 : 0;
+    const relax = roll(16) < .025 + .29*(1-duty)**2;
+    const hurry = late && (duty > .38 || roll(17) < .36);
+    return r.today = { day:d, duty, late, tired, scared, delay, short, relax, hurry,
+      start: Math.max(6, 6 + delay), end: 22-short, talk: roll(21) < .1+.32*sociable,
+      breakAt: 10+roll(20)*5, shift: (roll(22)-.5)*.55 };
+  },
+  dayLine(r) {
+    const a = this.personalDay(r), h = this.hour;
+    if (r.record?.to) {
+      const t = this.world.towns.find(t => t.id === r.record.to);
+      if (t && r.record.reason === 'quiet') return Tr`Burada rahat uyuyamıyorum. ${t.n} tarafına gideceğim.`;
+      if (t && r.record.reason === 'work') return Tr`Burada iş azaldı. ${t.n} tarafında şansımı deneyeceğim.`;
+      if (t) return Tr`Yarın ${t.n} tarafında olacağım. Burada biraz fazla kaldım.`;
+    }
+    if (r.record?.retired) return Tr`${r.record.retired} yıl bu kasabanın şerifiydim. Artık sabahları acelem yok.`;
+    if (r.record?.from && this.day-r.record.day < 3) {
+      const t = this.world.towns.find(t => t.id === r.record.from);
+      if (t) return Tr`${t.n} tarafından yeni geldim. Daha sokakları öğreniyorum.`;
+    }
+    if (a.scared) return Tr('Dünden beri içim rahat değil. Bugün fazla oyalanmak istemiyorum.');
+    if (r.ent?.plan?.act === 'sit' && a.relax && r.occ !== 'elder') return Tr('İş biraz beklesin. Şurada soluklanacağım.');
+    if (a.hurry && h < 11 && ['employee','laborer','keeper','farmhand','miner','dockhand','lumberman'].includes(r.occ)) return Tr('Saati görmedim, geç kaldım. Akşam konuşsak?');
+    if (r.occ === 'employee' && h >= 18) return Tr`${r.work.name} bugün beni epey yordu. Paydos ettim.`;
+    if (r.occ === 'employee') return Tr`${r.work.name} için çalışıyorum. Bugün de dükkânı ben toparlayacağım.`;
+    if (r.occ === 'keeper' && h < a.end && a.short && !ALWAYS_OPEN.has(r.work.type) && !this.bizOf(r.work)) return Tr('Bugün kepengi erken indireceğim. Alacağın varsa şimdi al.');
+    if (a.duty > .8 && r.occ === 'laborer') return Tr('Bugün son sandığı indirmeden eve dönmem.');
+    return null;
+  },
+  // Bir öykünün ilk ipucunu yerel halktan alabilirsin. Bir sonraki
+  // sayfayı öğrenmek için yine yol notunu okuman gerekir.
+  askTrail(e) {
+    const r = e.res, t = r.t;
+    if (this.player.masked || this.opOf(r) < -15) return e.say(Tr('Bu konuyu başkasına sor.'));
+    const pages = this.world.pois.filter(p => p.type === 'trail');
+    const known = new Set(pages.filter(p => this.discovered.has(p.id) || this.rumored.has(p.id)).map(p => p.group));
+    const near = pages.sort((a,b) => dist2(t.cx,t.cy,a.x,a.y) - dist2(t.cx,t.cy,b.x,b.y))[0];
+    if (!near || known.has(near.group)) return e.say(Tr('Bildiğim yerleri çoktan duymuşsun.'));
+    this.rumored.add(near.id);
+    e.say(Tr`${near.n} diye bir yer var. Yolunu haritanda göstereyim. Oradaki yazıyı bir oku.`, 5);
+  },
+  askPlans(e) {
+    const r = e.res, a = this.personalDay(r), act = e.plan?.act;
+    if (this.opOf(r) < -25 || this.player.masked) return e.say(Tr('Nereye gittiğim seni ilgilendirmez.'), 3);
+    const reason = this.dayLine(r);
+    if (reason) return e.say(reason, 4);
+    const lines = {
+      home: Tr('Eve dönüyorum. Bugünlük bu kadar.'), away: Tr('Kasaba dışında işim var.'),
+      sweep: Tr('Sokağı bir bitireyim de kahvemi içeyim.'), news: Tr('Öğlene kadar şu gazeteleri dağıtmam gerek.'),
+      play: Tr('Arkadaşlarla buluşacağız.'), school: Tr('Derse yetişmem lazım.'), church: Tr('Kiliseye uğrayacağım.'),
+      haul: Tr('Bir yük daha bekliyorum. Sonra biraz otururum.'), errand: Tr('Eve birkaç eksik alıp döneceğim.'),
+      lamps: Tr('Karanlık çökmeden sokakları aydınlatayım.'), shelter: Tr('Hava düzelene kadar içeride bekleyeceğim.'),
+      saloon: Tr('Saloon’da bir arkadaşım bekliyor.'), sit: Tr('Biraz oturup gelen geçeni seyredeceğim.'),
+    };
+    const place = e.plan?.b || r.work;
+    if (act === 'in' && place) return e.say(Tr`${place.name} tarafında işim var.`, 4);
+    e.say(lines[act] || (a.tired ? Tr('Dün geç yattım. Bugün biraz ağırdan alacağım.') :
+      a.talk ? Tr('Bu akşam birkaç dostu görmeyi umuyorum.') : Tr('Acele etmiyorum. Biraz dolaşacağım.')), 4);
+  },
   schedule(r) {
-    const t = r.t, h = ((this.hour + r.jit) + 24) % 24, day = this.day;
+    if (this.visitDue.has(r.id) && this.hour >= 7 && this.hour < 19) return { act:'away' };
+    const a = this.personalDay(r), day = this.day, t = r.t;
+    const h = (this.hour + r.jit + a.shift + 24) % 24;
     const b = (ty) => t.buildings.find(x => x.type === ty && !x.shut);
     const home = { act: 'home', b: r.home };
     const env = this.envCache || {};
     const bad = (env.rain || 0) > 0.35 || env.storm || (env.dust || 0) > 0.5 || (env.snow || 0) > 0.6;
-    const roll = (k) => hash2(day, k, (r.id.length * 131 + r.id.charCodeAt(r.id.length - 1)) | 0);
+    const roll = k => hash2(day,k,this.personalSeed(r.id));
     const leisure = (act) => {
       if (bad) { const pb = this.nearPublic(t, r.home); if (pb) return { act: 'shelter', b: pb }; return home; }
       return { act };
     };
+    if (r.record?.to && this.hour >= 17) return { act:'away' };
+    if (r.occ === 'keeper') {
+      const shift = this.bizOf(r.work) ? this.hour >= 6 && this.hour < 22 : this.hour >= a.start && this.hour < a.end;
+      if (shift && this.shopHours(r.work) && !r.work.def.lock) return { act:'in', b:r.work };
+      return home;
+    }
+    if (!OCCS[r.occ].kid && r.occ !== 'elder') {
+      if (a.scared && h >= 16) return home;
+      if (a.relax && h >= a.breakAt && h < a.breakAt+1.1) return leisure('sit');
+    }
     // pazar sabahı kilise
     const church = b('church');
-    if (church && day % 7 === 0 && h >= 9 && h < 11 && r.occ !== 'keeper' && roll(3) < 0.65) return { act: 'church', b: church };
+    if (church && day % 7 === 0 && h >= 9 && h < 11 && roll(3) < (this.moodOf(r) === 'pious' ? .95 : .42)) return { act: 'church', b: church };
     const saloon = b('saloon') || b('cantina') || b('gambling');
     const evening = h >= 18 && h < 21.5;
     switch (r.occ) {
-      case 'keeper':
-        if (this.shopHours(r.work) && !r.work.def.lock && h >= 6 && h < 22) return { act: 'in', b: r.work };
+      case 'employee': {
+        const start = 7.5+a.delay, end = 17.75+a.duty-a.short*.6;
+        if (h >= start && h < end && this.isOpen(r.work)) {
+          if (h >= 12.5 && h < 13.1 && !bad) return leisure('stroll');
+          return { act:'in', b:r.work };
+        }
+        if (evening && a.talk && saloon) return { act:'saloon', b:saloon };
         return home;
+      }
       case 'laborer':
-        if (h >= 7 && h < 12 || h >= 13 && h < 18) return bad ? { act: 'in', b: b('general') || r.home } : { act: 'haul' };
+        if (h >= 7+a.delay && h < 12 || h >= 13 && h < 17.5+a.duty-a.short*.6) return bad ? { act: 'in', b: b('general') || r.home } : { act: 'haul' };
         if (h >= 12 && h < 13 && saloon) return { act: 'saloon', b: saloon };
-        if (evening) return saloon && roll(1) < 0.6 ? { act: 'saloon', b: saloon } : leisure('stroll');
+        if (evening) return saloon && a.talk ? { act: 'saloon', b: saloon } : leisure('stroll');
         return home;
       case 'sweeper':
         if (h >= 6 && h < 11) return leisure('sweep');
@@ -841,7 +1078,7 @@ const TownLifeSystems = {
         return home;
       default: {   // kasaba dışında çalışanlar
         const wb = r.occ === 'miner' ? b('mine') : r.occ === 'dockhand' ? b('docks') : r.occ === 'lumberman' ? b('lumber') : null;
-        if (h >= 6 && h < 17) return wb ? { act: 'in', b: wb } : { act: 'away' };
+        if (h >= 6+a.delay && h < 16.8+a.duty-a.short*.6) return wb ? { act: 'in', b: wb } : { act: 'away' };
         if (h >= 17 && h < 18) return leisure('stroll');
         if (evening) return saloon && roll(4) < 0.55 ? { act: 'saloon', b: saloon } : leisure('stroll');
         return home;
@@ -871,6 +1108,7 @@ const TownLifeSystems = {
         continue;
       }
       let plan = this.schedule(r);
+      if (this.hour >= 21 && (e?.seatB || (plan.act === 'saloon' && r.inside === plan.b))) this.mem(r).lateNight = this.day;
       if (plan.act === 'errand') plan = this.errandPlan(r) || { act: 'home', b: r.home };
       const key = plan.act + ':' + (plan.b ? plan.b.id : '');
       if (e) {
@@ -969,6 +1207,9 @@ const TownLifeSystems = {
     if (!g) { e.mv = 0; e.pauseT = rnd(1, 3); return; }
     const o = OCCS[r.occ] || {}, env = this.envCache || {};
     let sp = p.act === 'play' ? 52 : r.occ === 'elder' ? 20 : ['home', 'in', 'away', 'saloon', 'shelter', 'errand', 'church', 'school'].includes(p.act) ? 34 : 26;
+    const a = this.personalDay(r);
+    if (a.hurry && this.hour < 11 && ['haul','in','away','school','sweep','news'].includes(p.act)) sp *= 1.43;
+    else if (a.relax && p.act === 'stroll') sp *= .83;
     if ((env.rain || 0) > 0.3 && r.occ !== 'elder') sp *= 1.4;   // yağmurda acele eder
     const res = this.navStep(e, g.x, g.y, dt, sp * (o.kid ? 1.1 : 1), { near: g.kind === 'door' || g.kind === 'gate' ? 7 : g.kind === 'sit' ? 9 : 5, enter: g.kind === 'inside' || g.kind === 'sit' });
     if (res === 'arrived') { e.goalFails = 0; this.arrive(e); }
@@ -1103,6 +1344,12 @@ const TownLifeSystems = {
       const s = this.browseSpot(b, e);
       if (s) { e.goal = { x: s.x, y: s.y, kind: 'inside', b, role: 'shop' }; return; }
     }
+    if (r.occ === 'employee' && r.work === b && e.plan?.act === 'in') {
+      // Tezgâh sahibine karışmadan, rafla depo arasında koli taşır.
+      e.carry2 = e.carry2 ? null : 'crate';
+      e.browseB = b; e.pauseT = this.personalDay(r).duty > .65 ? rnd(2,4) : rnd(5,9);
+      return;
+    }
     // tezgâha dönüp bakınır, alışverişini yapar
     const S = b.staff;
     e.ang = S ? Math.atan2(S.y - e.y, S.x - e.x) : -Math.PI / 2;
@@ -1236,6 +1483,11 @@ const TownLifeSystems = {
       e.state = 'flee'; e.t = 3; e.goal = null; e.nav = null;
       return;
     }
+    if (r.record?.to && this.hour >= 17 && e.plan?.act === 'away' && d2 < 110*110 && !e.saidBye) {
+      e.saidBye = true;
+      const line = this.dayLine(r);
+      if (line) Bubbles.add(e,line,3);
+    }
     // sohbet, sataşma, ceset tepkisi (npcmind.js)
     this.mindTick(e, t);
   },
@@ -1247,6 +1499,8 @@ const TownLifeSystems = {
     const m = this.mem(r);
     if (m.greetDay !== this.day) { m.greetDay = this.day; m.op = clamp((m.op || 0) + 2, -100, 100); }
     if (m.op <= -30) return this.fmtLine(pick(RES_LINES.hate));
+    const line = this.dayLine(r);
+    if (line && m.planDay !== this.day) { m.planDay = this.day; return line; }
     if (m.op >= 30 && chance(0.6)) return this.fmtLine(pick(RES_LINES.friend));
     if (chance(0.35) && OCC_GREET[r.occ]) return pick(OCC_GREET[r.occ]);
     return null;

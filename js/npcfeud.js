@@ -179,8 +179,20 @@ const FeudSystems = {
         return true;
       }
       case 'loot': {
-        if (v && dist(b.x, b.y, v.x, v.y) > 20) { if (this.navStep(b, v.x, v.y, dt, 50, { near: 14 }) === 'fail') { b.ang = turnTo(b.ang, Math.atan2(v.y - b.y, v.x - b.x), dt * 5); b.walk(dt, 45); } return true; }
-        if (v && !v.looted) { b.money = (b.money || 0) + (v.money || 0); v.money = 0; v.looted = true; }
+        if (!v.looted && v.dead) {
+          if (dist(b.x, b.y, v.x, v.y) > 12) {
+            F.searchT = 0;
+            if (this.navStep(b, v.x, v.y, dt, 50, { near: 10 }) === 'fail') {
+              b.ang = turnTo(b.ang, Math.atan2(v.y - b.y, v.x - b.x), dt * 5);
+              b.walk(dt, 45);
+            }
+            return true;
+          }
+          b.ang = turnTo(b.ang, Math.atan2(v.y - b.y, v.x - b.x), dt * 8);
+          F.searchT = (F.searchT || 0) + dt;
+          if (F.searchT < ActorMotion.lootDuration) return true;
+          b.money = (b.money || 0) + (v.money || 0); v.money = 0; v.looted = true;
+        }
         F.st = 'leave'; F.t = 30;
         return true;
       }

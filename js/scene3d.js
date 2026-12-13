@@ -587,6 +587,37 @@
         case O.TROUGH: P3.trough(m, x, y, z); break;
         case O.PUMP: P3.pump(m, x, y, z); break;
         case O.HAY: P3.haybale(m, x, y, z, 0); break;
+        // Kırdaki eski eşyalar bina kabuğu olmadan da görünür.
+        case O.PIANO: FURN.piano(m,x,z); break;
+        case O.SACKS: FURN.sacks(m,x,z,rng); break;
+        case O.DESK: FURN.desk(m,x-7,x+22,z,rng); break;
+        case O.CHAIR: FURN.chair(m,x,z,Math.PI); break;
+        case O.STOOL: FURN.stool(m,x,z); break;
+        case O.DISPLAY: FURN.display(m,x,z); break;
+        case O.FIELDNOTE: {
+          m.set({ mat:MAT.PLANKH, flags:0, wind:0, bone:0 });
+          const site = W.pois.find(p => p.type === 'trail' && p.tx === tx && p.ty === ty);
+          if (site?.group === 1) {
+            // Eski sirk alanının iki direği arasında sarkan bez flamalar.
+            const line = u => [x+128*(u-.5), 40-9*Math.sin(Math.PI*u), z-32];
+            for (const u of [0,1]) m.tube([line(u)[0],0,z-32],line(u),1.2,.8,C('#5a3923'),{seg:6});
+            for (let j=0; j<15; j++) {
+              const a = line(j/15), b = line((j+1)/15), c = line((j+.5)/15);
+              m.tube(a,b,.23,.23,C('#53371d'),{seg:4});
+              m.set({mat:MAT.CLOTH,flags:F.TWOSIDED});
+              const n = [0,0,1];
+              m.tri(a,b,[c[0]+.5,c[1]-8,c[2]+1.6],n,n,n,C(['#aa3924','#ffe4a6','#28666d'][j%3]));
+              m.set({mat:MAT.PLANKH,flags:0});
+            }
+          }
+          m.box(x,7,z,1,7,1,C('#603c26'));
+          for (let j = 0; j < 3; j++) m.box(x,9+j*3.2,z+1.2,6.7,1.54,.65,C(j===1?'#935938':'#774225'));
+          m.set({ mat:MAT.SOLID });
+          m.box(x,12,z+2,3.2,4,.12,C('#f2dcaa'));
+          for (let j=0; j<4; j++) m.box(x-.3,13-j,z+2.17,j===3?1.1:2,.12,.05,C('#755235'));
+          m.box(x,15,z+2.24,.49,.49,.22,C('#a43119'));
+          break;
+        }
         case O.SIGN: case O.LOTSIGN: P3.sign(m, x, y, z, o === O.LOTSIGN ? '#c8b070' : '#9a7a52'); break;
         case O.POLE: case O.UPOLE: P3.pole(m, x, y, z, o === O.UPOLE ? poleDir(W, tx, ty) : null); break;
         case O.HITCH: P3.hitch(m, x, y, z); break;
@@ -601,13 +632,41 @@
           m.set({ mat: MAT.FIRE, flags: F.NOSHADOW }); m.cyl(x, y + 1, z, 2.6, 5.5, C('#f0a030'), { seg: 7, r2: 0.3 }); m.set({ flags: 0 });
           break;
         }
+        case O.HEADSTONE: {
+          const plot = W.memorialPlots?.get(i), book = plot?.register;
+          const stone = C(book ? '#8b8276' : '#acaaa0');
+          m.set({ mat:MAT.SOLID, flags:0, wind:0, bone:0 });
+          m.ell(x,y+.3,z+2,5.5,.9,6,C('#725a42'),{ nu:10, nv:4 });
+          m.box(x,y+1,z-2,6,1,2.8,C('#757065'));
+          m.box(x,y+6,z-2,5,5,1.4,stone);
+          m.ell(x,y+11,z-2,5,3,1.4,stone,{ nu:12, nv:6 });
+          m.box(x,y+7,z-.55,4.1,2.6,.13,C(book ? '#654b31' : '#878679'));
+          const year = plot?.records[0]?.year;
+          if (book || year) signText(m,book ? 'RIP' : String(year),x,y+7,z-.36,4,2,C('#f3e6c7'));
+          if (plot?.flowers) for (let k=0; k<5; k++) {
+            m.ell(x+k-2,y+1.3,z+4,1,.5,2,C('#54643d'),{ nu:6,nv:4 });
+            m.ell(x+k-2,y+2,z+3+(k%2),.9,.85,.9,C(k%2 ? '#e9c153' : '#fff4da'),{ nu:6,nv:4 });
+          }
+          break;
+        }
         case O.GRAVE: case O.CROSS: m.set({ mat: MAT.SOLID, flags: 0 }); m.box(x, y + 6, z, 0.7, 6, 0.6, C('#6a5a48')); m.box(x, y + 9, z, 3, 0.6, 0.6, C('#6a5a48')); break;
         case O.TENT: m.set({ mat: MAT.CLOTH, flags: F.TWOSIDED }); m.cyl(x, y, z, 9, 14, C('#d8ccb0'), { seg: 4, r2: 0.2, a0: Math.PI / 4, a1: Math.PI / 4 + Math.PI * 2 }); m.set({ flags: 0 }); break;
         case O.RUINWALL: m.set({ mat: MAT.STONE, flags: 0 }); m.box(x, y + 5, z, 8, 5 + rng() * 3, 2.5, C('#8a7a64')); break;
         case O.CHEST: m.set({ mat: MAT.PLANKH, flags: 0 }); m.box(x, y + 3, z, 5, 3, 3.5, C('#6a4428')); m.set({ mat: MAT.SOLID }); m.box(x, y + 3, z + 3.55, 1, 1, 0.1, BRASSC); break;
         case O.WINDMILL: {
           m.set({ mat: MAT.SOLID, flags: 0 }); m.tube([x, y, z], [x, y + 46, z], 2.5, 1.2, C('#6a5a48'), { seg: 6 });
-          for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; m.tube([x, y + 46, z + 2], [x + Math.cos(a) * 12, y + 46 + Math.sin(a) * 12, z + 2], 0.6, 0.3, C('#c8c0b0'), { seg: 4 }); }
+          for (const side of [-1,1]) {
+            m.tube([x+side*8,y,z],[x,y+39,z],1.1,.65,C('#795439'),{seg:5});
+            m.tube([x+side*7,y+4,z],[x-side*4,y+19,z],.55,.55,C('#654228'),{seg:4});
+          }
+          m.set({flags:F.TWOSIDED});
+          for (let k=0; k<10; k++) {
+            const a = k * Math.PI / 5, n = [0,0,1];
+            const blade = (r,angle) => [x+r*Math.cos(a+angle),y+46+r*Math.sin(a+angle),z+2.5];
+            m.tube([x,y+46,z+2.5],blade(16,0),.6,.3,C('#604c3a'),{seg:4});
+            m.quad(blade(6,0),blade(16,0),blade(16,.35),blade(6,.27),C(k%2?'#b89c74':'#e6d4ad'),n);
+          }
+          m.set({flags:0});
           break;
         }
         // maden ve petrol
@@ -651,7 +710,7 @@
       const ib = gx >= 0 && gy >= 0 && gx < WW && gy < WH, t = ib ? W.tile[gy * WW + gx] : T.GRASS;
       // kışın kar miktarı (oyunun snowyTile kuralı: karonun kendi payıyla 0.25 üstü karlı); suda kar yok
       const sn = ib && W.season === 3 && !isWaterT(t) ? Math.max(0, Math.min(1, W.snowAmt(gy * WW + gx, (hash2(gx, gy, 71) - 0.5) * 0.8))) : 0;
-      bytes[o] = t; bytes[o + 1] = Math.round(sn * 255); bytes[o + 2] = 0; bytes[o + 3] = 255;
+      bytes[o] = t; bytes[o + 1] = Math.round(sn * 255); bytes[o + 2] = isWaterT(t) ? Math.round(255 * W.waterTone(gx, gy)) : 0; bytes[o + 3] = 255;
     }
     return bytes;
   }

@@ -83,7 +83,7 @@ const O = {
   // elektrik gelen kasabada: elektrikli sokak lambası ve elektrik direği (js/devworld.js)
   ELAMP: 32, UPOLE: 33,
   // petrol (js/tycoon.js): yüzeydeki kara sızıntı, sondaj kulesi, depolama tankı, rafineri (3×3)
-  SEEP: 34, DERRICK: 35, OILTANK: 36, REFINERY: 37,
+  SEEP: 34, DERRICK: 35, OILTANK: 36, REFINERY: 37, FIELDNOTE: 38, HEADSTONE: 39,
   FENCEH: 40, FENCEV: 41, CRATE: 42, BARREL: 43, LAMP: 44, WELL: 45, TROUGH: 46, GRAVE: 47, CAMPFIRE: 48, TENT: 49, HAY: 50, SIGN: 51, WINDMILL: 52, CHEST: 53, POLE: 54,
   RUINWALL: 55, BONES: 56, WAGON: 57, HITCH: 58, BENCH: 59, BIGBONES: 60, SEQUOIA: 61, ARCH: 62, STEAM: 63, GALLOWS: 64, CROSS: 65, BOARD: 66, PUMP: 67, SHIP: 68,
   // iç mekân eşyaları
@@ -102,14 +102,14 @@ const O = {
 const isFurnO = o => (o >= 70 && o <= 93) || (o >= 98 && o <= 127);
 const SOLID_O = new Uint8Array(128);
 [O.PINE, O.OAK, O.DEAD, O.CACTUS, O.SAGUARO, O.BOULDER, O.CYPRESS, O.BIRCH, O.SNOWPINE, O.APPLE, O.FENCEH, O.FENCEV, O.CRATE, O.BARREL, O.LAMP, O.WELL, O.TROUGH, O.TENT, O.HAY,
-  O.SIGN, O.WINDMILL, O.POLE, O.RUINWALL, O.WAGON, O.HITCH, O.BIGBONES, O.SEQUOIA, O.GALLOWS, O.BOARD, O.PUMP, O.SHIP, O.LOTSIGN, O.ELAMP, O.UPOLE,
+  O.HEADSTONE, O.FIELDNOTE, O.SIGN, O.WINDMILL, O.POLE, O.RUINWALL, O.WAGON, O.HITCH, O.BIGBONES, O.SEQUOIA, O.GALLOWS, O.BOARD, O.PUMP, O.SHIP, O.LOTSIGN, O.ELAMP, O.UPOLE,
   O.DERRICK, O.OILTANK, O.REFINERY,
   O.COUNTER, O.BAR, O.TABLE, O.PIANO, O.CARDTABLE, O.BED, O.STOVE, O.DESK, O.CELL, O.PEW, O.ALTAR, O.SAFE, O.TUB, O.BCHAIR, O.RACK, O.WORKBENCH, O.STALL, O.TICKET,
   O.SHELF, O.PLANT, O.HOMECHEST, O.IBLOCK, O.MANNEQUIN, O.FOUNTAIN, O.HEDGE, O.STATUE, O.SOFA].forEach(o => (SOLID_O[o] = 1));   // otel merdiveninde yürünür; oda kapısı kapalıyken duvar bandı olur (buildingSolid)
 for (let o = O.ARMCHAIR; o <= O.SCALE; o++) if (o !== O.STOOL) SOLID_O[o] = 1;   // bar taburesinin üstünden geçilir (sandalye gibi)
 /* Gövdesi ince olan nesneler: tam kare yerine gövde boyutunda yuvarlak çarpışır (solid = 5) */
 const TRUNK_O = new Uint8Array(128);
-[O.PINE, O.OAK, O.DEAD, O.CACTUS, O.CYPRESS, O.BIRCH, O.SNOWPINE, O.APPLE, O.LAMP, O.POLE, O.SIGN, O.SAGUARO, O.ELAMP, O.UPOLE].forEach(o => (TRUNK_O[o] = 1));
+[O.PINE, O.OAK, O.DEAD, O.CACTUS, O.CYPRESS, O.BIRCH, O.SNOWPINE, O.APPLE, O.LAMP, O.POLE, O.FIELDNOTE, O.SIGN, O.SAGUARO, O.ELAMP, O.UPOLE].forEach(o => (TRUNK_O[o] = 1));
 const TRUNK_R = 3.6, TRUNK_DY = 9;   // gövde yarıçapı ve karo içindeki dikey konumu
 /* Toplanabilirler: eşya, adet aralığı, yenilenme (gün), alet */
 const HARVEST = {
@@ -596,12 +596,12 @@ class World {
   inb(x, y) { return x >= 0 && y >= 0 && x < WW && y < WH; }
   t(x, y) { return (x < 0 || y < 0 || x >= WW || y >= WH) ? T.DEEP : this.tile[y * WW + x]; }
   tileAtPx(px, py) { return this.t(px >> 4, py >> 4); }
-  /* solid: 0 boş, 1 dolu, 3 kapı, 5 ağaç gövdesi (yuvarlak), 16+maske kısmi duvar (1 üst, 2 alt, 4 sol, 8 sağ bant) */
+  /* solid: 0 boş, 1 dolu, 2 yüzülebilir derin su, 3 kapı, 5 ağaç gövdesi (yuvarlak), 16+maske kısmi duvar (1 üst, 2 alt, 4 sol, 8 sağ bant) */
   isSolidPx(px, py) {
     const x = px >> 4, y = py >> 4;
     if (x < 0 || y < 0 || x >= WW || y >= WH) return true;
     const i = y * WW + x, s = this.solid[i];
-    if (s < 2) return s === 1;
+    if (s <= 2) return s !== 0;
     if (s === 3) return !this.doorOpen(i);
     if (s === 5) { const dx = (px & 15) - 8, dy = (py & 15) - TRUNK_DY; return dx * dx + dy * dy < TRUNK_R * TRUNK_R; }
     if (s === 6) { const b = this.buildings[this.bid[i]], q = b && stairUV(b, px, py); return !!q && stairSolid(b, q.u, q.v); }   // merdiven kolu (STAIR)
@@ -616,11 +616,12 @@ class World {
     const i = y * WW + x;
     return (this.flags[i] & 16) ? this.buildings[this.bid[i]] : null;
   }
-  blocked(px, py, r) {
+  blocked(px, py, r, swim = false) {
+    if (swim && (px - r < 0 || py - r < 0 || px + r >= WW * TS || py + r >= WH * TS)) return true;
     const D = this.dyn;
     if (D.length) for (let k = 0; k < D.length; k++) { const d = D[k]; if (px + r > d.x0 && px - r < d.x1 && py + r > d.y0 && py - r < d.y1) return true; }
     // köşe örneklemesi (gövde karoları hariç: onlar aşağıda daire–daire testiyle)
-    const sp = (x, y) => { const s = this.solid[(y >> 4) * WW + (x >> 4)]; return s !== 5 && this.isSolidPx(x, y); };
+    const sp = (x, y) => { const s = this.solid[(y >> 4) * WW + (x >> 4)]; return s !== 5 && !(swim && s === 2) && this.isSolidPx(x, y); };
     if (sp(px - r, py - r) || sp(px + r, py - r) || sp(px - r, py + r) || sp(px + r, py + r)) return true;
     // kenar ortaları ve merkez: köşelerin arasına düşen ince duvar bandı (4–6 px) gövdenin içine girmesin
     if (r >= 2 && (sp(px, py) || sp(px - r, py) || sp(px + r, py) || sp(px, py - r) || sp(px, py + r))) return true;
@@ -655,6 +656,37 @@ class World {
       if (up ? hit(S.FL, S.U1, S.CLOSE, S.V1) : hit(TS, S.FL, S.LAND, S.V1)) return true;
     }
     return false;
+  }
+  // En yakın kuru karonun kenarına uzaklık. Karşı kıyı da hesaba
+  // katıldığı için dar dereler ortada bile sığ kalır.
+  shoreDistance(px, py) {
+    const tx = Math.floor(px / TS), ty = Math.floor(py / TS);
+    if (!this.inb(tx, ty) || !isWaterT(this.t(tx, ty))) return 0;
+    let best = (5 * TS) ** 2;
+    for (let j = ty - 5; j <= ty + 5; j++) {
+      const dy = Math.max(0, Math.abs(py - (j + 0.5) * TS) - TS / 2);
+      if (dy * dy >= best) continue;
+      for (let i = tx - 5; i <= tx + 5; i++) {
+        if (isWaterT(this.t(i, j))) continue;
+        const dx = Math.max(0, Math.abs(px - (i + 0.5) * TS) - TS / 2);
+        best = Math.min(best, dx * dx + dy * dy);
+      }
+    }
+    return Math.sqrt(best);
+  }
+  // İlk iki karoda en çok 1,5 model birimi. Sonraki üç karoda
+  // eğim yumuşak başlayıp açık denizde tekrar düzleşir.
+  waterDepth(px, py, distance = this.shoreDistance(px, py)) {
+    if (!distance) return 0;
+    const u = Math.min(1, distance / (2 * TS));
+    const v = Math.max(0, (distance / TS - 2) / 3);
+    const d = 1.5 * u * u * (3 - 2 * u) + 24.5 * v * v * (3 - 2 * v);
+    return this.tileAtPx(px, py) === T.HOTWATER ? Math.min(2, d) : d;
+  }
+  // İki çizici de aynı karo merkezi örneklerini ara değerleyerek kullanır.
+  waterTone(tx, ty) {
+    const x = (tx + 0.5) * TS, y = (ty + 0.5) * TS, dist = this.shoreDistance(x, y);
+    return 0.45 * dist / (5 * TS) + 0.55 * this.waterDepth(x, y, dist) / 26;
   }
   isWaterPx(px, py) { return isWaterT(this.tileAtPx(px, py)); }
   biomeAt(px, py) { return TNAME[this.tileAtPx(px, py)]; }
@@ -768,6 +800,8 @@ class World {
     this.genObjects();
     this.clearDoorways();
     this.clearRailBed();
+    this.genTrails();
+    this.genCemeteries();
     delete this._railG;   // üretimin geçici ızgarası (dünyanın alanı değil: önbellek ve kayıt bilmez)
     this.computeSolid();
     await step(Tr('Harita çiziliyor...'), 0.85);
@@ -1006,8 +1040,7 @@ class World {
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
       if (!this.inb(x, y)) continue;
       const i = y * WW + x;
-      this.solid[i] = (TINFO[this.tile[i]].solid || SOLID_O[this.obj[i]] || (this.flags[i] & 8)) ? 1 : 0;
-      if (this.solid[i] && TRUNK_O[this.obj[i]] && !TINFO[this.tile[i]].solid && !(this.flags[i] & 8)) this.solid[i] = 5;
+      this.solid[i] = this.baseSolid(i);
     }
     if (lot.built && lot.built.enter) this.buildingSolid(lot.built);
     const t = this.towns.find(tw => tw.id === lot.town);
@@ -1022,8 +1055,7 @@ class World {
     tx0 = Math.max(0, tx0); ty0 = Math.max(0, ty0); tx1 = Math.min(WW - 1, tx1); ty1 = Math.min(WH - 1, ty1);
     for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
       const i = y * WW + x;
-      this.solid[i] = (TINFO[this.tile[i]].solid || SOLID_O[this.obj[i]] || (this.flags[i] & 8)) ? 1 : 0;
-      if (this.solid[i] && TRUNK_O[this.obj[i]] && !TINFO[this.tile[i]].solid && !(this.flags[i] & 8)) this.solid[i] = 5;
+      this.solid[i] = this.baseSolid(i);
     }
     // büyük nesneler (computeSolid'deki gibi; çevredekiler de bölgeye taşabilir)
     for (let y = Math.max(1, ty0 - 3); y <= Math.min(WH - 2, ty1 + 3); y++) for (let x = Math.max(4, tx0 - 3); x <= Math.min(WW - 5, tx1 + 3); x++) {
@@ -1742,6 +1774,132 @@ class World {
     });
   }
   addChest(x, y, loot) { this.setObj(x, y, O.CHEST); this.chests.set(y * WW + x, { loot }); }
+  // Eski kayıtların arazi, yerleşim ve yol notu sırasını değiştirmeyen ayrı tohum.
+  genCemeteries() {
+    const R = new RNG(this.seed ^ 0x491dea), rail = this.railGrid(22);
+    const clear = (x,y) => {
+      if (rail[Math.floor(y/CG)*CW + Math.floor(x/CG)] || this.townAt(x*TS,y*TS,115)) return false;
+      if (this.pois.some(p => dist2(x,y,p.tx,p.ty) < 100*100) || !this.footClear(x,y,[-14,-13,14,13])) return false;
+      for (let j=-13; j<=13; j++) for (let i=-14; i<=14; i++) {
+        const k=(y+j)*WW+x+i, t=this.tile[k];
+        if (isWaterT(t) || isCliffT(t) || TINFO[t].solid || this.flags[k] || this.obj[k] === O.SEEP) return false;
+      }
+      return true;
+    };
+    const names = [Tr('Çamlık Mezarlığı'), Tr('Gün Doğusu Mezarlığı'), Tr('Akşam Tepesi Mezarlığı'), Tr('İki Selvi Mezarlığı')];
+    names.forEach((n,region) => {
+      const cx = WW*(.25+.5*(region%2)), cy = WH*(region<2 ? .25 : .75);
+      for (let a=0; a<4000; a++) {
+        const spread = a<250 ? .12 : a<2000 ? .22 : .35;
+        const x=Math.round(cx+WW*R.range(-spread,spread)), y=Math.round(cy+WH*R.range(-spread,spread));
+        if (!clear(x,y)) continue;
+        this.addPOI({ id:'cemetery_'+region, tx:x, ty:y, n, kind:'cemetery', type:'cemetery', icon:'grave',
+          desc:Tr('Kasabaların ortak mezarlığı. Girişteki taşta defin kayıtları var.') });
+        for (let j=-11; j<=11; j++) for (let i=-12; i<=12; i++) {
+          const k=(y+j)*WW+x+i;
+          this.obj[k]=0; this.flags[k]|=1;
+          if (Math.abs(i)===12) this.obj[k]=O.FENCEV;
+          else if (j===-11 || j===11 && Math.abs(i)>1) this.obj[k]=O.FENCEH;
+          else if (!i || j===8) this.tile[k]=T.GRAVEL;
+          else if (Math.abs(j)===10 && Math.abs(i)>4 && R.chance(.26)) this.obj[k]=O.FLOWERS;
+        }
+        for (const s of [-1,1]) {
+          this.setObj(x+s*10,y-10,region===0 ? O.PINE : O.CYPRESS);
+          this.setObj(x+s*10,y+9,O.CYPRESS);
+          this.setObj(x+s*6,y+9,O.BENCH);
+          this.setObj(x+s*2,y+11,O.LAMP);
+          this.lights.push({ x:(x+s*2)*TS+8, y:(y+11)*TS+2, r:85, type:'lamp' });
+        }
+        for (let j=12; j<=13; j++) for (let i=-1; i<=1; i++) this.setObj(x+i,y+j,O.NONE);
+        this.setObj(x-2,y+9,O.HEADSTONE);
+        break;
+      }
+    });
+  }
+  // Eski dünyadaki bina, sandık, bitki ve POI kimlikleri değişmesin diye
+  // bütün olağan üretim bittikten sonra kendi tohumuyla küçük açıklıklar kurar.
+  genTrails() {
+    const R = new RNG(this.seed ^ 0x76a2be), rail = this.railGrid(15);
+    // Her öykü bir bölgeye, dört izi o bölgenin farklı çeyreklerine yayılır.
+    // Ad, bulunan metin, harita simgesi, merkezden uzaklıklarıyla dekorlar.
+    const stories = [
+      ['Kayıp posta', [
+        ['Kar Altındaki Menzil', 'Postacının torbasında tek bir zarf kalmış. Alıcı hanesinde sadece “Kuyuyu kazan adama” yazıyor.', 'wheel', 'WAGON -3 -2|HITCH 3 -2|SACKS -2 2|DEAD 4 2|FENCEH -4 1|FENCEH -3 1|POLE -5 -1|LAMP 2 -1|BARREL 1 -3|CRATE 2 -3|CRATE 2 -4'],
+        ['Yankı Kuyusu', 'Kuyu taşında bir posta damgası var. İlk kovaya bir telgraf makbuzu sarılmış. Ücretini kasaba halkı toplamış.', 'hut', 'WELL 0 -3|TROUGH -3 -1|BARREL 3 1|BENCH 3 -2'],
+        ['Kopuk Hat', 'Direkteki mesaj yarıda kalmış. “Suyu bulduk. Mektupları bundan böyle elma ağaçlarının oraya…”', 'ruins', 'POLE -4 -2|POLE 0 -3|POLE 4 -2|RUINWALL 3 1|RUINWALL 3 2|RUINWALL 4 2|SACKS -2 -1|DEAD -4 2|CRATE -3 1'],
+        ['Postacının Bahçesi', 'Ağaçların altında yüzlerce zarf var. İlk postane açılana dek mektupları burada saklayan kişi kuyuyu kazan adamın ta kendisiymiş.', 'tree', 'APPLE -3 -3|APPLE 3 -3|APPLE -4 1|APPLE 4 1|BENCH 0 -2|FLOWERS 2 2'],
+      ]],
+      ['Bir gecelik sirk', [
+        ['Solgun Çadırlar', 'Biletin arkasına bir çocuk çizmiş. Gökyüzünde iki ip cambazı ve onları bekleyen kocaman bir araba.', 'tent', 'TENT -3 -2|TENT 3 -2|TENT 0 -4|WAGON -4 2|CRATE 3 2|BARREL -3 1|STOOL 3 1|LAMP 0 -3'],
+        ['İp Cambazlarının Geçidi', 'İki direğin tepesinde hâlâ kırmızı kumaş var. Yerdeki defterde bütün gösterilerin geliri tek bir kişiye ayrılmış.', 'arch', 'ARCH 0 -3|POLE -4 1|POLE 4 1|FLOWERS 2 1'],
+        ['Yıldızlı Araba', 'Arabanın yanına küçük bir piyano resmi kazınmış. Altında on iki taksitin de üstü çizili.', 'wheel', 'WAGON 0 -3|BARREL -4 0|SACKS 3 1|HITCH 4 -2|LAMP -2 1'],
+        ['Bozkır Sahnesi', 'Piyanonun kapağında “Kızımız Nell için” yazıyor. İlk konserinin afişinde seyirci koltuklarının hepsi satılmış.', 'eye', 'PIANO 0 -3|STOOL 0 -2|FLOWERBED -2 -3|FLOWERBED 2 -3|BARREL -4 -2|SACKS 4 -2|LAMP -3 -3|LAMP 3 -3|BENCH -3 0|BENCH 3 0|BENCH -3 2|BENCH 3 2'],
+      ]],
+      ['Taşların yaşı', [
+        ['Çatlak Kemer', 'Taşın altında resmedilmiş bir ayak izi var. Ölçeği doğruysa yaratığın tek adımı bir at arabası kadar.', 'arch', 'ARCH 0 -2|ROCK 4 1|ROCK -3 2|BONES 2 2'],
+        ['Devlerin Yatağı', 'Bir kaburgaya asılan kartta iki imza var. Profesörün adı mürekkeple, rehberin adı kurşun kalemle yazılmış.', 'bones', 'BIGBONES 0 -3|BONES -2 -1|ORE -4 2|BOULDER 3 -4|BONES -3 1|BONES 3 -1|CRATE 3 2|BOULDER -4 -1'],
+        ['Ölçüm Kampı', 'Yıpranmış defterde keşif tarihi profesörün gelişinden üç yıl önce. Çizimler rehberin elinden çıkmış.', 'tent', 'TENT -3 -3|DESK 2 -2|CRATE 4 0|BONES -3 1|LAMP 1 -3'],
+        ['İsimsiz Müze', 'Sergi etiketleri ters çevrilmiş. Arka yüzlerinde aynı cümle var. “Bunları Rosa Medina buldu.”', 'ruins', 'RUINWALL -4 -2|RUINWALL 4 -2|RUINWALL 4 -1|RUINWALL -4 -1|RUINWALL -3 -3|RUINWALL 3 -3|LAMP -2 1|LAMP 2 1|BIGBONES 0 -3|DISPLAY 3 1|DISPLAY -3 1|FLOWERS 0 2'],
+      ]],
+      ['Su hakkı', [
+        ['Susuz Değirmen', 'Yel değirmeninin kanadına su sırası çakılmış. Son dört ailenin adının üstü katranla kaplı.', 'windmill', 'WINDMILL -2 -3|TROUGH 2 -2|HAY -4 1|FENCEH 3 1|FENCEH 4 1|BARREL -3 -1|BARREL -4 -1|HAY -3 2|HAY -4 2|PUMP 4 -2'],
+        ['Dört Kova', 'Varillerin altındaki aile damgaları birbirinden farklı. İçlerindeki beyaz tortu aynı kaynaktan geldiklerini söylüyor.', 'spring', 'BARREL -3 -2|BARREL -3 1|BARREL 3 -2|BARREL 3 1|WELL 0 -3'],
+        ['Buhar Oyuğu', 'Buharın ardında dört ayrı oluk seçiliyor. Her biri aynı taş ustasının işaretiyle bitiyor.', 'spring', 'STEAM 0 -2|STEAM -3 1|STEAM 3 1|BOULDER 3 -3|BOULDER -3 -3|MINT 2 2|ROCK -2 -3|ROCK 2 -3|BOULDER -4 2|BOULDER 4 2|ROCK -4 -1|ROCK 4 -1'],
+        ['Ortak Meydan', 'Çeşmenin ayak taşına dört aile birden imza atmış. Son satırda “Bundan böyle gelenin testisi dolsun” yazıyor.', 'spring', 'FOUNTAIN 0 -3|BENCH -3 -1|BENCH 3 -1|FLOWERBED -3 2|FLOWERBED 3 2|LAMP -4 -3|LAMP 4 -3|FLOWERBED -3 -4|FLOWERBED 3 -4'],
+      ]],
+      ['Son hasat', [
+        ['Issız Ağıl', 'Kapı içeriden açık bırakılmış. Bir çitin dibinde çocuk el yazısıyla sayılmış otuz iki hayvanın listesi duruyor.', 'wheel', 'FENCEH -2 -2|FENCEH -3 -2|FENCEH 2 -2|FENCEH 3 -2|FENCEV -4 -1|FENCEV 4 -1|HAY 3 1'],
+        ['Kül Ambarı', 'İsli duvarın dibinde tohum çuvalları var. Çuvallardan biri sökülüp küçük bir heybe yapılmış.', 'ruins', 'RUINWALL -3 -2|RUINWALL -2 -2|RUINWALL -1 -2|DEAD 3 -3|SACKS 3 0|BARREL -3 1'],
+        ['Sürünün Molası', 'Yalağın kenarında aynı liste var. Otuz iki hayvanın otuz ikisi de buraya ulaşmış. Yanlarında bir de buzağı gelmiş.', 'tent', 'TROUGH 0 -2|HITCH -3 -1|TENT 3 -2|HAY 3 1|HAY -4 2'],
+        ['Küçük Bağ', 'Bir zamanlar heybe olan çuval şimdi bostanda korkuluk görevi görüyor. İlk hasattan bir avuç tohum yoldan geçenlere ayrılmış.', 'tree', 'APPLE -4 -2|APPLE 4 -2|CROP -2 -2|CROP 0 -2|CROP 2 -2|CROP -2 1|CROP 2 1|CROP -2 2|CROP 2 2|FENCEH -4 2|FENCEH 3 2|FENCEH 4 2|SACKS -4 0|WELL 4 2'],
+      ]],
+      ['Gecenin haritası', [
+        ['Taş Saat', 'Yere dizilmiş taşlardan biri diğerlerinden sıcak. Üzerine gece yarısını gösteren bir gölge çizilmiş.', 'crater', 'ROCK -3 -2|ROCK 0 -3|ROCK 3 -2|ROCK -4 0|BOULDER 4 0|BOULDER 3 2|BOULDER -3 2|POLE 0 -1'],
+        ['Gözcünün Masası', 'Masanın üstünde bir gök haritası var. Yıldızların yanına kuyu ve yol ayrımı işaretleri konmuş.', 'eye', 'DESK 0 -2|CHAIR 2 -2|LAMP -2 -2|TENT -4 1|CRATE 4 1'],
+        ['Üç Fener', 'Fenerlerin fitilleri farklı uzunlukta. Uzakta kalan üçüncü ışık sönmeden geçitten çıkmak gerekiyormuş.', 'lighthouse', 'LAMP -4 1|LAMP 0 -3|LAMP 4 1|RUINWALL 3 -2|RUINWALL 4 -2|RUINWALL -3 -2|RUINWALL -4 -2|DEAD -4 -4|BOULDER -3 -3|BOULDER 3 -3'],
+        ['Sabah Kapısı', 'Kayaya kazınan isimlerin yanında varış saatleri yazıyor. Gök haritası geceleri yolunu kaybedenleri buraya getirmiş.', 'arch', 'ARCH 0 -3|LAMP -4 -1|LAMP 4 -1|BENCH -3 2|WELL 3 2|FLOWERS -2 1'],
+      ]],
+    ];
+    const clear = (x, y) => {
+      if (rail[Math.floor(y/CG)*CW + Math.floor(x/CG)] || !this.footClear(x,y,[-7,-7,7,7])) return false;
+      if (this.pois.some(p => dist2(x,y,p.tx,p.ty) < 80*80) || this.townAt(x*TS,y*TS,30)) return false;
+      for (let j = -7; j <= 7; j++) for (let i = -7; i <= 7; i++) {
+        const k = (y+j)*WW+x+i, t = this.tile[k];
+        if (isWaterT(t) || isCliffT(t) || TINFO[t].solid || this.flags[k] || this.obj[k] === O.SEEP) return false;
+      }
+      return true;
+    };
+    stories.forEach(([title, sites], group) => sites.forEach(([name, note, icon, layout], step) => {
+      const col = (group % 3)*2 + (step === 1 || step === 2 ? 1 : 0);
+      const row = Math.floor(group/3)*2 + (step > 1 ? 1 : 0);
+      for (let k = 0; k < 600; k++) {
+        const spread = k < 80 ? .43 : k < 260 ? .86 : 1.55;
+        const x = Math.round(WW * (.05 + .90*(col+.5+R.range(-spread,spread))/6));
+        const y = Math.round(WH * (.05 + .90*(row+.5+R.range(-spread,spread))/4));
+        if (!clear(x,y)) continue;
+        this.addPOI({ id: 'trail_' + group + '_' + step, tx:x, ty:y, n:Tr(name), kind:'landmark',
+          type:'trail', icon, group, step, title:Tr(title), note:Tr(note), desc:Tr('Ortadaki tabelaya iliştirilmiş notu oku.') });
+        this.clearArea(x,y,5.8);
+        // Mekânın kullanıldığı dönemin zeminde kalan izleri.
+        for (let dy = -5; dy <= 4; dy++) for (let dx = -5; dx <= 5; dx++) {
+          const k = (y+dy)*WW+x+dx, r2 = dx*dx + dy*dy;
+          if (group === 1 && step === 3 && Math.abs(dx)<=3 && dy>=-4 && dy<=-2) this.tile[k] = T.PLANK;
+          if (group === 2 && step === 1 && r2 < 16 && dy < 0) this.tile[k] = T.ROCK;
+          if (group === 3 && step === 2 && dx*dx + (dy+2)**2 < 4) this.tile[k] = T.HOTWATER;
+          if (group === 3 && step === 3 && r2 <= 18) this.tile[k] = T.COBBLE;
+          if (group === 4 && step === 3 && Math.abs(dx)===2 && Math.abs(dy)<=2) this.tile[k] = T.FARM;
+          if (group === 5 && step === 0 && r2 >= 8 && r2 <= 14) this.tile[k] = T.GRAVEL;
+        }
+        this.setObj(x,y,O.FIELDNOTE);
+        for (const item of layout.split('|')) {
+          const [key, dx, dy] = item.split(' '), tx = x + Number(dx), ty = y + Number(dy);
+          this.setObj(tx,ty,O[key]);
+          if (key === 'LAMP') this.lights.push({ x:tx*TS+8, y:ty*TS+8, r:85, type:'lamp' });
+        }
+        break;
+      }
+    }));
+  }
   genPOIs() {
     const R = this.rng;
     for (const L of LANDMARKS) {
@@ -2240,12 +2398,20 @@ class World {
       }
     }
   }
+  // Yalnız çıplak derin su (2) yüzücülere açıktır. Gemi, bina ve
+  // diğer engeller suda da katıdır. Bölgesel yenilemede aynı kuralı kullan.
+  baseSolid(i) {
+    const tile = this.tile[i], obj = this.obj[i];
+    if (this.flags[i] & 8) return 1;
+    if (tile === T.DEEP) return SOLID_O[obj] ? 1 : 2;
+    if (TINFO[tile].solid) return 1;
+    return SOLID_O[obj] ? (TRUNK_O[obj] ? 5 : 1) : 0;
+  }
   computeSolid() {
     this.pathVer++;
     const N = WW * WH;
     for (let i = 0; i < N; i++) {
-      this.solid[i] = (TINFO[this.tile[i]].solid || SOLID_O[this.obj[i]] || (this.flags[i] & 8)) ? 1 : 0;
-      if (this.solid[i] && TRUNK_O[this.obj[i]] && !TINFO[this.tile[i]].solid && !(this.flags[i] & 8)) this.solid[i] = 5;
+      this.solid[i] = this.baseSolid(i);
     }
     // sekoya ve kemer daha büyük
     for (let i = 0; i < N; i++) {
@@ -2645,19 +2811,20 @@ class World {
      yuvarlanır, karo kenarından en çok birkaç piksel sapar. Kıyıya uzaklık (3-4 pah dönüşümü, her taraf kendi içinde)
      suyun derinlik tonunu, kumsalın genişliğini, köpüğü ve ışık ağlarını belirler. MG kenar payıyla bölgede su yoksa null.
      WT: görünen su, D: kıyıya uzaklık x3, LT: karosu su ama görüntüsü kara olan pikselin kara türü, OP: karo başına 5x5
-     komşulukta su karosu sayısı (göl ve denizde geniş kumsal, derede dar kıyı), TT: bölgenin karoları */
+     komşulukta su karosu sayısı (göl ve denizde geniş kumsal, derede dar kıyı), tone: su renk katsayısı */
   *shorePrep(ox, oy, PW, PH) {
     const MG = 32, RW = PW + 2 * MG, RH = PH + 2 * MG, x0 = ox - MG, y0 = oy - MG, tile = this.tile;
     const tx0 = (x0 >> 4) - 3, ty0 = (y0 >> 4) - 3, TW = ((x0 + RW - 1) >> 4) - tx0 + 4, TH = ((y0 + RH - 1) >> 4) - ty0 + 4;
     const WETT = World.WETT || (World.WETT = new Uint8Array(TINFO.map((t, i) => (i === T.WATER || i === T.DEEP || i === T.BRIDGE ? 1 : 0))));
     const tl = (x, y) => (x < 0 || y < 0 || x >= WW || y >= WH) ? T.DEEP : tile[y * WW + x];
-    const TG = new Uint8Array(TW * TH), TT = new Uint8Array(TW * TH);
+    const TG = new Uint8Array(TW * TH), TT = new Uint8Array(TW * TH), tone = new Float32Array(TW * TH);
     let any = 0, dry = 0;
     for (let j = 0; j < TH; j++) for (let i = 0; i < TW; i++) {
       const x = tx0 + i, y = ty0 + j, t = tl(x, y);
       let w = WETT[t];
       // suya uzanan iskele suyun parçası sayılır: altından su geçer, yanında kumsal olmaz (kasabadaki veranda sayılmaz)
       if (t === T.PLANK) w = (WETT[tl(x - 1, y)] + WETT[tl(x + 1, y)] + WETT[tl(x, y - 1)] + WETT[tl(x, y + 1)]) >= 2 ? 1 : 0;
+      if (isWaterT(t)) tone[j * TW + i] = this.inb(x, y) ? this.waterTone(x, y) : 1;
       TG[j * TW + i] = w; TT[j * TW + i] = t; any |= w; dry |= 1 - w;
     }
     if (!any) return null;
@@ -2717,7 +2884,7 @@ class World {
     if (performance.now() - tY > World.STEP) { yield 0; tY = performance.now(); }
     const OP = new Uint8Array(TW * TH);
     for (let j = 2; j < TH - 2; j++) for (let i = 2; i < TW - 2; i++) { let c = 0; for (let yy = -2; yy <= 2; yy++) for (let xx = -2; xx <= 2; xx++) c += TG[(j + yy) * TW + i + xx]; OP[j * TW + i] = c; }
-    return { MG, RW, RH, x0, y0, tx0, ty0, TW, WT, D, LT, OP, TT };
+    return { MG, RW, RH, x0, y0, tx0, ty0, TW, WT, D, LT, OP, tone };
   }
   /* Zemin tonları (piksel sanatı: az sayıda seçilmiş ton, sınırlar sıralı titreşimli): su derinliği, kum, ıslak kum ve çamur,
      çimen ve kuru çimen. Zemin paletinden türetilir (doğal/canlı ton ve mevsim renklerini izler); renk dizisine göre önbellekli */
@@ -2860,10 +3027,8 @@ class World {
     const WS = SH && wout ? new Uint8Array(PW * PH) : null;
     const deepAt = (wx, wy) => {
       const u = (wx + 0.5 - 8) / 16 - SH.tx0, q = (wy + 0.5 - 8) / 16 - SH.ty0, i0 = Math.floor(u), j0 = Math.floor(q), fu = u - i0, fq = q - j0;
-      const kk = j0 * SH.TW + i0, TT = SH.TT, D0 = T.DEEP, a = TT[kk] === D0 ? 1 : 0, b = TT[kk + 1] === D0 ? 1 : 0, c = TT[kk + SH.TW] === D0 ? 1 : 0, e = TT[kk + SH.TW + 1] === D0 ? 1 : 0;
-      if (a === b && b === c && c === e) return a;   // çoğu su pikseli: dört karo aynı
-      const su = fu * fu * (3 - 2 * fu), sq = fq * fq * (3 - 2 * fq);
-      return (a * (1 - su) + b * su) * (1 - sq) + (c * (1 - su) + e * su) * sq;
+      const k = j0 * SH.TW + i0, z = SH.tone, l = k + SH.TW;
+      return (z[k] * (1 - fu) + z[k + 1] * fu) * (1 - fq) + (z[l] * (1 - fu) + z[l + 1] * fu) * fq;
     };
     const dryCol = season === 2 ? AUT[T.DRY] : season === 1 ? SUM[T.DRY] : TPAL[T.DRY];
     let gC = null, gR = null;
@@ -2984,8 +3149,8 @@ class World {
           } else if (season === 1 && LEAFY[t]) col = SUM[t];
         }
         if (wpx) {
-          // su: kıyıdan uzaklaştıkça ve derin karoda koyulaşır (sığda kumlu turkuaz); büyük dalga deseni tonu kaydırır. Buz kalır
-          if (col !== ICE) { col = dpick(WR, sdist / 6.5 + deepAt(wx, wy) * 1.6 + (WN[(((wy * 4.6 + 31) | 0) & 255) << 8 | (((wx * 4.6 + 77) | 0) & 255)] - 0.5) * 0.8, wx, wy); v = 0; if (WS) WS[py * PW + px] = 1; }
+          // su: kıyıdan uzaklaşıp derinleştikçe koyulaşır (sığda kumlu turkuaz); büyük dalga deseni tonu kaydırır. Buz kalır
+          if (col !== ICE) { col = dpick(WR, deepAt(wx, wy) * 5 + (WN[(((wy * 4.6 + 31) | 0) & 255) << 8 | (((wx * 4.6 + 77) | 0) & 255)] - 0.5) * 0.8, wx, wy); v = 0; if (WS) WS[py * PW + px] = 1; }
         } else if (sdist < 12 && SOFT[t] && col !== SNOWC && col !== SNOWM) {
           // kumsal: genişliği kıyı boyunca değişir, göl ve denizde geniş, derede dar; suya en yakın şerit ıslak kum (bataklıkta çamur)
           const tj = ((wy >> 4) - SH.ty0) * SH.TW + (wx >> 4) - SH.tx0, open = SH.OP[tj] <= 5 ? 0 : SH.OP[tj] >= 12 ? 1 : (SH.OP[tj] - 5) / 7;

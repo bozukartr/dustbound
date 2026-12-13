@@ -93,6 +93,99 @@ class Particles {
 }
 
 /* ---------------- Temel varlık ---------------- */
+// Yalnız çizim için. Aynı varlığın binicisi ve atı farklı izler kullanır.
+// Önbellek kayda girmez ve oyun durunca aynı zaman örneği tekrar kullanılır.
+const ActorMotion = {
+  tracks: new WeakMap(),
+  lootDuration: 1.25,
+  ease(q) { q = clamp(q, 0, 1); return q * q * (3 - 2 * q); },
+  stride(speed, horse) {
+    return horse ? 32 + 22 * this.ease(speed / 2.6) : 13 + 8 * this.ease(speed);
+  },
+  sample(owner, slot, t, x, y, ang, st, scale = 1) {
+    let slots = this.tracks.get(owner);
+    if (!slots) this.tracks.set(owner, slots = Object.create(null));
+    const horse = slot.startsWith('horse'), animal = slot === 'animal';
+    const speed = clamp(st.mv || 0, 0, horse ? 3 : 1.4);
+    const seated = st.sit !== undefined, low = seated || st.riding || st.kneel || st.lying || st.dead;
+    const target = low ? 0 : speed;
+    let m = slots[slot];
+    if (!m || t < m.t || t - m.t > 0.25 || dist2(x, y, m.x, m.y) > 32 * 32) {
+      m = slots[slot] = { t, x, y, ang, turn: 0, mv: target, pivot: 0,
+        phase: st.walk || st.phase || 0, head: st.head || 0, graze: +!!st.graze,
+        seat: +seated, shiftX: 0, shiftY: 0, chair: !!st.chair, crouch: +!!st.crouch, kneel: +(!!st.kneel && !st.ground) };
+    }
+    const dt = (t - m.t) * scale;
+    if (dt > 0) {
+      const follow = (a, b, hz) => b + (a - b) * Math.exp(-dt * hz);
+      const dx = x - m.x, dy = y - m.y, distance = Math.hypot(dx, dy);
+      // Dönüş kısa yayı izler. Ani yön değişiminde gövdeyi ayaklar taşır.
+      const da = angDiff(m.ang, ang), limit = (horse ? 4.8 : animal ? 7 : 12) * dt;
+      const step = st.aim || st.dead || st.lying || st.riding ? da : clamp(da, -limit, limit);
+      m.ang += step;
+      m.turn = follow(m.turn, clamp(step / dt / (horse ? 1.8 : 4), -1, 1), 14);
+      const pivot = (low || st.aim ? 0 : Math.abs(m.turn)) * (1 - this.ease(speed / 0.45));
+      m.pivot = follow(m.pivot, pivot, 19);
+      m.mv = follow(m.mv, target, target > m.mv ? 16 : 13);
+      if (m.mv < 0.002) m.mv = 0;
+      const stride = this.stride(m.mv, horse);
+      const reverse = dx * Math.cos(m.ang) + dy * Math.sin(m.ang) < -0.45 * distance;
+      if (animal) {
+        // Küçük ve büyük türlerin ayrı tempo bilgisini koru.
+        m.phase += angDiff(m.phase, st.phase || 0);
+      } else {
+        const travel = low || !target ? 0 : Math.min(distance / stride * TAU, dt * (horse ? 23 : 18));
+        m.phase += (reverse ? -travel : travel) + dt * m.pivot * (horse ? 10 : 9);
+      }
+      m.head = follow(m.head, st.head || 0, 10);
+      m.graze = follow(m.graze, st.graze && speed < 0.05 && pivot < 0.1 ? 1 : 0, 6);
+      const approach = (a, b, dur) => a + clamp(b - a, -dt / dur, dt / dur);
+      // Hedefe varışta mantıksal konum sandalye merkezine taşınabilir.
+      // Görsel son adımı oturma hareketinin ilk yarısına yay.
+      if (seated && !m.seat && distance < 16) { m.shiftX = -dx; m.shiftY = -dy; }
+      if (!seated) { m.shiftX = 0; m.shiftY = 0; }
+      if (seated) m.chair = !!st.chair;
+      m.seat = approach(m.seat, +seated, 0.42);
+      m.crouch = approach(m.crouch, +!!st.crouch, 0.22);
+      m.kneel = st.ground ? 0 : approach(m.kneel, +!!st.kneel, 0.3);
+      m.t = t; m.x = x; m.y = y;
+    }
+    if (st.seatK !== undefined) m.seat = st.seatK;
+    if (m.seat >= 0.55) m.shiftX = m.shiftY = 0;
+    return m;
+  },
+};
+
+// Aynı eşikler iki çizicide de kullanılır. Süreyi adım sayacından bağımsız
+// tutarak hareketsizken de su üstünde kalma hareketini sürdür.
+const Swimming = {
+  blend(depth, level) {
+    const f = clamp((depth / level - 0.62) / 0.38, 0, 1);
+    return f * f * (3 - 2 * f);
+  },
+  animalLevel(d) {
+    if (d.shape === 'horse') return 22;
+    if (d.shape === 'snake') return 0.85;
+    if (d.shape === 'bird') return d.len * 0.62;
+    return Math.max(2.4, d.len * (d.shape === 'small' ? 0.225 : 0.525)) + Math.max(1.6, d.wid * 0.47) * 0.8;
+  },
+  // Gerçek aks aralığı ve iz genişliği. Sıra: arka sol/sağ, ön sol/sağ.
+  wheels(w) {
+    const W = G.world, c = Math.cos(w.bang), s = Math.sin(w.bang);
+    const dx = c * 8 * WAGON_K, dy = s * 8 * WAGON_K, rx = -s * 6.2 * WAGON_K, ry = c * 6.2 * WAGON_K;
+    const d = [];
+    for (const axle of [-1, 1]) for (const side of [-1, 1]) {
+      const x = w.bx + axle * dx + side * rx, y = w.by + axle * dy + side * ry;
+      d.push({ x, y, depth: Math.min(9, W.waterDepth(x, y)) });
+    }
+    return d;
+  },
+  tooDeep(w, x, y) {
+    const W = G.world, depth = W.waterDepth(x, y);
+    return depth > 10 && depth > W.waterDepth(w.x, w.y);
+  },
+};
+
 class Ent {
   constructor(x, y) {
     this.x = x; this.y = y; this.ang = 0; this.r = 4; this.hp = 100; this.maxHp = 100;
@@ -103,7 +196,8 @@ class Ent {
      inSolid: içinde kalınan katı; araba ise pen0'dan derine gidilmez. c, s: uzun gövdenin (at) yön kosinüs ve sinüsü */
   moveOk(x, y, inSolid, pen0, c, s) {
     const W = G.world, r = this.r;
-    if (W.blocked(x, y, r)) return false;
+    if (W.blocked(x, y, r, this.canSwim)) return false;
+    if (this.kind === 'wagon' && Swimming.tooDeep(this, x, y)) return false;
     if (inSolid) { if (inSolid.kind === 'wagon' && inSolid.penAt(x, y, r) > pen0 + 1e-6) return false; }
     else if (G.solidAt && G.solidAt(x, y, r, this)) return false;
     if (this.noIndoor) {
@@ -157,7 +251,13 @@ class Ent {
     this._slide = 0;
     return moved;
   }
-  slow() { return TINFO[G.world.tileAtPx(this.x, this.y)].slow || 1; }
+  get canSwim() { return this.kind === 'player' || this.kind === 'npc' || this.kind === 'horse' || this.kind === 'animal'; }
+  slow() {
+    const W = G.world, t = W.tileAtPx(this.x, this.y);
+    if (!isWaterT(t)) return TINFO[t].slow || 1;
+    const d = W.waterDepth(this.x, this.y);
+    return this.type === 'gator' ? 1 : 1 - 0.65 * Math.min(1, d / 17);
+  }
   dTo(e) { return dist(this.x, this.y, e.x, e.y); }
 }
 Ent.nextId = 1;
@@ -233,13 +333,17 @@ class Horse extends Ent {
       this.move(Math.cos(this.ang) * this.spd * dt * this.slow(), Math.sin(this.ang) * this.spd * dt * this.slow());
     } else if (this.state === 'flee') {
       this.spd = lerp(this.spd, 130, 1 - Math.exp(-dt * 1.5));
-      this.move(Math.cos(this.ang) * this.spd * dt, Math.sin(this.ang) * this.spd * dt);
+      const step = this.spd * dt * this.slow();
+      this.move(Math.cos(this.ang) * step, Math.sin(this.ang) * step);
       if (this.t <= 0) { this.state = this.after || 'idle'; this.after = null; }
     } else {
       // otlarken birkaç adım yürür: hız yavaşça çıkar, yavaşça iner
       if ((this.ambleT = (this.ambleT || 0) - dt) > 0) this.spd = lerp(this.spd, 20, 1 - Math.exp(-dt * 2));
       else this.spd = lerp(this.spd, 0, 1 - Math.exp(-dt * 2.2));
-      if (this.spd > 1) this.move(Math.cos(this.ang) * this.spd * dt, Math.sin(this.ang) * this.spd * dt);
+      if (this.spd > 1) {
+        const step = this.spd * dt * this.slow();
+        this.move(Math.cos(this.ang) * step, Math.sin(this.ang) * step);
+      }
       if (this.t <= 0) {
         this.t = rnd(3, 8);
         if (chance(0.4) && !this.hitch) { this.ang += rnd(-1.2, 1.2); this.ambleT = rnd(0.8, 1.6); }
@@ -316,6 +420,61 @@ class Horse extends Ent {
 }
 
 /* ---------------- Oyuncu ---------------- */
+// İki çizici de aynı hedefi, adımı ve elin temas anını kullanır.
+// İleri eksen x, y yerden yükseklik, z oyuncunun sağıdır.
+const GroundMotion = {
+  tap: .42,
+  recover: .46,
+  kinds: new Set(['pick','pluck','crop','fruit','inspect','chest','place','pan','work','look','loot']),
+  sample(kind, distance, elapsed, duration, release = 0) {
+    const ease = ActorMotion.ease;
+    const high = kind === 'fruit', waist = kind === 'crop', leaf = kind === 'pluck';
+    // Yakındaki dala uzan, ağacın merkezine kadar adım atma.
+    const d = high ? clamp(distance-5,3,18) : clamp(distance,0,26);
+    const both = ['work','chest','pan','lift','loot','scoop'].includes(kind);
+    const inspect = kind === 'inspect' || kind === 'look';
+    const height = high ? 19 : waist ? 10 : kind === 'chest' ? 7 : kind === 'loot' ? 4 :
+      kind === 'lift' || kind === 'work' ? 3.2 : leaf ? 1.8 : 1.05;
+    const approach = clamp(elapsed / Math.min(duration,.54),0,1);
+    const down = ease(approach/.84) * (1-ease((release-.15)/.85));
+    const bend = ease((approach-.08)/.82) * (1-ease((release-.14)/.8));
+    const grip = ease((approach-.23)/.69) * (1-ease((release-.68)/.32));
+    const pull = ease(release/.66);
+    const sway = Math.sin(elapsed*12) * ease((elapsed-.47)/.23) * (1-pull);
+    const offset = clamp(d-(high ? 5 : waist ? 6 : 8.6),-4.5,16.3);
+    // Uzak hedefe önce kısa bir hazırlık adımı at. Bir ayak basmadan diğeri kalkmaz.
+    const stride = Math.max(0,offset-(high ? 1.2 : waist ? 4.2 : 5.7));
+    const start = .29*ease(stride/5), stop = 1-.26*ease(stride/5);
+    const prep = start ? ease(down/start) : 0;
+    const step = ease((down-start)/(stop-start));
+    const follow = stop<1 ? ease((down-stop)/(1-stop)) : 0;
+    const hip = offset*down;
+    const low = high ? .03 : waist ? .39 : kind === 'chest' ? .7 : kind === 'loot' ? .87 : 1;
+    const front = (offset+(high ? .3 : 1.5))*step, back = stride*(.69*prep+.31*follow);
+    const arc = Math.sin(Math.PI*step)*Math.min(1,Math.abs(offset+1.5));
+    const rearArc = (Math.sin(Math.PI*prep)+Math.sin(Math.PI*follow))*ease(stride/4);
+    // Dizlerin erişimine göre ağırlığı indir. İki taban aynı anda havada kalmasın.
+    const limit = (x,h) => Math.sqrt(Math.max(.04,8.35**2-(x-hip)**2))+h-8.27;
+    const drop = Math.min(-5.2*low*down,limit(front,arc*1.05),limit(back,rearArc*.72));
+    const lean = (high ? -.08 : waist ? .51 : kind === 'chest' ? .76 : kind === 'loot' ? 1.04 : 1.17)*bend;
+    const twist = (leaf ? .28*Math.sin(approach*Math.PI*2) : 0) + (kind==='pan' ? 1.6*sway : 0);
+    const reach = kind==='loot' ? sway*.9 : kind==='work' ? .62*sway : 0;
+    const lift = kind==='scoop' ? 20 : inspect ? 16 : kind==='lift' ? 15 : kind==='place' ? 7 : 10;
+    const end = kind==='scoop' || inspect ? 3 : 1.5;
+    const right = [lerp(d+reach,hip+end,pull),lerp(height,lift,pull)+Math.sin(pull*Math.PI)*(leaf ? 3 : 1.6),
+      lerp((both ? 1.75 : .18)+twist,inspect || kind==='scoop' ? .65 : 3.5,pull)];
+    const left = both ? [lerp(d-reach,hip+end,pull),lerp(height,lift,pull),lerp(-1.75+twist,-2,pull)] :
+      [hip+3.1,10.2+drop+(high ? 2 : 0),-2.4];
+    return { kind, d, down, bend, grip, pull, hip, drop, lean, right, left, front, back, arc, rearArc, both };
+  },
+  // Arama sonunda el cepten çekilir. NPC de oyuncuyla aynı iskelet çözümünü kullanır.
+  search(e) {
+    const f=e.feud, q=f.searchT/ActorMotion.lootDuration;
+    const d=f.v ? dist(e.x,e.y,f.v.x,f.v.y) : 8;
+    return { kneel:'loot', kneelQ:q, ground:this.sample('loot',d,f.searchT,.47,clamp((q-.68)/.32,0,1)) };
+  },
+};
+
 class Player extends Ent {
   constructor(x, y, profile) {
     super(x, y);
@@ -420,9 +579,9 @@ class Player extends Ent {
     // otomobilde yön gövdeye oturur (yolda sürüklenen gövdenin açısı ön noktanınkinden biraz farklı olabilir)
     if (h.motor && h.bx !== undefined) { h.ang = h.bang; h.x = h.bx + Math.cos(h.bang) * CAR_DIM.l; h.y = h.by + Math.sin(h.bang) * CAR_DIM.l; }
     const d = dist(this.x, this.y, h.x, h.y);
-    if (instant || d < 2) { this.x = h.x; this.y = h.y; this.ang = h.ang; }
+    if (instant || d < 2 || G.world.waterDepth(h.x, h.y) > 10) { this.x = h.x; this.y = h.y; this.ang = h.ang; }
     else this.mountAnim = { on: true, h, t: 0, dur: 0.34 + Math.min(0.3, d / 140), fx: this.x, fy: this.y, fa: this.ang };
-    Audio_.step(0.2, true);
+    if (!G.world.isWaterPx(this.x, this.y)) Audio_.step(0.2, true);
   }
   /* İn: eyerden yana atlar. fall: düşerek (anında, hasarlı); anim: etkileşimle inerken sıçrama */
   dismount(fall, anim) {
@@ -433,8 +592,12 @@ class Player extends Ent {
     const cx = h.kind === 'wagon' ? h.seat.x : h.x, cy = h.kind === 'wagon' ? h.seat.y : h.y;
     const off = h.kind === 'wagon' ? (h.motor ? CAR_DIM.w * 0.5 + 9 : WAGON_HW + 6) : 10, ox = Math.cos(side) * off, oy = Math.sin(side) * off;
     const fx = this.x, fy = this.y;
-    if (!G.world.blocked(cx + ox, cy + oy, this.r)) { this.x = cx + ox; this.y = cy + oy; }
-    else if (!G.world.blocked(cx - ox, cy - oy, this.r)) { this.x = cx - ox; this.y = cy - oy; }
+    if (!G.world.blocked(cx + ox, cy + oy, this.r, true)) { this.x = cx + ox; this.y = cy + oy; }
+    else if (!G.world.blocked(cx - ox, cy - oy, this.r, true)) { this.x = cx - ox; this.y = cy - oy; }
+    if (G.world.waterDepth(this.x, this.y) > 10) {
+      FX.ripple(this.x, this.y, 3, 12, 0.8);
+      anim = false;
+    }
     if (fall) { this.hurt(12, 'fall', true, h); UI.feed(Tr('Attan düştün!')); }
     else if (anim) { this.mountAnim = { on: false, h, t: 0, dur: 0.36, fx, fy, tx: this.x, ty: this.y, fa: this.ang }; this.x = fx; this.y = fy; Audio_.step(0.2, true); }
     h.spd *= h.back ? 0 : 0.3; h.back = false;
@@ -513,6 +676,15 @@ class Player extends Ent {
     if (this.kneel && this.kneel.k === k) { this.kneel.x = x; this.kneel.y = y; this.kneel.hold = Math.max(this.kneel.hold, ttl); }
     else this.kneel = { k, x, y, t: 0, hold: ttl };
   }
+  reachAt(kind,x,y,t,duration) {
+    this.kneelAt(kind,x,y,.11);
+    const k=this.kneel;
+    if (!k || k.k!==kind) return;
+    k.elapsed=Math.min(t,duration); k.duration=duration;
+    k.release=0; k.hold=.11;
+    if (t>=duration) { k.returning=true; k.hold=GroundMotion.recover; }
+    else k.returning=false;
+  }
   /* Doldururken çizilecek duruş (js/juice.js reloadSt); yoksa null */
   reloadPose() { return this.reloadT > 0 && !this.swing ? Juice.reloadSt(this, this.weapon, this.reloadDur) : null; }
   /* Diz çökmüş duruş: basılı tutulan yer işi (bağlama, arama, deri yüzme...), yerden alma ya da avuçla su; hedefe döner.
@@ -522,9 +694,15 @@ class Player extends Ent {
     const K = this.kneel, A = this.act && this.act.k === 'scoop' ? this.act : null;
     if (!K && !A) return null;
     const o = this._kp || (this._kp = { ang: 0, st: { kneel: '', kneelT: 0, kneelQ: 0 } });
-    if (A) { o.ang = this.ang; o.st.kneel = 'mouth'; o.st.kneelQ = A.q; o.st.kneelT = A.t; return o; }
+    o.st.ground = null;
+    if (A) {
+      o.ang = this.ang; o.st.kneel = 'mouth'; o.st.kneelQ = A.q; o.st.kneelT = A.t;
+      o.st.ground = GroundMotion.sample('scoop',8,Math.min(A.t,.48),.48,clamp((A.t-.48)/(A.dur-.48),0,1));
+      return o;
+    }
     o.ang = dist2(K.x, K.y, this.x, this.y) > 4 ? Math.atan2(K.y - this.y, K.x - this.x) : this.ang;
-    o.st.kneel = K.k; o.st.kneelT = K.t; o.st.kneelQ = K.k === 'mouth' ? Math.abs(Math.sin(K.t * Math.PI * 1.4)) : 0;
+    if (K.duration) o.st.ground = GroundMotion.sample(K.k,dist(this.x,this.y,K.x,K.y),K.elapsed,K.duration,K.release);
+    o.st.kneel = K.k; o.st.kneelT = K.t; o.st.kneelQ = K.k === 'loot' ? Math.min(1, K.t / ActorMotion.lootDuration) : K.k === 'mouth' ? Math.abs(Math.sin(K.t * Math.PI * 1.4)) : 0;
     return o;
   }
   /* öğürürken gövdenin öne kasılması (çizimde bakış yönüne kayma, px) */
@@ -557,8 +735,15 @@ class Player extends Ent {
     if (this.lift || this.lower) { Juice.liftTick(this, dt); this.vx = this.vy = 0; this.mv = 0; this.aiming = false; return; }   // yükü omzuna alıyor ya da yere koyuyor
     if (this.act) Juice.actTick(this, dt);   // yiyor, içiyor (js/juice.js)
     // basılı tutulan yer işinde diz çöker (UI her karede tazeler); anlık yerden almada kısa bir eğilme
-    if (this.kneel && ((this.kneel.hold -= dt) <= 0 || this.riding || this.carry)) this.kneel = null;
-    if (this.kneel) this.kneel.t += dt;
+    if (this.kneel) {
+      const k = this.kneel;
+      k.t += dt; k.hold -= dt;
+      if (k.returning) k.release = clamp(1-k.hold/GroundMotion.recover,0,1);
+      // Tuş erken bırakıldıysa eşya çekmeden başladığı hareketi geri sar.
+      const interrupted=k.duration && !k.returning && k.hold<=0;
+      if (interrupted) k.elapsed=Math.max(0,Math.min(.54,k.elapsed)-dt*1.6);
+      if ((interrupted ? !k.elapsed : k.hold<=0) || this.riding || this.carry || (k.duration && (this.mv>.15 || this.aiming))) this.kneel=null;
+    }
     if (this.swing > 0) this.swing = Math.max(0, this.swing - dt * 4);
     // yeniden doldurma
     if (this.reloadT > 0) {
@@ -588,14 +773,25 @@ class Player extends Ent {
     if (!G.uiBlocksMove && !G.wheelOpen) this.updateCombat(dt);
     // fener ışığı
     if (I.pressed('lantern') && !G.wheelOpen) {
-      if (this.has('lantern')) { this.lantern = !this.lantern; Audio_.ui('pick'); UI.feed(this.lantern ? Tr('🏮 Fener yakıldı') : Tr('🏮 Fener söndürüldü')); }
+      if (this.has('lantern')) { this.lantern = !this.lantern; G.bystanderRemark('lantern'); Audio_.ui('pick'); UI.feed(this.lantern ? Tr('🏮 Fener yakıldı') : Tr('🏮 Fener söndürüldü')); }
       else UI.feed(Tr('Fenerin yok. Genel mağazadan alabilirsin.'), 'warn');
     }
     if (!G.wheelOpen) {
-      if (I.pressed('crouch') && !this.riding) { this.crouch = !this.crouch; }
+      if (I.pressed('crouch') && !this.riding) { this.crouch = !this.crouch; G.bystanderRemark('squat'); }
       if (I.pressed('mask')) G.toggleMask();
       if (I.pressed('whistle')) G.whistle();
     }
+    // Haritanın dışına doğru ısrarla yürüyen ya da yüzen oyuncu.
+    const edge = 10;
+    if ((this.x < edge && mv.x < -.5) || (this.y < edge && mv.y < -.5) ||
+        (this.x > WW*TS-edge && mv.x > .5) || (this.y > WH*TS-edge && mv.y > .5)) {
+      this.edgeTime = (this.edgeTime || 0) + dt;
+      if (this.edgeTime >= 3) {
+        this.edgeTime = 0;
+        const line = G.oddLine('edge',0,1,Tr('Haritacı burada kâğıdın sonuna gelmiş. Sen de öyle.'));
+        if (line) UI.feed(line);
+      }
+    } else this.edgeTime = 0;
     // mesafe istatistikleri
     const dd = dist(this.x, this.y, this.lastPos.x, this.lastPos.y);
     if (dd > 0 && dd < 50) {
@@ -780,10 +976,9 @@ class Player extends Ent {
       this.stepT -= dt * vs;
       if (this.stepT <= 0) {
         this.stepT = 22;
-        Audio_.step(this.crouch ? 0.03 : this.sprinting ? 0.09 : 0.05);
         const t = G.world.tileAtPx(this.x, this.y);
-        if (t === T.WATER || t === T.HOTWATER) G.parts.add('splash', this.x, this.y + 2, 0, 0, 0.5, 4);
-        else if ((t === T.DESERT || t === T.SAND || t === T.ROAD || t === T.DRY || t === T.GRAVEL) && this.sprinting) G.parts.add('dust', this.x, this.y + 3, rnd(-5, 5), rnd(-5, 5), 0.6, 2);
+        if (!isWaterT(t)) Audio_.step(this.crouch ? 0.03 : this.sprinting ? 0.09 : 0.05);
+        if ((t === T.DESERT || t === T.SAND || t === T.ROAD || t === T.DRY || t === T.GRAVEL) && this.sprinting) G.parts.add('dust', this.x, this.y + 3, rnd(-5, 5), rnd(-5, 5), 0.6, 2);
         if (t === T.MUD || t === T.SWAMP) this.clean = Math.max(0, this.clean - 0.3);
       }
     }
@@ -858,7 +1053,7 @@ class Player extends Ent {
     else if (urge && h.spd < 90) h.brk = false;
     if (h.brk && !urge && h.spd < 25) { h.brk = false; if (!h.motor && Math.random() < 0.6) Juice.rear(h); }
     const t = G.world.tileAtPx(h.x, h.y), dir = h.back ? -1 : 1;
-    const sl = (t === T.WATER ? 0.6 : t === T.SWAMP || t === T.MUD ? 0.8 : t === T.SNOW ? 0.85 : (t === T.ROAD || isStoneT(t) ? 1.05 : 1)) * (h.spd > 1 ? G.slopeMul(h.x, h.y, h.back ? h.ang + Math.PI : h.ang) : 1);
+    const sl = (isWaterT(t) ? h.slow() : t === T.SWAMP || t === T.MUD ? 0.8 : t === T.SNOW ? 0.85 : (t === T.ROAD || isStoneT(t) ? 1.05 : 1)) * (h.spd > 1 ? G.slopeMul(h.x, h.y, h.back ? h.ang + Math.PI : h.ang) : 1);
     const vx = Math.cos(h.ang) * h.spd * sl * dt * dir, vy = Math.sin(h.ang) * h.spd * sl * dt * dir;
     const ox = h.x, oy = h.y;
     h.move(vx, vy);
@@ -868,7 +1063,7 @@ class Player extends Ent {
     h.phase += dt * (3 + h.spd * 0.1);
     // toynak sesi yürüyüş biçimine göre (adım, tırıs, eşkin, dörtnala); her vuruşta toz. Motorlu taşıtta motor sesi
     if (h.motor) Audio_.engineTick(h, dt, h.spd, h.x, h.y, 1.6);
-    else if (Audio_.hoofTick(h, dt, h.spd)) Juice.hoof(h, t);
+    else if (!isWaterT(t) && Audio_.hoofTick(h, dt, h.spd)) Juice.hoof(h, t);
     // atla çarpma (NPC ve hayvanlara)
     if (h.spd > 110) {
       for (const e of G.ents) {
@@ -1115,7 +1310,7 @@ class Player extends Ent {
       const rb = 1 + Juice.rearK(this.riding) * 3, fo = Juice.flinchOff(this), rl = this.reloadPose(), ak = this.aimKind(), thr = ak === 'throw' || ak === 'lasso';   // şahlanınca binici geriye yaslanır
       const rx = this.x - Math.cos(this.riding.ang) * rb + (fo ? fo[0] : 0), ry = this.y - Math.sin(this.riding.ang) * rb + (fo ? fo[1] : 0), ra = this.ang + (fo ? fo[2] : 0), ra2 = !rl && (this.aiming || (thr && this.swing > 0));
       const rh = this.weapon === 'lasso' ? this.ropeRel(ra) : null;   // aimKind ipte biri varken boş döner
-      Spr.human(ctx, rx, ry, ra, this.lookNow(), { riding: true, aim: ra2, wk: ak, swing: thr ? this.swing : 0, draw: this.draw_, reload: rl, act: this.act, rope: rh });
+      Spr.human(ctx, rx, ry, ra, this.lookNow(), { riding: true, mount: this.riding, aim: ra2, wk: ak, swing: thr ? this.swing : 0, draw: this.draw_, reload: rl, act: this.act, rope: rh });
       if (thr && ra2 && rh === null) Juice.throwOver(ctx, rx, ry, ra, ak, this.swing, this.lookNow().skin);
       return;
     }
@@ -1160,7 +1355,7 @@ class Player extends Ent {
     if (!this._lk || this._lkAge !== age || this._lkCoat !== this.coat || this._lkHat !== L.hat || this._lkMask !== mask) {
       const grey = clamp((age - 42) / 30, 0, 1);
       const coat = this.coat ? ITEMS[this.coat].coat : null;
-      this._lk = Object.assign({}, L, { hairNow: grey > 0 ? mixHex(L.hair, '#d8d4cc', grey) : L.hair, coat: coat && coat.col ? coat.col : L.coat, coatLen: coat ? coat.len : 0, mask });
+      this._lk = Object.assign({}, L, { hairNow: grey > 0 ? mixHex(L.hair, '#d8d4cc', grey) : L.hair, coat: coat && coat.col ? coat.col : L.coat, coatLen: coat ? coat.len : 0, outfit: coat?.style || 'jacket', mask });
       this._lkAge = age; this._lkCoat = this.coat; this._lkHat = L.hat; this._lkMask = mask; this._lkP = null;
     }
     // zehirliyken ten solgun yeşile çalar (ayrı ve kalıcı bir nesne: melez çizicinin sprite önbelleği bozulmaz)
@@ -1252,8 +1447,8 @@ class Animal extends Ent {
     if (this.drownT > 6) this.hurt(9999, 'player', 'drown');
   }
   update(dt) {
-    if (this.dead) { this.deadT += dt; return; }
-    if (this.bound) { this.boundUpdate(dt); return; }
+    if (this.dead) { this.parade = null; this.deadT += dt; return; }
+    if (this.bound) { this.parade = null; this.boundUpdate(dt); return; }
     if (this.storyCoy && G.storyAnimal(this, dt)) return;   // hikâye çakalı tavuğa koşar
     const P = G.player, d = this.def;
     const pd = dist(this.x, this.y, P.x, P.y);
@@ -1265,7 +1460,8 @@ class Animal extends Ent {
     const sc = d.beh === 'flee' || d.beh === 'skittish' ? G.scentK(this) : 1;
     sense *= sc;
     if (d.tame && P.crouch && !P.riding) sense = 16;
-    if (this.state === 'idle' || this.state === 'wander') {
+    const paradeSpeed = this.parade ? Antics.follow(G,this,dt) : null;
+    if (paradeSpeed === null && (this.state === 'idle' || this.state === 'wander')) {
       if (d.beh === 'hostile' && pd < d.aggro * (G.isNight && d.night ? 1.3 : 1) * G.coatFx('aggro')) { this.state = 'attack'; this.t = 25; if (this.type === 'bear' || this.type === 'wolf' || this.type === 'cougar') Audio_.growl(this.type, this.x, this.y); }
       else if (d.beh === 'skittish' && pd < d.aggro && (P.hp < P.maxHp * 0.35 || G.isNight)) { this.state = 'attack'; this.t = 12; }
       else if ((d.beh === 'flee' || d.beh === 'skittish') && pd < sense) { this.state = 'flee'; this.t = rnd(5, 9); this.fleeFrom(P); if (sc > 1.2 && pd > sense / sc) G.scentFled(this); }
@@ -1276,7 +1472,8 @@ class Animal extends Ent {
       }
     }
     let target = 0;
-    if (this.state === 'wander') target = d.spd * 0.25;
+    if (paradeSpeed !== null) target = paradeSpeed;
+    else if (this.state === 'wander') target = d.spd * 0.25;
     else if (this.state === 'flee') {
       target = d.spd;
       const th = this.threat && !this.threat.dead && !this.threat.remove ? this.threat : null;
@@ -1347,7 +1544,9 @@ class Animal extends Ent {
       const vx = Math.cos(this.ang) * this.spd * dt, vy = Math.sin(this.ang) * this.spd * dt;
       const W = G.world;
       const nt = W.tileAtPx(this.x + vx * 4, this.y + vy * 4);
-      if ((nt === T.DEEP || (nt === T.WATER && this.type !== 'gator' && this.state !== 'attack')) || !this.move(vx, vy)) {
+      const avoid = isWaterT(nt) && !W.isWaterPx(this.x, this.y) && this.type !== 'gator' && this.state !== 'attack' && this.state !== 'flee';
+      const drag = W.isWaterPx(this.x, this.y) ? this.slow() : 1;
+      if (avoid || !this.move(vx * drag, vy * drag)) {
         // engelde her karede yön değiştirmek hayvanı pervane gibi döndürür: bir kez yeni yön seç, kısa süre koru
         this.spd *= 0.5;
         if (this.turnCd <= 0) {
@@ -1465,6 +1664,7 @@ class NPC extends Ent {
       if (G.player.rope === this) G.player.rope = null;
       const ps = this.state;
       this.hp = 0; this.dead = true; this.state = 'dead'; this.deadT = 0;
+      G.recordDeath(this, by === 'player');
       Juice.die(this, how, ps);   // sendeleyip dizlerine çöker, yığılır (js/juice.js)
       G.dropNpcWeapon(this);
       G.feudDied(this, by === 'player');   // soyguncu öldü: kurtarılan teşekkür eder (js/npcfeud.js)
@@ -1604,6 +1804,7 @@ class NPC extends Ent {
     if (this.state === 'fightFist') { this.fistFight(dt, pd); return; }
     if (this.state === 'glare') { G.glareTick(this, dt, pd); return; }
     if (this.role !== 'law' && G.perceive(this, dt)) return;   // atlıdan kaç, silaha el kaldır, bak
+    if (this.mourning) { G.mourningStep(this, dt); return; }
     if (this.job) { G.jobUpdate(this, dt); return; }             // araba sürücüsü, yolcu
     if (this.res) { G.drive(this, dt); return; }   // kasaba sakini: günlük programını izler
     this.idleUpdate(dt, pd);
@@ -1847,7 +2048,15 @@ class NPC extends Ent {
     const rl = this.weapon && this.reloadT > 0 && !this.dead ? Juice.reloadSt(this, this.weapon, this.reloadDur) : null;
     if (this.mounted && !this.dead) {
       Spr.horse(ctx, this.x, this.y, this.hAng === undefined ? this.ang : this.hAng, this.mounted, { phase: this.phase, mv: this.mv, saddle: true });
-      Spr.human(ctx, this.x + fx, this.y + fy, this.ang + fa, this.look, { riding: true, aim: !rl && this.hostile && (this.isLaw || !!this.aggro), wk: this.weapon ? WEAPONS[this.weapon].kind : null, reload: rl });
+      Spr.human(ctx, this.x + fx, this.y + fy, this.ang + fa, this.look, { riding: true, mount: this, aim: !rl && this.hostile && (this.isLaw || !!this.aggro), wk: this.weapon ? WEAPONS[this.weapon].kind : null, reload: rl });
+      return;
+    }
+    if (this.mourning?.phase === 'pray' && !this.dead && !this.bound && this.state === 'idle') {
+      Spr.human(ctx, this.x, this.y, this.ang, this.look, { kneel:'pray', kneelT:this.mourning.time });
+      return;
+    }
+    if (this.feud?.st === 'loot' && this.feud.searchT && !this.dead && !this.bound) {
+      Spr.human(ctx, this.x, this.y, this.ang, this.look, GroundMotion.search(this));
       return;
     }
     if (this.state === 'hurt' && !this.dead) {
@@ -1867,12 +2076,12 @@ class NPC extends Ent {
       Juice.sleepZ(ctx, this);
     } else if (seat) {
       Spr.human(ctx, this.x + fx, this.y + fy, this.ang + fa, this.look, {
-        sit: 1, chair: Juice.seatChair(this), anim: this.anim ? this.anim.k : null, animT: this.anim ? this.anim.t : 0,
+        sit: 1, chair: Juice.seatChair(this), anim: this.anim ? this.anim.k : null, animT: this.anim ? this.anim.t : 0, animDur: this.anim && this.anim.dur,
         head: this.lookAt != null ? clamp(angDiff(this.ang, this.lookAt), -1.2, 1.2) : 0,
       });
     } else Spr.human(ctx, this.x + fx, this.y + fy, this.ang + fa, this.look, {
       walk: this.phase, mv: Math.min(1, this.mv), dead: this.dead, reload: rl, noPool: this.inWater, pool: this.dead ? Math.min(1, (this.deadT || 0) / 6) : 0, soak: this.dead ? Juice.soak(this) : 0, crouch: this.state === 'cower' || this.state === 'sit' || this.state === 'sleep' || this.held || (this.anim && this.anim.k === 'tie') || (this.cov && this.cov.st === 'hide' && !this.dead), cower: this.state === 'cower' && !this.dead,
-      anim: this.anim && !this.dead ? this.anim.k : null, animT: this.anim ? this.anim.t : 0, gait: this.walkStyle || (this.gt && this.gt.style),
+      anim: this.anim && !this.dead ? this.anim.k : null, animT: this.anim ? this.anim.t : 0, animDur: this.anim && this.anim.dur, gait: this.walkStyle || (this.gt && this.gt.style),
       hatK: this.anim && this.anim.k === 'tiphat' ? Math.sin(Math.min(1, this.anim.t / this.anim.dur) * Math.PI) : 0,
       aim: !rl && ((this.hostile && (this.aggro || this.isLaw) && !!this.weapon) || this.state === 'robbing' || !!this.gAim), wk: this.weapon ? WEAPONS[this.weapon].kind : (this.state === 'fightFist' ? 'fists' : null),
       swing: this.swing > 0 ? this.swing : 0, hasGun: !!this.weapon, hold: this.state === 'flee' || this.state === 'report' ? null : this.carry2,
