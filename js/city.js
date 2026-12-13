@@ -354,6 +354,25 @@ const CitySystems = {
     const ms = this.motorShare();
     return { carts: Math.round(CITY_CARTS * k * (1 - wet * 0.3) * (1 + ms * 0.8)), riders: Math.round(CITY_RIDERS * k * (1 - wet * 0.5) * (1 - ms * 0.85)) };
   },
+  townRiderTick(t) {
+    if (!t.ridePath || this.t < (t.nextRider || 0)) return;
+    const limit = Math.ceil(this.cityWant().riders * (t.sz === 's' ? .3 : .48));
+    if (!limit || this.ents.filter(e => e.town === t.id && e.streetRide && e.mounted && !e.dead && !e.remove).length >= limit) return;
+    const path = t.ridePath;
+    for (const reverse of [!!t.reverseRide, !t.reverseRide]) {
+      const pts = reverse ? path.slice().reverse() : path;
+      const [x,y] = pts[0], [nx,ny] = pts[1];
+      if (this.onScreenResident({x,y}, 80) || this.world.blocked(x,y,6) || this.world.isWaterPx(x,y) ||
+          this.ents.some(e => !e.remove && dist2(e.x,e.y,x,y) < 60*60)) continue;
+      const r = new NPC(x,y,'town',{mounted:true,look:randomLook(chance(.7) ? 'm' : 'f'),money:rnd(.5,4)});
+      r.town = t.id; r.streetRide = r.cityRide = true;
+      r.cpts = pts; r.cpi = 1; r.cspd = rnd(39,51);
+      r.ang = r.hAng = Math.atan2(ny-y,nx-x);
+      this.addEnt(r);
+      t.reverseRide = !reverse; t.nextRider = this.t + rnd(4,8);
+      return;
+    }
+  },
   cityTick(t) {
     if (!t.net) return;
     const P = this.player;
@@ -366,14 +385,14 @@ const CitySystems = {
       else if (e.kind === 'npc' && e.cityRide && !e.dead) riders++;
     }
     if (carts < want.carts && chance(0.5)) this.citySpawn(t, 'cart');
-    if (riders < want.riders && chance(0.5)) this.citySpawn(t, 'rider');
+    if (riders < want.riders && (riders < 2 || chance(.75))) this.citySpawn(t, 'rider');
   },
   /* görüş alanı dışında bir kavşak (yoksa bir şehir kapısı) */
   citySpawnNode(t) {
     const P = this.player, N = t.net.nodes, cands = [];
     for (const n of N) {
       const d2 = dist2(n.x, n.y, P.x, P.y);
-      if (d2 < 280 * 280 || d2 > 950 * 950 || this.onScreen(n.x, n.y, 40)) continue;
+      if (d2 < 280 * 280 || d2 > 950 * 950 || this.onScreenResident(n, 80)) continue;
       if (this.ents.some(o => !o.remove && (o.kind === 'wagon' || o.cityRide) && (dist2(o.x, o.y, n.x, n.y) < 70 * 70 || (o.kind === 'wagon' && dist2(o.bx, o.by, n.x, n.y) < 70 * 70)))) continue;   // arabanın gövdesi de
       cands.push(n);
     }
@@ -448,18 +467,23 @@ const CitySystems = {
   },
   /* rota bitti: uzaktaysa ya da şehirden çıkıp gözden kaybolduysa kaybolur, değilse yeni rota */
   cityNext(e) {
+    if (e.streetRide) {
+      if (!this.onScreenResident(e, 70)) { e.remove = true; return false; }
+      e.cpts = e.cpts.slice().reverse(); e.cpi = 1;
+      return true;
+    }
     const t = this.world.towns.find(q => q.id === e.city), P = this.player;
     if (!t || !t.net || dist2(e.x, e.y, P.x, P.y) > 1000 * 1000) { e.remove = true; return false; }
     const N = t.net.nodes, cart = e.kind === 'wagon';
     if (N[e.cnode].gate) {
-      if (!this.onScreen(e.x, e.y, 60)) { e.remove = true; return false; }
+      if (!this.onScreenResident(e, 80)) { e.remove = true; return false; }
       // hâlâ görünüyor: yolda biraz daha ilerler
       const a = cart ? e.ang : (e.hAng === undefined ? e.ang : e.hAng), p = [e.x + Math.cos(a) * 200, e.y + Math.sin(a) * 200, 0];
       if (cart) { e.route = [[e.x, e.y, 0], p]; e.ri = 1; } else { e.cpts = [p]; e.cpi = 0; }
       return true;
     }
     // akşam ve gece şehir seyrelir: hedeften fazlaysa, görünmüyorsa yoluna gider
-    if (!this.onScreen(e.x, e.y, 60)) {
+    if (!this.onScreenResident(e, 80)) {
       const want = this.cityWant();
       let n = 0;
       for (const o of this.ents) if (!o.remove && o.city === t.id && (cart ? o.kind === 'wagon' && o.driver : o.cityRide)) n++;
@@ -475,6 +499,15 @@ const CitySystems = {
   /* atlı vatandaş: şeridini izler; önünde araba, atlı ya da yaya varsa yavaşlar, duran bir şeyi soldan geçer */
   cityRideStep(e, dt) {
     if (!e.mounted) { e.cityRide = false; return; }
+    // Uzun süre aynı noktada kalan kasaba atlısı geldiği yoldan döner.
+    if (e.streetRide && e.cpi < e.cpts.length) {
+      if (e.streetIndex !== e.cpi) { e.streetIndex = e.cpi; e.streetWait = 0; }
+      else if ((e.streetWait += dt) > 5) {
+        e.cpts = e.cpts.slice().reverse();
+        e.cpi = Math.max(1, e.cpts.length - e.cpi);
+        e.streetWait = e.passT = e.blockT = 0;
+      }
+    }
     let pt = e.cpts && e.cpts[e.cpi];
     if (!pt) { if (!this.cityNext(e)) return; pt = e.cpts[e.cpi]; }
     const prev = e.cpts[e.cpi - 1];
@@ -496,9 +529,9 @@ const CitySystems = {
     if (near < 34) sp *= clamp((near - 12) / 22, 0, 1);
     if (sp < 3) { e.blockT = (e.blockT || 0) + dt; if (e.blockT > (still ? 1.2 : 3.5)) { e.passT = 3; e.blockT = 0; } } else e.blockT = 0;
     e.ang = turnTo(e.ang, a, dt * 3);
-    if (sp > 1) e.walk(dt, sp); else { e.mv = 0; e.wspd = 0; }
+    if (sp > 1) e.walk(dt, sp); else { e.wspd = 0; e.walk(dt, 0); }
     const d2 = dist2(e.x, e.y, pt[0], pt[1]), behind = (pt[0] - e.x) * Math.cos(e.ang) + (pt[1] - e.y) * Math.sin(e.ang) < 0;
     if (d2 < 14 * 14 || (behind && d2 < 36 * 36)) e.cpi++;
-    if (e.stuck > 2.5 && !this.onScreen(e.x, e.y, 30)) { e.x = pt[0]; e.y = pt[1]; e.stuck = 0; }
+    if (e.stuck > 2.5 && !this.onScreenResident(e) && !this.onScreenResident({x:pt[0],y:pt[1]})) { e.x = pt[0]; e.y = pt[1]; e.stuck = 0; }
   },
 };

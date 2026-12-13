@@ -273,12 +273,12 @@ const FeudSystems = {
     if (e.stuck > 0.25) { e.strafe *= -1; e.stuck = 0; }
     if (!e.mounted) { e.mv = 1; e.phase += dt * 9; }
     e.ang = turnTo(e.ang, a, dt * 8); e.lookAt = null;
-    if (e.reloadT > 0 || e.mag <= 0 || e.cool > 0 || d > W.range * 0.9 || Math.abs(angDiff(e.ang, a)) > 0.3 || !this.los(e.x, e.y, tg.x, tg.y)) return true;
+    if (e.reloadT > 0 || e.mag <= 0 || e.cool > 0 || d > W.range * 0.9 || Math.abs(angDiff(e.ang, a)) > 0.15 || !this.los(e.x, e.y, tg.x, tg.y)) return true;
     e.cool = W.rate * rnd(2.2, 3.6);
     e.mag--;
     const acc = (e.isLaw ? 0.06 : 0.1) + (tg.kind === 'animal' ? 0.03 : 0) + this.hgSpread(e, tg), n = W.pellets ? 4 : 1, ox = e.x + Math.cos(e.ang) * 7, oy = e.y + Math.sin(e.ang) * 7;
     const dmg = e.weapon === 'shotgun' ? 8 : e.weapon === 'repeater' ? 14 : e.weapon === 'rifle' ? 24 : 12;
-    for (let i = 0; i < n; i++) this.fireRay(ox, oy, e.ang + rnd(-acc, acc), W.range * this.hgRange(e, tg), dmg, e, { def: true, gd: d + rnd(4, 40) });
+    for (let i = 0; i < n; i++) this.fireRay(ox, oy, a + acc * (Math.random() - Math.random()), W.range * this.hgRange(e, tg), dmg, e, { def: true, gd: d + rnd(4, 40) });
     this.parts.add('flash', ox + Math.cos(e.ang), oy + Math.sin(e.ang), 0, 0, 0.06, 3.5);
     Juice.muzzle(ox + Math.cos(e.ang), oy + Math.sin(e.ang));
     if (dist2(e.x, e.y, P.x, P.y) < 500 * 500) FX.gunSmoke(ox, oy, e.ang, W.kind === 'long');

@@ -1896,14 +1896,14 @@ const GameSystems = {
       else if (d > 1500 && t.spawned) { t.spawned = false; t._res = null; for (const e of ents) if (e.town === t.id) e.remove = true; }
     }
     // kasaba hayatı: sakinlerin günlük programı, dükkân çalışanları, yol trafiği
-    for (const t of W.towns) if (t.spawned) { this.townTick(t); this.townStaff(t); if (t.net) this.cityTick(t); }
+    for (const t of W.towns) if (t.spawned) { this.townTick(t); this.townStaff(t); if (t.net) this.cityTick(t); else this.townRiderTick(t); }
     this.trafficTick();
     this.nomadTick();
     // çiftlikler & kamplar
     for (const p of W.pois) {
       const d = dist(p.x, p.y, P.x, P.y);
       if (p.kind === 'farm') {
-        if (d < 700 && !p.spawned) {
+        if (d < 980 && !p.spawned) {
           p.spawned = true;
           const b = W.buildings[p.building];
           if (!p.sully) {
@@ -1983,7 +1983,11 @@ const GameSystems = {
   },
   spawnAnimals() {
     const P = this.player, W = this.world;
-    const pos = this.findSpawnPos(P.x, P.y, 420, 640);
+    let pos;
+    for (let i=0; i<12; i++) {
+      const q = this.findSpawnPos(P.x, P.y, 420, 880);
+      if (q && !this.onScreenResident({x:q[0], y:q[1]}, 110)) { pos = q; break; }
+    }
     if (!pos) return;
     const biome = W.biomeAt(pos[0], pos[1]);
     const cands = [];
@@ -2083,7 +2087,7 @@ const GameSystems = {
         if (wasKnown) UI.toast(Tr('Göçebeler Taşındı'), Tr`${c.n} başka bir yere göç etti. Yeni yerleri bilinmiyor.`, 'ok');
       }
       const d = dist(c.x, c.y, P.x, P.y);
-      if (!c.spawned && d < 760) this.nomadSpawn(c);
+      if (!c.spawned && d < 960) this.nomadSpawn(c);
       else if (c.spawned && d > 1150) this.nomadDespawn(c);
       if (c.spawned) {
         if (d < 230 && !this.discovered.has(this.nomadId(c))) {
@@ -2258,7 +2262,7 @@ const GameSystems = {
       const i = rndi(0, r.pts.length - 1);
       const [x, y] = r.pts[i];
       const d = dist(x, y, P.x, P.y);
-      if (d > 320 && d < 560) best = { r, i, x, y };
+      if (d > 320 && d < 810 && !this.onScreenResident({x,y}, 75)) best = { r, i, x, y };
     }
     if (!best) return;
     const dir = chance(0.5) ? 1 : -1;
@@ -2270,9 +2274,14 @@ const GameSystems = {
   spawnEvent() {
     const P = this.player;
     const ahead = P.riding ? P.riding.ang : P.ang;
-    const cx = P.x + Math.cos(ahead) * 360, cy = P.y + Math.sin(ahead) * 360;
-    const pos = this.findSpawnPos(cx, cy, 0, 120);
-    if (!pos) return;
+    // Önce yolculuk yönüne bak. Olaydaki en uzaktaki karakter için de yer bırak.
+    let pos;
+    for (let i=0; i<24; i++) {
+      const a = ahead + rnd(-1,1) * (i < 12 ? .55 : 1.55), d = rnd(410,960);
+      const q = this.findSpawnPos(P.x + Math.cos(a)*d, P.y + Math.sin(a)*d, 0, 70);
+      if (q && !this.onScreenResident({x:q[0],y:q[1]},240) && !this.world.townAt(q[0],q[1],2)) { pos=q; break; }
+    }
+    if (!pos) { this.eventT = 4; return; }
     const [x, y] = pos;
     const types = ['injured', 'snakebite', 'robbery', 'robbery', 'ambush', 'wagon', 'peddler', 'lostitem', 'duel', 'hunt', 'lawchase', 'kidnap', 'kidnap'];
     if (this.isNight) types.push('wolves', 'wolves', 'hunt', 'campfire', 'campfire', 'campfire');

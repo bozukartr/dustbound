@@ -19,9 +19,9 @@
    ========================================================== */
 const ROADEV = {
   FAR: 1500,                                    // oyuncu bu kadar uzaklaşınca olay toplanır (px)
-  KID: { SPD: 48, ROAD: [300, 560], ESC: [1, 2], CALL: 340, ALARM: 170, PAY: [3, 8], HONOR: 10 },   // ROAD: arabanın önü; kasası ~40 px geride
+  KID: { SPD: 48, ROAD: [300, 780], ESC: [1, 2], CALL: 340, ALARM: 170, PAY: [3, 8], HONOR: 10 },   // ROAD: arabanın önü; kasası ~40 px geride
   CAMP: { CALL: 180, SEAT: [3, 13], LOG: [-11, 3], TRAP: 0.22, RUMOR: 0.42, TRADE: 0.3, LINE: 2.6 },
-  WRECK: { NEAR: 1100, ROAD: [220, 480], CRATES: [2, 4], PAY: [0.75, 1.25], HONOR: 6 },
+  WRECK: { NEAR: 1100, ROAD: [270, 860], CRATES: [2, 4], PAY: [0.75, 1.25], HONOR: 6 },
 };
 // kamp ateşindeki yabancının heybesi: [eşya, fiyat katı]
 const CAMP_TRADE = [['herbal_tonic', 0.8], ['antidote', 0.8], ['whiskey', 0.9], ['fine_coffee', 0.8], ['tobacco', 0.9], ['jerky', 0.8], ['cig_card', 1.2]];
@@ -71,7 +71,7 @@ const RoadEventSystems = {
         const [x, y] = r.pts[i];
         if (Math.abs(x - P.x) > K.ROAD[1] || Math.abs(y - P.y) > K.ROAD[1]) continue;
         const d = Math.hypot(x - P.x, y - P.y);
-        if (d < K.ROAD[0] || d > K.ROAD[1] || W.townAt(x, y, 14)) continue;   // kasabaya yakın değil (12 karoda geri döner)
+        if (d < K.ROAD[0] || d > K.ROAD[1] || W.townAt(x, y, 14) || this.onScreenResident({x,y}, 155)) continue;   // kasabaya yakın değil (12 karoda geri döner)
         if (((x - P.x) * fx + (y - P.y) * fy) / d < -0.2) continue;   // arkada değil
         if (this.ents.some(o => o.kind === 'wagon' && !o.remove && dist2(o.x, o.y, x, y) < 120 * 120)) continue;
         const a = r.pts[i + 1], b = r.pts[i - 1];
@@ -213,7 +213,7 @@ const RoadEventSystems = {
   },
   evCampfire(ev) {
     const P = this.player, W = this.world, C = ROADEV.CAMP, fa = P.riding ? P.riding.ang : P.ang, fx = Math.cos(fa), fy = Math.sin(fa);
-    const ok = (x, y) => !W.townAt(x, y, 8) && this.cfFree(x, y) && !W.pois.some(q => dist2(q.x, q.y, x, y) < 200 * 200);
+    const ok = (x, y) => !this.onScreenResident({x,y},110) && !W.townAt(x, y, 8) && this.cfFree(x, y) && !W.pois.some(q => dist2(q.x, q.y, x, y) < 200 * 200);
     let pos = null;
     // yol kenarı: oyuncunun önündeki yol noktalarından birinin 44–72 px yanı
     const rs = [];
@@ -447,6 +447,7 @@ const RoadEventSystems = {
       const side = chance(0.5) ? 1 : -1, bx = x0 - Math.sin(ang) * 16 * side, by = y0 + Math.cos(ang) * 16 * side;
       const c = Math.cos(ang), s = Math.sin(ang), hx = bx + c * (WAGON_OFF + WAGON_HITCH), hy = by + s * (WAGON_OFF + WAGON_HITCH);
       const ok = (x, y, rr) => !W.blocked(x, y, rr) && !W.isWaterPx(x, y) && !W.indoorPx(x, y);
+      if (this.onScreenResident({x:bx,y:by}, 120)) continue;
       if (!ok(bx, by, 10) || !ok(bx + c * 18, by + s * 18, 8) || !ok(bx - c * 18, by - s * 18, 8) || !ok(hx, hy, 8)) continue;
       const spill = chance(0.5) ? 1 : -1, cps = this.wrCratePos(bx, by, ang, spill, rndi(K.CRATES[0], K.CRATES[1]));
       if (cps.length < K.CRATES[0]) continue;   // sandıkların döküleceği yer yok
