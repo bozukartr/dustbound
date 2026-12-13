@@ -102,11 +102,17 @@ const NpcCamp = {
   /* Arkadan bayılt: boğuk bir darbe, yere yığılır; uzunca bir süre baygın kalır (bağlanabilir, omza alınabilir) */
   takedownKO(e) {
     const P = this.player;
-    P.ang = Math.atan2(e.y - P.y, e.x - P.x); P.swing = 1;
+    P.ang = Math.atan2(e.y - P.y, e.x - P.x);
+    Juice.act(P, 'subdue');
+    const standing = !e.asleep && e.state !== 'sleep' && e.state !== 'sit';
     Audio_.thud(0.35);
     if (e.asleep || e.state === 'sleep' || e.state === 'sit') this.campWake(e);
     e.down(rnd(TAKEDOWN.DOWN[0], TAKEDOWN.DOWN[1]), true);
     e.ko = true;
+    if (standing) {
+      e.ang += Math.PI;
+      e.collapse = { t: 0, dur: .92, k0: 1 };
+    }
     this.noise(e.x, e.y, TAKEDOWN.NOISE, 'quiet');   // yalnız çok yakındaki uyanık biri duyar (uyuyan duymaz)
     this.skillXp('strength', 2);
     this.hintOnce('takedown', Tr`Arkadan bayılttın. Uyanmadan ${Input.glyph('work')} basılı tutarak <b>bağla</b>. Baygın ya da bağlı birini gören arkadaşı alarm verir; onu gözden uzağa taşıyabilirsin.`, 9);

@@ -66,8 +66,8 @@
   const rootM = (p, yaw, s) => M4.chain(M4.tr(p[0], p[1], p[2]), M4.ry(yaw || 0), AX, SC3(s, s, s));
 
   /* ---------------- insan ---------------- */
-  // göz hizasından bakınca şapka başın üstünde havada durmasın: başa bu kadar daha derin oturur (modelin biriminde)
-  const HAT_DROP = { bowler: 1.15, top: 1.05, flat: 0.7, fur: 0.35, bonnet: 0, cloche: 0 };
+  // Gövde iskeletinden sonraki yüz kemikleri. İris gözle birlikte kapanır.
+  const FACE = { mouth: 12, eye: 13, brow: 14, iris: 15, upperLip: 16, lowerLip: 17, upperLid: 18, lowerLid: 19 };
   function hLook(L, o) {
     const fem = L.sex === 'f', hs = L.hairStyle | 0;
     return {
@@ -75,55 +75,23 @@
       coat: L.coat || '#5a4a3a', coatLen: L.coatLen || 0, shirt: L.shirt || '#d8cdb4', pants: L.pants || '#3a3024', beard: L.beard | 0, mask: L.mask || null, fem,
       longHair: fem ? [0, 1, 4, 5, 7].includes(hs) : [1, 4, 7].includes(hs), bun: fem && (hs === 2 || hs === 6),
       gun: !!o.gun, backGun: !!o.backGun, rod: false, broom: false, paper: false, badge: !!o.badge,
-      hatDrop: HAT_DROP[L.hat] !== undefined ? HAT_DROP[L.hat] : 0.95, flatShirt: true,
+      portrait: true, faceRig: FACE, eyes: L.eyes, hairStyle: hs, age: L.age, beardLen: L.beardLen ?? 1,
+      outfit: L.outfit || 'jacket', hatDrop: ['bowler', 'top', 'flat', 'cowboy', 'wide', 'straw', 'boss', 'fedora'].includes(L.hat) ? .57 : 0,
     };
   }
-  const ellX = (cx, cy, rx, ry, y) => { const q = (y - cy) / ry; return q * q >= 1 ? -1e9 : cx + rx * Math.sqrt(1 - q * q); };
-  // ağzın yeri: yüzün (ya da sakalın, bıyığın altının) önünde
-  function mouthAt(hl) {
-    const bd = hl.beard | 0;
-    if (hl.mask === 'bandana' || hl.mask === 'sack') return null;
-    const my = bd === 1 || bd === 6 ? 20.28 : bd === 2 ? 20.38 : 20.55;
-    let mx = ellX(0.2, 21.75, 2.4, 2.55, my);
-    if (bd === 4 || bd === 8) mx = Math.max(mx, ellX(1.55, 20.1, 1.25, bd === 4 ? 1.35 : 1.0, my));
-    if (bd === 2 || bd === 7) mx = Math.max(mx, 2.7);
-    return [mx - 0.03, my];
-  }
-  const EYE = [2.5, 22.25, 0], BROW_Y = 22.8, NB = 16;
-  // kemikler: 0-11 oyunun iskeleti (js/models3d.js HUMAN_SK), 12 ağız, 13 gözler (kırpılınca ezilir), 14 kaşlar
-  // (üçü de başa bağlı), 15 göz bebekleri (gözlere bağlı: bakışın yönüne kayar)
-  function humanSk(hl) {
-    const S = D3.HUMAN_SK, m = mouthAt(hl) || [2.3, 20.5];
-    return { n: NB, par: S.par.concat([3, 3, 3, 13]), piv: S.piv.concat([[m[0], m[1] + 0.09, 0], EYE, [2.4, BROW_Y, 0], EYE]) };
-  }
-  /* yakın çekim gözü: oyunun göz kutusu yerine ak, renkli göz bebeği ve üst kirpik çizgisi (yüzün yüzeyinde) */
-  function eyes(dm, hl, look) {
-    const x0 = ellX(0.2, 21.75, 2.4, 2.55, 22.25), skin = D3C(hl.skin), iris = D3C(look.eyes || '#4a3a28');
-    for (const sd of [-1, 1]) {
-      const z = sd * 0.84;
-      dm.set({ bone: 13 });
-      dm.box(x0 - 0.03, 22.25, z, 0.05, 0.15, 0.27, D3C('#e4dccb'));
-      dm.box(x0 - 0.01, 22.42, z, 0.05, 0.045, 0.3, D3.shade(skin, -0.55));
-      dm.box(x0 - 0.06, 22.07, z, 0.03, 0.03, 0.26, D3.shade(skin, -0.25));
-      dm.set({ bone: 15 });
-      dm.box(x0 + 0.005, 22.24, z, 0.03, 0.13, 0.13, D3.shade(iris, -0.15));
-      dm.box(x0 + 0.03, 22.24, z, 0.015, 0.065, 0.065, D3C('#0c0806'));
-    }
+  const NB = 20;
+  function humanSk() {
+    const S = D3.HUMAN_SK, mouth = [2.3, 20.36, 0], eye = [2.15, 22, 0];
+    return { n: NB, par: S.par.concat([3, 3, 3, FACE.eye, 3, 3, 3, 3]),
+      piv: S.piv.concat([mouth, eye, [2.2, 22.5, 0], eye, mouth, mouth, [2, 22.47, 0], [2, 21.48, 0]]) };
   }
   class Human {
     constructor(L, look, o = {}) {
       look = look || randomLook('m', new RNG(o.seed || 1));
-      this.look = look; this.hl = hLook(look, o); this.sk = humanSk(this.hl); this.seed = o.seed || 1; this.sc = HS * (o.scale || 1);
-      const dm = D3.buildHuman(this.hl), m = mouthAt(this.hl), hair = D3C(this.hl.hair);
-      dm.set({ bone: 12, mat: D3.MAT.SOLID, flags: 0 });
-      if (m) dm.box(m[0], m[1], 0, 0.08, 0.085, 0.34, D3C('#3a140e'));
-      if (this.hl.mask !== 'sack') eyes(dm, this.hl, look);
-      dm.set({ bone: 14 });
-      const bx = ellX(0.2, 21.75, 2.4, 2.55, BROW_Y) + 0.02, bc = D3.shade(hair, this.hl.hair && /^#[cdef]/i.test(this.hl.hair) ? -0.18 : -0.35);
-      for (const sd of [-1, 1]) dm.box(bx, BROW_Y, sd * 0.86, 0.07, 0.075, 0.42, bc);
+      this.look = look; this.hl = hLook(look, o); this.sk = humanSk(); this.seed = o.seed || 1; this.sc = HS * (o.scale || 1);
+      const dm = D3.buildHuman(this.hl);
       if (o.props) o.props(dm, this.hl);
-      // oyunun göz kutuları (koyu) atılır: yerine yakın çekim gözü
-      this.parts = split(dm, NB, o.L || L, (b, r, g, bl) => (b === 3 && r === 20 && g === 12 && bl === 8 ? (this.hl.mask === 'sack' ? 3 : -1) : b));
+      this.parts = split(dm, NB, o.L || L);
       this.W = new Array(NB); this.head = null; this.R = null;
       this.blinkPh = hsh(this.seed, 7) * 10;
     }
@@ -339,9 +307,14 @@
         if (!l) return 0;
         const u = t - l.t;
         if (u < 0 || u > l.vd) return 0;
-        if (l.env) { const i = Math.floor(u * ENV_HZ), e = l.env, v = ((e[i - 1] || 0) + (e[i] || 0) * 2 + (e[i + 1] || 0)) / 4; return cl01((v - 0.1) / 0.55); }
-        const w = Math.floor(u * 2.6), gate = hsh(l.sd, w) > 0.2 ? 1 : 0.15;
-        return gate * (0.3 + 0.7 * Math.abs(Math.sin(u * Math.PI * 4.3 + hsh(l.sd, w) * 3))) * sm(u / 0.08) * sm((l.vd - u) / 0.12);
+        const edge = sm(u / .045) * sm((l.vd - u) / .085);
+        if (l.env) {
+          const x = u * ENV_HZ, i = Math.floor(x), e = l.env;
+          const sample = j => ((e[j - 1] || 0) + 2 * (e[j] || 0) + (e[j + 1] || 0)) * .25;
+          return edge * cl01((lerp(sample(i), sample(i + 1), x - i) - .08) / .62);
+        }
+        const syllable = .5 - .5 * Math.cos(27 * u + .9 * Math.sin(7 * u + l.sd));
+        return edge * (.08 + .92 * syllable) * (.74 + .26 * Math.cos(5.4 * u + l.sd));
       },
       // vurgu atımı (0-1): sesin şiddet doruklarında kısa bir atım
       accent(k, t) {
@@ -412,11 +385,13 @@
       return null;
     };
     const ang = (to) => { const q = tgt(to); return q ? aim(R, eye, q) : [0, 0]; };
-    const cur = ang(segs[si].to), f = si > 0 ? sm((t - segs[si].t) / 0.45) : 1, prev = f < 1 ? ang(segs[si - 1].to) : cur;
+    const cur = ang(segs[si].to), elapsed = t - segs[si].t;
+    const f = sm((elapsed - .055) / .42), prev = f < 1 ? ang(segs[si - 1].to) : cur;
+    const gaze = sm(elapsed / .105), turn = wrapA(cur[0] - prev[0]);
     const lk = o.lookK === undefined ? 1 : o.lookK;
-    let yaw = Math.max(-1.45, Math.min(1.45, wrapA(lerp(prev[0], cur[0], f)))) * lk, pit = Math.max(-0.6, Math.min(0.45, lerp(prev[1], cur[1], f))) * lk;
+    let yaw = Math.max(-1.45, Math.min(1.45, wrapA(prev[0] + f * turn))) * lk, pit = Math.max(-0.6, Math.min(0.45, lerp(prev[1], cur[1], f))) * lk;
     // gövde dönüşün bir kısmını alır (büyük açıda daha çok); modelde sola dönüş + (bu yüzden eksi)
-    const tw = yaw * (Math.abs(yaw) > 0.7 ? 0.38 : 0.2);
+    const tw = yaw * (.2 + .18 * sm((Math.abs(yaw) - .42) / .65));
     add(p, 2, [0, -tw, 0]);
     // 2) konuşma: ağız, vurgu, jest (gövde dönmüş hâliyle: gösterilen ve dokunulan yer doğru çıksın)
     let mouth = 0, acc = 0, brow = 0, nod = 0, tilt = 0;
@@ -426,7 +401,7 @@
       const [l, w] = T.gest(k, t);
       if (l && w > 0) {
         const g = o.gestOf ? o.gestOf(l) || l.g : l.g, a = acc * w, riding = o.arms === 'reins';
-        brow = 0.12 * w + 0.22 * a; nod = -0.07 * a;
+        brow = .055 * w + .11 * a; nod = -.046 * a;
         if (g === 'ask') { tilt = 0.13 * w; brow += 0.18 * w; }
         if (g === 'still' || l.m === 'sad') { nod -= 0.06 * w; brow = 0.1 * w; }
         if (gk > 0 && g !== 'still' && g !== 'nod' && (!o.gestOnly || o.gestOnly.includes(g))) {
@@ -466,12 +441,25 @@
     }
     // 3) baş (gövdenin aldığından kalanı), yüz: ağız, göz bebekleri, göz kırpma, kaşlar
     add(p, 3, [tilt, -(yaw - tw), pit * 0.85 + nod]);
-    p.s[12] = [1, 1 + mouth * 2.4, 1 + mouth * 0.08];
-    const ey = Math.max(-0.5, Math.min(0.5, cur[0] * lk - yaw)), ep = Math.max(-0.4, Math.min(0.4, cur[1] * lk - pit)), sj = Math.floor((t + this.blinkPh) * 1.3);
-    p.t[15] = [0, ep * 0.16 + (hsh(this.seed, sj) - 0.5) * 0.03, ey * 0.2 + (hsh(this.seed + 9, sj) - 0.5) * 0.05];
-    const bt = t + this.blinkPh, per = 3.1 + hsh(this.seed, Math.floor(bt / 3.7)) * 2.6, bu = bt % per;
-    p.s[13] = [1, bu < 0.13 || o.eyesShut ? 0.12 : 1, 1];
-    p.t[14] = [0, Math.min(0.42, brow) * (o.brow === undefined ? 1 : o.brow) + (o.browAdd || 0), 0];
+    // Alt dudak sesin tepesini biraz geriden izler. İnce ağız çizgisi iki dudağın arasını doldurur.
+    const jaw = .65 * mouth + .35 * (T && k ? T.mouth(k, t - .035) : 0);
+    const width = 1 - .085 * jaw + .045 * acc;
+    p.s[FACE.mouth] = [1, 1 + jaw * 4.8, width];
+    p.s[FACE.upperLip] = p.s[FACE.lowerLip] = [1, 1, width];
+    p.t[FACE.upperLip] = [.017 * mouth, .058 * mouth, 0];
+    p.t[FACE.lowerLip] = [.035 * jaw, -.146 * jaw, 0];
+    const ey = Math.max(-.5, Math.min(.5, wrapA(prev[0] + turn * gaze) * lk - yaw));
+    const ep = Math.max(-.4, Math.min(.4, lerp(prev[1], cur[1], gaze) * lk - pit));
+    const bt = t + this.blinkPh, s = bt * 1.3, j = Math.floor(s);
+    const dart = seed => lerp(hsh(seed, j - 1), hsh(seed, j), sm((s - j) / .12)) - .5;
+    p.t[FACE.iris] = [0, ep * .096 + dart(this.seed) * .021, ey * .16 + dart(this.seed + 9) * .048];
+    const cycle = Math.floor(bt / 4), u = bt - cycle * 4 - .45 - hsh(this.seed, cycle) * 2.7;
+    const squint = .08 + .16 * Math.max(0, -pit) + .035 * Math.sin(bt * 1.67);
+    const blink = o.eyesShut ? 1 : lerp(squint, 1, Math.max(o.blink || 0, sm(u / .072) * sm((.215 - u) / .128)));
+    p.s[FACE.eye] = [1, 1 - .96 * blink, 1];
+    p.s[FACE.upperLid] = [1, 1 + .59 * blink, 1];
+    p.s[FACE.lowerLid] = [1, 1 + .32 * blink, 1];
+    p.t[FACE.brow] = [0, Math.min(.23, brow) * (o.brow ?? 1) + (o.browAdd || 0) - .025 * blink, 0];
     if (o.pose) o.pose(p, t);
     return this.draw(D, R, p, o);
   };

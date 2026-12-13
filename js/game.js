@@ -346,7 +346,7 @@ const G = {
     this.world = w;
     w.doorFn = (b) => this.doorOpen(b);
     this._lgSp = null; this.legendSpots();   // efsanelerin inleri ve suları: oyuncunun evleri dünyaya eklenmeden (js/legends.js)
-    this.insideB = null; this.exitB = null;
+    this.insideB = null; this.exitB = null; this.closing = null; this.nightVisit = null;
     this.trains = w.lines.map((l, i) => new Train(l, i));
     Audio_.revWarm();   // mekân yankıları yükleme ekranında hazırlanır (menüde ve oyunda takılma olmasın)
     UI.loading(Tr('Hazır.'), 1);
@@ -684,6 +684,7 @@ const G = {
       if (db && db.door) Audio_.play(db.type === 'saloon' || db.type === 'cantina' ? 'saloon_door' : 'door_open', { x: db.door.x, y: db.door.y, vol: 0.8 });
       this.insideB = ib;
     }
+    this.closingTick(ib, dt);
     this.floorTick();
     this.hotelStairsTick();
     this.estateTick(dt);
@@ -746,9 +747,13 @@ const G = {
   handleGlobalInput(dt) {
     const I = Input, P = this.player;
     // silah / eşya çarkı (açıkken diğer kısayollar çalışmaz)
-    if (I.down('wheel')) { if (!this.wheelOpen) UI.openWheel(); this.wheelOpen = true; UI.updateWheel(); }
-    else if (this.wheelOpen) { this.wheelOpen = false; UI.closeWheel(); }
-    if (this.wheelOpen) return;
+    if (I.pressed('wheel') || (this.wheelOpen && I.pressed('pause'))) {
+      this.wheelOpen = !this.wheelOpen;
+      if (this.wheelOpen) UI.openWheel();
+      else UI.closeWheel();
+      return;
+    }
+    if (this.wheelOpen) { UI.updateWheel(); return; }
     if (I.pressed('pause')) { UI.openPause(); return; }
     if (I.pressed('map')) { UI.openMap(); return; }
     if (I.pressed('satchel')) { UI.openSatchel(); return; }
@@ -768,10 +773,8 @@ const G = {
     if (I.pressed('zoomIn')) this.quickZoom(1);
     if (I.pressed('zoomOut')) this.quickZoom(-1);
     if (Input.mouse.wheel && Input.device === 'kb') this.cycleWeapon(Input.mouse.wheel > 0 ? 1 : -1);
-    // kamp tuşu (kolda D-pad ↓): basılı tut = kamp kur, kısa bas = genişletilmiş radar/HUD
-    if (I.held('camp') > 0.7 && !this._campHeld) { this._campHeld = true; this.setupCamp(); }
-    if (I.down('camp')) this._campT = (this._campT || 0) + dt;
-    else { if (this._campT > 0 && this._campT < 0.35 && !this._campHeld) UI.expandHud(); this._campT = 0; this._campHeld = false; }
+    if (I.pressed('camp')) { this.setupCamp(); return; }
+    if (I.pressed('radar')) UI.expandHud();
     if (I.pressed('quick')) this.quickUse();
     UI.interactUpdate(dt);
   },
@@ -807,7 +810,7 @@ const G = {
     const P = this.player, g = k => Input.glyph(k);
     if (P.hunger < 30) this.hintOnce('hunger', Tr`Açıkıyorsun. ${g('satchel')} ile çantanı açıp yemek ye ya da ${g('quick')} ile hızlıca bir şeyler atıştır.`);
     else if (P.thirst < 30) this.hintOnce('thirst', Tr`Susadın. Mataranı iç (${g('quick')}) ya da bir nehir/kuyu başında ${g('interact')} ile su iç.`);
-    else if (P.energy < 25) this.hintOnce('sleep', Tr`Yorgunsun. Bir otelde, evinde ya da kampta (${g('camp')} basılı tut) uyu.`);
+    else if (P.energy < 25) this.hintOnce('sleep', Tr`Yorgunsun. Bir otelde, evinde ya da kampta (${g('camp')}) uyu.`);
     else if (this.coldness > 0.05) this.hintOnce('cold', Tr('Üşüyorsun! Soğukta uzun kalırsan önce titremeye başlar, sonra donarsın. Kalın bir palto giy, ateş yak ya da sıcak bir şeyler iç. Terzilerden kürk alabilirsin.'));
     else if (this.hotness > 0.05) this.hintOnce('hot', Tr('Sıcak basıyor! Güneşte uzun kalırsan önce bitkin düşer, sonra sıcak çarpmasına uğrarsın. Sık su iç, bir binaya gir; geniş kenarlı şapka ya da keten gömlek giy.'));
     else if (this.isNight) this.hintOnce('night', Tr`Gece çöktü. ${g('lantern')} ile fenerini yak. Kurtlar gece daha tehlikelidir.`);
@@ -815,8 +818,8 @@ const G = {
     else if (P.riding && !P.riding.motor && Input.device === 'kb') this.hintOnce('rideKb', Tr`At sırtında ${g('moveUp')} ile sür, ${g('moveLeft')} ${g('moveRight')} ile dön, ${g('moveDown')} ile dur; durunca basılı tutarsan geri gidersin. ${g('sprint')} basılı tutarak dörtnala koş, atının dayanıklılığına dikkat et. ${g('interact')} ile in.`, 10);
     else if (P.riding && !P.riding.motor) this.hintOnce('ride', Tr`${g('sprint')} basılı tutarak dörtnala koş. Atının dayanıklılığına dikkat et. ${g('interact')} ile in.`);
     else if (this.law.level > 0) this.hintOnce('law', Tr('Aranıyorsun! Radardaki kırmızı arama alanının dışına çık ve görünmeden bekle.'));
-    else if (!this.world.townAt(P.x, P.y, 60) && this.hour >= 17) this.hintOnce('camp', P.has('bedroll') ? Tr`Akşam oluyor. Kasabadan uzaktaysan ${g('camp')} tuşunu basılı tutarak kamp kurabilirsin.` : Tr`Vahşi doğada kamp kurmak için bir <b>Uyku Tulumu</b> gerekir (genel mağazada ${fmtMoney(ITEMS.bedroll.p)}). Sonra ${g('camp')} tuşunu basılı tut.`, 10);
-    else if (this.world.nearWater(P.x, P.y, 20)) this.hintOnce('water', Tr`Su kenarındasın. ${g('interact')} ile su iç; basılı tutarak matara doldurma, yıkanma ve balık tutma seçeneklerine ulaş.`);
+    else if (!this.world.townAt(P.x, P.y, 60) && this.hour >= 17) this.hintOnce('camp', P.has('bedroll') ? Tr`Akşam oluyor. Kasabadan uzaktaysan ${g('camp')} ile kamp kurabilirsin.` : Tr`Vahşi doğada kamp kurmak için bir <b>Uyku Tulumu</b> gerekir (genel mağazada ${fmtMoney(ITEMS.bedroll.p)}). Sonra ${g('camp')} tuşuna bas.`, 10);
+    else if (this.world.nearWater(P.x, P.y, 20)) this.hintOnce('water', Tr`Su kenarındasın. ${g('interact')} ile su iç. ${g('context')} ile matara doldurma, yıkanma ve balık tutma seçeneklerine ulaş.`);
   },
   /* Hızlı kullanımda ne kullanılacağı (tehlike kartı da gösterir): zehirliyken önce panzehir, sonra can, su,
      yiyecek, dayanıklılık. 'canteen': matara */

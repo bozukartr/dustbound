@@ -123,6 +123,17 @@ module.exports = {
       t.ok(r.hint && r.lbl === r.hint.replace(/<[^>]*>/g, '').trim() && r.ctx, 'düğmede işin adı', r);
     });
 
+    await t.step('dokunarak geniş radar ve atın diğer seçenekleri açılır', async () => {
+      await tap('#touch [data-tb="radar"]'); await frames(3);
+      t.ok(await p.evaluate(() => UI.hudX > 0), 'radar genişledi');
+      await tap('#touch [data-tb="radar"]'); await frames(3);
+      t.ok(await p.evaluate(() => !(UI.hudX > 0)), 'radar küçüldü');
+      await p.evaluate(() => { const P = G.player, h = G.horse; h.x = P.x + 16; h.y = P.y; });
+      await tap('#touch [data-tb="context"]'); await frames(4);
+      t.ok(await p.evaluate(() => TH.menuLabels().length > 1 && !G.player.riding), 'ata binmeden seçenekler açıldı');
+      await p.evaluate(() => UI.closeAll()); await frames(4);
+    });
+
     await t.step('silah çarkı: dilime dokun seçer, ortaya dokun kuşanır; sekmeye dokun Eşyalar; dışarı dokun kapanır', async () => {
       await p.evaluate(() => { G.player.weapons.add('knife'); });
       await tap('#touch [data-tb="wheel"]');

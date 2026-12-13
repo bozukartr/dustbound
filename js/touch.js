@@ -8,7 +8,7 @@
      çizimde kolun sağ çubuğudur (nişan yönü). Nişan açıkken her çizimde sağ çubuktur: savurunca hedef değişir.
    - Sağ alt: Ateş, Nişan (dokun: aç/kapa; basılı tut: bırakınca kapanır), Etkileşim ve İş (kolun tuşu gibi kısa ya
      da basılı; o an yapılacak iş düğmenin yanında yazar), Şarjör, Dövüş, Çömel, Odak (nişan alırken) ve Silah (çark).
-   - Solda: atı çağır, hızlı iyileş, fener, kamp (basılı); üstte: Duraklat, Harita, Çanta, Günlük.
+   - Solda: atı çağır, hızlı iyileş, fener, kamp, seçenekler ve geniş radar; üstte: Duraklat, Harita, Çanta, Günlük.
    - Silah çarkı dokunarak kullanılır: dilime dokun (seçer; seçili dilime yeniden dokununca aynı türde sıradaki),
      ortaya dokun (eşya sayfasında kullanır), dışarı ya da silah sayfasında ortaya dokun (kapatır, seçilen silah alınır).
    Eylemler kolun yolundan geçer (Input.device = 'touch'): nişan kilidi ve nişan yardımı koldakiyle aynıdır.
@@ -30,6 +30,8 @@ const TOUCH_BTNS = [
   { a: 'quick', ic: 'heartp', n: 'İyileş', sz: 's' },
   { a: 'lantern', ic: 'lamp', n: 'Fener', sz: 's' },
   { a: 'camp', ic: 'tent', n: 'Kamp', sz: 's' },
+  { a: 'context', ic: 'gear', n: 'Seçenekler', sz: 's' },
+  { a: 'radar', ic: 'pin', n: 'Geniş Radar', sz: 't' },
   { a: 'pause', ic: null, n: 'Duraklat', sz: 't' },
   { a: 'map', ic: 'map', n: 'Harita', sz: 't' },
   { a: 'satchel', ic: 'satchel', n: 'Çanta', sz: 't' },
@@ -41,7 +43,7 @@ const TOUCH_HELP = [
   ['eye', 'Sağa Sürükle', '3B çizimde kamerayı döndürür (yukarı-aşağı bakışı uzatıp kısaltır). Klasik ve Melez çizimde nişan yönüdür. Nişan açıkken savurursan hedef değişir.'],
   ['gun', 'Ateş', 'Ateş eder; silahsızken yumruk atar, yakın dövüş silahıyla vurur.'],
   ['eye', 'Nişan', 'Dokun: nişan açılır ve en uygun hedefe kilitlenir; yeniden dokun: kapanır. Basılı tutarsan bırakınca kapanır.'],
-  ['talk', 'Etkileşim', 'Düğmede o an yapılacak iş yazar (Konuş, Ata Bin, Topla…). Kısa dokun: o iş. Basılı tut: seçenekler.'],
+  ['talk', 'Etkileşim', 'Düğmeye dokunarak üzerindeki işi yap. Diğer eylemler için Seçenekler düğmesine dokun.'],
   ['pick', 'İş', 'Basılı tut: deri yüz, ara, bağla, göm, kapıyı kır… Kısa dokun: önündekini kışkırt.'],
   ['ammo', 'Şarjör', 'Silahı doldurur.'],
   ['fist', 'Dövüş', 'Yakın dövüş vuruşu.'],
@@ -51,7 +53,7 @@ const TOUCH_HELP = [
   ['horse', 'Islık', 'Atını çağırır.'],
   ['heartp', 'İyileş', 'Hızlı iyileş ya da ye (zehirliyken önce panzehir).'],
   ['lamp', 'Fener', 'Feneri yakar ya da söndürür.'],
-  ['tent', 'Kamp', 'Basılı tut: kamp kurarsın.'],
+  ['tent', 'Kamp', 'Kamp kurmak için bir kez dokun.'],
   ['map', 'Harita', 'Dokun: hedef koy. Basılı tut: işaret koy (işaretin üstünde: sil). Sürükle: kaydır. İki parmak: yakınlaştır.'],
   ['satchel', 'Pencereler', 'Seçeneklere ve alttaki simgelere dokun: ✓ seçer, ✕ geri döner, ‹ › sekme değiştirir. Listeler parmakla kayar.'],
 ];
@@ -258,11 +260,9 @@ const Touch = {
     if (a === 'wheel') return;
     this.act[a] = false;
   },
-  /* bütün basışları bırak (düğmeler gizlenince); keepWheel: çarkı açık tutan basış kalsın */
-  reset(keepWheel) {
-    const w = keepWheel && this.act.wheel;
+  /* düğmeler gizlenince bütün basışları bırak */
+  reset() {
     this.act = Object.create(null); this.tap = Object.create(null);
-    if (w) this.act.wheel = true;
     this.ax.fill(0);
     this.ptr.clear(); this.stick = null; this.look = null;
     this.aimOn = false; this.aimHold = false;
@@ -281,8 +281,7 @@ const Touch = {
 
   /* ---- silah çarkı ---- */
   wheelToggle() {
-    if (G.wheelOpen || this.act.wheel) { this.act.wheel = false; return; }
-    this.act.wheel = true; this.tap.wheel = true;
+    this.tap.wheel = true;
     // çark fareyle seçer: işaretçi ortada başlar (son dokunuşun yeri bir dilimi seçmesin)
     Input.mouse.x = innerWidth / 2; Input.mouse.y = innerHeight / 2;
   },
@@ -296,8 +295,8 @@ const Touch = {
       return;
     }
     const sc = UI.wheelScale || 1, dx = e.clientX - innerWidth / 2, dy = e.clientY - innerHeight / 2, d = Math.hypot(dx, dy);
-    if (d < 92 * sc) { if (UI.wheelPage === 1) this.wheelUseReq = true; else this.act.wheel = false; return; }
-    if (d > 252 * sc) { this.act.wheel = false; return; }
+    if (d < 92 * sc) { if (UI.wheelPage === 1) this.wheelUseReq = true; else this.tap.wheel = true; return; }
+    if (d > 252 * sc) { this.tap.wheel = true; return; }
     const N = UI.wheelSlots(UI.wheelPage).length, i = ((Math.round(((Math.atan2(dy, dx) + Math.PI / 2) / TAU) * N) % N) + N) % N;
     if (UI.wheelSelP && i === UI.wheelSelP[UI.wheelPage]) this.wheelCyc = 1;   // seçili dilim: aynı türde sıradaki
     Input.mouse.x = e.clientX; Input.mouse.y = e.clientY;
@@ -314,14 +313,12 @@ const Touch = {
     if (bc.contains('touch') !== on) bc.toggle('touch', on);
     if (on !== this.on) {
       this.on = on;
-      if (!on) { this.reset(); if (G.wheelOpen) this.act.wheel = false; }
+      if (!on) this.reset();
       if (G.state === 'menu' && UI.mmFoot) UI.mmFoot();
     }
     if (this._lang !== I18N.lang) this.labels();
     const vis = on && this.wantShow();
-    if (vis !== this.vis) { this.vis = vis; this.el.classList.toggle('hidden', !vis); if (!vis) this.reset(true); }
-    // çark kapandıysa (ör. pencere açıldı) basış bırakılır
-    if (this.act.wheel && !G.wheelOpen && !this.tap.wheel && (G.state !== 'play' || UI.isModal())) this.act.wheel = false;
+    if (vis !== this.vis) { this.vis = vis; this.el.classList.toggle('hidden', !vis); if (!vis) this.reset(); }
     if (!vis) { this.ax.fill(0); return; }
     // sol çubuk: yön ve itiş; halkanın dışında koşu
     const s = this.stick, R = this.R();

@@ -1654,6 +1654,8 @@ body.touchdev #game, body.touchdev #hud, body.touchdev #mapcanvas { touch-action
 #touch .tb-whistle { left: calc(var(--tk) * 150px); top: calc(var(--tk) * 56px); }
 #touch .tb-quick { left: calc(var(--tk) * 202px); top: calc(var(--tk) * 56px); }
 #touch .tb-lantern { left: calc(var(--tk) * 254px); top: calc(var(--tk) * 56px); }
+#touch .tb-radar { left: calc(var(--tk) * 334px); top: calc(var(--tk) * 8px); }
+#touch .tb-context { left: calc(var(--tk) * 358px); top: calc(var(--tk) * 56px); }
 #touch .tb-camp { left: calc(var(--tk) * 306px); top: calc(var(--tk) * 56px); }
 /* dokunmatik HUD: radar sol üstte küçük (sol alt çubuğun yeri), silah kartı ve istemler sağ alt kümenin solunda */
 body.touch #hud-bl { left: calc(var(--tk) * 6px); top: calc(var(--tk) * 4px); bottom: auto; transform: scale(calc(var(--tk) * 0.46)); transform-origin: left top; }

@@ -1488,6 +1488,10 @@ const HY = (() => {
   /* Yeme, içme, sigara (st.act; q elin ağza yakınlığı) ve silah doldurma (st.reload; u elin silaha yakınlığı) kolları */
   function actParts(P, L, st, coat, skin, sw) {
     const A = st.act, k = A.k, q = clamp01(A.q);
+    if (k === 'subdue') {
+      for (const side of [-1,1]) armPart(P,coat,skin,side,1.5+5.5*q,side*(4.6-2.5*q),16+4*q,2+q,side*4.8);
+      return;
+    }
     if (k === 'bandage' || k === 'rub') {
       if (k === 'bandage') { armPart(P, coat, skin, -1, 4.6, -2.9, 19, 2.4, -4.6); P.push({ e: [3.7, -3.5, 1.2, 0.8], col: rgb('#e8e4d8'), h: 20 }); armPart(P, coat, skin, 1, 3.8, -2.2, 20.5, 2.4, 2.4); }
       else { hangArm(P, coat, skin, -1, sw); armPart(P, coat, skin, 1, 1, -3.3, 21, 3, 1.5); }
@@ -1495,13 +1499,17 @@ const HY = (() => {
     }
     if (st.riding) armPart(P, coat, skin, -1, 4.8, -2.4, 18.6);
     else hangArm(P, coat, skin, -1, sw);
-    const hx = 1.6 + (4.3 - 1.6) * q, hy = 5 + (0.9 - 5) * q, up = q >= 0.4, h = up ? 27.5 : 18.6;
+    const hx = 1.6 + 2.7*q + 4.6*q*(1-q), hy = 5 - 4.1*q, h = 15 + 12.5*q;
     armPart(P, coat, skin, 1, hx, hy, h);
-    const col = rgb(A.col || '#4a5a3a');
-    if (k === 'drink') { if (up) P.push({ c: [hx + 0.2, hy, hx + 3.4, hy, 0.8], col, h: h + 0.5, dome: 0.5 }); else P.push({ e: [hx + 0.4, hy + 0.3, 1.2, 1.2], col, h: h + 0.6 }); }
-    else if (k === 'canteen') P.push({ e: [hx + (up ? 1.4 : 0.5), hy + 0.2, 1.7, 1.7], col: (x, y) => Math.hypot(x - hx - (up ? 1.4 : 0.5), y - hy - 0.2) > 1.1 ? rgb('#7a6a4a') : rgb('#9a9aa0'), h: h + 0.6, dome: 0.8 });
-    else if (k === 'cup') P.push({ e: [hx + (up ? 1 : 0.4), hy + 0.2, 1.2, 1.2], col: (x, y) => Math.hypot(x - hx - (up ? 1 : 0.4), y - hy - 0.2) > 0.75 ? rgb('#7a7a82') : rgb('#3a2010'), h: h + 0.6 });
-    else if (k === 'eat' && q < 0.85) P.push({ e: [hx + 1.2, hy, 1, 0.75], col, h: h + 0.6 });
+    const col = rgb(A.col || (k === 'eat' ? '#c68a55' : '#4a5a3a'));
+    if (k === 'drink') {
+      P.push({ c:[hx+.2,hy,hx+.45+2.95*q,hy+.3*(1-q),1.1-.3*q], col, h:h+.5, dome:.5 });
+    } else if (k === 'canteen' || k === 'cup') {
+      const jar = k === 'canteen', cx = hx + (jar ? .5+.9*q : .4+.6*q), r = jar ? 1.7 : 1.2;
+      const rim = rgb(jar ? '#7a6a4a' : '#7a7a82'), fill = rgb(jar ? '#9a9aa0' : '#3a2010');
+      P.push({ e:[cx,hy+.2,r,r], col:(x,y) => Math.hypot(x-cx,y-hy-.2)>r*.64 ? rim : fill, h:h+.6, dome:jar ? .8 : 0 });
+    }
+    else if (k === 'eat') P.push({ e: [hx + 1.2, hy, A.bite, .75*A.bite], col, h: h + 0.6 });
     else if (k === 'smoke') { P.push({ c: [hx + 0.6, hy, hx + 2.3, hy, 0.3], col: rgb('#e8e0d0'), h: h + 0.6 }); P.push({ e: [hx + 2.6, hy, 0.4, 0.4], col: rgb('#d0602a'), h: h + 0.7 }); }
     else if (k === 'salts') P.push({ e: [hx + 1.1, hy, 0.8, 0.7], col: rgb('#d8e0e8'), h: h + 0.6 });
   }
@@ -1721,10 +1729,15 @@ const HY = (() => {
       if (!st.ground && st.kneel === 'work') { const j = Math.sin((st.kneelT || 0) * 9) > 0 ? 0.9 : -0.9; ex.kneelJ = j; key += j > 0 ? 1 : 0; }
       if (st.kneel === 'mouth') { const qm = (st.kneelQ || 0) < 0.33 ? 0 : (st.kneelQ || 0) < 0.67 ? 0.5 : 1; ex.kneelQ = qm; key += qm; }
     }
-    if (st.act) { const A = st.act, qa = A.q < 0.33 ? 0 : A.q < 0.67 ? 0.5 : 1; ex.act = { k: A.k, q: qa, col: A.col }; key += 'E' + A.k + qa + (A.col || ''); }
+    const activity = Juice.activity(st);
+    if (activity && !st.hold && !st.aim && !st.kneel) {
+      const A = activity, qa = Math.round(A.q*16)/16, bite = Juice.activityFrame(A).bite;
+      ex.act = { k:A.k, q:qa, col:A.col, bite };
+      key += 'E' + A.k + qa + ':' + bite + (A.col || '');
+    }
     if (st.reload) { const R = st.reload, uu = 0.5 - 0.5 * Math.cos(clamp01(R.q) * (R.n || 1) * TAU), ul = uu < 0.33 ? 0 : uu < 0.67 ? 0.5 : 1; ex.reloadU = ul; key += 'R' + R.wk + ul; }
     // jestler, şapka düzeltme/selam, baş çevirme, baston, bıçak, yay kirişi
-    if (st.anim && GEST.has(st.anim) && !st.hold && !st.aim && !st.riding) { const gf = gestFrame(st.anim, st.animT || 0); ex.animF = gf; key += 'G' + st.anim + gf; }
+    if (!ex.act && st.anim && GEST.has(st.anim) && !st.hold && !st.aim && !st.riding) { const gf = gestFrame(st.anim, st.animT || 0); ex.animF = gf; key += 'G' + st.anim + gf; }
     else ex.anim = null;   // jest çizilmeyecekse önbellek anahtarı da ayrılmasın
     { const hk = (st.hatK || 0) <= 0.15 ? 0 : st.hatK < 0.6 ? 0.5 : 1; ex.hatK = hk; if (hk) key += 'T' + hk; }
     { const hr = st.head ? Math.round(clamp(st.head, -1.2, 1.2) / 0.3) * 0.3 : 0; ex.head = hr; if (hr) key += 'D' + hr.toFixed(1); }
@@ -2294,7 +2307,7 @@ const HY = (() => {
           continue;
         }
         // ölürken sendeler, dizlerine çöker, yığılır (js/juice.js die); yatınca olağan ceset çizimi
-        if (e.die && e.dead) { const p = Juice.diePose(e); if (p.stage !== 'lie') { creatureShadow(fc, e.x, e.y, 2.8, 2.4, p.stage === 'stagger' ? 22 : 14, sd, shk); human(e.x, e.y, p.ang, e.look, Juice.dieSt(p), e, 0, e.child ? 0.7 : 1); continue; } }
+        if (e.collapse || e.die && e.dead) { const p = Juice.diePose(e); if (p.stage !== 'lie') { creatureShadow(fc, e.x, e.y, 2.8, 2.4, p.stage === 'stagger' ? 22 : 14, sd, shk); human(e.x, e.y, p.ang, e.look, Juice.dieSt(p), e, 0, e.child ? 0.7 : 1); continue; } }
         const fo = Juice.flinchOff(e), fx = fo ? fo[0] : 0, fy = fo ? fo[1] : 0, fa = fo ? fo[2] : 0;
         const rl = e.weapon && e.reloadT > 0 && !e.dead ? Juice.reloadSt(e, e.weapon, e.reloadDur) : null;
         if (e.feud?.st === 'loot' && e.feud.searchT && !e.dead && !e.bound && !e.mounted) {

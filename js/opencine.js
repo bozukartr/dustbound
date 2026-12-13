@@ -58,8 +58,8 @@
     const k = randomLook(sex, R);
     k.skin = look.skin; k.eyes = look.eyes;
     k.hair = sex === 'm' ? shadeHex(look.hair, 0.25) : look.hair;
-    if (sex === 'm') { k.beard = 3; k.beardLen = 0.6; k.hat = 'wide'; k.hatCol = '#5a4a38'; k.coat = '#4a4238'; }
-    else { k.hat = 'none'; k.hairStyle = 1; k.coat = '#5a4a5a'; k.shirt = '#d8d0c0'; k.scarf = '#6a5a7a'; }
+    if (sex === 'm') { k.age = 54; k.hairStyle = 0; k.beard = 3; k.beardLen = 0.6; k.hat = 'wide'; k.hatCol = '#5a4a38'; k.coat = '#4a4238'; }
+    else { k.age = 49; k.hat = 'none'; k.hairStyle = 1; k.coat = '#5a4a5a'; k.shirt = '#d8d0c0'; k.scarf = '#6a5a7a'; }
     return k;
   }
 
@@ -126,7 +126,7 @@
     if (look2) for (const [lk, sx] of look2) K.rider(w, lk, sx, 1.95, 1.35, true);
     return w;
   }
-  function wheelMesh(L) { const wh = new Mesh(L); wh.cyl(-0.1, 0, 0, 0.62, 0.2, 12, '#5a3a22', 'x', '#8a6a44'); for (let k = 0; k < 4; k++) wh.at(0, 0, 0, 0, () => { wh.T = M4.mul(wh.T, M4.rx(k * Math.PI / 4)); wh.box(0.05, -0.6, 0, 0.08, 1.2, 0.08, '#3a2616'); }); return wh; }
+  function wheelMesh(L) { const wh = new Mesh(L); wh.cyl(-0.1, 0, 0, 0.62, 0.2, 12, '#5a3a22', 'x', '#8a6a44'); for (let k = 0; k < 4; k++) wh.at(0, 0, 0, 0, () => { wh.T = M4.mul(wh.T, M4.rx(k * Math.PI / 4)); wh.box(0.112, -0.6, 0, 0.048, 1.2, 0.064, '#3a2616'); }); return wh; }
   function drawWagon(D, WB, WH, HP, x, y, z, ang, t, speed) {
     const base = M4.chain(M4.tr(x, y, z), M4.ry(ang));
     D.push([K.blob(), M4.chain(M4.tr(x, y + 0.05, z), M4.ry(ang), SC(1.6, 1, 2.6)), 0.3]);
@@ -197,10 +197,17 @@
     });
     // ahır: kapısı açık, içi boş
     m.at(-21, 0, -7, 0.12, () => { m.box(0, 0, 0, 7, 5, 9, '#7a3a2a'); m.roof(0, 5, 0, 7, 2.6, 9, '#4a2e26', 0.4); m.box(0, 0, 4.52, 3, 3.6, 0.06, '#140c08'); m.at(1.6, 0, 4.6, 0, () => { m.T = M4.mul(m.T, M4.ry(-1.1)); m.box(0.75, 0, 0, 1.5, 3.6, 0.1, '#6a2a20'); }); });
-    // yel değirmeni: kanatlar duruyor
+    // Ağır ağır dönen kanatları kuleden ayrı çiz.
+    const rotor = new Mesh(L);
+    for (let k = 0; k < 8; k++) rotor.at(0, 0, 0, 0, () => {
+      rotor.T = M4.mul(rotor.T, M4.rz(k * Math.PI / 4));
+      rotor.box(0, 0, 0, .09, 2.34, .07, '#786650');
+      rotor.box(0, .72, .04, .37, 1.64, .05, k === 3 ? '#8a8270' : '#d0c8b8');
+    });
+    const blades = K.build(rotor);
     m.at(13, 0, -12, 0, () => { for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) m.at(a * 0.55, 0, b * 0.55, 0, () => { m.T = M4.mul(m.T, M4.rz(-a * 0.05), M4.rx(b * 0.05)); m.box(0, 0, 0, 0.16, 9.2, 0.16, '#7a6a54'); });
       m.box(0, 9, 0.3, 0.4, 0.4, 0.7, '#5a4a3a'); m.box(0, 9.1, -1.1, 0.06, 0.9, 1.6, '#c8c0b0');
-      for (let k = 0; k < 8; k++) m.at(0, 9.2, 0.75, 0, () => { m.T = M4.mul(m.T, M4.rz(k * Math.PI / 4 + 0.2)); m.box(0, 0, 0, 0.35, 2.4, 0.05, k === 3 ? '#8a8270' : '#d0c8b8'); }); });
+    });
     // kuru yalak, el arabası, boş kümes
     m.box(-1.5, 0, 9, 2.4, 0.6, 0.8, '#6a5440'); m.box(-1.5, 0.45, 9, 2.2, 0.08, 0.6, '#5a4a38');
     m.at(-12, 0, 8, 0.6, () => { m.box(0, 0.35, 0, 0.9, 0.35, 1.3, '#6a5a44'); m.cyl(-0.05, 0.25, 0.8, 0.25, 0.1, 8, '#4a3a2a', 'x'); m.box(-0.3, 0.3, -1, 0.06, 0.06, 0.9, '#4a3a2a'); m.box(0.3, 0.3, -1, 0.06, 0.06, 0.9, '#4a3a2a'); });
@@ -210,11 +217,30 @@
     for (const gx of [1.8, 5.2]) m.box(gx, 0, 13, 0.24, 1.75, 0.24, '#5a4030');
     m.at(1.9, 0, 13, 0, () => { m.T = M4.mul(m.T, M4.ry(0.9)); for (const yy of [0.35, 0.75, 1.15]) m.box(0, yy, 1.5, 0.08, 0.12, 3.0, '#8a6a48'); m.box(0, 0.3, 2.9, 0.1, 1.0, 0.1, '#6a5038'); });
     // ilan kâğıdı: doğuya bakan yüzde, sabah güneşinde
-    m.box(5.34, 0.78, 13, 0.02, 0.58, 0.44, '#cdbf9e');
-    for (let k = 0; k < 6; k++) m.box(5.355, 1.24 - k * 0.07, 13 + (k === 0 ? 0 : 0.02), 0.01, k === 0 ? 0.04 : 0.03, k === 0 ? 0.3 : 0.34 - (k % 2) * 0.08, '#261e18');
-    m.cyl(5.355, 0.92, 12.9, 0.05, 0.01, 8, '#a8281e', 'x'); m.box(5.36, 1.33, 13, 0.02, 0.04, 0.04, '#8a8a8a');      // mühür, çivi
-    for (let k = 0; k < 5; k++) m.box(5.4, 0.62 - k * 0.07, 13.24, 0.06, 0.05, 0.07, '#6a6a70');                        // zincir
-    m.box(5.42, 0.26, 13.24, 0.12, 0.14, 0.1, '#5a5a60');                                                               // asma kilit
+    m.box(5.34, .78, 13, .02, .58, .44, '#d4c6a1');
+    const ink = (y, z, h, w, color = '#503c29') => m.box(5.353, y, 13 + z, .005, h, w, color);
+    // Basılı antet, çift çizgi ve mum mühür.
+    const bank = ['111001110100101001', '100101010110101010', '111001110101101100', '100101010100101010', '111001010100101001'];
+    bank.forEach((row, i) => {
+      for (let j = 0; j < row.length; j++) if (row[j] === '1') ink(1.286 - i * .014, (.5 * (row.length - 1) - j) * .014, .0145, .0145);
+    });
+    ink(1.198, 0, .007, .368);
+    ink(1.184, 0, .004, .368);
+    for (let i = 0; i < 8; i++) {
+      const y = 1.146 - i * .029, w = .068 + .061 * hash2(i, 11, 7);
+      ink(y, .172 - w / 2, .011, w);
+      ink(y, -.014, .011, .33 - w - (i % 3) * .018);
+    }
+    ink(.842, .098, .009, .135);
+    m.cyl(5.358, .897, 12.9, .051, .012, 12, '#791d14', 'x');
+    m.cyl(5.37, .897, 12.9, .037, .004, 12, '#a02f1c', 'x');
+    m.cyl(5.352, 1.332, 13, .014, .015, 8, '#514137', 'x');
+    for (let k = 0; k < 5; k++) {
+      const z = 13.22 + .03 * Math.cos(k * 1.26);
+      m.box(5.33, .735 - k * .068, z, .038, .092, .034, '#484648');
+    }
+    m.box(5.34, .33, 13.23, .087, .128, .105, '#765833');
+    m.box(5.39, .378, 13.23, .012, .04, .02, '#27231d');
     deadTree(m, R, 9, hf(9, 18.5), 18.5, 1.3);
     // uzak: Harlow batıda, yolun sonunda; çevrede ağaç, dağ
     placeTown(m, g, R, 'harlow', [HX, 0, RZ], -HG.ang, 0, false, () => m.at(HX, 0, RZ, Math.PI / 2, () => K.town(m, R, 0, -22, 26, { street: 6, gable: 0.4, tower: false })));
@@ -223,7 +249,6 @@
     K.tufts(m, R, 900, -40, -10, 40, 30, hf, ['#b8a060', '#a89450', '#c8b070', '#8a8a48'], (x, z) => Math.abs(z - RZ) < 2.6 || field(x, z) || (x > -11 && x < -1 && z > -4 && z < 6), 1.1);
     for (let k = 0; k < 14; k++) { const x = R.range(-40, 40), z = R.range(21, 42); K.rock(m, R, x, hf(x, z), z, R.range(0.3, 0.8), '#8a7a62'); }
     const S = scene(L, { top: '#4a6ea8', hor: '#f8c890', sun: [0.95, 0.12, 0.25], sunC: '#ffe0a8', sunR: 0.06 }, '#e8c8a0', 0.0042, { fogH: 3, shadowC: [0, 0, 6], shadowR: 70, shadowN: 22 });
-    S.grade = { lift: [0.04, 0.02, 0.01], gain: [1.08, 1.0, 0.9], sat: 1.04, con: 1.08 };
     S.cloud = 0.4; S.cloudC = '#ffe0c8';
     done(S, [m, g]);
     /* Çiftlikte veda, film gibi: aile, araba ve atlar, oyuncu ve atı oyunun modelleriyle (js/cineactors.js). Kurgu satırların
@@ -236,14 +261,41 @@
           6 ikili: baba yanına gelir, elini omzuna koyar, Sully'yi söyler; omzuna iki kez vurur, bırakır
           7 baba arabaya yürür (oyuncunun omzunun üstünden), sürücü yerine tırmanırken kesilir
           8 sürücü yeri: dizginleri alır, şaklatır; araba kıpırdar, kamera arabayla kayar
-          9 kalkış: oyuncunun arkasından, araba doğan güneşe gider; anne dönüp el sallar; ana tema yükselir
-         10 oyuncu: yakın çekim; arabanın ardından bakar, başını eğer, atına döner
-         11 batıya sürüş: vinç yükselip boş çiftliği ve ovayı gösterir; yer adı
+          9 annenin vedası: kamera arabayla ilerler
+         10 kalkış: oyuncunun arkasından, araba doğan güneşe gider; anne dönüp el sallar; ana tema yükselir
+         11 oyuncu: yakın çekim; arabanın ardından bakar, başını eğer, atına döner
+         12 batıya sürüş: vinç yükselip boş çiftliği ve ovayı gösterir; yer adı
        Yakın çekimlerde alan derinliği (cam.dof): arka plan flu, ilan çekiminde netlik ilandan oyuncuya kayar. */
     S.grade = { lift: [0.0, 0.025, 0.05], gain: [1.12, 1.0, 0.86], sat: 1.06, con: 1.1 };
     const fa = kinLook(look, 'm', R), mo = kinLook(look, 'f', R);
     const WB = K.build(wagonMesh(L, null)), WH = K.build(wheelMesh(L)), CR = crowParts(L);
-    const FA = new K.Human(L, fa, { seed: 11 }), MO = new K.Human(L, mo, { seed: 12 }), PL = new K.Human(L, look, { seed: 13 });
+    // Şapka gölgesindeki yüzlere gökten ve topraktan yansıyan ışık.
+    const fill = LIGHT(L.dir, .62, .61, '#bfbace', '#ffd4ab');
+    const FA = new K.Human(fill, fa, { seed: 11 }), PL = new K.Human(fill, look, { seed: 13 });
+    const MO = new K.Human(fill, mo, { seed: 12, props: (mesh, hl) => {
+      mesh.set({ bone: 7, mat: D3.MAT.FACE });
+      for (let j = 0; j < 4; j++) {
+        const x = (j - 1.5) * .31;
+        mesh.tube([.6 + x, 8.92, 4.55], [.57 + x * 1.24, 7.38 + .15 * Math.abs(j - 2), 4.42], .19, .137, C(hl.skin), { seg: 6 });
+      }
+    } });
+    // İki ucunu her karede ele ve atın başlığına bağla.
+    const leather = K.prop(L, mesh => mesh.tube([0, 0, 0], [0, 0, 1], .012, .012, C('#3e271c'), { seg: 5 }));
+    const reins = (D, rider, horses) => {
+      for (const side of [-1, 1]) {
+        const h = horses[side < 0 ? 0 : horses.length - 1];
+        let a = rider.at(side < 0 ? 5 : 7, [.6, 9.27, side * 4.55]);
+        const start = a, end = h.at(3, [18.6, 29.4, side * 1.55]);
+        for (let i = 1; i <= 4; i++) {
+          const b = V.lerp(start, end, i / 4);
+          b[1] -= .077 * Math.sin(i * Math.PI / 4);
+          const [x, y, z] = V.sub(b, a);
+          D.push([leather, M4.chain(M4.tr(...a), M4.ry(Math.atan2(x, z)), M4.rx(-Math.atan2(y, Math.hypot(x, z))), SC(1, 1, Math.hypot(x, y, z)))]);
+          a = b;
+        }
+      }
+    };
+    const pulse = (t, at, width) => Math.exp(-(((t - at) / width) ** 2));
     const hcol = o.horseCol || '#6a4a2e', PH = new K.Horse(L, { col: hcol, mane: '#1a1410', saddle: true, bags: true }, { seed: 4 });
     const WHS = [new K.Horse(L, { col: '#5a4030', mane: '#2a1c14', saddle: false }, { harness: true, seed: 5 }), new K.Horse(L, { col: '#7a6a58', mane: '#3a2a1e', saddle: false }, { harness: true, seed: 6 })];
     const WX0 = 9.6, WZ = RZ + 1, PP = [5.8, 0, 15.05], HPOS = [3.4, 0, 15.75];
@@ -260,17 +312,22 @@
     /* zamanlar: satırların gerçek süresinden (seslendirme); satır yoksa varsayılan */
     const times = () => {
       const L = tl.T.L, ln = (i, t0, vd) => L[i] ? { t: L[i].t, e: L[i].t + Math.min(L[i].d, L[i].vd || L[i].d) } : { t: t0, e: t0 + vd };
-      const l1 = ln(0, 6.4, 4.4), l2 = ln(1, l1.e + 0.65, 2.5), l3 = ln(2, l2.e + 1.25, 1.9), l4 = ln(3, l3.e + 1.9, 3.1);
+      const l1 = ln(0, 5.6, 4.4), l2 = ln(1, l1.e + 0.65, 2.5), l3 = ln(2, l2.e + 1.25, 1.9), l4 = ln(3, l3.e + 1.9, 3.1);
       const T = { l1, l2, l3, l4 };
       T.turn = l1.t + 0.25;                       // ipi bırakıp oyuncuya döner
       T.step = l3.e + 0.35; T.arrive = T.step + W1 / 1.3;   // yanına yürür
       T.hand = T.arrive + 0.12;                   // eli omza
       T.pat = l4.e + 0.12;                        // iki kez vurur
       T.leave = l4.e + 0.85;                      // eli bırakır, döner, arabaya yürür
-      T.walk = T.leave + 0.85; T.climb = T.walk + W2 / 1.4;
+      T.walk = T.leave + 0.85; T.climb = T.walk + W2 / 1.55;
       T.cut = T.climb + 0.5;                      // tırmanırken kesilir: sürücü yerinde
       T.flick = T.cut + 0.85; T.go = T.cut + 1.25;
-      T.dep = T.cut + 2.9; T.cu2 = T.dep + 5.2; T.ride = T.cu2 + 2.6; T.end = T.ride + 6.6;
+      // Uzun repliklerde konuşmayı kesmeden son planların bekleme süresini kısalt.
+      const trim = cl01((T.go + 11.7 - 40) / 2.6);
+      T.dep = T.go + 2.95 - .55 * trim;
+      T.cu2 = T.dep + 1.85 - .65 * trim;
+      T.ride = T.cu2 + 2.6;
+      T.end = T.ride + 4.3 - 1.4 * trim;
       return T;
     };
     Object.assign(tl, times());
@@ -341,7 +398,11 @@
         reach = [{ side: 1, p: V.add(RAIL, [-0.18, 0, 0]), w: ease(cl01(u * 1.6)) }, { side: -1, p: V.add(RAIL, [0.22, 0, 0]), w: ease(cl01(u * 1.6)) }];
         look = RAIL;
       }
-      FA.act(D, t, { R: FA.root(pos, yaw), base, talk: T, key: 'S', other: PL, otherKey: 'P', pointAt: EAST, reach, look, lookK });
+      FA.act(D, t, { R: FA.root(pos, yaw), base, talk: T, key: 'S', other: PL, otherKey: 'P', pointAt: EAST, reach, look, lookK,
+        gest: .6, brow: .76, pose: p => {
+          p[3][0] -= .074 * kk(t, tl.hand, tl.hand + .55) * (1 - kk(t, tl.leave, tl.walk));
+          p[3][2] -= .078 * pulse(t, tl.hand + .15, .41);
+        } });
     };
     /* oyuncu: kapının önünde, atının yanında */
     const player = (D, t) => {
@@ -349,7 +410,10 @@
       if (t >= tl.ride) {
         const d = rDist(t), x = HPOS[0] - d, z = HPOS[2] + (RZ - 0.25 - HPOS[2]) * K.sm(d / 6);
         PH.draw(D, PH.root([x, 0, z], -Math.PI / 2), D3.HPOSE.walk(K.gait(d, 'trot'), 0.6));
-        PL.act(D, t, { R: PH.seat(), base: K.P.ride(t, 0.6, K.gait(d, 'trot'), 13), arms: 'reins', look: WEST, blob: false });
+        PL.act(D, t, { R: PH.seat(), base: K.P.ride(t, 0.6, K.gait(d, 'trot'), 13), arms: 'reins', blob: false,
+          look: V.lerp([x + 2, 2.3, RZ + 5], WEST, kk(t - tl.ride, .38, 1.85)),
+          pose: p => { p[3][2] -= .08 * pulse(t - tl.ride, 1.61, .32); } });
+        reins(D, PL, [PH]);
         return;
       }
       // atı otlar; oyuncu ona dönünce başını kaldırır
@@ -367,18 +431,29 @@
         yaw = lerpA(Math.PI / 2 + 0.05, yawTo(PP, HPOS), ease(u)); look = V.add(HPOS, [0, 1.6, 0]);
         if (u < 1) base = K.P.walk(K.gait(0.6 * u, 'h'), 0.35 * Math.sin(u * Math.PI), t, 13);
       }
-      PL.act(D, t, { R: PL.root(PP, yaw), base, talk: T, key: 'P', other: t < tl.leave + 0.3 ? FA : null, otherKey: 'S', away: PLAINS, look, arms, armsK: 0.6 });
+      PL.act(D, t, { R: PL.root(PP, yaw), base, talk: T, key: 'P', other: t < tl.leave + 0.3 ? FA : null, otherKey: 'S', away: PLAINS, look, arms, armsK: .6, gest: .32,
+        blink: pulse(t, tl.hand + .33, .087), browAdd: -.055 * pulse(t, tl.hand + .5, .6),
+        pose: p => {
+          p[3][2] -= .154 * pulse(t, tl.hand + .54, .34) + .086 * pulse(t, tl.leave, .55);
+          p[3][0] += .046 * pulse(t, tl.hand + .65, .6);
+        } });
     };
     /* anne: sürücü yerinin güney yanında; önce dizginler onda, babaya ve oğluna bakar; araba kalkınca dönüp el sallar */
     const mother = (D, t) => {
-      const wave = t > tl.go + 0.9, k = kk(t, tl.go + 0.6, tl.go + 1.4);
-      MO.act(D, t, { R: seat(t, -0.42), base: K.P.sit(t, 12, 0.04), arms: t < tl.cut ? 'reins' : wave ? null : 'lap', talk: tl.T, key: 'M',
-        other: t < tl.cut ? (t < tl.step ? FA : PL) : FA, look: wave ? [PP[0], 1.6, PP[2]] : null, lookK: wave ? 0.9 : 1, gest: 0, blob: false,
-        pose: k > 0 ? (p) => {
-          // geriye döner (sola: kuzeybatıdaki oğluna), sol kolu havada sallanır
-          p[2] = [p[2][0], (p[2][1] || 0) + 0.75 * k, p[2][2]];
-          if (wave) { p[4] = [0.35, 0, 2.55 + Math.sin(t * 6.5) * 0.25]; p[5] = [0, 0, 0.55 + Math.sin(t * 6.5 + 1) * 0.3]; }
-        } : null });
+      const x = WX0 + wDist(t), sway = Math.sin(wDist(t) * 4) * .42;
+      const u = t - tl.go, wave = kk(u, .24, 1.03) * (1 - kk(u, 2.31, 3.18));
+      const turn = kk(u, -.2, .68) * (1 - kk(u, 2.4, 3.6));
+      MO.act(D, t, { R: seat(t, -.42), base: K.P.sit(t, 12, .04), arms: t < tl.cut ? 'reins' : 'lap', blob: false,
+        other: t < tl.step ? FA : t < tl.cut ? PL : null,
+        look: V.lerp([x + 3, 2.7, WZ + .6], [PP[0], 1.6, PP[2]], turn), browAdd: .09 * turn,
+        pose: p => {
+          p[2][0] += .036 * sway;
+          p[2][1] -= .34 * turn;
+          p[3][0] += .085 * wave;
+          const beat = Math.sin((u - .95) * 6.4);
+          p[6] = V.lerp(p[6], [-.52, -.15, 1.78 + beat * .09], wave);
+          p[7] = V.lerp(p[7], [-.25 + beat * .31, -.24, 1.32], wave);
+        } });
     };
     /* kargalar: şafakta tarlanın üstünden geçer */
     const crows = (D, t) => {
@@ -393,7 +468,7 @@
       Object.assign(tl, times());
       const total = Math.max(dur || 0, tl.end);
       S.capAt = tl.ride + 0.8; S.capEnd = total;
-      S.sound.music.at = tl.dep - 0.6;
+      S.sound.music.at = tl.go + .4;
       const hP = () => PL.head || [PP[0], 1.62, PP[2]], hF = () => FA.head || [FT[0], 1.62, FT[2]];
       const cams = K.dialogCams(hP, hF, 1, { ots: { fov: 0.5, back: 1.3, off: 0.72, dof: 0.75 }, cu: { fov: 0.42, dist: 1.85, dof: 0.85 } });
       const { l1, l2, l3 } = tl;
@@ -417,11 +492,16 @@
         // 8 sürücü yeri: kuzeydoğudan; araba kalkınca kamera onunla kayar
         [tl.cut, (t, u) => { const dx = wDist(t), f = FA.head || [11, 2.9, 16.6];
           return { e: [12.3 + dx * 0.85, 2.86, 14.75 - u * 0.12], c: [10.95 + dx, 2.76, 16.9], fov: 0.5, dof: 0.6, focus: f }; }],
-        // 9 kalkış: oyuncunun arkasından; araba doğan güneşe gider
+        // 9 annenin vedası: araba hızlanırken el sallar.
+        [tl.go + .18, (t, u) => {
+          const x = WX0 + wDist(t);
+          return { e: [x + 4.25 - 1.68 * u, 2.81, WZ + 3.5], c: [x + 1.4, 2.77, WZ], fov: .46 };
+        }],
+        // 10 kalkış: oyuncunun arkasından; araba doğan güneşe gider
         [tl.dep, (t, u) => ({ e: [PP[0] - 1.45, 1.62, PP[2] + 0.3], c: [WX0 + 1.2 + wDist(t) * 0.92, 1.85 + u * 0.15, WZ - 0.35], fov: 0.58 - u * 0.08, dof: 0.45, focus: [WX0 + wDist(t), 1.8, WZ] })],
-        // 10 oyuncu: yakın çekim; arabanın ardından bakar, sonra atına döner
+        // 11 oyuncu: yakın çekim; arabanın ardından bakar, sonra atına döner
         [tl.cu2, K.setup.cu(hP, () => [WX0 + 6 + wDist(tl.cu2), 1.9, WZ], 1, { dist: 1.8, fov: 0.42, nk: 0.55, dof: 0.9 })],
-        // 11 batıya sürüş: vinç yükselir
+        // 12 batıya sürüş: vinç yükselir
         [tl.ride, (t, u) => { const x = HPOS[0] - rDist(t), k = ease(u);
           return { e: V.lerp([x + 4.2, 1.3, RZ + 1.9], [x + 11, 8.5, RZ + 13], k), c: V.lerp([x - 0.6, 1.7, RZ - 0.2], [x - 34, -1, RZ - 3], ease(cl01((u - 0.2) / 0.8))), fov: 0.8 }; }],
       ];
@@ -430,14 +510,16 @@
       return SH.map(([t0, cam], i) => ({ d: (i + 1 < SH.length ? SH[i + 1][0] : total) - t0, cam, cut: i ? 'hard' : undefined }));
     };
     S.dyn = (t, D) => {
+      D.push([blades, M4.chain(M4.tr(13, 9.2, .75 - 12), M4.rz(.2 - .205 * t + .09 * Math.sin(.72 * t)))]);
       drawWagon3(D, t);
       player(D, t);      // önce oyuncu: babanın eli onun omzuna uzanır
       father(D, t);
       mother(D, t);
+      reins(D, t < tl.cut ? MO : FA, WHS);
       crows(D, t);
       S.focus = t >= tl.ride ? [HPOS[0] - rDist(t), 1, RZ] : t >= tl.cut && t < tl.dep ? [WX0 + 1.35 + wDist(t), 2, WZ] : [PP[0] + 1.2, 1, PP[2]];
     };
-    S.lineAt = 6.4; S.tail = 22.3; S.fadeIn = 2.0; S.fadeOut = 1.6;
+    S.lineAt = 5.6; S.tail = 0; S.fadeIn = 2.0; S.fadeOut = 1.6;
     S.sound = { rev: 'open', voRev: 0.5, amb: { wind: 0.1 },
       // menünün teması şafakta susar; kalkışta ana tema baştan yükselir
       music: { start: 0, at: 30, from: 4.6, vol: 1, fade: 3.5 },

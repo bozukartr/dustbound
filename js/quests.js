@@ -213,8 +213,13 @@ const Story = {
     if (S.wpSet) { this.setWaypoint(null); S.wpSet = false; }
     if (st.done) st.done.call(this, S);
     Audio_.tone(660, 0.12, 'triangle', 0.06); Audio_.tone(880, 0.16, 'triangle', 0.05, null, 0.1);
-    const go = () => { if (this.story === S && S.on) this.qNext(); };
-    const after = () => { if (st.after) this.qSay(st.after.call(this, S), go); else go(); };
+    // Gecikmiş konuşma, oyuncu başka bir adıma geçtiyse yeni hedefi atlamasın.
+    const current = () => this.story === S && S.on && this.qStep() === st;
+    const go = () => { if (current()) this.qNext(); };
+    const after = () => {
+      if (!current()) return;
+      if (st.after) this.qSay(st.after.call(this, S), go); else go();
+    };
     if (st.cine) { const k = st.cine.call(this, S); this.qCine(k.sc, k.lines, k.cap || {}, () => { if (k.after) k.after.call(this, S); after(); }, k.cast, k.props); }
     else setTimeout(after, 500);
     this.questHud();
@@ -856,12 +861,12 @@ const QK = (a) => Input.glyph(a);
 const QUEST_HOW = {
   // olay türleri
   talk: () => Tr`Yanına git → ${QK('interact')} <b>Konuş</b>`,
-  greet: () => Tr`Birine yaklaş → ${QK('interact')} basılı tut → <b>Selamla</b>`,
+  greet: () => Tr`Birine yaklaş → ${QK('interact')} → <b>Selamla</b>`,
   enter: () => Tr`İşaretli binanın kapısından içeri yürü`,
   buy: () => Tr`Satıcıya ${QK('interact')} → <b>Alışveriş</b> → parlayan eşyayı al`,
   sell: () => Tr`Satıcıya ${QK('interact')} → <b>Alışveriş</b> → <b>Sat</b> sekmesi`,
   eat: () => Tr`${QK('satchel')} <b>Çanta</b> → yiyeceği seç → ${QK('confirm')} <b>Ye</b> · kısa yol: ${QK('quick')}`,
-  fill: () => Tr`Kuyunun yanında ${QK('interact')} basılı tut → <b>Matarayı Doldur</b>`,
+  fill: () => Tr`Kuyunun yanında ${QK('context')} → <b>Matarayı Doldur</b>`,
   whistle: () => Tr`${QK('whistle')} ile ıslık çal`,
   kill: () => Tr`${QK('wheel')} silahını seç → ${QK('aim')} nişan al → ${QK('fire')} ateş et`,
   skin: () => Tr`Avın yanında ${QK('work')} basılı tut → <b>Derisini Yüz</b>`,
@@ -870,12 +875,12 @@ const QUEST_HOW = {
   board: () => Tr`Şerifin masasında ${QK('interact')} → <b>Ödül İlanları</b>`,
   drink: () => Tr`Barmene ${QK('interact')} → <b>Bir Viski İç</b> ya da <b>Alışveriş</b>`,
   rumor: () => Tr`Görevliye ${QK('interact')} → <b>Söylenti Dinle</b>`,
-  camp: () => Tr`Kasabanın dışında ${QK('camp')} basılı tut: kamp kur`,
+  camp: () => Tr`Kasabanın dışında ${QK('camp')}: kamp kur`,
   cook: () => Tr`Kamp ateşinde ${QK('interact')} <b>Kamp Menüsü</b> → <b>Pişir ve Üret</b> → parlayan tarif`,
   sleep: () => Tr`Yatağa ya da kamp ateşine ${QK('interact')} → <b>Uyu</b> → <b>Sabaha Kadar</b>`,
   mask: () => Tr`${QK('mask')} ile tak · ya da ${QK('satchel')} <b>Çanta</b> → <b>Bandana</b>`,
   reload: () => Tr`${QK('wheel')} tabancanı seç → ${QK('reload')} doldur`,
-  brush: () => Tr`Atının yanında ${QK('interact')} basılı tut → <b>Fırçala</b>`,
+  brush: () => Tr`Atının yanında ${QK('context')} → <b>Fırçala</b>`,
   horse: () => Tr`Ahırda seyise ${QK('interact')} → <b>At Satın Al</b>`,
   free: () => Tr`${QK('crouch')} çömelerek yaklaş → ${QK('work')} basılı tut → <b>İplerini Kes</b>`,
   deliver: () => Tr`${QK('interact')} omzuna al → atına yükle → şerifin masasında <b>Teslim Et</b>`,
@@ -946,7 +951,7 @@ const STORY_SULLY = [
         ],
         done() { const p = this.sDoor(this.sBld('general')); if (p) this.sullyGo(p.x, p.y); } },
       { t: () => Tr('Kasabalıları selamla'), ev: 'greet', n: 2, ok: (e, S) => { if (!e || e.quest === 'mentor') return false; const g = S.greeted || (S.greeted = []); if (g.includes(e.id)) return false; g.push(e.id); return true; },
-        hint: () => Tr`Birine yaklaş, ${Input.glyph('interact')} basılı tut ve <b>Selamla</b>. Selamını alanı unutmazlar; seni selamlayanı da cevapsız bırakma.` },
+        hint: () => Tr`Birine yaklaş, ${Input.glyph('interact')} ile <b>Selamla</b>. Selamını alanı unutmazlar; seni selamlayanı da cevapsız bırakma.` },
       { t: () => Tr('Genel mağazaya gir'), ev: 'enter', ok: (b) => b && b.type === 'general', at() { return this.sDoor(this.sBld('general'), 4); },
         hint: () => Tr`Mağazanın kapısından içeri yürü. Binaların içinde dolaşabilirsin.`,
         done() { const b = this.sBld('general'); if (b) { let iy = b.door.y; for (let k = 0; k < 40 && !this.world.buildingAtPx(b.door.x, iy); k++) iy -= 2; this.sullyGo(b.door.x - 10, iy - 12); } } },
@@ -976,7 +981,7 @@ const STORY_SULLY = [
         hint: () => Tr`${Input.glyph('satchel')} ile <b>Çanta</b>'yı aç, <b>Yiyecek</b> sekmesinde aldığın yiyeceği seç ve ${Input.glyph('confirm')} ile <b>Ye</b>. Kısa yol: ${Input.glyph('quick')} çantayı açmadan bir şeyler yer.`,
         after: () => [['S', Tr('Hah. Şimdi biraz insana benzedin.')]] },
       { t: () => Tr('Mataranı bir kuyudan doldur'), ev: 'fill', at() { return this.storyWell(); },
-        hint: () => Tr`Kasabadaki kuyuya ya da yalağa yaklaş: ${Input.glyph('interact')} basılı tut, <b>Matarayı Doldur</b>. Susayınca matarandan içersin.`,
+        hint: () => Tr`Kasabadaki kuyuya ya da yalağa yaklaş: ${Input.glyph('context')}, <b>Matarayı Doldur</b>. Susayınca matarandan içersin.`,
         on() { const w = this.storyWell(); if (w) this.sullyGo(w.x + 18, w.y + 10); },
         after: () => [['S', Tr('Su bulduğun yerde doldur. Çölde kimse sana su ısmarlamaz.')], ['S', Tr('Hadi bakalım. Çiftlik kasabanın dışında. Yürünmez, ata bineceğiz.')]] },
     ],
@@ -1122,7 +1127,7 @@ const STORY_SULLY = [
       { t: () => Tr('Sully\'nin çiftliğinde iş gör'), ev: 'chore', n: CHORE.N, reOn: true,
         on(S) { this.choreInit(S); },
         at() { return this.choreNext(this.story) || this.sullyEnt() || this.story.ranch; },
-        how: () => Tr`Merdivende ${QK('interact')} basılı tut: <b>Çatıyı Onar</b> · balyayı <b>Omzuna Al</b>, ambarın kapısına bırak · kırık direkte <b>Direği Çak</b>`,
+        how: () => Tr`Merdivende ${QK('work')} basılı tut: <b>Çatıyı Onar</b> · balyayı <b>Omzuna Al</b>, ambarın kapısına bırak · kırık direkte <b>Direği Çak</b>`,
         hint: () => Tr`Ambarın önündeki merdivenlerden çatıyı onar (${Input.glyph('work')} basılı tut: <b>Çatıyı Onar</b>), samanlığın yanındaki balyaları <b>Omzuna Al</b> ve ambarın kapısına bırak, güney çitindeki kırık direkleri yenile (<b>Direği Çak</b>). Her iş zaman alır ve yorar; bitirdiğin iş kadar para alırsın. Yeterince çalışınca Sully ile konuşup günü bitirebilirsin.`,
         done(S) { const n = S.n, pay = n * CHORE.PAY; if (pay > 0) this.earn(pay, 'Sully'); S.choresPaid = n; this.choreClear(S); },
         after(S) {
@@ -1220,7 +1225,7 @@ const STORY_SULLY = [
           ['S', Tr('Gençken bir sığır sürüsüyle güneye indim. Orada herkes acele ederdi; çoğu da geri dönmedi.')],
         ] },
       { t: () => Tr('Kamp kur'), ev: 'camp',
-        hint: () => Tr`${Input.glyph('camp')} basılı tutarak kamp kur. Kasabanın dışında ve yakında tehlike yokken kurulabilir.`,
+        hint: () => Tr`${Input.glyph('camp')} ile kamp kur. Kasabanın dışında ve yakında tehlike yokken kurulabilir.`,
         cine: () => ({ sc: 'q_fire', lines: [
           ['S', Tr('Senin yaşındayken ben de böyle toprakta uyurdum. Sırtım daha az ağrırdı.'), { g: 'small', m: 'wry' }],
           ['P', Tr('Neden yardım ediyorsun bana, Sully? İlk günden beri.'), { g: 'ask', m: 'quiet' }],

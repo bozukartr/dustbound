@@ -357,7 +357,7 @@ const UI = {
     return true;
   },
   coachHide() { const el = $('#coach'); if (el) el.classList.remove('show'); this._coachK = null; clearTimeout(this._coachTO); },
-  coachWheel() { return this.coach('wheel', Tr`<b>Silah Çarkı</b> için ${Input.glyph('wheel')} basılı tut — silahını, kementi, yayı buradan seç`, 6); },
+  coachWheel() { return this.coach('wheel', Tr`<b>Silah Çarkı</b> için ${Input.glyph('wheel')} tuşuna bas. Seçimini yapmak için tekrar bas.`, 6); },
   coachAim(dur = 5) { return this.coach('aim', Tr`<b>Nişan almak</b> için ${Input.glyph('aim')} basılı tut — atışların çok daha isabetli olur`, dur); },
   /* görev adımı ateş etmeyi istiyor: önce silahı eline almak (çark), sonra nişan ipucu; adım değişince vazgeçilir */
   coachStep() {
@@ -455,7 +455,7 @@ const UI = {
     const e = this.cache[id] || (this.cache[id] = $('#' + id));
     if (e._t !== t) { e._t = t; e.innerHTML = t; }
   },
-  /* D-pad ↓ (ya da kamp tuşu) kısa basış: birkaç saniyelik genişletilmiş HUD; tekrar basınca kapanır */
+  /* Geniş radar (N veya kolda seçenekler menüsü) tekrar seçilince kapanır */
   expandHud() {
     this.hudX = this.hudX > 0 ? 0 : 7;
     Audio_.ui('move');
@@ -504,10 +504,10 @@ const UI = {
       case 'cold': {
         const cur = P.coat ? ITEMS[P.coat].coat.warm : 0;
         const coat = Object.keys(P.inv).filter(id => ITEMS[id] && ITEMS[id].coat && ITEMS[id].coat.warm > cur).sort((a, b) => ITEMS[b].coat.warm - ITEMS[a].coat.warm)[0];
-        return [Tr('Ateşe yaklaş ya da bir binaya gir.') + (P.has('bedroll') ? ' ' + Tr`Kamp ateşi için ${g('camp')} basılı tut.` : ''), coat ? Tr`Daha kalın giysin var: ${ITEMS[coat].n}` : ''];
+        return [Tr('Ateşe yaklaş ya da bir binaya gir.') + (P.has('bedroll') ? ' ' + Tr`Kamp ateşi için ${g('camp')} tuşuna bas.` : ''), coat ? Tr`Daha kalın giysin var: ${ITEMS[coat].n}` : ''];
       }
       case 'heat': return [Tr('Bir binaya ya da serin suya gir, su iç.')];
-      case 'tired': return [Tr`Uyu: otel, evin ya da kamp (${g('camp')} basılı tut).`];
+      case 'tired': return [Tr`Uyu: otel, evin ya da kamp (${g('camp')}).`];
     }
     return [];
   },
@@ -568,7 +568,7 @@ const UI = {
       if (e._k !== k) { e._k = k; e.style.setProperty('--v', v / 100); e.classList.toggle('low', v < 20); e.classList.toggle('off', !on); }
     };
     setNeed('need-hunger', P.hunger); setNeed('need-thirst', P.thirst); setNeed('need-energy', P.energy); setNeed('need-clean', P.clean);
-    if (!all && G.state === 'play' && !window.__testNoGuide) G.hintOnce('meters', Tr`Dolu göstergeler söner; azalınca, değişince ve çatışmada yeniden görünür. Hepsini sayılarıyla görmek için ${Input.glyph('camp')} tuşuna kısa bas. Her zaman görünmeleri için: Ayarlar > Görüntü > Göstergeler.`, 9);
+    if (!all && G.state === 'play' && !window.__testNoGuide) G.hintOnce('meters', Tr`Dolu göstergeler söner; azalınca, değişince ve çatışmada yeniden görünür. Hepsini sayılarıyla görmek için ${Input.glyph('radar')} tuşuna bas. Her zaman görünmeleri için: Ayarlar > Görüntü > Göstergeler.`, 9);
     this.setText('hud-time', G.timeStr());
     this.setText('hud-date', G.dateStr());
     this.setText('hud-age', Tr`${G.age} yaşında`);
@@ -675,7 +675,7 @@ const UI = {
 
   /* ================= ETKİLEŞİM İSTEMLERİ ================= */
   /* Tuşlar: E (etkileşim) dokunulan eylemler, omuza alma (Omzuna Al) ve yerden toplama (ot, mantar, parlayan şey: basılı
-     tutulsa da E'dedir, e: 1); E basılı tutulunca bütün seçenekler açılır. Q (iş; kolda R3, nişan almıyorken) basılı
+     tutulsa da E'dedir, e: 1); X ile bütün seçenekler açılır. Q (iş; kolda R3, nişan almıyorken) basılı
      tutulan işler (deri yüzme, ceset arama, bağlama, gömme, kapı kırma, yıkanma...) ve kişiyle ikinci konuşma eylemi
      (q: Kışkırt). Odak (ağır çekim) Alt'tadır */
   isWork(a) { return !!(a && a.hold && !a.e); },
@@ -701,7 +701,7 @@ const UI = {
   settling(p) { return p.mv>.15 && !Input.moveVec().m; },
   startReach(it,action) {
     this.workTarget = this.holdTarget = null;
-    this.autoSearch = { player:G.player, action, label:it.label, x:it.x, y:it.y, t:0 };
+    this.autoSearch = { player:G.player, key:it.key, action, label:it.label, x:it.x, y:it.y, t:0 };
   },
   // Basılı tutma, kısa dokunma ve menü aynı kavrama anını kullanır.
   reachStep(p,it,a,t) {
@@ -718,12 +718,38 @@ const UI = {
       if (this._scanT <= 0) { this.curInteract = G.findInteraction(); this._scanT = 0.1; }
     }
     const it = this.curInteract;
-    if (I.pressed('interact') && it && !this.workTarget && !this.autoSearch) { this.holdTarget = it; this.holdT = 0; this.menuOpened = false; }
+    if (!this.workTarget && !this.holdTarget && !this.autoSearch) {
+      if (I.pressed('context')) {
+        const target = G.findInteraction();
+        const acts = target && this.allActs(target).length > 1 ? this.allActs(target).slice() : [];
+        const menuTarget = acts.length ? target : { label: Tr('Seçenekler') };
+        if (I.device === 'pad') {
+          if (I.binds.pad.camp == null) acts.push({ n: Tr('Kamp Kur'), fn: () => G.setupCamp() });
+          if (I.binds.pad.radar == null) acts.push({ n: Tr('Geniş Radar'), fn: () => this.expandHud() });
+        }
+        if (acts.length) {
+          this.contextMenu(menuTarget, acts);
+          return;
+        }
+      }
+      if (I.pressed('interact')) {
+        const target = G.findInteraction();
+        if (target) {
+          if (this.menuFirst(target)) { this.contextMenu(target); return; }
+          const a = this.eActs(target)[0];
+          if (a && !a.hold) { this.curInteract = null; this._scanT = 0; a.fn(); return; }
+          if (a) { this.holdTarget = target; this.holdT = 0; }
+          else if (this.wActs(target).length && !(this._wkT > G.t)) {
+            this._wkT = G.t + 3;
+            this.feed(Tr`${I.glyph('work')} basılı tut: <b>${this.wActs(target)[0].n}</b>`);
+          }
+        }
+      }
+    }
     const tgt = this.holdTarget;
     let holdPct = 0;
     if (tgt) {
-      const ea = this.eActs(tgt), all = this.allActs(tgt), mf = this.menuFirst(tgt), a0 = mf ? null : ea[0];
-      const hasMenu = all.length > 1 && !(a0 && a0.hold);
+      const a0 = this.eActs(tgt)[0];
       // far: uzaktan seslenilen hedef (ör. bekleyişteki ödül avcısı, tutuklamaya gelen kanun adamı)
       if (!tgt.riding && !tgt.far && dist(P.x, P.y, tgt.x, tgt.y) > 48) this.holdTarget = null;
       else if (I.down('interact')) {
@@ -735,21 +761,10 @@ const UI = {
             if (!this.reachStep(P,tgt,a0,this.holdT)) { this.holdTarget=null; holdPct=0; }
           } else if (a0.kneel) P.kneelAt(a0.kneel, tgt.x, tgt.y, 0.2);
           if (this.holdTarget && this.holdT >= a0.hold) { this.holdTarget = null; this.curInteract = null; this._scanT = 0; a0.fn(); }
-        } else if (hasMenu && this.holdT > 0.35 && !this.menuOpened) {
-          this.menuOpened = true; this.holdTarget = null;
-          this.contextMenu(tgt);
         }
       } else if (I.released('interact')) {
         this.holdTarget = null;
-        if (this.menuOpened) { /* seçenekler açıldı */ }
-        else if (a0?.kneel==='pick' || a0?.dip) this.startReach(tgt,a0);
-        else if (a0 && !a0.hold) { a0.fn(); this.curInteract = null; this._scanT = 0.05; }
-        // ilk eylem basılı tutulan bir toplamaysa kısa basış seçenekleri açar
-        else if (a0) { if (all.length > 1 && this.holdT < 0.25) this.contextMenu(tgt); }
-        // ilk eylem bir işse kısa basış seçenekleri açar (ör. Teslim Ol Q'da, Parayla Kurtul seçeneklerde)
-        else if (mf) this.contextMenu(tgt);
-        // E'de eylem yok, yalnız iş var: iş tuşu hatırlatılır
-        else if (this.wActs(tgt).length && !(this._wkT > G.t)) { this._wkT = G.t + 3; this.feed(Tr`${I.glyph('work')} basılı tut: <b>${this.wActs(tgt)[0].n}</b>`); }
+        if (a0.kneel === 'pick' || a0.dip) this.startReach(tgt, a0);
       }
     }
     const workPct = this.workUpdate(dt, it);
@@ -768,10 +783,11 @@ const UI = {
       if (a0) lines.push(`<div class="prompt ${holdPct > 0 ? 'holding' : ''}${ga === a0 ? ' q-goal' : ''}" style="--p:${holdPct.toFixed(2)}">${I.glyph('interact')}<span>${a0.n}${a0.hold ? Tr(' <em>(basılı tut)</em>') : ''}</span></div>`);
       // seçenekler: E'nin ilk eylemi ve Q'nun ilk işi dışında bir eylem varsa (ilk eylemi iş olanda E'nin kendisi).
       // At üstünde yakında biri varsa seçeneklerin yanında onunla ilk eylem (ör. Selamla: Ad) görünür
-      const more = mf || all.some(a => a !== a0 && a !== w0);
+      const more = mf || all.some(a => a.menu || (a !== a0 && a !== w0));
       if (more) {
-        const opt = mf || (a0 && a0.hold) ? Tr`Seçenekler <em>(kısa bas)</em>` : Tr`Seçenekler <em>(basılı tut)</em>`, gx = ga && ga !== a0 && ga !== w0 ? ga : null;
-        lines.push(gx ? `<div class="prompt q-goal">${I.glyph('interact')}<span>${opt} → <b>${gx.n}</b></span></div>` : `<div class="prompt${mf ? '' : ' dim'}">${I.glyph('interact')}<span>${opt}${shown.peek ? ' → ' + shown.actions[shown.peek].n : ''}</span></div>`);
+        const key = I.glyph(mf ? 'interact' : 'context');
+        const opt = mf ? Tr`Seçenekler <em>(kısa bas)</em>` : Tr('Seçenekler'), gx = ga && ga !== a0 && ga !== w0 ? ga : null;
+        lines.push(gx ? `<div class="prompt q-goal">${key}<span>${opt} → <b>${gx.n}</b></span></div>` : `<div class="prompt${mf ? '' : ' dim'}">${key}<span>${opt}${shown.peek ? ' → ' + shown.actions[shown.peek].n : ''}</span></div>`);
       }
       if (w0) lines.push(`<div class="prompt ${workPct > 0 ? 'holding' : ''}${ga === w0 ? ' q-goal' : ''}" style="--p:${workPct.toFixed(2)}">${I.glyph('work')}<span>${w0.n}${Tr(' <em>(basılı tut)</em>')}</span></div>`);
       if (qa) lines.push(`<div class="prompt${shown._qq ? ' q-goal' : ''}">${I.glyph('work')}<span>${qa.n}${w0 ? Tr(' <em>(kısa bas)</em>') : ''}</span></div>`);
@@ -883,7 +899,7 @@ const UI = {
     const c = this.rctx, W = G.world, P = G.player;
     if (!W || !P) return;
     const L = 224, C = 112, R = 100;
-    const xk = this.hudXk || 0;                                   // genişletilmiş radar (D-pad ↓): daha geniş alan
+    const xk = this.hudXk || 0;                                   // genişletilmiş radar: daha geniş alan
     // hıza göre yumuşak yakınlaşma (yürürken yakın, dörtnala uzak); hızlı giderken radar gidiş yönünde biraz ileriyi
     // gösterir: oyuncunun oku merkezden geriye kayar
     const rh = P.riding, spd = rh ? rh.spd || 0 : Math.hypot(P.vx || 0, P.vy || 0);
@@ -1839,7 +1855,7 @@ const UI = {
   closeWheel() {
     $('#wheel').classList.add('hidden'); document.body.classList.remove('wheel-open');
     const P = G.player;
-    if (this.wheelPage !== 0) return;          // eşya sayfasında bırakmak yalnızca kapatır
+    if (this.wheelPage !== 0) return;          // eşya sayfasında ikinci basış yalnızca kapatır
     const e = this.wheelPickOf(0, this.wheelSelP[0]);
     const owned = e && e.id;
     if (owned && owned !== P.weapon) { P.weapon = owned; P.reloadT = 0; P.draw_ = 0; Audio_.tone(700, 0.05, 'square', 0.05); if (owned === 'dynamite') P.weapons.add('dynamite'); }
@@ -2127,7 +2143,7 @@ const UI = {
         b: Tr`Sol altta radarın yayındaki büyük halkalar <b>sağlık</b>, <b>dayanıklılık</b> ve <b>odak</b>; altlarındaki küçük halkalar <b>açlık</b>, <b>susuzluk</b>, <b>uyku</b> ve <b>temizlik</b>.`,
         tips: [['meat', Tr`Acıkınca ${g('satchel')} Çanta'dan ye, ${g('quick')} ile hızlıca atıştır.`], ['drop', Tr('Matarandan iç, nehirden ya da kuyudan doldur.')], ['bed', Tr('Otelde, evinde ya da kamp kurup uyu.')], ['sun', Tr('Çölde bol su iç, karda kalın giyin.')]] },
       { ic: 'feet', t: Tr('Dolaş ve Keşfet'),
-        tips: [['feet', Tr`${g('moveUp')}${g('moveLeft')}${g('moveDown')}${g('moveRight')} yürü, ${g('sprint')} koş.`], ['talk', Tr`İnsanlara, kapılara ve eşyalara yaklaş: ${g('interact')} ile etkileş. Basılı tutunca başka seçenekler çıkar.`], ['horse', Input.device === 'kb' ? Tr`${g('whistle')} ile atını çağır, ${g('interact')} ile bin. Atı ${g('moveUp')} ile sür, ${g('moveLeft')}${g('moveRight')} ile döndür, ${g('moveDown')} ile durdur; dörtnala için ${g('sprint')}.` : Tr`${g('whistle')} ile atını çağır, ${g('interact')} ile bin; dörtnala için ${g('sprint')}.`], ['map', Tr`${g('map')} Harita: kasabalar, yollar ve işaretlediğin yerler.`]] },
+        tips: [['feet', Tr`${g('moveUp')}${g('moveLeft')}${g('moveDown')}${g('moveRight')} yürü, ${g('sprint')} koş.`], ['talk', Tr`İnsanlara, kapılara ve eşyalara yaklaş: ${g('interact')} ile etkileş. Diğer seçenekler için ${g('context')} tuşuna bas.`], ['horse', Input.device === 'kb' ? Tr`${g('whistle')} ile atını çağır, ${g('interact')} ile bin. Atı ${g('moveUp')} ile sür, ${g('moveLeft')}${g('moveRight')} ile döndür, ${g('moveDown')} ile durdur; dörtnala için ${g('sprint')}.` : Tr`${g('whistle')} ile atını çağır, ${g('interact')} ile bin; dörtnala için ${g('sprint')}.`], ['map', Tr`${g('map')} Harita: kasabalar, yollar ve işaretlediğin yerler.`]] },
       { ic: 'coin', t: Tr('Para Kazan'),
         tips: [['fox', Tr('Avlan; postları ve etleri kasaba sat.')], ['pick', Tr('Madende, kerestecide, limanda ya da çiftlikte çalış.')], ['scroll', Tr('Şerif ofisindeki ödül ilanlarını takip et.')], ['bank', Tr('Kazancını bankaya yatır: ölürsen bankadaki para kaybolmaz.')], ['cards', Tr('Şansını saloonda pokerde dene... ama dikkat!')]] },
       { ic: 'talk', t: Tr('Kasaba Seni Hatırlar'),
@@ -2588,7 +2604,14 @@ const UI = {
       build: () => {
         const it = [];
         const closed = !G.shopHours(b);
-        if (closed) { it.push({ html: `<p class="closed">${G.shopNotice(b)}</p>` }); if (svc.includes('rob')) it.push({ label: Tr('Kapıyı Kır ve Soy'), icon: '🔫', fn: () => this.robStore(b, true) }); return it; }
+        if (closed) {
+          it.push({ html: `<p class="closed">${G.shopNotice(b)}</p>` });
+          if (G.insideB === b && G.closingForGuest(b))
+            it.push({ label: Tr('Dışarı Çık'), fn: () => { this.closeAll(); G.leaveShop(b); } });
+          else if (!b.enter && svc.includes('rob') && !G.bizOf(b))
+            it.push({ label: Tr('Kapıyı Kır ve Soy'), icon: '🔫', fn: () => this.robStore(b, true) });
+          return it;
+        }
         if (P.masked && b.type !== 'fence') {
           it.push({ html: `<p class="closed">${b.type === 'sheriff' ? Tr('"Maskeyle şerif ofisine mi giriyorsun? Çıkar onu, hemen!"') : b.type === 'bank' ? Tr('"Maskeli müşteriye hizmet yok. Çıkar onu ya da defol."') : Tr('"Maskeni çıkar, yoksa sana hizmet etmem."')}</p>` });
           it.push({ icon: '🎭', label: Tr('Maskeyi Çıkar'), fn: () => G.toggleMask(null, true) });
@@ -2627,8 +2650,8 @@ const UI = {
         if (L.length) it.push({ icon: '🦌', qe: ['sell', { carried: L.length }], label: Tr`Getirdiğin Avı Sat (${L.length})`, right: fmtMoney(L.reduce((a, c) => a + G.loadValue(c.e, d.shop), 0)), fn: () => { G.sellCarried(d.shop); this.pop(); } });
         break;
       }
-      case 'meal': it.push({ icon: '🍲', qe: ['eat', 'meal'], label: Tr('Sıcak Yemek Ye'), right: fmtMoney(0.5 * G.priceMul(true)), fn: () => { if (G.spend(0.5 * G.priceMul(true))) { P.hunger = Math.min(100, P.hunger + 60); P.thirst = Math.min(100, P.thirst + 25); P.hp = Math.min(P.maxHp, P.hp + 20); P.warmBuff = 120; G.stat('eaten', 1); this.feed(Tr('🍲 Doyasıya yedin.')); G.advanceClock(20); G.qEvent('eat', 'meal'); } } });
-        it.push({ icon: '🥃', qe: ['drink', 'whiskey'], label: Tr('Bir Viski İç'), right: fmtMoney(0.2), fn: () => { if (G.spend(0.2)) { P.addItem('whiskey', 1, true); G.consume('whiskey'); G.qEvent('drink', 'whiskey'); } } }); break;
+      case 'meal': it.push({ icon: '🍲', qe: ['eat', 'meal'], label: Tr('Sıcak Yemek Ye'), right: fmtMoney(0.5 * G.priceMul(true)), fn: () => { if (G.spend(0.5 * G.priceMul(true))) { this.closeAll(); Juice.act(P, 'eat'); P.hunger = Math.min(100, P.hunger + 60); P.thirst = Math.min(100, P.thirst + 25); P.hp = Math.min(P.maxHp, P.hp + 20); P.warmBuff = 120; G.stat('eaten', 1); this.feed(Tr('🍲 Doyasıya yedin.')); G.advanceClock(20); G.qEvent('eat', 'meal'); } } });
+        it.push({ icon: '🥃', qe: ['drink', 'whiskey'], label: Tr('Bir Viski İç'), right: fmtMoney(0.2), fn: () => { if (G.spend(0.2)) { this.closeAll(); P.addItem('whiskey', 1, true); G.consume('whiskey'); G.qEvent('drink', 'whiskey'); } } }); break;
       case 'poker': it.push({ icon: '♠', label: Tr('Poker Oyna'), fn: () => this.openPoker(b) }); break;
       case 'blackjack': it.push({ icon: '🃏', label: Tr('Yirmi Bir Oyna'), fn: () => this.openBlackjack() }); break;
       case 'arm': it.push({ icon: '💪', label: Tr('Bilek Güreşi (25¢ bahis)'), fn: () => this.openArmWrestle() }); break;
@@ -2652,7 +2675,7 @@ const UI = {
         else it.push({ icon: '🔑', label: Tr('Oda Kirala'), right: G.bizOf(b) ? Tr('Ücretsiz') : fmtMoney(SVC.room * G.priceMul(true)), fn: () => G.rentRoom(b) });
         break;
       }
-      case 'bath': it.push({ icon: '🛁', label: Tr('Sıcak Banyo'), right: fmtMoney(SVC.bath), fn: () => { if (G.spend(SVC.bath)) { P.clean = 100; P.warmBuff = 60; this.feed(Tr('🛁 Tertemiz oldun. Kokun bile değişti.')); G.advanceClock(30); } } }); break;
+      case 'bath': it.push({ icon: '🛁', label: Tr('Sıcak Banyo'), right: fmtMoney(SVC.bath), fn: () => { if (G.spend(SVC.bath)) { this.closeAll(); Juice.act(P, 'rinse'); P.clean = 100; P.warmBuff = 60; this.feed(Tr('🛁 Tertemiz oldun. Kokun bile değişti.')); G.advanceClock(30); } } }); break;
       case 'heal': { const c = SVC.heal * (G.hasPerk('saint') ? 0.5 : 1); it.push({ icon: '✚', label: Tr('Tedavi Ol (Sağlık, hastalık, zehir)'), right: fmtMoney(c), fn: () => { if (G.spend(c)) { P.hp = P.maxHp; P.sick = 0; P.poison = 0; this.feed(Tr('✚ Doktor seni muayene edip tedavi etti.')); G.advanceClock(30); } } }); break; }
       case 'bounty':
         // aranırken masada teslim olunur (ceza ya da hapis); aranmıyorsan başındaki ödül doğrudan ödenir
@@ -4142,7 +4165,7 @@ const I_WHEEL_HINT = (page) => {
   const sw = pad ? Input.padGlyph(PS.R1) : `${Input.kbGlyph('KeyQ')}${Input.kbGlyph('KeyE')}`;
   const cyc = pad ? `${Input.padGlyph(PS.LEFT)}${Input.padGlyph(PS.RIGHT)}` : Tr('Tekerlek');
   const sel = pad ? Tr('Sağ analog') : Tr('Fare');
-  return page ? Tr`${sel}: seç • ${cyc}: aynı türde değiştir • ${pad ? Input.padGlyph(PS.X) : Input.kbGlyph('Mouse0')} kullan • ${sw} Silahlar` : Tr`${sel}: seç • ${cyc}: aynı türde değiştir • ${Input.glyph('wheel')} bırak: kuşan • ${sw} Eşyalar`;
+  return page ? Tr`${sel}: seç • ${cyc}: aynı türde değiştir • ${pad ? Input.padGlyph(PS.X) : Input.kbGlyph('Mouse0')} kullan • ${sw} Silahlar` : Tr`${sel}: seç • ${cyc}: aynı türde değiştir • ${Input.glyph('wheel')} tekrar bas: kuşan • ${sw} Eşyalar`;
 };
 /* Radar: yol ve ray çizgisinin 64 noktalık parçaları ve sınır kutuları [minx, miny, maxx, maxy, i0, i1]; bir kez hesaplanır
    (çizgiler dünya kurulurken oluşur, sonra değişmez) */

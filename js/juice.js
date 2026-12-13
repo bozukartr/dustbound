@@ -304,7 +304,7 @@ const Juice = {
     e.rise = null;
   },
   diePose(e) {
-    const D = e.die, k = D.k0 * (1 - Math.min(1, D.t / D.dur)), p = this._dp || (this._dp = { stage: '', ang: 0, q: 0 }), face = e.ang + Math.PI;
+    const D = e.collapse || e.die, k = D.k0 * (1 - Math.min(1, D.t / D.dur)), p = this._dp || (this._dp = { stage: '', ang: 0, q: 0 }), face = e.ang + Math.PI;
     if (k < 0.14) { p.stage = 'lie'; p.ang = e.ang; p.q = 0; }
     else if (k < 0.5) { p.stage = 'sit'; p.ang = face; p.q = (k - 0.14) / 0.36; }
     else if (k < 0.76) { p.stage = 'kneel'; p.ang = face; p.q = 0; }
@@ -380,19 +380,41 @@ const Juice = {
      Sağ el aşağıdan ağza gelir, elinde ne varsa görünür: ekmek, şişe, matara, tas, sigara, hap. Yürürken de olur (sol kol
      sallanır, atlıyken dizginde kalır); nişan alınca, ateş edince ya da doldururken yarıda kalır. Avuçla su (scoop) ve
      sargı (bandage) gibi elleri meşgul edenlerde durulur. */
-  ACT_T: { eat: 1.15, drink: 1, canteen: 1, cup: 1, smoke: 1.5, pill: 0.6, salts: 0.8, bandage: 1.3, rub: 1.2, scoop: 1.3 },
+  ACT_T: { eat: 2.05, drink: 1.68, canteen: 1.86, cup: 1.6, smoke: 2.22, rinse: 2.1, subdue: .84, pill: 0.6, salts: 0.8, bandage: 1.3, rub: 1.2, scoop: 1.92 },
   act(P, k, col) {
     P.act = { k, t: 0, dur: this.ACT_T[k] || 1, col: col || null, q: 0, puff: false };
   },
   /* elin ağza yakınlığı (0 aşağıda, 1 ağızda) */
   actQ(A) {
-    const k = Math.min(1, A.t / A.dur);
+    const u = clamp(A.t/A.dur, 0, 1);
+    const pulse = (a,b,c,d) => ActorMotion.ease((u-a)/(b-a)) * (1-ActorMotion.ease((u-c)/(d-c)));
     switch (A.k) {
-      case 'eat': case 'scoop': return Math.abs(Math.sin(k * Math.PI * 2));   // iki lokma, iki avuç
-      case 'pill': return Math.sin(k * Math.PI);
-      case 'smoke': return k < 0.2 ? k / 0.2 : k < 0.62 ? 1 : k < 0.85 ? 1 - (k - 0.62) / 0.23 : 0;
-      default: return k < 0.25 ? k / 0.25 : k < 0.75 ? 1 : 1 - (k - 0.75) / 0.25;   // kaldır, iç, indir
+      case 'eat': return pulse(0,.19,.28,.49) + pulse(.49,.67,.76,1);
+      case 'smoke': return pulse(.03,.29,.54,.82);
+      case 'cup': return pulse(.04,.32,.61,.94);
+      case 'scoop': case 'rinse': return pulse(.24,.54,.72,.94);
+      case 'subdue': return pulse(0,.41,.58,1);
+      case 'pill': return Math.sin(u*Math.PI);
+      default: return pulse(0,.31,.68,1);
     }
+  },
+  // Aynı el, soluk ve baş ritmi her iki çizicide ve kasabalılarda kullanılır.
+  activity(st) {
+    if (st.act) return st.act;
+    const k = st.anim;
+    if (k !== 'eat' && k !== 'drink' && k !== 'smoke') return null;
+    const cycle = k === 'eat' ? 2.7 : k === 'smoke' ? 6 : 6.5;
+    const a = { k, t:(st.animT || 0)%cycle, dur:this.ACT_T[k] };
+    a.q = this.actQ(a) * ActorMotion.ease(((st.animDur || Infinity)-(st.animT || 0))/.25);
+    return a;
+  },
+  activityFrame(a) {
+    const u = clamp(a.t/a.dur,0,1), q = a.q;
+    const sip = a.k === 'drink' || a.k === 'canteen' || a.k === 'cup';
+    const chew = a.k === 'eat' ? Math.sin(10*Math.PI*u) * (1-q) * Math.sin(Math.PI*u) : 0;
+    const tilt = sip ? q * (a.k === 'cup' ? .55 : 1) * (.92 - .08*Math.cos(8*Math.PI*u)) : 0;
+    const nod = .18*tilt - .09*q*(sip ? 0 : 1) + .055*chew;
+    return { q, u, tilt, nod, arc:4*q*(1-q), bite:a.k === 'eat' && u>.32 ? .73 : 1 };
   },
   /* eşyadan hareket: yiyecek, içecek (şişe, tas), sigara, hap, sargı, merhem, koku tuzu */
   actOf(id, it) {
@@ -408,10 +430,18 @@ const Juice = {
       : /cheese|corn/.test(id) ? '#d8b850' : id === 'chocolate' ? '#4a2a1a' : it.c === 'herb' || id === 'tobacco' ? '#5a7a3a' : '#b07a40';
     return ['eat', col];
   },
+  splashHands(p, ang) {
+    const x = p.x + Math.cos(ang)*6, y = p.y + Math.sin(ang)*6;
+    for (let i=0; i<6; i++) G.parts.add('splash', x, y, rnd(-9,9), rnd(-8,6), rnd(.2,.45), .65);
+  },
   actTick(P, dt) {
     const A = P.act;
     if (P.aiming || P.swing > 0 || P.reloadT > 0 || P.carry || P.rise || P.mountAnim) { P.act = null; return; }
     A.t += dt; A.q = this.actQ(A);
+    if ((A.k === 'scoop' || A.k === 'rinse') && !A.puff && A.q > .55) {
+      A.puff = true;
+      this.splashHands(P, P.ang);
+    }
     if (A.k === 'smoke' && !A.puff && A.t / A.dur > 0.66) {
       // nefesi verir: ağızdan bir tutam duman
       A.puff = true;
@@ -575,6 +605,7 @@ const Juice = {
     // savrulan cesetler
     for (const e of G.ents) {
       if (e.flinch) this.flinchTick(e, dt);
+      if (e.collapse && (e.state !== 'downed' || e.dead || e.held || (e.collapse.t += dt) >= e.collapse.dur)) e.collapse = null;
       if (e.die && (e.die.t += dt) >= e.die.dur) e.die = null;
       const k = e.kb; if (!k || e.fall) continue;   // düşen kişiyi düşüş taşır
       e.move(k.vx * dt, k.vy * dt);

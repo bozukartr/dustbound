@@ -12,7 +12,7 @@ module.exports = {
     const shot = (bg, at, story) => p.evaluate(async ([bg, at, story]) => {
       const D = story ? STORIES[STORY_FOR_BG[bg]] : null, look = randomLook('f', new RNG(5));
       let tt = 0;
-      const lines = D && D.opening ? D.opening().map(([w, x]) => { const o = { t: tt, d: 2.5, w, x, raw: x }; tt += 2.8; return o; }) : null;
+      const lines = D && D.opening ? D.opening().map(([w, x, dir]) => { const o = { t: tt, d: 2.5, w, x, raw: x, dir, k: w, self: w === 'P' }; tt += 2.8; return o; }) : null;
       const pr = Cinema.play(bg, { look, seed: 77, freeze: at, story, sully: D && D.mentor.look, lines, probe: true });
       for (let k = 0; k < 3; k++) await new Promise(r => requestAnimationFrame(r));
       const st = Object.assign({}, Cinema.stat());
@@ -28,7 +28,7 @@ module.exports = {
     for (const bg of BGS) {
       await t.step(`${bg}: üç çekimde çizilir, boş değil, gölge açık, hata yok`, async () => {
         const R = [];
-        for (const at of [1.5, 7, 13.5]) R.push(await shot(bg, at, true));
+        for (const at of bg === 'farm' ? [6, 9, 31.5] : [1.5, 7, 13.5]) R.push(await shot(bg, at, true));
         for (const r of R) {
           t.ok(r.on && r.st.frames >= 2, 'oynadı', r.st);
           t.eq(r.st.glErr, 0, 'GL hatası yok');
@@ -38,9 +38,40 @@ module.exports = {
         t.ok(R[0].st.dur >= 13, 'sahne en az 13 sn', R[0].st.dur);
         // açılış satırları sahnenin istediği anda başlar (çiftlikte şafak ve ilan çekiminden sonra): örneklerden birinde altyazıda
         t.ok(R.some(r => r.line.length > 5), 'hikâye satırı altyazıda', R.map(r => r.line));
+        if (bg === 'farm') {
+          const dawn = await shot(bg, 1.5, true), st = dawn.st;
+          t.eq(dawn.line, '', 'önce çiftlik görünür, konuşma başlamaz');
+          t.ok(st.dur >= 30 && st.dur <= 40 && st.shots.length >= 10, 'veda ve yol için süre ayrıldı', st);
+          t.ok(R[0].line.includes('Son kez') && R[1].line.includes('ovadan'), 'baba ve oyuncu sırayla konuşur');
+          t.ok(R[2].st.shot === st.shots.length - 1 && !R[2].line, 'batı yolunda konuşma biter');
+        }
         t.ok(R[2].cap.length > 3 && R[2].sub.length > 5, 'son çekimde yer adı ve alt başlık', [R[2].cap, R[2].sub]);
       });
     }
+
+    await t.step('yakın planda dudak, iris ve kapaklar sesle ve bakışla birlikte hareket eder', async () => {
+      const r = await p.evaluate(() => {
+        const K = Cinema.kit, L = { dir: [0, 1, 0], amb: 1, dif: .5, ambC: [1, 1, 1], sunC: [1, 1, 1] };
+        const env = new Float32Array(65); env.fill(.85, 25);
+        const talk = K.talk([{ t: 0, d: 1.7, x: 'Baba.', k: 'P', env }]);
+        return ['m', 'f'].map(sex => {
+          const actor = new K.Human(L, randomLook(sex, new RNG(7))), rig = actor.hl.faceRig;
+          const frame = (time, blink) => {
+            let pose;
+            actor.act([], time, { R: actor.root([0, 0, 0], 0), talk, key: 'P', blink, pose: p => { pose = p; } });
+            return [pose.t[rig.lowerLip][1], pose.s[rig.upperLid][1], pose.s[rig.eye][1]];
+          };
+          return { parts: Object.values(rig).every(i => actor.parts[i]), quiet: frame(.2, 0),
+            speaking: frame(.8, 0), shut: frame(.8, 1), open: frame(.8, 0),
+            jump: Math.abs(talk.mouth('P', .49999) - talk.mouth('P', .50001)) };
+        });
+      });
+      for (const f of r) {
+        t.ok(f.parts && f.quiet[0] === 0 && f.speaking[0] < -.1 && f.jump < .002, 'dudak ses örnekleri arasında sıçramaz', f);
+        t.ok(f.shut[1] > f.open[1] && f.shut[2] < f.open[2], 'üst kapak gözü örter', f);
+        t.eq(f.open, f.speaking, 'aynı an tekrar çizilince poz değişmez');
+      }
+    });
 
     await t.step('hikâye kapalıyken satır yok, sahne yine çizilir', async () => {
       const r = await shot('outlaw', 2, false);

@@ -413,6 +413,39 @@
   /* Kement: oyuncunun sağ avucu (insan modelinde sağ ön kolun, kemik 7, ucundaki el) bu karede; ip tam buradan çıkar
      (js/rope.js Rope.hand) */
   const HAND_R = [0.6, 9.25, 4.55];
+  // Eşyanın konumu çizilen sağ el kemiğinden gelir. Sadece küçük sabit ağlar önbelleğe girer.
+  function heldProp(K, B, a, ang, scale) {
+    const k = a.k;
+    if (!['eat','smoke','drink','cup','canteen'].includes(k)) return;
+    const frame = Juice.activityFrame(a);
+    const mesh = meshFor('hand|' + k + (a.col || ''), () => {
+      const m = new Mesh(800), metal = C('#a8a398'), rim = C('#67513c');
+      if (k === 'smoke') {
+        m.tube([-.4,0,0],[2.3,0,0],.125,.115,C('#efe3c9'),{seg:7});
+        m.ell(2.32,0,0,.16,.135,.135,C('#ff762a'),{nu:7,nv:4});
+      } else if (k === 'eat') {
+        m.ell(.35,.18,0,1,.73,.66,C(a.col || '#c68a55'),{nu:12,nv:7});
+      } else if (k === 'cup') {
+        m.tube([.25,-.65,0],[.25,.78,0],.78,.92,metal,{seg:14});
+        m.ell(.25,.8,0,.81,.05,.81,C('#432516'),{nu:14,nv:4});
+      } else {
+        const color = k === 'canteen' ? rim : C(a.col || '#465638');
+        if (k === 'canteen') m.ell(.3,-.45,0,1.26,1.41,.79,color,{nu:14,nv:9});
+        else {
+          m.tube([.3,-1.85,0],[.3,.25,0],.65,.66,color,{seg:12});
+          m.tube([.3,.25,0],[.3,.7,0],.66,.25,color,{seg:12});
+        }
+        m.tube([.3,.62,0],[.3,1.4,0],.27,.25,color,{seg:10});
+        m.tube([.3,1.29,0],[.3,1.44,0],.32,.32,metal,{seg:10});
+      }
+      return m;
+    });
+    const hand = M4.xform(B.subarray(112,128),HAND_R);
+    const size = scale*frame.bite, angle = frame.tilt*1.48 + (k === 'smoke' ? -.28*(1-a.q) : 0);
+    const m = M4.mul(M4.translate(...hand), M4.mul(M4.rotY(-ang), M4.mul(M4.rotZ(angle), M4.scale(size,size,size))));
+    const bones = K.bones(); bones.set(m,0); K.next();
+    K.out.push({ mesh, bones });
+  }
   function handOf(P, B, sc, g) {
     const H = M4.xform(B.subarray(112, 128), HAND_R), x = H[0] + sc.OX, y = H[2] + sc.OZ;
     P._hand3D = { x, y, z: H[1] - fz(x, y), t: g.t };
@@ -474,7 +507,8 @@
         const motion = ActorMotion.sample((veh ? c.look : c.e) || c.look || c, 'human', t, wx, wy, ang, st, g.timeScale || 1);
         ang = motion.ang;
         let pose, y = 0, lie = false, ck = 0, seatRoot, grip = 0;
-        const handsFree = !st.aim && !st.act && !st.hold && !st.reload && !st.swing && st.rope == null;
+        const activity = !st.aim && !st.hold && !st.reload && !st.kneel && !st.lying && !mounting && Juice.activity(st);
+        const handsFree = !st.aim && !activity && !st.hold && !st.reload && !st.swing && st.rope == null;
         if (st.lying || st.dead) {
           pose = POSE.lie(); lie = true;
           if (st.sleep !== undefined) pose.t = { 2: [0.19 * st.sleep, 0, 0] };
@@ -555,7 +589,7 @@
           }
         }
         if (grip) pose[2][2] -= 0.22 * grip;
-        if (!lie) armPose(pose, st);
+        if (!lie) armPose(pose, activity && !st.act ? { ...st, act:activity } : st);
         else if (st.tied || st.lasso) {
           // ipli: kollar gövdeye bağlı (sargılar kolların üstünden geçer); bağlıysa bacaklar bitişik
           pose[4] = [0, 0, 0.04]; pose[6] = [0, 0, 0.04]; pose[5] = [0, 0, 0.06]; pose[7] = [0, 0, 0.06];
@@ -596,6 +630,7 @@
           else D3.contactHands(pose, B, grip ? saddle.body : root, grip || ActorMotion.ease(search), grip ? null : motion.lootQ);
           skelPose(LIVE_SK, pose, root, B);
         }
+        if (activity && !lie) heldProp(K, B, activity, ang, scl);
         if (c.e === P && !lie) handOf(P, B, sc, g);
         if (lie && (st.tied || st.lasso) && c.e) ropeBound(K, c.e, 'h', null, !!st.tied, B, sc, g);
         // yük taşıyan: oyuncunun omzundaki ya da elindeki yük, kasabalının elindeki sandık

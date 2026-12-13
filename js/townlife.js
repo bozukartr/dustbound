@@ -1479,7 +1479,7 @@ const TownLifeSystems = {
     const m = this.resMem && this.resMem[r.id];
     if (m && m.op <= -40 && d2 < 70 * 70 && !P.masked && this.los(e.x, e.y, P.x, P.y) && !(e.avoidT > this.clock)) {
       e.avoidT = this.clock + 60;
-      Bubbles.add(e, this.fmtLine(pick(RES_LINES.hate)), 2.5);
+      Bubbles.add(e, this.fmtLine(this.freshLine(e, RES_LINES.hate)), 2.5);
       e.state = 'flee'; e.t = 3; e.goal = null; e.nav = null;
       return;
     }
@@ -1498,11 +1498,13 @@ const TownLifeSystems = {
     if (!r) return null;
     const m = this.mem(r);
     if (m.greetDay !== this.day) { m.greetDay = this.day; m.op = clamp((m.op || 0) + 2, -100, 100); }
-    if (m.op <= -30) return this.fmtLine(pick(RES_LINES.hate));
+    if (m.op <= -30) return this.fmtLine(this.freshLine(e, RES_LINES.hate));
     const line = this.dayLine(r);
     if (line && m.planDay !== this.day) { m.planDay = this.day; return line; }
-    if (m.op >= 30 && chance(0.6)) return this.fmtLine(pick(RES_LINES.friend));
-    if (chance(0.35) && OCC_GREET[r.occ]) return pick(OCC_GREET[r.occ]);
+    if (m.op >= 30 && chance(0.6)) return this.fmtLine(this.freshLine(e, RES_LINES.friend));
+    if (chance(0.35) && OCC_GREET[r.occ]) return this.freshLine(e, OCC_GREET[r.occ]);
+    const voice = GREETS[r.occ === 'kid' ? 'kid' : this.moodOf(r)];
+    if (voice && chance(.38)) return this.freshLine(e, voice);
     return null;
   },
 
@@ -1530,10 +1532,10 @@ const TownLifeSystems = {
   greetDriver(w) {
     const P = this.player, d = w.driver, tod = this.timeOfDay();
     if (!d) return;
-    UI.subtitle(P.name, pick(GREETS.reply[tod]), 1.3, true);
+    UI.subtitle(P.name, this.freshLine(P, GREETS.reply[tod], 'reply'), 1.3, true);
     setTimeout(() => {
       if (w.remove || w.driver !== d || dist2(w.x, w.y, P.x, P.y) > 180 * 180) return;
-      UI.subtitle(d.name, pick(chance(0.4) ? GREETS.reply[tod] : w.stage ? TEAMSTER.helloStage : TEAMSTER.hello), 3);
+      UI.subtitle(d.name, this.freshLine(w, chance(0.4) ? GREETS.reply[tod] : w.stage ? TEAMSTER.helloStage : TEAMSTER.hello), 3);
       Bubbles.add(w, '', 3, true);
     }, 900);
     this.qEvent('greet', w);
