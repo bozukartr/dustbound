@@ -1140,6 +1140,8 @@ const G = {
     if (this.fx.shake > 0 && this.settings.shake) { sx = rnd(-1, 1) * this.fx.shake; sy = rnd(-1, 1) * this.fx.shake; }
     this.fx.shake = Math.max(0, this.fx.shake - dt * 18);
     if (this.settings.shake) { sx += this.fx.kx || 0; sy += this.fx.ky || 0; }   // yönlü tepme (atış, patlama)
+    // 3B kamera, sarsıntıyı da içeren merkezi piksel ızgarasına oturtmadan kullanır.
+    C.shakeX = sx; C.shakeY = sy;
     // piksel kamerası oyuncuya kilitli: kamera oyuncuyu izlerken oyuncunun yuvarlanmış konumuyla birlikte yuvarlanır;
     // böylece karakter ekranda titremez, zemin onunla aynı adımda kayar. Kamera durunca (içeride) kendi konumuyla
     // yuvarlanır: oyuncuya kilitli yuvarlama, oyuncu yürüdükçe bütün sahneyi bir piksel ileri geri oynatırdı.

@@ -71,36 +71,46 @@
      Gerçek dik kamera: yaw fareyle sağa-sola, eğim sabit (PITCH). Görüntü merkezi oyunun kamerasının merkezinden
      (oyuncuyu izler; atta önden bakış, nişanda öne kayma, iç mekânda binanın ortası, sarsıntı) kameranın baktığı yöne
      doğru önden bakış payı kadar ileridedir: oyuncu ekranın biraz altında kalır, nişan uzaklaştıkça pay büyür.
-     Merkez ekran pikseline oturur: kamera yürürken zemin titremez.
+     Dünya merkezi ve izdüşüm kesirli kalır. Yalnız ton deseninin kayması piksele oturur.
        ekran x = vw/2 + c·x − s·y − u,  ekran y = vh/2 + (s·x + c·y)·sinθ − w − h·cosθ   (x, y dünya; h yükseklik) */
-  let camT = 0;
   /* önden bakış payı ve nişan: nişan ekranın tepesine yaklaşınca kamera öne kayar (oyuncu ekranın altına iner); oyuncu
      alt çizgiye inince nişan daha uzağa gidemez. İçeride (kamera binaya oturur) ve dürbünde kamera kaymaz. */
-  function camFrame(g) {
-    const K = S.cam, vw = g.vw, vh = g.vh, ds = g.canvas.width / vw, P = g.player;
-    const now = performance.now(), dt = camT ? Math.min(0.1, (now - camT) / 1000) : 0;
-    camT = now;
+  function camFrame(g, dt) {
+    const K = S.cam, vw = g.vw, vh = g.vh, P = g.player;
+    const reset = S.la === null;
     const c = Math.cos(S.yaw), s = Math.sin(S.yaw), st = Math.sin(S.pitch), ct = Math.cos(S.pitch);
     const fx = -s, fy = -c;                                   // kameranın baktığı yön (zeminde)
-    S.ahead += ((g.insideB || g.binoc ? 0 : 1) - S.ahead) * Math.min(1, dt * 4);
-    const bx = g.cam.ox + vw / 2, by = g.cam.oy + vh / 2;
+    const ahead = g.insideB || g.binoc ? 0 : 1;
+    S.ahead = reset ? ahead : lerp(S.ahead, ahead, 1 - Math.exp(-dt * 4));
+    // ox/oy düz çizim ve arayüz için yuvarlanmıştır. Dönüşten önce yuvarlamak çapraz yürüyüşü zikzak yapar.
+    const bx = g.cam.x + (g.cam.shakeX || 0), by = g.cam.y + (g.cam.shakeY || 0);
     const off = (P.x - bx) * fx + (P.y - by) * fy;            // oyuncunun oyun kamerasına göre ileri payı
     const up = (AIM_TOP - 0.5) * -vh / st, low = (P_LOW - 0.5) * vh / st;   // merkezden tepe payı ve alt çizgi (birim)
     const laHi = (off + low) * S.ahead;
     S.aim = clamp(S.aim, AIM_MIN, Math.max(AIM_MIN, (laHi - off) + up));
-    let want = Math.min(laHi, Math.max(AHEAD * vh / st * S.ahead, off + S.aim - up));
-    S.la = S.la === null || !dt ? want : S.la + (want - S.la) * Math.min(1, dt * 7);
+    const want = Math.min(laHi, Math.max(AHEAD * vh / st * S.ahead, off + S.aim - up));
+    S.la = reset ? want : lerp(S.la, want, 1 - Math.exp(-dt * 7));
     const la = S.la;
     const cx = bx + fx * la, cy = by + fy * la;
     Object.assign(K, { c, s, st, ct, la, vw, vh, ox: g.cam.ox, oy: g.cam.oy, fx, fy });
     // oyuncu merdivende ya da üst kattaysa kamera onunla yükselir (görüntüde aynı yerde kalır)
-    const pz = fz(P.x, P.y);
-    S.camZ = S.camZ === undefined || !dt || Math.abs(pz - S.camZ) > 40 ? pz : S.camZ + (pz - S.camZ) * Math.min(1, dt * 10);
-    K.u = Math.round((c * cx - s * cy) * ds) / ds;
-    K.w = Math.round(((s * cx + c * cy) * st - S.camZ * ct) * ds) / ds;
-    // piksele oturmuş merkez (dünya; zemin düzleminde)
-    const b = (K.w + S.camZ * ct) / st;
-    K.cx = c * K.u + s * b; K.cy = -s * K.u + c * b;
+    const pz = typeof g.floorZ === 'function' ? g.floorZ(P.x, P.y) : 0;
+    S.camZ = reset || Math.abs(pz - S.camZ) > 40 ? pz : lerp(S.camZ, pz, 1 - Math.exp(-dt * 10));
+    K.cx = cx; K.cy = cy;
+    K.u = c * cx - s * cy;
+    K.w = (s * cx + c * cy) * st - S.camZ * ct;
+
+    // Ton desenini harita kökenine göre döndürmek, yerinde bakarken bile her karede deseni değiştirir.
+    // Sadece takip noktasının hareketini ve kadrajın dikey kaymasını biriktir.
+    const lift = -la * st - S.camZ * ct;
+    if (reset) {
+      K.phaseX = 0; K.phaseY = 0;
+    } else {
+      const dx = bx - K.bx, dy = by - K.by;
+      K.phaseX += c * dx - s * dy;
+      K.phaseY += (s * dx + c * dy) * st + (lift - K.lift);
+    }
+    K.bx = bx; K.by = by; K.lift = lift;
     K.ok = true;
   }
   // iki katlı yapıda döşemenin yüksekliği (merdiven kolunda rampa, üst kattayken üst kat; js/hotel.js G.floorZ)
@@ -1372,7 +1382,7 @@
     S.x0 = x0; S.y0 = y0; S.D = ds;
     // yeni dünya (yeni oyun, kayıt): sahne baştan kurulur; oyuna girişte fare kilidi bir kez kendiliğinden denenir
     if (S.world !== g.world) { S.world = g.world; S.autoTried = false; S.la = null; }
-    camFrame(g);
+    camFrame(g, dt);
     const K = S.cam;
     HY.beat();
     FX.beginFrame();
@@ -1402,7 +1412,7 @@
     cam.zc = K.s * cam.cx + K.c * cam.cz;
     // ton titreşiminin kayması: kamera bir piksel kayınca desen de kayar (gl_FragCoord y aşağıdan yukarı)
     const m4 = (v) => ((Math.round(v * ds) % 4) + 4) % 4;
-    cam.px = m4(K.u); cam.py = m4(-K.w);
+    cam.px = m4(K.phaseX); cam.py = m4(-K.phaseY);
     const view = { lw, lh, ds, cam, indoor, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc) };
     S.view = view;
     D3.renderer.render(sc, view, act, lights, env, g.t);
@@ -1557,9 +1567,10 @@
   const updAim = Player.prototype.updateAim;
   Player.prototype.updateAim = function (dt, mv) {
     if (!on3D() || this !== G.player) return updAim.call(this, dt, mv);
-    const I = Input, m = I.mouse, ox = m.x, oy = m.y, av = I.aimVec, K = S.cam;
+    const I = Input, m = I.mouse, ox = m.x, oy = m.y, av = I.aimVec;
     const r = G.canvasRect(), k = r.width / G.vw;
-    const wx = this.x + K.fx * S.aim, wy = this.y + K.fy * S.aim;
+    // Henüz çizilmeyen bu karede yürüyüş ve bakış aynı güncel açıyı kullanır.
+    const wx = this.x - Math.sin(S.yaw) * S.aim, wy = this.y - Math.cos(S.yaw) * S.aim;
     m.x = r.left + (wx - G.cam.ox) * k; m.y = r.top + (wy - G.cam.oy) * k;
     I.aimVec = function () { return rotVec(av.call(this), -S.yaw); };
     try { return updAim.call(this, dt, mv); } finally { m.x = ox; m.y = oy; I.aimVec = av; }
@@ -1740,6 +1751,6 @@
 
 
   /* dünya arayüzü dışındaki bütün 2D katmanlarda (ayarlar, testler) kullanılanlar */
-  Object.assign(D3, { w2s, s2w, lookBy, sensMul, AIM_H, AIM_MIN, LOOK_YAW, AIM_K, want3D, on3D, streamReset, stream: SC,
+  Object.assign(D3, { camFrame, w2s, s2w, lookBy, sensMul, AIM_H, AIM_MIN, LOOK_YAW, AIM_K, want3D, on3D, streamReset, stream: SC,
     radarRot: () => (on3D() ? S.yaw : 0) });
 })();
