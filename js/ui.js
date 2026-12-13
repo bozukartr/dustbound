@@ -688,6 +688,20 @@ const UI = {
   primary(it) { const ea = this.eActs(it), wa = this.wActs(it); return (!this.menuFirst(it) && ea[0]) || wa[0] || ea[0] || null; },
   /* iş tuşunun bu hedefte yapacağı bir şey var mı: basılı tutulan iş ya da kışkırtma */
   workFor(it) { return !!it && (this.wActs(it).length > 0 || !!this.qAct(it)); },
+  // Yürüyüş tuşu bırakılınca kalan kısa süzülme ilk komutu yutmasın.
+  settling(p) { return p.mv>.15 && !Input.moveVec().m; },
+  startReach(it,action) {
+    this.workTarget = this.holdTarget = null;
+    this.autoSearch = { player:G.player, action, label:it.label, x:it.x, y:it.y, t:0 };
+  },
+  // Basılı tutma, kısa dokunma ve menü aynı kavrama anını kullanır.
+  reachStep(p,it,a,t) {
+    const duration = a.hold || GroundMotion.tap, kind = a.dip ? 'pick' : a.kneel || 'loot';
+    if (p.mv>.15 || p.riding || p.carry || p.aiming || p.deadeye || p.hp<=0 ||
+        dist(p.x,p.y,it.x,it.y) > (kind==='pick' && !a.dip ? 26 : 48) || (!a.live && a.check && !a.check())) return false;
+    p.reachAt(kind,it.x,it.y,t,duration);
+    return true;
+  },
   interactUpdate(dt) {
     const P = G.player, I = Input;
     if (!I.down('interact') && !I.released('interact') && !this.workTarget) {
@@ -704,12 +718,14 @@ const UI = {
       // far: uzaktan seslenilen hedef (ör. bekleyişteki ödül avcısı, tutuklamaya gelen kanun adamı)
       if (!tgt.riding && !tgt.far && dist(P.x, P.y, tgt.x, tgt.y) > 48) this.holdTarget = null;
       else if (I.down('interact')) {
-        this.holdT += dt;
-        if (a0 && a0.hold) {
+        if (this.holdT || !a0?.hold || !GroundMotion.kinds.has(a0.kneel) || !this.settling(P)) this.holdT += dt;
+        if (a0 && a0.hold && this.holdT>0) {
           // E'de basılı tutulan yalnız yerden toplamadır (ot, mantar, parlayan şey)
           holdPct = Math.min(1, this.holdT / a0.hold);
-          if (a0.kneel) P.kneelAt(a0.kneel, tgt.x, tgt.y, 0.2);
-          if (this.holdT >= a0.hold) { this.holdTarget = null; this.curInteract = null; this._scanT = 0; a0.fn(); }
+          if (GroundMotion.kinds.has(a0.kneel)) {
+            if (!this.reachStep(P,tgt,a0,this.holdT)) { this.holdTarget=null; holdPct=0; }
+          } else if (a0.kneel) P.kneelAt(a0.kneel, tgt.x, tgt.y, 0.2);
+          if (this.holdTarget && this.holdT >= a0.hold) { this.holdTarget = null; this.curInteract = null; this._scanT = 0; a0.fn(); }
         } else if (hasMenu && this.holdT > 0.35 && !this.menuOpened) {
           this.menuOpened = true; this.holdTarget = null;
           this.contextMenu(tgt);
@@ -717,7 +733,8 @@ const UI = {
       } else if (I.released('interact')) {
         this.holdTarget = null;
         if (this.menuOpened) { /* seçenekler açıldı */ }
-        else if (a0 && !a0.hold) { if (a0.dip) P.kneelAt('work', tgt.x, tgt.y, 0.42); a0.fn(); this.curInteract = null; this._scanT = 0.05; }
+        else if (a0?.kneel==='pick' || a0?.dip) this.startReach(tgt,a0);
+        else if (a0 && !a0.hold) { a0.fn(); this.curInteract = null; this._scanT = 0.05; }
         // ilk eylem basılı tutulan bir toplamaysa kısa basış seçenekleri açar
         else if (a0) { if (all.length > 1 && this.holdT < 0.25) this.contextMenu(tgt); }
         // ilk eylem bir işse kısa basış seçenekleri açar (ör. Teslim Ol Q'da, Parayla Kurtul seçeneklerde)
@@ -778,11 +795,14 @@ const UI = {
     const P = G.player, I = Input;
     // Menüden seçilen arama da oyun zamanı ile ilerler. Yürümek işlemi keser.
     if (this.autoSearch) {
-      const { player, action, x, y } = this.autoSearch;
-      if (player !== P || P.mv > 0.15 || P.riding || P.carry || P.aiming || P.deadeye || P.hp <= 0 ||
-          dist(P.x, P.y, x, y) > 48 || !action.check()) { this.autoSearch = null; return 0; }
-      P.kneelAt('loot', x, y, 0.2);
-      const q = (this.autoSearch.t += dt) / action.hold;
+      const job=this.autoSearch, { player, action }=job;
+      if (!job.t && player===P && this.settling(P)) {
+        job.wait=(job.wait || 0)+dt;
+        if (job.wait<.35) return 0;
+      }
+      job.t+=dt;
+      if (player !== P || !this.reachStep(P,job,action,job.t)) { this.autoSearch=null; return 0; }
+      const q = job.t / (action.hold || GroundMotion.tap);
       if (q < 1) return q;
       this.autoSearch = null; this.curInteract = null; this._scanT = 0;
       action.fn();
@@ -798,13 +818,13 @@ const UI = {
     const wa = this.wActs(tgt), w0 = wa[0], qa = this.qAct(tgt);
     if (!w0 || (!tgt.riding && !tgt.far && dist(P.x, P.y, tgt.x, tgt.y) > 48)) { this.workTarget = null; return 0; }
     if (I.down('work')) {
+      if (!this.workT && GroundMotion.kinds.has(w0.kneel) && this.settling(P)) return 0;
       this.workT += dt;
       const t = this.workT - (qa ? 0.25 : 0);
       if (t <= 0) return 0;
-      if (w0.kneel === 'loot' && (P.mv > 0.15 || P.riding || P.carry || !w0.check())) {
-        this.workTarget = null; return 0;
-      }
-      if (w0.kneel) P.kneelAt(w0.kneel, tgt.x, tgt.y, 0.2);   // yerdeki işte diz çöker (bağlama, arama, deri yüzme...)
+      if (GroundMotion.kinds.has(w0.kneel)) {
+        if (!this.reachStep(P,tgt,w0,t)) { this.workTarget=null; return 0; }
+      } else if (w0.kneel) P.kneelAt(w0.kneel, tgt.x, tgt.y, 0.2);   // yerdeki işte diz çöker (bağlama, arama, deri yüzme...)
       // live: koşul basılı tutarken de sürmeli (ör. gizlice bayıltırken haydut dönüp seni görürse yarıda kalır)
       if (w0.live && w0.check && !w0.check()) { this.workTarget = null; this.curInteract = null; this._scanT = 0; if (w0.fail) w0.fail(); return 0; }
       if (t >= w0.hold) {
@@ -831,14 +851,13 @@ const UI = {
       title: it.label, cls: 'context', items: acts.map(a => ({
         label: a.n, qe: a.qe, qn: a.qn, cls: a === pa ? 'pref' : '', fn: () => {
           this.pop();
-          if (a.check && !a.check()) { if (a.fail) a.fail(); else this.feed(Tr`Önce çömelerek (${Input.glyph('crouch')}) sakince yaklaş.`, 'warn'); return; }
-          if (a.kneel === 'loot') {
-            this.workTarget = this.holdTarget = null;
-            this.autoSearch = { player: G.player, action: a, label: it.label, x: it.x, y: it.y, t: 0 };
+          if (a.check && !a.check()) { if (a.fail) a.fail(); else if (!GroundMotion.kinds.has(a.kneel)) this.feed(Tr`Önce çömelerek (${Input.glyph('crouch')}) sakince yaklaş.`, 'warn'); return; }
+          if ((a.dip || GroundMotion.kinds.has(a.kneel)) && !a.live && !a.nofade) {
+            this.startReach(it,a);
             return;
           }
           // nofade: kendi animasyonu olan iş (ör. kapı kırma) kararmadan yapılır
-          if (a.hold && !a.nofade) { this.fade(() => a.fn(), ''); } else { if (a.dip) G.player.kneelAt('work', it.x, it.y, 0.42); a.fn(); }
+          if (a.hold && !a.nofade) this.fade(() => a.fn(), ''); else a.fn();
         },
       })),
     });
@@ -953,7 +972,7 @@ const UI = {
     for (let pi = 0; pi < W.pois.length; pi++) {
       const p = W.pois[pi];
       if (p.gone || (!G.discovered.has(p.id) && !G.rumored.has(p.id))) continue;   // toplanan kamp haritadan kalkar
-      icon(p.x, p.y, G.rumored.has(p.id) && !G.discovered.has(p.id) ? 'question' : (PICON[p.kind === 'landmark' ? p.type : p.kind] || 'eye'), '#efe6d2', p.kind === 'camp' ? 'rgba(130,20,14,0.9)' : null);
+      icon(p.x, p.y, G.rumored.has(p.id) && !G.discovered.has(p.id) ? 'question' : (p.icon || PICON[p.kind === 'landmark' ? p.type : p.kind] || 'eye'), '#efe6d2', p.kind === 'camp' ? 'rgba(130,20,14,0.9)' : null);
     }
     if (G.camp) icon(G.camp.x, G.camp.y, 'tent', '#efe6d2');
     // gözcülükle işaretlenenler (js/binoculars.js): yırtıcı ve haydut kırmızı
@@ -1433,7 +1452,7 @@ const UI = {
       const [x, y] = toS(p.x, p.y);
       c.fillStyle = p.kind === 'camp' ? 'rgba(150,20,20,0.85)' : 'rgba(40,24,12,0.85)';
       c.beginPath(); c.arc(x, y, 9, 0, TAU); c.fill();
-      const im = Icons.img(rum && !known ? 'question' : (PICON[p.kind === 'landmark' ? p.type : p.kind] || 'eye'), '#f0e4c8', 32);
+      const im = Icons.img(rum && !known ? 'question' : (p.icon || PICON[p.kind === 'landmark' ? p.type : p.kind] || 'eye'), '#f0e4c8', 32);
       if (ok(im)) c.drawImage(im, x - 6.5, y - 6.5, 13, 13);
       if (M.zoom > 2.2 && known) { c.font = 'italic 12px "IM Fell English", serif'; c.fillStyle = '#2a1a0e'; c.fillText(p.n, x, y + 17); c.font = '13px serif'; }
       if ((p.kind === 'property' && G.props.includes(p.prop)) || p.kind === 'home') { c.strokeStyle = '#e8c860'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 11, 0, TAU); c.stroke(); }
@@ -1888,25 +1907,46 @@ const UI = {
       return h + `</div><p class="jr-note">${Tr`Her kasabada tanışabileceğin biri yaşıyor (haritada ♥). Onlarla her gün sohbet et, hediye ver. Yakınlık 80'e ulaştığında ve bir mülkün olduğunda evlenme teklif edebilirsin.`}</p>`;
     }
     if (t === 5) return this.bizJournal();
-    if (t === 6) return G.questJournal();
+    if (t === 6) return G.questJournal() + this.fieldJournal();
     if (t === 7) return this.townsJournal();
     return this.guideHtml();
   },
   /* Kasabalar: her kasabanın gelişmişliği ve gidişatı, son gelişmeler (js/develop.js) */
+  fieldJournal() {
+    const pages = G.world.pois.filter(p => p.type === 'trail');
+    const read = p => G.fieldNotes[p.id];
+    let h = `<h3 class="jr-sub">${Tr('Yol notları')} · ${pages.filter(read).length}/${pages.length}</h3>`;
+    for (const group of new Set(pages.map(p => p.group))) {
+      const list = pages.filter(p => p.group === group);
+      if (!list.some(p => read(p) || G.discovered.has(p.id) || G.rumored.has(p.id))) continue;
+      h += `<h3 class="jr-sub">${list[0].title} · ${list.filter(read).length}/${list.length}</h3>`;
+      for (const p of list) {
+        if (!read(p) && !G.discovered.has(p.id) && !G.rumored.has(p.id)) continue;
+        h += `<p class="jr-note"><b>${p.step+1}. ${p.n}</b> · ${read(p) ? p.note : Tr('Haritada işaretli. Tabelaya bak.')}</p>`;
+      }
+    }
+    return h;
+  },
   townsJournal() {
     const D = G.dev;
     if (!D) return '';
     const y = G.year, rank = (t) => (D.towns[t.id].ghost ? -1 : D.towns[t.id].tier);
     let h = `<div class="jr-dev-h">${Tr`${y} • ${G.eraOf(y).n} dönemi`}</div>`;
+    h += `<p class="jr-note">${Tr`Toplam nüfus · ${G.population()} kişi`}</p>`;
     h += `<table class="jr-biz jr-towns"><tr><th>${Tr`Kasaba`}</th><th>${Tr`Durum`}</th><th>${Tr`Nüfus`}</th><th>${Tr`Gidişat`}</th><th>${Tr`Türü`}</th></tr>`;
     for (const t of [...G.world.towns].sort((a, b) => rank(b) - rank(a) || a.n.localeCompare(b.n))) {
       const S = D.towns[t.id];
       const tr = S.ghost ? ['gh', Tr('terk edilmiş')] : D.y <= START_YEAR ? ['eq', '—'] : S.g > 0.01 ? ['up', Tr('▲ büyüyor')] : S.g < -0.01 ? ['dn', Tr('▼ geriliyor')] : ['eq', Tr('■ durgun')];
       // nüfus; altında kuruluştan beri gelen yeni binalar ve tahta perdeyle kapananlar
       const nb = G.devBuilt(t), ns = G.devShutN(t), sub = [nb ? Tr`${nb} yeni bina` : '', ns ? Tr`${ns} kapalı` : ''].filter(Boolean).join(' · ');
-      h += `<tr><td>${t.n}${t.station ? ' 🚂' : ''}</td><td>${G.devTierName(t)}<div class="dv-bar"><i style="width:${S.ghost ? 0 : Math.round(clamp(S.prog, 0, 1) * 100)}%"></i></div></td><td>${G.devPop(t)}${sub ? `<div class="jr-sm">${sub}</div>` : ''}</td><td class="dv-${tr[0]}">${tr[1]}</td><td>${G.devKind(t).n}</td></tr>`;
+      h += `<tr><td>${t.n}${t.station ? ' 🚂' : ''}</td><td>${G.devTierName(t)}<div class="dv-bar"><i style="width:${S.ghost ? 0 : Math.round(clamp(S.prog, 0, 1) * 100)}%"></i></div></td><td>${G.population(t)}${sub ? `<div class="jr-sm">${sub}</div>` : ''}</td><td class="dv-${tr[0]}">${tr[1]}</td><td>${G.devKind(t).n}</td></tr>`;
     }
-    h += `</table><h3 class="jr-sub">${Tr`Son gelişmeler`}</h3>`;
+    h += '</table>';
+    if (G.memorials.length) h += '<h3 class="jr-sub">' + Tr('Son vefatlar') + '</h3>' + G.memorialList(G.memorials.slice(-8));
+    const news = (G.settlement?.news || []).slice(-10).reverse();
+    if (news.length) h += `<h3 class="jr-sub">${Tr('Kasaba haberleri')}</h3><ul class="jr-news">${news.map(n =>
+      `<li><b>${START_YEAR + Math.floor(n.d/G.dpy)}</b>${escapeHtml(n.text)}</li>`).join('')}</ul>`;
+    h += `<h3 class="jr-sub">${Tr`Son gelişmeler`}</h3>`;
     const L = D.log.slice(-12).reverse().map(e => G.devStory(e)).filter(Boolean);
     h += L.length ? `<ul class="jr-news">${L.map(s => `<li><b>${s.y}</b>${s.s}</li>`).join('')}</ul>`
       : `<p class="jr-note">${Tr`Henüz kayda değer bir gelişme yok. Kasabalar yıllar içinde büyür ya da geriler; gazeteler ve kasabalılar olan biteni anlatır.`}</p>`;
@@ -2463,8 +2503,8 @@ const UI = {
       title: b.name, sub: () => Tr`${sub ? sub.n + ' • ' : ''}${G.timeStr()}`, wallet: true, cls: 'building',
       build: () => {
         const it = [];
-        const closed = (G.hour < 6 || G.hour > 22) && !['saloon', 'hotel', 'sheriff', 'station', 'church', 'mine', 'lumber', 'docks', 'ranch', 'stable', 'cantina', 'gambling', 'warehouse', 'club'].includes(b.type);
-        if (closed) { it.push({ html: `<p class="closed">${Tr`Dükkan kapalı. Açılış saati 06:00.`}</p>` }); if (svc.includes('rob')) it.push({ label: Tr('Kapıyı Kır ve Soy'), icon: '🔫', fn: () => this.robStore(b, true) }); return it; }
+        const closed = !G.shopHours(b);
+        if (closed) { it.push({ html: `<p class="closed">${G.shopNotice(b)}</p>` }); if (svc.includes('rob')) it.push({ label: Tr('Kapıyı Kır ve Soy'), icon: '🔫', fn: () => this.robStore(b, true) }); return it; }
         if (P.masked && b.type !== 'fence') {
           it.push({ html: `<p class="closed">${b.type === 'sheriff' ? Tr('"Maskeyle şerif ofisine mi giriyorsun? Çıkar onu, hemen!"') : b.type === 'bank' ? Tr('"Maskeli müşteriye hizmet yok. Çıkar onu ya da defol."') : Tr('"Maskeni çıkar, yoksa sana hizmet etmem."')}</p>` });
           it.push({ icon: '🎭', label: Tr('Maskeyi Çıkar'), fn: () => G.toggleMask(null, true) });

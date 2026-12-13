@@ -539,7 +539,10 @@
             y = ActorMotion.ease(m.seat) * (!m.chair ? -3.45 : o === O.STOOL ? 1.8 : o === O.SOFA ? 0.8 : 0);
             pose = POSE.lower(pose, POSE.sit(t, ph, arms), m.seat, m.chair);
           }
-          if (m.kneel < 1) {
+          if (st.ground) {
+            POSE.ground(pose,st.ground);
+            POSE.plant(pose,m,y,scl,st.ground);
+          } else if (m.kneel < 1) {
             if (!m.kneel) POSE.plant(pose, m, y, scl);
             else {
               const kneeling = { ...pose };
@@ -587,8 +590,10 @@
         else root = M4.mul(M4.translate(X, y * scl + fh, Z), M4.mul(M4.rotY(-ang), M4.scale(scl, scl, scl)));
         const B = bones(); skelPose(LIVE_SK, pose, root, B); next();
         const search = !lie && !st.riding && !mounting && handsFree && motion.lootQ != null && motion.kneel;
-        if (grip || search) {
-          D3.contactHands(pose, B, grip ? saddle.body : root, grip || ActorMotion.ease(search), grip ? null : motion.lootQ);
+        const ground = handsFree && !lie && !st.riding && !mounting && st.ground;
+        if (ground || grip || search) {
+          if (ground) D3.contactHands(pose,B,root,ground.grip,null,ground);
+          else D3.contactHands(pose, B, grip ? saddle.body : root, grip || ActorMotion.ease(search), grip ? null : motion.lootQ);
           skelPose(LIVE_SK, pose, root, B);
         }
         if (c.e === P && !lie) handOf(P, B, sc, g);
@@ -616,7 +621,7 @@
           const m = ActorMotion.sample(owner, slot, t, wx, wy, ang, st, g.timeScale || 1);
           horseMotion = m; ang = m.ang;
           const idle = owner._idle;
-          const paw = idle && idle.act === 'paw' ? Math.sin(Math.PI * Math.min(1.35, idle.a) / 0.45) ** 2 : 0;
+          const paw = idle?.act === 'count' ? Antics.paw(idle) : idle && idle.act === 'paw' ? Math.sin(Math.PI * Math.min(1.35, idle.a) / 0.45) ** 2 : 0;
           pose = HPOSE.motion(m, t, ph + (slot === 'horseR' ? 1.8 : 0), st, paw);
           const depth = W.waterDepth(wx, wy), swim = Swimming.blend(depth, 22);
           if (swim) pose = POSE.mix(pose, HPOSE.swim(t, ph), swim, 13);
@@ -1186,6 +1191,7 @@
   }
   // toz şeytanları: dönen toz halkaları yerden yükselir (bayrak ve çamaşır 3B sahnede)
   function juiceHigh3D(c, mx, my, VR) {
+    if (G.antics.fish) Antics.drawFish(c,G.antics.fish,w2s);
     const W = G.world, t = G.t, st = S.cam.st;
     for (const d of Juice.devils || []) {
       if (!inV(d.x, d.y, mx, my, VR + 60)) continue;
@@ -1225,6 +1231,7 @@
     c.globalCompositeOperation = 'source-over';
   }
   function glow3D(c, mx, my, VR) {
+    if (G.antics.swarm) Antics.drawSwarm(c,G.antics.swarm,w2s);
     const F = Juice.flies;
     if (!F || !F.length || !G.glowSpr) return;
     c.globalCompositeOperation = 'lighter';

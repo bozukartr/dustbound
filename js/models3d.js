@@ -654,9 +654,23 @@
       }
       return pose;
     },
+    // Kalça geriye oturur, bel öne kapanır. Sol el dizden destek alır.
+    ground(p,f) {
+      const k=f.down, twist=f.both ? 0 : .16*f.bend;
+      p.t[1]=[f.hip,lerp(p.t[1][1],-.08,k)+f.drop,lerp(p.t[1][2],0,k)];
+      p.t[2]=V3.lerp(p.t[2] || [0,0,0],[0,0,0],k);
+      p[2]=V3.lerp(p[2],[0,twist,-f.lean],k);
+      p[3]=V3.lerp(p[3],[0,-twist*.55,.32*f.lean-.14*k],k);
+      for (const side of [-1,1]) {
+        const arm=side<0 ? 4 : 6;
+        p[arm]=V3.lerp(p[arm],[side*-.08,0,.75*f.lean],k);
+        p[arm+1]=V3.lerp(p[arm+1],[0,0,.2+.26*f.bend],k);
+      }
+      return p;
+    },
     // Destek ayağı, gövdenin aldığı yol kadar geriye gider. Salınan ayak
     // aynı hızla yerden ayrılıp yumuşak bir yayla bir sonraki adıma gelir.
-    plant(p, m, seatHeight, size = 1) {
+    plant(p, m, seatHeight, size = 1, ground = null) {
       const hip = p.t[1], seated = ActorMotion.ease(m.seat), crouch = ActorMotion.ease(m.crouch);
       const run = ActorMotion.ease((m.mv - 0.58) / 0.52);
       const stride = ActorMotion.stride(m.mv, false) / size;
@@ -674,7 +688,9 @@
         const height = wave * ((1.52 + 0.88 * run) * moving + pivot) + seated * 0.04;
         const toe = wave * (swing - 0.5) * 0.91 * moving;
         // Diz ve ayak bileği mafsallarının gerçek merkezlerine göre çöz.
-        const dx = x - hip[0], dy = 8.35 + hip[1] + seatHeight - height;
+        const footX = ground ? (side<0 ? ground.front : ground.back) : x;
+        const lift = ground ? (side<0 ? ground.arc*1.05 : ground.rearArc*.72) : height;
+        const dx = footX - hip[0], dy = 8.35 + hip[1] + seatHeight - lift;
         const upper = Math.hypot(4.2, 0.25), lower = Math.hypot(4.15, 0.2);
         const d = clamp(Math.hypot(dx, dy), 0.2, upper + lower - 0.001);
         const knee = Math.acos(clamp((d*d - upper*upper - lower*lower) / (2*upper*lower), -1, 1));
@@ -921,13 +937,13 @@
   // Hareketli bir hedefi iki eklemle yakala. Önce dirseğin açısını kol
   // uzunluklarından, sonra omuzun eğim ve yönünü el vektöründen bul.
   // Açılar göğüs uzayındadır, gövdenin dönüşü tutuşu bozamaz.
-  function contactHands(p, B, frame, weight, lootQ) {
+  function contactHands(p, B, frame, weight, lootQ, ground = null) {
     const local = M4.mul(M4.invert(B.subarray(32, 48)), frame);
     const pocket = lootQ == null ? 0 : ActorMotion.ease((lootQ - 0.68) / 0.28);
     for (const side of [-1, 1]) {
       const arm = side < 0 ? 4 : 6, pull = side > 0 ? pocket : 0;
       const s = lootQ == null ? 0 : Math.sin(lootQ * 16) * side;
-      const target = lootQ == null ? [3.55, 29.55, side * 1.02] :
+      const target = ground ? (side<0 ? ground.left : ground.right) : lootQ == null ? [3.55, 29.55, side * 1.02] :
         V3.lerp([7 + s, 4.35 + 0.35 * s, side * (1.85 + 0.5 * s)], [1.5, 6.6, 3.15], pull);
       const [x, y, z] = V3.sub(M4.xform(local, target), HUMAN_SK.piv[arm]);
       const a = Math.hypot(0.35, 3.7), b = Math.hypot(0.35, 3.95);

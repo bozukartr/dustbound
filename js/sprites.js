@@ -778,6 +778,20 @@ const Spr = {
         g.fillStyle = '#3e6a78'; g.fillRect(x - 8.5, y - 2.5, 17, 4);
         break;
       }
+      case O.HEADSTONE: {
+        const plot = world?.memorialPlots?.get(ty*WW+tx);
+        this.ell(g,x,y+2,5,6,'#715841');
+        g.fillStyle='#6d695e'; g.fillRect(x-6,y-2,12,3);
+        this.ell(g,x,y-10,5,3,'#b7b1a1');
+        g.fillStyle='#b7b1a1'; g.fillRect(x-5,y-10,10,9);
+        g.fillStyle=plot?.register ? '#7c5433' : '#6f6a5e';
+        g.fillRect(x-3.5,y-8,7,1.5); g.fillRect(x-2,y-5,4,1);
+        if (plot?.flowers) {
+          this.ell(g,x,y+4,3,1.6,'#576240');
+          for (let k=-2; k<=2; k++) this.ell(g,x+k,y+2+k%2,1,1,k%2 ? '#e9c153' : '#fff4da');
+        }
+        break;
+      }
       case O.GRAVE: {
         this.ell(g, x, y + 2, 3.5, 5, '#6a5a42');
         g.fillStyle = '#8a8680'; g.fillRect(x - 3, y - 7, 6, 5); this.ell(g, x, y - 7, 3, 1.5, '#8a8680');
@@ -807,6 +821,17 @@ const Spr = {
         g.fillStyle = '#c8a850'; g.fillRect(x - 7, y - 5, 14, 8);
         g.fillStyle = '#e0c068'; g.fillRect(x - 7, y - 5, 14, 3);
         g.fillStyle = '#8a6a30'; g.fillRect(x - 3, y - 5, 1, 8); g.fillRect(x + 3, y - 5, 1, 8);
+        break;
+      }
+      case O.PIANO: case O.STOOL: case O.DISPLAY: case O.DESK: case O.SACKS: case O.CHAIR:
+        this.furn(g, type, x, y, world, ty*WW+tx, { type:'trail' }, h); break;
+      case O.FIELDNOTE: {
+        this.shadow(g,x+2,y+2,4,2,.25);
+        g.fillStyle = '#5a3e26'; g.fillRect(x-1,y-12,2,14);
+        o.fillStyle = '#79452b'; o.fillRect(x-7,y-16,14,10);
+        o.fillStyle = '#f4dda8'; o.fillRect(x-3,y-15,6,8);
+        o.fillStyle = '#783920'; o.fillRect(x-2,y-12,4,1); o.fillRect(x-2,y-10,3,1);
+        o.fillStyle = '#ab3117'; o.fillRect(x-1,y-15,2,2);
         break;
       }
       case O.SIGN: {
