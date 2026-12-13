@@ -182,12 +182,17 @@ const UI = {
     const el = el_('div', 'modal panel ' + (spec.cls || ''));
     let m;
     const render = () => {
+      // Yenilemede satırı imlecin altında tut. Sekme değişince focusEl zaten temizlenir.
+      const oldList = spec.wallet && m.focusEl?.closest('.p-list');
+      const rowY = oldList ? m.focusEl.getBoundingClientRect().top - oldList.getBoundingClientRect().top : null;
+      const focusKey = oldList ? m.items[m.focusEl.dataset.i]?.focusKey : null;
       const items = spec.build ? spec.build(m) : spec.items;
       m.items = items;
       // görev rehberi: görevi ilerleten seçenek parlar; menü (ve sekme) onun üstünde açılır (pref)
       const goals = items.map(it => !it.header && !it.html && !it.disabled && typeof G.qGoal === 'function' && G.qGoal(it));
       const g0 = goals.indexOf(true);
-      const prevI = m.focusEl ? +m.focusEl.dataset.i : (spec.focus || 0);
+      const keyed = focusKey == null ? -1 : items.findIndex(it => it.focusKey === focusKey);
+      const prevI = keyed >= 0 ? keyed : m.focusEl ? +m.focusEl.dataset.i : (spec.focus || 0);
       // cüzdan: sağ üstte büyük; para değişince kısa bir parlama
       let wl = '';
       if (spec.wallet && G.player) {
@@ -222,8 +227,12 @@ const UI = {
       const ns = m.navs();
       const target = ns.find(n => +n.dataset.i === prevI) || ns.find(n => +n.dataset.i > prevI) || ns[ns.length - 1] || ns[0];
       m.focusEl = null;
-      if (target) m.setFocus(target, true);
-      else if (spec.side) { const s = $('.p-side', el); if (s) s.innerHTML = ''; }
+      if (target) {
+        // Önce listeyi hizala. Ardından normal odak davranışı yalnızca taşan satırı kaydırır.
+        const list = oldList && target.closest('.p-list');
+        if (list) list.scrollTop += target.getBoundingClientRect().top - list.getBoundingClientRect().top - rowY;
+        m.setFocus(target, true);
+      } else if (spec.side) { const s = $('.p-side', el); if (s) s.innerHTML = ''; }
     };
     const act = (i) => {
       const it = m.items[i];
