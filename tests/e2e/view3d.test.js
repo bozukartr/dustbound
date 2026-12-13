@@ -495,17 +495,20 @@ module.exports = {
           minY = Math.min(minY, f[1]); maxY = Math.max(maxY, f[1]); if (Math.cos(w) < -0.2) stanceMax = Math.max(stanceMax, f[1]);
           lowHip = Math.min(lowHip, 9.4 + q.t[1][1]);
         }
-        // geçiş: çömelince oyuncunun katsayısı 1'e, kalkınca 0'a gider
-        const o = TH.openSpot(HOME[0], HOME[1], 60); TH.goto(o[0], o[1]); UI.closeAll();
-        P.crouch = true; await fr(1); const k1 = S.crouchK.get(P); await fr(4); const k2 = S.crouchK.get(P);
-        P.crouch = false; await fr(4); const k3 = S.crouchK.get(P);
+        // geçiş: çömelince oyuncunun katsayısı (ActorMotion, oyun zamanında ~0,22 sn) 1'e, kalkınca 0'a gider.
+        // Işınlanma hareket izini sıfırlar: çömelme ondan sonraki karede başlar
+        const ck = () => { const m = ActorMotion.tracks.get(P); return m && m.human ? m.human.crouch : -1; };
+        const span = async (s) => { const t0 = G.t; while (G.t < t0 + s) await new Promise(r => requestAnimationFrame(r)); await fr(1); };
+        const o = TH.openSpot(HOME[0], HOME[1], 60); TH.goto(o[0], o[1]); UI.closeAll(); await fr(2);
+        P.crouch = true; await fr(1); const k1 = ck(); await span(0.35); const k2 = ck();
+        P.crouch = false; await span(0.35); const k3 = ck();
         return { fk, still: fs, minY, maxY, stanceMax, lowHip, k1, k2, k3 };
       });
       t.ok(Math.abs(r.fk[0] - 1.5) < 0.02 && Math.abs(r.fk[1] - 5.3) < 0.02, 'ters kinematik ayağı hedefe koyar', r.fk);
       t.ok(Math.abs(r.still[1]) < 0.05, 'çömelmiş dururken ayak yerde', r.still);
       t.ok(r.minY > -0.05 && r.maxY > 0.6 && r.stanceMax < 0.05, 'çömelerek yürürken ayak yere girmez, adımda kalkar, basan ayak yerde', r);
       t.ok(r.lowHip < 6, 'kalça alçak', r);
-      t.ok(r.k1 > 0 && r.k2 === 1 && r.k3 === 0, 'çömelip kalkarken yumuşak geçiş', r);
+      t.ok(r.k1 > 0 && r.k1 < 1 && r.k2 === 1 && r.k3 === 0, 'çömelip kalkarken yumuşak geçiş', r);
     });
 
     await t.step('dürbün, harita ve ölüm ekranı 3B\'de hatasız', async () => {

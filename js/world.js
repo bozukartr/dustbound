@@ -1823,44 +1823,7 @@ class World {
     const R = new RNG(this.seed ^ 0x76a2be), rail = this.railGrid(15);
     // Her öykü bir bölgeye, dört izi o bölgenin farklı çeyreklerine yayılır.
     // Ad, bulunan metin, harita simgesi, merkezden uzaklıklarıyla dekorlar.
-    const stories = [
-      ['Kayıp posta', [
-        ['Kar Altındaki Menzil', 'Postacının torbasında tek bir zarf kalmış. Alıcı hanesinde sadece “Kuyuyu kazan adama” yazıyor.', 'wheel', 'WAGON -3 -2|HITCH 3 -2|SACKS -2 2|DEAD 4 2|FENCEH -4 1|FENCEH -3 1|POLE -5 -1|LAMP 2 -1|BARREL 1 -3|CRATE 2 -3|CRATE 2 -4'],
-        ['Yankı Kuyusu', 'Kuyu taşında bir posta damgası var. İlk kovaya bir telgraf makbuzu sarılmış. Ücretini kasaba halkı toplamış.', 'hut', 'WELL 0 -3|TROUGH -3 -1|BARREL 3 1|BENCH 3 -2'],
-        ['Kopuk Hat', 'Direkteki mesaj yarıda kalmış. “Suyu bulduk. Mektupları bundan böyle elma ağaçlarının oraya…”', 'ruins', 'POLE -4 -2|POLE 0 -3|POLE 4 -2|RUINWALL 3 1|RUINWALL 3 2|RUINWALL 4 2|SACKS -2 -1|DEAD -4 2|CRATE -3 1'],
-        ['Postacının Bahçesi', 'Ağaçların altında yüzlerce zarf var. İlk postane açılana dek mektupları burada saklayan kişi kuyuyu kazan adamın ta kendisiymiş.', 'tree', 'APPLE -3 -3|APPLE 3 -3|APPLE -4 1|APPLE 4 1|BENCH 0 -2|FLOWERS 2 2'],
-      ]],
-      ['Bir gecelik sirk', [
-        ['Solgun Çadırlar', 'Biletin arkasına bir çocuk çizmiş. Gökyüzünde iki ip cambazı ve onları bekleyen kocaman bir araba.', 'tent', 'TENT -3 -2|TENT 3 -2|TENT 0 -4|WAGON -4 2|CRATE 3 2|BARREL -3 1|STOOL 3 1|LAMP 0 -3'],
-        ['İp Cambazlarının Geçidi', 'İki direğin tepesinde hâlâ kırmızı kumaş var. Yerdeki defterde bütün gösterilerin geliri tek bir kişiye ayrılmış.', 'arch', 'ARCH 0 -3|POLE -4 1|POLE 4 1|FLOWERS 2 1'],
-        ['Yıldızlı Araba', 'Arabanın yanına küçük bir piyano resmi kazınmış. Altında on iki taksitin de üstü çizili.', 'wheel', 'WAGON 0 -3|BARREL -4 0|SACKS 3 1|HITCH 4 -2|LAMP -2 1'],
-        ['Bozkır Sahnesi', 'Piyanonun kapağında “Kızımız Nell için” yazıyor. İlk konserinin afişinde seyirci koltuklarının hepsi satılmış.', 'eye', 'PIANO 0 -3|STOOL 0 -2|FLOWERBED -2 -3|FLOWERBED 2 -3|BARREL -4 -2|SACKS 4 -2|LAMP -3 -3|LAMP 3 -3|BENCH -3 0|BENCH 3 0|BENCH -3 2|BENCH 3 2'],
-      ]],
-      ['Taşların yaşı', [
-        ['Çatlak Kemer', 'Taşın altında resmedilmiş bir ayak izi var. Ölçeği doğruysa yaratığın tek adımı bir at arabası kadar.', 'arch', 'ARCH 0 -2|ROCK 4 1|ROCK -3 2|BONES 2 2'],
-        ['Devlerin Yatağı', 'Bir kaburgaya asılan kartta iki imza var. Profesörün adı mürekkeple, rehberin adı kurşun kalemle yazılmış.', 'bones', 'BIGBONES 0 -3|BONES -2 -1|ORE -4 2|BOULDER 3 -4|BONES -3 1|BONES 3 -1|CRATE 3 2|BOULDER -4 -1'],
-        ['Ölçüm Kampı', 'Yıpranmış defterde keşif tarihi profesörün gelişinden üç yıl önce. Çizimler rehberin elinden çıkmış.', 'tent', 'TENT -3 -3|DESK 2 -2|CRATE 4 0|BONES -3 1|LAMP 1 -3'],
-        ['İsimsiz Müze', 'Sergi etiketleri ters çevrilmiş. Arka yüzlerinde aynı cümle var. “Bunları Rosa Medina buldu.”', 'ruins', 'RUINWALL -4 -2|RUINWALL 4 -2|RUINWALL 4 -1|RUINWALL -4 -1|RUINWALL -3 -3|RUINWALL 3 -3|LAMP -2 1|LAMP 2 1|BIGBONES 0 -3|DISPLAY 3 1|DISPLAY -3 1|FLOWERS 0 2'],
-      ]],
-      ['Su hakkı', [
-        ['Susuz Değirmen', 'Yel değirmeninin kanadına su sırası çakılmış. Son dört ailenin adının üstü katranla kaplı.', 'windmill', 'WINDMILL -2 -3|TROUGH 2 -2|HAY -4 1|FENCEH 3 1|FENCEH 4 1|BARREL -3 -1|BARREL -4 -1|HAY -3 2|HAY -4 2|PUMP 4 -2'],
-        ['Dört Kova', 'Varillerin altındaki aile damgaları birbirinden farklı. İçlerindeki beyaz tortu aynı kaynaktan geldiklerini söylüyor.', 'spring', 'BARREL -3 -2|BARREL -3 1|BARREL 3 -2|BARREL 3 1|WELL 0 -3'],
-        ['Buhar Oyuğu', 'Buharın ardında dört ayrı oluk seçiliyor. Her biri aynı taş ustasının işaretiyle bitiyor.', 'spring', 'STEAM 0 -2|STEAM -3 1|STEAM 3 1|BOULDER 3 -3|BOULDER -3 -3|MINT 2 2|ROCK -2 -3|ROCK 2 -3|BOULDER -4 2|BOULDER 4 2|ROCK -4 -1|ROCK 4 -1'],
-        ['Ortak Meydan', 'Çeşmenin ayak taşına dört aile birden imza atmış. Son satırda “Bundan böyle gelenin testisi dolsun” yazıyor.', 'spring', 'FOUNTAIN 0 -3|BENCH -3 -1|BENCH 3 -1|FLOWERBED -3 2|FLOWERBED 3 2|LAMP -4 -3|LAMP 4 -3|FLOWERBED -3 -4|FLOWERBED 3 -4'],
-      ]],
-      ['Son hasat', [
-        ['Issız Ağıl', 'Kapı içeriden açık bırakılmış. Bir çitin dibinde çocuk el yazısıyla sayılmış otuz iki hayvanın listesi duruyor.', 'wheel', 'FENCEH -2 -2|FENCEH -3 -2|FENCEH 2 -2|FENCEH 3 -2|FENCEV -4 -1|FENCEV 4 -1|HAY 3 1'],
-        ['Kül Ambarı', 'İsli duvarın dibinde tohum çuvalları var. Çuvallardan biri sökülüp küçük bir heybe yapılmış.', 'ruins', 'RUINWALL -3 -2|RUINWALL -2 -2|RUINWALL -1 -2|DEAD 3 -3|SACKS 3 0|BARREL -3 1'],
-        ['Sürünün Molası', 'Yalağın kenarında aynı liste var. Otuz iki hayvanın otuz ikisi de buraya ulaşmış. Yanlarında bir de buzağı gelmiş.', 'tent', 'TROUGH 0 -2|HITCH -3 -1|TENT 3 -2|HAY 3 1|HAY -4 2'],
-        ['Küçük Bağ', 'Bir zamanlar heybe olan çuval şimdi bostanda korkuluk görevi görüyor. İlk hasattan bir avuç tohum yoldan geçenlere ayrılmış.', 'tree', 'APPLE -4 -2|APPLE 4 -2|CROP -2 -2|CROP 0 -2|CROP 2 -2|CROP -2 1|CROP 2 1|CROP -2 2|CROP 2 2|FENCEH -4 2|FENCEH 3 2|FENCEH 4 2|SACKS -4 0|WELL 4 2'],
-      ]],
-      ['Gecenin haritası', [
-        ['Taş Saat', 'Yere dizilmiş taşlardan biri diğerlerinden sıcak. Üzerine gece yarısını gösteren bir gölge çizilmiş.', 'crater', 'ROCK -3 -2|ROCK 0 -3|ROCK 3 -2|ROCK -4 0|BOULDER 4 0|BOULDER 3 2|BOULDER -3 2|POLE 0 -1'],
-        ['Gözcünün Masası', 'Masanın üstünde bir gök haritası var. Yıldızların yanına kuyu ve yol ayrımı işaretleri konmuş.', 'eye', 'DESK 0 -2|CHAIR 2 -2|LAMP -2 -2|TENT -4 1|CRATE 4 1'],
-        ['Üç Fener', 'Fenerlerin fitilleri farklı uzunlukta. Uzakta kalan üçüncü ışık sönmeden geçitten çıkmak gerekiyormuş.', 'lighthouse', 'LAMP -4 1|LAMP 0 -3|LAMP 4 1|RUINWALL 3 -2|RUINWALL 4 -2|RUINWALL -3 -2|RUINWALL -4 -2|DEAD -4 -4|BOULDER -3 -3|BOULDER 3 -3'],
-        ['Sabah Kapısı', 'Kayaya kazınan isimlerin yanında varış saatleri yazıyor. Gök haritası geceleri yolunu kaybedenleri buraya getirmiş.', 'arch', 'ARCH 0 -3|LAMP -4 -1|LAMP 4 -1|BENCH -3 2|WELL 3 2|FLOWERS -2 1'],
-      ]],
-    ];
+    const stories = TRAIL_STORIES;
     const clear = (x, y) => {
       if (rail[Math.floor(y/CG)*CW + Math.floor(x/CG)] || !this.footClear(x,y,[-7,-7,7,7])) return false;
       if (this.pois.some(p => dist2(x,y,p.tx,p.ty) < 80*80) || this.townAt(x*TS,y*TS,30)) return false;
@@ -3616,3 +3579,45 @@ const WorldCache = {
     }
   },
 };
+
+/* Yol hikâyeleri (World.genTrails): her öykünün başlığı ve dört izi (ad, tabeladaki not, harita simgesi, dekor
+   düzeni). Başlık, ad ve notlar çevrilir: TRAIL_TEXT dil tablolarına kayıtlıdır (js/i18n.js) */
+const TRAIL_STORIES = [
+  ['Kayıp posta', [
+    ['Kar Altındaki Menzil', 'Postacının torbasında tek bir zarf kalmış. Alıcı hanesinde sadece “Kuyuyu kazan adama” yazıyor.', 'wheel', 'WAGON -3 -2|HITCH 3 -2|SACKS -2 2|DEAD 4 2|FENCEH -4 1|FENCEH -3 1|POLE -5 -1|LAMP 2 -1|BARREL 1 -3|CRATE 2 -3|CRATE 2 -4'],
+    ['Yankı Kuyusu', 'Kuyu taşında bir posta damgası var. İlk kovaya bir telgraf makbuzu sarılmış. Ücretini kasaba halkı toplamış.', 'hut', 'WELL 0 -3|TROUGH -3 -1|BARREL 3 1|BENCH 3 -2'],
+    ['Kopuk Hat', 'Direkteki mesaj yarıda kalmış. “Suyu bulduk. Mektupları bundan böyle elma ağaçlarının oraya…”', 'ruins', 'POLE -4 -2|POLE 0 -3|POLE 4 -2|RUINWALL 3 1|RUINWALL 3 2|RUINWALL 4 2|SACKS -2 -1|DEAD -4 2|CRATE -3 1'],
+    ['Postacının Bahçesi', 'Ağaçların altında yüzlerce zarf var. İlk postane açılana dek mektupları burada saklayan kişi kuyuyu kazan adamın ta kendisiymiş.', 'tree', 'APPLE -3 -3|APPLE 3 -3|APPLE -4 1|APPLE 4 1|BENCH 0 -2|FLOWERS 2 2'],
+  ]],
+  ['Bir gecelik sirk', [
+    ['Solgun Çadırlar', 'Biletin arkasına bir çocuk çizmiş. Gökyüzünde iki ip cambazı ve onları bekleyen kocaman bir araba.', 'tent', 'TENT -3 -2|TENT 3 -2|TENT 0 -4|WAGON -4 2|CRATE 3 2|BARREL -3 1|STOOL 3 1|LAMP 0 -3'],
+    ['İp Cambazlarının Geçidi', 'İki direğin tepesinde hâlâ kırmızı kumaş var. Yerdeki defterde bütün gösterilerin geliri tek bir kişiye ayrılmış.', 'arch', 'ARCH 0 -3|POLE -4 1|POLE 4 1|FLOWERS 2 1'],
+    ['Yıldızlı Araba', 'Arabanın yanına küçük bir piyano resmi kazınmış. Altında on iki taksitin de üstü çizili.', 'wheel', 'WAGON 0 -3|BARREL -4 0|SACKS 3 1|HITCH 4 -2|LAMP -2 1'],
+    ['Bozkır Sahnesi', 'Piyanonun kapağında “Kızımız Nell için” yazıyor. İlk konserinin afişinde seyirci koltuklarının hepsi satılmış.', 'eye', 'PIANO 0 -3|STOOL 0 -2|FLOWERBED -2 -3|FLOWERBED 2 -3|BARREL -4 -2|SACKS 4 -2|LAMP -3 -3|LAMP 3 -3|BENCH -3 0|BENCH 3 0|BENCH -3 2|BENCH 3 2'],
+  ]],
+  ['Taşların yaşı', [
+    ['Çatlak Kemer', 'Taşın altında resmedilmiş bir ayak izi var. Ölçeği doğruysa yaratığın tek adımı bir at arabası kadar.', 'arch', 'ARCH 0 -2|ROCK 4 1|ROCK -3 2|BONES 2 2'],
+    ['Devlerin Yatağı', 'Bir kaburgaya asılan kartta iki imza var. Profesörün adı mürekkeple, rehberin adı kurşun kalemle yazılmış.', 'bones', 'BIGBONES 0 -3|BONES -2 -1|ORE -4 2|BOULDER 3 -4|BONES -3 1|BONES 3 -1|CRATE 3 2|BOULDER -4 -1'],
+    ['Ölçüm Kampı', 'Yıpranmış defterde keşif tarihi profesörün gelişinden üç yıl önce. Çizimler rehberin elinden çıkmış.', 'tent', 'TENT -3 -3|DESK 2 -2|CRATE 4 0|BONES -3 1|LAMP 1 -3'],
+    ['İsimsiz Müze', 'Sergi etiketleri ters çevrilmiş. Arka yüzlerinde aynı cümle var. “Bunları Rosa Medina buldu.”', 'ruins', 'RUINWALL -4 -2|RUINWALL 4 -2|RUINWALL 4 -1|RUINWALL -4 -1|RUINWALL -3 -3|RUINWALL 3 -3|LAMP -2 1|LAMP 2 1|BIGBONES 0 -3|DISPLAY 3 1|DISPLAY -3 1|FLOWERS 0 2'],
+  ]],
+  ['Su hakkı', [
+    ['Susuz Değirmen', 'Yel değirmeninin kanadına su sırası çakılmış. Son dört ailenin adının üstü katranla kaplı.', 'windmill', 'WINDMILL -2 -3|TROUGH 2 -2|HAY -4 1|FENCEH 3 1|FENCEH 4 1|BARREL -3 -1|BARREL -4 -1|HAY -3 2|HAY -4 2|PUMP 4 -2'],
+    ['Dört Kova', 'Varillerin altındaki aile damgaları birbirinden farklı. İçlerindeki beyaz tortu aynı kaynaktan geldiklerini söylüyor.', 'spring', 'BARREL -3 -2|BARREL -3 1|BARREL 3 -2|BARREL 3 1|WELL 0 -3'],
+    ['Buhar Oyuğu', 'Buharın ardında dört ayrı oluk seçiliyor. Her biri aynı taş ustasının işaretiyle bitiyor.', 'spring', 'STEAM 0 -2|STEAM -3 1|STEAM 3 1|BOULDER 3 -3|BOULDER -3 -3|MINT 2 2|ROCK -2 -3|ROCK 2 -3|BOULDER -4 2|BOULDER 4 2|ROCK -4 -1|ROCK 4 -1'],
+    ['Ortak Meydan', 'Çeşmenin ayak taşına dört aile birden imza atmış. Son satırda “Bundan böyle gelenin testisi dolsun” yazıyor.', 'spring', 'FOUNTAIN 0 -3|BENCH -3 -1|BENCH 3 -1|FLOWERBED -3 2|FLOWERBED 3 2|LAMP -4 -3|LAMP 4 -3|FLOWERBED -3 -4|FLOWERBED 3 -4'],
+  ]],
+  ['Son hasat', [
+    ['Issız Ağıl', 'Kapı içeriden açık bırakılmış. Bir çitin dibinde çocuk el yazısıyla sayılmış otuz iki hayvanın listesi duruyor.', 'wheel', 'FENCEH -2 -2|FENCEH -3 -2|FENCEH 2 -2|FENCEH 3 -2|FENCEV -4 -1|FENCEV 4 -1|HAY 3 1'],
+    ['Kül Ambarı', 'İsli duvarın dibinde tohum çuvalları var. Çuvallardan biri sökülüp küçük bir heybe yapılmış.', 'ruins', 'RUINWALL -3 -2|RUINWALL -2 -2|RUINWALL -1 -2|DEAD 3 -3|SACKS 3 0|BARREL -3 1'],
+    ['Sürünün Molası', 'Yalağın kenarında aynı liste var. Otuz iki hayvanın otuz ikisi de buraya ulaşmış. Yanlarında bir de buzağı gelmiş.', 'tent', 'TROUGH 0 -2|HITCH -3 -1|TENT 3 -2|HAY 3 1|HAY -4 2'],
+    ['Küçük Bağ', 'Bir zamanlar heybe olan çuval şimdi bostanda korkuluk görevi görüyor. İlk hasattan bir avuç tohum yoldan geçenlere ayrılmış.', 'tree', 'APPLE -4 -2|APPLE 4 -2|CROP -2 -2|CROP 0 -2|CROP 2 -2|CROP -2 1|CROP 2 1|CROP -2 2|CROP 2 2|FENCEH -4 2|FENCEH 3 2|FENCEH 4 2|SACKS -4 0|WELL 4 2'],
+  ]],
+  ['Gecenin haritası', [
+    ['Taş Saat', 'Yere dizilmiş taşlardan biri diğerlerinden sıcak. Üzerine gece yarısını gösteren bir gölge çizilmiş.', 'crater', 'ROCK -3 -2|ROCK 0 -3|ROCK 3 -2|ROCK -4 0|BOULDER 4 0|BOULDER 3 2|BOULDER -3 2|POLE 0 -1'],
+    ['Gözcünün Masası', 'Masanın üstünde bir gök haritası var. Yıldızların yanına kuyu ve yol ayrımı işaretleri konmuş.', 'eye', 'DESK 0 -2|CHAIR 2 -2|LAMP -2 -2|TENT -4 1|CRATE 4 1'],
+    ['Üç Fener', 'Fenerlerin fitilleri farklı uzunlukta. Uzakta kalan üçüncü ışık sönmeden geçitten çıkmak gerekiyormuş.', 'lighthouse', 'LAMP -4 1|LAMP 0 -3|LAMP 4 1|RUINWALL 3 -2|RUINWALL 4 -2|RUINWALL -3 -2|RUINWALL -4 -2|DEAD -4 -4|BOULDER -3 -3|BOULDER 3 -3'],
+    ['Sabah Kapısı', 'Kayaya kazınan isimlerin yanında varış saatleri yazıyor. Gök haritası geceleri yolunu kaybedenleri buraya getirmiş.', 'arch', 'ARCH 0 -3|LAMP -4 -1|LAMP 4 -1|BENCH -3 2|WELL 3 2|FLOWERS -2 1'],
+  ]],
+];
+const TRAIL_TEXT = TRAIL_STORIES.map(([title, sites]) => [title, sites.map(([n, note]) => [n, note])]);

@@ -71,6 +71,8 @@ const I18N = {
     ...(typeof HUNTER_LINES !== 'undefined' ? [HUNTER_LINES] : []),
     ...(typeof POKER_LINES !== 'undefined' ? [POKER_LINES] : []),
     ...(typeof SERVANT_LINES !== 'undefined' ? [SERVANT_LINES] : []),
+    ...(typeof TOUCH_BTNS !== 'undefined' ? [TOUCH_BTNS, TOUCH_HELP] : []),
+    ...(typeof TRAIL_TEXT !== 'undefined' ? [TRAIL_TEXT] : []),
   ],
   localizeTables() {
     for (const [o, k, v] of this._orig) o[k] = v;

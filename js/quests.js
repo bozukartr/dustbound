@@ -293,7 +293,7 @@ const Story = {
     if (S.skipHold > 0.6) this.storySkip(true);
     else if (I.keyTap('Enter', 'NumpadEnter', 'Space') || (free && I.pressed('interact'))) this.storySkip(false);
   },
-  skipHint() { return Tr`${Input.device === 'pad' ? Input.glyph('interact') : Input.glyph('confirm')} Geç · basılı tut: tümü`; },
+  skipHint() { return Tr`${Input.device === 'pad' || Input.device === 'touch' ? Input.glyph('interact') : Input.glyph('confirm')} Geç · basılı tut: tümü`; },
   talkDur(x) { return window.__storyFast ? 0.05 : clamp(1.5 + x.length * 0.052, 2.2, 6.5); },
   storyTalkTick(dt) {
     const S = this.story;
@@ -327,8 +327,9 @@ const Story = {
     const all = Promise.all((lines || []).map(([w, x0]) => Audio_.voPreload(x0, I18N.lang, this.voSex(w))));
     return Promise.race([all, new Promise(r => setTimeout(r, 3000))]).catch(() => {});
   },
-  /* satırdan sonraki sessizlik: duyguya göre (hüzünlü, ağır satırdan sonra uzun; acil ve fısıltılı satırda kısa) */
-  cineGap(dir) { const m = dir && dir.m; return m === 'sad' || m === 'tender' || m === 'grave' || m === 'wistful' ? 0.75 : m === 'urgent' || m === 'whisper' ? 0.15 : 0.3; },
+  /* satırdan sonraki sessizlik: duyguya göre (hüzünlü, ağır satırdan sonra uzun; acil ve fısıltılı satırda kısa); yönergenin
+     p'si sessizliği kendisi verir (sinematiğin bir hareketi için: omza konan el) */
+  cineGap(dir) { if (dir && dir.p !== undefined) return dir.p; const m = dir && dir.m; return m === 'sad' || m === 'tender' || m === 'grave' || m === 'wistful' ? 0.75 : m === 'urgent' || m === 'whisper' ? 0.15 : 0.3; },
   async cineLines(lines, start = 3.4) {
     await this.voWait(lines);
     let t = start; const out = [];
@@ -1341,9 +1342,9 @@ const STORIES = {
     // açılış sinematiği: aile doğuya gider, oyuncu ovada kalır
     speakers: { F: () => Tr('Baban') },
     opening: () => [
-      ['F', Tr('Son kez soruyorum, {ad}. Doğuda akrabaların yanında hepimize iş var.'), { g: 'point', m: 'tired' }],
-      ['P', Tr('Ben bu ovadan başka yer bilmem, baba.'), { l: 'away', m: 'quiet' }],
-      ['F', Tr('Bilirim. Ben de bilmezdim.'), { g: 'still', l: 'down', m: 'sad' }],
+      ['F', Tr('Son kez soruyorum, {ad}. Doğuda akrabaların yanında hepimize iş var.'), { g: 'open', m: 'tired' }],
+      ['P', Tr('Ben bu ovadan başka yer bilmem, baba.'), { l: 'away', m: 'quiet', p: 0.9 }],
+      ['F', Tr('Bilirim. Ben de bilmezdim.'), { g: 'still', l: 'down', m: 'sad', p: 1.9 }],
       ['F', Tr('Kasabada Sully\'ye uğra. Seni sorar.'), { g: 'small', m: 'warm' }],
     ],
     mentor: {

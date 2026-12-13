@@ -11,7 +11,7 @@
   "text": "Son kez soruyorum, {ad}. Doğuda akrabaların yanında hepimize iş var.",
   "read": "Son kez soruyorum. Doğuda akrabaların yanında hepimize iş var.",
   "dir": {
-   "g": "point",
+   "g": "open",
    "m": "tired"
   }
  },
@@ -2309,7 +2309,7 @@
   "text": "I'm asking one last time, {ad}. Back east with our kin, there's work for all of us.",
   "read": "I'm asking one last time. Back east with our kin, there's work for all of us.",
   "dir": {
-   "g": "point",
+   "g": "open",
    "m": "tired"
   }
  },

@@ -9,3 +9,5 @@ dist-demo3d.zip
 .sfx-cache/
 __pycache__/
 .venv-tts/
+dist-web/
+.firebase/

@@ -28,7 +28,7 @@ module.exports = {
     for (const bg of BGS) {
       await t.step(`${bg}: üç çekimde çizilir, boş değil, gölge açık, hata yok`, async () => {
         const R = [];
-        for (const at of bg === 'farm' ? [6, 9, 29] : [1.5, 7, 13.5]) R.push(await shot(bg, at, true));
+        for (const at of bg === 'farm' ? [6, 9, 31.5] : [1.5, 7, 13.5]) R.push(await shot(bg, at, true));
         for (const r of R) {
           t.ok(r.on && r.st.frames >= 2, 'oynadı', r.st);
           t.eq(r.st.glErr, 0, 'GL hatası yok');
@@ -36,7 +36,8 @@ module.exports = {
           t.ok(r.st.std > 12 && r.st.mean > 20 && r.st.mean < 235, 'görüntü boş ya da tek renk değil', r.st);
         }
         t.ok(R[0].st.dur >= 13, 'sahne en az 13 sn', R[0].st.dur);
-        t.ok(R[0].line.length > 5, 'hikâye satırı altyazıda', R[0].line);
+        // açılış satırları sahnenin istediği anda başlar (çiftlikte şafak ve ilan çekiminden sonra): örneklerden birinde altyazıda
+        t.ok(R.some(r => r.line.length > 5), 'hikâye satırı altyazıda', R.map(r => r.line));
         if (bg === 'farm') {
           const dawn = await shot(bg, 1.5, true), st = dawn.st;
           t.eq(dawn.line, '', 'önce çiftlik görünür, konuşma başlamaz');
