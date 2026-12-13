@@ -12,17 +12,17 @@ const GAME_ACTIONS = [
   { id: 'sprint', n: 'Koş / Dörtnala' }, { id: 'interact', n: 'Etkileşim / Ata Bin' }, { id: 'work', n: 'İş (basılı tut) / Kışkırt' }, { id: 'aim', n: 'Nişan Al' }, { id: 'fire', n: 'Ateş Et' },
   { id: 'reload', n: 'Şarjör Değiştir' }, { id: 'melee', n: 'Yakın Dövüş' }, { id: 'crouch', n: 'Çömel / Gizlen' }, { id: 'deadeye', n: 'Odak (Ağır Çekim)' },
   { id: 'wheel', n: 'Silah Çarkı' }, { id: 'quick', n: 'Hızlı İyileş / Ye' }, { id: 'whistle', n: 'Atı Çağır' }, { id: 'lantern', n: 'Fener' },
-  { id: 'mask', n: 'Maske Tak / Çıkar' }, { id: 'satchel', n: 'Çanta' }, { id: 'camp', n: 'Kamp Kur (basılı) / Geniş Radar' }, { id: 'map', n: 'Harita' },
+  { id: 'mask', n: 'Maske Tak / Çıkar' }, { id: 'satchel', n: 'Çanta' }, { id: 'context', n: 'Seçenekler' }, { id: 'camp', n: 'Kamp Kur' }, { id: 'radar', n: 'Geniş Radar' }, { id: 'map', n: 'Harita' },
   { id: 'journal', n: 'Günlük' }, { id: 'pause', n: 'Duraklat' }, { id: 'zoomIn', n: 'Yakınlaştır (Piksel Ölçeği +)' }, { id: 'zoomOut', n: 'Uzaklaştır (Piksel Ölçeği −)' },
 ];
 const DEFAULT_KB = {
   moveUp: ['KeyW'], moveDown: ['KeyS'], moveLeft: ['KeyA'], moveRight: ['KeyD'], sprint: ['ShiftLeft'], interact: ['KeyE'], work: ['KeyQ'], aim: ['Mouse2'], fire: ['Mouse0'],
   reload: ['KeyR'], melee: ['KeyF'], crouch: ['KeyC'], deadeye: ['AltLeft'], wheel: ['Tab'], quick: ['KeyT'], whistle: ['KeyH'], lantern: ['KeyL'],
-  mask: ['KeyV'], satchel: ['KeyI'], camp: ['KeyB'], map: ['KeyM'], journal: ['KeyJ'], pause: ['KeyP'], zoomIn: ['Equal', 'NumpadAdd'], zoomOut: ['Minus', 'NumpadSubtract'],
+  mask: ['KeyV'], satchel: ['KeyI'], context: ['KeyX'], camp: ['KeyB'], radar: ['KeyN'], map: ['KeyM'], journal: ['KeyJ'], pause: ['KeyP'], zoomIn: ['Equal', 'NumpadAdd'], zoomOut: ['Minus', 'NumpadSubtract'],
 };
 const DEFAULT_PAD = {
   sprint: PS.X, interact: PS.TRI, work: PS.R3, aim: PS.L2, fire: PS.R2, reload: PS.SQ, melee: PS.O, crouch: PS.L3, deadeye: PS.R3, wheel: PS.L1, quick: PS.R1,
-  whistle: PS.UP, lantern: PS.LEFT, mask: null, satchel: PS.RIGHT, camp: PS.DOWN, map: PS.TP, journal: PS.SHARE, pause: PS.OPT, zoomIn: null, zoomOut: null,
+  whistle: PS.UP, lantern: PS.LEFT, mask: null, satchel: PS.RIGHT, context: PS.DOWN, camp: null, radar: null, map: PS.TP, journal: PS.SHARE, pause: PS.OPT, zoomIn: null, zoomOut: null,
 };
 /* Her zaman geçerli ek tuşlar (değiştirilemez) */
 const FIXED_KB = { moveUp: ['ArrowUp'], moveDown: ['ArrowDown'], moveLeft: ['ArrowLeft'], moveRight: ['ArrowRight'], pause: ['Escape'] };
@@ -282,6 +282,8 @@ const Input = {
   glyph(action) {
     const isGame = this.binds && this.binds.kb[action] !== undefined;
     if (this.device === 'pad') {
+      if ((action === 'camp' || action === 'radar') && this.binds.pad[action] == null && this.binds.pad.context != null)
+        return this.padGlyph(this.binds.pad.context);
       if (isGame) { if (this.binds.pad[action] !== null && this.binds.pad[action] !== undefined) return this.padGlyph(this.binds.pad[action]); }
       else if (BINDS[action] && BINDS[action].p !== undefined) return this.actGlyph(action, this.padGlyph(BINDS[action].p));
     }
@@ -310,6 +312,18 @@ const Input = {
       if (used('KeyQ', 'work')) kb.work = [null];
     }
     if (saved && saved.pad && !('work' in saved.pad)) pad.work = pad.deadeye;
+    // Eski kişisel atamaları koru. Boş tuş yoksa atamayı oyuncuya bırak.
+    for (const id of ['context', 'radar']) {
+      if (saved?.kb && !Array.isArray(saved.kb[id])) {
+        const free = [...DEFAULT_KB[id], 'KeyG', 'KeyZ', 'KeyU', 'KeyY'].find(code =>
+          !GAME_ACTIONS.some(g => g.id !== id && kb[g.id].includes(code)));
+        kb[id] = [free || null];
+      }
+    }
+    if (saved?.pad && !('context' in saved.pad)) {
+      pad.context = pad.camp;
+      pad.camp = null;
+    }
     this.binds = { kb, pad };
   },
   resetBinds(device) {

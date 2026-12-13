@@ -22,11 +22,11 @@ module.exports = {
       t.eq(await p.evaluate(() => UI.top().focusEl.dataset.id), 'new', 'D-pad ile odak');
       await tap(0); await until(() => !!document.querySelector('.create'));
       t.ok(await p.evaluate(() => !!document.querySelector('.create')), 'X karakter ekranını açmalı');
+      t.eq(await p.evaluate(() => Input.device), 'pad', 'giriş cihazı kol olmalı');
       await p.evaluate(() => { for (let k = 0; k < 8 && document.querySelector('#cr-go'); k++) document.querySelector('#cr-go').click(); });
       await p.waitForFunction(() => G.state === 'play', null, { timeout: 150000 }); await t.sleep(600);
       await p.evaluate(() => UI.el.help.classList.add('hidden'));
       await t.helpers(p);
-      t.eq(await p.evaluate(() => Input.device), 'pad', 'giriş cihazı kol olmalı');
     });
     await t.step('sol analogla yürüme, L2+R2 ile ateş', async () => {
       const x0 = await p.evaluate(() => G.player.x);
@@ -39,12 +39,14 @@ module.exports = {
       await p.evaluate(() => { __pad.axes[2] = 0; __press(6, 0); });
       t.ok(r.aiming, 'L2 nişan almalı'); t.eq(r.clip, 5, 'R2 bir mermi atmalı');
     });
-    await t.step('L1 silah çarkı: sağ analogla seçilir, bırakınca kuşanılır', async () => {
+    await t.step('L1 silah çarkı: sağ analogla seçilir, ikinci basışta kuşanılır', async () => {
       await t.sleep(400);
       await p.evaluate(() => { const P = G.player; P.giveWeapon('schofield', true); P.addItem('bread', 3, true); __press(4, 1); __pad.axes[2] = 1; __pad.axes[3] = 0; });
       await until(() => G.wheelOpen); await frames(3);
       t.ok(await p.evaluate(() => G.wheelOpen), 'çark açılmalı');
-      await p.evaluate(() => { __press(4, 0); __pad.axes[2] = 0; }); await until(() => !G.wheelOpen); await frames(2);
+      await p.evaluate(() => { __press(4, 0); __pad.axes[2] = 0; }); await frames(3);
+      t.ok(await p.evaluate(() => G.wheelOpen), 'çark basılı tutmadan açık kalır');
+      await p.evaluate(() => __press(4, 1)); await until(() => !G.wheelOpen); await p.evaluate(() => __press(4, 0)); await frames(2);
       t.ok(await p.evaluate(() => !G.wheelOpen && ['schofield', 'cattleman'].includes(G.player.weapon)), 'tabanca yuvasındaki silah kuşanılmalı');
     });
     await t.step('Options duraklatır, O kapatır; touchpad haritayı açar', async () => {
@@ -74,11 +76,16 @@ module.exports = {
       t.ok(r.off < 0.15, 'analog aşağı: at güneye döner', r.off);
       t.ok(r.y - a[1] > 25, 'güneye gider', { a, r });
     });
-    await t.step('D-pad aşağı kısa basış radarı genişletir, tekrar basış kapatır', async () => {
+    await t.step('D-pad aşağı seçenekleri açar, N geniş radarı açıp kapatır', async () => {
       await p.waitForFunction(() => !G.player.mountAnim); await p.evaluate(() => { if (G.player.riding) G.player.dismount(); });
-      await tap(13, 100); await until(() => document.getElementById('hud').classList.contains('hud-x'));
+      await p.waitForFunction(() => !G.player.mountAnim);
+      await tap(13);
+      const labels = await p.evaluate(() => TH.menuLabels());
+      t.ok(labels.includes('Geniş Radar') && labels.includes('Kamp Kur'), 'kolda kamp ve radar', labels);
+      await tap(1);
+      await p.keyboard.press('KeyN'); await until(() => document.getElementById('hud').classList.contains('hud-x'));
       t.ok(await p.evaluate(() => document.getElementById('hud').classList.contains('hud-x')), 'radar genişlemeli');
-      await tap(13, 100); await until(() => !document.getElementById('hud').classList.contains('hud-x'));
+      await p.keyboard.press('KeyN'); await until(() => !document.getElementById('hud').classList.contains('hud-x'));
       t.ok(await p.evaluate(() => !document.getElementById('hud').classList.contains('hud-x')), 'radar küçülmeli');
     });
   },

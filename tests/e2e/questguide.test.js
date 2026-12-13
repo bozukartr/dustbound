@@ -104,6 +104,9 @@ module.exports = {
       await p.evaluate(() => { G.player.addItem('raw_game', 2, true); });
       const s = await go(8, 2);
       t.eq(s.t, 'Ateşte et pişir', 'pişirme adımı');
+      // Önceki yeme adımının 500 ms sonra çalışan bildirimi bu hedefi değiştirmemeli.
+      await t.sleep(550);
+      t.eq(await p.evaluate(() => G.story.st), 2, 'gecikmiş bildirim pişirme adımını atlamadı');
       const r = await p.evaluate(async () => {
         const out = {};
         UI.openCamp();

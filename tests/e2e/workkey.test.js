@@ -42,13 +42,16 @@ module.exports = {
     await t.step('E ile leş omuza alınır; E basılı tutmak deri yüzmez', async () => {
       await p.evaluate(() => { window.DEER2 = WK.deer(); });
       await until(() => { const it = UI.curInteract; return !!(it && it.alt && it.alt.n === 'Omzuna Al'); });
-      await p.keyboard.down('KeyE'); await t.sleep(1800); await p.keyboard.up('KeyE'); await t.sleep(300);
+      await p.keyboard.press('KeyX'); await until(() => UI.isModal());
       const held = await p.evaluate(() => ({ skinned: !!DEER2.skinned, menu: TH.menuLabels() }));
-      t.ok(!held.skinned && held.menu.includes('Omzuna Al') && held.menu.includes('Derisini Yüz'), 'E basılı: seçenekler açılır, deri yüzülmez', held);
+      t.ok(!held.skinned && held.menu.includes('Omzuna Al') && held.menu.includes('Derisini Yüz'), 'X ile seçenekler açılır, deri yüzülmez', held);
       await p.evaluate(() => UI.closeAll());
       await until(() => !!UI.curInteract && !UI.isModal());
-      await p.keyboard.press('KeyE');
+      await p.keyboard.down('KeyE');
       await until(() => G.player.carry === DEER2);
+      await t.sleep(600);
+      t.ok(await p.evaluate(() => !UI.isModal()), 'E basılıyken menü açılmaz');
+      await p.keyboard.up('KeyE');
       const r = await p.evaluate(() => ({ carry: G.player.carry === DEER2, skinned: !!DEER2.skinned }));
       t.ok(r.carry && !r.skinned, 'E ile omuzda, derisi yüzülmedi', r);
       await p.evaluate(() => G.dropCarry());

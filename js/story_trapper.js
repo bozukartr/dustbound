@@ -276,7 +276,7 @@ STORIES.trapper = {
           hint: () => Tr`Elias'ın ardından sür. Soğuk arttıkça ekranın kenarı buz tutar; mantoyu çıkarma.`,
           after: () => [['P', Tr('Nefesim buhar oldu. Parmaklarımı hissetmiyorum.')], ['S', Tr('Güneş batmadan kamp kur. Karanlıkta ateş yakmayı öğrenmek istemezsin.')]] },
         { t: () => Tr('Kamp kur'), ev: 'camp',
-          hint: () => Tr`${Input.glyph('camp')} basılı tutarak kamp kur. Kamp ateşinin yanında soğuk sana işlemez.`,
+          hint: () => Tr`${Input.glyph('camp')} ile kamp kur. Kamp ateşinin yanında soğuk sana işlemez.`,
           after: () => [['S', Tr('İyi. Ateşe yakın otur; ama botların yanmasın. Baban bir kış iki çift bot yaktı.')]] },
         { t: () => Tr('Ateşte et pişir'), ev: 'cook', ok: (r) => /^cook_/.test(r), skip() { return !this.player.has('raw_game') && !this.player.has('raw_big') && !this.player.has('raw_bird'); },
           hint: () => Tr`Kamp ateşinin yanında ${Input.glyph('interact')} ile <b>Kamp Menüsü</b>'nü aç → <b>Pişir ve Üret</b> → parlayan tarifi seç: sıcak yemek soğuğa karşı vücudunu ısıtır.`,

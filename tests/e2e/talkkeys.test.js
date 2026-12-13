@@ -33,13 +33,11 @@ module.exports = {
       t.ok(q.state === 'flee' || q.state === 'fightFist', 'kişi tepki verir', q.state);
     });
 
-    await t.step('E basılı tutunca açılan seçeneklerde kışkırtma yok (atlı yolcu: Selamla, Attan İndir)', async () => {
+    await t.step('X ile açılan seçeneklerde kışkırtma yok (atlı yolcu: Selamla, Attan İndir)', async () => {
       await p.evaluate(() => { window.N = KT.put('traveler', { mounted: true }); });
       await t.sleep(300);
-      // menü basılı tutmanın oyun saatiyle 0,35 sn'sinde açılır: açılana kadar basılı tutulur
-      await p.keyboard.down('KeyE');
-      await p.waitForFunction(() => TH.menuLabels().length > 0, null, { timeout: 6000 }).catch(() => {});
-      await p.keyboard.up('KeyE'); await t.sleep(200);
+      await p.keyboard.press('KeyX');
+      await p.waitForFunction(() => TH.menuLabels().length > 0, null, { timeout: 6000 });
       const labels = await p.evaluate(() => { const l = TH.menuLabels(); UI.closeAll(); return l; });
       t.ok(labels.includes('Selamla') && labels.includes('Attan İndir') && !labels.includes('Kışkırt'), 'menüde kışkırtma yok', labels);
     });
@@ -70,7 +68,7 @@ module.exports = {
       t.ok(r.de && r.honor === 0, 'Odak açıldı, kışkırtma yok', r);
     });
 
-    await t.step('at üstünde Q kışkırtmaz (selam basılı tutunca açılan seçeneklerde)', async () => {
+    await t.step('at üstünde Q kışkırtmaz (selam X ile açılan seçeneklerde)', async () => {
       await p.evaluate(() => { window.N = KT.put('town'); G.honor = 0; const P = G.player, h = G.horse; h.dead = false; h.x = P.x; h.y = P.y; h.ang = 0; P.mount(h, true); h.spd = 0; P.ang = 0; });
       await t.sleep(300);
       const lines = await p.evaluate(() => KT.lines());

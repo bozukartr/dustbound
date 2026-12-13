@@ -802,6 +802,7 @@ class World {
     this.clearRailBed();
     this.genTrails();
     this.genCemeteries();
+    this.genPonds();
     delete this._railG;   // üretimin geçici ızgarası (dünyanın alanı değil: önbellek ve kayıt bilmez)
     this.computeSolid();
     await step(Tr('Harita çiziliyor...'), 0.85);
@@ -2276,6 +2277,49 @@ class World {
   }
 
   /* ---- Bitki örtüsü ---- */
+  // Ayrı tohum ve son geçiş: göletler kasabaları, izleri ve mezarlıkları kaydırmaz.
+  genPonds() {
+    const { tile, obj, flags, elev } = this, rng = new RNG(this.seed ^ 0x5ac047);
+    const natural = new Set([0, O.TUFT, O.BUSH, O.DRYBUSH, O.OAK, O.PINE, O.BIRCH, O.DEAD, O.ROCK, O.FLOWERS]);
+    const meadow = t => t === T.GRASS || t === T.FOREST || t === T.DRY;
+    this.ponds = [];
+    const place = (x, y) => {
+      if (x < 22 || y < 22 || x >= WW-22 || y >= WH-22 || !meadow(tile[y*WW+x])) return false;
+      const rx = rng.int(5, 12), ry = rng.int(5, 10), phase = rng.range(0, Math.PI*2);
+      const cells = [], level = elev[y*WW+x];
+      for (let dy = -ry-7; dy <= ry+7; dy++) for (let dx = -rx-9; dx <= rx+9; dx++) {
+        const i = (y+dy)*WW+x+dx, a = Math.atan2(dy, dx);
+        const edge = 1 + .13*Math.sin(3*a+phase) + .07*Math.cos(5*a-phase);
+        const bank = (Math.hypot(dx/rx, dy/ry) - edge) * Math.min(rx, ry);
+        if (bank > 2.5) continue;
+        // Kıyı payı dahil korunan alanları, yolları ve diğer suları atla.
+        if (flags[i] || !meadow(tile[i]) || (bank <= 0 && !natural.has(obj[i])) || Math.abs(elev[i]-level) > 15) return false;
+        cells.push([i, bank]);
+      }
+      for (const [i, bank] of cells) {
+        const v = hash2(i % WW, Math.floor(i / WW), this.seed + 215);
+        if (bank <= 0) {
+          tile[i] = bank < -2.5 ? T.DEEP : T.WATER;
+          obj[i] = bank > -.8 && v < .25 ? O.REED : 0;
+          elev[i] = level;
+        } else if (!obj[i] && v < .46) {
+          obj[i] = bank < 1 ? O.REED : v < .14 ? O.FLOWERS : O.TUFT;
+        }
+      }
+      this.ponds.push({ x, y, rx, ry });
+      return true;
+    };
+    for (const town of this.towns) {
+      for (let n = 0; n < 70; n++) {
+        const angle = rng.range(0, Math.PI*2), radius = rng.range(58, 104);
+        if (place(Math.round(town.cx/TS + radius*Math.cos(angle)), Math.round(town.cy/TS + radius*Math.sin(angle)))) break;
+      }
+    }
+    for (let y = 0; y < WH; y += 108) for (let x = 0; x < WW; x += 108) {
+      for (let n = 0; n < 16; n++) if (place(x+rng.int(16,91), y+rng.int(16,91))) break;
+    }
+  }
+
   genObjects() {
     const s = this.seed;
     const tile = this.tile, obj = this.obj, flags = this.flags;
@@ -2356,6 +2400,16 @@ class World {
           case T.WATER:
             if (h < 0.05 && (tile[i - 1] > T.WATER || tile[i + 1] > T.WATER)) o = O.REED;
             break;
+        }
+        // Açık çayırları koruyarak kümelenen korular ve su kıyısında sazlar.
+        if (!o && (t === T.GRASS || t === T.DRY || t === T.FOREST)) {
+          const wet = tile[i-1] <= T.WATER || tile[i+1] <= T.WATER || tile[i-WW] <= T.WATER || tile[i+WW] <= T.WATER;
+          const grove = Math.max(0, d - .42) * (t === T.DRY ? .29 : .59);
+          const v = hash2(x, y, s + 173);
+          if (wet && v < .42) o = O.REED;
+          else if (v < grove) o = t === T.DRY ? O.OAK : h2 < .35 ? O.BIRCH : h2 < .8 ? O.OAK : O.PINE;
+          else if (v < grove + .07 + .18*d) o = t === T.DRY ? (h2 < .35 ? O.DRYBUSH : O.TUFT)
+            : h2 < .28 ? O.BUSH : h2 < .65 && d < .52 ? O.FLOWERS : O.TUFT;
         }
         if (o) {
           // ağaçlar arası boşluk

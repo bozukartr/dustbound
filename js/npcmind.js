@@ -30,8 +30,100 @@ const MOODS = {
 /* ---------------- sakinlerin kendi aralarındaki sohbetleri ----------------
    Her sohbet sırayla konuşulan satırlardır (A, B, A, B...). {ad}: oyuncunun adı,
    {x}: kasabadan bir sakinin adı, {k}: kasabanın adı. */
-const TALKS = {
+// Oyuncunun kısa sorusu ve kasabalının cevabı birlikte seçilir.
+const SMALL_TALK = {
   any: [
+    ["Ne düşünüyorsun öyle?", "Evde ocağı söndürdüm mü, onu."],
+    ["Buralardan hiç ayrıldın mı?", "Bir kere. Daha yoldayken evi özledim."],
+    ["Bu aralar neyle uğraşıyorsun?", "Bir masa yapıyorum. Dört ayağı da başka boyda."],
+    ["Bir mektup bekliyordun sanki?", "Geldi. İçinden bir tutam saç çıktı. Yeğenimin ilk saçı."],
+    ["Bir günlüğüne işin olmasa ne yapardın?", "Sabaha kadar balık tutardım. Sonra da öğlene kadar uyurdum."],
+  ],
+  kid: [
+    ["Ne saklıyorsun orada?", "Bir düğme. Belki altındır."],
+    ["En hızlı kim koşuyor burada?", "Ben. Yokuş aşağı olursa."],
+    ["Büyüyünce ne olacaksın?", "Treni süreceğim. Sen binersen para almam."],
+  ],
+  friend: [
+    ["Nasıl gidiyor, dostum?", "İyi de ortalıkta pek görünmüyorsun. Bir akşam uğra."],
+    ["Beni görünce niye güldün?", "Geçen anlattığın hikâye geldi aklıma."],
+  ],
+  busy: [
+    ["İki dakika vaktin var mı?", "Keşke. Bugün kendi işime bile yetişemiyorum."],
+    ["Yardım lazım mı?", "Sağ ol. Şu an tek lazım olan biraz vakit."],
+  ],
+  rain: [
+    ["Sence diner mi?", "Şu bulutlar geçsin de öyle sor."],
+    ["Islanmadın mı?", "Çizmelerimi çıkarırsam içinden balık çıkar."],
+  ],
+  night: [
+    ["Gece hep böyle sessiz mi?", "Birazdan köpekler başlar. Biri havladı mı hepsi uyanır."],
+    ["Sen de mi uyuyamadın?", "Bir türlü. Sabah olunca da gözümü açamıyorum."],
+  ],
+  grumpy: [
+    ["Sıkıntı mı var?", "Vardı. Şimdi iki oldu."],
+  ],
+  shy: [
+    ["Bir şey mi diyecektin?", "Yok, şey… Şapkan güzelmiş."],
+  ],
+  gossip: [
+    ["Kasabada ne haber?", "Bana anlatılanı söylersem bir daha kimse bana bir şey anlatmaz."],
+  ],
+  jolly: [
+    ["Neye gülüyorsun?", "Bir saattir şapkamı arıyorum. Başımdaymış."],
+  ],
+  pious: [
+    ["Bugünün nasıl geçti?", "Şükür, sofraya bir tabak daha koyacak kadar kazandım."],
+  ],
+  keeper: [
+    ["Satışlar nasıl?", "Sabahtan beri üç kişi fiyat sordu. Üçü de aynı adamdı."],
+  ],
+  employee: [
+    ["Burada çalışmak nasıl?", "İlk hafta her şeyi ben sordum. Şimdi herkes bana soruyor."],
+  ],
+  miner: [
+    ["İşe alıştın mı?", "Karanlığa alıştım. Çıkınca güneş gözümü alıyor."],
+  ],
+  elder: [
+    ["En çok neyi özlüyorsun?", "Eskiden pazarları müzik olurdu. Evden bile duyardık."],
+  ],
+};
+
+const TALKS = {
+  jolly: [
+    ["Sana bir fıkra anlatayım mı?", "Şu katırlı olanıysa hayır.", "Peki. İki at varmış…"],
+  ],
+  grumpy: [
+    ["O tıkırtıyı keser misin?", "Ayağımı mı diyorsun?", "İkisini birden."],
+  ],
+  gossip: [
+    ["{x} bir bavulla çıktı evden.", "Eee?", "Boş bavulla geri döndü.", "Belki bavulu ödünç almıştır."],
+  ],
+  farmhand: [
+    ["Çit yine açılmış.", "Hangisi kaçtı?", "Hiçbiri. Bu kez içeri girmişler."],
+    ["Ellerin niye mor?", "Dut topladım.", "Bana kaldı mı?", "Gömleğimde biraz var."],
+  ],
+  employee: [
+    ["Yarın benim yerime bakar mısın?", "Sabah mı, akşam mı?", "Sabah. Öğlene dönerim."],
+    ["İş nasıl gidiyor?", "Patron bakarken iyi.", "Bakmazken?", "Daha iyi."],
+  ],
+  keeper: [
+    ["Veresiye defterinde adım var mı?", "Hangi sayfayı açayım?", "O kadar mı oldu?"],
+    ["Dükkâna küçük para lazım.", "Bende bozukluk var. Sayalım mı?"],
+  ],
+  midday: [
+    ["Öğlen paydosu ne zaman?", "Sen yemeğini yemedin mi?", "O kahvaltıydı."],
+    ["Biraz gölgede oturalım mı?", "Olur. Şurada esiyor biraz."],
+  ],
+  any: [
+    ["Benden aldığın merdiven duruyor mu?", "Dün kapına bıraktım.", "O bizim eski ev."],
+    ["Mektubu yolladın mı?", "Üç kere yazdım.", "Ee?", "Üçü de cebimde."],
+    ["Bizim ufaklık ilk parasını kazandı.", "Ne aldı kendine?", "Anasına tarak almış."],
+    ["Geçen gün seni arabada gördüm sandım.", "El sallayan sen miydin?", "Gördün de niye dönüp bakmadın?", "Dizgin elimden kaymıştı."],
+    ["O köpek senin mi artık?", "Hayır. Niye?", "İkiniz de aynı kapının önünde bekliyorsunuz."],
+    ["Şu ezginin devamını biliyor musun?", "Bir daha çalsana.", "Islıkla olmuyor. Dur, baştan alayım."],
+    ["Sana bir tabak ayırdık.", "Yok, evde yerim.", "Geçen sefer de öyle dedin. Gel hadi."],
+    ["Geçen hafta burada bir ayna sattım.", "Pişman mı oldun?", "İçine bir fotoğraf sıkıştırmıştım."],
     ['Bu sabah horoz bile geç kalktı.', 'Horoz değil o, ihtiyar {x}\'in eşeği.', 'Hangisi olursa, ikisi de benden çok çalışıyor.'],
     ['Kahve on sente çıkmış, duydun mu?', 'Duydum. Tüccar bizi soyuyor.', 'Yakında suyu da parayla satarlar.', 'Kuyu bizim, bırak satsınlar!'],
     ['Gece çakallar yine uludu.', 'Tavukları içeri aldım ama biri eksik.', 'Çakal mı, {x} mi, belli değil.'],
@@ -55,17 +147,25 @@ const TALKS = {
     ['{k} eskiden ne canlıydı...', 'Eskiden, eskiden. Şimdi rüzgârdan başka ses yok.', 'Gidecek bir yerim olsa ben de giderdim.'],
   ],
   morning: [
+    ["Ekmek daha sıcak. Kopar bir parça.", "Eline sağlık. Kaçta kalktın sen?", "Daha yatmadım ki."],
+    ["Yüzüne ne oldu?", "Karanlıkta tıraş oldum.", "Yarın güneşi bekle."],
     ['Günaydın! Erkencisin.', 'Uyku tutmadı. Sen?', 'Karım horluyor, ben de kaçtım.'],
     ['Kahve içtin mi?', 'Daha değil. Konuşmaya da hazır değilim.', 'Anlaşıldı, sonra görüşürüz.'],
   ],
   evening: [
+    ["Eve kadar beraber yürüyelim mi?", "Benim yolum uzun.", "Olsun. Acelem yok."],
+    ["Bu akşam da mı çalışacaksın?", "Bir saat daha. Lambayı sen bırak."],
     ['İş bitti, saloona mı?', 'Bir tek atarız, eve erken dönerim.', 'Hep böyle dersin.', 'Bu sefer ciddiyim!'],
     ['Güneş batarken buralar ne güzel oluyor.', 'Toz bile altın gibi parlıyor.', 'Şair olmuşsun maşallah.'],
   ],
   night: [
+    ["Sesi sen de duydun mu?", "Duydum. Şu gevşek kepenk.", "Sabaha ilk iş onu sökeceğim."],
+    ["Uykun mu kaçtı?", "Ev çok sessiz geliyor artık.", "Biraz yürüyelim o zaman."],
     ['Bu saatte sokakta ne işin var?', 'Senin ne işin var?', 'Uykum kaçtı.', 'Benimki de. Hadi evlerimize.'],
   ],
   rain: [
+    ["Çamaşırları topladın mı?", "Ben sen topladın sandım.", "Bir daha yıkandılar işte."],
+    ["Dam hâlâ akıyor mu?", "Hayır. Şimdi öteki oda akıyor."],
     ['Bu yağmur hiç durmayacak.', 'Tarlalara iyi gelir.', 'Benim çatıma iyi gelmiyor ama.'],
     ['Sırılsıklam oldum!', 'Saloonda bir viski ısıtır.', 'Sen her şeye viski dersin.'],
   ],
@@ -80,22 +180,29 @@ const TALKS = {
   ],
   // meslek çiftleri ya da tek meslek
   laborer: [
+    ["Avucunu aç bakayım.", "Kıymık girmiş.", "Ver, ışığa tutayım."],
+    ["Bu işi iki kişi bitiremeyiz.", "Birini daha çağırayım mı?", "Yok, sen de bırak. Sabah bakarız."],
     ['Bu sandıklar kurşun gibi.', 'İçinde ne var ki?', 'Sorma. Ben sadece taşırım.', 'Sırtın da sorar ama.'],
     ['Patron yine maaşı geciktirdi.', 'Söylesene bir şey.', 'Söyledim, sandık sayısını artırdı.'],
   ],
   elder: [
+    ["Burada eskiden ne vardı?", "Bir armut ağacı. Şu boyda.", "O kadar küçük mü?", "Ben o kadardım."],
     ['Benim gençliğimde bu sokakta tek bir çadır vardı.', 'Biliyorum, yüz kere anlattın.', 'Yüz birinci kez anlatırım o zaman!'],
     ['Dizlerim yağmuru bir gün önceden bilir.', 'Bugün ne diyor?', 'Bugün sadece ağrıyor.'],
   ],
   kid: [
+    ["Taşımı gördün mü?", "Yerde bin tane var.", "Benimki dümdüz. Suda beş kere sekiyor."],
+    ["O çizdiğin ben miyim?", "Hayır, at.", "Peki ben neredeyim?", "Daha şapkanı çiziyorum."],
     ['Ebe sensin!', 'Değilim, dokunmadın!', 'Dokundum!', 'Annemin yanında söyle bakalım!'],
     ['Büyüyünce şerif olacağım.', 'Ben de haydut olacağım, beni yakalarsın.', 'Olmaz, sen benim yardımcım olacaksın.'],
     ['Şu yabancının atını gördün mü?', 'Gördüm! Benim de öyle bir atım olacak.', 'Önce eşekten başla.'],
   ],
   miner: [
+    ["Botları kapıda çıkar dedim.", "Çıkardım ya.", "O zaman evin içindeki kömür kimin?"],
     ['Galeride su bastı yine.', 'Kürekle mi boşalttınız?', 'Şapkayla. Şapkamı da kaybettim.'],
   ],
   drifter: [
+    ["Buradan sonra nereye?", "Dün sorsan bilirdim.", "Bugün ne değişti?", "Burayı sevdim."],
     ['Bir kadeh ısmarlar mısın?', 'Paran yok mu?', 'Param olsa sana sorar mıydım?'],
   ],
   // oyuncu hakkında (kasabadaki ününe göre)
@@ -553,7 +660,33 @@ const NpcNav = {
 };
 
 /* ================== algı, sohbet ve sataşma ================== */
+// Geçici sohbet hafızası kayıt dosyasına veya dünyaya yazılmaz.
+const conversationHistory = new WeakMap();
 const NpcMind = {
+  freshLine(speaker, pool, channel = 'greet', listener = null) {
+    const history = key => {
+      if (!conversationHistory.has(key)) conversationHistory.set(key, Object.create(null));
+      const channels = conversationHistory.get(key);
+      return channels[channel] || (channels[channel] = []);
+    };
+    const own = history(speaker.res || speaker);
+    const other = listener && history(listener.res || listener);
+    const recent = history(this.world);
+    // Önce konuşmacıların yakın zamanda kullanmadığı, sonra çevrede duyulmamış sözler.
+    let best = Infinity, choices = [];
+    for (const line of pool) {
+      const age = Math.max(own.lastIndexOf(line), other ? other.lastIndexOf(line) : -1);
+      const score = (age + 1) * 16 + recent.lastIndexOf(line) + 1;
+      if (score < best) { best = score; choices = []; }
+      if (score === best) choices.push(line);
+    }
+    const result = pick(choices);
+    for (const log of [own, other, recent]) if (log) {
+      log.push(result);
+      if (log.length > 8) log.shift();
+    }
+    return result;
+  },
   moodOf(r) {
     if (r.mood) return r.mood;
     const h = hash2(r.id.length * 7 + r.id.charCodeAt(r.id.length - 1), r.name.length * 13 + r.name.charCodeAt(0), 919);
@@ -581,6 +714,31 @@ const NpcMind = {
     const fresh = Object.keys(N).filter(k => this.clock - N[k] < 60 * 30);
     return fresh.length ? pick(fresh) : null;
   },
+  smallTalkPool(e) {
+    const r = e.res;
+    if (r.occ === 'kid') return SMALL_TALK.kid;
+    const day = this.personalDay(r);
+    if (day.scared || (day.hurry && this.hour < 11)) return SMALL_TALK.busy;
+    const pool = [...(SMALL_TALK[this.moodOf(r)] || []), ...(SMALL_TALK[r.occ] || [])];
+    if (this.opOf(r) >= 30) pool.push(...SMALL_TALK.friend);
+    if (this.envCache?.rain > .3) pool.push(...SMALL_TALK.rain);
+    if (this.timeOfDay() === 'night') pool.push(...SMALL_TALK.night);
+    // Sıradan sorular da araya girsin, aynı kişi hep işinden söz etmesin.
+    return pool.length ? pool.concat([pick(SMALL_TALK.any)]) : SMALL_TALK.any;
+  },
+  smallTalk(e) {
+    const p = this.player;
+    if (p.masked || this.opOf(e.res) < -25) return e.say(Tr('Bu konuyu başkasına sor.'), 3);
+    const [question, reply] = this.freshLine(e, this.smallTalkPool(e), 'chat');
+    e.pauseT = Math.max(e.pauseT || 0, 4);
+    e.ang = Math.atan2(p.y - e.y, p.x - e.x);
+    UI.subtitle(p.name, question, 1.6, true);
+    clearTimeout(e.chatTimer);
+    e.chatTimer = setTimeout(() => {
+      if (this.player === p && !e.dead && !e.remove && !e.hostile && !e.bound && e.state !== 'flee' &&
+          dist2(e.x, e.y, p.x, p.y) < 72 * 72) e.say(reply, 3.5);
+    }, 1550);
+  },
   talkPool(a, b, t) {
     const h = this.hour, env = this.envCache || {}, pools = [TALKS.any, TALKS.any, CHAT.any];
     const news = this.recentNews(t);
@@ -591,13 +749,18 @@ const NpcMind = {
     else if (this.hotness > 0.3) pools.push(TALKS.hot);
     else if (this.coldness > 0.3) pools.push(TALKS.cold);
     if (h >= 5 && h < 10) pools.push(TALKS.morning);
+    else if (h >= 11 && h < 15 && !(env.rain > .2)) pools.push(TALKS.midday);
     else if (h >= 17 && h < 21) pools.push(TALKS.evening);
     else if (h >= 21 || h < 5) pools.push(TALKS.night);
     if (this.day % 7 === 0 && h >= 11 && h < 15) pools.push(TALKS.sunday);
     for (const r of [a.res, b.res]) if (r && TALKS[r.occ]) pools.push(TALKS[r.occ], TALKS[r.occ]);
     if (this.honor > 30 && chance(0.35)) pools.push(TALKS.good, TALKS.good);
     if (this.honor < -30 && chance(0.35)) pools.push(TALKS.bad, TALKS.bad);
-    return pick(pools);
+    const mood = a.res && TALKS[this.moodOf(a.res)];
+    if (mood) pools.push(mood);
+    // Küçük meslek ve mizaç havuzlarında bile bir sonraki sohbet farklı olabilsin.
+    const chosen = pick(pools);
+    return chosen.length < 4 ? chosen.concat([pick(TALKS.any)]) : chosen;
   },
   /* İki (ya da üç) sakin arasında sohbet başlat */
   startTalk(a, b, t, lines) {
@@ -605,7 +768,7 @@ const NpcMind = {
     // üçüncü kişi: yeni bir sohbetten çıkmış olan (bekleme süresinde) katılmaz
     const c = this.ents.find(o => o !== a && o !== b && o.res && !o.dead && !o.hostile && !o.talk && !(o.talkCd > this.clock) && o.state !== 'flee' && dist2(o.x, o.y, a.x, a.y) < 34 * 34 && chance(0.4));
     if (c) ppl.push(c);
-    const script = (lines || pick(this.talkPool(a, b, t))).map(l => this.fmtTalk(l, t));
+    const script = (lines || this.freshLine(a, this.talkPool(a, b, t), 'talk', b)).map(l => this.fmtTalk(l, t));
     const T = { ppl, script, i: 0, t: 0.3, t0: this.clock };
     for (const p of ppl) { p.talk = T; p.talkT = 0; p.pauseT = 0; }
     (this.talks || (this.talks = [])).push(T);
@@ -680,7 +843,7 @@ const NpcMind = {
     if (!o) return;
     // çocuklar kendi aralarında, büyükler kendi aralarında (çoğunlukla)
     if (!!e.child !== !!o.child && chance(0.8)) return;
-    const lines = e.child && o.child ? pick(TALKS.kid) : null;
+    const lines = e.child && o.child ? this.freshLine(e, TALKS.kid, 'talk', o) : null;
     this.startTalk(e, o, t, lines);
   },
   teaseCheck(e, r, M, d2) {

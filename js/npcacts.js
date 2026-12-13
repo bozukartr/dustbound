@@ -36,14 +36,20 @@ const SNUB = {
   plain: ['Peki... Selam sana da.', 'Selamıma karşılık yok demek.', 'Hıh. Kaba.'],
   kid: ['Hey! Beni duymadın mı?', 'Kovboylar selam vermez mi?'],
 };
-const THANKS = ['İşte böyle! Selam karşılıksız kalmaz.', 'Hoş geldin, dostum!', 'Güzel günler dilerim.', 'Sağ ol, sağ ol.', 'Bak sen, ne kibar!'];
+const THANKS = ["Ha, duydun demek!", "İyi oldu sana rastladığım.", "Yolundan alıkoymayayım. Görüşürüz.", 'İşte böyle! Selam karşılıksız kalmaz.', 'Hoş geldin, dostum!', 'Güzel günler dilerim.', 'Sağ ol, sağ ol.', 'Bak sen, ne kibar!'];
 /* Selamı alınmayan sakin yanındakine dert yanar */
 const SNUB_TALK = [
   ['Gördün mü? Selamımı almadı.', 'Yabancılar böyle işte.', 'Bir daha selam veren de kabahat.'],
   ['Şu {ad} var ya, selamımı almadı!', 'Belki duymamıştır.', 'Duydu duydu. Burnu havada.'],
 ];
 /* Sakinlerin yolda birbirini selamlaması: {y} karşıdakinin, {z} selamlayanın adı */
-const PASS = [['Günaydın {y}!', 'Sana da {z}!'], ['Selam {y}, nasılsın?', 'İyiyim {z}, sağ ol!'], ['Hey {y}!', 'Hey!'], ['{y}! Akşam saloona gel!', 'Bakarız!'], ['Kolay gelsin {y}.', 'Sağ ol.'], ['Eşine selam söyle {y}!', 'Söylerim!']];
+const PASS = [
+    ["{y}, benimkileri gördün mü?", "Az önce geçtiler, {z}."],
+    ["Bu akşam uğra, {y}.", "Söz vermeyeyim."],
+    ["{y}, ayağın nasıl?", "Üstüne basabiliyorum artık."],
+    ["Acelen mi var, {y}?", "Sonra anlatırım, {z}!"],
+    ["Şapkan yeni mi, {y}?", "Bir fırça vurdum, o kadar."],
+    ['Günaydın {y}!', 'Sana da {z}!'], ['Selam {y}, nasılsın?', 'İyiyim {z}, sağ ol!'], ['Hey {y}!', 'Hey!'], ['{y}! Akşam saloona gel!', 'Bakarız!'], ['Kolay gelsin {y}.', 'Sağ ol.'], ['Eşine selam söyle {y}!', 'Söylerim!']];
 /* Araba sürücüsü */
 const TEAMSTER = {
   arrive: ['Hooop! Geldik.', 'Yük geldi! Sandıklar nereye?', 'Ohh, sonunda. Belim koptu.', 'Kimse yok mu? Mal geldi!'],
@@ -162,13 +168,13 @@ const NpcActs = {
     e.ang = Math.atan2(P.y - e.y, P.x - e.x); e.talk = null;
     this.setAnim(e, this.isKid(e) || chance(0.5) ? 'wave' : 'tiphat');
     e.pauseT = Math.max(e.pauseT || 0, 3);
-    Bubbles.add(e, this.fmtTalk(pick(pool), r.t), 2.6);
+    Bubbles.add(e, this.fmtTalk(this.freshLine(e, pool, 'hello'), r.t), 2.6);
     e.hiWait = this.t;
     return true;
   },
   snubbed(e, r, M) {
     const mood = this.isKid(e) ? 'kid' : this.moodOf(r);
-    Bubbles.add(e, this.fmtTalk(pick(SNUB[mood] || SNUB.plain), r.t), 2.8);
+    Bubbles.add(e, this.fmtTalk(this.freshLine(e, SNUB[mood] || SNUB.plain, 'snub'), r.t), 2.8);
     this.setAnim(e, { grumpy: 'hips', jolly: 'shrug', gossip: 'point', pious: 'cross', plain: 'shrug', kid: 'hips' }[mood] || null);
     e.pauseT = Math.max(e.pauseT || 0, 2.4);
     this.resOpinion(e, mood === 'grumpy' ? -5 : mood === 'shy' ? -1 : -3, 'snub');
@@ -176,7 +182,7 @@ const NpcActs = {
     // dedikoducu ya da huysuzsa yakındaki birine dert yanar
     if (mood === 'gossip' || mood === 'grumpy' || chance(0.3)) {
       const o = this.ents.find(o => o !== e && o.res && !o.dead && !o.talk && !(o.talkCd > this.clock) && !o.hostile && o.state !== 'flee' && dist2(o.x, o.y, e.x, e.y) < 70 * 70);
-      if (o) setTimeout(() => { if (!e.dead && !e.remove && !o.dead && !o.remove && !e.talk && !o.talk) this.startTalk(e, o, r.t, pick(SNUB_TALK)); }, 2600);
+      if (o) setTimeout(() => { if (!e.dead && !e.remove && !o.dead && !o.remove && !e.talk && !o.talk) this.startTalk(e, o, r.t, this.freshLine(e, SNUB_TALK, 'talk', o)); }, 2600);
     }
   },
   /* Oyuncu Selamla dediğinde: bekleyen selama karşılık verildiyse sevinir */
@@ -185,7 +191,7 @@ const NpcActs = {
     e.hiWait = 0;
     if (e.res) this.resOpinion(e, 3);
     this.setAnim(e, 'tiphat');
-    return pick(THANKS);
+    return this.freshLine(e, THANKS, 'ack');
   },
   /* Sakinler yolda birbirini selamlar */
   passTick(e) {
@@ -193,7 +199,7 @@ const NpcActs = {
     const o = this.ents.find(o => o !== e && o.res && !o.dead && !o.talk && o.mv > 0.1 && !(o.passCd > this.t) && dist2(o.x, o.y, e.x, e.y) < 24 * 24);
     if (!o || !chance(0.25)) return;
     e.passCd = o.passCd = this.t + rnd(40, 80);
-    const [a, b] = pick(PASS), fn = (x) => x.name.split(' ')[0];
+    const [a, b] = this.freshLine(e, PASS, 'pass', o), fn = (x) => x.name.split(' ')[0];
     Bubbles.add(e, a.replace('{y}', fn(o)).replace('{z}', fn(e)), 2);
     this.setAnim(e, chance(0.5) ? 'wave' : 'tiphat');
     setTimeout(() => { if (!o.dead && !o.remove) { Bubbles.add(o, b.replace('{y}', fn(o)).replace('{z}', fn(e)), 1.8); this.setAnim(o, 'tiphat'); } }, 900);
@@ -223,7 +229,7 @@ const NpcActs = {
         const p = new NPC(px, py, 'traveler', { money: rnd(1, 6) });
         p.town = t.id; p.job = { kind: 'passenger', b: pick(dests), t: rnd(0.8, 2) };
         this.addEnt(p);
-        if (chance(0.6)) setTimeout(() => { if (!p.dead && !p.remove) Bubbles.add(p, this.fmtTalk(pick(PASSENGER), t), 2.4); }, 700);
+        if (chance(0.6)) setTimeout(() => { if (!p.dead && !p.remove) Bubbles.add(p, this.fmtTalk(this.freshLine(p, PASSENGER, 'passenger'), t), 2.4); }, 700);
       }
     }
   },

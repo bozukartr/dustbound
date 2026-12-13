@@ -2449,7 +2449,7 @@ const GameSystems = {
         if (e.dead) continue;
         if (e.hostile && e.aggro) continue;
         const acts = this.npcActions(e);
-        // barışçıl atlıya E'ye dokununca selam verilir; eyerden çekmek basılı tutunca açılan seçeneklerde
+        // barışçıl atlıya E'ye dokununca selam verilir; eyerden çekmek X ile açılan seçeneklerde
         if (acts.length > 1 && acts[0].pull && !e.hostile && !e.bountyId && e.role !== 'bandit' && e.role !== 'target') acts.push(acts.shift());
         if (acts.length) add(e.x, e.y, e.res ? `${e.name} · ${this.occName(e.res)} <span class="dim">(${MOODS[this.moodOf(e.res)].n})</span>` : e.role === 'hunter' ? `${e.name} · ${Tr('Ödül Avcısı')}` : e.servant ? `${e.name} · ${SERVANTS[e.servant].n}` : e.guard ? `${e.name} · ${GUARD_TRAITS[e.guard.trait].n} ${Tr('Koruma')}` : e.name, acts, 3);
       }
@@ -2678,6 +2678,7 @@ const GameSystems = {
     if (e.role === 'child') { acts.push({ n: Tr('Oyna'), fn: () => { e.say(pick([Tr('Baba/Anne bak ne buldum!'), Tr('Hikaye anlatır mısın?'), Tr('Ben de büyüyünce kovboy olacağım!')])); } }); return acts; }
     acts.push({ n: Tr('Selamla'), mt: 1, fn: () => this.greet(e) });
     if (e.res && !e.res.temp && !e.bound) {
+      if (e.role !== 'romance' && !e.mourning && !e.talk) acts.push({ n: Tr('Sohbet Et'), mt: 1, fn: () => this.smallTalk(e) });
       acts.push({ n: Tr('Bugünkü Planını Sor'), mt: 1, fn: () => this.askPlans(e) });
       if (e.res.occ === 'elder' || e.res.occ === 'drifter' || this.moodOf(e.res) === 'gossip')
         acts.push({ n: Tr('Yöreyi Sor'), mt: 1, fn: () => this.askTrail(e) });
@@ -2692,7 +2693,7 @@ const GameSystems = {
     if (P.aiming && P.isArmed && e.state !== 'robbed' && !e.robbed) acts.push({ n: Tr('Soy'), fn: () => this.robNpc(e) });
     return acts;
   },
-  timeOfDay() { const h = this.hour; return h >= 5 && h < 11 ? 'morning' : h < 17 ? 'day' : h < 21 ? 'evening' : 'night'; },
+  timeOfDay() { const h = this.hour; return h < 5 || h >= 21 ? 'night' : h < 11 ? 'morning' : h < 17 ? 'day' : 'evening'; },
   greet(e) {
     const P = this.player, tod = this.timeOfDay();
     const env = this.envCache || {};
@@ -2709,13 +2710,13 @@ const GameSystems = {
     }
     if (ack) line = ack;
     else if (joke) line = joke;
-    else if (P.masked) line = pick(LINES.maskTown);
+    else if (P.masked) line = this.freshLine(e, LINES.maskTown);
     else if (rl) line = rl;
-    else if (P.clean < 20 && chance(0.5)) line = pick(LINES.dirty);
-    else if (P.drunk > 50) line = pick(LINES.drunk);
-    else if (this.honor < -40 && chance(0.7)) line = pick(LINES.greetLow);
-    else if (e.greetDay === this.day && chance(0.7)) line = pick(GREETS.again);
-    else if (this.honor > 40 && chance(0.35)) line = pick(LINES.greetHigh);
+    else if (P.clean < 20 && chance(0.5)) line = this.freshLine(e, LINES.dirty);
+    else if (P.drunk > 50) line = this.freshLine(e, LINES.drunk);
+    else if (this.honor < -40 && chance(0.7)) line = this.freshLine(e, LINES.greetLow);
+    else if (e.greetDay === this.day && chance(0.7)) line = this.freshLine(e, GREETS.again);
+    else if (this.honor > 40 && chance(0.35)) line = this.freshLine(e, LINES.greetHigh);
     else {
       let pool = GREETS[tod].slice();
       const role = e.isLaw ? 'law' : e.role === 'clerk' ? 'clerk' : e.role;
@@ -2724,12 +2725,12 @@ const GameSystems = {
       if (env.rain > 0.3 && chance(0.55)) pool = GREETS.rain;
       else if (this.coldness > 0.2 && chance(0.5)) pool = GREETS.snow;
       else if (this.hotness > 0.2 && chance(0.5)) pool = GREETS.hot;
-      line = pick(pool);
+      line = this.freshLine(e, pool);
     }
     e.greetDay = this.day;
     this.qEvent('greet', e);
     // önce oyuncu selam verir, NPC karşılık verir
-    UI.subtitle(P.name, pick(GREETS.reply[tod]), 1.3, true);
+    UI.subtitle(P.name, this.freshLine(P, GREETS.reply[tod], 'reply'), 1.3, true);
     e.ang = Math.atan2(P.y - e.y, P.x - e.x);
     setTimeout(() => { if (!e.dead && !e.remove) e.say(fmt(line), 3); }, 900);
     if (!P.greeted.has(e.id)) { P.greeted.add(e.id); this.addHonor(0.3); this.skillXp('charisma', 1.5); }
