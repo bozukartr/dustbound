@@ -135,6 +135,9 @@
     const fx = Math.sin(ang), fz = Math.cos(ang);
     for (const s of [-1, 1]) { const ox = Math.cos(ang) * s * 0.55, oz = -Math.sin(ang) * s * 0.55; K.drawHorse(D, HP, x + fx * 4.6 + ox, y, z + fz * 4.6 + oz, ang, t * speed * 2.4 + (s > 0 ? 0 : 1.3), false); }
   }
+  /* karga: koyu gövde, iki kanat çırpar (şafakta tarlanın üstünden geçer) */
+  function crowParts(L) { const b = new Mesh(L), w = new Mesh(L); b.box(0, 0, 0, 0.12, 0.1, 0.42, '#1a181c'); b.box(0, 0.01, 0.24, 0.05, 0.04, 0.08, '#2a2620'); w.box(0.3, 0, 0, 0.6, 0.025, 0.2, '#211d22'); w.box(0.58, 0, -0.03, 0.1, 0.02, 0.14, '#151316'); return { b: K.build(b), w: K.build(w) }; }
+  function drawCrow(D, G, x, y, z, ang, t) { const base = M4.chain(M4.tr(x, y, z), M4.ry(ang)), f = Math.sin(t * 11) * 0.7; D.push([G.b, base]); D.push([G.w, M4.chain(base, M4.rz(f))]); D.push([G.w, M4.chain(base, M4.ry(Math.PI), M4.rz(f))]); }
   /* martı: iki kanat çırpar */
   function gullParts(L) { const b = new Mesh(L), w = new Mesh(L); b.box(0, 0, 0, 0.14, 0.12, 0.5, '#f4f4f0'); b.box(0, 0.02, 0.28, 0.05, 0.04, 0.1, '#e0a030'); w.box(0.35, 0, 0, 0.7, 0.03, 0.22, '#e8e8e4'); w.box(0.68, 0, -0.02, 0.1, 0.03, 0.18, '#2a2a2a'); return { b: K.build(b), w: K.build(w) }; }
   function drawGull(D, G, x, y, z, ang, t) { const base = M4.chain(M4.tr(x, y, z), M4.ry(ang)), f = Math.sin(t * 9) * 0.6; D.push([G.b, base]); D.push([G.w, M4.chain(base, M4.rz(f))]); D.push([G.w, M4.chain(base, M4.ry(Math.PI), M4.rz(f))]); }
@@ -207,8 +210,8 @@
     for (const gx of [1.8, 5.2]) m.box(gx, 0, 13, 0.24, 1.75, 0.24, '#5a4030');
     m.at(1.9, 0, 13, 0, () => { m.T = M4.mul(m.T, M4.ry(0.9)); for (const yy of [0.35, 0.75, 1.15]) m.box(0, yy, 1.5, 0.08, 0.12, 3.0, '#8a6a48'); m.box(0, 0.3, 2.9, 0.1, 1.0, 0.1, '#6a5038'); });
     // ilan kâğıdı: doğuya bakan yüzde, sabah güneşinde
-    m.box(5.34, 0.78, 13, 0.02, 0.58, 0.44, '#efe6cc');
-    for (let k = 0; k < 6; k++) m.box(5.355, 1.24 - k * 0.07, 13 + (k === 0 ? 0 : 0.02), 0.01, 0.025, k === 0 ? 0.3 : 0.34 - (k % 2) * 0.08, '#3a3028');
+    m.box(5.34, 0.78, 13, 0.02, 0.58, 0.44, '#cdbf9e');
+    for (let k = 0; k < 6; k++) m.box(5.355, 1.24 - k * 0.07, 13 + (k === 0 ? 0 : 0.02), 0.01, k === 0 ? 0.04 : 0.03, k === 0 ? 0.3 : 0.34 - (k % 2) * 0.08, '#261e18');
     m.cyl(5.355, 0.92, 12.9, 0.05, 0.01, 8, '#a8281e', 'x'); m.box(5.36, 1.33, 13, 0.02, 0.04, 0.04, '#8a8a8a');      // mühür, çivi
     for (let k = 0; k < 5; k++) m.box(5.4, 0.62 - k * 0.07, 13.24, 0.06, 0.05, 0.07, '#6a6a70');                        // zincir
     m.box(5.42, 0.26, 13.24, 0.12, 0.14, 0.1, '#5a5a60');                                                               // asma kilit
@@ -223,95 +226,239 @@
     S.grade = { lift: [0.04, 0.02, 0.01], gain: [1.08, 1.0, 0.9], sat: 1.04, con: 1.08 };
     S.cloud = 0.4; S.cloudC = '#ffe0c8';
     done(S, [m, g]);
-    /* aile, araba, atlar; oyuncu ve atı: oyunun modelleri (js/cineactors.js). Akış satırlara göre kurulur (S.plan):
-         ilan: kapı direğindeki banka ilanına yakın çekim, babanın ilk sözü ilanın üstünden duyulur
-         konuşma: baba arabanın yanında, oyuncu atının önünde; konuşana omuz üstü çekim, duygulu satırda yakın çekim
-         veda: baba arabaya döner (oyuncunun yüzünde), aile arabası doğan güneşe gider (anne el sallar),
-         oyuncu atıyla batıya, Harlow'a sürer; vinç yükselip boş çiftliği ve ovayı gösterir */
+    /* Çiftlikte veda, film gibi: aile, araba ve atlar, oyuncu ve atı oyunun modelleriyle (js/cineactors.js). Kurgu satırların
+       zamanından kurulur (S.plan), satır yoksa (hikâye kapalı) aynı akış varsayılan zamanlarla oynar:
+          1 şafak: yolun batı ucundan geniş çekim; güneş arabanın ardından doğar, kargalar geçer; baba son ipi bağlar
+          2 ilan: kapı direğindeki banka ilanına yakın çekim; babanın ilk sözünde netlik kapının önündeki oyuncuya kayar
+          3 baba: oyuncunun omzunun üstünden; ipi bırakıp döner, doğuyu gösterir
+          4 oyuncu: yakın çekim, gözü ovada
+          5 baba: yakın çekim, başı öne düşer
+          6 ikili: baba yanına gelir, elini omzuna koyar, Sully'yi söyler; omzuna iki kez vurur, bırakır
+          7 baba arabaya yürür (oyuncunun omzunun üstünden), sürücü yerine tırmanırken kesilir
+          8 sürücü yeri: dizginleri alır, şaklatır; araba kıpırdar, kamera arabayla kayar
+          9 kalkış: oyuncunun arkasından, araba doğan güneşe gider; anne dönüp el sallar; ana tema yükselir
+         10 oyuncu: yakın çekim; arabanın ardından bakar, başını eğer, atına döner
+         11 batıya sürüş: vinç yükselip boş çiftliği ve ovayı gösterir; yer adı
+       Yakın çekimlerde alan derinliği (cam.dof): arka plan flu, ilan çekiminde netlik ilandan oyuncuya kayar. */
+    S.grade = { lift: [0.0, 0.025, 0.05], gain: [1.12, 1.0, 0.86], sat: 1.06, con: 1.1 };
     const fa = kinLook(look, 'm', R), mo = kinLook(look, 'f', R);
-    const WB = K.build(wagonMesh(L, null)), WH = K.build(wheelMesh(L));
+    const WB = K.build(wagonMesh(L, null)), WH = K.build(wheelMesh(L)), CR = crowParts(L);
     const FA = new K.Human(L, fa, { seed: 11 }), MO = new K.Human(L, mo, { seed: 12 }), PL = new K.Human(L, look, { seed: 13 });
     const hcol = o.horseCol || '#6a4a2e', PH = new K.Horse(L, { col: hcol, mane: '#1a1410', saddle: true, bags: true }, { seed: 4 });
     const WHS = [new K.Horse(L, { col: '#5a4030', mane: '#2a1c14', saddle: false }, { harness: true, seed: 5 }), new K.Horse(L, { col: '#7a6a58', mane: '#3a2a1e', saddle: false }, { harness: true, seed: 6 })];
-    const WX0 = 10.8, WZ = RZ + 1, FP = [7.35, 0, 15.3], PP = [5.8, 0, 15.05], HPOS = [3.4, 0, 15.75], EAST = [80, 3, 18], WEST = [-60, 1.6, 22], PLAINS = [34, 1.0, 64];
-    const OUT = [1.7, 4.2, 5.2];   // vedanın çekimleri: oyuncunun yüzü, gün doğumuna giden araba, batıya sürüş
-    const tl = { T: K.talk([], { F: 'S' }), a: 3.6 };
-    tl.go = tl.a + OUT[0]; tl.ride = tl.go + OUT[1];
-    // arabanın yolu: kalkınca yavaşça hızlanır (2 sn'de 2.3 m/sn)
-    const wDist = (t) => { const u = Math.max(0, t - tl.go - 0.2); return u < 2 ? 0.575 * u * u : 2.3 + 2.3 * (u - 2); };
-    const rDist = (t) => Math.max(0, t - tl.ride + 0.6) * 3.7;   // oyuncunun atı: tırıs
-    // aile arabası: anne sürücü yerinde, baba vedadan sonra yanında; arabanın kökü doğuya bakar
+    const WX0 = 9.6, WZ = RZ + 1, PP = [5.8, 0, 15.05], HPOS = [3.4, 0, 15.75];
+    const FT = [8.3, 0, 15.42];                                   // babanın son ipi bağladığı yer: arabanın sol arka köşesi
+    const ROPE = [[8.04, 1.4, 15.98], [8.6, 1.48, 15.98]];         // iki elin çektiği ip (arabanın yan tahtası)
+    const CLIMB = [10.74, 0, 15.6];                                // sürücü yerine tırmandığı yer: ön tekerleğin yanı
+    const RAIL = [10.86, 2.14, 16.05];                             // tırmanırken tutunduğu oturak kenarı
+    const EAST = [80, 3, 18], WEST = [-60, 1.6, 22], PLAINS = [12, 1.4, 60], NOTICE = [5.36, 1.06, 13.0];
+    const FC = V.add(PP, V.norm(V.sub(FT, PP)).map(v => v * 0.74));   // omza el koyarken durduğu yer
+    const yawTo = (a, b) => Math.atan2(b[0] - a[0], b[2] - a[2]);
+    const lerpA = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; };
+    const W1 = Math.hypot(FC[0] - FT[0], FC[2] - FT[2]), W2 = Math.hypot(CLIMB[0] - FC[0], CLIMB[2] - FC[2]);
+    const tl = { T: K.talk([], { F: 'S' }) };
+    /* zamanlar: satırların gerçek süresinden (seslendirme); satır yoksa varsayılan */
+    const times = () => {
+      const L = tl.T.L, ln = (i, t0, vd) => L[i] ? { t: L[i].t, e: L[i].t + Math.min(L[i].d, L[i].vd || L[i].d) } : { t: t0, e: t0 + vd };
+      const l1 = ln(0, 6.4, 4.4), l2 = ln(1, l1.e + 0.65, 2.5), l3 = ln(2, l2.e + 1.25, 1.9), l4 = ln(3, l3.e + 1.9, 3.1);
+      const T = { l1, l2, l3, l4 };
+      T.turn = l1.t + 0.25;                       // ipi bırakıp oyuncuya döner
+      T.step = l3.e + 0.35; T.arrive = T.step + W1 / 1.3;   // yanına yürür
+      T.hand = T.arrive + 0.12;                   // eli omza
+      T.pat = l4.e + 0.12;                        // iki kez vurur
+      T.leave = l4.e + 0.85;                      // eli bırakır, döner, arabaya yürür
+      T.walk = T.leave + 0.85; T.climb = T.walk + W2 / 1.4;
+      T.cut = T.climb + 0.5;                      // tırmanırken kesilir: sürücü yerinde
+      T.flick = T.cut + 0.85; T.go = T.cut + 1.25;
+      T.dep = T.cut + 2.9; T.cu2 = T.dep + 5.2; T.ride = T.cu2 + 2.6; T.end = T.ride + 6.6;
+      return T;
+    };
+    Object.assign(tl, times());
+    // arabanın yolu: kalkınca yavaşça hızlanır (2 sn'de 2.3 m/sn); oyuncunun atı tırıs
+    const wDist = (t) => { const u = Math.max(0, t - tl.go); return u < 2 ? 0.575 * u * u : 2.3 + 2.3 * (u - 2); };
+    const rDist = (t) => Math.max(0, t - tl.ride + 0.6) * 3.7;
+    const wagonBase = (t) => M4.chain(M4.tr(WX0 + wDist(t), 0, WZ), M4.ry(Math.PI / 2));
+    // sürücü yeri: arabanın önü (yerel z 1.35), oturak 2.1 m; yerel +x kuzey (baba), -x güney (anne)
+    const seat = (t, sx) => M4.chain(wagonBase(t), M4.tr(sx, K.sitY(2.1), 1.35), K.AXM, new Float32Array([K.HS, 0, 0, 0, 0, K.HS, 0, 0, 0, 0, K.HS, 0, 0, 0, 0, 1]));
     const drawWagon3 = (D, t) => {
-      const d = wDist(t), x = WX0 + d, base = M4.chain(M4.tr(x, 0, WZ), M4.ry(Math.PI / 2));
+      const d = wDist(t), x = WX0 + d, base = wagonBase(t);
       D.push([K.blob(), M4.chain(M4.tr(x, 0.05, WZ), M4.ry(Math.PI / 2), SC(1.6, 1, 2.6)), 0.3]);
       D.push([WB, base]);
       for (const [wx, wz] of [[1.05, 1.1], [-1.05, 1.1], [1.05, -1.1], [-1.05, -1.1]]) D.push([WH, M4.chain(base, M4.tr(wx, 0.62, wz), M4.ry(wx > 0 ? 0 : Math.PI), M4.rx(d / 0.62 * (wx > 0 ? 1 : -1)))]);
-      const mv = d > 0.05 ? Math.min(0.42, 0.15 + d * 0.1) : 0;
-      WHS.forEach((H, i) => { const s = i ? 1 : -1, hx = x + 4.5, hz = WZ + s * 0.6; H.draw(D, H.root([hx, 0, hz], Math.PI / 2), mv ? D3.HPOSE.walk(K.gait(d, 'horse') + i * 1.3, mv) : D3.HPOSE.stand(t, i * 2.1, 0)); });
-      // sürücü yeri: arabanın önü (yerel z 1.35), oturak 2.1 m
-      const seat = (sx) => M4.chain(base, M4.tr(sx, K.sitY(2.1), 1.35), M4.ry(0), K.AXM, new Float32Array([K.HS, 0, 0, 0, 0, K.HS, 0, 0, 0, 0, K.HS, 0, 0, 0, 0, 1]));
-      const waving = t > tl.go + 1.0;
-      MO.act(D, t, { R: seat(0.42), base: K.P.sit(t, 12), arms: waving ? null : 'reins', talk: tl.T, key: 'M', other: t < tl.go ? FA : PL, gest: 0, blob: false,
-        pose: waving ? (p) => { p[6] = [-0.35, 0, 2.6 + Math.sin(t * 7) * 0.25]; p[7] = [0, 0, 0.55 + Math.sin(t * 7 + 1) * 0.3]; p[4] = [0.1, 0, 0.7]; p[5] = [0, 0, 0.9]; } : null });
-      if (t >= tl.go) FA.act(D, t, { R: seat(-0.42), base: K.P.sit(t, 11), arms: 'lap', other: PL, blob: false });
+      // koşum atları: dizgin şaklayınca öne asılır, sonra yürür
+      const mv = d > 0.02 ? Math.min(0.42, 0.18 + d * 0.1) : 0, lean = kk(t, tl.flick, tl.flick + 0.3) * (1 - kk(t, tl.go + 0.6, tl.go + 1.4));
+      WHS.forEach((H, i) => {
+        const s = i ? 1 : -1, pose = mv ? D3.HPOSE.walk(K.gait(d, 'horse') + i * 1.3, mv) : D3.HPOSE.stand(t, i * 2.1, lean * 0.6);
+        H.draw(D, H.root([x + 4.5, 0, WZ + s * 0.6], Math.PI / 2), pose);
+      });
       return x;
+    };
+    /* baba: zamana göre yeri, yönü ve işi */
+    const father = (D, t) => {
+      const T = tl.T;
+      if (t >= tl.cut) {
+        // sürücü yerinde: dizginler elinde; şaklatınca kollar bir an kalkıp iner
+        const fl = Math.max(0, Math.sin(cl01((t - tl.flick) / 0.32) * Math.PI));
+        FA.act(D, t, { R: seat(t, 0.42), base: K.P.sit(t, 11, 0.05), arms: 'reins', look: EAST, lookK: 0.8, blob: false,
+          pose: fl ? (p) => { p[4] = [p[4][0], p[4][1], p[4][2] + 0.5 * fl]; p[6] = [p[6][0], p[6][1], p[6][2] + 0.5 * fl]; p[5] = [0, 0, p[5][2] - 0.4 * fl]; p[7] = [0, 0, p[7][2] - 0.4 * fl]; } : null });
+        return;
+      }
+      let pos = FT, yaw = 0, base = null, reach = null, look = null, lookK = 1, walkD = 0;
+      const toP = yawTo(FT, PP), atC = yawTo(FC, PP), toClimb = yawTo(FC, CLIMB);
+      if (t < tl.turn) {
+        // son ipi bağlar: iki el ipte, ritimle çeker; gövde öne eğik, gözü ipte
+        const pull = Math.sin(t * 5.2), k = 1 - kk(t, tl.turn - 0.35, tl.turn);
+        reach = [{ side: 1, p: V.add(ROPE[0], [0, -0.05 * Math.max(0, pull), -0.06 * Math.max(0, pull)]), w: k }, { side: -1, p: V.add(ROPE[1], [0, 0.03 * pull, -0.05 * Math.max(0, -pull)]), w: k }];
+        look = ROPE[1]; lookK = 1;
+        base = K.P.stand(t, 11); base[2] = [base[2][0], base[2][1], (base[2][2] || 0) + 0.28 * k + 0.04 * Math.max(0, pull) * k];
+      } else if (t < tl.step) {
+        yaw = lerpA(0, toP, kk(t, tl.turn, tl.turn + 0.65));
+        if (t < tl.turn + 0.65) { const u = cl01((t - tl.turn) / 0.65); base = K.P.walk(K.gait(0.45 * u, 'h'), 0.35 * Math.sin(u * Math.PI), t, 11); }
+      } else if (t < tl.arrive) {
+        // yanına yürür (yavaşça hızlanıp durur)
+        const u = cl01((t - tl.step) / (tl.arrive - tl.step)), k = u * u * (3 - 2 * u);
+        pos = V.lerp(FT, FC, k); yaw = toP; walkD = W1 * k; base = K.P.walk(K.gait(walkD, 'h'), 0.5 * Math.sin(u * Math.PI) + 0.12, t, 11);
+      } else if (t < tl.leave + 0.3) {
+        pos = FC; yaw = atC;
+        // eli omzunda: kalkar, durur; sonunda iki kez vurur; bırakır
+        const pat = t > tl.pat && t < tl.pat + 0.62 ? Math.abs(Math.sin((t - tl.pat) / 0.31 * Math.PI)) : 0;
+        const w = kk(t, tl.hand, tl.hand + 0.55) * (1 - kk(t, tl.leave, tl.leave + 0.3));
+        const sh = PL.at(2, [-0.35, 18.7 + pat * 0.9, -3.0]);
+        if (sh && w > 0) reach = { side: 1, p: sh, w };
+      } else if (t < tl.walk) {
+        // döner (yerinde bir iki adım)
+        pos = FC; const u = cl01((t - tl.leave - 0.3) / 0.55); yaw = lerpA(atC, toClimb, ease(u));
+        base = K.P.walk(K.gait(0.5 * u, 'h'), 0.3 * Math.sin(u * Math.PI), t, 11); lookK = 0.4;
+      } else if (t < tl.climb) {
+        const u = cl01((t - tl.walk) / (tl.climb - tl.walk)), k = u < 0.85 ? u / 0.85 * 0.92 : 0.92 + (u - 0.85) / 0.15 * 0.08;
+        pos = V.lerp(FC, CLIMB, k); yaw = lerpA(toClimb, 0, kk(u, 0.8, 1)); walkD = W2 * k;
+        base = K.P.walk(K.gait(walkD, 'h'), 0.55 - 0.4 * kk(u, 0.8, 1), t, 11); look = [CLIMB[0] + 1, 1.9, CLIMB[2] + 1]; lookK = 0.5;
+      } else {
+        // tırmanır: sağ ayak basamakta, eller oturağın kenarında; gövde yükselir
+        const u = cl01((t - tl.climb) / 0.5);
+        pos = [CLIMB[0], 0.32 * ease(u), CLIMB[2] + 0.18 * ease(u)]; yaw = 0;
+        base = K.P.stand(t, 11); base[10] = [-0.05, 0, 0.95 * ease(cl01(u * 2))]; base[11] = [0, 0, -1.25 * ease(cl01(u * 2))]; base[2] = [0, 0, 0.18 * u];
+        reach = [{ side: 1, p: V.add(RAIL, [-0.18, 0, 0]), w: ease(cl01(u * 1.6)) }, { side: -1, p: V.add(RAIL, [0.22, 0, 0]), w: ease(cl01(u * 1.6)) }];
+        look = RAIL;
+      }
+      FA.act(D, t, { R: FA.root(pos, yaw), base, talk: T, key: 'S', other: PL, otherKey: 'P', pointAt: EAST, reach, look, lookK });
+    };
+    /* oyuncu: kapının önünde, atının yanında */
+    const player = (D, t) => {
+      const T = tl.T;
+      if (t >= tl.ride) {
+        const d = rDist(t), x = HPOS[0] - d, z = HPOS[2] + (RZ - 0.25 - HPOS[2]) * K.sm(d / 6);
+        PH.draw(D, PH.root([x, 0, z], -Math.PI / 2), D3.HPOSE.walk(K.gait(d, 'trot'), 0.6));
+        PL.act(D, t, { R: PH.seat(), base: K.P.ride(t, 0.6, K.gait(d, 'trot'), 13), arms: 'reins', look: WEST, blob: false });
+        return;
+      }
+      // atı otlar; oyuncu ona dönünce başını kaldırır
+      PH.draw(D, PH.root(HPOS, -Math.PI / 2 + 0.12), t < tl.cu2 + 1.2 ? D3.HPOSE.graze(t, 4.2) : D3.HPOSE.stand(t, 4.2, 0));
+      let yaw = Math.PI / 2 + 0.05, look = null, base = null, arms = 'belt';
+      const wag = [WX0 + 4 + wDist(t), 1.9, WZ];
+      if (t >= tl.hand && t < tl.l4.t) look = (tt, to) => to === 'other' ? V.add(FA.head || [FC[0], 1.62, FC[2]], [0, -0.55, 0]) : null;   // eli omzunda: başı önde
+      if (t >= tl.hand) arms = null;
+      if (t >= tl.leave + 0.3 && t < tl.go) look = (tt, to) => FA.head ? V.add(FA.head, [0, -0.1, 0]) : null;   // babasının ardından bakar
+      if (t >= tl.go) look = wag;
+      if (t >= tl.cu2 + 0.9 && t < tl.cu2 + 1.5) look = [PP[0] + 1.6, 0.6, PP[2]];   // başı öne düşer
+      if (t >= tl.cu2 + 1.5) {
+        // atına döner
+        const u = cl01((t - tl.cu2 - 1.5) / 0.95);
+        yaw = lerpA(Math.PI / 2 + 0.05, yawTo(PP, HPOS), ease(u)); look = V.add(HPOS, [0, 1.6, 0]);
+        if (u < 1) base = K.P.walk(K.gait(0.6 * u, 'h'), 0.35 * Math.sin(u * Math.PI), t, 13);
+      }
+      PL.act(D, t, { R: PL.root(PP, yaw), base, talk: T, key: 'P', other: t < tl.leave + 0.3 ? FA : null, otherKey: 'S', away: PLAINS, look, arms, armsK: 0.6 });
+    };
+    /* anne: sürücü yerinin güney yanında; önce dizginler onda, babaya ve oğluna bakar; araba kalkınca dönüp el sallar */
+    const mother = (D, t) => {
+      const wave = t > tl.go + 0.9, k = kk(t, tl.go + 0.6, tl.go + 1.4);
+      MO.act(D, t, { R: seat(t, -0.42), base: K.P.sit(t, 12, 0.04), arms: t < tl.cut ? 'reins' : wave ? null : 'lap', talk: tl.T, key: 'M',
+        other: t < tl.cut ? (t < tl.step ? FA : PL) : FA, look: wave ? [PP[0], 1.6, PP[2]] : null, lookK: wave ? 0.9 : 1, gest: 0, blob: false,
+        pose: k > 0 ? (p) => {
+          // geriye döner (sola: kuzeybatıdaki oğluna), sol kolu havada sallanır
+          p[2] = [p[2][0], (p[2][1] || 0) + 0.75 * k, p[2][2]];
+          if (wave) { p[4] = [0.35, 0, 2.55 + Math.sin(t * 6.5) * 0.25]; p[5] = [0, 0, 0.55 + Math.sin(t * 6.5 + 1) * 0.3]; }
+        } : null });
+    };
+    /* kargalar: şafakta tarlanın üstünden geçer */
+    const crows = (D, t) => {
+      if (t > tl.l1.t) return;
+      for (let i = 0; i < 4; i++) {
+        const u = t - 0.4 - i * 0.35, x = 12 + i * 1.6 + Math.sin(i * 2.3) * 1.2, y = 9.5 + i * 0.6 + Math.sin(u * 1.1 + i) * 0.3, z = 2 + u * 6.2 + i * 0.8;
+        if (u > 0) drawCrow(D, CR, x, y, z, 0.15, t * (1 + i * 0.07) + i);
+      }
     };
     S.plan = (lines, dur) => {
       tl.T = K.talk(lines, { F: 'S' });
-      const last = tl.T.L[tl.T.L.length - 1];
-      tl.a = last ? last.t + Math.min(last.d, last.vd + 0.3) : 3.6;
-      tl.go = tl.a + OUT[0]; tl.ride = tl.go + OUT[1];
-      const total = Math.max(dur || 0, tl.ride + OUT[2]);
-      S.capAt = tl.ride + 0.6; S.capEnd = total;
-      const hP = () => PL.head || [PP[0], 1.6, PP[2]], hF = () => FA.head || [FP[0], 1.62, FP[2]];
-      const cams = K.dialogCams(hP, hF, 1, { ots: { fov: 0.5 } });
-      return K.cutDialog({ talk: tl.T, total, min: 1.8,
-        // ilan: kapı direğinde, yavaşça yaklaşır
-        est: { d: lines.length ? 0 : 3.6, through: true, cam: (t, u) => ({ e: [6.9 - u * 0.45, 1.1 + u * 0.06, 13.7 - u * 0.22], c: [5.3, 0.95, 13.02], fov: 0.62, shake: 0.004 }) },
-        cam: (kind, who, l) => cams(kind, who === 'P' ? 'P' : 'S', l),
-        out: { seq: [
-          // oyuncunun yüzü: babası arabaya dönerken
-          { d: OUT[0], hard: true, cam: K.setup.cu(hP, () => [FP[0] + 1, 1.6, FP[2] + 0.4], 1, { dist: 1.9, fov: 0.46 }) },
-          // aile arabası doğan güneşe: oyuncu önde, sırtı kameraya
-          { d: OUT[1], cam: (t, u) => ({ e: [PP[0] - 2.4 - u * 0.3, 1.75, PP[2] - 1.5], c: [WX0 + 6 + wDist(t) * 0.6, 1.5, WZ + 0.3], fov: 0.72 }) },
-          // batıya sürüş: vinç yükselir, boş çiftlik ve ova
-          { d: OUT[2], cam: (t, u) => { const x = 2 - rDist(t), k = ease(u); return { e: V.lerp([x - 6.5, 1.6, RZ + 4.2], [x + 9, 7.5, RZ + 12.5], k), c: V.lerp([x + 0.4, 1.9, RZ], [x - 30, -1, RZ - 2], ease(cl01((u - 0.25) / 0.75))), fov: 0.8 }; } },
-        ] } });
+      Object.assign(tl, times());
+      const total = Math.max(dur || 0, tl.end);
+      S.capAt = tl.ride + 0.8; S.capEnd = total;
+      S.sound.music.at = tl.dep - 0.6;
+      const hP = () => PL.head || [PP[0], 1.62, PP[2]], hF = () => FA.head || [FT[0], 1.62, FT[2]];
+      const cams = K.dialogCams(hP, hF, 1, { ots: { fov: 0.5, back: 1.3, off: 0.72, dof: 0.75 }, cu: { fov: 0.42, dist: 1.85, dof: 0.85 } });
+      const { l1, l2, l3 } = tl;
+      const SH = [
+        // 1 şafak: yolun batı ucundan; güneş arabanın ardından doğar
+        [0, (t, u) => { const k = ease(u); return { e: V.lerp([-31, 2.6, 18.8], [-25, 2.0, 18.2], k), c: V.lerp([12, 3.2, 9], [12, 2.6, 9.5], k), fov: 0.7 }; }],
+        // 2 ilan: yakından, yavaş kayar; babanın ilk sözünde netlik oyuncuya kayar
+        [l1.t - 2.2, (t, u) => { const k = ease(u), rf = K.sm((t - l1.t - 0.55) / 1.0);
+          return { e: V.lerp([6.72, 1.16, 12.28], [6.62, 1.14, 12.4], k), c: V.lerp([5.5, 1.2, 13.72], [5.56, 1.3, 13.95], k), fov: 0.85, dof: 1.0, focus: V.lerp(NOTICE, hP(), rf) }; }],
+        // 3 baba: oyuncunun omzunun üstünden
+        [l1.t + 2.2, cams('ots', 'S', tl.T.L[0])],
+        // 4 oyuncu: yakın çekim, gözü ovada
+        [l2.t - 0.12, cams('cu', 'P', tl.T.L[1])],
+        // 5 baba: yakın çekim, başı öne düşer
+        [l2.e + 0.5, cams('cu', 'S', tl.T.L[2] || { m: 'sad' })],
+        // 6 ikili: güneyden, yandan; ikisinin ortasına yavaşça yaklaşır
+        [l3.e + 0.4, (t, u) => { const a = hP(), b = hF(), m = V.lerp(a, b, 0.5), d = 3.25 - 0.35 * ease(u);
+          return { e: [m[0] + 0.25, m[1] + 0.02, m[2] + d], c: [m[0], m[1] - 0.16, m[2]], fov: 0.55, dof: 0.45, focus: m }; }],
+        // 7 baba arabaya yürür: oyuncunun sağ omzunun üstünden
+        [tl.leave + 0.35, (t, u) => { const f = hF(); return { e: [PP[0] - 1.18, 1.74, PP[2] + 0.62], c: V.add(f, [0, -0.2, 0]), fov: 0.55, dof: 0.55, focus: f }; }],
+        // 8 sürücü yeri: kuzeydoğudan; araba kalkınca kamera onunla kayar
+        [tl.cut, (t, u) => { const dx = wDist(t), f = FA.head || [11, 2.9, 16.6];
+          return { e: [12.3 + dx * 0.85, 2.86, 14.75 - u * 0.12], c: [10.95 + dx, 2.76, 16.9], fov: 0.5, dof: 0.6, focus: f }; }],
+        // 9 kalkış: oyuncunun arkasından; araba doğan güneşe gider
+        [tl.dep, (t, u) => ({ e: [PP[0] - 1.45, 1.62, PP[2] + 0.3], c: [WX0 + 1.2 + wDist(t) * 0.92, 1.85 + u * 0.15, WZ - 0.35], fov: 0.58 - u * 0.08, dof: 0.45, focus: [WX0 + wDist(t), 1.8, WZ] })],
+        // 10 oyuncu: yakın çekim; arabanın ardından bakar, sonra atına döner
+        [tl.cu2, K.setup.cu(hP, () => [WX0 + 6 + wDist(tl.cu2), 1.9, WZ], 1, { dist: 1.8, fov: 0.42, nk: 0.55, dof: 0.9 })],
+        // 11 batıya sürüş: vinç yükselir
+        [tl.ride, (t, u) => { const x = HPOS[0] - rDist(t), k = ease(u);
+          return { e: V.lerp([x + 4.2, 1.3, RZ + 1.9], [x + 11, 8.5, RZ + 13], k), c: V.lerp([x - 0.6, 1.7, RZ - 0.2], [x - 34, -1, RZ - 3], ease(cl01((u - 0.2) / 0.8))), fov: 0.8 }; }],
+      ];
+      // satırlar kısa ya da yoksa çekimler sıralı kalsın
+      for (let i = 1; i < SH.length; i++) SH[i][0] = Math.max(SH[i][0], SH[i - 1][0] + 0.6);
+      return SH.map(([t0, cam], i) => ({ d: (i + 1 < SH.length ? SH[i + 1][0] : total) - t0, cam, cut: i ? 'hard' : undefined }));
     };
     S.dyn = (t, D) => {
-      const T = tl.T;
       drawWagon3(D, t);
-      if (t < tl.ride) {
-        // oyuncu atının önünde; konuşma bitince arabaya, sonra uzaklaşan aileye bakar
-        PH.draw(D, PH.root(HPOS, -Math.PI / 2 + 0.12), D3.HPOSE.stand(t, 4.2, 0));
-        PL.act(D, t, { R: PL.root(PP, Math.PI / 2 + 0.05), talk: T, key: 'P', other: t < tl.go ? FA : null, otherKey: 'S', away: PLAINS, look: t >= tl.go ? [WX0 + 4 + wDist(t), 1.9, WZ] : null, arms: t >= tl.go ? null : 'belt', armsK: 0.6 });
-        if (t < tl.go) {
-          // baba: konuşurken oyuncuya döner; sonra arkasını dönüp arabaya yürür
-          const u = cl01((t - tl.a - 0.25) / 1.3), yaw = -Math.PI / 2 + Math.PI * ease(cl01(u * 1.6)), dx = 1.6 * ease(u);
-          const walk = u > 0.15 && u < 1;
-          FA.act(D, t, { R: FA.root([FP[0] + dx, 0, FP[2] + dx * 0.4], yaw), base: walk ? K.P.walk(K.gait(dx, 'h'), 0.5, t, 11) : null, talk: T, key: 'S', other: PL, otherKey: 'P', pointAt: EAST, lookK: walk ? 0.3 : 1 });
-        }
-        S.focus = [PP[0], 1, PP[2]];
-      } else {
-        const d = rDist(t), x = 2 - d;
-        PH.draw(D, PH.root([x, 0, RZ - 0.3], -Math.PI / 2), D3.HPOSE.walk(K.gait(d, 'trot'), 0.6));
-        PL.act(D, t, { R: PH.seat(), base: K.P.ride(t, 0.6, K.gait(d, 'trot'), 13), arms: 'reins', look: WEST, blob: false });
-        S.focus = [x, 1, RZ];
-      }
+      player(D, t);      // önce oyuncu: babanın eli onun omzuna uzanır
+      father(D, t);
+      mother(D, t);
+      crows(D, t);
+      S.focus = t >= tl.ride ? [HPOS[0] - rDist(t), 1, RZ] : t >= tl.cut && t < tl.dep ? [WX0 + 1.35 + wDist(t), 2, WZ] : [PP[0] + 1.2, 1, PP[2]];
     };
-    S.lineAt = 1.2; S.tail = OUT[0] + OUT[1] + OUT[2] + 0.2;
-    S.sound = { rev: 'open', voRev: 0.5, amb: { wind: 0.09 }, cues: [[0.5, 'bird', { vol: 0.3 }], [2.9, 'horse_neigh', { vol: 0.24 }]],
+    S.lineAt = 6.4; S.tail = 22.3; S.fadeIn = 2.0; S.fadeOut = 1.6;
+    S.sound = { rev: 'open', voRev: 0.5, amb: { wind: 0.1 },
+      // menünün teması şafakta susar; kalkışta ana tema baştan yükselir
+      music: { start: 0, at: 30, from: 4.6, vol: 1, fade: 3.5 },
+      cues: [[0.5, 'bird', { vol: 0.28 }], [1.7, 'hawk', { vol: 0.2 }], [0.9, 'rope', { vol: 0.12 }], [2.9, 'rope', { vol: 0.1 }], [3.4, 'horse_neigh', { vol: 0.16 }]],
       tick: (t, t0, play) => {
-        if (t0 < tl.go + 0.3 && t >= tl.go + 0.3) play('horse_neigh', { vol: 0.3 });
+        const at = (x) => t0 < x && t >= x;
+        // babanın adımları
+        for (const b of K.beats(t0, t, tl.step, tl.arrive, 1.9)) play('step_dirt', { vol: 0.16 });
+        for (const b of K.beats(t0, t, tl.walk, tl.climb, 1.9)) play('step_dirt', { vol: 0.14 });
+        if (at(tl.climb + 0.2)) play('thud', { vol: 0.16 });
+        if (at(tl.flick)) play('rope', { vol: 0.3 });
+        if (at(tl.go + 0.3)) play('horse_neigh', { vol: 0.3 });
         for (const b of K.beats(t0, t, tl.go + 0.4, tl.go + 9, 2.4)) play('hoof_dirt', { vol: 0.42 * Math.max(0.12, 1 - (b - tl.go) / 8) });   // araba atları uzaklaşır
         for (const b of K.beats(t0, t, tl.ride - 0.4, tl.ride + 8, 5.0)) play('hoof_dirt', { vol: 0.55 * Math.max(0.2, 1 - (b - tl.ride) / 7) });   // oyuncunun atı
-        if (t0 < tl.ride + 1.8 && t >= tl.ride + 1.8) play('bird', { vol: 0.25 });
+        if (at(tl.ride + 1.8)) play('bird', { vol: 0.25 });
       } };
     S.cap = { n: Tr('Harlow Ovaları'), s: Tr('Toprak gitti. Ova kaldı.') };
     S.particles = (t, add) => {
       if (Math.random() < 0.5) add([R.range(-6, 12), R.range(0.3, 2.5), R.range(10, 20)], [R.range(0.3, 0.8), R.range(-0.05, 0.1), R.range(-0.1, 0.1)], [1, 0.92, 0.75, 0.5], -1, 3);   // güneşte uçuşan toz
       if (t > tl.go + 0.3) { const x = WX0 + wDist(t); if (Math.random() < 0.7) add([x - 1.6 + R.range(-0.6, 0.6), 0.2, WZ + R.range(-0.8, 0.8)], [R.range(-1.2, -0.3), R.range(0.2, 0.7), R.range(-0.3, 0.3)], [0.82, 0.68, 0.5, 0.55], 1.4, 1.8); }
-      if (t > tl.ride) { const x = 2 - rDist(t); if (Math.random() < 0.6) add([x + 0.8, 0.2, RZ + R.range(-0.4, 0.4)], [R.range(0.5, 1.5), R.range(0.2, 0.6), R.range(-0.3, 0.3)], [0.82, 0.68, 0.5, 0.5], 1.1, 1.4); }
+      if (t > tl.ride) { const x = HPOS[0] - rDist(t); if (Math.random() < 0.6) add([x + 0.8, 0.2, RZ + R.range(-0.4, 0.4)], [R.range(0.5, 1.5), R.range(0.2, 0.6), R.range(-0.3, 0.3)], [0.82, 0.68, 0.5, 0.5], 1.1, 1.4); }
     };
     return S;
   });

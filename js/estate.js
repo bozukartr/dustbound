@@ -365,7 +365,8 @@ const EstateSystems = {
     if (this.law.level > 0) { UI.feed(Tr('Arabacın kanunu görünce faytonu durdurdu: "İnin, ben bu işe karışmam!"'), 'warn'); this.rideEnd(false); return; }
     if ((P.hitT || 0) > R.hitT) { UI.feed(Tr('Saldırıya uğradın! Arabacı faytonu durdurdu.'), 'warn'); this.rideEnd(false); return; }
     // yolu atlamak için onay tuşu basılı tutulur
-    if (Input.down('confirm')) { R.hold += dt; if (R.hold >= 1) { R.hold = 0; this.rideSkip(); return; } }
+    // dokunmatikte Etkileşim düğmesi (ekranda onay tuşu yok)
+    if (Input.down('confirm') || (Input.device === 'touch' && Input.down('interact'))) { R.hold += dt; if (R.hold >= 1) { R.hold = 0; this.rideSkip(); return; } }
     else R.hold = Math.max(0, R.hold - dt * 3);
     // hızlanarak kalkar, varmadan önce yavaşlar
     R.v = Math.min(CARRIAGE_SPD, R.v + 55 * dt);

@@ -458,6 +458,12 @@
         if (ol) { const u = t - ol.t; for (const c of ol.acc) if (hsh(ol.sd, Math.round(c.t * 10)) < 0.28) { const x = (u - c.t - 0.3) / 0.22; nod -= 0.09 * Math.exp(-x * x); } }
       }
     }
+    // 2b) sahnenin istediği uzanmalar (omza konan el, ip çeken eller): dünyadaki noktaya, ağırlıkla (0-1); hedef her kare
+    //     çözülür (önbelleksiz), böylece el kayan hedefi yumuşakça izler
+    if (o.reach) for (const r of [].concat(o.reach)) if (r && r.p && r.w > 0) {
+      const v = M4.pt(torsoInv(), r.p), q = cp(p); D3.reach(q, r.side || 1, v, null);
+      mixArm(p, q, Math.min(1, r.w), (r.side || 1) < 0 ? [4, 5] : [6, 7]);
+    }
     // 3) baş (gövdenin aldığından kalanı), yüz: ağız, göz bebekleri, göz kırpma, kaşlar
     add(p, 3, [tilt, -(yaw - tw), pit * 0.85 + nod]);
     p.s[12] = [1, 1 + mouth * 2.4, 1 + mouth * 0.08];
@@ -480,18 +486,18 @@
     ots: (hA, hB, side, o = {}) => (t, u) => {
       const a = hA(t), b = hB(t), d = hor(V.sub(b, a)), n = [-d[2] * side, 0, d[0] * side], k = 1 - 0.05 * ease(u), dr = drift(t, 0.012, side);
       const e = [b[0] + d[0] * (o.back || 1.4) * k + n[0] * (o.off || 0.78) + dr[0], b[1] + (o.up || 0.04) + dr[1], b[2] + d[2] * (o.back || 1.4) * k + n[2] * (o.off || 0.78) + dr[2]];
-      return { e, c: [a[0] + n[0] * 0.2, a[1] - 0.1 + (o.cy || 0), a[2] + n[2] * 0.2], fov: o.fov || 0.5 };
+      return { e, c: [a[0] + n[0] * 0.2, a[1] - 0.1 + (o.cy || 0), a[2] + n[2] * 0.2], fov: o.fov || 0.5, dof: o.dof, focus: o.dof ? a : undefined };
     },
     // yakın çekim: konuşanın önünde, karşısındakinin yanından 30°; yavaşça yaklaşır
     cu: (hA, hB, side, o = {}) => (t, u) => {
       const a = hA(t), b = hB(t), d = hor(V.sub(b, a)), n = [-d[2] * side, 0, d[0] * side], dist = (o.dist || 2.0) * (1 - 0.07 * ease(u)), dr = drift(t, 0.008, 2 + side);
       const nk = o.nk !== undefined ? o.nk : 0.5, dir = V.norm([d[0] * 0.86 + n[0] * nk, 0, d[2] * 0.86 + n[2] * nk]);
-      return { e: [a[0] + dir[0] * dist + dr[0], a[1] + (o.up || -0.04) + dr[1], a[2] + dir[2] * dist + dr[2]], c: [a[0], a[1] - 0.12, a[2]], fov: o.fov || 0.44 };
+      return { e: [a[0] + dir[0] * dist + dr[0], a[1] + (o.up || -0.04) + dr[1], a[2] + dir[2] * dist + dr[2]], c: [a[0], a[1] - 0.12, a[2]], fov: o.fov || 0.44, dof: o.dof, focus: o.dof ? a : undefined };
     },
     // iki kişi: çizgiye dik, ikisinin ortasından
     two: (hA, hB, side, o = {}) => (t, u) => {
       const a = hA(t), b = hB(t), m = V.lerp(a, b, 0.5), d = hor(V.sub(b, a)), n = [-d[2] * side, 0, d[0] * side], dist = (o.dist || 3.4) * (1 - 0.05 * ease(u)), dr = drift(t, 0.01, 4);
-      return { e: [m[0] + n[0] * dist + dr[0], m[1] + (o.up || 0.15) + dr[1], m[2] + n[2] * dist + dr[2]], c: [m[0], m[1] - 0.12, m[2]], fov: o.fov || 0.62 };
+      return { e: [m[0] + n[0] * dist + dr[0], m[1] + (o.up || 0.15) + dr[1], m[2] + n[2] * dist + dr[2]], c: [m[0], m[1] - 0.12, m[2]], fov: o.fov || 0.62, dof: o.dof };
     },
   };
   /* iki kişilik konuşmanın kamera kuruluşları: hP oyuncunun, hO karşısındakinin göz noktası; çizgi hep P'den
