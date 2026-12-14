@@ -1,0 +1,76 @@
+name: Windows Electron build
+on:
+  push:
+    branches: [build/windows-electron-0.9.0]
+    paths: ['.github/workflows/windows-electron.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Install and test game
+        shell: pwsh
+        run: |
+          npm install --no-package-lock
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install locked desktop dependencies
+        working-directory: desktop
+        run: npm ci
+      - name: Package Windows x64 installer and portable executable
+        id: package
+        working-directory: desktop
+        shell: pwsh
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          $signed = -not [string]::IsNullOrWhiteSpace($env:WIN_CSC_LINK)
+          if ($signed) {
+            $mode = 'signed'
+            $force = 'true'
+          } else {
+            $mode = 'unsigned'
+            $force = 'false'
+            $env:CSC_IDENTITY_AUTO_DISCOVERY = 'false'
+            Write-Warning 'No signing certificate configured; this is an unsigned test build, not a signed release.'
+          }
+          npm run prepare-app
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npx --no-install electron-builder --win nsis portable --x64 --publish never "-c.forceCodeSigning=$force" '-c.nsis.artifactName=Frontiers-End-Setup-${version}-${arch}.${ext}' '-c.portable.artifactName=Frontiers-End-Portable-${version}-${arch}.${ext}'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $files = @(Get-ChildItem dist -File -Filter '*.exe')
+          if ($files.Count -ne 2) { throw 'Expected setup and portable EXEs.' }
+          $app = Get-Item "dist/win-unpacked/Frontier's End.exe"
+          $check = @($files) + @($app)
+          foreach ($file in $check) {
+            $sig = Get-AuthenticodeSignature -LiteralPath $file.FullName
+            Write-Host "$($file.Name): $($sig.Status)"
+            if ($signed -and ($sig.Status -ne 'Valid' -or -not $sig.TimeStamperCertificate)) {
+              throw "Authenticode signature or timestamp missing/invalid: $($file.Name)"
+            }
+          }
+          $files | ForEach-Object {
+            "$((Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash)  $($_.Name)"
+          } | Set-Content -Encoding utf8 dist/SHA256SUMS.txt
+          "mode=$mode" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Frontiers-End-Windows-x64-${{ steps.package.outputs.mode }}-${{ github.run_id }}
+          path: |
+            desktop/dist/Frontiers-End-*.exe
+            desktop/dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
