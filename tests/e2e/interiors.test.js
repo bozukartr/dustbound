@@ -36,9 +36,9 @@ module.exports = {
         let n = 0, minItems = 99, sparse = null;
         for (const b of IT.rooms()) {
           n++;
-          const pl = INT_PLANS[b.type];
+          const pl = b.type === 'ruin' ? RUIN_PLANS[b.rk] : INT_PLANS[b.type];   // harabe: türüne göre elle döşenmiş (js/ruins.js)
           if (!pl) { bad.push(b.type + ': plan yok'); continue; }
-          if (!b.lay) bad.push(b.name + ': plan seçilmedi');
+          if (!b.lay && b.type !== 'ruin') bad.push(b.name + ': plan seçilmedi');
           let items = 0;
           for (let ly = 1; ly < b.h; ly++) for (let lx = 0; lx < b.w; lx++) { const o = W.obj[IT.idx(b, lx, ly)]; if (o && o !== O.IBLOCK) items++; }
           if (items < minItems) { minItems = items; sparse = b.name + ' ' + b.type + ' ' + b.lay; }

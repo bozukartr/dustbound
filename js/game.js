@@ -52,7 +52,7 @@ const G = {
     this.memorials = []; this.cemeteries = []; this.dueRecords = []; this.visitDue = new Set(); this.oddities = new Map(); this.antics = {};
     this.campCleared = {}; this.chestsOpened = {}; this.graves = {}; this.dailyTalk = {}; this.robbed = {}; this.lostItems = []; this.events = [];
     this.dynCamps = []; this.campsGone = {}; this.dynCampSeq = 0;   // haydutların ele geçirdiği eski kamplar, toplanan haydut kampları
-    this.treasure = null; this.activeBounty = null; this.bounties = null; this.stash = {}; this.resMem = {}; this.fieldNotes = {}; this.settlement = null; this._krC = null; this._feltOk = false; this.fireHeat = 0; this.heatLoad = 0; this.coldLoad = 0; this.debugUsed = false;
+    this.treasure = null; this.activeBounty = null; this.bounties = null; this.stash = {}; this.resMem = {}; this.fieldNotes = {}; this.ruinNotes = {}; this.settlement = null; this._krC = null; this._feltOk = false; this.fireHeat = 0; this.heatLoad = 0; this.coldLoad = 0; this.debugUsed = false;
     if (typeof Bubbles !== 'undefined') Bubbles.clear();
     if (typeof AwareMarks !== 'undefined') AwareMarks.clear();
     if (typeof InteractMarks !== 'undefined') InteractMarks.clear();
@@ -386,7 +386,7 @@ const G = {
       weather: this.weather, loads: [this.heatLoad || 0, this.coldLoad || 0], law: this.law, honor: this.honor, bank: this.bank, scars: this.scars, stats: this.stats, skills: this.skills, achieved: this.achieved,
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, memorials: this.memorials, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
-      story: this.saveStory(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, hotelRent: this.hotelRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, debugUsed: !!this.debugUsed, savedAt: Date.now(),
+      story: this.saveStory(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, hotelRent: this.hotelRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
     try {
       Platform.set(slotKey(this.slot, kind), JSON.stringify(data));
@@ -476,6 +476,8 @@ const G = {
     this.hints = d.hints || {}; this.pins = Array.isArray(d.pins) ? d.pins.filter(p => p && isFinite(p.x) && isFinite(p.y)).slice(0, MAP_PINS) : []; this.resMem = d.resMem || {}; this.fieldNotes = d.fieldNotes || {}; this.settlement = d.settlement || null; this.debugUsed = !!d.debugUsed; this.playtime = d.playtime || 0;
     this.restoreMemorials(d.memorials || []);
     this.world.harvested = new Map(d.harvested || []);
+    this.world.searched = new Map(d.searched || []); this.ruinNotes = d.ruinNotes || {};   // harabe ve ofislerde aranan eşyalar (js/ruins.js)
+    this.applyRuinState();
     for (const b of this.world.buildings) if (b.prop && this.props.includes(b.prop)) b.owned = true;
     const bin = atob(d.reveal);
     for (let i = 0; i < bin.length; i++) { const b = bin.charCodeAt(i); for (let k = 0; k < 8; k++) this.reveal[i * 8 + k] = (b >> k) & 1; }
@@ -487,6 +489,8 @@ const G = {
     // otelin üst katında kaydedildiyse o kat geri kurulur (oyuncunun yeri zemin katta bir eşyanın içine düşebilir)
     this.hotelRent = d.hotelRent || null;
     if (d.upB != null && upPlan(this.world.buildings[d.upB]) && this.world.buildingAtPx(P.x, P.y) === this.world.buildings[d.upB]) this.setFloor(this.world.buildings[d.upB], 1);
+    // harabenin mahzeninde kaydedildiyse mahzen geri kurulur
+    else if (d.upB != null && d.upF === -1 && cellarPlan(this.world.buildings[d.upB]) && this.world.buildingAtPx(P.x, P.y) === this.world.buildings[d.upB]) this.setFloor(this.world.buildings[d.upB], -1);
     // kayıttaki yer bir duvarın içine düştüyse (dünya üretimi değiştiyse) kasabada başla
     if (this.world.blocked(P.x, P.y, 4, true)) { const t = this.nearestTown(P.x, P.y); P.x = t.spawn.x; P.y = t.spawn.y; }
     if (!this.romances || !Object.keys(this.romances).length) this.initRomances();
@@ -501,6 +505,7 @@ const G = {
     // sırayla dikilir: bina numaraları kayıttan kayda aynı kalır (bkz. js/devworld.js bqAdd)
     this._bq = [];
     this.loadBiz(d.biz);
+    this.officeSyncAll();   // kendi işletmenin arka ofisi açık (js/ruins.js)
     this.loadHomes(d.homes);
     this.loadEstate(d.estate);
     this.loadDev(d.dev);
@@ -695,7 +700,7 @@ const G = {
     const T_ = this.timers;
     T_.spawn -= dt; if (T_.spawn <= 0) { T_.spawn = 1; this.spawnTick(); }
     T_.dev -= dt; if (T_.dev <= 0) { T_.dev = 0.5; this.devTick(); }
-    if ((T_.stk = (T_.stk || 0) - dt) <= 0) { T_.stk = 1; this.unstickOwned(); }   // katının içinde kalan at, araç ya da oyuncu (js/systems.js)
+    if ((T_.stk = (T_.stk || 0) - dt) <= 0) { T_.stk = 1; this.unstickOwned(); if (ib && ib.off) this.officeSync(ib); }   // satın alınan işletmenin arka ofisi açılır (js/ruins.js)   // katının içinde kalan at, araç ya da oyuncu (js/systems.js)
     T_.leg -= dt; if (T_.leg <= 0) { T_.leg = 0.5; this.legendTick(); }   // efsaneler ve siparişler (js/legends.js)   // görüş alanından çıkan kasabanın bekleyen gelişimi
     T_.disc -= dt; if (T_.disc <= 0) { T_.disc = 0.4; this.discoverUpdate(); }
     T_.ach -= dt; if (T_.ach <= 0) { T_.ach = 1; this.checkAchievements(); }
@@ -1519,8 +1524,11 @@ const G = {
     const h = this.hour;
     const vw = this.vw, vh = this.vh, x0 = this.cam.ox, y0 = this.cam.oy;
     // gün doğumu / batımı renkleri FX.post içindeki derecelendirmede
-    const dark = (1 - dl) * 0.84 + (this.envCache ? this.envCache.cloud * 0.08 * dl : 0);
+    // harabenin mahzeni (js/ruins.js): gece gündüz karanlık; yalnızca fener ve kapaktan sızan ışık, yapının dışı simsiyah
+    const CB = this.cellarB();
+    const dark = CB ? 0.95 : (1 - dl) * 0.84 + (this.envCache ? this.envCache.cloud * 0.08 * dl : 0);
     if (dark < 0.03) return;
+    if (CB) { this.drawCellarDark(CB, dl); return; }
     const lc = this.lctx;
     lc.globalCompositeOperation = 'source-over';
     lc.fillStyle = `rgba(6,10,28,${dark})`;
@@ -1570,6 +1578,27 @@ const G = {
     for (const [x, y, r] of lights) ctx.drawImage(this.glowSpr, x - x0 - r * 0.6, y - y0 - r * 0.6, r * 1.2, r * 1.2);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
+  },
+
+  /* Mahzenin karanlığı (klasik ve melez çizim): ışık katmanı neredeyse siyah; fener (yoksa gözün seçtiği küçük bir
+     daire) ve kapaktan merdivenin dibine sızan gün ışığı delik açar; yapının dışı tamamen kapalı */
+  drawCellarDark(b, dl) {
+    const vw = this.vw, vh = this.vh, x0 = this.cam.ox, y0 = this.cam.oy, lc = this.lctx, P = this.player, ctx = this.ctx;
+    lc.globalCompositeOperation = 'source-over';
+    lc.clearRect(0, 0, vw, vh);
+    lc.fillStyle = 'rgba(3,3,6,0.95)'; lc.fillRect(0, 0, vw, vh);
+    lc.globalCompositeOperation = 'destination-out';
+    const H = RUIN_PLANS[b.rk].hatch, L = [[(b.x + H[0]) * TS + 8, (b.y + H[1]) * TS + 6, 44, 0.25 + 0.6 * dl]];
+    if (P.lantern && P.has('lantern')) L.push([P.x + Math.cos(P.ang) * 6, P.y + Math.sin(P.ang) * 6, 92 * Juice.flicker(P.x * 0.1, this.t, 0.03), 1]);
+    else L.push([P.x, P.y, 24, 0.4]);
+    for (const [x, y, r, a] of L) { lc.globalAlpha = Math.min(1, a); lc.drawImage(this.lightSpr, x - x0 - r, y - y0 - r, r * 2, r * 2); }
+    lc.globalAlpha = 1;
+    lc.globalCompositeOperation = 'source-over';
+    // yapının dışı: kapalı
+    const bx = b.x * TS - x0, by = b.y * TS - y0, bw = b.w * TS, bh = b.h * TS;
+    lc.fillStyle = '#030306';
+    lc.fillRect(0, 0, vw, Math.max(0, by)); lc.fillRect(0, by + bh, vw, vh); lc.fillRect(0, by, Math.max(0, bx), bh); lc.fillRect(bx + bw, by, vw, bh);
+    ctx.drawImage(this.light, 0, 0);
   },
 
   /* ---------------- Ölüm & yeniden doğma ---------------- */
@@ -1631,6 +1660,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(PokerSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(BinocSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HomeSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HotelSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(RuinSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(EstateSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DevSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DevWorldSystems));

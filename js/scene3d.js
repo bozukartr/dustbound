@@ -25,7 +25,7 @@
     pharmacy: [['hex', '#e8e4da'], ['paper', '#3a5a4a']], laundry: [['plank', '#7a6c5c'], ['plaster', '#c8c8c0']], gambling: [['plank', '#4a3020'], ['paper', '#5a1a1a']],
     brewery: [['brick', '#7a4a30'], ['brick', '#7a4a30']], mill: [['plank', '#9a8060'], ['plankv', '#8a7050']], county: [['plank', '#6e5232'], ['paper', '#8a8468']],
     post: [['plank', '#7a5a3a'], ['paper', '#5a6a70']], warehouse: [['plank', '#7a6a50'], ['plankv', '#6a5a48']], cantina: [['hex', '#9e5a3c'], ['plaster', '#d8b888']],
-    hotel: [['plank', '#7a5434'], ['paper', '#6a4a3a']],
+    hotel: [['plank', '#7a5434'], ['paper', '#6a4a3a']], ruin: [['plank', '#5a4834'], ['plankv', '#5e4e3e']],
   };
   const FLOORMAT = { plank: MAT.FLOOR, straw: MAT.STRAW, checker: MAT.CHECK, hex: MAT.CHECK, brick: MAT.STONE, stone: MAT.STONE, parquet: MAT.FLOOR, ttile: MAT.CHECK, wide: MAT.FLOOR };
   const WALLMAT = { paper: MAT.PAPER, plaster: MAT.PLASTER, plankv: MAT.PLANKV, log: MAT.LOG, brick: MAT.BRICK, stripe: MAT.PAPER, damask: MAT.PAPER, panel: MAT.PLANKV };
@@ -101,10 +101,10 @@
     const wallC = C(d.wall || '#8a6a48'), roofC = C(d.roof || '#4a3424'), trim = mixc(wallC, C('#e8dcc0'), 0.55);
     const extMat = d.brick ? MAT.BRICK : LOGW.has(type) ? MAT.LOG : type === 'stable' || type === 'barn' ? MAT.PLANKV : type === 'church' || type === 'doctor' ? MAT.PLASTER : MAT.PLANKH;
     const S = STD[type] || [['plank', '#7a5a3a'], ['paper', '#8a7058']];
-    const flMat = FLOORMAT[S[0][0]] || MAT.FLOOR, flC = C(S[0][1]);
-    const inMat = WALLMAT[S[1][0]] || MAT.PAPER, inC = C(S[1][1]);
+    const enter = b.enter, cel = enter && b.floor === -1;   // harabenin mahzeni (js/ruins.js): taş döşeme ve duvar, kapı ve pencere yok
+    const flMat = cel ? MAT.STONE : FLOORMAT[S[0][0]] || MAT.FLOOR, flC = cel ? C('#4e4842') : C(S[0][1]);
+    const inMat = cel ? MAT.STONE : WALLMAT[S[1][0]] || MAT.PAPER, inC = cel ? C('#625a52') : C(S[1][1]);
     const capC = shade(wallC, -0.55);
-    const enter = b.enter;
     // temel ve iç döşeme
     m.set({ mat: MAT.STONE, flags: 0, param: 0, wind: 0, bone: 0 });
     m.box(X0 + Wd / 2, -0.4, Z0 + Hd / 2, Wd / 2 + 0.6, 0.6, Hd / 2 + 0.6, C('#6a645c'));
@@ -129,9 +129,9 @@
     for (let k = 0; k < nWin; k++) { const cx = X0 + (k + 0.5) * Wd / nWin; if (Math.abs(cx - dx) >= 10) wins.push(cx); }
     // iki katlı yapı (otel, malikane, kulüp): oyuncu üst kattayken üst kat STAIR.H yüksekliğinde çizilir; kapı zemin katta kalır
     const UPP = enter && typeof upPlan === 'function' ? upPlan(b) : null, up = !!UPP && b.floor === 1, FH = up ? STAIR.H : 0;
-    const ops = [{ u0: dx - DW, u1: dx + DW, y0: 0, y1: DH, door: true }];
+    const ops = cel ? [] : [{ u0: dx - DW, u1: dx + DW, y0: 0, y1: DH, door: true }];
     const WY0 = 11, WY1 = 25, WW2 = 5;
-    for (const cx of wins) { ops.push({ u0: cx - WW2, u1: cx + WW2, y0: WY0, y1: WY1 }); if (d.tall) ops.push({ u0: cx - WW2, u1: cx + WW2, y0: 33, y1: 45 }); }
+    if (!cel) for (const cx of wins) { ops.push({ u0: cx - WW2, u1: cx + WW2, y0: WY0, y1: WY1 }); if (d.tall) ops.push({ u0: cx - WW2, u1: cx + WW2, y0: 33, y1: 45 }); }
     const cuts = [X0, X1];
     for (const o of ops) cuts.push(o.u0, o.u1);
     cuts.sort((a, c) => a - c);
@@ -165,7 +165,7 @@
     // kapı: kasa; kanat ayrı çizilir (js/view3d.js): yapı açıkken içe açık, kapalıyken (kapanış saati, kilit, tahta perde,
     // içine girilmeyen yapı) kasada kapalı, açılıp kapanırken döner. Saloonun yarım kanatları da ayrı: içinden geçen itince sallanır
     let swing = null, leaf = null;
-    {
+    if (!cel) {
       m.set({ mat: MAT.SOLID, flags: F.HIDECUT, param: SIDE.s });
       m.box(dx, DH + 0.7, Z1 + 0.3, DW + 1.2, 0.7, 0.4, trim);
       m.box(dx - DW - 0.6, DH / 2, Z1 + 0.3, 0.6, DH / 2, 0.4, trim); m.box(dx + DW + 0.6, DH / 2, Z1 + 0.3, 0.6, DH / 2, 0.4, trim);
@@ -197,6 +197,22 @@
     if (!gable) {
       // yalancı cepheli dükkân: kuzeye hafif eğik düz çatı
       m.quad([X0 - 1, Hw + 1, Z1], [X1 + 1, Hw + 1, Z1], [X1 + 1, Hw - 3, Z0 - ov], [X0 - 1, Hw - 3, Z0 - ov], roofC);
+    } else if (!gz && d.ruin) {
+      // harabe: çatının kaplaması yer yer çökmüş (karo boyu şeritler; kimi eksik, kimi yarım), boşluklarda mertekler
+      const rise = 0.5 * Hd / 2, ym = Z0 + Hd / 2, e = ov * 0.5, n = b.w;
+      for (const sd of [1, -1]) {
+        const ze = sd > 0 ? Z1 + ov : Z0 - ov;
+        for (let k = 0; k < n; k++) {
+          const xa = k === 0 ? X0 - ov : X0 + k * 16, xb = k === n - 1 ? X1 + ov : X0 + (k + 1) * 16, q = hash2(b.x + k, b.y + sd, 23);
+          const t = q < 0.3 ? 0 : q < 0.55 ? 0.35 + q * 0.6 : 1, P = (x, f) => [x, Hw - e + (rise + e) * f, ze + (ym - ze) * f];
+          if (t > 0) { m.set({ mat: MAT.SHINGLE, flags: F.ROOF | F.TWOSIDED }); if (sd > 0) m.quad(P(xa, 0), P(xb, 0), P(xb, t), P(xa, t), roofC); else m.quad(P(xb, 0), P(xa, 0), P(xa, t), P(xb, t), roofC); }
+          if (t < 1) { m.set({ mat: MAT.SOLID, flags: F.ROOF }); const xm = (xa + xb) / 2, a = P(xm, t), c = P(xm, 1); m.tube(a, c, 0.7, 0.7, C('#3a2a1c'), { seg: 4 }); }
+        }
+      }
+      m.set({ mat: MAT.SOLID, flags: F.ROOF }); m.box(X0 + Wd / 2, Hw + rise + 0.3, ym, Wd / 2 + ov, 0.6, 0.9, shade(roofC, -0.25));
+      m.set({ mat: extMat, flags: F.ROOF });
+      m.tri([X0, Hw, Z0], [X0, Hw, Z1], [X0, Hw + rise - 0.5, ym], [-1, 0, 0], null, null, wallC);
+      m.tri([X1, Hw, Z0], [X1, Hw, Z1], [X1, Hw + rise - 0.5, ym], [1, 0, 0], null, null, wallC);
     } else if (!gz) {
       const rise = 0.5 * Hd / 2, ym = Z0 + Hd / 2, e = ov * 0.5;
       m.quad([X0 - ov, Hw - e, Z1 + ov], [X1 + ov, Hw - e, Z1 + ov], [X1 + ov, Hw + rise, ym], [X0 - ov, Hw + rise, ym], roofC);
@@ -396,6 +412,9 @@
   function interior(m, b, W, OX, OZ, Hw, rng) {
     const X0 = b.x * 16 - OX, Z0 = b.y * 16 - OZ, wallZ = Z0 + 15.5, UPs = typeof upPlan === 'function' ? upPlan(b) : null;
     const at = (lx, ly) => (lx < 0 || ly < 0 || lx >= b.w || ly >= b.h) ? -1 : W.obj[(b.y + ly) * WW + b.x + lx];
+    // harabe ve mahzeni (js/ruins.js): aranmış eşya açık çizilir (çekmece dışarıda, kapak açık); soba soğuk, lamba sönük
+    const ruin = b.type === 'ruin', cel = b.floor === -1;
+    const opened = (lx, ly) => !!W.searched && W.searched.has(typeof searchKey === 'function' ? searchKey(b, (b.y + ly) * WW + b.x + lx) : (b.y + ly) * WW + b.x + lx);
     const busyX = [];
     const blanket = ['#8a2a2a', '#2a4a6a', '#6a5a2a', '#4a6a3a'];
     let barX0 = 1e9, barX1 = -1e9, barRow = 99;
@@ -419,25 +438,25 @@
         case O.CHAIR: FURN.chair(m, x, z, at(lx, ly - 1) === O.DESK || at(lx - 1, ly - 1) === O.DESK ? -Math.PI / 2 : Math.PI / 2); break;
         case O.STOOL: FURN.stool(m, x, z); break;
         case O.PIANO: FURN.piano(m, x, z); break;
-        case O.BED: FURN.bed(m, x, z + 8, 28, blanket[Math.floor(rng() * blanket.length)]); break;
-        case O.STOVE: FURN.stove(m, x, z, Hw - 1); break;
-        case O.DESK: FURN.desk(m, x - 7, x + 22, z, rng); break;
+        case O.BED: FURN.bed(m, x, z + 8, 28, ruin ? '#5a5048' : blanket[Math.floor(rng() * blanket.length)]); if (opened(lx, ly)) FURN.strewn(m, x + 9, z + 10, rng); break;
+        case O.STOVE: FURN.stove(m, x, z, Hw - 1, ruin, ruin && opened(lx, ly)); break;
+        case O.DESK: FURN.desk(m, x - 7, x + 22, z, rng, opened(lx, ly), ruin); break;
         case O.CELL: FURN.cell(m, x, z, L || R, at(lx, ly - 1) === o || at(lx, ly + 1) === o); break;
         case O.PEW: FURN.pew(m, x, z, L, R); break;
         case O.ALTAR: FURN.altar(m, x - 6, z); break;
         case O.LECTERN: FURN.lectern(m, x, z); break;
         case O.ORGAN: FURN.organ(m, x, wz); break;
-        case O.SAFE: FURN.safe(m, x, wz); break;
+        case O.SAFE: FURN.safe(m, x, wz, opened(lx, ly)); break;
         case O.TUB: FURN.tub(m, x, z); break;
         case O.BCHAIR: FURN.bchair(m, x, z); break;
         case O.RACK: FURN.rack(m, x, wz); break;
         case O.WORKBENCH: FURN.workbench(m, x, z, b.type === 'butcher'); break;
         case O.STALL: FURN.stall(m, x, z); break;
-        case O.SHELF: FURN.shelf(m, x, wz, rng); break;
-        case O.BOOKCASE: FURN.bookcase(m, x, wz, rng); break;
-        case O.CABINET: FURN.cabinet(m, x, wz); break;
-        case O.WARDROBE: FURN.wardrobe(m, x, wz); break;
-        case O.DRESSER: FURN.dresser(m, x, wz); break;
+        case O.SHELF: FURN.shelf(m, x, wz, rng); if (opened(lx, ly)) FURN.strewn(m, x, z + 6, rng); break;
+        case O.BOOKCASE: FURN.bookcase(m, x, wz, rng); if (opened(lx, ly)) FURN.strewn(m, x, z + 6, rng); break;
+        case O.CABINET: FURN.cabinet(m, x, wz, 18, '#5a3a22', opened(lx, ly)); break;
+        case O.WARDROBE: FURN.wardrobe(m, x, wz, opened(lx, ly)); break;
+        case O.DRESSER: FURN.dresser(m, x, wz, opened(lx, ly), ruin); break;
         case O.GCLOCK: FURN.clock(m, x, wz); break;
         case O.FIREPLACE: FURN.fireplace(m, x, wz); break;
         case O.OVEN: FURN.oven(m, x, wz); break;
@@ -445,24 +464,42 @@
         case O.FORGE: FURN.forge(m, x, z); break;
         case O.ANVIL: FURN.anvil(m, x, z); break;
         case O.PLANT: case O.PALM: FURN.plant(m, x, z, rng); break;
+        case O.SACKS: FURN.sacks(m, x, z, rng); if (opened(lx, ly)) { m.set({ mat: MAT.SOLID }); m.cyl(x + 3, 0, z + 6, 3, 0.5, C('#c8a860'), { seg: 9 }); } break;
         case O.COATRACK: FURN.coatrack(m, x, z); break;
         case O.SOFA: FURN.sofa(m, x, z, L, R); break;
         case O.ARMCHAIR: FURN.armchair(m, x, z); break;
         case O.MANNEQUIN: FURN.mannequin(m, x, z, rng); break;
         case O.DISPLAY: FURN.display(m, x, z); break;
-        case O.SACKS: FURN.sacks(m, x, z, rng); break;
         case O.SCALE: FURN.scale(m, x, z); break;
         case O.TELEGRAPH: FURN.telegraph(m, x, z); break;
         case O.SADDLE: FURN.saddle(m, x, z); break;
         case O.STAIRS: case O.STAIRSD: break;   // merdiven şeridin bütünüyle bir kez kurulur (stairCore)
         case O.RDOOR: {
+          // arka ofisin kapısı (js/ruins.js): güney kenarında, kilitliyken kapalı
+          if (b.off && b.off[4] === lx && b.off[5] === ly) { FURN.roomDoor(m, x, z, !!b.offOpen, true, false); break; }
           const UP = typeof upPlan === 'function' ? upPlan(b) : null, k = UP ? UP.rooms.findIndex(R => R.door[0] === lx && R.door[1] === ly) : -1;
           if (k >= 0) FURN.roomDoor(m, x, z, roomOpen(b, k), UP.rooms[k].side === 2, b.type === 'hotel');
           break;
         }
         case O.VAT: FURN.vat(m, x, z); break;
         case O.BUST: FURN.bust(m, x, z); break;
-        case O.IBLOCK: case O.HOMECHEST: break;
+        case O.IBLOCK: break;
+        case O.HOMECHEST: FURN.footlocker(m, x, z, opened(lx, ly)); break;
+        // harabe ve mahzen: moloz yığını, açık mahzen kapağı, yukarı merdiven, sandık, fıçı, iskelet
+        case O.RUBBLE: FURN.rubble(m, x, z, rng); break;
+        case O.TRAPDOOR: FURN.trapdoor(m, x, z); break;
+        case O.LADDER: FURN.ladder(m, x, z, Hw); break;
+        case O.CRATE: {
+          P3.crate(m, x, 0, z, 5, ruin ? '#7a5a36' : '#9a6e40');
+          if (opened(lx, ly)) { m.set({ mat: MAT.SOLID }); m.box(x, 10.06, z, 4.4, 0.05, 4.4, C('#120c08')); m.set({ mat: MAT.PLANKH }); m.push(M4.mul(M4.translate(x + 7, 4.5, z + 1), M4.rotZ(1.25))); m.box(0, 0, 0, 5, 0.5, 5, C('#7a5a36')); m.pop(); }
+          break;
+        }
+        case O.BARREL: {
+          P3.barrel(m, x, 0, z, 4.2, 11);
+          if (opened(lx, ly)) { m.set({ mat: MAT.SOLID }); m.cyl(x, 11.05, z, 3.6, 0.06, C('#140c08'), { seg: 10 }); m.cyl(x + 6, 0, z + 4, 4, 0.4, C('#6a4428'), { seg: 10 }); }
+          break;
+        }
+        case O.BONES: P3.bones(m, x, 0, z); break;
         case O.BILLIARD: FURN.generic(m, x + 8, z, '#2e6a3a', 9); break;
         case O.ROULETTE: FURN.generic(m, x + 8, z, '#3a1a12', 9); break;
         case O.LAMPSTAND: m.set({ mat: MAT.SOLID }); m.cyl(x, 0, z, 0.5, 14, C('#3a3a3a'), { seg: 5 }); m.set({ mat: MAT.EMIT }); m.cyl(x, 14, z, 2, 3, C('#ffd890'), { seg: 6, r2: 1 }); break;
@@ -470,7 +507,8 @@
       }
     }
     // bar arkası: barın üstündeki arka duvarda raflar ve şişeler
-    if (barRow <= 3) for (let x = barX0; x <= barX1; x += 16) FURN.backbar(m, x, wallZ, rng);
+    if (barRow <= 3) for (let x = barX0; x <= barX1; x += 16) FURN.backbar(m, x, wallZ, rng, ruin);
+    if (ruin) { ruinDecor(m, b, at, X0, Z0, Hw, rng, cel); return; }   // harabede tablo yok: toz, kum, enkaz, örümcek ağı
     // arka duvar süsleri: çerçeveler ve aplik (boş yerlerde)
     const frames = Math.max(1, Math.floor(b.w / 4));
     for (let k = 0; k < frames; k++) {
@@ -481,6 +519,51 @@
       m.set({ mat: MAT.SOLID, flags: 0, param: 0 });
       m.box(x, y, wallZ + 0.3, w, h, 0.3, C('#3a2416'));
       m.box(x, y, wallZ + 0.55, w - 0.8, h - 0.8, 0.2, fc);
+    }
+  }
+
+  /* harabenin ve mahzeninin dağınıklığı: duvar diplerinde rüzgârın getirdiği kum, boş karolarda kırık tahta ve sıva
+     parçaları, döşemede çürüyüp çökmüş tahtaların karanlık delikleri, arka duvarda düşmüş tahtaların aralığı, köşelerde
+     örümcek ağı. Mahzende kum yerine nem birikintisi ve taş kırıntısı. Kapının önü ve eşyaların karoları boş kalır */
+  function ruinDecor(m, b, at, X0, Z0, Hw, rng, cel) {
+    const D = b.w >> 1, free = [];
+    for (let ly = 1; ly < b.h - 1; ly++) for (let lx = 1; lx < b.w - 1; lx++) if (!at(lx, ly) && !(lx === D && ly >= b.h - 3)) free.push([lx, ly]);
+    const tile = () => free.length ? free.splice(Math.floor(rng() * free.length), 1)[0] : null;
+    const zi0 = Z0 + 15.5, zi1 = Z0 + b.h * 16 - 4, xi0 = X0 + 5, xi1 = X0 + b.w * 16 - 5;
+    m.set({ mat: cel ? MAT.STONE : MAT.SOLID, flags: 0, param: 0, bone: 0, wind: 0 });
+    // duvar dipleri: kum (harabe) ya da taş kırıntısı (mahzen); dalgalı, yer yer yüksek
+    const drift = C(cel ? '#5a544c' : '#b8a074'), drift2 = C(cel ? '#4a4440' : '#a48c62');
+    for (let x = xi0 + 2; x < xi1 - 2; x += 4) { const h = 0.4 + rng() * (cel ? 0.4 : 1.4); m.box(x, h / 2, zi0 + 1.6, 2.2, h / 2, 1.6 + rng() * 1.4, rng() < 0.5 ? drift : drift2); }
+    for (let z = zi0 + 4; z < zi1 - 2; z += 4) for (const sd of [0, 1]) { const h = 0.3 + rng() * (cel ? 0.3 : 1.1); m.box(sd ? xi1 - 1.6 : xi0 + 1.6, h / 2, z, 1.6 + rng(), h / 2, 2.2, rng() < 0.5 ? drift : drift2); }
+    // döşemede çökmüş tahta delikleri (harabe) ya da su birikintisi (mahzen)
+    for (let k = 0; k < (cel ? 1 : 2); k++) {
+      const t = tile(); if (!t) break;
+      const x = X0 + t[0] * 16 + 8 + (rng() - 0.5) * 4, z = Z0 + t[1] * 16 + 8 + (rng() - 0.5) * 4;
+      if (cel) m.box(x, 0.45, z, 4.5, 0.03, 3.2, C('#2a3036'));
+      else { m.box(x, 0.43, z, 3.4, 0.04, 2.2, C('#0a0705')); m.set({ mat: MAT.PLANKH }); m.box(x - 3.6, 0.9, z + 1, 1.8, 0.35, 0.9, C('#5a4028')); m.set({ mat: MAT.SOLID }); }
+    }
+    // kırık tahtalar, sıva ve taş parçaları
+    for (let k = 0; k < 4; k++) {
+      const t = tile(); if (!t) break;
+      const x = X0 + t[0] * 16 + 8, z = Z0 + t[1] * 16 + 8;
+      m.set({ mat: MAT.PLANKH });
+      m.push(M4.mul(M4.translate(x + (rng() - 0.5) * 6, 0.55, z + (rng() - 0.5) * 6), M4.rotY(rng() * 3)));
+      m.box(0, 0, 0, 3 + rng() * 3, 0.35, 0.9, C(['#5a4028', '#4a3420', '#6a4c30'][k % 3]));
+      m.pop();
+      m.set({ mat: MAT.STONE });
+      for (let q = 0; q < 2; q++) m.box(x + (rng() - 0.5) * 10, 0.45, z + (rng() - 0.5) * 10, 0.5 + rng() * 0.7, 0.4, 0.5 + rng() * 0.6, C(cel ? '#6e665c' : '#9a8e7a'));
+    }
+    // devrik sandalye (harabe)
+    if (!cel) { const t = tile(); if (t) { const x = X0 + t[0] * 16 + 8, z = Z0 + t[1] * 16 + 8; m.push(M4.mul(M4.translate(x, 2.6, z), M4.mul(M4.rotY(rng() * 3), M4.rotZ(Math.PI / 2)))); FURN.chair(m, 0, 0, 0); m.pop(); } }
+    // arka duvarda düşmüş tahtaların karanlık aralıkları (harabe)
+    m.set({ mat: MAT.SOLID });
+    if (!cel) for (let k = 0; k < 3; k++) { const x = xi0 + 8 + rng() * (xi1 - xi0 - 16), w = 1 + rng() * 1.6, y = 12 + rng() * (Hw - 20); m.box(x, y, zi0 + 0.12, w, 3 + rng() * 5, 0.06, C('#140e0a')); }
+    // örümcek ağı: arka köşelerde, tavan hizasında ince açık teller
+    const web = C('#c8c4bc');
+    for (const sd of [0, 1]) {
+      const cx = sd ? xi1 : xi0, cy = Hw - 2, cz = zi0, dir = sd ? -1 : 1;
+      for (let k = 0; k < 5; k++) { const a = k / 4 * Math.PI / 2, L = 5 + rng() * 2; m.tube([cx, cy, cz], [cx + dir * Math.cos(a) * L, cy - Math.sin(a) * L, cz + 0.3], 0.1, 0.1, web, { seg: 3, caps: false }); }
+      for (const r of [2.2, 4.2]) { let prev = null; for (let k = 0; k <= 4; k++) { const a = k / 4 * Math.PI / 2, q = [cx + dir * Math.cos(a) * r, cy - Math.sin(a) * r, cz + 0.3]; if (prev) m.tube(prev, q, 0.08, 0.08, web, { seg: 3, caps: false }); prev = q; } }
     }
   }
 

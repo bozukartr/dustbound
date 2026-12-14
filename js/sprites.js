@@ -89,6 +89,7 @@ const IntDeco = (() => {
     brewery: [['brick', '#7a4a30'], ['brick', '#7a4a30']], mill: [['plank', '#9a8060', 'saw'], ['plankv', '#8a7050']], county: [['plank', '#6e5232'], ['paper', '#8a8468']],
     post: [['plank', '#7a5a3a'], ['paper', '#5a6a70']], warehouse: [['wide', '#7a6a50'], ['plankv', '#6a5a48']], cantina: [['ttile', '#9e5a3c'], ['plaster', '#d8b888']],
     mansion: [['parquet', '#7a4a2a'], ['damask', '#2e3a4e']], club: [['parquet', '#5a3420'], ['panel', '#4a2e1c']],
+    ruin: [['plank', '#5a4632'], ['plankv', '#5e4c3a']],
   };
   /* Kademe kaplamaları (oyuncunun kurduğu yapı): eco, adv, lux; Normal kademe türün standart kaplamasıdır */
   const TIER = {
@@ -122,21 +123,24 @@ const IntDeco = (() => {
     mansion: [['parquet', '#7a4a2a'], ['damask', '#2e3a4e']], club: [['parquet', '#5a3420'], ['panel', '#4a2e1c']],
   };
   const HOUSE_RICH = ['#3a4a5a', '#5a2a3a', '#2e4a3e'];
-  const cache = new WeakMap(), cacheUp = new WeakMap();
-  /* İki katlı yapının (malikane, kulüp) üst katı kendi halılarıyla ayrı bir kaplamadır; döşeme ve duvar zemin katla aynı */
+  const cache = new WeakMap(), cacheUp = new WeakMap(), cacheCel = new WeakMap();
+  /* İki katlı yapının (malikane, kulüp) üst katı kendi halılarıyla ayrı bir kaplamadır; döşeme ve duvar zemin katla aynı.
+     Harabe (js/ruins.js): çürümüş tahta döşeme (yer yer eksik tahta, duvar diplerinde kum), arka duvarda düşmüş
+     tahtaların aralığı; mahzeni taş döşeme ve taş örgü duvar, halısız */
   function style(b) {
-    const UPP = typeof upPlan !== 'undefined' ? upPlan(b) : null, up = !!UPP && b.floor === 1, C = up ? cacheUp : cache;
+    const UPP = typeof upPlan !== 'undefined' ? upPlan(b) : null, up = !!UPP && b.floor === 1, cel = b.floor === -1, C = cel ? cacheCel : up ? cacheUp : cache;
     let st = C.get(b);
     if (st) return st;
     const t = b.type, tk = b.tier && TIER[t] && TIER[t][b.tier], rich = b.tier ? b.tier === 'lux' : !!b.modern && !!RICH[t];
-    const S = tk || (rich && !b.tier ? RICH[t] : STD[t]) || [['plank', '#7a5a3a'], ['paper', shadeHex(b.def.wall, -0.05)]];
+    const S = cel ? [['stone', '#4e4842'], ['brick', '#5a524c']] : tk || (rich && !b.tier ? RICH[t] : STD[t]) || [['plank', '#7a5a3a'], ['paper', shadeHex(b.def.wall, -0.05)]];
     const plan = typeof planOfB !== 'undefined' ? planOfB(b) : null;
     let wc = S[1][1];
     if (rich && (t === 'house')) wc = HOUSE_RICH[Math.floor(hash2(b.x, b.y, 7) * 3)];
     st = {
       fl: S[0][0], c1: rgb(S[0][1]), c2: rgb(S[0][2] && S[0][2][0] === '#' ? S[0][2] : S[0][1]), dust: S[0][2] === 'saw', straw: S[0][2] === 'straw',
-      wl: S[1][0], wc: rgb(wc), rich, trim: rgb(rich ? '#c8a050' : '#3a2416'), id: b.id, w: b.w * TS, h: b.h * TS, dx: up ? -999 : b.door.x - b.x * TS,
-      rugs: ((up ? UPP.rooms.filter(R => R.rug).map(R => R.rug) : plan && plan.rug) || []).map(r => ({ x: r[0] * TS, y: r[1] * TS, w: r[2] * TS, h: r[3] * TS, k: r[4], c: rgb(r[5]), a: rgb(r[4] === 'c' ? '#c8a040' : rich ? '#c8a050' : '#d8c8a0') })),
+      wl: S[1][0], wc: rgb(wc), rich, trim: rgb(rich ? '#c8a050' : '#3a2416'), id: b.id, w: b.w * TS, h: b.h * TS, dx: up || cel ? -999 : b.door.x - b.x * TS,
+      rot: t === 'ruin' && !cel, cel,
+      rugs: ((cel ? null : up ? UPP.rooms.filter(R => R.rug).map(R => R.rug) : plan && plan.rug) || []).map(r => ({ x: r[0] * TS, y: r[1] * TS, w: r[2] * TS, h: r[3] * TS, k: r[4], c: rgb(r[5]), a: rgb(r[4] === 'c' ? '#c8a040' : rich ? '#c8a050' : '#d8c8a0') })),
     };
     C.set(b, st);
     return st;
@@ -226,6 +230,15 @@ const IntDeco = (() => {
       }
     }
     if (st.dust && hs(Math.floor(u * 1.3), Math.floor(v * 1.3), 11) > 0.94) k += 0.22;   // talaş, un tozu
+    if (st.rot) {
+      // harabe: eksik tahtanın yeri karanlık, çürük tahta koyu; duvar diplerinde rüzgârın getirdiği kum, toz serpintisi
+      const row = Math.floor(v / 5), seg = Math.floor((u + (row * 11) % 23) / 23), q = hs(row, seg, st.id + 31);
+      if (q > 0.94) return rgb('#120c08');
+      if (q > 0.86) k -= 0.2;
+      const e = Math.min(u - 4, st.w - 4 - u, v - 16), n = hs(Math.floor(u / 3), Math.floor(v / 3), st.id + 7);
+      if (e < 3 + n * 7) return mx(c, rgb(n > 0.5 ? '#b8a074' : '#a48c62'), Math.min(0.85, 0.9 - e / 14));
+      if (hs(Math.floor(u * 1.5), Math.floor(v * 1.5), st.id + 13) > 0.95) k += 0.18;
+    }
     // kapı önünde aşınma
     const dd = Math.hypot(u - st.dx, (v - st.h) * 1.6);
     if (dd < 22) k += 0.08 * (1 - dd / 22);
@@ -235,6 +248,7 @@ const IntDeco = (() => {
   function wall(st, u, v) {
     const c = st.wc;
     if (v < 2) return rgb('#1e140c');
+    if (st.rot && v > 3.5 && hs(Math.floor(u / 4), Math.floor(v / 9), st.id + 3) > 0.84) return rgb('#120c08');   // harabe: düşmüş tahtanın yeri
     if (st.rich && v < 3.2) return sh(st.trim, v < 2.6 ? 0.1 : -0.25);   // tavan pervazı
     const solid = st.wl === 'plankv' || st.wl === 'log' || st.wl === 'brick' || st.wl === 'tile';
     if (!solid && v >= 11) {
@@ -1045,7 +1059,7 @@ const Spr = {
   /* ---------- İç mekân ---------- */
   interior(g, b, world) {
     const X = b.x * TS, Y = b.y * TS, W = b.w * TS, H = b.h * TS, t = b.type;
-    const up = !!upPlan(b) && b.floor === 1;
+    const up = (!!upPlan(b) && b.floor === 1) || b.floor === -1;   // üst kat ya da harabenin mahzeni: kapı yok
     if (t === 'hotel') this.hotelBase(g, b, X, Y, W, H, up);
     else {
       // döşeme, halılar ve arka duvar ortak desenden (IntDeco); duvarın döşemeye düşen gölgesi
@@ -1144,12 +1158,12 @@ const Spr = {
       g.fillStyle = 'rgba(255,220,170,0.14)'; if (v <= 2) g.fillRect(r[0], r[1], r[2], 1); else g.fillRect(v === 4 ? r[0] + r[2] - 1 : r[0], r[1], 1, r[3]);
       g.fillStyle = 'rgba(0,0,0,0.16)'; if (v <= 2) g.fillRect(r[0], r[1] + r[3], r[2], 2);
     }
-    // ön duvar pencereleri (üst katta öndeki odaların ortasında)
-    const nWin = Math.max(1, Math.floor(b.w / 3));
-    const wins = up ? upWins(b).map(x => X + x) : Array.from({ length: nWin }, (_, k) => X + (k + 0.5) * W / nWin);
+    // ön duvar pencereleri (üst katta öndeki odaların ortasında; mahzende pencere yok)
+    const nWin = Math.max(1, Math.floor(b.w / 3)), cel = b.floor === -1;
+    const wins = cel ? [] : up ? upWins(b).map(x => X + x) : Array.from({ length: nWin }, (_, k) => X + (k + 0.5) * W / nWin);
     for (const cx of wins) { if (!up && Math.abs(cx - dx) < 14) continue; g.fillStyle = '#8ab0c8'; g.fillRect(cx - 4, Y + H - 4, 8, 3); g.fillStyle = 'rgba(200,230,255,0.12)'; g.fillRect(cx - 5, Y + H - 16, 10, 12); }
     // yan pencereler
-    if (b.h >= 6) { g.fillStyle = '#8ab0c8'; g.fillRect(X + 1, Y + H / 2 - 4, 3, 8); g.fillRect(X + W - 4, Y + H / 2 - 4, 3, 8); }
+    if (b.h >= 6 && !cel) { g.fillStyle = '#8ab0c8'; g.fillRect(X + 1, Y + H / 2 - 4, 3, 8); g.fillRect(X + W - 4, Y + H / 2 - 4, 3, 8); }
     // otelin üst katı: kilitli odaların içi görünmez, üstleri karanlık bir tavanla örtülü (kapılar üstüne çizilir)
     for (const [x, y, w, h] of hotelShut(b)) for (let yy = Y + y; yy < Y + y + h; yy += 3) {
       g.fillStyle = Math.floor((yy - Y) / 6) % 2 ? '#1c130d' : '#181009'; g.fillRect(X + x, yy, w, Math.min(3, Y + y + h - yy));
@@ -1160,12 +1174,45 @@ const Spr = {
       if (!o) continue;
       const cx = tx * TS + 8, cy = ty * TS + 8;
       if (isFurnO(o)) this.furn(g, o, cx, cy, world, i, b, hash2(tx, ty, 17));
-      else Spr.object(g, g, o, cx, cy, hash2(tx, ty, 77), world);
+      else { Spr.object(g, g, o, cx, cy, hash2(tx, ty, 77), world); if (world.searched && world.searched.has(searchKey(b, i))) this.furnOpen(g, o, cx, cy, i); }
+    }
+  },
+  /* Aranmış eşya (js/ruins.js): çekmeceler dışarıda, kapaklar açık, içi karanlık; önüne kâğıtlar dökülmüş */
+  furnOpen(g, o, cx, cy, i) {
+    const dark = '#140e0a', paper = (n) => { for (let k = 0; k < n; k++) { g.fillStyle = ['#e8dcc0', '#d8c8a8', '#c8b890'][k % 3]; g.fillRect(cx - 6 + hash2(i, k, 41) * 12, cy + 5 + hash2(i, k, 43) * 5, 2.4, 1.6); } };
+    switch (o) {
+      case O.CABINET: case O.WARDROBE: {
+        const top = o === O.WARDROBE ? cy - 13 : cy - 12.5;
+        g.fillStyle = dark; g.fillRect(cx - 6, top, 12, cy + 2 - top);
+        g.fillStyle = '#6a4a2c'; g.fillRect(cx - 9.6, top - 0.5, 2.6, cy + 3 - top); g.fillRect(cx + 7, top - 0.5, 2.6, cy + 3 - top);
+        g.fillStyle = '#c8b890'; g.fillRect(cx - 3, cy - 2.5, 3, 1.4);
+        break;
+      }
+      case O.DRESSER: {
+        for (let k = 0; k < 3; k++) { const y = cy - 3.4 + k * 3; g.fillStyle = dark; g.fillRect(cx - 6, y, 12, 2); if (k < 2) { g.fillStyle = '#7a5032'; g.fillRect(cx - 6.5, y + 1.6 + k, 13, 1.8); } }
+        g.fillStyle = '#6a4428'; g.fillRect(cx - 4, cy + 7, 10, 2.4);
+        break;
+      }
+      case O.DESK: {
+        g.fillStyle = dark; g.fillRect(cx - 5, cy + 0.5, 6, 2.5); g.fillRect(cx + 11, cy + 0.5, 6, 2.5);
+        g.fillStyle = '#5a3a22'; g.fillRect(cx - 5.5, cy + 3.5, 7, 2); g.fillRect(cx + 10.5, cy + 3, 7, 2);
+        for (let k = 0; k < 3; k++) { g.fillStyle = '#e8dcc0'; g.fillRect(cx - 2 + k * 7 + hash2(i, k, 41) * 3, cy + 7 + hash2(i, k, 43) * 3, 2.6, 1.8); }
+        break;
+      }
+      case O.SAFE: { g.fillStyle = '#0c0c0e'; g.fillRect(cx - 5, cy - 6, 10, 11); g.fillStyle = '#3a3e46'; g.fillRect(cx + 6, cy - 7, 3, 13); this.circ(g, cx + 7.5, cy - 1, 1.4, '#c8b060'); break; }
+      case O.HOMECHEST: { g.fillStyle = dark; g.fillRect(cx - 5, cy - 3, 10, 3); g.fillStyle = '#8a5a34'; g.fillRect(cx - 6, cy - 9, 12, 5); g.fillStyle = '#3a2a18'; g.fillRect(cx - 6, cy - 4.5, 12, 1); break; }
+      case O.CRATE: { g.fillStyle = dark; g.fillRect(cx - 4, cy - 4, 8, 6); g.fillStyle = '#9a6e40'; g.fillRect(cx + 5, cy - 1, 3, 9); break; }
+      case O.BARREL: { this.ell(g, cx, cy - 4, 3.4, 1.8, dark); this.ell(g, cx + 6, cy + 5, 3.6, 1.6, '#6a4428'); break; }
+      case O.STOVE: { this.ell(g, cx + 1, cy + 7, 4, 1.8, '#7a7670'); break; }
+      case O.BED: { g.fillStyle = '#5a5048'; g.fillRect(cx + 5, cy + 6, 8, 4); break; }
+      case O.SACKS: { this.ell(g, cx + 4, cy + 6, 4, 1.8, '#c8a860'); break; }
+      default: paper(3);
     }
   },
   /* Arka duvarın süsleri: bina türüne göre raflar, tablolar, aynalar, afişler, aletler; zengin şehirde yaldızlı
      çerçeveler ve aplikler. Önünde uzun eşya (dolap, saat, şömine...) duran yerlere süs konmaz. */
   wallDecor(g, b, X, Y, W, world) {
+    if (b.floor === -1) return;   // harabenin mahzeni: çıplak taş duvar
     const t = b.type, h = (k) => b.tier ? bHash(b, 29 + k) : hash2(b.x * 3 + k, b.y, 29), rich = richB(b);
     const TALL = new Set([O.BOOKCASE, O.GCLOCK, O.WARDROBE, O.CABINET, O.FIREPLACE, O.PALM, O.ORGAN, O.OVEN, O.FORGE, O.DRESSER, O.LAMPSTAND]);
     const objAt = (x) => world ? world.obj[(b.y + 1) * WW + Math.floor(x / TS)] : 0;
@@ -1404,7 +1451,8 @@ const Spr = {
         this.ell(g, cx + 1, cy + 5, 6, 2, 'rgba(0,0,0,0.3)');
         g.fillStyle = '#3a3a3a'; g.fillRect(cx - 1.5, cy - 14, 3, 10);
         g.fillStyle = '#222226'; g.fillRect(cx - 5, cy - 5, 10, 10); g.fillStyle = '#3a3a40'; g.fillRect(cx - 5, cy - 5, 10, 2);
-        g.fillStyle = '#e87020'; g.fillRect(cx - 3, cy + 1, 6, 2); g.fillStyle = '#ffc060'; g.fillRect(cx - 1, cy + 1, 2, 1);
+        if (t === 'ruin') { g.fillStyle = '#0e0c0a'; g.fillRect(cx - 3, cy + 1, 6, 2); g.fillStyle = '#5a4232'; g.fillRect(cx - 5, cy - 5, 4, 1); }   // harabe: soğuk, paslı
+        else { g.fillStyle = '#e87020'; g.fillRect(cx - 3, cy + 1, 6, 2); g.fillStyle = '#ffc060'; g.fillRect(cx - 1, cy + 1, 2, 1); }
         if (rich) { g.fillStyle = '#c8ccd0'; g.fillRect(cx - 5, cy - 5, 10, 0.6); g.fillRect(cx - 5.5, cy + 4, 11, 1); g.fillRect(cx - 1.5, cy - 9, 3, 0.6); }   // nikel süsler
         g.fillStyle = '#5a3a2a'; g.fillRect(cx + 2, cy - 7, 2.4, 2); g.fillStyle = '#3a2416'; g.fillRect(cx + 4.2, cy - 6.6, 1, 0.6);   // cezve
         break;
@@ -1924,10 +1972,11 @@ const Spr = {
       case O.RDOOR: {
         // üst kattaki oda kapısı: duvar bandının yerinde; kapalıyken kanat, açıkken odaya doğru açılmış kanat. Otelde
         // koridor yanında pirinç levhada oda numarası
-        const lx = (i % WW) - b.x, ly = Math.floor(i / WW) - b.y, UP = upPlan(b);
+        const lx = (i % WW) - b.x, ly = Math.floor(i / WW) - b.y, UP = upPlan(b), offD = !!b.off && b.off[4] === lx && b.off[5] === ly;
         const k = UP ? UP.rooms.findIndex(R => R.door[0] === lx && R.door[1] === ly) : -1;
-        if (k < 0) break;
-        const R = UP.rooms[k], open = roomOpen(b, k), back = R.side === 2;
+        if (k < 0 && !offD) break;
+        // arka ofisin kapısı (js/ruins.js): güney kenarında, kilitliyken kapalı
+        const open = offD ? !!b.offOpen : roomOpen(b, k), back = offD || UP.rooms[k].side === 2;
         const wy = back ? cy + 4 : cy - 8, wh = back ? 4 : 6;
         g.fillStyle = '#2a1a10'; g.fillRect(cx - 8, wy - 1, 2, wh + 2); g.fillRect(cx + 6, wy - 1, 2, wh + 2);
         if (open) {
@@ -1939,14 +1988,45 @@ const Spr = {
           g.fillStyle = '#5a3820'; g.fillRect(cx - 6, wy + wh - 1, 12, 1); g.fillRect(cx - 0.5, wy, 1, wh);
           g.fillStyle = '#c8a040'; g.fillRect(cx + 3, wy + (wh >> 1), 1, 1);
         }
-        if (b.type !== 'hotel') break;
+        if (b.type !== 'hotel' || offD) break;
         const DIG = ['010110010010111', '111001111100111', '111001111001111', '101101111001001'][k];
         const py = back ? wy + wh + 1 : wy - 8;
         g.fillStyle = '#2a1a10'; g.fillRect(cx - 4, py - 1, 7, 9); g.fillStyle = '#c8a040'; g.fillRect(cx - 3, py, 5, 7);
         g.fillStyle = '#3a2416'; for (let q = 0; q < 15; q++) if (DIG[q] === '1') g.fillRect(cx - 2 + (q % 3), py + 1 + Math.floor(q / 3), 1, 1);
         break;
       }
+      // harabe ve mahzen (js/ruins.js)
+      case O.RUBBLE: {
+        // çökmüş çatı kirişi, kırık tahtalar ve sıva parçaları
+        this.ell(g, cx + 1, cy + 4, 8, 3, 'rgba(0,0,0,0.3)');
+        const pl = ['#5a4028', '#6a4a30', '#4a3420', '#7a5a3a'];
+        for (let k = 0; k < 6; k++) {
+          const a = hash2(i, k, 7) * Math.PI, L = 5 + hash2(i, k, 9) * 6;
+          g.save(); g.translate(cx + (hash2(i, k, 11) - 0.5) * 8, cy + (hash2(i, k, 13) - 0.5) * 6 - k * 0.6); g.rotate(a);
+          g.fillStyle = pl[k % 4]; g.fillRect(-L / 2, -1, L, 2); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(-L / 2, 0.6, L, 0.6); g.restore();
+        }
+        g.save(); g.translate(cx, cy - 2); g.rotate(-0.5); g.fillStyle = '#3e2c1c'; g.fillRect(-10, -1.8, 20, 3.6); g.fillStyle = '#5a4028'; g.fillRect(-10, -1.8, 20, 1); g.restore();
+        for (let k = 0; k < 5; k++) { g.fillStyle = ['#8a7e6c', '#6e6458', '#a09480'][k % 3]; g.fillRect(cx - 7 + hash2(i, k, 15) * 14, cy + 1 + hash2(i, k, 17) * 5, 1.6, 1.2); }
+        break;
+      }
+      case O.TRAPDOOR: {
+        // açık mahzen kapağı: karanlık delik, merdivenin uçları, kapak geriye yatık
+        g.fillStyle = '#2e2016'; g.fillRect(cx - 6.5, cy - 6.5, 13, 13);
+        g.fillStyle = '#050302'; g.fillRect(cx - 5, cy - 5, 10, 10);
+        g.fillStyle = '#5a4028'; g.fillRect(cx - 3, cy + 1, 1, 4); g.fillRect(cx + 2, cy + 1, 1, 4); g.fillRect(cx - 3, cy + 2.5, 6, 0.8);
+        g.fillStyle = '#6a4c30'; g.fillRect(cx - 6, cy - 14, 12, 7); g.fillStyle = 'rgba(0,0,0,0.25)'; for (let x = cx - 6; x < cx + 6; x += 3) g.fillRect(x, cy - 14, 0.6, 7);
+        g.fillStyle = '#2e2e34'; g.fillRect(cx - 1, cy - 11, 2, 2);
+        break;
+      }
+      case O.LADDER: {
+        // mahzenden yukarı: kapaktan sızan ışık, tavana uzanan merdiven
+        g.fillStyle = 'rgba(255,240,200,0.16)'; g.fillRect(cx - 6, cy - 16, 12, 22);
+        g.fillStyle = '#6a4a2c'; g.fillRect(cx - 4, cy - 14, 1.5, 20); g.fillRect(cx + 2.5, cy - 14, 1.5, 20);
+        for (let y = cy - 12; y < cy + 6; y += 3.5) g.fillRect(cx - 4, y, 8, 1);
+        break;
+      }
     }
+    if (world.searched && world.searched.size && world.searched.has(searchKey(b, i))) this.furnOpen(g, o, cx, cy, i);
   },
   building(g, o, b, world) {
     const d = b.def, X = b.x * TS, Y = b.y * TS, W = b.w * TS, H = b.h * TS;

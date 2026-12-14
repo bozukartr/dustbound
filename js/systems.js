@@ -68,6 +68,7 @@ const GameSystems = {
   /* last: birden çok gün birden geçerken (bekleme, yolculuk) kayıt yalnızca son günde alınır */
   onNewDay(d, last = true) {
     this.census(d-1);
+    if (last) this.ruinDayTick();   // arka ofisler yeniden dolu, kırılan kapılar onarıldı (js/ruins.js)
     if (d % this.dpy === 0) this.devYear(START_YEAR + d / this.dpy);   // yıl dönümü: kasabaların gelişimi
     this.settleDay(d);
     this.memorialDay(d);
@@ -514,7 +515,7 @@ const GameSystems = {
     const C = {
       murder: [50, 2, -12, Tr('Cinayet')], murderLaw: [100, 3, -15, Tr('Kanun adamı öldürme')], assault: [5, 1, -3, Tr('Saldırı')], assaultLaw: [10, 2, -4, Tr('Kanun adamına saldırı')],
       livestock: [3, 0, -3, Tr('Hayvan öldürme'), 1], livestockHurt: [0, 0, -1, ''], horsetheft: [25, 1, -4, Tr('At hırsızlığı')], cartheft: [25, 1, -4, Tr('Araç hırsızlığı')], robbery: [8, 1, -6, Tr('Soygun')],
-      storerob: [30, 2, -8, Tr('Dükkan soygunu')], storeNight: [15, 2, -6, Tr('Gece dükkan soygunu')], trespass: [1, 0, -2, Tr('Haneye tecavüz'), 1], bankrob: [200, 4, -15, Tr('Banka soygunu')], looting: [2, 1, -2, Tr('Ceset soyma')], trample: [5, 1, -3, Tr('Ezme')],
+      storerob: [30, 2, -8, Tr('Dükkan soygunu')], storeNight: [15, 2, -6, Tr('Gece dükkan soygunu')], trespass: [1, 0, -2, Tr('Haneye tecavüz'), 1], bankrob: [200, 4, -15, Tr('Banka soygunu')], looting: [2, 1, -2, Tr('Ceset soyma')], theft: [8, 1, -1, Tr('Hırsızlık')], trample: [5, 1, -3, Tr('Ezme')],
     }[type];
     if (!C) return;
     let [bounty, lvl, honor, name, minor] = C;
@@ -1057,6 +1058,8 @@ const GameSystems = {
       if (b.def.svc.includes('rob') && !this.bizOf(b)) acts.push({ n: Tr('Kasayı Boşalt'), fn: () => U.robStore(b, true) });
       return { label, acts };
     };
+    // arka ofis (js/ruins.js): kapısı ve içindeki eşyalar
+    if (b.off && (o === O.RDOOR || inOffice(b, (i % WW) - b.x, Math.floor(i / WW) - b.y))) { const r = this.officeFurn(b, o, i); if (r !== undefined) return r; }
     if (this.tradingHouse(b) && !this.bizOf(b) && (!this.shopHours(b) || (this.nightEntry(b) && !this.isOpen(b)))) {
       if (this.closingForGuest(b)) return null;
       // Gece satış ve gündüz hizmetleri yok. Kasa içeriden, mevcut onayla açılır.
@@ -1071,6 +1074,8 @@ const GameSystems = {
         } }] };
       }
     }
+    if (b.type === 'ruin') return this.ruinFurn(b, o, i);   // harabe ve mahzeni (js/ruins.js)
+    if (b.off && this.inOfficeP(b)) return null;   // arka ofisin içinden dışarıdaki eşyaya duvarın ardından uzanılmaz
     if (b.home !== undefined) { const r = this.homeFurn(b, o); if (r !== undefined) return r; }
     if (b.type === 'mansion') { const r = this.mansionFurn(b, o); if (r !== undefined) return r; }
     if (b.type === 'club') { const r = this.clubFurn(b, o); if (r !== undefined) return r; }
@@ -1248,7 +1253,7 @@ const GameSystems = {
   },
   doorOpen(b) {
     if (!b) return true;
-    if (this.insideB === b) return true;
+    if (this.insideB === b || (b.def && b.def.ruin)) return true;   // harabenin kapısı menteşesinden sarkıyor
     // içeriden çıkan oyuncu kapıda sıkışmasın: kapanış saati geçmiş ya da kilitli olsa da çıkış hep açık
     if (this.exitB === b && (!this.closingForGuest(b) || this.player.y < b.door.y)) return true;
     const P = this.player;
@@ -2548,6 +2553,12 @@ const GameSystems = {
       const ox = tx * TS + 8, oy = ty * TS + 8;
       if (dist2(P.x, P.y, ox, oy) > (R || 22) * (R || 22)) continue;
       ck = i;
+      // harabenin (ve mahzeninin) içindeki sandık, fıçı ve iskelet de aranır (js/ruins.js)
+      if ((o === O.CRATE || o === O.BARREL || o === O.BONES) && W.bid[i] >= 0 && W.buildings[W.bid[i]].type === 'ruin' && W.buildingAtPx(P.x, P.y) === W.buildings[W.bid[i]]) {
+        const fa = this.ruinFurn(W.buildings[W.bid[i]], o, i);
+        if (fa) add(ox, oy, fa.label, fa.acts, 2);
+        continue;
+      }
       const H = HARVEST[o];
       if (H && W.season === 3 && (isHerbO(o) || o === O.APPLE || o === O.CROP) && (W.snowyTile(tx, ty) || o !== O.ORE && W.bareTree(tx, ty) && o === O.APPLE)) continue;
       if (H) {
@@ -2648,7 +2659,6 @@ const GameSystems = {
       if (this.bizOf(b) && this.deliverables(b).some(it => it.from !== 'p')) add(b.door.x, b.door.y, b.name, [{ n: Tr`Malı Boşalt (${this.deliverables(b).length})`, fn: () => this.deliverGoods(b) }], 6);
       if (!b.enter) {
         if (b.def.svc && b.def.svc.length) add(b.door.x, b.door.y, b.name, [{ n: Tr('Gir'), fn: () => UI.openBuilding(b) }], 5);
-        else if (b.type === 'ruin') add(b.door.x, b.door.y, b.name, [{ n: Tr('Harabeyi Ara'), hold: 1.2, kneel: 'work', fn: () => this.searchRuin(b) }], 5);
         else if (b.type === 'mineentrance') add(b.door.x, b.door.y, b.name, [{ n: Tr('Madene Gir'), hold: 1, fn: () => this.exploreMine(b) }], 5);
         else if (b.type === 'lighthouse') add(b.door.x, b.door.y, b.name, [{ n: Tr('Fenere Tırman'), hold: 1, fn: () => this.climbLighthouse(b) }], 5);
         continue;
@@ -3098,19 +3108,6 @@ const GameSystems = {
     if (chance(0.45)) P.addItem(pick(['bread', 'beans', 'coffee', 'whiskey', 'bandage', 'tobacco', 'cig_card', 'pocket_watch']));
   },
   /* ---- İç mekânı olmayan yapılar ---- */
-  searchRuin(b) {
-    const k = 'ruin' + b.id, last = this.chestsOpened[k];
-    this.advanceClock(20);
-    if (last !== undefined && this.day - last < 7) { UI.feed(Tr('Burayı yakın zamanda aradın. Kayda değer bir şey kalmamış.')); return; }
-    this.chestsOpened[k] = this.day;
-    const P = this.player, found = [];
-    if (chance(0.6)) { const id = pick(['old_coin', 'arrowhead', 'old_coin', 'cig_card']); P.addItem(id, 1, true); found.push(ITEMS[id].n); }
-    if (chance(0.35)) { const id = pick(['whiskey', 'bandage', 'beans', 'tobacco']); P.addItem(id, 1, true); found.push(ITEMS[id].n); }
-    if (chance(0.15)) { const id = pick(['pocket_watch', 'necklace', 'gold_ring']); P.addItem(id, 1, true); found.push(ITEMS[id].n); }
-    if (found.length) { UI.feed(Tr('Molozların arasında buldukların: {0}', found.join(', '))); Audio_.ui('pick'); }
-    else UI.feed(Tr('Harabede örümcek ağından başka bir şey yok.'));
-    this.skillXp('survival', 2);
-  },
   exploreMine(b) {
     const P = this.player, k = 'mine' + b.id, last = this.chestsOpened[k];
     if (!P.has('lantern')) { UI.feed(Tr('İçerisi zifiri karanlık. Fenersiz girmek intihar olur.'), 'warn'); return; }

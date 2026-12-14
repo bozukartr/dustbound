@@ -3607,15 +3607,17 @@ const UI = {
   },
   /* Maymuncuk: gösterge tatlı bölgedeyken bas, bütün pimleri yerine oturt.
      Iskalarsan kilit tıkırdar; maymuncuk kırılabilir. */
-  openLockpick(b) {
+  /* Maymuncuk: kapı (b) ya da kasa, sandık, ofis kapısı (opts: name, pins, onOpen, noise [x, y]; js/ruins.js) */
+  openLockpick(b, opts = {}) {
     const P = G.player;
     if (!P.has('lockpick')) { this.feed(Tr('Maymuncuğun yok.'), 'warn'); return; }
-    const pins = b.def.svc.includes('robbank') ? 5 : b.def.lock ? 3 : 4;
+    const pins = opts.pins || (b.def.svc.includes('robbank') ? 5 : b.def.lock ? 3 : 4);
+    const name = opts.name || b.name, nz = opts.noise || (b ? [b.door.x, b.door.y] : [P.x, P.y]);
     const el = el_('div', 'modal panel lockpick');
     const st = { k: 0, pins, pos: 0, dir: 1, zone: rnd(0.25, 0.75), w: 0.17, done: false, msg: '', flash: 0 };
     const speed = () => 0.8 + st.k * 0.22;
     const draw = () => {
-      el.innerHTML = `<div class="p-head"><div class="p-title">${Tr`Maymuncuk`}</div><div class="p-sub">${escapeHtml(b.name)} · ${Tr`Maymuncuk: ${P.count('lockpick')}`}</div></div>
+      el.innerHTML = `<div class="p-head"><div class="p-title">${Tr`Maymuncuk`}</div><div class="p-sub">${escapeHtml(name)} · ${Tr`Maymuncuk: ${P.count('lockpick')}`}</div></div>
         <div class="lp-pins">${Array.from({ length: pins }, (_, i) => `<i class="${i < st.k ? 'set' : i === st.k && !st.done ? 'cur' : ''}"></i>`).join('')}</div>
         <div class="lp-bar ${st.flash > 0 ? 'miss' : ''}"><div class="lp-zone" style="left:${(st.zone - st.w / 2) * 100}%;width:${st.w * 100}%"></div><i style="left:${st.pos * 100}%"></i></div>
         <div class="arm-msg">${st.msg || Tr('Gösterge yeşil bölgedeyken bas.')}</div>
@@ -3627,11 +3629,11 @@ const UI = {
       if (st.done) return;
       if (Math.abs(st.pos - st.zone) <= st.w / 2) {
         st.k++; Audio_.tone(900 + st.k * 80, 0.05, 'square', 0.05);
-        if (st.k >= pins) { st.done = true; st.msg = Tr('Kilit açıldı!'); draw(); G.pickLock(b); setTimeout(() => this.pop(m), 450); return; }
+        if (st.k >= pins) { st.done = true; st.msg = Tr('Kilit açıldı!'); draw(); if (opts.onOpen) opts.onOpen(); else G.pickLock(b); setTimeout(() => this.pop(m), 450); return; }
         st.zone = rnd(0.2, 0.8); st.msg = '';
       } else {
         st.flash = 0.3; Audio_.tone(160, 0.08, 'square', 0.05);
-        G.noise(b.door.x, b.door.y, 70, 'quiet');
+        G.noise(nz[0], nz[1], 70, 'quiet');
         if (chance(0.4)) {
           P.removeItem('lockpick', 1);
           if (!P.has('lockpick')) { st.done = true; st.msg = Tr('Maymuncuk kırıldı. Başka maymuncuğun kalmadı.'); draw(); setTimeout(() => this.pop(m), 900); return; }

@@ -700,7 +700,7 @@ const HY = (() => {
     const X = b.x * TS, Y = b.y * TS, Wd = b.w * TS, Hd = b.h * TS, t = b.type;
     const x0 = bx(X), y0 = by(Y), x1 = bx(X + Wd), y1 = by(Y + Hd), dxs = bx(b.door.x);
     LAYER = 0;
-    const up = !!upPlan(b) && b.floor === 1;
+    const up = !!upPlan(b) && b.floor === 1, cel = b.floor === -1;   // cel: harabenin mahzeni (js/ruins.js): kapı ve pencere yok
     if (t === 'hotel') yield* hotelBase(b, tg, step, up);
     else {
       const st = IntDeco.style(b);
@@ -719,7 +719,7 @@ const HY = (() => {
     const wallTop = (x, y) => { const wx = wxOf(x), wy = wyOf(y); const inner = (wx > X + 4 && wx < X + 5) || (wx > X + Wd - 5 && wx < X + Wd - 4) || (wy > Y + Hd - 4 && wy < Y + Hd - 3); return inner ? shT(wd, 0.35) : (Math.floor(wy / 3) % 2 ? wd : shT(wd, -0.12)); };
     rect(x0, y0, bx(X + 5) - x0, y1 - y0, wallTop, 20, UP);
     rect(bx(X + Wd - 5), y0, x1 - bx(X + Wd - 5), y1 - y0, wallTop, 20, UP);
-    if (up) rect(x0, by(Y + Hd - 4), x1 - x0, y1 - by(Y + Hd - 4), wallTop, 20, UP);   // üst katta kapı yok
+    if (up || cel) rect(x0, by(Y + Hd - 4), x1 - x0, y1 - by(Y + Hd - 4), wallTop, 20, UP);   // üst katta ve mahzende kapı yok
     else {
       rect(x0, by(Y + Hd - 4), dxs - 16 - x0, y1 - by(Y + Hd - 4), wallTop, 20, UP);
       rect(dxs + 16, by(Y + Hd - 4), x1 - dxs - 16, y1 - by(Y + Hd - 4), wallTop, 20, UP);
@@ -737,9 +737,9 @@ const HY = (() => {
       yield* step();
     }
     const nWin = Math.max(1, Math.floor(b.w / 3));
-    const wins = up ? upWins(b).map(x => X + x) : Array.from({ length: nWin }, (_, k) => X + (k + 0.5) * Wd / nWin);   // üst katta öndeki odaların ortasında
+    const wins = cel ? [] : up ? upWins(b).map(x => X + x) : Array.from({ length: nWin }, (_, k) => X + (k + 0.5) * Wd / nWin);   // üst katta öndeki odaların ortasında
     for (const cx of wins) { if (!up && Math.abs(cx - b.door.x) < 14) continue; rect(bx(cx - 5), by(Y + Hd - 4), 20, by(Y + Hd - 1) - by(Y + Hd - 4), (x, y) => (y === by(Y + Hd - 4) ? rgb('#c8e0f0') : rgb('#7a9ab0')), 8, UP); }
-    if (b.h >= 6) for (const sx of [X + 1, X + Wd - 4]) rect(bx(sx), by(Y + Hd / 2 - 4), 6, 16, rgb('#8ab0c8'), 8, UP);
+    if (b.h >= 6 && !cel) for (const sx of [X + 1, X + Wd - 4]) rect(bx(sx), by(Y + Hd / 2 - 4), 6, 16, rgb('#8ab0c8'), 8, UP);
     // otelin üst katı: kilitli odaların içi görünmez, üstleri duvar boyunda karanlık bir tavanla örtülü (kapılar üstüne basılır)
     if (up) {
       const c0 = rgb('#181009'), c1 = rgb('#1c130d');
@@ -747,7 +747,14 @@ const HY = (() => {
       yield* step();
     }
   }
+  /* aranmış eşya (js/ruins.js): kendi çizimi olan eşyada (tezgâh, masa, piyano, soba, raf) açık hâli ayrıca basılır;
+     öbürleri Spr.furn'den geçer ve açık hâli onda */
+  const OWN = new Set([O.BAR, O.COUNTER, O.TICKET, O.TABLE, O.CARDTABLE, O.PIANO, O.STOVE, O.SHELF]);
   function furniture(o, cx, cy, i, b, W) {
+    furniture0(o, cx, cy, i, b, W);
+    if (OWN.has(o) && W.searched && W.searched.size && W.searched.has(searchKey(b, i))) { LAYER = 0; stamp((g) => Spr.furnOpen(g, o, cx, cy, i), cx - 16, cy - 16, 40, 32, () => 0.5, UP, (c) => c[0] + c[1] + c[2] > 0.05); }
+  }
+  function furniture0(o, cx, cy, i, b, W) {
     const h = hash2(cx >> 4, cy >> 4, 17), same = (dd) => W.obj[i + dd] === o, lux = richB(b) && b.type !== 'hotel';   // zengin şehir ya da lüks kademe (otel kendi eşyasını korur)
     const top = (x0, y0, w, hh, c, ht, em) => rect(bx(x0), by(y0), Math.round(w * S), by(y0 + hh) - by(y0), c, ht, UP, em || 0);
     const front = (x0, y0, w, hh, c, base, em) => rect(bx(x0), by(y0), Math.round(w * S), by(y0 + hh) - by(y0), c, facadeH(base), SOUTH, em || 0);
@@ -812,7 +819,7 @@ const HY = (() => {
       }
       case O.STOVE: {
         top(cx - 5, cy - 5, 10, 4, (x, y) => (x + y) % 5 === 0 ? rgb('#4a4a50') : rgb('#2e2e34'), 10);
-        front(cx - 5, cy - 1, 10, 6, (x, y) => { const v = (y - by(cy - 1)) / S; return v > 1.5 && v < 4 && Math.abs(x - bx(cx)) < 3 * S ? rgb('#ff8a30') : rgb('#1e1e22'); }, cy + 5, (x, y) => { const v = (y - by(cy - 1)) / S; return v > 1.5 && v < 4 && Math.abs(x - bx(cx)) < 3 * S ? E_FIRE : 0; });
+        front(cx - 5, cy - 1, 10, 6, (x, y) => { const v = (y - by(cy - 1)) / S; return v > 1.5 && v < 4 && Math.abs(x - bx(cx)) < 3 * S ? rgb(b.type === 'ruin' ? '#0e0c0a' : '#ff8a30') : rgb('#1e1e22'); }, cy + 5, (x, y) => { const v = (y - by(cy - 1)) / S; return v > 1.5 && v < 4 && Math.abs(x - bx(cx)) < 3 * S ? E_FIRE : 0; });
         front(cx - 1.5, cy - 16, 3, 11, (x) => x === bx(cx - 1.5) ? rgb('#5a5a5e') : rgb('#34343a'), cy + 11);
         if (lux) { top(cx - 5, cy - 5, 10, 0.6, rgb('#c8ccd0'), 10.5); front(cx - 5.5, cy + 4, 11, 1, rgb('#c8ccd0'), cy + 5); }   // nikel süsler
         top(cx + 2, cy - 7, 2.4, 2, rgb('#5a3a2a'), 12); top(cx + 4.2, cy - 6.6, 1, 0.6, rgb('#3a2416'), 12);   // cezve
@@ -2518,6 +2525,8 @@ const HY = (() => {
     ctx.save(); ctx.translate(-x0, -y0);
     for (const [x, y] of fires) Spr.fire(ctx, x, y, t);
     ctx.restore();
+    const CB = G.cellarB && G.cellarB();
+    if (CB) G.drawCellarDark(CB, G.daylight);   // harabenin mahzeni: karanlık (js/ruins.js)
     G.renderTail(ctx, dt, x0, y0, x1, y1, fires, false);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // arka plan işleri: kare aralığına göre pay (60 Hz'de ~6, 144 Hz'de ~2.4 ms), yetişmeyecek işe ek süre

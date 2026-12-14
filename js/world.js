@@ -79,6 +79,8 @@ const SNOW_LINE = 0.6; // kışın bu sıcaklığın altı karla kaplanır
 /* Nesneler */
 const O = {
   NONE: 0, PINE: 1, OAK: 2, DEAD: 3, CACTUS: 4, SAGUARO: 5, BUSH: 6, ROCK: 7, BOULDER: 8, CYPRESS: 9, BIRCH: 10, SNOWPINE: 11, DRYBUSH: 12, REED: 13, FLOWERS: 14, TUFT: 15, APPLE: 16,
+  // harabe ve mahzen eşyaları (js/ruins.js): çökmüş kiriş ve tahta yığını, döşemedeki mahzen kapağı, mahzenden yukarı merdiven
+  RUBBLE: 17, TRAPDOOR: 18, LADDER: 19,
   BERRY: 20, GINSENG: 21, YARROW: 22, SAGE: 23, MINT: 24, OREGANO: 25, MILKWEED: 26, MUSHROOM: 27, WFLOWER: 28, ORE: 29, CROP: 30, ARTIFACT: 31,
   // elektrik gelen kasabada: elektrikli sokak lambası ve elektrik direği (js/devworld.js)
   ELAMP: 32, UPOLE: 33,
@@ -99,11 +101,11 @@ const O = {
   // zengin şehir: park ve meydan süsleri
   FOUNTAIN: 94, HEDGE: 95, FLOWERBED: 96, STATUE: 97,
 };
-const isFurnO = o => (o >= 70 && o <= 93) || (o >= 98 && o <= 127);
+const isFurnO = o => (o >= 70 && o <= 93) || (o >= 98 && o <= 127) || (o >= 17 && o <= 19);
 const SOLID_O = new Uint8Array(128);
 [O.PINE, O.OAK, O.DEAD, O.CACTUS, O.SAGUARO, O.BOULDER, O.CYPRESS, O.BIRCH, O.SNOWPINE, O.APPLE, O.FENCEH, O.FENCEV, O.CRATE, O.BARREL, O.LAMP, O.WELL, O.TROUGH, O.TENT, O.HAY,
   O.HEADSTONE, O.FIELDNOTE, O.SIGN, O.WINDMILL, O.POLE, O.RUINWALL, O.WAGON, O.HITCH, O.BIGBONES, O.SEQUOIA, O.GALLOWS, O.BOARD, O.PUMP, O.SHIP, O.LOTSIGN, O.ELAMP, O.UPOLE,
-  O.DERRICK, O.OILTANK, O.REFINERY,
+  O.DERRICK, O.OILTANK, O.REFINERY, O.RUBBLE, O.LADDER,
   O.COUNTER, O.BAR, O.TABLE, O.PIANO, O.CARDTABLE, O.BED, O.STOVE, O.DESK, O.CELL, O.PEW, O.ALTAR, O.SAFE, O.TUB, O.BCHAIR, O.RACK, O.WORKBENCH, O.STALL, O.TICKET,
   O.SHELF, O.PLANT, O.HOMECHEST, O.IBLOCK, O.MANNEQUIN, O.FOUNTAIN, O.HEDGE, O.STATUE, O.SOFA].forEach(o => (SOLID_O[o] = 1));   // otel merdiveninde yürünür; oda kapısı kapalıyken duvar bandı olur (buildingSolid)
 for (let o = O.ARMCHAIR; o <= O.SCALE; o++) if (o !== O.STOOL) SOLID_O[o] = 1;   // bar taburesinin üstünden geçilir (sandalye gibi)
@@ -211,7 +213,13 @@ const stairSolid = (b, u, v) => {
   return u >= STAIR.FL && v >= STAIR.CLOSE;                       // üst kat: kolun koridora bakan ucunda korkuluk
 };
 /* Binanın o anki katındaki iç duvar bantları: üst katta odaların duvarları, zemin katta (varsa) ara duvar */
-const floorWalls = (b) => { const UP = upPlan(b); return !UP ? [] : b.floor === 1 ? UP.wall : FLOOR0_WALL[b.type] || []; };
+const floorWalls = (b) => {
+  const UP = upPlan(b);
+  if (UP && b.floor === 1) return UP.wall;
+  if (b.floor === -1) return [];   // harabenin mahzeni: bölmesiz tek oda
+  const L = UP ? FLOOR0_WALL[b.type] || [] : [];
+  return b.off ? L.concat(officeWalls(b)) : L;   // zemin katta arka ofisin duvarları (js/ruins.js)
+};
 /* Üst katın ön duvar pencereleri (yerel piksel x): öndeki her odanın ortasında, geniş odada iki */
 const upWins = (b) => {
   const out = [];
@@ -241,7 +249,10 @@ const hotelShut = (b) => {
    en öndeki sıra (H-1) ve kapı sütununun son iki sırası yürüyüş yolu olarak boş kalır. Birden çok plan varsa bina
    konumuna göre biri seçilir (oyuncu yapılarında b.design). at: tezgâhtaki kişinin kesirli yeri (yoksa '@'),
    rug: halılar [x, y, gen, boy (karo), desen (o: işlemeli, r: yolluk, g: geometrik, c: kilise halısı), renk].
-   Masa ve kart masasının iki yanı sandalyedir (boş kalmalı); bar taburesi barın önündedir. */
+   Masa ve kart masasının iki yanı sandalyedir (boş kalmalı); bar taburesi barın önündedir.
+   off: arka ofis [x0, y0, x1, y1, kapı x, kapı y] (yerel karo; js/ruins.js): arka köşede ince iç duvarlarla ayrılmış,
+   kapısı kilitli oda (patronun, müdürün, sayım ya da hâkim odası). Duvarlar alanın odaya bakan kenarlarındadır
+   (officeWalls); kapı alanın güney kenarında, önü boş. Çalışan ve müşteri oraya yürümez (staffPassage, browseSpot). */
 const INT_KEY = {
   C: O.COUNTER, R: O.BAR, K: O.TICKET, T: O.TABLE, P: O.CARDTABLE, p: O.PIANO, B: O.BED, S: O.STOVE, D: O.DESK, X: O.CELL, w: O.PEW, A: O.ALTAR,
   $: O.SAFE, U: O.TUB, Y: O.BCHAIR, r: O.RACK, W: O.WORKBENCH, L: O.STALL, s: O.SHELF, c: O.CHAIR, g: O.PLANT, H: O.HOMECHEST, M: O.MANNEQUIN,
@@ -249,6 +260,8 @@ const INT_KEY = {
   v: O.ANVIL, O: O.OVEN, V: O.VAT, d: O.WARDROBE, j: O.WASHSTAND, G: O.PALM, y: O.LECTERN, z: O.ORGAN, e: O.ROULETTE, t: O.SADDLE, u: O.BUST,
   m: O.DISPLAY, Q: O.LAMPSTAND, 1: O.STOOL, E: O.DRESSER, '#': O.TELEGRAPH, '%': O.SCALE, x: O.CRATE, b: O.BARREL, Z: O.HAY, '~': O.TROUGH,
   '|': O.IBLOCK, '=': O.IBLOCK,
+  // harabe ve mahzen (RUIN_PLANS): moloz yığını, mahzen kapağı, mahzenden çıkan merdiven, iskelet
+  '*': O.RUBBLE, '+': O.TRAPDOOR, '!': O.LADDER, '&': O.BONES,
 };
 const INT_PLANS = {
   general: {
@@ -260,8 +273,8 @@ const INT_PLANS = {
   },
   saloon: {
     std: [
-      { m: ['b.@......p', 'RRRRR.....', '1.1.1.....', '.......P.S', '.T........', '.......T..', 'g.T......g'], rug: [[5.6, 3.3, 4.6, 1.5, 'o', '#4a2418']] },
-      { m: ['p......@.b', '.....RRRRR', '.....1.1.1', 'S.P.......', '........T.', '..T.......', 'g......T.g'], rug: [[1.4, 3.3, 3.4, 1.5, 'g', '#5a2a1a']] },
+      { m: ['b.@..p$.D=', 'RRRRR.i.c.', '1.1.1.....', '.......P.S', '.T........', '.......T..', 'g.T......g'], rug: [[5.6, 3.3, 4.6, 1.5, 'o', '#4a2418']], off: [7, 1, 10, 2, 8, 2] },
+      { m: ['D=.$p..@.b', '.c.i.RRRRR', '.....1.1.1', 'S.P.......', '........T.', '..T.......', 'g......T.g'], rug: [[1.4, 3.3, 3.4, 1.5, 'g', '#5a2a1a']], off: [1, 1, 4, 2, 3, 2] },
     ],
     rich: [
       { m: ['b.@...F..p', 'RRRRR.....', '1.1.1.....', '......l=..', '.T........', '.......P..', 'G.T......G'], rug: [[5.7, 3.25, 4.2, 1.6, 'o', '#5a1a24'], [5.9, 5.3, 3.8, 1.5, 'o', '#2a3a4a']] },
@@ -289,8 +302,8 @@ const INT_PLANS = {
     rich: [{ m: ['ZL~.L.~LZ', '.L..L..L.', '.......@.', 'tt.t..CC.', 'g.n...i.g'] }],
   },
   bank: {
-    std: [{ m: ['D=.q...$', '...@....', '.CCCCCC.', '........', 'ww.....g', 'g......h'], rug: [[2.2, 4.1, 5.6, 1.6, 'p', '#2a4a3a']] }],
-    rich: [{ m: ['D=.q.k.$', '...@....', '.CCCCCC.', '........', 'oo.....u', 'G..Q...G'], rug: [[2.4, 4.1, 5.2, 2.2, 'o', '#1e3a2e']] }],
+    std: [{ m: ['D=iq...$', '.c.@....', '.CCCCCC.', '........', 'ww.....g', 'g......h'], rug: [[2.2, 4.1, 5.6, 1.6, 'p', '#2a4a3a']], off: [1, 1, 3, 2, 1, 2] }],
+    rich: [{ m: ['D=iq.k.$', '.c.@....', '.CCCCCC.', '........', 'oo.....u', 'G..Q...G'], rug: [[2.4, 4.1, 5.2, 2.2, 'o', '#1e3a2e']], off: [1, 1, 3, 2, 1, 2] }],
   },
   station: {
     std: [{ m: ['i@.q....S', 'KKK..www.', '.........', 'xx...www.'], rug: [[5.6, 3.1, 4.2, 0.85, 'r', '#4a3a2a']] }],
@@ -370,8 +383,8 @@ const INT_PLANS = {
     rich: [{ m: ['@.S.UU', 'CC....', 'j...U.', 'Gb...j'] }],
   },
   gambling: {
-    std: [{ m: ['b@.....gp', 'RRR......', '1.1..e=..', '.P.....P.', '.........', '.P.....P.'], rug: [[4.6, 2.6, 3.6, 2, 'o', '#3a1418']] }],
-    rich: [{ m: ['b@..F..Gp', 'RRR......', '1.1..e=..', '.P.....P.', '.........', 'Ql=...l=Q'], rug: [[4.5, 2.55, 3.8, 2.1, 'o', '#4a1420'], [1.2, 3.6, 2.8, 1.8, 'o', '#1e2a3a'], [6.8, 3.6, 2.8, 1.8, 'o', '#1e2a3a']] }],
+    std: [{ m: ['b@..pD=.$', 'RRR..c..i', '1.1..e=..', '.P.....P.', '.........', '.P.....P.'], rug: [[4.6, 3.05, 3.6, 1.7, 'o', '#3a1418']], off: [6, 1, 9, 2, 8, 2] }],
+    rich: [{ m: ['b@.pFD=.$', 'RRR..c..i', '1.1..e=..', '.P.....P.', '.........', 'Ql=...l=Q'], rug: [[4.5, 3.05, 3.8, 1.7, 'o', '#4a1420'], [1.2, 3.6, 2.8, 1.8, 'o', '#1e2a3a'], [6.8, 3.6, 2.8, 1.8, 'o', '#1e2a3a']], off: [6, 1, 9, 2, 8, 2] }],
   },
   brewery: {
     std: [{ m: ['D=..V.V.V', '.........', '.....bbbb', 'nn.......', 'x......bb', 'xx.....W.'], at: [1.5, 2.2] }],
@@ -379,8 +392,8 @@ const INT_PLANS = {
   },
   mill: { std: [{ m: ['nn.%@.', 'n..CC.', '......', 'nn...x', 'Zb...x'] }] },
   county: {
-    std: [{ m: ['..k.q.k$', 'D=...D=.', '........', '........', 'www..www', 'g......g'], at: [1.5, 1], rug: [[2.1, 3.1, 5.8, 1.7, 'p', '#3a3a5a']] }],
-    rich: [{ m: ['..k.q.k$', 'D=...D=.', '........', 'u......u', 'www..www', 'G..Q...G'], at: [1.5, 1], rug: [[2.1, 3, 5.8, 1.9, 'o', '#2a2a4a']] }],
+    std: [{ m: ['..k.q.k$', 'D=...D=.', '........', '........', 'www..www', 'g......g'], at: [1.5, 1], rug: [[2.1, 3.1, 5.8, 1.7, 'p', '#3a3a5a']], off: [6, 1, 8, 2, 8, 2] }],
+    rich: [{ m: ['..k.q.k$', 'D=...D=.', '........', 'u......u', 'www..www', 'G..Q...G'], at: [1.5, 1], rug: [[2.1, 3, 5.8, 1.9, 'o', '#2a2a4a']], off: [6, 1, 8, 2, 8, 2] }],
   },
   post: {
     std: [{ m: ['#@.n.s', 'CCCC..', '.....%', 'cc...x'], rug: [[1.1, 3.05, 4.4, 0.9, 'r', '#3a4a5a']] }],
@@ -390,7 +403,7 @@ const INT_PLANS = {
     std: [{ m: ['xxx.nn.xxx', 'bbb.nn.bbb', '..........', 'xx......@.', 'xn.....CC.', 'xx..%....b'] }],
     rich: [{ m: ['xxx.nn.xxx', 'bbb.nn.bbb', '..........', 'xx......@.', 'xn..k..CC.', 'xx..%..q.b'] }],
   },
-  cantina: { std: [{ m: ['b@...b.g', 'RRR.....', '1.1.....', '......T.', '.T......', 'g.....P.'], rug: [[1.2, 4.1, 3.6, 1.6, 'g', '#a04a2a'], [5.4, 3.2, 3.4, 1.4, 'g', '#2a6a6a']] }] },
+  cantina: { std: [{ m: ['b@..D=.$', 'RRR.c..i', '1.1.....', '......T.', '.T......', 'g.....P.'], rug: [[1.2, 4.1, 3.6, 1.6, 'g', '#a04a2a'], [5.4, 3.2, 3.4, 1.4, 'g', '#2a6a6a']], off: [5, 1, 8, 2, 7, 2] }] },
   /* Malikanenin zemin katı tek büyük salon: arkada şömine karşısında kanepe ve koltuklar, piyano, iki köşede merdiven;
      önde iki yemek masası, solda mutfak köşesi (ocak, kiler). Üst kat MANSION_UP. Yalnızca zengin şehirde: plan rich. */
   mansion: { rich: [{ m: ['..kq..F..p..', '............', '...a.ooo.a..', '............', '.Q........Q.', '..T......T..', 'Si...Q..Q..G', 'nb.......g.G'],
@@ -400,6 +413,71 @@ const INT_PLANS = {
   club: { rich: [{ m: ['kk.kki@..F..', '.....RRR....', '.a.a.1.1....', '............', '.T......T...', '............', 'Q....a...a.G', 'y..g.....g.G'],
     rug: [[1.2, 2.4, 3.6, 3.2, 'g', '#2a3a2a'], [6.5, 4.4, 5, 2.2, 'o', '#3a1418']] }] },
 };
+/* ---- Harabeler (js/ruins.js) ----
+   Hollow Rock hayalet kasabasının ve yıkık Sterling Kalesi'nin yapıları: türüne göre (b.rk) elle döşenmiş, yıkık iç
+   mekân. Plan biçimi INT_PLANS ile aynıdır; ek işaretler: '*' moloz yığını (kaldırılınca altından eşya ya da mahzen
+   kapağı çıkar), '+' mahzen kapağı, '!' mahzenden yukarı merdiven, '&' iskelet. w, h: yapının boyu; hatch: gizli kapağın
+   bulunduğu moloz (yerel karo); cellar: kapağın altındaki mahzen (aynı boyda; merdiven kapağın tam altında, kapı yok).
+   loot: 'x,y' → elle konmuş ganimet { it: [[eşya, adet]], $: para, note: mektup (RUIN_NOTES), lock: kilidin pim sayısı
+   (maymuncuk) }; tezgâh, bar ve kanepe gibi bitişik eşyalarda en soldaki karo. Plana konmamış aranabilir eşyadan
+   türüne göre (RUIN_JUNK) birkaç ufak şey çıkar ya da hiçbir şey çıkmaz. */
+const RUIN_PLANS = {
+  saloon: {
+    w: 8, h: 6, hatch: [1, 4],
+    m: ['b...ip', '.RR...', '.1..P.', '*....T'], rug: [[2.3, 2.95, 3.4, 1.3, 'g', '#3a2418']],
+    loot: { '1,1': { it: [['whiskey', 1]] }, '5,1': { note: 'hr_saloon', $: 1.1 }, '6,1': { it: [['gold_ring', 1]] },
+      '2,2': { it: [['whiskey', 2], ['cigar', 1]], $: 0.6 }, '5,3': { it: [['cig_card', 2], ['old_coin', 1]] }, '6,4': { it: [['tobacco', 1]] } },
+    cellar: {
+      m: ['bbs.nb', '......', 'x.&..$', '!....x'],
+      loot: { '1,1': { it: [['whiskey', 2]] }, '3,1': { it: [['laudanum', 1], ['quinine', 1]] }, '5,1': { it: [['coffee', 1], ['beans', 2]] }, '6,1': { it: [['cognac', 1]] },
+        '1,3': { it: [['cigar', 2]] }, '3,3': { it: [['pocket_watch', 1]], note: 'hr_abner' }, '6,3': { lock: 5, $: 38, it: [['necklace', 1], ['old_coin', 3]] }, '6,4': { it: [['whiskey', 1]] } },
+    },
+  },
+  store: {
+    w: 7, h: 6,
+    m: ['s.i.s', '.CC..', '....x', 'xn.*b'],
+    loot: { '1,1': { it: [['beans', 2], ['peaches', 1]] }, '3,1': { it: [['quinine', 1], ['bandage', 2]], note: 'hr_store' }, '5,1': { it: [['coffee', 1], ['tobacco', 1]] },
+      '2,2': { $: 1.4, it: [['old_coin', 1]] }, '2,4': { it: [['corn', 2]] }, '5,3': { it: [['lantern', 1]] }, '1,4': { it: [['beans', 1]] }, '4,4': { it: [['old_coin', 1]] } },
+  },
+  hotel: {
+    w: 8, h: 6,
+    m: ['.iq.dB', 'C....|', '....E.', 'oo...*'], rug: [[2.6, 2.9, 2.8, 1.6, 'o', '#3a1e24']],
+    loot: { '3,1': { it: [['old_coin', 2]] }, '2,1': { it: [['lockpick', 2]] }, '5,1': { it: [['hat_bowler', 1]] }, '6,1': { $: 2.2, it: [['perfume', 1]] },
+      '1,2': { note: 'hr_hotel', $: 0.8 }, '5,3': { it: [['necklace', 1]] }, '1,4': { it: [['cig_card', 1], ['old_coin', 1]] } },
+  },
+  house: {
+    w: 6, h: 5,
+    m: ['BS.E', '|..d', 'T..H'], rug: [[1.6, 2.3, 2.6, 1.4, 'g', '#4a3424']],
+    loot: { '1,1': { note: 'hr_house' }, '4,1': { it: [['pocket_watch', 1]] }, '4,2': { it: [['coat_linen', 1]] }, '4,3': { it: [['harmonica', 1], ['bandage', 1]] } },
+  },
+  barracks: {
+    w: 8, h: 6, hatch: [5, 4],
+    m: ['BrD=.B', '|.c..|', 'H.x..H', 'S...*.'],
+    loot: { '1,1': { it: [['cig_card', 1]] }, '2,1': { it: [['ammo_rifle', 12]] }, '3,1': { note: 'hr_fort', $: 1.5 }, '6,1': { it: [['old_coin', 1]] },
+      '1,3': { it: [['tobacco', 1], ['jerky', 1]] }, '3,3': { it: [['ammo_repeater', 10]] }, '6,3': { it: [['old_coin', 2]] } },
+    cellar: {
+      m: ['bb.xxr', '......', 'x....H', 'n...!.'],
+      loot: { '2,1': { it: [['dynamite', 2]] }, '4,1': { it: [['ammo_rifle', 20]] }, '5,1': { it: [['ammo_pistol', 18]] }, '6,1': { it: [['ammo_shotgun', 8]] },
+        '1,3': { it: [['bandage', 3]] }, '6,3': { lock: 4, $: 55, it: [['gold_bar', 1]], note: 'hr_payroll' }, '1,4': { it: [['beans', 2], ['coffee', 1]] } },
+    },
+  },
+};
+/* Aranmış eşyanın anahtarı (dünyanın searched haritasında): karo; mahzendeki eşyada eksi (aynı karonun iki katı) */
+const searchKey = (b, i) => b && b.floor === -1 ? -(i + 1) : i;
+/* Harabenin mahzen planı (yoksa null) */
+const cellarPlan = (b) => (b && b.type === 'ruin' && RUIN_PLANS[b.rk] && RUIN_PLANS[b.rk].cellar) || null;
+/* Arka ofisin ince iç duvarları (yerel karo, maske üst katınkiyle aynı: 1 üst, 2 alt, 4 sol, 8 sağ): alanın odaya bakan
+   kenarları; kapı karosunun güney bandı ayrıca, yalnızca kapı kilitliyken (buildingSolid). Ofis yoksa [] */
+const officeWalls = (b) => {
+  const F = b && b.off;
+  if (!F) return [];
+  const [x0, y0, x1, y1, dx, dy] = F, out = [];
+  for (let ly = y0; ly <= y1; ly++) { if (x0 > 1) out.push([x0, ly, 4]); if (x1 < b.w - 2) out.push([x1, ly, 8]); }
+  for (let lx = x0; lx <= x1; lx++) if (!(lx === dx && dy === y1)) out.push([lx, y1, 2]);
+  return out;
+};
+/* (yerel karo) arka ofisin içinde mi */
+const inOffice = (b, lx, ly) => { const F = b && b.off; return !!F && lx >= F[0] && lx <= F[2] && ly >= F[1] && ly <= F[3]; };
 /* ---- İnşa kademeleri: oyuncunun kendi kurduğu ev ve işletmelerin hazır tasarımları ----
    Satın alınan hazır yapılarda kullanılmaz. Her yapı türü için Ekonomik (eco), Normal (std), Gelişmiş (adv) ve Lüks (lux)
    planı vardır; plan biçimi INT_PLANS ile aynıdır. Kademe işlevi değiştirmez: türün işlevsel eşyaları (yatak, sandık,
@@ -528,6 +606,7 @@ const HOTEL_TIER = {
 };
 /* Binanın kullandığı iç plan (eşya düzeni ve halılar): oyuncunun kurduğu yapıda kademe planı, öbürlerinde b.lay */
 function planOfB(b) {
+  if (b.type === 'ruin') return RUIN_PLANS[b.rk] || null;
   const tp = b.tier && TIER_PLANS[b.type];
   if (tp) return tp[b.tier] || null;
   const pl = INT_PLANS[b.type], lay = b.lay || 's0', tier = pl && (lay[0] === 'r' ? pl.rich : pl.std);
@@ -568,6 +647,7 @@ class World {
     this.jobs = new Map();
     this.mapCanvas = null;
     this.harvested = new Map(); // idx -> gün
+    this.searched = new Map();  // aranmış (açık kalan) eşya: searchKey → hangi güne dek açık (js/ruins.js)
     this.season = 0;
   }
   idx(x, y) { return y * WW + x; }
@@ -1002,7 +1082,8 @@ class World {
     }
     if (def.light) this.lights.push({ x: (x + w / 2) * TS, y: y * TS - 10, r: 160, type: 'beacon' });
     if (b.enter) {
-      const nl = w >= 10 ? 2 : 1;
+      // içerideki lamba ışığı; harabede yanan lamba yok (içi gündüz loş, gece fenerle görülür)
+      const nl = def.ruin ? 0 : w >= 10 ? 2 : 1;
       for (let k = 0; k < nl; k++) this.lights.push({ x: (x + (k + 0.5) * w / nl) * TS, y: (y + h * 0.45) * TS, r: Math.max(w / nl, h) * TS * 0.62, type: 'inner', b: b.id });
       this.furnish(b);
     }
@@ -1098,7 +1179,7 @@ class World {
     const row = (ly, x0, x1, o) => { for (let lx = x0; lx <= x1; lx++) put(lx, ly, o); };
     const bed = (lx, ly) => { put(lx, ly, O.BED); put(lx, ly + 1, O.IBLOCK); };
     const at = (lx, ly) => ({ x: (b.x + lx) * TS + 8, y: (b.y + ly) * TS + 8 });
-    b.staff = null; b.seats = [];
+    b.staff = null; b.seats = []; b.mask0 = null;
     if (b.type === 'hotel') {
       if (isHotel2(b)) {
         // lobi: resepsiyon girişin karşısında, binanın tam ortasında; iki arka köşede üst kata merdiven; önde iki oturma köşesi
@@ -1118,9 +1199,10 @@ class World {
       // iki katlı yapıların (malikane, kulüp) zemin katında arka köşelerde yukarı çıkan merdiven
       const UP = upPlan(b);
       if (UP) for (let ly = 1; ly <= 3; ly++) for (const lx of UP.stairs) put(lx, ly, O.STAIRS);
-      // oyuncunun kurduğu yapı: seçtiği kademenin planı; öbürleri: türün planlarından biri (zengin şehirde zengin plan)
-      let plan = b.tier && TIER_PLANS[b.type] ? TIER_PLANS[b.type][b.tier] : null;
-      if (!plan) {
+      // oyuncunun kurduğu yapı: seçtiği kademenin planı; harabe: türüne göre elle döşenmiş plan (RUIN_PLANS);
+      // öbürleri: türün planlarından biri (zengin şehirde zengin plan)
+      let plan = b.tier && TIER_PLANS[b.type] ? TIER_PLANS[b.type][b.tier] : b.type === 'ruin' ? RUIN_PLANS[b.rk] || null : null;
+      if (!plan && b.type !== 'ruin') {
         const pl = INT_PLANS[b.type], tier = pl && (b.modern && pl.rich ? pl.rich : pl.std);
         if (tier) {
           const k = b.design !== undefined ? b.design % tier.length : Math.floor(hash2(b.x, b.y, 53) * tier.length);
@@ -1144,6 +1226,9 @@ class World {
           }
         });
         if (plan.at) b.staff = at(plan.at[0], plan.at[1]);
+        // arka ofis (oyuncunun kurduğu yapıda yok): kapısı oda kapısı eşyası, kilidi js/ruins.js'te
+        b.off = !b.tier && plan.off ? plan.off.slice() : null;
+        if (b.off) put(b.off[4], b.off[5], O.RDOOR);
       }
     }
     // kapı ve kapı önü açık kalsın
@@ -1161,7 +1246,7 @@ class World {
     const at = (lx, ly) => this.obj[(b.y + ly) * WW + b.x + lx];
     const BIG = new Set([O.BED, O.IBLOCK, O.TUB, O.SAFE, O.PIANO, O.CELL, O.ALTAR]);
     const tc = (lx, ly) => {
-      if (lx < 0 || ly < 1 || lx >= W || ly >= H) return Infinity;
+      if (lx < 0 || ly < 1 || lx >= W || ly >= H || inOffice(b, lx, ly)) return Infinity;   // arka ofisin içinden geçilmez
       const o = at(lx, ly);
       if (!o || !SOLID_O[o]) return 1;
       if (o === O.STAIRS || o === O.STAIRSD) return Infinity;
@@ -2131,11 +2216,19 @@ class World {
         break;
       case 'ghost':
         this.clearArea(x, y, 12, T.DRY);
+        // büyük harabelerin köşeleri dairenin dışına taşar: yapıların altı ve çevresi de açılır (uçurum ve su kalmaz)
+        for (let yy = y - 9; yy <= y + 9; yy++) for (let xx = x - 13; xx <= x + 13; xx++) {
+          const i = yy * WW + xx;
+          if (!this.inb(xx, yy) || (this.flags[i] & 8)) continue;
+          this.obj[i] = 0; this.flags[i] |= 1;
+          if (isCliffT(this.tile[i]) || isWaterT(this.tile[i])) this.tile[i] = T.DRY;
+        }
         for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 12; xx <= x + 12; xx++) this.tile[yy * WW + xx] = T.ROAD;
-        this.addBuilding('ruin', x - 11, y - 7, null, Tr('Hollow Rock Saloon'));
-        this.addBuilding('ruin', x - 3, y - 7, null, Tr('Hollow Rock Mağazası'));
-        this.addBuilding('ruin', x + 5, y - 7, null, Tr('Hollow Rock Oteli'));
-        this.addBuilding('ruin', x - 7, y + 3, null, Tr('Ev'), { w: 5, h: 4 });
+        // içine girilen harabeler (RUIN_PLANS): saloonun ve kalenin kışlasının altında gizli mahzen
+        this.addBuilding('ruin', x - 12, y - 8, null, Tr('Hollow Rock Saloon'), { w: 8, h: 6, rk: 'saloon' });
+        this.addBuilding('ruin', x - 3, y - 8, null, Tr('Hollow Rock Mağazası'), { w: 7, h: 6, rk: 'store' });
+        this.addBuilding('ruin', x + 5, y - 8, null, Tr('Hollow Rock Oteli'), { w: 8, h: 6, rk: 'hotel' });
+        this.addBuilding('ruin', x - 8, y + 3, null, Tr('Ev'), { w: 6, h: 5, rk: 'house' });
         for (let k = 0; k < 5; k++) this.setObj(x + 4 + k * 2, y + 5, O.GRAVE);
         this.addChest(x, y + 4, 'ghost');
         break;
@@ -2196,7 +2289,7 @@ class World {
           if (R.chance(0.8)) this.setObj(x - 8, y + k, O.RUINWALL);
           if (R.chance(0.8)) this.setObj(x + 8, y + k, O.RUINWALL);
         }
-        this.addBuilding('ruin', x - 5, y - 6, null, Tr('Yıkık Kışla'), { w: 7, h: 4 });
+        this.addBuilding('ruin', x - 5, y - 7, null, Tr('Yıkık Kışla'), { w: 8, h: 6, rk: 'barracks' });
         this.setObj(x + 3, y + 2, O.WAGON); this.addChest(x + 4, y - 4, 'battle');
         break;
       case 'windmill':
@@ -2443,7 +2536,9 @@ class World {
     for (const b of this.buildings) if (b.enter) this.buildingSolid(b);
   }
   buildingSolid(b) {
-    const UP = upPlan(b), upF = !!UP && b.floor === 1, mask = upF ? b.upMask : this.wallMask0(b);
+    // mahzende (floor -1) de kapı yoktur; arka ofisin kapısı kilitliyken güney bandı kapalı (b.offOpen: js/ruins.js)
+    const UP = upPlan(b), upF = (!!UP && b.floor === 1) || b.floor === -1, mask = upF ? b.upMask : this.wallMask0(b);
+    const offDoor = b.off && b.floor !== -1 && !b.offOpen ? (b.y + b.off[5]) * WW + b.x + b.off[4] : -1;
     const rL = UP && UP.stairs.includes(1), rR = UP && UP.stairs.includes(b.w - 2);
     for (let ly = 0; ly < b.h; ly++) for (let lx = 0; lx < b.w; lx++) {
       const i = (b.y + ly) * WW + b.x + lx;
@@ -2460,14 +2555,15 @@ class World {
         if (!upF && ly >= 2 && ((lx === 0 && rL) || (lx === b.w - 1 && rR))) { this.solid[i] = 1; continue; }
       }
       if (mask) m |= mask[ly * b.w + lx];
+      if (i === offDoor) m |= 2;
       this.solid[i] = m ? 16 | m : 0;
     }
   }
-  /* Zemin kattaki ara duvarların çarpışma maskesi (kulüp); yoksa null */
+  /* Zemin kattaki ara duvarların çarpışma maskesi (kulüpte okuma odası, işletmelerde arka ofis); yoksa null */
   wallMask0(b) {
-    const L = FLOOR0_WALL[b.type];
-    if (!L || !upPlan(b)) return null;
-    if (!b.mask0) { const m = b.mask0 = new Uint8Array(b.w * b.h); for (const [lx, ly, v] of L) m[ly * b.w + lx] |= v; }
+    const L = upPlan(b) ? FLOOR0_WALL[b.type] : null, OW = officeWalls(b);
+    if (!L && !OW.length) return null;
+    if (!b.mask0) { const m = b.mask0 = new Uint8Array(b.w * b.h); for (const [lx, ly, v] of (L || []).concat(OW)) m[ly * b.w + lx] |= v; }
     return b.mask0;
   }
   /* İki katlı yapı (otel, malikane, kulüp): kat değişince binanın iç mekân nesneleri ve çarpışması o katınkiyle değişir; çizim önbellekleri
@@ -2475,11 +2571,17 @@ class World {
      kopyalanır (dünya önbelleği üretimden hemen sonra alındığı için bu kopyalar ona girmez). open: kapısı açık oda
      (kiralanan), yoksa -1. Üst katta eşyalar yalnızca açık odadadır; kilitli odaların içi boştur ve örtülür (hotelShut). */
   setFloor(b, lv, open = -1) {
-    const UP = upPlan(b);
-    if (!UP) return false;
+    // lv 1: iki katlı yapının üst katı; lv -1: harabenin mahzeni (cellarPlan; kapağın altında, merdivenle çıkılır); 0: zemin kat
+    const UP = upPlan(b), CEL = cellarPlan(b);
+    if (lv === -1 ? !CEL : lv === 1 ? !UP : !UP && !CEL) return false;
     const n = b.w * b.h, at = (k) => (b.y + Math.floor(k / b.w)) * WW + b.x + k % b.w;
-    if (!b.fl0) { b.fl0 = new Uint8Array(n); for (let k = 0; k < n; k++) b.fl0[k] = this.obj[at(k)]; }
-    if (lv) {
+    // zemin katın nesneleri o kattan ayrılırken kopyalanır (sonradan değişen eşya, ör. kaldırılan moloz, kopyada kalsın)
+    if (!b.floor || !b.fl0) { b.fl0 = b.fl0 || new Uint8Array(n); if (!b.floor) for (let k = 0; k < n; k++) b.fl0[k] = this.obj[at(k)]; }
+    if (lv === -1 && !b.flC) {
+      const o = b.flC = new Uint8Array(n);
+      CEL.m.forEach((line, r) => { for (let c = 0; c < line.length; c++) { const v = INT_KEY[line[c]]; if (v) o[(r + 1) * b.w + c + 1] = v; } });
+    }
+    if (lv === 1) {
       const o = b.fl1 || (b.fl1 = new Uint8Array(n)), put = (lx, ly, v) => { o[ly * b.w + lx] = v; };
       o.fill(0);
       for (let ly = 1; ly <= 3; ly++) for (const lx of UP.stairs) put(lx, ly, O.STAIRSD);
@@ -2493,13 +2595,13 @@ class World {
         if (R.shelf) put(R.shelf[0], R.shelf[1], RT ? INT_KEY[RT.shelf] : O.SHELF);
       });
     }
-    b.floor = lv ? 1 : 0; b.openRoom = lv ? open : -1;
-    if (lv) {
+    b.floor = lv === 1 ? 1 : lv === -1 ? -1 : 0; b.openRoom = lv === 1 ? open : -1;
+    if (lv === 1) {
       const m = b.upMask = new Uint8Array(n);
       for (const [lx, ly, v] of UP.wall) m[ly * b.w + lx] |= v;
       UP.rooms.forEach((R, k) => { if (!roomOpen(b, k)) m[R.door[1] * b.w + R.door[0]] |= R.side; });
     } else b.upMask = null;
-    const src = lv ? b.fl1 : b.fl0;
+    const src = lv === 1 ? b.fl1 : lv === -1 ? b.flC : b.fl0;
     for (let k = 0; k < n; k++) this.obj[at(k)] = src[k];
     this.buildingSolid(b);
     const x0 = b.x * TS, y0 = b.y * TS, x1 = (b.x + b.w) * TS - 1, y1 = (b.y + b.h) * TS - 1;
@@ -2574,7 +2676,7 @@ class World {
         const cf = (e0 !== ((eR / CT) | 0) ? 1 : 0) | (e0 !== ((eD / CT) | 0) ? 2 : 0);
         const water = sd[l] > 0, k = sd[l], fl = flags[i], pa = ((PA[x - x0] - 0.5) * 22 + (PB[x - x0] - 0.5) * 6) | 0;
         const cliff = isCliffT(t), rock = t === T.ROCK || t === T.REDROCK, sand = t === T.DESERT || t === T.SAND || t === T.DRY;
-        const dot = (t === T.FOREST || t === T.SWAMP) && hsh(x, y, 5) < 0.34, o = obj[i], solidO = o && SOLID_O[o] && o < 20 && t !== T.FOREST;
+        const dot = (t === T.FOREST || t === T.SWAMP) && hsh(x, y, 5) < 0.34, o = obj[i], solidO = o && SOLID_O[o] && o < 17 && t !== T.FOREST;
         const cL = x > 0 && sd[l - 1] === 1, cR = x < WW - 1 && sd[l + 1] === 1, cU = sd[l - RW] === 1, cD = sd[l + RW] === 1;
         for (let q = 0; q < S * S; q++) {
           const sx = q % S, sy = (q / S) | 0, X = S * x + sx, Y = S * y + sy;
@@ -3448,9 +3550,9 @@ const WorldCache = {
     if (this._fp && this._fpId === id) return this._fp;
     const parts = [this.V, WW, WH, lang, String(World)];
     for (const k of Object.getOwnPropertyNames(World.prototype)) { const d = Object.getOwnPropertyDescriptor(World.prototype, k); parts.push(k, String(d.value || d.get || '')); }
-    for (const f of [Noise, RNG, mulberry32, hash2, clamp, lerp, dist, dist2, turnTo, angDiff, hexToRgb, shadeHex, mixHex, segDist2, isWaterT, isCliffT, isStoneT, isHotel2, upPlan, roomOpen]) parts.push(String(f));
+    for (const f of [Noise, RNG, mulberry32, hash2, clamp, lerp, dist, dist2, turnTo, angDiff, hexToRgb, shadeHex, mixHex, segDist2, isWaterT, isCliffT, isStoneT, isHotel2, upPlan, roomOpen, cellarPlan, officeWalls, inOffice]) parts.push(String(f));
     parts.push(JSON.stringify([T, O, TINFO, SOLID_O, TRUNK_O, TRUNK_R, TRUNK_DY, SNOWABLE, LEAFY, [...AREA_NEUTRAL], HARVEST, SNOW_LINE, CHUNK, CG,
-      BUILDINGS, TOWNS, RAIL_LINES, REGIONS, LANDMARKS, CAMPS, FARMS, PROPERTIES, UPPER, FLOOR0_WALL, INT_KEY, INT_PLANS, HEARTH_O, typeof CITY_ZONE !== 'undefined' ? [CITY_ZONE, CITY_PRIO, CITY_CARTS, CITY_RIDERS, MANSION_GARDEN] : null]));
+      BUILDINGS, TOWNS, RAIL_LINES, REGIONS, LANDMARKS, CAMPS, FARMS, PROPERTIES, UPPER, FLOOR0_WALL, INT_KEY, INT_PLANS, RUIN_PLANS, HEARTH_O, typeof CITY_ZONE !== 'undefined' ? [CITY_ZONE, CITY_PRIO, CITY_CARTS, CITY_RIDERS, MANSION_GARDEN] : null]));
     const s = parts.join('\u0001');
     let h1 = 0x811c9dc5, h2 = 0x9e3779b9;
     for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 0x5bd1e995); h2 ^= h2 >>> 15; }

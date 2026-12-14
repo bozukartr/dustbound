@@ -930,8 +930,16 @@
     if (g.nomads) for (const c of g.nomads) if (c.spawned) add(c.x, c.y, 8, 100 * 1.2, [1.0, 0.6, 0.28], 0.4 + nk);
     // ışıklar döşemenin yüksekliğinde (iki katlı yapının merdiveni ve üst katı)
     for (const f of Juice.flashes || []) add(f.x, f.y, 14 + fz(f.x, f.y), 80, [1.0, 0.9, 0.6], Math.min(1.6, f.t * 14));
-    const pz = fz(P.x, P.y);
-    if (P.lantern && P.has && P.has('lantern')) add(P.x + Math.cos(P.ang) * 6, P.y + Math.sin(P.ang) * 6, 16 + pz, 110, [1.0, 0.82, 0.52], 1.2 * Math.max(0.3, nk));
+    const pz = fz(P.x, P.y), CB = g.cellarB ? g.cellarB() : null;
+    // harabe (js/ruins.js): mahzende kapaktan merdivenin dibine sızan gün ışığı; gündüz harabenin çatı deliklerinden düşen ışık
+    if (CB) {
+      const H = RUIN_PLANS[CB.rk].hatch, dl = 1 - S0.dark;
+      add((CB.x + H[0]) * 16 + 8, (CB.y + H[1]) * 16 + 10, 46, 64, [0.96, 0.92, 0.84], 0.15 + 0.85 * dl, true);
+    } else if (IB && IB.type === 'ruin' && S0.dark < 0.6) {
+      for (let k = 0; k < 2; k++) add((IB.x + 1.5 + hash2(IB.id, k, 5) * (IB.w - 3)) * 16, (IB.y + 1.5 + hash2(IB.id, k, 9) * (IB.h - 3)) * 16, 60, 44, [1.0, 0.93, 0.78], 0.9 * (1 - S0.dark / 0.6), true);
+    }
+    if (P.lantern && P.has && P.has('lantern')) add(P.x + Math.cos(P.ang) * 6, P.y + Math.sin(P.ang) * 6, 16 + pz, CB ? 96 : 110, [1.0, 0.82, 0.52], 1.2 * Math.max(CB ? 1.15 : 0.3, nk), !!CB);
+    else if (CB) add(P.x, P.y, 14, 22, [0.9, 0.8, 0.65], 0.35, true);   // fenersiz: gözün karanlığa alışınca seçtiği kadar
     if (g.fx && g.fx.muzzle > 0) add(P.x + Math.cos(P.aimAng || P.ang) * 10, P.y + Math.sin(P.aimAng || P.ang) * 10, 14 + pz, 90, [1.0, 0.9, 0.6], Math.min(1.6, g.fx.muzzle * 14));
     if (night) {
       // lokomotifin feneri, motorlu taşıtların farları (motoru çalışırken), elinde fenerli NPC, Ak Hayalet'in soluk ışığı
@@ -1490,7 +1498,10 @@
     // ton titreşiminin kayması: kamera bir piksel kayınca desen de kayar (gl_FragCoord y aşağıdan yukarı)
     const m4 = (v) => ((Math.round(v * ds) % 4) + 4) % 4;
     cam.px = m4(K.phaseX); cam.py = m4(-K.phaseY);
-    const view = { lw, lh, ds, cam, indoor, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc) };
+    // harabenin mahzeni: yapının dışı karanlık (gl3d uCel)
+    const CBv = g.cellarB ? g.cellarB() : null;
+    const cellar = CBv ? [CBv.x * 16 - sc.OX + 1, CBv.y * 16 - sc.OZ + 1, (CBv.x + CBv.w) * 16 - sc.OX - 1, (CBv.y + CBv.h) * 16 - sc.OZ - 1] : null;
+    const view = { lw, lh, ds, cam, indoor, cellar, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc) };
     S.view = view;
     D3.renderer.render(sc, view, act, lights, env, g.t);
     ctx.save();

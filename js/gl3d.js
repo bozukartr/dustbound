@@ -734,6 +734,8 @@ uniform float uSoft;        // yumuşatma (0 kapalı, 0,5 hafif, 1 güçlü): to
 uniform ivec2 uPixOff;      // kameranın piksele oturmuş kayması (mod 4): ton titreşimi yüzeyle birlikte kayar, ekrana yapışmaz
 uniform vec3 uSunCol, uSky, uGround, uBg;
 uniform float uSunK, uAmbK;
+uniform vec4 uCel;          // mahzen (js/ruins.js): yapının dikdörtgeni (x0, z0, x1, z1); uCelOn > 0,5 iken dışı karanlık
+uniform float uCelOn;
 uniform int uNL;
 uniform vec4 uLP[${NL}];   // xyz konum, w yarıçap
 uniform vec4 uLC[${NL}];   // rgb renk, a şiddet
@@ -771,6 +773,7 @@ void lightAt(ivec2 p, out float L, out vec3 tint, out float lampAmt){
   vec3 wp = worldAt(p, dz);
   float hemi = n.y * 0.5 + 0.5;
   float amb = uAmbK * (0.35 + 0.65 * hemi) * (indoor ? 0.55 : 1.0);
+  if (uCelOn > 0.5) { sun = 0.0; amb *= 0.07; }   // mahzende güneş yok, ortam ışığı çok az: fener ve kapaktan sızan ışık
   vec3 E = mix(uGround, uSky, hemi) * amb + uSunCol * sun * uSunK;
   float Ln = amb + sun * uSunK;
   float Ll = 0.0; vec3 El = vec3(0.0);
@@ -798,10 +801,12 @@ vec3 shade(ivec2 p, int mat, vec3 alb, int kf, float ink){
   if (mat == 21) return vec3(1.0, 0.98, 0.9);                               // su pırıltısı
   // Yüzde ışığı basamaklara yuvarlama. Çukur ve çıkıntılar yön değiştirirken
   // sürekli bir ton geçişi ve az miktarda sıcak yansıma alır.
+  // mahzen: ışıktan uzak yer kararır (ton basamağının en koyusu bile seçilmesin), fenerin çevresi aydınlık
+  float cel = uCelOn > 0.5 ? mix(0.12, 1.0, clamp(L * 2.4, 0.0, 1.0)) : 1.0;
   if (mat >= 23 && kf < 0) {
     float f = clamp(L, 0.0, 1.25);
     vec3 c = alb * (vec3(0.57, 0.51, 0.49) + vec3(0.72, 0.79, 0.81) * f);
-    return mix(c, INK, ink) * tint * mix(uNightMul, 1.0, lamp);
+    return mix(c, INK, ink) * tint * mix(uNightMul, 1.0, lamp) * cel;
   }
   ivec2 bp = (p + uPixOff) & 3;
   float bay = (BAY[bp.y * 4 + bp.x] + 0.5) / 16.0;
@@ -817,7 +822,7 @@ vec3 shade(ivec2 p, int mat, vec3 alb, int kf, float ink){
       if (abs(d) < hw) { c = mix(toneTo(alb, i, ink), toneTo(alb, i + 1, ink), smoothstep(-hw, hw, d)); break; }
     }
   }
-  return c * tint * mix(uNightMul, 1.0, lamp);
+  return c * tint * mix(uNightMul, 1.0, lamp) * cel;
 }
 void main(){
   ivec2 p = ivec2(gl_FragCoord.xy);
@@ -827,6 +832,11 @@ void main(){
   int mat = int(A.a * 255.0 + 0.5);
   bool bg = dz >= 1.0;
   float d0 = uNear + dz * (uFar - uNear);
+  // mahzen: yapının dışı (ve gök) zifiri karanlık; kenar sayılmaz (yumuşatma geçmez)
+  if (uCelOn > 0.5) {
+    vec3 wq = worldAt(p, dz);
+    if (bg || wq.x < uCel.x || wq.x > uCel.z || wq.z < uCel.y || wq.z > uCel.w) { o = vec4(0.012, 0.01, 0.009, 0.0); return; }
+  }
   bool tp = mat == 4 || mat == 12;
   float best = 1e9; ivec2 bq = p; bool inner = false;
   float dm = 0.0;   // dört komşuyla en büyük derinlik farkı: geometri kenarı (yumuşatmada kenar yumuşatma bunu okur)
@@ -1203,6 +1213,8 @@ void main(){
       gl.uniform3fv(UC.uBg, [0.08, 0.07, 0.07]);
       gl.uniform1f(UC.uSunK, env.sunK);
       gl.uniform1f(UC.uAmbK, env.ambK);
+      const cr = view.cellar;
+      if (cr) { gl.uniform4f(UC.uCel, cr[0], cr[1], cr[2], cr[3]); gl.uniform1f(UC.uCelOn, 1); } else gl.uniform1f(UC.uCelOn, 0);
       const n = Math.min(NL, lights.length), lp = this.lp, lcol = this.lc;
       for (let i = 0; i < n; i++) {
         const L = lights[i];
