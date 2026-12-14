@@ -9,8 +9,10 @@
    karo başına 4 piksel: 3072 karoluk dünya 12288 × 12288 piksel olur. Alttaki düzeyler aynı çizimle daha küçük
    ölçekte çizilir (çizgiler her ölçekte okunur kalır). Döşemeler 512 piksel kare WebP'dir.
 
-   Kasabaların, önemli yerlerin, çiftliklerin, haydut kamplarının ve mülklerin adları resme basılmaz: wiki onları
-   iki dilde, tıklanabilir işaretler olarak üstüne koyar (assets/data/map.js). Simgeler oyunun kendi simgeleridir.
+   Kasabaların, önemli yerlerin, yol hikâyesi duraklarının (keşif noktaları), mezarlıkların, çiftliklerin, haydut
+   kamplarının ve mülklerin adları resme basılmaz: wiki onları iki dilde, tıklanabilir işaretler olarak üstüne koyar
+   (assets/data/map.js). Simgeler oyunun kendi simgeleridir. Kasabalar dışındaki her işaret "spoiler" sayılır: wiki
+   haritası varsayılan olarak yalnız kasaba adlarını gösterir, SPOILER düğmesiyle hepsini açar.
 
    Dünya her yeni hayatta farklı üretilir: kasabaların ve mülklerin yeri aynıdır; önemli yerler, kamplar ve
    çiftlikler hep aynı bölgededir ama birkaç mil kayabilir; kıyının, göllerin, nehir kıvrımlarının ve yolların
@@ -34,7 +36,7 @@ const SEED = +opt('seed', 1890);
 const SMAX = +opt('scale', 4);          // en ayrıntılı düzeyde karo başına piksel (2'nin kuvveti)
 const QUALITY = +opt('quality', 0.8);   // WebP kalitesi
 const TILE = 512;
-const GEN_V = 1;                        // çizim yöntemi değişince artırılır
+const GEN_V = 2;                        // çizim yöntemi ya da veri biçimi değişince artırılır
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.webm': 'video/webm' };
 function serve() {
@@ -66,11 +68,13 @@ async function pageSetup({ seed, smax, tile, levels }) {
   const box = (pts) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const [x, y] of pts) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); } return [a / TS, b / TS, c / TS, d / TS]; };
   __WM.roads = w.roads.map(r => ({ pts: r.pts, spur: !!r.spur, bb: box(r.pts) }));
   __WM.lines = w.lines.map(l => ({ pts: l.pts, bb: box(l.pts) }));
-  const ICON = { town: null, camp: 'tent', farm: 'wheat', property: 'house' };
+  const ICON = { town: null, camp: 'tent', farm: 'wheat', property: 'house', cemetery: 'grave' };
   const marks = [];
   for (const t of w.towns) marks.push({ id: t.id, kind: 'town', n: t.n, x: t.cx / TS, y: t.cy / TS, sz: t.sz || (TOWNS.find(d => d.id === t.id) || {}).sz });
   for (const p of w.pois) {
-    if (!['landmark', 'camp', 'farm', 'property'].includes(p.kind)) continue;
+    if (!['landmark', 'camp', 'farm', 'property', 'cemetery'].includes(p.kind)) continue;
+    // yol hikâyesi durağı: kendi simgesi, öykünün adı ve kaçıncı sayfa olduğu
+    if (p.type === 'trail') { marks.push({ id: p.id, kind: 'trail', n: p.n, story: p.title, step: p.step + 1, x: p.x / TS, y: p.y / TS, icon: GLYPHS[p.icon] ? p.icon : 'ruins' }); continue; }
     marks.push({ id: p.id, kind: p.kind, type: p.type, prop: p.prop, n: p.n, x: p.x / TS, y: p.y / TS, icon: p.kind === 'landmark' ? PICON[p.type] : ICON[p.kind] });
   }
   // simgeler: oyunun çizgi simgeleri, koyu rozetin üstünde açık renk
@@ -177,10 +181,11 @@ async function pageTile({ z, tx, ty, q }) {
   // işaretler: iki dilde adlar (oyunun İngilizce sözlüğünden), wiki sayfası bağlantıları
   const { en, missing } = loadEn();
   const nm = (s) => ({ tr: s, en: en(s) });
-  const LINK = { town: (m) => 'town-' + m.id, landmark: (m) => 'place-' + m.id, property: () => 'property', farm: () => 'jobs', camp: () => 'bounty' };
+  const LINK = { town: (m) => 'town-' + m.id, landmark: (m) => 'place-' + m.id, property: () => 'property', farm: () => 'jobs', camp: () => 'bounty', trail: () => 'trails', cemetery: () => 'memorials' };
   const r1 = (v) => Math.round(v * 10) / 10;
+  // spoiler: kasaba dışındaki bütün işaretler (wiki varsayılan olarak gizler); story: yol hikâyesinin adı ve sayfası
   const marks = info.marks.map(m => Object.assign({ id: m.id, kind: m.kind, n: nm(m.n), x: r1(m.x), y: r1(m.y), link: LINK[m.kind](m) },
-    m.icon ? { icon: m.icon } : {}, m.sz ? { sz: m.sz } : {}));
+    m.icon ? { icon: m.icon } : {}, m.sz ? { sz: m.sz } : {}, m.kind !== 'town' ? { spoiler: 1 } : {}, m.story ? { story: nm(m.story), step: m.step } : {}));
   const regions = info.regions.map(r => ({ n: nm(r.n), x: r1(r.x), y: r1(r.y) }));
   const unknown = [...new Set(missing)];
   if (unknown.length) console.log('  İngilizce adı olmayanlar (Türkçesi kullanıldı):', unknown.join(', '));
