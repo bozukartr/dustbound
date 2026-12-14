@@ -1662,6 +1662,14 @@
     if (on3D() && this === G.player && mv && mv.m > 0) mv = rotVec(mv, -S.yaw);
     return updFoot.call(this, dt, mv, ...a);
   };
+  /* atta ve arabada analog (kol, dokunmatik çubuk) da kameraya göre: çubuk ekranda yukarı → kameranın baktığı yön; çubuk
+     sabit tutulup kamera döndürülünce at yeni yöne döner. Klavyenin dizgini (W gaz, A/D atın başını çevirir) atın yönüne
+     göredir; hikâyedeki takip (mv.spd) zaten dünya yönündedir: ikisi de döndürülmez */
+  const updRide = Player.prototype.updateRiding;
+  Player.prototype.updateRiding = function (dt, mv, ...a) {
+    if (on3D() && this === G.player && mv && mv.m > 0 && !mv.kb && mv.spd === undefined) mv = rotVec(mv, -S.yaw);
+    return updRide.call(this, dt, mv, ...a);
+  };
   /* nişan: kameranın baktığı yönde, nişan uzaklığında (fare ileri-geri). Oyunun hesabına bu noktanın düz 2D konumu
      verilir (oyun uzaklığı silahın menziliyle sınırlar). Kolda sağ çubuk kameraya göre döner. */
   const updAim = Player.prototype.updateAim;

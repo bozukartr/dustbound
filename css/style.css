@@ -764,6 +764,7 @@ table.ctrl td.c-ps { color: #a8c0ff; }
 #mainmenu .mm-wiki { top: auto; bottom: 4.5vh; }
 @keyframes mmWiki { from { opacity: 0; transform: scale(0.8) rotate(-8deg); } }
 .mm-foot .mm-ver { margin-left: 18px; font-family: var(--type); font-size: 12px; color: rgba(232, 214, 180, 0.5); letter-spacing: 1px; }
+.mm-ic { display: none; }   /* düğme simgesi yalnızca telefon düzeninde (dosyanın sonu) */
 /* son hayat kartı (Devam Et odaktayken) */
 .mm-card { position: absolute; right: 6vw; bottom: 7vh; width: min(360px, 34vw); padding: 12px 12px 14px; color: #efe6d2;
   background: var(--grain), linear-gradient(180deg, rgba(30, 22, 15, 0.92), rgba(14, 10, 7, 0.92)); border: 1px solid var(--brass-line); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7); transition: opacity 0.3s, transform 0.3s; }
@@ -1427,12 +1428,18 @@ body.binoc-on #hud-help, body.binoc-on #hud-tr, body.binoc-on #hud-bl, body.bino
 .bn-hint { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); font-size: 14px; color: #cfc4ac; }
 
 /* ---------------- Hoş geldin rehberi: sevimli parşömen kart ---------------- */
-.panel.welcome { width: min(600px, 94vw); background: transparent; border: 0; box-shadow: none; overflow: visible; animation: none; }
+/* Kart ekranın boyunu aşmaz: üst şerit, noktalar ve düğmeler hep görünür, aradaki içerik (wl-mid) sığmazsa kendi içinde
+   kayar (kısa telefon ekranında düğmeler ekranın dışına taşmasın) */
+.panel.welcome { width: min(600px, 94vw); max-height: none; background: transparent; border: 0; box-shadow: none; overflow: visible; animation: none; }
 .panel.welcome::before, .panel.welcome::after { display: none; }
 .wl-card { position: relative; padding: 22px 34px 22px; color: #2e1e10; font-family: var(--serif); text-align: center;
+  display: flex; flex-direction: column; box-sizing: border-box; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px);
   background: radial-gradient(ellipse at 50% 30%, #f6ead0, #e8d4a8 70%, #d4b880); border-radius: 6px;
   box-shadow: 0 0 0 3px #5a3a1c, 0 0 0 6px #c9a45c, 0 24px 60px rgba(0, 0, 0, 0.75), inset 0 0 40px rgba(120, 80, 30, 0.35);
   animation: wlIn 0.35s cubic-bezier(.2, 1.4, .5, 1); }
+.wl-top, .wl-dots, .wl-btns { flex: none; }
+.wl-mid { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #a07840 transparent; margin: 0 -10px; padding: 0 10px; }
+.wl-mid.more { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent); }
 @keyframes wlIn { from { transform: scale(0.85) rotate(-1.5deg); opacity: 0; } to { transform: none; opacity: 1; } }
 .wl-top { display: flex; align-items: center; gap: 10px; font-family: var(--sc); font-size: 14px; letter-spacing: 2px; color: #7a5020; }
 .wl-rope { flex: 1; height: 2px; background: repeating-linear-gradient(90deg, #8a6030 0 6px, transparent 6px 9px); }
@@ -1456,6 +1463,27 @@ body.binoc-on #hud-help, body.binoc-on #hud-tr, body.binoc-on #hud-bl, body.bino
 .wl-btns .st-btn { color: #f6ead0; background: #4a2e14; border-color: #2a1808; }
 .wl-btns .st-btn.pref { background: linear-gradient(180deg, #a8521e, #7a3410); border-color: #4a1e08; color: #fff3dc; }
 .wl-btns .st-btn:hover, .wl-btns .st-btn.focus { filter: brightness(1.15); box-shadow: 0 0 0 2px #e2b64a; }
+/* kısa ekran (yatay telefon): madalya başlığın yanında küçük, ipuçları iki sütun, yazılar küçük, düğmeler parmak boyu */
+@media (max-height: 560px) {
+  .panel.welcome { width: min(760px, 96vw); }
+  .wl-card { padding: 10px 20px 10px; max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); }
+  .wl-top { font-size: 12px; }
+  .wl-hd { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 6px 0 4px; }
+  .wl-medal { width: 50px; height: 50px; margin: 0; flex: none; box-shadow: 0 0 0 2px #4a2e10, 0 2px 6px rgba(60, 30, 0, 0.45); }
+  .wl-medal .ic { width: 28px; height: 28px; }
+  .wl-medal canvas { width: 46px; height: 54px; margin-top: 6px; }
+  .wl-title { font-size: 22px; margin: 0; }
+  .wl-body { font-size: 15px; line-height: 1.35; margin: 4px 0; }
+  .wl-tips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 0; }
+  .wl-tip { gap: 8px; font-size: 14px; line-height: 1.3; padding: 4px 8px; }
+  .wl-ic { flex-basis: 26px; height: 26px; }
+  .wl-ic .ic { width: 16px; height: 16px; }
+  .wl-card .wl-skip { margin-top: 4px; font-size: 13px; }
+  .wl-dots { margin: 6px 0 6px; }
+  .wl-dots i { width: 9px; height: 9px; }
+  .wl-btns .st-btn { min-height: 40px; padding: 6px 18px; font-size: 16px; }
+}
+@media (max-height: 560px) and (max-width: 620px) { .wl-tips { grid-template-columns: 1fr; } }
 .cn-line { position: absolute; left: 8%; right: 8%; bottom: 0; height: 11%; display: flex; align-items: center; justify-content: center; text-align: center; font-size: clamp(15px, 1.75vw, 27px); color: #f2e8d4; opacity: 0; transition: opacity 0.25s; line-height: 1.25; }
 .cn-line.on { opacity: 1; }
 .cn-line > .cl-box { padding: 5px 18px 7px; background: rgba(12, 8, 5, 0.58); border-radius: 6px; box-shadow: 0 0 16px 5px rgba(12, 8, 5, 0.25); }
@@ -1714,4 +1742,170 @@ body.touch .modal .btn.tch[data-act], body.touch #map-hint .btn.tch[data-act] { 
   .mme-q { font-size: 13px; }
   #map-hint { font-size: 13px; padding: 5px 12px 6px; bottom: 8px; }
   .ml-t { font-size: 12px; letter-spacing: 2px; padding-bottom: 5px; }
+}
+
+/* ==========================================================
+   Telefon (dokunmatik ve kısa ekran: en çok 560 px yükseklikte yatay telefon)
+   Masaüstü (en küçük pencere 960×540 dahil) ve tablet görünümü değişmez. Pencereler ekranı doldurur; başlık ve alt çubuk incelir; sekmeler tek satırda
+   parmakla kayar (seçili sekme görünür kalır: UI.tabsInView), ‹ › uçlarda durur; satırlar parmak boyunda (en az 40 px).
+   ========================================================== */
+@media (max-height: 560px) and (pointer: coarse) {
+  .panel { max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); }
+  .panel.shop, .panel.satchel, .panel.trade, .panel.journal, .panel.settings { width: calc(100vw - 12px); height: calc(100vh - 12px); height: calc(100dvh - 12px); }
+  .p-head { padding: 8px 18px 7px; }
+  .p-title { font-size: 21px; letter-spacing: 2px; }
+  .panel.building .p-title { font-size: 20px; }
+  .p-sub { font-size: 12.5px; margin-top: 1px; }
+  .p-head.has-wallet { padding-right: 150px; min-height: 0; }
+  .panel.small .p-head.has-wallet { padding-right: 130px; }
+  .p-wallet { padding: 3px 10px 4px; right: 40px; }
+  .p-wallet span { font-size: 10px; letter-spacing: 1px; }
+  .p-wallet b, .panel.small .p-wallet b { font-size: 19px; margin-top: 1px; }
+  .p-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; margin-top: 2px; padding: 2px 6px 0; }
+  .p-tabs::-webkit-scrollbar { display: none; }
+  .p-tabs > .btn { position: sticky; z-index: 2; flex: none; box-shadow: 0 0 10px 6px rgba(16, 12, 8, 0.92); }
+  .p-tabs > .btn:first-child { left: 0; }
+  .p-tabs > .btn:last-child { right: 0; }
+  .tab, .journal .p-tabs .tab { flex: none; white-space: nowrap; font-size: 14px; letter-spacing: 0.5px; padding: 7px 9px 8px; }
+  .st-tabs .tab { padding: 7px 10px 8px; gap: 6px; }
+  .st-tabs .tab .ic.g { width: 16px; height: 16px; }
+  .p-list { padding: 4px 0; }
+  .p-item { min-height: 40px; box-sizing: border-box; padding: 6px 16px 6px 20px; font-size: 16px; gap: 10px; }
+  .p-item .pi-r { font-size: 13px; }
+  .p-hdr { padding: 8px 16px 3px; font-size: 12px; letter-spacing: 2px; }
+  .p-html { padding: 4px 16px; font-size: 15px; line-height: 1.4; }
+  .p-empty { padding: 12px 16px; }
+  .p-side { display: block; width: 38%; padding: 10px 12px; font-size: 14px; }
+  .p-foot { padding: 4px 10px 5px; font-size: 13px; }
+  .p-close { right: 6px; top: 6px; }
+  /* Günlük */
+  .jr { padding: 10px 16px; }
+  .jr-char { gap: 16px; }
+  #jr-portrait { width: 120px; height: 144px; border-width: 4px; }
+  .jr-info h2 { font-size: 24px; margin-bottom: 6px; }
+  .jr-row { font-size: 15px; margin: 4px 0; }
+  .jr-h { font-size: 17px; margin: 12px 0 4px; }
+  .jr-sub { margin: 12px 0 4px; }
+  .skills { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+  .achs { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+  /* Ayarlar */
+  .st-row { min-height: 44px; padding: 6px 16px; }
+  .st-row .pi-l { font-size: 16px; }
+  .st-hdr { padding: 10px 16px 4px; }
+  body.touch .st-hint { display: none; }
+  .st-foot .st-btn { font-size: 13px; padding: 5px 10px; min-height: 38px; }
+  /* Duraklat: iki sütun düğme, ince başlık */
+  .panel.pause { padding: 10px 5vw 6px; }
+  .panel.pause::before { font-size: 12px; margin: 0; }
+  .panel.pause .p-head { padding: 0 0 8px; max-width: none; }
+  .panel.pause .p-title { font-size: 26px; letter-spacing: 3px; }
+  .panel.pause .p-sub { font-size: 13px; }
+  .panel.pause .p-body { margin-top: 4px; }
+  .panel.pause .p-list { flex: 1 1 auto; max-width: 620px; display: grid; grid-template-columns: 1fr 1fr; align-content: start; column-gap: 8px; }
+  .panel.pause .p-list > :not(.p-item) { grid-column: 1 / -1; }
+  .panel.pause .p-item { font-size: 17px; padding: 4px 12px 4px 18px; min-height: 42px; }
+  .panel.pause .p-foot { max-width: 620px; padding-top: 4px; }
+  .panel.pause .p-side { display: none; }
+}
+
+/* ---------------- Telefon: ana menü ----------------
+   Başlık küçük ve solda; seçenekler parmak boyu düğmeler: ilki (Devam Et ya da Yeni Hayat) geniş ve kızıl, öbürleri
+   simgeli, iki-üç sütun. Tuş ipucu yazmaz, sürüm küçük. */
+@media (max-height: 560px) and (pointer: coarse) {
+  .mm-inner { padding: 12px 18px 8px 5vw; justify-content: flex-start; gap: 0; }
+  .mm-pre { font-size: 11px; letter-spacing: 4px; }
+  .mm-title h1 { font-size: clamp(28px, 6vw, 52px); letter-spacing: 3px; }
+  .mm-rule { margin: 3px 0 0; max-width: min(420px, 50vw); }
+  .mm-sub { font-size: 14px; margin-top: 0; }
+  .mm-items { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; width: min(520px, 64vw); margin: auto 0; }
+  .mm-item, .mm-item:first-child { display: flex; align-items: center; gap: 8px; min-height: 44px; box-sizing: border-box; padding: 6px 10px; border-radius: 6px;
+    background: linear-gradient(180deg, rgba(34, 24, 15, 0.86), rgba(14, 9, 6, 0.86)); border: 1px solid rgba(201, 164, 92, 0.5); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 236, 200, 0.08);
+    transition: transform 0.08s, filter 0.12s, border-color 0.12s; -webkit-tap-highlight-color: transparent; }
+  .mm-item::before, .mm-item::after { display: none; }
+  .mm-item:active { transform: scale(0.97); filter: brightness(1.2); }
+  .mm-item.focus { border-color: #f0d487; }
+  .mm-ic { display: flex; flex: none; color: #e6c27a; }
+  .mm-ic .ic { width: 18px; height: 18px; }
+  .mm-tx { min-width: 0; }
+  .mm-item .mm-n, .mm-item.focus .mm-n { font-size: 14px; letter-spacing: 0.4px; color: #f3e6c8; transform: none; text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mm-item .mm-s, .mm-item.focus .mm-s { display: none; }
+  /* ilk seçenek: geniş, kızıl, alt yazısı görünür */
+  .mm-item:first-child { grid-column: 1 / -1; min-height: 56px; padding: 7px 16px; gap: 12px; border-color: #e6c27a;
+    background: linear-gradient(180deg, #a3301c, #6e160c); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 220, 180, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.6); }
+  .mm-item:first-child .mm-ic { color: #ffe7b0; }
+  .mm-item:first-child .mm-ic .ic { width: 26px; height: 26px; }
+  .mm-item:first-child .mm-n, .mm-item:first-child.focus .mm-n { font-size: 21px; letter-spacing: 2px; color: #fff6e0; }
+  .mm-item:first-child .mm-s, .mm-item:first-child.focus .mm-s { display: block; max-height: none; opacity: 1; padding: 0; font-size: 12.5px; color: #f6dcc0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mm-foot { font-size: 12px; }
+  .mm-foot .mm-hint { display: none; }
+  .mm-foot .mm-ver { margin-left: 0; font-size: 11px; }
+  #mainmenu .mm-card { width: min(220px, 27vw); }
+  #mainmenu .mm-wiki { width: 50px; bottom: 10px; right: 14px; }
+}
+@media (max-height: 560px) and (pointer: coarse) and (max-width: 640px) {
+  .mm-items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: min(420px, 70vw); }
+  .mm-item, .mm-item:first-child { min-height: 40px; }
+  .mm-item:first-child { min-height: 52px; }
+  #mainmenu .mm-card { display: none; }   /* Devam Et'in alt yazısı aynı bilgiyi taşır; dar ekranda düğmeye binmesin */
+}
+
+/* ---------------- Telefon: karakter yaratma ----------------
+   Üstte büyük sekmeler; solda belge (Kimlik, Görünüm, Kıyafet: portre ve imza; Hikâye: belgenin arka yüzü, tasdik),
+   sağda kayan seçenek listesi (parmak boyu satırlar, büyük ◀ ▶), altta büyük düğmeler. Tuş açıklaması yazmaz. */
+@media (max-height: 560px) and (pointer: coarse) {
+  .create { --u: clamp(0.66px, 0.2vh, 0.9px); --ph: max(70px, min(calc(100vh - 235px), 190px));
+    grid-template-columns: minmax(0, 34%) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; column-gap: 10px; padding: 0 12px; }
+  .cr-head, .create .cr-head { grid-column: 1 / 3; grid-row: 1; padding: 6px 0; gap: 10px; }
+  .cr-title .p-title { font-size: 20px; letter-spacing: 0.5px; }
+  .cr-sub { display: none; }
+  .cr-tabs { flex: 1; min-width: 0; justify-content: flex-end; gap: 3px; }
+  .cr-tab { font-size: 15px; padding: 7px 10px; min-height: 38px; box-sizing: border-box; gap: 6px; }
+  .cr-tab .ic, .cr-tabs > .btn { display: none; }
+  .cr-tn { width: 20px; height: 20px; font-size: 12px; }
+  .cr-side { display: none !important; }
+  .cr-stage, .create .cr-stage { grid-column: 1; grid-row: 2; border-radius: 10px; padding: 0 10px 8px; overflow: hidden; box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55); }
+  .cd-band { flex: none; margin: 0 -10px 8px; padding: 5px 8px; border-radius: 10px 10px 0 0; font-size: 12px; letter-spacing: 3px; }
+  .cd-band small, .bk-band small { display: none; }
+  .cd-row { flex-direction: column; height: auto; gap: 4px; }
+  .cr-under { width: 100%; height: auto; text-align: center; overflow: visible; }
+  .cr-pk { font-size: 10px; letter-spacing: 2px; }
+  .cr-ps { font-size: 12.5px; }
+  .cr-left, .create .cr-left { grid-column: 2; grid-row: 2; border-radius: 10px; padding: 2px 14px 8px; overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55); }
+  .cr-guide { font-size: 13px; padding-top: 6px; margin-bottom: 2px; border-top: 0; }
+  .cr-row { min-height: 42px; font-size: 16px; padding: 2px 2px 2px 6px; gap: 6px; }
+  .cr-l { width: 96px; font-size: 12.5px; letter-spacing: 0.5px; }
+  .cr-v .arr { font-size: 17px; padding: 10px 12px; margin: -10px 0; opacity: 0.9; }
+  .cr-v .v, .cr-row.cr-fix .v { font-size: 16px; }
+  .cr-chips { gap: 5px; }
+  .cr-chips .chip { flex-basis: 24px; max-height: 24px; min-width: 12px; }
+  .cr-dots { display: none; }
+  .cr-rand .ic { width: 24px; height: 24px; }
+  .cr-cards { gap: 5px; margin-top: 8px; }
+  .cr-card { font-size: 11.5px; min-height: 54px; padding: 6px 2px; gap: 4px; }
+  .cr-card .ic { width: 20px; height: 20px; }
+  .cr-card .cr-lock { font-size: 9px; top: -7px; }
+  /* Hikâye: solda portrenin yerine belgenin arka yüzü (geçmişin, zorluğun ve yaşlanmanın özeti) */
+  .cr-right { display: none; }
+  .create[data-tab="3"] .cr-stage { display: none; }
+  .create[data-tab="3"] .cr-right { display: flex; grid-column: 1; grid-row: 2; transform: none; overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 10px; border-radius: 10px; }
+  .bk-band { flex: none; margin: 0 -12px 6px; padding: 5px 8px; font-size: 12px; letter-spacing: 3px; }
+  .cr-facts { grid-template-columns: 1fr; }
+  .bk-f, .bk-f.full { grid-column: 1; padding: 3px 0; gap: 8px; }
+  .bk-f > span, .bk-f:not(.full) > span { width: 74px; font-size: 11px; }
+  .bk-f b, .bk-f:not(.full) b { font-size: 14px; text-align: left; }
+  .bk-f b i { font-size: 11.5px; }
+  .bk-low { flex: none; flex-direction: column; align-items: stretch; margin-top: 6px; }
+  .bk-d { font-size: 13px; margin-bottom: 6px; }
+  .cr-it { width: 26px; height: 26px; } .cr-it .ic { width: 18px; height: 18px; } .cr-it.wpn { width: 44px; } .cr-it.wpn .ic { width: 38px; height: 18px; }
+  .bk-st { display: none; }
+  .cr-foot, .create .cr-foot { grid-column: 1 / 3; grid-row: 3; padding: 7px 0 8px; }
+  .cr-keys { display: none; }
+  .cr-btns { flex: 1; gap: 8px; }
+  .cr-btns .p-item { font-size: 16px; padding: 6px 16px; min-height: 44px; box-sizing: border-box; border-radius: 6px; }
+  .cr-btns .p-item .ic { width: 18px; height: 18px; }
+  #cr-go { margin-left: auto; }
+}
+@media (max-height: 560px) and (max-width: 700px) and (pointer: coarse) {
+  .cr-title { display: none; }
+  .cr-tab { padding: 7px 8px; font-size: 14px; }
 }

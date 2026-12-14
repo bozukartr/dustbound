@@ -6,7 +6,10 @@
    cihazı klavyeye çevirmez; Etkileşim düğmesinde o anki iş yazar; silah çarkı dokunarak kullanılır; pencerelerin alt
    simgelerine dokunulur; harita parmakla kıstırılınca yakınlaşır, dokunuş hedef koyar, basılı tutmak işaret adı sorar;
    Kontroller'de Dokunmatik sekmesi; dik tutulunca yön uyarısı. Masaüstünde (dokunmatik yok) düğmeler kurulmaz.
-   3B bağlamı kopunca (telefonda uygulama arka plana geçince) çizici yeniden kurulur, ayar Melez'e dönmez. */
+   3B bağlamı kopunca (telefonda uygulama arka plana geçince) çizici yeniden kurulur, ayar Melez'e dönmez.
+   Telefon düzeni (kısa dokunmatik ekran): ana menü simgeli parmak boyu düğmeler; karakter ekranında sekmeler, satırlar ve
+   düğmeler ekranda, Hikâye adımında solda belgenin arka yüzü; hoş geldin rehberinin düğmeleri her sayfada ekranda;
+   pencereler ekranı doldurur, sekmeler tek satırda kayar ve seçili sekme görünür; 3B'de atta çubuk kameraya göredir. */
 module.exports = {
   name: 'Dokunmatik kontroller ve telefon ekranı',
   timeout: 300000,
@@ -38,6 +41,39 @@ module.exports = {
       const r = await p.evaluate(() => ({ dev: Input.device, on: Touch.on, cls: document.body.classList.contains('touch'), fs: !!document.fullscreenElement, foot: document.getElementById('mm-foot').textContent }));
       t.eq([r.dev, r.on, r.cls, r.fs], ['touch', true, true, true], 'dokunmatik kip açık, tam ekran');
       t.ok(/dokun/i.test(r.foot) && !/Enter/.test(r.foot), 'alt satır dokunmaya göre', r.foot);
+    });
+
+    // kutuların ekranda ve parmak boyunda olduğunu ölçer: [ad, sol, üst, sağ, alt]
+    const boxes = (sel, root) => p.evaluate(([s, rt]) => [...(rt ? document.querySelector(rt) : document).querySelectorAll(s)].filter(e => e.offsetParent !== null).map(e => { const b = e.getBoundingClientRect(); return [e.dataset.id || e.dataset.t || e.dataset.act || e.id || e.className, Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)]; }), [sel, root]);
+    const inView = (B) => B.every(b => b[1] >= 0 && b[2] >= 0 && b[3] <= W && b[4] <= H);
+    const overlap = (B) => { const o = []; for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const A = B[i], C = B[j]; if (A[1] < C[3] - 1 && C[1] < A[3] - 1 && A[2] < C[4] - 1 && C[2] < A[4] - 1) o.push(A[0] + '/' + C[0]); } return o; };
+
+    await t.step('telefon ana menüsü: seçenekler simgeli, parmak boyu düğmeler (ilki geniş); hepsi ekranda, birbirine binmez', async () => {
+      const B = await boxes('#mm-items .mm-item');
+      t.ok(B.length >= 4 && inView(B), 'düğmeler ekranda', B);
+      t.ok(B.every(b => b[4] - b[2] >= 40), 'en az 40 px yükseklik', B);
+      t.eq(overlap(B), [], 'birbirine binmez');
+      t.ok(B[0][3] - B[0][1] > (B[1][3] - B[1][1]) * 1.6, 'ilk seçenek geniş', B);
+      t.ok(await p.evaluate(() => getComputedStyle(document.querySelector('#mm-items .mm-ic')).display !== 'none'), 'simgeler görünür');
+    });
+
+    await t.step('telefonda karakter ekranı: sekmeler, satırlar ve düğmeler parmak boyu ve ekranda; Hikâye adımında solda belgenin arka yüzü', async () => {
+      await tap('.mm-item[data-id="new"]');
+      await p.waitForFunction(() => !!document.querySelector('#cr-go'), null, { timeout: 20000 });
+      await t.sleep(300);
+      const tabs = await boxes('.cr-tab'), rows = await boxes('.cr-left .cr-row.nav'), btns = await boxes('.cr-btns .p-item');
+      t.ok(tabs.length === 4 && inView(tabs) && tabs.every(b => b[4] - b[2] >= 36), 'sekmeler ekranda, parmak boyu', tabs);
+      t.ok(rows.length >= 4 && rows.every(b => b[4] - b[2] >= 40), 'satırlar en az 40 px', rows);
+      t.ok(inView(btns) && btns.every(b => b[4] - b[2] >= 40), 'alt düğmeler ekranda, parmak boyu', btns);
+      const side = () => p.evaluate(() => ({ stage: getComputedStyle(document.querySelector('.cr-stage')).display !== 'none', back: getComputedStyle(document.querySelector('.cr-right')).display !== 'none', tab: document.querySelector('.create').dataset.tab }));
+      t.eq(await side(), { stage: true, back: false, tab: '0' }, 'Kimlik: solda portre');
+      await tap('.cr-tab[data-t="3"]');
+      t.eq(await side(), { stage: false, back: true, tab: '3' }, 'Hikâye: solda belgenin arka yüzü');
+      const go = await boxes('#cr-go');
+      t.ok(inView(go), 'Hayata Başla ekranda', go);
+      // ana menüye dön (yeni hayat aşağıda klavyeyle başlar)
+      await p.evaluate(() => { UI.closeAll(); UI.showMainMenu(); });
+      await frames(3);
     });
 
     await t.newGame({ page: p });
@@ -217,8 +253,51 @@ module.exports = {
       t.ok(await p.evaluate(() => !G.fishing && !UI.isModal()), '✕ ile kapandı');
     });
 
+    await t.step('telefonda rehber: her sayfada düğmeler ekranda, dokunarak sonuna gidilir', async () => {
+      await p.evaluate(() => { UI.closeAll(); UI.openWelcome(); });
+      await frames(3);
+      await t.sleep(450);   // kart her sayfada küçükten büyüyerek gelir (0,35 sn): ölçüm sonra
+      const seen = [];
+      for (let k = 0; k < 8; k++) {
+        const b = await boxes('.welcome .wl-btns [data-act]');
+        seen.push(b.map(x => x[0]).join('+'));
+        t.ok(b.length === 2 && inView(b) && b.every(x => x[4] - x[2] >= 38), `${k + 1}. sayfada düğmeler ekranda`, b);
+        const last = b.find(x => x[0] === 'done');
+        await tap(`.welcome [data-act="${last ? 'done' : 'next'}"]`);
+        await t.sleep(450);
+        if (last) break;
+      }
+      t.ok(seen.length === 6 && !(await p.evaluate(() => UI.isModal())), 'altı sayfa geçildi, rehber kapandı', seen);
+    });
+
+    await t.step('telefonda pencereler ekranı doldurur; sekmeler tek satırda kayar ve seçili sekme görünür; satırlar parmak boyu', async () => {
+      const r = await p.evaluate(() => {
+        UI.closeAll(); UI.openJournal(6);
+        const el = UI.top().el, bar = el.querySelector('.p-tabs'), on = bar.querySelector('.tab.on');
+        const rb = bar.getBoundingClientRect(), pn = el.getBoundingClientRect();
+        return { barH: Math.round(rb.height), wrap: getComputedStyle(bar).flexWrap, panel: [Math.round(pn.left), Math.round(pn.top), Math.round(pn.right), Math.round(pn.bottom)], onTab: on.textContent };
+      });
+      await frames(2);
+      const vis = await p.evaluate(() => { const bar = UI.top().el.querySelector('.p-tabs'), b = bar.getBoundingClientRect(), o = bar.querySelector('.tab.on').getBoundingClientRect(); return o.left >= b.left - 1 && o.right <= b.right + 1; });
+      t.ok(r.barH < 52 && r.wrap === 'nowrap', 'sekmeler tek satır', r);
+      t.ok(vis, 'seçili sekme (Görevler) şeritte görünür', r.onTab);
+      t.ok(r.panel[0] >= 0 && r.panel[1] >= 0 && r.panel[2] <= W && r.panel[3] <= H && r.panel[3] - r.panel[1] > H * 0.9, 'Günlük ekranı dolduruyor ve taşmıyor', r.panel);
+      await p.evaluate(() => { UI.closeAll(); UI.openSatchel(); });
+      await frames(2);
+      const rows = await boxes('.modal .p-item'), side = await p.evaluate(() => getComputedStyle(UI.top().el.querySelector('.p-side')).display);
+      t.ok(rows.length >= 3 && rows.every(b => b[4] - b[2] >= 40), 'çanta satırları en az 40 px', rows);
+      t.ok(side !== 'none', 'eşya ayrıntısı yanda görünür', side);
+      await p.evaluate(() => { UI.closeAll(); UI.openPause(); });
+      await frames(2);
+      const pz = await boxes('.panel.pause .p-item');
+      t.ok(pz.length >= 8 && inView(pz) && pz.every(b => b[4] - b[2] >= 40), 'duraklatma menüsünün bütün seçenekleri ekranda', pz);
+      await p.evaluate(() => UI.closeAll());
+      await frames(2);
+    });
+
     await t.step('klavye kullanılınca düğmeler gizlenir, dokununca geri gelir', async () => {
-      await p.keyboard.press('KeyX');
+      // eylemi olmayan bir tuş (X Seçenekler'dir: yanında at varken pencere açar ve düğmeler gizli kalır)
+      await p.keyboard.press('KeyK');
       await frames(3);
       const kb = await p.evaluate(() => ({ dev: Input.device, vis: Touch.vis, cls: document.body.classList.contains('touch') }));
       t.eq(kb, { dev: 'kb', vis: false, cls: false }, 'klavyede gizli');
@@ -248,7 +327,7 @@ module.exports = {
       t.ok(r0.ok && r0.ren, '3B açık', r0);
       // dokunmatik ekranlı dizüstü: klavye/fareyle oynarken (3B'de fare kilitli) ekrana dokununca kilit bırakılır, oyun
       // duraklamaz (kilidin bırakılması Esc sayılmaz), taklit fare hareketi cihazı klavyeye çevirmez
-      await p.keyboard.press('KeyX');
+      await p.keyboard.press('KeyK');
       await frames(3);
       const lk = await p.evaluate(() => !!document.pointerLockElement);
       await p.touchscreen.tap(W * 0.5, H * 0.06);
@@ -262,6 +341,32 @@ module.exports = {
       t.ok(r.gfx === 2 && r.ok && r.fresh && !r.lost, 'yeni çizici kuruldu, ayar 3B', r);
       await frames(3);
       t.ok(await p.evaluate((f0) => D3.state.frames > f0, r.f0), '3B kareler sürüyor');
+    });
+
+    await t.step('3B: atta sol çubuk kameraya göre; çubuk sabit tutulup kamera dönünce at yeni yöne gider', async () => {
+      await p.evaluate(() => {
+        UI.closeAll();
+        const P = G.player, h = G.horse; h.dead = false; h.x = P.x + 10; h.y = P.y; h.spd = 0; h.ang = 0; P.mount(h, true); P.mountAnim = null;
+        D3.state.yaw = 0;
+      });
+      await frames(2);
+      // kameranın ileri yönü (yürüyüş kancasıyla aynı: view3d.js updAim)
+      const want = (yaw) => Math.atan2(-Math.cos(yaw), -Math.sin(yaw));
+      const diff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+      const sx = 130, sy = H - 110;
+      await touch('touchStart', [[sx, sy, 1]]);
+      for (let i = 1; i <= 4; i++) { await touch('touchMove', [[sx, sy - i * 9, 1]]); await frames(1); }
+      await t.sleep(1500);
+      const a0 = await p.evaluate(() => ({ ang: G.player.riding.ang, yaw: D3.state.yaw, spd: G.player.riding.spd }));
+      // çubuk yerinde, kamera döner: at ekranda yukarı olan yeni yöne döner (dünyanın kuzeyine değil)
+      await p.evaluate(() => { D3.state.yaw = 1.3; });
+      await t.sleep(1800);
+      const a1 = await p.evaluate(() => ({ ang: G.player.riding.ang, yaw: D3.state.yaw }));
+      await touch('touchEnd', []);
+      await frames(2);
+      t.ok(a0.spd > 5 && diff(a0.ang, want(a0.yaw)) < 0.25, 'çubuk yukarı: at kameranın baktığı yöne gider', a0);
+      t.ok(diff(a1.ang, want(1.3)) < 0.3 && diff(a1.ang, want(0)) > 1, 'kamera dönünce at da döner (kuzeyde kalmaz)', a1);
+      await p.evaluate(() => { G.player.dismount && G.player.dismount(); D3.state.yaw = 0; });
     });
   },
 };
