@@ -2029,7 +2029,7 @@
       if (kind === 'bar') { m.box(x, 1.6, z + 6.4, 8, 0.35, 0.35, BRASS); m.box(x, h / 2, z + 4.55, 5.6, h / 2 - 2, 0.1, shade(front, 0.16)); }
       if (kind === 'ticket' || kind === 'bank') { for (let k = -6; k <= 6; k += 3) m.box(x + k, h + 5, z, 0.25, 4.5, 0.25, C('#c8b060')); m.box(x, h + 9.6, z, 8, 0.4, 0.4, C('#c8b060')); }
     },
-    backbar(m, x, wallZ, rng) {
+    backbar(m, x, wallZ, rng, sparse) {
       // bar arkası (arka duvar): dolap, raf ve şişeler
       m.set({ mat: MAT.PLANKV, flags: 0, bone: 0 });
       const wood = C('#3a1e10');
@@ -2038,6 +2038,7 @@
       for (const y of [18, 25]) {
         m.box(x, y, wallZ + 2.2, 8, 0.45, 2.0, C('#4a2a18'));
         for (let bx = x - 6.8; bx < x + 7; bx += 2.3) {
+          if (sparse && rng() < 0.65) continue;   // harabe: rafların çoğu boş
           const c = ['#6a3a1a', '#3a5a2a', '#8a7a4a', '#5a2a2a', '#c8b890', '#2a3a4a'][Math.floor(rng() * 6)], hh = 2.2 + rng() * 1.6;
           m.cyl(bx, y + 0.45, wallZ + 2.4, 0.75, hh, C(c), { seg: 5 }); m.cyl(bx, y + 0.45 + hh, wallZ + 2.4, 0.3, 1.1, C(c), { seg: 4 });
         }
@@ -2074,14 +2075,15 @@
       m.box(x - 6.5, 1.2, z + 1, 1.2, 1.2, 1.6, body); m.box(x + 6.5, 1.2, z + 1, 1.2, 1.2, 1.6, body);
       m.cyl(x + 4, 22, z - 3, 0.9, 2.5, C('#e8d070'), { seg: 6 });
     },
-    stove(m, x, z, pipeTop) {
+    stove(m, x, z, pipeTop, cold, ash) {
       m.set({ mat: MAT.SOLID, flags: 0, bone: 0 });
-      const iron = C('#222226');
+      const iron = C(cold ? '#2a2826' : '#222226');
       for (const [a, b] of [[-3.5, -3.5], [3.5, -3.5], [-3.5, 3.5], [3.5, 3.5]]) m.box(x + a, 1.2, z + b, 0.6, 1.2, 0.6, iron);
-      m.box(x, 7, z, 5, 4.6, 5, iron, { top: C('#3a3a40') });
-      m.box(x, 11.9, z, 5.4, 0.4, 5.4, C('#3a3a40'));
-      m.set({ mat: MAT.FIRE, flags: F.NOSHADOW });
-      m.box(x, 6.5, z + 5.05, 2.6, 1.8, 0.1, C('#e87020'));
+      m.box(x, 7, z, 5, 4.6, 5, iron, { top: C(cold ? '#4a3a30' : '#3a3a40') });
+      m.box(x, 11.9, z, 5.4, 0.4, 5.4, C(cold ? '#5a4232' : '#3a3a40'));
+      // harabede soğuk soba: kapağı açık, içi kül; aranınca kül önüne dökülür
+      if (cold) { m.box(x, 6.5, z + 5.05, 2.6, 1.8, 0.1, C('#0e0c0a')); if (ash) m.cyl(x + 0.5, 0, z + 8, 3.2, 0.35, C('#7a7670'), { seg: 9 }); }
+      else { m.set({ mat: MAT.FIRE, flags: F.NOSHADOW }); m.box(x, 6.5, z + 5.05, 2.6, 1.8, 0.1, C('#e87020')); }
       m.set({ mat: MAT.SOLID, flags: 0 });
       m.cyl(x - 1, 12.2, z - 1, 1.5, pipeTop - 12.2, C('#2e2e32'), { seg: 8 });
       m.cyl(x + 2.3, 12.3, z + 1.5, 1.2, 2.2, C('#5a3a2a'), { seg: 6 });
@@ -2145,7 +2147,7 @@
       for (let k = -6; k <= 6; k += 2) m.cyl(x + k, 18, wallZ + 3, 0.7, 8 + (6 - Math.abs(k)) * 1.2, C('#c8b070'), { seg: 6 });
       m.box(x, 10.5, wallZ + 7.4, 6, 0.3, 1.2, C('#f0ece0'));
     },
-    desk(m, x0, x1, z, rng) {
+    desk(m, x0, x1, z, rng, open, dead) {
       m.set({ mat: MAT.PLANKV, flags: 0, bone: 0 });
       const top = C('#6e4a2c'), front = C('#4a2e1a');
       m.box((x0 + x1) / 2, 5, z, (x1 - x0) / 2, 5, 4.5, front);
@@ -2153,7 +2155,13 @@
       m.box((x0 + x1) / 2, 10.4, z, (x1 - x0) / 2 + 0.8, 0.5, 5.3, top, { top: shade(top, 0.1) });
       m.box(x0 + 5, 11, z, 2.6, 0.1, 3.0, C('#f0e8d0')); m.box(x0 + 10, 11, z - 1.5, 2.0, 0.1, 2.4, C('#e8dcc0'));
       m.cyl(x0 + 14, 10.9, z - 2, 0.7, 1.2, C('#1a1a1a'), { seg: 6 });
-      m.set({ mat: MAT.EMIT }); m.cyl(x1 - 4, 10.9, z - 2, 1.0, 2.4, C('#ffd890'), { seg: 6 }); m.set({ mat: MAT.SOLID });
+      // lamba: harabede sönük ve kırık camlı
+      m.set({ mat: dead ? MAT.SOLID : MAT.EMIT }); m.cyl(x1 - 4, 10.9, z - 2, 1.0, 2.4, C(dead ? '#6a6a5a' : '#ffd890'), { seg: 6 }); m.set({ mat: MAT.SOLID });
+      if (open) {
+        // aranmış: iki çekmece dışarıda, kâğıtlar masada ve yerde dağınık
+        for (const [cx, out] of [[x0 + 5, 3.2], [x1 - 6, 1.8]]) { m.box(cx, 7.4, z + 4.5 + out, 3.6, 1.2, out, shade(front, 0.1), { top: C('#1a120c') }); m.box(cx, 7.4, z + 4.6 + out * 2, 3.8, 1.3, 0.2, shade(front, -0.1)); }
+        for (let k = 0; k < 3; k++) { m.push(M4.mul(M4.translate(x0 + 3 + k * 6 + rng() * 2, 0.35, z + 9 + rng() * 3), M4.rotY(rng() * 3))); m.box(0, 0, 0, 1.6, 0.06, 1.2, C('#e8dcc0')); m.pop(); }
+      }
     },
     rack(m, x, wallZ) {
       m.set({ mat: MAT.SOLID, flags: 0, bone: 0 });
@@ -2188,11 +2196,20 @@
       m.box(x, 3, z, 4.5, 2, 4.2, shade(c, -0.1)); m.box(x, 5.4, z + 0.6, 3.6, 0.6, 3.4, c); m.box(x, 8.6, z - 3.4, 4.5, 3.6, 1.0, c);
       for (const sd of [-1, 1]) m.box(x + sd * 4, 6, z, 0.9, 2.2, 4, shade(c, -0.05));
     },
-    cabinet(m, x, wallZ, h = 18, col = '#5a3a22') {
+    cabinet(m, x, wallZ, h = 18, col = '#5a3a22', open = false) {
       m.set({ mat: MAT.PLANKV, flags: 0, bone: 0 });
       const c = C(col);
       m.box(x, h / 2, wallZ + 3.5, 7, h / 2, 3.5, c, { top: shade(c, 0.12) });
-      m.set({ mat: MAT.SOLID }); m.box(x, h / 2, wallZ + 7.05, 0.15, h / 2 - 1, 0.1, shade(c, -0.35));
+      m.set({ mat: MAT.SOLID });
+      if (open) {
+        // aranmış: iki kanat sonuna dek açık, içi karanlık, rafta birkaç devrik şey
+        m.box(x, h / 2, wallZ + 7.0, 6.2, h / 2 - 1, 0.15, C('#140e0a'));
+        for (const sd of [-1, 1]) m.box(x + sd * 7.2, h / 2, wallZ + 7.0 + 3.1, 0.35, h / 2 - 1, 3.1, shade(c, 0.05));
+        m.box(x, h * 0.45, wallZ + 6.2, 6.2, 0.35, 1, shade(c, -0.2));
+        m.box(x - 2.5, h * 0.45 + 1, wallZ + 6.4, 1.2, 0.6, 0.8, C('#c8b890'));
+        return;
+      }
+      m.box(x, h / 2, wallZ + 7.05, 0.15, h / 2 - 1, 0.1, shade(c, -0.35));
       m.box(x - 1.2, h * 0.55, wallZ + 7.15, 0.3, 0.6, 0.2, BRASS); m.box(x + 1.2, h * 0.55, wallZ + 7.15, 0.3, 0.6, 0.2, BRASS);
     },
     clock(m, x, wallZ) {
@@ -2323,14 +2340,86 @@
       if (plate) { m.set({ mat: MAT.SOLID }); m.box(x, 4.2, back ? zc + hd + 0.2 : zc - hd - 0.2, 2.6, 1.6, 0.2, BRASS); }
       m.set({ flags: 0, param: 0 });
     },
-    wardrobe(m, x, wallZ) { FURN.cabinet(m, x, wallZ, 28, '#4a2e1a'); },
-    dresser(m, x, wallZ) {
-      FURN.cabinet(m, x, wallZ, 11, '#6a4a2c');
-      m.set({ mat: MAT.SOLID }); m.box(x, 18, wallZ + 0.7, 4, 5, 0.3, C('#9fb0b6')); m.box(x, 18, wallZ + 0.5, 4.6, 5.6, 0.25, C('#4a2e1a'));
+    wardrobe(m, x, wallZ, open) { FURN.cabinet(m, x, wallZ, 28, '#4a2e1a', open); },
+    dresser(m, x, wallZ, open, cracked) {
+      const c = C('#6a4a2c');
+      if (open) {
+        // aranmış: üç çekmece farklı boylarda dışarı çekilmiş, biri yere düşmüş
+        m.set({ mat: MAT.PLANKV, flags: 0, bone: 0 });
+        m.box(x, 5.5, wallZ + 3.5, 7, 5.5, 3.5, c, { top: shade(c, 0.12) });
+        m.set({ mat: MAT.SOLID });
+        [[8.4, 3.2], [5.0, 1.6], [1.8, 0]].forEach(([y, out], k) => {
+          m.box(x, y, wallZ + 7.0, 6.4, 1.3, 0.15, C('#120c08'));
+          if (out) { m.box(x, y, wallZ + 6.2 + out, 6.2, 1.3, 1.2, shade(c, 0.08), { top: C('#1a120c') }); m.box(x, y, wallZ + 7.5 + out, 6.4, 1.4, 0.2, shade(c, -0.1)); }
+          else { m.push(M4.mul(M4.translate(x + 2, 0.9, wallZ + 11), M4.rotY(0.4))); m.box(0, 0, 0, 6.2, 0.9, 1.4, shade(c, -0.05)); m.pop(); }
+        });
+      } else FURN.cabinet(m, x, wallZ, 11, '#6a4a2c');
+      m.set({ mat: MAT.SOLID }); m.box(x, 18, wallZ + 0.7, 4, 5, 0.3, C(cracked ? '#5a6a70' : '#9fb0b6')); m.box(x, 18, wallZ + 0.5, 4.6, 5.6, 0.25, C('#4a2e1a'));
+      if (cracked) { m.box(x - 0.6, 18.4, wallZ + 0.9, 0.15, 3.4, 0.05, C('#d8e0e2')); m.box(x + 0.8, 17.2, wallZ + 0.9, 2.2, 0.15, 0.05, C('#d8e0e2')); }
     },
-    safe(m, x, wallZ) {
+    safe(m, x, wallZ, open) {
       m.set({ mat: MAT.SOLID, flags: 0, bone: 0 });
-      m.box(x, 7, wallZ + 4, 6, 7, 4, C('#2e3238')); m.cyl(x, 8, wallZ + 8.1, 2.2, 0.3, C('#c8b060'), { seg: 10 });
+      m.box(x, 7, wallZ + 4, 6, 7, 4, C('#2e3238'));
+      if (!open) { m.cyl(x, 8, wallZ + 8.1, 2.2, 0.3, C('#c8b060'), { seg: 10 }); return; }
+      // aranmış: kapak yana açık, içi boş ve karanlık
+      m.box(x, 7, wallZ + 8.05, 5, 6, 0.1, C('#0c0c0e'));
+      m.box(x + 6.6, 7, wallZ + 8 + 4.2, 0.7, 6.4, 4.2, C('#353a42'));
+      m.cyl(x + 7.4, 8, wallZ + 12, 1.6, 0.3, C('#c8b060'), { seg: 10 });
+    },
+    /* harabe: tavandan düşmüş kiriş, kırık tahtalar ve sıva parçalarından moloz yığını (karo merkezinde) */
+    rubble(m, x, z, rng) {
+      m.set({ mat: MAT.PLANKH, flags: 0, bone: 0 });
+      const wc = ['#5a4028', '#6a4a30', '#4a3420', '#7a5a3a'];
+      for (let k = 0; k < 7; k++) {
+        const a = rng() * Math.PI, len = 5 + rng() * 6;
+        m.push(M4.mul(M4.translate(x + (rng() - 0.5) * 7, 0.6 + k * 0.75, z + (rng() - 0.5) * 7), M4.mul(M4.rotY(a), M4.rotZ((rng() - 0.5) * 0.45))));
+        m.box(0, 0, 0, len / 2, 0.45, 1.1, C(wc[k % 4]));
+        m.pop();
+      }
+      // çatı kirişi: bir ucu yerde, öbürü yığının üstünde
+      m.push(M4.mul(M4.translate(x + 1, 4.2, z - 1), M4.mul(M4.rotY(0.35 + rng() * 0.3), M4.rotZ(0.42))));
+      m.box(0, 0, 0, 10.5, 1.5, 1.5, C('#3e2c1c'), { top: C('#4e3824') });
+      m.pop();
+      m.set({ mat: MAT.STONE });
+      for (let k = 0; k < 6; k++) m.box(x + (rng() - 0.5) * 11, 0.55 + rng() * 0.4, z + (rng() - 0.5) * 10, 0.8 + rng() * 1.2, 0.55, 0.8 + rng(), C(['#8a7e6c', '#6e6458', '#a09480'][k % 3]));
+    },
+    /* mahzen kapağı (açık): demir halkalı kapak geriye yatık, döşemede karanlık delik, merdivenin uçları */
+    trapdoor(m, x, z) {
+      m.set({ mat: MAT.SOLID, flags: 0, bone: 0 });
+      const fr = C('#2e2016');
+      m.box(x, 0.45, z - 5.8, 6.4, 0.3, 0.6, fr); m.box(x, 0.45, z + 5.8, 6.4, 0.3, 0.6, fr);
+      m.box(x - 5.8, 0.45, z, 0.6, 0.3, 5.8, fr); m.box(x + 5.8, 0.45, z, 0.6, 0.3, 5.8, fr);
+      m.box(x, 0.43, z, 5.2, 0.04, 5.2, C('#030202'));
+      for (const sd of [-1, 1]) m.box(x + sd * 2.6, 1.5, z + 4.4, 0.45, 1.2, 0.45, C('#5a4028'));
+      m.box(x, 2.4, z + 4.4, 2.8, 0.3, 0.35, C('#5a4028'));
+      m.set({ mat: MAT.PLANKH });
+      m.push(M4.mul(M4.translate(x, 0.6, z - 6.2), M4.rotX(-1.35)));
+      m.box(0, 0.5, 5.4, 5.6, 0.5, 5.4, C('#6a4c30'));
+      m.set({ mat: MAT.SOLID }); m.box(0, 1.1, 7.6, 1.4, 0.15, 1.4, IRON);
+      m.pop();
+    },
+    /* mahzenden yukarı merdiven: döşemeden kapağa (tavana) uzanır */
+    ladder(m, x, z, top) {
+      m.set({ mat: MAT.SOLID, flags: F.CUT, param: SIDE.any, bone: 0 });
+      const w = C('#6a4a2c');
+      for (const sd of [-1, 1]) m.box(x + sd * 3.2, top / 2, z - 2, 0.55, top / 2, 0.55, w);
+      for (let y = 3; y < top - 1; y += 3.6) m.box(x, y, z - 2, 3, 0.35, 0.4, shade(w, 0.1));
+      m.set({ flags: 0, param: 0 });
+    },
+    /* sandık (asker sandığı, aile sandığı): kapağı kapalı ya da açık */
+    footlocker(m, x, z, open) {
+      m.set({ mat: MAT.PLANKH, flags: 0, bone: 0 });
+      const c = C('#5a4028');
+      m.box(x, 3, z, 6, 3, 4, c, { top: open ? C('#120c08') : shade(c, 0.1) });
+      m.set({ mat: MAT.SOLID });
+      m.box(x, 3, z + 4.05, 6.1, 0.4, 0.1, IRON); m.box(x, 3.6, z + 4.15, 0.8, 0.8, 0.1, BRASS);
+      if (open) { m.set({ mat: MAT.PLANKH }); m.box(x, 7.2, z - 4.6, 6, 4, 0.5, shade(c, 0.06)); }
+    },
+    /* aranmış eşyanın önüne dökülenler: kâğıtlar, kırık şişe, toz */
+    strewn(m, x, z, rng) {
+      m.set({ mat: MAT.SOLID, flags: 0, bone: 0 });
+      for (let k = 0; k < 4; k++) { m.push(M4.mul(M4.translate(x + (rng() - 0.5) * 10, 0.35, z + (rng() - 0.5) * 5), M4.rotY(rng() * 3))); m.box(0, 0, 0, 1.5, 0.06, 1.1, C(['#e8dcc0', '#d8c8a8', '#c8b890'][k % 3])); m.pop(); }
+      if (rng() < 0.6) m.tube([x + 2, 0.7, z + 1], [x + 4.5, 0.7, z + 2], 0.65, 0.55, C('#3a5a2a'), { seg: 5 });
     },
     generic(m, x, z, col = '#6a4a2c', h = 8) { m.set({ mat: MAT.SOLID, flags: 0, bone: 0 }); m.box(x, h / 2, z, 6, h / 2, 5, C(col), { top: shade(C(col), 0.1) }); },
   };

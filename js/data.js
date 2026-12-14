@@ -504,7 +504,7 @@ const BUILDINGS = {
   hs_house: { n: 'Çiftlik Evi', w: 9, h: 7, wall: '#a8906a', roof: '#5a3a2a', svc: [], home: 1 },
   house:    { n: 'Ev', lock: 1, w: 6, h: 6, wall: '#9a8060', roof: '#5a4030', svc: [] },
   property: { n: 'Satılık Mülk', w: 7, h: 6, wall: '#a08a6a', roof: '#4a3a2a', sign: '#80a060', svc: ['home'] },
-  ruin:     { n: 'Harabe', w: 6, h: 5, wall: '#5a4a3a', roof: '#2a2420', svc: [], ruin: 1, noInt: 1 },
+  ruin:     { n: 'Harabe', w: 6, h: 5, wall: '#5a4a3a', roof: '#2a2420', svc: [], ruin: 1 },   // içine girilir (js/ruins.js)
   cabin:    { n: 'Kulübe', w: 6, h: 5, wall: '#6a4a2a', roof: '#3a2a1a', sign: '#a08050', svc: ['shop', 'tales'], shop: 'trapper' },
   hermit:   { n: 'Münzevi Kulübesi', noInt: 1, w: 5, h: 4, wall: '#5a4a32', roof: '#3a3022', svc: ['shop', 'rumor'], shop: 'hermit' },
   lighthouse:{ n: 'Deniz Feneri', w: 4, h: 4, wall: '#e8e0d8', roof: '#a02a20', svc: [], light: 1, noInt: 1 },

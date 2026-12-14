@@ -930,8 +930,16 @@
     if (g.nomads) for (const c of g.nomads) if (c.spawned) add(c.x, c.y, 8, 100 * 1.2, [1.0, 0.6, 0.28], 0.4 + nk);
     // ışıklar döşemenin yüksekliğinde (iki katlı yapının merdiveni ve üst katı)
     for (const f of Juice.flashes || []) add(f.x, f.y, 14 + fz(f.x, f.y), 80, [1.0, 0.9, 0.6], Math.min(1.6, f.t * 14));
-    const pz = fz(P.x, P.y);
-    if (P.lantern && P.has && P.has('lantern')) add(P.x + Math.cos(P.ang) * 6, P.y + Math.sin(P.ang) * 6, 16 + pz, 110, [1.0, 0.82, 0.52], 1.2 * Math.max(0.3, nk));
+    const pz = fz(P.x, P.y), CB = g.cellarB ? g.cellarB() : null;
+    // harabe (js/ruins.js): mahzende kapaktan merdivenin dibine sızan gün ışığı; gündüz harabenin çatı deliklerinden düşen ışık
+    if (CB) {
+      const H = RUIN_PLANS[CB.rk].hatch, dl = 1 - S0.dark;
+      add((CB.x + H[0]) * 16 + 8, (CB.y + H[1]) * 16 + 10, 46, 64, [0.96, 0.92, 0.84], 0.15 + 0.85 * dl, true);
+    } else if (IB && IB.type === 'ruin' && S0.dark < 0.6) {
+      for (let k = 0; k < 2; k++) add((IB.x + 1.5 + hash2(IB.id, k, 5) * (IB.w - 3)) * 16, (IB.y + 1.5 + hash2(IB.id, k, 9) * (IB.h - 3)) * 16, 60, 44, [1.0, 0.93, 0.78], 0.9 * (1 - S0.dark / 0.6), true);
+    }
+    if (P.lantern && P.has && P.has('lantern')) add(P.x + Math.cos(P.ang) * 6, P.y + Math.sin(P.ang) * 6, 16 + pz, CB ? 96 : 110, [1.0, 0.82, 0.52], 1.2 * Math.max(CB ? 1.15 : 0.3, nk), !!CB);
+    else if (CB) add(P.x, P.y, 14, 22, [0.9, 0.8, 0.65], 0.35, true);   // fenersiz: gözün karanlığa alışınca seçtiği kadar
     if (g.fx && g.fx.muzzle > 0) add(P.x + Math.cos(P.aimAng || P.ang) * 10, P.y + Math.sin(P.aimAng || P.ang) * 10, 14 + pz, 90, [1.0, 0.9, 0.6], Math.min(1.6, g.fx.muzzle * 14));
     if (night) {
       // lokomotifin feneri, motorlu taşıtların farları (motoru çalışırken), elinde fenerli NPC, Ak Hayalet'in soluk ışığı
@@ -959,6 +967,15 @@
       // ekranda oyuncunun çevresinde ve oyuncudan kameraya yakın parçaları atar (2D'de çatı saydamlaşır)
       part.holeAll = !part.cut && Math.abs(P.x - (bx + bw / 2)) < bw / 2 + 90 && Math.abs(P.y - (by + b.h * 8)) < b.h * 8 + 90;
       part.winLit = night && part.wins.some(L => Juice.windowLit(L));
+      // arka ofis: oyuncu ofisin içindeyken (ya da kapısının eşiğinde) kesitte alçalır, çatısı gizlenir
+      const A = part.ann;
+      if (A) {
+        const a = b.off, tx = P.x >> 4, ty = P.y >> 4;
+        A.cut = part.cut && !!a && (inAnnex(b, tx, ty) || (tx === a.dx && ty === b.y));
+        A.cutH = 6 + (A.cut ? S.camZ || 0 : 0);
+        A.holeAll = !A.cut && !!a && Math.abs(P.x - (a.x + a.w / 2) * 16) < a.w * 8 + 90 && Math.abs(P.y - (a.y + a.h / 2) * 16) < a.h * 8 + 90;
+        A.winLit = part.winLit;
+      }
     }
   }
 
@@ -975,7 +992,7 @@
   const SC = { world: null, jobs: new Map(), planned: new Map(), byChunk: null, nB: -1, terr: null, terrT: 0, terrStale: false, pal: null, dirty: new Map(), list: null, scene: null, stats: { built: 0, ms: 0 } };
   const ckey = (cx, cy) => cy * 4096 + cx;
   function dropJob(j) {
-    if (j.part) j.part.mesh.dispose();
+    if (j.part) { j.part.mesh.dispose(); if (j.part.ann) j.part.ann.mesh.dispose(); }
     if (j.mesh) j.mesh.dispose();
     j.part = j.mesh = null; j.ready = false;
   }
@@ -1020,7 +1037,7 @@
       j.mesh = r.mesh; j.fires = r.fires; j.leafy = r.leafy; j.herbs = r.herbs; j.arts = r.arts; j.steam = r.steam; j.regrow = r.regrow;
     }
     else j.mesh = D3.railsPart(gl, W, j.px, j.py, j.px + CH * 16, j.py + CH * 16);
-    if (op && op !== j.part) op.mesh.dispose();
+    if (op && op !== j.part) { op.mesh.dispose(); if (op.ann) op.ann.mesh.dispose(); }
     if (om && om !== j.mesh) om.dispose();
     j.ready = true; j.stale = false; SC.list = null; SC.stats.built++;
   }
@@ -1072,7 +1089,7 @@
       const tx = Math.floor(px / 16), ty = Math.floor(py / 16);
       const oj = SC.jobs.get('o' + Math.floor(tx / BLK) * BLK + ',' + Math.floor(ty / BLK) * BLK); if (oj) oj.stale = true;
       const ck = ckey(Math.floor(tx / CH), Math.floor(ty / CH)), rj = SC.jobs.get('r' + ck); if (rj) rj.stale = true;
-      for (const bb of (SC.byChunk && SC.byChunk.get(ck)) || []) if (tx >= bb.x - 2 && tx <= bb.x + bb.w + 2 && ty >= bb.y - 3 && ty <= bb.y + bb.h + 2) { const j = SC.jobs.get('b' + bb.id); if (j) j.stale = true; }
+      for (const bb of (SC.byChunk && SC.byChunk.get(ck)) || []) { const R = bRect(bb); if (tx >= R[0] - 2 && tx <= R[2] + 2 && ty >= R[1] - 3 && ty <= R[3] + 2) { const j = SC.jobs.get('b' + bb.id); if (j) j.stale = true; } }
       SC.terrStale = true;
     }
     SC.dirty.clear();
@@ -1133,7 +1150,7 @@
       const parts = [], bparts = new Map(), fires = [], leafy = [], herbs = [], arts = [], steam = [];
       for (const j of SC.jobs.values()) {
         if (!j.ready) continue;
-        if (j.kind === 'b') { if (j.part) { parts.push(j.part); bparts.set(j.b.id, j.part); } }
+        if (j.kind === 'b') { if (j.part) { parts.push(j.part); bparts.set(j.b.id, j.part); if (j.part.ann) parts.push(j.part.ann); } }
         else if (j.mesh) parts.push({ mesh: j.mesh, rails: j.kind === 'r' });
         if (j.fires) for (const f of j.fires) fires.push(f);
         if (j.leafy) for (const q of j.leafy) leafy.push(q);
@@ -1484,13 +1501,19 @@
     const lights = S.lights = lightsOf(g, sc, mx, my, VR - 10, S0);
     const IB = g.insideB, ip = IB && sc.bparts.get(IB.id);
     const indoor = ip ? [IB.x * 16 - sc.OX + 3, IB.y * 16 - sc.OZ + 12, (IB.x + IB.w) * 16 - sc.OX - 3, (IB.y + IB.h) * 16 - sc.OZ - 2, ip.Hw - 1] : null;
+    // arka ofisteyken ofisin içi de iç mekân (gün ışığı ve bulut gölgesi yok)
+    const IA = ip && ip.ann && ip.ann.cut ? IB.off : null;
+    if (indoor && IA) indoor.push(IA.x * 16 - sc.OX + 3, IA.y * 16 - sc.OZ + 12, (IA.x + IA.w) * 16 - sc.OX - 3, IB.y * 16 - sc.OZ + 15);
     // çiziciye kamera yerel birimle (sahne kökü OX, OZ)
     const cam = { c: K.c, s: K.s, st: K.st, ct: K.ct, u: K.u - (K.c * sc.OX - K.s * sc.OZ), w: K.w - (K.s * sc.OX + K.c * sc.OZ) * K.st, cx: K.cx - sc.OX, cz: K.cy - sc.OZ };
     cam.zc = K.s * cam.cx + K.c * cam.cz;
     // ton titreşiminin kayması: kamera bir piksel kayınca desen de kayar (gl_FragCoord y aşağıdan yukarı)
     const m4 = (v) => ((Math.round(v * ds) % 4) + 4) % 4;
     cam.px = m4(K.phaseX); cam.py = m4(-K.phaseY);
-    const view = { lw, lh, ds, cam, indoor, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc) };
+    // harabenin mahzeni: yapının dışı karanlık (gl3d uCel)
+    const CBv = g.cellarB ? g.cellarB() : null;
+    const cellar = CBv ? [CBv.x * 16 - sc.OX + 1, CBv.y * 16 - sc.OZ + 1, (CBv.x + CBv.w) * 16 - sc.OX - 1, (CBv.y + CBv.h) * 16 - sc.OZ - 1] : null;
+    const view = { lw, lh, ds, cam, indoor, cellar, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc) };
     S.view = view;
     D3.renderer.render(sc, view, act, lights, env, g.t);
     ctx.save();
