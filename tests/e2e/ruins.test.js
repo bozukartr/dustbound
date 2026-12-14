@@ -2,7 +2,8 @@
 /* Harabeler, gizli mahzen ve arka ofis (js/ruins.js): Hollow Rock ve yıkık kalenin yapılarına girilir; eşyalar tek tek
    aranır, açık kalır, elle konmuş ganimet ve mektuplar çıkar; molozun altından mahzen kapağı çıkar, mahzene merdivenle
    inilir, kilitli kasa maymuncukla açılır, merdivenden çıkılır; aranan eşyalar ve mahzen kayıtta kalır; işletmenin arka
-   ofisi kilitlidir, maymuncukla açılır, içindeki eşya aranır, bir hafta sonra yine doludur. */
+   ofisi binanın arkasına bitişik ayrı bir yapıdır: salonun arka duvarındaki kapısı kilitlidir, maymuncukla açılır, içindeki
+   eşya aranır, bir hafta sonra yine doludur; 3B'de ofis kendi parçasıdır ve yalnızca içindeyken kesitte alçalır. */
 module.exports = {
   name: 'Harabeler, mahzen ve arka ofis',
   timeout: 240000,
@@ -194,46 +195,96 @@ module.exports = {
       }
     });
 
-    await t.step('arka ofis: kapısı kilitli (duvar bandı), maymuncukla açılır, içindeki masa aranır, haftaya yine dolu', async () => {
+    await t.step('arka ofis ayrı yapı: salonun arka duvarındaki kilitli kapı maymuncukla açılır, içindeki masa aranır, haftaya yine dolu', async () => {
       const r = await p.evaluate(() => {
-        const W = G.world, b = W.buildings.find(x => x.off && x.type === 'bank' && x.town);
+        const W = G.world, b = W.buildings.find(x => x.off && x.type === 'bank' && x.town), P = G.player;
         window.OB = b;
-        const [x0, y0, x1, y1, dx, dy] = b.off, di = (b.y + dy) * WW + b.x + dx;
-        const out = { type: b.type, door: W.obj[di] === O.RDOOR, band: W.solid[di], walls: officeWalls(b).length };
+        const a = b.off, di = b.y * WW + a.dx;
+        let own = 0, n = 0;
+        for (let ty = a.y; ty < a.y + a.h; ty++) for (let tx = a.x; tx < a.x + a.w; tx++) { n++; if (W.bid[ty * WW + tx] === b.id && (W.flags[ty * WW + tx] & 16)) own++; }
+        // kapı sütununda salondan ofisin ön sırasına yürünebilir mi (oyuncunun gövdesiyle)
+        window.OPASS = () => { for (let y = (b.y + 1) * TS + 8; y >= (b.y - 1) * TS + 8; y -= 2) if (W.blocked(a.dx * TS + 8, y, P.r || 4)) return false; return true; };
+        const out = { type: b.type, behind: a.y + a.h === b.y && a.x >= b.x && a.x + a.w <= b.x + b.w, own, n, door: W.obj[di] === O.RDOOR, wall: W.solid[di], pass0: OPASS() };
         G.clock = Math.floor(G.clock / 1440) * 1440 + 23 * 60;   // gece: banka kapalı, ön kapı maymuncukla açılmış
         b.picked = G.day;
-        TH.goto((b.x + dx) * TS + 8, (b.y + dy + 1) * TS + 8); G.player.ang = -Math.PI / 2; G.update(0.016);
+        TH.goto(a.dx * TS + 8, (b.y + 1) * TS + 8); G.player.ang = -Math.PI / 2; G.update(0.016);
         out.it = IT();
+        out.hall = G.insideB === b && !G.inOfficeP(b);
         G.player.addItem('lockpick', 2, true);
         DO(/Maymuncukla Aç/);
         const m = UI.top();
         for (let k = 0; k < 8 && m && m.lock && !m.lock.done; k++) { m.lock.pos = m.lock.zone; m.tryPin(); }
-        out.open = b.offOpen; out.band2 = W.solid[di];
+        out.open = b.offOpen; out.wall2 = W.solid[di]; out.pass1 = OPASS();
         return out;
       });
-      t.ok(r.door && (r.band & 16) && (r.band & 2), 'ofis kapısı kilitli: güney bandı kapalı', r);
-      t.ok(r.walls >= 3, 'ofisin iç duvarları', r);
-      t.ok(r.it && /Kilitli/.test(r.it.label) && r.it.acts.includes('Maymuncukla Aç'), 'kilitli kapı maymuncukla açılır', r.it);
-      t.ok(r.open && !(r.band2 & 2), 'kapı açıldı, bant kalktı', r);
+      t.ok(r.behind && r.own === r.n, 'ofis ana binanın arkasında ayrı yapı, karoları binanın iç mekânı', r);
+      t.ok(r.door && r.wall === 1 && !r.pass0, 'kapı salonun arka duvarında, kilitliyken geçilmez', r);
+      t.ok(r.hall && r.it && /Kilitli/.test(r.it.label) && r.it.acts.includes('Maymuncukla Aç'), 'salondan kilitli kapı maymuncukla açılır', r.it);
+      t.ok(r.open && r.wall2 === 0 && r.pass1, 'kapı açıldı, ofise yürünür', r);
       const s = await p.evaluate(() => {
-        const b = OB, W = G.world, P = G.player, [x0, y0] = b.off;
+        const b = OB, W = G.world, P = G.player, a = b.off;
         UI.closeAll();
-        STAND(b, x0, y0);   // masa (D) ofisin sol üst köşesinde
+        let desk = -1;
+        for (let ty = a.y + 1; ty < a.y + a.h && desk < 0; ty++) for (let tx = a.x; tx < a.x + a.w; tx++) if (W.obj[ty * WW + tx] === O.DESK) { desk = ty * WW + tx; break; }
+        STAND(b, desk % WW - b.x, Math.floor(desk / WW) - b.y);
         const it = IT(), m0 = P.money;
         DO(/Çekmeceleri Ara/);
-        const key = (b.y + y0) * WW + b.x + x0;
-        const out = { it, open: G.searchedAt(b, key), gain: +(P.money - m0).toFixed(2), inOff: G.inOfficeP(b) };
+        const out = { it, open: G.searchedAt(b, desk), gain: +(P.money - m0).toFixed(2), inOff: G.inOfficeP(b), inside: G.insideB === b };
         G.advanceClock(8 * 1440);
-        out.later = G.searchedAt(b, key);
+        out.later = G.searchedAt(b, desk);
         out.stay = !!b.offOpen;   // içerideyken kapı arkandan kilitlenmez
         TH.goto(b.door.x, b.door.y - 12); G.officeSync(b);
-        out.locked = !b.offOpen;
+        out.locked = !b.offOpen && !OPASS();
         return out;
       });
-      t.ok(s.inOff && s.it && s.it.label === 'Yazı Masası', 'ofisin içinde masa', s);
+      t.ok(s.inOff && s.inside && s.it && s.it.label === 'Yazı Masası', 'ofisin içinde masa (oyuncu hâlâ binanın içinde)', s);
       t.ok(s.open, 'çekmeceler açık kaldı', s);
       t.ok(!s.later, 'bir hafta sonra ofis yine dolu', s);
       t.ok(s.stay && s.locked, 'içerideyken kapı açık kalır, çıkınca kilitlenir', s);
+    });
+
+    await t.step('3B: ofis kendi parçası; salondayken çatısı yerinde, ofisteyken kesitte ve iç mekân ışığında', async () => {
+      const frames = (n) => p.evaluate((n) => new Promise(r => { let k = 0; const f = () => (++k >= n ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
+      const state = () => p.evaluate(() => {
+        const sc = D3.state.scene, pt = sc && sc.bparts.get(OB.id), v = D3.state.view;
+        return pt ? { inside: G.insideB === OB, cut: pt.cut, ann: !!pt.ann, acut: !!(pt.ann && pt.ann.cut), rect: v && v.indoor ? v.indoor.length : 0 } : null;
+      });
+      await p.evaluate(() => {
+        window.__d3Soft = true;
+        UI.closeAll(); G.clock = Math.floor(G.clock / 1440) * 1440 + 13 * 60;
+        G.settings.gfx = 2; G.settings.gfxAuto = false; G.applySettings();
+        const b = OB, a = b.off; b.offPicked = G.day; G.officeSync(b);
+        TH.goto(a.dx * TS + 8, (b.y + 2) * TS + 8);
+      });
+      await frames(8); await t.sleep(1500); await frames(4);
+      const hall = await state();
+      await p.evaluate(() => { const b = OB, a = b.off; TH.goto(a.dx * TS + 8, (b.y - 1) * TS + 8); });
+      await frames(6); await t.sleep(600); await frames(3);
+      const off = await state();
+      await p.evaluate(() => { G.settings.gfx = 1; G.applySettings(); });
+      t.ok(hall && hall.ann && hall.inside && hall.cut && !hall.acut && hall.rect === 5, 'salonda: bina kesitte, ofis örtülü', hall);
+      t.ok(off && off.inside && off.cut && off.acut && off.rect === 9, 'ofiste: ofis kesitte, içi iç mekân', off);
+    });
+
+    await t.step('eski kayıt: ofisin içinde yüklenen oyuncu kilitli kalmaz; sonradan dikilen yapı ofisin yerine düşerse ofis kalkar', async () => {
+      const q = await p.evaluate(async () => {
+        const b = OB, a = b.off;
+        b.offPicked = G.day; G.officeSync(b);
+        TH.goto(a.dx * TS + 8, (a.y + a.h - 1) * TS + 8); G.update(0.016);
+        G.saveGame(true, 'manual');
+        await G.loadGame(G.slot, 'manual');   // ofisin o gün açıldığı kayda geçmez: yüklenince kilit yenilenir
+        const nb = G.world.buildings[b.id], na = nb.off, P = G.player;
+        return { inOff: G.inOfficeP(nb), open: !!nb.offOpen, pass: !G.world.blocked(na.dx * TS + 8, nb.y * TS + 8, P.r || 4) };
+      });
+      t.ok(q.inOff && q.open && q.pass, 'ofiste yüklenince kapı açık, çıkılabilir', q);
+      const r = await p.evaluate(() => {
+        const W = G.world, b = W.buildings.find(x => x.off && x !== OB), a = b.off, town = W.towns.find(q => q.id === b.town);
+        W.addBuilding('house', a.x, a.y - 3, town);
+        let left = 0;
+        for (let ty = a.y; ty < a.y + a.h; ty++) for (let tx = a.x; tx < a.x + a.w; tx++) if (W.bid[ty * WW + tx] === b.id) left++;
+        return { off: b.off, left, door: W.obj[b.y * WW + a.dx], wall: W.solid[b.y * WW + a.dx], light: W.lights.some(L => L.ann && L.b === b.id) };
+      });
+      t.ok(!r.off && r.left === 0 && r.door === 0 && r.wall === 1 && !r.light, 'ofis kaldırıldı', r);
     });
   },
 };

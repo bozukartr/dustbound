@@ -300,7 +300,7 @@ const RuinSystems = {
   },
   /* Kapısı açık mı: kendi işletmen, o gün maymuncukla açtığın ya da kırdığın kapı */
   officeOpen(b) { return !!b.off && (!!this.bizOf(b) || b.offPicked === this.day || b.offForced === this.day); },
-  /* Kilit durumu değiştiyse çarpışma ve çizim yenilenir (kapı bandı, 3B'de kapı kanadı) */
+  /* Kilit durumu değiştiyse çarpışma ve çizim yenilenir (arka duvardaki kapı: kilitliyken duvar, kanadı kapalı) */
   officeSync(b) {
     if (!b || !b.off) return;
     // içerideyken kilit yenilenirse (gece yarısı) kapı arkandan kapanmaz: çıkana dek açık kalır
@@ -308,15 +308,18 @@ const RuinSystems = {
     if (!!b.offOpen === open) return;
     b.offOpen = open;
     this.world.buildingSolid(b);
-    this.world.invalidateChunkAt((b.x + b.off[4]) * TS + 8, (b.y + b.off[5]) * TS + 8, true);
+    this.world.invalidateChunkAt(b.off.dx * TS + 8, b.y * TS + 8, true);
   },
   officeSyncAll() { for (const b of this.world.buildings) if (b.off) this.officeSync(b); },
-  /* Oyuncu ofisin içinde mi */
-  inOfficeP(b) { const P = this.player; return inOffice(b, Math.floor(P.x / TS) - b.x, Math.floor(P.y / TS) - b.y); },
+  /* Oyuncu ofisin içinde (ya da kapısının eşiğinde) mi */
+  inOfficeP(b) {
+    const P = this.player, tx = Math.floor(P.x / TS), ty = Math.floor(P.y / TS);
+    return inAnnex(b, tx, ty) || (!!b.off && tx === b.off.dx && ty === b.y);
+  },
   /* Ofis kapısı: kilitliyken yokla, maymuncuk, omuzla kır (görülürse suç) */
   officeDoorActs(b) {
     const P = this.player, acts = [{ n: Tr('Kapıyı Yokla'), fn: () => this.officeKnock(b) }];
-    if (P.has('lockpick')) acts.push({ n: Tr('Maymuncukla Aç'), fn: () => UI.openLockpick(null, { name: this.officeName(b), pins: b.type === 'bank' || b.type === 'gambling' ? 4 : 3, noise: [b.x * TS + b.off[4] * TS + 8, (b.y + b.off[5]) * TS + 8], onOpen: () => this.officeUnlock(b, 'pick') }) });
+    if (P.has('lockpick')) acts.push({ n: Tr('Maymuncukla Aç'), fn: () => UI.openLockpick(null, { name: this.officeName(b), pins: b.type === 'bank' || b.type === 'gambling' ? 4 : 3, noise: [b.off.dx * TS + 8, b.y * TS + 8], onOpen: () => this.officeUnlock(b, 'pick') }) });
     acts.push({ n: Tr('Kapıyı Kır'), hold: 1.6, kneel: 'work', fn: () => this.officeUnlock(b, 'force') });
     return { label: this.officeName(b) + ' · ' + Tr('Kilitli'), acts };
   },
@@ -327,7 +330,7 @@ const RuinSystems = {
   },
   /* Kapı açıldı: maymuncukla sessiz (yalnızca görülürse suç), kırınca gürültülü */
   officeUnlock(b, how) {
-    const x = (b.x + b.off[4]) * TS + 8, y = (b.y + b.off[5]) * TS + 8;
+    const x = b.off.dx * TS + 8, y = b.y * TS + 8;
     if (how === 'pick') { b.offPicked = this.day; this.stat('locksPicked', 1); UI.feed(Tr('🗝️ Kilit sessizce açıldı.')); }
     else {
       b.offForced = this.day;
@@ -341,9 +344,9 @@ const RuinSystems = {
   },
   /* Ofisteki eşyalar: kapı, aranabilir eşyalar (yalnızca ofisin içinden), kendi işletmende arama yok */
   officeFurn(b, o, i) {
-    const lx = (i % WW) - b.x, ly = Math.floor(i / WW) - b.y;
-    if (o === O.RDOOR && lx === b.off[4] && ly === b.off[5]) return b.offOpen ? null : this.officeDoorActs(b);
-    if (!inOffice(b, lx, ly)) return undefined;
+    const tx = i % WW, ty = Math.floor(i / WW);
+    if (o === O.RDOOR && tx === b.off.dx && ty === b.y) return b.offOpen ? null : this.officeDoorActs(b);
+    if (!inAnnex(b, tx, ty)) return undefined;
     if (!this.inOfficeP(b) || this.bizOf(b)) return null;
     const S = this.searchSpec(o);
     if (!S || o === O.TABLE) return null;

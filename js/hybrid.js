@@ -646,6 +646,36 @@ const HY = (() => {
     TG = null; learn('cover', j.spent + performance.now() - t0);
     return (b._hy = r.value);
   }
+  /* Arka ofisin çatısı (js/world.js b.off): ayrı örtü, oyuncu yalnızca ofisteyken kalkar. Kuzeye eğik tek yöne bakan çatı,
+     ana binanın çatısından alçak (ana binanın arka saçağının altına girer); kiremit sıraları, saçak gölgesi, kar */
+  function annexCover(b, W) {
+    const a = b.off;
+    if (b._hya && b._hya.gen === W._hyGen && b._hya.a === a) return b._hya;
+    const X = a.x * TS, Wd = a.w * TS, ox = X - 12, oy = a.y * TS - 20, w = (Wd + 24) * S, h = ((b.y - a.y) * TS + 24) * S;
+    const tc = take(Uint8ClampedArray, w * h * 4, true), tg = take(Uint8ClampedArray, w * h * 4, true);
+    TG = { c: tc, g: tg, w, h, ox, oy, o: null }; LAYER = 0;
+    const roof = rgb(bCol(b).roof), id = b.id + 7001, snowy = W.season === 3 && W.snowyTile(a.x + (a.w >> 1), a.y + 1);   // rgb önbellekli (shT geçici dizi döndürür)
+    const xr0 = bx(X - 2), xr1 = bx(X + Wd + 2), yr0 = by(a.y * TS - 6), yr1 = by(b.y * TS - 6), N = [0, -0.3, 0.95];
+    for (let y = yr0; y < yr1; y++) {
+      const f = (y - yr0) / Math.max(1, yr1 - yr0), ht = 15 + 5 * f;
+      for (let x = xr0; x < xr1; x++) {
+        const row = Math.floor((y - yr0) / 4), off = (row % 2) * 4, col = Math.floor((x - xr0 + off) / 8), v = (y - yr0) % 4, u = (x - xr0 + off) % 8;
+        let c = shT(roof, -0.12 + (hs(col, row, id) - 0.5) * 0.16);   // ana binanın çatısından koyu (alçak, gölgede)
+        if (v === 3) c = shT(c, -0.28); else if (v === 0) c = shT(c, 0.08);
+        if (u === 0 && v < 3) c = shT(c, -0.16);
+        if (y < yr0 + 3) c = shT(roof, y === yr0 ? -0.5 : -0.3);   // kuzey saçağı
+        if (y >= yr1 - 5) c = shT(c, -0.3);                         // ana binanın saçağının gölgesi
+        if (x < xr0 + 2 || x >= xr1 - 2) c = shT(c, -0.22);
+        if (snowy && y > yr0 + 2 && y < yr1 - 5 && hs(x >> 2, y >> 1, 3) > 0.12) c = shT(SNOW, (hs(x, y, 4) - 0.5) * 0.06);
+        put(x, y, c, ht, N, 0);
+      }
+    }
+    TG = null;
+    const mk = (arr) => { const cv = makeCanvas(w, h); cv.getContext('2d').putImageData(new ImageData(arr, w, h), 0, 0); return cv; };
+    const r = { c: mk(tc), g: mk(tg), x: ox, y: oy, gen: W._hyGen, a };
+    give(tc); give(tg);
+    return (b._hya = r);
+  }
 
   /* ---------------- iç mekân (parçaya pişer) ---------------- */
   /* Döşeme, halılar ve arka duvar ortak desenden (IntDeco, klasik çizimle aynı tasarım) iki kat çözünürlükte örneklenir;
@@ -737,9 +767,10 @@ const HY = (() => {
       yield* step();
     }
     const nWin = Math.max(1, Math.floor(b.w / 3));
-    const wins = cel ? [] : up ? upWins(b).map(x => X + x) : Array.from({ length: nWin }, (_, k) => X + (k + 0.5) * Wd / nWin);   // üst katta öndeki odaların ortasında
+    // arka ofisin ön kenarı ana binanın arka duvarıdır: orada pencere yok; ofisin yan pencereleri küçük
+    const off = t === 'office', wins = cel || off ? [] : up ? upWins(b).map(x => X + x) : Array.from({ length: nWin }, (_, k) => X + (k + 0.5) * Wd / nWin);   // üst katta öndeki odaların ortasında
     for (const cx of wins) { if (!up && Math.abs(cx - b.door.x) < 14) continue; rect(bx(cx - 5), by(Y + Hd - 4), 20, by(Y + Hd - 1) - by(Y + Hd - 4), (x, y) => (y === by(Y + Hd - 4) ? rgb('#c8e0f0') : rgb('#7a9ab0')), 8, UP); }
-    if (b.h >= 6 && !cel) for (const sx of [X + 1, X + Wd - 4]) rect(bx(sx), by(Y + Hd / 2 - 4), 6, 16, rgb('#8ab0c8'), 8, UP);
+    if ((b.h >= 6 || off) && !cel) for (const sx of [X + 1, X + Wd - 4]) rect(bx(sx), by(Y + Hd / 2 + (off ? 2 : -4)), 6, off ? 14 : 16, rgb('#8ab0c8'), 8, UP);
     // otelin üst katı: kilitli odaların içi görünmez, üstleri duvar boyunda karanlık bir tavanla örtülü (kapılar üstüne basılır)
     if (up) {
       const c0 = rgb('#181009'), c1 = rgb('#1c130d');
@@ -923,9 +954,10 @@ const HY = (() => {
     for (const b of W.buildings) {
       if (!b.enter) continue;
       const X = b.x * TS, Y = b.y * TS;
-      if (X + b.w * TS < ox || X > ox + HC || Y + b.h * TS < oy || Y > oy + HC) continue;
-      tg.o = null; yield* interior(b, W, tg); tg.o = over;
-      yield 0;
+      if (!(X + b.w * TS < ox || X > ox + HC || Y + b.h * TS < oy || Y > oy + HC)) { tg.o = null; yield* interior(b, W, tg); tg.o = over; yield 0; }
+      // arka ofisin içi (çizim kaydı ofisin kendi sıralarıyla: annexB(b, true))
+      const A = annexOn(b) && annexB(b, true);
+      if (A && !((A.x + A.w) * TS < ox || A.x * TS > ox + HC || Y < oy || A.y * TS > oy + HC)) { tg.o = null; yield* interior(A, W, tg); tg.o = over; yield 0; }
     }
     // nesneler: kuzeyden güneye
     tall.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -1819,7 +1851,7 @@ const HY = (() => {
     varying vec2 vU; uniform sampler2D uC; uniform sampler2D uG; uniform vec2 uRes; uniform vec2 uOrg;
     uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uAmb; uniform float uNight; uniform float uDay;
     uniform vec4 uLP[${NL}]; uniform vec4 uLC[${NL}];
-    uniform vec4 uIn; uniform vec4 uWin[${NW}]; uniform float uInAmb;
+    uniform vec4 uIn; uniform vec4 uIn2; uniform vec4 uWin[${NW}]; uniform float uInAmb;   // uIn2: oyuncu arka ofisteyse ofis
     uniform sampler2D uS; uniform vec2 uSRes; uniform vec2 uShOff;
     uniform vec2 uGO; uniform vec2 uGR;   // yükseklik tamponu görünen alandan geniş: görünen alanın içindeki yeri ve boyu
     uniform float uShade; uniform float uOcc;   // gölge dokusu okunur mu (gölge ya da ortam gölgesi açık), ışık duvarda kesilir mi
@@ -1849,8 +1881,9 @@ const HY = (() => {
       float sh = ndl > 0.0 ? sa.x : 1.0, ao = sa.y;
       // iç mekân: çatı altı, güneş yalnızca pencere ve kapıdan
       float ak = 1.0, sk = sh;
-      bool inB = uIn.z > 0.0 && w.x > uIn.x - 3.0 && w.x < uIn.x + uIn.z + 3.0 && w.y > uIn.y - 3.0 && w.y < uIn.y + uIn.w + 3.0;
-      if (uIn.z > 0.0 && w.x > uIn.x && w.x < uIn.x + uIn.z && w.y > uIn.y && w.y < uIn.y + uIn.w) {
+      bool inA = uIn2.z > 0.0 && w.x > uIn2.x && w.x < uIn2.x + uIn2.z && w.y > uIn2.y && w.y < uIn2.y + uIn2.w;
+      bool inB = inA || (uIn.z > 0.0 && w.x > uIn.x - 3.0 && w.x < uIn.x + uIn.z + 3.0 && w.y > uIn.y - 3.0 && w.y < uIn.y + uIn.w + 3.0);
+      if (inA || (uIn.z > 0.0 && w.x > uIn.x && w.x < uIn.x + uIn.z && w.y > uIn.y && w.y < uIn.y + uIn.w)) {
         ak = uInAmb; sk = 0.0;
         if (uDay > 0.0 && h < 1.5) {
           float z = (uIn.y + uIn.w - w.y) / (uSun.y / max(uSun.z, 0.05)), xw = w.x + z * uSun.x / max(uSun.z, 0.05);
@@ -2099,6 +2132,8 @@ const HY = (() => {
     for (const b of W.buildings) {
       const bxp = b.x * TS, byp = b.y * TS, bw = b.w * TS, bh = b.h * TS;
       if (bxp + bw + 50 < gx || bxp - 50 > X1 || byp + bh + 30 < gy || byp - 80 > Y1) continue;
+      const AC = annexOn(b) && (b.acoverA === undefined ? 1 : b.acoverA) > 0.5 ? b._hya : null;   // arka ofisin çatısı
+      if (AC && AC.gen === W._hyGen) { cvs.push([AC.g, (AC.x - gx) * D, (AC.y - gy) * D]); key += ';' + sidOf(AC); }
       if ((b.coverA === undefined ? 1 : b.coverA) <= 0.5) continue;
       if (!(b._hy && b._hy.gen === W._hyGen)) { key += ';?' + b.id; continue; }   // örtüsü henüz pişmedi
       const cv = b._hy;
@@ -2397,6 +2432,19 @@ const HY = (() => {
         if (!(bxp + bw + 50 + HC < x0 || bxp - 50 - HC > x1 || byp + bh + 30 + HC < y0 || byp - 80 - HC > y1) && !(b._hy && b._hy.gen === W._hyGen) && !coverJobs.has(b)) coverJobs.set(b, { gen: coverGen(b, W), spent: 0 });
         continue;
       }
+      // arka ofisin çatısı: oyuncu ofisteyken saydam, arkasındayken yarı saydam
+      const A = annexOn(b) && b.off;
+      if (A) {
+        const ptx = P.x >> 4, pty = P.y >> 4, inA = b === IB && (inAnnex(b, ptx, pty) || (ptx === A.dx && pty === b.y));
+        const ta = inA ? 0 : P.x > A.x * TS - 6 && P.x < (A.x + A.w) * TS + 6 && P.y > A.y * TS - 34 && P.y < byp ? 0.4 : 1;
+        b.acoverA = b.acoverA === undefined ? ta : b.acoverA + (ta - b.acoverA) * k;
+        if (b.acoverA >= 0.02) {
+          const ac = annexCover(b, W);
+          fc.globalAlpha = b.acoverA;
+          if (!PERF_OFF.covers) fc.drawImage(ac.c, (ac.x - x0) * D, (ac.y - y0) * D, ac.c.width * D / S, ac.c.height * D / S);
+          if (b.acoverA > 0.5) wk += ';' + sidOf(ac);
+        }
+      }
       let target = 1;
       if (b === IB) target = 0;
       else if (P.x > bxp - 6 && P.x < bxp + bw + 6 && P.y > byp - 34 && P.y < byp + bh - (b.def.tall ? 30 : 22)) target = 0.4;
@@ -2480,10 +2528,12 @@ const HY = (() => {
     const WN = new Float32Array(NW * 4);
     if (IB) {
       gl.uniform4f(u.uIn, IB.x * TS, IB.y * TS, IB.w * TS, IB.h * TS); gl.uniform1f(u.uInAmb, S0.dark > 0.35 ? 1.9 : 0.95);
+      const A = IB.off, ptx = P.x >> 4, pty = P.y >> 4;   // arka ofisteyken ofisin içi de iç mekân
+      if (A && (inAnnex(IB, ptx, pty) || (ptx === A.dx && pty === IB.y))) gl.uniform4f(u.uIn2, A.x * TS, A.y * TS, A.w * TS, (IB.y - A.y) * TS + 3); else gl.uniform4f(u.uIn2, 0, 0, 0, 0);
       const nW = Math.max(1, Math.floor(IB.w / 3)); let k2 = 0;
       for (let q = 0; q < nW && k2 < NW - 1; q++) { const cx = IB.x * TS + (q + 0.5) * IB.w * TS / nW; if (Math.abs(cx - IB.door.x) >= 14) WN.set([cx - 5, cx + 5, 4, 16], (k2++) * 4); }
       WN.set([IB.door.x - 8, IB.door.x + 8, 0, 14], k2 * 4);
-    } else { gl.uniform4f(u.uIn, 0, 0, 0, 0); gl.uniform1f(u.uInAmb, 1); }
+    } else { gl.uniform4f(u.uIn, 0, 0, 0, 0); gl.uniform4f(u.uIn2, 0, 0, 0, 0); gl.uniform1f(u.uInAmb, 1); }
     gl.uniform4fv(u.uWin, WN);
     if (!PERF_OFF.light) draw(PL);
     gl.disable(gl.SCISSOR_TEST);

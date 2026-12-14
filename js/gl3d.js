@@ -410,6 +410,7 @@ uniform vec3 uTB[25];        // karo türlerinin taban rengi (oyunun doğal tonu
 uniform vec3 uGrass[6];
 uniform vec3 uWaterR[6];
 uniform vec4 uInRect;        // oyuncunun içinde olduğu bina (yerel x0, z0, x1, z1); z1 < z0 ise yok
+uniform vec4 uInRect2;       // oyuncu arka ofisteyse ofisin iç dikdörtgeni (yoksa z1 < z0)
 uniform float uInH;
 uniform vec3 uHole;          // oyuncunun ekran konumu (piksel) ve derinliği: önündeki taç ve saçak delinir
 uniform float uHoleR, uHoleAll;
@@ -702,7 +703,8 @@ void main(){
     sun = clamp((dot(n, uSunDir) + 0.19) / 1.19, 0.0, 1.0);
   }
   sun *= visibility;
-  bool indoor = vPos.x > uInRect.x && vPos.x < uInRect.z && vPos.z > uInRect.y && vPos.z < uInRect.w && vPos.y < uInH;
+  bool indoor = vPos.y < uInH && ((vPos.x > uInRect.x && vPos.x < uInRect.z && vPos.z > uInRect.y && vPos.z < uInRect.w) ||
+    (vPos.x > uInRect2.x && vPos.x < uInRect2.z && vPos.z > uInRect2.y && vPos.z < uInRect2.w));   // ikincisi: arka ofis
   // rüzgârla kayan bulut gölgeleri: dünyaya oturan desen (güneşe göre kayık), zemine, çatıya ve canlılara düşer
   if (uCloud.z > 0.0 && !indoor) {
     vec2 q = (vPos.xz - uCloud.xy - uSunDir.xz / max(uSunDir.y, 0.25) * vPos.y) / 300.0;
@@ -1179,6 +1181,7 @@ void main(){
       const ir = view.indoor;
       if (ir) { gl.uniform4f(U.uInRect, ir[0], ir[1], ir[2], ir[3]); gl.uniform1f(U.uInH, ir[4]); }
       else { gl.uniform4f(U.uInRect, 0, 1, 0, -1); gl.uniform1f(U.uInH, 0); }
+      if (ir && ir.length > 5) gl.uniform4f(U.uInRect2, ir[5], ir[6], ir[7], ir[8]); else gl.uniform4f(U.uInRect2, 0, 1, 0, -1);
       const hole = view.hole;
       if (hole) {
         const hp = this.project(VP, hole.p);

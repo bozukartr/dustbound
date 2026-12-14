@@ -967,6 +967,15 @@
       // ekranda oyuncunun çevresinde ve oyuncudan kameraya yakın parçaları atar (2D'de çatı saydamlaşır)
       part.holeAll = !part.cut && Math.abs(P.x - (bx + bw / 2)) < bw / 2 + 90 && Math.abs(P.y - (by + b.h * 8)) < b.h * 8 + 90;
       part.winLit = night && part.wins.some(L => Juice.windowLit(L));
+      // arka ofis: oyuncu ofisin içindeyken (ya da kapısının eşiğinde) kesitte alçalır, çatısı gizlenir
+      const A = part.ann;
+      if (A) {
+        const a = b.off, tx = P.x >> 4, ty = P.y >> 4;
+        A.cut = part.cut && !!a && (inAnnex(b, tx, ty) || (tx === a.dx && ty === b.y));
+        A.cutH = 6 + (A.cut ? S.camZ || 0 : 0);
+        A.holeAll = !A.cut && !!a && Math.abs(P.x - (a.x + a.w / 2) * 16) < a.w * 8 + 90 && Math.abs(P.y - (a.y + a.h / 2) * 16) < a.h * 8 + 90;
+        A.winLit = part.winLit;
+      }
     }
   }
 
@@ -983,7 +992,7 @@
   const SC = { world: null, jobs: new Map(), planned: new Map(), byChunk: null, nB: -1, terr: null, terrT: 0, terrStale: false, pal: null, dirty: new Map(), list: null, scene: null, stats: { built: 0, ms: 0 } };
   const ckey = (cx, cy) => cy * 4096 + cx;
   function dropJob(j) {
-    if (j.part) j.part.mesh.dispose();
+    if (j.part) { j.part.mesh.dispose(); if (j.part.ann) j.part.ann.mesh.dispose(); }
     if (j.mesh) j.mesh.dispose();
     j.part = j.mesh = null; j.ready = false;
   }
@@ -1028,7 +1037,7 @@
       j.mesh = r.mesh; j.fires = r.fires; j.leafy = r.leafy; j.herbs = r.herbs; j.arts = r.arts; j.steam = r.steam; j.regrow = r.regrow;
     }
     else j.mesh = D3.railsPart(gl, W, j.px, j.py, j.px + CH * 16, j.py + CH * 16);
-    if (op && op !== j.part) op.mesh.dispose();
+    if (op && op !== j.part) { op.mesh.dispose(); if (op.ann) op.ann.mesh.dispose(); }
     if (om && om !== j.mesh) om.dispose();
     j.ready = true; j.stale = false; SC.list = null; SC.stats.built++;
   }
@@ -1080,7 +1089,7 @@
       const tx = Math.floor(px / 16), ty = Math.floor(py / 16);
       const oj = SC.jobs.get('o' + Math.floor(tx / BLK) * BLK + ',' + Math.floor(ty / BLK) * BLK); if (oj) oj.stale = true;
       const ck = ckey(Math.floor(tx / CH), Math.floor(ty / CH)), rj = SC.jobs.get('r' + ck); if (rj) rj.stale = true;
-      for (const bb of (SC.byChunk && SC.byChunk.get(ck)) || []) if (tx >= bb.x - 2 && tx <= bb.x + bb.w + 2 && ty >= bb.y - 3 && ty <= bb.y + bb.h + 2) { const j = SC.jobs.get('b' + bb.id); if (j) j.stale = true; }
+      for (const bb of (SC.byChunk && SC.byChunk.get(ck)) || []) { const R = bRect(bb); if (tx >= R[0] - 2 && tx <= R[2] + 2 && ty >= R[1] - 3 && ty <= R[3] + 2) { const j = SC.jobs.get('b' + bb.id); if (j) j.stale = true; } }
       SC.terrStale = true;
     }
     SC.dirty.clear();
@@ -1141,7 +1150,7 @@
       const parts = [], bparts = new Map(), fires = [], leafy = [], herbs = [], arts = [], steam = [];
       for (const j of SC.jobs.values()) {
         if (!j.ready) continue;
-        if (j.kind === 'b') { if (j.part) { parts.push(j.part); bparts.set(j.b.id, j.part); } }
+        if (j.kind === 'b') { if (j.part) { parts.push(j.part); bparts.set(j.b.id, j.part); if (j.part.ann) parts.push(j.part.ann); } }
         else if (j.mesh) parts.push({ mesh: j.mesh, rails: j.kind === 'r' });
         if (j.fires) for (const f of j.fires) fires.push(f);
         if (j.leafy) for (const q of j.leafy) leafy.push(q);
@@ -1492,6 +1501,9 @@
     const lights = S.lights = lightsOf(g, sc, mx, my, VR - 10, S0);
     const IB = g.insideB, ip = IB && sc.bparts.get(IB.id);
     const indoor = ip ? [IB.x * 16 - sc.OX + 3, IB.y * 16 - sc.OZ + 12, (IB.x + IB.w) * 16 - sc.OX - 3, (IB.y + IB.h) * 16 - sc.OZ - 2, ip.Hw - 1] : null;
+    // arka ofisteyken ofisin içi de iç mekân (gün ışığı ve bulut gölgesi yok)
+    const IA = ip && ip.ann && ip.ann.cut ? IB.off : null;
+    if (indoor && IA) indoor.push(IA.x * 16 - sc.OX + 3, IA.y * 16 - sc.OZ + 12, (IA.x + IA.w) * 16 - sc.OX - 3, IB.y * 16 - sc.OZ + 15);
     // çiziciye kamera yerel birimle (sahne kökü OX, OZ)
     const cam = { c: K.c, s: K.s, st: K.st, ct: K.ct, u: K.u - (K.c * sc.OX - K.s * sc.OZ), w: K.w - (K.s * sc.OX + K.c * sc.OZ) * K.st, cx: K.cx - sc.OX, cz: K.cy - sc.OZ };
     cam.zc = K.s * cam.cx + K.c * cam.cz;

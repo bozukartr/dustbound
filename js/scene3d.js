@@ -115,9 +115,13 @@
       m.set({ mat, flags, param });
       m.box((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2, col, { top: top || capC });
     };
-    // arka duvar: ilk karo sırası (çarpışmada dolu); içi oda tarafında
-    wallBox(X0, X1, Z0 + 0.5, Z0 + 12, 0, Hw, extMat, wallC, F.CUT, SIDE.n);
-    wallBox(X0 + 5, X1 - 5, Z0 + 12, Z0 + 15.5, 0, Hw, enter ? inMat : extMat, enter ? inC : wallC, F.CUT, SIDE.n);
+    // arka duvar: ilk karo sırası (çarpışmada dolu); içi oda tarafında. Arka ofisi olan yapıda duvarın ofise bakan kesimi
+    // (kapısıyla) ofisin kendi parçasındadır (annex)
+    const A = enter && b.off && b.floor !== -1 ? b.off : null, ax0 = A ? A.x * 16 - OX + 5 : 0, ax1 = A ? (A.x + A.w) * 16 - OX - 5 : 0;
+    for (const [u0, u1] of A ? [[X0, ax0], [ax1, X1]] : [[X0, X1]]) {
+      wallBox(u0, u1, Z0 + 0.5, Z0 + 12, 0, Hw, extMat, wallC, F.CUT, SIDE.n);
+      wallBox(Math.max(u0, X0 + 5), Math.min(u1, X1 - 5), Z0 + 12, Z0 + 15.5, 0, Hw, enter ? inMat : extMat, enter ? inC : wallC, F.CUT, SIDE.n);
+    }
     // yan duvarlar (5 px)
     wallBox(X0, X0 + 3, Z0, Z1, 0, Hw, extMat, wallC, F.CUT, SIDE.w);
     wallBox(X0 + 3, X0 + 5, Z0 + 12, Z1 - 4, 0, Hw, enter ? inMat : extMat, enter ? inC : wallC, F.CUT, SIDE.w);
@@ -347,7 +351,84 @@
         m.set({ flags: 0 });
       }
     }
-    return { m, Hw, extra };
+    const am = A ? annex(b, W, OX, OZ, Hw, { extMat, wallC, capC, roofC, trim, inMat, inC }) : null;
+    return { m, Hw, extra, am };
+  }
+  /* ---------------- arka ofis (js/world.js b.off) ----------------
+     Ana binanın arkasına bitişik, ondan alçak ek yapı: kendi temeli ve döşemesi, arka ve yan duvarları (dış cephesi ana
+     binanınki, içi türüne göre kaplama), yan duvarlarda küçük pencere, kuzeye eğik tek yöne bakan çatısı ana binanın arka
+     duvarına dayanır. Ana binanın arka duvarının ofise bakan kesimi de buradadır: ofis tarafında ofisin, salon tarafında
+     salonun kaplaması; kapı boşluğu, pervazı ve kanadı (kapı açıkken kanat ofise açık, kilitliyken boşlukta kapalı).
+     Ayrı parça (view3d): oyuncu ofisteyken kesitte alçalır ve çatısı gizlenir; salondayken ofis örtülü kalır */
+  const ANNEX_H = 28;
+  function annex(b, W, OX, OZ, Hw, E) {
+    const a = b.off, m = new Mesh(12000), AB = annexB(b), D = ANNEX_DECO[b.type] || ANNEX_DECO.saloon, rng = RNG(a.x * 613 + a.y * 89 + 3);
+    const X0 = a.x * 16 - OX, X1 = X0 + a.w * 16, Z0 = a.y * 16 - OZ, ZB = b.y * 16 - OZ, Ha = ANNEX_H;
+    const flMat = FLOORMAT[D[0][0]] || MAT.FLOOR, flC = C(D[0][1]), inMat = WALLMAT[D[1][0]] || MAT.PAPER, inC = C(D[1][1]);
+    const wallBox = (x0, x1, z0, z1, y0, y1, mat, col, flags, param) => {
+      if (x1 - x0 < 0.05 || z1 - z0 < 0.05 || y1 - y0 < 0.05) return;
+      m.set({ mat, flags, param });
+      m.box((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2, col, { top: E.capC });
+    };
+    // temel ve döşeme (döşeme ana binanın arka duvarının ince kesiminin dibine dek)
+    m.set({ mat: MAT.STONE, flags: 0, param: 0, wind: 0, bone: 0 });
+    m.box((X0 + X1) / 2, -0.4, (Z0 + ZB) / 2, (X1 - X0) / 2 + 0.6, 0.6, (ZB - Z0) / 2 + 0.6, C('#6a645c'));
+    m.set({ mat: flMat }); m.box((X0 + X1) / 2, 0.2, (Z0 + 15 + ZB + 6) / 2, (X1 - X0) / 2 - 5, 0.2, (ZB + 6 - Z0 - 15) / 2, flC);
+    // arka ve yan duvarlar
+    wallBox(X0, X1, Z0 + 0.5, Z0 + 12, 0, Ha, E.extMat, E.wallC, F.CUT, SIDE.n);
+    wallBox(X0 + 5, X1 - 5, Z0 + 12, Z0 + 15.5, 0, Ha, inMat, inC, F.CUT, SIDE.n);
+    wallBox(X0, X0 + 3, Z0, ZB + 0.5, 0, Ha, E.extMat, E.wallC, F.CUT, SIDE.w);
+    wallBox(X0 + 3, X0 + 5, Z0 + 12, ZB + 0.5, 0, Ha, inMat, inC, F.CUT, SIDE.w);
+    wallBox(X1 - 3, X1, Z0, ZB + 0.5, 0, Ha, E.extMat, E.wallC, F.CUT, SIDE.e);
+    wallBox(X1 - 5, X1 - 3, Z0 + 12, ZB + 0.5, 0, Ha, inMat, inC, F.CUT, SIDE.e);
+    // yan pencereler: dışta cam ve pervaz (kesitte gizlenir)
+    const wz = (Z0 + 15 + ZB) / 2;
+    for (const [x, sd] of [[X0, -1], [X1, 1]]) {
+      m.set({ mat: MAT.GLASS, flags: F.HIDECUT | F.NOSHADOW, param: sd < 0 ? SIDE.w : SIDE.e });
+      m.box(x + sd * 0.1, 17, wz, 0.25, 5.5, 4.5, C('#3a4a54'));
+      m.set({ mat: MAT.SOLID, flags: F.HIDECUT });
+      m.box(x + sd * 0.35, 23.2, wz, 0.35, 0.6, 5.4, E.trim); m.box(x + sd * 0.35, 10.8, wz, 0.35, 0.5, 5.4, E.trim);
+      m.box(x + sd * 0.35, 17, wz - 5, 0.35, 6, 0.5, E.trim); m.box(x + sd * 0.35, 17, wz + 5, 0.35, 6, 0.5, E.trim);
+      m.box(x + sd * 0.9, 10.3, wz, 1, 0.4, 5.8, E.trim);
+    }
+    // ana binanın arka duvarının ofise bakan kesimi: kapı boşluğunun iki yanı ve üstü (kesitte kamera hangi yönde olursa
+    // olsun alçalır: ofisin içi görünsün)
+    const u0 = X0 + 5, u1 = X1 - 5, dcx = a.dx * 16 + 8 - OX, DW = 7, DH = 26;
+    const seg = (x0, x1, y0) => {
+      wallBox(x0, x1, ZB + 6, ZB + 8, y0, Hw, inMat, inC, F.CUT, SIDE.any);
+      wallBox(x0, x1, ZB + 8, ZB + 12, y0, Hw, E.extMat, E.wallC, F.CUT, SIDE.any);
+      wallBox(x0, x1, ZB + 12, ZB + 15.5, y0, Hw, E.inMat, E.inC, F.CUT, SIDE.any);
+    };
+    seg(u0, dcx - DW, 0); seg(dcx + DW, u1, 0); seg(dcx - DW, dcx + DW, DH);
+    // kapı: iki yüzde pervaz, eşik; kanat koyu cilalı, pirinç tokmak ve "özel" levhası
+    const open = !!b.offOpen, wood = C('#3a2416'), leaf = C('#6a4428');
+    m.set({ mat: MAT.SOLID, flags: F.HIDECUT, param: SIDE.any });
+    for (const z of [ZB + 15.8, ZB + 5.7]) {
+      m.box(dcx, DH + 0.8, z, DW + 1.4, 0.8, 0.4, E.trim);
+      m.box(dcx - DW - 0.7, DH / 2, z, 0.7, DH / 2, 0.4, E.trim); m.box(dcx + DW + 0.7, DH / 2, z, 0.7, DH / 2, 0.4, E.trim);
+    }
+    m.set({ mat: MAT.PLANKH, flags: 0, param: 0 }); m.box(dcx, 0.35, ZB + 10.75, DW, 0.35, 4.75, shade(flC, -0.2));
+    m.set({ mat: MAT.PLANKV, flags: F.CUT, param: SIDE.any });
+    if (open) m.box(dcx - DW + 0.7, DH / 2, ZB + 6 - DW + 0.5, 0.6, DH / 2, DW - 0.5, leaf);   // ofise doğru açık
+    else {
+      m.box(dcx, DH / 2, ZB + 13.6, DW, DH / 2, 0.7, leaf);
+      m.set({ mat: MAT.SOLID });
+      for (const y of [7, 19]) m.box(dcx, y, ZB + 14.35, DW - 2, 4.2, 0.1, shade(leaf, -0.25));   // kapı aynaları
+      m.box(dcx + DW - 1.8, 12.5, ZB + 14.6, 0.6, 0.6, 0.45, BRASSC);
+      m.box(dcx, 22.2, ZB + 14.5, 3, 1.1, 0.12, C('#d8c8a0'));
+    }
+    // çatı: ana binanın arka duvarına dayanır, kuzeye eğik; altında yan duvarların tepesiyle çatı arası dolu
+    const top = Ha + 3.5, low = Ha + 0.6, ov = 3, rz = (z) => low + (top - low) * (z - (Z0 - ov)) / (ZB + 0.5 - (Z0 - ov));
+    m.set({ mat: MAT.SHINGLE, flags: F.ROOF | F.TWOSIDED, param: 0 });
+    m.quad([X0 - 1.5, top, ZB + 0.5], [X1 + 1.5, top, ZB + 0.5], [X1 + 1.5, low, Z0 - ov], [X0 - 1.5, low, Z0 - ov], shade(E.roofC, -0.06));
+    m.set({ mat: MAT.SOLID, flags: F.ROOF }); m.box((X0 + X1) / 2, low - 0.3, Z0 - ov, (X1 - X0) / 2 + 1.5, 0.6, 0.35, shade(E.roofC, -0.3));
+    m.set({ mat: E.extMat, flags: F.ROOF });
+    m.tri([X0, Ha, Z0], [X0, Ha, ZB + 0.5], [X0, rz(ZB + 0.5), ZB + 0.5], [-1, 0, 0], null, null, E.wallC);
+    m.tri([X1, Ha, Z0], [X1, Ha, ZB + 0.5], [X1, rz(ZB + 0.5), ZB + 0.5], [1, 0, 0], null, null, E.wallC);
+    m.set({ flags: 0 });
+    // eşyalar ve süsler (çizim kaydı: bir sıra uzun, son sırası ana binanın arka duvarı)
+    interior(m, AB, W, OX, OZ, Ha, rng);
+    return { m, Ha };
   }
   /* asılı kumaş (çamaşır): ipten (üst kenar) aşağı sallanır; rüzgâr payı aşağıda büyür (F.CLOTH, gölgelendiricide dalga) */
   function cloth(m, x0, x1, y0, y1, z, col) {
@@ -475,8 +556,6 @@
         case O.SADDLE: FURN.saddle(m, x, z); break;
         case O.STAIRS: case O.STAIRSD: break;   // merdiven şeridin bütünüyle bir kez kurulur (stairCore)
         case O.RDOOR: {
-          // arka ofisin kapısı (js/ruins.js): güney kenarında, kilitliyken kapalı
-          if (b.off && b.off[4] === lx && b.off[5] === ly) { FURN.roomDoor(m, x, z, !!b.offOpen, true, false); break; }
           const UP = typeof upPlan === 'function' ? upPlan(b) : null, k = UP ? UP.rooms.findIndex(R => R.door[0] === lx && R.door[1] === ly) : -1;
           if (k >= 0) FURN.roomDoor(m, x, z, roomOpen(b, k), UP.rooms[k].side === 2, b.type === 'hotel');
           break;
@@ -876,8 +955,11 @@
   }
   // bina: kendi parçası (kesit, delik ve gece penceresi bina başına); baca, bayrak, çamaşır ve saloon kanadı bilgisiyle
   function buildingPart(gl, W, b) {
-    const { m, Hw, extra } = building(b, W, 0, 0);
-    return Object.assign({ mesh: new GPUMesh(gl, m), b, Hw, cut: false, cutH: 6, winLit: false, wins: winLights(W, b.id) }, extra);
+    const { m, Hw, extra, am } = building(b, W, 0, 0);
+    const part = Object.assign({ mesh: new GPUMesh(gl, m), b, Hw, cut: false, cutH: 6, winLit: false, wins: winLights(W, b.id) }, extra);
+    // arka ofis: kendi kesiti olan ayrı parça (oyuncu ofisteyken alçalır)
+    if (am) part.ann = { mesh: new GPUMesh(gl, am.m), b, Hw: am.Ha, cut: false, cutH: 6, winLit: false, holeAll: false, annex: true };
+    return part;
   }
   // dış nesneler: [tx0, tx1) × [ty0, ty1) karoları; kamp ateşleri ve yaprak döken ağaçlar (efektler için) ayrıca
   function objectsPart(gl, W, tx0, ty0, tx1, ty1) {

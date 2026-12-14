@@ -510,6 +510,8 @@ const G = {
     this.loadEstate(d.estate);
     this.loadDev(d.dev);
     this.bqFlush(); this._bq = null;
+    // eski kayıtta oyuncu sonradan kurulan bir arka ofisin yerindeyse kapı açılır: içeride kilitli kalmaz, çıkınca kilitlenir
+    { const ob = this.world.buildingAtPx(P.x, P.y); if (ob && ob.off && !ob.offOpen && this.inOfficeP(ob)) { ob.offOpen = true; this.world.buildingSolid(ob); } }
     this.loadTycoon(d.tycoon);
     this.loadInfl(d.infl);
     this.loadGuards(d.guards);
@@ -1043,7 +1045,7 @@ const G = {
      çıkınca aynı yumuşaklıkla geri uzaklaşır. Yakınlaşma tuvalin CSS ölçeğiyle yapılır;
      dünya çizimi ve piksel ölçeği değişmez. */
   zoomFor(b) {
-    const fill = 0.8, bw = b.w * TS, bh = (b.h + 1) * TS, os = this.os || 1;
+    const R = bRect(b), fill = 0.8, bw = (R[2] - R[0]) * TS, bh = (R[3] - R[1] + 1) * TS, os = this.os || 1;   // arka ofisiyle birlikte
     return clamp(Math.min(this.vw / os * fill / bw, this.vh / os * fill / bh), 1, 2.2);
   },
   /* Yükseklik hissi: oyuncunun bulunduğu yerin yükseltisi 0-1 arası yumuşakça izlenir (yüksek tepelerden uçurum
@@ -1072,7 +1074,7 @@ const G = {
     if (IB !== Z.b) {
       Z.b = IB; Z.t = 0; Z.from = Z.z; Z.kFrom = Z.k;
       Z.to = IB ? this.zoomFor(IB) : 1; Z.kTo = IB ? 1 : 0;
-      if (IB) { Z.cx = (IB.x + IB.w / 2) * TS; Z.cy = (IB.y + IB.h / 2) * TS; Z.bw = IB.w * TS; Z.bh = (IB.h + 1) * TS; }
+      if (IB) { const R = bRect(IB); Z.cx = (R[0] + R[2]) / 2 * TS; Z.cy = (R[1] + R[3]) / 2 * TS; Z.bw = (R[2] - R[0]) * TS; Z.bh = (R[3] - R[1] + 1) * TS; }
     }
     if (Z.t < 1) {
       Z.t = Math.min(1, Z.t + dt / 0.75);
@@ -1374,6 +1376,14 @@ const G = {
     for (let bi = 0; bi < BS.length; bi++) {
       const b = BS[bi], bx = b.x * TS, by = b.y * TS, bw = b.w * TS, bh = b.h * TS;
       if (bx + bw + 50 < x0 || bx - 50 > x1 || by + bh + 30 < y0 || by - 80 > y1) continue;
+      // arka ofisin çatısı (ana binanınkinin altında kalır): oyuncu ofisteyken saydam, arkasındayken yarı saydam
+      const A = annexOn(b) && b.off;
+      if (A) {
+        const ptx = P.x >> 4, pty = P.y >> 4, inA = b === IB && (inAnnex(b, ptx, pty) || (ptx === A.dx && pty === b.y));
+        const ta = inA ? 0 : P.x > A.x * TS - 6 && P.x < (A.x + A.w) * TS + 6 && P.y > A.y * TS - 34 && P.y < by ? 0.4 : 1;
+        b.acoverA = b.acoverA === undefined ? ta : b.acoverA + (ta - b.acoverA) * k;
+        if (b.acoverA >= 0.02) { const c = Spr.annexCover(b, W); ctx.globalAlpha = b.acoverA; ctx.drawImage(c.c, c.x, c.y); }
+      }
       let target = 1;
       if (b === IB) target = 0;
       else if (P.x > bx - 6 && P.x < bx + bw + 6 && P.y > by - 34 && P.y < by + bh - (b.def.tall ? 30 : 22)) target = 0.4;

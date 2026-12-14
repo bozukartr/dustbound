@@ -1059,7 +1059,7 @@ const GameSystems = {
       return { label, acts };
     };
     // arka ofis (js/ruins.js): kapısı ve içindeki eşyalar
-    if (b.off && (o === O.RDOOR || inOffice(b, (i % WW) - b.x, Math.floor(i / WW) - b.y))) { const r = this.officeFurn(b, o, i); if (r !== undefined) return r; }
+    if (b.off && (o === O.RDOOR || inAnnex(b, i % WW, Math.floor(i / WW)))) { const r = this.officeFurn(b, o, i); if (r !== undefined) return r; }
     if (this.tradingHouse(b) && !this.bizOf(b) && (!this.shopHours(b) || (this.nightEntry(b) && !this.isOpen(b)))) {
       if (this.closingForGuest(b)) return null;
       // Gece satış ve gündüz hizmetleri yok. Kasa içeriden, mevcut onayla açılır.
@@ -1075,7 +1075,7 @@ const GameSystems = {
       }
     }
     if (b.type === 'ruin') return this.ruinFurn(b, o, i);   // harabe ve mahzeni (js/ruins.js)
-    if (b.off && this.inOfficeP(b)) return null;   // arka ofisin içinden dışarıdaki eşyaya duvarın ardından uzanılmaz
+    if (b.off && this.inOfficeP(b)) return null;   // arka ofisten salondaki eşyaya duvarın ardından uzanılmaz
     if (b.home !== undefined) { const r = this.homeFurn(b, o); if (r !== undefined) return r; }
     if (b.type === 'mansion') { const r = this.mansionFurn(b, o); if (r !== undefined) return r; }
     if (b.type === 'club') { const r = this.clubFurn(b, o); if (r !== undefined) return r; }

@@ -132,7 +132,8 @@ const IntDeco = (() => {
     let st = C.get(b);
     if (st) return st;
     const t = b.type, tk = b.tier && TIER[t] && TIER[t][b.tier], rich = b.tier ? b.tier === 'lux' : !!b.modern && !!RICH[t];
-    const S = cel ? [['stone', '#4e4842'], ['brick', '#5a524c']] : tk || (rich && !b.tier ? RICH[t] : STD[t]) || [['plank', '#7a5a3a'], ['paper', shadeHex(b.def.wall, -0.05)]];
+    const S = cel ? [['stone', '#4e4842'], ['brick', '#5a524c']] : t === 'office' ? ANNEX_DECO[b.oft] || ANNEX_DECO.saloon
+      : tk || (rich && !b.tier ? RICH[t] : STD[t]) || [['plank', '#7a5a3a'], ['paper', shadeHex(b.def.wall, -0.05)]];
     const plan = typeof planOfB !== 'undefined' ? planOfB(b) : null;
     let wc = S[1][1];
     if (rich && (t === 'house')) wc = HOUSE_RICH[Math.floor(hash2(b.x, b.y, 7) * 3)];
@@ -1043,8 +1044,72 @@ const Spr = {
   /* ---------- Binalar ---------- */
   /* Bina zemini (gölge, iç mekân, veranda direkleri) chunk'a çizilir */
   buildingGround(g, b, world) {
+    const A = annexOn(b);
+    if (A) { g.fillStyle = 'rgba(0,0,0,0.32)'; g.fillRect(A.x * TS + 6, A.y * TS + 4, A.w * TS, (A.h - 1) * TS); }   // arka ofisin gölgesi
     this.building(g, NOPCTX, b, world);
     if (b.enter) this.interior(g, b, world);
+    if (A) this.annexInterior(g, b, A, world);
+  },
+  /* Arka ofisin içi (js/world.js b.off): döşeme, halı ve arka duvar ofisin kaplamasından (IntDeco, çizim kaydı annexB);
+     duvar süsleri, ince yan duvarlar ve yan pencereler, ön kenarda ana binanın arka duvarının üstü (kesit, kapı aralığı),
+     eşyalar. Ofisin çatısı ayrı örtüdedir (annexCover): salondayken ofisin içi görünmez */
+  annexInterior(g, b, A0, world) {
+    const A = annexB(b, true), a = A.a, X = a.x * TS, Y = a.y * TS, W = a.w * TS, H = a.h * TS, WD = '#3a2818';
+    g.drawImage(IntDeco.canvas(A), X, Y);
+    g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(X, Y + 16, W, 3);
+    this.wallDecor(g, A, X, Y, W, world);
+    g.fillStyle = WD; g.fillRect(X, Y, 5, H); g.fillRect(X + W - 5, Y, 5, H);
+    g.fillStyle = 'rgba(255,220,170,0.12)'; g.fillRect(X + 4, Y + 2, 1, H - 2); g.fillRect(X + W - 5, Y + 2, 1, H - 2);
+    g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(X + 5, Y + 16, 3, H - 20); g.fillRect(X + W - 8, Y + 16, 3, H - 20);
+    g.fillStyle = '#8ab0c8'; g.fillRect(X + 1, Y + H / 2 + 2, 3, 7); g.fillRect(X + W - 4, Y + H / 2 + 2, 3, 7);
+    const dx = a.dx * TS + 8;
+    g.fillStyle = WD; g.fillRect(X, Y + H - 3, dx - 7 - X, 3); g.fillRect(dx + 7, Y + H - 3, X + W - dx - 7, 3);
+    for (let ly = 1; ly < a.h; ly++) for (let lx = 0; lx < a.w; lx++) {
+      const tx = a.x + lx, ty = a.y + ly, i = ty * WW + tx, o = world.obj[i];
+      if (!o) continue;
+      const cx = tx * TS + 8, cy = ty * TS + 8;
+      if (isFurnO(o)) this.furn(g, o, cx, cy, world, i, A, hash2(tx, ty, 17));
+      else { Spr.object(g, g, o, cx, cy, hash2(tx, ty, 77), world); if (world.searched && world.searched.has(i)) this.furnOpen(g, o, cx, cy, i); }
+    }
+  },
+  /* Salonun arka duvarındaki ofis kapısı: kasa, kilitliyken kapalı kanat (aynalı, pirinç tokmak, "özel" levhası), açıkken
+     ofise doğru açılmış kanadın kenarı ve karanlık aralıkta ofisin döşemesi */
+  officeDoor(g, b) {
+    const a = b.off, cx = a.dx * TS + 8, Y = b.y * TS, D = ANNEX_DECO[b.type] || ANNEX_DECO.saloon;
+    g.fillStyle = '#2a1a10'; g.fillRect(cx - 7, Y + 1, 14, 15);
+    if (b.offOpen) {
+      g.fillStyle = '#140e0a'; g.fillRect(cx - 5.5, Y + 2.5, 11, 13.5);
+      g.fillStyle = D[0][1]; g.fillRect(cx - 5.5, Y + 12, 11, 4);
+      g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(cx - 5.5, Y + 12, 11, 1);
+      g.fillStyle = '#6a4428'; g.fillRect(cx - 5.5, Y + 2.5, 2.2, 13.5);
+      g.fillStyle = '#4a2e1a'; g.fillRect(cx - 3.3, Y + 2.5, 0.8, 13.5);
+    } else {
+      g.fillStyle = '#6a4428'; g.fillRect(cx - 5.5, Y + 2.5, 11, 13.5);
+      g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(cx - 4, Y + 4, 8, 4.5); g.fillRect(cx - 4, Y + 10, 8, 5);
+      g.fillStyle = 'rgba(255,230,190,0.12)'; g.fillRect(cx - 5.5, Y + 2.5, 11, 0.8);
+      g.fillStyle = '#d8c8a0'; g.fillRect(cx - 2.6, Y + 5, 5.2, 1.8);
+      g.fillStyle = '#c8a040'; g.fillRect(cx + 3, Y + 9.5, 1.4, 1.4);
+    }
+  },
+  /* Arka ofisin çatısı (ayrı örtü: oyuncu yalnızca ofisteyken saydamlaşır): kuzeye eğik tek yöne bakan çatı, ana binanın
+     çatısının altına girer; saçağın altında gölge, ana binanın arka saçağının ofisin çatısına düşen gölgesi */
+  annexCover(b, world) {
+    if (b.acover && b.acover.a === b.off) return b.acover;
+    const a = b.off, X = a.x * TS - 8, Y = a.y * TS - 16, W = a.w * TS + 16, H = (b.y - a.y) * TS + 8;
+    const c = makeCanvas(W, H), o = c.getContext('2d'), roof = bCol(b).roof;
+    o.translate(-X, -Y);
+    const x0 = a.x * TS - 2, x1 = (a.x + a.w) * TS + 2, y0 = a.y * TS - 6, y1 = b.y * TS - 6;
+    o.fillStyle = 'rgba(0,0,0,0.25)'; o.fillRect(x0 + 2, y0 + 3, x1 - x0, y1 - y0);
+    o.fillStyle = shadeHex(roof, -0.16); o.fillRect(x0, y0, x1 - x0, y1 - y0);
+    o.fillStyle = 'rgba(0,0,0,0.18)';
+    for (let yy = y0 + 3; yy < y1; yy += 4) o.fillRect(x0, yy, x1 - x0, 1);
+    for (let yy = y0; yy < y1; yy += 4) for (let xx = a.x * TS + ((yy / 4) % 2) * 3; xx < x1; xx += 7) o.fillRect(xx, yy, 1, 4);
+    o.fillStyle = shadeHex(roof, -0.4); o.fillRect(x0, y0, x1 - x0, 2);
+    o.fillStyle = shadeHex(roof, 0.12); o.fillRect(x0, y0 + 2, x1 - x0, 1);
+    if (world && world.snowyTile(a.x + (a.w >> 1), a.y + 1)) { o.fillStyle = 'rgba(236,241,246,0.9)'; o.fillRect(x0, y0 + 2, x1 - x0, (y1 - y0) * 0.7); }
+    o.fillStyle = 'rgba(0,0,0,0.3)'; o.fillRect(x0, y1 - 4, x1 - x0, 4);
+    b.acover = { c, x: X, y: Y, a };
+    return b.acover;
   },
   /* Cephe + çatı: bina başına önbelleğe alınan ayrı tuval (içerideyken soluklaşır) */
   cover(b, world) {
@@ -1068,6 +1133,7 @@ const Spr = {
     }
     this.wallDecor(g, b, X, Y, W, world);
     this.interiorShell(g, b, X, Y, W, H, up, world);
+    if (annexOn(b)) this.officeDoor(g, b);
   },
   /* İnşa menüsündeki kademe önizlemesi: yapının dışı (cephe, çatı) ve içi (döşeme, duvar, eşyalar). Yapı, gerçek dünyaya
      dokunmayan sahte bir dünyada (kendi eşya dizisi, karsız) döşenip çizilir; tür, kademe ve çizici başına bir kez. Melez
@@ -1291,6 +1357,7 @@ const Spr = {
     // yerleştirme yardımcıları: önü boşsa çiz
     const at = (fn, x, r = 5) => { const s = spot(x, r); if (s !== null) { use(s - r, s + r); fn(s); } return s; };
     const x0 = X + 8, x1 = X + W - 8;
+    if (annexOn(b)) use(b.off.dx * TS - 1, b.off.dx * TS + 17);   // salonun arka duvarında arka ofisin kapısı
     // barın duvardaki genişliği (bar arkası rafları ve ayna onun üstüne)
     const barSpan = () => { let a = null, z = null; if (world) for (let lx = 1; lx < b.w - 1; lx++) if (world.obj[(b.y + 2) * WW + b.x + lx] === O.BAR) { if (a === null) a = lx; z = lx; } return a === null ? null : [X + a * TS + 2, X + (z + 1) * TS - 2]; };
     switch (t) {
@@ -1322,6 +1389,14 @@ const Spr = {
       }
       case 'bank': at((x) => frame(x, '#5a4a3a', 12), X + W * 0.28, 7); at(clock, X + W * 0.5, 4); at((x) => frame(x, '#3a5a4a', 12), X + W * 0.72, 7); if (rich) { at(portrait, X + W * 0.14); at(portrait, X + W * 0.86); } break;
       case 'county': at(portrait, X + W * 0.15); at((x) => map(x, 16), X + W * 0.38, 9); at(clock, X + W * 0.6, 4); at(portrait, X + W * 0.8); break;
+      case 'office': {   // arka ofis (annexB): ana binanın türüne göre
+        const ot = b.oft;
+        if (ot === 'bank') { at(portrait, X + W * 0.32); at(diploma, X + W * 0.62); }
+        else if (ot === 'county') { at(diploma, X + W * 0.3); at((x) => map(x, 12), X + W * 0.62, 7); }
+        else if (ot === 'gambling') { at((x) => board(x, 12, '#2a2a2a'), X + W * 0.4, 8); at(clock, X + W * 0.72, 4); }
+        else { at(portrait, X + W * 0.34); at((x) => frame(x, '#6a5a3a', 10), X + W * 0.66, 6); }
+        break;
+      }
       case 'station': at((x) => { g.fillStyle = '#1a1a1a'; g.fillRect(x - 13, Y + 2, 26, 9); g.fillStyle = '#d8d0c0'; for (let k = 0; k < 3; k++) g.fillRect(x - 11, Y + 4 + k * 2.4, 22 * (0.6 + h(k) * 0.4), 0.8); }, X + W * 0.68, 14); at(clock, X + W * 0.46, 4); at(poster, X + W * 0.24, 3); break;
       case 'land': at((x) => map(x, 22), X + W * 0.5, 12); at(diploma, X + W * 0.18); if (rich) at(portrait, X + W * 0.84); else at(win, X + W * 0.84); break;
       case 'barber': { for (const x of [X + 24, X + W - 24]) { g.fillStyle = gold; g.fillRect(x - 6, Y + 1, 12, 10); g.fillStyle = '#a8c0c8'; g.fillRect(x - 5, Y + 2, 10, 8); g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(x - 4, Y + 2.5, 1.5, 7); } g.fillStyle = '#e8e0d0'; g.fillRect(X + W / 2 - 1, Y + 1, 2, 10); g.fillStyle = '#c83030'; for (let k = 0; k < 4; k++) g.fillRect(X + W / 2 - 1, Y + 2 + k * 2.5, 2, 1); break; }
@@ -1972,11 +2047,10 @@ const Spr = {
       case O.RDOOR: {
         // üst kattaki oda kapısı: duvar bandının yerinde; kapalıyken kanat, açıkken odaya doğru açılmış kanat. Otelde
         // koridor yanında pirinç levhada oda numarası
-        const lx = (i % WW) - b.x, ly = Math.floor(i / WW) - b.y, UP = upPlan(b), offD = !!b.off && b.off[4] === lx && b.off[5] === ly;
+        const lx = (i % WW) - b.x, ly = Math.floor(i / WW) - b.y, UP = upPlan(b);
         const k = UP ? UP.rooms.findIndex(R => R.door[0] === lx && R.door[1] === ly) : -1;
-        if (k < 0 && !offD) break;
-        // arka ofisin kapısı (js/ruins.js): güney kenarında, kilitliyken kapalı
-        const open = offD ? !!b.offOpen : roomOpen(b, k), back = offD || UP.rooms[k].side === 2;
+        if (k < 0) break;
+        const open = roomOpen(b, k), back = UP.rooms[k].side === 2;
         const wy = back ? cy + 4 : cy - 8, wh = back ? 4 : 6;
         g.fillStyle = '#2a1a10'; g.fillRect(cx - 8, wy - 1, 2, wh + 2); g.fillRect(cx + 6, wy - 1, 2, wh + 2);
         if (open) {
@@ -1988,7 +2062,7 @@ const Spr = {
           g.fillStyle = '#5a3820'; g.fillRect(cx - 6, wy + wh - 1, 12, 1); g.fillRect(cx - 0.5, wy, 1, wh);
           g.fillStyle = '#c8a040'; g.fillRect(cx + 3, wy + (wh >> 1), 1, 1);
         }
-        if (b.type !== 'hotel' || offD) break;
+        if (b.type !== 'hotel') break;
         const DIG = ['010110010010111', '111001111100111', '111001111001111', '101101111001001'][k];
         const py = back ? wy + wh + 1 : wy - 8;
         g.fillStyle = '#2a1a10'; g.fillRect(cx - 4, py - 1, 7, 9); g.fillStyle = '#c8a040'; g.fillRect(cx - 3, py, 5, 7);
