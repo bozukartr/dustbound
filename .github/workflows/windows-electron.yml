@@ -1,30 +1,46 @@
-name: Windows Electron build
+name: Frontier's End Windows Setup
 on:
   push:
     branches: [build/windows-electron-0.9.0]
-    paths: ['.github/workflows/windows-electron.yml']
+    paths: ['.github/workflows/windows-electron.yml', 'desktop/scripts/prepare-setup.py']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   windows:
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: source
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: desktop/package-lock.json
+          cache-dependency-path: source/desktop/package-lock.json
       - name: Install locked desktop dependencies
-        working-directory: desktop
+        working-directory: source/desktop
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
         run: npm ci
-      - name: Package Windows x64 installer and portable executable
+      - name: Prepare branded setup wizard
+        working-directory: source/desktop
+        shell: pwsh
+        run: |
+          python -m pip install Pillow
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ../../desktop/scripts/prepare-setup.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C .. rev-parse HEAD
+      - name: Build and verify Windows x64 setup
         id: package
-        working-directory: desktop
+        working-directory: source/desktop
         shell: pwsh
         env:
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
@@ -38,43 +54,31 @@ jobs:
             $mode = 'unsigned'
             $force = 'false'
             $env:CSC_IDENTITY_AUTO_DISCOVERY = 'false'
-            Write-Warning 'No signing certificate configured; this is an unsigned test build, not a signed release.'
+            Write-Warning 'No signing certificate configured; unsigned test build.'
           }
           npm run prepare-app
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npx --no-install electron-builder --win nsis portable --x64 --publish never "-c.forceCodeSigning=$force" '-c.nsis.artifactName=Frontiers-End-Setup-${version}-${arch}.${ext}' '-c.portable.artifactName=Frontiers-End-Portable-${version}-${arch}.${ext}'
+          npx --no-install electron-builder --win nsis --x64 --publish never "-c.forceCodeSigning=$force"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $files = @(Get-ChildItem dist -File -Filter '*.exe')
-          if ($files.Count -ne 2) { throw 'Expected setup and portable EXEs.' }
+          $files = @(Get-ChildItem dist -File -Filter 'Frontiers-End-Setup-*.exe')
+          if ($files.Count -ne 1) { throw 'Expected exactly one setup EXE.' }
           $app = Get-Item "dist/win-unpacked/Frontier's End.exe"
-          $check = @($files) + @($app)
-          foreach ($file in $check) {
+          foreach ($runtimeFile in @('resources/app.asar', 'icudtl.dat', 'resources.pak', 'locales')) {
+            if (-not (Test-Path -LiteralPath "dist/win-unpacked/$runtimeFile")) { throw "Missing runtime: $runtimeFile" }
+          }
+          foreach ($file in @($files) + @($app)) {
             $sig = Get-AuthenticodeSignature -LiteralPath $file.FullName
             Write-Host "$($file.Name): $($sig.Status)"
             if ($signed -and ($sig.Status -ne 'Valid' -or -not $sig.TimeStamperCertificate)) {
               throw "Authenticode signature or timestamp missing/invalid: $($file.Name)"
             }
           }
-          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          $zip = "dist/Frontiers-End-Windows-x64-$version-$mode.zip"
-          if (-not (Test-Path 'dist/win-unpacked/resources/app.asar')) { throw 'Missing game ASAR.' }
-          Get-ChildItem 'dist/win-unpacked' | Select-Object Name, Length | Format-Table -AutoSize
-          foreach ($runtimeFile in @('icudtl.dat', 'resources.pak', 'locales')) {
-            if (-not (Test-Path -LiteralPath "dist/win-unpacked/$runtimeFile")) { throw "Missing Electron runtime component: $runtimeFile" }
-          }
-          Compress-Archive -LiteralPath 'dist/win-unpacked' -DestinationPath $zip -CompressionLevel Fastest
-          $files = @($files) + @(Get-Item $zip)
-          $files | ForEach-Object {
-            "$((Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash)  $($_.Name)"
-          } | Set-Content -Encoding utf8 dist/SHA256SUMS.txt
+          Get-FileHash -Algorithm SHA256 -LiteralPath $files[0].FullName
           "mode=$mode" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
         with:
-          name: Frontiers-End-Windows-x64-${{ steps.package.outputs.mode }}-${{ github.run_id }}
-          path: |
-            desktop/dist/Frontiers-End-*.exe
-            desktop/dist/Frontiers-End-*.zip
-            desktop/dist/SHA256SUMS.txt
+          name: Frontiers-End-Setup-x64-${{ steps.package.outputs.mode }}-${{ github.run_id }}
+          path: source/desktop/dist/Frontiers-End-Setup-*.exe
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
@@ -84,6 +88,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
