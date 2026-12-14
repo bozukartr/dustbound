@@ -1263,7 +1263,7 @@ const GameSystems = {
     if (b.forced === this.day || b.picked === this.day) return true;
     if (b.home !== undefined) { const h = this.homeOf(b); return !!h && !h.sealed; }   // kendi yapın: mühürlenmediyse hep açık   // kırılan ya da maymuncukla açılan kapı o gün açık kalır
     if (b.type === 'mansion') return !!this.estate;   // malikane yalnızca sahibine
-    if (b.type === 'club') return !!this.club;        // kulüp yalnızca üyelere
+    if (b.type === 'club') return !!this.club || this.heirGuest();   // kulüp yalnızca üyelere (ve Bay Ashcombe'a yadigâr getirene)
     if (b.def.lock) return false;
     if (b.kOpen && this.keeperRun(b)) return true;   // kapanışta sahibi içeriden çıkıp kilitleyene dek kapı açık (js/systems.js townStaff)
     return this.isOpen(b);
@@ -2528,7 +2528,7 @@ const GameSystems = {
         const acts = this.npcActions(e);
         // barışçıl atlıya E'ye dokununca selam verilir; eyerden çekmek X ile açılan seçeneklerde
         if (acts.length > 1 && acts[0].pull && !e.hostile && !e.bountyId && e.role !== 'bandit' && e.role !== 'target') acts.push(acts.shift());
-        if (acts.length) add(e.x, e.y, e.res ? `${e.name} · ${this.occName(e.res)} <span class="dim">(${MOODS[this.moodOf(e.res)].n})</span>` : e.role === 'hunter' ? `${e.name} · ${Tr('Ödül Avcısı')}` : e.servant ? `${e.name} · ${SERVANTS[e.servant].n}` : e.guard ? `${e.name} · ${GUARD_TRAITS[e.guard.trait].n} ${Tr('Koruma')}` : e.name, acts, 3);
+        if (acts.length) add(e.x, e.y, e.res ? `${e.name} · ${this.occName(e.res)} <span class="dim">(${MOODS[this.moodOf(e.res)].n})</span>` : e.role === 'hunter' ? `${e.name} · ${Tr('Ödül Avcısı')}` : e.servant ? `${e.name} · ${SERVANTS[e.servant].n}` : e.heirNpc ? `${e.name} · ${Tr('Koleksiyoncu')}` : e.guard ? `${e.name} · ${GUARD_TRAITS[e.guard.trait].n} ${Tr('Koruma')}` : e.name, acts, 3);
       }
     }
     // kayıp eşyalar
@@ -2619,6 +2619,9 @@ const GameSystems = {
         case O.STEAM: add(ox, oy, Tr('Sıcak Kaynak'), [{ n: Tr('Kaplıcada Dinlen'), fn: () => this.hotSpring() }]); break;
         case O.SEEP: case O.DERRICK: case O.OILTANK: { const r = this.oilActs(tx, ty, o); if (r) add(ox, oy, r.label, r.acts); break; }
         case O.BIGBONES: case O.BONES: break;
+        case O.GALLOWS:   // Darağacı Tepesi: direğin dibindeki oyukta Ashcombe yadigârı (js/heirlooms.js)
+          if (!this.heirFound('hl_cufflinks')) add(ox, oy, Tr('Darağacı'), [{ n: Tr('Direğin Dibini Ara'), hold: 1.6, kneel: 'inspect', fn: () => this.heirGallows() }], 3);
+          break;
         default:
           if (isFurnO(o) && W.bid[i] >= 0) {
             const fi = o === O.IBLOCK ? (W.obj[i - WW] === O.BED ? i - WW : i - 1) : i, fo = W.obj[fi];
@@ -2658,7 +2661,11 @@ const GameSystems = {
       if (b.type === 'property' && !this.props.includes(b.prop)) { add(b.door.x, b.door.y, b.name, [{ n: Tr('Mülkü İncele'), fn: () => UI.openProperty(b) }], 5); continue; }
       if (this.bizOf(b) && this.deliverables(b).some(it => it.from !== 'p')) add(b.door.x, b.door.y, b.name, [{ n: Tr`Malı Boşalt (${this.deliverables(b).length})`, fn: () => this.deliverGoods(b) }], 6);
       if (!b.enter) {
-        if (b.def.svc && b.def.svc.length) add(b.door.x, b.door.y, b.name, [{ n: Tr('Gir'), fn: () => UI.openBuilding(b) }], 5);
+        if (b.def.svc && b.def.svc.length) {
+          const acts = [{ n: Tr('Gir'), fn: () => UI.openBuilding(b) }];
+          if (b.type === 'hermit' && !this.heirFound('hl_musicbox') && b === this.heirHermitB()) acts.push({ n: Tr('Müzik Kutusunu Sor'), fn: () => this.heirHermit() });   // js/heirlooms.js
+          add(b.door.x, b.door.y, b.name, acts, 5);
+        }
         else if (b.type === 'mineentrance') add(b.door.x, b.door.y, b.name, [{ n: Tr('Madene Gir'), hold: 1, fn: () => this.exploreMine(b) }], 5);
         else if (b.type === 'lighthouse') add(b.door.x, b.door.y, b.name, [{ n: Tr('Fenere Tırman'), hold: 1, fn: () => this.climbLighthouse(b) }], 5);
         continue;
@@ -2715,6 +2722,7 @@ const GameSystems = {
     if (e.mourning) return [{ n:Tr('Başsağlığı Dile'), mt:1, fn:() => e.say(Tr('Sağ ol. Biraz yalnız kalacağım.'),3) }];
     if (e.guard) return this.guardActions(e);
     if (e.servant) return this.servantActions(e);
+    if (e.heirNpc) return this.heirActions(e);   // Ashcombe yadigârlarının koleksiyoncusu (js/heirlooms.js)
     if (e.role === 'hunter') return this.hunterActions(e);
     if (e.quest === 'mentor') return this.mentorActions(e);
     if (e.quest === 'kin') return this.kinActions(e);
@@ -3033,6 +3041,9 @@ const GameSystems = {
     }
     const money = rnd(0.5, 4) * good * (loot === 'ship' || loot === 'ghost' ? 3 : 1);
     this.earn(money, Tr('Sandık'));
+    // Ashcombe yadigârları (js/heirlooms.js): soygunun yerindeki posta arabasının ve karaya oturan geminin sandığında
+    if (loot === 'wreck') this.heirSource('wreck', Tr('Sandığın dibinde, kurumuş bir posta çantasının içinde armalı bir cep saati!'));
+    else if (loot === 'ship') this.heirSource('ship', Tr('Kaptan sandığının çift dibinde pirinç bir dürbün saklıymış.'));
     if (!this.treasure && chance(0.25)) { P.addItem('treasure_map'); this.makeTreasure(); UI.help(Tr('Sandıkta eski bir <b>hazine haritası</b> buldun! Çantandan inceleyebilirsin.'), 6); }
   },
   makeTreasure() {
@@ -3124,6 +3135,7 @@ const GameSystems = {
       if (chance(0.25)) { P.addItem('gold_nugget', 1, true); got.push(ITEMS.gold_nugget.n); this.stat('nuggets', 1); }
       UI.help(Tr('Terk edilmiş galerilerde iki saat geçirdin. Bulduklarını çantana doldurdun: {0}', got.join(', ')), 6);
       this.skillXp('strength', 6);
+      if (!b.cave) this.heirSource('mine', Tr('Çökmüş bir galerinin dibinde, bir madencinin paslı teneke kutusunda yakut bir broş parlıyor.'));
     }, Tr('Galerilerde...'));
   },
   climbLighthouse(b) {
@@ -3132,6 +3144,7 @@ const GameSystems = {
     this.revealAt(b.door.x, b.door.y, 1600);
     if (this.chestsOpened[k] === undefined) { this.chestsOpened[k] = this.day; this.addHonor(0.5); }
     UI.help(Tr('Fenerin tepesinden kıyı boyunca uzanan her şeyi görebiliyorsun. <b>Haritanın büyük bir kısmı açıldı.</b>'), 6);
+    this.heirSource('light', Tr('Fenercinin dolabında, eski seyir defterlerinin arasında yıldız kakmalı gümüş bir pusula duruyor.'));
   },
   panGold() {
     const P = this.player, W = this.world;

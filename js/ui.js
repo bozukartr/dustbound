@@ -307,7 +307,7 @@ const UI = {
     const Q = this.toastQ;
     while (Q && Q.length && this.el.toasts.querySelectorAll('.toast:not(.out)').length < 2) {
       const { title, sub, kind, key } = Q.shift();
-      const e = el_('div', 'toast tk-' + (kind || 'none'), `<div class="t-k">${{ ach: Tr('BAŞARIM'), skill: Tr('YETENEK'), year: Tr('YAŞ'), family: Tr('AİLE'), bounty: Tr('ÖDÜL'), horse: Tr('AT'), legend: Tr('EFSANE'), ok: '' }[kind] || ''}</div><div class="t-t">${Icons.iconize(title)}</div><div class="t-s">${Icons.iconize(sub || '')}</div>`);
+      const e = el_('div', 'toast tk-' + (kind || 'none'), `<div class="t-k">${{ ach: Tr('BAŞARIM'), skill: Tr('YETENEK'), year: Tr('YAŞ'), family: Tr('AİLE'), bounty: Tr('ÖDÜL'), horse: Tr('AT'), legend: Tr('EFSANE'), heir: Tr('YADİGÂR'), ok: '' }[kind] || ''}</div><div class="t-t">${Icons.iconize(title)}</div><div class="t-s">${Icons.iconize(sub || '')}</div>`);
       e._key = key;
       this.el.toasts.appendChild(e);
       this.toastDodge();
@@ -1875,7 +1875,7 @@ const UI = {
   openSatchel() {
     const P = G.player;
     const tabs = [Tr('Yiyecek'), Tr('İlaç & Bitki'), Tr('Av & Değerli'), Tr('Alet & Giysi'), Tr('Silahlar')];
-    const cats = [['food'], ['med', 'herb'], ['animal', 'valuable', 'collect'], ['tool', 'horse', 'doc', 'clothing', 'ammo'], []];
+    const cats = [['food'], ['med', 'herb'], ['animal', 'valuable', 'collect', 'heirloom'], ['tool', 'horse', 'doc', 'clothing', 'ammo'], []];
     const m = this.menu({
       title: Tr('Çanta'), cls: 'satchel', tabs, side: (it) => it.sideHtml || '', altLabel: Tr('Bir Tane At'),
       // onay tuşunun adı seçili eşyaya göre: yiyecekte Ye/İç, giyside Giy/Çıkar, silahta Kuşan
@@ -1912,7 +1912,7 @@ const UI = {
         }
         return items;
       },
-      onAlt: (it) => { if (!it || !it.id) return; this.confirm(Tr('Eşyayı At'), Tr`Bir adet ${ITEMS[it.id].n} atılsın mı?`, () => { P.removeItem(it.id, 1); if (P.coat === it.id && !P.has(it.id)) P.coat = null; }); },
+      onAlt: (it) => { if (!it || !it.id) return; if (ITEMS[it.id].heir) { this.feed(Tr('Ashcombe yadigârı atılmaz.'), 'warn'); return; } this.confirm(Tr('Eşyayı At'), Tr`Bir adet ${ITEMS[it.id].n} atılsın mı?`, () => { P.removeItem(it.id, 1); if (P.coat === it.id && !P.has(it.id)) P.coat = null; }); },
       empty: Tr('Bu bölmede eşyan yok.'),
     });
     return m;
@@ -1936,7 +1936,8 @@ const UI = {
   },
   itemSide(it, extra) {
     const eff = this.itemEffects(it);
-    return `<div class="ps-big">${Icons.item(it.id, 'ic big')}</div><div class="ps-t">${it.n}</div><div class="ps-d">${it.d || ''}</div>${eff.length || extra ? `<div class="ps-e">${extra || eff.join('<br>')}</div>` : ''}<div class="ps-p">${Tr`Değeri: ${fmtMoney(it.p)}`}</div>`;
+    const val = it.heir ? Tr`Ashcombe yadigârı · satılmaz (${G.heirN('found')}/10)` : Tr`Değeri: ${fmtMoney(it.p)}`;   // js/heirlooms.js
+    return `<div class="ps-big">${Icons.item(it.id, 'ic big')}</div><div class="ps-t">${it.n}</div><div class="ps-d">${it.d || ''}</div>${eff.length || extra ? `<div class="ps-e">${extra || eff.join('<br>')}</div>` : ''}<div class="ps-p">${val}</div>`;
   },
 
   /* ================= GÜNLÜK ================= */
@@ -2012,7 +2013,7 @@ const UI = {
       return h + `</div><p class="jr-note">${Tr`Her kasabada tanışabileceğin biri yaşıyor (haritada ♥). Onlarla her gün sohbet et, hediye ver. Yakınlık 80'e ulaştığında ve bir mülkün olduğunda evlenme teklif edebilirsin.`}</p>`;
     }
     if (t === 5) return this.bizJournal();
-    if (t === 6) return G.questJournal() + this.fieldJournal();
+    if (t === 6) return G.questJournal() + G.heirJournal() + this.fieldJournal();
     if (t === 7) return this.townsJournal();
     return this.guideHtml();
   },

@@ -52,7 +52,7 @@ const G = {
     this.memorials = []; this.cemeteries = []; this.dueRecords = []; this.visitDue = new Set(); this.oddities = new Map(); this.antics = {};
     this.campCleared = {}; this.chestsOpened = {}; this.graves = {}; this.dailyTalk = {}; this.robbed = {}; this.lostItems = []; this.events = [];
     this.dynCamps = []; this.campsGone = {}; this.dynCampSeq = 0;   // haydutların ele geçirdiği eski kamplar, toplanan haydut kampları
-    this.treasure = null; this.activeBounty = null; this.bounties = null; this.stash = {}; this.resMem = {}; this.fieldNotes = {}; this.ruinNotes = {}; this.settlement = null; this._krC = null; this._feltOk = false; this.fireHeat = 0; this.heatLoad = 0; this.coldLoad = 0; this.debugUsed = false;
+    this.treasure = null; this.activeBounty = null; this.bounties = null; this.stash = {}; this.resMem = {}; this.fieldNotes = {}; this.ruinNotes = {}; this.heir = null; this._heirNpc = null; this._heirClub = null; this.settlement = null; this._krC = null; this._feltOk = false; this.fireHeat = 0; this.heatLoad = 0; this.coldLoad = 0; this.debugUsed = false;
     if (typeof Bubbles !== 'undefined') Bubbles.clear();
     if (typeof AwareMarks !== 'undefined') AwareMarks.clear();
     if (typeof InteractMarks !== 'undefined') InteractMarks.clear();
@@ -386,7 +386,7 @@ const G = {
       weather: this.weather, loads: [this.heatLoad || 0, this.coldLoad || 0], law: this.law, honor: this.honor, bank: this.bank, scars: this.scars, stats: this.stats, skills: this.skills, achieved: this.achieved,
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, memorials: this.memorials, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
-      story: this.saveStory(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, hotelRent: this.hotelRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, debugUsed: !!this.debugUsed, savedAt: Date.now(),
+      story: this.saveStory(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
     try {
       Platform.set(slotKey(this.slot, kind), JSON.stringify(data));
@@ -477,6 +477,7 @@ const G = {
     this.restoreMemorials(d.memorials || []);
     this.world.harvested = new Map(d.harvested || []);
     this.world.searched = new Map(d.searched || []); this.ruinNotes = d.ruinNotes || {};   // harabe ve ofislerde aranan eşyalar (js/ruins.js)
+    this.loadHeir(d.heir);   // Ashcombe yadigârları (js/heirlooms.js)
     this.applyRuinState();
     for (const b of this.world.buildings) if (b.prop && this.props.includes(b.prop)) b.owned = true;
     const bin = atob(d.reveal);
@@ -697,6 +698,7 @@ const G = {
     this.floorTick();
     this.hotelStairsTick();
     this.estateTick(dt);
+    this.heirSync();   // Ashcombe yadigârlarının koleksiyoncusu kulüpte (js/heirlooms.js)
     // çıkılan binanın kapısı, oyuncu kapıdan uzaklaşana kadar açık kalır
     if (this.exitB && (ib || dist2(P.x, P.y, this.exitB.door.x, this.exitB.door.y) > 30 * 30)) this.exitB = null;
     const T_ = this.timers;
@@ -1672,6 +1674,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(HomeSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HotelSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(RuinSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(EstateSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(HeirloomSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DevSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DevWorldSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(Story));

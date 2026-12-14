@@ -199,8 +199,10 @@ const RuinSystems = {
     const got = this.giveLoot(L, ruin ? Tr('Harabe') : Tr('Hırsızlık'));
     this.searchFx(o, key);
     const where = S.l;
+    // Ashcombe yadigârı (js/heirlooms.js): harabede planda işaretli eşyada, ofiste tapunun kasasında
+    const hl = ruin ? this.heirRuinLoot(b, o, L) : L.heir, hg = !!hl && this.heirGive(hl, Tr`${where}: bezle sarılmış, armalı bir şey...`);
     if (got.length) UI.feed(Tr`${where}: ${got.join(', ')}`);
-    else if (!L.note) UI.feed(this.emptyLine(S.j));
+    else if (!L.note && !hg) UI.feed(this.emptyLine(S.j));
     if (L.note) this.readRuinNote(L.note);
     this.skillXp('survival', 1);
     this.stat('searched', 1);
@@ -364,6 +366,7 @@ const RuinSystems = {
       L.$ = Math.round((16 + r(3) * 18) * k * 100) / 100;
       if (r(5) < 0.35) L.it.push([pick(['gold_ring', 'necklace', 'pocket_watch']), 1]);
       if (r(7) < 0.12) L.it.push(['gold_nugget', 1]);
+      if (!this.heirFound('hl_deed') && this.heirOfficeB() === b) L.heir = 'hl_deed';   // Ashcombe tapusu (js/heirlooms.js)
     } else if (o === O.DESK) {
       if (r(3) < 0.8) L.$ = Math.round((1 + r(4) * 3) * k * 100) / 100;
       if (r(5) < 0.4) L.it.push([pick(['cigar', 'tobacco', 'cig_card']), 1]);
