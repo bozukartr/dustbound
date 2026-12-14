@@ -415,6 +415,7 @@ uniform vec3 uHole;          // oyuncunun ekran konumu (piksel) ve derinliği: �
 uniform float uHoleR, uHoleAll;
 uniform sampler2D uDecal;     // zemin izleri (ayak/toynak izi, birikinti, yanık): dünya pikseli başına bir doku pikseli
 uniform vec4 uDecalRect;      // yerel x0, z0, genişlik, yükseklik (birim); genişlik 0 ise yok
+uniform float uRain;
 uniform vec4 uCloud;          // bulut gölgesi: desen kayması (yerel x, z), güç (0 kapalı), örtü
 uniform float uSoft;          // yumuşatma (0 kapalı, 0,5 hafif, 1 güçlü)
 uniform float uSoftUV;        // yumuşak gölgede örnek aralığı (gölge haritası birimi)
@@ -555,6 +556,12 @@ void main(){
     if (isWater(tt)) { alb = waterCol(vPos, glint); mat = 2.0; n = vec3(0.0, 1.0, 0.0); }
     else {
       alb = terrain(vPos, n, tt, mat);
+      // Yağmurda toprak koyulaşır, yol çukurlarında gökyüzü yansır.
+      if (uRain > 0.001 && (tt == 13 || tt == 12 || tt == 23)) {
+        float wet = smoothstep(0.52, 0.76, vnoise(vPos.xz * 0.047) + 0.07 * vnoise(vPos.xz * 0.27));
+        alb *= 1.0 - 0.22 * uRain;
+        alb = mix(alb, vec3(0.52, 0.62, 0.71), wet * uRain * uRain * 0.39);
+      }
       float sn = snowAt(vPos);
       if (sn > 0.0) {
         vec2 qq = floor(vPos.xz / uCell) * uCell;
@@ -1144,6 +1151,7 @@ void main(){
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.shadowTex); gl.bindSampler(3, this.shSamp); gl.uniform1i(U.uShadowCmp, 3);
       const dr = view.decal;
       if (dr && this.decalTex) gl.uniform4f(U.uDecalRect, dr[0], dr[1], dr[2], dr[3]); else gl.uniform4f(U.uDecalRect, 0, 0, 0, 0);
+      gl.uniform1f(U.uRain, env.wet || 0);
       const cl = view.cloud;
       if (cl) gl.uniform4f(U.uCloud, cl[0], cl[1], cl[2], cl[3]); else gl.uniform4f(U.uCloud, 0, 0, 0, 0);
       const tr = scene.tiles.rect;
