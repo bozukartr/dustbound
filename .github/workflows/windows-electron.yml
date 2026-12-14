@@ -58,7 +58,10 @@ jobs:
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $zip = "dist/Frontiers-End-Windows-x64-$version-$mode.zip"
           if (-not (Test-Path 'dist/win-unpacked/resources/app.asar')) { throw 'Missing game ASAR.' }
-          if (-not (Test-Path 'dist/win-unpacked/chrome_elf.dll')) { throw 'Missing Chromium runtime.' }
+          Get-ChildItem 'dist/win-unpacked' | Select-Object Name, Length | Format-Table -AutoSize
+          foreach ($runtimeFile in @('icudtl.dat', 'resources.pak', 'locales')) {
+            if (-not (Test-Path -LiteralPath "dist/win-unpacked/$runtimeFile")) { throw "Missing Electron runtime component: $runtimeFile" }
+          }
           Compress-Archive -LiteralPath 'dist/win-unpacked' -DestinationPath $zip -CompressionLevel Fastest
           $files = @($files) + @(Get-Item $zip)
           $files | ForEach-Object {
