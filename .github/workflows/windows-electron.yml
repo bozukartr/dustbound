@@ -19,15 +19,6 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: desktop/package-lock.json
-      - name: Install and test game
-        shell: pwsh
-        run: |
-          npm install --no-package-lock
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npx --no-install playwright install chromium
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npm test
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Install locked desktop dependencies
         working-directory: desktop
         run: npm ci
@@ -64,6 +55,12 @@ jobs:
               throw "Authenticode signature or timestamp missing/invalid: $($file.Name)"
             }
           }
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $zip = "dist/Frontiers-End-Windows-x64-$version-$mode.zip"
+          if (-not (Test-Path 'dist/win-unpacked/resources/app.asar')) { throw 'Missing game ASAR.' }
+          if (-not (Test-Path 'dist/win-unpacked/chrome_elf.dll')) { throw 'Missing Chromium runtime.' }
+          Compress-Archive -LiteralPath 'dist/win-unpacked' -DestinationPath $zip -CompressionLevel Fastest
+          $files = @($files) + @(Get-Item $zip)
           $files | ForEach-Object {
             "$((Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash)  $($_.Name)"
           } | Set-Content -Encoding utf8 dist/SHA256SUMS.txt
@@ -73,6 +70,27 @@ jobs:
           name: Frontiers-End-Windows-x64-${{ steps.package.outputs.mode }}-${{ github.run_id }}
           path: |
             desktop/dist/Frontiers-End-*.exe
+            desktop/dist/Frontiers-End-*.zip
             desktop/dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
+          compression-level: 0
+  game-tests:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install and test game
+        shell: pwsh
+        run: |
+          npm install --no-package-lock
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npx --no-install playwright install chromium
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
