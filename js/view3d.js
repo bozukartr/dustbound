@@ -818,21 +818,98 @@
     return { dir: s, day, e, cloud, dl, dark: (1 - dl) * 0.84 + cloud * 0.08 * dl };
   }
   const DAY = { sunCol: [1.0, 0.93, 0.8], sky: [0.84, 0.87, 0.95], ground: [0.92, 0.82, 0.66] };
-  const DUSK = { sunCol: [1.0, 0.64, 0.4], sky: [0.62, 0.55, 0.82], ground: [0.7, 0.48, 0.4] };
+  const DAWN = { sunCol: [1.0, 0.76, 0.59], sky: [0.62, 0.73, 0.96], ground: [0.82, 0.60, 0.55] };
+  const DUSK = { sunCol: [1.0, 0.56, 0.29], sky: [0.68, 0.56, 0.84], ground: [0.84, 0.47, 0.31] };
   const NIGHT = { sunCol: [0.55, 0.66, 1.0], sky: [0.42, 0.52, 0.9], ground: [0.3, 0.3, 0.46] };
+  function ramp01(x) {
+    const t = clamp(x, 0, 1);
+    return t * t * (3 - 2 * t);
+  }
   function envOf(g, S0) {
     const h = g.hour, dl = S0.dl, day = S0.day;
-    const fade = day ? clamp(Math.min(h - 5.2, 20.3 - h) / 0.8, 0, 1) : 0;
-    const low = day ? clamp(1 - (S0.e - 0.36) / 0.45, 0, 1) : 0, k = 1 - S0.cloud * 0.65;
-    const dd = { sunCol: mix3(DAY.sunCol, DUSK.sunCol, low), sky: mix3(DAY.sky, DUSK.sky, low), ground: mix3(DAY.ground, DUSK.ground, low) };
-    const n = Math.pow(dl, 0.8);
+    const { rain = 0, dust = 0, snow = 0, fog = 0, cloud = S0.cloud } = g.envCache || {};
+    const cover = clamp(cloud * 0.78 + rain * 0.34 + snow * 0.25 + fog * 0.56 + dust * 0.28, 0, 1);
+    // Güneş ve ay yön değiştirirken doğrudan ışık sıfırdan geçer.
+    const edge = Math.min(h - 5.2, 20.3 - h);
+    const fade = ramp01(Math.abs(edge) / 0.95);
+    const low = 1 - ramp01(edge / 4.3), palette = h < 12 ? DAWN : DUSK;
+    const n = ramp01(dl), diffuse = mix3([0.74, 0.80, 0.91], [0.55, 0.66, 0.82], rain);
+    const sky = mix3(mix3(diffuse, [0.86, 0.92, 1], snow), [0.94, 0.72, 0.49], dust);
+    const color = (key, overcast) => mix3(NIGHT[key], mix3(mix3(DAY[key], palette[key], low), overcast, cover), n);
     return {
       sunDir: [S0.dir[0], S0.dir[2], S0.dir[1]],
-      sunCol: day ? dd.sunCol : NIGHT.sunCol, sky: mix3(NIGHT.sky, dd.sky, n), ground: mix3(NIGHT.ground, dd.ground, n),
-      sunK: day ? 0.62 * fade * k * Math.max(0.3, dl) : 0.28 * (1 - dl),
-      ambK: lerp(0.22, 0.33, dl) + S0.cloud * 0.05 * dl, nightMul: lerp(0.5, 1, n), night: S0.dark > 0.35, wind: 1,
-      soft: SOFT[g.settings.smooth] !== undefined ? SOFT[g.settings.smooth] : SOFT[1],   // Ayarlar → Grafik → Yumuşatma
+      sunCol: color('sunCol', mix3([0.9, 0.92, 0.99], [1, 0.72, 0.45], dust)),
+      sky: color('sky', sky), ground: color('ground', mix3([0.53, 0.55, 0.62], sky, 0.65 * (snow + dust))),
+      sunK: fade * (1 - cover * 0.84) * (day ? 0.62 * Math.max(0.3, dl) : 0.28 * (1 - dl)),
+      ambK: lerp(0.22, 0.33, n) + cover * (0.065 + snow * 0.06) * n,
+      nightMul: lerp(0.5, 1, n), night: S0.dark > 0.35, wind: 1 + rain * 0.35 + dust * 0.65,
+      wet: rain, lowSun: (day ? fade : 0) * low * n * (1 - cover),
+      soft: SOFT[g.settings.smooth] !== undefined ? SOFT[g.settings.smooth] : SOFT[1],
     };
+  }
+
+  // Yağmur, kar ve toz geçişlerde birbirinin konumunu değiştirmez.
+  function weather3D(g, c, dt, light) {
+    if (PERF_OFF.weather || g.insideB) return;
+    const { rain = 0, snow = 0, dust = 0, fog = 0 } = g.envCache || {};
+    const w = g.vw, h = g.vh, K = S.cam, dl = clamp(g.daylight, 0, 1);
+    const wind = clamp(K.c * FX.wind.x - K.s * FX.wind.y, -1, 1);
+    const full = g.settings.weather, density = full ? 1 : 0.4;
+    const field = (grad, rgb, a, b) => {
+      grad.addColorStop(0, 'rgba(' + rgb + ',' + a + ')');
+      grad.addColorStop(1, 'rgba(' + rgb + ',' + b + ')');
+      c.fillStyle = grad; c.fillRect(0, 0, w, h);
+    };
+    c.save();
+    // Işık, ekranın sabit bir köşesinden değil güneşin izdüşümünden gelir.
+    if (light.lowSun > 0.001) {
+      const [x,,z] = light.sunDir;
+      const dx = K.c * x - K.s * z, dy = (K.s * x + K.c * z) * K.st - light.sunDir[1] * K.ct;
+      field(c.createRadialGradient(w * (0.5 + dx * 0.56), h * (0.5 + dy * 0.65), 0,
+        w * (0.5 + dx * 0.56), h * (0.5 + dy * 0.65), Math.max(w,h) * 0.81),
+        g.hour < 12 ? '255,196,157' : '255,142,72', light.lowSun * 0.145, 0);
+    }
+    const haze = (fog * 0.46 + rain * 0.115 + snow * 0.19 + dust * 0.38) * (full ? 1 : 0.75);
+    if (haze > 0.002) {
+      const rgb = mix3([51,64,91], light.sky.map(v => v * 236), dl).map(Math.round).join(',');
+      field(c.createLinearGradient(0, 0, 0, h), rgb, haze, haze * 0.16);
+      if (fog + dust > 0.02) {
+        const x = w * (0.5 + 0.46 * Math.sin(g.t * 0.16));
+        field(c.createRadialGradient(x,h * 0.42,0,x,h * 0.42,w * 0.58), rgb, (fog + dust) * 0.13, 0);
+      }
+    }
+    const wrap = x => x - Math.floor(x);
+    const layers = S.weatherLayers || (S.weatherLayers = {});
+    const slope = wind * 0.31;
+    for (const kind of ['rain','snow','dust']) {
+      const wet = kind === 'rain', flakes = kind === 'snow';
+      const amount = wet ? rain : flakes ? snow : dust;
+      if (amount < 0.01) continue;
+      const particles = layers[kind] || (layers[kind] = g.rain.map(r => ({...r})));
+      const count = Math.floor(particles.length * density * amount * (wet ? 0.9 : flakes ? 0.74 : 0.55));
+      for (let layer = 0; layer < 3; layer++) {
+        const depth = layer / 2;
+        c.strokeStyle = wet ? '#c9deec' : flakes ? '#f2f6ff' : '#dfb67a';
+        c.lineWidth = wet ? 0.55 + depth * 0.36 : 0.75 + depth * 0.85;
+        c.globalAlpha = (wet ? 0.105 + 0.13 * depth : flakes ? 0.32 + depth * 0.38 : 0.15 + depth * 0.16)
+          * (0.55 + dl * 0.45) * (full ? 1 : 0.75) * ramp01(amount * 6);
+        c.beginPath();
+        for (let i = layer; i < count; i += 3) {
+          const r = particles[i], s = (0.65 + depth * 0.55) * r.s;
+          const drift = wet ? 0 : Math.sin(i * 2.4 + g.t * 1.3);
+          const vy = wet ? 425 * s : flakes ? 42 * s : 13 * drift;
+          const vx = wet ? vy * slope : flakes ? wind * 35 + drift * 14 : wind * 220 * s + drift * 14;
+          r.x = wrap(r.x + dt * vx / (w + 24)); r.y = wrap(r.y + dt * vy / (h + 24));
+          const x = r.x * (w + 24) - 12, y = r.y * (h + 24) - 12;
+          const len = wet ? (4 + amount * 2.7) * s : flakes ? s : 3 * s;
+          c.moveTo(x,y);
+          c.lineTo(x - (wet ? slope * len : flakes ? 0 : len), y - (wet || flakes ? len : 0));
+        }
+        c.stroke();
+      }
+    }
+    c.restore();
+    g.drawMotes(c, dt);
   }
   // mx, my: görüntü merkezi (dünya), VR: görünen alanın yarıçapı
   function lightsOf(g, sc, mx, my, VR, S0) {
@@ -1458,7 +1535,7 @@
     swap(g, 'drawWorldUI', function (c, dt2) { worldUI(this, c, dt2); });
     swap(Juice, 'drawGlow', scr(glow3D));
     ctx.setTransform(ds, 0, 0, ds, 0, 0);
-    try { g.renderTail(ctx, dt, x0, y0, x1, y1, [], false); } finally { for (let i = swaps.length - 1; i >= 0; i--) { const [o, k, f] = swaps[i]; o[k] = f; } ctx.setTransform(1, 0, 0, 1, 0, 0); }
+    try { g.renderTail(ctx, dt, x0, y0, x1, y1, [], false, weather3D, env); } finally { for (let i = swaps.length - 1; i >= 0; i--) { const [o, k, f] = swaps[i]; o[k] = f; } ctx.setTransform(1, 0, 0, 1, 0, 0); }
     S.frames++;
     sweepMeshes();
     S.ms = S.ms * 0.9 + (performance.now() - t0) * 0.1;

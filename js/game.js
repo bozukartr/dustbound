@@ -1318,7 +1318,7 @@ const G = {
     }
   },
   /* Üst katmanlar: kuşlar, bulutlar, dünya arayüzü, hava, (2D'de) ışık, renk tonu ve flaşlar */
-  renderTail(ctx, dt, x0, y0, x1, y1, fires, lit2d) {
+  renderTail(ctx, dt, x0, y0, x1, y1, fires, lit2d, weatherPass, light) {
     const vw = this.vw, vh = this.vh;
     // dünya uzayı arayüz öğeleri
     ctx.save();
@@ -1329,18 +1329,19 @@ const G = {
     Juice.drawHigh(ctx, x0, y0, x1, y1);
     ctx.restore();
     FX.drawClouds(ctx);
+    if (weatherPass) weatherPass(this, ctx, dt, light);
     ctx.save();
     ctx.translate(-x0, -y0);
     this.drawWorldUI(ctx, dt);
     ctx.restore();
-    this.drawWeather(ctx, dt);
+    if (!weatherPass) this.drawWeather(ctx, dt);
     if (lit2d) this.drawLighting(ctx, fires);
     Juice.drawGlow(ctx, x0, y0);
     if (this.amb.flies.length) this.drawFlies(ctx);
     FX.post(ctx, dt);
     Juice.drawScreen(ctx);
     // flaşlar
-    if (this.fx.lightning > 0) { ctx.fillStyle = `rgba(230,235,255,${this.fx.lightning * 0.6})`; ctx.fillRect(0, 0, vw, vh); this.fx.lightning = Math.max(0, this.fx.lightning - dt * 3); }
+    if (this.fx.lightning > 0) { ctx.fillStyle = `rgba(230,235,255,${this.fx.lightning * (weatherPass ? (this.settings.weather ? 0.18 : 0.065) : 0.6)})`; ctx.fillRect(0, 0, vw, vh); this.fx.lightning = Math.max(0, this.fx.lightning - dt * 3); }
     if (this.fx.boom > 0) { ctx.fillStyle = `rgba(255,220,160,${this.fx.boom})`; ctx.fillRect(0, 0, vw, vh); this.fx.boom = Math.max(0, this.fx.boom - dt * 2); }
     this.fx.flash = Math.max(0, this.fx.flash - dt * 1.5);
     this.fx.muzzle = Math.max(0, this.fx.muzzle - dt);
@@ -1489,6 +1490,15 @@ const G = {
       ctx.fillStyle = `rgba(200,160,110,${env.dust * 0.5})`;
       for (let i = 0, n = Math.round(120 * wk); i < n; i++) { const r = this.rain[i]; r.x += dt * 0.6 * r.s; if (r.x > 1) { r.x -= 1; r.y = Math.random(); } ctx.fillRect(r.x * vw, r.y * vh, 3, 1); }
     }
+    this.drawMotes(ctx, dt);
+    if (env.fog > 0.05) {
+      const g = ctx.createRadialGradient(vw / 2, vh / 2, 30, vw / 2, vh / 2, Math.max(vw, vh) * 0.6);
+      g.addColorStop(0, `rgba(215,220,225,${env.fog * 0.15})`); g.addColorStop(1, `rgba(215,220,225,${env.fog * 0.6})`);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, vw, vh);
+    }
+  },
+  drawMotes(ctx, dt) {
+    const vw = this.vw, vh = this.vh;
     // yüksekte rüzgârla savrulan ince zerreler (toz, kar kırıntısı): rüzgâr yönünde hızlı, kısa çizgiler
     const al = this.alt || 0;
     if (al > 0.08) {
@@ -1502,11 +1512,6 @@ const G = {
         if (m.y > 1) m.y -= 1; else if (m.y < 0) m.y += 1;
         ctx.fillRect(m.x * vw, m.y * vh, m.s > 1.1 ? 3 : 2, 1);
       }
-    }
-    if (env.fog > 0.05) {
-      const g = ctx.createRadialGradient(vw / 2, vh / 2, 30, vw / 2, vh / 2, Math.max(vw, vh) * 0.6);
-      g.addColorStop(0, `rgba(215,220,225,${env.fog * 0.15})`); g.addColorStop(1, `rgba(215,220,225,${env.fog * 0.6})`);
-      ctx.fillStyle = g; ctx.fillRect(0, 0, vw, vh);
     }
   },
   drawLighting(ctx, fires) {
