@@ -117,6 +117,18 @@ const ITEMS = {
   dino_bone:    { n: 'Dinozor Kemiği', c: 'collect', p: 5.75, i: '🦴', max: 30, d: 'Taşlaşmış kadim bir kemik.' },
   old_coin:     { n: 'Eski Sikke', c: 'collect', p: 2.1, i: '🪙', max: 50, d: 'İspanyol döneminden kalma bir sikke.' },
   cig_card:     { n: 'Sigara Kartı', c: 'collect', p: 0.2, i: '🃏', max: 50, d: 'Paketlerden çıkan koleksiyon kartı.' },
+  // Ashcombe yadigârları (js/heirlooms.js): on eşsiz parça; satılmaz, atılmaz. Saint Clement'teki özel kulüpte Cornelius
+  // Ashcombe'a teslim edilir; on parçanın hepsi gelince 20.000 $ öder. p: 0, dükkânlar almaz
+  hl_watch:     { n: 'Ashcombe Cep Saati', c: 'heirloom', p: 0, i: '⌚', max: 1, heir: 1, d: 'Kapağına Ashcombe arması kazınmış altın cep saati. Soyulan posta arabasının enkazında kalmış; hâlâ tıkır tıkır işliyor.' },
+  hl_spyglass:  { n: 'Kaptanın Dürbünü', c: 'heirloom', p: 0, i: '🔭', max: 1, heir: 1, d: 'Pirinç gövdesine "C. Ashcombe" kazınmış bir dürbün. Karaya oturan geminin kaptanı onu limanda bir kaçakçıdan almış.' },
+  hl_ring:      { n: 'Armalı Mühür Yüzüğü', c: 'heirloom', p: 0, i: '💍', max: 1, heir: 1, d: 'Ashcombe armalı altın mühür yüzüğü. Çetenin bir üyesi onu Hollow Rock\'ta sevdiği kadına vermiş; kasaba boşalınca çekmecede unutulmuş.' },
+  hl_compass:   { n: 'Gümüş Pusula', c: 'heirloom', p: 0, i: '🧭', max: 1, heir: 1, d: 'Kapağı yıldız kakmalı gümüş pusula. Gull Point fenercisi onu bir denizciden almış; ibresi hâlâ kuzeyi gösteriyor.' },
+  hl_derringer: { n: 'Sedef Kabzalı Derringer', c: 'heirloom', p: 0, i: '🔫', max: 1, heir: 1, d: 'Kabzası sedef, namlusu oymalı küçük bir cep tabancası. Sterling Kalesi\'nin çavuşu onu yakalanan bir haydudun çizmesinden çıkarmış.' },
+  hl_deed:      { n: 'Ashcombe Tapusu', c: 'heirloom', p: 0, i: '📜', max: 1, heir: 1, d: 'Ailenin eski çiftliğinin kırmızı mumla mühürlü tapusu. Bir yargıç onu yıllarca delil diye kasasında tutmuş.' },
+  hl_locket:    { n: 'Altın Madalyon', c: 'heirloom', p: 0, i: '📿', max: 1, heir: 1, d: 'İçinde soluk bir kadın portresi olan altın madalyon. Yolda kalan bir arabacı onu yıllar önce bulmuş, yardımına karşılık sana verdi.' },
+  hl_musicbox:  { n: 'Ceviz Müzik Kutusu', c: 'heirloom', p: 0, i: '🎶', max: 1, heir: 1, d: 'Kapağı açılınca hüzünlü bir ninni çalan oymalı ceviz kutu. Kuzey ormanlarındaki münzevi onu yıllarca dinlemiş.' },
+  hl_brooch:    { n: 'Yakut Broş', c: 'heirloom', p: 0, i: '💎', max: 1, heir: 1, d: 'Ortasında güvercin kanı bir yakut olan altın broş. Bir madenci onu terk edilmiş gümüş madeninin galerilerine saklamış.' },
+  hl_cufflinks: { n: 'Armalı Kol Düğmeleri', c: 'heirloom', p: 0, i: '✨', max: 1, heir: 1, d: 'Ashcombe armalı bir çift altın kol düğmesi. Çetenin reisi asılmadan önce onları darağacının direğindeki bir oyuğa saklamış.' },
   // ---- Aletler
   bedroll:      { n: 'Uyku Tulumu', c: 'tool', p: 4.25, i: '🛏️', max: 1, d: 'Vahşi doğada kamp kurmanı sağlar.' },
   fishing_rod:  { n: 'Olta', c: 'tool', p: 2.1, i: '🎣', max: 1, d: 'Su kenarında balık tutmanı sağlar.' },
@@ -177,7 +189,7 @@ for (const k in ITEMS) { const it = ITEMS[k]; it.id = k; if (!it.max) it.max = 1
 
 const ITEM_CATS = [
   { id: 'food', n: 'Yiyecek' }, { id: 'med', n: 'İlaç' }, { id: 'herb', n: 'Bitki' },
-  { id: 'animal', n: 'Av Ürünü' }, { id: 'valuable', n: 'Değerli' }, { id: 'collect', n: 'Koleksiyon' },
+  { id: 'animal', n: 'Av Ürünü' }, { id: 'valuable', n: 'Değerli' }, { id: 'collect', n: 'Koleksiyon' }, { id: 'heirloom', n: 'Yadigâr' },
   { id: 'tool', n: 'Alet' }, { id: 'horse', n: 'At' }, { id: 'doc', n: 'Belge' }, { id: 'clothing', n: 'Giysi' }, { id: 'ammo', n: 'Patlayıcı' },
 ];
 

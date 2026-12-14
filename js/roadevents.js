@@ -563,7 +563,12 @@ const RoadEventSystems = {
       this.addHonor(K.HONOR); this.stat('helped', 1); this.skillXp('charisma', 4);
     }
     if (!d || d.dead || !w || w.remove) return;
-    d.say(pick([Tr('Sağ ol dostum! Kasabaya gelirsen bir içki benden.'), Tr('Sen olmasan yük de araba da giderdi. Hakkını helal et.')]), 3.2);
+    // Ashcombe yadigârı (js/heirlooms.js): ilk yardımda arabacı yıllardır boynunda taşıdığı madalyonu verir; bir kez
+    // verildiyse bu olaydan bir daha çıkmaz
+    if (n > 0 && !ev.robbed && this.heirFrom('road')) {
+      d.say(Tr('Dur, al şunu. Yıllar önce yolda buldum; bana uğur getirmedi, belki sana getirir.'), 3.8);
+      this.heirGive('hl_locket', Tr('Arabacı boynundaki zinciri çıkarıp avucuna armalı bir madalyon bıraktı.'));
+    } else d.say(pick([Tr('Sağ ol dostum! Kasabaya gelirsen bir içki benden.'), Tr('Sen olmasan yük de araba da giderdi. Hakkını helal et.')]), 3.2);
     // sürücü koltuğa geçer, en yakın yoldan kasabaya gider (yol yoksa arabasının yanında kalır)
     setTimeout(() => {
       if (d.dead || d.remove || w.remove || w.rider) return;

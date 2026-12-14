@@ -34,6 +34,18 @@ const UI = {
   },
   isModal() { return this.stack.length > 0; },
   top() { return this.stack[this.stack.length - 1]; },
+  /* Telefonda sekme şeridi tek satırda kayar: seçili sekme görünür kalsın (ortaya kaydırılır). Pencere ilk çizildiğinde
+     henüz sayfada olmayabilir: bir kare sonra ölçülür */
+  tabsInView(el) {
+    requestAnimationFrame(() => {
+      for (const bar of $$('.p-tabs', el)) {
+        const on = $('.tab.on', bar);
+        if (!on || bar.scrollWidth <= bar.clientWidth + 1) continue;
+        const r = on.getBoundingClientRect(), b = bar.getBoundingClientRect();
+        bar.scrollLeft += (r.left + r.width / 2) - (b.left + b.width / 2);
+      }
+    });
+  },
 
   /* ================= MODAL ÇEKİRDEĞİ ================= */
   makeModal(el, opts = {}) {
@@ -220,6 +232,7 @@ const UI = {
       if (spec.side) h += `<div class="p-side"></div>`;
       h += `</div><div class="p-foot">${spec.footer ? spec.footer(m) : this.footer(spec, items[prevI], m)}</div>`;
       el.innerHTML = h;
+      if (spec.tabs) this.tabsInView(el);
       $$('.p-item', el).forEach(n => {
         n.onclick = () => { m.setFocus(n, true); act(+n.dataset.i); };
         n.onmouseenter = () => { if (m.focusEl !== n) m.setFocus(n, true); };
@@ -307,7 +320,7 @@ const UI = {
     const Q = this.toastQ;
     while (Q && Q.length && this.el.toasts.querySelectorAll('.toast:not(.out)').length < 2) {
       const { title, sub, kind, key } = Q.shift();
-      const e = el_('div', 'toast tk-' + (kind || 'none'), `<div class="t-k">${{ ach: Tr('BAŞARIM'), skill: Tr('YETENEK'), year: Tr('YAŞ'), family: Tr('AİLE'), bounty: Tr('ÖDÜL'), horse: Tr('AT'), legend: Tr('EFSANE'), ok: '' }[kind] || ''}</div><div class="t-t">${Icons.iconize(title)}</div><div class="t-s">${Icons.iconize(sub || '')}</div>`);
+      const e = el_('div', 'toast tk-' + (kind || 'none'), `<div class="t-k">${{ ach: Tr('BAŞARIM'), skill: Tr('YETENEK'), year: Tr('YAŞ'), family: Tr('AİLE'), bounty: Tr('ÖDÜL'), horse: Tr('AT'), legend: Tr('EFSANE'), heir: Tr('YADİGÂR'), ok: '' }[kind] || ''}</div><div class="t-t">${Icons.iconize(title)}</div><div class="t-s">${Icons.iconize(sub || '')}</div>`);
       e._key = key;
       this.el.toasts.appendChild(e);
       this.toastDodge();
@@ -1875,7 +1888,7 @@ const UI = {
   openSatchel() {
     const P = G.player;
     const tabs = [Tr('Yiyecek'), Tr('İlaç & Bitki'), Tr('Av & Değerli'), Tr('Alet & Giysi'), Tr('Silahlar')];
-    const cats = [['food'], ['med', 'herb'], ['animal', 'valuable', 'collect'], ['tool', 'horse', 'doc', 'clothing', 'ammo'], []];
+    const cats = [['food'], ['med', 'herb'], ['animal', 'valuable', 'collect', 'heirloom'], ['tool', 'horse', 'doc', 'clothing', 'ammo'], []];
     const m = this.menu({
       title: Tr('Çanta'), cls: 'satchel', tabs, side: (it) => it.sideHtml || '', altLabel: Tr('Bir Tane At'),
       // onay tuşunun adı seçili eşyaya göre: yiyecekte Ye/İç, giyside Giy/Çıkar, silahta Kuşan
@@ -1912,7 +1925,7 @@ const UI = {
         }
         return items;
       },
-      onAlt: (it) => { if (!it || !it.id) return; this.confirm(Tr('Eşyayı At'), Tr`Bir adet ${ITEMS[it.id].n} atılsın mı?`, () => { P.removeItem(it.id, 1); if (P.coat === it.id && !P.has(it.id)) P.coat = null; }); },
+      onAlt: (it) => { if (!it || !it.id) return; if (ITEMS[it.id].heir) { this.feed(Tr('Ashcombe yadigârı atılmaz.'), 'warn'); return; } this.confirm(Tr('Eşyayı At'), Tr`Bir adet ${ITEMS[it.id].n} atılsın mı?`, () => { P.removeItem(it.id, 1); if (P.coat === it.id && !P.has(it.id)) P.coat = null; }); },
       empty: Tr('Bu bölmede eşyan yok.'),
     });
     return m;
@@ -1936,7 +1949,8 @@ const UI = {
   },
   itemSide(it, extra) {
     const eff = this.itemEffects(it);
-    return `<div class="ps-big">${Icons.item(it.id, 'ic big')}</div><div class="ps-t">${it.n}</div><div class="ps-d">${it.d || ''}</div>${eff.length || extra ? `<div class="ps-e">${extra || eff.join('<br>')}</div>` : ''}<div class="ps-p">${Tr`Değeri: ${fmtMoney(it.p)}`}</div>`;
+    const val = it.heir ? Tr`Ashcombe yadigârı · satılmaz (${G.heirN('found')}/10)` : Tr`Değeri: ${fmtMoney(it.p)}`;   // js/heirlooms.js
+    return `<div class="ps-big">${Icons.item(it.id, 'ic big')}</div><div class="ps-t">${it.n}</div><div class="ps-d">${it.d || ''}</div>${eff.length || extra ? `<div class="ps-e">${extra || eff.join('<br>')}</div>` : ''}<div class="ps-p">${val}</div>`;
   },
 
   /* ================= GÜNLÜK ================= */
@@ -1950,6 +1964,7 @@ const UI = {
       const fresh = m.tab !== RB && Handbook.unread();
       el.innerHTML = `<div class="p-head"><div class="p-title">${Tr`Günlük`}</div></div><div class="p-tabs">${Input.glyph('tabL')}${tabs.map((t, i) => `<span class="tab ${i === m.tab ? 'on' : ''}" data-tab="${i}">${t}${i === RB && fresh ? '<i class="tab-new"></i>' : ''}</span>`).join('')}${Input.glyph('tabR')}</div><div class="p-body"><div class="scroll jr">${Icons.iconize(this.journalTab(m.tab))}</div></div><div class="p-foot"><span class="pf-hint">${Input.glyph('tabL')}${Input.glyph('tabR')}<span>${Tr('Sekme')}</span></span>${this.footBtn('back', this.backLabel(m), 'pf-back')}</div>`;
       $$('.tab', el).forEach(n => (n.onclick = () => { m.tab = +n.dataset.tab; render(); }));
+      this.tabsInView(el);
       const pc = $('#jr-portrait', el);
       if (pc) Spr.portrait(pc.getContext('2d'), pc.width, pc.height, G.player.look, G.age);
       if (m.tab === RB) Handbook.bind(el);
@@ -2012,7 +2027,7 @@ const UI = {
       return h + `</div><p class="jr-note">${Tr`Her kasabada tanışabileceğin biri yaşıyor (haritada ♥). Onlarla her gün sohbet et, hediye ver. Yakınlık 80'e ulaştığında ve bir mülkün olduğunda evlenme teklif edebilirsin.`}</p>`;
     }
     if (t === 5) return this.bizJournal();
-    if (t === 6) return G.questJournal() + this.fieldJournal();
+    if (t === 6) return G.questJournal() + G.heirJournal() + this.fieldJournal();
     if (t === 7) return this.townsJournal();
     return this.guideHtml();
   },
@@ -2167,14 +2182,17 @@ const UI = {
     const done = () => { G.settings.guideSeen = true; G.saveSettings(); this.pop(m); if (onDone) onDone(); };
     const render = () => {
       const Pg = pages[pg], last = pg === pages.length - 1;
+      // üst şerit, noktalar ve düğmeler sabit; arası (wl-mid) ekrana sığmazsa kendi içinde kayar (kısa telefon ekranı)
       el.innerHTML = `<div class="wl-card">
         <div class="wl-top"><span class="wl-rope"></span><span class="wl-kick">${Tr`Rehber`} · ${pg + 1}/${pages.length}</span><span class="wl-rope"></span></div>
-        <div class="wl-medal">${Pg.portrait ? '<canvas id="wl-portrait" width="96" height="112"></canvas>' : Icons.glyph(Pg.ic, '#4a2e10')}</div>
-        <div class="wl-title">${Pg.t}</div>
+        <div class="wl-mid">
+        <div class="wl-hd"><div class="wl-medal">${Pg.portrait ? '<canvas id="wl-portrait" width="96" height="112"></canvas>' : Icons.glyph(Pg.ic, '#4a2e10')}</div>
+        <div class="wl-title">${Pg.t}</div></div>
         ${Pg.b && Pg.pre ? `<div class="wl-body">${Pg.b}</div>` : ''}
         ${Pg.tips ? `<div class="wl-tips">${Pg.tips.map(([ic, tx]) => `<div class="wl-tip"><span class="wl-ic">${Icons.glyph(ic, '#c9a45c')}</span><span>${tx}</span></div>`).join('')}</div>` : ''}
         ${Pg.b && !Pg.pre ? `<div class="wl-body">${Pg.b}</div>` : ''}
         ${last ? `<label class="wl-skip"><input type="checkbox" data-skip ${G.settings.guideNew === false ? 'checked' : ''}> ${Tr`Yeni hayatlarda bu rehberi gösterme`}</label>` : ''}
+        </div>
         <div class="wl-dots">${pages.map((_, i) => `<i class="${i === pg ? 'on' : ''}" data-pg="${i}"></i>`).join('')}</div>
         <div class="wl-btns">
           ${pg > 0 ? `<button class="st-btn nav" data-act="prev">${g('left')} ${Tr`Geri`}</button>` : `<button class="st-btn nav" data-act="skip">${Tr`Atla`}</button>`}
@@ -2182,6 +2200,9 @@ const UI = {
         </div></div>`;
       const pc = $('#wl-portrait', el);
       if (pc && P) Spr.portrait(pc.getContext('2d'), pc.width, pc.height, P.look, G.age);
+      // içerik kayıyorsa altı solar (devamı var); sona inince solma kalkar
+      const mid = $('.wl-mid', el), more = () => mid.classList.toggle('more', mid.scrollHeight - mid.scrollTop - mid.clientHeight > 4);
+      mid.onscroll = more; requestAnimationFrame(more);
       $$('[data-pg]', el).forEach(n => (n.onclick = () => { pg = +n.dataset.pg; Audio_.ui('move'); render(); }));
       $$('[data-act]', el).forEach(n => (n.onclick = () => act(n.dataset.act)));
       const sk = $('[data-skip]', el);
@@ -2494,6 +2515,7 @@ const UI = {
           <span class="st-btns"><button class="st-btn nav" data-act="reset">${Input.glyph('alt')} ${Tr`Sekmeyi Varsayılana Döndür`}</button><button class="st-btn nav pref" data-act="close">${Input.glyph('back')} ${Tr`Kaydet ve Kapat`}</button></span></div>`;
       $('[data-act="close"]', el).onclick = () => { Audio_.ui('ok'); m.onBack(); };
       $('[data-act="reset"]', el).onclick = () => m.opts.onAlt(m);
+      this.tabsInView(el);
       // ses kaydırıcıları: tıkla ya da sürükle; sürüklerken yalnızca ses ve görüntü güncellenir
       $$('[data-slider]', el).forEach(sl => {
         const k = sl.dataset.slider, row = sl.closest('.st-row');
@@ -3854,7 +3876,7 @@ const UI = {
   mmFoot() {
     const f = $('#mm-foot');
     if (!f) return;
-    f.innerHTML = (Input.device === 'touch' ? Tr('Seçmek için dokun') : Tr`${Input.glyph('confirm')} Seç &nbsp;&nbsp; Oyun kolu desteklenir`) + `<span class="mm-ver">v${GAME_VERSION}</span>`;
+    f.innerHTML = `<span class="mm-hint">${Input.device === 'touch' ? Tr('Seçmek için dokun') : Tr`${Input.glyph('confirm')} Seç &nbsp;&nbsp; Oyun kolu desteklenir`}</span><span class="mm-ver">v${GAME_VERSION}</span>`;
   },
   showMainMenu() {
     G.state = 'menu';
@@ -3872,7 +3894,9 @@ const UI = {
     items.push(['new', Tr('Yeni Hayat'), Tr('Bir karakter yarat ve 18 yaşında başla')]);
     items.push(['set', Tr('Ayarlar'), ''], ['ctrl', Tr('Kontroller'), ''], ['about', Tr('Hakkında'), '']);
     if (Platform.canQuit) items.push(['quit', Tr('Masaüstüne Çık'), '']);
-    $('#mm-items').innerHTML = items.map(([id, n, s], i) => `<div class="mm-item nav" data-id="${id}" style="--i:${i}"><div class="mm-n">${n}</div>${s ? `<div class="mm-s">${s}</div>` : ''}</div>`).join('');
+    // simge yalnızca telefon düzeninde görünür (css: .mm-ic)
+    const MMI = { cont: 'horse', load: 'chest', new: 'quill', set: 'gear', ctrl: 'pad', about: 'question', quit: 'door' };
+    $('#mm-items').innerHTML = items.map(([id, n, s], i) => `<div class="mm-item nav" data-id="${id}" style="--i:${i}"><span class="mm-ic">${Icons.glyph(MMI[id] || 'star', 'currentColor')}</span><div class="mm-tx"><div class="mm-n">${n}</div>${s ? `<div class="mm-s">${s}</div>` : ''}</div></div>`).join('');
     this.mmFoot();
     // son hayatın kartı: ekran görüntüsü, isim, yer, oynama süresi
     const card = $('#mm-card');
@@ -4095,6 +4119,7 @@ const UI = {
     const build = () => {
       // isim kutusu odaktayken sayfa yeniden çizilirse blur gelmez: yazı modu açık kalmasın
       Input.textFocus = false;
+      el.dataset.tab = tab;   // telefonda Hikâye adımında solda portrenin yerine belgenin arka yüzü (css: .create[data-tab])
       el.innerHTML = html();
       const nameIn = $('#cr-name', el);
       if (nameIn) {

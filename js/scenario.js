@@ -473,7 +473,7 @@ const Scenario = {
   },
 
   /* ---------------- ilerleme: oyunun tamamlanma yüzdesi ----------------
-     Hikâye bölümleri (45), ek hedefler (10), başarımlar (20) ve keşfedilen yerler (25). Hikâyesiz hayatta ağırlıklar
+     Hikâye bölümleri (45), ek hedefler (10), başarımlar (20), keşfedilen yerler (25) ve Ashcombe yadigârları (5). Hikâyesiz hayatta ağırlıklar
      kalan kalemlere dağılır. Günlük → Rehber (İlerleme ve Geçmiş Görevler) ve Görevler sekmesinde gösterilir */
   scnProgress() {
     const S = this.story, parts = [];
@@ -488,6 +488,7 @@ const Scenario = {
     add('ach', Tr('Başarımlar'), ACHIEVEMENTS.filter(a => A[a.id]).length, ACHIEVEMENTS.length, 20);
     const P = this.world ? this.world.pois.filter(p => !p.dyn) : [];
     add('map', Tr('Keşif'), P.filter(p => this.discovered.has(p.id)).length, P.length, 25);
+    if (typeof HEIRLOOMS !== 'undefined' && this.heirN) add('heir', Tr('Ashcombe yadigârları'), this.heirN('given'), HEIRLOOMS.length, 5);   // js/heirlooms.js
     const W = parts.reduce((a, p) => a + p.w, 0);
     return { pct: W ? parts.reduce((a, p) => a + p.w * p.have / p.total, 0) / W * 100 : 0, parts };
   },

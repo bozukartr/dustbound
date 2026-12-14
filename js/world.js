@@ -444,7 +444,7 @@ const RUIN_PLANS = {
   house: {
     w: 6, h: 5,
     m: ['BS.E', '|..d', 'T..H'], rug: [[1.6, 2.3, 2.6, 1.4, 'g', '#4a3424']],
-    loot: { '1,1': { note: 'hr_house' }, '4,1': { it: [['pocket_watch', 1]] }, '4,2': { it: [['coat_linen', 1]] }, '4,3': { it: [['harmonica', 1], ['bandage', 1]] } },
+    loot: { '1,1': { note: 'hr_house' }, '4,1': { $: 0.8, heir: 'hl_ring' }, '4,2': { it: [['coat_linen', 1]] }, '4,3': { it: [['harmonica', 1], ['bandage', 1]] } },
   },
   barracks: {
     w: 8, h: 6, hatch: [5, 4],
@@ -454,7 +454,7 @@ const RUIN_PLANS = {
     cellar: {
       m: ['bb.xxr', '......', 'x....H', 'n...!.'],
       loot: { '2,1': { it: [['dynamite', 2]] }, '4,1': { it: [['ammo_rifle', 20]] }, '5,1': { it: [['ammo_pistol', 18]] }, '6,1': { it: [['ammo_shotgun', 8]] },
-        '1,3': { it: [['bandage', 3]] }, '6,3': { lock: 4, $: 55, it: [['gold_bar', 1]], note: 'hr_payroll' }, '1,4': { it: [['beans', 2], ['coffee', 1]] } },
+        '1,3': { it: [['bandage', 3]] }, '6,3': { lock: 4, $: 55, it: [['gold_bar', 1]], note: 'hr_payroll', heir: 'hl_derringer' }, '1,4': { it: [['beans', 2], ['coffee', 1]] } },
     },
   },
 };
@@ -475,7 +475,7 @@ const ANNEX_PLAN = {   // ofisin tavanı salonunkinden alçak: uzun eşya (kitap
   cantina: { 6: ['$D=i', '.c..', 'G..h'], 5: ['D=$', 'c..', 'G..'] },
   bank: { 6: ['iD=$', '.c..', 'q..g'], 5: ['D=$', 'c..', 'q..'] },
   gambling: { 6: ['$D=$', '.c..', 'n..x'], 5: ['D=$', 'c..', 'n..'] },
-  county: { 6: ['iD=E', '.c..', 'a..h'], 5: ['D=i', 'c..', 'a..'] },
+  county: { 6: ['iD=$', '.c..', 'a..h'], 5: ['D=$', 'c..', 'a..'] },   // yargıcın delil kasası
 };
 /* Ofisin iç kaplaması ana binanın türüne göre (js/sprites.js IntDeco, js/scene3d.js): [döşeme, renk], [duvar, renk], halı rengi */
 const ANNEX_DECO = {
