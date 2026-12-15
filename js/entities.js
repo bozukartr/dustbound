@@ -827,7 +827,7 @@ class Player extends Ent {
     if (G.wheelOpen) return; // çark açıkken sağ analog yalnızca çarkı kontrol eder
     const sx = G.cam.sx(this.x), sy = G.cam.sy(this.y);
     if (I.device === 'kb') {
-      this.lockTarget = null;
+      this.lockTarget = null; this.autoT = null;
       // tuval CSS ile ölçeklenmiş olabilir (iç mekân yakınlaşması): ekran → tuval pikseli
       const r = G.canvasRect(), k = G.vw / r.width;
       const mx = (I.mouse.x - r.left) * k, my = (I.mouse.y - r.top) * k;
@@ -849,14 +849,14 @@ class Player extends Ent {
     const d = dist(this.x, this.y, e.x, e.y);
     return d >= 6 && d <= range * 1.05 && G.los(this.x, this.y, e.x, e.y);
   }
-  /* dir yönüne en uygun hedef: açı + mesafe + tehdit önceliği */
-  pickTarget(dir, cone, exclude, neutralOk) {
+  /* dir yönüne en uygun hedef: açı + mesafe + tehdit önceliği. minCls: yalnız bu sınıf ve üstü (ör. 2.5: saldıran) */
+  pickTarget(dir, cone, exclude, neutralOk, minCls) {
     const range = (this.W && this.W.range) || 200;
     let best = null, bs = Infinity;
     for (const e of G.ents) {
       if (e === exclude) continue;
       const cls = this.targetClass(e);
-      if (cls < 0 || (cls === 0 && !neutralOk && !this.deadeye)) continue;
+      if (cls < 0 || (cls === 0 && !neutralOk && !this.deadeye) || (minCls && cls < minCls)) continue;
       if (Math.abs(e.x - this.x) > range || Math.abs(e.y - this.y) > range) continue;
       const da = Math.abs(angDiff(dir, this.angTo(e)));
       const c = cls === 0 ? Math.min(cone, 0.3) : cone;
@@ -879,20 +879,31 @@ class Player extends Ent {
     const justAimed = this.aiming && !this._wasAiming;
     this._wasAiming = this.aiming;
     if (justAimed) { this.acqT = 0.3; this.lockSnap = 0; this.breakT = 0; }
-    if (stick !== null) this.rsAim = this.isArmed || !!W.melee;
+    if (stick !== null) { this.rsAim = this.isArmed || !!W.melee; this._stickT = G.t; }
     const aimingNow = this.aiming || this.rsAim;
     const facing = this.riding ? this.riding.ang : this.ang;
+    // dokunmatik (telefon): parmakla nişan zor; kilit geniş koniyle aranır, nişan açık kaldıkça (parmak sağ yarıda
+    // nişanı elle çevirmiyorsa) yeniden aranır, ekranda dokunulan hedef (Touch.tapAim) kilitlenir
+    const touch = I.device === 'touch';
     // --- kilit (L2 ile nişan alırken): L2'ye basınca en uygun hedefe kilitlenir ---
     let L = this.lockTarget;
-    if (!this.aiming || assist < 2) L = null;
+    if (!this.aiming || (assist < 2 && L !== this.tapL)) L = null;
+    const TL = this.tapLock;
+    if (TL) {
+      if (TL.e.dead || TL.e.remove || G.t - TL.t > 0.6) this.tapLock = null;
+      else if (this.aiming) { L = this.tapL = TL.e; this.tapLock = null; this.lockSnap = 0; this.acqT = 0; Input.rumble(0.12, 0.08, 40); }
+    }
+    if (L && L === this.tapL && assist < 2 && (L.dead || L.remove || !this.validTarget(L, range))) L = null;
     if (this.aiming && assist >= 2) {
-      const cone = assist >= 3 ? 1.25 : 0.9;
+      const cone = touch ? 1.6 : assist >= 3 ? 1.25 : 0.9;
       // basıştan sonraki kısa sürede hedef aranmaya devam eder (tam basış anında görünmüyor olabilir)
       if (!L && this.acqT > 0) {
         L = this.pickTarget(stick !== null ? stick : facing, cone, null, stick !== null);
+        if (!L && touch && stick === null) L = this.pickTarget(facing, Math.PI, null, false, 2.5);   // arkadaki saldırgan
         if (L) { this.lockSnap = 0; Input.rumble(0.12, 0.08, 40); }
       }
       this.acqT -= dt;
+      if (touch && !L && stick === null && this.acqT < -0.2 && !(G.t - (this._stickT || -9) < 1.5)) this.acqT = 0.01;
       // hedef bir an ağacın arkasına geçerse kilit hemen düşmez
       if (L && (L.dead || L.remove)) { L = null; this.relockT = 0.15; }
       else if (L && !this.validTarget(L, range)) { this.lostT = (this.lostT || 0) + dt; if (this.lostT > 0.4) { L = null; this.relockT = 0.15; } }
@@ -913,6 +924,16 @@ class Player extends Ent {
       if (!L && assist >= 2 && this.deadeye) L = this.pickTarget(this.aimAng, 0.7, null, true);
     }
     this.lockTarget = L;
+    if (L !== this.tapL) this.tapL = null;
+    // dokunmatik, nişan kapalı: Ateş'in döneceği hedef (yumuşak kilit; çevresinde soluk köşe işareti). Önündeki geniş
+    // konide en uygunu, yoksa menzildeki saldırgan; kasabalı (tarafsız) seçilmez
+    if (touch && !this.aiming && !this.rsAim && assist >= 1 && this.isArmed) {
+      if (!((this.autoChk -= dt) > 0)) {
+        this.autoChk = 0.15;
+        const A = this.autoT && !this.autoT.dead && this.validTarget(this.autoT, range) && Math.abs(angDiff(facing, this.angTo(this.autoT))) < 1.7 ? this.autoT : null;
+        this.autoT = this.pickTarget(facing, 1.4, null, false) || this.pickTarget(facing, Math.PI, null, false, 2.5) || A;
+      }
+    } else this.autoT = null;
     if (L) {
       // hızlı yaklaşma, ardından hedefi birebir takip (hareketli hedefte gecikme yok)
       const ta = this.angTo(L);
@@ -935,6 +956,8 @@ class Player extends Ent {
     const base = clamp(range * 0.3, 55, 130);
     this.aimDist = lerp(this.aimDist, base + m * 40, Math.min(1, dt * 5));
   }
+  /* Dokunmatikte nişansız ateşin hedefi (padAim seçer): ateş edilince nişan ona döner */
+  hipTarget() { const A = this.autoT; return A && !A.dead && !A.remove && !this.aiming && !this.rsAim && Input.device === 'touch' ? A : null; }
   /* Atış açısı: kilitliyken ve nişangah hedefin üstündeyse tam hedefe */
   /* Nişan oturması: L2 basılıyken nişangah fazla oynamazsa artar */
   steadyUpdate(dt) {
@@ -1112,6 +1135,9 @@ class Player extends Ent {
       return;
     }
     if (I.pressed('reload') && !(UI.curInteract && UI.curInteract.alt)) this.startReload();
+    // dokunmatik: nişan kapalıyken Ateş yumuşak kilitteki hedefe döner (oyuncu da ona döner)
+    const hip = !Wp.melee && (I.pressed('fire') || I.released('fire') || (I.device === 'touch' && I.down('fire'))) ? this.hipTarget() : null;
+    if (hip) { this.aimAng = this.angTo(hip); this.aimDist = dist(this.x, this.y, hip.x, hip.y); if (!this.riding) this.ang = this.aimAng; }
     if (Wp.melee) {
       if ((I.pressed('melee') || (I.pressed('fire') && !this.riding)) && this.meleeCd <= 0) {
         this.melee();
@@ -1135,7 +1161,9 @@ class Player extends Ent {
       else if (!I.down('fire')) this.draw_ = 0;
       return;
     }
-    if (I.pressed('fire') && this.fireCd <= 0 && this.reloadT <= 0) this.shoot();
+    // dokunmatikte Ateş basılı tutulunca seri atış (silahın hızında, biraz ağır)
+    const rep = I.device === 'touch' && I.down('fire') && !I.pressed('fire') && this.fireCd <= -0.08;
+    if ((I.pressed('fire') || rep) && this.fireCd <= 0 && this.reloadT <= 0 && !(rep && !(this.clip[this.weapon] > 0))) this.shoot();
   }
   startReload() {
     const Wp = this.W;
@@ -1169,12 +1197,13 @@ class Player extends Ent {
     this.spent = this.spent || {}; this.spent[this.weapon] = (this.spent[this.weapon] || 0) + 1;
     this.fireCd = Wp.rate;
     const lvl = G.skill('shooting');
-    let spread = Wp.spread * (1 - lvl * 0.05) * (this.aiming ? 1 : this.rsAim ? 1.7 : 2.6) * (this.riding && this.riding.spd > 60 ? 1.8 : 1) * (this.drunk > 30 ? 1.8 : 1) * (G.worn ? SURV.STAGE2_AIM : 1);   // bitkinken el titrer
+    const hip = this.hipTarget();
+    let spread = Wp.spread * (1 - lvl * 0.05) * (this.aiming ? 1 : this.rsAim || hip ? 1.7 : 2.6) * (this.riding && this.riding.spd > 60 ? 1.8 : 1) * (this.drunk > 30 ? 1.8 : 1) * (G.worn ? SURV.STAGE2_AIM : 1);   // bitkinken el titrer
     if (this.deadeye) spread *= 0.1;
     spread *= 1 - 0.45 * clamp((this.aimSteady || 0) / 0.7, 0, 1);   // nişan oturdukça dağılım daralır
     // nişan almadan ateş eden oyuncuya sağ tık (kolda L2) hatırlatılır; nişanla ateş edince öğrenilmiş sayılır
     if (this.aiming || this.deadeye) UI.coachLearn('aim');
-    else if ((this.hipN = (this.hipN || 0) + 1) === 1 || this.hipN % 3 === 0) UI.coachAim();
+    else if (!hip && ((this.hipN = (this.hipN || 0) + 1) === 1 || this.hipN % 3 === 0)) UI.coachAim();
     const n = Wp.pellets || 1;
     const sa = this.shotAng();
     const ox = this.x + Math.cos(sa) * 8, oy = this.y + Math.sin(sa) * 8;
@@ -1185,7 +1214,7 @@ class Player extends Ent {
     let shotHit = null;
     for (let i = 0; i < n; i++) {
       const a = sa + (Math.random() - 0.5) * spread * 2;
-      const hit = G.fireRay(ox, oy, a, Wp.range * G.hgRangeK(hk), Wp.dmg * (1 + lvl * 0.03), this, { weapon: this.weapon, gd: (this.aiming || this.rsAim) ? this.aimDist + rnd(6, 60) : 0 });
+      const hit = G.fireRay(ox, oy, a, Wp.range * G.hgRangeK(hk), Wp.dmg * (1 + lvl * 0.03), this, { weapon: this.weapon, gd: (this.aiming || this.rsAim || hip) ? this.aimDist + rnd(6, 60) : 0 });
       if (hit) shotHit = hit;
     }
     G.scnShot(shotHit);   // görev bölümünün isabet sayacı (js/scenario.js)
