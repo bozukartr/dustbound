@@ -279,7 +279,8 @@ const G = {
     const P = this.player = new Player(sx, sy, profile);
     P.money = BG.money;
     for (const k in BG.skills) this.skills[k].lv += BG.skills[k];
-    for (const id in BG.items) P.addItem(id, BG.items[id], true);
+    const kit = this.startKit(BG, profile.story !== false && !window.__testNoStory);
+    for (const id in kit) P.addItem(id, kit[id], true);
     for (const w of BG.weapons) P.giveWeapon(w, true);
     for (const a in BG.ammo) P.ammo[a] = BG.ammo[a];
     if (BG.weapons.includes('cattleman')) P.weapon = 'fists';
@@ -324,6 +325,13 @@ const G = {
     if (this.settings.guideNew !== false && !window.__testNoGuide) setTimeout(() => { if (this.state === 'play' && !UI.isModal()) UI.openWelcome(() => setTimeout(hints, 600)); else hints(); }, 700);
     else setTimeout(hints, 1200);
     this.saveGame(true);
+  },
+  /* Geçmişin başlangıç çantası. Hikâye ilk erzakı oyuncuya kendi aldırıyorsa (noFood: Sully'de "Karnını Doyur")
+     hikâyeli başlangıçta yiyecek verilmez; matara ve öbür eşyalar kalır. Karakter ekranı da bunu gösterir. */
+  startKit(BG, story) {
+    const SD = story ? STORIES[STORY_FOR_BG[BG.id]] : null, kit = {};
+    for (const id in BG.items) if (!(SD && SD.noFood && ITEMS[id] && ITEMS[id].c === 'food')) kit[id] = BG.items[id];
+    return kit;
   },
   initRomances() {
     const R = new RNG(this.seed + 900);

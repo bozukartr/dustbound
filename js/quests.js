@@ -1335,6 +1335,8 @@ const STORY_SULLY = [
 const STORIES = {
   sully: {
     id: 'sully', ach: 'story',
+    // çanta yiyeceksiz başlar: ikinci bölümde ilk erzakı mağazadan oyuncu alır (G.startKit)
+    noFood: true,
     title: () => Tr('Sully\'nin Senedi'),
     intro: () => Tr`Banka ailenin toprağına el koydu; sen ovada kaldın. Babanın eski komşusu, yaşlı çiftçi Dunham Sully'nin de tapusu çalınmış; Sully'ye yardım et.`,
     outro: () => Tr`Hikâye tamamlandı. Sully'nin çiftliği seni bekliyor.`,
