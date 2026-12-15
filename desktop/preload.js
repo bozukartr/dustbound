@@ -12,6 +12,9 @@ contextBridge.exposeInMainWorld('native', {
   store: {
     get: (key) => ipcRenderer.sendSync('store:get', key),
     set: (key, value) => ipcRenderer.sendSync('store:set', key, value),
+    // beklemeden yazar (kayıtlar): sonuç gelmez, yazılamazsa onError çağrılır
+    setAsync: (key, value) => ipcRenderer.send('store:setAsync', key, value),
+    onError: (cb) => ipcRenderer.on('store:error', (e, key, msg) => cb(key, msg)),
     remove: (key) => ipcRenderer.sendSync('store:remove', key),
   },
   steamInfo: () => ipcRenderer.sendSync('steam:info'),

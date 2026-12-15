@@ -3535,8 +3535,11 @@ class World {
       // adım süresi dolunca (World.STEP) sıra kareye döner: yüksek tazelemede de kare bütçesini aşmaz
       if (performance.now() - tY > World.STEP) { yield 0; tY = performance.now(); }
     }
+    // ot öbekleri ve kıyı canlandırması da ayrı adımlar: üçü birden tek adımda 15 ms'yi aşabiliyordu
+    if (performance.now() - tY > World.STEP) { yield 0; tY = performance.now(); }
     if (season !== 3) this.tufts(ox, oy, PW, PH, d, SH, RS, tx0, ty0, TW);
-    if (WS) this.waterAnimData(SH, WS, ox, oy, PW, PH, wout);
+    yield 0;
+    if (WS) yield* this.waterAnimData(SH, WS, ox, oy, PW, PH, wout);
   }
   /* Ot öbekleri ve kır çiçekleri: 9 piksellik titreşimli ızgarada, dünya konumundan seçilir (iki parçanın kesiştiği öbek iki
      yanda aynı çizilir: ek yeri görünmez). Çimen ve orman karosunda; yol kenarında, kumsalda ve kuru lekede yok. Zemin
@@ -3570,25 +3573,32 @@ class World {
      (suyun çekilip geldiği şerit) pikselleri satır sırasıyla; açık suda dalga çizgisi ve pırıltı noktaları. Yalnız
      çağıranın alanı (wout.x0..x1, y0..y1; melezde parçanın kenar payı dışarıda kalır). G: dalga evresi öbeği (0-5, kıyı
      boyunca değişir: köpük kıyı boyunca ilerler) | köpük deliği (8) | ıslak kum (16). X, Y alanın köşesine göre */
-  waterAnimData(SH, WS, ox, oy, PW, PH, wout) {
+  // satır satır; süre dolunca (World.STEP) durur (iki geçişlik döngü sulak parçada tek seferde 10 ms'yi buluyordu)
+  *waterAnimData(SH, WS, ox, oy, PW, PH, wout) {
     const bx0 = Math.max(0, wout.x0 - ox), bx1 = Math.min(PW, wout.x1 - ox), by0 = Math.max(0, wout.y0 - oy), by1 = Math.min(PH, wout.y1 - oy), WN = World.WN;
     const sd = (px, py) => SH.D[(py + SH.MG) * SH.RW + px + SH.MG] * (1 / 3);
-    let n = 0, nd = 0;
-    for (let py = by0; py < by1; py++) for (let px = bx0; px < bx1; px++) {
-      const w = WS[py * PW + px]; if (!w) continue;
-      const q = sd(px, py);
-      if (w === 1 ? q < 9.6 : q < 2.4) n++;
-      else if (w === 1 && q > 6 && hash2(ox + px, oy + py, 71) < 1 / 240) nd++;
+    let n = 0, nd = 0, tY = performance.now();
+    for (let py = by0; py < by1; py++) {
+      for (let px = bx0; px < bx1; px++) {
+        const w = WS[py * PW + px]; if (!w) continue;
+        const q = sd(px, py);
+        if (w === 1 ? q < 9.6 : q < 2.4) n++;
+        else if (w === 1 && q > 6 && hash2(ox + px, oy + py, 71) < 1 / 240) nd++;
+      }
+      if (performance.now() - tY > World.STEP) { yield 0; tY = performance.now(); }
     }
     const X = new Int16Array(n), Y = new Int16Array(n), Q = new Uint8Array(n), G = new Uint8Array(n), DS = new Float32Array(nd * 4);
     let i = 0, j = 0;
-    for (let py = by0; py < by1; py++) for (let px = bx0; px < bx1; px++) {
+    for (let py = by0; py < by1; py++) {
+      if (performance.now() - tY > World.STEP) { yield 0; tY = performance.now(); }
+      for (let px = bx0; px < bx1; px++) {
       const w = WS[py * PW + px]; if (!w) continue;
       const q = sd(px, py), wx = ox + px, wy = oy + py;
       if (w === 1 ? q < 9.6 : q < 2.4) {
         const ph = WN[(((wy * 1.9 + 51) | 0) & 255) << 8 | (((wx * 1.9 + 23) | 0) & 255)], g = Math.max(0, Math.min(5, Math.floor((ph - 0.5) * 18 + 3)));
         X[i] = wx - wout.x0; Y[i] = wy - wout.y0; Q[i] = Math.min(255, q * 16); G[i] = g | (hash2(wx, wy, 92) < 0.28 ? 8 : 0) | (w === 2 ? 16 : 0); i++;
       } else if (w === 1 && q > 6 && hash2(wx, wy, 71) < 1 / 240) { DS[j++] = wx; DS[j++] = wy; DS[j++] = 2 + Math.floor(hash2(wx, wy, 72) * 4); DS[j++] = hash2(wx, wy, 73) * 60; }
+      }
     }
     wout.n = n; wout.X = X; wout.Y = Y; wout.Q = Q; wout.G = G; wout.dash = DS;
   }

@@ -22,6 +22,23 @@ module.exports = {
       t.near(r.loadedManual, 123.45, 0.01, 'manuel kayıttaki para');
       t.near(r.loadedAuto, 999, 0.01, 'otomatik kayıttaki para');
     });
+    await t.step('oyun akarken otomatik kayıtta küçük resim ertelenir, oyun durunca (menü) alınır; elle kayıtta hemen', async () => {
+      await p.waitForFunction(() => G.state === 'play');
+      const r = await p.evaluate(async () => {
+        UI.closeAll(); await new Promise(res => setTimeout(res, 100));
+        const meta = () => G.slotMetaAll()[G.slot].auto;
+        G.saveGame(true);
+        const due = !!G._thumbDue, before = meta().thumb;
+        UI.openPause();
+        const after = meta().thumb, left = !!G._thumbDue;
+        UI.closeAll();
+        G.saveGame();   // elle: resim hemen
+        return { due, left, changed: !!after && after !== before, jpeg: /^data:image\/jpeg/.test(after || ''), manual: /^data:image\/jpeg/.test(G.slotMetaAll()[G.slot].manual.thumb || '') };
+      });
+      t.ok(r.due && !r.left, 'otomatik kayıtta resim beklemeye alındı, menü açılınca alındı', r);
+      t.ok(r.changed && r.jpeg, 'yuvada yeni küçük resim', r);
+      t.ok(r.manual, 'elle kayıtta resim hemen yazılır', r);
+    });
     await t.step('Kayıt Yükle ekranı yuvaları gösterir', async () => {
       await p.waitForFunction(() => G.state === 'play');
       await p.evaluate(() => UI.openSlots('load')); await t.sleep(300);

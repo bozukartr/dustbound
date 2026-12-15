@@ -7,6 +7,7 @@
   "scripts": {
     "test": "node tests/run.js",
     "test:i18n": "node tools/i18n-check.js en",
+    "perf": "node tools/perf-probe.js",
     "build:demo": "node tools/build-demo.js",
     "build:demo3d": "node tools/build-demo3d.js",
     "build:web": "node tools/build-web.js",

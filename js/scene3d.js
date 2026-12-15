@@ -689,11 +689,15 @@
       m.quad(P(...p0, CFH), P(...p1, CFH), P(...p1, 0), P(...p0, 0), col, [nx, 0, ny]);
     }
   }
-  function objects(W, tx0, ty0, tx1, ty1, OX, OZ, out, info) {
+  function objects(W, tx0, ty0, tx1, ty1, OX, OZ, out, info) { const g = objectTiles(W, tx0, ty0, tx1, ty1, OX, OZ, out, info); while (!g.next().done); }
+  /* Karo karo kurulur ve her karonun başında durulabilir (akışta büyük blok birkaç kareye yayılır: js/view3d.js).
+     Sıra ve rastgele sayı akışı tek seferde kurmakla aynıdır, çıktı da aynı. */
+  function* objectTiles(W, tx0, ty0, tx1, ty1, OX, OZ, out, info) {
     const rng = RNG(tx0 * 31 + ty0 * 17 + 3);
     const isF = (x, y, o) => x >= 0 && y >= 0 && x < WW && y < WH && W.obj[y * WW + x] === o;
     const day = typeof G !== 'undefined' ? G.day : 0, snowy = (tx, ty) => W.season === 3 && W.snowyTile(tx, ty);
     for (let ty = ty0; ty < ty1; ty++) for (let tx = tx0; tx < tx1; tx++) {
+      yield;
       if (tx < 0 || ty < 0 || tx >= WW || ty >= WH) continue;
       const i = ty * WW + tx, o = W.obj[i], cliff = isCliffT(W.tile[i]);
       if (cliff) cliffTile(W, out, tx, ty, OX, OZ);
@@ -865,16 +869,15 @@
   const BRASSC = C('#c8a040');
 
   /* ---------------- zemin dokusu ---------------- */
-  function tileTex(W, tx0, ty0, w, h) {
-    const bytes = new Uint8Array(w * h * 4);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+  // zemin dokusunun [y0, y1) satırları (pencere satır satır, birkaç kareye yayılarak da kurulabilir)
+  function tileRows(W, bytes, tx0, ty0, w, y0, y1) {
+    for (let y = y0; y < y1; y++) for (let x = 0; x < w; x++) {
       const gx = tx0 + x, gy = ty0 + y, o = (y * w + x) * 4;
       const ib = gx >= 0 && gy >= 0 && gx < WW && gy < WH, t = ib ? W.tile[gy * WW + gx] : T.GRASS;
       // kışın kar miktarı (oyunun snowyTile kuralı: karonun kendi payıyla 0.25 üstü karlı); suda kar yok
       const sn = ib && W.season === 3 && !isWaterT(t) ? Math.max(0, Math.min(1, W.snowAmt(gy * WW + gx, (hash2(gx, gy, 71) - 0.5) * 0.8))) : 0;
       bytes[o] = t; bytes[o + 1] = Math.round(sn * 255); bytes[o + 2] = isWaterT(t) ? Math.round(255 * W.waterTone(gx, gy)) : 0; bytes[o + 3] = 255;
     }
-    return bytes;
   }
   // karo türlerinin taban rengi: oyunun doğal tonu (TONE_NAT), yoksa TINFO rengi
   function palette() {
@@ -963,9 +966,26 @@
   }
   // dış nesneler: [tx0, tx1) × [ty0, ty1) karoları; kamp ateşleri ve yaprak döken ağaçlar (efektler için) ayrıca
   function objectsPart(gl, W, tx0, ty0, tx1, ty1) {
+    const job = objectsBegin(gl, W, tx0, ty0, tx1, ty1);
+    job.step(Infinity);
+    return job.finish();
+  }
+  /* Bölünebilir kurulum: step(until) süre dolana dek karo karo kurar (en az bir karo), bitince true; finish() objectsPart'ın
+     sonucunu verir. Sık ormanlı bir blok tek seferde 20 ms'yi aşabiliyordu (atla giderken kare takılması). */
+  function objectsBegin(gl, W, tx0, ty0, tx1, ty1) {
     const m = new Mesh(8192), info = { fires: [], leafy: [], herbs: [], arts: [], steam: [], regrow: false };
-    objects(W, tx0, ty0, tx1, ty1, 0, 0, m, info);
-    return Object.assign(info, { mesh: m.count ? new GPUMesh(gl, m) : null });
+    const it = objectTiles(W, tx0, ty0, tx1, ty1, 0, 0, m, info);
+    let done = false;
+    return {
+      step(until) {
+        while (!done) {
+          if (it.next().done) { done = true; break; }
+          if (performance.now() > until) break;
+        }
+        return done;
+      },
+      finish() { return Object.assign(info, { mesh: m.count ? new GPUMesh(gl, m) : null }); },
+    };
   }
   // demiryolu: orta noktası [x0, x1) × [z0, z1) (piksel) içinde kalan traversler ve ray dilimleri
   function railsPart(gl, W, x0, z0, x1, z1) {
@@ -975,13 +995,31 @@
   }
   // zemin penceresi: tek dörtgen; rengi gölgelendiricide karo dokusundan (karo türü), pencere kamerayla kayar
   function terrainPart(gl, W, tx0, ty0, tw, th) {
-    const gm = new Mesh(16);
-    gm.set({ mat: MAT.TERRAIN, flags: 0, param: 0 });
-    const x0 = tx0 * 16, z0 = ty0 * 16, x1 = (tx0 + tw) * 16, z1 = (ty0 + th) * 16;
-    gm.quad([x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1], [0.4, 0.5, 0.3], [0, 1, 0]);
-    const tex = D3.renderer.tileTexture(tileTex(W, tx0, ty0, tw, th), tw, th);
-    return { mesh: new GPUMesh(gl, gm), ground: true, tex, rect: [tx0, ty0, tw, th] };
+    const job = terrainBegin(gl, W, tx0, ty0, tw, th);
+    job.step(Infinity);
+    return job.finish();
+  }
+  /* Bölünebilir zemin penceresi: step(until) süre dolana dek satır satır (en az bir satır), bitince true; finish()
+     terrainPart'ın sonucunu verir. 256×256 karoluk pencere tek seferde 4-17 ms sürüyordu (yolda birkaç saniyede bir) */
+  function terrainBegin(gl, W, tx0, ty0, tw, th) {
+    const bytes = new Uint8Array(tw * th * 4);
+    let y = 0;
+    return {
+      rect: [tx0, ty0, tw, th],
+      step(until) {
+        while (y < th) { tileRows(W, bytes, tx0, ty0, tw, y, y + 1); y++; if (performance.now() > until) break; }
+        return y >= th;
+      },
+      finish() {
+        const gm = new Mesh(16);
+        gm.set({ mat: MAT.TERRAIN, flags: 0, param: 0 });
+        const x0 = tx0 * 16, z0 = ty0 * 16, x1 = (tx0 + tw) * 16, z1 = (ty0 + th) * 16;
+        gm.quad([x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1], [0.4, 0.5, 0.3], [0, 1, 0]);
+        const tex = D3.renderer.tileTexture(bytes, tw, th);
+        return { mesh: new GPUMesh(gl, gm), ground: true, tex, rect: [tx0, ty0, tw, th] };
+      },
+    };
   }
 
-  Object.assign(D3, { STD, buildingPart, objectsPart, railsPart, terrainPart, palette, poleDir, signRuns });
+  Object.assign(D3, { STD, buildingPart, objectsPart, objectsBegin, railsPart, terrainPart, terrainBegin, palette, poleDir, signRuns });
 })();

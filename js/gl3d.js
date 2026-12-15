@@ -22,8 +22,9 @@ const D3 = window.D3 = window.D3 || {};
     mul: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
     dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
     cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
-    len: (a) => Math.hypot(a[0], a[1], a[2]),
-    norm: (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
+    // Math.hypot üç argümanla yavaş ve her çağrıda bellek ayırır (ağ kurarken binlerce kez çağrılır)
+    len: (a) => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]),
+    norm: (a) => { const l = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
     lerp: (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t],
   };
   const M4 = {
@@ -105,18 +106,23 @@ const D3 = window.D3 = window.D3 || {};
 
   /* ---------------- gürültü (JS) ---------------- */
   function hash3(x, y, z) { let h = (x * 374761393 + y * 668265263 + z * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+  // değer gürültüsü (çağrı başına kapanış ayırmaz: kaya ve taç öbekleri köşe başına çağırır)
   function noise3(x, y, z) {
     const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = x - xi, yf = y - yi, zf = z - zi;
-    const s = (t) => t * t * (3 - 2 * t), u = s(xf), v = s(yf), w = s(zf);
-    const L = (a, b, t) => a + (b - a) * t;
-    const h = (i, j, k) => hash3(xi + i, yi + j, zi + k);
-    return L(L(L(h(0, 0, 0), h(1, 0, 0), u), L(h(0, 1, 0), h(1, 1, 0), u), v), L(L(h(0, 0, 1), h(1, 0, 1), u), L(h(0, 1, 1), h(1, 1, 1), u), v), w);
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
+    const h000 = hash3(xi, yi, zi), h100 = hash3(xi + 1, yi, zi), h010 = hash3(xi, yi + 1, zi), h110 = hash3(xi + 1, yi + 1, zi);
+    const h001 = hash3(xi, yi, zi + 1), h101 = hash3(xi + 1, yi, zi + 1), h011 = hash3(xi, yi + 1, zi + 1), h111 = hash3(xi + 1, yi + 1, zi + 1);
+    const a0 = h000 + (h100 - h000) * u, a1 = h010 + (h110 - h010) * u, b0 = h001 + (h101 - h001) * u, b1 = h011 + (h111 - h011) * u;
+    const c0 = a0 + (a1 - a0) * v, c1 = b0 + (b1 - b0) * v;
+    return c0 + (c1 - c0) * w;
   }
   function RNG(seed) { let s = seed >>> 0 || 1; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
   /* ---------------- geometri kurucu ----------------
      Köşeler doğrudan 32 baytlık düzene yazılır: konum 3f, normal 3f, renk 4u8 (a = malzeme), ek 4u8 (kemik, rüzgâr,
      bayrak, parametre). Dönüşüm yığını: döndürme + öteleme (+ ölçek); normaller aynı matrisle döner. */
+  // ağ kurucunun karalama alanı: üçgenin üç köşesi (konum 3 + normal 3)
+  const SV = new Float64Array(18);
   class Mesh {
     constructor(cap = 8192) {
       this.cap = cap; this.buf = new ArrayBuffer(cap * 32);
@@ -134,13 +140,17 @@ const D3 = window.D3 = window.D3 || {};
     set(o) { Object.assign(this.st, o); return this; }
     push(m) { this.stack.push(this.M); this.M = M4.mul(this.M, m); return this; }
     pop() { this.M = this.stack.pop(); return this; }
-    vw(p, n, c) {
+    vw(p, n, c) { const T = SV; T[0] = p[0]; T[1] = p[1]; T[2] = p[2]; T[3] = n[0]; T[4] = n[1]; T[5] = n[2]; this.put(0, c); }
+    // karalama alanındaki (SV[o..o+5]: konum, normal) köşeyi yazar. Ondalıklı sayılar argüman olarak geçmez: V8 satır içine
+    // alınmayan çağrıda her birini kutular (yığında sayı nesnesi), üçgen başına onlarca çöp nesne demek
+    put(o, c) {
       if (this.count >= this.cap) this.grow();
-      const i = this.count++, f = i * 8, b = i * 32, st = this.st, bb = this.bb;
-      this.f32[f] = p[0]; this.f32[f + 1] = p[1]; this.f32[f + 2] = p[2];
-      this.f32[f + 3] = n[0]; this.f32[f + 4] = n[1]; this.f32[f + 5] = n[2];
-      if (p[0] < bb[0]) bb[0] = p[0]; if (p[1] < bb[1]) bb[1] = p[1]; if (p[2] < bb[2]) bb[2] = p[2];
-      if (p[0] > bb[3]) bb[3] = p[0]; if (p[1] > bb[4]) bb[4] = p[1]; if (p[2] > bb[5]) bb[5] = p[2];
+      const i = this.count++, f = i * 8, b = i * 32, st = this.st, bb = this.bb, F = this.f32, T = SV;
+      const px = T[o], py = T[o + 1], pz = T[o + 2];
+      F[f] = px; F[f + 1] = py; F[f + 2] = pz;
+      F[f + 3] = T[o + 3]; F[f + 4] = T[o + 4]; F[f + 5] = T[o + 5];
+      if (px < bb[0]) bb[0] = px; if (py < bb[1]) bb[1] = py; if (pz < bb[2]) bb[2] = pz;
+      if (px > bb[3]) bb[3] = px; if (py > bb[4]) bb[4] = py; if (pz > bb[5]) bb[5] = pz;
       const u = this.u8;
       u[b + 24] = Math.max(0, Math.min(255, Math.round(c[0] * 255)));
       u[b + 25] = Math.max(0, Math.min(255, Math.round(c[1] * 255)));
@@ -148,21 +158,39 @@ const D3 = window.D3 = window.D3 || {};
       u[b + 27] = c[3] !== undefined ? c[3] : st.mat;
       u[b + 28] = st.bone;
       let w = st.wind;
-      if (w && st.windH > 0) w *= Math.max(0, Math.min(1, (p[1] - st.windBase) / st.windH));
+      if (w && st.windH > 0) w *= Math.max(0, Math.min(1, (py - st.windBase) / st.windH));
       u[b + 29] = Math.round(Math.max(0, Math.min(1, w)) * 255);
       u[b + 30] = st.flags;
       u[b + 31] = Math.round(Math.max(0, Math.min(1, st.param)) * 255);
     }
-    // yerel üçgen: dönüşüm uygulanır, sargı normale göre düzeltilir
+    // yerel üçgen: dönüşüm uygulanır, sargı normale göre düzeltilir. Ara vektörler dizi yerine sayı: sahne parçası
+    // kurulurken üçgen başına ~13 küçük dizi ayrılıyordu (saniyede yüzlerce MB çöp, sık GC duraklaması)
     tri(a, b, c, na, nb, nc, ca, cb, cc) {
       const M = this.M;
-      const A = M4.xform(M, a), B = M4.xform(M, b), Cc = M4.xform(M, c);
-      const NA = V3.norm(M4.xdir(M, na)), NB = V3.norm(M4.xdir(M, nb || na)), NC = V3.norm(M4.xdir(M, nc || na));
-      const fn = V3.cross(V3.sub(B, A), V3.sub(Cc, A));
-      const avg = [NA[0] + NB[0] + NC[0], NA[1] + NB[1] + NC[1], NA[2] + NB[2] + NC[2]];
-      const cb2 = cb || ca, cc2 = cc || ca;
-      if (V3.dot(fn, avg) < 0) { this.vw(A, NA, ca); this.vw(Cc, NC, cc2); this.vw(B, NB, cb2); }
-      else { this.vw(A, NA, ca); this.vw(B, NB, cb2); this.vw(Cc, NC, cc2); }
+      const m0 = M[0], m1 = M[1], m2 = M[2], m4 = M[4], m5 = M[5], m6 = M[6], m8 = M[8], m9 = M[9], m10 = M[10];
+      const a0 = a[0], a1 = a[1], a2 = a[2], b0 = b[0], b1 = b[1], b2 = b[2], c0 = c[0], c1 = c[1], c2 = c[2];
+      const Ax = m0 * a0 + m4 * a1 + m8 * a2 + M[12], Ay = m1 * a0 + m5 * a1 + m9 * a2 + M[13], Az = m2 * a0 + m6 * a1 + m10 * a2 + M[14];
+      const Bx = m0 * b0 + m4 * b1 + m8 * b2 + M[12], By = m1 * b0 + m5 * b1 + m9 * b2 + M[13], Bz = m2 * b0 + m6 * b1 + m10 * b2 + M[14];
+      const Cx = m0 * c0 + m4 * c1 + m8 * c2 + M[12], Cy = m1 * c0 + m5 * c1 + m9 * c2 + M[13], Cz = m2 * c0 + m6 * c1 + m10 * c2 + M[14];
+      nb = nb || na; nc = nc || na;
+      let x = na[0], y = na[1], z = na[2];
+      let NAx = m0 * x + m4 * y + m8 * z, NAy = m1 * x + m5 * y + m9 * z, NAz = m2 * x + m6 * y + m10 * z;
+      let l = Math.sqrt(NAx * NAx + NAy * NAy + NAz * NAz) || 1; NAx /= l; NAy /= l; NAz /= l;
+      x = nb[0]; y = nb[1]; z = nb[2];
+      let NBx = m0 * x + m4 * y + m8 * z, NBy = m1 * x + m5 * y + m9 * z, NBz = m2 * x + m6 * y + m10 * z;
+      l = Math.sqrt(NBx * NBx + NBy * NBy + NBz * NBz) || 1; NBx /= l; NBy /= l; NBz /= l;
+      x = nc[0]; y = nc[1]; z = nc[2];
+      let NCx = m0 * x + m4 * y + m8 * z, NCy = m1 * x + m5 * y + m9 * z, NCz = m2 * x + m6 * y + m10 * z;
+      l = Math.sqrt(NCx * NCx + NCy * NCy + NCz * NCz) || 1; NCx /= l; NCy /= l; NCz /= l;
+      // yüz normali (B − A) × (C − A), köşe normallerinin toplamıyla karşılaştırılır
+      const ux = Bx - Ax, uy = By - Ay, uz = Bz - Az, vx = Cx - Ax, vy = Cy - Ay, vz = Cz - Az;
+      const fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx;
+      const cb2 = cb || ca, cc2 = cc || ca, T = SV;
+      T[0] = Ax; T[1] = Ay; T[2] = Az; T[3] = NAx; T[4] = NAy; T[5] = NAz;
+      T[6] = Bx; T[7] = By; T[8] = Bz; T[9] = NBx; T[10] = NBy; T[11] = NBz;
+      T[12] = Cx; T[13] = Cy; T[14] = Cz; T[15] = NCx; T[16] = NCy; T[17] = NCz;
+      if (fx * (NAx + NBx + NCx) + fy * (NAy + NBy + NCy) + fz * (NAz + NBz + NCz) < 0) { this.put(0, ca); this.put(12, cc2); this.put(6, cb2); }
+      else { this.put(0, ca); this.put(6, cb2); this.put(12, cc2); }
     }
     quad(a, b, c, d, col, n) {
       const nn = n || V3.norm(V3.cross(V3.sub(b, a), V3.sub(d, a)));
@@ -187,30 +215,41 @@ const D3 = window.D3 = window.D3 || {};
     }
     /* parametrik yüzey: P(u, v) -> yerel konum; normaller merkezden dışa */
     surf(nu, nv, P, col, center, closedU = true) {
-      const pts = [];
-      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) pts.push(P(i / nu, j / nv));
+      const W = nu + 1, N = W * (nv + 1), pts = new Array(N);
+      for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) pts[k++] = P(i / nu, j / nv);
       const at = (i, j) => {
-        if (closedU) { i = ((i % nu) + nu) % nu; } else i = Math.max(0, Math.min(nu, i));
-        j = Math.max(0, Math.min(nv, j));
-        return pts[j * (nu + 1) + i];
+        if (closedU) { i = ((i % nu) + nu) % nu; } else i = i < 0 ? 0 : i > nu ? nu : i;
+        j = j < 0 ? 0 : j > nv ? nv : j;
+        return pts[j * W + i];
       };
-      const nor = [];
-      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
-        const du = V3.sub(at(i + 1, j), at(i - 1, j)), dv = V3.sub(at(i, j + 1), at(i, j - 1));
-        let n = V3.cross(dv, du);
-        const p = at(i, j);
-        if (V3.len(n) < 1e-6) n = V3.sub(p, center);
-        n = V3.norm(n);
-        if (V3.dot(n, V3.sub(p, center)) < 0) n = V3.mul(n, -1);
-        nor.push(n);
+      // normaller: komşu farklarının vektörel çarpımı (sayılarla); dejenere noktada merkezden dışa
+      const nor = new Array(N), qx = center[0], qy = center[1], qz = center[2];
+      for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++, k++) {
+        const u1 = at(i + 1, j), u0 = at(i - 1, j), v1 = at(i, j + 1), v0 = at(i, j - 1), p = at(i, j);
+        const dux = u1[0] - u0[0], duy = u1[1] - u0[1], duz = u1[2] - u0[2];
+        const dvx = v1[0] - v0[0], dvy = v1[1] - v0[1], dvz = v1[2] - v0[2];
+        let nx = dvy * duz - dvz * duy, ny = dvz * dux - dvx * duz, nz = dvx * duy - dvy * dux;
+        const px = p[0] - qx, py = p[1] - qy, pz = p[2] - qz;
+        if (Math.sqrt(nx * nx + ny * ny + nz * nz) < 1e-6) { nx = px; ny = py; nz = pz; }
+        const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+        nx /= l; ny /= l; nz /= l;
+        if (nx * px + ny * py + nz * pz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+        nor[k] = [nx, ny, nz];
       }
       const cf = typeof col === 'function' ? col : () => col;
-      const cols = pts.map((p, k) => cf(p, nor[k]));
+      const cols = new Array(N);
+      for (let k = 0; k < N; k++) cols[k] = cf(pts[k], nor[k]);
+      // üçgenin iki katı alanı (yüz normalinin boyu): dejenere üçgen atlanır
+      const area = (a, b, c) => {
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+        const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+        return Math.sqrt(x * x + y * y + z * z);
+      };
       for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
-        const k00 = j * (nu + 1) + i, k10 = k00 + 1, k01 = k00 + nu + 1, k11 = k01 + 1;
+        const k00 = j * W + i, k10 = k00 + 1, k01 = k00 + W, k11 = k01 + 1;
         const a = pts[k00], b = pts[k10], c = pts[k11], d = pts[k01];
-        if (V3.len(V3.cross(V3.sub(b, a), V3.sub(c, a))) > 1e-9) this.tri(a, b, c, nor[k00], nor[k10], nor[k11], cols[k00], cols[k10], cols[k11]);
-        if (V3.len(V3.cross(V3.sub(c, a), V3.sub(d, a))) > 1e-9) this.tri(a, c, d, nor[k00], nor[k11], nor[k01], cols[k00], cols[k11], cols[k01]);
+        if (area(a, b, c) > 1e-9) this.tri(a, b, c, nor[k00], nor[k10], nor[k11], cols[k00], cols[k10], cols[k11]);
+        if (area(a, c, d) > 1e-9) this.tri(a, c, d, nor[k00], nor[k11], nor[k01], cols[k00], cols[k11], cols[k01]);
       }
     }
     /* elipsoit (isteğe bağlı gürültülü yarıçap: taç öbekleri, kaya); ymin: alttan kesme */
