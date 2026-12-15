@@ -1226,6 +1226,9 @@ const Spr = {
       g.fillStyle = 'rgba(255,220,170,0.14)'; if (v <= 2) g.fillRect(r[0], r[1], r[2], 1); else g.fillRect(v === 4 ? r[0] + r[2] - 1 : r[0], r[1], 1, r[3]);
       g.fillStyle = 'rgba(0,0,0,0.16)'; if (v <= 2) g.fillRect(r[0], r[1] + r[3], r[2], 2);
     }
+    // oyuncunun evi (js/homestead.js): kasalı kapılar (eşik, iki dikme, açık kanat) ve yapımı süren bölmelerin iskeleti
+    for (const [lx, ly, v] of floorDoors(b)) this.homeDoor(g, X + lx * TS, Y + ly * TS, v, WD);
+    for (const r of floorFrames(b)) this.homeFrame(g, X + r.x * TS, Y + r.y * TS, r.v);
     // ön duvar pencereleri (üst katta öndeki odaların ortasında; mahzende pencere yok)
     const nWin = Math.max(1, Math.floor(b.w / 3)), cel = b.floor === -1;
     const wins = cel ? [] : up ? upWins(b).map(x => X + x) : Array.from({ length: nWin }, (_, k) => X + (k + 0.5) * W / nWin);
@@ -1244,6 +1247,25 @@ const Spr = {
       if (isFurnO(o)) this.furn(g, o, cx, cy, world, i, b, hash2(tx, ty, 17));
       else { Spr.object(g, g, o, cx, cy, hash2(tx, ty, 77), world); if (world.searched && world.searched.has(searchKey(b, i))) this.furnOpen(g, o, cx, cy, i); }
     }
+  },
+  /* Evin bölmesindeki kasalı kapı: x, y karonun sol üst köşesi; v 1 (karonun kuzey kenarı) ya da 8 (doğu kenarı) */
+  homeDoor(g, x, y, v, WD = '#3a2818') {
+    if (v === 1) {
+      g.fillStyle = '#8a6a44'; g.fillRect(x + 2, y, 12, 6); g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(x + 2, y + 5, 12, 1);
+      g.fillStyle = WD; g.fillRect(x, y, 2, 6); g.fillRect(x + 14, y, 2, 6);
+      g.fillStyle = '#6a4428'; g.fillRect(x + 2, y + 6, 1.5, 8); g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(x + 3.5, y + 6, 1, 8);
+    } else {
+      g.fillStyle = '#8a6a44'; g.fillRect(x + 11, y + 2, 5, 12);
+      g.fillStyle = WD; g.fillRect(x + 11, y, 5, 2); g.fillRect(x + 11, y + 14, 5, 2);
+      g.fillStyle = '#6a4428'; g.fillRect(x + 3, y + 2, 8, 1.5); g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(x + 3, y + 3.5, 8, 1);
+    }
+  },
+  /* Yapımı süren bölme: açık renk ham kereste, aralıklı dikmeler */
+  homeFrame(g, x, y, v) {
+    const r = v === 1 ? [x, y + 1, 16, 4] : [x + 12, y, 3, 16];
+    g.fillStyle = '#b8925a'; g.fillRect(r[0], r[1], r[2], r[3]);
+    g.fillStyle = '#7a5a34';
+    for (let k = 0; k <= 16; k += 7.5) { if (v === 1) g.fillRect(x + Math.min(k, 14.5), y, 1.5, 6); else g.fillRect(x + 11, y + Math.min(k, 14.5), 5, 1.5); }
   },
   /* Aranmış eşya (js/ruins.js): çekmeceler dışarıda, kapaklar açık, içi karanlık; önüne kâğıtlar dökülmüş */
   furnOpen(g, o, cx, cy, i) {

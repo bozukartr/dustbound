@@ -696,6 +696,7 @@ const HOME_FW = 18, HOME_FH = 11, DEED_PRICE = 50, HOME_FINE = 25;
    HOME_RUGS: halılar (w x h karo, k: desen; IntDeco.rugAt ile aynı), rengi RUG_COLS'tan seçilir. */
 const HOME_FURN_CATS = [
   { id: 'sleep', n: 'Yatak Odası' }, { id: 'kitchen', n: 'Mutfak' }, { id: 'sit', n: 'Oturma' }, { id: 'decor', n: 'Süs' }, { id: 'rug', n: 'Halılar' },
+  { id: 'build', n: 'Yapı' },
 ];
 const HOME_FURN = {
   B: { n: 'Yatak', c: 'sleep', p: 3, d: 'Uyur, oyunu kaydedersin. Evde en az bir yatak kalmalı.' },
@@ -735,6 +736,12 @@ const HOME_RUGS = {
   R6: { n: 'Büyük İşlemeli Halı', k: 'o', w: 4, h: 3, p: 6 },
 };
 const RUG_COLS = ['#6a3a2a', '#5a1a24', '#1e3a4a', '#2e4a3e', '#5a3a24', '#3a2a4a', '#7a5a2a'];
+/* Yapı işleri (bölmeler): karo kenarına örülür, ustalar hrs saatte bitirir (yanında çalışırsan hızlanır). Kapı: duvarsız
+   kasalı geçit, açık kanadıyla. Yıkmak hemen olur, para geri gelmez; bitmemiş işten vazgeçilirse para geri verilir. */
+const HOME_BUILD = {
+  Y1: { n: 'Bölme Duvar', p: 1.2, hrs: 1, d: 'Karonun kenarına örülür; odaları ayırır.' },
+  Y2: { n: 'Kapı', p: 2.5, hrs: 1.5, d: 'İki oda arasında kasalı, kanatlı geçit.' },
+};
 
 /* ---- İşletmeler ----
    GOODS: toptan mal türleri. src: [bina tipi, fiyat çarpanı]; ilki asıl üretici (kendi zincirin olursa ucuz).
