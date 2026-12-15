@@ -92,12 +92,13 @@
   }
 
   /* ---------------- bina ---------------- */
+  const wallH = (b) => b.def.tall ? 52 : b.type === 'house' || b.type.startsWith('hs_') ? 34 : b.type === 'church' ? 44 : 38;
   function building(b, W, OX, OZ) {
     const m = new Mesh(24000);
     const d = b.def, type = b.type, rng = RNG(b.x * 977 + b.y * 131 + 7);
     const X0 = b.x * 16 - OX, Z0 = b.y * 16 - OZ, Wd = b.w * 16, Hd = b.h * 16, X1 = X0 + Wd, Z1 = Z0 + Hd;
     const gable = GABLE.has(type), gz = GABLE_Z.has(type);
-    const Hw = d.tall ? 52 : type === 'house' || type.startsWith('hs_') ? 34 : type === 'church' ? 44 : 38;
+    const Hw = wallH(b);
     const wallC = C(d.wall || '#8a6a48'), roofC = C(d.roof || '#4a3424'), trim = mixc(wallC, C('#e8dcc0'), 0.55);
     const extMat = d.brick ? MAT.BRICK : LOGW.has(type) ? MAT.LOG : type === 'stable' || type === 'barn' ? MAT.PLANKV : type === 'church' || type === 'doctor' ? MAT.PLASTER : MAT.PLANKH;
     const S = STD[type] || [['plank', '#7a5a3a'], ['paper', '#8a7058']];
@@ -317,7 +318,12 @@
     }
     if (enter) {
       if (up) { m.push(M4.translate(0, FH, 0)); interior(m, b, W, OX, OZ, Hw, rng); m.pop(); }
-      else interior(m, b, W, OX, OZ, Hw, rng);
+      else {
+        // oyuncunun kendi evi: planın halıları (kademe planı ya da kendi döşediği plan, js/homestead.js)
+        const pl = b.home !== undefined && !cel && typeof planOfB === 'function' ? planOfB(b) : null;
+        if (pl && pl.rug) for (const r of pl.rug) rug3D(m, X0 + r[0] * 16, Z0 + r[1] * 16, r[2] * 16, r[3] * 16, r[4], r[5], richB(b));
+        interior(m, b, W, OX, OZ, Hw, rng);
+      }
     }
     // merdiven (js/world.js STAIR) iki katta da aynı; üst kattayken döşeme kolun boşluğu dışında her yeri örter
     if (UPP) {
@@ -490,6 +496,154 @@
   }
 
   /* ---------------- iç mekân ---------------- */
+  /* Tek eşya: x, z karonun ortası; wz arka duvara dayanan eşyanın z'si. at(lx, ly): binanın yerel karosundaki nesne
+     (komşuya göre: yan yana kanepe, tezgâh ve sıra birleşir, masanın boş yanlarında sandalye olur). Evi düzenlerken elde
+     tutulan eşyanın modeli de buradan kurulur (furnGhost) */
+  const BLANKET = ['#8a2a2a', '#2a4a6a', '#6a5a2a', '#4a6a3a'];
+  function furnItem(m, b, o, lx, ly, x, z, wz, at, Hw, rng, ruin, opened) {
+    const L = at(lx - 1, ly) === o, R = at(lx + 1, ly) === o;
+    switch (o) {
+      case O.COUNTER: FURN.counter(m, x, z, b.type === 'bank' ? 'bank' : 'counter', L, R); break;
+      case O.BAR: FURN.counter(m, x, z, 'bar', L, R); break;
+      case O.TICKET: FURN.counter(m, x, z, 'ticket', L, R); break;
+      case O.TABLE: case O.CARDTABLE: {
+        FURN.table(m, x, z, 6.5, o === O.CARDTABLE, rng);
+        const room = (xx) => xx >= 1 && xx <= b.w - 2 && !at(xx, ly) && !(xx === b.w >> 1 && ly >= b.h - 3);
+        if (room(lx - 1)) FURN.chair(m, x - 11, z, 0);
+        if (room(lx + 1)) FURN.chair(m, x + 11, z, Math.PI);
+        break;
+      }
+      case O.CHAIR: FURN.chair(m, x, z, at(lx, ly - 1) === O.DESK || at(lx - 1, ly - 1) === O.DESK ? -Math.PI / 2 : Math.PI / 2); break;
+      case O.STOOL: FURN.stool(m, x, z); break;
+      case O.PIANO: FURN.piano(m, x, z); break;
+      case O.BED: FURN.bed(m, x, z + 8, 28, ruin ? '#5a5048' : BLANKET[Math.floor(rng() * BLANKET.length)]); if (opened(lx, ly)) FURN.strewn(m, x + 9, z + 10, rng); break;
+      case O.STOVE: FURN.stove(m, x, z, Hw - 1, ruin, ruin && opened(lx, ly)); break;
+      case O.DESK: FURN.desk(m, x - 7, x + 22, z, rng, opened(lx, ly), ruin); break;
+      case O.CELL: FURN.cell(m, x, z, L || R, at(lx, ly - 1) === o || at(lx, ly + 1) === o); break;
+      case O.PEW: FURN.pew(m, x, z, L, R); break;
+      case O.ALTAR: FURN.altar(m, x - 6, z); break;
+      case O.LECTERN: FURN.lectern(m, x, z); break;
+      case O.ORGAN: FURN.organ(m, x, wz); break;
+      case O.SAFE: FURN.safe(m, x, wz, opened(lx, ly)); break;
+      case O.TUB: FURN.tub(m, x, z); break;
+      case O.BCHAIR: FURN.bchair(m, x, z); break;
+      case O.RACK: FURN.rack(m, x, wz); break;
+      case O.WORKBENCH: FURN.workbench(m, x, z, b.type === 'butcher'); break;
+      case O.STALL: FURN.stall(m, x, z); break;
+      case O.SHELF: FURN.shelf(m, x, wz, rng); if (opened(lx, ly)) FURN.strewn(m, x, z + 6, rng); break;
+      case O.BOOKCASE: FURN.bookcase(m, x, wz, rng); if (opened(lx, ly)) FURN.strewn(m, x, z + 6, rng); break;
+      case O.CABINET: FURN.cabinet(m, x, wz, 18, '#5a3a22', opened(lx, ly)); break;
+      case O.WARDROBE: FURN.wardrobe(m, x, wz, opened(lx, ly)); break;
+      case O.DRESSER: FURN.dresser(m, x, wz, opened(lx, ly), ruin); break;
+      case O.GCLOCK: FURN.clock(m, x, wz); break;
+      case O.FIREPLACE: FURN.fireplace(m, x, wz); break;
+      case O.OVEN: FURN.oven(m, x, wz); break;
+      case O.WASHSTAND: FURN.washstand(m, x, wz); break;
+      case O.FORGE: FURN.forge(m, x, z); break;
+      case O.ANVIL: FURN.anvil(m, x, z); break;
+      case O.PLANT: case O.PALM: FURN.plant(m, x, z, rng); break;
+      case O.SACKS: FURN.sacks(m, x, z, rng); if (opened(lx, ly)) { m.set({ mat: MAT.SOLID }); m.cyl(x + 3, 0, z + 6, 3, 0.5, C('#c8a860'), { seg: 9 }); } break;
+      case O.COATRACK: FURN.coatrack(m, x, z); break;
+      case O.SOFA: FURN.sofa(m, x, z, L, R); break;
+      case O.ARMCHAIR: FURN.armchair(m, x, z); break;
+      case O.MANNEQUIN: FURN.mannequin(m, x, z, rng); break;
+      case O.DISPLAY: FURN.display(m, x, z); break;
+      case O.SCALE: FURN.scale(m, x, z); break;
+      case O.TELEGRAPH: FURN.telegraph(m, x, z); break;
+      case O.SADDLE: FURN.saddle(m, x, z); break;
+      case O.STAIRS: case O.STAIRSD: break;   // merdiven şeridin bütünüyle bir kez kurulur (stairCore)
+      case O.RDOOR: {
+        const UP = typeof upPlan === 'function' ? upPlan(b) : null, k = UP ? UP.rooms.findIndex(R => R.door[0] === lx && R.door[1] === ly) : -1;
+        if (k >= 0) FURN.roomDoor(m, x, z, roomOpen(b, k), UP.rooms[k].side === 2, b.type === 'hotel');
+        break;
+      }
+      case O.VAT: FURN.vat(m, x, z); break;
+      case O.BUST: FURN.bust(m, x, z); break;
+      case O.IBLOCK: break;
+      case O.HOMECHEST: FURN.footlocker(m, x, z, opened(lx, ly)); break;
+      // harabe ve mahzen: moloz yığını, açık mahzen kapağı, yukarı merdiven, sandık, fıçı, iskelet
+      case O.RUBBLE: FURN.rubble(m, x, z, rng); break;
+      case O.TRAPDOOR: FURN.trapdoor(m, x, z); break;
+      case O.LADDER: FURN.ladder(m, x, z, Hw); break;
+      case O.CRATE: {
+        P3.crate(m, x, 0, z, 5, ruin ? '#7a5a36' : '#9a6e40');
+        if (opened(lx, ly)) { m.set({ mat: MAT.SOLID }); m.box(x, 10.06, z, 4.4, 0.05, 4.4, C('#120c08')); m.set({ mat: MAT.PLANKH }); m.push(M4.mul(M4.translate(x + 7, 4.5, z + 1), M4.rotZ(1.25))); m.box(0, 0, 0, 5, 0.5, 5, C('#7a5a36')); m.pop(); }
+        break;
+      }
+      case O.BARREL: {
+        P3.barrel(m, x, 0, z, 4.2, 11);
+        if (opened(lx, ly)) { m.set({ mat: MAT.SOLID }); m.cyl(x, 11.05, z, 3.6, 0.06, C('#140c08'), { seg: 10 }); m.cyl(x + 6, 0, z + 4, 4, 0.4, C('#6a4428'), { seg: 10 }); }
+        break;
+      }
+      case O.BONES: P3.bones(m, x, 0, z); break;
+      case O.BILLIARD: FURN.generic(m, x + 8, z, '#2e6a3a', 9); break;
+      case O.ROULETTE: FURN.generic(m, x + 8, z, '#3a1a12', 9); break;
+      case O.LAMPSTAND: m.set({ mat: MAT.SOLID }); m.cyl(x, 0, z, 0.5, 14, C('#3a3a3a'), { seg: 5 }); m.set({ mat: MAT.EMIT }); m.cyl(x, 14, z, 2, 3, C('#ffd890'), { seg: 6, r2: 1 }); break;
+      default: FURN.generic(m, x, z);
+    }
+  }
+  /* Halı (js/sprites.js IntDeco.rugAt'ın 3B hâli): döşemenin üstünde ince kumaş katmanları, kısa kenarlarda saçak.
+     x0, z0 sol üst köşe; w, d boy (birim); k desen: o işlemeli (koyu kenar, açık bordür, iç alan, köşe süsleri, ortada
+     madalyon), r yolluk (boyunca iki şerit, ortada baklavalar), g geometrik (bordür, sırayla baklavalar), p desenli (iç içe
+     çerçeve). rich: lüks evde yaldızlı bordür */
+  function rug3D(m, x0, z0, w, d, k, col, rich) {
+    const c = C(col), ac = C(k === 'c' ? '#c8a040' : rich ? '#c8a050' : '#d8c8a0'), long = w >= d, L = long ? w : d, S = long ? d : w;
+    // u: uzun kenar boyunca, v: kısa kenar boyunca (birim, halının köşesinden); i: katman (üstteki önde)
+    const lay = (i, u0, v0, u1, v1, cc) => {
+      if (u1 - u0 < 0.05 || v1 - v0 < 0.05) return;
+      const xa = long ? u0 : v0, xb = long ? u1 : v1, za = long ? v0 : u0, zb = long ? v1 : u1, top = 0.62 + i * 0.05;
+      m.box(x0 + (xa + xb) / 2, (0.4 + top) / 2, z0 + (za + zb) / 2, (xb - xa) / 2, (top - 0.4) / 2, (zb - za) / 2, cc);
+    };
+    const dia = (i, cu, cv, ru, rv, cc) => {   // baklava: köşegenleri ru (uzun kenar boyunca) ve rv
+      const x = x0 + (long ? cu : cv), z = z0 + (long ? cv : cu), sx = long ? ru : rv, sz = long ? rv : ru;
+      m.push(M4.mul(M4.translate(x, 0.5 + i * 0.025, z), M4.mul(M4.scale(sx, 1, sz), M4.rotY(Math.PI / 4))));
+      m.box(0, 0, 0, 0.7071, 0.12 + i * 0.025, 0.7071, cc);
+      m.pop();
+    };
+    m.set({ mat: MAT.CLOTH, flags: 0, param: 0, wind: 0, bone: 0 });
+    // saçak: kısa kenarlarda iki birim dışarı taşan açık iplikler
+    if (k !== 'c') for (let v = 1; v < S - 1; v += 2) { lay(0, -1.8, v, 0, v + 1, shade(ac, -0.1)); lay(0, L, v, L + 1.8, v + 1, shade(ac, -0.1)); }
+    switch (k) {
+      case 'r': {
+        lay(0, 0, 0, L, S, shade(c, -0.35)); lay(1, 0.8, 0.8, L - 0.8, S - 0.8, c);
+        for (const f of [0.62, -0.78]) { const v = S / 2 + f * S / 2; lay(2, 0.8, Math.min(v, v + 0.16 * S / 2), L - 0.8, Math.max(v, v + 0.16 * S / 2), shade(ac, -0.15)); }
+        for (let u = 4; u < L - 2; u += 8) dia(3, u, S / 2, 1.6, Math.min(1.8, S * 0.15), shade(ac, -0.05));
+        break;
+      }
+      case 'g': {
+        lay(0, 0, 0, L, S, shade(c, -0.4)); lay(1, 0.8, 0.8, L - 0.8, S - 0.8, shade(ac, -0.35)); lay(2, 2.2, 2.2, L - 2.2, S - 2.2, c);
+        for (let u = 0, band = 0; u < L - 2.2; u += 6, band++) {
+          if (band % 2) lay(3, Math.max(u, 2.2), 2.2, Math.min(u + 6, L - 2.2), S - 2.2, shade(c, 0.06));
+          else if (u + 3 > 2.2 && u + 3 < L - 2.2) dia(4, u + 3, S / 2, 2.2, Math.min(3.6, S / 2 - 2.4), ac);
+        }
+        break;
+      }
+      case 'p': {
+        lay(0, 0, 0, L, S, shade(c, -0.25)); lay(1, 1, 1, L - 1, S - 1, c);
+        lay(2, 2.2, 2.2, L - 2.2, S - 2.2, shade(c, 0.45)); lay(3, 3.2, 3.2, L - 3.2, S - 3.2, c);
+        lay(4, 5, 5, L - 5, S - 5, shade(c, 0.12));
+        break;
+      }
+      default: {   // o: işlemeli
+        lay(0, 0, 0, L, S, shade(c, -0.45)); lay(1, 0.8, 0.8, L - 0.8, S - 0.8, shade(ac, -0.12));
+        lay(2, 1.4, 1.4, L - 1.4, S - 1.4, shade(c, -0.2)); lay(3, 2.8, 2.8, L - 2.8, S - 2.8, shade(ac, -0.12));
+        lay(4, 3.4, 3.4, L - 3.4, S - 3.4, shade(c, -0.3)); lay(5, 4, 4, L - 4, S - 4, c);
+        for (const [u, v] of [[4.6, 4.6], [L - 4.6, 4.6], [4.6, S - 4.6], [L - 4.6, S - 4.6]]) if (L > 12 && S > 12) dia(6, u, v, 1.6, 1.6, shade(ac, -0.25));
+        dia(6, L / 2, S / 2, L * 0.24, S * 0.32, shade(c, 0.18));
+        dia(7, L / 2, S / 2, L * 0.24 * 0.55, S * 0.32 * 0.55, shade(ac, -0.2));
+        dia(8, L / 2, S / 2, L * 0.24 * 0.35, S * 0.32 * 0.35, shade(ac, 0.05));
+      }
+    }
+  }
+  /* Evi düzenlerken elde tutulan eşya (js/homestead.js, js/view3d.js): binanın lx, ly karosuna konacak eşyanın modeli,
+     karonun ortası kökende; komşulara göre (masanın boş yanında sandalye, yan yana kanepe) gerçek yerindeki gibi */
+  function furnGhost(m, b, W, o, lx, ly) {
+    const at = (x, y) => (x === lx && y === ly ? o : (x < 0 || y < 0 || x >= b.w || y >= b.h) ? -1 : W.obj[(b.y + y) * WW + b.x + x]);
+    const back = ly === 1 && BACKWALL_O.has(o);
+    furnItem(m, b, o, lx, ly, 0, 0, back ? 7.5 - ly * 16 : -6, at, wallH(b), RNG(o * 977 + 13), false, () => false);
+  }
+  /* Elde tutulan halı: sol üst köşesi kökende */
+  function rugGhost(m, b, w, d, k, col) { rug3D(m, 0, 0, w * 16, d * 16, k, col, richB(b)); }
   function interior(m, b, W, OX, OZ, Hw, rng) {
     const X0 = b.x * 16 - OX, Z0 = b.y * 16 - OZ, wallZ = Z0 + 15.5, UPs = typeof upPlan === 'function' ? upPlan(b) : null;
     const at = (lx, ly) => (lx < 0 || ly < 0 || lx >= b.w || ly >= b.h) ? -1 : W.obj[(b.y + ly) * WW + b.x + lx];
@@ -497,93 +651,14 @@
     const ruin = b.type === 'ruin', cel = b.floor === -1;
     const opened = (lx, ly) => !!W.searched && W.searched.has(typeof searchKey === 'function' ? searchKey(b, (b.y + ly) * WW + b.x + lx) : (b.y + ly) * WW + b.x + lx);
     const busyX = [];
-    const blanket = ['#8a2a2a', '#2a4a6a', '#6a5a2a', '#4a6a3a'];
     let barX0 = 1e9, barX1 = -1e9, barRow = 99;
     for (let ly = 1; ly < b.h - 1; ly++) for (let lx = 1; lx < b.w - 1; lx++) {
       const o = at(lx, ly);
       if (!o) continue;
       const x = X0 + lx * 16 + 8, z = Z0 + ly * 16 + 8, back = ly === 1 && BACKWALL_O.has(o), wz = back ? wallZ : z - 6;
       if (back) busyX.push(x);
-      const L = at(lx - 1, ly) === o, R = at(lx + 1, ly) === o;
-      switch (o) {
-        case O.COUNTER: FURN.counter(m, x, z, b.type === 'bank' ? 'bank' : 'counter', L, R); break;
-        case O.BAR: FURN.counter(m, x, z, 'bar', L, R); barX0 = Math.min(barX0, x); barX1 = Math.max(barX1, x); barRow = Math.min(barRow, ly); break;
-        case O.TICKET: FURN.counter(m, x, z, 'ticket', L, R); break;
-        case O.TABLE: case O.CARDTABLE: {
-          FURN.table(m, x, z, 6.5, o === O.CARDTABLE, rng);
-          const room = (xx) => xx >= 1 && xx <= b.w - 2 && !at(xx, ly) && !(xx === b.w >> 1 && ly >= b.h - 3);
-          if (room(lx - 1)) FURN.chair(m, x - 11, z, 0);
-          if (room(lx + 1)) FURN.chair(m, x + 11, z, Math.PI);
-          break;
-        }
-        case O.CHAIR: FURN.chair(m, x, z, at(lx, ly - 1) === O.DESK || at(lx - 1, ly - 1) === O.DESK ? -Math.PI / 2 : Math.PI / 2); break;
-        case O.STOOL: FURN.stool(m, x, z); break;
-        case O.PIANO: FURN.piano(m, x, z); break;
-        case O.BED: FURN.bed(m, x, z + 8, 28, ruin ? '#5a5048' : blanket[Math.floor(rng() * blanket.length)]); if (opened(lx, ly)) FURN.strewn(m, x + 9, z + 10, rng); break;
-        case O.STOVE: FURN.stove(m, x, z, Hw - 1, ruin, ruin && opened(lx, ly)); break;
-        case O.DESK: FURN.desk(m, x - 7, x + 22, z, rng, opened(lx, ly), ruin); break;
-        case O.CELL: FURN.cell(m, x, z, L || R, at(lx, ly - 1) === o || at(lx, ly + 1) === o); break;
-        case O.PEW: FURN.pew(m, x, z, L, R); break;
-        case O.ALTAR: FURN.altar(m, x - 6, z); break;
-        case O.LECTERN: FURN.lectern(m, x, z); break;
-        case O.ORGAN: FURN.organ(m, x, wz); break;
-        case O.SAFE: FURN.safe(m, x, wz, opened(lx, ly)); break;
-        case O.TUB: FURN.tub(m, x, z); break;
-        case O.BCHAIR: FURN.bchair(m, x, z); break;
-        case O.RACK: FURN.rack(m, x, wz); break;
-        case O.WORKBENCH: FURN.workbench(m, x, z, b.type === 'butcher'); break;
-        case O.STALL: FURN.stall(m, x, z); break;
-        case O.SHELF: FURN.shelf(m, x, wz, rng); if (opened(lx, ly)) FURN.strewn(m, x, z + 6, rng); break;
-        case O.BOOKCASE: FURN.bookcase(m, x, wz, rng); if (opened(lx, ly)) FURN.strewn(m, x, z + 6, rng); break;
-        case O.CABINET: FURN.cabinet(m, x, wz, 18, '#5a3a22', opened(lx, ly)); break;
-        case O.WARDROBE: FURN.wardrobe(m, x, wz, opened(lx, ly)); break;
-        case O.DRESSER: FURN.dresser(m, x, wz, opened(lx, ly), ruin); break;
-        case O.GCLOCK: FURN.clock(m, x, wz); break;
-        case O.FIREPLACE: FURN.fireplace(m, x, wz); break;
-        case O.OVEN: FURN.oven(m, x, wz); break;
-        case O.WASHSTAND: FURN.washstand(m, x, wz); break;
-        case O.FORGE: FURN.forge(m, x, z); break;
-        case O.ANVIL: FURN.anvil(m, x, z); break;
-        case O.PLANT: case O.PALM: FURN.plant(m, x, z, rng); break;
-        case O.SACKS: FURN.sacks(m, x, z, rng); if (opened(lx, ly)) { m.set({ mat: MAT.SOLID }); m.cyl(x + 3, 0, z + 6, 3, 0.5, C('#c8a860'), { seg: 9 }); } break;
-        case O.COATRACK: FURN.coatrack(m, x, z); break;
-        case O.SOFA: FURN.sofa(m, x, z, L, R); break;
-        case O.ARMCHAIR: FURN.armchair(m, x, z); break;
-        case O.MANNEQUIN: FURN.mannequin(m, x, z, rng); break;
-        case O.DISPLAY: FURN.display(m, x, z); break;
-        case O.SCALE: FURN.scale(m, x, z); break;
-        case O.TELEGRAPH: FURN.telegraph(m, x, z); break;
-        case O.SADDLE: FURN.saddle(m, x, z); break;
-        case O.STAIRS: case O.STAIRSD: break;   // merdiven şeridin bütünüyle bir kez kurulur (stairCore)
-        case O.RDOOR: {
-          const UP = typeof upPlan === 'function' ? upPlan(b) : null, k = UP ? UP.rooms.findIndex(R => R.door[0] === lx && R.door[1] === ly) : -1;
-          if (k >= 0) FURN.roomDoor(m, x, z, roomOpen(b, k), UP.rooms[k].side === 2, b.type === 'hotel');
-          break;
-        }
-        case O.VAT: FURN.vat(m, x, z); break;
-        case O.BUST: FURN.bust(m, x, z); break;
-        case O.IBLOCK: break;
-        case O.HOMECHEST: FURN.footlocker(m, x, z, opened(lx, ly)); break;
-        // harabe ve mahzen: moloz yığını, açık mahzen kapağı, yukarı merdiven, sandık, fıçı, iskelet
-        case O.RUBBLE: FURN.rubble(m, x, z, rng); break;
-        case O.TRAPDOOR: FURN.trapdoor(m, x, z); break;
-        case O.LADDER: FURN.ladder(m, x, z, Hw); break;
-        case O.CRATE: {
-          P3.crate(m, x, 0, z, 5, ruin ? '#7a5a36' : '#9a6e40');
-          if (opened(lx, ly)) { m.set({ mat: MAT.SOLID }); m.box(x, 10.06, z, 4.4, 0.05, 4.4, C('#120c08')); m.set({ mat: MAT.PLANKH }); m.push(M4.mul(M4.translate(x + 7, 4.5, z + 1), M4.rotZ(1.25))); m.box(0, 0, 0, 5, 0.5, 5, C('#7a5a36')); m.pop(); }
-          break;
-        }
-        case O.BARREL: {
-          P3.barrel(m, x, 0, z, 4.2, 11);
-          if (opened(lx, ly)) { m.set({ mat: MAT.SOLID }); m.cyl(x, 11.05, z, 3.6, 0.06, C('#140c08'), { seg: 10 }); m.cyl(x + 6, 0, z + 4, 4, 0.4, C('#6a4428'), { seg: 10 }); }
-          break;
-        }
-        case O.BONES: P3.bones(m, x, 0, z); break;
-        case O.BILLIARD: FURN.generic(m, x + 8, z, '#2e6a3a', 9); break;
-        case O.ROULETTE: FURN.generic(m, x + 8, z, '#3a1a12', 9); break;
-        case O.LAMPSTAND: m.set({ mat: MAT.SOLID }); m.cyl(x, 0, z, 0.5, 14, C('#3a3a3a'), { seg: 5 }); m.set({ mat: MAT.EMIT }); m.cyl(x, 14, z, 2, 3, C('#ffd890'), { seg: 6, r2: 1 }); break;
-        default: FURN.generic(m, x, z);
-      }
+      if (o === O.BAR) { barX0 = Math.min(barX0, x); barX1 = Math.max(barX1, x); barRow = Math.min(barRow, ly); }
+      furnItem(m, b, o, lx, ly, x, z, wz, at, Hw, rng, ruin, opened);
     }
     // bar arkası: barın üstündeki arka duvarda raflar ve şişeler
     if (barRow <= 3) for (let x = barX0; x <= barX1; x += 16) FURN.backbar(m, x, wallZ, rng, ruin);
@@ -1021,5 +1096,5 @@
     };
   }
 
-  Object.assign(D3, { STD, buildingPart, objectsPart, objectsBegin, railsPart, terrainPart, terrainBegin, palette, poleDir, signRuns });
+  Object.assign(D3, { STD, furnGhost, rugGhost, buildingPart, objectsPart, objectsBegin, railsPart, terrainPart, terrainBegin, palette, poleDir, signRuns });
 })();

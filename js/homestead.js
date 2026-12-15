@@ -14,6 +14,13 @@
    solda, kuyu sağ üstte, bostan sağ altta, kapıdan aşağı patika.
    ========================================================== */
 
+/* Evi düzenleme: seçim sırası (katalog: eşyalar, sonra halılar), iki karoluk eşyalar (ikinci karonun yönü ve harfi),
+   kapıdan ulaşılması gerekenler (yatak, sandık, ocak, küvet), bir evdeki en çok halı; nesne → plan harfi */
+const HE_ORDER = [...'BHdEiksxbnSUjTc1oaFpqQgGhul'.split('').filter(k => HOME_FURN[k]), ...Object.keys(HOME_RUGS)];
+const HE_TWO = { B: [0, 1, '|'], l: [1, 0, '='] };
+const HE_NEED = ['B', 'H', 'S', 'U'];
+const HE_RUGS = 10;
+const HE_OK = {}; for (const k in HOME_FURN) HE_OK[INT_KEY[k]] = k;
 const HomeSystems = {
   homeOf(b) { return b && b.home !== undefined ? this.homes.find(h => h.id === b.home) : null; },
   homeBuilding(h) { return this.world.buildings.find(b => b.home === h.id) || null; },
@@ -198,7 +205,10 @@ const HomeSystems = {
         for (let y = r.y; y < r.y + r.h; y += 2) { put(r.x, y, O.RUINWALL); put(r.x + r.w - 1, y, O.RUINWALL); }
       }
     } else if (!b) {
-      b = W.addBuilding(h.type, r.x, r.y, null, this.homeName(h), h.tier ? { home: h.id, design: h.design, tier: h.tier } : { home: h.id, design: h.design });
+      const ex = { home: h.id, design: h.design };
+      if (h.tier) ex.tier = h.tier;
+      if (h.plan) ex.plan = h.plan;   // oyuncunun kendi döşediği iç düzen (evi düzenleme)
+      b = W.addBuilding(h.type, r.x, r.y, null, this.homeName(h), ex);
       h.bid = b.id;   // yüklemede aynı numarayla dikilsin
       built = true;
     }
@@ -256,6 +266,437 @@ const HomeSystems = {
       case O.TUB: return ok ? { label: Tr('Küvet'), acts: [{ n: Tr('Sıcak Banyo'), fn: () => { P.clean = 100; P.warmBuff = Math.max(P.warmBuff, 60); UI.feed(Tr('🛁 Kendi küvetinde yıkandın.')); this.advanceClock(30); } }] } : null;
     }
     return undefined;
+  },
+
+
+  /* ---------------- evi düzenleme ----------------
+     Biten, mühürsüz evin içinde: Kamp tuşu ya da bir eşyanın seçeneklerinde "Evi Düzenle". Oyuncu kapının iç yanında durur
+     (o karo hep boş kalır); imleç odanın karolarında gezinir (yön tuşları, sol çubuk, fare, dokunuş; 3B'de kameraya göre).
+     Seçili eşya imlecin karosunda gerçek görünümüyle süzülür (2D eşya resmi, 3B modeli); çerçevesi yeşilse konabilir.
+     Koy: depoda varsa bedava, yoksa katalog fiyatı (anında yerinde). Kaldır: eşya evin deposuna gider ve elde kalır
+     (taşımak için başka yere koy). Halılar eşyaların altına serilir, üst üste binebilir, rengi seçilir. Kurallar: kapı
+     sütununun son iki sırası ve ön sıra (yürüyüş yolu) boş; yatak, sandık, ocak ve küvete kapıdan yürünerek ulaşılır;
+     birinin durduğu karoya eşya konmaz; evde en az bir yatak kalır. Evin planı h.plan (ilk düzenlemede evin o anki
+     planının kopyası) kayıtla saklanır; bina onu b.plan olarak kullanır (js/world.js furnish, refurnish). */
+  homeEditable() {
+    const b = this.insideB, P = this.player;
+    if (!b || b.home === undefined || !P || P.riding || this.state !== 'play') return null;
+    const h = this.homeOf(b);
+    return h && h.done && !h.sealed ? h : null;
+  },
+  homeEditHint(b) {
+    const h = this.homeOf(b);
+    if (!h || !h.done || h.sealed) return;
+    this.hintOnce('home_edit', Tr`Evini dilediğin gibi döşeyebilirsin: ${Input.glyph('camp')} ya da bir eşyanın seçeneklerinde <b>Evi Düzenle</b>. Eşya alır, taşır, kaldırır, halı serersin.`, 9);
+  },
+  /* Kendi evindeki eşyanın seçeneklerine "Evi Düzenle" eklenir (js/systems.js) */
+  homeEditActs(b, o, fa) {
+    const h = this.homeEditable();
+    if (!h || this.homeBuilding(h) !== b) return fa;
+    const k = HE_OK[o], act = { n: Tr('Evi Düzenle'), fn: () => this.homeEditStart(h) };
+    return { label: (fa && fa.label) || (k ? this.heName(k) : Tr('Eşya')), acts: [...((fa && fa.acts) || []), act] };
+  },
+  /* Evin düzenlenebilir planı: yoksa binanın o anki planından kopyalanır (satırlar iç alanın tam boyuna getirilir) */
+  homePlan(h, b) {
+    if (!h.plan) {
+      const p = planOfB(b) || { m: [] };
+      h.plan = { m: p.m.slice(), rug: (p.rug || []).map(r => r.slice()) };
+    }
+    const P = h.plan, w = b.w - 2, F = b.h - 2;
+    if (!P.rug) P.rug = [];
+    P.m = Array.from({ length: F }, (_, r) => ((P.m[r] || '') + '.'.repeat(w)).slice(0, w).replace(/@/g, '.'));
+    b.plan = P;
+    return P;
+  },
+  heName(k) { const d = HOME_FURN[k] || HOME_RUGS[k]; return d ? d.n : Tr('Eşya'); },
+  hePrice(k) { const d = HOME_FURN[k] || HOME_RUGS[k]; return d ? d.p : 0; },
+  heCell(P, lx, ly) { const r = P.m[ly - 1]; return (r && r[lx - 1]) || '.'; },
+  heSet(P, lx, ly, ch) { const r = P.m[ly - 1]; if (r && lx >= 1 && lx <= r.length) P.m[ly - 1] = r.slice(0, lx - 1) + ch + r.slice(lx); },
+  heHasBed(P) { return P.m.some(r => r.includes('B')); },
+  /* Eşyanın karoları: [x, y, harf]; yatak ayakucu altta ('|'), bilardo sağda ('=') */
+  heCells(k, lx, ly) { const t = HE_TWO[k]; return t ? [[lx, ly, k], [lx + t[0], ly + t[1], t[2]]] : [[lx, ly, k]]; },
+  /* İmlecin karosundaki eşya: { k, cells } ya da null */
+  heItemAt(P, lx, ly) {
+    let c = this.heCell(P, lx, ly);
+    if (c === '|') { ly--; c = this.heCell(P, lx, ly); }
+    else if (c === '=') { lx--; c = this.heCell(P, lx, ly); }
+    if (c === '.' || c === '|' || c === '=') return null;
+    return { k: c, x: lx, y: ly, cells: this.heCells(c, lx, ly) };
+  },
+  /* Karonun ortasını örten en üstteki halı (sırası) ya da -1 */
+  heRugAt(P, lx, ly) {
+    const u = lx + 0.5, v = ly + 0.5;
+    for (let i = P.rug.length - 1; i >= 0; i--) { const r = P.rug[i]; if (u > r[0] && u < r[0] + r[2] && v > r[1] && v < r[1] + r[3]) return i; }
+    return -1;
+  },
+  /* Plandaki bir halıya en yakın katalog halısı (kaldırılınca depoya o girer) */
+  heRugId(r) {
+    let best = 'R3', bd = 1e9;
+    for (const id in HOME_RUGS) { const R = HOME_RUGS[id], d = (R.k === r[4] ? 0 : 6) + Math.abs(R.w * R.h - r[2] * r[3]); if (d < bd) { bd = d; best = id; } }
+    return best;
+  },
+  /* Seçili halının yeri: imleç halının ortasına yakın, halı odanın içine kaydırılır (ön sıraya da serilir) */
+  heRugFoot(E, k) {
+    const R = HOME_RUGS[k], b = E.b, ok = R.w <= b.w - 2 && R.h <= b.h - 1;
+    const x = clamp(E.cx - ((R.w - 1) >> 1), 1, Math.max(1, b.w - 1 - R.w)), y = clamp(E.cy - ((R.h - 1) >> 1), 1, Math.max(1, b.h - R.h));
+    return { x, y, w: R.w, h: R.h, ok };
+  },
+  /* Kapıdan yürünerek ulaşılan karolar (yerel x, y): boş plan karoları ve ön sıra */
+  heReach(P, b) {
+    const W = b.w, H = b.h, F = H - 2, seen = new Uint8Array(W * H), q = [(H - 1) * W + (W >> 1)];
+    const free = (x, y) => x >= 1 && x <= W - 2 && ((y >= 1 && y <= F && this.heCell(P, x, y) === '.') || y === H - 1);
+    seen[q[0]] = 1;
+    while (q.length) {
+      const i = q.pop(), x = i % W, y = (i / W) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy, j = ny * W + nx;
+        if (free(nx, ny) && !seen[j]) { seen[j] = 1; q.push(j); }
+      }
+    }
+    return seen;
+  },
+  /* Yatak, sandık, ocak ve küvetten kapıdan ulaşılamayanın adı ya da '' */
+  heBlocked(P, b) {
+    const seen = this.heReach(P, b), W = b.w;
+    for (let ly = 1; ly <= b.h - 2; ly++) for (let lx = 1; lx <= W - 2; lx++) {
+      const c = this.heCell(P, lx, ly);
+      if (!HE_NEED.includes(c)) continue;
+      let ok = false;
+      for (const [x, y] of this.heCells(c, lx, ly)) for (let dy = -1; dy <= 1 && !ok; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < W && ny < b.h && seen[ny * W + nx]) { ok = true; break; } }
+      if (!ok) return this.heName(c);
+    }
+    return '';
+  },
+  /* Seçili eşya imlecin yerine konabilir mi: '' ya da nedeni. occ: imlecin karosunda eşya var (önizleme gizlenir) */
+  heCheck(E) {
+    const k = E.sel, b = E.b, P = E.h.plan, D = b.w >> 1, F = b.h - 2;
+    if (HOME_RUGS[k]) {
+      const f = this.heRugFoot(E, k);
+      if (!f.ok) return { why: Tr('Bu halı bu odaya sığmaz.'), foot: f };
+      if (P.rug.length >= HE_RUGS) return { why: Tr`Bir evde en çok ${HE_RUGS} halı olur.`, foot: f };
+      return { why: '', foot: f };
+    }
+    const cells = this.heCells(k, E.cx, E.cy), xs = cells.map(c => c[0]), ys = cells.map(c => c[1]);
+    const foot = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs) + 1, h: Math.max(...ys) - Math.min(...ys) + 1 };
+    if (this.heItemAt(P, E.cx, E.cy)) return { why: Tr('Burası dolu. Önce oradaki eşyayı kaldır.'), foot, occ: true };
+    for (const [x, y] of cells) {
+      if (x < 1 || x > b.w - 2 || y < 1) return { why: Tr`${this.heName(k)} buraya sığmaz.`, foot, out: true };
+      if (y > F) return { why: y === E.cy ? Tr('Ön sıra yürüyüş yolu: buraya eşya konmaz.') : Tr`${this.heName(k)} iki karo uzunluğunda: altında yer yok.`, foot, out: y === E.cy };
+      if (x === D && y >= F - 1) return { why: Tr('Kapının önü boş kalmalı.'), foot };
+      if (this.heCell(P, x, y) !== '.') return { why: Tr`${this.heName(k)} iki karo kaplar: yanı dolu.`, foot };
+      const tx = b.x + x, ty = b.y + y;
+      for (const e of this.ents) if (!e.remove && !e.hide && e !== this.player && (e.kind === 'npc' || e.kind === 'animal') && (e.x >> 4) === tx && (e.y >> 4) === ty) return { why: Tr('Orada biri duruyor.'), foot };
+    }
+    // konunca yatak, sandık, ocak ve küvete kapıdan yürünerek ulaşılmalı
+    const old = P.m.slice();
+    for (const [x, y, ch] of cells) this.heSet(P, x, y, ch);
+    const blk = this.heBlocked(P, b);
+    P.m = old;
+    if (blk) return { why: Tr`Buraya konursa ${blk} kapıdan ulaşılamaz kalır.`, foot };
+    return { why: '', foot };
+  },
+  /* Bu karenin denetimi (imleç, seçim ya da plan değişince yeniden) */
+  heState() {
+    const E = this.homeEdit, key = E.sel + '|' + E.cx + ',' + E.cy + '|' + E.ver + '|' + E.col;
+    if (E.chkKey !== key) { E.chkKey = key; E.chk = this.heCheck(E); }
+    return E.chk;
+  },
+  homeEditStart(h) {
+    const b = this.homeBuilding(h), P = this.player;
+    if (!b || this.insideB !== b) { UI.feed(Tr('Evi düzenlemek için içeride olmalısın.'), 'warn'); return false; }
+    if (P.carry) { UI.feed(Tr('Elindekini bırakmadan evi düzenleyemezsin.'), 'warn'); return false; }
+    if (this.homeEdit) return false;
+    if (UI.isModal()) UI.closeAll();
+    if (this.binoc) this.binocOff();
+    this.cancelWheel();
+    this.homePlan(h, b);
+    h.store = h.store || {};
+    // oyuncu kapının iç yanında, odaya dönük durur: bu karo hep boş kalır (kapı sütununun son iki sırası)
+    const D = b.w >> 1, F = b.h - 2;
+    P.x = (b.x + D) * TS + 8; P.y = (b.y + F) * TS + 10; P.ang = -Math.PI / 2; P.mv = 0; P.spd = 0; P.aiming = false; P.deadeye = false;
+    if (P.lastPos) { P.lastPos.x = P.x; P.lastPos.y = P.y; }
+    UI.curInteract = null;
+    this.homeEdit = { h, b, cx: D, cy: Math.max(1, F - 2), sel: 'c', col: 0, t: 0, hp: P.hp, rep: 0, rDown: false, rdrag: 0, ver: 0, msg: '', bad: false, msgT: 0 };
+    const first = HE_ORDER.find(k => (h.store[k] || 0) > 0);
+    if (first) this.homeEdit.sel = first;
+    this.homeEditEl(true);
+    Audio_.ui('pick');
+    this.hintOnce('home_edit_keys', Input.device === 'touch'
+      ? Tr('Odanın bir karosuna dokun: imleç oraya gider. Alttaki düğmelerle eşyayı koy, kaldır ya da katalogdan başka eşya seç. 3B\'de sağa sürüklersen kamera döner.')
+      : Input.device === 'pad' ? Tr('Sol çubukla karoyu seç; alttaki düğmeler koyar, kaldırır ve kataloğu açar. 3B\'de sağ çubuk kamerayı döndürür.')
+      : Tr('Fareyle karoyu seç: sol tık koyar, sağ tık kaldırır; 3B\'de sağ tuşla sürükleyince kamera döner. Yön tuşlarıyla da gezinebilirsin.'), 10);
+    return true;
+  },
+  homeEditEnd(forced) {
+    const E = this.homeEdit;
+    if (!E) return true;
+    if (!forced && !this.heHasBed(E.h.plan)) { this.heMsg(Tr('Evde en az bir yatak olmalı: yatağı bir yere koy.'), true); Audio_.ui('error'); return false; }
+    this.homeEdit = null;
+    this.homeEditEl(false);
+    if (!forced) { Audio_.ui('back'); UI.feed(Tr('🏠 Evinin yeni düzeni hazır.')); }
+    return true;
+  },
+  heMsg(t, bad) { const E = this.homeEdit; if (E) { E.msg = t; E.bad = !!bad; E.msgT = 3.5; } },
+  /* Seçili eşyayı imlecin yerine koy */
+  homeEditPlace() {
+    const E = this.homeEdit, h = E.h, P = h.plan, k = E.sel, st = this.heState();
+    if (st.why) { this.heMsg(st.why, true); Audio_.ui('error'); return false; }
+    const free = (h.store[k] || 0) > 0, price = this.hePrice(k);
+    if (!free && !this.spend(price)) { this.heMsg(Tr`Yeterli paran yok: ${this.heName(k)} ${fmtMoney(price)}.`, true); return false; }
+    if (free) { h.store[k]--; if (!h.store[k]) delete h.store[k]; }
+    if (HOME_RUGS[k]) { const f = st.foot; P.rug.push([f.x + 0.12, f.y + 0.12, f.w - 0.24, f.h - 0.24, HOME_RUGS[k].k, RUG_COLS[E.col]]); }
+    else for (const [x, y, ch] of this.heCells(k, E.cx, E.cy)) this.heSet(P, x, y, ch);
+    E.ver++;
+    this.world.refurnish(E.b);
+    Audio_.thud(0.18);
+    if (!free) Audio_.ui('cash');
+    this.heMsg(free ? Tr`${this.heName(k)} yerine kondu.` : Tr`${this.heName(k)} alındı ve yerine kondu: ${fmtMoney(price)}.`);
+    return true;
+  },
+  /* İmlecin karosundaki eşyayı (yoksa en üstteki halıyı) kaldır: depoya gider ve elde kalır */
+  homeEditRemove() {
+    const E = this.homeEdit, h = E.h, P = h.plan, it = this.heItemAt(P, E.cx, E.cy);
+    let k = null;
+    if (it) { for (const [x, y] of it.cells) this.heSet(P, x, y, '.'); k = it.k; }
+    else {
+      const ri = this.heRugAt(P, E.cx, E.cy);
+      if (ri < 0) { this.heMsg(Tr('Burada kaldırılacak bir şey yok.'), true); Audio_.ui('error'); return false; }
+      const r = P.rug.splice(ri, 1)[0], ci = RUG_COLS.indexOf(r[5]);
+      k = this.heRugId(r);
+      if (ci >= 0) E.col = ci;
+    }
+    h.store[k] = (h.store[k] || 0) + 1;
+    E.sel = k; E.ver++;
+    this.world.refurnish(E.b);
+    Audio_.thud(0.12);
+    this.heMsg(Tr`${this.heName(k)} depoya kaldırıldı; başka yere koyabilirsin.`);
+    return true;
+  },
+  /* Depodaki eşyayı yarı fiyatına sat */
+  heSell(k) {
+    const E = this.homeEdit, h = E && E.h;
+    if (!h) return false;
+    const n = h.store[k] || 0;
+    if (!n) { UI.feed(Tr('Depoda bundan yok.'), 'warn'); return false; }
+    if (k === 'B' && !this.heHasBed(h.plan) && n <= 1) { UI.feed(Tr('Evde başka yatak yok: önce bir yatak koy.'), 'warn'); Audio_.ui('error'); return false; }
+    h.store[k] = n - 1;
+    if (!h.store[k]) delete h.store[k];
+    this.earn(Math.round(this.hePrice(k) * 50) / 100, Tr`${this.heName(k)} satıldı`);
+    E.ver++;
+    return true;
+  },
+  heCycle(d) {
+    const E = this.homeEdit, i = HE_ORDER.indexOf(E.sel);
+    E.sel = HE_ORDER[(i + d + HE_ORDER.length) % HE_ORDER.length];
+    E.msg = ''; Audio_.ui('move');
+  },
+  heColor(d = 1) { const E = this.homeEdit; if (!HOME_RUGS[E.sel]) return; E.col = (E.col + d + RUG_COLS.length) % RUG_COLS.length; Audio_.ui('move'); },
+  /* Ekran noktası (CSS pikseli) → imleç karosu; 2D'de tuval yakınlaşması, 3B'de kamera hesaba katılır */
+  homeEditPoint(sx, sy) {
+    const E = this.homeEdit;
+    if (!E) return false;
+    const r = this.canvasRect(), k = this.vw / r.width, mx = (sx - r.left) * k, my = (sy - r.top) * k;
+    let wx, wy;
+    if (typeof D3 !== 'undefined' && D3.on3D && D3.on3D()) [wx, wy] = D3.s2w(mx, my, 0);
+    else { wx = mx + this.cam.ox; wy = my + this.cam.oy; }
+    const b = E.b, lx = Math.floor(wx / TS) - b.x, ly = Math.floor(wy / TS) - b.y;
+    if (lx < 1 || lx > b.w - 2 || ly < 1 || ly > b.h - 1) return false;
+    if (lx !== E.cx || ly !== E.cy) { E.cx = lx; E.cy = ly; E.msg = ''; }
+    return true;
+  },
+  /* Düzenleme arayüzünden gelen eylemler (düğmeler ve tuşlar) */
+  homeEditAct(a) {
+    const E = this.homeEdit;
+    if (!E || UI.isModal()) return;
+    switch (a) {
+      case 'place': this.homeEditPlace(); break;
+      case 'remove': this.homeEditRemove(); break;
+      case 'cat': UI.openHomeCatalog(); break;
+      case 'prev': this.heCycle(-1); break;
+      case 'next': this.heCycle(1); break;
+      case 'color': this.heColor(1); break;
+      case 'done': this.homeEditEnd(); break;
+    }
+  },
+  /* Her karede (oyuncu güncellemesinin yerine) */
+  homeEditUpdate(dt) {
+    const E = this.homeEdit, P = this.player, I = Input;
+    if (!E) return;
+    // zorla bitir: hasar, ölüm, binadan çıkış, yapı mühürlendi
+    if (P.hp < E.hp - 0.5 || P.hp <= 0 || this.state !== 'play' || this.insideB !== E.b || !E.h.done || E.h.sealed) { this.homeEditEnd(true); return; }
+    E.hp = P.hp; E.t += dt;
+    P.mv = 0; P.spd = 0;
+    if (E.msgT > 0 && (E.msgT -= dt) <= 0) E.msg = '';
+    const pad = I.device === 'pad';
+    if (E.t > 0.2) {
+      if (I.pressed('back') || I.keyTap('Escape')) { I.consume('back'); I.consume('pause'); this.homeEditEnd(); return; }
+      if (I.keyTap('Tab') || I.padTap(PS.TRI)) { UI.openHomeCatalog(); return; }
+      if (I.keyTap('KeyE', 'Enter', 'Space', 'NumpadEnter') || I.padTap(PS.X)) this.homeEditPlace();
+      else if (I.keyTap('KeyX', 'Delete') || I.padTap(PS.SQ)) this.homeEditRemove();
+      if (I.keyTap('KeyQ') || I.padTap(PS.L1) || I.mouse.wheel < 0) this.heCycle(-1);
+      if (I.keyTap('KeyR') || I.padTap(PS.R1) || I.mouse.wheel > 0) this.heCycle(1);
+      if (I.keyTap('KeyC') || I.padTap(PS.R2)) this.heColor(1);
+    }
+    // imleç: yön tuşları ve sol çubuk (basılı tutunca yinelenir; 3B'de kameraya göre)
+    const mv = I.moveVec();
+    if (mv.m > 0.5) {
+      if (E.rep <= 0) {
+        let vx = mv.x, vy = mv.y;
+        const yaw = typeof D3 !== 'undefined' && D3.radarRot ? D3.radarRot() : 0;   // 3B: yukarı tuşu kameranın baktığı yön
+        if (yaw) { const c = Math.cos(-yaw), s = Math.sin(-yaw); [vx, vy] = [vx * c - vy * s, vx * s + vy * c]; }
+        const dx = Math.abs(vx) >= Math.abs(vy) ? Math.sign(vx) : 0, dy = dx ? 0 : Math.sign(vy);
+        E.cx = clamp(E.cx + dx, 1, E.b.w - 2); E.cy = clamp(E.cy + dy, 1, E.b.h - 1);
+        E.rep = E.held ? 0.11 : 0.32; E.held = true; E.msg = '';
+        Audio_.ui('move');
+      }
+      E.rep -= dt;
+    } else { E.rep = 0; E.held = false; }
+    if (!pad) this.homeEditMouse();
+    // 3B'de kolun sağ çubuğu kamerayı döndürür (tam itince saniyede ~3 radyan)
+    else if (typeof D3 !== 'undefined' && D3.on3D && D3.on3D() && Math.abs(I.axes[2]) > 0.2) D3.lookBy(I.axes[2] * 900 * dt, 0);
+    this.homeEditHud();
+  },
+  /* Fare: imleç fareyi izler (arayüzün üstünde değilken); sol tık koyar, sağ tık kaldırır (3B'de sağ tuşla sürükleyince
+     kamera döner, bırakınca kaldırmaz) */
+  homeEditMouse() {
+    const E = this.homeEdit, I = Input, M = I.mouse;
+    if (I.device === 'touch') return;
+    const el = document.getElementById('hedit'), r = el && el.getBoundingClientRect(), over = !!r && M.x >= r.left && M.x <= r.right && M.y >= r.top && M.y <= r.bottom;
+    if (M.moved && !over && !(E.rDown && E.rdrag >= 8)) this.homeEditPoint(M.x, M.y);   // kamerayı döndürürken imleç kaymasın
+    if (I.justMouse[0] && !over && E.t > 0.2 && this.homeEditPoint(M.x, M.y)) this.homeEditPlace();
+    if (I.justMouse[2] && !over) { E.rDown = true; E.rdrag = 0; }
+    if (E.rDown && !M.b[2]) { E.rDown = false; if (E.rdrag < 8 && this.homeEditPoint(M.x, M.y)) this.homeEditRemove(); }
+  },
+  /* 3B: elde tutulan eşyanın modeli için bilgi (js/view3d.js) ya da null */
+  homeEditGhost() {
+    const E = this.homeEdit;
+    if (!E) return null;
+    const st = this.heState(), b = E.b, k = E.sel, lift = 2.2 + Math.sin(this.t * 4) * 1.2;
+    if (st.occ || st.out) return null;
+    if (HOME_RUGS[k]) {
+      const f = st.foot, R = HOME_RUGS[k];
+      if (!f.ok) return null;
+      return { key: 'r' + k + E.col + (richB(b) ? 'L' : ''), b, rug: { w: f.w - 0.24, h: f.h - 0.24, k: R.k, col: RUG_COLS[E.col] }, x: (b.x + f.x + 0.12) * TS, z: (b.y + f.y + 0.12) * TS, lift: 0.8 + lift * 0.3 };
+    }
+    const W = this.world, at = (x, y) => W.obj[(b.y + y) * WW + b.x + x];
+    return { key: k + E.cx + ',' + E.cy + ':' + at(E.cx - 1, E.cy) + ',' + at(E.cx + 1, E.cy), b, o: INT_KEY[k], lx: E.cx, ly: E.cy, x: (b.x + E.cx) * TS + 8, z: (b.y + E.cy) * TS + 8, lift };
+  },
+  /* İmlecin karoları (2D'de elde tutulan eşyanın soluk resmi de): ctx dünya koordinatında; 3B'de izdüşüren bağlam */
+  homeEditDraw(X, d3) {
+    const E = this.homeEdit;
+    if (!E) return;
+    const st = this.heState(), b = E.b, k = E.sel, f = st.foot, W = this.world, t = this.t;
+    if (!d3 && !st.occ && !st.out) {
+      const lift = 2 + Math.sin(t * 4) * 1;
+      if (HOME_RUGS[k]) {
+        if (f.ok) { const cv = this.heRugCanvas(k, RUG_COLS[E.col], richB(b)), x = (b.x + f.x + 0.12) * TS, y = (b.y + f.y + 0.12) * TS; X.globalAlpha = 0.92; X.drawImage(cv.c, x - cv.px, y - cv.py - 1); X.globalAlpha = 1; }
+      } else {
+        const o = INT_KEY[k], tx = b.x + E.cx, ty = b.y + E.cy, cx = tx * TS + 8, cy = ty * TS + 8;
+        Spr.shadow(X, cx, cy + 5, 6, 2.2, 0.3);
+        X.globalAlpha = 0.88;
+        try { Spr.furn(X, o, cx, cy - lift, W, ty * WW + tx, b, hash2(tx, ty, 17)); } catch (e) {}
+        X.globalAlpha = 1;
+      }
+    }
+    // kaldırılabilecek eşya: amber çerçeve
+    const it = this.heItemAt(E.h.plan, E.cx, E.cy);
+    const rect = (x0, y0, w, h, col, dash) => {
+      const ax = (b.x + x0) * TS + 0.5, ay = (b.y + y0) * TS + 0.5, bx = ax + w * TS - 1, by = ay + h * TS - 1;
+      X.strokeStyle = col; X.lineWidth = 1; X.setLineDash(dash ? [3, 2] : []);
+      X.beginPath(); X.moveTo(ax, ay); X.lineTo(bx, ay); X.lineTo(bx, by); X.lineTo(ax, by); X.closePath(); X.stroke();
+    };
+    if (it) { const xs = it.cells.map(c => c[0]), ys = it.cells.map(c => c[1]); rect(Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs) + 1, Math.max(...ys) - Math.min(...ys) + 1, 'rgba(240,196,96,0.95)', false); }
+    const pulse = 0.75 + Math.sin(t * 6) * 0.2;
+    rect(f.x, f.y, f.w, f.h, st.why ? `rgba(232,92,72,${pulse})` : `rgba(150,230,120,${pulse})`, true);
+    X.setLineDash([]);
+  },
+  /* 2D önizleme ve katalog için halının resmi (IntDeco.rugAt ile aynı desen); kısa kenarlarda saçak payı */
+  heRugCanvas(k, col, rich) {
+    const key = k + col + (rich ? 'L' : ''), C = this._heRug || (this._heRug = new Map());
+    let r = C.get(key);
+    if (r) return r;
+    const R = HOME_RUGS[k], w = Math.round((R.w - 0.24) * TS), h = Math.round((R.h - 0.24) * TS), long = w >= h, px = long ? 2 : 0, py = long ? 0 : 2;
+    const c = makeCanvas(w + px * 2, h + py * 2), g = c.getContext('2d'), img = g.createImageData(c.width, c.height), d = img.data;
+    const rr = { x: 0, y: 0, w, h, k: R.k, c: IntDeco.rgb(col), a: IntDeco.rgb(rich ? '#c8a050' : '#d8c8a0') };
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+      const v = IntDeco.rugAt(null, rr, x - px + 0.5, y - py + 0.5);
+      if (!v) continue;
+      const i = (y * c.width + x) * 4;
+      d[i] = v[0] * 255; d[i + 1] = v[1] * 255; d[i + 2] = v[2] * 255; d[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    r = { c, px, py };
+    C.set(key, r);
+    return r;
+  },
+  /* Katalog ve arayüz için eşyanın küçük resmi (2D eşya resmi, saydam kenarları kırpılmış) */
+  heThumb(k) {
+    const C = this._heTh || (this._heTh = new Map()), E = this.homeEdit, col = HOME_RUGS[k] ? RUG_COLS[E ? E.col : 0] : '', key = k + col;
+    let u = C.get(key);
+    if (u) return u;
+    const cv = makeCanvas(64, 64), g = cv.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    try {
+      if (HOME_RUGS[k]) { const r = this.heRugCanvas(k, col, false), s = Math.min(60 / r.c.width, 60 / r.c.height); g.drawImage(r.c, (64 - r.c.width * s) / 2, (64 - r.c.height * s) / 2, r.c.width * s, r.c.height * s); }
+      else {
+        const fw = { obj: new Uint8Array(WW * 4), searched: null }, fb = { type: 'hs_cabin', tier: 'std', x: 0, y: 0, w: 7, h: 6, def: BUILDINGS.hs_cabin };
+        g.scale(2, 2);
+        Spr.furn(g, INT_KEY[k], k === 'l' ? 8 : 16, k === 'B' ? 10 : 18, fw, WW + 3, fb, 0.3);
+      }
+    } catch (e) {}
+    // saydam kenarları kırp
+    const d = g.getImageData(0, 0, 64, 64).data;
+    let x0 = 64, y0 = 64, x1 = -1, y1 = -1;
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) if (d[(y * 64 + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) { x0 = y0 = 0; x1 = y1 = 63; }
+    const o = makeCanvas(x1 - x0 + 1, y1 - y0 + 1);
+    o.getContext('2d').drawImage(cv, -x0, -y0);
+    u = o.toDataURL();
+    C.set(key, u);
+    return u;
+  },
+  /* Katalogda seçili eşyanın yan bilgisi */
+  heSide(k) {
+    const E = this.homeEdit, n = E ? E.h.store[k] || 0 : 0, F_ = HOME_FURN[k], R = HOME_RUGS[k], p = this.hePrice(k);
+    const d = F_ ? F_.d || '' : R ? Tr`${R.w}×${R.h} karo. Rengini düzenlerken seçersin.` : '';
+    return `<div class="ps-big"><img class="hf-big" src="${this.heThumb(k)}" alt=""></div><div class="ps-t">${this.heName(k)}</div>${d ? `<div class="ps-d">${d}</div>` : ''}`
+      + `<div class="ps-e">${Tr`Fiyat: ${fmtMoney(p)}`}${n ? `<br>${Tr`Depoda: ${n} · satarsan ${fmtMoney(p / 2)}`}` : ''}</div>`;
+  },
+  /* Ekrandaki düzenleme paneli (alt ortada): seçili eşya, fiyatı ya da depodaki sayısı, durum ve düğmeler */
+  homeEditEl(on, away) {
+    let el = document.getElementById('hedit');
+    if (on && el && el._on) { if (el._away !== !!away) { el._away = !!away; el.classList.toggle('hidden', !!away); } return; }   // her karede: yalnız pencere açılıp kapanınca
+    document.body.classList.toggle('hedit-on', !!on);
+    if (!on) { if (el) { el.classList.add('hidden'); el._on = false; } this._heSig = ''; return; }
+    if (!el) {
+      el = document.createElement('div'); el.id = 'hedit';
+      el.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('[data-he]'); if (a) { Audio_.unlock(); this.homeEditAct(a.dataset.he); } });
+      // panelin üstündeki tıklama oyuna (koy/kaldır) gitmesin
+      for (const ev of ['mousedown', 'mouseup', 'pointerdown', 'contextmenu', 'wheel']) el.addEventListener(ev, (e) => e.stopPropagation());
+      document.body.appendChild(el);
+    }
+    el.classList.remove('hidden');
+    el._on = true; el._away = false;
+    this._heSig = '';
+    this.homeEditHud();
+  },
+  homeEditHud() {
+    const E = this.homeEdit, el = document.getElementById('hedit');
+    if (!E || !el) return;
+    const I = Input, k = E.sel, n = E.h.store[k] || 0, st = this.heState(), P = this.player, rug = !!HOME_RUGS[k];
+    const it = this.heItemAt(E.h.plan, E.cx, E.cy);
+    const msg = E.msg || st.why || (it ? Tr`Burada: ${this.heName(it.k)}. Kaldırırsan depoya gider.` : rug ? Tr('Halı buraya serilebilir.') : Tr('Buraya konabilir.'));
+    const bad = E.msg ? E.bad : !!st.why;
+    const sig = [k, n, E.col, Math.round(P.money * 100), msg, bad, I.device, typeof I18N !== 'undefined' ? I18N.lang : ''].join('|');
+    if (sig === this._heSig) return;
+    this._heSig = sig;
+    const g = (kb, pad) => I.device === 'pad' ? I.padGlyph(pad) : I.device === 'touch' ? '' : I.kbGlyph(kb);
+    const btn = (a, gl, label, cls = '') => `<button type="button" class="he-btn ${cls}" data-he="${a}">${gl}<span>${label}</span></button>`;
+    const cost = n ? Tr`Depoda: ${n}` : fmtMoney(this.hePrice(k));
+    const sw = rug ? `<span class="he-sw" style="background:${RUG_COLS[E.col]}"></span>` : '';
+    el.innerHTML = `<div class="he-top"><img class="he-ic" src="${this.heThumb(k)}" alt=""><div class="he-t"><b>${this.heName(k)}${sw}</b><span>${cost}</span></div><div class="he-w"><span>${Tr('Cüzdan')}</span><b>${fmtMoney(P.money)}</b></div></div>
+      <div class="he-msg${bad ? ' bad' : ''}">${msg}</div>
+      <div class="he-row">${btn('prev', g('KeyQ', PS.L1), '◀', 'sq')}${btn('next', g('KeyR', PS.R1), '▶', 'sq')}${btn('place', g('KeyE', PS.X), Tr('Koy'), 'go')}${btn('remove', g('KeyX', PS.SQ), Tr('Kaldır'))}${btn('cat', g('Tab', PS.TRI), Tr('Katalog'))}${rug ? btn('color', g('KeyC', PS.R2), Tr('Renk')) : ''}${btn('done', g('Escape', PS.O), Tr('Bitir'), 'end')}</div>`;
   },
 
   /* ---------------- kayıt ---------------- */
@@ -316,6 +757,7 @@ Object.assign(UI, {
         it.push({ html: `<div class="biz-card"><div><b>${Tr`Durum:`}</b> ${st}</div><div><b>${Tr`İnşaat:`}</b> ${h.done ? Tr('tamamlandı') : `%${G.homePct(h)} · ${Tr`${Math.max(0, Math.ceil(h.need - h.work))} gün kaldı`}`}</div><div><b>${Tr`Ekler:`}</b> ${adds}</div>${h.tier ? `<div><b>${Tr`Tasarım:`}</b> ${BUILD_TIERS[h.tier].n}</div>` : ''}</div>` });
         if (job && !h.sealed) it.push({ icon: '🔨', label: Tr('Şantiyede Çalış (2 saat)'), right: `%${G.homePct(job)}`, fn: () => { G.homeWork(h); } });
         if (!h.legal) it.push({ icon: '📜', label: Tr('Tapuya bağlamak için tapu dairesine ya da ilçe binasına git'), right: fmtMoney(G.homeLegalPrice(h)), disabled: true, why: '' });
+        if (h.done && !h.sealed) it.push({ icon: '🛋️', label: Tr('Evi Düzenle'), right: '', disabled: true, why: Tr`Evin içinde ${Input.glyph('camp')} tuşuna bas ya da bir eşyanın seçeneklerinden Evi Düzenle'yi seç.` });
         if (h.done && !h.sealed) {
           it.push({ header: Tr('Ekler') });
           for (const k of Object.keys(HOME_ADDONS)) {
@@ -326,6 +768,33 @@ Object.assign(UI, {
           }
         }
         return it;
+      },
+    });
+  },
+  /* Evi düzenlerken eşya kataloğu: bölümler sekmelerde (sonuncusu depo); seçilen eşya elde tutulur, depodaki eşya yarı
+     fiyatına satılır (ikinci eylem) */
+  openHomeCatalog() {
+    const E = G.homeEdit;
+    if (!E || this.isModal()) return;
+    const h = E.h, cats = HOME_FURN_CATS, tabs = [...cats.map(c => c.n), Tr('Depo')];
+    const catOf = (k) => HOME_RUGS[k] ? 'rug' : HOME_FURN[k] ? HOME_FURN[k].c : '';
+    const ci = cats.findIndex(c => c.id === catOf(E.sel));
+    Audio_.ui('pick');
+    return this.menu({
+      title: Tr('Eşya Kataloğu'), cls: 'hcat', tabs, tab: ci >= 0 ? ci : 0, wallet: true,
+      sub: () => { let n = 0; for (const k in h.store) n += h.store[k]; return Tr`${G.homeName(h)} · depoda ${n} eşya`; },
+      side: (it) => it.side || '',
+      altLabel: Tr('Depodakini Sat'),
+      onAlt: (it) => { if (it && it.k) G.heSell(it.k); },
+      onClose: () => { if (G.homeEdit) G.homeEdit.t = 0.05; },   // pencereyi kapatan tıklama ya da tuş eşyayı hemen koymasın
+      empty: Tr('Depon boş. Evden kaldırdığın eşyalar buraya gelir.'),
+      build: (m) => {
+        const keys = m.tab < cats.length ? HE_ORDER.filter(k => catOf(k) === cats[m.tab].id) : HE_ORDER.filter(k => (h.store[k] || 0) > 0);
+        return keys.map(k => {
+          const n = h.store[k] || 0;
+          return { k, icon: `<img class="hf-ic" src="${G.heThumb(k)}" alt="">`, label: G.heName(k) + (k === E.sel ? ` <span class="hf-sel">${Tr('elinde')}</span>` : ''),
+            right: n ? Tr`depoda ×${n}` : fmtMoney(G.hePrice(k)), side: G.heSide(k), close: true, fn: () => { E.sel = k; E.msg = ''; } };
+        });
       },
     });
   },

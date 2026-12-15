@@ -754,6 +754,18 @@
       }
     }
     otherLoads(K, P);
+    // evi düzenleme (js/homestead.js): elde tutulan eşya imlecin karosunda, yerden biraz yukarıda süzülür
+    const HE = g.homeEdit, gh = HE && typeof g.homeEditGhost === 'function' ? g.homeEditGhost() : null;
+    if (gh) {
+      const mesh = meshFor('hedit|' + gh.key, () => {
+        const m = new Mesh(gh.rug ? 1200 : 4000);
+        if (gh.rug) D3.rugGhost(m, gh.b, gh.rug.w, gh.rug.h, gh.rug.k, gh.rug.col);
+        else D3.furnGhost(m, gh.b, W, gh.o, gh.lx, gh.ly);
+        return m;
+      });
+      const B = bones(); B.set(M4.translate(gh.x - sc.OX, gh.lift, gh.z - sc.OZ), 0); next();
+      out.push({ mesh, bones: B });
+    }
     const near = S.nearFn || (() => true);
     // trenler: vagonlar oyunun ray üzerindeki konumlarından (lokomotif gidiş yönünde önde)
     for (const tr of g.trains || []) for (let i = 0; i < tr.pos.length; i++) {
@@ -1085,6 +1097,13 @@
     World.prototype.buildingDirty = function (b) {
       if (this === SC.world) SC.dirty.set('b' + b.id, [0, 0, b]);
       return bd.call(this, b);
+    };
+    // oyuncunun evi yeniden döşendi (js/homestead.js): yalnız binanın parçası
+    const rf = World.prototype.refurnish;
+    if (rf) World.prototype.refurnish = function (b) {
+      const r = rf.call(this, b);
+      if (this === SC.world) SC.dirty.set('b' + b.id, [0, 0, b]);
+      return r;
     };
   }
   /* elektrik telleri (elektrik gelen kasabalar, js/devworld.js: W.wires[kasaba] = direklerin dipleri): direk traversindeki
@@ -1621,7 +1640,8 @@
   const TAU2 = Math.PI * 2;
   // hikâye sinematiği oynarken (js/cinema.js, #cinema.on) fare kamerayı döndürmez, kilit bırakılır; bitince geri gelir
   const cineOn = () => { const e = document.getElementById('cinema'); return !!e && e.classList.contains('on') && !e.classList.contains('out'); };
-  const playing = () => typeof G !== 'undefined' && G.state === 'play' && want3D() && !!G.world && !(UI.isModal && UI.isModal()) && !cineOn();
+  // evi düzenlerken (G.homeEdit) fare imleçtir: kilit bırakılır, bakış dönmez (sağ tuşla sürükleyince kamera döner)
+  const playing = () => typeof G !== 'undefined' && G.state === 'play' && want3D() && !!G.world && !(UI.isModal && UI.isModal()) && !cineOn() && !G.homeEdit;
   const locked = () => !!G.canvas && document.pointerLockElement === G.canvas;
   function lookBy(dx, dy) {
     const k = sensMul();
@@ -1647,6 +1667,12 @@
   window.addEventListener('mousedown', (ev) => { if (!locked() && ev.target === G.canvas && !(typeof Touch !== 'undefined' && Touch.fromTouch(ev))) S.wantLock = performance.now(); }, true);
   window.addEventListener('mousemove', (ev) => {
     if (typeof Touch !== 'undefined' && Touch.fromTouch(ev)) return;   // dokunuşun taklit fare olayı kamerayı döndürmez
+    const HE = typeof G !== 'undefined' && G.homeEdit;
+    if (HE && want3D() && Input.mouse.b[2] && !(UI.isModal && UI.isModal())) {   // evi düzenlerken sağ tuşla sürükle: kamera döner
+      const dx = ev.movementX || 0;
+      if (Math.abs(dx) < 400) { lookBy(dx, 0); HE.rdrag = (HE.rdrag || 0) + Math.abs(dx); }
+      return;
+    }
     const lk = locked();
     if (!lk && !(playing() && S.cam.ok && !(ev.target && /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(ev.target.tagName)))) return;
     const dx = ev.movementX || 0, dy = ev.movementY || 0;
@@ -1805,6 +1831,7 @@
       }
       // gözcülükle işaretlenenler (js/binoculars.js): başlarının üstünde ok
       if (typeof g.spotDraw === 'function') g.spotDraw(X, P.x - 1000, P.y - 1000, P.x + 1000, P.y + 1000, (x, y) => base(x, y));
+      if (g.homeEdit && typeof g.homeEditDraw === 'function') g.homeEditDraw(X, true);   // evi düzenleme: imlecin karoları
       const HP = g.homePreview;
       if (HP) {
         if (HP.t !== undefined && (HP.t -= dt) <= 0) g.homePreview = null;

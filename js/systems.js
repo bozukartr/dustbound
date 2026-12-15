@@ -2628,7 +2628,8 @@ const GameSystems = {
             if (fo !== O.RDOOR && !this.upSameRoom(W.buildings[W.bid[i]], fi)) break;   // üst katta duvarın öbür yanındaki eşya
             const room = W.buildings[W.bid[i]];
             if (this.tradingHouse(room) && room !== W.buildingAtPx(P.x, P.y)) break;
-            const fa = this.furnActions(room, fo, fi);
+            let fa = this.furnActions(room, fo, fi);
+            if (room.home !== undefined && typeof this.homeEditActs === 'function') fa = this.homeEditActs(room, fo, fa);   // kendi evinde: Evi Düzenle
             if (fa) add(ox, oy, fa.label, fa.acts, 2);
           }
       }
@@ -3391,6 +3392,9 @@ const GameSystems = {
     if (!this.camp) { this.camp = new Camp(H.x, H.y + 14); this.camp.hideout = true; this.addEnt(this.camp); }
   },
   setupCamp() {
+    // kendi evinin içinde kamp tuşu evi düzenler (js/homestead.js)
+    const hm = typeof this.homeEditable === 'function' ? this.homeEditable() : null;
+    if (hm) { this.homeEditStart(hm); return; }
     const P = this.player, W = this.world, C0 = this.camp;
     // kurulu kamp tektir: yanındaysan kamp menüsü açılır; uzaktaysa önce onu toplamalısın (saklı kamp hikâyenin yeri, sayılmaz)
     if (C0 && !C0.hideout && !C0.remove) {

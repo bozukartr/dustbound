@@ -68,6 +68,7 @@ const G = {
     this.guards = [];   // korumalar (js/guards.js)
     this.legendInit();   // efsaneler, terzi siparişleri, heybe ve eyer (js/legends.js)
     if (this.binoc) this.binocOff();
+    if (this.homeEdit) this.homeEditEnd(true);   // evi düzenleme kipi (js/homestead.js)
     this.reveal = new Uint8Array(FW * FW);
     if (!this.fogCanvas || this.fogCanvas.width !== FW) { this.fogCanvas = makeCanvas(FW, FW); this.fogCtx = this.fogCanvas.getContext('2d', { willReadFrequently: true }); }
     this.travelT = 10; this.eventT = 70;
@@ -649,7 +650,9 @@ const G = {
     const modal = UI.isModal() || UI.state === 'fade';
     this.uiBlocksMove = modal || this.state !== 'play';
     if (this.binoc) { if (modal || this.state !== 'play') this.binocOff(); else this.binocUpdate(dt); }
-    if (this.state === 'play' && !modal) this.handleGlobalInput(dt);
+    // evi düzenleme (js/homestead.js): oyuncu durur, tuşlar düzenlemeye gider; katalog penceresi açıkken bekler
+    if (this.homeEdit) { this.homeEditEl(true, modal); if (!modal) this.homeEditUpdate(dt); }   // pencere açıkken panel gizli
+    if (this.state === 'play' && !modal && !this.homeEdit) this.handleGlobalInput(dt);
     else this.cancelWheel();
     if (modal || this.state !== 'play') { Bubbles.clear(); AwareMarks.clear(); } else { this.talkTick(dt); Bubbles.update(dt); AwareMarks.update(); }
     if (modal) { this.updateCamera(dt); return; }
@@ -667,7 +670,7 @@ const G = {
       // birkaç dakikada bir sessiz otomatik kayıt (kovalamaca ya da baskın sırasında değil)
       if ((this.autoT += dt) > 240 && this.law.level === 0) { this.autoT = 0; this.saveGame(true); }
     }
-    if (this.state === 'play' && !this.binoc) P.update(sdt);
+    if (this.state === 'play' && !this.binoc && !this.homeEdit) P.update(sdt);
     for (const e of this.ents) {
       if (e === P) continue;
       if ((e.kind === 'npc' && !e.dead && !e.bound && !e.hide) || (e.kind === 'horse' && !e.rider && !e.dead) || (e.kind === 'wagon' && e !== P.riding)) {
@@ -720,6 +723,7 @@ const G = {
       if (ib && (!this.insideB || this.insideB !== ib)) {
         UI.feed(`${Icons.glyph('door', '#efe6d2', 'ic inl')} ${ib.name}`); Audio_.tone(180, 0.06, 'triangle', 0.05);
         this.qEvent('enter', ib);
+        if (ib.home !== undefined && typeof this.homeEditHint === 'function') this.homeEditHint(ib);   // kendi evin: düzenleme ipucu
         this.hintOnce('indoor', Tr`Binaların içinde dolaşabilirsin. Tezgahtaki çalışanla, yataklarla, masalarla ve diğer eşyalarla ${Input.glyph('interact')} ile etkileşime geç. Dükkanlar gece kapanır.`);
       }
       if (this.insideB && !ib) this.exitB = this.insideB;
@@ -1478,6 +1482,7 @@ const G = {
         if (P.weapon === 'dynamite') { ctx.strokeStyle = 'rgba(255,200,100,0.6)'; ctx.beginPath(); ctx.arc(rx, ry, 20, 0, TAU); ctx.stroke(); }
       } else { ctx.globalAlpha = 0.5; ctx.fillRect(rx - 0.5, ry - 0.5, 1, 1); ctx.globalAlpha = 1; }
     }
+    if (this.homeEdit) this.homeEditDraw(ctx, false);   // evi düzenleme: elde tutulan eşya ve imlecin karoları
     // yapı kurma önizlemesi: arazinin sınırı (uygun değilse kırmızı)
     const HP = this.homePreview;
     if (HP) {

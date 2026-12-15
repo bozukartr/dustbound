@@ -207,11 +207,11 @@ const Touch = {
       return;
     }
     if (t.classList.contains('tz-l') && !this.stick) {
-      this.stick = { id, x0: x, y0: y, x, y };
+      this.stick = { id, x0: x, y0: y, x, y, sx: x, sy: y, t0: performance.now() };
       this.ptr.set(id, { k: 'stick' });
       this.drawStick();
     } else if (t.classList.contains('tz-r') && !this.look) {
-      this.look = { id, x0: x, y0: y, x, y, lx: x, ly: y, cam: this.camLook() };
+      this.look = { id, x0: x, y0: y, x, y, lx: x, ly: y, cam: this.camLook(), t0: performance.now() };
       this.ptr.set(id, { k: 'look' });
     }
   },
@@ -235,9 +235,11 @@ const Touch = {
     const p = this.ptr.get(e.pointerId);
     if (!p) return;
     this.ptr.delete(e.pointerId);
+    // evi düzenlerken (js/homestead.js) kısa dokunuş imleci o karoya götürür
+    const tapped = (o, x0, y0) => o && typeof G !== 'undefined' && G.homeEdit && performance.now() - o.t0 < 350 && Math.hypot(o.x - x0, o.y - y0) < 14 && G.homeEditPoint(o.x, o.y);
     if (p.k === 'btn') { p.el.classList.remove('on'); this.release(p.a); }
-    else if (p.k === 'stick') { this.stick = null; this.drawStick(); }
-    else if (p.k === 'look') this.look = null;
+    else if (p.k === 'stick') { if (this.stick) tapped(this.stick, this.stick.sx, this.stick.sy); this.stick = null; this.drawStick(); }
+    else if (p.k === 'look') { if (this.look) tapped(this.look, this.look.x0, this.look.y0); this.look = null; }
   },
   press(a) {
     if (navigator.vibrate) try { navigator.vibrate(6); } catch (x) {}
@@ -354,6 +356,7 @@ const Touch = {
     if (this._wpn !== P.weapon) { this._wpn = P.weapon; const s = Icons.weapon(P.weapon, 'ic wpn tg'); B.wheel.ic.innerHTML = s || Icons.glyph('gun', '#f3e6c8', 'ic tg'); }
     const H = UI.touchHint || {};
     this.ctxLabel('interact', 'e', H.e); this.ctxLabel('work', 'w', H.w);
+    this.ctxLabel('camp', 'c', typeof G.homeEditable === 'function' && G.homeEditable() ? Tr('Evi Düzenle') : '');   // kendi evinin içinde
   },
   /* Etkileşim ve İş düğmesinin yazısı o an yapılacak iştir (Konuş, Ata Bin, Deri Yüz…); iş varken düğme parlar */
   ctxLabel(a, k, txt) {

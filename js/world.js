@@ -636,8 +636,9 @@ const HOTEL_TIER = {
 };
 /* Binanın kullandığı iç plan (eşya düzeni ve halılar): oyuncunun kurduğu yapıda kademe planı, öbürlerinde b.lay */
 function planOfB(b) {
+  if (b.plan) return b.plan;   // oyuncunun kendi döşediği ev (js/homestead.js h.plan) ve arka ofis (annexB)
   if (b.type === 'ruin') return RUIN_PLANS[b.rk] || null;
-  if (b.type === 'office') return b.plan || null;   // arka ofis (annexB)
+  if (b.type === 'office') return null;
   const tp = b.tier && TIER_PLANS[b.type];
   if (tp) return tp[b.tier] || null;
   const pl = INT_PLANS[b.type], lay = b.lay || 's0', tier = pl && (lay[0] === 'r' ? pl.rich : pl.std);
@@ -1236,7 +1237,7 @@ class World {
       if (UP) for (let ly = 1; ly <= 3; ly++) for (const lx of UP.stairs) put(lx, ly, O.STAIRS);
       // oyuncunun kurduğu yapı: seçtiği kademenin planı; harabe: türüne göre elle döşenmiş plan (RUIN_PLANS);
       // öbürleri: türün planlarından biri (zengin şehirde zengin plan)
-      let plan = b.tier && TIER_PLANS[b.type] ? TIER_PLANS[b.type][b.tier] : b.type === 'ruin' ? RUIN_PLANS[b.rk] || null : null;
+      let plan = b.plan || (b.tier && TIER_PLANS[b.type] ? TIER_PLANS[b.type][b.tier] : b.type === 'ruin' ? RUIN_PLANS[b.rk] || null : null);   // b.plan: oyuncunun kendi döşediği ev
       if (!plan && b.type !== 'ruin') {
         const pl = INT_PLANS[b.type], tier = pl && (b.modern && pl.rich ? pl.rich : pl.std);
         if (tier) {
@@ -1266,6 +1267,24 @@ class World {
     // kapı ve kapı önü açık kalsın
     for (let ly = 2; ly <= H - 1; ly++) { const i = (b.y + ly) * WW + b.x + D; if (ly >= F - 1 && this.obj[i] !== O.COUNTER) this.obj[i] = 0; }
     this.staffPassage(b);
+  }
+  /* Oyuncunun kendi döşediği ev (js/homestead.js evi düzenleme): içerideki eşyalar silinip plan (b.plan) yeniden
+     yerleştirilir; ocak ve şömine ışıkları, çarpışma ve yol bulma yenilenir. Çizim: halı kaplaması (IntDeco), binaya
+     değen 2D ve melez parçaları (bina örtüsü aynı kalır); 3B'de yalnız binanın parçası (js/view3d.js bu yöntemi sarar) */
+  refurnish(b) {
+    for (let ly = 1; ly < b.h - 1; ly++) for (let lx = 1; lx < b.w - 1; lx++) this.obj[(b.y + ly) * WW + b.x + lx] = 0;
+    for (let k = this.lights.length - 1; k >= 0; k--) { const L = this.lights[k]; if (L.type === 'hearth' && L.b === b.id) this.lights.splice(k, 1); }
+    this._lN = -1;
+    this.furnish(b);
+    this.buildingSolid(b);
+    this.pathVer++;
+    if (typeof IntDeco !== 'undefined' && IntDeco.forget) IntDeco.forget(b);
+    const x0 = b.x * TS, y0 = b.y * TS, x1 = (b.x + b.w) * TS - 1, y1 = (b.y + b.h) * TS - 1;
+    for (const [px, py] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) {
+      const k = Math.floor(py / CPX) * CN + Math.floor(px / CPX);
+      this.chunks.delete(k); this.jobs.delete(k);
+      if (typeof G !== 'undefined' && G.hy) (this.hyDirty || (this.hyDirty = [])).push([px, py, 1]);
+    }
   }
   /* Tezgâhın arkasına geçit: dükkân sahibi sabah kapıdan girip yerine yürür, akşam oradan kapıya yürüyüp çıkar
      (js/townlife.js). Kapıdan çalışanın yerine en ucuz yol aranır: boş döşeme 1, kaldırılabilir eşya (raf, sandalye...) 6,
