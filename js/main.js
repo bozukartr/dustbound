@@ -18,13 +18,15 @@ window.addEventListener('load', () => {
   Platform.watchKeyboard();
   // pencere odağı kaybedince (Alt+Tab, Steam arayüzü) oyunu duraklat
   window.addEventListener('blur', () => { if (G.state === 'play' && !UI.isModal()) UI.openPause(); });
+  // masaüstü: kayıtlar beklemeden yazılır (Platform.setLater); yazılamazsa oyuncu haberdar olsun
+  Platform.onStoreError = (key, msg) => { try { UI.feed(Tr('Kayıt başarısız: ') + msg, 'warn'); } catch (e) {} };
   // masaüstü: pencere kapatılırken oyunu kaydet
   if (Platform.native && Platform.native.onClosing) Platform.native.onClosing(() => {
-    try { if (G.state === 'play') G.saveGame(true); } catch (e) {}
+    try { if (G.state === 'play') { G.saveGame(true); G.flushThumb(); } } catch (e) {}
     Platform.quit();
   });
   // tarayıcı sekmesi kapanırken ya da arka plana geçerken kaldığın yeri kaydet
-  const quickSave = () => { try { if (G.state === 'play' && G.player) G.saveGame(true); } catch (e) {} };
+  const quickSave = () => { try { if (G.state === 'play' && G.player) { G.saveGame(true); G.flushThumb(); } } catch (e) {} };
   window.addEventListener('pagehide', quickSave);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') quickSave(); });
   // ilk kullanıcı etkileşiminde ses bağlamını aç. Dokunmatikte tarayıcı sesi ancak parmak kalkınca (pointerup, touchend)

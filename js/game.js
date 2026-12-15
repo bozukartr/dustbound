@@ -168,7 +168,7 @@ const G = {
   },
   saveSettings() {
     this.settings.binds = JSON.parse(JSON.stringify(Input.binds));
-    try { Platform.set(SET_KEY, JSON.stringify(this.settings)); } catch (e) {}
+    try { Platform.setLater(SET_KEY, JSON.stringify(this.settings)); } catch (e) {}   // oyun içinde de değişir (yakınlaşma tuşu): beklemeden
     this.applySettings();
   },
   /* Piksel ölçeğini ayarlara girmeden değiştir: +1 / -1, 0 = döngü (kol R3) */
@@ -257,6 +257,7 @@ const G = {
   /* ---------------- Yeni oyun ---------------- */
   async newGame(profile) {
     this.resetState();
+    this._thumbDue = null;   // önceki oyunun ertelenmiş küçük resmi bu oyunun görüntüsüyle yazılmasın
     // dünya kurulurken (await) eski oyunun döngüsü sıfırlanmış durumla işlemesin: güncelleme, arayüz ve belirteç taraması bekler
     if (this.state !== 'menu') this.state = 'loading';
     const seed = window.__testSeed !== undefined ? window.__testSeed : (Math.random() * 1e9) | 0;   // ölçüm ve testte sabit dünya
@@ -397,8 +398,16 @@ const G = {
       story: this.saveStory(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
     try {
-      Platform.set(slotKey(this.slot, kind), JSON.stringify(data));
-      this.writeSlotMeta(this.slot, kind, this.slotMetaNow());
+      // masaüstünde yazım beklenmez (Platform.setLater): kayıt anında kare takılmaz
+      Platform.setLater(slotKey(this.slot, kind), JSON.stringify(data));
+      // küçük resim tuvalden okunur ve ekran kartının kareyi bitirmesini bekletir: oyun akarken yapılan sessiz kayıtta
+      // (otomatik kayıt, hikâye adımı) alınmaz, yuvada önceki resim kalır, yenisi oyun durunca (menü açılınca, pencere arka
+      // plana geçince, kapanırken) alınır (flushThumb). Elle kayıtta hemen alınır
+      const live = silent && this.state === 'play' && !UI.isModal() && !document.hidden, M = this.slotMetaAll();
+      const meta = this.slotMetaNow(!live);
+      if (live) { const old = M[this.slot] && M[this.slot][kind]; meta.thumb = old ? old.thumb : null; this._thumbDue = { n: this.slot, kind, savedAt: meta.savedAt }; }
+      else this._thumbDue = null;
+      this.writeSlotMeta(this.slot, kind, meta, M);
       if (!silent) UI.feed(Tr`💾 ${this.slot}. yuvaya kaydedildi.`);
     } catch (e) { UI.feed(Tr('Kayıt başarısız: ') + e.message, 'warn'); }
   },
@@ -409,17 +418,33 @@ const G = {
     if (!M || typeof M !== 'object') M = {};
     return M;
   },
-  writeSlotMeta(n, kind, meta) {
-    const M = this.slotMetaAll();
+  writeSlotMeta(n, kind, meta, M = this.slotMetaAll()) {
     M[n] = M[n] || {};
     if (meta) M[n][kind] = meta; else delete M[n][kind];
     if (!M[n].auto && !M[n].manual) delete M[n];
-    Platform.set(SLOT_META, JSON.stringify(M));
+    Platform.setLater(SLOT_META, JSON.stringify(M));
   },
-  /* Şu anki oyunun yuva özeti: yer adı ve küçük bir ekran görüntüsü */
-  slotMetaNow() {
+  /* Ertelenmiş küçük resim (saveGame): oyun durmuşken alınır; arada aynı yuvaya yeni kayıt yapıldıysa o kaydınki beklenir */
+  flushThumb() {
+    const d = this._thumbDue;
+    if (!d) return;
+    this._thumbDue = null;
+    if (!this.player || !this.world) return;
+    const thumb = this.slotThumb();
+    if (!thumb) return;
+    const M = this.slotMetaAll(), m = M[d.n] && M[d.n][d.kind];
+    if (!m || m.savedAt !== d.savedAt) return;
+    m.thumb = thumb;
+    try { Platform.setLater(SLOT_META, JSON.stringify(M)); } catch (e) {}
+  },
+  /* Şu anki oyunun yuva özeti: yer adı ve küçük bir ekran görüntüsü (thumb: false → resimsiz) */
+  slotMetaNow(thumb = true) {
     const P = this.player, t = this.curTown ? this.world.towns.find(x => x.id === this.curTown) : null;
     const reg = this.world.regionAt ? this.world.regionAt(P.x, P.y) : null;
+    return { name: P.name, age: this.age, money: P.money, bg: this.background, diff: this.difficulty, day: this.day, year: this.year, place: t ? t.n : (reg ? (reg.n || reg) : ''), savedAt: Date.now(), playtime: Math.round(this.playtime), thumb: thumb ? this.slotThumb() : null, v: SAVE_V };
+  },
+  /* Yuvanın küçük resmi: ekranda görünen alan, JPEG */
+  slotThumb() {
     let thumb = null;
     try {
       if (this.canvas && this.canvas.width) {
@@ -430,7 +455,7 @@ const G = {
         thumb = c.toDataURL('image/jpeg', 0.72);
       }
     } catch (e) { thumb = null; }
-    return { name: P.name, age: this.age, money: P.money, bg: this.background, diff: this.difficulty, day: this.day, year: this.year, place: t ? t.n : (reg ? (reg.n || reg) : ''), savedAt: Date.now(), playtime: Math.round(this.playtime), thumb, v: SAVE_V };
+    return thumb;
   },
   /* Yuvalar: eski biçimdeki (SAVE_V öncesi) kayıtlar yok sayılır, yuva boş görünür */
   slotList() {
@@ -460,6 +485,7 @@ const G = {
   deleteSave() { this.deleteSlot(this.slot); },
   /* n, kind verilmezse en yeni kayıt yüklenir; kind verilmezse o yuvanın en yeni kaydı */
   async loadGame(n, kind) {
+    this._thumbDue = null;   // önceki oyunun ertelenmiş küçük resmi yüklenen oyunun görüntüsüyle yazılmasın
     const L = n && kind ? { n, kind } : this.latestSave(n);
     this.loadErr = null;   // açılamazsa nedeni: 'bad' (dosya bozuk ya da yok), 'old' (eski sürüm) — UI.loadSave
     if (!L) { this.loadErr = 'bad'; return false; }

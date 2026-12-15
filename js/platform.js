@@ -40,6 +40,18 @@ const Platform = {
     if (this.native) { if (!this.native.store.set(key, value)) throw new Error('disk'); return; }
     localStorage.setItem(key, value);
   },
+  /* Beklemeden yaz (oyun kayıtları): masaüstünde yazım ana süreçte sıraya girer, oyun dosyanın diske yazılmasını beklemez
+     (eşzamanlı IPC ile yazmak her kayıtta kareyi dondururdu). Yazılamazsa onStoreError çağrılır. Tarayıcıda localStorage
+     zaten bellekte ve hızlıdır: set ile aynı (hata fırlatabilir) */
+  setLater(key, value) {
+    if (this.native && this.native.store.setAsync) {
+      if (!this._errHook && this.native.store.onError) { this._errHook = true; this.native.store.onError((k, msg) => { if (this.onStoreError) this.onStoreError(k, msg); }); }
+      this.native.store.setAsync(key, value);
+      return;
+    }
+    this.set(key, value);
+  },
+  onStoreError: null,
   remove(key) {
     if (this.native) { try { this.native.store.remove(key); } catch (e) {} return; }
     try { localStorage.removeItem(key); } catch (e) {}

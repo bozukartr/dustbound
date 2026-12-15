@@ -244,9 +244,18 @@
     };
   }
   // canlı ağları görünüşe göre önbellekte; uzun süre görünmeyenler atılır (kasabadan gelip geçenler birikmesin)
-  function meshFor(key, make) {
+  /* lazy: yeni ağ kurulacaksa ve bu karede kurulan ağlar 3 ms'yi doldurduysa null (canlı bu karede çizilmez, sonraki
+     karelerde kurulur). Kasabaya girince her kasabalının görünüşü ayrı ağ olduğundan onlarca ağ aynı karede kuruluyordu
+     (70 ms'lik takılma); şimdi birkaç kareye yayılır. Oyuncunun kendi ağı hiç bekletilmez */
+  function meshFor(key, make, lazy) {
     let m = S.meshes.get(key);
-    if (!m) { m = new GPUMesh(D3.renderer.gl, make()); S.meshes.set(key, m); }
+    if (!m) {
+      if (S.mfF !== S.frames) { S.mfF = S.frames; S.mfT = 0; }
+      if (lazy && S.mfT > 3) return null;
+      const t0 = performance.now();
+      m = new GPUMesh(D3.renderer.gl, make()); S.meshes.set(key, m);
+      S.mfT += performance.now() - t0;
+    }
     m.used = S.frames;
     return m;
   }
@@ -499,6 +508,9 @@
     const bones = () => S.pool[pi] || (S.pool[pi] = new Float32Array(24 * 16)), next = () => pi++;
     const K = { out, bones, next, sc, hb: new Map(), saddles: new Map(), wagons: new Map() };
     S.loads.length = 0;
+    // ağı bu karede kurulamayan (meshFor lazy) atların sahipleri: binicileri de bu karede çizilmez (eyersiz binici görünmesin)
+    const skipH = S.skipH || (S.skipH = new Set());
+    skipH.clear();
     for (const c of S.cap) {
       let wx = c.x, wy = c.y, scl = 1, rot = 0;
       if (c.M) { const M = c.M; wx = M.a * c.x + M.c * c.y + M.e + S.x0; wy = M.b * c.x + M.d * c.y + M.f + S.y0; scl = Math.hypot(M.a, M.b) || 1; rot = Math.atan2(M.b, M.a); }
@@ -507,7 +519,8 @@
         const fh = fz(wx, wy);   // iki katlı yapıda merdiven ve üst kat
         const st = c.st, L = humanLook(c.look || {}, st, c.e === P ? g.age : c.e?.age);
         const key = 'live|' + JSON.stringify(L);
-        const mesh = meshFor(key, () => buildHuman(L, true));
+        const mesh = meshFor(key, () => buildHuman(L, true), c.e !== P);
+        if (!mesh || (c.e && c.e !== P && skipH.has(c.e))) continue;
         const ph = ((c.e && c.e.id) || 0) * 1.7;
         const mount = c.e === P ? P.riding || P.mountAnim?.h : c.e;
         const veh = mount && mount.kind === 'wagon';
@@ -652,7 +665,8 @@
       } else if (c.k === 'horse') {
         const st = c.st, L = c.look || {};
         const HL = { col: L.col || '#7a5434', mane: L.mane || '#1a1410', blaze: !!L.blaze, saddle: !!st.saddle, bags: !!st.bags, blanket: L.blanket || L.rug || '#8a2a20' };
-        const mesh = meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL));
+        const mesh = meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL), !!c.e && c.e !== P.riding && c.e !== g.horse);
+        if (!mesh) { skipH.add(c.e); continue; }
         const ph = ((c.e && c.e.id) || 0) * 2.3;
         let pose, root, horseMotion;
         if (st.dead) {
@@ -688,7 +702,8 @@
         if (d.shape === 'horse') {
           // yabani at: at modeli, eyersiz
           const HL = { col: a.skinned ? '#9a3a2a' : d.col, mane: d.col2 || '#2a1c14', blaze: false, saddle: false, bags: false, blanket: '#8a2a20' };
-          const mesh = meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL));
+          const mesh = meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL), true);
+          if (!mesh) continue;
           let pose = a.dead ? {} : HPOSE.motion(m, t, (a.id || 0) * 1.3, a);
           if (swim) pose = POSE.mix(pose, HPOSE.swim(t, a.id || 0), swim, 13);
           const root = a.dead ? M4.mul(M4.translate(X, 0, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6, -21), M4.rotX(Math.PI / 2)))) : M4.mul(M4.translate(X, -horseSink(depth, t), Z), M4.rotY(-ang));
@@ -985,22 +1000,28 @@
      16×16 karoluk nesne blokları ve parçanın ray dilimi. İşler kameraya yakından uzağa, karede birkaç
      milisaniyelik bütçeyle kurulur; görünen alanda hiç hazır iş yoksa (yeni oyun, kayıt, ışınlanma) bütçe büyür,
      dünya boş görünmez. Uzaklaşan parçaların işleri atılır. Zemin, kamerayı ortalayan 256×256 karoluk bir
-     dokudan okunur; kamera 64 karo kayınca ya da zemin değişince doku yeniden kurulur. Dünya değişince
-     (World.invalidateChunkAt, World.buildingDirty: inşaat, yıkım, gelişen kasaba, tahta perde) ilgili iş yeniden
-     kurulur; yenisi hazır olana dek eskisi çizilir. Koordinatlar dünya pikseli (sahne kökü 0). */
-  const CH = 32, BLK = 16, TWIN = 256, TSHIFT = 64;
-  const SC = { world: null, jobs: new Map(), planned: new Map(), byChunk: null, nB: -1, terr: null, terrT: 0, terrStale: false, pal: null, dirty: new Map(), list: null, scene: null, stats: { built: 0, ms: 0 } };
+     dokudan okunur; kamera 40 karo kayınca ya da zemin değişince yeni doku arka planda satır satır kurulur (64 karoyu aşınca
+     beklenmeden). Dünya değişince (World.invalidateChunkAt, World.buildingDirty: inşaat, yıkım, gelişen kasaba, tahta
+     perde) ilgili iş yeniden kurulur; yenisi hazır olana dek eskisi çizilir. Koordinatlar dünya pikseli (sahne kökü 0). */
+  const CH = 32, BLK = 16, TWIN = 256, TSHIFT = 64, TSOFT = 40;
+  const SC = { world: null, jobs: new Map(), planned: new Map(), byChunk: null, nB: -1, terr: null, terrT: 0, terrStale: false, terrV: 0, terrJob: null, terrUrgent: false, pal: null, dirty: new Map(), list: null, scene: null, stats: { built: 0, ms: 0 } };
   const ckey = (cx, cy) => cy * 4096 + cx;
   function dropJob(j) {
     if (j.part) { j.part.mesh.dispose(); if (j.part.ann) j.part.ann.mesh.dispose(); }
     if (j.mesh) j.mesh.dispose();
-    j.part = j.mesh = null; j.ready = false;
+    j.part = j.mesh = null; j.ready = false; j.gen = null;
   }
+  // iş bayatladı (dünya değişti): yeniden kurulur; yarım kalmış kurulum eski veriyle sürmesin, baştan başlar
+  function markStale(j) { j.stale = true; j.gen = null; }
+  // zemin değişti: pencere yeniden kurulur (sürüm: o sırada süren kurulum bitince bayat sayılıp yeniden kurulsun)
+  // urgent: mevsim değişti, pencere beklemeden (o karede) yeniden kurulur; sık olan küçük değişiklikler arka planda
+  function terrDirty(urgent) { SC.terrStale = true; SC.terrV++; if (urgent) SC.terrUrgent = true; }
   function streamReset() {
     for (const j of SC.jobs.values()) dropJob(j);
     SC.jobs.clear(); SC.planned.clear(); SC.dirty.clear();
     SC.byChunk = null; SC.nB = -1; SC.list = null;
     if (SC.terr) { SC.terr.mesh.dispose(); D3.renderer.gl.deleteTexture(SC.terr.tex); SC.terr = null; }
+    SC.terrJob = null;
     if (SC.wires) { SC.wires.dispose(); SC.wires = null; }
     SC.wireSig = null;
     SC.world = null;
@@ -1029,17 +1050,22 @@
     for (const key of SC.planned.get(ck) || []) { const j = SC.jobs.get(key); if (j) { dropJob(j); SC.jobs.delete(key); } }
     SC.planned.delete(ck); SC.list = null;
   }
-  function buildJob(gl, W, j) {
+  /* until: bu karenin kurulum süresinin bittiği an. Nesne bloğu karo karo kurulur: süre dolarsa false döner, iş sonraki
+     karede kaldığı yerden sürer (o arada eski ağ görünmeye devam eder) */
+  function buildJob(gl, W, j, until = Infinity) {
     const op = j.part, om = j.mesh;
     if (j.kind === 'b') j.part = D3.buildingPart(gl, W, j.b);
     else if (j.kind === 'o') {
-      const r = D3.objectsPart(gl, W, j.tx, j.ty, j.tx + BLK, j.ty + BLK);
+      if (!j.gen) j.gen = D3.objectsBegin(gl, W, j.tx, j.ty, j.tx + BLK, j.ty + BLK);
+      if (!j.gen.step(until)) return false;
+      const r = j.gen.finish(); j.gen = null;
       j.mesh = r.mesh; j.fires = r.fires; j.leafy = r.leafy; j.herbs = r.herbs; j.arts = r.arts; j.steam = r.steam; j.regrow = r.regrow;
     }
     else j.mesh = D3.railsPart(gl, W, j.px, j.py, j.px + CH * 16, j.py + CH * 16);
     if (op && op !== j.part) { op.mesh.dispose(); if (op.ann) op.ann.mesh.dispose(); }
     if (om && om !== j.mesh) om.dispose();
     j.ready = true; j.stale = false; SC.list = null; SC.stats.built++;
+    return true;
   }
   // dünya değişti: değişen yerin nesne bloğu, ray parçası ve (içine değiyorsa) binası yeniden kurulur, zemin dokusu yenilenir
   if (typeof World !== 'undefined') {
@@ -1052,7 +1078,7 @@
     const ss = World.prototype.setSeason;
     World.prototype.setSeason = function (...a) {
       const r = ss.apply(this, a);
-      if (r !== false && this === SC.world) { for (const j of SC.jobs.values()) if (j.kind === 'o') j.stale = true; SC.terrStale = true; }
+      if (r !== false && this === SC.world) { for (const j of SC.jobs.values()) if (j.kind === 'o') markStale(j); terrDirty(true); }
       return r;
     };
     const bd = World.prototype.buildingDirty;
@@ -1085,12 +1111,12 @@
   }
   function applyDirty() {
     for (const [px, py, b] of SC.dirty.values()) {
-      if (b) { const j = SC.jobs.get('b' + b.id); if (j) j.stale = true; continue; }
+      if (b) { const j = SC.jobs.get('b' + b.id); if (j) markStale(j); continue; }
       const tx = Math.floor(px / 16), ty = Math.floor(py / 16);
-      const oj = SC.jobs.get('o' + Math.floor(tx / BLK) * BLK + ',' + Math.floor(ty / BLK) * BLK); if (oj) oj.stale = true;
-      const ck = ckey(Math.floor(tx / CH), Math.floor(ty / CH)), rj = SC.jobs.get('r' + ck); if (rj) rj.stale = true;
-      for (const bb of (SC.byChunk && SC.byChunk.get(ck)) || []) { const R = bRect(bb); if (tx >= R[0] - 2 && tx <= R[2] + 2 && ty >= R[1] - 3 && ty <= R[3] + 2) { const j = SC.jobs.get('b' + bb.id); if (j) j.stale = true; } }
-      SC.terrStale = true;
+      const oj = SC.jobs.get('o' + Math.floor(tx / BLK) * BLK + ',' + Math.floor(ty / BLK) * BLK); if (oj) markStale(oj);
+      const ck = ckey(Math.floor(tx / CH), Math.floor(ty / CH)), rj = SC.jobs.get('r' + ck); if (rj) markStale(rj);
+      for (const bb of (SC.byChunk && SC.byChunk.get(ck)) || []) { const R = bRect(bb); if (tx >= R[0] - 2 && tx <= R[2] + 2 && ty >= R[1] - 3 && ty <= R[3] + 2) { const j = SC.jobs.get('b' + bb.id); if (j) markStale(j); } }
+      terrDirty();
     }
     SC.dirty.clear();
   }
@@ -1108,10 +1134,10 @@
     if (SC.dirty.size) applyDirty();
     // otlar: toplanan ot hemen kaybolur (bloğu yeniden kurulur); gün dönünce yeniden yeşeren otların blokları yenilenir
     const day = g.day;
-    if (SC.day !== day) { if (SC.day !== undefined) for (const j of SC.jobs.values()) if (j.regrow) j.stale = true; SC.day = day; }
+    if (SC.day !== day) { if (SC.day !== undefined) for (const j of SC.jobs.values()) if (j.regrow) markStale(j); SC.day = day; }
     for (const j of SC.jobs.values()) {
       if (!j.herbs || !j.herbs.length || j.stale || !j.ready) continue;
-      for (const h of j.herbs) { const hv = W.harvested.get(h[2]); if (hv !== undefined && hv > day) { j.stale = true; break; } }
+      for (const h of j.herbs) { const hv = W.harvested.get(h[2]); if (hv !== undefined && hv > day) { markStale(j); break; } }
     }
     // görünen alan (gölge ve uzun nesneler için payla) değen parçalar planlanır, uzaklaşanlar atılır
     const R = VR + 320, P = CH * 16, NC = WW / CH;
@@ -1133,17 +1159,30 @@
     }
     if (pend.length) {
       pend.sort((a, b) => ((a.x - mx) ** 2 + (a.y - my) ** 2) - ((b.x - mx) ** 2 + (b.y - my) ** 2));
-      const budget = visReady ? (pend.some(j => !j.ready && inV(j.x, j.y, mx, my, VR + 120)) ? 14 : 5) : 600;
+      // bütçe ekranın kare süresine göre: 60 Hz'de görünür alanda eksik varken ~8 ms, yoksa ~3 ms; 144 Hz'de yarısı.
+      // Eskiden sabit 14 ms'ydi ve bölünemeyen büyük bloklar onu da aşıp kareyi 20-50 ms'ye çıkarıyordu
+      const fm = g.frameMs || 16.7;
+      const budget = visReady ? (pend.some(j => !j.ready && inV(j.x, j.y, mx, my, VR + 120)) ? clamp(fm * 0.5, 4, 9) : clamp(fm * 0.2, 1.5, 4)) : 600;
       for (const j of pend) {
         if (performance.now() - now > budget) break;
-        try { buildJob(gl, W, j); } catch (e) { j.ready = true; j.stale = false; if (!S.jobErr) { S.jobErr = true; console.warn('3B: sahne parçası kurulamadı', e); } }
+        try { if (!buildJob(gl, W, j, now + budget)) break; }
+        catch (e) { j.gen = null; j.ready = true; j.stale = false; if (!S.jobErr) { S.jobErr = true; console.warn('3B: sahne parçası kurulamadı', e); } }
       }
     }
-    // zemin dokusu penceresi: kamera 64 karo kayınca ya da zemin değişince (en sık yarım saniyede bir) yeniden kurulur
+    // zemin dokusu penceresi: kamera 40 karo kayınca ya da zemin değişince (en sık yarım saniyede bir) yeni pencere arka
+    // planda satır satır kurulur (karede ~1,5 ms), bitince yer değiştirir. 64 karoyu aşınca (ışınlanma, ilk açılış) ya da
+    // pencere hiç yoksa beklenmez: kalan satırlar o karede tamamlanır
     const ttx = Math.floor(mx / 16), tty = Math.floor(my / 16), T0 = SC.terr;
-    if (!T0 || Math.abs(ttx - (T0.rect[0] + TWIN / 2)) > TSHIFT || Math.abs(tty - (T0.rect[1] + TWIN / 2)) > TSHIFT || (SC.terrStale && now - SC.terrT > 500)) {
-      SC.terr = D3.terrainPart(gl, W, ttx - TWIN / 2, tty - TWIN / 2, TWIN, TWIN);
-      SC.terrT = now; SC.terrStale = false;
+    const off = T0 ? Math.max(Math.abs(ttx - (T0.rect[0] + TWIN / 2)), Math.abs(tty - (T0.rect[1] + TWIN / 2))) : Infinity;
+    const hard = off > TSHIFT || SC.terrUrgent, soft = off > TSOFT || (SC.terrStale && now - SC.terrT > 500);
+    let TJ = SC.terrJob;
+    if (hard && TJ && (Math.max(Math.abs(ttx - TJ.cx), Math.abs(tty - TJ.cy)) > TSOFT || (SC.terrUrgent && TJ.v !== SC.terrV))) TJ = SC.terrJob = null;
+    if (!TJ && (hard || soft)) TJ = SC.terrJob = { job: D3.terrainBegin(gl, W, ttx - TWIN / 2, tty - TWIN / 2, TWIN, TWIN), cx: ttx, cy: tty, v: SC.terrV };
+    if (TJ && TJ.job.step(hard ? Infinity : performance.now() + clamp((g.frameMs || 16.7) * 0.1, 0.6, 1.6))) {
+      SC.terr = TJ.job.finish(); SC.terrJob = null;
+      // kurulum sürerken zemin yeniden değiştiyse pencere bayat kalır, yarım saniye sonra yeniden kurulur
+      SC.terrT = now; SC.terrStale = TJ.v !== SC.terrV;
+      if (!SC.terrStale) SC.terrUrgent = false;
       if (T0) { T0.mesh.dispose(); gl.deleteTexture(T0.tex); }
     }
     if (!SC.list) {
@@ -1389,13 +1428,22 @@
      birikinti, dinamit yanığı, yere düşen şapka, şahin gölgesi) görünen alanın çevresindeki 1024 px'lik bir tuvale
      dünya koordinatıyla çizilir; 3B zemin bu dokudan okur (binaların ve canlıların arkasında kalan iz görünmez).
      Saniyede ~15 kez ya da pencere kayınca yenilenir. */
-  const DEC = { N: 1024, cv: null, ctx: null, x0: NaN, y0: NaN, t: 0 };
+  const DEC = { N: 1024, cv: null, ctx: null, x0: NaN, y0: NaN, t: 0, sig: -1, empty: false };
   function decals(g, sc, mx, my) {
     const N = DEC.N;
     if (!DEC.cv) { DEC.cv = document.createElement('canvas'); DEC.cv.width = DEC.cv.height = N; DEC.ctx = DEC.cv.getContext('2d'); }
     const x0 = Math.round(mx / 64) * 64 - N / 2, y0 = Math.round(my / 64) * 64 - N / 2, now = performance.now();
-    if (x0 === DEC.x0 && y0 === DEC.y0 && now - DEC.t < 66) return [x0 - sc.OX, y0 - sc.OZ, N, N];
-    DEC.t = now; DEC.x0 = x0; DEC.y0 = y0;
+    // 1024×1024'lük tuval her yenilemede baştan çizilip ekran kartına yüklenir (4 MB). Eskiden içerik olmasa da saniyede 15
+    // kez yükleniyordu: şimdi çizilecek iz yoksa hiç (boş doku kalır), yalnız sönen izler varken saniyede 4, yeni iz düşünce
+    // ya da kıpırdayan halka ve yağmur varken saniyede 15 kez
+    const J = Juice, wet = J.wet > 0.02 && !g.insideB;
+    const busy = FX.tracks.length || FX.snowTracks.length || FX.ripples.length || (J.decals && J.decals.length) || (J.hats && J.hats.length) || wet;
+    const sig = ((FX.tracks.length * 31 + FX.snowTracks.length) * 31 + ((J.decals && J.decals.length) || 0)) * 31 + ((J.hats && J.hats.length) || 0);
+    const anim = FX.ripples.length > 0 || (wet && ((g.envCache && g.envCache.rain) || 0) > 0.2);
+    const moved = x0 !== DEC.x0 || y0 !== DEC.y0, age = now - DEC.t;
+    if (!busy && DEC.empty) return [x0 - sc.OX, y0 - sc.OZ, N, N];   // boş doku: kamera kaysa da boş
+    if (!moved && (age < 66 || (age < 250 && !anim && sig === DEC.sig && busy))) return [x0 - sc.OX, y0 - sc.OZ, N, N];
+    DEC.t = now; DEC.x0 = x0; DEC.y0 = y0; DEC.sig = sig; DEC.empty = !busy;
     const c = DEC.ctx, C = g.cam, sv = [C.ox, C.oy, g.vw, g.vh];
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, N, N);
     c.setTransform(1, 0, 0, 1, -x0, -y0);

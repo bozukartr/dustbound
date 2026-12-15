@@ -146,8 +146,10 @@ const UI = {
   /* Harita ekranı açık mı (üstünde başka bir pencere olsa da): bütün ekranı kapatır */
   mapShown() { const e = this._mapEl || (this._mapEl = $('#mapscreen')); return !!e && !e.classList.contains('hidden'); },
   updatePauseState() {
-    const t = this.top();
-    document.body.classList.toggle('modal-open', !!t && !(t.opts && t.opts.transparent));
+    const t = this.top(), paused = !!t && !(t.opts && t.opts.transparent);
+    document.body.classList.toggle('modal-open', paused);
+    // oyun durdu: otomatik kayıttan kalan küçük resim şimdi alınır (oyun akarken tuvali okumak kareyi bekletir)
+    if (paused && G._thumbDue) G.flushThumb();
   },
   update(dt) {
     this.frame++;
@@ -362,7 +364,7 @@ const UI = {
     if (this.coachLearned(k)) return;
     const C = G.settings.coach || (G.settings.coach = {});
     C[k] = (C[k] || 0) + 1;
-    try { Platform.set(SET_KEY, JSON.stringify(G.settings)); } catch (e) {}
+    try { Platform.setLater(SET_KEY, JSON.stringify(G.settings)); } catch (e) {}
     if (this._coachK === k) this.coachHide();
   },
   coach(k, html, dur = 5) {

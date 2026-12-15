@@ -32,8 +32,10 @@ try {
   steam = null;
 }
 if (steam) {
-  // Steam arayüzünün (Shift+Tab) Electron penceresinde çizilebilmesi için
-  try { steamworks.electronEnableSteamOverlay(); } catch (e) { console.warn('[steam] overlay:', e.message); }
+  // Steam arayüzünün (Shift+Tab) Electron penceresinde çizilebilmesi için. true: kütüphanenin 60 Hz'lik "pencereyi yeniden
+  // boya" zamanlayıcısı kurulmaz. Oyun her karede zaten çizer; o zamanlayıcı ekranın yenilemesinden bağımsız ritimle
+  // bütün pencereyi boyatıp kare aralıklarını düzensizleştiriyordu (144 Hz ekranda belirgin takılma)
+  try { steamworks.electronEnableSteamOverlay(true); } catch (e) { console.warn('[steam] overlay:', e.message); }
 }
 const steamCall = (fn, fallback) => { if (!steam) return fallback; try { return fn(); } catch (e) { console.warn('[steam]', e.message); return fallback; } };
 
@@ -42,23 +44,44 @@ const SAVE_DIR = path.join(app.getPath('userData'), 'saves');
 const DESK_CFG = path.join(app.getPath('userData'), 'desktop.json');
 fs.mkdirSync(SAVE_DIR, { recursive: true });
 const fileOf = (key) => path.join(SAVE_DIR, String(key).replace(/[^a-z0-9_.-]/gi, '_') + '.json');
+/* Okunan ve yazılan değerler bellekte de tutulur: oyun her kayıtta yuva özetini yeniden okur, diske gitmeye gerek yok;
+   eşzamansız yazım sürerken okuma da en son değeri görür */
+const cache = new Map();
 function readStore(key) {
+  if (cache.has(key)) return cache.get(key);
   for (const f of [fileOf(key), fileOf(key) + '.bak']) {
-    try { const s = fs.readFileSync(f, 'utf8'); if (s) return s; } catch (e) {}
+    try { const s = fs.readFileSync(f, 'utf8'); if (s) { cache.set(key, s); return s; } } catch (e) {}
   }
+  cache.set(key, null);   // olmayan anahtar da hatırlanır (boş yuvalar her açılışta yeniden aranmasın)
   return null;
 }
 /* Güvenli yazım: önce geçici dosya, sonra yeniden adlandır; bir önceki sürüm .bak olarak kalır */
-function writeStore(key, value) {
-  const f = fileOf(key), tmp = f + '.tmp';
-  try {
-    fs.writeFileSync(tmp, value, 'utf8');
-    if (fs.existsSync(f)) fs.copyFileSync(f, f + '.bak');
-    fs.renameSync(tmp, f);
-    return true;
-  } catch (e) { console.error('[store]', e); return false; }
+let tmpSeq = 0;
+async function writeFileSafe(key, value) {
+  const f = fileOf(key), tmp = f + '.' + (++tmpSeq) + '.tmp';
+  await fs.promises.writeFile(tmp, value, 'utf8');
+  try { await fs.promises.copyFile(f, f + '.bak'); } catch (e) { if (e.code !== 'ENOENT') { try { await fs.promises.unlink(tmp); } catch (x) {} throw e; } }
+  await fs.promises.rename(tmp, f);
 }
-function removeStore(key) { for (const f of [fileOf(key), fileOf(key) + '.bak']) { try { fs.unlinkSync(f); } catch (e) {} } }
+/* Yazımlar anahtar başına sıraya girer ve oyunu bekletmez. Eskiden her kayıt eşzamanlı IPC ile diske yazılırdı: oyun
+   kare çizmeyi bırakıp dosya yazılıp yedeklenene dek beklerdi (Windows'ta virüs taraması bunu onlarca ms uzatır; otomatik
+   kayıt, hikâye adımı, uyku anında takılma). Aynı anahtara arka arkaya gelen yazımlardan yalnız sonuncusu diske gider. */
+const queue = new Map();   // anahtar → bekleyen zincir
+function writeStore(key, value) {
+  cache.set(key, value);
+  const prev = queue.get(key) || Promise.resolve(true);
+  const p = prev.then(() => (cache.get(key) === value ? writeFileSafe(key, value).then(() => true) : true))
+    .catch((e) => { console.error('[store]', e); return e; });
+  queue.set(key, p);
+  p.then(() => { if (queue.get(key) === p) queue.delete(key); });
+  return p;
+}
+const pendingWrites = () => Promise.all([...queue.values()]);
+async function removeStore(key) {
+  cache.delete(key);
+  await (queue.get(key) || null);
+  for (const f of [fileOf(key), fileOf(key) + '.bak']) { try { fs.unlinkSync(f); } catch (e) {} }
+}
 
 let deskCfg = { fullscreen: true };
 try { Object.assign(deskCfg, JSON.parse(fs.readFileSync(DESK_CFG, 'utf8'))); } catch (e) {}
@@ -70,6 +93,13 @@ const GPU_CARDS = process.platform === 'linux' ? GPU.linuxCards() : [];
 const GPU_PLAN = GPU.launchPlan(deskCfg.gpu, process.platform, { cards: GPU_CARDS, nvidiaDriver: process.platform === 'linux' && GPU.nvidiaDriver(), envBad: deskCfg.gpuEnvBad });
 for (const s of GPU_PLAN.switches) app.commandLine.appendSwitch(s);
 Object.assign(process.env, GPU_PLAN.env);
+/* Akıcılık:
+   - V8'in genç nesil alanı büyür (yarı alan en çok 64 MB): oyun her karede kısa ömürlü nesneler üretir; küçük alan sık küçük
+     toplamalar ve kısa sürede eskiyip ana alana taşınan çöp demek, o da ara ara 10-50 ms'lik büyük toplama (kare takılması)
+   - Windows'ta pencerenin "örtülü" hesabı kapanır: üstte saydam katman (Discord, Xbox Game Bar, kayıt programı) varken
+     Chromium pencereyi örtülü sayıp çizimi kısabiliyordu */
+app.commandLine.appendSwitch('js-flags', '--max-semi-space-size=64');
+if (process.platform === 'win32') app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 let gpuInfoP = null;
 function gpuInfo() {
   if (!gpuInfoP) gpuInfoP = app.getGPUInfo('complete').catch(() => null).then((info) => {
@@ -125,8 +155,14 @@ function createWindow() {
 
 /* ---------------- Köprü (preload.js) ---------------- */
 ipcMain.on('store:get', (e, key) => { e.returnValue = readStore(key); });
-ipcMain.on('store:set', (e, key, value) => { e.returnValue = writeStore(key, value); });
-ipcMain.on('store:remove', (e, key) => { removeStore(key); e.returnValue = true; });
+// eşzamanlı yazım (ayarlar): oyun yazım bitene dek bekler, sonuç döner
+ipcMain.on('store:set', async (e, key, value) => { const r = await writeStore(key, value); e.returnValue = r === true; });
+// eşzamansız yazım (kayıtlar): oyun beklemez; yazılamazsa oyuna haber verilir ("Kayıt başarısız")
+ipcMain.on('store:setAsync', (e, key, value) => {
+  const sender = e.sender;
+  writeStore(key, value).then((r) => { if (r !== true && !sender.isDestroyed()) sender.send('store:error', key, String((r && r.message) || r)); });
+});
+ipcMain.on('store:remove', async (e, key) => { await removeStore(key); e.returnValue = true; });
 ipcMain.on('steam:info', (e) => {
   e.returnValue = steam ? {
     enabled: true,
@@ -164,4 +200,13 @@ else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(createWindow);
   app.on('window-all-closed', () => app.quit());
+  // çıkışta (pencere kapanırken yapılan son kayıt dahil) sıradaki yazımlar bitirilir; en çok 8 sn beklenir. Beklerken gelen
+  // başka çıkış istekleri (pencerenin 1,5 sn'lik yedek kapanışı) de bekletilir
+  let quitWait = null;
+  app.on('before-quit', (e) => {
+    if (quitWait === 'done' || !queue.size) return;
+    e.preventDefault();
+    if (quitWait) return;
+    quitWait = Promise.race([pendingWrites(), new Promise(r => setTimeout(r, 8000))]).finally(() => { quitWait = 'done'; app.quit(); });
+  });
 }
