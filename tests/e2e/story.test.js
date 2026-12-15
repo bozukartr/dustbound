@@ -19,6 +19,15 @@ module.exports = {
       t.ok(r.mark && r.ranch && r.camp && r.site, 'çiftlik, kamp ve gece yeri seçildi', r);
       const s = await sully();
       t.ok(s && s.d < 120, 'Sully oyuncunun yanında', s);
+      // çanta yiyeceksiz başlar (ikinci bölümde ilk erzak mağazadan alınır); hikâyesiz başlangıçta erzak verilir
+      const kit = await p.evaluate(() => {
+        const BG = BACKGROUNDS.find(b => b.id === 'farm');
+        return { food: Object.keys(G.player.inv).filter(id => G.player.inv[id] > 0 && ITEMS[id] && ITEMS[id].c === 'food'), canteen: G.player.has('canteen'), money: G.player.money,
+          free: Object.keys(G.startKit(BG, false)).filter(id => ITEMS[id].c === 'food').length, story: Object.keys(G.startKit(BG, true)).filter(id => ITEMS[id].c === 'food').length };
+      });
+      t.eq(kit.food, [], 'hikâyeli başlangıçta çantada yiyecek yok');
+      t.ok(kit.canteen && kit.money >= 1, 'matara ve harçlık var', kit);
+      t.ok(kit.free > 0 && kit.story === 0, 'yiyeceği yalnız hikâye çıkarır', kit);
     });
 
     await t.step('açılış: toprağını kaybetmiş Harlow\'lu genç; gazete ilanı yok', async () => {
@@ -55,10 +64,20 @@ module.exports = {
     await t.step('bölüm 2: yiyecek al, ye, matarayı doldur', async () => {
       const m0 = await p.evaluate(() => G.player.money);
       t.ok(m0 >= 1, 'Sully bir dolar verdi');
-      const ok = await p.evaluate(() => { UI.openShop('general'); return TH.clickItem(new RegExp(ITEMS.beans.n)); });
+      // satıcının menüsünde Alışveriş parlar; mağazadan alıp geri dönünce parlama ve görev şeridi söner
+      const glow = () => p.evaluate(() => { const m = UI.top(); return { building: m.el.classList.contains('building'), goals: [...m.el.querySelectorAll('.q-goal')].map(n => n.textContent.trim()), banner: !!m.el.querySelector('.p-quest') }; });
+      await p.evaluate(() => UI.openBuilding(G.sBld('general')));
+      const before = await glow();
+      t.ok(before.building && before.banner && before.goals.some(s => /Alışveriş/.test(s)), 'satıcı menüsünde Alışveriş parlar', before);
+      const shop = await p.evaluate(() => TH.clickItem(/Alışveriş/) && UI.top().el.classList.contains('shop'));
+      t.ok(shop, 'satıcı menüsünden mağaza açıldı');
+      const ok = await p.evaluate(() => TH.clickItem(new RegExp(ITEMS.beans.n)));
       t.ok(ok, 'mağazadan fasulye tıklandı');
-      await p.evaluate(() => UI.closeAll());
       await waitStep(1, 1);
+      await p.evaluate(() => UI.pop());
+      const back = await glow();
+      t.eq(back, { building: true, goals: [], banner: false }, 'mağazadan dönünce satıcı menüsünde parlama ve görev şeridi kalmaz', back);
+      await p.evaluate(() => UI.closeAll());
       await p.evaluate(() => G.consume('beans'));
       await waitStep(1, 2);
       const w = await p.evaluate(() => G.questMark());

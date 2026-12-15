@@ -127,6 +127,9 @@ const UI = {
     m = m || this.top();
     if (!m) return;
     const i = this.stack.indexOf(m);
+    // üstteki pencere kapanınca altında kalan liste menüsü yeniden çizilir: yukarıda yapılan iş (alışveriş,
+    // ilerleyen görev adımı, harcanan para) ona da yansır; yoksa görev parlaması ve cüzdan eski hâliyle kalır
+    const under = i >= 0 && i === this.stack.length - 1 && !this._closingAll ? this.stack[i - 1] : null;
     if (i >= 0) this.stack.splice(i, 1);
     m.alive = false;
     if (m._closeObs) { m._closeObs.disconnect(); m._closeObs = null; }
@@ -134,8 +137,12 @@ const UI = {
     if (m.el.parentNode === this.el.modals) m.el.remove();
     else if (m.opts.keepEl) m.el.classList.add('hidden');
     this.updatePauseState();
+    if (under && under.alive && under.render && this.top() === under) try { under.render(); } catch (e) { console.error(e); }
   },
-  closeAll() { while (this.stack.length) this.pop(); },
+  closeAll() {
+    this._closingAll = true;   // hepsi kapanırken aradakiler boşuna yeniden çizilmesin
+    try { while (this.stack.length) this.pop(); } finally { this._closingAll = false; }
+  },
   /* Harita ekranı açık mı (üstünde başka bir pencere olsa da): bütün ekranı kapatır */
   mapShown() { const e = this._mapEl || (this._mapEl = $('#mapscreen')); return !!e && !e.classList.contains('hidden'); },
   updatePauseState() {
@@ -4105,7 +4112,7 @@ const UI = {
       fitName();
       const place = BG.start === 'hideout' ? Tr('Saklı Kamp') : town.n;
       const sk = Object.keys(BG.skills).map(k => `<span class="cr-tag">${SKILLS[k].n} +${BG.skills[k]}</span>`).join(' · ');
-      const items = Object.keys(BG.items).map(id => `<span class="cr-it" title="${ITEMS[id].n}">${Icons.item(id)}</span>`).join('') + BG.weapons.filter(w => w !== 'knife').map(w => `<span class="cr-it wpn" title="${WEAPONS[w].n}">${Icons.weapon(w, 'ic wpn')}</span>`).join('');
+      const items = Object.keys(G.startKit(BG, prof.story)).map(id => `<span class="cr-it" title="${ITEMS[id].n}">${Icons.item(id)}</span>`).join('') + BG.weapons.filter(w => w !== 'knife').map(w => `<span class="cr-it wpn" title="${WEAPONS[w].n}">${Icons.weapon(w, 'ic wpn')}</span>`).join('');
       // arka yüz: geçmişin belgeye işlenmiş hâli ve tasdik damgaları
       const F = (k, v, cls = '') => `<div class="bk-f ${cls}"><span>${k}</span><b>${v}</b></div>`;
       $('#cr-desc', el).innerHTML = `
