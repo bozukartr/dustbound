@@ -1205,6 +1205,36 @@ class World {
     this.invalidateChunkAt((b.x + b.w / 2) * TS, (b.y + b.h / 2) * TS, false);
     this.invalidateChunkAt(x0 * TS - 40, y0 * TS - 70, true); this.invalidateChunkAt(x1 * TS + 40, y1 * TS + 26, true);
   }
+  /* Oyuncunun evi büyüdü ya da küçüldü (js/homestead.js homeResize): bina aynı numarayla yeni dikdörtgene oturur. Eski
+     karoların yapı ve iç mekân bayrakları, verandası ve ışıkları kalkar; yenileri addBuilding'deki gibi işlenir. İç düzeni
+     (b.plan) çağıran önceden uydurur, sonra refurnish ve buildingDirty çağrılır */
+  resizeBuilding(b, x, y, w, h) {
+    const rx0 = Math.min(b.x, x) - 1, ry0 = Math.min(b.y, y) - 1, rx1 = Math.max(b.x + b.w, x + w), ry1 = Math.max(b.y + b.h, y + h) + 1;
+    for (let yy = b.y; yy < b.y + b.h; yy++) for (let xx = b.x; xx < b.x + b.w; xx++) {
+      const i = yy * WW + xx;
+      if (this.bid[i] !== b.id) continue;
+      this.flags[i] &= ~(8 | 16); this.bid[i] = -1; this.obj[i] = 0; this.tile[i] = T.TOWN;
+    }
+    for (let xx = b.x; xx < b.x + b.w; xx++) { const i = (b.y + b.h) * WW + xx; if (!(this.flags[i] & 8) && (this.tile[i] === T.PLANK || this.tile[i] === T.PAVE)) this.tile[i] = T.TOWN; }
+    for (let k = this.lights.length - 1; k >= 0; k--) { const L = this.lights[k]; if (L.b === b.id && !L.ann) this.lights.splice(k, 1); }
+    this._lN = -1;
+    b.x = x; b.y = y; b.w = w; b.h = h;
+    b.door = { x: (x + Math.floor(w / 2)) * TS + TS / 2, y: (y + h) * TS + 6 };
+    b.doorI = (y + h - 1) * WW + x + Math.floor(w / 2);
+    b.enter = !b.def.noInt && w >= 5 && h >= 5;
+    b.mask0 = null;
+    this.markCells(x - 1, y - 1, x + w, y + h + 1, 1);
+    for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
+      const i = yy * WW + xx;
+      this.flags[i] |= 8 | 1 | (b.enter ? 16 : 0); this.obj[i] = 0; this.bid[i] = b.id;
+    }
+    for (let xx = x; xx < x + w; xx++) { const i = (y + h) * WW + xx; if (!(this.flags[i] & 8)) { this.tile[i] = richB(b) ? T.PAVE : T.PLANK; this.flags[i] |= 1; this.obj[i] = 0; } }
+    const n = Math.max(1, Math.floor(w / 3));
+    for (let k = 0; k < n; k++) this.lights.push({ x: (x + (k + 0.5) * w / n) * TS, y: (y + h) * TS - 8, r: 34, type: 'window', b: b.id });
+    if (b.enter) { const nl = w >= 10 ? 2 : 1; for (let k = 0; k < nl; k++) this.lights.push({ x: (x + (k + 0.5) * w / nl) * TS, y: (y + h * 0.45) * TS, r: Math.max(w / nl, h) * TS * 0.62, type: 'inner', b: b.id }); }
+    this.refreshArea(rx0, ry0, rx1, ry1);
+    for (const [px, py] of [[rx0, ry0], [rx1, ry0], [rx0, ry1], [rx1, ry1], [(rx0 + rx1) / 2, (ry0 + ry1) / 2]]) this.invalidateChunkAt(px * TS, py * TS, false);
+  }
   /* Harita resminin bir parçasını yeniden çiz (karo dikdörtgeni); yakın harita parçaları da yenilenir */
   mapPatch(tx0, ty0, tw, th) {
     if (this._mapD) for (let ty = Math.floor(ty0 / MAPT); ty * MAPT < ty0 + th; ty++) for (let tx = Math.floor(tx0 / MAPT); tx * MAPT < tx0 + tw; tx++) { this._mapD.tiles.delete(ty * 64 + tx); this._mapD.jobs.delete(ty * 64 + tx); }

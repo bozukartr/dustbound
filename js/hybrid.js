@@ -438,16 +438,43 @@ const HY = (() => {
     const wall = rgb(C.wall), roof = rgb(C.roof), trim = C.trim && rgb(C.trim), snowy = W.season === 3 && W.snowyTile(b.x + (b.w >> 1), b.y + (b.h >> 1));
     const xL = bx(X), xR = bx(X + Wd), yTop = by(wy), yBase = by(base);
     TG.base = base;
-    // ön cephe: dikey tahtalar, ton farkı, damar, süpürgelik, korniş
+    // ön cephe: dikey tahtalar, ton farkı, damar, süpürgelik, korniş. Oyuncunun tasarladığı evde malzemesi (C.x.fa):
+    // bindirme tahta, kütük, tuğla, taş, kerpiç
+    const fm = C.x ? C.x.fa : 'plank', wood = fm === 'plank' || fm === 'paint';
     yield* bands(xL, yTop, xR - xL, yBase - yTop, (x, y) => {
-      const pl = Math.floor((x - xL) / 7), u = (x - xL) % 7, k = (hs(pl, id, 1) - 0.5) * (C.worn ? 0.3 : 0.14);
-      let c = shT(wall, k);
-      if (u === 6) c = shT(wall, -0.38); else if (u === 0) c = shT(c, 0.08);
-      if (hs(x, Math.floor(y / 3), id) > (C.worn ? 0.86 : 0.93)) c = shT(c, -0.1);
-      if (C.worn && hs(pl, Math.floor(y / 9), id + 7) > 0.88) c = shT(c, -0.2);   // ekonomik: boyasız, yer yer çürümüş tahta
+      const u0 = x - xL, v0 = y - yTop;
+      let c;
+      if (fm === 'paint') {
+        const r = v0 % 6;
+        c = shT(wall, (hs(Math.floor(v0 / 6), id, 2) - 0.5) * 0.06);
+        if (r === 0) c = shT(c, 0.12); else if (r === 5) c = shT(wall, -0.3);
+      } else if (fm === 'log') {
+        const row = Math.floor(v0 / 8), r = v0 % 8, k = Math.abs(r - 3.5) / 3.5;
+        c = shT(wall, 0.12 - k * 0.3 + (hs(row, Math.floor(u0 / 23), id) - 0.5) * 0.12);
+        if (r === 7) c = shT(wall, -0.45);
+        if ((u0 < 3 || x >= xR - 3) && r < 7) c = shT(wall, 0.2 - k * 0.25);   // köşede kütük başları
+      } else if (fm === 'brick') {
+        const row = Math.floor(v0 / 6), uu = u0 + (row % 2) * 6;
+        c = shT(wall, (hs(Math.floor(uu / 12), row, id) - 0.5) * 0.16);
+        if (v0 % 6 === 5 || uu % 12 === 11) c = mixT(wall, rgb('#b8ac98'), 0.45);
+      } else if (fm === 'stone') {
+        const row = Math.floor(v0 / 8), bw = 14 + Math.floor(hs(row, 0, id) * 7), uu = u0 + (row % 2) * 7;
+        c = shT(wall, (hs(Math.floor(uu / bw), row, id + 3) - 0.5) * 0.24);
+        if (v0 % 8 === 7 || uu % bw === bw - 1) c = shT(wall, -0.32);
+      } else if (fm === 'adobe') {
+        c = shT(wall, (hs(Math.floor(u0 / 5), Math.floor(v0 / 4), id) - 0.5) * 0.08);
+        if (u0 < 2 || x >= xR - 2) c = shT(c, -0.12);
+        if (y >= yBase - 10) c = shT(wall, -0.26);
+      } else {
+        const pl = Math.floor(u0 / 7), u = u0 % 7, k = (hs(pl, id, 1) - 0.5) * (C.worn ? 0.3 : 0.14);
+        c = shT(wall, k);
+        if (u === 6) c = shT(wall, -0.38); else if (u === 0) c = shT(c, 0.08);
+        if (hs(x, Math.floor(y / 3), id) > (C.worn ? 0.86 : 0.93)) c = shT(c, -0.1);
+        if (C.worn && hs(pl, Math.floor(y / 9), id + 7) > 0.88) c = shT(c, -0.2);   // ekonomik: boyasız, yer yer çürümüş tahta
+      }
       if (y >= yBase - 4) c = shT(wall, -0.32);
       if (y < yTop + 3) c = shT(wall, y === yTop ? 0.2 : -0.12);
-      if (trim && (x < xL + 4 || x >= xR - 4 || y < yTop + 3)) c = x < xL + 4 || x >= xR - 4 ? shT(trim, x === xL || x === xR - 1 ? -0.2 : 0) : shT(trim, y === yTop ? 0.1 : -0.06);   // gelişmiş: beyaz pervaz
+      if (trim && wood && (x < xL + 4 || x >= xR - 4 || y < yTop + 3)) c = x < xL + 4 || x >= xR - 4 ? shT(trim, x === xL || x === xR - 1 ? -0.2 : 0) : shT(trim, y === yTop ? 0.1 : -0.06);   // gelişmiş: beyaz pervaz
       return c;
     }, facadeH(base), SOUTH, step);
     // kapı
@@ -477,17 +504,27 @@ const HY = (() => {
     for (let k = 0; k < nWin; k++) {
       const cxw = X + (k + 0.5) * Wd / nWin;
       if (Math.abs(cxw - b.door.x) < 10) continue;
-      for (const ry of rows) { const x0 = bx(cxw - 4), y0 = by(ry); windowGlass(x0, y0, 16, 18, id, k, rgb('#e0d4b8'), lit); rect(x0 - 1, y0 + 18, 18, 2, rgb('#c8b898'), facadeH(base), SOUTH); if (b.shut) planks(x0 - 1, y0, 18, 18, id, k, base); }
+      for (const ry of rows) { const x0 = bx(cxw - 4), y0 = by(ry); windowGlass(x0, y0, 16, 18, id, k, C.x ? trim : rgb('#e0d4b8'), lit); rect(x0 - 1, y0 + 18, 18, 2, rgb('#c8b898'), facadeH(base), SOUTH); if (b.shut) planks(x0 - 1, y0, 18, 18, id, k, base); }
       yield* step();
     }
-    // veranda: ince saçak ve direkler
-    if (!d.ruin && b.type !== 'station' && b.type !== 'barn' && b.type !== 'hermit') {
-      const y0 = by(base - 3), yb = by(base + 2);
+    // veranda: ince saçak ve direkler (tasarlanmış evde yok, saçak ya da korkuluklu veranda)
+    if (!d.ruin && b.type !== 'station' && b.type !== 'barn' && b.type !== 'hermit' && (!C.x || C.x.po > 0)) {
+      const deep = !!C.x && C.x.po === 2, y0 = by(base - 3), yb = by(base + (deep ? 4 : 2));
       rect(bx(X - 1), y0, bx(X + Wd + 1) - bx(X - 1), yb - y0, (x, y) => { const v = y - y0, c = snowy ? SNOW : shT(roof, -0.08); return v === yb - y0 - 1 ? shT(c, -0.4) : (x % 6 === 0 ? shT(c, -0.18) : shT(c, v < 3 ? 0.1 : 0)); }, 15, [0, 0.5, 0.86]);
-      for (const px of [X + 1, X + Wd - 2.6]) rect(bx(px), yb, 3, by(base + 14) - yb, (x) => x === bx(px) ? rgb('#5a4028') : rgb('#3e2a18'), facadeH(base + 14), SOUTH);
+      if (deep) {
+        // direkler pervaz renginde; aralarında üst ve alt kuşak, parmaklıklar (kapının önü açık)
+        const n = Math.max(3, Math.round(b.w / 3) + 1), tc = trim || rgb('#e0d8c8'), td = shT(tc, -0.25), dx0 = b.door.x - 7, dx1 = b.door.x + 7;
+        for (let i = 0; i < n; i++) { const px = X + 1 + i * (Wd - 3.6) / (n - 1); rect(bx(px), yb, 4, by(base + 14) - yb, (x) => x === bx(px) ? tc : td, facadeH(base + 14), SOUTH); }
+        for (const [u0, u1] of [[X + 1, dx0], [dx1, X + Wd - 1]]) {
+          if (u1 - u0 < 2) continue;
+          rect(bx(u0), by(base + 7), bx(u1) - bx(u0), 2, tc, facadeH(base + 7), SOUTH);
+          rect(bx(u0), by(base + 12), bx(u1) - bx(u0), 2, td, facadeH(base + 12), SOUTH);
+          for (let x = u0 + 2; x < u1 - 1; x += 2.5) rect(bx(x), by(base + 8), 1, 8, td, facadeH(base + 12), SOUTH);
+        }
+      } else for (const px of [X + 1, X + Wd - 2.6]) rect(bx(px), yb, 3, by(base + 14) - yb, (x) => x === bx(px) ? rgb('#5a4028') : rgb('#3e2a18'), facadeH(base + 14), SOUTH);
     }
     yield* step();
-    yield* roofGable(X, Y, Wd, wy, FW, roof, id, h, snowy, b.type !== 'station', step);
+    yield* roofGable(X, Y, Wd, wy, FW, roof, id, h, snowy, b.type !== 'station', step, C.x ? C.x.ro : 'shingle');
     yield* step();
     // sahte cephe ve tabela
     const txt = b.type === 'property' ? (b.owned ? 'HOME' : 'FOR SALE') : SIGN_TEXT[b.type];
@@ -519,16 +556,32 @@ const HY = (() => {
     if (b.type === 'property' && !b.owned) { rect(bx(X + Wd + 4), by(base - 2), 3, 20, rgb('#5a3e26'), facadeH(base + 8), SOUTH); rect(bx(X + Wd), by(base - 8), 20, 12, (x, y) => (y === by(base - 8) ? rgb('#c8b888') : rgb('#e0d0a0')), 10, SOUTH); }
   }
   // beşik çatı: kaydırmalı kiremit sıraları, ton farkı, mahya, saçak gölgesi, yosun
-  function* roofGable(X, Y, Wd, wy, FW, roof, id, h, snowy, chimney, step) {
+  // rm: çatı malzemesi (oyuncunun evinde HOME_ROOFS: padavra, teneke, kiremit, arduvaz)
+  function* roofGable(X, Y, Wd, wy, FW, roof, id, h, snowy, chimney, step, rm = 'shingle') {
     const ry0 = Y - 8, xr0 = bx(X - 2), xr1 = bx(X + Wd + 2), yr0 = by(ry0), yr1 = by(wy), ym = (yr0 + yr1) / 2;
     for (let y = yr0; y < yr1; y++) {
       const north = y < ym, nn = north ? [0, -0.5, 0.87] : [0, 0.5, 0.87], ht = FW + 10 * (1 - Math.abs((y - ym) / ((yr1 - yr0) / 2)));
       for (let x = xr0; x < xr1; x++) {
-        const row = Math.floor((y - yr0) / 4), off = (row % 2) * 4, col = Math.floor((x - xr0 + off) / 8), v = (y - yr0) % 4, u = (x - xr0 + off) % 8;
         let c = shT(roof, north ? 0.06 : -0.06);
-        c = shT(c, (hs(col, row, id) - 0.5) * 0.16);
-        if (v === 3) c = shT(c, -0.28); else if (v === 0) c = shT(c, 0.08);
-        if (u === 0 && v < 3) c = shT(c, -0.16);
+        const dy = y - yr0, dx = x - xr0;
+        if (rm === 'tin') {
+          const uu = dx % 4;
+          c = shT(c, uu === 0 ? 0.12 : uu === 2 ? -0.1 : 0);
+          if (dx % 20 === 19) c = shT(c, -0.22);
+        } else if (rm === 'tile') {
+          const rr = Math.floor(dy / 6), vv = dy % 6, k = Math.sin(((dx + (rr % 2) * 3) % 6) / 6 * Math.PI);
+          c = shT(c, (k - 0.55) * 0.3 + (hs(Math.floor((dx + (rr % 2) * 3) / 6), rr, id) - 0.5) * 0.08);
+          if (vv >= 5 - Math.round(k)) c = shT(c, -0.28);
+        } else if (rm === 'slate') {
+          const rr = Math.floor(dy / 5), vv = dy % 5, uu = (dx + (rr % 2) * 5) % 10;
+          c = shT(c, (hs(Math.floor((dx + (rr % 2) * 5) / 10), rr, id) - 0.5) * 0.18);
+          if (vv === 4 || uu === 9) c = shT(c, -0.3);
+        } else {
+          const row = Math.floor(dy / 4), off = (row % 2) * 4, col = Math.floor((dx + off) / 8), v = dy % 4, u = (dx + off) % 8;
+          c = shT(c, (hs(col, row, id) - 0.5) * 0.16);
+          if (v === 3) c = shT(c, -0.28); else if (v === 0) c = shT(c, 0.08);
+          if (u === 0 && v < 3) c = shT(c, -0.16);
+        }
         if (Math.abs(y - ym) < 2) c = shT(roof, 0.28);
         if (y >= yr1 - 2) c = shT(roof, -0.45);
         if (x < xr0 + 2 || x >= xr1 - 2) c = shT(c, -0.22);

@@ -725,7 +725,7 @@ Object.assign(Audio_, {
     this.envT = 0.5;
     const P = G.player, W = G.world, b = G.insideB;
     let r = 'open';
-    if (b) r = b.def.mine ? 'cave' : (b.type === 'saloon' || b.type === 'hotel' || b.type === 'church' || b.type === 'gambling' || b.type === 'cantina' || b.def.w >= 11) ? 'hall' : 'room';
+    if (b) r = b.def.mine ? 'cave' : (b.type === 'saloon' || b.type === 'hotel' || b.type === 'church' || b.type === 'gambling' || b.type === 'cantina' || (b.w || b.def.w) >= 11) ? 'hall' : 'room';
     else if (W.townAt(P.x, P.y, 4)) r = 'street';
     else {
       const n = {};

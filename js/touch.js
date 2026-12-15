@@ -356,7 +356,7 @@ const Touch = {
     if (this._wpn !== P.weapon) { this._wpn = P.weapon; const s = Icons.weapon(P.weapon, 'ic wpn tg'); B.wheel.ic.innerHTML = s || Icons.glyph('gun', '#f3e6c8', 'ic tg'); }
     const H = UI.touchHint || {};
     this.ctxLabel('interact', 'e', H.e); this.ctxLabel('work', 'w', H.w);
-    this.ctxLabel('camp', 'c', typeof G.homeEditable === 'function' && G.homeEditable() ? Tr('Evi Düzenle') : '');   // kendi evinin içinde
+    this.ctxLabel('camp', 'c', typeof G.homeEditable === 'function' && G.homeEditable() ? Tr('Evi Düzenle') : typeof G.homeExtNear === 'function' && G.homeExtNear() ? Tr('Evi Tasarla') : '');   // kendi evinin içinde ya da önünde
   },
   /* Etkileşim ve İş düğmesinin yazısı o an yapılacak iştir (Konuş, Ata Bin, Deri Yüz…); iş varken düğme parlar */
   ctxLabel(a, k, txt) {

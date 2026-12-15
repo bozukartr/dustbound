@@ -26,10 +26,16 @@ module.exports = {
       };
     });
 
-    await t.step('fiyatlar: kademeyle artar, normal kademe eski fiyattır', async () => {
+    await t.step('fiyatlar: kademeyle artar; ev metrekareyle, işletmenin normal kademesi eski fiyattır', async () => {
       const r = await p.evaluate(() => {
         const tw = TW, out = { mono: true, stdHome: true, stdBiz: true, cabin: TIER_KEYS.map(k => G.homePrice('hs_cabin', k)) };
-        for (const k of Object.keys(HOME_TYPES)) { const v = TIER_KEYS.map(tr => G.homePrice(k, tr)); if (!(v[0] < v[1] && v[1] < v[2] && v[2] < v[3])) out.mono = false; if (v[1] !== HOME_TYPES[k].p) out.stdHome = false; }
+        for (const k of Object.keys(HOME_TYPES)) {
+          const v = TIER_KEYS.map(tr => G.homePrice(k, tr));
+          if (!(v[0] < v[1] && v[1] < v[2] && v[2] < v[3])) out.mono = false;
+          // ev: taban alanı × taban fiyatı ilk kalem, toplam kalemlerin toplamı
+          const q = G.homeBuildQuote(k, G.homeDesign(k, 'std')), A = BUILDINGS[k].w * BUILDINGS[k].h;
+          if (q.L[0].q !== A || Math.abs(q.L[0].c - A * HOME_FRAME.p) > 0.001 || Math.abs(q.total - q.L.reduce((a, l) => a + l.c, 0)) > 0.011 || q.total !== v[1]) out.stdHome = false;
+        }
         for (const k of Object.keys(BIZ)) {
           const v = TIER_KEYS.map(tr => G.bizBuildPrice(k, tw, tr));
           if (!(v[0] < v[1] && v[1] < v[2] && v[2] < v[3])) out.mono = false;
@@ -38,8 +44,8 @@ module.exports = {
         return out;
       });
       t.ok(r.mono, 'her türde ekonomik < normal < gelişmiş < lüks');
-      t.ok(r.stdHome && r.stdBiz, 'normal kademe eski fiyat');
-      t.eq(r.cabin, [60, 80, 112, 160], 'kulübe: $60 / $80 / $112 / $160');
+      t.ok(r.stdHome, 'ev: fiyat metrekare dökümünün toplamı'); t.ok(r.stdBiz, 'işletme: normal kademe eski fiyat');
+      t.eq(r.cabin, [91.95, 105.25, 128.9, 263.35], 'kulübe: $91.95 / $105.25 / $128.90 / $263.35');
     });
 
     await t.step('planlar geçerli: boyut, kapı yolu, ulaşılabilir eşya ve işletmeci, zorunlu eşyalar', async () => {
@@ -124,13 +130,13 @@ module.exports = {
         const tiers = UI.top().items.map(i => i.tier), title = UI.top().el.querySelector('.p-title').textContent;
         const m0 = P.money; UI.top().items.find(i => i.tier === 'eco').fn();
         const h = G.homes[G.homes.length - 1]; window.H = h;
-        const paid = m0 - P.money;
+        const paid = +(m0 - P.money).toFixed(2), wantPaid = G.homePrice('hs_shack', 'eco');
         for (let k = 0; k < 4; k++) G.advanceClock(1440);
         const b = G.homeBuilding(h); window.ECOB = b;
-        return { tiers, title, paid, tier: h.tier, legal: h.legal, done: h.done, btier: b && b.tier, lay: b && TT.layout(b), want: TT.expect(TIER_PLANS.hs_shack.eco.m), worn: b && bCol(b).worn, fl: b && IntDeco.style(b).fl };
+        return { tiers, title, paid, wantPaid, tier: h.tier, legal: h.legal, done: h.done, btier: b && b.tier, lay: b && TT.layout(b), want: TT.expect(TIER_PLANS.hs_shack.eco.m), worn: b && bCol(b).worn, fl: b && IntDeco.style(b).fl };
       });
       t.eq(r.tiers, ['eco', 'std', 'adv', 'lux'], 'dört tasarım'); t.ok(/Baraka/.test(r.title), 'başlıkta yapı', r.title);
-      t.eq(r.paid, 23, 'ekonomik baraka $23'); t.eq(r.tier, 'eco', 'kayıtta kademe'); t.ok(!r.legal, 'kaçak');
+      t.eq(r.paid, r.wantPaid, 'ekonomik barakanın metrekare fiyatı ödendi'); t.eq(r.wantPaid, 59.3, 'ekonomik baraka $59.30'); t.eq(r.tier, 'eco', 'kayıtta kademe'); t.ok(!r.legal, 'kaçak');
       t.ok(r.done && r.btier === 'eco', 'tamamlanan yapı ekonomik', r); t.eq(r.lay, r.want, 'iç yerleşim ekonomik plan');
       t.ok(r.worn, 'ekonomik: yıpranmış tahta cephe'); t.eq(r.fl, 'plank', 'tahta döşeme');
     });
