@@ -61,6 +61,7 @@ const GameSystems = {
     const prevDay = this.day, prevAge = this.age;
     this.clock += mins;
     this.haulTick(mins);
+    if (this.homeRenoTick) this.homeRenoTick(mins);   // evin bölmelerini ören ustalar (js/homestead.js)
     if (this.day !== prevDay) for (let d = prevDay + 1; d <= this.day; d++) this.onNewDay(d, d === this.day);
     if (this.age !== prevAge) for (let a = prevAge + 1; a <= this.age; a++) this.onBirthday(a);
     this.devAnnounce();

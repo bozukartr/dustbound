@@ -766,6 +766,23 @@ const HY = (() => {
       }
       yield* step();
     }
+    // oyuncunun evi (js/homestead.js): kasalı kapılar (eşik, iki dikme, açık kanat) ve yapımı süren bölmelerin iskeleti
+    const DR = floorDoors(b), FR = floorFrames(b);
+    if (DR.length || FR.length) {
+      const sill = rgb('#8a6a44'), leaf = rgb('#6a4428'), raw = rgb('#b8925a');
+      const band = (lx, ly, v) => { const x = X + lx * TS, y = Y + ly * TS; return v === 1 ? [x, y, 16, 6] : [x + 11, y, 5, 16]; };
+      for (const [lx, ly, v] of DR) {
+        const [x, y, w, h] = band(lx, ly, v);
+        rect(bx(x), by(y), w * S, h * S, sill, 0.5, UP);
+        if (v === 1) { rect(bx(x), by(y), 2 * S, h * S, wd, 20, UP); rect(bx(x + 14), by(y), 2 * S, h * S, wd, 20, UP); rect(bx(x + 2), by(y + h), Math.round(1.5 * S), 8 * S, leaf, 18, UP); }
+        else { rect(bx(x), by(y), w * S, 2 * S, wd, 20, UP); rect(bx(x), by(y + 14), w * S, 2 * S, wd, 20, UP); rect(bx(x - 8), by(y + 2), 8 * S, Math.round(1.5 * S), leaf, 18, UP); }
+      }
+      for (const r of FR) {
+        const [x, y, w, h] = band(r.x, r.y, r.v);
+        rect(bx(x), by(y), w * S, h * S, (px, py) => { const u = r.v === 1 ? wxOf(px) - x : wyOf(py) - y; return ((u % 7) + 7) % 7 < 1.3 ? shT(raw, -0.4) : raw; }, 6, UP);
+      }
+      yield* step();
+    }
     const nWin = Math.max(1, Math.floor(b.w / 3));
     // arka ofisin ön kenarı ana binanın arka duvarıdır: orada pencere yok; ofisin yan pencereleri küçük
     const off = t === 'office', wins = cel || off ? [] : up ? upWins(b).map(x => X + x) : Array.from({ length: nWin }, (_, k) => X + (k + 0.5) * Wd / nWin);   // üst katta öndeki odaların ortasında

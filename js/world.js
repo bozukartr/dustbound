@@ -212,13 +212,19 @@ const stairSolid = (b, u, v) => {
   if (b.floor !== 1) return u < STAIR.FL;                         // zemin kat: balkonun altı kapalı
   return u >= STAIR.FL && v >= STAIR.CLOSE;                       // üst kat: kolun koridora bakan ucunda korkuluk
 };
-/* Binanın o anki katındaki iç duvar bantları: üst katta odaların duvarları, zemin katta (varsa) ara duvar */
+/* Binanın o anki katındaki iç duvar bantları: üst katta odaların duvarları, zemin katta (varsa) ara duvar; oyuncunun
+   evinde kendi ördürdüğü bölmeler (js/homestead.js b.plan.walls) */
 const floorWalls = (b) => {
   const UP = upPlan(b);
   if (UP && b.floor === 1) return UP.wall;
   if (b.floor === -1) return [];   // harabenin mahzeni: bölmesiz tek oda
+  if (b.plan && b.plan.walls) return b.plan.walls;
   return UP ? FLOOR0_WALL[b.type] || [] : [];
 };
+/* Oyuncunun evinde kasalı kapılar ([x, y, kenar]; bant yok, geçilir) ve yapımı süren bölmeler ({ t: 'w' duvar | 'd' kapı,
+   x, y, v, need, done }: iskeleti çizilir, çarpışmaz). Kenar: 8 karonun doğusu (x ile x+1 arası), 1 kuzeyi (y-1 ile y arası) */
+const floorDoors = (b) => (b && b.plan && b.floor !== 1 && b.floor !== -1 && b.plan.doors) || [];
+const floorFrames = (b) => (b && b.plan && b.floor !== 1 && b.floor !== -1 && b.plan.reno) || [];
 /* Üst katın ön duvar pencereleri (yerel piksel x): öndeki her odanın ortasında, geniş odada iki */
 const upWins = (b) => {
   const out = [];
@@ -1276,6 +1282,7 @@ class World {
     for (let k = this.lights.length - 1; k >= 0; k--) { const L = this.lights[k]; if (L.type === 'hearth' && L.b === b.id) this.lights.splice(k, 1); }
     this._lN = -1;
     this.furnish(b);
+    b.mask0 = null;   // bölmeler değişmiş olabilir
     this.buildingSolid(b);
     this.pathVer++;
     if (typeof IntDeco !== 'undefined' && IntDeco.forget) IntDeco.forget(b);
@@ -2705,10 +2712,10 @@ class World {
     }
     this.solid[b.y * WW + a.dx] = b.offOpen ? 0 : 1;
   }
-  /* Zemin kattaki ara duvarların çarpışma maskesi (kulüp); yoksa null */
+  /* Zemin kattaki ara duvarların çarpışma maskesi (kulüp; oyuncunun evinde kendi bölmeleri); yoksa null */
   wallMask0(b) {
-    const L = FLOOR0_WALL[b.type];
-    if (!L || !upPlan(b)) return null;
+    const L = b.plan && b.plan.walls ? b.plan.walls : upPlan(b) ? FLOOR0_WALL[b.type] : null;
+    if (!L || !L.length) return null;
     if (!b.mask0) { const m = b.mask0 = new Uint8Array(b.w * b.h); for (const [lx, ly, v] of L) m[ly * b.w + lx] |= v; }
     return b.mask0;
   }

@@ -760,6 +760,7 @@
       const mesh = meshFor('hedit|' + gh.key, () => {
         const m = new Mesh(gh.rug ? 1200 : 4000);
         if (gh.rug) D3.rugGhost(m, gh.b, gh.rug.w, gh.rug.h, gh.rug.k, gh.rug.col);
+        else if (gh.wall) D3.wallGhost(m, gh.wall.t, gh.wall.v);   // bölme ya da kapı
         else D3.furnGhost(m, gh.b, W, gh.o, gh.lx, gh.ly);
         return m;
       });

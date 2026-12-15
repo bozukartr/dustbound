@@ -1419,7 +1419,7 @@ body.dbg-nohud #hud { display: none; }
 /* ---------------- Dürbün ---------------- */
 /* Evi düzenleme (js/homestead.js): alt ortada panel; düzenlerken etkileşim istemleri ve dokunmatik eylem düğmeleri gizli
    (sol çubuk imleci gezdirir, sağa sürükleme 3B'de kamerayı döndürür, dokunuş karoyu seçer) */
-#hedit { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 30; pointer-events: auto; width: min(560px, 96vw); box-sizing: border-box;
+#hedit { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 30; pointer-events: auto; width: min(660px, 96vw); box-sizing: border-box;
   background: var(--grain), linear-gradient(180deg, rgba(30, 23, 16, 0.94), rgba(13, 10, 7, 0.94)); border: 1px solid var(--brass-line); border-radius: 4px;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.85), 0 10px 30px rgba(0, 0, 0, 0.6); padding: 8px 10px 7px; font-family: var(--serif); color: var(--txt); user-select: none; -webkit-user-select: none; }
 #hedit.hidden { display: none; }
@@ -1434,7 +1434,11 @@ body.dbg-nohud #hud { display: none; }
 #hedit .he-msg { margin: 5px 0 6px; font-size: 14px; color: #b8d8a0; min-height: 18px; }
 #hedit .he-msg.bad { color: #f0907a; }
 #hedit .he-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-#hedit .he-btn { font: inherit; font-size: 14px; color: #cdbfa6; background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(201, 164, 92, 0.25); border-radius: 4px; padding: 3px 9px 3px 4px; display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+#hedit .he-reno { position: relative; display: flex; align-items: center; gap: 8px; margin: -2px 0 6px; padding: 3px 4px 3px 8px; font-size: 13px; color: #e0c890; background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(201, 164, 92, 0.22); border-radius: 3px; overflow: hidden; }
+#hedit .he-reno span { flex: 1; position: relative; z-index: 1; }
+#hedit .he-reno i { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--brass); opacity: 0.8; }
+#hedit .he-reno .he-btn { position: relative; z-index: 1; font-size: 13px; }
+#hedit .he-btn { white-space: nowrap; font: inherit; font-size: 14px; color: #cdbfa6; background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(201, 164, 92, 0.25); border-radius: 4px; padding: 3px 9px 3px 4px; display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
 #hedit .he-btn:hover { color: #fff3cf; border-color: rgba(201, 164, 92, 0.6); background: rgba(201, 164, 92, 0.14); }
 #hedit .he-btn:active { transform: translateY(1px); }
 #hedit .he-btn.go { color: #e8f0d0; border-color: rgba(150, 200, 110, 0.55); }

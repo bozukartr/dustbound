@@ -113,12 +113,13 @@ module.exports = {
       const r = await p.evaluate(() => {
         UI.openHomeCatalog();
         const m = UI.top(), tabs = [...m.el.querySelectorAll('.tab')].map(e => e.textContent);
+        const held = G.homeEdit.sel, foc = m.focusEl ? m.items[+m.focusEl.dataset.i].k : null;
         TH.clickItem(/Piyano/) || (() => { m.tab = 3; m.render(); TH.clickItem(/Piyano/); })();
         const sel = G.homeEdit.sel, modal = UI.isModal();
         const m0 = G.player.money; G.heSell('R4');
-        return { tabs, cats: HOME_FURN_CATS.length, sel, modal, earned: +(G.player.money - m0).toFixed(2), half: HOME_RUGS.R4.p / 2, st: H1.store.R4 || 0 };
+        return { tabs, cats: HOME_FURN_CATS.length, held, foc, sel, modal, earned: +(G.player.money - m0).toFixed(2), half: HOME_RUGS.R4.p / 2, st: H1.store.R4 || 0 };
       });
-      t.eq(r.tabs.length, r.cats + 1, 'bölüm sekmeleri ve depo'); t.eq(r.sel, 'p', 'piyano elde'); t.ok(!r.modal, 'katalog kapandı');
+      t.eq(r.tabs.length, r.cats + 1, 'bölüm sekmeleri ve depo'); t.eq(r.foc, r.held, 'katalog eldeki eşyada açılır'); t.eq(r.sel, 'p', 'piyano elde'); t.ok(!r.modal, 'katalog kapandı');
       t.eq(r.earned, r.half, 'halı yarı fiyatına satıldı'); t.eq(r.st, 0, 'depo boş');
     });
 
@@ -167,16 +168,61 @@ module.exports = {
       t.eq(hover, sc.a, 'imleç fareyi izler'); t.ok(clicked, 'sol tık koyar (depodan)'); t.ok(rclick, 'sağ tık kaldırır'); t.ok(off, 'Esc düzenlemeyi bitirir, duraklat menüsü açılmaz');
     });
 
+    await t.step('bölme ve kapı: kurallar, ustalar saatlerce örer (iskelet, sonra duvar ve çarpışma), kapıdan geçilir, yardım hızlandırır, kaldırma', async () => {
+      const r = await p.evaluate(() => {
+        if (!G.homeEdit) G.homeEditStart(H1);
+        const E = G.homeEdit, P = H1.plan, W = G.world, D = B1.w >> 1, F = B1.h - 2;
+        // bilinen düzen: yatak sol arkada, sandık yanında, ocak sağ arkada; bölme ve iş yok
+        P.m = ['BH..S', '|....', '.....', '.....']; P.walls = []; P.doors = []; P.reno = []; E.ver++; W.refurnish(B1);
+        const edge = (x, y, side, k) => { E.cx = x; E.cy = y; E.side = side; E.sel = k || 'Y1'; return G.heCheck(E); };
+        const outer = edge(1, 2, 4).why, lane = edge(D, F, 2).why, split = edge(1, 2, 1).why;
+        // sandığın önüne bölme: yanını da kapatan ikincisi reddedilir (sandık kapıdan ulaşılamaz)
+        edge(2, 1, 2); G.homeEditPlace();
+        const block = edge(2, 1, 8).why;
+        P.reno = []; E.ver++; W.refurnish(B1);
+        // ara duvar: 3 ile 4 arasında iki karo, altında kapı
+        const m0 = G.player.money;
+        edge(3, 1, 8); const ok1 = G.homeEditPlace(); edge(3, 2, 8); G.homeEditPlace(); edge(3, 3, 8, 'Y2'); G.homeEditPlace();
+        const paid = +(m0 - G.player.money).toFixed(2), queued = P.reno.length, frames = floorFrames(B1).length;
+        const bandX = (B1.x + 3) * TS + 13, rowY = (B1.y + 1) * TS + 8;
+        const solid0 = W.isSolidPx(bandX, rowY);
+        G.advanceClock(60);                                     // ilk bölme biter
+        const after1 = { walls: P.walls.length, reno: P.reno.length, solid: W.isSolidPx(bandX, rowY), drawn: floorWalls(B1).length };
+        const help = G.homeRenoWork(H1);                        // bir saat yardım: iki saatlik iş (bölme 60, kapının 60/90 dk'sı)
+        const mid = { walls: P.walls.length, reno: P.reno.length };
+        G.homeRenoWork(H1);                                     // kapı da biter
+        const after2 = { walls: P.walls.length, doors: P.doors.length, reno: P.reno.length };
+        const doorPass = !W.isSolidPx(bandX, (B1.y + 3) * TS + 8);
+        // kaldırma: bitmemiş iş parayı geri verir, bitmiş bölme yıkılır
+        edge(4, 1, 8); G.homeEditPlace(); const m1 = G.player.money; edge(4, 1, 8); G.homeEditRemove();
+        const refund = +(G.player.money - m1).toFixed(2), cancelled = P.reno.length === 0;
+        edge(3, 1, 8); const demol = G.homeEditRemove(), wallsLeft = P.walls.length, solidGone = !W.isSolidPx(bandX, rowY);
+        return { mid, outer, lane, split, block, ok1, paid, price: +(2 * HOME_BUILD.Y1.p + HOME_BUILD.Y2.p).toFixed(2), queued, frames, solid0, after1, help, after2, doorPass, refund, cancelled, demol, wallsLeft, solidGone };
+      });
+      t.ok(/dış duvar/.test(r.outer), 'dış duvara bölme örülmez', r.outer); t.ok(/Kapının önü/.test(r.lane), 'kapının önü açık kalır', r.lane);
+      t.ok(/bölünemez/.test(r.split), 'yatak ortadan bölünmez', r.split); t.ok(/Sandık kapıdan ulaşılamaz/.test(r.block), 'sandığın yolu kapanmaz', r.block);
+      t.ok(r.ok1, 'bölme sıraya girdi'); t.eq(r.paid, r.price, 'iki bölme ve bir kapı ödendi'); t.eq(r.queued, 3, 'üç iş sırada');
+      t.eq(r.frames, 3, 'iskeletler çizilir'); t.ok(!r.solid0, 'iskelet çarpışmaz');
+      t.eq([r.after1.walls, r.after1.reno], [1, 2], 'bir saatte ilk bölme biter'); t.ok(r.after1.solid && r.after1.drawn === 1, 'biten bölme çarpışır ve çizilir');
+      t.ok(r.help, 'ustalara yardım'); t.eq([r.mid.walls, r.mid.reno], [2, 1], 'bir saatlik yardımla iki saatlik iş çıktı');
+      t.eq([r.after2.walls, r.after2.doors, r.after2.reno], [2, 1, 0], 'ikinci saatte kapı da bitti');
+      t.ok(r.doorPass, 'kapıdan geçilir');
+      t.eq(r.refund, 1.2, 'bitmemiş işten vazgeçince para geri'); t.ok(r.cancelled, 'iş sıradan çıktı');
+      t.ok(r.demol && r.wallsLeft === 1 && r.solidGone, 'bitmiş bölme yıkılır');
+    });
+
     await t.step('kayıt ve yükleme: evin düzeni ve deposu korunur', async () => {
       const r0 = await p.evaluate(() => { H1.store.k = 2; const plan = JSON.stringify(H1.plan); G.saveGame(); return plan; });
       await p.evaluate(async () => { await G.loadGame(1, 'manual'); });
       await p.waitForFunction(() => G.state === 'play' && G.homes.length && G.homeBuilding(G.homes[0]), null, { timeout: 60000 });
       const r = await p.evaluate(() => {
         const h = G.homes[0], b = G.homeBuilding(h);
-        let arm = 0; for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) arm += G.world.obj[y * WW + x] === O.ARMCHAIR;
-        return { plan: JSON.stringify(h.plan), same: b.plan === h.plan, store: h.store.k, arm };
+        let stove = 0; for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) stove += G.world.obj[y * WW + x] === O.STOVE;
+        const W = G.world, wall = W.isSolidPx((b.x + 3) * TS + 13, (b.y + 2) * TS + 8), door = !W.isSolidPx((b.x + 3) * TS + 13, (b.y + 3) * TS + 8);
+        return { plan: JSON.stringify(h.plan), same: b.plan === h.plan, store: h.store.k, stove, wall, door, drawn: floorWalls(b).length, doors: floorDoors(b).length };
       });
-      t.eq(r.plan, r0, 'plan aynı'); t.ok(r.same, 'bina kayıttaki planla döşendi'); t.eq(r.store, 2, 'depo korundu'); t.ok(r.arm >= 1, 'koltuk yerinde');
+      t.eq(r.plan, r0, 'plan aynı'); t.ok(r.same, 'bina kayıttaki planla döşendi'); t.eq(r.store, 2, 'depo korundu'); t.ok(r.stove >= 1, 'ocak yerinde');
+      t.ok(r.wall && r.door && r.drawn === 1 && r.doors === 1, 'bölme ve kapı yüklemeden sonra da yerinde', r);
     });
 
     await t.step('3B: elde tutulan eşyanın modeli çizilir, halılar binanın parçasında', async () => {
@@ -191,9 +237,11 @@ module.exports = {
         const gh = G.homeEditGhost(), pt = D3.buildingPart(D3.renderer.gl, G.world, B1);
         const m = new D3.Mesh(4000); D3.rugGhost(m, B1, 2.76, 1.76, 'o', '#5a1a24');
         const f = new D3.Mesh(4000); D3.furnGhost(f, B1, G.world, O.SOFA, 2, 2);
-        return { gh: !!gh && gh.o === O.SOFA, rugV: m.count, sofaV: f.count, part: pt.mesh.count > 0, on3D: D3.on3D() };
+        const wg = new D3.Mesh(2000); D3.wallGhost(wg, 'w', 8); const dg = new D3.Mesh(2000); D3.wallGhost(dg, 'd', 1);
+        return { gh: !!gh && gh.o === O.SOFA, rugV: m.count, sofaV: f.count, part: pt.mesh.count > 0, on3D: D3.on3D(), iw: pt.iw, wallV: wg.count, doorV: dg.count };
       }, fr.at);
       t.ok(r.on3D, '3B açık'); t.ok(r.gh, 'elde kanepe', fr); t.ok(r.rugV > 100 && r.sofaV > 50, 'halı ve kanepe modeli', r); t.ok(r.part, 'bina parçası kurulur');
+      t.eq(r.iw, 1, '3B bina parçasında evin bölmesi'); t.ok(r.wallV > 20 && r.doorV > 40, 'bölme ve kapı önizleme modeli', r);
     });
 
     await t.step('3B fare: imleç kameradan karoya düşer, tık koyar; sağ tuşla sürükleyince kamera döner, kaldırmaz', async () => {

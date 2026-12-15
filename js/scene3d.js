@@ -351,6 +351,9 @@
         n++;
       }
       extra.iw = n;
+      // oyuncunun evi (js/homestead.js): kasalı kapılar ve yapımı süren bölmelerin iskeleti (kesitte duvarlarla alçalır)
+      for (const [lx, ly, v] of typeof floorDoors === 'function' ? floorDoors(b) : []) homeDoor3D(m, X0 + lx * 16, Z0 + ly * 16, v);
+      for (const r of typeof floorFrames === 'function' ? floorFrames(b) : []) homeFrame3D(m, X0 + r.x * 16, Z0 + r.y * 16, r.v, Hw);
       if (up && typeof hotelShut === 'function') {
         m.set({ mat: MAT.PLANKH, flags: F.NOSHADOW, param: 0 });
         for (const [x, y, w, h] of hotelShut(b)) { m.box(X0 + x + w / 2, FH + 6.5, Z0 + y + h / 2, w / 2, 0.45, h / 2, C('#1c130d')); extra.shut = (extra.shut || 0) + 1; }
@@ -634,6 +637,44 @@
         dia(8, L / 2, S / 2, L * 0.24 * 0.35, S * 0.32 * 0.35, shade(ac, 0.05));
       }
     }
+  }
+  /* Evin bölmesindeki kasalı kapı: x, z karonun sol üst köşesi; v 1 (kuzey kenarı, bant z..z+5) ya da 8 (doğu kenarı,
+     bant x+11..x+16). Eşik, iki dikme ve odaya açılmış kanat; hepsi kesitte duvarlarla birlikte alçalır */
+  function homeDoor3D(m, x, z, v, H = 27) {
+    const dc = C('#7a5032'), post = C('#2a1a10');
+    m.set({ mat: MAT.PLANKH, flags: 0, param: 0, bone: 0, wind: 0 });
+    if (v === 1) m.box(x + 8, 0.55, z + 2.5, 7, 0.25, 2.5, C('#8a6a44')); else m.box(x + 13.5, 0.55, z + 8, 2.5, 0.25, 7, C('#8a6a44'));
+    m.set({ mat: MAT.SOLID, flags: F.CUT, param: SIDE.any });
+    if (v === 1) {
+      m.box(x + 1, H / 2, z + 2.5, 1, H / 2, 2.5, post); m.box(x + 15, H / 2, z + 2.5, 1, H / 2, 2.5, post);
+      m.set({ mat: MAT.PLANKV }); m.box(x + 2.6, H / 2, z + 10.25, 0.6, H / 2, 5.25, dc);
+    } else {
+      m.box(x + 13.5, H / 2, z + 1, 2.5, H / 2, 1, post); m.box(x + 13.5, H / 2, z + 15, 2.5, H / 2, 1, post);
+      m.set({ mat: MAT.PLANKV }); m.box(x + 5.75, H / 2, z + 2.6, 5.25, H / 2, 0.6, dc);
+    }
+    m.set({ flags: 0, param: 0 });
+  }
+  /* Yapımı süren bölme: ham kereste eşik ve dikmeler (kesitte alçalır), üst kuşak (kesitte gizli) */
+  function homeFrame3D(m, x, z, v, Hw) {
+    const raw = C('#b8925a'), dk = C('#8a6a3e');
+    m.set({ mat: MAT.PLANKH, flags: F.CUT, param: SIDE.any, bone: 0, wind: 0 });
+    if (v === 1) {
+      m.box(x + 8, 0.9, z + 2.5, 8, 0.6, 1.6, raw);
+      for (const k of [1, 8, 15]) m.box(x + k, Hw / 2, z + 2.5, 0.8, Hw / 2, 1.2, dk);
+      m.set({ flags: F.HIDECUT }); m.box(x + 8, Hw - 1, z + 2.5, 8, 0.7, 1.4, raw);
+    } else {
+      m.box(x + 13.5, 0.9, z + 8, 1.6, 0.6, 8, raw);
+      for (const k of [1, 8, 15]) m.box(x + 13.5, Hw / 2, z + k, 1.2, Hw / 2, 0.8, dk);
+      m.set({ flags: F.HIDECUT }); m.box(x + 13.5, Hw - 1, z + 8, 1.4, 0.7, 8, raw);
+    }
+    m.set({ flags: 0, param: 0 });
+  }
+  /* Evi düzenlerken elde tutulan bölme ya da kapı (karonun sol üst köşesi kökende): alçak duvar parçası ya da kapı */
+  function wallGhost(m, t, v) {
+    if (t === 'd') { homeDoor3D(m, 0, 0, v, 10); return; }   // kesitteki alçak duvarlarla aynı boyda
+    m.set({ mat: MAT.PLASTER, flags: 0, param: 0, bone: 0, wind: 0 });
+    const c = C('#8a7058');
+    if (v === 1) m.box(8, 4, 2.5, 8, 4, 2.5, c, { top: shade(c, 0.25) }); else m.box(13.5, 4, 8, 2.5, 4, 8, c, { top: shade(c, 0.25) });
   }
   /* Evi düzenlerken elde tutulan eşya (js/homestead.js, js/view3d.js): binanın lx, ly karosuna konacak eşyanın modeli,
      karonun ortası kökende; komşulara göre (masanın boş yanında sandalye, yan yana kanepe) gerçek yerindeki gibi */
@@ -1096,5 +1137,5 @@
     };
   }
 
-  Object.assign(D3, { STD, furnGhost, rugGhost, buildingPart, objectsPart, objectsBegin, railsPart, terrainPart, terrainBegin, palette, poleDir, signRuns });
+  Object.assign(D3, { STD, furnGhost, rugGhost, wallGhost, buildingPart, objectsPart, objectsBegin, railsPart, terrainPart, terrainBegin, palette, poleDir, signRuns });
 })();
