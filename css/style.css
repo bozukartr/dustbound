@@ -1417,6 +1417,36 @@ body.dbg-nohud #hud { display: none; }
 }
 
 /* ---------------- Dürbün ---------------- */
+/* Evi düzenleme (js/homestead.js): alt ortada panel; düzenlerken etkileşim istemleri ve dokunmatik eylem düğmeleri gizli
+   (sol çubuk imleci gezdirir, sağa sürükleme 3B'de kamerayı döndürür, dokunuş karoyu seçer) */
+#hedit { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 30; pointer-events: auto; width: min(560px, 96vw); box-sizing: border-box;
+  background: var(--grain), linear-gradient(180deg, rgba(30, 23, 16, 0.94), rgba(13, 10, 7, 0.94)); border: 1px solid var(--brass-line); border-radius: 4px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.85), 0 10px 30px rgba(0, 0, 0, 0.6); padding: 8px 10px 7px; font-family: var(--serif); color: var(--txt); user-select: none; -webkit-user-select: none; }
+#hedit.hidden { display: none; }
+#hedit .he-top { display: flex; align-items: center; gap: 10px; }
+#hedit .he-ic { height: 34px; width: auto; max-width: 52px; image-rendering: pixelated; object-fit: contain; }
+#hedit .he-t { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+#hedit .he-t b { font-family: var(--sc); font-size: 19px; color: var(--paper); font-weight: normal; display: flex; align-items: center; gap: 7px; }
+#hedit .he-t span { font-size: 14px; color: var(--brass); }
+#hedit .he-sw { display: inline-block; width: 13px; height: 13px; border: 1px solid var(--brass); border-radius: 2px; }
+#hedit .he-w { text-align: right; font-size: 12px; color: var(--dim); display: flex; flex-direction: column; }
+#hedit .he-w b { font-size: 16px; color: var(--brass-hi); font-weight: normal; }
+#hedit .he-msg { margin: 5px 0 6px; font-size: 14px; color: #b8d8a0; min-height: 18px; }
+#hedit .he-msg.bad { color: #f0907a; }
+#hedit .he-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+#hedit .he-btn { font: inherit; font-size: 14px; color: #cdbfa6; background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(201, 164, 92, 0.25); border-radius: 4px; padding: 3px 9px 3px 4px; display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+#hedit .he-btn:hover { color: #fff3cf; border-color: rgba(201, 164, 92, 0.6); background: rgba(201, 164, 92, 0.14); }
+#hedit .he-btn:active { transform: translateY(1px); }
+#hedit .he-btn.go { color: #e8f0d0; border-color: rgba(150, 200, 110, 0.55); }
+#hedit .he-btn.end { margin-left: auto; color: var(--paper); border-color: var(--brass-line); }
+#hedit .he-btn.sq { padding: 3px 8px 3px 4px; }
+body.touchdev #hedit .he-btn { padding: 8px 13px; font-size: 15px; }
+body.hedit-on #prompts, body.hedit-on #hud-help { visibility: hidden; }
+body.hedit-on #touch .tb { display: none; }
+.panel.hcat { width: min(780px, 96vw); }
+.p-item .hf-ic { height: 22px; width: auto; max-width: 36px; image-rendering: pixelated; vertical-align: middle; object-fit: contain; }
+.hf-big { height: 64px; width: auto; max-width: 128px; image-rendering: pixelated; }
+.hf-sel { font-size: 12px; color: var(--brass); margin-left: 6px; }
 #binoc { position: fixed; inset: 0; pointer-events: none; }
 body.binoc-on #hud-help, body.binoc-on #hud-tr, body.binoc-on #hud-bl, body.binoc-on #hud-br, body.binoc-on #prompts, body.binoc-on #loc-title { visibility: hidden; }
 #binoc .bn-mask { position: absolute; inset: 0; }

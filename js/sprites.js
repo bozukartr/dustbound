@@ -381,7 +381,9 @@ const IntDeco = (() => {
     if (!richB(b) && b.tier !== 'adv' && t !== 'saloon' && t !== 'gambling' && t !== 'cantina') return 0;   // gelişmiş kademede de aplik
     return b.w >= 10 ? 3 : 2;
   }
-  return { style, floor, wall, rug, rugAt, canvas, bake, sconces, rgb };
+  /* Binanın kaplama kaydını unut (oyuncu evinin halıları değişti, js/world.js refurnish): kayıtla birlikte pişmiş tuvali de */
+  function forget(b) { for (const C of [cache, cacheUp, cacheCel]) { const st = C.get(b); if (st) { LRU.delete(st); C.delete(b); } } }
+  return { style, floor, wall, rug, rugAt, canvas, bake, sconces, rgb, forget };
 })();
 
 /* Toplanabilir bitkilerin renkleri (sap, çiçek/meyve): bir kez kurulur, her karede yeniden yaratılmaz */

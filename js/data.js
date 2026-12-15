@@ -689,6 +689,52 @@ const HOME_ADDONS = {
 };
 // HOME_FINE: ihbar edilen kaçak yapıyı tapuya bağlarken tapuya ek ödenen ceza (ürün değil; ürün fiyatlarıyla değişmez)
 const HOME_FW = 18, HOME_FH = 11, DEED_PRICE = 50, HOME_FINE = 25;
+/* ---- Evi düzenleme (homestead.js) ----
+   Biten yapının içi dünyada, gerçek görünümüyle döşenir: eşya anında yerine konur. HOME_FURN anahtarı iç plan harfidir
+   (INT_KEY, js/world.js); c: bölüm, p: fiyat ($), d: kısa not. İki karoluk eşya: yatak (ayakucu altında), bilardo masası
+   (sağında). Kaldırılan eşya evin deposuna gider: oradan bedava yeniden konur ya da yarı fiyatına satılır.
+   HOME_RUGS: halılar (w x h karo, k: desen; IntDeco.rugAt ile aynı), rengi RUG_COLS'tan seçilir. */
+const HOME_FURN_CATS = [
+  { id: 'sleep', n: 'Yatak Odası' }, { id: 'kitchen', n: 'Mutfak' }, { id: 'sit', n: 'Oturma' }, { id: 'decor', n: 'Süs' }, { id: 'rug', n: 'Halılar' },
+];
+const HOME_FURN = {
+  B: { n: 'Yatak', c: 'sleep', p: 3, d: 'Uyur, oyunu kaydedersin. Evde en az bir yatak kalmalı.' },
+  H: { n: 'Sandık', c: 'sleep', p: 1.5, d: 'Eşya sandığın: her sandıktan aynı depoya ulaşırsın.' },
+  d: { n: 'Gardırop', c: 'sleep', p: 3.5 },
+  E: { n: 'Konsol', c: 'sleep', p: 2.5 },
+  i: { n: 'Dolap', c: 'sleep', p: 2 },
+  k: { n: 'Kitaplık', c: 'sleep', p: 3 },
+  s: { n: 'Raf', c: 'sleep', p: 0.9 },
+  x: { n: 'Tahta Kasa', c: 'sleep', p: 0.3 },
+  b: { n: 'Fıçı', c: 'sleep', p: 0.5 },
+  n: { n: 'Çuvallar', c: 'sleep', p: 0.4 },
+  S: { n: 'Ocak', c: 'kitchen', p: 5, d: 'Yemek pişirirsin; kış gecelerinde de ısıtır.' },
+  U: { n: 'Küvet', c: 'kitchen', p: 6, d: 'Sıcak banyo: tertemiz olur, uzun süre ısınırsın.' },
+  j: { n: 'Lavabo', c: 'kitchen', p: 1.75 },
+  T: { n: 'Masa', c: 'sit', p: 1.5, d: 'Yanlarındaki boş karolarda sandalyeleri olur.' },
+  c: { n: 'Sandalye', c: 'sit', p: 0.75 },
+  '1': { n: 'Tabure', c: 'sit', p: 0.5 },
+  o: { n: 'Kanepe', c: 'sit', p: 3, d: 'Yan yana konan kanepeler birleşir.' },
+  a: { n: 'Koltuk', c: 'sit', p: 2 },
+  F: { n: 'Şömine', c: 'decor', p: 8, d: 'Odayı ısıtır, geceleri titrek bir ışık verir.' },
+  p: { n: 'Piyano', c: 'decor', p: 25, d: 'Çalabilirsin.' },
+  q: { n: 'Ayaklı Saat', c: 'decor', p: 6 },
+  Q: { n: 'Ayaklı Lamba', c: 'decor', p: 1.5 },
+  g: { n: 'Saksı Çiçeği', c: 'decor', p: 0.4 },
+  G: { n: 'Palmiye', c: 'decor', p: 1.25 },
+  h: { n: 'Askılık', c: 'decor', p: 0.6 },
+  u: { n: 'Büst', c: 'decor', p: 4 },
+  l: { n: 'Bilardo Masası', c: 'decor', p: 30, d: 'İki karo genişliğinde.' },
+};
+const HOME_RUGS = {
+  R1: { n: 'Paspas', k: 'p', w: 1, h: 1, p: 0.4 },
+  R2: { n: 'Yolluk', k: 'r', w: 3, h: 1, p: 1 },
+  R3: { n: 'Desenli Halı', k: 'p', w: 2, h: 2, p: 1.5 },
+  R4: { n: 'Geometrik Halı', k: 'g', w: 3, h: 2, p: 2 },
+  R5: { n: 'İşlemeli Halı', k: 'o', w: 3, h: 2, p: 3.5 },
+  R6: { n: 'Büyük İşlemeli Halı', k: 'o', w: 4, h: 3, p: 6 },
+};
+const RUG_COLS = ['#6a3a2a', '#5a1a24', '#1e3a4a', '#2e4a3e', '#5a3a24', '#3a2a4a', '#7a5a2a'];
 
 /* ---- İşletmeler ----
    GOODS: toptan mal türleri. src: [bina tipi, fiyat çarpanı]; ilki asıl üretici (kendi zincirin olursa ucuz).
