@@ -748,7 +748,7 @@ const UI = {
         const acts = target && this.allActs(target).length > 1 ? this.allActs(target).slice() : [];
         const menuTarget = acts.length ? target : { label: Tr('Seçenekler') };
         if (I.device === 'pad') {
-          if (I.binds.pad.camp == null) acts.push({ n: typeof G.homeEditable === 'function' && G.homeEditable() ? Tr('Evi Düzenle') : Tr('Kamp Kur'), fn: () => G.setupCamp() });
+          if (I.binds.pad.camp == null) acts.push({ n: typeof G.homeEditable === 'function' && G.homeEditable() ? Tr('Evi Düzenle') : typeof G.homeExtNear === 'function' && G.homeExtNear() ? Tr('Evi Tasarla') : Tr('Kamp Kur'), fn: () => G.setupCamp() });
           if (I.binds.pad.radar == null) acts.push({ n: Tr('Geniş Radar'), fn: () => this.expandHud() });
         }
         if (acts.length) {

@@ -84,7 +84,10 @@ const D3 = window.D3 = window.D3 || {};
   };
 
   /* ---------------- renk ---------------- */
-  const hexRgb = (h) => { let x = h.slice(1); if (x.length === 3) x = x[0] + x[0] + x[1] + x[1] + x[2] + x[2]; const n = parseInt(x, 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+  const hexRgb = (h) => {
+    if (h.charCodeAt(0) === 114) { const m = h.match(/\d+/g); return [m[0] / 255, m[1] / 255, m[2] / 255]; }   // "rgb(r,g,b)"
+    let x = h.slice(1); if (x.length === 3) x = x[0] + x[0] + x[1] + x[1] + x[2] + x[2]; const n = parseInt(x, 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
+  };
   const C = (h) => typeof h === 'string' ? hexRgb(h) : h;
   const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   const shade = (c, k) => k < 0 ? [c[0] * (1 + k), c[1] * (1 + k), c[2] * (1 + k)] : [c[0] + (1 - c[0]) * k, c[1] + (1 - c[1]) * k, c[2] + (1 - c[2]) * k];
@@ -95,7 +98,7 @@ const D3 = window.D3 = window.D3 || {};
   const MAT = {
     SOLID: 0, FOLIAGE: 1, WATER: 2, EMIT: 3, TERRAIN: 4, PLANKH: 5, PLANKV: 6, SHINGLE: 7, LOG: 8, FLOOR: 9,
     PAPER: 10, GLASS: 11, STRATA: 12, CLOTH: 13, HAIR: 14, FIRE: 15, STONE: 16, CHECK: 17, PLASTER: 18, BRICK: 19, STRAW: 20,
-    FACE: 23, EYE: 24, LID: 25, LOCK: 26, BEARD: 27, SUIT: 28, HIDE: 29, TAIL: 30, PONCHO: 31,
+    FACE: 23, EYE: 24, LID: 25, LOCK: 26, BEARD: 27, SUIT: 28, HIDE: 29, TAIL: 30, PONCHO: 31, CLAYTILE: 32, TIN: 33,
   };
   // aux.z: CUT kesitte kameraya bakan duvar alçalır; HIDECUT kesitte gizlenir (süs); ROOF kesitte gizlenir ama gölge düşürür;
   // HOLE oyuncunun önünü kapatınca oyuncunun çevresinde delinir (taç, saçak); CLOTH kumaş: rüzgârda dalgalanır (bayrak,
@@ -425,7 +428,7 @@ void main(){
     }
   }
   vPos = wp.xyz; vNor = n; vCol = aCol; vAux = aAux;
-  if (material >= 23) vAux.xyw = local;
+  if (material >= 23 && material < 32) vAux.xyw = local;   // canlılar (32 ve sonrası yapı malzemesi)
   vLS = uLVP * vec4(wp.xyz + normalize(n) * 0.8, 1.0);
   gl_Position = hide ? vec4(2.0, 2.0, 2.0, 1.0) : (uShadowPass > 0.5 ? uLVP : uVP) * wp;
 }`;
@@ -694,6 +697,19 @@ void main(){
     float row = floor(ap.y / 3.0);
     float jn = step(0.82, fract(ap.y / 3.0)) + step(0.9, fract((u + mod(row, 2.0) * 3.0) / 6.0));
     alb = jn > 0.5 ? mix(alb, vec3(0.72, 0.66, 0.56), 0.55) : shade3(alb, (hash12(vec2(floor((u + mod(row, 2.0) * 3.0) / 6.0), row)) - 0.5) * 0.14);
+  } else if (mat == 32.0) {           // kiremit: eğim yönünde yarım yuvarlak oluklar, sıraların alt kenarı dalgalı gölge
+    bool zs = abs(n.z) >= abs(n.x);
+    float along = zs ? ap.x : ap.z, down = zs ? ap.z : ap.x;
+    float row = floor(down / 3.2), u = fract((along + mod(row, 2.0) * 1.4) / 2.8), v = fract(down / 3.2);
+    float bump = sin(u * 3.14159);
+    alb = shade3(alb, (bump - 0.55) * 0.32 + (hash12(vec2(floor((along + mod(row, 2.0) * 1.4) / 2.8), row)) - 0.5) * 0.1);
+    if (v > 0.78 + 0.14 * bump) alb = shade3(alb, -0.32);
+  } else if (mat == 33.0) {           // oluklu teneke: eğim yönünde sık oluklar, dikiş, hafif parlaklık
+    bool zs = abs(n.z) >= abs(n.x);
+    float along = zs ? ap.x : ap.z;
+    float u = fract(along / 1.6), sheet = floor(along / 9.6);
+    alb = shade3(alb, (sin(u * 6.28318) * 0.09) + (hash12(vec2(sheet, 7.0)) - 0.5) * 0.08);
+    if (fract(along / 9.6) < 0.04) alb = shade3(alb, -0.25);
   } else if (mat == 20.0) {           // saman döşeme
     float t = sin(ap.x * 1.7 + vnoise(ap.xz * 0.5) * 6.0) * cos(ap.z * 1.3);
     alb = t > 0.5 ? shade3(alb, 0.1) : t < -0.5 ? shade3(alb, -0.12) : alb;
@@ -733,7 +749,8 @@ void main(){
   float sun = max(dot(n, uSunDir), 0.0);
   if (mat == 1.0) sun = clamp(dot(n, uSunDir) * 0.55 + 0.45, 0.0, 1.0);
   float visibility = shadowVis();
-  if (mat >= 23.0) {
+  if (mat == 33.0) alb += vec3(1.0, 0.97, 0.9) * 0.05 * pow(max(dot(n, normalize(uViewDir + uSunDir)), 0.0), 18.0) * visibility;   // teneke hafif parlar
+  else if (mat >= 23.0 && mat < 32.0) {
     vec3 h = normalize(uViewDir + uSunDir);
     float gloss = max(dot(n, h), 0.0);
     float spec = mat == 24.0 ? 0.95 * pow(gloss, 115.0) : mat == 29.0 ? 0.14 * pow(gloss, 24.0) :
@@ -844,7 +861,7 @@ vec3 shade(ivec2 p, int mat, vec3 alb, int kf, float ink){
   // sürekli bir ton geçişi ve az miktarda sıcak yansıma alır.
   // mahzen: ışıktan uzak yer kararır (ton basamağının en koyusu bile seçilmesin), fenerin çevresi aydınlık
   float cel = uCelOn > 0.5 ? mix(0.12, 1.0, clamp(L * 2.4, 0.0, 1.0)) : 1.0;
-  if (mat >= 23 && kf < 0) {
+  if (mat >= 23 && mat < 32 && kf < 0) {   // canlıların yumuşak gölgelemesi (32 ve sonrası yapı malzemesi)
     float f = clamp(L, 0.0, 1.25);
     vec3 c = alb * (vec3(0.57, 0.51, 0.49) + vec3(0.72, 0.79, 0.81) * f);
     return mix(c, INK, ink) * tint * mix(uNightMul, 1.0, lamp) * cel;
@@ -891,7 +908,7 @@ void main(){
       float dq = uNear + dqr * (uFar - uNear);
       int mq = matAt(q);
       bool tq = mq == 4 || mq == 12;
-      if (mq == 2 || mq == 21 || mq == 22 || (mq >= 23 && mat >= 23)) continue;
+      if (mq == 2 || mq == 21 || mq == 22 || (mq >= 23 && mq < 32 && mat >= 23 && mat < 32)) continue;
       if (bg) { if (!tq && dq < best) { best = dq; bq = q; } continue; }
       float dr = uNear + texelFetch(uDep, r, 0).r * (uFar - uNear);
       float second = (dq - d0) - (d0 - dr);          // düzlemde ~0: eğimli yüzey çizgi almaz

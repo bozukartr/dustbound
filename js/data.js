@@ -742,6 +742,40 @@ const HOME_BUILD = {
   Y1: { n: 'Bölme Duvar', p: 1.2, hrs: 1, d: 'Karonun kenarına örülür; odaları ayırır.' },
   Y2: { n: 'Kapı', p: 2.5, hrs: 1.5, d: 'İki oda arasında kasalı, kanatlı geçit.' },
 };
+/* ---- Evin dışı ve boyutu (homestead.js; çizim js/scene3d.js, js/sprites.js, js/hybrid.js) ----
+   Oyuncu evinin boyutunu (1 karo = 1 m), iç döşemesini (kademe), cephe malzemesini ve rengini, çatısını ve rengini,
+   pervazını ve verandasını seçer. Fiyat metrekareyle: p dolar/m², hrs ustaların m² başına saati. Taban yeni alanın,
+   iç döşeme tabanın, cephe duvar alanının (çevre × HOME_WALL_M), çatı çatı alanının m²'si üstünden; aynı malzemede
+   yalnız renk değişirse boya işidir. Veranda ön cephenin metresi başına. Yeni yapının günü ustaların saatinden. */
+const HOME_SIZE = { w0: 5, w1: 12, h0: 5, h1: 8 };
+const HOME_WALL_M = 2.4;
+const HOME_FRAME = { p: 0.9, hrs: 2.4 };     // taban ve iskelet (yeni alan)
+const HOME_SHRINK = { p: 0.2, hrs: 0.6 };    // küçültme: sökülen alan
+const HOME_PAINT = { p: 0.06, hrs: 0.04 };   // boya: rengi değişen yüzey
+const HOME_TRIM = { p: 0.02, hrs: 0.02 };    // pervaz boyası: cephe alanı başına
+const HOME_FINISH = {   // iç döşeme: kademe (BUILD_TIERS) başına taban m² fiyatı
+  eco: { p: 0.1, hrs: 0.05 }, std: { p: 0.3, hrs: 0.1 }, adv: { p: 0.7, hrs: 0.15 }, lux: { p: 1.4, hrs: 0.2 },
+};
+const HOME_FACADES = {
+  plank: { n: 'Ham Tahta', p: 0.2, hrs: 0.1, d: 'Boyasız dikey kalas: ucuz ve çabuk çakılır.', cols: ['#a8906a', '#8a6a48', '#7a5a3a', '#6a5038', '#8a7a66', '#7c7064'] },
+  paint: { n: 'Boyalı Tahta', p: 0.4, hrs: 0.14, d: 'Bindirme tahta, boyalı: kasaba evlerinin cephesi.', cols: ['#e0d8c8', '#d8ccb0', '#c8b078', '#a8b4a0', '#9aa8b8', '#b8a0a0', '#8a3e2e', '#4a5a4a'] },
+  log: { n: 'Kütük', p: 0.35, hrs: 0.2, d: 'Yontulmuş kütük: sağlam ve sıcak tutar.', cols: ['#6a4a2a', '#7a5434', '#8a6a44', '#5a3e28'] },
+  adobe: { n: 'Kerpiç', p: 0.35, hrs: 0.18, d: 'Sıvalı kerpiç: sıcakta serin kalır.', cols: ['#c8a878', '#b8906a', '#d8c4a0', '#a87a58', '#e0d4bc'] },
+  brick: { n: 'Tuğla', p: 1, hrs: 0.3, d: 'Pişmiş tuğla: kalıcı ve gösterişli.', cols: ['#8a3e2e', '#7a4a34', '#964a36', '#6e3a2c', '#a8604a'] },
+  stone: { n: 'Taş', p: 1.3, hrs: 0.4, d: 'Kesme taş: en sağlamı, en pahalısı.', cols: ['#a89a86', '#8a8478', '#6a645c', '#b8a888', '#c8c0b0'] },
+};
+const HOME_ROOFS = {
+  shingle: { n: 'Ahşap Padavra', p: 0.25, hrs: 0.08, d: 'Yarılmış ince tahta: ucuz ve hafif.', cols: ['#5a3a2a', '#4a3424', '#6a4a32', '#3a2a1a', '#4a4440'] },
+  tin: { n: 'Teneke', p: 0.45, hrs: 0.06, d: 'Oluklu teneke: çabuk kaplanır, yağmuru tutmaz.', cols: ['#7a8288', '#5a646a', '#8a3a2e', '#3e4a52', '#4a5a3a'] },
+  tile: { n: 'Kiremit', p: 0.8, hrs: 0.12, d: 'Pişmiş toprak kiremit: serin ve uzun ömürlü.', cols: ['#9a4a2e', '#8a3a24', '#a85a34', '#7a3a2a', '#6a2e24'] },
+  slate: { n: 'Arduvaz', p: 1.1, hrs: 0.15, d: 'Yarılmış taş levha: ağır, pahalı, ömürlük.', cols: ['#2e343c', '#3a3e48', '#26292e', '#464a54'] },
+};
+const HOME_TRIMS = ['#ece6d8', '#d8c8a0', '#2e4a3a', '#5a1e1a', '#2a2a2e', '#6a4a2e'];   // pervaz: beyaz, krem, yeşil, bordo, siyah, ahşap
+const HOME_PORCHES = [
+  { n: 'Yok', p: 0, hrs: 0.2 },
+  { n: 'Saçak', p: 0.5, hrs: 0.4 },
+  { n: 'Veranda', p: 1.4, hrs: 0.8 },
+];
 
 /* ---- İşletmeler ----
    GOODS: toptan mal türleri. src: [bina tipi, fiyat çarpanı]; ilki asıl üretici (kendi zincirin olursa ucuz).

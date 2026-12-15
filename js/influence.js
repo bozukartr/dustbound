@@ -42,7 +42,7 @@ const InfluenceSystems = {
     }
     for (const id of this.props) { const P = PROPERTIES.find(p => p.id === id); if (P) v += P.p; }
     if (this.estate) v += MANSION_PRICE;
-    for (const h of this.homes) if (h.done && HOME_TYPES[h.type]) v += HOME_TYPES[h.type].p;
+    for (const h of this.homes) if (h.done && HOME_TYPES[h.type]) v += h.cost || HOME_TYPES[h.type].p;   // evin değeri: ödenen (metrekareyle; eski kayıtta tablodaki)
     return v;
   },
   /* Nüfuzun parçaları; t verilirse o kasabaya özel pay da */

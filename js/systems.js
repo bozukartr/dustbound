@@ -3396,6 +3396,8 @@ const GameSystems = {
     // kendi evinin içinde kamp tuşu evi düzenler (js/homestead.js)
     const hm = typeof this.homeEditable === 'function' ? this.homeEditable() : null;
     if (hm) { this.homeEditStart(hm); return; }
+    const hx = typeof this.homeExtNear === 'function' ? this.homeExtNear() : null;   // evin önünde: dışını tasarla
+    if (hx) { this.homeExtStart(hx); return; }
     const P = this.player, W = this.world, C0 = this.camp;
     // kurulu kamp tektir: yanındaysan kamp menüsü açılır; uzaktaysa önce onu toplamalısın (saklı kamp hikâyenin yeri, sayılmaz)
     if (C0 && !C0.hideout && !C0.remove) {

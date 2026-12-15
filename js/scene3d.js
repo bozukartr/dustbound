@@ -33,6 +33,9 @@
   const GABLE = new Set(['house', 'church', 'stable', 'barn', 'cabin', 'ranch', 'hs_shack', 'hs_cabin', 'hs_house', 'property', 'ruin', 'hermit', 'mill', 'lumber', 'warehouse', 'docks', 'mine']);
   const GABLE_Z = new Set(['church', 'stable', 'barn', 'mill']);   // alınlığı sokağa bakan
   const LOGW = new Set(['cabin', 'hs_cabin', 'ranch']);
+  // oyuncunun tasarladığı evin cephe ve çatı malzemeleri (js/homestead.js b.ext; HOME_FACADES, HOME_ROOFS)
+  const EXT_MAT = { plank: MAT.PLANKV, paint: MAT.PLANKH, log: MAT.LOG, adobe: MAT.PLASTER, brick: MAT.BRICK, stone: MAT.STONE };
+  const ROOF_MAT = { shingle: MAT.SHINGLE, tin: MAT.TIN, tile: MAT.CLAYTILE, slate: MAT.SHINGLE };
   const BACKWALL_O = new Set([O.SHELF, O.BOOKCASE, O.CABINET, O.WARDROBE, O.DRESSER, O.GCLOCK, O.FIREPLACE, O.OVEN, O.ORGAN, O.RACK, O.WASHSTAND, O.SAFE]);
   const HEARTHS = new Set([O.FIREPLACE, O.STOVE, O.FORGE, O.OVEN]);
 
@@ -99,8 +102,10 @@
     const X0 = b.x * 16 - OX, Z0 = b.y * 16 - OZ, Wd = b.w * 16, Hd = b.h * 16, X1 = X0 + Wd, Z1 = Z0 + Hd;
     const gable = GABLE.has(type), gz = GABLE_Z.has(type);
     const Hw = wallH(b);
-    const wallC = C(d.wall || '#8a6a48'), roofC = C(d.roof || '#4a3424'), trim = mixc(wallC, C('#e8dcc0'), 0.55);
-    const extMat = d.brick ? MAT.BRICK : LOGW.has(type) ? MAT.LOG : type === 'stable' || type === 'barn' ? MAT.PLANKV : type === 'church' || type === 'doctor' ? MAT.PLASTER : MAT.PLANKH;
+    const HX = b.ext;   // oyuncunun tasarladığı ev: cephe ve çatı malzemesi, renkleri, pervaz, veranda
+    const wallC = C(HX ? HX.fc : d.wall || '#8a6a48'), roofC = C(HX ? HX.rc : d.roof || '#4a3424'), trim = HX ? C(HX.tr) : mixc(wallC, C('#e8dcc0'), 0.55);
+    const extMat = HX ? EXT_MAT[HX.fa] || MAT.PLANKH : d.brick ? MAT.BRICK : LOGW.has(type) ? MAT.LOG : type === 'stable' || type === 'barn' ? MAT.PLANKV : type === 'church' || type === 'doctor' ? MAT.PLASTER : MAT.PLANKH;
+    const roofMat = HX ? ROOF_MAT[HX.ro] || MAT.SHINGLE : MAT.SHINGLE;
     const S = STD[type] || [['plank', '#7a5a3a'], ['paper', '#8a7058']];
     const enter = b.enter, cel = enter && b.floor === -1;   // harabenin mahzeni (js/ruins.js): taş döşeme ve duvar, kapı ve pencere yok
     const flMat = cel ? MAT.STONE : FLOORMAT[S[0][0]] || MAT.FLOOR, flC = cel ? C('#4e4842') : C(S[0][1]);
@@ -178,27 +183,44 @@
       else leaf = { x: b.door.x, z: Z1 + OZ, w: DW, h: DH, barn: type === 'stable' || type === 'barn' };
     }
     // veranda: döşeme, direkler, saçak (oyuncu altındayken delinir)
-    const porch = !d.ruin && type !== 'station' && type !== 'barn' && type !== 'hermit';
-    const pTop = Math.min(Hw - 1, type === 'stable' ? DH + 5 : 34), pPH = pTop - 2, pAD = 6.5;   // saçağın üst kenarı, ucu, derinliği
+    const porch = !d.ruin && type !== 'station' && type !== 'barn' && type !== 'hermit' && (!HX || HX.po > 0), deep = !!HX && HX.po === 2;
+    const pTop = Math.min(Hw - 1, type === 'stable' ? DH + 5 : 34), pPH = pTop - (deep ? 3 : 2), pAD = deep ? 7.5 : 6.5;   // saçağın üst kenarı, ucu, derinliği
     m.set({ mat: MAT.FLOOR, flags: 0, param: 0 });
     m.box(X0 + Wd / 2, 0.45, Z1 + 8, Wd / 2, 0.45, 8, C(b.modern ? '#a89c88' : '#86663f'));
     if (porch) {
       // dar saçak: kapı ve pencerelerin üstünde kalır (yukarıdan bakışta cepheyi örtmez); uçlarda ince direk
       const top = pTop, PH = pPH, AD = pAD;
-      const posts = b.w >= 10 ? 3 : 2;
+      const posts = deep ? Math.max(3, Math.round(b.w / 3) + 1) : b.w >= 10 ? 3 : 2, postC = deep ? trim : C('#4a3422');
       for (let i = 0; i < posts; i++) {
         const x = X0 + 1.5 + i * (Wd - 3) / (posts - 1);
         m.set({ mat: MAT.SOLID, flags: F.HIDECUT, param: SIDE.s });
-        m.box(x, PH / 2, Z1 + AD - 0.8, 0.7, PH / 2, 0.7, C('#4a3422'));
+        m.box(x, PH / 2, Z1 + AD - 0.8, deep ? 0.85 : 0.7, PH / 2, deep ? 0.85 : 0.7, postC);
       }
-      m.set({ mat: MAT.SHINGLE, flags: F.HIDECUT | F.HOLE | F.TWOSIDED, param: SIDE.s });
+      if (deep) {
+        // veranda: direkler arasında korkuluk (üst ve alt kuşak, parmaklıklar); kapının önü açık
+        const rz = Z1 + AD - 0.8, g0 = dx - DW - 2.2, g1 = dx + DW + 2.2;
+        m.set({ mat: MAT.SOLID, flags: F.HIDECUT, param: SIDE.s });
+        for (const [u0, u1] of [[X0 + 1.5, g0], [g1, X1 - 1.5]]) {
+          if (u1 - u0 < 2) continue;
+          m.box((u0 + u1) / 2, 7.6, rz, (u1 - u0) / 2, 0.45, 0.5, trim);
+          m.box((u0 + u1) / 2, 1.9, rz, (u1 - u0) / 2, 0.3, 0.35, trim);
+          for (let x = u0 + 1.6; x < u1 - 0.6; x += 2.6) m.box(x, 4.7, rz, 0.28, 2.5, 0.28, trim);
+        }
+      }
+      m.set({ mat: roofMat, flags: F.HIDECUT | F.HOLE | F.TWOSIDED, param: SIDE.s });
       const ac = shade(roofC, -0.05);
       m.quad([X0 - 1, PH, Z1 + AD], [X1 + 1, PH, Z1 + AD], [X1 + 1, top, Z1], [X0 - 1, top, Z1], ac);
       m.set({ mat: MAT.SOLID }); m.box(X0 + Wd / 2, PH - 0.4, Z1 + AD, Wd / 2 + 1, 0.6, 0.35, shade(ac, -0.3));
     }
+    // tasarlanmış ahşap cephe: köşe pervazları ve saçak altında kuşak (pervaz renginde; kesitte gizlenir)
+    if (HX && (HX.fa === 'paint' || HX.fa === 'plank')) {
+      m.set({ mat: MAT.SOLID, flags: F.HIDECUT, param: SIDE.s });
+      for (const [x, z] of [[X0 + 0.6, Z1 - 0.6], [X1 - 0.6, Z1 - 0.6], [X0 + 0.6, Z0 + 0.6], [X1 - 0.6, Z0 + 0.6]]) m.box(x, Hw / 2, z, 1.0, Hw / 2, 1.0, trim);
+      m.box(X0 + Wd / 2, Hw - 1.2, Z1 + 0.25, Wd / 2, 1.1, 0.35, trim);
+    }
     // çatı (kesitte gizlenir, gölge düşürür) ve alınlıklar
     const ov = 3;
-    m.set({ mat: MAT.SHINGLE, flags: F.ROOF | F.TWOSIDED, param: 0 });
+    m.set({ mat: roofMat, flags: F.ROOF | F.TWOSIDED, param: 0 });
     if (!gable) {
       // yalancı cepheli dükkân: kuzeye hafif eğik düz çatı
       m.quad([X0 - 1, Hw + 1, Z1], [X1 + 1, Hw + 1, Z1], [X1 + 1, Hw - 3, Z0 - ov], [X0 - 1, Hw - 3, Z0 - ov], roofC);
