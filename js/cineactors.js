@@ -1,8 +1,8 @@
 'use strict';
 /* ==========================================================
    FRONTIER'S END — sinematik oyuncular ve kurgu
-   Hikâye sinematiklerindeki insanlar, atlar ve hayvanlar oyunun 3B modelleridir (js/models3d.js: buildHuman,
-   buildHorse, buildAnimal): oyundakiyle aynı görünüş ve aynı iskelet. Model kemik kemik ayrı ağlara bölünür, her
+   Hikâye sinematiklerindeki insanlar, atlar ve hayvanlar oyundaki 3B modelleri ve iskeletleri kullanır
+   (js/models3d.js ve js/fauna3d.js). Model kemik kemik ayrı ağlara bölünür, her
    kare kemiklerin duruşu hesaplanır ve her parça kendi dönüşümüyle çizilir; ışığı gölgelendiricide hesaplanır
    (js/cinema.js uDyn: parça döndükçe ışık doğru yandan düşer).
    Ölçek: insan modelinin baş tepesi ~1.77 m, atın sağrısı ~1.55 m (sinematikte 1 birim = 1 metre).
@@ -127,14 +127,14 @@
         for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, b = (k + 1) / 14 * Math.PI * 2, P = (q) => [9.6 + Math.cos(q) * 2.2, 24.6 + Math.cos(q) * 2.6 * 0.6, Math.sin(q) * 3.0]; dm.tube(P(a), P(b), 0.55, 0.55, k % 2 ? lc : D3.shade(lc, 0.1), { seg: 5, caps: false }); }
         dm.set({ bone: 1 }); dm.box(0.5, 25.6, 0, 1.2, 0.3, 4.6, lc); for (const sd of [-1, 1]) dm.box(0.5, 21.5, sd * 4.5, 0.6, 4.2, 0.15, lc); dm.box(0.5, 26.0, 0, 0.5, 0.4, 0.5, br);
       }
-      this.parts = split(dm, 13, o.L || L);
-      this.W = new Array(13); this.R = null;
+      this.parts = split(dm, this.sk.n, o.L || L);
+      this.W = new Array(this.sk.n); this.R = null;
     }
     root(p, yaw) { return rootM(p, yaw, this.sc); }
     draw(D, R, pose, o = {}) {
       const W = bones(this.sk, pose, this.W);
       this.R = R;
-      for (let i = 0; i < 13; i++) if (this.parts[i]) D.push([this.parts[i], M4.mul(R, W[i])]);
+      for (let i = 0; i < this.sk.n; i++) if (this.parts[i]) D.push([this.parts[i], M4.mul(R, W[i])]);
       if (o.blob !== false) { const fp = M4.pt(R, [0, 0, 0]); D.push([K.blob(), M4.chain(M4.tr(fp[0], fp[1] + 0.04, fp[2]), M4.ry(o.yaw || 0), SC3(0.7, 1, 1.5)), 0.24]); }
       return W;
     }
@@ -150,15 +150,15 @@
   class Beast {
     constructor(L, type, o = {}) {
       const d = (typeof ANIMALS !== 'undefined' && ANIMALS[type]) || { len: 8, wid: 3, col: '#8a7050' };
-      this.d = d; this.sk = D3.animalSkel(d); this.sc = (o.scale || 1) * BEAST_S;
-      this.parts = split(D3.buildAnimal(d, type), 8, o.L || L);
-      this.W = new Array(8); this.R = null;
+      this.d = d; this.sk = D3.animalSkel(d, type); this.sc = (o.scale || 1) * BEAST_S;
+      this.parts = split(D3.buildAnimal(d, type), this.sk.n, o.L || L);
+      this.W = new Array(this.sk.n); this.R = null;
     }
     root(p, yaw) { return rootM(p, yaw, this.sc); }
     draw(D, R, pose, o = {}) {
       const W = bones(this.sk, pose, this.W);
       this.R = R;
-      for (let i = 0; i < 8; i++) if (this.parts[i]) D.push([this.parts[i], M4.mul(R, W[i])]);
+      for (let i = 0; i < this.sk.n; i++) if (this.parts[i]) D.push([this.parts[i], M4.mul(R, W[i])]);
       if (o.blob !== false) { const fp = M4.pt(R, [0, 0, 0]); D.push([K.blob(), M4.chain(M4.tr(fp[0], fp[1] + 0.03, fp[2]), M4.ry(o.yaw || 0), SC3(0.3 * (o.bs || 1), 1, 0.6 * (o.bs || 1))), 0.22]); }
       return W;
     }
