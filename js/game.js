@@ -56,7 +56,7 @@ const G = {
     if (typeof Bubbles !== 'undefined') Bubbles.clear();
     if (typeof AwareMarks !== 'undefined') AwareMarks.clear();
     if (typeof InteractMarks !== 'undefined') InteractMarks.clear();
-    this.waypoint = null; this.gps = null; if (typeof Nav !== 'undefined') Nav.clear(); this.camp = null; this.horse = null; this.hideout = null; this.pins = [];
+    this.waypoint = null; this.gps = null; if (typeof Nav !== 'undefined') Nav.clear(); this.skiff = null; this.fishing = null; this.camp = null; this.horse = null; this.hideout = null; this.pins = [];
     this.biz = []; this.lotsOwned = []; this.myWagon = null; this.myCar = null; this.haulers = []; this.raids = [];
     this.playtime = 0; this.autoT = 0; this.posse = null; this.pokerTables = {}; this.homes = []; this.homeSeq = 0; this.homePreview = null; this.hitStopT = 0; Juice.reset();
     this.dmgLog = []; this.deathInfo = null;   // ölüm ekranının son anlar dökümü
@@ -397,7 +397,7 @@ const G = {
       weather: this.weather, loads: [this.heatLoad || 0, this.coldLoad || 0], law: this.law, honor: this.honor, bank: this.bank, scars: this.scars, stats: this.stats, skills: this.skills, achieved: this.achieved,
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, memorials: this.memorials, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
-      story: this.saveStory(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, debugUsed: !!this.debugUsed, savedAt: Date.now(),
+      skiff: this.skiff, story: this.saveStory(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
     try {
       // masaüstünde yazım beklenmez (Platform.setLater): kayıt anında kare takılmaz
@@ -555,6 +555,8 @@ const G = {
     this.loadLegends(d.legends);
     this.pokerTables = d.poker || {};
     this.loadHaul(d.haul);
+    this.skiff = Harbor.load(d.skiff);
+    if (this.skiff?.aboard) P.ang = this.skiff.ang;
     // kurulu kamp, haydutların ele geçirdiği eski kamplar ve toplanan kamplar (kamp yerlerinin haydutları anlık görüntüde)
     try { this.loadCamps(d.camps); } catch (e) { console.warn('kamplar yüklenemedi', e); }
     // çevredeki dünya kaldığı gibi: NPC'ler, hayvanlar, arabalar, cesetler, yerdeki eşyalar
@@ -671,6 +673,8 @@ const G = {
       // birkaç dakikada bir sessiz otomatik kayıt (kovalamaca ya da baskın sırasında değil)
       if ((this.autoT += dt) > 240 && this.law.level === 0) { this.autoT = 0; this.saveGame(true); }
     }
+    // Respawn or scripted relocation must leave the boat behind.
+    if (this.skiff?.aboard && (P.riding || P.passenger || dist2(P.x,P.y,this.skiff.x,this.skiff.y) > 4)) this.skiff.aboard = false;
     if (this.state === 'play' && !this.binoc && !this.homeEdit) P.update(sdt);
     for (const e of this.ents) {
       if (e === P) continue;
@@ -1309,6 +1313,7 @@ const G = {
     vis.sort((a, b) => (a.y + flat(a)) - (b.y + flat(b)));
     // her varlık kamerayla aynı piksel ızgarasına oturur: kayarken kenarları titremez
     let sdx = 0, sdy = 0;
+    Harbor.draw(ctx,this.skiff);
     for (const e of vis) {
       if (e === P && P.riding) continue;
       const nx = Math.round(e.x) - e.x, ny = Math.round(e.y) - e.y;

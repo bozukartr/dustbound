@@ -128,13 +128,13 @@ const FX = {
     const env = G.envCache || {};
     for (const e of G.ents) {
       if (e.dead || e.remove || e.hide || !inView(e)) continue;
-      if (e === P) { if (!P.riding && !P.passenger) this.mover(e, 'foot', dt, cold); }
+      if (e === P) { if (!P.riding && !P.passenger && !G.skiff?.aboard) this.mover(e, 'foot', dt, cold); }
       else if (e.kind === 'horse') this.mover(e, 'hoof', dt, cold);
       else if (e.kind === 'npc') this.mover(e, e.mounted ? 'hoof' : 'foot', dt, cold);
       else if (e.kind === 'wagon' && !e.motor) this.mover(e, 'wagon', dt, 0);
       else if (e.kind === 'animal' && (e.r >= 5 || W.isWaterPx(e.x, e.y))) this.mover(e, e.def.shape === 'horse' ? 'hoof' : 'paw', dt, 0);
     }
-    if (!G.ents.includes(P) && !P.riding && !P.passenger) this.mover(P, 'foot', dt, cold);
+    if (!G.ents.includes(P) && !P.riding && !P.passenger && !G.skiff?.aboard) this.mover(P, 'foot', dt, cold);
     if (P.riding && !G.ents.includes(P.riding)) this.mover(P.riding, P.riding.kind === 'wagon' ? 'wagon' : 'hoof', dt, cold);
     // izler solar
     for (let i = this.tracks.length - 1; i >= 0; i--) { const t = this.tracks[i]; t.life -= dt; if (t.life <= 0) this.tracks.splice(i, 1); }

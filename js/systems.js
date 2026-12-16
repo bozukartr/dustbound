@@ -2445,6 +2445,8 @@ const GameSystems = {
      rafinerinin adayları anahtarsızdır (belirteç çıkmaz). */
   findInteraction(scan) {
     const P = this.player, W = this.world;
+    const boat = this.skiff;
+    if (boat?.aboard) return scan ? null : Harbor.interaction(boat);
     if (scan && (P.passenger || P.carry || P.riding)) return null;
     // faytonda yolcuyken: yalnızca inmek
     if (P.passenger && this.trainRide) return this.trainRideInteraction();   // trende: E basılı tutulunca yol atlanır (js/trainride.js)
@@ -2452,6 +2454,14 @@ const GameSystems = {
     const cands = [], R = scan || 0;
     let ck = null;   // adayın anahtarı (tarama kipinde belirteç aynı şeye bağlı kalır)
     const add = (x, y, label, actions, pri = 0, alt = null) => { const d = dist(P.x, P.y, x, y) - pri; cands.push({ x, y, label, actions, d, alt, key: ck }); };
+    if (boat && !P.carry && !P.riding && !P.passenger && !P.rope && dist2(P.x,P.y,boat.x,boat.y) <= 38*38) {
+      ck = boat;
+      add(boat.x,boat.y,Tr('Kürekli Kayık'),[{ n:Tr('Kayığa Bin'), fn:()=>{
+        if (boat !== this.skiff || dist2(P.x,P.y,boat.x,boat.y)>38*38 || !Harbor.fits(W,boat.x,boat.y,boat.ang)) return;
+        boat.aboard = true; Harbor.movePlayer(boat,boat.ang);
+      } }],45);
+      ck = null;
+    }
     // kanun adamı tutuklamaya geliyorsa: teslim ol (uzaktan, at üstünden de; atlı kanun adamı geniş daireler çizer)
     const cop = this.arrestingCop(130);
     if (cop) return scan ? null : { x: cop.x, y: cop.y, far: true, label: cop.name + Tr(' (Kanun)'), actions: [{ n: Tr('Teslim Ol'), hold: 0.7, fn: () => this.surrender(cop) }, ...this.bribeActs(cop)] };
@@ -3393,6 +3403,7 @@ const GameSystems = {
     if (!this.camp) { this.camp = new Camp(H.x, H.y + 14); this.camp.hideout = true; this.addEnt(this.camp); }
   },
   setupCamp() {
+    if (this.skiff?.aboard) { UI.feed(Tr('Önce kıyıya çık.'),'warn'); return; }
     // kendi evinin içinde kamp tuşu evi düzenler (js/homestead.js)
     const hm = typeof this.homeEditable === 'function' ? this.homeEditable() : null;
     if (hm) { this.homeEditStart(hm); return; }

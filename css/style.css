@@ -1078,7 +1078,16 @@ body.dying #game { filter: var(--tone) grayscale(0.9) brightness(0.5) contrast(1
 .arm-bar { position: relative; height: 34px; margin: 30px 26px; background: linear-gradient(90deg, #3a6a2a, #444 50%, #7a1a14); border: 2px solid #c9a45c; }
 .arm-bar i { position: absolute; top: -8px; width: 8px; height: 46px; margin-left: -4px; background: #fff; box-shadow: 0 0 8px #000; }
 .arm-msg { text-align: center; font-family: var(--sc); font-size: 26px; padding-bottom: 16px; }
-.fishing { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); width: min(520px, 94vw); }
+.fishing { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); width: min(360px, 35vw); }
+@media (max-height: 540px), (max-width: 940px) {
+  .fishing .f-inner { padding: 8px 12px; }
+  .fishing .f-msg, .fishing .p-foot { font-size: 15px; margin: 4px 0; }
+  .fishing .f-msg.big, .fishing .p-title { font-size: 18px; margin: 0; }
+  .fishing .f-bar { height: 8px; margin: 2px 0 4px; }
+}
+@media (orientation: portrait) {
+  .fishing { width: 94vw; right: 3vw; }
+}
 .f-inner { background: rgba(10, 8, 6, 0.85); padding: 16px 22px; border: 1px solid rgba(201, 164, 92, 0.3); }
 .f-msg { font-size: 19px; margin: 8px 0; text-align: center; }
 .f-msg.big { font-family: var(--sc); font-size: 28px; color: #ffe8a0; }

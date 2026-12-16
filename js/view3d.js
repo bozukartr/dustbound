@@ -190,6 +190,7 @@
     rec.begin(x0, y0);
     S.cap.length = 0;
     hook(true);
+    g._capture3D = true;
     try {
       for (const e of vis) {
         if (e === P && P.riding) continue;
@@ -226,7 +227,7 @@
         }
       }
       rec.mark(null);
-    } finally { hook(false); S.curEnt = null; }
+    } finally { g._capture3D = false; hook(false); S.curEnt = null; }
   }
 
   /* ---------------- canlılar: yakalanan çizimlerden 3B aktörler ---------------- */
@@ -502,12 +503,82 @@
     const pivot = M4.mul(M4.translate(ax, r, z), M4.mul(spin, M4.translate(-ax, -r, -z)));
     M4.mul(base, pivot, B.subarray(i * 16, i * 16 + 16));
   }
+  // Segment pivots use the very same bone matrices as the rendered rod.
+  function castPose(pose, f) {
+    const st = f.st, u = st.phase === f.ph ? f.vt - f.p0 : 0;
+    const wind = st.phase === 'cast' ? st.power : st.phase === 'wait' ? st.power * (1 - ActorMotion.ease(u/.27)) : 0;
+    const load = st.phase === 'reel' ? clamp(st.tension,0,1) : st.phase === 'bite' ? .25 : 0;
+    const reel = st.phase === 'reel' ? f.crank || 0 : 0;
+    const lift = wind*5 + load*1.5;
+    reach(pose,1,[5.5-3*wind,14.5+lift,2.2]);
+    reach(pose,-1,[4-2*wind,14+lift+.7*Math.sin(reel),-.4+.6*Math.cos(reel)]);
+    f.pitch = .36 + wind*1.54 + load*.42 + (st.phase === 'end' && f.caught ? .65 : 0);
+    f.bend = load*.83;
+  }
+  function rod3D(K,p,f) {
+    const mesh = meshFor('angler', () => {
+      const m = new Mesh(600);
+      for (let i=0; i<4; i++) {
+        m.set({bone:i,mat:MAT.SOLID});
+        m.tube([0,0,0],[4,0,0],.39-i*.06,.33-i*.06,C(i ? '#996237' : '#57341f'),{seg:6});
+        m.tube([3.65,0,0],[3.94,0,0],.44-i*.06,.44-i*.06,C('#e6c176'),{seg:6});
+        if (!i) m.tube([1,-.85,-.5],[1,-.85,.5],.86,.86,C('#ba944c'),{seg:10});
+      }
+      return m;
+    });
+    const h = p._hand3D, B = K.bones();
+    let pt = [h.x-K.sc.OX,h.z+fz(h.x,h.y),h.y-K.sc.OZ];
+    for (let i=0; i<4; i++) {
+      const r = M4.mul(M4.rotY(-p.ang),M4.rotZ(f.pitch - f.bend*i/3));
+      const base = M4.mul(M4.translate(...pt),r);
+      B.set(base,16*i);
+      pt = M4.xform(base,[4,0,0]);
+    }
+    K.next(); K.out.push({mesh,bones:B});
+    f.tip = w2s(pt[0]+K.sc.OX,pt[2]+K.sc.OZ,pt[1]);
+  }
+  function rowboat(K,b,t) {
+    const mesh = meshFor('rowboat', () => {
+      const m = new Mesh(3200), plank = C('#a86a37'), oak = C('#704125'), trim = C('#e2b779');
+      m.set({mat:MAT.SOLID});
+      m.box(-3, .35,0,13.5,.65,6,oak);
+      m.quad([10,1,-6],[17.5,1,0],[17.5,1,0.1],[10,1,6],oak,[0,1,0]);
+      for (let x=-15;x<11;x+=3) m.box(x,1,0,1.41,.22,5.8,plank);
+      m.box(-16,2.2,0,.55,2.5,6.5,oak);
+      for (const x of [-11,0,9]) m.box(x,4.15,0,1.95,.4,6,trim);
+      for (const side of [-1,1]) {
+        m.set({bone:0});
+        for (let i=0;i<4;i++) {
+          m.box(-3,i*1.3+.4,side*(5.65+i*.34),13,.67,.58,i===3 ? trim : i%2 ? plank : oak);
+          m.tube([10,i*1.3+.4,side*(5.65+i*.34)],[17.5,i*1.5+.5,0],.95,.95,i===3 ? trim : oak,{seg:6});
+        }
+        m.set({bone:side<0?1:2});
+        m.tube([0,0,-side*4.8],[0,0,side*10],.41,.34,trim,{seg:7});
+        m.box(0,0,side*9.5,1.12,.25,2.25,plank);
+      }
+      return m;
+    });
+    const B = K.bones(), base = M4.mul(M4.translate(b.x-K.sc.OX,boatBob(t),b.y-K.sc.OZ),M4.rotY(-b.ang));
+    B.set(base,0);
+    for (const side of [-1,1]) {
+      const ph = b.stroke || 0, rowing = b.aboard && b.speed > .3 && !G.fishing;
+      const pivot = M4.mul(base,M4.translate(2,5.7,side*6.7));
+      const sweep = rowing ? .65*Math.sin(ph) : 1.47;
+      const rot = M4.mul(M4.rotY(-side*sweep),M4.rotX(side*(rowing ? .39+.25*Math.cos(ph) : 0)));
+      B.set(M4.mul(pivot,rot),side<0?16:32);
+    }
+    K.next(); K.out.push({mesh,bones:B});
+  }
+  const boatBob = t => .28*Math.sin(t*2.1);
   function actors(g, sc, t) {
     const out = [], P = g.player, W = g.world;
     let pi = 0;
     const bones = () => S.pool[pi] || (S.pool[pi] = new Float32Array(24 * 16)), next = () => pi++;
     const K = { out, bones, next, sc, hb: new Map(), saddles: new Map(), wagons: new Map() };
     S.loads.length = 0;
+    if (g.fishing) g.fishing.tip = null;
+    const boat = g.skiff;
+    if (Number.isFinite(boat?.x) && Math.abs(boat.x-P.x) < g.vw+80 && Math.abs(boat.y-P.y) < g.vh*2+80) rowboat(K,boat,t);
     // ağı bu karede kurulamayan (meshFor lazy) atların sahipleri: binicileri de bu karede çizilmez (eyersiz binici görünmesin)
     const skipH = S.skipH || (S.skipH = new Set());
     skipH.clear();
@@ -518,6 +589,8 @@
       if (c.k === 'h') {
         const fh = fz(wx, wy);   // iki katlı yapıda merdiven ve üst kat
         const st = c.st, L = humanLook(c.look || {}, st, c.e === P ? g.age : c.e?.age);
+        const fishing = c.e === P && st.hold === 'rod' && g.fishing;
+        if (fishing) L.rod = false; // dynamic rod replaces the rigid NPC prop
         const key = 'live|' + JSON.stringify(L);
         const mesh = meshFor(key, () => buildHuman(L, true), c.e !== P);
         if (!mesh || (c.e && c.e !== P && skipH.has(c.e))) continue;
@@ -624,6 +697,18 @@
           const h = pose[3] || [0, 0, 0];
           pose[3] = [h[0], h[1] * (1 - Math.min(1, Math.abs(motion.head) * 3)) - motion.head, h[2]];
         }
+        const rowing = c.e === P && boat?.aboard;
+        if (rowing) {
+          ang = P.ang;
+          y = boatBob(t) - .4;
+          pose = POSE.sit(t,ph,'table');
+          if (!fishing && boat.speed > .3) {
+            const pull = Math.sin(boat.stroke || 0);
+            pose[2][2] += pull*.18;
+            for (const side of [-1,1]) reach(pose,side,[2.6+2.5*pull,11.7,side*2.6]);
+          }
+        }
+        if (fishing) { ang = P.ang; castPose(pose,fishing); }
         if (!mounting && st.riding) {
           if (mount && mount.kind === 'wagon') {
             if (!mount.motor) {
@@ -632,7 +717,7 @@
               seatRoot = M4.mul(wagonFrame(K, mount), M4.mul(seat, M4.rotY(mount.bang - ang)));
             }
           } else if (mount && !seatRoot) y -= horseSink(W.waterDepth(mount.x, mount.y), t);
-        } else if (!mounting && !lie && !fh && st.sit === undefined && !st.kneel) {
+        } else if (!rowing && !fishing && !mounting && !lie && !fh && st.sit === undefined && !st.kneel) {
           const depth = W.waterDepth(wx, wy) / scl, swim = Swimming.blend(depth, 17);
           if (swim) {
             pose = POSE.mix(pose, POSE.swim(t, ph, motion.mv), swim, LIVE_SK.n);
@@ -655,6 +740,7 @@
         }
         if (activity && !lie) heldProp(K, B, activity, ang, scl);
         if (c.e === P && !lie) handOf(P, B, sc, g);
+        if (fishing && !lie) rod3D(K,P,fishing);
         if (lie && (st.tied || st.lasso) && c.e) ropeBound(K, c.e, 'h', null, !!st.tied, B, sc, g);
         // yük taşıyan: oyuncunun omzundaki ya da elindeki yük, kasabalının elindeki sandık
         const ld = lie || !c.e ? null : c.e === P ? playerLoad(P) : st.hold === 'crate' ? NPC_CRATE : null;
@@ -1610,7 +1696,10 @@
     } finally { RP.end(); }
     ctx.restore();
     ctx.save(); ctx.setTransform(ds, 0, 0, ds, 0, 0);
-    try { projs3D(ctx, g); } finally { ctx.restore(); }
+    try {
+      projs3D(ctx, g);
+      if (g.fishing?.tip) Juice.fishDraw(ctx,P,g.fishing,w2s);
+    } finally { ctx.restore(); }
     // parçacıklar: yerdeki noktaları ve yükseklikleriyle (ekran pikseliyle çizilir)
     ctx.save(); ctx.setTransform(ds, 0, 0, ds, 0, 0);
     try { parts3D(ctx, mx, my, VR); marks3D(ctx, g, sc, mx, my, VR); } finally { ctx.restore(); }

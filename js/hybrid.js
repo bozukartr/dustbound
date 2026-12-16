@@ -2360,6 +2360,7 @@ const HY = (() => {
     };
     // her varlık kamerayla aynı yarım piksel ızgarasına oturur: kayarken titremez
     let sdx = 0, sdy = 0;
+    Harbor.draw(fc,G.skiff);
     if (!PERF_OFF.creatures) for (const e of vis2) {
       if (e === P && P.riding) continue;
       let nx = Math.round(e.x * D) / D - e.x, ny = Math.round(e.y * D) / D - e.y;
