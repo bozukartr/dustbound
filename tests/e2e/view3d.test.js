@@ -302,7 +302,8 @@ module.exports = {
       t.ok(r0.inside && r0.cut, 'içerideyken bina kesitlenir', r0);
       t.eq(r0.iw, 0, 'otelin zemin katında iç duvar yok');
       await p.evaluate(() => { const P = G.player; G.setFloor(HB, 1); TH.goto((HB.x + 4.5) * 16, (HB.y + 4) * 16); P.ang = -Math.PI / 2; });
-      await frames(4);
+      // Kamera yüksekliği geçen süreye göre yumuşar. Dört karede üst kata ulaşmayabilir.
+      await p.waitForFunction(() => Math.abs(D3.state.camZ - STAIR.H) < 0.5, null, { timeout: 30000 });
       const r = await p.evaluate(() => {
         const q = D3.state.scene.bparts.get(HB.id), s = HB.staffNpc;
         return { cut: q.cut, iw: q.iw || 0, shut: q.shut || 0, floor: HB.floor, staff: !!s, staffCap: !!s && D3.state.cap.some(c => c.e === s), staffHid: !!s && G.floorHid(s) };
@@ -322,7 +323,7 @@ module.exports = {
       t.eq(await p.evaluate(() => D3.state.scene.bparts.get(HB.id).iw || 0), 0, 'aşağı inince zemin katın parçası');
       // merdiven kolunun alt yarısında (zemin kat): oyuncu ve kamera rampanın yüksekliğinde
       await p.evaluate(() => { const P = G.player; TH.goto(HB.x * 16 + 25.5, HB.y * 16 + 56); P.ang = -Math.PI / 2; });
-      await frames(3);
+      await p.waitForFunction(() => Math.abs(D3.state.camZ - G.floorZ(G.player.x, G.player.y)) < 0.5, null, { timeout: 30000 });
       const m = await p.evaluate(() => { const P = G.player, S = D3.state, q = S.scene.bparts.get(HB.id); return { floor: HB.floor || 0, fz: G.floorZ(P.x, P.y), camZ: S.camZ, upper: q.upper || 0 }; });
       t.ok(m.floor === 0 && m.fz > 3 && m.fz < 10 && Math.abs(m.camZ - m.fz) < 0.5 && !m.upper, 'merdivende oyuncuyla kamera yükselir (zemin kat çizimi)', m);
       await p.evaluate(() => { TH.inside(HB); });
