@@ -1581,9 +1581,12 @@
     // harabenin mahzeni: yapının dışı karanlık (gl3d uCel)
     const CBv = g.cellarB ? g.cellarB() : null;
     const cellar = CBv ? [CBv.x * 16 - sc.OX + 1, CBv.y * 16 - sc.OZ + 1, (CBv.x + CBv.w) * 16 - sc.OX - 1, (CBv.y + CBv.h) * 16 - sc.OZ - 1] : null;
-    const view = { lw, lh, ds, cam, indoor, cellar, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc) };
+    const view = { lw, lh, ds, cam, indoor, cellar, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc), shadows: g.settings.shadows };
     S.view = view;
-    D3.renderer.render(sc, view, act, lights, env, g.t);
+    // ışık sayısı (Ayarlar → Grafik → Işık Sayısı): Düşük 6, Orta 10 (telefon), en yükseğinde hepsi; en yakınlar ve
+    // iç mekânınkiler önce (lightsOf sıralar)
+    const nl = g.settings.lightN >= 2 ? lights.length : GFX.LIGHTS[g.settings.lightN] || lights.length;
+    D3.renderer.render(sc, view, act, lights.length > nl ? lights.slice(0, nl) : lights, env, g.t);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
@@ -1827,6 +1830,16 @@
             X.stroke();
           }
         } else { X.globalAlpha = far ? 0.35 : 0.5; X.fillRect(rx - 0.5, ry - 0.5, 1, 1); }
+        X.globalAlpha = 1;
+        base(null);
+      }
+      // dokunmatik, nişan kapalı: Ateş'in döneceği hedef (yumuşak kilit) soluk köşe işaretiyle
+      const HT = Input.device === 'touch' && g.state === 'play' && P.hipTarget ? P.hipTarget() : null;
+      if (HT && onView(HT.x, HT.y, 10)) {
+        const r = (HT.r || 4) + 5;
+        base(HT.x, HT.y, AIM_H);
+        X.globalAlpha = 0.8; X.fillStyle = P.targetClass(HT) >= 2.5 ? '#ff6a50' : 'rgba(255,255,255,0.92)';
+        for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { X.fillRect(HT.x + sx * r - (sx > 0 ? 2 : 0), HT.y + sy * r - (sy > 0 ? 0.6 : 0), 2.6, 0.9); X.fillRect(HT.x + sx * r - (sx > 0 ? 0.6 : 0), HT.y + sy * r - (sy > 0 ? 2 : 0), 0.9, 2.6); }
         X.globalAlpha = 1;
         base(null);
       }

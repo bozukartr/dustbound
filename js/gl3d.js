@@ -1035,7 +1035,9 @@ void main(){
       // (window.__d3Soft). Ekran kartı tercihi (Ayarlar → Görüntü → Ekran Kartı) bağlamın güç tercihine geçer
       const force = !!window.__d3Soft, soft = (m) => Object.assign(new Error(m), { soft: true });
       const pw = typeof G !== 'undefined' && G.gpuPower ? G.gpuPower() : 'high-performance';
-      const gl = this.cv.getContext('webgl2', { antialias: false, alpha: false, depth: true, preserveDrawingBuffer: true, powerPreference: pw, failIfMajorPerformanceCaveat: !force });
+      // çizim tamponu korunmaz: görüntü aynı karede ana tuvale kopyalanır (view3d draw); korumak telefon ekran kartında
+      // her karede fazladan bir tampon kopyası demek
+      const gl = this.cv.getContext('webgl2', { antialias: false, alpha: false, depth: true, preserveDrawingBuffer: false, powerPreference: pw, failIfMajorPerformanceCaveat: !force });
       if (!gl) { if (!force && document.createElement('canvas').getContext('webgl2')) throw soft('yazılım çizimi'); throw new Error('WebGL2 yok'); }
       const ri = gl.getExtension('WEBGL_debug_renderer_info');
       if (!force && ri && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gl.getParameter(ri.UNMASKED_RENDERER_WEBGL))) {
@@ -1065,6 +1067,19 @@ void main(){
       for (let i = 0; i < 24; i++) this.identBones.set(M4.ident(), i * 16);
       this.stats = { ms: 0, draws: 0 };
       this.lp = new Float32Array(NL * 4); this.lc = new Float32Array(NL * 4);
+    }
+    /* gölge haritasının çözünürlüğü (Ayarlar → Grafik → Gölgeler: kapalı 16, düşük 1024, normal ve yüksek 2048).
+       Gölge geçişi bütün sahneyi bu kareye çizer: telefonda görüntü yarım çözünürlükteyken 2048² harita, ekrandaki
+       görüntünün kırk katı piksel demek; düşükte 1024 (dünya pikselinden ince gölge pikseli), kapalıyken hiç çizilmez */
+    shadowSize(n) {
+      if (n === this.SH) return;
+      const gl = this.gl;
+      if (this.shadowTex) gl.deleteTexture(this.shadowTex);
+      this.SH = n;
+      this.shadowTex = tex(gl, n, n, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFB);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shadowTex, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
     resizeLow(w, h) {
       if (w === this.lowW && h === this.lowH) return;
@@ -1130,8 +1145,9 @@ void main(){
     render(scene, view, actors, lights, env, t) {
       const gl = this.gl;
       const t0 = performance.now();
-      const lw = view.lw, lh = view.lh;
+      const lw = view.lw, lh = view.lh, shq = view.shadows === undefined ? 2 : view.shadows;
       this.resizeLow(lw, lh);
+      this.shadowSize(shq <= 0 ? 16 : shq === 1 ? 1024 : 2048);
       this.DR = 1400;
       const VP = this.viewProj(view);
       this.VP = VP;
@@ -1163,11 +1179,14 @@ void main(){
       const LP = M4.ortho(-R, R, -R, R, 1, R * 4);
       const LVP = M4.mul(LP, LV);
       let draws = 0;
+      // gölge geçişinde görünen alanın dışındaki yüksek nesneler de çizilir (gölgesi içeri düşebilir). Düşük gölgede
+      // (telefon) pay dar: uzaktaki nesnenin uzun gölgesi ekranın kenarında geç belirebilir, karşılığında geçiş hafifler
+      const shPad = shq >= 2 ? R * 0.9 : 110;
       const drawParts = (pr, shadowPass) => {
         const U = pr.U;
         gl.uniformMatrix4fv(U.uBones, false, this.identBones);
         for (const P of scene.parts) {
-          if (!visible(P.mesh.bb, shadowPass ? R * 0.9 : 8)) continue;
+          if (!visible(P.mesh.bb, shadowPass ? shPad : 8)) continue;
           gl.uniform1f(U.uCutOn, P.cut ? 1 : 0);
           gl.uniform1f(U.uCutH, P.cutH || 6);
           if (U.uWinLit) gl.uniform1f(U.uWinLit, P.winLit ? 1 : 0);
@@ -1202,7 +1221,7 @@ void main(){
       for (let i = 0; i < 3; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); }
       gl.useProgram(this.pShadow.p);
       common(this.pShadow, true);
-      if (env.sunK > 0.01) drawParts(this.pShadow, true);
+      if (env.sunK > 0.01 && shq > 0) drawParts(this.pShadow, true);   // kapalıyken harita boş: her yer aydınlık
       gl.disable(gl.POLYGON_OFFSET_FILL);
       // 2) G-tamponu
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.gFB);

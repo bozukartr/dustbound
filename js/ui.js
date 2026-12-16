@@ -190,7 +190,8 @@ const UI = {
       this.timers.hud -= dt; this.timers.radar -= dt;
       if (this.timers.hud <= 0) { this.timers.hud = 0.1; this.hudUpdate(); }
       this.moneyTick(dt);
-      if (this.timers.radar <= 0 && !this.mapShown()) { this.timers.radar = 1 / 20; this.drawRadar(); }   // harita açıkken radar görünmez
+      // harita açıkken radar görünmez; telefonda (dokunmatik düzen) saniyede 12 kez: radar küçük, işlemci kısıtlı
+      if (this.timers.radar <= 0 && !this.mapShown()) { this.timers.radar = Touch.on ? 1 / 12 : 1 / 20; this.drawRadar(); }
       // radarın yakın harita parçaları her karede küçük bir payla pişer (eskiden radar çizilirken 3 ms'lik tek hamle: o kare uzuyordu)
       else if (!this.mapShown() && G.world) G.world.mapWork(0.7);
       InteractMarks.update(dt);   // etkileşim belirteçleri: kamera bu karede yerine oturduktan sonra (js/imarks.js)
@@ -302,23 +303,40 @@ const UI = {
   },
 
   /* ================= GERİ BİLDİRİM ================= */
+  /* Bildirim akışı: aynı bildirim art arda gelirse yeni satır açılmaz, satırdaki sayaç artar (×2) ve süresi yenilenir.
+     Dokunmatikte (telefon) ekran dar: en çok üç satır, daha kısa süre */
   feedItems: [],
   feed(text, kind) {
-    const e = el_('div', 'feed-item ' + (kind || ''), Icons.iconize(text));
+    const html = Icons.iconize(text), k = kind || '', touch = Input.device === 'touch', life = touch ? 4 : 5;
+    const last = this.feedItems[this.feedItems.length - 1];
+    if (last && last.html === html && last.k === k) {
+      last.n++; last.t = life; last.e.style.opacity = '';
+      let c = last.e.querySelector('.fd-n');
+      if (!c) { c = el_('b', 'fd-n'); last.e.appendChild(c); }
+      c.textContent = '×' + last.n;
+      if (last.e.animate) try { last.e.animate([{ filter: 'brightness(1.6)' }, { filter: 'none' }], 260); } catch (x) {}
+      return;
+    }
+    const e = el_('div', 'feed-item ' + k, html);
     this.el.feed.appendChild(e);
-    this.feedItems.push({ e, t: 5 });
-    if (this.feedItems.length > 6) { const f = this.feedItems.shift(); f.e.remove(); }
+    this.feedItems.push({ e, t: life, html, k, n: 1 });
+    const max = touch ? 3 : 6;
+    while (this.feedItems.length > max) { const f = this.feedItems.shift(); f.e.remove(); }
   },
+  /* süre gerçek zamanla akar: kare hızı düşükken (telefon) oyun adımı kısıldığında satırlar ekranda uzamasın;
+     oyun durunca (pencere açıkken) akış da bekler */
   feedUpdate(dt) {
+    const now = performance.now(), rdt = this._fdT ? Math.max(dt, Math.min(0.25, (now - this._fdT) / 1000)) : dt;
+    this._fdT = now;
     for (let i = this.feedItems.length - 1; i >= 0; i--) {
       const f = this.feedItems[i];
-      f.t -= dt;
+      f.t -= rdt;
       if (f.t < 0.6) f.e.style.opacity = Math.max(0, f.t / 0.6);
       if (f.t <= 0) { f.e.remove(); this.feedItems.splice(i, 1); }
     }
   },
-  /* Duyurular sırayla gelir: ekranda en fazla iki pankart; kuyruk doluysa her biri daha kısa kalır.
-     Aynı duyuru ekranda ya da kuyrukta zaten varsa yeniden eklenmez. */
+  /* Duyurular sırayla gelir: ekranda en fazla iki pankart (dokunmatikte bir ve daha kısa: telefonda ekran dar);
+     kuyruk doluysa her biri daha kısa kalır. Aynı duyuru ekranda ya da kuyrukta zaten varsa yeniden eklenmez. */
   toast(title, sub, kind) {
     const Q = this.toastQ || (this.toastQ = []), key = title + '|' + (sub || '');
     if (Q.some(t => t.key === key) || [...this.el.toasts.children].some(e => e._key === key && !e.classList.contains('out'))) return;
@@ -326,14 +344,14 @@ const UI = {
     this.toastPump();
   },
   toastPump() {
-    const Q = this.toastQ;
-    while (Q && Q.length && this.el.toasts.querySelectorAll('.toast:not(.out)').length < 2) {
+    const Q = this.toastQ, touch = Input.device === 'touch';
+    while (Q && Q.length && this.el.toasts.querySelectorAll('.toast:not(.out)').length < (touch ? 1 : 2)) {
       const { title, sub, kind, key } = Q.shift();
       const e = el_('div', 'toast tk-' + (kind || 'none'), `<div class="t-k">${{ ach: Tr('BAŞARIM'), skill: Tr('YETENEK'), year: Tr('YAŞ'), family: Tr('AİLE'), bounty: Tr('ÖDÜL'), horse: Tr('AT'), legend: Tr('EFSANE'), heir: Tr('YADİGÂR'), ok: '' }[kind] || ''}</div><div class="t-t">${Icons.iconize(title)}</div><div class="t-s">${Icons.iconize(sub || '')}</div>`);
       e._key = key;
       this.el.toasts.appendChild(e);
       this.toastDodge();
-      const dur = Q.length ? 3600 : 5200;
+      const dur = touch ? (Q.length ? 2600 : 3600) : Q.length ? 3600 : 5200;
       setTimeout(() => { e.classList.add('out'); this.toastPump(); }, dur);
       setTimeout(() => e.remove(), dur + 800);
     }
@@ -354,7 +372,7 @@ const UI = {
     if (t.style.top) t.style.top = '';
     if (h.classList.contains('hidden') || !t.children.length) return;
     const a = h.getBoundingClientRect(), b = t.getBoundingClientRect(), o = this.el.hud.getBoundingClientRect();
-    if (b.left < a.right + 8 && b.right > a.left - 8 && b.top < a.bottom + 8) t.style.top = Math.round(a.bottom - o.top + 8) + 'px';
+    if (b.left < a.right + 8 && b.right > a.left - 8 && b.top < a.bottom + 8 && b.bottom > a.top - 8) t.style.top = Math.round(a.bottom - o.top + 8) + 'px';
   },
   /* Koç ipuçları: oyuncu bir mekaniği kaçırınca (çarkı hiç açmadan yumrukla dövüşmek, nişan almadan
      ateş etmek) ekranın ortasında tek satır belirir. Öğrenilince (çark açılınca, nişanla ateş edilince)
@@ -681,6 +699,8 @@ const UI = {
     } else if (W.throw) ammo = `${P.count('dynamite')}`;
     else if (P.weapon === 'bow') ammo = `${P.ammo.arrow}`;
     this.setText('w-icon', Icons.weapon(P.weapon)); this.setText('w-name', W.n + (P.reloadT > 0 ? Tr(' <em>dolduruluyor…</em>') : '')); this.setText('w-ammo', (P.reloadT > 0 ? CYL_SVG : '') + ammo); this.setText('w-pips', pips);
+    // mermisiz silah (yumruk, bıçak, kement): dokunmatikte kart gizlenir, Silah düğmesi silahın simgesini zaten taşır
+    if (this._wna !== !ammo) { this._wna = !ammo; $('#weapon-hud').classList.toggle('noammo', !ammo); }
     // çark tuşu silah kartında çark öğrenilene dek yazar (kw); çark hiç açılmadıysa kart nazikçe parlar
     this.setText('w-key', `${Input.glyph('wheel')} ${Tr('Çark')}`);
     const kw = !this.coachLearned('wheel'), wl = kw && P.weapons.size > 1;
@@ -792,19 +812,23 @@ const UI = {
       }
     }
     const workPct = this.workUpdate(dt, it);
-    const lines = [];
+    // tl: dokunmatikte görünenler. Düğmeler eylemin adını taşır (js/touch.js): istem yalnız ilerleme halkasını, görev
+    // tarifini ve özel durumları (kement, yolculuk) gösterir, telefonun dar ekranını kaplamaz
+    const lines = [], tl = [], tch = I.device === 'touch';
     const shown = this.autoSearch || this.holdTarget || this.workTarget || it;
     let th = null;   // dokunmatik düğmelerin yanında yazan iş adı (js/touch.js)
     if (this.autoSearch) {
       lines.push(`<div class="prompt-title">${shown.label}</div><div class="prompt holding" style="--p:${workPct.toFixed(2)}"><span>${this.autoSearch.action.n}</span></div>`);
+      tl.push(lines[0]);
     } else if (shown) {
       const ea = this.eActs(shown), wa = this.wActs(shown), all = this.allActs(shown), qa = this.qAct(shown), mf = this.menuFirst(shown);
       const a0 = mf ? null : ea[0], w0 = wa[0];
       // görev rehberi: görevi ilerleten eylem işaretlenir; doğrudan ulaşılmayan bir seçenekse adı istemde yazar
       if (shown._qgT === undefined || G.t - shown._qgT > 0.25) { shown._qgT = G.t; shown._qg = G.qPromptGoal({ x: shown.x, y: shown.y, actions: all }); shown._qq = !!qa && G.qPromptGoal({ x: shown.x, y: shown.y, actions: [qa] }) === 0; }
       const ga = shown._qg >= 0 ? all[shown._qg] : null;
-      lines.push(`<div class="prompt-title">${shown.label}</div>`);
-      if (a0) lines.push(`<div class="prompt ${holdPct > 0 ? 'holding' : ''}${ga === a0 ? ' q-goal' : ''}" style="--p:${holdPct.toFixed(2)}">${I.glyph('interact')}<span>${a0.n}${a0.hold ? Tr(' <em>(basılı tut)</em>') : ''}</span></div>`);
+      const title = `<div class="prompt-title">${shown.label}</div>`;
+      lines.push(title);
+      if (a0) { lines.push(`<div class="prompt ${holdPct > 0 ? 'holding' : ''}${ga === a0 ? ' q-goal' : ''}" style="--p:${holdPct.toFixed(2)}">${I.glyph('interact')}<span>${a0.n}${a0.hold ? Tr(' <em>(basılı tut)</em>') : ''}</span></div>`); if (holdPct > 0) tl.push(lines[lines.length - 1]); }
       // seçenekler: E'nin ilk eylemi ve Q'nun ilk işi dışında bir eylem varsa (ilk eylemi iş olanda E'nin kendisi).
       // At üstünde yakında biri varsa seçeneklerin yanında onunla ilk eylem (ör. Selamla: Ad) görünür
       const more = mf || all.some(a => a.menu || (a !== a0 && a !== w0));
@@ -812,15 +836,17 @@ const UI = {
         const key = I.glyph(mf ? 'interact' : 'context');
         const opt = mf ? Tr`Seçenekler <em>(kısa bas)</em>` : Tr('Seçenekler'), gx = ga && ga !== a0 && ga !== w0 ? ga : null;
         lines.push(gx ? `<div class="prompt q-goal">${key}<span>${opt} → <b>${gx.n}</b></span></div>` : `<div class="prompt${mf ? '' : ' dim'}">${key}<span>${opt}${shown.peek ? ' → ' + shown.actions[shown.peek].n : ''}</span></div>`);
+        if (gx) tl.push(lines[lines.length - 1]);   // görevin istediği seçenek bir düğmede yazmaz: tarif kalır
       }
-      if (w0) lines.push(`<div class="prompt ${workPct > 0 ? 'holding' : ''}${ga === w0 ? ' q-goal' : ''}" style="--p:${workPct.toFixed(2)}">${I.glyph('work')}<span>${w0.n}${Tr(' <em>(basılı tut)</em>')}</span></div>`);
+      if (w0) { lines.push(`<div class="prompt ${workPct > 0 ? 'holding' : ''}${ga === w0 ? ' q-goal' : ''}" style="--p:${workPct.toFixed(2)}">${I.glyph('work')}<span>${w0.n}${Tr(' <em>(basılı tut)</em>')}</span></div>`); if (workPct > 0) tl.push(lines[lines.length - 1]); }
       if (qa) lines.push(`<div class="prompt${shown._qq ? ' q-goal' : ''}">${I.glyph('work')}<span>${qa.n}${w0 ? Tr(' <em>(kısa bas)</em>') : ''}</span></div>`);
       th = { e: a0 ? a0.n : more ? Tr('Seçenekler') : null, w: w0 ? w0.n : qa ? qa.n : null };
+      if (tl.length) tl.unshift(title);
     }
     this.touchHint = th;
     // nişan almayı henüz öğrenmediyse, ateşli silah elindeyken istemlerde hatırlatılır
     if (P.W.clip && !P.aiming && !P.deadeye && !P.carry && !this.coachLearned('aim')) lines.push(`<div class="prompt dim">${I.glyph('aim')}<span>${Tr`Nişan Al <em>(basılı tut)</em>`}</span></div>`);
-    if (P.rope && !shown) lines.push(`<div class="prompt dim">${I.glyph('fire')}<span>${Tr('Kementi Bırak')}</span></div>`);
+    if (P.rope && !shown) { lines.push(`<div class="prompt dim">${I.glyph('fire')}<span>${Tr('Kementi Bırak')}</span></div>`); tl.push(lines[lines.length - 1]); }
     if (P.aiming && P.isArmed && !P.deadeye && P.de > 12) lines.push(`<div class="prompt dim">${I.glyph('deadeye')}<span>${Tr('Odak')}</span></div>`);
     if (P.riding) lines.push(`<div class="prompt dim">${I.glyph('sprint')}<span>${P.riding.motor ? Tr('Hızlan') : Tr`Dörtnala`}</span></div>`);
     // faytonda: onay tuşu basılı tutulunca yol atlanır (halka dolar)
@@ -829,16 +855,18 @@ const UI = {
       const left = Math.max(0, R.len - R.done) / CARRIAGE_SPD * MIN_PER_SEC, hp = Math.min(1, R.hold);
       lines.push(`<div class="prompt ${hp > 0 ? 'holding' : ''}" style="--p:${hp.toFixed(2)}">${I.glyph(I.device === 'touch' ? 'interact' : 'confirm')}<span>${Tr`Yolu Atla <em>(basılı tut)</em>`}</span></div>`);
       lines.push(`<div class="prompt dim"><span>${left >= 60 ? Tr`Kalan yol: ~${Math.round(left / 6) / 10} sa` : Tr`Kalan yol: ~${Math.max(1, Math.round(left))} dk`}</span></div>`);
+      tl.push(...lines.slice(-2));
     }
     // trende: kalan yol (js/trainride.js)
     const TRd = G.trainRide;
     if (P.passenger && TRd) {
       const left = (Math.max(0, TRd.line.len - TRd.tr.s) / TRAIN_RIDE.SPD + Math.max(0, TRd.tr.wait)) * MIN_PER_SEC;
       lines.push(`<div class="prompt dim"><span>${left >= 60 ? Tr`Kalan yol: ~${Math.round(left / 6) / 10} sa` : Tr`Kalan yol: ~${Math.max(1, Math.round(left))} dk`}</span></div>`);
+      tl.push(lines[lines.length - 1]);
     }
-    const key = lines.join('');
+    const out = tch ? tl : lines, key = out.join('');
     if (this._pk !== key) { this._pk = key; this.el.prompts.innerHTML = key; }
-    if (this._pn !== lines.length) { this._pn = lines.length; this.dangerFit(); }   // istem bloğu büyüdü ya da küçüldü: tehlike kartı sığıyor mu
+    if (this._pn !== out.length) { this._pn = out.length; this.dangerFit(); }   // istem bloğu büyüdü ya da küçüldü: tehlike kartı sığıyor mu
   },
   /* İş tuşu (Q; kolda R3, nişan almıyorken): ilk iş basılı tutulur (yerdeki işte diz çöker, istemdeki halka dolar).
      Kısa basış kişiyi kışkırtır; kışkırtma yoksa birden çok işin seçeneklerini açar. Kışkırtması da olan hedefte
@@ -934,7 +962,11 @@ const UI = {
     const LA = this._rla || (this._rla = [0, 0]);
     LA[0] += (Math.cos(ha) * la - LA[0]) * 0.08; LA[1] += (Math.sin(ha) * la - LA[1]) * 0.08;
     const tx = P.x / TS + LA[0], ty = P.y / TS + LA[1];
-    c.setTransform(2, 0, 0, 2, 0, 0);
+    // tuvalin çözünürlüğü: masaüstünde 2x (448 px); dokunmatik düzende radar sol üstte küçük görünür, tuval görünen
+    // boyutuna (ekranın piksel yoğunluğuyla) iner, boşuna piksel işlenmez
+    const dk = Touch.on ? clamp(Math.ceil(208 * (Touch.tk || 1) * 0.46 * (xk ? 1.3 : 1) * (window.devicePixelRatio || 1) / 224 * 4) / 4, 1, 2) : 2;
+    if (this._rk !== dk) { this._rk = dk; this.el.radar.width = this.el.radar.height = Math.round(L * dk); }
+    c.setTransform(dk, 0, 0, dk, 0, 0);
     c.clearRect(0, 0, L, L);
     c.save();
     c.beginPath(); c.arc(C, C, R, 0, TAU); c.clip();

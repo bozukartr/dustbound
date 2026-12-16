@@ -9,6 +9,7 @@
    - Sağ alt: Ateş, Nişan (dokun: aç/kapa; basılı tut: bırakınca kapanır), Etkileşim ve İş (kolun tuşu gibi kısa ya
      da basılı; o an yapılacak iş düğmenin yanında yazar), Şarjör, Dövüş, Çömel, Odak (nişan alırken) ve Silah (çark).
    - Solda: atı çağır, hızlı iyileş, fener, kamp, seçenekler ve geniş radar; üstte: Duraklat, Harita, Çanta, Günlük.
+     Ekran dolmasın diye o an işe yaramayacak düğme görünmez (atın yokken Islık, şarjörsüz silahta Şarjör...: hud).
    - Silah çarkı dokunarak kullanılır: dilime dokun (seçer; seçili dilime yeniden dokununca aynı türde sıradaki),
      ortaya dokun (eşya sayfasında kullanır), dışarı ya da silah sayfasında ortaya dokun (kapatır, seçilen silah alınır).
    Eylemler kolun yolundan geçer (Input.device = 'touch'): nişan kilidi ve nişan yardımı koldakiyle aynıdır.
@@ -37,12 +38,15 @@ const TOUCH_BTNS = [
   { a: 'satchel', ic: 'satchel', n: 'Çanta', sz: 't' },
   { a: 'journal', ic: 'book', n: 'Günlük', sz: 't' },
 ];
+/* üst sıranın (radarın sağı, ikinci satır) bağlama göre görünen düğmeleri: görünenler bu sırayla boşluksuz dizilir */
+const CTX_ROW = ['whistle', 'quick', 'lantern', 'camp', 'context'];
 /* Ayarlar > Kontroller > Dokunmatik: [simge, ad, anlatım] */
 const TOUCH_HELP = [
   ['feet', 'Sol Çubuk', 'Ekranın sol yarısına dokun ve sürükle: yürürsün. Halkanın dışına itince koşarsın (atta dörtnala, arabada gaz).'],
   ['eye', 'Sağa Sürükle', '3B çizimde kamerayı döndürür (yukarı-aşağı bakışı uzatıp kısaltır). Klasik ve Melez çizimde nişan yönüdür. Nişan açıkken savurursan hedef değişir.'],
-  ['gun', 'Ateş', 'Ateş eder; silahsızken yumruk atar, yakın dövüş silahıyla vurur.'],
-  ['eye', 'Nişan', 'Dokun: nişan açılır ve en uygun hedefe kilitlenir; yeniden dokun: kapanır. Basılı tutarsan bırakınca kapanır.'],
+  ['gun', 'Ateş', 'Ateş eder. Nişan kapalıyken köşe işaretli hedefe (önündeki düşman ya da av) döner; basılı tutunca seri atar. Silahsızken yumruk atar, yakın dövüş silahıyla vurur.'],
+  ['eye', 'Nişan', 'Dokun: nişan açılır ve en uygun hedefe kilitlenir (açık kaldıkça yeni hedef aranır); yeniden dokun: kapanır. Basılı tutarsan bırakınca kapanır.'],
+  ['eye', 'Hedefe Dokun', 'Ekranda bir düşmana ya da ava dokun: nişan açılır ve ona kilitlenir. Kasabalıya kilitlenmez.'],
   ['talk', 'Etkileşim', 'Düğmeye dokunarak üzerindeki işi yap. Diğer eylemler için Seçenekler düğmesine dokun.'],
   ['pick', 'İş', 'Basılı tut: deri yüz, ara, bağla, göm, kapıyı kır… Kısa dokun: önündekini kışkırt.'],
   ['ammo', 'Şarjör', 'Silahı doldurur.'],
@@ -237,9 +241,32 @@ const Touch = {
     this.ptr.delete(e.pointerId);
     // evi düzenlerken (js/homestead.js) kısa dokunuş imleci o karoya götürür
     const tapped = (o, x0, y0) => o && typeof G !== 'undefined' && G.homeEdit && performance.now() - o.t0 < 350 && Math.hypot(o.x - x0, o.y - y0) < 14 && G.homeEditPoint(o.x, o.y);
+    // kısa dokunuş (sürüklemeden): dokunulan yerde bir düşman ya da av varsa ona nişan alınıp kilitlenir (tapAim)
+    const quick = (o, x0, y0) => o && performance.now() - o.t0 < 300 && Math.hypot(o.x - x0, o.y - y0) < 14;
     if (p.k === 'btn') { p.el.classList.remove('on'); this.release(p.a); }
-    else if (p.k === 'stick') { if (this.stick) tapped(this.stick, this.stick.sx, this.stick.sy); this.stick = null; this.drawStick(); }
-    else if (p.k === 'look') { if (this.look) tapped(this.look, this.look.x0, this.look.y0); this.look = null; }
+    else if (p.k === 'stick') { const s = this.stick; if (s && !tapped(s, s.sx, s.sy) && quick(s, s.sx, s.sy)) this.tapAim(s.sx, s.sy); this.stick = null; this.drawStick(); }
+    else if (p.k === 'look') { const L = this.look; if (L && !tapped(L, L.x0, L.y0) && quick(L, L.x0, L.y0)) this.tapAim(L.x, L.y); this.look = null; }
+  },
+  /* Ekranda bir düşmana ya da ava dokunmak: nişan açılır ve o hedefe kilitlenir (sonra Ateş). Hedefin gövdesi
+     parmağın değdiği yerin yakınında olmalı (dünya → ekran: 3B'de D3.w2s, öbür çizimlerde oyun kamerası); kasabalı
+     (tarafsız) seçilmez, kaza ile suç işlenmesin */
+  tapAim(x, y) {
+    const P = G.player;
+    if (!P || P.dead || !P.isArmed || P.carry || G.homeEdit || G.state !== 'play') return false;
+    const r = G.canvasRect(), k = r.width / G.vw, d3 = this.cam3D() && typeof D3.w2s === 'function';
+    const range = (P.W && P.W.range) || 200;
+    let best = null, bd = (34 * this.tk) ** 2;
+    for (const e of G.ents) {
+      if (!(P.targetClass(e) > 0) || !P.validTarget(e, range)) continue;
+      const q = d3 ? D3.w2s(e.x, e.y, 11 + (typeof G.floorZ === 'function' ? G.floorZ(e.x, e.y) : 0)) : [e.x - G.cam.ox, e.y - 8 - G.cam.oy];
+      const dd = (r.left + q[0] * k - x) ** 2 + (r.top + q[1] * k - y) ** 2;
+      if (dd < bd) { bd = dd; best = e; }
+    }
+    if (!best) return false;
+    P.tapLock = { e: best, t: G.t };
+    if (!this.aimOn) { this.aimOn = true; this.act.aim = true; this.tap.aim = true; }
+    if (navigator.vibrate) try { navigator.vibrate(10); } catch (x) {}
+    return true;
   },
   press(a) {
     if (navigator.vibrate) try { navigator.vibrate(6); } catch (x) {}
@@ -341,22 +368,48 @@ const Touch = {
     } else { this.ax[2] = this.ax[3] = 0; }
     this.hud();
   },
-  /* düğmelerin durumu: bağlama göre gizli/soluk, etkileşim ve işin o anki adı */
+  /* düğmelerin durumu: bağlama göre gizli, etkileşim ve işin o anki adı. Telefonun dar ekranı dolmasın diye bir düğme
+     o an işe yaramayacaksa ekranda durmaz: şarjörsüz silahta Şarjör, yakın dövüş silahında Dövüş (Ateş zaten vurur),
+     önünde iş ya da kışkırtılacak biri yokken İş; üst sırada (CTX_ROW) atın yokken Islık, yiyecek/ilaç yokken İyileş,
+     fenerin yokken ya da aydınlıkta (yanmıyorsa) Fener, kasabada Kamp (evinin ve kampının yanı hariç), birden çok
+     seçeneği olmayan hedefte Seçenekler. Görünenler sırada boşluksuz dizilir */
   hud() {
-    const P = G.player, B = this.btns, W = P.W || {}, ride = !!P.riding;
+    const P = G.player, B = this.btns, W = P.W || {}, ride = !!P.riding, H = UI.touchHint || {};
     const st = (a, cls, v) => { const n = B[a].el; if (n.classList.contains(cls) !== v) n.classList.toggle(cls, v); };
     st('aim', 'act', this.aimOn);
     st('deadeye', 'off', !(P.aiming && P.isArmed));
-    st('reload', 'dim', !W.clip);
+    st('reload', 'off', !W.clip);
     st('crouch', 'off', ride);
-    st('whistle', 'off', ride);
-    st('camp', 'off', ride);
-    st('melee', 'off', ride);
+    st('melee', 'off', ride || !!W.melee);
+    st('work', 'off', !H.w);
+    const now = performance.now();
+    if (!(now < this._rowT)) { this._rowT = now + 250; this.ctxRow(P, ride); }
     // silah düğmesi elindeki silahın simgesini taşır
     if (this._wpn !== P.weapon) { this._wpn = P.weapon; const s = Icons.weapon(P.weapon, 'ic wpn tg'); B.wheel.ic.innerHTML = s || Icons.glyph('gun', '#f3e6c8', 'ic tg'); }
-    const H = UI.touchHint || {};
     this.ctxLabel('interact', 'e', H.e); this.ctxLabel('work', 'w', H.w);
-    this.ctxLabel('camp', 'c', typeof G.homeEditable === 'function' && G.homeEditable() ? Tr('Evi Düzenle') : typeof G.homeExtNear === 'function' && G.homeExtNear() ? Tr('Evi Tasarla') : '');   // kendi evinin içinde ya da önünde
+    this.ctxLabel('camp', 'c', this._home === 1 ? Tr('Evi Düzenle') : this._home === 2 ? Tr('Evi Tasarla') : '');   // kendi evinin içinde ya da önünde
+  },
+  /* üst sıranın bağlama göre görünen düğmeleri (saniyede dört kez yoklanır) */
+  ctxRow(P, ride) {
+    const B = this.btns, it = UI.curInteract, C = G.camp;
+    this._home = typeof G.homeEditable === 'function' && G.homeEditable() ? 1 : typeof G.homeExtNear === 'function' && G.homeExtNear() ? 2 : 0;
+    const dark = G.daylight < 0.7 || !!G.insideB || !!(G.cellarB && G.cellarB());
+    const campNear = C && !C.hideout && !C.remove && dist(C.x, C.y, P.x, P.y) < CAMP_OWN.near;
+    const vis = {
+      whistle: !ride && !!G.horse,
+      quick: !!G.quickPick(),
+      lantern: !!P.lantern || (dark && P.has('lantern')),
+      camp: !ride && (!!this._home || campNear || !G.world.townAt(P.x, P.y, 30)),
+      context: !!it && UI.allActs(it).length > 1,
+    };
+    let i = 0;
+    for (const a of CTX_ROW) {
+      const n = B[a].el, on = vis[a];
+      if (n.classList.contains('off') === on) n.classList.toggle('off', !on);
+      if (!on) continue;
+      const x = 150 + 52 * i++;
+      if (B[a].x !== x) { B[a].x = x; n.style.left = `calc(var(--tk) * ${x}px)`; }
+    }
   },
   /* Etkileşim ve İş düğmesinin yazısı o an yapılacak iştir (Konuş, Ata Bin, Deri Yüz…); iş varken düğme parlar */
   ctxLabel(a, k, txt) {

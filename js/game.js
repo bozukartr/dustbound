@@ -140,8 +140,9 @@ const G = {
     S.fpsCap = 3;
     S.gfxMobile = true;
   },
-  /* Telefonda kare hızı bekçisi: grafik seviyesi oyuncunun seçimi değilken oyun 8 sn boyunca ortalama 24 karenin altında
-     kalırsa seviye bir kademe düşer (en çok Düşük'e) ve duyurulur; en düşükte bekçi kapanır */
+  /* Telefonda kare hızı bekçisi: grafik seviyesi oyuncunun seçimi değilken oyun 8 sn boyunca ortalama 27 karenin altında
+     kalırsa seviye bir kademe düşer (en çok Düşük'e) ve duyurulur; en düşükte bekçi kapanır. 3B'de seviye gölge haritasını
+     (Düşük'te yok), ışık sayısını ve çözünürlüğü belirler */
   perfWatch(ts) {
     const S = this.settings;
     if (!S.gfxMobile || this.state !== 'play' || UI.isModal() || UI.mapShown() || document.hidden) { this._pw = null; return; }
@@ -150,7 +151,7 @@ const G = {
     if (ts - w.t0 < 8000) return;
     const fps = (w.n * 1000) / (ts - w.t0);
     this._pw = null;
-    if (fps >= 24) return;
+    if (fps >= 27) return;
     const cur = S.gfxPreset;
     if (cur === GFX.CUSTOM || cur <= 0) {
       // en düşük seviyede de yavaş: en hafif çizim önerilir (çizim yöntemi oyuncunun seçimidir, kendiliğinden değişmez)
@@ -1481,6 +1482,14 @@ const G = {
         this.hgMark(ctx, rx, ry, sp, hk); ctx.fillStyle = col;
         if (P.weapon === 'dynamite') { ctx.strokeStyle = 'rgba(255,200,100,0.6)'; ctx.beginPath(); ctx.arc(rx, ry, 20, 0, TAU); ctx.stroke(); }
       } else { ctx.globalAlpha = 0.5; ctx.fillRect(rx - 0.5, ry - 0.5, 1, 1); ctx.globalAlpha = 1; }
+    }
+    // dokunmatik, nişan kapalı: Ateş'in döneceği hedef (yumuşak kilit) soluk köşe işaretiyle
+    const HT = Input.device === 'touch' && this.state === 'play' ? P.hipTarget() : null;
+    if (HT) {
+      const r = (HT.r || 4) + 5;
+      ctx.globalAlpha = 0.8; ctx.fillStyle = P.targetClass(HT) >= 2.5 ? '#ff6a50' : 'rgba(255,255,255,0.92)';
+      for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.fillRect(HT.x + sx * r - (sx > 0 ? 2 : 0), HT.y + sy * r - (sy > 0 ? 0.6 : 0), 2.6, 0.9); ctx.fillRect(HT.x + sx * r - (sx > 0 ? 0.6 : 0), HT.y + sy * r - (sy > 0 ? 2 : 0), 0.9, 2.6); }
+      ctx.globalAlpha = 1;
     }
     if (this.homeEdit) this.homeEditDraw(ctx, false);   // evi düzenleme: elde tutulan eşya ve imlecin karoları
     // yapı kurma önizlemesi: arazinin sınırı (uygun değilse kırmızı)

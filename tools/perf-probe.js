@@ -14,7 +14,10 @@
    kasabaya girip merkezine gitme: yeni kasabalı ağları).
 
    Seçenekler: --gfx 0|1|2 (Melez, Klasik, 3B; varsayılan 2), --secs N, --w/--h (görünüm),
-   --hyres 0|1 (3B/Melez çözünürlüğü), --wrap, --trace, --heap, --thr ms (uzun kare eşiği).
+   --hyres 0|1 (3B/Melez çözünürlüğü), --wrap, --trace, --heap, --thr ms (uzun kare eşiği),
+   --mobile (dokunmatik telefon: ilk açılıştaki telefon ayarları, görünüm 844×390), --cpu N (işlemci N kat yavaş;
+   telefonda 4-6 gerçekçi), --set ad=değer,... (ayarları ölçümden önce değiştir: ör. shadows=0,smooth=0),
+   --prof (V8 işlemci profili: işlev başına öz süre, dosya:satır; 3B'nin iç işlevleri de görünür).
 
    Bu makinede ekran kartı yoksa tarayıcı yazılımla çizer: 3B'de kare süresinin çoğu GL
    beklemesidir, Windows'taki gerçek FPS'i göstermez. Oyunun kendi işi (simülasyon, sahne
@@ -115,7 +118,8 @@ function traceSummary(file) {
   const srv = await serve();
   const url = `http://127.0.0.1:${srv.address().port}/`;
   const browser = await chromium.launch({ headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const ctx = await browser.newContext({ locale: 'tr-TR', viewport: { width: +opt('w', 960), height: +opt('h', 540) } });
+  const MOB = has('mobile');
+  const ctx = await browser.newContext({ locale: 'tr-TR', viewport: { width: +opt('w', MOB ? 844 : 960), height: +opt('h', MOB ? 390 : 540) }, hasTouch: MOB, isMobile: MOB });
   const p = await ctx.newPage();
   const errs = [];
   p.on('pageerror', e => errs.push(e.message));
@@ -127,7 +131,8 @@ function traceSummary(file) {
   await p.goto(url + 'index.html');
   await p.waitForFunction(() => typeof G !== 'undefined' && G.state === 'menu', null, { timeout: 60000 });
   await sleep(800);
-  await p.evaluate(([gfx, hy]) => { G.settings.gfx = gfx; if (hy !== null) G.settings.hyRes = hy; G.saveSettings(); }, [GFX, opt('hyres', null) === null ? null : +opt('hyres')]);
+  // telefonda kare hızı bekçisi ölçüm sırasında seviyeyi değiştirmesin
+  await p.evaluate(([gfx, hy]) => { G.settings.gfx = gfx; if (hy !== null) G.settings.hyRes = hy; G.settings.gfxMobile = false; G.saveSettings(); }, [GFX, opt('hyres', null) === null ? null : +opt('hyres')]);
   await p.keyboard.press('Enter');
   await p.waitForFunction(() => !!document.querySelector('#cr-go'), null, { timeout: 30000 });
   await sleep(200);
@@ -139,6 +144,9 @@ function traceSummary(file) {
   await p.evaluate(pageHelpers);
   await p.evaluate(() => { UI.closeAll(); UI.el.help.classList.add('hidden'); });
   console.log('durum', JSON.stringify(await p.evaluate(() => ({ cizim: ['Melez', 'Klasik', '3B'][G.settings.gfx], d3: typeof D3 !== 'undefined' && !!D3.on3D && D3.on3D(), varlik: G.ents.length }))));
+  if (opt('set', null)) await p.evaluate((kv) => { for (const x of kv.split(',')) { const [k, v] = x.split('='); G.settings[k] = isNaN(+v) ? v : +v; } G.saveSettings(); G.resize(); }, opt('set'));
+  if (MOB) console.log('telefon', JSON.stringify(await p.evaluate(() => ({ seviye: G.settings.gfxPreset, hyRes: G.settings.hyRes, golge: G.settings.shadows, tuval: [G.canvas.width, G.canvas.height] }))));
+  if (opt('cpu', null)) { const c = await ctx.newCDPSession(p); await c.send('Emulation.setCPUThrottlingRate', { rate: +opt('cpu') }); console.log('işlemci', opt('cpu') + ' kat yavaş'); }
   await p.evaluate(`(${instrument.toString()})(${has('wrap')}, ${THR})`);
   await sleep(3000);   // ısınma
   const reset = () => p.evaluate(() => { const P = window.__perf; P.frames.length = 0; P.stream.length = 0; P.spikes.length = 0; P.tot.clear(); });
@@ -148,6 +156,8 @@ function traceSummary(file) {
   fs.mkdirSync(OUT, { recursive: true });
   const traceFile = path.join(OUT, `perf-${scen}.trace.json`);
   if (has('trace')) await browser.startTracing(p, { path: traceFile, categories: ['devtools.timeline', 'v8', 'disabled-by-default-v8.cpu_profiler'] });
+  let prof = null;
+  if (has('prof')) { prof = await ctx.newCDPSession(p); await prof.send('Profiler.enable'); await prof.send('Profiler.setSamplingInterval', { interval: 200 }); await prof.send('Profiler.start'); }
   const T0 = Date.now();
   const mount = () => p.evaluate(() => { const P = G.player, h = G.horse; if (h) { h.x = P.x + 6; h.y = P.y; P.mount(h, true); P.mountAnim = null; } });
   if (scen === 'town' || scen === 'city') {
@@ -215,6 +225,15 @@ function traceSummary(file) {
     const total = [...self.values()].reduce((x, y) => x + y, 0);
     console.log('BELLEK AYIRMA (örneklenmiş) toplam ' + (total / 1e6).toFixed(1) + ' MB / ' + SECS + ' sn');
     for (const [k, v] of [...self].sort((x, y) => y[1] - x[1]).slice(0, 20)) console.log('  ' + (v / 1e6).toFixed(2).padStart(8) + ' MB  ' + k);
+  }
+  if (prof) {
+    const { profile } = await prof.send('Profiler.stop');
+    const dt = new Map(), self = new Map();
+    for (let i = 0; i < profile.samples.length; i++) dt.set(profile.samples[i], (dt.get(profile.samples[i]) || 0) + (profile.timeDeltas[i] || 0));
+    for (const n of profile.nodes) { const c = n.callFrame, k = (c.functionName || '(anon)') + (c.url ? ' @' + c.url.split('/').pop() + ':' + (c.lineNumber + 1) : ''); self.set(k, (self.get(k) || 0) + (dt.get(n.id) || 0)); }
+    const total = [...self.values()].reduce((x, y) => x + y, 0);
+    console.log('İŞLEMCİ PROFİLİ (öz süre, toplam ' + (total / 1000).toFixed(0) + ' ms)');
+    for (const [k, v] of [...self].sort((x, y) => y[1] - x[1]).slice(0, 30)) console.log('  ' + (v / total * 100).toFixed(1).padStart(5) + '%  ' + k);
   }
   if (has('trace')) { traceSummary(traceFile); console.log('izleme kaydı:', path.relative(ROOT, traceFile), '(chrome://tracing ya da DevTools → Performance)'); }
   if (errs.length) console.log('SAYFA HATALARI', errs.slice(0, 5));
