@@ -124,6 +124,7 @@ const ITEM_ICON = {
   rabbit_pelt: () => IK.pelt('#a89078'), deer_hide: () => IK.pelt('#a0703e'), elk_hide: () => IK.pelt('#7a5236'), prong_hide: () => IK.pelt('#c89a60'), wolf_pelt: () => IK.pelt('#8a8a8a'),
   coyote_pelt: () => IK.pelt('#a88a64'), fox_pelt: () => IK.pelt('#c8602a'), bear_pelt: () => IK.hide2('#4a3020'), bison_hide: () => IK.hide2('#4a3322'), cougar_pelt: () => IK.pelt('#c09a64'),
   boar_hide: () => IK.hide2('#4e3e32'), gator_skin: () => IK.hide2('#5a6a3e'), snake_skin: () => IK.pelt('#8a7048'), horse_hide: () => IK.pelt('#7a4a2a'), feather: IK.feather, antler: IK.antler,
+  fish_mackerel: () => IK.fish('#49858e', '#bddadb'), fish_cod: () => IK.fish('#908359', '#ece2b7'),
   fish_perch: () => IK.fish('#8aa05a'), fish_bass: () => IK.fish('#5a7a4a'), fish_trout: () => IK.fish('#a8a8b8', '#e8b0b0'), fish_catfish: () => IK.fish('#6a6258'), fish_salmon: () => IK.fish('#c87a6a', '#f0c0a8'), fish_pike: () => IK.fish('#6a8a5a', '#d8e0b0'),
   gold_nugget: IK.nugget, silver_ore: () => IK.ore('#e8eef4'), iron_ore: () => IK.ore('#c07050'), gold_bar: IK.goldbar, pocket_watch: IK.watch, gold_ring: IK.ring, necklace: IK.necklace, meteorite: IK.meteor,
   // Ashcombe yadigârları (js/heirlooms.js): armalı altın, sedef, pirinç

@@ -736,7 +736,7 @@ const UI = {
   allActs(it) { return it._aa || (it._aa = this.eActs(it).concat(this.wActs(it))); },
   /* İlk eylemi bir işse (ör. kanun adamına Teslim Ol, aranan atlıyı Attan İndir) E'ye kısa basış seçenekleri açar:
      dokununca istenmeden para ödenmesin, aranan kişi selamlanmasın */
-  menuFirst(it) { const a = it.actions.find(x => !x.q); return !it.alt && this.isWork(a) && this.eActs(it).length > 0; },
+  menuFirst(it) { if (it.menu) return true; const a = it.actions.find(x => !x.q); return !it.alt && this.isWork(a) && this.eActs(it).length > 0; },
   /* hedefin öne çıkan eylemi (dünyadaki belirteç): E'ninki; E'de yoksa ya da E seçenekleri açıyorsa Q'nun işi */
   primary(it) { const ea = this.eActs(it), wa = this.wActs(it); return (!this.menuFirst(it) && ea[0]) || wa[0] || ea[0] || null; },
   /* iş tuşunun bu hedefte yapacağı bir şey var mı: basılı tutulan iş ya da kışkırtma */
@@ -2719,6 +2719,7 @@ const UI = {
     switch (s) {
       case 'shop': {
         it.push({ icon: '🛒', label: Tr('Alışveriş'), qn: ['buy', 'sell', 'drink'], fn: () => this.openShop(d.shop, b.name) });
+        if (b.type === 'docks') it.push(Harbor.offer(b));
         const L = G.sellables(d.shop);
         if (L.length) it.push({ icon: '🦌', qe: ['sell', { carried: L.length }], label: Tr`Getirdiğin Avı Sat (${L.length})`, right: fmtMoney(L.reduce((a, c) => a + G.loadValue(c.e, d.shop), 0)), fn: () => { G.sellCarried(d.shop); this.pop(); } });
         break;
@@ -3756,8 +3757,9 @@ const UI = {
   startFishing() {
     const P = G.player, W = G.world;
     const el = el_('div', 'modal fishing');
-    const bait = P.has('bait');
-    const st = { phase: 'cast', t: 0, wait: rnd(3, 10) * (bait ? 0.6 : 1) * (G.hasPerk('fisher') ? 0.6 : 1), tension: 0.3, dist: 1, fish: null, power: 0 };
+    const sea = !!G.skiff?.aboard;
+    const waitTime = () => rnd(3,10) * (P.has('bait') ? .6 : 1) * (G.hasPerk('fisher') ? .6 : 1);
+    const st = { phase: 'cast', t: 0, wait: waitTime(), tension: 0.3, dist: 1, fish: null, power: 0 };
     const tile = W.biomeAt(P.x, P.y);
     const heat = W.climateAt(P.x, P.y);
     const pool = fishPool(tile, heat);
@@ -3768,6 +3770,13 @@ const UI = {
       else if (st.phase === 'bite') body = `<div class="f-msg big">${Tr`VURDU! ${Input.glyph('confirm')}`}</div>`;
       else if (st.phase === 'reel') body = `${st.legend ? `<div class="f-msg big f-legend">${Tr`Efsanevi balık: ${LEGEND_FISH[st.legend].n}`}</div>` : ''}<div class="f-msg${st.surge > 0 ? ' f-surge' : ''}">${st.surge > 0 ? Tr('Kaçmaya çalışıyor! Misinayı gevşet!') : Tr`Makarayı sar: ${Input.glyph('confirm')} basılı tut — gerginliğe dikkat!`}</div><div class="f-lab">${Tr`Gerginlik`}</div><div class="f-bar tension"><i style="width:${st.tension * 100}%" class="${st.tension > 0.8 ? 'hot' : ''}"></i></div><div class="f-lab">${Tr`Mesafe`}</div><div class="f-bar"><i style="width:${st.dist * 100}%"></i></div>`;
       else body = `<div class="f-msg big">${st.msg}</div><div class="f-msg">${Tr`${Input.glyph('confirm')} Tekrar &nbsp; ${Input.glyph('back')} Bitir`}</div>`;
+      if (st.phase !== 'end') {
+        const info = sea ? Tr('Deniz') : Tr('Tatlı su');
+        const hint = st.phase === 'cast' ? Math.round(st.power * 100) + '%' :
+          st.phase === 'reel' ? (st.surge > 0 || st.tension > .74 ? Tr('Gevşet!') : Tr('Sar')) :
+          st.deep ? Tr('Derin su') : Tr('Sığ su');
+        body += `<div class="f-lab">${info} · ${P.has('bait') ? Tr('Yemli') : Tr('Yemsiz')} · ${hint}</div>`;
+      }
       el.innerHTML = `<div class="f-inner"><div class="p-title">${Tr`Balık Tutma`}</div>${body}<div class="p-foot">${Tr`${Input.glyph('back')} Bırak`}</div></div>`;
     };
     // dünyada olta (js/juice.js fishDraw): oyuncu suya döner; panel kapanınca biter
@@ -3781,11 +3790,22 @@ const UI = {
       if (I.pressed('back')) { this.pop(m); return; }
       if (st.phase === 'cast') {
         if (I.down('confirm')) st.power = Math.min(1, st.power + dt * 1.2);
-        if (I.released('confirm') && st.power > 0.1) { st.phase = 'wait'; st.t = 0; Audio_.tone(900, 0.2, 'sine', 0.05, null, 0, 400); G.parts.add('splash', P.x + Math.cos(P.ang) * Juice.fishDist(st.power), P.y + Math.sin(P.ang) * Juice.fishDist(st.power), 0, 0, 0.8, 5); }
+        if (I.released('confirm') && st.power > 0.1) {
+          st.range = Juice.castRange(P,st.power);
+          if (!st.range) { st.phase = 'end'; st.msg = Tr('Şamandıra karada kaldı. Yeniden dene.'); draw(); return; }
+          const x = P.x + Math.cos(P.ang)*st.range, y = P.y + Math.sin(P.ang)*st.range;
+          st.deep = W.waterDepth(x,y) >= 12;
+          st.phase = 'wait'; st.t = 0;
+          Audio_.tone(900, 0.2, 'sine', 0.05, null, 0, 400);
+        }
       } else if (st.phase === 'wait') {
         st.t += dt;
+        if (st.t >= .5 && !st.landed) {
+          st.landed = true; Audio_.play('step_water',{vol:.36});
+          Input.rumble(.08,.16,55);
+        }
         G.advanceClock(dt * MIN_PER_SEC * 3);
-        if (st.t > st.wait) { st.phase = 'bite'; st.t = 0; Audio_.tone(1200, 0.08, 'square', 0.06); Audio_.tone(1200, 0.08, 'square', 0.06, null, 0.12); }
+        if (st.t > st.wait) { st.phase = 'bite'; st.t = 0; Input.rumble(.5,.7,190); Audio_.tone(1200, 0.08, 'square', 0.06); Audio_.tone(1200, 0.08, 'square', 0.06, null, 0.12); }
         if (I.pressed('confirm')) { st.msg = Tr('Çok erken çektin!'); st.phase = 'end'; }
       } else if (st.phase === 'bite') {
         st.t += dt;
@@ -3794,14 +3814,20 @@ const UI = {
           // efsanevi balığın suyunda ve vaktindeysen o vurmuş olabilir (js/legends.js): çok sert çeker, arada kaçmaya atılır
           const lg = G.legendFishBite();
           if (lg) { st.legend = lg; st.fish = LEGEND_FISH[lg].item; st.str = LEGEND_FISH[lg].str * rnd(0.95, 1.1); st.surge = 0; st.surgeT = rnd(3, 5); Audio_.tone(140, 0.4, 'sawtooth', 0.05); }
-          else { st.fish = pick(pool); st.str = rnd(0.6, 1.4) * (ITEMS[st.fish].p / 4); }
+          else {
+            const cod = sea && st.deep && st.range >= 32 && chance(.45);
+            st.fish = sea ? (cod ? 'fish_cod' : 'fish_mackerel') : pick(pool);
+            st.str = rnd(.6,1.4) * (ITEMS[st.fish].p / 4);
+          }
         }
         else if (st.t > 1.1) { st.msg = Tr('Balık kaçtı...'); st.phase = 'end'; }
       } else if (st.phase === 'reel') {
         const L = st.legend;
         if (L) { st.surgeT -= dt; if (st.surge > 0) st.surge -= dt; else if (st.surgeT <= 0) { st.surge = rnd(1, 1.6); st.surgeT = rnd(3.5, 6.5); Audio_.tone(170, 0.25, 'sawtooth', 0.05); } }
-        const pull = (0.5 + Math.sin(G.t * 4 + Math.sin(G.t * 1.3) * 3) * 0.5) * st.str * (st.surge > 0 ? 1.8 : 1);
+        const vt = G.fishing.vt;
+        const pull = (0.5 + Math.sin(vt * 4 + Math.sin(vt * 1.3) * 3) * 0.5) * st.str * (st.surge > 0 ? 1.8 : 1);
         const line = G.hasPerk('legendfish') ? 0.85 : 1;   // Derinlerin Ustası: misina daha zor gerilir
+        st.winding = I.down('confirm');
         if (I.down('confirm')) { st.tension += dt * (L ? 0.3 + pull * 0.28 : 0.35 + pull * 0.5) * line; st.dist -= dt * (L ? (st.surge > 0 ? 0.02 : 0.17) : 0.18); }
         else { st.tension -= dt * (L ? 0.6 : 0.55); st.dist += dt * (L ? 0.03 : 0.04) * pull; }
         st.tension = clamp(st.tension, 0, 1.01); st.dist = clamp(st.dist, 0, 1.2);
@@ -3811,15 +3837,18 @@ const UI = {
           st.phase = 'end';
           const kg = G.legendFishCaught(L);
           st.msg = Tr`${Icons.item(st.fish, 'ic inl')} ${ITEMS[st.fish].n} tuttun! (${fmtKg(kg)})`; Audio_.ui('cash');
-          if (bait && chance(0.5)) P.removeItem('bait', 1);
+          if (P.has('bait') && chance(0.5)) P.removeItem('bait', 1);
         } else if (st.dist <= 0) {
           st.phase = 'end'; const it = ITEMS[st.fish];
-          st.msg = Tr`${Icons.item(st.fish, 'ic inl')} ${it.n} tuttun!`; P.addItem(st.fish, 1); G.stat('fish', 1); G.skillXp('survival', 4); Audio_.ui('cash');
+          if (!P.addItem(st.fish, 1)) {
+            st.msg = Tr('Çanta dolu. Balığı suya bıraktın.'); st.fish = null; draw(); return;
+          }
+          st.msg = Tr`${Icons.item(st.fish, 'ic inl')} ${it.n} tuttun!`; G.stat('fish', 1); G.skillXp('survival', 4); Audio_.ui('cash');
           G.hintOnce('fish', Tr('İlk balığın! Hangi balığın vuracağı suyun iklimine göre değişir; yem balığın daha çabuk vurmasını sağlar.'), 8);
-          if (bait && chance(0.5)) P.removeItem('bait', 1);
+          if (P.has('bait') && chance(0.5)) P.removeItem('bait', 1);
         }
       } else if (st.phase === 'end') {
-        if (I.pressed('confirm')) { st.phase = 'cast'; st.power = 0; st.legend = null; st.surge = 0; st.wait = rnd(3, 10) * (P.has('bait') ? 0.6 : 1) * (G.hasPerk('fisher') ? 0.6 : 1); }
+        if (I.pressed('confirm')) { st.phase = 'cast'; st.power = 0; Object.assign(st,{legend:null, surge:0, wait:waitTime(), landed:false, fish:null, dist:1, tension:.3, winding:false, range:0}); }
       }
       draw();
     };

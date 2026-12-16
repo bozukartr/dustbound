@@ -92,6 +92,8 @@ const ITEMS = {
   lg_iron_horn:  { n: 'Demir Boynuz\'un Boynuzu', c: 'collect', p: 30, i: '🦬', max: 1, legend: 'iron', d: 'Kırık ucu demir gibi sertleşmiş kara bir boynuz.' },
   lg_tooth_fang: { n: 'Yaşlı Diş\'in Dişi', c: 'collect', p: 20, i: '🦷', max: 1, legend: 'tooth', d: 'Bir avuç uzunluğunda, sararmış bir timsah dişi.' },
   // ---- Balıklar
+  fish_mackerel:{ n: 'Uskumru', c: 'food', p: 0.75, i: '🐟', e: { hunger: 14 }, raw: 0.3, cook: 'cooked_fish', max: 15, d: 'Açık suda sürüler halinde gezer.' },
+  fish_cod:     { n: 'Morina', c: 'food', p: 1.15, i: '🐟', e: { hunger: 19 }, raw: 0.3, cook: 'cooked_fish', max: 10, d: 'Derin denizde uzun atışla yakalanır.' },
   fish_perch:   { n: 'Levrek', c: 'food', p: 0.2, i: '🐟', e: { hunger: 10 }, raw: 0.3, cook: 'cooked_fish', max: 15, d: 'Küçük ama lezzetli.' },
   fish_bass:    { n: 'Karabalık', c: 'food', p: 0.3, i: '🐟', e: { hunger: 12 }, raw: 0.3, cook: 'cooked_fish', max: 15, d: 'Güzel bir av.' },
   fish_trout:   { n: 'Alabalık', c: 'food', p: 0.42, i: '🐟', e: { hunger: 12 }, raw: 0.3, cook: 'cooked_fish', max: 15, d: 'Soğuk suların balığı.' },

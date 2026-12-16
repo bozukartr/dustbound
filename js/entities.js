@@ -798,7 +798,7 @@ class Player extends Ent {
       else UI.feed(Tr('Fenerin yok. Genel mağazadan alabilirsin.'), 'warn');
     }
     if (!G.wheelOpen) {
-      if (I.pressed('crouch') && !this.riding) { this.crouch = !this.crouch; G.bystanderRemark('squat'); }
+      if (I.pressed('crouch') && !this.riding && !G.skiff?.aboard) { this.crouch = !this.crouch; G.bystanderRemark('squat'); }
       if (I.pressed('mask')) G.toggleMask();
       if (I.pressed('whistle')) G.whistle();
     }
@@ -817,7 +817,7 @@ class Player extends Ent {
     const dd = dist(this.x, this.y, this.lastPos.x, this.lastPos.y);
     if (dd > 0 && dd < 50) {
       if (this.riding) { G.stat('rideMiles', dd / 1609 * 3.2); if (this.riding === G.horse) this.riding.addBond(dd * 0.002); }
-      else G.stat('walkMiles', dd / 1609 * 3.2);
+      else if (!G.skiff?.aboard) G.stat('walkMiles', dd / 1609 * 3.2);
     }
     this.lastPos.x = this.x; this.lastPos.y = this.y;
   }
@@ -974,6 +974,7 @@ class Player extends Ent {
     return this.aimAng;
   }
   updateFoot(dt, mv, age) {
+    if (G.skiff?.aboard && this === G.player) return Harbor.row(this,dt,mv);
     const I = Input;
     let speed = 58;
     const wantSprint = I.down('sprint') && mv.m > 0.2 && !this.aiming && !this.carry && !(this.retchT > 0);
@@ -1395,7 +1396,7 @@ class Player extends Ent {
       hasGun: this.weapons.has('cattleman') || this.weapons.has('schofield'), backGun: this.weapons.has('repeater') || this.weapons.has('winchester') || this.weapons.has('rifle') || this.weapons.has('shotgun'),
     });
     if (thr && aim && !this.carry && rh === null) Juice.throwOver(ctx, bx, by, ba, ak, this.swing, this.lookNow().skin);
-    if (fish) Juice.fishDraw(ctx, this, G.fishing);
+    if (fish && !G._capture3D) Juice.fishDraw(ctx, this, G.fishing);
     // omuzdaki yük omuz hattı boyunca yatar
     if (this.carry) Spr.carried(ctx, this.carry, this.x - Math.cos(this.ang) * 0.8, this.y - Math.sin(this.ang) * 0.8, this.ang + Math.PI / 2, this.carry.kind === 'pelt' ? 0.9 : 0.8);
   }
