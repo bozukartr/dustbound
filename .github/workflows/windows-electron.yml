@@ -2,7 +2,7 @@ name: Frontier's End Windows Setup
 on:
   push:
     branches: [build/windows-electron-0.9.0]
-    paths: ['.github/workflows/windows-electron.yml', 'desktop/scripts/prepare-setup.py']
+    paths: ['.github/workflows/windows-electron.yml', 'desktop/scripts/build-cinematic-setup.js', 'desktop/cinematic-setup/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,15 +29,6 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
         run: npm ci
-      - name: Prepare branded setup wizard
-        working-directory: source/desktop
-        shell: pwsh
-        run: |
-          python -m pip install Pillow
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python ../../desktop/scripts/prepare-setup.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git -C .. rev-parse HEAD
       - name: Build and verify Windows x64 setup
         id: package
         working-directory: source/desktop
@@ -56,17 +47,16 @@ jobs:
             $env:CSC_IDENTITY_AUTO_DISCOVERY = 'false'
             Write-Warning 'No signing certificate configured; unsigned test build.'
           }
-          npm run prepare-app
+          git -C .. rev-parse HEAD
+          node ../../desktop/scripts/build-cinematic-setup.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npx --no-install electron-builder --win nsis --x64 --publish never "-c.forceCodeSigning=$force"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $files = @(Get-ChildItem dist -File -Filter 'Frontiers-End-Setup-*.exe')
+          $files = @(Get-ChildItem dist-cinematic -File -Filter 'Frontiers-End-Setup-*.exe')
           if ($files.Count -ne 1) { throw 'Expected exactly one setup EXE.' }
           $app = Get-Item "dist/win-unpacked/Frontier's End.exe"
           foreach ($runtimeFile in @('resources/app.asar', 'icudtl.dat', 'resources.pak', 'locales')) {
             if (-not (Test-Path -LiteralPath "dist/win-unpacked/$runtimeFile")) { throw "Missing runtime: $runtimeFile" }
           }
-          foreach ($file in @($files) + @($app)) {
+          foreach ($file in @($files) + @($app) + @(Get-Item 'dist/Frontiers-End-Payload.exe')) {
             $sig = Get-AuthenticodeSignature -LiteralPath $file.FullName
             Write-Host "$($file.Name): $($sig.Status)"
             if ($signed -and ($sig.Status -ne 'Valid' -or -not $sig.TimeStamperCertificate)) {
@@ -78,7 +68,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Frontiers-End-Setup-x64-${{ steps.package.outputs.mode }}-${{ github.run_id }}
-          path: source/desktop/dist/Frontiers-End-Setup-*.exe
+          path: source/desktop/dist-cinematic/Frontiers-End-Setup-*.exe
           if-no-files-found: error
           retention-days: 14
           compression-level: 0

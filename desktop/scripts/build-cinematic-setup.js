@@ -1,0 +1,25 @@
+#!/usr/bin/env node
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process');
+const desktop=process.cwd(),root=path.dirname(desktop),templates=path.join(__dirname,'..','cinematic-setup');
+const game=JSON.parse(fs.readFileSync(path.join(desktop,'package.json'),'utf8'));
+const electron=JSON.parse(fs.readFileSync(path.join(desktop,'node_modules/electron/package.json'),'utf8')).version;
+const builder=path.join(desktop,'node_modules/electron-builder');
+const b=JSON.parse(fs.readFileSync(path.join(builder,'package.json'),'utf8'));
+const cli=path.resolve(builder,typeof b.bin==='string'?b.bin:b.bin['electron-builder']);
+const signed=Boolean(process.env.WIN_CSC_LINK||process.env.CSC_LINK);
+const run=(args,cwd)=>execFileSync(process.execPath,[cli,...args],{cwd,stdio:'inherit',env:process.env});
+const inner=path.join(desktop,'dist','Frontiers-End-Payload.exe');
+if(!fs.existsSync(path.join(root,'video/menu.webm')))throw Error('Original menu video missing.');
+execFileSync(process.execPath,[path.join(desktop,'scripts/prepare.js')],{cwd:desktop,stdio:'inherit'});
+run(['--win','nsis','--x64','--publish','never','-c.forceCodeSigning='+signed,'-c.nsis.artifactName=Frontiers-End-Payload.exe','-c.nsis.oneClick=true','-c.nsis.perMachine=false','-c.nsis.runAfterFinish=false','-c.nsis.deleteAppDataOnUninstall=false',...(process.platform==='win32'?[]:['-c.npmRebuild=false'])],desktop);
+if(!fs.existsSync(inner))throw Error('Inner installer missing.');
+const stage=path.join(desktop,'.cinematic-setup');fs.rmSync(stage,{recursive:true,force:true});fs.mkdirSync(stage,{recursive:true});
+for(const f of ['main.js','preload.js','index.html','style.css','renderer.js'])fs.copyFileSync(path.join(templates,f),path.join(stage,f));
+for(const f of ['menu.webm','menu.jpg'])fs.copyFileSync(path.join(root,'video',f),path.join(stage,f));
+fs.copyFileSync(path.join(desktop,'build/icon.png'),path.join(stage,'icon.png'));
+const name='Frontiers-End-Setup-'+game.version+'-x64.exe';
+const config={name:'frontiers-end-setup',productName:"Frontier's End Setup",version:game.version,description:'Cinematic offline game installer',author:game.author,main:'main.js',private:true,build:{appId:'com.frontiersend.setup',electronVersion:electron,npmRebuild:false,asar:true,asarUnpack:['menu.webm','menu.jpg'],directories:{output:'../dist-cinematic'},files:['main.js','preload.js','index.html','style.css','renderer.js','menu.webm','menu.jpg','icon.png','package.json'],extraResources:[{from:inner,to:'payload.exe'}],win:{target:'portable',icon:'icon.png',forceCodeSigning:signed},portable:{artifactName:name,requestExecutionLevel:'user'}}};
+fs.writeFileSync(path.join(stage,'package.json'),JSON.stringify(config,null,2));
+run(['--win','portable','--x64','--publish','never'],stage);
+const final=path.join(desktop,'dist-cinematic',name);if(!fs.existsSync(final)||!fs.statSync(final).size)throw Error('Final setup missing.');console.log('Cinematic setup ready:',final);

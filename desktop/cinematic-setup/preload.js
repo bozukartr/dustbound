@@ -1,0 +1,1 @@
+const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('setup',Object.freeze({info:()=>ipcRenderer.invoke('info'),browse:d=>ipcRenderer.invoke('browse',d),install:d=>ipcRenderer.invoke('install',d),launch:()=>ipcRenderer.invoke('launch'),window:a=>ipcRenderer.invoke('window',a)}));
