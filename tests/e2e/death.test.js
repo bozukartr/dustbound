@@ -23,6 +23,35 @@ module.exports = {
       window.waitDeath = () => new Promise(r => { const k = setInterval(() => { if (document.querySelector('.deathscreen')) { clearInterval(k); r(); } }, 50); });
     });
 
+    await t.step('3B yığılma ve ayılma aynı yerde birleşir, nefes yalnız göğsü oynatır', async () => {
+      const r = await p.evaluate(() => {
+        const { POSE, LIVE_SK, skelPose, M4 } = D3;
+        const at = (u, soft, rising, breath = 0) => {
+          const B = new Float32Array(16 * LIVE_SK.n);
+          skelPose(LIVE_SK, POSE.collapse(u, soft, rising, breath), M4.ident(), B);
+          if (!B.every(Number.isFinite)) throw Error('Geçersiz kemik dönüşü');
+          const point = (id, v) => M4.xform(B.subarray(id * 16, id * 16 + 16), v);
+          return [point(1, [0, 9.6, 0])[1], point(2, [2, 16, 0])[1], point(3, [0, 22, 0])[1]];
+        };
+        for (let i = 0; i <= 60; i++) {
+          at(i / 60, false, false); at(i / 60, true, false); at(i / 60, true, true);
+        }
+        const P = G.player, n = npc('bandit', 'repeater', 'Jack');
+        n.hurt(500, 'player', 'fist');
+        const ko = n.state === 'downed' && !!n.collapse && Math.cos(n.ang) < -0.99;
+        n.recover();
+        const rise = !!n.rise?.fromDown && !n.collapse;
+        n.remove = true;
+        return { ko, rise, up: at(0), middle: at(.55), dead: at(1), waking: at(1, true, true),
+          inhale: at(1, true, false, 1), direction: Juice.fallDirection(P, { x: P.x - 8, y: P.y }) };
+      });
+      t.ok(r.ko && r.rise, 'yumrukla bayılma ve kalkış');
+      t.near(r.direction, 0, 0.001, 'darbe yönü');
+      t.ok(r.up[0] > r.middle[0] && r.middle[0] > r.dead[0] && r.dead[2] < 4, 'dizleri bükülür, başı yere iner');
+      t.eq(r.dead, r.waking, 'yerde poz sıçramaz');
+      t.ok(r.inhale[1] > r.dead[1] && r.inhale[0] === r.dead[0], 'nefeste göğüs yükselir, kalça sabit kalır');
+    });
+
     await t.step('hasar kaydı: aynı saldırganın isabetleri birikir, kaynaklar ayrı satır; zehirde yılanın adı', async () => {
       const r = await p.evaluate(() => {
         revive(); const P = G.player;
@@ -73,13 +102,18 @@ module.exports = {
       await p.evaluate(() => waitDeath());
       const r = await p.evaluate(() => {
         const el = document.querySelector('.deathscreen'), text = el.innerText.replace(/\s+/g, ' ');
-        const out = { text, grid: !!el.querySelector('.ds-grid'), kill: el.querySelector('.dl-r.kill .dl-l').textContent, focus: !!el.querySelector('#ds-cont') };
+        const drop = Juice.playerDrop(G.player);
+        const settled = !!drop && Juice.diePose(G.player, drop).stage === 'lie';
+        UI.showDeath();
+        const out = { settled, screens: document.querySelectorAll('.deathscreen').length, text, grid: !!el.querySelector('.ds-grid'), kill: el.querySelector('.dl-r.kill .dl-l').textContent, focus: !!el.querySelector('#ds-cont') };
         document.querySelector('#ds-cont').click();
         const P = G.player;
         Object.assign(out, { money: P.money, bank: G.bank, scars: (G.scars || 0) - scars0, level: G.law.level, bounty: G.law.bounty, log: G.dmgLog.length, state: G.state });
         out.dropped = CRX[2] && !P.carry && G.ents.includes(CR) && Math.hypot(CR.x - CRX[0], CR.y - CRX[1]) < 20; CR.remove = true;
         return out;
       });
+      t.ok(r.settled, 'ölüm ekranı açıldığında oyuncu yerde');
+      t.eq(r.screens, 1, 'ölüm ekranı çift açılmaz');
       t.ok(r.grid, 'ayrıntılı ekran');
       t.ok(/Ölüm sebebi: ödül avcısı kurşunu/.test(r.text) && /Öldüren: Jed Barlow · /.test(r.text), 'sebep ve öldüren', r.text);
       t.ok(/SON ANLAR/.test(r.text) && /Ödül avcısı kurşunu/.test(r.kill), 'son anlar, ölümcül satır', r.kill);

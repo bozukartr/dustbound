@@ -829,6 +829,42 @@
     kneel() {
       return { t: { 1: [-0.4, -3.6, 0] }, 2: [0, 0, 0.35], 3: [0, 0, 0.2], 8: [0, 0, 1.4], 9: [0, 0, -1.55], 10: [0, 0, -0.1], 11: [0, 0, -1.55], 4: [0.1, 0, 0.9], 5: [0, 0, 0.5], 6: [-0.1, 0, 1.0], 7: [0, 0, 0.6] };
     },
+    // u: ayakta 0, yerde 1. Önce kalça alçalır, sonra sırt ve baş yere değer.
+    // Ayılırken bir el arkada kalır, öndeki ayak ağırlığı daha geç alır.
+    collapse(u, soft, rising, breath = 0) {
+      const ramp = (a, b) => {
+        const k = Math.max(0, Math.min(1, (u - a) / (b - a)));
+        return k * k * (3 - 2 * k);
+      };
+      const sink = ramp(0.16, 0.62), roll = ramp(0.45, 0.84), rest = ramp(0.76, 1);
+      const brace = ramp(0, 0.23) * (1 - roll), loose = ramp(0.33, 0.86);
+      const recoil = soft || rising ? 0 : 0.31 * ramp(0, 0.12) * (1 - ramp(0.12, 0.36));
+      const impact = rising ? 0 : (soft ? 0.09 : 0.24) * ramp(0.83, 0.9) * (1 - ramp(0.9, 1));
+      const tilt = Math.PI / 2 * roll;
+      const hx = 3.4 * loose - 1.7 * brace, hy = 9.4 - 6.8 * sink + impact;
+      const p = {
+        t: { 1: [hx, hy - 9.4, (rising ? 0.86 : -0.54) * brace], 2: [breath * rest * 0.18, 0, 0] },
+        1: [0, 0, tilt],
+        2: [(rising ? 0.22 : -0.12) * brace, -0.22 * brace, recoil - (rising ? 0.73 : soft ? 0.57 : 0.27) * brace - 0.03 * impact],
+        3: [0, 0.61 * rest - 0.12 * brace, -0.65 * recoil - 0.32 * brace - 0.18 * (roll - rest) - 0.04 * rest],
+      };
+      for (let i = 0; i < 2; i++) {
+        const side = i ? -1 : 1, arm = 4 + 2 * i, leg = 8 + 2 * i;
+        const reach = ramp(0.04 + i * 0.1, 0.39) * (1 - ramp(0.54, 0.94));
+        const hand = rising && i;
+        p[arm] = [side * (0.12 + (i ? 0.21 : 0.42) * loose + 0.38 * reach), side * 0.14 * reach,
+          (hand ? 0.3 - 1.25 * ramp(0.4, 0.62) : soft ? 0.32 : 0.72) * reach - 0.09 * loose];
+        p[arm + 1] = [0, 0, (hand ? 0.16 : 1.18) * reach + (i ? 0.36 : 0.14) * loose];
+        // Diz ve taban iki ayrı yay izler. Kalça dönerken ayaklar öne kayar.
+        const stride = ramp(0.34 + (i ? 0.12 : 0), 0.87 + (i ? 0.08 : 0));
+        const foot = (i ? 11.3 : 12.55) * stride + (i ? -0.45 : 1.3) * brace;
+        const [upper, lower] = legIK(foot - hx, hy);
+        p[leg] = [side * (0.06 + 0.12 * loose), 0, upper - tilt];
+        p[leg + 1] = [0, 0, lower];
+        p[12 + i] = [side * 0.22 * loose, 0, -(upper + lower) * (1 - loose) + 0.18 * loose];
+      }
+      return p;
+    },
     lie() { return { 2: [0, 0, 0], 3: [0, 0.4, 0], 4: [0.25, 0, 0.1], 6: [-0.25, 0, 0.1], 5: [0, 0, 0.2], 7: [0, 0, 0.2] }; },
     /* çömelme (sinsice): kalça alçak ve biraz geride, gövde öne eğik (CROUCH.lean), baş ileri bakar, kollar dizlerin önünde.
        Bacaklar iki eklemli ters kinematikle (uyluk 4,2, baldır 5,2) ayağı yere koyar; yürürken her ayak bir adım yolu izler

@@ -569,6 +569,7 @@
     K.next(); K.out.push({mesh,bones:B});
   }
   const boatBob = t => .28*Math.sin(t*2.1);
+  const stillBody = POSE.collapse(1, false, false);
   function actors(g, sc, t) {
     const out = [], P = g.player, W = g.world;
     let pi = 0;
@@ -594,6 +595,28 @@
         const mesh = meshFor(key, () => buildHuman(L, true), c.e !== P);
         if (!mesh || (c.e && c.e !== P && skipH.has(c.e))) continue;
         const ph = ((c.e && c.e.id) || 0) * 1.7;
+        const actor = c.e;
+        if (actor && (actor === P || actor.kind === 'npc') && !actor.fall && !actor.held && !actor.hop) {
+          const drop = actor === P ? Juice.playerDrop(P) : actor.collapse || actor.die;
+          const rise = actor.rise?.fromDown ? actor.rise : null;
+          if (drop || rise || actor.state === 'downed' || actor.dead && st.dead) {
+            const u = drop ? 1 - drop.k0 * (1 - clamp(drop.t / drop.dur, 0, 1)) :
+              rise ? 1 - clamp(rise.t / rise.dur, 0, 1) : 1;
+            const back = (drop?.dir ?? rise?.a0 ?? actor.ang) + Math.PI;
+            const face = drop && Number.isFinite(drop.face)
+              ? drop.face + angDiff(drop.face, back) * ActorMotion.ease(u / 0.64) : back;
+            const unconscious = actor.state === 'downed' || drop?.mode === 'faint' || rise;
+            const clock = drop?.mode === 'faint' ? drop.t : t;
+            const breath = unconscious ? Math.sin(clock * 2.45 + ph) : 0;
+            const pose = u === 1 && !unconscious ? stillBody : POSE.collapse(u, drop?.soft, !!rise, breath);
+            const root = M4.mul(M4.translate(X, fh, Z), M4.mul(M4.rotY(-face), M4.scale(scl, scl, scl)));
+            const B = bones();
+            skelPose(LIVE_SK, pose, root, B); next();
+            const blink = ActorMotion.ease((u - (rise ? 0.78 : 0.25)) / 0.19);
+            out.push({ mesh, bones: B, blink });
+            continue;
+          }
+        }
         const mount = c.e === P ? P.riding || P.mountAnim?.h : c.e;
         const veh = mount && mount.kind === 'wagon';
         const hop = c.e && (c.e.mountAnim || c.e.hop);

@@ -651,7 +651,7 @@ class Player extends Ent {
       G.parts.burst('blood', this.x, this.y, 4 + dmg / 6, 30, 0.5, 1.4);
     }
     if (!silent) { Audio_.thud(0.3); Input.rumble(Math.min(1, dmg / 30), 0.5, 180); }
-    if (this.hp <= 0) { this.hp = 0; G.playerDied(src); }
+    if (this.hp <= 0) { this.hp = 0; G.playerDied(src, by); }
   }
   /* Zehrin görüntüsü (kan yerine): solgun ten (lookNow), alından damlayan ter, sendeleme (updateFoot) ve ara ara
      öğürme. Öğürürken iki büklüm olup neredeyse durur, gövde iki kez öne kasılır ve her kasılmada safra çıkar. */
@@ -1355,6 +1355,12 @@ class Player extends Ent {
     this.drawBody(ctx);
   }
   drawBody(ctx) {
+    const D = Juice.playerDrop(this);
+    if (D) {
+      const p = Juice.diePose(this, D);
+      Spr.human(ctx, this.x, this.y, p.ang, this.lookNow(), Juice.dieSt(p));
+      return;
+    }
     const A = this.mountAnim;
     if (this.rise) { const p = Juice.risePose(this); Spr.human(ctx, this.x, this.y, p.ang, this.lookNow(), Juice.riseSt(p)); return; }
     if (this.sitAt) { Spr.human(ctx, this.x, this.y, this.ang, this.lookNow(), { sit: 1, chair: false }); return; }   // ateşin başında yerde
@@ -1718,6 +1724,7 @@ class NPC extends Ent {
         if (ko) { this.hp = 1; if (this.state === 'downed') this.downT = Math.max(this.downT, 20); return; }
       } else if (ko || (this.role === 'target' && dmg < 90 && chance(0.65)) || (this.quest === 'rival' && dmg < 130 && chance(0.75))) {
         this.hp = 1;
+        if (!this.bound && !this.asleep && this.state !== 'sleep' && this.state !== 'sit') Juice.unconscious(this, G.player);
         this.down(ko ? rnd(30, 45) : rnd(70, 100), ko);
         return;
       }
@@ -1727,7 +1734,7 @@ class NPC extends Ent {
       const ps = this.state;
       this.hp = 0; this.dead = true; this.state = 'dead'; this.deadT = 0;
       G.recordDeath(this, by === 'player');
-      Juice.die(this, how, ps);   // sendeleyip dizlerine çöker, yığılır (js/juice.js)
+      Juice.die(this, how, ps, by === 'player' ? G.player : src);   // sendeleyip dizlerine çöker, yığılır (js/juice.js)
       G.dropNpcWeapon(this);
       G.feudDied(this, by === 'player');   // soyguncu öldü: kurtarılan teşekkür eder (js/npcfeud.js)
       if (by === 'player') G.onNpcKill(this, how);
@@ -1744,7 +1751,11 @@ class NPC extends Ent {
   recover() {
     this.wrig = 0;
     // yerde yatıyordu (kement, ip, baygınlık): doğrulup kalkar (js/juice.js rise)
-    if (!this.dead && (this.state === 'lassoed' || this.state === 'tied' || this.state === 'downed')) Juice.rise(this);
+    if (!this.dead && (this.state === 'lassoed' || this.state === 'tied' || this.state === 'downed')) {
+      Juice.rise(this);
+      this.rise.fromDown = this.state === 'downed';
+      this.collapse = null;
+    }
     if (this.role === 'bandit' || this.role === 'target' || this.isLaw && this.hostile) { this.state = 'idle'; this.hostile = true; this.aggro = true; }
     else if (this.brawl && this.brawl.fought && !this.brawl.crime && this.state === 'downed') { this.brawl.yielded = true; this.state = 'glare'; this.t = 5; this.say(pick([Tr('Başım... Neyle vurdun sen?'), Tr('Tamam, kazandın.')]), 2); }
     else { this.state = 'flee'; this.t = 10; this.say(pick(LINES.flee), 2); }
@@ -2132,7 +2143,7 @@ class NPC extends Ent {
     if (this.bound) {
       // kementte ya da bağlı: ip göğsü kolların üstünden sarar (2B'de sprite'ın parçası, 3B'de model)
       Spr.human(ctx, this.x, this.y, this.ang, this.look, { lying: true, tied: this.state === 'tied', lasso: this.state === 'lassoed', wriggle: this.wrig ? this.wrig : 0, noPool: this.inWater });
-      if (this.state === 'downed' && this.downT > 0 && Math.sin(G.t * 3) > 0.6) { ctx.fillStyle = 'rgba(240,230,200,0.7)'; ctx.fillRect(this.x - 0.6, this.y - 9, 1.2, 1.2); ctx.fillRect(this.x + 2, this.y - 10, 1, 1); }
+      if (!G._capture3D && this.state === 'downed' && this.downT > 0 && Math.sin(G.t * 3) > 0.6) { ctx.fillStyle = 'rgba(240,230,200,0.7)'; ctx.fillRect(this.x - 0.6, this.y - 9, 1.2, 1.2); ctx.fillRect(this.x + 2, this.y - 10, 1, 1); }
       return;
     }
     const seat = (this.state === 'sit' || this.state === 'sleep') && !this.held && !this.dead;

@@ -1502,7 +1502,7 @@ const GameSystems = {
     if (this.player.deadeye) this.stat('deadeyeKills', 1);
     this.qEvent('kill', n);
   },
-  playerDied(cause) {
+  playerDied(cause, by) {
     if (this.state !== 'play') return;
     this.state = 'dead';
     const CAUSES = { train: Tr('tren kazası'), fist: Tr('kavga'), fall: Tr('attan düşme'), patlama: Tr('patlama'), haydut: Tr('haydut kurşunu'), kanun: Tr('kanun adamlarının kurşunu'), avci: Tr('ödül avcısı kurşunu'), duello: Tr('düello kurşunu'), zehir: Tr('zehirlenme'), gocuk: Tr('göçük'),
@@ -1514,7 +1514,10 @@ const GameSystems = {
     if (this.player.riding) this.player.dismount();
     Audio_.stopMusic();
     Audio_.playMusic('death');
-    setTimeout(() => UI.showDeath(), 1800);
+    const P = this.player, D = Juice.playerFall(P, 'dead', cause, by);
+    setTimeout(() => {
+      if (this.state === 'dead' && this.player === P && P.lastFall === D) UI.showDeath();
+    }, 1800);
   },
 
   /* ================= SON ANLAR =================
@@ -3327,7 +3330,10 @@ const GameSystems = {
     P.deadeye = false; P.aiming = false; P.sprinting = false; P.crouch = false; P.retchT = 0; P.vx = P.vy = 0;
     this.stat('faints', 1);
     Audio_.thud(0.5);
-    UI.fade(() => this.faintWake(cause), Tr('Bayıldın...'));
+    const D = Juice.playerFall(P, 'faint', cause);
+    UI.fade(() => {
+      if (this.state === 'faint' && this.player === P && P.lastFall === D) this.faintWake(cause);
+    }, Tr('Bayıldın...'), false, true);
   },
   faintWake(cause) {
     // iki rastlantı en başta: baygın kalınan saat ve yardımın gelip gelmediği
@@ -3344,7 +3350,9 @@ const GameSystems = {
     const d = town ? dist(P.x, P.y, town.cx, town.cy) : Infinity;
     const help = this.law.level > 0 || !doc ? 0 : d < 2500 ? 0.75 : d < 7000 ? 0.5 : 0.3;
     this.state = 'play';
-    Juice.rise(P, 1.25, 0.45);   // ekran açılınca bir an yatar, sonra doğrulup kalkar
+    Juice.rise(P, 1.25, 0.45, { a0: P.lastFall?.dir ?? P.ang });
+    P.rise.fromDown = true;
+    P.lastFall = null;   // ekran açılınca bir an yatar, sonra doğrulup kalkar
     let msg;
     if (roll < help) {
       // yoldan geçen biri doktora götürür: doktor ayıltır, zehri ve hastalığı tedavi eder
