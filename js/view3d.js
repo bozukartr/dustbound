@@ -254,7 +254,7 @@
       if (S.mfF !== S.frames) { S.mfF = S.frames; S.mfT = 0; }
       if (lazy && S.mfT > 3) return null;
       const t0 = performance.now();
-      m = new GPUMesh(D3.renderer.gl, make()); S.meshes.set(key, m);
+      m = new GPUMesh(D3.renderer.gl, make(), D3.renderer.gl.TRIANGLES, true); S.meshes.set(key, m);
       S.mfT += performance.now() - t0;
     }
     m.used = S.frames;
