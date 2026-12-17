@@ -22,13 +22,14 @@
     n: 14, par: [...HUMAN_SK.par, 9, 11],
     piv: [...HUMAN_SK.piv, [0.05, 1.05, -1.85], [0.05, 1.05, 1.85]],
   };
-  // at: 0 kök, 1 gövde, 2 boyun, 3 baş, 4 kuyruk, 5-12 bacaklar (üst/alt)
+  // at: 0 kök, 1 gövde, 2 boyun, 3 baş, 4 kuyruk, 5-12 bacaklar (üst/alt), 13/14 kulaklar, 15 kuyruk ucu
   const HORSE_SK = {
-    n: 13,
-    par: [-1, 0, 1, 2, 1, 1, 5, 1, 7, 1, 9, 1, 11],
+    n: 16,
+    par: [-1, 0, 1, 2, 1, 1, 5, 1, 7, 1, 9, 1, 11, 3, 3, 4],
     piv: [[0, 0, 0], [0, 20, 0], [8.6, 23.6, 0], [14.6, 31.2, 0], [-11.8, 24.2, 0],
       [6.6, 18.8, -2.6], [6.9, 9.2, -2.6], [6.6, 18.8, 2.6], [6.9, 9.2, 2.6],
-      [-7.6, 19.6, -2.7], [-8.5, 9.6, -2.7], [-7.6, 19.6, 2.7], [-8.5, 9.6, 2.7]],
+      [-7.6, 19.6, -2.7], [-8.5, 9.6, -2.7], [-7.6, 19.6, 2.7], [-8.5, 9.6, 2.7],
+      [14.78, 33.21, -1], [14.78, 33.21, 1], [-13.65, 19.8, 0]],
   };
   // Aynı çıktı tamponunda kemik görünümlerini tekrar kullan. Her eklem
   // için ayrı öteleme ve dönme matrisleri üretmeden Ry · Rz · Rx yaz.
@@ -926,10 +927,9 @@
   function ropeAttach(kind, d) {
     if (kind === 'h') return { b: 2, C: [-0.1, 13.9, 0], U: [3.15, 0, 0], V: [0, 0, 5.95] };
     if (kind === 'horse') { const r = 3.35; return { b: 2, C: [10.4, 25.7, 0], U: [-0.79 * r, 0.61 * r, 0], V: [0, 0, r] }; }
-    const L = (d.len || 8) * 1.25, W = (d.wid || 3) * 0.85;
-    if (d.shape === 'bird') { const h = L * 0.55; return { b: 1, C: [L * 0.16, h + L * 0.03, 0], U: [0, L * 0.36 + 0.3, 0], V: [0, 0, W * 0.52 + 0.3] }; }
-    const legH = Math.max(2.4, L * (d.shape === 'small' ? 0.18 : 0.42)), bodyR = Math.max(1.6, W * 0.55), y = legH + bodyR * 0.8;
-    return { b: 1, C: [L * 0.4, y + bodyR * 0.22, 0], U: [-bodyR * 0.24, bodyR * 0.7 + 0.3, 0], V: [0, 0, W * 0.25 + 0.32] };
+    const { L, W, yb, bodyR } = D3.animalDims(d);
+    const x = d.shape === 'bird' ? 0.12 : d.shape === 'gator' ? 0.18 : 0.29;
+    return { b: 1, C: [L * x, yb, 0], U: [-bodyR * 0.14, bodyR * 1.04 + 0.2, 0], V: [0, 0, W * 0.52 + 0.2] };
   }
   const ROPE_A = C('#dcc28c'), ROPE_B = C('#b8945a');
   // elips boyunca kısa borular (iki tonlu: ipin bükümü)
@@ -1007,45 +1007,83 @@
   }
 
   /* ---------------- at ---------------- */
+  // At ve diğer hayvanlar için gövde profili. Kesitler [x, y, yarı yükseklik, yarı genişlik, z].
+  function loft(m, rows, color, seg = 10) {
+    const mid = rows[rows.length >> 1];
+    m.surf(seg, rows.length - 1, (u, v) => {
+      const [x, y, ry, rz, z = 0] = rows[Math.round(v * (rows.length - 1))];
+      return [x, y + ry * Math.cos(TAU * u), z + rz * Math.sin(TAU * u)];
+    }, color, [mid[0], mid[1], mid[4] || 0]);
+  }
   function buildHorse(L) {
     const m = new Mesh(8000);
     const col = C(L.col || '#7a5434'), mane = C(L.mane || '#1a1410'), pts = mixc(col, [0.094, 0.055, 0.04], 0.62), muz = mixc(col, [0.14, 0.094, 0.07], 0.5), hoof = C('#2a2018');
     const B = (b, mat = MAT.SOLID) => m.set({ bone: b, mat, flags: 0 });
     B(1);
-    m.ell(-0.6, 20.8, 0, 10.2, 5.2, 4.3, col, { nu: 18, nv: 10 });
-    m.ell(6.0, 20.8, 0, 4.7, 5.7, 4.0, col, { nu: 14, nv: 9 });
-    m.ell(-7.4, 21.6, 0, 5.3, 5.5, 4.55, col, { nu: 14, nv: 9 });
-    m.ell(4.2, 24.6, 0, 3.0, 1.6, 2.2, col, { nu: 10, nv: 6 });
+    // Sağrı, bel, cidago ve göğüs. Eyerin ve koşumun bağlantı noktaları sabit.
+    loft(m, [
+      [-12.72, 21, 0, 0], [-12.02, 21.5, 3.52, 3.02], [-10.21, 21.4, 5.28, 4.2],
+      [-7.5, 21.64, 5.4, 4.65], [-5, 21.28, 4.95, 4.16], [-3, 21.07, 4.89, 4.07],
+      [0, 20.78, 5.08, 4.33], [3.4, 20.88, 5.5, 4.24], [5.9, 21.15, 5.96, 4.12],
+      [8.1, 21.35, 5.24, 3.98], [10, 21.36, 3.47, 2.92], [10.95, 21.8, 0, 0],
+    ], ([x, y]) => shade(col, (y - 21) * 0.013 - (x < -9 ? 0.06 : 0)), 16);
     B(2);
-    m.tube([8.0, 22.6, 0], [14.0, 30.4, 0], 3.4, 2.3, col, { seg: 12 });
+    m.ell(8.14, 23.24, 0, 3.7, 3.88, 3.57, col, { nu: 12, nv: 8 });
+    m.tube([7.4, 23.4, 0], [14.4, 31.22, 0], 3.85, 1.88, col, { seg: 12 });
+    m.tube([6.1, 25.1, 0], [13.96, 32.17, 0], 2.32, 1.62, shade(col, 0.04), { seg: 10 });
     B(2, MAT.HAIR);
-    m.tube([7.0, 26.6, -0.75], [13.4, 33.0, -0.9], 1.0, 0.72, mane, { seg: 7 });
+    for (let i = 0; i < 11; i++) {
+      const x = 5.65 + 0.78 * i, y = 26.55 + i * 0.64, z = 1.27 - 0.065 * i;
+      m.tube([x, y, 0], [x - 1.4, y - 1.8 - 0.6 * Math.sin(i * 2), z * 1.84], z, 0.09, shade(mane, i % 3 * 0.018), { seg: 7 });
+    }
     B(3);
-    m.ell(15.6, 31.7, 0, 2.5, 2.35, 1.95, col, { nu: 12, nv: 8 });
-    const faceCol = (p, n) => (L.blaze && Math.abs(p[2]) < 0.55 && n[1] > -0.2 && p[0] < 19.6) ? C('#efe9dc') : p[0] > 18.6 ? muz : col;
-    m.tube([16.1, 31.0, 0], [19.8, 27.7, 0], 1.95, 1.45, faceCol, { seg: 10 });
-    m.ell(20.1, 27.25, 0, 1.35, 1.3, 1.38, muz, { nu: 10, nv: 6 });
+    const blaze = C('#efe9dc');
+    loft(m, [
+      [12.83, 31.25, 0, 0], [13.78, 31.24, 1.83, 1.5], [15.42, 31.35, 2.64, 2.01],
+      [16.65, 31.21, 2.46, 1.94], [17.67, 30.68, 1.94, 1.56], [19.26, 28.83, 1.69, 1.34],
+      [20.33, 27.65, 1.54, 1.57], [21.34, 27.4, 1.1, 1.28], [21.87, 27.45, 0, 0],
+    ], (p, n) => L.blaze && Math.abs(p[2]) < 0.63 && n[1] > 0.1 && p[0] < 20.4 ? blaze : p[0] > 19 ? muz : col, 14);
+    m.tube([15.35, 30.38, 0], [20.05, 26.65, 0], 1.62, 1.04, shade(muz, -0.06), { seg: 9 });
     for (const sd of [-1, 1]) {
-      m.box(20.95, 27.6, sd * 0.68, 0.2, 0.32, 0.28, C('#1a100a'));
-      m.box(16.65, 32.05, sd * 1.82, 0.32, 0.28, 0.2, HEYE);
-      m.cyl(15.0, 33.4, sd * 0.95, 0.68, 2.5, pts, { seg: 6, r2: 0.12 });
+      B(3);
+      m.ell(20.89, 27.83, sd * 1.26, 0.39, 0.28, 0.21, HEYE, { nu: 7, nv: 5 });
+      m.ell(16.86, 32.04, sd * 1.77, 0.41, 0.35, 0.24, HEYE, { nu: 9, nv: 5 });
+      m.ell(17.03, 32.16, sd * 1.96, 0.106, 0.096, 0.076, blaze, { nu: 5, nv: 3 });
+      m.tube([16.25, 32.43, sd * 1.71], [17.37, 32.27, sd * 1.57], 0.21, 0.13, shade(col, 0.13), { seg: 6 });
+      m.tube([19.76, 26.83, sd * 1.21], [21.29, 26.99, sd * 1.25], 0.07, 0.04, HEYE, { seg: 5 });
+      if (L.saddle) {
+        m.tube([14.51, 33.1, sd * 1.35], [19.32, 28.16, sd * 1.52], 0.17, 0.15, pts, { seg: 6 });
+        m.ell(19.32, 28.16, sd * 1.53, 0.32, 0.32, 0.17, C('#b99654'), { nu: 7, nv: 4 });
+        m.tube([19.32, 28.16, sd * 1.52], [19.86, 29.8, 0], 0.16, 0.18, pts, { seg: 6 });
+      }
+      B(sd < 0 ? 13 : 14);
+      m.tube([14.78, 33.21, sd], [15.27, 36.14, sd * 1.62], 0.84, 0.08, pts, { seg: 7 });
+      m.tube([15.38, 33.68, sd * 1.14], [15.38, 35.78, sd * 1.54], 0.44, 0.03, shade(col, 0.15), { seg: 6 });
     }
     B(3, MAT.HAIR);
-    m.ell(16.2, 33.15, 0, 1.15, 0.6, 0.95, mane, { nu: 8, nv: 5 });
-    B(3);
-    m.tube([18.6, 29.4, -1.5], [18.6, 29.4, 1.5], 0.25, 0.25, C('#2a1c12'), { seg: 4 });
+    m.tube([15.16, 33.73, 0], [17.61, 32.73, 0.72], 0.94, 0.08, mane, { seg: 8 });
     B(4, MAT.HAIR);
-    m.tube([-11.6, 24.4, 0], [-13.6, 21.2, 0], 1.35, 1.15, mane, { seg: 8 });
-    m.tube([-13.4, 21.6, 0], [-15.0, 11.8, 0], 1.7, 0.85, mane, { seg: 8 });
+    m.tube([-11.3, 24.42, 0], [-13.65, 19.8, 0], 1.24, 1.56, mane, { seg: 9 });
+    B(15, MAT.HAIR);
+    m.ell(-13.65, 19.8, 0, 1.57, 1.67, 1.54, mane, { nu: 9, nv: 6 });
+    for (let j = -2; j <= 2; j++) {
+      m.tube([-13.66, 19.99, j * 0.48], [-15.86 + j * 0.43, 7.15 + j * j * 0.72, j * 0.62],
+        1.27, 0.2, shade(mane, Math.abs(j) * 0.02), { seg: 7 });
+    }
     const leg = (bu, bl, x, z, hind) => {
       B(bu);
       if (hind) { m.ell(-7.0, 17.6, z * 1.05, 3.4, 4.6, 1.7, col, { nu: 10, nv: 7 }); m.tube([x, 19.8, z], [x - 0.9, 9.6, z], 2.2, 1.25, col, { seg: 8 }); }
-      else m.tube([x, 19.2, z], [x + 0.3, 9.2, z], 1.8, 1.15, col, { seg: 8 });
+      else {
+        m.ell(x + 0.45, 18.7, z, 2.53, 4.36, 1.57, col, { nu: 10, nv: 7 });
+        m.tube([x, 19.2, z], [x + 0.3, 9.2, z], 1.8, 1.15, col, { seg: 8 });
+      }
       B(bl);
       const bx = hind ? x - 0.9 : x + 0.3;
+      const sock = L.blaze && (hind || z > 0) ? blaze : pts;
+      m.ell(bx, hind ? 9.6 : 9.2, z, 1.2, 1.34, 1.19, pts, { nu: 8, nv: 5 });
       m.tube([bx, hind ? 9.6 : 9.2, z], [bx - (hind ? -0.3 : 0.1), 2.6, z], 0.98, 0.86, pts, { seg: 7 });
-      m.ell(bx + 0.1, 2.3, z, 1.05, 0.95, 0.95, pts, { nu: 8, nv: 5 });
-      m.cyl(bx + 0.25, 0, z, 1.12, 1.75, hoof, { seg: 8, r2: 0.95 });
+      m.ell(bx + 0.1, 2.55, z, 1.05, 1.54, 0.95, sock, { nu: 8, nv: 5 });
+      m.cyl(bx + 0.34, 0, z, 1.24, 1.57, hoof, { seg: 8, r2: 0.95 });
     };
     leg(5, 6, 6.6, -2.6, false); leg(7, 8, 6.6, 2.6, false);
     leg(9, 10, -7.6, -2.7, true); leg(11, 12, -7.6, 2.7, true);
@@ -1070,7 +1108,7 @@
   }
   const HPOSE = {
     swim(t, ph) {
-      const p = t * 5 + ph, pose = { 1: [0.04 * Math.sin(p), 0, 0.035], 2: [0, 0, 0.13], 3: [0, 0, 0.11 + 0.05 * Math.sin(p)], 4: [0.18 * Math.sin(p), 0, -0.5] };
+      const p = t * 5 + ph, pose = { 1: [0.04 * Math.sin(p), 0, 0.035], 2: [0, 0, 0.13], 3: [0, 0, 0.11 + 0.05 * Math.sin(p)], 4: [0.18 * Math.sin(p), 0, -0.5], 15: [0.27 * Math.sin(p - 0.8), 0, -0.55] };
       for (const i of [5, 7, 9, 11]) {
         const a = p + (i === 7 || i === 9 ? Math.PI : 0);
         pose[i] = [0, 0, (i < 9 ? 0.48 : -0.45) + 0.6 * Math.sin(a)];
@@ -1085,10 +1123,17 @@
         2: [0, 0.12 * look, 0.05 * b - nod * 0.22],
         3: [0.035 * sw, 0.17 * look, 0.04 * Math.sin(t * 1.7 + ph + 0.6)],
         4: [0.44 * flick * Math.sin(t * 6 + ph), 0.14 * sw, -0.08 * flick],
+        13: [0.12 * look, -0.32 * flick, 0.61 * ActorMotion.ease((Math.sin(t * 2.7 + ph) - 0.7) / 0.3)],
+        14: [-0.13 * look, 0.23 * flick, 0.55 * ActorMotion.ease((Math.sin(t * 2.1 + ph) - 0.7) / 0.3)],
+        15: [0.39 * flick * Math.sin(t * 6 + ph - 1.1), 0, 0.06 * sw],
         5: [0, 0, 0.47 * paw], 6: [0, 0, -0.81 * paw] };
     },
     graze(t, ph = 0) {
-      return { 2: [0, Math.sin(t * 0.4 + ph) * 0.08, -0.95], 3: [0, 0, -0.55 + Math.sin(t * 2.2 + ph) * 0.06], 4: [Math.sin(t * 1.1 + ph) * 0.2, 0, 0], 5: [0, 0, 0.12], 6: [0, 0, -0.05] };
+      const chew = Math.sin(t * 3.7 + ph);
+      return { t: { 1: [0, -2.5, 0] }, 1: [0, 0, -0.26], 2: [0, Math.sin(t * 0.4 + ph) * 0.08, -1.85],
+        3: [0, 0, 1.26 + chew * 0.07], 4: [Math.sin(t * 1.1 + ph) * 0.2, 0, 0.26],
+        5: [0, 0, 0.99], 7: [0, 0, -0.49], 9: [0, 0, 0.04], 10: [0, 0, 0.44],
+        11: [0, 0, 0.04], 12: [0, 0, 0.44], 13: [0.17, 0, 0.12 * chew], 14: [-0.16, 0, 0.15] };
     },
     walk(p, mv, turn = 0, pivot = 0, normalized = true) {
       // Ara sahnelerdeki 0–1 hız aralığını oyundaki at hızına çevir.
@@ -1103,7 +1148,9 @@
       const P = { t: { 1: [0, y, sway] }, 1: [0, 0, pitch],
         2: [0, -0.23 * turn, 0.077 * Math.sin(2 * p + 0.55) * k - pitch],
         3: [0, -0.14 * turn, 0.055 * Math.sin(2 * p + 1.1) * k],
-        4: [0.24 * Math.sin(p) - 0.28 * turn, 0, 0.26 * gal] };
+        4: [0.24 * Math.sin(p) - 0.28 * turn, 0, -0.34 * gal],
+        13: [0.12, 0, 0.49 * gal + 0.08 * Math.sin(p)], 14: [-0.12, 0, 0.46 * gal + 0.08 * Math.cos(p)],
+        15: [0.28 * Math.sin(p - 0.84), 0.22 * turn, -0.31 * gal + 0.14 * Math.cos(p)] };
       for (const i of [5, 7, 9, 11]) {
         const front = i < 9, side = i === 5 || i === 9 ? -1 : 1;
         const off = (side > 0 ? Math.PI - 2.55 * gal : 0) + (front ? 0 : Math.PI * (0.52 + 0.48 * trot));
@@ -1127,84 +1174,15 @@
       return P;
     },
     motion(m, t, ph, st, paw = 0) {
-      const k = ActorMotion.ease((m.mv + m.pivot) / 0.35);
+      const k = ActorMotion.ease(((m.mv || 0) + (m.pivot || 0)) / 0.35);
       let pose = HPOSE.stand(t, ph, st.nod || 0, paw * (1 - k));
-      if (m.graze > 0.001) pose = POSE.mix(pose, HPOSE.graze(t, ph), m.graze, 13);
-      if (k) pose = POSE.mix(pose, HPOSE.walk(m.phase, m.mv, m.turn, m.pivot, false), k, 13);
-      if (st.rear > 0) pose = POSE.mix(pose, HPOSE.rear(st.rear), ActorMotion.ease(st.rear / 0.25), 13);
+      if (m.graze > 0.001) pose = POSE.mix(pose, HPOSE.graze(t, ph), m.graze, HORSE_SK.n);
+      if (k) pose = POSE.mix(pose, HPOSE.walk(m.phase, m.mv, m.turn, m.pivot, false), k, HORSE_SK.n);
+      if (st.rear > 0) pose = POSE.mix(pose, HPOSE.rear(st.rear), ActorMotion.ease(st.rear / 0.25), HORSE_SK.n);
       return pose;
     },
     rear(k) { return { t: { 1: [0, 4 * k, 0] }, 1: [0, 0, 0.55 * k], 2: [0, 0, 0.2 * k], 5: [0, 0, 0.9 * k], 6: [0, 0, -1.4 * k], 7: [0, 0, 0.7 * k], 8: [0, 0, -1.2 * k], 9: [0, 0, -0.5 * k], 11: [0, 0, -0.5 * k] }; },
   };
-
-  /* ---------------- hayvanlar ----------------
-     Dört ayaklı genel model (uzunluk ve genişlik oyunun tanımından), kuş, yılan. Kemikler: 0 kök, 1 gövde, 2 baş, 3-6 bacaklar, 7 kuyruk */
-  const ANIM_SK = { n: 8, par: [-1, 0, 1, 1, 1, 1, 1, 1], piv: null };
-  function buildAnimal(d, type) {
-    const m = new Mesh(3000);
-    const col = C(d.col || '#8a7050'), col2 = C(d.col2 || '#d8c8a8');
-    const L = d.len * 1.25, W = d.wid * 0.85;
-    const B = (b, mat = MAT.SOLID) => m.set({ bone: b, mat, flags: 0 });
-    if (d.shape === 'bird') {
-      const h = L * 0.55;
-      B(1); m.ell(0, h, 0, L * 0.5, L * 0.38, W * 0.55, col, { nu: 10, nv: 7 });
-      B(7); m.ell(-L * 0.5, h + L * 0.18, 0, L * 0.22, L * 0.3, W * 0.3, shade(col, -0.1), { nu: 8, nv: 5 });
-      B(2); m.ell(L * 0.42, h + L * 0.42, 0, L * 0.22, L * 0.22, L * 0.2, col, { nu: 8, nv: 6 });
-      m.box(L * 0.66, h + L * 0.42, 0, L * 0.08, L * 0.05, L * 0.05, C('#d8a030'));
-      m.box(L * 0.42, h + L * 0.66, 0, L * 0.12, L * 0.1, L * 0.04, col2);
-      for (const [b, z] of [[3, -1], [4, 1]]) { B(b); m.tube([0, h - L * 0.2, z * W * 0.25], [0, 0.2, z * W * 0.25], 0.3, 0.25, C('#c89a40'), { seg: 4 }); }
-      return m;
-    }
-    if (d.shape === 'snake') {
-      for (let k = 0; k < 6; k++) {
-        B(k + 1);
-        m.ell(L * 0.4 - k * L * 0.16, 0.9, Math.sin(k * 1.3) * 1.6, L * 0.11, 0.9, 1.0, k % 2 ? col : col2, { nu: 8, nv: 5 });
-      }
-      return m;
-    }
-    const legH = Math.max(2.4, L * (d.shape === 'small' ? 0.18 : 0.42)), bodyR = Math.max(1.6, W * 0.55), y = legH + bodyR * 0.8;
-    B(1); m.ell(0, y, 0, L * 0.45, bodyR, W * 0.5, col, { nu: 14, nv: 8 });
-    if (type === 'cow') { m.set({ mat: MAT.SOLID }); m.ell(-L * 0.1, y + bodyR * 0.3, W * 0.2, L * 0.16, bodyR * 0.75, W * 0.36, col2, { nu: 8, nv: 6 }); }
-    B(2); m.ell(L * 0.52, y + bodyR * 0.45, 0, L * 0.17, bodyR * 0.62, W * 0.33, col, { nu: 10, nv: 7 });
-    m.box(L * 0.66, y + bodyR * 0.3, 0, L * 0.06, bodyR * 0.3, W * 0.2, shade(col, -0.35));
-    for (const sd of [-1, 1]) m.cyl(L * 0.48, y + bodyR * 1.0, sd * W * 0.2, Math.max(0.4, W * 0.08), Math.max(1.2, bodyR * 0.5), shade(col, -0.15), { seg: 5, r2: 0.1 });
-    if (type === 'elk' || type === 'deer') for (const sd of [-1, 1]) m.tube([L * 0.5, y + bodyR * 1.1, sd * W * 0.15], [L * 0.42, y + bodyR * 2.6, sd * W * 0.55], 0.3, 0.2, C('#d8c8a8'), { seg: 4 });
-    const legs = [[3, L * 0.3, -1], [4, L * 0.3, 1], [5, -L * 0.3, -1], [6, -L * 0.3, 1]];
-    for (const [b, x, sd] of legs) { B(b); m.tube([x, y - bodyR * 0.3, sd * W * 0.3], [x, 0.4, sd * W * 0.3], Math.max(0.5, W * 0.13), Math.max(0.4, W * 0.1), shade(col, -0.12), { seg: 6 }); }
-    B(7); m.tube([-L * 0.44, y + bodyR * 0.3, 0], [-L * 0.62, y - bodyR * 0.3, 0], Math.max(0.35, W * 0.08), 0.2, shade(col, -0.2), { seg: 5 });
-    return m;
-  }
-  function animalSkel(d) {
-    const L = d.len * 1.25, W = d.wid * 0.85;
-    if (d.shape === 'bird') { const h = L * 0.55; return { n: 8, par: ANIM_SK.par, piv: [[0, 0, 0], [0, h, 0], [L * 0.35, h + L * 0.3, 0], [0, h - L * 0.2, -W * 0.25], [0, h - L * 0.2, W * 0.25], [0, 0, 0], [0, 0, 0], [-L * 0.45, h + L * 0.1, 0]] }; }
-    const legH = Math.max(2.4, L * (d.shape === 'small' ? 0.18 : 0.42)), bodyR = Math.max(1.6, W * 0.55), y = legH + bodyR * 0.8;
-    return { n: 8, par: ANIM_SK.par, piv: [[0, 0, 0], [0, y, 0], [L * 0.42, y + bodyR * 0.3, 0], [L * 0.3, y - bodyR * 0.3, -W * 0.3], [L * 0.3, y - bodyR * 0.3, W * 0.3], [-L * 0.3, y - bodyR * 0.3, -W * 0.3], [-L * 0.3, y - bodyR * 0.3, W * 0.3], [-L * 0.44, y + bodyR * 0.3, 0]] };
-  }
-  function animalPose(a, t, swim = 0, m = a) {
-    const ph = a.id || 0, p = m.phase || 0, mv = a.dead ? 0 : Math.min(1, m.mv || 0);
-    const s = Math.sin(p * 2), bird = a.def && a.def.shape === 'bird';
-    const idle = 1 - mv, b = Math.sin(t * 2.3 + ph), look = Math.sin(t * 0.85 + ph);
-    const P = { t: {} };
-    if (a.def && a.def.shape === 'snake') {
-      const f = 0.09 + 0.91 * Math.max(mv, swim);
-      for (let i = 1; i < 6; i++) P.t[i + 1] = [0, 0, f * (1.6 * Math.sin(i * 1.3 - t * 6 + ph) - 1.6 * Math.sin(i * 1.3))];
-      return P;
-    }
-    P[3] = [0, 0, 0.6 * s * mv]; P[4] = [0, 0, -0.6 * s * mv];
-    P[5] = [0, 0, -0.6 * s * mv]; P[6] = [0, 0, 0.6 * s * mv];
-    P.t[1] = [0, s * s * 0.38 * mv + 0.085 * b * idle, 0];
-    const peck = bird ? ActorMotion.ease((Math.sin(t * 2.75 + ph) - 0.4) / 0.6) : 0;
-    const eat = a.state === 'eat' ? 0.75 - Math.sin(t * 5.3 + ph) * 0.1 : 0;
-    P[2] = [0, look * 0.39 * idle - (m.turn || 0) * 0.21, (0.09 * b - eat - 0.9 * peck) * idle + 0.105 * s * mv];
-    P[7] = [0.19 * Math.sin(t * 2 + ph), Math.sin(t * 3 + ph) * 0.42, 0.12 * s * mv];
-    if (swim) {
-      const q = t * 6 + (a.id || 0), kick = Math.sin(q) * 0.72;
-      const paddle = { 1: [0.05 * Math.cos(q), 0.065 * Math.sin(q), 0.05], 2: [0, 0, 0.14],
-        3: [0, 0, kick], 4: [0, 0, -kick], 5: [0, 0, -kick], 6: [0, 0, kick], 7: [0, 0.45 * Math.sin(q), 0] };
-      return POSE.mix(P, paddle, swim, 8);
-    }
-    return P;
-  }
 
   /* ---------------- dış nesneler ---------------- */
   const P3 = {};
@@ -2424,5 +2402,5 @@
     generic(m, x, z, col = '#6a4a2c', h = 8) { m.set({ mat: MAT.SOLID, flags: 0, bone: 0 }); m.box(x, h / 2, z, 6, h / 2, 5, C(col), { top: shade(C(col), 0.1) }); },
   };
 
-  Object.assign(D3, { HUMAN_SK, LIVE_SK, HORSE_SK, skelPose, contactHands, buildHuman, POSE, CROUCH, legIK, armPose, reach, ropeAttach, buildRopeBind, buildHorse, HPOSE, buildAnimal, animalSkel, animalPose, P3, FURN });
+  Object.assign(D3, { HUMAN_SK, LIVE_SK, HORSE_SK, skelPose, contactHands, buildHuman, POSE, CROUCH, legIK, armPose, reach, ropeAttach, buildRopeBind, loft, buildHorse, HPOSE, P3, FURN });
 })();

@@ -3,7 +3,7 @@
    FRONTIER'S END — 3B ÇİZİM (Ayarlar > Grafik > Çizim Yöntemi: 3B)
 
    Oyunun dünyası WebGL2 ile 3B çizilir: js/gl3d.js çizici (G-tamponu, güneş gölgesi, oyunun 5 tonu, seçici
-   dış hat), js/models3d.js insan, at, hayvan ve nesne modelleri, js/scene3d.js dünyadan sahne parçaları. Bu
+   dış hat), js/models3d.js insan, at ve nesneler, js/fauna3d.js diğer hayvanlar, js/scene3d.js dünyadan sahne parçaları. Bu
    dosya oyunun birkaç fonksiyonunu sarar; 3B seçili değilse hepsi oyunun kendi yolunu izler.
      - Gerçek dik (ortografik) kamera; fare kendiliğinden bakış yönüdür: sağa-sola kamerayı oyuncunun çevresinde
        döndürür, ileri-geri nişanı oyuncunun önünden ekranın tepesine kadar taşır (nişan uzaklaşınca kamera öne
@@ -289,26 +289,25 @@
     if (it.kind === 'animal') { const d = it.def || {}; return (d.shape === 'small' || d.shape === 'bird') && d.len * 1.25 <= 8 ? 'hang' : 'yoke'; }
     return 'front';
   }
-  // hayvan ölçüleri (js/models3d.js buildAnimal ile aynı): boy, en, gövde merkezinin yüksekliği, gövde yarıçapı, bacak
-  function animalDims(d) {
-    const L = (d.len || 8) * 1.25, W = (d.wid || 3) * 0.85;
-    if (d.shape === 'bird') return { L, W, yb: L * 0.55, bodyR: L * 0.38, legH: L * 0.35 };
-    if (d.shape === 'snake') return { L, W: 2, yb: 0.9, bodyR: 1, legH: 0 };
-    const legH = Math.max(2.4, L * (d.shape === 'small' ? 0.18 : 0.42)), bodyR = Math.max(1.6, W * 0.55);
-    return { L, W, yb: legH + bodyR * 0.8, bodyR, legH };
-  }
-  function animalMesh(a) {
-    const d = a.def || (typeof ANIMALS !== 'undefined' && ANIMALS[a.type]) || { len: 8, wid: 3, col: '#8a7050' };
-    const col = a.skinned ? '#9a3a2a' : d.col, key = 'an|' + (a.type || '') + '|' + col + '|' + d.len + '|' + d.shape;
-    const mesh = meshFor(key, () => buildAnimal(Object.assign({}, d, { col }), a.type));
-    let sk = S.skels.get(key); if (!sk) { sk = animalSkel(d); S.skels.set(key, sk); }
+  // hayvan ölçüleri (js/fauna3d.js buildAnimal ile aynı): boy, en, gövde merkezinin yüksekliği, gövde yarıçapı, bacak
+  const animalDims = D3.animalDims;
+  function animalMesh(a, lazy = false) {
+    const d = a.def || ANIMALS[a.type] || ANIMALS.wolf;
+    const col = a.skinned ? '#9a3a2a' : d.col;
+    const male = (d.antler || a.type === 'pronghorn' || a.type === 'cow') ? a.male !== false : true;
+    const key = 'an|' + a.type + '|' + col + '|' + d.col2 + '|' + d.len + '|' + d.wid + '|' + male + '|' + (a.legend || '');
+    let sk = S.skels.get(key);
+    if (!sk) { sk = animalSkel(d, a.type); S.skels.set(key, sk); }
+    const mesh = meshFor(key, () => buildAnimal({ ...d, col }, a.type, male, a.legend, sk), lazy);
     return { mesh, sk, d };
   }
-  // elde sarkan küçük av: bacaklar gergin (ön ayaklar öne, arkalar geriye), asıldığı nokta arka ayakların ucu
-  function hangRig(d, D) {
-    if (d.shape === 'bird') { const py = D.yb - D.L * 0.2; return { pose: { 3: [0, 0, -Math.PI / 2], 4: [0, 0, -Math.PI / 2] }, anchor: [-(py - 0.2), py, 0] }; }
-    const py = D.yb - D.bodyR * 0.3;
-    return { pose: { 3: [0, 0, Math.PI / 2], 4: [0, 0, Math.PI / 2], 5: [0, 0, -Math.PI / 2], 6: [0, 0, -Math.PI / 2] }, anchor: [-D.L * 0.3 - (py - 0.4), py, 0] };
+  // Elde sarkan küçük avın arka ayaklarını tutuş noktasına getir.
+  function hangRig(d) {
+    const sk = animalSkel(d), bird = sk.legs.length === 2;
+    const { hip, foot } = sk.legs[bird ? 0 : 2], angle = Math.PI / 2;
+    const pose = bird ? { 3: [0, 0, -angle], 4: [0, 0, -angle] } :
+      { 3: [0, 0, angle], 4: [0, 0, angle], 5: [0, 0, -angle], 6: [0, 0, -angle] };
+    return { pose, anchor: [(hip[0] - hip[1] + foot[1]) * sk.s, hip[1] * sk.s, 0] };
   }
   // yükün 3B modeli (iskeletliyse duruşuyla); f: omuzdaki cesedin bükülmesi
   function loadModel(it, style, f) {
@@ -316,7 +315,7 @@
     if (it.kind === 'pelt') return { mesh: meshFor('pelt|' + it.col + '|' + (it.big ? 1 : 0), () => { const m = new Mesh(800); P3.peltRoll(m, it.col, it.big); return m; }) };
     if (it.kind === 'npc') { const L = humanLook(it.look || {}, {}); return { mesh: meshFor('h|' + JSON.stringify(L), () => buildHuman(L)), sk: HUMAN_SK, pose: style === 'lie' ? POSE.lie() : POSE.slung(f) }; }
     const am = animalMesh(it);
-    return { mesh: am.mesh, sk: am.sk, pose: style === 'hang' ? hangRig(am.d, animalDims(am.d)).pose : {} };
+    return { mesh: am.mesh, sk: am.sk, pose: style === 'hang' ? hangRig(am.d).pose : {} };
   }
   function emitLoad(K, md, M, it, by) {
     const B = K.bones();
@@ -337,9 +336,9 @@
       const c = [-0.6, 18.3 + 2.3 * s, -5.0], th = (Math.PI - SLUNG_F) / 2;
       return { A: slungA(c[0], c[1], c[2], Math.PI, SLUNG_F, s), c, hands: [[c[0] + 4.5 * s * Math.sin(th) + 1.0, c[1] - 4.5 * s * Math.cos(th), -4.6], null] };
     }
-    const d = it.def || {}, D = animalDims(d);
+    const d = it.def || {}, D = animalDims(d, it.type);
     if (style === 'hang') {
-      const c = [1.3, 9.4, 5.1], an = hangRig(d, D).anchor;
+      const c = [1.3, 9.4, 5.1], an = hangRig(d).anchor;
       return { A: M4.mul(M4.translate(c[0], c[1], c[2]), M4.mul(R_HANG, M4.translate(-an[0], -an[1], -an[2]))), c, hands: [null, c] };
     }
     const c = [-2.4 - D.bodyR * 0.9, 18.3 + D.W * 0.5, 0];
@@ -380,7 +379,7 @@
         M = M4.mul(M4.translate(ctr[0], ctr[1], ctr[2]), M4.rotY(-yaw));
       } else {
         // leş: yerde yan yatar (dünyadaki ölü hayvanla aynı yerde), omza enine kalkar
-        const D = animalDims(it.def || {}), ga = g[2], ya = ang + Math.PI / 2, yaw = ga + angDiff(ga, ya) * h;
+        const D = animalDims(it.def || {}, it.type), ga = g[2], ya = ang + Math.PI / 2, yaw = ga + angDiff(ga, ya) * h;
         ctr = at([g[0] - OX - Math.sin(ga) * D.yb, ((it.def && it.def.wid) || 3) * 0.45, g[1] - OZ + Math.cos(ga) * D.yb]);
         M = M4.mul(M4.translate(ctr[0], ctr[1], ctr[2]), M4.mul(M4.rotY(-yaw), M4.mul(M4.rotX(Math.PI / 2), M4.translate(0, -D.yb, 0))));
       }
@@ -396,7 +395,7 @@
     if (it.kind === 'crate') { const s = 0.8, hy = P3.goodsH(it.g)[1]; return M4.mul(M4.translate(xh, yt + hy * s, 0), M4.scale(s, s, s)); }
     if (it.kind === 'pelt') return M4.translate(xh, yt + P3.peltR(it.big) * 0.9, 0);
     if (it.kind === 'npc') return slungA(xh, yt + 2.3 * 0.85, 0, -Math.PI / 2, HORSE_F, 0.85);
-    const D = animalDims(it.def || {});
+    const D = animalDims(it.def || {}, it.type);
     return M4.mul(M4.translate(xh, yt + D.W * 0.5, 0), M4.mul(YOKE, M4.translate(0, -D.yb, 0)));
   }
   // eyerdeki, yük arabasındaki ve yerdeki yükler (atların kemikleri actors() içinde bulundu)
@@ -417,7 +416,7 @@
         if (it.kind === 'crate') { const s = 0.7; A = M4.mul(M4.translate(X, bed + P3.goodsH(it.g)[1] * s, Z), M4.mul(M4.rotY(Math.PI / 2), M4.scale(s, s, s))); }
         else if (it.kind === 'pelt') { const s = 0.75; A = M4.mul(M4.translate(X, bed + P3.peltR(it.big) * s, Z), M4.mul(M4.rotY(Math.PI / 2), M4.scale(s, s, s))); }
         else if (it.kind === 'npc') { const s = 0.55; A = M4.mul(M4.translate(X + 12 * s, bed + 2.65 * s, Z), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(s, s, s))); style = 'lie'; }
-        else { const s = 0.55, D = animalDims(it.def || {}); A = M4.mul(M4.translate(X, bed + D.W * 0.5 * s, Z), M4.mul(M4.scale(s, s, s), M4.mul(M4.rotX(Math.PI / 2), M4.translate(0, -D.yb, 0)))); style = 'yoke'; }
+        else { const s = 0.55, D = animalDims(it.def || {}, it.type); A = M4.mul(M4.translate(X, bed + D.W * 0.5 * s, Z), M4.mul(M4.scale(s, s, s), M4.mul(M4.rotX(Math.PI / 2), M4.translate(0, -D.yb, 0)))); style = 'yoke'; }
         M = M4.mul(wagonFrame(K, by), M4.mul(M4.scale(WAGON_K, WAGON_K, WAGON_K), A));
       } else {
         const HB = K.hb.get(by);
@@ -769,7 +768,7 @@
           const paw = idle?.act === 'count' ? Antics.paw(idle) : idle && idle.act === 'paw' ? Math.sin(Math.PI * Math.min(1.35, idle.a) / 0.45) ** 2 : 0;
           pose = HPOSE.motion(m, t, ph + (slot === 'horseR' ? 1.8 : 0), st, paw);
           const depth = W.waterDepth(wx, wy), swim = Swimming.blend(depth, 22);
-          if (swim) pose = POSE.mix(pose, HPOSE.swim(t, ph), swim, 13);
+          if (swim) pose = POSE.mix(pose, HPOSE.swim(t, ph), swim, HORSE_SK.n);
           root = M4.mul(M4.translate(X, -horseSink(depth, t), Z), M4.rotY(-ang));
         }
         const B = bones(); skelPose(HORSE_SK, pose, root, B); next();
@@ -782,30 +781,34 @@
       } else if (c.k === 'animal') {
         const a = c.a, d = a.def || (typeof ANIMALS !== 'undefined' && ANIMALS[a.type]) || { len: 8, wid: 3, col: '#8a7050' };
         const depth = a.dead || a.bound ? 0 : W.waterDepth(wx, wy) / scl;
-        const level = Swimming.animalLevel(d), swim = Swimming.blend(depth, level);
+        const level = D3.animalWaterline(d, a.type), swim = Swimming.blend(depth, level);
         const m = ActorMotion.sample(a, d.shape === 'horse' ? 'horse' : 'animal', t, wx, wy, ang, a, g.timeScale || 1);
         if (!a.dead && !a.bound) ang = m.ang;
         if (d.shape === 'horse') {
           // yabani at: at modeli, eyersiz
-          const HL = { col: a.skinned ? '#9a3a2a' : d.col, mane: d.col2 || '#2a1c14', blaze: false, saddle: false, bags: false, blanket: '#8a2a20' };
+          const HL = { col: a.skinned ? '#9a3a2a' : a.look?.col || d.col, mane: d.col2 || '#2a1c14', blaze: false, saddle: false, bags: false, blanket: '#8a2a20' };
           const mesh = meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL), true);
           if (!mesh) continue;
-          let pose = a.dead ? {} : HPOSE.motion(m, t, (a.id || 0) * 1.3, a);
-          if (swim) pose = POSE.mix(pose, HPOSE.swim(t, a.id || 0), swim, 13);
+          const pose = animalPose(a, t, swim, m, HORSE_SK);
           const root = a.dead ? M4.mul(M4.translate(X, 0, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6, -21), M4.rotX(Math.PI / 2)))) : M4.mul(M4.translate(X, -horseSink(depth, t), Z), M4.rotY(-ang));
           const B = bones(); skelPose(HORSE_SK, pose, root, B); next();
           out.push({ mesh, bones: B });
           if (!a.dead && (a.state === 'lassoed' || a.state === 'tied')) ropeBound(K, a, 'horse', null, false, B, sc, g);
           continue;
         }
-        const { mesh, sk } = animalMesh(a);
+        const { mesh, sk } = animalMesh(a, !a.dead && !a.bound && a.state !== 'lassoed');
+        if (!mesh) continue;
+        if (!a.dead) D3.trackAnimal(m, a, sk, wx, wy, t);
         let root;
-        if (a.dead) root = M4.mul(M4.translate(X, 0, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, d.wid * 0.45, 0), M4.mul(M4.rotX(Math.PI / 2), M4.scale(scl, scl, scl)))));
-        else {
+        if (a.dead && a.type !== 'snake') {
+          const D = animalDims(d, a.type);
+          root = M4.mul(M4.translate(X, D.W * 0.5 * scl, Z), M4.mul(M4.rotY(-ang),
+            M4.mul(M4.translate(0, 0, -D.yb * scl), M4.mul(M4.rotX(Math.PI / 2), M4.scale(scl, scl, scl)))));
+        } else {
           const sink = Math.min(depth, level) - swim * Math.min(0.28, level * 0.1) * Math.sin(t * 4 + a.id);
           root = M4.mul(M4.translate(X, -sink * scl, Z), M4.mul(M4.rotY(-ang), M4.scale(scl, scl, scl)));
         }
-        const B = bones(); skelPose(sk, a.dead ? {} : animalPose(a, t, swim, m), root, B); next();
+        const B = bones(); skelPose(sk, a.dead ? {} : animalPose(a, t, swim, m, sk), root, B); next();
         out.push({ mesh, bones: B });
         if (!a.dead && (a.state === 'lassoed' || a.state === 'tied') && d.shape !== 'snake') ropeBound(K, a, 'a', d, false, B, sc, g);
       } else if (c.k === 'car') {
@@ -911,6 +914,14 @@
         const B = bones(); B.set(M4.mul(M4.translate(L.x - L.w - sc.OX, 0, L.z - 2 - e - sc.OZ), M4.rotY(-1.25 * e)), 0); next();
         out.push({ mesh, bones: B });
       }
+    }
+    // Sürüde her kuşun kanatları ve gölgesi dünyayla aynı kamerayı izler.
+    for (const q of g.amb?.birds || []) {
+      if (!near(q.x, q.y + 36, 80)) continue;
+      const mesh = meshFor('flight', D3.flightMesh), B = bones();
+      const root = M4.mul(M4.translate(q.x - sc.OX, 60 + 0.4 * Math.sin(q.ph), q.y + 36 - sc.OZ), M4.rotY(-Math.atan2(q.vy, q.vx)));
+      skelPose(D3.flightSkel, D3.flightPose(q.ph), root, B); next();
+      out.push({ mesh, bones: B });
     }
     // yuvarlanan çalılar (kurak yerde rüzgârla gelir)
     for (const q of (g.amb && g.amb.tumbles) || []) {
@@ -1491,17 +1502,6 @@
       }
     }
   }
-  // kuş sürüleri: 2D'de yerdeki noktalarının (gölgeleri) 36 px yukarısında; 3B'de 60 birim yükseklikte
-  function birds3D(c, mx, my, VR) {
-    for (const q of G.amb.birds) {
-      const gx = q.x, gy = q.y + 36;
-      if (!inV(gx, gy, mx, my, VR + 80)) continue;
-      const sh = w2s(gx + 14, gy + 6, 0), b = w2s(gx, gy, 60), f = Math.sin(q.ph) * 2;
-      c.fillStyle = 'rgba(0,0,0,0.15)'; c.fillRect(sh[0], sh[1], 2, 1);
-      c.strokeStyle = '#1a1614'; c.lineWidth = 0.9;
-      c.beginPath(); c.moveTo(b[0] - 3, b[1] - f); c.lineTo(b[0], b[1]); c.lineTo(b[0] + 3, b[1] - f); c.stroke();
-    }
-  }
   // ateş böcekleri (iki tür): yerden biraz yukarıda
   function flies3D(c, mx, my, VR) {
     c.globalCompositeOperation = 'lighter';
@@ -1712,7 +1712,7 @@
     swap(g, 'drawWires', () => {});
     swap(FX, 'drawHigh', scr(fxHigh3D));
     swap(Juice, 'drawHigh', scr(juiceHigh3D));
-    swap(g, 'drawBirds', scr(birds3D));
+    swap(g, 'drawBirds', () => {});
     swap(g, 'drawFlies', scr(flies3D));
     swap(FX, 'drawClouds', () => {});
     swap(g, 'drawWorldUI', function (c, dt2) { worldUI(this, c, dt2); });

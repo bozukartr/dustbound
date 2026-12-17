@@ -225,8 +225,11 @@
     const PL = new K.Human(S.L, look, { seed: 21 }), SU = new K.Human(S.L, o.sully, { seed: 22 }), LN = lantern(S.L);
     const coy = [0, 1, 2].map(() => new K.Beast(S.L, 'coyote')), hen = new K.Beast(S.L, 'chicken');
     // çakalın gözleri: karanlıkta ışığı geri verir (başa bağlı iki küçük parlak nokta)
-    const shine = (() => { const d = ANIMALS.coyote, Lh = d.len * 1.25, W = d.wid * 0.85, legH = Math.max(2.4, Lh * 0.42), bodyR = Math.max(1.6, W * 0.55), y = legH + bodyR * 0.8, e = new Mesh(GLOW);
-      for (const sd of [-1, 1]) e.box(Lh * 0.62, y + bodyR * 0.62, sd * W * 0.17, 0.16, 0.14, 0.16, '#fff0a0'); return K.build(e); })();
+    const shine = (() => {
+      const { piv, s } = coy[0].sk, [x, y] = piv[16], e = new Mesh(GLOW);
+      for (const sd of [-1, 1]) e.box(x + 0.72 * s, y + 0.26 * s, sd * 0.94 * s, 0.12, 0.11, 0.1, '#fff0a0');
+      return K.build(e);
+    })();
     const hens = []; for (let k = 0; k < 6; k++) hens.push([9 + R.range(-2.5, 2.5), 8 + R.range(-1, 2.5), R.range(0, TAU), k]);
     const COOP = [9, 0.8, 6.5], FIELD = [26, 1.0, 24];
     const tl = { T: K.talk([]), a: 9 };
@@ -244,12 +247,13 @@
       S.lamp = SU.at(5, [0.6, 6.6, -4.55]);
       for (let i = 0; i < 3; i++) {
         const c = C0[i], [x, z] = cpos(c, t), [x1, z1] = cpos(c, t + 0.1), a = Math.atan2(x1 - x, z1 - z), mv = 0.45;
-        const pose = D3.animalPose({ phase: t * 3.2 + c[2], mv, id: i }, t); pose[2] = [0, 0, -0.35 + Math.sin(t * 2 + i) * 0.06];
+        const st = { phase: t * 3.2 + c[2], mv, id: i };
+        const pose = D3.animalPose(st, t, 0, st, coy[i].sk); pose[2] = [0, 0, -0.35 + Math.sin(t * 2 + i) * 0.06];
         coy[i].draw(D, coy[i].root([x, hf(x, z), z], a), pose, { bs: 1.3, yaw: a });
-        D.push([shine, M4.mul(coy[i].R, coy[i].W[2])]);
+        D.push([shine, M4.mul(coy[i].R, coy[i].W[16])]);
       }
       const fl = t > 6;
-      for (const [x, z, a, k] of hens) { const st = fl ? { phase: t * 9 + k, mv: 0.6, id: k } : { phase: 0, mv: 0, id: k, state: (k + Math.floor(t * 0.5)) % 3 ? 'eat' : 'idle' }; hen.draw(D, hen.root([x + (fl ? Math.sin(t * 3 + a) * 0.25 : 0), 0, z], a + (fl ? t * 1.5 : 0)), D3.animalPose(st, t), { bs: 0.6 }); }
+      for (const [x, z, a, k] of hens) { const st = fl ? { phase: t * 9 + k, mv: 0.6, id: k } : { phase: 0, mv: 0, id: k, state: (k + Math.floor(t * 0.5)) % 3 ? 'eat' : 'idle' }; hen.draw(D, hen.root([x + (fl ? Math.sin(t * 3 + a) * 0.25 : 0), 0, z], a + (fl ? t * 1.5 : 0)), D3.animalPose(st, t, 0, st, hen.sk), { bs: 0.6 }); }
       S.focus = run ? [pp[0], 1, pp[2]] : [0, 1.4, 5];
     };
     S.lights = (t) => [{ p: S.lamp || [-1.2, 1.0, 5.2], c: '#ffb060', i: 1.0, r: 6, flick: true }];
@@ -607,7 +611,7 @@
     const tl = { T: K.talk([]), a: 9 }, DOOR = [0, 1.3, 3.3], SUN = [12, 4, 80];
     S.dyn = (t, D) => {
       const T = tl.T;
-      for (let k = 0; k < 4; k++) { const st = { phase: t * 2 + k, mv: (k + Math.floor(t * 0.4)) % 3 ? 0 : 0.25, id: k, state: k % 2 ? 'eat' : 'idle' }; hen.draw(D, hen.root([7 + k * 0.9 + Math.sin(t * 0.3 + k) * 0.6, 0, 9 + Math.sin(k * 2) * 0.8], k + t * 0.15), D3.animalPose(st, t), { bs: 0.6 }); }
+      for (let k = 0; k < 4; k++) { const st = { phase: t * 2 + k, mv: (k + Math.floor(t * 0.4)) % 3 ? 0 : 0.25, id: k, state: k % 2 ? 'eat' : 'idle' }; hen.draw(D, hen.root([7 + k * 0.9 + Math.sin(t * 0.3 + k) * 0.6, 0, 9 + Math.sin(k * 2) * 0.8], k + t * 0.15), D3.animalPose(st, t, 0, st, hen.sk), { bs: 0.6 }); }
       HO.draw(D, HO.root([-7, 0, 14], 0.3), D3.HPOSE.graze(t, 0.7));
       SU.act(D, t, { R: SU.root([-0.95, 0.25, 5.4], 0.55), arms: deed ? 'paper' : null, talk: T, key: 'S', other: PL, otherKey: 'P', away: SUN, pointAt: DOOR, blob: false });
       if (DEED) SU.hold(D, DEED, 2);
