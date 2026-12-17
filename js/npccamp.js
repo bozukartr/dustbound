@@ -109,10 +109,7 @@ const NpcCamp = {
     if (e.asleep || e.state === 'sleep' || e.state === 'sit') this.campWake(e);
     e.down(rnd(TAKEDOWN.DOWN[0], TAKEDOWN.DOWN[1]), true);
     e.ko = true;
-    if (standing) {
-      e.ang += Math.PI;
-      e.collapse = { t: 0, dur: .92, k0: 1 };
-    }
+    if (standing) Juice.unconscious(e);
     this.noise(e.x, e.y, TAKEDOWN.NOISE, 'quiet');   // yalnız çok yakındaki uyanık biri duyar (uyuyan duymaz)
     this.skillXp('strength', 2);
     this.hintOnce('takedown', Tr`Arkadan bayılttın. Uyanmadan ${Input.glyph('work')} basılı tutarak <b>bağla</b>. Baygın ya da bağlı birini gören arkadaşı alarm verir; onu gözden uzağa taşıyabilirsin.`, 9);

@@ -2368,6 +2368,12 @@ const HY = (() => {
       fc.translate(nx - sdx, ny - sdy); sdx = nx; sdy = ny;
       if (e === P) {
         if (P.passenger) continue;   // fayton yolcuyu kendisi çizer
+        const D = Juice.playerDrop(P);
+        if (D) {
+          const p = Juice.diePose(P, D);
+          human(P.x, P.y, p.ang, P.lookNow(), Juice.dieSt(p), P);
+          continue;
+        }
         if (P.sitAt) { human(P.x, P.y, P.ang, P.lookNow(), { sit: 1, chair: false }, P); continue; }
         if (P.rise) { const p = Juice.risePose(P); if (p.stage !== 'lie') creatureShadow(fc, P.x, P.y, 2.8, 2.4, 14, sd, shk); human(P.x, P.y, p.ang, P.lookNow(), Juice.riseSt(p), P); continue; }
         if (P.mountAnim) { const A = P.mountAnim, k = Math.min(1, A.t / A.dur), hop = Math.sin(k * Math.PI) * (A.on ? 6 : 5), seated = A.on ? k > 0.7 : k < 0.3; human(P.x, P.y, P.ang, P.lookNow(), seated ? { riding: true } : { walk: P.phase, mv: 0.5 }, P, hop); continue; }

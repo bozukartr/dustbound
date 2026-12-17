@@ -433,9 +433,10 @@ const UI = {
     void e.offsetWidth; e.classList.add('show');
   },
   /* quick: kısa geçiş (otel merdiveni gibi) */
-  fade(fn, text, quick) {
+  fade(fn, text, quick, faint = false) {
     const f = this.el.fader;
     this.state = 'fade';
+    f.classList.toggle('faint', faint);
     f.classList.toggle('quick', !!quick);
     f.classList.add('on');
     $('#fader-text').textContent = text || '';
@@ -443,8 +444,8 @@ const UI = {
       try { fn(); } catch (e) { console.error(e); }
       // ekran kararmışken kasabaların bekleyen gelişimi görünmeden uygulanır (js/devworld.js)
       try { if (typeof G !== 'undefined' && G.dev && G.world) G.devFlush(true); } catch (e) { console.error(e); }
-      setTimeout(() => { f.classList.remove('on'); this.state = null; }, quick ? 320 : 900);
-    }, quick ? 280 : 600);
+      setTimeout(() => { f.classList.remove('on', 'faint'); this.state = null; }, quick ? 320 : 900);
+    }, faint ? 1550 : quick ? 280 : 600);
   },
 
   /* kararmış ekrandaki yazıyı değiştir (ör. uyku bölününce) */
@@ -3871,7 +3872,7 @@ const UI = {
     const top = Math.max(1, ...D.log.map(e => e.sum));
     const rows = D.log.map(e => {
       const sub = [e.who ? escapeHtml(e.who) : '', e.weapon && WEAPONS[e.weapon] ? WEAPONS[e.weapon].n : '', cont[e.src] ? Tr`${fmtSec(Math.max(1, e.dur))} boyunca` : e.n > 1 ? Tr('{0} isabet', e.n) : ''].filter(Boolean).join(' · ');
-      return `<div class="dl-r${e.kill ? ' kill' : ''}"><span class="dl-v">−${Math.max(1, Math.round(e.sum))}</span><span class="dl-l">${G.hurtLabel(e.src)}${sub ? `<small>${sub}</small>` : ''}</span><span class="dl-t">${e.kill ? Tr('ölümcül') : e.ago < 1 ? Tr('az önce') : Tr`${fmtSec(e.ago)} önce`}</span><span class="dl-bar"><i style="width:${Math.round(e.sum / top * 100)}%"></i></span></div>`;
+      return `<div class="dl-r${e.kill ? ' kill' : ''}"><span class="dl-v">−${Math.max(1, Math.round(e.sum))}</span><span class="dl-l">${escapeHtml(G.hurtLabel(e.src))}${sub ? `<small>${sub}</small>` : ''}</span><span class="dl-t">${e.kill ? Tr('ölümcül') : e.ago < 1 ? Tr('az önce') : Tr`${fmtSec(e.ago)} önce`}</span><span class="dl-bar"><i style="width:${Math.round(e.sum / top * 100)}%"></i></span></div>`;
     }).join('') || `<div class="dl-none">${Tr('Kayıtlı bir hasar yok.')}</div>`;
     const cost = hard ? `<div class="ds-hard">${Tr('Bu hayat burada biter; kaydı silindi.')}</div>`
       : [`${g('coin')}${D.money >= 0.01 ? Tr`Cebindeki paranın dörtte biri: <b>−${fmtMoney(D.money * 0.25)}</b>` : Tr('Cebinde para yok; para kaybetmezsin')}`,
@@ -3884,13 +3885,25 @@ const UI = {
       + (tip ? `<div class="ds-tip">${g('question', '#e8c070')}${tip}</div>` : '');
   },
   showDeath() {
+    if (document.querySelector('.deathscreen')) return;
     const el = el_('div', 'modal deathscreen');
     const hard = G.difficulty === 'hard', det = this.deathDetails(), cp = G.scnCanRetry();   // görevde öldün: son kontrol noktası (js/scenario.js)
-    el.innerHTML = `<div class="ds-inner${det ? ' full' : ''}"><div class="ds-t">${Tr`ÖLDÜN`}</div><div class="ds-rule"></div><div class="ds-c">${Tr`Ölüm sebebi: ${G.deathCause}`}</div>${det}<div class="ds-a">${Tr`${G.player.name}, ${G.age} yaşında`}</div>
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-labelledby', 'ds-title');
+    el.innerHTML = `<div class="ds-inner${det ? ' full' : ''}">
+      <div class="ds-t" id="ds-title">${Tr`ÖLDÜN`}</div>
+      <div class="ds-rule" aria-hidden="true"></div>
+      <div class="ds-record">
+        <canvas width="160" height="192" aria-hidden="true"></canvas>
+        <div><div class="ds-a">${Tr`${escapeHtml(G.player.name)}, ${G.age} yaşında`}</div>
+        <div class="ds-c">${Tr`Ölüm sebebi: ${escapeHtml(G.deathCause)}`}</div></div>
+      </div>${det}
       <div class="ds-items">${cp ? `<div class="p-item nav pref" id="ds-cp">${Tr('Kontrol Noktasından Tekrar Dene')}</div>` : ''}<div class="p-item nav ${cp ? '' : 'pref'}" id="ds-cont">${hard ? Tr('Hayatının Özeti') : Tr('Devam Et (Doktor)')}</div>${!hard ? `<div class="p-item nav" id="ds-legacy">${Tr`Bu Hayatı Bitir`}</div>` : ''}<div class="p-item nav" id="ds-menu">${Tr`Ana Menü`}</div></div></div>`;
+    Spr.portrait($('canvas', el).getContext('2d'), 160, 192, G.player.look, G.age);
     document.body.classList.add('dying');
     const m = this.makeModal(el, { onBack: () => {}, onClose: () => document.body.classList.remove('dying') });
     this.push(m);
+    el.scrollTop = 0;
     $('#ds-cont', el).onclick = () => { this.pop(m); if (hard) { G.deleteSave(); this.showLegacy(); } else G.respawn(); };
     if (cp) $('#ds-cp', el).onclick = () => { this.pop(m); G.scnDeathRetry(); };
     const lg = $('#ds-legacy', el);

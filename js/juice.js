@@ -311,23 +311,49 @@ const Juice = {
      oturduğu yerden geriye yığılır. Kalkmanın tersi; yalnız görünüş (ceset ilk andan ceset sayılır). Patlamada savrulur,
      eyerden vurulan düşer, yerde yatan zaten yatıyor: bunlarda oynamaz. */
   DIE_T: 0.8,
-  die(e, how, ps) {
+  // Saldırganın tersine, yönü bilinmiyorsa sırtüstü.
+  fallDirection(e, by) {
+    return Number.isFinite(by?.x) && Number.isFinite(by.y) && (by.x !== e.x || by.y !== e.y)
+      ? Math.atan2(e.y - by.y, e.x - by.x) : e.ang + Math.PI;
+  },
+  playerFall(P, mode, cause, by) {
+    const soft = mode === 'faint' || ['hunger', 'thirst', 'heat', 'cold', 'sick', 'tired', 'zehir'].includes(cause);
+    const k0 = P.sitAt ? 0.5 : P.rise ? clamp(P.rise.t / P.rise.dur, 0, 1) : 1;
+    P.mountAnim = P.rise = P.sitAt = null;
+    P.aiming = false;
+    return P.lastFall = { mode, soft, start: performance.now(), t: 0, dur: soft ? 1.12 : 0.9,
+      k0, face: P.ang, dir: this.fallDirection(P, by) };
+  },
+  playerDrop(P) {
+    // Bayılmada dünya saati durur. Geçiş ve kararma aynı gerçek zamanı izler.
+    const D = P.lastFall;
+    if (!D || G.state !== D.mode) return null;
+    D.t = Math.min(D.dur, (performance.now() - D.start) / 1000);
+    return D;
+  },
+  unconscious(e, by) {
+    if (e.fall || e.hop || e.mounted || e.held) return;
+    e.collapse = { t: 0, dur: 0.95, k0: 1, face: e.ang, soft: true };
+    e.ang = this.fallDirection(e, by);
+    e.rise = null;
+  },
+  die(e, how, ps, by) {
     if (how === 'explosion' || e.fall || e.hop || e.mounted || e.bound || !this.near(e)) return;
     if (ps === 'hurt' || ps === 'sleep' || ps === 'downed' || ps === 'lassoed' || ps === 'tied') return;
     const sit = ps === 'sit';
-    e.die = { t: 0, dur: sit ? 0.5 : this.DIE_T, k0: sit ? 0.5 : 1 };
-    e.ang += Math.PI;   // sırtüstü düşer (baş geriye); kurşun savurursa yönü knock belirler
+    e.die = { t: 0, dur: sit ? 0.5 : this.DIE_T, k0: sit ? 0.5 : 1, face: e.ang };
+    e.ang = this.fallDirection(e, by);   // sırtüstü düşer (baş geriye); kurşun savurursa yönü knock belirler
     e.rise = null;
   },
-  diePose(e) {
-    const D = e.collapse || e.die, k = D.k0 * (1 - Math.min(1, D.t / D.dur)), p = this._dp || (this._dp = { stage: '', ang: 0, q: 0 }), face = e.ang + Math.PI;
-    if (k < 0.14) { p.stage = 'lie'; p.ang = e.ang; p.q = 0; }
+  diePose(e, D = e.collapse || e.die) {
+    const dir = D.dir ?? e.ang, k = D.k0 * (1 - Math.min(1, D.t / D.dur)), p = this._dp || (this._dp = { stage: '', ang: 0, q: 0 }), face = dir + Math.PI;
+    if (k < 0.14) { p.stage = 'lie'; p.ang = dir; p.q = 0; }
     else if (k < 0.5) { p.stage = 'sit'; p.ang = face; p.q = (k - 0.14) / 0.36; }
     else if (k < 0.76) { p.stage = 'kneel'; p.ang = face; p.q = 0; }
     else { p.stage = 'stagger'; p.q = (k - 0.76) / 0.24; p.ang = face + (1 - p.q) * 0.35 * (e.id % 2 ? 1 : -1); }   // sendelerken gövde döner
     return p;
   },
-  dieSt(p) { return p.stage === 'sit' ? { sit: p.q } : p.stage === 'kneel' ? { kneel: 'clutch' } : p.q > 0.55 ? {} : { crouch: true }; },
+  dieSt(p) { return p.stage === 'lie' ? { lying: true, noPool: true } : p.stage === 'sit' ? { sit: p.q } : p.stage === 'kneel' ? { kneel: 'clutch' } : p.q > 0.55 ? {} : { crouch: true }; },
   // uyuyanın başından yükselen "z"ler (iki çizici ortak; dünya koordinatında)
   sleepZ(ctx, e) {
     const a = e.ang + Math.PI, hx = e.x + Math.cos(a) * 6, hy = e.y + Math.sin(a) * 6 - 3;

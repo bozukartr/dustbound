@@ -603,6 +603,12 @@ const G = {
     try {
       if (this.state === 'play' || this.state === 'dead') this.update(dt);
       UI.update(dt);
+      const ending = this.state === 'dead' || this.state === 'faint' ? this.state : '';
+      if (this._ending !== ending) {
+        this._ending = ending;
+        document.body.classList.toggle('fall-death', ending === 'dead');
+        document.body.classList.toggle('fall-faint', ending === 'faint');
+      }
       this.hyOk = false;
       // harita ekranı bütün ekranı kapatır (opak): altındaki dünya çizilmez
       if (this.world && this.player && (this.state === 'play' || this.state === 'dead' || this.state === 'faint') && !UI.mapShown()) this.render(dt);
@@ -1669,6 +1675,7 @@ const G = {
   /* ---------------- Ölüm & yeniden doğma ---------------- */
   respawn() {
     const P = this.player;
+    P.lastFall = null;
     const t = this.nearestTown(P.x, P.y, t => t.buildings.some(b => b.type === 'doctor'));
     const doc = t.buildings.find(b => b.type === 'doctor');
     const lost = P.money * 0.25;
