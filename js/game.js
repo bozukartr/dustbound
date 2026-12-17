@@ -612,7 +612,9 @@ const G = {
       // Çarkın girdisi ve simülasyon her karede işler. Beşte bir hızdaki arka planı
       // en çok 20 Hz çiz, seçim bırakılır bırakılmaz tam hıza dön.
       const wheel = this.wheelOpen && this.state === 'play' && !UI.isModal();
-      if (!wheel || this._wheelDrawAt === undefined || ts >= this._wheelDrawAt - 0.5) {
+      // Açılışta son dünya karesini koru, çark 3B çizimi beklemesin.
+      if (wheel && this._wheelDrawAt === undefined) this._wheelDrawAt = ts + 1000 / 60;
+      if (!wheel || ts >= this._wheelDrawAt - 0.5) {
         this._wheelDrawAt = wheel ? ts + 50 : undefined;
         this.hyOk = false;
         if (this.world && this.player && (this.state === 'play' || this.state === 'dead' || this.state === 'faint') && !UI.mapShown()) this.render(dt + (this._wheelDt || 0));
@@ -837,7 +839,7 @@ const G = {
     if (this.wheelStart != null) {
       if (I.pressed('pause')) { this.cancelWheel(); return; }
       if (!I.down('wheel')) { this.wheelStart = null; this.quickWeapon(); return; }
-      if (performance.now() - this.wheelStart >= 165) {
+      if (performance.now() - this.wheelStart >= 120) {
         this.wheelStart = null;
         this.wheelOpen = this.wheelHold = true;
         UI.openWheel();

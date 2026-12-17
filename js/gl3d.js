@@ -1238,21 +1238,35 @@ void main(){
       // kenarları ve taçlardaki gölge benekleri kıpırdamaz
       const cx = Math.round((K.cx + K.s * 20) / 32) * 32, cz = Math.round((K.cz + K.c * 20) / 32) * 32;
       const R = Math.hypot(vwU, vgU) * 0.5 + 130;
-      const lup = Math.abs(sd[1]) > 0.98 ? [0, 0, -1] : [0, 1, 0];
-      let LV = M4.lookAt(V3.add([cx, 0, cz], V3.mul(sd, R * 2)), [cx, 0, cz], lup);
-      const texel = 2 * R / this.SH;
-      const lc = M4.xform(LV, [cx, 0, cz]);
-      const snap = M4.translate(Math.round(lc[0] / texel) * texel - lc[0], Math.round(lc[1] / texel) * texel - lc[1], 0);
-      LV = M4.mul(snap, LV);
-      const LP = M4.ortho(-R, R, -R, R, 1, R * 4);
-      const LVP = M4.mul(LP, LV);
+      // Çarkta dünya yavaşlar. Sabit görünümde gölge dokusunu ve ona ait
+      // ışık matrisini birlikte sakla. Normal oyunda her karede yenilenir.
+      const shadow = env.sunK > 0.01 && shq > 0;
+      const prev = this.wheelShadow;
+      const reuse = view.wheel && shadow && prev && t >= prev.t && t - prev.t < .15 - 1e-6 &&
+        prev.scene === scene && prev.terrain === scene.parts[0] && prev.count === scene.parts.length &&
+        prev.cx === cx && prev.cz === cz && prev.R === R && prev.size === this.SH &&
+        prev.s === K.s && prev.c === K.c && V3.dot(prev.sd, sd) > .9999;
+      let LVP;
+      if (reuse) LVP = prev.LVP;
+      else {
+        const lup = Math.abs(sd[1]) > 0.98 ? [0, 0, -1] : [0, 1, 0];
+        let LV = M4.lookAt(V3.add([cx, 0, cz], V3.mul(sd, R * 2)), [cx, 0, cz], lup);
+        const texel = 2 * R / this.SH;
+        const lc = M4.xform(LV, [cx, 0, cz]);
+        const snap = M4.translate(Math.round(lc[0] / texel) * texel - lc[0], Math.round(lc[1] / texel) * texel - lc[1], 0);
+        LV = M4.mul(snap, LV);
+        const LP = M4.ortho(-R, R, -R, R, 1, R * 4);
+        LVP = M4.mul(LP, LV);
+        this.wheelShadow = view.wheel && shadow
+          ? { scene, terrain: scene.parts[0], count: scene.parts.length, cx, cz, R, size: this.SH, s: K.s, c: K.c, sd, LVP, t }
+          : null;
+      }
       let draws = 0;
       // gölge geçişinde görünen alanın dışındaki yüksek nesneler de çizilir (gölgesi içeri düşebilir). Düşük gölgede
       // (telefon) pay dar: uzaktaki nesnenin uzun gölgesi ekranın kenarında geç belirebilir, karşılığında geçiş hafifler
       const shPad = shq >= 2 ? R * 0.9 : 110;
       // Ekrana izdüşen kutu ve gölgesinin ulaşabileceği aralık. Işık yönünün tersine
       // zemin hizasına kadar uzat; rüzgâr, normal kayması, yumuşatma ve zemin altı için pay bırak.
-      const shadow = env.sunK > 0.01 && shq > 0;
       const elevation = Math.max(0.01, sd[1]);
       const sx = -(K.c * sd[0] - K.s * sd[2]) / elevation;
       const sy = K.st * (K.s * sd[0] + K.c * sd[2]) / elevation - K.ct;
@@ -1265,7 +1279,7 @@ void main(){
         const w = halfW + Math.abs(K.c) * dx + Math.abs(K.s) * dz;
         const h = halfH + K.ct * dy + K.st * (Math.abs(K.s) * dx + Math.abs(K.c) * dz);
         const main = Math.abs(u) < w + 8 && Math.abs(v) < h + 8 ? MAIN : 0;
-        if (!shadow || (!actor && (Math.abs(u) >= w + shPad || Math.abs(v) >= h + shPad))) return main;
+        if (reuse || !shadow || (!actor && (Math.abs(u) >= w + shPad || Math.abs(v) >= h + shPad))) return main;
         if (main || sd[1] <= 0.01) return main | SHADOW;
         const drop = Math.max(0, b[4] + 16), du = sx * drop, dv = sy * drop;
         return u + Math.min(0, du) < w + 12 && u + Math.max(0, du) > -w - 12 &&
@@ -1278,13 +1292,15 @@ void main(){
       const drawParts = (pr, pass) => {
         const U = pr.U;
         gl.uniform1i(U.uAnimated, 0);
+        // Aynı programdaki ardışık parçalar çoğunlukla aynı değerleri kullanır.
+        let cut, height, lit, hole;
         for (let i = 0; i < np; i++) {
           if (!(flags[i] & pass)) continue;
           const P = scene.parts[i];
-          gl.uniform1f(U.uCutOn, P.cut ? 1 : 0);
-          gl.uniform1f(U.uCutH, P.cutH || 6);
-          if (U.uWinLit) gl.uniform1f(U.uWinLit, P.winLit ? 1 : 0);
-          if (U.uHoleAll) gl.uniform1f(U.uHoleAll, P.holeAll ? 1 : 0);
+          if (cut !== !!P.cut) { cut = !!P.cut; gl.uniform1f(U.uCutOn, cut ? 1 : 0); }
+          if (height !== (P.cutH || 6)) { height = P.cutH || 6; gl.uniform1f(U.uCutH, height); }
+          if (U.uWinLit && lit !== !!P.winLit) { lit = !!P.winLit; gl.uniform1f(U.uWinLit, lit ? 1 : 0); }
+          if (U.uHoleAll && hole !== !!P.holeAll) { hole = !!P.holeAll; gl.uniform1f(U.uHoleAll, hole ? 1 : 0); }
           P.mesh.draw(); draws++;
         }
         gl.uniform1f(U.uCutOn, 0);
@@ -1308,18 +1324,20 @@ void main(){
         gl.uniform1f(U.uShadowPass, shadowPass ? 1 : 0);
         gl.uniform2f(U.uCamH, K.s, K.c);
       };
-      // 1) gölge
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFB);
-      gl.viewport(0, 0, this.SH, this.SH);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
       gl.disable(gl.CULL_FACE);
-      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2.0);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      for (let i = 0; i < 3; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); }
-      gl.useProgram(this.pShadow.p);
-      common(this.pShadow, true);
-      if (shadow) drawParts(this.pShadow, SHADOW);   // kapalıyken harita boş: her yer aydınlık
-      gl.disable(gl.POLYGON_OFFSET_FILL);
+      // 1) gölge
+      if (!reuse) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFB);
+        gl.viewport(0, 0, this.SH, this.SH);
+        gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2.0);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        for (let i = 0; i < 3; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); }
+        gl.useProgram(this.pShadow.p);
+        common(this.pShadow, true);
+        if (shadow) drawParts(this.pShadow, SHADOW);   // kapalıyken harita boş: her yer aydınlık
+        gl.disable(gl.POLYGON_OFFSET_FILL);
+      }
       // 2) G-tamponu
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.gFB);
       gl.viewport(0, 0, lw, lh);

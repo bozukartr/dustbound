@@ -244,6 +244,22 @@
       gun: !!st.hasGun, backGun: !!st.backGun, rod: st.hold === 'rod', broom: st.hold === 'broom', paper: st.hold === 'paper',
     };
   }
+  // humanLook sabit alanlı bir kayıt verir. Görünüş değişmedikçe aynı
+  // oyuncu veya kasabalı için her karede uzun bir JSON anahtarı üretme.
+  const liveLooks = new WeakMap();
+  function liveKey(actor, look) {
+    const prev = actor && liveLooks.get(actor);
+    if (prev) {
+      let same = true;
+      for (const field in look) {
+        if (prev.look[field] !== look[field]) { same = false; break; }
+      }
+      if (same) return prev.key;
+    }
+    const key = 'live|' + JSON.stringify(look);
+    if (actor) liveLooks.set(actor, { look, key });
+    return key;
+  }
   // canlı ağları görünüşe göre önbellekte; uzun süre görünmeyenler atılır (kasabadan gelip geçenler birikmesin)
   /* lazy: yeni ağ kurulacaksa ve bu karede kurulan ağlar 3 ms'yi doldurduysa null (canlı bu karede çizilmez, sonraki
      karelerde kurulur). Kasabaya girince her kasabalının görünüşü ayrı ağ olduğundan onlarca ağ aynı karede kuruluyordu
@@ -465,11 +481,22 @@
     const bones = K.bones(); bones.set(m,0); K.next();
     K.out.push({ mesh, bones });
   }
+  // Sabit tutuşu bir kez çöz. Eğilme ve tepme yalnızca o karenin pozuna eklenir.
+  const gunPoses = {};
+  function gunPose(kind) {
+    if (gunPoses[kind]) return gunPoses[kind];
+    const target = {};
+    if (kind === 'long') {
+      reach(target, 1, [2.8,16.1,1.1]);
+      reach(target, -1, [6.2,16.45,.76]);
+    } else reach(target, 1, [7.1,16.35,2.05]);
+    return (gunPoses[kind] = target);
+  }
   // Elde tutulan silahın ağı bir kez kurulur. Konumu, sağ avucun bu
   // karedeki dönüşümünden gelir. Atış hesabı görsel tepmeyi kullanmaz.
   function heldGun(K, B, P, ang, lift, kick) {
     const long = P.W.kind === 'long', double = !!P.W.pellets, length = long ? (double ? 9 : 11) : 5;
-    const mesh = meshFor('firearm|' + P.weapon, () => {
+    const mesh = meshFor('firearm|' + length + (P.W.scope ? '|scope' : ''), () => {
       const m = new Mesh(800), iron = C('#423e3d'), steel = C('#85878a'), wood = C('#874928'), brass = C('#be9453');
       m.tube([-.42,-1.32,0],[.06,.55,0],.45,.38,wood,{seg:7});
       m.box(.7, .67, 0, 1.25, .43, .44, iron);
@@ -639,7 +666,7 @@
         if (gun && P.W.kind === 'long') L.backGun = false;
         const fishing = c.e === P && st.hold === 'rod' && g.fishing;
         if (fishing) L.rod = false; // dynamic rod replaces the rigid NPC prop
-        const key = 'live|' + JSON.stringify(L);
+        const key = liveKey(c.e, L);
         const mesh = meshFor(key, () => buildHuman(L, true), c.e !== P);
         if (!mesh || (c.e && c.e !== P && skipH.has(c.e))) continue;
         const ph = ((c.e && c.e.id) || 0) * 1.7;
@@ -679,7 +706,7 @@
           motion.gunTime = t;
           if (!gun || (st.reload && !firing)) motion.raise = 0;
           else if (firing) motion.raise = 1;
-          else motion.raise = clamp((motion.raise || 0) + dtGun * (st.aim ? 8 : -6), 0, 1);
+          else motion.raise = clamp((motion.raise || 0) + dtGun * (st.aim ? 10 : -8), 0, 1);
         }
         const lift = gun ? ActorMotion.ease(motion.raise) : 0;
         const kick = firing ? 1 - ActorMotion.ease(age / .18) : 0;
@@ -767,15 +794,11 @@
         if (grip) pose[2][2] -= 0.22 * grip;
         if (lift && !lie) {
           const long = P.W.kind === 'long';
-          const target = {};
-          if (long) {
-            reach(target, 1, [2.8,16.1,1.1], 'stock');
-            reach(target, -1, [6.2,16.45,.76], 'barrel');
-          } else reach(target, 1, [7.1,16.35,2.05], 'pistol');
+          const target = gunPose(P.W.kind);
           for (let j = long ? 4 : 6; j <= 7; j++) {
             const a = pose[j] || [0,0,0], b = target[j];
-            if (j === 4 || j === 6) b[2] += CROUCH.lean * ck + kick * (long ? .07 : .14);
-            pose[j] = [lerp(a[0], b[0], lift), lerp(a[1], b[1], lift), lerp(a[2], b[2], lift)];
+            const offset = j === 4 || j === 6 ? CROUCH.lean * ck + kick * (long ? .07 : .14) : 0;
+            pose[j] = [lerp(a[0], b[0], lift), lerp(a[1], b[1], lift), lerp(a[2], b[2] + offset, lift)];
           }
           if (pose[2]) pose[2][2] += kick * .055;
           pose[3] = [0, (long ? .13 : .04) * lift, CROUCH.lean * ck * .8 - kick * .06];
@@ -1770,7 +1793,7 @@
     // harabenin mahzeni: yapının dışı karanlık (gl3d uCel)
     const CBv = g.cellarB ? g.cellarB() : null;
     const cellar = CBv ? [CBv.x * 16 - sc.OX + 1, CBv.y * 16 - sc.OZ + 1, (CBv.x + CBv.w) * 16 - sc.OX - 1, (CBv.y + CBv.h) * 16 - sc.OZ - 1] : null;
-    const view = { lw, lh, ds, cam, indoor, cellar, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc), shadows: g.settings.shadows };
+    const view = { lw, lh, ds, cam, wheel: g.wheelOpen, indoor, cellar, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc), shadows: g.settings.shadows };
     S.view = view;
     // ışık sayısı (Ayarlar → Grafik → Işık Sayısı): Düşük 6, Orta 10 (telefon), en yükseğinde hepsi; en yakınlar ve
     // iç mekânınkiler önce (lightsOf sıralar)
@@ -1818,7 +1841,7 @@
     swap(g, 'drawBirds', () => {});
     swap(g, 'drawFlies', scr(flies3D));
     swap(FX, 'drawClouds', () => {});
-    swap(g, 'drawWorldUI', function (c, dt2) { worldUI(this, c, dt2); });
+    swap(g, 'drawWorldUI', function (c, dt2) { worldUI(this, c, dt2, vis); });
     swap(Juice, 'drawGlow', scr(glow3D));
     ctx.setTransform(ds, 0, 0, ds, 0, 0);
     try { g.renderTail(ctx, dt, x0, y0, x1, y1, [], false, weather3D, env); } finally { for (let i = swaps.length - 1; i >= 0; i--) { const [o, k, f] = swaps[i]; o[k] = f; } ctx.setTransform(1, 0, 0, 1, 0, 0); }
@@ -1960,7 +1983,7 @@
 
   /* dünya arayüzü (G.drawWorldUI'nin 3B kamera hâli): nişangâh ve kilit köşeleri gövde hizasında, etkileşim ve hikâye
      işaretleri hedefin başının üstünde, yapı önizlemesi zemindeki eğik dikdörtgen */
-  function worldUI(g, c, dt) {
+  function worldUI(g, c, dt, vis) {
     const P = g.player, x0 = g.cam.ox, y0 = g.cam.oy, K = S.cam;
     RP.begin(c);
     RP.st.snap = true;
@@ -2002,7 +2025,6 @@
         const hk = gun ? g.hgAim(P) : g.hgK(P, { x: rx, y: ry });
         const far = mouseAim && P.W?.range && d > P.W.range * (gun ? g.hgRangeK(hk) : 1) + 4;   // menzil dışı: mermi oraya ulaşmaz
         let enemy = false;
-        for (const e of g.ents) if (!e.dead && (e.kind === 'animal' || e.kind === 'npc') && (e.x - rx) ** 2 + (e.y - ry) ** 2 < 64) { enemy = true; break; }
         const L = P.lockTarget;
         if (L && !L.dead && (P.aiming || P.rsAim)) {
           const hostile = P.targetClass(L) >= 2.5, r = (L.r || 4) + 4 + Math.sin(g.t * 8) * 0.6;
@@ -2010,6 +2032,10 @@
           X.fillStyle = hostile ? '#ff4a3a' : 'rgba(255,255,255,0.95)';
           for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { X.fillRect(L.x + sx * r - (sx > 0 ? 2 : 0), L.y + sy * r - (sy > 0 ? 0.6 : 0), 2.6, 0.9); X.fillRect(L.x + sx * r - (sx > 0 ? 0.6 : 0), L.y + sy * r - (sy > 0 ? 2 : 0), 0.9, 2.6); }
           enemy = hostile;
+        } else {
+          for (const e of vis) {
+            if (!e.dead && (e.kind === 'animal' || e.kind === 'npc') && dist2(e.x, e.y, rx, ry) < 64) { enemy = true; break; }
+          }
         }
         base(rx, ry, AIM_H);
         // menzil dışında soluk

@@ -179,6 +179,16 @@ const UI = {
       }
     }
     if (G.state === 'play' || G.state === 'dead') {
+      // Çarkın altında radar ve dünya işaretleri 10 Hz. Kapanışta kalan süreyi işle.
+      if (G.wheelOpen && G.state === 'play' && !m) {
+        this._wheelHudDt = (this._wheelHudDt || 0) + dt;
+        if (this._wheelHudDt < .1) return;
+        dt = this._wheelHudDt;
+        this._wheelHudDt = 0;
+      } else if (this._wheelHudDt) {
+        dt += this._wheelHudDt;
+        this._wheelHudDt = 0;
+      }
       // genişletilmiş HUD: radar uzaklaşır, değerler ve konum bilgisi görünür
       if (this.hudX > 0) this.hudX -= dt;
       const xt = this.hudX > 0 && G.state === 'play' ? 1 : 0;
@@ -1799,7 +1809,7 @@ const UI = {
     Audio_.tone(500, 0.1, 'sine', 0.05);
     this.renderWheel();
   },
-  // İki sayfanın sabit çizimini birer kez kur. Yalnızca etkin sayfa DOM'da kalır.
+  // İki sayfanın sabit çizimini birer kez kur. Sayfa değişince yalnızca görünürlük değişir.
   buildWheel(page) {
     const N = this.wheelSlots(page).length;
     const rin = 96, rout = 232, gap = 0.035;
@@ -1812,19 +1822,22 @@ const UI = {
       slots += `<div class="wh-slot${page ? ' items' : ''}" data-i="${i}" style="left:calc(50% + ${cx.toFixed(1)}px);top:calc(50% + ${cy.toFixed(1)}px)"></div>`;
     }
     const root = document.createElement('div');
+    root.className = 'wh-page';
     root.innerHTML = `<svg class="wh-svg" viewBox="-260 -260 520 520">
-        <defs><radialGradient id="whSel" cx="0" cy="0" r="240" gradientUnits="userSpaceOnUse"><stop offset="0.35" stop-color="#5a0a06"/><stop offset="1" stop-color="#b3180f"/></radialGradient>
-        <radialGradient id="whBg" cx="0" cy="0" r="240" gradientUnits="userSpaceOnUse"><stop offset="0.35" stop-color="rgba(8,6,4,0.9)"/><stop offset="1" stop-color="rgba(24,18,12,0.86)"/></radialGradient></defs>
+        <defs><radialGradient id="whSel${page}" cx="0" cy="0" r="240" gradientUnits="userSpaceOnUse"><stop offset="0.35" stop-color="#5a0a06"/><stop offset="1" stop-color="#b3180f"/></radialGradient>
+        <radialGradient id="whBg${page}" cx="0" cy="0" r="240" gradientUnits="userSpaceOnUse"><stop offset="0.35" stop-color="rgba(8,6,4,0.9)"/><stop offset="1" stop-color="rgba(24,18,12,0.86)"/></radialGradient></defs>
         <circle r="244" fill="none" stroke="rgba(201,164,92,0.22)" stroke-width="1.5"/>
         <circle r="250" fill="none" stroke="rgba(201,164,92,0.1)" stroke-width="6"/>
         ${wedges}
         <circle r="90" fill="rgba(10,8,6,0.94)" stroke="rgba(201,164,92,0.45)" stroke-width="1.5"/>
         <circle r="84" fill="none" stroke="rgba(201,164,92,0.15)" stroke-width="1"/>
-        <path id="wh-ptr" d="M0 -100 L-9 -112 L9 -112Z" fill="#e6c27a"/>
-      </svg>${slots}<div id="wheel-center" class="wh-center"></div>
+        <path class="wh-ptr" d="M0 -100 L-9 -112 L9 -112Z" fill="#e6c27a"/>
+      </svg>${slots}<div class="wh-center"></div>
       <div class="wh-tabs"><span></span><i></i><span></span></div>`;
-    return { nodes: [...root.children], slots: root.querySelectorAll('.wh-slot'), wedges: root.querySelectorAll('.wh-w'),
-      tabs: root.querySelectorAll('.wh-tabs span'), pointer: root.querySelector('#wh-ptr'), center: root.querySelector('#wheel-center'), sel: -1 };
+    root.style.setProperty('--wh-bg', `url(#whBg${page})`);
+    root.style.setProperty('--wh-sel', `url(#whSel${page})`);
+    return { root, slots: root.querySelectorAll('.wh-slot'), wedges: root.querySelectorAll('.wh-w'),
+      tabs: root.querySelectorAll('.wh-tabs span'), pointer: root.querySelector('.wh-ptr'), center: root.querySelector('.wh-center'), sel: -1 };
   },
   refreshWheelSlot(i) {
     const page = this.wheelPage, view = this._wheelViews[page], slot = view.slots[i];
@@ -1844,7 +1857,12 @@ const UI = {
     const views = this._wheelViews || (this._wheelViews = []);
     const view = views[page] || (views[page] = this.buildWheel(page));
     const sc = Math.min(1.25, Math.min(innerWidth, innerHeight) * 0.86 / 540);
-    if (ring.firstElementChild !== view.nodes[0]) ring.replaceChildren(...view.nodes);
+    if (!view.root.parentNode) ring.append(view.root);
+    if (this._wheelActive !== view) {
+      if (this._wheelActive) this._wheelActive.root.setAttribute('aria-hidden', 'true');
+      view.root.removeAttribute('aria-hidden');
+      this._wheelActive = view;
+    }
     for (let i = 0; i < view.slots.length; i++) this.refreshWheelSlot(i);
     [Tr('Silahlar'), Tr('Eşyalar')].forEach((label, i) => {
       if (view.tabs[i].textContent !== label) view.tabs[i].textContent = label;
@@ -1907,6 +1925,7 @@ const UI = {
         if (!force) Audio_.ui('move');
         view.wedges[prev].classList.remove('sel');
         view.slots[prev].classList.remove('sel');
+        view.slots[prev]._panel.setAttribute('aria-hidden', 'true');
       }
       view.sel = sel;
       view.wedges[sel].classList.add('sel');
@@ -1917,13 +1936,15 @@ const UI = {
     const c = view.center;
     const setCenter = html => {
       const slot = view.slots[sel];
+      if (!slot._panel) {
+        slot._panel = document.createElement('div');
+        c.append(slot._panel);
+      }
       if (slot._details !== html) {
         slot._details = html;
-        const node = document.createElement('div');
-        node.innerHTML = html;
-        slot._panel = node;
+        slot._panel.innerHTML = html;
       }
-      if (c.firstElementChild !== slot._panel) c.replaceChildren(slot._panel);
+      slot._panel.removeAttribute('aria-hidden');
     };
     const nav = E.length > 1 ? `<div class="whc-nav">${Input.device === 'pad' ? Input.padGlyph(PS.LEFT) : '◀'} ${E.findIndex(x => x.id === e.id) + 1} / ${E.length} ${Input.device === 'pad' ? Input.padGlyph(PS.RIGHT) : '▶'}</div>` : '';
     if (!e) { setCenter(`<div class="whc-cat">${sl ? sl.n : ''}</div><div class="whc-n dim">${Tr`Boş`}</div><div class="whc-hint">${page ? Tr('Bu türde eşyan yok') : Tr('Bu yuvada silahın yok')}</div>`); return; }
