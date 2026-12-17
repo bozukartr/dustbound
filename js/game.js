@@ -609,10 +609,16 @@ const G = {
         document.body.classList.toggle('fall-death', ending === 'dead');
         document.body.classList.toggle('fall-faint', ending === 'faint');
       }
-      this.hyOk = false;
-      // harita ekranı bütün ekranı kapatır (opak): altındaki dünya çizilmez
-      if (this.world && this.player && (this.state === 'play' || this.state === 'dead' || this.state === 'faint') && !UI.mapShown()) this.render(dt);
-      else if (this.state === 'menu') { if (FX.drunkCss) FX.clearCss(); UI.menuBg(dt); }
+      // Çarkın girdisi ve simülasyon her karede işler. Beşte bir hızdaki arka planı
+      // en çok 20 Hz çiz, seçim bırakılır bırakılmaz tam hıza dön.
+      const wheel = this.wheelOpen && this.state === 'play' && !UI.isModal();
+      if (!wheel || this._wheelDrawAt === undefined || ts >= this._wheelDrawAt - 0.5) {
+        this._wheelDrawAt = wheel ? ts + 50 : undefined;
+        this.hyOk = false;
+        if (this.world && this.player && (this.state === 'play' || this.state === 'dead' || this.state === 'faint') && !UI.mapShown()) this.render(dt + (this._wheelDt || 0));
+        else if (this.state === 'menu') { if (FX.drunkCss) FX.clearCss(); UI.menuBg(dt); }
+        this._wheelDt = 0;
+      } else this._wheelDt = (this._wheelDt || 0) + dt;
       // köşe karartması: melez çizim dünyayı çizdiyse son ışık geçişinde, değilse sayfadaki katman (#fx-vignette)
       if (this._glv !== this.hyOk) { this._glv = this.hyOk; document.body.classList.toggle('glvig', this.hyOk); }
     } catch (e) {
@@ -655,7 +661,7 @@ const G = {
   update(dt) {
     const P = this.player, I = Input;
     // hikâye sinematiği oynarken dünya bekler
-    if (this.cine) { this.cancelWheel(); this.uiBlocksMove = true; return; }
+    if (this.cine) { P.pendingShot = null; this.cancelWheel(); this.uiBlocksMove = true; return; }
     const modal = UI.isModal() || UI.state === 'fade';
     this.uiBlocksMove = modal || this.state !== 'play';
     if (this.binoc) { if (modal || this.state !== 'play') this.binocOff(); else this.binocUpdate(dt); }
@@ -664,9 +670,13 @@ const G = {
     if (this.state === 'play' && !modal && !this.homeEdit) this.handleGlobalInput(dt);
     else this.cancelWheel();
     if (modal || this.state !== 'play') { Bubbles.clear(); AwareMarks.clear(); } else { this.talkTick(dt); Bubbles.update(dt); AwareMarks.update(); }
+    if (this.uiBlocksMove || this.wheelOpen || this.binoc || this.homeEdit || this.wheelStart != null) P.pendingShot = null;
     if (modal) { this.updateCamera(dt); return; }
-    // isabet anında mikro duraklama: dünya bir anlığına durur, çizim sürer
-    if (this.hitStopT > 0) { this.hitStopT -= dt; this.updateCamera(dt); return; }
+    // Kısa isabet duraklamasında basılan tetik kaybolmasın.
+    if (this.hitStopT > 0) {
+      if (!this.uiBlocksMove && !this.wheelOpen && !this.binoc && !this.homeEdit && I.pressed('fire')) P.queueShot();
+      this.hitStopT -= dt; this.updateCamera(dt); return;
+    }
     let ts = 1;
     if (this.wheelOpen) ts = 0.2;
     if (P.deadeye) ts = 0.35;

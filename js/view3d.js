@@ -465,6 +465,43 @@
     const bones = K.bones(); bones.set(m,0); K.next();
     K.out.push({ mesh, bones });
   }
+  // Elde tutulan silahın ağı bir kez kurulur. Konumu, sağ avucun bu
+  // karedeki dönüşümünden gelir. Atış hesabı görsel tepmeyi kullanmaz.
+  function heldGun(K, B, P, ang, lift, kick) {
+    const long = P.W.kind === 'long', double = !!P.W.pellets, length = long ? (double ? 9 : 11) : 5;
+    const mesh = meshFor('firearm|' + P.weapon, () => {
+      const m = new Mesh(800), iron = C('#423e3d'), steel = C('#85878a'), wood = C('#874928'), brass = C('#be9453');
+      m.tube([-.42,-1.32,0],[.06,.55,0],.45,.38,wood,{seg:7});
+      m.box(.7, .67, 0, 1.25, .43, .44, iron);
+      m.box(.62, 1.12, 0, 1, .09, .36, steel);
+      if (long) {
+        m.box(-2.25, .5, 0, 1.92, .63, .47, wood);
+        m.box(-4.22, .33, 0, .17, .91, .5, iron);
+        m.box(3.69, .53, 0, 2.1, .34, .45, wood);
+        m.box(5.57, .7, 0, .14, .52, .48, brass);
+        if (P.W.scope) {
+          m.box(.92,1.4,0,.72,.26,.18,iron);
+          m.tube([-1,1.73,0],[3.2,1.73,0],.32,.42,iron,{seg:7});
+        }
+      } else {
+        m.tube([.22,.69,0],[1.55,.69,0],.62,.62,brass,{seg:8});
+      }
+      for (const z of double ? [-.29,.29] : [0]) {
+        m.tube([1.51,.94,z],[length,.94,z],.31,.25,iron,{seg:7});
+        m.box(length-.37,1.2,z,.16,.15,.09,brass);
+      }
+      return m;
+    });
+    const angle = -(1-lift)*1.12 + kick*(long ? .13 : .3);
+    const root = M4.mul(M4.translate(...M4.xform(B.subarray(112,128),HAND_R)), M4.mul(M4.rotY(-ang), M4.rotZ(angle)));
+    const bones = K.bones(); bones.set(root,0); K.next();
+    K.out.push({ mesh, bones });
+    P._muzzle3D = M4.xform(root, [length,.94,0]);
+    // Parlama, iz ve duman atış anındaki namludan başlar. Karakter
+    // dönerken önceki merminin izi ve dumanı onunla birlikte dönmez.
+    const shot = P.gunShot;
+    if (kick && shot && !shot.tip) shot.tip = [P._muzzle3D[0] + K.sc.OX, P._muzzle3D[1], P._muzzle3D[2] + K.sc.OZ];
+  }
   function handOf(P, B, sc, g) {
     const H = M4.xform(B.subarray(112, 128), HAND_R), x = H[0] + sc.OX, y = H[2] + sc.OZ;
     P._hand3D = { x, y, z: H[1] - fz(x, y), t: g.t };
@@ -577,6 +614,7 @@
     const K = { out, bones, next, sc, hb: new Map(), saddles: new Map(), wagons: new Map() };
     S.loads.length = 0;
     if (g.fishing) g.fishing.tip = null;
+    P._muzzle3D = null;
     const boat = g.skiff;
     if (Number.isFinite(boat?.x) && Math.abs(boat.x-P.x) < g.vw+80 && Math.abs(boat.y-P.y) < g.vh*2+80) rowboat(K,boat,t);
     // ağı bu karede kurulamayan (meshFor lazy) atların sahipleri: binicileri de bu karede çizilmez (eyersiz binici görünmesin)
@@ -589,6 +627,16 @@
       if (c.k === 'h') {
         const fh = fz(wx, wy);   // iki katlı yapıda merdiven ve üst kat
         const st = c.st, L = humanLook(c.look || {}, st, c.e === P ? g.age : c.e?.age);
+        const gun = c.e === P && (P.W?.kind === 'pistol' || P.W?.kind === 'long') &&
+          !P.carry && !P.mountAnim && !P.lastFall && !P.rise && !P.yank && !st.act && !st.hold && !st.lying &&
+          !st.kneel && !st.car && !st.swing && !boat?.aboard && st.sit === undefined && !g.wheelOpen;
+        const age = gun && P.gunShot?.weapon === P.weapon ? t - P.gunShot.t : Infinity;
+        const firing = age >= 0 && age < 0.18;
+        if (gun && (P.rsAim || firing) && (!st.reload || firing)) {
+          st.aim = true;
+          if (firing && !P.aiming && !P.rsAim) ang = P.gunShot.ang;
+        }
+        if (gun && P.W.kind === 'long') L.backGun = false;
         const fishing = c.e === P && st.hold === 'rod' && g.fishing;
         if (fishing) L.rod = false; // dynamic rod replaces the rigid NPC prop
         const key = 'live|' + JSON.stringify(L);
@@ -625,8 +673,18 @@
         const motion = ActorMotion.sample((veh ? c.look : c.e) || c.look || c, 'human', t, wx, wy, ang, st, g.timeScale || 1);
         ang = motion.ang;
         let pose, y = 0, lie = false, ck = 0, seatRoot, grip = 0;
+        // Kollar nişana yumuşak geçer, nişan doğrultusu ve tetik aynı karede yanıt verir.
+        if (c.e === P) {
+          const dtGun = clamp(t - (motion.gunTime ?? t), 0, .12);
+          motion.gunTime = t;
+          if (!gun || (st.reload && !firing)) motion.raise = 0;
+          else if (firing) motion.raise = 1;
+          else motion.raise = clamp((motion.raise || 0) + dtGun * (st.aim ? 8 : -6), 0, 1);
+        }
+        const lift = gun ? ActorMotion.ease(motion.raise) : 0;
+        const kick = firing ? 1 - ActorMotion.ease(age / .18) : 0;
         const activity = !st.aim && !st.hold && !st.reload && !st.kneel && !st.lying && !mounting && Juice.activity(st);
-        const handsFree = !st.aim && !activity && !st.hold && !st.reload && !st.swing && st.rope == null;
+        const handsFree = !lift && !st.aim && !activity && !st.hold && !st.reload && !st.swing && st.rope == null;
         if (st.lying || st.dead) {
           pose = POSE.lie(); lie = true;
           if (st.sleep !== undefined) pose.t = { 2: [0.19 * st.sleep, 0, 0] };
@@ -707,14 +765,28 @@
           }
         }
         if (grip) pose[2][2] -= 0.22 * grip;
-        if (!lie) armPose(pose, activity && !st.act ? { ...st, act:activity } : st);
+        if (lift && !lie) {
+          const long = P.W.kind === 'long';
+          const target = {};
+          if (long) {
+            reach(target, 1, [2.8,16.1,1.1], 'stock');
+            reach(target, -1, [6.2,16.45,.76], 'barrel');
+          } else reach(target, 1, [7.1,16.35,2.05], 'pistol');
+          for (let j = long ? 4 : 6; j <= 7; j++) {
+            const a = pose[j] || [0,0,0], b = target[j];
+            if (j === 4 || j === 6) b[2] += CROUCH.lean * ck + kick * (long ? .07 : .14);
+            pose[j] = [lerp(a[0], b[0], lift), lerp(a[1], b[1], lift), lerp(a[2], b[2], lift)];
+          }
+          if (pose[2]) pose[2][2] += kick * .055;
+          pose[3] = [0, (long ? .13 : .04) * lift, CROUCH.lean * ck * .8 - kick * .06];
+        } else if (!lie && !(gun && st.aim && !st.reload)) armPose(pose, activity && !st.act ? { ...st, act:activity } : st);
         else if (st.tied || st.lasso) {
           // ipli: kollar gövdeye bağlı (sargılar kolların üstünden geçer); bağlıysa bacaklar bitişik
           pose[4] = [0, 0, 0.04]; pose[6] = [0, 0, 0.04]; pose[5] = [0, 0, 0.06]; pose[7] = [0, 0, 0.06];
           if (st.tied) { pose[8] = [-0.05, 0, 0]; pose[10] = [0.05, 0, 0]; }
         }
         // nişan alırken kollar ve baş gövdenin öne eğimini telafi eder (namlu düz kalır)
-        if (ck > 0 && st.aim) { const L = CROUCH.lean * ck; for (const i of [4, 6]) if (pose[i]) pose[i] = [pose[i][0], pose[i][1], pose[i][2] + L]; const h = pose[3] || [0, 0, 0]; pose[3] = [h[0], h[1], L * 0.8]; }
+        if (ck > 0 && st.aim && !gun) { const L = CROUCH.lean * ck; for (const i of [4, 6]) if (pose[i]) pose[i] = [pose[i][0], pose[i][1], pose[i][2] + L]; const h = pose[3] || [0, 0, 0]; pose[3] = [h[0], h[1], L * 0.8]; }
         if (Math.abs(motion.head) > 0.001 && !lie && !st.aim) {
           const h = pose[3] || [0, 0, 0];
           pose[3] = [h[0], h[1] * (1 - Math.min(1, Math.abs(motion.head) * 3)) - motion.head, h[2]];
@@ -762,6 +834,7 @@
         }
         if (activity && !lie) heldProp(K, B, activity, ang, scl);
         if (c.e === P && !lie) handOf(P, B, sc, g);
+        if (lift && !lie) heldGun(K, B, P, ang, lift, kick);
         if (fishing && !lie) rod3D(K,P,fishing);
         if (lie && (st.tied || st.lasso) && c.e) ropeBound(K, c.e, 'h', null, !!st.tied, B, sc, g);
         // yük taşıyan: oyuncunun omzundaki ya da elindeki yük, kasabalının elindeki sandık
@@ -1088,7 +1161,11 @@
     }
     if (P.lantern && P.has && P.has('lantern')) add(P.x + Math.cos(P.ang) * 6, P.y + Math.sin(P.ang) * 6, 16 + pz, CB ? 96 : 110, [1.0, 0.82, 0.52], 1.2 * Math.max(CB ? 1.15 : 0.3, nk), !!CB);
     else if (CB) add(P.x, P.y, 14, 22, [0.9, 0.8, 0.65], 0.35, true);   // fenersiz: gözün karanlığa alışınca seçtiği kadar
-    if (g.fx && g.fx.muzzle > 0) add(P.x + Math.cos(P.aimAng || P.ang) * 10, P.y + Math.sin(P.aimAng || P.ang) * 10, 14 + pz, 90, [1.0, 0.9, 0.6], Math.min(1.6, g.fx.muzzle * 14));
+    if (g.fx && g.fx.muzzle > 0) {
+      const tip = P._muzzle3D, a = P.aimAng ?? P.ang;
+      add(tip ? tip[0] + sc.OX : P.x + Math.cos(a)*10, tip ? tip[2] + sc.OZ : P.y + Math.sin(a)*10,
+        tip ? tip[1] : 14 + pz, 90, [1.0, 0.9, 0.6], Math.min(1.6, g.fx.muzzle * 14));
+    }
     if (night) {
       // lokomotifin feneri, motorlu taşıtların farları (motoru çalışırken), elinde fenerli NPC, Ak Hayalet'in soluk ışığı
       for (const tr of g.trains || []) if (tr.pos[0]) { const [x, y, a] = tr.pos[0]; add(x + Math.cos(a) * (27 + TRAIN_HL), y + Math.sin(a) * (27 + TRAIN_HL), 10 * TRAIN_K, 90, [1.0, 0.95, 0.8], 0.9); }
@@ -1361,6 +1438,7 @@
     Particles.prototype.add = function (type, x, y, vx, vy, ...a) {
       const p = padd.call(this, type, x, y, vx, vy, ...a);
       if (p) {
+        p.muzzleShot = null;
         const c = S.pctx;
         p.h0 = c ? c.h : (PH[type] || 0); p.dy0 = c ? c.dy : (type === 'ember' ? 4 : 0);
         p.rv = c && c.rise !== undefined ? c.rise : RISE_ALL[type] ? vy : 0; p.ry = 0;
@@ -1451,7 +1529,9 @@
       if (p.type === 'chip' || p.type === 'drop' || p.type === 'bile' || p.type === 'casing') h = p.z;
       else if (p.type === 'blood' || p.type === 'feather') h = (p.h0 || 6) * a;
       h += fz(gx, gy);
-      const q = w2s(gx, gy, h), X = q[0], Y = q[1];
+      const shot = p.muzzleShot;
+      const q = shot?.tip ? w2s(shot.tip[0] + gx - shot.x, shot.tip[2] + gy - shot.y, shot.tip[1] - ry) : w2s(gx, gy, h);
+      const X = q[0], Y = q[1];
       switch (p.type) {
         case 'smoke': c.fillStyle = `rgba(${p.col || '200,200,200'},${a * 0.35})`; c.beginPath(); c.arc(X, Y, p.size, 0, TAU2); c.fill(); break;
         case 'steam': c.fillStyle = `rgba(240,240,240,${a * 0.25})`; c.beginPath(); c.arc(X, Y, p.size, 0, TAU2); c.fill(); break;
@@ -1860,18 +1940,22 @@
     if (on3D() && this === G.player && mv && mv.m > 0 && !mv.kb && mv.spd === undefined) mv = rotVec(mv, -S.yaw);
     return updRide.call(this, dt, mv, ...a);
   };
-  /* nişan: kameranın baktığı yönde, nişan uzaklığında (fare ileri-geri). Oyunun hesabına bu noktanın düz 2D konumu
-     verilir (oyun uzaklığı silahın menziliyle sınırlar). Kolda sağ çubuk kameraya göre döner. */
+  // Fareyle nişan doğrudan kamera yönündedir. DOM ölçümü veya sanal
+  // imleç dönüşümü gerekmez. Kol ve dokunmatikte çubuk kamerayla döner.
   const updAim = Player.prototype.updateAim;
   Player.prototype.updateAim = function (dt, mv) {
     if (!on3D() || this !== G.player) return updAim.call(this, dt, mv);
-    const I = Input, m = I.mouse, ox = m.x, oy = m.y, av = I.aimVec;
-    const r = G.canvasRect(), k = r.width / G.vw;
-    // Henüz çizilmeyen bu karede yürüyüş ve bakış aynı güncel açıyı kullanır.
-    const wx = this.x - Math.sin(S.yaw) * S.aim, wy = this.y - Math.cos(S.yaw) * S.aim;
-    m.x = r.left + (wx - G.cam.ox) * k; m.y = r.top + (wy - G.cam.oy) * k;
-    I.aimVec = function () { return rotVec(av.call(this), -S.yaw); };
-    try { return updAim.call(this, dt, mv); } finally { m.x = ox; m.y = oy; I.aimVec = av; }
+    if (G.wheelOpen) { this.rsAim = false; return; }
+    if (Input.device === 'kb') {
+      this.rsAim = false;
+      this.lockTarget = this.autoT = null;
+      this.aimAng = Math.atan2(-Math.cos(S.yaw), -Math.sin(S.yaw));
+      this.aimDist = clamp(S.aim, 14, this.W?.range || 200);
+      return;
+    }
+    const av = Input.aimVec;
+    Input.aimVec = function () { return rotVec(av.call(this), -S.yaw); };
+    try { return updAim.call(this, dt, mv); } finally { Input.aimVec = av; }
   };
 
   /* dünya arayüzü (G.drawWorldUI'nin 3B kamera hâli): nişangâh ve kilit köşeleri gövde hizasında, etkileşim ve hikâye
@@ -1901,7 +1985,9 @@
       }
       // imleç yok: nişan alınmıyorsa bakılan nokta küçük bir artıyla (oyunun soluk noktası yerine); nişan alınca oyunun
       // dağılım çizgileri aynı noktada
-      const mouseAim = Input.device === 'kb' && g.state === 'play' && !UI.isModal();
+      const mouseAim = Input.device === 'kb' && g.state === 'play' && !UI.isModal() && !g.wheelOpen;
+      const shot = P.gunShot, age = shot && shot.weapon === P.weapon ? g.t - shot.t : Infinity;
+      const pulse = 1 - ActorMotion.ease(age / 0.19);
       const lookDot = mouseAim && !(P.aiming || P.rsAim);
       if (lookDot) {
         const lx = P.x + K.fx * S.aim, ly = P.y + K.fy * S.aim;
@@ -1909,10 +1995,12 @@
         marks('rgba(255,248,230,0.85)', [[lx - 0.5, ly - 0.5, 1, 1], [lx - 3.5, ly - 0.5, 2, 1], [lx + 1.5, ly - 0.5, 2, 1], [lx - 0.5, ly - 3.5, 1, 2], [lx - 0.5, ly + 1.5, 1, 2]]);
         base(null);
       }
-      if (P.aiming || (P.rsAim && P.isArmed) || (!lookDot && Input.device === 'kb' && P.isArmed && g.state === 'play' && !UI.isModal())) {
+      if (!g.wheelOpen && (P.aiming || (P.rsAim && P.isArmed) || (mouseAim && pulse > 0))) {
         const d = mouseAim ? S.aim : (P.aiming || P.rsAim) ? P.aimDist : Math.min(P.aimDist, 60);
         const rx = mouseAim ? P.x + K.fx * d : P.x + Math.cos(P.aimAng) * d, ry = mouseAim ? P.y + K.fy * d : P.y + Math.sin(P.aimAng) * d;
-        const far = mouseAim && P.W && P.W.range && d > P.W.range + 4;   // menzil dışı: mermi oraya ulaşmaz
+        const gun = P.W?.kind === 'pistol' || P.W?.kind === 'long';
+        const hk = gun ? g.hgAim(P) : g.hgK(P, { x: rx, y: ry });
+        const far = mouseAim && P.W?.range && d > P.W.range * (gun ? g.hgRangeK(hk) : 1) + 4;   // menzil dışı: mermi oraya ulaşmaz
         let enemy = false;
         for (const e of g.ents) if (!e.dead && (e.kind === 'animal' || e.kind === 'npc') && (e.x - rx) ** 2 + (e.y - ry) ** 2 < 64) { enemy = true; break; }
         const L = P.lockTarget;
@@ -1928,9 +2016,17 @@
         const col = P.deadeye ? '#ff3b26' : enemy ? '#ff5040' : 'rgba(255,255,255,0.92)';
         X.fillStyle = col;
         if (far) X.globalAlpha = 0.7;
+        if (pulse > 0 && shot.hit) {
+          const r = 3 + 2 * pulse;
+          X.globalAlpha = pulse;
+          marks('#ffe8ad', [[rx-r-1,ry-r-1,1.5,1.5],[rx+r-.5,ry-r-1,1.5,1.5],
+            [rx-r-1,ry+r-.5,1.5,1.5],[rx+r-.5,ry+r-.5,1.5,1.5]]);
+          X.globalAlpha = far ? 0.7 : 1;
+        }
         if (P.aiming || P.rsAim) {
-          const hk = g.hgK(P, { x: rx, y: ry });   // yüksek zemin (js/highground.js): dağılım ve ▲/▼ işareti
-          const sp = Math.round(P.W && P.W.spread ? P.W.spread * d * (P.deadeye ? 0.2 : 1) * (P.aiming ? 1 : 1.7) * (1 - 0.45 * clamp((P.aimSteady || 0) / 0.7, 0, 1)) * g.hgSpreadMul(hk) + 2 : 3);
+          const spread = gun ? P.gunSpread(g.skill('shooting'), false) :
+            P.W?.spread * (P.deadeye ? 0.2 : 1) * (P.aiming ? 1 : 1.7) * (1 - 0.45 * clamp((P.aimSteady || 0) / 0.7, 0, 1));
+          const sp = spread ? spread * d * g.hgSpreadMul(hk) + 2 + pulse * 2.4 : 3;
           marks(col, [[rx - 0.5, ry - 0.5, 1, 1], [rx - sp - 2.5, ry - 0.5, 2, 1], [rx + sp + 0.5, ry - 0.5, 2, 1], [rx - 0.5, ry - sp - 2.5, 1, 2], [rx - 0.5, ry + sp + 0.5, 1, 2]]);
           g.hgMark(X, rx, ry, sp, hk); X.fillStyle = col;
           if (P.weapon === 'dynamite') {
