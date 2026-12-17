@@ -298,14 +298,17 @@ body.modal-open #hud > :not(#toasts):not(#feed) { opacity: 0.0; }
 
 /* ---------------- Silah çarkı ---------------- */
 #wheel { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
-  background: radial-gradient(circle at center, rgba(0, 0, 0, 0.25) 0, rgba(0, 0, 0, 0.62) 55%, rgba(0, 0, 0, 0.8) 100%); animation: whin 0.12s ease-out; }
+  background: radial-gradient(circle at center, rgba(0, 0, 0, 0.25) 0, rgba(0, 0, 0, 0.62) 55%, rgba(0, 0, 0, 0.8) 100%); animation: whin 0.06s ease-out; }
 @keyframes whin { from { opacity: 0; } }
-#wheel-ring { position: relative; width: 520px; height: 520px; flex-shrink: 0; transform-origin: center; }
-.wh-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 10px 30px rgba(0, 0, 0, 0.7)); }
-.wh-w { fill: url(#whBg); stroke: rgba(201, 164, 92, 0.28); stroke-width: 1.2; transition: transform 0.12s ease-out; transform-origin: 0 0; }
+#wheel-ring { position: relative; width: 520px; height: 520px; flex-shrink: 0; transform-origin: center; isolation: isolate; }
+.wh-page { position: absolute; inset: 0; }
+.wh-page[aria-hidden], .wh-center > [aria-hidden] { opacity: 0; pointer-events: none; }
+.wh-center > div { position: absolute; width: 100%; transform: translateY(-50%); }
+.wh-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; background: radial-gradient(circle, #0009 55%, transparent 70%); }
+.wh-w { fill: var(--wh-bg); stroke: rgba(201, 164, 92, 0.28); stroke-width: 1.2; transform-origin: 0 0; }
 .wh-w.empty { fill: rgba(10, 8, 6, 0.55); stroke: rgba(201, 164, 92, 0.12); }
-.wh-w.sel { fill: url(#whSel); stroke: #e6c27a; stroke-width: 2; transform: scale(1.045); }
-.wh-slot { position: absolute; width: 124px; margin-left: -62px; transform: translateY(-50%); text-align: center; transition: transform 0.12s ease-out; }
+.wh-w.sel { fill: var(--wh-sel); stroke: #e6c27a; stroke-width: 2; transform: scale(1.045); }
+.wh-slot { position: absolute; width: 124px; contain: layout style; margin-left: -62px; transform: translateY(-50%); text-align: center; transition: transform 0.075s ease-out; }
 .wh-slot .wh-ic { height: 46px; display: flex; align-items: center; justify-content: center; }
 .wh-slot .wh-ic .ic.wpn { width: 92px; height: 46px; }
 .wh-slot .wh-ic .ic.g { width: 30px; height: 30px; }
@@ -315,7 +318,7 @@ body.modal-open #hud > :not(#toasts):not(#feed) { opacity: 0.0; }
 .wh-slot.empty .wh-lab { color: rgba(168, 156, 136, 0.45); }
 .wh-slot.sel { transform: translateY(-50%) scale(1.14); }
 .wh-slot.sel .wh-lab { color: #fff; }
-.wh-slot.sel .ic.wpn { filter: drop-shadow(0 0 6px rgba(255, 200, 120, 0.5)); }
+.wh-slot.sel .ic.wpn { color: #ffeac0; }
 .wh-center { position: absolute; left: 50%; top: 50%; width: 168px; transform: translate(-50%, -50%); text-align: center; }
 .whc-cat { font-family: var(--sc); font-size: 12px; letter-spacing: 3px; color: var(--gold); text-transform: uppercase; }
 .whc-n { font-family: var(--sc); font-size: 19px; line-height: 1.15; color: #f6f0e2; margin: 2px 0 4px; }

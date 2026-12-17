@@ -746,6 +746,7 @@ class Player extends Ent {
     const I = Input, W = G.world;
     const age = G.age;
     this.fireCd -= dt; this.meleeCd -= dt; this.hurtT -= dt;
+    if (this.pendingShot && (this.mountAnim || this.rise || this.passenger || this.yank || this.lift || this.lower || this.carry || G.wheelOpen)) this.pendingShot = null;
     if (this.passenger) { this.vx = this.vy = 0; this.mv = 0; this.aiming = false; return; }   // faytonda ya da trende yolcu: konumu G.rideTick / G.trainTick verir
     if (this.mountAnim) { if (this.mountAnim.on && (!this.riding || this.riding.dead)) this.mountAnim = null; else { this.mountAnimUpdate(dt); return; } }
     if (this.yank) { if ((this.yank.t += dt) >= this.yank.dur || this.riding) this.yank = null; else { this.mv = 0; this.ang = this.yank.ang; return; } }
@@ -1128,8 +1129,17 @@ class Player extends Ent {
     this.mv = 0;
   }
   /* ---- savaş ---- */
+  // Tetiğe bir kare erken basılırsa yalnızca aynı silah ve nişan durumunda
+  // tek atış sakla. Bekleme, duraklama ve Odak etkisinden bağımsızdır.
+  queueShot() {
+    if (!this.W?.clip || this.W.projectile || !this.clip[this.weapon] || this.carry || this.reloadT > 0 ||
+        this.fireCd > 0.09 * (G.timeScale || 1) || this.mountAnim || this.rise || this.passenger || this.yank) return;
+    this.pendingShot = { weapon: this.weapon, aiming: Input.down('aim'), until: performance.now() + 100 };
+  }
   updateCombat(dt) {
-    const I = Input, Wp = this.W;
+    const I = Input, Wp = this.W, pending = this.pendingShot;
+    if (pending && (pending.weapon !== this.weapon || pending.aiming !== I.down('aim') ||
+        performance.now() > pending.until || this.reloadT > 0 || this.carry || I.pressed('melee') || I.pressed('reload'))) this.pendingShot = null;
     if (this.rope && this.weapon !== 'lasso') this.releaseRope();
     if (this.carry) {
       if (I.pressed('fire') || I.pressed('melee')) UI.feed(Tr('Omzunda yük varken silah kullanamazsın. Önce yükü bırak.'), 'warn');
@@ -1164,7 +1174,11 @@ class Player extends Ent {
     }
     // dokunmatikte Ateş basılı tutulunca seri atış (silahın hızında, biraz ağır)
     const rep = I.device === 'touch' && I.down('fire') && !I.pressed('fire') && this.fireCd <= -0.08;
-    if ((I.pressed('fire') || rep) && this.fireCd <= 0 && this.reloadT <= 0 && !(rep && !(this.clip[this.weapon] > 0))) this.shoot();
+    if (I.pressed('fire') && this.fireCd > 0) this.queueShot();
+    if ((I.pressed('fire') || this.pendingShot || rep) && this.fireCd <= 0 && this.reloadT <= 0 && !(rep && !(this.clip[this.weapon] > 0))) {
+      this.pendingShot = null;
+      this.shoot();
+    }
   }
   startReload() {
     const Wp = this.W;
@@ -1190,6 +1204,13 @@ class Player extends Ent {
     this.ammo[Wp.ammo] -= take;
     this.clip[this.weapon] = (this.clip[this.weapon] || 0) + take;
   }
+  gunSpread(lvl, hip) {
+    const Wp = this.W;
+    let spread = Wp.spread * (1 - lvl * 0.05) * (this.aiming ? 1 : this.rsAim || hip ? 1.7 : 2.6) * (this.riding && this.riding.spd > 60 ? 1.8 : 1) * (this.drunk > 30 ? 1.8 : 1) * (G.worn ? SURV.STAGE2_AIM : 1);   // bitkinken el titrer
+    if (this.deadeye) spread *= 0.1;
+    spread *= 1 - 0.45 * clamp((this.aimSteady || 0) / 0.7, 0, 1);   // nişan oturdukça dağılım daralır
+    return spread;
+  }
   shoot() {
     const Wp = this.W;
     const c = this.clip[this.weapon] || 0;
@@ -1199,9 +1220,7 @@ class Player extends Ent {
     this.fireCd = Wp.rate;
     const lvl = G.skill('shooting');
     const hip = this.hipTarget();
-    let spread = Wp.spread * (1 - lvl * 0.05) * (this.aiming ? 1 : this.rsAim || hip ? 1.7 : 2.6) * (this.riding && this.riding.spd > 60 ? 1.8 : 1) * (this.drunk > 30 ? 1.8 : 1) * (G.worn ? SURV.STAGE2_AIM : 1);   // bitkinken el titrer
-    if (this.deadeye) spread *= 0.1;
-    spread *= 1 - 0.45 * clamp((this.aimSteady || 0) / 0.7, 0, 1);   // nişan oturdukça dağılım daralır
+    let spread = this.gunSpread(lvl, hip);
     // nişan almadan ateş eden oyuncuya sağ tık (kolda L2) hatırlatılır; nişanla ateş edince öğrenilmiş sayılır
     if (this.aiming || this.deadeye) UI.coachLearn('aim');
     else if (!hip && ((this.hipN = (this.hipN || 0) + 1) === 1 || this.hipN % 3 === 0)) UI.coachAim();
@@ -1212,6 +1231,7 @@ class Player extends Ent {
     const hk = G.hgAim(this);
     spread *= G.hgSpreadMul(hk);
     if (hk > 0.5) G.hintOnce('highground', Tr('Yukarıdan ateş ediyorsun: isabetin ve menzilin arttı (nişangâhın yanında ▲). Aşağıdakinin nişanı zayıftır; tepeyi tutan haydutlara karşı da aynısı geçerli.'), 8);
+    const firstParticle = G.parts.list.length;
     let shotHit = null;
     for (let i = 0; i < n; i++) {
       const a = sa + (Math.random() - 0.5) * spread * 2;
@@ -1223,7 +1243,14 @@ class Player extends Ent {
     FX.gunSmoke(ox, oy, sa, Wp.kind === 'long');
     // kollu tüfekler her atışta kovan fırlatır; toplu tabanca, av tüfeği ve tek atımlık tüfek dolumda boşaltır
     if (Wp.kind === 'long' && Wp.clip > 2) FX.casing(this.x + Math.cos(sa) * 3, this.y + Math.sin(sa) * 3, sa, false);
-    G.fx.shake = Math.max(G.fx.shake, Wp.kind === 'long' ? 0.9 : 0.5);
+    this.gunShot = { t: G.t, weapon: this.weapon, ang: sa, hit: !!shotHit, x: ox, y: oy };
+    if (typeof D3 !== 'undefined' && D3.on3D()) {
+      for (let i = firstParticle; i < G.parts.list.length; i++) {
+        const p = G.parts.list[i];
+        if (p.type === 'tracer' || p.type === 'flash' || p.type === 'smoke' && dist2(p.x, p.y, ox, oy) < 100) p.muzzleShot = this.gunShot;
+      }
+    }
+    // Tek yönlü geri tepme yeterli. Ek rastgele sarsıntı nişangâhı titretir.
     Juice.recoil(this, sa, Wp.pellets ? 2.2 : Wp.kind === 'long' ? 1.7 : 1.1);   // yönlü geri tepme
     G.fx.muzzle = 0.06;
     Audio_.shot(Audio_.gunKind(this.weapon), 0.9);

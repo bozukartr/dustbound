@@ -1418,8 +1418,8 @@ const GameSystems = {
       if (hit !== this.player && hit.dead && !was) {
         const W_ = WEAPONS[opts.weapon || (owner && owner.weapon)] || {}, pow = W_.pellets ? 120 : W_.kind === 'long' ? 85 : 60;
         Juice.knock(hit, ang, pow); Juice.hatOff(hit, ang, pow * 0.9);
-        if (owner === this.player) Juice.hitStop(hit.kind === 'animal' ? 0.045 : 0.065);
-      } else if (owner === this.player && hit !== this.player && dmg >= 40) Juice.hitStop(0.03);
+        if (owner === this.player) Juice.hitStop(hit.kind === 'animal' ? 0.032 : 0.04);
+      } else if (owner === this.player && hit !== this.player && dmg >= 40) Juice.hitStop(0.012);
       if (hit.kind === 'wagon' && Math.abs(ex - this.player.x) < 700) FX.impact(ex, ey, ang);
       if (owner === this.player && hit.dead && hd > 400) this.stat('longKills', 1);
     } else {

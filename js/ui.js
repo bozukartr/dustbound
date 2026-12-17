@@ -179,6 +179,16 @@ const UI = {
       }
     }
     if (G.state === 'play' || G.state === 'dead') {
+      // Çarkın altında radar ve dünya işaretleri 10 Hz. Kapanışta kalan süreyi işle.
+      if (G.wheelOpen && G.state === 'play' && !m) {
+        this._wheelHudDt = (this._wheelHudDt || 0) + dt;
+        if (this._wheelHudDt < .1) return;
+        dt = this._wheelHudDt;
+        this._wheelHudDt = 0;
+      } else if (this._wheelHudDt) {
+        dt += this._wheelHudDt;
+        this._wheelHudDt = 0;
+      }
       // genişletilmiş HUD: radar uzaklaşır, değerler ve konum bilgisi görünür
       if (this.hudX > 0) this.hudX -= dt;
       const xt = this.hudX > 0 && G.state === 'play' ? 1 : 0;
@@ -398,7 +408,7 @@ const UI = {
   },
   coachHide() { const el = $('#coach'); if (el) el.classList.remove('show'); this._coachK = null; clearTimeout(this._coachTO); },
   coachWheel() {
-    if (Input.device === 'kb') return this.coach('wheel', Tr`${Input.glyph('wheel')} kısa bas: yumruk / son silah • Basılı tut, fareyle seç ve bırak.`, 6);
+    if (Input.device === 'kb') return this.coach('wheel', '<b>' + Tr('Silah Çarkı') + '</b> · ' + Tr`${Input.glyph('wheel')} kısa bas: yumruk / son silah • Basılı tut, fareyle seç ve bırak.`, 6);
     return this.coach('wheel', Tr`<b>Silah Çarkı</b> için ${Input.glyph('wheel')} tuşuna bas. Seçimini yapmak için tekrar bas.`, 6); },
   coachAim(dur = 5) { return this.coach('aim', Tr`<b>Nişan almak</b> için ${Input.glyph('aim')} basılı tut — atışların çok daha isabetli olur`, dur); },
   /* görev adımı ateş etmeyi istiyor: önce silahı eline almak (çark), sonra nişan ipucu; adım değişince vazgeçilir */
@@ -1762,8 +1772,8 @@ const UI = {
     for (const id in P.inv) { const it = ITEMS[id]; if (it && P.inv[id] > 0 && sl.f(id, it)) out.push({ id, kind: 'i' }); }
     return out;
   },
-  wheelPickOf(page, i) {
-    const P = G.player, E = this.wheelEntries(page, i);
+  wheelPickOf(page, i, E = this.wheelEntries(page, i)) {
+    const P = G.player;
     if (!E.length) return null;
     P.wheelPick = P.wheelPick || {};
     const key = page + ':' + i;
@@ -1794,43 +1804,74 @@ const UI = {
     this.wheelSelP = this.wheelSelP || [0, 0];
     this.wheelSelP[0] = Math.max(0, WHEEL_SLOTS.findIndex(sl => sl.w.includes(P.weapon)));
     this.wheelOpenT = 0; this.wheelHover = false;
+    G.player.pendingShot = null;
     this.coachLearn('wheel');
     Audio_.tone(500, 0.1, 'sine', 0.05);
     this.renderWheel();
   },
-  renderWheel() {
-    const page = this.wheelPage, S = this.wheelSlots(page), N = S.length;
+  // İki sayfanın sabit çizimini birer kez kur. Sayfa değişince yalnızca görünürlük değişir.
+  buildWheel(page) {
+    const N = this.wheelSlots(page).length;
     const rin = 96, rout = 232, gap = 0.035;
     const pt = (r, a) => `${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`;
     let wedges = '', slots = '';
-    S.forEach((sl, i) => {
+    for (let i = 0; i < N; i++) {
       const ac = (i / N) * TAU - Math.PI / 2, a0 = ac - Math.PI / N + gap, a1 = ac + Math.PI / N - gap;
-      const E = this.wheelEntries(page, i), e = this.wheelPickOf(page, i);
-      wedges += `<path class="wh-w ${e ? '' : 'empty'}" data-i="${i}" d="M${pt(rin, a0)} L${pt(rout, a0)} A${rout} ${rout} 0 0 1 ${pt(rout, a1)} L${pt(rin, a1)} A${rin} ${rin} 0 0 0 ${pt(rin, a0)}Z"/>`;
+      wedges += `<path class="wh-w" data-i="${i}" d="M${pt(rin, a0)} L${pt(rout, a0)} A${rout} ${rout} 0 0 1 ${pt(rout, a1)} L${pt(rin, a1)} A${rin} ${rin} 0 0 0 ${pt(rin, a0)}Z"/>`;
       const cx = Math.cos(ac) * 166, cy = Math.sin(ac) * 166;
-      const inf = e ? this.wheelEntryInfo(e) : null;
-      const empty = page === 0 ? Icons.glyph('fist', 'rgba(239,230,210,0.18)') : Icons.glyph(sl.g, 'rgba(239,230,210,0.18)');
-      const more = E.length > 1 ? `<div class="wh-more"><b>◀</b>${E.indexOf(E.find(x => x.id === e.id)) + 1}/${E.length}<b>▶</b></div>` : '';
-      slots += `<div class="wh-slot ${e ? '' : 'empty'} ${page ? 'items' : ''}" data-i="${i}" style="left:calc(50% + ${cx.toFixed(1)}px);top:calc(50% + ${cy.toFixed(1)}px)">
-        <div class="wh-ic">${inf ? inf.ic : empty}</div>
-        <div class="wh-lab">${sl.n}</div>${inf && inf.am ? `<div class="wh-am">${inf.am}</div>` : ''}${more}</div>`;
-    });
-    $('#wheel-ring').innerHTML = `<svg class="wh-svg" viewBox="-260 -260 520 520">
-        <defs><radialGradient id="whSel" cx="0" cy="0" r="240" gradientUnits="userSpaceOnUse"><stop offset="0.35" stop-color="#5a0a06"/><stop offset="1" stop-color="#b3180f"/></radialGradient>
-        <radialGradient id="whBg" cx="0" cy="0" r="240" gradientUnits="userSpaceOnUse"><stop offset="0.35" stop-color="rgba(8,6,4,0.9)"/><stop offset="1" stop-color="rgba(24,18,12,0.86)"/></radialGradient></defs>
+      slots += `<div class="wh-slot${page ? ' items' : ''}" data-i="${i}" style="left:calc(50% + ${cx.toFixed(1)}px);top:calc(50% + ${cy.toFixed(1)}px)"></div>`;
+    }
+    const root = document.createElement('div');
+    root.className = 'wh-page';
+    root.innerHTML = `<svg class="wh-svg" viewBox="-260 -260 520 520">
+        <defs><radialGradient id="whSel${page}" cx="0" cy="0" r="240" gradientUnits="userSpaceOnUse"><stop offset="0.35" stop-color="#5a0a06"/><stop offset="1" stop-color="#b3180f"/></radialGradient>
+        <radialGradient id="whBg${page}" cx="0" cy="0" r="240" gradientUnits="userSpaceOnUse"><stop offset="0.35" stop-color="rgba(8,6,4,0.9)"/><stop offset="1" stop-color="rgba(24,18,12,0.86)"/></radialGradient></defs>
         <circle r="244" fill="none" stroke="rgba(201,164,92,0.22)" stroke-width="1.5"/>
         <circle r="250" fill="none" stroke="rgba(201,164,92,0.1)" stroke-width="6"/>
         ${wedges}
         <circle r="90" fill="rgba(10,8,6,0.94)" stroke="rgba(201,164,92,0.45)" stroke-width="1.5"/>
         <circle r="84" fill="none" stroke="rgba(201,164,92,0.15)" stroke-width="1"/>
-        <path id="wh-ptr" d="M0 -100 L-9 -112 L9 -112Z" fill="#e6c27a"/>
-      </svg>${slots}<div id="wheel-center" class="wh-center"></div>
-      <div class="wh-tabs"><span class="${page === 0 ? 'on' : ''}">${Tr('Silahlar')}</span><i></i><span class="${page === 1 ? 'on' : ''}">${Tr('Eşyalar')}</span></div>`;
+        <path class="wh-ptr" d="M0 -100 L-9 -112 L9 -112Z" fill="#e6c27a"/>
+      </svg>${slots}<div class="wh-center"></div>
+      <div class="wh-tabs"><span></span><i></i><span></span></div>`;
+    root.style.setProperty('--wh-bg', `url(#whBg${page})`);
+    root.style.setProperty('--wh-sel', `url(#whSel${page})`);
+    return { root, slots: root.querySelectorAll('.wh-slot'), wedges: root.querySelectorAll('.wh-w'),
+      tabs: root.querySelectorAll('.wh-tabs span'), pointer: root.querySelector('.wh-ptr'), center: root.querySelector('.wh-center'), sel: -1 };
+  },
+  refreshWheelSlot(i) {
+    const page = this.wheelPage, view = this._wheelViews[page], slot = view.slots[i];
+    const sl = this.wheelSlots(page)[i], entries = this.wheelEntries(page, i), e = this.wheelPickOf(page, i, entries);
+    const info = e && this.wheelEntryInfo(e);
+    const icon = info ? info.ic : Icons.glyph(page ? sl.g : 'fist', 'rgba(239,230,210,0.18)');
+    const more = entries.length > 1 ? `<div class="wh-more"><b>◀</b>${entries.indexOf(e) + 1}/${entries.length}<b>▶</b></div>` : '';
+    const html = `<div class="wh-ic">${icon}</div><div class="wh-lab">${sl.n}</div>${info?.am ? `<div class="wh-am">${info.am}</div>` : ''}${more}`;
+    if (html === slot._wheelHtml) return;
+    slot._wheelHtml = html;
+    view.wedges[i].classList.toggle('empty', !e);
+    slot.classList.toggle('empty', !e);
+    slot.innerHTML = html;
+  },
+  renderWheel() {
+    const page = this.wheelPage, ring = $('#wheel-ring');
+    const views = this._wheelViews || (this._wheelViews = []);
+    const view = views[page] || (views[page] = this.buildWheel(page));
     const sc = Math.min(1.25, Math.min(innerWidth, innerHeight) * 0.86 / 540);
-    $('#wheel-ring').style.transform = `scale(${sc.toFixed(3)})`;
+    if (!view.root.parentNode) ring.append(view.root);
+    if (this._wheelActive !== view) {
+      if (this._wheelActive) this._wheelActive.root.setAttribute('aria-hidden', 'true');
+      view.root.removeAttribute('aria-hidden');
+      this._wheelActive = view;
+    }
+    for (let i = 0; i < view.slots.length; i++) this.refreshWheelSlot(i);
+    [Tr('Silahlar'), Tr('Eşyalar')].forEach((label, i) => {
+      if (view.tabs[i].textContent !== label) view.tabs[i].textContent = label;
+      view.tabs[i].classList.toggle('on', page === i);
+    });
+    ring.style.transform = `scale(${sc.toFixed(3)})`;
     this.wheelScale = sc;
-    $('#wheel-hint').innerHTML = I_WHEEL_HINT(page);
-    this._whSel = -1;
+    const hint = I_WHEEL_HINT(page);
+    if (this._wheelHint !== hint) { $('#wheel-hint').innerHTML = hint; this._wheelHint = hint; }
     this.drawWheelSel(true);
   },
   updateWheel(force) {
@@ -1860,7 +1901,7 @@ const UI = {
     if (I.device === 'kb') { if (I.mouse.wheel) cyc = I.mouse.wheel > 0 ? 1 : -1; else if (I.keyTap('ArrowLeft')) cyc = -1; else if (I.keyTap('ArrowRight')) cyc = 1; }
     let changed = false;
     if (cyc) {
-      const E = this.wheelEntries(page, sel), cur = this.wheelPickOf(page, sel);
+      const E = this.wheelEntries(page, sel), cur = this.wheelPickOf(page, sel, E);
       if (E.length > 1) {
         const k = (E.findIndex(x => x.id === cur.id) + cyc + E.length) % E.length;
         P.wheelPick[page + ':' + sel] = E[k].id;
@@ -1870,28 +1911,46 @@ const UI = {
     // eşya kullan: ✕ (kol) / sol tık, Enter, Boşluk (klavye)
     if (!G.wheelHold && page === 1 && (I.padTap(PS.X) || I.justMouse[0] || I.keyTap('Enter', 'Space') || (typeof Touch !== 'undefined' && Touch.takeWheelUse()))) {
       const e = this.wheelPickOf(1, sel);
-      if (e) { this.wheelUse(e); changed = true; } else Audio_.ui('error');
+      if (e) { this.wheelUse(e); this.renderWheel(); return; } else Audio_.ui('error');
     }
-    if (changed) { this.renderWheel(); return; }
-    this.drawWheelSel(force);
+    if (changed) this.refreshWheelSlot(sel);
+    this.drawWheelSel(force || changed);
   },
   drawWheelSel(force) {
     const P = G.player, page = this.wheelPage, S = this.wheelSlots(page), N = S.length, sel = this.wheelSelP[page];
-    if (sel === this._whSel && !force) return;
-    if (this._whSel !== -1 && sel !== this._whSel) Audio_.ui('move');
-    this._whSel = sel;
-    $$('.wh-w').forEach(n => n.classList.toggle('sel', +n.dataset.i === sel));
-    $$('.wh-slot').forEach(n => n.classList.toggle('sel', +n.dataset.i === sel));
-    const ptr = $('#wh-ptr');
-    if (ptr) ptr.setAttribute('transform', `rotate(${(sel / N) * 360})`);
-    const sl = S[sel], e = this.wheelPickOf(page, sel);
-    const c = $('#wheel-center');
-    const E = this.wheelEntries(page, sel);
+    const view = this._wheelViews[page], prev = view.sel;
+    if (sel === prev && !force) return;
+    if (prev !== sel) {
+      if (prev !== -1) {
+        if (!force) Audio_.ui('move');
+        view.wedges[prev].classList.remove('sel');
+        view.slots[prev].classList.remove('sel');
+        view.slots[prev]._panel.setAttribute('aria-hidden', 'true');
+      }
+      view.sel = sel;
+      view.wedges[sel].classList.add('sel');
+      view.slots[sel].classList.add('sel');
+      view.pointer.setAttribute('transform', `rotate(${(sel / N) * 360})`);
+    }
+    const sl = S[sel], E = this.wheelEntries(page, sel), e = this.wheelPickOf(page, sel, E);
+    const c = view.center;
+    const setCenter = html => {
+      const slot = view.slots[sel];
+      if (!slot._panel) {
+        slot._panel = document.createElement('div');
+        c.append(slot._panel);
+      }
+      if (slot._details !== html) {
+        slot._details = html;
+        slot._panel.innerHTML = html;
+      }
+      slot._panel.removeAttribute('aria-hidden');
+    };
     const nav = E.length > 1 ? `<div class="whc-nav">${Input.device === 'pad' ? Input.padGlyph(PS.LEFT) : '◀'} ${E.findIndex(x => x.id === e.id) + 1} / ${E.length} ${Input.device === 'pad' ? Input.padGlyph(PS.RIGHT) : '▶'}</div>` : '';
-    if (!e) { c.innerHTML = `<div class="whc-cat">${sl ? sl.n : ''}</div><div class="whc-n dim">${Tr`Boş`}</div><div class="whc-hint">${page ? Tr('Bu türde eşyan yok') : Tr('Bu yuvada silahın yok')}</div>`; return; }
+    if (!e) { setCenter(`<div class="whc-cat">${sl ? sl.n : ''}</div><div class="whc-n dim">${Tr`Boş`}</div><div class="whc-hint">${page ? Tr('Bu türde eşyan yok') : Tr('Bu yuvada silahın yok')}</div>`); return; }
     if (page === 1) {
       const inf = this.wheelEntryInfo(e);
-      c.innerHTML = `<div class="whc-cat">${sl.n}</div><div class="whc-big">${inf.ic}</div><div class="whc-n">${inf.n}</div>${inf.am ? `<div class="whc-at">${inf.am}</div>` : ''}<div class="whc-d">${inf.d || ''}</div>${nav}<div class="whc-use">${Input.device === 'pad' ? Input.padGlyph(PS.X) : Input.kbGlyph('Mouse0')} ${ITEMS[e.id] && ITEMS[e.id].c === 'clothing' ? (inf.worn ? Tr('Çıkar') : Tr('Giy')) : Tr('Kullan')}</div>`;
+      setCenter(`<div class="whc-cat">${sl.n}</div><div class="whc-big">${inf.ic}</div><div class="whc-n">${inf.n}</div>${inf.am ? `<div class="whc-at">${inf.am}</div>` : ''}<div class="whc-d">${inf.d || ''}</div>${nav}<div class="whc-use">${Input.device === 'pad' ? Input.padGlyph(PS.X) : Input.kbGlyph('Mouse0')} ${ITEMS[e.id] && ITEMS[e.id].c === 'clothing' ? (inf.worn ? Tr('Çıkar') : Tr('Giy')) : Tr('Kullan')}</div>`);
       return;
     }
     const W = WEAPONS[e.id];
@@ -1900,8 +1959,8 @@ const UI = {
     let ammo = '';
     if (W.clip) ammo = `<div class="whc-am">${P.clip[e.id] || 0}<small> / ${P.ammo[W.ammo]}</small></div><div class="whc-at">${AMMO[W.ammo].n}</div>`;
     else if (W.throw) ammo = `<div class="whc-am">x${P.count('dynamite')}</div>`;
-    c.innerHTML = `<div class="whc-cat">${sl.n}</div><div class="whc-n">${W.n}</div>${ammo}
-      <div class="whc-stats">${W.lasso ? '' : bar(Tr('Hasar'), dmg)}${W.melee ? '' : bar(Tr('Menzil'), rng)}${bar(Tr('Hız'), rate)}</div>${W.lasso ? `<div class="whc-d">${Tr('Yakala, bağla, taşı. Aranan suçluları canlı teslim et.')}</div>` : ''}${nav}`;
+    setCenter(`<div class="whc-cat">${sl.n}</div><div class="whc-n">${W.n}</div>${ammo}
+      <div class="whc-stats">${W.lasso ? '' : bar(Tr('Hasar'), dmg)}${W.melee ? '' : bar(Tr('Menzil'), rng)}${bar(Tr('Hız'), rate)}</div>${W.lasso ? `<div class="whc-d">${Tr('Yakala, bağla, taşı. Aranan suçluları canlı teslim et.')}</div>` : ''}${nav}`);
   },
   wheelUse(e) {
     const P = G.player;

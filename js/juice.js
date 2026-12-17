@@ -32,7 +32,11 @@ const Juice = {
   /* Ateş edenin tersine kısa tepme: oyuncu sprite'ı ve kamera */
   recoil(e, ang, k) {
     e.rec = { x: -Math.cos(ang) * k, y: -Math.sin(ang) * k };
-    if (e === G.player && this.motion) { G.fx.kx = (G.fx.kx || 0) - Math.cos(ang) * k * 1.6; G.fx.ky = (G.fx.ky || 0) - Math.sin(ang) * k * 1.6; }
+    if (e === G.player && this.motion) {
+      const impulse = k * (e.aiming ? 0.72 : 1.1);
+      G.fx.kx = (G.fx.kx || 0) - Math.cos(ang) * impulse;
+      G.fx.ky = (G.fx.ky || 0) - Math.sin(ang) * impulse;
+    }
   },
   /* Vuruş yönünde savrulma (ölen kişi/hayvan kayarak düşer, kan izi bırakır) */
   knock(e, ang, pow) {
