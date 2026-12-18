@@ -26,11 +26,11 @@ const Woodcutting = {
       this.handsFree(P) && P.has('axe') && P.sta >= n * 4 && dist2(P.x,P.y,x,y) <= 22*22 &&
       (!chop.start || dist2(P.x,P.y,chop.start.x,chop.start.y) < 3*3);
     return {
-      n: Tr('Ağacı Kes'), hold: n * this.period, live: true, nofade: true, chop, check,
+      n: Tr('Ağacı Kes'), hintId: 'wood.cut', hold: n * this.period, live: true, nofade: true, chop, check,
       fail() { if (P.sta < n * 4) UI.feed(Tr('Biraz soluklanıp tekrar dene.'), 'warn'); },
       fn: () => {
-        if (!check()) return;
-        if (chop.hits < n) { UI.feed(Tr('Kesmek için {0} tuşunu basılı tut.', Input.glyph('work'))); return; }
+        if (!check()) return false;
+        if (chop.hits < n) { UI.feed(Tr('Kesmek için {0} tuşunu basılı tut.', Input.glyph('work'))); return false; }
         P.sta -= n * 4;
         const fall = { i, x, y, o, angle: Math.atan2(y-P.y,x-P.x), start: G.t, duration: .92 };
         if (typeof D3 !== 'undefined' && D3.on3D?.()) D3.fellTree(fall);
@@ -38,6 +38,7 @@ const Woodcutting = {
         this.setTree(W, i, 0);
         G.woodlots.set(i, { o, logs: n, day: G.day });
         G.skillXp('strength', 1);
+        return true;
       },
     };
   },
@@ -77,8 +78,13 @@ const Woodcutting = {
     const check = () => s?.logs > 0 && G.woodlots.get(i) === s && this.clear(G.world,i) && G.treeFall?.i !== i &&
       P === G.player && this.handsFree(P) && dist2(P.x,P.y,x,y) <= 24*24;
     if (!s?.logs || !this.clear(G.world,i) || G.treeFall?.i === i || !this.handsFree(P)) return null;
-    return { n: Tr('Odun Topla') + ' ×' + s.logs, hold: .5, e: 1, kneel: 'pick', check,
-      fn: () => { if (check()) s.logs -= P.addItem('firewood', s.logs); } };
+    return { n: Tr('Odun Topla') + ' ×' + s.logs, hintId: 'wood.pick', hold: .5, e: 1, kneel: 'pick', check,
+      fn: () => {
+        if (!check()) return false;
+        const taken = P.addItem('firewood', s.logs);
+        s.logs -= taken;
+        return taken > 0;
+      } };
   },
   setTree(W, i, o) {
     W.obj[i] = o;

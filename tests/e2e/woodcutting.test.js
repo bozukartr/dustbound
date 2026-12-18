@@ -12,7 +12,8 @@ module.exports = {
         for (let ty = 80; ty < WH-80 && !tree; ty++) for (let tx = 80; tx < WW-80; tx++) {
           const i = ty*WW+tx, x = tx*16+8, y = ty*16+8;
           if (W.obj[i] !== O.OAK || !Woodcutting.cuttable(W,i) || W.blocked(x-14,y,4) || W.isWaterPx(x-14,y)) continue;
-          if (W.obj[i-1] || W.obj[i-1+WW] || W.obj[i+WW] || W.obj[i-1-WW]) continue;
+          // Yüzünü çevirince 18 px arkadaki ikinci bir ağaç da hedef olmasın.
+          if (W.obj[i-2] || W.obj[i-1] || W.obj[i-1+WW] || W.obj[i+WW] || W.obj[i-1-WW]) continue;
           TH.goto(x-14,y); P.ang=0;
           if (!G.findInteraction()) { window.tree = {i,x,y,o:W.obj[i]}; break; }
         }
@@ -33,7 +34,7 @@ module.exports = {
           } finally { Input.pressed=p; Input.down=d; }
         };
         work(target,.6,true); work(target,.01,false,false);
-        const cancel = !UI.workTarget && W.obj[i] === tree.o;
+        const cancel = !UI.workTarget && W.obj[i] === tree.o && !InteractionGuide.known(a);
         work(target,.6,true); P.x -= 4; work(target,.1); P.x += 4;
         const walk = !UI.workTarget && W.obj[i] === tree.o;
         P.sta=0; work(target,.5,true); const tired=!UI.workTarget; P.sta=100;
@@ -90,16 +91,22 @@ module.exports = {
         G.t += .55; Woodcutting.update(); G.render(.016);
         const landed = !D3.state.falling && !!D3.state.meshes.get('stump|3') && D3.on3D();
         const pick=G.findInteraction().actions[0];
-        P.addItem('firewood', P.cap('firewood')-1, true);
-        pick.fn(); pick.fn(); a.fn();
+        const separate = InteractionGuide.known(a) && !InteractionGuide.known(pick);
+        P.addItem('firewood', P.cap('firewood'), true);
+        InteractionGuide.run(pick);
+        const full = !InteractionGuide.known(pick) && G.woodlots.get(i).logs === n;
+        P.removeItem('firewood', 1);
+        InteractionGuide.run(pick); pick.fn(); a.fn();
         const partial = G.woodlots.get(i).logs === n-1 && P.count('firewood')===P.cap('firewood');
         P.removeItem('firewood', P.count('firewood'));
         G.settings.gfx=0; G.applySettings(); G.saveGame();
         await G.loadGame(1,'manual');
         const saved = G.woodlots.get(i)?.logs === n-1 && !G.world.obj[i] && G.player.has('axe');
         pick.fn();
-        const fresh=G.findInteraction().actions[0]; fresh.fn(); fresh.fn();
-        return {axe, falling, landed, cleared, saved, partial, yieldOk:n===a.chop.hits && n>=4 && n<=5,
+        const fresh=G.findInteraction().actions[0];
+        const remembered = InteractionGuide.known(a) && fresh.n !== pick.n && InteractionGuide.known(fresh);
+        fresh.fn(); fresh.fn();
+        return {axe, falling, landed, cleared, saved, partial, separate, full, remembered, yieldOk:n===a.chop.hits && n>=4 && n<=5,
           picked:G.player.count('firewood')===n-1 && G.woodlots.get(i).logs===0};
       });
       t.ok(Object.values(r).every(Boolean),'3B kesim, düşüş, yükleme ve yalnızca bir kez toplama',r);
@@ -121,6 +128,22 @@ module.exports = {
         return {lit, fuel, sold, safe, delay, restored: W.obj[i]===o && W.solid[i]===5 && !G.woodlots.has(i)};
       });
       t.ok(Object.values(r).every(Boolean),'odun tüketimi ve ağaç yenilenmesi',r);
+    });
+    await t.step('Öğrenilen kesme istemi sessiz kalır, Q işi hâlâ başlatır ve ilerlemeyi gösterir', async () => {
+      const r = await p.evaluate(() => {
+        const P = G.player;
+        TH.goto(tree.x-14,tree.y); P.ang=0; P.mv=0; P.sta=100;
+        UI._scanT = 0; UI.interactUpdate(.4);
+        const quiet = !!UI.curInteract?.actions[0].chop && !UI.hintTarget && !UI.el.prompts.textContent.includes(Tr('Ağacı Kes'));
+        const press = Input.pressed, down = Input.down;
+        try {
+          UI.curInteract = null; UI._scanT = .1;   // iki tarama arasında ağaca ulaşır
+          Input.pressed = Input.down = k => k === 'work';
+          UI.interactUpdate(.05);
+          return {quiet, progress: !!UI.workTarget && !!UI.hintTarget && !!UI.el.prompts.querySelector('.holding')};
+        } finally { Input.pressed = press; Input.down = down; }
+      });
+      t.ok(r.quiet && r.progress, 'ağaç büyüdükten sonra ipucu ve ilerleme', r);
     });
   },
 };

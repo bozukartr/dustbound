@@ -11,6 +11,37 @@
    - Atlıyken, yük taşırken, nişan alırken, çatışmada, aranırken, konuşma, sinematik ve pencere açıkken görünmez.
    ========================================================== */
 
+// Oyuncunun öğrendiği eylemler kayıt yuvasına aittir. G.hints eski kayıtlarda da vardır.
+// Bir nesnenin üzerindeki simge ile sağ alttaki satır aynı anahtarı kullanır.
+const InteractionGuide = {
+  key(a) {
+    if (a.hintId) return 'act:' + a.hintId;
+    // Sabit eylemlerde iki dilde de aynı sözlük karşılığı. Değişken ad, miktar
+    // veya fiyat içeren eylemlere kaynağında sabit hintId verilebilir.
+    const name = a.n.split(': ', 1)[0].replace(/ \([^)]*\d[^)]*\)$/, '');
+    return 'act:' + (I18N.packs.en?.t[name] || name);
+  },
+  known(a) {
+    if (typeof a?.n !== 'string' || UI.hudX > 0) return false;
+    return G.hints[a._hintKey || (a._hintKey = this.key(a))] === 1;
+  },
+  // Yalnız tamamlanan eylemden sonra öğren. Basış, menüyü açma veya
+  // yarım bırakılan ilerleme bu noktaya gelmez.
+  run(a) {
+    const warnings = UI.warningCount, hints = G.hints;
+    const result = a.fn();
+    if (result === false || typeof a.n !== 'string' || hints !== G.hints) return;
+    // Eski eylemler başarısızlıkta uyarı verip boş döner. Açık başarı
+    // (ör. çantaya sığan odunları alma) bir uyarıyla birlikte de gelebilir.
+    if (result !== true && warnings !== UI.warningCount) return;
+    const key = this.key(a);
+    if (!hints[key]) {
+      hints[key] = 1;
+      InteractMarks.scanT = 0;
+    }
+  },
+};
+
 const IMARK = {
   SCAN: 112,       // görev hedeflerinin tarama yarıçapı (px)
   NEAR: 76,        // sıradan nesneler ve kapılar
@@ -99,7 +130,7 @@ const InteractMarks = {
       if (!A) continue;
       // menzil türüne göre; görevin hedefi her zaman tarama menzilinde
       if (!q) {
-        if (d > IMARK.NEAR) continue;
+        if (d > IMARK.NEAR || InteractionGuide.known(A)) continue;
         if (kd === 'folk' && (d > IMARK.NPC || Math.abs(angDiff(P.ang, Math.atan2(c.y - P.y, c.x - P.x))) > 1.15)) continue;
         if (kd === 'harv' && d > IMARK.HARV) continue;
         if (kd === 'in' && d > IMARK.IN) continue;
@@ -119,7 +150,7 @@ const InteractMarks = {
       if (!s) { s = { t0: now, seen: now, out: 0, q, kd }; this.st.set(key, s); }
       // menzilden yeterince uzun çıkıp döndüyse (ve epey zaman geçtiyse) yeniden görünebilir
       if (s.out && now - s.out >= IMARK.GONE && now - s.t0 >= (kd === 'folk' ? IMARK.NPC_AGAIN : IMARK.AGAIN)) s.t0 = now;
-      if (q && !s.q) s.t0 = now;   // görevin hedefi oldu: yeniden
+      if ((q && !s.q) || (s.out && UI.hudX > 0)) s.t0 = now;   // yeni görev veya geniş radar
       s.out = 0; s.seen = now; s.q = q; s.kd = kd; s.c = c; s.d = d; s.act = act; s.gk = this.gk(A);
     }
     // menzilden çıkanlar
@@ -141,7 +172,7 @@ const InteractMarks = {
     let s = this.st.get(cur.key);
     const all = UI.allActs(cur), gi = G.qPromptGoal({ x: cur.x, y: cur.y, actions: all }), A = this.pick(cur, all, gi);
     if (!A) return null;
-    if (gi < 0 && !UI.workTarget && !UI.holdTarget && (G.player.mv > .15 || G.player.sprinting)) return null;
+    if (gi < 0 && !UI.workTarget && !UI.holdTarget && (G.player.mv > .15 || G.player.sprinting || InteractionGuide.known(A))) return null;
     const act = A.n;
     if (!s) for (const o of this.st.values()) if (o.c && o.act === act && Math.abs(o.c.x - cur.x) < 56 && Math.abs(o.c.y - cur.y) < 56 && this.now - o.seen < 1) { s = o; break; }
     if (!s) { s = { t0: this.now - IMARK.GOAL_SHOW, seen: this.now, out: 0, kd: this.kind(cur.key) }; this.st.set(cur.key, s); }

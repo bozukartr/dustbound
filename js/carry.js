@@ -326,7 +326,7 @@ const CarrySystems = {
     const w = this.myWagonReach(P.x, P.y);
     if (w) acts.push({ n: Tr`Arabaya Yükle (${this.wagonUsed(w)}/${WAGON_CAP})`, fn: () => this.stowOnWagon(w) });
     const h = this.horse;
-    if (h && !h.dead && dist(h.x, h.y, P.x, P.y) < 34) acts.push({ n: Tr`${h.name} Atına Yükle`, fn: () => this.stowOnHorse(h) });
+    if (h && !h.dead && dist(h.x, h.y, P.x, P.y) < 34) acts.push({ hintId: 'stow.horse', n: Tr`${h.name} Atına Yükle`, fn: () => this.stowOnHorse(h) });
     if (e.dead || e.kind === 'animal') {
       for (const [dx, dy] of [[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12]]) {
         const t = W.tileAtPx(P.x + dx, P.y + dy);
