@@ -2089,7 +2089,7 @@
     };
     const onView = (x, y, pad) => { const q = w2s(x, y, fz(x, y)); return q[0] > -pad && q[0] < K.vw + pad && q[1] > -pad && q[1] < K.vh + pad; };
     try {
-      const it = UI.curInteract;
+      const it = UI.hintTarget;
       if (it && !it.riding) {
         const bb = Math.sin(g.t * 5) * 1.5;
         base(it.x, it.y);

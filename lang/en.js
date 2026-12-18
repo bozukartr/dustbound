@@ -6376,7 +6376,7 @@ I18N.add('en', {
     "Yük Eyeri": "Pack Saddle",
     "Avcı Eyeri": "Hunter's Saddle",
     "Etkileşim Belirteçleri": "Interaction Markers",
-    "Yaklaştığın kişilerin, kapıların, kuyuların, sandıkların ve öbür etkileşimli şeylerin üstünde birkaç saniyeliğine küçük bir tuş simgesi; önündeki şeyin simgesi genişleyip eylemin adını gösterir. Görevi ilerleten şeyin simgesi altın halkalıdır. Kapatınca yalnızca sağ alttaki istem kalır.": "A small key icon briefly appears above people, doors, wells, chests and other things you can interact with as you approach; the icon of the thing in front of you expands to show the action. The icon of what advances your quest has a gold ring. Turn it off to keep only the prompt at the bottom right.",
+    "Yakındaki tuş simgeleri yürürken azalır, koşarken gizlenir. Durunca önündeki eylemin adı belirir. Görev hedefleri altın halkayla gösterilir. Bu ayarı kapatırsan sağ alttaki istemler kalır.": "Fewer key icons appear as you walk. They disappear when you sprint. Stop to see the action in front of you. Quest targets have a gold ring. Turning this off keeps the prompts in the bottom right.",
     "Fark edildin! Gizlice etkisiz hâle getiremezsin.": "You've been spotted! You can't take them down quietly.",
     "Bayılt": "Knock Out",
     "Sessizce Bağla": "Tie Up Quietly",

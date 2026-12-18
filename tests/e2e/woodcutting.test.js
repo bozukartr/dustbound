@@ -43,6 +43,34 @@ module.exports = {
       });
       t.ok(Object.values(r).every(Boolean), 'alet, kasaba ve kesme koşulları', r);
     });
+    await t.step('Ormanda yürürken kesme istemi yok. Durup ağaca dönünce tek istem çıkar, Q hemen çalışır', async () => {
+      const r = await p.evaluate(() => {
+        const P = G.player;
+        const tick = (dt) => {
+          UI._scanT = 0;
+          UI.interactUpdate(dt);
+          return !!UI.hintTarget || !!UI.touchHint?.w || UI.el.prompts.textContent.includes(Tr('Ağacı Kes'));
+        };
+        const passive = (G.findInteraction(IMARK.SCAN) || []).filter(c => c.actions.some(a => a.chop)).length;
+        P.mv = .9; P.ang = 0;
+        const quiet = !tick(.5) && !!UI.curInteract?.actions[0]?.chop;
+        P.mv = 0; P.ang = Math.PI;
+        const away = !tick(.5);
+        P.ang = 0;
+        const pause = !tick(.15);
+        tick(.2);
+        const once = UI.touchHint?.w === Tr('Ağacı Kes') && UI.hintTarget?.key === tree.i &&
+          UI.el.prompts.textContent.includes(Tr('Ağacı Kes')) && !InteractMarks.focus();
+        P.mv = .9;
+        const gone = !tick(.02);
+        P.mv = 0; tick(.02);
+        const it = UI.curInteract;
+        const instant = !UI.hintTarget && work(it,.04,true) > 0 && UI.hintTarget === it;
+        work(it,.01,false,false);
+        return { quiet, away, pause, once, gone, instant, noTreeIcons: passive === 0 };
+      });
+      t.ok(Object.values(r).every(Boolean), 'tarama, yön, geçiş ve kesme gecikmesi', r);
+    });
     await t.step('3B savuruş ve düşüş, çarpışma, kısmi toplama ve yeniden yükleme', async () => {
       await p.evaluate(() => {
         window.__d3Soft = true; G.settings.gfx=2; G.settings.gfxAuto=false; G.settings.hyRes=1; G.applySettings();

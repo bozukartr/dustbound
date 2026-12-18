@@ -57,12 +57,13 @@ module.exports = {
     await t.step('yakında beklerken yeniden çıkmaz; uzaklaşıp dönünce yeniden belirir', async () => {
       await t.sleep(1500);
       t.ok(!(await wellMark(well)), 'beklerken yeniden çıkmadı');
+      const again = await p.evaluate(() => IMARK.AGAIN);
       // bekleme süresini kısalt: uzaklaş, dön
       await p.evaluate(() => { IMARK.AGAIN = 1.5; IMARK.GONE = 0.6; });
       await away(); await t.sleep(1600);
       await near();
       await waitWell(well);
-      await p.evaluate(() => { IMARK.AGAIN = 10; IMARK.GONE = 2; });
+      await p.evaluate(v => { IMARK.AGAIN = v; IMARK.GONE = 2; }, again);
     });
 
     await t.step('önündeki şeyin simgesi genişler, eylemin adını gösterir; odak sürdükçe kalır', async () => {
@@ -115,7 +116,7 @@ module.exports = {
       t.eq(r.out, 0, 'dışarıdaki ya da başka binadaki şeyin simgesi yok');
       const dup = r.acts.filter((x, i) => r.acts.indexOf(x) !== i);
       t.eq(dup, [], 'aynı eylem yan yana iki kez yok (ör. tezgâhın karoları)');
-      t.ok(r.n <= 5, 'aynı anda en çok beş simge', r);
+      t.ok(r.n <= 2, 'aynı anda en çok iki sıradan simge', r);
     });
 
     await t.step('sağ alttaki istem değişmedi; tarama kipi anahtarlı aday listesi döner', async () => {
@@ -124,6 +125,38 @@ module.exports = {
       t.ok(a.length >= 2 && a.includes('Su İç'), 'istem kuyunun eylemlerini verir', a);
       const scan = await p.evaluate(() => { const c = G.findInteraction(IMARK.SCAN); return Array.isArray(c) && c.every(x => 'key' in x); });
       t.ok(scan, 'tarama kipi anahtarlı aday listesi döner');
+    });
+    await t.step('Kalabalıkta duran oyuncuya iki simge, yürüyene bir simge, koşana yalnız görev gösterilir', async () => {
+      const r = await p.evaluate(() => {
+        const P = G.player, M = InteractMarks;
+        const old = { mv:P.mv, sprinting:P.sprinting, it:UI.curInteract, scan:G.findInteraction, goal:G.qPromptGoal, story:G.story };
+        const list = [13, 29, 46, 62, 94].map((d,i) => ({
+          key: {door:{x:P.x+d,y:P.y},def:{}}, x:P.x+d, y:P.y, d, actions:[{ n:'test'+i, goal:i===4 }]
+        }));
+        const count = (mv,sprinting,dt=.04) => {
+          P.mv=mv; P.sprinting=sprinting; M.update(dt);
+          const visible = [...M.root().querySelectorAll('.imk.on')];
+          return [visible.filter(e=>!e.classList.contains('q')).length,
+            visible.filter(e=>e.classList.contains('q')).length,
+            visible.filter(e=>e.classList.contains('f')).length];
+        };
+        try {
+          M.clear();
+          G.story = {on:true};
+          G.findInteraction = radius => list.filter(c => c.d <= radius);
+          G.qPromptGoal = it => it.actions.findIndex(a=>a.goal);
+          UI.curInteract = list[0];
+          const idle=count(0,false), walk=count(.8,false), run=count(1.2,true);
+          UI.curInteract = null;
+          const rest=count(0,false,1.9);
+          return {idle,walk,run,rest};
+        } finally {
+          G.findInteraction=old.scan; G.qPromptGoal=old.goal; G.story=old.story;
+          P.mv=old.mv; P.sprinting=old.sprinting; UI.curInteract=old.it;
+          M.clear();
+        }
+      });
+      t.eq(r, {idle:[2,1,1], walk:[1,1,0], run:[0,1,0], rest:[0,1,0]}, 'sıradan, görev ve genişleyen simge sayısı');
     });
   },
 };

@@ -2,8 +2,8 @@
 /* ==========================================================
    FRONTIER'S END — Etkileşim belirteçleri (Ayarlar > Görüntü)
    Sade: yaklaşılan etkileşimli şeyin (kişi, kapı, at, kuyu, sandık, tezgâh, av, kamp ateşi...) üstünde yalnızca
-   küçük, hafifçe süzülen bir tuş simgesi belirir ve birkaç saniye sonra solar. Önündeki şey (sağ alttaki istemin
-   gösterdiği) "üstüne gelinmiş" sayılır: simgesi genişler, yanında eylemin adı görünür; odak sürdükçe kalır.
+   küçük bir tuş simgesi kısa süreliğine belirir. Durunca önündeki nesnenin simgesi genişler ve
+   eylemin adını gösterir. Ağaç kesmek için yalnız sağ alttaki istem kullanılır.
    Eylem adı istemle aynı listeden gelir (G.findInteraction'ın geniş yarıçaplı tarama kipi): iki yer birbirinden kopmaz.
    - Bir şeyin simgesi bir kez görünür; menzilden çıkıp geri gelince (en erken AGAIN sn sonra) yeniden görünür.
    - Sıradan kasabalı yalnızca yakındaysa ve önündeyse, aynı anda en çok biri; uzun aralıkla yeniden.
@@ -12,20 +12,22 @@
    ========================================================== */
 
 const IMARK = {
-  SCAN: 112,       // tarama yarıçapı (px)
-  NPC: 64,         // sıradan kişi: bundan yakın ve önünde
-  HARV: 56,        // toplanan bitki, cevher
-  IN: 84,          // bina içindeki eşya (aynı binada)
-  SHOW: 3.2,       // simgenin görünme süresi (sn)
-  GONE: 2,         // menzilden en az bu kadar çıkınca yeniden görünebilir (sn)
-  AGAIN: 10,       // aynı şeyin simgesi en erken bu kadar sonra yeniden (sn)
-  NPC_AGAIN: 90,   // sıradan kişi için
-  MAX: 5,          // aynı anda en çok (odaktaki hariç)
-  RATE: 0.25,      // tarama aralığı (sn)
+  SCAN: 112,       // görev hedeflerinin tarama yarıçapı (px)
+  NEAR: 76,        // sıradan nesneler ve kapılar
+  NPC: 42,         // sıradan kişi: bundan yakın ve önünde
+  HARV: 36,        // toplanan bitki, cevher
+  IN: 52,          // bina içindeki eşya (aynı binada)
+  SHOW: 1.8,       // sıradan simgenin görünme süresi (sn)
+  GOAL_SHOW: 3.2,  // altın halkalı görev simgesi
+  GONE: 2,
+  AGAIN: 20,       // aynı şeyin simgesi en erken bu kadar sonra yeniden (sn)
+  NPC_AGAIN: 90,
+  MAX: 2,          // dururken en fazla iki, yürürken bir, koşarken sıfır sıradan simge
+  RATE: 0.25,
 };
 
 const InteractMarks = {
-  st: new Map(),   // anahtar → { t0 (görünmeye başladı ya da null), seen, out, q, kd, c (aday), d, act, el, w, h, fadeT }
+  st: new Map(),   // anahtar → { t0 (menzile girdi), seen, out, q, kd, c (aday), d, act, el, w, h, fadeT }
   now: 0, scanT: 0, busy: false,
   root() {
     let r = this._root;
@@ -76,11 +78,12 @@ const InteractMarks = {
   pick(c, all, gi) { return gi >= 0 ? all[gi] : UI.primary(c); },
   /* eylemin tuşu: basılı tutulan iş Q'da, öbürleri E'de */
   gk(a) { return UI.isWork(a) ? 'work' : 'interact'; },
-  /* aday listesini tara: menzildekileri işaretle, görünmeye hazır olanlara sıra ver */
+  /* Menzile giren adayların gösterim süresini başlat. Kalabalıkta simgeler sırayla belirip durmaz. */
   scan() {
     const P = G.player, W = G.world, now = this.now;
     this.busy = this.fight();
-    const cands = this.busy ? null : G.findInteraction(IMARK.SCAN);
+    const quest = G.story?.on && !G.story.done;
+    const cands = this.busy || (!quest && P.sprinting) ? null : G.findInteraction(quest ? IMARK.SCAN : IMARK.NEAR);
     const pIn = W.indoorPx(P.x, P.y), pb = W.bid[(P.y >> 4) * WW + (P.x >> 4)];
     const C = G.cam, mx = 14;
     const seen = new Set(), took = [];
@@ -96,6 +99,7 @@ const InteractMarks = {
       if (!A) continue;
       // menzil türüne göre; görevin hedefi her zaman tarama menzilinde
       if (!q) {
+        if (d > IMARK.NEAR) continue;
         if (kd === 'folk' && (d > IMARK.NPC || Math.abs(angDiff(P.ang, Math.atan2(c.y - P.y, c.x - P.x))) > 1.15)) continue;
         if (kd === 'harv' && d > IMARK.HARV) continue;
         if (kd === 'in' && d > IMARK.IN) continue;
@@ -108,14 +112,14 @@ const InteractMarks = {
       if (c.x < C.ox - mx || c.x > C.ox + G.vw + mx || c.y < C.oy - mx || c.y > C.oy + G.vh + mx) continue;
       // aynı eylemin yan yana karoları (ör. birkaç karoluk tezgâh) tek simge: yakındaki aynısı alındıysa atla
       const act = A.n;
-      if (took.some(t => t.act === act && Math.abs(t.x - c.x) < 56 && Math.abs(t.y - c.y) < 56)) continue;
-      took.push({ act, x: c.x, y: c.y });
+      if (took.some(t => (!q || t.q) && t.act === act && Math.abs(t.x - c.x) < 56 && Math.abs(t.y - c.y) < 56)) continue;
+      took.push({ act, q, x: c.x, y: c.y });
       seen.add(key);
       let s = this.st.get(key);
-      if (!s) { s = { t0: null, seen: now, out: 0, q, kd }; this.st.set(key, s); }
+      if (!s) { s = { t0: now, seen: now, out: 0, q, kd }; this.st.set(key, s); }
       // menzilden yeterince uzun çıkıp döndüyse (ve epey zaman geçtiyse) yeniden görünebilir
-      if (s.out && now - s.out >= IMARK.GONE && s.t0 !== null && now - s.t0 >= (kd === 'folk' ? IMARK.NPC_AGAIN : IMARK.AGAIN)) s.t0 = null;
-      if (q && !s.q && s.t0 !== null && now - s.t0 >= IMARK.SHOW) s.t0 = null;   // görevin hedefi oldu: yeniden
+      if (s.out && now - s.out >= IMARK.GONE && now - s.t0 >= (kd === 'folk' ? IMARK.NPC_AGAIN : IMARK.AGAIN)) s.t0 = now;
+      if (q && !s.q) s.t0 = now;   // görevin hedefi oldu: yeniden
       s.out = 0; s.seen = now; s.q = q; s.kd = kd; s.c = c; s.d = d; s.act = act; s.gk = this.gk(A);
     }
     // menzilden çıkanlar
@@ -124,32 +128,23 @@ const InteractMarks = {
       if (!s.out) s.out = now;
       if (now - s.seen > 60 && !s.el) this.st.delete(k);
     }
-    // görünmeye başlayacaklar: önce görev, sonra yakın olan; aynı anda en çok MAX (sıradan kişi en çok bir)
-    let n = 0, folk = 0;
-    for (const s of this.st.values()) if (this.timed(s)) { n++; if (s.kd === 'folk') folk++; }
-    const ready = [];
-    for (const [k, s] of this.st) if (seen.has(k) && s.t0 === null) ready.push(s);
-    ready.sort((a, b) => (b.q - a.q) || (a.d - b.d));
-    for (const s of ready) {
-      if (n >= IMARK.MAX) break;
-      if (s.kd === 'folk' && folk) continue;
-      s.t0 = now; n++;
-      if (s.kd === 'folk') folk++;
-    }
   },
   /* süreli görünme (yaklaşınca) */
-  timed(s) { return s.t0 !== null && this.now - s.t0 < IMARK.SHOW; },
+  duration(s) { return s.q ? IMARK.GOAL_SHOW : IMARK.SHOW; },
+  timed(s) { return !s.out && this.now - s.t0 < this.duration(s); },
   /* odak ("üstüne gelinmiş"): sağ alttaki istemin gösterdiği şey. Belirteci yoksa (ör. tezgâhın başka karosu) aynı
      eylemin yakındaki belirteci, o da yoksa yeni bir belirteç */
   focus() {
-    const cur = UI.holdTarget || UI.workTarget || UI.curInteract;
-    if (!cur || cur.key === null || cur.key === undefined || cur.riding || cur.far) return null;
+    const cur = UI.hintTarget;
+    // Ağaç kesme istemi HUD'da zaten var. Gövdenin üstüne ikinci bir Q çizme.
+    if (!cur || cur.key == null || cur.riding || cur.far || cur.actions[0]?.chop) return null;
     let s = this.st.get(cur.key);
     const all = UI.allActs(cur), gi = G.qPromptGoal({ x: cur.x, y: cur.y, actions: all }), A = this.pick(cur, all, gi);
     if (!A) return null;
+    if (gi < 0 && !UI.workTarget && !UI.holdTarget && (G.player.mv > .15 || G.player.sprinting)) return null;
     const act = A.n;
     if (!s) for (const o of this.st.values()) if (o.c && o.act === act && Math.abs(o.c.x - cur.x) < 56 && Math.abs(o.c.y - cur.y) < 56 && this.now - o.seen < 1) { s = o; break; }
-    if (!s) { s = { t0: this.now - IMARK.SHOW, seen: this.now, out: 0, kd: this.kind(cur.key) }; this.st.set(cur.key, s); }
+    if (!s) { s = { t0: this.now - IMARK.GOAL_SHOW, seen: this.now, out: 0, kd: this.kind(cur.key) }; this.st.set(cur.key, s); }
     if (!s.c || s.c.key === cur.key) s.c = cur;
     s.q = gi >= 0; s.act = act; s.gk = this.gk(A); s.seen = this.now; s.d = 0;
     return s;
@@ -167,9 +162,20 @@ const InteractMarks = {
       if (s === fs || this.timed(s)) vis.push(s);
       else if (s.el) this.fade(s, dt);
     }
-    vis.sort((a, b) => (b === fs) - (a === fs) || a.d - b.d);
-    const placed = [];
+    vis.sort((a, b) => (b === fs) - (a === fs) || (b.q - a.q) || a.d - b.d);
+    const placed = [], P = G.player;
+    const limit = P.sprinting ? 0 : P.mv > .15 ? 1 : IMARK.MAX;
+    let ordinary = 0, folk = false;
     for (const s of vis) {
+      // Görevler ve basılı tutulan eylemler hareket sırasında da görünür.
+      if (!s.q) {
+        if (s !== fs && (ordinary >= limit || (s.kd === 'folk' && folk))) {
+          if (s.el) this.fade(s, dt);
+          continue;
+        }
+        ordinary++;
+        if (s.kd === 'folk') folk = true;
+      }
       const gk = s.gk || 'interact';
       if (!s.el) { s.el = document.createElement('div'); s.el.className = 'imk'; s.el.innerHTML = `${Input.glyph(gk)}<i></i>`; root.appendChild(s.el); s.html_ = null; s.cls = ''; s.fadeT = 0; }
       const f = s === fs, txt = f ? s.act : '';
@@ -197,14 +203,14 @@ const InteractMarks = {
   },
   /* solarak kaybol (CSS geçişi), sonra öğeyi kaldır */
   fade(s, dt) {
-    if (s.el.classList.contains('on')) { s.el.classList.remove('on'); s.cls = ''; }
+    if (s.el.classList.contains('on')) { s.el.classList.remove('on', 'f'); s.cls = ''; }
     s.fadeT = (s.fadeT || 0) + dt;
     if (s.fadeT > 0.45) { s.el.remove(); s.el = null; s.fadeT = 0; }
   },
   fadeAll(dt, hard) {
     for (const s of this.st.values()) {
       // gizlenen durumda görünmekte olan simgenin süresi biter: geri dönünce aynı simge yeniden çıkmaz
-      if (hard && this.timed(s)) s.t0 = this.now - IMARK.SHOW;
+      if (hard && this.timed(s)) s.t0 = this.now - this.duration(s);
       if (s.el) this.fade(s, dt);
     }
   },

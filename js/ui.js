@@ -766,6 +766,23 @@ const UI = {
     p.reachAt(kind,it.x,it.y,t,duration);
     return true;
   },
+  // İpucunun gecikmesi tuşları geciktirmez. Hedef her taramada yeniden üretildiği için
+  // aynı ağacı karo anahtarıyla izle. Kesim başladığında ilerleme hemen görünür.
+  get hintTarget() {
+    if (this.holdTarget || this.workTarget) return this.holdTarget || this.workTarget;
+    const it = this.curInteract;
+    return it?.actions[0]?.chop && (it.key !== this._treeKey || this._treeTime < .32) ? null : it;
+  },
+  treeHint(it, dt) {
+    const P = G.player;
+    if (!it?.actions[0]?.chop || P.mv > .15 || P.sprinting || P.aiming || P.deadeye ||
+        dist2(P.x,P.y,it.x,it.y) > 22*22 || Math.abs(angDiff(P.ang,Math.atan2(it.y-P.y,it.x-P.x))) > Math.PI/3) {
+      this._treeKey = null; this._treeTime = 0;
+      return;
+    }
+    this._treeTime = (it.key === this._treeKey ? this._treeTime : 0) + dt;
+    this._treeKey = it.key;
+  },
   interactUpdate(dt) {
     const P = G.player, I = Input;
     if (!I.down('interact') && !I.released('interact') && !this.workTarget) {
@@ -773,6 +790,7 @@ const UI = {
       if (this._scanT <= 0) { this.curInteract = G.findInteraction(); this._scanT = 0.1; }
     }
     const it = this.curInteract;
+    this.treeHint(it, dt);
     if (!this.workTarget && !this.holdTarget && !this.autoSearch) {
       if (I.pressed('context')) {
         const target = G.findInteraction();
@@ -826,7 +844,7 @@ const UI = {
     // tl: dokunmatikte görünenler. Düğmeler eylemin adını taşır (js/touch.js): istem yalnız ilerleme halkasını, görev
     // tarifini ve özel durumları (kement, yolculuk) gösterir, telefonun dar ekranını kaplamaz
     const lines = [], tl = [], tch = I.device === 'touch';
-    const shown = this.autoSearch || this.holdTarget || this.workTarget || it;
+    const shown = this.autoSearch || this.hintTarget;
     let th = null;   // dokunmatik düğmelerin yanında yazan iş adı (js/touch.js)
     if (this.autoSearch) {
       lines.push(`<div class="prompt-title">${shown.label}</div><div class="prompt holding" style="--p:${workPct.toFixed(2)}"><span>${this.autoSearch.action.n}</span></div>`);
@@ -2494,7 +2512,7 @@ const UI = {
         ['zoom', Tr('Piksel Ölçeği'), 'opt', Tr('Dünyanın kaç kat büyütülerek çizileceği. Otomatik, ekran çözünürlüğüne göre seçer; küçük değer daha geniş bir alan gösterir.')],
         ['hudScale', Tr('Arayüz Boyutu'), 'opt', Tr('Ekrandaki göstergelerin (sağlık halkaları, radar, para ve saat, hedef, silah, bildirimler, altyazı) boyutu. Büyük ekranda büyüt, küçük ekranda küçült.')],
         ['awareMarks', Tr('Fark Edilme Göstergesi'), 'bool', Tr('Haydutların ve aranırken kanun adamlarının başının üstünde, seni sezince dolan amber "?" ve fark edince kırmızı "!" işareti; seni ararken yeniden "?". Kapatınca yalnızca davranışlarından anlarsın.')],
-        ['imarks', Tr('Etkileşim Belirteçleri'), 'bool', Tr('Yaklaştığın kişilerin, kapıların, kuyuların, sandıkların ve öbür etkileşimli şeylerin üstünde birkaç saniyeliğine küçük bir tuş simgesi; önündeki şeyin simgesi genişleyip eylemin adını gösterir. Görevi ilerleten şeyin simgesi altın halkalıdır. Kapatınca yalnızca sağ alttaki istem kalır.')],
+        ['imarks', Tr('Etkileşim Belirteçleri'), 'bool', Tr('Yakındaki tuş simgeleri yürürken azalır, koşarken gizlenir. Durunca önündeki eylemin adı belirir. Görev hedefleri altın halkayla gösterilir. Bu ayarı kapatırsan sağ alttaki istemler kalır.')],
         ['meters', Tr('Göstergeler'), 'opt', Tr('Gerektiğinde: radarın yayındaki halkalar (sağlık, dayanıklılık, odak ve ihtiyaçlar) doluyken söner; azalınca, değişince, çatışmada, nişan alırken ve genişletilmiş HUD\'da görünür. Her Zaman: hepsi hep ekranda.')],
       ] },
       { n: Tr('Grafik'), g: 'sun', rows: [
