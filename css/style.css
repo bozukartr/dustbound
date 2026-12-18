@@ -1186,7 +1186,8 @@ body.fall-faint::after { background: radial-gradient(ellipse, transparent 12%, #
    eylemin adını gösterir (üstüne gelinmiş gibi) */
 .imk { position: fixed; left: 0; top: 0; pointer-events: none; display: flex; align-items: center; padding: 1px; border-radius: 13px;
   background: rgba(14, 9, 6, 0); opacity: 0; transition: opacity 0.3s ease-out, background 0.22s ease-out, padding 0.22s ease-out; white-space: nowrap; }
-.imk.on { opacity: 0.92; }
+.imk.on { opacity: 0.72; }
+.imk.on.q { opacity: 1; }
 .imk .btn { margin: 0; transform: scale(0.74); box-shadow: 0 2px 0 #5c5244, 0 2px 6px rgba(0, 0, 0, 0.55); animation: imkBob 1.9s ease-in-out infinite; }
 .imk i { font-style: normal; max-width: 0; opacity: 0; overflow: hidden; font-size: calc(13px * var(--hs, 1)); color: #f3ead6; text-shadow: 0 1px 2px #000;
   transition: max-width 0.25s ease-out, opacity 0.2s ease-out, margin 0.25s ease-out; }

@@ -2583,7 +2583,8 @@ const GameSystems = {
         if (a) add(ox, oy, Tr('Odun Yığını'), [a], 6);
         continue;
       }
-      if (P.has('axe') && Woodcutting.cuttable(W,i) && Woodcutting.handsFree(P)) {
+      // Ormandaki her gövde için uzaktan işaret ve kesim eylemi üretme.
+      if (!R && P.has('axe') && Woodcutting.cuttable(W,i) && Woodcutting.handsFree(P)) {
         add(ox, oy, Tr('Ağaç'), [Woodcutting.action(i,ox,oy)], -5);
         continue;
       }

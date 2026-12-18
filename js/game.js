@@ -1487,7 +1487,7 @@ const G = {
   drawWorldUI(ctx, dt = 1 / 60) {
     const P = this.player;
     // etkileşim hedefi
-    const it = UI.curInteract;
+    const it = UI.hintTarget;
     if (it && !it.riding) {
       const b = Math.sin(this.t * 5) * 1.5;
       ctx.fillStyle = 'rgba(255,255,255,0.9)';
