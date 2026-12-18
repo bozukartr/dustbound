@@ -92,6 +92,8 @@ module.exports = {
       t.eq(await shown(), 0, 'atlıyken simge yok');
       // inince at uzağa (yoksa istem atı gösterir); kuyunun yanında yeniden simge
       await p.evaluate((w) => { const P = G.player, h = G.horse; P.dismount(); TH.goto(w.x + w.side[0], w.y + w.side[1]); h.x += 2400; h.y += 2400; }, well);
+      // Yoldan geçenler iki simgeyi de alabilse bile bu kez kuyuya odaklan.
+      await atWell();
       await waitWell(well);
       // nişan alınca görünen simge hemen solar (nişan tuşu basılı, elde tabanca)
       await p.evaluate(() => { const P = G.player; P.giveWeapon('cattleman'); P.weapon = 'cattleman'; window.__d0 = Input.down; Input.down = function (a) { return a === 'aim' ? true : window.__d0.call(this, a); }; });
@@ -185,7 +187,8 @@ module.exports = {
       await p.keyboard.press('KeyE');
       await p.waitForFunction(() => G.player.thirst > 40, null, {timeout:4000});
       await p.keyboard.press('KeyX');
-      await p.waitForFunction(() => UI.top()?.items?.some(a => a.label === Tr('Matarayı Doldur')), null, {timeout:4000});
+      // Menüden seçim yapmadan önce X'in bırakıldığı karenin işlenmesini bekle.
+      await p.waitForFunction(() => !Input.down('context') && UI.top()?.items?.some(a => a.label === Tr('Matarayı Doldur')), null, {timeout:4000});
       const refused = await p.evaluate(() => {
         G.player.removeItem('canteen');
         UI.top().items.find(a => a.label === Tr('Matarayı Doldur')).fn();
