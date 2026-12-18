@@ -68,6 +68,8 @@ const IK = {
   bedroll: () => OUT(_r(4, 10, 21, 12, '#6a4a3a', 5) + _r(9, 10, 2.5, 12, IC.red, 0, NS) + _r(18, 10, 2.5, 12, IC.red, 0, NS) + _e(25, 16, 3.5, 6, '#8a6a4a') + _s('M25 13 q2 1 0 3 q-2 1 0 3', IC.B, 1)),
   rod: () => _s('M5 28 L27 4', IC.D, 3.6) + _s('M5 28 L27 4', IC.W, 2) + OUT(_c(10, 23, 3.4, IC.metal) + _c(10, 23, 1, IC.D, NS)) + _s('M27 4 Q29.5 16 23 25', IC.L, 0.9) + _s('M23 25 q0 3 -2.5 2', IC.metal, 1.2),
   pan: () => OUT(_r(26, 17, 4, 3, IC.B, 1) + _e(15, 18.5, 13, 6.5, IC.metalD) + _e(15, 17.5, 10, 4.2, IC.metal) + _c(12, 17.5, 1.1, IC.gold, NS) + _c(17, 18.5, 0.9, IC.gold, NS) + _c(15, 16.5, 0.7, IC.gold, NS)),
+  axe: () => OUT(_r(14, 4, 3.5, 25, IC.W, 1) + _p('M10 5 L18 5 L26 2 Q30 9 26 15 L18 11 L10 11 Z', IC.metal) + _s('M25 4 Q28 9 25 13', IC.L)),
+  firewood: () => OUT([0,1,2].map(i => { const x = [4,11,7][i], y = [16,21,10][i]; return _p('M'+x+' '+y+' l13 -6 l4 7 l-13 6 Z', IC.B) + _e(x+2,y+3,4,4,IC.P) + _c(x+2,y+3,1.5,IC.M); }).join('')),
   pickaxe: () => `<g transform="rotate(-35 16 16)">${OUT(_r(14.5, 7, 3, 23, IC.W, 1) + _p('M3 11 Q16 2 29 11 L28 13.5 Q16 7 4 13.5Z', IC.metal))}</g>`,
   shovel: () => `<g transform="rotate(35 16 16)">${OUT(_r(14.8, 2, 2.4, 17, IC.W, 1) + _r(12, 2, 8, 3, IC.W, 1.5) + _p('M10 18 H22 V23 Q22 29 16 30 Q10 29 10 23Z', IC.metal))}</g>`,
   canteen: () => _s('M8 12 Q4 2 16 3 Q28 2 24 12', IC.B, 1.6) + OUT(_r(13.5, 3.5, 5, 5, IC.metalD, 1) + _c(16, 18, 10, '#6a7a6a') + _c(16, 18, 7, '#8a9a88') + _c(13, 15, 2, 'rgba(255,255,255,0.25)', NS)),
@@ -140,7 +142,7 @@ const ITEM_ICON = {
   hl_cufflinks: () => OUT(_r(4.5, 13, 4, 7.5, IC.goldD, 1) + _c(11.5, 16.5, 6.4, IC.gold) + _c(11.5, 16.5, 4.2, IC.goldD, NS) + _p('M10 15 h3 v2 q0 1.6 -1.5 2.4 q-1.5 -0.8 -1.5 -2.4z', IC.red, NS)
     + _r(23.5, 4.5, 4, 7.5, IC.goldD, 1) + _c(21, 11, 6, IC.gold) + _c(21, 11, 3.9, IC.goldD, NS) + _p('M19.6 9.6 h2.8 v1.9 q0 1.5 -1.4 2.2 q-1.4 -0.7 -1.4 -2.2z', IC.red, NS)),
   arrowhead: IK.arrowhead, dino_bone: IK.bone, old_coin: IK.coin, cig_card: IK.card,
-  bedroll: IK.bedroll, fishing_rod: IK.rod, gold_pan: IK.pan, pickaxe: IK.pickaxe, shovel: IK.shovel, canteen: IK.canteen, lantern: IK.lantern, hay: IK.hay, horse_brush: IK.brush,
+  bedroll: IK.bedroll, fishing_rod: IK.rod, gold_pan: IK.pan, pickaxe: IK.pickaxe, axe: IK.axe, firewood: IK.firewood, shovel: IK.shovel, canteen: IK.canteen, lantern: IK.lantern, hay: IK.hay, horse_brush: IK.brush,
   horse_reviver: IK.syringe, horse_tonic: () => IK.flask('#8ab040'), bait: IK.worm, harmonica: IK.harmonica, treasure_map: () => IK.scroll(true), region_map: () => IK.scroll(false),
   coat_duster: () => IK.coat('#6b5a44'), coat_sheep: () => IK.coat('#8a6a4a'), coat_fur: () => IK.coat('#4a3a2c'), coat_poncho: () => IK.poncho('#9a4a2a'), coat_linen: () => IK.shirt('#d8cdb4'),
   mask_bandana: () => OUT(_p('M4 10 Q16 7 28 10 L26 15 Q22 26 16 28 Q10 26 6 15Z', '#a8281f') + _p('M4 10 Q16 7 28 10 L27.4 12.5 Q16 9.5 4.6 12.5Z', '#7e1c16', NS) + [[10, 16], [16, 15], [22, 16], [13, 21], [19, 21], [16, 25]].map(([x, y]) => _c(x, y, 1, IC.L, NS)).join('') + _p('M27 11 L31 8.5 L30 13Z', '#a8281f')),

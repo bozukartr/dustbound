@@ -901,7 +901,11 @@ const UI = {
     }
     if (P.aiming || P.deadeye) { this.workTarget = null; return 0; }   // kolda aynı tuş nişandayken Odak'tır
     if (I.pressed('work') && it && !this.holdTarget) {
-      if (this.wActs(it).length) { this.workTarget = it; this.workT = 0; }
+      if (this.wActs(it).length) {
+        this.workTarget = it; this.workT = 0;
+        const c = this.wActs(it)[0].chop;
+        if (c) { c.hits = 0; c.start = { x: P.x, y: P.y }; }
+      }
       else { const qa = this.qAct(it); if (qa) { qa.fn(); this.curInteract = null; this._scanT = 0.05; } }
     }
     const tgt = this.workTarget;
@@ -918,6 +922,7 @@ const UI = {
       } else if (w0.kneel) P.kneelAt(w0.kneel, tgt.x, tgt.y, 0.2);   // yerdeki işte diz çöker (bağlama, arama, deri yüzme...)
       // live: koşul basılı tutarken de sürmeli (ör. gizlice bayıltırken haydut dönüp seni görürse yarıda kalır)
       if (w0.live && w0.check && !w0.check()) { this.workTarget = null; this.curInteract = null; this._scanT = 0; if (w0.fail) w0.fail(); return 0; }
+      if (w0.chop) Woodcutting.stroke(w0.chop, t);
       if (t >= w0.hold) {
         this.workTarget = null; this.curInteract = null; this._scanT = 0;
         if (!w0.check || w0.check()) w0.fn(); else if (w0.fail) w0.fail(); else this.feed(Tr`Önce çömelerek (${I.glyph('crouch')}) sakince yaklaş.`, 'warn');
@@ -2857,7 +2862,13 @@ const UI = {
         for (const h of G.homes.filter(x => !x.legal)) it.push({ icon: '⚖', label: Tr`Tapuya Bağla: ${G.homeName(h)}${h.sealed ? Tr(' (mühürlü)') : h.notice ? Tr(' (ihbarlı)') : ''}`, right: fmtMoney(G.homeLegalPrice(h)), fn: () => { if (G.homeLegalize(h)) this.pop(); } });
         break;
       case 'barber': it.push({ icon: '💈', label: Tr('Tıraş Ol / Saç Kestir'), right: fmtMoney(SVC.barber), fn: () => this.openBarber() }); break;
-      case 'work': it.push({ icon: '⚒', qn: 'work', label: JOBS[d.work].n, fn: () => this.openWork(d.work, b.name) }); break;
+      case 'work':
+        it.push({ icon: '⚒', qn: 'work', label: JOBS[d.work].n, fn: () => this.openWork(d.work, b.name) });
+        if (d.work === 'lumber' && P.has('firewood')) it.push({
+          icon: Icons.item('firewood'), label: Tr('Odun Sat') + ' ×' + P.count('firewood'),
+          right: fmtMoney(P.count('firewood') * Woodcutting.price), fn: () => { Woodcutting.sell(); this.pop(); }
+        });
+        break;
     }
     return it;
   },
@@ -3104,6 +3115,9 @@ const UI = {
       items: [
         { icon: '🛏', label: Tr('Uyu'), qn: 'sleep', fn: () => this.openSleep('camp') },
         { icon: '🍖', label: Tr('Pişir ve Üret'), qn: 'cook', fn: () => this.openCook() },
+        ...(P.has('firewood') && G.camp && !(G.camp.stokedUntil > G.clock) ? [{
+          icon: Icons.item('firewood'), label: Tr('Ateşe Odun At'), right: '−1', fn: () => { if (Woodcutting.stoke()) this.pop(); }
+        }] : []),
         { icon: '⏳', label: Tr('Ateş Başında Bekle'), fn: () => this.openWait() },
         ...(P.has('harmonica') ? [{ icon: '🎵', label: Tr('Mızıka Çal'), fn: () => { const d = Audio_.harmonica(); P.deCore = Math.min(100, P.deCore + 15); P.energy = Math.min(100, P.energy + 3); G.advanceClock(15); this.feed(Tr('🎵 Ateşin başında hüzünlü bir ezgi çaldın.')); } }] : []),
         { icon: '💾', label: Tr('Oyunu Kaydet'), fn: () => G.saveGame() },
