@@ -693,7 +693,7 @@
     },
     // Destek ayağı, gövdenin aldığı yol kadar geriye gider. Salınan ayak
     // aynı hızla yerden ayrılıp yumuşak bir yayla bir sonraki adıma gelir.
-    plant(p, m, seatHeight, size = 1, ground = null) {
+    plant(p, m, seatHeight, size = 1, ground = null, grade = 0) {
       const hip = p.t[1], seated = ActorMotion.ease(m.seat), crouch = ActorMotion.ease(m.crouch);
       const run = ActorMotion.ease((m.mv - 0.58) / 0.52);
       const stride = ActorMotion.stride(m.mv, false) / size;
@@ -712,7 +712,7 @@
         const toe = wave * (swing - 0.5) * 0.91 * moving;
         // Diz ve ayak bileği mafsallarının gerçek merkezlerine göre çöz.
         const footX = ground ? (side<0 ? ground.front : ground.back) : x;
-        const lift = ground ? (side<0 ? ground.arc*1.05 : ground.rearArc*.72) : height;
+        const lift = ground ? (side<0 ? ground.arc*1.05 : ground.rearArc*.72) : height + grade * x + wave * Math.abs(grade) * 2.4 * moving;
         const dx = footX - hip[0], dy = 8.35 + hip[1] + seatHeight - lift;
         const upper = Math.hypot(4.2, 0.25), lower = Math.hypot(4.15, 0.2);
         const d = clamp(Math.hypot(dx, dy), 0.2, upper + lower - 0.001);
@@ -722,7 +722,7 @@
         const roll = Math.atan2(hip[2], Math.max(1, dy));
         p[leg] = [roll, 0, thigh];
         p[leg + 1] = [0, 0, shin - thigh];
-        p[foot] = [-roll, 0, toe - shin];
+        p[foot] = [-roll, 0, toe - shin + Math.atan(grade)];
       }
     },
     gesture(p, st, t, ph) {
@@ -1222,34 +1222,61 @@
 
   /* ---------------- dış nesneler ---------------- */
   const P3 = {};
-  P3.oak = (m, x, y, z, s, rng, pal) => {
-    const tr = C('#4e3826');
-    m.set({ mat: MAT.SOLID, wind: 0, flags: 0, bone: 0 });
-    m.tube([x, y - 1, z], [x + 0.6 * s, y + 15 * s, z - 0.4 * s], 2.2 * s, 1.5 * s, tr, { seg: 7 });
-    m.tube([x + 0.4 * s, y + 10 * s, z], [x + 5 * s, y + 17 * s, z + 2 * s], 1.0 * s, 0.6 * s, tr, { seg: 5 });
-    m.tube([x, y + 11 * s, z], [x - 4.5 * s, y + 18 * s, z - 1.5 * s], 0.9 * s, 0.55 * s, tr, { seg: 5 });
+  // Boy ve taç genişliği ayrı: yaşlı ağaç büyürken gövde geçiş alanını kapatmaz.
+  P3.oak = (m, x, y, z, s, rng, pal, form = 'oak') => {
+    const birch = form === 'birch', slender = birch || form === 'poplar', fruit = form === 'apple';
+    const tr = C(birch ? '#d9d1b5' : slender ? '#746447' : '#503a29');
+    const h = 39 * s, w = (slender ? 0.57 : fruit ? 0.82 : 1.15) * (0.82 + 0.24 * s);
+    const r = (slender ? 1.14 : 1.65) * (0.69 + 0.36 * s), bend = (rng() - 0.5) * w * 5;
     const cols = pal || [C('#314d22'), C('#3f6129'), C('#557a35')];
-    m.set({ mat: MAT.FOLIAGE, wind: 0.7, windBase: y + 12 * s, windH: 22 * s, flags: F.HOLE });
-    const n = 6 + Math.floor(rng() * 3);
-    const cy = y + 25 * s;
-    m.ell(x, cy, z, 13 * s, 10 * s, 13 * s, cols[1], { nu: 14, nv: 9, amp: 0.13, fr: 2.4, seed: rng() * 50 });
-    for (let i = 0; i < n; i++) {
-      const a = i / n * Math.PI * 2 + rng() * 0.5, r = (7 + rng() * 4) * s, up = (rng() - 0.3) * 8 * s, rr = (6 + rng() * 3.5) * s, top = up > 2 * s;
-      m.ell(x + Math.cos(a) * r, cy + up, z + Math.sin(a) * r, rr, rr * 0.85, rr, top ? cols[2] : (i % 3 === 0 ? cols[0] : cols[1]), { nu: 10, nv: 7, amp: 0.16, fr: 2.6, seed: rng() * 50 });
+    m.set({ mat: MAT.SOLID, wind: 0, flags: F.HOLE, bone: 0 });
+    m.tube([x, y - 2, z], [x + bend, y + h * 0.68, z], r, r * 0.44, tr, { seg: 7 });
+    if (birch) for (let i = 1; i < 7; i++) {
+      const t = 0.055 * i + rng() * 0.025, rad = r * (1 - t * 0.8) + 0.08;
+      m.tube([x + bend * t / 0.68, y + h * t, z], [x + bend * t / 0.68, y + h * t + 0.55, z], rad, rad, C('#756655'), { seg: 6 });
     }
-    m.ell(x - 1 * s, cy + 9 * s, z - 1 * s, 7 * s, 5 * s, 7 * s, cols[2], { nu: 10, nv: 6, amp: 0.15, seed: rng() * 50 });
+    const n = slender ? 5 : 7, cy = y + h * (slender ? 0.64 : 0.72);
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.4 + rng() * 0.55, dist = w * (7 + rng() * 4);
+      const bx = x + bend + Math.cos(a) * dist, bz = z + Math.sin(a) * dist;
+      const by = cy + (slender ? i * 0.078 - 0.18 : rng() * 0.21 - 0.14) * h;
+      const rr = (6 + rng() * 3) * w;
+      m.set({ mat: MAT.SOLID, wind: 0 });
+      m.tube([x + bend * 0.48, y + h * 0.33, z], [bx, by, bz], r * 0.47, 0.34, tr, { seg: 4 });
+      m.set({ mat: MAT.FOLIAGE, wind: 0.7, windBase: y + h * 0.35, windH: h * 0.65 });
+      m.ell(bx, by, bz, rr, h * (slender ? 0.19 : 0.15), rr, cols[by > cy ? 2 : i % 3 ? 1 : 0],
+        { nu: 8, nv: 5, amp: 0.18, fr: 2.6, seed: rng() * 50 });
+      if (fruit && i % 2) m.ell(bx + Math.cos(a) * rr, by - 1, bz + Math.sin(a) * rr, 0.9, 1, 0.9, C('#b64631'), { nu: 5, nv: 3 });
+    }
+    m.ell(x + bend, cy, z, 12 * w, h * (slender ? 0.36 : 0.27), 12 * w, cols[1], { nu: 11, nv: 8, amp: 0.13, fr: 2.4, seed: rng() * 50 });
+    m.ell(x + bend - w, y + h * 0.87, z - w, 7 * w, h * 0.13, 7 * w, cols[2], { nu: 8, nv: 5, amp: 0.15, seed: rng() * 50 });
     m.set({ wind: 0, flags: 0 });
   };
-  P3.pine = (m, x, y, z, s, rng, snowy) => {
-    m.set({ mat: MAT.SOLID, wind: 0, flags: 0, bone: 0 });
-    m.tube([x, y - 2, z], [x, y + 10 * s, z], 1.7 * s, 1.3 * s, C('#4a3322'), { seg: 6 });
-    m.set({ mat: MAT.FOLIAGE, wind: 0.35, windBase: y + 6 * s, windH: 40 * s, flags: F.HOLE });
-    const base = y + 6 * s, dark = C('#20361f'), mid = C('#2c4a28'), lt = C('#3a5d33');
-    for (let i = 0; i < 4; i++) {
-      const t = i / 3, r = (12 - t * 7) * s, y0 = base + i * 9 * s, hgt = 16 * s - t * 3 * s, spikes = 9 + i, ph = rng() * 6;
-      const P = (u, v) => { const th = u * Math.PI * 2, rr = r * (1 - v) * (1 + 0.16 * Math.sin(th * spikes + ph)); return [x + Math.cos(th) * rr, y0 + v * hgt - (v < 0.05 ? 1.5 * s : 0), z + Math.sin(th) * rr]; };
-      const snw = C('#e4eaf0');
-      m.surf(18, 4, P, (p, n) => snowy && n[1] > 0.5 && p[1] > y0 + hgt * 0.3 ? snw : p[1] < y0 + hgt * 0.22 ? dark : (n[1] > 0.55 ? lt : mid), [x, y0 - 4 * s, z]);
+  P3.pine = (m, x, y, z, s, rng, snowy, form = 'pine') => {
+    const giant = form === 'sequoia', narrow = form === 'cypress', fir = form === 'fir';
+    const h = 46 * s, r = giant ? 5.4 : narrow ? 1.4 : 1.3 + 0.4 * s;
+    const base = giant ? 0.42 : narrow || fir ? 0.13 : 0.22 + rng() * 0.14;
+    const width = (giant ? 19 : narrow ? 6 : fir ? 14 : 12) * (0.79 + 0.14 * s);
+    const tr = C(giant ? '#80442c' : '#513624');
+    m.set({ mat: MAT.SOLID, wind: 0, flags: F.HOLE, bone: 0 });
+    m.tube([x, y - r, z], [x, y + h * 0.86, z], r, r * 0.27, tr, { seg: giant ? 9 : 6 });
+    if (giant) for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3;
+      m.tube([x + 6 * Math.cos(a), y - 3, z + 6 * Math.sin(a)], [x, y + 26, z], 2.4, 1.3, tr, { seg: 5 });
+    }
+    m.set({ mat: MAT.FOLIAGE, wind: 0.36, windBase: y + base * h, windH: (1 - base) * h });
+    const dark = C('#1d3523'), mid = C(fir ? '#315347' : narrow ? '#314927' : '#2f502e'), lt = C(fir ? '#567968' : '#466939');
+    const layers = narrow ? 3 : giant || fir ? 6 : 4, snw = C('#e4eaf0');
+    for (let i = 0; i < layers; i++) {
+      const t = i / (layers - 1), ph = rng() * 6;
+      const rad = width * (narrow ? 0.88 + 0.14 * Math.sin(Math.PI * t) - 0.26 * t : 1 - 0.61 * t);
+      const y0 = y + h * (base + (1 - base) * t * 0.73), height = (1 - base) * h * (0.27 + (1 - t) * (narrow ? 0.4 : 0.19));
+      const P = (u, v) => {
+        const a = u * Math.PI * 2, edge = Math.sin(a * 7 + ph) * 0.16 + Math.cos(a * 3 + ph) * 0.09;
+        const rr = rad * (1 - v ** (narrow ? 2.2 : 0.85)) * (1 + edge);
+        return [x + Math.cos(a) * rr, y0 + v * height - (1 - v) * edge * 9, z + Math.sin(a) * rr];
+      };
+      m.surf(16, 3, P, (p, n) => snowy && n[1] > 0.25 && p[1] > y0 + height * 0.25 ? snw : p[1] < y0 + height * 0.18 ? dark : n[1] > 0.48 ? lt : mid, [x, y0 - 4, z]);
     }
     m.set({ wind: 0, flags: 0 });
   };
@@ -1257,10 +1284,10 @@
   P3.bare = (m, x, y, z, s, rng, snowy) => {
     const tr = C('#4e3826'), sn = C('#e8edf2');
     m.set({ mat: MAT.SOLID, wind: 0, flags: 0, bone: 0 });
-    m.tube([x, y - 1, z], [x + 0.6 * s, y + 16 * s, z - 0.4 * s], 2.2 * s, 1.2 * s, tr, { seg: 7 });
+    m.tube([x, y - 1, z], [x + 0.6 * s, y + 16 * s, z - 0.4 * s], 1.65 + 0.38 * s, 1.1, tr, { seg: 7 });
     const n = 5 + Math.floor(rng() * 2);
     for (let i = 0; i < n; i++) {
-      const a = i / n * Math.PI * 2 + rng() * 0.6, h0 = (9 + rng() * 6) * s, L = (8 + rng() * 5) * s, up = (7 + rng() * 6) * s;
+      const a = i / n * Math.PI * 2 + rng() * 0.6, h0 = (9 + rng() * 6) * s, L = (8 + rng() * 5) * Math.sqrt(s), up = (13 + rng() * 8) * s;
       const p0 = [x + 0.3 * s, y + h0, z], p1 = [x + Math.cos(a) * L, y + h0 + up, z + Math.sin(a) * L * 0.8];
       m.tube(p0, p1, 0.8 * s, 0.35 * s, tr, { seg: 4 });
       const p2 = [p1[0] + Math.cos(a + 0.8) * 4 * s, p1[1] + 3 * s, p1[2] + Math.sin(a + 0.8) * 3 * s];

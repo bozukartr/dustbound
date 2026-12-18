@@ -423,8 +423,8 @@
       let M, style = loadStyle(it), f = SLUNG_F;
       if (!by) {
         const X = it.x - sc.OX, Z = it.y - sc.OZ;
-        if (it.kind === 'crate') M = M4.mul(M4.translate(X, P3.goodsH(it.g)[1] * 1.2, Z), M4.mul(M4.rotY(-(it.ang || 0)), M4.scale(1.2, 1.2, 1.2)));
-        else M = M4.mul(M4.translate(X, P3.peltR(it.big), Z), M4.rotY(Math.PI / 2 - (it.ang || 0)));
+        if (it.kind === 'crate') M = M4.mul(M4.translate(X, fz(it.x, it.y) + P3.goodsH(it.g)[1] * 1.2, Z), M4.mul(M4.rotY(-(it.ang || 0)), M4.scale(1.2, 1.2, 1.2)));
+        else M = M4.mul(M4.translate(X, fz(it.x, it.y) + P3.peltR(it.big), Z), M4.rotY(Math.PI / 2 - (it.ang || 0)));
       } else if (by.kind === 'wagon') {
         // kasada: sekiz yer (dört sıra, iki yan); sandık dik, post rulo, leş yan yatmış, ceset sırtüstü (boyuna)
         const k = c.slot, X = -8.85 + (k >> 1) * 5.9, Z = k & 1 ? 2.35 : -2.35, bed = 8;
@@ -548,7 +548,7 @@
   // Bir karede kasa, biniciler ve yükler aynı eğik düzlemi paylaşır.
   function wagonFrame(K, w) {
     if (K.wagons.has(w)) return K.wagons.get(w);
-    const [a, b, c, d] = Swimming.wheels(w).map(q => q.depth);
+    const [a, b, c, d] = Swimming.wheels(w).map(q => q.depth - G.world.groundZ(q.x, q.y));
     const pitch = Math.atan((a + b - c - d) / (32 * WAGON_K));
     const roll = Math.atan((b + d - a - c) / (24.8 * WAGON_K));
     const tilt = M4.mul(M4.rotZ(pitch), M4.rotX(roll));
@@ -651,8 +651,10 @@
       let wx = c.x, wy = c.y, scl = 1, rot = 0;
       if (c.M) { const M = c.M; wx = M.a * c.x + M.c * c.y + M.e + S.x0; wy = M.b * c.x + M.d * c.y + M.f + S.y0; scl = Math.hypot(M.a, M.b) || 1; rot = Math.atan2(M.b, M.a); }
       let X = wx - sc.OX, Z = wy - sc.OZ, ang = (c.ang || 0) + rot;
+      const terrainZ = c.k === 'h' ? fz(wx, wy) : W.groundZ(wx, wy);
+      const slopeRoot = () => M4.mul(M4.rotY(-ang), M4.rotZ(Math.atan(W.gradeAt(wx, wy, ang))));
       if (c.k === 'h') {
-        const fh = fz(wx, wy);   // iki katlı yapıda merdiven ve üst kat
+        const fh = terrainZ;   // iki katlı yapıda merdiven ve üst kat
         const st = c.st, L = humanLook(c.look || {}, st, c.e === P ? g.age : c.e?.age);
         const gun = c.e === P && (P.W?.kind === 'pistol' || P.W?.kind === 'long') &&
           !P.carry && !P.mountAnim && !P.lastFall && !P.rise && !P.yank && !st.act && !st.hold && !st.lying &&
@@ -728,11 +730,11 @@
           const sink = horseSink(W.waterDepth(hx, hy), t);
           const foot = Math.min(10, W.waterDepth(groundX, groundY));
           const seat = saddle ? M4.xform(saddle.body, [-0.45, 18.4, 0]) :
-            [hx - sc.OX - 0.45 * Math.cos(face), 18.4 - sink, hy - sc.OZ - 0.45 * Math.sin(face)];
+            [hx - sc.OX - 0.45 * Math.cos(face), W.groundZ(hx, hy) + 18.4 - sink, hy - sc.OZ - 0.45 * Math.sin(face)];
           const sideStep = 2.2 * side * arc;
           X = lerp(groundX - sc.OX, seat[0], weight) - Math.sin(face) * sideStep;
           Z = lerp(groundY - sc.OZ, seat[2], weight) + Math.cos(face) * sideStep;
-          y = lerp(-foot, seat[1], weight) + 2.1 * arc;
+          y = lerp(W.groundZ(groundX, groundY) - foot, seat[1], weight) - fh + 2.1 * arc;
           ang += angDiff(ang, face) * ActorMotion.ease((k - 0.12) / 0.65);
           const gait = saddle && saddle.motion;
           const ride = POSE.ride(t, gait ? gait.mv : 0, ph, gait ? gait.phase : 0, gait ? gait.turn : 0, saddle ? saddle.pitch : 0);
@@ -780,8 +782,19 @@
             POSE.ground(pose,st.ground);
             POSE.plant(pose,m,y,scl,st.ground);
           } else if (m.kneel < 1) {
-            if (!m.kneel) POSE.plant(pose, m, y, scl);
-            else {
+            if (!m.kneel) {
+              const grade = m.seat ? 0 : W.gradeAt(wx, wy, ang);
+              const lean = grade * Math.min(1, m.mv * 2.5);
+              if (handsFree && lean) {
+                pose[2][2] -= lean * 0.62;
+                pose[3][2] += lean * 0.32;
+                for (const arm of [4, 6]) {
+                  pose[arm][0] += (arm === 4 ? -1 : 1) * Math.abs(lean) * 0.32;
+                  pose[arm + 1][2] += Math.max(0, lean) * 0.8;
+                }
+              }
+              POSE.plant(pose, m, y, scl, null, grade);
+            } else {
               const kneeling = { ...pose };
               POSE.plant(pose, m, y, scl);
               pose = POSE.mix(pose, kneeling, ActorMotion.ease(m.kneel), LIVE_SK.n);
@@ -875,7 +888,7 @@
         let pose, root, horseMotion;
         if (st.dead) {
           pose = {};
-          root = M4.mul(M4.translate(X, 0, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6, -21), M4.rotX(Math.PI / 2))));
+          root = M4.mul(M4.translate(X, terrainZ, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6, -21), M4.rotX(Math.PI / 2))));
         } else {
           const owner = c.e || c.look || c;
           const team = owner.kind === 'wagon' || owner.kind === 'prop';
@@ -888,7 +901,7 @@
           pose = HPOSE.motion(m, t, ph + (slot === 'horseR' ? 1.8 : 0), st, paw);
           const depth = W.waterDepth(wx, wy), swim = Swimming.blend(depth, 22);
           if (swim) pose = POSE.mix(pose, HPOSE.swim(t, ph), swim, HORSE_SK.n);
-          root = M4.mul(M4.translate(X, -horseSink(depth, t), Z), M4.rotY(-ang));
+          root = M4.mul(M4.translate(X, terrainZ - horseSink(depth, t), Z), slopeRoot());
         }
         const B = bones(); skelPose(HORSE_SK, pose, root, B); next();
         if (c.e && !st.dead && c.e.kind !== 'wagon') {
@@ -909,7 +922,7 @@
           const mesh = meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL), true);
           if (!mesh) continue;
           const pose = animalPose(a, t, swim, m, HORSE_SK);
-          const root = a.dead ? M4.mul(M4.translate(X, 0, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6, -21), M4.rotX(Math.PI / 2)))) : M4.mul(M4.translate(X, -horseSink(depth, t), Z), M4.rotY(-ang));
+          const root = a.dead ? M4.mul(M4.translate(X, terrainZ, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6, -21), M4.rotX(Math.PI / 2)))) : M4.mul(M4.translate(X, terrainZ - horseSink(depth, t), Z), slopeRoot());
           const B = bones(); skelPose(HORSE_SK, pose, root, B); next();
           out.push({ mesh, bones: B });
           if (!a.dead && (a.state === 'lassoed' || a.state === 'tied')) ropeBound(K, a, 'horse', null, false, B, sc, g);
@@ -921,18 +934,18 @@
         let root;
         if (a.dead && a.type !== 'snake') {
           const D = animalDims(d, a.type);
-          root = M4.mul(M4.translate(X, D.W * 0.5 * scl, Z), M4.mul(M4.rotY(-ang),
+          root = M4.mul(M4.translate(X, terrainZ + D.W * 0.5 * scl, Z), M4.mul(M4.rotY(-ang),
             M4.mul(M4.translate(0, 0, -D.yb * scl), M4.mul(M4.rotX(Math.PI / 2), M4.scale(scl, scl, scl)))));
         } else {
           const sink = Math.min(depth, level) - swim * Math.min(0.28, level * 0.1) * Math.sin(t * 4 + a.id);
-          root = M4.mul(M4.translate(X, -sink * scl, Z), M4.mul(M4.rotY(-ang), M4.scale(scl, scl, scl)));
+          root = M4.mul(M4.translate(X, terrainZ - sink * scl, Z), M4.mul(slopeRoot(), M4.scale(scl, scl, scl)));
         }
         const B = bones(); skelPose(sk, a.dead ? {} : animalPose(a, t, swim, m, sk), root, B); next();
         out.push({ mesh, bones: B });
         if (!a.dead && (a.state === 'lassoed' || a.state === 'tied') && d.shape !== 'snake') ropeBound(K, a, 'a', d, false, B, sc, g);
       } else if (c.k === 'car') {
         const mesh = meshFor('car|' + c.col, () => { const m = new Mesh(6000); P3.car(m, c.col); return m; });
-        const B = bones(), base = M4.mul(M4.translate(X, 0, Z), M4.rotY(-ang));
+        const B = bones(), base = M4.mul(M4.translate(X, terrainZ, Z), slopeRoot());
         B.set(base, 0);
         const steer = c.e.steer ?? angDiff(ang, c.e.ang);
         let wheel = 0;
@@ -943,11 +956,11 @@
         out.push({ mesh, bones: B });
       } else if (c.k === 'campsite') {
         const mesh = meshFor('campsite', () => { const m = new Mesh(3000); P3.campsite(m); return m; });
-        const B = bones(); B.set(M4.translate(X, 0, Z), 0); next();
+        const B = bones(); B.set(M4.translate(X, terrainZ, Z), 0); next();
         out.push({ mesh, bones: B });
       } else if (c.k === 'wreck') {
         const mesh = meshFor('wreck|' + c.col + '|' + c.side, () => { const m = new Mesh(4000); P3.wagonWreck(m, c.col, c.side); return m; });
-        const B = bones(); B.set(M4.mul(M4.translate(X, 0, Z), M4.mul(M4.rotY(-ang), M4.scale(WAGON_K, WAGON_K, WAGON_K))), 0); next();
+        const B = bones(); B.set(M4.mul(M4.translate(X, terrainZ, Z), M4.mul(M4.rotY(-ang), M4.scale(WAGON_K, WAGON_K, WAGON_K))), 0); next();
         out.push({ mesh, bones: B });
       } else if (c.k === 'wagon') {
         const key = 'wagon|' + c.col + '|' + (c.stage ? 1 : 0) + (c.cab ? 1 : 0);
@@ -1038,7 +1051,7 @@
     for (const q of g.amb?.birds || []) {
       if (!near(q.x, q.y + 36, 80)) continue;
       const mesh = meshFor('flight', D3.flightMesh), B = bones();
-      const root = M4.mul(M4.translate(q.x - sc.OX, 60 + 0.4 * Math.sin(q.ph), q.y + 36 - sc.OZ), M4.rotY(-Math.atan2(q.vy, q.vx)));
+      const root = M4.mul(M4.translate(q.x - sc.OX, W.groundZ(q.x, q.y + 36) + 60 + 0.4 * Math.sin(q.ph), q.y + 36 - sc.OZ), M4.rotY(-Math.atan2(q.vy, q.vx)));
       skelPose(D3.flightSkel, D3.flightPose(q.ph), root, B); next();
       out.push({ mesh, bones: B });
     }
@@ -1047,7 +1060,7 @@
       if (!near(q.x, q.y, 10)) continue;
       const r = Math.round(q.r * 2) / 2, hop = Math.abs(Math.sin(q.bt)) * 3;
       const mesh = meshFor('tumble|' + r, () => { const m = new Mesh(2400); P3.tumble(m, r); return m; });
-      const B = bones(); B.set(M4.mul(M4.translate(q.x - sc.OX, r + hop, q.y - sc.OZ), M4.rotZ(-q.rot)), 0); next();
+      const B = bones(); B.set(M4.mul(M4.translate(q.x - sc.OX, W.groundZ(q.x, q.y) + r + hop, q.y - sc.OZ), M4.rotZ(-q.rot)), 0); next();
       out.push({ mesh, bones: B });
     }
     return out;
@@ -1165,13 +1178,13 @@
       else if (L.type === 'lamp') { if (night && !L.off) { if (L.el) add(L.x, L.y + 4, 30, 110, [0.94, 0.95, 1.0], 1.5 * nk); else add(L.x, L.y + 4, 21, 92 * Juice.flicker(L.x + L.y, g.t * 0.6, 0.035), [1.0, 0.72, 0.42], 1.5 * nk); } }
       else if (L.type === 'inner') { if (IB && IB.id === L.b) add(L.x, L.y, 30 + (g.upB === IB ? STAIR.H : 0), L.r * 1.7, [1.0, 0.8, 0.52], night ? 1.25 : 0.32, true); }   // üst kattayken üst katın tavanında
       else if (L.type === 'hearth') { if (IB && IB.id === L.b && g.upB !== IB) add(L.x, L.y + 8, 9, L.r * 1.4 * Juice.flicker(L.x + L.y * 0.3, g.t, 0.07), [1.0, 0.6, 0.3], night ? 1.1 : 0.4, true); }   // üst kattayken alttaki ocak ışımaz
-      else if (L.type === 'fire') add(L.x, L.y, 8, L.r * 1.2 * Juice.flicker(L.x, g.t, 0.08), [1.0, 0.6, 0.28], 0.4 + nk);
+      else if (L.type === 'fire') add(L.x, L.y, 8 + fz(L.x, L.y), L.r * 1.2 * Juice.flicker(L.x, g.t, 0.08), [1.0, 0.6, 0.28], 0.4 + nk);
       else if (L.type === 'beacon') { if (night) add(L.x, L.y, 76, L.r, [1.0, 0.92, 0.6], nk); }
     }
     // oyuncunun kampının ve göçebe kamplarının ateşi (Melez çizimdeki gibi; kampın ateşi kurulduğu anda yanar)
-    if (g.camp) add(g.camp.x, g.camp.y, 8, 96 * 1.2 * Juice.flicker(3.1, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
-    if (g.evFires) for (const [fx, fy] of g.evFires()) add(fx, fy, 8, 96 * 1.2 * Juice.flicker(fx * 0.37 + fy, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);   // yol kenarındaki yabancının ateşi
-    if (g.nomads) for (const c of g.nomads) if (c.spawned) add(c.x, c.y, 8, 100 * 1.2, [1.0, 0.6, 0.28], 0.4 + nk);
+    if (g.camp) add(g.camp.x, g.camp.y, 8 + fz(g.camp.x, g.camp.y), 96 * 1.2 * Juice.flicker(3.1, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
+    if (g.evFires) for (const [fx, fy] of g.evFires()) add(fx, fy, 8 + fz(fx, fy), 96 * 1.2 * Juice.flicker(fx * 0.37 + fy, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);   // yol kenarındaki yabancının ateşi
+    if (g.nomads) for (const c of g.nomads) if (c.spawned) add(c.x, c.y, 8 + fz(c.x, c.y), 100 * 1.2, [1.0, 0.6, 0.28], 0.4 + nk);
     // ışıklar döşemenin yüksekliğinde (iki katlı yapının merdiveni ve üst katı)
     for (const f of Juice.flashes || []) add(f.x, f.y, 14 + fz(f.x, f.y), 80, [1.0, 0.9, 0.6], Math.min(1.6, f.t * 14));
     const pz = fz(P.x, P.y), CB = g.cellarB ? g.cellarB() : null;
@@ -1372,6 +1385,7 @@
       SC.list = null;
     }
     if (SC.dirty.size) applyDirty();
+    if (SC.terr && !SC.terrStale && (SC.terr.version !== W._groundVersion || SC.terr.heights !== W._heights)) terrDirty();
     // otlar: toplanan ot hemen kaybolur (bloğu yeniden kurulur); gün dönünce yeniden yeşeren otların blokları yenilenir
     const day = g.day;
     if (SC.day !== day) { if (SC.day !== undefined) for (const j of SC.jobs.values()) if (j.regrow) markStale(j); SC.day = day; }
@@ -1417,13 +1431,17 @@
     const hard = off > TSHIFT || SC.terrUrgent, soft = off > TSOFT || (SC.terrStale && now - SC.terrT > 500);
     let TJ = SC.terrJob;
     if (hard && TJ && (Math.max(Math.abs(ttx - TJ.cx), Math.abs(tty - TJ.cy)) > TSOFT || (SC.terrUrgent && TJ.v !== SC.terrV))) TJ = SC.terrJob = null;
-    if (!TJ && (hard || soft)) TJ = SC.terrJob = { job: D3.terrainBegin(gl, W, ttx - TWIN / 2, tty - TWIN / 2, TWIN, TWIN), cx: ttx, cy: tty, v: SC.terrV };
+    if (!TJ && (hard || soft)) {
+      const reuse = T0 && off <= TSOFT && T0.version === W._groundVersion && T0.heights === W._heights ? T0 : null;
+      const x = reuse ? T0.rect[0] : ttx - TWIN / 2, y = reuse ? T0.rect[1] : tty - TWIN / 2;
+      TJ = SC.terrJob = { job: D3.terrainBegin(gl, W, x, y, TWIN, TWIN, reuse), cx: x + TWIN / 2, cy: y + TWIN / 2, v: SC.terrV };
+    }
     if (TJ && TJ.job.step(hard ? Infinity : performance.now() + clamp((g.frameMs || 16.7) * 0.1, 0.6, 1.6))) {
       SC.terr = TJ.job.finish(); SC.terrJob = null;
       // kurulum sürerken zemin yeniden değiştiyse pencere bayat kalır, yarım saniye sonra yeniden kurulur
       SC.terrT = now; SC.terrStale = TJ.v !== SC.terrV;
       if (!SC.terrStale) SC.terrUrgent = false;
-      if (T0) { T0.mesh.dispose(); gl.deleteTexture(T0.tex); }
+      if (T0) { if (T0.mesh !== SC.terr.mesh) T0.mesh.dispose(); gl.deleteTexture(T0.tex); }
     }
     if (!SC.list) {
       const parts = [], bparts = new Map(), fires = [], leafy = [], herbs = [], arts = [], steam = [];
@@ -1530,14 +1548,14 @@
     const W = g.world, P = g.player, t = g.t, day = g.day;
     for (const a of sc.arts) {
       if (!inV(a[0], a[1], mx, my, VR) || W.harvested.get(a[2]) !== undefined) continue;
-      const q = w2s(a[0], a[1], 1.5);
+      const q = w2s(a[0], a[1], fz(a[0], a[1]) + 1.5);
       Spr.sparkle(c, q[0], q[1], t + (a[2] % WW));
     }
     for (const h of sc.herbs) {
       if ((h[0] - P.x) ** 2 + (h[1] - P.y) ** 2 > 3600) continue;
       const hv = W.harvested.get(h[2]);
       if (hv !== undefined && hv > day) continue;
-      const q = w2s(h[0], h[1], 0), r = 7 + Math.sin(t * 4);
+      const q = w2s(h[0], h[1], fz(h[0], h[1])), r = 7 + Math.sin(t * 4);
       c.fillStyle = 'rgba(255,240,180,0.25)'; c.beginPath(); c.ellipse(q[0], q[1], r, r * S.cam.st, 0, 0, TAU2); c.fill();
     }
   }
@@ -1567,7 +1585,7 @@
         case 'splash': c.strokeStyle = `rgba(200,230,240,${a})`; c.lineWidth = 1; c.beginPath(); c.ellipse(X, Y, p.size * (1.5 - a), p.size * (1.5 - a) * S.cam.st, 0, 0, TAU2); c.stroke(); break;
         case 'flash': c.fillStyle = `rgba(255,230,150,${a})`; c.beginPath(); c.arc(X, Y, p.size * (0.5 + a), 0, TAU2); c.fill(); break;
         case 'ring': c.strokeStyle = `rgba(255,200,120,${a})`; c.lineWidth = 2; c.beginPath(); c.ellipse(X, Y, p.size * (1.2 - a), p.size * (1.2 - a) * S.cam.st, 0, 0, TAU2); c.stroke(); break;
-        case 'tracer': { const e = w2s(p.x2, p.y2, h); c.strokeStyle = `rgba(255,240,190,${a * 0.9})`; c.lineWidth = 1; c.beginPath(); c.moveTo(X, Y); c.lineTo(e[0], e[1]); c.stroke(); break; }
+        case 'tracer': { const e = w2s(p.x2, p.y2, h - fz(gx, gy) + fz(p.x2, p.y2)); c.strokeStyle = `rgba(255,240,190,${a * 0.9})`; c.lineWidth = 1; c.beginPath(); c.moveTo(X, Y); c.lineTo(e[0], e[1]); c.stroke(); break; }
         case 'breath': c.fillStyle = `rgba(236,241,248,${a * 0.3})`; c.beginPath(); c.arc(X, Y, p.size, 0, TAU2); c.fill(); break;
         case 'chip': c.fillStyle = p.col; c.globalAlpha = Math.min(1, a * 3); c.fillRect(X, Y, p.size, p.size); c.globalAlpha = 1; break;
         case 'drop': c.fillStyle = `rgba(210,232,244,${a})`; c.fillRect(X, Y, 1, 1); break;
@@ -1600,12 +1618,12 @@
       let gy = p.y, h = 0;
       if (p.vy0 !== undefined) { const ry = p.vy0 * (1 - Math.exp(-0.25 * age)) / 0.25; gy = p.gy + (p.y - p.ys - ry); h = p.h0 - ry; }
       if (!inV(p.x, gy, mx, my, VR + 40)) continue;
-      const q = w2s(p.x, gy, h);
+      const q = w2s(p.x, gy, h + fz(p.x, gy));
       c.fillStyle = `rgba(${p.col},${a})`; c.beginPath(); c.arc(q[0], q[1], p.s, 0, TAU2); c.fill();
     }
     for (const q of FX.leaves) {
       if (q.z <= 0 || !inV(q.x, q.y, mx, my, VR)) continue;
-      const f = Math.abs(Math.sin(q.ph)), sh = w2s(q.x, q.y, 0), l = w2s(q.x, q.y, q.z);
+      const f = Math.abs(Math.sin(q.ph)), sh = w2s(q.x, q.y, fz(q.x, q.y)), l = w2s(q.x, q.y, fz(q.x, q.y) + q.z);
       c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(sh[0], sh[1], 1, 1);
       c.fillStyle = q.c; c.fillRect(l[0], l[1], 0.6 + f * 1.2, 1);
     }
@@ -1618,11 +1636,11 @@
       if (!inV(d.x, d.y, mx, my, VR + 60)) continue;
       const fade = Math.min(1, d.t / 4, (d.life - d.t) / 4);
       const col = (typeof DUST_C !== 'undefined' && DUST_C[W.tileAtPx(d.x, d.y)]) || '190,160,120';
-      const g0 = w2s(d.x, d.y, 0);
+      const z0 = fz(d.x, d.y), g0 = w2s(d.x, d.y, z0);
       c.fillStyle = `rgba(${col},${0.18 * fade})`; c.beginPath(); c.ellipse(g0[0], g0[1], 7, 7 * st, 0, 0, TAU2); c.fill();
       for (let i = 0; i < 16; i++) {
         const z = i / 16, r = 2 + z * 7, a = t * 7 + i * 0.8, sway = Math.sin(t * 1.3 + z * 3) * z * 4;
-        const q = w2s(d.x + Math.cos(a) * r + sway, d.y + Math.sin(a) * r, z * d.h);
+        const q = w2s(d.x + Math.cos(a) * r + sway, d.y + Math.sin(a) * r, z0 + z * d.h);
         c.fillStyle = `rgba(${col},${(0.22 - z * 0.12) * fade})`;
         c.beginPath(); c.arc(q[0], q[1], 1.6 + z * 2.4, 0, TAU2); c.fill();
       }
@@ -1634,7 +1652,7 @@
     for (const q of G.amb.flies) {
       const a = Math.max(0, Math.sin(q.t * 3 + q.life)) * Math.min(1, q.life - q.t);
       if (a <= 0.05 || !inV(q.x, q.y, mx, my, VR)) continue;
-      const s2 = w2s(q.x, q.y, 5);
+      const s2 = w2s(q.x, q.y, 5 + fz(q.x, q.y));
       c.fillStyle = `rgba(200,255,120,${a * 0.25})`; c.beginPath(); c.arc(s2[0], s2[1], 3, 0, TAU2); c.fill();
       c.fillStyle = `rgba(240,255,180,${a})`; c.fillRect(s2[0] - 0.5, s2[1] - 0.5, 1, 1);
     }
@@ -1648,7 +1666,7 @@
     for (const f of F) {
       const b = Math.max(0, Math.sin(f.ph)) ** 3;
       if (b < 0.05 || !inV(f.x, f.y, mx, my, VR)) continue;
-      const q = w2s(f.x, f.y, 6);
+      const q = w2s(f.x, f.y, 6 + fz(f.x, f.y));
       c.globalAlpha = b * 0.5; c.drawImage(G.glowSpr, q[0] - 4, q[1] - 4, 8, 8);
       c.globalAlpha = b; c.fillStyle = '#e8ff90'; c.fillRect(q[0], q[1], 1, 1);
     }
@@ -1761,7 +1779,7 @@
     HY.beat();
     FX.beginFrame();
     // görünen alan: dönmüş ve derinliği uzamış zemin dikdörtgenini (ve kameraya yakın uzun canlıları) kapsayan çember
-    const vis = [], mx = K.cx, my = K.cy, VR = Math.hypot(vw, vh / K.st) / 2 + 70;
+    const vis = [], mx = K.cx, my = K.cy, VR = Math.hypot(vw, vh / K.st) / 2 + 150;
     const sc = stream(g, mx, my, VR);
     const near = (e) => Math.abs(e.x - mx) < VR && Math.abs(e.y - my) < VR && (e.x - mx) ** 2 + (e.y - my) ** 2 < VR * VR;
     for (const e of g.ents) if (near(e) && !(e.rider === P) && !g.floorHid(e) && !Juice.lowerHid(e)) vis.push(e);
@@ -1996,7 +2014,7 @@
       X.fillStyle = col;
       for (const r of R) X.fillRect(r[0], r[1], r[2], r[3]);
     };
-    const onView = (x, y, pad) => { const q = w2s(x, y); return q[0] > -pad && q[0] < K.vw + pad && q[1] > -pad && q[1] < K.vh + pad; };
+    const onView = (x, y, pad) => { const q = w2s(x, y, fz(x, y)); return q[0] > -pad && q[0] < K.vw + pad && q[1] > -pad && q[1] < K.vh + pad; };
     try {
       const it = UI.curInteract;
       if (it && !it.riding) {

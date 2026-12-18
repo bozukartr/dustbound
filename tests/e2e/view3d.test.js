@@ -173,7 +173,7 @@ module.exports = {
       t.ok(r.terr, 'zemin dokusu yenilendi', r);
     });
 
-    await t.step('3B modeli olmayan dış nesne kalmadı; uçurum yükseltili, köprü korkuluklu; mayşe kazanı, büst ve otomobil', async () => {
+    await t.step('3B modeli olmayan dış nesne kalmadı; uçurumda fazladan blok yok, köprü korkuluklu; mayşe kazanı, büst ve otomobil', async () => {
       const r = await p.evaluate(() => {
         const W = G.world, gl = D3.renderer.gl, P = G.player;
         const tx = Math.floor(P.x / 16) + 3, ty = Math.floor(P.y / 16) + 3, i = ty * WW + tx, o0 = W.obj[i], f0 = W.flags[i];
@@ -182,7 +182,7 @@ module.exports = {
         const inner = new Set([...Object.values(INT_KEY).filter(v => !outdoor.has(v)), O.STAIRS, O.STAIRSD, O.RDOOR]);
         const skip = new Set([O.NONE, O.ARTIFACT, O.STEAM]);   // kazı yeri ve kaplıca: parıltı ve buhar her karede
         const miss = [];
-        W.flags[i] = f0 & ~8;
+        W.flags[i] = f0 & ~10;   // açık alan, demiryolu köprüsü değil
         for (const [k, v] of Object.entries(O)) {
           if (skip.has(v) || inner.has(v)) continue;
           W.obj[i] = v;
@@ -191,21 +191,37 @@ module.exports = {
           if (part.mesh) part.mesh.dispose();
         }
         W.obj[i] = 0;
-        // uçurum karosu yükseltili kaya bloğu (yanları komşusu uçurum değilse), suya bakan köprü karosu korkuluklu
+        // uçurum artık ağın parçası (ikinci bir kaya kutusu yok), suya bakan köprü karosu korkuluklu
         const t0 = W.tile[i], tE = W.tile[i + 1], cnt = () => { const q = D3.objectsPart(gl, W, tx, ty, tx + 1, ty + 1), n = q.mesh ? q.mesh.count : 0; if (q.mesh) q.mesh.dispose(); return n; };
-        const flat = cnt();
-        W.tile[i] = T.CLIFF; const cliff = cnt();
+        W.tile[i] = T.GRASS; const flat = cnt();
+        W.tile[i] = T.CLIFF;
+        const top = D3.objectsPart(gl, W, tx, ty, tx + 1, ty + 1);
+        const cliff = top.mesh ? top.mesh.bb[4] - W.groundZ(tx * TS + 8, ty * TS + 8) : 0;
+        top.mesh?.dispose();
         W.tile[i] = T.BRIDGE; W.tile[i + 1] = T.WATER; const bridge = cnt();
         W.tile[i] = t0; W.tile[i + 1] = tE;
         W.obj[i] = o0; W.flags[i] = f0;
+        // Tek karo için GPU'ya giden yükseklikler ve köşegen. Eski düz dörtgen bu testi geçemez.
+        const hill = Object.create(W);
+        hill.groundCorner = (x, y) => 70 + (x - tx) * 6 + (y - ty) * 4;
+        const geo = D3.terrainPart(gl, hill, tx, ty, 1, 1), verts = new Float32Array(32), idx = new Uint32Array(6);
+        gl.bindBuffer(gl.ARRAY_BUFFER, geo.mesh.buf);
+        gl.getBufferSubData(gl.ARRAY_BUFFER, 0, verts);
+        gl.bindVertexArray(geo.mesh.vao);
+        gl.getBufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, idx);
+        gl.bindVertexArray(null);
+        const heights = [verts[1], verts[9], verts[17], verts[25]];
+        geo.mesh.dispose(); gl.deleteTexture(geo.tex);
         const m1 = new D3.Mesh(256); D3.FURN.vat(m1, 0, 0);
         const m2 = new D3.Mesh(256); D3.FURN.bust(m2, 0, 0);
         const m3 = new D3.Mesh(256); D3.P3.car(m3, '#16161a');
-        return { miss, vat: m1.count, bust: m2.count, car: m3.count, flat, cliff, bridge };
+        return { miss, heights, indices: [...idx], vat: m1.count, bust: m2.count, car: m3.count, flat, cliff, bridge };
       });
       t.eq(r.miss, [], 'her dış nesne türü 3B çizilir');
+      t.eq(r.heights, [70, 76, 74, 80], 'zemin köşelerinin yüksekliği');
+      t.eq(r.indices, [0, 3, 1, 0, 2, 3], 'yürüyüşle aynı köşegen');
       t.ok(r.vat > 0 && r.bust > 0 && r.car > 300, 'mayşe kazanı, büst ve otomobil modelleri', r);
-      t.ok(r.flat === 0 && r.cliff >= 6 * 5 && r.bridge > 0, 'uçurum yükseltili, köprü korkuluklu', r);
+      t.ok(r.flat === 0 && r.cliff < 10 && r.bridge > 0, 'uçurumda fazladan blok yok, köprü korkuluklu', r);
     });
 
     await t.step('otomobil 3B gövdesiyle çizilir, sürücüsü ön koltukta oturur', async () => {

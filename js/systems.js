@@ -1298,12 +1298,17 @@ const GameSystems = {
       }
       return t0 < t1;
     };
+    const terrain = typeof D3 !== 'undefined' && D3.on3D?.();
+    if (terrain) {
+      const d = Math.hypot(dx, dy);
+      if (d > 16 && W.ridgeHit(x1, y1, dx / d, dy / d, d) < d) return 0;
+    }
     const first = tx, firstY = ty;
     let v = 1;
     for (let guard = 0; guard < 4000; guard++) {
       if (tx >= 0 && ty >= 0 && tx < WW && ty < WH) {
         const idx = ty * WW + tx, sv = W.solid[idx];
-        if (sv && !isWaterT(W.tile[idx])) {
+        if (sv && !(terrain && sv === 4) && !isWaterT(W.tile[idx])) {
           if (sv === 3) { if (!W.doorOpen(idx)) return 0; }
           else if (sv >= 16) {
             const X = tx * 16, Y = ty * 16;
@@ -1341,6 +1346,7 @@ const GameSystems = {
   fireRay(ox, oy, ang, range, dmg, owner, opts = {}) {
     const dx = Math.cos(ang), dy = Math.sin(ang);
     const W = this.world;
+    const terrain = typeof D3 !== 'undefined' && D3.on3D?.();
     // duvar mesafesi
     let wallD = range;
     for (let s = 4; s < range; s += 4) {
@@ -1348,7 +1354,7 @@ const GameSystems = {
       const idx = (y >> 4) * WW + (x >> 4);
       if (x < 0 || y < 0 || x >= WW * TS || y >= WH * TS) { wallD = s; break; }
       const sv = W.solid[idx];
-      if (sv && !isWaterT(W.tile[idx])) {
+      if (sv && !(terrain && sv === 4) && !isWaterT(W.tile[idx])) {
         if (sv === 3) { if (W.doorOpen(idx)) continue; wallD = s; break; }
         if (sv >= 16) { if (W.isSolidPx(x, y)) { wallD = s; break; } continue; }
         const o = W.obj[idx];
@@ -1397,6 +1403,10 @@ const GameSystems = {
     }
     // ıskalayan mermi nişan noktasının biraz ötesinde yere saplanır (opts.gd): toz görünür yerde kalkar
     if (!hit && opts.gd && opts.gd < hd) hd = opts.gd;
+    if (terrain) {
+      const stop = W.ridgeHit(ox, oy, dx, dy, hd);
+      if (stop < hd) { hd = stop; hit = null; cover = true; }
+    }
     if (owner === this.player) this.suppress(ox, oy, dx, dy, hd, hit);   // yakınından mermi geçen düşman titrer (js/npccombat.js)
     const ex = ox + dx * hd, ey = oy + dy * hd;
     this.parts.tracer(ox, oy, ex, ey);
@@ -1683,7 +1693,7 @@ const GameSystems = {
   /* (x, y) oyuncunun ekranında mı: 2B'de kamera dikdörtgeni; 3B'de eğik kameranın izdüşümü (yerde ya da baş hizasında) */
   inSight(x, y, pad = 0) {
     if (typeof D3 !== 'undefined' && D3.on3D && D3.on3D() && D3.w2s) {
-      const K = D3.state.cam, on = (h) => { const q = D3.w2s(x, y, h); return q[0] > -pad && q[0] < K.vw + pad && q[1] > -pad && q[1] < K.vh + pad; };
+      const K = D3.state.cam, on = (h) => { const q = D3.w2s(x, y, h + this.floorZ(x, y)); return q[0] > -pad && q[0] < K.vw + pad && q[1] > -pad && q[1] < K.vh + pad; };
       return on(0) || on(26);
     }
     return this.onScreen(x, y, pad);
@@ -1873,7 +1883,7 @@ const GameSystems = {
       if (w.rider === P) { P.x = w.x; P.y = w.y; }
       n++;
     }
-    if (!P.riding && !P.mountAnim && W.blocked(P.x, P.y, P.r, true)) {
+    if (!P.riding && !P.mountAnim && W.blocked(P.x, P.y, P.r, true, true)) {
       if (this._pStuck) {
         const ind = W.indoorPx(P.x, P.y);
         const f = this.spiralFree(P.x, P.y, 120, (x, y) => !W.blocked(x, y, P.r + 1) && W.indoorPx(x, y) === ind && !W.isWaterPx(x, y) ? [x, y] : null);

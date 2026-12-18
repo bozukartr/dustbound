@@ -346,11 +346,11 @@ const G = {
     });
   },
   /* season: yüklenen kaydın mevsimi (önbellekten gelen dünyanın haritası doğrudan bu mevsimle çizilir) */
-  async buildWorld(seed, season) {
+  async buildWorld(seed, season, wideRivers = true) {
     UI.showLoading(true);
-    let w = await WorldCache.load(seed, season, (msg, p) => UI.loading(msg, p));
+    let w = await WorldCache.load(seed, season, (msg, p) => UI.loading(msg, p), wideRivers);
     if (!w) {
-      w = new World(seed);
+      w = new World(seed, wideRivers);
       await w.generate((msg, p) => UI.loading(msg, p));
       WorldCache.save(w);   // üretilen dünyanın kopyası arka planda önbelleğe yazılır
     }
@@ -389,7 +389,7 @@ const G = {
     const h = this.horse;
     this.noteBountyState();
     const data = {
-      v: SAVE_V, seed: this.seed, clock: this.clock, pace: this.pace, difficulty: this.difficulty, background: this.background,
+      v: SAVE_V, seed: this.seed, wideRivers: this.world.wideRivers, clock: this.clock, pace: this.pace, difficulty: this.difficulty, background: this.background,
       profile: this.profile,
       player: { x: P.x, y: P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: !!P.riding },
       horse: h ? { breed: h.breed, name: h.name, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead } : null,
@@ -500,7 +500,8 @@ const G = {
     this.slot = L.n;
     this.seed = d.seed;
     Object.assign(this, { clock: d.clock, pace: d.pace });   // mevsim dünya kurulmadan bilinsin
-    await this.buildWorld(d.seed, this.season);
+    // Eski kayıtlarda kıyıdaki yapılar, oyuncu ve eşyalar su altında kalmasın.
+    await this.buildWorld(d.seed, this.season, !!d.wideRivers);
     this.devPrep();   // kasabaların üretimdeki sokakları (oyuncunun ve gelişimin değişikliklerinden önce)
     Object.assign(this, { clock: d.clock, pace: d.pace, difficulty: d.difficulty, background: d.background, profile: d.profile, honor: d.honor, bank: d.bank, scars: d.scars || 0 });
     Object.assign(this.weather, d.weather); [this.heatLoad, this.coldLoad] = Array.isArray(d.loads) ? d.loads.map(v => +v || 0) : [0, 0]; Object.assign(this.law, d.law); this.law.level = 0; this.law.maskBounty = 0; this.law.masked = false; this.law.resist = false; this.law.arrestT = 0; this.law.warned = false;
@@ -529,7 +530,7 @@ const G = {
     // harabenin mahzeninde kaydedildiyse mahzen geri kurulur
     else if (d.upB != null && d.upF === -1 && cellarPlan(this.world.buildings[d.upB]) && this.world.buildingAtPx(P.x, P.y) === this.world.buildings[d.upB]) this.setFloor(this.world.buildings[d.upB], -1);
     // kayıttaki yer bir duvarın içine düştüyse (dünya üretimi değiştiyse) kasabada başla
-    if (this.world.blocked(P.x, P.y, 4, true)) { const t = this.nearestTown(P.x, P.y); P.x = t.spawn.x; P.y = t.spawn.y; }
+    if (this.world.blocked(P.x, P.y, 4, true, !p.riding)) { const t = this.nearestTown(P.x, P.y); P.x = t.spawn.x; P.y = t.spawn.y; }
     if (!this.romances || !Object.keys(this.romances).length) this.initRomances();
     if (d.horse) {
       const h = new Horse(d.horse.x, d.horse.y, d.horse.breed, { owner: 'player', name: d.horse.name, look: d.horse.look, bond: d.horse.bond, hp: d.horse.hp });
@@ -1022,6 +1023,9 @@ const G = {
   },
   updateProjectiles(dt) {
     const L = this.projs;
+    const terrain = typeof D3 !== 'undefined' && D3.on3D?.();
+    const wallAt = (x, y) => this.world.isSolidPx(x, y) && !this.world.isWaterPx(x, y) &&
+      !(terrain && this.world.solid[(y >> 4) * WW + (x >> 4)] === 4);
     for (let i = L.length - 1; i >= 0; i--) {
       const p = L[i];
       if (p.type === 'arrow') {
@@ -1031,7 +1035,7 @@ const G = {
         let done = false;
         for (let s = 0; s < steps && !done; s++) {
           p.x += p.vx * dt / steps; p.y += p.vy * dt / steps;
-          if (this.world.isSolidPx(p.x, p.y) && !this.world.isWaterPx(p.x, p.y)) { done = true; break; }
+          if (wallAt(p.x, p.y)) { done = true; break; }
           for (const e of this.ents) {
             if (e.dead || e === p.owner || e === this.player.riding || e.kind === 'camp' || e.kind === 'prop' || e.kind === 'pelt' || e.kind === 'crate' || e.kind === 'gun' || e === this.horse || this.floorHid(e)) continue;
             if (Math.abs(e.x - p.x) > 40 || Math.abs(e.y - p.y) > 40) continue;
@@ -1059,7 +1063,7 @@ const G = {
         const n = Math.max(1, Math.min(10, Math.ceil(Math.hypot(p.vx, p.vy) * dt / 4)));
         for (let s = 0; s < n && !hit && !wall; s++) {
           p.x += p.vx * dt / n; p.y += p.vy * dt / n;
-          if (this.world.isSolidPx(p.x, p.y) && !this.world.isWaterPx(p.x, p.y)) { wall = true; break; }
+          if (wallAt(p.x, p.y)) { wall = true; break; }
           for (const e of this.ents) {
             if (e.dead || e.remove || e.bound || this.floorHid(e)) continue;
             let r;
@@ -1126,6 +1130,10 @@ const G = {
   slopeMul(x, y, ang) {
     const W = this.world;
     if (W.indoorPx(x, y) || W.isWaterPx(x, y)) return 1;
+    if (typeof D3 !== 'undefined' && D3.on3D?.()) {
+      const grade = W.gradeAt(x, y, ang);
+      return grade > 0 ? 1 - Math.min(0.58, grade * 0.98) : 1 + Math.min(0.07, -grade * 0.5) - Math.max(0, -grade - 0.2) * 0.83;
+    }
     const R = W.reliefPt(x, y, this._sp || (this._sp = new Float32Array(3)));
     const up = R[1] * Math.cos(ang) + R[2] * Math.sin(ang), m = Math.min(1, Math.max(0, Math.abs(up) - SLOPE_FLAT) / (SLOPE_STEEP - SLOPE_FLAT));
     return up > 0 ? 1 - m * 0.18 : 1 + m * 0.1;

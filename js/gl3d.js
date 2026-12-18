@@ -543,9 +543,21 @@ vec3 terrain(vec3 p, vec3 n, int t, out float matOut){
   } else if (t == 14) {                        // tarla: sürülmüş sıralar
     float r = fract(p.z / 5.0 + n1 * 0.15);
     col = r < 0.4 ? ramp(base, -0.18) : r > 0.8 ? ramp(base, 0.08) : base;
-  } else if (t == 9 || t == 10 || t == 16 || t == 17) {   // kaya
+  } else if (t == 9 || t == 10 || t == 16 || t == 17 || t == 18) {   // kaya
     float g = n3 * 0.7 + n2 * 0.3 + (b - 0.5) * 0.3;
     col = ramp(base, g < 0.35 ? -0.18 : g > 0.7 ? 0.12 : 0.0);
+    // Rüzgârla aşınmış tabakalar gerçek kotu izler. Karda dik yüzlerde ana kaya açığa çıkar.
+    float slope = smoothstep(0.008, 0.09, 1.0 - n.y);
+    float bed = (p.y + 6.0 * n1 + 2.3 * n2 + n3) / 11.0;
+    float band = fract(bed);
+    float seam = smoothstep(0.74, 0.92, band);
+    float bedTone = hash12(vec2(floor(bed), 7.0)) - 0.5;
+    vec3 rock = t == 18 ? vec3(0.46, 0.49, 0.53) : base;
+    vec3 strata = rock * (0.83 + 0.25 * band - 0.32 * seam + 0.31 * bedTone + 0.21 * (g - 0.5));
+    if (t == 18) {
+      float drift = smoothstep(0.37, 0.53, n1 * 0.6 + n2 * 0.25 + n3 * 0.15 - slope * 0.23);
+      col = mix(strata, mix(vec3(0.74, 0.81, 0.88), vec3(0.96, 0.97, 1.0), g), drift);
+    } else col = mix(col, strata, slope);
     matOut = 12.0;
   } else if (t == 21 || t == 22) {             // arnavut kaldırımı, taş döşeme
     vec2 c = fract(p.xz / vec2(t == 21 ? 4.0 : 8.0, t == 21 ? 4.0 : 5.0) + vec2(0.0, 0.5 * step(0.5, fract(p.z / 10.0))));
@@ -561,6 +573,10 @@ vec3 terrain(vec3 p, vec3 n, int t, out float matOut){
     col = ramp(base, (hash12(floor(p.xz)) - 0.5) * 0.06 - (hash12(floor(p.xz / 8.0) + 3.0) > 0.88 ? 0.05 : 0.0));
   } else if (t == 11) {                        // kar: rüzgârın bıraktığı hafif dalgalar, mavimsi çukurlar
     col = n3 > 0.66 ? ramp(base, 0.06) : n3 < 0.3 ? mix(base, vec3(0.78, 0.84, 0.92), 0.5) : base;
+  }
+  if (p.y > 0.0) {
+    float side = dot(n.xz, vec2(-0.68, 0.73));
+    col *= 1.0 + 0.30 * side + 0.13 * smoothstep(15.0, 145.0, p.y) - 0.55 * (1.0 - n.y);
   }
   return col;
 }
@@ -1045,7 +1061,7 @@ void main(){
   }
 
   class GPUMesh {
-    constructor(gl, mesh, mode, indexed = false) {
+    constructor(gl, mesh, mode, indexed = false, grid = null) {
       this.gl = gl; this.mode = mode || gl.TRIANGLES;
       this.count = mesh.count;
       this.bb = mesh.bb.slice();
@@ -1056,11 +1072,13 @@ void main(){
       this.buf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
       const n = indexed && indexActor(mesh);
-      if (n) {
-        gl.bufferData(gl.ARRAY_BUFFER, vertices.subarray(0, n * 8), gl.STATIC_DRAW);
+      if (n || grid) {
+        this.indexType = grid ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
+        if (grid) this.count = grid.length;
+        gl.bufferData(gl.ARRAY_BUFFER, grid ? mesh.bytes() : vertices.subarray(0, n * 8), gl.STATIC_DRAW);
         this.ibo = gl.createBuffer();
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
-        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices.subarray(0, this.count), gl.STATIC_DRAW);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, grid || indices.subarray(0, this.count), gl.STATIC_DRAW);
       } else gl.bufferData(gl.ARRAY_BUFFER, mesh.bytes(), gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
       gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
@@ -1068,10 +1086,10 @@ void main(){
       gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 32, 28);
       gl.bindVertexArray(null);
     }
-    draw() {
+    draw(first = 0, count = this.count) {
       const gl = this.gl;
       gl.bindVertexArray(this.vao);
-      if (this.ibo) gl.drawElements(this.mode, this.count, gl.UNSIGNED_SHORT, 0);
+      if (this.ibo) gl.drawElements(this.mode, count, this.indexType, first * (this.indexType === gl.UNSIGNED_INT ? 4 : 2));
       else gl.drawArrays(this.mode, 0, this.count);
     }
     dispose() {
@@ -1301,7 +1319,16 @@ void main(){
           if (height !== (P.cutH || 6)) { height = P.cutH || 6; gl.uniform1f(U.uCutH, height); }
           if (U.uWinLit && lit !== !!P.winLit) { lit = !!P.winLit; gl.uniform1f(U.uWinLit, lit ? 1 : 0); }
           if (U.uHoleAll && hole !== !!P.holeAll) { hole = !!P.holeAll; gl.uniform1f(U.uHoleAll, hole ? 1 : 0); }
-          P.mesh.draw(); draws++;
+          if (P.ground && pass === MAIN) {
+            // Sadece ekrandan geçen satırları gönder. Yüksek bir tepe kameraya göre
+            // yatayda da yer değiştirir, bu yüzden kot aralığını bütünüyle kapsa.
+            const r = P.rect, extent = Math.abs(K.s) * halfW + Math.abs(K.c) * (halfH + K.ct * RIDGE_MAX) / K.st + 32;
+            const lo = Math.max(0, Math.floor((K.cz - extent) / TS) - r[1]);
+            const hi = Math.min(r[3], Math.ceil((K.cz + extent) / TS) - r[1]);
+            if (hi <= lo) continue;
+            P.mesh.draw(lo * r[2] * 6, (hi - lo) * r[2] * 6);
+          } else P.mesh.draw();
+          draws++;
         }
         gl.uniform1f(U.uCutOn, 0);
         if (U.uHoleAll) gl.uniform1f(U.uHoleAll, 0);
