@@ -71,6 +71,7 @@ const GameSystems = {
     this.census(d-1);
     if (last) this.ruinDayTick();   // arka ofisler yeniden dolu, kırılan kapılar onarıldı (js/ruins.js)
     if (d % this.dpy === 0) this.devYear(START_YEAR + d / this.dpy);   // yıl dönümü: kasabaların gelişimi
+    if (last && this.woodlots.size) Woodcutting.regrow(d);
     this.settleDay(d);
     this.memorialDay(d);
     if (this.world && this.world.setSeason(this.season)) {
@@ -2573,10 +2574,19 @@ const GameSystems = {
     for (let ty = ty0; ty <= ty0 + tRad * 2; ty++) for (let tx = tx0; tx <= tx0 + tRad * 2; tx++) {
       if (!W.inb(tx, ty)) continue;
       const i = ty * WW + tx, o = W.obj[i];
-      if (!o) continue;
+      if (!o && !this.woodlots.has(i)) continue;
       const ox = tx * TS + 8, oy = ty * TS + 8;
       if (dist2(P.x, P.y, ox, oy) > (R || 22) * (R || 22)) continue;
       ck = i;
+      if (!o) {
+        const a = Woodcutting.pickup(i, ox, oy);
+        if (a) add(ox, oy, Tr('Odun Yığını'), [a], 6);
+        continue;
+      }
+      if (P.has('axe') && Woodcutting.cuttable(W,i) && Woodcutting.handsFree(P)) {
+        add(ox, oy, Tr('Ağaç'), [Woodcutting.action(i,ox,oy)], -5);
+        continue;
+      }
       // harabenin (ve mahzeninin) içindeki sandık, fıçı ve iskelet de aranır (js/ruins.js)
       if ((o === O.CRATE || o === O.BARREL || o === O.BONES) && W.bid[i] >= 0 && W.buildings[W.bid[i]].type === 'ruin' && W.buildingAtPx(P.x, P.y) === W.buildings[W.bid[i]]) {
         const fa = this.ruinFurn(W.buildings[W.bid[i]], o, i);
@@ -3567,7 +3577,7 @@ const GameSystems = {
   },
   saveCamps() {
     const C = this.camp;
-    return { own: C && !C.hideout && !C.remove ? { x: Math.round(C.x), y: Math.round(C.y), seen: C.seen } : null, dyn: this.dynCamps, gone: this.campsGone, seq: this.dynCampSeq || 0 };
+    return { own: C && !C.hideout && !C.remove ? { x: Math.round(C.x), y: Math.round(C.y), seen: C.seen, stokedUntil: C.stokedUntil } : null, dyn: this.dynCamps, gone: this.campsGone, seq: this.dynCampSeq || 0 };
   },
   loadCamps(d) {
     this.dynCamps = []; this.campsGone = {}; this.dynCampSeq = 0;
@@ -3576,6 +3586,6 @@ const GameSystems = {
     this.campsGone = d.gone || {};
     for (const r of d.dyn || []) { this.dynCamps.push(r); this.addDynCamp(r); }
     for (const p of this.world.pois) if (p.kind === 'camp' && !p.dyn && this.campsGone[p.id] !== undefined) { this.unstampCamp(p); p.gone = true; }
-    if (d.own) { const C = new Camp(d.own.x, d.own.y); C.seen = d.own.seen; this.camp = C; this.addEnt(C); }
+    if (d.own) { const C = new Camp(d.own.x, d.own.y); C.seen = d.own.seen; C.stokedUntil = d.own.stokedUntil; this.camp = C; this.addEnt(C); }
   },
 };

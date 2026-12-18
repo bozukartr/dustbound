@@ -481,6 +481,67 @@
     const bones = K.bones(); bones.set(m,0); K.next();
     K.out.push({ mesh, bones });
   }
+  // Baltanın sapı el kemiğini izler. İki elin tutuşu aynı savuruş evresinden gelir.
+  function heldAxe(K, B, ang, scale, swing) {
+    const mesh = meshFor('woodaxe', () => {
+      const m = new Mesh(420);
+      m.tube([-1.45,0,0],[7.6,0,0],.31,.26,C('#9c5730'),{seg:8});
+      m.tube([5.65,0,0],[6.55,0,0],.35,.38,C('#593924'),{seg:8});
+      m.box(6.96,.05,0,1.55,1.55,.92,C('#49484a'));
+      m.box(7,-1.08,0,2.08,1.24,.63,C('#788084'));
+      m.box(7,-1.83,0,2.36,.34,.33,C('#d6d6ca'));
+      return m;
+    });
+    const hand = M4.xform(B.subarray(112,128),HAND_R);
+    const size = scale * swing.reach / 7;
+    const blade = M4.mul(M4.rotZ(.04 + swing.up * 1.85), M4.scale(size,scale,scale));
+    const bones = K.bones(); K.next();
+    bones.set(M4.mul(M4.translate(...hand), M4.mul(M4.rotY(-ang),blade)),0);
+    K.out.push({mesh,bones});
+  }
+  // Sadece düşen ağacı, kesimden hemen önce kendi türü ve mevsimiyle ayır.
+  function releaseTree() {
+    if (S.falling) S.falling.mesh?.dispose();
+    S.falling = null;
+  }
+  D3.fellTree = fall => {
+    releaseTree();
+    const tx = fall.x >> 4, ty = fall.y >> 4;
+    const {mesh} = D3.objectsPart(D3.renderer.gl, G.world, tx, ty, tx+1, ty+1);
+    S.falling = {fall, mesh};
+  };
+  function timber(K, g) {
+    const f = g.treeFall, W = g.world, {OX,OZ} = K.sc;
+    if (S.falling && S.falling.fall !== f) releaseTree();
+    if (S.falling?.mesh) {
+      const q = clamp((g.t - f.start) / f.duration, 0, 1);
+      const z = f.y + 3, h = W.groundZ(f.x,z) + 1.6;
+      const rot = M4.mul(M4.rotY(-f.angle),M4.mul(M4.rotZ(-1.54*q*q),M4.rotY(f.angle)));
+      const bones = K.bones(); K.next();
+      bones.set(M4.mul(M4.translate(f.x-OX,h,z-OZ),M4.mul(rot,M4.translate(-f.x,-h,-z))),0);
+      K.out.push({ mesh:S.falling.mesh, bones });
+    }
+    for (const [i,s] of g.woodlots) {
+      const x = (i % WW) * TS + 8, z = Math.floor(i / WW) * TS + 11;
+      if (!Woodcutting.clear(W,i) || dist2(g.player.x,g.player.y,x,z) > 700*700) continue;
+      const n = f?.i === i ? 0 : Math.min(s.logs, 3);
+      const mesh = meshFor('stump|' + n, () => {
+        const m = new Mesh(740), bark = C('#71452b'), cut = C('#e5b67b');
+        m.tube([0,-1,0],[0,2,0],2.8,2.15,bark,{seg:10});
+        m.tube([0,2,0],[0,2.12,0],1.95,1.95,cut,{seg:10});
+        m.tube([0,2.12,0],[0,2.16,0],.86,.86,C('#bd8750'),{seg:8});
+        for (let j=0;j<n;j++) {
+          const y = j===2 ? 2.62 : 1, dz = [3.4,5.35,4.4][j];
+          m.tube([-4,y,dz],[4,y,dz],1,.95,bark,{seg:8});
+          for (const u of [-4,4]) m.tube([u,y,dz],[u*1.02,y,dz],.8,.8,cut,{seg:8});
+        }
+        return m;
+      });
+      const bones = K.bones(); K.next();
+      bones.set(M4.translate(x-OX,W.groundZ(x,z),z-OZ),0);
+      K.out.push({mesh,bones});
+    }
+  }
   // Sabit tutuşu bir kez çöz. Eğilme ve tepme yalnızca o karenin pozuna eklenir.
   const gunPoses = {};
   function gunPose(kind) {
@@ -856,6 +917,15 @@
           }
           y -= Math.min(17, depth);
         }
+        const chop = actor === P && !lie && Woodcutting.swing();
+        if (chop) {
+          ang = P.ang;
+          const u = chop.up;
+          pose[2][2] += .32*u - .24;
+          pose[2][1] += .22*u - .08;
+          reach(pose, 1, [5.6-4*u,10.8+7.5*u,1.05]);
+          reach(pose,-1, [4.4-3*u,10.6+6.5*u,-.45]);
+        }
         let root;
         if (lie) root = M4.mul(M4.translate(X + Math.cos(ang) * 13 * scl, 2.6 * scl + fh, Z + Math.sin(ang) * 13 * scl), M4.mul(M4.rotY(-ang), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(scl, scl, scl))));
         else if (seatRoot) root = seatRoot;
@@ -868,9 +938,10 @@
           else D3.contactHands(pose, B, grip ? saddle.body : root, grip || ActorMotion.ease(search), grip ? null : motion.lootQ);
           skelPose(LIVE_SK, pose, root, B);
         }
-        if (activity && !lie) heldProp(K, B, activity, ang, scl);
+        if (chop) heldAxe(K,B,ang,scl,chop);
+        else if (activity && !lie) heldProp(K, B, activity, ang, scl);
         if (c.e === P && !lie) handOf(P, B, sc, g);
-        if (lift && !lie) heldGun(K, B, P, ang, lift, kick);
+        if (lift && !lie && !chop) heldGun(K, B, P, ang, lift, kick);
         if (fishing && !lie) rod3D(K,P,fishing);
         if (lie && (st.tied || st.lasso) && c.e) ropeBound(K, c.e, 'h', null, !!st.tied, B, sc, g);
         // yük taşıyan: oyuncunun omzundaki ya da elindeki yük, kasabalının elindeki sandık
@@ -975,6 +1046,7 @@
       }
     }
     otherLoads(K, P);
+    if (S.falling || g.woodlots.size) timber(K,g);
     // evi düzenleme (js/homestead.js): elde tutulan eşya imlecin karosunda, yerden biraz yukarıda süzülür
     const HE = g.homeEdit, gh = HE && typeof g.homeEditGhost === 'function' ? g.homeEditGhost() : null;
     if (gh) {
@@ -1182,7 +1254,7 @@
       else if (L.type === 'beacon') { if (night) add(L.x, L.y, 76, L.r, [1.0, 0.92, 0.6], nk); }
     }
     // oyuncunun kampının ve göçebe kamplarının ateşi (Melez çizimdeki gibi; kampın ateşi kurulduğu anda yanar)
-    if (g.camp) add(g.camp.x, g.camp.y, 8 + fz(g.camp.x, g.camp.y), 96 * 1.2 * Juice.flicker(3.1, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
+    if (g.camp) add(g.camp.x, g.camp.y, 8 + fz(g.camp.x, g.camp.y), (g.camp.stokedUntil > g.clock ? 148 : 96) * 1.2 * Juice.flicker(3.1, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
     if (g.evFires) for (const [fx, fy] of g.evFires()) add(fx, fy, 8 + fz(fx, fy), 96 * 1.2 * Juice.flicker(fx * 0.37 + fy, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);   // yol kenarındaki yabancının ateşi
     if (g.nomads) for (const c of g.nomads) if (c.spawned) add(c.x, c.y, 8 + fz(c.x, c.y), 100 * 1.2, [1.0, 0.6, 0.28], 0.4 + nk);
     // ışıklar döşemenin yüksekliğinde (iki katlı yapının merdiveni ve üst katı)
@@ -1263,6 +1335,7 @@
   // urgent: mevsim değişti, pencere beklemeden (o karede) yeniden kurulur; sık olan küçük değişiklikler arka planda
   function terrDirty(urgent) { SC.terrStale = true; SC.terrV++; if (urgent) SC.terrUrgent = true; }
   function streamReset() {
+    releaseTree();
     for (const j of SC.jobs.values()) dropJob(j);
     SC.jobs.clear(); SC.planned.clear(); SC.dirty.clear();
     SC.byChunk = null; SC.nB = -1; SC.list = null;

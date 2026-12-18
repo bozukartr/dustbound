@@ -135,6 +135,8 @@ const ITEMS = {
   bedroll:      { n: 'Uyku Tulumu', c: 'tool', p: 4.25, i: '🛏️', max: 1, d: 'Vahşi doğada kamp kurmanı sağlar.' },
   fishing_rod:  { n: 'Olta', c: 'tool', p: 2.1, i: '🎣', max: 1, d: 'Su kenarında balık tutmanı sağlar.' },
   gold_pan:     { n: 'Altın Eleği', c: 'tool', p: 1.5, i: '🥘', max: 1, d: 'Nehir yataklarında altın aramak için.' },
+  axe:          { n: 'Balta', c: 'tool', p: 2.25, i: '🪓', max: 1, d: 'Kasaba dışında, yaya olarak ağaç kesmek için.' },
+  firewood:     { n: 'Yakacak Odun', c: 'valuable', p: 0.12, i: '🪵', max: 16, d: 'Kamp ateşini harla veya kereste fabrikasına sat.' },
   pickaxe:      { n: 'Kazma', c: 'tool', p: 2.5, i: '⛏️', max: 1, d: 'Cevher kayalarını kazmak için.' },
   shovel:       { n: 'Kürek', c: 'tool', p: 2.1, i: '⚒️', max: 1, d: 'Hazine kazmak için.' },
   canteen:      { n: 'Matara', c: 'tool', p: 1.2, i: '🫗', max: 1, d: 'Su taşımanı sağlar. Kuyu ve nehirlerde doldur.' },
@@ -555,7 +557,7 @@ const JOBS = {
 
 /* Dükkan stokları ve alım oranları */
 const SHOPS = {
-  general: { n: 'Genel Mağaza', sell: ['beans', 'bread', 'jerky', 'peaches', 'corn', 'coffee', 'chocolate', 'health_cure', 'stamina_tonic', 'bandage', 'tobacco', 'cigarette', 'canteen', 'bedroll', 'fishing_rod', 'bait', 'gold_pan', 'pickaxe', 'shovel', 'lantern', 'hay', 'horse_brush', 'horse_tonic', 'region_map', 'wildflower', 'harmonica', 'mask_bandana', 'sarsaparilla', 'liniment', 'binoculars', 'stakes'],
+  general: { n: 'Genel Mağaza', sell: ['beans', 'bread', 'jerky', 'peaches', 'corn', 'coffee', 'chocolate', 'health_cure', 'stamina_tonic', 'bandage', 'tobacco', 'cigarette', 'canteen', 'bedroll', 'fishing_rod', 'bait', 'gold_pan', 'pickaxe', 'axe', 'shovel', 'lantern', 'hay', 'horse_brush', 'horse_tonic', 'region_map', 'wildflower', 'harmonica', 'mask_bandana', 'sarsaparilla', 'liniment', 'binoculars', 'stakes'],
              ammo: ['pistol', 'repeater'], buy: { food: 0.5, herb: 0.6, valuable: 0.5, animal: 0.35, collect: 0.5, tool: 0.4, clothing: 0.4, horse: 0.4 } },
   // zengin şehrin pazarı: seçkin mallar, fiyatlar %25 yüksek; yiyecek ve otu iyi fiyata alır
   market:  { n: 'Pazar', mul: 1.25, sell: ['oysters', 'cheese', 'pastry', 'fine_coffee', 'champagne', 'cigar', 'perfume', 'chocolate', 'apple'], buy: { food: 0.75, herb: 0.85, collect: 0.6 } },
@@ -576,7 +578,7 @@ const SHOPS = {
   trapper: { n: 'Tuzakçı', sell: ['coat_fur', 'coat_sheep', 'jerky', 'bait'], ammo: ['arrow'], buy: { animal: 1.15, food: 0.6 } },
   hermit:  { n: 'Münzevi', sell: ['herbal_tonic', 'snake_oil', 'antidote', 'mushroom', 'treasure_map', 'quinine'], buy: { herb: 1.2, collect: 1.0 } },
   bakery:  { n: 'Fırın', sell: ['bread', 'chocolate', 'coffee', 'corn'], buy: { food: 0.5 } },
-  smith:   { n: 'Demirci', sell: ['pickaxe', 'shovel', 'lantern', 'gold_pan', 'horse_brush'], weapons: ['knife'], buy: { valuable: 0.6, tool: 0.6 } },
+  smith:   { n: 'Demirci', sell: ['pickaxe', 'axe', 'shovel', 'lantern', 'gold_pan', 'horse_brush'], weapons: ['knife'], buy: { valuable: 0.6, tool: 0.6 } },
   pharmacy:{ n: 'Eczane', sell: ['health_cure', 'bandage', 'antidote', 'stamina_tonic', 'herbal_tonic', 'snake_oil', 'tobacco', 'quinine', 'laudanum', 'liniment', 'smelling_salts', 'sarsaparilla'], buy: { herb: 1.1, med: 0.55 } },
   brewery: { n: 'İmalathane', sell: ['beer', 'whiskey'], buy: { food: 0.5 } },
   mill:    { n: 'Değirmen', sell: ['bread', 'corn', 'hay'], buy: { food: 0.6 } },

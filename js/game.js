@@ -56,6 +56,7 @@ const G = {
     if (typeof Bubbles !== 'undefined') Bubbles.clear();
     if (typeof AwareMarks !== 'undefined') AwareMarks.clear();
     if (typeof InteractMarks !== 'undefined') InteractMarks.clear();
+    this.woodlots = new Map(); this.treeFall = null;
     this.waypoint = null; this.gps = null; if (typeof Nav !== 'undefined') Nav.clear(); this.skiff = null; this.fishing = null; this.camp = null; this.horse = null; this.hideout = null; this.pins = [];
     this.biz = []; this.lotsOwned = []; this.myWagon = null; this.myCar = null; this.haulers = []; this.raids = [];
     this.playtime = 0; this.autoT = 0; this.posse = null; this.pokerTables = {}; this.homes = []; this.homeSeq = 0; this.homePreview = null; this.hitStopT = 0; Juice.reset();
@@ -396,6 +397,7 @@ const G = {
       train: this.trainSave(),   // trenle yolculuk sürüyorsa (js/trainride.js): yüklenince kaldığı yerden
       weather: this.weather, loads: [this.heatLoad || 0, this.coldLoad || 0], law: this.law, honor: this.honor, bank: this.bank, scars: this.scars, stats: this.stats, skills: this.skills, achieved: this.achieved,
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
+      woodlots: [...this.woodlots],
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, memorials: this.memorials, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
       skiff: this.skiff, story: this.saveStory(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
@@ -513,6 +515,7 @@ const G = {
     this.hints = d.hints || {}; this.pins = Array.isArray(d.pins) ? d.pins.filter(p => p && isFinite(p.x) && isFinite(p.y)).slice(0, MAP_PINS) : []; this.resMem = d.resMem || {}; this.fieldNotes = d.fieldNotes || {}; this.settlement = d.settlement || null; this.debugUsed = !!d.debugUsed; this.playtime = d.playtime || 0;
     this.restoreMemorials(d.memorials || []);
     this.world.harvested = new Map(d.harvested || []);
+    Woodcutting.restore(d.woodlots);
     this.world.searched = new Map(d.searched || []); this.ruinNotes = d.ruinNotes || {};   // harabe ve ofislerde aranan eşyalar (js/ruins.js)
     this.loadHeir(d.heir);   // Ashcombe yadigârları (js/heirlooms.js)
     this.applyRuinState();
@@ -687,6 +690,7 @@ const G = {
     this.timeScale = ts;
     const sdt = dt * ts;
     this.t += dt;
+    if (this.treeFall) Woodcutting.update();
     if (this.state === 'play') {
       this.playtime += dt;
       // birkaç dakikada bir sessiz otomatik kayıt (kovalamaca ya da baskın sırasında değil)
@@ -1013,7 +1017,7 @@ const G = {
     // ateşin ısısı mesafeyle azalır: dibinde +18°, kenarda birkaç derece
     let heat = 0;
     const src = (x, y, R) => { const d = dist(x, y, P.x, P.y); if (d < R) heat = Math.max(heat, 18 * clamp((R - d) / (R * 0.6), 0, 1)); };
-    if (this.camp) src(this.camp.x, this.camp.y, 90);
+    if (this.camp) src(this.camp.x, this.camp.y, this.camp.stokedUntil > this.clock ? 140 : 90);
     if (this.nomads) for (const c of this.nomads) if (c.spawned) src(c.x, c.y, 80);
     for (const [fx, fy] of this.evFires()) src(fx, fy, 80);   // yol kenarındaki yabancının ateşi (js/roadevents.js)
     const tx = P.x >> 4, ty = P.y >> 4;
@@ -1326,6 +1330,7 @@ const G = {
     if (this.treasure && P.has('treasure_map') && dist2(this.treasure.x, this.treasure.y, P.x, P.y) < 120 * 120) { ctx.fillStyle = 'rgba(90,60,30,0.6)'; ctx.beginPath(); ctx.ellipse(this.treasure.x, this.treasure.y, 6, 4, 0, 0, TAU); ctx.fill(); }
     // trenler
     for (const tr of this.trains) tr.draw(ctx, x0, y0, x1, y1);
+    if (this.woodlots.size) Woodcutting.draw(ctx, x0, y0, x1, y1);
     this.drawTumbles(ctx);
     // varlıklar
     Juice.sunOn = !this.insideB && this.settings.shadows > 0;   // varlık gölgeleri güneşe göre (Ayarlar → Grafik → Güneş Gölgeleri)
@@ -1349,6 +1354,7 @@ const G = {
       e.draw(ctx);
     }
     ctx.translate(-sdx, -sdy);
+    if (UI.workTarget) Woodcutting.drawAxe(ctx, P);
     this.drawProjs(ctx);
     Juice.sunOn = false;
     this.parts.draw(ctx, x0, y0, x1, y1);
@@ -1640,7 +1646,7 @@ const G = {
       lights.push([L.x, L.y, L.r * fl, L.type === 'window' ? 0.75 : 1]);
     }
     for (const [x, y] of fires) lights.push([x, y, 80 * Juice.flicker(x * 0.37 + y, this.t, 0.07), 1]);
-    if (this.camp) lights.push([this.camp.x, this.camp.y, 90 * Juice.flicker(3.1, this.t, 0.07), 1]);
+    if (this.camp) lights.push([this.camp.x, this.camp.y, (this.camp.stokedUntil > this.clock ? 140 : 90) * Juice.flicker(3.1, this.t, 0.07), 1]);
     for (const [fx, fy] of this.evFires()) if (inView(fx, fy, 100)) lights.push([fx, fy, 90 * Juice.flicker(fx * 0.37 + fy, this.t, 0.07), 1]);
     for (const f of Juice.flashes) if (inView(f.x, f.y, 80)) lights.push([f.x, f.y, 80, f.t * 12]);
     if (this.nomads) for (const c of this.nomads) if (c.spawned && inView(c.x, c.y, 100)) lights.push([c.x, c.y, 95 + Math.sin(this.t * 10) * 5, 1]);
