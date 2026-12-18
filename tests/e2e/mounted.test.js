@@ -132,7 +132,7 @@ module.exports = {
         const b = MT.npc(24, 0, 'traveler', { mounted: true }); b.bountyId = 'x'; b.update = function () {};
         window.BT = b;
       });
-      await t.sleep(250);
+      await p.waitForFunction(() => UI.curInteract?.key === BT, null, { timeout: 4000 });
       const prompt = await p.evaluate(() => document.getElementById('prompts').textContent);
       t.ok(/Attan İndir \(basılı tut\)/.test(prompt) && /Seçenekler \(kısa bas\)/.test(prompt), 'istem: basılı tut ve kısa bas', prompt);
       await p.keyboard.press('KeyE'); await t.sleep(300);
@@ -182,13 +182,16 @@ module.exports = {
         // at üstünden: sürücü seçeneklerde
         const h = G.horse; h.dead = false; h.x = P.x; h.y = P.y; P.mount(h); h.spd = 0; P.ang = Math.atan2(w.by - P.y, w.bx - P.x);
         const ridden = G.findInteraction().actions.map(a => a.n);
-        return { stopped, moving, first: P.greeted.has(w.id), dh: G.honor - h0, ridden, driver: w.driver.name };
+        UI._scanT = 0; UI.interactUpdate(.016);
+        const quiet = !UI.el.prompts.textContent.includes('Selamla: ');
+        return { stopped, moving, first: P.greeted.has(w.id), dh: G.honor - h0, ridden, driver: w.driver.name, quiet };
       });
       t.eq(r.stopped[0], 'Selamla', 'durmuş arabada E\'ye dokununca selam', r.stopped);
       t.ok(r.stopped.includes('Sürücüyü İndir'), 'sürücüyü indirmek seçeneklerde', r.stopped);
       t.eq(r.moving, ['Selamla'], 'giden arabanın sürücüsü de selamlanır (zorla indirilemez)');
       t.ok(r.first && r.dh > 0, 'ilk selam az şeref kazandırır', r);
       t.ok(r.ridden[0] === 'İn' && r.ridden.includes('Selamla: ' + r.driver), 'at üstünden sürücü seçeneklerde', r.ridden);
+      t.ok(r.quiet, 'daha önce menüden selam verildiği için başka isimle ipucu tekrarlanmaz');
       await t.sleep(1200);
       const sub = await p.evaluate(() => (document.getElementById('subtitle') || {}).textContent || '');
       t.ok(sub.startsWith(r.driver + ':'), 'sürücü karşılık verir', sub);

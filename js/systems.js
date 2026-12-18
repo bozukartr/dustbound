@@ -1055,7 +1055,7 @@ const GameSystems = {
     };
     const staff = b.staffNpc && !b.staffNpc.dead && !b.staffNpc.remove ? b.staffNpc : null;
     const counter = (label) => {
-      if (staff || !b.staff) return { label, acts: [{ n: staff ? Tr`${staff.name} ile Konuş` : Tr('Hizmet Al'), fn: () => U.openBuilding(b) }] };
+      if (staff || !b.staff) return { label, acts: [{ hintId: 'counter.' + b.type, n: staff ? Tr`${staff.name} ile Konuş` : Tr('Hizmet Al'), fn: () => U.openBuilding(b) }] };
       const acts = [{ n: Tr('Tezgahta kimse yok'), fn: () => UI.feed(Tr('Tezgahın arkasında kimse yok.')) }];
       if (b.def.svc.includes('rob') && !this.bizOf(b)) acts.push({ n: Tr('Kasayı Boşalt'), fn: () => U.robStore(b, true) });
       return { label, acts };
@@ -2503,7 +2503,7 @@ const GameSystems = {
     }
     if (!scan && this.closingForGuest(this.insideB)) {
       const b = this.insideB;
-      return { x: P.x, y: P.y, label: b.name, actions: [{ n: Tr('Dışarı Çık'), fn: () => this.leaveShop(b) }] };
+      return { x: P.x, y: P.y, label: b.name, urgent: true, actions: [{ n: Tr('Dışarı Çık'), fn: () => this.leaveShop(b) }] };
     }
     // varlıklar
     for (const e of this.ents) {
@@ -2604,7 +2604,7 @@ const GameSystems = {
         if (o === O.ARTIFACT) { add(ox, oy, Tr('Parlayan Bir Şey'), [{ n: Tr('İncele'), hold: 0.5, e: 1, kneel: 'inspect', check:available, fn: () => this.pickArtifact(i) }]); continue; }
         if (H.tool && !P.has(H.tool)) { add(ox, oy, Tr('Cevher Kayası'), [{ n: Tr('Kazma gerekli'), fn: () => UI.feed(Tr('Cevher kazmak için bir kazmaya ihtiyacın var.'), 'warn') }]); continue; }
         const kneel = H.tool ? null : o===O.APPLE ? 'fruit' : o===O.CROP ? 'crop' : 'pluck';
-        add(ox, oy, H.label.split(' ')[0], [{ n: H.label, hold: H.tool ? 2 : 0.6, e: H.tool ? 0 : 1, kneel, check:available, fn: () => this.harvest(i, o) }]);
+        add(ox, oy, H.label.split(' ')[0], [{ n: H.label, hintId: 'harvest.' + o, hold: H.tool ? 2 : 0.6, e: H.tool ? 0 : 1, kneel, check:available, fn: () => this.harvest(i, o) }]);
         continue;
       }
       switch (o) {
@@ -3005,23 +3005,24 @@ const GameSystems = {
   },
   harvest(i, o) {
     const P = this.player, W = this.world, H = HARVEST[o];
-    let n = rndi(H.n[0], H.n[1]);
+    let n = rndi(H.n[0], H.n[1]), received = true;
     if (isHerbO(o) && this.hasPerk('herbs') && chance(0.5)) n *= 2;
     if (o === O.ORE) {
       const r = Math.random();
       const item = r < 0.08 ? 'gold_nugget' : r < 0.35 ? 'silver_ore' : 'iron_ore';
-      P.addItem(item, item === 'gold_nugget' ? 1 : n);
+      received = P.addItem(item, item === 'gold_nugget' ? 1 : n) > 0;
       if (item === 'gold_nugget') this.stat('nuggets', 1);
       P.energy = Math.max(0, P.energy - 3);
       this.advanceClock(20);
       this.skillXp('strength', 3);
       Audio_.thud(0.4);
     } else {
-      if (!P.addItem(H.item, n)) return;
+      if (!P.addItem(H.item, n)) return false;
       if (isHerbO(o)) { this.stat('herbs', 1); this.skillXp('survival', 1.5); }
       Audio_.ui('pick');
     }
     W.harvested.set(i, this.day + H.re);
+    return received;
   },
   pickArtifact(i) {
     const P = this.player, W = this.world;

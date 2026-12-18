@@ -92,6 +92,8 @@ module.exports = {
       t.eq(await shown(), 0, 'atlıyken simge yok');
       // inince at uzağa (yoksa istem atı gösterir); kuyunun yanında yeniden simge
       await p.evaluate((w) => { const P = G.player, h = G.horse; P.dismount(); TH.goto(w.x + w.side[0], w.y + w.side[1]); h.x += 2400; h.y += 2400; }, well);
+      // Yoldan geçenler iki simgeyi de alabilse bile bu kez kuyuya odaklan.
+      await atWell();
       await waitWell(well);
       // nişan alınca görünen simge hemen solar (nişan tuşu basılı, elde tabanca)
       await p.evaluate(() => { const P = G.player; P.giveWeapon('cattleman'); P.weapon = 'cattleman'; window.__d0 = Input.down; Input.down = function (a) { return a === 'aim' ? true : window.__d0.call(this, a); }; });
@@ -157,6 +159,59 @@ module.exports = {
         }
       });
       t.eq(r, {idle:[2,1,1], walk:[1,1,0], run:[0,1,0], rest:[0,1,0]}, 'sıradan, görev ve genişleyen simge sayısı');
+    });
+    await t.step('Kullanılan eylem gizlenir, E ve X çalışır, N geçici olarak ipucunu geri getirir', async () => {
+      await atWell();
+      await p.waitForFunction(() => UI.hintTarget?.actions[0].n === Tr('Su İç'), null, {timeout:4000});
+      await p.keyboard.press('KeyE');
+      await p.waitForFunction(() => UI.curInteract?.actions[0].n === Tr('Su İç') && !UI.hintTarget, null, {timeout:4000});
+      const r = await p.evaluate(() => {
+        const a = G.findInteraction().actions[0];
+        const quiet = !UI.el.prompts.textContent.includes(a.n) && !InteractMarks.focus();
+        const touch = UI.touchHint?.e === a.n;
+        const en = InteractionGuide.known({n:'Drink Water'});
+        const hints = G.hints;
+        try {
+          G.hints = {};
+          return {quiet, touch, en, fresh: !InteractionGuide.known(a)};
+        } finally { G.hints = hints; }
+      });
+      t.ok(Object.values(r).every(Boolean), 'istem, dokunmatik, dil ve yeni kayıt', r);
+      t.ok(!(await wellMark(well)), 'kullanılan eylemin dünya simgesi gizli');
+      await p.keyboard.press('KeyN');
+      await waitWell(well);
+      t.ok((await focusTxt())?.includes('Su İç'), 'geniş radarda eylem görünür');
+      await p.evaluate(() => { UI.hudX = .08; });   // geniş radarın kendiliğinden kapanmasını hızlandır
+      await p.waitForFunction(() => UI.hudX <= 0 && !UI.hintTarget, null, {timeout:4000});
+      await p.evaluate(() => { G.player.thirst = 10; });
+      await p.keyboard.press('KeyE');
+      await p.waitForFunction(() => G.player.thirst > 40, null, {timeout:4000});
+      await p.keyboard.press('KeyX');
+      // Menüden seçim yapmadan önce X'in bırakıldığı karenin işlenmesini bekle.
+      await p.waitForFunction(() => !Input.down('context') && UI.top()?.items?.some(a => a.label === Tr('Matarayı Doldur')), null, {timeout:4000});
+      const refused = await p.evaluate(() => {
+        G.player.removeItem('canteen');
+        UI.top().items.find(a => a.label === Tr('Matarayı Doldur')).fn();
+        return !InteractionGuide.known({n:Tr('Matarayı Doldur')});
+      });
+      t.ok(refused, 'matarasız deneme kullanılmış sayılmadı');
+    });
+    await t.step('Bilinen eylem görev olduğunda ve aynı hedefte yeni bir iş varken ipucu görünür', async () => {
+      const r = await p.evaluate(() => {
+        const goal = G.qPromptGoal, it = G.findInteraction(), drink = it.actions[0];
+        try {
+          G.qPromptGoal = target => target.actions.findIndex(a => a.n === drink.n);
+          UI._scanT = 0; UI.interactUpdate(.01);
+          const quest = UI.el.prompts.querySelector('.q-goal')?.textContent.includes(drink.n) && InteractMarks.focus()?.q;
+          G.qPromptGoal = () => -1;
+          UI._scanT = 1;
+          UI.curInteract = {label: it.label, x:it.x, y:it.y, actions:[drink, {n:'test-work', hold:1}]};
+          UI.interactUpdate(.01);
+          const text = UI.el.prompts.textContent;
+          return {quest, independent: text.includes('test-work') && !text.includes(drink.n)};
+        } finally { G.qPromptGoal = goal; UI._scanT = 0; }
+      });
+      t.ok(r.quest && r.independent, 'görev ve öğrenilmemiş Q işi', r);
     });
   },
 };
