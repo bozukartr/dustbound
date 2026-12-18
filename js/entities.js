@@ -196,7 +196,10 @@ class Ent {
      inSolid: içinde kalınan katı; araba ise pen0'dan derine gidilmez. c, s: uzun gövdenin (at) yön kosinüs ve sinüsü */
   moveOk(x, y, inSolid, pen0, c, s) {
     const W = G.world, r = this.r;
-    if (W.blocked(x, y, r, this.canSwim)) return false;
+    // 3B'den kayalıkta çıkılırsa ayak izi tamamen kurtulana kadar inişe izin ver.
+    const climb = this.kind === 'player' && !this.riding && !this.driving &&
+      ((typeof D3 !== 'undefined' && D3.on3D?.()) || W.touchesRidge(this.x, this.y, r));
+    if (W.blocked(x, y, r, this.canSwim, climb)) return false;
     if (this.kind === 'wagon' && Swimming.tooDeep(this, x, y)) return false;
     if (inSolid) { if (inSolid.kind === 'wagon' && inSolid.penAt(x, y, r) > pen0 + 1e-6) return false; }
     else if (G.solidAt && G.solidAt(x, y, r, this)) return false;
@@ -978,7 +981,11 @@ class Player extends Ent {
     if (G.skiff?.aboard && this === G.player) return Harbor.row(this,dt,mv);
     const I = Input;
     let speed = 58;
-    const wantSprint = I.down('sprint') && mv.m > 0.2 && !this.aiming && !this.carry && !(this.retchT > 0);
+    const terrain = typeof D3 !== 'undefined' && D3.on3D?.();
+    const rise = terrain && mv.m > 0.05 ? G.world.gradeAt(this.x, this.y, Math.atan2(mv.y, mv.x)) : 0;
+    const steep = rise > 0.27;
+    if (steep && this.sta < 10) speed *= 0.7;
+    const wantSprint = !steep && I.down('sprint') && mv.m > 0.2 && !this.aiming && !this.carry && !(this.retchT > 0);
     if (mv.m > 0 && mv.m < 0.55 && !mv.kb) speed = 32;
     if (this.crouch) speed = 26;
     this.sprinting = false;
@@ -988,7 +995,7 @@ class Player extends Ent {
       if (this.sta < 0) this.sta = 0;
     } else {
       const regen = 14 * (this.energy < 15 ? 0.4 : 1) * (1 - 0.4 * Math.max(G.coldness, G.hotness)) * (this.limberT > 0 ? 1.5 : 1);   // sıcakta ve soğukta yavaş dolar
-      this.sta = Math.min(this.maxSta, this.sta + dt * regen);
+      if (!steep) this.sta = Math.min(this.maxSta, this.sta + dt * regen);
     }
     if (this.aiming) speed = Math.min(speed, 32);
     if (this.carry) speed = Math.min(speed, this.carry.kind === 'pelt' ? 46 : this.carry.kind === 'crate' ? 42 : 38);   // yük taşırken koşulamaz
@@ -1012,6 +1019,11 @@ class Player extends Ent {
     if (tgt === 0 && Math.hypot(this.vx, this.vy) < 1.5) this.vx = this.vy = 0;
     const ox = this.x, oy = this.y;
     this.move(this.vx * dt, this.vy * dt);
+    // Bir duvara dayanırken veya yamaca paralel giderken tırmanış bedeli yok.
+    if (terrain && rise > 0.12) {
+      const gain = G.world.groundZ(this.x, this.y) - G.world.groundZ(ox, oy);
+      this.sta = Math.max(0, this.sta - Math.max(0, gain) * (this.carry ? 0.33 : 0.22));
+    }
     // engele dayanınca hız birikmesin: gerçekleşen harekete doğru çekilir
     if (dt > 0) { const ax = (this.x - ox) / dt, ay = (this.y - oy) / dt; if (Math.hypot(ax, ay) < Math.hypot(this.vx, this.vy) * 0.6) { this.vx += (ax - this.vx) * 0.5; this.vy += (ay - this.vy) * 0.5; } }
     const vs = Math.hypot(this.vx, this.vy);

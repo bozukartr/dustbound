@@ -71,6 +71,7 @@ const GameSystems = {
     this.census(d-1);
     if (last) this.ruinDayTick();   // arka ofisler yeniden dolu, kırılan kapılar onarıldı (js/ruins.js)
     if (d % this.dpy === 0) this.devYear(START_YEAR + d / this.dpy);   // yıl dönümü: kasabaların gelişimi
+    if (last && this.woodlots.size) Woodcutting.regrow(d);
     this.settleDay(d);
     this.memorialDay(d);
     if (this.world && this.world.setSeason(this.season)) {
@@ -1298,12 +1299,17 @@ const GameSystems = {
       }
       return t0 < t1;
     };
+    const terrain = typeof D3 !== 'undefined' && D3.on3D?.();
+    if (terrain) {
+      const d = Math.hypot(dx, dy);
+      if (d > 16 && W.ridgeHit(x1, y1, dx / d, dy / d, d) < d) return 0;
+    }
     const first = tx, firstY = ty;
     let v = 1;
     for (let guard = 0; guard < 4000; guard++) {
       if (tx >= 0 && ty >= 0 && tx < WW && ty < WH) {
         const idx = ty * WW + tx, sv = W.solid[idx];
-        if (sv && !isWaterT(W.tile[idx])) {
+        if (sv && !(terrain && sv === 4) && !isWaterT(W.tile[idx])) {
           if (sv === 3) { if (!W.doorOpen(idx)) return 0; }
           else if (sv >= 16) {
             const X = tx * 16, Y = ty * 16;
@@ -1341,6 +1347,7 @@ const GameSystems = {
   fireRay(ox, oy, ang, range, dmg, owner, opts = {}) {
     const dx = Math.cos(ang), dy = Math.sin(ang);
     const W = this.world;
+    const terrain = typeof D3 !== 'undefined' && D3.on3D?.();
     // duvar mesafesi
     let wallD = range;
     for (let s = 4; s < range; s += 4) {
@@ -1348,7 +1355,7 @@ const GameSystems = {
       const idx = (y >> 4) * WW + (x >> 4);
       if (x < 0 || y < 0 || x >= WW * TS || y >= WH * TS) { wallD = s; break; }
       const sv = W.solid[idx];
-      if (sv && !isWaterT(W.tile[idx])) {
+      if (sv && !(terrain && sv === 4) && !isWaterT(W.tile[idx])) {
         if (sv === 3) { if (W.doorOpen(idx)) continue; wallD = s; break; }
         if (sv >= 16) { if (W.isSolidPx(x, y)) { wallD = s; break; } continue; }
         const o = W.obj[idx];
@@ -1397,6 +1404,10 @@ const GameSystems = {
     }
     // ıskalayan mermi nişan noktasının biraz ötesinde yere saplanır (opts.gd): toz görünür yerde kalkar
     if (!hit && opts.gd && opts.gd < hd) hd = opts.gd;
+    if (terrain) {
+      const stop = W.ridgeHit(ox, oy, dx, dy, hd);
+      if (stop < hd) { hd = stop; hit = null; cover = true; }
+    }
     if (owner === this.player) this.suppress(ox, oy, dx, dy, hd, hit);   // yakınından mermi geçen düşman titrer (js/npccombat.js)
     const ex = ox + dx * hd, ey = oy + dy * hd;
     this.parts.tracer(ox, oy, ex, ey);
@@ -1683,7 +1694,7 @@ const GameSystems = {
   /* (x, y) oyuncunun ekranında mı: 2B'de kamera dikdörtgeni; 3B'de eğik kameranın izdüşümü (yerde ya da baş hizasında) */
   inSight(x, y, pad = 0) {
     if (typeof D3 !== 'undefined' && D3.on3D && D3.on3D() && D3.w2s) {
-      const K = D3.state.cam, on = (h) => { const q = D3.w2s(x, y, h); return q[0] > -pad && q[0] < K.vw + pad && q[1] > -pad && q[1] < K.vh + pad; };
+      const K = D3.state.cam, on = (h) => { const q = D3.w2s(x, y, h + this.floorZ(x, y)); return q[0] > -pad && q[0] < K.vw + pad && q[1] > -pad && q[1] < K.vh + pad; };
       return on(0) || on(26);
     }
     return this.onScreen(x, y, pad);
@@ -1873,7 +1884,7 @@ const GameSystems = {
       if (w.rider === P) { P.x = w.x; P.y = w.y; }
       n++;
     }
-    if (!P.riding && !P.mountAnim && W.blocked(P.x, P.y, P.r, true)) {
+    if (!P.riding && !P.mountAnim && W.blocked(P.x, P.y, P.r, true, true)) {
       if (this._pStuck) {
         const ind = W.indoorPx(P.x, P.y);
         const f = this.spiralFree(P.x, P.y, 120, (x, y) => !W.blocked(x, y, P.r + 1) && W.indoorPx(x, y) === ind && !W.isWaterPx(x, y) ? [x, y] : null);
@@ -2563,10 +2574,19 @@ const GameSystems = {
     for (let ty = ty0; ty <= ty0 + tRad * 2; ty++) for (let tx = tx0; tx <= tx0 + tRad * 2; tx++) {
       if (!W.inb(tx, ty)) continue;
       const i = ty * WW + tx, o = W.obj[i];
-      if (!o) continue;
+      if (!o && !this.woodlots.has(i)) continue;
       const ox = tx * TS + 8, oy = ty * TS + 8;
       if (dist2(P.x, P.y, ox, oy) > (R || 22) * (R || 22)) continue;
       ck = i;
+      if (!o) {
+        const a = Woodcutting.pickup(i, ox, oy);
+        if (a) add(ox, oy, Tr('Odun Yığını'), [a], 6);
+        continue;
+      }
+      if (P.has('axe') && Woodcutting.cuttable(W,i) && Woodcutting.handsFree(P)) {
+        add(ox, oy, Tr('Ağaç'), [Woodcutting.action(i,ox,oy)], -5);
+        continue;
+      }
       // harabenin (ve mahzeninin) içindeki sandık, fıçı ve iskelet de aranır (js/ruins.js)
       if ((o === O.CRATE || o === O.BARREL || o === O.BONES) && W.bid[i] >= 0 && W.buildings[W.bid[i]].type === 'ruin' && W.buildingAtPx(P.x, P.y) === W.buildings[W.bid[i]]) {
         const fa = this.ruinFurn(W.buildings[W.bid[i]], o, i);
@@ -3557,7 +3577,7 @@ const GameSystems = {
   },
   saveCamps() {
     const C = this.camp;
-    return { own: C && !C.hideout && !C.remove ? { x: Math.round(C.x), y: Math.round(C.y), seen: C.seen } : null, dyn: this.dynCamps, gone: this.campsGone, seq: this.dynCampSeq || 0 };
+    return { own: C && !C.hideout && !C.remove ? { x: Math.round(C.x), y: Math.round(C.y), seen: C.seen, stokedUntil: C.stokedUntil } : null, dyn: this.dynCamps, gone: this.campsGone, seq: this.dynCampSeq || 0 };
   },
   loadCamps(d) {
     this.dynCamps = []; this.campsGone = {}; this.dynCampSeq = 0;
@@ -3566,6 +3586,6 @@ const GameSystems = {
     this.campsGone = d.gone || {};
     for (const r of d.dyn || []) { this.dynCamps.push(r); this.addDynCamp(r); }
     for (const p of this.world.pois) if (p.kind === 'camp' && !p.dyn && this.campsGone[p.id] !== undefined) { this.unstampCamp(p); p.gone = true; }
-    if (d.own) { const C = new Camp(d.own.x, d.own.y); C.seen = d.own.seen; this.camp = C; this.addEnt(C); }
+    if (d.own) { const C = new Camp(d.own.x, d.own.y); C.seen = d.own.seen; C.stokedUntil = d.own.stokedUntil; this.camp = C; this.addEnt(C); }
   },
 };

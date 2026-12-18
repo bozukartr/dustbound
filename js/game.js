@@ -56,6 +56,7 @@ const G = {
     if (typeof Bubbles !== 'undefined') Bubbles.clear();
     if (typeof AwareMarks !== 'undefined') AwareMarks.clear();
     if (typeof InteractMarks !== 'undefined') InteractMarks.clear();
+    this.woodlots = new Map(); this.treeFall = null;
     this.waypoint = null; this.gps = null; if (typeof Nav !== 'undefined') Nav.clear(); this.skiff = null; this.fishing = null; this.camp = null; this.horse = null; this.hideout = null; this.pins = [];
     this.biz = []; this.lotsOwned = []; this.myWagon = null; this.myCar = null; this.haulers = []; this.raids = [];
     this.playtime = 0; this.autoT = 0; this.posse = null; this.pokerTables = {}; this.homes = []; this.homeSeq = 0; this.homePreview = null; this.hitStopT = 0; Juice.reset();
@@ -346,11 +347,11 @@ const G = {
     });
   },
   /* season: yüklenen kaydın mevsimi (önbellekten gelen dünyanın haritası doğrudan bu mevsimle çizilir) */
-  async buildWorld(seed, season) {
+  async buildWorld(seed, season, wideRivers = true) {
     UI.showLoading(true);
-    let w = await WorldCache.load(seed, season, (msg, p) => UI.loading(msg, p));
+    let w = await WorldCache.load(seed, season, (msg, p) => UI.loading(msg, p), wideRivers);
     if (!w) {
-      w = new World(seed);
+      w = new World(seed, wideRivers);
       await w.generate((msg, p) => UI.loading(msg, p));
       WorldCache.save(w);   // üretilen dünyanın kopyası arka planda önbelleğe yazılır
     }
@@ -389,13 +390,14 @@ const G = {
     const h = this.horse;
     this.noteBountyState();
     const data = {
-      v: SAVE_V, seed: this.seed, clock: this.clock, pace: this.pace, difficulty: this.difficulty, background: this.background,
+      v: SAVE_V, seed: this.seed, wideRivers: this.world.wideRivers, clock: this.clock, pace: this.pace, difficulty: this.difficulty, background: this.background,
       profile: this.profile,
       player: { x: P.x, y: P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: !!P.riding },
       horse: h ? { breed: h.breed, name: h.name, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead } : null,
       train: this.trainSave(),   // trenle yolculuk sürüyorsa (js/trainride.js): yüklenince kaldığı yerden
       weather: this.weather, loads: [this.heatLoad || 0, this.coldLoad || 0], law: this.law, honor: this.honor, bank: this.bank, scars: this.scars, stats: this.stats, skills: this.skills, achieved: this.achieved,
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
+      woodlots: [...this.woodlots],
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, memorials: this.memorials, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
       skiff: this.skiff, story: this.saveStory(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
@@ -500,7 +502,8 @@ const G = {
     this.slot = L.n;
     this.seed = d.seed;
     Object.assign(this, { clock: d.clock, pace: d.pace });   // mevsim dünya kurulmadan bilinsin
-    await this.buildWorld(d.seed, this.season);
+    // Eski kayıtlarda kıyıdaki yapılar, oyuncu ve eşyalar su altında kalmasın.
+    await this.buildWorld(d.seed, this.season, !!d.wideRivers);
     this.devPrep();   // kasabaların üretimdeki sokakları (oyuncunun ve gelişimin değişikliklerinden önce)
     Object.assign(this, { clock: d.clock, pace: d.pace, difficulty: d.difficulty, background: d.background, profile: d.profile, honor: d.honor, bank: d.bank, scars: d.scars || 0 });
     Object.assign(this.weather, d.weather); [this.heatLoad, this.coldLoad] = Array.isArray(d.loads) ? d.loads.map(v => +v || 0) : [0, 0]; Object.assign(this.law, d.law); this.law.level = 0; this.law.maskBounty = 0; this.law.masked = false; this.law.resist = false; this.law.arrestT = 0; this.law.warned = false;
@@ -512,6 +515,7 @@ const G = {
     this.hints = d.hints || {}; this.pins = Array.isArray(d.pins) ? d.pins.filter(p => p && isFinite(p.x) && isFinite(p.y)).slice(0, MAP_PINS) : []; this.resMem = d.resMem || {}; this.fieldNotes = d.fieldNotes || {}; this.settlement = d.settlement || null; this.debugUsed = !!d.debugUsed; this.playtime = d.playtime || 0;
     this.restoreMemorials(d.memorials || []);
     this.world.harvested = new Map(d.harvested || []);
+    Woodcutting.restore(d.woodlots);
     this.world.searched = new Map(d.searched || []); this.ruinNotes = d.ruinNotes || {};   // harabe ve ofislerde aranan eşyalar (js/ruins.js)
     this.loadHeir(d.heir);   // Ashcombe yadigârları (js/heirlooms.js)
     this.applyRuinState();
@@ -529,7 +533,7 @@ const G = {
     // harabenin mahzeninde kaydedildiyse mahzen geri kurulur
     else if (d.upB != null && d.upF === -1 && cellarPlan(this.world.buildings[d.upB]) && this.world.buildingAtPx(P.x, P.y) === this.world.buildings[d.upB]) this.setFloor(this.world.buildings[d.upB], -1);
     // kayıttaki yer bir duvarın içine düştüyse (dünya üretimi değiştiyse) kasabada başla
-    if (this.world.blocked(P.x, P.y, 4, true)) { const t = this.nearestTown(P.x, P.y); P.x = t.spawn.x; P.y = t.spawn.y; }
+    if (this.world.blocked(P.x, P.y, 4, true, !p.riding)) { const t = this.nearestTown(P.x, P.y); P.x = t.spawn.x; P.y = t.spawn.y; }
     if (!this.romances || !Object.keys(this.romances).length) this.initRomances();
     if (d.horse) {
       const h = new Horse(d.horse.x, d.horse.y, d.horse.breed, { owner: 'player', name: d.horse.name, look: d.horse.look, bond: d.horse.bond, hp: d.horse.hp });
@@ -686,6 +690,7 @@ const G = {
     this.timeScale = ts;
     const sdt = dt * ts;
     this.t += dt;
+    if (this.treeFall) Woodcutting.update();
     if (this.state === 'play') {
       this.playtime += dt;
       // birkaç dakikada bir sessiz otomatik kayıt (kovalamaca ya da baskın sırasında değil)
@@ -1012,7 +1017,7 @@ const G = {
     // ateşin ısısı mesafeyle azalır: dibinde +18°, kenarda birkaç derece
     let heat = 0;
     const src = (x, y, R) => { const d = dist(x, y, P.x, P.y); if (d < R) heat = Math.max(heat, 18 * clamp((R - d) / (R * 0.6), 0, 1)); };
-    if (this.camp) src(this.camp.x, this.camp.y, 90);
+    if (this.camp) src(this.camp.x, this.camp.y, this.camp.stokedUntil > this.clock ? 140 : 90);
     if (this.nomads) for (const c of this.nomads) if (c.spawned) src(c.x, c.y, 80);
     for (const [fx, fy] of this.evFires()) src(fx, fy, 80);   // yol kenarındaki yabancının ateşi (js/roadevents.js)
     const tx = P.x >> 4, ty = P.y >> 4;
@@ -1022,6 +1027,9 @@ const G = {
   },
   updateProjectiles(dt) {
     const L = this.projs;
+    const terrain = typeof D3 !== 'undefined' && D3.on3D?.();
+    const wallAt = (x, y) => this.world.isSolidPx(x, y) && !this.world.isWaterPx(x, y) &&
+      !(terrain && this.world.solid[(y >> 4) * WW + (x >> 4)] === 4);
     for (let i = L.length - 1; i >= 0; i--) {
       const p = L[i];
       if (p.type === 'arrow') {
@@ -1031,7 +1039,7 @@ const G = {
         let done = false;
         for (let s = 0; s < steps && !done; s++) {
           p.x += p.vx * dt / steps; p.y += p.vy * dt / steps;
-          if (this.world.isSolidPx(p.x, p.y) && !this.world.isWaterPx(p.x, p.y)) { done = true; break; }
+          if (wallAt(p.x, p.y)) { done = true; break; }
           for (const e of this.ents) {
             if (e.dead || e === p.owner || e === this.player.riding || e.kind === 'camp' || e.kind === 'prop' || e.kind === 'pelt' || e.kind === 'crate' || e.kind === 'gun' || e === this.horse || this.floorHid(e)) continue;
             if (Math.abs(e.x - p.x) > 40 || Math.abs(e.y - p.y) > 40) continue;
@@ -1059,7 +1067,7 @@ const G = {
         const n = Math.max(1, Math.min(10, Math.ceil(Math.hypot(p.vx, p.vy) * dt / 4)));
         for (let s = 0; s < n && !hit && !wall; s++) {
           p.x += p.vx * dt / n; p.y += p.vy * dt / n;
-          if (this.world.isSolidPx(p.x, p.y) && !this.world.isWaterPx(p.x, p.y)) { wall = true; break; }
+          if (wallAt(p.x, p.y)) { wall = true; break; }
           for (const e of this.ents) {
             if (e.dead || e.remove || e.bound || this.floorHid(e)) continue;
             let r;
@@ -1126,6 +1134,10 @@ const G = {
   slopeMul(x, y, ang) {
     const W = this.world;
     if (W.indoorPx(x, y) || W.isWaterPx(x, y)) return 1;
+    if (typeof D3 !== 'undefined' && D3.on3D?.()) {
+      const grade = W.gradeAt(x, y, ang);
+      return grade > 0 ? 1 - Math.min(0.58, grade * 0.98) : 1 + Math.min(0.07, -grade * 0.5) - Math.max(0, -grade - 0.2) * 0.83;
+    }
     const R = W.reliefPt(x, y, this._sp || (this._sp = new Float32Array(3)));
     const up = R[1] * Math.cos(ang) + R[2] * Math.sin(ang), m = Math.min(1, Math.max(0, Math.abs(up) - SLOPE_FLAT) / (SLOPE_STEEP - SLOPE_FLAT));
     return up > 0 ? 1 - m * 0.18 : 1 + m * 0.1;
@@ -1318,6 +1330,7 @@ const G = {
     if (this.treasure && P.has('treasure_map') && dist2(this.treasure.x, this.treasure.y, P.x, P.y) < 120 * 120) { ctx.fillStyle = 'rgba(90,60,30,0.6)'; ctx.beginPath(); ctx.ellipse(this.treasure.x, this.treasure.y, 6, 4, 0, 0, TAU); ctx.fill(); }
     // trenler
     for (const tr of this.trains) tr.draw(ctx, x0, y0, x1, y1);
+    if (this.woodlots.size) Woodcutting.draw(ctx, x0, y0, x1, y1);
     this.drawTumbles(ctx);
     // varlıklar
     Juice.sunOn = !this.insideB && this.settings.shadows > 0;   // varlık gölgeleri güneşe göre (Ayarlar → Grafik → Güneş Gölgeleri)
@@ -1341,6 +1354,7 @@ const G = {
       e.draw(ctx);
     }
     ctx.translate(-sdx, -sdy);
+    if (UI.workTarget) Woodcutting.drawAxe(ctx, P);
     this.drawProjs(ctx);
     Juice.sunOn = false;
     this.parts.draw(ctx, x0, y0, x1, y1);
@@ -1632,7 +1646,7 @@ const G = {
       lights.push([L.x, L.y, L.r * fl, L.type === 'window' ? 0.75 : 1]);
     }
     for (const [x, y] of fires) lights.push([x, y, 80 * Juice.flicker(x * 0.37 + y, this.t, 0.07), 1]);
-    if (this.camp) lights.push([this.camp.x, this.camp.y, 90 * Juice.flicker(3.1, this.t, 0.07), 1]);
+    if (this.camp) lights.push([this.camp.x, this.camp.y, (this.camp.stokedUntil > this.clock ? 140 : 90) * Juice.flicker(3.1, this.t, 0.07), 1]);
     for (const [fx, fy] of this.evFires()) if (inView(fx, fy, 100)) lights.push([fx, fy, 90 * Juice.flicker(fx * 0.37 + fy, this.t, 0.07), 1]);
     for (const f of Juice.flashes) if (inView(f.x, f.y, 80)) lights.push([f.x, f.y, 80, f.t * 12]);
     if (this.nomads) for (const c of this.nomads) if (c.spawned && inView(c.x, c.y, 100)) lights.push([c.x, c.y, 95 + Math.sin(this.t * 10) * 5, 1]);

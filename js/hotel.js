@@ -88,7 +88,8 @@ const HotelSystems = {
      hizası (STAIR.H); balkon ve binanın geri kalanı o anki katın hizasında. Başka her yerde 0 */
   floorZ(x, y) {
     const b = this.world.buildingAtPx(x, y);
-    if (!b || !b.enter || !upPlan(b)) return 0;
+    if (!b) return this.world.groundZ(x, y);
+    if (!b.enter || !upPlan(b)) return 0;
     const q = stairUV(b, x, y), H = STAIR.H;
     if (q && q.u >= STAIR.U0) {
       if (q.v < STAIR.LAND) return H;

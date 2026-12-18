@@ -2123,7 +2123,7 @@ const HY = (() => {
       else if (L.type === 'beacon') { if (night) add(L.x, L.y, 76, L.r, [1.0, 0.92, 0.6], nk); }
     }
     for (const [x, y] of fires) add(x, y, 8, 86 * Juice.flicker(x * 0.37 + y, G.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
-    if (G.camp) add(G.camp.x, G.camp.y, 8, 96 * Juice.flicker(3.1, G.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
+    if (G.camp) add(G.camp.x, G.camp.y, 8, (G.camp.stokedUntil > G.clock ? 148 : 96) * Juice.flicker(3.1, G.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
     if (G.evFires) for (const [fx, fy] of G.evFires()) add(fx, fy, 8, 96 * Juice.flicker(fx * 0.37 + fy, G.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);   // yol kenarındaki yabancının ateşi
     for (const f of Juice.flashes) add(f.x, f.y, 14, 80, [1.0, 0.9, 0.6], Math.min(1.6, f.t * 14));
     if (G.nomads) for (const c of G.nomads) if (c.spawned) add(c.x, c.y, 8, 100, [1.0, 0.6, 0.28], 0.4 + nk);
@@ -2337,6 +2337,7 @@ const HY = (() => {
     if (G.treasure && P.has('treasure_map') && dist2(G.treasure.x, G.treasure.y, P.x, P.y) < 120 * 120) { fc.fillStyle = 'rgba(90,60,30,0.6)'; fc.beginPath(); fc.ellipse(G.treasure.x, G.treasure.y, 6, 4, 0, 0, TAU); fc.fill(); }
     for (const ev of G.events) if (ev.wagon && dist2(ev.wagon.x, ev.wagon.y, P.x, P.y) < 800 * 800) Spr.object(fc, fc, O.WAGON, ev.wagon.x - 6, ev.wagon.y, 0.9, W);
     for (const tr of G.trains) tr.draw(fc, x0, y0, x1, y1);
+    if (G.woodlots.size) Woodcutting.draw(fc, x0, y0, x1, y1);
     G.drawTumbles(fc);
 
     /* 3) canlılar: güneşe göre gölge, sonra sprite */
@@ -2492,6 +2493,7 @@ const HY = (() => {
       e.draw(fc);   // araba, sandık, post, kamp, dekor: 2D çizim
     }
     fc.translate(-sdx, -sdy);
+    if (UI.workTarget) Woodcutting.drawAxe(fc, G.player);
     if (!PERF_OFF.creatures) { G.drawProjs(fc); G.parts.draw(fc, x0, y0, x1, y1); }
     const t2 = performance.now(); seg('canlılar', t2 - t15);
 

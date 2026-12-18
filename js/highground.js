@@ -23,7 +23,7 @@ const HG = {
 };
 
 const HighGround = {
-  elevAt(x, y) { return this.world.reliefPt(x, y, this._hgp || (this._hgp = new Float32Array(3)))[0]; },
+  elevAt(x, y) { return typeof D3 !== 'undefined' && D3.on3D?.() ? this.world.groundZ(x, y) : this.world.reliefPt(x, y, this._hgp || (this._hgp = new Float32Array(3)))[0]; },
   /* a'nın b'ye göre yükseklik üstünlüğü (-1..1); bina içinde yok */
   hgK(a, b) {
     if (!a || !b || !this.world) return 0;

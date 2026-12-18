@@ -8,6 +8,7 @@ const TS = 16;            // bir karonun piksel boyutu
 const WW = 3072, WH = 3072;
 const CHUNK = 32;         // chunk başına karo
 const CPX = CHUNK * TS;   // chunk piksel boyutu
+const RIDGE_PAD = 21, RIDGE_MAX = 164;   // 8,5 birim/karo eğim sınırının kapsadığı mesafe ve azami yükseklik
 const CN = WW / CHUNK;    // bir kenardaki chunk sayısı (chunk anahtarı: cy * CN + cx)
 const CG = 4;             // kaba ızgara hücresi (karo)
 const CW = WW / CG, CHH = WH / CG;
@@ -657,7 +658,8 @@ const richB = (b) => b.tier ? b.tier === 'lux' : !!b.modern;
 const HEARTH_O = { [O.FIREPLACE]: 62, [O.FORGE]: 70, [O.OVEN]: 56 };
 
 class World {
-  constructor(seed) {
+  constructor(seed, wideRivers = true) {
+    this.wideRivers = wideRivers;
     this.seed = seed | 0;
     const N = WW * WH;
     this.tile = new Uint8Array(N);
@@ -691,7 +693,7 @@ class World {
   idx(x, y) { return y * WW + x; }
   /* ---- Mevsimler ---- */
   /* Chunk önbelleğini boşalt (efekt kalitesi değişince) */
-  refreshChunks() { this.chunks.clear(); this.jobs.clear(); if (typeof HY !== 'undefined') HY.flush(this); }
+  refreshChunks() { if (this._heights) this._heights = null; this.chunks.clear(); this.jobs.clear(); if (typeof HY !== 'undefined') HY.flush(this); }
   setSeason(season, force) {
     if (this.season === season && !force) return false;
     this.season = season;
@@ -719,7 +721,7 @@ class World {
     const x = px >> 4, y = py >> 4;
     if (x < 0 || y < 0 || x >= WW || y >= WH) return true;
     const i = y * WW + x, s = this.solid[i];
-    if (s <= 2) return s !== 0;
+    if (s <= 2 || s === 4) return s !== 0;
     if (s === 3) return !this.doorOpen(i);
     if (s === 5) { const dx = (px & 15) - 8, dy = (py & 15) - TRUNK_DY; return dx * dx + dy * dy < TRUNK_R * TRUNK_R; }
     if (s === 6) { const b = this.buildings[this.bid[i]], q = b && stairUV(b, px, py); return !!q && stairSolid(b, q.u, q.v); }   // merdiven kolu (STAIR)
@@ -734,12 +736,24 @@ class World {
     const i = y * WW + x;
     return (this.flags[i] & 16) ? this.buildings[this.bid[i]] : null;
   }
-  blocked(px, py, r, swim = false) {
+  touchesRidge(x, y, r) {
+    for (let j = (y - r) >> 4; j <= (y + r) >> 4; j++)
+      for (let i = (x - r) >> 4; i <= (x + r) >> 4; i++) if (this.solid[j * WW + i] === 4) return true;
+    return false;
+  }
+  // Görüş ve atış çizgisinin önüne giren araziyi bul. Sırtın üstünde ilerleyen ışın serbest.
+  ridgeHit(x, y, dx, dy, distance) {
+    const z = this.groundZ(x, y) + 14, dz = this.groundZ(x + dx * distance, y + dy * distance) + 11 - z;
+    for (let d = 8; d < distance; d += 8)
+      if (this.groundZ(x + dx * d, y + dy * d) >= z + dz * d / distance) return d;
+    return distance;
+  }
+  blocked(px, py, r, swim = false, climb = false) {
     if (swim && (px - r < 0 || py - r < 0 || px + r >= WW * TS || py + r >= WH * TS)) return true;
     const D = this.dyn;
     if (D.length) for (let k = 0; k < D.length; k++) { const d = D[k]; if (px + r > d.x0 && px - r < d.x1 && py + r > d.y0 && py - r < d.y1) return true; }
     // köşe örneklemesi (gövde karoları hariç: onlar aşağıda daire–daire testiyle)
-    const sp = (x, y) => { const s = this.solid[(y >> 4) * WW + (x >> 4)]; return s !== 5 && !(swim && s === 2) && this.isSolidPx(x, y); };
+    const sp = (x, y) => { const s = this.solid[(y >> 4) * WW + (x >> 4)]; return s !== 5 && !(swim && s === 2) && !(climb && s === 4) && this.isSolidPx(x, y); };
     if (sp(px - r, py - r) || sp(px + r, py - r) || sp(px - r, py + r) || sp(px + r, py + r)) return true;
     // kenar ortaları ve merkez: köşelerin arasına düşen ince duvar bandı (4–6 px) gövdenin içine girmesin
     if (r >= 2 && (sp(px, py) || sp(px - r, py) || sp(px + r, py) || sp(px, py - r) || sp(px, py + r))) return true;
@@ -854,6 +868,64 @@ class World {
   /* ---------------- kabartma: yumuşak yükselti ve eğim ----------------
      Yükselti karo başına tutulur (0-255). Oyunda 3x3 yumuşatılır, karo merkezleri arasında çift doğrusal değişir;
      eğim (birim/piksel) de karo merkezlerinde hesaplanıp aynı biçimde değişir: yamaç ışığında karo sınırı görünmez. */
+  /* Aynı yükseklik alanı hem 3B ağın köşelerine hem ayaklara kaynak olur.
+     64 karo çevresindeki 21 karoluk pay, en yüksek zirvenin bile (164 / 8.5)
+     eğim sınırına yetecek kadar geniş. Böylece blokların hesap sırası önemsiz. */
+  ridgeBlock(bx, by) {
+    const pad = RIDGE_PAD, n = 64 + 2 * pad, a = new Float32Array(n * n);
+    const noise = this._ridgeNoise || (this._ridgeNoise = new Noise(this.seed ^ 0x12b98e));
+    for (let j = 0; j < n; j++) {
+      const y = by * 64 + j - pad;
+      if (y < 0 || y >= WH) continue;
+      for (let k = 0; k < n; k++) {
+        const x = bx * 64 + k - pad;
+        if (x < 0 || x >= WW) continue;
+        const i = y * WW + x, t = this.tile[i];
+        // Kıyılar, raylar, köprüler, binalar ve yerleşim alanları düz kalır.
+        if ((this.flags[i] & 14) || AREA_NEUTRAL.has(t) || t === T.SWAMP) continue;
+        const h = (this.elev[i] - 65) * 0.62 + (noise.v(x / 14, y / 14) - 0.38) * 45
+          + (noise.v(x / 5, y / 5) - 0.5) * 11 + (isCliffT(t) ? 26 : 0) + (t === T.MESA ? 65 : 0);
+        a[j * n + k] = clamp(h, 0, RIDGE_MAX);
+      }
+    }
+    // İki yönlü uzaklık taraması: dik duvar yerine geçilebilir sırt ve etek.
+    for (const d of [1, -1]) {
+      for (let y = d > 0 ? 1 : n - 2; y > 0 && y < n - 1; y += d) {
+        for (let x = d > 0 ? 1 : n - 2; x > 0 && x < n - 1; x += d) {
+          const i = y * n + x, up = i - n * d;
+          a[i] = Math.min(a[i], Math.min(a[i - d], a[up]) + 8.5, Math.min(a[up - 1], a[up + 1]) + 12);
+        }
+      }
+    }
+    const out = new Float32Array(64 * 64);
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+      const i = (y + pad) * n + x + pad;
+      out[y * 64 + x] = Math.min(a[i], a[i - 1], a[i - n], a[i - n - 1]);
+    }
+    return out;
+  }
+  groundCorner(tx, ty) {
+    if (tx <= 0 || ty <= 0 || tx >= WW || ty >= WH) return 0;
+    const blocks = this._heights || (this._heights = new Map());
+    const key = (ty >> 6) * Math.ceil(WW / 64) + (tx >> 6);
+    let a = blocks.get(key);
+    if (!a) {
+      if (blocks.size >= 96) blocks.delete(blocks.keys().next().value);
+      blocks.set(key, a = this.ridgeBlock(tx >> 6, ty >> 6));
+    }
+    return a[(ty & 63) * 64 + (tx & 63)];
+  }
+  groundZ(x, y) {
+    const tx = Math.floor(x / TS), ty = Math.floor(y / TS), u = x / TS - tx, v = y / TS - ty;
+    const a = this.groundCorner(tx, ty), c = this.groundCorner(tx + 1, ty + 1);
+    // terrainBegin ile aynı sol üst → sağ alt köşegen. İki üçgen düzlemi üzerinde doğrusal.
+    return u >= v ? a * (1 - u) + this.groundCorner(tx + 1, ty) * (u - v) + c * v
+      : a * (1 - v) + this.groundCorner(tx, ty + 1) * (v - u) + c * u;
+  }
+  gradeAt(x, y, ang) {
+    const dx = Math.cos(ang) * 7, dy = Math.sin(ang) * 7;
+    return (this.groundZ(x + dx, y + dy) - this.groundZ(x - dx, y - dy)) / 14;
+  }
   elevS(tx, ty) {
     const E = this.elev, mx = WW - 1, my = WH - 1;
     let s = 0;
@@ -1038,12 +1110,13 @@ class World {
         const want = Math.atan2(ty - y, tx - x) + (nz.fbm(steps * 0.012, ri * 10, 3) - 0.5) * 2.6;
         dir = turnTo(dir, want, 0.08);
         x += Math.cos(dir); y += Math.sin(dir); travelled++;
-        const w = lerp(rv.w0, rv.w1, clamp(travelled / total, 0, 1));
+        const radius = lerp(rv.w0, rv.w1, clamp(travelled / total, 0, 1));
+        const w = this.wideRivers ? radius * 1.55 + 1.5 : radius;
         if (steps % 3 === 0) path.push([x, y, w]);
         this.carveCircle(x, y, w + 2.2, (cx, cy, d, i) => {
           const t = this.tile[i];
           if (d <= w) {
-            if (rv.deep && d < w - 1.6) this.tile[i] = T.DEEP;
+            if ((rv.deep || this.wideRivers) && d < w - 1.6) this.tile[i] = T.DEEP;
             else if (t !== T.DEEP) this.tile[i] = T.WATER;
           } else if (isCliffT(t)) this.tile[i] = T.ROCK;
           else if ((t === T.DESERT || t === T.REDROCK) && d < w + 1.5) this.tile[i] = T.SAND;
@@ -1174,6 +1247,13 @@ class World {
      kasabaların yol ızgarası, iki çizicinin parçaları, harita resmi ve ışık kovaları. Bütün dünyayı yeniden çizmez:
      kasabaların gelişimi (js/devworld.js) görünmeyen bir kasabayı değiştirirken oyuncunun bulunduğu yer takılmaz. */
   refreshArea(tx0, ty0, tx1, ty1) {
+    // Uzak kasaba gelişirken oyuncunun çevresindeki yükseklikler hazır kalsın.
+    if (this._heights) {
+      for (let by = (ty0 - RIDGE_PAD) >> 6; by <= (ty1 + RIDGE_PAD) >> 6; by++)
+        for (let bx = (tx0 - RIDGE_PAD) >> 6; bx <= (tx1 + RIDGE_PAD) >> 6; bx++)
+          this._heights.delete(by * Math.ceil(WW / 64) + bx);
+      this._groundVersion = (this._groundVersion || 0) + 1;
+    }
     this.pathVer++;
     tx0 = Math.max(0, tx0); ty0 = Math.max(0, ty0); tx1 = Math.min(WW - 1, tx1); ty1 = Math.min(WH - 1, ty1);
     for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
@@ -2691,10 +2771,12 @@ class World {
     const tile = this.tile[i], obj = this.obj[i];
     if (this.flags[i] & 8) return 1;
     if (tile === T.DEEP) return SOLID_O[obj] ? 1 : 2;
+    if (isCliffT(tile) && !SOLID_O[obj]) return 4;   // çıplak kaya, yaya tırmanışına açık
     if (TINFO[tile].solid) return 1;
     return SOLID_O[obj] ? (TRUNK_O[obj] ? 5 : 1) : 0;
   }
   computeSolid() {
+    if (this._heights) this._heights = null;
     this.pathVer++;
     const N = WW * WH;
     for (let i = 0; i < N; i++) {
@@ -3737,7 +3819,7 @@ const WorldCache = {
   ok() {
     try { return typeof indexedDB !== 'undefined' && typeof structuredClone === 'function' && !window.__noWorldCache; } catch (e) { return false; }
   },
-  key(seed) { return seed + '_' + (typeof I18N !== 'undefined' ? I18N.lang : 'tr'); },
+  key(seed, wideRivers = true) { return (wideRivers ? 'wide_' : '') + seed + '_' + (typeof I18N !== 'undefined' ? I18N.lang : 'tr'); },
   /* Üretim kodu ve tablolarının özeti: biri değişince önbellekteki dünya geçersiz olur */
   fp() {
     const lang = typeof I18N !== 'undefined' ? I18N.lang : 'tr', id = lang;
@@ -3819,7 +3901,7 @@ const WorldCache = {
     let snap = null;
     try { snap = this.snapshot(w); } catch (e) { console.warn('dünya önbelleğe alınamadı', e); }
     if (!snap) return null;
-    const key = this.key(w.seed), fp = this.fp(), t0 = performance.now();
+    const key = this.key(w.seed, w.wideRivers), fp = this.fp(), t0 = performance.now();
     return this._saving = (async () => {
       const z = typeof CompressionStream !== 'undefined';
       const data = z ? await this.pipe(snap.buf, CompressionStream) : snap.buf;
@@ -3840,9 +3922,9 @@ const WorldCache = {
     })().catch((e) => { console.warn('dünya önbelleği yazılamadı', e); return false; });
   },
   /* Önbellekteki dünya: yoksa ya da geçersizse null. Harita verilen mevsimle çizilir. */
-  async load(seed, season, progress) {
+  async load(seed, season, progress, wideRivers = true) {
     if (!this.ok()) return null;
-    const t0 = performance.now(), key = this.key(seed), fp = this.fp();
+    const t0 = performance.now(), key = this.key(seed, wideRivers), fp = this.fp();
     let rec = null;
     try { rec = await this.tx('readonly', (s, set) => { const q = s.get(key); q.onsuccess = () => set(q.result); }); } catch (e) { rec = null; }
     if (!rec || rec.v !== this.V || rec.fp !== fp || rec.seed !== seed) { this.last = { hit: false, key }; return null; }
