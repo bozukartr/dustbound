@@ -53,7 +53,7 @@ const TOUCH_HELP = [
   ['fist', 'Dövüş', 'Yakın dövüş vuruşu.'],
   ['feet', 'Çömel', 'Çömelir ve gizlenirsin; yeniden dokun: kalkarsın.'],
   ['deadeye', 'Odak', 'Nişan alırken görünür: zaman yavaşlar.'],
-  ['gun', 'Silah', 'Silah çarkını açar. Dilime dokun: seç; seçili dilime yeniden dokun: aynı türde sıradaki. Ortaya ya da dışarı dokun: kuşan ve kapat. Üstteki sekme: Eşyalar.'],
+  ['gun', 'Silah', 'Üst sekmelerden silah, eşya veya alet seç. Dilime tekrar dokunarak değiştir. Kullanmak için ortaya dokun.'],
   ['horse', 'Islık', 'Atını çağırır.'],
   ['heartp', 'İyileş', 'Hızlı iyileş ya da ye (zehirliyken önce panzehir).'],
   ['lamp', 'Fener', 'Feneri yakar ya da söndürür.'],
@@ -319,12 +319,13 @@ const Touch = {
     e.preventDefault();
     const tab = e.target.closest ? e.target.closest('.wh-tabs span') : null;
     if (tab) {
-      const i = Array.prototype.indexOf.call(tab.parentNode.querySelectorAll('span'), tab);
+      const i = +tab.dataset.page;
+      Input.mouse.x = innerWidth / 2; Input.mouse.y = innerHeight / 2;
       if (i >= 0 && i !== UI.wheelPage) { UI.wheelPage = i; Audio_.ui('move'); UI.renderWheel(); }
       return;
     }
     const sc = UI.wheelScale || 1, dx = e.clientX - innerWidth / 2, dy = e.clientY - innerHeight / 2, d = Math.hypot(dx, dy);
-    if (d < 92 * sc) { if (UI.wheelPage === 1) this.wheelUseReq = true; else this.tap.wheel = true; return; }
+    if (d < 92 * sc) { if (UI.wheelPage !== 0) this.wheelUseReq = true; else this.tap.wheel = true; return; }
     if (d > 252 * sc) { this.tap.wheel = true; return; }
     const N = UI.wheelSlots(UI.wheelPage).length, i = ((Math.round(((Math.atan2(dy, dx) + Math.PI / 2) / TAU) * N) % N) + N) % N;
     if (UI.wheelSelP && i === UI.wheelSelP[UI.wheelPage]) this.wheelCyc = 1;   // seçili dilim: aynı türde sıradaki

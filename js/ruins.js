@@ -178,7 +178,7 @@ const RuinSystems = {
   /* Kilitli kasa ya da sandık: maymuncukla açılır (pim sayısı zorluğu); maymuncuk yoksa kilidi yoklarsın */
   lockedActs(pins, name, onOpen) {
     const P = this.player;
-    if (P.has('lockpick')) return [{ n: Tr('Maymuncukla Aç'), fn: () => UI.openLockpick(null, { name, pins, onOpen }) }];
+    if (P.has('lockpick')) return [{ n: Tr('Maymuncukla Aç'), toolId: 'lockpick', fn: () => UI.openLockpick(null, { name, pins, onOpen }) }];
     return [{ n: Tr('Kilidi Yokla'), fn: () => UI.feed(Tr('Sağlam bir kilit. Maymuncuk olmadan açılmaz.'), 'warn') }];
   },
   ruinPiano() {
@@ -321,7 +321,7 @@ const RuinSystems = {
   /* Ofis kapısı: kilitliyken yokla, maymuncuk, omuzla kır (görülürse suç) */
   officeDoorActs(b) {
     const P = this.player, acts = [{ n: Tr('Kapıyı Yokla'), fn: () => this.officeKnock(b) }];
-    if (P.has('lockpick')) acts.push({ n: Tr('Maymuncukla Aç'), fn: () => UI.openLockpick(null, { name: this.officeName(b), pins: b.type === 'bank' || b.type === 'gambling' ? 4 : 3, noise: [b.off.dx * TS + 8, b.y * TS + 8], onOpen: () => this.officeUnlock(b, 'pick') }) });
+    if (P.has('lockpick')) acts.push({ n: Tr('Maymuncukla Aç'), toolId: 'lockpick', fn: () => UI.openLockpick(null, { name: this.officeName(b), pins: b.type === 'bank' || b.type === 'gambling' ? 4 : 3, noise: [b.off.dx * TS + 8, b.y * TS + 8], onOpen: () => this.officeUnlock(b, 'pick') }) });
     acts.push({ n: Tr('Kapıyı Kır'), hold: 1.6, kneel: 'work', fn: () => this.officeUnlock(b, 'force') });
     return { label: this.officeName(b) + ' · ' + Tr('Kilitli'), acts };
   },

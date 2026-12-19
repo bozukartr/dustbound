@@ -1986,10 +1986,10 @@
     const lk = locked();
     if (!lk && !(playing() && S.cam.ok && !(ev.target && /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(ev.target.tagName)))) return;
     const dx = ev.movementX || 0, dy = ev.movementY || 0;
+    // Kilit sıçraması bile normal fare işleyicisine ulaşırsa sabit clientX/Y çarkın sanal imlecini ezer.
+    if (lk) ev.stopPropagation();
     if (Math.abs(dx) > 400 || Math.abs(dy) > 400) return;   // bazı sistemlerde kilit anında görülen sıçrama
     if (lk) {
-      // imleç kilitliyken oyunun fare konumu (değişmeyen clientX) yazılmasın
-      ev.stopPropagation();
       Input.device = 'kb';
       if (G.wheelOpen) {
         Input.mouse.moved = true;

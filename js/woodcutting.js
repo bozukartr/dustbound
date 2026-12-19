@@ -26,7 +26,7 @@ const Woodcutting = {
       this.handsFree(P) && P.has('axe') && P.sta >= n * 4 && dist2(P.x,P.y,x,y) <= 22*22 &&
       (!chop.start || dist2(P.x,P.y,chop.start.x,chop.start.y) < 3*3);
     return {
-      n: Tr('Ağacı Kes'), hintId: 'wood.cut', hold: n * this.period, live: true, nofade: true, chop, check,
+      n: Tr('Ağacı Kes'), hintId: 'wood.cut', toolId: 'axe', hold: n * this.period, live: true, nofade: true, chop, check,
       fail() { if (P.sta < n * 4) UI.feed(Tr('Biraz soluklanıp tekrar dene.'), 'warn'); },
       fn: () => {
         if (!check()) return false;
