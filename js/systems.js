@@ -2457,7 +2457,7 @@ const GameSystems = {
   /* scan (px) verilirse etkileşim belirteçleri için tarama kipi (js/imarks.js): menzil scan olur, yalnız yaya hâlde
      çalışır ve bütün adaylar (her biri kalıcı anahtarıyla: varlık, karo sırası, bina...) dizi olarak döner. Su kenarı ve
      rafinerinin adayları anahtarsızdır (belirteç çıkmaz). */
-  findInteraction(scan) {
+  findInteraction(scan, toolsOnly = false) {
     const P = this.player, W = this.world;
     const boat = this.skiff;
     if (boat?.aboard) return scan ? null : Harbor.interaction(boat);
@@ -2467,7 +2467,11 @@ const GameSystems = {
     if (P.passenger) return this.ride ? { x: P.x, y: P.y, riding: true, label: Tr`Özel Faytonun · ${this.ride.d.n}`, actions: [{ n: Tr('Faytondan İn'), fn: () => this.rideEnd(false) }] } : null;
     const cands = [], R = scan || 0;
     let ck = null;   // adayın anahtarı (tarama kipinde belirteç aynı şeye bağlı kalır)
-    const add = (x, y, label, actions, pri = 0, alt = null) => { const d = dist(P.x, P.y, x, y) - pri; cands.push({ x, y, label, actions, d, alt, key: ck }); };
+    const add = (x, y, label, actions, pri = 0, alt = null) => {
+      if (toolsOnly && !actions.some(a => a.toolId)) return;
+      const d = dist(P.x, P.y, x, y) - pri;
+      cands.push({ x, y, label, actions, d, alt, key: ck });
+    };
     if (boat && !P.carry && !P.riding && !P.passenger && !P.rope && dist2(P.x,P.y,boat.x,boat.y) <= 38*38) {
       ck = boat;
       add(boat.x,boat.y,Tr('Kürekli Kayık'),[{ n:Tr('Kayığa Bin'), fn:()=>{
@@ -2519,7 +2523,7 @@ const GameSystems = {
           const acts = [{ n: Tr('Bin'), fn: () => P.mount(e) }, { n: Tr('Atı Okşa'), fn: () => { e.addBond(3); Audio_.neigh(); UI.feed(Tr`${e.name} mutlu görünüyor.`); } }];
           const st = this.homeStableNear(e.x, e.y);
           if (st) acts.push({ n: Tr('Atını Besle ve Dinlendir'), fn: () => this.homeRestHorse(st) });
-          if (P.has('horse_brush')) acts.push({ n: Tr('Fırçala'), fn: () => { e.addBond(5); e.dirty = 0; UI.feed(Tr`${e.name} tertemiz oldu.`); this.qEvent('brush', e); } });
+          if (P.has('horse_brush')) acts.push({ n: Tr('Fırçala'), toolId: 'horse_brush', fn: () => { e.addBond(5); e.dirty = 0; UI.feed(Tr`${e.name} tertemiz oldu.`); this.qEvent('brush', e); } });
           if (P.has('hay')) acts.push({ n: Tr('Saman Ver'), fn: () => this.consume('hay') });
           if (P.has('horse_tonic')) acts.push({ n: Tr('At Toniği Ver'), fn: () => this.consume('horse_tonic') });
           acts.push({ n: Tr('Heybeyi Aç'), fn: () => UI.openSatchel() });
@@ -2604,7 +2608,7 @@ const GameSystems = {
         if (o === O.ARTIFACT) { add(ox, oy, Tr('Parlayan Bir Şey'), [{ n: Tr('İncele'), hold: 0.5, e: 1, kneel: 'inspect', check:available, fn: () => this.pickArtifact(i) }]); continue; }
         if (H.tool && !P.has(H.tool)) { add(ox, oy, Tr('Cevher Kayası'), [{ n: Tr('Kazma gerekli'), fn: () => UI.feed(Tr('Cevher kazmak için bir kazmaya ihtiyacın var.'), 'warn') }]); continue; }
         const kneel = H.tool ? null : o===O.APPLE ? 'fruit' : o===O.CROP ? 'crop' : 'pluck';
-        add(ox, oy, H.label.split(' ')[0], [{ n: H.label, hintId: 'harvest.' + o, hold: H.tool ? 2 : 0.6, e: H.tool ? 0 : 1, kneel, check:available, fn: () => this.harvest(i, o) }]);
+        add(ox, oy, H.label.split(' ')[0], [{ n: H.label, toolId: H.tool, hintId: 'harvest.' + o, hold: H.tool ? 2 : 0.6, e: H.tool ? 0 : 1, kneel, check:available, fn: () => this.harvest(i, o) }]);
         continue;
       }
       switch (o) {
@@ -2685,8 +2689,8 @@ const GameSystems = {
     for (const [dx, dy] of [[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10]]) { const t = W.tileAtPx(P.x + dx, P.y + dy); if (t === T.WATER || t === T.DEEP) { wx = P.x + dx; wy = P.y + dy; break; } if (t === T.HOTWATER) { add(P.x + dx, P.y + dy, Tr('Sıcak Kaynak'), [{ n: Tr('Kaplıcada Dinlen'), fn: () => this.hotSpring() }]); break; } }
     if (wx !== null) {
       const acts = [{ n: Tr('Su İç'), fn: () => this.drinkWater(false) }, { n: Tr('Matarayı Doldur'), fn: () => this.fillCanteen() }, { n: Tr('Yıkan'), hold: 2.05, kneel: 'wash', fn: () => this.wash(wx,wy) }];
-      if (P.has('fishing_rod')) acts.push({ n: Tr('Balık Tut'), fn: () => UI.startFishing() });
-      if (P.has('gold_pan')) acts.push({ n: Tr('Altın Ele'), hold: 3, kneel: 'pan', fn: () => this.panGold() });
+      if (P.has('fishing_rod')) acts.push({ n: Tr('Balık Tut'), toolId: 'fishing_rod', fn: () => UI.startFishing() });
+      if (P.has('gold_pan')) acts.push({ n: Tr('Altın Ele'), toolId: 'gold_pan', hold: 3, kneel: 'pan', fn: () => this.panGold() });
       add(wx, wy, onT === T.WATER ? Tr('Nehir') : Tr('Su Kenarı'), acts, -6);
     }
     // binalar: kapılar
@@ -2708,7 +2712,7 @@ const GameSystems = {
       }
       if (this.doorOpen(b)) continue;
       if (b.shut) { add(b.door.x, b.door.y, b.name, [{ n: Tr('Tahta Perdeli'), fn: () => UI.feed(Tr`${b.name} kapanmış; kapısına ve pencerelerine tahta çakılmış.`) }], 5); continue; }
-      const pickA = P.has('lockpick') ? [{ n: Tr('Maymuncukla Aç'), fn: () => UI.openLockpick(b) }] : [];
+      const pickA = P.has('lockpick') ? [{ n: Tr('Maymuncukla Aç'), toolId: 'lockpick', fn: () => UI.openLockpick(b) }] : [];
       if (b.type === 'mansion') { add(b.door.x, b.door.y, b.name, [{ n: Tr('Malikaneyi İncele'), fn: () => UI.openMansion(b) }, ...pickA], 5); continue; }
       if (b.type === 'club') { add(b.door.x, b.door.y, b.name, [{ n: Tr('Kapı Görevlisiyle Konuş'), fn: () => UI.openClubJoin(b) }], 5); continue; }
       if (b.home !== undefined) { add(b.door.x, b.door.y, Tr('Mühürlü Kapı'), [{ n: Tr('Mührü Oku'), fn: () => UI.feed(Tr('İlçe mührü: tapusuz yapı. Tapuya bağlanana kadar girmek yasak.'), 'warn') }, ...pickA, { n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) }], 5); continue; }
@@ -2723,7 +2727,7 @@ const GameSystems = {
     if (P.has('treasure_map') && this.treasure) {
       const tr = this.treasure;
       ck = tr;
-      if (dist2(P.x, P.y, tr.x, tr.y) < (R || 28) * (R || 28)) add(tr.x, tr.y, Tr('Taze Toprak'), [{ n: P.has('shovel') ? Tr('Kaz') : Tr('Kürek gerekli'), hold: P.has('shovel') ? 3 : 0, fn: () => this.digTreasure() }], 6);
+      if (dist2(P.x, P.y, tr.x, tr.y) < (R || 28) * (R || 28)) add(tr.x, tr.y, Tr('Taze Toprak'), [{ toolId: 'shovel', n: P.has('shovel') ? Tr('Kaz') : Tr('Kürek gerekli'), hold: P.has('shovel') ? 3 : 0, fn: () => this.digTreasure() }], 6);
     }
     if (!cands.length) return null;
     if (R) return cands;
@@ -2732,7 +2736,19 @@ const GameSystems = {
     const face = P.ang;
     for (const c of cands) { const dd = dist(P.x, P.y, c.x, c.y), da = Math.abs(angDiff(face, Math.atan2(c.y - P.y, c.x - P.x))); c.d += da * 4 * Math.min(1, dd / 8); }
     cands.sort((a, b) => a.d - b.d);
-    return cands[0];
+    return toolsOnly ? cands : cands[0];
+  },
+  // Çarktaki bütün aletler için tek yakınlık taraması. Normal etkileşimlerin
+  // menzil ve yön sırasını koru. Kayık gibi özel durumlar tek hedef döndürür.
+  toolTargets() {
+    const targets = new Map(), hits = this.findInteraction(0, true);
+    if (!hits) return targets;
+    for (const target of Array.isArray(hits) ? hits : [hits]) {
+      for (const action of target.actions) {
+        if (action.toolId && !targets.has(action.toolId)) targets.set(action.toolId, {target, action});
+      }
+    }
+    return targets;
   },
   /* At ya da araba üstündeyken konuşulacak kişi: baktığı yöne göre en yakın yaya, atlı ya da araba sürücüsü ve
      onunla eyerden yapılabilen eylemler (mt: selam, karşılık, özür, sohbet). Bina içindekiler sayılmaz; yoksa null */
@@ -3005,12 +3021,12 @@ const GameSystems = {
   },
   harvest(i, o) {
     const P = this.player, W = this.world, H = HARVEST[o];
-    let n = rndi(H.n[0], H.n[1]), received = true;
+    let n = rndi(H.n[0], H.n[1]);
     if (isHerbO(o) && this.hasPerk('herbs') && chance(0.5)) n *= 2;
     if (o === O.ORE) {
       const r = Math.random();
       const item = r < 0.08 ? 'gold_nugget' : r < 0.35 ? 'silver_ore' : 'iron_ore';
-      received = P.addItem(item, item === 'gold_nugget' ? 1 : n) > 0;
+      if (!P.addItem(item, item === 'gold_nugget' ? 1 : n)) return false;
       if (item === 'gold_nugget') this.stat('nuggets', 1);
       P.energy = Math.max(0, P.energy - 3);
       this.advanceClock(20);
@@ -3022,7 +3038,7 @@ const GameSystems = {
       Audio_.ui('pick');
     }
     W.harvested.set(i, this.day + H.re);
-    return received;
+    return true;
   },
   pickArtifact(i) {
     const P = this.player, W = this.world;
@@ -3187,16 +3203,21 @@ const GameSystems = {
     const P = this.player, W = this.world;
     const e = W.elev[((P.y >> 4) * WW) + (P.x >> 4)] / 255;
     const h = W.climateAt(P.x, P.y);
+    if (P.count('gold_nugget') >= P.cap('gold_nugget')) {
+      UI.feed(Tr`Çantada yer yok: ${ITEMS.gold_nugget.n}`, 'warn');
+      return false;
+    }
     const ch = 0.08 + e * 0.35 + (h < 0.35 ? 0.08 : 0);
     this.advanceClock(40);
     P.energy = Math.max(0, P.energy - 3);
     if (Math.random() < ch) {
       const n = this.hasPerk('gold') ? 2 : 1;
-      P.addItem('gold_nugget', n);
-      this.stat('nuggets', n);
+      const received = P.addItem('gold_nugget', n);
+      this.stat('nuggets', received);
       Audio_.ui('cash');
     } else UI.feed(Tr('Elekte sadece çamur ve çakıl var...'));
     this.skillXp('survival', 2);
+    return true;
   },
   hotSpring() {
     const P = this.player;

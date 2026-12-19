@@ -243,6 +243,12 @@ const ITEM_SLOTS = [
   { n: 'Giysi', g: 'mask', f: (id, it) => it.c === 'clothing' },
 ];
 
+// Alet çarkı. Sıralama envanterden bağımsızdır. Yem, oltayla otomatik kullanılır.
+const TOOL_SLOTS = [
+  ['axe'], ['pickaxe'], ['gold_pan'], ['fishing_rod'], ['shovel'],
+  ['lockpick'], ['horse_brush'], ['bedroll', 'stakes', 'harmonica'], ['binoculars'], ['lantern', 'canteen'],
+];
+
 /* Hayvanlar. b: biyom ağırlıkları. beh: flee | hostile | skittish | passive */
 const ANIMALS = {
   rabbit:   { n: 'Tavşan', hp: 10, spd: 95, len: 4, wid: 3, col: '#8a7560', col2: '#d8cfc0', beh: 'flee', sense: 70, pelt: ['rabbit_pelt', 1], meat: ['raw_game', 1], xp: 4, b: { GRASS: 3, DRY: 3, FOREST: 2, DESERT: 1, SNOW: 1.5 }, grp: [1, 1], shape: 'small' },

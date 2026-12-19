@@ -273,6 +273,16 @@ module.exports = {
       t.eq(await p.evaluate(() => G.wheelOpen), false, 'dışarı dokununca kapandı');
     });
 
+    await t.step('aletler sekmesine, fenere ve merkeze dokunarak kullanma', async () => {
+      await p.evaluate(()=>{ G.player.addItem('lantern',1,true); G.player.lantern=false; });
+      await tap('#touch [data-tb="wheel"]');
+      await tap('#wheel .wh-page:not([aria-hidden]) [data-page="2"]');
+      t.eq(await p.evaluate(()=>UI.wheelPage),2,'Aletler sekmesi');
+      await tap('#wheel .wh-tools .wh-slot[data-i="9"]');
+      await p.touchscreen.tap(W/2,H/2); await frames(4);
+      t.eq(await p.evaluate(()=>[G.wheelOpen,G.player.lantern,G.player.weapon]),[false,true,'knife'],'dokunarak fener yakıldı');
+    });
+
     await t.step('harita: düğmeyle açılır; kıstırınca yakınlaşır, dokunuş hedef koyar, basılı tutmak işaret adı sorar', async () => {
       await p.evaluate(() => G.setWaypoint(null));
       await tap('#touch [data-tb="map"]');

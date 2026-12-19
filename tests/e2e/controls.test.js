@@ -49,6 +49,15 @@ module.exports = {
       await p.evaluate(() => __press(4, 1)); await until(() => !G.wheelOpen); await p.evaluate(() => __press(4, 0)); await frames(2);
       t.ok(await p.evaluate(() => !G.wheelOpen && ['schofield', 'cattleman'].includes(G.player.weapon)), 'tabanca yuvasındaki silah kuşanılmalı');
     });
+    await t.step('R1 ile aletler, sağ analogla fener ve X ile bir kez kullanma', async () => {
+      const weapon=await p.evaluate(()=>{ const P=G.player; P.addItem('lantern',1,true); P.lantern=false; return P.weapon; });
+      await tap(4); await tap(5); await tap(5);
+      t.eq(await p.evaluate(()=>UI.wheelPage),2,'aletler sekmesi');
+      await p.evaluate(()=>{ __pad.axes[2]=-.59; __pad.axes[3]=-.81; }); await frames(4);
+      await p.evaluate(()=>{ __pad.axes[2]=__pad.axes[3]=0; });
+      await tap(0);
+      t.eq(await p.evaluate(()=>[G.wheelOpen,G.player.lantern,G.player.weapon]),[false,true,weapon],'fener yanar, silah korunur');
+    });
     await t.step('Options duraklatır, O kapatır; touchpad haritayı açar', async () => {
       await tap(9); t.ok(await p.evaluate(() => UI.isModal()), 'duraklatma açılmalı');
       await tap(1); t.ok(await p.evaluate(() => !UI.isModal()), 'O ile kapanmalı');

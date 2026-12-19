@@ -120,7 +120,7 @@ const Harbor = {
   interaction(b) {
     const p = G.player, shore = this.landing(b), port = G.world.buildings[b.port];
     const actions = [];
-    if (p.has('fishing_rod')) actions.push({ n:Tr('Balık Tut'), fn:()=>{ b.speed = 0; UI.startFishing(); } });
+    if (p.has('fishing_rod')) actions.push({ n:Tr('Balık Tut'), toolId: 'fishing_rod', fn:()=>{ b.speed = 0; UI.startFishing(); } });
     if (shore) actions.push({ n:Tr('Kıyıya Çık'), fn:()=>{
       b.aboard = false; b.speed = 0; this.movePlayer(shore,shore.ang);
     } });

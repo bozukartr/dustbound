@@ -334,6 +334,18 @@ body.modal-open #hud > :not(#toasts):not(#feed) { opacity: 0.0; }
 .wh-slot.items .wh-ic .ic:not(.g) { width: 40px; height: 40px; }
 .wh-more { font-family: var(--type); font-size: 11px; color: rgba(232, 220, 198, 0.75); }
 .wh-more b { color: var(--gold); font-weight: normal; margin: 0 3px; font-size: 9px; }
+.wh-tools .wh-slot { width: 100px; margin-left: -50px; }
+.wh-tools .in-reach .wh-ic::after { content: ""; position: absolute; top: 4px; right: 19px; width: 6px; height: 6px;
+  transform: rotate(45deg); background: #efc57a; box-shadow: 0 0 6px #cf9e4f88; }
+.wh-tools .whc-ready { font-family: var(--sc); color: #efc57a; font-size: 14px; margin: 7px auto; max-width: 142px; }
+.wh-tools .wh-slot.empty .ic { filter: grayscale(1); opacity: .3; }
+.wh-tools .wh-lab { letter-spacing: .3px; font-size: 12px; line-height: 1.12; }
+.wh-tools .wh-ic { height: 38px; }
+.wh-tools .wh-slot.sel { transform: translateY(-50%) scale(1.08); }
+.wh-tools .whc-d { margin: 3px auto; width: 132px; color: #ded0b6; font-size: 12px; max-height: none; }
+.wh-tools .whc-n { font-size: 17px; margin: 3px auto; max-width: 148px; }
+.wh-tools .whc-big .ic { width: 32px; height: 32px; }
+.wh-tools .whc-at { color: var(--gold); margin: 4px 0 0; }
 .wh-slot.sel .wh-more b { color: #fff; }
 .whc-nav { margin-top: 5px; font-family: var(--type); font-size: 12px; color: var(--gold); display: flex; align-items: center; justify-content: center; gap: 5px; }
 .whc-nav .btn { transform: scale(0.8); }
@@ -1826,7 +1838,10 @@ body.touch .lt-name::before { height: 9px; background-size: 48px 9px; margin-bot
 body.touch .lt-sub { font-size: 13px; }
 body.touch .lt-sub::before, body.touch .lt-sub::after { width: 40px; margin: 0 8px; }
 body.touch #wheel { pointer-events: auto; touch-action: none; }
-body.touch #wheel .wh-tabs span { padding: 4px 10px; }
+body.touch #wheel .wh-tabs span { padding: 5px 10px; }
+@media (max-width: 780px), (max-height: 530px) {
+  #wheel-hint { bottom: 2.5vh; font-size: clamp(10px, 1.7vw, 14px); white-space: normal; width: 96%; justify-content: center; text-align: center; }
+}
 /* dokunmatik tuş simgesi: düğmedeki simgenin küçüğü; pencerelerde dokunulabilir */
 .btn.tch { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 5px; margin: 0 3px; box-sizing: border-box; border-radius: 13px; vertical-align: middle;
   background: radial-gradient(circle at 50% 38%, rgba(46, 32, 20, 0.92), rgba(14, 9, 6, 0.9)); border: 1.5px solid rgba(201, 164, 92, 0.75); color: #f3e6c8; font-family: Arial, sans-serif; font-size: 13px; font-weight: bold; line-height: 1; }
