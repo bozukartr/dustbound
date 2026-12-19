@@ -702,16 +702,24 @@ const UI = {
     if (P.crouch) gi('feet', Tr('Gizlilik'), '#e8e0d0');
     this.setText('status-icons', st.join(''));
     // silah
-    const W = P.W;
+    const tool = P.heldTool, W = P.W;
     let ammo = '', pips = '';
-    if (W.clip) {
+    if (tool) {
+      if (tool === 'fishing_rod') ammo = Tr`Yem ×${P.count('bait')}`;
+      else if (tool === 'canteen') ammo = P.canteen + '/5';
+      else if (tool === 'lantern') ammo = P.lantern ? Tr('Açık') : Tr('Kapalı');
+      else if (ITEMS[tool].max > 1) ammo = '×' + P.count(tool);
+    } else if (W.clip) {
       const n = P.clip[P.weapon] || 0;
       ammo = `${n}<small>/${P.ammo[W.ammo]}</small>`;
       // şarjördeki fişekler: dolu ve boş yuvalar
       if (W.clip > 1 && W.clip <= 14) for (let k = 0; k < W.clip; k++) pips += k < n ? '<i></i>' : '<i class="e"></i>';
     } else if (W.throw) ammo = `${P.count('dynamite')}`;
     else if (P.weapon === 'bow') ammo = `${P.ammo.arrow}`;
-    this.setText('w-icon', Icons.weapon(P.weapon)); this.setText('w-name', W.n + (P.reloadT > 0 ? Tr(' <em>dolduruluyor…</em>') : '')); this.setText('w-ammo', (P.reloadT > 0 ? CYL_SVG : '') + ammo); this.setText('w-pips', pips);
+    this.setText('w-icon', tool ? Icons.item(tool, 'ic wpn') : Icons.weapon(P.weapon));
+    this.setText('w-name', tool ? ITEMS[tool].n : W.n + (P.reloadT > 0 ? Tr(' <em>dolduruluyor…</em>') : ''));
+    this.setText('w-ammo', (P.reloadT > 0 ? CYL_SVG : '') + ammo);
+    this.setText('w-pips', pips);
     // mermisiz silah (yumruk, bıçak, kement): dokunmatikte kart gizlenir, Silah düğmesi silahın simgesini zaten taşır
     if (this._wna !== !ammo) { this._wna = !ammo; $('#weapon-hud').classList.toggle('noammo', !ammo); }
     // çark tuşu silah kartında çark öğrenilene dek yazar (kw); çark hiç açılmadıysa kart nazikçe parlar
@@ -853,8 +861,9 @@ const UI = {
     const lines = [], tl = [], tch = I.device === 'touch';
     const shown = this.autoSearch || this.promptTarget;
     let th = null;   // dokunmatik düğmelerin yanında yazan iş adı (js/touch.js)
-    if (this.autoSearch) {
-      lines.push(`<div class="prompt-title">${shown.label}</div><div class="prompt holding" style="--p:${workPct.toFixed(2)}"><span>${this.autoSearch.action.n}</span></div>`);
+    if (this.autoSearch || this.workTarget?.toolJob) {
+      const action = this.autoSearch?.action || shown.actions[0];
+      lines.push(`<div class="prompt-title">${shown.label}</div><div class="prompt holding" style="--p:${workPct.toFixed(2)}"><span>${action.n}</span></div>`);
       tl.push(lines[0]);
     } else if (shown) {
       const ea = this.eActs(shown), wa = this.wActs(shown), all = this.allActs(shown), qa = this.qAct(shown), mf = this.menuFirst(shown);
@@ -911,6 +920,11 @@ const UI = {
     if (this._pk !== key) { this._pk = key; this.el.prompts.innerHTML = key; }
     if (this._pn !== out.length) { this._pn = out.length; this.dangerFit(); }   // istem bloğu büyüdü ya da küçüldü: tehlike kartı sığıyor mu
   },
+  startWork(it) {
+    this.workTarget = it; this.workT = 0;
+    const c = this.wActs(it)[0].chop;
+    if (c) { c.hits = 0; c.start = { x: G.player.x, y: G.player.y }; }
+  },
   /* İş tuşu (Q; kolda R3, nişan almıyorken): ilk iş basılı tutulur (yerdeki işte diz çöker, istemdeki halka dolar).
      Kısa basış kişiyi kışkırtır; kışkırtma yoksa birden çok işin seçeneklerini açar. Kışkırtması da olan hedefte
      (atlı yolcu) iş ancak basılı tutulunca başlar. Döner: halkanın doluluğu */
@@ -933,18 +947,22 @@ const UI = {
     }
     if (P.aiming || P.deadeye) { this.workTarget = null; return 0; }   // kolda aynı tuş nişandayken Odak'tır
     if (I.pressed('work') && it && !this.holdTarget) {
-      if (this.wActs(it).length) {
-        this.workTarget = it; this.workT = 0;
-        const c = this.wActs(it)[0].chop;
-        if (c) { c.hits = 0; c.start = { x: P.x, y: P.y }; }
-      }
+      if (this.wActs(it).length) this.startWork(it);
       else { const qa = this.qAct(it); if (qa) { InteractionGuide.run(qa); this.curInteract = null; this._scanT = 0.05; } }
     }
     const tgt = this.workTarget;
     if (!tgt) return 0;
     const wa = this.wActs(tgt), w0 = wa[0], qa = this.qAct(tgt);
     if (!w0 || (!tgt.riding && !tgt.far && dist(P.x, P.y, tgt.x, tgt.y) > 48)) { this.workTarget = null; return 0; }
-    if (I.down('work')) {
+    // Çark tek seçimle başlatır. Q ile aynı süre, vuruşlar ve hedef kontrolleri geçerlidir.
+    const job = tgt.toolJob;
+    if (job && (job.player !== P || !P.has(w0.toolId) || !this.toolHandsFree() ||
+        G.skiff?.aboard || I.moveVec().m || I.pressed('fire') || I.pressed('work') ||
+        dist2(P.x,P.y,job.x,job.y) >= 9)) {
+      this.workTarget = null; this._scanT = 0;
+      return 0;
+    }
+    if (job || I.down('work')) {
       if (!this.workT && GroundMotion.kinds.has(w0.kneel) && this.settling(P)) return 0;
       this.workT += dt;
       const t = this.workT - (qa ? 0.25 : 0);
@@ -957,6 +975,8 @@ const UI = {
       if (w0.chop) Woodcutting.stroke(w0.chop, t);
       if (t >= w0.hold) {
         this.workTarget = null; this.curInteract = null; this._scanT = 0;
+        if (job && w0.toolId === 'gold_pan' && !G.toolTargets().has('gold_pan')) return 0;
+        if (job && w0.toolId === 'shovel' && (G.treasure !== tgt.key || !P.has('treasure_map'))) return 0;
         if (!w0.check || w0.check()) InteractionGuide.run(w0); else if (w0.fail) w0.fail(); else this.feed(Tr`Önce çömelerek (${I.glyph('crouch')}) sakince yaklaş.`, 'warn');
         return 0;
       }
@@ -1793,12 +1813,13 @@ const UI = {
     c.restore();
   },
 
-  /* ================= SİLAH / EŞYA ÇARKI (iki sayfa) ================= */
-  wheelSlots(page) { return page === 0 ? WHEEL_SLOTS : ITEM_SLOTS; },
+  /* ================= SİLAH / EŞYA / ALET ÇARKI ================= */
+  wheelSlots(page) { return page === 0 ? WHEEL_SLOTS : page === 1 ? ITEM_SLOTS : TOOL_SLOTS; },
   /* Bir yuvadaki seçilebilir girdiler */
   wheelEntries(page, i) {
     const P = G.player, sl = this.wheelSlots(page)[i];
     if (!sl) return [];
+    if (page === 2) return sl.filter(id => P.has(id)).map(id => ({id, kind:'tool'}));
     if (page === 0) return sl.w.filter(id => (id === 'dynamite' ? P.has('dynamite') : P.weapons.has(id))).map(id => ({ id, kind: 'w' }));
     const out = [];
     for (const v of sl.v || []) {
@@ -1820,6 +1841,13 @@ const UI = {
   },
   wheelEntryInfo(e) {
     const P = G.player;
+    if (e.kind === 'tool') {
+      const id = e.id, item = ITEMS[id];
+      const am = id === 'fishing_rod' ? (P.has('bait') ? Tr`Yem ×${P.count('bait')}` : Tr('Yemsiz')) :
+        id === 'canteen' ? `${P.canteen}/5` : id === 'lantern' ? (P.lantern ? Tr('Açık') : Tr('Kapalı')) :
+        item.max > 1 ? '×' + P.count(id) : '';
+      return { n:item.n, ic:Icons.item(id), am, d:this.toolHint(id) };
+    }
     if (e.kind === 'w') {
       const W = WEAPONS[e.id];
       return { n: W.n, ic: Icons.weapon(e.id, 'ic wpn'), am: W.clip ? `${P.clip[e.id] || 0}<span>|</span>${P.ammo[W.ammo]}` : W.throw ? `x${P.count('dynamite')}` : '' };
@@ -1837,8 +1865,9 @@ const UI = {
     const w = $('#wheel');
     w.classList.remove('hidden'); document.body.classList.add('wheel-open');
     const P = G.player;
+    if (this.workTarget?.toolJob) this.workTarget = null;
     this.wheelPage = 0;
-    this.wheelSelP = this.wheelSelP || [0, 0];
+    this.wheelSelP = this.wheelSelP || [0, 0, 0];
     this.wheelSelP[0] = Math.max(0, WHEEL_SLOTS.findIndex(sl => sl.w.includes(P.weapon)));
     this.wheelOpenT = 0; this.wheelHover = false;
     G.player.pendingShot = null;
@@ -1846,7 +1875,7 @@ const UI = {
     Audio_.tone(500, 0.1, 'sine', 0.05);
     this.renderWheel();
   },
-  // İki sayfanın sabit çizimini birer kez kur. Sayfa değişince yalnızca görünürlük değişir.
+  // Her sayfanın sabit çizimini bir kez kur. Sayfa değişince yalnızca görünürlük değişir.
   buildWheel(page) {
     const N = this.wheelSlots(page).length;
     const rin = 96, rout = 232, gap = 0.035;
@@ -1859,7 +1888,7 @@ const UI = {
       slots += `<div class="wh-slot${page ? ' items' : ''}" data-i="${i}" style="left:calc(50% + ${cx.toFixed(1)}px);top:calc(50% + ${cy.toFixed(1)}px)"></div>`;
     }
     const root = document.createElement('div');
-    root.className = 'wh-page';
+    root.className = page === 2 ? 'wh-page wh-tools' : 'wh-page';
     root.innerHTML = `<svg class="wh-svg" viewBox="-260 -260 520 520">
         <defs><radialGradient id="whSel${page}" cx="0" cy="0" r="240" gradientUnits="userSpaceOnUse"><stop offset="0.35" stop-color="#5a0a06"/><stop offset="1" stop-color="#b3180f"/></radialGradient>
         <radialGradient id="whBg${page}" cx="0" cy="0" r="240" gradientUnits="userSpaceOnUse"><stop offset="0.35" stop-color="rgba(8,6,4,0.9)"/><stop offset="1" stop-color="rgba(24,18,12,0.86)"/></radialGradient></defs>
@@ -1870,7 +1899,7 @@ const UI = {
         <circle r="84" fill="none" stroke="rgba(201,164,92,0.15)" stroke-width="1"/>
         <path class="wh-ptr" d="M0 -100 L-9 -112 L9 -112Z" fill="#e6c27a"/>
       </svg>${slots}<div class="wh-center"></div>
-      <div class="wh-tabs"><span></span><i></i><span></span></div>`;
+      <div class="wh-tabs"><span data-page="2"></span><i></i><span data-page="0"></span><i></i><span data-page="1"></span></div>`;
     root.style.setProperty('--wh-bg', `url(#whBg${page})`);
     root.style.setProperty('--wh-sel', `url(#whSel${page})`);
     return { root, slots: root.querySelectorAll('.wh-slot'), wedges: root.querySelectorAll('.wh-w'),
@@ -1880,9 +1909,11 @@ const UI = {
     const page = this.wheelPage, view = this._wheelViews[page], slot = view.slots[i];
     const sl = this.wheelSlots(page)[i], entries = this.wheelEntries(page, i), e = this.wheelPickOf(page, i, entries);
     const info = e && this.wheelEntryInfo(e);
-    const icon = info ? info.ic : Icons.glyph(page ? sl.g : 'fist', 'rgba(239,230,210,0.18)');
+    const icon = info ? info.ic : page === 2 ? Icons.item(sl[0]) : Icons.glyph(page ? sl.g : 'fist', 'rgba(239,230,210,0.18)');
+    const label = page === 2 ? (info?.n || ITEMS[sl[0]].n) : sl.n;
     const more = entries.length > 1 ? `<div class="wh-more"><b>◀</b>${entries.indexOf(e) + 1}/${entries.length}<b>▶</b></div>` : '';
-    const html = `<div class="wh-ic">${icon}</div><div class="wh-lab">${sl.n}</div>${info?.am ? `<div class="wh-am">${info.am}</div>` : ''}${more}`;
+    const html = `<div class="wh-ic">${icon}</div><div class="wh-lab">${label}</div>${info?.am ? `<div class="wh-am">${info.am}</div>` : ''}${more}`;
+    if (page === 2) slot.classList.toggle('in-reach', !!e && view.near.has(e.id));
     if (html === slot._wheelHtml) return;
     slot._wheelHtml = html;
     view.wedges[i].classList.toggle('empty', !e);
@@ -1900,11 +1931,20 @@ const UI = {
       view.root.removeAttribute('aria-hidden');
       this._wheelActive = view;
     }
+    if (page === 2) {
+      // Sadece sekme açıldığında tara. Önbellekte dünyayı veya eylem işlevlerini tutma.
+      view.near = new Map();
+      if (this.toolHandsFree()) for (const [id, {action}] of G.toolTargets()) {
+        if (!action.check || action.check()) view.near.set(id, action.n);
+      }
+    }
     for (let i = 0; i < view.slots.length; i++) this.refreshWheelSlot(i);
-    [Tr('Silahlar'), Tr('Eşyalar')].forEach((label, i) => {
-      if (view.tabs[i].textContent !== label) view.tabs[i].textContent = label;
-      view.tabs[i].classList.toggle('on', page === i);
-    });
+    const labels = [Tr('Silahlar'), Tr('Eşyalar'), Tr('Aletler')];
+    for (const tab of view.tabs) {
+      const i = +tab.dataset.page;
+      if (tab.textContent !== labels[i]) tab.textContent = labels[i];
+      tab.classList.toggle('on', page === i);
+    }
     ring.style.transform = `scale(${sc.toFixed(3)})`;
     this.wheelScale = sc;
     const hint = I_WHEEL_HINT(page);
@@ -1916,8 +1956,12 @@ const UI = {
     const page = this.wheelPage, S = this.wheelSlots(page), N = S.length;
     this.wheelOpenT += 1;
     // sayfa değiştir: R1 (kol) / Q-E ya da sağ tık (klavye)
-    if ((I.padTap(PS.R1) || ((G.wheelHold || this.wheelOpenT > 2) && I.keyTap('KeyQ', 'KeyE')) || I.justMouse[2])) {
-      this.wheelHover = false; this.wheelPage = 1 - page; Audio_.ui('move'); this.renderWheel(); return;
+    const tabKey = G.wheelHold || this.wheelOpenT > 2;
+    const next = I.padTap(PS.R1) || I.justMouse[2] || (tabKey && I.keyTap('KeyE'));
+    const step = tabKey && I.keyTap('KeyQ') ? -1 : next ? 1 : 0;
+    if (step) {
+      this.wheelHover = false; this.wheelPage = (page + step + 3) % 3;
+      Audio_.ui('move'); this.renderWheel(); return;
     }
     let sel = this.wheelSelP[page];
     let ang = null;
@@ -1946,9 +1990,15 @@ const UI = {
       }
     }
     // eşya kullan: ✕ (kol) / sol tık, Enter, Boşluk (klavye)
-    if (!G.wheelHold && page === 1 && (I.padTap(PS.X) || I.justMouse[0] || I.keyTap('Enter', 'Space') || (typeof Touch !== 'undefined' && Touch.takeWheelUse()))) {
-      const e = this.wheelPickOf(1, sel);
-      if (e) { this.wheelUse(e); this.renderWheel(); return; } else Audio_.ui('error');
+    if (!G.wheelHold && page !== 0 && (I.padTap(PS.X) || I.justMouse[0] || I.keyTap('Enter', 'Space') || (typeof Touch !== 'undefined' && Touch.takeWheelUse()))) {
+      const e = this.wheelPickOf(page, sel);
+      if (e) {
+        if (page === 2) G.cancelWheel();
+        this.wheelUse(e);
+        if (G.wheelOpen) this.renderWheel();
+        return;
+      }
+      Audio_.ui('error');
     }
     if (changed) this.refreshWheelSlot(sel);
     this.drawWheelSel(force || changed);
@@ -1984,6 +2034,16 @@ const UI = {
       slot._panel.removeAttribute('aria-hidden');
     };
     const nav = E.length > 1 ? `<div class="whc-nav">${Input.device === 'pad' ? Input.padGlyph(PS.LEFT) : '◀'} ${E.findIndex(x => x.id === e.id) + 1} / ${E.length} ${Input.device === 'pad' ? Input.padGlyph(PS.RIGHT) : '▶'}</div>` : '';
+    if (page === 2) {
+      const info = this.wheelEntryInfo(e || {id:sl[0], kind:'tool'});
+      const near = e && view.near.get(e.id);
+      let status = '';
+      if (!e) status = Tr('Çantanda yok');
+      else if (e.id === 'lantern') status = P.lantern ? Tr('Feneri Söndür') : Tr('Feneri Yak');
+      else if (e.id === 'bedroll') status = Tr('Kamp Kur');
+      setCenter(`<div class="whc-big">${info.ic}</div><div class="whc-n">${info.n}</div>${near ? `<div class="whc-ready">◆ ${near}</div>` : `<div class="whc-d">${info.d}</div>`}${nav}${status ? `<div class="whc-at">${status}</div>` : ''}`);
+      return;
+    }
     if (!e) { setCenter(`<div class="whc-cat">${sl ? sl.n : ''}</div><div class="whc-n dim">${Tr`Boş`}</div><div class="whc-hint">${page ? Tr('Bu türde eşyan yok') : Tr('Bu yuvada silahın yok')}</div>`); return; }
     if (page === 1) {
       const inf = this.wheelEntryInfo(e);
@@ -1999,27 +2059,82 @@ const UI = {
     setCenter(`<div class="whc-cat">${sl.n}</div><div class="whc-n">${W.n}</div>${ammo}
       <div class="whc-stats">${W.lasso ? '' : bar(Tr('Hasar'), dmg)}${W.melee ? '' : bar(Tr('Menzil'), rng)}${bar(Tr('Hız'), rate)}</div>${W.lasso ? `<div class="whc-d">${Tr('Yakala, bağla, taşı. Aranan suçluları canlı teslim et.')}</div>` : ''}${nav}`);
   },
-  wheelUse(e) {
+  toolHint(id) {
+    switch (id) {
+      case 'axe': return Tr('Kasaba dışında bir ağaca yaklaş.');
+      case 'pickaxe': return Tr('Bir cevher kayasına yaklaş.');
+      case 'gold_pan': return Tr('Kıyıda suya yaklaş. Her denemede altın çıkmaz.');
+      case 'fishing_rod': return Tr('Kıyıdan veya kayıktan olta at.');
+      case 'shovel': return Tr('Hazine haritasındaki taze toprağa git.');
+      case 'horse_brush': return Tr('Atının yanına git.');
+      case 'lockpick': return Tr('Kilitli bir kapıya veya kasaya yaklaş.');
+      case 'stakes': return Tr('Boş arazide inşaata başla.');
+      case 'binoculars': return Tr('Uzağı incelemek için kullan.');
+      case 'bait': return Tr('Yem, balık tutarken otomatik kullanılır.');
+      default: return ITEMS[id].d;
+    }
+  },
+  toolHandsFree() {
     const P = G.player;
-    if (e.id === '@canteen') { G.drinkCanteen(); return; }
-    if (e.id === '@lantern') { P.lantern = !P.lantern; Audio_.ui('pick'); this.feed(P.lantern ? Tr('🏮 Fener yakıldı') : Tr('🏮 Fener söndürüldü')); return; }
-    if (e.id === '@harmonica') { Audio_.harmonica(); P.deCore = Math.min(100, P.deCore + 8); this.feed(Tr('🎵 Mızıkayla kısa bir ezgi çaldın.')); return; }
-    G.consume(e.id);
+    return !P.riding && !P.passenger && !P.carry && !P.rope && !P.mountAnim && !P.aiming && !P.deadeye && !P.dead && P.hp > 0;
+  },
+  useTool(id) {
+    const P = G.player;
+    if (!P.has(id)) return;
+    if (id === 'bait') { this.feed(this.toolHint(id)); return; }
+    if (id === 'canteen') { G.drinkCanteen(); return; }
+    if (id === 'lantern') {
+      P.lantern = !P.lantern; Audio_.ui('pick');
+      this.feed(P.lantern ? Tr('🏮 Fener yakıldı') : Tr('🏮 Fener söndürüldü')); return;
+    }
+    if (id === 'harmonica') {
+      Audio_.harmonica(); P.deCore = Math.min(100, P.deCore + 8);
+      this.feed(Tr('🎵 Mızıkayla kısa bir ezgi çaldın.')); return;
+    }
+    if (id === 'binoculars' || id === 'stakes') { G.consume(id); return; }
+    if (id === 'bedroll') {
+      if (G.homeEditable?.() || G.homeExtNear?.()) this.feed(this.toolHint(id), 'warn');
+      else G.setupCamp();
+      return;
+    }
+    if (P.riding) { this.feed(Tr('Önce attan in.'), 'warn'); return; }
+    if (!this.toolHandsFree()) {
+      this.feed(Tr('Önce dur ve ellerini boşalt.'), 'warn'); return;
+    }
+    // Çark açıkken oyuncu veya hedef hareket etmiş olabilir.
+    const hit = G.toolTargets().get(id);
+    if (!hit) { this.feed(this.toolHint(id), 'warn'); return; }
+    const {target, action:a} = hit;
+    if (a.check && !a.check()) { if (a.fail) a.fail(); return; }
+    this.curInteract = this.holdTarget = this.autoSearch = this.workTarget = null;
+    this._scanT = 0;
+    if (!a.hold) { InteractionGuide.run(a); return; }
+    // Aynı noktadaki diğer işler (ör. Yıkan) seçilen aletin önüne geçmesin.
+    if (id === 'shovel' || id === 'pickaxe') a.kneel = 'work';
+    this.startWork({ key:target.key, label:target.label, x:target.x, y:target.y, actions:[a],
+      toolJob:{ player:P, x:P.x, y:P.y } });
+  },
+  wheelUse(e) {
+    if (e.kind === 'tool' || e.kind === 'v') {
+      const id = e.kind === 'v' ? e.id.slice(1) : e.id;
+      G.player.equipTool(id);
+      this.useTool(id);
+    } else G.consume(e.id);
   },
   closeWheel(commit = true, useItem = false) {
     $('#wheel').classList.add('hidden'); document.body.classList.remove('wheel-open');
     const P = G.player;
     if (!commit) return;
-    if (this.wheelPage === 1) {
-      const item = useItem && this.wheelPickOf(1, this.wheelSelP[1]);
+    if (this.wheelPage !== 0) {
+      const item = useItem && this.wheelPickOf(this.wheelPage, this.wheelSelP[this.wheelPage]);
       if (item) this.wheelUse(item);
       return;
     }
     const e = this.wheelPickOf(0, this.wheelSelP[0]);
     const owned = e && e.id;
-    if (owned && owned !== P.weapon) {
+    if (owned && (P.heldTool || owned !== P.weapon)) {
       P.lastWeapon = owned === 'fists' ? P.weapon : owned;
-      P.weapon = owned; P.reloadT = 0; P.draw_ = 0; Audio_.tone(700, 0.05, 'square', 0.05); if (owned === 'dynamite') P.weapons.add('dynamite'); }
+      P.equipWeapon(owned); Audio_.tone(700, 0.05, 'square', 0.05); if (owned === 'dynamite') P.weapons.add('dynamite'); }
   },
 
   /* ================= ÇANTA ================= */
@@ -2049,7 +2164,7 @@ const UI = {
           for (const w of P.weapons) {
             const W = WEAPONS[w];
             if (w === 'dynamite') continue;
-            items.push({ icon: Icons.weapon(w), weapon: w, label: W.n + (P.weapon === w ? Tr(' <em>(elinde)</em>') : ''), right: W.clip ? `${P.clip[w] || 0} / ${P.ammo[W.ammo]}` : '', fn: () => { P.weapon = w; this.feed(Tr`${W.n} kuşanıldı`); }, sideHtml: `<div class="ps-big">${Icons.weapon(w, 'ic wpn big')}</div><div class="ps-t">${W.n}</div><div class="ps-d">${W.lasso ? Tr('Yakala, bağla, taşı. Aranan suçluları canlı teslim et.') : W.melee ? Tr('Yakın dövüş') : Tr('Hasar ') + W.dmg + (W.pellets ? 'x' + W.pellets : '') + Tr(' • Menzil ') + W.range + Tr(' • Şarjör ') + (W.clip || '-')}</div>` });
+            items.push({ icon: Icons.weapon(w), weapon: w, label: W.n + (!P.heldTool && P.weapon === w ? Tr(' <em>(elinde)</em>') : ''), right: W.clip ? `${P.clip[w] || 0} / ${P.ammo[W.ammo]}` : '', fn: () => { P.equipWeapon(w); this.feed(Tr`${W.n} kuşanıldı`); }, sideHtml: `<div class="ps-big">${Icons.weapon(w, 'ic wpn big')}</div><div class="ps-t">${W.n}</div><div class="ps-d">${W.lasso ? Tr('Yakala, bağla, taşı. Aranan suçluları canlı teslim et.') : W.melee ? Tr('Yakın dövüş') : Tr('Hasar ') + W.dmg + (W.pellets ? 'x' + W.pellets : '') + Tr(' • Menzil ') + W.range + Tr(' • Şarjör ') + (W.clip || '-')}</div>` });
           }
           items.push({ header: Tr('Mühimmat') });
           for (const a in AMMO) items.push({ icon: Icons.glyph('ammo', '#d9c8a4'), label: AMMO[a].n, right: `${P.ammo[a]} / ${AMMO[a].max}`, disabled: true });
@@ -2059,7 +2174,10 @@ const UI = {
         for (const id of ids) {
           const it = ITEMS[id];
           const worn = (P.coat === id) || (it.hat && P.look.hat === it.hat) || (it.mask && P.masked && P.mask === id);
-          items.push({ id, worn, qe: it.c === 'food' ? ['eat', id] : null, icon: Icons.item(id), label: it.n + (worn ? Tr(' <em>(giyili)</em>') : ''), right: 'x' + P.inv[id], fn: () => { G.consume(id); }, sideHtml: this.itemSide(it) });
+          items.push({ id, worn, qe: it.c === 'food' ? ['eat', id] : null, icon: Icons.item(id), label: it.n + (worn ? Tr(' <em>(giyili)</em>') : ''), right: 'x' + P.inv[id], fn: () => {
+            if (it.c === 'tool') { this.pop(m); this.useTool(id); }
+            else G.consume(id);
+          }, sideHtml: this.itemSide(it) });
         }
         return items;
       },
@@ -3069,7 +3187,7 @@ const UI = {
     const st = { phase: 'ready', t: rnd(2, 4.5), react: 0, opp: rnd(0.3, 0.55) * (1 - G.skill('shooting') * 0.02) + (P.drunk > 40 ? -0.1 : 0) };
     const draw = (msg, big) => { el.innerHTML = `<div class="du-inner"><div class="du-t">${big || ''}</div><div class="du-m">${msg}</div><div class="du-h">${Tr`${Input.glyph('fire')} ya da ${Input.glyph('confirm')} ile çek`}</div></div>`; };
     draw(Tr`${escapeHtml(e.name)} ile düello. Ödül: ${fmtMoney(bet)}`, Tr('HAZIR OL'));
-    P.weapon = P.weapons.has('schofield') ? 'schofield' : 'cattleman';
+    P.equipWeapon(P.weapons.has('schofield') ? 'schofield' : 'cattleman');
     P.ang = Math.atan2(e.y - P.y, e.x - P.x); e.ang = P.ang + Math.PI;
     const m = this.makeModal(el, { customInput: true, transparent: true });
     const finish = (win, msg) => {
@@ -4383,17 +4501,20 @@ const GAME_VERSION = '0.9.0';
 /* Oyunun çevrimiçi rehberi (bozukartr/frontiersend deposu, GitHub Pages); ana menüdeki Wiki düğmesi açar */
 const WIKI_URL = 'https://bozukartr.github.io/frontiersend/';
 const I_WHEEL_HINT = (page) => {
-  // dokunmatik (js/touch.js): dilime dokunarak seçilir, ortaya ya da dışarı dokununca kapanır
-  if (Input.device === 'touch') return page ? Tr('Dilime dokun: seç • yeniden dokun: aynı türde değiştir • ortaya dokun: kullan • dışarı dokun: kapat • üstteki sekmeye dokun: Silahlar')
-    : Tr('Dilime dokun: seç • yeniden dokun: aynı türde değiştir • ortaya ya da dışarı dokun: kuşan • üstteki sekmeye dokun: Eşyalar');
+  if (Input.device === 'touch') return page
+    ? Tr('Dilime dokunarak seç, tekrar dokunarak değiştir. Kullanmak için ortaya dokun.')
+    : Tr('Silahı seçip ortaya dokun. Üstten aletlere ve eşyalara geçebilirsin.');
   const pad = Input.device === 'pad';
-  const sw = pad ? Input.padGlyph(PS.R1) : `${Input.kbGlyph('KeyQ')}${Input.kbGlyph('KeyE')}`;
-  const cyc = pad ? `${Input.padGlyph(PS.LEFT)}${Input.padGlyph(PS.RIGHT)}` : Tr('Tekerlek');
+  const labels = [Tr('Silahlar'), Tr('Eşyalar'), Tr('Aletler')];
+  const tabs = pad ? Input.padGlyph(PS.R1) + ' ' + Tr('Sekme') :
+    Input.kbGlyph('KeyQ') + ' ' + labels[(page+2)%3] + ' · ' + Input.kbGlyph('KeyE') + ' ' + labels[(page+1)%3];
+  const cyc = pad ? Input.padGlyph(PS.LEFT) + Input.padGlyph(PS.RIGHT) : Tr('Tekerlek');
   const sel = pad ? Tr('Sağ analog') : Tr('Fare');
   if (G.wheelHold) return page
-    ? Tr`${sel}: seç • ${cyc}: değiştir • ${Input.glyph('wheel')} bırak: kullan • ${sw} Silahlar`
-    : Tr`${sel}: seç • ${cyc}: değiştir • ${Input.glyph('wheel')} bırak: kuşan • ${sw} Eşyalar`;
-  return page ? Tr`${sel}: seç • ${cyc}: aynı türde değiştir • ${pad ? Input.padGlyph(PS.X) : Input.kbGlyph('Mouse0')} kullan • ${sw} Silahlar` : Tr`${sel}: seç • ${cyc}: aynı türde değiştir • ${Input.glyph('wheel')} tekrar bas: kuşan • ${sw} Eşyalar`;
+    ? Tr`${sel} ile seç • ${cyc} ile değiştir • ${Input.glyph('wheel')} bırakınca kullan • ${tabs}`
+    : Tr`${sel} ile seç • ${cyc} ile değiştir • ${Input.glyph('wheel')} bırakınca kuşan • ${tabs}`;
+  return page ? Tr`${sel} ile seç • ${cyc} ile değiştir • ${pad ? Input.padGlyph(PS.X) : Input.kbGlyph('Mouse0')} kullan • ${tabs}` :
+    Tr`${sel} ile seç • ${cyc} ile değiştir • ${Input.glyph('wheel')} kuşan • ${tabs}`;
 };
 /* Radar: yol ve ray çizgisinin 64 noktalık parçaları ve sınır kutuları [minx, miny, maxx, maxy, i0, i1]; bir kez hesaplanır
    (çizgiler dünya kurulurken oluşur, sonra değişmez) */

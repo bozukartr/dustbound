@@ -509,6 +509,7 @@ class Player extends Ent {
     this.ammo = { pistol: 0, repeater: 0, rifle: 0, shotgun: 0, arrow: 0 };
     this.clip = {};
     this.weapon = 'fists';
+    this.heldTool = null;
     this.money = 0;
     this.hp = 100; this.maxHpBase = 100;
     this.sta = 100; this.de = 60;
@@ -558,7 +559,10 @@ class Player extends Ent {
   removeItem(id, n = 1) {
     const cur = this.inv[id] || 0;
     const r = Math.min(cur, n);
-    if (cur - r <= 0) delete this.inv[id]; else this.inv[id] = cur - r;
+    if (cur - r <= 0) {
+      delete this.inv[id];
+      if (this.heldTool === id) this.heldTool = null;
+    } else this.inv[id] = cur - r;
     return r;
   }
   giveWeapon(w, silent) {
@@ -587,7 +591,22 @@ class Player extends Ent {
     return m;
   }
   get W() { return WEAPONS[this.weapon]; }
-  get isArmed() { const w = this.W; return w && !w.melee; }
+  get isArmed() { const w = this.W; return !this.heldTool && w && !w.melee; }
+  // Alet kuşanırken son silah kılıfta kalır. Kısa Tab ile o silaha geri dönülür.
+  equipTool(id) {
+    if (!this.has(id) || this.rope || typeof D3 === 'undefined' || !D3.want3D?.()) return;
+    this.heldTool = id;
+    this.pendingShot = this.lockTarget = this.autoT = this.tapLock = null;
+    this.aiming = this.rsAim = this.deadeye = false;
+    this.reloadT = this.draw_ = 0;
+  }
+  equipWeapon(id) {
+    this.heldTool = null;
+    this.weapon = id;
+    this.pendingShot = null;
+    this.reloadT = this.draw_ = 0;
+    if (UI.workTarget?.toolJob) UI.workTarget = null;
+  }
 
   /* Ata ya da arabaya bin: kısa bir sıçrama animasyonuyla eyere/koltuğa geçer (instant: yükleme vb.) */
   mount(h, instant) {
@@ -786,7 +805,7 @@ class Player extends Ent {
       else { this.vx = this.vy = 0; this.mv = 0; this.aiming = false; this.x = S0.x; this.y = S0.y; this.ang = turnTo(this.ang, S0.ang, dt * 6); return; }
     }
     // nişan
-    this.aiming = !G.uiBlocksMove && I.down('aim') && this.weapon !== 'fists' && !this.carry &&
+    this.aiming = !this.heldTool && !G.uiBlocksMove && I.down('aim') && this.weapon !== 'fists' && !this.carry &&
       !(this.rope?.kind === 'animal' && dist2(this.x,this.y,this.rope.x,this.rope.y) <= 30*30);
     this.updateAim(dt, mv);
     this.steadyUpdate(dt);
@@ -1144,11 +1163,12 @@ class Player extends Ent {
   // Tetiğe bir kare erken basılırsa yalnızca aynı silah ve nişan durumunda
   // tek atış sakla. Bekleme, duraklama ve Odak etkisinden bağımsızdır.
   queueShot() {
-    if (!this.W?.clip || this.W.projectile || !this.clip[this.weapon] || this.carry || this.reloadT > 0 ||
+    if (this.heldTool || !this.W?.clip || this.W.projectile || !this.clip[this.weapon] || this.carry || this.reloadT > 0 ||
         this.fireCd > 0.09 * (G.timeScale || 1) || this.mountAnim || this.rise || this.passenger || this.yank) return;
     this.pendingShot = { weapon: this.weapon, aiming: Input.down('aim'), until: performance.now() + 100 };
   }
   updateCombat(dt) {
+    if (this.heldTool) return;
     const I = Input, Wp = this.W, pending = this.pendingShot;
     if (pending && (pending.weapon !== this.weapon || pending.aiming !== I.down('aim') ||
         performance.now() > pending.until || this.reloadT > 0 || this.carry || I.pressed('melee') || I.pressed('reload'))) this.pendingShot = null;

@@ -189,6 +189,7 @@ const G = {
   },
   applySettings() {
     const S = this.settings;
+    if (S.gfx !== 2 && this.player) this.player.heldTool = null;
     Object.assign(Audio_.vol, { master: S.master, music: S.music, sfx: S.sfx, amb: S.amb });
     Audio_.applyVolumes();
     $('#fps') && $('#fps').classList.toggle('hidden', !S.fps);
@@ -392,7 +393,7 @@ const G = {
     const data = {
       v: SAVE_V, seed: this.seed, wideRivers: this.world.wideRivers, clock: this.clock, pace: this.pace, difficulty: this.difficulty, background: this.background,
       profile: this.profile,
-      player: { x: P.x, y: P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: !!P.riding },
+      player: { x: P.x, y: P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: !!P.riding },
       horse: h ? { breed: h.breed, name: h.name, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead } : null,
       train: this.trainSave(),   // trenle yolculuk sürüyorsa (js/trainride.js): yüklenince kaldığı yerden
       weather: this.weather, loads: [this.heatLoad || 0, this.coldLoad || 0], law: this.law, honor: this.honor, bank: this.bank, scars: this.scars, stats: this.stats, skills: this.skills, achieved: this.achieved,
@@ -527,6 +528,7 @@ const G = {
     const P = this.player = new Player(p.x, p.y, { name: p.name, look: p.look });
     Object.assign(P, { inv: p.inv, ammo: p.ammo, clip: p.clip, weapon: p.weapon, lastWeapon: p.lastWeapon, money: p.money, hp: p.hp, sta: p.sta, de: p.de, hunger: p.hunger, thirst: p.thirst, energy: p.energy, clean: p.clean, deCore: p.deCore, sick: p.sick, immuneT: p.immuneT || 0, painT: p.painT || 0, limberT: p.limberT || 0, coolT: p.coolT || 0, poison: p.poison || 0, poisonBy: p.poisonBy || null, faintCd: p.faintCd || 0, canteen: p.canteen, coat: p.coat, mask: p.mask || null, lastMask: p.lastMask || null, lantern: p.lantern });
     P.weapons = new Set(p.weapons);
+    if (this.settings.gfx === 2 && p.heldTool && P.has(p.heldTool) && TOOL_SLOTS.some(s => s.includes(p.heldTool))) P.heldTool = p.heldTool;
     // otelin üst katında kaydedildiyse o kat geri kurulur (oyuncunun yeri zemin katta bir eşyanın içine düşebilir)
     this.hotelRent = d.hotelRent || null;
     if (d.upB != null && upPlan(this.world.buildings[d.upB]) && this.world.buildingAtPx(P.x, P.y) === this.world.buildings[d.upB]) this.setFloor(this.world.buildings[d.upB], 1);
@@ -829,11 +831,12 @@ const G = {
   quickWeapon() {
     const p = this.player;
     const owned = id => id && id !== 'fists' && (id === 'dynamite' ? p.has(id) : p.weapons.has(id));
-    const next = p.weapon !== 'fists' ? 'fists' : owned(p.lastWeapon) ? p.lastWeapon :
+    const next = p.heldTool ? (owned(p.weapon) ? p.weapon : 'fists') :
+      p.weapon !== 'fists' ? 'fists' : owned(p.lastWeapon) ? p.lastWeapon :
       ['cattleman', ...p.weapons].find(owned);
     if (!next) return;
     if (p.weapon !== 'fists') p.lastWeapon = p.weapon;
-    p.weapon = next; p.reloadT = 0; p.draw_ = 0;
+    p.equipWeapon(next);
     Audio_.ui('move');
   },
   handleGlobalInput(dt) {
@@ -889,6 +892,12 @@ const G = {
     if (I.pressed('camp')) { this.setupCamp(); return; }
     if (I.pressed('radar')) UI.expandHud();
     if (I.pressed('quick')) this.quickUse();
+    // Çarkı yeniden açmadan eldeki aleti yeni hedefte kullan.
+    if (P.heldTool && I.pressed('fire') && !this.uiBlocksMove && !this.binoc &&
+        !UI.workTarget && !UI.holdTarget && !P.carry && !P.act && !P.rise && !P.passenger && !P.mountAnim) {
+      UI.useTool(P.heldTool);
+      return;
+    }
     UI.interactUpdate(dt);
   },
   cycleWeapon(d) {
@@ -898,7 +907,7 @@ const G = {
     if (!list.length) return;
     let i = list.indexOf(P.weapon);
     i = (i + d + list.length) % list.length;
-    P.weapon = list[i]; P.reloadT = 0; P.draw_ = 0;
+    P.equipWeapon(list[i]);
     Audio_.tone(700, 0.04, 'square', 0.04);
   },
   /* Bir ipucunu yalnızca bir kez göster; true: gösterildi. İpucunun el kitabında bir konusu varsa o konu "yeni"

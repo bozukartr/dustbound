@@ -107,6 +107,9 @@ const IK = {
 
 /* ---------------- Eşya → ikon ---------------- */
 const ITEM_ICON = {
+  stakes: () => OUT(_p('M5 7H10V22L7.5 28L5 22Z M19 4H24V20L21.5 26L19 20Z',IC.W)
+    + _p('M10 8L17 10L14 13L17 16L10 14Z M24 5L31 7L28 10L31 12L24 11Z',IC.red)
+    + _s('M5 16L24 13M5 18L24 15', IC.P)),
   beans: () => IK.can('#8a3a24', '#e8d8a8'), bread: IK.bread, jerky: IK.jerky, apple: IK.apple, berries: IK.berries, peaches: () => IK.can('#e08a40', '#f6e0b0'), corn: IK.corn, chocolate: IK.choc,
   raw_game: () => IK.steak('#b8433a'), cooked_game: () => IK.steak('#7a4426', '#e0c090'), raw_big: () => IK.steak('#a8302a'), cooked_big: () => IK.steak('#6a3a20', '#e8c898'),
   raw_bird: () => IK.drum('#e0a090'), cooked_bird: () => IK.drum('#b8702a'), raw_fish: () => IK.fish('#7a9aa8'), cooked_fish: () => IK.fish('#b8783a', '#e0c090'),
