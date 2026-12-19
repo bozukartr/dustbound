@@ -386,7 +386,12 @@ const Touch = {
     const now = performance.now();
     if (!(now < this._rowT)) { this._rowT = now + 250; this.ctxRow(P, ride); }
     // silah düğmesi elindeki silahın simgesini taşır
-    if (this._wpn !== P.weapon) { this._wpn = P.weapon; const s = Icons.weapon(P.weapon, 'ic wpn tg'); B.wheel.ic.innerHTML = s || Icons.glyph('gun', '#f3e6c8', 'ic tg'); }
+    const held = P.heldTool || P.weapon;
+    if (this._wpn !== held) {
+      this._wpn = held;
+      const s = P.heldTool ? Icons.item(held, 'ic tg') : Icons.weapon(held, 'ic wpn tg');
+      B.wheel.ic.innerHTML = s || Icons.glyph('gun', '#f3e6c8', 'ic tg');
+    }
     this.ctxLabel('interact', 'e', H.e); this.ctxLabel('work', 'w', H.w);
     this.ctxLabel('camp', 'c', this._home === 1 ? Tr('Evi Düzenle') : this._home === 2 ? Tr('Evi Tasarla') : '');   // kendi evinin içinde ya da önünde
   },

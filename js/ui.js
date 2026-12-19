@@ -702,16 +702,24 @@ const UI = {
     if (P.crouch) gi('feet', Tr('Gizlilik'), '#e8e0d0');
     this.setText('status-icons', st.join(''));
     // silah
-    const W = P.W;
+    const tool = P.heldTool, W = P.W;
     let ammo = '', pips = '';
-    if (W.clip) {
+    if (tool) {
+      if (tool === 'fishing_rod') ammo = Tr`Yem ×${P.count('bait')}`;
+      else if (tool === 'canteen') ammo = P.canteen + '/5';
+      else if (tool === 'lantern') ammo = P.lantern ? Tr('Açık') : Tr('Kapalı');
+      else if (ITEMS[tool].max > 1) ammo = '×' + P.count(tool);
+    } else if (W.clip) {
       const n = P.clip[P.weapon] || 0;
       ammo = `${n}<small>/${P.ammo[W.ammo]}</small>`;
       // şarjördeki fişekler: dolu ve boş yuvalar
       if (W.clip > 1 && W.clip <= 14) for (let k = 0; k < W.clip; k++) pips += k < n ? '<i></i>' : '<i class="e"></i>';
     } else if (W.throw) ammo = `${P.count('dynamite')}`;
     else if (P.weapon === 'bow') ammo = `${P.ammo.arrow}`;
-    this.setText('w-icon', Icons.weapon(P.weapon)); this.setText('w-name', W.n + (P.reloadT > 0 ? Tr(' <em>dolduruluyor…</em>') : '')); this.setText('w-ammo', (P.reloadT > 0 ? CYL_SVG : '') + ammo); this.setText('w-pips', pips);
+    this.setText('w-icon', tool ? Icons.item(tool, 'ic wpn') : Icons.weapon(P.weapon));
+    this.setText('w-name', tool ? ITEMS[tool].n : W.n + (P.reloadT > 0 ? Tr(' <em>dolduruluyor…</em>') : ''));
+    this.setText('w-ammo', (P.reloadT > 0 ? CYL_SVG : '') + ammo);
+    this.setText('w-pips', pips);
     // mermisiz silah (yumruk, bıçak, kement): dokunmatikte kart gizlenir, Silah düğmesi silahın simgesini zaten taşır
     if (this._wna !== !ammo) { this._wna = !ammo; $('#weapon-hud').classList.toggle('noammo', !ammo); }
     // çark tuşu silah kartında çark öğrenilene dek yazar (kw); çark hiç açılmadıysa kart nazikçe parlar
@@ -2107,8 +2115,11 @@ const UI = {
       toolJob:{ player:P, x:P.x, y:P.y } });
   },
   wheelUse(e) {
-    if (e.kind === 'tool' || e.kind === 'v') this.useTool(e.kind === 'v' ? e.id.slice(1) : e.id);
-    else G.consume(e.id);
+    if (e.kind === 'tool' || e.kind === 'v') {
+      const id = e.kind === 'v' ? e.id.slice(1) : e.id;
+      G.player.equipTool(id);
+      this.useTool(id);
+    } else G.consume(e.id);
   },
   closeWheel(commit = true, useItem = false) {
     $('#wheel').classList.add('hidden'); document.body.classList.remove('wheel-open');
@@ -2121,9 +2132,9 @@ const UI = {
     }
     const e = this.wheelPickOf(0, this.wheelSelP[0]);
     const owned = e && e.id;
-    if (owned && owned !== P.weapon) {
+    if (owned && (P.heldTool || owned !== P.weapon)) {
       P.lastWeapon = owned === 'fists' ? P.weapon : owned;
-      P.weapon = owned; P.reloadT = 0; P.draw_ = 0; Audio_.tone(700, 0.05, 'square', 0.05); if (owned === 'dynamite') P.weapons.add('dynamite'); }
+      P.equipWeapon(owned); Audio_.tone(700, 0.05, 'square', 0.05); if (owned === 'dynamite') P.weapons.add('dynamite'); }
   },
 
   /* ================= ÇANTA ================= */
@@ -2153,7 +2164,7 @@ const UI = {
           for (const w of P.weapons) {
             const W = WEAPONS[w];
             if (w === 'dynamite') continue;
-            items.push({ icon: Icons.weapon(w), weapon: w, label: W.n + (P.weapon === w ? Tr(' <em>(elinde)</em>') : ''), right: W.clip ? `${P.clip[w] || 0} / ${P.ammo[W.ammo]}` : '', fn: () => { P.weapon = w; this.feed(Tr`${W.n} kuşanıldı`); }, sideHtml: `<div class="ps-big">${Icons.weapon(w, 'ic wpn big')}</div><div class="ps-t">${W.n}</div><div class="ps-d">${W.lasso ? Tr('Yakala, bağla, taşı. Aranan suçluları canlı teslim et.') : W.melee ? Tr('Yakın dövüş') : Tr('Hasar ') + W.dmg + (W.pellets ? 'x' + W.pellets : '') + Tr(' • Menzil ') + W.range + Tr(' • Şarjör ') + (W.clip || '-')}</div>` });
+            items.push({ icon: Icons.weapon(w), weapon: w, label: W.n + (!P.heldTool && P.weapon === w ? Tr(' <em>(elinde)</em>') : ''), right: W.clip ? `${P.clip[w] || 0} / ${P.ammo[W.ammo]}` : '', fn: () => { P.equipWeapon(w); this.feed(Tr`${W.n} kuşanıldı`); }, sideHtml: `<div class="ps-big">${Icons.weapon(w, 'ic wpn big')}</div><div class="ps-t">${W.n}</div><div class="ps-d">${W.lasso ? Tr('Yakala, bağla, taşı. Aranan suçluları canlı teslim et.') : W.melee ? Tr('Yakın dövüş') : Tr('Hasar ') + W.dmg + (W.pellets ? 'x' + W.pellets : '') + Tr(' • Menzil ') + W.range + Tr(' • Şarjör ') + (W.clip || '-')}</div>` });
           }
           items.push({ header: Tr('Mühimmat') });
           for (const a in AMMO) items.push({ icon: Icons.glyph('ammo', '#d9c8a4'), label: AMMO[a].n, right: `${P.ammo[a]} / ${AMMO[a].max}`, disabled: true });
@@ -3176,7 +3187,7 @@ const UI = {
     const st = { phase: 'ready', t: rnd(2, 4.5), react: 0, opp: rnd(0.3, 0.55) * (1 - G.skill('shooting') * 0.02) + (P.drunk > 40 ? -0.1 : 0) };
     const draw = (msg, big) => { el.innerHTML = `<div class="du-inner"><div class="du-t">${big || ''}</div><div class="du-m">${msg}</div><div class="du-h">${Tr`${Input.glyph('fire')} ya da ${Input.glyph('confirm')} ile çek`}</div></div>`; };
     draw(Tr`${escapeHtml(e.name)} ile düello. Ödül: ${fmtMoney(bet)}`, Tr('HAZIR OL'));
-    P.weapon = P.weapons.has('schofield') ? 'schofield' : 'cattleman';
+    P.equipWeapon(P.weapons.has('schofield') ? 'schofield' : 'cattleman');
     P.ang = Math.atan2(e.y - P.y, e.x - P.x); e.ang = P.ang + Math.PI;
     const m = this.makeModal(el, { customInput: true, transparent: true });
     const finish = (win, msg) => {
