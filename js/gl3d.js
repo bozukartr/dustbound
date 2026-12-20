@@ -806,7 +806,83 @@ void main(){
 const vec2 P[3] = vec2[3](vec2(-1,-1), vec2(3,-1), vec2(-1,3));
 void main(){ gl_Position = vec4(P[gl_VertexID], 0.0, 1.0); }`;
 
-  const NL = 24;
+  // Dünya koordinatlarına sabit ışık ızgarası. Her hücre yalnızca kendisine
+  // ulaşan ışıkları tutar. Hedef aşılırsa ışık elemek yerine hücreyi dörde böl.
+  const LIGHT_CELL = 96, LIGHT_WIDTH = 256;
+  function reaches(L, x, z, size) {
+    const dx = Math.max(x - L.p[0], L.p[0] - x - size, 0);
+    const dz = Math.max(z - L.p[2], L.p[2] - z - size, 0);
+    return dx * dx + dz * dz <= L.r * L.r;
+  }
+  class LightGrid {
+    constructor() {
+      this.bins = [];
+      this.data = new Float32Array(LIGHT_WIDTH * 4);
+      this.x = this.z = this.cols = this.rows = this.used = 0;
+    }
+    reserve(n) {
+      if (n * 4 <= this.data.length) return;
+      let size = this.data.length;
+      while (size < n * 4) size *= 2;
+      const data = new Float32Array(size);
+      data.set(this.data);
+      this.data = data;
+    }
+    // RGBA32F: başlık (ilk kayıt, adet), ardından ışık başına iki piksel
+    // (xyz, yarıçap) ve (rgb, şiddet). Adet -1 ise dört alt başlık var.
+    write(index, bin, x, z, size) {
+      this.reserve(this.used + bin.length * 2);
+      const a = this.data;
+      a[index * 4] = this.used;
+      for (const L of bin) {
+        if (size && !reaches(L, x, z, size)) continue;
+        const i = this.used * 4;
+        a[i] = L.p[0]; a[i+1] = L.p[1]; a[i+2] = L.p[2]; a[i+3] = L.r;
+        a[i+4] = L.c[0]; a[i+5] = L.c[1]; a[i+6] = L.c[2]; a[i+7] = L.k;
+        this.used += 2;
+      }
+      a[index * 4 + 1] = (this.used - a[index * 4]) / 2;
+    }
+    build(lights, target = 16) {
+      if (!lights.length) {
+        this.cols = this.rows = this.used = 0;
+        return;
+      }
+      const s = LIGHT_CELL;
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      for (const L of lights) {
+        x0 = Math.min(x0, L.p[0] - L.r); z0 = Math.min(z0, L.p[2] - L.r);
+        x1 = Math.max(x1, L.p[0] + L.r); z1 = Math.max(z1, L.p[2] + L.r);
+      }
+      this.x = Math.floor(x0 / s); this.z = Math.floor(z0 / s);
+      this.cols = Math.floor(x1 / s) - this.x + 1;
+      this.rows = Math.floor(z1 / s) - this.z + 1;
+      const n = this.used = this.cols * this.rows;
+      this.reserve(n);
+      while (this.bins.length < n) this.bins.push([]);
+      for (let i = 0; i < n; i++) this.bins[i].length = 0;
+      for (const L of lights) {
+        const xmax = Math.floor((L.p[0] + L.r) / s), zmax = Math.floor((L.p[2] + L.r) / s);
+        for (let z = Math.floor((L.p[2] - L.r) / s); z <= zmax; z++)
+          for (let x = Math.floor((L.p[0] - L.r) / s); x <= xmax; x++)
+            if (reaches(L, x*s, z*s, s)) this.bins[(z - this.z) * this.cols + x - this.x].push(L);
+      }
+      for (let i = 0; i < n; i++) {
+        const bin = this.bins[i];
+        if (bin.length <= target) {
+          this.write(i, bin);
+          continue;
+        }
+        const sub = this.used, h = s / 2;
+        this.used += 4;
+        this.data[4*i] = sub;
+        this.data[4*i+1] = -1;
+        const x = (this.x + i % this.cols) * s, z = (this.z + Math.floor(i / this.cols)) * s;
+        for (let j = 0; j < 4; j++) this.write(sub+j, bin, x + (j%2)*h, z + (j>>1)*h, h);
+      }
+    }
+  }
+
   const FS_COMP = `#version 300 es
 precision highp float;
 precision highp int;
@@ -821,9 +897,23 @@ uniform vec3 uSunCol, uSky, uGround, uBg;
 uniform float uSunK, uAmbK;
 uniform vec4 uCel;          // mahzen (js/ruins.js): yapının dikdörtgeni (x0, z0, x1, z1); uCelOn > 0,5 iken dışı karanlık
 uniform float uCelOn;
-uniform int uNL;
-uniform vec4 uLP[${NL}];   // xyz konum, w yarıçap
-uniform vec4 uLC[${NL}];   // rgb renk, a şiddet
+uniform highp sampler2D uLightData;
+uniform ivec4 uGrid;       // ilk hücre (x,z), sütun ve satır sayısı
+vec4 lightData(int i){
+  return texelFetch(uLightData, ivec2(i % ${LIGHT_WIDTH}, i / ${LIGHT_WIDTH}), 0);
+}
+ivec2 cellLights(vec2 pos){
+  if (uGrid.z == 0) return ivec2(0);
+  vec2 cell = pos / ${LIGHT_CELL}.0;
+  ivec2 q = ivec2(floor(cell)) - uGrid.xy;
+  if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, uGrid.zw))) return ivec2(0);
+  ivec2 h = ivec2(lightData(q.y * uGrid.z + q.x).xy);
+  if (h.y < 0) {
+    ivec2 sub = ivec2(fract(cell) * 2.0);
+    h = ivec2(lightData(h.x + sub.x + 2*sub.y).xy);
+  }
+  return h;
+}
 out vec4 o;
 const vec3 SHD = vec3(46.0, 36.0, 66.0) / 255.0, HIL = vec3(255.0, 244.0, 210.0) / 255.0, INK = vec3(16.0, 10.0, 8.0) / 255.0;
 const float BAY[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
@@ -862,16 +952,19 @@ void lightAt(ivec2 p, out float L, out vec3 tint, out float lampAmt){
   vec3 E = mix(uGround, uSky, hemi) * amb + uSunCol * sun * uSunK;
   float Ln = amb + sun * uSunK;
   float Ll = 0.0; vec3 El = vec3(0.0);
-  for (int i = 0; i < ${NL}; i++) {
-    if (i >= uNL) break;
-    vec3 d = uLP[i].xyz - wp;
+  ivec2 list = cellLights(wp.xz);
+  for (int i = 0; i < list.y; i++) {
+    int at = list.x + 2*i;
+    vec4 lp = lightData(at);
+    vec3 d = lp.xyz - wp;
     float dist = length(d);
-    float a = clamp(1.0 - dist / uLP[i].w, 0.0, 1.0);
+    float a = clamp(1.0 - dist / lp.w, 0.0, 1.0);
     if (a <= 0.0) continue;
     a *= a;
     float ndl = max(dot(n, d / max(dist, 0.001)), 0.0) * 0.75 + 0.25;
-    float v = a * ndl * uLC[i].a;
-    Ll += v; El += uLC[i].rgb * v;
+    vec4 lc = lightData(at + 1);
+    float v = a * ndl * lc.a;
+    Ll += v; El += lc.rgb * v;
   }
   L = Ln + Ll;
   vec3 Et = E + El;
@@ -1163,7 +1256,9 @@ void main(){
       this.stats = { ms: 0, draws: 0 };
       this.passFlags = [];
       this.actorBox = new Float64Array(6);
-      this.lp = new Float32Array(NL * 4); this.lc = new Float32Array(NL * 4);
+      this.lightGrid = new LightGrid();
+      this.lightRows = 1;
+      this.lightTex = tex(gl, LIGHT_WIDTH, this.lightRows, gl.RGBA32F, gl.RGBA, gl.FLOAT);
     }
     /* gölge haritasının çözünürlüğü (Ayarlar → Grafik → Gölgeler: kapalı 16, düşük 1024, normal ve yüksek 2048).
        Gölge geçişi gölge verebilecek parçaları bu kareye çizer: telefonda görüntü yarım çözünürlükteyken 2048² harita, ekrandaki
@@ -1435,16 +1530,20 @@ void main(){
       gl.uniform1f(UC.uAmbK, env.ambK);
       const cr = view.cellar;
       if (cr) { gl.uniform4f(UC.uCel, cr[0], cr[1], cr[2], cr[3]); gl.uniform1f(UC.uCelOn, 1); } else gl.uniform1f(UC.uCelOn, 0);
-      const n = Math.min(NL, lights.length), lp = this.lp, lcol = this.lc;
-      for (let i = 0; i < n; i++) {
-        const L = lights[i];
-        lp[i * 4] = L.p[0]; lp[i * 4 + 1] = L.p[1]; lp[i * 4 + 2] = L.p[2]; lp[i * 4 + 3] = L.r;
-        lcol[i * 4] = L.c[0]; lcol[i * 4 + 1] = L.c[1]; lcol[i * 4 + 2] = L.c[2]; lcol[i * 4 + 3] = L.k;
+      const grid = this.lightGrid;
+      grid.build(lights, view.lightTarget);
+      gl.activeTexture(gl.TEXTURE3);
+      gl.bindTexture(gl.TEXTURE_2D, this.lightTex);
+      const rows = Math.ceil(grid.used / LIGHT_WIDTH);
+      if (rows > this.lightRows) {
+        this.lightRows = grid.data.length / (4 * LIGHT_WIDTH);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, LIGHT_WIDTH, this.lightRows, 0, gl.RGBA, gl.FLOAT, null);
       }
-      gl.uniform1i(UC.uNL, n);
-      gl.uniform4fv(UC.uLP, lp); gl.uniform4fv(UC.uLC, lcol);
+      if (rows) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, LIGHT_WIDTH, rows, gl.RGBA, gl.FLOAT, grid.data);
+      gl.uniform1i(UC.uLightData, 3);
+      gl.uniform4i(UC.uGrid, grid.x, grid.z, grid.cols, grid.rows);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      for (let i = 0; i < 3; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); }
+      for (let i = 0; i < 4; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); }
       // 4) kenar yumuşatma (FXAA): birleştirilmiş görüntüden tuvale
       if (soft > 0) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1464,5 +1563,5 @@ void main(){
     }
   }
 
-  Object.assign(D3, { V3, M4, C, hexRgb, mixc, shade, SHD, HIL, INK, MAT, F, SIDE, hash3, noise3, RNG, Mesh, LineMesh, GPUMesh, Renderer });
+  Object.assign(D3, { V3, M4, C, hexRgb, mixc, shade, SHD, HIL, INK, MAT, F, SIDE, hash3, noise3, RNG, Mesh, LineMesh, GPUMesh, LightGrid, Renderer });
 })();
