@@ -252,7 +252,21 @@ class Ent {
     if (this.moveOk(this.x + dx, this.y, inSolid, pen0, c, s)) { this.x += dx; moved = true; }
     else if (this.moveOk(this.x, this.y + dy, inSolid, pen0, c, s)) { this.y += dy; moved = true; }
     this._slide = 0;
+    // gövde katının içinde kalmışsa (eşikteyken kapı kilitlendi, üstüne bölme duvar ya da engel geldi) küçük adımların
+    // hiçbiri kurtaramaz: gitmek istediği yana en yakın boş yere çıkar
+    if (!moved && (this.kind === 'npc' || this.kind === 'animal' || this.kind === 'horse') && G.world.blocked(this.x, this.y, this.r, this.canSwim)) moved = this.unpin(a, inSolid, pen0, c, s);
     return moved;
+  }
+  /* katıya gömülü gövdeyi çıkar (koltuktan kalkan da öyle): gitmek istediği yönün en çok 92° yanına, en yakın (12 px'e dek)
+     boş yere. Geri çekilmez; bulunduğu yapının duvarından öbür yana (içeriden dışarı ya da dışarıdan içeri) geçmez, kapı
+     eşiğindeyse (kapı üstüne kapandı) iki yana da çıkabilir */
+  unpin(a, inSolid, pen0, c, s) {
+    const W = G.world, B = W.solid[(this.y >> 4) * WW + (this.x >> 4)] === 3 ? undefined : W.buildingAtPx(this.x, this.y);
+    for (const d of UNPIN_R) for (const o of UNPIN_A) for (let q = 0; q < (o ? 2 : 1); q++) {
+      const b = a + (q ? -o : o), x = this.x + Math.cos(b) * d, y = this.y + Math.sin(b) * d;
+      if ((B === undefined || W.buildingAtPx(x, y) === B) && this.moveOk(x, y, inSolid, pen0, c, s)) { this.x = x; this.y = y; return true; }
+    }
+    return false;
   }
   get canSwim() { return this.kind === 'player' || this.kind === 'npc' || this.kind === 'horse' || this.kind === 'animal'; }
   slow() {
@@ -265,6 +279,7 @@ class Ent {
 }
 Ent.nextId = 1;
 const MOVE_OFFS = [0.35, 0.7, 1.05, 1.4, 1.57];   // engelin çevresinden kayarken denenen sapma açıları (Ent.move)
+const UNPIN_R = [1.5, 3, 4.5, 6, 8, 10, 12.5], UNPIN_A = [0, 0.4, 0.8, 1.2, 1.6];   // katıya gömülü gövdeyi çıkarırken denenen uzaklık ve sapmalar (Ent.unpin)
 
 /* ---------------- At ---------------- */
 class Horse extends Ent {
@@ -1920,8 +1935,7 @@ class NPC extends Ent {
     if (this.state === 'flee') {
       // tehditten kaçar: oyuncu ya da (js/npcfeud.js) haydut, yırtıcı
       const th = this.threat && !this.threat.dead && !this.threat.remove ? this.threat : P;
-      if (this.mounted) { this.ang = turnTo(this.ang, Math.atan2(this.y - th.y, this.x - th.x), dt * 4); this.walk(dt, 140); }
-      else G.fleeStep(this, th.x, th.y, dt, 80);
+      G.fleeStep(this, th.x, th.y, dt, this.mounted ? 140 : 80);   // atlı da kasabada yol bularak kaçar (binaya dalmaz)
       if (this.t <= 0) { this.state = 'idle'; this.t = 2; this.fleePt = null; this.nav = null; this.threat = null; if (this.res) this.goal = null; }
       return;
     }
@@ -2026,8 +2040,12 @@ class NPC extends Ent {
     this.wspd += (sp - this.wspd) * (1 - Math.exp(-dt * wr));
     let a = dir === undefined ? this.ang : dir, s = this.wspd * this.slow();
     if (this.mounted) {
-      const h0 = this.hAng === undefined ? this.ang : this.hAng, h1 = turnTo(h0, a, dt * (s > 100 ? 2.2 : 3));
-      this.hAng = this.noseIn(h1) && !this.noseIn(h0) ? h0 : h1;   // kapının önünde dönerken atın başı içeri uzanmaz
+      const h0 = this.hAng === undefined ? this.ang : this.hAng, rt = dt * (s > 100 ? 2.2 : 3);
+      let h1 = turnTo(h0, a, rt);
+      // kapının önünde dönerken atın başı içeri uzanmaz: kısa yoldan dönüş başı bir binaya sokacaksa (duvar dibinde geri
+      // dönüş) öbür yandan döner, o da olmazsa durur
+      if (this.noseIn(h1) && !this.noseIn(h0)) { const h2 = h0 - Math.sign(angDiff(h0, a)) * rt; h1 = this.noseIn(h2) ? h0 : h2; }
+      this.hAng = h1;
       s *= Math.max(0.3, Math.cos(angDiff(this.hAng, a)));
       a = this.hAng;
     }
@@ -2052,8 +2070,8 @@ class NPC extends Ent {
     if (pd > 45 && !post) {
       // yol bularak yaklaşır: kasabada sokaklardan, dışarıda kayaların ve uçurumların etrafından. Yüzü yürüdüğü yöne
       // (silahı da), başı sana döner; açık arazide rota zaten sana doğru düz bir çizgidir
-      const r = G.navStep(this, P.x, P.y, dt, this.mounted ? 110 : pd > 80 ? 66 : 46, { ignore: P, near: 28, enter: !this.mounted });
-      if (r === 'fail') { this.ang = turnTo(this.ang, a, dt * 6); this.walk(dt, this.mounted ? 110 : 46); if (this.stuck > 1) { this.ang += rnd(-1.5, 1.5); this.stuck = 0; } }
+      // yol bulamazsa duvara dayanmaz: plan B (G.navGo: kasabada attan iner, engelin kenarından dolanır ya da bekler)
+      G.navGo(this, P.x, P.y, dt, this.mounted ? 110 : pd > 80 ? 66 : 46, { ignore: P, near: 28, enter: !this.mounted });
       this.lookAt = a;
     } else { this.mv = 0; this.ang = turnTo(this.ang, a, dt * 6); this.lookAt = null; }
     this.arrT = (this.arrT || 0) - dt;
@@ -2096,7 +2114,7 @@ class NPC extends Ent {
     else if (this.mag <= 0 && this.spare <= 0) {
       if (!this.dry) { this.dry = true; this.say(pick([Tr('Mermim bitti!'), Tr('Lanet olsun, mermi yok!'), Tr('Boş! Geri çekilin!')]), 2); }
       this.ang = turnTo(this.ang, Math.atan2(this.y - P.y, this.x - P.x), dt * 4);
-      if (this.mounted) this.walk(dt, 140); else G.fleeStep(this, P.x, P.y, dt, 80);
+      G.fleeStep(this, P.x, P.y, dt, this.mounted ? 140 : 80);
       return;
     }
     const reloading = this.reloadT > 0;
@@ -2108,7 +2126,7 @@ class NPC extends Ent {
       // başı o yere döner. Varınca birkaç saniye gözetler, sonra çevresini arar, bulamazsa vazgeçer (js/npcsense.js).
       // Koruma hedefini aramaz: son gördüğü yerde bekler
       if (this.foe) {
-        if (td > 36) { if (G.navStep(this, tx, ty, dt, this.mounted ? 90 : 46, { near: 30, enter: !this.mounted }) === 'fail') { this.ang = turnTo(this.ang, a, dt * 4); this.walk(dt, this.mounted ? 90 : 40); } this.lookAt = a; }
+        if (td > 36) { G.navGo(this, tx, ty, dt, this.mounted ? 90 : 46, { near: 30, enter: !this.mounted }); this.lookAt = a; }
         else { this.mv = 0; this.ang = turnTo(this.ang, a, dt * 4); this.lookAt = null; }
         return;
       }
@@ -2130,10 +2148,18 @@ class NPC extends Ent {
     // yüksek zemine kayar (js/highground.js): yanlarken yokuş yukarı
     const up = !reloading && !this.mounted ? G.uphill(this.x, this.y) : null;
     if (up) { mx += up[0] * 0.55; my += up[1] * 0.55; }
-    this.walk(dt, (this.mounted ? 120 : 48) * (reloading ? 0.8 : 1), Math.atan2(my, mx));
-    if (this.stuck > 0.25) { this.strafe *= -1; this.stuck = 0; }
+    // iki yana da çıkamıyorsa (köşeye, duvarla engelin arasına sıkışmış) duvara yürüyüp durmaz: biraz yerinde durup ateş eder
+    const hold = (this.holdT = (this.holdT || 0) - dt) > 0;
+    if (!hold) {
+      this.walk(dt, (this.mounted ? 120 : 48) * (reloading ? 0.8 : 1), Math.atan2(my, mx));
+      if (this.stuck > 0.25) {
+        this.strafe *= -1; this.stuck = 0;
+        if (G.t - (this.flipT || -9) < 1.2) this.holdT = rnd(1.2, 2.4);
+        this.flipT = G.t;
+      }
+    } else this.mv = 0;
     this.ang = turnTo(this.ang, a, dt * 8);
-    if (!this.mounted) { this.mv = 1; this.phase += dt * 10; }
+    if (!this.mounted && !hold) { this.mv = 1; this.phase += dt * 10; }
     this.npcFire(P, W, true);
   }
   /* Atış (yanlayarak çatışma ve siper ortak): yüzü hedefe dönmüş, şarjörde mermi varken. Sapma açısı G.npcSpread

@@ -160,8 +160,7 @@ const GuardSystems = {
       const th = e.gTgt;
       e.gFlee = th && !th.dead && !th.remove ? e.gFlee - dt : 0; e.gAim = false;   // tehlike geçince döner
       if (e.gFlee > 0) {
-        if (e.mounted) { e.ang = turnTo(e.ang, Math.atan2(e.y - th.y, e.x - th.x), dt * 4); e.walk(dt, 140); }
-        else this.fleeStep(e, th.x, th.y, dt, 80);
+        this.fleeStep(e, th.x, th.y, dt, e.mounted ? 140 : 80);
         return true;
       }
     }
@@ -262,7 +261,7 @@ const GuardSystems = {
     const d = dist(e.x, e.y, w.x, w.y);
     if (d > 26) {
       e.ang = turnTo(e.ang, Math.atan2(w.y - e.y, w.x - e.x), dt * 6);
-      if (e.mounted || this.navStep(e, w.x, w.y, dt, 70) === 'fail') e.walk(dt, e.mounted ? 120 : 60);
+      this.navGo(e, w.x, w.y, dt, e.mounted ? 120 : 70, { near: 22 });
       return true;
     }
     w.gTried = true; e.gW = null;

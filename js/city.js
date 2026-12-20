@@ -502,22 +502,44 @@ const CitySystems = {
     // Uzun süre aynı noktada kalan kasaba atlısı geldiği yoldan döner.
     if (e.streetRide && e.cpi < e.cpts.length) {
       if (e.streetIndex !== e.cpi) { e.streetIndex = e.cpi; e.streetWait = 0; }
-      else if ((e.streetWait += dt) > 5) {
-        e.cpts = e.cpts.slice().reverse();
-        e.cpi = Math.max(1, e.cpts.length - e.cpi);
-        e.streetWait = e.passT = e.blockT = 0;
+      else if ((e.streetWait += dt) > 5 || e.stuck > 2) {   // ekranda sıkıştıysa (duvara dayanıp kaldı) beklemeden döner
+        this.cityTurnBack(e);
       }
     }
     let pt = e.cpts && e.cpts[e.cpi];
     if (!pt) { if (!this.cityNext(e)) return; pt = e.cpts[e.cpi]; }
+    // plan B: düz sürüşle varamadı (ağaç, direk, köşe; panikte yoldan çıktı): yol bularak (atın gövdesiyle) noktaya gider;
+    // olmazsa görünmüyorsa noktaya taşınır, sokak atlısı geldiği yoldan döner, şehir atlısı sıradaki noktaya geçer
+    if (e.crNav > 0) {
+      e.crNav -= dt;
+      const r = this.navStep(e, pt[0], pt[1], dt, (e.cspd || 46) * 0.8, { near: 14 });
+      if (r === 'arrived') { e.crNav = 0; e.cpi++; }
+      else if (r === 'fail' || e.crNav <= 0) {
+        e.crNav = 0; e.nav = null;
+        if (!this.onScreenResident(e) && !this.onScreenResident({ x: pt[0], y: pt[1] })) { e.x = pt[0]; e.y = pt[1]; e.cpi++; }
+        else if (e.streetRide) this.cityTurnBack(e);
+        else e.cpi++;
+      }
+      return;
+    }
     const prev = e.cpts[e.cpi - 1];
     const sa = prev ? Math.atan2(pt[1] - prev[1], pt[0] - prev[0]) : Math.atan2(pt[1] - e.y, pt[0] - e.x);
     e.passT = (e.passT || 0) - dt;
-    const side = e.passT > 0 ? 16 : 0, tx = pt[0] + Math.sin(sa) * side, ty = pt[1] - Math.cos(sa) * side;
+    // yana geçerken (önünde duran, karşıdan gelen ya da önü kapalı) yandaki şeride kırar: hedef, rota çizgisinin 16 px yanında
+    // 26 px ileride bir noktadır. Uzaktaki noktanın yanına nişan almak atı yalnızca birkaç derece döndürür, öndekinin burnuna
+    // dayanıp kalır
+    const pass = e.passT > 0;
+    let tx = pt[0], ty = pt[1];
+    if (pass) {
+      const nx = Math.sin(sa), ny = -Math.cos(sa), fx = e.x + Math.cos(sa) * 26, fy = e.y + Math.sin(sa) * 26;
+      const l = (fx - pt[0]) * nx + (fy - pt[1]) * ny, ps = 16 * (e.passSide || 1);
+      tx = fx + nx * (ps - l); ty = fy + ny * (ps - l);
+    }
     const a = Math.atan2(ty - e.y, tx - e.x), c = Math.cos(e.hAng === undefined ? e.ang : e.hAng), s = Math.sin(e.hAng === undefined ? e.ang : e.hAng);
-    // öndeki engel (araba gövdesi, at, yaya, oyuncu)
+    // öndeki engel (araba gövdesi, at, yaya, oyuncu); yana geçerken yalnızca tam önündeki
     let near = 99, still = false;
-    const chk = (x, y, r, o) => { const dx = x - e.x, dy = y - e.y, f = dx * c + dy * s; if (f < 2 || f > 34) return; if (Math.abs(-dx * s + dy * c) > r + 5) return; if (f < near) { near = f; still = (o.spd !== undefined ? o.spd : o.mv * 50 || 0) < 4; } };
+    const lat = pass ? 1 : 5;
+    const chk = (x, y, r, o) => { const dx = x - e.x, dy = y - e.y, f = dx * c + dy * s; if (f < 2 || f > 34) return; if (Math.abs(-dx * s + dy * c) > r + lat) return; if (f < near) { near = f; still = (o.spd !== undefined ? o.spd : o.mv * 50 || 0) < 4; } };
     const P = this.player;
     for (const o of this.ents) {
       if (o === e || o.remove || o.hide || Math.abs(o.x - e.x) > 110 || Math.abs(o.y - e.y) > 110) continue;
@@ -527,11 +549,30 @@ const CitySystems = {
     if (!P.riding || P.riding.kind === 'horse') chk(P.x, P.y, P.riding ? 6 : 3, { mv: P.riding ? (P.riding.spd || 0) / 50 : 1 });
     let sp = e.cspd || 46;
     if (near < 34) sp *= clamp((near - 12) / 22, 0, 1);
-    if (sp < 3) { e.blockT = (e.blockT || 0) + dt; if (e.blockT > (still ? 1.2 : 3.5)) { e.passT = 3; e.blockT = 0; } } else e.blockT = 0;
+    // burnunun dibindeki (karşıdan gelen atlı da öyle: ikisi de yavaşça birbirine dayanır) beklemeden yana geçilir
+    if (sp < 3 || near < 16) { e.blockT = (e.blockT || 0) + dt; if (e.blockT > (still || near < 16 ? 1.2 : 3.5)) { e.passT = 3; e.blockT = 0; } } else e.blockT = 0;
     e.ang = turnTo(e.ang, a, dt * 3);
     if (sp > 1) e.walk(dt, sp); else { e.wspd = 0; e.walk(dt, 0); }
     const d2 = dist2(e.x, e.y, pt[0], pt[1]), behind = (pt[0] - e.x) * Math.cos(e.ang) + (pt[1] - e.y) * Math.sin(e.ang) < 0;
+    // ilerleme bekçisi: noktaya uzaklık 1,2 sn kısalmadıysa (duvara, direğe dayandı; e.stuck gövde çarpışmasında sıfırlanır,
+    // ona güvenilmez) önce yandaki şeritten dolanmayı dener; yine olmazsa plan B (yukarıda: yol bularak)
+    const dd = Math.sqrt(d2);
+    if (e.crI !== e.cpi || e.crP !== e.cpts) { e.crI = e.cpi; e.crP = e.cpts; e.crBest = dd; e.crT = 0; e.crN = 0; }
+    else if (dd < e.crBest - 3) { e.crBest = dd; e.crT = 0; }
+    else if (sp > 3 && (e.crT += dt) > 1.2) {
+      e.crT = 0; e.crBest = dd; e.crN++;
+      if (e.crN === 1) { e.passT = 2.5; e.passSide = -(e.passSide || 1); }
+      else { e.crNav = 8; e.nav = null; e.passT = 0; }
+      e.stuck = 0;
+      return;
+    }
     if (d2 < 14 * 14 || (behind && d2 < 36 * 36)) e.cpi++;
     if (e.stuck > 2.5 && !this.onScreenResident(e) && !this.onScreenResident({x:pt[0],y:pt[1]})) { e.x = pt[0]; e.y = pt[1]; e.stuck = 0; }
+  },
+  /* sokak atlısı geldiği yoldan döner */
+  cityTurnBack(e) {
+    e.cpts = e.cpts.slice().reverse();
+    e.cpi = Math.max(1, e.cpts.length - e.cpi);
+    e.streetWait = e.passT = e.blockT = 0;
   },
 };

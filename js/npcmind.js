@@ -278,6 +278,15 @@ const REACT = {
   corpse: ['Aman Tanrım!', 'Biri şerifi çağırsın!', 'Bakamıyorum...', 'Kim yaptı bunu?'],
   rainHurry: ['Of, yine yağmur!', 'Şapkam ıslanacak!'],
   bump: ['Önüne bak!', 'Pardon!', 'Dikkat!', 'Yavaş!'],
+  // gezinmenin sesli düşünmesi (NpcNav.navThink): yolu kesen, çıkmaz yer, vazgeçme, attan inme
+  navHorse: ['Şu at da tam yolun ortasında.', 'Kimin atı bu? Yolu kapatmış.', 'Çekil bakalım, koca hayvan.'],
+  navWagon: ['Araba yolu kesmiş, dolanayım.', 'Bu arabayı buraya kim bıraktı?'],
+  navPlayer: ['Müsaade eder misin?', 'Bir izin ver de geçeyim.', 'Yolumu kesiyorsun, dostum.'],
+  navNpc: ['Pardon, geçebilir miyim?', 'Biraz yol açar mısın?'],
+  navStuck: ['Buradan geçilmiyor.', 'Öbür taraftan dolanayım.', 'Hmm, burası çıkmaz.'],
+  navGiveUp: ['Neyse, sonra bakarım.', 'Boş ver, başka zaman.'],
+  navLocked: ['Kilitli.', 'Kapı kapalı, olmadı.', 'Kimse yok galiba.'],
+  navAlight: ['Atla buradan geçilmez, yürüyeceğim.', 'Atı burada bırakıyorum!'],
   laughAlone: ['Ha ha ha!', 'Hah!', 'Hıh hıh.'],
 };
 
@@ -318,21 +327,22 @@ const WildPath = {
     return out;
   },
   /* px koordinatlarında nokta listesi (son nokta hedef ya da ona en yakın yer) ya da null. */
-  find(ax, ay, bx, by, r = 4.2) {
-    const t0 = performance.now(), res = this.route(ax, ay, bx, by, r);
+  find(ax, ay, bx, by, r = 4.2, avoid = null) {
+    const t0 = performance.now(), res = this.route(ax, ay, bx, by, r, avoid);
     if (TownPath.spentF !== G.fno) { TownPath.spentF = G.fno; TownPath.spent = 0; }
     TownPath.spent += performance.now() - t0;
     return res;
   },
-  route(ax, ay, bx, by, r) {
+  /* avoid: kaçınılacak noktalar ([{x, y, r}], TownPath.masked gibi): varken önbellek kullanılmaz */
+  route(ax, ay, bx, by, r, avoid) {
     this.fresh();
     const c = this.cls(r), rr = this.R[c];
-    if (TownPath.walkable([ax, ay], [bx, by], rr)) return [[bx, by]];   // düz yol açık: arama yok
+    if (TownPath.walkable([ax, ay], [bx, by], rr, avoid)) return [[bx, by]];   // düz yol açık: arama yok
     const sx = ax >> 4, sy = ay >> 4;
     let ex = bx >> 4, ey = by >> 4, far = false;
     const span = Math.max(Math.abs(ex - sx), Math.abs(ey - sy)), lim = this.MAX - 2 * this.PAD;
     if (span > lim) { const k = lim / span; ex = sx + Math.round((ex - sx) * k); ey = sy + Math.round((ey - sy) * k); far = true; }
-    const key = c + ':' + sx + ',' + sy + '>' + ex + ',' + ey, hit = this.cache.get(key);
+    const key = c + ':' + sx + ',' + sy + '>' + ex + ',' + ey, hit = avoid ? null : this.cache.get(key);
     let raw, partial;
     if (hit && G.t - hit.t < 3) { raw = hit.raw; partial = hit.partial; }
     else {
@@ -341,18 +351,18 @@ const WildPath = {
       const w = x1 - x0 + 1, h = y1 - y0 + 1, g = this.grid(w, h);
       g.x0 = x0; g.y0 = y0; g.w = w; g.h = h;
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) g.pass[y * w + x] = this.passAt(x0 + x, y0 + y, c);
+      if (avoid) TownPath.maskInto(g.pass, x0, y0, w, h, avoid, rr);
       const s = TownPath.near(g, sx - x0, sy - y0), e = TownPath.near(g, ex - x0, ey - y0) || TownPath.near(g, ex - x0, ey - y0);
       if (!s) { raw = null; partial = false; }
       else {
         const res = this.astar(g, s, e || [clamp(ex - x0, 0, w - 1), clamp(ey - y0, 0, h - 1)], !e);
         raw = res ? res.pts : null; partial = !!(res && res.partial);
       }
-      this.cache.set(key, { t: G.t, raw, partial });
-      if (this.cache.size > 300) this.cache.delete(this.cache.keys().next().value);
+      if (!avoid) { this.cache.set(key, { t: G.t, raw, partial }); if (this.cache.size > 300) this.cache.delete(this.cache.keys().next().value); }
     }
     if (!raw || !raw.length) return null;
     partial = partial || far;
-    const out = TownPath.simplify([[ax, ay], ...raw, ...(partial ? [] : [[bx, by]])], rr);
+    const out = TownPath.simplify([[ax, ay], ...raw, ...(partial ? [] : [[bx, by]])], rr, avoid);
     out.partial = partial;
     return out;
   },
@@ -415,13 +425,14 @@ const WildPath = {
   },
 };
 
-const AVOID = { steer: 0, slow: 1, wait: false };   // avoidSteer'in sonucu (her çağrıda aynı nesne)
+const INT_PASS = [[3.8, true], [2.5, true], [2.5, false]];   // bina içi yol: gövde payı ve kenar denetimi (sırayla denenir)
+const AVOID = { steer: 0, slow: 1, wait: false, who: null };   // avoidSteer'in sonucu (her çağrıda aynı nesne); who: önünü kesen
 const NpcNav = {
   /* e'yi (x, y) hedefine yürüt. 'arrived' | 'moving' | 'fail' döner. */
   navStep(e, x, y, dt, sp, opt) {
     let N = e.nav;
-    if (!N || Math.abs(N.tx - x) > 18 || Math.abs(N.ty - y) > 18) N = e.nav = { tx: x, ty: y, route: null, ri: 0, fails: 0, stuckT: 0 };
-    const W = this.world;
+    if (!N || Math.abs(N.tx - x) > 18 || Math.abs(N.ty - y) > 18) N = e.nav = { tx: x, ty: y, route: null, ri: 0, fails: 0, stuckT: 0, block: null };
+    const W = this.world, mt = !!e.mounted;
     if (!N.route) {
       // bu karede yol bulmaya bütçe kadar zaman harcandıysa rota sonraki kareye kalır (en çok 8 kare bekler)
       if (TownPath.busy() && (N.wait = (N.wait || 0) + 1) <= 8) return 'moving';
@@ -435,24 +446,36 @@ const NpcNav = {
       else {
         const out = !!(B && B.door), sx = out ? B.door.x : e.x, sy = out ? B.door.y + 8 : e.y;
         const gx = into ? TB.door.x : x, gy = into ? TB.door.y + 8 : y;
-        // kasabada kasaba ızgarası; dışarıda (ya da ızgara yol bulamazsa) kaya, ağaç ve uçurumların etrafından karo yolu
-        let R = t ? TownPath.find(t, sx, sy, gx, gy) : null;
-        if (!R) R = WildPath.find(sx, sy, gx, gy, e.mounted ? WildPath.R[1] : 4.2);
+        // kasabada kasaba ızgarası; dışarıda (ya da ızgara yol bulamazsa) kaya, ağaç ve uçurumların etrafından karo yolu.
+        // Atlının rotası atın gövdesiyle (dar aralıktan geçmez). Takılınca öğrenilen engeller (N.block: sıkıştığı yer,
+        // yolu kesen duran at, araba ya da kişi) rotada aşılmaz; onlarla yol çıkmazsa engelsiz denenir
+        const rr = mt ? WildPath.R[1] : 4.2, AV = this.blockLive(N);
+        let R = t ? TownPath.find(t, sx, sy, gx, gy, rr, AV) : null;
+        if (!R && t && AV) R = TownPath.find(t, sx, sy, gx, gy, rr);
+        if (!R) R = WildPath.find(sx, sy, gx, gy, rr, AV);
+        if (!R && AV) R = WildPath.find(sx, sy, gx, gy, rr);
         N.partial = !!(R && R.partial);
         N.route = this.bendRoute(e, R || [[gx, gy]]); N.ri = 0;
-        if (into) N.route.push([TB.door.x, TB.door.y - 10], ...this.interiorRoute(TB, TB.door.x, TB.door.y - 10, x, y));
+        // kapısı kapalı (kilitli, kapanmış) yapının içindeki hedef: kapıya kadar gider, kapıyı yoklar; orada vazgeçer ('fail',
+        // çağıran başka plan seçer). Kapıya dayanıp içeri girmeye çalışmaz
+        if (into && !this.doorOpen(TB)) N.locked = true;
+        else if (into) N.route.push([TB.door.x, TB.door.y - 10], ...this.interiorRoute(TB, TB.door.x, TB.door.y - 10, x, y));
         if (out) N.route.unshift(...this.interiorRoute(B, e.x, e.y, B.door.x, B.door.y - 10), [B.door.x, B.door.y + 8]);
       }
+      this.navSuf(N);
     }
     const wp = N.route[N.ri], last = N.ri >= N.route.length - 1;
     const d2 = dist2(e.x, e.y, wp[0], wp[1]), d = Math.sqrt(d2);
     // köşeyi yuvarla: ara noktaya yaklaşınca, bir sonrakine düz yol varsa erkenden ona dön
     const nx = N.route[N.ri + 1];
-    const cr = e.mounted ? 7 : e.r + 0.5;   // gövde payı: atlı geniş
-    const early = !last && d < 15 && nx && (N.peek === N.ri || (N.peek = N.ri, N.peekOk = TownPath.walkable([e.x, e.y], nx, cr))) && N.peekOk;
-    if (d2 < (last ? (opt && opt.near ? opt.near * opt.near : 25) : 64) || early) {
+    const cr = mt ? 7 : e.r + 0.5;   // gövde payı: atlı geniş
+    // atlı geniş döner (at yerinde dönemez): ara noktaya daha uzaktan varmış sayılır, dönüşe erken girer; yoksa noktanın
+    // çevresinde dönüp durur
+    const early = !last && d < (mt ? 28 : 15) && nx && (N.peek === N.ri || (N.peek = N.ri, N.peekOk = TownPath.walkable([e.x, e.y], nx, cr))) && N.peekOk;
+    const nr = last ? (opt && opt.near ? opt.near : 5) : 8, ar = mt ? Math.max(nr, last ? 12 : 16) : nr;
+    if (d2 < ar * ar || early) {
       N.ri++; N.best = Infinity; N.noProg = 0;
-      if (N.ri >= N.route.length) { e.nav = null; e.mv = 0; return 'arrived'; }
+      if (N.ri >= N.route.length) return this.navDone(e, N);
       return 'moving';
     }
     // kalabalıktan kaçarken rotadan saptıysa ve önündeki ara noktaya düz yol kalmadıysa yeniden rota
@@ -464,8 +487,17 @@ const NpcNav = {
     }
     // ilerleme takibi: duvar boyunca kayıyor, dönüp duruyor ya da itişiyorsa takılmış say
     if (d < (N.best === undefined ? Infinity : N.best) - 1.5) { N.best = d; N.noProg = 0; } else N.noProg = (N.noProg || 0) + dt;
-    if (last && d < 16 && N.noProg > 0.8) { e.nav = null; e.mv = 0; return 'arrived'; }
-    if (N.noProg > 1.6) { N.noProg = 0; N.best = Infinity; e.stuck = 1; }
+    // ilerleme bekçisi (bütün yol için): hedefe kalan rota uzunluğu 5 sn kısalmadıysa (ara noktanın çevresinde dönüyor,
+    // aynı rotayı yeniden çizip aynı yere dönüyor) takılmış say. Önü kesik bekleyen sayılmaz
+    const rem = d + (N.suf && N.suf[N.ri] !== undefined ? N.suf[N.ri] : 0);
+    if (rem < (N.remBest === undefined ? Infinity : N.remBest) - 4) { N.remBest = rem; N.remT = 0; }
+    else if (!(N.waitT > 0)) N.remT = (N.remT || 0) + dt;
+    // takılma işareti yerel tutulur: e.stuck'ı walk() yürüyebildiği karede sıfırlar (duvar boyunca kayan, ileri geri
+    // giden takılmış sayılmazdı)
+    let stuckNow = false;
+    if (N.remT > 5) { N.remT = 0; N.remBest = rem; stuckNow = true; }
+    if (last && d < 16 && N.noProg > 0.8) return this.navDone(e, N);
+    if (N.noProg > 1.6) { N.noProg = 0; N.best = Infinity; stuckNow = true; }
     // doğal yürüyüş: herkes kendi şeridinden (rota çizgisinin biraz yanından) yürür, yönü hafifçe salınır
     const gt = this.gait(e);
     // şerit hedefi her ara nokta için bir kez hesaplanır; oraya düz yol yoksa rota noktası kullanılır
@@ -484,33 +516,163 @@ const NpcNav = {
       const wa = gt.wa * (e.walkStyle === 'drunk' ? 3.2 : 1), wob = Math.sin(this.t * gt.wf + gt.seed) * wa + Math.sin(this.t * gt.wf * 2.7 + gt.seed * 3) * wa * 0.35;
       if (!this.world.blocked(e.x + Math.cos(a + wob * 2) * 9, e.y + Math.sin(a + wob * 2) * 9, e.r)) a += wob;
     }
-    const av = this.avoidSteer(e, a, opt && opt.ignore), avSteer = av.steer, avSlow = av.slow, avWait = av.wait;   // ortak nesne: hemen kopyala
+    const av = this.avoidSteer(e, a, opt && opt.ignore), avSteer = av.steer, avSlow = av.slow, avWait = av.wait, avWho = av.who;   // ortak nesne: hemen kopyala
     // uzun bekleyen (dar kapıda karşısındaki çekilmiyor) yana kaymaz, yavaşça düz ilerler: yana kayış pervaza sürtüp
     // takılmaya, yeniden rotaya ve yeniden beklemeye döner (sıkışan gövdeler kısa süre birbirinin içinden geçer: ghostT)
     if (!(avWait && (N.waitT || 0) >= 1.6)) a += avSteer;
-    // dönüş hızı sınırlı: köşeler kavisle alınır; ters yöne dönerken olduğu yerde yavaşlar
-    const turn = Math.abs(angDiff(e.ang, a));
+    // dönüş hızı sınırlı: köşeler kavisle alınır; ters yöne dönerken olduğu yerde yavaşlar (atlıda atın burnu ölçüdür)
+    const turn = Math.abs(angDiff(mt && e.hAng !== undefined ? e.hAng : e.ang, a));
     e.ang = turnTo(e.ang, a, dt * (Math.abs(avSteer) > 0.3 ? 8 : 4.6));
-    if (avWait) { e.mv = 0; N.waitT = (N.waitT || 0) + dt; if (N.waitT < 1.6) return 'moving'; }
+    if (avWait) {
+      e.mv = 0; N.waitT = (N.waitT || 0) + dt;
+      // önünü kesen kıpırdamıyorsa (bağlı at, park etmiş araba, yerinde duran kişi) beklemek boşuna: etrafından yeni rota.
+      // Bina içinde değil (iç rota engeli bilmez, dar yerde dolanacak yer yok). Engel zaten hatırlanıyorsa (yeni rota da
+      // ondan geçiyor: dar geçit, kapı önü) yeniden rota boşuna: biraz bekleyip yanından sıyrılarak geçer (oyuncu değilse
+      // gövdeler kısa süre birbirinin içinden geçer; oyuncuyu iterek geçer)
+      const stat = N.waitT > 0.7 && avWho && this.isStatic(avWho);
+      if (stat && !W.indoorPx(e.x, e.y) && !(N.block && N.block.some(b => Math.abs(b.x - avWho.x) < 6 && Math.abs(b.y - avWho.y) < 6))) {
+        this.blockOf(N, avWho);
+        N.route = null; N.waitT = 0; N.best = Infinity;
+        this.navThink(e, avWho.kind === 'horse' ? 'horse' : avWho.kind === 'wagon' ? 'wagon' : avWho === this.player ? 'player' : 'npc');
+        return 'moving';
+      }
+      if (N.waitT < 1.6) return 'moving';
+      if (stat && avWho !== this.player) e.ghostT = Math.max(e.ghostT || 0, this.t + 1.2);
+    }
     else N.waitT = 0;
     // kişisel hız, zamanla hafif değişen tempo, kalkışta hızlanma, varışta yavaşlama
     N.acc = Math.min(1, (N.acc || 0.25) + dt * 2.2);
     let k = gt.k * (1 + 0.09 * Math.sin(this.t * 0.37 + gt.seed)) * N.acc * (turn > 1.5 ? 0.35 : turn > 0.8 ? 0.7 : 1);
     if (last && d < 22) k *= 0.45 + 0.55 * d / 22;
+    if (mt && turn > 0.5 && d < 48) k *= 0.45;   // atlı yakındaki noktaya keskin dönüyor: yavaşlar, geniş daire çizmez
     const ox = e.x, oy = e.y;
     e.walk(dt, sp * avSlow * k);
     // duvara sürtünerek yavaş kayma da takılmadır (ilerliyor görünse bile)
     const want = sp * avSlow * k * e.slow() * dt;
     if (Math.hypot(e.x - ox, e.y - oy) < want * 0.45) N.slowT = (N.slowT || 0) + dt; else N.slowT = Math.max(0, (N.slowT || 0) - dt * 0.5);
-    if (N.slowT > 0.7) { N.slowT = 0; e.stuck = 1; }
-    // takılma: yeniden rota, sonra en yakın boş yer, sonra vazgeç
-    if (e.stuck > 0.55) {
+    if (N.slowT > 0.7) { N.slowT = 0; stuckNow = true; }
+    // takılma: takıldığı yeri ve çevresindeki duran engelleri hatırlayıp yeniden rota (aynı rotayı yeniden denemez),
+    // sonra en yakın boş yer, sonra vazgeç
+    if (stuckNow || e.stuck > 0.55) {
       e.stuck = 0; N.fails++;
-      if (last && d2 < 20 * 20) { e.nav = null; return 'arrived'; }
+      if (last && d2 < 20 * 20) return this.navDone(e, N);
+      const ha = mt && e.hAng !== undefined ? e.hAng : e.ang;
+      this.addBlock(N, e.x + Math.cos(ha) * (cr + 4), e.y + Math.sin(ha) * (cr + 4), 5);
+      this.staticBlocks(e, N);
+      if (N.fails === 1) this.navThink(e, 'stuck');
+      // atlı kasabada iki kez takıldıysa (at dar arada dönemez, duvar dibine sıkıştı) çağıran karar versin: kanun adamı ve
+      // haydut atından iner (navGo, fleeStep), öbürü başka yol ya da başka hedef dener
+      if (mt && N.fails >= 2 && W.townAt(e.x, e.y, 10)) { e.nav = null; return 'fail'; }
       if (N.fails <= 2) N.route = null;
-      else if (N.fails <= 3) { const f = this.freeNear(e.x, e.y, cr + 1); if (f) { N.route = [f, ...N.route.slice(N.ri)]; N.ri = 0; } else N.route = null; }
+      else if (N.fails <= 3) { const f = this.freeNear(e.x, e.y, cr + 1); if (f) { N.route = [f, ...N.route.slice(N.ri)]; N.ri = 0; this.navSuf(N); } else N.route = null; }
       else { e.nav = null; return 'fail'; }
     }
+    return 'moving';
+  },
+  /* rotanın sonu: varıldı; kilitli kapıya kadar gidilmişse vazgeçilir */
+  navDone(e, N) {
+    e.nav = null; e.mv = 0;
+    if (!N.locked) return 'arrived';
+    this.navThink(e, 'locked');
+    e.navWhy = 'locked';
+    return 'fail';
+  },
+  /* kalan yol: her ara noktadan sona kadarki rota uzunluğu (navStep'in ilerleme bekçisi için) */
+  navSuf(N) {
+    const RT = N.route, suf = N.suf = new Float32Array(RT.length);
+    for (let i = RT.length - 2; i >= 0; i--) suf[i] = suf[i + 1] + Math.hypot(RT[i + 1][0] - RT[i][0], RT[i + 1][1] - RT[i][1]);
+  },
+  /* ---- takılma hafızası: NPC'nin bu hedefe giderken öğrendiği engeller (15 sn geçerli, en çok 8) ---- */
+  addBlock(N, x, y, r) {
+    const B = N.block || (N.block = []);
+    for (const b of B) if (Math.abs(b.x - x) < 6 && Math.abs(b.y - y) < 6) { b.t = this.t; b.r = Math.max(b.r, r); return; }
+    B.push({ x, y, r, t: this.t });
+    if (B.length > 8) B.shift();
+  },
+  blockLive(N) {
+    const B = N.block;
+    if (!B || !B.length) return null;
+    for (let i = B.length - 1; i >= 0; i--) if (this.t - B[i].t > 15) B.splice(i, 1);
+    return B.length ? B : null;
+  },
+  /* Kıpırdamayan engel mi: binicisiz ve duran at, duran araba, rotası olmayan ve yürümeyen kişi, duran oyuncu */
+  isStatic(o) {
+    if (!o) return false;
+    if (o === this.player) return !o.riding && !(o.mv > 0.15);
+    if (o.kind === 'horse') return !o.rider && !((o.spd || 0) > 3);
+    if (o.kind === 'wagon') return !((o.spd || 0) > 3);
+    if (o.kind === 'npc') return !o.dead && !o.nav && !(o.mv > 0.05);
+    return false;
+  },
+  /* Takılan NPC'nin çevresindeki (36 px; arabada atlarıyla gövdesinin herhangi bir yeri) duran atlar, arabalar ve kişiler:
+     yeni rota onların etrafından */
+  staticBlocks(e, N) {
+    for (const o of this.ents) {
+      if (o === e || o.remove || (o.kind !== 'horse' && o.kind !== 'wagon' && o.kind !== 'npc')) continue;
+      const m = o.kind === 'wagon' ? 72 : 36;
+      if (Math.abs(o.x - e.x) > m || Math.abs(o.y - e.y) > m || !this.isStatic(o)) continue;
+      if (o.kind === 'wagon' && o.penAt(e.x, e.y, 36 - e.r) <= 0) continue;
+      this.blockOf(N, o);
+    }
+  },
+  /* duran engeli takılma hafızasına ekler: araba atlarıyla ve gövdesiyle (üç çemberi ve atlarla gövde arasındaki ok), at, kişi */
+  blockOf(N, o) {
+    if (o.kind === 'wagon' && o.circles) {
+      const C = o.circles();
+      for (let k = 0; k < 3; k++) this.addBlock(N, C[k][0], C[k][1], C[k][2] + 1);
+      this.addBlock(N, (C[0][0] + C[1][0]) / 2, (C[0][1] + C[1][1]) / 2, 5);
+    } else this.addBlock(N, o.x, o.y, o.kind === 'horse' ? 9 : 5);
+  },
+  /* Gezinirken sesli düşünme (REACT.nav*): yolu kesen at, araba ya da kişi, çıkmaz yer, vazgeçme, attan inme. Seyrek
+     (kişi başına 25 sn, herkes için 5 sn), yalnız oyuncunun yakınında ve ekranda; çatışmadaki ya da kaçan söylenmez */
+  navThink(e, kind) {
+    const P = this.player, L = REACT['nav' + kind[0].toUpperCase() + kind.slice(1)];
+    if (!P || !L || e.talk || e.dead || e.state === 'flee' || (e.hostile && kind !== 'alight')) return false;
+    if (this.t < (e.thinkT || 0) || this.t < (this._thinkT || 0)) return false;
+    if (dist2(e.x, e.y, P.x, P.y) > 240 * 240 || !this.onScreen(e.x, e.y, -10)) return false;
+    if (!chance(kind === 'player' || kind === 'alight' ? 0.85 : 0.5)) return false;
+    e.thinkT = this.t + 25; this._thinkT = this.t + 5;
+    Bubbles.add(e, pick(L), 2.4);
+    return true;
+  },
+  /* Yol bularak git ama yol bulunamayınca duvara dayanma: navStep 'fail' dönünce (çıkmaz, kapalı yer, sıkışma) hedefe
+     düz yürümez. Atlı kanun adamı ya da haydut kasabada atından inip yaya sürer; öbürleri hedefe düz yol açıksa yürür,
+     değilse engelin kenarından kısa süre dolanır, o da olmazsa durup hedefe bakar ve 2-3 sn sonra yeniden yol arar.
+     Dönüş navStep gibi; vazgeçilen denemenin sonunda bir kez 'fail' (çağıran planını değiştirebilir). */
+  navGo(e, x, y, dt, sp, opt) {
+    let F = e.navFb;
+    if (F && (Math.abs(F.x - x) > 24 || Math.abs(F.y - y) > 24)) F = e.navFb = null;   // hedef değişti
+    if (!F) {
+      const r = this.navStep(e, x, y, dt, sp, opt);
+      if (r !== 'fail') return r;
+      if (e.navWhy === 'locked') { e.navWhy = null; return 'fail'; }   // kapı kilitli: dolanmanın anlamı yok
+      if (e.mounted && (e.hostile || e.isLaw) && this.world.townAt(e.x, e.y, 10)) {
+        this.navThink(e, 'alight'); e.alight(); e.nav = null;
+        return 'moving';
+      }
+      F = e.navFb = { x, y, t: 0, side: 0 };
+    }
+    return this.navFallback(e, F, dt, sp);
+  },
+  navFallback(e, F, dt, sp) {
+    const W = this.world, cr = e.mounted ? 7 : e.r + 0.5, a = Math.atan2(F.y - e.y, F.x - e.x);
+    F.t += dt;
+    if (F.t < 2.5) {
+      // hedefe düz yol açık (engel yolu kesmiyor): yürü
+      if (this.segFree([e.x, e.y], [F.x, F.y], cr) && !W.isWaterPx(F.x, F.y)) { e.ang = turnTo(e.ang, a, dt * 6); e.walk(dt, sp * 0.85); return 'moving'; }
+      // engelin kenarından dolan: hedef yönünden başlayıp bir yana doğru ilk açık yön (taraf bir kez seçilir: açık olan)
+      if (!F.side) {
+        const free = (b) => !W.blocked(e.x + Math.cos(b) * 14, e.y + Math.sin(b) * 14, cr);
+        F.side = free(a + 1) && !free(a - 1) ? 1 : free(a - 1) && !free(a + 1) ? -1 : (e.id & 1 ? 1 : -1);
+      }
+      for (let k = 1; k <= 8; k++) {
+        const b = a + F.side * k * 0.35, px = e.x + Math.cos(b) * 12, py = e.y + Math.sin(b) * 12;
+        if (!W.blocked(px, py, cr) && !W.isWaterPx(px, py) && !W.indoorPx(px, py)) { e.ang = turnTo(e.ang, b, dt * 6); e.walk(dt, sp * 0.7); return 'moving'; }
+      }
+    }
+    // dur, hedefe bak; biraz sonra yeniden yol aranır
+    e.mv = 0; e.ang = turnTo(e.ang, a, dt * 4);
+    if (F.t > 4) { e.navFb = null; e.nav = null; this.navThink(e, 'giveUp'); return 'fail'; }
     return 'moving';
   },
   /* Bina içinde karo yolu (genişlik öncelikli arama): iç döşeme karoları; duvarlar, tezgâh, raf ve masalar engel. Başlangıç
@@ -520,23 +682,38 @@ const NpcNav = {
     const sx = x0 >> 4, sy = y0 >> 4, gx = x1 >> 4, gy = y1 >> 4;
     const inR = (tx, ty) => tx >= X0 && ty >= Y0 && tx < X0 + bw && ty < Y0 + bh;
     if (!inR(sx, sy) || !inR(gx, gy)) return [[x1, y1]];
-    const id = (tx, ty) => (ty - Y0) * bw + (tx - X0), prev = new Int32Array(bw * bh).fill(-2);
-    const free = (tx, ty) => { const cx = tx * TS + 8, cy = ty * TS + 8; return W.buildingAtPx(cx, cy) === b && !W.blocked(cx, cy, 2.5); };
-    const q = [id(sx, sy)], g = id(gx, gy);
-    prev[q[0]] = -1;
-    for (let h = 0; h < q.length && prev[g] === -2; h++) {
-      const k = q[h], tx = X0 + k % bw, ty = Y0 + ((k / bw) | 0);
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = tx + dx, ny = ty + dy;
-        if (!inR(nx, ny)) continue;
-        const j = id(nx, ny);
-        if (prev[j] !== -2 || (j !== g && !free(nx, ny))) continue;
-        prev[j] = k; q.push(j);
+    const id = (tx, ty) => (ty - Y0) * bw + (tx - X0), prev = new Int32Array(bw * bh);
+    // önce gövde payıyla: karonun ortası ve iki karonun arasındaki kenar (bölme duvar, koltuk, tezgâh ucu) gövdeye açık
+    // olmalı; yol çıkmazsa (dar köşede duruyor) daha ince payla ama kenar yine denetlenerek (bölme duvarın içinden
+    // geçmesin), o da olmazsa eski gevşek ölçüyle (yalnız karo ortaları)
+    const g = id(gx, gy);
+    for (const [r, edge] of INT_PASS) {
+      // hedef karonun kendisi dolu olabilir (oturak, tezgâh): ortası denetlenmez, ama ona geçilen kenar yine denetlenir
+      const free = (tx, ty, ox, oy, goal) => {
+        const cx = tx * TS + 8, cy = ty * TS + 8;
+        if (!goal && (W.buildingAtPx(cx, cy) !== b || W.blocked(cx, cy, r))) return false;
+        return !edge || !W.blocked(cx - ox * 8, cy - oy * 8, r);
+      };
+      prev.fill(-2);
+      const q = [id(sx, sy)];
+      prev[q[0]] = -1;
+      for (let h = 0; h < q.length && prev[g] === -2; h++) {
+        const k = q[h], tx = X0 + k % bw, ty = Y0 + ((k / bw) | 0);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = tx + dx, ny = ty + dy;
+          if (!inR(nx, ny)) continue;
+          const j = id(nx, ny);
+          if (prev[j] !== -2 || !free(nx, ny, dx, dy, j === g)) continue;
+          prev[j] = k; q.push(j);
+        }
       }
+      if (prev[g] !== -2) return this.interiorPath(prev, g, q[0], X0, Y0, bw, x1, y1);
     }
-    if (prev[g] === -2) return [[x1, y1]];
+    return [[x1, y1]];
+  },
+  interiorPath(prev, g, s, X0, Y0, bw, x1, y1) {
     const path = [];
-    for (let k = prev[g]; k !== -1 && k !== q[0]; k = prev[k]) path.push([(X0 + k % bw) * TS + 8, (Y0 + ((k / bw) | 0)) * TS + 8]);
+    for (let k = prev[g]; k !== -1 && k !== s; k = prev[k]) path.push([(X0 + k % bw) * TS + 8, (Y0 + ((k / bw) | 0)) * TS + 8]);
     path.reverse(); path.push([x1, y1]);
     return path;
   },
@@ -586,7 +763,7 @@ const NpcNav = {
      fonksiyona geçerken kutulanıp çöp olur). Sonuç hep aynı nesneye (AVOID) yazılır; çağıran değerleri hemen okur. */
   avoidSteer(e, a, ignore) {
     const fx = Math.cos(a), fy = Math.sin(a), P = this.player, E = this.ents, ex = e.x, ey = e.y, er = e.r + 2.5;
-    let steer = 0, slow = 1, wait = false;
+    let steer = 0, slow = 1, wait = false, who = null, wf = 1e9;
     for (let i = -1; i < E.length; i++) {
       let o, rr, n = 1;   // n: çember sayısı (arabada iki: atlar ve gövde)
       if (i < 0) {
@@ -616,11 +793,11 @@ const NpcNav = {
         if (o !== P && o.kind === 'npc' && o.id > e.id && o.nav && Math.cos(o.ang - a) < -0.5) continue;
         // karşıdan gelen ya da duran: sağdan geç (ortadaysa sağ, yandaysa uzak taraf)
         steer += (Math.abs(lat) < 1.2 ? 1 : -Math.sign(lat)) * (1 - fwd / 26) * 0.9;
-        if (fwd < R + 2) { if (slow > 0.35) slow = 0.35; if (fwd < R && Math.abs(lat) < R * 0.6) wait = true; }
+        if (fwd < R + 2) { if (slow > 0.35) slow = 0.35; if (fwd < R && Math.abs(lat) < R * 0.6) { wait = true; if (fwd < wf) { wf = fwd; who = o; } } }
       }
     }
     // bekleyen biri sonsuza dek beklemesin: iki kişi karşı karşıya kalırsa sağa kayar
-    AVOID.steer = clamp(steer, -1.3, 1.3); AVOID.slow = slow; AVOID.wait = wait;
+    AVOID.steer = clamp(steer, -1.3, 1.3); AVOID.slow = slow; AVOID.wait = wait; AVOID.who = who;
     return AVOID;
   },
   /* Kasabada ulaşılabilir rastgele bir nokta (A* ızgarasından) */
@@ -637,7 +814,25 @@ const NpcNav = {
   },
   /* Kaçış: kasabada tehlikeden uzak, ulaşılabilir bir noktaya koş; dışarıda uzaklaş */
   fleeStep(e, fx, fy, dt, sp) {
-    const W = this.world, t = W.townAt(e.x, e.y, 10);
+    const W = this.world, t = W.townAt(e.x, e.y, 10), B = W.buildingAtPx(e.x, e.y);
+    // kapısı kapalı yapının içinde (üyelere açık kulüp, kilitlenmiş dükkân): dışarı kaçamaz, kapıya yığılmaz; içeride
+    // tehditten en uzak köşeye gidip orada siner
+    if (B && B.door && !this.doorOpen(B)) {
+      const F = e.fleePt;
+      if (!F || !F.inB || (F.t -= dt) <= 0) {
+        let best = null, bd = -1;
+        for (let k = 0; k < 14; k++) {
+          const x = (B.x + 1 + Math.random() * (B.w - 2)) * TS, y = (B.y + 1 + Math.random() * (B.h - 2)) * TS;
+          if (W.buildingAtPx(x, y) !== B || W.blocked(x, y, 5)) continue;
+          const d = dist2(x, y, fx, fy);
+          if (d > bd) { bd = d; best = { x, y }; }
+        }
+        e.fleePt = best ? { x: best.x, y: best.y, t: 8, inB: true } : null;
+      }
+      const G2 = e.fleePt;
+      if (!G2 || dist2(e.x, e.y, G2.x, G2.y) < 12 * 12 || this.navStep(e, G2.x, G2.y, dt, sp * 0.6) !== 'moving') { e.mv = 0; e.ang = turnTo(e.ang, Math.atan2(fy - e.y, fx - e.x), dt * 4); }
+      return;
+    }
     if (t) {
       if (!e.fleePt || dist2(e.x, e.y, e.fleePt.x, e.fleePt.y) < 16 * 16 || (e.fleePt.t -= dt) <= 0) {
         const away = Math.atan2(e.y - fy, e.x - fx);
@@ -649,7 +844,14 @@ const NpcNav = {
         }
         e.fleePt = best ? { x: best.x, y: best.y, t: 6 } : null;
       }
-      if (e.fleePt) { if (this.navStep(e, e.fleePt.x, e.fleePt.y, dt, sp) === 'fail') e.fleePt = null; return; }
+      if (e.fleePt) {
+        if (this.navStep(e, e.fleePt.x, e.fleePt.y, dt, sp) === 'fail') {
+          e.fleePt = null;
+          // atla sıkıştı: kanun adamı ya da haydut atı bırakıp yaya kaçar
+          if (e.mounted && (e.hostile || e.isLaw)) e.alight();
+        }
+        return;
+      }
     }
     let a = Math.atan2(e.y - fy, e.x - fx);
     if (e.stuck > 0.5 && !(e.detourT > 0)) { e.detour = (chance(0.5) ? 1 : -1) * rnd(1.1, 1.8); e.detourT = rnd(0.6, 1.1); e.stuck = 0; }

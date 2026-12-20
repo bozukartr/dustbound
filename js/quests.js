@@ -1653,7 +1653,7 @@ Object.assign(Story, {
       if (h && (e.horseT = (e.horseT || 0) + dt) < 12) {
         // atın gövdesi uzun: yanına (eyerin hizasına) gelince biner
         if (dist2(e.x, e.y, h.x, h.y) > 20 * 20) {
-          if (this.navStep(e, h.x, h.y, dt, 84, { near: 16 }) === 'fail') { e.ang = turnTo(e.ang, Math.atan2(h.y - e.y, h.x - e.x), dt * 6); e.walk(dt, 84); }
+          this.navGo(e, h.x, h.y, dt, 84, { near: 16 });
           return true;
         }
         // atına atladı: yanından eyere sıçrar (js/juice.js hop), sıçrama bitince kaçar

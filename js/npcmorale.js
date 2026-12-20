@@ -67,8 +67,7 @@ const NpcMorale = {
     if (e.fleeing) {
       if (sees) { this.npcSurrender(e); return true; }   // kaçarken yakalandı
       e.cov = null; e.lookAt = null;
-      if (e.mounted) { e.ang = turnTo(e.ang, Math.atan2(e.y - P.y, e.x - P.x), dt * 4); e.walk(dt, 140); }
-      else this.fleeStep(e, P.x, P.y, dt, 84);
+      this.fleeStep(e, P.x, P.y, dt, e.mounted ? 140 : 84);   // atlı da yol bularak kaçar (binaya dalmaz)
       if (pd > 700 && !this.onScreen(e.x, e.y, 40)) { e.remove = true; this.qEvent('fled', e); }   // kaçıp gitti
       return true;
     }

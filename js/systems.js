@@ -1253,6 +1253,15 @@ const GameSystems = {
     C.set(b, { r: kr, t: this.t });
     return kr;
   },
+  /* e'nin gövdesi b'nin kapı karosuna değiyor mu (eşikte duruyor) */
+  onDoor(e, b) {
+    const W = this.world, r = e.r || 4;
+    for (let k = 0; k < 4; k++) {
+      const x = e.x + (k & 1 ? r : -r), y = e.y + (k & 2 ? r : -r), i = (y >> 4) * WW + (x >> 4);
+      if (W.solid[i] === 3 && W.buildings[W.bid[i]] === b) return true;
+    }
+    return false;
+  },
   doorOpen(b) {
     if (!b) return true;
     if (this.insideB === b || (b.def && b.def.ruin)) return true;   // harabenin kapısı menteşesinden sarkıyor
@@ -2229,7 +2238,8 @@ const GameSystems = {
         const ko = this.keeperRun(b);
         if (ko) {
           const hrs = this.shopHours(b), ke = ko.ent && !ko.ent.remove && !ko.ent.dead ? ko.ent : null;
-          const kIn = (ko.inside === b && !ke) || (ke && (ke.staffOf === b || this.world.buildingAtPx(ke.x, ke.y) === b));
+          // eşikte duran (gövdesi kapı karosunda) henüz çıkmamıştır: kapı üstüne kilitlenirse orada sıkışır
+          const kIn = (ko.inside === b && !ke) || (ke && (ke.staffOf === b || this.world.buildingAtPx(ke.x, ke.y) === b || this.onDoor(ke, b)));
           if (hrs && kIn) b.kOpen = true;
           else if (!hrs && !kIn && b.kOpen && this.insideB !== b) {
             b.kOpen = false;

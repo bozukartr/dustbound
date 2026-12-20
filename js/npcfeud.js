@@ -154,7 +154,7 @@ const FeudSystems = {
       case 'approach': {
         const d = dist(b.x, b.y, v.x, v.y);
         const a = Math.atan2(v.y - b.y, v.x - b.x);
-        if (d > 26) { if (this.navStep(b, v.x, v.y, dt, 62, { near: 22 }) === 'fail') { b.ang = turnTo(b.ang, a, dt * 5); b.walk(dt, 55); } }
+        if (d > 26) this.navGo(b, v.x, v.y, dt, 62, { near: 22 });
         else { b.ang = turnTo(b.ang, a, dt * 6); F.st = 'demand'; F.t = rnd(3.5, 5.5); b.say(pick([Tr('Paran ya da canın!'), Tr('Keseni ver, yoksa ölürsün!'), Tr('Ellerini kaldır! Neyin varsa ver!')]), 3); }
         b.lookAt = a;
         if (F.t <= 0) { this.robEnd(b, v, 'fled'); return true; }
@@ -201,7 +201,7 @@ const FeudSystems = {
         b.state = 'idle';
         const H = b.home || { x: b.x + (b.x - P.x), y: b.y + (b.y - P.y) };
         const d = dist(b.x, b.y, H.x, H.y);
-        if (d > 30 && F.t > 0) { if (this.navStep(b, H.x, H.y, dt, 50, { near: 24 }) === 'fail') { b.ang = turnTo(b.ang, Math.atan2(H.y - b.y, H.x - b.x), dt * 4); b.walk(dt, 45); } return true; }
+        if (d > 30 && F.t > 0) { this.navGo(b, H.x, H.y, dt, 50, { near: 24 }); return true; }
         this.robEnd(b, v, 'robbed');
         return true;
       }

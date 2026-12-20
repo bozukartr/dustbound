@@ -221,11 +221,12 @@ const NpcSense = {
     if (e.search) { if (this.searchStep(e, dt)) return true; if (!e.lkp) return true; }
     const a = Math.atan2(L.y - e.y, L.x - e.x), td = dist(e.x, e.y, L.x, L.y);
     if (!e.atLkp && td > 36) {
-      const r = this.navStep(e, L.x, L.y, dt, sp, { near: 30, enter: !e.mounted });
+      const r = this.navGo(e, L.x, L.y, dt, sp, { near: 30, enter: !e.mounted });
       // vardı ya da ulaşılamayan yerin (nehrin öbür yakası, kapalı bina) en yakın noktasına geldi: buradan gözetler.
-      // İki kez takılırsa yaklaşmaktan vazgeçip olduğu yerden gözetler (engele yaslanıp kalmaz)
+      // Yol bulamazsa plan B (navGo: atlı kasabada iner, engelin kenarından dolanır); iki kez olmazsa yaklaşmaktan
+      // vazgeçip olduğu yerden gözetler (engele yaslanıp kalmaz)
       if (r === 'arrived') e.atLkp = true;
-      else if (r === 'fail') { if ((e.seekFail = (e.seekFail || 0) + 1) >= 2) e.atLkp = true; else { e.ang = turnTo(e.ang, a, dt * 4); e.walk(dt, sp * 0.85); } }
+      else if (r === 'fail' && (e.seekFail = (e.seekFail || 0) + 1) >= 2) e.atLkp = true;
       e.lookAt = a;
       return true;
     }
