@@ -14,10 +14,88 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Frontier's End">
-  <link rel="stylesheet" href="fonts/fonts.css">
-  <link rel="stylesheet" href="css/style.css">
+  <!-- İlk kare yerel yazı tiplerini, görselleri veya oyun kodunu beklemez. -->
+  <style>
+    #fe-boot {
+      position:fixed; inset:0; z-index:10000; display:grid; place-items:center; overflow:hidden;
+      color:#f3e7ce; text-align:center; cursor:default;
+      background:radial-gradient(ellipse at 50% 49%, #282017 0%, #16130f 38%, #0c0b0a 82%);
+      opacity:1; transition:opacity .36s ease;
+    }
+    #fe-boot[data-leaving] { opacity:0; pointer-events:none }
+    #fe-boot .fe-lockup { width:min(83vw,520px,115vh); transform:translateY(-3%) }
+    #fe-boot .fe-scene { display:block; width:43%; height:auto; margin:0 auto 2.9% }
+    #fe-boot .fe-logo {
+      font:normal clamp(19px,min(7vw,10vh),44px)/1.16 Georgia,'Times New Roman',serif;
+      text-transform:uppercase; letter-spacing:.073em; text-indent:.073em; white-space:nowrap;
+      text-shadow:0 2px 20px #e8b26613;
+    }
+    #fe-boot .fe-track {
+      display:block; position:relative; width:61%; margin:7% auto 0; height:2px;
+      background:#c8a46535; border-radius:2px;
+    }
+    #fe-boot .fe-track::before,#fe-boot .fe-track::after {
+      content:''; width:5px; height:5px; position:absolute; background:#caa56d;
+      transform:rotate(45deg); top:-1.5px; left:-12px;
+    }
+    #fe-boot .fe-track::after { left:auto; right:-12px }
+    #fe-progress { display:block; height:100%; width:100%; transform:scaleX(0); transform-origin:left;
+      transition:transform .24s ease-out; background:#e5ba74; box-shadow:0 0 11px #c7924e88 }
+    #fe-boot .fe-light { position:absolute; inset:0; overflow:hidden }
+    #fe-boot .fe-light::after { content:''; display:block; height:100%; width:45%;
+      background:linear-gradient(90deg,transparent,#ffe1a8,transparent);
+      animation:fe-glide 1.75s ease-in-out infinite }
+    @keyframes fe-glide { from { transform:translateX(-100%) } to { transform:translateX(230%) } }
+    #fe-boot .fe-state {
+      color:#d2bb93; margin-top:clamp(12px,2.5vh,22px);
+      font:500 clamp(10px,1.32vw,12px)/1.5 system-ui,sans-serif; letter-spacing:.15em;
+    }
+    #fe-boot .fe-retry { color:#f1dbb3; display:none; margin-top:14px; font:14px system-ui,sans-serif;
+      text-decoration:underline; text-underline-offset:4px; cursor:pointer }
+    #fe-boot[data-failed] .fe-retry { display:inline-block }
+    #fe-boot[data-failed] .fe-light { display:none }
+    @media (prefers-reduced-motion:reduce) {
+      #fe-boot,#fe-progress { transition:none }
+      #fe-boot .fe-light::after { animation:none; display:none }
+    }
+  </style>
+  <link rel="preload" as="style" href="fonts/fonts.css">
+  <link rel="preload" as="style" href="css/style.css">
+  <link rel="stylesheet" href="fonts/fonts.css" media="print" data-fe-style>
+  <link rel="stylesheet" href="css/style.css" media="print" data-fe-style>
 </head>
 <body>
+  <div id="fe-boot" lang="tr" role="status" aria-live="polite" aria-atomic="true">
+    <div class="fe-lockup">
+      <svg class="fe-scene" viewBox="0 0 240 85" aria-hidden="true">
+        <defs>
+          <linearGradient id="fe-dusk" x2="0" y2="1">
+            <stop stop-color="#ffdda1"/><stop offset="1" stop-color="#b16b35"/>
+          </linearGradient>
+          <linearGradient id="fe-horizon">
+            <stop stop-color="#c29458" stop-opacity="0"/><stop offset=".5" stop-color="#e6bd7a"/>
+            <stop offset="1" stop-color="#c29458" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <g fill="none" stroke="#c79659" stroke-width=".8">
+          <path d="M77 57A43 43 0 0 1 163 57" opacity=".58"/>
+          <path d="M120 1v9m-27-2 4 7m-24 12 7 4m67-23-4 7m24 12-7 4"/>
+        </g>
+        <circle cx="120" cy="57" r="34" fill="url(#fe-dusk)"/>
+        <path fill="#975d37" d="M51 69 81 55l9-1 9-7 10 9 8-3 7 3 12-12 5 3 7-4 14 14 20 13Z"/>
+        <path fill="#65422e" d="M26 73 67 58l5-9 2-15 13-1 2 18 12 10 27 8 12-8 10-2 6-22 15-1 2 16 6 6 29 13Z"/>
+        <path fill="#271f16" d="M9 76 58 67l17-2 17 4 22-3 10 3 28 1 30-7 49 13Z"/>
+        <path fill="#211a13" d="M105 71V39l2-2 2 2v11l3-2V42q2-3 3 0v8l-6 6v15Zm0-11-6-4v-9q2-3 3 0v7l4 2Z"/>
+        <path fill="none" stroke="#31251a" stroke-width="1.5" d="M126 34q4-2 7 2 2-4 6-4m-22-5q3-1 5 2 1-3 4-3"/>
+        <path stroke="url(#fe-horizon)" d="M0 76h240"/>
+      </svg>
+      <div class="fe-logo" lang="en">Frontier’s End</div>
+      <div class="fe-track" aria-hidden="true"><span id="fe-progress"></span><span class="fe-light"></span></div>
+      <div class="fe-state" id="fe-state">Oyun yükleniyor</div>
+      <a class="fe-retry" href="" id="fe-retry">Yeniden dene</a>
+    </div>
+  </div>
+  <script src="js/boot.js"></script>
   <div id="app">
     <canvas id="game"></canvas>
     <div id="fx-vignette"></div>

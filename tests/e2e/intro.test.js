@@ -1,7 +1,7 @@
 'use strict';
 /* Açılış videosu: her açılışta ana menüden önce oynar; tuşla geçilir ve basılan tuş menüye sızmaz;
    sonuna kadar oynayınca menü kendiliğinden açılır; dosya yoksa menü doğrudan açılır; tarayıcı sesli
-   oynatmayı engellerse "Başlamak için bir tuşa bas" ekranı çıkar, tuşla video başlar.
+   oynatmayı engellerse video sessiz başlar. Sessiz oynatma da engellenirse menü açılır.
    Deneme videosu tarayıcıda MediaRecorder ile üretilir (gerçek dosya video/intro.mp4). */
 module.exports = {
   name: 'Açılış videosu',
@@ -47,14 +47,41 @@ module.exports = {
       t.ok(true, 'menü açıldı');
     });
 
-    await t.step('tarayıcı sesli oynatmayı engellerse önce "bir tuşa bas" ekranı', async () => {
-      const p = await open(withVideo(`const pl = HTMLMediaElement.prototype.play; let n = 0; HTMLMediaElement.prototype.play = function () { if (n++ === 0) return Promise.reject(new DOMException('engel', 'NotAllowedError')); return pl.call(this); };`));
-      await p.waitForFunction(() => document.getElementById('intro-gate'), null, { timeout: 10000 });
-      t.ok(/Başlamak için bir tuşa bas/.test(await p.evaluate(() => document.getElementById('intro-gate').textContent)), 'başlama ekranı yazısı');
-      await p.keyboard.press('Space');
-      await p.waitForFunction(() => { const v = document.querySelector('#intro video'); return v && v.currentTime > 0.3 && !document.getElementById('intro-gate'); }, null, { timeout: 10000 });
-      await p.keyboard.press('Escape');
-      await p.waitForFunction(() => G.state === 'menu' && !document.getElementById('intro'), null, { timeout: 5000 });
+    await t.step('sesli oynatma engellendiğinde otomatik sessiz geçiş', async () => {
+      const p = await open(withVideo(`
+        const play = HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play = function() {
+          if (this.tagName==='VIDEO' && !this.muted) return Promise.reject(new DOMException('engel','NotAllowedError'));
+          return play.call(this);
+        };`));
+      await p.waitForFunction(() => {
+        const v=document.querySelector('#intro video');
+        return v && v.muted && v.currentTime>0.3 && !document.getElementById('fe-boot');
+      }, null, {timeout:10000});
+      t.ok(!await p.$('#intro-gate'),'tuş bekleme ekranı yok');
+      await p.waitForFunction(() => G.state==='menu' && !document.getElementById('intro'), null, {timeout:15000});
+    });
+
+    await t.step('sessiz video da engellenirse doğrudan menüye geçilir', async () => {
+      const p = await open(withVideo(`
+        HTMLVideoElement.prototype.play = () => Promise.reject(new DOMException('engel','NotAllowedError'));`));
+      await p.waitForFunction(() => G.state==='menu' && !document.querySelector('#intro, #fe-boot'), null, {timeout:5000});
+      t.ok(await p.isVisible('#mainmenu'),'menü tuşa basmadan göründü');
+    });
+
+    await t.step('yavaş oyun dosyası beklenirken açılış ekranı görünür', async () => {
+      let captured=false;
+      const p=await t.page({before: async page=>{
+        await page.route('**/js/world.js',async route=>{
+          try {
+            await page.locator('#fe-boot').waitFor({state:'visible',timeout:5000});
+            captured=await page.locator('#fe-state').isVisible() &&
+              await page.locator('#fe-boot').evaluate(el=>getComputedStyle(el).position==='fixed');
+          } finally { await route.continue(); }
+        });
+      }});
+      t.ok(captured,'yükleme ekranı koddan önce görünür');
+      await p.waitForFunction(()=>!document.getElementById('fe-boot'));
     });
 
     await t.step('gerçek açılış videosu (video/intro.mp4, gerekirse WebM yedeği) oynar ve biter', async () => {

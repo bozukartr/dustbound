@@ -3,7 +3,17 @@
    FRONTIER'S END — başlatıcı
    ========================================================== */
 window.addEventListener('load', () => {
+  const boot=window.FrontierBoot;
+  if (boot?.failed) return;
+  // The two non-blocking stylesheets are now downloaded. Activate before
+  // reading layout or creating the game canvas.
+  for (const sheet of document.querySelectorAll('link[data-fe-style]')) sheet.media='all';
+  const reveal=()=>{
+    if (boot) boot.reveal();
+    else document.getElementById('fe-boot')?.remove();
+  };
   I18N.setLang(I18N.detect());
+  boot?.prepare(I18N.lang);
   Input.init();
   UI.init();
   Touch.init();   // telefon ve tablet: dokunmatik düğmeler (ilk dokunuşta belirir)
@@ -11,7 +21,10 @@ window.addEventListener('load', () => {
   G.init();
   Audio_.prewarm();   // ses bağlamı şimdi kurulur: ilk tuşta menü takılmasın
   // her açılışta önce açılış videosu (video/intro.mp4), sonra ana menü
-  Intro.play(() => UI.showMainMenu());
+  Intro.play(() => {
+    UI.showMainMenu();
+    reveal();
+  },reveal);
   // F11: tam ekran (tarayıcıda ve masaüstünde)
   window.addEventListener('keydown', (e) => { if (e.code === 'F11') { e.preventDefault(); G.setFullscreenPref(!Platform.isFullscreen()); } });
   Platform.watchFullscreen(() => !!G.settings.fullscreen);
@@ -31,7 +44,7 @@ window.addEventListener('load', () => {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') quickSave(); });
   // ilk kullanıcı etkileşiminde ses bağlamını aç. Dokunmatikte tarayıcı sesi ancak parmak kalkınca (pointerup, touchend)
   // açtırır; dokunuşun başı (pointerdown) yetmez
-  const EV = ['pointerdown', 'pointerup', 'touchend', 'click'];
+  const EV = ['keydown', 'pointerdown', 'pointerup', 'touchend', 'click'];
   const unlock = () => { Audio_.unlock(); if (Audio_.ctx && Audio_.ctx.state === 'running') for (const k of EV) window.removeEventListener(k, unlock, true); };
   for (const k of EV) window.addEventListener(k, unlock, true);
 });
