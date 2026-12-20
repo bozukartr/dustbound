@@ -123,13 +123,32 @@ const TownPath = {
       return;   // karede bir kasaba
     }
   },
-  near(g, x, y) {
-    if (x >= 0 && y >= 0 && x < g.w && y < g.h && g.pass[y * g.w + x]) return [x, y];
+  near(g, x, y, pass = g.pass) {
+    if (x >= 0 && y >= 0 && x < g.w && y < g.h && pass[y * g.w + x]) return [x, y];
     for (let r = 1; r <= 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
       const nx = x + dx, ny = y + dy;
-      if (nx >= 0 && ny >= 0 && nx < g.w && ny < g.h && g.pass[ny * g.w + nx]) return [nx, ny];
+      if (nx >= 0 && ny >= 0 && nx < g.w && ny < g.h && pass[ny * g.w + nx]) return [nx, ny];
     }
     return null;
+  },
+  /* Kaçınılacak noktalar (avoid: [{x, y, r}], px): gezinen NPC'nin takıldığı yer, yolu kesen duran at, araba ya da kişi
+     (NpcNav.navStep öğrenir). Izgaranın bir kopyasında merkezleri gövde payıyla bu dairelerin içinde kalan hücreler
+     geçilmez yapılır; kopya tek tampondadır, hemen kullanılır */
+  masked(g, avoid, r) {
+    const P = this._mp && this._mp.length === g.pass.length ? this._mp : (this._mp = new Uint8Array(g.pass.length));
+    P.set(g.pass);
+    this.maskInto(P, g.x0, g.y0, g.w, g.h, avoid, r);
+    return P;
+  },
+  maskInto(P, gx0, gy0, w, h, avoid, r) {
+    for (const c of avoid) {
+      const R = c.r + r, x0 = Math.max(0, Math.floor((c.x - R) / TS) - gx0), x1 = Math.min(w - 1, Math.floor((c.x + R) / TS) - gx0);
+      const y0 = Math.max(0, Math.floor((c.y - R) / TS) - gy0), y1 = Math.min(h - 1, Math.floor((c.y + R) / TS) - gy0);
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const dx = (gx0 + x) * TS + 8 - c.x, dy = (gy0 + y) * TS + 8 - c.y;
+        if (dx * dx + dy * dy < R * R) P[y * w + x] = 0;
+      }
+    }
   },
   /* Kare başına yol bulma bütçesi (ms): bir karede bu kadar harcandıysa gezinme yeni rota isteğini sonraki kareye
      bırakır (bkz. NpcNav.navStep). Aynı anda çok kişi yeni rota isteyince (saat değişimi, kasabaya giriş) iş karelere yayılır. */
@@ -138,33 +157,40 @@ const TownPath = {
   /* px koordinatlarında nokta listesi döner (null: yol yok). Karo yolu önbelleğe alınır;
      sadeleştirme gerçek başlangıç konumundan ve gövde genişliğiyle yapılır: rota köşeleri
      kesip duvara sürtmez, ilk ayak da yürünebilir olur. */
-  find(t, ax, ay, bx, by, r = 4.2) {
-    const t0 = performance.now(), res = this.route(t, ax, ay, bx, by, r);
+  find(t, ax, ay, bx, by, r = 4.2, avoid = null) {
+    const t0 = performance.now(), res = this.route(t, ax, ay, bx, by, r, avoid);
     if (this.spentF !== G.fno) { this.spentF = G.fno; this.spent = 0; }
     this.spent += performance.now() - t0;
     return res;
   },
-  route(t, ax, ay, bx, by, r) {
-    const g = this.grid(t);
-    const s = this.near(g, (ax >> 4) - g.x0, (ay >> 4) - g.y0), e = this.near(g, (bx >> 4) - g.x0, (by >> 4) - g.y0);
+  /* avoid: kaçınılacak noktalar (bkz. masked); varken önbellek kullanılmaz. Atlı (r 7 ve üstü, araba değil) duvar
+     dibinden ve dar aralıktan pahalı geçer: at dönemez, sokağın ortasından gider */
+  route(t, ax, ay, bx, by, r, avoid) {
+    const g = this.grid(t), pass = avoid ? this.masked(g, avoid, r) : g.pass;
+    const ax0 = (ax >> 4) - g.x0, ay0 = (ay >> 4) - g.y0, bx0 = (bx >> 4) - g.x0, by0 = (by >> 4) - g.y0;
+    const s = this.near(g, ax0, ay0, pass), e = this.near(g, bx0, by0, pass);
     if (!s || !e) return null;
-    const cart = r >= 6, key = (cart ? 'c' : 'f') + s[0] + ',' + s[1] + '>' + e[0] + ',' + e[1];
-    let raw = g.cache.get(key);
+    // başlangıç ya da hedef ızgaranın dışında (kasabanın kenarındaki istasyonun önü) ya da en yakın geçilebilir hücre
+    // uzakta (binanın öbür yanı): ızgara bu yolu bilmez, yol bulma kasaba dışınınkine (WildPath) kalır. Yoksa rotanın son
+    // parçası duvardan geçer, gezinen onu bir türlü yürüyemez
+    const off = (c, x, y) => x < 0 || y < 0 || x >= g.w || y >= g.h || Math.abs(c[0] - x) + Math.abs(c[1] - y) > 3;
+    if (off(s, ax0, ay0) || off(e, bx0, by0)) return null;
+    const cart = r >= 6, wk = r >= 7 && r < 9 ? 1.6 : undefined, key = (cart ? 'c' : 'f') + (wk ? 'm' : '') + s[0] + ',' + s[1] + '>' + e[0] + ',' + e[1];
+    let raw = avoid ? undefined : g.cache.get(key);
     if (raw === undefined) {
-      raw = this.astar(g, s, e, g.cf ? 14000 : 8000, cart ? g.cc : g.cf);
-      if (g.cache.size > 400) g.cache.delete(g.cache.keys().next().value);
-      g.cache.set(key, raw);
+      raw = this.astar(g, s, e, g.cf ? 14000 : 8000, cart ? g.cc : g.cf, pass, wk);
+      if (!avoid) { if (g.cache.size > 400) g.cache.delete(g.cache.keys().next().value); g.cache.set(key, raw); }
     }
     if (!raw) return null;
-    return this.simplify([[ax, ay], ...raw, [bx, by]], r);
+    return this.simplify([[ax, ay], ...raw, [bx, by]], r, avoid);
   },
-  /* rota sadeleştirme: gövdeyle (r) düz gidilebilen ara noktalar atlanır */
-  simplify(pts, r) {
+  /* rota sadeleştirme: gövdeyle (r) düz gidilebilen (kaçınılacak noktalara değmeyen) ara noktalar atlanır */
+  simplify(pts, r, avoid) {
     const out = [];
     let a = 0;
     while (a < pts.length - 1) {
       let b = Math.min(pts.length - 1, a + 28);
-      while (b > a + 1 && !this.walkable(pts[a], pts[b], r)) b--;
+      while (b > a + 1 && !this.walkable(pts[a], pts[b], r, avoid)) b--;
       out.push(pts[b].slice()); a = b;
     }
     return out;
@@ -190,8 +216,8 @@ const TownPath = {
   },
   /* A*: açık liste ikili yığın (en iyi aday her adımda listeyi taramadan çıkar). Arama dizileri ızgaraya bir kez
      ayrılır; her aramada sıfırdan oluşturup doldurmak yerine arama numarasıyla (seen/shut) geçersiz sayılır. */
-  astar(g, s, e, cap = 8000, cost = null) {
-    const W = g.w, H = g.h, N = W * H, si = s[1] * W + s[0], ei = e[1] * W + e[0], pass = g.pass;
+  astar(g, s, e, cap = 8000, cost = null, pass = g.pass, wk) {
+    const W = g.w, H = g.h, N = W * H, si = s[1] * W + s[0], ei = e[1] * W + e[0];
     let S = g._as;
     if (!S || S.N !== N) S = g._as = { N, gs: new Float32Array(N), came: new Int32Array(N), seen: new Uint32Array(N), shut: new Uint32Array(N), id: 0, hn: new Int32Array(4096), hk: new Float64Array(4096) };
     const id = ++S.id, gs = S.gs, came = S.came, seen = S.seen, shut = S.shut;
@@ -229,7 +255,7 @@ const TownPath = {
         // duvar dibinden geçmek pahalıdır: rotalar sokağın ortasına yakın kalır
         const wall = (nx > 0 && !pass[ni - 1]) || (nx < W - 1 && !pass[ni + 1]) || (ny > 0 && !pass[ni - W]) || (ny < H - 1 && !pass[ni + W]);
         // planlı şehirde kaldırım zaten bina dibinde: duvar cezası küçük, karşı kaldırıma geçmek için yolu boşuna aşmaz
-        const ng = gc + (dx && dy ? 1.41 : 1) + (wall ? (cost ? 0.08 : 0.35) : 0) + (cost ? cost[ni] * 0.5 : 0);
+        const ng = gc + (dx && dy ? 1.41 : 1) + (wall ? (wk !== undefined ? wk : cost ? 0.08 : 0.35) : 0) + (cost ? cost[ni] * 0.5 : 0);
         if (seen[ni] !== id || ng < gs[ni]) { seen[ni] = id; gs[ni] = ng; came[ni] = cur; push(ni, ng + hf(ni)); }
       }
     }
@@ -240,12 +266,13 @@ const TownPath = {
     return raw;
   },
   /* İki nokta arası gövdeyle (r) yürünebilir mi: engel, bina içi ve su yok */
-  walkable(a, b, r = 4.2) {
+  walkable(a, b, r = 4.2, avoid) {
     const W = G.world, d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(d / 3);
     for (let i = 1; i <= n; i++) {
       const x = a[0] + (b[0] - a[0]) * i / n, y = a[1] + (b[1] - a[1]) * i / n;
       if (W.blocked(x, y, r) || W.indoorPx(x, y) || W.isWaterPx(x, y)) return false;
     }
+    if (avoid) for (const c of avoid) if (segDist2(c.x, c.y, a[0], a[1], b[0], b[1]) < (c.r + r) * (c.r + r)) return false;
     return true;
   },
   clear(g, a, b) {
@@ -1224,6 +1251,13 @@ const TownLifeSystems = {
       // içerideki yere (tezgâh, sandalye) bir türlü varamıyorsa varmış say
       if ((g.kind === 'inside' || (g.kind === 'sit' && g.seatIn)) && e.goalFails >= 2) { this.arrive(e); return; }
       if (e.goalFails >= 5 && !this.onScreen(e.x, e.y, 30)) { e.remove = true; r.ent = null; return; }
+      // aynı kapıya üst üste vurmaz: kapının yakınındaki bir sokak noktasına geçip bir süre bekler, sonra yeniden dener
+      if ((g.kind === 'door' || g.kind === 'gate') && e.goalFails >= 3) {
+        let best = null, bd = 1e12;
+        for (const s of r.t.streetPts || []) { const d = dist2(s.x, s.y, g.x, g.y); if (d < bd && dist2(s.x, s.y, e.x, e.y) > 20 * 20) { bd = d; best = s; } }
+        this.navThink(e, 'giveUp');
+        if (best) { e.goal = { x: best.x + rnd(-6, 6), y: best.y + rnd(-6, 6), kind: 'spot', pause: [4, 8] }; e.nav = null; return; }
+      }
       e.goal = null; e.pauseT = rnd(0.6, 1.6);
     }
   },

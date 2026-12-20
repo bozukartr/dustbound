@@ -251,7 +251,9 @@ const NpcActs = {
     if (J.kind === 'passenger') {
       if ((J.t -= dt) > 0) { e.mv = 0; if (!e.anim && chance(dt * 0.8)) this.setAnim(e, 'stretch'); return; }
       const r = this.navStep(e, J.b.door.x, J.b.door.y + 3, dt, 30, { near: 7 });
-      if (r !== 'moving') { e.remove = true; }
+      // kapıya vardı: içeri girdi. Varamıyorsa (yol yok) gözün önünde kaybolmaz: kasabada gezinir
+      if (r === 'arrived' || (r === 'fail' && !this.onScreen(e.x, e.y, 30))) e.remove = true;
+      else if (r === 'fail') { e.job = null; e.home = { x: e.x, y: e.y, r: 60 }; e.state = 'idle'; e.t = rnd(1, 3); }
       return;
     }
     const w = J.w;
