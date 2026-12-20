@@ -141,6 +141,28 @@ const G = {
     S.fpsCap = 3;
     S.gfxMobile = true;
   },
+  // Kalabalık sahnelerde geçici bütçe. Tek takılmada kip değiştirme,
+  // toparlanmak için daha uzun bir pencere bekle. Kayıtlı ayarlara dokunmaz.
+  mobileBudget(ts) {
+    if (!Touch.on || this.state !== 'play' || UI.isModal() || UI.mapShown() || document.hidden) {
+      this._mobileWindow = null;
+      if (!Touch.on || this.state !== 'play') this.mobileBusy = false;
+      return;
+    }
+    const w = this._mobileWindow;
+    if (!w || ts-w.last > 400) {
+      this._mobileWindow = {start:ts,last:ts,frames:0};
+      return;
+    }
+    w.last = ts; w.frames++;
+    const elapsed = ts-w.start;
+    if (elapsed < (this.mobileBusy ? 4000 : 1500)) return;
+    const fps = 1000*w.frames/elapsed;
+    const cap = GFX.FPS[this.settings.fpsCap] || 60;
+    if (fps < Math.min(40,cap*.82)) this.mobileBusy = true;
+    else if (fps > Math.min(50,cap*.94)) this.mobileBusy = false;
+    this._mobileWindow = null;
+  },
   /* Telefonda kare hızı bekçisi: grafik seviyesi oyuncunun seçimi değilken oyun 8 sn boyunca ortalama 27 karenin altında
      kalırsa seviye bir kademe düşer (en çok Düşük'e) ve duyurulur; en düşükte bekçi kapanır. 3B'de seviye gölge haritasını
      (Düşük'te yok), ışık sayısını ve çözünürlüğü belirler */
@@ -645,6 +667,7 @@ const G = {
       if (!this._errShown) { this._errShown = true; UI.feed(Tr('Hata: ') + e.message, 'warn'); }
     }
     Input.endFrame();
+    this.mobileBudget(ts);
     this.perfWatch(ts);
     this.presenceTick(dt);
     this.jsMs = performance.now() - tf0;   // son karenin işlemci süresi (darboğaz ölçümü)
