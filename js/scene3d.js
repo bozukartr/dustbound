@@ -828,6 +828,28 @@
         out.ell(sx - OX, sy - 0.7, sz - OZ, r, r * 0.63, r * 0.75,
           C(red ? '#9b593d' : tile === T.SNOWCLIFF ? '#79818a' : '#72675b'), { nu: 7, nv: 4, amp: 0.32, fr: 1.9, seed: stone() * 50 });
       }
+      const span=W._deck?.get(i);
+      if(span){
+        const {s,j,v}=span,x=tx*16-OX,z=ty*16-OZ,h=s.z;
+        const dark=C('#503928'),oak=C('#996941'),iron=C('#39332a');
+        out.set({mat:MAT.PLANKH,flags:0,wind:0,bone:0,param:0});
+        for(let p=0;p<4;p++)out.box(x+2+p*4,h-0.75,z+8,1.95,.75,8,(p+j)%3?oak:C('#af8050'));
+        out.box(x+8,h-2.7,z+8,8,1.35,1.5,dark);
+        if(v){
+          const edge=z+(v<0?1:15);
+          out.box(x+8,h-2,edge,8,2,1,dark);
+          out.box(x,h+4,edge,.8,5,.8,oak);
+          out.box(x+8,h+8,edge,8,.6,.65,oak);
+          out.box(x+8,h+4,edge,8,.32,.32,iron);
+          if(j%4===0){
+            const top=h-3;
+            out.box(x,top/2,edge,1.6,top/2,1.6,dark);
+            out.box(x,top-2,edge,2,1.1,2,iron);
+            if(j+4<=s.n)for(let k=0;k<2;k++)out.tube([x,k?4:top,edge],[x+64,k?top:4,edge],1,1,oak,{seg:4});
+          }
+        }
+        continue;
+      }
       // köprü: suya bakan kenarlarında korkuluk (demiryolu köprüsünde yok: vagon köprünün kenarından taşar)
       if (W.tile[i] === T.BRIDGE && !(W.flags[i] & 2)) for (const [nx, ny, a, b] of [[0, -1, [0, 0], [16, 0]], [0, 1, [0, 16], [16, 16]], [-1, 0, [0, 0], [0, 16]], [1, 0, [16, 0], [16, 16]]]) {
         const q = tx + nx >= 0 && ty + ny >= 0 && tx + nx < WW && ty + ny < WH ? W.tile[(ty + ny) * WW + tx + nx] : T.WATER;
@@ -1095,7 +1117,21 @@
   }
   // bina: kendi parçası (kesit, delik ve gece penceresi bina başına); baca, bayrak, çamaşır ve saloon kanadı bilgisiyle
   function buildingPart(gl, W, b) {
-    const { m, Hw, extra, am } = building(b, W, 0, 0);
+    let pair=b.facing?Facade.local(W,b):[W,b];
+    const {m,Hw,extra,am}=building(pair[1],pair[0],0,0);
+    if(b.facing){
+      const f=m.f32,r=b.facing,turn=(x,z)=>Facade.point(b,x-b.x*16,z-b.y*16);
+      for(let i=0;i<m.count*8;i+=8){
+        [f[i],f[i+2]]=turn(f[i],f[i+2]);
+        [f[i+3],f[i+5]]=Facade.vector(r,f[i+3],f[i+5]);
+      }
+      const box=m.bb,[a,c]=turn(box[0],box[2]),[d,e]=turn(box[3],box[5]);
+      m.bb=[Math.min(a,d),box[1],Math.min(c,e),Math.max(a,d),box[4],Math.max(c,e)];
+      if(extra.leaf)[extra.leaf.x,extra.leaf.z]=turn(extra.leaf.x,extra.leaf.z);
+      if(extra.chimney)[extra.chimney[0],extra.chimney[1]]=turn(...extra.chimney);
+      delete extra.laundry;
+    }
+
     const part = Object.assign({ mesh: new GPUMesh(gl, m), b, Hw, cut: false, cutH: 6, winLit: false, wins: winLights(W, b.id) }, extra);
     // arka ofis: kendi kesiti olan ayrı parça (oyuncu ofisteyken alçalır)
     if (am) part.ann = { mesh: new GPUMesh(gl, am.m), b, Hw: am.Ha, cut: false, cutH: 6, winLit: false, holeAll: false, annex: true };

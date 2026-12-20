@@ -1159,7 +1159,8 @@
         }
       } else {
         // tek kanat: kapalıyken duvarın ortasında, açıkken içe dönük (menteşe solda)
-        const B = bones(); B.set(M4.mul(M4.translate(L.x - L.w - sc.OX, 0, L.z - 2 - e - sc.OZ), M4.rotY(-1.25 * e)), 0); next();
+        const [rx,rz]=Facade.vector(b.facing,-L.w,-2-e);
+        const B = bones(); B.set(M4.mul(M4.translate(L.x+rx-sc.OX, 0, L.z+rz-sc.OZ), M4.rotY((b.facing||0)*Math.PI/2-1.25*e)), 0); next();
         out.push({ mesh, bones: B });
       }
     }

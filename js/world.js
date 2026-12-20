@@ -905,6 +905,11 @@ class World {
     return out;
   }
   groundCorner(tx, ty) {
+    const bank=this._banks?.get(ty*WW+tx);
+    const v=this.terrainCorner(tx,ty);
+    return bank ? (bank[2]?bank[0]*bank[1]:lerp(v,bank[1],bank[0])) : v;
+  }
+  terrainCorner(tx, ty) {
     if (tx <= 0 || ty <= 0 || tx >= WW || ty >= WH) return 0;
     const blocks = this._heights || (this._heights = new Map());
     const key = (ty >> 6) * Math.ceil(WW / 64) + (tx >> 6);
@@ -916,6 +921,8 @@ class World {
     return a[(ty & 63) * 64 + (tx & 63)];
   }
   groundZ(x, y) {
+    const deck=this._deck?.get((y>>4)*WW+(x>>4));
+    if(deck)return deck.s.z;
     const tx = Math.floor(x / TS), ty = Math.floor(y / TS), u = x / TS - tx, v = y / TS - ty;
     const a = this.groundCorner(tx, ty), c = this.groundCorner(tx + 1, ty + 1);
     // terrainBegin ile aynı sol üst → sağ alt köşegen. İki üçgen düzlemi üzerinde doğrusal.
@@ -1188,7 +1195,7 @@ class World {
       if (this.tile[i] === T.DEEP || this.tile[i] === T.WATER) this.tile[i] = T.TOWN;
     }
     // veranda
-    for (let xx = x; xx < x + w; xx++) if (this.inb(xx, y + h)) { const i = (y + h) * WW + xx; if (!(this.flags[i] & 8)) { this.tile[i] = richB(b) ? T.PAVE : T.PLANK; this.flags[i] |= 1; this.obj[i] = 0; } }   // zengin şehirde (ve lüks yapının önünde) taş kaldırım
+    if(!b.rotatedPlan)for (let xx = x; xx < x + w; xx++) if (this.inb(xx, y + h)) { const i = (y + h) * WW + xx; if (!(this.flags[i] & 8)) { this.tile[i] = richB(b) ? T.PAVE : T.PLANK; this.flags[i] |= 1; this.obj[i] = 0; } }   // zengin şehirde (ve lüks yapının önünde) taş kaldırım
     // pencereler -> gece ışıkları
     if (!def.ruin && type !== 'mineentrance') {
       const n = Math.max(1, Math.floor(w / 3));
@@ -2768,6 +2775,8 @@ class World {
   // Yalnız çıplak derin su (2) yüzücülere açıktır. Gemi, bina ve
   // diğer engeller suda da katıdır. Bölgesel yenilemede aynı kuralı kullan.
   baseSolid(i) {
+    if(this._guards?.has(i))return 1;
+    if(this._deck?.has(i))return 0;
     const tile = this.tile[i], obj = this.obj[i];
     if (this.flags[i] & 8) return 1;
     if (tile === T.DEEP) return SOLID_O[obj] ? 1 : 2;
@@ -2793,6 +2802,7 @@ class World {
     for (const b of this.buildings) if (b.enter) this.buildingSolid(b);
   }
   buildingSolid(b) {
+    if(b.facing)return Facade.solid(this,b);
     const UP = upPlan(b), upF = (!!UP && b.floor === 1) || b.floor === -1, mask = upF ? b.upMask : this.wallMask0(b);   // mahzende (floor -1) de kapı yoktur
     const rL = UP && UP.stairs.includes(1), rR = UP && UP.stairs.includes(b.w - 2);
     for (let ly = 0; ly < b.h; ly++) for (let lx = 0; lx < b.w; lx++) {
@@ -4001,3 +4011,80 @@ const TRAIL_STORIES = [
   ]],
 ];
 const TRAIL_TEXT = TRAIL_STORIES.map(([title, sites]) => [title, sites.map(([n, note]) => [n, note])]);
+
+// Local plans face south. Quarter turns map both floor cells and mesh vertices to world coordinates.
+const Facade = {
+  types:['house','hs_shack','hs_house','hs_cabin'],
+  shape(type,r) {
+    const d=BUILDINGS[type];
+    return r%2?{...d,w:d.h,h:d.w}:d;
+  },
+  dims(b){return b.facing%2?[b.h,b.w]:[b.w,b.h]},
+  vector(r,x,z){return r===1?[z,-x]:r===2?[-x,-z]:r===3?[-z,x]:[x,z]},
+  point(b,x,z){
+    const [u,v]=this.vector(b.facing,x,z);
+    return [(b.x+([2,3].includes(b.facing)?b.w:0))*TS+u,(b.y+([1,2].includes(b.facing)?b.h:0))*TS+v];
+  },
+  index(b,x,y){const [u,v]=this.point(b,x*TS+8,y*TS+8);return (u>>4)+(v>>4)*WW},
+  step(b){return [WW,1,-WW,-1][b.facing||0]},
+  local(a,b) {
+    const [w,h]=this.dims(b),obj={},q=Object.create(a);
+    q.obj=obj;q.solid={};q.lights=[];
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++)obj[(b.y+y)*WW+b.x+x]=a.obj[this.index(b,x,y)];
+    return [q,{...b,facing:0,w,h,doorI:(b.y+h-1)*WW+b.x+(w>>1),door:{x:(b.x+(w>>1))*16+8,y:(b.y+h)*16+6}}];
+  },
+  orient(a,b,r,placed=false){
+    if(!r)return;
+    if(!this.types.includes(b.type)||b.off||b.facing||![1,2,3].includes(r))throw Error('Bu yapı döndürülemez.');
+    b.facing=r;
+    const [w,h]=this.dims(b),[q,t]=this.local(a,b);
+    if(placed){
+      for(let i in q.obj)q.obj[i]=0;
+      q.furnish(t);b.lay=t.lay;b.seats=t.seats;b.staff=t.staff;
+    }else for(let y=0;y<h;y++)for(let x=0;x<w;x++)q.obj[(b.y+y)*WW+b.x+x]=a.obj[(b.y+y)*WW+b.x+x];
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++)a.obj[this.index(b,x,y)]=q.obj[(b.y+y)*WW+b.x+x];
+    const [dx,dy]=this.point(b,(w>>1)*16+8,h*16+6);
+    b.door={x:dx,y:dy};b.doorI=this.index(b,w>>1,h-1);
+    const rotate=o=>{[o.x,o.y]=this.point(b,o.x-b.x*16,o.y-b.y*16);if(Number.isFinite(o.ang))o.ang-=r*Math.PI/2};
+    for(const s of b.seats||[])rotate(s);
+    if(b.staff)rotate(b.staff);
+    if(placed){
+      for(let j=a.lights.length-1;j>=0;j--)if(a.lights[j].b===b.id)a.lights.splice(j,1);
+      for(let x=0;x<Math.floor(w/3);x++)a.lights.push({x:(b.x+(x+.5)*w/Math.floor(w/3))*16,y:(b.y+h)*16-8,r:34,type:'window',b:b.id});
+      a.lights.push({x:(b.x+w/2)*16,y:(b.y+h*.45)*16,r:64,type:'inner',b:b.id},...q.lights);
+    }
+    for(const l of a.lights)if(l.b===b.id)rotate(l);
+    for(let x=0;x<w;x++){
+      const i=this.index(b,x,h);
+      if(a.flags[i]&10)continue;
+      a.tile[i]=b.modern?T.PAVE:T.PLANK;a.obj[i]=0;a.flags[i]|=1;
+    }
+  },
+  solid(a,b){
+    const [q,t]=this.local(a,b);q.buildingSolid(t);
+    for(let y=0;y<t.h;y++)for(let x=0;x<t.w;x++){
+      let s=q.solid[(b.y+y)*WW+b.x+x];
+      if(s&16)for(let n=0;n<b.facing;n++)s=16|((s&1)?4:0)|((s&2)?8:0)|((s&4)?2:0)|((s&8)?1:0);
+      a.solid[this.index(b,x,y)]=s;
+    }
+  }
+};
+// A raised span is a separate walking surface over the valley terrain.
+function mountSpans(w,spans=[]){
+  w.spans=spans;w._deck=new Map();w._guards=new Set();w._banks=new Map();
+  if(!Array.isArray(spans)||spans.length>100)throw Error('Köprü verisi bozuk.');
+  for(const s of spans){
+    const {x,y,n,z}=s;
+    if(![x,y,n,z].every(Number.isInteger)||x<28||x+n>=WW-28||y<18||y>=WH-18||n<8||n>100||z<24||z>110)throw Error('Köprü sınırları geçersiz.');
+    for(let j=0;j<n;j++)for(let v=-2;v<=2;v++){
+      const i=(y+v)*WW+x+j;
+      if(Math.abs(v)===2)w._guards.add(i);
+      else w._deck.set(i,{s,j,v});
+    }
+    for(let side of [-1,1])for(let j=-5;j<=24;j++)for(let v=-13;v<=13;v++){
+      const X=(side<0?x:x+n)+side*j,Y=y+v;
+      const t=clamp(Math.min((j+5)/5,(24-j)/19,(13-Math.abs(v))/10),0,1);
+      if(t>0)w._banks.set(Y*WW+X,[t,z,j<0]);
+    }
+  }
+}

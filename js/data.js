@@ -189,6 +189,443 @@ const ITEMS = {
   // ---- Patlayıcı
   dynamite:      { n: 'Dinamit', c: 'ammo', p: 0.5, i: '🧨', max: 5, d: 'Atılabilir. Dikkatli kullan.' },
 };
+Object.assign(ITEMS, {
+  "fe_pilot_glass": {
+    "n": "Kılavuzun dürbünü",
+    "p": 22.0,
+    "d": "Tuz, pirinç halkayı yeşile boyamış. Mercekte bir geminin adı kazılı.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "pocket_watch"
+  },
+  "fe_sea_token": {
+    "n": "Fildişi yük fişi",
+    "p": 7.0,
+    "d": "Üç numaralı ambarın sayım puludur.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "gold_nugget"
+  },
+  "fe_brass_bell": {
+    "n": "Sis çanı",
+    "p": 16.0,
+    "d": "Tokmağı yelken bezine sarılmış küçük bir çan.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "gold_ring"
+  },
+  "fe_reef_chart": {
+    "n": "Sığlık krokisi",
+    "p": 12.0,
+    "d": "Sular çekildiğinde geçilebilen tek kanalı gösteriyor.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "treasure_map"
+  },
+  "fe_widow_pin": {
+    "n": "Siyah kehribar iğne",
+    "p": 18.0,
+    "d": "Arkası bir kundak iğnesiyle onarılmış.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "silver_ore"
+  },
+  "fe_pearl_button": {
+    "n": "Sedef düğme",
+    "p": 6.0,
+    "d": "Bir subay ceketinin kayıp düğmesi.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "pocket_watch"
+  },
+  "fe_ore_dial": {
+    "n": "Cevher terazisi",
+    "p": 24.0,
+    "d": "Kefelerden birinin altına kurşun lehimlenmiş.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "gold_nugget"
+  },
+  "fe_copper_tag": {
+    "n": "Bakır vardiya künyesi",
+    "p": 5.0,
+    "d": "Önü 17, arkası 71 numaralı.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "gold_ring"
+  },
+  "fe_opal": {
+    "n": "Ateş opali",
+    "p": 29.0,
+    "d": "Kızıl parıltı taşı çevirdikçe maviye dönüyor.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "treasure_map"
+  },
+  "fe_lamp_hook": {
+    "n": "Oyma lamba askısı",
+    "p": 8.0,
+    "d": "Kancanın üzerinde madenci duası var.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "silver_ore"
+  },
+  "fe_pine_knife": {
+    "n": "Reçine bıçağı",
+    "p": 11.0,
+    "d": "Kör ağızlı, boynuz saplı ormancı hatırası.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "pocket_watch"
+  },
+  "fe_tin_flute": {
+    "n": "Teneke kaval",
+    "p": 6.0,
+    "d": "Bir çiviyle delinmiş yedi ses deliği.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "gold_nugget"
+  },
+  "fe_survey_chain": {
+    "n": "Ölçüm zinciri",
+    "p": 19.0,
+    "d": "Bir halkası eksik olduğu için araziyi kısa ölçüyor.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "gold_ring"
+  },
+  "fe_boundary_seal": {
+    "n": "Sınır mührü",
+    "p": 10.0,
+    "d": "İki komşu çiftliğin ortak damgası.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "treasure_map"
+  },
+  "fe_ivory_rook": {
+    "n": "Fildişi kale",
+    "p": 16.0,
+    "d": "Satranç taşının dibinde küçük bir tıpa var.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "silver_ore"
+  },
+  "fe_rail_key": {
+    "n": "Makasçı anahtarı",
+    "p": 7.0,
+    "d": "Artık kullanılmayan bir makasa ait.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "pocket_watch"
+  },
+  "fe_silver_comb": {
+    "n": "Gümüş tarak",
+    "p": 14.0,
+    "d": "Sapında bir çocuk adı ve iki tarih var.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "gold_nugget"
+  },
+  "fe_blue_ribbon": {
+    "n": "Mavi kurdele",
+    "p": 4.0,
+    "d": "Yağmurla akmış bir yarış numarası taşıyor.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "gold_ring"
+  },
+  "fe_black_lens": {
+    "n": "İsli mercek",
+    "p": 9.0,
+    "d": "Güneş tutulmasını izleyen bir fotoğrafçıdan kalma.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "treasure_map"
+  },
+  "fe_dry_plate": {
+    "n": "Cam negatif",
+    "p": 15.0,
+    "d": "Işığa tutulduğunda ikiz tepeler beliriyor.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "silver_ore"
+  },
+  "fe_deputy_star": {
+    "n": "Kesik köşeli yıldız",
+    "p": 21.0,
+    "d": "Rozetin bir ucu eğeyle kesilmiş.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "pocket_watch"
+  },
+  "fe_bail_receipt": {
+    "n": "Kefalet makbuzu",
+    "p": 6.0,
+    "d": "Mürekkebi dağılmış, imza hâlâ okunuyor.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "gold_nugget"
+  },
+  "fe_bone_die": {
+    "n": "Kemik zar",
+    "p": 10.0,
+    "d": "Altı yüzün ikisinde beş var.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "gold_ring"
+  },
+  "fe_red_chip": {
+    "n": "Kırmızı oyun pulu",
+    "p": 8.0,
+    "d": "Kapanmış bir kumarhanenin son gecesinden.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "treasure_map"
+  },
+  "fe_bronze_spur": {
+    "n": "Bronz mahmuz",
+    "p": 13.0,
+    "d": "Çark yerine eski bir gümüş para takılmış.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "silver_ore"
+  },
+  "fe_race_card": {
+    "n": "Yarış kuponu",
+    "p": 5.0,
+    "d": "Sonradan düzeltilmiş bir bitiş sırası.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "pocket_watch"
+  },
+  "fe_med_case": {
+    "n": "Doktorun alet kutusu",
+    "p": 19.0,
+    "d": "Kadife kaplı gözlerde aletlerin izleri duruyor.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "gold_nugget"
+  },
+  "fe_glass_eye": {
+    "n": "Cam göz",
+    "p": 12.0,
+    "d": "Bir tiyatro aksesuarı. Arka yüzünde perde numarası yazıyor.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "gold_ring"
+  },
+  "fe_ivory_pick": {
+    "n": "Kemik pena",
+    "p": 9.0,
+    "d": "Kenarında aşınmış bir kuş motifi var.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "treasure_map"
+  },
+  "fe_music_roll": {
+    "n": "Delikli piyano rulosu",
+    "p": 17.0,
+    "d": "Son dört ölçü elle delinmiş.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "silver_ore"
+  },
+  "fe_river_coin": {
+    "n": "Nehir vapuru jetonu",
+    "p": 8.0,
+    "d": "Üzerinde iki kıyının uzaklığı yazıyor.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "pocket_watch"
+  },
+  "fe_ferry_stamp": {
+    "n": "Vapur damgası",
+    "p": 11.0,
+    "d": "Son seferin tarihi değiştirilememiş.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "gold_nugget"
+  },
+  "fe_doll": {
+    "n": "Bez bebek",
+    "p": 7.0,
+    "d": "Elbisesi bir telgrafçının gömleğinden dikilmiş.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "gold_ring"
+  },
+  "fe_wire_reel": {
+    "n": "Gümüş tel makarası",
+    "p": 14.0,
+    "d": "Çekirdeğine kısa bir haber sarılmış.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "treasure_map"
+  },
+  "fe_red_vial": {
+    "n": "Kök boyası şişesi",
+    "p": 8.0,
+    "d": "Pamuktan çıkmayan koyu kırmızı bir boya.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "silver_ore"
+  },
+  "fe_loom_shuttle": {
+    "n": "Ceviz mekik",
+    "p": 12.0,
+    "d": "Üç kuşak aynı tezgâhta kullanmış.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "pocket_watch"
+  },
+  "fe_bone_whistle": {
+    "n": "Kartal düdüğü",
+    "p": 11.0,
+    "d": "Taş geçitte çift yankı yapıyor.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "gold_nugget"
+  },
+  "fe_falcon_hood": {
+    "n": "Şahin başlığı",
+    "p": 15.0,
+    "d": "Yumuşak derinin kulak kısmı yamalı.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "gold_ring"
+  },
+  "fe_chime": {
+    "n": "Rüzgâr çıngırağı",
+    "p": 10.0,
+    "d": "Dört metal dilinden biri tren rayından dövülmüş.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "treasure_map"
+  },
+  "fe_bell_mold": {
+    "n": "Çan kalıbı",
+    "p": 17.0,
+    "d": "Kumtaşı kalıpta ters bir isim okunuyor.",
+    "c": "valuable",
+    "max": 3,
+    "iconRef": "silver_ore"
+  },
+  "fe_corn_cake": {
+    "n": "Közde mısır keki",
+    "p": 1.1,
+    "d": "Mumlu kâğıtta saklanmış doyurucu kek.",
+    "c": "food",
+    "max": 8,
+    "iconRef": "corn",
+    "e": {
+      "hunger": 29,
+      "energy": 6
+    }
+  },
+  "fe_fig_loaf": {
+    "n": "İncirli ekmek",
+    "p": 1.4,
+    "d": "Kuru meyveli yol azığı.",
+    "c": "food",
+    "max": 8,
+    "iconRef": "bread",
+    "e": {
+      "hunger": 35
+    }
+  },
+  "fe_sage_tea": {
+    "n": "Adaçayı demliği",
+    "p": 1.2,
+    "d": "Sıcak içilen koyu bir dem.",
+    "c": "food",
+    "max": 8,
+    "iconRef": "coffee",
+    "e": {
+      "thirst": 36,
+      "energy": 8
+    }
+  },
+  "fe_smoked_trout": {
+    "n": "Tütsülenmiş alabalık",
+    "p": 2.0,
+    "d": "Kızılağaç dumanında kurutulmuş.",
+    "c": "food",
+    "max": 8,
+    "iconRef": "jerky",
+    "e": {
+      "hunger": 44
+    }
+  },
+  "fe_honey_nut": {
+    "n": "Ballı ceviz",
+    "p": 1.5,
+    "d": "Yol boyunca enerji verir.",
+    "c": "food",
+    "max": 8,
+    "iconRef": "beans",
+    "e": {
+      "hunger": 18,
+      "energy": 22
+    }
+  },
+  "fe_salt_biscuit": {
+    "n": "Denizci peksimeti",
+    "p": 0.7,
+    "d": "Sert ve uzun ömürlü.",
+    "c": "food",
+    "max": 8,
+    "iconRef": "bread",
+    "e": {
+      "hunger": 23
+    }
+  },
+  "fe_mint_tonic": {
+    "n": "Naneli şerbet",
+    "p": 1.6,
+    "d": "Serinletici bir mataralık içecek.",
+    "c": "food",
+    "max": 8,
+    "iconRef": "coffee",
+    "e": {
+      "thirst": 43
+    }
+  },
+  "fe_venison_pie": {
+    "n": "Geyik etli turta",
+    "p": 2.4,
+    "d": "Baharatlı ve doyurucu.",
+    "c": "food",
+    "max": 8,
+    "iconRef": "jerky",
+    "e": {
+      "hunger": 52
+    }
+  },
+  "fe_pear_jar": {
+    "n": "Armut kompostosu",
+    "p": 1.8,
+    "d": "Kavanozu balmumuyla kapatılmış.",
+    "c": "food",
+    "max": 8,
+    "iconRef": "apple",
+    "e": {
+      "thirst": 21,
+      "hunger": 21
+    }
+  },
+  "fe_dark_roast": {
+    "n": "Koyu kavrulmuş kahve",
+    "p": 1.7,
+    "d": "Uzun gece nöbetleri için hazırlanmış.",
+    "c": "food",
+    "max": 8,
+    "iconRef": "coffee",
+    "e": {
+      "thirst": 14,
+      "energy": 38
+    }
+  }
+});
 for (const k in ITEMS) { const it = ITEMS[k]; it.id = k; if (!it.max) it.max = 10; if (!it.d) it.d = ''; }
 
 const ITEM_CATS = [

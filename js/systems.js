@@ -1000,7 +1000,7 @@ const GameSystems = {
      sarsıntı ve kıymık, 3B'de kapı kanadı sarsılır; üçüncüde kapı içe savrulur, gürültü kasabaya yayılır */
   breakDoor(b) {
     if (this.doorBash) return;
-    const P = this.player, x = b.door.x + 8, y = b.door.y + 4;
+    const P = this.player, [dx,dy]=Facade.vector(b.facing,0,-6), x=b.door.x+dx, y=b.door.y+dy;
     if (P.riding) { P.dismount(); P.mountAnim = null; }
     P.aiming = false; P.vx = P.vy = 0; P.ang = Math.atan2(y - P.y, x - P.x);
     this.doorBash = { b, t: 0, n: 0, x, y };
@@ -2583,6 +2583,13 @@ const GameSystems = {
     }
     // olay arabası
     for (const ev of this.events) if (ev.wagon && !ev.done && dist2(P.x, P.y, ev.wagon.x, ev.wagon.y) < (R || 30) * (R || 30) && (ck = ev)) add(ev.wagon.x, ev.wagon.y, Tr('Kırık Araba'), [{ n: Tr('Tekerleği Tamir Et'), hold: 3, kneel: 'work', fn: () => { ev.done = true; this.earn(rnd(0.25, 1), Tr('Tamir')); this.addHonor(4); this.stat('helped', 1); UI.subtitle(Tr('Yolcu'), Tr('Allah razı olsun dostum!'), 3); this.skillXp('strength', 5); } }]);
+    for(const port of W._ports||[]){
+      const {x,y}=port.harborPier,px=x-3*TS;
+      if(dist2(P.x,P.y,px,y)<(R||30)**2){
+        const offer=Harbor.offer(port);ck=port;
+        add(px,y,Tr('Saint Clement · Doğu Rıhtımı'),[{n:offer.label+(offer.right?' · '+offer.right:''),fn:offer.fn}],6);ck=null;
+      }
+    }
     // Editor interactions also cover empty tiles (notes and buried caches).
     FixedWorld.nearby(this, R, (x,y,label,actions,pri,id) => {
       ck = id; add(x,y,label,actions,pri); ck = null;
@@ -2680,7 +2687,7 @@ const GameSystems = {
           break;
         default:
           if (isFurnO(o) && W.bid[i] >= 0) {
-            const fi = o === O.IBLOCK ? (W.obj[i - WW] === O.BED ? i - WW : i - 1) : i, fo = W.obj[fi];
+            const step=Facade.step(W.buildings[W.bid[i]]), fi = o === O.IBLOCK ? (W.obj[i-step] === O.BED ? i-step : i-1) : i, fo = W.obj[fi];
             if (fo !== O.RDOOR && !this.upSameRoom(W.buildings[W.bid[i]], fi)) break;   // üst katta duvarın öbür yanındaki eşya
             const room = W.buildings[W.bid[i]];
             if (this.tradingHouse(room) && room !== W.buildingAtPx(P.x, P.y)) break;

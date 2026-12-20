@@ -92,7 +92,7 @@ const FixedWorld = (() => {
   }
   // Content tag for save-slot compatibility, independent of formatting.
   function tag(p) {
-    const text=JSON.stringify([p.layers,p.discoveries,p.wideRivers,p.seed]);
+    const text=JSON.stringify([p.layers,p.discoveries,p.wideRivers,p.seed,...(p.spans?.length?[p.spans]:[])]);
     let a=2166136261,b=5381;
     for(let i=0;i<text.length;i++){ const c=text.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c; }
     return 'world4-'+(a>>>0).toString(36)+'-'+(b>>>0).toString(36);
@@ -127,6 +127,9 @@ const FixedWorld = (() => {
       b.def=BUILDINGS[b.type];
     });
     for (let i=0;i<WW*WH;i++) valid(w.tile[i]<TINFO.length && w.bid[i]>=-1 && w.bid[i]<w.buildings.length);
+    w._ports=w.buildings.filter(b=>b.type==='docks' && b.harborPier);
+    for(const b of w._ports)valid(int(b.harborPier.x,0,WW*TS-1)&&int(b.harborPier.y,0,WH*TS-1));
+    mountSpans(w,p.spans);
     indexSites(w,p.discoveries);
     w.rng=new RNG(w.seed*7+13);
     progress(Tr('Harita çiziliyor...'),.82);
