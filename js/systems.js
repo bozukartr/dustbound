@@ -1169,7 +1169,7 @@ const GameSystems = {
      gelir; dükkânın açık olması ayrıca sahibinin gelip kapıyı açmasına bağlıdır (isOpen) */
   shopHours(b) {
     if (b.shut) return false;   // kasaba gerilerken tahta perdeyle kapanan bina (js/devworld.js)
-    if (ALWAYS_OPEN.has(b.type)) return true;
+    if (ALWAYS_OPEN.has(b.type) || (b.def.home && b.home === undefined)) return true;
     const owner = this.keeperRun(b);
     if (!owner || this.bizOf(b)) return this.hour >= 6 && this.hour <= 22;
     const a = this.personalDay(owner);
@@ -2583,12 +2583,19 @@ const GameSystems = {
     }
     // olay arabası
     for (const ev of this.events) if (ev.wagon && !ev.done && dist2(P.x, P.y, ev.wagon.x, ev.wagon.y) < (R || 30) * (R || 30) && (ck = ev)) add(ev.wagon.x, ev.wagon.y, Tr('Kırık Araba'), [{ n: Tr('Tekerleği Tamir Et'), hold: 3, kneel: 'work', fn: () => { ev.done = true; this.earn(rnd(0.25, 1), Tr('Tamir')); this.addHonor(4); this.stat('helped', 1); UI.subtitle(Tr('Yolcu'), Tr('Allah razı olsun dostum!'), 3); this.skillXp('strength', 5); } }]);
+    // Editor interactions also cover empty tiles (notes and buried caches).
+    FixedWorld.nearby(this, R, (x,y,label,actions,pri,id) => {
+      ck = id; add(x,y,label,actions,pri); ck = null;
+    });
     // nesneler
     const tRad = R ? Math.ceil(R / TS) : 1, tx0 = (P.x >> 4) - tRad, ty0 = (P.y >> 4) - tRad;
     for (let ty = ty0; ty <= ty0 + tRad * 2; ty++) for (let tx = tx0; tx <= tx0 + tRad * 2; tx++) {
       if (!W.inb(tx, ty)) continue;
       const i = ty * WW + tx, o = W.obj[i];
       if (!o && !this.woodlots.has(i)) continue;
+      // Never let generic loot or harvesting bypass an authored condition.
+      const site = W._authored?.cells.get(i);
+      if (site && site.object === o && (!site.building || !W.buildings[W.bid[i]]?.floor)) continue;
       const ox = tx * TS + 8, oy = ty * TS + 8;
       if (dist2(P.x, P.y, ox, oy) > (R || 22) * (R || 22)) continue;
       ck = i;
