@@ -13,6 +13,8 @@ const { app, BrowserWindow, ipcMain, Menu, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const GPU = require('./gpu.js');
+// A packaged game reads exactly the same asset as the web build.
+ipcMain.handle('map:read', () => fs.promises.readFile(path.join(__dirname, 'app', 'js', 'world.json'), 'utf8'));
 
 const PKG = require('./package.json');
 const DEV = process.argv.includes('--dev') || !app.isPackaged;

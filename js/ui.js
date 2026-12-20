@@ -4167,11 +4167,15 @@ const UI = {
      (menü gizlenmiş ya da yükleme ekranı açık kalıp boş ekranda kalınmaz). */
   async loadSave(n, kind) {
     let ok = false, broke = false;
-    try { ok = await G.loadGame(n, kind); } catch (e) { broke = true; console.warn('kayıt yüklenemedi:', e); }
+    let mapMessage;
+    try { ok = await G.loadGame(n, kind); } catch (e) {
+      if (e.mapError) mapMessage = e.message;
+      else { broke = true; console.warn('kayıt yüklenemedi:', e); }
+    }
     if (ok) return true;
     const old = !broke && G.loadErr === 'old';
-    const why = old ? Tr('Bu kayıt oyunun eski bir sürümüne ait ve açılamıyor. Yeni bir hayata başla.')
-      : Tr('Kayıt dosyası bozuk ya da eksik olduğu için açılamadı. Kayıt Yükle\'den aynı yuvanın öbür kaydını (otomatik ya da elle) deneyebilirsin.');
+    const why = mapMessage || (G.loadErr === 'map' ? Tr('Bu kayıt eski dünya sistemine ait. Yeni bir yuvada başla.') : '') || (old ? Tr('Bu kayıt oyunun eski bir sürümüne ait ve açılamıyor. Yeni bir hayata başla.')
+      : Tr('Kayıt dosyası bozuk ya da eksik olduğu için açılamadı. Kayıt Yükle\'den aynı yuvanın öbür kaydını (otomatik ya da elle) deneyebilirsin.'));
     if (!broke && G.state === 'play') { if (!old) this.feed(why, 'warn'); return false; }   // eski sürüm uyarısını loadGame verdi
     this.showLoading(false);
     this.showMainMenu();
@@ -4473,8 +4477,12 @@ const UI = {
         Input.textFocus = false;
         started = true;
         this.pop(m);
-        G.deleteSlot(prof.slot);
-        G.newGame({ name: prof.name, look, bg: prof.bg, difficulty: prof.difficulty, pace: prof.pace, story: prof.story, slot: prof.slot });
+        G.newGame({ name: prof.name, look, bg: prof.bg, difficulty: prof.difficulty, pace: prof.pace, story: prof.story, slot: prof.slot }, true)
+          .catch(e => {
+            this.showLoading(false); this.showMainMenu();
+            if (!e.mapError) console.error(e);
+            this.info(Tr('Oyun açılamadı'), '<p>' + escapeHtml(e.mapError ? e.message : Tr('Başlangıç hatası.')) + '</p>');
+          });
       };
       refresh();
     };

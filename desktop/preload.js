@@ -8,6 +8,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 const arg = (k) => { const a = process.argv.find(x => x.startsWith(`--fe-${k}=`)); return a ? a.slice(k.length + 6) : null; };
 
 contextBridge.exposeInMainWorld('native', {
+  readWorld: () => ipcRenderer.invoke('map:read'),
   platform: process.platform,
   store: {
     get: (key) => ipcRenderer.sendSync('store:get', key),

@@ -259,17 +259,20 @@ const G = {
   },
 
   /* ---------------- Yeni oyun ---------------- */
-  async newGame(profile) {
+  async newGame(profile, replaceSlot = false) {
+    // Read and validate before touching an existing save slot.
+    const fixed = await FixedWorld.load();
+    if (replaceSlot) this.deleteSlot(profile.slot);
     this.resetState();
     this._thumbDue = null;   // önceki oyunun ertelenmiş küçük resmi bu oyunun görüntüsüyle yazılmasın
     // dünya kurulurken (await) eski oyunun döngüsü sıfırlanmış durumla işlemesin: güncelleme, arayüz ve belirteç taraması bekler
     if (this.state !== 'menu') this.state = 'loading';
-    const seed = window.__testSeed !== undefined ? window.__testSeed : (Math.random() * 1e9) | 0;   // ölçüm ve testte sabit dünya
+    const seed = fixed.seed;
     this.seed = seed;
     this.pace = profile.pace; this.difficulty = profile.difficulty; this.background = profile.bg;
     this.slot = profile.slot || this.freeSlot() || 1;
     this.profile = profile;
-    await this.buildWorld(seed);
+    this.buildWorld(fixed);
     this.restoreMemorials([]);
     this.devPrep();
     this.devInit();
@@ -348,15 +351,9 @@ const G = {
     });
   },
   /* season: yüklenen kaydın mevsimi (önbellekten gelen dünyanın haritası doğrudan bu mevsimle çizilir) */
-  async buildWorld(seed, season, wideRivers = true) {
-    UI.showLoading(true);
-    let w = await WorldCache.load(seed, season, (msg, p) => UI.loading(msg, p), wideRivers);
-    if (!w) {
-      w = new World(seed, wideRivers);
-      await w.generate((msg, p) => UI.loading(msg, p));
-      WorldCache.save(w);   // üretilen dünyanın kopyası arka planda önbelleğe yazılır
-    }
-    World.initTables(seed);
+  buildWorld(w) {
+    World.initTables(w.seed);
+    this.mapProgress = Object.create(null);
     this.world = w;
     w.doorFn = (b) => this.doorOpen(b);
     this._lgSp = null; this.legendSpots();   // efsanelerin inleri ve suları: oyuncunun evleri dünyaya eklenmeden (js/legends.js)
@@ -391,7 +388,7 @@ const G = {
     const h = this.horse;
     this.noteBountyState();
     const data = {
-      v: SAVE_V, seed: this.seed, wideRivers: this.world.wideRivers, clock: this.clock, pace: this.pace, difficulty: this.difficulty, background: this.background,
+      v: SAVE_V, mapId: this.world._mapId, mapProgress: this.mapProgress, clock: this.clock, pace: this.pace, difficulty: this.difficulty, background: this.background,
       profile: this.profile,
       player: { x: P.x, y: P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: !!P.riding },
       horse: h ? { breed: h.breed, name: h.name, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead } : null,
@@ -498,13 +495,19 @@ const G = {
     try { d = JSON.parse(Platform.get(slotKey(L.n, L.kind))); } catch (e) { d = null; }
     if (!d || typeof d !== 'object') { this.loadErr = 'bad'; return false; }
     if (!(d.v >= SAVE_V)) { this.loadErr = 'old'; UI.feed(Tr('Bu kayıt oyunun eski bir sürümüne ait ve açılamıyor. Yeni bir hayata başla.'), 'warn'); return false; }
+    if (!d.mapId) { this.loadErr = 'map'; return false; }
+    const before = this.state;
+    if (before === 'play') this.state = 'loading';
+    let fixed;
+    try { fixed = await FixedWorld.load(d.mapId); }
+    catch (e) { this.state = before; throw e; }
     this.resetState();
     if (this.state !== 'menu') this.state = 'loading';   // oyun içinden yüklerken dünya kurulana dek döngü bekler (bkz. newGame)
     this.slot = L.n;
-    this.seed = d.seed;
+    this.seed = fixed.seed;
     Object.assign(this, { clock: d.clock, pace: d.pace });   // mevsim dünya kurulmadan bilinsin
-    // Eski kayıtlarda kıyıdaki yapılar, oyuncu ve eşyalar su altında kalmasın.
-    await this.buildWorld(d.seed, this.season, !!d.wideRivers);
+    this.buildWorld(fixed);
+    Object.assign(this.mapProgress, d.mapProgress || {});
     this.devPrep();   // kasabaların üretimdeki sokakları (oyuncunun ve gelişimin değişikliklerinden önce)
     Object.assign(this, { clock: d.clock, pace: d.pace, difficulty: d.difficulty, background: d.background, profile: d.profile, honor: d.honor, bank: d.bank, scars: d.scars || 0 });
     Object.assign(this.weather, d.weather); [this.heatLoad, this.coldLoad] = Array.isArray(d.loads) ? d.loads.map(v => +v || 0) : [0, 0]; Object.assign(this.law, d.law); this.law.level = 0; this.law.maskBounty = 0; this.law.masked = false; this.law.resist = false; this.law.arrestT = 0; this.law.warned = false;
