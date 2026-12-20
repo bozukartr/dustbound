@@ -453,16 +453,25 @@
     const rot = M4.mul(M4.rotY(pose.yaw-ang),M4.mul(M4.rotZ(pose.pitch),M4.rotX(pose.roll)));
     return M4.mul(M4.translate(...at),scale===1 ? rot : M4.mul(rot,M4.scale(scale,scale,scale)));
   }
+  function heldLantern(K, B, motion, mount, lit, ang, scale, t, timeScale) {
+    const mesh = meshFor(lit ? 'gear|lantern|lit' : 'gear|lantern', () => D3.buildEquipment('lantern',lit));
+    const pivot = mount === 'belt' ? M4.xform(B.subarray(16,32),[-1.6,10.1,-4.82]) :
+      mount === 'left' ? M4.xform(B.subarray(80,96),HAND_L) : M4.xform(B.subarray(112,128),HAND_R);
+    const base = D3.lanternFrame(motion,mount,pivot,ang,scale,t,timeScale);
+    const bones = K.bones(); K.next();
+    bones.set(base,0);
+    if (lit) S.lamp = M4.xform(base,D3.LAMP_GLASS);
+    K.out.push({mesh,bones});
+  }
   function heldEquipment(K, B, P, id, ang, scale, pose) {
     const bow = id === 'bow', arrow = bow && pose.ready && P.ammo.arrow > 0;
-    const lit = (id === 'lantern' && P.lantern) || (id === 'dynamite' && P.aiming);
+    const lit = id === 'dynamite' && P.aiming;
     const key = 'gear|' + id + (lit ? '|lit' : arrow ? '|arrow' : '');
     const mesh = meshFor(key, () => D3.buildEquipment(id,lit,arrow));
     const hand = bow ? M4.xform(B.subarray(80,96),HAND_L) : M4.xform(B.subarray(112,128),HAND_R);
     const base = carryFrame(hand,ang,pose,scale);
     const bones = K.bones(); K.next();
     bones.set(base,0);
-    if (lit && id === 'lantern') S.lamp = M4.xform(base,[0,-3.08,0]);
     if (bow) D3.bowBones(bones,base,M4.xform(B.subarray(112,128),HAND_R),pose.ready,arrow);
     K.out.push({mesh,bones});
   }
@@ -748,9 +757,13 @@
         const st = c.st, L = humanLook(c.look || {}, st, c.e === P ? g.age : c.e?.age);
         // Seçim çark kapanınca değişir. Özel animasyonlar bitince eldeki nesne geri gelir.
         const work = c.e === P && UI.workTarget && UI.wActs(UI.workTarget)[0]?.toolId;
-        let held = c.e === P && !P.carry && !P.lift && !P.lower && !P.mountAnim && !P.lastFall && !P.rise &&
+        const canHold = c.e === P && !P.carry && !P.lift && !P.lower && !P.mountAnim && !P.lastFall && !P.rise &&
           !P.yank && !P.bash && !st.act && !st.hold && !st.lying && !st.dead && !st.car && st.sit === undefined &&
-          !(boat?.aboard && boat.speed > .3) && (!st.kneel || work) ? work || P.heldTool || P.weapon : null;
+          !(boat?.aboard && boat.speed > .3) && (!st.kneel || work);
+        let held = canHold ? work || P.heldTool || P.weapon : null;
+        let lantern = c.e === P && (P.lantern || held === 'lantern') && P.has('lantern') &&
+          !st.dead && !st.lying && !st.car && !P.mountAnim;
+        if (held === 'lantern') held = null;
         if (held === 'fists' || (st.swing && held !== 'knife') || (held === 'dynamite' && !P.has(held)) ||
             (held === 'lasso' && (P.rope || st.aim || g.projs.some(p =>
               p.owner === P && (p.type === 'lasso' || p.type === 'lassoback'))))) held = null;
@@ -810,7 +823,7 @@
         const lift = gun ? ActorMotion.ease(motion.raise) : 0;
         const kick = firing ? 1 - ActorMotion.ease(age / .18) : 0;
         const activity = !st.aim && !st.hold && !st.reload && !st.kneel && !st.lying && !mounting && Juice.activity(st);
-        const handsFree = !held && !lift && !st.aim && !activity && !st.hold && !st.reload && !st.swing && st.rope == null;
+        const handsFree = !lantern && !held && !lift && !st.aim && !activity && !st.hold && !st.reload && !st.swing && st.rope == null;
         if (st.lying || st.dead) {
           pose = POSE.lie(); lie = true;
           if (st.sleep !== undefined) pose.t = { 2: [0.19 * st.sleep, 0, 0] };
@@ -948,7 +961,7 @@
         } else if (!rowing && !fishing && !mounting && !lie && !fh && st.sit === undefined && !st.kneel) {
           const depth = W.waterDepth(wx, wy) / scl, swim = Swimming.blend(depth, 17);
           if (swim) {
-            held = null;
+            held = null; lantern = false;
             pose = POSE.mix(pose, POSE.swim(t, ph, motion.mv), swim, LIVE_SK.n);
             // Omuzları yüzeye sabitle: yatay pozda kalça ile omuz arası dikey mesafe kısalır.
             y += 7.3 * (1 - Math.cos(pose[1][2])) + swim * 0.34 * Math.sin(t * 4.8 + ph);
@@ -965,6 +978,10 @@
           reach(pose, 1, [5.6-4*u,10.8+7.5*u,1.05]);
           reach(pose,-1, [4.4-3*u,10.6+6.5*u,-.45]);
         }
+        const lampMount = lantern && D3.lanternGrip(pose,held,
+          !canHold || work || chop || activity || st.reload || st.swing || st.ground || P.rope || g.binoc,
+          motion.mv,ck);
+        if (actor === P && !lampMount) motion.lamp = null;
         let root;
         if (lie) root = M4.mul(M4.translate(X + Math.cos(ang) * 13 * scl, 2.6 * scl + fh, Z + Math.sin(ang) * 13 * scl), M4.mul(M4.rotY(-ang), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(scl, scl, scl))));
         else if (seatRoot) root = seatRoot;
@@ -991,6 +1008,7 @@
         // yük taşıyan: oyuncunun omzundaki ya da elindeki yük, kasabalının elindeki sandık
         const ld = lie || !c.e ? null : c.e === P ? playerLoad(P) : st.hold === 'crate' ? NPC_CRATE : null;
         if (ld) carryOn(K, ld, pose, root, B, ang);
+        if (lampMount) heldLantern(K,B,motion,lampMount,P.lantern,ang,scl,t,g.timeScale || 1);
         const blinkTime = (t + ph) % (3.8 + 0.85 * Math.sin(ph));
         const blink = lie ? +(!!st.dead || st.sleep !== undefined) : 1 - ActorMotion.ease(Math.abs(blinkTime - 1.83) / 0.095);
         out.push({ mesh, bones: B, blink });
