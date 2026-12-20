@@ -2706,7 +2706,12 @@ const UI = {
     // yan panel söyler
     const hyOnly = (row) => (row[4] === 'hy' && !G.hybridOn()) || (row[4] === 'd3' && G.settings.gfx !== 2) || (row[4] === 'hy3' && !G.hybridOn() && G.settings.gfx !== 2);
     const side = (row) => {
-      const [k, n, t, d0] = row;
+      const [k, n, t, help] = row;
+      const d0 = k === 'lightN' && G.settings.gfx === 2
+        ? (I18N.lang === 'en'
+          ? 'Target number of lights per area. A lower value divides busy streets into smaller areas. Distant lights stay on at every setting.'
+          : 'Her bölge için hedef ışık sayısı. Değeri düşürünce oyun, kalabalık sokakları daha küçük bölgelere ayırır. Uzaktaki ışıklar her ayarda açık kalır.')
+        : help;
       const now = G.settings.gfx === 2 ? Tr('Bu ayar yalnızca Melez çizimde etkilidir; şu an 3B çizim kullanılıyor.') : Tr('Bu ayar yalnızca Melez çizimde etkilidir; şu an Klasik çizim kullanılıyor.');
       const d = d0 + (row[4] === 'hy3' ? `<div class="st-hyn">${hyOnly(row) ? Tr('Bu ayar Melez ve 3B çizimde etkilidir; şu an Klasik çizim kullanılıyor.') : Tr('Melez ve 3B çizimde etkilidir.')}</div>` : row[4] === 'hy' ? `<div class="st-hyn">${hyOnly(row) ? now : Tr('Yalnızca Melez çizimde etkilidir.')}</div>` : row[4] === 'd3' ? `<div class="st-hyn">${hyOnly(row) ? Tr('Bu ayar yalnızca 3B çizimde etkilidir; Çizim Yöntemi şu an 3B değil.') : Tr('Yalnızca 3B çizimde etkilidir.')}</div>` : '');
       const T = TABS[m.tab];

@@ -46,16 +46,28 @@
         break;
       }
       case 'lantern': {
-        const glow = lit ? C('#ffe192') : C('#8b7658');
+        // Avuç içindeki yatay tutamak dönme noktası. Tel askı, pirinç
+        // menteşeler, koruma kafesi, yağ haznesi ve bacayı birlikte taşı.
+        tube([-.76,0,0],[.76,0,0],.23,hide);
         for (const s of [-1,1]) {
-          rail([[0,.1,0],[1.21*s,-.35,0],[1.42*s,-1.88,0],[1.42*s,-4.48,0],[0,-4.58,0]],.15,iron);
+          rail([[.68*s,0,0],[1.38*s,-.36,0],[1.65*s,-1.24,0],[1.65*s,-2.66,0]],.115,steel);
+          tube([1.37*s,-2.66,0],[1.84*s,-2.66,0],.26,brass);
+          rail([[1.1*s,-2.38,0],[1.56*s,-2.7,0],[1.62*s,-4.53,0],[1.13*s,-5.19,0]],.175,iron);
         }
-        disc(0,-4.66,0,1.52,.55,iron); disc(0,-4.4,0,1.39,.22,brass);
+        disc(0,-5.42,0,1.67,.58,iron);
+        disc(0,-5.68,0,1.69,.19,brass);
+        disc(0,-4.99,0,1.34,.22,brass);
         if (lit) m.set({mat:MAT.EMIT});
-        m.ell(0,-3.08,0,1.11,1.47,1.11,glow,{nu:12,nv:7});
+        m.ell(0,LAMP_GLASS[1],0,1.26,1.53,1.26,lit ? C('#ffe39b') : C('#889192'),{nu:12,nv:8});
         m.set({mat:MAT.SOLID});
-        tube([0,-2.06,0],[0,-1.39,0],1.46,iron,.72,12);
-        disc(0,-1.36,0,.76,.23,brass);
+        tube([0,-2.62,0],[0,-2.02,0],1.54,iron,.84,12);
+        disc(0,-2.6,0,1.56,.14,brass);
+        tube([0,-2.1,0],[0,-1.61,0],.79,iron,.64,10);
+        disc(0,-1.59,0,.83,.18,brass);
+        for (const s of [-1,1]) for (const d of [-1,1]) {
+          rail([[-1.25*d,-4.95,0],[-.91*d,-4.38,.96*s],[0,-3.8,1.34*s],
+            [.91*d,-3.22,.96*s],[1.25*d,-2.62,0]],.075,iron);
+        }
         break;
       }
       case 'horse_brush':
@@ -160,6 +172,8 @@
   const grips = {
     side: [[2.71,11.15,6.37]],
     away: [[3.61,11.86,7.08]],
+    lampR: [[5.42,16.55,7.55]],
+    lampL: [null,[5.42,16.55,-7.55]],
     rifle: [[1.8,10.88,6.77]],
     pan: [[3.88,12.25,6.15]],
     bow: [null,[3.34,12.43,-6.87]],
@@ -185,6 +199,54 @@
       const a=pose[i] || [0,0,0];
       pose[i]=[a[0]+(to[0]-a[0])*amount,a[1]+(to[1]-a[1])*amount,a[2]+(to[2]-a[2])*amount];
     }
+  }
+
+  const LAMP_GLASS = [0,-3.8,0];
+
+  // Fener açma kısayolu kuşanılan silahı değiştirmez. İki el de doluyken
+  // kemere as, tek elle kullanılan eşyanın yanında sol eli kullan.
+  function lanternGrip(pose, held, busy, moving, crouch) {
+    if (busy || (held && WEAPONS[held]?.kind !== 'pistol' && held !== 'knife' && held !== 'dynamite')) return 'belt';
+    const left = !!held;
+    grip(pose, left ? 'lampL' : 'lampR', .98 - Math.min(moving,1)*.10);
+    pose[left ? 4 : 6][2] += crouch * .44;
+    return left ? 'left' : 'right';
+  }
+
+  // İki eksenli sönümlü sarkaç. İtkiyi kamera hareketinden değil, dünya
+  // uzayında tutamağın hız değişiminden al. Sabit hızda açı sıfıra döner.
+  function lanternFrame(motion, mount, at, ang, scale, t, timeScale) {
+    let q = motion.lamp;
+    const dt = q ? (t - q.t) * timeScale : 0;
+    const dx = q ? at[0]-q.x : 0, dz = q ? at[2]-q.z : 0;
+    if (!q || q.mount !== mount || t < q.t || t-q.t > .2 || dx*dx+dz*dz > 24*24) {
+      q = motion.lamp = {mount, t, x:at[0], z:at[2], vx:0, vz:0, ax:0, az:0, wx:0, wz:0};
+    } else if (dt > 0) {
+      // Çizimdeki küçük konum sıçramalarını süz. Ani duruş ve dönüşte
+      // açısal hızı koru, düşük kare hızında küçük zaman adımlarıyla çöz.
+      const follow = 1-Math.exp(-dt*21);
+      const dvx = (dx/dt-q.vx)*follow, dvz = (dz/dt-q.vz)*follow;
+      q.vx += dvx; q.vz += dvz;
+      q.x = at[0]; q.z = at[2]; q.t = t;
+      const belt = mount === 'belt', limit = belt ? .18 : .55;
+      const impulse = (belt ? .024 : .072)/scale;
+      const steps = Math.ceil(dt*120), h = dt/steps;
+      for (let i=0; i<steps; i++) {
+        q.wx -= (64*q.ax + 4.6*q.wx)*h + dvx*impulse/steps;
+        q.wz -= (64*q.az + 4.6*q.wz)*h + dvz*impulse/steps;
+        q.ax += q.wx*h; q.az += q.wz*h;
+        const tilt = Math.hypot(q.ax,q.az);
+        if (tilt > limit) {
+          const nx = q.ax/tilt, nz = q.az/tilt;
+          const outward = Math.max(0, q.wx*nx+q.wz*nz);
+          q.ax = nx*limit; q.az = nz*limit;
+          q.wx -= nx*outward; q.wz -= nz*outward;
+        }
+      }
+    }
+    const swing = M4.mul(M4.rotZ(q.ax),M4.rotX(-q.az));
+    const rot = M4.mul(swing,M4.rotY(-ang + (mount === 'left' ? .42 : -.42)));
+    return M4.mul(M4.translate(...at), scale === 1 ? rot : M4.mul(rot,M4.scale(scale,scale,scale)));
   }
 
   function equipmentPose(pose, id, st, player, work, moving, t) {
@@ -226,7 +288,7 @@
       case 'gold_pan': name='pan'; pitch=-.07; yaw=-.82; roll=-.28; break;
       case 'bedroll': name='away'; yaw=1.32; break;
       case 'stakes': name='away'; pitch=.34; break;
-      case 'lasso': case 'lantern': name='away'; pitch=0; yaw=-.6; break;
+      case 'lasso': name='away'; pitch=0; yaw=-.6; break;
       case 'knife': pitch=.25; yaw=-.76; break;
       case 'lockpick': case 'dynamite': case 'canteen': case 'horse_brush': name='away'; break;
       case 'harmonica': name='away'; yaw=2.75; break;
@@ -249,5 +311,5 @@
     for (const s of [-1,1]) span(s<0?1:2,nock,M4.xform(base,[-2.04,s*9.15,0]),true);
     if (arrow) span(3,nock,M4.xform(base,[0,.53,.2]),false);
   }
-  Object.assign(D3,{buildEquipment,equipmentPose,bowBones});
+  Object.assign(D3,{buildEquipment,equipmentPose,bowBones,LAMP_GLASS,lanternGrip,lanternFrame});
 })();

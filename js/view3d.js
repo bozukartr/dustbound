@@ -453,16 +453,25 @@
     const rot = M4.mul(M4.rotY(pose.yaw-ang),M4.mul(M4.rotZ(pose.pitch),M4.rotX(pose.roll)));
     return M4.mul(M4.translate(...at),scale===1 ? rot : M4.mul(rot,M4.scale(scale,scale,scale)));
   }
+  function heldLantern(K, B, motion, mount, lit, ang, scale, t, timeScale) {
+    const mesh = meshFor(lit ? 'gear|lantern|lit' : 'gear|lantern', () => D3.buildEquipment('lantern',lit));
+    const pivot = mount === 'belt' ? M4.xform(B.subarray(16,32),[-1.6,10.1,-4.82]) :
+      mount === 'left' ? M4.xform(B.subarray(80,96),HAND_L) : M4.xform(B.subarray(112,128),HAND_R);
+    const base = D3.lanternFrame(motion,mount,pivot,ang,scale,t,timeScale);
+    const bones = K.bones(); K.next();
+    bones.set(base,0);
+    if (lit) S.lamp = M4.xform(base,D3.LAMP_GLASS);
+    K.out.push({mesh,bones});
+  }
   function heldEquipment(K, B, P, id, ang, scale, pose) {
     const bow = id === 'bow', arrow = bow && pose.ready && P.ammo.arrow > 0;
-    const lit = (id === 'lantern' && P.lantern) || (id === 'dynamite' && P.aiming);
+    const lit = id === 'dynamite' && P.aiming;
     const key = 'gear|' + id + (lit ? '|lit' : arrow ? '|arrow' : '');
     const mesh = meshFor(key, () => D3.buildEquipment(id,lit,arrow));
     const hand = bow ? M4.xform(B.subarray(80,96),HAND_L) : M4.xform(B.subarray(112,128),HAND_R);
     const base = carryFrame(hand,ang,pose,scale);
     const bones = K.bones(); K.next();
     bones.set(base,0);
-    if (lit && id === 'lantern') S.lamp = M4.xform(base,[0,-3.08,0]);
     if (bow) D3.bowBones(bones,base,M4.xform(B.subarray(112,128),HAND_R),pose.ready,arrow);
     K.out.push({mesh,bones});
   }
@@ -748,9 +757,13 @@
         const st = c.st, L = humanLook(c.look || {}, st, c.e === P ? g.age : c.e?.age);
         // Seçim çark kapanınca değişir. Özel animasyonlar bitince eldeki nesne geri gelir.
         const work = c.e === P && UI.workTarget && UI.wActs(UI.workTarget)[0]?.toolId;
-        let held = c.e === P && !P.carry && !P.lift && !P.lower && !P.mountAnim && !P.lastFall && !P.rise &&
+        const canHold = c.e === P && !P.carry && !P.lift && !P.lower && !P.mountAnim && !P.lastFall && !P.rise &&
           !P.yank && !P.bash && !st.act && !st.hold && !st.lying && !st.dead && !st.car && st.sit === undefined &&
-          !(boat?.aboard && boat.speed > .3) && (!st.kneel || work) ? work || P.heldTool || P.weapon : null;
+          !(boat?.aboard && boat.speed > .3) && (!st.kneel || work);
+        let held = canHold ? work || P.heldTool || P.weapon : null;
+        let lantern = c.e === P && (P.lantern || held === 'lantern') && P.has('lantern') &&
+          !st.dead && !st.lying && !st.car && !P.mountAnim;
+        if (held === 'lantern') held = null;
         if (held === 'fists' || (st.swing && held !== 'knife') || (held === 'dynamite' && !P.has(held)) ||
             (held === 'lasso' && (P.rope || st.aim || g.projs.some(p =>
               p.owner === P && (p.type === 'lasso' || p.type === 'lassoback'))))) held = null;
@@ -810,7 +823,7 @@
         const lift = gun ? ActorMotion.ease(motion.raise) : 0;
         const kick = firing ? 1 - ActorMotion.ease(age / .18) : 0;
         const activity = !st.aim && !st.hold && !st.reload && !st.kneel && !st.lying && !mounting && Juice.activity(st);
-        const handsFree = !held && !lift && !st.aim && !activity && !st.hold && !st.reload && !st.swing && st.rope == null;
+        const handsFree = !lantern && !held && !lift && !st.aim && !activity && !st.hold && !st.reload && !st.swing && st.rope == null;
         if (st.lying || st.dead) {
           pose = POSE.lie(); lie = true;
           if (st.sleep !== undefined) pose.t = { 2: [0.19 * st.sleep, 0, 0] };
@@ -948,7 +961,7 @@
         } else if (!rowing && !fishing && !mounting && !lie && !fh && st.sit === undefined && !st.kneel) {
           const depth = W.waterDepth(wx, wy) / scl, swim = Swimming.blend(depth, 17);
           if (swim) {
-            held = null;
+            held = null; lantern = false;
             pose = POSE.mix(pose, POSE.swim(t, ph, motion.mv), swim, LIVE_SK.n);
             // Omuzları yüzeye sabitle: yatay pozda kalça ile omuz arası dikey mesafe kısalır.
             y += 7.3 * (1 - Math.cos(pose[1][2])) + swim * 0.34 * Math.sin(t * 4.8 + ph);
@@ -965,6 +978,10 @@
           reach(pose, 1, [5.6-4*u,10.8+7.5*u,1.05]);
           reach(pose,-1, [4.4-3*u,10.6+6.5*u,-.45]);
         }
+        const lampMount = lantern && D3.lanternGrip(pose,held,
+          !canHold || work || chop || activity || st.reload || st.swing || st.ground || P.rope || g.binoc,
+          motion.mv,ck);
+        if (actor === P && !lampMount) motion.lamp = null;
         let root;
         if (lie) root = M4.mul(M4.translate(X + Math.cos(ang) * 13 * scl, 2.6 * scl + fh, Z + Math.sin(ang) * 13 * scl), M4.mul(M4.rotY(-ang), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(scl, scl, scl))));
         else if (seatRoot) root = seatRoot;
@@ -991,6 +1008,7 @@
         // yük taşıyan: oyuncunun omzundaki ya da elindeki yük, kasabalının elindeki sandık
         const ld = lie || !c.e ? null : c.e === P ? playerLoad(P) : st.hold === 'crate' ? NPC_CRATE : null;
         if (ld) carryOn(K, ld, pose, root, B, ang);
+        if (lampMount) heldLantern(K,B,motion,lampMount,P.lantern,ang,scl,t,g.timeScale || 1);
         const blinkTime = (t + ph) % (3.8 + 0.85 * Math.sin(ph));
         const blink = lie ? +(!!st.dead || st.sleep !== undefined) : 1 - ActorMotion.ease(Math.abs(blinkTime - 1.83) / 0.095);
         out.push({ mesh, bones: B, blink });
@@ -1289,13 +1307,13 @@
   function lightsOf(g, sc, mx, my, VR, S0) {
     const out = [], W = g.world, P = g.player, night = S0.dark > 0.35, nk = clamp(S0.dark * 1.4, 0, 1), IB = g.insideB;
     const inView = (x, y, r) => (x - mx) ** 2 + (y - my) ** 2 < (VR + r) ** 2;
-    const add = (x, y, z, r, c, k, inner) => { if (k > 0.01 && inView(x, y, r)) out.push({ p: [x - sc.OX, z, y - sc.OZ], r, c, k, inner: inner ? 1 : 0, x, y }); };
+    const add = (x, y, z, r, c, k) => { if (k > 0.01 && inView(x, y, r)) out.push({ p: [x - sc.OX, z, y - sc.OZ], r, c, k }); };
     for (const L of W.lightsIn(mx - VR, my - VR, mx + VR, my + VR)) {
       if (IB?.depth) break;
       if (L.type === 'window') { if (night && Juice.windowLit(L)) add(L.x, L.y + 16, 9, L.r * 1.5, [1.0, 0.75, 0.42], 0.9 * nk); }
       else if (L.type === 'lamp') { if (night && !L.off) { if (L.el) add(L.x, L.y + 4, 30, 110, [0.94, 0.95, 1.0], 1.5 * nk); else add(L.x, L.y + 4, 21, 92 * Juice.flicker(L.x + L.y, g.t * 0.6, 0.035), [1.0, 0.72, 0.42], 1.5 * nk); } }
-      else if (L.type === 'inner') { if (IB && IB.id === L.b) add(L.x, L.y, 30 + (g.upB === IB ? STAIR.H : 0), L.r * 1.7, [1.0, 0.8, 0.52], night ? 1.25 : 0.32, true); }   // üst kattayken üst katın tavanında
-      else if (L.type === 'hearth') { if (IB && IB.id === L.b && g.upB !== IB) add(L.x, L.y + 8, 9, L.r * 1.4 * Juice.flicker(L.x + L.y * 0.3, g.t, 0.07), [1.0, 0.6, 0.3], night ? 1.1 : 0.4, true); }   // üst kattayken alttaki ocak ışımaz
+      else if (L.type === 'inner') { if (IB && IB.id === L.b) add(L.x, L.y, 30 + (g.upB === IB ? STAIR.H : 0), L.r * 1.7, [1.0, 0.8, 0.52], night ? 1.25 : 0.32); }   // üst kattayken üst katın tavanında
+      else if (L.type === 'hearth') { if (IB && IB.id === L.b && g.upB !== IB) add(L.x, L.y + 8, 9, L.r * 1.4 * Juice.flicker(L.x + L.y * 0.3, g.t, 0.07), [1.0, 0.6, 0.3], night ? 1.1 : 0.4); }   // üst kattayken alttaki ocak ışımaz
       else if (L.type === 'fire') add(L.x, L.y, 8 + fz(L.x, L.y), L.r * 1.2 * Juice.flicker(L.x, g.t, 0.08), [1.0, 0.6, 0.28], 0.4 + nk);
       else if (L.type === 'beacon') { if (night) add(L.x, L.y, 76, L.r, [1.0, 0.92, 0.6], nk); }
     }
@@ -1309,15 +1327,15 @@
     // harabe (js/ruins.js): mahzende kapaktan merdivenin dibine sızan gün ışığı; gündüz harabenin çatı deliklerinden düşen ışık
     if (CB) {
       const H = CB.depth?.hatch || RUIN_PLANS[CB.rk].hatch, dl = 1 - S0.dark;
-      add((CB.x + H[0]) * 16 + 8, (CB.y + H[1]) * 16 + 10, 46, 64, [0.96, 0.92, 0.84], 0.15 + 0.85 * dl, true);
+      add((CB.x + H[0]) * 16 + 8, (CB.y + H[1]) * 16 + 10, 46, 64, [0.96, 0.92, 0.84], 0.15 + 0.85 * dl);
     } else if (IB && IB.type === 'ruin' && S0.dark < 0.6) {
-      for (let k = 0; k < 2; k++) add((IB.x + 1.5 + hash2(IB.id, k, 5) * (IB.w - 3)) * 16, (IB.y + 1.5 + hash2(IB.id, k, 9) * (IB.h - 3)) * 16, 60, 44, [1.0, 0.93, 0.78], 0.9 * (1 - S0.dark / 0.6), true);
+      for (let k = 0; k < 2; k++) add((IB.x + 1.5 + hash2(IB.id, k, 5) * (IB.w - 3)) * 16, (IB.y + 1.5 + hash2(IB.id, k, 9) * (IB.h - 3)) * 16, 60, 44, [1.0, 0.93, 0.78], 0.9 * (1 - S0.dark / 0.6));
     }
     if (P.lantern && P.has && P.has('lantern')) {
       const l = S.lamp;
       add(l ? l[0]+sc.OX : P.x + Math.cos(P.ang)*6, l ? l[2]+sc.OZ : P.y + Math.sin(P.ang)*6,
-        l ? l[1] : 16+pz, CB ? 96 : 110, [1.0, 0.82, 0.52], 1.2 * Math.max(CB ? 1.15 : 0.3, nk), !!CB);
-    } else if (CB) add(P.x, P.y, 14, 22, [0.9, 0.8, 0.65], 0.35, true);   // fenersiz: gözün karanlığa alışınca seçtiği kadar
+        l ? l[1] : 16+pz, CB ? 96 : 110, [1.0, 0.82, 0.52], 1.2 * Math.max(CB ? 1.15 : 0.3, nk));
+    } else if (CB) add(P.x, P.y, 14, 22, [0.9, 0.8, 0.65], 0.35);   // fenersiz: gözün karanlığa alışınca seçtiği kadar
     if (g.fx && g.fx.muzzle > 0) {
       const tip = P._muzzle3D, a = P.aimAng ?? P.ang;
       add(tip ? tip[0] + sc.OX : P.x + Math.cos(a)*10, tip ? tip[2] + sc.OZ : P.y + Math.sin(a)*10,
@@ -1333,7 +1351,6 @@
         else if (e.legend === 'ghost') add(e.x, e.y, 10, 50, [0.74, 0.82, 1.0], 0.6 * nk);
       }
     }
-    out.sort((a, b) => (b.inner - a.inner) || ((a.x - mx) ** 2 + (a.y - my) ** 2) - ((b.x - mx) ** 2 + (b.y - my) ** 2));
     return out;
   }
 
@@ -1919,7 +1936,7 @@
     const act = actors(g, sc, g.t);
     const S0 = sunState(g), env = envOf(g, S0);
     buildingState(g, sc, env.night);
-    const lights = S.lights = lightsOf(g, sc, mx, my, VR - 10, S0);
+    const lights = lightsOf(g, sc, mx, my, VR - 10, S0);
     const IB = g.insideB, ip = IB && sc.bparts.get(IB.id);
     const indoor = ip ? [IB.x * 16 - sc.OX + 3, IB.y * 16 - sc.OZ + 12, (IB.x + IB.w) * 16 - sc.OX - 3, (IB.y + IB.h) * 16 - sc.OZ - 2, ip.Hw - 1] : null;
     // arka ofisteyken ofisin içi de iç mekân (gün ışığı ve bulut gölgesi yok)
@@ -1936,10 +1953,9 @@
     const cellar = CBv ? [CBv.x * 16 - sc.OX + 1, CBv.y * 16 - sc.OZ + 1, (CBv.x + CBv.w) * 16 - sc.OX - 1, (CBv.y + CBv.h) * 16 - sc.OZ - 1] : null;
     const view = { lw, lh, ds, cam, wheel: g.wheelOpen, indoor, cellar, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc), shadows: g.settings.shadows };
     S.view = view;
-    // ışık sayısı (Ayarlar → Grafik → Işık Sayısı): Düşük 6, Orta 10 (telefon), en yükseğinde hepsi; en yakınlar ve
-    // iç mekânınkiler önce (lightsOf sıralar)
-    const nl = g.settings.lightN >= 2 ? lights.length : GFX.LIGHTS[g.settings.lightN] || lights.length;
-    D3.renderer.render(sc, view, act, lights.length > nl ? lights.slice(0, nl) : lights, env, g.t);
+    // 3B'de hedef hücre başına uygulanır. Hareket ederken hiçbir lamba sıra kaybetmez.
+    view.lightTarget = GFX.LIGHTS[g.settings.lightN] || 16;
+    D3.renderer.render(sc, view, act, lights, env, g.t);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
