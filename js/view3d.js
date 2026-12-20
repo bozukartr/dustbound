@@ -3,7 +3,7 @@
    FRONTIER'S END — 3B ÇİZİM (Ayarlar > Grafik > Çizim Yöntemi: 3B)
 
    Oyunun dünyası WebGL2 ile 3B çizilir: js/gl3d.js çizici (G-tamponu, güneş gölgesi, oyunun 5 tonu, seçici
-   dış hat), js/models3d.js insan, at, hayvan ve nesne modelleri, js/scene3d.js dünyadan sahne parçaları. Bu
+   dış hat), js/models3d.js insan, at ve nesneler, js/fauna3d.js diğer hayvanlar, js/scene3d.js dünyadan sahne parçaları. Bu
    dosya oyunun birkaç fonksiyonunu sarar; 3B seçili değilse hepsi oyunun kendi yolunu izler.
      - Gerçek dik (ortografik) kamera; fare kendiliğinden bakış yönüdür: sağa-sola kamerayı oyuncunun çevresinde
        döndürür, ileri-geri nişanı oyuncunun önünden ekranın tepesine kadar taşır (nişan uzaklaşınca kamera öne
@@ -190,6 +190,7 @@
     rec.begin(x0, y0);
     S.cap.length = 0;
     hook(true);
+    g._capture3D = true;
     try {
       for (const e of vis) {
         if (e === P && P.riding) continue;
@@ -226,7 +227,7 @@
         }
       }
       rec.mark(null);
-    } finally { hook(false); S.curEnt = null; }
+    } finally { g._capture3D = false; hook(false); S.curEnt = null; }
   }
 
   /* ---------------- canlılar: yakalanan çizimlerden 3B aktörler ---------------- */
@@ -243,6 +244,22 @@
       gun: !!st.hasGun, backGun: !!st.backGun, rod: st.hold === 'rod', broom: st.hold === 'broom', paper: st.hold === 'paper',
     };
   }
+  // humanLook sabit alanlı bir kayıt verir. Görünüş değişmedikçe aynı
+  // oyuncu veya kasabalı için her karede uzun bir JSON anahtarı üretme.
+  const liveLooks = new WeakMap();
+  function liveKey(actor, look) {
+    const prev = actor && liveLooks.get(actor);
+    if (prev) {
+      let same = true;
+      for (const field in look) {
+        if (prev.look[field] !== look[field]) { same = false; break; }
+      }
+      if (same) return prev.key;
+    }
+    const key = 'live|' + JSON.stringify(look);
+    if (actor) liveLooks.set(actor, { look, key });
+    return key;
+  }
   // canlı ağları görünüşe göre önbellekte; uzun süre görünmeyenler atılır (kasabadan gelip geçenler birikmesin)
   /* lazy: yeni ağ kurulacaksa ve bu karede kurulan ağlar 3 ms'yi doldurduysa null (canlı bu karede çizilmez, sonraki
      karelerde kurulur). Kasabaya girince her kasabalının görünüşü ayrı ağ olduğundan onlarca ağ aynı karede kuruluyordu
@@ -253,7 +270,7 @@
       if (S.mfF !== S.frames) { S.mfF = S.frames; S.mfT = 0; }
       if (lazy && S.mfT > 3) return null;
       const t0 = performance.now();
-      m = new GPUMesh(D3.renderer.gl, make()); S.meshes.set(key, m);
+      m = new GPUMesh(D3.renderer.gl, make(), D3.renderer.gl.TRIANGLES, true); S.meshes.set(key, m);
       S.mfT += performance.now() - t0;
     }
     m.used = S.frames;
@@ -288,26 +305,25 @@
     if (it.kind === 'animal') { const d = it.def || {}; return (d.shape === 'small' || d.shape === 'bird') && d.len * 1.25 <= 8 ? 'hang' : 'yoke'; }
     return 'front';
   }
-  // hayvan ölçüleri (js/models3d.js buildAnimal ile aynı): boy, en, gövde merkezinin yüksekliği, gövde yarıçapı, bacak
-  function animalDims(d) {
-    const L = (d.len || 8) * 1.25, W = (d.wid || 3) * 0.85;
-    if (d.shape === 'bird') return { L, W, yb: L * 0.55, bodyR: L * 0.38, legH: L * 0.35 };
-    if (d.shape === 'snake') return { L, W: 2, yb: 0.9, bodyR: 1, legH: 0 };
-    const legH = Math.max(2.4, L * (d.shape === 'small' ? 0.18 : 0.42)), bodyR = Math.max(1.6, W * 0.55);
-    return { L, W, yb: legH + bodyR * 0.8, bodyR, legH };
-  }
-  function animalMesh(a) {
-    const d = a.def || (typeof ANIMALS !== 'undefined' && ANIMALS[a.type]) || { len: 8, wid: 3, col: '#8a7050' };
-    const col = a.skinned ? '#9a3a2a' : d.col, key = 'an|' + (a.type || '') + '|' + col + '|' + d.len + '|' + d.shape;
-    const mesh = meshFor(key, () => buildAnimal(Object.assign({}, d, { col }), a.type));
-    let sk = S.skels.get(key); if (!sk) { sk = animalSkel(d); S.skels.set(key, sk); }
+  // hayvan ölçüleri (js/fauna3d.js buildAnimal ile aynı): boy, en, gövde merkezinin yüksekliği, gövde yarıçapı, bacak
+  const animalDims = D3.animalDims;
+  function animalMesh(a, lazy = false) {
+    const d = a.def || ANIMALS[a.type] || ANIMALS.wolf;
+    const col = a.skinned ? '#9a3a2a' : d.col;
+    const male = (d.antler || a.type === 'pronghorn' || a.type === 'cow') ? a.male !== false : true;
+    const key = 'an|' + a.type + '|' + col + '|' + d.col2 + '|' + d.len + '|' + d.wid + '|' + male + '|' + (a.legend || '');
+    let sk = S.skels.get(key);
+    if (!sk) { sk = animalSkel(d, a.type); S.skels.set(key, sk); }
+    const mesh = meshFor(key, () => buildAnimal({ ...d, col }, a.type, male, a.legend, sk), lazy);
     return { mesh, sk, d };
   }
-  // elde sarkan küçük av: bacaklar gergin (ön ayaklar öne, arkalar geriye), asıldığı nokta arka ayakların ucu
-  function hangRig(d, D) {
-    if (d.shape === 'bird') { const py = D.yb - D.L * 0.2; return { pose: { 3: [0, 0, -Math.PI / 2], 4: [0, 0, -Math.PI / 2] }, anchor: [-(py - 0.2), py, 0] }; }
-    const py = D.yb - D.bodyR * 0.3;
-    return { pose: { 3: [0, 0, Math.PI / 2], 4: [0, 0, Math.PI / 2], 5: [0, 0, -Math.PI / 2], 6: [0, 0, -Math.PI / 2] }, anchor: [-D.L * 0.3 - (py - 0.4), py, 0] };
+  // Elde sarkan küçük avın arka ayaklarını tutuş noktasına getir.
+  function hangRig(d) {
+    const sk = animalSkel(d), bird = sk.legs.length === 2;
+    const { hip, foot } = sk.legs[bird ? 0 : 2], angle = Math.PI / 2;
+    const pose = bird ? { 3: [0, 0, -angle], 4: [0, 0, -angle] } :
+      { 3: [0, 0, angle], 4: [0, 0, angle], 5: [0, 0, -angle], 6: [0, 0, -angle] };
+    return { pose, anchor: [(hip[0] - hip[1] + foot[1]) * sk.s, hip[1] * sk.s, 0] };
   }
   // yükün 3B modeli (iskeletliyse duruşuyla); f: omuzdaki cesedin bükülmesi
   function loadModel(it, style, f) {
@@ -315,7 +331,7 @@
     if (it.kind === 'pelt') return { mesh: meshFor('pelt|' + it.col + '|' + (it.big ? 1 : 0), () => { const m = new Mesh(800); P3.peltRoll(m, it.col, it.big); return m; }) };
     if (it.kind === 'npc') { const L = humanLook(it.look || {}, {}); return { mesh: meshFor('h|' + JSON.stringify(L), () => buildHuman(L)), sk: HUMAN_SK, pose: style === 'lie' ? POSE.lie() : POSE.slung(f) }; }
     const am = animalMesh(it);
-    return { mesh: am.mesh, sk: am.sk, pose: style === 'hang' ? hangRig(am.d, animalDims(am.d)).pose : {} };
+    return { mesh: am.mesh, sk: am.sk, pose: style === 'hang' ? hangRig(am.d).pose : {} };
   }
   function emitLoad(K, md, M, it, by) {
     const B = K.bones();
@@ -336,9 +352,9 @@
       const c = [-0.6, 18.3 + 2.3 * s, -5.0], th = (Math.PI - SLUNG_F) / 2;
       return { A: slungA(c[0], c[1], c[2], Math.PI, SLUNG_F, s), c, hands: [[c[0] + 4.5 * s * Math.sin(th) + 1.0, c[1] - 4.5 * s * Math.cos(th), -4.6], null] };
     }
-    const d = it.def || {}, D = animalDims(d);
+    const d = it.def || {}, D = animalDims(d, it.type);
     if (style === 'hang') {
-      const c = [1.3, 9.4, 5.1], an = hangRig(d, D).anchor;
+      const c = [1.3, 9.4, 5.1], an = hangRig(d).anchor;
       return { A: M4.mul(M4.translate(c[0], c[1], c[2]), M4.mul(R_HANG, M4.translate(-an[0], -an[1], -an[2]))), c, hands: [null, c] };
     }
     const c = [-2.4 - D.bodyR * 0.9, 18.3 + D.W * 0.5, 0];
@@ -379,7 +395,7 @@
         M = M4.mul(M4.translate(ctr[0], ctr[1], ctr[2]), M4.rotY(-yaw));
       } else {
         // leş: yerde yan yatar (dünyadaki ölü hayvanla aynı yerde), omza enine kalkar
-        const D = animalDims(it.def || {}), ga = g[2], ya = ang + Math.PI / 2, yaw = ga + angDiff(ga, ya) * h;
+        const D = animalDims(it.def || {}, it.type), ga = g[2], ya = ang + Math.PI / 2, yaw = ga + angDiff(ga, ya) * h;
         ctr = at([g[0] - OX - Math.sin(ga) * D.yb, ((it.def && it.def.wid) || 3) * 0.45, g[1] - OZ + Math.cos(ga) * D.yb]);
         M = M4.mul(M4.translate(ctr[0], ctr[1], ctr[2]), M4.mul(M4.rotY(-yaw), M4.mul(M4.rotX(Math.PI / 2), M4.translate(0, -D.yb, 0))));
       }
@@ -395,7 +411,7 @@
     if (it.kind === 'crate') { const s = 0.8, hy = P3.goodsH(it.g)[1]; return M4.mul(M4.translate(xh, yt + hy * s, 0), M4.scale(s, s, s)); }
     if (it.kind === 'pelt') return M4.translate(xh, yt + P3.peltR(it.big) * 0.9, 0);
     if (it.kind === 'npc') return slungA(xh, yt + 2.3 * 0.85, 0, -Math.PI / 2, HORSE_F, 0.85);
-    const D = animalDims(it.def || {});
+    const D = animalDims(it.def || {}, it.type);
     return M4.mul(M4.translate(xh, yt + D.W * 0.5, 0), M4.mul(YOKE, M4.translate(0, -D.yb, 0)));
   }
   // eyerdeki, yük arabasındaki ve yerdeki yükler (atların kemikleri actors() içinde bulundu)
@@ -407,8 +423,8 @@
       let M, style = loadStyle(it), f = SLUNG_F;
       if (!by) {
         const X = it.x - sc.OX, Z = it.y - sc.OZ;
-        if (it.kind === 'crate') M = M4.mul(M4.translate(X, P3.goodsH(it.g)[1] * 1.2, Z), M4.mul(M4.rotY(-(it.ang || 0)), M4.scale(1.2, 1.2, 1.2)));
-        else M = M4.mul(M4.translate(X, P3.peltR(it.big), Z), M4.rotY(Math.PI / 2 - (it.ang || 0)));
+        if (it.kind === 'crate') M = M4.mul(M4.translate(X, fz(it.x, it.y) + P3.goodsH(it.g)[1] * 1.2, Z), M4.mul(M4.rotY(-(it.ang || 0)), M4.scale(1.2, 1.2, 1.2)));
+        else M = M4.mul(M4.translate(X, fz(it.x, it.y) + P3.peltR(it.big), Z), M4.rotY(Math.PI / 2 - (it.ang || 0)));
       } else if (by.kind === 'wagon') {
         // kasada: sekiz yer (dört sıra, iki yan); sandık dik, post rulo, leş yan yatmış, ceset sırtüstü (boyuna)
         const k = c.slot, X = -8.85 + (k >> 1) * 5.9, Z = k & 1 ? 2.35 : -2.35, bed = 8;
@@ -416,7 +432,7 @@
         if (it.kind === 'crate') { const s = 0.7; A = M4.mul(M4.translate(X, bed + P3.goodsH(it.g)[1] * s, Z), M4.mul(M4.rotY(Math.PI / 2), M4.scale(s, s, s))); }
         else if (it.kind === 'pelt') { const s = 0.75; A = M4.mul(M4.translate(X, bed + P3.peltR(it.big) * s, Z), M4.mul(M4.rotY(Math.PI / 2), M4.scale(s, s, s))); }
         else if (it.kind === 'npc') { const s = 0.55; A = M4.mul(M4.translate(X + 12 * s, bed + 2.65 * s, Z), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(s, s, s))); style = 'lie'; }
-        else { const s = 0.55, D = animalDims(it.def || {}); A = M4.mul(M4.translate(X, bed + D.W * 0.5 * s, Z), M4.mul(M4.scale(s, s, s), M4.mul(M4.rotX(Math.PI / 2), M4.translate(0, -D.yb, 0)))); style = 'yoke'; }
+        else { const s = 0.55, D = animalDims(it.def || {}, it.type); A = M4.mul(M4.translate(X, bed + D.W * 0.5 * s, Z), M4.mul(M4.scale(s, s, s), M4.mul(M4.rotX(Math.PI / 2), M4.translate(0, -D.yb, 0)))); style = 'yoke'; }
         M = M4.mul(wagonFrame(K, by), M4.mul(M4.scale(WAGON_K, WAGON_K, WAGON_K), A));
       } else {
         const HB = K.hb.get(by);
@@ -431,7 +447,25 @@
   }
   /* Kement: oyuncunun sağ avucu (insan modelinde sağ ön kolun, kemik 7, ucundaki el) bu karede; ip tam buradan çıkar
      (js/rope.js Rope.hand) */
-  const HAND_R = [0.6, 9.25, 4.55];
+  const HAND_R = [0.6, 9.25, 4.55], HAND_L = [0.6, 9.25, -4.55];
+  // Taşıma yönü karaktere, modelin başlangıç noktası ise o karede çizilen avuca bağlı.
+  function carryFrame(at, ang, pose, scale) {
+    const rot = M4.mul(M4.rotY(pose.yaw-ang),M4.mul(M4.rotZ(pose.pitch),M4.rotX(pose.roll)));
+    return M4.mul(M4.translate(...at),scale===1 ? rot : M4.mul(rot,M4.scale(scale,scale,scale)));
+  }
+  function heldEquipment(K, B, P, id, ang, scale, pose) {
+    const bow = id === 'bow', arrow = bow && pose.ready && P.ammo.arrow > 0;
+    const lit = (id === 'lantern' && P.lantern) || (id === 'dynamite' && P.aiming);
+    const key = 'gear|' + id + (lit ? '|lit' : arrow ? '|arrow' : '');
+    const mesh = meshFor(key, () => D3.buildEquipment(id,lit,arrow));
+    const hand = bow ? M4.xform(B.subarray(80,96),HAND_L) : M4.xform(B.subarray(112,128),HAND_R);
+    const base = carryFrame(hand,ang,pose,scale);
+    const bones = K.bones(); K.next();
+    bones.set(base,0);
+    if (lit && id === 'lantern') S.lamp = M4.xform(base,[0,-3.08,0]);
+    if (bow) D3.bowBones(bones,base,M4.xform(B.subarray(112,128),HAND_R),pose.ready,arrow);
+    K.out.push({mesh,bones});
+  }
   // Eşyanın konumu çizilen sağ el kemiğinden gelir. Sadece küçük sabit ağlar önbelleğe girer.
   function heldProp(K, B, a, ang, scale) {
     const k = a.k;
@@ -465,6 +499,126 @@
     const bones = K.bones(); bones.set(m,0); K.next();
     K.out.push({ mesh, bones });
   }
+  // Baltanın sapı el kemiğini izler. İki elin tutuşu aynı savuruş evresinden gelir.
+  function heldAxe(K, B, ang, scale, swing, rest) {
+    const mesh = meshFor('woodaxe', () => {
+      const m = new Mesh(420);
+      m.tube([-1.45,0,0],[7.6,0,0],.31,.26,C('#9c5730'),{seg:8});
+      m.tube([5.65,0,0],[6.55,0,0],.35,.38,C('#593924'),{seg:8});
+      m.box(6.96,.05,0,1.55,1.55,.92,C('#49484a'));
+      m.box(7,-1.08,0,2.08,1.24,.63,C('#788084'));
+      m.box(7,-1.83,0,2.36,.34,.33,C('#d6d6ca'));
+      return m;
+    });
+    const hand = M4.xform(B.subarray(112,128),HAND_R);
+    const bones = K.bones(); K.next();
+    if (swing) {
+      const blade = M4.mul(M4.rotZ(.04 + swing.up * 1.85), M4.scale(scale*swing.reach/7,scale,scale));
+      bones.set(M4.mul(M4.translate(...hand), M4.mul(M4.rotY(-ang),blade)),0);
+    } else bones.set(carryFrame(hand,ang,rest,scale),0);
+    K.out.push({mesh,bones});
+  }
+  // Sadece düşen ağacı, kesimden hemen önce kendi türü ve mevsimiyle ayır.
+  function releaseTree() {
+    if (S.falling) S.falling.mesh?.dispose();
+    S.falling = null;
+  }
+  D3.fellTree = fall => {
+    releaseTree();
+    const tx = fall.x >> 4, ty = fall.y >> 4;
+    const {mesh} = D3.objectsPart(D3.renderer.gl, G.world, tx, ty, tx+1, ty+1);
+    S.falling = {fall, mesh};
+  };
+  function timber(K, g) {
+    const f = g.treeFall, W = g.world, {OX,OZ} = K.sc;
+    if (S.falling && S.falling.fall !== f) releaseTree();
+    if (S.falling?.mesh) {
+      const q = clamp((g.t - f.start) / f.duration, 0, 1);
+      const z = f.y + 3, h = W.groundZ(f.x,z) + 1.6;
+      const rot = M4.mul(M4.rotY(-f.angle),M4.mul(M4.rotZ(-1.54*q*q),M4.rotY(f.angle)));
+      const bones = K.bones(); K.next();
+      bones.set(M4.mul(M4.translate(f.x-OX,h,z-OZ),M4.mul(rot,M4.translate(-f.x,-h,-z))),0);
+      K.out.push({ mesh:S.falling.mesh, bones });
+    }
+    for (const [i,s] of g.woodlots) {
+      const x = (i % WW) * TS + 8, z = Math.floor(i / WW) * TS + 11;
+      if (!Woodcutting.clear(W,i) || dist2(g.player.x,g.player.y,x,z) > 700*700) continue;
+      const n = f?.i === i ? 0 : Math.min(s.logs, 3);
+      const mesh = meshFor('stump|' + n, () => {
+        const m = new Mesh(740), bark = C('#71452b'), cut = C('#e5b67b');
+        m.tube([0,-1,0],[0,2,0],2.8,2.15,bark,{seg:10});
+        m.tube([0,2,0],[0,2.12,0],1.95,1.95,cut,{seg:10});
+        m.tube([0,2.12,0],[0,2.16,0],.86,.86,C('#bd8750'),{seg:8});
+        for (let j=0;j<n;j++) {
+          const y = j===2 ? 2.62 : 1, dz = [3.4,5.35,4.4][j];
+          m.tube([-4,y,dz],[4,y,dz],1,.95,bark,{seg:8});
+          for (const u of [-4,4]) m.tube([u,y,dz],[u*1.02,y,dz],.8,.8,cut,{seg:8});
+        }
+        return m;
+      });
+      const bones = K.bones(); K.next();
+      bones.set(M4.translate(x-OX,W.groundZ(x,z),z-OZ),0);
+      K.out.push({mesh,bones});
+    }
+  }
+  // Sabit tutuşu bir kez çöz. Eğilme ve tepme yalnızca o karenin pozuna eklenir.
+  const gunPoses = {};
+  function gunPose(kind) {
+    if (gunPoses[kind]) return gunPoses[kind];
+    const target = {};
+    if (kind === 'long') {
+      reach(target, 1, [2.8,16.1,1.1]);
+      reach(target, -1, [6.2,16.45,.76]);
+    } else reach(target, 1, [7.1,16.35,2.05]);
+    return (gunPoses[kind] = target);
+  }
+  // Elde tutulan silahın ağı bir kez kurulur. Konumu, sağ avucun bu
+  // karedeki dönüşümünden gelir. Atış hesabı görsel tepmeyi kullanmaz.
+  function heldGun(K, B, P, ang, lift, kick) {
+    const long = P.W.kind === 'long', double = !!P.W.pellets, length = long ? (double ? 9 : 11) : 5;
+    const mesh = meshFor('firearm|' + P.weapon, () => {
+      const m = new Mesh(800), iron = C('#423e3d'), steel = C('#85878a'), wood = C('#874928'), brass = C('#be9453');
+      const nickel = P.weapon === 'schofield', lever = P.weapon === 'winchester';
+      m.tube([-.42,-1.32,0],[.06,.55,0],.45,.38,wood,{seg:7});
+      m.box(.7, .67, 0, 1.25, .43, .44, lever ? brass : nickel ? steel : iron);
+      m.box(.62, 1.12, 0, 1, .09, .36, steel);
+      if (long) {
+        m.box(-2.25, .5, 0, 1.92, .63, .47, wood);
+        m.box(-4.22, .33, 0, .17, .91, .5, iron);
+        m.box(3.69, .53, 0, 2.1, .34, .45, wood);
+        m.box(5.57, .7, 0, .14, .52, .48, brass);
+        if (P.W.scope) {
+          m.box(.92,1.4,0,.72,.26,.18,iron);
+          m.tube([-1,1.73,0],[3.2,1.73,0],.32,.42,iron,{seg:7});
+        }
+      } else {
+        m.tube([.22,.69,0],[1.55,.69,0],.62,.62,nickel ? steel : brass,{seg:8});
+      }
+      for (const z of double ? [-.29,.29] : [0]) {
+        m.tube([1.51,.94,z],[length,.94,z],.31,.25,nickel ? steel : iron,{seg:7});
+        m.box(length-.37,1.2,z,.16,.15,.09,brass);
+      }
+      return m;
+    });
+    // Yürürken namlu yere ve dışa bakar. Doldururken ikinci el silaha destek olur.
+    const right = M4.xform(B.subarray(112,128),HAND_R);
+    let yaw = long ? -.52 : -.62, pitch = long ? -.32 : -.57;
+    if (long && P.reloadT > 0) {
+      const left = M4.xform(B.subarray(80,96),HAND_L);
+      const x=left[0]-right[0], y=left[1]-right[1], z=left[2]-right[2];
+      yaw = angDiff(-ang,Math.atan2(-z,x));
+      pitch = Math.atan2(y,Math.hypot(x,z));
+    }
+    const angle = (1-lift)*pitch + kick*(long ? .13 : .3);
+    const root = M4.mul(M4.translate(...right), M4.mul(M4.rotY(-ang + yaw*(1-lift)), M4.rotZ(angle)));
+    const bones = K.bones(); bones.set(root,0); K.next();
+    K.out.push({ mesh, bones });
+    P._muzzle3D = M4.xform(root, [length,.94,0]);
+    // Parlama, iz ve duman atış anındaki namludan başlar. Karakter
+    // dönerken önceki merminin izi ve dumanı onunla birlikte dönmez.
+    const shot = P.gunShot;
+    if (kick && shot && !shot.tip) shot.tip = [P._muzzle3D[0] + K.sc.OX, P._muzzle3D[1], P._muzzle3D[2] + K.sc.OZ];
+  }
   function handOf(P, B, sc, g) {
     const H = M4.xform(B.subarray(112, 128), HAND_R), x = H[0] + sc.OX, y = H[2] + sc.OZ;
     P._hand3D = { x, y, z: H[1] - fz(x, y), t: g.t };
@@ -484,7 +638,7 @@
   // Bir karede kasa, biniciler ve yükler aynı eğik düzlemi paylaşır.
   function wagonFrame(K, w) {
     if (K.wagons.has(w)) return K.wagons.get(w);
-    const [a, b, c, d] = Swimming.wheels(w).map(q => q.depth);
+    const [a, b, c, d] = Swimming.wheels(w).map(q => q.depth - G.world.groundZ(q.x, q.y));
     const pitch = Math.atan((a + b - c - d) / (32 * WAGON_K));
     const roll = Math.atan((b + d - a - c) / (24.8 * WAGON_K));
     const tilt = M4.mul(M4.rotZ(pitch), M4.rotX(roll));
@@ -502,12 +656,84 @@
     const pivot = M4.mul(M4.translate(ax, r, z), M4.mul(spin, M4.translate(-ax, -r, -z)));
     M4.mul(base, pivot, B.subarray(i * 16, i * 16 + 16));
   }
+  // Segment pivots use the very same bone matrices as the rendered rod.
+  function castPose(pose, f) {
+    const st = f.st, u = st.phase === f.ph ? f.vt - f.p0 : 0;
+    const wind = st.phase === 'cast' ? st.power : st.phase === 'wait' ? st.power * (1 - ActorMotion.ease(u/.27)) : 0;
+    const load = st.phase === 'reel' ? clamp(st.tension,0,1) : st.phase === 'bite' ? .25 : 0;
+    const reel = st.phase === 'reel' ? f.crank || 0 : 0;
+    const lift = wind*5 + load*1.5;
+    reach(pose,1,[5.5-3*wind,14.5+lift,2.2]);
+    reach(pose,-1,[4-2*wind,14+lift+.7*Math.sin(reel),-.4+.6*Math.cos(reel)]);
+    f.pitch = .36 + wind*1.54 + load*.42 + (st.phase === 'end' && f.caught ? .65 : 0);
+    f.bend = load*.83;
+  }
+  function rod3D(K,p,f,ang=p.ang) {
+    const mesh = meshFor('angler', () => {
+      const m = new Mesh(600);
+      for (let i=0; i<4; i++) {
+        m.set({bone:i,mat:MAT.SOLID});
+        m.tube([0,0,0],[4,0,0],.39-i*.06,.33-i*.06,C(i ? '#996237' : '#57341f'),{seg:6});
+        m.tube([3.65,0,0],[3.94,0,0],.44-i*.06,.44-i*.06,C('#e6c176'),{seg:6});
+        if (!i) m.tube([1,-.85,-.5],[1,-.85,.5],.86,.86,C('#ba944c'),{seg:10});
+      }
+      return m;
+    });
+    const h = p._hand3D, B = K.bones();
+    let pt = [h.x-K.sc.OX,h.z+fz(h.x,h.y),h.y-K.sc.OZ];
+    for (let i=0; i<4; i++) {
+      const r = M4.mul(M4.rotY(-ang),M4.rotZ(f.pitch - f.bend*i/3));
+      const base = M4.mul(M4.translate(...pt),r);
+      B.set(base,16*i);
+      pt = M4.xform(base,[4,0,0]);
+    }
+    K.next(); K.out.push({mesh,bones:B});
+    if (f.st) f.tip = w2s(pt[0]+K.sc.OX,pt[2]+K.sc.OZ,pt[1]);
+  }
+  function rowboat(K,b,t) {
+    const mesh = meshFor('rowboat', () => {
+      const m = new Mesh(3200), plank = C('#a86a37'), oak = C('#704125'), trim = C('#e2b779');
+      m.set({mat:MAT.SOLID});
+      m.box(-3, .35,0,13.5,.65,6,oak);
+      m.quad([10,1,-6],[17.5,1,0],[17.5,1,0.1],[10,1,6],oak,[0,1,0]);
+      for (let x=-15;x<11;x+=3) m.box(x,1,0,1.41,.22,5.8,plank);
+      m.box(-16,2.2,0,.55,2.5,6.5,oak);
+      for (const x of [-11,0,9]) m.box(x,4.15,0,1.95,.4,6,trim);
+      for (const side of [-1,1]) {
+        m.set({bone:0});
+        for (let i=0;i<4;i++) {
+          m.box(-3,i*1.3+.4,side*(5.65+i*.34),13,.67,.58,i===3 ? trim : i%2 ? plank : oak);
+          m.tube([10,i*1.3+.4,side*(5.65+i*.34)],[17.5,i*1.5+.5,0],.95,.95,i===3 ? trim : oak,{seg:6});
+        }
+        m.set({bone:side<0?1:2});
+        m.tube([0,0,-side*4.8],[0,0,side*10],.41,.34,trim,{seg:7});
+        m.box(0,0,side*9.5,1.12,.25,2.25,plank);
+      }
+      return m;
+    });
+    const B = K.bones(), base = M4.mul(M4.translate(b.x-K.sc.OX,boatBob(t),b.y-K.sc.OZ),M4.rotY(-b.ang));
+    B.set(base,0);
+    for (const side of [-1,1]) {
+      const ph = b.stroke || 0, rowing = b.aboard && b.speed > .3 && !G.fishing;
+      const pivot = M4.mul(base,M4.translate(2,5.7,side*6.7));
+      const sweep = rowing ? .65*Math.sin(ph) : 1.47;
+      const rot = M4.mul(M4.rotY(-side*sweep),M4.rotX(side*(rowing ? .39+.25*Math.cos(ph) : 0)));
+      B.set(M4.mul(pivot,rot),side<0?16:32);
+    }
+    K.next(); K.out.push({mesh,bones:B});
+  }
+  const boatBob = t => .28*Math.sin(t*2.1);
+  const stillBody = POSE.collapse(1, false, false);
   function actors(g, sc, t) {
     const out = [], P = g.player, W = g.world;
     let pi = 0;
     const bones = () => S.pool[pi] || (S.pool[pi] = new Float32Array(24 * 16)), next = () => pi++;
     const K = { out, bones, next, sc, hb: new Map(), saddles: new Map(), wagons: new Map() };
     S.loads.length = 0;
+    if (g.fishing) g.fishing.tip = null;
+    P._muzzle3D = null; S.lamp = null;
+    const boat = g.skiff;
+    if (Number.isFinite(boat?.x) && Math.abs(boat.x-P.x) < g.vw+80 && Math.abs(boat.y-P.y) < g.vh*2+80) rowboat(K,boat,t);
     // ağı bu karede kurulamayan (meshFor lazy) atların sahipleri: binicileri de bu karede çizilmez (eyersiz binici görünmesin)
     const skipH = S.skipH || (S.skipH = new Set());
     skipH.clear();
@@ -515,13 +741,56 @@
       let wx = c.x, wy = c.y, scl = 1, rot = 0;
       if (c.M) { const M = c.M; wx = M.a * c.x + M.c * c.y + M.e + S.x0; wy = M.b * c.x + M.d * c.y + M.f + S.y0; scl = Math.hypot(M.a, M.b) || 1; rot = Math.atan2(M.b, M.a); }
       let X = wx - sc.OX, Z = wy - sc.OZ, ang = (c.ang || 0) + rot;
+      const terrainZ = c.k === 'h' ? fz(wx, wy) : W.groundZ(wx, wy);
+      const slopeRoot = () => M4.mul(M4.rotY(-ang), M4.rotZ(Math.atan(W.gradeAt(wx, wy, ang))));
       if (c.k === 'h') {
-        const fh = fz(wx, wy);   // iki katlı yapıda merdiven ve üst kat
+        const fh = terrainZ;   // iki katlı yapıda merdiven ve üst kat
         const st = c.st, L = humanLook(c.look || {}, st, c.e === P ? g.age : c.e?.age);
-        const key = 'live|' + JSON.stringify(L);
+        // Seçim çark kapanınca değişir. Özel animasyonlar bitince eldeki nesne geri gelir.
+        const work = c.e === P && UI.workTarget && UI.wActs(UI.workTarget)[0]?.toolId;
+        let held = c.e === P && !P.carry && !P.lift && !P.lower && !P.mountAnim && !P.lastFall && !P.rise &&
+          !P.yank && !P.bash && !st.act && !st.hold && !st.lying && !st.dead && !st.car && st.sit === undefined &&
+          !(boat?.aboard && boat.speed > .3) && (!st.kneel || work) ? work || P.heldTool || P.weapon : null;
+        if (held === 'fists' || (st.swing && held !== 'knife') || (held === 'dynamite' && !P.has(held)) ||
+            (held === 'lasso' && (P.rope || st.aim || g.projs.some(p =>
+              p.owner === P && (p.type === 'lasso' || p.type === 'lassoback'))))) held = null;
+        const gun = held && (P.W?.kind === 'pistol' || P.W?.kind === 'long') && held === P.weapon;
+        const age = gun && P.gunShot?.weapon === P.weapon ? t - P.gunShot.t : Infinity;
+        const firing = age >= 0 && age < 0.18;
+        if (gun && (P.rsAim || firing) && (!st.reload || firing)) {
+          st.aim = true;
+          if (firing && !P.aiming && !P.rsAim) ang = P.gunShot.ang;
+        }
+        if (gun && P.W.kind === 'long') L.backGun = false;
+        if (gun && P.W.kind === 'pistol') L.gun = false;
+        const fishing = c.e === P && st.hold === 'rod' && g.fishing;
+        if (fishing) L.rod = false; // dynamic rod replaces the rigid NPC prop
+        const key = liveKey(c.e, L);
         const mesh = meshFor(key, () => buildHuman(L, true), c.e !== P);
         if (!mesh || (c.e && c.e !== P && skipH.has(c.e))) continue;
         const ph = ((c.e && c.e.id) || 0) * 1.7;
+        const actor = c.e;
+        if (actor && (actor === P || actor.kind === 'npc') && !actor.fall && !actor.held && !actor.hop) {
+          const drop = actor === P ? Juice.playerDrop(P) : actor.collapse || actor.die;
+          const rise = actor.rise?.fromDown ? actor.rise : null;
+          if (drop || rise || actor.state === 'downed' || actor.dead && st.dead) {
+            const u = drop ? 1 - drop.k0 * (1 - clamp(drop.t / drop.dur, 0, 1)) :
+              rise ? 1 - clamp(rise.t / rise.dur, 0, 1) : 1;
+            const back = (drop?.dir ?? rise?.a0 ?? actor.ang) + Math.PI;
+            const face = drop && Number.isFinite(drop.face)
+              ? drop.face + angDiff(drop.face, back) * ActorMotion.ease(u / 0.64) : back;
+            const unconscious = actor.state === 'downed' || drop?.mode === 'faint' || rise;
+            const clock = drop?.mode === 'faint' ? drop.t : t;
+            const breath = unconscious ? Math.sin(clock * 2.45 + ph) : 0;
+            const pose = u === 1 && !unconscious ? stillBody : POSE.collapse(u, drop?.soft, !!rise, breath);
+            const root = M4.mul(M4.translate(X, fh, Z), M4.mul(M4.rotY(-face), M4.scale(scl, scl, scl)));
+            const B = bones();
+            skelPose(LIVE_SK, pose, root, B); next();
+            const blink = ActorMotion.ease((u - (rise ? 0.78 : 0.25)) / 0.19);
+            out.push({ mesh, bones: B, blink });
+            continue;
+          }
+        }
         const mount = c.e === P ? P.riding || P.mountAnim?.h : c.e;
         const veh = mount && mount.kind === 'wagon';
         const hop = c.e && (c.e.mountAnim || c.e.hop);
@@ -530,8 +799,18 @@
         const motion = ActorMotion.sample((veh ? c.look : c.e) || c.look || c, 'human', t, wx, wy, ang, st, g.timeScale || 1);
         ang = motion.ang;
         let pose, y = 0, lie = false, ck = 0, seatRoot, grip = 0;
+        // Kollar nişana yumuşak geçer, nişan doğrultusu ve tetik aynı karede yanıt verir.
+        if (c.e === P) {
+          const dtGun = clamp(t - (motion.gunTime ?? t), 0, .12);
+          motion.gunTime = t;
+          if (!gun || (st.reload && !firing)) motion.raise = 0;
+          else if (firing) motion.raise = 1;
+          else motion.raise = clamp((motion.raise || 0) + dtGun * (st.aim ? 10 : -8), 0, 1);
+        }
+        const lift = gun ? ActorMotion.ease(motion.raise) : 0;
+        const kick = firing ? 1 - ActorMotion.ease(age / .18) : 0;
         const activity = !st.aim && !st.hold && !st.reload && !st.kneel && !st.lying && !mounting && Juice.activity(st);
-        const handsFree = !st.aim && !activity && !st.hold && !st.reload && !st.swing && st.rope == null;
+        const handsFree = !held && !lift && !st.aim && !activity && !st.hold && !st.reload && !st.swing && st.rope == null;
         if (st.lying || st.dead) {
           pose = POSE.lie(); lie = true;
           if (st.sleep !== undefined) pose.t = { 2: [0.19 * st.sleep, 0, 0] };
@@ -548,11 +827,11 @@
           const sink = horseSink(W.waterDepth(hx, hy), t);
           const foot = Math.min(10, W.waterDepth(groundX, groundY));
           const seat = saddle ? M4.xform(saddle.body, [-0.45, 18.4, 0]) :
-            [hx - sc.OX - 0.45 * Math.cos(face), 18.4 - sink, hy - sc.OZ - 0.45 * Math.sin(face)];
+            [hx - sc.OX - 0.45 * Math.cos(face), W.groundZ(hx, hy) + 18.4 - sink, hy - sc.OZ - 0.45 * Math.sin(face)];
           const sideStep = 2.2 * side * arc;
           X = lerp(groundX - sc.OX, seat[0], weight) - Math.sin(face) * sideStep;
           Z = lerp(groundY - sc.OZ, seat[2], weight) + Math.cos(face) * sideStep;
-          y = lerp(-foot, seat[1], weight) + 2.1 * arc;
+          y = lerp(W.groundZ(groundX, groundY) - foot, seat[1], weight) - fh + 2.1 * arc;
           ang += angDiff(ang, face) * ActorMotion.ease((k - 0.12) / 0.65);
           const gait = saddle && saddle.motion;
           const ride = POSE.ride(t, gait ? gait.mv : 0, ph, gait ? gait.phase : 0, gait ? gait.turn : 0, saddle ? saddle.pitch : 0);
@@ -600,8 +879,19 @@
             POSE.ground(pose,st.ground);
             POSE.plant(pose,m,y,scl,st.ground);
           } else if (m.kneel < 1) {
-            if (!m.kneel) POSE.plant(pose, m, y, scl);
-            else {
+            if (!m.kneel) {
+              const grade = m.seat ? 0 : W.gradeAt(wx, wy, ang);
+              const lean = grade * Math.min(1, m.mv * 2.5);
+              if (handsFree && lean) {
+                pose[2][2] -= lean * 0.62;
+                pose[3][2] += lean * 0.32;
+                for (const arm of [4, 6]) {
+                  pose[arm][0] += (arm === 4 ? -1 : 1) * Math.abs(lean) * 0.32;
+                  pose[arm + 1][2] += Math.max(0, lean) * 0.8;
+                }
+              }
+              POSE.plant(pose, m, y, scl, null, grade);
+            } else {
               const kneeling = { ...pose };
               POSE.plant(pose, m, y, scl);
               pose = POSE.mix(pose, kneeling, ActorMotion.ease(m.kneel), LIVE_SK.n);
@@ -612,18 +902,41 @@
           }
         }
         if (grip) pose[2][2] -= 0.22 * grip;
-        if (!lie) armPose(pose, activity && !st.act ? { ...st, act:activity } : st);
+        if (gun) D3.equipmentPose(pose,held,st,P,work,motion.mv,t);
+        if (lift && !lie) {
+          const long = P.W.kind === 'long';
+          const target = gunPose(P.W.kind);
+          for (let j = long ? 4 : 6; j <= 7; j++) {
+            const a = pose[j] || [0,0,0], b = target[j];
+            const offset = j === 4 || j === 6 ? CROUCH.lean * ck + kick * (long ? .07 : .14) : 0;
+            pose[j] = [lerp(a[0], b[0], lift), lerp(a[1], b[1], lift), lerp(a[2], b[2] + offset, lift)];
+          }
+          if (pose[2]) pose[2][2] += kick * .055;
+          pose[3] = [0, (long ? .13 : .04) * lift, CROUCH.lean * ck * .8 - kick * .06];
+        } else if (!lie && !(gun && st.aim && !st.reload)) armPose(pose, activity && !st.act ? { ...st, act:activity } : st);
         else if (st.tied || st.lasso) {
           // ipli: kollar gövdeye bağlı (sargılar kolların üstünden geçer); bağlıysa bacaklar bitişik
           pose[4] = [0, 0, 0.04]; pose[6] = [0, 0, 0.04]; pose[5] = [0, 0, 0.06]; pose[7] = [0, 0, 0.06];
           if (st.tied) { pose[8] = [-0.05, 0, 0]; pose[10] = [0.05, 0, 0]; }
         }
         // nişan alırken kollar ve baş gövdenin öne eğimini telafi eder (namlu düz kalır)
-        if (ck > 0 && st.aim) { const L = CROUCH.lean * ck; for (const i of [4, 6]) if (pose[i]) pose[i] = [pose[i][0], pose[i][1], pose[i][2] + L]; const h = pose[3] || [0, 0, 0]; pose[3] = [h[0], h[1], L * 0.8]; }
+        if (ck > 0 && st.aim && !gun) { const L = CROUCH.lean * ck; for (const i of [4, 6]) if (pose[i]) pose[i] = [pose[i][0], pose[i][1], pose[i][2] + L]; const h = pose[3] || [0, 0, 0]; pose[3] = [h[0], h[1], L * 0.8]; }
         if (Math.abs(motion.head) > 0.001 && !lie && !st.aim) {
           const h = pose[3] || [0, 0, 0];
           pose[3] = [h[0], h[1] * (1 - Math.min(1, Math.abs(motion.head) * 3)) - motion.head, h[2]];
         }
+        const rowing = c.e === P && boat?.aboard;
+        if (rowing) {
+          ang = P.ang;
+          y = boatBob(t) - .4;
+          pose = POSE.sit(t,ph,'table');
+          if (!fishing && boat.speed > .3) {
+            const pull = Math.sin(boat.stroke || 0);
+            pose[2][2] += pull*.18;
+            for (const side of [-1,1]) reach(pose,side,[2.6+2.5*pull,11.7,side*2.6]);
+          }
+        }
+        if (fishing) { ang = P.ang; castPose(pose,fishing); }
         if (!mounting && st.riding) {
           if (mount && mount.kind === 'wagon') {
             if (!mount.motor) {
@@ -632,14 +945,25 @@
               seatRoot = M4.mul(wagonFrame(K, mount), M4.mul(seat, M4.rotY(mount.bang - ang)));
             }
           } else if (mount && !seatRoot) y -= horseSink(W.waterDepth(mount.x, mount.y), t);
-        } else if (!mounting && !lie && !fh && st.sit === undefined && !st.kneel) {
+        } else if (!rowing && !fishing && !mounting && !lie && !fh && st.sit === undefined && !st.kneel) {
           const depth = W.waterDepth(wx, wy) / scl, swim = Swimming.blend(depth, 17);
           if (swim) {
+            held = null;
             pose = POSE.mix(pose, POSE.swim(t, ph, motion.mv), swim, LIVE_SK.n);
             // Omuzları yüzeye sabitle: yatay pozda kalça ile omuz arası dikey mesafe kısalır.
             y += 7.3 * (1 - Math.cos(pose[1][2])) + swim * 0.34 * Math.sin(t * 4.8 + ph);
           }
           y -= Math.min(17, depth);
+        }
+        const chop = actor === P && !lie && Woodcutting.swing();
+        const carryPose = held && !gun && !chop && !lie && D3.equipmentPose(pose,held,st,P,work,motion.mv,t);
+        if (chop) {
+          ang = P.ang;
+          const u = chop.up;
+          pose[2][2] += .32*u - .24;
+          pose[2][1] += .22*u - .08;
+          reach(pose, 1, [5.6-4*u,10.8+7.5*u,1.05]);
+          reach(pose,-1, [4.4-3*u,10.6+6.5*u,-.45]);
         }
         let root;
         if (lie) root = M4.mul(M4.translate(X + Math.cos(ang) * 13 * scl, 2.6 * scl + fh, Z + Math.sin(ang) * 13 * scl), M4.mul(M4.rotY(-ang), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(scl, scl, scl))));
@@ -653,8 +977,16 @@
           else D3.contactHands(pose, B, grip ? saddle.body : root, grip || ActorMotion.ease(search), grip ? null : motion.lootQ);
           skelPose(LIVE_SK, pose, root, B);
         }
-        if (activity && !lie) heldProp(K, B, activity, ang, scl);
         if (c.e === P && !lie) handOf(P, B, sc, g);
+        if (chop) heldAxe(K,B,ang,scl,chop);
+        else if (activity && !lie) heldProp(K, B, activity, ang, scl);
+        else if (fishing && !lie) rod3D(K,P,fishing);
+        else if (held && !lie) {
+          if (gun) heldGun(K,B,P,ang,lift,kick);
+          else if (held === 'axe') heldAxe(K,B,ang,scl,null,carryPose);
+          else if (held === 'fishing_rod') rod3D(K,P,{pitch:carryPose.pitch,bend:0},ang-carryPose.yaw);
+          else heldEquipment(K,B,P,held,ang,scl,carryPose);
+        }
         if (lie && (st.tied || st.lasso) && c.e) ropeBound(K, c.e, 'h', null, !!st.tied, B, sc, g);
         // yük taşıyan: oyuncunun omzundaki ya da elindeki yük, kasabalının elindeki sandık
         const ld = lie || !c.e ? null : c.e === P ? playerLoad(P) : st.hold === 'crate' ? NPC_CRATE : null;
@@ -671,7 +1003,7 @@
         let pose, root, horseMotion;
         if (st.dead) {
           pose = {};
-          root = M4.mul(M4.translate(X, 0, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6, -21), M4.rotX(Math.PI / 2))));
+          root = M4.mul(M4.translate(X, terrainZ, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6, -21), M4.rotX(Math.PI / 2))));
         } else {
           const owner = c.e || c.look || c;
           const team = owner.kind === 'wagon' || owner.kind === 'prop';
@@ -683,8 +1015,8 @@
           const paw = idle?.act === 'count' ? Antics.paw(idle) : idle && idle.act === 'paw' ? Math.sin(Math.PI * Math.min(1.35, idle.a) / 0.45) ** 2 : 0;
           pose = HPOSE.motion(m, t, ph + (slot === 'horseR' ? 1.8 : 0), st, paw);
           const depth = W.waterDepth(wx, wy), swim = Swimming.blend(depth, 22);
-          if (swim) pose = POSE.mix(pose, HPOSE.swim(t, ph), swim, 13);
-          root = M4.mul(M4.translate(X, -horseSink(depth, t), Z), M4.rotY(-ang));
+          if (swim) pose = POSE.mix(pose, HPOSE.swim(t, ph), swim, HORSE_SK.n);
+          root = M4.mul(M4.translate(X, terrainZ - horseSink(depth, t), Z), slopeRoot());
         }
         const B = bones(); skelPose(HORSE_SK, pose, root, B); next();
         if (c.e && !st.dead && c.e.kind !== 'wagon') {
@@ -696,35 +1028,39 @@
       } else if (c.k === 'animal') {
         const a = c.a, d = a.def || (typeof ANIMALS !== 'undefined' && ANIMALS[a.type]) || { len: 8, wid: 3, col: '#8a7050' };
         const depth = a.dead || a.bound ? 0 : W.waterDepth(wx, wy) / scl;
-        const level = Swimming.animalLevel(d), swim = Swimming.blend(depth, level);
+        const level = D3.animalWaterline(d, a.type), swim = Swimming.blend(depth, level);
         const m = ActorMotion.sample(a, d.shape === 'horse' ? 'horse' : 'animal', t, wx, wy, ang, a, g.timeScale || 1);
         if (!a.dead && !a.bound) ang = m.ang;
         if (d.shape === 'horse') {
           // yabani at: at modeli, eyersiz
-          const HL = { col: a.skinned ? '#9a3a2a' : d.col, mane: d.col2 || '#2a1c14', blaze: false, saddle: false, bags: false, blanket: '#8a2a20' };
+          const HL = { col: a.skinned ? '#9a3a2a' : a.look?.col || d.col, mane: d.col2 || '#2a1c14', blaze: false, saddle: false, bags: false, blanket: '#8a2a20' };
           const mesh = meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL), true);
           if (!mesh) continue;
-          let pose = a.dead ? {} : HPOSE.motion(m, t, (a.id || 0) * 1.3, a);
-          if (swim) pose = POSE.mix(pose, HPOSE.swim(t, a.id || 0), swim, 13);
-          const root = a.dead ? M4.mul(M4.translate(X, 0, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6, -21), M4.rotX(Math.PI / 2)))) : M4.mul(M4.translate(X, -horseSink(depth, t), Z), M4.rotY(-ang));
+          const pose = animalPose(a, t, swim, m, HORSE_SK);
+          const root = a.dead ? M4.mul(M4.translate(X, terrainZ, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6, -21), M4.rotX(Math.PI / 2)))) : M4.mul(M4.translate(X, terrainZ - horseSink(depth, t), Z), slopeRoot());
           const B = bones(); skelPose(HORSE_SK, pose, root, B); next();
           out.push({ mesh, bones: B });
           if (!a.dead && (a.state === 'lassoed' || a.state === 'tied')) ropeBound(K, a, 'horse', null, false, B, sc, g);
           continue;
         }
-        const { mesh, sk } = animalMesh(a);
+        const { mesh, sk } = animalMesh(a, !a.dead && !a.bound && a.state !== 'lassoed');
+        if (!mesh) continue;
+        if (!a.dead) D3.trackAnimal(m, a, sk, wx, wy, t);
         let root;
-        if (a.dead) root = M4.mul(M4.translate(X, 0, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, d.wid * 0.45, 0), M4.mul(M4.rotX(Math.PI / 2), M4.scale(scl, scl, scl)))));
-        else {
+        if (a.dead && a.type !== 'snake') {
+          const D = animalDims(d, a.type);
+          root = M4.mul(M4.translate(X, terrainZ + D.W * 0.5 * scl, Z), M4.mul(M4.rotY(-ang),
+            M4.mul(M4.translate(0, 0, -D.yb * scl), M4.mul(M4.rotX(Math.PI / 2), M4.scale(scl, scl, scl)))));
+        } else {
           const sink = Math.min(depth, level) - swim * Math.min(0.28, level * 0.1) * Math.sin(t * 4 + a.id);
-          root = M4.mul(M4.translate(X, -sink * scl, Z), M4.mul(M4.rotY(-ang), M4.scale(scl, scl, scl)));
+          root = M4.mul(M4.translate(X, terrainZ - sink * scl, Z), M4.mul(slopeRoot(), M4.scale(scl, scl, scl)));
         }
-        const B = bones(); skelPose(sk, a.dead ? {} : animalPose(a, t, swim, m), root, B); next();
+        const B = bones(); skelPose(sk, a.dead ? {} : animalPose(a, t, swim, m, sk), root, B); next();
         out.push({ mesh, bones: B });
         if (!a.dead && (a.state === 'lassoed' || a.state === 'tied') && d.shape !== 'snake') ropeBound(K, a, 'a', d, false, B, sc, g);
       } else if (c.k === 'car') {
         const mesh = meshFor('car|' + c.col, () => { const m = new Mesh(6000); P3.car(m, c.col); return m; });
-        const B = bones(), base = M4.mul(M4.translate(X, 0, Z), M4.rotY(-ang));
+        const B = bones(), base = M4.mul(M4.translate(X, terrainZ, Z), slopeRoot());
         B.set(base, 0);
         const steer = c.e.steer ?? angDiff(ang, c.e.ang);
         let wheel = 0;
@@ -735,11 +1071,11 @@
         out.push({ mesh, bones: B });
       } else if (c.k === 'campsite') {
         const mesh = meshFor('campsite', () => { const m = new Mesh(3000); P3.campsite(m); return m; });
-        const B = bones(); B.set(M4.translate(X, 0, Z), 0); next();
+        const B = bones(); B.set(M4.translate(X, terrainZ, Z), 0); next();
         out.push({ mesh, bones: B });
       } else if (c.k === 'wreck') {
         const mesh = meshFor('wreck|' + c.col + '|' + c.side, () => { const m = new Mesh(4000); P3.wagonWreck(m, c.col, c.side); return m; });
-        const B = bones(); B.set(M4.mul(M4.translate(X, 0, Z), M4.mul(M4.rotY(-ang), M4.scale(WAGON_K, WAGON_K, WAGON_K))), 0); next();
+        const B = bones(); B.set(M4.mul(M4.translate(X, terrainZ, Z), M4.mul(M4.rotY(-ang), M4.scale(WAGON_K, WAGON_K, WAGON_K))), 0); next();
         out.push({ mesh, bones: B });
       } else if (c.k === 'wagon') {
         const key = 'wagon|' + c.col + '|' + (c.stage ? 1 : 0) + (c.cab ? 1 : 0);
@@ -754,6 +1090,7 @@
       }
     }
     otherLoads(K, P);
+    if (S.falling || g.woodlots.size) timber(K,g);
     // evi düzenleme (js/homestead.js): elde tutulan eşya imlecin karosunda, yerden biraz yukarıda süzülür
     const HE = g.homeEdit, gh = HE && typeof g.homeEditGhost === 'function' ? g.homeEditGhost() : null;
     if (gh) {
@@ -826,12 +1163,20 @@
         out.push({ mesh, bones: B });
       }
     }
+    // Sürüde her kuşun kanatları ve gölgesi dünyayla aynı kamerayı izler.
+    for (const q of g.amb?.birds || []) {
+      if (!near(q.x, q.y + 36, 80)) continue;
+      const mesh = meshFor('flight', D3.flightMesh), B = bones();
+      const root = M4.mul(M4.translate(q.x - sc.OX, W.groundZ(q.x, q.y + 36) + 60 + 0.4 * Math.sin(q.ph), q.y + 36 - sc.OZ), M4.rotY(-Math.atan2(q.vy, q.vx)));
+      skelPose(D3.flightSkel, D3.flightPose(q.ph), root, B); next();
+      out.push({ mesh, bones: B });
+    }
     // yuvarlanan çalılar (kurak yerde rüzgârla gelir)
     for (const q of (g.amb && g.amb.tumbles) || []) {
       if (!near(q.x, q.y, 10)) continue;
       const r = Math.round(q.r * 2) / 2, hop = Math.abs(Math.sin(q.bt)) * 3;
       const mesh = meshFor('tumble|' + r, () => { const m = new Mesh(2400); P3.tumble(m, r); return m; });
-      const B = bones(); B.set(M4.mul(M4.translate(q.x - sc.OX, r + hop, q.y - sc.OZ), M4.rotZ(-q.rot)), 0); next();
+      const B = bones(); B.set(M4.mul(M4.translate(q.x - sc.OX, W.groundZ(q.x, q.y) + r + hop, q.y - sc.OZ), M4.rotZ(-q.rot)), 0); next();
       out.push({ mesh, bones: B });
     }
     return out;
@@ -949,13 +1294,13 @@
       else if (L.type === 'lamp') { if (night && !L.off) { if (L.el) add(L.x, L.y + 4, 30, 110, [0.94, 0.95, 1.0], 1.5 * nk); else add(L.x, L.y + 4, 21, 92 * Juice.flicker(L.x + L.y, g.t * 0.6, 0.035), [1.0, 0.72, 0.42], 1.5 * nk); } }
       else if (L.type === 'inner') { if (IB && IB.id === L.b) add(L.x, L.y, 30 + (g.upB === IB ? STAIR.H : 0), L.r * 1.7, [1.0, 0.8, 0.52], night ? 1.25 : 0.32, true); }   // üst kattayken üst katın tavanında
       else if (L.type === 'hearth') { if (IB && IB.id === L.b && g.upB !== IB) add(L.x, L.y + 8, 9, L.r * 1.4 * Juice.flicker(L.x + L.y * 0.3, g.t, 0.07), [1.0, 0.6, 0.3], night ? 1.1 : 0.4, true); }   // üst kattayken alttaki ocak ışımaz
-      else if (L.type === 'fire') add(L.x, L.y, 8, L.r * 1.2 * Juice.flicker(L.x, g.t, 0.08), [1.0, 0.6, 0.28], 0.4 + nk);
+      else if (L.type === 'fire') add(L.x, L.y, 8 + fz(L.x, L.y), L.r * 1.2 * Juice.flicker(L.x, g.t, 0.08), [1.0, 0.6, 0.28], 0.4 + nk);
       else if (L.type === 'beacon') { if (night) add(L.x, L.y, 76, L.r, [1.0, 0.92, 0.6], nk); }
     }
     // oyuncunun kampının ve göçebe kamplarının ateşi (Melez çizimdeki gibi; kampın ateşi kurulduğu anda yanar)
-    if (g.camp) add(g.camp.x, g.camp.y, 8, 96 * 1.2 * Juice.flicker(3.1, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
-    if (g.evFires) for (const [fx, fy] of g.evFires()) add(fx, fy, 8, 96 * 1.2 * Juice.flicker(fx * 0.37 + fy, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);   // yol kenarındaki yabancının ateşi
-    if (g.nomads) for (const c of g.nomads) if (c.spawned) add(c.x, c.y, 8, 100 * 1.2, [1.0, 0.6, 0.28], 0.4 + nk);
+    if (g.camp) add(g.camp.x, g.camp.y, 8 + fz(g.camp.x, g.camp.y), (g.camp.stokedUntil > g.clock ? 148 : 96) * 1.2 * Juice.flicker(3.1, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
+    if (g.evFires) for (const [fx, fy] of g.evFires()) add(fx, fy, 8 + fz(fx, fy), 96 * 1.2 * Juice.flicker(fx * 0.37 + fy, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);   // yol kenarındaki yabancının ateşi
+    if (g.nomads) for (const c of g.nomads) if (c.spawned) add(c.x, c.y, 8 + fz(c.x, c.y), 100 * 1.2, [1.0, 0.6, 0.28], 0.4 + nk);
     // ışıklar döşemenin yüksekliğinde (iki katlı yapının merdiveni ve üst katı)
     for (const f of Juice.flashes || []) add(f.x, f.y, 14 + fz(f.x, f.y), 80, [1.0, 0.9, 0.6], Math.min(1.6, f.t * 14));
     const pz = fz(P.x, P.y), CB = g.cellarB ? g.cellarB() : null;
@@ -966,9 +1311,16 @@
     } else if (IB && IB.type === 'ruin' && S0.dark < 0.6) {
       for (let k = 0; k < 2; k++) add((IB.x + 1.5 + hash2(IB.id, k, 5) * (IB.w - 3)) * 16, (IB.y + 1.5 + hash2(IB.id, k, 9) * (IB.h - 3)) * 16, 60, 44, [1.0, 0.93, 0.78], 0.9 * (1 - S0.dark / 0.6), true);
     }
-    if (P.lantern && P.has && P.has('lantern')) add(P.x + Math.cos(P.ang) * 6, P.y + Math.sin(P.ang) * 6, 16 + pz, CB ? 96 : 110, [1.0, 0.82, 0.52], 1.2 * Math.max(CB ? 1.15 : 0.3, nk), !!CB);
-    else if (CB) add(P.x, P.y, 14, 22, [0.9, 0.8, 0.65], 0.35, true);   // fenersiz: gözün karanlığa alışınca seçtiği kadar
-    if (g.fx && g.fx.muzzle > 0) add(P.x + Math.cos(P.aimAng || P.ang) * 10, P.y + Math.sin(P.aimAng || P.ang) * 10, 14 + pz, 90, [1.0, 0.9, 0.6], Math.min(1.6, g.fx.muzzle * 14));
+    if (P.lantern && P.has && P.has('lantern')) {
+      const l = S.lamp;
+      add(l ? l[0]+sc.OX : P.x + Math.cos(P.ang)*6, l ? l[2]+sc.OZ : P.y + Math.sin(P.ang)*6,
+        l ? l[1] : 16+pz, CB ? 96 : 110, [1.0, 0.82, 0.52], 1.2 * Math.max(CB ? 1.15 : 0.3, nk), !!CB);
+    } else if (CB) add(P.x, P.y, 14, 22, [0.9, 0.8, 0.65], 0.35, true);   // fenersiz: gözün karanlığa alışınca seçtiği kadar
+    if (g.fx && g.fx.muzzle > 0) {
+      const tip = P._muzzle3D, a = P.aimAng ?? P.ang;
+      add(tip ? tip[0] + sc.OX : P.x + Math.cos(a)*10, tip ? tip[2] + sc.OZ : P.y + Math.sin(a)*10,
+        tip ? tip[1] : 14 + pz, 90, [1.0, 0.9, 0.6], Math.min(1.6, g.fx.muzzle * 14));
+    }
     if (night) {
       // lokomotifin feneri, motorlu taşıtların farları (motoru çalışırken), elinde fenerli NPC, Ak Hayalet'in soluk ışığı
       for (const tr of g.trains || []) if (tr.pos[0]) { const [x, y, a] = tr.pos[0]; add(x + Math.cos(a) * (27 + TRAIN_HL), y + Math.sin(a) * (27 + TRAIN_HL), 10 * TRAIN_K, 90, [1.0, 0.95, 0.8], 0.9); }
@@ -1030,6 +1382,7 @@
   // urgent: mevsim değişti, pencere beklemeden (o karede) yeniden kurulur; sık olan küçük değişiklikler arka planda
   function terrDirty(urgent) { SC.terrStale = true; SC.terrV++; if (urgent) SC.terrUrgent = true; }
   function streamReset() {
+    releaseTree();
     for (const j of SC.jobs.values()) dropJob(j);
     SC.jobs.clear(); SC.planned.clear(); SC.dirty.clear();
     SC.byChunk = null; SC.nB = -1; SC.list = null;
@@ -1152,6 +1505,7 @@
       SC.list = null;
     }
     if (SC.dirty.size) applyDirty();
+    if (SC.terr && !SC.terrStale && (SC.terr.version !== W._groundVersion || SC.terr.heights !== W._heights)) terrDirty();
     // otlar: toplanan ot hemen kaybolur (bloğu yeniden kurulur); gün dönünce yeniden yeşeren otların blokları yenilenir
     const day = g.day;
     if (SC.day !== day) { if (SC.day !== undefined) for (const j of SC.jobs.values()) if (j.regrow) markStale(j); SC.day = day; }
@@ -1197,13 +1551,17 @@
     const hard = off > TSHIFT || SC.terrUrgent, soft = off > TSOFT || (SC.terrStale && now - SC.terrT > 500);
     let TJ = SC.terrJob;
     if (hard && TJ && (Math.max(Math.abs(ttx - TJ.cx), Math.abs(tty - TJ.cy)) > TSOFT || (SC.terrUrgent && TJ.v !== SC.terrV))) TJ = SC.terrJob = null;
-    if (!TJ && (hard || soft)) TJ = SC.terrJob = { job: D3.terrainBegin(gl, W, ttx - TWIN / 2, tty - TWIN / 2, TWIN, TWIN), cx: ttx, cy: tty, v: SC.terrV };
+    if (!TJ && (hard || soft)) {
+      const reuse = T0 && off <= TSOFT && T0.version === W._groundVersion && T0.heights === W._heights ? T0 : null;
+      const x = reuse ? T0.rect[0] : ttx - TWIN / 2, y = reuse ? T0.rect[1] : tty - TWIN / 2;
+      TJ = SC.terrJob = { job: D3.terrainBegin(gl, W, x, y, TWIN, TWIN, reuse), cx: x + TWIN / 2, cy: y + TWIN / 2, v: SC.terrV };
+    }
     if (TJ && TJ.job.step(hard ? Infinity : performance.now() + clamp((g.frameMs || 16.7) * 0.1, 0.6, 1.6))) {
       SC.terr = TJ.job.finish(); SC.terrJob = null;
       // kurulum sürerken zemin yeniden değiştiyse pencere bayat kalır, yarım saniye sonra yeniden kurulur
       SC.terrT = now; SC.terrStale = TJ.v !== SC.terrV;
       if (!SC.terrStale) SC.terrUrgent = false;
-      if (T0) { T0.mesh.dispose(); gl.deleteTexture(T0.tex); }
+      if (T0) { if (T0.mesh !== SC.terr.mesh) T0.mesh.dispose(); gl.deleteTexture(T0.tex); }
     }
     if (!SC.list) {
       const parts = [], bparts = new Map(), fires = [], leafy = [], herbs = [], arts = [], steam = [];
@@ -1241,6 +1599,7 @@
     Particles.prototype.add = function (type, x, y, vx, vy, ...a) {
       const p = padd.call(this, type, x, y, vx, vy, ...a);
       if (p) {
+        p.muzzleShot = null;
         const c = S.pctx;
         p.h0 = c ? c.h : (PH[type] || 0); p.dy0 = c ? c.dy : (type === 'ember' ? 4 : 0);
         p.rv = c && c.rise !== undefined ? c.rise : RISE_ALL[type] ? vy : 0; p.ry = 0;
@@ -1309,14 +1668,14 @@
     const W = g.world, P = g.player, t = g.t, day = g.day;
     for (const a of sc.arts) {
       if (!inV(a[0], a[1], mx, my, VR) || W.harvested.get(a[2]) !== undefined) continue;
-      const q = w2s(a[0], a[1], 1.5);
+      const q = w2s(a[0], a[1], fz(a[0], a[1]) + 1.5);
       Spr.sparkle(c, q[0], q[1], t + (a[2] % WW));
     }
     for (const h of sc.herbs) {
       if ((h[0] - P.x) ** 2 + (h[1] - P.y) ** 2 > 3600) continue;
       const hv = W.harvested.get(h[2]);
       if (hv !== undefined && hv > day) continue;
-      const q = w2s(h[0], h[1], 0), r = 7 + Math.sin(t * 4);
+      const q = w2s(h[0], h[1], fz(h[0], h[1])), r = 7 + Math.sin(t * 4);
       c.fillStyle = 'rgba(255,240,180,0.25)'; c.beginPath(); c.ellipse(q[0], q[1], r, r * S.cam.st, 0, 0, TAU2); c.fill();
     }
   }
@@ -1331,7 +1690,9 @@
       if (p.type === 'chip' || p.type === 'drop' || p.type === 'bile' || p.type === 'casing') h = p.z;
       else if (p.type === 'blood' || p.type === 'feather') h = (p.h0 || 6) * a;
       h += fz(gx, gy);
-      const q = w2s(gx, gy, h), X = q[0], Y = q[1];
+      const shot = p.muzzleShot;
+      const q = shot?.tip ? w2s(shot.tip[0] + gx - shot.x, shot.tip[2] + gy - shot.y, shot.tip[1] - ry) : w2s(gx, gy, h);
+      const X = q[0], Y = q[1];
       switch (p.type) {
         case 'smoke': c.fillStyle = `rgba(${p.col || '200,200,200'},${a * 0.35})`; c.beginPath(); c.arc(X, Y, p.size, 0, TAU2); c.fill(); break;
         case 'steam': c.fillStyle = `rgba(240,240,240,${a * 0.25})`; c.beginPath(); c.arc(X, Y, p.size, 0, TAU2); c.fill(); break;
@@ -1344,7 +1705,7 @@
         case 'splash': c.strokeStyle = `rgba(200,230,240,${a})`; c.lineWidth = 1; c.beginPath(); c.ellipse(X, Y, p.size * (1.5 - a), p.size * (1.5 - a) * S.cam.st, 0, 0, TAU2); c.stroke(); break;
         case 'flash': c.fillStyle = `rgba(255,230,150,${a})`; c.beginPath(); c.arc(X, Y, p.size * (0.5 + a), 0, TAU2); c.fill(); break;
         case 'ring': c.strokeStyle = `rgba(255,200,120,${a})`; c.lineWidth = 2; c.beginPath(); c.ellipse(X, Y, p.size * (1.2 - a), p.size * (1.2 - a) * S.cam.st, 0, 0, TAU2); c.stroke(); break;
-        case 'tracer': { const e = w2s(p.x2, p.y2, h); c.strokeStyle = `rgba(255,240,190,${a * 0.9})`; c.lineWidth = 1; c.beginPath(); c.moveTo(X, Y); c.lineTo(e[0], e[1]); c.stroke(); break; }
+        case 'tracer': { const e = w2s(p.x2, p.y2, h - fz(gx, gy) + fz(p.x2, p.y2)); c.strokeStyle = `rgba(255,240,190,${a * 0.9})`; c.lineWidth = 1; c.beginPath(); c.moveTo(X, Y); c.lineTo(e[0], e[1]); c.stroke(); break; }
         case 'breath': c.fillStyle = `rgba(236,241,248,${a * 0.3})`; c.beginPath(); c.arc(X, Y, p.size, 0, TAU2); c.fill(); break;
         case 'chip': c.fillStyle = p.col; c.globalAlpha = Math.min(1, a * 3); c.fillRect(X, Y, p.size, p.size); c.globalAlpha = 1; break;
         case 'drop': c.fillStyle = `rgba(210,232,244,${a})`; c.fillRect(X, Y, 1, 1); break;
@@ -1377,12 +1738,12 @@
       let gy = p.y, h = 0;
       if (p.vy0 !== undefined) { const ry = p.vy0 * (1 - Math.exp(-0.25 * age)) / 0.25; gy = p.gy + (p.y - p.ys - ry); h = p.h0 - ry; }
       if (!inV(p.x, gy, mx, my, VR + 40)) continue;
-      const q = w2s(p.x, gy, h);
+      const q = w2s(p.x, gy, h + fz(p.x, gy));
       c.fillStyle = `rgba(${p.col},${a})`; c.beginPath(); c.arc(q[0], q[1], p.s, 0, TAU2); c.fill();
     }
     for (const q of FX.leaves) {
       if (q.z <= 0 || !inV(q.x, q.y, mx, my, VR)) continue;
-      const f = Math.abs(Math.sin(q.ph)), sh = w2s(q.x, q.y, 0), l = w2s(q.x, q.y, q.z);
+      const f = Math.abs(Math.sin(q.ph)), sh = w2s(q.x, q.y, fz(q.x, q.y)), l = w2s(q.x, q.y, fz(q.x, q.y) + q.z);
       c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(sh[0], sh[1], 1, 1);
       c.fillStyle = q.c; c.fillRect(l[0], l[1], 0.6 + f * 1.2, 1);
     }
@@ -1395,25 +1756,14 @@
       if (!inV(d.x, d.y, mx, my, VR + 60)) continue;
       const fade = Math.min(1, d.t / 4, (d.life - d.t) / 4);
       const col = (typeof DUST_C !== 'undefined' && DUST_C[W.tileAtPx(d.x, d.y)]) || '190,160,120';
-      const g0 = w2s(d.x, d.y, 0);
+      const z0 = fz(d.x, d.y), g0 = w2s(d.x, d.y, z0);
       c.fillStyle = `rgba(${col},${0.18 * fade})`; c.beginPath(); c.ellipse(g0[0], g0[1], 7, 7 * st, 0, 0, TAU2); c.fill();
       for (let i = 0; i < 16; i++) {
         const z = i / 16, r = 2 + z * 7, a = t * 7 + i * 0.8, sway = Math.sin(t * 1.3 + z * 3) * z * 4;
-        const q = w2s(d.x + Math.cos(a) * r + sway, d.y + Math.sin(a) * r, z * d.h);
+        const q = w2s(d.x + Math.cos(a) * r + sway, d.y + Math.sin(a) * r, z0 + z * d.h);
         c.fillStyle = `rgba(${col},${(0.22 - z * 0.12) * fade})`;
         c.beginPath(); c.arc(q[0], q[1], 1.6 + z * 2.4, 0, TAU2); c.fill();
       }
-    }
-  }
-  // kuş sürüleri: 2D'de yerdeki noktalarının (gölgeleri) 36 px yukarısında; 3B'de 60 birim yükseklikte
-  function birds3D(c, mx, my, VR) {
-    for (const q of G.amb.birds) {
-      const gx = q.x, gy = q.y + 36;
-      if (!inV(gx, gy, mx, my, VR + 80)) continue;
-      const sh = w2s(gx + 14, gy + 6, 0), b = w2s(gx, gy, 60), f = Math.sin(q.ph) * 2;
-      c.fillStyle = 'rgba(0,0,0,0.15)'; c.fillRect(sh[0], sh[1], 2, 1);
-      c.strokeStyle = '#1a1614'; c.lineWidth = 0.9;
-      c.beginPath(); c.moveTo(b[0] - 3, b[1] - f); c.lineTo(b[0], b[1]); c.lineTo(b[0] + 3, b[1] - f); c.stroke();
     }
   }
   // ateş böcekleri (iki tür): yerden biraz yukarıda
@@ -1422,7 +1772,7 @@
     for (const q of G.amb.flies) {
       const a = Math.max(0, Math.sin(q.t * 3 + q.life)) * Math.min(1, q.life - q.t);
       if (a <= 0.05 || !inV(q.x, q.y, mx, my, VR)) continue;
-      const s2 = w2s(q.x, q.y, 5);
+      const s2 = w2s(q.x, q.y, 5 + fz(q.x, q.y));
       c.fillStyle = `rgba(200,255,120,${a * 0.25})`; c.beginPath(); c.arc(s2[0], s2[1], 3, 0, TAU2); c.fill();
       c.fillStyle = `rgba(240,255,180,${a})`; c.fillRect(s2[0] - 0.5, s2[1] - 0.5, 1, 1);
     }
@@ -1436,7 +1786,7 @@
     for (const f of F) {
       const b = Math.max(0, Math.sin(f.ph)) ** 3;
       if (b < 0.05 || !inV(f.x, f.y, mx, my, VR)) continue;
-      const q = w2s(f.x, f.y, 6);
+      const q = w2s(f.x, f.y, 6 + fz(f.x, f.y));
       c.globalAlpha = b * 0.5; c.drawImage(G.glowSpr, q[0] - 4, q[1] - 4, 8, 8);
       c.globalAlpha = b; c.fillStyle = '#e8ff90'; c.fillRect(q[0], q[1], 1, 1);
     }
@@ -1496,6 +1846,7 @@
     // yazılım çizimi bilgisi korunur: aynı hata yeniden bildirilince (yalnızca ileti) testlerin zorla açması çalışsın
     S.ok = false; S.soft = e && typeof e === 'object' ? !!e.soft : !!S.soft; S.err = String((e && e.message) || e);
     g.settings.gfx = 0;
+    if (g.player) g.player.heldTool = null;
     try { g.saveSettings(); } catch (x) {}
     const hy = g.hybridOn();
     // 3B oyuncunun kendi seçimiyse bildirilir; varsayılan 3B açılamadıysa oyun sessizce Melez (ya da Klasik) çizer
@@ -1549,7 +1900,7 @@
     HY.beat();
     FX.beginFrame();
     // görünen alan: dönmüş ve derinliği uzamış zemin dikdörtgenini (ve kameraya yakın uzun canlıları) kapsayan çember
-    const vis = [], mx = K.cx, my = K.cy, VR = Math.hypot(vw, vh / K.st) / 2 + 70;
+    const vis = [], mx = K.cx, my = K.cy, VR = Math.hypot(vw, vh / K.st) / 2 + 150;
     const sc = stream(g, mx, my, VR);
     const near = (e) => Math.abs(e.x - mx) < VR && Math.abs(e.y - my) < VR && (e.x - mx) ** 2 + (e.y - my) ** 2 < VR * VR;
     for (const e of g.ents) if (near(e) && !(e.rider === P) && !g.floorHid(e) && !Juice.lowerHid(e)) vis.push(e);
@@ -1581,7 +1932,7 @@
     // harabenin mahzeni: yapının dışı karanlık (gl3d uCel)
     const CBv = g.cellarB ? g.cellarB() : null;
     const cellar = CBv ? [CBv.x * 16 - sc.OX + 1, CBv.y * 16 - sc.OZ + 1, (CBv.x + CBv.w) * 16 - sc.OX - 1, (CBv.y + CBv.h) * 16 - sc.OZ - 1] : null;
-    const view = { lw, lh, ds, cam, indoor, cellar, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc), shadows: g.settings.shadows };
+    const view = { lw, lh, ds, cam, wheel: g.wheelOpen, indoor, cellar, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc), shadows: g.settings.shadows };
     S.view = view;
     // ışık sayısı (Ayarlar → Grafik → Işık Sayısı): Düşük 6, Orta 10 (telefon), en yükseğinde hepsi; en yakınlar ve
     // iç mekânınkiler önce (lightsOf sıralar)
@@ -1610,7 +1961,10 @@
     } finally { RP.end(); }
     ctx.restore();
     ctx.save(); ctx.setTransform(ds, 0, 0, ds, 0, 0);
-    try { projs3D(ctx, g); } finally { ctx.restore(); }
+    try {
+      projs3D(ctx, g);
+      if (g.fishing?.tip) Juice.fishDraw(ctx,P,g.fishing,w2s);
+    } finally { ctx.restore(); }
     // parçacıklar: yerdeki noktaları ve yükseklikleriyle (ekran pikseliyle çizilir)
     ctx.save(); ctx.setTransform(ds, 0, 0, ds, 0, 0);
     try { parts3D(ctx, mx, my, VR); marks3D(ctx, g, sc, mx, my, VR); } finally { ctx.restore(); }
@@ -1623,10 +1977,10 @@
     swap(g, 'drawWires', () => {});
     swap(FX, 'drawHigh', scr(fxHigh3D));
     swap(Juice, 'drawHigh', scr(juiceHigh3D));
-    swap(g, 'drawBirds', scr(birds3D));
+    swap(g, 'drawBirds', () => {});
     swap(g, 'drawFlies', scr(flies3D));
     swap(FX, 'drawClouds', () => {});
-    swap(g, 'drawWorldUI', function (c, dt2) { worldUI(this, c, dt2); });
+    swap(g, 'drawWorldUI', function (c, dt2) { worldUI(this, c, dt2, vis); });
     swap(Juice, 'drawGlow', scr(glow3D));
     ctx.setTransform(ds, 0, 0, ds, 0, 0);
     try { g.renderTail(ctx, dt, x0, y0, x1, y1, [], false, weather3D, env); } finally { for (let i = swaps.length - 1; i >= 0; i--) { const [o, k, f] = swaps[i]; o[k] = f; } ctx.setTransform(1, 0, 0, 1, 0, 0); }
@@ -1680,10 +2034,10 @@
     const lk = locked();
     if (!lk && !(playing() && S.cam.ok && !(ev.target && /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(ev.target.tagName)))) return;
     const dx = ev.movementX || 0, dy = ev.movementY || 0;
+    // Kilit sıçraması bile normal fare işleyicisine ulaşırsa sabit clientX/Y çarkın sanal imlecini ezer.
+    if (lk) ev.stopPropagation();
     if (Math.abs(dx) > 400 || Math.abs(dy) > 400) return;   // bazı sistemlerde kilit anında görülen sıçrama
     if (lk) {
-      // imleç kilitliyken oyunun fare konumu (değişmeyen clientX) yazılmasın
-      ev.stopPropagation();
       Input.device = 'kb';
       if (G.wheelOpen) {
         Input.mouse.moved = true;
@@ -1748,23 +2102,27 @@
     if (on3D() && this === G.player && mv && mv.m > 0 && !mv.kb && mv.spd === undefined) mv = rotVec(mv, -S.yaw);
     return updRide.call(this, dt, mv, ...a);
   };
-  /* nişan: kameranın baktığı yönde, nişan uzaklığında (fare ileri-geri). Oyunun hesabına bu noktanın düz 2D konumu
-     verilir (oyun uzaklığı silahın menziliyle sınırlar). Kolda sağ çubuk kameraya göre döner. */
+  // Fareyle nişan doğrudan kamera yönündedir. DOM ölçümü veya sanal
+  // imleç dönüşümü gerekmez. Kol ve dokunmatikte çubuk kamerayla döner.
   const updAim = Player.prototype.updateAim;
   Player.prototype.updateAim = function (dt, mv) {
     if (!on3D() || this !== G.player) return updAim.call(this, dt, mv);
-    const I = Input, m = I.mouse, ox = m.x, oy = m.y, av = I.aimVec;
-    const r = G.canvasRect(), k = r.width / G.vw;
-    // Henüz çizilmeyen bu karede yürüyüş ve bakış aynı güncel açıyı kullanır.
-    const wx = this.x - Math.sin(S.yaw) * S.aim, wy = this.y - Math.cos(S.yaw) * S.aim;
-    m.x = r.left + (wx - G.cam.ox) * k; m.y = r.top + (wy - G.cam.oy) * k;
-    I.aimVec = function () { return rotVec(av.call(this), -S.yaw); };
-    try { return updAim.call(this, dt, mv); } finally { m.x = ox; m.y = oy; I.aimVec = av; }
+    if (G.wheelOpen || this.heldTool) { this.rsAim = false; return; }
+    if (Input.device === 'kb') {
+      this.rsAim = false;
+      this.lockTarget = this.autoT = null;
+      this.aimAng = Math.atan2(-Math.cos(S.yaw), -Math.sin(S.yaw));
+      this.aimDist = clamp(S.aim, 14, this.W?.range || 200);
+      return;
+    }
+    const av = Input.aimVec;
+    Input.aimVec = function () { return rotVec(av.call(this), -S.yaw); };
+    try { return updAim.call(this, dt, mv); } finally { Input.aimVec = av; }
   };
 
   /* dünya arayüzü (G.drawWorldUI'nin 3B kamera hâli): nişangâh ve kilit köşeleri gövde hizasında, etkileşim ve hikâye
      işaretleri hedefin başının üstünde, yapı önizlemesi zemindeki eğik dikdörtgen */
-  function worldUI(g, c, dt) {
+  function worldUI(g, c, dt, vis) {
     const P = g.player, x0 = g.cam.ox, y0 = g.cam.oy, K = S.cam;
     RP.begin(c);
     RP.st.snap = true;
@@ -1777,9 +2135,9 @@
       X.fillStyle = col;
       for (const r of R) X.fillRect(r[0], r[1], r[2], r[3]);
     };
-    const onView = (x, y, pad) => { const q = w2s(x, y); return q[0] > -pad && q[0] < K.vw + pad && q[1] > -pad && q[1] < K.vh + pad; };
+    const onView = (x, y, pad) => { const q = w2s(x, y, fz(x, y)); return q[0] > -pad && q[0] < K.vw + pad && q[1] > -pad && q[1] < K.vh + pad; };
     try {
-      const it = UI.curInteract;
+      const it = UI.hintTarget;
       if (it && !it.riding) {
         const bb = Math.sin(g.t * 5) * 1.5;
         base(it.x, it.y);
@@ -1789,7 +2147,9 @@
       }
       // imleç yok: nişan alınmıyorsa bakılan nokta küçük bir artıyla (oyunun soluk noktası yerine); nişan alınca oyunun
       // dağılım çizgileri aynı noktada
-      const mouseAim = Input.device === 'kb' && g.state === 'play' && !UI.isModal();
+      const mouseAim = Input.device === 'kb' && g.state === 'play' && !UI.isModal() && !g.wheelOpen;
+      const shot = P.gunShot, age = shot && shot.weapon === P.weapon ? g.t - shot.t : Infinity;
+      const pulse = 1 - ActorMotion.ease(age / 0.19);
       const lookDot = mouseAim && !(P.aiming || P.rsAim);
       if (lookDot) {
         const lx = P.x + K.fx * S.aim, ly = P.y + K.fy * S.aim;
@@ -1797,12 +2157,13 @@
         marks('rgba(255,248,230,0.85)', [[lx - 0.5, ly - 0.5, 1, 1], [lx - 3.5, ly - 0.5, 2, 1], [lx + 1.5, ly - 0.5, 2, 1], [lx - 0.5, ly - 3.5, 1, 2], [lx - 0.5, ly + 1.5, 1, 2]]);
         base(null);
       }
-      if (P.aiming || (P.rsAim && P.isArmed) || (!lookDot && Input.device === 'kb' && P.isArmed && g.state === 'play' && !UI.isModal())) {
+      if (!g.wheelOpen && (P.aiming || (P.rsAim && P.isArmed) || (mouseAim && pulse > 0))) {
         const d = mouseAim ? S.aim : (P.aiming || P.rsAim) ? P.aimDist : Math.min(P.aimDist, 60);
         const rx = mouseAim ? P.x + K.fx * d : P.x + Math.cos(P.aimAng) * d, ry = mouseAim ? P.y + K.fy * d : P.y + Math.sin(P.aimAng) * d;
-        const far = mouseAim && P.W && P.W.range && d > P.W.range + 4;   // menzil dışı: mermi oraya ulaşmaz
+        const gun = P.W?.kind === 'pistol' || P.W?.kind === 'long';
+        const hk = gun ? g.hgAim(P) : g.hgK(P, { x: rx, y: ry });
+        const far = mouseAim && P.W?.range && d > P.W.range * (gun ? g.hgRangeK(hk) : 1) + 4;   // menzil dışı: mermi oraya ulaşmaz
         let enemy = false;
-        for (const e of g.ents) if (!e.dead && (e.kind === 'animal' || e.kind === 'npc') && (e.x - rx) ** 2 + (e.y - ry) ** 2 < 64) { enemy = true; break; }
         const L = P.lockTarget;
         if (L && !L.dead && (P.aiming || P.rsAim)) {
           const hostile = P.targetClass(L) >= 2.5, r = (L.r || 4) + 4 + Math.sin(g.t * 8) * 0.6;
@@ -1810,15 +2171,27 @@
           X.fillStyle = hostile ? '#ff4a3a' : 'rgba(255,255,255,0.95)';
           for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { X.fillRect(L.x + sx * r - (sx > 0 ? 2 : 0), L.y + sy * r - (sy > 0 ? 0.6 : 0), 2.6, 0.9); X.fillRect(L.x + sx * r - (sx > 0 ? 0.6 : 0), L.y + sy * r - (sy > 0 ? 2 : 0), 0.9, 2.6); }
           enemy = hostile;
+        } else {
+          for (const e of vis) {
+            if (!e.dead && (e.kind === 'animal' || e.kind === 'npc') && dist2(e.x, e.y, rx, ry) < 64) { enemy = true; break; }
+          }
         }
         base(rx, ry, AIM_H);
         // menzil dışında soluk
         const col = P.deadeye ? '#ff3b26' : enemy ? '#ff5040' : 'rgba(255,255,255,0.92)';
         X.fillStyle = col;
         if (far) X.globalAlpha = 0.7;
+        if (pulse > 0 && shot.hit) {
+          const r = 3 + 2 * pulse;
+          X.globalAlpha = pulse;
+          marks('#ffe8ad', [[rx-r-1,ry-r-1,1.5,1.5],[rx+r-.5,ry-r-1,1.5,1.5],
+            [rx-r-1,ry+r-.5,1.5,1.5],[rx+r-.5,ry+r-.5,1.5,1.5]]);
+          X.globalAlpha = far ? 0.7 : 1;
+        }
         if (P.aiming || P.rsAim) {
-          const hk = g.hgK(P, { x: rx, y: ry });   // yüksek zemin (js/highground.js): dağılım ve ▲/▼ işareti
-          const sp = Math.round(P.W && P.W.spread ? P.W.spread * d * (P.deadeye ? 0.2 : 1) * (P.aiming ? 1 : 1.7) * (1 - 0.45 * clamp((P.aimSteady || 0) / 0.7, 0, 1)) * g.hgSpreadMul(hk) + 2 : 3);
+          const spread = gun ? P.gunSpread(g.skill('shooting'), false) :
+            P.W?.spread * (P.deadeye ? 0.2 : 1) * (P.aiming ? 1 : 1.7) * (1 - 0.45 * clamp((P.aimSteady || 0) / 0.7, 0, 1));
+          const sp = spread ? spread * d * g.hgSpreadMul(hk) + 2 + pulse * 2.4 : 3;
           marks(col, [[rx - 0.5, ry - 0.5, 1, 1], [rx - sp - 2.5, ry - 0.5, 2, 1], [rx + sp + 0.5, ry - 0.5, 2, 1], [rx - 0.5, ry - sp - 2.5, 1, 2], [rx - 0.5, ry + sp + 0.5, 1, 2]]);
           g.hgMark(X, rx, ry, sp, hk); X.fillStyle = col;
           if (P.weapon === 'dynamite') {

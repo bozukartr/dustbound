@@ -6,6 +6,7 @@
      npm run perf -- fly                  → 3B'de uzun yol (25 sn)
      npm run perf -- town --gfx 1         → Klasik çizimde kasabada yürüyüş
      npm run perf -- city --wrap          → en kalabalık şehir, yöntem başına öz süre
+     npm run perf -- crowd                → şehir merkezinde 30 ek kasabalıyla sabit kamera
      npm run perf -- fly --trace          → Chrome izleme kaydı: GC ve uzun kareler
      npm run perf -- town --heap          → bellek ayırma yerleri (çöpe gidenler dahil)
 
@@ -91,7 +92,7 @@ function instrument(wrap, thr) {
     if (typeof D3 !== 'undefined' && D3.stream && D3.stream.stats && D3.on3D && D3.on3D()) {
       const p = this.player; let near = 0;
       for (const j of D3.stream.jobs.values()) if (!j.ready && Math.abs(j.x - p.x) < 260 && Math.abs(j.y - p.y) < 200) near++;
-      P.stream.push([D3.stream.stats.ms || 0, D3.stream.stats.built || 0, near]);
+      P.stream.push([D3.stream.stats.ms || 0, D3.stream.stats.built || 0, near, D3.renderer ? D3.renderer.stats.draws : 0]);
     }
     if (wrap) {
       for (const [k, v] of cur) tot.set(k, (tot.get(k) || 0) + v);
@@ -148,6 +149,29 @@ function traceSummary(file) {
   if (MOB) console.log('telefon', JSON.stringify(await p.evaluate(() => ({ seviye: G.settings.gfxPreset, hyRes: G.settings.hyRes, golge: G.settings.shadows, tuval: [G.canvas.width, G.canvas.height] }))));
   if (opt('cpu', null)) { const c = await ctx.newCDPSession(p); await c.send('Emulation.setCPUThrottlingRate', { rate: +opt('cpu') }); console.log('işlemci', opt('cpu') + ' kat yavaş'); }
   await p.evaluate(`(${instrument.toString()})(${has('wrap')}, ${THR})`);
+  if (scen === 'crowd') {
+    await p.evaluate(() => {
+      const city = G.world.towns.find(t => t.id === 'stclement');
+      TH.goto(city.cx, city.cy);
+      G.godMode = true;
+      // Konumları sabitle ki ölçüm sırasında kalabalık dağılmasın.
+      for (let i = 0; i < 30; i++) {
+        const n = new NPC(city.cx + (i % 6 - 2.5) * 82, city.cy + (Math.floor(i / 6) - 2) * 76, 'traveler', {});
+        n.update = () => {};
+        G.addEnt(n);
+      }
+    });
+    if (GFX === 2) {
+      // Ağ kurulumu karelere yayılır. Geçiş süresini sabit sahne ölçümüne katma.
+      await p.waitForFunction(() => D3.on3D() && D3.stream.stats.pend === 0, null, { timeout: 120000 });
+      await p.waitForFunction(() => {
+        const P = window.__perf, n = D3.state.meshes.size;
+        P.stable = n === P.lastSize ? P.stable + 1 : 0;
+        P.lastSize = n;
+        return P.stable >= 3;
+      }, null, { timeout: 120000 });
+    }
+  }
   await sleep(3000);   // ısınma
   const reset = () => p.evaluate(() => { const P = window.__perf; P.frames.length = 0; P.stream.length = 0; P.spikes.length = 0; P.tot.clear(); });
   await reset();
@@ -160,7 +184,9 @@ function traceSummary(file) {
   if (has('prof')) { prof = await ctx.newCDPSession(p); await prof.send('Profiler.enable'); await prof.send('Profiler.setSamplingInterval', { interval: 200 }); await prof.send('Profiler.start'); }
   const T0 = Date.now();
   const mount = () => p.evaluate(() => { const P = G.player, h = G.horse; if (h) { h.x = P.x + 6; h.y = P.y; P.mount(h, true); P.mountAnim = null; } });
-  if (scen === 'town' || scen === 'city') {
+  if (scen === 'crowd') {
+    await sleep(SECS * 1000);
+  } else if (scen === 'town' || scen === 'city') {
     if (scen === 'city') {
       const info = await p.evaluate(() => { const T = G.world.towns.filter(t => !t.ghost), n = (t) => G.world.buildings.filter(b => b.town === t.id).length; T.sort((a, b) => n(b) - n(a)); TH.goto(T[0].cx, T[0].cy); return [T[0].n, n(T[0])]; });
       console.log('şehir', JSON.stringify(info));
@@ -208,6 +234,8 @@ function traceSummary(file) {
   const ms = R.frames.map(f => f[1]).sort((a, b) => a - b);
   console.log('KARE (JS ms)', JSON.stringify({ kare: ms.length, p50: r1(q(ms, 0.5)), p90: r1(q(ms, 0.9)), p99: r1(q(ms, 0.99)), enKotu: r1(ms[ms.length - 1] || 0), ['>' + THR]: ms.filter(x => x > THR).length, '>33': ms.filter(x => x > 33).length }));
   if (R.stream.length) {
+    const calls = R.stream.map(x => x[3]).sort((a, b) => a - b);
+    console.log('3B ÇİZİM ÇAĞRISI (kare başına)', JSON.stringify({ p50: q(calls, 0.5), p90: q(calls, 0.9) }));
     const a = R.stream.map(x => x[0]).sort((x, y) => x - y);
     console.log('3B SAHNE AKIŞI (ms/kare)', JSON.stringify({ ort: r1(a.reduce((x, y) => x + y, 0) / a.length), p90: r1(q(a, 0.9)), p99: r1(q(a, 0.99)), enKotu: r1(a[a.length - 1]), kurulanParca: R.stream[R.stream.length - 1][1] - R.stream[0][1], yakindaEksikKare: R.stream.filter(x => x[2] > 0).length }));
   }

@@ -179,6 +179,16 @@ const UI = {
       }
     }
     if (G.state === 'play' || G.state === 'dead') {
+      // Çarkın altında radar ve dünya işaretleri 10 Hz. Kapanışta kalan süreyi işle.
+      if (G.wheelOpen && G.state === 'play' && !m) {
+        this._wheelHudDt = (this._wheelHudDt || 0) + dt;
+        if (this._wheelHudDt < .1) return;
+        dt = this._wheelHudDt;
+        this._wheelHudDt = 0;
+      } else if (this._wheelHudDt) {
+        dt += this._wheelHudDt;
+        this._wheelHudDt = 0;
+      }
       // genişletilmiş HUD: radar uzaklaşır, değerler ve konum bilgisi görünür
       if (this.hudX > 0) this.hudX -= dt;
       const xt = this.hudX > 0 && G.state === 'play' ? 1 : 0;
@@ -305,8 +315,9 @@ const UI = {
   /* ================= GERİ BİLDİRİM ================= */
   /* Bildirim akışı: aynı bildirim art arda gelirse yeni satır açılmaz, satırdaki sayaç artar (×2) ve süresi yenilenir.
      Dokunmatikte (telefon) ekran dar: en çok üç satır, daha kısa süre */
-  feedItems: [],
+  feedItems: [], warningCount: 0,
   feed(text, kind) {
+    if (kind === 'warn') this.warningCount++;
     const html = Icons.iconize(text), k = kind || '', touch = Input.device === 'touch', life = touch ? 4 : 5;
     const last = this.feedItems[this.feedItems.length - 1];
     if (last && last.html === html && last.k === k) {
@@ -398,7 +409,7 @@ const UI = {
   },
   coachHide() { const el = $('#coach'); if (el) el.classList.remove('show'); this._coachK = null; clearTimeout(this._coachTO); },
   coachWheel() {
-    if (Input.device === 'kb') return this.coach('wheel', Tr`${Input.glyph('wheel')} kısa bas: yumruk / son silah • Basılı tut, fareyle seç ve bırak.`, 6);
+    if (Input.device === 'kb') return this.coach('wheel', '<b>' + Tr('Silah Çarkı') + '</b> · ' + Tr`${Input.glyph('wheel')} kısa bas: yumruk / son silah • Basılı tut, fareyle seç ve bırak.`, 6);
     return this.coach('wheel', Tr`<b>Silah Çarkı</b> için ${Input.glyph('wheel')} tuşuna bas. Seçimini yapmak için tekrar bas.`, 6); },
   coachAim(dur = 5) { return this.coach('aim', Tr`<b>Nişan almak</b> için ${Input.glyph('aim')} basılı tut — atışların çok daha isabetli olur`, dur); },
   /* görev adımı ateş etmeyi istiyor: önce silahı eline almak (çark), sonra nişan ipucu; adım değişince vazgeçilir */
@@ -433,9 +444,10 @@ const UI = {
     void e.offsetWidth; e.classList.add('show');
   },
   /* quick: kısa geçiş (otel merdiveni gibi) */
-  fade(fn, text, quick) {
+  fade(fn, text, quick, faint = false) {
     const f = this.el.fader;
     this.state = 'fade';
+    f.classList.toggle('faint', faint);
     f.classList.toggle('quick', !!quick);
     f.classList.add('on');
     $('#fader-text').textContent = text || '';
@@ -443,8 +455,8 @@ const UI = {
       try { fn(); } catch (e) { console.error(e); }
       // ekran kararmışken kasabaların bekleyen gelişimi görünmeden uygulanır (js/devworld.js)
       try { if (typeof G !== 'undefined' && G.dev && G.world) G.devFlush(true); } catch (e) { console.error(e); }
-      setTimeout(() => { f.classList.remove('on'); this.state = null; }, quick ? 320 : 900);
-    }, quick ? 280 : 600);
+      setTimeout(() => { f.classList.remove('on', 'faint'); this.state = null; }, quick ? 320 : 900);
+    }, faint ? 1550 : quick ? 280 : 600);
   },
 
   /* kararmış ekrandaki yazıyı değiştir (ör. uyku bölününce) */
@@ -500,6 +512,7 @@ const UI = {
   /* Geniş radar (N veya kolda seçenekler menüsü) tekrar seçilince kapanır */
   expandHud() {
     this.hudX = this.hudX > 0 ? 0 : 7;
+    InteractMarks.scanT = 0;
     Audio_.ui('move');
   },
   hudXInfo() {
@@ -689,16 +702,24 @@ const UI = {
     if (P.crouch) gi('feet', Tr('Gizlilik'), '#e8e0d0');
     this.setText('status-icons', st.join(''));
     // silah
-    const W = P.W;
+    const tool = P.heldTool, W = P.W;
     let ammo = '', pips = '';
-    if (W.clip) {
+    if (tool) {
+      if (tool === 'fishing_rod') ammo = Tr`Yem ×${P.count('bait')}`;
+      else if (tool === 'canteen') ammo = P.canteen + '/5';
+      else if (tool === 'lantern') ammo = P.lantern ? Tr('Açık') : Tr('Kapalı');
+      else if (ITEMS[tool].max > 1) ammo = '×' + P.count(tool);
+    } else if (W.clip) {
       const n = P.clip[P.weapon] || 0;
       ammo = `${n}<small>/${P.ammo[W.ammo]}</small>`;
       // şarjördeki fişekler: dolu ve boş yuvalar
       if (W.clip > 1 && W.clip <= 14) for (let k = 0; k < W.clip; k++) pips += k < n ? '<i></i>' : '<i class="e"></i>';
     } else if (W.throw) ammo = `${P.count('dynamite')}`;
     else if (P.weapon === 'bow') ammo = `${P.ammo.arrow}`;
-    this.setText('w-icon', Icons.weapon(P.weapon)); this.setText('w-name', W.n + (P.reloadT > 0 ? Tr(' <em>dolduruluyor…</em>') : '')); this.setText('w-ammo', (P.reloadT > 0 ? CYL_SVG : '') + ammo); this.setText('w-pips', pips);
+    this.setText('w-icon', tool ? Icons.item(tool, 'ic wpn') : Icons.weapon(P.weapon));
+    this.setText('w-name', tool ? ITEMS[tool].n : W.n + (P.reloadT > 0 ? Tr(' <em>dolduruluyor…</em>') : ''));
+    this.setText('w-ammo', (P.reloadT > 0 ? CYL_SVG : '') + ammo);
+    this.setText('w-pips', pips);
     // mermisiz silah (yumruk, bıçak, kement): dokunmatikte kart gizlenir, Silah düğmesi silahın simgesini zaten taşır
     if (this._wna !== !ammo) { this._wna = !ammo; $('#weapon-hud').classList.toggle('noammo', !ammo); }
     // çark tuşu silah kartında çark öğrenilene dek yazar (kw); çark hiç açılmadıysa kart nazikçe parlar
@@ -736,7 +757,7 @@ const UI = {
   allActs(it) { return it._aa || (it._aa = this.eActs(it).concat(this.wActs(it))); },
   /* İlk eylemi bir işse (ör. kanun adamına Teslim Ol, aranan atlıyı Attan İndir) E'ye kısa basış seçenekleri açar:
      dokununca istenmeden para ödenmesin, aranan kişi selamlanmasın */
-  menuFirst(it) { const a = it.actions.find(x => !x.q); return !it.alt && this.isWork(a) && this.eActs(it).length > 0; },
+  menuFirst(it) { if (it.menu) return true; const a = it.actions.find(x => !x.q); return !it.alt && this.isWork(a) && this.eActs(it).length > 0; },
   /* hedefin öne çıkan eylemi (dünyadaki belirteç): E'ninki; E'de yoksa ya da E seçenekleri açıyorsa Q'nun işi */
   primary(it) { const ea = this.eActs(it), wa = this.wActs(it); return (!this.menuFirst(it) && ea[0]) || wa[0] || ea[0] || null; },
   /* iş tuşunun bu hedefte yapacağı bir şey var mı: basılı tutulan iş ya da kışkırtma */
@@ -755,13 +776,36 @@ const UI = {
     p.reachAt(kind,it.x,it.y,t,duration);
     return true;
   },
+  // İpucunun gecikmesi tuşları geciktirmez. Hedef her taramada yeniden üretildiği için
+  // aynı ağacı karo anahtarıyla izle. Kesim başladığında ilerleme hemen görünür.
+  get hintTarget() {
+    const it = this.promptTarget;
+    return it?._quiet && !this.holdTarget && !this.workTarget && !(this.hudX > 0) ? null : it;
+  },
+  get promptTarget() {
+    if (this.holdTarget || this.workTarget) return this.holdTarget || this.workTarget;
+    const it = this.curInteract;
+    return it?.actions[0]?.chop && (it.key !== this._treeKey || this._treeTime < .32) ? null : it;
+  },
+  treeHint(it, dt) {
+    const P = G.player;
+    if (!it?.actions[0]?.chop || P.mv > .15 || P.sprinting || P.aiming || P.deadeye ||
+        dist2(P.x,P.y,it.x,it.y) > 22*22 || Math.abs(angDiff(P.ang,Math.atan2(it.y-P.y,it.x-P.x))) > Math.PI/3) {
+      this._treeKey = null; this._treeTime = 0;
+      return;
+    }
+    this._treeTime = (it.key === this._treeKey ? this._treeTime : 0) + dt;
+    this._treeKey = it.key;
+  },
   interactUpdate(dt) {
     const P = G.player, I = Input;
     if (!I.down('interact') && !I.released('interact') && !this.workTarget) {
       this._scanT = (this._scanT || 0) - dt;
-      if (this._scanT <= 0) { this.curInteract = G.findInteraction(); this._scanT = 0.1; }
+      // İpucunu beklemeden Q'ya basıldığında da o andaki hedefi kullan.
+      if (this._scanT <= 0 || I.pressed('work')) { this.curInteract = G.findInteraction(); this._scanT = 0.1; }
     }
     const it = this.curInteract;
+    this.treeHint(it, dt);
     if (!this.workTarget && !this.holdTarget && !this.autoSearch) {
       if (I.pressed('context')) {
         const target = G.findInteraction();
@@ -781,9 +825,9 @@ const UI = {
         if (target) {
           if (this.menuFirst(target)) { this.contextMenu(target); return; }
           const a = this.eActs(target)[0];
-          if (a && !a.hold) { this.curInteract = null; this._scanT = 0; a.fn(); return; }
+          if (a && !a.hold) { this.curInteract = null; this._scanT = 0; InteractionGuide.run(a); return; }
           if (a) { this.holdTarget = target; this.holdT = 0; }
-          else if (this.wActs(target).length && !(this._wkT > G.t)) {
+          else if (this.wActs(target).length && !InteractionGuide.known(this.wActs(target)[0]) && !(this._wkT > G.t)) {
             this._wkT = G.t + 3;
             this.feed(Tr`${I.glyph('work')} basılı tut: <b>${this.wActs(target)[0].n}</b>`);
           }
@@ -804,7 +848,7 @@ const UI = {
           if (GroundMotion.kinds.has(a0.kneel)) {
             if (!this.reachStep(P,tgt,a0,this.holdT)) { this.holdTarget=null; holdPct=0; }
           } else if (a0.kneel) P.kneelAt(a0.kneel, tgt.x, tgt.y, 0.2);
-          if (this.holdTarget && this.holdT >= a0.hold) { this.holdTarget = null; this.curInteract = null; this._scanT = 0; a0.fn(); }
+          if (this.holdTarget && this.holdT >= a0.hold) { this.holdTarget = null; this.curInteract = null; this._scanT = 0; InteractionGuide.run(a0); }
         }
       } else if (I.released('interact')) {
         this.holdTarget = null;
@@ -815,10 +859,11 @@ const UI = {
     // tl: dokunmatikte görünenler. Düğmeler eylemin adını taşır (js/touch.js): istem yalnız ilerleme halkasını, görev
     // tarifini ve özel durumları (kement, yolculuk) gösterir, telefonun dar ekranını kaplamaz
     const lines = [], tl = [], tch = I.device === 'touch';
-    const shown = this.autoSearch || this.holdTarget || this.workTarget || it;
+    const shown = this.autoSearch || this.promptTarget;
     let th = null;   // dokunmatik düğmelerin yanında yazan iş adı (js/touch.js)
-    if (this.autoSearch) {
-      lines.push(`<div class="prompt-title">${shown.label}</div><div class="prompt holding" style="--p:${workPct.toFixed(2)}"><span>${this.autoSearch.action.n}</span></div>`);
+    if (this.autoSearch || this.workTarget?.toolJob) {
+      const action = this.autoSearch?.action || shown.actions[0];
+      lines.push(`<div class="prompt-title">${shown.label}</div><div class="prompt holding" style="--p:${workPct.toFixed(2)}"><span>${action.n}</span></div>`);
       tl.push(lines[0]);
     } else if (shown) {
       const ea = this.eActs(shown), wa = this.wActs(shown), all = this.allActs(shown), qa = this.qAct(shown), mf = this.menuFirst(shown);
@@ -827,19 +872,26 @@ const UI = {
       if (shown._qgT === undefined || G.t - shown._qgT > 0.25) { shown._qgT = G.t; shown._qg = G.qPromptGoal({ x: shown.x, y: shown.y, actions: all }); shown._qq = !!qa && G.qPromptGoal({ x: shown.x, y: shown.y, actions: [qa] }) === 0; }
       const ga = shown._qg >= 0 ? all[shown._qg] : null;
       const title = `<div class="prompt-title">${shown.label}</div>`;
-      lines.push(title);
-      if (a0) { lines.push(`<div class="prompt ${holdPct > 0 ? 'holding' : ''}${ga === a0 ? ' q-goal' : ''}" style="--p:${holdPct.toFixed(2)}">${I.glyph('interact')}<span>${a0.n}${a0.hold ? Tr(' <em>(basılı tut)</em>') : ''}</span></div>`); if (holdPct > 0) tl.push(lines[lines.length - 1]); }
+      // Öğrenilen satırı gizlemek hedefi, düğmeleri ve menüdeki seçenekleri değiştirmez.
+      const urgent = shown.far || P.passenger || shown.urgent;
+      const showE = a0 && (urgent || this.holdTarget || ga === a0 || !InteractionGuide.known(a0));
+      const showW = w0 && (urgent || this.workTarget || ga === w0 || !InteractionGuide.known(w0));
+      const showQ = qa && (urgent || shown._qq || !InteractionGuide.known(qa));
+      if (showE) { lines.push(`<div class="prompt ${holdPct > 0 ? 'holding' : ''}${ga === a0 ? ' q-goal' : ''}" style="--p:${holdPct.toFixed(2)}">${I.glyph('interact')}<span>${a0.n}${a0.hold ? Tr(' <em>(basılı tut)</em>') : ''}</span></div>`); if (holdPct > 0) tl.push(lines[lines.length - 1]); }
       // seçenekler: E'nin ilk eylemi ve Q'nun ilk işi dışında bir eylem varsa (ilk eylemi iş olanda E'nin kendisi).
       // At üstünde yakında biri varsa seçeneklerin yanında onunla ilk eylem (ör. Selamla: Ad) görünür
       const more = mf || all.some(a => a.menu || (a !== a0 && a !== w0));
-      if (more) {
+      const peek = shown.peek && !InteractionGuide.known(shown.actions[shown.peek]);
+      if (more && (urgent || showE || showW || showQ || ga || peek || (mf && ea.some(a => !InteractionGuide.known(a))))) {
         const key = I.glyph(mf ? 'interact' : 'context');
         const opt = mf ? Tr`Seçenekler <em>(kısa bas)</em>` : Tr('Seçenekler'), gx = ga && ga !== a0 && ga !== w0 ? ga : null;
-        lines.push(gx ? `<div class="prompt q-goal">${key}<span>${opt} → <b>${gx.n}</b></span></div>` : `<div class="prompt${mf ? '' : ' dim'}">${key}<span>${opt}${shown.peek ? ' → ' + shown.actions[shown.peek].n : ''}</span></div>`);
+        lines.push(gx ? `<div class="prompt q-goal">${key}<span>${opt} → <b>${gx.n}</b></span></div>` : `<div class="prompt${mf ? '' : ' dim'}">${key}<span>${opt}${peek ? ' → ' + shown.actions[shown.peek].n : ''}</span></div>`);
         if (gx) tl.push(lines[lines.length - 1]);   // görevin istediği seçenek bir düğmede yazmaz: tarif kalır
       }
-      if (w0) { lines.push(`<div class="prompt ${workPct > 0 ? 'holding' : ''}${ga === w0 ? ' q-goal' : ''}" style="--p:${workPct.toFixed(2)}">${I.glyph('work')}<span>${w0.n}${Tr(' <em>(basılı tut)</em>')}</span></div>`); if (workPct > 0) tl.push(lines[lines.length - 1]); }
-      if (qa) lines.push(`<div class="prompt${shown._qq ? ' q-goal' : ''}">${I.glyph('work')}<span>${qa.n}${w0 ? Tr(' <em>(kısa bas)</em>') : ''}</span></div>`);
+      if (showW) { lines.push(`<div class="prompt ${workPct > 0 ? 'holding' : ''}${ga === w0 ? ' q-goal' : ''}" style="--p:${workPct.toFixed(2)}">${I.glyph('work')}<span>${w0.n}${Tr(' <em>(basılı tut)</em>')}</span></div>`); if (workPct > 0) tl.push(lines[lines.length - 1]); }
+      if (showQ) lines.push(`<div class="prompt${shown._qq ? ' q-goal' : ''}">${I.glyph('work')}<span>${qa.n}${w0 ? Tr(' <em>(kısa bas)</em>') : ''}</span></div>`);
+      shown._quiet = !lines.length && !tch;
+      if (lines.length) lines.unshift(title);
       th = { e: a0 ? a0.n : more ? Tr('Seçenekler') : null, w: w0 ? w0.n : qa ? qa.n : null };
       if (tl.length) tl.unshift(title);
     }
@@ -868,6 +920,11 @@ const UI = {
     if (this._pk !== key) { this._pk = key; this.el.prompts.innerHTML = key; }
     if (this._pn !== out.length) { this._pn = out.length; this.dangerFit(); }   // istem bloğu büyüdü ya da küçüldü: tehlike kartı sığıyor mu
   },
+  startWork(it) {
+    this.workTarget = it; this.workT = 0;
+    const c = this.wActs(it)[0].chop;
+    if (c) { c.hits = 0; c.start = { x: G.player.x, y: G.player.y }; }
+  },
   /* İş tuşu (Q; kolda R3, nişan almıyorken): ilk iş basılı tutulur (yerdeki işte diz çöker, istemdeki halka dolar).
      Kısa basış kişiyi kışkırtır; kışkırtma yoksa birden çok işin seçeneklerini açar. Kışkırtması da olan hedefte
      (atlı yolcu) iş ancak basılı tutulunca başlar. Döner: halkanın doluluğu */
@@ -885,19 +942,27 @@ const UI = {
       const q = job.t / (action.hold || GroundMotion.tap);
       if (q < 1) return q;
       this.autoSearch = null; this.curInteract = null; this._scanT = 0;
-      action.fn();
+      InteractionGuide.run(action);
       return 0;
     }
     if (P.aiming || P.deadeye) { this.workTarget = null; return 0; }   // kolda aynı tuş nişandayken Odak'tır
     if (I.pressed('work') && it && !this.holdTarget) {
-      if (this.wActs(it).length) { this.workTarget = it; this.workT = 0; }
-      else { const qa = this.qAct(it); if (qa) { qa.fn(); this.curInteract = null; this._scanT = 0.05; } }
+      if (this.wActs(it).length) this.startWork(it);
+      else { const qa = this.qAct(it); if (qa) { InteractionGuide.run(qa); this.curInteract = null; this._scanT = 0.05; } }
     }
     const tgt = this.workTarget;
     if (!tgt) return 0;
     const wa = this.wActs(tgt), w0 = wa[0], qa = this.qAct(tgt);
     if (!w0 || (!tgt.riding && !tgt.far && dist(P.x, P.y, tgt.x, tgt.y) > 48)) { this.workTarget = null; return 0; }
-    if (I.down('work')) {
+    // Çark tek seçimle başlatır. Q ile aynı süre, vuruşlar ve hedef kontrolleri geçerlidir.
+    const job = tgt.toolJob;
+    if (job && (job.player !== P || !P.has(w0.toolId) || !this.toolHandsFree() ||
+        G.skiff?.aboard || I.moveVec().m || I.pressed('fire') || I.pressed('work') ||
+        dist2(P.x,P.y,job.x,job.y) >= 9)) {
+      this.workTarget = null; this._scanT = 0;
+      return 0;
+    }
+    if (job || I.down('work')) {
       if (!this.workT && GroundMotion.kinds.has(w0.kneel) && this.settling(P)) return 0;
       this.workT += dt;
       const t = this.workT - (qa ? 0.25 : 0);
@@ -907,9 +972,12 @@ const UI = {
       } else if (w0.kneel) P.kneelAt(w0.kneel, tgt.x, tgt.y, 0.2);   // yerdeki işte diz çöker (bağlama, arama, deri yüzme...)
       // live: koşul basılı tutarken de sürmeli (ör. gizlice bayıltırken haydut dönüp seni görürse yarıda kalır)
       if (w0.live && w0.check && !w0.check()) { this.workTarget = null; this.curInteract = null; this._scanT = 0; if (w0.fail) w0.fail(); return 0; }
+      if (w0.chop) Woodcutting.stroke(w0.chop, t);
       if (t >= w0.hold) {
         this.workTarget = null; this.curInteract = null; this._scanT = 0;
-        if (!w0.check || w0.check()) w0.fn(); else if (w0.fail) w0.fail(); else this.feed(Tr`Önce çömelerek (${I.glyph('crouch')}) sakince yaklaş.`, 'warn');
+        if (job && w0.toolId === 'gold_pan' && !G.toolTargets().has('gold_pan')) return 0;
+        if (job && w0.toolId === 'shovel' && (G.treasure !== tgt.key || !P.has('treasure_map'))) return 0;
+        if (!w0.check || w0.check()) InteractionGuide.run(w0); else if (w0.fail) w0.fail(); else this.feed(Tr`Önce çömelerek (${I.glyph('crouch')}) sakince yaklaş.`, 'warn');
         return 0;
       }
       return Math.min(1, t / w0.hold);
@@ -917,7 +985,7 @@ const UI = {
     // bırakıldı: kısa basış
     this.workTarget = null;
     if (this.workT < 0.25) {
-      if (qa) { qa.fn(); this.curInteract = null; this._scanT = 0.05; }
+      if (qa) { InteractionGuide.run(qa); this.curInteract = null; this._scanT = 0.05; }
       else if (wa.length > 1) this.contextMenu(tgt, wa);
     }
     return 0;
@@ -937,7 +1005,7 @@ const UI = {
             return;
           }
           // nofade: kendi animasyonu olan iş (ör. kapı kırma) kararmadan yapılır
-          if (a.hold && !a.nofade) this.fade(() => a.fn(), ''); else a.fn();
+          if (a.hold && !a.nofade) this.fade(() => InteractionGuide.run(a), ''); else InteractionGuide.run(a);
         },
       })),
     });
@@ -1745,12 +1813,13 @@ const UI = {
     c.restore();
   },
 
-  /* ================= SİLAH / EŞYA ÇARKI (iki sayfa) ================= */
-  wheelSlots(page) { return page === 0 ? WHEEL_SLOTS : ITEM_SLOTS; },
+  /* ================= SİLAH / EŞYA / ALET ÇARKI ================= */
+  wheelSlots(page) { return page === 0 ? WHEEL_SLOTS : page === 1 ? ITEM_SLOTS : TOOL_SLOTS; },
   /* Bir yuvadaki seçilebilir girdiler */
   wheelEntries(page, i) {
     const P = G.player, sl = this.wheelSlots(page)[i];
     if (!sl) return [];
+    if (page === 2) return sl.filter(id => P.has(id)).map(id => ({id, kind:'tool'}));
     if (page === 0) return sl.w.filter(id => (id === 'dynamite' ? P.has('dynamite') : P.weapons.has(id))).map(id => ({ id, kind: 'w' }));
     const out = [];
     for (const v of sl.v || []) {
@@ -1761,8 +1830,8 @@ const UI = {
     for (const id in P.inv) { const it = ITEMS[id]; if (it && P.inv[id] > 0 && sl.f(id, it)) out.push({ id, kind: 'i' }); }
     return out;
   },
-  wheelPickOf(page, i) {
-    const P = G.player, E = this.wheelEntries(page, i);
+  wheelPickOf(page, i, E = this.wheelEntries(page, i)) {
+    const P = G.player;
     if (!E.length) return null;
     P.wheelPick = P.wheelPick || {};
     const key = page + ':' + i;
@@ -1772,6 +1841,13 @@ const UI = {
   },
   wheelEntryInfo(e) {
     const P = G.player;
+    if (e.kind === 'tool') {
+      const id = e.id, item = ITEMS[id];
+      const am = id === 'fishing_rod' ? (P.has('bait') ? Tr`Yem ×${P.count('bait')}` : Tr('Yemsiz')) :
+        id === 'canteen' ? `${P.canteen}/5` : id === 'lantern' ? (P.lantern ? Tr('Açık') : Tr('Kapalı')) :
+        item.max > 1 ? '×' + P.count(id) : '';
+      return { n:item.n, ic:Icons.item(id), am, d:this.toolHint(id) };
+    }
     if (e.kind === 'w') {
       const W = WEAPONS[e.id];
       return { n: W.n, ic: Icons.weapon(e.id, 'ic wpn'), am: W.clip ? `${P.clip[e.id] || 0}<span>|</span>${P.ammo[W.ammo]}` : W.throw ? `x${P.count('dynamite')}` : '' };
@@ -1789,47 +1865,90 @@ const UI = {
     const w = $('#wheel');
     w.classList.remove('hidden'); document.body.classList.add('wheel-open');
     const P = G.player;
+    if (this.workTarget?.toolJob) this.workTarget = null;
     this.wheelPage = 0;
-    this.wheelSelP = this.wheelSelP || [0, 0];
+    this.wheelSelP = this.wheelSelP || [0, 0, 0];
     this.wheelSelP[0] = Math.max(0, WHEEL_SLOTS.findIndex(sl => sl.w.includes(P.weapon)));
     this.wheelOpenT = 0; this.wheelHover = false;
+    G.player.pendingShot = null;
     this.coachLearn('wheel');
     Audio_.tone(500, 0.1, 'sine', 0.05);
     this.renderWheel();
   },
-  renderWheel() {
-    const page = this.wheelPage, S = this.wheelSlots(page), N = S.length;
+  // Her sayfanın sabit çizimini bir kez kur. Sayfa değişince yalnızca görünürlük değişir.
+  buildWheel(page) {
+    const N = this.wheelSlots(page).length;
     const rin = 96, rout = 232, gap = 0.035;
     const pt = (r, a) => `${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`;
     let wedges = '', slots = '';
-    S.forEach((sl, i) => {
+    for (let i = 0; i < N; i++) {
       const ac = (i / N) * TAU - Math.PI / 2, a0 = ac - Math.PI / N + gap, a1 = ac + Math.PI / N - gap;
-      const E = this.wheelEntries(page, i), e = this.wheelPickOf(page, i);
-      wedges += `<path class="wh-w ${e ? '' : 'empty'}" data-i="${i}" d="M${pt(rin, a0)} L${pt(rout, a0)} A${rout} ${rout} 0 0 1 ${pt(rout, a1)} L${pt(rin, a1)} A${rin} ${rin} 0 0 0 ${pt(rin, a0)}Z"/>`;
+      wedges += `<path class="wh-w" data-i="${i}" d="M${pt(rin, a0)} L${pt(rout, a0)} A${rout} ${rout} 0 0 1 ${pt(rout, a1)} L${pt(rin, a1)} A${rin} ${rin} 0 0 0 ${pt(rin, a0)}Z"/>`;
       const cx = Math.cos(ac) * 166, cy = Math.sin(ac) * 166;
-      const inf = e ? this.wheelEntryInfo(e) : null;
-      const empty = page === 0 ? Icons.glyph('fist', 'rgba(239,230,210,0.18)') : Icons.glyph(sl.g, 'rgba(239,230,210,0.18)');
-      const more = E.length > 1 ? `<div class="wh-more"><b>◀</b>${E.indexOf(E.find(x => x.id === e.id)) + 1}/${E.length}<b>▶</b></div>` : '';
-      slots += `<div class="wh-slot ${e ? '' : 'empty'} ${page ? 'items' : ''}" data-i="${i}" style="left:calc(50% + ${cx.toFixed(1)}px);top:calc(50% + ${cy.toFixed(1)}px)">
-        <div class="wh-ic">${inf ? inf.ic : empty}</div>
-        <div class="wh-lab">${sl.n}</div>${inf && inf.am ? `<div class="wh-am">${inf.am}</div>` : ''}${more}</div>`;
-    });
-    $('#wheel-ring').innerHTML = `<svg class="wh-svg" viewBox="-260 -260 520 520">
-        <defs><radialGradient id="whSel" cx="0" cy="0" r="240" gradientUnits="userSpaceOnUse"><stop offset="0.35" stop-color="#5a0a06"/><stop offset="1" stop-color="#b3180f"/></radialGradient>
-        <radialGradient id="whBg" cx="0" cy="0" r="240" gradientUnits="userSpaceOnUse"><stop offset="0.35" stop-color="rgba(8,6,4,0.9)"/><stop offset="1" stop-color="rgba(24,18,12,0.86)"/></radialGradient></defs>
+      slots += `<div class="wh-slot${page ? ' items' : ''}" data-i="${i}" style="left:calc(50% + ${cx.toFixed(1)}px);top:calc(50% + ${cy.toFixed(1)}px)"></div>`;
+    }
+    const root = document.createElement('div');
+    root.className = page === 2 ? 'wh-page wh-tools' : 'wh-page';
+    root.innerHTML = `<svg class="wh-svg" viewBox="-260 -260 520 520">
+        <defs><radialGradient id="whSel${page}" cx="0" cy="0" r="240" gradientUnits="userSpaceOnUse"><stop offset="0.35" stop-color="#5a0a06"/><stop offset="1" stop-color="#b3180f"/></radialGradient>
+        <radialGradient id="whBg${page}" cx="0" cy="0" r="240" gradientUnits="userSpaceOnUse"><stop offset="0.35" stop-color="rgba(8,6,4,0.9)"/><stop offset="1" stop-color="rgba(24,18,12,0.86)"/></radialGradient></defs>
         <circle r="244" fill="none" stroke="rgba(201,164,92,0.22)" stroke-width="1.5"/>
         <circle r="250" fill="none" stroke="rgba(201,164,92,0.1)" stroke-width="6"/>
         ${wedges}
         <circle r="90" fill="rgba(10,8,6,0.94)" stroke="rgba(201,164,92,0.45)" stroke-width="1.5"/>
         <circle r="84" fill="none" stroke="rgba(201,164,92,0.15)" stroke-width="1"/>
-        <path id="wh-ptr" d="M0 -100 L-9 -112 L9 -112Z" fill="#e6c27a"/>
-      </svg>${slots}<div id="wheel-center" class="wh-center"></div>
-      <div class="wh-tabs"><span class="${page === 0 ? 'on' : ''}">${Tr('Silahlar')}</span><i></i><span class="${page === 1 ? 'on' : ''}">${Tr('Eşyalar')}</span></div>`;
+        <path class="wh-ptr" d="M0 -100 L-9 -112 L9 -112Z" fill="#e6c27a"/>
+      </svg>${slots}<div class="wh-center"></div>
+      <div class="wh-tabs"><span data-page="2"></span><i></i><span data-page="0"></span><i></i><span data-page="1"></span></div>`;
+    root.style.setProperty('--wh-bg', `url(#whBg${page})`);
+    root.style.setProperty('--wh-sel', `url(#whSel${page})`);
+    return { root, slots: root.querySelectorAll('.wh-slot'), wedges: root.querySelectorAll('.wh-w'),
+      tabs: root.querySelectorAll('.wh-tabs span'), pointer: root.querySelector('.wh-ptr'), center: root.querySelector('.wh-center'), sel: -1 };
+  },
+  refreshWheelSlot(i) {
+    const page = this.wheelPage, view = this._wheelViews[page], slot = view.slots[i];
+    const sl = this.wheelSlots(page)[i], entries = this.wheelEntries(page, i), e = this.wheelPickOf(page, i, entries);
+    const info = e && this.wheelEntryInfo(e);
+    const icon = info ? info.ic : page === 2 ? Icons.item(sl[0]) : Icons.glyph(page ? sl.g : 'fist', 'rgba(239,230,210,0.18)');
+    const label = page === 2 ? (info?.n || ITEMS[sl[0]].n) : sl.n;
+    const more = entries.length > 1 ? `<div class="wh-more"><b>◀</b>${entries.indexOf(e) + 1}/${entries.length}<b>▶</b></div>` : '';
+    const html = `<div class="wh-ic">${icon}</div><div class="wh-lab">${label}</div>${info?.am ? `<div class="wh-am">${info.am}</div>` : ''}${more}`;
+    if (page === 2) slot.classList.toggle('in-reach', !!e && view.near.has(e.id));
+    if (html === slot._wheelHtml) return;
+    slot._wheelHtml = html;
+    view.wedges[i].classList.toggle('empty', !e);
+    slot.classList.toggle('empty', !e);
+    slot.innerHTML = html;
+  },
+  renderWheel() {
+    const page = this.wheelPage, ring = $('#wheel-ring');
+    const views = this._wheelViews || (this._wheelViews = []);
+    const view = views[page] || (views[page] = this.buildWheel(page));
     const sc = Math.min(1.25, Math.min(innerWidth, innerHeight) * 0.86 / 540);
-    $('#wheel-ring').style.transform = `scale(${sc.toFixed(3)})`;
+    if (!view.root.parentNode) ring.append(view.root);
+    if (this._wheelActive !== view) {
+      if (this._wheelActive) this._wheelActive.root.setAttribute('aria-hidden', 'true');
+      view.root.removeAttribute('aria-hidden');
+      this._wheelActive = view;
+    }
+    if (page === 2) {
+      // Sadece sekme açıldığında tara. Önbellekte dünyayı veya eylem işlevlerini tutma.
+      view.near = new Map();
+      if (this.toolHandsFree()) for (const [id, {action}] of G.toolTargets()) {
+        if (!action.check || action.check()) view.near.set(id, action.n);
+      }
+    }
+    for (let i = 0; i < view.slots.length; i++) this.refreshWheelSlot(i);
+    const labels = [Tr('Silahlar'), Tr('Eşyalar'), Tr('Aletler')];
+    for (const tab of view.tabs) {
+      const i = +tab.dataset.page;
+      if (tab.textContent !== labels[i]) tab.textContent = labels[i];
+      tab.classList.toggle('on', page === i);
+    }
+    ring.style.transform = `scale(${sc.toFixed(3)})`;
     this.wheelScale = sc;
-    $('#wheel-hint').innerHTML = I_WHEEL_HINT(page);
-    this._whSel = -1;
+    const hint = I_WHEEL_HINT(page);
+    if (this._wheelHint !== hint) { $('#wheel-hint').innerHTML = hint; this._wheelHint = hint; }
     this.drawWheelSel(true);
   },
   updateWheel(force) {
@@ -1837,8 +1956,12 @@ const UI = {
     const page = this.wheelPage, S = this.wheelSlots(page), N = S.length;
     this.wheelOpenT += 1;
     // sayfa değiştir: R1 (kol) / Q-E ya da sağ tık (klavye)
-    if ((I.padTap(PS.R1) || ((G.wheelHold || this.wheelOpenT > 2) && I.keyTap('KeyQ', 'KeyE')) || I.justMouse[2])) {
-      this.wheelHover = false; this.wheelPage = 1 - page; Audio_.ui('move'); this.renderWheel(); return;
+    const tabKey = G.wheelHold || this.wheelOpenT > 2;
+    const next = I.padTap(PS.R1) || I.justMouse[2] || (tabKey && I.keyTap('KeyE'));
+    const step = tabKey && I.keyTap('KeyQ') ? -1 : next ? 1 : 0;
+    if (step) {
+      this.wheelHover = false; this.wheelPage = (page + step + 3) % 3;
+      Audio_.ui('move'); this.renderWheel(); return;
     }
     let sel = this.wheelSelP[page];
     let ang = null;
@@ -1859,7 +1982,7 @@ const UI = {
     if (I.device === 'kb') { if (I.mouse.wheel) cyc = I.mouse.wheel > 0 ? 1 : -1; else if (I.keyTap('ArrowLeft')) cyc = -1; else if (I.keyTap('ArrowRight')) cyc = 1; }
     let changed = false;
     if (cyc) {
-      const E = this.wheelEntries(page, sel), cur = this.wheelPickOf(page, sel);
+      const E = this.wheelEntries(page, sel), cur = this.wheelPickOf(page, sel, E);
       if (E.length > 1) {
         const k = (E.findIndex(x => x.id === cur.id) + cyc + E.length) % E.length;
         P.wheelPick[page + ':' + sel] = E[k].id;
@@ -1867,30 +1990,64 @@ const UI = {
       }
     }
     // eşya kullan: ✕ (kol) / sol tık, Enter, Boşluk (klavye)
-    if (!G.wheelHold && page === 1 && (I.padTap(PS.X) || I.justMouse[0] || I.keyTap('Enter', 'Space') || (typeof Touch !== 'undefined' && Touch.takeWheelUse()))) {
-      const e = this.wheelPickOf(1, sel);
-      if (e) { this.wheelUse(e); changed = true; } else Audio_.ui('error');
+    if (!G.wheelHold && page !== 0 && (I.padTap(PS.X) || I.justMouse[0] || I.keyTap('Enter', 'Space') || (typeof Touch !== 'undefined' && Touch.takeWheelUse()))) {
+      const e = this.wheelPickOf(page, sel);
+      if (e) {
+        if (page === 2) G.cancelWheel();
+        this.wheelUse(e);
+        if (G.wheelOpen) this.renderWheel();
+        return;
+      }
+      Audio_.ui('error');
     }
-    if (changed) { this.renderWheel(); return; }
-    this.drawWheelSel(force);
+    if (changed) this.refreshWheelSlot(sel);
+    this.drawWheelSel(force || changed);
   },
   drawWheelSel(force) {
     const P = G.player, page = this.wheelPage, S = this.wheelSlots(page), N = S.length, sel = this.wheelSelP[page];
-    if (sel === this._whSel && !force) return;
-    if (this._whSel !== -1 && sel !== this._whSel) Audio_.ui('move');
-    this._whSel = sel;
-    $$('.wh-w').forEach(n => n.classList.toggle('sel', +n.dataset.i === sel));
-    $$('.wh-slot').forEach(n => n.classList.toggle('sel', +n.dataset.i === sel));
-    const ptr = $('#wh-ptr');
-    if (ptr) ptr.setAttribute('transform', `rotate(${(sel / N) * 360})`);
-    const sl = S[sel], e = this.wheelPickOf(page, sel);
-    const c = $('#wheel-center');
-    const E = this.wheelEntries(page, sel);
+    const view = this._wheelViews[page], prev = view.sel;
+    if (sel === prev && !force) return;
+    if (prev !== sel) {
+      if (prev !== -1) {
+        if (!force) Audio_.ui('move');
+        view.wedges[prev].classList.remove('sel');
+        view.slots[prev].classList.remove('sel');
+        view.slots[prev]._panel.setAttribute('aria-hidden', 'true');
+      }
+      view.sel = sel;
+      view.wedges[sel].classList.add('sel');
+      view.slots[sel].classList.add('sel');
+      view.pointer.setAttribute('transform', `rotate(${(sel / N) * 360})`);
+    }
+    const sl = S[sel], E = this.wheelEntries(page, sel), e = this.wheelPickOf(page, sel, E);
+    const c = view.center;
+    const setCenter = html => {
+      const slot = view.slots[sel];
+      if (!slot._panel) {
+        slot._panel = document.createElement('div');
+        c.append(slot._panel);
+      }
+      if (slot._details !== html) {
+        slot._details = html;
+        slot._panel.innerHTML = html;
+      }
+      slot._panel.removeAttribute('aria-hidden');
+    };
     const nav = E.length > 1 ? `<div class="whc-nav">${Input.device === 'pad' ? Input.padGlyph(PS.LEFT) : '◀'} ${E.findIndex(x => x.id === e.id) + 1} / ${E.length} ${Input.device === 'pad' ? Input.padGlyph(PS.RIGHT) : '▶'}</div>` : '';
-    if (!e) { c.innerHTML = `<div class="whc-cat">${sl ? sl.n : ''}</div><div class="whc-n dim">${Tr`Boş`}</div><div class="whc-hint">${page ? Tr('Bu türde eşyan yok') : Tr('Bu yuvada silahın yok')}</div>`; return; }
+    if (page === 2) {
+      const info = this.wheelEntryInfo(e || {id:sl[0], kind:'tool'});
+      const near = e && view.near.get(e.id);
+      let status = '';
+      if (!e) status = Tr('Çantanda yok');
+      else if (e.id === 'lantern') status = P.lantern ? Tr('Feneri Söndür') : Tr('Feneri Yak');
+      else if (e.id === 'bedroll') status = Tr('Kamp Kur');
+      setCenter(`<div class="whc-big">${info.ic}</div><div class="whc-n">${info.n}</div>${near ? `<div class="whc-ready">◆ ${near}</div>` : `<div class="whc-d">${info.d}</div>`}${nav}${status ? `<div class="whc-at">${status}</div>` : ''}`);
+      return;
+    }
+    if (!e) { setCenter(`<div class="whc-cat">${sl ? sl.n : ''}</div><div class="whc-n dim">${Tr`Boş`}</div><div class="whc-hint">${page ? Tr('Bu türde eşyan yok') : Tr('Bu yuvada silahın yok')}</div>`); return; }
     if (page === 1) {
       const inf = this.wheelEntryInfo(e);
-      c.innerHTML = `<div class="whc-cat">${sl.n}</div><div class="whc-big">${inf.ic}</div><div class="whc-n">${inf.n}</div>${inf.am ? `<div class="whc-at">${inf.am}</div>` : ''}<div class="whc-d">${inf.d || ''}</div>${nav}<div class="whc-use">${Input.device === 'pad' ? Input.padGlyph(PS.X) : Input.kbGlyph('Mouse0')} ${ITEMS[e.id] && ITEMS[e.id].c === 'clothing' ? (inf.worn ? Tr('Çıkar') : Tr('Giy')) : Tr('Kullan')}</div>`;
+      setCenter(`<div class="whc-cat">${sl.n}</div><div class="whc-big">${inf.ic}</div><div class="whc-n">${inf.n}</div>${inf.am ? `<div class="whc-at">${inf.am}</div>` : ''}<div class="whc-d">${inf.d || ''}</div>${nav}<div class="whc-use">${Input.device === 'pad' ? Input.padGlyph(PS.X) : Input.kbGlyph('Mouse0')} ${ITEMS[e.id] && ITEMS[e.id].c === 'clothing' ? (inf.worn ? Tr('Çıkar') : Tr('Giy')) : Tr('Kullan')}</div>`);
       return;
     }
     const W = WEAPONS[e.id];
@@ -1899,30 +2056,85 @@ const UI = {
     let ammo = '';
     if (W.clip) ammo = `<div class="whc-am">${P.clip[e.id] || 0}<small> / ${P.ammo[W.ammo]}</small></div><div class="whc-at">${AMMO[W.ammo].n}</div>`;
     else if (W.throw) ammo = `<div class="whc-am">x${P.count('dynamite')}</div>`;
-    c.innerHTML = `<div class="whc-cat">${sl.n}</div><div class="whc-n">${W.n}</div>${ammo}
-      <div class="whc-stats">${W.lasso ? '' : bar(Tr('Hasar'), dmg)}${W.melee ? '' : bar(Tr('Menzil'), rng)}${bar(Tr('Hız'), rate)}</div>${W.lasso ? `<div class="whc-d">${Tr('Yakala, bağla, taşı. Aranan suçluları canlı teslim et.')}</div>` : ''}${nav}`;
+    setCenter(`<div class="whc-cat">${sl.n}</div><div class="whc-n">${W.n}</div>${ammo}
+      <div class="whc-stats">${W.lasso ? '' : bar(Tr('Hasar'), dmg)}${W.melee ? '' : bar(Tr('Menzil'), rng)}${bar(Tr('Hız'), rate)}</div>${W.lasso ? `<div class="whc-d">${Tr('Yakala, bağla, taşı. Aranan suçluları canlı teslim et.')}</div>` : ''}${nav}`);
+  },
+  toolHint(id) {
+    switch (id) {
+      case 'axe': return Tr('Kasaba dışında bir ağaca yaklaş.');
+      case 'pickaxe': return Tr('Bir cevher kayasına yaklaş.');
+      case 'gold_pan': return Tr('Kıyıda suya yaklaş. Her denemede altın çıkmaz.');
+      case 'fishing_rod': return Tr('Kıyıdan veya kayıktan olta at.');
+      case 'shovel': return Tr('Hazine haritasındaki taze toprağa git.');
+      case 'horse_brush': return Tr('Atının yanına git.');
+      case 'lockpick': return Tr('Kilitli bir kapıya veya kasaya yaklaş.');
+      case 'stakes': return Tr('Boş arazide inşaata başla.');
+      case 'binoculars': return Tr('Uzağı incelemek için kullan.');
+      case 'bait': return Tr('Yem, balık tutarken otomatik kullanılır.');
+      default: return ITEMS[id].d;
+    }
+  },
+  toolHandsFree() {
+    const P = G.player;
+    return !P.riding && !P.passenger && !P.carry && !P.rope && !P.mountAnim && !P.aiming && !P.deadeye && !P.dead && P.hp > 0;
+  },
+  useTool(id) {
+    const P = G.player;
+    if (!P.has(id)) return;
+    if (id === 'bait') { this.feed(this.toolHint(id)); return; }
+    if (id === 'canteen') { G.drinkCanteen(); return; }
+    if (id === 'lantern') {
+      P.lantern = !P.lantern; Audio_.ui('pick');
+      this.feed(P.lantern ? Tr('🏮 Fener yakıldı') : Tr('🏮 Fener söndürüldü')); return;
+    }
+    if (id === 'harmonica') {
+      Audio_.harmonica(); P.deCore = Math.min(100, P.deCore + 8);
+      this.feed(Tr('🎵 Mızıkayla kısa bir ezgi çaldın.')); return;
+    }
+    if (id === 'binoculars' || id === 'stakes') { G.consume(id); return; }
+    if (id === 'bedroll') {
+      if (G.homeEditable?.() || G.homeExtNear?.()) this.feed(this.toolHint(id), 'warn');
+      else G.setupCamp();
+      return;
+    }
+    if (P.riding) { this.feed(Tr('Önce attan in.'), 'warn'); return; }
+    if (!this.toolHandsFree()) {
+      this.feed(Tr('Önce dur ve ellerini boşalt.'), 'warn'); return;
+    }
+    // Çark açıkken oyuncu veya hedef hareket etmiş olabilir.
+    const hit = G.toolTargets().get(id);
+    if (!hit) { this.feed(this.toolHint(id), 'warn'); return; }
+    const {target, action:a} = hit;
+    if (a.check && !a.check()) { if (a.fail) a.fail(); return; }
+    this.curInteract = this.holdTarget = this.autoSearch = this.workTarget = null;
+    this._scanT = 0;
+    if (!a.hold) { InteractionGuide.run(a); return; }
+    // Aynı noktadaki diğer işler (ör. Yıkan) seçilen aletin önüne geçmesin.
+    if (id === 'shovel' || id === 'pickaxe') a.kneel = 'work';
+    this.startWork({ key:target.key, label:target.label, x:target.x, y:target.y, actions:[a],
+      toolJob:{ player:P, x:P.x, y:P.y } });
   },
   wheelUse(e) {
-    const P = G.player;
-    if (e.id === '@canteen') { G.drinkCanteen(); return; }
-    if (e.id === '@lantern') { P.lantern = !P.lantern; Audio_.ui('pick'); this.feed(P.lantern ? Tr('🏮 Fener yakıldı') : Tr('🏮 Fener söndürüldü')); return; }
-    if (e.id === '@harmonica') { Audio_.harmonica(); P.deCore = Math.min(100, P.deCore + 8); this.feed(Tr('🎵 Mızıkayla kısa bir ezgi çaldın.')); return; }
-    G.consume(e.id);
+    if (e.kind === 'tool' || e.kind === 'v') {
+      const id = e.kind === 'v' ? e.id.slice(1) : e.id;
+      G.player.equipTool(id);
+      this.useTool(id);
+    } else G.consume(e.id);
   },
   closeWheel(commit = true, useItem = false) {
     $('#wheel').classList.add('hidden'); document.body.classList.remove('wheel-open');
     const P = G.player;
     if (!commit) return;
-    if (this.wheelPage === 1) {
-      const item = useItem && this.wheelPickOf(1, this.wheelSelP[1]);
+    if (this.wheelPage !== 0) {
+      const item = useItem && this.wheelPickOf(this.wheelPage, this.wheelSelP[this.wheelPage]);
       if (item) this.wheelUse(item);
       return;
     }
     const e = this.wheelPickOf(0, this.wheelSelP[0]);
     const owned = e && e.id;
-    if (owned && owned !== P.weapon) {
+    if (owned && (P.heldTool || owned !== P.weapon)) {
       P.lastWeapon = owned === 'fists' ? P.weapon : owned;
-      P.weapon = owned; P.reloadT = 0; P.draw_ = 0; Audio_.tone(700, 0.05, 'square', 0.05); if (owned === 'dynamite') P.weapons.add('dynamite'); }
+      P.equipWeapon(owned); Audio_.tone(700, 0.05, 'square', 0.05); if (owned === 'dynamite') P.weapons.add('dynamite'); }
   },
 
   /* ================= ÇANTA ================= */
@@ -1952,7 +2164,7 @@ const UI = {
           for (const w of P.weapons) {
             const W = WEAPONS[w];
             if (w === 'dynamite') continue;
-            items.push({ icon: Icons.weapon(w), weapon: w, label: W.n + (P.weapon === w ? Tr(' <em>(elinde)</em>') : ''), right: W.clip ? `${P.clip[w] || 0} / ${P.ammo[W.ammo]}` : '', fn: () => { P.weapon = w; this.feed(Tr`${W.n} kuşanıldı`); }, sideHtml: `<div class="ps-big">${Icons.weapon(w, 'ic wpn big')}</div><div class="ps-t">${W.n}</div><div class="ps-d">${W.lasso ? Tr('Yakala, bağla, taşı. Aranan suçluları canlı teslim et.') : W.melee ? Tr('Yakın dövüş') : Tr('Hasar ') + W.dmg + (W.pellets ? 'x' + W.pellets : '') + Tr(' • Menzil ') + W.range + Tr(' • Şarjör ') + (W.clip || '-')}</div>` });
+            items.push({ icon: Icons.weapon(w), weapon: w, label: W.n + (!P.heldTool && P.weapon === w ? Tr(' <em>(elinde)</em>') : ''), right: W.clip ? `${P.clip[w] || 0} / ${P.ammo[W.ammo]}` : '', fn: () => { P.equipWeapon(w); this.feed(Tr`${W.n} kuşanıldı`); }, sideHtml: `<div class="ps-big">${Icons.weapon(w, 'ic wpn big')}</div><div class="ps-t">${W.n}</div><div class="ps-d">${W.lasso ? Tr('Yakala, bağla, taşı. Aranan suçluları canlı teslim et.') : W.melee ? Tr('Yakın dövüş') : Tr('Hasar ') + W.dmg + (W.pellets ? 'x' + W.pellets : '') + Tr(' • Menzil ') + W.range + Tr(' • Şarjör ') + (W.clip || '-')}</div>` });
           }
           items.push({ header: Tr('Mühimmat') });
           for (const a in AMMO) items.push({ icon: Icons.glyph('ammo', '#d9c8a4'), label: AMMO[a].n, right: `${P.ammo[a]} / ${AMMO[a].max}`, disabled: true });
@@ -1962,7 +2174,10 @@ const UI = {
         for (const id of ids) {
           const it = ITEMS[id];
           const worn = (P.coat === id) || (it.hat && P.look.hat === it.hat) || (it.mask && P.masked && P.mask === id);
-          items.push({ id, worn, qe: it.c === 'food' ? ['eat', id] : null, icon: Icons.item(id), label: it.n + (worn ? Tr(' <em>(giyili)</em>') : ''), right: 'x' + P.inv[id], fn: () => { G.consume(id); }, sideHtml: this.itemSide(it) });
+          items.push({ id, worn, qe: it.c === 'food' ? ['eat', id] : null, icon: Icons.item(id), label: it.n + (worn ? Tr(' <em>(giyili)</em>') : ''), right: 'x' + P.inv[id], fn: () => {
+            if (it.c === 'tool') { this.pop(m); this.useTool(id); }
+            else G.consume(id);
+          }, sideHtml: this.itemSide(it) });
         }
         return items;
       },
@@ -2429,7 +2644,7 @@ const UI = {
         ['zoom', Tr('Piksel Ölçeği'), 'opt', Tr('Dünyanın kaç kat büyütülerek çizileceği. Otomatik, ekran çözünürlüğüne göre seçer; küçük değer daha geniş bir alan gösterir.')],
         ['hudScale', Tr('Arayüz Boyutu'), 'opt', Tr('Ekrandaki göstergelerin (sağlık halkaları, radar, para ve saat, hedef, silah, bildirimler, altyazı) boyutu. Büyük ekranda büyüt, küçük ekranda küçült.')],
         ['awareMarks', Tr('Fark Edilme Göstergesi'), 'bool', Tr('Haydutların ve aranırken kanun adamlarının başının üstünde, seni sezince dolan amber "?" ve fark edince kırmızı "!" işareti; seni ararken yeniden "?". Kapatınca yalnızca davranışlarından anlarsın.')],
-        ['imarks', Tr('Etkileşim Belirteçleri'), 'bool', Tr('Yaklaştığın kişilerin, kapıların, kuyuların, sandıkların ve öbür etkileşimli şeylerin üstünde birkaç saniyeliğine küçük bir tuş simgesi; önündeki şeyin simgesi genişleyip eylemin adını gösterir. Görevi ilerleten şeyin simgesi altın halkalıdır. Kapatınca yalnızca sağ alttaki istem kalır.')],
+        ['imarks', Tr('Etkileşim Belirteçleri'), 'bool', Tr('Simgeler yürürken azalır, koşarken gizlenir. Kullandığın eylemlerin ipuçları kaybolur. Tekrar görmek için geniş radarı aç. Görevler altın halkalıdır. Bu ayarı kapatırsan sağ alttaki istemler kalır.')],
         ['meters', Tr('Göstergeler'), 'opt', Tr('Gerektiğinde: radarın yayındaki halkalar (sağlık, dayanıklılık, odak ve ihtiyaçlar) doluyken söner; azalınca, değişince, çatışmada, nişan alırken ve genişletilmiş HUD\'da görünür. Her Zaman: hepsi hep ekranda.')],
       ] },
       { n: Tr('Grafik'), g: 'sun', rows: [
@@ -2719,6 +2934,7 @@ const UI = {
     switch (s) {
       case 'shop': {
         it.push({ icon: '🛒', label: Tr('Alışveriş'), qn: ['buy', 'sell', 'drink'], fn: () => this.openShop(d.shop, b.name) });
+        if (b.type === 'docks') it.push(Harbor.offer(b));
         const L = G.sellables(d.shop);
         if (L.length) it.push({ icon: '🦌', qe: ['sell', { carried: L.length }], label: Tr`Getirdiğin Avı Sat (${L.length})`, right: fmtMoney(L.reduce((a, c) => a + G.loadValue(c.e, d.shop), 0)), fn: () => { G.sellCarried(d.shop); this.pop(); } });
         break;
@@ -2796,7 +3012,13 @@ const UI = {
         for (const h of G.homes.filter(x => !x.legal)) it.push({ icon: '⚖', label: Tr`Tapuya Bağla: ${G.homeName(h)}${h.sealed ? Tr(' (mühürlü)') : h.notice ? Tr(' (ihbarlı)') : ''}`, right: fmtMoney(G.homeLegalPrice(h)), fn: () => { if (G.homeLegalize(h)) this.pop(); } });
         break;
       case 'barber': it.push({ icon: '💈', label: Tr('Tıraş Ol / Saç Kestir'), right: fmtMoney(SVC.barber), fn: () => this.openBarber() }); break;
-      case 'work': it.push({ icon: '⚒', qn: 'work', label: JOBS[d.work].n, fn: () => this.openWork(d.work, b.name) }); break;
+      case 'work':
+        it.push({ icon: '⚒', qn: 'work', label: JOBS[d.work].n, fn: () => this.openWork(d.work, b.name) });
+        if (d.work === 'lumber' && P.has('firewood')) it.push({
+          icon: Icons.item('firewood'), label: Tr('Odun Sat') + ' ×' + P.count('firewood'),
+          right: fmtMoney(P.count('firewood') * Woodcutting.price), fn: () => { Woodcutting.sell(); this.pop(); }
+        });
+        break;
     }
     return it;
   },
@@ -2965,7 +3187,7 @@ const UI = {
     const st = { phase: 'ready', t: rnd(2, 4.5), react: 0, opp: rnd(0.3, 0.55) * (1 - G.skill('shooting') * 0.02) + (P.drunk > 40 ? -0.1 : 0) };
     const draw = (msg, big) => { el.innerHTML = `<div class="du-inner"><div class="du-t">${big || ''}</div><div class="du-m">${msg}</div><div class="du-h">${Tr`${Input.glyph('fire')} ya da ${Input.glyph('confirm')} ile çek`}</div></div>`; };
     draw(Tr`${escapeHtml(e.name)} ile düello. Ödül: ${fmtMoney(bet)}`, Tr('HAZIR OL'));
-    P.weapon = P.weapons.has('schofield') ? 'schofield' : 'cattleman';
+    P.equipWeapon(P.weapons.has('schofield') ? 'schofield' : 'cattleman');
     P.ang = Math.atan2(e.y - P.y, e.x - P.x); e.ang = P.ang + Math.PI;
     const m = this.makeModal(el, { customInput: true, transparent: true });
     const finish = (win, msg) => {
@@ -3043,6 +3265,9 @@ const UI = {
       items: [
         { icon: '🛏', label: Tr('Uyu'), qn: 'sleep', fn: () => this.openSleep('camp') },
         { icon: '🍖', label: Tr('Pişir ve Üret'), qn: 'cook', fn: () => this.openCook() },
+        ...(P.has('firewood') && G.camp && !(G.camp.stokedUntil > G.clock) ? [{
+          icon: Icons.item('firewood'), label: Tr('Ateşe Odun At'), right: '−1', fn: () => { if (Woodcutting.stoke()) this.pop(); }
+        }] : []),
         { icon: '⏳', label: Tr('Ateş Başında Bekle'), fn: () => this.openWait() },
         ...(P.has('harmonica') ? [{ icon: '🎵', label: Tr('Mızıka Çal'), fn: () => { const d = Audio_.harmonica(); P.deCore = Math.min(100, P.deCore + 15); P.energy = Math.min(100, P.energy + 3); G.advanceClock(15); this.feed(Tr('🎵 Ateşin başında hüzünlü bir ezgi çaldın.')); } }] : []),
         { icon: '💾', label: Tr('Oyunu Kaydet'), fn: () => G.saveGame() },
@@ -3756,8 +3981,9 @@ const UI = {
   startFishing() {
     const P = G.player, W = G.world;
     const el = el_('div', 'modal fishing');
-    const bait = P.has('bait');
-    const st = { phase: 'cast', t: 0, wait: rnd(3, 10) * (bait ? 0.6 : 1) * (G.hasPerk('fisher') ? 0.6 : 1), tension: 0.3, dist: 1, fish: null, power: 0 };
+    const sea = !!G.skiff?.aboard;
+    const waitTime = () => rnd(3,10) * (P.has('bait') ? .6 : 1) * (G.hasPerk('fisher') ? .6 : 1);
+    const st = { phase: 'cast', t: 0, wait: waitTime(), tension: 0.3, dist: 1, fish: null, power: 0 };
     const tile = W.biomeAt(P.x, P.y);
     const heat = W.climateAt(P.x, P.y);
     const pool = fishPool(tile, heat);
@@ -3768,6 +3994,13 @@ const UI = {
       else if (st.phase === 'bite') body = `<div class="f-msg big">${Tr`VURDU! ${Input.glyph('confirm')}`}</div>`;
       else if (st.phase === 'reel') body = `${st.legend ? `<div class="f-msg big f-legend">${Tr`Efsanevi balık: ${LEGEND_FISH[st.legend].n}`}</div>` : ''}<div class="f-msg${st.surge > 0 ? ' f-surge' : ''}">${st.surge > 0 ? Tr('Kaçmaya çalışıyor! Misinayı gevşet!') : Tr`Makarayı sar: ${Input.glyph('confirm')} basılı tut — gerginliğe dikkat!`}</div><div class="f-lab">${Tr`Gerginlik`}</div><div class="f-bar tension"><i style="width:${st.tension * 100}%" class="${st.tension > 0.8 ? 'hot' : ''}"></i></div><div class="f-lab">${Tr`Mesafe`}</div><div class="f-bar"><i style="width:${st.dist * 100}%"></i></div>`;
       else body = `<div class="f-msg big">${st.msg}</div><div class="f-msg">${Tr`${Input.glyph('confirm')} Tekrar &nbsp; ${Input.glyph('back')} Bitir`}</div>`;
+      if (st.phase !== 'end') {
+        const info = sea ? Tr('Deniz') : Tr('Tatlı su');
+        const hint = st.phase === 'cast' ? Math.round(st.power * 100) + '%' :
+          st.phase === 'reel' ? (st.surge > 0 || st.tension > .74 ? Tr('Gevşet!') : Tr('Sar')) :
+          st.deep ? Tr('Derin su') : Tr('Sığ su');
+        body += `<div class="f-lab">${info} · ${P.has('bait') ? Tr('Yemli') : Tr('Yemsiz')} · ${hint}</div>`;
+      }
       el.innerHTML = `<div class="f-inner"><div class="p-title">${Tr`Balık Tutma`}</div>${body}<div class="p-foot">${Tr`${Input.glyph('back')} Bırak`}</div></div>`;
     };
     // dünyada olta (js/juice.js fishDraw): oyuncu suya döner; panel kapanınca biter
@@ -3781,11 +4014,22 @@ const UI = {
       if (I.pressed('back')) { this.pop(m); return; }
       if (st.phase === 'cast') {
         if (I.down('confirm')) st.power = Math.min(1, st.power + dt * 1.2);
-        if (I.released('confirm') && st.power > 0.1) { st.phase = 'wait'; st.t = 0; Audio_.tone(900, 0.2, 'sine', 0.05, null, 0, 400); G.parts.add('splash', P.x + Math.cos(P.ang) * Juice.fishDist(st.power), P.y + Math.sin(P.ang) * Juice.fishDist(st.power), 0, 0, 0.8, 5); }
+        if (I.released('confirm') && st.power > 0.1) {
+          st.range = Juice.castRange(P,st.power);
+          if (!st.range) { st.phase = 'end'; st.msg = Tr('Şamandıra karada kaldı. Yeniden dene.'); draw(); return; }
+          const x = P.x + Math.cos(P.ang)*st.range, y = P.y + Math.sin(P.ang)*st.range;
+          st.deep = W.waterDepth(x,y) >= 12;
+          st.phase = 'wait'; st.t = 0;
+          Audio_.tone(900, 0.2, 'sine', 0.05, null, 0, 400);
+        }
       } else if (st.phase === 'wait') {
         st.t += dt;
+        if (st.t >= .5 && !st.landed) {
+          st.landed = true; Audio_.play('step_water',{vol:.36});
+          Input.rumble(.08,.16,55);
+        }
         G.advanceClock(dt * MIN_PER_SEC * 3);
-        if (st.t > st.wait) { st.phase = 'bite'; st.t = 0; Audio_.tone(1200, 0.08, 'square', 0.06); Audio_.tone(1200, 0.08, 'square', 0.06, null, 0.12); }
+        if (st.t > st.wait) { st.phase = 'bite'; st.t = 0; Input.rumble(.5,.7,190); Audio_.tone(1200, 0.08, 'square', 0.06); Audio_.tone(1200, 0.08, 'square', 0.06, null, 0.12); }
         if (I.pressed('confirm')) { st.msg = Tr('Çok erken çektin!'); st.phase = 'end'; }
       } else if (st.phase === 'bite') {
         st.t += dt;
@@ -3794,14 +4038,20 @@ const UI = {
           // efsanevi balığın suyunda ve vaktindeysen o vurmuş olabilir (js/legends.js): çok sert çeker, arada kaçmaya atılır
           const lg = G.legendFishBite();
           if (lg) { st.legend = lg; st.fish = LEGEND_FISH[lg].item; st.str = LEGEND_FISH[lg].str * rnd(0.95, 1.1); st.surge = 0; st.surgeT = rnd(3, 5); Audio_.tone(140, 0.4, 'sawtooth', 0.05); }
-          else { st.fish = pick(pool); st.str = rnd(0.6, 1.4) * (ITEMS[st.fish].p / 4); }
+          else {
+            const cod = sea && st.deep && st.range >= 32 && chance(.45);
+            st.fish = sea ? (cod ? 'fish_cod' : 'fish_mackerel') : pick(pool);
+            st.str = rnd(.6,1.4) * (ITEMS[st.fish].p / 4);
+          }
         }
         else if (st.t > 1.1) { st.msg = Tr('Balık kaçtı...'); st.phase = 'end'; }
       } else if (st.phase === 'reel') {
         const L = st.legend;
         if (L) { st.surgeT -= dt; if (st.surge > 0) st.surge -= dt; else if (st.surgeT <= 0) { st.surge = rnd(1, 1.6); st.surgeT = rnd(3.5, 6.5); Audio_.tone(170, 0.25, 'sawtooth', 0.05); } }
-        const pull = (0.5 + Math.sin(G.t * 4 + Math.sin(G.t * 1.3) * 3) * 0.5) * st.str * (st.surge > 0 ? 1.8 : 1);
+        const vt = G.fishing.vt;
+        const pull = (0.5 + Math.sin(vt * 4 + Math.sin(vt * 1.3) * 3) * 0.5) * st.str * (st.surge > 0 ? 1.8 : 1);
         const line = G.hasPerk('legendfish') ? 0.85 : 1;   // Derinlerin Ustası: misina daha zor gerilir
+        st.winding = I.down('confirm');
         if (I.down('confirm')) { st.tension += dt * (L ? 0.3 + pull * 0.28 : 0.35 + pull * 0.5) * line; st.dist -= dt * (L ? (st.surge > 0 ? 0.02 : 0.17) : 0.18); }
         else { st.tension -= dt * (L ? 0.6 : 0.55); st.dist += dt * (L ? 0.03 : 0.04) * pull; }
         st.tension = clamp(st.tension, 0, 1.01); st.dist = clamp(st.dist, 0, 1.2);
@@ -3811,15 +4061,18 @@ const UI = {
           st.phase = 'end';
           const kg = G.legendFishCaught(L);
           st.msg = Tr`${Icons.item(st.fish, 'ic inl')} ${ITEMS[st.fish].n} tuttun! (${fmtKg(kg)})`; Audio_.ui('cash');
-          if (bait && chance(0.5)) P.removeItem('bait', 1);
+          if (P.has('bait') && chance(0.5)) P.removeItem('bait', 1);
         } else if (st.dist <= 0) {
           st.phase = 'end'; const it = ITEMS[st.fish];
-          st.msg = Tr`${Icons.item(st.fish, 'ic inl')} ${it.n} tuttun!`; P.addItem(st.fish, 1); G.stat('fish', 1); G.skillXp('survival', 4); Audio_.ui('cash');
+          if (!P.addItem(st.fish, 1)) {
+            st.msg = Tr('Çanta dolu. Balığı suya bıraktın.'); st.fish = null; draw(); return;
+          }
+          st.msg = Tr`${Icons.item(st.fish, 'ic inl')} ${it.n} tuttun!`; G.stat('fish', 1); G.skillXp('survival', 4); Audio_.ui('cash');
           G.hintOnce('fish', Tr('İlk balığın! Hangi balığın vuracağı suyun iklimine göre değişir; yem balığın daha çabuk vurmasını sağlar.'), 8);
-          if (bait && chance(0.5)) P.removeItem('bait', 1);
+          if (P.has('bait') && chance(0.5)) P.removeItem('bait', 1);
         }
       } else if (st.phase === 'end') {
-        if (I.pressed('confirm')) { st.phase = 'cast'; st.power = 0; st.legend = null; st.surge = 0; st.wait = rnd(3, 10) * (P.has('bait') ? 0.6 : 1) * (G.hasPerk('fisher') ? 0.6 : 1); }
+        if (I.pressed('confirm')) { st.phase = 'cast'; st.power = 0; Object.assign(st,{legend:null, surge:0, wait:waitTime(), landed:false, fish:null, dist:1, tension:.3, winding:false, range:0}); }
       }
       draw();
     };
@@ -3842,7 +4095,7 @@ const UI = {
     const top = Math.max(1, ...D.log.map(e => e.sum));
     const rows = D.log.map(e => {
       const sub = [e.who ? escapeHtml(e.who) : '', e.weapon && WEAPONS[e.weapon] ? WEAPONS[e.weapon].n : '', cont[e.src] ? Tr`${fmtSec(Math.max(1, e.dur))} boyunca` : e.n > 1 ? Tr('{0} isabet', e.n) : ''].filter(Boolean).join(' · ');
-      return `<div class="dl-r${e.kill ? ' kill' : ''}"><span class="dl-v">−${Math.max(1, Math.round(e.sum))}</span><span class="dl-l">${G.hurtLabel(e.src)}${sub ? `<small>${sub}</small>` : ''}</span><span class="dl-t">${e.kill ? Tr('ölümcül') : e.ago < 1 ? Tr('az önce') : Tr`${fmtSec(e.ago)} önce`}</span><span class="dl-bar"><i style="width:${Math.round(e.sum / top * 100)}%"></i></span></div>`;
+      return `<div class="dl-r${e.kill ? ' kill' : ''}"><span class="dl-v">−${Math.max(1, Math.round(e.sum))}</span><span class="dl-l">${escapeHtml(G.hurtLabel(e.src))}${sub ? `<small>${sub}</small>` : ''}</span><span class="dl-t">${e.kill ? Tr('ölümcül') : e.ago < 1 ? Tr('az önce') : Tr`${fmtSec(e.ago)} önce`}</span><span class="dl-bar"><i style="width:${Math.round(e.sum / top * 100)}%"></i></span></div>`;
     }).join('') || `<div class="dl-none">${Tr('Kayıtlı bir hasar yok.')}</div>`;
     const cost = hard ? `<div class="ds-hard">${Tr('Bu hayat burada biter; kaydı silindi.')}</div>`
       : [`${g('coin')}${D.money >= 0.01 ? Tr`Cebindeki paranın dörtte biri: <b>−${fmtMoney(D.money * 0.25)}</b>` : Tr('Cebinde para yok; para kaybetmezsin')}`,
@@ -3855,13 +4108,25 @@ const UI = {
       + (tip ? `<div class="ds-tip">${g('question', '#e8c070')}${tip}</div>` : '');
   },
   showDeath() {
+    if (document.querySelector('.deathscreen')) return;
     const el = el_('div', 'modal deathscreen');
     const hard = G.difficulty === 'hard', det = this.deathDetails(), cp = G.scnCanRetry();   // görevde öldün: son kontrol noktası (js/scenario.js)
-    el.innerHTML = `<div class="ds-inner${det ? ' full' : ''}"><div class="ds-t">${Tr`ÖLDÜN`}</div><div class="ds-rule"></div><div class="ds-c">${Tr`Ölüm sebebi: ${G.deathCause}`}</div>${det}<div class="ds-a">${Tr`${G.player.name}, ${G.age} yaşında`}</div>
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-labelledby', 'ds-title');
+    el.innerHTML = `<div class="ds-inner${det ? ' full' : ''}">
+      <div class="ds-t" id="ds-title">${Tr`ÖLDÜN`}</div>
+      <div class="ds-rule" aria-hidden="true"></div>
+      <div class="ds-record">
+        <canvas width="160" height="192" aria-hidden="true"></canvas>
+        <div><div class="ds-a">${Tr`${escapeHtml(G.player.name)}, ${G.age} yaşında`}</div>
+        <div class="ds-c">${Tr`Ölüm sebebi: ${escapeHtml(G.deathCause)}`}</div></div>
+      </div>${det}
       <div class="ds-items">${cp ? `<div class="p-item nav pref" id="ds-cp">${Tr('Kontrol Noktasından Tekrar Dene')}</div>` : ''}<div class="p-item nav ${cp ? '' : 'pref'}" id="ds-cont">${hard ? Tr('Hayatının Özeti') : Tr('Devam Et (Doktor)')}</div>${!hard ? `<div class="p-item nav" id="ds-legacy">${Tr`Bu Hayatı Bitir`}</div>` : ''}<div class="p-item nav" id="ds-menu">${Tr`Ana Menü`}</div></div></div>`;
+    Spr.portrait($('canvas', el).getContext('2d'), 160, 192, G.player.look, G.age);
     document.body.classList.add('dying');
     const m = this.makeModal(el, { onBack: () => {}, onClose: () => document.body.classList.remove('dying') });
     this.push(m);
+    el.scrollTop = 0;
     $('#ds-cont', el).onclick = () => { this.pop(m); if (hard) { G.deleteSave(); this.showLegacy(); } else G.respawn(); };
     if (cp) $('#ds-cp', el).onclick = () => { this.pop(m); G.scnDeathRetry(); };
     const lg = $('#ds-legacy', el);
@@ -4236,17 +4501,20 @@ const GAME_VERSION = '0.9.0';
 /* Oyunun çevrimiçi rehberi (bozukartr/frontiersend deposu, GitHub Pages); ana menüdeki Wiki düğmesi açar */
 const WIKI_URL = 'https://bozukartr.github.io/frontiersend/';
 const I_WHEEL_HINT = (page) => {
-  // dokunmatik (js/touch.js): dilime dokunarak seçilir, ortaya ya da dışarı dokununca kapanır
-  if (Input.device === 'touch') return page ? Tr('Dilime dokun: seç • yeniden dokun: aynı türde değiştir • ortaya dokun: kullan • dışarı dokun: kapat • üstteki sekmeye dokun: Silahlar')
-    : Tr('Dilime dokun: seç • yeniden dokun: aynı türde değiştir • ortaya ya da dışarı dokun: kuşan • üstteki sekmeye dokun: Eşyalar');
+  if (Input.device === 'touch') return page
+    ? Tr('Dilime dokunarak seç, tekrar dokunarak değiştir. Kullanmak için ortaya dokun.')
+    : Tr('Silahı seçip ortaya dokun. Üstten aletlere ve eşyalara geçebilirsin.');
   const pad = Input.device === 'pad';
-  const sw = pad ? Input.padGlyph(PS.R1) : `${Input.kbGlyph('KeyQ')}${Input.kbGlyph('KeyE')}`;
-  const cyc = pad ? `${Input.padGlyph(PS.LEFT)}${Input.padGlyph(PS.RIGHT)}` : Tr('Tekerlek');
+  const labels = [Tr('Silahlar'), Tr('Eşyalar'), Tr('Aletler')];
+  const tabs = pad ? Input.padGlyph(PS.R1) + ' ' + Tr('Sekme') :
+    Input.kbGlyph('KeyQ') + ' ' + labels[(page+2)%3] + ' · ' + Input.kbGlyph('KeyE') + ' ' + labels[(page+1)%3];
+  const cyc = pad ? Input.padGlyph(PS.LEFT) + Input.padGlyph(PS.RIGHT) : Tr('Tekerlek');
   const sel = pad ? Tr('Sağ analog') : Tr('Fare');
   if (G.wheelHold) return page
-    ? Tr`${sel}: seç • ${cyc}: değiştir • ${Input.glyph('wheel')} bırak: kullan • ${sw} Silahlar`
-    : Tr`${sel}: seç • ${cyc}: değiştir • ${Input.glyph('wheel')} bırak: kuşan • ${sw} Eşyalar`;
-  return page ? Tr`${sel}: seç • ${cyc}: aynı türde değiştir • ${pad ? Input.padGlyph(PS.X) : Input.kbGlyph('Mouse0')} kullan • ${sw} Silahlar` : Tr`${sel}: seç • ${cyc}: aynı türde değiştir • ${Input.glyph('wheel')} tekrar bas: kuşan • ${sw} Eşyalar`;
+    ? Tr`${sel} ile seç • ${cyc} ile değiştir • ${Input.glyph('wheel')} bırakınca kullan • ${tabs}`
+    : Tr`${sel} ile seç • ${cyc} ile değiştir • ${Input.glyph('wheel')} bırakınca kuşan • ${tabs}`;
+  return page ? Tr`${sel} ile seç • ${cyc} ile değiştir • ${pad ? Input.padGlyph(PS.X) : Input.kbGlyph('Mouse0')} kullan • ${tabs}` :
+    Tr`${sel} ile seç • ${cyc} ile değiştir • ${Input.glyph('wheel')} kuşan • ${tabs}`;
 };
 /* Radar: yol ve ray çizgisinin 64 noktalık parçaları ve sınır kutuları [minx, miny, maxx, maxy, i0, i1]; bir kez hesaplanır
    (çizgiler dünya kurulurken oluşur, sonra değişmez) */

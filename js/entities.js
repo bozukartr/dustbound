@@ -196,7 +196,10 @@ class Ent {
      inSolid: içinde kalınan katı; araba ise pen0'dan derine gidilmez. c, s: uzun gövdenin (at) yön kosinüs ve sinüsü */
   moveOk(x, y, inSolid, pen0, c, s) {
     const W = G.world, r = this.r;
-    if (W.blocked(x, y, r, this.canSwim)) return false;
+    // 3B'den kayalıkta çıkılırsa ayak izi tamamen kurtulana kadar inişe izin ver.
+    const climb = this.kind === 'player' && !this.riding && !this.driving &&
+      ((typeof D3 !== 'undefined' && D3.on3D?.()) || W.touchesRidge(this.x, this.y, r));
+    if (W.blocked(x, y, r, this.canSwim, climb)) return false;
     if (this.kind === 'wagon' && Swimming.tooDeep(this, x, y)) return false;
     if (inSolid) { if (inSolid.kind === 'wagon' && inSolid.penAt(x, y, r) > pen0 + 1e-6) return false; }
     else if (G.solidAt && G.solidAt(x, y, r, this)) return false;
@@ -521,6 +524,7 @@ class Player extends Ent {
     this.ammo = { pistol: 0, repeater: 0, rifle: 0, shotgun: 0, arrow: 0 };
     this.clip = {};
     this.weapon = 'fists';
+    this.heldTool = null;
     this.money = 0;
     this.hp = 100; this.maxHpBase = 100;
     this.sta = 100; this.de = 60;
@@ -570,7 +574,10 @@ class Player extends Ent {
   removeItem(id, n = 1) {
     const cur = this.inv[id] || 0;
     const r = Math.min(cur, n);
-    if (cur - r <= 0) delete this.inv[id]; else this.inv[id] = cur - r;
+    if (cur - r <= 0) {
+      delete this.inv[id];
+      if (this.heldTool === id) this.heldTool = null;
+    } else this.inv[id] = cur - r;
     return r;
   }
   giveWeapon(w, silent) {
@@ -599,7 +606,22 @@ class Player extends Ent {
     return m;
   }
   get W() { return WEAPONS[this.weapon]; }
-  get isArmed() { const w = this.W; return w && !w.melee; }
+  get isArmed() { const w = this.W; return !this.heldTool && w && !w.melee; }
+  // Alet kuşanırken son silah kılıfta kalır. Kısa Tab ile o silaha geri dönülür.
+  equipTool(id) {
+    if (!this.has(id) || this.rope || typeof D3 === 'undefined' || !D3.want3D?.()) return;
+    this.heldTool = id;
+    this.pendingShot = this.lockTarget = this.autoT = this.tapLock = null;
+    this.aiming = this.rsAim = this.deadeye = false;
+    this.reloadT = this.draw_ = 0;
+  }
+  equipWeapon(id) {
+    this.heldTool = null;
+    this.weapon = id;
+    this.pendingShot = null;
+    this.reloadT = this.draw_ = 0;
+    if (UI.workTarget?.toolJob) UI.workTarget = null;
+  }
 
   /* Ata ya da arabaya bin: kısa bir sıçrama animasyonuyla eyere/koltuğa geçer (instant: yükleme vb.) */
   mount(h, instant) {
@@ -666,7 +688,7 @@ class Player extends Ent {
       G.parts.burst('blood', this.x, this.y, 4 + dmg / 6, 30, 0.5, 1.4);
     }
     if (!silent) { Audio_.thud(0.3); Input.rumble(Math.min(1, dmg / 30), 0.5, 180); }
-    if (this.hp <= 0) { this.hp = 0; G.playerDied(src); }
+    if (this.hp <= 0) { this.hp = 0; G.playerDied(src, by); }
   }
   /* Zehrin görüntüsü (kan yerine): solgun ten (lookNow), alından damlayan ter, sendeleme (updateFoot) ve ara ara
      öğürme. Öğürürken iki büklüm olup neredeyse durur, gövde iki kez öne kasılır ve her kasılmada safra çıkar. */
@@ -761,6 +783,7 @@ class Player extends Ent {
     const I = Input, W = G.world;
     const age = G.age;
     this.fireCd -= dt; this.meleeCd -= dt; this.hurtT -= dt;
+    if (this.pendingShot && (this.mountAnim || this.rise || this.passenger || this.yank || this.lift || this.lower || this.carry || G.wheelOpen)) this.pendingShot = null;
     if (this.passenger) { this.vx = this.vy = 0; this.mv = 0; this.aiming = false; return; }   // faytonda ya da trende yolcu: konumu G.rideTick / G.trainTick verir
     if (this.mountAnim) { if (this.mountAnim.on && (!this.riding || this.riding.dead)) this.mountAnim = null; else { this.mountAnimUpdate(dt); return; } }
     if (this.yank) { if ((this.yank.t += dt) >= this.yank.dur || this.riding) this.yank = null; else { this.mv = 0; this.ang = this.yank.ang; return; } }
@@ -797,7 +820,7 @@ class Player extends Ent {
       else { this.vx = this.vy = 0; this.mv = 0; this.aiming = false; this.x = S0.x; this.y = S0.y; this.ang = turnTo(this.ang, S0.ang, dt * 6); return; }
     }
     // nişan
-    this.aiming = !G.uiBlocksMove && I.down('aim') && this.weapon !== 'fists' && !this.carry &&
+    this.aiming = !this.heldTool && !G.uiBlocksMove && I.down('aim') && this.weapon !== 'fists' && !this.carry &&
       !(this.rope?.kind === 'animal' && dist2(this.x,this.y,this.rope.x,this.rope.y) <= 30*30);
     this.updateAim(dt, mv);
     this.steadyUpdate(dt);
@@ -813,7 +836,7 @@ class Player extends Ent {
       else UI.feed(Tr('Fenerin yok. Genel mağazadan alabilirsin.'), 'warn');
     }
     if (!G.wheelOpen) {
-      if (I.pressed('crouch') && !this.riding) { this.crouch = !this.crouch; G.bystanderRemark('squat'); }
+      if (I.pressed('crouch') && !this.riding && !G.skiff?.aboard) { this.crouch = !this.crouch; G.bystanderRemark('squat'); }
       if (I.pressed('mask')) G.toggleMask();
       if (I.pressed('whistle')) G.whistle();
     }
@@ -832,7 +855,7 @@ class Player extends Ent {
     const dd = dist(this.x, this.y, this.lastPos.x, this.lastPos.y);
     if (dd > 0 && dd < 50) {
       if (this.riding) { G.stat('rideMiles', dd / 1609 * 3.2); if (this.riding === G.horse) this.riding.addBond(dd * 0.002); }
-      else G.stat('walkMiles', dd / 1609 * 3.2);
+      else if (!G.skiff?.aboard) G.stat('walkMiles', dd / 1609 * 3.2);
     }
     this.lastPos.x = this.x; this.lastPos.y = this.y;
   }
@@ -989,9 +1012,14 @@ class Player extends Ent {
     return this.aimAng;
   }
   updateFoot(dt, mv, age) {
+    if (G.skiff?.aboard && this === G.player) return Harbor.row(this,dt,mv);
     const I = Input;
     let speed = 58;
-    const wantSprint = I.down('sprint') && mv.m > 0.2 && !this.aiming && !this.carry && !(this.retchT > 0);
+    const terrain = typeof D3 !== 'undefined' && D3.on3D?.();
+    const rise = terrain && mv.m > 0.05 ? G.world.gradeAt(this.x, this.y, Math.atan2(mv.y, mv.x)) : 0;
+    const steep = rise > 0.27;
+    if (steep && this.sta < 10) speed *= 0.7;
+    const wantSprint = !steep && I.down('sprint') && mv.m > 0.2 && !this.aiming && !this.carry && !(this.retchT > 0);
     if (mv.m > 0 && mv.m < 0.55 && !mv.kb) speed = 32;
     if (this.crouch) speed = 26;
     this.sprinting = false;
@@ -1001,7 +1029,7 @@ class Player extends Ent {
       if (this.sta < 0) this.sta = 0;
     } else {
       const regen = 14 * (this.energy < 15 ? 0.4 : 1) * (1 - 0.4 * Math.max(G.coldness, G.hotness)) * (this.limberT > 0 ? 1.5 : 1);   // sıcakta ve soğukta yavaş dolar
-      this.sta = Math.min(this.maxSta, this.sta + dt * regen);
+      if (!steep) this.sta = Math.min(this.maxSta, this.sta + dt * regen);
     }
     if (this.aiming) speed = Math.min(speed, 32);
     if (this.carry) speed = Math.min(speed, this.carry.kind === 'pelt' ? 46 : this.carry.kind === 'crate' ? 42 : 38);   // yük taşırken koşulamaz
@@ -1025,6 +1053,11 @@ class Player extends Ent {
     if (tgt === 0 && Math.hypot(this.vx, this.vy) < 1.5) this.vx = this.vy = 0;
     const ox = this.x, oy = this.y;
     this.move(this.vx * dt, this.vy * dt);
+    // Bir duvara dayanırken veya yamaca paralel giderken tırmanış bedeli yok.
+    if (terrain && rise > 0.12) {
+      const gain = G.world.groundZ(this.x, this.y) - G.world.groundZ(ox, oy);
+      this.sta = Math.max(0, this.sta - Math.max(0, gain) * (this.carry ? 0.33 : 0.22));
+    }
     // engele dayanınca hız birikmesin: gerçekleşen harekete doğru çekilir
     if (dt > 0) { const ax = (this.x - ox) / dt, ay = (this.y - oy) / dt; if (Math.hypot(ax, ay) < Math.hypot(this.vx, this.vy) * 0.6) { this.vx += (ax - this.vx) * 0.5; this.vy += (ay - this.vy) * 0.5; } }
     const vs = Math.hypot(this.vx, this.vy);
@@ -1142,8 +1175,18 @@ class Player extends Ent {
     this.mv = 0;
   }
   /* ---- savaş ---- */
+  // Tetiğe bir kare erken basılırsa yalnızca aynı silah ve nişan durumunda
+  // tek atış sakla. Bekleme, duraklama ve Odak etkisinden bağımsızdır.
+  queueShot() {
+    if (this.heldTool || !this.W?.clip || this.W.projectile || !this.clip[this.weapon] || this.carry || this.reloadT > 0 ||
+        this.fireCd > 0.09 * (G.timeScale || 1) || this.mountAnim || this.rise || this.passenger || this.yank) return;
+    this.pendingShot = { weapon: this.weapon, aiming: Input.down('aim'), until: performance.now() + 100 };
+  }
   updateCombat(dt) {
-    const I = Input, Wp = this.W;
+    if (this.heldTool) return;
+    const I = Input, Wp = this.W, pending = this.pendingShot;
+    if (pending && (pending.weapon !== this.weapon || pending.aiming !== I.down('aim') ||
+        performance.now() > pending.until || this.reloadT > 0 || this.carry || I.pressed('melee') || I.pressed('reload'))) this.pendingShot = null;
     if (this.rope && this.weapon !== 'lasso') this.releaseRope();
     if (this.carry) {
       if (I.pressed('fire') || I.pressed('melee')) UI.feed(Tr('Omzunda yük varken silah kullanamazsın. Önce yükü bırak.'), 'warn');
@@ -1178,7 +1221,11 @@ class Player extends Ent {
     }
     // dokunmatikte Ateş basılı tutulunca seri atış (silahın hızında, biraz ağır)
     const rep = I.device === 'touch' && I.down('fire') && !I.pressed('fire') && this.fireCd <= -0.08;
-    if ((I.pressed('fire') || rep) && this.fireCd <= 0 && this.reloadT <= 0 && !(rep && !(this.clip[this.weapon] > 0))) this.shoot();
+    if (I.pressed('fire') && this.fireCd > 0) this.queueShot();
+    if ((I.pressed('fire') || this.pendingShot || rep) && this.fireCd <= 0 && this.reloadT <= 0 && !(rep && !(this.clip[this.weapon] > 0))) {
+      this.pendingShot = null;
+      this.shoot();
+    }
   }
   startReload() {
     const Wp = this.W;
@@ -1204,6 +1251,13 @@ class Player extends Ent {
     this.ammo[Wp.ammo] -= take;
     this.clip[this.weapon] = (this.clip[this.weapon] || 0) + take;
   }
+  gunSpread(lvl, hip) {
+    const Wp = this.W;
+    let spread = Wp.spread * (1 - lvl * 0.05) * (this.aiming ? 1 : this.rsAim || hip ? 1.7 : 2.6) * (this.riding && this.riding.spd > 60 ? 1.8 : 1) * (this.drunk > 30 ? 1.8 : 1) * (G.worn ? SURV.STAGE2_AIM : 1);   // bitkinken el titrer
+    if (this.deadeye) spread *= 0.1;
+    spread *= 1 - 0.45 * clamp((this.aimSteady || 0) / 0.7, 0, 1);   // nişan oturdukça dağılım daralır
+    return spread;
+  }
   shoot() {
     const Wp = this.W;
     const c = this.clip[this.weapon] || 0;
@@ -1213,9 +1267,7 @@ class Player extends Ent {
     this.fireCd = Wp.rate;
     const lvl = G.skill('shooting');
     const hip = this.hipTarget();
-    let spread = Wp.spread * (1 - lvl * 0.05) * (this.aiming ? 1 : this.rsAim || hip ? 1.7 : 2.6) * (this.riding && this.riding.spd > 60 ? 1.8 : 1) * (this.drunk > 30 ? 1.8 : 1) * (G.worn ? SURV.STAGE2_AIM : 1);   // bitkinken el titrer
-    if (this.deadeye) spread *= 0.1;
-    spread *= 1 - 0.45 * clamp((this.aimSteady || 0) / 0.7, 0, 1);   // nişan oturdukça dağılım daralır
+    let spread = this.gunSpread(lvl, hip);
     // nişan almadan ateş eden oyuncuya sağ tık (kolda L2) hatırlatılır; nişanla ateş edince öğrenilmiş sayılır
     if (this.aiming || this.deadeye) UI.coachLearn('aim');
     else if (!hip && ((this.hipN = (this.hipN || 0) + 1) === 1 || this.hipN % 3 === 0)) UI.coachAim();
@@ -1226,6 +1278,7 @@ class Player extends Ent {
     const hk = G.hgAim(this);
     spread *= G.hgSpreadMul(hk);
     if (hk > 0.5) G.hintOnce('highground', Tr('Yukarıdan ateş ediyorsun: isabetin ve menzilin arttı (nişangâhın yanında ▲). Aşağıdakinin nişanı zayıftır; tepeyi tutan haydutlara karşı da aynısı geçerli.'), 8);
+    const firstParticle = G.parts.list.length;
     let shotHit = null;
     for (let i = 0; i < n; i++) {
       const a = sa + (Math.random() - 0.5) * spread * 2;
@@ -1237,7 +1290,14 @@ class Player extends Ent {
     FX.gunSmoke(ox, oy, sa, Wp.kind === 'long');
     // kollu tüfekler her atışta kovan fırlatır; toplu tabanca, av tüfeği ve tek atımlık tüfek dolumda boşaltır
     if (Wp.kind === 'long' && Wp.clip > 2) FX.casing(this.x + Math.cos(sa) * 3, this.y + Math.sin(sa) * 3, sa, false);
-    G.fx.shake = Math.max(G.fx.shake, Wp.kind === 'long' ? 0.9 : 0.5);
+    this.gunShot = { t: G.t, weapon: this.weapon, ang: sa, hit: !!shotHit, x: ox, y: oy };
+    if (typeof D3 !== 'undefined' && D3.on3D()) {
+      for (let i = firstParticle; i < G.parts.list.length; i++) {
+        const p = G.parts.list[i];
+        if (p.type === 'tracer' || p.type === 'flash' || p.type === 'smoke' && dist2(p.x, p.y, ox, oy) < 100) p.muzzleShot = this.gunShot;
+      }
+    }
+    // Tek yönlü geri tepme yeterli. Ek rastgele sarsıntı nişangâhı titretir.
     Juice.recoil(this, sa, Wp.pellets ? 2.2 : Wp.kind === 'long' ? 1.7 : 1.1);   // yönlü geri tepme
     G.fx.muzzle = 0.06;
     Audio_.shot(Audio_.gunKind(this.weapon), 0.9);
@@ -1369,6 +1429,12 @@ class Player extends Ent {
     this.drawBody(ctx);
   }
   drawBody(ctx) {
+    const D = Juice.playerDrop(this);
+    if (D) {
+      const p = Juice.diePose(this, D);
+      Spr.human(ctx, this.x, this.y, p.ang, this.lookNow(), Juice.dieSt(p));
+      return;
+    }
     const A = this.mountAnim;
     if (this.rise) { const p = Juice.risePose(this); Spr.human(ctx, this.x, this.y, p.ang, this.lookNow(), Juice.riseSt(p)); return; }
     if (this.sitAt) { Spr.human(ctx, this.x, this.y, this.ang, this.lookNow(), { sit: 1, chair: false }); return; }   // ateşin başında yerde
@@ -1410,7 +1476,7 @@ class Player extends Ent {
       hasGun: this.weapons.has('cattleman') || this.weapons.has('schofield'), backGun: this.weapons.has('repeater') || this.weapons.has('winchester') || this.weapons.has('rifle') || this.weapons.has('shotgun'),
     });
     if (thr && aim && !this.carry && rh === null) Juice.throwOver(ctx, bx, by, ba, ak, this.swing, this.lookNow().skin);
-    if (fish) Juice.fishDraw(ctx, this, G.fishing);
+    if (fish && !G._capture3D) Juice.fishDraw(ctx, this, G.fishing);
     // omuzdaki yük omuz hattı boyunca yatar
     if (this.carry) Spr.carried(ctx, this.carry, this.x - Math.cos(this.ang) * 0.8, this.y - Math.sin(this.ang) * 0.8, this.ang + Math.PI / 2, this.carry.kind === 'pelt' ? 0.9 : 0.8);
   }
@@ -1732,6 +1798,7 @@ class NPC extends Ent {
         if (ko) { this.hp = 1; if (this.state === 'downed') this.downT = Math.max(this.downT, 20); return; }
       } else if (ko || (this.role === 'target' && dmg < 90 && chance(0.65)) || (this.quest === 'rival' && dmg < 130 && chance(0.75))) {
         this.hp = 1;
+        if (!this.bound && !this.asleep && this.state !== 'sleep' && this.state !== 'sit') Juice.unconscious(this, G.player);
         this.down(ko ? rnd(30, 45) : rnd(70, 100), ko);
         return;
       }
@@ -1741,7 +1808,7 @@ class NPC extends Ent {
       const ps = this.state;
       this.hp = 0; this.dead = true; this.state = 'dead'; this.deadT = 0;
       G.recordDeath(this, by === 'player');
-      Juice.die(this, how, ps);   // sendeleyip dizlerine çöker, yığılır (js/juice.js)
+      Juice.die(this, how, ps, by === 'player' ? G.player : src);   // sendeleyip dizlerine çöker, yığılır (js/juice.js)
       G.dropNpcWeapon(this);
       G.feudDied(this, by === 'player');   // soyguncu öldü: kurtarılan teşekkür eder (js/npcfeud.js)
       if (by === 'player') G.onNpcKill(this, how);
@@ -1758,7 +1825,11 @@ class NPC extends Ent {
   recover() {
     this.wrig = 0;
     // yerde yatıyordu (kement, ip, baygınlık): doğrulup kalkar (js/juice.js rise)
-    if (!this.dead && (this.state === 'lassoed' || this.state === 'tied' || this.state === 'downed')) Juice.rise(this);
+    if (!this.dead && (this.state === 'lassoed' || this.state === 'tied' || this.state === 'downed')) {
+      Juice.rise(this);
+      this.rise.fromDown = this.state === 'downed';
+      this.collapse = null;
+    }
     if (this.role === 'bandit' || this.role === 'target' || this.isLaw && this.hostile) { this.state = 'idle'; this.hostile = true; this.aggro = true; }
     else if (this.brawl && this.brawl.fought && !this.brawl.crime && this.state === 'downed') { this.brawl.yielded = true; this.state = 'glare'; this.t = 5; this.say(pick([Tr('Başım... Neyle vurdun sen?'), Tr('Tamam, kazandın.')]), 2); }
     else { this.state = 'flee'; this.t = 10; this.say(pick(LINES.flee), 2); }
@@ -2157,7 +2228,7 @@ class NPC extends Ent {
     if (this.bound) {
       // kementte ya da bağlı: ip göğsü kolların üstünden sarar (2B'de sprite'ın parçası, 3B'de model)
       Spr.human(ctx, this.x, this.y, this.ang, this.look, { lying: true, tied: this.state === 'tied', lasso: this.state === 'lassoed', wriggle: this.wrig ? this.wrig : 0, noPool: this.inWater });
-      if (this.state === 'downed' && this.downT > 0 && Math.sin(G.t * 3) > 0.6) { ctx.fillStyle = 'rgba(240,230,200,0.7)'; ctx.fillRect(this.x - 0.6, this.y - 9, 1.2, 1.2); ctx.fillRect(this.x + 2, this.y - 10, 1, 1); }
+      if (!G._capture3D && this.state === 'downed' && this.downT > 0 && Math.sin(G.t * 3) > 0.6) { ctx.fillStyle = 'rgba(240,230,200,0.7)'; ctx.fillRect(this.x - 0.6, this.y - 9, 1.2, 1.2); ctx.fillRect(this.x + 2, this.y - 10, 1, 1); }
       return;
     }
     const seat = (this.state === 'sit' || this.state === 'sleep') && !this.held && !this.dead;

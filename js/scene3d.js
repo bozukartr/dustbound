@@ -807,26 +807,6 @@
     const a = Math.atan2(v[1], v[0]) / 2 + Math.PI / 2;
     return [Math.cos(a), Math.sin(a)];
   }
-  /* uçurum (CLIFF, MESA, SNOWCLIFF; çarpışmada dolu): karo, 2D'deki kaya yüzü boyunda (World.CFACE) yükseltili yayladır.
-     Üstü zemin dokusundan (oyunun zemin gölgelendiricisi karonun türünü dünya konumundan okur), komşu uçurum değilse yanı
-     dikey katmanlı kaya. Köşeler karo köşesinin karmasıyla birkaç piksel oynar ve komşular aynı köşeyi paylaşır: kenarlar
-     düz çizgi olmaz, aralık kalmaz */
-  const CFH = (typeof World !== 'undefined' && World.CFACE) || 14;
-  const cornerJ = (cx, cy) => [(hash2(cx, cy, 91) - 0.5) * 5, (hash2(cx, cy, 93) - 0.5) * 5];
-  function cliffTile(W, m, tx, ty, OX, OZ) {
-    const t = W.tile[ty * WW + tx];
-    const isC = (x, y) => x < 0 || y < 0 || x >= WW || y >= WH || isCliffT(W.tile[y * WW + x]);
-    const P = (cx, cy, h) => { const j = cornerJ(cx, cy); return [cx * 16 + j[0] - OX, h, cy * 16 + j[1] - OZ]; };
-    const a = [tx, ty], b = [tx + 1, ty], c = [tx + 1, ty + 1], d = [tx, ty + 1];
-    m.set({ mat: MAT.TERRAIN, flags: 0, param: 0, wind: 0, bone: 0 });
-    m.quad(P(...a, CFH), P(...b, CFH), P(...c, CFH), P(...d, CFH), [0.4, 0.5, 0.3], [0, 1, 0]);
-    m.set({ mat: MAT.STRATA });
-    const col = C((typeof TINFO !== 'undefined' && TINFO[t] && TINFO[t].c) || '#5f564c');
-    for (const [p0, p1, nx, ny] of [[a, b, 0, -1], [b, c, 1, 0], [c, d, 0, 1], [d, a, -1, 0]]) {
-      if (isC(tx + nx, ty + ny)) continue;
-      m.quad(P(...p0, CFH), P(...p1, CFH), P(...p1, 0), P(...p0, 0), col, [nx, 0, ny]);
-    }
-  }
   function objects(W, tx0, ty0, tx1, ty1, OX, OZ, out, info) { const g = objectTiles(W, tx0, ty0, tx1, ty1, OX, OZ, out, info); while (!g.next().done); }
   /* Karo karo kurulur ve her karonun başında durulabilir (akışta büyük blok birkaç kareye yayılır: js/view3d.js).
      Sıra ve rastgele sayı akışı tek seferde kurmakla aynıdır, çıktı da aynı. */
@@ -837,30 +817,49 @@
     for (let ty = ty0; ty < ty1; ty++) for (let tx = tx0; tx < tx1; tx++) {
       yield;
       if (tx < 0 || ty < 0 || tx >= WW || ty >= WH) continue;
-      const i = ty * WW + tx, o = W.obj[i], cliff = isCliffT(W.tile[i]);
-      if (cliff) cliffTile(W, out, tx, ty, OX, OZ);
+      const i = ty * WW + tx, o = W.obj[i];
+      // Yamaçlardaki kırık kaya çıkıntıları zeminin içine gömülür. Yürüyüş hattı açık kalır.
+      const tile = W.tile[i];
+      if (!o && (isCliffT(tile) || tile === T.ROCK || tile === T.REDROCK) && hash2(tx, ty, 780) < 0.13) {
+        const stone = RNG(i ^ 345), sx = tx * TS + 3 + stone() * 10, sz = ty * TS + 3 + stone() * 10;
+        const sy = W.groundZ?.(sx, sz) || 0, red = tile === T.MESA || tile === T.REDROCK;
+        const r = 2.4 + stone() * 4.8;
+        out.set({ mat: MAT.STONE, wind: 0, flags: 0, bone: 0 });
+        out.ell(sx - OX, sy - 0.7, sz - OZ, r, r * 0.63, r * 0.75,
+          C(red ? '#9b593d' : tile === T.SNOWCLIFF ? '#79818a' : '#72675b'), { nu: 7, nv: 4, amp: 0.32, fr: 1.9, seed: stone() * 50 });
+      }
       // köprü: suya bakan kenarlarında korkuluk (demiryolu köprüsünde yok: vagon köprünün kenarından taşar)
       if (W.tile[i] === T.BRIDGE && !(W.flags[i] & 2)) for (const [nx, ny, a, b] of [[0, -1, [0, 0], [16, 0]], [0, 1, [0, 16], [16, 16]], [-1, 0, [0, 0], [0, 16]], [1, 0, [16, 0], [16, 16]]]) {
         const q = tx + nx >= 0 && ty + ny >= 0 && tx + nx < WW && ty + ny < WH ? W.tile[(ty + ny) * WW + tx + nx] : T.WATER;
         if (isWaterT(q)) P3.bridgeRail(out, [tx * 16 + a[0] - OX + (nx ? -nx * 0.8 : 0), ty * 16 + a[1] - OZ + (ny ? -ny * 0.8 : 0)], [tx * 16 + b[0] - OX + (nx ? -nx * 0.8 : 0), ty * 16 + b[1] - OZ + (ny ? -ny * 0.8 : 0)]);
       }
       if (!o || (W.flags[i] & 8)) continue;
-      const x = tx * 16 + 8 - OX, z = ty * 16 + 8 - OZ, y = cliff ? CFH : 0;
+      const x = tx * 16 + 8 - OX, z = ty * 16 + 8 - OZ, y = W.groundZ?.(x + OX, z + OZ + (TRUNK_O[o] ? 3 : 0)) || 0;
       const m = out;
       switch (o) {
         // yaprak döken ağaçlar mevsime uyar (2D'deki gibi): sonbaharda yaprak renkleri, kışın soğuk yerde çıplak dallar
         case O.OAK: case O.APPLE: case O.BIRCH: {
-          const sc = o === O.OAK ? 0.85 : o === O.APPLE ? 0.75 : 0.7;
-          if (W.bareTree(tx, ty)) { P3.bare(m, x, y, z + 3, sc, rng, snowy(tx, ty)); break; }
+          const age = hash2(tx, ty, W.seed ^ 82);
+          const poplar = o === O.BIRCH && hash2(tx, ty, 434) < 0.32;
+          const form = o === O.APPLE ? 'apple' : o === O.OAK ? 'oak' : poplar ? 'poplar' : 'birch';
+          const sc = o === O.APPLE ? 0.88 + 0.38 * age : (poplar ? 1.75 : 1.17) + 1.04 * age;
+          const tree = RNG(i ^ W.seed);
+          if (W.bareTree(tx, ty)) { P3.bare(m, x, y, z + 3, sc, tree, snowy(tx, ty)); break; }
           let pal = o === O.OAK ? OAKP : o === O.APPLE ? APPLEP : BIRCHP;
           if (W.season === 2 && typeof AUTUMN_PAL !== 'undefined') pal = AUTUMN_PAL[Math.floor(hash2(tx, ty, 77) * AUTUMN_PAL.length)].map(c => C(c));
-          P3.oak(m, x, y, z + 3, sc, rng, pal);
+          P3.oak(m, x, y, z + 3, sc, tree, pal, form);
           if (info) info.leafy.push([tx * 16 + 8, ty * 16 - 4, hash2(tx, ty, 78)]);
           break;
         }
-        case O.PINE: case O.SNOWPINE: case O.CYPRESS: P3.pine(m, x, y, z + 3, 0.85, rng, o === O.SNOWPINE || snowy(tx, ty)); break;
-        case O.SEQUOIA: P3.pine(m, x, y, z + 3, 1.3, rng, snowy(tx, ty)); break;
-        case O.DEAD: P3.dead(m, x, y, z + 3, 0.9); break;
+        case O.PINE: case O.SNOWPINE: case O.CYPRESS: case O.SEQUOIA: {
+          const age = hash2(tx, ty, W.seed ^ 83);
+          const form = o === O.SEQUOIA ? 'sequoia' : o === O.CYPRESS ? 'cypress' :
+            o === O.SNOWPINE || hash2(tx, ty, 435) < 0.3 ? 'fir' : 'pine';
+          const sc = o === O.SEQUOIA ? 2.55 + age * 0.95 : o === O.CYPRESS ? 1.18 + age * 0.72 : 1.13 + age * 1.2;
+          P3.pine(m, x, y, z + 3, sc, RNG(i ^ W.seed), o === O.SNOWPINE || snowy(tx, ty), form);
+          break;
+        }
+        case O.DEAD: P3.dead(m, x, y, z + 3, 1.1 + hash2(tx, ty, 175) * 0.6); break;
         // çalı, ot öbeği, çiçek ve ekin mevsime uyar (2D'deki renkler): sonbaharda sararır, kışın solar; çiçekler kışın ve
         // sonbaharda, ot öbekleri karda görünmez
         case O.BUSH: {
@@ -1131,30 +1130,59 @@
     for (const r of W.rails || []) railMesh(m, r, x0, z0, x1, z1, 0, 0);
     return m.count ? new GPUMesh(gl, m) : null;
   }
-  // zemin penceresi: tek dörtgen; rengi gölgelendiricide karo dokusundan (karo türü), pencere kamerayla kayar
+  // zemin penceresi: yükseklik ağı; rengi gölgelendiricide karo dokusundan (karo türü), pencere kamerayla kayar
   function terrainPart(gl, W, tx0, ty0, tw, th) {
     const job = terrainBegin(gl, W, tx0, ty0, tw, th);
     job.step(Infinity);
     return job.finish();
   }
-  /* Bölünebilir zemin penceresi: step(until) süre dolana dek satır satır (en az bir satır), bitince true; finish()
-     terrainPart'ın sonucunu verir. 256×256 karoluk pencere tek seferde 4-17 ms sürüyordu (yolda birkaç saniyede bir) */
-  function terrainBegin(gl, W, tx0, ty0, tw, th) {
-    const bytes = new Uint8Array(tw * th * 4);
-    let y = 0;
+  // Doku ve geometri aynı pencereye aittir. İki komşu satırdan normal
+  // hesaplamak için pencerenin dışından da birer örnek al.
+  function terrainBegin(gl, W, tx0, ty0, tw, th, reuse = null) {
+    // Mevsim ve nesne değişiminde aynı köşe ağını ikinci kez kurma.
+    if (reuse) {
+      const bytes = new Uint8Array(tw * th * 4);
+      let y = 0;
+      return {
+        step(until) {
+          while (y < th) { tileRows(W, bytes, tx0, ty0, tw, y, y + 1); y++; if (performance.now() > until) break; }
+          return y === th;
+        },
+        finish() { return { ...reuse, tex: D3.renderer.tileTexture(bytes, tw, th) }; },
+      };
+    }
+    const version = W._groundVersion;
+    const bytes = new Uint8Array(tw * th * 4), stride = tw + 1, pitch = stride + 2;
+    const gm = new Mesh(stride * (th + 1)), grid = new Uint32Array(tw * th * 6);
+    const rows = new Float32Array(3 * pitch), col = [0.4, 0.5, 0.3];
+    gm.set({ mat: MAT.TERRAIN, flags: 0, param: 0 });
+    let y = -2, k = 0;
     return {
       rect: [tx0, ty0, tw, th],
       step(until) {
-        while (y < th) { tileRows(W, bytes, tx0, ty0, tw, y, y + 1); y++; if (performance.now() > until) break; }
-        return y >= th;
+        do {
+          if (y > th) break;
+          const prev = ((y + 3) % 3) * pitch, cur = ((y + 4) % 3) * pitch, next = ((y + 5) % 3) * pitch;
+          for (let x = -1; x <= stride; x++) rows[next + x + 1] = W.groundCorner?.(tx0 + x, ty0 + y + 1) || 0;
+          if (y >= 0) {
+            if (y < th) tileRows(W, bytes, tx0, ty0, tw, y, y + 1);
+            for (let x = 0; x <= tw; x++) {
+              const i = cur + x + 1, a = y * stride + x;
+              gm.vw([(tx0 + x) * TS, rows[i], (ty0 + y) * TS],
+                [(rows[i - 1] - rows[i + 1]) / (2 * TS), 1, (rows[prev + x + 1] - rows[next + x + 1]) / (2 * TS)], col);
+              if (x < tw && y < th) {
+                grid[k++] = a; grid[k++] = a + stride + 1; grid[k++] = a + 1;
+                grid[k++] = a; grid[k++] = a + stride; grid[k++] = a + stride + 1;
+              }
+            }
+          }
+          y++;
+        } while (performance.now() <= until);
+        return y > th;
       },
       finish() {
-        const gm = new Mesh(16);
-        gm.set({ mat: MAT.TERRAIN, flags: 0, param: 0 });
-        const x0 = tx0 * 16, z0 = ty0 * 16, x1 = (tx0 + tw) * 16, z1 = (ty0 + th) * 16;
-        gm.quad([x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1], [0.4, 0.5, 0.3], [0, 1, 0]);
         const tex = D3.renderer.tileTexture(bytes, tw, th);
-        return { mesh: new GPUMesh(gl, gm), ground: true, tex, rect: [tx0, ty0, tw, th] };
+        return { mesh: new GPUMesh(gl, gm, gl.TRIANGLES, false, grid), ground: true, version, heights: W._heights, tex, rect: [tx0, ty0, tw, th] };
       },
     };
   }

@@ -71,6 +71,7 @@ const GameSystems = {
     this.census(d-1);
     if (last) this.ruinDayTick();   // arka ofisler yeniden dolu, kırılan kapılar onarıldı (js/ruins.js)
     if (d % this.dpy === 0) this.devYear(START_YEAR + d / this.dpy);   // yıl dönümü: kasabaların gelişimi
+    if (last && this.woodlots.size) Woodcutting.regrow(d);
     this.settleDay(d);
     this.memorialDay(d);
     if (this.world && this.world.setSeason(this.season)) {
@@ -1054,7 +1055,7 @@ const GameSystems = {
     };
     const staff = b.staffNpc && !b.staffNpc.dead && !b.staffNpc.remove ? b.staffNpc : null;
     const counter = (label) => {
-      if (staff || !b.staff) return { label, acts: [{ n: staff ? Tr`${staff.name} ile Konuş` : Tr('Hizmet Al'), fn: () => U.openBuilding(b) }] };
+      if (staff || !b.staff) return { label, acts: [{ hintId: 'counter.' + b.type, n: staff ? Tr`${staff.name} ile Konuş` : Tr('Hizmet Al'), fn: () => U.openBuilding(b) }] };
       const acts = [{ n: Tr('Tezgahta kimse yok'), fn: () => UI.feed(Tr('Tezgahın arkasında kimse yok.')) }];
       if (b.def.svc.includes('rob') && !this.bizOf(b)) acts.push({ n: Tr('Kasayı Boşalt'), fn: () => U.robStore(b, true) });
       return { label, acts };
@@ -1307,12 +1308,17 @@ const GameSystems = {
       }
       return t0 < t1;
     };
+    const terrain = typeof D3 !== 'undefined' && D3.on3D?.();
+    if (terrain) {
+      const d = Math.hypot(dx, dy);
+      if (d > 16 && W.ridgeHit(x1, y1, dx / d, dy / d, d) < d) return 0;
+    }
     const first = tx, firstY = ty;
     let v = 1;
     for (let guard = 0; guard < 4000; guard++) {
       if (tx >= 0 && ty >= 0 && tx < WW && ty < WH) {
         const idx = ty * WW + tx, sv = W.solid[idx];
-        if (sv && !isWaterT(W.tile[idx])) {
+        if (sv && !(terrain && sv === 4) && !isWaterT(W.tile[idx])) {
           if (sv === 3) { if (!W.doorOpen(idx)) return 0; }
           else if (sv >= 16) {
             const X = tx * 16, Y = ty * 16;
@@ -1350,6 +1356,7 @@ const GameSystems = {
   fireRay(ox, oy, ang, range, dmg, owner, opts = {}) {
     const dx = Math.cos(ang), dy = Math.sin(ang);
     const W = this.world;
+    const terrain = typeof D3 !== 'undefined' && D3.on3D?.();
     // duvar mesafesi
     let wallD = range;
     for (let s = 4; s < range; s += 4) {
@@ -1357,7 +1364,7 @@ const GameSystems = {
       const idx = (y >> 4) * WW + (x >> 4);
       if (x < 0 || y < 0 || x >= WW * TS || y >= WH * TS) { wallD = s; break; }
       const sv = W.solid[idx];
-      if (sv && !isWaterT(W.tile[idx])) {
+      if (sv && !(terrain && sv === 4) && !isWaterT(W.tile[idx])) {
         if (sv === 3) { if (W.doorOpen(idx)) continue; wallD = s; break; }
         if (sv >= 16) { if (W.isSolidPx(x, y)) { wallD = s; break; } continue; }
         const o = W.obj[idx];
@@ -1406,6 +1413,10 @@ const GameSystems = {
     }
     // ıskalayan mermi nişan noktasının biraz ötesinde yere saplanır (opts.gd): toz görünür yerde kalkar
     if (!hit && opts.gd && opts.gd < hd) hd = opts.gd;
+    if (terrain) {
+      const stop = W.ridgeHit(ox, oy, dx, dy, hd);
+      if (stop < hd) { hd = stop; hit = null; cover = true; }
+    }
     if (owner === this.player) this.suppress(ox, oy, dx, dy, hd, hit);   // yakınından mermi geçen düşman titrer (js/npccombat.js)
     const ex = ox + dx * hd, ey = oy + dy * hd;
     this.parts.tracer(ox, oy, ex, ey);
@@ -1427,8 +1438,8 @@ const GameSystems = {
       if (hit !== this.player && hit.dead && !was) {
         const W_ = WEAPONS[opts.weapon || (owner && owner.weapon)] || {}, pow = W_.pellets ? 120 : W_.kind === 'long' ? 85 : 60;
         Juice.knock(hit, ang, pow); Juice.hatOff(hit, ang, pow * 0.9);
-        if (owner === this.player) Juice.hitStop(hit.kind === 'animal' ? 0.045 : 0.065);
-      } else if (owner === this.player && hit !== this.player && dmg >= 40) Juice.hitStop(0.03);
+        if (owner === this.player) Juice.hitStop(hit.kind === 'animal' ? 0.032 : 0.04);
+      } else if (owner === this.player && hit !== this.player && dmg >= 40) Juice.hitStop(0.012);
       if (hit.kind === 'wagon' && Math.abs(ex - this.player.x) < 700) FX.impact(ex, ey, ang);
       if (owner === this.player && hit.dead && hd > 400) this.stat('longKills', 1);
     } else {
@@ -1511,7 +1522,7 @@ const GameSystems = {
     if (this.player.deadeye) this.stat('deadeyeKills', 1);
     this.qEvent('kill', n);
   },
-  playerDied(cause) {
+  playerDied(cause, by) {
     if (this.state !== 'play') return;
     this.state = 'dead';
     const CAUSES = { train: Tr('tren kazası'), fist: Tr('kavga'), fall: Tr('attan düşme'), patlama: Tr('patlama'), haydut: Tr('haydut kurşunu'), kanun: Tr('kanun adamlarının kurşunu'), avci: Tr('ödül avcısı kurşunu'), duello: Tr('düello kurşunu'), zehir: Tr('zehirlenme'), gocuk: Tr('göçük'),
@@ -1523,7 +1534,10 @@ const GameSystems = {
     if (this.player.riding) this.player.dismount();
     Audio_.stopMusic();
     Audio_.playMusic('death');
-    setTimeout(() => UI.showDeath(), 1800);
+    const P = this.player, D = Juice.playerFall(P, 'dead', cause, by);
+    setTimeout(() => {
+      if (this.state === 'dead' && this.player === P && P.lastFall === D) UI.showDeath();
+    }, 1800);
   },
 
   /* ================= SON ANLAR =================
@@ -1689,7 +1703,7 @@ const GameSystems = {
   /* (x, y) oyuncunun ekranında mı: 2B'de kamera dikdörtgeni; 3B'de eğik kameranın izdüşümü (yerde ya da baş hizasında) */
   inSight(x, y, pad = 0) {
     if (typeof D3 !== 'undefined' && D3.on3D && D3.on3D() && D3.w2s) {
-      const K = D3.state.cam, on = (h) => { const q = D3.w2s(x, y, h); return q[0] > -pad && q[0] < K.vw + pad && q[1] > -pad && q[1] < K.vh + pad; };
+      const K = D3.state.cam, on = (h) => { const q = D3.w2s(x, y, h + this.floorZ(x, y)); return q[0] > -pad && q[0] < K.vw + pad && q[1] > -pad && q[1] < K.vh + pad; };
       return on(0) || on(26);
     }
     return this.onScreen(x, y, pad);
@@ -1879,7 +1893,7 @@ const GameSystems = {
       if (w.rider === P) { P.x = w.x; P.y = w.y; }
       n++;
     }
-    if (!P.riding && !P.mountAnim && W.blocked(P.x, P.y, P.r, true)) {
+    if (!P.riding && !P.mountAnim && W.blocked(P.x, P.y, P.r, true, true)) {
       if (this._pStuck) {
         const ind = W.indoorPx(P.x, P.y);
         const f = this.spiralFree(P.x, P.y, 120, (x, y) => !W.blocked(x, y, P.r + 1) && W.indoorPx(x, y) === ind && !W.isWaterPx(x, y) ? [x, y] : null);
@@ -2453,15 +2467,29 @@ const GameSystems = {
   /* scan (px) verilirse etkileşim belirteçleri için tarama kipi (js/imarks.js): menzil scan olur, yalnız yaya hâlde
      çalışır ve bütün adaylar (her biri kalıcı anahtarıyla: varlık, karo sırası, bina...) dizi olarak döner. Su kenarı ve
      rafinerinin adayları anahtarsızdır (belirteç çıkmaz). */
-  findInteraction(scan) {
+  findInteraction(scan, toolsOnly = false) {
     const P = this.player, W = this.world;
+    const boat = this.skiff;
+    if (boat?.aboard) return scan ? null : Harbor.interaction(boat);
     if (scan && (P.passenger || P.carry || P.riding)) return null;
     // faytonda yolcuyken: yalnızca inmek
     if (P.passenger && this.trainRide) return this.trainRideInteraction();   // trende: E basılı tutulunca yol atlanır (js/trainride.js)
     if (P.passenger) return this.ride ? { x: P.x, y: P.y, riding: true, label: Tr`Özel Faytonun · ${this.ride.d.n}`, actions: [{ n: Tr('Faytondan İn'), fn: () => this.rideEnd(false) }] } : null;
     const cands = [], R = scan || 0;
     let ck = null;   // adayın anahtarı (tarama kipinde belirteç aynı şeye bağlı kalır)
-    const add = (x, y, label, actions, pri = 0, alt = null) => { const d = dist(P.x, P.y, x, y) - pri; cands.push({ x, y, label, actions, d, alt, key: ck }); };
+    const add = (x, y, label, actions, pri = 0, alt = null) => {
+      if (toolsOnly && !actions.some(a => a.toolId)) return;
+      const d = dist(P.x, P.y, x, y) - pri;
+      cands.push({ x, y, label, actions, d, alt, key: ck });
+    };
+    if (boat && !P.carry && !P.riding && !P.passenger && !P.rope && dist2(P.x,P.y,boat.x,boat.y) <= 38*38) {
+      ck = boat;
+      add(boat.x,boat.y,Tr('Kürekli Kayık'),[{ n:Tr('Kayığa Bin'), fn:()=>{
+        if (boat !== this.skiff || dist2(P.x,P.y,boat.x,boat.y)>38*38 || !Harbor.fits(W,boat.x,boat.y,boat.ang)) return;
+        boat.aboard = true; Harbor.movePlayer(boat,boat.ang);
+      } }],45);
+      ck = null;
+    }
     // kanun adamı tutuklamaya geliyorsa: teslim ol (uzaktan, at üstünden de; atlı kanun adamı geniş daireler çizer)
     const cop = this.arrestingCop(130);
     if (cop) return scan ? null : { x: cop.x, y: cop.y, far: true, label: cop.name + Tr(' (Kanun)'), actions: [{ n: Tr('Teslim Ol'), hold: 0.7, fn: () => this.surrender(cop) }, ...this.bribeActs(cop)] };
@@ -2489,7 +2517,7 @@ const GameSystems = {
     }
     if (!scan && this.closingForGuest(this.insideB)) {
       const b = this.insideB;
-      return { x: P.x, y: P.y, label: b.name, actions: [{ n: Tr('Dışarı Çık'), fn: () => this.leaveShop(b) }] };
+      return { x: P.x, y: P.y, label: b.name, urgent: true, actions: [{ n: Tr('Dışarı Çık'), fn: () => this.leaveShop(b) }] };
     }
     // varlıklar
     for (const e of this.ents) {
@@ -2505,7 +2533,7 @@ const GameSystems = {
           const acts = [{ n: Tr('Bin'), fn: () => P.mount(e) }, { n: Tr('Atı Okşa'), fn: () => { e.addBond(3); Audio_.neigh(); UI.feed(Tr`${e.name} mutlu görünüyor.`); } }];
           const st = this.homeStableNear(e.x, e.y);
           if (st) acts.push({ n: Tr('Atını Besle ve Dinlendir'), fn: () => this.homeRestHorse(st) });
-          if (P.has('horse_brush')) acts.push({ n: Tr('Fırçala'), fn: () => { e.addBond(5); e.dirty = 0; UI.feed(Tr`${e.name} tertemiz oldu.`); this.qEvent('brush', e); } });
+          if (P.has('horse_brush')) acts.push({ n: Tr('Fırçala'), toolId: 'horse_brush', fn: () => { e.addBond(5); e.dirty = 0; UI.feed(Tr`${e.name} tertemiz oldu.`); this.qEvent('brush', e); } });
           if (P.has('hay')) acts.push({ n: Tr('Saman Ver'), fn: () => this.consume('hay') });
           if (P.has('horse_tonic')) acts.push({ n: Tr('At Toniği Ver'), fn: () => this.consume('horse_tonic') });
           acts.push({ n: Tr('Heybeyi Aç'), fn: () => UI.openSatchel() });
@@ -2560,10 +2588,20 @@ const GameSystems = {
     for (let ty = ty0; ty <= ty0 + tRad * 2; ty++) for (let tx = tx0; tx <= tx0 + tRad * 2; tx++) {
       if (!W.inb(tx, ty)) continue;
       const i = ty * WW + tx, o = W.obj[i];
-      if (!o) continue;
+      if (!o && !this.woodlots.has(i)) continue;
       const ox = tx * TS + 8, oy = ty * TS + 8;
       if (dist2(P.x, P.y, ox, oy) > (R || 22) * (R || 22)) continue;
       ck = i;
+      if (!o) {
+        const a = Woodcutting.pickup(i, ox, oy);
+        if (a) add(ox, oy, Tr('Odun Yığını'), [a], 6);
+        continue;
+      }
+      // Ormandaki her gövde için uzaktan işaret ve kesim eylemi üretme.
+      if (!R && P.has('axe') && Woodcutting.cuttable(W,i) && Woodcutting.handsFree(P)) {
+        add(ox, oy, Tr('Ağaç'), [Woodcutting.action(i,ox,oy)], -5);
+        continue;
+      }
       // harabenin (ve mahzeninin) içindeki sandık, fıçı ve iskelet de aranır (js/ruins.js)
       if ((o === O.CRATE || o === O.BARREL || o === O.BONES) && W.bid[i] >= 0 && W.buildings[W.bid[i]].type === 'ruin' && W.buildingAtPx(P.x, P.y) === W.buildings[W.bid[i]]) {
         const fa = this.ruinFurn(W.buildings[W.bid[i]], o, i);
@@ -2580,7 +2618,7 @@ const GameSystems = {
         if (o === O.ARTIFACT) { add(ox, oy, Tr('Parlayan Bir Şey'), [{ n: Tr('İncele'), hold: 0.5, e: 1, kneel: 'inspect', check:available, fn: () => this.pickArtifact(i) }]); continue; }
         if (H.tool && !P.has(H.tool)) { add(ox, oy, Tr('Cevher Kayası'), [{ n: Tr('Kazma gerekli'), fn: () => UI.feed(Tr('Cevher kazmak için bir kazmaya ihtiyacın var.'), 'warn') }]); continue; }
         const kneel = H.tool ? null : o===O.APPLE ? 'fruit' : o===O.CROP ? 'crop' : 'pluck';
-        add(ox, oy, H.label.split(' ')[0], [{ n: H.label, hold: H.tool ? 2 : 0.6, e: H.tool ? 0 : 1, kneel, check:available, fn: () => this.harvest(i, o) }]);
+        add(ox, oy, H.label.split(' ')[0], [{ n: H.label, toolId: H.tool, hintId: 'harvest.' + o, hold: H.tool ? 2 : 0.6, e: H.tool ? 0 : 1, kneel, check:available, fn: () => this.harvest(i, o) }]);
         continue;
       }
       switch (o) {
@@ -2661,8 +2699,8 @@ const GameSystems = {
     for (const [dx, dy] of [[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10]]) { const t = W.tileAtPx(P.x + dx, P.y + dy); if (t === T.WATER || t === T.DEEP) { wx = P.x + dx; wy = P.y + dy; break; } if (t === T.HOTWATER) { add(P.x + dx, P.y + dy, Tr('Sıcak Kaynak'), [{ n: Tr('Kaplıcada Dinlen'), fn: () => this.hotSpring() }]); break; } }
     if (wx !== null) {
       const acts = [{ n: Tr('Su İç'), fn: () => this.drinkWater(false) }, { n: Tr('Matarayı Doldur'), fn: () => this.fillCanteen() }, { n: Tr('Yıkan'), hold: 2.05, kneel: 'wash', fn: () => this.wash(wx,wy) }];
-      if (P.has('fishing_rod')) acts.push({ n: Tr('Balık Tut'), fn: () => UI.startFishing() });
-      if (P.has('gold_pan')) acts.push({ n: Tr('Altın Ele'), hold: 3, kneel: 'pan', fn: () => this.panGold() });
+      if (P.has('fishing_rod')) acts.push({ n: Tr('Balık Tut'), toolId: 'fishing_rod', fn: () => UI.startFishing() });
+      if (P.has('gold_pan')) acts.push({ n: Tr('Altın Ele'), toolId: 'gold_pan', hold: 3, kneel: 'pan', fn: () => this.panGold() });
       add(wx, wy, onT === T.WATER ? Tr('Nehir') : Tr('Su Kenarı'), acts, -6);
     }
     // binalar: kapılar
@@ -2684,7 +2722,7 @@ const GameSystems = {
       }
       if (this.doorOpen(b)) continue;
       if (b.shut) { add(b.door.x, b.door.y, b.name, [{ n: Tr('Tahta Perdeli'), fn: () => UI.feed(Tr`${b.name} kapanmış; kapısına ve pencerelerine tahta çakılmış.`) }], 5); continue; }
-      const pickA = P.has('lockpick') ? [{ n: Tr('Maymuncukla Aç'), fn: () => UI.openLockpick(b) }] : [];
+      const pickA = P.has('lockpick') ? [{ n: Tr('Maymuncukla Aç'), toolId: 'lockpick', fn: () => UI.openLockpick(b) }] : [];
       if (b.type === 'mansion') { add(b.door.x, b.door.y, b.name, [{ n: Tr('Malikaneyi İncele'), fn: () => UI.openMansion(b) }, ...pickA], 5); continue; }
       if (b.type === 'club') { add(b.door.x, b.door.y, b.name, [{ n: Tr('Kapı Görevlisiyle Konuş'), fn: () => UI.openClubJoin(b) }], 5); continue; }
       if (b.home !== undefined) { add(b.door.x, b.door.y, Tr('Mühürlü Kapı'), [{ n: Tr('Mührü Oku'), fn: () => UI.feed(Tr('İlçe mührü: tapusuz yapı. Tapuya bağlanana kadar girmek yasak.'), 'warn') }, ...pickA, { n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) }], 5); continue; }
@@ -2699,7 +2737,7 @@ const GameSystems = {
     if (P.has('treasure_map') && this.treasure) {
       const tr = this.treasure;
       ck = tr;
-      if (dist2(P.x, P.y, tr.x, tr.y) < (R || 28) * (R || 28)) add(tr.x, tr.y, Tr('Taze Toprak'), [{ n: P.has('shovel') ? Tr('Kaz') : Tr('Kürek gerekli'), hold: P.has('shovel') ? 3 : 0, fn: () => this.digTreasure() }], 6);
+      if (dist2(P.x, P.y, tr.x, tr.y) < (R || 28) * (R || 28)) add(tr.x, tr.y, Tr('Taze Toprak'), [{ toolId: 'shovel', n: P.has('shovel') ? Tr('Kaz') : Tr('Kürek gerekli'), hold: P.has('shovel') ? 3 : 0, fn: () => this.digTreasure() }], 6);
     }
     if (!cands.length) return null;
     if (R) return cands;
@@ -2708,7 +2746,19 @@ const GameSystems = {
     const face = P.ang;
     for (const c of cands) { const dd = dist(P.x, P.y, c.x, c.y), da = Math.abs(angDiff(face, Math.atan2(c.y - P.y, c.x - P.x))); c.d += da * 4 * Math.min(1, dd / 8); }
     cands.sort((a, b) => a.d - b.d);
-    return cands[0];
+    return toolsOnly ? cands : cands[0];
+  },
+  // Çarktaki bütün aletler için tek yakınlık taraması. Normal etkileşimlerin
+  // menzil ve yön sırasını koru. Kayık gibi özel durumlar tek hedef döndürür.
+  toolTargets() {
+    const targets = new Map(), hits = this.findInteraction(0, true);
+    if (!hits) return targets;
+    for (const target of Array.isArray(hits) ? hits : [hits]) {
+      for (const action of target.actions) {
+        if (action.toolId && !targets.has(action.toolId)) targets.set(action.toolId, {target, action});
+      }
+    }
+    return targets;
   },
   /* At ya da araba üstündeyken konuşulacak kişi: baktığı yöne göre en yakın yaya, atlı ya da araba sürücüsü ve
      onunla eyerden yapılabilen eylemler (mt: selam, karşılık, özür, sohbet). Bina içindekiler sayılmaz; yoksa null */
@@ -2986,18 +3036,19 @@ const GameSystems = {
     if (o === O.ORE) {
       const r = Math.random();
       const item = r < 0.08 ? 'gold_nugget' : r < 0.35 ? 'silver_ore' : 'iron_ore';
-      P.addItem(item, item === 'gold_nugget' ? 1 : n);
+      if (!P.addItem(item, item === 'gold_nugget' ? 1 : n)) return false;
       if (item === 'gold_nugget') this.stat('nuggets', 1);
       P.energy = Math.max(0, P.energy - 3);
       this.advanceClock(20);
       this.skillXp('strength', 3);
       Audio_.thud(0.4);
     } else {
-      if (!P.addItem(H.item, n)) return;
+      if (!P.addItem(H.item, n)) return false;
       if (isHerbO(o)) { this.stat('herbs', 1); this.skillXp('survival', 1.5); }
       Audio_.ui('pick');
     }
     W.harvested.set(i, this.day + H.re);
+    return true;
   },
   pickArtifact(i) {
     const P = this.player, W = this.world;
@@ -3162,16 +3213,21 @@ const GameSystems = {
     const P = this.player, W = this.world;
     const e = W.elev[((P.y >> 4) * WW) + (P.x >> 4)] / 255;
     const h = W.climateAt(P.x, P.y);
+    if (P.count('gold_nugget') >= P.cap('gold_nugget')) {
+      UI.feed(Tr`Çantada yer yok: ${ITEMS.gold_nugget.n}`, 'warn');
+      return false;
+    }
     const ch = 0.08 + e * 0.35 + (h < 0.35 ? 0.08 : 0);
     this.advanceClock(40);
     P.energy = Math.max(0, P.energy - 3);
     if (Math.random() < ch) {
       const n = this.hasPerk('gold') ? 2 : 1;
-      P.addItem('gold_nugget', n);
-      this.stat('nuggets', n);
+      const received = P.addItem('gold_nugget', n);
+      this.stat('nuggets', received);
       Audio_.ui('cash');
     } else UI.feed(Tr('Elekte sadece çamur ve çakıl var...'));
     this.skillXp('survival', 2);
+    return true;
   },
   hotSpring() {
     const P = this.player;
@@ -3327,7 +3383,10 @@ const GameSystems = {
     P.deadeye = false; P.aiming = false; P.sprinting = false; P.crouch = false; P.retchT = 0; P.vx = P.vy = 0;
     this.stat('faints', 1);
     Audio_.thud(0.5);
-    UI.fade(() => this.faintWake(cause), Tr('Bayıldın...'));
+    const D = Juice.playerFall(P, 'faint', cause);
+    UI.fade(() => {
+      if (this.state === 'faint' && this.player === P && P.lastFall === D) this.faintWake(cause);
+    }, Tr('Bayıldın...'), false, true);
   },
   faintWake(cause) {
     // iki rastlantı en başta: baygın kalınan saat ve yardımın gelip gelmediği
@@ -3344,7 +3403,9 @@ const GameSystems = {
     const d = town ? dist(P.x, P.y, town.cx, town.cy) : Infinity;
     const help = this.law.level > 0 || !doc ? 0 : d < 2500 ? 0.75 : d < 7000 ? 0.5 : 0.3;
     this.state = 'play';
-    Juice.rise(P, 1.25, 0.45);   // ekran açılınca bir an yatar, sonra doğrulup kalkar
+    Juice.rise(P, 1.25, 0.45, { a0: P.lastFall?.dir ?? P.ang });
+    P.rise.fromDown = true;
+    P.lastFall = null;   // ekran açılınca bir an yatar, sonra doğrulup kalkar
     let msg;
     if (roll < help) {
       // yoldan geçen biri doktora götürür: doktor ayıltır, zehri ve hastalığı tedavi eder
@@ -3403,6 +3464,7 @@ const GameSystems = {
     if (!this.camp) { this.camp = new Camp(H.x, H.y + 14); this.camp.hideout = true; this.addEnt(this.camp); }
   },
   setupCamp() {
+    if (this.skiff?.aboard) { UI.feed(Tr('Önce kıyıya çık.'),'warn'); return; }
     // kendi evinin içinde kamp tuşu evi düzenler (js/homestead.js)
     const hm = typeof this.homeEditable === 'function' ? this.homeEditable() : null;
     if (hm) { this.homeEditStart(hm); return; }
@@ -3548,7 +3610,7 @@ const GameSystems = {
   },
   saveCamps() {
     const C = this.camp;
-    return { own: C && !C.hideout && !C.remove ? { x: Math.round(C.x), y: Math.round(C.y), seen: C.seen } : null, dyn: this.dynCamps, gone: this.campsGone, seq: this.dynCampSeq || 0 };
+    return { own: C && !C.hideout && !C.remove ? { x: Math.round(C.x), y: Math.round(C.y), seen: C.seen, stokedUntil: C.stokedUntil } : null, dyn: this.dynCamps, gone: this.campsGone, seq: this.dynCampSeq || 0 };
   },
   loadCamps(d) {
     this.dynCamps = []; this.campsGone = {}; this.dynCampSeq = 0;
@@ -3557,6 +3619,6 @@ const GameSystems = {
     this.campsGone = d.gone || {};
     for (const r of d.dyn || []) { this.dynCamps.push(r); this.addDynCamp(r); }
     for (const p of this.world.pois) if (p.kind === 'camp' && !p.dyn && this.campsGone[p.id] !== undefined) { this.unstampCamp(p); p.gone = true; }
-    if (d.own) { const C = new Camp(d.own.x, d.own.y); C.seen = d.own.seen; this.camp = C; this.addEnt(C); }
+    if (d.own) { const C = new Camp(d.own.x, d.own.y); C.seen = d.own.seen; C.stokedUntil = d.own.stokedUntil; this.camp = C; this.addEnt(C); }
   },
 };

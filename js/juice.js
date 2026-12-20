@@ -32,7 +32,11 @@ const Juice = {
   /* Ateş edenin tersine kısa tepme: oyuncu sprite'ı ve kamera */
   recoil(e, ang, k) {
     e.rec = { x: -Math.cos(ang) * k, y: -Math.sin(ang) * k };
-    if (e === G.player && this.motion) { G.fx.kx = (G.fx.kx || 0) - Math.cos(ang) * k * 1.6; G.fx.ky = (G.fx.ky || 0) - Math.sin(ang) * k * 1.6; }
+    if (e === G.player && this.motion) {
+      const impulse = k * (e.aiming ? 0.72 : 1.1);
+      G.fx.kx = (G.fx.kx || 0) - Math.cos(ang) * impulse;
+      G.fx.ky = (G.fx.ky || 0) - Math.sin(ang) * impulse;
+    }
   },
   /* Vuruş yönünde savrulma (ölen kişi/hayvan kayarak düşer, kan izi bırakır) */
   knock(e, ang, pow) {
@@ -213,23 +217,32 @@ const Juice = {
     const W = G.world; let best = null, bn = 0;
     for (let i = 0; i < 24; i++) {
       const a = i / 24 * TAU; let n = 0;
-      for (let d = 8; d <= 40; d += 4) { const t = W.tileAtPx(P.x + Math.cos(a) * d, P.y + Math.sin(a) * d); if (t === T.WATER || t === T.DEEP) n++; }
+      for (let d = 8; d <= 40; d += 4) { if (Harbor.water(W,P.x + Math.cos(a) * d,P.y + Math.sin(a) * d)) n++; }
       if (n > bn || (n === bn && n > 0 && Math.abs(angDiff(P.ang, a)) < Math.abs(angDiff(P.ang, best)))) { bn = n; best = a; }
     }
     if (best !== null) P.ang = best;
   },
   fishDist(pw) { return 14 + 26 * pw; },   // şamandıranın düştüğü yer (atış gücüyle; sıçrama da orada)
+  castRange(p,power) {
+    const c = Math.cos(p.ang), s = Math.sin(p.ang);
+    const max = this.fishDist(power) + (G.skiff?.aboard ? 7 : 0);
+    for (let d=max; d>=(G.skiff?.aboard ? 20 : 8); d-=1) {
+      if (Harbor.water(G.world,p.x+c*d,p.y+s*d)) return d;
+    }
+    return 0;
+  },
   fishTick(F, dt) {
     const st = F.st;
     F.vt += dt;
+    if (st.phase === 'reel' && st.winding) F.crank = (F.crank || 0) + dt * 13;
     if (F.ph !== st.phase) {
       F.ph = st.phase; F.p0 = F.vt;
       if (st.phase === 'end') F.caught = !!st.fish && st.dist <= 0 && st.tension < 1;
       else if (st.phase === 'cast') F.caught = false;
     }
   },
-  fishDraw(ctx, P, F) {
-    const st = F.st, ph = st.phase, u = F.vt - F.p0, c = Math.cos(P.ang), s = Math.sin(P.ang), pw = Math.max(0.15, st.power || 0);
+  fishDraw(ctx, P, F, project) {
+    const st = F.st, ph = st.phase, u = ph === F.ph ? F.vt - F.p0 : 0, c = Math.cos(P.ang), s = Math.sin(P.ang), pw = Math.max(0.15, st.power || 0);
     const [bx, by] = this.locPt(P.x, P.y, P.ang, 5.8, 1.4);   // sap sağ elde
     // kamışın açısı (gövdeye göre) ve izdüşüm boyu: geriye kalkınca kısalır; sararken gerginlikle eğilir
     let ra = 0.15, len = 12;
@@ -237,17 +250,24 @@ const Juice = {
     else if (ph === 'wait' && u < 0.25) { const k = 1 - u / 0.25; ra = 0.15 + k * pw * 2.5; len = 12 - k * pw * 5; }
     else if (ph === 'bite') ra = 0.15 + Math.sin(u * 30) * 0.07;
     // şamandıra: atış noktası; sararken oyuncuya yaklaşır, balık sağa sola kaçar (kamışın ucu misinaya doğru eğilir)
-    const dk = ph === 'reel' ? clamp(st.dist, 0, 1.2) : 1, D = Math.max(9, this.fishDist(pw) * dk), sw = ph === 'reel' ? Math.sin(F.vt * 1.3) * 7 * Math.min(1, dk + 0.2) : 0;
-    const fx = P.x + c * D - s * sw, fy = P.y + s * D + c * sw;
-    const bend = ph === 'reel' ? clamp(st.tension, 0, 1) : ph === 'bite' ? 0.25 : 0;
-    let A = P.ang + ra;
-    if (bend) A += angDiff(A, Math.atan2(fy - by, fx - bx)) * 0.7 * bend;
-    const L = len * (1 - 0.18 * bend), tx = bx + Math.cos(A) * L, ty = by + Math.sin(A) * L - bend * 1.5;
-    const mx = bx + Math.cos(P.ang + ra) * L * 0.55, my = by + Math.sin(P.ang + ra) * L * 0.55;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = '#4a3018'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(mx, my, (mx + tx) / 2, (my + ty) / 2); ctx.stroke();
-    ctx.strokeStyle = '#7a5a34'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo((mx + tx) / 2, (my + ty) / 2); ctx.quadraticCurveTo(mx + (tx - mx) * 0.75, my + (ty - my) * 0.75, tx, ty); ctx.stroke();
-    ctx.lineCap = 'butt';
+    const dk = ph === 'reel' ? clamp(st.dist, 0, 1.2) : 1, D = Math.max(G.skiff?.aboard ? 20 : 8, (st.range || this.fishDist(pw)) * dk), sw = ph === 'reel' ? Math.sin(F.vt * 1.3) * 7 * Math.min(1, dk + 0.2) : 0;
+    let fx = P.x + c * D - s * sw, fy = P.y + s * D + c * sw;
+    let tx, ty;
+    if (project) {
+      [tx,ty] = F.tip;
+      [fx,fy] = project(fx,fy,.25);
+    } else {
+      const bend = ph === 'reel' ? clamp(st.tension, 0, 1) : ph === 'bite' ? 0.25 : 0;
+      let A = P.ang + ra;
+      if (bend) A += angDiff(A, Math.atan2(fy - by, fx - bx)) * 0.7 * bend;
+      const L = len * (1 - 0.18 * bend);
+      tx = bx + Math.cos(A) * L; ty = by + Math.sin(A) * L - bend * 1.5;
+      const mx = bx + Math.cos(P.ang + ra) * L * 0.55, my = by + Math.sin(P.ang + ra) * L * 0.55;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#4a3018'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(mx, my, (mx + tx) / 2, (my + ty) / 2); ctx.stroke();
+      ctx.strokeStyle = '#7a5a34'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo((mx + tx) / 2, (my + ty) / 2); ctx.quadraticCurveTo(mx + (tx - mx) * 0.75, my + (ty - my) * 0.75, tx, ty); ctx.stroke();
+      ctx.lineCap = 'butt';
+    }
     const line = (x, y, sag) => { ctx.strokeStyle = 'rgba(235,235,225,0.75)'; ctx.lineWidth = 0.35; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.quadraticCurveTo((tx + x) / 2, (ty + y) / 2 + sag, x, y); ctx.stroke(); };
     const ring = (x, y, r, a) => { ctx.strokeStyle = `rgba(230,240,245,${a})`; ctx.lineWidth = 0.45; ctx.beginPath(); ctx.ellipse(x, y + 0.4, r, r * 0.55, 0, 0, TAU); ctx.stroke(); };
     const bob = (x, y, sub) => {
@@ -259,9 +279,9 @@ const Juice = {
       // şamandıra yay çizip suya iner
       const k = clamp((u - 0.1) / 0.4, 0, 1), x = tx + (fx - tx) * k, y = ty + (fy - ty) * k - Math.sin(k * Math.PI) * 9;
       line(x, y, 0); bob(x, y, 0);
-      if (k >= 1) ring(fx, fy, 1.5 + (u - 0.5) * 6, 0.6);
       return;
     }
+    if (ph === 'wait' && u < .86) ring(fx,fy,1.4 + (u-.5)*12,.64*(.86-u)/.36);
     if (ph === 'end') {
       if (!F.caught) return;   // misina sarıldı ya da koptu
       // misinanın ucunda balık çırpınır
@@ -295,23 +315,49 @@ const Juice = {
      oturduğu yerden geriye yığılır. Kalkmanın tersi; yalnız görünüş (ceset ilk andan ceset sayılır). Patlamada savrulur,
      eyerden vurulan düşer, yerde yatan zaten yatıyor: bunlarda oynamaz. */
   DIE_T: 0.8,
-  die(e, how, ps) {
+  // Saldırganın tersine, yönü bilinmiyorsa sırtüstü.
+  fallDirection(e, by) {
+    return Number.isFinite(by?.x) && Number.isFinite(by.y) && (by.x !== e.x || by.y !== e.y)
+      ? Math.atan2(e.y - by.y, e.x - by.x) : e.ang + Math.PI;
+  },
+  playerFall(P, mode, cause, by) {
+    const soft = mode === 'faint' || ['hunger', 'thirst', 'heat', 'cold', 'sick', 'tired', 'zehir'].includes(cause);
+    const k0 = P.sitAt ? 0.5 : P.rise ? clamp(P.rise.t / P.rise.dur, 0, 1) : 1;
+    P.mountAnim = P.rise = P.sitAt = null;
+    P.aiming = false;
+    return P.lastFall = { mode, soft, start: performance.now(), t: 0, dur: soft ? 1.12 : 0.9,
+      k0, face: P.ang, dir: this.fallDirection(P, by) };
+  },
+  playerDrop(P) {
+    // Bayılmada dünya saati durur. Geçiş ve kararma aynı gerçek zamanı izler.
+    const D = P.lastFall;
+    if (!D || G.state !== D.mode) return null;
+    D.t = Math.min(D.dur, (performance.now() - D.start) / 1000);
+    return D;
+  },
+  unconscious(e, by) {
+    if (e.fall || e.hop || e.mounted || e.held) return;
+    e.collapse = { t: 0, dur: 0.95, k0: 1, face: e.ang, soft: true };
+    e.ang = this.fallDirection(e, by);
+    e.rise = null;
+  },
+  die(e, how, ps, by) {
     if (how === 'explosion' || e.fall || e.hop || e.mounted || e.bound || !this.near(e)) return;
     if (ps === 'hurt' || ps === 'sleep' || ps === 'downed' || ps === 'lassoed' || ps === 'tied') return;
     const sit = ps === 'sit';
-    e.die = { t: 0, dur: sit ? 0.5 : this.DIE_T, k0: sit ? 0.5 : 1 };
-    e.ang += Math.PI;   // sırtüstü düşer (baş geriye); kurşun savurursa yönü knock belirler
+    e.die = { t: 0, dur: sit ? 0.5 : this.DIE_T, k0: sit ? 0.5 : 1, face: e.ang };
+    e.ang = this.fallDirection(e, by);   // sırtüstü düşer (baş geriye); kurşun savurursa yönü knock belirler
     e.rise = null;
   },
-  diePose(e) {
-    const D = e.collapse || e.die, k = D.k0 * (1 - Math.min(1, D.t / D.dur)), p = this._dp || (this._dp = { stage: '', ang: 0, q: 0 }), face = e.ang + Math.PI;
-    if (k < 0.14) { p.stage = 'lie'; p.ang = e.ang; p.q = 0; }
+  diePose(e, D = e.collapse || e.die) {
+    const dir = D.dir ?? e.ang, k = D.k0 * (1 - Math.min(1, D.t / D.dur)), p = this._dp || (this._dp = { stage: '', ang: 0, q: 0 }), face = dir + Math.PI;
+    if (k < 0.14) { p.stage = 'lie'; p.ang = dir; p.q = 0; }
     else if (k < 0.5) { p.stage = 'sit'; p.ang = face; p.q = (k - 0.14) / 0.36; }
     else if (k < 0.76) { p.stage = 'kneel'; p.ang = face; p.q = 0; }
     else { p.stage = 'stagger'; p.q = (k - 0.76) / 0.24; p.ang = face + (1 - p.q) * 0.35 * (e.id % 2 ? 1 : -1); }   // sendelerken gövde döner
     return p;
   },
-  dieSt(p) { return p.stage === 'sit' ? { sit: p.q } : p.stage === 'kneel' ? { kneel: 'clutch' } : p.q > 0.55 ? {} : { crouch: true }; },
+  dieSt(p) { return p.stage === 'lie' ? { lying: true, noPool: true } : p.stage === 'sit' ? { sit: p.q } : p.stage === 'kneel' ? { kneel: 'clutch' } : p.q > 0.55 ? {} : { crouch: true }; },
   // uyuyanın başından yükselen "z"ler (iki çizici ortak; dünya koordinatında)
   sleepZ(ctx, e) {
     const a = e.ang + Math.PI, hx = e.x + Math.cos(a) * 6, hy = e.y + Math.sin(a) * 6 - 3;
@@ -493,7 +539,7 @@ const Juice = {
   locPt(x, y, ang, lx, ly) { const c = Math.cos(ang), s = Math.sin(ang); return [x + c * lx - s * ly, y + s * lx + c * ly]; },
   throwOver(ctx, x, y, ang, wk, swing, skin) {
     if (swing > 0) return;
-    if (wk === 'lasso' && typeof D3 !== 'undefined' && D3.on3D && D3.on3D()) return;   // 3B'de ilmek gerçek yükseklikte, baş üstünde (Rope.overhead3D)
+    if (typeof D3 !== 'undefined' && D3.on3D && D3.on3D()) return;   // 3B'de dinamit elde, kement baş üstünde
     if (wk === 'lasso') {
       // ilmek eli çevresinde döner (el ilmeğin kenarında); kısa ip elden düğüme gider, düğüm dönüşü belli eder
       const [hx, hy] = this.locPt(x, y, ang, 1.2, 2.4), a = G.t * 12, R = 4.4, cx = hx + Math.cos(a) * R, cy = hy + Math.sin(a) * R;

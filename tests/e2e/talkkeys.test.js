@@ -21,16 +21,24 @@ module.exports = {
 
     await t.step('yayayken kişinin önünde E Selamla, Q Kışkırt; Q ile kışkırtılır', async () => {
       await p.evaluate(() => { window.N = KT.put('town'); G.honor = 0; });
-      await t.sleep(300);
+      await p.waitForFunction(() => UI.curInteract?.key === N, null, { timeout: 4000 });
       const r = await p.evaluate(() => ({ lines: KT.lines(), acts: G.findInteraction().actions.map(a => a.n) }));
       t.ok(r.acts.includes('Selamla') && r.acts.includes('Kışkırt'), 'eylemler', r.acts);
       t.ok(r.lines.some(l => /Selamla$/.test(l)) && r.lines.some(l => /^Q.*Kışkırt$/.test(l)), 'istemde E Selamla ve Q Kışkırt', r.lines);
       t.ok(!r.lines.some(l => /Seçenekler/.test(l)), 'başka seçenek yokken seçenekler satırı yok', r.lines);
-      await p.keyboard.press('KeyQ'); await t.sleep(250);
+      await p.keyboard.press('KeyQ');
+      await p.waitForFunction(() => UI.curInteract?.key === N && G.honor < 0, null, { timeout: 4000 });
       const q = await p.evaluate(() => ({ honor: G.honor, sub: (document.getElementById('subtitle') || {}).textContent || '', state: N.state, de: !!G.player.deadeye }));
       t.near(q.honor, -0.5, 0.001, 'kışkırtma onuru biraz düşürür');
       t.ok(/: /.test(q.sub) && !q.de, 'laf atılır ve karşılık gelir (altyazı), Odak açılmaz', q);
       t.ok(q.state === 'flee' || q.state === 'fightFist', 'kişi tepki verir', q.state);
+      const next = await p.evaluate(() => {
+        window.N = KT.put('town');
+        UI._scanT = 0; UI.interactUpdate(.016);
+        return {lines: KT.lines(), usable: UI.qAct(UI.curInteract)?.n === 'Kışkırt'};
+      });
+      t.ok(next.usable && next.lines.some(l => /Selamla$/.test(l)) && !next.lines.some(l => /Kışkırt/.test(l)),
+        'başka bir kişide öğrenilen Q gizlenirken E görünür ve Q hâlâ kullanılabilir', next);
     });
 
     await t.step('X ile açılan seçeneklerde kışkırtma yok (atlı yolcu: Selamla, Attan İndir)', async () => {
