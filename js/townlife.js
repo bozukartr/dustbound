@@ -1183,7 +1183,7 @@ const TownLifeSystems = {
     if (r.inside && r.inside !== 'away') {
       // içeriden çıkar: açık yapıda kapının iç yanında belirip kapıdan yürüyerek çıkar (kilitli evin kapısında belirir)
       const ib = r.inside, inn = ib.enter && ib.type !== 'house' && ib.home === undefined && !(ib.def && ib.def.lock) && this.doorOpen(ib);
-      x = ib.door.x + rnd(-2, 2); y = inn ? ib.door.y - 12 : ib.door.y + 4;
+      const [dx,dy]=Facade.vector(ib.facing,rnd(-2,2),inn?-12:4);x=ib.door.x+dx;y=ib.door.y+dy;
     }
     else if (r.inside === 'away') { const g = pick(t.gates); x = g.x * TS + 8; y = g.y * TS + 8; }
     else {
@@ -1273,7 +1273,7 @@ const TownLifeSystems = {
     }
     switch (p.act) {
       case 'home': case 'in': case 'saloon': case 'shelter': case 'church': case 'school': case 'errand':
-        e.goal = { x: p.b.door.x, y: p.b.door.y + 3, kind: 'door', b: p.b }; break;
+        { const [dx,dy]=Facade.vector(p.b.facing,0,3);e.goal={x:p.b.door.x+dx,y:p.b.door.y+dy,kind:'door',b:p.b};break; }
       case 'away': { const gt = t.gates.reduce((a, g) => dist2(g.x * TS, g.y * TS, e.x, e.y) < dist2(a.x * TS, a.y * TS, e.x, e.y) ? g : a, t.gates[0]); e.goal = { x: gt.x * TS + 8, y: gt.y * TS + 8, kind: 'gate' }; break; }
       case 'haul': { const bs = t.buildings.filter(b => b.enter && b.type !== 'house' && !b.shut); const b = pick(bs); e.goal = b ? { x: b.door.x + rnd(-8, 8), y: b.door.y + 8, kind: 'spot', pause: [3, 6], toggle: 'crate' } : street(); break; }
       case 'sweep': e.goal = street(140); if (e.goal) e.goal.pause = [2, 5]; e.carry2 = 'broom'; break;
@@ -1353,7 +1353,7 @@ const TownLifeSystems = {
       if (s) { e.goal = { x: s.x, y: s.y, kind: 'inside', b, role: 'shop' }; return true; }
     }
     // kapıdan bir iki adım içeri
-    e.goal = { x: b.door.x + rnd(-3, 3), y: b.door.y - 26, kind: 'inside', b, role: 'enter' };
+    const [dx,dy]=Facade.vector(b.facing,rnd(-3,3),-26);e.goal={x:b.door.x+dx,y:b.door.y+dy,kind:'inside',b,role:'enter'};
     return true;
   },
   /* İçerideki yere vardı */

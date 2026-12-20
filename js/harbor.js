@@ -23,6 +23,10 @@ const Harbor = {
   launchSite(b) {
     // Trace inwards from the open ocean, never from a lake beside the town.
     const w = G.world, gulf = b.town === 'bayounoir', a = gulf ? Math.PI / 2 : 0;
+    if(b.harborPier){
+      const {x,y}=b.harborPier;
+      if(this.fits(w,x,y,0))return {x,y,ang:0};
+    }
     let best = null, score = Infinity;
     for (let n = 0; n <= 96; n++) {
       const lane = (gulf ? b.x : b.y) + (n % 2 ? -1 : 1) * Math.ceil(n / 2);

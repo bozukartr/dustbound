@@ -1000,7 +1000,7 @@ const GameSystems = {
      sarsıntı ve kıymık, 3B'de kapı kanadı sarsılır; üçüncüde kapı içe savrulur, gürültü kasabaya yayılır */
   breakDoor(b) {
     if (this.doorBash) return;
-    const P = this.player, x = b.door.x + 8, y = b.door.y + 4;
+    const P = this.player, [dx,dy]=Facade.vector(b.facing,0,-6), x=b.door.x+dx, y=b.door.y+dy;
     if (P.riding) { P.dismount(); P.mountAnim = null; }
     P.aiming = false; P.vx = P.vy = 0; P.ang = Math.atan2(y - P.y, x - P.x);
     this.doorBash = { b, t: 0, n: 0, x, y };
@@ -2468,6 +2468,7 @@ const GameSystems = {
      çalışır ve bütün adaylar (her biri kalıcı anahtarıyla: varlık, karo sırası, bina...) dizi olarak döner. Su kenarı ve
      rafinerinin adayları anahtarsızdır (belirteç çıkmaz). */
   findInteraction(scan, toolsOnly = false) {
+    if(this.upB?.depth) return Underground.targets(this,this.upB,scan,toolsOnly);
     const P = this.player, W = this.world;
     const boat = this.skiff;
     if (boat?.aboard) return scan ? null : Harbor.interaction(boat);
@@ -2583,7 +2584,17 @@ const GameSystems = {
     }
     // olay arabası
     for (const ev of this.events) if (ev.wagon && !ev.done && dist2(P.x, P.y, ev.wagon.x, ev.wagon.y) < (R || 30) * (R || 30) && (ck = ev)) add(ev.wagon.x, ev.wagon.y, Tr('Kırık Araba'), [{ n: Tr('Tekerleği Tamir Et'), hold: 3, kneel: 'work', fn: () => { ev.done = true; this.earn(rnd(0.25, 1), Tr('Tamir')); this.addHonor(4); this.stat('helped', 1); UI.subtitle(Tr('Yolcu'), Tr('Allah razı olsun dostum!'), 3); this.skillXp('strength', 5); } }]);
+    for(const port of W._ports||[]){
+      const {x,y}=port.harborPier,px=x-3*TS;
+      if(dist2(P.x,P.y,px,y)<(R||30)**2){
+        const offer=Harbor.offer(port);ck=port;
+        add(px,y,Tr('Saint Clement · Doğu Rıhtımı'),[{n:offer.label+(offer.right?' · '+offer.right:''),fn:offer.fn}],6);ck=null;
+      }
+    }
     // Editor interactions also cover empty tiles (notes and buried caches).
+    Underground.surface(this,W.buildingAtPx(P.x,P.y),R,(x,y,label,actions,pri)=>{
+      ck='furniture:'+x+','+y; add(x,y,label,actions,pri); ck=null;
+    });
     FixedWorld.nearby(this, R, (x,y,label,actions,pri,id) => {
       ck = id; add(x,y,label,actions,pri); ck = null;
     });
@@ -2598,6 +2609,8 @@ const GameSystems = {
       if (site && site.object === o && (!site.building || !W.buildings[W.bid[i]]?.floor)) continue;
       const ox = tx * TS + 8, oy = ty * TS + 8;
       if (dist2(P.x, P.y, ox, oy) > (R || 22) * (R || 22)) continue;
+      const secret=W.buildings[W.bid[i]]?.secret;
+      if(secret && (secret.a===i || secret.z===i)) continue;
       ck = i;
       if (!o) {
         const a = Woodcutting.pickup(i, ox, oy);
@@ -2680,7 +2693,7 @@ const GameSystems = {
           break;
         default:
           if (isFurnO(o) && W.bid[i] >= 0) {
-            const fi = o === O.IBLOCK ? (W.obj[i - WW] === O.BED ? i - WW : i - 1) : i, fo = W.obj[fi];
+            const step=Facade.step(W.buildings[W.bid[i]]), fi = o === O.IBLOCK ? (W.obj[i-step] === O.BED ? i-step : i-1) : i, fo = W.obj[fi];
             if (fo !== O.RDOOR && !this.upSameRoom(W.buildings[W.bid[i]], fi)) break;   // üst katta duvarın öbür yanındaki eşya
             const room = W.buildings[W.bid[i]];
             if (this.tradingHouse(room) && room !== W.buildingAtPx(P.x, P.y)) break;
@@ -2723,7 +2736,7 @@ const GameSystems = {
           if (b.type === 'hermit' && !this.heirFound('hl_musicbox') && b === this.heirHermitB()) acts.push({ n: Tr('Müzik Kutusunu Sor'), fn: () => this.heirHermit() });   // js/heirlooms.js
           add(b.door.x, b.door.y, b.name, acts, 5);
         }
-        else if (b.type === 'mineentrance') add(b.door.x, b.door.y, b.name, [{ n: Tr('Madene Gir'), hold: 1, fn: () => this.exploreMine(b) }], 5);
+        else if (b.type === 'mineentrance') add(b.door.x, b.door.y, b.name, [{ n: b.cave ? Tr('Mağaraya gir') : Tr('Madene Gir'), hold: 1, nofade:true, fn: () => this.exploreMine(b) }], 5);
         else if (b.type === 'lighthouse') add(b.door.x, b.door.y, b.name, [{ n: Tr('Fenere Tırman'), hold: 1, fn: () => this.climbLighthouse(b) }], 5);
         continue;
       }
@@ -3189,25 +3202,7 @@ const GameSystems = {
     if (chance(0.45)) P.addItem(pick(['bread', 'beans', 'coffee', 'whiskey', 'bandage', 'tobacco', 'cig_card', 'pocket_watch']));
   },
   /* ---- İç mekânı olmayan yapılar ---- */
-  exploreMine(b) {
-    const P = this.player, k = 'mine' + b.id, last = this.chestsOpened[k];
-    if (!P.has('lantern')) { UI.feed(Tr('İçerisi zifiri karanlık. Fenersiz girmek intihar olur.'), 'warn'); return; }
-    this.qEvent('explore', b);   // hikâye: galeriye inmek yeter, bulunan cevher önemli değil
-    if (last !== undefined && this.day - last < 3) { UI.feed(Tr('Galeriler hâlâ tozlu. Birkaç gün sonra yeniden dene.')); return; }
-    this.chestsOpened[k] = this.day;
-    UI.fade(() => {
-      this.advanceClock(120);
-      P.energy = Math.max(0, P.energy - 12); P.clean = Math.max(0, P.clean - 25);
-      if (chance(0.12)) { P.hurt(25, 'gocuk', true); UI.help(Tr('Tavan çöktü! Molozların altından yaralı ama canlı çıktın.'), 6); return; }
-      const got = [];
-      const n = rndi(1, 3); P.addItem('silver_ore', n, true); got.push(`${ITEMS.silver_ore.n} x${n}`);
-      if (chance(0.5)) { P.addItem('iron_ore', 2, true); got.push(`${ITEMS.iron_ore.n} x2`); }
-      if (chance(0.25)) { P.addItem('gold_nugget', 1, true); got.push(ITEMS.gold_nugget.n); this.stat('nuggets', 1); }
-      UI.help(Tr('Terk edilmiş galerilerde iki saat geçirdin. Bulduklarını çantana doldurdun: {0}', got.join(', ')), 6);
-      this.skillXp('strength', 6);
-      if (!b.cave) this.heirSource('mine', Tr('Çökmüş bir galerinin dibinde, bir madencinin paslı teneke kutusunda yakut bir broş parlıyor.'));
-    }, Tr('Galerilerde...'));
-  },
+  exploreMine(b) { Underground.enter(this,b); },
   climbLighthouse(b) {
     const k = 'light' + b.id;
     this.advanceClock(15);

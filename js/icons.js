@@ -318,7 +318,7 @@ const Icons = {
   item(id, cls = 'ic') {
     const k = 'i:' + id + cls;
     if (this.cache.has(k)) return this.cache.get(k);
-    const f = ITEM_ICON[id];
+    const f = ITEM_ICON[id] || ITEM_ICON[ITEMS[id]?.iconRef];
     const s = f ? this.svg(f(), '0 0 32 32', cls) : this.glyph('satchel', '#efe6d2', cls);
     this.cache.set(k, s);
     return s;

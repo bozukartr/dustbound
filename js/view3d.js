@@ -1159,7 +1159,8 @@
         }
       } else {
         // tek kanat: kapalıyken duvarın ortasında, açıkken içe dönük (menteşe solda)
-        const B = bones(); B.set(M4.mul(M4.translate(L.x - L.w - sc.OX, 0, L.z - 2 - e - sc.OZ), M4.rotY(-1.25 * e)), 0); next();
+        const [rx,rz]=Facade.vector(b.facing,-L.w,-2-e);
+        const B = bones(); B.set(M4.mul(M4.translate(L.x+rx-sc.OX, 0, L.z+rz-sc.OZ), M4.rotY((b.facing||0)*Math.PI/2-1.25*e)), 0); next();
         out.push({ mesh, bones: B });
       }
     }
@@ -1290,6 +1291,7 @@
     const inView = (x, y, r) => (x - mx) ** 2 + (y - my) ** 2 < (VR + r) ** 2;
     const add = (x, y, z, r, c, k, inner) => { if (k > 0.01 && inView(x, y, r)) out.push({ p: [x - sc.OX, z, y - sc.OZ], r, c, k, inner: inner ? 1 : 0, x, y }); };
     for (const L of W.lightsIn(mx - VR, my - VR, mx + VR, my + VR)) {
+      if (IB?.depth) break;
       if (L.type === 'window') { if (night && Juice.windowLit(L)) add(L.x, L.y + 16, 9, L.r * 1.5, [1.0, 0.75, 0.42], 0.9 * nk); }
       else if (L.type === 'lamp') { if (night && !L.off) { if (L.el) add(L.x, L.y + 4, 30, 110, [0.94, 0.95, 1.0], 1.5 * nk); else add(L.x, L.y + 4, 21, 92 * Juice.flicker(L.x + L.y, g.t * 0.6, 0.035), [1.0, 0.72, 0.42], 1.5 * nk); } }
       else if (L.type === 'inner') { if (IB && IB.id === L.b) add(L.x, L.y, 30 + (g.upB === IB ? STAIR.H : 0), L.r * 1.7, [1.0, 0.8, 0.52], night ? 1.25 : 0.32, true); }   // üst kattayken üst katın tavanında
@@ -1306,7 +1308,7 @@
     const pz = fz(P.x, P.y), CB = g.cellarB ? g.cellarB() : null;
     // harabe (js/ruins.js): mahzende kapaktan merdivenin dibine sızan gün ışığı; gündüz harabenin çatı deliklerinden düşen ışık
     if (CB) {
-      const H = RUIN_PLANS[CB.rk].hatch, dl = 1 - S0.dark;
+      const H = CB.depth?.hatch || RUIN_PLANS[CB.rk].hatch, dl = 1 - S0.dark;
       add((CB.x + H[0]) * 16 + 8, (CB.y + H[1]) * 16 + 10, 46, 64, [0.96, 0.92, 0.84], 0.15 + 0.85 * dl, true);
     } else if (IB && IB.type === 'ruin' && S0.dark < 0.6) {
       for (let k = 0; k < 2; k++) add((IB.x + 1.5 + hash2(IB.id, k, 5) * (IB.w - 3)) * 16, (IB.y + 1.5 + hash2(IB.id, k, 9) * (IB.h - 3)) * 16, 60, 44, [1.0, 0.93, 0.78], 0.9 * (1 - S0.dark / 0.6), true);
