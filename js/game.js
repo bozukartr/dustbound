@@ -273,6 +273,7 @@ const G = {
     this.slot = profile.slot || this.freeSlot() || 1;
     this.profile = profile;
     this.buildWorld(fixed);
+    Underground.init(this);
     this.restoreMemorials([]);
     this.devPrep();
     this.devInit();
@@ -354,6 +355,7 @@ const G = {
   buildWorld(w) {
     World.initTables(w.seed);
     this.mapProgress = Object.create(null);
+    this.depths = Object.create(null);
     this.world = w;
     w.doorFn = (b) => this.doorOpen(b);
     this._lgSp = null; this.legendSpots();   // efsanelerin inleri ve suları: oyuncunun evleri dünyaya eklenmeden (js/legends.js)
@@ -388,6 +390,7 @@ const G = {
     const h = this.horse;
     this.noteBountyState();
     const data = {
+      depths: this.depths, below: this.upB?.depth ? { level:this.upB.depth.level, origin:this.upB.depth.origin, litBefore:this.upB.depth.litBefore, lit:!!P.lantern } : null,
       v: SAVE_V, mapId: this.world._mapId, mapProgress: this.mapProgress, clock: this.clock, pace: this.pace, difficulty: this.difficulty, background: this.background,
       profile: this.profile,
       player: { x: P.x, y: P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: !!P.riding },
@@ -508,6 +511,8 @@ const G = {
     Object.assign(this, { clock: d.clock, pace: d.pace });   // mevsim dünya kurulmadan bilinsin
     this.buildWorld(fixed);
     Object.assign(this.mapProgress, d.mapProgress || {});
+    Object.assign(this.depths, d.depths || {});
+    Underground.init(this);
     this.devPrep();   // kasabaların üretimdeki sokakları (oyuncunun ve gelişimin değişikliklerinden önce)
     Object.assign(this, { clock: d.clock, pace: d.pace, difficulty: d.difficulty, background: d.background, profile: d.profile, honor: d.honor, bank: d.bank, scars: d.scars || 0 });
     Object.assign(this.weather, d.weather); [this.heatLoad, this.coldLoad] = Array.isArray(d.loads) ? d.loads.map(v => +v || 0) : [0, 0]; Object.assign(this.law, d.law); this.law.level = 0; this.law.maskBounty = 0; this.law.masked = false; this.law.resist = false; this.law.arrestT = 0; this.law.warned = false;
@@ -538,7 +543,7 @@ const G = {
     // harabenin mahzeninde kaydedildiyse mahzen geri kurulur
     else if (d.upB != null && d.upF === -1 && cellarPlan(this.world.buildings[d.upB]) && this.world.buildingAtPx(P.x, P.y) === this.world.buildings[d.upB]) this.setFloor(this.world.buildings[d.upB], -1);
     // kayıttaki yer bir duvarın içine düştüyse (dünya üretimi değiştiyse) kasabada başla
-    if (this.world.blocked(P.x, P.y, 4, true, !p.riding)) { const t = this.nearestTown(P.x, P.y); P.x = t.spawn.x; P.y = t.spawn.y; }
+    if (!d.below && this.world.blocked(P.x, P.y, 4, true, !p.riding)) { const t = this.nearestTown(P.x, P.y); P.x = t.spawn.x; P.y = t.spawn.y; }
     if (!this.romances || !Object.keys(this.romances).length) this.initRomances();
     if (d.horse) {
       const h = new Horse(d.horse.x, d.horse.y, d.horse.breed, { owner: 'player', name: d.horse.name, look: d.horse.look, bond: d.horse.bond, hp: d.horse.hp });
@@ -573,6 +578,9 @@ const G = {
     this.hideout = d.hideout || null; this.placeHideout();
     try { this.loadStory(d.story); } catch (e) { console.warn('hikâye yüklenemedi', e); this.story = null; }
     try { this.trainLoad(d.train); } catch (e) { console.warn('tren yolculuğu yüklenemedi', e); }
+    if (d.below && !Underground.restore(this,d) && this.world.blocked(P.x,P.y,4,true,!p.riding)) {
+      const t=this.nearestTown(P.x,P.y); P.x=t.spawn.x; P.y=t.spawn.y;
+    }
     Platform.syncAchievements(this.achieved);
     this.startPlay();
     UI.feed(Tr('Kayıt yüklendi. Hoş geldin, ') + P.name + '.');
@@ -1697,7 +1705,7 @@ const G = {
     lc.clearRect(0, 0, vw, vh);
     lc.fillStyle = 'rgba(3,3,6,0.95)'; lc.fillRect(0, 0, vw, vh);
     lc.globalCompositeOperation = 'destination-out';
-    const H = RUIN_PLANS[b.rk].hatch, L = [[(b.x + H[0]) * TS + 8, (b.y + H[1]) * TS + 6, 44, 0.25 + 0.6 * dl]];
+    const H = b.depth?.hatch || RUIN_PLANS[b.rk].hatch, L = [[(b.x + H[0]) * TS + 8, (b.y + H[1]) * TS + 6, 44, 0.25 + 0.6 * dl]];
     if (P.lantern && P.has('lantern')) L.push([P.x + Math.cos(P.ang) * 6, P.y + Math.sin(P.ang) * 6, 92 * Juice.flicker(P.x * 0.1, this.t, 0.03), 1]);
     else L.push([P.x, P.y, 24, 0.4]);
     for (const [x, y, r, a] of L) { lc.globalAlpha = Math.min(1, a); lc.drawImage(this.lightSpr, x - x0 - r, y - y0 - r, r * 2, r * 2); }

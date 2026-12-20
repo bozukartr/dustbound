@@ -99,6 +99,7 @@ const HotelSystems = {
   },
   /* Kat değiştir: binanın iç mekânı, çarpışması ve çizimi o katınki olur; üst kattayken alt kattakiler gizlenir */
   setFloor(b, lv) {
+    if (b.depth) return lv === 0 && Underground.close(this,b);
     if (!this.world.setFloor(b, lv, b.type === 'hotel' ? this.hotelRoom(b) : -1)) return false;
     this.upB = lv ? b : null;
     if (typeof Bubbles !== 'undefined') Bubbles.clear();

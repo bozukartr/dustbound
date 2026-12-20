@@ -96,10 +96,96 @@
 
   /* ---------------- bina ---------------- */
   const wallH = (b) => b.def.tall ? 52 : b.type === 'house' || b.type.startsWith('hs_') ? 34 : b.type === 'church' ? 44 : 38;
+  // The exterior and the active level use the same streamed building slot.
+  function portal(b,m,X,Z,rng) {
+    const x=X+b.w*8, z=Z+b.h*16;
+    m.set({mat:MAT.STONE,flags:0});
+    m.box(x,12,z-17,28,12,12,C('#413a34'));
+    for(const side of [-1,1]) for(let j=0;j<4;j++)
+      P3.rock(m,x+side*(24+rng()*6),j*5,z-7-rng()*10,12+rng()*4,rng,'#56514a');
+    for(let j=-2;j<=2;j++) P3.rock(m,x+j*10,25+7*Math.cos(j),z-14,13,rng,'#4d4841');
+    m.set({mat:MAT.SOLID});
+    m.box(x,12,z-3.6,13,12,1.6,C('#0c0a09'));
+    if(b.cave) {
+      for(const side of [-1,1]) P3.rock(m,x+side*13,20,z-3,7,rng,'#585651');
+    } else {
+      m.set({mat:MAT.PLANKV});
+      for(const side of [-1,1]) m.box(x+side*13,13,z-1,2,13,2,C('#70482a'));
+      m.set({mat:MAT.PLANKH});
+      m.box(x,26,z-1,17,2,2,C('#7c5432'));
+      for(let j=0;j<5;j++) m.box(x,0.4,z+5*j,9,0.45,1.2,C('#563d28'));
+      m.set({mat:MAT.SOLID});
+      for(const side of [-1,1]) m.box(x+side*5,1.2,z+10,0.45,0.5,12,C('#524a40'));
+    }
+    return {m,Hw:38,extra:{}};
+  }
+  function underground(b,m,X,Z,rng) {
+    const d=b.depth, rows=d.rows, mine=d.kind==='mine', cellar=d.kind==='cellar';
+    const stone=C(cellar?'#60574e':mine?'#574837':'#434851'), wood=C('#785230');
+    m.set({mat:MAT.STONE,flags:0});
+    m.box(X+b.w*8,0,Z+b.h*8,b.w*8,0.4,b.h*8,shade(stone,-0.15));
+    const free=(x,y)=>rows[y]?.[x] && rows[y][x]!=='#';
+    for(let j=0;j<b.h;j++) for(let i=0;i<b.w;i++){
+      const x=X+16*i+8,z=Z+16*j+8;
+      if(rows[j][i]==='#') {
+        const edge=free(i-1,j)||free(i+1,j)||free(i,j-1)||free(i,j+1);
+        const h=cellar?8:edge?4+rng()*4:9;
+        m.set({mat:MAT.STONE,flags:0});
+        m.box(x,h/2,z,8,h/2,8,shade(stone,-0.32),{top:C('#211e1d')});
+        if(!edge) continue;
+        if(!cellar) P3.rock(m,x,h-2,z,6+2*rng(),rng,mine?'#534537':'#41464c');
+        if(mine && (i+j)%3===0) {
+          m.set({mat:MAT.PLANKV});
+          m.box(x,11,z,1.7,11,1.7,wood);
+          m.set({mat:MAT.PLANKH});
+          m.box(x,22,z,6,1.2,2,wood);
+        }
+      } else if(mine && rows[j][i]==='.' && free(i-1,j) && free(i+1,j) && !free(i,j-1)){
+        m.set({mat:MAT.PLANKH});
+        for(let k=-1;k<=1;k++) m.box(x+5.4*k,0.7,z,1,0.35,6,wood);
+        m.set({mat:MAT.SOLID});
+        for(const s of [-1,1]) m.box(x,1.3,z+s*4,8,0.45,0.48,C('#716354'));
+      } else if(!cellar && rng()<0.22) {
+        for(let k=0;k<3;k++) P3.rock(m,x+rng()*9-5,0.3,z+rng()*8-4,0.5+rng(),rng);
+      }
+    }
+    for(const s of d.spots){
+      const x=X+s.x*16+8,z=Z+s.y*16+8;
+      m.set({mat:MAT.SOLID,flags:0});
+      if(s.ch==='L') FURN.ladder(m,x,z,26);
+      else if(s.ch==='D') FURN.trapdoor(m,x,z);
+      else if(s.find[4]) {
+        if(s.empty) P3.rock(m,x,0,z,4,rng);
+        else P3.ore(m,x,0.4,z,rng,s.find[2]==='gold_nugget');
+      } else if(cellar && s.ch==='A' && b.secret.k===0) {
+        FURN.table(m,x,z,6,false,rng);
+        m.set({mat:MAT.SOLID,flags:0});
+        m.box(x,10,z,4,1,4,C('#39332c'));
+        for(const v of [-3,3]) m.box(x+v,15,z,0.5,5,0.7,wood);
+        m.box(x,20,z,4,0.8,1,wood);
+        m.box(x,16,z,0.55,4,0.55,C('#88827d'));
+        m.box(x,13,z,3,0.7,3,wood);
+      } else if(cellar && b.secret.k===1 && s.ch==='A') FURN.bookcase(m,x,z-6,rng);
+      else if(cellar && b.secret.k===2 && s.ch==='A') FURN.shelf(m,x,z-6,rng);
+      else if(cellar && s.ch==='B') FURN.dresser(m,x,z-6,s.empty,true);
+      else if(s.empty) {
+        m.box(x,1,z,5,0.6,5,wood);
+        for(const v of [-1,1]) m.box(x+v*5,3,z,0.6,2.5,5,wood);
+        for(const v of [-1,1]) m.box(x,3,z+v*5,5,2.5,0.6,wood);
+      } else {
+        P3.crate(m,x,0.4,z,5,'#88613b');
+        m.set({mat:MAT.SOLID,flags:0});
+        m.box(x,10.6,z,2.7,0.15,1.8,C('#efe0af'));
+      }
+    }
+    return {m,Hw:30,extra:{}};
+  }
   function building(b, W, OX, OZ) {
     const m = new Mesh(24000);
     const d = b.def, type = b.type, rng = RNG(b.x * 977 + b.y * 131 + 7);
     const X0 = b.x * 16 - OX, Z0 = b.y * 16 - OZ, Wd = b.w * 16, Hd = b.h * 16, X1 = X0 + Wd, Z1 = Z0 + Hd;
+    if(b.depth) return underground(b,m,X0,Z0,rng);
+    if(type==='mineentrance') return portal(b,m,X0,Z0,rng);
     const gable = GABLE.has(type), gz = GABLE_Z.has(type);
     const Hw = wallH(b);
     const HX = b.ext;   // oyuncunun tasarladığı ev: cephe ve çatı malzemesi, renkleri, pervaz, veranda
@@ -1132,6 +1218,15 @@
       delete extra.laundry;
     }
 
+    // Two scuffs in world space stay aligned when the cabin is rotated.
+    if(b.secret && !b.depth) {
+      const s=b.secret,x=(b.x+s.x)*16+8,z=(b.y+(s.y+s.v)/2)*16+8;
+      m.set({mat:MAT.SOLID,flags:0});
+      for(const sign of [-1,1]) {
+        m.box(x+sign*4,0.55,z,0.45,0.05,9,C('#3d281c'));
+        m.box(x+sign*4.7,0.55,z,0.22,0.05,8,C('#bf9156'));
+      }
+    }
     const part = Object.assign({ mesh: new GPUMesh(gl, m), b, Hw, cut: false, cutH: 6, winLit: false, wins: winLights(W, b.id) }, extra);
     // arka ofis: kendi kesiti olan ayrı parça (oyuncu ofisteyken alçalır)
     if (am) part.ann = { mesh: new GPUMesh(gl, am.m), b, Hw: am.Ha, cut: false, cutH: 6, winLit: false, holeAll: false, annex: true };

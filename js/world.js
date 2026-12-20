@@ -905,6 +905,8 @@ class World {
     return out;
   }
   groundCorner(tx, ty) {
+    const room=this._below;
+    if(room && tx>=room.x && ty>=room.y && tx<=room.x+room.w && ty<=room.y+room.h) return 0;
     const bank=this._banks?.get(ty*WW+tx);
     const v=this.terrainCorner(tx,ty);
     return bank ? (bank[2]?bank[0]*bank[1]:lerp(v,bank[1],bank[0])) : v;
