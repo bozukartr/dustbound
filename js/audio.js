@@ -30,13 +30,19 @@ const Audio_ = {
     if (!AC) return;
     try { this._pre = new AC(); } catch (e) { this._pre = null; }
   },
+  resumeContext() {
+    const c = this.ctx;
+    if (!c || (c.state !== 'suspended' && c.state !== 'interrupted')) return;
+    // Telefon tekrar öne geldiğinde izin ilk hareketin sonunda verilebilir.
+    try { c.resume()?.catch(() => {}); } catch (_) {}
+  },
   unlock() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); this.kickTracks(); return; }
+    if (this.ctx) { this.resumeContext(); this.kickTracks(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const pre = this._pre; this._pre = null;
     try { this.ctx = pre && pre.state !== 'closed' ? pre : new AC(); } catch (e) { return; }
-    if (this.ctx === pre && pre.state === 'suspended') { try { const r = pre.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }   // askıda bekleyen önceden kurulmuş bağlam
+    this.resumeContext();
     const c = this.ctx;
     // son katman: tepe sınırlayıcı (bozulmayı önler) → ana ses
     this.master = c.createGain();
@@ -72,6 +78,8 @@ const Audio_ = {
     if (this.pendingMusic) { const m = this.pendingMusic; this.pendingMusic = null; this.playSeq(m); }
   },
   applyVolumes() {
+    // Sabit seviyede çalan parçalar applyTrack'in erken dönüşüne takılmasın.
+    if (this.tr) for (const t of Object.values(this.tr)) if (!t.routed) this.applyDirectVolume(t);
     if (!this.ctx) return;
     this.master.gain.value = this.vol.master;
     this.sfx.gain.value = this.vol.sfx;
@@ -80,6 +88,12 @@ const Audio_ = {
     this.rec.gain.value = this.vol.music;
     if (this.uiBus) this.uiBus.gain.value = this.vol.sfx * 0.9;
     if (this.voiceBus) this.voiceBus.gain.value = Math.max(this.vol.sfx, 0.6);
+    if (this.revSends) {
+      this.revSends.sfx.gain.value = this.sfx.gain.value;
+      this.revSends.amb.gain.value = this.amb.gain.value;
+      this.revSends.music.gain.value = this.music.gain.value;
+      this.revSends.voice.gain.value = this.voiceBus.gain.value;
+    }
   },
   now() { return this.ctx ? this.ctx.currentTime : 0; },
   env(g, t, a, peak, dcy) {
@@ -105,7 +119,7 @@ const Audio_ = {
     // uzaktaki atış tizini yitirir
     const air = c.createBiquadFilter(); air.type = 'lowpass'; air.frequency.value = 9000 - far * 6500;
     out.connect(air); air.connect(this.sfx);
-    if (this.revIn) { const sg = c.createGain(); sg.gain.value = 0.35 + far * 0.4; air.connect(sg); sg.connect(this.revIn); }
+    if (this.revIn) { const sg = c.createGain(); sg.gain.value = 0.35 + far * 0.4; air.connect(sg); sg.connect(this.revSends.sfx); }
     const burst = (type, freq, q, a, peak, dcy, rate = 1, off = 0) => {
       const n = this.noiseSrc(); n.playbackRate.value = rate;
       const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; if (q) f.Q.value = q;
@@ -141,7 +155,7 @@ const Audio_ = {
     const n = this.noiseSrc(); n.playbackRate.value = 0.4;
     const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
     const g = c.createGain(); n.connect(f); f.connect(g); g.connect(this.sfx);
-    if (this.revIn) { const sg = c.createGain(); sg.gain.value = 0.4; g.connect(sg); sg.connect(this.revIn); }
+    if (this.revIn) { const sg = c.createGain(); sg.gain.value = 0.4; g.connect(sg); sg.connect(this.revSends.sfx); }
     this.env(g, t, 0.005, 0.8 * v, 1.6); n.start(t); n.stop(t + 1.8);
     const o = c.createOscillator(); o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(28, t + 0.6);
     const og = c.createGain(); this.env(og, t, 0.004, 0.7 * v, 0.7); o.connect(og); og.connect(this.sfx); o.start(t); o.stop(t + 0.8);
@@ -433,6 +447,7 @@ const Audio_ = {
     }
     // tarayıcı engellediyse (dokunuş beklenir) her karede yeniden denenmez: bir sonraki dokunuşta kickTracks başlatır
     if (t.blocked) { t.busy = false; return; }
+    if (!t.routed) this.applyDirectVolume(t);
     const pr = el.play();
     if (pr && pr.catch) pr.catch((e) => { t.busy = false; if (e && e.name === 'NotAllowedError') t.blocked = true; });
   },
@@ -447,14 +462,20 @@ const Audio_ = {
       try { const pr = t.el.play(); if (pr && pr.catch) pr.catch((e) => { t.busy = false; if (e && e.name === 'NotAllowedError') t.blocked = true; }); } catch (e) { t.busy = false; }
     }
   },
+  applyDirectVolume(t) {
+    const gain = clamp(t.vol * this.vol.master * this.vol.music * (1 - (t.muf || 0) * 0.35), 0, 1);
+    // Bazı telefonlarda medya ses düzeyi salt okunur. Sıfırda sessize al.
+    if (!gain) t.el.muted = true;
+    try { t.el.volume = gain; } catch (_) {}
+    if (gain) t.el.muted = false;
+  },
   applyTrack(t, v, muffle = 0) {
     if (Math.abs(v - t.vol) < 0.0005 && Math.abs(muffle - (t.muf || 0)) < 0.002) return;
     t.vol = v; t.muf = muffle;
     if (t.routed) {
-      t.el.volume = 1;
       t.gain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.06);
       if (t.filter) t.filter.frequency.setTargetAtTime(18000 * Math.pow(900 / 18000, muffle), this.ctx.currentTime, 0.12);
-    } else t.el.volume = clamp(v * this.vol.master * this.vol.music * (1 - muffle * 0.35), 0, 1);
+    } else this.applyDirectVolume(t);
   },
   /* Her karede çağrılır: temayı ve saloon piyanosunu yumuşakça yönetir */
   /* Yakındaki NPC'lerin, atların ve arabaların adım/toynak sesleri: kat edilen yola göre */
@@ -638,6 +659,12 @@ Object.assign(Audio_, {
   buildReverb() {
     const c = this.ctx;
     this.revIn = c.createGain();
+    // Aynı yankı işlemcisini paylaşan kanallar kendi ses ayarını izler.
+    this.revSends = {};
+    for (const key of ['sfx','amb','music','voice']) {
+      const send = this.revSends[key] = c.createGain();
+      send.connect(this.revIn);
+    }
     this.revOut = c.createGain(); this.revOut.connect(this.glue);
     this.irs = {}; this.revs = {};
     this.revQ = Object.keys(REVERBS);
@@ -827,7 +854,7 @@ Object.assign(Audio_, {
     if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; node.connect(p); node = p; }
     const bus = o.bus || M.bus || 'sfx';
     node.connect(bus === 'ui' ? this.uiBus : bus === 'amb' ? this.amb : bus === 'voice' ? this.voiceBus : bus === 'music' ? this.music : this.sfx);
-    if (wet > 0.01 && bus !== 'ui') { const s = c.createGain(); s.gain.value = Math.min(1.5, wet); g.connect(s); s.connect(this.revIn); }
+    if (wet > 0.01 && bus !== 'ui') { const s = c.createGain(); s.gain.value = Math.min(1.5, wet); g.connect(s); s.connect(this.revSends[bus] || this.revSends.sfx); }
     src.start(t);
     if (o.dur) { g.gain.setTargetAtTime(0, t + o.dur, 0.03); src.stop(t + o.dur + 0.15); }
     const V = { name, src, g, t: c.currentTime, vol, done: false, stop: (fd = 0.08) => { if (V.done) return; V.done = true; const n = c.currentTime; g.gain.cancelScheduledValues(n); g.gain.setTargetAtTime(0, n, fd / 3); try { src.stop(n + fd); } catch (e) {} } };

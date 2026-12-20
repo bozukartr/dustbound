@@ -44,7 +44,9 @@ window.addEventListener('load', () => {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') quickSave(); });
   // ilk kullanıcı etkileşiminde ses bağlamını aç. Dokunmatikte tarayıcı sesi ancak parmak kalkınca (pointerup, touchend)
   // açtırır; dokunuşun başı (pointerdown) yetmez
-  const EV = ['keydown', 'pointerdown', 'pointerup', 'touchend', 'click'];
+  // İlk açılıştan sonra da dokunuş sonunda kesilen sesi ve engellenen parçayı yeniden dene.
+  window.addEventListener('touchend', () => Audio_.unlock(), { capture: true, passive: true });
+  const EV = ['keydown', 'pointerdown', 'pointerup', 'click'];
   const unlock = () => { Audio_.unlock(); if (Audio_.ctx && Audio_.ctx.state === 'running') for (const k of EV) window.removeEventListener(k, unlock, true); };
   for (const k of EV) window.addEventListener(k, unlock, true);
 });

@@ -2795,9 +2795,7 @@ const UI = {
       // ses kaydırıcıları: tıkla ya da sürükle; sürüklerken yalnızca ses ve görüntü güncellenir
       $$('[data-slider]', el).forEach(sl => {
         const k = sl.dataset.slider, row = sl.closest('.st-row');
-        const set = (cx) => {
-          const r = sl.querySelector('.st-sl-track').getBoundingClientRect();
-          const v = clamp(Math.round((cx - r.left) / r.width * 20) / 20, 0, 1);
+        const apply = (v) => {
           if (v === S[k]) return;
           S[k] = v; Object.assign(Audio_.vol, { master: S.master, music: S.music, sfx: S.sfx, amb: S.amb }); Audio_.applyVolumes();
           const pc = Math.round(v * 100);
@@ -2805,6 +2803,38 @@ const UI = {
           row.querySelector('.st-num').textContent = pc;
           const sv = $('.st-side-v', el); if (sv && m.focusEl === row) sv.textContent = pc + '%';
           if (!sl._tickT || performance.now() - sl._tickT > 70) { sl._tickT = performance.now(); Audio_.ui('move'); }
+        };
+        if ((Touch.on || G.isMobile()) && k !== 'd3Sens') {
+          // Telefonun kendi kaydırıcısı dokunmayı, sürüklemeyi ve klavyeyi yönetir.
+          const ctl = sl.parentElement, label = row.querySelector('.pi-l').textContent;
+          row.classList.add('st-touch-vol');
+          const range = document.createElement('input');
+          range.type = 'range'; range.min = '0'; range.max = '100'; range.step = '5';
+          range.value = Math.round(S[k] * 100);
+          range.setAttribute('aria-label', label);
+          sl.appendChild(range);
+          const update = () => {
+            if (m.focusEl !== row) m.setFocus(row, true);
+            apply(range.valueAsNumber / 100);
+          };
+          range.oninput = update;
+          range.onchange = () => { update(); G.saveSettings(); };
+          for (const d of [-1, 1]) {
+            const b = el_('button', 'st-step', d < 0 ? '−' : '+');
+            b.type = 'button';
+            b.setAttribute('aria-label', label + (d < 0 ? ' −5%' : ' +5%'));
+            b.onclick = (e) => {
+              e.stopPropagation();
+              range.value = clamp(range.valueAsNumber + d * 5, 0, 100);
+              update(); G.saveSettings();
+            };
+            ctl.insertBefore(b, d < 0 ? sl : ctl.querySelector('.st-num'));
+          }
+          return;
+        }
+        const set = (cx) => {
+          const r = sl.querySelector('.st-sl-track').getBoundingClientRect();
+          if (r.width) apply(clamp(Math.round((cx - r.left) / r.width * 20) / 20, 0, 1));
         };
         sl.onpointerdown = (e) => {
           e.preventDefault(); e.stopPropagation();
