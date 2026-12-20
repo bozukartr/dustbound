@@ -1,14 +1,14 @@
 'use strict';
 /* Telefon ve tablet (js/touch.js): dokunmatik telefonda ilk açılışta telefon ayarları (tam ekran, Orta grafik, 60 kare,
    kare hızı bekçisi); kısa ekranda ana menü sığar; ilk dokunuşta düğmeler belirir, klavye kullanılınca gizlenir; düğmeler
-   ekranın içinde ve üst üste binmez; sol çubuk yürütür, halkanın dışına itince koşturur; Nişan dokunuşla açılıp kapanır
-   (basılı tutulunca bırakınca kapanır), Ateş ateş eder; dokunuşun ardından gelen taklit fare olayları ateş sayılmaz ve
+   ekranın içinde ve üst üste binmez; sol çubuk yürütür, halkanın dışına itince koşturur; Nişan dokunuşla kilitlenir,
+   tekrar dokununca hedef değişir, basılı tutunca kilit bırakılır, Ateş ateş eder; dokunuşun ardından gelen taklit fare olayları ateş sayılmaz ve
    cihazı klavyeye çevirmez; Etkileşim düğmesinde o anki iş yazar; silah çarkı dokunarak kullanılır; pencerelerin alt
    simgelerine dokunulur; harita parmakla kıstırılınca yakınlaşır, dokunuş hedef koyar, basılı tutmak işaret adı sorar;
    Kontroller'de Dokunmatik sekmesi; dik tutulunca yön uyarısı. Masaüstünde (dokunmatik yok) düğmeler kurulmaz.
    3B bağlamı kopunca (telefonda uygulama arka plana geçince) çizici yeniden kurulur, ayar Melez'e dönmez.
    Ekran dolmasın: o an işe yaramayacak düğme görünmez (yumrukta Şarjör ve Dövüş, hedefsiz İş, gündüz Fener, seçeneksiz
-   Seçenekler), üst sıra boşluksuz; akış en çok üç satır, aynısı ×2; tek pankart düğmelere binmez; istem kutusu boş.
+   Seçenekler), üst sıra boşluksuz; saha notları tek özette, aynısı ×2; istem kutusu boş.
    Nişan: nişan kapalıyken Ateş köşe işaretli düşmana döner (kasabalıya değil), basılı tutunca seri atar; ekranda düşmana
    dokununca nişan açılıp ona kilitlenir (Klasik ve 3B).
    Telefon düzeni (kısa dokunmatik ekran): ana menü simgeli parmak boyu düğmeler; karakter ekranında sekmeler, satırlar ve
@@ -119,12 +119,13 @@ module.exports = {
       t.eq([stop.ax, stop.mv], [0, 0], 'bırakınca durur');
     });
 
-    await t.step('Nişan dokunuşla açılır ve kapanır, basılı tutulunca bırakınca kapanır; Ateş ateş eder', async () => {
+    await t.step('Nişan kısa dokunuşlarda açık kalır, uzun basışta kapanır; Ateş bir mermi atar', async () => {
       await p.evaluate(() => { const P = G.player; P.weapons.add('cattleman'); P.weapon = 'cattleman'; P.clip.cattleman = 6; P.ammo.pistol = 24; P.reloadT = 0; });
       await frames(3);
       await tap('#touch [data-tb="aim"]');
       await t.sleep(400);
       const on = await p.evaluate(() => ({ aiming: G.player.aiming, act: document.querySelector('#touch [data-tb="aim"]').classList.contains('act') }));
+      t.ok(await p.evaluate(() => Touch.btns.reload.el.classList.contains('off')), 'dolu şarjörle Şarjör gizli');
       t.ok(on.aiming && on.act, 'dokununca nişan açık kalır', on);
       const c0 = await p.evaluate(() => G.player.clip.cattleman);
       await tap('#touch [data-tb="fire"]');
@@ -132,14 +133,15 @@ module.exports = {
       t.eq(await p.evaluate(() => G.player.clip.cattleman), c0 - 1, 'Ateş bir mermi attı');
       await tap('#touch [data-tb="aim"]');
       await t.sleep(200);
-      t.eq(await p.evaluate(() => G.player.aiming), false, 'yeniden dokununca kapanır');
+      t.eq(await p.evaluate(() => G.player.aiming), true, 'yeniden dokununca nişan açık kalır');
       const a = await center('#touch [data-tb="aim"]');
       await touch('touchStart', [[a[0], a[1], 3]]);
       await t.sleep(600);
-      const held = await p.evaluate(() => G.player.aiming);
+      await frames(3);
+      const held = await p.evaluate(() => G.player.aiming || Touch.aimOn || !!G.player.lockTarget);
       await touch('touchEnd', []);
       await frames(3);
-      t.ok(held && !(await p.evaluate(() => G.player.aiming)), 'basılı tutarken açık, bırakınca kapalı');
+      t.ok(!held && !(await p.evaluate(() => G.player.aiming)), 'parmak kalkmadan kapanır, bırakınca açılmaz');
     });
 
     // bağlama göre düğmeler: (ad → görünür mü)
@@ -149,9 +151,9 @@ module.exports = {
       await t.sleep(500);   // üst sıra saniyede dört kez yoklanır
       let v = await vis();
       t.eq([v.reload, v.melee, v.work, v.lantern, v.context, v.deadeye], [false, false, false, false, false, false], 'yumrukla, gündüz, hedefsiz');
-      t.ok(v.fire && v.aim && v.interact && v.wheel && v.crouch, 'ana düğmeler yerinde', v);
+      t.ok(v.fire && !v.aim && v.interact && v.wheel && v.crouch, 'yumrukla Nişan gizli, ana düğmeler yerinde', v);
       t.eq(v.whistle, await p.evaluate(() => !!G.horse), 'Islık yalnız atın varken');
-      await p.evaluate(() => { G.player.weapon = 'cattleman'; G.clock = Math.floor(G.clock / 1440) * 1440 + 22 * 60; });
+      await p.evaluate(() => { G.player.weapon = 'cattleman'; G.player.clip.cattleman = 4; G.clock = Math.floor(G.clock / 1440) * 1440 + 22 * 60; });
       await t.sleep(500);
       v = await vis();
       t.eq([v.reload, v.melee, v.lantern], [true, true, true], 'tabancayla Şarjör ve Dövüş, gece Fener');
@@ -191,27 +193,46 @@ module.exports = {
       await frames(8);
       const k = await p.evaluate(() => ({ lock: G.player.lockTarget === window.__b, aiming: G.player.aiming, on: Touch.aimOn }));
       t.ok(k.lock && k.aiming && k.on, 'dokunulan haydut kilitlendi, nişan açık', k);
-      await tap('#touch [data-tb="aim"]');
+      const aim = await center('#touch [data-tb="aim"]');
+      await touch('touchStart', [[...aim, 3]]);
+      await t.sleep(500);
+      await frames(3);
+      t.ok(await p.evaluate(() => !Touch.aimOn && !G.player.lockTarget), 'uzun basış gerçek hedefi bırakır');
+      await touch('touchEnd', []);
       // silah sesi atı ürkütür (G.noise): sonraki adımlar için sakinleştir
       await p.evaluate(() => { window.__b.remove = true; window.__f.remove = true; const h = G.horse; if (h) { h.state = 'idle'; h.t = 0; h.spd = 0; } });
       await frames(3);
     });
 
-    await t.step('bildirimler sade: akışta en çok üç satır, aynısı art arda ×2; tek pankart üst düğmelere ve radara binmez; yanında at varken istem kutusu boş', async () => {
+    await t.step('saha notlarında tek özet, tekrar sayacı, dokunarak okuma ve güvenli kapatma', async () => {
       await p.evaluate(() => {
         for (const f of UI.feedItems) f.e.remove(); UI.feedItems.length = 0;
+        UI.el.toasts.replaceChildren(); UI.toastQ = [];
         for (let i = 0; i < 5; i++) UI.feed('deneme ' + i);
         UI.feed('aynı'); UI.feed('aynı');
         UI.toast('Bir', 'iki', 'ach'); UI.toast('Üç', 'dört', 'skill');
         const P = G.player, h = G.horse; if (h) { h.x = P.x + 16; h.y = P.y; h.vx = h.vy = 0; }
       });
       await frames(8);
-      const r = await p.evaluate(() => ({ n: UI.el.feed.children.length, last: UI.el.feed.lastElementChild.textContent, toasts: UI.el.toasts.querySelectorAll('.toast:not(.out)').length, pr: UI.el.prompts.innerHTML, hint: !!(UI.touchHint && UI.touchHint.e) }));
-      t.eq([r.n, r.last, r.toasts], [3, 'aynı×2', 1], 'üç satır, sayaç, tek pankart');
+      const r = await p.evaluate(() => ({
+        n: UI.el.feed.children.length, toasts: UI.el.toasts.children.length,
+        count: MobileNotes.items.find(n => n.html === 'aynı')?.count,
+        news: MobileNotes.items.some(n => n.kind === 'news' && n.html.includes('dört')),
+        preview: document.querySelectorAll('#touch .tn-button.show').length, unread: MobileNotes.unread,
+        clip: G.player.clip.cattleman, pr: UI.el.prompts.innerHTML, hint: !!UI.touchHint?.e,
+      }));
+      t.eq([r.n, r.toasts, r.count, r.news, r.preview], [0, 0, 2, true, 1], 'akış ve pankart yerine tek özet, sayaç ve haber');
+      t.ok(r.unread > 0, 'okunmamış not rozeti');
       if (r.hint) t.eq(r.pr, '', 'istem kutusu boş (iş düğmede yazar)');
-      const B = [...await boxes('#touch .tb'), ...await boxes('#toasts .toast'), ...await boxes('#hud-bl'), ...await boxes('#feed')];
-      t.eq(overlap(B).filter(o => /toast|hud-bl|feed/.test(o)), [], 'pankart, radar ve akış düğmelere ve birbirine binmez');
-      await p.evaluate(() => { for (const f of UI.feedItems) f.e.remove(); UI.feedItems.length = 0; });
+      const B = [...await boxes('#touch .tb'), ...await boxes('#touch .tn-button'), ...await boxes('#hud-bl')];
+      t.eq(overlap(B).filter(o => /tn-button|hud-bl/.test(o)), [], 'özet ve radar düğmelere ve birbirine binmez');
+      await tap('#touch .tn-button');
+      await t.sleep(400);
+      t.ok(await p.evaluate(() => UI.isModal() && UI.top().el.classList.contains('tn-panel') &&
+        UI.top().el.textContent.includes('aynı') && !MobileNotes.unread && !Touch.vis), 'notlar okundu, kontroller gizli');
+      await tap('.tn-panel .p-close');
+      await t.sleep(400);
+      t.eq(await p.evaluate(() => [!!UI.isModal(), Touch.vis, G.player.clip.cattleman]), [false, true, r.clip], 'ateş etmeden oyuna geri dönüldü');
     });
 
     await t.step('pencere: düğmeyle açılır, alttaki ✕ simgesine dokununca kapanır; dokunuş ateş sayılmaz, kip dokunmatikte kalır', async () => {

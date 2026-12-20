@@ -201,9 +201,9 @@ const UI = {
       if (this.timers.hud <= 0) { this.timers.hud = 0.1; this.hudUpdate(); }
       this.moneyTick(dt);
       // harita açıkken radar görünmez; telefonda (dokunmatik düzen) saniyede 12 kez: radar küçük, işlemci kısıtlı
-      if (this.timers.radar <= 0 && !this.mapShown()) { this.timers.radar = Touch.on ? 1 / 12 : 1 / 20; this.drawRadar(); }
+      if (this.timers.radar <= 0 && !this.mapShown()) { this.timers.radar = Touch.on ? 1 / (G.mobileBusy ? 8 : 12) : 1 / 20; this.drawRadar(); }
       // radarın yakın harita parçaları her karede küçük bir payla pişer (eskiden radar çizilirken 3 ms'lik tek hamle: o kare uzuyordu)
-      else if (!this.mapShown() && G.world) G.world.mapWork(0.7);
+      else if (!this.mapShown() && G.world) G.world.mapWork(Touch.on && G.mobileBusy ? 0.35 : 0.7);
       InteractMarks.update(dt);   // etkileşim belirteçleri: kamera bu karede yerine oturduktan sonra (js/imarks.js)
       Nav.edge();                 // hedef ekranın dışındaysa kenarda yön oku (js/nav.js)
       this.feedUpdate(dt);
@@ -319,6 +319,7 @@ const UI = {
   feed(text, kind) {
     if (kind === 'warn') this.warningCount++;
     const html = Icons.iconize(text), k = kind || '', touch = Input.device === 'touch', life = touch ? 4 : 5;
+    if (MobileNotes.active()) return MobileNotes.add(html,kind === 'warn' ? 'warn' : 'info');
     const last = this.feedItems[this.feedItems.length - 1];
     if (last && last.html === html && last.k === k) {
       last.n++; last.t = life; last.e.style.opacity = '';
@@ -349,6 +350,8 @@ const UI = {
   /* Duyurular sırayla gelir: ekranda en fazla iki pankart (dokunmatikte bir ve daha kısa: telefonda ekran dar);
      kuyruk doluysa her biri daha kısa kalır. Aynı duyuru ekranda ya da kuyrukta zaten varsa yeniden eklenmez. */
   toast(title, sub, kind) {
+    if (MobileNotes.active()) return MobileNotes.add('<strong>'+Icons.iconize(title)+'</strong>'+
+      (sub ? ' · '+Icons.iconize(sub) : ''),kind === 'wanted' ? 'warn' : 'news');
     const Q = this.toastQ || (this.toastQ = []), key = title + '|' + (sub || '');
     if (Q.some(t => t.key === key) || [...this.el.toasts.children].some(e => e._key === key && !e.classList.contains('out'))) return;
     Q.push({ title, sub, kind, key });
@@ -368,6 +371,7 @@ const UI = {
     }
   },
   help(html, dur = 6) {
+    if (MobileNotes.active()) return MobileNotes.add(Icons.iconize(html),'guide');
     const h = this.el.help;
     h.innerHTML = Icons.iconize(html); h.classList.remove('hidden');
     // alttaki pirinç çizgi kalan süreyi gösterir
@@ -401,6 +405,10 @@ const UI = {
     const now = performance.now() / 1000, T = this._coachT || (this._coachT = {});
     if (T[k] !== undefined && now - T[k] < 20) return false;
     T[k] = now;
+    if (MobileNotes.active()) {
+      MobileNotes.add(k === 'aim' ? MobileNotes.aimHelp : html,'guide');
+      return true;
+    }
     const el = $('#coach');
     el.innerHTML = html; el.classList.add('show'); this._coachK = k;
     clearTimeout(this._coachTO); this._coachTO = setTimeout(() => this.coachHide(), dur * 1000);
@@ -601,7 +609,7 @@ const UI = {
      en son yalnız ilk durum kalır. Kart, istemler ya da pencere boyu değişince yeniden ölçülür. */
   dangerFit() {
     const el = this.cache.dg || (this.cache.dg = $('#hud-danger'));
-    if (!el || el.classList.contains('hidden')) return;
+    if (!el || el.classList.contains('hidden') || Touch.on) return;
     const tr = this.cache.htr || (this.cache.htr = $('#hud-tr')), br = this.cache.hbr || (this.cache.hbr = $('#hud-br'));
     const room = () => br.getBoundingClientRect().top - 8 - tr.getBoundingClientRect().bottom;
     el.classList.remove('tight', 'tighter', 'tightest');
@@ -2416,6 +2424,13 @@ const UI = {
   },
   /* İlk oyunda sinematikten sonra açılan kısa, sayfalı rehber (Günlük → Rehber ve Duraklat menüsünden de açılır) */
   openWelcome(onDone) {
+    // Yeni hayatta ekranı kapatma. Tam rehber notlardan yine açılabilir.
+    if (onDone && MobileNotes.active()) {
+      MobileNotes.add(I18N.lang === 'en' ? 'Tap the scroll for tips, objectives and news.' :
+        'İpuçları, hedefler ve haberler için üstteki parşömene dokun.','guide');
+      onDone();
+      return;
+    }
     const P = G.player, g = (a) => Input.glyph(a), name = P ? P.name.split(' ')[0] : '';
     const pages = [
       { ic: 'star', t: Tr('Batıya Hoş Geldin!'), portrait: true,
@@ -2504,7 +2519,7 @@ const UI = {
       altLabel: Tr('Varsayılana Dön'), okLabel: Tr('Değiştir'),
       side: (it) => it.sideHtml || '',
       build: (mm) => {
-        if (mm.tab === 2) return TOUCH_HELP.map(([ic, n, d]) => ({ label: `${ic ? Icons.glyph(ic, '#e6c27a') : ''} ${n}`, right: '', sideHtml: `<div class="ps-t">${n}</div><div class="ps-d">${d}</div>`, fn: () => {} }));
+        if (mm.tab === 2) return TOUCH_HELP.map(([ic, n, d]) => ({ label: `${ic ? Icons.glyph(ic, '#e6c27a') : ''} ${n}`, right: '', sideHtml: `<div class="ps-t">${n}</div><div class="ps-d">${d || MobileNotes.aimHelp}</div>`, fn: () => {} }));
         const dev = mm.tab === 0 ? 'kb' : 'pad';
         const items = [];
         for (const g of GAME_ACTIONS) {

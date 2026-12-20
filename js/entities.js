@@ -871,7 +871,7 @@ class Player extends Ent {
       const mx = (I.mouse.x - r.left) * k, my = (I.mouse.y - r.top) * k;
       this.aimAng = Math.atan2(my - sy, mx - sx);
       this.aimDist = clamp(Math.hypot(mx - sx, my - sy), 14, this.W && this.W.range ? this.W.range : 200);
-    } else this.padAim(dt);
+    } else this.padAim(dt,mv);
   }
   /* ---- Kol ile nişan: ölü bölge + yumuşatma, L2 ile kilitlenme,
      sağ analogu savurarak hedef değiştirme, hedef üzerinde sürtünme ---- */
@@ -904,7 +904,7 @@ class Player extends Ent {
     }
     return best;
   }
-  padAim(dt) {
+  padAim(dt,mv) {
     const I = Input, S = G.settings || {};
     const assist = S.aimAssist === undefined ? 2 : S.aimAssist;   // 0 kapalı, 1 hafif, 2 standart, 3 tam kilit
     const sens = [0.65, 1, 1.45][S.aimSens === undefined ? 1 : S.aimSens];
@@ -916,13 +916,12 @@ class Player extends Ent {
     this._prevM = raw.m;
     const justAimed = this.aiming && !this._wasAiming;
     this._wasAiming = this.aiming;
+    const touch = I.device === 'touch';
+    if (touch && this.aiming) return Touch.track(this,dt,mv,stick,flick);
     if (justAimed) { this.acqT = 0.3; this.lockSnap = 0; this.breakT = 0; }
     if (stick !== null) { this.rsAim = this.isArmed || !!W.melee; this._stickT = G.t; }
     const aimingNow = this.aiming || this.rsAim;
     const facing = this.riding ? this.riding.ang : this.ang;
-    // dokunmatik (telefon): parmakla nişan zor; kilit geniş koniyle aranır, nişan açık kaldıkça (parmak sağ yarıda
-    // nişanı elle çevirmiyorsa) yeniden aranır, ekranda dokunulan hedef (Touch.tapAim) kilitlenir
-    const touch = I.device === 'touch';
     // --- kilit (L2 ile nişan alırken): L2'ye basınca en uygun hedefe kilitlenir ---
     let L = this.lockTarget;
     if (!this.aiming || (assist < 2 && L !== this.tapL)) L = null;
@@ -933,15 +932,13 @@ class Player extends Ent {
     }
     if (L && L === this.tapL && assist < 2 && (L.dead || L.remove || !this.validTarget(L, range))) L = null;
     if (this.aiming && assist >= 2) {
-      const cone = touch ? 1.6 : assist >= 3 ? 1.25 : 0.9;
+      const cone = assist >= 3 ? 1.25 : 0.9;
       // basıştan sonraki kısa sürede hedef aranmaya devam eder (tam basış anında görünmüyor olabilir)
       if (!L && this.acqT > 0) {
         L = this.pickTarget(stick !== null ? stick : facing, cone, null, stick !== null);
-        if (!L && touch && stick === null) L = this.pickTarget(facing, Math.PI, null, false, 2.5);   // arkadaki saldırgan
         if (L) { this.lockSnap = 0; Input.rumble(0.12, 0.08, 40); }
       }
       this.acqT -= dt;
-      if (touch && !L && stick === null && this.acqT < -0.2 && !(G.t - (this._stickT || -9) < 1.5)) this.acqT = 0.01;
       // hedef bir an ağacın arkasına geçerse kilit hemen düşmez
       if (L && (L.dead || L.remove)) { L = null; this.relockT = 0.15; }
       else if (L && !this.validTarget(L, range)) { this.lostT = (this.lostT || 0) + dt; if (this.lostT > 0.4) { L = null; this.relockT = 0.15; } }

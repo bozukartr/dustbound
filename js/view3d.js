@@ -1906,6 +1906,24 @@
       return render.call(this, dt);
     }
   };
+  // Telefonda uzaktaki canlıları iskelet ve ekipman kurmadan önce ele.
+  // Gövde ve gölgenin ekrana değebileceği dikdörtgeni koru. Işıklar,
+  // simülasyon, araçlar ve bağlı karakterler bu elemeden bağımsızdır.
+  function mobileActorVisible(e, K, env, shadows) {
+    if ((e.kind !== 'npc' && e.kind !== 'animal') || e.rider || e.mounted || e.held || e.hop) return true;
+    const h = e.kind === 'animal' ? G.world.groundZ(e.x,e.y) : fz(e.x,e.y);
+    const x = K.c*e.x - K.s*e.y - K.u;
+    const y = K.st*(K.s*e.x + K.c*e.y) - h*K.ct - K.w;
+    const w = K.vw/2 + 56, v = K.vh/2 + 58;
+    if (Math.abs(x) < w && Math.abs(y) < v) return true;
+    if (!shadows || env.sunK <= .01) return false;
+    const [sx,sy,sz] = env.sunDir;
+    const drop = Math.max(0,h + 58);
+    const dx = -(K.c*sx - K.s*sz)*drop/sy;
+    const dy = (K.ct - K.st*(K.s*sx + K.c*sz)/sy)*drop;
+    return x+Math.min(0,dx) < w && x+Math.max(0,dx) > -w &&
+      y+Math.min(0,dy) < v && y+Math.max(0,dy) > -v;
+  }
   function draw(g, dt) {
     const t0 = performance.now();
     const ctx = g.ctx, P = g.player, Cm = g.cam, vw = g.vw, vh = g.vh;
@@ -1921,8 +1939,13 @@
     // görünen alan: dönmüş ve derinliği uzamış zemin dikdörtgenini (ve kameraya yakın uzun canlıları) kapsayan çember
     const vis = [], mx = K.cx, my = K.cy, VR = Math.hypot(vw, vh / K.st) / 2 + 150;
     const sc = stream(g, mx, my, VR);
+    const S0 = sunState(g), env = envOf(g, S0);
     const near = (e) => Math.abs(e.x - mx) < VR && Math.abs(e.y - my) < VR && (e.x - mx) ** 2 + (e.y - my) ** 2 < VR * VR;
-    for (const e of g.ents) if (near(e) && !(e.rider === P) && !g.floorHid(e) && !Juice.lowerHid(e)) vis.push(e);
+    for (const e of g.ents) {
+      if (!near(e) || e.rider === P || g.floorHid(e) || Juice.lowerHid(e)) continue;
+      if (Touch.on && !mobileActorVisible(e,K,env,g.settings.shadows)) continue;
+      vis.push(e);
+    }
     if (P.riding) vis.push(P.riding);
     if (!(P.passenger && P.passenger.ride)) vis.push(P);   // trendeki yolcu vagonun içinde (js/trainride.js)
     for (const gh of Juice.ghosts || []) if (near(gh)) vis.push(gh);
@@ -1934,7 +1957,7 @@
       try { Juice.drawAfterCovers(dc, mx - VR, my - VR, mx + VR, my + VR, dt || 1 / 60); } catch (e) {}
     }
     const act = actors(g, sc, g.t);
-    const S0 = sunState(g), env = envOf(g, S0);
+    if (g.mobileBusy && g.settings.gfxMobile) env.soft = 0;
     buildingState(g, sc, env.night);
     const lights = lightsOf(g, sc, mx, my, VR - 10, S0);
     const IB = g.insideB, ip = IB && sc.bparts.get(IB.id);
@@ -2135,6 +2158,8 @@
     }
     const av = Input.aimVec;
     Input.aimVec = function () { return rotVec(av.call(this), -S.yaw); };
+    // Dokunmatik hedef konisi yürüyüşle aynı dünya yönünü kullanır.
+    if (Input.device === 'touch' && mv?.m && mv.spd === undefined) mv = rotVec(mv, -S.yaw);
     try { return updAim.call(this, dt, mv); } finally { Input.aimVec = av; }
   };
 
