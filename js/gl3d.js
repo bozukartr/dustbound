@@ -467,6 +467,7 @@ uniform vec4 uInRect2;       // oyuncu arka ofisteyse ofisin iç dikdörtgeni (y
 uniform float uInH;
 uniform vec3 uHole;          // oyuncunun ekran konumu (piksel) ve derinliği: önündeki taç ve saçak delinir
 uniform float uHoleR, uHoleAll;
+uniform vec4 uPit; uniform vec2 uPitR;   // açık mezar: merkez (x, z), yön (cos, sin); yarı boy ve en (0: yok). Zemin orada delinir
 uniform sampler2D uDecal;     // zemin izleri (ayak/toynak izi, birikinti, yanık): dünya pikseli başına bir doku pikseli
 uniform vec4 uDecalRect;      // yerel x0, z0, genişlik, yükseklik (birim); genişlik 0 ise yok
 uniform float uRain;
@@ -677,6 +678,10 @@ void main(){
   float glint = 0.0;
   vec3 ap = vPos;
   if (mat == 4.0) {
+    if (uPitR.x > 0.0) {
+      vec2 r = vPos.xz - uPit.xy, l = vec2(uPit.z * r.x + uPit.w * r.y, uPit.z * r.y - uPit.w * r.x) / uPitR; l *= l;
+      if (dot(l * l, vec2(1.0)) < 1.0) discard;
+    }
     int tt = tileJit(vPos);
     if (isWater(tt)) { alb = waterCol(vPos, glint); mat = 2.0; n = vec3(0.0, 1.0, 0.0); }
     else {
@@ -1679,6 +1684,8 @@ void main(){
         gl.uniform3f(U.uHole, hp[0], hp[1], hp[2]);
         gl.uniform1f(U.uHoleR, hole.r * view.ds);
       } else gl.uniform1f(U.uHoleR, 0);
+      const pt = view.pit;
+      if (pt) { gl.uniform4f(U.uPit, pt[0], pt[1], pt[2], pt[3]); gl.uniform2f(U.uPitR, pt[4], pt[5]); } else gl.uniform2f(U.uPitR, 0, 0);
       drawParts(pm, MAIN);
       if (scene.lines) { gl.uniform1f(U.uCutOn, 0); scene.lines.draw(); draws++; }
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindSampler(3, null);   // gölge haritası sonraki karede çizim hedefi

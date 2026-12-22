@@ -216,6 +216,8 @@
         if (e.kind === 'prop' && e.type === 'wreck') { rec.log.length = mark; S.cap.push({ k: 'wreck', M: null, x: e.x, y: e.y, ang: e.ang, col: e.col, side: e.side || 1 }); }
         // yerdeki mal sandığı ve post: 3B model
         if (e.kind === 'crate' || e.kind === 'pelt') { rec.log.length = mark; S.cap.push({ k: 'load', M: null, it: e, by: null }); }
+        // yere konmuş fener ve mezar (js/groundwork.js), yere düşen silah: 3B model
+        if (e.kind === 'lamp' || e.kind === 'grave' || e.kind === 'gun') { rec.log.length = mark; S.cap.push({ k: e.kind, e, M: null, x: e.x, y: e.y, ang: e.ang }); }
         // oyuncunun kampı: taş halka, odunlar, alev, çadır ve oturak kütüğü 3B model (ışığı lightsOf'ta)
         if (e.kind === 'camp') { rec.log.length = mark; S.cap.push({ k: 'campsite', M: null, x: e.x, y: e.y }); }
         // otomobil: gövdesi 3B; sürücü (2D'de tentenin altında gizli) ön koltukta oturur; oyuncu nişan alırken 2D çizim onu zaten verdi
@@ -594,32 +596,36 @@
   }
   // Elde tutulan silahın ağı bir kez kurulur. Konumu, sağ avucun bu
   // karedeki dönüşümünden gelir. Atış hesabı görsel tepmeyi kullanmaz.
+  const gunLen = (id) => WEAPONS[id].kind === 'long' ? (WEAPONS[id].pellets ? 9 : 11) : 5;
+  // ateşli silahın modeli (elde ve yere düşünce aynı)
+  function firearm(id) {
+    const long = WEAPONS[id].kind === 'long', double = !!WEAPONS[id].pellets, length = gunLen(id);
+    const m = new Mesh(800), iron = C('#423e3d'), steel = C('#85878a'), wood = C('#874928'), brass = C('#be9453');
+    const nickel = id === 'schofield', lever = id === 'winchester';
+    m.tube([-.42,-1.32,0],[.06,.55,0],.45,.38,wood,{seg:7});
+    m.box(.7, .67, 0, 1.25, .43, .44, lever ? brass : nickel ? steel : iron);
+    m.box(.62, 1.12, 0, 1, .09, .36, steel);
+    if (long) {
+      m.box(-2.25, .5, 0, 1.92, .63, .47, wood);
+      m.box(-4.22, .33, 0, .17, .91, .5, iron);
+      m.box(3.69, .53, 0, 2.1, .34, .45, wood);
+      m.box(5.57, .7, 0, .14, .52, .48, brass);
+      if (WEAPONS[id].scope) {
+        m.box(.92,1.4,0,.72,.26,.18,iron);
+        m.tube([-1,1.73,0],[3.2,1.73,0],.32,.42,iron,{seg:7});
+      }
+    } else {
+      m.tube([.22,.69,0],[1.55,.69,0],.62,.62,nickel ? steel : brass,{seg:8});
+    }
+    for (const z of double ? [-.29,.29] : [0]) {
+      m.tube([1.51,.94,z],[length,.94,z],.31,.25,nickel ? steel : iron,{seg:7});
+      m.box(length-.37,1.2,z,.16,.15,.09,brass);
+    }
+    return m;
+  }
   function heldGun(K, B, P, ang, lift, kick) {
-    const long = P.W.kind === 'long', double = !!P.W.pellets, length = long ? (double ? 9 : 11) : 5;
-    const mesh = meshFor('firearm|' + P.weapon, () => {
-      const m = new Mesh(800), iron = C('#423e3d'), steel = C('#85878a'), wood = C('#874928'), brass = C('#be9453');
-      const nickel = P.weapon === 'schofield', lever = P.weapon === 'winchester';
-      m.tube([-.42,-1.32,0],[.06,.55,0],.45,.38,wood,{seg:7});
-      m.box(.7, .67, 0, 1.25, .43, .44, lever ? brass : nickel ? steel : iron);
-      m.box(.62, 1.12, 0, 1, .09, .36, steel);
-      if (long) {
-        m.box(-2.25, .5, 0, 1.92, .63, .47, wood);
-        m.box(-4.22, .33, 0, .17, .91, .5, iron);
-        m.box(3.69, .53, 0, 2.1, .34, .45, wood);
-        m.box(5.57, .7, 0, .14, .52, .48, brass);
-        if (P.W.scope) {
-          m.box(.92,1.4,0,.72,.26,.18,iron);
-          m.tube([-1,1.73,0],[3.2,1.73,0],.32,.42,iron,{seg:7});
-        }
-      } else {
-        m.tube([.22,.69,0],[1.55,.69,0],.62,.62,nickel ? steel : brass,{seg:8});
-      }
-      for (const z of double ? [-.29,.29] : [0]) {
-        m.tube([1.51,.94,z],[length,.94,z],.31,.25,nickel ? steel : iron,{seg:7});
-        m.box(length-.37,1.2,z,.16,.15,.09,brass);
-      }
-      return m;
-    });
+    const long = P.W.kind === 'long', length = gunLen(P.weapon);
+    const mesh = meshFor('firearm|' + P.weapon, () => firearm(P.weapon));
     // Yürürken namlu yere ve dışa bakar. Doldururken ikinci el silaha destek olur.
     const right = M4.xform(B.subarray(112,128),HAND_R);
     let yaw = long ? -.52 : -.62, pitch = long ? -.32 : -.57;
@@ -797,12 +803,124 @@
   const stillBody = POSE.collapse(1, false, false);
   // devrilen atın boynu ve bacakları (gövdeyi geriden izler)
   const fallenPose = (q) => ({ 2: [q.nk * 0.35, 0, -q.nk * 0.45], 3: [q.nk * 0.2, 0, q.nk * 0.3], 5: [0, 0, q.leg * 0.7], 6: [0, 0, -q.leg * 1.5], 7: [0, 0, q.leg * 0.4], 8: [0, 0, -q.leg * 1.1], 9: [0, 0, -q.leg * 0.5], 10: [0, 0, q.leg * 0.9], 11: [0, 0, -q.leg * 0.3], 12: [0, 0, q.leg * 0.7] });
+  /* mezar: toprağa açılan çukur (zemin orada delinir: view.pit), kenarında yığın, yükselen dolgu, en sonda alçak kabarıklık */
+  const pitR = (a) => { const c = Math.cos(a), s = Math.sin(a), k = (c ** 4 + s ** 4) ** -0.25; return [c * k, s * k]; };   // köşesi yuvarlak dikdörtgen
+  function soilMesh(col, kind) {
+    const m = new Mesh(kind === 'pit' ? 3000 : 2600), n3 = D3.noise3, c1 = (p, k) => { const q = 0.86 + 0.30 * n3(p[0] * 0.9, p[1] * 1.7, p[2] * 0.9) + k; return [col[0] * q, col[1] * q, col[2] * q]; };
+    m.set({ mat: MAT.CLOTH, flags: 0, wind: 0, bone: 0 });
+    if (kind === 'pit') {   // birim derinlik (y: -1..0), birim yarıçap
+      const N = 40, w = (i, y) => { const [x, z] = pitR(i / N * 2 * Math.PI), r = 1.0 - 0.10 * -y + 0.03 * (n3(x * 4 + 9, y * 5, z * 4) - 0.5); return [x * r, y, z * r]; };
+      for (let i = 0; i < N; i++) for (let j = 0; j < 4; j++) {
+        const a = w(i, -j / 4), b = w(i + 1, -j / 4), c = w(i + 1, -(j + 1) / 4), d = w(i, -(j + 1) / 4), n = V3.norm([-(a[0] + b[0]), 0.4, -(a[2] + b[2])]), q = c1([a[0] * 15, a[1] * 9, a[2] * 6], j ? -0.10 * j : 0.22);
+        m.quad(a, b, c, d, q, n);
+        if (j === 3) m.tri([0, -1, 0], c, d, [0, 1, 0], [0, 1, 0], [0, 1, 0], c1([a[0] * 9, 3, a[2] * 9], -0.38));
+      }
+      return m;
+    }
+    const heap = kind === 'pile', NU = 34, NV = 8;
+    m.surf(NU, NV, (u, v) => {
+      const a = u * 2 * Math.PI, [x, z] = heap ? [Math.cos(a), Math.sin(a)] : pitR(a), e = heap ? (1 - v * v) ** 0.9 : kind === 'fill' ? 0 : (1 - v ** 2.6) ** 1.1;
+      const n = (n3(x * v * 5 + 3, 2, z * v * 5) - 0.5) * (heap ? 0.34 : kind === 'fill' ? 0.9 : 0.42) * (1 - v ** 5);
+      return [x * v * (1 + n * 0.12), e + n - (v > 0.99 ? 0.06 : 0), z * v * (1 + n * 0.12)];
+    }, (p) => c1([p[0] * 11, p[1] * 5, p[2] * 7], kind === 'fill' ? -0.12 : kind === 'mound' ? 0.16 : 0.04), [0, -3, 0]);
+    return m;
+  }
+  function grave3D(K, e, X, h, Z) {
+    const col = e.col.map(v => Math.round(v * 40) / 40), key = 'soil|' + col.join() + '|', R = M4.rotY(-e.ang), D = GRAVE.DEPTH * e.dig, sz = 0.55 + 0.45 * Math.min(1, e.dig * 1.6), L = GRAVE.HL * sz, W = GRAVE.HW * sz;
+    const put = (kind, x, y, z, sx, sy, sz2) => { const mesh = meshFor(key + kind, () => soilMesh(col, kind)), B = K.bones(); K.next(); B.set(M4.mul(M4.translate(X, h, Z), M4.mul(R, M4.mul(M4.translate(x, y, z), M4.scale(sx, sy, sz2)))), 0); K.out.push({ mesh, bones: B }); };
+    if (e.done || e.fill >= 1) {   // alçak kabarıklık: önce yumuşak, kürekle vurulunca oturur
+      const f = e.done ? 0.55 + 0.45 * e.fade() : 1, H = lerp(2.3, 1.25, ActorMotion.ease(e.flat)) * f;
+      if (f > 0.56) put('mound', 0, -0.12, 0, GRAVE.HL * 0.94, H, GRAVE.HW * 0.98);
+      const q = e.pileAt();
+      if (!e.done && e.pile > 0.02) put('pile', q[0], 0, q[1], 8 * e.pile, 2.4 * e.pile, 6 * e.pile);
+      return;
+    }
+    if (e.dig > 0.02) {
+      S.pit = [X, Z, Math.cos(e.ang), Math.sin(e.ang), L, W];
+      put('pit', 0, 0.05, 0, L * 1.015, D, W * 1.015);
+      if (e.fill > 0.01) put('fill', 0, -D + (D + 0.35) * e.fill, 0, L * 0.985, 1, W * 0.985);
+      const p = Math.sqrt(e.pile);
+      const q = e.pileAt();
+      if (p > 0.1) put('pile', q[0], -0.1, q[1], 8.4 * p, 5.0 * p, 7.2 * p);
+    }
+  }
+  /* yere düşen silah: sahibinin elinden savrulur, seker, yan yatar (js/physics3d.js Body) */
+  function gunDrop3D(K, e, X, h, Z, t) {
+    let b = e._b;
+    if (!b) {
+      const fly = e.age < 0.4, W = WEAPONS[e.w] || {}, L = W.kind === 'long' || W.kind === 'bow' ? 7 : 3.2;
+      b = new Phys.Body(null, [L, 0.45, 0.7], [e.x, h + (fly ? 12 : 0.6), e.y], fly ? [rnd(-26, 26), rnd(18, 46), rnd(-26, 26)] : [0, 0, 0], fly ? [rnd(-5, 5), rnd(-7, 7), rnd(-5, 5)] : [0, 0, 0], { rot: [Math.PI / 2, -e.ang, 0], off: [L * 0.35, 0, 0], e: 0.22, f: 0.7 });
+      b.life = 1e9; if (!fly) b.sleep = true;
+      Phys.hide(e, '_b', b);
+    }
+    if (!b.sleep && b.f !== Phys.S.f) { b.f = Phys.S.f; b.step(Phys.S.dt); e.x = b.p[0]; e.y = b.p[2]; }
+    const fire = ['long', 'pistol'].includes((WEAPONS[e.w] || {}).kind), mesh = meshFor((fire ? 'firearm|' : 'gear|') + e.w, () => fire ? firearm(e.w) : D3.buildEquipment(e.w, false, false)), B = K.bones();
+    B.set(b.B.subarray(0, 16), 0); B[12] -= K.sc.OX; B[14] -= K.sc.OZ;
+    if (mesh.boneMask > 1) for (let i = 1; i < 8; i++) B.copyWithin(i * 16, 0, 16);
+    K.next(); K.out.push({ mesh, bones: B });
+    // arada bir metalinde parıltı: yerdeki silah seçilsin
+    const gl = Math.sin(t * 1.7 + e.id) - 0.94;
+    if (gl > 0) Phys.bit({ x: e.x, y: h + 1.6, z: e.y, s: 1.2 + gl * 26, c: [1.6, 1.5, 1.2], a: gl * 14, k: 2, d: 0.02, g: 0, glow: 1 });
+  }
+  /* mezar kazan oyuncunun duruşu: kürek iki elin arasında; saplar, kaldırır, yana savurur; en sonda düz vurur */
+  function buryPose(pose, B, lay) {
+    const E = ActorMotion.ease, u = B.u || 0, r = (a, b) => E((u - a) / (b - a)), pat = B.ph === 'pat', side = B.ph === 'fill' ? 1 : 0;
+    pose[4] = pose[5] = pose[6] = pose[7] = null;
+    if (pat) {
+      const up = r(0, 0.32) * (1 - r(0.34, 0.5));
+      pose[2] = [0, -0.15, -0.36 + 0.16 * up]; pose[3] = [0, 0.1, 0.08]; pose[1] = [0, 0, -0.05];
+      reach(pose, -1, [4.2 - 0.6 * up, 13.2 + 1.8 * up, -0.4]); reach(pose, 1, [7.0, 9.4 + 3.6 * up, 1.2]);
+      B.roll = 0;
+    } else {
+      const dig = r(0, 0.24) * (1 - r(0.32, 0.52)), lift = r(0.32, 0.52) * (1 - r(0.86, 1)), toss = r(0.48, 0.62) * (1 - r(0.80, 1)), tw = side ? 1 - toss : toss;   // tw: sağdaki yığına dönüş
+      B.roll = toss * 1.45;
+      // kazarken önündeki çukura saplar, sağındaki yığına savurur; doldururken yığından alıp çukura döker
+      pose[1] = [0, -0.34 * tw, -0.05 - 0.10 * dig]; pose[2] = [0.05 * lift, -0.86 * tw, -0.40 - 0.32 * dig + 0.20 * lift]; pose[3] = [0, 0.18 * tw, 0.10];
+      reach(pose, -1, [3.3 + 1.4 * dig, 14.4 + 1.0 * dig - 0.5 * lift, 0.4 + 0.9 * toss]); reach(pose, 1, [6.0 - 0.4 * dig + 1.3 * toss, 10.4 - 1.5 * dig + 2.8 * lift, 2.5 - 2.0 * toss]);
+      pose[8] = [0.07, 0, 0.18 + 0.12 * dig]; pose[9] = [0, 0, -0.32 - 0.22 * dig]; pose[10] = [-0.07, 0, -0.12]; pose[11] = [0, 0, -0.18 - 0.22 * dig];
+    }
+  }
+  function buryShovel(K, B, P, W) {
+    const a = M4.xform(B.subarray(80, 96), HAND_L), b = M4.xform(B.subarray(112, 128), HAND_R), x = V3.norm(V3.sub(b, a)), zz = V3.norm(V3.cross(x, [0, 1, 0])), y = V3.cross(zz, x), c = Math.cos(W.roll || 0), n = Math.sin(W.roll || 0);
+    const y2 = V3.add(V3.mul(y, c), V3.mul(zz, n)), z2 = V3.cross(x, y2), k = 1.2, M = K.bones(); K.next();
+    M.fill(0, 0, 16);
+    for (let i = 0; i < 3; i++) { M[i] = x[i] * k; M[4 + i] = y2[i] * k; M[8 + i] = z2[i] * k; M[12 + i] = a[i] + x[i] * 2.4; }
+    M[15] = 1;
+    W.tip = [a[0] + x[0] * 16.5 + K.sc.OX, a[1] + x[1] * 16.5, a[2] + x[2] * 16.5 + K.sc.OZ];
+    K.out.push({ mesh: meshFor('gear|shovel', () => D3.buildEquipment('shovel', false, false)), bones: M });
+  }
+  /* mezara inen kişi: yattığı duruştan kaldırılır, çukurun üstüne taşınır, sırtüstü ve düz indirilir */
+  const lieB = new Float32Array(224);
+  function graveBody(K, e, mesh, fh, X, Z, scl) {
+    const g = e.gr, sc = K.sc, B = K.bones(), k = ActorMotion.ease((g.lay - 0.10) / 0.78), h = G.world.groundZ(g.x, g.y) - GRAVE.DEPTH * g.dig + 2.4;
+    if (k < 1 && !g.from3) {   // ilk karedeki duruş (bez bebek ya da hazır yatış), kişinin o anki yerine göre
+      const F = g.from, r0 = e._rag, f3 = g.from3 = new Float32Array(224);
+      if (r0) { r0.write(f3, 0, 0, 0); for (let i = 0; i < 14; i++) { f3[i * 16 + 12] -= e.x; f3[i * 16 + 14] -= e.y; } }
+      else { const back = F.ang + Math.PI, rt = M4.mul(M4.translate(0, fh, 0), M4.mul(M4.rotY(-back), M4.scale(scl, scl, scl))), T = new Float32Array(24 * 16); skelPose(LIVE_SK, stillBody, rt, T); f3.set(T.subarray(0, 224)); }
+      Phys.drop(e); g.at3 = [F.x, F.y];
+      // başı hangi yandaysa o yana yatırılır (havada ters dönmez)
+      const at = (i, q) => { const p = LIVE_SK.piv[i], j = i * 16; return f3[j + q] * p[0] + f3[j + 4 + q] * p[1] + f3[j + 8 + q] * p[2] + f3[j + 12 + q]; };
+      g.turn = (at(3, 0) - at(0, 0)) * Math.cos(g.ang) + (at(3, 2) - at(0, 2)) * Math.sin(g.ang) > 0 ? Math.PI : 0;
+    }
+    const a = g.ang + (g.turn || 0);
+    const pose = POSE.lie(); pose[4] = [0.1, 0, 0.62]; pose[5] = [0, 0, 1.35]; pose[6] = [-0.1, 0, 0.62]; pose[7] = [0, 0, 1.35];
+    const root = M4.mul(M4.translate(g.x - sc.OX + Math.cos(a) * 12.4 * scl, h, g.y - sc.OZ + Math.sin(a) * 12.4 * scl), M4.mul(M4.rotY(-a), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(scl, scl, scl))));
+    skelPose(LIVE_SK, pose, root, B); K.next();
+    if (k < 1) {
+      lieB.set(g.from3);
+      for (let i = 0; i < 14; i++) { lieB[i * 16 + 12] += g.at3[0] - sc.OX; lieB[i * 16 + 14] += g.at3[1] - sc.OZ; }
+      Phys.mixBones(lieB, B, k, LIVE_SK.piv, 14);
+      const up = Math.sin(Math.PI * Math.min(1, k * 1.15)) * 6.5;
+      if (up > 0) for (let i = 0; i < 14; i++) B[i * 16 + 13] += up;
+    }
+    K.out.push({ mesh, bones: B, blink: 1 });
+  }
   function actors(g, sc, t) {
     const out = [], P = g.player, W = g.world;
     let pi = 0;
     const bones = () => S.pool[pi] || (S.pool[pi] = new Float32Array(24 * 16)), next = () => pi++;
     const K = { out, bones, next, sc, hb: new Map(), saddles: new Map(), wagons: new Map() };
-    S.loads.length = 0; S.glass = S.glass || []; S.glass.length = 0; S.straps = S.straps || []; S.straps.length = 0;
+    S.pit = null; S.loads.length = 0; S.glass = S.glass || []; S.glass.length = 0; S.straps = S.straps || []; S.straps.length = 0;
     if (g.fishing) g.fishing.tip = null;
     P._muzzle3D = null; S.lamp = null;
     const boat = g.skiff;
@@ -853,6 +971,12 @@
         if (!mesh || (c.e && c.e !== P && skipH.has(c.e))) continue;
         const ph = ((c.e && c.e.id) || 0) * 1.7;
         const actor = c.e;
+        if (actor && actor.gr && actor.gr.lay > 0 && !actor.held && (actor.gr.body === actor || actor.remove)) { graveBody(K, actor, mesh, fh, X, Z, scl); continue; }   // mezara indiriliyor
+        const digs = actor === P && P.bury && P.bury.w >= 1 ? P.bury : null;
+        if (digs) {   // mezar başında: kürekle çalışır ya da kişiyi iki eliyle indirir (js/groundwork.js)
+          held = null; st.kneel = null; st.ground = null; st.hold = null;
+          if (digs.ph === 'lay') { const q = digs.g.lay; st.kneel = 'lift'; st.ground = GroundMotion.sample('lift', 9.5, Math.min(0.4, q * GRAVE.LAY), 0.4, clamp((q - 0.82) / 0.18, 0, 1)); }
+        }
         const person = actor && (actor === P || actor.kind === 'npc') && !actor.held && !actor.hop;
         const fell = person && actor === P ? Juice.playerDrop(P) : person ? actor.collapse || actor.die : null;
         if (person) {
@@ -1037,6 +1161,7 @@
           const h = pose[3] || [0, 0, 0];
           pose[3] = [h[0], h[1] * (1 - Math.min(1, Math.abs(motion.head) * 3)) - motion.head, h[2]];
         }
+        if (digs && digs.ph !== 'lay') { buryPose(pose, digs); lantern = false; }
         const rowing = c.e === P && boat?.aboard;
         if (rowing) {
           ang = P.ang;
@@ -1103,7 +1228,8 @@
           if (!Phys.cloth(c.e, MA.kind, MA.up, B, out)) L.cloth = false;
         }
         if (c.e === P && !lie) handOf(P, B, sc, g);
-        if (chop) heldAxe(K,B,ang,scl,chop);
+        if (digs && digs.ph !== 'lay') buryShovel(K, B, P, digs);
+        else if (chop) heldAxe(K,B,ang,scl,chop);
         else if (activity && !lie) heldProp(K, B, activity, ang, scl);
         else if (fishing && !lie) rod3D(K,P,fishing);
         else if (held && !lie) {
@@ -1207,6 +1333,12 @@
         // ön cam: saydam iki kanat (tanecik geçişinde, sahnenin üstüne)
         const W2 = P3.carGlass(CAR_K), up = M4.xdir(rig.body, [(W2.x1 - W2.x0) / 4, (W2.y1 - W2.y0) / 4, 0]), sd = M4.xdir(rig.body, [0, 0, 1]);
         for (const f of [0.25, 0.75]) S.glass.push({ c: M4.xform(rig.body, [W2.x0 + (W2.x1 - W2.x0) * f, W2.y0 + (W2.y1 - W2.y0) * f, 0]), up, sd, hw: W2.hw, ph: c.x * 0.012 + c.y * 0.009 + ang * 0.7 });
+      } else if (c.k === 'lamp') {
+        const mesh = meshFor(c.e.lit ? 'gear|lantern|lit' : 'gear|lantern', () => D3.buildEquipment('lantern', c.e.lit)), B = bones();
+        B.set(M4.mul(M4.translate(X, fz(wx, wy) + 5.95, Z), M4.rotY(-0.5 - (c.e.id % 7))), 0); next();
+        out.push({ mesh, bones: B });
+      } else if (c.k === 'grave') { grave3D(K, c.e, X, terrainZ, Z);
+      } else if (c.k === 'gun') { gunDrop3D(K, c.e, X, fz(wx, wy), Z, t);
       } else if (c.k === 'campsite') {
         const mesh = meshFor('campsite', () => { const m = new Mesh(3000); P3.campsite(m); return m; });
         const B = bones(); B.set(M4.translate(X, terrainZ, Z), 0); next();
@@ -1467,6 +1599,8 @@
     } else if (IB && IB.type === 'ruin' && S0.dark < 0.6) {
       for (let k = 0; k < 2; k++) add((IB.x + 1.5 + hash2(IB.id, k, 5) * (IB.w - 3)) * 16, (IB.y + 1.5 + hash2(IB.id, k, 9) * (IB.h - 3)) * 16, 60, 44, [1.0, 0.93, 0.78], 0.9 * (1 - S0.dark / 0.6));
     }
+    // yere konmuş yanan fenerler (js/groundwork.js)
+    g.lampsIn(e => add(e.x, e.y, 3.6 + fz(e.x, e.y), (CB ? 104 : 116) * Juice.flicker(e.x + e.y, g.t, 0.035), [1.0, 0.82, 0.52], 1.35 * Math.max(CB ? 1.15 : 0.3, nk)));
     if (P.lantern && P.has && P.has('lantern')) {
       const l = S.lamp;
       add(l ? l[0]+sc.OX : P.x + Math.cos(P.ang)*6, l ? l[2]+sc.OZ : P.y + Math.sin(P.ang)*6,
@@ -2190,6 +2324,7 @@
     S.view = view;
     // 3B'de hedef hücre başına uygulanır. Hareket ederken hiçbir lamba sıra kaybetmez.
     view.lightTarget = GFX.LIGHTS[g.settings.lightN] || 16;
+    view.pit = S.pit;
     view.bits = bitsOf(g, sc, mx, my, VR, lights, env);
     D3.renderer.render(sc, view, act, lights, env, g.t);
     ctx.save();

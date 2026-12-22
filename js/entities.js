@@ -790,6 +790,7 @@ class Player extends Ent {
     if (this.bash && (this.bash.t += dt) >= this.bash.dur) this.bash = null;
     if (G.doorBash) { this.mv = 0; this.vx = this.vy = 0; return; }   // kapı kırılırken yürümez
     if (this.rise) { Juice.riseTick(this, dt); this.vx = this.vy = 0; this.aiming = false; return; }   // bayıldıktan sonra yerden kalkıyor
+    if (this.bury) { G.buryTick(this, dt, G.uiBlocksMove ? null : Input.moveVec()); return; }   // mezar kazıyor (js/groundwork.js)
     if (this.lift || this.lower) { Juice.liftTick(this, dt); this.vx = this.vy = 0; this.mv = 0; this.aiming = false; return; }   // yükü omzuna alıyor ya da yere koyuyor
     if (this.act) Juice.actTick(this, dt);   // yiyor, içiyor (js/juice.js)
     // basılı tutulan yer işinde diz çöker (UI her karede tazeler); anlık yerden almada kısa bir eğilme
@@ -831,7 +832,11 @@ class Player extends Ent {
     // saldırılar
     if (!G.uiBlocksMove && !G.wheelOpen) this.updateCombat(dt);
     // fener ışığı
-    if (I.pressed('lantern') && !G.wheelOpen) {
+    if (I.pressed('lantern') && !G.wheelOpen) this._lampT = 0;
+    if (this._lampT >= 0 && I.down('lantern')) {
+      if ((this._lampT += dt) >= 0.42) { this._lampT = -1; G.dropLantern(); }   // basılı tutunca yere koyar (js/groundwork.js)
+    } else if (this._lampT >= 0) {   // kısa basış: yakar ya da söndürür
+      this._lampT = -1;
       if (this.has('lantern')) { this.lantern = !this.lantern; G.bystanderRemark('lantern'); Audio_.ui('pick'); UI.feed(this.lantern ? Tr('🏮 Fener yakıldı') : Tr('🏮 Fener söndürüldü')); }
       else UI.feed(Tr('Fenerin yok. Genel mağazadan alabilirsin.'), 'warn');
     }

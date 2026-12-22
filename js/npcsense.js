@@ -41,7 +41,7 @@ const NpcSense = {
     let k = 0.45 + 0.55 * this.daylight;
     if (this.insideB) k = Math.max(k, 0.9);   // içerisi lamba ışığında
     else if (k < 0.9) {
-      if (P.lantern && P.has('lantern')) k = 0.95;
+      if ((P.lantern && P.has('lantern')) || this.lampNear(P.x, P.y, 70)) k = 0.95;
       else for (const L of this.world.lightsIn(P.x - 100, P.y - 100, P.x + 100, P.y + 100)) {
         const r = (L.r || 60) * 0.9;
         if (dist2(L.x, L.y, P.x, P.y) < r * r) { k = Math.max(k, 0.85); break; }

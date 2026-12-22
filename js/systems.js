@@ -1383,7 +1383,7 @@ const GameSystems = {
       if (e === owner || e.dead || e.remove || e.hide || this.floorHid(e)) continue;   // üst kattayken alt kattakiler vurulmaz
       if (e === this.player && !opts.npc) continue;
       if (e === this.player && this.upB && !this.upAt(ox, oy)) continue;   // dışarıdan (kapıdan) atılan mermi üst kattaki oyuncuya ulaşmaz
-      if (e.kind === 'camp' || e.kind === 'prop' || e.kind === 'pelt' || e.kind === 'crate' || e.kind === 'gun' || (e === this.horse && owner === this.player)) continue;
+      if (e.kind === 'camp' || e.kind === 'prop' || e.kind === 'pelt' || e.kind === 'crate' || e.kind === 'gun' || e.low || (e === this.horse && owner === this.player)) continue;
       if (e === this.player.riding && owner === this.player) continue;
       if (opts.npc && e.kind === 'npc' && owner.role === e.role) continue;
       if (Math.abs(e.x - ox) > range + 40 || Math.abs(e.y - oy) > range + 40) continue;
@@ -1914,6 +1914,7 @@ const GameSystems = {
     const P = this.player, W = this.world;
     const ents = this.ents;
     // uzaktakileri temizle
+    this.graveSweep();
     for (const e of ents) {
       const d = dist(e.x, e.y, P.x, P.y);
       if (e === this.horse || e.kind === 'camp' || e.keep) continue;
@@ -2553,6 +2554,8 @@ const GameSystems = {
       }
       // yerdeki silah cesedin hemen önüne düşer: ancak silaha belirgin biçimde daha yakınken onun eylemi çıkar, ceset önde kalır
       if (e.kind === 'gun') { const a = this.gunPickAction(e); if (a) add(e.x, e.y, e.name, [a], -4); continue; }
+      if (e.kind === 'lamp') { add(e.x, e.y, e.name, this.lampActions(e), 1); continue; }
+      if (e.kind === 'grave') { const a = this.graveActions(e); if (a.length) add(e.x, e.y, e.name, a, -6); continue; }
       if ((e.kind === 'animal' || e.kind === 'npc' || e.kind === 'pelt' || e.kind === 'crate') && this.carryableActions(e, add, d)) continue;
       if (e.kind === 'animal') {
         if (!e.dead && e.def.tame && d < 30) add(e.x, e.y, e.def.n, [{ n: Tr('Sakinleştir ve Evcilleştir'), hold: 2.5, fn: () => this.tameHorse(e), check: () => P.crouch || e.state !== 'flee' }]);

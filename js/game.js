@@ -1084,7 +1084,7 @@ const G = {
           p.x += p.vx * dt / steps; p.y += p.vy * dt / steps;
           if (wallAt(p.x, p.y)) { done = true; break; }
           for (const e of this.ents) {
-            if (e.dead || e === p.owner || e === this.player.riding || e.kind === 'camp' || e.kind === 'prop' || e.kind === 'pelt' || e.kind === 'crate' || e.kind === 'gun' || e === this.horse || this.floorHid(e)) continue;
+            if (e.dead || e === p.owner || e === this.player.riding || e.kind === 'camp' || e.kind === 'prop' || e.kind === 'pelt' || e.kind === 'crate' || e.kind === 'gun' || e.low || e === this.horse || this.floorHid(e)) continue;
             if (Math.abs(e.x - p.x) > 40 || Math.abs(e.y - p.y) > 40) continue;
             if (e.kind === 'wagon') {
               // arabada: koltuk sürücüye isabet, gövde ve atlar oku tutar
@@ -1384,7 +1384,7 @@ const G = {
     vis.push(P);
     for (const g of Juice.ghosts) if (g.x > x0 - 40 && g.x < x1 + 40 && g.y > y0 - 40 && g.y < y1 + 40) vis.push(g);   // binerken gelen, inince giden at
     // yerde yatanlar altta; eyerden sıçrayan ya da düşen atın üstünde çizilir
-    const flat = (e) => (e.dead && !e.die) || e.bound || e.kind === 'pelt' || e.kind === 'crate' || e.kind === 'gun' ? -20 : e.hop || e.fall ? 24 : 0;
+    const flat = (e) => (e.dead && !e.die) || e.bound || e.kind === 'pelt' || e.kind === 'crate' || e.kind === 'gun' || e.kind === 'lamp' ? -20 : e.kind === 'grave' ? -30 : e.hop || e.fall ? 24 : 0;
     vis.sort((a, b) => (a.y + flat(a)) - (b.y + flat(b)));
     // her varlık kamerayla aynı piksel ızgarasına oturur: kayarken kenarları titremez
     let sdx = 0, sdy = 0;
@@ -1396,6 +1396,7 @@ const G = {
       if (e.rider === P) { e.draw(ctx); if (e.kind === 'horse' || P.mountAnim) P.draw(ctx); continue; }   // araba sürücüyü kendisi çizer (binme animasyonu hariç)
       if (e.child) { ctx.save(); ctx.translate(e.x, e.y); ctx.scale(0.7, 0.7); ctx.translate(-e.x, -e.y); e.draw(ctx); ctx.restore(); continue; }
       e.draw(ctx);
+      if (e.gr && e.dead) e.gr.drawFill(ctx);   // üstüne atılan toprak
     }
     ctx.translate(-sdx, -sdy);
     if (UI.workTarget) Woodcutting.drawAxe(ctx, P);
@@ -1694,6 +1695,7 @@ const G = {
     for (const [fx, fy] of this.evFires()) if (inView(fx, fy, 100)) lights.push([fx, fy, 90 * Juice.flicker(fx * 0.37 + fy, this.t, 0.07), 1]);
     for (const f of Juice.flashes) if (inView(f.x, f.y, 80)) lights.push([f.x, f.y, 80, f.t * 12]);
     if (this.nomads) for (const c of this.nomads) if (c.spawned && inView(c.x, c.y, 100)) lights.push([c.x, c.y, 95 + Math.sin(this.t * 10) * 5, 1]);
+    this.lampsIn(e => { if (inView(e.x, e.y, 100)) lights.push([e.x, e.y, 96 * Juice.flicker(e.x + e.y, this.t, 0.035), 1]); });   // yere konmuş fener
     if (P.lantern && P.has('lantern')) lights.push([P.x + Math.cos(P.ang) * 6, P.y + Math.sin(P.ang) * 6, 100, 1]);
     else lights.push([P.x, P.y, 26, 0.35]);
     if (this.fx.muzzle > 0) lights.push([P.x, P.y, 90, this.fx.muzzle * 12]);
@@ -1732,6 +1734,7 @@ const G = {
     const H = b.depth?.hatch || RUIN_PLANS[b.rk].hatch, L = [[(b.x + H[0]) * TS + 8, (b.y + H[1]) * TS + 6, 44, 0.25 + 0.6 * dl]];
     if (P.lantern && P.has('lantern')) L.push([P.x + Math.cos(P.ang) * 6, P.y + Math.sin(P.ang) * 6, 92 * Juice.flicker(P.x * 0.1, this.t, 0.03), 1]);
     else L.push([P.x, P.y, 24, 0.4]);
+    this.lampsIn(e => L.push([e.x, e.y, 90 * Juice.flicker(e.x + e.y, this.t, 0.035), 1]));
     for (const [x, y, r, a] of L) { lc.globalAlpha = Math.min(1, a); lc.drawImage(this.lightSpr, x - x0 - r, y - y0 - r, r * 2, r * 2); }
     lc.globalAlpha = 1;
     lc.globalCompositeOperation = 'source-over';
@@ -1775,6 +1778,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(GameSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CarrySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(TownLifeSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DriveSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(GroundworkSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(MemorialSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CitySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcNav));

@@ -109,14 +109,6 @@ const CarrySystems = {
     Audio_.tone(160, 0.25, 'sine', 0.06, null, 0, 70);
     UI.feed(e.kind === 'npc' ? Tr('Ceset suyun dibini boyladı.') : Tr('Leşi suya attın.'));
   },
-  buryBody(e) {
-    if (this.isBountyTarget(e)) { UI.feed(Tr('Ödül için onu şerife teslim etmelisin.'), 'warn'); return; }
-    e.remove = true;
-    this.addHonor(1);
-    this.skillXp('strength', 3);
-    this.player.clean = Math.max(0, this.player.clean - 10);
-    UI.feed(Tr`${e.name} toprağa verildi.`);
-  },
 
   /* ---------------- kement ---------------- */
   /* Bağlı ya da baygın birinin üstünü ara: cesetteki gibi para, kemerdeki yedek mermi, cepteki eşyalar. Haydut ya da
@@ -377,7 +369,7 @@ const CarrySystems = {
       if (!e.looted) add(e.x, e.y, e.name, [{ n: Tr('Cesedi Ara'), hold: ActorMotion.lootDuration, kneel: 'loot', check: () => e.dead && !e.looted && !e.remove, fn: () => this.lootBody(e) }], 0, take);
       else {
         const acts = [take];
-        if (P.has('shovel')) acts.push({ n: Tr('Göm'), hold: 3, kneel: 'work', fn: () => this.buryBody(e) });
+        if (P.has('shovel')) acts.push({ n: Tr('Göm'), hold: 0.6, nofade: true, fn: () => this.buryBody(e) });   // çukuru kazar, indirir, kapatır (js/groundwork.js)
         add(e.x, e.y, e.name, acts);
       }
       return true;

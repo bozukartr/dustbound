@@ -65,6 +65,8 @@ const WorldSave = {
         b.spd = Math.round(e.spd || 0);
       } else if (e.kind === 'pelt') Object.assign(b, { id: e.id, q: e.q, ang: e.ang, age: e.age });
       else if (e.kind === 'crate') Object.assign(b, { g: e.g });
+      else if (e.kind === 'lamp') Object.assign(b, { lit: e.lit ? 1 : 0, lv: e.lv });
+      else if (e.kind === 'grave') Object.assign(b, { ang: Math.round(e.ang * 100) / 100, dig: e.dig, fill: e.fill, flat: e.flat, side: e.side || 1, born: Math.round(e.born), who: e.who });   // içindeki kişi ayrı kaydedilir
       else if (e.kind === 'gun') Object.assign(b, { w: e.w, n: e.n, ang: Math.round(e.ang * 100) / 100, age: Math.round(e.age) });
       else continue;
       out.push(b);
@@ -118,11 +120,16 @@ const WorldSave = {
           if (!e.path && !e.route && !e.stopT) e.remove = true;
         } else if (b.k === 'pelt') { if (!ITEMS[b.id]) continue; e = new Pelt(b.x, b.y, b.id, b.q || 1); e.ang = b.ang || 0; e.age = b.age || 0; }
         else if (b.k === 'crate') { if (!GOODS[b.g]) continue; e = new Crate(b.x, b.y, b.g); }
+        else if (b.k === 'lamp') e = new GroundLamp(b.x, b.y, !!b.lit, b.lv || '');
+        else if (b.k === 'grave') { e = new Grave(b.x, b.y, b.ang || 0); Object.assign(e, { dig: b.dig || 0, fill: b.fill || 0, flat: b.flat || 0, lay: b.flat || b.fill ? 1 : 0, side: b.side || 1, born: b.born || 0, who: b.who }); }
         else if (b.k === 'gun') { if (!WEAPONS[b.w]) continue; e = new GunDrop(b.x, b.y, b.w, b.n === undefined ? null : b.n); e.ang = b.ang || 0; e.age = b.age || 0; }
       } catch (err) { console.warn('varlık yüklenemedi', b, err); e = null; }
       made.push(e);
       if (e && !e.remove) this.addEnt(e);
     }
+    // yarım kalmış mezar: içine indirilen ya da başında bekleyen ceset yeniden bağlanır
+    for (const g of made) if (g && g.kind === 'grave' && !g.done) g.body = made.find(e => e && e.kind === 'npc' && e.dead && dist2(e.x, e.y, g.x, g.y) < 70 * 70) || null;
+    for (const g of made) if (g && g.kind === 'grave' && g.body && (g.fill > 0 || dist2(g.body.x, g.body.y, g.x, g.y) < 9)) { g.lay = 1; g.body.gr = g; }
     // sürü liderleri
     S.ents.forEach((b, i) => { if (b.k === 'animal' && b.leader !== undefined && made[i] && made[b.leader]) made[i].leader = made[b.leader]; });
     // bu kasabalar ve çiftlik/kamp yerleri zaten "doğmuş": sistemler ikinci kez doldurmasın

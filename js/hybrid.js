@@ -2127,6 +2127,7 @@ const HY = (() => {
     if (G.evFires) for (const [fx, fy] of G.evFires()) add(fx, fy, 8, 96 * Juice.flicker(fx * 0.37 + fy, G.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);   // yol kenarındaki yabancının ateşi
     for (const f of Juice.flashes) add(f.x, f.y, 14, 80, [1.0, 0.9, 0.6], Math.min(1.6, f.t * 14));
     if (G.nomads) for (const c of G.nomads) if (c.spawned) add(c.x, c.y, 8, 100, [1.0, 0.6, 0.28], 0.4 + nk);
+    G.lampsIn(e => add(e.x, e.y, 5, 108 * Juice.flicker(e.x + e.y, G.t, 0.035), [1.0, 0.82, 0.52], 1.25 * Math.max(0.3, nk)));   // yere konmuş fener
     if (P.lantern && P.has('lantern')) add(P.x + Math.cos(P.ang) * 6, P.y + Math.sin(P.ang) * 6, 16, 110, [1.0, 0.82, 0.52], 1.2 * Math.max(0.3, nk));
     else if (night && !IB) add(P.x, P.y, 18, 40, [0.75, 0.78, 0.95], 0.5 * nk);
     if (G.fx.muzzle > 0) add(P.x + Math.cos(P.aimAng || P.ang) * 10, P.y + Math.sin(P.aimAng || P.ang) * 10, 14, 90, [1.0, 0.9, 0.6], Math.min(1.6, G.fx.muzzle * 14));
@@ -2347,7 +2348,7 @@ const HY = (() => {
     if (P.riding) vis2.push(P.riding);
     vis2.push(P);
     for (const g of Juice.ghosts) if (g.x > x0 - 40 && g.x < x1 + 40 && g.y > y0 - 40 && g.y < y1 + 40) vis2.push(g);   // binerken gelen, inince giden at
-    const flat = (e) => (e.dead && !e.die) || e.bound || e.kind === 'pelt' || e.kind === 'crate' || e.kind === 'gun' ? -20 : e.hop || e.fall ? 24 : 0;   // eyerden sıçrayan atın üstünde
+    const flat = (e) => (e.dead && !e.die) || e.bound || e.kind === 'pelt' || e.kind === 'crate' || e.kind === 'gun' || e.kind === 'lamp' ? -20 : e.kind === 'grave' ? -30 : e.hop || e.fall ? 24 : 0;   // eyerden sıçrayan atın üstünde
     vis2.sort((a, b) => (a.y + flat(a)) - (b.y + flat(b)));
     const shk = (S0.day ? 1 : 0.35) * (G.insideB ? 0.4 : 1);
     const blit = (s, x, y) => fc.drawImage(s.c, x - s.h / S, y - s.h / S, s.c.width / S, s.c.height / S);
@@ -2481,7 +2482,7 @@ const HY = (() => {
       if (e.kind === 'animal') {
         if (e.hide) continue;
         if (e.def.shape === 'horse') { horse(e.x, e.y, e.ang, { col: e.def.col, mane: e.def.col2 }, { phase: e.phase, mv: e.mv, dead: e.dead }); continue; }
-        if (e.dead) { e.draw(fc); continue; }
+        if (e.dead) { e.draw(fc); if (e.gr) e.gr.drawFill(fc); continue; }
         if (e.bound) { e.draw(fc); continue; }
         creatureShadow(fc, e.x, e.y, e.def.len * 0.35, e.def.wid * 0.4, e.def.wid + 4, sd, shk);
         if (!drawWaterAnimal(fc, e, S)) {

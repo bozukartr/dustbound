@@ -126,6 +126,7 @@ const HotelSystems = {
   /* Üst kattayken alt kattaki (binanın içindeki) varlıklar görünmez, etkileşilmez, beklemede kalır; vurulamaz,
      hiçbir şey görmez (tanık olmaz, ceset bulmaz) */
   floorHid(e) {
+    if (e && e.kind === 'lamp') return e.lv !== this.lampLv(e.x, e.y);   // yere konmuş fener bırakıldığı katta görünür
     if (!this.upB || !e || e === this.player || (this.player && e === this.player.carry)) return false;
     return this.upAt(e.x, e.y);
   },
