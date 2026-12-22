@@ -1321,5 +1321,5 @@
     };
   }
 
-  Object.assign(D3, { STD, furnGhost, rugGhost, wallGhost, buildingPart, objectsPart, objectsBegin, railsPart, terrainPart, terrainBegin, palette, poleDir, signRuns });
+  Object.assign(D3, { STD, furnGhost, rugGhost, wallGhost, buildingPart, objectsPart, objectsBegin, railsPart, terrainPart, terrainBegin, palette, poleDir, signRuns, signText });
 })();

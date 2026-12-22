@@ -11,6 +11,9 @@
    Oyunun durumu korunur: film kendi canlıları, kendi saati ve kendi havasıyla oynar; bitince hepsi yerine konur (keep).
    Ses: konuşma yankısız ve kurudur (Audio_.voice rev 0), altında sahnenin doğa sesleri sürer (S.amb), konuşurken kısılır.
    Oyuncular: S.actor() oyunun kendi NPC'sidir; duruşu, jesti, bakışı ve ağzı js/cineactors.js oyunculuğundan gelir.
+   Karşılıklı konuşma: S.dialog(düğümler, { who, cams, acts, tail }) aynı sözleri (js/tale_text.js) çekimlere çevirir. Çekim,
+   söz söylendikçe eklenir; seçenekte kamera dinleyende bekler, seçilen yol oradan sürer. Kısa basınca söz geçer, basılı
+   tutunca bir sonraki seçeneğe atlanır; seçim hiç atlanmaz.
    Zaman saniye, uzunluk dünya pikseli (insan ~24, at sırtı ~20).
    ========================================================== */
 const Film = (() => {
@@ -104,6 +107,9 @@ const Film = (() => {
     get dur() { let a = 0; for (const s of this.shots) { s.t0 = a; a += s.d; } return a; }
     /* konuşma satırı: at (sn), who (oyuncu anahtarı; null: anlatıcı), text; o: dir (jest, bakış), sex, name */
     line(at, who, text, o = {}) { const l = Object.assign({ at, who, text }, o); this.lines.push(l); return l; }
+    /* karşılıklı konuşma: who: { harf: oyuncu anahtarı }, cams: { ad: (t) => kamera }, order: { harf: [kamera adları] }, ask: beklerken
+       kamera, acts: { ad: (S, t0, süre) }, tail(S): bitince eklenecek çekimler */
+    dialog(nodes, o) { this.dg = Object.assign({ q: nodes.slice(), n: {}, asked: {}, until: this.dur, cam: null }, o); }
     card(at, d, html, cls = '') { this.cards.push({ at, d, html, cls }); }
     cue(at, name, o = {}) { this.cues.push({ at, name, o }); }
     add(e) { this.ents.push(e); return e; }
@@ -228,19 +234,52 @@ const Film = (() => {
     hookInput(S);
     /* sesler: satırların kayıtları önceden yüklenir, süreleri ve şiddet zarfları (ağız) hazır olur */
     S.voT = performance.now(); S.voReady = false;
-    Promise.race([Promise.all(S.lines.map(l => Audio_.voPreload(l.text, I18N.lang, l.sex))), new Promise(r => setTimeout(r, 4000))]).catch(() => {}).then(() => { S.voReady = true; });
+    Promise.race([Promise.all(S.lines.map(l => Audio_.voPreload(Tr(l.text), I18N.lang, l.sex)).concat(S.dg ? texts(S.dg.q).map(x => Audio_.voPreload(x, I18N.lang)) : [])), new Promise(r => setTimeout(r, 4000))]).catch(() => {}).then(() => { S.voReady = true; });
     if (o.test) S.test = o.test;
     return S.p;
   }
+  const talkOf = (S) => { S.talk = Cinema.kit.talk(S.lines.map(l => ({ t: l.t, d: l.d, k: l.who || '~', x: l.x, env: l.env, dir: l.dir })), new Proxy({}, { get: (_, k) => (typeof k === 'string' ? k : undefined) })); };
+
+  /* ---------------- karşılıklı konuşma ---------------- */
+  /* düğümlerdeki bütün sözler (ses önyüklemesi) */
+  function texts(L, out = [], d = 0) { for (const n of L || []) { if (Array.isArray(n)) { if (n[0] !== '-') out.push(tSex(n[1])); } else if (n && d < 6) { if (n.menu) texts(TALE_TALK[n.menu](), out, d + 1); if (n.ask) for (const o of n.ask) texts(o.go, out, d + 1); if (n.go) texts(n.go, out, d + 1); } } return out; }
+  /* kamera: aynı kamerada kalınıyorsa çekim uzar, değişiyorsa kesme olur */
+  function cutTo(S, name, d) { const D = S.dg, L = S.shots[S.shots.length - 1]; if (D.cam === name && L && L.dg) L.d = D.until + d - L.t0; else { S.shots.push({ d, cam: (t) => D.cams[name].call(S, t, D), cut: 'hard', dg: 1, look: D.look }); D.cam = name; } S.total = S.dur; }
+  function flow(S) {
+    const D = S.dg; if (!D || D.done || S.leaving) return;
+    while (!D.done && !D.ask && S.t >= D.until - 1e-3) {
+      const n = D.q.shift();
+      if (n === undefined) { D.done = 1; const c = S.shots[S.shots.length - 1]; if (D.tail) { S.dur; D.tail.call(S, S); } else c.d += 0.9; S.total = S.dur; return; }
+      if (typeof n === 'function') { n.call(G); continue; }
+      if (n.menu) { D.q.unshift({ ask: TALE_TALK[n.menu]().filter(o => !D.asked[o.k]), of: n.menu }); continue; }
+      if (n.ask) {
+        const L = n.ask.filter(o => !o.if || o.if()); if (!L.length) continue; D.until = S.t; cutTo(S, D.askCam || D.cam, 1e6);
+        D.askT = S.t; D.sel = Input.device === 'pad' ? 0 : -1; D.ask = L.map(o => ({ t: tSex(o.t), fn: () => pickAsk(S, o, n.of) })); return;
+      }
+      const [w, x, o = {}] = n, at = Math.max(D.until, S.t);
+      if (w === '-') { D.until = at; const d = x; cutTo(S, o.cam || (o.act && D.actCam && D.actCam[o.act]) || D.cam || Object.keys(D.cams)[0], d); if (o.act && D.acts && D.acts[o.act]) D.acts[o.act].call(S, S, at, d); D.until = at + d; continue; }
+      const text = tSex(x), L = I18N.lang, vd = Audio_.voDur(text, L), d = Math.max(vd ? vd + 0.35 : 0, vd ? 0 : Math.max(1.7, 0.8 + text.length * 0.058)), k = (D.who || {})[w] || null, ord = (D.order && D.order[w]) || Object.keys(D.cams), i = D.n[w] = (D.n[w] || 0) + 1;
+      D.until = at; const held = D.cam && ord.includes(D.cam) && S.shots[S.shots.length - 1].dg ? at - S.shots[S.shots.length - 1].t0 : 1e9; cutTo(S, o.cam || (held < 5.5 && !o.cut ? D.cam : ord[i % ord.length]), d + 0.4);
+      if (o.act && D.acts && D.acts[o.act]) D.acts[o.act].call(S, S, at, d);
+      S.lines.push({ at, t: at + 0.12, d, who: k, text, vt: text, x: text, env: Audio_.voEnv(text, L), dir: o.dir || {}, name: D.names === false ? null : G.taleName(w) }); talkOf(S); D.until = at + d + (o.gap === undefined ? 0.42 : o.gap);
+      S.shots[S.shots.length - 1].d = D.until - S.shots[S.shots.length - 1].t0; S.total = S.dur;
+    }
+  }
+  function pickAsk(S, o, menu) { const D = S.dg; if (!D.ask) return; D.ask = null; UI.taleAsk(null); Audio_.ui('ok'); const c = S.shots[S.shots.length - 1]; c.d = S.t - c.t0 + 0.5; S.total = S.dur; D.until = S.t + 0.5; if (menu) { D.asked[o.k] = 1; if (!o.end) D.q.unshift({ menu }); } D.q.unshift(...(o.go || [])); }
+  /* sözü geç (kısa basış) ya da bir sonraki seçeneğe atla (basılı tutma); seçim kalmadıysa doğru değil */
+  function passLine(S) { const D = S.dg; if (!D || D.done || D.ask) return; Audio_.voiceStop(); for (const l of S.lines) if (l.t + l.d > S.t) l.d = Math.max(0.01, S.t - l.t); const c = S.shots[S.shots.length - 1]; if (c.dg) { c.d = S.t - c.t0; S.total = S.dur + 1e-3; } D.until = S.t; }
+  function skipFlow(S) { const D = S.dg; if (!D || D.done) return false; if (D.ask) return true; passLine(S); while (D.q.length && !D.q[0].ask && !D.q[0].menu) { const n = D.q.shift(); if (typeof n === 'function') n.call(G); } if (!D.q.length) D.done = 1; return !D.done; }
+  function askUI(S) { const D = S.dg; if (D && D.ask && !S.leaving) { UI.taleAsk(D.ask, 0, D.sel !== D.sel0 ? D.sel : undefined); D.sel0 = D.sel; } }
+
   /* satırlar oynatma takvimine: kaydın süresi, zarfı; talk: ağız ve jestler (cineactors K.talk) */
   function schedule(S) {
     const L = I18N.lang; let free = 0;
     S.lines.sort((a, b) => a.at - b.at);
     for (const l of S.lines) {
-      const x = l.show ? l.show(l.text) : Tr(l.text), vd = Audio_.voDur(l.text, L, l.sex), rd = Math.max(1.5, 0.7 + x.length * 0.055);
-      l.x = x; l.t = Math.max(l.at, free); l.d = Math.max(vd ? vd + 0.45 : rd, l.min || 0); l.env = Audio_.voEnv(l.text, L, l.sex); free = l.t + (vd || l.d) + (l.gap === undefined ? 0.25 : l.gap);
+      const v = l.vt = Tr(l.text), x = l.show ? l.show(l.text) : v, vd = Audio_.voDur(v, L, l.sex), rd = Math.max(1.5, 0.7 + x.length * 0.055);
+      l.x = x; l.t = Math.max(l.at, free); l.d = Math.max(vd ? vd + 0.45 : rd, l.min || 0); l.env = Audio_.voEnv(v, L, l.sex); free = l.t + (vd || l.d) + (l.gap === undefined ? 0.25 : l.gap);
     }
-    S.talk = Cinema.kit.talk(S.lines.map(l => ({ t: l.t, d: l.d, k: l.who || '~', x: l.x, env: l.env, dir: l.dir })), new Proxy({}, { get: (_, k) => (typeof k === 'string' ? k : undefined) }));
+    talkOf(S);
     if (S.stretch) S.stretch.call(S);   // sahne çekimlerini satırlara göre uzatabilir
     void S.dur;
   }
@@ -303,7 +342,7 @@ const Film = (() => {
       }
       if (S.phase === 'play') {
         if (S.test) { S.test(S); return; }
-        skipTick(S, dt); S.t += dt;
+        skipTick(S, dt); S.t += dt; flow(S); askUI(S);
         if (S.t >= S.total && !S.leaving) leave(S, false);
         if (S.phase !== 'play') return;
         const i = shotAt(S, Math.min(S.t, S.total - 1e-3)); if (i !== S.si) enterShot(S, i);
@@ -322,7 +361,7 @@ const Film = (() => {
   const F0 = () => FR().tier;
   function sound(S) {
     while (S.cueI < S.cues.length && S.cues[S.cueI].at <= S.t) { const c = S.cues[S.cueI++]; if (S.t - c.at < 0.6) typeof c.name === 'function' ? c.name.call(S) : Audio_.cineSfx(c.name, c.o); }
-    for (const l of S.lines) if (!l.on && S.t >= l.t) { l.on = true; if (S.t - l.t < 0.8) Audio_.voice(l.text, I18N.lang, { sex: l.sex, rev: 0, vol: l.vol || 1 }); }
+    for (const l of S.lines) if (!l.on && S.t >= l.t) { l.on = true; if (S.t - l.t < 0.8) Audio_.voice(l.vt || l.text, I18N.lang, { sex: l.sex, rev: 0, vol: l.vol || 1 }); }
     if (S.ambAt) { const A = S.ambAt.call(S, S.t); if (A) for (const k of Audio_.CINE_LOOPS) { const v = A[k] || 0; if (Audio_.cineL && Math.abs((Audio_.cineL[k] || 0) - v) > 0.004) { Audio_.cineL[k] = v; Audio_.setLoop(k, v); } } }
     if (S.music && S.music.at !== undefined && !S.mus && S.t >= S.music.at) { S.mus = true; Audio_.cineTheme(S.music.from || 0, S.music.vol === undefined ? 1 : S.music.vol, S.music.fade || 3); }
   }
@@ -344,7 +383,8 @@ const Film = (() => {
   /* bitiş: 'game' ise film görüntüsü oyunun canlı görüntüsüne erir; 'black' ise karanlıktan açılır */
   function leave(S, skipped) { S.leaving = true; S.skipped = skipped; end(S); }
   function end(S) {
-    if (S.phase === 'end') return; const was = S.phase; S.phase = 'end';
+    if (S.phase === 'end') return; const was = S.phase; S.phase = 'end'; UI.taleAsk(null);
+    if (S.dg) for (const n of S.dg.q) if (typeof n === 'function') try { n.call(G); } catch (e) { console.warn(e); }
     const F = FR(); F.on = false; F.xl = []; F.inB = null; if (F.nature) F.nature.on = false;
     try { if (S.props) for (const p of S.props) p.mesh.dispose(); } catch (e) {}
     for (const u of S.undo.reverse()) try { u(); } catch (e) { console.warn(e); }
@@ -367,22 +407,25 @@ const Film = (() => {
   function hookInput(S) {
     S.held = new Set(); S.hold = 0; S.pad = false;
     const is = (e) => KEYS.includes(e.code) || e.key === 'Escape' || e.key === 'Enter' || e.key === ' ';
-    S.ev = [['keydown', (e) => { if (!is(e)) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) S.held.add(e.code || e.key); }], ['keyup', (e) => { if (S.held.delete(e.code || e.key)) { e.preventDefault(); e.stopImmediatePropagation(); } }],
-      ['pointerdown', (e) => { e.preventDefault(); e.stopImmediatePropagation(); S.held.add('p' + e.pointerId); }], ['pointerup', (e) => { if (S.held.delete('p' + e.pointerId)) e.stopImmediatePropagation(); }], ['pointercancel', (e) => { S.held.delete('p' + e.pointerId); }], ['blur', () => S.held.clear()], ['resize', () => fit(S)]];
+    S.ev = [['keydown', (e) => { const D = S.dg; if (D && D.ask) { const i = /^(Digit|Numpad)([1-9])$/.exec(e.code || ''), L = D.ask; if (i && L[+i[2] - 1]) { e.preventDefault(); e.stopImmediatePropagation(); L[+i[2] - 1].fn(); return; } if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { D.sel = (Math.max(D.sel, e.code === 'ArrowDown' ? -1 : 0) + (e.code === 'ArrowDown' ? 1 : -1) + L.length) % L.length; e.preventDefault(); e.stopImmediatePropagation(); return; } if (is(e) && D.sel >= 0 && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); L[D.sel].fn(); return; } } if (!is(e)) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) S.held.add(e.code || e.key); }], ['keyup', (e) => { if (S.held.delete(e.code || e.key)) { e.preventDefault(); e.stopImmediatePropagation(); } }],
+      ['pointerdown', (e) => { if (e.target && e.target.closest && e.target.closest('#tale-ask, #tale-card')) return; e.preventDefault(); e.stopImmediatePropagation(); S.held.add('p' + e.pointerId); }], ['pointerup', (e) => { if (S.held.delete('p' + e.pointerId)) e.stopImmediatePropagation(); }], ['pointercancel', (e) => { S.held.delete('p' + e.pointerId); }], ['blur', () => S.held.clear()], ['resize', () => fit(S)]];
     for (const [n, f] of S.ev) window.addEventListener(n, f, true);
   }
   function unhook(S) { for (const [n, f] of S.ev || []) window.removeEventListener(n, f, true); S.ev = null; }
   function skipTick(S, dt) {
+    const D = S.dg; if (D && D.ask) { if (Input.padTap(PS.DOWN)) D.sel = (D.sel + 1) % D.ask.length; else if (Input.padTap(PS.UP)) D.sel = (D.sel - 1 + D.ask.length) % D.ask.length; else if (Input.padTap(PS.X) && S.t > D.askT + 0.3) D.ask[Math.max(0, D.sel)].fn(); S.hold = 0; el.skip.classList.add('off'); return; } el.skip.classList.remove('off');
     const pad = !!(Input.pad && (Input.btn[PS.X] > 0.5 || Input.btn[PS.O] > 0.5 || Input.btn[PS.OPT] > 0.5)); if (!pad) S.pad = true;
-    S.hold = S.held.size || (S.pad && pad) ? Math.min(1, S.hold + dt) : Math.max(0, S.hold - dt * 3);
+    const dn = S.held.size || (S.pad && pad); if (!dn && S.dnT > 0 && S.dnT < 0.32 && D && !D.done && !S.skipT) passLine(S); S.dnT = dn ? (S.dnT || 0) + dt : 0;
+    S.hold = dn ? Math.min(1, S.hold + dt) : Math.max(0, S.hold - dt * 3);
     S.ring.style.strokeDashoffset = (94.25 * (1 - S.hold)).toFixed(2); el.skip.classList.toggle('hold', S.hold > 0);
+    if (S.hold >= 1 && !S.skipT && skipFlow(S)) { S.hold = 0; S.held.clear(); S.pad = false; S.dnT = 0; }
     if (S.hold >= 1 && !S.skipT) { S.skipT = 1e-6; Audio_.voiceStop(); }
     if (S.skipT) { S.skipT += dt; S.skipK = ease(S.skipT / 0.45); if (S.skipT > 0.5) leave(S, true); }   // geçince de yumuşakça kararır
   }
   /* testler ve kare kare çekim: sahneyi t anına kadar sabit adımla yürütür ve o kareyi çizer */
   function seek(t, dt = 1 / 30) {
     const S = cur; if (!S || S.phase !== 'play') return false;
-    while (S.t < t - 1e-6) { S.t = Math.min(t, S.t + dt); const i = shotAt(S, Math.min(S.t, S.total - 1e-3)); if (i !== S.si) enterShot(S, i); step(S, dt); if (S.t > t - dt * 2.5 && S.t < t - 1e-6) draw(S, dt); }
+    while (S.t < t - 1e-6) { S.t = Math.min(t, S.t + dt); flow(S); if (S.dg && S.dg.ask && S.auto) { const a = S.auto.shift(); (S.dg.ask.find(q => a && a.test(q.t)) || S.dg.ask[S.dg.ask.length - 1]).fn(); } const i = shotAt(S, Math.min(S.t, S.total - 1e-3)); if (i !== S.si) enterShot(S, i); step(S, dt); if (S.t > t - dt * 2.5 && S.t < t - 1e-6) draw(S, dt); }
     if (S.si < 0) enterShot(S, 0); draw(S, dt); overlay(S, dt); return true;
   }
   return { on: false, off: false, cur: null, add: (id, fn) => { SCENES[id] = fn; }, has: (id) => !!SCENES[id], can, play, warm, frame, drop, make, ease, V, PXM, get el() { return el; }, seek, _b: build, _end: end };

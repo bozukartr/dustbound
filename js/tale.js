@@ -62,9 +62,11 @@ class TaleProp extends Ent {
       if (this.type === 'ash') cup(9, 0.1, 3, 1);
     } else if (this.type === 'cup') cup(0, 0.05, 0, 1);
     else if (this.type === 'cupdown') cup(0, 0.05, 0, 0);
-    else if (this.type === 'kinin') for (let k = 0; k < Math.min(this.n, 24); k++) { const x = -6.2 + (k % 12) * 1.12, y = 0.9 + Math.floor(k / 12) * 1.9; m.box(x, y, Math.sin(k * 9) * 0.12, 0.48, 0.9, 0.7, C(k % 3 ? '#cfc6ac' : '#bfb394')); m.box(x, y + 0.1, 0.72, 0.46, 0.34, 0.03, C('#8a3a2a')); }
+    else if (this.type === 'kinin') for (let k = 0; k < Math.min(this.n, 24); k++) { const x = -5.6 + (k % 12) * 1.0, y = 0.8 + Math.floor(k / 12) * 6.5; m.box(x, y, 1.0 + Math.sin(k * 9) * 0.12, 0.42, 0.8, 0.6, C(k % 3 ? '#a59c84' : '#978d74')); m.box(x, y + 0.1, 1.62, 0.40, 0.30, 0.03, C('#7a3428')); }
     else if (this.type === 'cakil') for (let k = 0; k < this.n; k++) m.ell(-8 + (k % 10) * 1.75 + Math.sin(k * 5) * 0.3, 0.35, Math.floor(k / 10) * 1.9 + Math.sin(k * 3) * 0.2, 0.72 + 0.14 * Math.sin(k * 7), 0.42, 0.62, C(['#9d988c', '#b7b1a2', '#857f74'][k % 3]), { nu: 8, nv: 5 });
     else if (this.type === 'cicek') for (let q = 0; q <= this.n; q++) for (let k = 0; k < 6; k++) { const x = q * 4.4 + Math.sin(k * 2.1) * 0.9, z = Math.cos(k * 1.7) * 0.7; m.tube([q * 4.4 + 2.6, 0.25, 0.4], [x, 0.7 + (k % 3) * 0.2, z - 1], 0.09, 0.07, C('#4f6238'), { seg: 4 }); m.ell(x, 0.8 + (k % 3) * 0.2, z - 1.1, 0.42, 0.34, 0.42, C(q ? '#cfd8e6' : k % 2 ? '#e9c153' : '#fff2cf'), { nu: 7, nv: 5 }); }
+    else if (this.type === 'tabanca') { const st = C('#55585c'), wd = C('#5c3a22'); m.tube([1.0, 0.55, 0], [5.4, 0.55, 0], 0.30, 0.27, st, { seg: 8 }); m.box(0.6, 0.55, 0, 1.2, 0.48, 0.26, st); m.tube([0.3, 0.55, -0.42], [0.3, 0.55, 0.42], 0.62, 0.62, st, { seg: 10 }); m.tube([-0.7, 0.5, 0], [-2.5, 0.42, 1.15], 0.46, 0.60, wd, { seg: 8 }); }
+    else if (this.type === 'sayfa') { m.box(0, 0.06, 0, 2.6, 0.05, 3.4, C('#e6d6ae')); for (let k = 0; k < 9; k++) m.box(-0.2 + 0.3 * Math.sin(k * 5), 0.13, -2.6 + k * 0.62, 1.7 + 0.4 * Math.sin(k * 3), 0.02, 0.07, C('#5a4630')); }
     else if (this.type === 'tahta') { m.cyl(0, 0, 0, 2.5, 4.4, C('#8b9093'), { seg: 14 }); m.cyl(0, 4.4, 0, 2.5, 0.3, C('#a5abae'), { seg: 14 }); }
   }
 }
@@ -408,7 +410,7 @@ const TaleSystems = {
     this.taleHillTick(night, near);
     if (g && near(g.x, g.y, 1500)) {
       const s = this.taleStone(), yrs = Math.max(1, this.year - TALE.FIRST + (this.season >= 1 ? 1 : 0)), st = W.buildings.find(b => b.type === 'ruin' && b.rk === 'store'), dead = T.silas === 'öldü', reyesBox = this.taleDead('reyes') ? 0 : 1;
-      if (st) this.taleProp('kinin', 'kinin', (st.x + 5) * TS + 6, (st.y + 1) * TS + 8, { n: yrs * (reyesBox || 1), z: 9 });
+      if (st) this.taleProp('kinin', 'kinin', (st.x + 5) * TS + 8, (st.y + 1) * TS + 4.6, { n: yrs * (reyesBox || 1), z: 9.9 });
       this.taleProp('cakil', 'cakil', s[0], s[1] + 11, { n: Math.max(1, Math.min(40, (dead && T.deadDay !== undefined ? this.year : this.year) - TALE.FIRST + 1 + (T.pebble ? 1 : 0))) });
       this.taleProp('cicek', T.flower !== undefined ? 'cicek' : null, s[0] - 13, s[1] + 8, { n: d > T.flower && !dead ? 1 : 0 });
       this.taleProp('tahta', T.toy !== undefined ? (d > T.toy && !dead ? 'tahta' : 'cup') : null, s[0] + 13, s[1] + 8);
@@ -587,7 +589,7 @@ const TaleSystems = {
     this.taleProp('tepe', 'ash', B.x, B.y); this.taleProp('ters', 'cupdown', B.x - 12, B.y + 10);
     if (!near(B.x, B.y, 900) || this.player.carry && this.player.carry.tale === 'silas' || this.ents.some(e => e.tale === 'silas' && e.dead && !e.remove) || (this.horse && this.horse.load && this.horse.load.some(e => e && e.tale === 'silas'))) return;
     if (B.moved && !V.body) { /* kayıttan dönüş: bırakıldığı yerde */ } const n = this.taleSpawn('silas', B.x + ROADEV.CAMP.LOG[0] - 4, B.y + ROADEV.CAMP.LOG[1], { exact: 1 }); n.dead = true; n.hp = 0; n.state = 'dead'; n.deadT = 0; n.looted = true; n.memorialId = 'tale'; V.body = n;
-    if (!B.seen && near(B.x, B.y, 300)) { B.seen = this.day; }
+    if (!B.seen && near(B.x, B.y, 260) && this.taleCalm()) { B.seen = this.day; if (Film.can() && Film.has('sonkis')) { Film.play('sonkis', { at: [B.x, B.y] }).catch(() => {}); } }
   },
   taleBuried(e) {
     const T = this.tale, s = this.taleStone(), P = this.player, by = dist(P.x, P.y, s[0], s[1]) < 170; T.body = null; T.meDay = this.day + Math.max(2, Math.round(this.dpy / 2)); this.taleNote('silasOldu'); this.addHonor(8);

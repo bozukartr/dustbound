@@ -1222,6 +1222,7 @@ body.fall-faint::after { background: radial-gradient(ellipse, transparent 12%, #
 .fm-card.place small { font-family: var(--sc); font-size: clamp(12px, 1.3vw, 20px); letter-spacing: 5px; text-transform: uppercase; color: var(--gold); margin-bottom: 0.5em; }
 .fm-skip { position: absolute; top: 0; right: 2.5%; color: rgba(232, 220, 198, 0.5); font-size: clamp(11px, 1vw, 15px); display: flex; align-items: center; gap: 6px; opacity: 0; transition: opacity 0.5s; pointer-events: none; }
 #film.bars .fm-skip { opacity: 0.75; transition-delay: 1.2s; }
+.fm-skip.off { visibility: hidden; }
 .fm-skip.hold { color: #f2e8d4; opacity: 1; transition: none; }
 /* bitiş: görüntü (ya da karanlık) oyunun üstünden yumuşakça kalkar */
 #film.out { pointer-events: none; }

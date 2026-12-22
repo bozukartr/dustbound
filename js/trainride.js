@@ -125,12 +125,10 @@ const TrainRideSystems = {
      karartma. Sinematik boyunca dünya bekler; bitince ya da geçilince cb(mins) */
   trainCine(B, mins, cb) {
     const run = () => { try { cb(mins); } catch (e) { console.warn(e); } };
-    if (window.__testNoCine || typeof Cinema === 'undefined' || !Cinema.has('trip_train')) { UI.fade(run, Tr`${B.n} yolunda...`); return; }
-    this.cine = true; Bubbles.clear();
-    const st = B.station, env = 'plains';
-    const h = (((this.clock + mins) / 60) % 24 + 24) % 24, tod = h >= 5 && h < 8 ? 'dawn' : h >= 8 && h < 17.5 ? 'day' : h >= 17.5 && h < 20.5 ? 'dusk' : 'night';
-    const fin = () => { this.cine = false; run(); };
-    Cinema.play('trip_train', { look: this.player.look, seed: (this.seed || 1) + (this.day || 0) * 7, env, tod, cap: { k: Tr('Trenle Yolculuk'), n: B.n, s: '' } }).then(fin, fin);   // yazı varış çekiminde (sahnenin capAt'i)
+    const line = this.trainRide && this.trainRide.line, h = (((this.clock + mins) / 60) % 24 + 24) % 24;
+    if (!line || !Film.can() || !Film.has('tren')) { UI.fade(run, Tr`${B.n} yolunda...`); return; }
+    this.cine = true; Bubbles.clear(); const fin = () => { this.cine = false; run(); };
+    Film.play('tren', { line, hour: h, name: B.n, sub: Tr('Trenle Yolculuk') }).then(fin, fin);
   },
   /* Varış: tren durakta durur, oyuncu vagonundan perona (istasyon tarafına) iner; atı yanında. mins: atlanan yolun
      süresi (sinematikten sonra; 0: yol gerçekten alındı) */

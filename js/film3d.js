@@ -226,6 +226,7 @@ float shadowTR(bool leaf){
     ['  o = vec4(shade(p, mat, A.rgb, -1, 0.0), ea);\n}', '  o = vec4(shade(p, mat, A.rgb, -1, 0.0), ea);\n}\nvoid main(){ natMain(); }'],
   ];
   const SRC_GBUF = [
+    ['    if (t2 > 0.93) alb = shade3(alb, -0.2);\n', '    if (t2 > 0.93 && uTR < 0.5) alb = shade3(alb, -0.2);\n'],
     ['    if (dd < 1.0 && gl_FragCoord.z < uHole.z) discard;\n', ''],
     ['vec3 terrain(vec3 p, vec3 n, int t, out float matOut){', 'uniform float uPen;\nvec3 terrain(vec3 p, vec3 n, int t, out float matOut){'],
     ['void main(){\n  int fl = int(vAux.z * 255.0 + 0.5);', GROUND + SHADOW + 'void main(){\n  float hgt = 0.0;\n  int fl = int(vAux.z * 255.0 + 0.5);'],
@@ -240,6 +241,10 @@ float shadowTR(bool leaf){
     else if (mat >= 23.0 && mat < 32.0) { if (mat != 24.0 && mat != 23.0 && mat != 25.0) { vec3 l = vAux.xyw; if (mat >= 28.0 && mat != 29.0) { float f = vnoise(vec2(l.x * 1.1 + l.z * 1.3, l.y * 0.75)) * 0.55 + vnoise(vec2(l.x * 2.7 - l.z * 2.2, l.y * 1.9 + 5.0)) * 0.22; n = bumpN(n, f * 0.30 * near, ft * 0.6); } alb *= 0.93 + 0.14 * vnoise(vec2(l.x * 0.45 + l.z * 0.5, l.y * 0.5 + 3.0)); } }
     else if (mat == 13.0) alb *= 0.94 + 0.12 * vnoise(vec2(vPos.x + vPos.z, vPos.y) * 1.3);
     else if (uAnimated && (mat == 0.0 || mat == 14.0)) alb *= 0.95 + 0.10 * vnoise(vec2(vPos.x + vPos.z, vPos.y) * 0.6);
+    else if (mat == 16.0 || mat == 18.0 || mat == 17.0 || mat == 10.0) {   // taş, sıva, karo, duvar kâğıdı: yönsüz leke ve pürüz
+      vec2 q = abs(n.y) > 0.6 ? w3.xz : vec2(w3.x + w3.z, w3.y); float a = vnoise(q * 0.13 + 3.0), b = vnoise(q * 1.5), c = vnoise(q * 4.9 + 11.0);
+      alb *= 0.90 + 0.13 * a + 0.05 * b; n = bumpN(n, ((mat == 16.0 ? 0.055 : 0.035) * b + (mat == 16.0 ? 0.03 : 0.018) * c) * near, ft * 0.75);
+    }
     else if (mat != 2.0 && mat != 1.0 && mat != GRASS_F && mat != 3.0 && mat != 15.0 && mat != 11.0) {
       float u = abs(n.x) > abs(n.z) ? w3.z : w3.x, gr = abs(n.y) > 0.6 ? vnoise(w3.xz * vec2(0.5, 3.1)) : vnoise(vec2(u * (mat == 5.0 || mat == 8.0 ? 0.35 : 3.3), w3.y * (mat == 5.0 || mat == 8.0 ? 3.3 : 0.35)));
       float st = vnoise(vec2(u * 0.13, w3.y * 0.05 + w3.x * 0.02)) * 0.6 + vnoise(vec2(u * 0.6, w3.y * 0.22) + w3.xz * 0.05) * 0.4;

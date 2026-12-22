@@ -100,6 +100,8 @@
     for (let i = 0; i < 9; i++) { const s = i % 2 ? 1 : -1, r = 2 + rng() * 4.5; P3.rock(m, x + s * (W2 + (rng() - 0.35) * 16), y, z + (rng() - 0.5) * 26, r, rng, '#a05236'); }
   };
   TR.hat = (m, kind, hc, band, wide) => {
+    // şapkanın altındaki saç tepenin içinde kalır (ak saçta bağın üstünden taşıyordu)
+    for (let i = 0, Q = m.f32, u = m.u8; i < m.count; i++) { const y = Q[i * 8 + 1]; if (y > 23.4 && (u[i * 32 + 27] === MAT.HAIR || u[i * 32 + 27] === MAT.LOCK)) { const k = y > 24.1 ? 0.66 : 0.86; Q[i * 8] = -0.1 + (Q[i * 8] + 0.1) * k; Q[i * 8 + 2] *= k; if (y > 25.4) Q[i * 8 + 1] = 25.4; } }
     const fed = kind === 'fedora', H = kind === 'boss' ? 3.5 : fed ? 2.7 : 3.15, y0 = 23.45, R = wide * (fed ? 0.98 : 1.06), curl = fed ? 0.35 : 1.25, felt = (p, k) => { const q = 0.86 + 0.24 * noise3(p[0] * 1.9 + 3, p[1] * 1.7, p[2] * 1.9) - 0.10 * k; return [hc[0] * q, hc[1] * q, hc[2] * q]; }; m.set({ mat: MAT.CLOTH, flags: 0 });
     const crown = (u, v) => { const a = u * TAU2, c = Math.cos(a), s = Math.sin(a), t = Math.min(1, v / 0.72), top = Math.max(0, (v - 0.72) / 0.28), front = Math.max(0, c), rx = 2.62 - 0.42 * t * t, rz = 2.44 - 0.62 * t * t - 0.42 * t * front * front, k = 1 - top, dent = -1.0 * Math.sin(top * 1.57) * (0.75 + 0.25 * c), pinch = 1 - 0.20 * t * Math.exp(-(((Math.abs(a > Math.PI ? a - TAU2 : a) - 0.62) / 0.30) ** 2)); return [-0.12 + c * rx * k * pinch, y0 + H * (t * (0.94 + 0.08 * c)) + dent + 0.16 * Math.sin(Math.min(1, top * 4) * 3.14) , s * rz * k * pinch]; };
     m.surf(36, 18, crown, (p, n) => felt(p, n[1] < 0.2 ? 1 : 0), [0, y0 + 0.6, 0]); m.cyl(-0.12, y0 + 0.06, 0, 2.70, 0.62, band, { seg: 26, r2: 2.62, top: false });
