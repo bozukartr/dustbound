@@ -18,7 +18,7 @@ module.exports = {
         let h = 4 * (row * grid.cols + col);
         if (a[h+1] < 0) h = 4 * (a[h] + (Math.floor(x/48) & 1) + 2 * (Math.floor(z/48) & 1));
         const ids = [];
-        for (let i = 0, j = 4*a[h]; i < a[h+1]; i++, j += 8) {
+        for (let i = 0, j = 4*a[h]; i < a[h+1]; i++, j += 12) {
           if (Math.hypot(x - a[j], a[j+1], z - a[j+2]) < a[j+3]) ids.push(a[j+7]);
         }
         return ids;

@@ -480,14 +480,28 @@ const Audio_ = {
   /* Her karede çağrılır: temayı ve saloon piyanosunu yumuşakça yönetir */
   /* Yakındaki NPC'lerin, atların ve arabaların adım/toynak sesleri: kat edilen yola göre */
   /* Motor sesi: hıza göre sıklaşan alçak, kaba patpat; uzaklıkla kısılır (gain: oyuncunun sürdüğü otomobilde daha belirgin) */
-  engineTick(e, dt, spd, x, y, gain = 1) {
+  // rev: motorun devri (0..1; js/driving.js); verilmezse hızdan
+  engineTick(e, dt, spd, x, y, gain = 1, rev) {
     if (!this.ctx) return;
     const L = this.listener(), d = L ? Math.hypot(x - L.x, y - L.y) : 0;
     if (d > 320) return;
-    e._eng = (e._eng || 0) + dt * (5 + spd * 0.09);
+    e._eng = (e._eng || 0) + dt * (rev === undefined ? 5 + spd * 0.09 : 6 + rev * 17);
     if (e._eng < 1) return;
     e._eng = 0;
-    this.tone(44 + spd * 0.2 + Math.random() * 6, 0.07, 'sawtooth', 0.03 * gain * (1 - d / 320), this.sfx);
+    this.tone(rev === undefined ? 44 + spd * 0.2 + Math.random() * 6 : 42 + rev * 46 + Math.random() * 6, 0.07, 'sawtooth', 0.03 * gain * (1 - d / 320), this.sfx);
+  },
+  /* Kayan lastik: toprakta hışırtı, taş ve asfaltta ince bir çığlık */
+  skidTick(e, dt, k, hard, x, y) {
+    if (!this.ctx) return;
+    e._skd = (e._skd || 0) + dt;
+    if (e._skd < 0.09) return;
+    e._skd = 0;
+    const L = this.listener(), d = L ? Math.hypot(x - L.x, y - L.y) : 0;
+    if (d > 320) return;
+    const c = this.ctx, t = c.currentTime, n = this.noiseSrc(), f = c.createBiquadFilter(), g = c.createGain();
+    f.type = 'bandpass'; f.frequency.value = (hard ? 1500 : 620) * (0.9 + Math.random() * 0.2); f.Q.value = hard ? 5 : 0.9;
+    this.env(g, t, 0.02, (hard ? 0.09 : 0.07) * k * (1 - d / 320), 0.13);
+    n.connect(f); f.connect(g); g.connect(this.sfx); n.start(t, Math.random()); n.stop(t + 0.18);
   },
   /* Korna: boğuk, aşağı kayan "ööt" */
   horn(x, y) {

@@ -571,7 +571,7 @@ class Wagon extends Ent {
     if (this.rider) {
       // oyuncu sürüyor: hareketi binicilik sistemi yapar, gövde arkadan izler
       this.trail();
-      if (this.spd > 40 && Math.random() < 0.15) { const t = G.world.tileAtPx(this.x, this.y); if (t === T.DESERT || t === T.DRY || t === T.ROAD || t === T.SAND || t === T.GRAVEL) G.parts.add('dust', this.bx - Math.cos(this.bang) * (WAGON_HL + 2), this.by - Math.sin(this.bang) * (WAGON_HL + 2), rnd(-8, 8), rnd(-8, 8), 0.8, 3); }
+      if (!Phys.on && this.spd > 40 && Math.random() < 0.15) { const t = G.world.tileAtPx(this.x, this.y); if (t === T.DESERT || t === T.DRY || t === T.ROAD || t === T.SAND || t === T.GRAVEL) G.parts.add('dust', this.bx - Math.cos(this.bang) * (WAGON_HL + 2), this.by - Math.sin(this.bang) * (WAGON_HL + 2), rnd(-8, 8), rnd(-8, 8), 0.8, 3); }
       return;
     }
     if (this.driverEnt) { this.spd = 0; this.mv = 0; G.wagonPark(this, dt); return; }   // sürücü inmiş: yük taşıyor ya da bekliyor
@@ -688,7 +688,7 @@ class Wagon extends Ent {
       if (this.route) { if (this.city && pt[3] === 's') this.parkT = rnd(4, 9); this.ri++; }   // kaldırım kenarı durağı: yolcu iner, biner
       else this.pi += this.dir;
     }
-    if (this.stage && this.spd > 30 && Math.random() < 0.2) { const t = G.world.tileAtPx(this.x, this.y); if (t === T.DESERT || t === T.DRY || t === T.ROAD || t === T.SAND || t === T.GRAVEL) G.parts.add('dust', this.bx - Math.cos(this.bang) * WAGON_HL, this.by - Math.sin(this.bang) * WAGON_HL, rnd(-8, 8), rnd(-8, 8), 0.8, 3); }
+    if (!Phys.on && this.stage && this.spd > 30 && Math.random() < 0.2) { const t = G.world.tileAtPx(this.x, this.y); if (t === T.DESERT || t === T.DRY || t === T.ROAD || t === T.SAND || t === T.GRAVEL) G.parts.add('dust', this.bx - Math.cos(this.bang) * WAGON_HL, this.by - Math.sin(this.bang) * WAGON_HL, rnd(-8, 8), rnd(-8, 8), 0.8, 3); }
   }
   draw(ctx) {
     if (this.motor) {
@@ -1591,7 +1591,7 @@ const TownLifeSystems = {
   },
   driveHint(w) {
     const g = k => Input.glyph(k);
-    if (w.motor) this.hintOnce('motor', Input.device === 'kb' ? Tr`${g('moveUp')} gaz, ${g('moveLeft')} ${g('moveRight')} direksiyon, ${g('moveDown')} fren; durunca basılı tutarsan geri vites. ${g('sprint')} ile hızlan, ${g('interact')} ile in. Çalıntı taşıtı uzakta bırakırsan kaybolur.` : Tr`Sol analogla sür, ${g('sprint')} ile hızlan, ${g('interact')} ile in. Çalıntı taşıtı uzakta bırakırsan kaybolur.`, 9);
+    if (w.motor) this.hintOnce('motor', Input.device === 'kb' ? Tr`${g('moveUp')} gaz, ${g('moveLeft')} ${g('moveRight')} direksiyon, ${g('moveDown')} fren; durunca basılı tutarsan geri vites. ${g('sprint')} ile hızlan, <b>Boşluk</b> el freni, ${g('whistle')} korna, ${g('interact')} ile in. Çalıntı taşıtı uzakta bırakırsan kaybolur.` : Tr`Sol analogla sür, ${g('sprint')} ile hızlan, ${g('crouch')} el freni, ${g('interact')} ile in. Çalıntı taşıtı uzakta bırakırsan kaybolur.`, 9);
     else this.hintOnce('wagon', Tr`At arabasını at gibi sürersin: ${g('sprint')} ile hızlan, ${g('interact')} ile in. Çalıntı arabayı uzakta bırakırsan kaybolur.`, 8);
   },
   lootWagon(w) {

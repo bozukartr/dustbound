@@ -711,6 +711,7 @@ const GameSystems = {
   toggleMask(id, force) {
     const P = this.player;
     P._lk = null;
+    P.maskAt = this.t;   // takma ve çıkarma hareketi (3B: js/view3d.js maskState)
     if (P.masked && (!id || id === P.mask)) {
       P.mask = null;
       UI.feed(Tr`${Icons.glyph('mask', '#efe6d2', 'ic inl')} Maske çıkarıldı`);
@@ -721,6 +722,7 @@ const GameSystems = {
       return;
     }
     id = id || (P.lastMask && P.has(P.lastMask) ? P.lastMask : ['mask_bandana', 'mask_sack'].find(k => P.has(k)));
+    if (!id) P.maskAt = undefined;
     if (!id) { UI.feed(Tr('Maskenin yok. Genel mağaza, terzi ya da kaçakçıdan bandana alabilirsin.'), 'warn'); Audio_.ui('error'); return; }
     const was = P.masked;
     P.mask = id; P.lastMask = id;
@@ -1381,7 +1383,7 @@ const GameSystems = {
       if (e === owner || e.dead || e.remove || e.hide || this.floorHid(e)) continue;   // üst kattayken alt kattakiler vurulmaz
       if (e === this.player && !opts.npc) continue;
       if (e === this.player && this.upB && !this.upAt(ox, oy)) continue;   // dışarıdan (kapıdan) atılan mermi üst kattaki oyuncuya ulaşmaz
-      if (e.kind === 'camp' || e.kind === 'prop' || e.kind === 'pelt' || e.kind === 'crate' || e.kind === 'gun' || (e === this.horse && owner === this.player)) continue;
+      if (e.kind === 'camp' || e.kind === 'prop' || e.kind === 'pelt' || e.kind === 'crate' || e.kind === 'gun' || e.low || (e === this.horse && owner === this.player)) continue;
       if (e === this.player.riding && owner === this.player) continue;
       if (opts.npc && e.kind === 'npc' && owner.role === e.role) continue;
       if (Math.abs(e.x - ox) > range + 40 || Math.abs(e.y - oy) > range + 40) continue;
@@ -1452,11 +1454,14 @@ const GameSystems = {
   },
   explode(x, y, owner) {
     Audio_.boom(1, x, y);
-    this.parts.burst('smoke', x, y, 16, 50, 2, 5, '80,70,60');
-    this.parts.burst('spark', x, y, 30, 140, 0.6, 1);
-    this.parts.burst('debris', x, y, 14, 110, 0.9, 2, '#5a4a3a');
-    this.parts.add('flash', x, y, 0, 0, 0.25, 26);
-    this.parts.add('ring', x, y, 0, 0, 0.4, 50);
+    if (Phys.on) Juice.blast3D(x, y);   // 3B: ateş topu, toz halkası, savrulan parçalar (js/physics3d.js)
+    else {
+      this.parts.burst('smoke', x, y, 16, 50, 2, 5, '80,70,60');
+      this.parts.burst('spark', x, y, 30, 140, 0.6, 1);
+      this.parts.burst('debris', x, y, 14, 110, 0.9, 2, '#5a4a3a');
+      this.parts.add('flash', x, y, 0, 0, 0.25, 26);
+      this.parts.add('ring', x, y, 0, 0, 0.4, 50);
+    }
     this.fx.shake = 9; this.fx.boom = 0.35;
     Input.rumble(1, 1, 400);
     const R = 55;
@@ -1525,7 +1530,7 @@ const GameSystems = {
   playerDied(cause, by) {
     if (this.state !== 'play') return;
     this.state = 'dead';
-    const CAUSES = { train: Tr('tren kazası'), fist: Tr('kavga'), fall: Tr('attan düşme'), patlama: Tr('patlama'), haydut: Tr('haydut kurşunu'), kanun: Tr('kanun adamlarının kurşunu'), avci: Tr('ödül avcısı kurşunu'), duello: Tr('düello kurşunu'), zehir: Tr('zehirlenme'), gocuk: Tr('göçük'),
+    const CAUSES = { train: Tr('tren kazası'), fist: Tr('kavga'), fall: Tr('attan düşme'), kaza: Tr('otomobil kazası'), patlama: Tr('patlama'), haydut: Tr('haydut kurşunu'), kanun: Tr('kanun adamlarının kurşunu'), avci: Tr('ödül avcısı kurşunu'), duello: Tr('düello kurşunu'), zehir: Tr('zehirlenme'), gocuk: Tr('göçük'),
       hunger: Tr('açlık'), thirst: Tr('susuzluk'), cold: Tr('soğuk'), heat: Tr('sıcak çarpması'), tired: Tr('bitkinlik'), sick: Tr('hastalık'), test: Tr('bilinmeyen') };
     this.deathCause = ANIMALS[cause] ? ANIMALS[cause].n + Tr(' saldırısı') : (CAUSES[cause] || cause || Tr('bilinmeyen'));
     this.deathInfo = this.deathReport(cause);
@@ -1599,6 +1604,7 @@ const GameSystems = {
       case 'avci': return Tr('Ödül avcılarıyla parayla anlaşabilir ya da teslim olabilirsin; başındaki ödül büyüdükçe daha kalabalık gelirler.');
       case 'duello': return Tr('Düelloda «ÇEK!» yazısından önce davranma; sarhoşken düelloya girme.');
       case 'fall': return Tr('Atın canı biterse yere düşersin. Atın yaralıysa Saman ya da At Toniği ver; çatışmada attan in.');
+      case 'kaza': return Tr('Tam gazla duvara, ağaca ya da kayaya çarpmak yaralar; dönüşten önce frene bas.');
       case 'patlama': return Tr('Dinamiti attıktan sonra uzaklaş; patlama yakındaki herkesi yaralar.');
       case 'train': return Tr('Raylardan uzak dur; tren yaklaşırken raydan çekil.');
     }
@@ -1908,6 +1914,7 @@ const GameSystems = {
     const P = this.player, W = this.world;
     const ents = this.ents;
     // uzaktakileri temizle
+    this.graveSweep();
     for (const e of ents) {
       const d = dist(e.x, e.y, P.x, P.y);
       if (e === this.horse || e.kind === 'camp' || e.keep) continue;
@@ -2547,6 +2554,8 @@ const GameSystems = {
       }
       // yerdeki silah cesedin hemen önüne düşer: ancak silaha belirgin biçimde daha yakınken onun eylemi çıkar, ceset önde kalır
       if (e.kind === 'gun') { const a = this.gunPickAction(e); if (a) add(e.x, e.y, e.name, [a], -4); continue; }
+      if (e.kind === 'lamp') { add(e.x, e.y, e.name, this.lampActions(e), 1); continue; }
+      if (e.kind === 'grave') { const a = this.graveActions(e); if (a.length) add(e.x, e.y, e.name, a, -6); continue; }
       if ((e.kind === 'animal' || e.kind === 'npc' || e.kind === 'pelt' || e.kind === 'crate') && this.carryableActions(e, add, d)) continue;
       if (e.kind === 'animal') {
         if (!e.dead && e.def.tame && d < 30) add(e.x, e.y, e.def.n, [{ n: Tr('Sakinleştir ve Evcilleştir'), hold: 2.5, fn: () => this.tameHorse(e), check: () => P.crouch || e.state !== 'flee' }]);

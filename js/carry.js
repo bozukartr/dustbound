@@ -105,16 +105,9 @@ const CarrySystems = {
     P.carry = null;
     e.remove = true;
     this.parts.burst('splash', P.x + Math.cos(P.ang) * 10, P.y + Math.sin(P.ang) * 10, 8, 25, 0.7, 3);
+    Phys.splash(P.x + Math.cos(P.ang) * 12, P.y + Math.sin(P.ang) * 12, null, 0.85);
     Audio_.tone(160, 0.25, 'sine', 0.06, null, 0, 70);
     UI.feed(e.kind === 'npc' ? Tr('Ceset suyun dibini boyladı.') : Tr('Leşi suya attın.'));
-  },
-  buryBody(e) {
-    if (this.isBountyTarget(e)) { UI.feed(Tr('Ödül için onu şerife teslim etmelisin.'), 'warn'); return; }
-    e.remove = true;
-    this.addHonor(1);
-    this.skillXp('strength', 3);
-    this.player.clean = Math.max(0, this.player.clean - 10);
-    UI.feed(Tr`${e.name} toprağa verildi.`);
   },
 
   /* ---------------- kement ---------------- */
@@ -376,7 +369,7 @@ const CarrySystems = {
       if (!e.looted) add(e.x, e.y, e.name, [{ n: Tr('Cesedi Ara'), hold: ActorMotion.lootDuration, kneel: 'loot', check: () => e.dead && !e.looted && !e.remove, fn: () => this.lootBody(e) }], 0, take);
       else {
         const acts = [take];
-        if (P.has('shovel')) acts.push({ n: Tr('Göm'), hold: 3, kneel: 'work', fn: () => this.buryBody(e) });
+        if (P.has('shovel')) acts.push({ n: Tr('Göm'), hold: 0.6, nofade: true, fn: () => this.buryBody(e) });   // çukuru kazar, indirir, kapatır (js/groundwork.js)
         add(e.x, e.y, e.name, acts);
       }
       return true;

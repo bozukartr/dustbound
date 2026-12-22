@@ -98,7 +98,7 @@ const FX = {
     this.frostC = null;
   },
   reset() {
-    this.tracks.length = 0; this.snowTracks.length = 0; this.smoke.length = 0; this.leaves.length = 0; this.ripples.length = 0; this.srcs.length = 0;
+    this.tracks.length = 0; this.snowTracks.length = 0; Ruts.list.length = 0; this.smoke.length = 0; this.leaves.length = 0; this.ripples.length = 0; this.srcs.length = 0;
     for (const k in this.g) this.g[k] = 0;
     this.gradeInit = false;
   },
@@ -128,6 +128,7 @@ const FX = {
     const env = G.envCache || {};
     for (const e of G.ents) {
       if (e.dead || e.remove || e.hide || !inView(e)) continue;
+      if (e.kind === 'wagon') Ruts.step(e, dt);   // tekerlek izi ve tozu (js/driving.js)
       if (e === P) { if (!P.riding && !P.passenger && !G.skiff?.aboard) this.mover(e, 'foot', dt, cold); }
       else if (e.kind === 'horse') this.mover(e, 'hoof', dt, cold);
       else if (e.kind === 'npc') this.mover(e, e.mounted ? 'hoof' : 'foot', dt, cold);
@@ -136,6 +137,8 @@ const FX = {
     }
     if (!G.ents.includes(P) && !P.riding && !P.passenger && !G.skiff?.aboard) this.mover(P, 'foot', dt, cold);
     if (P.riding && !G.ents.includes(P.riding)) this.mover(P.riding, P.riding.kind === 'wagon' ? 'wagon' : 'hoof', dt, cold);
+    if (P.riding && P.riding.kind === 'wagon' && !G.ents.includes(P.riding)) Ruts.step(P.riding, dt);
+    Ruts.update(dt, env.snow || 0);
     // izler solar
     for (let i = this.tracks.length - 1; i >= 0; i--) { const t = this.tracks[i]; t.life -= dt; if (t.life <= 0) this.tracks.splice(i, 1); }
     // kardaki izler yağan karla dolar
@@ -203,6 +206,7 @@ const FX = {
           // Sığda yalnız küçük adım halkaları, derinde gövdenin izi.
           const f = Math.min(1, W.waterDepth(e.x, e.y) / 10);
           const radius = r * (0.35 + 0.65 * f);
+          if (wake && Phys.on) Phys.wade(e.x, e.y, spd, r, a);   // 3B: sıçrayan damlalar
           if (wake && f > 0.2) this.wake(e.x, e.y, radius, a, spd * f);
           else if (!wagon) this.ripple(e.x, e.y, radius * 0.7, radius + 1.5 + 2.5 * f, wake ? 0.5 : 1.35);
         }
@@ -393,6 +397,7 @@ const FX = {
   /* Zemin katmanı: izler, su halkaları, yere düşmüş yapraklar (varlıklardan önce) */
   drawGround(ctx) {
     const C = G.cam, x0 = C.ox - 10, y0 = C.oy - 10, x1 = x0 + G.vw + 20, y1 = y0 + G.vh + 20;
+    Ruts.draw(ctx, x0, y0, x1, y1);
     for (const t of this.tracks) {
       if (t.x < x0 || t.x > x1 || t.y < y0 || t.y > y1) continue;
       // tam piksele oturt: kesirli koordinat izi bulanıklaştırıp yok eder

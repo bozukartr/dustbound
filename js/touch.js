@@ -271,7 +271,7 @@ const Touch = {
     // TOUCH_BTNS çeviri tablolarındadır (I18N.TABLES): dil değişince yerinde çevrilir
     for (const a in this.btns) { const B = this.btns[a]; B.lb.textContent = B.def.n; B.el.setAttribute('aria-label', B.def.n); }
     MobileNotes.paint();
-    this.aimCaption = null; this._lang = I18N.lang; this._ce = this._cw = undefined;
+    this.aimCaption = null; this._car = undefined; this._lang = I18N.lang; this._ce = this._cw = undefined;
   },
   /* Ölçek: kısa telefonda küçük, tablette büyük düğmeler */
   layout() {
@@ -565,7 +565,13 @@ const Touch = {
     }
     st('deadeye', 'off', !(P.aiming && P.isArmed));
     st('reload', 'off', !W.clip || !!P.heldTool || P.clip[P.weapon] >= W.clip);
-    st('crouch', 'off', ride);
+    // otomobilde Çömel düğmesi el frenidir, Islık düğmesi korna
+    const car = ride && !!P.riding.motor;
+    st('crouch', 'off', ride && !car);
+    if (this._car !== car) {
+      this._car = car;
+      for (const [a, n] of [['crouch', car ? Tr('El Freni') : Tr('Çömel')], ['whistle', car ? Tr('Korna') : Tr('Islık')]]) { B[a].lb.textContent = n; B[a].el.setAttribute('aria-label', n); }
+    }
     st('melee', 'off', ride || !!W.melee);
     st('work', 'off', !H.w);
     st('interact','dim',!H.e);
@@ -593,7 +599,7 @@ const Touch = {
     const dark = G.daylight < 0.7 || !!G.insideB || !!(G.cellarB && G.cellarB());
     const campNear = C && !C.hideout && !C.remove && dist(C.x, C.y, P.x, P.y) < CAMP_OWN.near;
     const vis = {
-      whistle: !ride && !!G.horse,
+      whistle: ride ? !!P.riding.motor : !!G.horse,
       quick: !!G.quickPick(),
       lantern: !!P.lantern || (dark && P.has('lantern')),
       camp: !ride && (!!this._home || campNear || !G.world.townAt(P.x, P.y, 30)),

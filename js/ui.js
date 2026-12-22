@@ -2086,12 +2086,13 @@ const UI = {
     const P = G.player;
     return !P.riding && !P.passenger && !P.carry && !P.rope && !P.mountAnim && !P.aiming && !P.deadeye && !P.dead && P.hp > 0;
   },
-  useTool(id) {
+  useTool(id, drop) {
     const P = G.player;
     if (!P.has(id)) return;
     if (id === 'bait') { this.feed(this.toolHint(id)); return; }
     if (id === 'canteen') { G.drinkCanteen(); return; }
     if (id === 'lantern') {
+      if (drop) { G.dropLantern(); return; }
       P.lantern = !P.lantern; Audio_.ui('pick');
       this.feed(P.lantern ? Tr('🏮 Fener yakıldı') : Tr('🏮 Fener söndürüldü')); return;
     }
@@ -2186,6 +2187,7 @@ const UI = {
             if (it.c === 'tool') { this.pop(m); this.useTool(id); }
             else G.consume(id);
           }, sideHtml: this.itemSide(it) });
+          if (id === 'lantern') items.push({ icon: Icons.item(id), label: Tr('Feneri Yere Bırak'), fn: () => { this.pop(m); this.useTool(id, true); }, sideHtml: this.itemSide(it) });
         }
         return items;
       },
