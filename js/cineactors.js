@@ -543,5 +543,5 @@
   // kemiğin dünyadaki bir noktası (fenerin ışığı, sağrısı okşanan at)
   Human.prototype.at = function (bone, p) { return this.R ? M4.pt(M4.mul(this.R, this.W[bone]), p) : null; };
   Horse.prototype.at = function (bone, p) { return this.R ? M4.pt(M4.mul(this.R, this.W[bone]), p) : null; };
-  Object.assign(K, { Human, Horse, Beast, P, ARMS, HS, HORSE_S, gait, sitY, prone: proneRoot, lie: lieRoot, bones, rootM, hsh, sm, AXM: AX });
+  Object.assign(K, { Human, Horse, Beast, humanSk, FACE, cp, reachP, HAND, mixArm, arm, P, ARMS, HS, HORSE_S, gait, sitY, prone: proneRoot, lie: lieRoot, bones, rootM, hsh, sm, AXM: AX });
 })();

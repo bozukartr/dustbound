@@ -237,7 +237,7 @@
   function humanLook(L, st, age = 30) {
     const fem = L.sex === 'f', hs = L.hairStyle | 0;
     return {
-      portrait: true, smallFace: S.D > 0 && S.D < 5,
+      portrait: true, smallFace: !(L.faceRig) && S.D > 0 && S.D < 5, faceRig: L.faceRig || null,
       hatDrop: ['bowler', 'top', 'flat', 'cowboy', 'wide', 'straw', 'boss', 'fedora'].includes(L.hat) ? 0.57 : 0,
       eyes: L.eyes || '#3a2a1a', beardLen: Math.round((L.beardLen ?? 1) * 10) / 10, hairStyle: hs, age: Math.floor(age),
       skin: L.skin || '#e0b48c', hair: L.hairNow || L.hair || '#3a2618', hat: L.hat || 'none', hatCol: hatCol(L), coat: L.coat || '#5a4a3a', coatLen: L.coatLen || 0,
@@ -278,6 +278,12 @@
     m.used = S.frames;
     return m;
   }
+  /* sinematik (js/film.js): oyuncunun ve atın ağı film başlamadan kurulur, sahnede belirince takılma olmaz */
+  function warmActor(e) {
+    if (e.kind === 'npc') { const L = humanLook(e.look, {}, e.age); meshFor(liveKey(null, L), () => buildHuman(L, true)); if (e.mounted) warmHorse(e.mounted, true, false); }
+    else if (e.kind === 'horse') warmHorse(e.look, !!e.saddle, false);
+  }
+  function warmHorse(L, saddle, bags) { const HL = { col: L.col || '#7a5434', mane: L.mane || '#1a1410', blaze: !!L.blaze, saddle, bags, blanket: L.blanket || L.rug || '#8a2a20' }; meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL)); }
   function sweepMeshes() {
     if (S.frames % 600 !== 0) return;
     for (const [k, m] of S.meshes) if (S.frames - m.used > 1800) { m.dispose(); S.meshes.delete(k); S.skels.delete(k); }
@@ -1231,6 +1237,7 @@
         if (lie) root = M4.mul(M4.translate(X + Math.cos(ang) * 13 * scl, 2.6 * scl + fh, Z + Math.sin(ang) * 13 * scl), M4.mul(M4.rotY(-ang), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(scl, scl, scl))));
         else if (seatRoot) root = seatRoot;
         else root = M4.mul(M4.translate(X, y * scl + fh, Z), M4.mul(M4.rotY(-ang), M4.scale(scl, scl, scl)));
+        if (c.e && c.e.act3) c.e.act3(pose, root, t, st);   // sinematik oyuncusu: duruş, jest, bakış (js/film.js)
         const B = bones(); skelPose(LIVE_SK, pose, root, B); next();
         // binekte tutunma: el boşsa iki el, bir elde silah ya da fener varsa öbürü dizginde, simitte ya da kürekte kalır
         const two = (lift > 0.03 && P.W.kind === 'long') || (held && !gun && held !== 'knife') || activity || st.swing || st.reload || st.rope != null;
@@ -1276,6 +1283,7 @@
         if (person && actor.rise) Phys.riseMix(actor, B, sc.OX, sc.OZ, LIVE_SK.piv);
         if (person) Phys.keep(actor, B, sc.OX, sc.OZ, st.tied || st.lasso);
         const blink = lie ? +(!!st.dead || st.sleep !== undefined) : 1 - ActorMotion.ease(Math.abs(blinkTime - 1.83) / 0.095);
+        if (c.e && c.e.face3) c.e.face3(B, out);   // yüz: ağız, göz, kaş (js/film.js)
         out.push({ mesh, bones: B, blink });
       } else if (c.k === 'horse') {
         const st = c.st, L = c.look || {};
@@ -1676,7 +1684,7 @@
     const P = g.player, IB = g.insideB;
     for (const part of sc.bparts.values()) {
       const b = part.b, bx = b.x * 16, by = b.y * 16, bw = b.w * 16;
-      part.cut = !!(IB && IB.id === b.id);
+      part.cut = !!(IB && IB.id === b.id) && !(D3.film && D3.film.on && D3.film.nocut);
       // kesit oyuncunun döşemesinin üstünden: merdivende onunla yükselir, üst kattayken üst katın duvarları alçalır
       part.cutH = 6 + (part.cut ? S.camZ || 0 : 0);
       // bina oyuncunun önüne geçerse (kamera hangi yönde olursa olsun) oyuncunun çevresinde delinir: delik yalnızca
@@ -1705,7 +1713,12 @@
      beklenmeden). Dünya değişince (World.invalidateChunkAt, World.buildingDirty: inşaat, yıkım, gelişen kasaba, tahta
      perde) ilgili iş yeniden kurulur; yenisi hazır olana dek eskisi çizilir. Koordinatlar dünya pikseli (sahne kökü 0). */
   const CH = 32, BLK = 16, TWIN = 256, TSHIFT = 64, TSOFT = 40;
-  const SC = { world: null, jobs: new Map(), planned: new Map(), byChunk: null, nB: -1, terr: null, terrT: 0, terrStale: false, terrV: 0, terrJob: null, terrUrgent: false, pal: null, dirty: new Map(), list: null, scene: null, stats: { built: 0, ms: 0 } };
+  /* sinematik (js/film3d.js) kendi parça deposunu kurar: oyunun parçaları yerinde kalır, film bitince oyuna dönüşte
+     hiçbir şey yeniden kurulmaz (swapStream) */
+  const newStore = () => ({ world: null, jobs: new Map(), planned: new Map(), byChunk: null, nB: -1, terr: null, terrT: 0, terrStale: false, terrV: 0, terrJob: null, terrUrgent: false, pal: null, dirty: new Map(), list: null, scene: null, stats: { built: 0, ms: 0 } });
+  let SC = newStore();
+  /* depoyu değiştir: verilmezse boş bir depo açılır; öncekini döndürür */
+  function swapStream(next) { const old = SC; SC = next || newStore(); return old; }
   const ckey = (cx, cy) => cy * 4096 + cx;
   function dropJob(j) {
     if (j.part) { j.part.mesh.dispose(); if (j.part.ann) j.part.ann.mesh.dispose(); }
@@ -1829,7 +1842,7 @@
     }
     SC.dirty.clear();
   }
-  function stream(g, mx, my, VR) {
+  function stream(g, mx, my, VR, film = null) {
     const W = g.world, gl = D3.renderer.gl, now = performance.now();
     if (SC.world !== W) { streamReset(); SC.world = W; if (!SC.pal) SC.pal = D3.palette(); }
     // bina eklendi ya da yıkıldı: dizin yeniden kurulur, planlı parçalara yeni binaların işi eklenir
@@ -1872,7 +1885,7 @@
       // bütçe ekranın kare süresine göre: 60 Hz'de görünür alanda eksik varken ~8 ms, yoksa ~3 ms; 144 Hz'de yarısı.
       // Eskiden sabit 14 ms'ydi ve bölünemeyen büyük bloklar onu da aşıp kareyi 20-50 ms'ye çıkarıyordu
       const fm = g.frameMs || 16.7;
-      const budget = visReady ? (pend.some(j => !j.ready && inV(j.x, j.y, mx, my, VR + 120)) ? clamp(fm * 0.5, 4, 9) : clamp(fm * 0.2, 1.5, 4)) : 600;
+      const budget = film ? film.budget : visReady ? (pend.some(j => !j.ready && inV(j.x, j.y, mx, my, VR + 120)) ? clamp(fm * 0.5, 4, 9) : clamp(fm * 0.2, 1.5, 4)) : 600;
       for (const j of pend) {
         if (performance.now() - now > budget) break;
         try { if (!buildJob(gl, W, j, now + budget)) break; }
@@ -1892,7 +1905,7 @@
       const x = reuse ? T0.rect[0] : ttx - TWIN / 2, y = reuse ? T0.rect[1] : tty - TWIN / 2;
       TJ = SC.terrJob = { job: D3.terrainBegin(gl, W, x, y, TWIN, TWIN, reuse), cx: x + TWIN / 2, cy: y + TWIN / 2, v: SC.terrV };
     }
-    if (TJ && TJ.job.step(hard ? Infinity : performance.now() + clamp((g.frameMs || 16.7) * 0.1, 0.6, 1.6))) {
+    if (TJ && TJ.job.step(hard && !(film && film.budget < 100) ? Infinity : film ? performance.now() + film.budget : performance.now() + clamp((g.frameMs || 16.7) * 0.1, 0.6, 1.6))) {
       SC.terr = TJ.job.finish(); SC.terrJob = null;
       // kurulum sürerken zemin yeniden değiştiyse pencere bayat kalır, yarım saniye sonra yeniden kurulur
       SC.terrT = now; SC.terrStale = TJ.v !== SC.terrV;
@@ -1914,6 +1927,7 @@
       SC.list = { parts, bparts, fires, leafy, herbs, arts, steam };
     }
     SC.stats.ms = performance.now() - now; SC.stats.jobs = SC.jobs.size; SC.stats.pend = pend.length;
+    if (!SC.terr) { SC.stats.pend++; return null; }   // sinematik deposu arka planda kuruluyor (js/film.js)
     const sc = SC.scene || (SC.scene = { OX: 0, OZ: 0, lines: null });
     sc.parts = [SC.terr, ...SC.list.parts, ...(D3.extraParts || [])];
     sc.bparts = SC.list.bparts; sc.fires = SC.list.fires; sc.leafy = SC.list.leafy;
@@ -2255,6 +2269,11 @@
     D3.renderer = null;
     S.lost = false;
   }
+  function openRenderer() {
+    if (D3.renderer) return;
+    D3.renderer = new Renderer();
+    D3.renderer.cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); S.lost = true; });
+  }
   const render = G.render;
   G.render = function (dt) {
     if (this.settings.gfx === 2 && !S.ok) {
@@ -2268,10 +2287,7 @@
         if ((S.relost = (S.relost || 0) + 1) > 3) throw new Error('3B bağlamı koptu');
         rebuild();
       }
-      if (!D3.renderer) {
-        D3.renderer = new Renderer();
-        D3.renderer.cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); S.lost = true; });
-      }
+      openRenderer();
       draw(this, dt);
       if (S.relost && ++S.okN > 600) { S.relost = 0; S.okN = 0; }   // uzun süre sorunsuz: sayaç sıfırlanır
       if (this.binoc) this.binocDraw();
@@ -2306,22 +2322,23 @@
     S.x0 = x0; S.y0 = y0; S.D = ds;
     // yeni dünya (yeni oyun, kayıt): sahne baştan kurulur; oyuna girişte fare kilidi bir kez kendiliğinden denenir
     if (S.world !== g.world) { S.world = g.world; S.autoTried = false; S.la = null; }
-    camFrame(g, dt);
+    const FM = D3.film && D3.film.on ? D3.film : null;   // sinematik kare (js/film3d.js)
+    if (!FM || !S.cam.ok) camFrame(g, dt);
     const K = S.cam;
     HY.beat();
     FX.beginFrame();
     // görünen alan: dönmüş ve derinliği uzamış zemin dikdörtgenini (ve kameraya yakın uzun canlıları) kapsayan çember
-    const vis = [], mx = K.cx, my = K.cy, VR = Math.hypot(vw, vh / K.st) / 2 + 150;
-    const sc = stream(g, mx, my, VR);
+    const vis = [], mx = FM ? FM.center[0] : K.cx, my = FM ? FM.center[1] : K.cy, VR = FM ? FM.radius : Math.hypot(vw, vh / K.st) / 2 + 150;
+    const sc = stream(g, mx, my, VR, FM);
     const S0 = sunState(g), env = envOf(g, S0);
     const near = (e) => Math.abs(e.x - mx) < VR && Math.abs(e.y - my) < VR && (e.x - mx) ** 2 + (e.y - my) ** 2 < VR * VR;
     for (const e of g.ents) {
-      if (!near(e) || e.rider === P || g.floorHid(e) || Juice.lowerHid(e)) continue;
-      if (Touch.on && !mobileActorVisible(e,K,env,g.settings.shadows)) continue;
+      if (!near(e) || e.rider === P || (!FM && (g.floorHid(e) || Juice.lowerHid(e)))) continue;
+      if (!FM && Touch.on && !mobileActorVisible(e,K,env,g.settings.shadows)) continue;
       vis.push(e);
     }
-    if (P.riding) vis.push(P.riding);
-    if (!(P.passenger && P.passenger.ride)) vis.push(P);   // trendeki yolcu vagonun içinde (js/trainride.js)
+    if (P.riding && !FM) vis.push(P.riding);
+    if (!FM && !(P.passenger && P.passenger.ride)) vis.push(P);   // trendeki yolcu vagonun içinde (js/trainride.js)
     for (const gh of Juice.ghosts || []) if (near(gh)) vis.push(gh);
     capture(g, vis, x0, y0);
     S.nearFn = (x, y, pad) => inV(x, y, mx, my, VR + pad);
@@ -2335,6 +2352,7 @@
     if (g.mobileBusy && g.settings.gfxMobile) env.soft = 0;
     buildingState(g, sc, env.night);
     const lights = lightsOf(g, sc, mx, my, VR - 10, S0);
+    if (FM) { FM.render(g, sc, act, lights, env, dt); S.frames++; sweepMeshes(); return; }
     const IB = g.insideB, ip = IB && sc.bparts.get(IB.id);
     const indoor = ip ? [IB.x * 16 - sc.OX + 3, IB.y * 16 - sc.OZ + 12, (IB.x + IB.w) * 16 - sc.OX - 3, (IB.y + IB.h) * 16 - sc.OZ - 2, ip.Hw - 1] : null;
     // arka ofisteyken ofisin içi de iç mekân (gün ışığı ve bulut gölgesi yok)
@@ -2741,6 +2759,6 @@
 
 
   /* dünya arayüzü dışındaki bütün 2D katmanlarda (ayarlar, testler) kullanılanlar */
-  Object.assign(D3, { camFrame, w2s, s2w, lookBy, sensMul, AIM_H, AIM_MIN, LOOK_YAW, AIM_K, want3D, on3D, streamReset, stream: SC,
+  Object.assign(D3, { camFrame, w2s, s2w, lookBy, sensMul, AIM_H, AIM_MIN, LOOK_YAW, AIM_K, want3D, on3D, streamReset, openRenderer, warmActor, meshFor, firearm, gunPose, HAND_R, HAND_L, filmDraw: draw, filmStream: stream, swapStream, streamStore: () => SC,
     radarRot: () => (on3D() ? S.yaw : 0) });
 })();

@@ -1202,6 +1202,36 @@ body.fall-faint::after { background: radial-gradient(ellipse, transparent 12%, #
 .cn-ring circle { fill: none; stroke-width: 3.2; stroke: rgba(232, 220, 198, 0.22); }
 .cn-ring circle.p { stroke: var(--gold); stroke-dasharray: 94.25; stroke-dashoffset: 94.25; transform: rotate(-90deg); transform-origin: 50% 50%; stroke-linecap: round; }
 
+/* ================= SİNEMATİK (js/film.js) =================
+   Film görüntüsü sinema oranında ortada; siyah şeritler kayarak girer ve çıkar, görüntü oyunun görüntüsüyle erir. */
+#film { position: fixed; inset: 0; z-index: 72; display: none; overflow: hidden; }
+#film.on { display: block; }
+.fm-in { position: absolute; left: 0; right: 0; overflow: hidden; }
+.fm-in canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fm-bar { position: absolute; left: 0; right: 0; background: #000; transition: transform 0.85s cubic-bezier(0.45, 0, 0.2, 1); }
+.fm-bar.t { top: 0; transform: translateY(-101%); } .fm-bar.b { bottom: 0; transform: translateY(101%); }
+#film.bars .fm-bar { transform: none; }
+.fm-black { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+.fm-sub { position: absolute; left: 10%; right: 10%; transform: translateY(50%); display: flex; justify-content: center; text-align: center; pointer-events: none; }
+.fm-x { font-family: var(--serif); font-size: clamp(16px, 1.75vw, 29px); line-height: 1.3; color: #f6eedd; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, 0.9); max-width: 34em; animation: fmsub 0.28s ease-out; }
+.fm-x.vo { font-style: italic; }
+.fm-x b { font-family: var(--sc); font-weight: 400; letter-spacing: 1px; color: var(--gold); margin-right: 0.6em; }
+@keyframes fmsub { from { opacity: 0; } }
+.fm-card { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; font-family: var(--west); font-size: clamp(34px, 5.4vw, 92px); color: #f3e7cd; letter-spacing: 0.08em; text-shadow: 0 2px 22px rgba(0, 0, 0, 0.65), 0 0 2px rgba(0, 0, 0, 0.8); text-align: center; }
+.fm-card.place { align-items: flex-end; justify-content: flex-start; padding: 0 0 16vh 7vw; flex-direction: column; align-items: flex-start; justify-content: flex-end; line-height: 1; text-align: left; }
+.fm-card.place small { font-family: var(--sc); font-size: clamp(12px, 1.3vw, 20px); letter-spacing: 5px; text-transform: uppercase; color: var(--gold); margin-bottom: 0.5em; }
+.fm-skip { position: absolute; top: 0; right: 2.5%; color: rgba(232, 220, 198, 0.5); font-size: clamp(11px, 1vw, 15px); display: flex; align-items: center; gap: 6px; opacity: 0; transition: opacity 0.5s; pointer-events: none; }
+#film.bars .fm-skip { opacity: 0.75; transition-delay: 1.2s; }
+.fm-skip.hold { color: #f2e8d4; opacity: 1; transition: none; }
+/* bitiş: görüntü (ya da karanlık) oyunun üstünden yumuşakça kalkar */
+#film.out { pointer-events: none; }
+#film.out .fm-in, #film.out .fm-black { transition: opacity 0.95s ease-in-out; }
+#film.gone .fm-in, #film.gone .fm-black { opacity: 0 !important; }
+#film.gone .fm-skip { opacity: 0; transition: opacity 0.2s; }
+/* sinematikte oyunun göstergeleri solar, bitince geri gelir */
+#hud, #bubbles, #awaremarks { transition: opacity 0.6s; }
+body.film #hud, body.film #bubbles, body.film #awaremarks, body.film #touch { opacity: 0 !important; }
+
 /* Kasaba sakinlerinin konuşma baloncukları (dünyadaki konuma bağlı) */
 #bubbles { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 /* Fark edilme göstergesi (js/npcsense.js): şüphe dolan amber "?", fark etti kırmızı "!", arıyor yanıp sönen "?" */

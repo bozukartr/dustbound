@@ -307,7 +307,9 @@ const G = {
     const town = this.world.towns.find(t => t.id === BG.town);
     // kanun kaçağı kasabada değil, çetenin saklı kampında başlar (kanun adamları tanımasın)
     if (BG.start === 'hideout') this.hideout = this.findHideout(town);
-    const sx = this.hideout ? this.hideout.x : town.spawn.x, sy = this.hideout ? this.hideout.y : town.spawn.y;
+    // hikâyede çiftçi çocuğu büyüdüğü çiftlikte, on dört yıl önce bırakıldığı çitin yanında başlar (js/story_film.js)
+    const tale = profile.story !== false && !window.__testNoStory, home = tale && BG.id === 'farm' ? FARM_START : null;
+    const sx = this.hideout ? this.hideout.x : home ? home.x : town.spawn.x, sy = this.hideout ? this.hideout.y : home ? home.y : town.spawn.y;
     const P = this.player = new Player(sx, sy, profile);
     P.money = BG.money;
     for (const k in BG.skills) this.skills[k].lv += BG.skills[k];
@@ -325,23 +327,21 @@ const G = {
       // başlangıç atı oyuncunun yanında boş bir yerde (lamba, çit, fıçı, kaya, ağaç üstünde değil)
       const f = this.spiralFree(sx + 20, sy + 10, 160, (x, y) => this.horseFree(x, y, 0) ? [x, y] : null) || [sx + 20, sy + 10];
       const h = new Horse(f[0], f[1], BG.horse, { owner: 'player', name: pick(HORSE_NAMES) });
+      if (home) { h.x = home.horse[0]; h.y = home.horse[1]; h.ang = home.horse[2]; P.ang = home.ang; h.name = Tr('Yaşlı Kısrak'); }
       this.setHorse(h, true);
     }
     this.initRomances();
     this.rebuildFog();
     this.revealAt(town.cx, town.cy, 1000);
     this.visited.add(town.id);
+    if (home) this.revealAt(home.x, home.y, 1100);
     if (this.hideout) { this.revealAt(this.hideout.x, this.hideout.y, 900); this.placeHideout(); }
-    // açılış sinematiği (5 geçmişe özel, geçilebilir); hikâye açıkken akıl hocası görünür, açılış satırları oynar
-    const SD = profile.story !== false && !window.__testNoStory ? STORIES[STORY_FOR_BG[profile.bg]] : null;
-    // testler açılışı yalnızca opening testinde çizer (yazılım GL'de ağırdır); öbürlerinde eski
-    // varış sinematiğinin süresi kadar beklenir, böylece oyunun ilk saniyelerindeki zamanlama aynı kalır
+    // açılış sinematiği (js/story_film.js): Hollow Rock'tan kaçış ve oyuncunun başladığı yer; kamera oyunun kamerasına iner.
+    // Hikâyesiz başlangıçta yalnızca varış oynar. Film açılamıyorsa (WebGL2 yok) oyun doğrudan başlar.
+    // testler açılışı yalnızca film testinde çizer (yazılım GL'de ağırdır); öbürlerinde eski varış sinematiğinin süresi kadar
+    // beklenir, böylece oyunun ilk saniyelerindeki zamanlama aynı kalır
     if (window.__testNoCine) await new Promise(r => setTimeout(r, 7800));
-    else try {
-      const lines = SD && SD.opening ? await this.openingLines(SD) : null;   // seslendirme dosyaları yüklenince başlar
-      await Cinema.play(profile.bg, { look: profile.look, seed, story: !!SD, sully: SD && SD.mentor.look, horseCol: this.horse && this.horse.look && this.horse.look.col,
-        lines, onLine: (ln, sc) => this.cineVoice(ln, sc) });
-    } catch (e) { console.warn(e); }
+    else try { await Film.play(tale ? 'acilis' : 'varis'); } catch (e) { console.warn(e); }
     this.unlock('begin');
     this.startPlay();
     // hikâyeli başlangıç: rehber kapanınca Sully'nin ilk bölümü başlar
@@ -641,6 +641,7 @@ const G = {
     Input.poll(dt);
     if (this.state !== 'play') Audio_.pianoLevel = 0;
     Audio_.update(dt);
+    if (Film.on) { Film.frame(dt); UI.update(dt); Input.endFrame(); requestAnimationFrame(t => this.frame(t)); return; }   // sinematik (js/film.js)
     try {
       if (this.state === 'play' || this.state === 'dead') this.update(dt);
       UI.update(dt);

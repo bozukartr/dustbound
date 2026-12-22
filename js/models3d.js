@@ -598,6 +598,7 @@
       if (L.hat === 'bonnet') m.ell(1.4, 23.2, 0, 0.8, 2.4, 2.9, shade(hc, 0.12), { nu: 8, nv: 5 });
     } else {
       const wide = BRIM[L.hat] || 4.1;
+      if (L.faceRig && D3.film && D3.film.hat) { D3.film.hat(m, L.hat, hc, band, wide); return; }   // sinematik oyuncusu (js/film-nature.js)
       brim(m, 2.3, wide, 24.55, hc, L.hat === 'fedora' ? 0.25 : 0.7);
       m.cyl(-0.1, 24.6, 0, 2.45, L.hat === 'boss' ? 3.6 : L.hat === 'fedora' ? 2.5 : 3.0, hc, { seg: 14, r2: 2.15, dome: -0.55 });
       m.cyl(-0.1, 24.6, 0, 2.5, 0.75, band, { seg: 14, r2: 2.42, top: false });

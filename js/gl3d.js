@@ -1436,19 +1436,20 @@ void main(){
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shadowTex, 0);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
-    resizeLow(w, h) {
-      if (w === this.lowW && h === this.lowH) return;
+    /* film: sinematik çizimde (js/film3d.js) renk ve yüzey yönü geniş ışık aralığında tutulur */
+    resizeLow(w, h, film = false) {
+      if (w === this.lowW && h === this.lowH && film === this.lowFilm) return;
       const gl = this.gl;
-      this.lowW = w; this.lowH = h;
+      this.lowW = w; this.lowH = h; this.lowFilm = film;
       this.cv.width = w; this.cv.height = h;
       for (const t of [this.tAlb, this.tNor, this.tDep, this.tComp]) if (t) gl.deleteTexture(t);
       // yumuşatmada birleştirme bu dokuya çizilir, kenar yumuşatma onu süzerek tuvale yazar
-      this.tComp = tex(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
+      this.tComp = film ? tex(gl, w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR) : tex(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
       if (!this.cFB) this.cFB = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.cFB);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tComp, 0);
       this.tAlb = tex(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
-      this.tNor = tex(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
+      this.tNor = film ? tex(gl, w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT) : tex(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
       this.tDep = tex(gl, w, h, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT);
       if (!this.gFB) this.gFB = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.gFB);
@@ -1502,6 +1503,7 @@ void main(){
        st = sinθ, ct = cosθ; u, w ekran merkezinin (piksele oturtulmuş) kamera eksenlerindeki yeri, zc derinlik merkezi
        (hepsi yerel birim). Ekran x = genişlik/2 + c·X − s·Z − u, ekran y = yükseklik/2 + (s·X + c·Z)·st − w − Y·ct */
     viewProj(v) {
+      if (v.film) return v.film.viewProj();
       const K = v.cam, ax = 2 * v.ds / v.lw, ay = 2 * v.ds / v.lh, dr = this.DR;
       const c = K.c, s = K.s, st = K.st, ct = K.ct;
       const m = new Float32Array(16);
@@ -1522,8 +1524,9 @@ void main(){
       const gl = this.gl;
       const t0 = performance.now();
       const lw = view.lw, lh = view.lh, shq = view.shadows === undefined ? 2 : view.shadows;
-      this.resizeLow(lw, lh);
-      this.shadowSize(shq <= 0 ? 16 : shq === 1 ? 1024 : 2048);
+      const FM = view.film || null;   // sinematik (js/film3d.js): kendi programları, kamerası, elemesi ve film geçişleri
+      this.resizeLow(lw, lh, !!FM);
+      this.shadowSize(FM ? FM.SH : shq <= 0 ? 16 : shq === 1 ? 1024 : 2048);
       this.DR = 1400;
       const VP = this.viewProj(view);
       this.VP = VP;
@@ -1533,8 +1536,8 @@ void main(){
       // kutu görünen zemin dikdörtgeninin (dönmüş, derinliği uzamış) çevresini ve kameraya yakın uzun nesneleri kapsar.
       // Merkez 32 birimlik ızgaraya oturur: kamera yürürken gölge haritası (derinlik payıyla birlikte) değişmez, gölge
       // kenarları ve taçlardaki gölge benekleri kıpırdamaz
-      const cx = Math.round((K.cx + K.s * 20) / 32) * 32, cz = Math.round((K.cz + K.c * 20) / 32) * 32;
-      const R = Math.hypot(vwU, vgU) * 0.5 + 130;
+      const cx = FM ? FM.shC[0] : Math.round((K.cx + K.s * 20) / 32) * 32, cz = FM ? FM.shC[1] : Math.round((K.cz + K.c * 20) / 32) * 32;
+      const R = FM ? FM.shR : Math.hypot(vwU, vgU) * 0.5 + 130;
       // Çarkta dünya yavaşlar. Sabit görünümde gölge dokusunu ve ona ait
       // ışık matrisini birlikte sakla. Normal oyunda her karede yenilenir.
       const shadow = env.sunK > 0.01 && shq > 0;
@@ -1570,6 +1573,7 @@ void main(){
       const halfW = vwU * 0.5, halfH = lh / view.ds * 0.5;
       const MAIN = 1, SHADOW = 2;
       const passes = (b, actor) => {
+        if (FM) return FM.cull(b, shadow);
         const x = (b[0] + b[3]) * 0.5, y = (b[1] + b[4]) * 0.5, z = (b[2] + b[5]) * 0.5;
         const dx = b[3] - x, dy = b[4] - y, dz = b[5] - z;
         const u = K.c * x - K.s * z - K.u, v = K.ct * y - K.st * (K.s * x + K.c * z) + K.w;
@@ -1598,7 +1602,7 @@ void main(){
           if (height !== (P.cutH || 6)) { height = P.cutH || 6; gl.uniform1f(U.uCutH, height); }
           if (U.uWinLit && lit !== !!P.winLit) { lit = !!P.winLit; gl.uniform1f(U.uWinLit, lit ? 1 : 0); }
           if (U.uHoleAll && hole !== !!P.holeAll) { hole = !!P.holeAll; gl.uniform1f(U.uHoleAll, hole ? 1 : 0); }
-          if (P.ground && pass === MAIN) {
+          if (P.ground && pass === MAIN && !FM) {
             // Sadece ekrandan geçen satırları gönder. Yüksek bir tepe kameraya göre
             // yatayda da yer değiştirir, bu yüzden kot aralığını bütünüyle kapsa.
             const r = P.rect, extent = Math.abs(K.s) * halfW + Math.abs(K.c) * (halfH + K.ct * RIDGE_MAX) / K.st + 32;
@@ -1629,6 +1633,7 @@ void main(){
         gl.uniform1f(U.uWind, env.wind === undefined ? 1 : env.wind);
         gl.uniform1f(U.uShadowPass, shadowPass ? 1 : 0);
         gl.uniform2f(U.uCamH, K.s, K.c);
+        if (FM) FM.vsUniforms(gl, U);
       };
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
       gl.disable(gl.CULL_FACE);
@@ -1639,9 +1644,10 @@ void main(){
         gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2.0);
         gl.clear(gl.DEPTH_BUFFER_BIT);
         for (let i = 0; i < 3; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); }
-        gl.useProgram(this.pShadow.p);
-        common(this.pShadow, true);
-        if (shadow) drawParts(this.pShadow, SHADOW);   // kapalıyken harita boş: her yer aydınlık
+        const ps = FM ? FM.pShadow : this.pShadow;
+        gl.useProgram(ps.p);
+        common(ps, true);
+        if (shadow) drawParts(ps, SHADOW);   // kapalıyken harita boş: her yer aydınlık
         gl.disable(gl.POLYGON_OFFSET_FILL);
       }
       // 2) G-tamponu
@@ -1650,7 +1656,7 @@ void main(){
       gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
       gl.clearBufferfv(gl.COLOR, 1, [0.5, 1, 0.5, 0.51]);
       gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT);
-      const pm = this.pMain, U = pm.U;
+      const pm = FM ? FM.pMain : this.pMain, U = pm.U;
       gl.useProgram(pm.p);
       common(pm, false);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.shadowTex); gl.uniform1i(U.uShadow, 0);
@@ -1665,11 +1671,12 @@ void main(){
       const tr = scene.tiles.rect;
       gl.uniform4f(U.uTileRect, tr[0], tr[1], tr[2], tr[3]);
       gl.uniform3fv(U.uSunDir, sd);
-      gl.uniform3f(U.uViewDir, K.s * K.ct, K.st, K.c * K.ct);
+      if (FM) gl.uniform3fv(U.uViewDir, FM.back); else gl.uniform3f(U.uViewDir, K.s * K.ct, K.st, K.c * K.ct);
       const soft = Math.min(1, Math.max(0, env.soft || 0));
       gl.uniform1f(U.uSoft, soft);
-      gl.uniform1f(U.uSoftUV, soft * 1.6 / (2 * R));   // gölge kenarı: hafifte ~0,8, güçlüde ~1,6 dünya pikseli
-      gl.uniform1f(U.uCell, 1 / view.ds);
+      gl.uniform1f(U.uSoftUV, soft * (FM ? FM.shSoft : 1.6) / (2 * R));   // gölge kenarı: hafifte ~0,8, güçlüde ~1,6 dünya pikseli
+      gl.uniform1f(U.uCell, FM ? FM.cell : 1 / view.ds);
+      if (FM) { gl.uniform1f(U.uPen, FM.pen); gl.uniform1f(U.uShBias, 0.9 / (4 * R)); }
       gl.uniform1f(U.uNight, env.night ? 1 : 0);
       gl.uniform3fv(U.uTB, scene.pal.tb);
       gl.uniform3fv(U.uGrass, scene.pal.grass);
@@ -1690,10 +1697,11 @@ void main(){
       if (scene.lines) { gl.uniform1f(U.uCutOn, 0); scene.lines.draw(); draws++; }
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindSampler(3, null);   // gölge haritası sonraki karede çizim hedefi
       // 3) birleştirme: yumuşatma kapalıysa doğrudan tuvale, açıksa dokuya (4. geçiş kenarları yumuşatıp tuvale yazar)
-      gl.bindFramebuffer(gl.FRAMEBUFFER, soft > 0 ? this.cFB : null);
+      if (FM) FM.auxPass(this, env, LVP);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, soft > 0 || FM ? this.cFB : null);
       gl.viewport(0, 0, lw, lh);
       gl.disable(gl.DEPTH_TEST);
-      const pc = this.pComp, UC = pc.U;
+      const pc = FM ? FM.pComp : this.pComp, UC = pc.U;
       gl.useProgram(pc.p);
       gl.bindVertexArray(this.emptyVao);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tAlb); gl.uniform1i(UC.uAlb, 0);
@@ -1703,6 +1711,7 @@ void main(){
       gl.uniform2f(UC.uRes, lw, lh);
       gl.uniform1f(UC.uNear, 0); gl.uniform1f(UC.uFar, 2 * this.DR);
       gl.uniform1f(UC.uPx, 1 / view.ds);
+      if (FM) FM.compUniforms(gl, UC, env);
       gl.uniform2i(UC.uPixOff, view.cam.px || 0, view.cam.py || 0);
       gl.uniform1f(UC.uTime, t);
       gl.uniform1f(UC.uNightMul, env.nightMul);
@@ -1730,6 +1739,7 @@ void main(){
       gl.uniform4i(UC.uGrid, grid.x, grid.z, grid.cols, grid.rows);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       for (let i = 0; i < 4; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); }
+      if (FM) { FM.post(this, env, t); this.stats.ms = performance.now() - t0; this.stats.draws = draws; return; }
       // 4) kenar yumuşatma (FXAA): birleştirilmiş görüntüden tuvale
       if (soft > 0) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1750,5 +1760,5 @@ void main(){
     }
   }
 
-  Object.assign(D3, { V3, M4, C, hexRgb, mixc, shade, SHD, HIL, INK, MAT, F, SIDE, hash3, noise3, RNG, Mesh, LineMesh, GPUMesh, LightGrid, BitBuffer, Renderer });
+  Object.assign(D3, { V3, M4, C, hexRgb, mixc, shade, SHD, HIL, INK, MAT, F, SIDE, hash3, noise3, RNG, Mesh, LineMesh, GPUMesh, LightGrid, BitBuffer, Renderer, program, GLSL: { VS_MAIN, FS_SHADOW, FS_GBUF, VS_FULL, FS_COMP } });
 })();
