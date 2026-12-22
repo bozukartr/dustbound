@@ -98,7 +98,7 @@ const D3 = window.D3 = window.D3 || {};
   const MAT = {
     SOLID: 0, FOLIAGE: 1, WATER: 2, EMIT: 3, TERRAIN: 4, PLANKH: 5, PLANKV: 6, SHINGLE: 7, LOG: 8, FLOOR: 9,
     PAPER: 10, GLASS: 11, STRATA: 12, CLOTH: 13, HAIR: 14, FIRE: 15, STONE: 16, CHECK: 17, PLASTER: 18, BRICK: 19, STRAW: 20,
-    FACE: 23, EYE: 24, LID: 25, LOCK: 26, BEARD: 27, SUIT: 28, HIDE: 29, TAIL: 30, PONCHO: 31, CLAYTILE: 32, TIN: 33,
+    FACE: 23, EYE: 24, LID: 25, LOCK: 26, BEARD: 27, SUIT: 28, HIDE: 29, TAIL: 30, PONCHO: 31, CLAYTILE: 32, TIN: 33, PAINT: 34, METAL: 35,
   };
   // aux.z: CUT kesitte kameraya bakan duvar alçalır; HIDECUT kesitte gizlenir (süs); ROOF kesitte gizlenir ama gölge düşürür;
   // HOLE oyuncunun önünü kapatınca oyuncunun çevresinde delinir (taç, saçak); CLOTH kumaş: rüzgârda dalgalanır (bayrak,
@@ -777,6 +777,18 @@ void main(){
   if (mat == 1.0) sun = clamp(dot(n, uSunDir) * 0.55 + 0.45, 0.0, 1.0);
   float visibility = shadowVis();
   if (mat == 33.0) alb += vec3(1.0, 0.97, 0.9) * 0.05 * pow(max(dot(n, normalize(uViewDir + uSunDir)), 0.0), 18.0) * visibility;   // teneke hafif parlar
+  else if (mat == 34.0 || mat == 35.0) {   // vernikli boya ve pirinç: gökyüzü yansıması yüzeyin kavisinde kayar
+    vec3 v = normalize(uViewDir), R = reflect(-v, n), h = normalize(v + uSunDir);
+    float up = R.y, spec = pow(max(dot(n, h), 0.0), mat == 34.0 ? 70.0 : 34.0) * visibility;
+    vec3 sky = mix(vec3(0.62, 0.72, 0.84), vec3(0.90, 0.92, 0.90), smoothstep(0.75, 0.05, up)) * (uNight > 0.5 ? 0.35 : 1.0);
+    if (mat == 34.0) {
+      float band = smoothstep(0.02, 0.10, up) * (0.07 + 0.22 * smoothstep(0.50, 0.10, up)) + 0.07 * smoothstep(0.60, 0.95, up);
+      alb = mix(alb, sky, band) + vec3(1.0, 0.95, 0.85) * spec * 0.30;
+    } else {
+      float band = smoothstep(-0.15, 0.05, up) * smoothstep(0.75, 0.25, up);
+      alb = mix(alb * 0.62, alb * 1.22 + sky * 0.14, band) + vec3(1.0, 0.88, 0.62) * spec * 0.8;
+    }
+  }
   else if (mat >= 23.0 && mat < 32.0) {
     vec3 h = normalize(uViewDir + uSunDir);
     float gloss = max(dot(n, h), 0.0);
@@ -1066,26 +1078,27 @@ void main(){
   const VS_BIT = `#version 300 es
 layout(location=0) in vec4 aP; layout(location=1) in vec4 aC; layout(location=2) in vec4 aB; layout(location=3) in vec4 aE;
 uniform mat4 uVP; uniform vec3 uR, uU, uTint;
-out vec2 vU; out vec4 vC; flat out vec4 vE;
+out vec2 vU; out vec4 vC; flat out vec4 vE; flat out float vP;
 void main(){
   vec2 q = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
   vec3 p = aP.xyz; float s = aP.w; int k = int(aB.w + 0.5);
-  if (k == 4) p += vec3(q.x, 0.0, q.y) * s;
+  if (k == 4 || k == 9) p += vec3(q.x, 0.0, q.y) * s;
   else if (k == 6) {   // huzme: uçta genişler
     vec3 b = aB.xyz; vec3 sd = normalize(vec3(-b.z, 0.0, b.x));
     p += b * (q.y * 0.5 + 0.5) + sd * q.x * mix(s * 0.35, s, q.y * 0.5 + 0.5);
-  } else if (dot(aB.xyz, aB.xyz) > 0.01) {
+  } else if (k == 7) p += vec3(aE.x, 0.0, aE.y) * q.x * s + aB.xyz * q.y;   // cam levha: yanı aE.xy yönünde
+  else if (dot(aB.xyz, aB.xyz) > 0.01) {
     vec2 d = vec2(dot(aB.xyz, uR), dot(aB.xyz, uU)); float L = length(d); d = L > 0.001 ? d / L : vec2(0.0, 1.0);
     p += aB.xyz * (q.y * 0.5 + 0.5) + (uR * d.x + uU * d.y) * s * q.y + (uR * -d.y + uU * d.x) * s * q.x;
   } else p += (uR * q.x + uU * q.y) * s;
-  vU = q; vE = vec4(float(k), aE.xyz);
-  vC = vec4(aC.rgb * (aE.z > 0.5 ? vec3(1.0) : uTint), aC.a);
+  vU = q; vE = vec4(float(k), aE.xyz); vP = aE.w;
+  vC = vec4(aC.rgb * (aE.z > 0.5 && k != 7 ? vec3(1.0) : uTint), aC.a);
   gl_Position = uVP * vec4(p, 1.0);
 }`;
   const FS_BIT = `#version 300 es
 precision highp float;
 uniform highp sampler2D uDep; uniform float uFar; uniform vec3 uL;
-in vec2 vU; in vec4 vC; flat in vec4 vE;
+in vec2 vU; in vec4 vC; flat in vec4 vE; flat in float vP;
 out vec4 o;
 float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
@@ -1105,6 +1118,14 @@ void main(){
   else if (k == 3) { a *= smoothstep(1.0, 0.5, abs(vU.x)) * smoothstep(1.0, 0.2, vU.y); add = 0.7; }
   else if (k == 4) { float n = n2(vU * 5.0 + vE.z * 5.0), w = 0.09; a *= smoothstep(w, 0.0, abs(r - 0.86)) * (0.45 + 0.55 * smoothstep(0.3, 0.6, n)) + 0.35 * smoothstep(0.05, 0.0, abs(r - 0.60)) * step(0.45, n); }
   else if (k == 5) { if (r > 1.0) discard; a *= smoothstep(1.0, 0.75, r); c *= 0.82 + 0.35 * step(0.15, vU.y); }
+  else if (k == 9) { a *= smoothstep(1.0, 0.55, r); add = 0.6; }   // yerde yumuşak leke
+  else if (k == 8) { c *= 0.8 + 0.4 * step(0.0, vU.x); }   // kayış, ip
+  else if (k == 7) {   // cam: ince mavi ton, bakış değiştikçe kayan parlak şeritler, kenarda ışık
+    float g = vU.x * 0.9 + vU.y * 0.55 + vP, b = fract(g * 0.42);
+    float st = smoothstep(0.0, 0.05, b) * smoothstep(0.34, 0.27, b) + 0.7 * smoothstep(0.42, 0.45, b) * smoothstep(0.52, 0.49, b);
+    float ed = smoothstep(0.90, 0.99, max(abs(vU.x), abs(vU.y)));
+    a *= 0.20 + 0.36 * st + 0.25 * ed; c = mix(c, vec3(1.0) * max(c.b, 0.3) * 1.15, 0.6 * st);
+  }
   else { float t = vU.y * 0.5 + 0.5; a *= smoothstep(1.0, 0.0, abs(vU.x)) * (1.0 - t) * (1.0 - t) * smoothstep(0.0, 0.05, t) * clamp(dz / 6.0, 0.0, 1.0); add = 1.0; }
   if (a < 0.004) discard;
   a = min(a, 1.0);
@@ -1117,7 +1138,7 @@ void main(){
       if (n >= this.cap) return n;
       const D = this.data, i = n * 16;
       D[i] = x; D[i + 1] = y; D[i + 2] = z; D[i + 3] = s; D[i + 4] = r; D[i + 5] = g; D[i + 6] = b; D[i + 7] = a;
-      D[i + 8] = bx; D[i + 9] = by; D[i + 10] = bz; D[i + 11] = k; D[i + 12] = soft; D[i + 13] = seed; D[i + 14] = glow;
+      D[i + 8] = bx; D[i + 9] = by; D[i + 10] = bz; D[i + 11] = k; D[i + 12] = soft; D[i + 13] = seed; D[i + 14] = glow; D[i + 15] = 0;
       return n + 1;
     }
   }

@@ -801,6 +801,28 @@
       else { p[4] = [0.12, 0, 0.45]; p[5] = [0, 0, 0.6]; p[6] = [-0.12, 0, 0.45]; p[7] = [0, 0, 0.6]; }
       return p;
     },
+    /* direksiyonda: sırt koltuğa yaslı, ayaklar pedallarda; gaz ve frende gövde öne arkaya, dönüşte yana esner */
+    drive(t, ph = 0, steer = 0, load = 0, roll = 0, brake = 0) {
+      const b = Math.sin(t * 1.6 + ph);
+      return {
+        t: { 1: [-0.6, -4.0, 0] },
+        2: [roll * 0.9 - steer * 0.05, steer * 0.10, 0.045 + b * 0.012 + load],
+        3: [-roll * 0.6, -steer * 0.34 + Math.sin(t * 0.41 + ph) * 0.10, -0.04 - load * 0.8],
+        4: [0.1, 0, 0.9], 5: [0, 0, 0.7], 6: [-0.1, 0, 0.9], 7: [0, 0, 0.7],
+        8: [0.10, 0, 1.38], 9: [0, 0, -1.02], 10: [-0.06, 0, 1.42 - brake * 0.10], 11: [0, 0, -1.10 + brake * 0.24],
+      };
+    },
+    /* araba oturağında dizgin tutan sürücü: dizler açık, ayaklar önde dayalı, gövde yolun sekmesiyle oynar */
+    coach(t, ph = 0, mv = 0, load = 0, roll = 0) {
+      const b = Math.sin(t * 1.5 + ph), k = Math.min(1, mv);
+      return {
+        t: { 1: [-0.6, -4.0, 0] },
+        2: [roll * 1.1, Math.sin(t * 0.5 + ph) * 0.05, -0.10 - k * 0.05 + b * 0.015 + load],
+        3: [-roll * 0.7, Math.sin(t * 0.63 + ph) * 0.24 * (1 - 0.6 * k), 0.08 - load * 0.8],
+        4: [0.1, 0, 0.8], 5: [0, 0, 0.8], 6: [-0.1, 0, 0.8], 7: [0, 0, 0.8],
+        8: [0.24, 0, 1.36], 9: [0, 0, -1.12], 10: [-0.24, 0, 1.40], 11: [0, 0, -1.20],
+      };
+    },
     mount(t, ph, k, side, ride) {
       const q = ActorMotion.ease(k), arc = Math.sin(Math.PI * q);
       const p = POSE.mix(POSE.stand(t, ph), ride, ActorMotion.ease((k - 0.15) / 0.8));
@@ -1037,6 +1059,8 @@
     const local = M4.mul(M4.invert(B.subarray(32, 48)), frame);
     const pocket = lootQ == null ? 0 : ActorMotion.ease((lootQ - 0.68) / 0.28);
     for (const side of [-1, 1]) {
+      const hold = ground && ground.wl !== undefined ? weight * (side < 0 ? ground.wl : ground.wr) : weight;   // tek elle tutma (öbür elde silah ya da fener)
+      if (!hold) continue;
       const arm = side < 0 ? 4 : 6, pull = side > 0 ? pocket : 0;
       const s = lootQ == null ? 0 : Math.sin(lootQ * 16) * side;
       const target = ground ? (side<0 ? ground.left : ground.right) : lootQ == null ? [3.55, 29.55, side * 1.02] :
@@ -1048,8 +1072,8 @@
       const v = V3.add([0.35, -3.7, side * 0.35], rZ([0.35, -3.95, side * 0.1], bend));
       const tilt = Math.asin(clamp(y / Math.hypot(v[0], v[1]), -1, 1)) - Math.atan2(v[1], v[0]);
       const yaw = Math.atan2(v[2], rZ(v, tilt)[0]) - Math.atan2(z, x);
-      p[arm] = V3.lerp(p[arm], [0, yaw, tilt], weight);
-      p[arm + 1] = V3.lerp(p[arm + 1], [0, 0, bend], weight);
+      p[arm] = V3.lerp(p[arm] || [0, 0, 0], [0, yaw, tilt], hold);
+      p[arm + 1] = V3.lerp(p[arm + 1] || [0, 0, 0], [0, 0, bend], hold);
     }
   }
 
@@ -1851,63 +1875,149 @@
      tekerlekler ölçekli çerçevenin dışında gerçek yarıçapla (yuvarlak kalır). Ön dingil FA, arka RA (gövde ortasına göre) */
   P3.carAxles = [[9.2, 5.75], [-8.6, 5.5]];
   P3.carRadius = k => 3.6 * (1 + (k - 1) * 0.9);
-  P3.car = (m, col) => {
-    const blk = C(col || '#16161a'), gloss = C('#50505c'), brass = C('#c8a040'), tire = C('#0d0c0b'), hub = C('#3a342c');
-    const K = typeof CAR_K !== 'undefined' ? CAR_K : 1, V = 1 + (K - 1) * 0.27, FA = P3.carAxles[0][0], RA = P3.carAxles[1][0], WR = P3.carRadius(K);
-    m.set({ mat: MAT.SOLID, wind: 0, flags: 0, bone: 0, param: 0 });
-    // ince, yüksek tekerlekler (dingil boyunca yatık silindir), pirinç göbek
-    let wheel = 0;
-    for (const [ax, sz] of P3.carAxles) for (const sd of [-1, 1]) {
-      m.set({ bone: ++wheel });
-      m.push(M4.mul(M4.translate(ax * K, WR, sd * sz * K), M4.rotX(Math.PI / 2)));
-      m.cyl(0, -0.65 * K, 0, WR, 1.3 * K, tire, { seg: 14, bottom: true, topCol: hub });
-      m.pop();
-      m.box(ax * K, WR, sd * (sz + 0.7) * K, 0.55 * K, 0.55 * K, 0.1 * K, brass);
+  P3.car = (m, col, open = true) => {
+    const K = typeof CAR_K !== 'undefined' ? CAR_K : 1, k = K / 1.75, WR = P3.carRadius(K);
+    const FX = P3.carAxles[0][0] * K, FZ = P3.carAxles[0][1] * K, RX = P3.carAxles[1][0] * K, RZ = P3.carAxles[1][1] * K;
+    const blk = C(col === '#16161a' || !col ? '#26272f' : col), dark = C('#17171b'), brass = C('#b98a35'), rub = C('#1a1816'), wood = C('#9a6231'), lea = C('#5a3420'), leaD = C('#40241a'), stripe = C('#c9a25a');
+    const set = (mat, bone = 0, flags = 0) => m.set({ mat, bone, flags, wind: 0, param: 0 });
+    const ring = (at, R, r, c, seg = 18, sides = 6) => { for (let i = 0; i < seg; i++) m.tube(at(i / seg * TAU, R), at((i + 1) / seg * TAU, R), r, r, c, { seg: sides, caps: false }); };
+    // ahşap parmaklıklı ince tekerlekler (kemik 1-4: dönüş ve direksiyon), pirinç göbek kapağı
+    let w = 0;
+    for (const [ax, az] of [[FX, FZ], [RX, RZ]]) for (const sd of [-1, 1]) {
+      const at = (a, R) => [ax + Math.cos(a) * R, WR + Math.sin(a) * R, sd * az];
+      set(MAT.SOLID, ++w);
+      ring(at, WR - 0.72, 0.72, rub, 20);
+      ring(at, WR - 1.42, 0.30, wood, 14, 4);
+      for (let i = 0; i < 12; i++) m.tube(at(i / 12 * TAU, 0.8), at(i / 12 * TAU, WR - 1.4), 0.26, 0.20, i % 2 ? wood : shade(wood, -0.12), { seg: 4, caps: false });
+      m.tube([ax, WR, sd * (az - 1.0)], [ax, WR, sd * (az + 0.55)], 1.15, 1.05, C('#33302b'), { seg: 8 });
+      set(MAT.METAL, w); m.tube([ax, WR, sd * (az + 0.5)], [ax, WR, sd * (az + 1.05)], 0.72, 0.6, brass, { seg: 8 });
     }
-    m.set({ bone: 0 });
-    m.push(M4.scale(K, V, K));
-    const wy = WR / V, wx = WR / K;   // ölçekli çerçevede tekerleğin yarıçapı (dikey, yatay)
-    // şasi, basamaklar, tekerleklerin üstünde kavisli çamurluklar
-    m.box(-1, 4.4, 0, 11.6, 0.6, 3.4, C('#1a1a1e'));
+    // şasi: iki kiriş, dingiller, enine makas yaylar, arka diferansiyel, egzoz
+    set(MAT.SOLID);
+    for (const sd of [-1, 1]) m.box(-1 * k, 6.7, sd * 4.1 * k, 19.4 * k, 0.55, 0.5, dark);
+    m.tube([FX, WR, -FZ + 1], [FX, WR, FZ - 1], 0.42, 0.42, dark, { seg: 6, caps: false }); m.tube([RX, WR, -RZ + 1], [RX, WR, RZ - 1], 0.6, 0.6, dark, { seg: 6, caps: false });
+    m.ell(RX, WR, 0, 1.9, 1.8, 1.7, dark, { nu: 8, nv: 6 });
+    for (const ax of [FX, RX]) for (let i = 0; i < 6; i++) { const z = (u) => (u - 0.5) * 2 * (FZ - 2.2), y = (u) => WR + 0.9 + Math.sin(u * Math.PI) * 1.5; m.tube([ax, y(i / 6), z(i / 6)], [ax, y((i + 1) / 6), z((i + 1) / 6)], 0.45, 0.45, C('#2b2a2c'), { seg: 4, caps: false }); }
+    m.tube([6 * k, 5.4, 2.6 * k], [-20.5 * k, 5.2, 3.4 * k], 0.42, 0.42, C('#4a4541'), { seg: 5 });
+    m.box(0, 7.9, 0, 17.2 * k, 0.35, 6.0 * k, C('#3a2c20'));   // döşeme
+    // çamurluklar: tekerleğin üstünde kavis, öndeki basamağa süzülür
+    const fender = (ax, z0, z1, a0, a1, R, tail) => {
+      set(MAT.PAINT, 0, F.TWOSIDED);
+      const n = 10, P = (i, z) => { const a = a0 + (a1 - a0) * i / n; return [ax + Math.cos(a) * R, WR + Math.sin(a) * R * 0.98, z]; };
+      const pts = []; for (let i = 0; i <= n; i++) pts.push([P(i, z0), P(i, z1)]);
+      if (tail) pts.push([[tail[0], tail[1], z0], [tail[0], tail[1], z1]]);
+      for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = pts[i], [c, d] = pts[i + 1], t = V3.sub(c, a), nn = V3.norm([-t[1] || 0.01, t[0], 0]); m.quad(a, b, d, c, blk, nn[1] < 0 ? V3.mul(nn, -1) : nn); }
+      for (const j of [0, 1]) for (let i = 0; i + 1 < pts.length; i++) m.tube(pts[i][j], pts[i + 1][j], 0.24, 0.24, shade(blk, 0.10), { seg: 4, caps: false });
+    };
     for (const sd of [-1, 1]) {
-      m.box(0.2, 4.1, sd * 4.65, 5.6, 0.35, 0.65, C('#4a443a'), { top: C('#8c8678') });
-      for (const [ax, hz] of [[FA, 4.6], [RA, 4.7]]) {
-        m.box(ax, wy * 2 + 0.5, sd * hz, wx * 0.9, 0.3, 0.85, blk, { top: gloss });
-        m.box(ax + wx * 0.95, wy * 1.45, sd * hz, 0.3, wy * 0.55 + 0.3, 0.85, blk); m.box(ax - wx * 0.95, wy * 1.45, sd * hz, 0.3, wy * 0.55 + 0.3, 0.85, blk);
+      fender(FX, sd * (FZ - 1.9), sd * (FZ + 1.6), -0.05, 2.55, WR + 1.75, [6.6 * k, 5.9]);
+      fender(RX, sd * (RZ - 1.9), sd * (RZ + 1.6), 0.42, 3.0, WR + 1.75, null);
+      // basamak: pirinç kenarlı, tahta kaplı
+      set(MAT.PLANKH); m.box(-1.1 * k, 5.7, sd * 8.2 * k, 7.9 * k, 0.35, 1.7 * k, C('#574433'));
+      set(MAT.METAL); m.box(-1.1 * k, 5.75, sd * 9.95 * k, 7.9 * k, 0.42, 0.14, brass);
+      m.tube([6.4 * k, 5.8, sd * 8.4 * k], [7.6 * k, WR + 4.6, sd * 8.4 * k], 0.2, 0.2, brass, { seg: 4, caps: false });
+    }
+    // gövde: sağ yandan arkaya, soldan öne dolanan tek kabuk; ön kapıda alçalır, arka köşeler yuvarlak
+    set(MAT.PAINT, 0, F.TWOSIDED);
+    const X1 = 9.6 * k, X0 = -18.4 * k, HW = 6.5 * k, CR = 4.4 * k, side = X1 - X0 - CR;
+    const total = 2 * side + Math.PI * CR + 2 * (HW - CR), at = (u) => {
+      let d = u * total, sgn = 1; if (d > total / 2) { d = total - d; sgn = -1; }
+      if (d < side) return [X1 - d, sgn * HW, 0, sgn];
+      d -= side; const arc = CR * Math.PI / 2;
+      if (d < arc) { const a = d / CR; return [X0 + CR - Math.sin(a) * CR, sgn * (HW - CR + Math.cos(a) * CR), -Math.sin(a), sgn * Math.cos(a)]; }
+      return [X0, sgn * (HW - CR - (d - arc)), -1, 0];
+    };
+    const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    const topY = (x) => 14.4 + 2.5 * sm(3.2 * k, -1.8 * k, x) - 0.7 * sm(-3.4 * k, -6 * k, x) + 1.9 * sm(-10 * k, -15 * k, x);
+    const NU = 40, rows = [[7.2, -0.55], [9.0, 0.05], [12.0, 0.32], [1, 0.1]];
+    const shell = (u, j) => { const [x, z, nx, nz] = at(u), [yy, o] = rows[j], y = j === 3 ? topY(x) : Math.min(yy, topY(x) - 1); return [x + nx * o, y, z + nz * o]; };
+    for (let i = 0; i < NU; i++) for (let j = 0; j < 3; j++) {
+      const a = shell(i / NU, j), b = shell((i + 1) / NU, j), c = shell((i + 1) / NU, j + 1), d = shell(i / NU, j + 1), q = at((i + 0.5) / NU), n = V3.norm([q[2], j === 0 ? -0.35 : j === 2 ? 0.10 : 0, q[3]]);
+      m.quad(a, b, c, d, blk, n);
+    }
+    // üst kenarda deri fitil, yan boyunca ince altın çizgi, kapı aralıkları ve pirinç kollar
+    set(MAT.SOLID); for (let i = 0; i < NU; i++) m.tube(shell(i / NU, 3), shell((i + 1) / NU, 3), 0.42, 0.42, leaD, { seg: 5, caps: false });
+    for (const sd of [-1, 1]) {
+      for (let i = 0; i < 9; i++) { const x0 = X1 - 1 - i * 2.75 * k, x1 = x0 - 2.75 * k; m.box((x0 + x1) / 2, 12.6, sd * (HW + 0.36), (x0 - x1) / 2 + 0.05, 0.24, 0.05, stripe); }
+      for (const dx of [6.6, 1.2, -5.6, -11.2]) m.box(dx * k, 11.3, sd * (HW + 0.30), 0.13, 3.2, 0.10, dark);
+      set(MAT.METAL); for (const dx of [2.0, -6.4]) m.box(dx * k, 13.1, sd * (HW + 0.62), 0.9, 0.2, 0.22, brass); set(MAT.SOLID);
+    }
+    // kaput: radyatöre doğru daralan beş yüzlü kapak, yanlarında havalandırma yarıkları, pirinç menteşe
+    const HX0 = 9.9 * k, HX1 = 18.0 * k, prof = (t, q) => { const wd = 4.5 - 1.2 * t, ht = 15.6 - 0.7 * t; return [[wd, 8.2], [wd, ht - 1.9], [wd * 0.55, ht - 0.25], [0, ht], [-wd * 0.55, ht - 0.25], [-wd, ht - 1.9], [-wd, 8.2]][q]; };
+    set(MAT.PAINT);
+    for (let q = 0; q < 6; q++) { const A = prof(0, q), B = prof(0, q + 1), CC = prof(1, q + 1), D = prof(1, q), n = V3.norm([0.09, A[0] - B[0], B[1] - A[1]]); m.quad([HX0, A[1], A[0]], [HX0, B[1], B[0]], [HX1, CC[1], CC[0]], [HX1, D[1], D[0]], blk, [n[0], Math.abs(n[1]), (A[0] + B[0]) > 0 ? Math.abs(n[2]) : -Math.abs(n[2])]); }
+    set(MAT.SOLID); for (const sd of [-1, 1]) for (let i = 0; i < 5; i++) m.box(HX0 + (1.6 + i * 1.25) * k, 11.2, sd * (4.38 - i * 0.19), 0.22, 1.5, 0.06, C('#0c0c0f'));
+    set(MAT.METAL); m.tube([HX0, 15.68, 0], [HX1, 14.98, 0], 0.2, 0.2, brass, { seg: 4 });
+    // ön göğüs: tahta gösterge paneli
+    set(MAT.PAINT); m.box(9.7 * k, 11.3, 0, 0.35, 4.0, 6.4 * k, blk); set(MAT.PLANKH); m.box(9.2 * k, 14.2, 0, 0.3, 1.5, 6.0 * k, C('#7a4a26'));
+    set(MAT.METAL); for (const z of [-0.6, 1.4]) { m.tube([9.0 * k, 14.2, z * k], [8.6 * k, 14.2, z * k], 0.62, 0.62, brass, { seg: 8 }); }
+    // pirinç radyatör: yuvarlak omuzlu çerçeve, koyu petek, kapağı ve ısı göstergesi
+    set(MAT.METAL);
+    for (const sd of [-1, 1]) m.tube([18.6 * k, 7.6, sd * 3.15], [18.6 * k, 13.7, sd * 3.15], 0.62, 0.62, brass, { seg: 6 });
+    for (let i = 0; i < 6; i++) { const f = (a) => [18.6 * k, 13.7 + Math.sin(a) * 1.7, Math.cos(a) * 3.15]; m.tube(f(i / 6 * Math.PI), f((i + 1) / 6 * Math.PI), 0.68, 0.68, brass, { seg: 6, caps: false }); }
+    m.tube([18.6 * k, 7.6, -3.15], [18.6 * k, 7.6, 3.15], 0.55, 0.55, brass, { seg: 5 });
+    m.cyl(18.6 * k, 15.5, 0, 0.55, 0.9, brass, { seg: 8 }); m.box(18.6 * k, 17.0, 0, 0.18, 0.75, 0.75, brass);
+    set(MAT.SOLID); m.box(18.5 * k, 11.2, 0, 0.35, 3.5, 2.75, C('#1d1b1a')); for (let i = -2; i <= 2; i++) m.box(18.8 * k, 11.2, i * 1.05, 0.12, 3.4, 0.13, C('#4d463c'));
+    m.tube([19.7 * k, 6.4, 0], [20.9 * k, 6.1, 0], 0.3, 0.25, C('#5b5650'), { seg: 5 });   // marş kolu
+    m.tube([20.9 * k, 6.1, 0], [20.9 * k, 6.1, 2.0], 0.25, 0.25, C('#5b5650'), { seg: 5 });
+    // farlar: pirinç gövde, cam mercek (P3.carLamp: ışığın çıktığı yer), ayak
+    for (const sd of [-1, 1]) {
+      const L = P3.carLamp(K), x = L[0], y = L[1], z = sd * L[2];
+      set(MAT.METAL); m.tube([x - 2.3, y, z], [x - 1.2, y, z], 0.85, 1.75, brass, { seg: 10 }); m.tube([x - 1.2, y, z], [x - 0.1, y, z], 1.75, 1.85, brass, { seg: 12, caps: false });
+      ring((a, R) => [x, y + Math.sin(a) * R, z + Math.cos(a) * R], 1.72, 0.26, shade(brass, 0.25), 12, 4);
+      m.tube([x - 1.4, y - 1.6, z], [x - 2.6, 9.2, z], 0.3, 0.3, brass, { seg: 5, caps: false });
+      set(MAT.SOLID); const lens = C('#d9dcc8'); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, b = (i + 1) / 12 * TAU; m.tri([x + 0.35, y, z], [x, y + Math.sin(a) * 1.7, z + Math.cos(a) * 1.7], [x, y + Math.sin(b) * 1.7, z + Math.cos(b) * 1.7], [1, 0, 0], [0.8, Math.sin(a) * 0.6, Math.cos(a) * 0.6], [0.8, Math.sin(b) * 0.6, Math.cos(b) * 0.6], lens, shade(lens, -0.2), shade(lens, -0.2)); }
+      // ön cam yanında küçük yan fener
+      set(MAT.METAL); m.cyl(10.4 * k, 14.6, sd * 7.3 * k, 0.75, 1.7, brass, { seg: 7, r2: 0.6, bottom: true }); m.cyl(10.4 * k, 16.3, sd * 7.3 * k, 0.45, 0.7, brass, { seg: 6 });
+      set(MAT.SOLID); m.box(10.4 * k + 0.62, 15.4, sd * 7.3 * k, 0.12, 0.5, 0.45, C('#efe2b4'));
+    }
+    // ön cam çerçevesi: hafif geriye yatık, ortadan menteşeli (cam ayrı çizilir: view3d bitsOf, saydam)
+    set(MAT.METAL);
+    const W = P3.carGlass(K);
+    for (const sd of [-1, 1]) { m.tube([W.x0, W.y0, sd * W.hw], [W.x1, W.y1, sd * W.hw], 0.3, 0.3, brass, { seg: 5 }); m.tube([W.x1, W.y1, sd * W.hw], [16.2 * k, 15.6, sd * 3.0], 0.16, 0.16, brass, { seg: 4, caps: false }); }
+    for (const t of [0, 0.5, 1]) m.tube([W.x0 + (W.x1 - W.x0) * t, W.y0 + (W.y1 - W.y0) * t, -W.hw], [W.x0 + (W.x1 - W.x0) * t, W.y0 + (W.y1 - W.y0) * t, W.hw], t === 0.5 ? 0.18 : 0.28, t === 0.5 ? 0.18 : 0.28, brass, { seg: 5 });
+    // dikiz aynası (sol dikmede)
+    m.tube([W.x1, W.y1 - 1.5, -W.hw], [W.x1 - 0.3, W.y1 - 1.0, -W.hw - 1.7], 0.14, 0.14, brass, { seg: 4 }); m.ell(W.x1 - 0.5, W.y1 - 0.9, -W.hw - 2.3, 0.3, 0.95, 1.1, brass, { nu: 8, nv: 6 });
+    // koltuklar: kapitone deri, ön ve arka sıra
+    for (const [sx, bh] of [[0.3, 18.6], [-11.6, 19.2]]) {
+      set(MAT.SOLID); m.box((sx - 0.2) * k, 9.6, 0, 2.7 * k, 1.5, 5.7 * k, leaD);
+      for (const z of [-1, 1]) for (let i = 0; i < 3; i++) m.ell((sx + 1.6 - i * 1.75) * k, 11.2, z * 2.9 * k, 1.1 * k, 0.85, 2.85 * k, lea, { nu: 8, nv: 5 });
+      for (let i = 0; i < 6; i++) m.ell((sx - 3.6) * k, (11.4 + bh) / 2, (-4.75 + i * 1.9) * k, 0.95 * k, (bh - 11.4) / 2, 1.05 * k, i % 2 ? lea : shade(lea, 0.05), { nu: 7, nv: 6 });
+      m.tube([(sx - 3.8) * k, bh, -5.4 * k], [(sx - 3.8) * k, bh, 5.4 * k], 0.62, 0.62, leaD, { seg: 6 });
+    }
+    // direksiyon kolonu ve simidi (kemik 5: döner), vites kolu, pedallar
+    const S = P3.carWheel(K), ax = S.axis;
+    set(MAT.METAL); m.tube(V3.add(S.c, V3.mul(ax, -0.4)), V3.add(S.c, V3.mul(ax, -8.2)), 0.34, 0.34, brass, { seg: 6 });
+    m.set({ bone: 5 }); m.tube(V3.add(S.c, V3.mul(ax, -0.35)), V3.add(S.c, V3.mul(ax, 0.3)), 0.6, 0.5, brass, { seg: 8 });
+    set(MAT.SOLID, 5); const rim = (a, R) => V3.add(S.c, V3.add(V3.mul(S.u, Math.cos(a) * R), V3.mul(S.v, Math.sin(a) * R)));
+    ring(rim, S.R, 0.3, C('#3a2212'), 18, 5); for (let i = 0; i < 4; i++) m.tube(rim(i / 4 * TAU + 0.6, 0.3), rim(i / 4 * TAU + 0.6, S.R - 0.1), 0.19, 0.17, C('#6b655d'), { seg: 4, caps: false });
+    set(MAT.METAL); m.tube([4.6 * k, 8.2, -0.4 * k], [3.6 * k, 13.6, -0.2 * k], 0.22, 0.2, C('#8a8478'), { seg: 5 }); m.ell(3.55 * k, 14.0, -0.2 * k, 0.6, 0.6, 0.6, C('#1c1713'), { nu: 7, nv: 5 });
+    // tente: hava açıkken arkada katlı durur, yağmurda ve karda kapalı
+    const cloth = C('#3a332b'), bow = C('#6d4a2a');
+    if (open) {
+      set(MAT.CLOTH); for (let i = 0; i < 3; i++) m.ell((-17.8 - i * 0.9) * k, 17.9 + i * 0.8, 0, 1.5, 1.05, 6.9 * k, i % 2 ? shade(cloth, 0.08) : cloth, { nu: 9, nv: 6 });
+      set(MAT.SOLID); for (const sd of [-1, 1]) { m.tube([-13.2 * k, 15.8, sd * 6.9 * k], [-19.4 * k, 19.4, sd * 6.7 * k], 0.26, 0.26, bow, { seg: 4 }); for (const x of [-16.6, -18.6]) m.box(x * k, 18.4, sd * 5.2 * k, 0.35, 1.5, 0.3, leaD); }
+    } else {
+      const roof = [[10.3, 25.4], [6, 26.9], [-1, 27.5], [-9, 27.5], [-16, 26.6], [-18.8, 24.6]];
+      set(MAT.CLOTH, 0, F.TWOSIDED);
+      for (let i = 0; i + 1 < roof.length; i++) for (const sd of [-1, 1]) {
+        const [xa, ya] = roof[i], [xb, yb] = roof[i + 1], n = V3.norm([ya - yb, xa - xb, 0]);
+        m.quad([xa * k, ya, 0], [xb * k, yb, 0], [xb * k, yb - 0.5, sd * 5.6 * k], [xa * k, ya - 0.5, sd * 5.6 * k], cloth, V3.norm([n[0], n[1], sd * 0.12]));
+        m.quad([xa * k, ya - 0.5, sd * 5.6 * k], [xb * k, yb - 0.5, sd * 5.6 * k], [xb * k, yb - 2.1, sd * 6.9 * k], [xa * k, ya - 2.1, sd * 6.9 * k], shade(cloth, -0.1), V3.norm([0, 0.5, sd]));
       }
+      m.quad([-18.8 * k, 24.6, -5.6 * k], [-18.8 * k, 24.6, 5.6 * k], [-18.6 * k, 17.5, 5.6 * k], [-18.6 * k, 17.5, -5.6 * k], shade(cloth, -0.08), [-1, 0, 0]);
+      set(MAT.SOLID); for (const sd of [-1, 1]) for (const [x, y] of [[-1, 25.6], [-9, 25.6], [-16.4, 24.8]]) m.tube([-12.6 * k, 15.6, sd * 6.9 * k], [x * k, y, sd * 6.8 * k], 0.24, 0.24, bow, { seg: 4, caps: false });
     }
-    // gövde: arka kasa (yüksek yanlı), ön panel; kaput ve menteşe sırtı
-    m.box(-5.1, 8.2, 0, 7.9, 3.4, 4, blk, { top: C('#202027') });
-    m.box(6.8, 7.4, 0, 3.9, 2.4, 2.1, C('#202027'), { top: C('#26262e') });
-    m.box(6.8, 9.85, 0, 3.7, 0.1, 0.45, C('#5c5c6a'));
-    // pirinç radyatör (kapaklı) ve iki fener
-    m.box(11, 7.9, 0, 0.75, 3.1, 2.1, brass, { top: C('#f2d878') });
-    m.cyl(11, 11, 0, 0.5, 0.6, C('#efe0a0'), { seg: 6 });
-    for (const sd of [-1, 1]) {
-      m.push(M4.mul(M4.translate(11.6, 9.2, sd * 3.5), M4.rotZ(-Math.PI / 2)));
-      m.cyl(0, -0.6, 0, 0.95, 1.2, C('#b8892e'), { seg: 8, topCol: C('#f6eed6') });
-      m.pop();
-    }
-    // direksiyon ve ön cam
-    m.tube([2.2, 11.2, -2.2], [0.6, 13.6, -2.2], 0.2, 0.2, C('#2a2420'), { seg: 4 });
-    m.push(M4.mul(M4.translate(0.6, 13.8, -2.2), M4.rotZ(0.7))); m.cyl(0, -0.15, 0, 1.4, 0.3, C('#2a2420'), { seg: 10 }); m.pop();
-    m.set({ mat: MAT.GLASS, flags: F.NOSHADOW });
-    m.box(2.6, 14.4, 0, 0.15, 2.8, 3.7, C('#aabec6'));
-    m.set({ mat: MAT.SOLID, flags: 0 });
-    m.box(2.6, 17.3, 0, 0.3, 0.2, 3.9, brass);
-    // koltuklar (deri): ön ve arka sıra, oturak ve sırtlık
-    const lea = C('#3a2a1e');
-    for (const sx of [0.2, -8.2]) { m.box(sx - 0.8, 10.3, 0, 2.3, 0.7, 3.4, lea); m.box(sx - 3, 12.8, 0, 0.6, 2.8, 3.4, lea); }
-    // tente: dört kemer (dikme) ve kumaş üst (oturan kişinin başının üstünde)
-    for (const x of [1.6, -11]) for (const sd of [-1, 1]) m.box(x, 18.6, sd * 3.9, 0.25, 7.8, 0.25, C('#433e37'));
-    m.set({ mat: MAT.CLOTH, flags: F.TWOSIDED });
-    m.box(-4.6, 26.6, 0, 6.8, 0.3, 4.2, C('#2b2825'), { top: C('#2f2c28') });
-    m.set({ mat: MAT.SOLID, flags: 0 });
-    for (const x of [-9.6, -6.4, -3.2, 0]) m.box(x, 26.95, 0, 0.45, 0.08, 4.1, C('#433e37'));
-    // arka lamba
-    m.set({ mat: MAT.EMIT, flags: F.NOSHADOW }); m.box(-13.05, 8.6, -3, 0.1, 0.55, 0.55, C('#b8402a')); m.set({ mat: MAT.SOLID, flags: 0 });
-    m.pop();
+    // yedek lastik (arkada), plaka, stop lambası
+    set(MAT.SOLID); ring((a, R) => [-19.6 * k, 12.4 + Math.sin(a) * R, Math.cos(a) * R], 3.9, 0.75, rub, 16); m.box(-19.2 * k, 12.4, 0, 0.3, 0.7, 3.4, dark); m.box(-19.2 * k, 12.4, 0, 0.3, 3.4, 0.7, dark);
+    m.box(-19.6 * k, 8.4, 3.4, 0.15, 0.95, 1.9, C('#d8d0b8')); set(MAT.METAL); m.tube([-19.0 * k, 9.6, -5.2 * k], [-20.0 * k, 9.6, -5.2 * k], 0.85, 0.8, brass, { seg: 8 });
+    set(MAT.EMIT, 0, F.NOSHADOW); m.box(-20.1 * k, 9.6, -5.2 * k, 0.1, 0.5, 0.5, C('#b8402a')); set(MAT.SOLID);
   };
+  /* otomobilin sabit noktaları (yerel birim; view3d.js ışık, cam, direksiyon ve ellerin yeri için kullanır) */
+  P3.carLamp = (K) => [18.9 * K / 1.75, 12.4, 5.5];
+  P3.carGlass = (K) => { const k = K / 1.75; return { x0: 9.9 * k, y0: 15.4, x1: 8.7 * k, y1: 24.2, hw: 6.2 * k }; };
+  P3.carWheel = (K) => { const k = K / 1.75, a = 0.74; return { c: [4.9 * k, 17.0, -3.85 * k], R: 2.75, axis: [-Math.cos(a), Math.sin(a), 0], u: [Math.sin(a), Math.cos(a), 0], v: [0, 0, 1] }; };
+  P3.carSeat = (K) => [0.9 * K / 1.75, 8.0, 3.85 * K / 1.75];   // oturan kişinin kökü (z: sol −, sağ +)
   // köprü korkuluğu: karonun su tarafındaki kenarı boyunca dikmeler ve tırabzan (a, b: kenarın iki ucu, yerel)
   P3.bridgeRail = (m, a, b) => {
     const w = C('#5a3e26'), lt = C('#7a5836');

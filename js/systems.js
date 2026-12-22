@@ -1528,7 +1528,7 @@ const GameSystems = {
   playerDied(cause, by) {
     if (this.state !== 'play') return;
     this.state = 'dead';
-    const CAUSES = { train: Tr('tren kazası'), fist: Tr('kavga'), fall: Tr('attan düşme'), patlama: Tr('patlama'), haydut: Tr('haydut kurşunu'), kanun: Tr('kanun adamlarının kurşunu'), avci: Tr('ödül avcısı kurşunu'), duello: Tr('düello kurşunu'), zehir: Tr('zehirlenme'), gocuk: Tr('göçük'),
+    const CAUSES = { train: Tr('tren kazası'), fist: Tr('kavga'), fall: Tr('attan düşme'), kaza: Tr('otomobil kazası'), patlama: Tr('patlama'), haydut: Tr('haydut kurşunu'), kanun: Tr('kanun adamlarının kurşunu'), avci: Tr('ödül avcısı kurşunu'), duello: Tr('düello kurşunu'), zehir: Tr('zehirlenme'), gocuk: Tr('göçük'),
       hunger: Tr('açlık'), thirst: Tr('susuzluk'), cold: Tr('soğuk'), heat: Tr('sıcak çarpması'), tired: Tr('bitkinlik'), sick: Tr('hastalık'), test: Tr('bilinmeyen') };
     this.deathCause = ANIMALS[cause] ? ANIMALS[cause].n + Tr(' saldırısı') : (CAUSES[cause] || cause || Tr('bilinmeyen'));
     this.deathInfo = this.deathReport(cause);
@@ -1602,6 +1602,7 @@ const GameSystems = {
       case 'avci': return Tr('Ödül avcılarıyla parayla anlaşabilir ya da teslim olabilirsin; başındaki ödül büyüdükçe daha kalabalık gelirler.');
       case 'duello': return Tr('Düelloda «ÇEK!» yazısından önce davranma; sarhoşken düelloya girme.');
       case 'fall': return Tr('Atın canı biterse yere düşersin. Atın yaralıysa Saman ya da At Toniği ver; çatışmada attan in.');
+      case 'kaza': return Tr('Tam gazla duvara, ağaca ya da kayaya çarpmak yaralar; dönüşten önce frene bas.');
       case 'patlama': return Tr('Dinamiti attıktan sonra uzaklaş; patlama yakındaki herkesi yaralar.');
       case 'train': return Tr('Raylardan uzak dur; tren yaklaşırken raydan çekil.');
     }

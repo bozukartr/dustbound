@@ -587,7 +587,7 @@ const Phys = (() => {
     s.w += (cl(da / dt, -6, 6) - s.w) * f;
     const v = Math.hypot(vx, vz); s.d += v * dt;
     const n = (fr, o) => (D3.noise3(s.d * fr + o, s.ph, 0.5) - 0.5) * 2, rough = onRoad(x, z) ? 0.45 : 1, r = cl(v / 55, 0, 1.3) * k * rough;
-    const y = spring(s, 'y', n(0.05, 1) * 0.55 * r + n(0.17, 9) * 0.35 * r, 2.8, 0.24, dt);
+    const y = spring(s, 'qy', n(0.05, 1) * 0.55 * r + n(0.17, 9) * 0.35 * r, 2.8, 0.24, dt);
     const pz = spring(s, 'pz', cl(s.ax * 0.00034 * k, -0.075, 0.075) + n(0.06, 31) * 0.020 * r, 2.1, 0.26, dt);
     const pr = spring(s, 'px', cl(s.w * v * 0.00042 * k, -0.085, 0.085) + n(0.05, 57) * 0.026 * r, 1.9, 0.24, dt);
     s.y = y; s.pitch = pz; s.roll = pr;

@@ -1773,6 +1773,7 @@ const G = {
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(GameSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CarrySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(TownLifeSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(DriveSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(MemorialSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CitySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcNav));

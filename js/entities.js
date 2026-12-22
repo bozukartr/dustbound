@@ -838,7 +838,7 @@ class Player extends Ent {
     if (!G.wheelOpen) {
       if (I.pressed('crouch') && !this.riding && !G.skiff?.aboard) { this.crouch = !this.crouch; G.bystanderRemark('squat'); }
       if (I.pressed('mask')) G.toggleMask();
-      if (I.pressed('whistle')) G.whistle();
+      if (I.pressed('whistle')) { if (this.riding && this.riding.motor) this.riding.honk(); else G.whistle(); }   // otomobilde korna
     }
     // Haritanın dışına doğru ısrarla yürüyen ya da yüzen oyuncu.
     const edge = 10;
@@ -1078,6 +1078,7 @@ class Player extends Ent {
     const I = Input, h = this.riding;
     this.vx = this.vy = 0;   // yaya hızı attan inince sıfırdan başlar
     if (h.dead) { this.dismount(true); return; }
+    if (h.motor) { this.updateCar(dt, mv); return; }   // otomobil: js/driving.js
     const B = h.def;
     let target = 0;
     const riding = G.skill('riding');
@@ -1091,22 +1092,12 @@ class Player extends Ent {
     // Klavyede dizginle sürülür: W (ileri) gaz verir, A/D atın başını sola/sağa çevirir (dururken yerinde döner), S
     // frendir; durunca basılı tutulursa at (araba) geri geri gider (h.back). Kol analoğu mutlak yöndür: at analoğun
     // gösterdiği yöne döner, eğim hızı belirler. urge: binici atı sürüyor (dörtnaldan sert duruşta şahlanma için)
-    let urge = false, brake = false, gal = false, steer = 0;   // steer: otomobilin ön tekerlek açısı (direksiyon girdisi)
+    let urge = false, brake = false, gal = false;
     const wantGal = I.down('sprint') && h.sta > 2;
-    // yön değişimi: at (ve atın çektiği araba) olduğu yerde döner; otomobil arkadan itişlidir, arka dingilinin çevresinde
-    // döner: arka tekerlekler izinde kalır, burun dönüşün içine girer
-    const yaw = (da) => {
-      if (!h.motor) { h.ang += da; return; }
-      const L = CAR_DIM.l + CAR_DIM.ra, c0 = Math.cos(h.ang), s0 = Math.sin(h.ang);
-      h.ang += da;
-      h.move(L * (Math.cos(h.ang) - c0), L * (Math.sin(h.ang) - s0));
-    };
     if (mv.kb && mv.m > 0.1) {
       const fwd = mv.y < -0.1 ? 1 : mv.y > 0.1 ? -1 : 0, turn = mv.x > 0.1 ? 1 : mv.x < -0.1 ? -1 : 0;
-      // dönüş hızı: dörtnalda geniş, adımda ve tırısta keskin, dururken yerinde; araba daha ağır döner. Motorlu taşıt
-      // yerinde dönmez (hızla açılır) ve geri viteste direksiyon gerçek arabadaki gibi burnu ters yöne çevirir
-      if (turn) yaw(turn * (h.motor ? 1.9 * clamp(h.spd / 45, 0, 1) * (h.back ? -1 : 1) : (h.spd > 130 ? 1.35 : h.spd > 12 ? 1.9 : 1.6) * (h.kind === 'wagon' ? 0.75 : 1)) * dt);
-      steer = turn * 0.5;   // tekerlekler dururken de kırılır; geri viteste de tuşun yönüne bakar
+      // dönüş hızı: dörtnalda geniş, adımda ve tırısta keskin, dururken yerinde; araba daha ağır döner
+      if (turn) h.ang += turn * (h.spd > 130 ? 1.35 : h.spd > 12 ? 1.9 : 1.6) * (h.kind === 'wagon' ? 0.75 : 1) * dt;
       if (fwd > 0 && !(h.back && h.spd > 2)) {
         h.back = false; urge = true; gal = wantGal;
         target = (gal ? 165 * B.spd * sBonus : 95 * B.spd) * (turn ? 0.85 : 1);
@@ -1117,17 +1108,14 @@ class Player extends Ent {
       else {
         h.back = false; urge = true; gal = mv.spd !== undefined ? mv.spd > 92 * B.spd && h.sta > 2 : wantGal;
         const want = Math.atan2(mv.y, mv.x);
-        yaw(angDiff(h.ang, turnTo(h.ang, want, (h.spd > 130 ? 2.4 : 3.6) * (h.motor ? clamp(h.spd / 45, 0.15, 1) : 1) * dt)));
-        steer = clamp(angDiff(h.ang, want) * 1.5, -0.5, 0.5);
+        h.ang += angDiff(h.ang, turnTo(h.ang, want, (h.spd > 130 ? 2.4 : 3.6) * dt));
         const align = Math.max(0, Math.cos(angDiff(h.ang, want)));
         target = (gal ? 165 * B.spd * sBonus : mv.m > 0.6 ? 95 * B.spd : mv.m > 0.25 ? 60 : 36) * (0.4 + 0.6 * align);
         if (mv.spd !== undefined) target = Math.min(mv.spd, gal ? 165 * B.spd * sBonus : 95 * B.spd) * (0.35 + 0.65 * align);   // takipte hız akıl hocasına uyar
       }
     }
     this.galloping = gal;
-    // otomobilin ön tekerlekleri direksiyonu izler, bırakınca yavaşça ortaya döner (çizim: Spr.motor)
-    if (h.motor) h.steer = (h.steer || 0) + (steer - (h.steer || 0)) * Math.min(1, dt * (steer ? 10 : 5));
-    if (gal && !h.motor && mv.spd === undefined) { h.sta = Math.max(0, h.sta - dt * 9 * (G.hasPerk('rider') ? 0.75 : 1) * (1 - riding * 0.03)); }   // motor yorulmaz
+    if (gal && mv.spd === undefined) { h.sta = Math.max(0, h.sta - dt * 9 * (G.hasPerk('rider') ? 0.75 : 1) * (1 - riding * 0.03)); }
     else h.sta = Math.min(h.maxSta, h.sta + dt * (urge ? 4 : 7));
     if (this.aiming) target = Math.min(target, 70);
     if (h.load && h.load.length) target *= 1 - 0.035 * G.loadWeight(h.load);
@@ -1140,19 +1128,18 @@ class Player extends Ent {
     // dörtnaldan sert duruş: at bazen şahlanır
     if (h.spd > 120) h.brk = true;
     else if (urge && h.spd < 90) h.brk = false;
-    if (h.brk && !urge && h.spd < 25) { h.brk = false; if (!h.motor && Math.random() < 0.6) Juice.rear(h); }
+    if (h.brk && !urge && h.spd < 25) { h.brk = false; if (Math.random() < 0.6) Juice.rear(h); }
     const t = G.world.tileAtPx(h.x, h.y), dir = h.back ? -1 : 1;
     const sl = (isWaterT(t) ? h.slow() : t === T.SWAMP || t === T.MUD ? 0.8 : t === T.SNOW ? 0.85 : (t === T.ROAD || isStoneT(t) ? 1.05 : 1)) * (h.spd > 1 ? G.slopeMul(h.x, h.y, h.back ? h.ang + Math.PI : h.ang) : 1);
     const vx = Math.cos(h.ang) * h.spd * sl * dt * dir, vy = Math.sin(h.ang) * h.spd * sl * dt * dir;
     const ox = h.x, oy = h.y;
     h.move(vx, vy);
     const actual = dist(ox, oy, h.x, h.y);
-    if (actual < Math.hypot(vx, vy) * 0.3 && h.spd > 100) { h.spd *= 0.3; G.fx.shake = 3; Audio_.thud(0.3); h.brk = false; if (!h.motor) Juice.rear(h, true); }
+    if (actual < Math.hypot(vx, vy) * 0.3 && h.spd > 100) { h.spd *= 0.3; G.fx.shake = 3; Audio_.thud(0.3); h.brk = false; Juice.rear(h, true); }
     h.mv = h.spd / 60;
     h.phase += dt * (3 + h.spd * 0.1);
-    // toynak sesi yürüyüş biçimine göre (adım, tırıs, eşkin, dörtnala); her vuruşta toz. Motorlu taşıtta motor sesi
-    if (h.motor) Audio_.engineTick(h, dt, h.spd, h.x, h.y, 1.6);
-    else if (!isWaterT(t) && Audio_.hoofTick(h, dt, h.spd)) Juice.hoof(h, t);
+    // toynak sesi yürüyüş biçimine göre (adım, tırıs, eşkin, dörtnala); her vuruşta toz
+    if (!isWaterT(t) && Audio_.hoofTick(h, dt, h.spd)) Juice.hoof(h, t);
     // atla çarpma (NPC ve hayvanlara)
     if (h.spd > 110) {
       for (const e of G.ents) {
@@ -1162,7 +1149,7 @@ class Player extends Ent {
             // kanun adamına ya da sivile çarpmak ilk iki seferde uyarıdır; üçüncüsü saldırı sayılır
             if (e.quest === 'mentor' || e.quest === 'kin') continue;   // hikâyenin akıl hocasına çarpmak suç değil, at onun yanından geçer
             if (!e.hostile && !e.bound && !['bandit', 'hunter', 'target'].includes(e.role) && G.npcBump(e, h)) continue;
-            e.hurt(18, 'player', 'trample'); e.x += Math.cos(h.ang) * 10; e.y += Math.sin(h.ang) * 10;
+            G.trampled(e, h, 18);   // düşer ya da savrulur (js/driving.js)
           }
           else if (e.kind === 'animal') e.hurt(12, 'player');
         }

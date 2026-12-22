@@ -16,7 +16,7 @@
      - Yürüyüş ve kolun sağ çubuğu kameraya göre; radar kamerayla döner (js/ui.js, D3.radarRot)
    ===================================================================== */
 (() => {
-  const { M4, C, Renderer, GPUMesh, Mesh, LineMesh, MAT, F, buildHuman, buildHorse, buildAnimal, animalSkel, animalPose, skelPose, HUMAN_SK, LIVE_SK, HORSE_SK, POSE, CROUCH, HPOSE, armPose, reach, ropeAttach, buildRopeBind, P3 } = D3;
+  const { M4, V3, C, Renderer, GPUMesh, Mesh, LineMesh, MAT, F, buildHuman, buildHorse, buildAnimal, animalSkel, animalPose, skelPose, HUMAN_SK, LIVE_SK, HORSE_SK, POSE, CROUCH, HPOSE, armPose, reach, ropeAttach, buildRopeBind, P3 } = D3;
   const DEG = Math.PI / 180;
   const PITCH = 38 * DEG;        // kamera eğimi (yerden yükseklik açısı)
   const LOOK_YAW = 0.0032;       // fare pikseli başına dönüş (radyan; hassasiyet ayarı ortadayken)
@@ -288,7 +288,6 @@
      sandık da böyle taşınır. Atın eyerindeki yükler sağrısında enine, yük arabasındaki sandıklar kasada, yerdeki sandık
      ve post yerde durur. */
   const NPC_CRATE = { it: { kind: 'crate', g: null }, h: 1, s: 0.85 };
-  const CAR_SEAT_Y = 2.4 + (CAR_K - 1) * 7.5;   // otomobil sürücüsünün kökü: koltuk CAR_K ile yükselir, şapka tentenin altında
   const SLUNG_F = 1.9, SLUNG_S = 0.9, HORSE_F = 1.0, LIFT_ARC = 2.5;
   const R_HANG = (() => { const m = M4.ident(); m[0] = 0; m[1] = -1; m[4] = -1; m[5] = 0; m[10] = -1; return m; })();   // x→-y, y→-x, z→-z
   const YOKE = M4.mul(M4.rotY(-Math.PI / 2), M4.rotX(Math.PI / 2));   // yan yatmış hayvan: boyu enine, sırtı arkaya
@@ -644,18 +643,50 @@
     const key = 'ropeB|' + kind + (tied ? 't' : '') + (d ? '|' + d.len + ',' + d.wid + ',' + (d.shape || '') : '');
     K.out.push({ mesh: meshFor(key, () => buildRopeBind(kind, d, tied)), bones: B });
   }
-  // Bir karede kasa, biniciler ve yükler aynı eğik düzlemi paylaşır.
-  function wagonFrame(K, w) {
+  // Bir karede kasa, biniciler ve yükler aynı eğik düzlemi paylaşır. road: tekerleklerin bastığı düzlem; wagonFrame gövdeyi
+  // yayların üstünde verir (hızlanma, dönüş ve yolun bozukluğuyla hafifçe sallanır: js/physics3d.js susp)
+  function wagonFrame(K, w) { return wagonRig(K, w).body; }
+  function wagonRig(K, w) {
     if (K.wagons.has(w)) return K.wagons.get(w);
     const [a, b, c, d] = Swimming.wheels(w).map(q => q.depth - G.world.groundZ(q.x, q.y));
     const pitch = Math.atan((a + b - c - d) / (32 * WAGON_K));
     const roll = Math.atan((b + d - a - c) / (24.8 * WAGON_K));
     const tilt = M4.mul(M4.rotZ(pitch), M4.rotX(roll));
     const base = M4.mul(M4.translate(w.bx - K.sc.OX, -(a+b+c+d) / 4, w.by - K.sc.OZ), M4.rotY(-w.bang));
-    const frame = M4.mul(base, tilt);
-    K.wagons.set(w, frame);
-    return frame;
+    const road = M4.mul(base, tilt), rig = { road, body: M4.mul(road, Phys.susp(w, w.bx, w.by, w.bang, w.coach || w.cab ? 1.15 : 1)) };
+    K.wagons.set(w, rig);
+    return rig;
   }
+  // otomobil: tekerlekler yerde, gövde yaylarda; direksiyon, sürücü, cam ve farlar gövdeyle gider
+  function carRig(K, e) {
+    if (K.wagons.has(e)) return K.wagons.get(e);
+    const W = G.world, sink = Math.min(7, W.waterDepth(e.bx, e.by) * 0.8), ang = e.bang;
+    const road = M4.mul(M4.translate(e.bx - K.sc.OX, W.groundZ(e.bx, e.by) - sink, e.by - K.sc.OZ), M4.mul(M4.rotY(-ang), M4.rotZ(Math.atan(W.gradeAt(e.bx, e.by, ang)))));
+    const rig = { road, body: M4.mul(road, Phys.susp(e, e.bx, e.by, ang, 0.85)), steer: e.steer ?? angDiff(ang, e.ang), sus: e._sus };
+    Phys.hide(e, '_rig', rig);
+    K.wagons.set(e, rig);
+    return rig;
+  }
+  // yön ekseni çevresinde dönme (direksiyon simidi)
+  function axisRot(c, u, v, a) {
+    const co = Math.cos(a), si = Math.sin(a), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], t = 1 - co, m = M4.ident();
+    m[0] = t * n[0] * n[0] + co; m[1] = t * n[0] * n[1] + si * n[2]; m[2] = t * n[0] * n[2] - si * n[1];
+    m[4] = t * n[0] * n[1] - si * n[2]; m[5] = t * n[1] * n[1] + co; m[6] = t * n[1] * n[2] + si * n[0];
+    m[8] = t * n[0] * n[2] + si * n[1]; m[9] = t * n[1] * n[2] - si * n[0]; m[10] = t * n[2] * n[2] + co;
+    return M4.mul(M4.translate(c[0], c[1], c[2]), M4.mul(m, M4.translate(-c[0], -c[1], -c[2])));
+  }
+  /* dizginler: sürücünün ellerinden atların ağzına sarkan kayışlar (tanecik geçişinde ince çizgi) */
+  function reins(K, w, B, hold) {
+    S.straps = S.straps || [];
+    if (!w.hc) return;
+    const HAND = [[5, [0.6, 9.25, -4.55]], [7, [0.6, 9.25, 4.55]]], c = Math.cos(w.ang), s = Math.sin(w.ang), z0 = G.world.groundZ(w.x, w.y) - horseSink(G.world.waterDepth(w.x, w.y), G.t);
+    for (const q of [0, 1]) {
+      const h = M4.xform(B.subarray(HAND[q][0] * 16, HAND[q][0] * 16 + 16), HAND[q][1]), sd = q ? 1 : -1;
+      const bit = [w.x - K.sc.OX + c * 17.5 - s * sd * (WAGON_TEAM + 1.2), z0 + 28.5 + Math.sin((w.phase || 0) + q) * 0.5 * Math.min(1, w.mv || 0), w.y - K.sc.OZ + s * 17.5 + c * sd * (WAGON_TEAM + 1.2)];
+      S.straps.push({ a: h, b: bit, sag: 3.2 + 0.8 * Math.sin((w.phase || 0) * 2 + q), c: [0.20, 0.13, 0.08], r: 0.24 });
+    }
+  }
+  const WHEEL_TURN = 3.6;   // direksiyon simidi, ön tekerleğin açısının bu katı döner
   function horseSink(depth, t) {
     return Math.min(depth, 22) - Swimming.blend(depth, 22) * 0.45 * Math.sin(t * 3);
   }
@@ -720,6 +751,7 @@
       }
       return m;
     });
+    S.oars = S.oars || [];
     const B = K.bones(), base = M4.mul(M4.translate(b.x-K.sc.OX,boatBob(t),b.y-K.sc.OZ),M4.rotY(-b.ang));
     B.set(base,0);
     for (const side of [-1,1]) {
@@ -727,7 +759,9 @@
       const pivot = M4.mul(base,M4.translate(2,5.7,side*6.7));
       const sweep = rowing ? .65*Math.sin(ph) : 1.47;
       const rot = M4.mul(M4.rotY(-side*sweep),M4.rotX(side*(rowing ? .39+.25*Math.cos(ph) : 0)));
-      B.set(M4.mul(pivot,rot),side<0?16:32);
+      const oar = M4.mul(pivot,rot);
+      B.set(oar,side<0?16:32);
+      S.oars[side<0?0:1] = M4.xform(oar,[0,.2,-side*4.4]);   // sapın ucu
     }
     K.next(); K.out.push({mesh,bones:B});
   }
@@ -740,7 +774,7 @@
     let pi = 0;
     const bones = () => S.pool[pi] || (S.pool[pi] = new Float32Array(24 * 16)), next = () => pi++;
     const K = { out, bones, next, sc, hb: new Map(), saddles: new Map(), wagons: new Map() };
-    S.loads.length = 0;
+    S.loads.length = 0; S.glass = S.glass || []; S.glass.length = 0; S.straps = S.straps || []; S.straps.length = 0;
     if (g.fishing) g.fishing.tip = null;
     P._muzzle3D = null; S.lamp = null;
     const boat = g.skiff;
@@ -827,7 +861,7 @@
         const saddle = !veh && (st.riding || mounting) && K.saddles.get(mount);
         const motion = ActorMotion.sample((veh ? c.look : c.e) || c.look || c, 'human', t, wx, wy, ang, st, g.timeScale || 1);
         ang = motion.ang;
-        let pose, y = 0, lie = false, ck = 0, seatRoot, grip = 0;
+        let pose, y = 0, lie = false, ck = 0, seatRoot, grip = 0, hold = null;   // hold: iki elin tutunduğu yerler (direksiyon, dizgin, kürek)
         // Kollar nişana yumuşak geçer, nişan doğrultusu ve tetik aynı karede yanıt verir.
         if (c.e === P) {
           const dtGun = clamp(t - (motion.gunTime ?? t), 0, .12);
@@ -867,11 +901,26 @@
           pose = POSE.mount(t, ph, k, side, ride);
           if (saddle && handsFree) grip = ActorMotion.ease((k - 0.48) / 0.42);
         } else if (st.riding && (st.car || (mount && mount.motor))) {
-          pose = POSE.sit(t, ph, 'table'); y = CAR_SEAT_Y;
+          // direksiyonda: iki el simitte (nişan alırken sol el), ayaklar pedallarda; gövde aracın yaylarıyla birlikte
+          const rig = carRig(K, mount), q = rig.sus || {}, [sx, sy, sz] = P3.carSeat(CAR_K), SW = P3.carWheel(CAR_K);
+          const twist = clamp(angDiff(mount.bang, ang), -1.9, 1.9), turn = clamp(rig.steer * WHEEL_TURN, -1.7, 1.7) * 0.62;
+          pose = POSE.drive(t, ph, rig.steer * (1 - Math.min(1, Math.abs(twist))), -(q.pitch || 0) * 1.6, -(q.roll || 0) * 1.2, mount.vf !== undefined && mount.acc < 0 ? 1 : 0);
+          pose[2][1] -= twist * 0.78; pose[3][1] -= twist * 0.22;
+          seatRoot = M4.mul(rig.body, M4.translate(sx, sy, -sz));
+          const rim = (a) => V3.add(SW.c, V3.add(V3.mul(SW.u, Math.cos(a) * SW.R), V3.mul(SW.v, Math.sin(a) * SW.R)));
+          hold = { frame: rig.body, left: rim(-1.15 + turn), right: rim(1.15 + turn), wl: 1, wr: 1 };
         } else if (st.riding) {
           if (veh) {
-            pose = POSE.sit(t, ph, 'table');
-            y = (mount.stage ? 8.6 : 6.7) * WAGON_K + 4;
+            // arabanın oturağında: iki elinde dizgin; yolcu oturağın kenarına tutunur
+            const rig = wagonRig(K, mount), q = mount._sus || {}, dx = wx - mount.bx, dz = wy - mount.by, ca = Math.cos(mount.bang), sa = Math.sin(mount.bang);
+            const drives = c.look && (mount.driver ? c.look === mount.driver.look : mount.rider === P), twist = clamp(angDiff(mount.bang, ang), -1.9, 1.9);
+            const X0 = dx * ca + dz * sa, Z0 = dz * ca - dx * sa, Y0 = (mount.stage ? 8.6 : 6.7) * WAGON_K + 4;
+            pose = POSE.coach(t, ph, mount.mv || 0, -(q.pitch || 0) * 1.5, -(q.roll || 0) * 1.2);
+            pose[2][1] -= twist * 0.78; pose[3][1] -= twist * 0.22;
+            seatRoot = M4.mul(rig.body, M4.translate(X0, Y0, Z0));
+            const bob = 0.35 * Math.sin((mount.phase || 0) * 2) * Math.min(1, mount.mv || 0);
+            hold = drives ? { frame: seatRoot, left: [4.9, 9.4 + bob, -1.5], right: [4.9, 9.1 - bob, 1.5], wl: 1, wr: 1, reins: mount }
+              : { frame: seatRoot, left: [0.2, 6.6, -4.9], right: [0.2, 6.6, 4.9], wl: 1, wr: 1 };
           } else {
             const gait = saddle ? saddle.motion : mount || {};
             pose = POSE.ride(t, gait.mv || 0, ph, gait.phase || 0, gait.turn || 0, saddle ? saddle.pitch : 0);
@@ -959,21 +1008,14 @@
           ang = P.ang;
           y = boatBob(t) - .4;
           pose = POSE.sit(t,ph,'table');
-          if (!fishing && boat.speed > .3) {
-            const pull = Math.sin(boat.stroke || 0);
-            pose[2][2] += pull*.18;
-            for (const side of [-1,1]) reach(pose,side,[2.6+2.5*pull,11.7,side*2.6]);
+          if (!fishing) {
+            if (boat.speed > .3) pose[2][2] += Math.sin(boat.stroke || 0)*.18;
+            if (S.oars) hold = { frame: M4.ident(), left: S.oars[0], right: S.oars[1], wl: 1, wr: 1 };   // iki el küreklerin sapında
           }
         }
         if (fishing) { ang = P.ang; castPose(pose,fishing); }
         if (!mounting && st.riding) {
-          if (mount && mount.kind === 'wagon') {
-            if (!mount.motor) {
-              const dx = wx - mount.bx, dz = wy - mount.by, ca = Math.cos(mount.bang), sa = Math.sin(mount.bang);
-              const seat = M4.translate(dx * ca + dz * sa, y, dz * ca - dx * sa);
-              seatRoot = M4.mul(wagonFrame(K, mount), M4.mul(seat, M4.rotY(mount.bang - ang)));
-            }
-          } else if (mount && !seatRoot) y -= horseSink(W.waterDepth(mount.x, mount.y), t);
+          if (mount && mount.kind !== 'wagon' && !seatRoot) y -= horseSink(W.waterDepth(mount.x, mount.y), t);
         } else if (!rowing && !fishing && !mounting && !lie && !fh && st.sit === undefined && !st.kneel) {
           const depth = W.waterDepth(wx, wy) / scl, swim = Swimming.blend(depth, 17);
           if (swim) {
@@ -1003,6 +1045,15 @@
         else if (seatRoot) root = seatRoot;
         else root = M4.mul(M4.translate(X, y * scl + fh, Z), M4.mul(M4.rotY(-ang), M4.scale(scl, scl, scl)));
         const B = bones(); skelPose(LIVE_SK, pose, root, B); next();
+        // binekte tutunma: el boşsa iki el, bir elde silah ya da fener varsa öbürü dizginde, simitte ya da kürekte kalır
+        const two = (lift > 0.03 && P.W.kind === 'long') || (held && !gun && held !== 'knife') || activity || st.swing || st.reload || st.rope != null;
+        if (!lie && !hold && st.riding && saddle && !mounting && !grip && !two) hold = { frame: saddle.body, left: [3.55, 29.55, -1.02], right: [3.55, 29.55, 1.02], wl: 1, wr: 1 };
+        if (hold && !lie) {
+          const right = gun || lift > 0.03 || st.aim || lampMount === 'right' || held, left = lampMount === 'left' || two;
+          hold.wr = right || two ? 0 : 1; hold.wl = left ? 0 : 1;
+          if (hold.wl || hold.wr) { D3.contactHands(pose, B, hold.frame, 1, null, hold); skelPose(LIVE_SK, pose, root, B); }
+          if (hold.reins) reins(K, hold.reins, B, hold);
+        }
         const search = !lie && !st.riding && !mounting && handsFree && motion.lootQ != null && motion.kneel;
         const ground = handsFree && !lie && !st.riding && !mounting && st.ground;
         if (ground || grip || search) {
@@ -1099,16 +1150,22 @@
         out.push({ mesh, bones: B });
         if (!a.dead && (a.state === 'lassoed' || a.state === 'tied') && d.shape !== 'snake') ropeBound(K, a, 'a', d, false, B, sc, g);
       } else if (c.k === 'car') {
-        const mesh = meshFor('car|' + c.col, () => { const m = new Mesh(6000); P3.car(m, c.col); return m; });
-        const B = bones(), base = M4.mul(M4.translate(X, terrainZ, Z), slopeRoot());
-        B.set(base, 0);
-        const steer = c.e.steer ?? angDiff(ang, c.e.ang);
+        const env = g.envCache || {}, open = !((env.rain || 0) > 0.12 || (env.snow || 0) > 0.12) && (c.e.mine || c.e.rider === P || c.e.id % 3 !== 0);   // tente yağmurda ve karda kapanır
+        const mesh = meshFor('car|' + c.col + (open ? '|o' : ''), () => { const m = new Mesh(24000); P3.car(m, c.col, open); return m; }, c.e.rider !== P);
+        const rig = carRig(K, c.e);
+        if (!mesh) continue;
+        const B = bones(), steer = rig.steer, SW = P3.carWheel(CAR_K);
+        B.set(rig.body, 0);
         let wheel = 0;
         for (const [ax, z] of P3.carAxles) for (const side of [-1, 1]) {
-          wheelBone(B, base, ++wheel, ax * CAR_K, P3.carRadius(CAR_K), side * z * CAR_K, c.e.wheelTravel || 0, ax > 0 ? steer : 0);
+          wheelBone(B, rig.road, ++wheel, ax * CAR_K, P3.carRadius(CAR_K), side * z * CAR_K, (c.e.wheelTravel || 0) + (ax < 0 ? c.e.spinD || 0 : 0), ax > 0 ? steer : 0);
         }
+        M4.mul(rig.body, axisRot(SW.c, SW.u, SW.v, steer * WHEEL_TURN), B.subarray(80, 96));
         next();
         out.push({ mesh, bones: B });
+        // ön cam: saydam iki kanat (tanecik geçişinde, sahnenin üstüne)
+        const W2 = P3.carGlass(CAR_K), up = M4.xdir(rig.body, [(W2.x1 - W2.x0) / 4, (W2.y1 - W2.y0) / 4, 0]), sd = M4.xdir(rig.body, [0, 0, 1]);
+        for (const f of [0.25, 0.75]) S.glass.push({ c: M4.xform(rig.body, [W2.x0 + (W2.x1 - W2.x0) * f, W2.y0 + (W2.y1 - W2.y0) * f, 0]), up, sd, hw: W2.hw, ph: c.x * 0.012 + c.y * 0.009 + ang * 0.7 });
       } else if (c.k === 'campsite') {
         const mesh = meshFor('campsite', () => { const m = new Mesh(3000); P3.campsite(m); return m; });
         const B = bones(); B.set(M4.translate(X, terrainZ, Z), 0); next();
@@ -1120,8 +1177,8 @@
       } else if (c.k === 'wagon') {
         const key = 'wagon|' + c.col + '|' + (c.stage ? 1 : 0) + (c.cab ? 1 : 0);
         const mesh = meshFor(key, () => { const m = new Mesh(4000); P3.wagon(m, 0, 0, 0, 0, c.col, c.stage, false, true); return m; });
-        const B = bones(), base = M4.mul(wagonFrame(K, c.e), M4.scale(WAGON_K, WAGON_K, WAGON_K));
-        B.set(base, 0);
+        const rig = wagonRig(K, c.e), sc3 = M4.scale(WAGON_K, WAGON_K, WAGON_K), B = bones(), base = M4.mul(rig.road, sc3);
+        B.set(M4.mul(rig.body, sc3), 0);
         for (const [i, ax, r] of [[1, -8, 5], [2, 8, 4]]) {
           wheelBone(B, base, i, ax, r, 0, (c.e.wheelTravel || 0) / WAGON_K);
         }
@@ -1332,6 +1389,9 @@
     const out = [], W = g.world, P = g.player, night = S0.dark > 0.35, nk = clamp(S0.dark * 1.4, 0, 1), IB = g.insideB;
     const inView = (x, y, r) => (x - mx) ** 2 + (y - my) ** 2 < (VR + r) ** 2;
     const add = (x, y, z, r, c, k) => { if (k > 0.01 && inView(x, y, r)) out.push({ p: [x - sc.OX, z, y - sc.OZ], r, c, k }); };
+    // koni ışık (far, lokomotif feneri): yaw yönünde, pitch kadar aşağı bakar; w koninin yarı açısı
+    const spot = (x, y, z, r, c, k, yaw, pitch, w) => { if (k > 0.01 && inView(x, y, r)) { const cp = Math.cos(pitch); out.push({ p: [x - sc.OX, z, y - sc.OZ], r, c, k, dir: [Math.cos(yaw) * cp, Math.sin(pitch), Math.sin(yaw) * cp], cone: Math.cos(w) }); } };
+    S.beams = S.beams || []; S.beams.length = 0;
     for (const L of W.lightsIn(mx - VR, my - VR, mx + VR, my + VR)) {
       if (IB?.depth) break;
       if (L.type === 'window') { if (night && Juice.windowLit(L)) add(L.x, L.y + 16, 9, L.r * 1.5, [1.0, 0.75, 0.42], 0.9 * nk); }
@@ -1367,15 +1427,33 @@
     }
     if (night) {
       // lokomotifin feneri, motorlu taşıtların farları (motoru çalışırken), elinde fenerli NPC, Ak Hayalet'in soluk ışığı
-      for (const tr of g.trains || []) if (tr.pos[0]) { const [x, y, a] = tr.pos[0]; add(x + Math.cos(a) * (27 + TRAIN_HL), y + Math.sin(a) * (27 + TRAIN_HL), 10 * TRAIN_K, 90, [1.0, 0.95, 0.8], 0.9); }
+      for (const tr of g.trains || []) if (tr.pos[0]) { const [x, y, a] = tr.pos[0]; spot(x + Math.cos(a) * 14.5 * TRAIN_K, y + Math.sin(a) * 14.5 * TRAIN_K, 11 * TRAIN_K, 300, [1.0, 0.95, 0.8], 2.2 * nk, a, -0.13, 0.30); }
       for (const e of g.ents) {
         if (e.dead || e.remove) continue;
-        if (e.motor && (e.driver || e.rider) && !e.driverEnt) add(e.x + Math.cos(e.ang) * 24, e.y + Math.sin(e.ang) * 24, 8, 70, [1.0, 0.95, 0.82], 0.95 * nk);
+        if (e.motor && (e.driver || e.rider) && !e.driverEnt) carLights(e, spot, add, nk, sc, g);
         else if (e.lantern) add(e.x + Math.cos(e.ang + 0.9) * 4, e.y + Math.sin(e.ang + 0.9) * 4, 14 + fz(e.x, e.y), 100 * Juice.flicker(e.x, g.t, 0.04), [1.0, 0.82, 0.52], 1.1 * Math.max(0.3, nk));
         else if (e.legend === 'ghost') add(e.x, e.y, 10, 50, [0.74, 0.82, 1.0], 0.6 * nk);
       }
     }
     return out;
+  }
+
+  /* otomobilin farları: iki koni yolu aydınlatır (tümsekte ve frende gövdeyle birlikte oynar), havada tozlu huzme, camda
+     parıltı, arkada kırmızı lamba (frende parlar) */
+  function carLights(e, spot, add, nk, sc, g) {
+    const rig = e._rig, a = e.bang, [lx, ly, lz] = P3.carLamp(CAR_K), env = g.envCache || {}, P = g.player;
+    const near = Math.abs(e.x - P.x) < 420 && Math.abs(e.y - P.y) < 420, M = rig && rig.body;
+    const fx = M ? Math.atan2(M[2], M[0]) : a, pit = (M ? Math.asin(clamp(M[1], -1, 1)) : 0) - 0.115;
+    const at = (z) => M ? M4.xform(M, [lx + 0.6, ly, z]) : [e.bx + Math.cos(a) * lx - Math.sin(a) * z - sc.OX, ly, e.by + Math.sin(a) * lx + Math.cos(a) * z - sc.OZ];
+    const col = [1.0, 0.90, 0.66];
+    if (near) for (const sd of [-1, 1]) {
+      const p = at(sd * lz);
+      spot(p[0] + sc.OX, p[2] + sc.OZ, p[1], 250, col, 2.1 * nk, fx + sd * 0.035, pit, 0.40);
+      S.beams.push({ p, d: [Math.cos(fx + sd * 0.035), Math.sin(pit) * 0.8, Math.sin(fx + sd * 0.035)], k: nk * (0.75 + (env.fog || 0) * 1.6 + (env.rain || 0) * 0.7 + (env.dust || 0)) });
+    } else { const p = at(0); spot(p[0] + sc.OX, p[2] + sc.OZ, p[1], 210, col, 2.4 * nk, fx, pit, 0.46); }
+    add(e.bx + Math.cos(a) * (lx + 7), e.by + Math.sin(a) * (lx + 7), 8, 34, col, 0.5 * nk);
+    const stop = e.vf !== undefined && e.rider && e.acc <= 0 && Input.down('moveDown');
+    add(e.bx - Math.cos(a) * 23, e.by - Math.sin(a) * 23, 9, stop ? 44 : 24, [1.0, 0.22, 0.12], (stop ? 0.9 : 0.4) * nk);
   }
 
   /* ---------------- bina kesiti ve gece pencereleri ---------------- */
@@ -1714,13 +1792,6 @@
       const q = w2s(a[0], a[1], fz(a[0], a[1]) + 1.5);
       Spr.sparkle(c, q[0], q[1], t + (a[2] % WW));
     }
-    for (const h of sc.herbs) {
-      if ((h[0] - P.x) ** 2 + (h[1] - P.y) ** 2 > 3600) continue;
-      const hv = W.harvested.get(h[2]);
-      if (hv !== undefined && hv > day) continue;
-      const q = w2s(h[0], h[1], fz(h[0], h[1])), r = 7 + Math.sin(t * 4);
-      c.fillStyle = 'rgba(255,240,180,0.25)'; c.beginPath(); c.ellipse(q[0], q[1], r, r * S.cam.st, 0, 0, TAU2); c.fill();
-    }
   }
   /* ---------------- tanecikler ----------------
      Oyunun parçacıkları (G.parts), baca dumanı, yapraklar, toz şeytanları ve fizik katmanının tanecikleri (js/physics3d.js)
@@ -1790,6 +1861,13 @@
         put(d.x + Math.cos(a) * r + sway, d.y + Math.sin(a) * r, z0 + z * d.h, 2.4 + z * 3.2, c, (0.26 - z * 0.13) * fade, 0, 4, i * 2.7);
       }
     }
+    // toplanabilir ot: yakındaysa çevresinde yerde hafif parıltı
+    const P = g.player, day = g.day;
+    for (const h of sc.herbs) {
+      if ((h[0] - P.x) ** 2 + (h[1] - P.y) ** 2 > 3600) continue;
+      const hv = g.world.harvested.get(h[2]);
+      if (hv === undefined || hv <= day) put(h[0], h[1], fz(h[0], h[1]) + 0.3, 7.5 + Math.sin(g.t * 4), [1.0, 0.94, 0.7], 0.24, 9, 1, 0, 1);
+    }
     n = Phys.pack(BITS, n, O, Q);
     n = beams(g, n, O, Q, env);
     // gece: yakındaki ışık tozu ve dumanı aydınlatır (fener, ateş, far)
@@ -1816,11 +1894,22 @@
     return BITS;
   }
   // araç farlarının huzmesi ve camındaki parıltı (lightsOf doldurur)
-  function beams(g, n, O, Q) {
+  function beams(g, n, O, Q, env) {
     for (const b of S.beams || []) {
       n = BITS.add(n, b.p[0], b.p[1], b.p[2], 15, 1.0, 0.93, 0.74, 0.16 * b.k, b.d[0] * 74, b.d[1] * 74, b.d[2] * 74, 6, 1, 0, 1);
-      n = BITS.add(n, b.p[0] + b.d[0], b.p[1], b.p[2] + b.d[2], 4.6, 1.5, 1.35, 1.0, 0.75 * b.k, 0, 0, 0, 2, 2, 0, 1);
+      n = BITS.add(n, b.p[0] + b.d[0], b.p[1], b.p[2] + b.d[2], 4.6, 1.5, 1.35, 1.0, 0.75 * Math.min(1, b.k), 0, 0, 0, 2, 2, 0, 1);
     }
+    // sarkan kayışlar (dizgin) ve otomobil camı
+    for (const q of S.straps || []) {
+      let x = q.a[0], y = q.a[1], z = q.a[2];
+      for (let i = 1; i <= 6; i++) {
+        const u = i / 6, X = q.a[0] + (q.b[0] - q.a[0]) * u, Y = q.a[1] + (q.b[1] - q.a[1]) * u - Math.sin(u * Math.PI) * q.sag, Z = q.a[2] + (q.b[2] - q.a[2]) * u;
+        n = BITS.add(n, x, y, z, q.r, q.c[0], q.c[1], q.c[2], 1, X - x, Y - y, Z - z, 8, 0.3, 0, 0);
+        x = X; y = Y; z = Z;
+      }
+    }
+    const day = env.night ? 0.42 : 1;
+    for (const q of S.glass || []) { n = BITS.add(n, q.c[0], q.c[1], q.c[2], q.hw, 0.66 * day, 0.80 * day, 0.88 * day, 1, q.up[0], q.up[1], q.up[2], 7, q.sd[0], q.sd[2], 0); BITS.data[(n - 1) * 16 + 15] = q.ph; }
     return n;
   }
   // 2D katmanda kalan parçacıklar: merminin izi ve yükselen yazı
