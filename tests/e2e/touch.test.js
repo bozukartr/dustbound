@@ -12,7 +12,7 @@
    Nişan: nişan kapalıyken Ateş köşe işaretli düşmana döner (kasabalıya değil), basılı tutunca seri atar; ekranda düşmana
    dokununca nişan açılıp ona kilitlenir (Klasik ve 3B).
    Telefon düzeni (kısa dokunmatik ekran): ana menü simgeli parmak boyu düğmeler; karakter ekranında sekmeler, satırlar ve
-   düğmeler ekranda, Hikâye adımında solda belgenin arka yüzü; hoş geldin rehberinin kartları ve düğmesi iki sekmede de ekranda;
+   düğmeler ekranda, Hikâye adımında solda belgenin arka yüzü; hoş geldin rehberinin satırları ve düğmesi iki sekmede de ekranda;
    pencereler ekranı doldurur, sekmeler tek satırda kayar ve seçili sekme görünür; 3B'de atta çubuk kameraya göredir. */
 module.exports = {
   name: 'Dokunmatik kontroller ve telefon ekranı',
@@ -362,15 +362,14 @@ module.exports = {
       t.ok(await p.evaluate(() => !G.fishing && !UI.isModal()), '✕ ile kapandı');
     });
 
-    await t.step('telefonda rehber: iki sekme, kartlar kaydırmadan sığar, düğme ekranda ve parmak boyu; dokunarak sonuna gidilir', async () => {
+    await t.step('telefonda rehber: iki sekme, satırlar kaydırmadan sığar, düğme ekranda ve parmak boyu; dokunarak sonuna gidilir', async () => {
       await p.evaluate(() => { UI.closeAll(); UI.openWelcome(); });
       await frames(3);
       await t.sleep(500);
       for (const [k, go] of [[0, 'next'], [1, 'done']]) {
-        const b = await boxes('.welcome [data-go]'), cards = await boxes('.welcome .wl-card');
-        const sc = await p.evaluate(() => { const e = document.querySelector('.wl-cards'); return e.scrollHeight - e.clientHeight; });
+        const b = await boxes('.welcome [data-go]'), rows = await boxes('.welcome .wl-row');
         t.ok(b.length === 1 && inView(b) && b[0][4] - b[0][2] >= 38, `${k + 1}. sekmede düğme ekranda`, b);
-        t.ok(cards.length === 6 && inView(cards) && sc <= 1, `${k + 1}. sekmede altı kart ekranda`, [cards, sc]);
+        t.ok(rows.length === (k ? 4 : 8) && inView(rows) && rows.every(x => x[4] <= b[0][2]), `${k + 1}. sekmede bütün satırlar ekranda, düğmenin üstünde`, [rows, b]);
         await tap(`.welcome [data-go="${go}"]`);
         await t.sleep(500);
       }

@@ -2429,7 +2429,8 @@ const UI = {
     return h;
   },
   /* Hoş geldin rehberi: yeni hayatta sinematikten sonra bir kez, ayrıca ana menüden, Duraklat'tan ve Günlük → Rehber'den.
-     İki sekme (Hayatta Kal, Kazan ve Büyü), her birinde altı kısa kart. Kart: [simge, başlık, metin, tuşlar] */
+     İki sekme: Kontroller (iş solda, tuşu sağda sekiz satır) ve İlk Hedefler (dört satır). Cümle içinde tuş yazılmaz;
+     iki sekme aynı boydadır, düğme yerinden oynamaz. Ayrıntılar Günlük → Rehber'dedir (js/handbook.js) */
   openWelcome(onDone) {
     // Yeni hayatta ekranı kapatma. Tam rehber notlardan yine açılabilir.
     if (onDone && MobileNotes.active()) {
@@ -2438,46 +2439,35 @@ const UI = {
       onDone();
       return;
     }
-    const P = G.state === 'menu' ? null : G.player, g = (a) => Input.glyph(a), pad = Input.device === 'pad';
+    const P = G.state === 'menu' ? null : G.player, g = (a) => Input.glyph(a), dev = Input.device;
     const S = P && G.story === null && G._storyNext ? STORIES[STORY_FOR_BG[G.background]] : null;
-    const need = (ic, v, c) => `<span class="wl-ring" style="--v:${v}%;--c:${c}">${Icons.glyph(ic, 'currentColor')}</span>`;
-    const tabs = [
-      { t: Tr('Hayatta Kal'), c: [
-        ['feet', Tr('Yürü ve Koş'), Tr('Koşarken dayanıklılığın azalır, soluklanınca dolar.'), (pad ? Input.padGlyph(PS.L3).replace(/L3|LS/, 'L') : g('moveUp') + g('moveLeft') + g('moveDown') + g('moveRight')) + g('sprint')],
-        ['talk', Tr('Yaklaş, Etkileş'), Tr`İnsan, kapı ve eşya için aynı tuş. Öbür seçenekler: ${g('context')}`, g('interact')],
-        ['heart', Tr('Halkalara Bak'), Tr`Açlık, susuzluk, uyku, temizlik. Ye: ${g('quick')} Çanta: ${g('satchel')}`, need('meat', 72, '#d99a4e') + need('drop', 46, '#7fb2d8') + need('moon', 84, '#b9a6e0') + need('soap', 60, '#9fd0b4')],
-        ['horse', Tr('Atını Çağır'), Tr`Islığına gelir; ${g('interact')} ile bin, ${g('sprint')} ile dörtnala sür.`, g('whistle')],
-        ['gun', Tr('Silahını Kuşan'), Tr`Nişan: ${g('aim')} Ateş: ${g('fire')} Suçunu gören tanık şerife koşar.`, g('wheel')],
-        ['map', Tr('Yolunu Bul'), Tr`Harita kasabaları, ${g('journal')} Günlük işlerini ve ayrıntılı rehberi tutar.`, g('map')],
-      ] },
-      { t: Tr('Kazan ve Büyü'), c: [
-        ['pick', Tr('İlk Paranı Kazan'), Tr('Avlan, madende ya da çiftlikte çalış, ödül ilanlarını topla.'), ''],
-        ['store', Tr('Dükkânını Aç'), Tr('Dükkân ya da arsa al. Rafı, fiyatı ve çalışanları İşletme Defteri\'nden yönet.'), g('firm')],
-        ['wagon', Tr('Malı Taşı'), Tr('Ucuz kasabadan al, pahalı kasabada sat. Araba kullan ya da nakliyeci tut.'), ''],
-        ['house', Tr('Evini Kur'), Tr('Mağazadan kazık al, boş araziye çak; duvarı, cepheyi ve eşyayı kendin seç.'), ''],
-        ['bank', Tr('Paranı Koru'), Tr('Ölürsen cebindekinin dörtte biri gider, bankadaki para kalır.'), ''],
-        ['star', Tr('Adını Büyüt'), Tr('Selam ver, iyilik yap: iyi ün indirim getirir, kötü ün kanunu peşine takar.'), ''],
-      ] },
-    ];
-    const head = P ? [Tr`Hoş Geldin, ${escapeHtml(P.name.split(' ')[0])}`, S ? S.welcome() : Tr('İlk günün işi belli: karnını doyur, bir iş bul, geceye bir yatak ayarla.')]
-      : [Tr('Batıya Hoş Geldin'), Tr`Yıl ${START_YEAR}, 18 yaşındasın. Hedefin itibar sahibi ve zengin biri olmak.`];
+    const walk = dev === 'pad' ? Input.padGlyph(PS.L3).replace(/L3|LS/, 'L') : g('moveUp') + g('moveLeft') + g('moveDown') + g('moveRight');
+    const keys = [[Tr('Yürü'), walk], [Tr('Koş'), g('sprint')], [Tr('Etkileş'), g('interact')], [Tr('Atını çağır'), g('whistle')],
+      [Tr('Çanta'), g('satchel')], [Tr('Harita'), g('map')], [Tr('Silah seç'), g('wheel')],
+      dev === 'kb' ? [Tr('İşletme Defteri'), g('firm')] : [Tr('Günlük'), g('journal')]];   // defterin kolda ve telefonda kendi tuşu yok
+    const goals = [['meat', Tr('Karnını doyur'), Tr('Açlık, susuzluk ve uyku sol alttaki halkalarda.')],
+      ['pick', Tr('Bir iş bul'), Tr('Avlan; madende, çiftlikte ya da limanda çalış.')],
+      ['store', Tr('Dükkânını aç'), Tr('Kasabada satılık bir dükkân ya da arsa al.')],
+      ['house', Tr('Evini kur'), Tr('Mağazadan kazık al, beğendiğin araziye çak.')]];
+    const tabs = [[Tr('Kontroller'), `<div class="wl-keys">${keys.map(([n, k]) => `<div class="wl-row"><span>${n}</span><span class="wl-k">${k}</span></div>`).join('')}</div>`],
+      [Tr('İlk Hedefler'), `<div class="wl-goals">${goals.map(([ic, t, d]) => `<div class="wl-row">${Icons.glyph(ic, 'currentColor')}<b>${t}</b><span>${d}</span></div>`).join('')}</div>`]];
     const el = el_('div', 'modal panel welcome');
     const done = () => { G.settings.guideSeen = true; G.saveSettings(); this.pop(m); if (onDone) onDone(); };
     const go = (t) => { if (t === m.tab) return; m.tab = t; Audio_.ui('move'); render(); };
     const render = () => {
       const last = m.tab === tabs.length - 1, off = G.settings.guideNew === false;
-      el.innerHTML = `<div class="p-head wl-head"><div class="wl-medal">${P ? '<canvas id="wl-portrait" width="96" height="112"></canvas>' : Icons.glyph('star', 'currentColor')}</div><div class="wl-hi"><div class="p-title">${head[0]}</div><div class="p-sub">${head[1]}</div></div></div>
-        <div class="p-tabs">${g('tabL')}${tabs.map((T, i) => `<span class="tab ${i === m.tab ? 'on' : ''}" data-tab="${i}">${T.t}</span>`).join('')}${g('tabR')}</div>
-        <div class="wl-cards" data-tab-body="${m.tab}">${tabs[m.tab].c.map(([ic, t, tx, k], i) => `<div class="wl-card" style="--i:${i}"><span class="wl-ic">${Icons.glyph(ic, 'currentColor')}</span><div class="wl-tx"><b>${t}</b>${k ? `<span class="wl-k">${k}</span>` : ''}<p>${tx}</p></div></div>`).join('')}</div>
-        <div class="p-foot"><button type="button" class="pf-btn wl-skip${off ? ' on' : ''}" data-act="alt" aria-pressed="${off}">${Input.device === 'touch' ? '' : g('alt')}<i></i><span>${Tr`Yeni hayatlarda bu rehberi gösterme`}</span></button>
-          <button type="button" class="st-btn pref nav" data-go="${last ? 'done' : 'next'}">${last ? (onDone ? Tr('Maceraya Başla!') : Tr('Kapat')) : tabs[m.tab + 1].t} ${Input.device === 'touch' ? '' : last ? g('confirm') : g('right')}</button></div>`;
-      const pc = $('#wl-portrait', el);
-      if (pc) Spr.portrait(pc.getContext('2d'), pc.width, pc.height, P.look, G.age);
-      $$('.tab', el).forEach(n => (n.onclick = () => go(+n.dataset.tab)));
-      $('[data-go]', el).onclick = (e) => { e.stopPropagation(); if (last) { Audio_.ui('ok'); done(); } else go(m.tab + 1); };
-      this.tabsInView(el);
+      el.innerHTML = `<div class="p-head"><div class="p-title">${P ? Tr`Hoş Geldin, ${escapeHtml(P.name.split(' ')[0])}` : Tr('Batıya Hoş Geldin')}</div><div class="p-sub">${S ? S.welcome() : Tr`Yıl ${START_YEAR}, 18 yaşındasın. Hedefin itibar sahibi ve zengin biri olmak.`}</div></div>
+        <div class="wl-tabs">${tabs.map(([t], i) => `<button type="button" class="wl-tab${i === m.tab ? ' on' : ''}" data-tab="${i}">${t}</button>`).join('')}</div>
+        <div class="wl-body">${tabs[m.tab][1]}</div>
+        <div class="wl-foot">${onDone ? `<button type="button" class="wl-skip${off ? ' on' : ''}" aria-pressed="${off}"><i></i>${Tr`Yeni hayatlarda bu rehberi gösterme`}${dev === 'pad' ? g('alt') : ''}</button>` : ''}
+          <button type="button" class="wl-go nav" data-go="${last ? 'done' : 'next'}">${last ? (onDone ? Tr('Maceraya Başla!') : Tr('Kapat')) : Tr('Devam')}</button></div>`;
+      $$('.wl-tab', el).forEach(n => (n.onclick = () => go(+n.dataset.tab)));
+      $('.wl-go', el).onclick = () => { if (last) { Audio_.ui('ok'); done(); } else go(m.tab + 1); };
+      const sk = $('.wl-skip', el);
+      if (sk) sk.onclick = skip;
       m.focusFirst();
     };
+    const skip = () => { G.settings.guideNew = G.settings.guideNew === false; G.saveSettings(); Audio_.ui('ok'); render(); };
     const m = this.makeModal(el, { customInput: true, onBack: done });
     m.tab = 0;
     m.update = (dt) => {
@@ -2486,7 +2476,7 @@ const UI = {
       if (I.nav('right', dt) || I.pressed('tabR')) go(Math.min(last, m.tab + 1));
       else if (I.nav('left', dt) || I.pressed('tabL')) go(Math.max(0, m.tab - 1));
       else if (I.pressed('confirm')) { if (m.tab === last) { Audio_.ui('ok'); done(); } else go(m.tab + 1); }
-      else if (I.pressed('alt')) { G.settings.guideNew = G.settings.guideNew === false; G.saveSettings(); Audio_.ui('ok'); render(); }
+      else if (onDone && I.pressed('alt')) skip();
       else if (I.pressed('back')) { Audio_.ui('back'); done(); }
     };
     m.welcome = true;

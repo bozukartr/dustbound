@@ -10,17 +10,27 @@ module.exports = {
       await p.evaluate(() => { for (let k = 0; k < 8 && document.querySelector('#cr-go'); k++) document.querySelector('#cr-go').click(); });
       await p.waitForFunction(() => G.state === 'play', null, { timeout: 150000 });
       await p.waitForFunction(() => !!document.querySelector('.panel.welcome'), null, { timeout: 8000 });
-      const r = await p.evaluate(() => ({ title: document.querySelector('.welcome .p-title').textContent, name: G.player.name.split(' ')[0], tabs: [...document.querySelectorAll('.welcome .tab')].map(n => n.textContent), cards: document.querySelectorAll('.wl-card').length, portrait: !!document.querySelector('#wl-portrait') }));
+      const r = await p.evaluate(() => ({ title: document.querySelector('.welcome .p-title').textContent, name: G.player.name.split(' ')[0], tabs: [...document.querySelectorAll('.wl-tab')].map(n => n.textContent), rows: document.querySelectorAll('.wl-row').length }));
       t.eq(r.title, 'Hoş Geldin, ' + r.name, 'oyuncuyu adıyla karşılar');
-      t.eq([r.tabs, r.cards], [['Hayatta Kal', 'Kazan ve Büyü'], 6], 'iki sekme, sekmede altı kart'); t.ok(r.portrait, 'karakterin portresi');
+      t.eq([r.tabs, r.rows], [['Kontroller', 'İlk Hedefler'], 8], 'iki sekme; ilkinde sekiz tuş satırı');
+    });
+    const at = () => p.evaluate(() => { const R = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); }; return { tab: document.querySelector('.wl-tab.on').dataset.tab, body: document.querySelector('.wl-body').textContent, rows: document.querySelectorAll('.wl-row').length, go: document.querySelector('.wl-go').dataset.go, btn: R(document.querySelector('.wl-go')), panel: R(document.querySelector('.welcome')) }; });
+    await t.step('düzen: tuşların sağ kenarı aynı hizada ve satırın ortasında; cümle içinde tuş yok; sekme değişince pencere ve düğme oynamaz', async () => {
+      const k = await p.evaluate(() => [...document.querySelectorAll('.wl-keys .wl-row')].map(e => { const r = e.getBoundingClientRect(), b = [...e.querySelectorAll('.btn')].map(x => x.getBoundingClientRect()); return { edge: Math.round(r.right - b[b.length - 1].right), mid: Math.max(...b.map(x => Math.abs((x.top + x.bottom) / 2 - (r.top + r.bottom) / 2))), h: Math.round(r.height), one: e.firstChild.getClientRects().length }; }));
+      t.ok(k.every(x => x.edge === 0 && x.mid <= 1 && x.h === k[0].h && x.one === 1), 'sekiz satır aynı boyda, tuşlar hizalı', k);
+      const a = await at();
+      await p.keyboard.press('ArrowRight'); await t.sleep(250);
+      const b = await at();
+      t.eq([b.btn, b.panel], [a.btn, a.panel], 'pencere ve düğme aynı yerde');
+      t.eq([b.rows, await p.evaluate(() => document.querySelectorAll('.wl-goals .btn').length)], [4, 0], 'ikinci sekmede dört hedef, tuş yok');
+      const one = await p.evaluate(() => [...document.querySelectorAll('.wl-goals span')].every(e => e.getBoundingClientRect().height < 30));
+      t.ok(one, 'her hedef tek satır');
+      await p.keyboard.press('ArrowLeft'); await t.sleep(250);
     });
     await t.step('sekmeler arasında yön ve sekme tuşlarıyla gezilir, ikinci sekmede maceraya başlanır', async () => {
-      const at = () => p.evaluate(() => ({ tab: document.querySelector('.welcome .tab.on').dataset.tab, body: document.querySelector('.wl-cards').textContent, go: document.querySelector('.welcome [data-go]').dataset.go, h: Math.round(document.querySelector('.welcome').getBoundingClientRect().height), scroll: (e => e.scrollHeight - e.clientHeight)(document.querySelector('.wl-cards')) }));
       const press = async (k) => { await p.keyboard.press(k); await t.sleep(250); return at(); };
       const a = await at(), b = await press('ArrowRight'), c = await press('ArrowLeft'), d = await press('KeyE'), e = await press('KeyQ'), f = await press('Enter');
       t.eq([a, b, c, d, e, f].map(x => x.tab + x.go), ['0next', '1done', '0next', '1done', '0next', '1done'], 'ok, Q/E ve Enter');
-      t.ok(/İşletme Defteri/.test(b.body) && /Atını Çağır/.test(a.body), 'ilk sekme hayat, ikinci sekme kazanç', [a.body, b.body]);
-      t.ok(Math.abs(a.h - b.h) <= 1 && a.scroll <= 1 && b.scroll <= 1, 'sekme değişince pencere zıplamaz, kartlar kaydırmadan sığar', [a, b]);
       await p.click('[data-go="done"]'); await t.sleep(300);
       const r = await p.evaluate(() => ({ open: !!document.querySelector('.panel.welcome'), on: G.settings.guideNew, modal: UI.isModal() }));
       t.ok(!r.open && !r.modal, 'rehber kapanır, oyun sürer', r);
@@ -50,8 +60,8 @@ module.exports = {
     });
     await t.step('ana menüdeki Rehber düğmesiyle de açılır (karakter olmadan)', async () => {
       await p.evaluate(() => { UI.closeAll(); UI.showMainMenu(); document.querySelector('.mm-item[data-id="guide"]').click(); }); await t.sleep(300);
-      const r = await p.evaluate(() => ({ title: document.querySelector('.welcome .p-title').textContent, portrait: !!document.querySelector('#wl-portrait') }));
-      t.ok(/Batıya Hoş Geldin/.test(r.title) && !r.portrait, 'genel karşılama', r);
+      const r = await p.evaluate(() => ({ title: document.querySelector('.welcome .p-title').textContent, skip: !!document.querySelector('.wl-skip') }));
+      t.ok(/Batıya Hoş Geldin/.test(r.title) && !r.skip, 'genel karşılama; "gösterme" işareti yalnız yeni hayatta çıkar', r);
       await p.keyboard.press('Escape'); await t.sleep(250);
       t.ok(await p.evaluate(() => G.state === 'menu' && UI.top().el.id === 'mainmenu'), 'kapanınca ana menü');
     });

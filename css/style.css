@@ -1558,56 +1558,44 @@ body.binoc-on #hud-help, body.binoc-on #hud-tr, body.binoc-on #hud-bl, body.bino
 .bn-hint { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); font-size: 14px; color: #cfc4ac; }
 
 /* ---------------- Hoş geldin rehberi ----------------
-   Defterlerle aynı deri panel: üstte portre madalyonu, iki sekme, her sekmede altı kısa kart */
-.panel.welcome { width: min(940px, 95vw); }
-.wl-head { display: flex; align-items: center; gap: 18px; padding: 16px 60px 14px 26px; }
-.wl-hi { min-width: 0; }
-.wl-hi .p-sub { font-size: 16.5px; color: #cbbd9e; line-height: 1.35; } .wl-hi .p-sub b { color: var(--brass-hi); font-weight: normal; }
-.wl-medal { flex: none; width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; overflow: hidden; color: var(--brass-hi);
-  background: radial-gradient(circle at 50% 35%, #4a3522, #17100a 80%); box-shadow: 0 0 0 1px #0d0805, 0 0 0 3px var(--brass), 0 0 0 4px #0d0805, 0 5px 14px rgba(0, 0, 0, 0.6); }
-.wl-medal .ic { width: 34px; height: 34px; }
-.wl-medal canvas { width: 62px; height: 72px; margin-top: 8px; }
-.panel.welcome .p-tabs { margin-top: 0; } .panel.welcome .tab { font-size: 19px; padding: 7px 18px 10px; }
-.wl-cards { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; min-height: 340px; box-sizing: border-box; gap: 10px; padding: 18px 22px 20px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--brass-lo) transparent; }
-.wl-card { display: flex; gap: 14px; padding: 12px 15px 12px 13px; background: rgba(0, 0, 0, 0.27); border: 1px solid var(--brass-faint); animation: wlIn 0.32s cubic-bezier(0.2, 0.8, 0.3, 1) both; animation-delay: calc(var(--i) * 0.035s); }
-@keyframes wlIn { from { opacity: 0; transform: translateY(8px); } }
-.wl-ic { flex: none; width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; color: var(--brass-hi); border: 1px solid var(--brass-line); background: linear-gradient(180deg, rgba(201, 164, 92, 0.16), rgba(201, 164, 92, 0.04)); }
-.wl-ic .ic { width: 25px; height: 25px; }
-.wl-tx { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; align-items: center; align-content: start; column-gap: 10px; }
-.wl-tx b { font-family: var(--sc); font-weight: normal; font-size: 20px; letter-spacing: 0.5px; line-height: 1.2; color: #fbefd2; }
-.wl-tx p { grid-column: 1 / -1; margin: 3px 0 0; font-size: 16px; line-height: 1.4; color: #d3c7ae; }
-.wl-k { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; }
-.wl-ring { position: relative; width: 25px; height: 25px; margin-left: 5px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #f3e6c8; background: conic-gradient(var(--c) var(--v), rgba(239, 230, 210, 0.16) 0); }
-.wl-ring::before { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: #1d140d; }
-.wl-ring .ic { position: relative; width: 13px; height: 13px; }
-.panel.welcome .p-foot { justify-content: space-between; padding: 11px 22px 13px; }
-.wl-skip { gap: 8px; } .wl-skip i { flex: none; width: 15px; height: 15px; border: 1px solid var(--brass-line); background: rgba(0, 0, 0, 0.4); position: relative; }
-.wl-skip.on { color: #fff3cf; } .wl-skip.on i { border-color: var(--brass-hi); } .wl-skip.on i::after { content: ''; position: absolute; left: 4px; top: 0; width: 5px; height: 9px; border: solid var(--brass-hi); border-width: 0 2px 2px 0; transform: rotate(42deg); }
-.panel.welcome .st-btn.pref { font-size: 18px; padding: 8px 20px; background: linear-gradient(180deg, #a42a1e, #7a1a12); border-color: var(--brass); color: #fff1d0; }
-.panel.welcome .st-btn.pref:hover { filter: brightness(1.15); }
-/* kısa ekran: küçük yazı; yatay telefonda üç sütun. Bütün kartlar kaydırmadan sığar */
+   Sade tek pencere: ortalı başlık, iki eşit sekme, dört satırlık içerik, sabit düğme. Satır boyu tek ölçüden (--wr) gelir;
+   iki sekme de dört satırdır, bu yüzden pencere ve düğme sekme değişince yerinden oynamaz. */
+.panel.welcome { --wr: 54px; width: min(760px, 95vw); }
+.panel.welcome button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.panel.welcome .p-head { text-align: center; padding: 26px 56px 20px; }
+.panel.welcome .p-title { font-size: 34px; }
+.panel.welcome .p-sub { font-size: 17px; line-height: 1.4; text-wrap: balance; margin-top: 8px; color: #cbbd9e; } .panel.welcome .p-sub b { color: var(--brass-hi); font-weight: normal; white-space: nowrap; }
+.panel.welcome .p-close { right: 14px; top: 14px; }
+.wl-tabs { display: grid; grid-template-columns: 1fr 1fr; margin: 18px 36px 0; border: 1px solid var(--brass-line); }
+.panel.welcome .wl-tab { height: 42px; text-align: center; font-family: var(--sc); font-size: 19px; letter-spacing: 1px; color: #a5987f; background: rgba(0, 0, 0, 0.25); }
+.panel.welcome .wl-tab:hover { color: #f0e2c4; }
+.panel.welcome .wl-tab.on { color: #fff3d4; background: linear-gradient(180deg, rgba(201, 164, 92, 0.3), rgba(201, 164, 92, 0.12)); }
+.wl-body { padding: 10px 36px 14px; }
+.wl-row { height: var(--wr); box-sizing: border-box; display: grid; align-items: center; border-bottom: 1px solid var(--brass-faint); font-size: 18px; line-height: 1.25; color: #efe4cc; }
+.wl-row:nth-child(4n) { border-bottom: 0; }
+.wl-keys { display: grid; grid-template: repeat(4, var(--wr)) / 1fr 1fr; grid-auto-flow: column; column-gap: 52px; }
+.wl-row > span:not(.wl-k), .wl-row > b { position: relative; top: 2px; }   /* yazı tipinin gözü yukarıda durur: yazı tuş ve simgeyle aynı çizgide */
+.wl-keys .wl-row { grid-template-columns: 1fr auto; }
+.wl-k { display: flex; align-items: center; gap: 5px; }
+.wl-k .btn { margin: 0; } .wl-k .btn.kb { min-width: 28px; height: 26px; padding: 0 8px; box-sizing: border-box; font-size: 13px; }
+.wl-goals .wl-row { grid-template-columns: 44px 176px 1fr; }
+.wl-goals .ic { width: 24px; height: 24px; color: var(--brass-hi); }
+.wl-goals b { font-weight: normal; color: #fff3d4; font-size: 19px; } .wl-goals span { color: #cfc2a6; font-size: 17px; }
+.wl-foot { display: flex; align-items: center; justify-content: center; padding: 16px 36px 22px; border-top: 1px solid var(--brass-faint); }
+.panel.welcome .wl-skip { display: flex; align-items: center; gap: 10px; min-height: 42px; margin-right: auto; font-size: 15.5px; color: #b7aa8f; } .panel.welcome .wl-skip:hover { color: #efe2c4; }
+.wl-skip i { flex: none; box-sizing: border-box; width: 18px; height: 18px; border: 1px solid var(--brass); background: rgba(0, 0, 0, 0.4); display: flex; align-items: center; justify-content: center; }
+.panel.welcome .wl-skip.on { color: #fff3cf; } .wl-skip.on i::after { content: ''; width: 5px; height: 10px; margin-top: -3px; border: solid var(--brass-hi); border-width: 0 2px 2px 0; transform: rotate(42deg); }
+.panel.welcome .wl-go { width: 236px; height: 44px; text-align: center; font-family: var(--sc); font-size: 20px; letter-spacing: 0.5px; color: #fff1d0; background: linear-gradient(180deg, #a42a1e, #7a1a12); border: 1px solid var(--brass); }
+.panel.welcome .wl-go:hover { filter: brightness(1.15); }
 @media (max-height: 560px) {
-  .panel.welcome { width: min(900px, 97vw); max-height: calc(100vh - 10px); max-height: calc(100dvh - 10px); }
-  .wl-head { gap: 12px; padding: 7px 50px 7px 16px !important; } .wl-head .p-title { font-size: 21px; letter-spacing: 1.5px; } .wl-hi .p-sub { font-size: 13px; margin-top: 1px; line-height: 1.25; }
-  .wl-medal { width: 40px; height: 40px; } .wl-medal .ic { width: 22px; height: 22px; } .wl-medal canvas { width: 40px; height: 47px; margin-top: 5px; }
-  .panel.welcome .tab { font-size: 16px; padding: 5px 14px 7px; }
-  .wl-cards { min-height: 0; gap: 7px; padding: 9px 14px 9px; }
-  .wl-card { gap: 9px; padding: 7px 9px; } .wl-ic { width: 28px; height: 28px; } .wl-ic .ic { width: 17px; height: 17px; }
-  .wl-tx b { font-size: 15.5px; letter-spacing: 0.2px; } .wl-tx p { font-size: 13px; line-height: 1.32; margin-top: 2px; }
-  .wl-ring { width: 18px; height: 18px; margin-left: 2px; } .wl-ring .ic { width: 9px; height: 9px; } .wl-ring::before { inset: 2px; }
-  .panel.welcome .p-foot { padding: 6px 14px 7px; } .wl-skip { font-size: 13px; min-height: 40px; } .panel.welcome .st-btn.pref { min-height: 40px; padding: 4px 18px; font-size: 16px; }
+  .panel.welcome { --wr: 40px; max-height: calc(100vh - 10px); max-height: calc(100dvh - 10px); }
+  .panel.welcome .p-head { padding: 12px 50px 11px; } .panel.welcome .p-title { font-size: 24px; } .panel.welcome .p-sub { font-size: 14px; margin-top: 3px; line-height: 1.25; }
+  .panel.welcome .p-close { right: 9px; top: 9px; }
+  .wl-tabs { margin: 10px 24px 0; } .panel.welcome .wl-tab { height: 36px; font-size: 16px; }
+  .wl-body { padding: 3px 24px 4px; } .wl-row { font-size: 16px; } .wl-keys { column-gap: 36px; }
+  .wl-goals .wl-row { grid-template-columns: 34px 136px 1fr; } .wl-goals .ic { width: 20px; height: 20px; } .wl-goals b { font-size: 16.5px; } .wl-goals span { font-size: 15px; }
+  .wl-foot { padding: 7px 24px 9px; } .panel.welcome .wl-skip { font-size: 14px; min-height: 40px; } .panel.welcome .wl-go { width: 200px; height: 40px; font-size: 17px; }
 }
-@media (max-height: 560px) and (pointer: coarse) {
-  .wl-cards { grid-template-columns: repeat(3, 1fr); }
-  .wl-cards .btn.tch { min-width: 22px; height: 22px; padding: 0 3px; margin: 0 1px; font-size: 11px; vertical-align: middle; } .wl-cards .btn.tch .ic { width: 13px; height: 13px; }
-}
-/* dar telefon: iki sütun, simgeler küçülür */
-@media (max-height: 560px) and (pointer: coarse) and (max-width: 740px) {
-  .wl-cards { grid-template-columns: 1fr 1fr; gap: 5px; padding: 6px 12px; } .wl-card { padding: 4px 8px; gap: 8px; } .wl-ic { width: 24px; height: 24px; } .wl-ic .ic { width: 15px; height: 15px; }
-  .wl-tx b { font-size: 14.5px; } .wl-tx p { font-size: 12.5px; line-height: 1.25; margin-top: 0; }
-  .wl-head { padding-top: 5px !important; padding-bottom: 5px !important; } .panel.welcome .tab { padding: 3px 12px 5px; } .panel.welcome .p-foot { padding: 3px 12px 4px; }
-}
-@media (max-width: 700px) and (min-height: 561px) { .wl-cards { grid-template-columns: 1fr; } }
 .cn-line { position: absolute; left: 8%; right: 8%; bottom: 0; height: 11%; display: flex; align-items: center; justify-content: center; text-align: center; font-size: clamp(15px, 1.75vw, 27px); color: #f2e8d4; opacity: 0; transition: opacity 0.25s; line-height: 1.25; }
 .cn-line.on { opacity: 1; }
 .cn-line > .cl-box { padding: 5px 18px 7px; background: rgba(12, 8, 5, 0.58); border-radius: 6px; box-shadow: 0 0 16px 5px rgba(12, 8, 5, 0.25); }
