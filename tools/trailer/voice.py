@@ -11,9 +11,9 @@ import numpy as np
 ap = argparse.ArgumentParser(); ap.add_argument('mode', choices=['gen', 'pick']); ap.add_argument('--lang', default='tr'); ap.add_argument('--ref'); ap.add_argument('--out', required=True); ap.add_argument('--takes', type=int, default=4); ap.add_argument('--only'); ap.add_argument('--set', default=''); o = ap.parse_args()
 LINES = {
     'tr': {'a': 'Bu topraklar kimseye söz vermez.', 'b': 'Sana bir at verir... bir de isim.', 'c': 'Ufkun ardında, kimsenin anlatmadığı yerler var.', 'd': 'Gerisini, sen kurarsın.', 'e': 'Sonra devir değişir. Peki ya sen?', 'f': 'Bazı işler, yüzünü saklamanı ister.',
-           'g': 'Bazı sırlar, toprağın altında kalmalı.', 'h': 'Ama hiçbir şey, sonsuza dek gömülü kalmaz.', 'i': 'Onlar geldiğinde, kaçabilirsin. Ya da, durursun.', 'j': 'Günün sonunda, geriye bir isim kalır.', 'k': "Bir Mart'ta, Stiim'de."},
+           'g': 'Bazı sırlar, toprağın altında kalmalı.', 'h': 'Ama hiçbir şey, sonsuza dek gömülü kalmaz.', 'i': 'Onlar geldiğinde, kaçabilirsin. Ya da, durursun.', 'j': 'Günün sonunda, geriye bir isim kalır.', 'k': "Yakında, Stiim'de."},
     'en': {'a': 'This land makes no promises.', 'b': 'It gives you a horse... and a name.', 'c': 'And past the horizon, places no one speaks of.', 'd': 'The rest, you build.', 'e': 'Then the times change. Will you?', 'f': 'Some work asks you to hide your face.',
-           'g': 'Some secrets belong under the ground.', 'h': 'But nothing stays buried forever.', 'i': 'When they come, you can run. Or, you can stand.', 'j': "At the end of the day, all that's left is a name.", 'k': 'March first. On Steam.'},
+           'g': 'Some secrets belong under the ground.', 'h': 'But nothing stays buried forever.', 'i': 'When they come, you can run. Or, you can stand.', 'j': "At the end of the day, all that's left is a name.", 'k': 'Coming soon. On Steam.'},
 }
 os.makedirs(o.out, exist_ok=True)
 

@@ -3,8 +3,8 @@
 (() => {
   const cv = document.getElementById('c'), W = cv.width = 1920, H = cv.height = 1080, x = cv.getContext('2d'), PH = 816, PY = (H - PH) / 2, FPS = 30;
   const TXT = {
-    tr: { year: 'AMERİKA, 1890', date: '1 MART’TA ÇIKIYOR', cta: 'İSTEK LİSTENE EKLE' },
-    en: { year: 'AMERICA, 1890', date: 'COMING MARCH 1', cta: 'WISHLIST NOW' },
+    tr: { year: 'AMERİKA, 1890', date: 'YAKINDA', cta: 'İSTEK LİSTENE EKLE' },
+    en: { year: 'AMERICA, 1890', date: 'COMING SOON', cta: 'WISHLIST NOW' },
   };
   // Valve'ın marka kılavuzundaki zorunlu satır (partner.steamgames.com/doc/marketing/branding)
   const LEGAL = '©2026 Valve Corporation. Steam and the Steam logo are trademarks and/or registered trademarks of Valve Corporation in the U.S. and/or other countries.';
