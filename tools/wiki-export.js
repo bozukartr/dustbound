@@ -6,7 +6,7 @@
    Wiki'deki veri sayfaları (eşyalar, silahlar, atlar, hayvanlar, dükkânlar, işletmeler, kasabalar,
    önemli yerler, başarımlar) ve makalelerdeki sayılar (fiyatlar, süreler, sınırlar) bu dosyadan üretilir;
    böylece oyunda bir değer değişince wiki de aynı değeri gösterir. Tek kaynak oyunun kendi tablolarıdır:
-   js/data.js (çalıştırılarak), lang/en.js (İngilizce adlar) ve birkaç dosyadaki tek satırlık sabitler.
+   js/data.js ve js/bizdata.js (çalıştırılarak), lang/en.js (İngilizce adlar) ve birkaç dosyadaki tek satırlık sabitler.
    Oyunun düzyazı açıklamaları (eşya, kasaba, yer tanımları) aktarılmaz: wiki kendi sade cümlelerini kurar.
 
    Kullanım:
@@ -36,7 +36,7 @@ function loadData() {
     'BUILD_DAYS', 'CAR_PRICE', 'CAR_YEAR', 'SECTOR_LV', 'OIL', 'INF_LV', 'BRIBE', 'PAYROLL', 'GUARD_MAX', 'BANK', 'ACHIEVEMENTS', 'SKILLS',
     'BACKGROUNDS', 'DIFFICULTIES', 'LIFE_PACES', 'RECIPES', 'START_YEAR', 'START_AGE', 'DEV_END_YEAR', 'REGIONS',
     'LEGEND_WHEN', 'LEGENDS', 'LEGEND_FISH', 'TAILOR', 'SATCHEL', 'SADDLE'];
-  vm.runInContext(read('js/data.js') + `\n;globalThis.__D = { ${names.join(', ')} };`, ctx, { filename: 'data.js' });
+  vm.runInContext(['js/data.js', 'js/bizdata.js', 'js/bizcore.js'].map(f => read(f).replace(/^'use strict';/, '')).join('\n;\n') + `\n;globalThis.__D = { ${names.join(', ')}, PRODS, BIZ_T, BizCore };`, ctx, { filename: 'data.js' });
   return ctx.__D;
 }
 
@@ -190,7 +190,15 @@ function build() {
     jobs[id] = Object.assign({ n: nm(j.n), at: where }, pick(j, ['hours', 'pay', 'skill', 'bonus']));
   }
   const biz = {};
-  for (const [id, b] of Object.entries(D.BIZ)) biz[id] = Object.assign({ n: nm(D.BUILDINGS[id].n) }, pick(b, ['p', 'inc', 'goods', 'tier', 'cap']));
+  // inc: orta boy kasabada, yalnız yöneticiyle ortalama günlük kâr (oyunun kendi tahmini); goods: en çok harcadığı mal, uses: bütün malları, makes: toptan ürettikleri
+  const est = Object.assign({}, D.BizCore, { biz: [], firm: null, dpy: 6, bday: 0, bizTown: () => null, bizOf: () => null, secLv: () => 0, secIncMul: () => 1, secGoodsMul: () => 1 });
+  for (const [id, b] of Object.entries(D.BIZ)) {
+    const T = D.BIZ_T[id], P = D.PRODS[id] || [], use = {};
+    for (const p of P) for (const g in p.r || {}) use[g] = (use[g] || 0) + p.r[g] * (p.w || 0.2) * D.GOODS[g].p;
+    const uses = Object.keys(use).sort((a, c) => use[c] - use[a]);
+    biz[id] = Object.assign({ n: nm(D.BUILDINGS[id].n) }, pick(b, ['p', 'tier']), T ? { inc: Math.round(est.bizTypeEst(id, null).net * 2) / 2, cust: T.cust, cap: T.cap, hrs: T.hrs } : {},
+      uses.length ? { goods: uses[0], uses } : {}, P.some(p => p.k === 'bulk') ? { makes: P.filter(p => p.k === 'bulk').map(p => p.out) } : {});
+  }
   const goods = {};
   for (const [id, g] of Object.entries(D.GOODS)) if (g.src && g.src.length) goods[id] = { n: nm(g.n), p: g.p, src: g.src };
   const props = Object.fromEntries(D.PROPERTIES.map(p => [p.id, { n: nm(p.n), p: p.p, income: p.income || 0 }]));

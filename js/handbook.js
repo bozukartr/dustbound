@@ -209,7 +209,21 @@ const Handbook = {
       { id: 'money', ic: 'coin', t: Tr('Para Kazanma ve Banka'), b: () => `<p>${Tr`Avlan ve postları kasapta sat. Bitki topla. Madende, kerestecide, limanda ya da çiftliklerde <b>çalış</b>. Nehirde altın ele. Ödül ilanlarını takip et. Ya da… kanunun yanlış tarafında yaşa.`}</p>` + li([
         Tr('Bankadaki para ölünce kaybolmaz ve her doğum gününde %2 faiz kazanır. Mülklerin günlük geliri bankaya yatar.'),
       ]) },
-      { id: 'biz', ic: 'store', t: Tr('İşletmeler'), b: () => `<p>${Tr`Dükkân sahiplerinin bir kısmı dükkânını satar: tezgâhta ya da ilçe binasında satın al. İşletmeci işi yürütür, gelir kasada birikir. Çoğu işletme mal tüketir: toptancıdan, değirmenden ya da imalathaneden sandık alıp omzunda, atınla ya da ahırdan alacağın yük arabasıyla getir; ya da ahırdan bir nakliyeci tut, bu işi o yapsın. Boş arsalara yeni işletme kurabilirsin. Günlüğün İşlerim sekmesi hepsini gösterir.`}</p>` },
+      { id: 'biz', ic: 'store', t: Tr('İşletmeler'), b: () => li([
+        Tr`Dükkân sahiplerinin bir kısmı dükkânını satar: tezgâhta ya da ilçe binasında satın al; boş arsalara yenisini kurabilirsin. Dükkân sen yokken de çalışır. Her şeyi <b>İşletme Defteri</b>'nden (${Input.glyph('firm')}) yönetirsin; para kasada birikir, uğrayıp al ya da bankaya bağla.`,
+        Tr('Müşteri; fiyata, puana, tanınırlığa, ürün çeşidine, temizliğe, görünüme, rakiplere ve havaya bakar. Defterde kaçan müşterinin nedeni yazar: mal yoktu, pahalıydı ya da çok bekledi.'),
+        Tr('Her ürün depodaki gerçek maldan yapılır. Malı toptancı, nakliyecilerin ya da sen getirirsin; kendin taşımak en ucuzudur. Usta boş kaldıkça toptan mal da üretir; kendi değirmenin fırınına un verir.'),
+        Tr('Tezgâhtar kuyruğu kısaltır, usta üretimi ve kaliteyi artırır, hamal temizler, bekçi hırsızı caydırır. Emsalinin altında ücret alan mutsuz olur ve gider; işini yapan ustalaşır.'),
+        Tr('Donanım gerçekten işe yarar ve yıpranır: yazar kasa hızlandırır, buz dolabı bozulmayı azaltır, vitrin müşteri çeker. <b>Dükkânı Döşe</b> ile her şeyi kendin yerleştirirsin.'),
+        Tr('Dükkânında <b>Tezgâha Geç</b> dersen siparişleri kendin verirsin: hızlı ve doğru olursan bahşiş ve puan kazanırsın.'),
+      ]) },
+      { id: 'firm', ic: 'crate', t: Tr('Şirket ve Sözleşmeler'), b: () => li([
+        Tr`Ciro, sözleşme ve yüksek puan şirketini büyütür: her dükkâna ek çalışan, ek nakliyeci, aynı anda ${FIRM_LV[FIRM_LV.length - 1].con} sözleşmeye kadar, toptan malda %${Math.round(FIRM_LV[FIRM_LV.length - 1].disc * 100)} indirime kadar.`,
+        Tr('Ordu, demiryolu, oteller ve kilise piyasanın üstünde fiyatla mal ister. Sandıkları binanın kapısına götür ya da nakliyecine ver; süresini kaçırırsan cayma bedeli ödersin.'),
+        Tr('Mal fiyatları kasabadan kasabaya ve günden güne değişir. Piyasa sayfasında ucuz ve pahalı kasabaları görür, malı alıp satarak da kazanırsın.'),
+        Tr('Dolu kasa soyguncu çeker. Haber gelince yetişirsen haydutları dağıtıp kasanı kurtarırsın; bekçi, çelik kasa ve sigorta zararı azaltır.'),
+        Tr('Şirket kredisi günlük taksitle ödenir; art arda beş taksit ödenmezse banka bir dükkânına el koyar. Yıl dönümünde işletme vergisi kesilir.'),
+      ]) },
       { id: 'tycoon', ic: 'derrick', t: Tr('Tekel, Banka ve Petrol'), b: () => li([
         Tr`Her sektörde payın, bütün kasabalardaki o türden işletmelerin değerinden seninkilerin oranıdır. Payın %25'i geçince <b>güçlü</b>, %50'yi geçince <b>hakim</b>, %75'i geçince <b>tekel</b> olursun: o sektördeki işletmelerin %${Math.round((SECTOR_LV[1].inc - 1) * 100)} / %${Math.round((SECTOR_LV[2].inc - 1) * 100)} / %${Math.round((SECTOR_LV[3].inc - 1) * 100)} daha çok kazanır, toptan mal ucuzlar.`,
         Tr`Satmak istemeyen bir işletmeye teklif yapabilirsin: bedeli piyasa fiyatının ${dec(SECTOR_LV[0].offer)} katından başlar, hakimiyetin arttıkça ${dec(SECTOR_LV[3].offer)} katına iner. Hakim olduğun pazarda zorlanan rakipler ucuza satılığa çıkar.`,

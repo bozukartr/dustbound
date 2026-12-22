@@ -4635,4 +4635,7 @@ const TIPS = [
   'İpucu: Başarımlar kalıcı yetenekler (perk) kazandırır.',
   'İpucu: Evlenmek için önce bir mülk sahibi olmalısın.',
   'İpucu: Hızlı kullanım tuşu en uygun yiyeceği ya da ilacı kendiliğinden seçer.',
+  'İpucu: Dükkânında mal kalmadıysa müşteri eli boş gider; defterde nedeni yazar.',
+  'İpucu: Kendi değirmenin, kendi fırınına ucuza un verir.',
+  'İpucu: Tezgâha kendin geçersen bahşiş de senin olur.',
 ];

@@ -65,10 +65,10 @@ for (const m of html.matchAll(/<meta name="description" content="([^"]*)"/g)) co
 /* ---- 2) Veri tablolarındaki metinler: tabloları bir vm içinde yükle ---- */
 const noop = () => {}, el = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => '' : el), apply: () => el, construct: () => el });
 const ctx = vm.createContext({ console, window: el, document: el, navigator: { language: 'tr' }, localStorage: { getItem: () => null, setItem: noop }, requestAnimationFrame: noop, performance: { now: () => 0 }, Audio: el, Image: el, AudioContext: el, setTimeout: noop });
-const order = ['util', 'i18n', 'icons', 'data', 'input', 'touch', 'audio', 'world', 'sprites', 'entities', 'systems', 'townlife', 'npcmind', 'npcacts', 'hunters', 'ui', 'poker', 'estate', 'tycoon', 'influence', 'guards', 'cinema', 'fx'];
+const order = ['util', 'i18n', 'icons', 'data', 'bizdata', 'input', 'touch', 'audio', 'world', 'sprites', 'entities', 'systems', 'townlife', 'npcmind', 'npcacts', 'hunters', 'ui', 'bizui', 'poker', 'estate', 'tycoon', 'influence', 'guards', 'cinema', 'fx'];
 vm.runInContext(order.map(f => fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8').replace(/^'use strict';/, '')).join('\n;\n') + '\n;globalThis.__T = I18N.TABLES();', ctx, { filename: 'game.js' });
 const tableKeys = new Set();
-const human = s => /[A-Za-zÇĞİÖŞÜçğıöşü]{2,}/.test(s) && !/^[a-z][A-Za-z0-9_@]*$/.test(s) && !/^#[0-9a-f]+$/i.test(s) && !/^[A-Z0-9_]+$/.test(s);
+const human = s => /[A-Za-zÇĞİÖŞÜçğıöşü]{2,}/.test(s) && !/^[a-z][A-Za-z0-9_@]*$/.test(s) && !/^#[0-9a-f]+$/i.test(s) && !/^[A-Z0-9_]+$/.test(s) && !/^[a-z]+:[a-z_]+$/.test(s);   // g:hammer, gd:wood: simge adları
 const walk = (o, d) => { if (!o || typeof o !== 'object' || d > 6) return; for (const k of Object.keys(o)) { const v = o[k]; if (typeof v === 'string') { if (human(v)) tableKeys.add(v); } else walk(v, d + 1); } };
 for (const t of ctx.__T) walk(t, 0);
 
