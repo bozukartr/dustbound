@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Frontier's End</title>
-  <meta name="description" content="Frontier's End — 1890'lar Amerika'sında geçen 2D açık dünya hayatta kalma ve rol yapma oyunu.">
+  <meta name="description" content="Frontier's End — 1890'lar Amerika'sında geçen açık dünya hayatta kalma ve rol yapma oyunu.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'">
   <!-- telefon ve tablet: ana ekrana eklenince tam ekran ve yatay açılır (web/manifest.webmanifest) -->
   <link rel="manifest" href="web/manifest.webmanifest">
@@ -294,7 +294,7 @@
       <div id="map-cursor"></div>
     </div>
 
-    <!-- Ana menü: gerçek zamanlı gece kampı, film greni, süslü başlık, odak işaretli menü, son hayat kartı -->
+    <!-- Ana menü: alacakaranlıkta canlı kasaba ve kamp (js/menu-camp.js), afiş başlık, son hayatın plakası (Devam Et) ve menü -->
     <div id="mainmenu" class="screen hidden">
       <canvas id="menubg" aria-hidden="true"></canvas>
       <div class="mm-shade"></div>
@@ -302,14 +302,12 @@
       <div class="mm-inner">
         <div class="mm-title">
           <div class="mm-pre" data-i18n="— Amerika, 1890 —">— Amerika, 1890 —</div>
-          <h1>FRONTIER'S END</h1>
-          <div class="mm-rule"></div>
+          <h1><span>FRONTIER'S</span> <span class="mm-end">END</span></h1>
           <div class="mm-sub" data-i18n="Bir Batılının Hayatı">Bir Batılının Hayatı</div>
         </div>
         <div class="mm-items" id="mm-items"></div>
         <div class="mm-foot" id="mm-foot"></div>
       </div>
-      <div class="mm-card hidden" id="mm-card"></div>
       <!-- Wiki düğmesi: oyunun çevrimiçi rehberini (frontiersend) tarayıcıda açar -->
       <div class="mm-wiki nav" id="mm-wiki" role="button" tabindex="-1">
         <svg viewBox="0 0 64 64" aria-hidden="true">

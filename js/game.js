@@ -469,7 +469,7 @@ const G = {
   slotMetaNow(thumb = true) {
     const P = this.player, t = this.curTown ? this.world.towns.find(x => x.id === this.curTown) : null;
     const reg = this.world.regionAt ? this.world.regionAt(P.x, P.y) : null;
-    return { name: P.name, age: this.age, money: P.money, bg: this.background, diff: this.difficulty, day: this.day, year: this.year, place: t ? t.n : (reg ? (reg.n || reg) : ''), savedAt: Date.now(), playtime: Math.round(this.playtime), thumb: thumb ? this.slotThumb() : null, v: SAVE_V };
+    return { name: P.name, age: this.age, money: P.money, bg: this.background, diff: this.difficulty, day: this.day, year: this.year, place: t ? t.n : (reg ? (reg.n || reg) : ''), savedAt: Date.now(), playtime: Math.round(this.playtime), biz: (this.biz || []).length, thumb: thumb ? this.slotThumb() : null, v: SAVE_V };
   },
   /* Yuvanın küçük resmi: ekranda görünen alan, JPEG */
   slotThumb() {

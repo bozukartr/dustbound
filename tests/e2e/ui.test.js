@@ -152,11 +152,11 @@ module.exports = {
       t.ok(r.on && r.off, 'gri katman', r);
     });
 
-    await t.step('ana menü: süslü başlık, sürüm, son hayat kartı', async () => {
+    await t.step('ana menü: başlık, sürüm, son hayatın plakası', async () => {
       await p.evaluate(() => { G.saveGame(true); UI.closeAll(); UI.showMainMenu(); });
       await t.sleep(400);
-      const r = await p.evaluate(() => ({ items: [...document.querySelectorAll('#mm-items .mm-item')].map(n => n.dataset.id), card: !document.getElementById('mm-card').classList.contains('hidden'), name: document.querySelector('#mm-card .mmc-n').textContent, ver: document.querySelector('#mm-foot .mm-ver').textContent }));
-      t.eq(r.items.slice(0, 3), ['cont', 'load', 'new'], 'menü'); t.ok(r.card && r.name.length > 3, 'son hayat kartı', r); t.ok(/^v\d/.test(r.ver), 'sürüm', r.ver);
+      const r = await p.evaluate(() => ({ items: [...document.querySelectorAll('#mm-items .mm-item')].map(n => n.dataset.id), card: document.querySelector('.mm-hero').dataset.id === 'cont', name: document.querySelector('.mm-hero .mm-who').textContent, facts: document.querySelectorAll('.mm-hero .mm-facts span').length, ver: document.querySelector('#mm-foot .mm-ver').textContent }));
+      t.eq(r.items.slice(0, 3), ['cont', 'load', 'new'], 'menü'); t.ok(r.card && r.name.length > 3 && r.facts >= 2, 'son hayatın plakası (kişi, para, süre)', r); t.ok(/^v\d/.test(r.ver), 'sürüm', r.ver);
     });
   },
 };

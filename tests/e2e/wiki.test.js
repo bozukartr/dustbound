@@ -25,9 +25,9 @@ module.exports = {
       t.ok(r.nav, 'menüde yön tuşlarıyla seçilebilir');
       const items = await rect('#mm-items'), title = await rect('.mm-title h1', true);
       t.ok(!hit(w, items) && !hit(w, title), 'menü öğelerine ve başlığa değmez', { w, items, title });
-      // kayıt varken son hayat kartıyla da çakışmaz (sahte kayıt bilgisi yalnız ölçüm için)
-      const card = await p.evaluate(() => { const si = G.saveInfo; G.saveInfo = () => ({ name: 'Deneme', age: 30, money: 100, bg: 'farm', place: '', year: 1891, playtime: 60 }); UI.showMainMenu(); const b = document.getElementById('mm-card').getBoundingClientRect(); G.saveInfo = si; UI.showMainMenu(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; });
-      t.ok(!hit(await rect('#mm-wiki'), card), 'son hayat kartına değmez', card);
+      // kayıt varken son hayatın plakasıyla da çakışmaz (sahte kayıt bilgisi yalnız ölçüm için)
+      const card = await p.evaluate(() => { const si = G.saveInfo; G.saveInfo = () => ({ name: 'Deneme', age: 30, money: 100, bg: 'farm', place: '', year: 1891, playtime: 60 }); UI.showMainMenu(); const b = document.querySelector('.mm-hero').getBoundingClientRect(); G.saveInfo = si; UI.showMainMenu(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; });
+      t.ok(!hit(await rect('#mm-wiki'), card), 'son hayatın plakasına değmez', card);
     });
 
     await t.step('tıklanınca rehber oyunun diliyle açılır, düğme açıldığını söyler', async () => {
