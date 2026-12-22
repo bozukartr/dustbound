@@ -13,16 +13,16 @@ const GAME_ACTIONS = [
   { id: 'reload', n: 'Şarjör Değiştir' }, { id: 'melee', n: 'Yakın Dövüş' }, { id: 'crouch', n: 'Çömel / Gizlen' }, { id: 'deadeye', n: 'Odak (Ağır Çekim)' },
   { id: 'wheel', n: 'Silah Çarkı' }, { id: 'quick', n: 'Hızlı İyileş / Ye' }, { id: 'whistle', n: 'Atı Çağır' }, { id: 'lantern', n: 'Fener' },
   { id: 'mask', n: 'Maske Tak / Çıkar' }, { id: 'satchel', n: 'Çanta' }, { id: 'context', n: 'Seçenekler' }, { id: 'camp', n: 'Kamp Kur' }, { id: 'radar', n: 'Geniş Radar' }, { id: 'map', n: 'Harita' },
-  { id: 'journal', n: 'Günlük' }, { id: 'pause', n: 'Duraklat' }, { id: 'zoomIn', n: 'Yakınlaştır (Piksel Ölçeği +)' }, { id: 'zoomOut', n: 'Uzaklaştır (Piksel Ölçeği −)' },
+  { id: 'journal', n: 'Günlük' }, { id: 'firm', n: 'İşletme Defteri' }, { id: 'pause', n: 'Duraklat' }, { id: 'zoomIn', n: 'Yakınlaştır (Piksel Ölçeği +)' }, { id: 'zoomOut', n: 'Uzaklaştır (Piksel Ölçeği −)' },
 ];
 const DEFAULT_KB = {
   moveUp: ['KeyW'], moveDown: ['KeyS'], moveLeft: ['KeyA'], moveRight: ['KeyD'], sprint: ['ShiftLeft'], interact: ['KeyE'], work: ['KeyQ'], aim: ['Mouse2'], fire: ['Mouse0'],
   reload: ['KeyR'], melee: ['KeyF'], crouch: ['KeyC'], deadeye: ['AltLeft'], wheel: ['Tab'], quick: ['KeyT'], whistle: ['KeyH'], lantern: ['KeyL'],
-  mask: ['KeyV'], satchel: ['KeyI'], context: ['KeyX'], camp: ['KeyB'], radar: ['KeyN'], map: ['KeyM'], journal: ['KeyJ'], pause: ['KeyP'], zoomIn: ['Equal', 'NumpadAdd'], zoomOut: ['Minus', 'NumpadSubtract'],
+  mask: ['KeyV'], satchel: ['KeyI'], context: ['KeyX'], camp: ['KeyB'], radar: ['KeyN'], map: ['KeyM'], journal: ['KeyJ'], firm: ['KeyK'], pause: ['KeyP'], zoomIn: ['Equal', 'NumpadAdd'], zoomOut: ['Minus', 'NumpadSubtract'],
 };
 const DEFAULT_PAD = {
   sprint: PS.X, interact: PS.TRI, work: PS.R3, aim: PS.L2, fire: PS.R2, reload: PS.SQ, melee: PS.O, crouch: PS.L3, deadeye: PS.R3, wheel: PS.L1, quick: PS.R1,
-  whistle: PS.UP, lantern: PS.LEFT, mask: null, satchel: PS.RIGHT, context: PS.DOWN, camp: null, radar: null, map: PS.TP, journal: PS.SHARE, pause: PS.OPT, zoomIn: null, zoomOut: null,
+  whistle: PS.UP, lantern: PS.LEFT, mask: null, satchel: PS.RIGHT, context: PS.DOWN, camp: null, radar: null, map: PS.TP, journal: PS.SHARE, firm: null, pause: PS.OPT, zoomIn: null, zoomOut: null,
 };
 /* Her zaman geçerli ek tuşlar (değiştirilemez) */
 const FIXED_KB = { moveUp: ['ArrowUp'], moveDown: ['ArrowDown'], moveLeft: ['ArrowLeft'], moveRight: ['ArrowRight'], pause: ['Escape'] };

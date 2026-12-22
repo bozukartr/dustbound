@@ -467,7 +467,7 @@ const Juice = {
     const e = it.e || {}, liquid = (e.thirst > 0 && !e.hunger) || e.drunk;
     if (id === 'cigar' || id === 'cigarette') return ['smoke'];
     if (id === 'bandage') return ['bandage'];
-    if (id === 'liniment') return ['rub'];
+    if (id === 'liniment' || id === 'soap_bar') return ['rub'];
     if (id === 'smelling_salts') return ['salts'];
     if (id === 'antidote' || id === 'quinine') return ['pill'];
     if (/coffee|tea|soup|stew/.test(id)) return ['cup'];

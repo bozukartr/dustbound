@@ -86,11 +86,12 @@ const TycoonSystems = {
   secLv(type) { const k = this.secOf(type); return k ? this.sectors()[k].lv : 0; },
   /* Hakimiyetin gelir çarpanı (o sektördeki işletmelerin) */
   secIncMul(type) { return SECTOR_LV[this.secLv(type)].inc; },
+  typeUses(t, g) { return t === 'warehouse' ? GOODS[g].src.some(s => s[0] === 'warehouse') : (PRODS[t] || []).some(p => p.r[g]); },
   /* Toptan malın çarpanı: malı tüketen sektörlerden en güçlü olanının indirimi */
   secGoodsMul(g) {
     let m = 1;
     const S = this.sectors();
-    for (const k in SECTORS) if (SECTORS[k].types.some(t => BIZ[t] && BIZ[t].goods === g)) m = Math.min(m, SECTOR_LV[S[k].lv].goods);
+    for (const k in SECTORS) if (SECTORS[k].types.some(t => this.typeUses(t, g))) m = Math.min(m, SECTOR_LV[S[k].lv].goods);
     return m;
   },
   /* b'yi alırsan sektördeki payın ve basamağın */
@@ -658,7 +659,9 @@ const TycoonSystems = {
     const up = s => s.toLocaleUpperCase(lang), low = s => s.toLocaleLowerCase(lang), cap = s => s.charAt(0).toLocaleUpperCase(lang) + s.slice(1);
     const x = e.x && SECTORS[e.x] ? SECTORS[e.x].n : '', b = e.b && BUILDINGS[e.b] ? BUILDINGS[e.b].n : '', p = this.player ? this.player.name : '';
     const c = e.c !== undefined ? OIL_COS[e.c] || '' : '';
-    const f = s => s.replace(/\{p\}/g, p).replace(/\{X\}/g, up(x)).replace(/\{x\}/g, low(x)).replace(/\{K\}/g, up(t.n)).replace(/\{k\}/g, t.n)
+    // {q}: işletmenin adı ya da piyasa haberinin metni (js/bizfirm.js)
+    const q = e.v === 'piyasa' ? MARKET_NEWS[e.q].t : e.q || '';
+    const f = s => s.replace(/\{q\}/g, q).replace(/\{Q\}/g, up(q)).replace(/\{p\}/g, p).replace(/\{X\}/g, up(x)).replace(/\{x\}/g, low(x)).replace(/\{K\}/g, up(t.n)).replace(/\{k\}/g, t.n)
       .replace(/\{B\}/g, up(b)).replace(/\{b\}/g, low(b)).replace(/\{m\}/g, e.m !== undefined ? fmtMoney(e.m) : '').replace(/\{c\}/g, c);
     return { h: up(f(N.h)), t: cap(f(N.t)), s: cap(f(N.s)), good: !!N.good, y: e.y, town: t, eco: true };
   },

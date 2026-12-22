@@ -99,6 +99,7 @@ const HY = (() => {
     rect(x0, y0, w, h, (x, y) => (x === x0 || x === x0 + w - 1 || y === y0 || y === y0 + h - 1) ? shT(bg, -0.45) : bg, facadeH(baseW), SOUTH);
     const fc = signText.c || (signText.c = makeCanvas(256, 32)), c = fc.getContext('2d', { willReadFrequently: true });
     c.clearRect(0, 0, 256, 32); c.font = 'bold 12px monospace'; c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillStyle = '#fff';
+    for (let px = 12; px > 6 && c.measureText(txt).width > w - 4; px--) c.font = `bold ${px}px monospace`;   // uzun dükkân adı levhaya sığana dek küçülür
     c.fillText(txt, 128, 16);
     const d = c.getImageData(0, 0, 256, 32).data, tw = c.measureText(txt).width, sx0 = Math.round(128 - tw / 2), ox = x0 + Math.round((w - tw) / 2), oy = y0 + Math.round(h / 2) - 16;
     for (let y = 0; y < 32; y++) for (let x = Math.max(0, sx0 - 1); x < Math.min(256, sx0 + tw + 1); x++) if (d[(y * 256 + x) * 4 + 3] > 120) {
@@ -527,7 +528,7 @@ const HY = (() => {
     yield* roofGable(X, Y, Wd, wy, FW, roof, id, h, snowy, b.type !== 'station', step, C.x ? C.x.ro : 'shingle');
     yield* step();
     // sahte cephe ve tabela
-    const txt = b.type === 'property' ? (b.owned ? 'HOME' : 'FOR SALE') : SIGN_TEXT[b.type];
+    const txt = signOf(b);
     if (!d.church && !WESTERN_SKIP.has(b.type) && !d.ruin) {
       const fh = 12 + (d.tall ? 6 : 0), top = wy - fh;
       yield* bands(xL, by(top), xR - xL, yTop - by(top), (x, y) => {
@@ -540,7 +541,7 @@ const HY = (() => {
         return c;
       }, facadeH(base), SOUTH, step);
       if (txt) { const sw = Math.min(Wd - 8, txt.length * 4.6 + 6); signText(txt, bx(X + Wd / 2 - sw / 2), by(top + 1), Math.round(sw * S), 18, rgb(d.sign || '#c9a45c'), rgb('#1a120c'), base); }
-    } else if (txt) { const sw = txt.length * 4.6 + 6; signText(txt, bx(X + Wd / 2 - sw / 2), by(wy - 9), Math.round(sw * S), 16, rgb(d.sign || '#c9a45c'), rgb('#1a120c'), base); }
+    } else if (txt) { const sw = Math.min(Wd + 4, txt.length * 4.6 + 6); signText(txt, bx(X + Wd / 2 - sw / 2), by(wy - 9), Math.round(sw * S), 16, rgb(d.sign || '#c9a45c'), rgb('#1a120c'), base); }
     yield* step();
     if (d.church) {
       const cx = X + Wd / 2, ry0 = Y - 8;
@@ -660,7 +661,7 @@ const HY = (() => {
     rect(chx, by(ry0 + 3), 14, 22, (x, y) => (y - by(ry0 + 3)) < 4 ? rgb('#3a2420') : (((y >> 1) + ((x >> 2) % 2)) % 2 ? rgb('#7a3e2e') : rgb('#6a3426')), FW + 12, [0, 0.3, 0.95]);
     if (d.tall) rect(bx(X + Wd / 2 - 10), by(ry0 - 6), 40, 14, (x, y) => (y - by(ry0 - 6) < 3 || y - by(ry0 - 6) > 11) ? trim : rgb('#4e5058'), FW + 6, SOUTH);
     // tabela: kapının üstünde koyu levha
-    const txt = b.type === 'property' ? (b.owned ? 'HOME' : 'FOR SALE') : SIGN_TEXT[b.type];
+    const txt = signOf(b);
     if (txt) { const sw = Math.min(Wd - 6, txt.length * 4.6 + 8); signText(txt, bx(X + Wd / 2 - sw / 2), by(mid - 9), Math.round(sw * S), 16, rgb('#1e2a24'), rgb('#ead490'), base); }
     // malikanenin revaklı girişi, kulübün kapı saçağı ve fenerleri (klasik çizimden keskinleştirilir; fener camları gece yanar)
     if (b.type === 'mansion' || b.type === 'club') {

@@ -1,17 +1,12 @@
 'use strict';
 /* ==========================================================
    FRONTIER'S END — işletmeler (G nesnesine eklenir)
-   - Kasabadaki dükkânları sahibinden satın al; eski sahibi
-     işletmeci olarak kalır. Satılık arsaya yeni işletme kur.
-   - Her işletmenin bir işletmecisi, stoğu ve kasası vardır.
-     Sen kasada durmazsın: gelir kasada birikir, uğrayıp alırsın
-     (istersen %10 kesintiyle doğrudan bankaya aktarılır).
-   - Mal tüketen işletmeler toptan mal ister: toptancıdan,
-     değirmenden, imalathaneden sandık alıp omzunda, atınla ya
-     da kendi yük arabanla getirirsin. Stok boşsa işletme
-     gelirinin yalnız %30'unu kazanır.
-   - Kendi zincirin (değirmen → fırın, imalathane → saloon)
-     malı ucuzlatır ve beslediği işletmenin gelirini artırır.
+   - Kasabadaki dükkânları sahibinden satın al; eski sahibi yönetici olarak kalır. Satılık arsaya yeni işletme kur.
+   - Bu dosya alım satımı, arsa inşaatını, toptan malın elle taşınmasını (omuz, at, yük arabası) ve kaydı tutar.
+     Dükkânın içi (ürün, raf, müşteri, üretim, sipariş, günlük defter): js/bizcore.js. Çalışan, olay, sözleşme, kredi
+     ve şirket: js/bizfirm.js. Arayüz: js/bizui.js. Tablolar: js/bizdata.js.
+   - Mal kaynağı üç türlüdür (z.src): toptancı sabah kapıya getirir (pahalı), nakliyecilerin taşır, ya da sen getirirsin.
+     Kendi zincirin (değirmen → fırın, imalathane → saloon) malı doğrudan deposundan gönderir.
    ========================================================== */
 
 /* ---------------- Yerdeki mal sandığı ---------------- */
@@ -40,30 +35,14 @@ const BizSystems = {
   /* zor durumdaki rakip ucuza satar (js/tycoon.js) */
   bizPrice(b) { return Math.round(BIZ[b.type].p * this.bizTownMul(this.bizTown(b.town)) * (this.bizDistress(b) ? DISTRESS_MUL : 1) / 5) * 5; },
   bizBuildPrice(type, town, tier = 'std') { return Math.round(BIZ[type].p * 0.9 * this.bizTownMul(town) * BUILD_TIERS[tier].k / 5) * 5; },
-  /* Bir mal türünün asıl üreticisi oyuncuya ait mi (zincir) */
-  bizChain(g) {
-    const src = GOODS[g].src[0][0];
-    return this.biz.some(z => z.type === src && !z.site);
-  },
-  bizStockWord(z) {
-    const B = BIZ[z.type];
-    if (!B.goods) return Tr('gerekmez');
-    const f = z.stock / B.cap;
-    return f > 0.5 ? Tr('dolu') : f > 0.15 ? Tr('azalıyor') : Tr('boş');
-  },
-  bizStockCls(z) {
-    const B = BIZ[z.type];
-    if (!B.goods) return 'ok';
-    const f = z.stock / B.cap;
-    return f > 0.5 ? 'ok' : f > 0.15 ? 'mid' : 'low';
-  },
-  /* Beklenen günlük brüt gelir (stok dolu varsayımıyla) */
-  bizDailyEst(z) {
-    if (z.fin) return z.fin.avg || 0;   // banka: son günlerin ortalama kârı (js/tycoon.js)
-    const B = BIZ[z.type], t = this.bizTown(z.town);
-    return B.inc * this.bizTownMul(t) * MGR_TRAITS[z.mgr.trait].inc * (B.goods && this.bizChain(B.goods) ? 1.2 : 1) * this.secIncMul(z.type);
-  },
-  bizName(z) { const b = this.bizBuilding(z); return b ? b.name : BUILDINGS[z.type].n; },
+  /* Bir malı üreten ya da toptan tutan kendi işletmelerin (zincir) */
+  bizMakers(g) { return this.biz.filter(z => !z.site && !z.fin && (z.type === 'warehouse' ? this.bizTakes(z, g) : (PRODS[z.type] || []).some(p => p.out === g || (p.by && p.by[g])))); },
+  bizChain(g) { return this.bizMakers(g).length > 0; },
+  /* Kendi deposundan verilebilecek sandık: üreticide saklanacak paydan artanı, toptancıda bir sandık dışında hepsi */
+  bizSpare(z, g) { return Math.max(0, Math.floor((z.g[g] || 0) - (z.type === 'warehouse' ? 0 : Math.min(1, z.exp[g] === undefined ? 1 : z.exp[g])) + 0.001)); },
+  bizStockWord(z) { const f = this.bizFillness(z); return f > 0.6 ? Tr('dolu') : f > 0.3 ? Tr('azalıyor') : Tr('boş'); },
+  bizStockCls(z) { const f = this.bizFillness(z); return f > 0.6 ? 'ok' : f > 0.3 ? 'mid' : 'low'; },
+  bizName(z) { if (z.nm) return z.nm; const b = this.bizBuilding(z); return b ? b.name : BUILDINGS[z.type].n; },
 
   /* ---------------- satın alma ---------------- */
   newManager(R) {
@@ -80,45 +59,19 @@ const BizSystems = {
     const kr = this.keeperOf(b);
     const mgr = this.newManager(hash2(b.id, 29, this.seed % 7919));
     if (kr) { mgr.name = kr.name; mgr.res = true; }
-    const B = BIZ[b.type];
-    this.biz.push({ bid: b.id, dk: b.dkey, type: b.type, town: b.town, stock: B.goods ? B.cap * 0.5 : 0, cash: 0, mgr, since: this.day, bank: false, total: 0, last: 0 });
+    this.biz.push(this.bizNew({ bid: b.id, dk: b.dkey, type: b.type, town: b.town, mgr }));
     this.stat('businesses', 1);
     this.addHonor(1);
     this.tyBought(this.biz[this.biz.length - 1]);
     Audio_.ui('cash');
     UI.toast(Tr('İşletme Satın Alındı'), kr ? Tr`${b.name} artık senin. ${kr.name} işletmeci olarak kalıyor.` : Tr`${b.name} artık senin.`, 'ok');
-    this.hintOnce('biz', Tr`İşletmen kendi kendine çalışır; kasada durman gerekmez. Gelir kasada birikir: tezgâha uğrayıp <b>kasayı al</b>. ${B.goods ? Tr`Bu işletme <b>${GOODS[B.goods].n}</b> tüketir: toptancıdan ya da üreticiden alıp getir, stok boşalırsa gelir düşer.` : ''}`, 12);
+    this.bizIntro();
     return true;
   },
 
-  /* ---------------- günlük hesap ---------------- */
-  bizDaily() {
-    let sum = 0, bank = 0, empty = 0, skim = false;
-    for (const z of this.biz) {
-      if (z.site || z.fin) continue;   // bankanın hesabı js/tycoon.js'te
-      const B = BIZ[z.type];
-      let inc = this.bizDailyEst(z);
-      if (B.goods) {
-        const f = z.stock >= B.use ? 1 : 0.3 + 0.7 * (z.stock / B.use);
-        if (f < 1) empty++;
-        inc *= f;
-        z.stock = Math.max(0, z.stock - B.use);
-      }
-      inc *= rnd(0.85, 1.15);
-      const T = MGR_TRAITS[z.mgr.trait];
-      if (T.skim && chance(T.skim)) { inc *= 0.6; skim = true; z.skimmed = (z.skimmed || 0) + 1; }
-      z.last = inc; z.total += inc;
-      if (z.bank) { bank += inc * 0.9; this.bank += inc * 0.9; }
-      else z.cash += inc;
-      sum += inc;
-    }
-    if (!sum) return;
-    this.stats.earned += sum;
-    this.stat('bizEarned', sum);
-    UI.feed(Tr`🏪 İşletmelerin dün ${fmtMoney(sum)} kazandı${bank ? Tr` (${fmtMoney(bank)} bankaya)` : ''}.`);
-    if (empty) UI.feed(Tr`📦 ${empty} işletmenin stoğu azaldı ya da bitti. Mal getirmen gerek.`, 'warn');
-    if (skim && chance(0.5)) UI.feed(Tr('Bir işletmende kasa beklenenden az çıktı...'), 'warn');
-  },
+  bizIntro() { this.hintOnce('biz', Tr`Dükkânın sen yokken de çalışır: müşteri gelir, mal eksilir, para kasada birikir. <b>${Input.glyph('firm')} İşletme Defteri</b>'nden fiyatları, siparişi, çalışanları ve donanımı yönet; tezgâha uğrayıp <b>kasayı al</b>.`, 13); },
+
+  /* ---------------- inşaat ve kasa ---------------- */
   /* Arsa inşaatları: süresi dolan binayı dikip işletmeyi açar */
   bizBuildTick() {
     for (const z of this.biz) {
@@ -126,7 +79,7 @@ const BizSystems = {
       const lot = this.world.lots.find(l => l.id === z.lot);
       if (!lot) continue;
       const b = this.world.buildOnLot(lot, z.type, z.tier);
-      z.site = false; z.bid = b.id; z.stock = 0;
+      z.site = false; z.bid = b.id; z.g = null; this.bizNorm(z); this.bizStarter(z, 1.2); this.bizTouch(z);   // ilk mallar inşaatla gelir
       this.world.buildMapImage(true);
       this.tyBought(z);
       UI.toast(Tr('İnşaat Bitti'), Tr`${b.name} kapılarını açtı. İşletmecin ${z.mgr.name} seni bekliyor.`, 'ok');
@@ -148,26 +101,31 @@ const BizSystems = {
   },
 
   /* ---------------- toptan mal ---------------- */
-  /* Bu binada satılan mallar: [{ g, p }] */
+  /* Bu binada satılan mallar: [{ g, p, own }]. Kendi işletmende deposundaki mal, bedelsiz alınır (own: kaç sandık) */
   goodsAt(b) {
     const out = [];
     if (b.shut) return out;
+    const z = this.bizOf(b);
+    if (z) { if (!z.site && !z.fin) for (const g in GOODS) { const n = GOODS[g].src.length ? Math.floor((z.g[g] || 0) + 0.001) : 0; if (n > 0) out.push({ g, p: 0, own: n }); } return out; }
     for (const g in GOODS) {
       const s = GOODS[g].src.find(x => x[0] === b.type);
       if (!s) continue;
-      let p = GOODS[g].p * s[1];
-      const z = this.bizOf(b);
-      if (z && GOODS[g].src[0][0] === b.type) p *= 0.3;   // kendi üretimin: yalnızca maliyet
-      p *= this.secGoodsMul(g);   // hakim olduğun pazarda tedarikçi indirim yapar (js/tycoon.js)
-      out.push({ g, p: Math.round(p * 100) / 100 });
+      // kasabaya ve güne göre değişir; hakim olduğun pazarda tedarikçi indirim yapar (js/tycoon.js)
+      out.push({ g, p: bizR2(this.goodTown(g, b.town) * s[1] * this.secGoodsMul(g) * (1 - FIRM_LV[this.firmLv()].disc)) });
     }
     return out;
   },
-  /* Oyuncunun işletmelerinin ihtiyaç duyduğu mallar */
+  /* İşletmelerinin eksiği: iki günlüğün altına düşen mallar */
   goodsNeeded() {
     const need = {};
-    for (const z of this.biz) { const B = BIZ[z.type]; if (B.goods && !z.site) need[B.goods] = (need[B.goods] || 0) + Math.max(0, Math.ceil(B.cap - z.stock)); }
+    for (const z of this.biz) { if (z.site || z.fin) continue; for (const s of this.bizShort(z, 2)) need[s.g] = (need[s.g] || 0) + Math.max(1, Math.ceil(s.need * 3 - (z.g[s.g] || 0))); }
     return need;
+  },
+  /* Haritada: bu malı satan en yakın yer */
+  goodsSource(g, x, y) {
+    let best = null, bd = 1e18;
+    for (const b of this.world.buildings) { if (b.shut || !GOODS[g].src.some(s => s[0] === b.type) || this.bizOf(b)) continue; const d = dist2(x, y, b.door.x, b.door.y); if (d < bd) { bd = d; best = b; } }
+    return best;
   },
   myWagonNear(x, y, r = 90) { const w = this.myWagon; return w && !w.remove && dist(w.x, w.y, x, y) < r ? w : null; },
   /* Kendi yük arabanın herhangi bir yanına (atlar, gövdenin önü ya da arkası) r px'ten yakın mı */
@@ -181,7 +139,9 @@ const BizSystems = {
   wagonUsed(w) { return w.crates.length + (w.load ? w.load.length : 0); },
   /* Satın alınan sandıkları yerleştir: önce yakındaki yük arabası, sonra at, sonra omuz, kalanı kapının önüne */
   buyGoods(b, g, p, n) {
-    if (!this.spend(p * n)) return;
+    const own = this.bizOf(b);
+    if (own) { n = Math.min(n, Math.floor((own.g[g] || 0) + 0.001)); if (n < 1) return; own.g[g] -= n; own._pk = 0; }
+    else if (!this.spend(p * n)) return;
     const P = this.player, w = this.myWagonNear(b.door.x, b.door.y, 120), h = this.nearHorse(160);
     let toW = 0, toH = 0, toP = 0, toG = 0;
     for (let k = 0; k < n; k++) {
@@ -202,49 +162,47 @@ const BizSystems = {
     Audio_.thud(0.25);
     this.hintOnce('crate', Tr`Sandığı kendi işletmenin kapısına ya da tezgâhına götür ve <b>Teslim Et</b>. Atın 2, yük araban ${WAGON_CAP} sandık taşır; araba ahırdan alınır.`, 10);
   },
-  /* b işletmesine gidebilecek yakındaki sandıklar: [{ from, e|g }] */
+  /* b işletmesine gidebilecek yakındaki yük: [{ g, from, … }]; et alan dükkâna leş de olur */
   deliverables(b) {
     const z = this.bizOf(b);
-    if (!z || z.site) return [];
-    const B = BIZ[z.type];
-    if (!B.goods) return [];
-    const P = this.player, out = [];
-    const ok = (g) => g === B.goods;
-    if (P.carry && P.carry.kind === 'crate' && ok(P.carry.g)) out.push({ from: 'p', e: P.carry });
-    if (P.carry && B.goods === 'meat' && P.carry.kind === 'animal' && P.carry.dead) out.push({ from: 'p', e: P.carry, meat: true });
-    const h = this.nearHorse(200);
-    if (h) for (const e of h.load) if ((e.kind === 'crate' && ok(e.g)) || (B.goods === 'meat' && e.kind === 'animal' && e.dead)) out.push({ from: 'h', h, e, meat: e.kind === 'animal' });
-    const w = this.myWagonNear(b.door.x, b.door.y, 140);
-    if (w) w.crates.forEach((g, k) => { if (ok(g)) out.push({ from: 'w', w, g }); });
-    if (w && B.goods === 'meat') for (const e of w.load) if (e.kind === 'animal' && e.dead) out.push({ from: 'h', h: w, e, meat: true });   // kasada leş
+    if (!z || z.site || z.fin) return [];
+    const out = this.cratesNear(b).filter(it => this.bizTakes(z, it.g)), P = this.player;
+    if (!this.bizTakes(z, 'meat')) return out;
+    const dead = (e) => e && e.kind === 'animal' && e.dead, h = this.nearHorse(200), w = this.myWagonNear(b.door.x, b.door.y, 140);
+    if (dead(P.carry)) out.push({ g: 'meat', from: 'p', meat: P.carry });
+    if (h) for (const e of h.load) if (dead(e)) out.push({ g: 'meat', from: 'h', h, e, meat: e });
+    if (w) for (const e of w.load) if (dead(e)) out.push({ g: 'meat', from: 'h', h: w, e, meat: e });
     return out;
   },
   deliverGoods(b) {
-    const z = this.bizOf(b), B = BIZ[z.type], P = this.player;
-    const list = this.deliverables(b);
-    let n = 0;
-    for (const it of list) {
-      if (z.stock >= B.cap - 0.01) break;
-      const v = it.meat ? (it.e.def.len >= 9 ? 1 : 0.5) : 1;
-      z.stock = Math.min(B.cap, z.stock + v); n += v;
-      if (it.from === 'p') P.carry = null;
-      else if (it.from === 'h') { const k = it.h.load.indexOf(it.e); if (k >= 0) it.h.load.splice(k, 1); }
-      else { const k = it.w.crates.indexOf(it.g); if (k >= 0) it.w.crates.splice(k, 1); }
+    const z = this.bizOf(b), got = {};
+    let n = 0, full = false;
+    for (const it of this.deliverables(b)) {
+      const v = it.meat ? (it.meat.def.len >= 9 ? 1 : 0.5) : 1;
+      if (this.depotFree(z) < v * 0.5) { full = true; break; }
+      this.crateTake(it); z.g[it.g] = (z.g[it.g] || 0) + v; got[it.g] = (got[it.g] || 0) + v; n += v;
     }
-    if (!n) { UI.feed(z.stock >= B.cap - 0.01 ? Tr('Depo dolu, daha fazla mal alamaz.') : Tr('Yakında bu işletmeye uygun mal yok.'), 'warn'); return; }
+    if (!n) { UI.feed(full ? Tr('Depo dolu, daha fazla mal alamaz.') : Tr('Yakında bu işletmeye uygun mal yok.'), 'warn'); return 0; }
+    z._pk = 0;
     Audio_.thud(0.3);
-    this.skillXp('strength', 1);
-    UI.feed(Tr`📦 ${b.name}: ${n} ${GOODS[B.goods].n} teslim edildi. Stok ${this.bizStockWord(z)}.`);
+    this.skillXp('strength', 1); this.firmXp(n * 0.5);
+    UI.feed(Tr`📦 ${this.bizName(z)}: ${Object.keys(got).map(g => got[g] + ' ' + GOODS[g].n).join(', ')} teslim edildi. Depo ${Math.round(this.depotUsed(z))}/${this.depotCap(z)}.`);
+    return n;
   },
   /* Omuzdaki sandık için ek eylemler (taşıma menüsü; Arabaya Yükle her yük için: carryInteraction) */
   bizCarryActions(e, acts) {
     const P = this.player, W = this.world;
     const b = W.buildingAtPx(P.x, P.y) || W.buildings.find(bb => dist2(bb.door.x, bb.door.y, P.x, P.y) < 40 * 40);
-    const z = this.bizOf(b);
-    if (z && !z.site) {
-      if (BIZ[z.type].goods === e.g) acts.unshift({ n: Tr`Teslim Et: ${b.name}`, fn: () => this.deliverGoods(b) });
-      else acts.push({ n: Tr('Bu işletme bu malı kullanmaz'), fn: () => UI.feed(Tr`${b.name} ${BIZ[z.type].goods ? GOODS[BIZ[z.type].goods].n : Tr('mal')} istiyor.`, 'warn') });
+    if (!b) return;
+    const z = this.bizOf(b), c = this.conAt(b);
+    if (c && c.g === e.g) { acts.unshift({ n: Tr`Siparişi Teslim Et: ${c.who}`, fn: () => this.conDeliver(c, b) }); return; }
+    if (z && !z.site && !z.fin) {
+      if (this.bizTakes(z, e.g)) acts.unshift({ n: Tr`Teslim Et: ${this.bizName(z)}`, fn: () => this.deliverGoods(b) });
+      else acts.push({ n: Tr('Bu işletme bu malı kullanmaz'), fn: () => UI.feed(Tr`${this.bizName(z)} şunları kullanır: ${this.bizGoods(z).slice(0, 5).map(g => GOODS[g].n).join(', ')}.`, 'warn') });
+      return;
     }
+    const q = this.goodsBuyer(b, e.g);
+    if (q && this.isOpen(b)) acts.push({ n: Tr`Toptan Sat (${fmtMoney(this.goodsBuyPrice(b, e.g))})`, fn: () => this.sellGoods(b, e.g, 1) });
   },
   /* Omuzdaki yük arabanın kasasına: mal sandığı (işletmeye teslim için sayılır) ya da post, leş, ceset, bağlı kişi */
   stowOnWagon(w) {
@@ -269,10 +227,11 @@ const BizSystems = {
   /* At ya da araba üstünden, kendi işletmenin kapısında: malı boşalt */
   bizRidingActions(acts) {
     const P = this.player, W = this.world;
-    const b = W.buildings.find(bb => dist2(bb.door.x, bb.door.y, P.x, P.y) < 70 * 70 && this.bizOf(bb));
+    const b = W.buildings.find(bb => dist2(bb.door.x, bb.door.y, P.x, P.y) < 70 * 70 && (this.bizOf(bb) || this.conAt(bb)));
     if (!b) return;
-    const n = this.deliverables(b).length;
-    if (n) acts.push({ n: Tr`Malı Boşalt: ${b.name} (${n})`, fn: () => this.deliverGoods(b) });
+    const c = this.conAt(b), n = this.deliverables(b).length;
+    if (c && this.cratesNear(b).some(it => it.g === c.g)) acts.push({ n: Tr`Siparişi Teslim Et: ${c.who}`, fn: () => this.conDeliver(c, b) });
+    if (n) acts.push({ n: Tr`Malı Boşalt: ${this.bizName(this.bizOf(b))} (${n})`, fn: () => this.deliverGoods(b) });
   },
 
   /* ---------------- yük arabası ---------------- */
@@ -340,7 +299,7 @@ const BizSystems = {
     return true;
   },
   /* Bu arsaya sığan işletme türleri */
-  lotTypes(lot) { return Object.keys(BIZ).filter(k => BUILDINGS[k].w <= lot.w && BUILDINGS[k].h <= lot.h); },
+  lotTypes(lot) { return Object.keys(BIZ).filter(k => TIER_PLANS[k] && BUILDINGS[k].w <= lot.w && BUILDINGS[k].h <= lot.h); },
   startBuild(lot, type, tier = 'std') {
     if (!BUILD_TIERS[tier]) return false;
     const why = this.bizBuildWhy(type, lot);
@@ -348,7 +307,7 @@ const BizSystems = {
     const t = this.bizTown(lot.town), pr = this.bizBuildPrice(type, t, tier);
     if (!this.spend(pr)) return false;
     const mgr = this.newManager();
-    this.biz.push({ lot: lot.id, bid: -1, site: true, ready: this.day + BUILD_DAYS, type, tier, town: lot.town, stock: 0, cash: 0, mgr, since: this.day, bank: false, total: 0, last: 0 });
+    this.biz.push(this.bizNew({ lot: lot.id, bid: -1, site: true, ready: this.day + BUILD_DAYS, type, tier, town: lot.town, mgr }));
     this.world.lotSite(lot);
     this.stat('businesses', 1);
     Audio_.ui('cash');
@@ -372,13 +331,16 @@ const BizSystems = {
     const w = this.myWagon;
     const ground = this.ents.filter(e => e.kind === 'crate' && !e.remove).map(e => ({ x: Math.round(e.x), y: Math.round(e.y), g: e.g }));
     const c = this.myCar;
-    return { list: this.biz, lots: this.lotsOwned, wagon: w ? { x: Math.round(w.x), y: Math.round(w.y), ang: w.ang, crates: w.crates, load: (w.load || []).map(e => this.serCarry(e)), riding: this.player.riding === w } : null, ground,
+    return { list: this.biz.map(z => this.bizPack(z)), firm: this.firm, gbuy: this.gBuy, lots: this.lotsOwned, wagon: w ? { x: Math.round(w.x), y: Math.round(w.y), ang: w.ang, crates: w.crates, load: (w.load || []).map(e => this.serCarry(e)), riding: this.player.riding === w } : null, ground,
       car: c ? { x: Math.round(c.x), y: Math.round(c.y), ang: c.ang, riding: this.player.riding === c } : null };
   },
   loadBiz(d) {
     if (!d) return;
-    this.biz = d.list || []; this.lotsOwned = d.lots || [];
+    this.lotsOwned = d.lots || []; this.gBuy = d.gbuy || null;
+    this.firm = Object.assign(this.firmInit(), d.firm);
+    this.biz = d.list || [];
     this.bizApplyWorld();
+    this._bizOld = !d.firm && this.biz.length > 0;   // işletme güncellemesinden önceki kayıt: yeni düzene bizReady geçirir
     if (d.wagon) {
       const w = this.spawnMyWagon(d.wagon.x, d.wagon.y, d.wagon.ang || 0, d.wagon.crates || []);
       w.load = (d.wagon.load || []).map(x => this.deserCarry(x));

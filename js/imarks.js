@@ -93,7 +93,7 @@ const InteractMarks = {
   /* görünmez mi: ayar, oyun durumu ve oyuncunun hâli (her karede bakılır, ucuz) */
   hidden() {
     const P = G.player;
-    if (G.settings.imarks === false || G.state !== 'play' || !P || P.dead || G.cine || G.binoc || G.homeEdit) return true;   // evi düzenlerken (js/homestead.js) eşyaların üstünde işaret yok
+    if (G.settings.imarks === false || G.state !== 'play' || !P || P.dead || G.cine || G.binoc || G.homeEdit || G.counter) return true;   // evi düzenlerken (js/homestead.js) eşyaların üstünde işaret yok
     if (UI.isModal() || UI.state === 'fade' || UI.mapShown()) return true;
     if (P.riding || P.carry || P.passenger || P.aiming || P.deadeye || P.rope) return true;
     if (G.law && G.law.level > 0) return true;

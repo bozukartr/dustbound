@@ -1049,7 +1049,7 @@ const TownLifeSystems = {
     };
     if (r.record?.to && this.hour >= 17) return { act:'away' };
     if (r.occ === 'keeper') {
-      const shift = this.bizOf(r.work) ? this.hour >= 6 && this.hour < 22 : this.hour >= a.start && this.hour < a.end;
+      const oz = this.bizOf(r.work), shift = oz ? this.shopHours(r.work) : this.hour >= a.start && this.hour < a.end;   // kendi dükkânının saati (z.hrs)
       if (shift && this.shopHours(r.work) && !r.work.def.lock) return { act:'in', b:r.work };
       return home;
     }
@@ -1140,6 +1140,7 @@ const TownLifeSystems = {
       const key = plan.act + ':' + (plan.b ? plan.b.id : '');
       if (e) {
         if (e.staffOf) continue;   // tezgâhtaki esnaf: dükkân kapanınca townStaff çıkarır
+        if (e.shopFor !== undefined) { this.lifeExtras(e, t); continue; }   // oyuncunun dükkânına çağrılan müşteri: işi bitene dek (js/bizcore.js)
         if (e.planKey !== key) {
           e.plan = plan; e.planKey = key; e.goal = null; e.nav = null; e.carry2 = null; e.goalFails = 0;
           if (e.seatB) {
@@ -1227,7 +1228,7 @@ const TownLifeSystems = {
       this.standTick(e, dt, 0.5);   // sigara, saat, kaşınma, gerinme...
       return;
     }
-    if (e.browseB) { this.browseDone(e); if (e.remove) return; }
+    if (e.browseB) { this.browseDone(e); if (e.remove || e.browseB) return; }   // browseB sürüyorsa tezgâhta sırada bekliyor
     if (!p) { e.mv = 0; return; }
     if (!e.goal) this.pickGoal(e);
     const g = e.goal;
@@ -1237,6 +1238,7 @@ const TownLifeSystems = {
     const a = this.personalDay(r);
     if (a.hurry && this.hour < 11 && ['haul','in','away','school','sweep','news'].includes(p.act)) sp *= 1.43;
     else if (a.relax && p.act === 'stroll') sp *= .83;
+    if (e.shopFor !== undefined) sp *= 1.35;
     if ((env.rain || 0) > 0.3 && r.occ !== 'elder') sp *= 1.4;   // yağmurda acele eder
     const res = this.navStep(e, g.x, g.y, dt, sp * (o.kid ? 1.1 : 1), { near: g.kind === 'door' || g.kind === 'gate' ? 7 : g.kind === 'sit' ? 9 : 5, enter: g.kind === 'inside' || g.kind === 'sit' });
     if (res === 'arrived') { e.goalFails = 0; this.arrive(e); }
@@ -1304,7 +1306,7 @@ const TownLifeSystems = {
       if (g.kind === 'door') {
         const w = this.walkIn(e, g.b);
         if (w === true) return;
-        if (w === 'skip') { r.ei++; e.planKey = null; e.pauseT = rnd(0.8, 2); return; }   // dükkân kapalı: sıradaki işe
+        if (w === 'skip') { r.ei++; e.planKey = null; e.shopFor = undefined; e.pauseT = rnd(0.8, 2); return; }   // dükkân kapalı: sıradaki işe
       }
       // kilitli yapıya (ev) girer ya da kasabadan çıkar: görünmez olur
       r.inside = g.kind === 'gate' ? 'away' : g.b;
@@ -1387,13 +1389,16 @@ const TownLifeSystems = {
     // tezgâha dönüp bakınır, alışverişini yapar
     const S = b.staff;
     e.ang = S ? Math.atan2(S.y - e.y, S.x - e.x) : -Math.PI / 2;
-    e.browseB = b; e.pauseT = rnd(WALKIN.BROWSE[0], WALKIN.BROWSE[1]);
+    e.browseB = b; e.pauseT = e.shopFor !== undefined ? rnd(2, 4.5) : rnd(WALKIN.BROWSE[0], WALKIN.BROWSE[1]);   // oyuncunun dükkânına gelen ne alacağını bilir
   },
   /* Bakınma bitti: alışverişse iş tamam (sıradaki dükkâna ya da eve, kapıdan yürüyerek çıkar); başka işte oyuncu
      içeride değilse içeride kalır (görünmez), içerideyse içeride başka bir yere geçer */
   browseDone(e) {
     const r = e.res, b = e.browseB, p = e.plan;
+    if (this.counterHold(e, b)) return;   // oyuncu tezgâhta: müşteri siparişini bekler (js/bizui.js)
     e.browseB = null;
+    if (r.occ !== 'employee' || r.work !== b) this.bizVisitDone(e, b);   // oyuncunun dükkânı: alışverişini yapar
+    e.shopFor = undefined;
     if (p && p.act === 'errand' && p.b === b) {
       r.ei++;
       const np = this.errandPlan(r) || { act: 'home', b: r.home };

@@ -328,7 +328,7 @@
   }
   // yükün 3B modeli (iskeletliyse duruşuyla); f: omuzdaki cesedin bükülmesi
   function loadModel(it, style, f) {
-    if (it.kind === 'crate') return { mesh: meshFor('goods|' + P3.goodsLook(it.g) + (it.g === 'meds' ? '+' : ''), () => { const m = new Mesh(1500); P3.goods(m, it.g); return m; }) };
+    if (it.kind === 'crate') return { mesh: meshFor('goods|' + it.g, () => { const m = new Mesh(1500); P3.goods(m, it.g); return m; }) };
     if (it.kind === 'pelt') return { mesh: meshFor('pelt|' + it.col + '|' + (it.big ? 1 : 0), () => { const m = new Mesh(800); P3.peltRoll(m, it.col, it.big); return m; }) };
     if (it.kind === 'npc') { const L = humanLook(it.look || {}, {}); return { mesh: meshFor('h|' + JSON.stringify(L), () => buildHuman(L)), sk: HUMAN_SK, pose: style === 'lie' ? POSE.lie() : POSE.slung(f) }; }
     const am = animalMesh(it);

@@ -516,7 +516,8 @@ const NpcNav = {
       const wa = gt.wa * (e.walkStyle === 'drunk' ? 3.2 : 1), wob = Math.sin(this.t * gt.wf + gt.seed) * wa + Math.sin(this.t * gt.wf * 2.7 + gt.seed * 3) * wa * 0.35;
       if (!this.world.blocked(e.x + Math.cos(a + wob * 2) * 9, e.y + Math.sin(a + wob * 2) * 9, e.r)) a += wob;
     }
-    const av = this.avoidSteer(e, a, opt && opt.ignore), avSteer = av.steer, avSlow = av.slow, avWait = av.wait, avWho = av.who;   // ortak nesne: hemen kopyala
+    const av = this.avoidSteer(e, a, opt && opt.ignore), avWho = av.who, thru = e.passT > this.t && avWho !== this.player,   // passT: kendi dükkânının kapısı (js/bizcore.js bizLive)
+      avSteer = thru ? 0 : av.steer, avSlow = thru ? 1 : av.slow, avWait = !thru && av.wait;   // ortak nesne: hemen kopyala
     // uzun bekleyen (dar kapıda karşısındaki çekilmiyor) yana kaymaz, yavaşça düz ilerler: yana kayış pervaza sürtüp
     // takılmaya, yeniden rotaya ve yeniden beklemeye döner (sıkışan gövdeler kısa süre birbirinin içinden geçer: ghostT)
     if (!(avWait && (N.waitT || 0) >= 1.6)) a += avSteer;

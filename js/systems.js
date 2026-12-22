@@ -63,6 +63,7 @@ const GameSystems = {
     this.haulTick(mins);
     if (this.homeRenoTick) this.homeRenoTick(mins);   // evin bölmelerini ören ustalar (js/homestead.js)
     if (this.day !== prevDay) for (let d = prevDay + 1; d <= this.day; d++) this.onNewDay(d, d === this.day);
+    this.bizTick();   // dükkânların müşterisi, üretimi, teslimatı (js/bizcore.js)
     if (this.age !== prevAge) for (let a = prevAge + 1; a <= this.age; a++) this.onBirthday(a);
     this.devAnnounce();
   },
@@ -82,7 +83,7 @@ const GameSystems = {
     let inc = 0;
     for (const id of this.props) { const P = PROPERTIES.find(p => p.id === id); if (P && P.income) inc += P.income; }
     if (inc > 0) { inc *= this.hasPerk('tycoon') ? 1.5 : 1; this.bank += inc; UI.feed(Tr`🏠 Mülk geliri bankaya yatırıldı: ${fmtMoney(inc)}`); this.stats.earned += inc; }
-    this.bizDaily(); this.bizBuildTick(); this.tycoonDaily(d); this.haulDaily(); this.homeDaily(); this.estateDaily(); this.infDaily(d); this.guardDaily();
+    this.bizDaily(d); this.bizBuildTick(); this.tycoonDaily(d); this.haulDaily(); this.homeDaily(); this.estateDaily(); this.infDaily(d); this.guardDaily();
     this.bounties = null; // ilanlar yenilenir
     const L = this.player.look;
     if (L.sex === 'm' && L.beard > 0) { L.beardLen = Math.min(1, (L.beardLen || 0.3) + 0.08); this.player._lk = null; }
@@ -342,6 +343,7 @@ const GameSystems = {
     if (e.energy) P.energy = clamp(P.energy + e.energy, 0, 100);
     if (e.deadeye) { P.de = clamp(P.de + e.deadeye, 0, 100); P.deCore = clamp(P.deCore + e.deadeye * 0.5, 0, 100); }
     if (e.drunk) P.drunk = clamp(P.drunk + e.drunk, 0, 100);
+    if (e.clean) { P.clean = clamp(P.clean + e.clean, 0, 100); UI.feed(Tr('Köpürte köpürte yıkandın; mis gibi kokuyorsun.')); }
     if (e.warmth) { P.warmBuff = Math.max(P.warmBuff, e.warmth * 4); this.warmUp(); }
     if (e.thirst > 0 && !e.drunk) this.coolDown();
     if (e.cure) { if (P.sick > 0) UI.feed(Tr('Kendini daha iyi hissediyorsun.')); P.sick = 0; }
@@ -404,6 +406,7 @@ const GameSystems = {
     if (h.dead) return false;
     P.removeItem(id);
     if (id === 'hay') { h.hp = Math.min(h.maxHp, h.hp + 40); h.sta = h.maxSta; h.addBond(6); }
+    if (id === 'horseshoe') { h.shod = this.clock + 3 * 1440; UI.feed(Tr`🐴 ${h.name} yeni nallarını giydi: üç gün daha hızlı koşar.`); Audio_.thud(0.2); return true; }
     if (id === 'horse_tonic') { h.sta = h.maxSta; h.hp = Math.min(h.maxHp, h.hp + 15); }
     UI.feed(Tr`🐴 ${h.name} beslendi`);
     Audio_.neigh();
@@ -1057,6 +1060,8 @@ const GameSystems = {
     };
     const staff = b.staffNpc && !b.staffNpc.dead && !b.staffNpc.remove ? b.staffNpc : null;
     const counter = (label) => {
+      const oz = this.bizOf(b);
+      if (oz && !oz.fin && b.staff) return { label, acts: [{ hintId: 'counter.own', n: staff ? Tr`${staff.name} ile Konuş` : Tr('Dükkânına Bak'), fn: () => U.openBuilding(b) }, { n: Tr('Tezgâha Geç'), fn: () => this.counterStart(oz, b) }, { n: Tr('İşletme Defteri'), fn: () => U.openFirm(oz) }] };
       if (staff || !b.staff) return { label, acts: [{ hintId: 'counter.' + b.type, n: staff ? Tr`${staff.name} ile Konuş` : Tr('Hizmet Al'), fn: () => U.openBuilding(b) }] };
       const acts = [{ n: Tr('Tezgahta kimse yok'), fn: () => UI.feed(Tr('Tezgahın arkasında kimse yok.')) }];
       if (b.def.svc.includes('rob') && !this.bizOf(b)) acts.push({ n: Tr('Kasayı Boşalt'), fn: () => U.robStore(b, true) });
@@ -1083,6 +1088,7 @@ const GameSystems = {
     if (b.home !== undefined) { const r = this.homeFurn(b, o); if (r !== undefined) return r; }
     if (b.type === 'mansion') { const r = this.mansionFurn(b, o); if (r !== undefined) return r; }
     if (b.type === 'club') { const r = this.clubFurn(b, o); if (r !== undefined) return r; }
+    if (o >= O.TILL) return this.bizFurnActs(b, o, i);   // işletme donanımı (js/bizfurn.js)
     switch (o) {
       case O.COUNTER: return counter(b.type === 'bank' ? Tr('Veznedar') : b.type === 'hotel' ? Tr('Resepsiyon') : Tr('Tezgah'));
       case O.BAR: return counter(Tr('Bar'));
@@ -1171,6 +1177,8 @@ const GameSystems = {
      gelir; dükkânın açık olması ayrıca sahibinin gelip kapıyı açmasına bağlıdır (isOpen) */
   shopHours(b) {
     if (b.shut) return false;   // kasaba gerilerken tahta perdeyle kapanan bina (js/devworld.js)
+    const z = this.bizOf(b);
+    if (z && z.hrs) return this.bizOpenAt(z);   // kendi dükkânının saatini sen belirlersin
     if (ALWAYS_OPEN.has(b.type) || (b.def.home && b.home === undefined)) return true;
     const owner = this.keeperRun(b);
     if (!owner || this.bizOf(b)) return this.hour >= 6 && this.hour <= 22;
@@ -2264,7 +2272,7 @@ const GameSystems = {
         // oda tutulur, saloonda içki alınır. Sabah sahibi işe gelince görevi ona bırakıp çekilir
         const keeperIn = !kr || (kr.inside === b && !kr.ent), shift = open && !!kr && !keeperIn && ALWAYS_OPEN.has(b.type);
         if (alive(b.staffNpc) && b.staffNpc.nightClerk && keeperIn && this.insideB !== b) { b.staffNpc.remove = true; b.staffNpc = null; }
-        if (open && !alive(b.staffNpc) && b.staffDead !== day && (keeperIn || shift)) {
+        if (open && !alive(b.staffNpc) && b.staffDead !== day && (keeperIn || shift) && !(this.counter && this.counter.b === b)) {
           const role = b.type === 'sheriff' ? 'law' : 'clerk', own = kr && keeperIn;
           const staff = b.type === 'sheriff' ? this.identity(this.sheriffId(t)) : own ? kr : mg;
           const n = new NPC(b.staff.x, b.staff.y, role, { state: 'static', home: { x: b.staff.x, y: b.staff.y, r: 6 }, money: rnd(1, 4), look: staff?.look, name: staff?.name });
@@ -2738,7 +2746,11 @@ const GameSystems = {
       if (dist2(P.x, P.y, b.door.x, b.door.y) > (R || 20) * (R || 20)) continue;
       ck = b;
       if (b.type === 'property' && !this.props.includes(b.prop)) { add(b.door.x, b.door.y, b.name, [{ n: Tr('Mülkü İncele'), fn: () => UI.openProperty(b) }], 5); continue; }
-      if (this.bizOf(b) && this.deliverables(b).some(it => it.from !== 'p')) add(b.door.x, b.door.y, b.name, [{ n: Tr`Malı Boşalt (${this.deliverables(b).length})`, fn: () => this.deliverGoods(b) }], 6);
+      { // kapıda: sözleşmenin malı ya da kendi dükkânının malı (arabadan, attan)
+        const c = this.firm.con.length ? this.conAt(b) : null, dl = this.bizOf(b) ? this.deliverables(b) : [];
+        if (c && this.cratesNear(b).some(it => it.g === c.g && it.from !== 'p')) add(b.door.x, b.door.y, b.name, [{ n: Tr`Siparişi Teslim Et: ${c.who}`, fn: () => this.conDeliver(c, b) }], 7);
+        if (dl.some(it => it.from !== 'p')) add(b.door.x, b.door.y, b.name, [{ n: Tr`Malı Boşalt (${dl.length})`, fn: () => this.deliverGoods(b) }], 6);
+      }
       if (!b.enter) {
         if (b.def.svc && b.def.svc.length) {
           const acts = [{ n: Tr('Gir'), fn: () => UI.openBuilding(b) }];
