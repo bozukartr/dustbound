@@ -882,6 +882,7 @@ tools/vo-tts.py      İngilizce sinematik seslendirmesini Chatterbox ile üretir
 tools/vo-ref.py      seslendirme karakter seslerinin örnek kayıtlarını (tools/vo-ref/) kurar (python)
 tools/build-web.js   web sürümünü (Firebase Hosting, tam oyun) dist-web/ klasörüne toplar
 tools/cine-video.js  bir açılış sinematiğini kare kare çizip sesiyle MP4 yazar ya da verilen anların karelerini (storyboard) ve çekim listesini çıkarır (node, playwright, ffmpeg)
+tools/trailer/       fragman: oyunun 3B dünyasında serbest perspektif kamerayla kare kare çekim (film.js; sahneler shots.js, müziğe göre kurgu edl.js), yazılar ve kurgu (compose.js), ses karışımı (sound.py); oyun dosyalarını değiştirmez, çiziciyi bellekte yamalar (node, playwright, ffmpeg, python numpy/scipy)
 js/world.js     dünya üretimi, chunk render (doğal kıyı, su derinliği, kumsal, çimen tonları, ot öbekleri), harita, dünya önbelleği (IndexedDB)
 js/sprites.js   bina, nesne ve hayvan çizimleri; ortak piksel ağaç tacı (canopyPx); Klasik'te karakter ve atın gölgesi (sprite'ları hybrid.js)
 js/entities.js  oyuncu, at, hayvan, NPC, tren, parçacıklar

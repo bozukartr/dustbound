@@ -8,7 +8,7 @@
   };
   // [başlangıç, bitiş, yazı, x, y (resmin oranı), boy, izleme (em)]
   const CARDS = [
-    [5.95, 8.75, 'year', 0.5, 0.245, 62, 0.30], [9.30, 10.92, 'a', 0.79, 0.30, 66, 0.24], [15.75, 17.30, 'b', 0.24, 0.80, 66, 0.24], [26.15, 28.05, 'c', 0.205, 0.44, 66, 0.24], [28.80, 31.10, 'd', 0.5, 0.40, 62, 0.26],
+    [5.95, 8.75, 'year', 0.5, 0.245, 62, 0.30], [9.30, 10.92, 'a', 0.79, 0.30, 66, 0.24], [15.75, 17.30, 'b', 0.185, 0.80, 66, 0.24], [26.15, 28.05, 'c', 0.205, 0.44, 66, 0.24], [28.80, 31.10, 'd', 0.5, 0.40, 62, 0.26],
   ];
   const cl = (v) => Math.max(0, Math.min(1, v)), es = (k) => { k = cl(k); return k * k * (3 - 2 * k); }, eo = (k) => 1 - Math.pow(1 - cl(k), 3);
   const SER = '"Playfair Display SC"', RYE = '"Rye"';
@@ -16,7 +16,7 @@
     // rakamlar: Playfair'in rakamları alçak yazılır, büyük harflerin yanında Old Standard'ın düz rakamları (hafif kalınlaştırılmış)
     const NUM = `400 ${Math.round(size * 1.04)}px "Old Standard TT"`, isN = (c) => c >= '0' && c <= '9' && font.includes('Playfair'); g.textBaseline = 'alphabetic'; g.textAlign = 'left'; cy += size * 0.35;
     const ws = [...s].map(c => { g.font = isN(c) ? NUM : font; return g.measureText(c).width; }), gap = size * tr; let w = ws.reduce((a, b) => a + b, 0) + gap * (ws.length - 1), px = cx - w / 2;
-    g.fillStyle = fill; [...s].forEach((c, i) => { g.font = isN(c) ? NUM : font; g.fillText(c, px, cy); if (isN(c)) { g.lineWidth = size * 0.026; g.strokeStyle = fill; g.stroke !== undefined && g.strokeText(c, px, cy); } px += ws[i] + gap; }); return w;
+    g.fillStyle = fill; [...s].forEach((c, i) => { g.font = isN(c) ? NUM : font; g.fillText(c, px, cy); if (isN(c)) { g.lineWidth = size * 0.045; g.lineJoin = 'round'; g.strokeStyle = fill; g.stroke !== undefined && g.strokeText(c, px, cy); } px += ws[i] + gap; }); return w;
   }
   function card(t, L) {
     for (const [a, b, id, fx, fy, size, tr] of CARDS) {
