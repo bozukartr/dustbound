@@ -126,7 +126,8 @@
       let x = depth(y, z, c, front, back, nose);
       const beard = (full || chin) ? ActorMotion.ease(beardEdge(y, z) + 0.5) * ActorMotion.ease((x + 0.6) / 1.6) : 0;
       const drop = length * beard * ActorMotion.ease((20.1 - y) / 0.82);
-      return [x + beard * (0.057 + length * 0.17), y - drop, z * (1 + 0.07 * beard)];
+      const under = full && rig ? beard * 0.13 : 0;   // sinematikte üstüne tel tel kabuk gelir
+      return [x + beard * (0.057 + length * 0.17) - under * c, y - drop * (full && rig ? 0.86 : 1), z * (1 + 0.07 * beard) - under * Math.sin(a)];
     }, ([x, y, z]) => {
       const a = Math.abs(z);
       let col = mixc(skin, [0.78, 0.35, 0.26], cheek(y, a) * 0.15);
@@ -151,6 +152,19 @@
         const x = frontAt(y, z * (1 - .055 * v));
         return [x + .026 + .106 * Math.sin(v * Math.PI) + length * .10 * v, y, z, v];
       }, ([x,y,z,v]) => mixc(hair, skin, v === 0 ? .48 : .02), root, false);
+    }
+    // Sinematikte (yüz kemikleri olan baş) sakalın gövdesi ayrı bir kabuktur: tel tel dökülür, alt kenarı düz bitmez.
+    if (full && rig) {
+      m.set({ mat: MAT.BEARD });
+      const lay = (off, cut, k0) => m.surf(56, 9, (u, v) => {
+        const a = (u - .5) * 3.05, tip = .5 + .28 * Math.sin(u * 83 + cut) + .22 * Math.sin(u * 141 + 2 * cut);
+        const w0 = section(20.4)(1) * extent(20.4), zt = Math.sin(a) * w0, top = 19.99 + 1.91 * (Math.abs(zt) / 2.16) ** 2.55 - .10 - cut * .34, y = lerp(top, 19.10, v * (.86 + .14 * tip));
+        const f = section(y), z = Math.sin(a) * f(1) * extent(y), x = depth(y, z, Math.cos(a), f(2), f(3), f(4));
+        const beard = ActorMotion.ease(beardEdge(y, z) + .5) * ActorMotion.ease((x + .6) / 1.6), dr = length * beard * ActorMotion.ease((20.1 - y) / .82) * (.90 + .24 * tip);
+        const o = off * Math.sin(Math.min(1, v * 2.4) * Math.PI / 2) - cut * .05 * (1 - Math.min(1, v * 2.4));
+        return [x + beard * (.057 + length * .17) + o * Math.cos(a), y - dr, z * (1 + .07 * beard) + o * Math.sin(a), v, tip];
+      }, ([x, y, z, v, tip]) => shade(hair, k0 - .16 * v + .10 * (tip - .5)), root, false);
+      lay(.05, 0, -.05); lay(.10, 1, .02);
     }
     for (const side of [-1, 1]) {
       // Göz yuvasının içinde bombeli göz yüzeyi ve iki ayrı kapak.

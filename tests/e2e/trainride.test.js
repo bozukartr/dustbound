@@ -99,21 +99,19 @@ module.exports = {
       t.ok(!r.ride && r.d < 160 && r.mins > 30, 'varıldı, zaman geçti', r);
     });
 
-    await t.step('tren sinematiği hatasız çizilir (gündüz, akşam, gece; ova, çöl, orman)', async () => {
-      const r = await p.evaluate(async () => {
-        const out = [];
-        window.__testNoCine = false;
-        for (const [fz, tod, env] of [[1.0, 'day', 'plains'], [3.2, 'dusk', 'desert'], [5.4, 'night', 'forest']]) {
-          const pr = Cinema.play('trip_train', { look: G.player.look, seed: 7, freeze: fz, probe: true, env, tod, cap: { k: '', n: '', s: '' } });
-          for (let k = 0; k < 3; k++) await new Promise(res => requestAnimationFrame(res));
-          const st = Cinema.stat(); out.push({ tod, glErr: st.glErr, std: Math.round(st.std) });
-          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-          await pr; await new Promise(res => setTimeout(res, 720));
+    await t.step('atlanan yolun sahnesi: hattın üstünde canlı çizilir (gündüz, akşam, gece), bitince oyun sürer', async () => {
+      const q = await t.newGame({ gfx: 2, init: () => { window.__d3Soft = true; window.__filmTier = 0; } });
+      const r = await q.evaluate(async () => {
+        const out = [], wait = (f, n = 600) => new Promise(r => { let k = 0; const q = () => (f() || ++k > n ? r() : setTimeout(q, 50)); q(); }), line = G.world.lines.find(l => l.stops && l.stops.length > 1) || G.world.lines[0], P = [G.player.x, G.player.y];
+        window.__testNoCine = false; UI.closeAll();
+        for (const hour of [12, 19.4, 1]) {
+          let err = null; const pr = Film.play('tren', { line, hour, name: 'Harlow', sub: 'Trenle Yolculuk' }).catch(e => { err = e.message; }); await wait(() => Film.cur && Film.cur.phase === 'play'); const S = Film.cur; if (!S) { out.push({ hour, err: err || 'başlamadı' }); continue; }
+          Film.seek(3, 0.2); const c = document.querySelector('.fm-a'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let a = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 164) { const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; a += l; b += l * l; n++; }
+          out.push({ hour, err, std: Math.round(Math.sqrt(b / n - (a / n) ** 2)), gl: D3.renderer.gl.getError() }); Film.seek(S.total - 0.02, 0.3); await wait(() => !Film.cur); await pr;
         }
-        window.__testNoCine = true;
-        return out;
+        window.__testNoCine = true; return { out, st: G.state, cine: !!G.cine, moved: Math.round(Math.hypot(G.player.x - P[0], G.player.y - P[1])) };
       });
-      t.ok(r.every(x => x.glErr === 0 && x.std > 5), 'GL hatası yok, kare boş değil', r);
+      t.ok(r.out.length === 3 && r.out.every(x => !x.err && x.gl === 0 && x.std > 5), 'hatasız, kare boş değil', r); t.ok(r.st === 'play' && !r.cine && r.moved < 40, 'oyun kaldığı yerden sürer', r);
     });
   },
 };

@@ -1426,7 +1426,7 @@ I18N.add('en', {
     "Kasabaya bu kadar yakın kamp kuramazsın.": "You can't camp this close to town.",
     "Tam Sürümde": "Full Version",
     "Bu hikâye tam sürümde oynanabilir.": "This story is playable in the full version.",
-    // Sully'nin Senedi, İkinci Kısım ve senaryo sistemi (js/story_sully2.js, js/scenario.js)
+    // hikâye dışı görev ve arayüz sözleri
     "Üstünü aradın": "Searched their pockets",
     "Üstünü Ara": "Search",
     "Keşif": "Exploration",

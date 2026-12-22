@@ -313,11 +313,21 @@ def mix(name, takes, quality=4):
     for take in takes:
         parts, keys = [], []
         for key, at, g, pt, *fx in take:
-            kk, x = src(key)[0]; x = pitch(trim(x), pt); x = fx[0](x) if fx else x; x = x / max(np.abs(x).max(), 1e-9) * 10 ** (g / 20); parts.append((int(at * SR), x)); keys.append(kk)
+            kk, x = src(key)[0]; x = pitch(trim(x, -24), pt); x = fx[0](x) if fx else x; x = x / max(np.abs(x).max(), 1e-9) * 10 ** (g / 20); parts.append((int(at * SR), x)); keys.append(kk)
         y = np.zeros(max(a + len(x) for a, x in parts))
         for a, x in parts: y[a:a + len(x)] += x
         got.append((keys, y))
     for k, ((keys, _), y) in enumerate(zip(got, norm_group([y for _, y in got], target(name))), 1): write(name, k, y, sorted(set(keys)), quality)
+def scatter(length, layers, seed=7):
+    """dikişsiz ortam: tekil kayıtlar halkaya serpilir (sondan taşan başa döner). layers: [(kaynaklar, adet, dB alt, dB üst, perde alt, perde üst, alçak geçiren alt, üst)]"""
+    rg = np.random.default_rng(seed); N = int(length * SR); y = np.zeros(N); used = []
+    for keys, n, g0, g1, p0, p1, f0, f1 in layers:
+        S = [src(k)[0] for k in keys]; used += [k for k, _ in S]
+        for i in range(n):
+            x = S[int(rg.integers(len(S)))][1]; x = trim(x); x = pitch(x, rg.uniform(p0, p1)); x = filt(x, 'low', rg.uniform(f0, f1)) if f1 < 18000 else x; x = x / max(np.abs(x).max(), 1e-9) * 10 ** (rg.uniform(g0, g1) / 20); a = int((i + rg.uniform(0, 0.9)) / n * N)
+            for k in range(0, len(x), N): z = x[k:k + N]; ix = (a + np.arange(len(z))) % N; y[ix] += z
+    return y, sorted(set(used))
+def bed(name, y, keys, rms=-20, ceil=-3): write(name, 1, dc(norm_rms(y, rms, ceil)), keys, quality=3)
 def fade(y, a=0.01, b=0.08):
     y = y.copy(); n, m = min(int(a * SR), len(y) // 4), min(int(b * SR), len(y) // 2); y[:n] *= np.linspace(0, 1, n); y[-m:] *= np.linspace(1, 0, m) ** 2; return y
 
@@ -390,9 +400,9 @@ def build(only=None):
     if T('cup'): mix('cup', [[('o:rpg/metalPot1.ogg', 0, 0, 1.45)], [('o:rpg/metalPot2.ogg', 0, 0, 1.25)]])
     if T('gun_handle'): mix('gun_handle', [[('o:rpg/handleSmallLeather.ogg', 0, -2, 1), ('o:rpg/metalClick.ogg', 0.03, -12, 0.9)], [('o:rpg/handleSmallLeather2.ogg', 0, -2, 0.9), ('o:rpg/metalLatch.ogg', 0.05, -15, 0.8)]])
     if T('gun_draw'): mix('gun_draw', [[('o:rpg/dropLeather.ogg', 0, -5, 1.25), ('o:rpg/clothBelt.ogg', 0.02, -6, 1.1), ('o:rpg/metalClick.ogg', 0.16, -5, 0.8)], [('o:rpg/handleSmallLeather.ogg', 0, -4, 0.85), ('o:rpg/clothBelt2.ogg', 0.02, -6, 1.1), ('o:rpg/metalLatch.ogg', 0.17, -8, 0.75)]])
-    if T('gun_dry'): one('gun_dry', ['fs:725402', 'fs:674568'])
+    if T('gun_dry'): mix('gun_dry', [[('o:rpg/metalClick.ogg', 0, 0, 1.5), ('o:rpg/metalLatch.ogg', 0.01, -6, 1.3)], [('o:rpg/metalLatch.ogg', 0, 0, 1.45), ('o:rpg/metalClick.ogg', 0.012, -8, 1.7)]])
     if T('gun_far'): one('gun_far', ['fs:541164', 'fs:385812'], lambda x: fade(trim(x, -20)[:int(2.8 * SR)], 0.002, 0.6))
-    if T('casing'): one('casing', ['fs:778028', 'fs:773860'], lambda x: trim(x)[:int(0.7 * SR)])
+    if T('casing'): hits('casing', ['o:rpg2/item_coins_01.ogg', 'o:rpg2/item_coins_02.ogg', 'o:rpg/handleCoins.ogg'], n_each=2, length=0.22, total=5, min_gap=0.05, fade=0.12, post=lambda y: hi(1800)(pitch(y, 1.55)))
     if T('swing'): mix('swing', [[('o:sfx2/sfx100v2_air_03.ogg', 0, 0, 0.62, lo(2600))], [('o:sfx2/sfx100v2_air_03.ogg', 0, 0, 0.74, lo(3000))]])
     if T('axe'): mix('axe', [[('fs:421929', 0, 0, 1), ('o:rpg/chop.ogg', 0, -5, 0.8)], [('fs:421928', 0, 0, 1), ('o:rpg/chop.ogg', 0, -6, 0.86)], [('fs:421929', 0, 0, 0.92), ('o:wood/wood_hit_04.ogg', 0.004, -8, 0.8)]])
     if T('tree_fall'): one('tree_fall', ['fs:139952'], lambda x: trim(x, fade=0.6))
@@ -401,9 +411,9 @@ def build(only=None):
     if T('chest'): mix('chest', [[('o:rpg/creak1.ogg', 0, -4, 1.1), ('o:sfx1/wooded_box_open.ogg', 0.1, 0, 0.9)], [('o:rpg/metalLatch.ogg', 0, -8, 0.8), ('o:sfx1/wooded_box_open.ogg', 0.09, 0, 0.82)]])
     if T('door_knock'): mix('door_knock', [[('o:wood/wood_hit_07.ogg', 0, 0, 1), ('o:wood/wood_hit_07.ogg', 0.2, -2, 1.02), ('o:wood/wood_hit_07.ogg', 0.42, -0.5, 0.98)], [('o:wood/wood_hit_08.ogg', 0, 0, 1.2), ('o:wood/wood_hit_08.ogg', 0.19, -1.5, 1.22)]])
     if T('body_fall'): mix('body_fall', [[('o:sfx1/slam_04.ogg', 0, 0, 0.62, lo(520)), ('o:rpg/cloth1.ogg', 0.01, -7, 0.8), ('o:sfx1/slam_04.ogg', 0.13, -8, 0.72, lo(420))], [('o:sfx1/slam_03.ogg', 0, 0, 0.7, lo(480)), ('o:rpg/cloth3.ogg', 0.02, -7, 0.75), ('o:sfx1/slam_04.ogg', 0.17, -9, 0.6, lo(420))]])
-    if T('splash'): one('splash', ['fs:210427', 'fs:210428', 'o:water/splash_04.ogg'], lambda x: trim(x)[:int(2.4 * SR)])
+    if T('splash'): one('splash', ['o:water/splash_04.ogg', 'o:water/splash_05.ogg', 'o:water/splash_02.ogg'], lambda x: pitch(trim(x), 0.78))
     if T('plop'): one('plop', ['o:sfx1/plop_0[12].ogg', 'o:water/splash_03.ogg'])
-    if T('pour'): one('pour', ['fs:658711'], lambda x: fade(trim(x)[:int(2.6 * SR)], 0.03, 0.5))
+    if T('pour'): one('pour', ['o:water/loop_water_02.ogg'], lambda x: fade(np.tile(x, 3)[:int(2.4 * SR)], 0.08, 0.6))
     if T('lock_pin'): mix('lock_pin', [[('o:rpg/metalClick.ogg', 0, 0, 1.25)], [('o:rpg/metalLatch.ogg', 0, 0, 1.1)]])
     if T('lock_open'): mix('lock_open', [[('o:wood/lock_open_01.ogg', 0, 0, 0.9), ('o:rpg/metalLatch.ogg', 0.28, -6, 0.7)]])
     if T('chip'): one('chip', ['o:casino/chips-collide-[1-4].ogg'])
@@ -411,7 +421,7 @@ def build(only=None):
     if T('coin_tick'): one('coin_tick', ['o:casino/chip-lay-[1-3].ogg'], lambda x: fade(trim(x)[:int(0.06 * SR)], 0.001, 0.03))
     if T('pool_hit'): mix('pool_hit', [[('o:rpg2/item_stone_02.ogg', 0, 0, 1.35), ('o:wood/wood_hit_06.ogg', 0, -8, 1.9)], [('o:rpg2/item_stone_04.ogg', 0, 0, 1.3, lambda y: fade(y[:int(0.09 * SR)], 0.0005, 0.05)), ('o:wood/wood_hit_06.ogg', 0, -9, 2.0)]])
     if T('pool_pot'): mix('pool_pot', [[('o:wood/wood_hit_05.ogg', 0, 0, 0.9), ('o:loops/rolling.ogg', 0.05, -14, 1.2, lambda y: fade(y[:int(0.6 * SR)], 0.02, 0.4))]])
-    if T('anvil'): one('anvil', ['fs:521972', 'fs:96132'])
+    if T('anvil'): one('anvil', ['o:wood/metal_hit_01.ogg', 'o:wood/metal_hit_02.ogg', 'o:wood/metal_hit_03.ogg'], lambda x: pitch(trim(x), 0.9))
     if T('debris'): mix('debris', [[('o:rpg2/stones_03.ogg', 0, 0, 0.8), ('o:wood/wood_falling_05.ogg', 0.18, -4, 0.8), ('o:rpg2/stones_02.ogg', 0.55, -7, 0.75)], [('o:rpg2/stones_02.ogg', 0, 0, 0.75), ('o:wood/wood_falling_01.ogg', 0.12, -4, 0.7), ('o:rpg2/stones_03.ogg', 0.4, -8, 0.9)]])
     if T('car_crash'): mix('car_crash', [[('o:wood/metal_slam_01.ogg', 0, 0, 0.8), ('o:sfx1/slam_03.ogg', 0, -2, 0.7, lo(700)), ('o:wood/metal_falling_01.ogg', 0.1, -9, 0.9), ('o:wood/wood_cracking_03.ogg', 0.02, -7, 0.8)], [('o:wood/metal_slam_01.ogg', 0, 0, 0.68), ('o:sfx1/slam_02.ogg', 0, -3, 0.8, lo(700)), ('o:wood/metal_falling_02.ogg', 0.12, -9, 0.8)]])
     if T('bell_small'): one('bell_small', ['o:sfx1/bell_01.ogg'])
@@ -421,7 +431,7 @@ def build(only=None):
     if T('ui_tok'): one('ui_tok', ['o:sfx1/wooden_01.ogg'])
     if T('heart'): one('heart', ['fs:276578'], lambda x: lo(260)(trim(x)))
     if T('retch'): one('retch', ['fs:446001', 'fs:399290'], lambda x: fade(trim(x)[:int(1.9 * SR)], 0.005, 0.2))
-    if T('crow'): one('crow', ['fs:512781', 'fs:67356'], lambda x: trim(x)[:int(3 * SR)])
+    if T('crow'): one('crow', ['f:crow-caw/crow_caw.wav'] * 3, lambda x, n=[0]: (n.__setitem__(0, n[0] + 1), np.concatenate([np.concatenate([pitch(trim(x), [1.0, 0.93, 1.06][n[0] - 1] * (1 - 0.02 * k)), np.zeros(int([0.16, 0.22, 0.12][n[0] - 1] * SR))]) for k in range([2, 1, 3][n[0] - 1])]))[1])
     if T('rooster'): one('rooster', ['fs:435508', 'fs:477106'])
     if T('car_horn'): one('car_horn', ['fs:480002'], lambda x: fade(trim(x, -12)[:int(1.6 * SR)], 0.004, 0.12))
     if T('car_engine'): amb('car_engine', 'fs:149193', 6, 3.0)
@@ -429,8 +439,27 @@ def build(only=None):
     if T('shovel'): hits('shovel', ['fs:353907', 'fs:503672'], n_each=3, length=0.9, total=5, min_gap=0.8, fade=0.2)
     if T('train_run'): amb('train_run', 'fs:387871', 14, 12.0)
     if T('amb_train'): amb('amb_train', 'fs:133099', 22, 20.0)
+    if T('harmonica'): one('harmonica', ['fs:369292'], lambda x: fade(trim(x), 0.005, 0.3))
+    if T('reel'):
+        c = pitch(trim(src('o:rpg/metalClick.ogg')[0][1], -20), 2.0)[:int(0.03 * SR)]; y = np.zeros(int(1.6 * SR)); rg = np.random.default_rng(4)
+        for i in range(40): a = int(i * 0.04 * SR); y[a:a + len(c)] += c * rg.uniform(0.7, 1.0)      # mandalın düzenli tıkırtısı
+        bed('reel', filt(y, 'low', 7000), ['o:rpg/metalClick.ogg'], -24)
+    if T('fish_cast'): mix('fish_cast', [[('o:sfx2/sfx100v2_air_03.ogg', 0, 0, 0.8, lo(4200))] + [('o:rpg/metalClick.ogg', 0.16 + 0.045 * i + 0.0016 * i * i, -17 - i * 0.7, 1.9) for i in range(15)]])
+    if T('dog'): one('dog', ['fs:485962', 'fs:54545'], lambda x: fade(trim(x)[:int(4 * SR)], 0.01, 0.4))
+    if T('cow'): one('cow', ['fs:59245', 'fs:700380'], lambda x: filt(trim(x), 'low', 3200))
+    if T('church_bell'): mix('church_bell', [[('o:sfx1/bell_03.ogg', 0, -4, 0.17, lo(2600)), ('o:sfx1/gong_01.ogg', 0, 0, 0.62, lo(1800)), ('o:sfx1/gong_02.ogg', 0, -6, 0.45, lo(900))]])
+    if T('cart_roll'):   # tahta tekerlek ve demir çember: yuvarlanma, taş üstünde tıkırtı, dingil gıcırtısı
+        kk, b = src('o:loops/rolling.ogg')[0]; b = pitch(b, 0.82); y0 = np.tile(b, int(np.ceil(6 * SR / len(b)))); L = len(y0) / SR; c, k2 = scatter(L, [(['o:wood/wood_hit_05.ogg', 'o:wood/wood_hit_08.ogg', 'o:wood/wood_hit_09.ogg'], 34, -22, -9, 0.7, 1.1, 900, 2600), (['o:wood/wood_squeak_01.ogg', 'o:wood/wood_squeak_02.ogg'], 5, -24, -14, 0.6, 0.85, 1800, 3400), (['o:rpg2/stones_04.ogg'], 14, -26, -15, 0.7, 1.0, 2000, 4500)], 9)
+        n = min(len(y0), len(c)); bed('cart_roll', y0[:n] / np.abs(y0).max() * 0.8 + c[:n], [kk] + k2)
+    if T('amb_meadow'):   # çayır: kuşlar, arada uzak cırcır
+        kk, b = src('f:ambient-bird-sounds/birds-isaiah658.ogg')[0]; b = loop(b, 26, 1.5, 1.0); c, k2 = scatter(26, [(['f:birdcricketfrog-and-mosquito-sounds/cricket.ogg'], 150, -34, -20, 0.8, 1.05, 3000, 6500)], 11); bed('amb_meadow', b / np.abs(b).max() + c, [kk] + k2)
+    if T('amb_frogs'): y, k = scatter(22, [(['f:frog-croaks/croak_02.mp3', 'f:birdcricketfrog-and-mosquito-sounds/frog.ogg'], 70, -26, -6, 0.7, 1.05, 1200, 4200), (['f:frog-croaks/croak_03.mp3'], 9, -18, -6, 0.8, 1.0, 1400, 3600)], 5); bed('amb_frogs', y, k)
+    if T('amb_ocean'): y, k = scatter(30, [([f'f:beach-ocean-waves/wave_0{i}_cc0-18363__jasinski__alkaibeach.flac' for i in (1, 2, 3, 4)], 13, -9, 0, 0.62, 0.95, 3500, 8000)], 3); bed('amb_ocean', y, k)
+    if T('amb_roof'):
+        kk, b = src('o:water/loop_rain*.ogg')[0]; bed('amb_roof', filt(filt(np.tile(b, max(1, int(np.ceil(12 * SR / len(b))))), 'low', 1700), 'high', 90), [kk])
     if T('amb_forest'): amb('amb_forest', 'fs:490846', 26, 20.0)
-    if T('amb_cave'): amb('amb_cave', 'fs:234554', 24, 2.0)
+    if T('amb_cave'):   # maden: seyrek damlalar, taşın dibinde alçak uğultu
+        y, k = scatter(24, [(['o:sfx1/plop_01.ogg', 'o:sfx1/plop_02.ogg', 'o:water/splash_10.ogg'], 17, -20, -5, 0.8, 1.5, 2500, 7000)], 21); w = src('fs:726319')[0][1] if os.path.exists(os.path.join(CACHE, 'fs', '726319.json')) else np.random.default_rng(2).normal(size=len(y)); w = filt(np.resize(w, len(y)), 'low', 160, 2); bed('amb_cave', y + w / np.abs(w).max() * 0.10, k)
     # eylemler
     if T('door_open'): one('door_open', ['k:rpg-audio/doorOpen_[12].ogg', 'k:rpg-audio/doorClose_[12].ogg'])
     if T('saloon_door'): one('saloon_door', ['k:rpg-audio/creak[12].ogg'])
