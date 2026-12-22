@@ -597,6 +597,7 @@ const Juice = {
   /* Nal başına toz: hız arttıkça bulut büyür ve geride kalır; suda sıçrama */
   hoof(h, t) {
     const c = Math.cos(h.ang), s = Math.sin(h.ang), k = clamp((h.spd - 60) / 100, 0, 1);
+    if (Phys.on) { Phys.hoof(h.x, h.y, c, s, k, t); return; }   // 3B: toz bulutu, kopan toprak, suda sıçrama (js/physics3d.js)
     if (isWaterT(t)) {
       G.parts.add('splash', h.x, h.y, 0, 0, 0.5, 5);
       for (let i = 0; i < 2 + k * 5; i++) { const p = G.parts.add('drop', h.x + rnd(-4, 4), h.y + rnd(-2, 3), -c * rnd(5, 25) + rnd(-12, 12), -s * rnd(5, 25) + rnd(-8, 8), 1, 1); if (p) p.vz = rnd(30, 70) * (0.6 + k); }
@@ -715,13 +716,13 @@ const Juice = {
         if (!W.inb(tx, ty) || W.tile[ty * WW + tx] !== T.WATER || (W.flags[ty * WW + tx] & 2) || !W.isWaterPx(x + 12, y) || !W.isWaterPx(x - 12, y)) continue;
         const dir = Math.random() < 0.5 ? 1 : -1;
         this.fish.push({ x, y, dir, t: 0, dur: rnd(0.45, 0.7), len: rnd(10, 16) });
-        G.parts.add('splash', x, y, 0, 0, 0.45, 2); FX.ripple(x, y, 1, 8, 1);
+        G.parts.add('splash', x, y, 0, 0, 0.45, 2); FX.ripple(x, y, 1, 8, 1); Phys.splash(x, y, null, 0.22);
         break;
       }
     }
     for (let i = this.fish.length - 1; i >= 0; i--) {
       const f = this.fish[i]; f.t += dt;
-      if (f.t >= f.dur) { const ex = f.x + f.dir * f.len; G.parts.add('splash', ex, f.y, 0, 0, 0.5, 2.5); FX.ripple(ex, f.y, 1, 10, 1.2); this.fish.splice(i, 1); }
+      if (f.t >= f.dur) { const ex = f.x + f.dir * f.len; G.parts.add('splash', ex, f.y, 0, 0, 0.5, 2.5); FX.ripple(ex, f.y, 1, 10, 1.2); Phys.splash(ex, f.y, null, 0.26); this.fish.splice(i, 1); }
     }
     // ateş böcekleri: yaz gecelerinde orman, bataklık ve çayırda
     const night = dl < 0.25, green = biome === T.FOREST || biome === T.SWAMP || biome === T.GRASS;

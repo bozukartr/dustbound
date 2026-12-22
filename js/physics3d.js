@@ -533,13 +533,13 @@ const Phys = (() => {
     const m = mobile() ? 0.35 : 1;
     for (let i = 0; i < 90 * k * m; i++) {
       const a = Math.random() * 6.283, r = 1.5 + Math.random() * 5 * k, v = (20 + Math.random() * 40) * k;
-      bit({ x: x + Math.cos(a) * r, y: h + 0.5, z: y + Math.sin(a) * r, vx: Math.cos(a) * v * 0.6, vy: (44 + Math.random() * 72) * k, vz: Math.sin(a) * v * 0.6, s: 0.35 + Math.random() ** 2 * 0.55, c: [0.84, 0.92, 0.96], a: 0.85, k: 5, d: 1.6, drag: 0.5, floor: h - 0.4, tail: 0.022 });
+      bit({ x: x + Math.cos(a) * r, y: h + 0.5, z: y + Math.sin(a) * r, vx: Math.cos(a) * v * 0.6, vy: (44 + Math.random() * 72) * k, vz: Math.sin(a) * v * 0.6, s: 0.45 + Math.random() ** 2 * 0.95, c: [0.90, 0.96, 0.99], a: 0.95, k: 5, d: 1.6, drag: 0.5, floor: h - 0.4, tail: 0.024 });
     }
-    for (let i = 0; i < 12 * k * m; i++) bit({ x: x + rn(5 * k), y: h + 2, z: y + rn(5 * k), vx: rn(16), vy: 26 + Math.random() * 34 * k, vz: rn(16), s: 2.6 * (0.6 + k * 0.5), c: [0.86, 0.92, 0.95], a: 0.20, d: 0.6 + Math.random() * 0.4, g: 0.45, drag: 1.4, grow: 1.5, soft: 4, floor: h - 3 });
+    for (let i = 0; i < 20 * k * m; i++) bit({ x: x + rn(5 * k), y: h + 2, z: y + rn(5 * k), vx: rn(16), vy: 26 + Math.random() * 34 * k, vz: rn(16), s: 3.4 * (0.6 + k * 0.5), c: [0.92, 0.96, 0.98], a: 0.42, d: 0.6 + Math.random() * 0.4, g: 0.45, drag: 1.4, grow: 1.5, soft: 4, floor: h - 3 });
     rings(x, y, h, k);
   }
   function rings(x, y, h, k = 1, n = 3) {
-    for (let i = 0; i < n; i++) bit({ x, y: h + 0.35, z: y, s: 3 + 2 * k, c: [0.88, 0.95, 0.98], a: 0.5, k: 4, d: 1.5 + 0.4 * i, g: 0, drag: 0, grow: 4.2 * k + 1.2, wait: i * 0.24, fade: 1.6, soft: 2 });
+    for (let i = 0; i < n; i++) bit({ x, y: h + 0.35, z: y, s: 3 + 2 * k, c: [0.93, 0.98, 1.0], a: 0.85, k: 4, d: 1.5 + 0.4 * i, g: 0, drag: 0, grow: 4.2 * k + 1.2, wait: i * 0.24, fade: 1.6, soft: 2 });
   }
   /* patlama: ateş topu yükselir, soğudukça koyu dumana döner; yerden toz halkası, kor ve toprak saçılır */
   function fireball(x, y, z, k = 1) {
@@ -566,6 +566,58 @@ const Phys = (() => {
     if (!S.on) return;
     if (mobile()) n = Math.ceil(n * 0.35);
     for (let i = 0; i < n; i++) { const c = cols[Math.floor(Math.random() * cols.length)]; bit({ x: x + rn(9), y: h + rn(5), z: y + rn(9), vx: rn(sp), vy: 10 + Math.random() * sp, vz: rn(sp), s: 0.55 + Math.random() * 0.5, c, k: 1, d: 2.5 + Math.random() * 2.5, g: 0.10, drag: 1.7, swirl: 60, air: 1, rest: true }); }
+  }
+
+  /* nal vuruşu: tozda bulut, hızlandıkça kopan toprak; karda kar tozu, suda sıçrama */
+  function hoof(x, y, c, s, k, t) {
+    const bx = x - c * 9, by = y - s * 9, W = G.world;
+    if (isWaterT(t)) { wade(x, y, 60 + k * 120, 6, Math.atan2(s, c)); if (k > 0.4) rings(x, y, W.groundZ(x, y), 0.5, 1); return; }
+    if (!DUST_C[t] && !(W.season === 3)) { if (k > 0.3 && Math.random() < 0.6) { const g = soil(bx, by) || GROUND.dirt; dirt(bx, floorAt(bx, by) + 1, by, -c * 46 * k, 40 + 26 * k, -s * 46 * k, 1 + Math.round(k * 2), 16, [g[0] * 0.5, g[1] * 0.5, g[2] * 0.42]); } return; }
+    dust(bx, by, 1 + Math.round(k * 2), 0.62 + k * 0.35, -c * 26 * k, -s * 26 * k, 0.22 + k * 0.08);
+    if (k > 0.35) { const g = soil(bx, by); if (g) dirt(bx, floorAt(bx, by) + 1, by, -c * 50 * k, 34 + 30 * k, -s * 50 * k, 2, 14, [g[0] * 0.62, g[1] * 0.58, g[2] * 0.52]); }
+  }
+  /* suda yürüyen, yüzen, dörtnala geçen: hıza göre damla ve köpük */
+  function wade(x, y, spd, r, a) {
+    if (!S.on || spd < 14) return;
+    const h = floorAt(x, y), k = cl(spd / 170, 0.08, 1), c = Math.cos(a), s = Math.sin(a), n = Math.round((2 + 13 * k) * (mobile() ? 0.4 : 1));
+    for (let i = 0; i < n; i++) {
+      const sd = Math.random() < 0.5 ? -1 : 1, v = 10 + 40 * k * Math.random();
+      bit({ x: x + rn(r * 0.6) - s * sd * r * 0.4, y: h + 0.5, z: y + rn(r * 0.6) + c * sd * r * 0.4, vx: c * v * 0.7 - s * sd * v, vy: 16 + Math.random() * 62 * k, vz: s * v * 0.7 + c * sd * v, s: 0.28 + Math.random() * 0.34, c: [0.84, 0.93, 0.97], a: 0.85, k: 5, d: 1.1, drag: 0.5, floor: h - 0.3, tail: 0.02 });
+    }
+    if (k > 0.35) for (let i = 0; i < 2; i++) bit({ x: x + rn(r), y: h + 1.5, z: y + rn(r), vx: c * 20 * k, vy: 14 + 22 * k, vz: s * 20 * k, s: 1.8 + k, c: [0.88, 0.94, 0.96], a: 0.20, d: 0.5, g: 0.4, drag: 1.4, grow: 1.4, soft: 3, floor: h - 3 });
+  }
+  /* balta vuruşu: açık renk kıymıklar */
+  function chips(x, y, ang, n) {
+    const h = floorAt(x, y) + 7;
+    for (let i = 0; i < n; i++) { const a = ang + Math.PI + rn(1.1), v = 26 + Math.random() * 60, q = 0.8 + Math.random() * 0.3; bit({ x, y: h + rn(1.5), z: y, vx: Math.cos(a) * v, vy: 22 + Math.random() * 62, vz: Math.sin(a) * v, s: 0.35 + Math.random() * 0.55, c: [0.84 * q, 0.62 * q, 0.38 * q], k: 1, d: 4 + Math.random() * 3, rest: true, drag: 0.6 }); }
+  }
+  const LEAVES = { pine: [[0.24, 0.38, 0.22], [0.30, 0.46, 0.27]], green: [[0.42, 0.55, 0.24], [0.52, 0.62, 0.28], [0.34, 0.47, 0.20]], fall: [[0.76, 0.50, 0.18], [0.66, 0.36, 0.14], [0.82, 0.62, 0.24]] };
+  function leafCols(o) { const s = G.world.season; return o === O.DEAD ? [] : o === O.PINE || o === O.SNOWPINE ? LEAVES.pine : s === 2 ? LEAVES.fall : s === 3 ? [] : LEAVES.green; }
+  /* devrilirken savrulan yapraklar ve yere çarpma */
+  function shed(f, lean) {
+    const L = leafCols(f.o);
+    if (!S.on || !S.dt || !L.length || Math.random() > S.dt * 26) return;
+    const d = Math.sin(lean) * 34, h = Math.cos(lean) * 34;
+    leaves(f.x + Math.cos(f.angle) * d, floorAt(f.x, f.y) + h, f.y + Math.sin(f.angle) * d, 2, L, 26);
+  }
+  function timberHit(f) {
+    const c = Math.cos(f.angle), s = Math.sin(f.angle), L = leafCols(f.o);
+    for (let i = 0; i < 5; i++) { const d = 12 + i * 9; dust(f.x + c * d, f.y + s * d, 5, 1.0 + i * 0.12, rn(8), rn(8)); }
+    if (L.length) for (const d of [26, 38]) leaves(f.x + c * d, floorAt(f.x + c * d, f.y + s * d) + 7, f.y + s * d, 26, L, 62);
+    for (let i = 0; i < 4; i++) debris('wood', f.x + c * (16 + i * 8), floorAt(f.x, f.y) + 3, f.y + s * (16 + i * 8), 1, 40, { up: 55, col: '#71452b' });
+    if (Juice.motion && dist2(f.x, f.y, G.player.x, G.player.y) < 300 * 300) G.fx.shake = Math.max(G.fx.shake || 0, 3.2);
+  }
+  /* elde kürek ya da kazma ile süren iş: her vuruşta toprak ya da taş kırığı savrulur */
+  function workFx(g) {
+    const P = g.player, w = UI.workTarget && UI.wActs(UI.workTarget)[0], id = w && w.toolId;
+    if ((id !== 'shovel' && id !== 'pickaxe') || !P._hand3D) { S.wk = -1; return; }
+    const n = Math.floor(UI.workT * (id === 'pickaxe' ? 1.85 : 1.3) - (id === 'pickaxe' ? 0.02 : 0.42));
+    if (n === S.wk || n < 0) return;
+    const first = S.wk === -1; S.wk = n;
+    if (first && n > 0) return;
+    const x = P.x + Math.cos(P.ang) * 9, y = P.y + Math.sin(P.ang) * 9, h = floorAt(x, y);
+    if (id === 'shovel') { const a = P.ang + 1.9, g0 = soil(x, y) || GROUND.dirt; dirt(x, h + 5, y, Math.cos(a) * 34, 52, Math.sin(a) * 34, 22, 13, [g0[0] * 0.55, g0[1] * 0.5, g0[2] * 0.45]); dust(x, y, 2, 0.5, 0, 0, 0.18); }
+    else { for (let i = 0; i < 7; i++) bit({ x, y: h + 4, z: y, vx: rn(60), vy: 20 + Math.random() * 60, vz: rn(60), s: 0.3 + Math.random() * 0.5, c: [0.55, 0.52, 0.49], k: 1, d: 3, rest: true }); for (let i = 0; i < 4; i++) bit({ x, y: h + 4, z: y, vx: rn(70), vy: 20 + Math.random() * 40, vz: rn(70), s: 0.4, c: [2.4, 1.6, 0.7], k: 3, d: 0.3, glow: 1, tail: 0.03 }); }
   }
 
   /* ================= araç yayları =================
@@ -606,6 +658,7 @@ const Phys = (() => {
     d = d > 0 ? Math.min(d, 0.06) : 0;
     S.dt = d; S.t += d;
     if (!d) return;
+    workFx(g);
     S.act = 0;
     for (const r of S.rags) {
       const e = r.e;
@@ -647,7 +700,7 @@ const Phys = (() => {
     }
     return n;
   }
-  const api = { S, spring, begin, draw, pack, keep, person, riseMix, topple, chunk, debris, bit, dust, dirt, splash, rings, fireball, leaves, soil, susp, onRoad, drop, mixBones, Rag, Body, GRAV, ease, hide,
+  const api = { S, spring, begin, draw, pack, keep, person, riseMix, topple, chunk, debris, bit, dust, dirt, splash, rings, fireball, leaves, soil, hoof, wade, chips, shed, timberHit, susp, onRoad, drop, mixBones, Rag, Body, GRAV, ease, hide,
     get on() { return !!S.on && G.settings.gfx === 2; }, off() { S.on = false; } };
   return api;
 })();

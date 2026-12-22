@@ -585,27 +585,82 @@ vec3 terrain(vec3 p, vec3 n, int t, out float matOut){
 float waterTone(vec2 q){
   return textureLod(uTiles, (q / 16.0 - uTileRect.xy) / uTileRect.zw, 0.0).b;
 }
+/* Su yüzeyi: yavaş geniş dalgalar yüzeyi eğer; derinlik rengi bu eğimle kırılarak kıpırdar, tepeler gökyüzünü alır.
+   Nehirde akıntı çizgileri kıyı boyunca akar, açık suda dalgalar kıyıya yürüyüp köpürür, sığda dipte ışık ağı oynar. */
+float flowNoise(vec2 q, vec2 dir, float t){   // akışı bozmadan sürüklenen desen: iki evre dönüşümlü karışır
+  float a = fract(t), b = fract(t + 0.5);
+  float n1 = 0.0, n2 = 0.0;
+  for (int i = 0; i < 4; i++) {   // akış yönünde uzayan örnekler: ince uzun çizgiler
+    vec2 o = dir * (float(i) * 4.4);
+    n1 += vnoise((q + o - dir * a * 52.0) * 0.25 + 3.1);
+    n2 += vnoise((q + o - dir * b * 52.0) * 0.25 + 41.7);
+  }
+  return mix(n1, n2, abs(a * 2.0 - 1.0)) * 0.25;
+}
 vec3 waterCol(vec3 p, out float glint){
   vec2 q = floor(p.xz / uCell) * uCell;
-  float b = bayer(p.xz / uCell);
-  float t = uTime;
+  float b = bayer(p.xz / uCell), t = uTime;
   glint = 0.0;
   float tone = waterTone(q);
-  float d = clamp(tone + (vnoise(q * 0.08) - 0.5) * 0.09, 0.0, 1.0);
-  int wi = int(clamp(d * 5.2 + (b - 0.5) * 0.9, 0.0, 5.0));
+  vec2 g = vec2(waterTone(q + vec2(9.0, 0.0)) - waterTone(q - vec2(9.0, 0.0)), waterTone(q + vec2(0.0, 9.0)) - waterTone(q - vec2(0.0, 9.0)));
+  float gl = length(g);
+  vec2 deep = gl > 0.0015 ? g / gl : vec2(0.0);
+  // iki karşılıklı yanı da kıyıysa nehirdir (akar), değilse deniz ya da göl (dalga kıyıya yürür)
+  float ew = (1.0 - waterTone(q + vec2(165.0, 0.0))) * (1.0 - waterTone(q - vec2(165.0, 0.0)));
+  float ns = (1.0 - waterTone(q + vec2(0.0, 165.0))) * (1.0 - waterTone(q - vec2(0.0, 165.0)));
+  float open = 1.0 - smoothstep(0.20, 0.55, max(ew, ns));
+  // geniş dalgalar: yükseklik ve eğimi (üç yön)
+  float w0 = vnoise(q * 0.013 + 9.0) * 6.0;
+  vec2 k1 = vec2(0.052, 0.021), k2 = vec2(-0.034, 0.061), k3 = vec2(0.094, -0.047);
+  float p1 = dot(q, k1) + t * 0.95 + w0, p2 = dot(q, k2) + t * 0.78 - w0 * 0.7, p3 = dot(q, k3) - t * 1.45 + w0 * 1.6;
+  float amp = 0.45 + 0.75 * open;
+  vec2 dh = (k1 * cos(p1) * 1.5 + k2 * cos(p2) * 1.3 + k3 * cos(p3) * 0.75) * amp;
+  // derinlik rengi: yüzeyin eğimi kadar kayan örnek (ışığın kırılması)
+  float d = clamp(waterTone(q + dh * 62.0) + (vnoise(q * 0.06 + vec2(t * 0.05, -t * 0.03)) - 0.5) * 0.10 * smoothstep(0.02, 0.2, tone), 0.0, 1.0);
+  float lv = d * 5.2 + (b - 0.5) * 0.9;
+  int wi = int(clamp(lv, 0.0, 5.0));
   vec3 col = uWaterR[wi];
-  if (d < 0.42) {
-    float c1 = sin(q.x * 0.21 + t * 1.1 + sin(q.y * 0.17 + t * 0.7) * 1.5);
-    float c2 = sin(q.y * 0.23 - t * 0.9 + sin(q.x * 0.19 - t * 0.6) * 1.5);
-    if (abs(c1 + c2) < 0.16 * (1.0 - d * 2.0)) col = mix(col, vec3(0.78, 0.92, 0.86), 0.5);
+  // sığ: dipteki kum seçilir, üstünde güneşin ışık ağı kıvrılır
+  if (d < 0.50) {
+    float sh = 1.0 - d * 2.0;
+    vec2 u = q * 0.085 + dh * 1.6;
+    float c1 = vnoise(u + vec2(t * 0.22, t * 0.13)), c2 = vnoise(u * 1.7 + vec2(-t * 0.19, t * 0.25) + 7.3);
+    float net = 1.0 - abs(c1 + c2 - 1.0) * 2.6;
+    col = mix(col, vec3(0.80, 0.75, 0.55), 0.16 * sh * sh);
+    if (net > 0.84 + 0.10 * b) col = mix(col, vec3(0.80, 0.95, 0.88), 0.46 * sh);
+    else if (net < 0.18) col *= 1.0 - 0.07 * sh;
   }
-  float dash = vnoise(vec2(q.x * 0.09 - t * 0.6, q.y * 0.5));
-  if (dash > 0.78 && d > 0.2) col = mix(col, uWaterR[0], 0.55);
-  float wave = 0.029 + 0.012 * sin(t * 0.9 + vnoise(q * 0.05) * 6.0);
-  if (tone < wave) col = vec3(0.91, 0.95, 0.92);
-  // Parıltı yüzey dalgasıyla hareket eder, iri kareler halinde yanıp sönmez.
-  float gk = hash12(floor(q * vec2(0.58, 1.65)));
-  if (gk > 0.976 && dash > 0.63 && d > 0.15) glint = 1.0;
+  // dalganın gökyüzüne bakan yüzü açılır, öbür yüzü koyulaşır (iki basamak)
+  float face = dot(dh, -uViewDir.xz) * 9.0 + (b - 0.5) * 0.22 + (vnoise(q * vec2(0.05, 0.16) + vec2(t * 0.25, 0.0)) - 0.5) * 0.9;
+  if (face > 0.42) col = mix(col, uWaterR[0], face > 0.72 ? 0.40 : 0.22);
+  else if (face < -0.46) col *= 0.93;
+  // akıntı: kıyı boyunca süzülen ince çizgiler
+  float river = (1.0 - open) * smoothstep(0.05, 0.16, tone);
+  if (river > 0.02) {
+    vec2 al = vec2(-deep.y, deep.x), ax = ew > ns ? vec2(0.0, 1.0) : vec2(1.0, 0.0);
+    if (dot(al, ax) < 0.0) al = -al;
+    al = normalize(mix(ax, al, smoothstep(0.004, 0.03, gl)) + 1e-4);
+    float f = flowNoise(q, al, t * 0.42);
+    if (f > 0.61) col = mix(col, vec3(0.80, 0.93, 0.91), (f > 0.68 ? 0.50 : 0.24) * river);
+    else if (f < 0.39) col *= 1.0 - 0.08 * river;
+  } else {
+    float dash = vnoise(vec2(q.x * 0.07 - t * 0.5, q.y * 0.42 + sin(q.x * 0.03 + t * 0.4)));
+    if (dash > 0.80 && d > 0.2) col = mix(col, uWaterR[0], 0.45);
+  }
+  // kıyıya yürüyen dalgalar: açık suda köpüklü sırtlar, her suda su çizgisinde yayılıp çekilen köpük
+  float nz = vnoise(q * 0.045), fr = vnoise(q * 0.30 + vec2(t * 0.35, -t * 0.22));
+  if (open > 0.3 && tone > 0.05 && tone < 0.40) {
+    float ph = tone * 34.0 + t * 1.05 + nz * 5.0, cr = sin(ph), str = open * smoothstep(0.42, 0.10, tone);
+    if (cr > 0.90 && fr > 0.42 - 0.16 * str) col = mix(col, vec3(0.93, 0.97, 0.95), 0.85 * str);
+    else if (cr > 0.62) col = mix(col, uWaterR[0], 0.35 * str);
+    else if (cr < -0.75) col *= 1.0 - 0.07 * str;
+  }
+  float swash = 0.5 + 0.5 * sin(t * 0.85 + nz * 7.0), edge = mix(0.012 + 0.010 * swash, 0.022 + 0.036 * swash, open);
+  if (tone < edge) col = tone < edge * 0.45 || fr > 0.36 ? vec3(0.93, 0.96, 0.93) : mix(col, vec3(0.93, 0.96, 0.93), 0.45);
+  else if (tone < edge + 0.05 * (1.0 - swash) && fr > 0.56) col = mix(col, vec3(0.93, 0.96, 0.93), 0.55);   // geride kalan köpük
+  // güneş parıltısı: dalgaların üstünde yanıp sönen ince kıvılcımlar
+  float sp = vnoise(q * vec2(0.55, 1.10) + vec2(t * 0.9, -t * 0.6)) * vnoise(q * vec2(0.42, 0.85) - vec2(t * 0.7, t * 0.5) + 13.0);
+  if (sp > 0.64 && face > 0.10 && tone > 0.10) glint = 1.0;
   return col;
 }
 void main(){
@@ -806,7 +861,7 @@ void main(){
     float cn = vnoise(q * 1.3) * 0.55 + vnoise(q * 2.9 + 5.1) * 0.3 + vnoise(q * 6.1 + 9.7) * 0.15;
     float th = 0.69 - uCloud.w * 0.2;
     float c = smoothstep(th - 0.025, th + 0.025, cn);
-    sun *= 1.0 - c * uCloud.z;
+    sun *= 1.0 - c * uCloud.z * (mat == 2.0 ? 0.45 : 1.0);
   }
   oAlb = vec4(alb, mat / 255.0);
   oNor = vec4(n * 0.5 + 0.5, indoor ? sun * 0.49 : 0.51 + sun * 0.49);

@@ -105,6 +105,7 @@ const CarrySystems = {
     P.carry = null;
     e.remove = true;
     this.parts.burst('splash', P.x + Math.cos(P.ang) * 10, P.y + Math.sin(P.ang) * 10, 8, 25, 0.7, 3);
+    Phys.splash(P.x + Math.cos(P.ang) * 12, P.y + Math.sin(P.ang) * 12, null, 0.85);
     Audio_.tone(160, 0.25, 'sine', 0.06, null, 0, 70);
     UI.feed(e.kind === 'npc' ? Tr('Ceset suyun dibini boyladı.') : Tr('Leşi suya attın.'));
   },

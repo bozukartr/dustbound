@@ -543,7 +543,9 @@
     if (S.falling?.mesh) {
       const q = clamp((g.t - f.start) / f.duration, 0, 1);
       const z = f.y + 3, h = W.groundZ(f.x,z) + 1.6;
-      const rot = M4.mul(M4.rotY(-f.angle),M4.mul(M4.rotZ(-1.54*q*q),M4.rotY(f.angle)));
+      const lean = 1.54*(.25*q + .75*q**3.4);   // önce ağır ağır yatar, sonra hızlanıp çarpar
+      if (q > .25) Phys.shed(f, lean);
+      const rot = M4.mul(M4.rotY(-f.angle),M4.mul(M4.rotZ(-lean),M4.rotY(f.angle)));
       const bones = K.bones(); K.next();
       bones.set(M4.mul(M4.translate(f.x-OX,h,z-OZ),M4.mul(rot,M4.translate(-f.x,-h,-z))),0);
       K.out.push({ mesh:S.falling.mesh, bones });
@@ -683,7 +685,7 @@
     for (const q of [0, 1]) {
       const h = M4.xform(B.subarray(HAND[q][0] * 16, HAND[q][0] * 16 + 16), HAND[q][1]), sd = q ? 1 : -1;
       const bit = [w.x - K.sc.OX + c * 17.5 - s * sd * (WAGON_TEAM + 1.2), z0 + 28.5 + Math.sin((w.phase || 0) + q) * 0.5 * Math.min(1, w.mv || 0), w.y - K.sc.OZ + s * 17.5 + c * sd * (WAGON_TEAM + 1.2)];
-      S.straps.push({ a: h, b: bit, sag: 3.2 + 0.8 * Math.sin((w.phase || 0) * 2 + q), c: [0.20, 0.13, 0.08], r: 0.24 });
+      S.straps.push({ a: h, b: bit, sag: 3.2 + 0.8 * Math.sin((w.phase || 0) * 2 + q), c: [0.40, 0.25, 0.14], r: 0.30 });
     }
   }
   const WHEEL_TURN = 3.6;   // direksiyon simidi, ön tekerleğin açısının bu katı döner
@@ -1866,7 +1868,7 @@
     for (const h of sc.herbs) {
       if ((h[0] - P.x) ** 2 + (h[1] - P.y) ** 2 > 3600) continue;
       const hv = g.world.harvested.get(h[2]);
-      if (hv === undefined || hv <= day) put(h[0], h[1], fz(h[0], h[1]) + 0.3, 7.5 + Math.sin(g.t * 4), [1.0, 0.94, 0.7], 0.24, 9, 1, 0, 1);
+      if (hv === undefined || hv <= day) put(h[0], h[1], fz(h[0], h[1]) + 0.3, 7.5 + Math.sin(g.t * 4), [1.0, 0.94, 0.7], 0.15, 9, 1, 0, 1);
     }
     n = Phys.pack(BITS, n, O, Q);
     n = beams(g, n, O, Q, env);
@@ -1988,8 +1990,8 @@
     // kez yükleniyordu: şimdi çizilecek iz yoksa hiç (boş doku kalır), yalnız sönen izler varken saniyede 4, yeni iz düşünce
     // ya da kıpırdayan halka ve yağmur varken saniyede 15 kez
     const J = Juice, wet = J.wet > 0.02 && !g.insideB;
-    const busy = FX.tracks.length || FX.snowTracks.length || FX.ripples.length || (J.decals && J.decals.length) || wet;
-    const sig = ((FX.tracks.length * 31 + FX.snowTracks.length) * 31 + ((J.decals && J.decals.length) || 0)) * 31;
+    const busy = Ruts.list.length || FX.tracks.length || FX.snowTracks.length || FX.ripples.length || (J.decals && J.decals.length) || wet;
+    const sig = ((FX.tracks.length * 31 + FX.snowTracks.length) * 31 + ((J.decals && J.decals.length) || 0)) * 31 + Ruts.v;
     const anim = FX.ripples.length > 0 || (wet && ((g.envCache && g.envCache.rain) || 0) > 0.2);
     const moved = x0 !== DEC.x0 || y0 !== DEC.y0, age = now - DEC.t;
     if (!busy && DEC.empty) return [x0 - sc.OX, y0 - sc.OZ, N, N];   // boş doku: kamera kaysa da boş
@@ -2050,7 +2052,7 @@
       if (S.soft && window.__d3Soft) { S.ok = true; S.soft = false; }   // testler yazılım çizimini sonradan açtı
       else fallback(this, S.err || '3B çizim yok');
     }
-    if (!want3D() || !this.world || !this.player) return render.call(this, dt);
+    if (!want3D() || !this.world || !this.player) { Phys.off(); return render.call(this, dt); }
     try {
       if (S.lost) {
         if (document.hidden) return render.call(this, dt);

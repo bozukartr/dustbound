@@ -182,3 +182,100 @@ const DriveSystems = {   // G'ye katılır (js/game.js)
     Juice.fall(e, { x0: e.x, y0: e.y, x1: land[0], y1: land[1], dur: 0.42, peak: 6, then: (n) => { if (!n.dead && !n.bound) Juice.rise(n, 0.9); } });
   },
 };
+
+/* =====================================================================
+   TEKERLEK İZLERİ — bütün at arabaları (yük, posta, fayton, taşıyıcı, kaçıranların arabası) ve otomobiller
+   Her tekerleğin bastığı yer yumuşak zeminde ince bir oluk bırakır: toprak yolda kahverengi, çamurda derin, karda mavi-gri.
+   Taş döşeme, asfalt, köprü ve suda iz olmaz; kayan otomobil lastiği asfaltta da kara iz bırakır. İz yavaşça silinir.
+   Üç çizicide aynı: FX.drawGround (3B'de zemin izleri dokusu). Tekerleğin kaldırdığı toz da burada.
+   ===================================================================== */
+const Ruts = {
+  list: [], v: 0, LIFE: 46, SNOW: 130,
+  // zemin → [renk, derinlik]; yoksa iz kalmaz
+  soil(x, y) {
+    const W = G.world, t = W.tileAtPx(x, y);
+    if (isWaterT(t) || W.indoorPx(x, y)) return null;
+    if (W.season === 3 && SNOWABLE[t] && W.snowyTile(x >> 4, y >> 4) || t === T.SNOW) return this.C.snow;
+    if (t === T.MUD || t === T.SWAMP || t === T.FARM) return this.C.mud;
+    if (t === T.SAND || t === T.DESERT || t === T.REDROCK || t === T.MESA) return this.C.sand;
+    if (t === T.ROAD || t === T.TOWN || t === T.GRAVEL) return this.C.road;
+    if (t === T.GRASS || t === T.FOREST || t === T.DRY) return this.C.turf;
+    return null;
+  },
+  C: { snow: ['112,132,164', 0.42, 1], mud: ['34,24,14', 0.50, 0], sand: ['104,66,36', 0.38, 0], road: ['74,54,34', 0.44, 0], turf: ['66,56,28', 0.36, 0], skid: ['22,20,20', 0.42, 0] },
+  /* tekerleklerin yeri (gövdeye göre ileri, yan) */
+  wheels(w) {
+    if (w.motor) return this.CAR || (this.CAR = [[-8.6 * CAR_K, -5.5 * CAR_K], [-8.6 * CAR_K, 5.5 * CAR_K], [9.2 * CAR_K, -5.75 * CAR_K], [9.2 * CAR_K, 5.75 * CAR_K]]);
+    return this.CART || (this.CART = [[-8 * WAGON_K, -6.2 * WAGON_K], [-8 * WAGON_K, 6.2 * WAGON_K], [8 * WAGON_K, -6.2 * WAGON_K], [8 * WAGON_K, 6.2 * WAGON_K]]);
+  },
+  step(w, dt) {
+    if (w.bx === undefined) return;
+    const c = Math.cos(w.bang), s = Math.sin(w.bang), q = w._rut || (w._rut = [null, null, null, null]), L = this.wheels(w), skid = w.skid || 0;
+    // ön tekerlek arkadakinin izinden gidiyorsa ayrıca iz bırakmaz (düz yolda iki çizgi, dönüşte dört)
+    const turning = Math.abs(w.motor ? w.steer || 0 : angDiff(w.bang, w.ang)) > 0.09;
+    let moved = 0;
+    for (let i = 0; i < 4; i++) {
+      const x = w.bx + c * L[i][0] - s * L[i][1], y = w.by + s * L[i][0] + c * L[i][1], o = q[i];
+      if (!o) { q[i] = { x, y, seg: null }; continue; }
+      const dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy);
+      if (d > 60) { o.x = x; o.y = y; o.seg = null; continue; }
+      if (d < 3.5) continue;
+      moved = Math.max(moved, d);
+      const px = o.x, py = o.y;
+      o.x = x; o.y = y;
+      if (!G.settings.tracks || (i > 1 && !turning)) { o.seg = null; continue; }
+      const rub = skid > 0.3 && i < 2, C = this.soil(x, y) || (rub ? this.C.skid : null);
+      if (!C) { o.seg = null; continue; }
+      const a = Math.atan2(dy, dx), e = o.seg, dark = rub ? 1.45 : 1, wd = w.motor ? (rub ? 2.5 : 1.9) : 1.3;
+      // aynı doğrultuda uzayan iz tek parça kalır
+      if (e && e.C === C && e.wd === wd && Math.abs(angDiff(e.a, a)) < 0.05 && Math.hypot(e.x1 - e.x0, e.y1 - e.y0) < 44 && e.live) { e.x1 = x; e.y1 = y; e.life = e.max; this.v++; continue; }
+      if (e) e.live = false;
+      const life = C[2] ? this.SNOW : this.LIFE;
+      o.seg = { x0: px, y0: py, x1: x, y1: y, a, C, wd, k: dark, life, max: life, live: true };
+      if (this.list.length >= (G.settings.gfxMobile ? 150 : 460)) this.list.shift();
+      this.list.push(o.seg); this.v++;
+    }
+    if (moved > 0) this.dust(w, c, s, L, dt);
+  },
+  /* tekerlek tozu: hız ve kaymayla artar; çamurda ve patinajda topak, karda kar tozu, suda damla */
+  dust(w, c, s, L, dt) {
+    const v = w.vf !== undefined && w.rider ? Math.abs(w.vf) : w.spd || 0, slip = Math.max(w.skid || 0, w.spinW || 0);
+    if (v < 16 && slip < 0.3) return;
+    if (!Phys.on || (G.settings.gfxMobile && Math.random() < 0.5)) return;
+    const W = G.world;
+    for (const i of [0, 1]) {
+      const x = w.bx + c * L[i][0] - s * L[i][1], y = w.by + s * L[i][0] + c * L[i][1], t = W.tileAtPx(x, y);
+      if (isWaterT(t)) {
+        const h = W.groundZ(x, y);
+        for (let k = 0; k < 2 + v * 0.03; k++) Phys.bit({ x, y: h + 0.6, z: y, vx: -c * v * 0.3 + rnd(-16, 16), vy: rnd(18, 44) + v * 0.15, vz: -s * v * 0.3 + rnd(-16, 16), s: rnd(0.3, 0.6), c: [0.84, 0.92, 0.96], a: 0.8, k: 5, d: 1, floor: h - 0.3, tail: 0.02 });
+        continue;
+      }
+      if (t === T.COBBLE || t === T.PAVE || t === T.ASPHALT || t === T.BRIDGE || t === T.PLANK) { if (slip > 0.4) Phys.dust(x, y, 1, 0.8, 0, 0, 0.16); continue; }
+      const mud = t === T.MUD || t === T.SWAMP || (Juice.wet || 0) > 0.4;
+      if (!mud) Phys.dust(x - c * 3, y - s * 3, (Math.random() < 0.25 + v * 0.006 ? 1 : 0) + (slip > 0.35 ? 2 : 0), 0.62 + v * 0.0035 + slip * 0.5, -c * v * 0.10, -s * v * 0.10, 0.17 + slip * 0.12);
+      if (mud || slip > 0.45) { const C = Phys.soil(x, y) || [0.4, 0.3, 0.2], h = W.groundZ(x, y); Phys.dirt(x, h + 1.5, y, -c * (20 + v * 0.4), 34 + v * 0.2, -s * (20 + v * 0.4), mud ? 1 + (Math.random() < v * 0.01) : 2, 14, [C[0] * 0.55, C[1] * 0.5, C[2] * 0.45]); }
+    }
+  },
+  update(dt, snowing) {
+    const L = this.list;
+    let n = 0;
+    for (const e of L) { e.life -= e.C[2] ? dt * (1 + snowing * 4) : dt; if (e.life > 0) L[n++] = e; }
+    L.length = n;
+  },
+  /* oluk: koyu şerit, bir yanında ince açık kenar (kabaran toprak) */
+  draw(c, x0, y0, x1, y1) {
+    if (!this.list.length) return;
+    c.lineCap = 'butt';
+    for (const e of this.list) {
+      if (Math.max(e.x0, e.x1) < x0 || Math.min(e.x0, e.x1) > x1 || Math.max(e.y0, e.y1) < y0 || Math.min(e.y0, e.y1) > y1) continue;
+      const a = e.C[1] * e.k * Math.min(1, e.life / (e.max * 0.5));
+      if (a < 0.02) continue;
+      const nx = -Math.sin(e.a), ny = Math.cos(e.a), ux = Math.cos(e.a) * 0.4, uy = Math.sin(e.a) * 0.4;
+      c.strokeStyle = `rgba(${e.C[0]},${Math.min(0.85, a)})`; c.lineWidth = e.wd;
+      c.beginPath(); c.moveTo(e.x0 - ux, e.y0 - uy); c.lineTo(e.x1 + ux, e.y1 + uy); c.stroke();
+      c.strokeStyle = `rgba(255,244,220,${a * 0.30})`; c.lineWidth = 0.7;
+      const o = e.wd / 2 + 0.55;
+      c.beginPath(); c.moveTo(e.x0 + nx * o, e.y0 + ny * o); c.lineTo(e.x1 + nx * o, e.y1 + ny * o); c.stroke();
+    }
+  },
+};

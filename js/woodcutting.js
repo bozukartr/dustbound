@@ -56,7 +56,8 @@ const Woodcutting = {
       Audio_.thud(.3, c.x, c.y);
       Audio_.tone(175, .36, 'sawtooth', .07, null, .16, 59);
     }
-    G.parts.burst('debris', c.x, c.y - 4, 5, 28, .38, 1.2, '#cf9456');
+    if (Phys.on) Phys.chips(c.x, c.y, P.ang, hits === c.n ? 16 : 10);   // 3B: yontulan kıymıklar savurandan yana saçılır
+    else G.parts.burst('debris', c.x, c.y - 4, 5, 28, .38, 1.2, '#cf9456');
   },
   swing() {
     const c = UI.workTarget && UI.wActs(UI.workTarget)[0]?.chop;
@@ -70,7 +71,8 @@ const Woodcutting = {
     if (!f || G.t - f.start < f.duration) return;
     G.treeFall = null;
     Audio_.thud(.95, f.x, f.y);
-    G.parts.burst('debris', f.x, f.y, 9, 35, .5, 1.5, '#97683d');
+    if (Phys.on) Phys.timberHit(f);   // 3B: taç yere vurunca toz ve yaprak kalkar
+    else G.parts.burst('debris', f.x, f.y, 9, 35, .5, 1.5, '#97683d');
     UI.curInteract = null; UI._scanT = 0;
   },
   pickup(i, x, y) {
