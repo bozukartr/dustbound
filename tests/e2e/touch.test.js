@@ -369,7 +369,7 @@ module.exports = {
       for (const [k, go] of [[0, 'next'], [1, 'done']]) {
         const b = await boxes('.welcome [data-go]'), rows = await boxes('.welcome .wl-row');
         t.ok(b.length === 1 && inView(b) && b[0][4] - b[0][2] >= 38, `${k + 1}. sekmede düğme ekranda`, b);
-        t.ok(rows.length === (k ? 4 : 8) && inView(rows) && rows.every(x => x[4] <= b[0][2]), `${k + 1}. sekmede bütün satırlar ekranda, düğmenin üstünde`, [rows, b]);
+        t.ok(rows.length === 8 && inView(rows) && rows.every(x => x[4] <= b[0][2]), `${k + 1}. sekmede bütün satırlar ekranda, düğmenin üstünde`, [rows, b]);
         await tap(`.welcome [data-go="${go}"]`);
         await t.sleep(500);
       }

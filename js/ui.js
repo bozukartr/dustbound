@@ -2429,7 +2429,7 @@ const UI = {
     return h;
   },
   /* Hoş geldin rehberi: yeni hayatta sinematikten sonra bir kez, ayrıca ana menüden, Duraklat'tan ve Günlük → Rehber'den.
-     İki sekme: Kontroller (iş solda, tuşu sağda sekiz satır) ve İlk Hedefler (dört satır). Cümle içinde tuş yazılmaz;
+     İki sekme, ikisi de aynı düzende sekiz satır: Kontroller (iş solda, tuşu sağda), İhtiyaçlar ve Hedefler. Cümle içinde tuş yazılmaz;
      iki sekme aynı boydadır, düğme yerinden oynamaz. Ayrıntılar Günlük → Rehber'dedir (js/handbook.js) */
   openWelcome(onDone) {
     // Yeni hayatta ekranı kapatma. Tam rehber notlardan yine açılabilir.
@@ -2445,12 +2445,11 @@ const UI = {
     const keys = [[Tr('Yürü'), walk], [Tr('Koş'), g('sprint')], [Tr('Etkileş'), g('interact')], [Tr('Atını çağır'), g('whistle')],
       [Tr('Çanta'), g('satchel')], [Tr('Harita'), g('map')], [Tr('Silah seç'), g('wheel')],
       dev === 'kb' ? [Tr('İşletme Defteri'), g('firm')] : [Tr('Günlük'), g('journal')]];   // defterin kolda ve telefonda kendi tuşu yok
-    const goals = [['meat', Tr('Karnını doyur'), Tr('Açlık, susuzluk ve uyku sol alttaki halkalarda.')],
-      ['pick', Tr('Bir iş bul'), Tr('Avlan; madende, çiftlikte ya da limanda çalış.')],
-      ['store', Tr('Dükkânını aç'), Tr('Kasabada satılık bir dükkân ya da arsa al.')],
-      ['house', Tr('Evini kur'), Tr('Mağazadan kazık al, beğendiğin araziye çak.')]];
-    const tabs = [[Tr('Kontroller'), `<div class="wl-keys">${keys.map(([n, k]) => `<div class="wl-row"><span>${n}</span><span class="wl-k">${k}</span></div>`).join('')}</div>`],
-      [Tr('İlk Hedefler'), `<div class="wl-goals">${goals.map(([ic, t, d]) => `<div class="wl-row">${Icons.glyph(ic, 'currentColor')}<b>${t}</b><span>${d}</span></div>`).join('')}</div>`]];
+    // solda günlük ihtiyaçlar (HUD'da radarın altındaki halkaların aynısı), sağda hedefler
+    const life = [['meat', Tr('Açlık'), Tr('Çantandan ye, et pişir'), 1], ['drop', Tr('Susuzluk'), Tr('Matarandan, kuyudan iç'), 1], ['moon', Tr('Uyku'), Tr('Otelde ya da kampta uyu'), 1], ['soap', Tr('Temizlik'), Tr('Nehirde, otelde yıkan'), 1],
+      ['pick', Tr('İş'), Tr('Avlan, madende çalış')], ['store', Tr('Dükkân'), Tr('Kasabada satılık olanı al')], ['house', Tr('Ev'), Tr('Kazık al, araziye çak')], ['bank', Tr('Para'), Tr('Bankada güvendedir')]];
+    const tabs = [[Tr('Kontroller'), `<div class="wl-grid">${keys.map(([n, k]) => `<div class="wl-row"><span>${n}</span><span class="wl-k">${k}</span></div>`).join('')}</div>`],
+      [Tr('İhtiyaçlar ve Hedefler'), `<div class="wl-grid wl-life">${life.map(([ic, n, d, need]) => `<div class="wl-row"><i class="wl-ic${need ? ' need' : ''}"><span>${Icons.glyph(ic, 'currentColor')}</span></i><span>${n}</span><span class="wl-d">${d}</span></div>`).join('')}</div>`]];
     const el = el_('div', 'modal panel welcome');
     const done = () => { G.settings.guideSeen = true; G.saveSettings(); this.pop(m); if (onDone) onDone(); };
     const go = (t) => { if (t === m.tab) return; m.tab = t; Audio_.ui('move'); render(); };

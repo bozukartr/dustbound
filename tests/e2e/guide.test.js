@@ -12,19 +12,20 @@ module.exports = {
       await p.waitForFunction(() => !!document.querySelector('.panel.welcome'), null, { timeout: 8000 });
       const r = await p.evaluate(() => ({ title: document.querySelector('.welcome .p-title').textContent, name: G.player.name.split(' ')[0], tabs: [...document.querySelectorAll('.wl-tab')].map(n => n.textContent), rows: document.querySelectorAll('.wl-row').length }));
       t.eq(r.title, 'Hoş Geldin, ' + r.name, 'oyuncuyu adıyla karşılar');
-      t.eq([r.tabs, r.rows], [['Kontroller', 'İlk Hedefler'], 8], 'iki sekme; ilkinde sekiz tuş satırı');
+      t.eq([r.tabs, r.rows], [['Kontroller', 'İhtiyaçlar ve Hedefler'], 8], 'iki sekme; ilkinde sekiz tuş satırı');
     });
     const at = () => p.evaluate(() => { const R = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); }; return { tab: document.querySelector('.wl-tab.on').dataset.tab, body: document.querySelector('.wl-body').textContent, rows: document.querySelectorAll('.wl-row').length, go: document.querySelector('.wl-go').dataset.go, btn: R(document.querySelector('.wl-go')), panel: R(document.querySelector('.welcome')) }; });
     await t.step('düzen: tuşların sağ kenarı aynı hizada ve satırın ortasında; cümle içinde tuş yok; sekme değişince pencere ve düğme oynamaz', async () => {
-      const k = await p.evaluate(() => [...document.querySelectorAll('.wl-keys .wl-row')].map(e => { const r = e.getBoundingClientRect(), b = [...e.querySelectorAll('.btn')].map(x => x.getBoundingClientRect()); return { edge: Math.round(r.right - b[b.length - 1].right), mid: Math.max(...b.map(x => Math.abs((x.top + x.bottom) / 2 - (r.top + r.bottom) / 2))), h: Math.round(r.height), one: e.firstChild.getClientRects().length }; }));
+      const k = await p.evaluate(() => [...document.querySelectorAll('.wl-grid .wl-row')].map(e => { const r = e.getBoundingClientRect(), b = [...e.querySelectorAll('.btn')].map(x => x.getBoundingClientRect()); return { edge: Math.round(r.right - b[b.length - 1].right), mid: Math.max(...b.map(x => Math.abs((x.top + x.bottom) / 2 - (r.top + r.bottom) / 2))), h: Math.round(r.height), one: e.firstChild.getClientRects().length }; }));
       t.ok(k.every(x => x.edge === 0 && x.mid <= 1 && x.h === k[0].h && x.one === 1), 'sekiz satır aynı boyda, tuşlar hizalı', k);
       const a = await at();
       await p.keyboard.press('ArrowRight'); await t.sleep(250);
       const b = await at();
       t.eq([b.btn, b.panel], [a.btn, a.panel], 'pencere ve düğme aynı yerde');
-      t.eq([b.rows, await p.evaluate(() => document.querySelectorAll('.wl-goals .btn').length)], [4, 0], 'ikinci sekmede dört hedef, tuş yok');
-      const one = await p.evaluate(() => [...document.querySelectorAll('.wl-goals span')].every(e => e.getBoundingClientRect().height < 30));
-      t.ok(one, 'her hedef tek satır');
+      const r = await p.evaluate(() => { const R = [...document.querySelectorAll('.wl-life .wl-row')], x = (e) => e.getBoundingClientRect(); return { names: R.map(e => e.children[1].textContent), needs: document.querySelectorAll('.wl-life .need').length, keys: document.querySelectorAll('.wl-life .btn').length, edge: R.map(e => Math.round(x(e).right - x(e.lastChild).right)), fit: R.every(e => x(e.lastChild).height < 30 && x(e.children[1]).right + 8 <= x(e.lastChild).left + (e.lastChild.clientWidth - (() => { const g = document.createRange(); g.selectNodeContents(e.lastChild); return g.getBoundingClientRect().width; })())) }; });
+      t.eq(r.names.slice(0, 4), ['Açlık', 'Susuzluk', 'Uyku', 'Temizlik'], 'solda dört günlük ihtiyaç');
+      t.eq([r.names.slice(4), r.needs, r.keys, b.rows], [['İş', 'Dükkân', 'Ev', 'Para'], 4, 0, 8], 'sağda dört hedef; ihtiyaçlar HUD halkasıyla, tuş yok');
+      t.ok(r.fit && r.edge.every(x => x === 0), 'açıklamalar tek satır, sağ kenarı hizalı, ada değmez', r);
       await p.keyboard.press('ArrowLeft'); await t.sleep(250);
     });
     await t.step('sekmeler arasında yön ve sekme tuşlarıyla gezilir, ikinci sekmede maceraya başlanır', async () => {
