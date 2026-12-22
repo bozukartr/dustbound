@@ -83,7 +83,8 @@ def pick():
                 n2 = next(q for q in ws if re.sub(r'[^a-z]', '', q.word.lower()) in ('peki', 'will')); a0 = [q for q in ws if q.end <= n2.start + 0.05][-1]; w = int(sr2 * .02); lo, hi = int((a0.end - 0.12) * sr2), int((n2.start + 0.10) * sr2)
                 c = min(range(lo, hi, w // 2), key=lambda i: np.mean(z[i:i + w] ** 2)) + w // 2; parts = {'e1': z[:c], 'e2': z[c:]}; print('   ayrıldı:', round(c / sr2, 2), 'sn', a0.word, a0.end, n2.word, n2.start)
             for n, p in parts.items():
-                a = np.where(np.abs(p) > 0.012)[0]; p = p[max(0, a[0] - int(sr2 * .03)):a[-1] + int(sr2 * .10)].copy(); f = int(sr2 * .012); p[:f] *= np.linspace(0, 1, f); p[-f * 3:] *= np.linspace(1, 0, f * 3); fn = f'vo_{lang}_{n}.wav'; sf.write(f'{o.out}/{fn}', p, sr2); vo[lang][n] = {'f': fn, 'd': round(len(p) / sr2, 2)}
+                a = np.where(np.abs(p) > 0.012)[0]; w = int(sr2 * .04); e = np.sqrt(np.convolve(p ** 2, np.ones(w) / w, 'same')); z1 = min(a[-1] + int(sr2 * .10), np.where(e > 10 ** (-31 / 20))[0][-1] + int(sr2 * .26)); p = p[max(0, a[0] - int(sr2 * .03)):z1].copy();   # sondaki nefes atılır
+                f = int(sr2 * .012); p[:f] *= np.linspace(0, 1, f); p[-f * 3:] *= np.linspace(1, 0, f * 3); fn = f'vo_{lang}_{n}.wav'; sf.write(f'{o.out}/{fn}', p, sr2); vo[lang][n] = {'f': fn, 'd': round(len(p) / sr2, 2)}
     json.dump(vo, open(os.path.join(o.out, 'vo.json'), 'w'), indent=1); print(json.dumps(vo))
 
 

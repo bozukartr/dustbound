@@ -21,7 +21,7 @@ const VO = [
   ['b', 6.75, 'Sana bir at verir… bir de isim.', 'It gives you a horse… and a name.'],
   ['c', 12.70, 'Ufkun ardında, kimsenin anlatmadığı yerler var.', 'And past the horizon, places no one speaks of.'],
   ['d', 20.80, 'Gerisini sen kurarsın.', 'The rest, you build.'],
-  ['e1', 24.15, 'Sonra devir değişir.', 'Then the times change.'],
+  ['e1', 25.95, 'Sonra devir değişir.', 'Then the times change.'],
   ['e2', 29.70, 'Peki ya sen?', 'Will you?'],
   ['f', 31.75, 'Bazı işler, yüzünü saklamanı ister.', 'Some work asks you to hide your face.'],
   ['g', 39.00, 'Bazı sırlar, toprağın altında kalmalı.', 'Some secrets belong under the ground.'],

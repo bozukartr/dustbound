@@ -101,7 +101,7 @@ bed('amb_wind_01', 46.23, 48.16, 0.06); walk(46.25, 48.15, 0.09, 'dirt', 0.24, -
 # ---------- bedeli ----------
 for i in range(3): gallop(48.79, 50.71, 0.095, 'grass', 0.40 + i * 0.012, (i - 1) * 0.4, i * 0.09)
 whoosh(48.79, 0.3, 0.09, 2000); ev('whistle_01', 49.3, 0.10, -0.4, w=0.6); bed('amb_crickets_01', 48.79, 50.71, 0.04)
-a = filt(noise(0.62), 2500, 9000); put(fx, a, 50.73, 0.018); whoosh(51.36, 0.35, 0.12, 2600); ev('explosion_02', 51.42, 0.70, w=0.4); boom(51.42, 0.60, 80, 27, 1.9); [ev(f'hit_wood_0{1 + i % 4}', 52.2 + i * 0.13 + 0.05 * rng.random(), 0.10, rng.random() - 0.5, 0.9 + 0.4 * rng.random(), w=0.2) for i in range(6)]
+a = filt(noise(0.62), 2500, 9000); put(fx, a, 50.73, 0.018); whoosh(50.94, 0.28, 0.16, 2400); whoosh(51.36, 0.35, 0.12, 2600); ev('explosion_02', 51.42, 0.70, w=0.4); boom(51.42, 0.60, 80, 27, 1.9); [ev(f'hit_wood_0{1 + i % 4}', 52.2 + i * 0.13 + 0.05 * rng.random(), 0.10, rng.random() - 0.5, 0.9 + 0.4 * rng.random(), w=0.2) for i in range(6)]
 rumble(53.27, 54.87, 0.30, 200, 0.4, 0.16); gallop(53.27, 54.87, 0.15, 'grass', 0.405); ev('train_whistle_01', 53.35, 0.15, -0.3, w=0.6, dur=1.4)
 bed('amb_wind_strong_01', 54.87, 55.83, 0.15, 0.04, 0.05); ev('growl_01', 54.92, 0.22, 0.3); ev('gun_rifle_01', 55.02, 0.40, w=0.6); ev('growl_bear_01', 55.80, 0.46, w=0.2, dur=0.8); [ev(f'thud_0{1 + i % 3}', 55.88 + i * 0.19, 0.13, r=0.8) for i in range(3)]
 bed('amb_crowd_01', 56.47, 57.43, 0.13, 0.03, 0.05); ev('coins_01', 56.62, 0.16, 0.1); ev('coins_02', 57.0, 0.13, -0.2); motor(57.43, 58.42, 0.30, 38, 0.1, -0.2); motor(57.43, 58.42, 0.14, 35, -0.4, 0.2); rumble(57.43, 58.39, 0.10, 400)
@@ -124,9 +124,9 @@ vo = np.zeros((N, 2)); vd = np.zeros(N); bg = m * 0.80 * duck[:, None] + (fx * 0
 if 'vo' in opt:
     J = json.load(open(opt['vo']))[opt.get('lang', 'tr')]; V = json.loads(subprocess.run(['node', '-e', "console.log(JSON.stringify(require('./edl.js').VO))"], cwd=os.path.dirname(os.path.abspath(__file__)), capture_output=True, text=True, check=True).stdout)
     for q in V:
-        a = load(os.path.join(os.path.dirname(os.path.abspath(opt['vo'])), J[q[0]]['f'])) * 1.10; put(vo, a, q[1]); i0, i1 = int((q[1] - 0.10) * SR), int((q[1] + J[q[0]]['d'] + 0.10) * SR); vd[max(0, i0):i1] = 1
-        # konuşma bandında (300–3500 Hz) ses arkadan en az 9,5 dB yukarıda kalsın: gereken satırda arka plan biraz daha iner
-        sp = lambda z: np.sqrt((filt(z, 300, 3500, 4) ** 2).mean()); ratio = 20 * np.log10(sp(a) / sp(bg[i0:i1] * 0.58)); vx[max(0, i0):i1] = np.clip(10 ** ((ratio - 9.5) / 20), 0.42, 1); print(q[0], 'ses/arka %.1f dB → ek kısma %.1f dB' % (ratio, 20 * np.log10(vx[i0 + 10])))
+        a = load(os.path.join(os.path.dirname(os.path.abspath(opt['vo'])), J[q[0]]['f'])) * 1.10; i0, i1 = int((q[1] - 0.10) * SR), int((q[1] + J[q[0]]['d'] + 0.10) * SR); vd[max(0, i0):i1] = 1
+        # konuşma bandında (300–3500 Hz) ses arkadan en az 10,5 dB yukarıda kalsın: gereken satırda arka plan 7,5 dB'e kadar iner, yetmezse ses 6 dB'e kadar yükselir
+        sp = lambda z: np.sqrt((filt(z, 300, 3500, 4) ** 2).mean()); ratio = 20 * np.log10(sp(a) / sp(bg[i0:i1] * 0.58)); up = float(np.clip(10.5 - 7.5 - ratio, 0, 6)); ratio += up; vx[max(0, i0):i1] = np.clip(10 ** ((ratio - 10.5) / 20), 0.42, 1); put(vo, a * 10 ** (up / 20), q[1]); print(q[0], 'ses +%.1f dB, ses/arka %.1f dB, ek kısma %.1f dB → %.1f' % (up, ratio, 20 * np.log10(vx[i0 + 10]), ratio - 20 * np.log10(vx[i0 + 10])))
     from scipy.ndimage import uniform_filter1d as uf
     vd = np.clip(uf(vd, int(0.30 * SR)), 0, 1); vx = uf(vx, int(0.34 * SR))      # konuşma altında müzik ve efekt yumuşakça geri çekilir
     d2 = 0.9; ir2 = noise(d2) * np.exp(-np.arange(int(d2 * SR)) / SR * 7.0)[:, None]; ir2 = filt(ir2, 260, 5200); ir2 /= np.sqrt((ir2 ** 2).sum(0)); room = np.stack([fftconvolve(vo[:, c], ir2[:, c])[:N] for c in (0, 1)], 1); vo = vo + np.roll(room, int(0.022 * SR), 0) * 0.075
