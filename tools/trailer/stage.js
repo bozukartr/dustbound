@@ -4,7 +4,7 @@
   const RND = Math.random; let seed = 1;
   const srnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const V = TR.V, ease = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
-  const HERO = { sex: 'm', skin: '#c8956a', hair: '#2a1c12', hairStyle: 0, beard: 8, beardLen: 0.5, hat: 'wide', hatCol: '#2c2018', coat: '#4a3a2c', shirt: '#b8a888', pants: '#2e2820', eyes: '#3a4a56', coatLen: 0 };
+  const HERO = { sex: 'm', skin: '#c8956a', hair: '#2a1c12', hairStyle: 0, beard: 8, beardLen: 0.5, hat: 'cowboy', hatCol: '#33261b', coat: '#4a3a2c', shirt: '#b8a888', pants: '#2e2820', eyes: '#3a4a56', coatLen: 0 };
   const ST = window.ST = {
     shots: {}, sfx: [], mv: null, keys: new Set(), tapped: new Set(), up: new Set(), aimAt: null, ease, V, cur: null, HERO,
     add(id, o) { this.shots[id] = o; },
@@ -40,8 +40,8 @@
       for (let i = 0; i < n; i++) { this.tick((i - n) * this.dt); if (i > n - 12) this.warm((i - n) * this.dt); }
       TR.resetHistory(); return { dur: S.dur };
     },
-    aim(t) { const c = this.cur.cam.call(this, t, this.D); { const { look, ...o } = c; Object.assign(TR, o); if (look) Object.assign(TR.look, look); } if (!c.center) { const f = V.norm(V.sub(TR.at, TR.eye)), d = TR.radius * 0.62; TR.center = [TR.eye[0] + f[0] * d, TR.eye[2] + f[2] * d]; } TR.eye[1] = Math.max(TR.eye[1], this.z(TR.eye[0], TR.eye[2]) + 4.5); TR.begin(); },
-    tick(t) { G.fno = (G.fno || 0) + 1; if (this.cur.tick) this.cur.tick.call(this, t, this.D, this.dt); G.update(this.dt); this.tapped.clear(); this.up.clear(); G.hitStopT = 0; if (this.cur.after) this.cur.after.call(this, t, this.D, this.dt); },
+    aim(t) { const c = this.cur.cam.call(this, t, this.D); { const { look, hand, lag, low, roll, ...o } = c; Object.assign(TR, o); if (look) Object.assign(TR.look, look); } if (!c.center) { const f = V.norm(V.sub(TR.at, TR.eye)), d = TR.radius * 0.62; TR.center = [TR.eye[0] + f[0] * d, TR.eye[2] + f[2] * d]; } TR.phys.cam(t, c, this.dt); TR.eye[1] = Math.max(TR.eye[1], this.z(TR.eye[0], TR.eye[2]) + (c.low || 4.5)); TR.begin(); },
+    tick(t) { G.fno = (G.fno || 0) + 1; if (this.cur.tick) this.cur.tick.call(this, t, this.D, this.dt); G.update(this.dt); TR.now = (TR.now || 0) + this.dt; TR.phys.step(this.dt); this.tapped.clear(); this.up.clear(); G.hitStopT = 0; if (this.cur.after) this.cur.after.call(this, t, this.D, this.dt); },
     skip(a, b) { for (let k = a; k < b; k++) { this.rec = k * this.dt; this.tick(k * this.dt); if (k >= b - 12) this.warm(k * this.dt); } },
     /* ısınma karesi: canlıların hareket durumu (adım, silahı kaldırma) çizimde ilerler; küçük boyda çizmek yeter */
     warm(t) { const q = TR.SS; TR.SS = 0.1; try { this.aim(t); G.render(this.dt); } finally { TR.SS = q; } },
@@ -54,9 +54,9 @@
       const P = G.player; if (P.riding) P.dismount(); P.mountAnim = null; P.carry = null; P.rope = null; P.lantern = false; P.mask = null; P.aiming = false; P.deadeye = false; P.crouch = false; P.act = null; P.vx = P.vy = 0; P.heldTool = null; for (const w of ['winchester', 'repeater', 'rifle', 'shotgun', 'bow', 'lasso', 'schofield']) P.weapons.delete(w); P.sitAt = null; P.swing = 0; P.reloadT = 0; P.fireCd = 0; P.draw_ = 0; P.kneel = null; P.dead = false; UI.workTarget = null; G.treeFall = null; G.skiff = null; G.fishing = null; if (G.horse) { G.horse.rearT = 0; G.horse.back = false; delete G.horse.update; }
       Object.assign(P, { hp: P.maxHp, hunger: 95, thirst: 95, energy: 95, clean: 95, drunk: 0, sick: 0, poison: 0 }); P.look = { ...HERO }; P._lk = null; P.coat = 'coat_duster'; P.weapon = 'fists';
       Object.assign(G.law, { level: 0, bounty: 0, maskBounty: 0 }); G.reports = []; G.camp = null; G.projs.length = 0; G.parts.list.length = 0; FX.smoke.length = 0; FX.tracks.length = 0; FX.leaves.length = 0; if (Juice.devils) Juice.devils.length = 0; if (Juice.flies) Juice.flies.length = 0;
-      this.mv = null; this.keys.clear(); this.tapped.clear(); this.up.clear(); this.aimAt = null; D3.extraParts = null; G.trees0 = null;
+      P._pose = null; P._arms = false; this.mv = null; this.keys.clear(); this.tapped.clear(); this.up.clear(); this.aimAt = null; D3.extraParts = null; G.trees0 = null;
       TH.clearNpcs(); for (const e of G.ents) if (e !== P && e !== G.horse) e.remove = true; G.ents = G.ents.filter(e => !e.remove);
-      this.quiet(); this.weather('clear');
+      this.quiet(); this.weather('clear'); TR.phys.reset(); TR.phys.off = false;
     },
     quiet() { G.spawnTick = () => {}; G.weatherUpdate = () => {}; G.lawUpdate = () => {}; G.hunterTick = () => {}; G.storyTick = () => {}; G.survivalUpdate = () => {}; G.witnessUpdate = () => {}; G.legendTick = () => {}; /* efsanevi hayvanlar fragmanda görünmez (spoiler) */ },
     live() { G.spawnTick = G.spawnTick0; },
@@ -95,6 +95,16 @@
       }
       return best;
     },
+    /* yıl: saat ileri alınır, kasabalar oyunun kendi kurallarıyla o yıla kadar gelişir (dünya kalıcı değişir: S.dirty) */
+    year(y, h = 15) { G.clock = ((y - START_YEAR) * G.dpy + 1) * 1440 + h * 60; G.devYear(y, false); G.devFlush(true); },
+    /* kasabadan ve sudan uzak, düz ve ağaçsız doğu-batı yol parçası */
+    road(near = [22000, 20000], L = 900) { const W = G.world; let b = null; for (const r of W.roads) for (let i = 0; i + 1 < r.pts.length; i++) { const p = r.pts[i]; let j = i; while (j + 1 < r.pts.length && Math.abs(r.pts[j + 1][1] - p[1]) < 26 && Math.abs(r.pts[j + 1][0] - p[0]) > Math.abs(r.pts[j][0] - p[0])) j++; const q = r.pts[j], len = Math.abs(q[0] - p[0]); if (len < L) continue; const x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2; if (W.townAt(x, y, 40)) continue; let w = 0; for (let d = -500; d <= 500; d += 50) for (const o of [-120, 0, 120, 260]) if (W.isWaterPx(x + d, y + o)) w++; const s = -this.trees(x - 450, y, 0, 900, 160) * 1.5 - Math.hypot(x - near[0], y - near[1]) * 0.002 - w * 4 - this.rough(x - 400, y, 0, 800) * 0.4; if (!b || s > b[0]) b = [s, x, y, len]; } return b && b.slice(1); },
+    /* yere konmuş yanan fener: model, ışık, parıltı */
+    lantern(x, y, h, o = {}) { const PH = TR.phys, z = h === undefined ? this.z(x, y) + 5.4 : h, B = new Float32Array(24 * 16); B.set(D3.M4.translate(x, z, y), 0); const m = PH.make('lamp1', () => {}, 8); PH.att.push({ e: null, mesh: this._lm || (this._lm = new D3.GPUMesh(D3.renderer.gl, D3.buildEquipment('lantern', true), D3.renderer.gl.TRIANGLES)), B, frame: () => B.subarray(0, 16) }); const L = { x, y, z, k: o.k || 1.5, r: o.r || 130 }; TR.extra.push(() => { const f = L.k * (0.90 + 0.10 * Math.sin(TR.now * 11 + x) * Math.sin(TR.now * 7.3)); TR.xl = TR.xl.filter(q => q.id !== L); TR.xl.push({ id: L, p: [x, z - 1.5, y], r: L.r, c: [1.0, 0.70, 0.36], k: f }); TR.puff(x, y, z - 2.2, 5.5, [1.9, 1.05, 0.40], 0.40 * f, 2, 1.5); }); return L; },
+    /* ölü bir figüran: üstünde ve omuzda taşınan */
+    corpse(x, y, look = {}) { const n = this.npc(x, y, 'bandit', { look: { sex: 'm', skin: '#c89a74', hair: '#2a1c12', hairStyle: 0, beard: 4, beardLen: 0.5, hat: 'none', hatCol: '#1a1614', coat: '#3a3028', shirt: '#9a8a70', pants: '#2a2620', eyes: '#2a1a10', coatLen: 0, ...look } }); n.dead = true; n.hp = 0; n.looted = true; n.die = null; n.evidence = false; n.state = 'dead'; n.update = () => {}; return n; },
+    /* vurulan adam: bez bebek olur, şapkası uçar */
+    shot(n, dir, o = {}) { const PH = TR.phys, v = o.v || 95, c = Math.cos(dir), s = Math.sin(dir), hd = PH.boneAt(n, 3, [0.2, 24.5, 0]) || [n.x, this.z(n.x, n.y) + 25, n.y]; const r = PH.ragdoll(n, { hit: { v: [c * v, o.up || 26, s * v], at: o.at || [1, 15.5, (Math.random() - 0.5) * 4], r: o.r || 46 }, keep: 1, ...o }); if (o.hat !== false && n.look.hat && n.look.hat !== 'none') { const col = n.look.hatCol; n.look = { ...n.look, hat: 'none' }; n._lk = null; PH.hat(hd, [c * v * 0.45 + (Math.random() - 0.5) * 20, 74 + Math.random() * 30, s * v * 0.45 + (Math.random() - 0.5) * 20], [(Math.random() - 0.5) * 9, 7, (Math.random() - 0.5) * 9], col); } n.mounted = null; n.fallen = true; n.hostile = false; r.onHit = (i, p, dv) => { if (dv > 70 && i !== 7 && i !== 8) PH.dust(p[0], p[2], 5, 0.55); }; for (let i = 0; i < 12; i++) PH.bit({ p: [n.x, this.z(n.x, n.y) + 16, n.y], v: [c * 40 + (Math.random() - 0.5) * 40, 10 + Math.random() * 30, s * 40 + (Math.random() - 0.5) * 40], s: 0.32, c: [0.22, 0.02, 0.02], a: 0.8, k: 5, d: 0.8 }); return r; },
     /* iki nokta arasında yumuşak geçiş */
     mix(a, b, k) { return a.map((v, i) => v + (b[i] - v) * k); },
     pol(x, y, ang, d) { return [x + Math.cos(ang) * d, y + Math.sin(ang) * d]; },

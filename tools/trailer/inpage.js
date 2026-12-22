@@ -32,7 +32,7 @@ uniform vec3 uLightDir2;   // güneşin ekrandaki yönü (x, y) ve gücü
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hh(i), hh(i+vec2(1,0)), f.x), mix(hh(i+vec2(0,1)), hh(i+vec2(1,1)), f.x), f.y); }
 void main(){
   float d = LIN(texelFetch(uDep, ivec2(gl_FragCoord.xy), 0).r);
-  float s = clamp((d - vZ) / max(vK.y, 0.01), 0.0, 1.0) * smoothstep(5.0, 16.0, vZ);
+  float s = clamp((d - vZ) / max(vK.y, 0.01), 0.0, 1.0) * (vK.x > 4.5 ? smoothstep(34.0, 80.0, vZ) : smoothstep(5.0, 16.0, vZ));
   if (s <= 0.0) discard;
   float a = 1.0, r = length(vUV), add = 0.0; vec3 c = vC.rgb;
   if (vK.x < 0.5) {
@@ -46,7 +46,7 @@ void main(){
   else a = smoothstep(1.0, 0.55, r);
   a *= vC.a * s;
   if (a < 0.003) discard;
-  o = vec4(c * a, a * (1.0 - add));
+  c = pow(max(c, 0.0), vec3(2.2)); if (vK.x < 0.5) c *= 1.0 + uLightDir2.z * 0.0; o = vec4(c * a, a * (1.0 - add));
 }`;
   const FS = {
     // yarı çözünürlük: renk ve odak dışılık (işaretli: ön −, arka +)
@@ -59,7 +59,7 @@ void main(){ vec2 uv = gl_FragCoord.xy / uRes; ivec2 q = ivec2(uv * vec2(texture
 void main(){ vec2 px = 1.0 / uRes, uv = gl_FragCoord.xy * px; vec4 m = texture(uTex, uv);
   float R = uMax; vec3 acc = m.rgb; float w = 1.0; float ac = abs(m.a); float mx = ac;
   float rot = hh(gl_FragCoord.xy) * 6.2831;
-  for (int i = 1; i < 34; i++) { float fi = float(i), r = sqrt(fi / 34.0), a = fi * 2.39996 + rot; vec2 of = vec2(cos(a), sin(a)) * r * R;
+  for (int i = 1; i < 46; i++) { float fi = float(i), r = sqrt(fi / 46.0), a = fi * 2.39996 + rot; vec2 of = vec2(cos(a), sin(a)) * r * R;
     vec4 s = texture(uTex, uv + of * px); float sc = s.a > 0.0 && m.a > 0.0 ? min(abs(s.a), max(ac, abs(s.a) * 0.4)) : abs(s.a); if (s.a > m.a) sc = min(sc, ac * 1.5 + 0.2);
     float k = smoothstep(r * R - 1.0, r * R + 1.0, sc); vec3 col = s.rgb; float lum = max(col.r, max(col.g, col.b)); k *= 1.0 + 2.5 * smoothstep(0.8, 2.0, lum);
     acc += col * k; w += k; mx = max(mx, k > 0.0 && s.a < m.a ? abs(s.a) : 0.0); }
@@ -79,6 +79,21 @@ void main(){ vec2 uv = gl_FragCoord.xy / uRes; float me; vec2 v = vel(uv, me); f
   int N = int(clamp(L / 1.6, 4.0, 18.0)); vec3 a = c0.rgb; float w = 1.0; float j = hh(gl_FragCoord.xy + uDE.xy) - 0.5;
   for (int i = 0; i < N; i++) { vec2 q = uv + v * ((float(i) + 0.5 + j) / float(N) - 0.5); if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) continue; float k = 1.0; if (uNM > 0) { float ot; vec2 v2 = vel(q, ot); if (ot != me && length(v2 * uRes) < L * 0.4) k = 0.0; } a += texture(uTex, q).rgb * k; w += k; }
   o = vec4(a / w, 1.0); }`,
+    aux: HEAD + `uniform sampler2D uNor; uniform highp sampler2D uShD; uniform highp sampler2DShadow uShC; uniform mat4 uInv, uVPc, uLVP; uniform vec3 uE, uL; uniform vec4 uAo; uniform float uBias; // uAo: yarıçap, güç, temas uzunluğu, hava adımı
+vec3 wat(vec2 uv, float z){ vec4 w = uInv * vec4(uv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0); return w.xyz / w.w; }
+void main(){
+  ivec2 q = ivec2(gl_FragCoord.xy) * 2; vec2 fs = vec2(textureSize(uDep, 0)), uv = (vec2(q) + 0.5) / fs; float z = texelFetch(uDep, q, 0).r, d0 = LIN(z); vec3 p = wat(uv, min(z, 0.99995)), n = normalize(texelFetch(uNor, q, 0).rgb * 2.0 - 1.0);
+  float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), occ = 0.0, wt = 0.0, con = 1.0;
+  if (z < 1.0) {
+    if (dot(n, p) > 0.0) n = -n; vec3 t = normalize(abs(n.y) < 0.9 ? cross(n, vec3(0, 1, 0)) : cross(n, vec3(1, 0, 0))), b = cross(n, t); float R0 = uAo.x * (1.0 + d0 * 0.0028);
+    for (int i = 0; i < 14; i++) { float fi = float(i) + 0.5, u = fi / 14.0, a = fi * 2.39996 + ign * 6.2832, ct = sqrt(1.0 - u * 0.92), st = sqrt(u * 0.92), rr = R0 * (0.06 + 0.94 * fract(u * 5.0 + ign)) * (i % 3 == 0 ? 3.2 : 1.0); vec3 s = p + n * (0.12 + d0 * 0.0012) + (t * cos(a) * st + b * sin(a) * st + n * ct) * rr; vec4 c = uVPc * vec4(s, 1.0); if (c.w < 1.0) continue; vec2 su = c.xy / c.w * 0.5 + 0.5; if (su.x < 0.0 || su.y < 0.0 || su.x > 1.0 || su.y > 1.0) continue; float sd = LIN(texture(uDep, su).r), df = c.w - sd; wt += 1.0; occ += step(0.05 + d0 * 0.0010, df) * smoothstep(rr * 3.4, rr * 1.2, df); }
+    // temas gölgesi: gölge haritasının kaçırdığı ince dipler
+    if (dot(n, uL) > 0.0 && d0 < 900.0) { float len = uAo.z * (1.0 + d0 * 0.004); for (int i = 0; i < 9; i++) { vec3 s = p + n * (0.10 + d0 * 0.001) + uL * len * (float(i) + ign) / 9.0; vec4 c = uVPc * vec4(s, 1.0); vec2 su = c.xy / c.w * 0.5 + 0.5; if (c.w < 1.0 || su.x < 0.0 || su.y < 0.0 || su.x > 1.0 || su.y > 1.0) break; float df = c.w - LIN(texture(uDep, su).r); if (df > 0.10 + d0 * 0.0016 && df < 2.2 + d0 * 0.006) { con = min(con, 0.25 + 0.75 * float(i) / 9.0); break; } } }
+  }
+  float vol = 1.0; if (uAo.w > 0.5) { vol = 0.0; float mx = min(length(p), 820.0); vec3 rd = normalize(p); int NS = int(uAo.w); for (int i = 0; i < NS; i++) { vec4 l = uLVP * vec4(uE + rd * mx * (float(i) + ign) / float(NS), 1.0); vec3 c = l.xyz / l.w * 0.5 + 0.5; vol += c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || c.z > 1.0 ? 1.0 : texture(uShC, vec3(c.xy, c.z - uBias)); } vol /= float(NS); }
+  float ao = wt > 0.0 ? 1.0 - occ / wt : 1.0; o = vec4(mix(1.0, ao, uAo.y), con, vol, d0); }`,
+    auxb: HEAD + `uniform sampler2D uTex; uniform vec2 uDir;
+void main(){ ivec2 p = ivec2(gl_FragCoord.xy), mx = textureSize(uTex, 0) - 1; vec4 c = texelFetch(uTex, p, 0); vec3 a = c.rgb; float w = 1.0; for (int i = -3; i <= 3; i++) { if (i == 0) continue; vec4 s = texelFetch(uTex, clamp(p + ivec2(uDir) * i, ivec2(0), mx), 0); float k = exp(-float(i * i) * 0.12) * exp(-abs(s.a - c.a) / (0.02 * c.a + 0.4)); a += s.rgb * k; w += k; } o = vec4(a / w, c.a); }`,
     bright: HEAD + `uniform sampler2D uTex; uniform float uThr;
 void main(){ vec2 uv = gl_FragCoord.xy / uRes, h = 1.0 / vec2(textureSize(uTex, 0)); vec3 c = 0.25 * (texture(uTex, uv + h * vec2(-1,-1)).rgb + texture(uTex, uv + h * vec2(1,-1)).rgb + texture(uTex, uv + h * vec2(-1,1)).rgb + texture(uTex, uv + h * vec2(1,1)).rgb);
   float l = max(c.r, max(c.g, c.b)); c *= smoothstep(uThr, uThr + 0.5, l); o = vec4(min(c, vec3(4.0)), 1.0); }`,
@@ -97,11 +112,11 @@ vec3 smp(vec2 uv){ vec2 h = 0.25 / uRes; return 0.25 * (texture(uTex, uv + vec2(
 void main(){ vec2 uv = gl_FragCoord.xy / uRes, c0 = uv - 0.5; vec2 ca = c0 * dot(c0, c0) * uG2.z;
   vec3 c = smp(uv); if (uG2.z > 0.0) { c.r = smp(uv - ca).r; c.b = smp(uv + ca).b; }
   c += texture(uBloom, uv).rgb * uG1.w + texture(uRays, uv).rgb * uRayC * uG2.w;
-  c *= uG1.x;
+  c *= uG1.x * uG3.w;
   vec2 vq = c0 * vec2(1.0, 0.78); c *= 1.0 - uG2.x * smoothstep(0.10, 0.62, dot(vq, vq) * 2.4);   // köşe karartma ışıkta: parlak gök grileşmez, koyulaşır
-  c = pow(max(c, 0.0), vec3(uG3.z));
-  float pk = max(c.r, max(c.g, c.b));                                              // parlaklar rengini koruyarak kapanır
-  if (pk > 0.70) { float np = 0.70 + 0.30 * (1.0 - exp(-(pk - 0.70) / 0.30)); vec3 h = c * (np / pk); c = mix(h, vec3(np), 0.5 * smoothstep(0.7, 3.4, pk)); }
+  // film eğrisi: parlaklar yavaşça kapanır ve ağarır, koyular yumuşar; renk tonu kısmen korunur
+  c = max(c, 0.0); float pk = max(max(c.r, max(c.g, c.b)), 1e-5), np = (pk * (2.51 * pk + 0.03)) / (pk * (2.43 * pk + 0.59) + 0.14); vec3 pc = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), hc = c / pk * np; c = mix(mix(hc, vec3(np), 0.35 * smoothstep(1.0, 9.0, pk)), pc, 0.45);
+  c = pow(clamp(c, 0.0, 1.0), vec3(uG3.z / 2.2));
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = mix(vec3(l), c, uG1.z);
   c = c + (c * c * (3.0 - 2.0 * c) - c) * uG1.y;                                   // hafif S eğrisi
@@ -112,9 +127,9 @@ void main(){ vec2 uv = gl_FragCoord.xy / uRes, c0 = uv - 0.5; vec2 ca = c0 * dot
   o = vec4(clamp(c, 0.0, 1.0), 1.0); }`,
   };
   const LOOK = {
-    skyTop: [0.22, 0.42, 0.68], skyHor: [0.80, 0.80, 0.74], glow: [0.55, 0.38, 0.18], cloud: 0.45, stars: 0, disc: 1, moon: 0, fogD: 2100, fogP: 1.5, fogH: 260,
+    skyTop: [0.24, 0.42, 0.68], skyHor: [0.78, 0.80, 0.80], glow: [0.42, 0.32, 0.18], cloud: 0.45, stars: 0, disc: 1, moon: 0, fogD: 2100, fogP: 1.5, fogH: 260,
     mtn: [0.075, 1.3, 0], mtnCol: [0.40, 0.42, 0.52], sun: null, env: null, emis: 1, part: [1, 1, 1],
-    exposure: 1.06, contrast: 0.35, sat: 1.06, bloom: 0.55, thr: 0.78, vig: 0.30, grain: 0.022, ca: 0.0016, rays: 0.5, gamma: 1.0, sh: [0.0, 0.004, 0.018], hi: [0.02, 0.008, -0.016], fade: 0, white: 0,
+    nat: [1.55, 1.7, 0.9, 1.5], air: [0, 0.10, 1, 1], ao: [7, 0.92, 6, 12], windK: 0.55, pre: 0.5, ev: 1, exposure: 0.86, contrast: 0.10, sat: 1.02, bloom: 0.10, thr: 1.1, vig: 0.30, grain: 0.022, ca: 0.0016, rays: 0.5, gamma: 1.0, sh: [0.0, 0.004, 0.018], hi: [0.02, 0.008, -0.016], fade: 0, white: 0,
     dof: 0, focus: 200, dofMax: 11, dofPad: 0.5, shutter: 0.5, rain: 0, snow: 0, dust: 0, motes: 0, precip: null,
   };
   let gl = null, R = null, PR = null, FB = null, quads = null;
@@ -125,18 +140,19 @@ void main(){ vec2 uv = gl_FragCoord.xy / uRes, c0 = uv - 0.5; vec2 ca = c0 * dot
     const U = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const f = gl.getActiveUniform(p, i); U[f.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, f.name); }
     return { p, U };
   };
-  const target = (w, h) => {
+  let PA = null, FA = null;
+  const target = (w, h, near) => {
     w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
     const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, near ? gl.NEAREST : gl.LINEAR], [gl.TEXTURE_MAG_FILTER, near ? gl.NEAREST : gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
     return { t, f, w, h };
   };
 
   const TR = window.TR = {
     on: false, OW: 1920, OH: 816, SS: 1, SH: 4096, eye: [0, 60, 0], at: [0, 20, -100], fov: 34, roll: 0, near: 5, far: 9000,
-    center: [0, 0], radius: 1500, shC: [0, 0], shR: 520, shSoft: 1.8, cell: 0.35, hideP: false, nocut: false, smallFace: false, back: [0, 0, 1], px: 0.3,
+    center: [0, 0], radius: 1500, shC: [0, 0], shR: 520, shSoft: 0.6, pen: 0.09, cell: 0.35, hideP: false, nocut: false, smallFace: false, back: [0, 0, 1], px: 0.3,
     look: { ...LOOK }, LOOK, extra: [], movers: [], xl: [], seed: 0, V,
     // kare başı: taban, izdüşüm, eleme düzlemleri
     begin() {
@@ -159,14 +175,29 @@ void main(){ vec2 uv = gl_FragCoord.xy / uRes, c0 = uv - 0.5; vec2 ca = c0 * dot
       const cx = (b[0] + b[3]) / 2 - e[0], cy = (b[1] + b[4]) / 2 - e[1], cz = (b[2] + b[5]) / 2 - e[2], dx = (b[3] - b[0]) / 2 + 4, dy = (b[4] - b[1]) / 2 + 4, dz = (b[5] - b[2]) / 2 + 4;
       for (const p of this.planes) if (p[0] * cx + p[1] * cy + p[2] * cz + p[3] + Math.abs(p[0]) * dx + Math.abs(p[1]) * dy + Math.abs(p[2]) * dz < 0) { main = 0; break; }
       if (!shadow) return main;
-      const R = this.shR + 220; return main | (b[0] < this.shC[0] + R && b[3] > this.shC[0] - R && b[2] < this.shC[1] + R && b[5] > this.shC[1] - R ? 2 : 0);
+      if (b.noSh) return main; const R = this.shR + 220; return main | (b[0] < this.shC[0] + R && b[3] > this.shC[0] - R && b[2] < this.shC[1] + R && b[5] > this.shC[1] - R ? 2 : 0);
+    },
+    vsUniforms(gl, U) {
+      const L = this.look, w = L.wind || [30, 6], l = Math.hypot(w[0], w[1]) || 1; gl.uniform3fv(U.uEye, this.eye); gl.uniform3f(U.uWindD, w[0] / l, w[1] / l, L.windK); gl.uniform2f(U.uGrass3, this.nature ? this.nature.R * (this.nature.zoom || 1) : 1, L.grassH || 1);
+      if (U.uPush) gl.uniform3fv(U.uPush, this.push || (this.push = new Float32Array(24)));
+    },
+    /* yarı çözünürlüklü yardımcı geçiş (birleştirmeden önce) */
+    auxPass(ren, env, LVP) {
+      R = ren; gl = R.gl; const w = Math.ceil(R.lowW / 2), h = Math.ceil(R.lowH / 2), L = this.look; if (!PA) { PA = { a: mk(VSF, FS.aux), b: mk(VSF, FS.auxb) }; }
+      if (!FA || FA.w !== w || FA.h !== h) { if (FA) for (const q of [FA.a, FA.b]) { gl.deleteFramebuffer(q.f); gl.deleteTexture(q.t); } FA = { w, h, a: target(w, h, true), b: target(w, h, true) }; }
+      gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(R.emptyVao); gl.viewport(0, 0, w, h); let P = PA.a, U = P.U; gl.useProgram(P.p); gl.bindFramebuffer(gl.FRAMEBUFFER, FA.a.f);
+      const bt = (i, t, u) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u, i); }; bt(0, R.tDep, U.uDep); bt(1, R.tNor, U.uNor); bt(3, R.shadowTex, U.uShC); gl.bindSampler(3, R.shSamp);
+      gl.uniformMatrix4fv(U.uInv, false, D3.M4.invert(this.VP)); gl.uniformMatrix4fv(U.uVPc, false, this.VP); gl.uniformMatrix4fv(U.uLVP, false, LVP); gl.uniform3fv(U.uE, this.eye); gl.uniform3fv(U.uL, env.sunDir); gl.uniform4fv(U.uAo, L.ao); gl.uniform1f(U.uBias, 0.9 / (4 * this.shR)); gl.uniform2f(U.uNF, this.near, this.far); gl.uniform2f(U.uRes, w, h);
+      gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindSampler(3, null); for (const i of [3, 1, 0]) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); }
+      P = PA.b; U = P.U; gl.useProgram(P.p); gl.uniform2f(U.uRes, w, h); for (const [s, d, x, y] of [[FA.a, FA.b, 1, 0], [FA.b, FA.a, 0, 1]]) { gl.bindFramebuffer(gl.FRAMEBUFFER, d.f); bt(0, s.t, U.uTex); gl.uniform2f(U.uDir, x, y); gl.drawArrays(gl.TRIANGLES, 0, 3); } gl.bindTexture(gl.TEXTURE_2D, null); this.mark(gl, 'ortam');
     },
     compUniforms(gl, U, env) {
       const L = this.look, s = this.sunD, h = L.skyHor;
       gl.uniform1f(U.uPersp, 1); gl.uniform1f(U.uEmis, L.emis); gl.uniform1f(U.uNear, this.near); gl.uniform1f(U.uFar, this.far); gl.uniform1f(U.uPx, 0.16);
       gl.uniform3fv(U.uEye, this.eye); gl.uniform3fv(U.uTSun, s); gl.uniform3fv(U.uSkyTop, L.skyTop); gl.uniform3fv(U.uSkyHor, h); gl.uniform3fv(U.uSunGlow, L.glow);
-      gl.uniform3f(U.uFogP, L.fogD, L.fogP, L.fogH); gl.uniform3fv(U.uMtn, L.mtn); gl.uniform3fv(U.uMtnCol, L.mtnCol);
+      gl.uniform3f(U.uFogP, L.fogD, L.fogP, L.fogH); gl.uniform3f(U.uMtn, L.mtn[0], L.mtn[1], L.mtn[2] >= 1 ? 1 : 0); gl.uniform3fv(U.uMtnCol, L.mtnCol);
       gl.uniform4f(U.uSkyP, L.cloud, L.stars, L.disc, L.moon); gl.uniform1f(U.uSkyT, this.skyT || 0);
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, FA.a.t); gl.uniform1i(U.uAux, 4); gl.uniform3fv(U.uLdir, env.sunDir); gl.uniform4fv(U.uNat, L.nat); gl.uniform4fv(U.uAir, L.air); gl.uniformMatrix4fv(U.uVPc, false, this.VP);
     },
     dirOf(az, el) { const a = az * Math.PI / 180, e = el * Math.PI / 180; return [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)]; },   // az: kuzeyden saat yönünde
     render(sc, view, act, lights, env, t, dt) {
@@ -179,12 +210,18 @@ void main(){ vec2 uv = gl_FragCoord.xy / uRes, c0 = uv - 0.5; vec2 ca = c0 * dot
       view.lw = Math.round(this.OW * this.SS); view.lh = Math.round(this.OH * this.SS); view.hole = null; view.wheel = false; view.shadows = 2;
       if (L.noCloudShadow) view.cloud = null;
       const lk = L.lightK === undefined ? 1 : L.lightK; if (lk !== 1) for (const q of lights) q.k *= lk; for (const q of this.xl) lights.push(q);
+      if (this.nature) { this.nature.pal = sc.pal; pushers(); if (this.SS > 0.2) sc.parts = [...sc.parts, ...this.nature.parts()]; }
+      // önden arkaya sıra: örtülen yüzey gölgelendirilmez (zemin en son)
+      if (this.SS > 0.2) { const e = this.eye, T0 = sc.parts[0], D = (b) => Math.max(b[0] - e[0], 0, e[0] - b[3]) ** 2 + Math.max(b[2] - e[2], 0, e[2] - b[5]) ** 2 + 0.02 * (((b[0] + b[3]) / 2 - e[0]) ** 2 + ((b[2] + b[5]) / 2 - e[2]) ** 2); sc.parts = sc.parts.slice(1).map(P => [D(P.mesh.bb), P]).sort((a, b) => a[0] - b[0]).map(q => q[1]); sc.parts.push(T0); }
       this.t = t; this.g = G; this.env = env; if (this.prof) { this.prof = []; const n0 = performance.now(); this.prof.push(['cpu', Math.round(n0 - this.pt0)]); this.pt = n0; }
       D3.renderer.render(sc, view, act, lights, env, t);
     },
-    prof: null, mark(gl, n) { if (!this.prof) return; gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); const t = performance.now(); this.prof.push([n, Math.round(t - this.pt)]); this.pt = t; },
+    prof: null, mark(gl, n) { if (!this.prof) return; gl.finish(); { const f = gl.getParameter(gl.FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.bindFramebuffer(gl.FRAMEBUFFER, f); } const t = performance.now(); this.prof.push([n, Math.round(t - this.pt)]); this.pt = t; },
     resetHistory() { this.pVP = null; this._mv = null; },
   };
+
+  /* çimeni iten canlılar: kameraya en yakın sekiz */
+  function pushers() { const e = TR.eye, L = [], P = G.player, put = (x, y, r) => L.push([x, y, r, (x - e[0]) ** 2 + (y - e[2]) ** 2]); if (P && !TR.hideP) put(P.x, P.y, P.riding ? 15 : 8); for (const q of G.ents) { if (q.x === undefined || q.kind === 'loot' || q === (P && P.riding)) continue; put(q.x, q.y, q.dead || q.state === 'downed' ? 16 : q.kind === 'wagon' ? 24 : q.kind === 'horse' || q.mounted || (q.L && q.L > 20) ? 15 : 8); } L.sort((a, b) => a[3] - b[3]); const u = TR.push || (TR.push = new Float32Array(24)); u.fill(0); L.slice(0, 8).forEach((q, i) => { u[i * 3] = q[0]; u[i * 3 + 1] = q[1]; u[i * 3 + 2] = q[2]; }); }
 
   /* ---------- parçacık levhaları ---------- */
   const col = (s) => { // 'r,g,b' ya da '#rrggbb'
@@ -195,6 +232,7 @@ void main(){ vec2 uv = gl_FragCoord.xy / uRes, c0 = uv - 0.5; vec2 ca = c0 * dot
   const Q = [];   // {p, s, c, a, k, soft, seed, b(ikinci uç), w}
   const puff = TR.puff = (x, y, h, s, c, a, k = 0, soft = 6, seed = 0) => { if (a > 0.004) Q.push({ p: [x, h, y], s, c, a, k, soft, seed }); };
   const line = TR.line = (a, b, w, c, al, add = 0) => { Q.push({ p: a, b, s: w, c, a: al, k: 3, soft: 0.4, seed: add }); };
+  TR.ring = (x, y, h, r, c, a) => { if (a > 0.004) Q.push({ p: [x, h, y], s: r, c, a, k: 4, soft: 3, seed: 0, flat: 1 }); };
   const gz = (x, y) => (typeof G.floorZ === 'function' ? G.floorZ(x, y) : 0);
   const mulc = (c, l) => [c[0] * l[0], c[1] * l[1], c[2] * l[2]];
   function collect(g) {
@@ -209,7 +247,7 @@ void main(){ vec2 uv = gl_FragCoord.xy / uRes, c0 = uv - 0.5; vec2 ca = c0 * dot
       switch (p.type) {
         case 'smoke': puff(x, y, h, p.size * 1.5, mulc(col(p.col || '200,200,200'), pl), a * 0.42 * (L.smokeK || 1), 0, 8, sd); break;
         case 'steam': puff(x, y, h, p.size * 1.6, mulc([0.95, 0.95, 0.95], pl), a * 0.34 * (L.smokeK || 1), 0, 10, sd); break;
-        case 'dust': puff(x, y, h + p.size * 0.5, p.size * 1.9, mulc(col(p.col || '170,140,100'), pl), a * 0.34 * (L.dustK || 1), 0, 7, sd); break;
+        case 'dust': puff(x, y, h + p.size * 0.5, p.size * 1.9, mulc(mulc(col(p.col || '186,146,98'), [1.08, 0.95, 0.80]), pl), a * 0.34 * (L.dustK || 1), 0, 7, sd); break;
         case 'breath': puff(x, y, h, p.size * 1.4, mulc([0.93, 0.95, 0.98], pl), a * 0.28, 0, 4, sd); break;
         case 'spark': puff(x, y, h, 1.6, [2.6, 1.7, 0.7], a, 2, 0.5); break;
         case 'ember': puff(x, y, h, 1.3, [2.6, 0.9 + a * 0.6, 0.25], a, 2, 0.5); break;
@@ -243,6 +281,7 @@ void main(){ vec2 uv = gl_FragCoord.xy / uRes, c0 = uv - 0.5; vec2 ca = c0 * dot
       try { Rope.all3D(cx, g, w2, gz); if (g.fishing && g.fishing.tip) Juice.fishDraw(cx, g.player, g.fishing, w2); } catch (e) { if (!TR._re) { TR._re = 1; console.warn('TR: halat', e); } }
     }
     for (const f of TR.extra) f(g);
+    if (TR.phys) { TR.phys.drawBits(); TR.phys.drawRings(1 / 30); }
     // yağış, toz: kameranın çevresinde sarılan kutu
     field(g);
   }
@@ -258,7 +297,7 @@ void main(){ vec2 uv = gl_FragCoord.xy / uRes, c0 = uv - 0.5; vec2 ca = c0 * dot
         fn(x, y, z, d, k);
       }
     };
-    if (L.rain > 0) box(Math.floor(5200 * L.rain), 620, 300, w[0] * 2, -520, w[1] * 2, (x, y, z, d, k) => { const l = 0.022 * k; line([x, y, z], [x - w[0] * 2 * l, y + 520 * l, z - w[1] * 2 * l], 0.22, mulc([0.95, 1.05, 1.2], L.part), 0.46); });
+    if (L.rain > 0) box(Math.floor(5200 * L.rain), 620, 300, w[0] * 2, -520, w[1] * 2, (x, y, z, d, k) => { const l = 0.022 * k; line([x, y, z], [x - w[0] * 2 * l, y + 520 * l, z - w[1] * 2 * l], 0.13, mulc([0.95, 1.02, 1.12], L.part), 0.34); });
     if (L.snow > 0) box(Math.floor(6400 * L.snow), 620, 260, w[0], -34, w[1], (x, y, z, d) => { const o = Math.sin(TR.t * 1.4 + d * 40) * 4; puff(x + o, z + Math.cos(TR.t * 1.1 + d * 30) * 4, y, 0.55 + d * 0.65, mulc([1.02, 1.04, 1.08], L.part), 0.85, 5, 0.5); });
     if (L.dust > 0) { box(Math.floor(130 * L.dust), 1100, 90, w[0] * 3, 1, w[1] * 3, (x, y, z, d) => puff(x, z, Math.max(y * 0.4, 6), 60 + d * 70, mulc(L.dustC || [0.86, 0.68, 0.46], L.part), 0.075, 0, 60, d * 50)); box(Math.floor(1500 * L.dust), 460, 120, w[0] * 5, -4, w[1] * 5, (x, y, z, d) => puff(x, z, y, 0.25 + d * 0.3, mulc([0.9, 0.74, 0.52], L.part), 0.5, 5, 0.5)); }
     if (L.motes > 0) box(Math.floor(900 * L.motes), 420, 130, w[0] * 0.25, 1.5, w[1] * 0.25, (x, y, z, d) => puff(x + Math.sin(TR.t * 0.7 + d * 60) * 5, z, y + Math.sin(TR.t * 0.5 + d * 90) * 4, 0.28 + d * 0.3, L.moteC || [1.1, 0.85, 0.5], 0.4 * (0.4 + 0.6 * Math.abs(Math.sin(TR.t * 0.9 + d * 77))), 2, 0.6));
@@ -344,7 +383,7 @@ void main(){ vec2 uv = gl_FragCoord.xy / uRes, c0 = uv - 0.5; vec2 ca = c0 * dot
     mark('bloom'); this.seed = (this.seed + 1) % 997;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     pass(PR.grade, null, this.OW, this.OH, { uTex: cur.t, uBloom: top.t, uRays: FB.m2.t }, (U) => {
-      gl.uniform4f(U.uG1, L.exposure, L.contrast, L.sat, L.bloom); gl.uniform4f(U.uG2, L.vig, L.grain, L.ca, rk); gl.uniform4f(U.uG3, L.fade, L.white, L.gamma, 0);
+      gl.uniform4f(U.uG1, L.exposure, L.contrast, L.sat, L.bloom); gl.uniform4f(U.uG2, L.vig, L.grain, L.ca, rk); gl.uniform4f(U.uG3, L.fade, L.white, L.gamma, L.ev);
       gl.uniform3fv(U.uSh, L.sh); gl.uniform3fv(U.uHi, L.hi); gl.uniform3f(U.uRayC, 1, 0.86, 0.66); gl.uniform1f(U.uSeed, this.seed);
     });
   };
