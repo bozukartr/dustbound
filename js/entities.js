@@ -1803,7 +1803,7 @@ class NPC extends Ent {
     if (this.hp <= 0) {
       if (G.player.rope === this) G.player.rope = null;
       const ps = this.state;
-      this.hp = 0; this.dead = true; this.state = 'dead'; this.deadT = 0;
+      this.hp = 0; this.dead = true; this.state = 'dead'; this.deadT = 0; this._how = how;
       G.recordDeath(this, by === 'player');
       Juice.die(this, how, ps, by === 'player' ? G.player : src);   // sendeleyip dizlerine çöker, yığılır (js/juice.js)
       G.dropNpcWeapon(this);

@@ -1,0 +1,653 @@
+'use strict';
+/* =====================================================================
+   3B FİZİK — bez bebek düşüş, devrilen hayvan, uçan şapka ve parçalar, araç yayları, bez maske, efekt tanecikleri
+   Yalnız görünüş: oyunun kuralları (can, düşme süresi, çarpışma) değişmez. Klasik ve Melez çizimde çalışmaz (Phys.on
+   false), oralarda oyunun kendi hazır duruşları oynar. Saat oyunun saatidir: ağır çekimde yavaşlar, duraklatınca durur.
+   Eksenler: x ve z zemin (dünya pikseli), y yükseklik. İnsan 24 birim (1,78 m).
+   ===================================================================== */
+const Phys = (() => {
+  const { M4, V3 } = D3;
+  const GRAV = 205;   // gerçekte ~132 birim/sn²; oyunun temposuna uysun diye biraz ağır
+  const cl = (v, a, b) => v < a ? a : v > b ? b : v;
+  const rn = (k) => (Math.random() - 0.5) * 2 * k;
+  const ease = (x) => { const t = cl(x, 0, 1); return t * t * (3 - 2 * t); };
+  const floorAt = (x, z) => typeof G.floorZ === 'function' ? G.floorZ(x, z) : 0;
+  const mobile = () => !!G.settings.gfxMobile;
+  const S = { t: 0, dt: 0, rags: new Set(), bodies: [], bits: [], pool: [], near: null };
+
+  /* ikinci dereceden yay: hedefe kütleyle gider, taşar, durulur (f: titreşim sayısı, z: sönüm) */
+  function spring(s, k, target, f, z, dt) {
+    let q = s[k];
+    if (!q) q = s[k] = [target, 0];
+    const w = 6.2832 * f, n = Math.max(1, Math.ceil(dt * f * 14)), h = dt / n;
+    for (let i = 0; i < n; i++) { q[1] += (w * w * (target - q[0]) - 2 * z * w * q[1]) * h; q[0] += q[1] * h; }
+    return q[0];
+  }
+
+  /* ================= bez bebek =================
+     16 tanecik ve aralarındaki çubuklar (verlet). Kişi vurulduğu andaki duruşu ve hızıyla başlar; kaslar bir an dayanıp
+     gevşer (tone), dizler çözülür, gövde yere çarpar, kol ve bacaklar savrulur. Durulunca donar ve işlemci harcamaz. */
+  // 0 kalça, 1 boyun, 2 tepe, 3/4 omuz, 5/6 dirsek, 7/8 el, 9/10 kalça eklemi, 11/12 diz, 13/14 ayak, 15 göğüs önü
+  const RP = [[0, 9.6, 0], [0, 17.4, 0], [0.1, 23.4, 0], [-0.1, 16.9, -4.1], [-0.1, 16.9, 4.1], [0.25, 13.2, -4.45], [0.25, 13.2, 4.45], [0.6, 9.25, -4.55], [0.6, 9.25, 4.55], [0, 9.4, -1.75], [0, 9.4, 1.75], [0.25, 5.2, -1.8], [0.25, 5.2, 1.8], [0.3, 1.0, -1.85], [0.3, 1.0, 1.85], [2.0, 14.0, 0]];
+  const NP = 16;
+  const RB = [1, 2, 3, 4, 6, 5, 7, 5, 7, 8, 10, 9, 11, 9, 11, 2];   // taneciğin bağlı olduğu kemik
+  const RR = [2.3, 2.0, 2.2, 1.6, 1.6, 1.1, 1.1, 0.9, 0.9, 1.8, 1.8, 1.3, 1.3, 1.0, 1.0, 1.0].map(v => v * 0.8);
+  const RW = [3, 2.4, 1.6, 1.4, 1.4, 0.8, 0.8, 0.6, 0.6, 1.8, 1.8, 1.2, 1.2, 1, 1, 1.4].map(v => 1 / v);
+  const LK = [];
+  const rlen = (a, b) => Math.hypot(RP[a][0] - RP[b][0], RP[a][1] - RP[b][1], RP[a][2] - RP[b][2]);
+  const link = (a, b, k = 1, lo = 1, hi = 1) => { const L = rlen(a, b); LK.push(a, b, L * lo, L * hi, k); };
+  for (const [a, b] of [[0, 1], [0, 3], [0, 4], [1, 3], [1, 4], [3, 4], [0, 9], [0, 10], [9, 10], [9, 3], [10, 4], [9, 4], [10, 3]]) link(a, b, 0.9, 0.95, 1.05);
+  for (const b of [0, 1, 3, 4, 9, 10]) link(15, b, 0.8, 0.95, 1.05);
+  link(1, 2); link(2, 3, 0.35, 0.72, 1.25); link(2, 4, 0.35, 0.72, 1.25); link(2, 0, 0.3, 0.86, 1.02); link(2, 15, 0.3, 0.62, 1.2);
+  for (const [a, b] of [[3, 5], [5, 7], [4, 6], [6, 8], [9, 11], [11, 13], [10, 12], [12, 14]]) link(a, b);
+  link(3, 7, 0.6, 0.34, 1); link(4, 8, 0.6, 0.34, 1); link(9, 13, 0.6, 0.42, 1); link(10, 14, 0.6, 0.42, 1);
+  link(11, 12, 0.3, 0.45, 2.6); link(7, 0, 0.2, 0.42, 3); link(8, 0, 0.2, 0.42, 3); link(11, 1, 0.3, 0.62, 1.12); link(12, 1, 0.3, 0.62, 1.12);
+  const LINKS = new Float64Array(LK), NL = LK.length / 5;
+  // kas bağları: vurulduğu andaki açıyı kısa süre korur
+  const MUS = [[3, 7], [4, 8], [9, 13], [10, 14], [11, 1], [12, 1], [7, 0], [8, 0], [2, 15]];
+  const HINGE = [[9, 11, 13, 1], [10, 12, 14, 1], [3, 5, 7, -1], [4, 6, 8, -1]];
+  const px = new Float64Array(NP * 3);   // alt adımın başındaki konum
+
+  class Rag {
+    constructor(e, B, o) {
+      this.e = e; this.t = 0; this.still = 0; this.rest = null;
+      const p = this.p = new Float64Array(NP * 3), v = this.v = new Float64Array(NP * 3);
+      this.g = new Float64Array(NP); this.wet = new Float64Array(NP);
+      for (let i = 0; i < NP; i++) {
+        const b = RB[i] * 16, r = RP[i];
+        for (let k = 0; k < 3; k++) { p[i * 3 + k] = B[b + k] * r[0] + B[b + 4 + k] * r[1] + B[b + 8 + k] * r[2] + B[b + 12 + k]; }
+        v[i * 3] = o.vx || 0; v[i * 3 + 2] = o.vz || 0;
+      }
+      this.tone = o.tone === undefined ? 1 : o.tone;
+      this.mus = MUS.map(([a, b]) => Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]));
+      this.steer = o.steer || null; this.first = 0; this.splashed = false;
+      this.sx = o.x; this.sz = o.z; this.soft = !!o.soft;
+      this.a0 = o.ang || 0;
+    }
+    /* itme: (x, y, z) hız, at: vuruş yüksekliği (dinlenme uzayında), r: etki yarıçapı (büyükse bütün gövde), spin */
+    push(x, y, z, at = 15, r = 70, spin = 0) {
+      const p = this.p, v = this.v, ax = -z, az = x, l = Math.hypot(ax, az) || 1;
+      for (let i = 0; i < NP; i++) {
+        const d = RP[i][1] - at, k = Math.exp(-d * d / r), j = i * 3;
+        v[j] += x * k; v[j + 1] += y * k; v[j + 2] += z * k;
+        if (spin) {   // gidiş yönüne dik eksende takla
+          const wx = ax / l * spin, wz = az / l * spin, rx = p[j] - p[0], ry = p[j + 1] - p[1], rz = p[j + 2] - p[2];
+          v[j] += -wz * ry; v[j + 1] += wz * rx - wx * rz; v[j + 2] += wx * ry;
+        }
+      }
+      this.rest = null; this.still = 0;
+    }
+    step(dt) {
+      if (this.rest) return;
+      const p = this.p, v = this.v, g = this.g, W = G.world, n = Math.max(1, Math.min(10, Math.ceil(dt * 200))), h = dt / n;
+      for (let i = 0; i < NP; i++) {
+        const x = p[i * 3], z = p[i * 3 + 2], f = floorAt(x, z), d = W.waterDepth(x, z);
+        this.wet[i] = d > 3 ? f : -1e9; g[i] = f - Math.min(d, 14) + RR[i];
+      }
+      const st = this.steer && this.steer(), drag = 1 - (this.t > 1.4 ? 1.8 : 0.12) * h, mk = this.tone * Math.exp(-this.t * (this.soft ? 9 : 5.5));
+      for (let s = 0; s < n; s++) {
+        px.set(p);
+        // düşüşün varacağı yere bütün gövde birlikte çekilir (savrulma ve takla bozulmaz)
+        const ax = st ? ((st[0] - p[0]) * 90 - v[0] * 12) * h : 0, az = st ? ((st[1] - p[2]) * 90 - v[2] * 12) * h : 0;
+        for (let i = 0; i < NP; i++) {
+          const j = i * 3, wet = p[j + 1] < this.wet[i];
+          if (wet) { const up = (this.wet[i] - 1.2 - p[j + 1]) * 46; v[j + 1] += cl(up, 0, GRAV * 1.6) * h - GRAV * 0.5 * h; }
+          else v[j + 1] -= GRAV * h;
+          const k = wet ? 1 - 3.4 * h : drag;
+          v[j] *= k; v[j + 1] *= k; v[j + 2] *= k;
+          v[j] += ax; v[j + 2] += az;
+          p[j] += v[j] * h; p[j + 1] += v[j + 1] * h; p[j + 2] += v[j + 2] * h;
+        }
+        for (let q = 0; q < 6; q++) {
+          for (let l = 0; l < NL; l++) {
+            const m = l * 5, a = LINKS[m] * 3, b = LINKS[m + 1] * 3, dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2];
+            const L = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-5, t = L < LINKS[m + 2] ? LINKS[m + 2] : L > LINKS[m + 3] ? LINKS[m + 3] : L;
+            if (t === L) continue;
+            this.pull(a, b, dx, dy, dz, (L - t) / L * LINKS[m + 4]);
+          }
+          if (mk > 0.03) for (let l = 0; l < MUS.length; l++) {
+            const a = MUS[l][0] * 3, b = MUS[l][1] * 3, dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2], L = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-5;
+            this.pull(a, b, dx, dy, dz, (L - this.mus[l]) / L * mk * 0.35);
+          }
+          this.hinge();
+          for (let i = 0; i < NP; i++) {
+            const j = i * 3;
+            if (p[j + 1] >= g[i]) continue;
+            p[j + 1] = g[i];
+            p[j] += (px[j] - p[j]) * 0.24; p[j + 2] += (px[j + 2] - p[j + 2]) * 0.24;   // yer tutar
+            if (!(this.first >> i & 1)) { this.first |= 1 << i; this.land(i, (px[j + 1] - p[j + 1]) / h - v[j + 1]); }
+          }
+        }
+        for (let j = 0; j < NP * 3; j++) v[j] = (p[j] - px[j]) / h;
+      }
+      this.t += dt;
+      this.walls();
+      let m = 0;
+      for (let j = 0; j < NP * 3; j++) m = Math.max(m, Math.abs(v[j]));
+      this.still = m < 7 ? this.still + dt : 0;
+      if (this.still > 0.3 && this.t > 0.7 || this.t > 7) this.done = true;   // begin() dondurur
+    }
+    pull(a, b, dx, dy, dz, c) {
+      const p = this.p, wa = RW[a / 3], wb = RW[b / 3], k = c / (wa + wb), ka = k * wa, kb = k * wb;
+      p[a] += dx * ka; p[a + 1] += dy * ka; p[a + 2] += dz * ka; p[b] -= dx * kb; p[b + 1] -= dy * kb; p[b + 2] -= dz * kb;
+    }
+    /* diz arkaya, dirsek öne bükülür */
+    hinge() {
+      const p = this.p;
+      let zx = p[30] - p[27], zy = p[31] - p[28], zz = p[32] - p[29], ux = p[3] - p[0], uy = p[4] - p[1], uz = p[5] - p[2];
+      let fx = uy * zz - uz * zy, fy = uz * zx - ux * zz, fz = ux * zy - uy * zx;
+      const l = Math.sqrt(fx * fx + fy * fy + fz * fz) || 1; fx /= l; fy /= l; fz /= l;
+      for (const [a3, b3, c3, s] of HINGE) {
+        const a = a3 * 3, b = b3 * 3, c = c3 * 3;
+        const d = ((p[b] - (p[a] + p[c]) / 2) * fx + (p[b + 1] - (p[a + 1] + p[c + 1]) / 2) * fy + (p[b + 2] - (p[a + 2] + p[c + 2]) / 2) * fz) * s;
+        if (d >= 0.05) continue;
+        const q = (0.05 - d) * s * 0.5, r = q * 0.4;
+        p[b] += fx * q; p[b + 1] += fy * q; p[b + 2] += fz * q;
+        p[a] -= fx * r; p[a + 1] -= fy * r; p[a + 2] -= fz * r; p[c] -= fx * r; p[c + 1] -= fy * r; p[c + 2] -= fz * r;
+      }
+    }
+    /* yere ilk değiş: kalça ya da sırt çarpınca toz ve tok ses; suya düşünce sıçrama */
+    land(i, dv) {
+      const p = this.p, x = p[i * 3], z = p[i * 3 + 2];
+      if (this.wet[i] > -1e8) { if (!this.splashed && dv > 20) { this.splashed = true; splash(x, z, this.wet[i], cl(dv / 150, 0.35, 0.9)); } return; }
+      if ((i !== 0 && i !== 15 && i !== 1) || this.hit || dv < 30) return;
+      this.hit = true;
+      const k = cl(dv / 130, 0.3, 1.2);
+      dust(x, z, Math.round(5 + k * 7), 0.7 + k * 0.5);
+      if (!this.quiet) Audio_.thud(0.16 + 0.14 * k, x, z);
+      if (Juice.motion && dv > 90 && dist2(x, z, G.player.x, G.player.y) < 160 * 160) G.fx.shake = Math.max(G.fx.shake || 0, 1.1);
+    }
+    /* duvara giren gövde geri itilir (kare başına bir kez; oyunun çarpışma kuralıyla) */
+    walls() {
+      const p = this.p, v = this.v, W = G.world, w = this.w0 || (this.w0 = new Float64Array(NP * 2).fill(NaN));
+      for (let i = 0; i < NP; i += i < 3 ? 1 : 2) {
+        const j = i * 3, x = p[j], z = p[j + 2];
+        if (!W.blocked(x, z, 0.6)) { w[i * 2] = x; w[i * 2 + 1] = z; continue; }
+        const ox = w[i * 2], oz = w[i * 2 + 1];
+        if (ox !== ox) continue;
+        const dx = cl(ox - x, -6, 6), dz = cl(oz - z, -6, 6);
+        for (let k = 0; k < NP; k++) { p[k * 3] += dx * 0.6; p[k * 3 + 2] += dz * 0.6; }
+        p[j] = ox; p[j + 2] = oz; v[j] *= -0.2; v[j + 2] *= -0.2;
+      }
+    }
+    /* durulan gövde: kemikler kişinin yerine göre saklanır (kişi taşınırsa birlikte gider) */
+    freeze() { const B = new Float32Array(224); this.pose(B); this.rest = B; this.done = false; this.rx = this.e.x; this.rz = this.e.y; }
+    /* yatış yönü: kalçadan başa */
+    dir() { const p = this.p; return Math.atan2(p[5] - p[2], p[3] - p[0]); }
+    /* kemik matrisleri (dünya koordinatı) */
+    pose(B) {
+      const p = this.p, P = (i) => [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]], D = (a, b) => [p[b * 3] - p[a * 3], p[b * 3 + 1] - p[a * 3 + 1], p[b * 3 + 2] - p[a * 3 + 2]];
+      const zs = V3.norm(D(3, 4)), zh = V3.norm(D(9, 10)), up = D(0, 1);
+      put(B, 0, 0, 1, up, zh, 0, P(0)); B.copyWithin(16, 0, 16); put(B, 2, 0, 1, up, zs, 1, P(1));
+      put(B, 3, 1, 2, D(1, 2), zs, 1, P(1));
+      for (const [u, l, a, b, c] of [[4, 5, 3, 5, 7], [6, 7, 4, 6, 8]]) { put(B, u, a, b, D(a, b), zs, a, P(a)); put(B, l, b, c, D(b, c), zs, b, P(b)); }
+      for (const [u, l, k, a, b, c] of [[8, 9, 12, 9, 11, 13], [10, 11, 13, 10, 12, 14]]) { put(B, u, a, b, D(a, b), zh, a, P(a)); put(B, l, b, c, D(b, c), zh, b, P(b)); B.copyWithin(k * 16, l * 16, l * 16 + 16); }
+    }
+    write(B, OX, OZ, breath) {
+      if (this.rest) {
+        B.set(this.rest);
+        OX -= this.e.x - this.rx; OZ -= this.e.y - this.rz;
+      } else this.pose(B);
+      if (OX || OZ) for (let i = 0; i < 14; i++) { B[i * 16 + 12] -= OX; B[i * 16 + 14] -= OZ; }
+      if (breath) B[2 * 16 + 13] += breath * 0.16;
+    }
+  }
+  /* dinlenme duruşundaki (a→b) çubuğunu y, z yönlerine çeviren kemik matrisi; po dinlenme noktası pw'ye gider */
+  const REST = new Map();
+  function basis(y, z) {
+    y = V3.norm(y);
+    let x = V3.cross(y, z), l = V3.len(x);
+    if (l < 1e-3) { x = V3.cross(y, [0.3, 0.2, 1]); l = V3.len(x); }
+    x = [x[0] / l, x[1] / l, x[2] / l];
+    return [x, y, V3.cross(x, y)];
+  }
+  function put(B, i, a, b, y, z, po, pw) {
+    const k = a * 16 + b;
+    let R = REST.get(k);
+    if (!R) REST.set(k, R = basis(V3.sub(RP[b], RP[a]), [0, 0, 1]));
+    const C = basis(y, z), o = i * 16, r = RP[po];
+    for (let c = 0; c < 3; c++) for (let q = 0; q < 3; q++) B[o + c * 4 + q] = C[0][q] * R[0][c] + C[1][q] * R[1][c] + C[2][q] * R[2][c];
+    for (let q = 0; q < 3; q++) B[o + 12 + q] = pw[q] - (B[o + q] * r[0] + B[o + 4 + q] * r[1] + B[o + 8 + q] * r[2]);
+    B[o + 3] = B[o + 7] = B[o + 11] = 0; B[o + 15] = 1;
+  }
+
+  /* çizilen her insanın son karedeki kemikleri ve hızı: düşüş o duruştan ve o hızla başlar */
+  function keep(e, B, OX, OZ, bound) {
+    if (!e || !S.on) return;
+    let L = e._b3;
+    if (!L) { L = { B: new Float32Array(224), x: 0, z: 0, vx: 0, vz: 0, t: -9 }; Object.defineProperty(e, '_b3', { value: L, writable: true, configurable: true, enumerable: false }); }
+    const dt = S.t - L.t, rx = B[16 + 12] + OX, rz = B[16 + 14] + OZ;
+    if (dt > 0) {
+      const k = dt < 0.2 ? 1 / dt : 0, dx = e.x - L.x, dz = e.y - L.z, ok = Math.abs(dx) < 40 && Math.abs(dz) < 40 ? k : 0;
+      L.vx += (dx * ok - L.vx) * 0.5; L.vz += (dz * ok - L.vz) * 0.5; L.x = e.x; L.z = e.y;
+    }
+    L.B.set(B.subarray(0, 224));
+    if (OX || OZ) for (let i = 0; i < 14; i++) { L.B[i * 16 + 12] += OX; L.B[i * 16 + 14] += OZ; }
+    L.t = S.t; L.rx = rx; L.rz = rz; L.bound = bound;
+  }
+  const hide = (e, k, v) => { if (Object.getOwnPropertyDescriptor(e, k)) e[k] = v; else Object.defineProperty(e, k, { value: v, writable: true, configurable: true, enumerable: false }); };
+  function drop(e) { const r = e._rag; if (r) { S.rags.delete(r); e._rag = null; } }
+  /* Düşen, bayılan ya da ölen kişi. null dönerse hazır duruş çizilir. st: 'fall' (attan, koltuktan), 'drop' (vuruldu ya da
+     bayıldı), 'lie' (yerde yatıyor), 'rise' (kalkıyor: bez bebekten duruşa karışır) */
+  function person(e, st, o) {
+    let r = e._rag;
+    if (!S.on || !st || e.held) { if (r) drop(e); return null; }
+    if (r && (Math.abs(e.x - r.sx) > 90 || Math.abs(e.y - r.sz) > 90)) { drop(e); r = null; }   // taşındı ya da ışınlandı
+    if (st === 'rise') return r || null;
+    if (!r) {
+      const L = e._b3;
+      if (!L || S.t - L.t > 0.25 || L.bound || (S.act || 0) >= (mobile() ? 2 : 5)) return null;
+      const F = e.fall;
+      r = new Rag(e, L.B, { vx: cl(L.vx, -260, 260), vz: cl(L.vz, -260, 260), x: e.x, z: e.y, soft: o.soft, tone: o.soft ? 0.7 : 1, ang: e.ang,
+        steer: F ? () => e.fall ? [e.fall.x1 + Math.cos(e.fall.dir) * e.fall.roll * 0.6, e.fall.y1 + Math.sin(e.fall.dir) * e.fall.roll * 0.6] : null : null });
+      if (F) { r.quiet = true; r.push(Math.cos(F.dir) * 34, 30, Math.sin(F.dir) * 34, 17, 400, 4.2); r.tone = 0.6; }
+      else if (o.soft) { const a = o.dir || 0; r.push(Math.cos(a) * 16, 0, Math.sin(a) * 16, 20, 60); }
+      else if (!e.kb) { const a = o.dir || 0; r.push(Math.cos(a) * 30, 0, Math.sin(a) * 30, 17, 60); }
+      hide(e, '_rag', r); S.rags.add(r); S.act = (S.act || 0) + 1;
+    }
+    if (e.kb && !e.fall) {   // vuruşun savurması gövdeye geçer (kişi artık bez bebekle birlikte taşınır)
+      const k = e.kb, pw = Math.hypot(k.vx, k.vy), blast = e._how === 'explosion', ram = e._how === 'trample';
+      if (blast) { r.push(k.vx * 1.15, 70 + pw * 0.75, k.vy * 1.15, 11, 220, 2.6); r.tone *= 0.3; }
+      else if (ram) { r.push(k.vx * 0.9, 48 + pw * 0.28, k.vy * 0.9, 6, 90, 3.2); r.tone *= 0.3; }
+      else { r.push(k.vx * 1.15, 14, k.vy * 1.15, 15.5, 26); r.push(k.vx * 0.3, 0, k.vy * 0.3, 10, 400); }
+      e.kb = null;
+    }
+    return r;
+  }
+  /* Kalkarken: ilk üçte birde bez bebeğin duruşundan canlandırmanınkine karışır */
+  const qa = new Float64Array(4), qb = new Float64Array(4);
+  function quat(m, o, q) {
+    const a = m[o], b = m[o + 1], c = m[o + 2], d = m[o + 4], e = m[o + 5], f = m[o + 6], g = m[o + 8], h = m[o + 9], i = m[o + 10], t = a + e + i;
+    if (t > 0) { const s = Math.sqrt(t + 1) * 2; q[3] = s / 4; q[0] = (f - h) / s; q[1] = (g - c) / s; q[2] = (b - d) / s; }
+    else if (a > e && a > i) { const s = Math.sqrt(1 + a - e - i) * 2; q[3] = (f - h) / s; q[0] = s / 4; q[1] = (d + b) / s; q[2] = (g + c) / s; }
+    else if (e > i) { const s = Math.sqrt(1 + e - a - i) * 2; q[3] = (g - c) / s; q[0] = (d + b) / s; q[1] = s / 4; q[2] = (h + f) / s; }
+    else { const s = Math.sqrt(1 + i - a - e) * 2; q[3] = (b - d) / s; q[0] = (g + c) / s; q[1] = (h + f) / s; q[2] = s / 4; }
+  }
+  function mixBones(A, B, k, piv, n) {
+    for (let i = 0; i < n; i++) {
+      const o = i * 16, P = piv[i], sc = Math.hypot(B[o], B[o + 1], B[o + 2]) || 1;
+      const pt = (M, q) => M[o + q] * P[0] + M[o + 4 + q] * P[1] + M[o + 8 + q] * P[2] + M[o + 12 + q];
+      const x = pt(A, 0) + (pt(B, 0) - pt(A, 0)) * k, y = pt(A, 1) + (pt(B, 1) - pt(A, 1)) * k, z = pt(A, 2) + (pt(B, 2) - pt(A, 2)) * k;
+      quat(A, o, qa); quat(B, o, qb);
+      let d = qa[0] * qb[0] + qa[1] * qb[1] + qa[2] * qb[2] + qa[3] * qb[3], sg = 1;
+      if (d < 0) { d = -d; sg = -1; }
+      let u = 1 - k, w = k;
+      if (d < 0.9995) { const th = Math.acos(d), s = Math.sin(th); u = Math.sin(u * th) / s; w = Math.sin(w * th) / s; }
+      w *= sg;
+      let a = qa[0] * u + qb[0] * w, b = qa[1] * u + qb[1] * w, c = qa[2] * u + qb[2] * w, e = qa[3] * u + qb[3] * w;
+      const l = Math.hypot(a, b, c, e) || 1; a /= l; b /= l; c /= l; e /= l;
+      B[o] = (1 - 2 * (b * b + c * c)) * sc; B[o + 1] = 2 * (a * b + c * e) * sc; B[o + 2] = 2 * (a * c - b * e) * sc;
+      B[o + 4] = 2 * (a * b - c * e) * sc; B[o + 5] = (1 - 2 * (a * a + c * c)) * sc; B[o + 6] = 2 * (b * c + a * e) * sc;
+      B[o + 8] = 2 * (a * c + b * e) * sc; B[o + 9] = 2 * (b * c - a * e) * sc; B[o + 10] = (1 - 2 * (a * a + b * b)) * sc;
+      B[o + 12] = x - (B[o] * P[0] + B[o + 4] * P[1] + B[o + 8] * P[2]);
+      B[o + 13] = y - (B[o + 1] * P[0] + B[o + 5] * P[1] + B[o + 9] * P[2]);
+      B[o + 14] = z - (B[o + 2] * P[0] + B[o + 6] * P[1] + B[o + 10] * P[2]);
+    }
+  }
+  const tmpB = new Float32Array(224);
+  function riseMix(e, B, OX, OZ, piv) {
+    const r = e._rag, R = e.rise;
+    if (!r) return;
+    if (!R) { drop(e); return; }
+    if (!r.up) { r.up = true; if (!r.rest) r.freeze(); if (R.k0 === 0) R.a0 = r.dir(); return riseMix2(e, r, R, B, OX, OZ, piv); }
+    riseMix2(e, r, R, B, OX, OZ, piv);
+  }
+  function riseMix2(e, r, R, B, OX, OZ, piv) {
+    const k = ease(cl(R.t / R.dur, 0, 1) / 0.42);
+    if (k >= 1) { drop(e); return; }
+    r.write(tmpB, OX, OZ, 0);
+    mixBones(tmpB, B, k, piv, 14);
+  }
+
+  /* ================= devrilen at ve hayvan =================
+     Ayaktayken ölen hayvan bir anda yan yatmaz: dizleri çözülür, ayakları kayarken yana devrilir, yere vurup bir kez
+     hafifçe seker, boynu ve bacakları geriden gelir. u: 0 ayakta, 1 yatmış */
+  function topple(e, big) {
+    let q = e._top;
+    if (!e.dead) { if (S.on) { if (!q) hide(e, '_top', q = { seen: 0 }); q.seen = S.t; q.a = 0; } return null; }
+    if (!q || !S.on) return null;
+    if (q.done) return null;
+    if (!q.a) {
+      if (S.t - q.seen > 0.3) { q.done = true; return null; }
+      q.a = 0.10; q.w = 0.6; q.t = 0; q.leg = 0; q.lv = 0; q.nk = 0; q.nv = 0;
+    }
+    if (q.f !== S.f) {
+      q.f = S.f;
+      const n = Math.max(1, Math.ceil(S.dt * 120)), h = S.dt / n, H = big ? 24 : 13;
+      for (let i = 0; i < n; i++) {
+        q.w += (1.5 * GRAV / H * Math.sin(q.a) * (q.a < 0.5 ? 0.75 : 1) - q.w * 0.5) * h; q.a += q.w * h;
+        if (q.a > Math.PI / 2) {
+          q.a = Math.PI / 2;
+          if (!q.hit) { q.hit = true; dust(e.x, e.y, big ? 16 : 7, big ? 1.5 : 0.8); Audio_.thud(big ? 0.4 : 0.18, e.x, e.y); if (big && Juice.motion && dist2(e.x, e.y, G.player.x, G.player.y) < 220 * 220) G.fx.shake = Math.max(G.fx.shake || 0, 2); q.lv += 5; q.nv += 6; }
+          q.w = q.w > 0.7 ? -q.w * 0.13 : 0;
+        }
+        // bacaklar ve boyun gövdeyi geriden izler
+        q.lv += ((Math.sin(q.a * 2) * 0.55 - q.leg) * 90 - q.lv * 7) * h; q.leg += q.lv * h;
+        q.nv += ((Math.sin(q.a * 2) * 0.7 - q.nk) * 60 - q.nv * 5) * h; q.nk += q.nv * h;
+      }
+      q.t += S.dt;
+      if (q.hit && q.w === 0 && Math.abs(q.lv) + Math.abs(q.nv) + Math.abs(q.leg) + Math.abs(q.nk) < 0.05 || q.t > 4) q.done = true;
+    }
+    return q;
+  }
+
+  /* ================= katı parçalar: tahta, taş, şapka =================
+     Kutu gövdeler; köşeleri yere değince seker, sürtünür, durulur. Durunca uyur, ömrü bitince toprağa gömülüp silinir. */
+  const mr = new Float32Array(16);
+  class Body {
+    constructor(mesh, h, p, v, w, o = {}) {
+      this.mesh = mesh; this.p = p; this.v = v; this.w = w; this.o = o;
+      const a = o.rot || [0, 0, 0];
+      this.R = M4.mul(M4.rotY(a[1]), M4.mul(M4.rotX(a[0]), M4.rotZ(a[2])));
+      this.e = o.e === undefined ? 0.32 : o.e; this.f = o.f || 0.55; this.air = o.air || 0.15; this.lift = o.lift || 0;
+      this.off = o.off || [0, 0, 0]; this.life = o.life || 14; this.t = 0; this.sleep = false; this.st = 0;
+      this.c = o.pts || [-1, 1].flatMap(x => [-1, 1].flatMap(y => [-1, 1].map(z => [x * h[0], y * h[1], z * h[2]])));
+      this.I = 0.55 * (h[0] ** 2 + h[1] ** 2 + h[2] ** 2) + 0.05;
+      this.B = new Float32Array(24 * 16); this.sync();
+    }
+    sync() {
+      const B = this.B, R = this.R, o = this.off;
+      B.set(R, 0);
+      for (let k = 0; k < 3; k++) B[12 + k] = this.p[k] - (R[k] * o[0] + R[4 + k] * o[1] + R[8 + k] * o[2]);
+      if (this.sink) B[13] -= this.sink;
+    }
+    step(dt) {
+      this.t += dt;
+      if (this.sleep) { if (this.t > this.life - 1.5) { this.sink = (this.t - this.life + 1.5) * 1.6; this.sync(); } return; }
+      const p = this.p, v = this.v, w = this.w, n = Math.max(1, Math.min(6, Math.ceil(dt * 150))), h = dt / n, I = this.I;
+      const g = floorAt(p[0], p[2]), dep = G.world.waterDepth(p[0], p[2]);
+      for (let s = 0; s < n; s++) {
+        const wet = dep > 3 && p[1] < g;
+        v[1] -= GRAV * h * (1 - this.lift) * (wet ? 0.25 : 1);
+        const k = 1 - (wet ? 4 : this.air) * h;
+        v[0] *= k; v[1] *= k; v[2] *= k;
+        if (this.lift) { const W = FX.wind || { x: 0, y: 0 }; v[0] += W.x * 26 * h; v[2] += W.y * 26 * h; }
+        p[0] += v[0] * h; p[1] += v[1] * h; p[2] += v[2] * h;
+        const L = Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
+        if (L > 1e-4) {
+          const a = L * h, x = w[0] / L, y = w[1] / L, z = w[2] / L, c = Math.cos(a), q = Math.sin(a), t = 1 - c;
+          mr[0] = t * x * x + c; mr[1] = t * x * y + q * z; mr[2] = t * x * z - q * y; mr[4] = t * x * y - q * z; mr[5] = t * y * y + c; mr[6] = t * y * z + q * x;
+          mr[8] = t * x * z + q * y; mr[9] = t * y * z - q * x; mr[10] = t * z * z + c; mr[15] = 1;
+          this.R = M4.mul(mr, this.R);
+        }
+        const wd = 1 - 0.3 * h; w[0] *= wd; w[1] *= wd; w[2] *= wd;
+        let deep = 0; const R = this.R, bed = dep > 3 ? g - Math.min(dep, 12) : g;
+        for (const c of this.c) {
+          const x = R[0] * c[0] + R[4] * c[1] + R[8] * c[2], y = R[1] * c[0] + R[5] * c[1] + R[9] * c[2], z = R[2] * c[0] + R[6] * c[1] + R[10] * c[2];
+          const d = bed - p[1] - y;
+          if (d <= 0) continue;
+          if (d > deep) deep = d;
+          const vx = v[0] + w[1] * z - w[2] * y, vy = v[1] + w[2] * x - w[0] * z, vz = v[2] + w[0] * y - w[1] * x;
+          if (vy >= 0) continue;
+          const e = vy < -26 ? this.e : 0, j = -(1 + e) * vy / (1 + (x * x + z * z) / I) * 0.5, lt = Math.sqrt(vx * vx + vz * vz), jt = Math.min(this.f * j, lt * 0.35);
+          const jx = lt > 0.01 ? -vx / lt * jt : 0, jz = lt > 0.01 ? -vz / lt * jt : 0;
+          v[0] += jx; v[1] += j; v[2] += jz;
+          w[0] += (y * jz - z * j) / I; w[1] += (z * jx - x * jz) / I; w[2] += (x * j - y * jx) / I;
+        }
+        if (deep > 0) {
+          p[1] += deep * 0.6;
+          const q = 1 - 3.5 * h; w[0] *= q; w[1] *= q; w[2] *= q;
+          if (!this.hit && this.o.onHit) this.o.onHit(this);
+          this.hit = true;
+        }
+      }
+      const slow = Math.abs(v[0]) + Math.abs(v[1]) + Math.abs(v[2]) < 9 && Math.abs(w[0]) + Math.abs(w[1]) + Math.abs(w[2]) < 1.6;
+      this.st = this.hit && slow ? this.st + dt : 0;
+      if (this.st > 0.35) this.sleep = true;
+      this.sync();
+    }
+  }
+  const boxKey = (h, c, mat) => 'pbox|' + h.map(v => v.toFixed(1)).join() + '|' + c + '|' + mat;
+  function chunk(h, col, p, v, w, o = {}) {
+    if (!S.on) return null;
+    const cap = mobile() ? 16 : 48;
+    if (S.bodies.length >= cap) S.bodies.shift();
+    const mat = o.mat === undefined ? D3.MAT.PLANKH : o.mat;
+    const b = new Body(null, h, p, v, w, o);
+    b.key = boxKey(h, col, mat);
+    b.make = () => {
+      const m = new D3.Mesh(o.rock ? 400 : 64);
+      m.set({ mat, flags: 0, wind: 0, bone: 0 });
+      if (o.rock) m.ell(0, 0, 0, h[0], h[1], h[2], D3.C(col), { nu: 7, nv: 5, amp: 0.25, seed: h[0] * 7 }); else m.box(0, 0, 0, h[0], h[1], h[2], D3.C(col));
+      return m;
+    };
+    S.bodies.push(b);
+    return b;
+  }
+  /* savrulan parçalar: kind 'wood' tahta, 'rock' taş, 'metal' sac */
+  const WOODS = ['#7a5636', '#8d6844', '#5f4229', '#9a7448'], ROCKS = ['#7d6a58', '#665546', '#8d7a66'], TINS = ['#55585e', '#3c3f45', '#6d7078'];
+  function debris(kind, x, y, z, n, pw = 90, o = {}) {
+    if (!S.on) return;
+    if (mobile()) n = Math.ceil(n / 3);
+    for (let i = 0; i < n; i++) {
+      const a = o.dir === undefined ? Math.random() * 6.283 : o.dir + rn(o.spread || 0.8), s = pw * (0.35 + Math.random() * 0.75), r = Math.floor(Math.random() * 3);
+      const h = kind === 'wood' ? [[3.4, 0.45, 0.9], [2.2, 0.4, 0.8], [1.3, 0.5, 0.5]][r] : kind === 'metal' ? [[2.0, 0.25, 1.4], [1.2, 0.3, 0.8], [0.7, 0.7, 0.7]][r] : [[1.5, 1.1, 1.3], [1.0, 0.8, 0.9], [0.6, 0.5, 0.6]][r];
+      const L = kind === 'wood' ? WOODS : kind === 'metal' ? TINS : ROCKS;
+      chunk(h, o.col || L[Math.floor(Math.random() * L.length)], [x + rn(3), y + 2 + Math.random() * 4, z + rn(3)], [Math.cos(a) * s, (o.up || 95) * (0.5 + Math.random() * 0.8), Math.sin(a) * s], [rn(11), rn(11), rn(11)],
+        { rock: kind === 'rock', mat: kind === 'wood' ? undefined : D3.MAT.SOLID, life: 9 + Math.random() * 9, rot: [rn(3), rn(3), rn(3)] });
+    }
+  }
+  /* yerdeki ve uçan şapkalar: oyunun Juice.hats listesindeki her şapkaya bir gövde (yalnız 3B'de) */
+  function hats(out, meshFor, OX, OZ, near) {
+    for (const h of Juice.hats) {
+      let b = h._b;
+      if (!b) {
+        if (!near(h.x, h.y, 20)) continue;
+        const fly = h.age < 0.3, w = [rn(7), rn(9), rn(7)];
+        b = new Body(null, [3.8, 1.2, 3.8], [h.x, floorAt(h.x, h.y) + (fly ? 25 : 1.2), h.y], fly ? [h.vx * 0.75, 45 + Math.random() * 40, h.vy * 0.75] : [0, 0, 0], fly ? w : [0, 0, 0],
+          { rot: [0, -h.rot, 0], off: [0, 1.2, 0], air: 1.0, lift: 0.24, e: 0.12, pts: [[4, -1.1, 0], [-4, -1.1, 0], [0, -1.1, 4], [0, -1.1, -4], [0, 1.8, 0], [2.8, -1.1, 2.8], [-2.8, -1.1, -2.8]] });
+        Object.defineProperty(h, '_b', { value: b, writable: true, configurable: true, enumerable: false });
+        if (!fly) b.sleep = true;
+        b.life = 1e9;
+      }
+      if (!b.sleep) { b.step(S.dt); h.x = b.p[0]; h.y = b.p[2]; h.z = 0; h.vz = 0; h.rot = -Math.atan2(-b.R[2], b.R[0]); }
+      if (!near(h.x, h.y, 20)) continue;
+      const mesh = meshFor('hat|' + h.hat + '|' + h.col, () => D3.hatMesh(h.hat, h.col));
+      out.push({ mesh, bones: shift(b, OX, OZ) });
+    }
+  }
+  function shift(b, OX, OZ) {
+    if (!OX && !OZ) return b.B;
+    const C = b.C || (b.C = new Float32Array(24 * 16));
+    C.set(b.B); C[12] -= OX; C[14] -= OZ;
+    return C;
+  }
+
+  /* ================= efekt tanecikleri =================
+     Ateş topu, duman, toz, su, toprak, yaprak. Çizicinin son geçişinde (js/gl3d.js) derinliğe göre çizilir: binanın
+     arkasındaki duman görünmez, yere değen toz yumuşar. g: yerçekimi payı, drag: hava, grow: büyüme, rest: yerde kalır,
+     swirl: kıvrılma, k: biçim (0 bulut, 1 parça, 2 parıltı, 3 çizgi, 4 yerde halka, 5 damla) */
+  function bit(o) {
+    if (!S.on || S.bits.length >= (mobile() ? 260 : 1100)) return null;
+    const q = S.pool.pop() || {};
+    q.x = o.x; q.y = o.y; q.z = o.z; q.vx = o.vx || 0; q.vy = o.vy || 0; q.vz = o.vz || 0;
+    q.s = o.s || 1; q.c = o.c || WHITE; q.a = o.a === undefined ? 1 : o.a; q.k = o.k || 0; q.d = o.d || 1; q.g = o.g === undefined ? 1 : o.g; q.drag = o.drag === undefined ? 0.4 : o.drag;
+    q.grow = o.grow || 0; q.soft = o.soft || 0.5; q.t = -(o.wait || 0); q.seed = Math.random() * 50; q.swirl = o.swirl || 0; q.air = o.air || 0; q.rest = !!o.rest; q.lie = false;
+    q.hot = o.hot || 0; q.in = o.in || 0.02; q.fade = o.fade || 1; q.glow = o.glow || 0; q.floor = o.floor === undefined ? null : o.floor; q.tail = o.tail || 0;
+    S.bits.push(q);
+    return q;
+  }
+  const WHITE = [1, 1, 1];
+  function stepBits(dt) {
+    const L = S.bits, W = FX.wind || { x: 0, y: 0 };
+    let n = 0;
+    for (let i = 0; i < L.length; i++) {
+      const q = L[i];
+      q.t += dt;
+      if (q.t >= q.d) { S.pool.push(q); continue; }
+      L[n++] = q;
+      if (q.t < 0 || q.lie) continue;
+      q.vy -= GRAV * q.g * dt;
+      const k = Math.exp(-q.drag * dt);
+      q.vx = q.vx * k + W.x * q.air * dt * 40; q.vy *= k; q.vz = q.vz * k + W.y * q.air * dt * 40;
+      if (q.swirl) { const t = S.t * 0.9 + q.seed; q.vx += Math.sin(q.y * 0.06 + t * 1.7) * q.swirl * dt; q.vz += Math.cos(q.y * 0.05 + t * 1.3 + 2) * q.swirl * dt; }
+      q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
+      if (q.g > 0.15 && q.vy < 0) {
+        const f = q.floor !== null ? q.floor : floorAt(q.x, q.z);
+        if (q.y < f + q.s * 0.3) {
+          q.y = f + q.s * 0.3;
+          if (q.rest) { q.vx *= 0.45; q.vz *= 0.45; q.vy *= -0.22; if (Math.abs(q.vy) < 6) q.lie = true; } else q.t = q.d;
+        }
+      }
+    }
+    L.length = n;
+  }
+  /* sıcak gazın rengi: sarı-beyazdan turuncuya, koyu dumana */
+  const hc = [0, 0, 0];
+  function heat(q) { const T = Math.exp(-q.t * q.hot * 0.46), f = T * T * T; hc[0] = 0.21 + 1.75 * f; hc[1] = 0.18 + 1.05 * f * T; hc[2] = 0.165 + 0.55 * f * f; return hc; }
+
+  /* ---- hazır efektler ---- */
+  const GROUND = { snow: [0.92, 0.94, 0.98], sand: [0.80, 0.66, 0.46], dirt: [0.66, 0.51, 0.36], grass: [0.60, 0.53, 0.38], mud: [0.38, 0.28, 0.20] };
+  /* o noktadaki zeminin toz rengi; tozumayan yer (su, ıslak zemin, iç mekân) null */
+  function soil(x, y) {
+    const W = G.world, t = W.tileAtPx(x, y), c = typeof DUST_C !== 'undefined' && DUST_C[t];
+    if (isWaterT(t)) return null;
+    if (c) { const m = c.split(','); return [m[0] / 255, m[1] / 255, m[2] / 255]; }
+    return t === T.SNOW ? GROUND.snow : t === T.MUD || t === T.SWAMP ? GROUND.mud : GROUND.dirt;
+  }
+  function dust(x, y, n = 10, k = 1, vx = 0, vy = 0, a = 0.30) {
+    if (!S.on || (Juice.wet || 0) > 0.55) return;
+    const c0 = soil(x, y);
+    if (!c0) return;
+    const z = floorAt(x, y);
+    if (mobile()) n = Math.ceil(n * 0.4);
+    for (let i = 0; i < n; i++) {
+      const b = Math.random() * 6.283, s = 8 + Math.random() * 24, q = 0.88 + Math.random() * 0.24;
+      bit({ x: x + rn(4 * k), y: z + 1.2, z: y + rn(4 * k), vx: Math.cos(b) * s * k + vx, vy: 6 + Math.random() * 16 * k, vz: Math.sin(b) * s * k + vy, s: (2.2 + Math.random() * 2.8) * k, c: [c0[0] * q, c0[1] * q, c0[2] * q], a, d: 0.9 + Math.random() * 1.1, g: 0.02, drag: 2.1, grow: 1.9, soft: 6, air: 1, swirl: 12, in: 0.08, fade: 1.3 });
+    }
+  }
+  /* savrulan toprak: kürekten ya da patlamadan */
+  function dirt(x, h, y, vx, vy, vz, n = 16, sp = 14, c0) {
+    if (!S.on) return;
+    const c = c0 || [0.36, 0.26, 0.18];
+    if (mobile()) n = Math.ceil(n * 0.4);
+    for (let i = 0; i < n; i++) {
+      const k = 0.7 + Math.random() * 0.6;
+      bit({ x: x + rn(1.2), y: h + rn(1), z: y + rn(1.2), vx: vx + rn(sp), vy: vy + rn(sp), vz: vz + rn(sp), s: 0.28 + Math.random() ** 3 * 0.9, c: [c[0] * k, c[1] * k, c[2] * k], k: 1, d: 3 + Math.random() * 3, rest: true, drag: 0.3 });
+    }
+  }
+  /* suya düşme: taç biçiminde damlalar, su sisi, genişleyen halkalar */
+  function splash(x, y, h, k = 1) {
+    if (!S.on) return;
+    if (h === undefined || h === null) h = floorAt(x, y);
+    const m = mobile() ? 0.35 : 1;
+    for (let i = 0; i < 90 * k * m; i++) {
+      const a = Math.random() * 6.283, r = 1.5 + Math.random() * 5 * k, v = (20 + Math.random() * 40) * k;
+      bit({ x: x + Math.cos(a) * r, y: h + 0.5, z: y + Math.sin(a) * r, vx: Math.cos(a) * v * 0.6, vy: (44 + Math.random() * 72) * k, vz: Math.sin(a) * v * 0.6, s: 0.35 + Math.random() ** 2 * 0.55, c: [0.84, 0.92, 0.96], a: 0.85, k: 5, d: 1.6, drag: 0.5, floor: h - 0.4, tail: 0.022 });
+    }
+    for (let i = 0; i < 12 * k * m; i++) bit({ x: x + rn(5 * k), y: h + 2, z: y + rn(5 * k), vx: rn(16), vy: 26 + Math.random() * 34 * k, vz: rn(16), s: 2.6 * (0.6 + k * 0.5), c: [0.86, 0.92, 0.95], a: 0.20, d: 0.6 + Math.random() * 0.4, g: 0.45, drag: 1.4, grow: 1.5, soft: 4, floor: h - 3 });
+    rings(x, y, h, k);
+  }
+  function rings(x, y, h, k = 1, n = 3) {
+    for (let i = 0; i < n; i++) bit({ x, y: h + 0.35, z: y, s: 3 + 2 * k, c: [0.88, 0.95, 0.98], a: 0.5, k: 4, d: 1.5 + 0.4 * i, g: 0, drag: 0, grow: 4.2 * k + 1.2, wait: i * 0.24, fade: 1.6, soft: 2 });
+  }
+  /* patlama: ateş topu yükselir, soğudukça koyu dumana döner; yerden toz halkası, kor ve toprak saçılır */
+  function fireball(x, y, z, k = 1) {
+    if (!S.on) return;
+    const m = mobile() ? 0.3 : 1;
+    bit({ x, y: z + 10, z: y, s: 34 * k, c: [2.4, 1.7, 0.9], a: 1, k: 2, d: 0.16, g: 0, glow: 1, soft: 14 });
+    for (let i = 0; i < 95 * k * m; i++) {
+      const a = Math.random() * 6.283, el = Math.asin(Math.random() * 0.96), v = (35 + Math.random() ** 0.6 * 125) * k, hot = Math.random();
+      bit({ x: x + Math.cos(a) * 4, y: z + 4 + Math.random() * 7, z: y + Math.sin(a) * 4, vx: Math.cos(a) * Math.cos(el) * v, vy: Math.sin(el) * v * 0.95 + 24, vz: Math.sin(a) * Math.cos(el) * v,
+        s: (4.4 + Math.random() * 5.5) * k, a: 0.42 + 0.3 * hot, d: 1.2 + Math.random() * 1.7, g: -0.085, drag: 2.7 + Math.random(), grow: 1.4 + Math.random(), soft: 7, swirl: 40, air: 0.6, hot: 0.9 + 6 * (1 - hot) ** 2.2, fade: 1.4 });
+    }
+    const c = soil(x, y) || [0.8, 0.86, 0.9];
+    for (let i = 0; i < 22 * k * m; i++) {   // yerde yayılan toz halkası
+      const a = i / (22 * k * m) * 6.283 + rn(0.15), v = 130 + Math.random() * 70;
+      bit({ x: x + Math.cos(a) * 9, y: z + 2, z: y + Math.sin(a) * 9, vx: Math.cos(a) * v, vy: 5 + Math.random() * 12, vz: Math.sin(a) * v, s: 5.5, c, a: 0.36, d: 1.7, g: 0.01, drag: 2.4, grow: 2, soft: 7, swirl: 18, fade: 1.3 });
+    }
+    for (let i = 0; i < 34 * k * m; i++) {   // korlar
+      const a = Math.random() * 6.283, v = 60 + Math.random() * 130;
+      bit({ x, y: z + 6, z: y, vx: Math.cos(a) * v, vy: 60 + Math.random() * 130, vz: Math.sin(a) * v, s: 0.5 + Math.random() * 0.4, c: [2.6, 1.3, 0.4], a: 1, k: 3, d: 0.6 + Math.random() * 0.8, glow: 1, drag: 0.9, tail: 0.035, rest: true });
+    }
+    dirt(x, z + 2, y, 0, 100, 0, 46 * k, 78, [c[0] * 0.55, c[1] * 0.5, c[2] * 0.46]);
+  }
+  function leaves(x, h, y, n, cols, sp = 30) {
+    if (!S.on) return;
+    if (mobile()) n = Math.ceil(n * 0.35);
+    for (let i = 0; i < n; i++) { const c = cols[Math.floor(Math.random() * cols.length)]; bit({ x: x + rn(9), y: h + rn(5), z: y + rn(9), vx: rn(sp), vy: 10 + Math.random() * sp, vz: rn(sp), s: 0.55 + Math.random() * 0.5, c, k: 1, d: 2.5 + Math.random() * 2.5, g: 0.10, drag: 1.7, swirl: 60, air: 1, rest: true }); }
+  }
+
+  /* ================= araç yayları =================
+     Gövde tekerleklerin üstünde yaylı durur: kalkışta kıçına oturur, frende burnuna yığılır, dönüşte dışa yatar, yolun
+     bozukluğunda hafifçe sekip sallanır. Tekerlekler yerde kalır. k: yumuşaklık (at arabası 1, otomobil 0,8). */
+  function susp(e, x, z, ang, k = 1) {
+    let s = e._sus;
+    if (!s) hide(e, '_sus', s = { ph: (e.id || 9) * 0.61, x, z, a: ang, vx: 0, vz: 0, ax: 0, az: 0, w: 0, d: 0, f: -1, m: M4.ident() });
+    if (s.f === S.f) return s.m;
+    const dt = S.dt; s.f = S.f;
+    if (!S.on || dt <= 0) return s.m;
+    let dx = x - s.x, dz = z - s.z;
+    if (Math.abs(dx) + Math.abs(dz) > 60) { dx = dz = 0; s.vx = s.vz = 0; }
+    s.x = x; s.z = z;
+    const vx = dx / dt, vz = dz / dt, ax = (vx - s.vx) / dt, az = (vz - s.vz) / dt;
+    const c = Math.cos(ang), q = Math.sin(ang), f = 1 - Math.exp(-dt * 14);
+    s.ax += (cl(ax * c + az * q, -700, 700) - s.ax) * f; s.vx = vx; s.vz = vz;
+    let da = ang - s.a; da = Math.atan2(Math.sin(da), Math.cos(da)); s.a = ang;
+    s.w += (cl(da / dt, -6, 6) - s.w) * f;
+    const v = Math.hypot(vx, vz); s.d += v * dt;
+    const n = (fr, o) => (D3.noise3(s.d * fr + o, s.ph, 0.5) - 0.5) * 2, rough = onRoad(x, z) ? 0.45 : 1, r = cl(v / 55, 0, 1.3) * k * rough;
+    const y = spring(s, 'y', n(0.05, 1) * 0.55 * r + n(0.17, 9) * 0.35 * r, 2.8, 0.24, dt);
+    const pz = spring(s, 'pz', cl(s.ax * 0.00034 * k, -0.075, 0.075) + n(0.06, 31) * 0.020 * r, 2.1, 0.26, dt);
+    const pr = spring(s, 'px', cl(s.w * v * 0.00042 * k, -0.085, 0.085) + n(0.05, 57) * 0.026 * r, 1.9, 0.24, dt);
+    s.y = y; s.pitch = pz; s.roll = pr;
+    s.m = M4.mul(M4.translate(0, y, 0), M4.mul(M4.rotZ(pz), M4.rotX(pr)));
+    return s.m;
+  }
+  function onRoad(x, y) { const t = G.world.tileAtPx(x, y); return t === T.ROAD || t === T.COBBLE || t === T.PAVE || t === T.BRIDGE || t === T.PLANK || t === T.ASPHALT; }
+
+  /* ================= kare =================
+     g.t oyun saatidir; ölüm ve bayılma ekranında dünya durduğu için gerçek zaman sayılır. */
+  function begin(g, dt, near) {
+    S.on = true; S.f = (S.f || 0) + 1; S.near = near;
+    if (S.world !== g.world) { S.world = g.world; S.rags.clear(); S.bodies.length = 0; S.bits.length = 0; S.lt = g.t; }
+    let d = g.state === 'faint' ? dt : g.t - (S.lt === undefined ? g.t : S.lt);
+    S.lt = g.t;
+    d = d > 0 ? Math.min(d, 0.06) : 0;
+    S.dt = d; S.t += d;
+    if (!d) return;
+    S.act = 0;
+    for (const r of S.rags) {
+      const e = r.e;
+      if (e._rag !== r || e.remove) { S.rags.delete(r); continue; }
+      if (r.rest) { if (!near(e.x, e.y, 200)) { S.rags.delete(r); e._rag = null; } continue; }
+      S.act++;
+      const x0 = r.p[0], z0 = r.p[2];
+      r.step(d);
+      // kişi (yer, etkileşim, üstünü arama) gövdeyle birlikte kayar; duvar durdurursa gövde de durur
+      if (!e.fall && typeof e.move === 'function' && (e.dead || e.state === 'downed')) {
+        const wx = r.p[0] - x0, wz = r.p[2] - z0;
+        if (Math.abs(wx) + Math.abs(wz) > 0.01) {
+          const ex = e.x, ey = e.y;
+          e.move(wx, wz);
+          const lx = e.x - ex - wx, lz = e.y - ey - wz;
+          if (Math.abs(lx) + Math.abs(lz) > 0.02 && Math.abs(lx) + Math.abs(lz) < 20) for (let i = 0; i < NP; i++) { r.p[i * 3] += lx; r.p[i * 3 + 2] += lz; }
+          r.sx = e.x; r.sz = e.y;
+        }
+      } else if (e.fall) { r.sx = e.x; r.sz = e.y; }
+      if (r.done) r.freeze();
+    }
+    let n = 0;
+    for (const b of S.bodies) { b.step(d); if (b.t < b.life && (b.t < 1 || near(b.p[0], b.p[2], 120))) S.bodies[n++] = b; }
+    S.bodies.length = n;
+    if (S.bits.length) stepBits(d);
+  }
+  function draw(out, meshFor, OX, OZ, near) {
+    for (const b of S.bodies) if (near(b.p[0], b.p[2], 20)) out.push({ mesh: meshFor(b.key, b.make), bones: shift(b, OX, OZ) });
+    hats(out, meshFor, OX, OZ, near);
+  }
+  /* taneciklerin ekran kartı dizisi: [x, y, z, boy], [r, g, b, a], [kuyruk xyz, biçim], [yumuşaklık, tohum, kendi ışığı, –] */
+  function pack(buf, n, OX, OZ, lights) {
+    for (const q of S.bits) {
+      if (q.t < 0 || n >= buf.cap) continue;
+      const k = q.t / q.d, a = q.a * Math.min(1, q.t / q.in) * (q.rest ? Math.min(1, (1 - k) * 6) : (1 - k) ** q.fade);
+      if (a < 0.004) continue;
+      const c = q.hot ? heat(q) : q.c;
+      n = buf.add(n, q.x - OX, q.y, q.z - OZ, q.s * (1 + q.grow * Math.sqrt(k)), c[0], c[1], c[2], a, q.tail ? -q.vx * q.tail : 0, q.tail ? -q.vy * q.tail : 0, q.tail ? -q.vz * q.tail : 0, q.k, q.soft, q.seed, q.glow || (q.hot && c[0] > 0.6) ? 1 : 0);
+    }
+    return n;
+  }
+  const api = { S, spring, begin, draw, pack, keep, person, riseMix, topple, chunk, debris, bit, dust, dirt, splash, rings, fireball, leaves, soil, susp, onRoad, drop, mixBones, Rag, Body, GRAV, ease, hide,
+    get on() { return !!S.on && G.settings.gfx === 2; }, off() { S.on = false; } };
+  return api;
+})();

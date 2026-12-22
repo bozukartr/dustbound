@@ -1452,11 +1452,14 @@ const GameSystems = {
   },
   explode(x, y, owner) {
     Audio_.boom(1, x, y);
-    this.parts.burst('smoke', x, y, 16, 50, 2, 5, '80,70,60');
-    this.parts.burst('spark', x, y, 30, 140, 0.6, 1);
-    this.parts.burst('debris', x, y, 14, 110, 0.9, 2, '#5a4a3a');
-    this.parts.add('flash', x, y, 0, 0, 0.25, 26);
-    this.parts.add('ring', x, y, 0, 0, 0.4, 50);
+    if (Phys.on) Juice.blast3D(x, y);   // 3B: ateş topu, toz halkası, savrulan parçalar (js/physics3d.js)
+    else {
+      this.parts.burst('smoke', x, y, 16, 50, 2, 5, '80,70,60');
+      this.parts.burst('spark', x, y, 30, 140, 0.6, 1);
+      this.parts.burst('debris', x, y, 14, 110, 0.9, 2, '#5a4a3a');
+      this.parts.add('flash', x, y, 0, 0, 0.25, 26);
+      this.parts.add('ring', x, y, 0, 0, 0.4, 50);
+    }
     this.fx.shake = 9; this.fx.boom = 0.35;
     Input.rumble(1, 1, 400);
     const R = 55;

@@ -569,34 +569,45 @@
     if (hatOn) {
       // Şapka kenarını saç çizgisine oturt.
       if (L.hatDrop) m.push(M4.translate(0, -L.hatDrop, 0));
-      const hc = C(L.hatCol || '#3a2a1e'), band = L.hat === 'straw' ? C('#8a3a2a') : mixc(hc, INK, 0.55);
-      B(3, L.hat === 'straw' ? MAT.STRAW : MAT.SOLID);
-      if (L.hat === 'bowler') {
-        m.ell(-0.05, 25.0, 0, 2.6, 2.0, 2.5, hc, { nu: 14, nv: 7, ymin: 0 });
-        brim(m, 2.4, 3.25, 24.9, hc, 0.25);
-        m.cyl(-0.05, 24.95, 0, 2.62, 0.55, band, { seg: 14, top: false });
-      } else if (L.hat === 'top') {
-        brim(m, 2.3, 3.4, 24.8, hc, 0.4);
-        m.cyl(-0.1, 24.8, 0, 2.35, 5.2, hc, { seg: 14, r2: 2.45 });
-        m.cyl(-0.1, 24.85, 0, 2.4, 0.8, band, { seg: 14, top: false });
-      } else if (L.hat === 'flat') {
-        m.ell(-0.3, 24.4, 0, 2.7, 1.3, 2.6, hc, { nu: 12, nv: 5, ymin: 0 });
-        m.box(2.3, 24.5, 0, 1.0, 0.2, 2.0, shade(hc, -0.2));
-      } else if (L.hat === 'fur') {
-        B(3, MAT.HAIR); m.cyl(-0.1, 23.9, 0, 2.7, 2.9, hc, { seg: 12, r2: 2.5, dome: 0.6 });
-      } else if (L.hat === 'bonnet' || L.hat === 'cloche') {
-        m.ell(-0.6, 23.6, 0, 3.0, 2.6, 2.75, hc, { nu: 12, nv: 7, ymin: -0.2 });
-        if (L.hat === 'bonnet') m.ell(1.4, 23.2, 0, 0.8, 2.4, 2.9, shade(hc, 0.12), { nu: 8, nv: 5 });
-      } else {
-        const wide = BRIM[L.hat] || 4.1;
-        brim(m, 2.3, wide, 24.55, hc, L.hat === 'fedora' ? 0.25 : 0.7);
-        m.cyl(-0.1, 24.6, 0, 2.45, L.hat === 'boss' ? 3.6 : L.hat === 'fedora' ? 2.5 : 3.0, hc, { seg: 14, r2: 2.15, dome: -0.55 });
-        m.cyl(-0.1, 24.6, 0, 2.5, 0.75, band, { seg: 14, r2: 2.42, top: false });
-      }
+      hatOf(m, B, L);
       if (L.hatDrop) m.pop();
     }
     return m;
   }
+  /* şapka (başın üstünde, kemik 3; düşen şapka kendi başına: D3.hatMesh) */
+  function hatOf(m, B, L) {
+    const hc = C(L.hatCol || '#3a2a1e'), band = L.hat === 'straw' ? C('#8a3a2a') : mixc(hc, INK, 0.55);
+    B(3, L.hat === 'straw' ? MAT.STRAW : MAT.SOLID);
+    if (L.hat === 'bowler') {
+      m.ell(-0.05, 25.0, 0, 2.6, 2.0, 2.5, hc, { nu: 14, nv: 7, ymin: 0 });
+      brim(m, 2.4, 3.25, 24.9, hc, 0.25);
+      m.cyl(-0.05, 24.95, 0, 2.62, 0.55, band, { seg: 14, top: false });
+    } else if (L.hat === 'top') {
+      brim(m, 2.3, 3.4, 24.8, hc, 0.4);
+      m.cyl(-0.1, 24.8, 0, 2.35, 5.2, hc, { seg: 14, r2: 2.45 });
+      m.cyl(-0.1, 24.85, 0, 2.4, 0.8, band, { seg: 14, top: false });
+    } else if (L.hat === 'flat') {
+      m.ell(-0.3, 24.4, 0, 2.7, 1.3, 2.6, hc, { nu: 12, nv: 5, ymin: 0 });
+      m.box(2.3, 24.5, 0, 1.0, 0.2, 2.0, shade(hc, -0.2));
+    } else if (L.hat === 'fur') {
+      B(3, MAT.HAIR); m.cyl(-0.1, 23.9, 0, 2.7, 2.9, hc, { seg: 12, r2: 2.5, dome: 0.6 });
+    } else if (L.hat === 'bonnet' || L.hat === 'cloche') {
+      m.ell(-0.6, 23.6, 0, 3.0, 2.6, 2.75, hc, { nu: 12, nv: 7, ymin: -0.2 });
+      if (L.hat === 'bonnet') m.ell(1.4, 23.2, 0, 0.8, 2.4, 2.9, shade(hc, 0.12), { nu: 8, nv: 5 });
+    } else {
+      const wide = BRIM[L.hat] || 4.1;
+      brim(m, 2.3, wide, 24.55, hc, L.hat === 'fedora' ? 0.25 : 0.7);
+      m.cyl(-0.1, 24.6, 0, 2.45, L.hat === 'boss' ? 3.6 : L.hat === 'fedora' ? 2.5 : 3.0, hc, { seg: 14, r2: 2.15, dome: -0.55 });
+      m.cyl(-0.1, 24.6, 0, 2.5, 0.75, band, { seg: 14, r2: 2.42, top: false });
+    }
+  }
+  D3.hatMesh = (hat, col) => {
+    const m = new Mesh(1600);
+    m.push(M4.translate(0.1, -24.6, 0));
+    hatOf(m, (b, mat) => m.set({ bone: 0, mat, wind: 0, flags: 0 }), { hat, hatCol: col });
+    m.pop();
+    return m;
+  };
   function brim(m, r0, r1, y, col, curl) {
     const seg = 18;
     for (const side of [1, -1]) {

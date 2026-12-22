@@ -576,11 +576,19 @@ const Juice = {
     if (this.decals.length > 20) this.decals.shift();
     this.blasts.push({ x, y, t: 0 });
     const col = DUST_C[t] || '150,130,100';
-    for (let k = 0; k < 18; k++) { const a = Math.random() * TAU, s = rnd(10, 45); G.parts.add('dust', x + Math.cos(a) * 6, y + Math.sin(a) * 6, Math.cos(a) * s, Math.sin(a) * s, rnd(2.5, 4.5), rnd(4, 7), col); }
-    for (let k = 0; k < 14; k++) { const a = Math.random() * TAU, s = rnd(30, 120), p = G.parts.add('chip', x, y, Math.cos(a) * s, Math.sin(a) * s, rnd(1.2, 2.4), rnd(1, 2), pick(['#4a3a2a', '#6a5a44', '#2a2018'])); if (p) p.vz = rnd(40, 110); }
+    if (!Phys.on) for (let k = 0; k < 18; k++) { const a = Math.random() * TAU, s = rnd(10, 45); G.parts.add('dust', x + Math.cos(a) * 6, y + Math.sin(a) * 6, Math.cos(a) * s, Math.sin(a) * s, rnd(2.5, 4.5), rnd(4, 7), col); }
+    if (!Phys.on) for (let k = 0; k < 14; k++) { const a = Math.random() * TAU, s = rnd(30, 120), p = G.parts.add('chip', x, y, Math.cos(a) * s, Math.sin(a) * s, rnd(1.2, 2.4), rnd(1, 2), pick(['#4a3a2a', '#6a5a44', '#2a2018'])); if (p) p.vz = rnd(40, 110); }
     this.hitStop(0.08);
     const P = G.player, d = dist(P.x, P.y, x, y);
     if (d < 320 && this.motion) { const a = Math.atan2(P.y - y, P.x - x), k = 5 * (1 - d / 320); G.fx.kx = (G.fx.kx || 0) + Math.cos(a) * k; G.fx.ky = (G.fx.ky || 0) + Math.sin(a) * k; }
+  },
+  /* 3B patlama: karada ateş topu, taş ve tahta parçaları; suda su sütunu */
+  blast3D(x, y) {
+    const W = G.world, z = typeof G.floorZ === 'function' ? G.floorZ(x, y) : 0, wood = !!(W.buildingAtPx(x, y) || W.buildingAtPx(x + 20, y) || W.buildingAtPx(x - 20, y) || W.buildingAtPx(x, y - 20));
+    Phys.fireball(x, y, z, 1);
+    if (W.waterDepth(x, y) > 3) { Phys.splash(x, y, z, 1.6); return; }
+    Phys.debris('rock', x, z, y, wood ? 6 : 12, 95, { up: 105 });
+    Phys.debris('wood', x, z, y, wood ? 12 : 4, 105, { up: 110 });
   },
   /* Oyuncuya nereden vurulduğu: ekran kenarında kırmızı iz */
   hurtFrom(x, y) { if (this.hits.length < 6) this.hits.push({ a: Math.atan2(y - G.player.y, x - G.player.x), t: 0.9 }); },
@@ -663,7 +671,7 @@ const Juice = {
     for (let i = this.hats.length - 1; i >= 0; i--) {
       const h = this.hats[i];
       h.age += dt;
-      if (h.z > 0 || h.vz > 0) {
+      if (!h._b && (h.z > 0 || h.vz > 0)) {   // 3B'de gövdeyi fizik taşır (js/physics3d.js)
         h.vz -= 200 * dt; h.z += h.vz * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += h.vr * dt;
         if (h.z <= 0) { h.z = 0; if (h.vz < -25) { h.vz = -h.vz * 0.3; h.vx *= 0.55; h.vy *= 0.55; h.vr *= 0.5; } else { h.vz = 0; h.vx = 0; h.vy = 0; h.vr = 0; } }
       }
@@ -780,7 +788,7 @@ const Juice = {
       ctx.fillStyle = `rgba(120,100,76,${a * 0.35})`; ctx.beginPath(); ctx.ellipse(d.x + 1, d.y + 1, d.r * 0.22, d.r * 0.15, 0, 0, TAU); ctx.fill();   // ortada savrulmuş taze toprak
     }
     // yerdeki şapkalar
-    for (const h of this.hats) {
+    if (!this.hats3D) for (const h of this.hats) {
       if (h.x < x0 - 20 || h.x > x1 + 20 || h.y < y0 - 20 || h.y > y1 + 20) continue;
       Spr.shadow(ctx, h.x + 0.5, h.y + 1, 4, 2.4, 0.18);
       ctx.save(); ctx.translate(h.x, h.y - h.z); ctx.rotate(h.rot);

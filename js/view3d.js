@@ -733,6 +733,8 @@
   }
   const boatBob = t => .28*Math.sin(t*2.1);
   const stillBody = POSE.collapse(1, false, false);
+  // devrilen atın boynu ve bacakları (gövdeyi geriden izler)
+  const fallenPose = (q) => ({ 2: [q.nk * 0.35, 0, -q.nk * 0.45], 3: [q.nk * 0.2, 0, q.nk * 0.3], 5: [0, 0, q.leg * 0.7], 6: [0, 0, -q.leg * 1.5], 7: [0, 0, q.leg * 0.4], 8: [0, 0, -q.leg * 1.1], 9: [0, 0, -q.leg * 0.5], 10: [0, 0, q.leg * 0.9], 11: [0, 0, -q.leg * 0.3], 12: [0, 0, q.leg * 0.7] });
   function actors(g, sc, t) {
     const out = [], P = g.player, W = g.world;
     let pi = 0;
@@ -783,8 +785,21 @@
         if (!mesh || (c.e && c.e !== P && skipH.has(c.e))) continue;
         const ph = ((c.e && c.e.id) || 0) * 1.7;
         const actor = c.e;
-        if (actor && (actor === P || actor.kind === 'npc') && !actor.fall && !actor.held && !actor.hop) {
-          const drop = actor === P ? Juice.playerDrop(P) : actor.collapse || actor.die;
+        const person = actor && (actor === P || actor.kind === 'npc') && !actor.held && !actor.hop;
+        const fell = person && actor === P ? Juice.playerDrop(P) : person ? actor.collapse || actor.die : null;
+        if (person) {
+          // düşen, bayılan ya da ölen kişi: gövdeyi fizik taşır (js/physics3d.js)
+          const state = actor.fall ? (actor.fall.delay > 0 ? null : 'fall') : fell ? 'drop' : actor.rise ? null : actor.state === 'downed' || actor.dead ? 'lie' : null;
+          const R = Phys.person(actor, actor.rise ? 'rise' : state, { soft: fell && fell.soft, dir: fell ? fell.dir ?? actor.ang : 0 });
+          if (R && !actor.rise) {
+            const B = bones(), out2 = actor.state === 'downed' || (fell && fell.mode === 'faint');
+            R.write(B, sc.OX, sc.OZ, out2 && R.t > 0.8 ? Math.sin(t * 2.45 + ph) : 0); next();
+            out.push({ mesh, bones: B, blink: ActorMotion.ease((R.t - 0.25) / 0.3) });
+            continue;
+          }
+        }
+        if (person && !actor.fall) {
+          const drop = fell;
           const rise = actor.rise?.fromDown ? actor.rise : null;
           if (drop || rise || actor.state === 'downed' || actor.dead && st.dead) {
             const u = drop ? 1 - drop.k0 * (1 - clamp(drop.t / drop.dur, 0, 1)) :
@@ -799,6 +814,7 @@
             const root = M4.mul(M4.translate(X, fh, Z), M4.mul(M4.rotY(-face), M4.scale(scl, scl, scl)));
             const B = bones();
             skelPose(LIVE_SK, pose, root, B); next();
+            if (rise) Phys.riseMix(actor, B, sc.OX, sc.OZ, LIVE_SK.piv);
             const blink = ActorMotion.ease((u - (rise ? 0.78 : 0.25)) / 0.19);
             out.push({ mesh, bones: B, blink });
             continue;
@@ -1010,6 +1026,8 @@
         if (ld) carryOn(K, ld, pose, root, B, ang);
         if (lampMount) heldLantern(K,B,motion,lampMount,P.lantern,ang,scl,t,g.timeScale || 1);
         const blinkTime = (t + ph) % (3.8 + 0.85 * Math.sin(ph));
+        if (person && actor.rise) Phys.riseMix(actor, B, sc.OX, sc.OZ, LIVE_SK.piv);
+        if (person) Phys.keep(actor, B, sc.OX, sc.OZ, st.tied || st.lasso);
         const blink = lie ? +(!!st.dead || st.sleep !== undefined) : 1 - ActorMotion.ease(Math.abs(blinkTime - 1.83) / 0.095);
         out.push({ mesh, bones: B, blink });
       } else if (c.k === 'horse') {
@@ -1019,9 +1037,11 @@
         if (!mesh) { skipH.add(c.e); continue; }
         const ph = ((c.e && c.e.id) || 0) * 2.3;
         let pose, root, horseMotion;
+        const tip = c.e && c.e.kind === 'horse' ? Phys.topple(c.e, true) : null;
         if (st.dead) {
-          pose = {};
-          root = M4.mul(M4.translate(X, terrainZ, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6, -21), M4.rotX(Math.PI / 2))));
+          pose = tip ? fallenPose(tip) : {};
+          const a = tip ? tip.a : Math.PI / 2, k = Math.sin(a);
+          root = M4.mul(M4.translate(X, terrainZ, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6 * k, -21 * k), M4.rotX(a))));
         } else {
           const owner = c.e || c.look || c;
           const team = owner.kind === 'wagon' || owner.kind === 'prop';
@@ -1054,8 +1074,9 @@
           const HL = { col: a.skinned ? '#9a3a2a' : a.look?.col || d.col, mane: d.col2 || '#2a1c14', blaze: false, saddle: false, bags: false, blanket: '#8a2a20' };
           const mesh = meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL), true);
           if (!mesh) continue;
-          const pose = animalPose(a, t, swim, m, HORSE_SK);
-          const root = a.dead ? M4.mul(M4.translate(X, terrainZ, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6, -21), M4.rotX(Math.PI / 2)))) : M4.mul(M4.translate(X, terrainZ - horseSink(depth, t), Z), slopeRoot());
+          const tip = Phys.topple(a, true), ta = tip ? tip.a : Math.PI / 2, tk = Math.sin(ta);
+          const pose = tip ? fallenPose(tip) : animalPose(a, t, swim, m, HORSE_SK);
+          const root = a.dead ? M4.mul(M4.translate(X, terrainZ, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6 * tk, -21 * tk), M4.rotX(ta)))) : M4.mul(M4.translate(X, terrainZ - horseSink(depth, t), Z), slopeRoot());
           const B = bones(); skelPose(HORSE_SK, pose, root, B); next();
           out.push({ mesh, bones: B });
           if (!a.dead && (a.state === 'lassoed' || a.state === 'tied')) ropeBound(K, a, 'horse', null, false, B, sc, g);
@@ -1064,11 +1085,12 @@
         const { mesh, sk } = animalMesh(a, !a.dead && !a.bound && a.state !== 'lassoed');
         if (!mesh) continue;
         if (!a.dead) D3.trackAnimal(m, a, sk, wx, wy, t);
+        const tip = a.type !== 'snake' && d.shape !== 'bird' ? Phys.topple(a, d.len > 14) : null;
         let root;
         if (a.dead && a.type !== 'snake') {
-          const D = animalDims(d, a.type);
-          root = M4.mul(M4.translate(X, terrainZ + D.W * 0.5 * scl, Z), M4.mul(M4.rotY(-ang),
-            M4.mul(M4.translate(0, 0, -D.yb * scl), M4.mul(M4.rotX(Math.PI / 2), M4.scale(scl, scl, scl)))));
+          const D = animalDims(d, a.type), ta = tip ? tip.a : Math.PI / 2, tk = Math.sin(ta);
+          root = M4.mul(M4.translate(X, terrainZ + D.W * 0.5 * scl * tk, Z), M4.mul(M4.rotY(-ang),
+            M4.mul(M4.translate(0, 0, -D.yb * scl * tk), M4.mul(M4.rotX(ta), M4.scale(scl, scl, scl)))));
         } else {
           const sink = Math.min(depth, level) - swim * Math.min(0.28, level * 0.1) * Math.sin(t * 4 + a.id);
           root = M4.mul(M4.translate(X, terrainZ - sink * scl, Z), M4.mul(slopeRoot(), M4.scale(scl, scl, scl)));
@@ -1108,6 +1130,7 @@
       }
     }
     otherLoads(K, P);
+    Phys.draw(out, meshFor, sc.OX, sc.OZ, S.nearFn || (() => true));
     if (S.falling || g.woodlots.size) timber(K,g);
     // evi düzenleme (js/homestead.js): elde tutulan eşya imlecin karosunda, yerden biraz yukarıda süzülür
     const HE = g.homeEdit, gh = HE && typeof g.homeEditGhost === 'function' ? g.homeEditGhost() : null;
@@ -1235,6 +1258,7 @@
       sunK: fade * (1 - cover * 0.84) * (day ? 0.62 * Math.max(0.3, dl) : 0.28 * (1 - dl)),
       ambK: lerp(0.22, 0.33, n) + cover * (0.065 + snow * 0.06) * n,
       nightMul: lerp(0.5, 1, n), night: S0.dark > 0.35, wind: 1 + rain * 0.35 + dust * 0.65,
+      part: mix3([0.30, 0.35, 0.52], mix3([0.92, 0.92, 0.94], color('sunCol', [0.9, 0.92, 0.96]), 0.35 * fade), n),   // havadaki toz ve dumanın aldığı ışık
       wet: rain, lowSun: (day ? fade : 0) * low * n * (1 - cover),
       soft: SOFT[g.settings.smooth] !== undefined ? SOFT[g.settings.smooth] : SOFT[1],
     };
@@ -1698,40 +1722,119 @@
       c.fillStyle = 'rgba(255,240,180,0.25)'; c.beginPath(); c.ellipse(q[0], q[1], r, r * S.cam.st, 0, 0, TAU2); c.fill();
     }
   }
-  // parçacıklar: oyunun 2D çizimiyle aynı biçimler, yerdeki noktasının üstünde yüksekliğiyle
-  function parts3D(c, mx, my, VR) {
+  /* ---------------- tanecikler ----------------
+     Oyunun parçacıkları (G.parts), baca dumanı, yapraklar, toz şeytanları ve fizik katmanının tanecikleri (js/physics3d.js)
+     tek dizide ekran kartına gider: derinliğe göre çizilir, binanın arkasındaki duman görünmez, gece yakın ışıklarla
+     aydınlanır. İz çizgisi ve yazı 2D katmanda kalır (parts3D). */
+  const BITS = new D3.BitBuffer(2200), RGB = new Map();
+  const rgbOf = (c) => {
+    if (!c) return [1, 1, 1];
+    let v = RGB.get(c);
+    if (!v) {
+      if (c[0] === '#') v = C(c); else { const m = c.match(/[\d.]+/g); v = [m[0] / 255, m[1] / 255, m[2] / 255]; }
+      if (RGB.size > 400) RGB.clear();
+      RGB.set(c, v);
+    }
+    return v;
+  };
+  const seedOf = (p) => p._sd === undefined ? (p._sd = Math.random() * 50) : p._sd;
+  function bitsOf(g, sc, mx, my, VR, lights, env) {
+    let n = 0;
+    const O = sc.OX, Q = sc.OZ, put = (x, y, h, s, c, a, k, soft, seed, glow = 0, bx = 0, by = 0, bz = 0) => { if (a > 0.004) n = BITS.add(n, x - O, h, y - Q, s, c[0], c[1], c[2], a, bx, by, bz, k, soft, seed, glow); };
     const L = G.parts.list;
     for (let i = 0; i < L.length; i++) {
-      const p = L[i], ry = p.ry || 0, gx = p.x, gy = p.y - ry + (p.dy0 || 0);
+      const p = L[i], ty = p.type;
+      if (ty === 'tracer' || ty === 'text') continue;
+      const ry = p.ry || 0, shot = p.muzzleShot;
+      let gx = p.x, gy = p.y - ry + (p.dy0 || 0);
       if (!inV(gx, gy, mx, my, VR + 40)) continue;
       const a = p.life / p.max;
       let h = (p.h0 || 0) - ry;
-      if (p.type === 'chip' || p.type === 'drop' || p.type === 'bile' || p.type === 'casing') h = p.z;
-      else if (p.type === 'blood' || p.type === 'feather') h = (p.h0 || 6) * a;
+      if (ty === 'chip' || ty === 'drop' || ty === 'bile' || ty === 'casing') h = p.z;
+      else if (ty === 'blood' || ty === 'feather') h = (p.h0 || 6) * a;
       h += fz(gx, gy);
-      const shot = p.muzzleShot;
-      const q = shot?.tip ? w2s(shot.tip[0] + gx - shot.x, shot.tip[2] + gy - shot.y, shot.tip[1] - ry) : w2s(gx, gy, h);
-      const X = q[0], Y = q[1];
-      switch (p.type) {
-        case 'smoke': c.fillStyle = `rgba(${p.col || '200,200,200'},${a * 0.35})`; c.beginPath(); c.arc(X, Y, p.size, 0, TAU2); c.fill(); break;
-        case 'steam': c.fillStyle = `rgba(240,240,240,${a * 0.25})`; c.beginPath(); c.arc(X, Y, p.size, 0, TAU2); c.fill(); break;
-        case 'dust': c.fillStyle = `rgba(${p.col || '170,140,100'},${a * 0.35})`; c.beginPath(); c.arc(X, Y, p.size, 0, TAU2); c.fill(); break;
-        case 'blood': c.fillStyle = `rgba(140,10,10,${Math.min(1, a * 2)})`; c.fillRect(X - p.size / 2, Y - p.size / 2, p.size, p.size); break;
-        case 'spark': c.fillStyle = `rgba(255,220,120,${a})`; c.fillRect(X, Y, 1.2, 1.2); break;
-        case 'ember': c.fillStyle = `rgba(255,${120 + a * 100 | 0},40,${a})`; c.fillRect(X, Y, 1, 1); break;
-        case 'debris': c.fillStyle = p.col || '#6a5a4a'; c.globalAlpha = a; c.fillRect(X, Y, p.size, p.size); c.globalAlpha = 1; break;
-        case 'feather': c.fillStyle = p.col || '#e8e0d0'; c.globalAlpha = a; c.fillRect(X, Y, 2, 1); c.globalAlpha = 1; break;
-        case 'splash': c.strokeStyle = `rgba(200,230,240,${a})`; c.lineWidth = 1; c.beginPath(); c.ellipse(X, Y, p.size * (1.5 - a), p.size * (1.5 - a) * S.cam.st, 0, 0, TAU2); c.stroke(); break;
-        case 'flash': c.fillStyle = `rgba(255,230,150,${a})`; c.beginPath(); c.arc(X, Y, p.size * (0.5 + a), 0, TAU2); c.fill(); break;
-        case 'ring': c.strokeStyle = `rgba(255,200,120,${a})`; c.lineWidth = 2; c.beginPath(); c.ellipse(X, Y, p.size * (1.2 - a), p.size * (1.2 - a) * S.cam.st, 0, 0, TAU2); c.stroke(); break;
-        case 'tracer': { const e = w2s(p.x2, p.y2, h - fz(gx, gy) + fz(p.x2, p.y2)); c.strokeStyle = `rgba(255,240,190,${a * 0.9})`; c.lineWidth = 1; c.beginPath(); c.moveTo(X, Y); c.lineTo(e[0], e[1]); c.stroke(); break; }
-        case 'breath': c.fillStyle = `rgba(236,241,248,${a * 0.3})`; c.beginPath(); c.arc(X, Y, p.size, 0, TAU2); c.fill(); break;
-        case 'chip': c.fillStyle = p.col; c.globalAlpha = Math.min(1, a * 3); c.fillRect(X, Y, p.size, p.size); c.globalAlpha = 1; break;
-        case 'drop': c.fillStyle = `rgba(210,232,244,${a})`; c.fillRect(X, Y, 1, 1); break;
-        case 'bile': c.fillStyle = `rgba(148,166,52,${Math.min(0.9, a * 1.8)})`; c.fillRect(X, Y, p.size, p.size); break;
-        case 'casing': c.fillStyle = p.col; c.globalAlpha = Math.min(1, a * 4); c.fillRect(X, Y, p.size, 1); c.globalAlpha = 1; break;
-        case 'text': c.fillStyle = p.col; c.globalAlpha = Math.min(1, a * 2); c.font = '7px monospace'; c.textAlign = 'center'; c.fillText(p.size, X, Y); c.globalAlpha = 1; break;
+      if (shot?.tip) { h = shot.tip[1] - ry; gx = shot.tip[0] + gx - shot.x; gy = shot.tip[2] + gy - shot.y; }
+      switch (ty) {
+        case 'smoke': put(gx, gy, h, p.size * 1.35, rgbOf(p.col || '200,200,200'), a * 0.44, 0, 5, seedOf(p)); break;
+        case 'steam': put(gx, gy, h, p.size * 1.4, [0.95, 0.96, 0.97], a * 0.32, 0, 6, seedOf(p)); break;
+        case 'breath': put(gx, gy, h, p.size * 1.3, [0.93, 0.95, 0.98], a * 0.34, 0, 3, seedOf(p)); break;
+        case 'dust': put(gx, gy, h + p.size * 0.4, p.size * 1.5, rgbOf(p.col || '170,140,100'), a * 0.40, 0, 4, seedOf(p)); break;
+        case 'blood': put(gx, gy, h, p.size * 0.6, [0.5, 0.05, 0.05], Math.min(1, a * 2), 5, 0.3, 0); break;
+        case 'spark': put(gx, gy, h, 0.42, [2.2, 1.5, 0.6], a, 3, 0.3, 0, 1, -p.vx * 0.028, 0.6, -p.vy * 0.028); break;
+        case 'ember': put(gx, gy, h, 1.0, [2.2, 0.8 + a * 0.6, 0.25], a, 2, 0.5, 0, 1); break;
+        case 'debris': put(gx, gy, h, p.size * 0.6, rgbOf(p.col || '#6a5a4a'), Math.min(1, a * 3), 1, 0.3, seedOf(p) + p.life * 1.1); break;
+        case 'feather': put(gx, gy, h, 0.9, rgbOf(p.col || '#e8e0d0'), a, 1, 0.3, seedOf(p) + p.life * 0.5); break;
+        case 'splash': put(gx, gy, h + 0.35, p.size * (1.5 - a) * 1.1, [0.85, 0.94, 0.98], a * 0.75, 4, 1, seedOf(p)); break;
+        case 'flash': put(gx, gy, h, p.size * (0.7 + a) * 1.3, [1.9, 1.25, 0.55], a * 0.75, 2, 3, 0, 1); put(gx, gy, h, p.size * 0.6, [2.6, 2.3, 1.6], a, 2, 2, 0, 1); break;
+        case 'ring': put(gx, gy, h + 1, p.size * (1.2 - a), [1.0, 0.86, 0.66], a * 0.5, 4, 1, 3, 1); break;
+        case 'chip': put(gx, gy, h, p.size * 0.55, rgbOf(p.col), Math.min(1, a * 3), 1, 0.3, seedOf(p) + p.life * 0.9); break;
+        case 'drop': put(gx, gy, h, 0.5, [0.84, 0.92, 0.96], a, 5, 0.3, 0, 0, -(p.vx || 0) * 0.02, -(p.vz || 0) * 0.02, -(p.vy || 0) * 0.02); break;
+        case 'bile': put(gx, gy, h, p.size * 0.6, [0.58, 0.65, 0.2], Math.min(0.9, a * 1.8), 5, 0.3, 0); break;
+        case 'casing': put(gx, gy, h, 0.55, rgbOf(p.col), Math.min(1, a * 4), 1, 0.3, p.life * 2.2); break;
       }
+    }
+    for (const p of FX.smoke) {
+      const age = p.max - p.life, k = p.life / p.max, a = p.a * Math.min(1, (1 - k) * 5) * Math.sqrt(k);
+      if (a < 0.005) continue;
+      let gy = p.y, h = 0;
+      if (p.vy0 !== undefined) { const ry = p.vy0 * (1 - Math.exp(-0.25 * age)) / 0.25; gy = p.gy + (p.y - p.ys - ry); h = p.h0 - ry; }
+      if (inV(p.x, gy, mx, my, VR + 40)) put(p.x, gy, h + fz(p.x, gy), p.s * 1.35, rgbOf(p.col), a * 1.15, 0, 6, seedOf(p));
+    }
+    for (const q of FX.leaves) if (q.z > 0 && inV(q.x, q.y, mx, my, VR)) put(q.x, q.y, fz(q.x, q.y) + q.z, 0.5 + 0.4 * Math.abs(Math.sin(q.ph)), rgbOf(q.c), 1, 1, 0.3, q.ph * 0.2);
+    for (const d of Juice.devils || []) {
+      if (!inV(d.x, d.y, mx, my, VR + 60)) continue;
+      const fade = Math.min(1, d.t / 4, (d.life - d.t) / 4), c = rgbOf((typeof DUST_C !== 'undefined' && DUST_C[g.world.tileAtPx(d.x, d.y)]) || '190,160,120'), z0 = fz(d.x, d.y);
+      put(d.x, d.y, z0 + 2, 9, c, 0.22 * fade, 0, 5, 3);
+      for (let i = 0; i < 22; i++) {
+        const z = i / 22, r = 2 + z * 7, a = g.t * 7 + i * 0.8, sway = Math.sin(g.t * 1.3 + z * 3) * z * 4;
+        put(d.x + Math.cos(a) * r + sway, d.y + Math.sin(a) * r, z0 + z * d.h, 2.4 + z * 3.2, c, (0.26 - z * 0.13) * fade, 0, 4, i * 2.7);
+      }
+    }
+    n = Phys.pack(BITS, n, O, Q);
+    n = beams(g, n, O, Q, env);
+    // gece: yakındaki ışık tozu ve dumanı aydınlatır (fener, ateş, far)
+    if (env.night && n && lights.length) {
+      const D = BITS.data;
+      for (let i = 0; i < n; i++) {
+        const o = i * 16;
+        if (D[o + 14] > 0.5) continue;
+        let r = 0, gg = 0, b = 0;
+        for (const q of lights) {
+          const dx = D[o] - q.p[0], dz = D[o + 2] - q.p[2];
+          if (Math.abs(dx) > q.r || Math.abs(dz) > q.r) continue;
+          const dy = D[o + 1] - q.p[1], ds = Math.sqrt(dx * dx + dy * dy + dz * dz);
+          let v = 1 - ds / q.r;
+          if (v <= 0) continue;
+          v *= v * q.k;
+          if (q.dir) v *= ramp01(((dx * q.dir[0] + dy * q.dir[1] + dz * q.dir[2]) / (ds || 1) - q.cone) / ((1 - q.cone) * 0.62));
+          r += v * q.c[0]; gg += v * q.c[1]; b += v * q.c[2];
+        }
+        if (r > 0.01) { D[o + 4] *= 1 + r * 1.9; D[o + 5] *= 1 + gg * 1.9; D[o + 6] *= 1 + b * 1.9; }
+      }
+    }
+    BITS.n = n;
+    return BITS;
+  }
+  // araç farlarının huzmesi ve camındaki parıltı (lightsOf doldurur)
+  function beams(g, n, O, Q) {
+    for (const b of S.beams || []) {
+      n = BITS.add(n, b.p[0], b.p[1], b.p[2], 15, 1.0, 0.93, 0.74, 0.16 * b.k, b.d[0] * 74, b.d[1] * 74, b.d[2] * 74, 6, 1, 0, 1);
+      n = BITS.add(n, b.p[0] + b.d[0], b.p[1], b.p[2] + b.d[2], 4.6, 1.5, 1.35, 1.0, 0.75 * b.k, 0, 0, 0, 2, 2, 0, 1);
+    }
+    return n;
+  }
+  // 2D katmanda kalan parçacıklar: merminin izi ve yükselen yazı
+  function parts3D(c, mx, my, VR) {
+    const L = G.parts.list;
+    for (let i = 0; i < L.length; i++) {
+      const p = L[i];
+      if (p.type !== 'tracer' && p.type !== 'text') continue;
+      const ry = p.ry || 0, gx = p.x, gy = p.y - ry + (p.dy0 || 0);
+      if (!inV(gx, gy, mx, my, VR + 40)) continue;
+      const a = p.life / p.max, h = (p.h0 || 0) - ry + fz(gx, gy), shot = p.muzzleShot;
+      const [X, Y] = shot?.tip ? w2s(shot.tip[0] + gx - shot.x, shot.tip[2] + gy - shot.y, shot.tip[1] - ry) : w2s(gx, gy, h);
+      if (p.type === 'tracer') { const e = w2s(p.x2, p.y2, h - fz(gx, gy) + fz(p.x2, p.y2)); c.strokeStyle = `rgba(255,240,190,${a * 0.9})`; c.lineWidth = 1; c.beginPath(); c.moveTo(X, Y); c.lineTo(e[0], e[1]); c.stroke(); }
+      else { c.fillStyle = p.col; c.globalAlpha = Math.min(1, a * 2); c.font = '7px monospace'; c.textAlign = 'center'; c.fillText(p.size, X, Y); c.globalAlpha = 1; }
     }
   }
   // ok (gövde hizasında uçar) ve atılan dinamit (havada yay çizer, gölgesi yerde)
@@ -1749,42 +1852,12 @@
       }
     }
   }
-  // baca ve kamp dumanı, düşen yapraklar
+  // baca dumanı, yaprak ve toz şeytanı ekran kartında (bitsOf); burada yalnız düşen yaprağın yerdeki gölgesi
   function fxHigh3D(c, mx, my, VR) {
-    for (const p of FX.smoke) {
-      const age = p.max - p.life, k = p.life / p.max, a = p.a * Math.min(1, (1 - k) * 5) * Math.sqrt(k);
-      if (a < 0.005) continue;
-      let gy = p.y, h = 0;
-      if (p.vy0 !== undefined) { const ry = p.vy0 * (1 - Math.exp(-0.25 * age)) / 0.25; gy = p.gy + (p.y - p.ys - ry); h = p.h0 - ry; }
-      if (!inV(p.x, gy, mx, my, VR + 40)) continue;
-      const q = w2s(p.x, gy, h + fz(p.x, gy));
-      c.fillStyle = `rgba(${p.col},${a})`; c.beginPath(); c.arc(q[0], q[1], p.s, 0, TAU2); c.fill();
-    }
-    for (const q of FX.leaves) {
-      if (q.z <= 0 || !inV(q.x, q.y, mx, my, VR)) continue;
-      const f = Math.abs(Math.sin(q.ph)), sh = w2s(q.x, q.y, fz(q.x, q.y)), l = w2s(q.x, q.y, fz(q.x, q.y) + q.z);
-      c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(sh[0], sh[1], 1, 1);
-      c.fillStyle = q.c; c.fillRect(l[0], l[1], 0.6 + f * 1.2, 1);
-    }
+    c.fillStyle = 'rgba(0,0,0,0.12)';
+    for (const q of FX.leaves) { if (q.z <= 0 || !inV(q.x, q.y, mx, my, VR)) continue; const sh = w2s(q.x, q.y, fz(q.x, q.y)); c.fillRect(sh[0], sh[1], 1, 1); }
   }
-  // toz şeytanları: dönen toz halkaları yerden yükselir (bayrak ve çamaşır 3B sahnede)
-  function juiceHigh3D(c, mx, my, VR) {
-    if (G.antics.fish) Antics.drawFish(c,G.antics.fish,w2s);
-    const W = G.world, t = G.t, st = S.cam.st;
-    for (const d of Juice.devils || []) {
-      if (!inV(d.x, d.y, mx, my, VR + 60)) continue;
-      const fade = Math.min(1, d.t / 4, (d.life - d.t) / 4);
-      const col = (typeof DUST_C !== 'undefined' && DUST_C[W.tileAtPx(d.x, d.y)]) || '190,160,120';
-      const z0 = fz(d.x, d.y), g0 = w2s(d.x, d.y, z0);
-      c.fillStyle = `rgba(${col},${0.18 * fade})`; c.beginPath(); c.ellipse(g0[0], g0[1], 7, 7 * st, 0, 0, TAU2); c.fill();
-      for (let i = 0; i < 16; i++) {
-        const z = i / 16, r = 2 + z * 7, a = t * 7 + i * 0.8, sway = Math.sin(t * 1.3 + z * 3) * z * 4;
-        const q = w2s(d.x + Math.cos(a) * r + sway, d.y + Math.sin(a) * r, z0 + z * d.h);
-        c.fillStyle = `rgba(${col},${(0.22 - z * 0.12) * fade})`;
-        c.beginPath(); c.arc(q[0], q[1], 1.6 + z * 2.4, 0, TAU2); c.fill();
-      }
-    }
-  }
+  function juiceHigh3D(c) { if (G.antics.fish) Antics.drawFish(c, G.antics.fish, w2s); }
   // ateş böcekleri (iki tür): yerden biraz yukarıda
   function flies3D(c, mx, my, VR) {
     c.globalCompositeOperation = 'lighter';
@@ -1826,8 +1899,8 @@
     // kez yükleniyordu: şimdi çizilecek iz yoksa hiç (boş doku kalır), yalnız sönen izler varken saniyede 4, yeni iz düşünce
     // ya da kıpırdayan halka ve yağmur varken saniyede 15 kez
     const J = Juice, wet = J.wet > 0.02 && !g.insideB;
-    const busy = FX.tracks.length || FX.snowTracks.length || FX.ripples.length || (J.decals && J.decals.length) || (J.hats && J.hats.length) || wet;
-    const sig = ((FX.tracks.length * 31 + FX.snowTracks.length) * 31 + ((J.decals && J.decals.length) || 0)) * 31 + ((J.hats && J.hats.length) || 0);
+    const busy = FX.tracks.length || FX.snowTracks.length || FX.ripples.length || (J.decals && J.decals.length) || wet;
+    const sig = ((FX.tracks.length * 31 + FX.snowTracks.length) * 31 + ((J.decals && J.decals.length) || 0)) * 31;
     const anim = FX.ripples.length > 0 || (wet && ((g.envCache && g.envCache.rain) || 0) > 0.2);
     const moved = x0 !== DEC.x0 || y0 !== DEC.y0, age = now - DEC.t;
     if (!busy && DEC.empty) return [x0 - sc.OX, y0 - sc.OZ, N, N];   // boş doku: kamera kaysa da boş
@@ -1840,9 +1913,10 @@
       // FX.drawGround penceresini oyunun kamerasından alır: çizim süresince kamera bu tuvali gösterir
       C.ox = x0 + 10; C.oy = y0 + 10; g.vw = N - 20; g.vh = N - 20;
       FX.drawGround(c);
+      J.hats3D = true;   // şapkalar 3B gövde (js/physics3d.js)
       Juice.drawGround(c, x0, y0, x0 + N, y0 + N);
     } catch (e) { if (!S.decErr) { S.decErr = true; console.warn('3B: zemin izleri', e); } }
-    finally { C.ox = sv[0]; C.oy = sv[1]; g.vw = sv[2]; g.vh = sv[3]; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
+    finally { J.hats3D = false; C.ox = sv[0]; C.oy = sv[1]; g.vw = sv[2]; g.vh = sv[3]; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
     D3.renderer.decalUpload(DEC.cv);
     return [x0 - sc.OX, y0 - sc.OZ, N, N];
   }
@@ -1956,6 +2030,7 @@
       const dc = S.dummy || (S.dummy = document.createElement('canvas').getContext('2d'));
       try { Juice.drawAfterCovers(dc, mx - VR, my - VR, mx + VR, my + VR, dt || 1 / 60); } catch (e) {}
     }
+    Phys.begin(g, dt || 1 / 60, S.nearFn);
     const act = actors(g, sc, g.t);
     if (g.mobileBusy && g.settings.gfxMobile) env.soft = 0;
     buildingState(g, sc, env.night);
@@ -1978,6 +2053,7 @@
     S.view = view;
     // 3B'de hedef hücre başına uygulanır. Hareket ederken hiçbir lamba sıra kaybetmez.
     view.lightTarget = GFX.LIGHTS[g.settings.lightN] || 16;
+    view.bits = bitsOf(g, sc, mx, my, VR, lights, env);
     D3.renderer.render(sc, view, act, lights, env, g.t);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);

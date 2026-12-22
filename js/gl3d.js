@@ -828,20 +828,21 @@ void main(){ gl_Position = vec4(P[gl_VertexID], 0.0, 1.0); }`;
       data.set(this.data);
       this.data = data;
     }
-    // RGBA32F: başlık (ilk kayıt, adet), ardından ışık başına iki piksel
-    // (xyz, yarıçap) ve (rgb, şiddet). Adet -1 ise dört alt başlık var.
+    // RGBA32F: başlık (ilk kayıt, adet), ardından ışık başına üç piksel: (xyz, yarıçap), (rgb, şiddet) ve
+    // (yön xyz, koninin kosinüsü). Şiddet eksi ise ışık konidir (araç farı; dir, cone). Adet -1 ise dört alt başlık var.
     write(index, bin, x, z, size) {
-      this.reserve(this.used + bin.length * 2);
+      this.reserve(this.used + bin.length * 3);
       const a = this.data;
       a[index * 4] = this.used;
       for (const L of bin) {
         if (size && !reaches(L, x, z, size)) continue;
         const i = this.used * 4;
         a[i] = L.p[0]; a[i+1] = L.p[1]; a[i+2] = L.p[2]; a[i+3] = L.r;
-        a[i+4] = L.c[0]; a[i+5] = L.c[1]; a[i+6] = L.c[2]; a[i+7] = L.k;
-        this.used += 2;
+        a[i+4] = L.c[0]; a[i+5] = L.c[1]; a[i+6] = L.c[2]; a[i+7] = L.dir ? -L.k : L.k;
+        if (L.dir) { a[i+8] = L.dir[0]; a[i+9] = L.dir[1]; a[i+10] = L.dir[2]; a[i+11] = L.cone; }
+        this.used += 3;
       }
-      a[index * 4 + 1] = (this.used - a[index * 4]) / 2;
+      a[index * 4 + 1] = (this.used - a[index * 4]) / 3;
     }
     build(lights, target = 16) {
       if (!lights.length) {
@@ -954,7 +955,7 @@ void lightAt(ivec2 p, out float L, out vec3 tint, out float lampAmt){
   float Ll = 0.0; vec3 El = vec3(0.0);
   ivec2 list = cellLights(wp.xz);
   for (int i = 0; i < list.y; i++) {
-    int at = list.x + 2*i;
+    int at = list.x + 3*i;
     vec4 lp = lightData(at);
     vec3 d = lp.xyz - wp;
     float dist = length(d);
@@ -963,6 +964,12 @@ void lightAt(ivec2 p, out float L, out vec3 tint, out float lampAmt){
     a *= a;
     float ndl = max(dot(n, d / max(dist, 0.001)), 0.0) * 0.75 + 0.25;
     vec4 lc = lightData(at + 1);
+    if (lc.a < 0.0) {   // koni: yanlara doğru yumuşar, uzakta zayıflar
+      vec4 ld = lightData(at + 2);
+      float cd = dot(-d / max(dist, 0.001), ld.xyz);
+      lc.a *= -smoothstep(ld.w, ld.w + (1.0 - ld.w) * 0.62, cd) * smoothstep(0.0, 14.0, dist);
+      if (lc.a <= 0.0) continue;
+    }
     float v = a * ndl * lc.a;
     Ll += v; El += lc.rgb * v;
   }
@@ -1053,6 +1060,67 @@ void main(){
   if (inner) { o = vec4(shade(p, mat, A.rgb, uSoft > 0.75 ? 1 : 0, 0.35 - 0.17 * uSoft), ea); return; }
   o = vec4(shade(p, mat, A.rgb, -1, 0.0), ea);
 }`;
+
+  /* tanecikler (js/physics3d.js ve oyunun efektleri): kameraya dönük kareler, sahnenin derinliğine göre sınanır; toz ve
+     duman değdiği yüzeyde yumuşar. Biçim: 0 bulut, 1 parça, 2 parıltı, 3 çizgi, 4 yerde halka, 5 damla, 6 far huzmesi */
+  const VS_BIT = `#version 300 es
+layout(location=0) in vec4 aP; layout(location=1) in vec4 aC; layout(location=2) in vec4 aB; layout(location=3) in vec4 aE;
+uniform mat4 uVP; uniform vec3 uR, uU, uTint;
+out vec2 vU; out vec4 vC; flat out vec4 vE;
+void main(){
+  vec2 q = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
+  vec3 p = aP.xyz; float s = aP.w; int k = int(aB.w + 0.5);
+  if (k == 4) p += vec3(q.x, 0.0, q.y) * s;
+  else if (k == 6) {   // huzme: uçta genişler
+    vec3 b = aB.xyz; vec3 sd = normalize(vec3(-b.z, 0.0, b.x));
+    p += b * (q.y * 0.5 + 0.5) + sd * q.x * mix(s * 0.35, s, q.y * 0.5 + 0.5);
+  } else if (dot(aB.xyz, aB.xyz) > 0.01) {
+    vec2 d = vec2(dot(aB.xyz, uR), dot(aB.xyz, uU)); float L = length(d); d = L > 0.001 ? d / L : vec2(0.0, 1.0);
+    p += aB.xyz * (q.y * 0.5 + 0.5) + (uR * d.x + uU * d.y) * s * q.y + (uR * -d.y + uU * d.x) * s * q.x;
+  } else p += (uR * q.x + uU * q.y) * s;
+  vU = q; vE = vec4(float(k), aE.xyz);
+  vC = vec4(aC.rgb * (aE.z > 0.5 ? vec3(1.0) : uTint), aC.a);
+  gl_Position = uVP * vec4(p, 1.0);
+}`;
+  const FS_BIT = `#version 300 es
+precision highp float;
+uniform highp sampler2D uDep; uniform float uFar; uniform vec3 uL;
+in vec2 vU; in vec4 vC; flat in vec4 vE;
+out vec4 o;
+float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
+void main(){
+  float dz = (texelFetch(uDep, ivec2(gl_FragCoord.xy), 0).r - gl_FragCoord.z) * uFar;
+  if (dz < 0.0) discard;
+  int k = int(vE.x + 0.5); float r = length(vU), a = vC.a, add = 0.0; vec3 c = vC.rgb;
+  if (k == 0) {
+    float n = n2(vU * 1.7 + vE.z * 7.0) * 0.65 + n2(vU * 3.9 - vE.z * 3.0) * 0.35;
+    a *= smoothstep(1.0, 0.28, r + (n - 0.5) * 0.75);
+    vec3 nn = normalize(vec3(vU + (n - 0.5) * 0.5, sqrt(max(0.0, 1.0 - r * r)) + 0.25));
+    float l = dot(nn, uL) * 0.5 + 0.5;
+    if (vE.w < 0.5) c *= 0.74 + 0.36 * (floor(l * 4.0 + n * 0.8) / 4.0);   // oyunun kademeli tonuna yakın, iki üç basamaklı gölge
+    a *= clamp(dz / max(vE.y, 0.01), 0.0, 1.0);
+  } else if (k == 1) { float t = vE.z * 9.0; vec2 q = mat2(cos(t), -sin(t), sin(t), cos(t)) * vU * 1.35; if (max(abs(q.x), abs(q.y)) > 1.0) discard; c *= 0.86 + 0.24 * step(0.0, q.y); }
+  else if (k == 2) { a *= exp(-r * r * 3.6) * smoothstep(1.0, 0.7, r); add = 1.0; }
+  else if (k == 3) { a *= smoothstep(1.0, 0.5, abs(vU.x)) * smoothstep(1.0, 0.2, vU.y); add = 0.7; }
+  else if (k == 4) { float n = n2(vU * 5.0 + vE.z * 5.0), w = 0.09; a *= smoothstep(w, 0.0, abs(r - 0.86)) * (0.45 + 0.55 * smoothstep(0.3, 0.6, n)) + 0.35 * smoothstep(0.05, 0.0, abs(r - 0.60)) * step(0.45, n); }
+  else if (k == 5) { if (r > 1.0) discard; a *= smoothstep(1.0, 0.75, r); c *= 0.82 + 0.35 * step(0.15, vU.y); }
+  else { float t = vU.y * 0.5 + 0.5; a *= smoothstep(1.0, 0.0, abs(vU.x)) * (1.0 - t) * (1.0 - t) * smoothstep(0.0, 0.05, t) * clamp(dz / 6.0, 0.0, 1.0); add = 1.0; }
+  if (a < 0.004) discard;
+  a = min(a, 1.0);
+  o = vec4(c * a, a * (1.0 - add));
+}`;
+  /* tanecik dizisi: tanecik başına 16 sayı (konum+boy, renk+saydamlık, kuyruk+biçim, yumuşaklık+tohum+kendi ışığı) */
+  class BitBuffer {
+    constructor(cap = 2200) { this.cap = cap; this.data = new Float32Array(cap * 16); this.n = 0; }
+    add(n, x, y, z, s, r, g, b, a, bx, by, bz, k, soft, seed, glow) {
+      if (n >= this.cap) return n;
+      const D = this.data, i = n * 16;
+      D[i] = x; D[i + 1] = y; D[i + 2] = z; D[i + 3] = s; D[i + 4] = r; D[i + 5] = g; D[i + 6] = b; D[i + 7] = a;
+      D[i + 8] = bx; D[i + 9] = by; D[i + 10] = bz; D[i + 11] = k; D[i + 12] = soft; D[i + 13] = seed; D[i + 14] = glow;
+      return n + 1;
+    }
+  }
 
   /* kenar yumuşatma (FXAA): birleştirilmiş görüntünün parlaklık kenarları boyunca birkaç örnek karıştırılır. Yalnızca
      geometrinin kenarında (derinlikte sıçrama: gövdenin dış çizgisi, çatı ve duvar kenarı) çalışır; doku ayrıntısı
@@ -1239,6 +1307,11 @@ void main(){
       this.pShadow = program(gl, VS_MAIN, FS_SHADOW);
       this.pComp = program(gl, VS_FULL, FS_COMP);
       this.pFxaa = program(gl, VS_FULL, FS_FXAA);
+      this.pBit = program(gl, VS_BIT, FS_BIT);
+      this.bitVao = gl.createVertexArray(); this.bitBuf = gl.createBuffer(); this.bitCap = 0;
+      gl.bindVertexArray(this.bitVao); gl.bindBuffer(gl.ARRAY_BUFFER, this.bitBuf);
+      for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 64, i * 16); gl.vertexAttribDivisor(i, 1); }
+      gl.bindVertexArray(null);
       this.emptyVao = gl.createVertexArray();
       this.SH = 2048;
       this.shadowTex = tex(gl, this.SH, this.SH, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT);
@@ -1298,6 +1371,27 @@ void main(){
     tileTexture(bytes, w, h) {
       const gl = this.gl;
       return tex(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR, bytes);
+    }
+    /* tanecikler: birleştirilmiş görüntünün üstüne tek çizimle */
+    drawBits(view, VP, env) {
+      const B = view.bits, n = B ? B.n : 0;
+      if (!n) return 0;
+      const gl = this.gl, p = this.pBit, U = p.U, K = view.cam, D = B.data.subarray(0, n * 16);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, view.lw, view.lh);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.bitBuf);
+      if (this.bitCap < B.cap) { this.bitCap = B.cap; gl.bufferData(gl.ARRAY_BUFFER, B.cap * 64, gl.DYNAMIC_DRAW); }
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, D);
+      gl.useProgram(p.p);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tDep); gl.uniform1i(U.uDep, 0);
+      gl.uniformMatrix4fv(U.uVP, false, VP);
+      gl.uniform3f(U.uR, K.c, 0, -K.s); gl.uniform3f(U.uU, -K.s * K.st, K.ct, -K.c * K.st);
+      gl.uniform3fv(U.uTint, env.part || [1, 1, 1]); gl.uniform1f(U.uFar, 2 * this.DR);
+      const s = V3.norm(env.sunDir), vx = K.c * s[0] - K.s * s[2], vy = -K.s * K.st * s[0] + K.ct * s[1] - K.c * K.st * s[2];
+      gl.uniform3f(U.uL, vx, vy, Math.sqrt(Math.max(0, 1 - vx * vx - vy * vy)));
+      gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.bindVertexArray(this.bitVao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); gl.bindVertexArray(null);
+      gl.disable(gl.BLEND); gl.bindTexture(gl.TEXTURE_2D, null);
+      return 1;
     }
     /* zemin izleri dokusu: 2D tuvalden (dünya pikseli başına bir piksel) yüklenir */
     decalUpload(cv) {
@@ -1557,11 +1651,12 @@ void main(){
         gl.bindTexture(gl.TEXTURE_2D, null);
         draws++;
       }
+      draws += this.drawBits(view, VP, env);   // 5) tanecikler
       this.stats.ms = performance.now() - t0;
       this.stats.draws = draws;
       this.stats.aa = soft > 0 ? 1 : 0;   // kenar yumuşatma geçişi çizildi
     }
   }
 
-  Object.assign(D3, { V3, M4, C, hexRgb, mixc, shade, SHD, HIL, INK, MAT, F, SIDE, hash3, noise3, RNG, Mesh, LineMesh, GPUMesh, LightGrid, Renderer });
+  Object.assign(D3, { V3, M4, C, hexRgb, mixc, shade, SHD, HIL, INK, MAT, F, SIDE, hash3, noise3, RNG, Mesh, LineMesh, GPUMesh, LightGrid, BitBuffer, Renderer });
 })();
