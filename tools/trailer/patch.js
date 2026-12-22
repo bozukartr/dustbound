@@ -87,7 +87,7 @@ vec4 auxAt(ivec2 p, float d0){
 }
 vec3 lampE(vec3 wp, vec3 n){
   vec3 E = vec3(0.0); ivec2 list = cellLights(wp.xz);
-  for (int i = 0; i < list.y; i++) { int at = list.x + 2*i; vec4 lp = lightData(at); vec3 d = lp.xyz - wp; float D = length(d), a = clamp(1.0 - D / lp.w, 0.0, 1.0); if (a <= 0.0) continue; vec4 lc = lightData(at + 1); E += toLin(lc.rgb) * a * a * (0.35 + 0.65 * a) * lc.a * (max(dot(n, d / max(D, 0.001)), 0.0) * 0.82 + 0.18); }
+  for (int i = 0; i < list.y; i++) { int at = list.x + 3*i; vec4 lp = lightData(at); vec3 d = lp.xyz - wp; float D = length(d), a = clamp(1.0 - D / lp.w, 0.0, 1.0); if (a <= 0.0) continue; vec4 lc = lightData(at + 1); if (lc.a < 0.0) { vec4 ld = lightData(at + 2); lc.a *= -smoothstep(ld.w, ld.w + (1.0 - ld.w) * 0.62, dot(-d / max(D, 0.001), ld.xyz)) * smoothstep(0.0, 14.0, D); if (lc.a <= 0.0) continue; } E += toLin(lc.rgb) * a * a * (0.35 + 0.65 * a) * lc.a * (max(dot(n, d / max(D, 0.001)), 0.0) * 0.82 + 0.18); }
   return E * uNat.w;
 }
 vec3 lit(ivec2 p, int mat, vec3 alb, vec3 wp, vec3 V, vec4 ax){
@@ -287,18 +287,16 @@ function view3d(src) {
     // fizik katmanı (physics.js): eklem yayları, bez bebek, süspansiyon, dağılan parçalar, gerçek devrilme
     ["        const ph = ((c.e && c.e.id) || 0) * 1.7;\n        const actor = c.e;", "        const ph = ((c.e && c.e.id) || 0) * 1.7;\n        const actor = c.e;\n        if (TRp && TRp.rag.has(actor)) { const B = bones(); next(); TRp.pose(actor, B); out.push({ mesh, bones: B, blink: actor.dead ? 1 : 0 }); continue; }"],
     ["    const out = [], P = g.player, W = g.world;\n    let pi = 0;", "    const out = [], P = g.player, W = g.world, TRp = window.TR && TR.on && TR.phys;\n    let pi = 0;"],
-    ["        const B = bones(); skelPose(LIVE_SK, pose, root, B); next();\n        const search", "        if (TRp && !lie) TR.body(c.e || c.look, pose, root, LIVE_SK, { aim: st.aim || lift > 0.3 || fishing, grip, seat: st.riding || st.sit !== undefined, kneel: st.kneel || motion.crouch > 0.1, hold: chop || rowing || (c.e === P && (P.carry || P.lift || P.lower)) || st.hold || st.swing || st.reload || held });\n        const B = bones(); skelPose(LIVE_SK, pose, root, B); next();\n        const search"],
+    ["        const B = bones(); skelPose(LIVE_SK, pose, root, B); next();\n        // binekte tutunma", "        if (TRp && !lie) TR.body(c.e || c.look, pose, root, LIVE_SK, { aim: st.aim || lift > 0.3 || fishing, grip, seat: st.riding || st.sit !== undefined, kneel: st.kneel || motion.crouch > 0.1, hold: chop || rowing || (c.e === P && (P.carry || P.lift || P.lower)) || st.hold || st.swing || st.reload || held });\n        const B = bones(); skelPose(LIVE_SK, pose, root, B); next();\n        // binekte tutunma"],
     ["        const blinkTime = (t + ph)", "        if (TRp && !lie) TRp.keep(c.e, B);\n        const blinkTime = (t + ph)"],
     ["        const B = bones(); skelPose(HORSE_SK, pose, root, B); next();\n        if (c.e && !st.dead", "        if (TRp && !st.dead) TR.horseBody(c.e && c.e.kind !== 'wagon' ? c.e : null, pose, root);\n        const B = bones(); skelPose(HORSE_SK, pose, root, B); next();\n        if (c.e && !st.dead"],
-    ["        B.set(base, 0);\n        const steer", "        B.set(TRp ? M4.mul(base, TR.susp(c.e, 0.8)) : base, 0);\n        const steer"],
-    ["        B.set(base, 0);\n        for (const [i, ax, r] of [[1, -8, 5], [2, 8, 4]]) {", "        B.set(TRp ? M4.mul(base, TR.susp(c.e, 0.7)) : base, 0);\n        for (const [i, ax, r] of [[1, -8, 5], [2, 8, 4]]) {"],
     ["    otherLoads(K, P);\n", "    otherLoads(K, P);\n    if (TRp) TRp.draw(out);\n"],
-    ["const rot = M4.mul(M4.rotY(-f.angle),M4.mul(M4.rotZ(-1.54*q*q),M4.rotY(f.angle)));", "const rot = M4.mul(M4.rotY(-f.angle),M4.mul(M4.rotZ(window.TR && TR.on && TR.phys ? -TR.phys.tree(f, g.t) : -1.54*q*q),M4.rotY(f.angle)));"],
+    ["const rot = M4.mul(M4.rotY(-f.angle),M4.mul(M4.rotZ(-lean),M4.rotY(f.angle)));", "const rot = M4.mul(M4.rotY(-f.angle),M4.mul(M4.rotZ(window.TR && TR.on && TR.phys ? -TR.phys.tree(f, g.t) : -lean),M4.rotY(f.angle)));"],
     ['smallFace: S.D > 0 && S.D < 5,', 'smallFace: window.TR && TR.on ? TR.smallFace : S.D > 0 && S.D < 5,'],
   ], 'view3d.js');
 }
 /* şapka: kaşa kadar oturan, tepesi çökertilmiş, kenarı kıvrık kovboy şapkası (nature.js TR.hat) */
 function models3d(src) {
-  return rep(src, [["        const wide = BRIM[L.hat] || 4.1;\n", "        const wide = BRIM[L.hat] || 4.1;\n        if (window.TR && TR.on && TR.hat) { TR.hat(m, L.hat, hc, band, wide); if (L.hatDrop) m.pop(); return m; }\n"]], 'models3d.js');
+  return rep(src, [["      const wide = BRIM[L.hat] || 4.1;\n", "      const wide = BRIM[L.hat] || 4.1;\n      if (window.TR && TR.on && TR.hat) { TR.hat(m, L.hat, hc, band, wide); return; }\n"]], 'models3d.js');
 }
 module.exports = { gl3d, view3d, models3d };
