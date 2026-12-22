@@ -401,8 +401,12 @@ module.exports = {
         for (const e of G.ents) if (e.hostile) e.remove = true;
         G.law.level = 0; if (G.camp) G.packCamp();
         G.setupCamp(); UI.closeAll();
+        // çiziciye giden ışıklar
+        const R = D3.renderer, rd = R.render; let Ls = [], ox = 0, oz = 0;
+        R.render = function (sc, view, act, lights, ...q) { Ls = lights.slice(); ox = sc.OX; oz = sc.OZ; return rd.call(this, sc, view, act, lights, ...q); };
         await fr(2);
-        const C = G.camp, L = C && (S.lights || []).find(l => Math.abs(l.x - C.x) < 1 && Math.abs(l.y - C.y) < 1);
+        R.render = rd;
+        const C = G.camp, L = C && Ls.find(l => Math.abs(l.p[0] + ox - C.x) < 1 && Math.abs(l.p[2] + oz - C.y) < 1);
         const out = { wag, camp: !!C, light: L && { r: L.r, k: L.k }, mesh: S.meshes.has('campsite') };
         G.packCamp(); G.clock = Math.floor(G.clock / 1440) * 1440 + 13 * 60;
         return out;

@@ -837,7 +837,7 @@ class Player extends Ent {
       if ((this._lampT += dt) >= 0.42) { this._lampT = -1; G.dropLantern(); }   // basılı tutunca yere koyar (js/groundwork.js)
     } else if (this._lampT >= 0) {   // kısa basış: yakar ya da söndürür
       this._lampT = -1;
-      if (this.has('lantern')) { this.lantern = !this.lantern; G.bystanderRemark('lantern'); Audio_.ui('pick'); UI.feed(this.lantern ? Tr('🏮 Fener yakıldı') : Tr('🏮 Fener söndürüldü')); }
+      if (this.has('lantern')) { this.lantern = !this.lantern; G.bystanderRemark('lantern'); Audio_.ui('pick'); UI.feed(this.lantern ? Tr('🏮 Fener yakıldı') : Tr('🏮 Fener söndürüldü')); if (this.lantern) G.hintOnce('lampdrop', Tr`${I.glyph('lantern')} basılı tutarsan feneri yere bırakırsın; yanan fener yerde de aydınlatır.`, 6); }
       else UI.feed(Tr('Fenerin yok. Genel mağazadan alabilirsin.'), 'warn');
     }
     if (!G.wheelOpen) {

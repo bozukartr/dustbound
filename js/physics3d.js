@@ -640,7 +640,7 @@ const Phys = (() => {
       for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
         const u = i / (nu - 1), v = j / (nv - 1), k = (j * nu + i) * 3;
         if (this.sack) {
-          const a = u * 6.2832 + Math.PI, y = 21.4 - v * 4.6 + (1 - up) * 6.5, R = 2.85 + v * 0.35;
+          const a = u * 6.2832 + Math.PI, y = 22.2 - v * 5.4 + (1 - up) * 6.5, R = 3.05 + v * 0.3;
           r[k] = 0.15 + Math.cos(a) * R; r[k + 1] = y; r[k + 2] = Math.sin(a) * R * 0.96;
           continue;
         }
@@ -755,10 +755,10 @@ const Phys = (() => {
         m.tri(P(a), P(b), P(c), N[a], N[b], N[c], C1); m.tri(P(a), P(c), P(d), N[a], N[c], N[d], C1);
       }
       if (this.sack) {   // çuvalın tepesi
-        const R = this.M0, top = (a, v) => { const x = 0.15 + Math.cos(a) * 2.85 * v, z = Math.sin(a) * 2.74 * v, y = 21.4 + (1 - this.up) * 6.5 + 3.4 * Math.sqrt(Math.max(0, 1 - v * v)) - HEAD0[1]; return [R[0] * x + R[4] * y + R[8] * z, R[1] * x + R[5] * y + R[9] * z, R[2] * x + R[6] * y + R[10] * z]; };
+        const R = this.M0, top = (a, v) => { const x = 0.15 + Math.cos(a) * 3.05 * v, z = Math.sin(a) * 2.93 * v, y = 22.2 + (1 - this.up) * 6.5 + 3.7 * Math.sqrt(Math.max(0, 1 - v * v)) - HEAD0[1]; return [R[0] * x + R[4] * y + R[8] * z, R[1] * x + R[5] * y + R[9] * z, R[2] * x + R[6] * y + R[10] * z]; };
         for (let i = 0; i < 12; i++) for (let k = 0; k < 3; k++) { const a0 = i / 12 * 6.2832, a1 = (i + 1) / 12 * 6.2832, v0 = 1 - k / 3, v1 = 1 - (k + 1) / 3, q = [top(a0, v0), top(a1, v0), top(a1, v1), top(a0, v1)], n = V3.norm(V3.add(V3.add(q[0], q[1]), V3.add(q[2], q[3]))); m.quad(q[0], q[1], q[2], q[3], i % 3 ? col : D3.shade(col, -0.08), n); }
         // göz delikleri
-        for (const sd of [-1, 1]) { const f = (x, y, z) => { y -= HEAD0[1]; y += (1 - this.up) * 6.5; return [R[0] * x + R[4] * y + R[8] * z, R[1] * x + R[5] * y + R[9] * z, R[2] * x + R[6] * y + R[10] * z]; }; m.quad(f(3.02, 22.0, sd * 0.45), f(3.02, 22.0, sd * 1.35), f(2.98, 22.8, sd * 1.3), f(2.98, 22.8, sd * 0.5), [0.08, 0.06, 0.05], V3.norm([R[0], R[1], R[2]])); }
+        for (const sd of [-1, 1]) { const f = (x, y, z) => { y -= HEAD0[1]; y += (1 - this.up) * 6.5; return [R[0] * x + R[4] * y + R[8] * z, R[1] * x + R[5] * y + R[9] * z, R[2] * x + R[6] * y + R[10] * z]; }; m.quad(f(3.26, 21.9, sd * 0.45), f(3.26, 21.9, sd * 1.35), f(3.24, 22.7, sd * 1.3), f(3.24, 22.7, sd * 0.5), [0.08, 0.06, 0.05], V3.norm([R[0], R[1], R[2]])); }
       } else {
         for (const c of this.tail) for (let i = 0; i < 9; i += 3) { const a = [c.p[i], c.p[i + 1], c.p[i + 2]], b = [c.p[i + 3], c.p[i + 4], c.p[i + 5]]; m.tube(a, b, 0.42 - i * 0.02, 0.44 - i * 0.03, i === 6 ? edge : col, { seg: 4, caps: false }); }
         const k = this.tail[0].p; m.ell(k[0], k[1], k[2], 0.62, 0.55, 0.7, D3.shade(col, -0.12), { nu: 6, nv: 4 });

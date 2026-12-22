@@ -915,6 +915,8 @@
     }
     K.out.push({ mesh, bones: B, blink: 1 });
   }
+  // tente yağmurda ve karda kapanır; bazı otomobiller hep kapalı gezer
+  const carOpen = (e) => { const v = G.envCache || {}; return !((v.rain || 0) > 0.12 || (v.snow || 0) > 0.12) && (e.mine || e.rider === G.player || e.id % 3 !== 0); };
   function actors(g, sc, t) {
     const out = [], P = g.player, W = g.world;
     let pi = 0;
@@ -937,6 +939,7 @@
       if (c.k === 'h') {
         const fh = terrainZ;   // iki katlı yapıda merdiven ve üst kat
         const st = c.st, L = humanLook(c.look || {}, st, c.e === P ? g.age : c.e?.age);
+        if (st.car && c.e && c.e.motor && !carOpen(c.e)) L.hat = 'none';   // tentenin altında şapka çıkarılır
         // Seçim çark kapanınca değişir. Özel animasyonlar bitince eldeki nesne geri gelir.
         const work = c.e === P && UI.workTarget && UI.wActs(UI.workTarget)[0]?.toolId;
         const canHold = c.e === P && !P.carry && !P.lift && !P.lower && !P.mountAnim && !P.lastFall && !P.rise &&
@@ -961,7 +964,7 @@
         }
         // yüzdeki mendil ya da çuval bez fiziğiyle; takarken ve çıkarırken iki el kenarından tutup çeker
         const MA = c.e === P ? maskState(P, L, t) : L.mask && c.e && c.e !== P && !st.lying && !st.dead && Math.abs(c.e.x - P.x) < 300 && Math.abs(c.e.y - P.y) < 300 ? { kind: L.mask, up: 1, w: 0 } : null;
-        if (MA) L.cloth = true;
+        if (MA) { L.cloth = true; if (MA.kind === 'sack' && MA.up > 0.8) L.hood = true; }   // çuvalın altında saç kabarıklığı kalmaz
         if (gun && P.W.kind === 'long') L.backGun = false;
         if (gun && P.W.kind === 'pistol') L.gun = false;
         const fishing = c.e === P && st.hold === 'rod' && g.fishing;
@@ -1317,7 +1320,7 @@
         out.push({ mesh, bones: B });
         if (!a.dead && (a.state === 'lassoed' || a.state === 'tied') && d.shape !== 'snake') ropeBound(K, a, 'a', d, false, B, sc, g);
       } else if (c.k === 'car') {
-        const env = g.envCache || {}, open = !((env.rain || 0) > 0.12 || (env.snow || 0) > 0.12) && (c.e.mine || c.e.rider === P || c.e.id % 3 !== 0);   // tente yağmurda ve karda kapanır
+        const open = carOpen(c.e);
         const mesh = meshFor('car|' + c.col + (open ? '|o' : ''), () => { const m = new Mesh(24000); P3.car(m, c.col, open); return m; }, c.e.rider !== P);
         const rig = carRig(K, c.e);
         if (!mesh) continue;

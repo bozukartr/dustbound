@@ -222,6 +222,7 @@
         return [frontAt(y, z) + .02 + .125 * Math.sin(Math.PI*v) - .025 * u, y, z];
       }, hair, root, false);
     }
+    if (L.hood) return;   // başa geçirilmiş çuval: saç ve kulak kumaşın içinde kalır
     // Ayrımın iki yanındaki saç alnı ve şakakları sarar.
     const hs = L.hairStyle, bare = !L.hat || L.hat === 'none';
     if (L.fem || hs !== 3) {
@@ -566,7 +567,7 @@
     else if (L.mask === 'sack') { B(3, MAT.CLOTH); m.ell(0.2, 22.0, 0, 2.7, 2.95, 2.6, C('#b8a070'), { nu: 12, nv: 8 }); }
     if (!hatOn && L.mask !== 'sack' && !L.portrait) { B(3, MAT.HAIR); m.ell(-0.25, 22.9, 0, 2.35, 1.6, 2.35, hair, { nu: 12, nv: 6, ymin: -0.2 }); }
     if (L.longHair) { B(3, L.portrait ? MAT.LOCK : MAT.HAIR); m.ell(-1.6, 19.9, 0, 1.6, L.fem ? 3.6 : 2.8, 2.45, hair, { nu: 10, nv: 7 }); }
-    if (L.bun) { B(3, MAT.HAIR); m.ell(-1.2, 24.4, 0, 1.4, 1.3, 1.4, shade(hair, -0.1), { nu: 8, nv: 5 }); }
+    if (L.bun && !L.hood) { B(3, MAT.HAIR); m.ell(-1.2, 24.4, 0, 1.4, 1.3, 1.4, shade(hair, -0.1), { nu: 8, nv: 5 }); }
     if (hatOn) {
       // Şapka kenarını saç çizgisine oturt.
       if (L.hatDrop) m.push(M4.translate(0, -L.hatDrop, 0));
@@ -2021,15 +2022,15 @@
       set(MAT.CLOTH); for (let i = 0; i < 3; i++) m.ell((-17.8 - i * 0.9) * k, 17.9 + i * 0.8, 0, 1.5, 1.05, 6.9 * k, i % 2 ? shade(cloth, 0.08) : cloth, { nu: 9, nv: 6 });
       set(MAT.SOLID); for (const sd of [-1, 1]) { m.tube([-13.2 * k, 15.8, sd * 6.9 * k], [-19.4 * k, 19.4, sd * 6.7 * k], 0.26, 0.26, bow, { seg: 4 }); for (const x of [-16.6, -18.6]) m.box(x * k, 18.4, sd * 5.2 * k, 0.35, 1.5, 0.3, leaD); }
     } else {
-      const roof = [[10.3, 25.4], [6, 26.9], [-1, 27.5], [-9, 27.5], [-16, 26.6], [-18.8, 24.6]];
+      const roof = [[10.3, 26.0], [6.4, 29.6], [-0.5, 31.0], [-9, 30.8], [-16, 29.6], [-18.8, 26.8]];
       set(MAT.CLOTH, 0, F.TWOSIDED);
       for (let i = 0; i + 1 < roof.length; i++) for (const sd of [-1, 1]) {
         const [xa, ya] = roof[i], [xb, yb] = roof[i + 1], n = V3.norm([ya - yb, xa - xb, 0]);
         m.quad([xa * k, ya, 0], [xb * k, yb, 0], [xb * k, yb - 0.5, sd * 5.6 * k], [xa * k, ya - 0.5, sd * 5.6 * k], cloth, V3.norm([n[0], n[1], sd * 0.12]));
         m.quad([xa * k, ya - 0.5, sd * 5.6 * k], [xb * k, yb - 0.5, sd * 5.6 * k], [xb * k, yb - 2.1, sd * 6.9 * k], [xa * k, ya - 2.1, sd * 6.9 * k], shade(cloth, -0.1), V3.norm([0, 0.5, sd]));
       }
-      m.quad([-18.8 * k, 24.6, -5.6 * k], [-18.8 * k, 24.6, 5.6 * k], [-18.6 * k, 17.5, 5.6 * k], [-18.6 * k, 17.5, -5.6 * k], shade(cloth, -0.08), [-1, 0, 0]);
-      set(MAT.SOLID); for (const sd of [-1, 1]) for (const [x, y] of [[-1, 25.6], [-9, 25.6], [-16.4, 24.8]]) m.tube([-12.6 * k, 15.6, sd * 6.9 * k], [x * k, y, sd * 6.8 * k], 0.24, 0.24, bow, { seg: 4, caps: false });
+      m.quad([-18.8 * k, 26.6, -5.6 * k], [-18.8 * k, 26.6, 5.6 * k], [-18.6 * k, 17.5, 5.6 * k], [-18.6 * k, 17.5, -5.6 * k], shade(cloth, -0.08), [-1, 0, 0]);
+      set(MAT.SOLID); for (const sd of [-1, 1]) for (const [x, y] of [[-1, 29.0], [-9, 28.9], [-16.4, 27.6]]) m.tube([-12.6 * k, 15.6, sd * 6.9 * k], [x * k, y, sd * 6.8 * k], 0.24, 0.24, bow, { seg: 4, caps: false });
     }
     // yedek lastik (arkada), plaka, stop lambası
     set(MAT.SOLID); ring((a, R) => [-19.6 * k, 12.4 + Math.sin(a) * R, Math.cos(a) * R], 3.9, 0.75, rub, 16); m.box(-19.2 * k, 12.4, 0, 0.3, 0.7, 3.4, dark); m.box(-19.2 * k, 12.4, 0, 0.3, 3.4, 0.7, dark);
