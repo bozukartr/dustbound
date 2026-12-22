@@ -4,7 +4,7 @@
   const cv = document.getElementById('c'), W = cv.width = 1920, H = cv.height = 1080, x = cv.getContext('2d'), PH = 816, PY = (H - PH) / 2, FPS = 30;
   const TXT = {
     tr: { year: "AMERİKA, 1890", a: 'BİR AT.', b: 'BİR İSİM.', c: 'BİR SİLAH.', d: 'GERİSİ SANA KALMIŞ.', date: "1 MART'TA STEAM'DE" },
-    en: { year: 'AMERICA, 1890', a: 'A HORSE.', b: 'A NAME.', c: 'A GUN.', d: 'THE REST IS UP TO YOU.', date: 'MARCH 1 ON STEAM' },
+    en: { year: 'AMERICA, 1890', a: 'A HORSE.', b: 'A NAME.', c: 'A GUN.', d: 'THE REST IS UP TO YOU.', date: 'ON STEAM MARCH 1' },
   };
   // [başlangıç, bitiş, yazı, x, y (resmin oranı), boy, izleme (em)]
   const CARDS = [
@@ -16,7 +16,7 @@
     // rakamlar: Playfair'in rakamları alçak yazılır, büyük harflerin yanında Old Standard'ın düz rakamları (hafif kalınlaştırılmış)
     const NUM = `400 ${Math.round(size * 1.04)}px "Old Standard TT"`, isN = (c) => c >= '0' && c <= '9' && font.includes('Playfair'); g.textBaseline = 'alphabetic'; g.textAlign = 'left'; cy += size * 0.35;
     const ws = [...s].map(c => { g.font = isN(c) ? NUM : font; return g.measureText(c).width; }), gap = size * tr; let w = ws.reduce((a, b) => a + b, 0) + gap * (ws.length - 1), px = cx - w / 2;
-    g.fillStyle = fill; [...s].forEach((c, i) => { g.font = isN(c) ? NUM : font; g.fillText(c, px, cy); if (isN(c)) { g.lineWidth = size * 0.045; g.lineJoin = 'round'; g.strokeStyle = fill; g.stroke !== undefined && g.strokeText(c, px, cy); } px += ws[i] + gap; }); return w;
+    g.fillStyle = fill; [...s].forEach((c, i) => { g.font = isN(c) ? NUM : font; g.fillText(c, px, cy); if (isN(c)) { g.lineWidth = size * 0.045; g.lineJoin = 'round'; g.strokeStyle = fill; const sh = g.shadowColor; g.shadowColor = 'transparent'; g.strokeText(c, px, cy); g.shadowColor = sh; } px += ws[i] + gap; }); return w;
   }
   function card(t, L) {
     for (const [a, b, id, fx, fy, size, tr] of CARDS) {
@@ -35,13 +35,13 @@
     spaced("FRONTIER'S END", W / 2, cy, size, 0.035, f, gr, g); return (ttl = c);
   }
   function title(t, L) {
-    const T0 = 66.80; if (t < T0) return; const u = t - T0, c = titleLayer(), sc = 1.0 + 0.035 * (1 - Math.min(1, u / 6.4)) + 0.10 * Math.pow(1 - cl(u / 0.34), 3), al = cl(u / 0.07) * (1 - es((t - 72.1) / 0.75)), cy = PY + PH * 0.375;
+    const T0 = 66.80; if (t < T0) return; const u = t - T0, c = titleLayer(), sc = 1.0 + 0.035 * (1 - Math.min(1, u / 6.4)) + 0.10 * Math.pow(1 - cl(u / 0.34), 3), al = cl(u / 0.07) * (1 - es((t - 72.1) / 0.75)), cy = PY + PH * 0.275;
     x.save(); x.globalAlpha = al; x.translate(W / 2, cy); x.scale(sc, sc); x.drawImage(c, -W / 2, -190);
     // harflerin üstünden geçen ışık
     const k = (u - 0.9) / 1.6; if (k > 0 && k < 1) { const o = document.createElement('canvas'); o.width = W; o.height = 420; const g = o.getContext('2d'); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; const X = -300 + k * (W + 600), gr = g.createLinearGradient(X - 170, 0, X + 170, 60); gr.addColorStop(0, 'rgba(255,250,230,0)'); gr.addColorStop(0.5, 'rgba(255,250,230,0.55)'); gr.addColorStop(1, 'rgba(255,250,230,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, 268); x.globalCompositeOperation = 'lighter'; x.drawImage(o, 0, 0, W, 268, -W / 2, -190, W, 268); x.globalCompositeOperation = 'source-over'; }
     x.restore();
-    const v = es((t - 67.75) / 0.8) * (1 - es((t - 72.1) / 0.75)); if (v > 0) { const cy2 = PY + PH * 0.525, w = 520 * eo((t - 67.75) / 1.1); x.save(); x.globalAlpha = v; x.fillStyle = '#d8b068'; x.shadowColor = 'rgba(0,0,0,0.6)'; x.shadowBlur = 8; x.fillRect(W / 2 - w / 2 - 14, cy2 - 1, w / 2, 2); x.fillRect(W / 2 + 14, cy2 - 1, w / 2, 2); x.translate(W / 2, cy2); x.rotate(Math.PI / 4); x.fillRect(-5, -5, 10, 10); x.restore(); }
-    const d = es((t - 69.22) / 0.45) * (1 - es((t - 72.35) / 0.7)); if (d > 0) { x.save(); x.globalAlpha = d; x.shadowColor = 'rgba(10,5,2,0.9)'; x.shadowBlur = 22; spaced(TXT[L].date, W / 2, PY + PH * 0.625, 60, 0.20 + (t - 69.2) * 0.006, `700 60px ${SER}`, '#fff3d6'); x.restore(); }
+    const v = es((t - 67.75) / 0.8) * (1 - es((t - 72.1) / 0.75)); if (v > 0) { const cy2 = PY + PH * 0.418, w = 520 * eo((t - 67.75) / 1.1); x.save(); x.globalAlpha = v; x.fillStyle = '#d8b068'; x.shadowColor = 'rgba(0,0,0,0.6)'; x.shadowBlur = 8; x.fillRect(W / 2 - w / 2 - 14, cy2 - 1, w / 2, 2); x.fillRect(W / 2 + 14, cy2 - 1, w / 2, 2); x.translate(W / 2, cy2); x.rotate(Math.PI / 4); x.fillRect(-5, -5, 10, 10); x.restore(); }
+    const d = es((t - 69.22) / 0.45) * (1 - es((t - 72.35) / 0.7)); if (d > 0) { x.save(); x.globalAlpha = d; x.shadowColor = 'rgba(10,5,2,0.9)'; x.shadowBlur = 22; spaced(TXT[L].date, W / 2, PY + PH * 0.515, 60, 0.20 + (t - 69.2) * 0.006, `700 60px ${SER}`, '#fff3d6'); x.restore(); }
   }
   window.CP = {
     async ready() { await Promise.all([document.fonts.load(`700 60px ${SER}`, 'AİŞĞ1'), document.fonts.load(`150px ${RYE}`, "FRONTIER'S END"), document.fonts.load('400 60px "Old Standard TT"', '1890')]); await document.fonts.ready; return [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family + f.weight).join(', '); },

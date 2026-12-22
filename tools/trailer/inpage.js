@@ -258,7 +258,7 @@ void main(){ vec2 uv = gl_FragCoord.xy / uRes, c0 = uv - 0.5; vec2 ca = c0 * dot
         fn(x, y, z, d, k);
       }
     };
-    if (L.rain > 0) box(Math.floor(5200 * L.rain), 620, 300, w[0] * 2, -520, w[1] * 2, (x, y, z, d, k) => { const l = 0.022 * k; line([x, y, z], [x - w[0] * 2 * l, y + 520 * l, z - w[1] * 2 * l], 0.16, mulc([0.75, 0.84, 0.95], L.part), 0.30); });
+    if (L.rain > 0) box(Math.floor(5200 * L.rain), 620, 300, w[0] * 2, -520, w[1] * 2, (x, y, z, d, k) => { const l = 0.022 * k; line([x, y, z], [x - w[0] * 2 * l, y + 520 * l, z - w[1] * 2 * l], 0.22, mulc([0.95, 1.05, 1.2], L.part), 0.46); });
     if (L.snow > 0) box(Math.floor(6400 * L.snow), 620, 260, w[0], -34, w[1], (x, y, z, d) => { const o = Math.sin(TR.t * 1.4 + d * 40) * 4; puff(x + o, z + Math.cos(TR.t * 1.1 + d * 30) * 4, y, 0.55 + d * 0.65, mulc([1.02, 1.04, 1.08], L.part), 0.85, 5, 0.5); });
     if (L.dust > 0) { box(Math.floor(130 * L.dust), 1100, 90, w[0] * 3, 1, w[1] * 3, (x, y, z, d) => puff(x, z, Math.max(y * 0.4, 6), 60 + d * 70, mulc(L.dustC || [0.86, 0.68, 0.46], L.part), 0.075, 0, 60, d * 50)); box(Math.floor(1500 * L.dust), 460, 120, w[0] * 5, -4, w[1] * 5, (x, y, z, d) => puff(x, z, y, 0.25 + d * 0.3, mulc([0.9, 0.74, 0.52], L.part), 0.5, 5, 0.5)); }
     if (L.motes > 0) box(Math.floor(900 * L.motes), 420, 130, w[0] * 0.25, 1.5, w[1] * 0.25, (x, y, z, d) => puff(x + Math.sin(TR.t * 0.7 + d * 60) * 5, z, y + Math.sin(TR.t * 0.5 + d * 90) * 4, 0.28 + d * 0.3, L.moteC || [1.1, 0.85, 0.5], 0.4 * (0.4 + 0.6 * Math.abs(Math.sin(TR.t * 0.9 + d * 77))), 2, 0.6));
@@ -273,9 +273,9 @@ void main(){ vec2 uv = gl_FragCoord.xy / uRes, c0 = uv - 0.5; vec2 ca = c0 * dot
     for (const q of A) {
       let ax, ay, c0 = q.r;
       if (q.b) { const b2 = V.sub(q.b, e); let a2 = q.r; const zb = V.dot(b2, f); if (q.z < 4 && zb < 4) { for (let i = 0; i < 72; i++) buf[o++] = 0; continue; }
-        const d = V.sub(b2, a2); c0 = V.mul(V.add(a2, b2), 0.5); ax = V.mul(d, 0.5); const wd = Math.max(q.s, V.dot(c0, f) * TR.px * 0.9); ay = V.mul(V.norm(V.cross(d, c0)), wd); }
+        const d = V.sub(b2, a2); c0 = V.mul(V.add(a2, b2), 0.5); ax = V.mul(d, 0.5); const wd = Math.max(q.s, V.dot(c0, f) * TR.px * TR.SS * 0.9); ay = V.mul(V.norm(V.cross(d, c0)), wd); }
       else if (q.flat) { ax = [q.s, 0, 0]; ay = [0, 0, q.s]; }
-      else { const s = q.k === 0 ? q.s : Math.max(q.s, q.z * TR.px * 0.75); ax = V.mul(r, s); ay = V.mul(u, s); }
+      else { const s = q.k === 0 ? q.s : Math.max(q.s, q.z * TR.px * TR.SS * 0.75); ax = V.mul(r, s); ay = V.mul(u, s); }
       for (const [a, b] of C6) { buf[o++] = c0[0] + ax[0] * a + ay[0] * b; buf[o++] = c0[1] + ax[1] * a + ay[1] * b; buf[o++] = c0[2] + ax[2] * a + ay[2] * b; buf[o++] = a; buf[o++] = b; buf[o++] = q.c[0]; buf[o++] = q.c[1]; buf[o++] = q.c[2]; buf[o++] = q.a; buf[o++] = q.k; buf[o++] = q.soft; buf[o++] = q.seed; }
     }
     if (!quads) { quads = { vao: gl.createVertexArray(), b: gl.createBuffer() }; gl.bindVertexArray(quads.vao); gl.bindBuffer(gl.ARRAY_BUFFER, quads.b); for (const [i, n, of] of [[0, 3, 0], [1, 2, 12], [2, 4, 20], [3, 3, 36]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 48, of); } }

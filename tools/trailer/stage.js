@@ -51,14 +51,14 @@
     reset() {
       try { UI.closeAll(); } catch (e) {}
       if (G.binoc) G.binocOff(); if (G.posse) { for (const e of G.posse.ents) e.remove = true; G.posse = null; }
-      const P = G.player; if (P.riding) P.dismount(); P.mountAnim = null; P.carry = null; P.rope = null; P.lantern = false; P.mask = null; P.aiming = false; P.deadeye = false; P.crouch = false; P.act = null; P.vx = P.vy = 0; P.heldTool = null; P.sitAt = null; P.swing = 0; P.reloadT = 0; P.fireCd = 0; P.draw_ = 0; P.kneel = null; P.dead = false; UI.workTarget = null; G.treeFall = null; G.skiff = null; G.fishing = null; if (G.horse) { G.horse.rearT = 0; G.horse.back = false; delete G.horse.update; }
+      const P = G.player; if (P.riding) P.dismount(); P.mountAnim = null; P.carry = null; P.rope = null; P.lantern = false; P.mask = null; P.aiming = false; P.deadeye = false; P.crouch = false; P.act = null; P.vx = P.vy = 0; P.heldTool = null; for (const w of ['winchester', 'repeater', 'rifle', 'shotgun', 'bow', 'lasso', 'schofield']) P.weapons.delete(w); P.sitAt = null; P.swing = 0; P.reloadT = 0; P.fireCd = 0; P.draw_ = 0; P.kneel = null; P.dead = false; UI.workTarget = null; G.treeFall = null; G.skiff = null; G.fishing = null; if (G.horse) { G.horse.rearT = 0; G.horse.back = false; delete G.horse.update; }
       Object.assign(P, { hp: P.maxHp, hunger: 95, thirst: 95, energy: 95, clean: 95, drunk: 0, sick: 0, poison: 0 }); P.look = { ...HERO }; P._lk = null; P.coat = 'coat_duster'; P.weapon = 'fists';
       Object.assign(G.law, { level: 0, bounty: 0, maskBounty: 0 }); G.reports = []; G.camp = null; G.projs.length = 0; G.parts.list.length = 0; FX.smoke.length = 0; FX.tracks.length = 0; FX.leaves.length = 0; if (Juice.devils) Juice.devils.length = 0; if (Juice.flies) Juice.flies.length = 0;
       this.mv = null; this.keys.clear(); this.tapped.clear(); this.up.clear(); this.aimAt = null; D3.extraParts = null; G.trees0 = null;
       TH.clearNpcs(); for (const e of G.ents) if (e !== P && e !== G.horse) e.remove = true; G.ents = G.ents.filter(e => !e.remove);
       this.quiet(); this.weather('clear');
     },
-    quiet() { G.spawnTick = () => {}; G.weatherUpdate = () => {}; G.lawUpdate = () => {}; G.hunterTick = () => {}; G.storyTick = () => {}; G.survivalUpdate = () => {}; G.witnessUpdate = () => {}; },
+    quiet() { G.spawnTick = () => {}; G.weatherUpdate = () => {}; G.lawUpdate = () => {}; G.hunterTick = () => {}; G.storyTick = () => {}; G.survivalUpdate = () => {}; G.witnessUpdate = () => {}; G.legendTick = () => {}; /* efsanevi hayvanlar fragmanda görünmez (spoiler) */ },
     live() { G.spawnTick = G.spawnTick0; },
     time(h) { G.clock = Math.floor(G.clock / 1440) * 1440 + h * 60; },
     weather(type, i = 0, cloud) { G.weather = { type, t: 99999, i, cloud: cloud !== undefined ? cloud : type === 'clear' ? 0 : type === 'storm' ? 0.9 : type === 'rain' ? 0.8 : 0.5, fogI: type === 'fog' ? 1 : 0 }; for (let k = 0; k < 40; k++) G.envTick(0.5); },

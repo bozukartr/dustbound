@@ -77,7 +77,7 @@ for t in (41.55, 42.22, 42.72, 43.3): ev('gun_pistol_01', t, 0.19, -0.45, 1.03, 
 ev('ricochet_01', 42.35, 0.10, 0.4); rumble(43.68, 46.23, 0.30, 200, 0.4, 0.16); gallop(43.68, 46.23, 0.15, 'grass', 0.405); ev('train_whistle_01', 43.75, 0.19, -0.3, w=0.6, dur=2.0)
 bed('amb_wind_strong_01', 46.23, 48.79, 0.15, 0.05, 0.1); ev('growl_01', 46.35, 0.16, 0.3); ev('gun_rifle_01', 46.88, 0.42, w=0.6); ev('gun_rifle_02', 47.52, 0.42, w=0.6); ev('growl_02', 48.17, 0.36); [ev(f'step_snow_0{1 + i % 5}', 48.18 + i * 0.1, 0.13, r=1.15) for i in range(6)]
 bed('amb_rain_01', 48.79, 50.71, 0.20, 0.05, 0.1); walk(48.85, 50.7, 0.09, 'mud', 0.27); ev('thunder_01', 49.40, 0.44, w=0.3, dur=2.6)
-a = filt(noise(0.62), 2500, 9000); put(fx, a, 50.73, 0.018); ev('whistle_01', 50.98, 0.02); whoosh(51.36, 0.35, 0.12, 2600); ev('explosion_02', 51.36, 0.66, w=0.35); boom(51.37, 0.55, 80, 27, 1.9)
+a = filt(noise(0.62), 2500, 9000); put(fx, a, 50.73, 0.018); ev('whistle_01', 50.98, 0.02); whoosh(51.36, 0.35, 0.12, 2600); ev('explosion_02', 51.42, 0.66, w=0.35); boom(51.42, 0.55, 80, 27, 1.9)
 for i in range(3): gallop(52.64, 54.57, 0.085, 'grass', 0.40 + i * 0.012, (i - 1) * 0.4, i * 0.09)
 ev('whistle_01', 53.0, 0.10, -0.4, w=0.6); bed('amb_crickets_01', 52.64, 54.57, 0.04); ev('growl_bear_01', 54.58, 0.42, w=0.2, dur=1.7); [ev(f'thud_0{1 + i % 3}', 54.7 + i * 0.19, 0.13, r=0.8) for i in range(6)]; ev('gun_repeater_01', 55.90, 0.46, w=0.5)
 ev('punch_01', 56.62, 0.46); ev('thud_02', 56.92, 0.20); gallop(57.13, 57.75, 0.30, 'dirt', 0.36); rumble(57.75, 59.02, 0.32, 210, 0.45, 0.15); ev('train_whistle_01', 57.76, 0.20, w=0.4, dur=0.75)
@@ -93,7 +93,7 @@ d = 2.6; ir = noise(d) * np.exp(-np.arange(int(d * SR)) / SR * 2.7)[:, None]; ir
 m = load(sys.argv[1])[:N]; m = np.pad(m, ((0, N - len(m)), (0, 0))); m /= np.abs(m).max()
 # büyük olaylarda müzik hafifçe çekilir, silah ve patlama okunur
 duck = np.ones(N)
-for t, k, r in ((25.80, 0.25, 0.35), (51.36, 0.32, 0.5), (66.70, 0.18, 0.4)):
+for t, k, r in ((25.80, 0.25, 0.35), (51.40, 0.32, 0.5), (66.70, 0.18, 0.4)):
     i = int(t * SR); n = int(r * SR); duck[i:i + n] *= 1 - k * np.linspace(1, 0, n)
 mix = m * 0.80 * duck[:, None] + (fx * 0.80 + amb * 0.85 + rev * 0.42) * 0.86
 fo = int(1.1 * SR); mix[-fo:] *= np.linspace(1, 0, fo)[:, None] ** 1.5
