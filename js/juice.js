@@ -656,7 +656,7 @@ const Juice = {
     this.ghostTick(dt);
     this.flinchTick(P, dt);
     // elde yanan dinamit fitili kıvılcım saçar
-    if (P.weapon === 'dynamite' && P.aiming && !(P.swing > 0) && Math.random() < dt * 16) { const f = this.locPt(P.x, P.y, P.ang, 0.5, 7.7); G.parts.add('spark', f[0], f[1], rnd(-8, 8), rnd(-14, 0), 0.25, 1); }
+    if (!Phys.on && P.weapon === 'dynamite' && P.aiming && !(P.swing > 0) && Math.random() < dt * 16) { const f = this.locPt(P.x, P.y, P.ang, 0.5, 7.7); G.parts.add('spark', f[0], f[1], rnd(-8, 8), rnd(-14, 0), 0.25, 1); }
     // savrulan cesetler
     for (const e of G.ents) {
       if (e.flinch) this.flinchTick(e, dt);

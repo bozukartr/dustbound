@@ -543,7 +543,7 @@
     B(3, MAT.SOLID);
     m.tube([0, 17.4, 0], [0.12, 19.6, 0], 1.08, 1.0, skin, { seg: 8, caps: false });
     const hatOn = L.hat && L.hat !== 'none';
-    if (L.portrait && L.mask !== 'sack') {
+    if (L.portrait && (L.mask !== 'sack' || L.cloth)) {
       liveHead(m, L, skin, hair);
     } else {
       const faceCol = (p, n) => (n[0] > 0.12 && p[1] < 23.1 - Math.abs(p[2]) * 0.12) || (n[0] > -0.35 && p[1] < 20.6) ? skin : hair;
@@ -561,7 +561,8 @@
       else if (bd === 4 || bd === 8) { B(3, MAT.HAIR); m.ell(1.55, 20.1, 0, 1.25, bd === 4 ? 1.35 : 1.0, 1.85, bc, { nu: 10, nv: 6 }); }
       else if (bd === 5) for (const sd of [-1, 1]) m.box(0.9, 21.2, sd * 2.2, 0.6, 1.1, 0.3, bc);
     }
-    if (L.mask === 'bandana') { B(3, MAT.CLOTH); m.ell(1.6, 20.2, 0, 1.4, 1.3, 2.25, C('#a02a20'), { nu: 10, nv: 6 }); }
+    if (L.cloth) { /* mendil ve çuval bez fiziğiyle ayrı çizilir (js/physics3d.js Cloth) */ }
+    else if (L.mask === 'bandana') { B(3, MAT.CLOTH); m.ell(1.6, 20.2, 0, 1.4, 1.3, 2.25, C('#a02a20'), { nu: 10, nv: 6 }); }
     else if (L.mask === 'sack') { B(3, MAT.CLOTH); m.ell(0.2, 22.0, 0, 2.7, 2.95, 2.6, C('#b8a070'), { nu: 12, nv: 8 }); }
     if (!hatOn && L.mask !== 'sack' && !L.portrait) { B(3, MAT.HAIR); m.ell(-0.25, 22.9, 0, 2.35, 1.6, 2.35, hair, { nu: 12, nv: 6, ymin: -0.2 }); }
     if (L.longHair) { B(3, L.portrait ? MAT.LOCK : MAT.HAIR); m.ell(-1.6, 19.9, 0, 1.6, L.fem ? 3.6 : 2.8, 2.45, hair, { nu: 10, nv: 7 }); }
@@ -975,11 +976,33 @@
     if (st.aim && wk === 'lasso' && !(st.swing > 0)) { p[6] = [-0.3, 0, 2.75]; p[7] = [0, 0, 0.25]; return; }   // ilmeği baş üstünde çevirir
     if (st.aim && (wk === 'long' || wk === 'bow' || wk === 'shotgun' || wk === 'rifle')) { p[4] = [0.35, 0, 1.45]; p[5] = [0, 0, 0.2]; p[6] = [-0.2, 0, 1.35]; p[7] = [0, 0, 0.5]; p[3] = [0, 0.15, 0]; return; }
     if (st.aim && (wk === 'fists' || wk === 'knife')) { const s3 = (st.swing || 0) > 0.2 ? 0.6 : 0; p[4] = [0.25, 0, 1.0]; p[5] = [0, 0, 1.0]; p[6] = [-0.15, 0, 1.0 + s3]; p[7] = [0, 0, 0.9 - s3]; return; }
-    if (st.aim && (wk === 'throw' || wk === 'lasso')) { p[6] = [-0.4, 0, 2.6 - (st.swing || 0) * 2.2]; p[7] = [0, 0, 0.3]; return; }
+    if (wk === 'throw' && st.toss !== undefined && st.toss < TOSS_T) { tossPose(p, st.toss, st); return; }
+    if (st.aim && wk === 'throw') { tossPose(p, 0, st); return; }
+    if (st.aim && wk === 'lasso') { p[6] = [-0.4, 0, 2.6 - (st.swing || 0) * 2.2]; p[7] = [0, 0, 0.3]; return; }
     if (st.aim && wk) { p[6] = [-0.1, 0, 1.5]; p[7] = [0, 0, 0.05]; return; }
     if (st.hold === 'rod') { p[6] = [-0.1, 0, 0.9]; p[7] = [0, 0, 0.5]; }
     else if (st.hold === 'broom') { p[6] = [-0.1, 0, 0.35]; p[7] = [0, 0, 0.35]; }
     else if (st.hold === 'paper') { p[6] = [-0.12, 0, 0.1]; p[7] = [0, 0, 0.75]; }
+  }
+  /* dinamit atışı: kol geride gerili, sol kol hedefi gösterir, gövde sağa burulu bekler; atınca önce kalça ve omuz döner, kol
+     kırbaç gibi öne savrulur, çubuk elden çıkar (TOSS_OUT), kol karşı dize iner, ağırlık öndeki ayağa biner, sonra doğrulur */
+  const TOSS_T = 0.72, TOSS_OUT = 0.11;
+  // zaman: omuz (z), dirsek, kolun yana açıklığı, gövdenin burulması, gövdenin eğilmesi, adım
+  const TOSS = [[0, 2.62, 1.38, 0.36, -0.44, 0.13, 0], [0.05, 2.60, 1.05, 0.30, -0.18, 0.02, 0.45], [0.11, 1.96, 0.42, 0.08, 0.26, -0.20, 0.9], [0.18, 1.02, 0.28, -0.16, 0.48, -0.36, 1], [0.30, 0.34, 0.42, -0.34, 0.52, -0.38, 1], [0.44, 0.30, 0.50, -0.22, 0.30, -0.22, 0.7], [0.72, 0.12, 0.40, -0.10, 0, 0, 0]];
+  function tossPose(p, u, st) {
+    let i = 1; while (i < TOSS.length - 1 && TOSS[i][0] < u) i++;
+    const a = TOSS[i - 1], b = TOSS[i], k = Math.max(0, Math.min(1, (u - a[0]) / (b[0] - a[0]))), e = k * k * (3 - 2 * k), v = (j) => a[j] + (b[j] - a[j]) * e, out = ActorMotion.ease((u - 0.5) / 0.22);
+    const mix = (q, r) => { const o = p[q] || [0, 0, 0]; p[q] = [r[0] + (o[0] - r[0]) * out, r[1] + (o[1] - r[1]) * out, r[2] + (o[2] - r[2]) * out]; };
+    mix(6, [-v(3), 0, v(1) - v(5)]); mix(7, [0, 0, v(2)]);
+    const w = Math.max(0, 1 - u / 0.2);   // sol kol: önde hedefi gösterir, atışta kalçaya çekilir
+    mix(4, [0.18 + 0.12 * w, 0, 1.32 * w - 0.28 * (1 - w)]); mix(5, [0, 0, 0.22 + 0.75 * (1 - w)]);
+    const c = p[2] || [0, 0, 0], h = p[3] || [0, 0, 0];
+    p[2] = [c[0], c[1] - v(4), c[2] + v(5)]; p[3] = [h[0], h[1] + v(4) * 0.85, h[2] - v(5) * 0.7];
+    if (!st.riding && !(st.mv > 0.25) && !st.kneel) {   // yerinde atarken sol ayakla adım
+      const s = v(6), g = (q, z) => { const o = p[q] || [0, 0, 0]; p[q] = [o[0], o[1], o[2] + z * s]; };
+      g(8, 0.52); g(9, -0.34); g(10, -0.36); g(11, -0.22);
+      if (p.t) p.t[1] = [(p.t[1] || [0, 0, 0])[0] + 1.3 * s, (p.t[1] || [0, 0, 0])[1] - 0.75 * s, (p.t[1] || [0, 0, 0])[2]]; else p.t = { 1: [1.3 * s, -0.75 * s, 0] };
+    }
   }
   /* kement ipi elde (st.rope: ipin gövdeye göre yönü, sağa +): sağ kol ipin yönüne uzanır; ip arkadaysa kol geride
      (sürükler). Fırlatışta (st.swing 1 → 0) el baş üstünden öne iner. Sol kol olduğu gibi (binicide dizgin) */

@@ -1310,8 +1310,9 @@ class Player extends Ent {
     this.removeItem('dynamite', 1);
     this.fireCd = 1;
     const d = Math.min(this.aimDist, 140), a = this.aimAng;
-    G.projs.push({ type: 'dynamite', x: this.x, y: this.y, sx: this.x, sy: this.y, tx: this.x + Math.cos(a) * d, ty: this.y + Math.sin(a) * d, t: 0, dur: 0.8, fuse: 2.4, owner: this });
-    this.swing = 1;   // kol arkadan öne savrulur
+    G.projs.push({ type: 'dynamite', x: this.x, y: this.y, sx: this.x, sy: this.y, tx: this.x + Math.cos(a) * d, ty: this.y + Math.sin(a) * d, t: 0, dur: 0.8, fuse: 2.4, wait: 0.11, owner: this });
+    this.swing = 1;   // kol arkadan öne savrulur; çubuk elden kolun önüne gelince çıkar (wait)
+    this.tossAt = G.t;
     Audio_.tone(200, 0.2, 'sine', 0.1);
     if (!this.has('dynamite')) { this.weapon = 'fists'; }
   }

@@ -711,6 +711,7 @@ const GameSystems = {
   toggleMask(id, force) {
     const P = this.player;
     P._lk = null;
+    P.maskAt = this.t;   // takma ve çıkarma hareketi (3B: js/view3d.js maskState)
     if (P.masked && (!id || id === P.mask)) {
       P.mask = null;
       UI.feed(Tr`${Icons.glyph('mask', '#efe6d2', 'ic inl')} Maske çıkarıldı`);
@@ -721,6 +722,7 @@ const GameSystems = {
       return;
     }
     id = id || (P.lastMask && P.has(P.lastMask) ? P.lastMask : ['mask_bandana', 'mask_sack'].find(k => P.has(k)));
+    if (!id) P.maskAt = undefined;
     if (!id) { UI.feed(Tr('Maskenin yok. Genel mağaza, terzi ya da kaçakçıdan bandana alabilirsin.'), 'warn'); Audio_.ui('error'); return; }
     const was = P.masked;
     P.mask = id; P.lastMask = id;

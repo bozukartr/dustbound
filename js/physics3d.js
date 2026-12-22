@@ -620,6 +620,171 @@ const Phys = (() => {
     else { for (let i = 0; i < 7; i++) bit({ x, y: h + 4, z: y, vx: rn(60), vy: 20 + Math.random() * 60, vz: rn(60), s: 0.3 + Math.random() * 0.5, c: [0.55, 0.52, 0.49], k: 1, d: 3, rest: true }); for (let i = 0; i < 4; i++) bit({ x, y: h + 4, z: y, vx: rn(70), vy: 20 + Math.random() * 40, vz: rn(70), s: 0.4, c: [2.4, 1.6, 0.7], k: 3, d: 0.3, glow: 1, tail: 0.03 }); }
   }
 
+  /* ================= bez: yüzdeki mendil ve çuval =================
+     Verlet ağ. Üst kenarı başa (ya da boyna) bağlıdır, gerisi yerçekimi, rüzgâr, nefes ve başın hareketiyle sallanır; yüze,
+     boyna ve göğse giremez. up: 0 boyunda bağlı duran mendil, 1 burnun üstüne çekilmiş maske. Konumlar başın dönme
+     noktasına göre, dünya eksenlerinde tutulur. */
+  const HEAD0 = [0, 18.6, 0];
+  class Cloth {
+    constructor(kind) {
+      this.kind = kind; this.sack = kind === 'sack';
+      this.nu = this.sack ? 13 : 10; this.nv = this.sack ? 5 : 6;
+      const n = this.nu * this.nv;
+      this.p = new Float64Array(n * 3); this.q = new Float64Array(n * 3); this.r = new Float64Array(n * 3);
+      this.tail = this.sack ? null : [0, 1].map(() => ({ p: new Float64Array(12), q: new Float64Array(12) }));
+      this.up = -1; this.h = null; this.mesh = new D3.Mesh(1600); this.gpu = null; this.B = new Float32Array(24 * 16);
+    }
+    /* dinlenme biçimi (başın dinlenme uzayında) */
+    rest(up) {
+      const r = this.r, nu = this.nu, nv = this.nv;
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+        const u = i / (nu - 1), v = j / (nv - 1), k = (j * nu + i) * 3;
+        if (this.sack) {
+          const a = u * 6.2832 + Math.PI, y = 21.4 - v * 4.6 + (1 - up) * 6.5, R = 2.85 + v * 0.35;
+          r[k] = 0.15 + Math.cos(a) * R; r[k + 1] = y; r[k + 2] = Math.sin(a) * R * 0.96;
+          continue;
+        }
+        const a = (u - 0.5) * 3.75, c = Math.cos(a), s = Math.sin(a), mid = Math.max(0, 1 - (Math.abs(u - 0.5) * 2) ** 1.5);
+        // yüzde: burnun üstünden kulaklara; boyunda: gevşek halka, ucu göğse sarkar
+        const fx = 0.12 + c * 2.72, fz = s * 2.52, fy = 21.75 + 0.22 * (1 - c), fl = 1.1 + 4.2 * mid;
+        const nx = -0.1 + c * 2.05, nz = s * 2.0, ny = 18.15 - 0.55 * c, nl = 0.9 + 3.0 * mid;
+        const bulge = Math.sin(Math.PI * up) * 0.9 * Math.max(0, c);
+        r[k] = nx + (fx - nx) * up + bulge + v * 0.10 * mid; r[k + 1] = ny + (fy - ny) * up - v * (nl + (fl - nl) * up); r[k + 2] = nz + (fz - nz) * up;
+      }
+    }
+    step(M, Mc, dt, up, wind) {
+      const { p, q, r, nu, nv } = this, h0 = this.h, hx = M[0] * HEAD0[0] + M[4] * HEAD0[1] + M[8] * HEAD0[2] + M[12], hy = M[1] * HEAD0[0] + M[5] * HEAD0[1] + M[9] * HEAD0[2] + M[13], hz = M[2] * HEAD0[0] + M[6] * HEAD0[1] + M[10] * HEAD0[2] + M[14];
+      const W = (x, y, z, o, a) => { x -= HEAD0[0]; y -= HEAD0[1]; z -= HEAD0[2]; a[o] = M[0] * x + M[4] * y + M[8] * z; a[o + 1] = M[1] * x + M[5] * y + M[9] * z; a[o + 2] = M[2] * x + M[6] * y + M[10] * z; };
+      if (up !== this.up) { this.rest(up); this.lens(); }
+      const jump = !h0 || Math.abs(hx - h0[0]) + Math.abs(hy - h0[1]) + Math.abs(hz - h0[2]) > 30;
+      const T = this.t3 || (this.t3 = new Float64Array(nu * 3));
+      for (let i = 0; i < nu; i++) W(r[i * 3], r[i * 3 + 1], r[i * 3 + 2], i * 3, T);
+      if (jump || this.up < 0) {
+        for (let i = 0; i < nu * nv; i++) W(r[i * 3], r[i * 3 + 1], r[i * 3 + 2], i * 3, p);
+        q.set(p);
+        if (this.tail) for (let s = 0; s < 2; s++) for (let i = 0; i < 4; i++) { W(-2.4 - i * 0.2, 21.6 - i * 0.75, (s ? 0.5 : -0.5) * (1 + i * 0.3), i * 3, this.tail[s].p); this.tail[s].q.set(this.tail[s].p); }
+      } else {
+        // baş ilerleyince bez geride kalır (eylemsizlik)
+        const k = 0.72, dx = cl(hx - h0[0], -5, 5) * k, dy = cl(hy - h0[1], -5, 5) * k, dz = cl(hz - h0[2], -5, 5) * k;
+        for (let i = nu * 3; i < nu * nv * 3; i += 3) { p[i] -= dx; p[i + 1] -= dy; p[i + 2] -= dz; q[i] -= dx * 0.55; q[i + 1] -= dy * 0.55; q[i + 2] -= dz * 0.55; }
+        if (this.tail) for (const c of this.tail) for (let i = 3; i < 12; i += 3) { c.p[i] -= dx; c.p[i + 1] -= dy; c.p[i + 2] -= dz; c.q[i] -= dx * 0.55; c.q[i + 1] -= dy * 0.55; c.q[i + 2] -= dz * 0.55; }
+      }
+      this.up = up; this.h = [hx, hy, hz];
+      if (dt > 0) {
+        const n = dt > 0.02 ? 3 : 2, h = dt / n, damp = Math.exp(-h * 5.5), t = S.t + (this.ph || (this.ph = Math.random() * 9));
+        const br = this.sack ? 0 : Math.max(0, Math.sin(t * 1.9)) * 26 * up, gy = -120 * h * h, gust = 0.6 + 0.6 * Math.sin(t * 3.1) + 0.4 * Math.sin(t * 7.7);
+        const wx = wind.x * 85 * gust, wz = wind.y * 85 * gust, fx = M[0] * br, fy2 = M[1] * br, fz = M[2] * br, H = this.hl || (this.hl = [0, 0, 0]);
+        for (let s = 0; s < n; s++) {
+          for (let i = nu; i < nu * nv; i++) {
+            const o = i * 3, v = Math.floor(i / nu) / (nv - 1), c = this.sack ? 0 : 1 - Math.abs((i % nu) / (nu - 1) - 0.5) * 2;
+            const ax = (wx * v + fx * c * (1 - v * 0.5)) * h * h, az = (wz * v + fz * c * (1 - v * 0.5)) * h * h, ay = gy + fy2 * c * h * h;
+            const nx = p[o] + (p[o] - q[o]) * damp + ax, ny = p[o + 1] + (p[o + 1] - q[o + 1]) * damp + ay, nz = p[o + 2] + (p[o + 2] - q[o + 2]) * damp + az;
+            q[o] = p[o]; q[o + 1] = p[o + 1]; q[o + 2] = p[o + 2]; p[o] = nx; p[o + 1] = ny; p[o + 2] = nz;
+          }
+          for (let i = 0; i < nu * 3; i++) p[i] = T[i];
+          for (let k = 0; k < 4; k++) {
+            this.links(); this.collide(M, Mc, H);
+          }
+          if (this.tail) this.tails(h, damp, gy, wx, wz, W);
+        }
+      }
+    }
+    lens() {   // bağların dinlenme boyları (biçim değişince)
+      const { r, nu, nv } = this, L = this.L || (this.L = []), A = (a, b, k) => { L.push(a * 3, b * 3, Math.hypot(r[a * 3] - r[b * 3], r[a * 3 + 1] - r[b * 3 + 1], r[a * 3 + 2] - r[b * 3 + 2]), k); };
+      L.length = 0;
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+        const c = j * nu + i;
+        if (i + 1 < nu) A(c, c + 1, 1);
+        if (j + 1 < nv) A(c, c + nu, 1);
+        if (i + 1 < nu && j + 1 < nv) { A(c, c + nu + 1, 0.35); A(c + 1, c + nu, 0.35); }
+        if (i + 2 < nu && j) A(c, c + 2, 0.12);
+      }
+      if (this.sack) for (let j = 1; j < nv; j++) L.push(j * nu * 3, (j * nu + nu - 1) * 3, 0.01, 1);
+    }
+    links() {
+      const p = this.p, L = this.L, pin = this.nu * 3;
+      for (let l = 0; l < L.length; l += 4) {
+        const a = L[l], b = L[l + 1], dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, c = (d - L[l + 2]) / d * L[l + 3];
+        const wa = a < pin ? 0 : b < pin ? 1 : 0.5, wb = b < pin ? 0 : a < pin ? 1 : 0.5;
+        p[a] += dx * c * wa; p[a + 1] += dy * c * wa; p[a + 2] += dz * c * wa; p[b] -= dx * c * wb; p[b + 1] -= dy * c * wb; p[b + 2] -= dz * c * wb;
+      }
+    }
+    /* baş ve boyun elipsoidi, göğüs: içeri giren nokta yüzeye itilir */
+    collide(M, Mc, H) {
+      const p = this.p, n = this.nu * this.nv * 3, dx = this.h[0], dy = this.h[1], dz = this.h[2];
+      for (let i = this.nu * 3; i < n; i += 3) {
+        const x = p[i], y = p[i + 1], z = p[i + 2];
+        // başın yerel ekseni
+        let lx = M[0] * x + M[1] * y + M[2] * z, ly = M[4] * x + M[5] * y + M[6] * z, lz = M[8] * x + M[9] * y + M[10] * z, hit = false;
+        const e = (cx, cy, rx, ry, rz) => { const a = (lx - cx) / rx, b = (ly - cy) / ry, c = lz / rz, d = a * a + b * b + c * c; if (d < 1 && d > 1e-6) { const s = 1 / Math.sqrt(d); lx = cx + (lx - cx) * s; ly = cy + (ly - cy) * s; lz *= s; hit = true; } };
+        e(0.28, 2.95, 2.66, 3.0, 2.48); e(0.0, -0.4, 1.6, 2.4, 1.6);
+        if (hit) { p[i] = M[0] * lx + M[4] * ly + M[8] * lz; p[i + 1] = M[1] * lx + M[5] * ly + M[9] * lz; p[i + 2] = M[2] * lx + M[6] * ly + M[10] * lz; }
+        // göğüs (gövde kemiği): düz bir elips silindir
+        const wx = p[i] + dx - Mc[12], wy = p[i + 1] + dy - Mc[13], wz = p[i + 2] + dz - Mc[14], bx = Mc[0] * wx + Mc[1] * wy + Mc[2] * wz, by = Mc[4] * wx + Mc[5] * wy + Mc[6] * wz, bz = Mc[8] * wx + Mc[9] * wy + Mc[10] * wz;
+        if (by < 17.6) {
+          const a = bx / 2.95, c = bz / 4.6, d = a * a + c * c;
+          if (d < 1 && d > 1e-6) { const k = 1 / Math.sqrt(d) - 1, ox = bx * k, oz = bz * k; p[i] += Mc[0] * ox + Mc[8] * oz; p[i + 1] += Mc[1] * ox + Mc[9] * oz; p[i + 2] += Mc[2] * ox + Mc[10] * oz; }
+        }
+      }
+    }
+    /* ensedeki düğümün iki ucu */
+    tails(h, damp, gy, wx, wz, W) {
+      const up = this.up, y = 18.0 + 3.6 * up, x = -1.9 - 0.5 * up;
+      for (let s = 0; s < 2; s++) {
+        const { p, q } = this.tail[s];
+        for (let i = 3; i < 12; i += 3) for (let k = 0; k < 3; k++) { const v = p[i + k], a = k === 1 ? gy : (k ? wz : wx) * h * h * 1.6; p[i + k] = v + (v - q[i + k]) * damp + a; q[i + k] = v; }
+        W(x, y, s ? 0.35 : -0.35, 0, p);
+        for (let k = 0; k < 3; k++) for (let i = 3; i < 12; i += 3) { const dx = p[i] - p[i - 3], dy = p[i + 1] - p[i - 2], dz = p[i + 2] - p[i - 1], d = Math.hypot(dx, dy, dz) || 1e-6, c = (d - 0.78) / d; p[i] -= dx * c; p[i + 1] -= dy * c; p[i + 2] -= dz * c; }
+      }
+    }
+    /* çizim ağı: iki yüzlü bez, açık renk kenar şeridi */
+    build(col, edge) {
+      const m = this.mesh, { p, nu, nv } = this, P = (i) => [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]];
+      m.count = 0; m.bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; m.boneMask = 0;
+      m.set({ mat: D3.MAT.CLOTH, bone: 0, wind: 0, flags: D3.F.TWOSIDED | D3.F.NOOUTLINE * 0, param: 0 });
+      const N = this.N || (this.N = []);
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+        const a = P(j * nu + Math.max(0, i - 1)), b = P(j * nu + Math.min(nu - 1, i + 1)), c = P(Math.max(0, j - 1) * nu + i), d = P(Math.min(nv - 1, j + 1) * nu + i);
+        let n = V3.cross(V3.sub(d, c), V3.sub(b, a)); const l = V3.len(n) || 1; n = [n[0] / l, n[1] / l, n[2] / l];
+        const o = P(j * nu + i); if (n[0] * o[0] + n[2] * o[2] < 0) n = [-n[0], -n[1], -n[2]];
+        N[j * nu + i] = n;
+      }
+      const dot = D3.shade(col, 0.32);
+      for (let j = 0; j + 1 < nv; j++) for (let i = 0; i + 1 < nu; i++) {
+        const a = j * nu + i, b = a + 1, c = a + nu + 1, d = a + nu, C1 = !this.sack && (j === nv - 2 || i === 0 || i === nu - 2) ? edge : !this.sack && (i + j) % 2 && j > 0 ? dot : col;
+        m.tri(P(a), P(b), P(c), N[a], N[b], N[c], C1); m.tri(P(a), P(c), P(d), N[a], N[c], N[d], C1);
+      }
+      if (this.sack) {   // çuvalın tepesi
+        const R = this.M0, top = (a, v) => { const x = 0.15 + Math.cos(a) * 2.85 * v, z = Math.sin(a) * 2.74 * v, y = 21.4 + (1 - this.up) * 6.5 + 3.4 * Math.sqrt(Math.max(0, 1 - v * v)) - HEAD0[1]; return [R[0] * x + R[4] * y + R[8] * z, R[1] * x + R[5] * y + R[9] * z, R[2] * x + R[6] * y + R[10] * z]; };
+        for (let i = 0; i < 12; i++) for (let k = 0; k < 3; k++) { const a0 = i / 12 * 6.2832, a1 = (i + 1) / 12 * 6.2832, v0 = 1 - k / 3, v1 = 1 - (k + 1) / 3, q = [top(a0, v0), top(a1, v0), top(a1, v1), top(a0, v1)], n = V3.norm(V3.add(V3.add(q[0], q[1]), V3.add(q[2], q[3]))); m.quad(q[0], q[1], q[2], q[3], i % 3 ? col : D3.shade(col, -0.08), n); }
+        // göz delikleri
+        for (const sd of [-1, 1]) { const f = (x, y, z) => { y -= HEAD0[1]; y += (1 - this.up) * 6.5; return [R[0] * x + R[4] * y + R[8] * z, R[1] * x + R[5] * y + R[9] * z, R[2] * x + R[6] * y + R[10] * z]; }; m.quad(f(3.02, 22.0, sd * 0.45), f(3.02, 22.0, sd * 1.35), f(2.98, 22.8, sd * 1.3), f(2.98, 22.8, sd * 0.5), [0.08, 0.06, 0.05], V3.norm([R[0], R[1], R[2]])); }
+      } else {
+        for (const c of this.tail) for (let i = 0; i < 9; i += 3) { const a = [c.p[i], c.p[i + 1], c.p[i + 2]], b = [c.p[i + 3], c.p[i + 4], c.p[i + 5]]; m.tube(a, b, 0.42 - i * 0.02, 0.44 - i * 0.03, i === 6 ? edge : col, { seg: 4, caps: false }); }
+        const k = this.tail[0].p; m.ell(k[0], k[1], k[2], 0.62, 0.55, 0.7, D3.shade(col, -0.12), { nu: 6, nv: 4 });
+      }
+      const gl = D3.renderer.gl;
+      if (!this.gpu || this.gpu.gl !== gl) this.gpu = new D3.GPUMesh(gl, m, gl.TRIANGLES);
+      this.gpu.refill(m);
+      this.B.fill(0); this.B[0] = this.B[5] = this.B[10] = this.B[15] = 1; this.B[12] = this.h[0]; this.B[13] = this.h[1]; this.B[14] = this.h[2];
+      return this.gpu;
+    }
+    dispose() { if (this.gpu && this.gpu.gl === (D3.renderer && D3.renderer.gl)) this.gpu.dispose(); this.gpu = null; }
+  }
+  const CLOTHS = new Map();   // kişi → bez; uzun süre görünmeyen atılır
+  const BANDANA = [0.66, 0.17, 0.13], TRIM = [0.93, 0.86, 0.74], BURLAP = [0.72, 0.63, 0.44];
+  /* kişinin bezini ilerletir ve çizer. kind: 'bandana' | 'sack', up: 0 boyunda, 1 yüzde */
+  function cloth(e, kind, up, B, out) {
+    let c = CLOTHS.get(e);
+    if (c && c.kind !== kind) { c.dispose(); CLOTHS.delete(e); c = null; }
+    if (!c) { if (CLOTHS.size >= (mobile() ? 1 : 6) && e !== G.player) return false; CLOTHS.set(e, c = new Cloth(kind)); }
+    c.f = S.f; c.M0 = B.subarray(48, 64);
+    c.step(B.subarray(48, 64), B.subarray(32, 48), S.dt, up, G.insideB ? { x: 0, y: 0 } : FX.wind);
+    out.push({ mesh: c.build(kind === 'sack' ? BURLAP : BANDANA, TRIM), bones: c.B });
+    return true;
+  }
+  function sweepCloth() { if (S.f % 120) return; for (const [e, c] of CLOTHS) if (S.f - c.f > 240) { c.dispose(); CLOTHS.delete(e); } }
+
   /* ================= araç yayları =================
      Gövde tekerleklerin üstünde yaylı durur: kalkışta kıçına oturur, frende burnuna yığılır, dönüşte dışa yatar, yolun
      bozukluğunda hafifçe sekip sallanır. Tekerlekler yerde kalır. k: yumuşaklık (at arabası 1, otomobil 0,8). */
@@ -657,6 +822,7 @@ const Phys = (() => {
     S.lt = g.t;
     d = d > 0 ? Math.min(d, 0.06) : 0;
     S.dt = d; S.t += d;
+    sweepCloth();
     if (!d) return;
     workFx(g);
     S.act = 0;
@@ -700,7 +866,7 @@ const Phys = (() => {
     }
     return n;
   }
-  const api = { S, spring, begin, draw, pack, keep, person, riseMix, topple, chunk, debris, bit, dust, dirt, splash, rings, fireball, leaves, soil, hoof, wade, chips, shed, timberHit, susp, onRoad, drop, mixBones, Rag, Body, GRAV, ease, hide,
+  const api = { S, spring, begin, draw, pack, keep, person, riseMix, topple, chunk, debris, bit, dust, dirt, splash, rings, fireball, leaves, soil, hoof, wade, chips, shed, timberHit, cloth, Cloth, susp, onRoad, drop, mixBones, Rag, Body, GRAV, ease, hide,
     get on() { return !!S.on && G.settings.gfx === 2; }, off() { S.on = false; } };
   return api;
 })();

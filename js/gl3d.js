@@ -1323,6 +1323,15 @@ void main(){
       gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 32, 28);
       gl.bindVertexArray(null);
     }
+    /* her karede değişen ağ (bez): köşeler yeniden yazılır */
+    refill(mesh) {
+      const gl = this.gl;
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
+      if (mesh.count > (this.room || 0)) { this.room = mesh.cap; gl.bufferData(gl.ARRAY_BUFFER, mesh.cap * 32, gl.DYNAMIC_DRAW); }
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, mesh.bytes());
+      this.count = mesh.count; this.boneMask = mesh.boneMask; this.boneFloats = 16 * (32 - Math.clz32(this.boneMask));
+      for (let i = 0; i < 6; i++) this.bb[i] = mesh.bb[i];
+    }
     draw(first = 0, count = this.count) {
       const gl = this.gl;
       gl.bindVertexArray(this.vao);

@@ -464,7 +464,7 @@
   }
   function heldEquipment(K, B, P, id, ang, scale, pose) {
     const bow = id === 'bow', arrow = bow && pose.ready && P.ammo.arrow > 0;
-    const lit = id === 'dynamite' && P.aiming;
+    const lit = id === 'dynamite' && (P.aiming || G.t - (P.tossAt ?? -9) < 0.1);
     const key = 'gear|' + id + (lit ? '|lit' : arrow ? '|arrow' : '');
     const mesh = meshFor(key, () => D3.buildEquipment(id,lit,arrow));
     const hand = bow ? M4.xform(B.subarray(80,96),HAND_L) : M4.xform(B.subarray(112,128),HAND_R);
@@ -472,7 +472,17 @@
     const bones = K.bones(); K.next();
     bones.set(base,0);
     if (bow) D3.bowBones(bones,base,M4.xform(B.subarray(112,128),HAND_R),pose.ready,arrow);
+    if (lit) fuse(M4.xform(bones,[1.1,3.2,0]),K.sc);
     K.out.push({mesh,bones});
+  }
+  // yanan fitil: kıvılcım, ince duman, titreyen parıltı (p: yerel konum)
+  function fuse(p, sc) {
+    const x = p[0] + sc.OX, y = p[1], z = p[2] + sc.OZ;
+    if (Phys.S.dt) {
+      for (let i = 0; i < 2; i++) Phys.bit({ x, y, z, vx: rnd(-22, 22), vy: rnd(4, 40), vz: rnd(-22, 22), s: 0.34, c: [2.4, 1.6, 0.6], k: 3, d: 0.22, glow: 1, tail: 0.03 });
+      if (Math.random() < 0.5) Phys.bit({ x, y, z, vy: 9, s: 0.8, c: [0.75, 0.73, 0.7], a: 0.35, d: 0.7, g: -0.02, grow: 1.8, soft: 2 });
+    }
+    Phys.bit({ x, y, z, s: 2.4 + rnd(0, 0.6), c: [2, 1.3, 0.6], a: 0.8, k: 2, d: 0.02, g: 0, glow: 1 });
   }
   // Eşyanın konumu çizilen sağ el kemiğinden gelir. Sadece küçük sabit ağlar önbelleğe girer.
   function heldProp(K, B, a, ang, scale) {
@@ -688,6 +698,22 @@
       S.straps.push({ a: h, b: bit, sag: 3.2 + 0.8 * Math.sin((w.phase || 0) * 2 + q), c: [0.40, 0.25, 0.14], r: 0.30 });
     }
   }
+  /* oyuncunun maskesi: V'ye basınca eller boyna uzanır, mendili tutup burnun üstüne çeker (çuvalı baştan geçirir); çıkarınca
+     mendil boyunda kalır. up: 0 boyunda, 1 yüzde; w: ellerin tutuşu */
+  const MASK_T = 0.95;
+  function maskState(P, L, t) {
+    const has = P.lastMask && P.has(P.lastMask) ? P.lastMask : null, u = P.maskAt === undefined ? 9 : (t - P.maskAt) / MASK_T, on = !!L.mask;
+    const id = L.mask || (has && ITEMS[has].mask) || null;
+    if (!id) return null;
+    if (u >= 0 && u < 1) {
+      const k = ActorMotion.ease((u - 0.30) / 0.38), w = ActorMotion.ease(u / 0.26) * (1 - ActorMotion.ease((u - 0.74) / 0.26));
+      const up = on ? k : 1 - k;
+      if (!on && id === 'sack') { if (u > 0.72) return null; L.mask = 'sack'; }
+      return { kind: id, up, w };
+    }
+    if (!on && id === 'sack') return null;   // çıkarılan çuval çantaya girer
+    return { kind: id, up: on ? 1 : 0, w: 0 };
+  }
   const WHEEL_TURN = 3.6;   // direksiyon simidi, ön tekerleğin açısının bu katı döner
   function horseSink(depth, t) {
     return Math.min(depth, 22) - Swimming.blend(depth, 22) * 0.45 * Math.sin(t * 3);
@@ -802,7 +828,10 @@
         let lantern = c.e === P && (P.lantern || held === 'lantern') && P.has('lantern') &&
           !st.dead && !st.lying && !st.car && !P.mountAnim;
         if (held === 'lantern') held = null;
-        if (held === 'fists' || (st.swing && held !== 'knife') || (held === 'dynamite' && !P.has(held)) ||
+        const toss = c.e === P && P.tossAt !== undefined ? t - P.tossAt : 9;   // dinamit atışı (js/models3d.js tossPose)
+        if (toss >= 0 && toss < 0.72) { st.toss = toss; st.wk = 'throw'; }
+        if (toss >= 0 && toss < 0.10) held = 'dynamite'; else if (toss < 0.62 && held === 'dynamite') held = null;   // yenisi, kol toparlanınca ele gelir
+        if (held === 'fists' || (st.swing && held !== 'knife' && !(toss < 0.10)) || (held === 'dynamite' && !P.has(held) && !(toss < 0.10)) ||
             (held === 'lasso' && (P.rope || st.aim || g.projs.some(p =>
               p.owner === P && (p.type === 'lasso' || p.type === 'lassoback'))))) held = null;
         const gun = held && (P.W?.kind === 'pistol' || P.W?.kind === 'long') && held === P.weapon;
@@ -812,6 +841,9 @@
           st.aim = true;
           if (firing && !P.aiming && !P.rsAim) ang = P.gunShot.ang;
         }
+        // yüzdeki mendil ya da çuval bez fiziğiyle; takarken ve çıkarırken iki el kenarından tutup çeker
+        const MA = c.e === P ? maskState(P, L, t) : L.mask && c.e && c.e !== P && !st.lying && !st.dead && Math.abs(c.e.x - P.x) < 300 && Math.abs(c.e.y - P.y) < 300 ? { kind: L.mask, up: 1, w: 0 } : null;
+        if (MA) L.cloth = true;
         if (gun && P.W.kind === 'long') L.backGun = false;
         if (gun && P.W.kind === 'pistol') L.gun = false;
         const fishing = c.e === P && st.hold === 'rod' && g.fishing;
@@ -1063,6 +1095,13 @@
           else D3.contactHands(pose, B, grip ? saddle.body : root, grip || ActorMotion.ease(search), grip ? null : motion.lootQ);
           skelPose(LIVE_SK, pose, root, B);
         }
+        if (MA) {
+          if (MA.w > 0 && !lie && !hold?.reins) {
+            const F = B.subarray(48, 64), y = MA.kind === 'sack' ? 17.6 + (1 - MA.up) * 6.5 : 17.6 + 4.0 * MA.up, x = MA.kind === 'sack' ? 1.6 : 2.0 + 0.9 * Math.sin(Math.PI * MA.up), z = MA.kind === 'sack' ? 2.9 : 1.9;
+            D3.contactHands(pose, B, F, MA.w, null, { left: [x, y, -z], right: [x, y, z] }); skelPose(LIVE_SK, pose, root, B);
+          }
+          if (!Phys.cloth(c.e, MA.kind, MA.up, B, out)) L.cloth = false;
+        }
         if (c.e === P && !lie) handOf(P, B, sc, g);
         if (chop) heldAxe(K,B,ang,scl,chop);
         else if (activity && !lie) heldProp(K, B, activity, ang, scl);
@@ -1190,6 +1229,17 @@
     }
     otherLoads(K, P);
     Phys.draw(out, meshFor, sc.OX, sc.OZ, S.nearFn || (() => true));
+    // havadaki ve yerdeki dinamit: takla atarak uçar, yere değince bir iki sekip yan yatar; fitili kıvılcım saçar
+    for (const p of g.projs) {
+      if (p.type !== 'dynamite' || p.wait > 0) continue;
+      const f = Math.min(1, p.t / p.dur), e = p.t - p.dur, hop = e > 0 ? Math.abs(Math.sin(e * 9)) * 5 * Math.exp(-e * 5.5) : 0;
+      const h = fz(p.x, p.y) + 1 + (p.z || 0) + 19 * (1 - f) ** 1.6 + hop, a = Math.atan2(p.ty - p.sy, p.tx - p.sx), spin = e > 0 ? -Math.PI / 2 - Math.exp(-e * 6) * Math.sin(e * 14) * 0.8 : -Math.PI / 2 - (1 - f) * 11;
+      if (!p.hand) p.hand = p.owner === P && P._hand3D ? [P._hand3D.x, P._hand3D.y, P._hand3D.z + fz(P.x, P.y)] : [p.sx, p.sy, 20];
+      const k = 1 - ActorMotion.ease(f * 3.4), px = p.x + (p.hand[0] - p.x) * k, py = p.y + (p.hand[1] - p.y) * k, ph = h + (p.hand[2] - h) * k;   // elden çıktığı yerden yola karışır
+      const B = bones(); B.set(M4.mul(M4.translate(px - sc.OX, ph, py - sc.OZ), M4.mul(M4.rotY(-a), M4.rotZ(spin))), 0); next();
+      out.push({ mesh: meshFor('equipment|dynamite|lit', () => D3.buildEquipment('dynamite', true)), bones: B });
+      fuse(M4.xform(B, [1.1, 3.2, 0]), sc);
+    }
     if (S.falling || g.woodlots.size) timber(K,g);
     // evi düzenleme (js/homestead.js): elde tutulan eşya imlecin karosunda, yerden biraz yukarıda süzülür
     const HE = g.homeEdit, gh = HE && typeof g.homeEditGhost === 'function' ? g.homeEditGhost() : null;
@@ -1936,10 +1986,6 @@
         const h = 10 + fz(p.x, p.y), a = w2s(p.x, p.y, h), b = w2s(p.x - Math.cos(p.ang) * 7, p.y - Math.sin(p.ang) * 7, h);
         c.strokeStyle = '#6a4a2a'; c.lineWidth = 1; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
         c.fillStyle = '#e8e0d0'; c.fillRect(b[0] - 1, b[1] - 1, 2, 2);
-      } else if (p.type === 'dynamite') {
-        const f0 = fz(p.x, p.y), sh = w2s(p.x, p.y, f0), q = w2s(p.x, p.y, (p.z || 0) + 3 + f0);
-        c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(sh[0], sh[1], 3, 3 * S.cam.st, 0, 0, TAU2); c.fill();
-        c.save(); c.translate(q[0], q[1]); c.rotate(p.t * 12); c.fillStyle = '#b02a20'; c.fillRect(-3, -1, 6, 2.4); c.restore();
       }
     }
   }

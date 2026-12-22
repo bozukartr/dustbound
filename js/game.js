@@ -1147,6 +1147,7 @@ const G = {
         p.bx = bx; p.by = by; p.bz = bz;
         if (k >= 1) L.splice(i, 1);
       } else if (p.type === 'dynamite') {
+        if (p.wait > 0) { p.wait -= dt; p.x = p.sx; p.y = p.sy; p.z = 0; continue; }   // henüz elde
         p.t += dt; p.fuse -= dt;
         const f = Math.min(1, p.t / p.dur);
         p.x = lerp(p.sx, p.tx, f); p.y = lerp(p.sy, p.ty, f); p.z = Math.sin(f * Math.PI) * 20;
