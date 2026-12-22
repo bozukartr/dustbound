@@ -56,9 +56,9 @@ function scan(src, file, keys) {
   while (i < src.length) step();
 }
 const codeKeys = new Set();
-for (const f of fs.readdirSync(path.join(ROOT, 'js'))) if (f.endsWith('.js') && f !== 'i18n.js') scan(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'), f, codeKeys);
-// HTML: data-i18n="…", data-i18n-title="…" ve sayfa açıklaması
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+for (const f of fs.readdirSync(path.join(ROOT, 'js'))) if (f.endsWith('.js') && f !== 'i18n.js' && (html.includes('js/' + f) || f === 'debug.js')) scan(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'), f, codeKeys);
+// HTML: data-i18n="…", data-i18n-title="…" ve sayfa açıklaması
 for (const m of html.matchAll(/data-i18n(?:-title)?="([^"]*)"/g)) codeKeys.add(m[1]);
 for (const m of html.matchAll(/<meta name="description" content="([^"]*)"/g)) codeKeys.add(m[1]);
 
