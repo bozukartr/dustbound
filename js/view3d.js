@@ -2759,4 +2759,5 @@
   /* dünya arayüzü dışındaki bütün 2D katmanlarda (ayarlar, testler) kullanılanlar */
   Object.assign(D3, { camFrame, w2s, s2w, lookBy, sensMul, AIM_H, AIM_MIN, LOOK_YAW, AIM_K, want3D, on3D, streamReset, openRenderer, warmActor, meshFor, firearm, gunPose, HAND_R, HAND_L, filmDraw: draw, filmStream: stream, swapStream, streamStore: () => SC,
     radarRot: () => (on3D() ? S.yaw : 0) });
+  Object.defineProperty(D3, 'stream', { get: () => SC, configurable: true });   // etkin sahne deposu (sinematik kendi deposunu takar: swapStream)
 })();

@@ -30,6 +30,7 @@ OGA = {   # OpenGameArt paketleri (sayfa, dosya, yazar): hepsinin sayfasında li
     'sfx1': ('100-cc0-sfx', '100-CC0-SFX_0.zip', 'rubberduck'), 'sfx2': ('100-cc0-sfx-2', 'sfx_100_v2.zip', 'rubberduck'), 'rpg2': ('80-cc0-rpg-sfx', '80-CC0-RPG-SFX_0.zip', 'rubberduck'),
     'water': ('40-cc0-water-splash-slime-sfx', 'water-splash-slime-sfx.zip', 'rubberduck'), 'wood': ('100-cc0-metal-and-wood-sfx', '100-CC0-wood-metal-SFX.zip', 'rubberduck'), 'loops': ('30-cc0-sfx-loops', 'sfx_loops.zip', 'rubberduck'),
 }
+OGA_USER = {'forest-bird-sounds': 'PauliuW', 'beach-ocean-waves': 'jasinski (qubodup)', 'frog-croaks': 'ezduzziteh', 'birdcricketfrog-and-mosquito-sounds': 'AJ', 'crow-caw': 'zeroisnotnull', 'ambient-bird-sounds': 'isaiah658', 'park-ambiences': 'Thimras', 'steamboat-engine-sound': ''}   # tek dosyalar: 'f:sayfa/dosya'
 KENNEY = ['impact-sounds', 'rpg-audio', 'interface-sounds', 'ui-audio', 'casino-audio']
 
 # ---------------- Freesound (CC0) ----------------
@@ -114,6 +115,13 @@ def src(key):
         m = json.load(open(mf))
         META[key] = {'title': re.sub(r'^Freesound - ', '', m['title']), 'url': m['url'], 'user': m['user'], 'license': 'CC0 1.0'}
         return [(key, load(f))]
+    if key.startswith('f:'):
+        page, fn = key[2:].split('/', 1); f = os.path.join(CACHE, 'oga', page + '__' + fn)
+        if not os.path.exists(f):
+            os.makedirs(os.path.dirname(f), exist_ok=True); h = fetch('https://opengameart.org/content/' + page); __import__('time').sleep(10)
+            if "license-name'>CC0" not in h or re.search(r"license-name'>(?!CC0)", h): raise SystemExit('OpenGameArt sayfasında CC0 yok: ' + page)
+            subprocess.run(['curl', '-sfL', '-m', '180', 'https://opengameart.org/sites/default/files/' + fn, '-o', f], check=True); __import__('time').sleep(10)
+        META[key] = {'title': page, 'url': 'https://opengameart.org/content/' + page, 'user': OGA_USER.get(page) or 'OpenGameArt', 'license': 'CC0 1.0'}; return [(key, load(f))]
     if key.startswith('o:'):
         pack, pat = key[2:].split('/', 1); files = sorted(glob.glob(os.path.join(oga(pack), '**', pat), recursive=True)); out = []
         if not files: raise SystemExit('OpenGameArt dosyası yok: ' + key)
@@ -462,7 +470,7 @@ def credits_add():
     F = os.path.join(OUT, 'KAYNAKLAR.md'); L = open(F, encoding='utf-8').read().rstrip('\n').split('\n'); nm = {re.sub(r'_\d+\.ogg$', '', fn) for fn, _ in CREDITS}
     L = [l for l in L if not (l.startswith('| `') and set(re.findall(r'`([a-z_]+)`', l.split('|')[1])) <= nm)]; by = {}
     for fn, keys in CREDITS:
-        for k in keys: m = META[k]; g = (m['url'], m['user']); e = by.setdefault(g, [set(), 0, m['title'] if not k.startswith('o:') else 'OpenGameArt: ' + m['url'].rsplit('/', 1)[1]]); e[0].add(re.sub(r'_\d+\.ogg$', '', fn)); e[1] += 1
+        for k in keys: m = META[k]; g = (m['url'], m['user']); e = by.setdefault(g, [set(), 0, m['title'] if k[1] != ':' or k[0] not in 'of' else 'OpenGameArt: ' + m['url'].rsplit('/', 1)[1]]); e[0].add(re.sub(r'_\d+\.ogg$', '', fn)); e[1] += 1
     for (url, user), (names, n, title) in by.items(): L.append(f"| {', '.join(f'`{x}`' for x in sorted(names))} ({n}) | [{title}]({url}) | {user} | CC0 1.0 |")
     open(F, 'w', encoding='utf-8').write('\n'.join(L) + '\n')
 

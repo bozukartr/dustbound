@@ -59,7 +59,7 @@ module.exports = {
         r.pause = await p.evaluate(() => { UI.openPause(); return overflow(UI.top() && UI.top().el); });
         r.journal = await p.evaluate(() => {
           const out = [];
-          for (let k = 0; k <= 8; k++) { UI.closeAll(); UI.openJournal(k); const j = document.querySelector('.journal'), o = overflow(j); if (o.length) out.push(k + ': ' + o.join('; ')); }
+          for (let k = 0; k <= 9; k++) { UI.closeAll(); UI.openJournal(k); const j = document.querySelector('.journal'), o = overflow(j); if (o.length) out.push(k + ': ' + o.join('; ')); }
           return out;
         });
         r.map = await p.evaluate(() => { UI.closeAll(); UI.openMap(); return overflow(document.getElementById('mapscreen')); });

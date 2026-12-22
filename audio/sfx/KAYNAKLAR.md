@@ -159,3 +159,7 @@ Dosyalar kırpıldı, tekil darbelere bölündü, perdesi/süzgeci ayarlandı, s
 | `heart` (1) | [Heavy Heartbeat by MickBoere](https://freesound.org/people/MickBoere/sounds/276578/) | MickBoere | CC0 1.0 |
 | `shovel` (3) | [Shovel_dirt.wav by dr19](https://freesound.org/people/dr19/sounds/353907/) | dr19 | CC0 1.0 |
 | `shovel` (2) | [Shovel in dirt by RavenWolfProds](https://freesound.org/people/RavenWolfProds/sounds/503672/) | RavenWolfProds | CC0 1.0 |
+| `train_run` (1) | [Steam train sound effect.wav by vedas](https://freesound.org/people/vedas/sounds/387871/) | vedas | CC0 1.0 |
+| `amb_train` (1) | [Steam Train Interior.MP3 by allh](https://freesound.org/people/allh/sounds/133099/) | allh | CC0 1.0 |
+| `amb_forest` (1) | [Birds In Forest (Scotland) by BurghRecords](https://freesound.org/people/BurghRecords/sounds/490846/) | BurghRecords | CC0 1.0 |
+| `tree_fall` (1) | [A Tree Falling Down.wav by ecfike](https://freesound.org/people/ecfike/sounds/139952/) | ecfike | CC0 1.0 |

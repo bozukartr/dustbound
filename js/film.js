@@ -389,7 +389,7 @@ const Film = (() => {
     try { if (S.props) for (const p of S.props) p.mesh.dispose(); } catch (e) {}
     for (const u of S.undo.reverse()) try { u(); } catch (e) { console.warn(e); }
     if (was === 'play') { if (S.swap) D3.swapStream(S.swap); S.restore(); }
-    if (S.noCam) { D3.state.la = null; D3.state.cam.ok = false; }   // yeni oyun: oyunun kamerası oyuncunun üstünden başlar
+    if (S.noCam) { D3.state.la = null; D3.state.cam.ok = false; G.cam.x = G.player.x; G.cam.y = G.player.y; G.cam.qx = undefined; }   // oyunun kamerası oyuncunun (yeni) yerinden başlar
     drop(); F.free(); unhook(S);
     Audio_.cineEnd();
     G.cine = S.cine0; cur = null; Film.on = false; Film.cur = null; G.last = performance.now();

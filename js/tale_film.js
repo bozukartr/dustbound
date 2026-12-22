@@ -118,7 +118,7 @@
     S.shot(7.6, (t, u) => ({ eye: S.pt(X + 2.2 - 1.6 * E(u), Y + 21 - 3.4 * E(u), 9.4), at: S.pt(X, Y - 1, 7.1), fov: 25, look: { dof: 1.2, focus: 21 - 3 * u } }));
     // yüzü
     S.shot(5.4, (t, u) => { const h = me.head; return { eye: [h[0] + 9, h[1] - 1.4, h[2] - 20 + 1.6 * u], at: [h[0], h[1] - 0.8, h[2]], fov: 23, look: { dof: 1.5, focus: 21 } }; });
-    S.shot(5.0, (t, u) => { const A = { eye: S.pt(ST[0] - 12, ST[1] + 34, 27), at: S.pt(X, Y, 9), fov: 36, look: { dof: 0.4, focus: 52 } }; return S.glide(A, S.gameCam(), u); }, { enter() { P.x = ST[0]; P.y = ST[1]; P.ang = -Math.PI / 2; if (P.riding) P.dismount(); } });
+    S.shot(5.0, (t, u) => { const A = { eye: S.pt(ST[0] - 12, ST[1] + 34, 27), at: S.pt(X, Y, 9), fov: 36, look: { dof: 0.4, focus: 52 } }; return S.glide(A, S.gameCam(), u); }, { enter() { S.noCam = true; P.x = ST[0]; P.y = ST[1]; P.ang = -Math.PI / 2; if (P.riding) P.dismount(); } });
     S.amb = { wind: 0.20, meadow: 0.045 }; for (let k = 0; k < 9; k++) S.cue(4.0 + k * 1.28, 'step_dirt', { vol: 0.35 - k * 0.012 }); S.cue(11, 'hawk', { vol: 0.12, rev: 1 }); S.cue(19, 'crow', { vol: 0.16, rev: 1 });
   });
 
@@ -184,7 +184,7 @@
     const z = S.z(F.x, F.y), st = S.gameCam(), W1 = { eye: [F.x + 70, z + 30, F.y + 104], at: [F.x, z + 9, F.y], fov: 36, look: { dof: 0.35, focus: 120 } };
     S.shot(4.4, (t, u) => S.glide(st, W1, u)); S.shot(5.6, (t, u) => ({ eye: [F.x + 12 - 5 * E(u), z + 4.2, F.y + 27 - 3 * u], at: [F.x - 8, z + 1.4, F.y + 11], fov: 27, look: { dof: 1.5, focus: 26 } }));
     S.shot(6.0, (t, u) => { const h = A.head; return { eye: [h[0] + 27 - 3 * u, h[1] + 1, h[2] + 17], at: [h[0], h[1] - 1.5, h[2]], fov: 26, look: { dof: 1.2, focus: 30 } }; }); S.shot(4.4, (t, u) => { const h = B.head; return { eye: [h[0] - 20, h[1] - 0.6, h[2] - 9], at: [h[0], h[1] - 0.9, h[2]], fov: 24, look: { dof: 1.4, focus: 22 } }; });
-    S.shot(4.6, (t, u) => S.glide({ eye: [F.x + 40, z + 34, F.y + 86], at: [F.x, z + 8, F.y], fov: 38, look: { dof: 0.3, focus: 96 } }, S.gameCam(), u), { enter() { P.x = F.x + 24; P.y = F.y + 26; } });
+    S.shot(4.6, (t, u) => S.glide({ eye: [F.x + 40, z + 34, F.y + 86], at: [F.x, z + 8, F.y], fov: 38, look: { dof: 0.3, focus: 96 } }, S.gameCam(), u), { enter() { S.noCam = true; P.x = F.x + 24; P.y = F.y + 26; } });
     S.amb = { wind: 0.24 }; for (let k = 0; k < 6; k++) S.cue(4.4 + k * 1.15, 'step_dirt', { vol: 0.3 - k * 0.02 }); S.cue(14, 'crow', { vol: 0.14, rev: 1 });
   });
 })();
