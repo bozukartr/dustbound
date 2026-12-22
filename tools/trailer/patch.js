@@ -87,7 +87,7 @@ vec4 auxAt(ivec2 p, float d0){
 }
 vec3 lampE(vec3 wp, vec3 n){
   vec3 E = vec3(0.0); ivec2 list = cellLights(wp.xz);
-  for (int i = 0; i < list.y; i++) { int at = list.x + 3*i; vec4 lp = lightData(at); vec3 d = lp.xyz - wp; float D = length(d), a = clamp(1.0 - D / lp.w, 0.0, 1.0); if (a <= 0.0) continue; vec4 lc = lightData(at + 1); if (lc.a < 0.0) { vec4 ld = lightData(at + 2); lc.a *= -smoothstep(ld.w, ld.w + (1.0 - ld.w) * 0.62, dot(-d / max(D, 0.001), ld.xyz)) * smoothstep(0.0, 14.0, D); if (lc.a <= 0.0) continue; } E += toLin(lc.rgb) * a * a * (0.35 + 0.65 * a) * lc.a * (max(dot(n, d / max(D, 0.001)), 0.0) * 0.82 + 0.18); }
+  for (int i = 0; i < list.y; i++) { int at = list.x + 3*i; vec4 lp = lightData(at); vec3 d = lp.xyz - wp; float D = length(d), a = clamp(1.0 - D / lp.w, 0.0, 1.0); if (a <= 0.0) continue; vec4 lc = lightData(at + 1); if (lc.a < 0.0) { vec4 ld = lightData(at + 2); lc.a *= -smoothstep(ld.w, ld.w + (1.0 - ld.w) * 0.62, dot(-d / max(D, 0.001), ld.xyz)) * smoothstep(6.0, 78.0, D); if (lc.a <= 0.0) continue; } E += toLin(lc.rgb) * a * a * (0.35 + 0.65 * a) * lc.a * (max(dot(n, d / max(D, 0.001)), 0.0) * 0.82 + 0.18); }
   return E * uNat.w;
 }
 vec3 lit(ivec2 p, int mat, vec3 alb, vec3 wp, vec3 V, vec4 ax){

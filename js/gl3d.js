@@ -1039,7 +1039,7 @@ void lightAt(ivec2 p, out float L, out vec3 tint, out float lampAmt){
     if (lc.a < 0.0) {   // koni: yanlara doğru yumuşar, uzakta zayıflar
       vec4 ld = lightData(at + 2);
       float cd = dot(-d / max(dist, 0.001), ld.xyz);
-      lc.a *= -smoothstep(ld.w, ld.w + (1.0 - ld.w) * 0.62, cd) * smoothstep(0.0, 14.0, dist);
+      lc.a *= -smoothstep(ld.w, ld.w + (1.0 - ld.w) * 0.62, cd) * smoothstep(6.0, 78.0, dist);
       if (lc.a <= 0.0) continue;
     }
     float v = a * ndl * lc.a;
@@ -1174,7 +1174,7 @@ void main(){
     if (vE.w < 0.5) c *= 0.74 + 0.36 * (floor(l * 4.0 + n * 0.8) / 4.0);   // oyunun kademeli tonuna yakın, iki üç basamaklı gölge
     a *= clamp(dz / max(vE.y, 0.01), 0.0, 1.0);
   } else if (k == 1) { float t = vE.z * 9.0; vec2 q = mat2(cos(t), -sin(t), sin(t), cos(t)) * vU * 1.35; if (max(abs(q.x), abs(q.y)) > 1.0) discard; c *= 0.86 + 0.24 * step(0.0, q.y); }
-  else if (k == 2) { a *= exp(-r * r * 3.6) * smoothstep(1.0, 0.7, r); add = 1.0; }
+  else if (k == 2) { a *= exp(-r * r * 3.6) * smoothstep(1.0, 0.7, r); if (vE.y > 10.0) a *= smoothstep(0.0, vE.y, dz); add = 1.0; }   // büyük parlama zeminde çizgiyle kesilmez
   else if (k == 3) { a *= smoothstep(1.0, 0.5, abs(vU.x)) * smoothstep(1.0, 0.2, vU.y); add = 0.7; }
   else if (k == 4) { float n = n2(vU * 5.0 + vE.z * 5.0), w = 0.09; a *= smoothstep(w, 0.0, abs(r - 0.86)) * (0.45 + 0.55 * smoothstep(0.3, 0.6, n)) + 0.35 * smoothstep(0.05, 0.0, abs(r - 0.60)) * step(0.45, n); }
   else if (k == 5) { if (r > 1.0) discard; a *= smoothstep(1.0, 0.75, r); c *= 0.82 + 0.35 * step(0.15, vU.y); }

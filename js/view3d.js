@@ -1640,7 +1640,7 @@
       spot(p[0] + sc.OX, p[2] + sc.OZ, p[1], 250, col, 2.1 * nk, fx + sd * 0.035, pit, 0.40);
       S.beams.push({ p, d: [Math.cos(fx + sd * 0.035), Math.sin(pit) * 0.8, Math.sin(fx + sd * 0.035)], k: nk * (0.75 + (env.fog || 0) * 1.6 + (env.rain || 0) * 0.7 + (env.dust || 0)) });
     } else { const p = at(0); spot(p[0] + sc.OX, p[2] + sc.OZ, p[1], 210, col, 2.4 * nk, fx, pit, 0.46); }
-    add(e.bx + Math.cos(a) * (lx + 7), e.by + Math.sin(a) * (lx + 7), 8, 34, col, 0.5 * nk);
+    add(e.bx + Math.cos(a) * (lx + 7), e.by + Math.sin(a) * (lx + 7), 8, 34, col, 0.2 * nk);
     const stop = e.vf !== undefined && e.rider && e.acc <= 0 && Input.down('moveDown');
     add(e.bx - Math.cos(a) * 23, e.by - Math.sin(a) * 23, 9, stop ? 44 : 24, [1.0, 0.22, 0.12], (stop ? 0.9 : 0.4) * nk);
   }
