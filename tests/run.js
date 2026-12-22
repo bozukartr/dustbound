@@ -32,6 +32,8 @@ for (let i = 0; i < argv.length; i++) {
   else opt.filters.push(a.toLowerCase());
 }
 
+const RETIRED = ['story', 'story_outlaw', 'story_rail', 'story_trapper', 'story_immigrant', 'story_sully2', 'raid', 'hunt', 'chores', 'mentor', 'talkskip', 'questguide', 'backgrounds', 'opening', 'cinema', 'cineactors'];
+
 /* ---------------- statik sunucu ---------------- */
 function serve() {
   return new Promise((resolve) => {
@@ -161,6 +163,9 @@ function report(r) {
 
 (async () => {
   let files = fs.readdirSync(path.join(__dirname, 'e2e')).filter(f => f.endsWith('.test.js')).sort();
+  // eski hikâyelerin (js/quests.js, js/story_*.js, js/storycine.js, js/opencine.js) testleri: o dosyalar artık oyuna yüklenmez
+  const old = files.filter(f => RETIRED.includes(f.replace('.test.js', ''))); files = files.filter(f => !old.includes(f));
+  if (old.length && !opt.filters.length) console.log(`(eski hikâyelerin ${old.length} testi atlanır: ${RETIRED.join(', ')})`);
   if (opt.filters.length) files = files.filter(f => opt.filters.some(q => f.toLowerCase().includes(q)));
   if (opt.list) { for (const f of files) console.log(f, '—', require(path.join(__dirname, 'e2e', f)).name); return; }
   if (!files.length) { console.log('Eşleşen test yok.'); process.exit(1); }

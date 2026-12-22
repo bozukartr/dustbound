@@ -28,7 +28,7 @@ const BinocSystems = {
     if (UI.isModal()) UI.closeAll();
     this.binoc = { x: 0, y: 0, hp: P.hp, mouse: false, t: 0, seen: new Set(), hk: this.binocK() };
     P.aiming = false;
-    Audio_.tone(700, 0.05, 'triangle', 0.04);
+    Audio_.play('cloth', { vol: 0.7, rate: 1.15 });
     this.binocEl(true);
     // tepeden bakış: çevre bir anda görünür (aynı yerden bir kez)
     const hk = this.binoc.hk, key = ((P.x / 200) | 0) + ',' + ((P.y / 200) | 0);
@@ -43,7 +43,7 @@ const BinocSystems = {
     if (!this.binoc) return;
     this.binoc = null;
     this.binocEl(false);
-    Audio_.tone(520, 0.05, 'triangle', 0.04);
+    Audio_.play('cloth', { vol: 0.6 });
   },
   /* Her karede (oyuncu güncellemesinin yerine) */
   binocUpdate(dt) {

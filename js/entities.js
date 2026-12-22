@@ -53,7 +53,7 @@ class Particles {
           p.z = 0;
           if (p.type === 'drop') { p.life = 0; continue; }
           if (p.type === 'bile') { p.vx = p.vy = p.vz = 0; continue; }   // safra sekmez: yere yapışır, solarak kaybolur
-          if (p.vz < -18) { p.vz = -p.vz * 0.35; p.vx *= 0.5; p.vy *= 0.5; if (p.type === 'casing' && p.vz > 12 && Math.random() < 0.5) Audio_.tone(3200 + Math.random() * 900, 0.02, 'triangle', 0.012); }
+          if (p.vz < -18) { p.vz = -p.vz * 0.35; p.vx *= 0.5; p.vy *= 0.5; if (p.type === 'casing' && p.vz > 12 && Math.random() < 0.6) Audio_.play('casing', { x: p.x, y: p.y }); }
           else { p.vz = 0; p.vx *= 0.8; p.vy *= 0.8; }
         }
       }
@@ -687,7 +687,7 @@ class Player extends Ent {
       G.fx.shake = Math.min(6, G.fx.shake + dmg / 8);
       G.parts.burst('blood', this.x, this.y, 4 + dmg / 6, 30, 0.5, 1.4);
     }
-    if (!silent) { Audio_.thud(0.3); Input.rumble(Math.min(1, dmg / 30), 0.5, 180); }
+    if (!silent) { Audio_.play('punch', { vol: 0.8 }) || Audio_.thud(0.3); Input.rumble(Math.min(1, dmg / 30), 0.5, 180); }
     if (this.hp <= 0) { this.hp = 0; G.playerDied(src, by); }
   }
   /* Zehrin görüntüsü (kan yerine): solgun ten (lookNow), alından damlayan ter, sendeleme (updateFoot) ve ara ara
@@ -956,7 +956,7 @@ class Player extends Ent {
       // sağ analogu savur: o yöndeki hedefe geç
       if (L && flick && stick !== null && !justAimed) {
         const n = this.pickTarget(stick, 1.1, L, true);
-        if (n) { L = n; this.lockSnap = 0; Audio_.tone(880, 0.03, 'square', 0.03); Input.rumble(0.1, 0.05, 30); }
+        if (n) { L = n; this.lockSnap = 0; Audio_.play('gun_handle', { vol: 0.35, rate: 1.3 }); Input.rumble(0.1, 0.05, 30); }
       }
       // bilerek başka yöne itmek (standart yardımda): kısa bir basılı tutmadan sonra kilit bırakılır
       if (L && assist === 2 && stick !== null && m > 0.6 && Math.abs(angDiff(stick, this.angTo(L))) > 0.7) { this.breakT = (this.breakT || 0) + dt; if (this.breakT > 0.3) { L = null; this.acqT = 0; } }
@@ -1145,6 +1145,7 @@ class Player extends Ent {
     h.phase += dt * (3 + h.spd * 0.1);
     // toynak sesi yürüyüş biçimine göre (adım, tırıs, eşkin, dörtnala); her vuruşta toz
     if (!isWaterT(t) && Audio_.hoofTick(h, dt, h.spd)) Juice.hoof(h, t);
+    if (h.kind === 'wagon') Audio_.wheelTick(h, h.spd);
     // atla çarpma (NPC ve hayvanlara)
     if (h.spd > 110) {
       for (const e of G.ents) {
@@ -1230,7 +1231,6 @@ class Player extends Ent {
       for (let i = 0; i < spent; i++) FX.casing(this.x + rnd(-1, 1), this.y + rnd(-1, 1), this.ang + rnd(-1, 1), this.weapon === 'shotgun');
       if (this.spent) this.spent[this.weapon] = 0;
     }
-    Audio_.tone(900, 0.05, 'square', 0.04); Audio_.tone(700, 0.05, 'square', 0.04, null, t * 0.6);
   }
   finishReload() {
     const Wp = this.W;
@@ -1250,7 +1250,7 @@ class Player extends Ent {
   shoot() {
     const Wp = this.W;
     const c = this.clip[this.weapon] || 0;
-    if (c <= 0) { if (this.ammo[Wp.ammo] > 0) this.startReload(); else { Audio_.tone(1200, 0.03, 'square', 0.05); UI.feed(Tr('Mermin kalmadı!'), 'warn'); } this.fireCd = 0.3; return; }
+    if (c <= 0) { if (this.ammo[Wp.ammo] > 0) this.startReload(); else { Audio_.play('gun_dry'); UI.feed(Tr('Mermin kalmadı!'), 'warn'); } this.fireCd = 0.3; return; }
     this.clip[this.weapon] = c - 1;
     this.spent = this.spent || {}; this.spent[this.weapon] = (this.spent[this.weapon] || 0) + 1;
     this.fireCd = Wp.rate;
@@ -1317,7 +1317,7 @@ class Player extends Ent {
     G.projs.push({ type: 'dynamite', x: this.x, y: this.y, sx: this.x, sy: this.y, tx: this.x + Math.cos(a) * d, ty: this.y + Math.sin(a) * d, t: 0, dur: 0.8, fuse: 2.4, wait: 0.11, owner: this });
     this.swing = 1;   // kol arkadan öne savrulur; çubuk elden kolun önüne gelince çıkar (wait)
     this.tossAt = G.t;
-    Audio_.tone(200, 0.2, 'sine', 0.1);
+    Audio_.play('swing', { vol: 0.9, rate: 0.85 });
     if (!this.has('dynamite')) { this.weapon = 'fists'; }
   }
   /* ---- kement ---- */
@@ -1329,7 +1329,6 @@ class Player extends Ent {
     const tg = this.pickTarget(a, 0.35, null, true);
     // ip sesi ilmekle birlikte biter (ilmek değince ya da düşünce kısılır): kayıttaki dönen ip animasyondan sonra sürmez
     const snd = Audio_.play('lasso');
-    if (!snd) Audio_.tone(380, 0.18, 'sine', 0.04, null, 0, 220);
     // ilmek baş üstünden yay çizerek uçar (js/rope.js): hedefin gövde hizasına iner; ip elden arkasından açılır
     const tgt = tg && (tg.kind === 'npc' || tg.kind === 'animal') ? tg : null, hand = Rope.hand(this);
     const td = tgt ? Math.max(20, dist(this.x, this.y, tgt.x, tgt.y)) : R, A = tgt && Rope.anchor(tgt);
@@ -1408,7 +1407,7 @@ class Player extends Ent {
       hitAny = true;
       break;
     }
-    if (!Audio_.play('lasso', { vol: 0.35, rate: 1.8, dur: 0.25 })) Audio_.tone(300, 0.06, 'sine', 0.05, null, 0, 120);   // kol savuruşu: kol animasyonu kadar
+    Audio_.play('swing', { rate: this.weapon === 'knife' && !bash ? 1.25 : 1 });   // kol savuruşu: kol animasyonu kadar
     if (hitAny) { if (!Audio_.play(this.weapon === 'knife' && !bash ? 'hit_flesh' : 'punch')) Audio_.thud(0.5); G.fx.shake = 2; G.skillXp('strength', 1); }
     this.sta = Math.max(0, this.sta - 5);
   }
@@ -2177,7 +2176,7 @@ class NPC extends Ent {
     this.ang = turnTo(this.ang, a, dt * 6);
     if (pd > 14) this.walk(dt, 50);
     else if (this.cool <= 0) {
-      this.cool = rnd(0.8, 1.4); this.swing = 1; Juice.hurtFrom(this.x, this.y); Audio_.thud(0.4);
+      this.cool = rnd(0.8, 1.4); this.swing = 1; Juice.hurtFrom(this.x, this.y); Audio_.play('punch', { x: this.x, y: this.y }) || Audio_.thud(0.4);
       // yumruk kavgasında kimse ölmez: oyuncu yere serilince kavga biter
       const d = rndi(5, 9);
       if (P.hp - d <= 10) { P.hurt(Math.max(0, P.hp - 8), 'fist', false, this); G.brawlWin(this); return; }
@@ -2292,6 +2291,7 @@ class Train {
       else if (WN) for (let i = 0; i < WN.length; i++) if (Math.abs(WN[i].x - h0[0]) < RAIL_FAR_ENT && Math.abs(WN[i].y - h0[1]) < RAIL_FAR_ENT) { near = true; break; }
     }
     this.near = near;
+    if (h0 && near) Audio_.trainTick(this, h0[0], h0[1]);
     if (this.wait > 0) {
       this.wait -= dt; this.spd = 0;
       if (this.wait <= 0) {

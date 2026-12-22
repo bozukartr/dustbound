@@ -91,7 +91,7 @@ const GroundworkSystems = {
       if (P.heldTool === 'lantern') P.heldTool = null;
       const e = new GroundLamp(x, y, lit, this.lampLv(x, y));
       this.addEnt(e);
-      Audio_.thud(0.10, x, y); Audio_.ui('pick');
+      Audio_.play('cup', { x, y, vol: 0.8 }) || Audio_.thud(0.10, x, y);
       UI.feed(lit ? Tr('🏮 Fener yerde yanıyor') : Tr('🏮 Fener yere bırakıldı'));
       this.qEvent('lampDrop', e);
     } });
@@ -187,7 +187,7 @@ const GroundworkSystems = {
     const stroke = (k, n, cb) => {   // vuruş: u vuruşun evresi; 0,30'da kürek saplanır, 0,57'de toprak savrulur
       const q = B.t / K.STROKE, i = Math.floor(q), u = q - i;
       B.u = u;
-      if (B.stroke !== i && u >= 0.30) { B.stroke = i; Audio_.step(0.12, false, P.x, P.y); Audio_.thud(0.10, g.x, g.y); }
+      if (B.stroke !== i && u >= 0.30) { B.stroke = i; Audio_.play('shovel', { x: g.x, y: g.y }) || Audio_.thud(0.10, g.x, g.y); }
       if (B.toss !== i && u >= 0.57) { B.toss = i; cb(i); }
       g[k] = clamp(Math.max(g[k], (i + ActorMotion.ease((u - 0.36) / 0.3)) / n), 0, 1);
       return i >= n;
@@ -202,7 +202,7 @@ const GroundworkSystems = {
       if (B.ph !== 'lay') { B.ph = 'lay'; B.t = g.lay * K.LAY; if (e) { g.from = g.from || { x: e.x, y: e.y, ang: e.ang }; e.gr = g; } }
       g.lay = clamp(B.t / K.LAY, 0, 1);
       if (e) { const k = ActorMotion.ease((g.lay - 0.18) / 0.62), F = g.from; e.x = lerp(F.x, g.x, k); e.y = lerp(F.y, g.y, k); const ga = Math.abs(angDiff(F.ang, g.ang)) > Math.PI / 2 ? g.ang + Math.PI : g.ang; e.ang = F.ang + angDiff(F.ang, ga) * k; e.kb = null; }
-      if (g.lay >= 0.82 && !B.down) { B.down = true; Audio_.thud(0.22, g.x, g.y); if (Phys.on) Phys.dust(g.x, g.y, 4, 0.6); }
+      if (g.lay >= 0.82 && !B.down) { B.down = true; Audio_.play('body_fall', { x: g.x, y: g.y, vol: 0.7 }) || Audio_.thud(0.22, g.x, g.y); if (Phys.on) Phys.dust(g.x, g.y, 4, 0.6); }
       if (g.lay < 1) return;
       B.ph = null;
     }

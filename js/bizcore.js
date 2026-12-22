@@ -137,7 +137,7 @@ const BizCore = {
     this.gBuy.m[b.id + g] = (this.gBuy.m[b.id + g] || 0) + done;
     this.earn(bizR2(pr * done), Tr`${done} ${GOODS[g].n}`);
     this.skillXp('trade', 2 * done); this.firmXp(pr * done * 0.25);
-    Audio_.thud(0.2);
+    Audio_.play('crate', { vol: 0.8 }) || Audio_.thud(0.2);
     return done;
   },
   /* Yanındaki sandıklar: omuz, at, araba: [{ g, from, h, w, e }] */

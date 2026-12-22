@@ -461,7 +461,7 @@ const UI = {
   },
   wanted(reason, bounty) {
     this.toast(reason ? reason.toUpperCase() : Tr('SUÇ'), bounty ? Tr`Başına +${fmtMoney(bounty)} ödül kondu` : Tr('Kanun peşinde!'), 'wanted');
-    Audio_.tone(220, 0.4, 'sawtooth', 0.05); Audio_.tone(196, 0.5, 'sawtooth', 0.05, null, 0.3);
+    Audio_.play('sting');
   },
   honorFlash(good) {
     const e = $('#honor-flash');
@@ -526,7 +526,7 @@ const UI = {
       if (!this.moneyRoll) { this.moneyRoll = true; e.classList.remove('gain', 'loss'); e.classList.add(d > 0 ? 'gain' : 'loss'); }
       this.moneyV += d * Math.min(1, dt * 6);
       if (Math.abs(P.money - this.moneyV) < 0.02 || !Juice.motion) this.moneyV = P.money;
-      if ((this.coinT = (this.coinT || 0) - dt) <= 0) { this.coinT = 0.085; Audio_.tone(d > 0 ? rnd(1900, 2200) : rnd(1300, 1500), 0.025, 'triangle', 0.01, Audio_.uiBus); }
+      if ((this.coinT = (this.coinT || 0) - dt) <= 0) { this.coinT = 0.085; Audio_.play('coin_tick', { rate: d > 0 ? 1.12 : 0.88 }); }
     } else if (this.moneyRoll) { this.moneyRoll = false; this.moneyV = P.money; setTimeout(() => { if (!this.moneyRoll) e.classList.remove('gain', 'loss'); }, 350); }
     this.setText('hud-money', fmtMoney(this.moneyV));
   },
@@ -1883,7 +1883,7 @@ const UI = {
     this.wheelOpenT = 0; this.wheelHover = false;
     G.player.pendingShot = null;
     this.coachLearn('wheel');
-    Audio_.tone(500, 0.1, 'sine', 0.05);
+    Audio_.play('gun_handle', { vol: 0.6 });
     this.renderWheel();
   },
   // Her sayfanın sabit çizimini bir kez kur. Sayfa değişince yalnızca görünürlük değişir.
@@ -2146,7 +2146,7 @@ const UI = {
     const owned = e && e.id;
     if (owned && (P.heldTool || owned !== P.weapon)) {
       P.lastWeapon = owned === 'fists' ? P.weapon : owned;
-      P.equipWeapon(owned); Audio_.tone(700, 0.05, 'square', 0.05); if (owned === 'dynamite') P.weapons.add('dynamite'); }
+      P.equipWeapon(owned); Audio_.play('gun_draw'); if (owned === 'dynamite') P.weapons.add('dynamite'); }
   },
 
   /* ================= ÇANTA ================= */
@@ -2608,7 +2608,7 @@ const UI = {
      Sağda odaktaki ayarın açıklaması durur. ◀ ▶ değiştirir, Q/E sekme, Alt varsayılana döndürür. */
   openSettings(tab = 0, focusKey = null) {
     const S = G.settings;
-    const DEF = { awareMarks: true, imarks: true, master: 0.8, music: 0.5, sfx: 0.8, amb: 0.6, zoom: 0, fps: false, shake: true, aimAssist: 2, aimSens: 1, d3Sens: 0.5, tone: 0, padGlyphs: 0, guideNew: true, hudScale: 2, meters: 0, gfx: 2, smooth: 1, gpu: 0,
+    const DEF = { awareMarks: true, imarks: true, master: 0.8, music: 0.5, sfx: 0.8, amb: 0.6, voice: 0.85, taleVoice: true, zoom: 0, fps: false, shake: true, aimAssist: 2, aimSens: 1, d3Sens: 0.5, tone: 0, padGlyphs: 0, guideNew: true, hudScale: 2, meters: 0, gfx: 2, smooth: 1, gpu: 0,
       gfxPreset: 2, fpsCap: 0, bright: 2, ...GFX_PRESETS[2] };
     const OPTL = {
       aimAssist: [Tr('Kapalı'), Tr('Hafif'), Tr('Standart'), Tr('Tam Kilit')], aimSens: [Tr('Düşük'), Tr('Normal'), Tr('Yüksek')],
@@ -2633,6 +2633,8 @@ const UI = {
         ['music', Tr('Müzik'), 'vol', Tr('Saloon piyanosu, menü ve sahne müzikleri.')],
         ['sfx', Tr('Efektler'), 'vol', Tr('Silahlar, adımlar, atlar ve arayüz sesleri.')],
         ['amb', Tr('Ortam Sesleri'), 'vol', Tr('Rüzgâr, yağmur, kuşlar, böcekler ve kasaba uğultusu.')],
+        ['voice', Tr('Konuşmalar'), 'vol', Tr('Sinematiklerin ve hikâyedeki kişilerin seslendirmesi.')],
+        ['taleVoice', Tr('Uzaktan Gelen Ses'), 'bool', Tr('Hikâyede ara sıra duyulan, senden söz eden ses. Kapatırsan yalnız sinematiklerde ve konuşmalarda duyulur.')],
       ] },
       { n: Tr('Görüntü'), g: 'eye', rows: [
         ...(Platform.canFullscreen === false ? [] : [['fullscreen', Tr('Tam Ekran'), 'fs', Tr('Oyunu tam ekranda ya da pencerede çalıştırır. Tercih kaydedilir; tarayıcıda tam ekrandan çıkmak için Esc tuşunu basılı tut.')]]),
@@ -2777,7 +2779,7 @@ const UI = {
         const k = sl.dataset.slider, row = sl.closest('.st-row');
         const apply = (v) => {
           if (v === S[k]) return;
-          S[k] = v; Object.assign(Audio_.vol, { master: S.master, music: S.music, sfx: S.sfx, amb: S.amb }); Audio_.applyVolumes();
+          S[k] = v; Object.assign(Audio_.vol, { master: S.master, music: S.music, sfx: S.sfx, amb: S.amb, voice: S.voice }); Audio_.applyVolumes();
           const pc = Math.round(v * 100);
           sl.querySelector('.st-sl-fill').style.width = pc + '%'; sl.querySelector('.st-sl-knob').style.left = pc + '%';
           row.querySelector('.st-num').textContent = pc;
@@ -3239,7 +3241,7 @@ const UI = {
       if (st.phase === 'ready') {
         st.t -= dt;
         if (pulled) { finish(false, Tr('Erken davrandın! Rakibin seni fark etti.')); return; }
-        if (st.t <= 0) { st.phase = 'draw'; draw('', Tr('ÇEK!')); Audio_.tone(880, 0.15, 'square', 0.08); }
+        if (st.t <= 0) { st.phase = 'draw'; draw('', Tr('ÇEK!')); Audio_.play('bell_small'); }
       } else if (st.phase === 'draw') {
         st.react += dt;
         if (pulled) finish(st.react < st.opp, Tr`Tepki süren: ${(st.react * 1000) | 0} ms • Rakip: ${(st.opp * 1000) | 0} ms`);
@@ -3965,11 +3967,11 @@ const UI = {
     m.tryPin = () => {
       if (st.done) return;
       if (Math.abs(st.pos - st.zone) <= st.w / 2) {
-        st.k++; Audio_.tone(900 + st.k * 80, 0.05, 'square', 0.05);
+        st.k++; Audio_.play(st.k >= pins ? 'lock_open' : 'lock_pin', { rate: 1 + st.k * 0.04 });
         if (st.k >= pins) { st.done = true; st.msg = Tr('Kilit açıldı!'); draw(); if (opts.onOpen) opts.onOpen(); else G.pickLock(b); setTimeout(() => this.pop(m), 450); return; }
         st.zone = rnd(0.2, 0.8); st.msg = '';
       } else {
-        st.flash = 0.3; Audio_.tone(160, 0.08, 'square', 0.05);
+        st.flash = 0.3; Audio_.play('lock_pin', { rate: 0.7, vol: 1.2 });
         G.noise(nz[0], nz[1], 70, 'quiet');
         if (chance(0.4)) {
           P.removeItem('lockpick', 1);
@@ -4069,16 +4071,16 @@ const UI = {
           const x = P.x + Math.cos(P.ang)*st.range, y = P.y + Math.sin(P.ang)*st.range;
           st.deep = W.waterDepth(x,y) >= 12;
           st.phase = 'wait'; st.t = 0;
-          Audio_.tone(900, 0.2, 'sine', 0.05, null, 0, 400);
+          Audio_.play('fish_cast');
         }
       } else if (st.phase === 'wait') {
         st.t += dt;
         if (st.t >= .5 && !st.landed) {
-          st.landed = true; Audio_.play('step_water',{vol:.36});
+          st.landed = true; Audio_.play('plop') || Audio_.play('step_water',{vol:.36});
           Input.rumble(.08,.16,55);
         }
         G.advanceClock(dt * MIN_PER_SEC * 3);
-        if (st.t > st.wait) { st.phase = 'bite'; st.t = 0; Input.rumble(.5,.7,190); Audio_.tone(1200, 0.08, 'square', 0.06); Audio_.tone(1200, 0.08, 'square', 0.06, null, 0.12); }
+        if (st.t > st.wait) { st.phase = 'bite'; st.t = 0; Input.rumble(.5,.7,190); Audio_.play('plop', { vol: 1.5, rate: 0.8 }); Audio_.play('plop', { vol: 1.2, rate: 1.05, when: 0.16 }); }
         if (I.pressed('confirm')) { st.msg = Tr('Çok erken çektin!'); st.phase = 'end'; }
       } else if (st.phase === 'bite') {
         st.t += dt;
@@ -4086,7 +4088,7 @@ const UI = {
           st.phase = 'reel';
           // efsanevi balığın suyunda ve vaktindeysen o vurmuş olabilir (js/legends.js): çok sert çeker, arada kaçmaya atılır
           const lg = G.legendFishBite();
-          if (lg) { st.legend = lg; st.fish = LEGEND_FISH[lg].item; st.str = LEGEND_FISH[lg].str * rnd(0.95, 1.1); st.surge = 0; st.surgeT = rnd(3, 5); Audio_.tone(140, 0.4, 'sawtooth', 0.05); }
+          if (lg) { st.legend = lg; st.fish = LEGEND_FISH[lg].item; st.str = LEGEND_FISH[lg].str * rnd(0.95, 1.1); st.surge = 0; st.surgeT = rnd(3, 5); Audio_.play('splash', { vol: 0.9 }); }
           else {
             const cod = sea && st.deep && st.range >= 32 && chance(.45);
             st.fish = sea ? (cod ? 'fish_cod' : 'fish_mackerel') : pick(pool);
@@ -4096,11 +4098,12 @@ const UI = {
         else if (st.t > 1.1) { st.msg = Tr('Balık kaçtı...'); st.phase = 'end'; if (!G.stats.fish && (G.stats.fishMiss = (G.stats.fishMiss || 0) + 1) >= 3) G.qEvent('noFish'); }
       } else if (st.phase === 'reel') {
         const L = st.legend;
-        if (L) { st.surgeT -= dt; if (st.surge > 0) st.surge -= dt; else if (st.surgeT <= 0) { st.surge = rnd(1, 1.6); st.surgeT = rnd(3.5, 6.5); Audio_.tone(170, 0.25, 'sawtooth', 0.05); } }
+        if (L) { st.surgeT -= dt; if (st.surge > 0) st.surge -= dt; else if (st.surgeT <= 0) { st.surge = rnd(1, 1.6); st.surgeT = rnd(3.5, 6.5); Audio_.play('splash', { vol: 0.6, rate: 1.15 }); } }
         const vt = G.fishing.vt;
         const pull = (0.5 + Math.sin(vt * 4 + Math.sin(vt * 1.3) * 3) * 0.5) * st.str * (st.surge > 0 ? 1.8 : 1);
         const line = G.hasPerk('legendfish') ? 0.85 : 1;   // Derinlerin Ustası: misina daha zor gerilir
         st.winding = I.down('confirm');
+        if (st.winding) Audio_.hold('reel', 'reel', 0.5 + st.tension * 0.5, 0.85 + st.tension * 0.4);
         if (I.down('confirm')) { st.tension += dt * (L ? 0.3 + pull * 0.28 : 0.35 + pull * 0.5) * line; st.dist -= dt * (L ? (st.surge > 0 ? 0.02 : 0.17) : 0.18); }
         else { st.tension -= dt * (L ? 0.6 : 0.55); st.dist += dt * (L ? 0.03 : 0.04) * pull; }
         st.tension = clamp(st.tension, 0, 1.01); st.dist = clamp(st.dist, 0, 1.2);

@@ -57,7 +57,7 @@ module.exports = {
         };
         const M = (o) => ({ dist: 1600, max: 6, pitch: 0.05, rev: 0.5, vol: 0.8, ...o });
         const man = {};
-        for (const nm of ['gun_pistol', 'step_dirt', 'step_wood', 'ui_move', 'ui_ok', 'coins', 'whistle', 'horse_neigh', 'explosion', 'eat', 'lasso'])
+        for (const nm of ['gun_pistol', 'step_dirt', 'step_wood', 'ui_move', 'ui_ok', 'coins', 'whistle', 'horse_neigh', 'explosion', 'eat', 'lasso', 'swing'])
           man[nm] = M({ files: [1, 2, 3].map(k => `${nm}_0${k}.wav`), ...(nm.startsWith('step') ? { dist: 280, max: 8 } : nm.startsWith('ui') || nm === 'coins' ? { bus: 'ui' } : {}) });
         man.amb_wind = { bus: 'amb', loop: true, vol: 1, files: ['amb_wind.wav'] };
         const real = window.fetch;
@@ -170,7 +170,7 @@ module.exports = {
         const P = G.player, wait = (ms) => new Promise(res => setTimeout(res, ms));
         const s = TH.openSpot(); TH.goto(s[0], s[1]); TH.clearNpcs();
         P.giveWeapon('lasso', true); P.weapon = 'lasso'; P.fireCd = 0; P.aimAng = 0; P.ang = 0;
-        const fresh = (fn) => { const b = new Set(Audio_.voices); fn(); return Audio_.voices.find(v => !b.has(v) && v.name === 'lasso'); };
+        const fresh = (fn, nm = 'lasso') => { const b = new Set(Audio_.voices); fn(); return Audio_.voices.find(v => !b.has(v) && v.name === nm); };
         // boşluğa atış: ilmek menzilin sonunda düşer
         // süreler oyun saatiyle (G.t, sn) ölçülür: makine yüklüyken kare hızı düşse de aynı
         const V = fresh(() => P.throwLasso()), proj = G.projs.find(q => q.type === 'lasso'), t0 = performance.now(), g0 = G.t;
@@ -178,9 +178,9 @@ module.exports = {
         const flight = G.t - g0;
         await wait(60);
         const out = { flight, thrown: !!V, throwDone: !!V && V.done, len: V ? V.src.buffer.duration : 0 };
-        // yumruk savuruşu aynı kaydı hızlı çalar
+        // yumruk savuruşunun kendi kısa kaydı
         P.weapon = 'fists';
-        const M = fresh(() => P.melee()), t1 = performance.now(), g1 = G.t;
+        const M = fresh(() => P.melee(), 'swing'), t1 = performance.now(), g1 = G.t;
         while (M && !M.done && performance.now() - t1 < 3000) await wait(10);
         return { ...out, swung: !!M, swing: G.t - g1 };
       });
@@ -189,19 +189,21 @@ module.exports = {
       t.ok(r.throwDone, 'ilmek düşünce ip sesi kesilir (kaydın sonunu beklemez)', r);
       t.ok(r.swung && r.swing < 0.6, 'savuruş sesi kol animasyonuyla biter', r);
     });
-    await t.step('seslendirme anahtarı araçla aynı; Türkçe kaydı olmayan satırda İngilizce kayıt çalar, kaydı hiç olmayan satır sessizce geçer', async () => {
-      const fs = require('fs'), path = require('path');
-      // senaryo: dosya, hikâye, yer, konuşan, metin, okunuş (Türkçe kayıtlar henüz yok); iki dilde satırlar aynı sırada
-      const row = (lang) => fs.readFileSync(path.join(__dirname, '..', '..', 'audio', 'vo', `script_${lang}.csv`), 'utf8').split('\n')[1].match(/"((?:[^"]|"")*)"/g).map(s => s.slice(1, -1).replace(/""/g, '"'));
-      const [file, , , , text] = row('tr'), [fileEn] = row('en');
-      const r = await p.evaluate(async (text) => {
+    await t.step('seslendirme: metinden anahtar, kuru çalar; kaydı olmayan satır sessiz, dilin hiç kaydı yoksa İngilizcesi', async () => {
+      const fs = require('fs'), path = require('path'), man = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'audio', 'vo', 'manifest.json'), 'utf8'));
+      const miss = Object.entries(man).flatMap(([l, a]) => a.filter(k => !['ogg', 'mp3'].every(e => fs.existsSync(path.join(__dirname, '..', '..', 'audio', 'vo', l, k + '.' + e)))).map(k => l + '/' + k));
+      t.eq(miss, [], 'manifestteki kayıtların iki biçimi de var');
+      const r = await p.evaluate(async () => {
         await Audio_.voInit();
-        const none = 'Böyle bir sinematik satırı yok.';
-        return { k: Audio_.voiceKey(text), id: Audio_.voId(text, 'tr'), none: Audio_.voId(none, 'tr'), d: Audio_.voice(none, 'tr') };
-      }, text);
-      t.eq(r.k, /^tr\/([0-9a-f]{8})/.exec(file)[1], 'aynı anahtar');
-      t.eq(r.id + '.ogg', fileEn, 'Türkçe kaydı yok → satırın İngilizce kaydı');
-      t.eq([r.none, r.d], [null, 0], 'kaydı hiç olmayan satır → 0 sn');
+        const x = TALE_TALK.yabanci()[0][1], none = 'Böyle bir satır yok.'; await Audio_.voPreload(x, 'tr');
+        const send = []; const cg = Audio_.ctx.createGain.bind(Audio_.ctx); let n = 0; Audio_.ctx.createGain = () => { n++; return cg(); };
+        const d = Audio_.voice(x, 'tr', { rev: 0 }); delete Audio_.ctx.createGain;
+        const man = Audio_.vo.man, en = man.en && man.en[0], T = I18N.packs.en.t; let fb = null;
+        if (en) { const k = Object.keys(T).find(q => Audio_.voiceKey(T[q]) === en.slice(0, 8)); if (k) { const tr = man.tr; man.tr = []; fb = [Audio_.voId(k, 'tr'), en]; man.tr = tr; } }
+        return { id: Audio_.voId(x, 'tr'), key: 'tr/' + Audio_.voiceKey(x), d, gains: n, none: Audio_.voId(none, 'tr'), nd: Audio_.voice(none, 'tr'), fb };
+      });
+      t.eq(r.id, r.key, 'satırın kaydı bulunur'); t.ok(r.d > 1, 'çalar', r); t.eq(r.gains, 1, 'yankı kanalına gönderilmez (yalnız düzey düğümü)');
+      t.eq([r.none, r.nd], [null, 0], 'kaydı olmayan satır → 0 sn'); if (r.fb) t.eq(r.fb[0], 'en/' + r.fb[1], 'dilin kaydı yoksa İngilizcesi');
     });
     await t.step('gerçek CC0 ses dosyaları: hepsi yüklenir ve çözülür, kaynakları kayıtlı', async () => {
       const fs = require('fs'), path = require('path');
@@ -210,7 +212,7 @@ module.exports = {
       const files = Object.values(man).flatMap(m => m.files);
       const credits = fs.readFileSync(path.join(dir, 'KAYNAKLAR.md'), 'utf8');
       const names = Object.keys(man);
-      t.eq(names.length, 65, 'kataloğun bütün sesleri dosyalı');
+      t.eq(Object.keys(require('../../tools/sfx-manifest.js').CATALOG).filter(n => !names.includes(n)), [], 'kataloğun bütün sesleri dosyalı');
       t.ok(files.every(f => fs.existsSync(path.join(dir, f))), 'manifestteki dosyalar var');
       t.ok(names.every(n => credits.includes('`' + n + '`')), 'her ses KAYNAKLAR.md içinde');
       t.ok(!/\| (?!CC0 1\.0)[^|]+ \|\s*$/m.test(credits.split('|---|---|---|---|')[1] || ''), 'bütün kaynaklar CC0');
@@ -218,7 +220,7 @@ module.exports = {
       await q.evaluate(() => Audio_.unlock());
       await q.waitForFunction((n) => Object.values(Audio_.bank).reduce((a, B) => a + B.bufs.length, 0) >= n, files.length, { timeout: 90000 });
       const r = await q.evaluate(() => ({ names: Object.keys(Audio_.bank).length, loops: Object.keys(Audio_.sloops).length, short: Object.entries(Audio_.bank).filter(([n, B]) => B.bufs.some(b => b.duration < 0.015)).map(([n]) => n) }));
-      t.eq(r.names, 65, 'bütün sesler bankada');
+      t.eq(r.names, names.length, 'bütün sesler bankada');
       t.ok(r.loops >= 6, 'ortam döngüleri kuruldu', r);
       t.eq(r.short, [], 'boş/bozuk dosya yok');
     });
@@ -236,7 +238,7 @@ module.exports = {
         // döngü başı ve sonu: kodlayıcı dolgusu kırpıldı mı (ilk/son örnek sessiz değil)
         edges: ['amb_wind', 'amb_rain', 'amb_fire', 'amb_crickets'].map(nm => { const d = Audio_.bank[nm].bufs[0].getChannelData(0); return Math.max(Math.abs(d[0]), Math.abs(d[d.length - 1])) > 0.0005; }) }));
       t.ok(!r.canOgg, 'ogg açılamıyor sayıldı');
-      t.eq(r.names, 65, 'bütün sesler mp3 ile bankada');
+      t.eq(r.names, Object.keys(man).length, 'bütün sesler mp3 ile bankada');
       t.ok(r.loops >= 6, 'döngüler kuruldu', r);
       t.ok(r.procWind === 0 && r.procRain === 0, 'kodla üretilen rüzgâr ve yağmur sessiz', r);
       t.ok(r.edges.every(Boolean), 'mp3 döngülerinin başı ve sonu kırpıldı', r.edges);

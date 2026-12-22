@@ -142,3 +142,20 @@ Dosyalar kırpıldı, tekil darbelere bölündü, perdesi/süzgeci ayarlandı, s
 | `coins` (1) | [handleCoins2.ogg](https://kenney.nl/assets/rpg-audio) | Kenney | CC0 1.0 |
 | `skin` (1) | [knifeSlice.ogg](https://kenney.nl/assets/rpg-audio) | Kenney | CC0 1.0 |
 | `skin` (1) | [knifeSlice2.ogg](https://kenney.nl/assets/rpg-audio) | Kenney | CC0 1.0 |
+| `body_fall`, `chest`, `cloth`, `cup`, `gun_draw`, `gun_handle`, `lock_open`, `lock_pin`, `paper` (26) | [OpenGameArt: 50-rpg-sound-effects](https://opengameart.org/content/50-rpg-sound-effects) | Kenney | CC0 1.0 |
+| `focus_in`, `focus_out`, `swing` (4) | [OpenGameArt: 100-cc0-sfx-2](https://opengameart.org/content/100-cc0-sfx-2) | rubberduck | CC0 1.0 |
+| `car_crash`, `crate`, `debris`, `door_knock`, `hammer`, `lock_open`, `pool_hit`, `pool_pot` (21) | [OpenGameArt: 100-cc0-metal-and-wood-sfx](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | rubberduck | CC0 1.0 |
+| `bell_small`, `body_fall`, `car_crash`, `chest`, `crate`, `focus_in`, `plop`, `sting`, `ui_tok` (18) | [OpenGameArt: 100-cc0-sfx](https://opengameart.org/content/100-cc0-sfx) | rubberduck | CC0 1.0 |
+| `plop` (1) | [OpenGameArt: 40-cc0-water-splash-slime-sfx](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | rubberduck | CC0 1.0 |
+| `card`, `chip`, `coin_tick` (11) | [OpenGameArt: 54-casino-sound-effects-cards-dice-chips](https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips) | Kenney | CC0 1.0 |
+| `debris`, `pool_hit` (6) | [OpenGameArt: 80-cc0-rpg-sfx](https://opengameart.org/content/80-cc0-rpg-sfx) | rubberduck | CC0 1.0 |
+| `pool_pot` (1) | [OpenGameArt: 30-cc0-sfx-loops](https://opengameart.org/content/30-cc0-sfx-loops) | rubberduck | CC0 1.0 |
+| `car_engine` (1) | [tractor idling by videog](https://freesound.org/people/videog/sounds/149193/) | videog | CC0 1.0 |
+| `focus_in` (1) | [OpenGameArt: 100-cc0-sfx](https://opengameart.org/content/100-cc0-sfx) | rubberduck | CC0 1.0 |
+| `focus_in`, `focus_out` (2) | [OpenGameArt: 100-cc0-sfx-2](https://opengameart.org/content/100-cc0-sfx-2) | rubberduck | CC0 1.0 |
+| `car_horn` (1) | [R18-31-Old Car Ahooga Horn.wav by craigsmith](https://freesound.org/people/craigsmith/sounds/480002/) | craigsmith | CC0 1.0 |
+| `gun_far` (1) | [Distant Gunshot by Resaural](https://freesound.org/people/Resaural/sounds/541164/) | Resaural | CC0 1.0 |
+| `gun_far` (1) | [Single Distant Pistol Gunshot.wav by morganpurkis](https://freesound.org/people/morganpurkis/sounds/385812/) | morganpurkis | CC0 1.0 |
+| `heart` (1) | [Heavy Heartbeat by MickBoere](https://freesound.org/people/MickBoere/sounds/276578/) | MickBoere | CC0 1.0 |
+| `shovel` (3) | [Shovel_dirt.wav by dr19](https://freesound.org/people/dr19/sounds/353907/) | dr19 | CC0 1.0 |
+| `shovel` (2) | [Shovel in dirt by RavenWolfProds](https://freesound.org/people/RavenWolfProds/sounds/503672/) | RavenWolfProds | CC0 1.0 |

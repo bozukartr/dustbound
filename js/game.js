@@ -28,7 +28,7 @@ const G = {
   fx: { flash: 0, shake: 0, muzzle: 0, boom: 0, lightning: 0 },
   cam: { x: 0, y: 0, ox: 0, oy: 0, sx(x) { return x - G.cam.ox; }, sy(y) { return y - G.cam.oy; } },
   scale: 3, vw: 640, vh: 360,
-  settings: { awareMarks: true, imarks: true, master: 0.7, music: 0.4, sfx: 0.7, amb: 0.5, mixV: 2, zoom: 0, fps: false, shake: true, aimAssist: 2, aimSens: 1, d3Sens: 0.5, tone: 0, lang: null, padGlyphs: 0, guideNew: true, hudScale: 2, meters: 0, mapHide: [], gfx: 2, gfxAuto: true, gfxV: 1, smooth: 1, gpu: 0,
+  settings: { awareMarks: true, imarks: true, master: 0.7, music: 0.4, sfx: 0.7, amb: 0.5, voice: 0.85, taleVoice: true, mixV: 2, zoom: 0, fps: false, shake: true, aimAssist: 2, aimSens: 1, d3Sens: 0.5, tone: 0, lang: null, padGlyphs: 0, guideNew: true, hudScale: 2, meters: 0, mapHide: [], gfx: 2, gfxAuto: true, gfxV: 1, smooth: 1, gpu: 0,
     // grafik (Ayarlar → Grafik): çizim 3B (gfxAuto: oyuncu kendisi seçmedi; ekran kartı desteklemezse sessizce Melez'e döner),
     // hazır seviye Yüksek, kare hızı sınırsız, parlaklık normal (js/fx.js GFX)
     gfxPreset: 2, fpsCap: 0, bright: 2, ...GFX_PRESETS[2] },
@@ -213,7 +213,7 @@ const G = {
   applySettings() {
     const S = this.settings;
     if (S.gfx !== 2 && this.player) this.player.heldTool = null;
-    Object.assign(Audio_.vol, { master: S.master, music: S.music, sfx: S.sfx, amb: S.amb });
+    Object.assign(Audio_.vol, { master: S.master, music: S.music, sfx: S.sfx, amb: S.amb, voice: S.voice === undefined ? 0.85 : S.voice });
     Audio_.applyVolumes();
     $('#fps') && $('#fps').classList.toggle('hidden', !S.fps);
     // salınan bitkiler açılıp kapanınca bitkiler parçalara gömülür / çıkarılır (Ayarlar → Grafik)
@@ -767,7 +767,7 @@ const G = {
     // dead eye
     if (P.deadeye) {
       P.de -= dt * 18 * (this.hasPerk('longshot') ? 0.75 : 1) * this.coatFx('de');
-      if (P.de <= 0 || !P.aiming) { P.de = Math.max(0, P.de); P.deadeye = false; Audio_.tone(300, 0.3, 'sine', 0.08, null, 0, 150); }
+      if (P.de <= 0 || !P.aiming) { P.de = Math.max(0, P.de); P.deadeye = false; Audio_.play('focus_out'); }
     } else P.de = Math.min(100, P.de + dt * (0.6 + P.deCore / 60));
     P.poisonFx(dt);   // zehrin hasarı oyun saatiyle survivalUpdate'te
     P.hp = Math.min(P.hp, P.maxHp);
@@ -781,7 +781,7 @@ const G = {
     const ib = this.world.buildingAtPx(P.x, P.y);
     if (ib !== this.insideB) {
       if (ib && (!this.insideB || this.insideB !== ib)) {
-        UI.feed(`${Icons.glyph('door', '#efe6d2', 'ic inl')} ${ib.name}`); Audio_.tone(180, 0.06, 'triangle', 0.05);
+        UI.feed(`${Icons.glyph('door', '#efe6d2', 'ic inl')} ${ib.name}`);
         this.qEvent('enter', ib);
         if (ib.home !== undefined && typeof this.homeEditHint === 'function') this.homeEditHint(ib);   // kendi evin: düzenleme ipucu
         this.hintOnce('indoor', Tr`Binaların içinde dolaşabilirsin. Tezgahtaki çalışanla, yataklarla, masalarla ve diğer eşyalarla ${Input.glyph('interact')} ile etkileşime geç. Dükkanlar gece kapanır.`);
@@ -816,7 +816,9 @@ const G = {
       const env = this.envTick(0.25);
       const b = this.world.biomeAt(P.x, P.y);
       const tw = this.world.townAt(P.x, P.y, 2);
-      Audio_.ambientTick({ town: !!tw && !tw.ghost, indoor: !!this.insideB, storm: !!env.storm, rain: env.rain, wind: Math.max(env.dust, env.snow * 0.6, env.storm ? 0.6 : 0.12, 0.12 + (this.alt || 0) * 0.5), fire: clamp((this.fireHeat || 0) / 18, 0, 1), water: this.world.nearWater(P.x, P.y, 40) ? 1 : 0, night: this.isNight, nature: b === 'FOREST' || b === 'GRASS' || b === 'SWAMP' ? 1 : 0.4, wolves: b === 'FOREST' || b === 'SNOW' });
+      Audio_.ambientTick({ town: !!tw && !tw.ghost, indoor: !!this.insideB, storm: !!env.storm, rain: env.rain, wind: Math.max(env.dust, env.snow * 0.6, env.storm ? 0.6 : 0.12, 0.12 + (this.alt || 0) * 0.5), fire: clamp((this.fireHeat || 0) / 18, 0, 1), water: this.world.nearWater(P.x, P.y, 40) ? 1 : 0, night: this.isNight, nature: b === 'FOREST' || b === 'GRASS' || b === 'SWAMP' ? 1 : 0.4, wolves: b === 'FOREST' || b === 'SNOW',
+        hour: this.hour, farm: !tw && this.poiNear(P, 'farm', 700), ghost: (!!tw && !!tw.ghost) || this.poiNear(P, 'ghost', 520), bell: tw && this.townBell(tw),
+        forest: b === 'FOREST', swamp: b === 'SWAMP', cold: b === 'SNOW' || env.snow > 0.2, sea: this.seaNear(P), cave: !!(this.insideB && this.insideB.def && this.insideB.def.mine) });
       if (env.storm && Math.random() < 0.02) { this.fx.lightning = 1; Audio_.thunder(); }
       // piyano dosyası yüklenemezse eski prosedürel piyano
       if (Audio_.tr && Audio_.tr.piano && Audio_.tr.piano.failed && Audio_.pianoLevel > 0.02) {
@@ -910,9 +912,9 @@ const G = {
     // Odak (ağır çekim; klavyede Alt, kolda R3): nişan alırken açılır. Kolda aynı tuş nişan almıyorken iş tuşudur (klavyede
     // Q): önünde basılı tutulacak bir iş ya da kışkırtılacak biri varsa o işler (UI.workUpdate)
     if (I.pressed('deadeye')) {
-      if (P.deadeye) { P.deadeye = false; }
+      if (P.deadeye) { P.deadeye = false; Audio_.play('focus_out'); }
       else if (P.aiming && P.isArmed && P.de > 12) {
-        P.deadeye = true; this.stat('deadeyes', 1); Audio_.tone(120, 0.6, 'sine', 0.15, null, 0, 60);
+        P.deadeye = true; this.stat('deadeyes', 1); Audio_.play('focus_in');
         this.hintOnce('deadeye', Tr`Odak zamanı yavaşlatır. Çubuk bitince ya da nişanı bırakınca kapanır; ${I.glyph('deadeye')} ile erken kapatabilirsin.`, 7);
       }
       else if (!P.aiming && I.sameKey('deadeye', 'work') && UI.workFor(UI.curInteract)) {}   // tuş önündeki işte
@@ -941,7 +943,17 @@ const G = {
     let i = list.indexOf(P.weapon);
     i = (i + d + list.length) % list.length;
     P.equipWeapon(list[i]);
-    Audio_.tone(700, 0.04, 'square', 0.04);
+    Audio_.play('gun_draw');
+  },
+  /* kasabanın kilisesi: saat başı çanın çaldığı yer (yoksa null) */
+  townBell(tw) { const B = this._bellB || (this._bellB = {}); if (B[tw.id] === undefined) { const b = this.world.buildings.find(q => q.town === tw.id && q.type === 'church'); B[tw.id] = b ? { x: b.door.x, y: b.door.y } : null; } return B[tw.id]; },
+  /* o türden bir önemli yer yakın mı (çiftlik, hayalet kasaba) */
+  poiNear(P, type, r) { return this.world.pois.some(p => p.type === type && dist2(P.x, P.y, p.tx * TS, p.ty * TS) < r * r); },
+  /* Açık su (deniz, büyük göl) ne kadar yakın: 0..1. Çevredeki sekiz noktanın kaçı suda (js/audio.js: dalga sesi) */
+  seaNear(P) {
+    let n = 0;
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; for (const r of [150, 300]) if (this.world.isWaterPx(P.x + Math.cos(a) * r, P.y + Math.sin(a) * r)) n++; }
+    return n < 5 ? 0 : Math.min(1, (n - 3) / 6);
   },
   /* Bir ipucunu yalnızca bir kez göster; true: gösterildi. İpucunun el kitabında bir konusu varsa o konu "yeni"
      diye işaretlenir ve ipucu oraya yönlendirir. */

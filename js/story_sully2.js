@@ -26,7 +26,7 @@ STORY_SULLY.push(
   /* 11 — Bankadan Gelen Mektup: Sully'nin senedi bir arazi şirketine satılmış. Bankaya, şerife; Jack tütün karşılığı konuşur */
   {
     t: () => Tr('Bankadan Gelen Mektup'),
-    sum: () => Tr('Sully\'nin senedi Ovalar Arazi Şirketi\'ne satılmıştı. Bankacı Pell on iki çiftliğin senedini sattığını itiraf etti; Jack tapuyu Ezra Thorne için çaldığını söyledi.'),
+    sum: () => Tr('Sully\'nin senedi Ovalar Arazi Şirketi\'ne satılmıştı. Bankacı Pell on iki çiftliğin senedini sattığını itiraf etti; Jack tapuyu Edgar Thorne için çaldığını söyledi.'),
     sub: () => Tr('İkinci Kısım · Ovanın Fiyatı'),
     startAt(S) { const R = S.ranch; return { x: R.x, y: R.y, r: 110, from: 8, to: 19, ok: (S2_) => this.day > (S2_.flags.p1Day || 0), wait: () => Tr('Sully seni yarın sabah bekliyor.'), n: () => Tr('Sully\'nin çiftliği') }; },
     awaitOn(S) { this.s2Setup(S); const R = S.ranch; this.sullyGo(R.x + 6, R.y - 4); },
@@ -58,7 +58,7 @@ STORY_SULLY.push(
         after: () => [
           ['M', Tr('Bay Sully... Ve sen. Ne kadar büyümüşsün.')],
           ['S', Tr('Senedimi kime sattın, Horace?')],
-          ['M', Tr('Yasal bir devir, Dunham. Ovalar Arazi Şirketi. Vekilleri Bay Ezra Thorne iyi fiyat verdi.')],
+          ['M', Tr('Yasal bir devir, Dunham. Ovalar Arazi Şirketi. Vekilleri Bay Edgar Thorne iyi fiyat verdi.')],
           ['P', Tr('Başka kimin senedini aldılar?')],
           ['M', Tr('...Harlow\'un kuzeyindeki on iki çiftliğin. Hacizli olanların hepsini. Sizinkini de, evlat. Babanınkini.')],
           ['S', Tr('Ve sen sormadın, neden diye.')],
@@ -267,7 +267,7 @@ STORY_SULLY.push(
         after: () => [
           ['S', Tr('Ahır ayakta. Çatısı biraz daha yamuk, o kadar.')],
           ['P', Tr('Kundakçının üstünden bu çıktı.')],
-          ['S', Tr('E.T.... Ezra Thorne. Bu kâğıtla haritayı mezat günü herkesin önüne koyacağız.')],
+          ['S', Tr('E.T.... Edgar Thorne. Bu kâğıtla haritayı mezat günü herkesin önüne koyacağız.')],
           ['S', Tr('Mezat yarın, Harlow\'da, şerif ofisinin önünde. Thorne orada olacak; Pell de.')],
         ] },
     ],
@@ -321,7 +321,7 @@ STORY_SULLY.push(
             ['P', Tr('Durun! Bu mezat bir oyun. Şu haritaya bakın: şube hattının güzergâhı. Bu şirket demiryolunun geçeceği her çiftliği topluyor!')],
             ['A', Tr('Ne diyor bu?')],
             ['P', Tr('Bu not da dün gece Sully\'nin ahırını yakan adamın cebinden çıktı: "Ahır yanınca Sully mezata razı olur. E.T."')],
-            ['M', Tr('Ezra... Bu doğru mu? Bana bir yol için arazi topladığınızı söylemiştiniz!')],
+            ['M', Tr('Edgar... Bu doğru mu? Bana bir yol için arazi topladığınızı söylemiştiniz!')],
             ['T', Tr('Bir kâğıt parçası. Herkes bir kâğıt yazabilir.')],
             ['W', Tr('Yazabilir. Ama o kâğıdı yargıca ben götüreceğim. Mezat iptal, Pell. Yargıç gelene dek hiçbir senet el değiştirmiyor.')],
             ['T', Tr('Pişman olacaksınız. Hepiniz.')],
@@ -400,7 +400,7 @@ STORY_SULLY.push(
           this.storyRaidEnd(S); S.supAt = null; S.supPt = null;
           // kontrol noktasından dönüşte Thorne bağlı, yanında
           let t = this.scnFind('thorne');
-          if (!t) { const P = this.player; t = this.scnNpcAt(P.x + 24, P.y + 6, 'town', { id: 'thorne', name: 'Ezra Thorne', look: THORNE_LOOK, opts: { hostile: true, hp: 100, weapon: null } }); t.scnSay = 'T'; t.scnSpare = true; t.state = 'tied'; t.bound = false; }
+          if (!t) { const P = this.player; t = this.scnNpcAt(P.x + 24, P.y + 6, 'town', { id: 'thorne', name: 'Edgar Thorne', look: THORNE_LOOK, opts: { hostile: true, hp: 100, weapon: null } }); t.scnSay = 'T'; t.scnSpare = true; t.state = 'tied'; t.bound = false; }
           t.scnAI = null; t.scnDeliver = S2.THORNE; t.tieT = Math.max(t.tieT || 0, 9999);
           const j = this.scnFind('jack2'); if (j) j.remove = true;
           const p = this.sDoor(this.sBld('sheriff'), 22); if (p) this.sullyGo(p.x - 14, p.y, true);
@@ -414,7 +414,7 @@ STORY_SULLY.push(
         ],
         rideDelay: 3,
         after: () => [
-          ['W', Tr('Ezra Thorne. Arazi dolandırıcılığı, kundaklama, hapishane baskını... Yargıç seni çok sevecek.')],
+          ['W', Tr('Edgar Thorne. Arazi dolandırıcılığı, kundaklama, hapishane baskını... Yargıç seni çok sevecek.')],
           ['W', Tr('Jack de bir süre daha misafirimiz. Tanıklığı bitince... bakarız.')],
           ['S', Tr('Yargıç gelecek hafta karar verirmiş. O güne dek dinlen, {ad}. Hak ettin.')],
         ] },
@@ -487,7 +487,7 @@ STORY_SULLY.push(
 
 /* İkinci kısmın hikâye tanımına eklenenleri: konuşanlar, sahne etkileşimleri, son */
 Object.assign(STORIES.sully.speakers, {
-  M: () => 'Horace Pell', T: () => 'Ezra Thorne', D: () => 'Cole Danner', A: () => Tr('Mezatçı'), O: () => Tr('Annen'), X: () => Tr('Kundakçı'), Y: () => Tr('Şerif Yardımcısı'),
+  M: () => 'Horace Pell', T: () => 'Edgar Thorne', D: () => 'Cole Danner', A: () => Tr('Mezatçı'), O: () => Tr('Annen'), X: () => Tr('Kundakçı'), Y: () => Tr('Şerif Yardımcısı'),
 });
 Object.assign(STORIES.sully, {
   intro: () => Tr`Banka ailenin toprağına el koydu; sen ovada kaldın. Babanın eski komşusu, yaşlı çiftçi Dunham Sully'nin de tapusu çalınmış; Sully'ye yardım et. Sonra bu ovanın neden birden değerlendiğini öğren.`,
@@ -586,7 +586,7 @@ Object.assign(Story, {
       j.scnSay = 'R';
       if (!free) { j.storyNpc = 's2jack'; j.state = 'sit'; }
       // Thorne: arka çadırın yanında; kaçış adımına dek kurşun işlemez
-      const t = this.scnNpcAt(C.x + 40, C.y - 46, 'town', { id: 'thorne', name: 'Ezra Thorne', look: THORNE_LOOK, ai: { k: 'stand', ang: Math.PI / 2, force: true }, opts: { hostile: true, hp: 9999, weapon: null } });
+      const t = this.scnNpcAt(C.x + 40, C.y - 46, 'town', { id: 'thorne', name: 'Edgar Thorne', look: THORNE_LOOK, ai: { k: 'stand', ang: Math.PI / 2, force: true }, opts: { hostile: true, hp: 9999, weapon: null } });
       t.scnSay = 'T'; t.scnSpare = true;
     }
   },
@@ -594,7 +594,7 @@ Object.assign(Story, {
   s2Meet(S) {
     const M = S.p2.shack;
     this.scnProp(M.x - 14, M.y + 10, 'fire');
-    const t = this.scnNpcAt(M.x - 6, M.y - 8, 'town', { id: 'thorne', name: 'Ezra Thorne', look: THORNE_LOOK, ai: { k: 'stand', talk: true }, opts: { hostile: false, hp: 9999, weapon: null } });
+    const t = this.scnNpcAt(M.x - 6, M.y - 8, 'town', { id: 'thorne', name: 'Edgar Thorne', look: THORNE_LOOK, ai: { k: 'stand', talk: true }, opts: { hostile: false, hp: 9999, weapon: null } });
     t.scnSay = 'T'; t.scnSpare = true;
   },
   /* kulak misafiri: konuşanlara yakın mısın */
@@ -692,7 +692,7 @@ Object.assign(Story, {
     a.scnSay = 'A';
     const m = this.scnNpcAt(q.x + 22, q.y - 32, 'town', { id: 'pell', name: 'Horace Pell', look: PELL_LOOK, ai: { k: 'stand', ang: Math.PI / 2 }, opts: { weapon: null } });
     m.scnSay = 'M';
-    const t = this.scnNpcAt(q.x + 18, q.y + 8, 'town', { id: 'thorne', name: 'Ezra Thorne', look: THORNE_LOOK, ai: { k: 'stand', ang: up }, opts: { hostile: false, hp: 9999, weapon: null } });
+    const t = this.scnNpcAt(q.x + 18, q.y + 8, 'town', { id: 'thorne', name: 'Edgar Thorne', look: THORNE_LOOK, ai: { k: 'stand', ang: up }, opts: { hostile: false, hp: 9999, weapon: null } });
     t.scnSay = 'T'; t.scnSpare = true;
     for (let k = 0; k < 6; k++) { const c = this.scnNpcAt(q.x - 50 + k * 20, q.y + 20 + (k % 2) * 14, 'town', { ai: { k: 'stand', ang: up }, opts: { weapon: null } }); c.scnCrowd = true; }
   },

@@ -17,7 +17,7 @@
 const Audio_ = {
   ctx: null, master: null, sfx: null, music: null, amb: null,
   noise: null, plucks: new Map(),
-  vol: { master: 0.7, sfx: 0.7, music: 0.4, amb: 0.5 },
+  vol: { master: 0.7, sfx: 0.7, music: 0.4, amb: 0.5, voice: 0.85 },
   loops: {},
   seq: null,
 
@@ -87,7 +87,7 @@ const Audio_ = {
     this.amb.gain.value = this.vol.amb;
     this.rec.gain.value = this.vol.music;
     if (this.uiBus) this.uiBus.gain.value = this.vol.sfx * 0.9;
-    if (this.voiceBus) this.voiceBus.gain.value = Math.max(this.vol.sfx, 0.6);
+    if (this.voiceBus) this.voiceBus.gain.value = this.vol.voice === undefined ? 0.85 : this.vol.voice;
     if (this.revSends) {
       this.revSends.sfx.gain.value = this.sfx.gain.value;
       this.revSends.amb.gain.value = this.amb.gain.value;
@@ -103,10 +103,17 @@ const Audio_ = {
   },
   noiseSrc() { const s = this.ctx.createBufferSource(); s.buffer = this.noise; s.loop = true; return s; },
 
+  SPEED: 5200,   // sesin hızı (piksel/sn): uzaktaki atış ve patlama önce görülür, sonra duyulur
   /* kind: pistol | repeater | rifle | shotgun | bow; x, y verilirse konumlu (uzaklık, yön, yankı) */
   shot(kind = 'pistol', v = 1, x, y) {
     if (!this.ctx || v < 0.02) return;
-    if (this.play('gun_' + kind, { vol: v, x, y }) || (kind === 'repeater' && this.play('gun_pistol', { vol: v, x, y, rate: 0.92 }))) {
+    const L0 = this.listener(), d0 = x !== undefined && L0 ? Math.hypot(x - L0.x, y - L0.y) : 0, when = d0 / this.SPEED;
+    // uzaktaki atış yakındakinin kısılmışı değildir: çatırtısı ölmüş, yankısı kalmış ayrı bir kayıt çalar
+    if (kind !== 'bow' && d0 > 620 && this.has('gun_far')) { this.play('gun_far', { vol: v * (kind === 'rifle' || kind === 'shotgun' ? 1.15 : 0.9), x, y, when, rate: kind === 'rifle' ? 0.9 : kind === 'shotgun' ? 0.82 : 1.05 }); return; }
+    if (this.play('gun_' + kind, { vol: v, x, y, when }) || (kind === 'repeater' && this.play('gun_pistol', { vol: v, x, y, rate: 0.92, when }))) {
+      // açık havada atışın ardından ovadan, kanyondan dönen uzun kuyruk (kapalı yerde yok)
+      const tail = { open: 0.22, street: 0.16, canyon: 0.5, forest: 0.18 }[this.revName];
+      if (kind !== 'bow' && tail && !this.listenerIn) this.play('gun_far', { vol: v * tail, x, y, when: when + (this.revName === 'canyon' ? 0.34 : 0.16), rate: 0.86, muffle: 2600 });
       // yakındaki silah sesi ortamı ve müziği bir an bastırır
       const L = this.listener(), d = x !== undefined && L ? Math.hypot(x - L.x, y - L.y) : 0;
       if (kind !== 'bow' && d < 500) this.duck(0.5 * (1 - d / 500) * v, 0.15, 1.6);
@@ -150,7 +157,8 @@ const Audio_ = {
   },
   boom(v = 1, x, y) {
     if (!this.ctx) return;
-    if (this.play('explosion', { vol: x !== undefined ? 1 : v, x, y })) { this.duck(0.7 * v, 0.4, 2.5); return; }
+    const L = this.listener(), when = x !== undefined && L ? Math.hypot(x - L.x, y - L.y) / this.SPEED : 0;
+    if (this.play('explosion', { vol: x !== undefined ? 1 : v, x, y, when })) { this.play('debris', { vol: v, x, y, when: when + 0.45 }); this.duck(0.7 * v, 0.4, 2.5); return; }
     const c = this.ctx, t = c.currentTime;
     const n = this.noiseSrc(); n.playbackRate.value = 0.4;
     const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
@@ -199,6 +207,7 @@ const Audio_ = {
   /* Kalp atışı (düşük sağlık): "lub" daha dolgun, "dub" daha kısa ve tiz */
   heart(v = 0.3, dub) {
     if (!this.ctx) return;
+    if (this.has('heart')) { if (!dub) this.play('heart', { vol: v * 2.2 }); return; }   // kayıtta iki vuruş birlikte
     const c = this.ctx, t = c.currentTime;
     const o = c.createOscillator(); o.type = 'sine';
     o.frequency.setValueAtTime(dub ? 78 : 64, t); o.frequency.exponentialRampToValueAtTime(dub ? 46 : 36, t + 0.12);
@@ -208,6 +217,7 @@ const Audio_ = {
   /* Öğürme (zehir): gırtlaktan gelen kısa, boğuk bir "ıhk"; alçak testere dalgası ve süzülmüş gürültü */
   retch(v = 0.2, when = 0) {
     if (!this.ctx) return;
+    if (this.play('retch', { vol: v * 4, when })) return;
     const c = this.ctx, t = c.currentTime + when;
     const o = c.createOscillator(); o.type = 'sawtooth';
     o.frequency.setValueAtTime(118, t); o.frequency.exponentialRampToValueAtTime(72, t + 0.24);
@@ -245,6 +255,7 @@ const Audio_ = {
   /* tok, sade bir "tak" (tahta vuruşu gibi): bölüm bitiş kartı (js/scenario.js) */
   tok() {
     if (!this.ctx) return;
+    if (this.play('ui_tok')) return;
     const c = this.ctx, t = c.currentTime, B = this.uiBus || this.sfx;
     this.tone(196, 0.16, 'triangle', 0.11, this.uiBus, 0, 110);
     this.tone(392, 0.07, 'sine', 0.03, this.uiBus, 0.004, 300);
@@ -292,12 +303,14 @@ const Audio_ = {
   },
   train(x, y) {
     if (!this.ctx) return;
-    if (this.play('train_whistle', { x, y })) return;
+    if (this.play('train_whistle', { x, y })) return;   // yürüyen trenin sesi: trainTick
     [0, 0.05].forEach(w => { this.tone(370, 1.2, 'sawtooth', 0.03, this.amb, w); this.tone(466, 1.2, 'sawtooth', 0.03, this.amb, w); this.tone(554, 1.2, 'sawtooth', 0.025, this.amb, w); });
   },
 
   harmonica() {
     if (!this.ctx) return 0;
+    const V = this.play('harmonica', { bus: 'sfx', rev: 0.8 });
+    if (V) { this.duck(0.5, V.src.buffer.duration * 0.8, 2, 'mus'); return V.src.buffer.duration; }
     const A = 220, n = s => A * Math.pow(2, s / 12);
     const riff = [[7, 0.3], [10, 0.3], [12, 0.6], [10, 0.3], [7, 0.3], [5, 0.6], [3, 0.3], [5, 0.3], [7, 0.9], [0, 0.3], [3, 0.3], [5, 0.3], [7, 0.3], [10, 0.6], [7, 1.2]];
     let t = 0;
@@ -352,29 +365,45 @@ const Audio_ = {
      Sinematik sahnelerin ateşi kendi düzeyiyle çalar (CINE_LOOPS) */
   FIRE_AMB: 0.05,
   /* ortam döngüsü seviyesi: örnekli döngü hazırsa o çalar, prosedürel olan susar */
-  LOOPGAIN: { wind: 0.95, rain: 1.6, fire: 3.9, water: 2.0, crickets: 1.28, crowd: 0.5, storm: 1.2 },
+  LOOPGAIN: { wind: 0.95, rain: 1.6, fire: 3.9, water: 2.0, crickets: 1.28, crowd: 0.5, storm: 1.2, meadow: 1, forest: 1, ocean: 1.3, frogs: 1, cave: 1, roof: 1.2, train: 1 },
   /* döngüye özel süzgeç: kasaba uğultusu uzaktan, duvar ardından gelir gibi boğuk (sözler seçilmez) */
   LOOPFILT: { crowd: { type: 'lowpass', f: 620, q: 0.5 } },
   setLoop(name, v) {
+    if (!this.sloops[name] && !this.loops[name]) return;
     const S = this.sloops && this.sloops[name], L = this.loops[name], t = this.ctx.currentTime;
     if (S) { S.g.gain.setTargetAtTime(v * (this.LOOPGAIN[name] || 1), t, 0.6); if (L) L.g.gain.setTargetAtTime(0, t, 0.2); return; }
     if (L) L.g.gain.setTargetAtTime(v, t, 0.4);
   },
   ambientTick(env) {
     if (!this.ctx || this.cineL) return;   // sinematik sürerken ortamı sahne belirler
-    this.setLoop('rain', env.rain * (this.sloops.rain ? 0.35 : 0.075));
+    const out = !env.indoor, dry = clamp(1 - env.rain * 1.7, 0, 1), calm = clamp(1.35 - env.wind, 0.2, 1), day = env.night ? 0 : 1, wild = env.town ? 0.25 : 1, roof = env.indoor && this.sloops.roof ? 1 : 0;
+    this.setLoop('rain', env.rain * (this.sloops.rain ? 0.35 : 0.075) * (roof ? 0.25 : 1));
+    this.setLoop('roof', roof ? env.rain * 0.3 : 0);   // içerideyken yağmur damda duyulur
     this.setLoop('wind', env.wind * 0.3);
     this.setLoop('fire', env.fire * (this.sloops.fire ? this.FIRE_AMB : this.FIRE_AMB * 0.5));
-    this.setLoop('water', env.water * 0.12);
+    this.setLoop('water', env.water * (env.sea ? 0 : 0.12));
+    this.setLoop('ocean', env.sea ? env.sea * 0.2 : 0);
     this.loops.wind.f.frequency.setTargetAtTime(300 + Math.sin(this.ctx.currentTime * 0.3) * 150, this.ctx.currentTime, 1);
     this.setLoop('storm', env.storm ? 0.25 : Math.max(0, env.wind - 0.5) * 0.3);
-    this.setLoop('crickets', env.night && !env.indoor && env.rain < 0.3 ? 0.14 * env.nature : 0);
+    this.setLoop('crickets', env.night && out && env.rain < 0.3 && !env.cold ? 0.14 * env.nature : 0);
+    this.setLoop('frogs', env.night && out && env.swamp ? 0.13 * dry : 0);
+    // gündüzün yatağı: çayırda böcek ve kuş, ormanda kuş; kar üstünde ve yağmurda susar
+    this.setLoop('meadow', out && !env.cold && !env.forest ? day * 0.11 * dry * calm * wild * (env.nature > 0.5 ? 1 : 0.55) : 0);
+    this.setLoop('forest', out && env.forest ? day * 0.13 * dry * calm * wild : 0);
     this.setLoop('crowd', env.town && !env.night ? 0.1 : env.town ? 0.04 : 0);
+    this.setLoop('cave', env.cave ? 0.16 : 0);
     // örnekli tekil ortam sesleri: kuşlar, baykuş, şahin, kurt ve çakal ulumaları (dosyası olan çalar)
     const L = this.listener(), far = (r) => L ? { x: L.x + (Math.random() * 2 - 1) * r, y: L.y + (Math.random() * 2 - 1) * r } : {};
     if (env.night && !env.indoor && Math.random() < 0.004 * env.nature) this.play('owl', far(800));
     if (!env.night && !env.town && Math.random() < 0.002) this.play('hawk', far(900));
     if (env.night && !env.wolves && !env.town && Math.random() < 0.003) this.play('coyote_howl', far(1500));
+    // yerin sesleri: sabah horoz, kasabada ve çiftlikte uzaktan köpek, çiftlikte inek, harabede karga, kasabada saat başı çan
+    const h = env.hour || 0, home = env.town || env.farm;
+    if (out && home && h > 4.6 && h < 7.5 && Math.random() < 0.012) this.play('rooster', far(700));
+    if (out && home && Math.random() < (env.night ? 0.0022 : 0.0012)) this.play('dog', far(1100));
+    if (out && env.farm && !env.night && Math.random() < 0.003) this.play('cow', far(600));
+    if (out && env.ghost && !env.night && Math.random() < 0.006) this.play('crow', far(500));
+    if (env.town && env.bell && Math.floor(h) !== this._bellH) { if (this._bellH !== undefined && h % 1 < 0.2 && h >= 7 && h < 22) this.play('church_bell', Object.assign({ vol: out ? 1 : 0.5 }, env.bell)); this._bellH = Math.floor(h); }
     // cırcır böcekleri ve kuşlar (dosyası yoksa prosedürel)
     if (!this.sloops.crickets && env.night && Math.random() < 0.08 * env.nature) {
       const f = 4200 + Math.random() * 600;
@@ -479,36 +508,47 @@ const Audio_ = {
   },
   /* Her karede çağrılır: temayı ve saloon piyanosunu yumuşakça yönetir */
   /* Yakındaki NPC'lerin, atların ve arabaların adım/toynak sesleri: kat edilen yola göre */
-  /* Motor sesi: hıza göre sıklaşan alçak, kaba patpat; uzaklıkla kısılır (gain: oyuncunun sürdüğü otomobilde daha belirgin) */
+  /* Sürdürülen ses: çağrıldıkça çalar, çağrılmayınca kendiliğinden söner (motor, araba tekerleği, makara, yürüyen tren).
+     id: sesin sahibi (nesne ya da ad); vol, rate her çağrıda yumuşakça değişir. Uzaklık, yön ve duvar da izlenir. */
+  holds: new Map(),
+  hold(id, name, vol, rate = 1, x, y) {
+    if (!this.ctx || !this.has(name)) return null;
+    const M = (this.man && this.man[name]) || {}, L = this.listener(), t = this.ctx.currentTime;
+    let v = vol * (M.vol === undefined ? 1 : M.vol), pan = 0, cut = 18000;
+    if (x !== undefined && L) {
+      const dx = x - L.x, d = Math.hypot(dx, y - L.y), mx = M.dist || 420, ref = Math.min(120, mx * 0.25);
+      v *= d >= mx ? 0 : (d <= ref ? 1 : Math.pow(ref / d, 1.1)) * Math.min(1, (mx - d) / (mx * 0.25)); pan = clamp(dx / 340, -1, 1) * 0.7; cut = 18000 * Math.pow(1 - Math.min(1, d / mx), 1.4) + 700;
+      const W = typeof G !== 'undefined' && G.world, sb = W && W.buildingAtPx(x, y); if ((sb || null) !== (G.insideB || null)) { cut = Math.min(cut, 900); v *= 0.5; }
+    }
+    let H = this.holds.get(id) && this.holds.get(id)[name];
+    if (!H) {
+      if (v < 0.004) return null;
+      const c = this.ctx, src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner ? c.createStereoPanner() : null, B = this.bank[name];
+      src.buffer = B.bufs[0]; src.loop = true; f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = cut; g.gain.value = 0; src.connect(f); f.connect(g); if (p) { g.connect(p); p.connect(this.sfx); } else g.connect(this.sfx);
+      src.playbackRate.value = rate; src.start(t, Math.random() * src.buffer.duration * 0.9); H = { src, f, g, p }; const m = this.holds.get(id) || {}; m[name] = H; this.holds.set(id, m);
+    }
+    H.at = this.clock; H.g.gain.setTargetAtTime(v, t, 0.07); H.src.playbackRate.setTargetAtTime(rate, t, 0.09); H.f.frequency.setTargetAtTime(cut, t, 0.1); if (H.p) H.p.pan.setTargetAtTime(pan, t, 0.1);
+    return H;
+  },
+  holdTick() {
+    for (const [id, m] of this.holds) {
+      for (const n in m) if (this.clock - m[n].at > 0.2) { const H = m[n], t = this.ctx.currentTime; H.g.gain.cancelScheduledValues(t); H.g.gain.setTargetAtTime(0, t, 0.09); try { H.src.stop(t + 0.5); } catch (e) {} delete m[n]; }
+      if (!Object.keys(m).length) this.holds.delete(id);
+    }
+  },
+  /* Motor: gerçek motor kaydının döngüsü, devrine göre incelir ve gürleşir (gain: oyuncunun sürdüğü otomobilde belirgin) */
   // rev: motorun devri (0..1; js/driving.js); verilmezse hızdan
   engineTick(e, dt, spd, x, y, gain = 1, rev) {
-    if (!this.ctx) return;
-    const L = this.listener(), d = L ? Math.hypot(x - L.x, y - L.y) : 0;
-    if (d > 320) return;
-    e._eng = (e._eng || 0) + dt * (rev === undefined ? 5 + spd * 0.09 : 6 + rev * 17);
-    if (e._eng < 1) return;
-    e._eng = 0;
-    this.tone(rev === undefined ? 44 + spd * 0.2 + Math.random() * 6 : 42 + rev * 46 + Math.random() * 6, 0.07, 'sawtooth', 0.03 * gain * (1 - d / 320), this.sfx);
+    const r = rev === undefined ? clamp(0.14 + spd / 210, 0.14, 1) : clamp(rev, 0.1, 1.2);
+    this.hold(e, 'car_engine', (0.34 + r * 0.5) * (gain > 1 ? 1 : 0.7), 0.72 + r * 0.78, x, y);
   },
-  /* Kayan lastik: toprakta hışırtı, taş ve asfaltta ince bir çığlık */
-  skidTick(e, dt, k, hard, x, y) {
-    if (!this.ctx) return;
-    e._skd = (e._skd || 0) + dt;
-    if (e._skd < 0.09) return;
-    e._skd = 0;
-    const L = this.listener(), d = L ? Math.hypot(x - L.x, y - L.y) : 0;
-    if (d > 320) return;
-    const c = this.ctx, t = c.currentTime, n = this.noiseSrc(), f = c.createBiquadFilter(), g = c.createGain();
-    f.type = 'bandpass'; f.frequency.value = (hard ? 1500 : 620) * (0.9 + Math.random() * 0.2); f.Q.value = hard ? 5 : 0.9;
-    this.env(g, t, 0.02, (hard ? 0.09 : 0.07) * k * (1 - d / 320), 0.13);
-    n.connect(f); f.connect(g); g.connect(this.sfx); n.start(t, Math.random()); n.stop(t + 0.18);
-  },
-  /* Korna: boğuk, aşağı kayan "ööt" */
-  horn(x, y) {
-    if (!this.ctx) return;
-    const L = this.listener(), d = L ? Math.hypot(x - L.x, y - L.y) : 0;
-    this.tone(220, 0.32, 'square', 0.06 * Math.max(0.15, 1 - d / 340), this.sfx, 0, 180);
-  },
+  /* Kayan lastik: toprakta hışırtı, taş ve asfaltta daha tiz */
+  skidTick(e, dt, k, hard, x, y) { this.hold(e, 'car_skid', Math.min(1, k) * (hard ? 0.9 : 0.75), hard ? 1.25 : 0.92, x, y); },
+  horn(x, y) { this.play('car_horn', { x, y }); },
+  /* Araba tekerleği: tahta gıcırtısı ve demir çember, hızla sıklaşır */
+  wheelTick(e, spd) { if (spd > 6) this.hold(e, 'cart_roll', clamp(0.25 + spd / 190, 0, 1), clamp(0.72 + spd / 260, 0.7, 1.35), e.x, e.y); },
+  /* Yürüyen tren: buhar ve ray, hızla sıklaşır; istasyonda alçak bir tıslama kalır */
+  trainTick(T_, x, y) { const k = clamp((T_.spd || 0) / 170, 0, 1); this.hold(T_, 'train_run', 0.22 + k * 0.78, 0.66 + k * 0.5, x, y); },
   footTick(e, dt) {
     // motorlu taşıt: sürücüsü varken motor çalışır (dururken rölantide)
     if (e.motor) { if (e._sx !== undefined && e.driver && !e.driverEnt) { const sp = Math.hypot(e.x - e._sx, e.y - e._sy) / Math.max(dt, 0.001); if (sp < 400) this.engineTick(e, dt, sp, e.x, e.y); } e._sx = e.x; e._sy = e.y; return; }
@@ -519,7 +559,7 @@ const Audio_ = {
     const hoof = e.kind === 'horse' || e.kind === 'wagon' || !!e.mounted, sp = d / Math.max(dt, 0.001);
     if (!this.has(hoof ? 'hoof_dirt' : 'step_dirt')) return;   // örneği yoksa uzaktaki adımlar sessiz
     // atlar: hız kare kare oynar, yumuşatılmış hızla yürüyüş ritmi (adım, tırıs, eşkin, dörtnala)
-    if (hoof) { e._sps = (e._sps || sp) + (sp - (e._sps || sp)) * Math.min(1, dt * 6); this.hoofTick(e, dt, e._sps, e.x, e.y, 0.7); return; }
+    if (hoof) { e._sps = (e._sps || sp) + (sp - (e._sps || sp)) * Math.min(1, dt * 6); this.hoofTick(e, dt, e._sps, e.x, e.y, 0.7); if (e.kind === 'wagon') this.wheelTick(e, e._sps); return; }
     e._fa += d;
     const stride = hoof ? (sp > 110 ? 30 : 20) : (sp > 60 ? 16 : 12);
     if (e._fa < stride) return;
@@ -558,6 +598,7 @@ const Audio_ = {
     this.clock += dt;
     if (!this.ctx) return;
     this.envUpdate(dt);
+    if (this.holds.size) this.holdTick();
     // saloon piyanosu
     const P = this.track('piano', true);
     this.pianoHold = Math.max(0, this.pianoHold - dt);
@@ -724,15 +765,17 @@ Object.assign(Audio_, {
     const P = REVERBS[name], c = this.revOut.context, sr = c.sampleRate, len = Math.floor(sr * P.len);
     const buf = c.createBuffer(2, len, sr);
     for (let ch = 0; ch < 2; ch++) {
-      const d = buf.getChannelData(ch);
-      let lpv = 0; const a = Math.exp(-2 * Math.PI * P.lp / sr);
+      const d = buf.getChannelData(ch), pre = P.early[0] * 0.8, end = P.lp * 0.32;
+      let lpv = 0, a = 0;
       for (let i = 0; i < len; i++) {
-        const t = i / sr, e = Math.exp(-t * P.decay) * Math.min(1, t / 0.008);
-        lpv = lpv * a + (Math.random() * 2 - 1) * (1 - a);    // basit alçak geçiren: kuyruk koyulaşır
-        d[i] = lpv * e * 2.2;
+        const t = i / sr;
+        // gerçek yerde tizler havada ve duvarda önce ölür: süzgeç kuyruk boyunca kapanır (her 64 örnekte bir)
+        if (!(i & 63)) a = Math.exp(-2 * Math.PI * (end + (P.lp - end) * Math.exp(-t * P.decay * 1.4)) / sr);
+        lpv = lpv * a + (Math.random() * 2 - 1) * (1 - a);
+        d[i] = lpv * Math.exp(-t * P.decay) * Math.min(1, Math.max(0, t - pre) / 0.02) * 2.4;
       }
-      // erken yansımalar (sağ ve sol kanalda biraz farklı)
-      P.early.forEach((tm, k) => { const i = Math.floor((tm * (1 + (ch ? 0.07 : -0.05) * (k + 1))) * sr); if (i < len) d[i] += (0.7 - k * 0.12) * (ch ? 0.9 : 1); });
+      // erken yansımalar: her biri birkaç milisaniyeye yayılır (tek örneklik tık sesi olmaz), sağda ve solda farklı
+      P.early.forEach((tm, k) => { const n = 9 + k * 5, i0 = Math.floor(tm * (1 + (ch ? 0.07 : -0.05) * (k + 1)) * sr); for (let q = 0; q < n; q++) { const i = i0 + Math.floor(Math.random() * sr * 0.0035 * (k + 1)); if (i < len) d[i] += (Math.random() < 0.7 ? 1 : -1) * (0.7 - k * 0.12) * (ch ? 0.9 : 1) / Math.sqrt(n) * 0.9; } });
     }
     return (this.irs[name] = buf);
   },
@@ -910,7 +953,7 @@ Object.assign(Audio_, {
   },
 
   /* ---- ortam döngüleri (örnekli): hazır olunca prosedürel döngünün yerini alır ---- */
-  LOOPMAP: { wind: 'amb_wind', rain: 'amb_rain', fire: 'amb_fire', water: 'amb_river', crickets: 'amb_crickets', crowd: 'amb_crowd', storm: 'amb_wind_strong' },
+  LOOPMAP: { wind: 'amb_wind', rain: 'amb_rain', fire: 'amb_fire', water: 'amb_river', crickets: 'amb_crickets', crowd: 'amb_crowd', storm: 'amb_wind_strong', meadow: 'amb_meadow', forest: 'amb_forest', ocean: 'amb_ocean', frogs: 'amb_frogs', cave: 'amb_cave', roof: 'amb_roof', train: 'amb_train' },
   loopReady(nm) {
     const key = Object.keys(this.LOOPMAP).find(k => this.LOOPMAP[k] === nm);
     if (!key) return;
@@ -930,7 +973,7 @@ Object.assign(Audio_, {
      water, crickets, crowd, rain, storm, piano, pianoMuf } (oyun içi düzeylerle aynı ölçek). Sahnenin tekil sesleri
      (düdük, nal, adım, uluma) sinematik zamanına göre cineSfx ile çalar. Sinematik bitince ya da geçilince tekil
      sesler ve seslendirme susar, ortam yeniden oyuna geçer. */
-  CINE_LOOPS: ['rain', 'wind', 'fire', 'water', 'storm', 'crickets', 'crowd'],
+  CINE_LOOPS: ['rain', 'wind', 'fire', 'water', 'storm', 'crickets', 'crowd', 'meadow', 'forest', 'ocean', 'frogs', 'cave', 'roof', 'train'],
   /* music: { start: temanın sinematik başındaki düzeyi (0: kısılır), at: ana temanın yükseldiği an, from: temanın neresinden,
      vol, fade: yükselme süresi } (js/cinema.js S.sound.music) */
   cineStart(amb, music) {
@@ -983,9 +1026,9 @@ Object.assign(Audio_, {
     return this.vo.ready;
   },
   voHas(key, lang) { const m = this.vo.man; return !!(m && m[lang] && m[lang].includes(key)); },
-  /* dosya kimliği: cinsiyete özel kayıt varsa o (oyuncunun satırları), yoksa ortak kayıt. Satırın o dilde kaydı
-     yoksa İngilizce karşılığının kaydı çalar (şimdilik yalnızca İngilizce seslendirme var: Türkçe oyunda da
-     İngilizce ses, altyazı Türkçe). Hiçbiri yoksa null. */
+  /* dosya kimliği: cinsiyete özel kayıt varsa o (oyuncunun satırları), yoksa ortak kayıt. O dilde hiç seslendirme yoksa
+     İngilizce karşılığın kaydı çalar; dilin kendi kayıtları varsa eksik satır sessiz kalır (altyazı): bir konuşmanın
+     içinde iki dil birbirine karışmasın. Hiçbiri yoksa null. */
   voId(text, lang, sex) {
     const one = (t, l) => {
       const key = this.voiceKey(t);
@@ -993,7 +1036,7 @@ Object.assign(Audio_, {
       return this.voHas(key, l) ? l + '/' + key : null;
     };
     const id = one(text, lang);
-    if (id || lang === 'en') return id;
+    if (id || lang === 'en' || (this.vo.man && (this.vo.man[lang] || []).length)) return id;
     const en = typeof I18N !== 'undefined' && I18N.packs.en && I18N.packs.en.t[text];
     return en ? one(en, 'en') : null;
   },

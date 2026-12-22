@@ -19,7 +19,7 @@
 const RUIN_NOTES = {
   hr_saloon: () => [Tr("Abner Cole'un Defteri"), Tr('Pazartesi. Şehirden gelen doktor kasabayı karantinaya aldı: kimse giremez, kimse çıkamaz. Yük arabası da artık gelmiyor.<br><br>Salı. Kasadakileri ve kendi birikimimi kilere indirdim, demir kasaya kilitledim. Kapağın üstüne çatıdan düşen kirişi yığdım; yağmacı gelirse oraya bakmaz.<br><br>Çarşamba. Öksürük bende de başladı. Aşağısı serin, biraz orada uzanacağım.')],
   hr_abner: () => [Tr('Kilerdeki Son Satırlar'), Tr('Kiriş kaydı, kapağın üstüne oturdu. İtiyorum, kıpırdamıyor. Fenerin yağı bitmek üzere.<br><br>Bunu kim bulursa: kasadaki para helali hoş olsun. Yeter ki Hollow Rock\'u unutturmasın. — A. C.')],
-  hr_store: () => [Tr('Kinin Siparişi'), Tr('Ezra Vance\'ten kasaba doktoruna: Kinin bitti. Son kutuyu Whitlock\'ların çocuğuna verdim. Yük arabası yolda kaldı diyorlar, arabacı da hastalanmış. Elimde sabun, mum ve dua kaldı. Bir sandık daha bulabilirsen kapının önüne bırak; parasını tezgâhın çekmecesinden al.')],
+  hr_store: () => [Tr('Kinin Siparişi'), Tr('Silas\'tan kasaba doktoruna: Kinin bitti. Son kutuyu Whitlock\'ların çocuğuna verdim. Yük arabası yolda kaldı diyorlar, arabacı da hastalanmış. Elimde sabun, mum ve dua kaldı. Bir sandık daha bulabilirsen kapının önüne bırak; parasını tezgâhın çekmecesinden al.')],
   hr_hotel: () => [Tr('Otel Misafir Defteri'), Tr('Oda 1: Bay Pruitt, tohum satıcısı. Erken ayrıldı.<br>Oda 3: Bay ve Bayan Whitlock. Ateşleri var, doktor çağrıldı.<br>Oda 2: Abner Cole\'un kuzeni; kalacak yeri yok, ücret alınmadı.<br>Oda 4: boş.<br><br>Sonraki sayfalar boş. Son satırın mürekkebi dağılmış.')],
   hr_house: () => [Tr('Yastığın Altındaki Mektup'), Tr('Sevgili kız kardeşim, humma bu kasabada her evi dolaştı. Harlan\'ı geçen salı kilisenin arkasına gömdük. Küçük Ellie öksürmeyi bıraktı, şükür. Yarın ilk arabayla doğuya, senin yanına geliyoruz. Sandıktaki armonikayı ona sen verirsin. — Martha')],
   hr_fort: () => [Tr('Kale Komutanlığına Emir'), Tr('Sterling Kalesi komutanlığına: Garnizon ay sonunda nehir boyundaki yeni karakola nakledilecektir. Barut deposu kapatılacak, maaş sandığı ilk konvoyla gönderilecektir. Kale boşaltıldıktan sonra kimse geride kalmayacaktır. — Bölge Komutanı')],
@@ -230,7 +230,7 @@ const RuinSystems = {
   searchFx(o, i) {
     const W = this.world, x = (i % WW) * TS + 8, y = Math.floor(i / WW) * TS + 8;
     W.invalidateChunkAt(x, y, true);
-    if (o === O.CRATE || o === O.HOMECHEST) { if (!Audio_.play('hit_wood', { vol: 0.6, rate: 1.3 })) Audio_.thud(0.3); }
+    if (o === O.CRATE || o === O.HOMECHEST) { Audio_.play('chest') || Audio_.thud(0.3); }
     else Audio_.play('door_open', { vol: 0.35, rate: o === O.WARDROBE || o === O.CABINET ? 0.9 : 1.6 });
     for (let k = 0; k < 6; k++) { const p = this.parts && this.parts.add('dust', x + rnd(-6, 6), y + rnd(-4, 4), rnd(-10, 10), rnd(-14, -4), rnd(0.6, 1.2), 1.5, '#b8a888'); if (p) { p.vz = rnd(8, 20); p.z = rnd(4, 12); } }
   },

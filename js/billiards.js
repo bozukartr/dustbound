@@ -237,7 +237,7 @@ Object.assign(UI, {
       const cue = st.balls[0], v = BL.VMAX * clamp(pow, 0.05, 1);
       cue.vx = Math.cos(st.ang) * v; cue.vy = Math.sin(st.ang) * v;
       st.potted = []; st.hit = false; st.phase = 'roll'; st.pull = 0; st.charge = 0;
-      Audio_.tone(700 + pow * 500, 0.035, 'triangle', 0.05 + pow * 0.05);
+      Audio_.play('pool_hit', { vol: 0.5 + pow * 0.7, rate: 0.82 });
       hud();
     };
     // atış bitti: sokulan toplar puan, beyaz düştüyse sıra döner
@@ -245,7 +245,6 @@ Object.assign(UI, {
       const who = st.turn, scratch = st.potted.some(p => p.cue), n = st.potted.filter(p => !p.cue).length;
       st.score[who] += n;
       if (scratch) BL.respot(st);
-      if (n) Audio_.tone(520, 0.08, 'sine', 0.04, null, 0, 680);
       if (st.score[who] >= BL.WIN || st.balls.every(q => q.cue || q.in)) { finish(st.score[0] > st.score[1] || (st.score[0] === st.score[1] && who === 0)); return; }
       if (n && !scratch) say(who === 0 ? Tr`Güzel! ${n} top soktun, yine sen vur.` : Tr`${escapeHtml(st.opp)} ${n} top soktu, yine o vuruyor.`);
       else {
@@ -284,9 +283,9 @@ Object.assign(UI, {
         const H = 1 / 480;
         for (let t = 0; t < Math.min(dt, 0.05); t += H) BL.step(st, H);
         const S = st.snd;
-        if (S.click > 20) Audio_.tone(1700 + rnd(-200, 200), 0.018, 'square', Math.min(0.05, S.click / 9000));
-        if (S.cush > 40) Audio_.tone(160, 0.04, 'triangle', Math.min(0.05, S.cush / 8000));
-        if (S.pot) Audio_.thud(0.18);
+        if (S.click > 20) Audio_.play('pool_hit', { vol: clamp(S.click / 260, 0.12, 1.1) });
+        if (S.cush > 40) Audio_.thud(clamp(S.cush / 1600, 0.03, 0.16));
+        if (S.pot) Audio_.play('pool_pot') || Audio_.thud(0.18);
         S.click = S.cush = S.pot = 0;
         if (!BL.moving(st)) settle();
       } else if (st.phase === 'ai') {

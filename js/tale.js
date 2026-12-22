@@ -108,13 +108,14 @@ const TaleSystems = {
   taleHit(k, note = k) { const T = this.tale; if (T.tr[k] === undefined) { T.tr[k] = this.day; T.trDay = this.day; } if (note) this.taleNote(note); },
   taleNote(k) {
     const T = this.tale; if (!T || T.nt.some(n => n[0] === k)) return;
-    T.nt.push([k, this.day]); T.fresh = 1; UI.feed(Tr`✒️ İsimler defterine bir not düştün (${Input.glyph('journal')})`);
+    T.nt.push([k, this.day]); T.fresh = 1; if (T.nt.length >= 15) this.unlock('tale_book'); UI.feed(Tr`✒️ İsimler defterine bir not düştün (${Input.glyph('journal')})`);
   },
   taleProof(k) { const T = this.tale; if (T.pf[k] === undefined) T.pf[k] = this.day; if (k === 'sayfa') { this.talePaper('sayfa', 1); this.taleNote('sayfa'); } else if (k === 'tutanak') this.taleNote('tutanak'); else if (k === 'reyes') this.taleNote('kinin'); },
   /* kâğıt: card ile ekranın kenarında kısa süre durur (oyun durmaz), yoksa okuma penceresi */
   talePaper(k, card) {
     const T = this.tale, [t, x] = TALE_PAPER[k](); if (!T.papers.includes(k)) T.papers.push(k);
     Audio_.play('paper', { vol: 0.6 }) || Audio_.ui('pick');
+    if (k === 'son') { const v = x.replace(/<br>/g, ' ').replace(/\s+/g, ' '); Audio_.voPreload(v, I18N.lang).then(() => Audio_.voice(v, I18N.lang, { rev: 0 })); }   // kapalı mektubu yazanın sesi okur
     if (card || this.tk && this.tk.film) UI.taleCard(t, x, 9); else UI.info(t, `<p class="note">${x}</p>`);
   },
 
@@ -465,7 +466,7 @@ const TaleSystems = {
     return false;
   },
   taleFound() {
-    const T = this.tale; T.stone = this.day; T.trDay = this.day; T.q = T.q.filter(q => q.k !== 'don'); const after = () => { this.taleNote('tas'); this.saveGame(true); };
+    const T = this.tale; T.stone = this.day; T.trDay = this.day; T.q = T.q.filter(q => q.k !== 'don'); const after = () => { this.taleNote('tas'); this.unlock('tale_stone'); this.saveGame(true); };
     if (Film.can() && Film.has('tas')) Film.play('tas').then(after, after); else { this.taleThink(Tr`Taşta benim adım yazıyor. ${this.player.name}. 1872 – 4 Temmuz 1876.`); after(); }
   },
   taleStoneActs(plot) {
@@ -500,7 +501,7 @@ const TaleSystems = {
     return acts;
   },
   taleConfront(k, e) {
-    const p = TALE_PEOPLE[k], T = this.tale, fin = () => { T.met[k] = T.met[k] || this.day; T.tr[k] = T.tr[k] === undefined ? this.day : T.tr[k]; this.taleNote(p.note); if (!T.fate[k]) this.taleFate(k, 'sus'); if (k === 'reddick' && T.fate.reddick === 'ates' && e && !e.dead) { e.hurt(999, 'story'); } this.saveGame(true); };
+    const p = TALE_PEOPLE[k], T = this.tale, fin = () => { T.met[k] = T.met[k] || this.day; if (Object.keys(TALE_PEOPLE).every(q => T.met[q])) this.unlock('tale_five'); T.tr[k] = T.tr[k] === undefined ? this.day : T.tr[k]; this.taleNote(p.note); if (!T.fate[k]) this.taleFate(k, 'sus'); if (k === 'reddick' && T.fate.reddick === 'ates' && e && !e.dead) { e.hurt(999, 'story'); } this.saveGame(true); };
     if (Film.can() && Film.has('yuz')) { Film.play('yuz', { who: k, key: p.key, e }).then(fin, fin); return; }
     this.taleTalk(p.key, { e, done: fin });
   },
@@ -594,7 +595,7 @@ const TaleSystems = {
   taleBuried(e) {
     const T = this.tale, s = this.taleStone(), P = this.player, by = dist(P.x, P.y, s[0], s[1]) < 170; T.body = null; T.meDay = this.day + Math.max(2, Math.round(this.dpy / 2)); this.taleNote('silasOldu'); this.addHonor(8);
     if (!by) { T.gone2 = 1; this.taleThink(Tr('Burası rüzgârın altı.')); return; }
-    const set = (x) => () => { T.grave2 = { x, y: this.year }; this.taleWorld(); this.saveGame(true); };
+    const set = (x) => () => { T.grave2 = { x, y: this.year }; this.unlock('tale_last'); this.taleWorld(); this.saveGame(true); };
     this.taleTalk('-', { far: 1, delay: 1.6, nodes: [() => this.taleThink(Tr('Taşına ne yazayım?')), ['-', 2.4], { ask: [{ t: Tr('Dükkâncı.'), go: [set(Tr('Dükkâncı.'))] }, { t: Tr('Sözünü tuttu.'), go: [set(Tr('Sözünü tuttu.'))] }, { t: Tr('Sabah oldu.'), go: [set(Tr('Sabah oldu.'))] }] }] });
   },
 

@@ -330,7 +330,7 @@ const FirmSystems = {
     let n = 0;
     for (const it of this.cratesNear(b)) { if (c.done >= c.n) break; if (it.g !== c.g) continue; this.crateTake(it); c.done++; n++; }
     if (!n) { UI.feed(Tr`Yanında ${GOODS[c.g].n} yok.`, 'warn'); return false; }
-    Audio_.thud(0.3); this.conProgress(c, n);
+    Audio_.play('crate') || Audio_.thud(0.3); this.conProgress(c, n);
     return true;
   },
   conProgress(c, n, who) {

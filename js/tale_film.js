@@ -51,7 +51,7 @@
     const lk = night ? Object.assign({}, NIGHT, { exposure: 1.25, env: Object.assign({}, L.night.env, { ambK: 0.16 }) }) : Object.assign({}, L.day, ROOM, { sun: [S.sunAz || 128, 34] }); S.look = lk;
     const gz = S.z(ax, ay), kx = cl(ax + side * 34, x0 + 4, x1 - 4), ky = cl((ay + by) / 2 + 10, y0, y1); S.light(kx, ky, gz + 33, { r: night ? 105 : 128, c: night ? [1.0, 0.62, 0.30] : [1.0, 0.86, 0.66], k: night ? 1.35 : 0.8, flick: night ? 1 : 0 });
     S.light(cl(ax - side * 30, x0 + 4, x1 - 4), cl(ay - 2, y0, y1), gz + 36, { r: 80, c: night ? [0.30, 0.40, 0.62] : [0.62, 0.72, 0.92], k: 0.5, flick: 0 });
-    S.amb = night ? { wind: 0.10, crickets: 0.06 } : { wind: 0.03, crowd: 0.018 };
+    S.amb = night ? { wind: 0.10, crickets: 0.06 } : { wind: 0.025, crowd: 0.02, meadow: 0.015 };
     const T0 = 3.0; S.shot(T0, (t, u) => { const w = cams.W(t); return Object.assign(w, { fov: 46 - 3 * E(u) }); });
     S.cue(0.5, store ? 'step_wood' : 'door_open', { vol: 0.5 }); S.cue(1.5, 'step_wood', { vol: 0.35 }); S.cue(2.0, 'step_wood', { vol: 0.3 }); if (!night) S.cue(1.2, 'bird', { vol: 0.14 });
     let turn = 1e9, shot = 1e9; const top = gz + (b.type === 'church' ? 13 : 12.4), mx = ax + (bx - ax) * 0.42, my = ay + (by - ay) * 0.42;
@@ -119,7 +119,7 @@
     // yüzü
     S.shot(5.4, (t, u) => { const h = me.head; return { eye: [h[0] + 9, h[1] - 1.4, h[2] - 20 + 1.6 * u], at: [h[0], h[1] - 0.8, h[2]], fov: 23, look: { dof: 1.5, focus: 21 } }; });
     S.shot(5.0, (t, u) => { const A = { eye: S.pt(ST[0] - 12, ST[1] + 34, 27), at: S.pt(X, Y, 9), fov: 36, look: { dof: 0.4, focus: 52 } }; return S.glide(A, S.gameCam(), u); }, { enter() { P.x = ST[0]; P.y = ST[1]; P.ang = -Math.PI / 2; if (P.riding) P.dismount(); } });
-    S.amb = { wind: 0.22 }; for (let k = 0; k < 9; k++) S.cue(4.0 + k * 1.28, 'step_dirt', { vol: 0.35 - k * 0.012 }); S.cue(11, 'hawk', { vol: 0.12, rev: 1 }); S.cue(19, 'crow', { vol: 0.16, rev: 1 });
+    S.amb = { wind: 0.20, meadow: 0.045 }; for (let k = 0; k < 9; k++) S.cue(4.0 + k * 1.28, 'step_dirt', { vol: 0.35 - k * 0.012 }); S.cue(11, 'hawk', { vol: 0.12, rev: 1 }); S.cue(19, 'crow', { vol: 0.16, rev: 1 });
   });
 
   /* ================= ateşin başı ================= */
@@ -154,7 +154,7 @@
         const t0 = S.dur, D = Object.assign({}, L.dawn, { sun: [98, 6], fogD: 2300, mtn: [0.045, 1.9, 0], cloud: 0.5 });
         S.shot(11.5, (t, u) => ({ eye: [F.x - 44 - 70 * E(u), z + 22 + 22 * E(u), F.y - 30 - 46 * E(u)], at: [F.x + 12, z + 13, F.y + 10], fov: 40, look: { dof: 0.3, focus: 70 + 60 * u } }), { cut: 'dip', dipD: 1.5, hour: 5.7, look: D });
         S.lines.push(Object.assign({ at: t0 + 4.2, t: t0 + 4.2, who: null, dir: {}, x: Tr('Günün sonunda geriye bir isim kalır.'), vt: Tr('Günün sonunda geriye bir isim kalır.'), text: Tr('Günün sonunda geriye bir isim kalır.'), env: null, d: 4.4 })); S.cues.push({ at: t0 + 1.6, name: 'bird', o: { vol: 0.4 } }, { at: t0 + 2.6, name: 'train_whistle', o: { vol: 0.12, rev: 1 } }, { at: t0 + 6.5, name: 'bird', o: { vol: 0.35 } });
-        S.music = { start: 0, at: t0 + 1.0, from: 0, vol: 0.9, fade: 5 }; S.ambAt = (t) => (t > t0 ? { wind: 0.09, crickets: 0.02, fire: 0.10 } : { wind: 0.07, crickets: 0.09, fire: 0.26 });
+        S.music = { start: 0, at: t0 + 1.0, from: 0, vol: 0.9, fade: 5 }; S.ambAt = (t) => (t > t0 ? { wind: 0.09, crickets: 0.015, meadow: 0.07, fire: 0.10 } : { wind: 0.07, crickets: 0.09, fire: 0.26 });
         S.shot(4.6, (t, u) => S.glide({ eye: [F.x - 114, z + 44, F.y - 76], at: [F.x + 12, z + 13, F.y + 10], fov: 40, look: { dof: 0.3, focus: 130 } }, S.gameCam(), u), { look: D, enter() { const P = G.player; P.x = F.px; P.y = F.py + 6; P.ang = Math.PI; } });
       },
     });
@@ -173,7 +173,7 @@
     S.shot(3.4, (t) => ({ eye: at(sAt(S.t) - 62 + t * 5, 74, 27), at: at(sAt(S.t) - 44 + t * 4, 0, 15), fov: 40, look: { dof: 0.3, focus: 80, shutter: 0.7 } }));
     S.shot(3.8, (t, u) => { const e = at(sAt(3.6 + 3.4) + 40, 70, 34 + 6 * u), q = at(sAt(S.t) + 60, 0, 14); return { eye: e, at: q, fov: 34, look: { dof: 0.25, focus: 220 } }; });
     if (o.name) S.card(7.6, 3.0, `<small>${escapeHtml(o.sub || '')}</small>${escapeHtml(o.name)}`, 'place');
-    S.amb = { wind: 0.10, crickets: h < 5 || h > 20 ? 0.05 : 0, train: 0.5 }; S.cue(0.5, 'train_whistle', { vol: 0.42, rev: 0.6 }); S.cue(7.4, 'train_whistle', { vol: 0.16, rev: 1 }); for (let k = 0; k < 30; k++) { S.cue(0.9 + k * 0.31, 'step_wood', { vol: 0.10, rate: 0.62 }); S.cue(0.98 + k * 0.31, 'step_wood', { vol: 0.07, rate: 0.68 }); }
+    S.amb = { wind: 0.10, crickets: h < 5 || h > 20 ? 0.05 : 0, train: 0.2 }; S.cue(0.5, 'train_whistle', { vol: 0.42, rev: 0.6 }); S.cue(7.4, 'train_whistle', { vol: 0.16, rev: 1 });
   });
 
   /* ================= bir kış sabahı ================= */

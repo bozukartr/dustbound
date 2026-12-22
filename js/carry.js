@@ -35,7 +35,7 @@ const CarrySystems = {
     if (i >= 0) this.ents.splice(i, 1);
     P.carry = e; P.crouch = false; e.die = null;
     Juice.lift(P, e);   // eğilip kaldırır, omzuna alır (js/juice.js)
-    Audio_.thud(0.25);
+    Audio_.play(e.kind === 'crate' ? 'crate' : 'cloth', { vol: 0.7, rate: 1.1 }) || Audio_.thud(0.25);
     this.hintOnce('carry', Tr`Yük taşırken koşamaz ve silah kullanamazsın. ${Input.glyph('interact')} ile yere bırakabilir, atının yanındayken <b>eyere yükleyebilirsin</b>. Aranan suçluları şerif ofisine, postları ve leşleri kasap ya da tuzakçıya götür.`, 10);
   },
   /* Yükü dünyaya geri koy (x, y verilmezse oyuncunun önüne) */
@@ -106,7 +106,7 @@ const CarrySystems = {
     e.remove = true;
     this.parts.burst('splash', P.x + Math.cos(P.ang) * 10, P.y + Math.sin(P.ang) * 10, 8, 25, 0.7, 3);
     Phys.splash(P.x + Math.cos(P.ang) * 12, P.y + Math.sin(P.ang) * 12, null, 0.85);
-    Audio_.tone(160, 0.25, 'sine', 0.06, null, 0, 70);
+    Audio_.play('splash', { x: P.x, y: P.y });
     UI.feed(e.kind === 'npc' ? Tr('Ceset suyun dibini boyladı.') : Tr('Leşi suya attın.'));
   },
 
@@ -173,7 +173,7 @@ const CarrySystems = {
     P.rope = P.ropeSim = null;
     a.mv = a.spd = 0;
     a.state = 'tied'; a.tieT = rnd(150, 220) + this.skill('hunting') * 10;
-    Audio_.tone(260, 0.1, 'triangle', 0.05);
+    Audio_.play('rope', { x: a.x, y: a.y });
     this.skillXp('hunting', 2);
   },
   /* Atlı birini eyerden çek: yere düşer, atı olduğu yerde kalır */
@@ -205,7 +205,6 @@ const CarrySystems = {
     e.state = 'tied'; e.tieT = rnd(110, 170) + this.skill('survival') * 8; e.wrig = 0; e.aggro = false; e.anim = null;
     Audio_.play('rope', { x: e.x, y: e.y });
     e.say(pick([Tr('Bunu ödeyeceksin!'), Tr('Çöz beni!'), Tr('Hmmf!')]), 2);
-    Audio_.tone(260, 0.1, 'triangle', 0.05);
     if (!e.hostile && !outlaw && !e.assaulted) { e.assaulted = true; this.crime(e.isLaw ? 'assaultLaw' : 'assault', e.x, e.y, e); }
     if (e.bountyId) this.bountyTargetDown(e);
     this.skillXp('strength', 2);

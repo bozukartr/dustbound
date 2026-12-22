@@ -319,7 +319,7 @@ Object.assign(UI, {
         const an = c.animate([{ transform: `translate(${a.x + j()}px,${a.y + j()}px)`, opacity: 1 }, { transform: `translate(${b.x + j()}px,${b.y + j() * 0.5}px)`, opacity: 1, offset: 0.85 }, { transform: `translate(${b.x}px,${b.y}px)`, opacity: 0 }],
           { duration: 480, delay: delay + k * 45, easing: 'cubic-bezier(.25,.7,.35,1)', fill: 'both' });
         an.onfinish = () => c.remove();
-        setTimeout(() => { if (c.isConnected) Audio_.tone(2600 + rnd(-300, 300), 0.03, 'square', 0.018); }, delay + k * 45 + 400);
+        setTimeout(() => { if (c.isConnected) Audio_.play('chip'); }, delay + k * 45 + 400);
       }
       delay += 70;
     }

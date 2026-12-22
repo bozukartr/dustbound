@@ -141,7 +141,7 @@ const STORY_CAST = {
     vo(T3 + 2.4, Tr('Gerisini sen kurarsın.'));
     S.card(T2 + 24.6, 5.2, escapeHtml(P.name));
     S.amb = { wind: 0.16, crickets: 0.12 };
-    S.ambAt = (t) => (t < T2 - 0.6 ? { wind: 0.17 + (t > STOP && t < GO ? 0.05 : 0), crickets: t > STOP && t < GO ? 0.05 : 0.12 } : { wind: 0.09, crickets: 0.02 });
+    S.ambAt = (t) => (t < T2 - 0.6 ? { wind: 0.17 + (t > STOP && t < GO ? 0.05 : 0), crickets: t > STOP && t < GO ? 0.05 : 0.12 } : { wind: 0.08, crickets: 0.015, meadow: 0.07 + 0.05 * sub(t, T2, T3) });
     // nal sesi: atlının gittiği yola göre; dere yatağının taşında
     let hoof = 0; const tick0 = S.tick;
     S.tick = (t, dt) => { if (tick0) tick0.call(S, t, dt); if (t < T2 - 0.5) { hoof += Math.abs(rideX(t) - rideX(t - dt)); if (hoof > 7) { hoof = 0; const c = S.shots[S.si]; Audio_.cineSfx('hoof_stone', { vol: [0.45, 0.8, 0.5, 0.2, 0.5, 0.2, 0.3][S.si] || 0.3, rev: 0.7 }); } } };
@@ -159,6 +159,6 @@ const STORY_CAST = {
     const cam = (k) => ({ eye: [P.x - f[0] * (62 - 14 * k) + f[1] * (22 - 8 * k), S.z(P.x, P.y) + 30 - 5 * k, P.y - f[1] * (62 - 14 * k) - f[0] * (22 - 8 * k)], at: [P.x + f[0] * 40, S.z(P.x, P.y) + 21, P.y + f[1] * 40], fov: 38, look: { dof: 0.4, focus: 56 } });
     S.shot(5.4, (t, u) => cam(E(u)), { look: LK }); S.shot(4.2, (t, u) => S.glide(cam(1), S.gameCam(), u), { look: LK });
     if (town) S.card(1.2, 3.8, `<small>${Tr`Amerika, ${START_YEAR}`}</small>${escapeHtml(town.n)}`, 'place');
-    S.amb = { wind: 0.12, crowd: 0.05 }; S.cue(1, 'bird', { vol: 0.5 }); S.cue(3.4, 'bird', { vol: 0.4 }); S.music = { start: 0, at: 0.6, from: 0, vol: 0.8, fade: 3 };
+    S.amb = { wind: 0.10, crowd: 0.05, meadow: 0.05 }; S.cue(1, 'bird', { vol: 0.5 }); S.cue(3.4, 'bird', { vol: 0.4 }); S.music = { start: 0, at: 0.6, from: 0, vol: 0.8, fade: 3 };
   });
 })();

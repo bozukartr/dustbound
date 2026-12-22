@@ -144,8 +144,7 @@ Object.assign(Player.prototype, {
     if (v < 45 || h._crashT > G.t) return;
     h._crashT = G.t + 0.35;
     const k = clamp((v - 40) / 130, 0.15, 1), x = h.x + Math.cos(h.ang) * 6, y = h.y + Math.sin(h.ang) * 6;
-    if (!Audio_.play('hit_wood', { x, y, vol: 0.7 + k * 0.6 })) Audio_.thud(0.3 + 0.3 * k, x, y);
-    Audio_.thud(0.25 + 0.35 * k, x, y);
+    Audio_.play('car_crash', { x, y, vol: 0.45 + k * 0.7 }) || Audio_.play('hit_wood', { x, y, vol: 0.7 + k * 0.6 });
     G.fx.shake = Math.max(G.fx.shake || 0, 1.5 + 4.5 * k); Input.rumble(0.8 * k, k, 180);
     if (Phys.on) { Phys.dust(x, y, 6 + Math.round(10 * k), 1); if (v > 95) Phys.debris('metal', x, (G.floorZ ? G.floorZ(x, y) : 0) + 6, y, Math.round(2 + 4 * k), 60 + 50 * k, { up: 70 }); }
     else for (let i = 0; i < 6; i++) G.parts.add('dust', x + rnd(-5, 5), y + rnd(-4, 4), rnd(-20, 20), rnd(-14, 6), rnd(0.8, 1.4), rnd(2.5, 4), '170,146,108');

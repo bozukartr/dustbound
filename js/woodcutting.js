@@ -49,12 +49,9 @@ const Woodcutting = {
     const hits = Math.min(c.n, Math.floor(t / this.period + .24));
     if (hits <= c.hits) return;
     c.hits = hits;
-    Audio_.thud(.52, c.x, c.y);
-    // Kısa tahta tınısı, son vuruşta gövdenin çatırdaması.
-    Audio_.tone(335 + (hits % 3) * 18, .077, 'triangle', .12, null, 0, 135);
+    Audio_.play('axe', { x: c.x, y: c.y }) || Audio_.thud(.52, c.x, c.y);   // son vuruşta gövde çatırdar, taç yere iner
     if (hits === c.n) {
-      Audio_.thud(.3, c.x, c.y);
-      Audio_.tone(175, .36, 'sawtooth', .07, null, .16, 59);
+      Audio_.play('tree_fall', { x: c.x, y: c.y, when: .12 });
     }
     if (Phys.on) Phys.chips(c.x, c.y, P.ang, hits === c.n ? 16 : 10);   // 3B: yontulan kıymıklar savurandan yana saçılır
     else G.parts.burst('debris', c.x, c.y - 4, 5, 28, .38, 1.2, '#cf9456');

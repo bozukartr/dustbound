@@ -1,7 +1,31 @@
 # Seslendirme kaynakları
 
+## Geriye Kalan İsim (`tr/`): ElevenLabs
+
+Hikâyenin kişileri ElevenLabs (elevenlabs.io, `eleven_v4`) ile okunur; araç `tools/vo-eleven.py`, satır listesi `tools/vo-lines.js`.
+Bu sesler yapaydır; hazır (ElevenLabs'in kendi) ses kitaplığından seçildi, gerçek bir kişinin sesi kopyalanmadı. Kayıtlar 48 kHz,
+tek kanal, kurudur: gürültü altı kesilir, ıslıklılar yumuşatılır, düzey eşitlenir; yankı ve oda eklenmez.
+
+| Kişi | Ses | Türkçe | İngilizce |
+|---|---|---|---|
+| Silas (fragmandaki anlatıcı) | Brian | açılış, ilk 12 cümle, ateşin başındaki yabancı, ateşin başı | yok |
+| Dr. Marsh | Matilda | uyanış, ilk tanışma | yok |
+| Peder Oakes, komşu kadın | Bill, Sarah | ilk tanışma | yok |
+| Mateo Reyes | Chris | ilk tanışma | yok |
+| Edith Crewe | Lily | trende, mektup | yok |
+| Garrick, Reddick, kâtip, müşteri, oyuncu | George, Callum, Daniel, Eric, Will / Jessica | yok | yok |
+
+Kaydı olmayan satır oyunda altyazıyla, sessiz geçer.
+
+> **Lisans:** bu kayıtlar ElevenLabs'in ücretsiz planıyla üretildi (kaynak gösterilir: elevenlabs.io) ve yalnızca deneme içindir.
+> Ücretsiz planın kayıtları satılan bir üründe kullanılamaz; oyun satışa çıkmadan bütün satırlar ücretli planla yeniden okunmalıdır
+> (iki dil tek okuma: yaklaşık 32.000 harf).
+
+# Eski hikâyelerin kayıtları (`en/`)
+
+Aşağıdaki kayıtlar artık oyunda çalmayan eski hikâyelere aittir.
+
 Yalnızca **sinematik** satırları seslendirilir (açılış ve bölüm sinematikleri); oyun içi konuşmalar altyazıyla kalır.
-Şimdilik yalnızca İngilizce kayıt var: oyun dili Türkçe olsa da satırın İngilizce kaydı çalar (altyazı Türkçe kalır).
 
 ## İngilizce (`en/`): yapay ses
 
@@ -50,10 +74,3 @@ Kayıtlar 24 kHz, tek kanal. Baştaki ve sondaki sessizlik kırpıldı, düzey e
 Her satır birkaç aday arasından seçildi (Çiftçi Çocuğu'nda en çok dört): konuşma tanıma (faster-whisper small.en) metni
 doğru duymalı, sonra doğallık tahmini (UTMOS) en yüksek olan alınır. Oyunda seslendirme sahnenin mekânında duyulur
 (açık ova, kasaba sokağı: sahnenin yankısı) ve konuşanın ağzı kaydın şiddet zarfıyla açılıp kapanır.
-
-## Türkçe (`tr/`): kayda hazır
-
-Türkçe kayıt henüz yok; Türkçe oyunda satırların İngilizce kayıtları çalar. Türkçe sinematik senaryosu
-`script_tr.csv` dosyasındadır: dosya adı, hikâye, sinematik, konuşan, ekrandaki metin ve okunuş. Oyuncunun satırları iki
-kayıttır, `<anahtar>.m` (erkek oyuncu) ve `<anahtar>.f` (kadın oyuncu). Kayıtlar `tr/<anahtar>.ogg` olarak bu klasöre
-konup `node tools/vo-script.js` çalıştırılınca oyun Türkçede onları çalar (kaydı olmayan satırda yine İngilizce kayıt).

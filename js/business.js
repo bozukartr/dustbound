@@ -159,7 +159,7 @@ const BizSystems = {
     if (toG) parts.push(Tr`${toG} kapının önüne`);
     UI.feed(Tr`📦 ${n} ${GOODS[g].n}: ${parts.join(', ')}.`);
     this.qEvent('goods', { g, n, b, wagon: toW });
-    Audio_.thud(0.25);
+    Audio_.play('crate') || Audio_.thud(0.25);
     this.hintOnce('crate', Tr`Sandığı kendi işletmenin kapısına ya da tezgâhına götür ve <b>Teslim Et</b>. Atın 2, yük araban ${WAGON_CAP} sandık taşır; araba ahırdan alınır.`, 10);
   },
   /* b işletmesine gidebilecek yakındaki yük: [{ g, from, … }]; et alan dükkâna leş de olur */
@@ -184,7 +184,7 @@ const BizSystems = {
     }
     if (!n) { UI.feed(full ? Tr('Depo dolu, daha fazla mal alamaz.') : Tr('Yakında bu işletmeye uygun mal yok.'), 'warn'); return 0; }
     z._pk = 0;
-    Audio_.thud(0.3);
+    Audio_.play('crate') || Audio_.thud(0.3);
     this.skillXp('strength', 1); this.firmXp(n * 0.5);
     UI.feed(Tr`📦 ${this.bizName(z)}: ${Object.keys(got).map(g => got[g] + ' ' + GOODS[g].n).join(', ')} teslim edildi. Depo ${Math.round(this.depotUsed(z))}/${this.depotCap(z)}.`);
     return n;
@@ -211,7 +211,7 @@ const BizSystems = {
     if (this.wagonUsed(w) >= WAGON_CAP) { UI.feed(Tr('Araba dolu.'), 'warn'); return false; }
     P.carry = null; P.lift = null;
     if (e.kind === 'crate') w.crates.push(e.g); else w.load.push(e);
-    Audio_.thud(0.2);
+    Audio_.play('crate') || Audio_.thud(0.2);
     UI.feed(Tr`${this.carryName(e)} arabaya yüklendi (${this.wagonUsed(w)}/${WAGON_CAP}).`);
     return true;
   },

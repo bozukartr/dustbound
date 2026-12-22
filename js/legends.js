@@ -241,7 +241,7 @@ const LegendSystems = {
     const first = !R.r;
     R.r = 1;
     this.skillXp('hunting', 5);
-    Audio_.tone(420, 0.12, 'triangle', 0.05);
+    Audio_.play('pen') || Audio_.ui('pick');
     let tail;
     if (R.c.length >= 3) { R.f = 1; tail = Tr`İnin yeri artık belli; haritana işlendi. ${L.n} ${this.legendWhen(L.when)} görünür.`; }
     else tail = first ? Tr`Bu bir efsanenin izi: <b>${L.n}</b>. Haritanda arama çemberi açıldı; başka izler onu daraltır.` : Tr`Arama çemberi daraldı (${R.c.length}/3 iz).`;

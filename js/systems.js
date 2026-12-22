@@ -357,7 +357,7 @@ const GameSystems = {
     if (e.sober && P.drunk > 0) { P.drunk = 0; UI.feed(Tr('Burnun yandı, başın bir anda açıldı.')); }
     if (it.raw && Math.random() < it.raw * (this.hasPerk('eater') ? 0.5 : 1)) this.sicken(8, Tr('Çiğ et yedin ve midenin bozulduğunu hissediyorsun. <b>Hastasın.</b>'));
     const liquid = e.thirst > 0 && !e.hunger || e.drunk;
-    if (it.c === 'food') { this.qEvent('eat', id); this.stat('eaten', 1); if (!Audio_.play(liquid ? 'drink' : 'eat')) { Audio_.tone(300, 0.08, 'triangle', 0.06); Audio_.tone(240, 0.08, 'triangle', 0.06, null, 0.12); } }
+    if (it.c === 'food') { this.qEvent('eat', id); this.stat('eaten', 1); Audio_.play(liquid ? 'drink' : 'eat'); }
     else if (!(liquid && Audio_.play('drink'))) Audio_.ui('pick');
     UI.feed(Tr`${Icons.item(id, 'ic inl')} ${it.n} kullanıldı`);
     return true;
@@ -380,7 +380,7 @@ const GameSystems = {
     P.canteen--; P.thirst = Math.min(100, P.thirst + 32);
     Juice.act(P, 'canteen');
     this.coolDown();
-    if (!Audio_.play('drink')) Audio_.tone(500, 0.1, 'sine', 0.05, null, 0, 300);
+    Audio_.play('drink');
     UI.feed(Tr`🫗 Matara: ${P.canteen}/5`);
   },
   equipClothing(id) {
@@ -407,7 +407,7 @@ const GameSystems = {
     if (h.dead) return false;
     P.removeItem(id);
     if (id === 'hay') { h.hp = Math.min(h.maxHp, h.hp + 40); h.sta = h.maxSta; h.addBond(6); }
-    if (id === 'horseshoe') { h.shod = this.clock + 3 * 1440; UI.feed(Tr`🐴 ${h.name} yeni nallarını giydi: üç gün daha hızlı koşar.`); Audio_.thud(0.2); return true; }
+    if (id === 'horseshoe') { h.shod = this.clock + 3 * 1440; UI.feed(Tr`🐴 ${h.name} yeni nallarını giydi: üç gün daha hızlı koşar.`); Audio_.play('anvil', { vol: 0.8 }); return true; }
     if (id === 'horse_tonic') { h.sta = h.maxSta; h.hp = Math.min(h.maxHp, h.hp + 15); }
     UI.feed(Tr`🐴 ${h.name} beslendi`);
     Audio_.neigh();
@@ -1000,7 +1000,7 @@ const GameSystems = {
 
   /* ================= BİNALAR ================= */
   knock(b) {
-    Audio_.thud(0.3);
+    Audio_.play('door_knock') || Audio_.thud(0.3);
     const t = this.hour;
     setTimeout(() => UI.subtitle(Tr('İçeriden bir ses'), t < 6 || t > 21 ? pick([Tr('Gecenin bu saatinde ne istiyorsun?!'), Tr('Git buradan, yoksa şerifi çağırırım!')]) : pick([Tr('Kim o? Bir şey almıyoruz!'), Tr('Evde kimse yok... yani, git!'), Tr('Kapıyı çalan kim? Yabancılara açmam.')]), 3), 600);
   },
@@ -3037,7 +3037,6 @@ const GameSystems = {
     P.clean = Math.max(0, P.clean - 6);
     Audio_.play('skin', { x: a.x, y: a.y });
     this.skillXp('hunting', 3);
-    Audio_.tone(200, 0.2, 'sawtooth', 0.03);
     this.parts.burst('blood', a.x, a.y, 6, 20, 0.6, 1.2);
     this.qEvent('skin', a);
   },
@@ -3178,7 +3177,7 @@ const GameSystems = {
     P.thirst = Math.min(100, P.thirst + 40);
     Juice.act(P, 'scoop');   // diz çöküp avuçla içer
     this.coolDown();
-    if (!Audio_.play('drink')) Audio_.tone(400, 0.2, 'sine', 0.05, null, 0, 250);
+    Audio_.play('drink');
     if (!clean) {
       const t = this.world.tileAtPx(P.x, P.y);
       if (chance(0.06) || (t === T.SWAMP && chance(0.2))) this.sicken(6, Tr('Su pek temiz değildi. <b>Midende bir bulantı hissediyorsun.</b>'));
@@ -3192,7 +3191,7 @@ const GameSystems = {
     if (line) Antics.spill(this);
     P.canteen = 5; UI.feed(line || Tr('🫗 Matara dolduruldu (5/5)'));
     this.qEvent('fill');
-    Audio_.tone(300, 0.4, 'sine', 0.04, null, 0, 600);
+    Audio_.play('pour');
   },
   wash(wx,wy) {
     const P = this.player;
@@ -3402,7 +3401,7 @@ const GameSystems = {
     if (P.rope) P.releaseRope();
     P.deadeye = false; P.aiming = false; P.sprinting = false; P.crouch = false; P.retchT = 0; P.vx = P.vy = 0;
     this.stat('faints', 1);
-    Audio_.thud(0.5);
+    Audio_.play('body_fall') || Audio_.thud(0.5);
     const D = Juice.playerFall(P, 'faint', cause);
     UI.fade(() => {
       if (this.state === 'faint' && this.player === P && P.lastFall === D) this.faintWake(cause);
@@ -3522,7 +3521,7 @@ const GameSystems = {
     const C = this.camp;
     if (!C) return;
     C.remove = true; this.ents = this.ents.filter(e => e !== C); this.camp = null;
-    Audio_.thud(0.25);
+    Audio_.play('cloth', { vol: 1.2, rate: 0.85 }) || Audio_.thud(0.25);
     UI.feed(Tr('Kampı topladın.'));
   },
   /* ---------------- unutulan kamp ve haydut kampları ----------------
