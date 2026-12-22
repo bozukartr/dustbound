@@ -1,17 +1,28 @@
 'use strict';
 module.exports = {
-  name: 'Ana menüde gerçek zamanlı gece kampı',
+  name: 'Ana menüde canlı kasaba ve kamp',
   async run(t) {
     const media = [];
     const p = await t.page({ before: async page => {
       page.on('request', req => { if (/video\/menu\.(mp4|webm|jpg)/i.test(req.url())) media.push(req.url()); });
     }});
-    await t.step('Kamp video indirmeden çizilir, kayıt kartı gökyüzünde kalır', async () => {
+    await t.step('Sahne video indirmeden çizilir; plaka ve kasaba son hayata göre kurulur', async () => {
       await p.waitForFunction(() => UI.camp.time > 0);
       t.eq(media, [], 'Menü medyası istenmedi');
       t.ok(await p.evaluate(() => !document.querySelector('#mainmenu video')), 'Menüde video etiketi yok');
-      const card = await p.evaluate(() => { const si = G.saveInfo; G.saveInfo = () => ({ name: 'Deneme', age: 30, money: 100, bg: 'farmer', place: '', year: 1891, playtime: 60 }); UI.showMainMenu(); const b = document.getElementById('mm-card').getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(document.querySelector('.mm-title h1')); const tt = rg.getBoundingClientRect(); G.saveInfo = si; UI.showMainMenu(); return { left: b.left, bottom: b.bottom, h: innerHeight, titleR: tt.right }; });
-      t.ok(card.bottom < card.h * 0.3 && card.left > card.titleR, 'son hayat kartı sağ üst köşede, başlığa değmiyor', card);
+      const r = await p.evaluate(() => {
+        const si = G.saveInfo;
+        G.saveInfo = () => ({ name: 'Deneme Kişi', age: 30, money: 100, bg: 'farmer', place: '', year: 1891, playtime: 60, biz: 2 });
+        UI.showMainMenu();
+        const box = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+        const out = { hero: box(document.querySelector('.mm-hero')), title: box(document.querySelector('.mm-title')), id: document.querySelector('.mm-hero').dataset.id, biz: /2 işletme/.test(document.querySelector('.mm-facts').textContent), life: UI.camp.life, w: innerWidth };
+        G.saveInfo = si; UI.showMainMenu();
+        out.none = [document.querySelector('.mm-hero').dataset.id, UI.camp.life.biz];
+        return out;
+      });
+      t.ok(r.id === 'cont' && r.biz && r.hero.r < r.w / 2 && r.hero.t > r.title.b, 'son hayatın plakası solda, başlığın altında; işletme sayısı yazar', r);
+      t.eq(r.life, { biz: 2, name: 'KIŞI' }, 'kasabada oyuncunun kendi tabelası');
+      t.eq(r.none, ['new', 0], 'kayıt yoksa plaka Yeni Hayat, kasabada satılık dükkân');
     });
 
     await t.step('Film dokusu döngüden bağımsız sıçrama yaratmaz', async () => {
@@ -37,8 +48,10 @@ module.exports = {
         const delta = (a,b) => a.reduce((sum,v,i) => sum+Math.abs(v-b[i]),0);
         const end=MenuCamp.PERIOD, a=sample(0), b=sample(end);
         return { seam:delta(a,b), before:delta(sample(end-1/60),a),
-          after:delta(a,sample(1/60)), action:delta(a,sample(end*.58)) };
+          after:delta(a,sample(1/60)), action:delta(a,sample(end*.58)),
+          train:delta(sample(9),(() => { const tr=scene.train; scene.train=()=>{}; const d=sample(9); scene.train=tr; return d; })()) };
       });
+      t.ok(result.train>0, 'döngünün ortasında tren kadrajda', result);
       t.ok(result.seam===0 && result.after>0 && result.before<result.after*2 &&
         result.action>result.after, 'Kamp döngüsü kesintisiz ve hareketli', result);
     });

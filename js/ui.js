@@ -2428,7 +2428,9 @@ const UI = {
     }
     return h;
   },
-  /* İlk oyunda sinematikten sonra açılan kısa, sayfalı rehber (Günlük → Rehber ve Duraklat menüsünden de açılır) */
+  /* Hoş geldin rehberi: yeni hayatta sinematikten sonra bir kez, ayrıca ana menüden, Duraklat'tan ve Günlük → Rehber'den.
+     İki sekme, ikisi de aynı düzende sekiz satır: Kontroller (iş solda, tuşu sağda), İhtiyaçlar ve Hedefler. Cümle içinde tuş yazılmaz;
+     iki sekme aynı boydadır, düğme yerinden oynamaz. Ayrıntılar Günlük → Rehber'dedir (js/handbook.js) */
   openWelcome(onDone) {
     // Yeni hayatta ekranı kapatma. Tam rehber notlardan yine açılabilir.
     if (onDone && MobileNotes.active()) {
@@ -2437,67 +2439,43 @@ const UI = {
       onDone();
       return;
     }
-    const P = G.player, g = (a) => Input.glyph(a), name = P ? P.name.split(' ')[0] : '';
-    const pages = [
-      { ic: 'star', t: Tr('Batıya Hoş Geldin!'), portrait: true,
-        b: Tr`Merhaba <b>${name}</b>! Yıl ${START_YEAR}, daha 18 yaşındasın ve cebinde birkaç dolar var.<br>Hedefin basit ama kolay değil: <b>itibar sahibi ve zengin biri olmak</b>.<br><br>Bu kısa rehber ilk adımlarını gösterecek. Hazırsan başlayalım!` },
-      { ic: 'heart', t: Tr('Hayatta Kal'), pre: true,
-        b: Tr`Sol altta radarın yayındaki büyük halkalar <b>sağlık</b>, <b>dayanıklılık</b> ve <b>odak</b>; altlarındaki küçük halkalar <b>açlık</b>, <b>susuzluk</b>, <b>uyku</b> ve <b>temizlik</b>.`,
-        tips: [['meat', Tr`Acıkınca ${g('satchel')} Çanta'dan ye, ${g('quick')} ile hızlıca atıştır.`], ['drop', Tr('Matarandan iç, nehirden ya da kuyudan doldur.')], ['bed', Tr('Otelde, evinde ya da kamp kurup uyu.')], ['sun', Tr('Çölde bol su iç, karda kalın giyin.')]] },
-      { ic: 'feet', t: Tr('Dolaş ve Keşfet'),
-        tips: [['feet', Tr`${g('moveUp')}${g('moveLeft')}${g('moveDown')}${g('moveRight')} yürü, ${g('sprint')} koş.`], ['talk', Tr`İnsanlara, kapılara ve eşyalara yaklaş: ${g('interact')} ile etkileş. Diğer seçenekler için ${g('context')} tuşuna bas.`], ['horse', Input.device === 'kb' ? Tr`${g('whistle')} ile atını çağır, ${g('interact')} ile bin. Atı ${g('moveUp')} ile sür, ${g('moveLeft')}${g('moveRight')} ile döndür, ${g('moveDown')} ile durdur; dörtnala için ${g('sprint')}.` : Tr`${g('whistle')} ile atını çağır, ${g('interact')} ile bin; dörtnala için ${g('sprint')}.`], ['map', Tr`${g('map')} Harita: kasabalar, yollar ve işaretlediğin yerler.`]] },
-      { ic: 'coin', t: Tr('Para Kazan'),
-        tips: [['fox', Tr('Avlan; postları ve etleri kasaba sat.')], ['pick', Tr('Madende, kerestecide, limanda ya da çiftlikte çalış.')], ['scroll', Tr('Şerif ofisindeki ödül ilanlarını takip et.')], ['bank', Tr('Kazancını bankaya yatır: ölürsen bankadaki para kaybolmaz.')], ['cards', Tr('Şansını saloonda pokerde dene... ama dikkat!')]] },
-      { ic: 'talk', t: Tr('Kasaba Seni Hatırlar'),
-        tips: [['talk', Tr`Sakinlerin adı, mesleği ve huyu var. Seni selamlarlarsa ${g('interact')} ile <b>Selamla</b>: selamı alınmayan bozulur!`], ['mask', Tr('Laf atana karşılık verebilirsin. Ama suç işlersen tanıklar şerife koşar.')], ['star', Tr('İyilik yaparsan ünün artar; dükkânlar indirim yapar, insanlar sana gülümser.')]] },
-      { ic: 'book', t: Tr('İşine Yarayacaklar'),
-        tips: [['satchel', Tr`${g('satchel')} Çanta: yiyecek, ilaç, giysi ve eşyalar.`], ['book', Tr`${g('journal')} Günlük: karakterin, başarımlar, işlerin ve bu rehber.`], ['gun', Tr`${g('wheel')} Silah çarkı, ${g('aim')} nişan, ${g('fire')} ateş.`], ['gear', Tr`${g('pause')} Duraklat: kaydet, ayarlar, ana menü.`]],
-        b: G.story === null && G._storyNext && STORIES[STORY_FOR_BG[G.background]] ? STORIES[STORY_FOR_BG[G.background]].welcome() : Tr('İyi yolculuklar, kovboy. Batı seni bekliyor!') },
-    ];
+    const P = G.state === 'menu' ? null : G.player, g = (a) => Input.glyph(a), dev = Input.device;
+    const S = P && G.story === null && G._storyNext ? STORIES[STORY_FOR_BG[G.background]] : null;
+    const walk = dev === 'pad' ? Input.padGlyph(PS.L3).replace(/L3|LS/, 'L') : g('moveUp') + g('moveLeft') + g('moveDown') + g('moveRight');
+    const keys = [[Tr('Yürü'), walk], [Tr('Koş'), g('sprint')], [Tr('Etkileş'), g('interact')], [Tr('Atını çağır'), g('whistle')],
+      [Tr('Çanta'), g('satchel')], [Tr('Harita'), g('map')], [Tr('Silah seç'), g('wheel')],
+      dev === 'kb' ? [Tr('İşletme Defteri'), g('firm')] : [Tr('Günlük'), g('journal')]];   // defterin kolda ve telefonda kendi tuşu yok
+    // solda günlük ihtiyaçlar (HUD'da radarın altındaki halkaların aynısı), sağda hedefler
+    const life = [['meat', Tr('Açlık'), Tr('Çantandan ye, et pişir'), 1], ['drop', Tr('Susuzluk'), Tr('Matarandan, kuyudan iç'), 1], ['moon', Tr('Uyku'), Tr('Otelde ya da kampta uyu'), 1], ['soap', Tr('Temizlik'), Tr('Nehirde, otelde yıkan'), 1],
+      ['pick', Tr('İş'), Tr('Avlan, madende çalış')], ['store', Tr('Dükkân'), Tr('Kasabada satılık olanı al')], ['house', Tr('Ev'), Tr('Kazık al, araziye çak')], ['bank', Tr('Para'), Tr('Bankada güvendedir')]];
+    const tabs = [[Tr('Kontroller'), `<div class="wl-grid">${keys.map(([n, k]) => `<div class="wl-row"><span>${n}</span><span class="wl-k">${k}</span></div>`).join('')}</div>`],
+      [Tr('İhtiyaçlar ve Hedefler'), `<div class="wl-grid wl-life">${life.map(([ic, n, d, need]) => `<div class="wl-row"><i class="wl-ic${need ? ' need' : ''}"><span>${Icons.glyph(ic, 'currentColor')}</span></i><span>${n}</span><span class="wl-d">${d}</span></div>`).join('')}</div>`]];
     const el = el_('div', 'modal panel welcome');
-    let pg = 0;
     const done = () => { G.settings.guideSeen = true; G.saveSettings(); this.pop(m); if (onDone) onDone(); };
+    const go = (t) => { if (t === m.tab) return; m.tab = t; Audio_.ui('move'); render(); };
     const render = () => {
-      const Pg = pages[pg], last = pg === pages.length - 1;
-      // üst şerit, noktalar ve düğmeler sabit; arası (wl-mid) ekrana sığmazsa kendi içinde kayar (kısa telefon ekranı)
-      el.innerHTML = `<div class="wl-card">
-        <div class="wl-top"><span class="wl-rope"></span><span class="wl-kick">${Tr`Rehber`} · ${pg + 1}/${pages.length}</span><span class="wl-rope"></span></div>
-        <div class="wl-mid">
-        <div class="wl-hd"><div class="wl-medal">${Pg.portrait ? '<canvas id="wl-portrait" width="96" height="112"></canvas>' : Icons.glyph(Pg.ic, '#4a2e10')}</div>
-        <div class="wl-title">${Pg.t}</div></div>
-        ${Pg.b && Pg.pre ? `<div class="wl-body">${Pg.b}</div>` : ''}
-        ${Pg.tips ? `<div class="wl-tips">${Pg.tips.map(([ic, tx]) => `<div class="wl-tip"><span class="wl-ic">${Icons.glyph(ic, '#c9a45c')}</span><span>${tx}</span></div>`).join('')}</div>` : ''}
-        ${Pg.b && !Pg.pre ? `<div class="wl-body">${Pg.b}</div>` : ''}
-        ${last ? `<label class="wl-skip"><input type="checkbox" data-skip ${G.settings.guideNew === false ? 'checked' : ''}> ${Tr`Yeni hayatlarda bu rehberi gösterme`}</label>` : ''}
-        </div>
-        <div class="wl-dots">${pages.map((_, i) => `<i class="${i === pg ? 'on' : ''}" data-pg="${i}"></i>`).join('')}</div>
-        <div class="wl-btns">
-          ${pg > 0 ? `<button class="st-btn nav" data-act="prev">${g('left')} ${Tr`Geri`}</button>` : `<button class="st-btn nav" data-act="skip">${Tr`Atla`}</button>`}
-          <button class="st-btn nav pref" data-act="${last ? 'done' : 'next'}">${last ? Tr('Maceraya Başla!') : Tr('İleri')} ${last ? '' : g('right')}</button>
-        </div></div>`;
-      const pc = $('#wl-portrait', el);
-      if (pc && P) Spr.portrait(pc.getContext('2d'), pc.width, pc.height, P.look, G.age);
-      // içerik kayıyorsa altı solar (devamı var); sona inince solma kalkar
-      const mid = $('.wl-mid', el), more = () => mid.classList.toggle('more', mid.scrollHeight - mid.scrollTop - mid.clientHeight > 4);
-      mid.onscroll = more; requestAnimationFrame(more);
-      $$('[data-pg]', el).forEach(n => (n.onclick = () => { pg = +n.dataset.pg; Audio_.ui('move'); render(); }));
-      $$('[data-act]', el).forEach(n => (n.onclick = () => act(n.dataset.act)));
-      const sk = $('[data-skip]', el);
-      if (sk) sk.onchange = () => { G.settings.guideNew = !sk.checked; G.saveSettings(); };
+      const last = m.tab === tabs.length - 1, off = G.settings.guideNew === false;
+      el.innerHTML = `<div class="p-head"><div class="p-title">${P ? Tr`Hoş Geldin, ${escapeHtml(P.name.split(' ')[0])}` : Tr('Batıya Hoş Geldin')}</div><div class="p-sub">${S ? S.welcome() : Tr`Yıl ${START_YEAR}, 18 yaşındasın. Hedefin itibar sahibi ve zengin biri olmak.`}</div></div>
+        <div class="wl-tabs">${tabs.map(([t], i) => `<button type="button" class="wl-tab${i === m.tab ? ' on' : ''}" data-tab="${i}">${t}</button>`).join('')}</div>
+        <div class="wl-body">${tabs[m.tab][1]}</div>
+        <div class="wl-foot">${onDone ? `<button type="button" class="wl-skip${off ? ' on' : ''}" aria-pressed="${off}"><i></i>${Tr`Yeni hayatlarda bu rehberi gösterme`}${dev === 'pad' ? g('alt') : ''}</button>` : ''}
+          <button type="button" class="wl-go nav" data-go="${last ? 'done' : 'next'}">${last ? (onDone ? Tr('Maceraya Başla!') : Tr('Kapat')) : Tr('Devam')}</button></div>`;
+      $$('.wl-tab', el).forEach(n => (n.onclick = () => go(+n.dataset.tab)));
+      $('.wl-go', el).onclick = () => { if (last) { Audio_.ui('ok'); done(); } else go(m.tab + 1); };
+      const sk = $('.wl-skip', el);
+      if (sk) sk.onclick = skip;
       m.focusFirst();
     };
-    const act = (a) => {
-      if (a === 'next' && pg < pages.length - 1) { pg++; Audio_.ui('move'); render(); }
-      else if (a === 'prev' && pg > 0) { pg--; Audio_.ui('move'); render(); }
-      else if (a === 'done' || a === 'skip') { Audio_.ui('ok'); done(); }
-    };
-    const m = this.makeModal(el, { customInput: true, noClose: true, onBack: done });   // kendi İleri / Geç düğmeleri var
+    const skip = () => { G.settings.guideNew = G.settings.guideNew === false; G.saveSettings(); Audio_.ui('ok'); render(); };
+    const m = this.makeModal(el, { customInput: true, onBack: done });
+    m.tab = 0;
     m.update = (dt) => {
       if (m.born >= this.frame - 1) return;
-      const I = Input;
-      if (I.nav('right', dt)) act('next');
-      else if (I.nav('left', dt)) act('prev');
-      else if (I.pressed('confirm')) act(pg === pages.length - 1 ? 'done' : 'next');
+      const I = Input, last = tabs.length - 1;
+      if (I.nav('right', dt) || I.pressed('tabR')) go(Math.min(last, m.tab + 1));
+      else if (I.nav('left', dt) || I.pressed('tabL')) go(Math.max(0, m.tab - 1));
+      else if (I.pressed('confirm')) { if (m.tab === last) { Audio_.ui('ok'); done(); } else go(m.tab + 1); }
+      else if (onDone && I.pressed('alt')) skip();
       else if (I.pressed('back')) { Audio_.ui('back'); done(); }
     };
     m.welcome = true;
@@ -4273,27 +4251,28 @@ const UI = {
     const mm = $('#mainmenu');
     mm.classList.remove('hidden');
     const info = G.saveInfo();
+    if (this.camp) this.camp.setLife(info);
+    // ilk öğe plakadır: kayıt varsa son hayat (resmi, kişisi, serveti), yoksa Yeni Hayat. Alttaki küçük sıra yardımcı sayfalar
     const items = [];
-    if (info) items.push(['cont', Tr('Devam Et'), Tr`${info.name} • ${info.age} yaşında • ${fmtMoney(info.money)}`]);
-    if (info) items.push(['load', Tr('Kayıt Yükle'), Tr`${SLOTS} kayıt yuvası`]);
-    items.push(['new', Tr('Yeni Hayat'), Tr('Bir karakter yarat ve 18 yaşında başla')]);
-    items.push(['set', Tr('Ayarlar'), ''], ['ctrl', Tr('Kontroller'), ''], ['about', Tr('Hakkında'), '']);
+    if (info) items.push(['load', Tr('Kayıt Yükle'), Tr`${SLOTS} kayıt yuvası`], ['new', Tr('Yeni Hayat'), Tr('18 yaşında, sıfırdan')]);
+    items.push(['set', Tr('Ayarlar'), Tr('Görüntü, ses, dil')]);
     if (Platform.canQuit) items.push(['quit', Tr('Masaüstüne Çık'), '']);
-    // simge yalnızca telefon düzeninde görünür (css: .mm-ic)
-    const MMI = { cont: 'horse', load: 'chest', new: 'quill', set: 'gear', ctrl: 'pad', about: 'question', quit: 'door' };
-    $('#mm-items').innerHTML = items.map(([id, n, s], i) => `<div class="mm-item nav" data-id="${id}" style="--i:${i}"><span class="mm-ic">${Icons.glyph(MMI[id] || 'star', 'currentColor')}</span><div class="mm-tx"><div class="mm-n">${n}</div>${s ? `<div class="mm-s">${s}</div>` : ''}</div></div>`).join('');
-    this.mmFoot();
-    // son hayatın kartı: ekran görüntüsü, isim, yer, oynama süresi
-    const card = $('#mm-card');
+    const minis = [['guide', Tr('Rehber')], ['ctrl', Tr('Kontroller')], ['about', Tr('Hakkında')]];
+    const MMI = { cont: 'horse', load: 'chest', new: 'quill', set: 'gear', guide: 'book', ctrl: 'pad', about: 'question', quit: 'door' };
+    const ic = (id) => `<span class="mm-ic">${Icons.glyph(MMI[id] || 'star', 'currentColor')}</span>`;
+    let hero;
     if (info) {
       const hm = (sec) => { const h = Math.floor(sec / 3600), mi = Math.floor(sec / 60) % 60; return h ? Tr`${h} sa ${mi} dk` : Tr`${mi} dk`; };
-      const bg = BACKGROUNDS.find(b => b.id === info.bg);
-      card.innerHTML = `${info.thumb ? `<img src="${info.thumb}" alt="">` : '<div class="mmc-noimg"></div>'}<div class="mmc-k">${Tr('Son Hayat')}</div><div class="mmc-n">${escapeHtml(info.name)}</div>
-        <div class="mmc-r">${Tr`${info.age} yaşında`}${bg ? ' • ' + bg.n : ''}${info.place ? ' • ' + escapeHtml(info.place) : ''}</div>
-        <div class="mmc-r dim">${Tr`Yıl ${info.year || ''}`} • ${fmtMoney(info.money)} • ${Tr`Oynama: ${hm(info.playtime || 0)}`}</div>`;
-      card.classList.remove('hidden');
-    } else card.classList.add('hidden');
-    const m = this.makeModal(mm, { keepEl: true, transparent: true, onBack: () => {}, onFocus: (n) => card.classList.toggle('off', !!info && n.dataset.id !== 'cont' && n.dataset.id !== 'load') });
+      const fact = (g, tx) => `<span>${Icons.glyph(g, 'currentColor')}${tx}</span>`;
+      hero = `<div class="mm-item mm-hero nav" data-id="cont" style="--i:0"><div class="mm-ph">${info.thumb ? `<img src="${info.thumb}" alt="">` : ic('cont')}</div>
+        <div class="mm-tx"><div class="mm-n">${Tr('Devam Et')}</div><div class="mm-who">${escapeHtml(info.name)}</div>
+        <div class="mm-s">${[Tr`${info.age} yaşında`, info.place ? escapeHtml(info.place) : '', info.year ? Tr`Yıl ${info.year}` : ''].filter(Boolean).join(' • ')}</div>
+        <div class="mm-facts">${fact('coin', fmtMoney(info.money))}${info.biz ? fact('store', Tr`${info.biz} işletme`) : ''}${fact('hourglass', hm(info.playtime || 0))}</div></div></div>`;
+    } else hero = `<div class="mm-item mm-hero nav" data-id="new" style="--i:0"><div class="mm-ph">${ic('new')}</div><div class="mm-tx"><div class="mm-n">${Tr('Yeni Hayat')}</div><div class="mm-s">${Tr('Bir karakter yarat ve 18 yaşında başla')}</div></div></div>`;
+    $('#mm-items').innerHTML = hero + items.map(([id, n, s], i) => `<div class="mm-item nav" data-id="${id}" style="--i:${i + 1}">${ic(id)}<div class="mm-tx"><div class="mm-n">${n}</div>${s ? `<div class="mm-s">${s}</div>` : ''}</div></div>`).join('')
+      + `<div class="mm-minis" style="--i:${items.length + 1}">${minis.map(([id, n]) => `<div class="mm-item mini nav" data-id="${id}">${ic(id)}<div class="mm-tx"><div class="mm-n">${n}</div></div></div>`).join('')}</div>`;
+    this.mmFoot();
+    const m = this.makeModal(mm, { keepEl: true, transparent: true, onBack: () => {} });
     $$('.mm-item', mm).forEach(n => {
       n.onmouseenter = () => m.setFocus(n, true);
       n.onclick = () => {
@@ -4305,8 +4284,9 @@ const UI = {
         else if (id === 'new') { if (info) this.openSlots('new'); else { this.pop(m); this.showCreate(1); } }
         else if (id === 'set') this.openSettings();
         else if (id === 'ctrl') this.openControls();
+        else if (id === 'guide') this.openWelcome();
         else if (id === 'quit') Platform.quit();
-        else if (id === 'about') this.info("Frontier's End", `<p>${Tr`<b>Frontier's End</b>, 1890'lar Amerika'sında geçen 2D açık dünya hayatta kalma ve rol yapma oyunudur.`}</p><p>${Tr`İstersen kısa bir hikâyeyle başla, istersen doğrudan hayatın içine dal. 18 yaşında başla; avlan, çalış, sev, keşfet; itibar sahibi ve zengin biri olmaya çalış.`}</p><p class="dim">${Tr`HTML5 Canvas • Prosedürel dünya, grafik ve ses`}</p>`);
+        else if (id === 'about') this.info("Frontier's End", `<p>${Tr`<b>Frontier's End</b>, 1890'lar Amerika'sında geçen açık dünya hayatta kalma, ticaret ve rol yapma oyunudur.`}</p><p>${Tr`İstersen kısa bir hikâyeyle başla, istersen doğrudan hayatın içine dal. 18 yaşında başla; avlan, çalış, keşfet; dükkânını aç, evini kur, sev ve sevil; itibar sahibi ve zengin biri olmaya çalış.`}</p><p class="dim">${Tr`Dünya, grafikler ve sesler oyunun içinde çizilir ve üretilir.`}</p>`);
       };
     });
     // Wiki düğmesi: çevrimiçi rehberi oyunun diliyle açar (yön tuşlarıyla "sağ" ile de seçilir)
@@ -4317,6 +4297,8 @@ const UI = {
     tip.textContent = label;
     wk.classList.remove('opened');
     wk.onmouseenter = () => m.setFocus(wk, true);
+    // ana sıradaki öğelerden "sağ" hep Wiki'ye gider (alttaki küçük sıraya değil)
+    $$('.mm-item:not(.mini)', mm).forEach(n => { n.dataset.lr = ''; n._lr = (d) => { if (d > 0) m.setFocus(wk, true); }; });
     wk.onclick = () => {
       Audio_.unlock();
       Audio_.ui('ok');

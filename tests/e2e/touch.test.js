@@ -12,7 +12,7 @@
    Nişan: nişan kapalıyken Ateş köşe işaretli düşmana döner (kasabalıya değil), basılı tutunca seri atar; ekranda düşmana
    dokununca nişan açılıp ona kilitlenir (Klasik ve 3B).
    Telefon düzeni (kısa dokunmatik ekran): ana menü simgeli parmak boyu düğmeler; karakter ekranında sekmeler, satırlar ve
-   düğmeler ekranda, Hikâye adımında solda belgenin arka yüzü; hoş geldin rehberinin düğmeleri her sayfada ekranda;
+   düğmeler ekranda, Hikâye adımında solda belgenin arka yüzü; hoş geldin rehberinin satırları ve düğmesi iki sekmede de ekranda;
    pencereler ekranı doldurur, sekmeler tek satırda kayar ve seçili sekme görünür; 3B'de atta çubuk kameraya göredir. */
 module.exports = {
   name: 'Dokunmatik kontroller ve telefon ekranı',
@@ -362,21 +362,18 @@ module.exports = {
       t.ok(await p.evaluate(() => !G.fishing && !UI.isModal()), '✕ ile kapandı');
     });
 
-    await t.step('telefonda rehber: her sayfada düğmeler ekranda, dokunarak sonuna gidilir', async () => {
+    await t.step('telefonda rehber: iki sekme, satırlar kaydırmadan sığar, düğme ekranda ve parmak boyu; dokunarak sonuna gidilir', async () => {
       await p.evaluate(() => { UI.closeAll(); UI.openWelcome(); });
       await frames(3);
-      await t.sleep(450);   // kart her sayfada küçükten büyüyerek gelir (0,35 sn): ölçüm sonra
-      const seen = [];
-      for (let k = 0; k < 8; k++) {
-        const b = await boxes('.welcome .wl-btns [data-act]');
-        seen.push(b.map(x => x[0]).join('+'));
-        t.ok(b.length === 2 && inView(b) && b.every(x => x[4] - x[2] >= 38), `${k + 1}. sayfada düğmeler ekranda`, b);
-        const last = b.find(x => x[0] === 'done');
-        await tap(`.welcome [data-act="${last ? 'done' : 'next'}"]`);
-        await t.sleep(450);
-        if (last) break;
+      await t.sleep(500);
+      for (const [k, go] of [[0, 'next'], [1, 'done']]) {
+        const b = await boxes('.welcome [data-go]'), rows = await boxes('.welcome .wl-row');
+        t.ok(b.length === 1 && inView(b) && b[0][4] - b[0][2] >= 38, `${k + 1}. sekmede düğme ekranda`, b);
+        t.ok(rows.length === 8 && inView(rows) && rows.every(x => x[4] <= b[0][2]), `${k + 1}. sekmede bütün satırlar ekranda, düğmenin üstünde`, [rows, b]);
+        await tap(`.welcome [data-go="${go}"]`);
+        await t.sleep(500);
       }
-      t.ok(seen.length === 6 && !(await p.evaluate(() => UI.isModal())), 'altı sayfa geçildi, rehber kapandı', seen);
+      t.ok(!(await p.evaluate(() => UI.isModal())), 'rehber kapandı');
     });
 
     await t.step('telefonda pencereler ekranı doldurur; sekmeler tek satırda kayar ve seçili sekme görünür; satırlar parmak boyu', async () => {
@@ -483,8 +480,10 @@ module.exports = {
         UI.closeAll(); const P = G.player; P.weapon = 'cattleman'; P.clip.cattleman = 6; Touch.aimOn = false; Touch.act.aim = false;
         const n = new NPC(P.x + 50, P.y + 10, 'bandit', { sex: 'm' }); n.say = () => {}; n.update = () => {}; n.hostile = true; n.hp = n.maxHp = 99999; G.addEnt(n); window.__b3 = n;
       });
-      await frames(6);
-      const q = await p.evaluate(() => { const e = window.__b3, r = G.canvasRect(), k = r.width / G.vw, s = D3.w2s(e.x, e.y, 11 + (G.floorZ ? G.floorZ(e.x, e.y) : 0)); return [r.left + s[0] * k, r.top + s[1] * k]; });
+      // kamera hâlâ süzülüyorsa ölçülen yer dokununcaya kadar kayar: haydut ekranda durana dek beklenir
+      const at = () => p.evaluate(() => { const e = window.__b3, r = G.canvasRect(), k = r.width / G.vw, s = D3.w2s(e.x, e.y, 11 + (G.floorZ ? G.floorZ(e.x, e.y) : 0)); return [r.left + s[0] * k, r.top + s[1] * k]; });
+      let q = await at();
+      for (let i = 0; i < 25; i++) { await frames(4); const z = await at(), d = Math.hypot(z[0] - q[0], z[1] - q[1]); q = z; if (i > 1 && d < 0.5) break; }
       await p.touchscreen.tap(q[0], q[1]);
       await frames(8);
       const k = await p.evaluate(() => ({ lock: G.player.lockTarget === window.__b3, aiming: G.player.aiming, d3: D3.on3D() }));
