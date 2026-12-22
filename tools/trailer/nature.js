@@ -4,7 +4,7 @@
 (() => {
   const { P3, C, MAT, F, V3, M4, noise3, RNG } = D3, TAU2 = Math.PI * 2, base = { oak: P3.oak, pine: P3.pine, bush: P3.bush, rock: P3.rock, tuft: P3.tuft };
   const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], nrm = V3.norm;
-  const N = TR.nature = { on: true, lod: null, near: 460, mid: 950, far: 1700 };
+  const N = TR.nature = { on: true, lod: null, near: 340, mid: 800, far: 1600 };
   const lodAt = (x, z) => { let d = 1e9; for (const p of N.lod || [[TR.eye[0], TR.eye[2]]]) d = Math.min(d, Math.hypot(p[0] - x, p[1] - z)); return d < N.near ? 2 : d < N.mid ? 1 : d < N.far ? 0 : -1; };
   /* yaprak kümesi: elipsoidin yüzeyine dağılmış küçük eşkenar yapraklar; yüzey yönü taçtan dışa (yumuşak ışık) */
   function leaves(m, cx, cy, cz, rx, ry, rz, cols, rng, lod, o = {}) {

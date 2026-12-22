@@ -234,6 +234,7 @@ function gl3d(src) {
     float ft = foot(vPos.xz + vPos.y), near = 1.0 - smoothstep(0.10, 0.55, ft); vec3 w3 = vPos;
     if (mat == 4.0 || mat == 12.0 || (vCol.a * 255.0 > 3.5 && vCol.a * 255.0 < 4.5 && mat != 2.0)) n = bumpN(n, hgt * near, ft * 0.8);
     else if (mat >= 23.0 && mat < 32.0) { if (mat != 24.0 && mat != 23.0 && mat != 25.0) { vec3 l = vAux.xyw; if (mat >= 28.0 && mat != 29.0) { float f = vnoise(vec2(l.x * 1.1 + l.z * 1.3, l.y * 0.75)) * 0.55 + vnoise(vec2(l.x * 2.7 - l.z * 2.2, l.y * 1.9 + 5.0)) * 0.22; n = bumpN(n, f * 0.30 * near, ft * 0.6); } alb *= 0.93 + 0.14 * vnoise(vec2(l.x * 0.45 + l.z * 0.5, l.y * 0.5 + 3.0)); } }
+    else if (mat == 13.0) alb *= 0.94 + 0.12 * vnoise(vec2(vPos.x + vPos.z, vPos.y) * 1.3);
     else if (uAnimated && (mat == 0.0 || mat == 14.0)) alb *= 0.95 + 0.10 * vnoise(vec2(vPos.x + vPos.z, vPos.y) * 0.6);
     else if (mat != 2.0 && mat != 1.0 && mat != 34.0 && mat != 3.0 && mat != 15.0 && mat != 11.0) {
       float u = abs(n.x) > abs(n.z) ? w3.z : w3.x, gr = abs(n.y) > 0.6 ? vnoise(w3.xz * vec2(0.5, 3.1)) : vnoise(vec2(u * (mat == 5.0 || mat == 8.0 ? 0.35 : 3.3), w3.y * (mat == 5.0 || mat == 8.0 ? 3.3 : 0.35)));

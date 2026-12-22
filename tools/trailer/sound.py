@@ -104,7 +104,7 @@ whoosh(48.79, 0.3, 0.09, 2000); ev('whistle_01', 49.3, 0.10, -0.4, w=0.6); bed('
 a = filt(noise(0.62), 2500, 9000); put(fx, a, 50.73, 0.018); whoosh(51.36, 0.35, 0.12, 2600); ev('explosion_02', 51.42, 0.70, w=0.4); boom(51.42, 0.60, 80, 27, 1.9); [ev(f'hit_wood_0{1 + i % 4}', 52.2 + i * 0.13 + 0.05 * rng.random(), 0.10, rng.random() - 0.5, 0.9 + 0.4 * rng.random(), w=0.2) for i in range(6)]
 rumble(53.27, 54.87, 0.30, 200, 0.4, 0.16); gallop(53.27, 54.87, 0.15, 'grass', 0.405); ev('train_whistle_01', 53.35, 0.15, -0.3, w=0.6, dur=1.4)
 bed('amb_wind_strong_01', 54.87, 55.83, 0.15, 0.04, 0.05); ev('growl_01', 54.92, 0.22, 0.3); ev('gun_rifle_01', 55.02, 0.40, w=0.6); ev('growl_bear_01', 55.80, 0.46, w=0.2, dur=0.8); [ev(f'thud_0{1 + i % 3}', 55.88 + i * 0.19, 0.13, r=0.8) for i in range(3)]
-bed('amb_crowd_01', 56.47, 57.43, 0.13, 0.03, 0.05); ev('coins_01', 56.62, 0.16, 0.1); ev('coins_03', 57.0, 0.13, -0.2); motor(57.43, 58.42, 0.30, 38, 0.1, -0.2); motor(57.43, 58.42, 0.14, 35, -0.4, 0.2); rumble(57.43, 58.39, 0.10, 400)
+bed('amb_crowd_01', 56.47, 57.43, 0.13, 0.03, 0.05); ev('coins_01', 56.62, 0.16, 0.1); ev('coins_02', 57.0, 0.13, -0.2); motor(57.43, 58.42, 0.30, 38, 0.1, -0.2); motor(57.43, 58.42, 0.14, 35, -0.4, 0.2); rumble(57.43, 58.39, 0.10, 400)
 gallop(58.39, 59.02, 0.15, 'grass'); ev('lasso_01', 58.42, 0.17, 0.15, dur=0.6); bed('amb_river_01', 59.02, 59.67, 0.12, 0.03, 0.04); ev('step_water_01', 59.2, 0.13); bed('amb_crowd_01', 59.67, 60.32, 0.10, 0.03, 0.04); walk(59.7, 60.3, 0.08, 'stone', 0.17, 0.3)
 bed('amb_rain_01', 60.32, 60.95, 0.22, 0.03, 0.05); ev('thunder_01', 60.55, 0.42, w=0.3, dur=1.3); rumble(60.95, 61.62, 0.34, 210, 0.45, 0.15); ev('train_whistle_01', 60.97, 0.20, w=0.4, dur=0.65); ev('horse_neigh_01', 61.62, 0.34, w=0.7); boom(61.60, 0.36, 66, 30, 1.6)
 # ---------- düello ----------
@@ -120,15 +120,17 @@ m = load(A[0])[:N]; m = np.pad(m, ((0, N - len(m)), (0, 0))); m /= np.abs(m).max
 duck = np.ones(N)
 for t, k, r in ((25.80, 0.25, 0.35), (51.40, 0.32, 0.5), (66.70, 0.18, 0.4)):
     i = int(t * SR); n = int(r * SR); duck[i:i + n] *= 1 - k * np.linspace(1, 0, n)
-vo = np.zeros((N, 2)); vd = np.zeros(N)
+vo = np.zeros((N, 2)); vd = np.zeros(N); bg = m * 0.80 * duck[:, None] + (fx * 0.80 + amb * 0.85 + rev * 0.42) * 0.86; vx = np.ones(N)
 if 'vo' in opt:
     J = json.load(open(opt['vo']))[opt.get('lang', 'tr')]; V = json.loads(subprocess.run(['node', '-e', "console.log(JSON.stringify(require('./edl.js').VO))"], cwd=os.path.dirname(os.path.abspath(__file__)), capture_output=True, text=True, check=True).stdout)
     for q in V:
-        a = load(os.path.join(os.path.dirname(os.path.abspath(opt['vo'])), J[q[0]]['f'])); put(vo, a, q[1]); i0, i1 = int((q[1] - 0.10) * SR), int((q[1] + J[q[0]]['d'] + 0.10) * SR); vd[max(0, i0):i1] = 1
+        a = load(os.path.join(os.path.dirname(os.path.abspath(opt['vo'])), J[q[0]]['f'])) * 1.10; put(vo, a, q[1]); i0, i1 = int((q[1] - 0.10) * SR), int((q[1] + J[q[0]]['d'] + 0.10) * SR); vd[max(0, i0):i1] = 1
+        # konuşma bandında (300–3500 Hz) ses arkadan en az 9,5 dB yukarıda kalsın: gereken satırda arka plan biraz daha iner
+        sp = lambda z: np.sqrt((filt(z, 300, 3500, 4) ** 2).mean()); ratio = 20 * np.log10(sp(a) / sp(bg[i0:i1] * 0.58)); vx[max(0, i0):i1] = np.clip(10 ** ((ratio - 9.5) / 20), 0.42, 1); print(q[0], 'ses/arka %.1f dB → ek kısma %.1f dB' % (ratio, 20 * np.log10(vx[i0 + 10])))
     from scipy.ndimage import uniform_filter1d as uf
-    vd = np.clip(uf(vd, int(0.30 * SR)), 0, 1)      # konuşma altında müzik ve efekt yumuşakça geri çekilir
+    vd = np.clip(uf(vd, int(0.30 * SR)), 0, 1); vx = uf(vx, int(0.34 * SR))      # konuşma altında müzik ve efekt yumuşakça geri çekilir
     d2 = 0.9; ir2 = noise(d2) * np.exp(-np.arange(int(d2 * SR)) / SR * 7.0)[:, None]; ir2 = filt(ir2, 260, 5200); ir2 /= np.sqrt((ir2 ** 2).sum(0)); room = np.stack([fftconvolve(vo[:, c], ir2[:, c])[:N] for c in (0, 1)], 1); vo = vo + np.roll(room, int(0.022 * SR), 0) * 0.075
-mix = m * 0.80 * duck[:, None] * (1 - 0.46 * vd)[:, None] + (fx * 0.80 + amb * 0.85 + rev * 0.42) * 0.86 * (1 - 0.30 * vd)[:, None] + vo * float(opt.get('vg', 1.0))
+mix = (m * 0.80 * duck[:, None] * (1 - 0.46 * vd)[:, None] + (fx * 0.80 + amb * 0.85 + rev * 0.42) * 0.86 * (1 - 0.30 * vd)[:, None]) * vx[:, None] + vo * float(opt.get('vg', 1.0))
 fo = int(1.1 * SR); mix[-fo:] *= np.linspace(1, 0, fo)[:, None] ** 1.5
 # tepe sınırlayıcı: 5 ms ileri bakış, yumuşak bırakma, tavan -1,2 dB
 from scipy.ndimage import maximum_filter1d, uniform_filter1d

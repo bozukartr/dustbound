@@ -32,7 +32,7 @@ uniform vec3 uLightDir2;   // güneşin ekrandaki yönü (x, y) ve gücü
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hh(i), hh(i+vec2(1,0)), f.x), mix(hh(i+vec2(0,1)), hh(i+vec2(1,1)), f.x), f.y); }
 void main(){
   float d = LIN(texelFetch(uDep, ivec2(gl_FragCoord.xy), 0).r);
-  float s = clamp((d - vZ) / max(vK.y, 0.01), 0.0, 1.0) * (vK.x > 4.5 ? smoothstep(34.0, 80.0, vZ) : smoothstep(5.0, 16.0, vZ));
+  float s = clamp((d - vZ) / max(vK.y, 0.01), 0.0, 1.0) * (vK.x > 5.5 ? smoothstep(34.0, 80.0, vZ) : smoothstep(5.0, 16.0, vZ));
   if (s <= 0.0) discard;
   float a = 1.0, r = length(vUV), add = 0.0; vec3 c = vC.rgb;
   if (vK.x < 0.5) {
@@ -229,6 +229,8 @@ void main(){ vec2 uv = gl_FragCoord.xy / uRes, c0 = uv - 0.5; vec2 ca = c0 * dot
     if (s[0] === '#') { if (s.length === 4) s = '#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3]; return [parseInt(s.slice(1, 3), 16) / 255, parseInt(s.slice(3, 5), 16) / 255, parseInt(s.slice(5, 7), 16) / 255]; }
     const m = s.match(/[\d.]+/g).map(Number); return [m[0] / 255, m[1] / 255, m[2] / 255];
   };
+  /* havadaki toz ve duman güneşin rengini alır */
+  TR.tint = () => { const L = TR.look, s = (TR.env && TR.env.sunCol) || [1, 1, 1], n = L.env && L.env.night && L.moon; return L.part.map((v, i) => v * (n ? 1 : 1 + (s[i] - 1) * 0.6)); };
   const Q = [];   // {p, s, c, a, k, soft, seed, b(ikinci uç), w}
   const puff = TR.puff = (x, y, h, s, c, a, k = 0, soft = 6, seed = 0) => { if (a > 0.004) Q.push({ p: [x, h, y], s, c, a, k, soft, seed }); };
   const line = TR.line = (a, b, w, c, al, add = 0) => { Q.push({ p: a, b, s: w, c, a: al, k: 3, soft: 0.4, seed: add }); };
@@ -236,7 +238,7 @@ void main(){ vec2 uv = gl_FragCoord.xy / uRes, c0 = uv - 0.5; vec2 ca = c0 * dot
   const gz = (x, y) => (typeof G.floorZ === 'function' ? G.floorZ(x, y) : 0);
   const mulc = (c, l) => [c[0] * l[0], c[1] * l[1], c[2] * l[2]];
   function collect(g) {
-    Q.length = 0; const L = TR.look, pl = L.part, near = (x, y) => (x - TR.eye[0]) ** 2 + (y - TR.eye[2]) ** 2 < 2200 ** 2;
+    Q.length = 0; const L = TR.look, pl = TR.tint(), near = (x, y) => (x - TR.eye[0]) ** 2 + (y - TR.eye[2]) ** 2 < 2200 ** 2;
     let id = 0;
     for (const p of g.parts.list) {
       id++; const ry = p.ry || 0, gx = p.x, gy = p.y - ry + (p.dy0 || 0); if (!near(gx, gy)) continue;
@@ -298,8 +300,8 @@ void main(){ vec2 uv = gl_FragCoord.xy / uRes, c0 = uv - 0.5; vec2 ca = c0 * dot
       }
     };
     if (L.rain > 0) box(Math.floor(5200 * L.rain), 620, 300, w[0] * 2, -520, w[1] * 2, (x, y, z, d, k) => { const l = 0.022 * k; line([x, y, z], [x - w[0] * 2 * l, y + 520 * l, z - w[1] * 2 * l], 0.13, mulc([0.95, 1.02, 1.12], L.part), 0.34); });
-    if (L.snow > 0) box(Math.floor(6400 * L.snow), 620, 260, w[0], -34, w[1], (x, y, z, d) => { const o = Math.sin(TR.t * 1.4 + d * 40) * 4; puff(x + o, z + Math.cos(TR.t * 1.1 + d * 30) * 4, y, 0.55 + d * 0.65, mulc([1.02, 1.04, 1.08], L.part), 0.85, 5, 0.5); });
-    if (L.dust > 0) { box(Math.floor(130 * L.dust), 1100, 90, w[0] * 3, 1, w[1] * 3, (x, y, z, d) => puff(x, z, Math.max(y * 0.4, 6), 60 + d * 70, mulc(L.dustC || [0.86, 0.68, 0.46], L.part), 0.075, 0, 60, d * 50)); box(Math.floor(1500 * L.dust), 460, 120, w[0] * 5, -4, w[1] * 5, (x, y, z, d) => puff(x, z, y, 0.25 + d * 0.3, mulc([0.9, 0.74, 0.52], L.part), 0.5, 5, 0.5)); }
+    if (L.snow > 0) box(Math.floor(6400 * L.snow), 620, 260, w[0], -34, w[1], (x, y, z, d) => { const o = Math.sin(TR.t * 1.4 + d * 40) * 4; puff(x + o, z + Math.cos(TR.t * 1.1 + d * 30) * 4, y, 0.55 + d * 0.65, mulc([1.02, 1.04, 1.08], L.part), 0.85, 6, 0.5); });
+    if (L.dust > 0) { box(Math.floor(130 * L.dust), 1100, 90, w[0] * 3, 1, w[1] * 3, (x, y, z, d) => puff(x, z, Math.max(y * 0.4, 6), 60 + d * 70, mulc(L.dustC || [0.86, 0.68, 0.46], L.part), 0.075, 0, 60, d * 50)); box(Math.floor(1500 * L.dust), 460, 120, w[0] * 5, -4, w[1] * 5, (x, y, z, d) => puff(x, z, y, 0.25 + d * 0.3, mulc([0.9, 0.74, 0.52], L.part), 0.5, 6, 0.5)); }
     if (L.motes > 0) box(Math.floor(900 * L.motes), 420, 130, w[0] * 0.25, 1.5, w[1] * 0.25, (x, y, z, d) => puff(x + Math.sin(TR.t * 0.7 + d * 60) * 5, z, y + Math.sin(TR.t * 0.5 + d * 90) * 4, 0.28 + d * 0.3, L.moteC || [1.1, 0.85, 0.5], 0.4 * (0.4 + 0.6 * Math.abs(Math.sin(TR.t * 0.9 + d * 77))), 2, 0.6));
   }
   function drawParts(env) {
