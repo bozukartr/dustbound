@@ -3,7 +3,7 @@
 /* Kurgu: film.js'in karelerini (cut) yazılarla birleştirip sesle MP4 yapar.
      node tools/trailer/compose.js --frames klasör --audio mix.wav --out fragman.mp4 [--lang tr|en] [--crf 15]
      node tools/trailer/compose.js --frames klasör --stills 6.5,10,67.2 --out klasör     → yalnız denetim kareleri
-     --from sn: yalnız bu andan sonrası (bir anahtar kareden başlatılıp eski videoya `ffmpeg -f concat` ile eklenir)
+     --from sn --to sn: yalnız bu aralık (bir anahtar kareden başlatılıp eski videoya `ffmpeg -f concat` ile eklenir)
      --vo vo.json: anlatıcı satırlarının süreleri (voice.py), altyazılar için
      --steam logo.svg: bitiş kartındaki resmî Steam logosu. Logo Valve'ındır, depoda tutulmaz: Valve'ın marka kılavuzundan
        (partner.steamgames.com/doc/marketing/branding, steam_brandGuidelines.pdf, 7. sayfa, koyu zemin için olanı) alınır */
@@ -23,7 +23,7 @@ const DUR = () => o.vo ? JSON.parse(fs.readFileSync(o.vo, 'utf8'))[o.lang] : {};
     const N = Math.round(END * FPS), args = ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-']; if (o.audio) args.push('-i', o.audio);
     args.push('-vf', 'scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p', '-c:v', 'libx264', '-preset', o.preset, '-crf', String(o.crf), '-profile:v', 'high', '-level', '4.1', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-g', '60'); if (o.audio) args.push('-c:a', 'aac', '-b:a', '320k', '-shortest'); args.push('-movflags', '+faststart', o.out);
     const ff = spawn('ffmpeg', args, { stdio: ['pipe', 'inherit', 'inherit'] }), done = new Promise((r, j) => ff.on('close', c => c ? j(new Error('ffmpeg ' + c)) : r()));
-    for (let k = Math.round((o.from || 0) * FPS); k < N; k++) if (!ff.stdin.write(await shot(k))) await new Promise(r => ff.stdin.once('drain', r));
+    for (let k = Math.round((o.from || 0) * FPS), z = o.to ? Math.round(o.to * FPS) : N; k < z; k++) if (!ff.stdin.write(await shot(k))) await new Promise(r => ff.stdin.once('drain', r));
     ff.stdin.end(); await done; console.log(`${N} kare → ${o.out}`);
   }
   await b.close(); srv.close();
