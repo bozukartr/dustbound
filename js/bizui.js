@@ -108,7 +108,7 @@ const BizDesk = {
     if (R.sum > 0) {
       C.streak++; C.best = Math.max(C.best, C.streak);
       // bahşiş doğrudan sana: hız ve art arda doğru servis
-      const tip = f > 0.4 ? bizR2(Math.max(0.01, R.sum * (0.06 + 0.2 * f) * (1 + Math.min(1, C.streak * 0.08)))) : 0;
+      const tip = f > 0.4 ? bizR2(Math.max(0.01, R.sum * (0.06 + 0.2 * f) * (1 + Math.min(1, C.streak * 0.08)) * (this.hasPerk('counter') ? 1.5 : 1))) : 0;
       if (tip) { this.player.money += tip; C.tips += tip; }
       UI.bizFloat(c.e.x, c.e.y - 22, '+' + fmtMoney(R.sum + tip), tip ? 'tip' : '');
       Audio_.ui('coin'); if (chance(0.4)) c.e.say(pick([Tr('Eline sağlık.'), Tr('Hızlısın maşallah.'), Tr('Hayırlı işler.')]), 1.8);
@@ -376,7 +376,7 @@ const BizUI = {
     m.loan = clamp(m.loan === undefined ? Math.round(max / 20) * 10 : m.loan, 0, max);
     let h = this.fbH(Tr('Şirket Kredisi'));
     if (F.loan) h += `<div class="fb-two">${this.fbTile(Tr('Kalan borç'), fmtMoney(F.loan.left))}${this.fbTile(Tr('Günlük taksit'), fmtMoney(F.loan.pay), F.loan.miss ? `<span class="st-low">${Tr`${F.loan.miss} taksit ödenmedi`}</span>` : Tr('hesabından ödenir'))}</div>${this.fbBar(1 - F.loan.left / (F.loan.v * 1.2))}<div class="fb-acts">${this.fbBtn('loanclose', '', Tr('Borcun Tamamını Kapat'), { r: fmtMoney(F.loan.left * 0.98), dis: G.bank < F.loan.left * 0.98 && G.player.money < F.loan.left * 0.98 ? poor : 0 })}</div>`;
-    else h += `<p>${Tr`Banka, şirketinin değerine göre en çok <b>${fmtMoney(max)}</b> verir. ${FIRM_FIN.days} günde günlük taksitlerle ödersin; art arda beş taksit ödenmezse banka bir dükkânına el koyar.`}</p><div class="fb-acts">${this.fbStep('loanv', '', fmtMoney(m.loan))}${this.fbBtn('loan', '', Tr('Krediyi Çek'), { dis: m.loan < 10 ? Tr('Kredi için önce bir dükkânın olmalı.') : 0, r: m.loan >= 10 ? Tr`günde ${fmtMoney(m.loan * (1 + FIRM_FIN.rate * FIRM_FIN.days / G.dpy / 2) / FIRM_FIN.days)}` : '' })}</div>`;
+    else h += `<p>${Tr`Banka, şirketinin değerine göre en çok <b>${fmtMoney(max)}</b> verir. ${FIRM_FIN.days} günde günlük taksitlerle ödersin; art arda beş taksit ödenmezse banka bir dükkânına el koyar.`}</p><div class="fb-acts">${this.fbStep('loanv', '', fmtMoney(m.loan))}${this.fbBtn('loan', '', Tr('Krediyi Çek'), { dis: m.loan < 10 ? Tr('Kredi için önce bir dükkânın olmalı.') : 0, r: m.loan >= 10 ? Tr`günde ${fmtMoney(G.loanTotal(m.loan) / FIRM_FIN.days)}` : '' })}</div>`;
     h += this.fbH(Tr('Vergi')) + `<div class="fb-two">${this.fbTile(Tr('Bu yıl biriken'), fmtMoney(F.tax), Tr`${G.dpy - G.day % G.dpy} gün sonra kesilir`)}${this.fbTile(Tr('Ödenecek'), F.due ? `<span class="st-low">${fmtMoney(F.due)}</span>` : fmtMoney(0), F.due ? Tr`${Math.max(0, F.dueT - G.day)} gün içinde öde, yoksa ceza biner` : '')}</div>${F.due ? `<div class="fb-acts">${this.fbBtn('tax', '', Tr('Vergiyi Öde'), { cls: 'gold', r: fmtMoney(F.due), dis: G.bank < F.due && G.player.money < F.due ? poor : 0 })}</div>` : ''}`;
     const S = G.biz.filter(z => !z.site && !z.fin);
     if (S.length) h += this.fbH(Tr('Sigorta')) + `<p class="dim">${Tr`Soygunda ve arızada zararın %${Math.round(FIRM_FIN.insPay * 100)} kadarını sigorta karşılar.`}</p><div class="fb-list">${S.map(z => this.fbTog('ins', G.biz.indexOf(z), z.ins, `${escapeHtml(G.bizName(z))} <small>${Tr`günde ${fmtMoney(G.bizValue(z) * FIRM_FIN.ins)}`}</small>`)).join('')}</div>`;

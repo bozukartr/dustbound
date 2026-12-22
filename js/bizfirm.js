@@ -61,7 +61,7 @@ const FirmSystems = {
     const len = (h) => h[1] > h[0] ? h[1] - h[0] : 24 - h[0] + h[1], over = Math.max(0, len(z.hrs) - Math.max(12, len(BIZ_T[z.type].hrs))), F = this.bizFx(z);   // alışılmış saatin üstü yorar
     // yöneticinin morali de aynı havadan etkilenir
     for (const s of z.staff.slice()) {
-      const fair = this.fairWage(s.role, s.sk, s.tr, BIZ[z.type].tier), t = clamp(54 + (s.w / fair - 1) * 90 + (z.cln - 60) * 0.12 + F.joy * 2.2 - over * 2.6 + (z.broke ? -30 : 0) + (s.tr === 'loyal' ? 14 : 0), 0, 100);
+      const fair = this.fairWage(s.role, s.sk, s.tr, BIZ[z.type].tier), t = clamp(54 + (s.w / fair - 1) * 90 + (z.cln - 60) * 0.12 + F.joy * 2.2 - over * 2.6 + (z.broke ? -30 : 0) + (s.tr === 'loyal' ? 14 : 0) + (this.hasPerk('patron') ? 8 : 0), 0, 100);
       s.mood = clamp(s.mood + (t - s.mood) * 0.16, 0, 100);
       if (s.sick > this.bday) continue;
       s.xp += 1 + (z.cur.n > 15 ? 0.5 : 0);
@@ -312,7 +312,7 @@ const FirmSystems = {
     const t = pick(T_), g = pick(o.g), n = Math.max(1, Math.round(rndi(o.n[0], o.n[1]) * (1 + lv * 0.2)));
     if (F.con.some(c => c.o === o.id && c.g === g && c.town === t.id)) return null;
     const pay = bizR2(Math.round(this.goodTown(g, t) * n * o.mul * 4) / 4);
-    const c = { id: 'k' + (++F.seq), o: o.id, who: o.who, town: t.id, bt, g, n, done: 0, pay, days: o.days, exp: this.bday + rndi(2, 4), on: false, honor: o.honor || 0 };
+    const c = { id: 'k' + (++F.seq), o: o.id, who: o.who, town: t.id, bt, g, n, done: 0, pay, days: o.days + (this.hasPerk('supplier') ? 1 : 0), exp: this.bday + rndi(2, 4), on: false, honor: o.honor || 0 };
     F.con.push(c);
     return c;
   },
@@ -343,11 +343,12 @@ const FirmSystems = {
 
   /* ---------------- kredi, vergi, sigorta ---------------- */
   loanMax() { return Math.max(0, Math.round(this.firmValue() * FIRM_LV[this.firmLv()].loan / 10) * 10); },
+  loanTotal(v) { return bizR2(v * (1 + FIRM_FIN.rate * (this.hasPerk('magnate') ? 0.5 : 1) * FIRM_FIN.days / this.dpy / 2)); },
   loanTake(v) {
     const F = this.firm;
     if (F.loan) { UI.feed(Tr('Önce eski krediyi kapat.'), 'warn'); return false; }
     v = Math.min(v, this.loanMax()); if (v < 10) return false;
-    const tot = bizR2(v * (1 + FIRM_FIN.rate * FIRM_FIN.days / this.dpy / 2));
+    const tot = this.loanTotal(v);
     F.loan = { v, left: tot, pay: bizR2(tot / FIRM_FIN.days), miss: 0 };
     this.bank += v; Audio_.ui('cash'); UI.feed(Tr`🏦 ${fmtMoney(v)} kredi hesabına yattı. ${FIRM_FIN.days} gün boyunca günde ${fmtMoney(F.loan.pay)} ödenecek.`);
     return true;

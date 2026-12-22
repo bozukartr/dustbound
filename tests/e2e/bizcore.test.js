@@ -19,12 +19,12 @@ module.exports = {
       const r = await p.evaluate(() => {
         const z = MK('general'); z.src = 'self'; z.cash = 0; const P = G.bizProds(z).find(q => q.id === 'beans'), sh0 = z.sh.beans = 5;
         z.mgr.trait = 'honest'; z.pm = {}; let sold = 0, sum = 0; for (let i = 0; i < 40; i++) { const R = G.bizServe(z, { want: [P], self: true }); sold += R.got.length; sum += R.sum; }
-        const out = { sold, left: z.sh.beans, cash: z.cash, sum, price: G.prodPrice(z, P), ls: z.cur.ls };
+        const out = { sold, left: z.sh.beans, cash: z.cash, sum, price: G.prodPrice(z, P), ls: z.cur.ls, tip: z.cur.tip };
         const y = MK('barber'), S = G.bizProds(y).find(q => q.id === 'shave'); y.g = { soap: 0.0505, herbs: 0 }; y.mt = 9999; let cut = 0; for (let i = 0; i < 40; i++) cut += G.bizServe(y, { want: [S], self: true }).got.length;
         return Object.assign(out, { cut, soap: y.g.soap });
       });
       t.eq([r.sold, r.left], [5, 0], 'raftaki beş konserve satılır'); t.ok(r.ls >= 35, 'gerisi yok diye gider', r.ls);
-      t.near(r.sum, r.price * 5, 0.02, 'tutar fiyattan'); t.near(r.cash, r.sum, 0.02, 'para kasada');
+      t.near(r.sum, r.price * 5, 0.02, 'tutar fiyattan'); t.near(r.cash, r.sum + r.tip, 0.02, 'para (ve bahşiş) kasada');
       t.eq(r.cut, 5, '0,05 koli sabun beş tıraşa yeter'); t.near(r.soap, 0, 0.005, 'sabun biter');
     });
 

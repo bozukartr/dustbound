@@ -445,6 +445,7 @@ const GameSystems = {
     S.properties = this.props.length;
     S.married = this.family.spouse ? 1 : 0;
     S.age = this.age;
+    if (this.biz.length) { S.firmRank = this.firmLv() + 1; for (const z of this.biz) if (z.rat) S.maxStars = Math.max(S.maxStars || 0, z.rat >= 4.5 ? 5 : Math.floor(z.rat)); }
     for (const A of ACHIEVEMENTS) {
       if (this.achieved[A.id] || !A.s) continue;
       if ((S[A.s] || 0) >= A.v) this.unlock(A.id);

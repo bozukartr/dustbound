@@ -304,7 +304,7 @@ const BizCore = {
   },
   bizOpenAt(z, h = this.hour) { const [o, c] = z.hrs; return !z.closed && (c > o ? h >= o && h < c : h >= o || h < c); },
   /* Bir saatte gelecek müşteri adayı */
-  bizRate(z, h = Math.floor(this.hour)) { const T_ = BIZ_T[z.type]; return T_ ? T_.cust * this.bizTownPull(z) * BIZ_CURVE[T_.cv][h % 24] * this.bizPull(z).v : 0; },
+  bizRate(z, h = Math.floor(this.hour)) { const T_ = BIZ_T[z.type]; return T_ ? T_.cust * this.bizTownPull(z) * BIZ_CURVE[T_.cv][h % 24] * this.bizPull(z).v * (this.hasPerk('fivestar') ? 1.05 : 1) : 0; },
 
   /* ---------------- bir müşteri ---------------- */
   /* want: önceden seçilmiş istek listesi (tezgâhtarlık); live: içeride görünen müşteri. { sum, got, miss, sat } */
@@ -540,7 +540,7 @@ const BizCore = {
       // temizlik, tanınırlık, puan; donanım aşınması
       const po = this.roleSum(z, 'porter'), neat = this.hasTrait(z, 'neat') ? 14 : 0;
       z.cln += (clamp(56 + po * 34 + neat + F.clean * 14, 0, 100) - z.cln) * 0.4;   // yönetici akşam süpürür, hamal parlatır
-      z.aw += (clamp(0.5 + (z.rat - 3) * 0.17 + (this.hasTrait(z, 'gossip') ? 0.1 : 0), 0.1, 0.9) - z.aw) * 0.07;   // adı puanına göre yayılır; ilan üstüne ekler, etkisi yavaşça söner
+      z.aw += (clamp(0.5 + (z.rat - 3) * 0.17 + (this.hasTrait(z, 'gossip') ? 0.1 : 0), 0.1, 0.9) - z.aw) * (this.hasPerk('boss') ? 0.1 : 0.07);   // adı puanına göre yayılır; ilan üstüne ekler, etkisi yavaşça söner
       z.ads = z.ads.filter(a => a.until > this.bday);
       const C = this.bizEqCount(z);
       for (const k in C) if (BIZ_EQ[k] && BIZ_EQ[k].wear && (!BIZ_EQ[k].t || BIZ_EQ[k].t.includes(z.type))) { const w0 = z.wear[k] === undefined ? 100 : z.wear[k]; if (w0 > 0) z.wear[k] = Math.max(1, w0 - BIZ_EQ[k].wear * rnd(0.6, 1.4)); }

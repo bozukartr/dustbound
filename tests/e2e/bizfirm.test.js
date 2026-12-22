@@ -69,6 +69,12 @@ module.exports = {
       t.ok(r.n >= 2 && r.seen === 0, 'en az iki haydut, ekranın dışından', r); t.ok(r.over && r.kept >= 79.9, 'kasa kurtulur', r); t.ok(r.far < 60, 'sen uzaktayken para gider', r.far);
     });
 
+    await t.step('işletme başarımları açılır ve kazanımları işler', async () => {
+      const r = await p.evaluate(() => { const A = G.achieved, off = (k) => { delete A[k]; }, K = ['boss', 'counter', 'patron', 'supplier', 'fivestar', 'magnate']; K.forEach(off); Z.rat = 4.7; G.firm.xp = FIRM_LV[4].need; Object.assign(G.stats, { businesses: 1, served: 40, hired: 8, contracts: 6 });
+        const l0 = G.loanTotal(100), r0 = G.bizRate(Z, 12); G.checkAchievements ? G.checkAchievements() : G.updateStats(); return { got: K.filter(k => A[k]).length, loan: [l0, G.loanTotal(100)], rate: G.bizRate(Z, 12) / r0 }; });
+      t.eq(r.got, 6, 'altı başarım'); t.ok(r.loan[1] < r.loan[0], 'kredi faizi düşer', r.loan); t.near(r.rate, 1.05, 0.002, 'yüzde beş müşteri');
+    });
+
     await t.step('ad ve tabela değişir; satılan dükkân eski hâline döner; banka ayrı değerlenir', async () => {
       const r = await p.evaluate(() => { const z = Z; G.bizRename(z, 'Altın Somun'); const s1 = B.sgn, n1 = G.bizName(z); G.bizEqBuy(z, 'α'); const pr = G.bizSellPrice(z), b0 = G.bank, c = z.cash; G.bizSell(z); return { s1, n1, pr, got: G.bank - b0 - c, s2: B.sgn, plan: !!B.plan, own: !!G.bizOf(B), till: Object.values(G.world.obj.slice ? {} : {}).length }; });
       t.eq([r.s1, r.n1], ['Altın Somun', 'Altın Somun'], 'yeni ad tabelada'); t.near(r.got, r.pr, 0.02, 'satış bedeli bankaya'); t.eq([r.s2, r.plan, r.own], [null, false, false], 'eski hâli');
