@@ -59,7 +59,7 @@ const G = {
     this.woodlots = new Map(); this.treeFall = null;
     this.waypoint = null; this.gps = null; if (typeof Nav !== 'undefined') Nav.clear(); this.skiff = null; this.fishing = null; this.camp = null; this.horse = null; this.hideout = null; this.pins = [];
     this.biz = []; this.lotsOwned = []; this.myWagon = null; this.myCar = null; this.haulers = []; this.raids = [];
-    this.firm = this.firmInit(); this.heist = null; this.counter = null; this.gBuy = null; this._gt = null; this._bizC = undefined; this._bd = undefined; this._bizIn = null;   // şirket ve dükkânlar (js/bizcore.js, js/bizfirm.js)
+    this.firm = this.firmInit(); this.heist = null; this.counter = null; this._band = null; this.gBuy = null; this._gt = null; this._bizC = undefined; this._bd = undefined; this._bizIn = null;   // şirket ve dükkânlar (js/bizcore.js, js/bizfirm.js)
     this.playtime = 0; this.autoT = 0; this.posse = null; this.pokerTables = {}; this.homes = []; this.homeSeq = 0; this.homePreview = null; this.hitStopT = 0; Juice.reset();
     this.dmgLog = []; this.deathInfo = null;   // ölüm ekranının son anlar dökümü
     this.upB = null; this.hotelRent = null;   // otelin üst katı (oyuncu oradaysa), kiralık oda
@@ -799,7 +799,7 @@ const G = {
       this.insideB = ib;
     }
     this.closingTick(ib, dt);
-    this.bizLive(dt); this.heistTick(dt); this.counterTick(dt);
+    this.bizLive(dt); this.bandTick(dt); this.heistTick(dt); this.counterTick(dt);
     this.floorTick();
     this.hotelStairsTick();
     this.estateTick(dt);
@@ -912,7 +912,7 @@ const G = {
     if (I.pressed('map')) { UI.openMap(); return; }
     if (I.pressed('satchel')) { UI.openSatchel(); return; }
     if (I.pressed('journal')) { UI.openJournal(); return; }
-    if (I.pressed('firm')) { const z = this.bizOf(this.insideB); UI.openFirm(z); return; }
+    if (I.pressed('firm')) { const hb = UI.cache.bizhud; UI.openFirm(this.bizOf(this.insideB) || (hb && hb._z) || null); return; }   // içindeki ya da kapısındaki dükkân, yoksa şirket
     // Odak (ağır çekim; klavyede Alt, kolda R3): nişan alırken açılır. Kolda aynı tuş nişan almıyorken iş tuşudur (klavyede
     // Q): önünde basılı tutulacak bir iş ya da kışkırtılacak biri varsa o işler (UI.workUpdate)
     if (I.pressed('deadeye')) {
@@ -1246,6 +1246,8 @@ const G = {
       const iy = Z.bh > hh * 2 ? clamp(P.y, Z.cy - Z.bh / 2 + hh, Z.cy + Z.bh / 2 - hh) : Z.cy;
       tx = lerp(tx, ix, Z.k); ty = lerp(ty, iy, Z.k);
       lx = Z.k >= 1 && ix === P.x; ly = Z.k >= 1 && iy === P.y;
+      // tezgâhta alttaki sipariş paneli müşterileri örtmesin: sahne yukarı kayar (js/bizui.js)
+      if (this.counter) { ty += hh * 0.36; ly = false; }
     }
     // kamera oyuncuyla (ve atın önden bakış payıyla) birlikte taşınır: yürürken geride kalıp durunca yetişmeye çalışmaz,
     // oyuncu durduğu karede durur. Yalnızca hedefin geri kalanı (nişan, dürbün, iç mekân, at şahlanınca ya da inince

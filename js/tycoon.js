@@ -263,6 +263,8 @@ const TycoonSystems = {
     bad = Math.min(bad, F.l);
     F.l -= bad;
     const p = inc - exp - bad - BANK.wage - (F.g ? BANK.guard : 0);
+    F.h = (F.h || []).slice(-29); F.h.push({ d: this.bday - 1, net: bizR2(p) });   // İşletme Defteri'ndeki çizelge
+    if (this.firm && this.firm.hist.length) { const H = this.firm.hist[this.firm.hist.length - 1]; H.n = bizR2(H.n + p); }
     F.prof = p; F.avg = F.avg ? F.avg * 0.7 + p * 0.3 : p;
     z.last = p; z.total += p;
     // kâr sahibine (kasaya ya da kendi hesabına), zarar sermayeden

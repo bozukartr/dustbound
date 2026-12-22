@@ -2830,6 +2830,7 @@ const GameSystems = {
     if (e.quest === 'mentor') return this.mentorActions(e);
     if (e.quest === 'kin') return this.kinActions(e);
     if (e.storyNpc) { const a = this.storyNpcActions(e); if (a) return a; }
+    if (e.bizS) { const a = this.crewActs(e); if (a) return a; }   // kendi çalışanın (js/bizfirm.js)
     // fark etmemiş haydudun arkasına çömelerek sokuldun: bayılt ya da (uyuyorsa) sessizce bağla (js/npccamp.js)
     const td = this.takedownActs(e);
     if (td) return td;

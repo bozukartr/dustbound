@@ -16,11 +16,11 @@ module.exports = {
       // ürün fiyatları (hizmetler, ücretler ve mülkler ayrı)
       const pr = await p.evaluate(() => ({ bread: ITEMS.bread.p, coffee: ITEMS.coffee.p, drover: WEAPONS.cattleman.p, plainsman: WEAPONS.winchester.p, morgan: HORSE_BREEDS.morgan.p, arabian: HORSE_BREEDS.arabian.p,
         wagon: WAGON_PRICE, deed: [ITEMS.land_deed.p, DEED_PRICE], crate: GOODS.dry.p, shack: PROPERTIES[0].p, cabin: HOME_TYPES.hs_cabin.p,
-        biz: [BIZ.general.p, BIZ.general.inc], ranch: (r => [r.p, r.income])(PROPERTIES.find(x => x.id === 'ranch')), estate: (r => [r.p, r.income])(PROPERTIES.find(x => x.id === 'estate')), fine: HOME_FINE }));
+        biz: [BIZ.general.p, Math.round(G.bizTypeEst('general', TH.town('stclement')).net)], ranch: (r => [r.p, r.income])(PROPERTIES.find(x => x.id === 'ranch')), estate: (r => [r.p, r.income])(PROPERTIES.find(x => x.id === 'estate')), fine: HOME_FINE }));
       t.eq([pr.bread, pr.coffee, pr.drover, pr.plainsman, pr.morgan, pr.arabian, pr.wagon, pr.crate], [0.1, 0.2, 28, 50, 70, 925, 130, 4.25], 'ürün fiyatları (ekmek 10¢)');
       t.eq(pr.deed, [50, 50], 'tapu eşyası ile tapu dairesi aynı fiyat');
       t.eq([pr.shack, pr.cabin, pr.estate, pr.fine], [45, 80, [1800, 4], 25], 'ev, yapı, kira ve ceza ürünlerden ayrı');
-      t.eq([pr.biz, pr.ranch], [[635, 7], [1000, 2.5]], 'mal satan işletme ve çiftlik: fiyat ve gelir ürünlerle aynı ölçekte');
+      t.eq([pr.biz, pr.ranch], [[635, 9], [1000, 2.5]], 'mal satan işletme ve çiftlik: fiyat ve gelir ürünlerle aynı ölçekte');
       // hizmetler genel fiyat düzeyinde (ekmek 5¢ → 10¢ iken hizmetler ×2): tablo ve doktorun menüsü
       const sv = await p.evaluate(() => {
         const doc = G.world.buildings.find(b => b.type === 'doctor'), heal = UI.svcItems(doc, 'heal').find(i => /Tedavi/.test(i.label));

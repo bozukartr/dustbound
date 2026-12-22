@@ -147,6 +147,7 @@ const BizDesk = {
 
 /* ================= DEFTER (UI nesnesine eklenir) ================= */
 const FB_COTABS = ['Genel Bakış', 'Sözleşmeler', 'Piyasa', 'Finans'];
+const FB_ONETAB = ['Genel'];
 const FB_TABS = ['Genel', 'Raf', 'Depo', 'Çalışanlar', 'Donanım', 'Tanıtım', 'Defter'];
 const FB_PULL = { price: 'Fiyatlar', rat: 'Puan ve yönetici', aw: 'Tanınırlık', stock: 'Ürün çeşidi', clean: 'Temizlik', decor: 'Görünüm ve donanım', rival: 'Rakipler', sector: 'Pazar hakimiyeti', ad: 'Tanıtım', season: 'Mevsim, hava, panayır' };
 const BizUI = {
@@ -170,9 +171,12 @@ const BizUI = {
   bizHud() {
     const el = this.cache.bizhud || (this.cache.bizhud = $('#hud-biz'));
     if (!el) return;
-    let h = '';
+    // telefonda karta dokunmak defteri açar
+    if (!el._tap) { el._tap = 1; el.addEventListener('click', () => { if (Input.device === 'touch' && G.state === 'play' && !this.isModal()) { const b = G.insideB; this.openFirm((b && G.bizOf(b)) || el._z || null); } }); }
+    let h = ''; el._z = null;
     if (G.biz.length && !G.counter && G.state === 'play') {
-      const P = G.player, b = G.insideB || G.world.buildings.find(q => Math.abs(q.door.x - P.x) < 46 && Math.abs(q.door.y - P.y) < 46 && G.bizOf(q)), z = b && G.bizOf(b);
+      const P = G.player, z = G.insideB ? G.bizOf(G.insideB) : G.biz.find(q => { const b = !q.site && G.bizBuilding(q); return b && Math.abs(b.door.x - P.x) < 46 && Math.abs(b.door.y - P.y) < 46; });
+      el._z = z || null;
       if (z && !z.site && !z.fin) {
         const open = G.bizOpenAt(z), sh = G.bizShort(z, 0.6)[0], ask = z.ev.find(e => e.ask), f = G.bizFillness(z);
         h = `<div class="hb-t"><span class="hb-n">${escapeHtml(G.bizName(z))}</span><span class="hb-r">${this.fbStars(z.rat)}</span></div>
@@ -204,6 +208,7 @@ const BizUI = {
         <div class="ct-l">${L.map((p, k) => `<button type="button" class="ct-p${G.prodReady(C.z, p) ? '' : ' out'}${pad && k === C.sel ? ' on' : ''}" data-k="${k}"><kbd>${k + 1}</kbd>${G.prodIcon(p)}<span>${G.prodName(p)}</span><small>${fmtMoney(G.prodPrice(C.z, p))}${p.k === 'shelf' ? ` · ${Math.floor(C.z.sh[p.id] || 0)}` : ''}</small></button>`).join('')}</div>
         <button type="button" class="ct-x" data-q="1">${Input.device === 'touch' ? '' : Input.glyph('back')} ${Tr('Tezgâhı Bırak')}</button>`;
       this._ctBar = $('.ct-bar i', el);
+      if (el._n !== L.length + Input.device + innerWidth) { el._n = L.length + Input.device + innerWidth; document.body.style.setProperty('--cth', el.offsetHeight + 'px'); }   // altyazı panelin üstünde durur
     }
     if (this._ctBar) { const f = c ? clamp(c.pat / c.max, 0, 1) : 0, v = f.toFixed(2); if (el._f !== v) { el._f = v; this._ctBar.style.transform = `scaleX(${v})`; this._ctBar.className = f < 0.3 ? 'low' : f < 0.6 ? 'mid' : ''; } }
     if (C.shake) { C.shake = 0; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
@@ -216,7 +221,7 @@ const BizUI = {
     const el = el_('div', 'modal panel firmbook');
     const m = this.makeModal(el, { scroll: true, noFocus: true, onTab: (d) => { const n = tabs().length; m.tab = (m.tab + d + n) % n; m.fk = null; render(true); Audio_.ui('move'); } });
     m.sel = sel && G.biz.includes(sel) ? sel : null; m.tab = tab; m.gt = null;
-    const tabs = () => m.sel ? FB_TABS : FB_COTABS;
+    const tabs = () => m.sel ? (m.sel.fin || m.sel.site ? FB_ONETAB : FB_TABS) : FB_COTABS;
     const run = (n, d) => {
       const f = this.FB_DO[n.dataset.do];
       if (!f) return;
@@ -322,7 +327,7 @@ const BizUI = {
     if (!G.biz.length) {
       h += `<div class="fb-start"><h3>${Tr('Kendi işinin patronu ol')}</h3><p>${Tr`Bir dükkânın tezgâhında sahibine satın almak istediğini söyle ya da ilçe binasından satılık işletmelere ve arsalara bak. Küçük bir berber ya da fırın ${fmtMoney(BIZ.laundry.p)} civarındadır.`}</p><p>${Tr('Aldığın dükkân sen yokken de çalışır: müşterisi, rafı, deposu, çalışanları ve defteri vardır. Hepsini buradan yönetirsin.')}</p><div class="fb-acts">${this.fbBtn('find', '', Tr('En Yakın Satılık Dükkânı Haritada Göster'))}</div></div>`;
     }
-    const day = L.reduce((a, z) => a + (z.last || 0), 0), hw = G.haulers.reduce((a, x) => a + HAUL_TRAITS[x.trait].wage, 0), cash = L.reduce((a, z) => a + z.cash, 0), H7 = F.hist.slice(-7);
+    const day = L.reduce((a, z) => a + (z.last || 0), 0), hw = G.haulWages(), cash = L.reduce((a, z) => a + z.cash, 0), H7 = F.hist.slice(-7);
     h += `<div class="fb-tiles">${this.fbTile(Tr('Dünkü kâr'), this.fbMoney(day - hw), hw ? Tr`nakliyeci ücreti düşülmüş` : '')}${this.fbTile(Tr('7 günlük ortalama'), this.fbMoney(H7.length ? H7.reduce((a, d) => a + d.n, 0) / H7.length : 0))}${this.fbTile(Tr('Kasalarda bekleyen'), fmtMoney(cash), Tr`${L.filter(z => z.bank).length} dükkân bankaya bağlı`)}${this.fbTile(Tr('Şirketin değeri'), fmtMoney(G.firmValue()))}</div>`;
     const ev = []; for (const z of shops) z.ev.forEach((e, i) => { if (e.ask) ev.push(this.fbEvent(z, e, i)); });
     if (ev.length) h += this.fbH(Tr('Kararını Bekleyenler')) + ev.join('');
@@ -384,7 +389,18 @@ const BizUI = {
 
   /* ---------------- dükkân sayfaları ---------------- */
   fbSite(z) { return `<div class="fb-start"><h3>${Tr('İnşaat sürüyor')}</h3><p>${Tr`${BUILDINGS[z.type].n} ${Math.max(0, z.ready - G.day)} gün sonra kapılarını açacak. Yöneticin ${z.mgr.name} ilk malları da getirecek.`}</p>${this.fbBar(1 - (z.ready - G.day) / BUILD_DAYS)}</div>`; },
-  fbBank(z) { return `<div class="biz-card">${this.bankCard(z)}</div><div class="fb-acts">${this.fbBtn('bankm', '', Tr('Bankayı Yönet'), { cls: 'gold' })}</div>`; },
+  fbOpts(d, L, on) { return `<div class="fb-src">${L.map(([k, n, s, r]) => `<button type="button" class="fb-opt nav ${on === k ? 'on' : ''}" data-do="${d}" data-a="${k}" data-fk="${d}:${k}"><b>${n}${r ? ` <i>${r}</i>` : ''}</b><small>${s}</small></button>`).join('')}</div>`; },
+  fbBank(z) {
+    const F = z.fin, v = G.bankVault(F), fr = G.bankFree(z), M = G.player.money, no = Tr('Yeterli paran yok.'), t = G.bizTown(z.town);
+    let h = `<div class="fb-shop"><div><b class="fb-name">${escapeHtml(G.bizName(z))}</b></div><div class="fb-chips"><span>${t.n}</span><span class="${F.tr > 0.35 ? 'ok' : 'off'}">${Tr('Güven')}: ${G.bankTrustWord(F.tr)}</span></div></div>`;
+    if (F.run) h += `<div class="fb-ev"><div class="fb-ev-t"><b>${Tr('Bankaya hücum var')}</b><span>${Tr`${Math.max(0, F.run.until - G.day)} gün içinde karar ver`}</span></div><p>${Tr`Ödemeler durdu: kuyruktakiler ${fmtMoney(F.run.need)} bekliyor. ${Math.max(0, F.run.until - G.day)} gün içinde sermaye eklemezsen banka batar.`}</p><div class="fb-acts">${this.fbBtn('bkadd', F.run.need, Tr('Sermaye Ekle'), { cls: 'red', r: fmtMoney(F.run.need), dis: M < F.run.need ? no : 0 })}</div></div>`;
+    h += `<div class="fb-tiles">${this.fbTile(Tr('Mevduat'), fmtMoney(F.d), Tr('halkın yatırdığı para'))}${this.fbTile(Tr('Krediler'), fmtMoney(F.l), Tr('dışarıda faiz getiren para'))}${this.fbTile(Tr('Kasa'), v < F.d * 0.2 ? `<span class="st-low">${fmtMoney(Math.max(0, v))}</span>` : fmtMoney(v), Tr`mevduatın ${G.pct(F.d ? Math.max(0, v) / F.d : 1)} kadarı`)}${this.fbTile(Tr('Dünkü kâr'), this.fbMoney(F.prof), z.bank ? Tr('hesabına yatar') : Tr`kasada ${fmtMoney(z.cash)}`)}</div>`;
+    if (F.h && F.h.length) h += this.fbH(Tr('Günlük Kâr'), `<small>${Tr`son ${F.h.length} gün`}</small>`) + this.fbChart(F.h, d => d.net, (d, q) => `${this.fbDate(d.d)}: ${q < 0 ? '−' : ''}${fmtMoney(Math.abs(q))}`);
+    h += this.fbH(Tr('Mevduat Faizi')) + this.fbOpts('bkrate', BANK.rates.map((R, i) => [i, R.n, R.d, Tr`yıllık ${G.pct(R.r, 1)}`]), F.rd);
+    h += this.fbH(Tr('Kredi Politikası')) + this.fbOpts('bklend', BANK.lends.map((L, i) => [i, L.n, L.d, Tr`faiz ${G.pct(L.r, 1)}`]), F.rl);
+    h += this.fbH(Tr('Güvenlik ve Sermaye'), `<small>${Tr`Sermaye: ${fmtMoney(F.e)}`}</small>`) + `<p class="dim">${Tr('Sermaye, bankanın kendi parasıdır: zararları karşılar, kasayı doldurur ve güven verir. Panik anında kuyruktakilere önce sermaye ödenir.')}</p><div class="fb-acts">${this.fbTog('bkguard', '', F.g, Tr`Silahlı bekçi: günde ${fmtMoney(BANK.guard)}`)}${[100, 500].map(q => this.fbBtn('bkadd', q, Tr('Sermaye Ekle'), { r: fmtMoney(q), dis: M < q ? no : 0 })).join('')}${this.fbBtn('bktake', 100, Tr('Sermaye Çek'), { r: fmtMoney(Math.min(100, fr)), dis: fr < 0.01 ? Tr('Kasada çekilebilecek sermaye yok.') : 0 })}</div>`;
+    return h + this.fbH(Tr('Kasa')) + `<div class="fb-acts">${this.fbBtn('cash', '', Tr('Kasayı Al'), { cls: 'gold', r: fmtMoney(z.cash), dis: z.cash < 0.01 ? Tr('Kasa boş.') : G.insideB === G.bizBuilding(z) || dist2(G.player.x, G.player.y, G.bizBuilding(z).door.x, G.bizBuilding(z).door.y) < 3600 ? 0 : Tr('Kasayı almak için dükkâna uğra ya da kasayı bankaya bağla.') })}${this.fbTog('bank', '', z.bank, Tr('Kâr banka hesabıma yatsın'))}${this.fbBtn('map', '', Tr('Haritada İşaretle'))}</div>` + this.fbH(Tr('Dükkân')) + `<div class="fb-acts">${this.fbBtn('rename', '', Tr('Adını ve Tabelasını Değiştir'), { ic: Icons.glyph('quill', '#efe6d2') })}${this.fbBtn('sell', '', Tr('Dükkânı Sat'), { cls: 'bad', r: fmtMoney(G.bizSellPrice(z)) })}</div>`;
+  },
   fbShop0(z) {
     if (z.site) return this.fbSite(z);
     if (z.fin) return this.fbBank(z);
@@ -530,6 +546,11 @@ BizUI.FB_DO = {
   haulmap(m, a) { const h = G.haulers[+a]; if (h) { this.closeAll(); G.setWaypoint(h.x, h.y); this.openMap(h.x, h.y); return false; } },
   /* dükkân */
   bankm(m) { this.openBankMgmt(m.sel); return false; },
+  bkrate(m, a) { m.sel.fin.rd = +a; },
+  bklend(m, a) { m.sel.fin.rl = +a; },
+  bkguard(m) { m.sel.fin.g = !m.sel.fin.g; },
+  bkadd(m, a) { G.bankAdd(m.sel, +a); },
+  bktake(m, a) { G.bankTake(m.sel, +a); },
   cash(m) { G.bizCollect(m.sel); },
   bank(m) { m.sel.bank = !m.sel.bank; },
   desk(m) { const z = m.sel; G.counterStart(z, G.bizBuilding(z)); return false; },

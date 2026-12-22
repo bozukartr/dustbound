@@ -1,47 +1,47 @@
 'use strict';
-/* İşletme satın alma, stok, kasa, toptan mal, yük arabası, arsaya inşaat */
+/* İşletme satın alma, depo, kasa, toptan mal, yük arabası, arsaya inşaat (benzetim: bizcore.test.js, şirket: bizfirm.test.js) */
 module.exports = {
   name: 'İşletmeler',
   async run(t) {
     const p = await t.newGame();
-    await p.evaluate(() => { G.player.money = 5000; window.TW = TH.town('stclement'); });
+    await p.evaluate(() => { G.player.money = 5000; window.TW = TH.town('stclement'); window.MG = (t) => Object.keys(G.bizNeed(G.bizOf(SHOP)))[0]; });
     await t.step('satılık işletme alınır, eski sahibi işletmeci kalır', async () => {
       const r = await p.evaluate(() => {
-        const shop = TW.buildings.find(b => G.bizForSale(b) && BIZ[b.type].goods === 'dry') || TW.buildings.find(b => G.bizForSale(b) && BIZ[b.type].goods);
+        const shop = TW.buildings.find(b => G.bizForSale(b) && b.type === 'general') || TW.buildings.find(b => G.bizForSale(b) && !BIZ[b.type].fin && b.type !== 'warehouse');
         window.SHOP = shop; const kr = G.keeperOf(shop), m0 = G.player.money, pr = G.bizPrice(shop);
         G.buyBiz(shop); const z = G.bizOf(shop);
-        return { ok: !!z, paid: m0 - G.player.money, pr, mgr: z && z.mgr.name, keeper: kr && kr.name, word: z && G.bizStockWord(z), forSale: G.bizForSale(shop) };
+        return { ok: !!z, paid: m0 - G.player.money, pr, mgr: z && z.mgr.name, keeper: kr && kr.name, fill: z && G.bizFillness(z), depot: z && G.depotUsed(z), shelf: z && Object.values(z.sh).some(n => n > 0), forSale: G.bizForSale(shop) };
       });
       t.ok(r.ok, 'işletme kaydı olmalı'); t.near(r.paid, r.pr, 0.01, 'fiyat ödenmeli');
       if (r.keeper) t.eq(r.mgr, r.keeper, 'eski sahibi işletmeci');
-      t.ok(!r.forSale, 'artık satılık olmamalı'); t.eq(r.word, 'azalıyor', 'başlangıç stoğu yarım');
+      t.ok(!r.forSale, 'artık satılık olmamalı'); t.ok(r.depot > 0 && r.shelf && r.fill > 0.4, 'dükkân bir miktar malla devralınır', r);
     });
     await t.step('yük arabası alınır, toptan mal arabaya yüklenir ve dükkâna boşaltılır', async () => {
       const r = await p.evaluate(() => {
         const st = TW.buildings.find(b => b.type === 'stable'); G.buyWagon(st);
-        const z = G.bizOf(SHOP), g = BIZ[SHOP.type].goods;
+        const z = G.bizOf(SHOP), g = MG();
         const sup = G.world.buildings.find(b => b !== SHOP && G.goodsAt(b).some(x => x.g === g));
         const it = G.goodsAt(sup).find(x => x.g === g);
         G.myWagon.x = sup.door.x + 20; G.myWagon.y = sup.door.y + 20;
         G.buyGoods(sup, g, it.p, 3);
         const loaded = G.myWagon.crates.length;
-        z.stock = 0;
+        z.g[g] = 0;
         G.myWagon.x = SHOP.door.x + 20; G.myWagon.y = SHOP.door.y + 20; G.player.x = SHOP.door.x; G.player.y = SHOP.door.y + 10;
         const avail = G.deliverables(SHOP).length; G.deliverGoods(SHOP);
-        return { wagon: !!G.myWagon, loaded, avail, stock: z.stock, left: G.myWagon.crates.length };
+        return { wagon: !!G.myWagon, loaded, avail, stock: z.g[g], left: G.myWagon.crates.length };
       });
-      t.ok(r.wagon, 'yük arabası olmalı'); t.eq(r.loaded, 3, 'arabaya 3 sandık'); t.eq(r.avail, 3, 'teslim edilebilir sandık'); t.eq(r.stock, 3, 'stok'); t.eq(r.left, 0, 'araba boşalmalı');
+      t.ok(r.wagon, 'yük arabası olmalı'); t.eq(r.loaded, 3, 'arabaya 3 sandık'); t.eq(r.avail, 3, 'teslim edilebilir sandık'); t.near(r.stock, 3, 0.01, 'depo'); t.eq(r.left, 0, 'araba boşalmalı');
     });
     await t.step('omuzdaki sandık: yanlış mal kabul edilmez, doğru mal teslim edilir', async () => {
       const r = await p.evaluate(() => {
-        const P = G.player, g = BIZ[SHOP.type].goods, wrong = g === 'flour' ? 'iron' : 'flour';
+        const P = G.player, g = MG(), wrong = Object.keys(GOODS).find(k => !G.bizTakes(G.bizOf(SHOP), k));
         P.x = SHOP.door.x; P.y = SHOP.door.y + 10; P.ang = -Math.PI / 2;
         P.carry = new Crate(0, 0, wrong); const w = G.carryInteraction().actions.map(a => a.n);
-        P.carry = new Crate(0, 0, g); const it = G.carryInteraction(); const s0 = G.bizOf(SHOP).stock;
+        P.carry = new Crate(0, 0, g); const it = G.carryInteraction(); const s0 = G.bizOf(SHOP).g[g];
         it.actions[0].fn();
-        return { wrongHasDeliver: w.some(x => /^Teslim Et/.test(x)), gained: G.bizOf(SHOP).stock - s0, carry: !!P.carry };
+        return { wrongHasDeliver: w.some(x => /^Teslim Et/.test(x)), gained: G.bizOf(SHOP).g[g] - s0, carry: !!P.carry };
       });
-      t.ok(!r.wrongHasDeliver, 'yanlış mal teslim edilememeli'); t.eq(r.gained, 1, 'stok 1 artmalı'); t.ok(!r.carry, 'omuz boşalmalı');
+      t.ok(!r.wrongHasDeliver, 'yanlış mal teslim edilememeli'); t.near(r.gained, 1, 0.01, 'depo 1 artmalı'); t.ok(!r.carry, 'omuz boşalmalı');
     });
     await t.step('omuzdaki post, leş ve ceset arabanın arkasından kasaya konur, tek tek indirilir, kayıtta kalır', async () => {
       const r = await p.evaluate(() => {
@@ -52,7 +52,7 @@ module.exports = {
         const stow = (e) => { back(); P.carry = e; const acts = G.findInteraction().actions.map(a => a.n); const ok = TH.act(/^Arabaya Yükle/); return { acts, ok, carry: !!P.carry }; };
         const deer = new Animal(0, 0, 'deer'); deer.dead = true; deer.state = 'dead'; deer.hp = 0;
         const body = new NPC(0, 0, 'bandit', {}); body.dead = true; body.state = 'dead';
-        const res = [stow(new Pelt(0, 0, 'wolf_pelt', 1)), stow(deer), stow(body), stow(new Crate(0, 0, BIZ[SHOP.type].goods))];
+        const res = [stow(new Pelt(0, 0, 'wolf_pelt', 1)), stow(deer), stow(body), stow(new Crate(0, 0, MG()))];
         const used = G.wagonUsed(w), loadKinds = w.load.map(e => e.kind).sort(), crates = w.crates.length;
         // arkasındayken (yük yokken) arabanın eylemlerinde her yük tek tek indirilir
         P.carry = null; back();
@@ -73,7 +73,7 @@ module.exports = {
       const r = await p.evaluate(() => {
         const w = G.myWagon, sv = JSON.parse(JSON.stringify(G.saveBiz()));
         const back = sv.wagon.load.map(x => G.deserCarry(x)).map(e => e && e.kind).sort();
-        while (G.wagonUsed(w) < WAGON_CAP) w.crates.push(BIZ[SHOP.type].goods);
+        while (G.wagonUsed(w) < WAGON_CAP) w.crates.push(MG());
         const P = G.player; P.carry = new Pelt(0, 0, 'wolf_pelt', 1);
         const ok = G.stowOnWagon(w), carry = !!P.carry; P.carry = null;
         w.crates.length = 0; w.load.length = 0;
@@ -81,15 +81,15 @@ module.exports = {
       });
       t.eq(r.back.join(), 'animal,npc', 'kayıttan leş ve ceset'); t.ok(!r.ok && r.carry, 'dolu arabaya yüklenmemeli');
     });
-    await t.step('günler geçince gelir kasada birikir, stok azalır; kasa alınır', async () => {
+    await t.step('günler geçince satış kasada birikir, depo azalır; kasa alınır', async () => {
       const r = await p.evaluate(() => {
-        const z = G.bizOf(SHOP); z.stock = BIZ[z.type].cap; const s0 = z.stock;
+        const z = G.bizOf(SHOP), sum = () => Object.values(z.g).reduce((a, n) => a + n, 0) + Object.values(z.sh).reduce((a, n) => a + n, 0) * 0.02; z.src = 'self'; z.cash = 0; for (const g in G.bizNeed(z)) z.g[g] = 3; const s0 = sum();
         G.advanceClock(1440 * 2);
-        const cash = z.cash, stock = z.stock, m0 = G.player.money;
+        const cash = z.cash, stock = sum(), m0 = G.player.money;
         G.bizCollect(z);
         return { cash, used: s0 - stock, got: G.player.money - m0, after: z.cash };
       });
-      t.ok(r.cash > 1, 'kasada para birikmeli', r.cash); t.ok(r.used > 0, 'stok tükenmeli', r.used); t.near(r.got, r.cash, 0.01, 'kasa alınmalı'); t.eq(r.after, 0, 'kasa boşalmalı');
+      t.ok(r.cash > 1, 'kasada para birikmeli', r.cash); t.ok(r.used > 0, 'depo ve raf azalmalı', r.used); t.near(r.got, r.cash, 0.01, 'kasa alınmalı'); t.eq(r.after, 0, 'kasa boşalmalı');
     });
     await t.step('arsaya inşaat: 3 gün sonra girilebilir bina ve işletmeci', async () => {
       const r = await p.evaluate(() => {
@@ -115,11 +115,11 @@ module.exports = {
       const r = await p.evaluate(() => {
         const z = G.biz[0]; UI.openBuilding(G.bizBuilding(z)); const panel = TH.menuLabels(); UI.closeAll();
         UI.openBizMarket(TH.town('stclement').buildings.find(b => b.type === 'county')); const market = TH.menuLabels().length; UI.closeAll();
-        UI.openJournal(5); const jr = document.querySelectorAll('.jr-biz tr').length; UI.closeAll();
-        return { panel, market, jr };
+        UI.openJournal(5); const jr = document.querySelectorAll('.jr-biz tr').length, fb = !!document.querySelector('[data-firm]'); UI.closeAll();
+        return { panel, market, jr, fb };
       });
       t.ok(r.panel.some(x => /Kasayı Al/.test(x)) && !r.panel.some(x => /Soy/.test(x)), 'kendi işletmende kasa var, soygun yok', r.panel);
-      t.ok(r.market > 0, 'satılık işletme listesi'); t.ok(r.jr >= 3, 'günlükte işletme tablosu', r.jr);
+      t.ok(r.market > 0, 'satılık işletme listesi'); t.ok(r.jr >= 3 && r.fb, 'günlükte işletme tablosu ve defter düğmesi', r.jr);
     });
   },
 };

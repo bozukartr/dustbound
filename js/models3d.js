@@ -770,6 +770,12 @@
             g[i + 1] = [0, 0, high ? 0.5 : 1.2];
           }
           break;
+        // bando (js/bizfirm.js bandTick): boru ağızda, trampet belde, keman omuzda
+        case 'horn': hand(1, [4.9, 19.9, 0.7], 'horn'); hand(-1, [4.3, 19.3, -0.8], 'horn'); g[3] = [0, 0, 0.1 + 0.04 * wave]; g[2] = [0, 0.05 * wave, -0.06]; break;
+        case 'drum': hand(1, [4.3, 15.4, 1.9], 'drum'); hand(-1, [4.3, 15.4, -1.9], 'drum');
+          g[7] = [g[7][0], g[7][1], g[7][2] + 0.3 * Math.max(0, Math.sin(q * 13))]; g[5] = [g[5][0], g[5][1], g[5][2] + 0.3 * Math.max(0, -Math.sin(q * 13))]; g[3] = [0, 0, -0.12]; break;
+        case 'fiddle': hand(-1, [6.2, 19.6, -3.4], 'fiddle'); hand(1, [4.4, 19.2, 1.2], 'fiddle');
+          g[6] = [g[6][0], g[6][1] + 0.2 * Math.sin(q * 5), g[6][2]]; g[3] = [-0.22, -0.25, 0]; break;
         case 'laugh': g[2] = [0, 0, 0.15 + 0.07 * Math.sin(q * 16)]; g[3] = [0, 0, 0.16]; break;
         default: return;
       }

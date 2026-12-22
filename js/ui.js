@@ -1143,6 +1143,7 @@ const UI = {
     if (G.myCar && P.riding !== G.myCar) icon(G.myCar.x, G.myCar.y, 'car', '#f0d8a8', 'rgba(60,36,20,0.95)', 13, true);
     if (G.nomads) for (const nc of G.nomads) if (nc.era >= 0 && G.discovered.has(G.nomadId(nc))) icon(nc.x, nc.y, 'tent', '#f0e4c8', 'rgba(120,80,20,0.9)', 13);
     if (G.activeBounty && !G.activeBounty.done && G.activeBounty.status !== 'carried') icon(G.activeBounty.bx || G.activeBounty.x, G.activeBounty.by || G.activeBounty.y, 'skull', '#fff', 'rgba(150,20,20,0.95)', 15, true);
+    if (G.firm && G.firm.con.length) for (const c of G.conActive()) { const b = G.conBuilding(c); if (b) icon(b.door.x, b.door.y, 'crate', '#f6e2a0', 'rgba(120,60,20,0.95)', 14); }   // sözleşmenin teslim yeri
     if (G.waypoint) icon(G.waypoint.x, G.waypoint.y, 'waypoint', '#fff', 'rgba(140,40,140,0.95)', 15, true);
     const qm = G.questMark();
     if (qm) {
@@ -1704,6 +1705,7 @@ const UI = {
     for (const z of G.biz) { if (z.site) { const l = W.lots.find(x => x.id === z.lot); if (l) badge((l.x + l.w / 2) * TS, (l.y + l.h / 2) * TS, 'pick', 'rgba(170,130,30,0.95)', '#fff', 9); continue; } const b = G.bizBuilding(z); if (b) badge(b.door.x, b.door.y, BICON[b.type] || 'store', 'rgba(170,130,30,0.95)', '#fff', 9); }
     if (G.myWagon && G.player.riding !== G.myWagon) badge(G.myWagon.x, G.myWagon.y, 'bag', 'rgba(60,36,20,0.9)', '#f0d8a8', 9);
     if (G.myCar && G.player.riding !== G.myCar) badge(G.myCar.x, G.myCar.y, 'car', 'rgba(60,36,20,0.9)', '#f0d8a8', 9);
+    if (G.firm) for (const c of G.conActive()) { const b = G.conBuilding(c); if (b) badge(b.door.x, b.door.y - 14, 'crate', 'rgba(120,60,20,0.95)', '#f6e2a0', 9); }   // sözleşmenin teslim yeri
     for (const h of G.haulers) badge(h.x, h.y, 'wagon', h.state === 'raid' ? 'rgba(160,20,14,0.95)' : 'rgba(40,70,90,0.9)', '#f0e4c8', 9);
     // bilinen petrol sahaları (senin: altın, rakibin: koyu kırmızı) ve rafinerin
     const OL = G.tycoon && G.year >= OIL.year && !hid.has('derrick') ? G.tycoon.oil : null;

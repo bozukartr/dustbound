@@ -52,6 +52,7 @@ const BizCore = {
   },
   /* Kayıt yüklendikten ve binalar dikildikten sonra: alanlar tamamlanır, döşeme ve tabela dünyaya uygulanır */
   bizReady() {
+    this._bizC = this.clock;   // yüklenen oyunda benzetim kaydın saatinden sürer
     for (const z of this.biz) {
       this.bizNorm(z);
       const b = this.bizBuilding(z);
@@ -145,11 +146,13 @@ const BizCore = {
     if (P.carry && P.carry.kind === 'crate') out.push({ g: P.carry.g, from: 'p' });
     if (h) for (const e of h.load) if (e.kind === 'crate') out.push({ g: e.g, from: 'h', h, e });
     if (w) for (const g of w.crates) out.push({ g, from: 'w', w });
+    for (const e of this.ents) if (e.kind === 'crate' && !e.remove && dist2(e.x, e.y, b.door.x, b.door.y) < 64 * 64) out.push({ g: e.g, from: 'g', e });   // kapının önüne indirilmiş sandık
     return out;
   },
   crateTake(it) {
     if (it.from === 'p') this.player.carry = null;
     else if (it.from === 'h') { const k = it.h.load.indexOf(it.e); if (k >= 0) it.h.load.splice(k, 1); }
+    else if (it.from === 'g') it.e.remove = true;
     else { const k = it.w.crates.indexOf(it.g); if (k >= 0) it.w.crates.splice(k, 1); }
   },
 
@@ -610,16 +613,21 @@ const BizCore = {
       else if (z.pend > 5) { z.pend--; this.bizGuest(z); }
     }
   },
-  /* Sokaktan bir müşteri çağır: kasabanın sakini kapının önünde belirir, içeri yürür */
+  /* Sokaktan bir müşteri çağır: kasabanın sakini ekranın dışındaki sokaktan (yer yoksa yakındaki bir kapıdan) gelir, içeri yürür */
   bizCaller(z, b) {
     const t = this.bizTown(z.town);
     if (!t) return false;
     const L = this.residents(t).filter(r => !r.dead && !r.ent && r.occ !== 'keeper' && r.occ !== 'employee' && !(OCCS[r.occ] || {}).kid);
     if (!L.length) return false;
     const r = pick(L), W = this.world;
-    for (let k = 0; k < 8; k++) {
-      const x = b.door.x + (chance(0.5) ? 1 : -1) * rnd(26, 70), y = b.door.y + rnd(14, 34);
-      if (W.blocked(x, y, 4) || W.buildingAtPx(x, y)) continue;
+    let way = 0;
+    for (const e of this.ents) if (e.kind === 'npc' && e.shopFor === z.bid && !e.remove && !e.dead && W.buildingAtPx(e.x, e.y) !== b) way++;
+    if (way > 2) return false;   // yolda yeterince müşteri var
+    const near = t.buildings.filter(q => q !== b && q.enter !== false && !q.shut && q.door && dist2(q.door.x, q.door.y, b.door.x, b.door.y) < 420 * 420);
+    for (let k = 0; k < 14; k++) {
+      const side = chance(0.5) ? 1 : -1, q = k > 9 && near.length ? pick(near) : null;
+      const x = q ? q.door.x : this.cam.x + side * (this.vw / 2 + 12 + k * 14 + rnd(0, 24)), y = q ? q.door.y + 9 : b.door.y + rnd(12, 60);
+      if (W.blocked(x, y, 4) || W.buildingAtPx(x, y) || (!q && this.onScreenResident({ x, y }, 10))) continue;
       const n = new NPC(x, y, 'town', { look: r.look, name: r.name, money: rnd(0.1, 2) }), plan = { act: 'errand', b };
       n.town = t.id; n.keepTown = true; n.res = r; n.plan = plan; n.planKey = 'errand:' + b.id; n.ang = -Math.PI / 2; n.shopFor = z.bid; n.want = this.bizWish(z);
       r.inside = null; r.until = this.clock + 40; r.ent = n; r.errands = [b]; r.ei = 0; r.errDay = this.bday + (this.hour >= 14 ? 0.5 : 0);
@@ -641,7 +649,7 @@ const BizCore = {
   bizShow(z, e, R) {
     const here = this.insideB && this.insideB.id === z.bid;
     if (!here && dist2(e.x, e.y, this.player.x, this.player.y) > 260 * 260) return;
-    if (R.sum > 0) { UI.bizFloat(e.x, e.y - 22, '+' + fmtMoney(R.sum + R.tip), R.tip ? 'tip' : ''); if (here) { Audio_.ui('coin'); if (chance(0.35)) e.say(pick([Tr('Teşekkürler!'), Tr('Tam aradığım buydu.'), Tr('Hayırlı işler.')]), 2); } }
+    if (R.sum > 0) { UI.bizFloat(e.x, e.y - 22, '+' + fmtMoney(R.sum + R.tip), R.tip ? 'tip' : ''); if (here) { Audio_.ui('cash'); if (chance(0.35)) e.say(pick([Tr('Teşekkürler!'), Tr('Tam aradığım buydu.'), Tr('Hayırlı işler.')]), 2); } }
     else { UI.bizFloat(e.x, e.y - 22, R.why === 'stock' ? Tr('Yok mu?') : R.why === 'price' ? Tr('Pahalı') : Tr('Çok bekledim'), 'bad'); if (here) e.say(R.why === 'stock' && R.miss ? Tr`${this.prodName(R.miss)} kalmamış mı?` : R.why === 'price' ? Tr('Bu fiyata almam.') : Tr('Bakan yok, gidiyorum.'), 2.2); }
   },
 };

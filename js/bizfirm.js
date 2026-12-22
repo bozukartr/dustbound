@@ -83,10 +83,68 @@ const FirmSystems = {
     UI.feed(Tr`📣 ${this.bizName(z)}: ${A.n} başladı.`); Audio_.ui('ok');
     return true;
   },
+  /* Bandolu tanıtım: oyuncu yakındayken üç çalgıcı kapının önünde gerçekten çalar */
+  bandTick(dt) {
+    this._bandT = (this._bandT || 0) - dt;
+    if (this._bandT > 0) return;
+    this._bandT = 1;
+    const P = this.player;
+    let near = null;
+    for (const z of this.biz) {
+      if (!z.ads || !z.ads.some(a => a.k === 'band')) continue;
+      const b = this.bizBuilding(z);
+      if (b && this.hour >= 9 && this.hour < 20 && dist2(b.door.x, b.door.y, P.x, P.y) < 420 * 420) { near = z; break; }
+    }
+    const B = this._band || (this._band = { z: null, L: [], next: 0 });
+    if (B.z !== near) { for (const e of B.L) if (!e.dead && !e.remove) { if (this.onScreen(e.x, e.y, 20)) { e.state = 'idle'; e.home = { x: e.x, y: e.y, r: 200 }; e.keepTown = false; e.band = undefined; } else e.remove = true; } B.L = []; B.z = near; if (near) this.bandCome(near, B); }
+    if (!near) return;
+    const L = B.L.filter(e => !e.dead && !e.remove && e.state === 'static' && !e.hostile);
+    for (const e of L) if (!e.anim) this.setAnim(e, e.band);
+    if (!L.length || this.t < B.next) return;
+    // marş: oyuncuya uzaklığa göre kısık, içerideyken boğuk
+    const d = dist(L[0].x, L[0].y, P.x, P.y), v = clamp(1 - d / 420, 0, 1) * (this.insideB ? 0.45 : 1);
+    B.next = this.t + 8.1;
+    if (v < 0.04) return;
+    const sc = [262, 294, 330, 349, 392, 440, 494, 523], M = pick([[4, 4, 5, 4, 7, 6, 4, 4, 5, 4, 3, 2], [0, 2, 4, 7, 4, 7, 5, 3, 1, 4, 2, 0], [2, 2, 3, 4, 4, 3, 2, 1, 0, 0, 1, 2]]);
+    const has = (k) => L.some(e => e.band === k);
+    M.forEach((n, i) => {
+      const w = i * 0.62;
+      if (has('horn')) Audio_.tone(sc[n], 0.42, 'square', 0.05 * v, null, w);
+      if (has('fiddle')) Audio_.tone(sc[n] * 2, 0.5, 'triangle', 0.022 * v, null, w + 0.02);
+      if (has('drum')) { Audio_.tone(98, 0.09, 'sine', 0.16 * v, null, w, 52); if (i % 2) Audio_.tone(196, 0.05, 'triangle', 0.05 * v, null, w + 0.31, 140); }
+    });
+  },
+  bandCome(z, B) {
+    const b = this.bizBuilding(z), W = this.world, D = b.door;
+    for (const [k, dx, dy] of [['horn', -34, 16], ['drum', -52, 20], ['fiddle', 36, 16]]) {
+      let x = D.x + dx, y = D.y + dy, ok = false;
+      for (let i = 0; i < 6 && !ok; i++) { ok = !W.blocked(x, y, 5) && !W.buildingAtPx(x, y); if (!ok) { y += 5; } }
+      if (!ok) continue;
+      const n = new NPC(x, y, 'town', { look: Object.assign(randomLook('m'), { hat: 'flat', hatCol: '#7a221c', coat: '#8a2a22' }), money: rnd(0.1, 0.6), state: 'static', home: { x, y, r: 4 } });
+      n.ang = Math.PI / 2; n.town = z.town; n.keepTown = true; n.work = b.id; n.band = k; n.smk = false;
+      this.addEnt(n); B.L.push(n); this.setAnim(n, k);
+    }
+  },
+  /* Kendi çalışanınla konuşma: hâlini anlatır, ikramiye alır (js/systems.js npcActions) */
+  crewActs(e) {
+    const z = this.biz.find(q => q.bid === e.bizZ), s = z && z.staff.find(q => q.id === e.bizS), P = this.player;
+    if (!s) return null;
+    const face = () => { e.ang = Math.atan2(P.y - e.y, P.x - e.x); };
+    return [
+      { hintId: 'crew.ask', n: Tr('İşler Nasıl?'), fn: () => {
+        face();
+        const A = this.bizAdvice(z), mood = s.mood < 35 ? Tr('Açık konuşayım patron: bu ücrete bu iş çekilmiyor.') : s.mood > 75 ? pick([Tr('Keyfim yerinde patron, burada çalışmak güzel.'), Tr('Senin gibi patrona can kurban.')]) : pick([Tr('İdare ediyoruz patron.'), Tr('Bugün fena değil.')]);
+        if (s.asked !== this.bday) { s.asked = this.bday; s.mood = Math.min(100, s.mood + 2); }
+        e.say(s.mood >= 35 && A.length && chance(0.7) ? pick(A).t : mood, 4);
+      } },
+      { n: Tr`İkramiye Ver (${fmtMoney(bizR2(s.w * 2))})`, fn: () => { if (s.bon === this.bday) { e.say(Tr('Bugün verdin ya patron, sağ ol.'), 2.5); return false; } if (!this.staffBonus(z, s)) return false; s.bon = this.bday; face(); e.say(pick([Tr('Eline, kesene bereket patron!'), Tr('Bunu hiç beklemiyordum. Sağ ol!')]), 3); } },
+      { n: Tr('Çalışanlar Sayfası'), fn: () => UI.openFirm(z, 3) },
+    ];
+  },
   adCost(z, k) { return bizR2(BIZ_ADS[k].p * this.bizTownPull(z) * (1 + 0.5 * (BIZ[z.type].tier - 1))); },
   /* Gazeteci çocuğun bağırdığı işletme ilanı (js/townlife.js) */
   adShout(t) {
-    const L = this.biz.filter(z => !z.site && !z.fin && z.town === t.id && z.ads.some(a => a.k === 'bills' || a.k === 'paper' || a.k === 'sale'));
+    const L = this.biz.filter(z => !z.site && !z.fin && z.town === t.id && z.ads.some(a => a.k !== 'gift'));
     if (!L.length) return null;
     const z = pick(L), n = this.bizName(z);
     return z.ads.some(a => a.k === 'sale') ? Tr`${n}: iki gün boyunca büyük indirim!` : pick([Tr`${n}! Kasabanın en iyisi!`, Tr`Aradığın her şey ${n} dükkânında!`]);
@@ -204,15 +262,17 @@ const FirmSystems = {
     const d = dist(P.x, P.y, b.door.x, b.door.y);
     if (!H.spawned && d < 800) {
       H.spawned = true;
-      for (let k = 0; k < rndi(2, 3); k++) { const p = this.findSpawnPos(b.door.x, b.door.y + 30, 14, 60); if (!p) continue; const n = new NPC(p[0], p[1], 'bandit', { hostile: true, home: { x: b.door.x, y: b.door.y + 26, r: 60 }, money: rnd(1, 5) }); n.keep = true; n.alertUntil = this.t + 600; this.addEnt(n); H.b.push(n); }
+      for (let k = 0; k < rndi(2, 3); k++) { let p = null; for (let i = 0; i < 6; i++) { p = d < 420 ? this.findSpawnPos(P.x, P.y, 240 + i * 30, 330 + i * 40) : this.findSpawnPos(b.door.x, b.door.y + 30, 14, 60); if (p && !this.onScreenResident({ x: p[0], y: p[1] }, 12)) break; p = null; } if (!p) continue;   // gözünün önünde belirmezler, sokaktan gelirler
+        const n = new NPC(p[0], p[1], 'bandit', { hostile: true, home: { x: b.door.x, y: b.door.y + 26, r: 60 }, money: rnd(1, 5) }); n.keep = true; n.alertUntil = this.t + 600; this.addEnt(n); H.b.push(n); }
     }
+    if (H.spawned && !H.b.length) H.spawned = false;   // yer bulunamadı: yeniden dene
     if (H.spawned && !H.b.some(n => !n.dead && !n.remove)) {
       this.heist = null; this.addHonor(3); this.firmXp(10);
       for (const s of z.staff) s.mood = Math.min(100, s.mood + 14); z.rat = Math.min(5, z.rat + 0.1);
       UI.toast(Tr('Soygun Önlendi'), Tr`${this.bizName(z)} kasası yerinde. Çalışanların sana minnettar.`, 'ok'); return;
     }
-    if (H.spawned && d < 900) return;   // çatışma sürüyor
-    if ((H.t -= dt) <= 0) { for (const n of H.b) if (!n.dead) n.remove = true; this.heist = null; this.robLoss(z); }
+    if ((H.t -= H.spawned && d < 900 ? dt * (H.b.some(n => n.hostile && !n.dead && dist2(n.x, n.y, P.x, P.y) < 260 * 260) ? 0 : 0.5) : dt) <= 0) {   // çatışma sürerken beklenir; uzakta oyalanırsan kasayı alıp giderler
+      for (const n of H.b) if (!n.dead) n.remove = true; this.heist = null; this.robLoss(z); }
   },
 
   /* ---------------- piyasa ve panayır ---------------- */
@@ -293,6 +353,7 @@ const FirmSystems = {
     return true;
   },
   loanClose() { const F = this.firm; if (!F.loan) return false; const v = bizR2(F.loan.left * 0.98); if (this.bank >= v) this.bank -= v; else if (!this.spend(v)) return false; F.loan = null; UI.feed(Tr`🏦 Kredi kapandı: ${fmtMoney(v)} ödendi.`); return true; },
+  haulWages() { return this.haulers.reduce((a, h) => a + HAUL_TRAITS[h.trait].wage, 0); },
   firmDaily() {
     const F = this.firm, d = this.bday;
     this.marketDaily(); this.conDaily();
@@ -304,7 +365,7 @@ const FirmSystems = {
     // yıl dönümü: vergi defteri kesilir; üç gün içinde ödenmezse cezası biner
     if (d % this.dpy === 0 && F.tax > 0.5) { F.due = bizR2(F.due + F.tax); F.tax = 0; F.dueT = d + 3; if (this.bank >= F.due) { this.bank -= F.due; UI.feed(Tr`🧾 Yıllık işletme vergisi hesabından ödendi: ${fmtMoney(F.due)}.`); F.due = 0; } else UI.toast(Tr('Vergi Zamanı'), Tr`${fmtMoney(F.due)} işletme vergin var; hesabında yeterli para yok. Üç gün içinde İşletme Defteri'nden öde.`, 'biz'); }
     else if (F.due && d >= F.dueT) { F.due = bizR2(F.due * 1.15); F.dueT = d + 3; this.addHonor(-1); UI.feed(Tr`🧾 Ödenmeyen vergiye ceza bindi: ${fmtMoney(F.due)}.`, 'warn'); }
-    let net = 0; for (const z of this.biz) if (!z.site) net += z.last || 0;
+    let net = -this.haulWages(); for (const z of this.biz) if (!z.site && !z.fin) net += z.last || 0;   // bankanın kârını bankDaily ekler (js/tycoon.js)
     if (this.biz.some(z => !z.site)) { F.hist.push({ d: d - 1, n: bizR2(net) }); if (F.hist.length > 60) F.hist.shift(); }
   },
   taxPay() { const F = this.firm; if (!F.due) return false; if (this.bank >= F.due) this.bank -= F.due; else if (!this.spend(F.due)) return false; UI.feed(Tr`🧾 Vergi ödendi: ${fmtMoney(F.due)}.`); F.due = 0; Audio_.ui('cash'); return true; },
@@ -319,7 +380,7 @@ const FirmSystems = {
   },
 
   /* ---------------- satış, ad, taşınma ---------------- */
-  bizSellPrice(z) { return Math.round(this.bizValue(z) * (0.62 + 0.05 * z.rat) / 5) * 5; },
+  bizSellPrice(z) { return z.fin ? Math.max(0, Math.round((BIZ.bank.p * 0.65 + z.fin.e * 0.9) / 5) * 5) : Math.round(this.bizValue(z) * (0.62 + 0.05 * z.rat) / 5) * 5; },
   bizSell(z) {
     const v = this.bizSellPrice(z) + z.cash, n = this.bizName(z);
     this.bizRemove(z); this.bank += v;
@@ -327,7 +388,7 @@ const FirmSystems = {
   },
   bizRemove(z) {
     const k = this.biz.indexOf(z), b = this.bizBuilding(z); if (k < 0) return;
-    for (const s of z.staff) if (s.ent) s.ent.remove = true;
+    for (const s of z.staff || []) if (s.ent) s.ent.remove = true;
     if (this._bizIn === z) { this._bizIn = null; if (this.counter) this.counterEnd(true); }
     this.biz.splice(k, 1); this.secDirty();
     if (b) { b.sgn = null; if (z.plan) { b.plan = null; this.world.refurnish(b); } if (b.staffNpc && !b.staffNpc.res && this.insideB !== b) { b.staffNpc.remove = true; b.staffNpc = null; } if (b.sgnTouch) b.sgnTouch = 0; this.world.buildingDirty(b); }

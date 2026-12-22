@@ -632,10 +632,10 @@ const TIER_PLANS = {
     lux: { m: ['D=qV.V.Vk', '.........', 'G....bbbb', 'nn.....%.', 'xx.Q...bb', 'x.....W.G'], at: [1.5, 2.2], rug: [[1, 2.4, 2.8, 1.5, 'o', '#3a2a24']] },
   },
   gunsmith: {
-    eco: { m: ['x..@.r', '.CCCC.', 'W....b', 'x....b'] },
-    std: { m: ['Wr.@.r', '.CCCC.', 'm....r', 'x....b'], rug: [[2, 3.05, 4, 0.9, 'r', '#5a3a24']] },
-    adv: { m: ['Wr.@.r', '.CCCC.', 'm....ρ', 'm....g'], rug: [[1.9, 3.05, 4.2, 1.3, 'g', '#3a4a3a']] },
-    lux: { m: ['Wk.@.r', '.CCCC.', 'm....ρ', 'mQ...G'], rug: [[1.9, 3.05, 4.2, 1.6, 'o', '#3a2a3a']] },
+    eco: { m: ['xr.@..', '.CCCC.', 'W.....', 'xb...b'] },
+    std: { m: ['Wr.@..', '.CCCC.', 'm.....', 'xr...b'], rug: [[2, 3.05, 4, 0.9, 'r', '#5a3a24']] },
+    adv: { m: ['Wr.@..', '.CCCC.', 'm.....', 'mρ...g'], rug: [[1.9, 3.05, 4.2, 1.3, 'g', '#3a4a3a']] },
+    lux: { m: ['Wk.@..', '.CCCC.', 'm.....', 'mρQ..G'], rug: [[1.9, 3.05, 4.2, 1.6, 'o', '#3a2a3a']] },
   },
   lumber: {
     eco: { m: ['x.....D=x', '.WWW.....', '.........', 'xx.....xb', 'xxn....xb'], at: [8, 2.2] },
@@ -647,7 +647,7 @@ const TIER_PLANS = {
     eco: { m: ['xxx.nn.xxx', 'bbb.nn.bbb', '..........', 'xx......@.', 'xn.....CC.', 'xx.......b'] },
     std: { m: ['xxx.nn.xxx', 'bbb.nn.bbb', '..........', 'xx......@.', 'xn.....CC.', 'xx..%....b'] },
     adv: { m: ['δδδ.nn.xxx', 'bbb.nn.bbb', '..........', 'xx......@.', 'xn.....CC.', 'xx..%..k.b'], rug: [[6.6, 3.05, 3.6, 0.9, 'r', '#5a4a2a']] },
-    lux: { m: ['δδδ.nn.δδδ', 'bbb.nn.bbb', '..........', 'xx......@.', 'xn..kq.CC.', 'xx..%..Q.G'], rug: [[6.4, 3.05, 3.8, 1.4, 'o', '#3a2a24']] },
+    lux: { m: ['δδδ.nn.δδδ', 'bbb.nn.bbb', '..........', 'xx......@.', 'xnkq...CC.', 'xx..%..Q.G'], rug: [[6.4, 3.05, 3.8, 1.4, 'o', '#3a2a24']] },
   },
   // oyuncunun kurduğu banka (js/tycoon.js): veznedarın tezgâhı, arkada masa ve kasa, önde bekleme sırası
   bank: {

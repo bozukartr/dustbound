@@ -1464,7 +1464,7 @@ const HY = (() => {
     }
   }
   /* NPC jestlerinin karesi: zamanla değişen el hareketleri birkaç kareye nicemlenir (önbellek anahtarı) */
-  const GEST = new Set(['smoke', 'drink', 'watch', 'wave', 'cross', 'hips', 'scratch', 'stretch', 'handsup', 'shrug', 'point', 'gesture', 'laugh', 'fan', 'rub', 'read', 'tie', 'hurry', 'pat']);
+  const GEST = new Set(['smoke', 'drink', 'watch', 'wave', 'cross', 'hips', 'scratch', 'stretch', 'handsup', 'shrug', 'point', 'gesture', 'laugh', 'fan', 'rub', 'read', 'tie', 'hurry', 'pat', 'horn', 'drum', 'fiddle']);
   const cycQ = (t, per, up) => { const u = t % per; return u < up ? Math.sin(u / up * Math.PI) : 0; };
   function gestFrame(k, t) {
     switch (k) {
@@ -1477,6 +1477,8 @@ const HY = (() => {
       case 'fan': return Math.sin(t * 14) > 0 ? 1 : 0;
       case 'tie': return Math.sin(t * 9) > 0 ? 1 : 0;
       case 'pat': return Math.sin(t * 7) > 0 ? 1 : 0;
+      case 'drum': return Math.sin(t * 13) > 0 ? 1 : 0;
+      case 'fiddle': return Math.sin(t * 5) > 0 ? 1 : 0;
       default: return 0;
     }
   }
@@ -1515,6 +1517,11 @@ const HY = (() => {
       case 'read': armPart(P, coat, skin, -1, 5.4, -2.9, 19); armPart(P, coat, skin, 1, 5.4, 2.9, 19); P.push({ e: [6.5, 0, 1.3, 3.6], col: (x, y) => Math.abs(((y + 4) % 1.4) - 0.7) < 0.2 && Math.abs(x - 6.5) < 0.9 ? rgb('#8a8478') : rgb('#d8d0bc'), h: 19.8 }); return true;
       case 'tie': armPart(P, coat, skin, -1, 6.2, -1.3 + (f ? 0.4 : -0.4), 15); armPart(P, coat, skin, 1, 6.2, 1.3, 15); return true;
       case 'hurry': armPart(P, coat, skin, -1, 0.6, -3.5, 21); armPart(P, coat, skin, 1, 0.6, 3.5, 21); return true;
+      // bando çalgıları (js/bizfirm.js bandTick)
+      case 'horn': armPart(P, coat, skin, -1, 5.2, -0.9, up); armPart(P, coat, skin, 1, 6.2, 0.9, up); P.push({ c: [3.6, 0, 9.4, 0, 0.55], col: rgb('#d8a83a'), h: up + 0.8 }); P.push({ e: [10, 0, 1.1, 1.9], col: (x) => rgb(x > 10.4 ? '#8a6420' : '#e8bc50'), h: up + 0.9, dome: 0.6 }); return true;
+      case 'drum': P.push({ e: [6.6, 0, 3.1, 3.1], col: (x, y) => Math.hypot(x - 6.6, y) > 2.4 ? rgb('#c89a3a') : rgb('#efe6d2'), h: 17 }); armPart(P, coat, skin, -1, 4.6, -3.2, 18.5); armPart(P, coat, skin, 1, 4.6, 3.2, 18.5);
+        P.push({ c: [4.8, -3, 7 + (f ? 0.6 : 0), -0.9, 0.3], col: rgb('#8a5a2a'), h: 19.5 }); P.push({ c: [4.8, 3, 7 + (f ? 0 : 0.6), 0.9, 0.3], col: rgb('#8a5a2a'), h: 19.5 }); return true;
+      case 'fiddle': P.push({ e: [4, -2.6, 2.2, 1.4], col: rgb('#9a5424'), h: 24 }); P.push({ c: [5.4, -3.2, 9, -4.8, 0.4], col: rgb('#2a1a10'), h: 24.2 }); armPart(P, coat, skin, -1, 8.2, -4.6, 22, 3, -6.6); armPart(P, coat, skin, 1, 4.6, 1.6 + (f ? 0.9 : -0.9), 24.6); P.push({ c: [4.2, 3.4 + (f ? 0.9 : -0.9), 4.8, -5 + (f ? 0.9 : -0.9), 0.28], col: rgb('#e8dcc0'), h: 25.4 }); return true;
       case 'pat': downArm(P, coat, skin, -1, sw); armPart(P, coat, skin, 1, 7.4 + (f ? 0.9 : -0.9), 1.8, 19); return true;
     }
     return false;

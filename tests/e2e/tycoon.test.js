@@ -24,16 +24,15 @@ module.exports = {
           G.buyBiz(b, pr);
           lvs.push(G.sectors().icki.lv);
         }
-        const z0 = G.bizOf(bs[0]), B = BIZ[z0.type];
-        const plain = B.inc * G.bizTownMul(G.bizTown(z0.town)) * MGR_TRAITS[z0.mgr.trait].inc * (B.goods && G.bizChain(B.goods) ? 1.2 : 1);
-        return { n: S0.n, share0: S0.share, share: G.sectors().icki.share, lvs, mul: G.secIncMul('saloon'), est: G.bizDailyEst(z0) / plain,
-          drink: G.goodsAt(wh).find(x => x.g === 'drink').p / drink0, flour: G.secGoodsMul('flour'), cur: G.tycoon.cur.icki, honor: G.honor };
+        const z0 = G.bizOf(bs[0]), part = G.bizPull(z0).parts.find(q => q[0] === 'sector')[1];
+        return { n: S0.n, share0: S0.share, share: G.sectors().icki.share, lvs, mul: G.secIncMul('saloon'), est: part,
+          drink: G.goodsAt(wh).find(x => x.g === 'drink').p / drink0, flour: G.secGoodsMul('cloth'), cur: G.tycoon.cur.icki, honor: G.honor };
       });
       t.ok(r.n >= 8, 'dünyada içki işletmeleri', r.n); t.eq(r.share0, 0, 'başta pay yok');
       t.near(r.share, 1, 0.001, 'hepsi alınınca pay %100');
       t.ok(r.lvs.includes(1) && r.lvs.includes(2) && r.lvs[r.lvs.length - 1] === 3, 'güçlü, hakim, tekel sırayla', r.lvs);
       t.eq(r.mul, 1.3, 'tekelde gelir çarpanı');
-      t.near(r.est, 1.3, 0.001, 'tahmini gelir artar');
+      t.near(r.est, 1.3, 0.001, 'dükkânın çekiciliğine işler');
       t.near(r.drink, 0.85, 0.02, 'içki fıçısı ucuzlar'); t.eq(r.flour, 1, 'başka sektörün malı ucuzlamaz'); t.eq(r.cur, 3, 'duyurulan basamak');
     });
 
