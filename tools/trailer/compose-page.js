@@ -54,7 +54,7 @@
   }
   /* anlatıcının altyazısı: resmin altındaki siyah bantta */
   function sub(t, L, V) { for (const [t0, t1, tr, en] of V || []) { if (t < t0 - 0.12 || t > t1 + 0.42) continue; const s = L === 'tr' ? tr : en; if (!s) continue; const a = es((t - t0 + 0.12) / 0.22) * es((t1 + 0.42 - t) / 0.28); x.save(); x.globalAlpha = a; x.fillStyle = '#efe6d2'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.font = `400 37px ${OLD}`; x.fillText(s, W / 2, PY + PH + 79); x.restore(); } }
-  window.CP = {
+  window.CP = { spaced,
     async ready() { await Promise.all([document.fonts.load(`700 60px ${SER}`, 'AİŞĞ1'), document.fonts.load(`150px ${RYE}`, "FRONTIER'S END"), document.fonts.load('400 60px "Old Standard TT"', '1890 ğşıİÖçü…’©'), fetch('/__steam').then(r => r.ok ? r.text() : null).then(async (q) => { if (!q) return; const i = new Image(); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(q); await i.decode(); steam = i; }).catch(() => {})]); await document.fonts.ready; return [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family + f.weight).join(', ') + (steam ? ', Steam logosu' : ', STEAM LOGOSU YOK'); },
     async frame(k, src, L, V, q = 0.97) {
       const t = k / FPS; x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
