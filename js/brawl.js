@@ -23,7 +23,7 @@ const BRAWL_KEEPER = { smith: 0.2, butcher: 0.2, saloon: 0.15, stable: 0.1, lumb
 const BrawlSystems = {
   /* Yumrukla vurulunca suç yerine kavga kuralları geçerli olur mu */
   brawlOK(e) {
-    if (e.kind !== 'npc' || e.dead || e.isLaw || e.hostile || e.quest || e.storyNpc || e.bountyId || e.mounted) return false;
+    if (e.kind !== 'npc' || e.dead || e.isLaw || e.hostile || e.quest || e.bountyId || e.mounted) return false;
     if (!BRAWL_ROLES.has(e.role) || (e.eventType && e.eventType !== 'peddler')) return false;
     if (e.res && OCCS[e.res.occ] && OCCS[e.res.occ].kid) return false;
     return true;
@@ -93,6 +93,7 @@ const BrawlSystems = {
   brawlWin(e) {
     const B = e.brawl;
     if (B) B.won = true;
+    this.qEvent('brawlLost', e);
     e.state = 'glare'; e.t = 5; e.mv = 0;
     e.say(pick([Tr('Bu sana ders olsun.'), Tr('Bir daha düşün, sonra vur.'), Tr('Kalk da evine git, yabancı.')]), 3);
     UI.feed(Tr`${e.name} seni yere serdi.`, 'warn');

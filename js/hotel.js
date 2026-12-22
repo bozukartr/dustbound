@@ -44,7 +44,7 @@ const HotelSystems = {
     const own = !!this.bizOf(b), cost = own || free ? 0 : SVC.room * this.priceMul(true);
     const fr = this.hotelFree(b);
     if (!fr.length) { UI.feed(Tr('Bu gece bütün odalar dolu.'), 'warn'); return false; }
-    if (cost && !this.spend(cost)) return false;
+    if (cost && !this.taleCover(cost) && !this.spend(cost)) return false;
     const k = fr[0];
     this.hotelRent = { b: b.id, room: k, until: this.clock + 24 * 60 };
     if (cost) Audio_.ui('cash');

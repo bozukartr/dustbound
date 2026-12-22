@@ -88,7 +88,7 @@ const Juice = {
       F.landed = true;
       const col = DUST_C[G.world.tileAtPx(F.x1, F.y1)];
       if (col) for (let i = 0; i < 7; i++) G.parts.add('dust', F.x1 + rnd(-5, 5), F.y1 + rnd(-3, 3), rnd(-18, 18), rnd(-12, 4), rnd(0.7, 1.2), rnd(2.5, 4), col);
-      Audio_.thud(0.32, F.x1, F.y1);
+      Audio_.play('body_fall', { x: F.x1, y: F.y1 }) || Audio_.thud(0.32, F.x1, F.y1);
       if (this.motion && dist2(F.x1, F.y1, G.player.x, G.player.y) < 200 * 200) G.fx.shake = Math.max(G.fx.shake || 0, 1.6);
     }
     const p = this.fallPose(e);

@@ -71,3 +71,61 @@ Dosyası olmayan ses, oyunun kodla ürettiği eski sesle çalar. Döngülerin ba
 | `ui_pick` | Eşya alma | 2 |
 | `chime` | Bildirim, başarı | 1 |
 | `discover` | Yeni yer keşfi | 1 |
+| `gun_far` | Uzaktan duyulan silah sesi; yakın atışın açık havadaki kuyruğu | 2 |
+| `gun_dry` | Boş silahın tetiği | 2 |
+| `gun_draw` | Silah değiştirme, kılıftan çekme | 2 |
+| `gun_handle` | Silahı elde çevirme, kılıfa dokunma (silah çarkı) | 2 |
+| `casing` | Boş kovanın yere düşmesi | 5 |
+| `debris` | Patlamadan sonra yağan taş ve tahta | 2 |
+| `swing` | Yumruk, bıçak ve dinamit savurma | 2 |
+| `body_fall` | Bedenin yere düşmesi | 2 |
+| `shovel` | Kürekle kazma, mezar örtme | 5 |
+| `axe` | Balta vuruşu | 3 |
+| `tree_fall` | Ağacın devrilmesi | 1 |
+| `hammer` | Çekiç, inşaat ve tamir | 2 |
+| `anvil` | Örs, nal çakma | 3 |
+| `crate` | Sandık, çuval ve mal koyma ya da alma | 3 |
+| `chest` | Sandık, dolap açma | 2 |
+| `cloth` | Giysi, çadır bezi, birini omza alma | 4 |
+| `cup` | Teneke kupa, fener koyma | 2 |
+| `pour` | Matara doldurma, kahve koyma | 1 |
+| `splash` | Suya ağır bir şey düşmesi, büyük balık | 3 |
+| `plop` | Şamandıra, balığın vurması | 3 |
+| `fish_cast` | Olta atma | 1 |
+| `reel` | Döngü: olta makarası (hızı misinanın gerginliğiyle) | 1 |
+| `door_knock` | Kapı çalma | 2 |
+| `lock_pin` | Maymuncukta pim | 2 |
+| `lock_open` | Kilidin açılması | 1 |
+| `heart` | Kalp atışı: can azken, vurulunca | 1 |
+| `retch` | Öğürme, zehirlenme | 2 |
+| `harmonica` | Armonika çalma | 1 |
+| `chip` | Poker çipi | 4 |
+| `card` | Kâğıt dağıtma | 4 |
+| `pool_hit` | Bilardo topu | 2 |
+| `pool_pot` | Topun deliğe düşmesi | 1 |
+| `car_engine` | Döngü: otomobil motoru (devrine göre incelir) | 1 |
+| `car_skid` | Döngü: kayan lastik | 1 |
+| `car_horn` | Eski otomobil kornası | 1 |
+| `car_crash` | Otomobilin çarpması | 2 |
+| `cart_roll` | Döngü: at arabasının tekerlekleri | 1 |
+| `train_run` | Döngü: yürüyen buharlı tren | 1 |
+| `paper` | Kâğıt, mektup, sayfa çevirme | 3 |
+| `pen` | Deftere not düşme | 2 |
+| `crow` | Karga (harabe kasaba, mezarlık) | 3 |
+| `rooster` | Sabah horoz | 2 |
+| `dog` | Kasabada, çiftlikte uzaktan köpek | 2 |
+| `cow` | Çiftlik yakınında inek | 2 |
+| `church_bell` | Kasabada saat başı kilise çanı | 1 |
+| `bell_small` | Düelloda işaret, küçük zil | 1 |
+| `amb_meadow` | Döngü: gündüz çayır (böcek, kuş) | 1 |
+| `amb_forest` | Döngü: gündüz orman kuşları | 1 |
+| `amb_ocean` | Döngü: dalga | 1 |
+| `amb_frogs` | Döngü: gece bataklık kurbağaları | 1 |
+| `amb_cave` | Döngü: maden, damlayan su | 1 |
+| `amb_roof` | Döngü: içeride damda yağmur | 1 |
+| `amb_train` | Döngü: vagonun içi | 1 |
+| `ui_tok` | Tok bir tahta vuruşu (bitiş kartı) | 1 |
+| `coin_tick` | Para sayacı dönerken | 3 |
+| `sting` | Aranmaya başlama | 1 |
+| `focus_in` | Odak (ağır çekim) başlangıcı | 1 |
+| `focus_out` | Odağın bitişi | 1 |

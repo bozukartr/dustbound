@@ -5,11 +5,11 @@ Steamworks > Stats & Achievements sayfasına bu API adlarıyla girilir. Simgeler
 | API adı | English | Türkçe |
 |---|---|---|
 | `ACH_BEGIN` | **A New Life** — Begin a new life in the West. | **Yeni Bir Hayat** — Batıda yeni bir hayata başla. |
-| `ACH_STORY` | **Sully's Deed** — Finish the Farm Kid's story and return the deed to its owner. | **Sully'nin Senedi** — Çiftçi Çocuğu'nun hikâyesini tamamla ve tapuyu sahibine geri ver. |
-| `ACH_STORY_OUTLAW` | **The Last Job** — Finish the Outlaw's story and settle your account with the gang. | **Son İş** — Kanun Kaçağı'nın hikâyesini tamamla ve çeteyle hesabını kapat. |
-| `ACH_STORY_RAIL` | **Rails and Dust** — Complete the Railroad Worker's story and bring back the crew's pay. | **Raylar ve Toz** — Demiryolu İşçisi'nin hikâyesini tamamla ve ekibin maaşını geri getir. |
-| `ACH_STORY_TRAPPER` | **My Father's Traps** — Complete the Trapper's story and bring your father home. | **Babamın Tuzakları** — Tuzakçı'nın hikâyesini tamamla ve babanı eve getir. |
-| `ACH_STORY_IMMIGRANT` | **Your Brother's Letters** — Complete the Immigrant's story and open a store of your own with your brother. | **Ağabeyin Mektupları** — Göçmen'in hikâyesini tamamla ve ağabeyinle kendi dükkânınızı açın. |
+| `ACH_STORY` | **The Name That Remains** — Sit down at the fire on the hill and hear the story of your name. | **Geriye Kalan İsim** — Tepedeki ateşin başına otur ve isminin hikâyesini dinle. |
+| `ACH_TALE_BOOK` | **Bookkeeper** — Write fifteen notes in the book of Names. | **Defter Tutan** — İsimler defterine on beş not düş. |
+| `ACH_TALE_STONE` | **The Name on the Stone** — Read a small gravestone in a town that isn't on the map. | **Taştaki İsim** — Haritada olmayan kasabada küçük bir mezar taşını oku. |
+| `ACH_TALE_FIVE` | **Five Signatures** — Confront all five people who signed the closing record. | **Beş İmza** — Kapanış tutanağını imzalayan beş kişinin beşiyle de yüzleş. |
+| `ACH_TALE_LAST` | **Last Words** — Bury someone where they belong, and choose the words for their stone. | **Son Söz** — Birini ait olduğu yere göm ve taşına yazılacak sözü seç. |
 | `ACH_HUNT1` | **First Hunt** — Hunt your first animal. +1 meat chance when skinning. | **İlk Av** — İlk hayvanını avla. Deri yüzünce +1 et şansı. |
 | `ACH_HUNT25` | **Hunter** — Hunt 25 animals. Pelt sale prices +15%. | **Avcı** — 25 hayvan avla. Post satış fiyatları +%15. |
 | `ACH_HUNT100` | **Hunter of the Wild West** — Hunt 100 animals. Animals notice you 30% later. | **Vahşi Batı'nın Avcısı** — 100 hayvan avla. Hayvanlar seni %30 daha geç fark eder. |

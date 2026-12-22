@@ -28,7 +28,7 @@ const key = (text) => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++
 // hikâyeler: dosya, ad ve konuşan harflerinin kimliği (harf yerine doğrudan isim de yazılabilir: 'Mick')
 const STORIES = [
   ['quests.js', 'sully', "Sully'nin Senedi (Çiftçi Çocuğu)", { S: 'Dunham Sully', R: 'Kızıl Jack / Red Jack', F: 'Baba / Father' }],
-  ['story_sully2.js', 'sully', "Sully'nin Senedi, ikinci kısım (Çiftçi Çocuğu)", { S: 'Dunham Sully', M: 'Horace Pell', T: 'Ezra Thorne', D: 'Cole Danner', O: 'Anne / Mother' }],
+  ['story_sully2.js', 'sully', "Sully'nin Senedi, ikinci kısım (Çiftçi Çocuğu)", { S: 'Dunham Sully', M: 'Horace Pell', T: 'Edgar Thorne', D: 'Cole Danner', O: 'Anne / Mother' }],
   ['story_outlaw.js', 'outlaw', 'Kanun Kaçağı', { S: 'Hollis Crane', R: 'Silas Vance' }],
   ['story_rail.js', 'rail', 'Demiryolu İşçisi', { S: 'Walt Boone', R: 'Cyrus Hale', D: 'Arabacı / Driver' }],
   ['story_immigrant.js', 'immigrant', 'Göçmen', { S: 'Greta Halvorsen', R: 'Ambrose Pike', K: 'Anton', M: 'Madenci / Miner' }],

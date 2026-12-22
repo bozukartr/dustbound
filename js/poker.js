@@ -264,8 +264,6 @@ const Poker = {
     if (win.some(s => s.me)) {
       G.stat('pokerWins', 1); Audio_.ui('cash');
       // hikâyenin kişisinin oynadığı bir eli kazandın (ör. sarhoş haydut konuşur)
-      const so = st.seats.find(s => !s.me && s.o && s.o.story && !s.out);
-      if (so) G.qEvent('pokerWin', so.o.story);
     }
     else { const w = win.find(s => !s.me); if (w && chance(0.5)) Poker.say(w, 'win'); }
     st.lastPot = st.pot; st.pot = 0;
@@ -294,7 +292,6 @@ const PokerSystems = {
     let t = T[key];
     if (!t || t.day !== day) t = T[key] = { day, opps: Array.from({ length: POKER_SEATS }, () => Poker.newOpp(b.type === 'club')) };
     t.opps = t.opps.filter(o => o.stack >= Poker.minStack(AN[0]));
-    if (this.storyPokerOpp) this.storyPokerOpp(b, t);   // hikâyenin masadaki kişisi (ör. Sully, Bölüm 8: sarhoş haydut)
     return t;
   },
 };
@@ -322,7 +319,7 @@ Object.assign(UI, {
         const an = c.animate([{ transform: `translate(${a.x + j()}px,${a.y + j()}px)`, opacity: 1 }, { transform: `translate(${b.x + j()}px,${b.y + j() * 0.5}px)`, opacity: 1, offset: 0.85 }, { transform: `translate(${b.x}px,${b.y}px)`, opacity: 0 }],
           { duration: 480, delay: delay + k * 45, easing: 'cubic-bezier(.25,.7,.35,1)', fill: 'both' });
         an.onfinish = () => c.remove();
-        setTimeout(() => { if (c.isConnected) Audio_.tone(2600 + rnd(-300, 300), 0.03, 'square', 0.018); }, delay + k * 45 + 400);
+        setTimeout(() => { if (c.isConnected) Audio_.play('chip'); }, delay + k * 45 + 400);
       }
       delay += 70;
     }

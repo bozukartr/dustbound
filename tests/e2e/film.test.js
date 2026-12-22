@@ -1,0 +1,75 @@
+'use strict';
+/* Film yönetmeni ve hikâyenin açılışı (js/film.js, js/film3d.js, js/story_film.js): film gölgelendiricileri derlenir,
+   hikâyeli yeni oyun açılışla başlar (şeritler, gizli göstergeler), konuşma yankısızdır, sonunda kamera oyunun kamerasıyla
+   örtüşür ve oyun kaldığı yerden sürer; basılı tutunca kararıp geçilir; hikâyesiz başlangıçta kısa varış oynar */
+module.exports = {
+  name: 'Film',
+  timeout: 300000,
+  async run(t) {
+    const init = () => { window.__d3Soft = true; window.__filmTier = 0; try { localStorage.setItem('frontiersend_settings_v1', JSON.stringify({ lang: 'tr', gfx: 2 })); } catch (e) {} };
+    const start = async (o) => {
+      const p = await t.page(Object.assign({ cine: true, viewport: { width: 480, height: 270 }, init }, o));
+      await p.evaluate((story) => { G.newGame({ name: 'Ada Miller', look: { ...randomLook('f', new RNG(4)), hat: 'cowboy' }, bg: 'farm', difficulty: 'normal', pace: 'normal', story, slot: 1 }); }, !!o.story);
+      await p.waitForFunction(() => Film.cur && Film.cur.phase === 'play', null, { timeout: 90000 });
+      return p;
+    };
+    const p = await start({ story: true });
+    await t.step('hikâyeli yeni oyun açılış filmiyle başlar', async () => {
+      const r = await p.evaluate(() => ({ id: Film.cur.id, dur: Film.cur.total, bars: document.getElementById('film').className, hud: getComputedStyle(document.getElementById('hud')).opacity, body: document.body.classList.contains('film'), ents: G.ents.length, P: [G.player.x, G.player.y], st: G.state, lines: Film.cur.lines.length }));
+      t.eq(r.id, 'acilis', 'sahne'); t.ok(r.dur > 60 && r.dur < 100, 'süre', r.dur); t.ok(/bars/.test(r.bars) && r.body, 'şeritler', r);
+      t.eq(r.P, [22902, 21722], 'oyuncu çiftlikteki çitin yanında'); t.ok(r.st !== 'play', 'oyun beklemede'); t.eq(r.lines, 3, 'anlatıcının üç cümlesi');
+    });
+    await t.step('bütün kalite kademelerinin gölgelendiricileri derlenir', async () => {
+      const r = await p.evaluate(() => { const F = D3.film, k = F.tier, out = []; for (const q of [1, 2, 0]) { F.tier = q; try { F.compile(); out.push('tamam'); } catch (e) { out.push(e.message); } } F.tier = k; F.compile(); return out; });
+      t.eq(r, ['tamam', 'tamam', 'tamam'], 'derleme');
+    });
+    await t.step('görüntü boş değil, konuşma yankısız, oyuncular çizilir', async () => {
+      const r = await p.evaluate(async () => {
+        const said = []; const v0 = Audio_.voice; Audio_.voice = function (x, l, o) { said.push([x, o.rev]); return v0.call(this, x, l, o); };
+        const lum = () => { const c = document.querySelector('.fm-a'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data; let s = 0, q = 0, n = 0; for (let i = 0; i < d.length; i += 164) { const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; s += l; q += l * l; n++; } return [s / n, Math.sqrt(q / n - (s / n) ** 2)]; };
+        Film.seek(5.0, 0.2); const a = lum(); await new Promise(r => { const f = () => (said.length || Film.cur.t > 9 ? r() : setTimeout(f, 100)); f(); });
+        Film.seek(43, 0.25); const b = lum(); Audio_.voice = v0; return { a, b, said, dr: D3.renderer.stats.draws };
+      });
+      t.ok(r.a[1] > 6 && r.b[1] > 12 && r.b[0] > 30, 'iki planda da görüntü var', r); t.eq(r.said[0], ['Bu topraklar kimseye söz vermez.', 0], 'anlatıcı yankısız konuşur');
+    });
+    await t.step('sonunda kamera oyunun kamerasıyla örtüşür, oyun başlar, durum geri gelir', async () => {
+      const r = await p.evaluate(async () => {
+        const S = Film.cur; Film.seek(S.total - 0.02, 0.25); const F = D3.film, pj = (x, y, h) => { const m = F.VP, q = [x - F.eye[0], h - F.eye[1], y - F.eye[2]], w = m[3] * q[0] + m[7] * q[1] + m[11] * q[2] + m[15]; return [(m[0] * q[0] + m[4] * q[1] + m[8] * q[2] + m[12]) / w, (m[1] * q[0] + m[5] * q[1] + m[9] * q[2] + m[13]) / w * S.band]; };
+        const P = G.player, pts = [[P.x, P.y, 0], [P.x + 60, P.y + 20, 0], [P.x - 40, P.y - 50, 0]], film = pts.map(q => pj(q[0], q[1], S.z(q[0], q[1])));
+        await new Promise(r => { const f = () => (Film.cur ? setTimeout(f, 50) : r()); f(); });
+        await new Promise(r => { const f = () => (G.state === 'play' && D3.state.frames > 0 && D3.state.cam.ok ? r() : setTimeout(f, 50)); f(); }); await new Promise(r => setTimeout(r, 1500));
+        const game = pts.map(q => { const w = D3.w2s(q[0], q[1], G.world.groundZ(q[0], q[1])); return [w[0] / G.vw * 2 - 1, 1 - w[1] / G.vh * 2]; });
+        return { film, game, st: G.state, cine: G.cine, me: G.ents.some(e => e.quest === 'film'), horse: G.horse && [Math.round(G.horse.x), Math.round(G.horse.y)], cls: document.body.className, w: G.weather.type, h: G.hour };
+      });
+      t.eq(r.st, 'play', 'oyun başladı'); t.ok(!r.cine && !r.me && !/\bfilm\b/.test(r.cls), 'film temizlendi', r);
+      for (let i = 0; i < 3; i++) t.ok(Math.hypot(r.film[i][0] - r.game[i][0], r.film[i][1] - r.game[i][1]) < 0.12, 'aynı nokta aynı yerde: geçiş sıçramasız', r);
+      t.ok(r.horse && Math.hypot(r.horse[0] - 22912, r.horse[1] - 21694) < 40, 'kısrak çitin yanında', r.horse);
+    });
+    await t.step('hikâye sahneleri (mezar taşı, ateşin başı, kış sabahı) oyunun kamerasına sıçramadan döner, geride iz bırakmaz', async () => {
+      const r = await p.evaluate(async () => {
+        const wait = (f, n = 400) => new Promise(r => { let k = 0; const q = () => (f() || ++k > n ? r() : setTimeout(q, 50)); q(); }), out = {}, P = G.player, T = G.tale, s = G.taleStone();
+        G.settings.taleVoice = false; UI.closeAll();
+        for (const [id, o, x, y] of [['tas', {}, s[0] - 30, s[1] + 26], ['ates', { at: [20212, 41470] }, 20180, 41500], ['sonkis', { at: [20212, 41470] }, 20240, 41500]]) {
+          G.state = 'play'; P.x = x; P.y = y; await new Promise(r => setTimeout(r, 1200));
+          const n0 = G.ents.length; let err = null; const pr = Film.play(id, o).catch(e => { err = e.message; }); await wait(() => Film.cur && Film.cur.phase === 'play'); const S = Film.cur; if (!S) { out[id] = { err: err || 'başlamadı' }; continue; }
+          S.auto = [/Kiminle/, /yok\)/, /taşıyacağım/]; Film.seek(400, 0.25); for (let k = 0; k < 4 && S.dg; k++) Film.seek(400 + k * 200, 0.25);
+          const F = D3.film, pj = (x, y, h) => { const m = F.VP, q = [x - F.eye[0], h - F.eye[1], y - F.eye[2]], w = m[3] * q[0] + m[7] * q[1] + m[11] * q[2] + m[15]; return [(m[0] * q[0] + m[4] * q[1] + m[8] * q[2] + m[12]) / w, (m[1] * q[0] + m[5] * q[1] + m[9] * q[2] + m[13]) / w]; };
+          Film.seek(S.total - 0.02, 0.25); const pts = [[P.x, P.y], [P.x + 60, P.y + 20], [P.x - 40, P.y - 50]], film = pts.map(q => pj(q[0], q[1], S.z(q[0], q[1])));
+          await wait(() => !Film.cur, 600); await pr; await wait(() => G.state === 'play' && D3.state.cam.ok); await new Promise(r => setTimeout(r, 900));
+          const game = pts.map(q => { const w = D3.w2s(q[0], q[1], G.world.groundZ(q[0], q[1])); return [w[0] / G.vw * 2 - 1, 1 - w[1] / G.vh * 2]; });
+          out[id] = { err, st: G.state, cine: !!G.cine, body: /\bfilm\b/.test(document.body.className), gap: Math.max(...film.map((q, i) => Math.hypot(q[0] - game[i][0], q[1] - game[i][1]))), left: G.ents.filter(e => e.quest === 'film').length };
+          UI.closeAll();
+        }
+        return out;
+      });
+      for (const id of ['tas', 'ates', 'sonkis']) { t.ok(r[id] && !r[id].err && r[id].st === 'play' && !r[id].cine && !r[id].body && !r[id].left, id + ': oyun kaldığı yerden sürer', r[id]); t.ok(r[id].gap < 0.15, id + ': geçiş sıçramasız', r[id]); }
+    });
+    await t.step('hikâyesiz başlangıçta kısa varış oynar, basılı tutunca kararıp geçilir', async () => {
+      const q = await start({ story: false }); const a = await q.evaluate(() => [Film.cur.id, Film.cur.total]);
+      t.eq(a[0], 'varis', 'sahne'); t.ok(a[1] < 14, 'kısa', a);
+      await q.keyboard.down('Enter'); const b = await q.waitForFunction(() => Film.cur && Film.cur.skipK > 0.2, null, { timeout: 30000 }).then(() => true, () => false);
+      await q.waitForFunction(() => !Film.cur && G.state === 'play', null, { timeout: 60000 }); await q.keyboard.up('Enter'); t.ok(b, 'geçerken önce kararır');
+      const c = await q.evaluate(() => [Math.round(G.player.x), Math.round(G.player.y)]); t.ok(Math.hypot(c[0] - 25611, c[1] - 19786) < 60, 'Harlow meydanında', c);
+    });
+  },
+};

@@ -185,9 +185,7 @@ const Nav = {
     const wp = G.waypoint;
     this.wp = this.follow(this.wp, wp ? [wp.x, wp.y] : null, false);
     G.gps = this.wp ? this.wp.pts : null;   // eski ad (kayıt dışı; harita ekranı rotayı buradan da okur)
-    let qm = null;
-    try { qm = G.storyOn && !G.cine ? G.questMark() : null; } catch (e) { qm = null; }
-    this.q = this.follow(this.q, qm ? [qm.x, qm.y] : null, true);
+    this.q = null;
   },
   /* kalan yol (px) */
   left(r) { return r ? Math.max(0, r.len - r.done) + dist(r.pts[r.pts.length - 1][0], r.pts[r.pts.length - 1][1], r.tx2 !== undefined ? r.tx2 : r.tx, r.ty2 !== undefined ? r.ty2 : r.ty) : 0; },

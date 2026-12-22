@@ -154,7 +154,7 @@ const Phys = (() => {
       this.hit = true;
       const k = cl(dv / 130, 0.3, 1.2);
       dust(x, z, Math.round(5 + k * 7), 0.7 + k * 0.5);
-      if (!this.quiet) Audio_.thud(0.16 + 0.14 * k, x, z);
+      if (!this.quiet) Audio_.play('body_fall', { x, y: z, vol: 0.5 + 0.6 * k }) || Audio_.thud(0.16 + 0.14 * k, x, z);
       if (Juice.motion && dv > 90 && dist2(x, z, G.player.x, G.player.y) < 160 * 160) G.fx.shake = Math.max(G.fx.shake || 0, 1.1);
     }
     /* duvara giren gövde geri itilir (kare başına bir kez; oyunun çarpışma kuralıyla) */

@@ -53,6 +53,7 @@ const MemorialSystems = {
     return { id, name:(first === r.name.split(' ')[0] ? (k.sex === 'f' ? 'Mae' : 'Eli') : first)+' '+family, look:k.look };
   },
   recordDeath(n,byPlayer) {
+    if (n.tale && n.dead) this.taleDeath(n, byPlayer);   // hikâyenin insanı (js/tale.js)
     if (!n.dead || n.memorialId || !this.cemeteries?.length) return;
     const id = n.res?.id || n.mourning?.kinId || 'traveler:' + this.memorials.length;
     if (this.memorials.some(r => r.id === id)) return;

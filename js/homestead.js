@@ -124,7 +124,7 @@ const HomeSystems = {
     job.work += 0.5;
     P.energy = Math.max(0, P.energy - 12); P.hunger = Math.max(0, P.hunger - 6); P.thirst = Math.max(0, P.thirst - 8);
     this.skillXp('strength', 6);
-    Audio_.thud(0.25);
+    Audio_.play('hammer') || Audio_.thud(0.25);
     this.homeProgress(h);
     this.advanceClock(120);
     UI.feed(Tr`🔨 Şantiyede iki saat çalıştın. İlerleme: %${this.homePct(job)}`);
@@ -701,7 +701,7 @@ const HomeSystems = {
     if (this.homeEdit && this.homeEdit.h === h) this.homeEdit.ver++;
     if (ext) UI.toast(Tr('Ev Yenilendi'), Tr`Ustalar ${this.homeName(h)} için tasarladığın işi bitirdi.`, 'ok');
     else if (!P.reno.length) UI.feed(Tr`🔨 Ustalar ${this.homeName(h)} içindeki işi bitirdi.`);
-    if (b && this.insideB === b) Audio_.thud(0.15);
+    if (b && this.insideB === b) Audio_.play('hammer', { vol: 0.8 }) || Audio_.thud(0.15);
   },
   /* Yeni örülen bölmenin bandında kalan oyuncu ve evdekiler en yakın boş karoya çekilir */
   homeUnstick(b) {
@@ -726,7 +726,7 @@ const HomeSystems = {
     if (P.energy < 10) { UI.feed(Tr('Çalışamayacak kadar yorgunsun.'), 'warn'); return false; }
     P.energy = Math.max(0, P.energy - 8); P.hunger = Math.max(0, P.hunger - 3); P.thirst = Math.max(0, P.thirst - 4);
     this.skillXp('strength', 3);
-    Audio_.thud(0.25);
+    Audio_.play('hammer') || Audio_.thud(0.25);
     this.homeRenoCredit(h, 60);   // senin bir saatin
     this.advanceClock(60);        // ustalar da o saati çalışır
     UI.feed(R.length ? Tr`🔨 Ustalarla bir saat çalıştın. Kalan iş: ${this.heRenoLeft(h)}.` : Tr('🔨 Ustalarla bir saat çalıştın.'));

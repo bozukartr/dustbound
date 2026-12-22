@@ -234,7 +234,7 @@ const BizFurnUse = {
   gramoPlay(b) {
     Audio_.pianoHold = 5;
     const sc = [294, 330, 370, 392, 440, 494, 554, 587], T_ = pick([[0, 2, 4, 5, 4, 2, 4, 0, 1, 3, 5, 3, 2, 1, 0], [4, 4, 5, 7, 5, 4, 2, 2, 4, 5, 4, 2, 0]]);
-    T_.forEach((n, k) => setTimeout(() => { Audio_.pluck(sc[n], 0.09); if (k % 2 === 0) Audio_.pluck(sc[n] / 2, 0.06); if (k % 4 === 2) Audio_.noise && Audio_.noise(0.05, 0.01); }, k * 210));
+    T_.forEach((n, k) => setTimeout(() => { Audio_.pluck(sc[n], 0.09); if (k % 2 === 0) Audio_.pluck(sc[n] / 2, 0.06); }, k * 210));
     UI.feed(Tr('🎵 Plak cızırdadı, borudan bir ezgi yayıldı.'));
     for (const e of this.ents) if (e.kind === 'npc' && !e.dead && this.world.buildingAtPx(e.x, e.y) === b && this.setAnim && !e.anim && e.state !== 'sit' && chance(0.6)) this.setAnim(e, 'gesture', 2);
   },
@@ -315,7 +315,7 @@ const BizDeco = {
     z.store[k] = (z.store[k] || 0) + 1; this.stat('equip', 1);
     const ok = this.bizAutoPlace(z, k);
     UI.feed(ok ? Tr`🔨 ${E.n} ${this.bizName(z)} içine yerleştirildi.` : Tr`📦 ${E.n} dükkânın deposuna kondu: uygun boş yer yok. Döşeme modunda yer aç.`, ok ? '' : 'warn');
-    Audio_.thud(0.2);
+    Audio_.play('crate') || Audio_.thud(0.2);
     return true;
   },
   bizEqFix(z, k) { if (!this.spend(this.bizRepairCost(z, k))) return false; z.wear[k] = 100; this.bizTouch(z); for (const e of z.ev.slice()) if (e.k === 'broken' && e.q === k) z.ev.splice(z.ev.indexOf(e), 1); UI.feed(Tr`🔨 ${BIZ_EQ[k].n} yenilendi.`); Audio_.thud(0.2); return true; },

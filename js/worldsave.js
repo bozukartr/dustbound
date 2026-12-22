@@ -23,14 +23,14 @@ const WorldSave = {
   /* Kaydedilmeyecek varlıklar: kendi sistemi yeniden kuranlar ve geçici olanlar */
   skipEnt(e) {
     const P = this.player;
-    if (!e || e.remove || e.hide || e === P || e === this.horse || e === P.carry || e.event || e.eventType || e.quest || e.storyCoy || e.storyGame || e.storyHen) return true;
+    if (!e || e.remove || e.hide || e === P || e === this.horse || e === P.carry || e.event || e.eventType || e.quest) return true;
     if (e.city && e.rider !== P) return true;   // şehir trafiği her açılışta yeniden kurulur
     if (e.kind === 'npc') return e.staffOf || e.work !== undefined || e.role === 'clerk' || e.role === 'nomad' || e.role === 'hunter' || e.role === 'target'
       || e.role === 'spouse' || e.role === 'child' || e.role === 'stranger' || e.keep || e.job || e.bountyId || e.nomad !== undefined;
     if (e.kind === 'horse') return e.owner === 'player' || e.rider || e.nomad !== undefined;
     if (e.kind === 'wagon') return e.mine || e.hauler || e.rider || e.coach;   // özel fayton malikane sisteminden yeniden çağrılır
     if (e.kind === 'animal') return e.nomad !== undefined || (!!e.legend && !e.dead) || (!!e.lgPack && !e.dead);   // yaşayan efsane ve sürüsü inde yeniden belirir; leşleri kalır
-    return e.kind === 'prop' || e.kind === 'camp' || e.kind === 'ent';
+    return e.kind === 'prop' || e.kind === 'camp' || e.kind === 'ent' || e.kind === 'tale';
   },
   pick(e, keys) { const o = {}; for (const k of keys) if (e[k] !== undefined && e[k] !== null) o[k] = e[k]; return o; },
   saveEnts() {

@@ -28,7 +28,7 @@ const G = {
   fx: { flash: 0, shake: 0, muzzle: 0, boom: 0, lightning: 0 },
   cam: { x: 0, y: 0, ox: 0, oy: 0, sx(x) { return x - G.cam.ox; }, sy(y) { return y - G.cam.oy; } },
   scale: 3, vw: 640, vh: 360,
-  settings: { awareMarks: true, imarks: true, master: 0.7, music: 0.4, sfx: 0.7, amb: 0.5, mixV: 2, zoom: 0, fps: false, shake: true, aimAssist: 2, aimSens: 1, d3Sens: 0.5, tone: 0, lang: null, padGlyphs: 0, guideNew: true, hudScale: 2, meters: 0, mapHide: [], gfx: 2, gfxAuto: true, gfxV: 1, smooth: 1, gpu: 0,
+  settings: { awareMarks: true, imarks: true, master: 0.7, music: 0.4, sfx: 0.7, amb: 0.5, voice: 0.85, taleVoice: true, mixV: 2, zoom: 0, fps: false, shake: true, aimAssist: 2, aimSens: 1, d3Sens: 0.5, tone: 0, lang: null, padGlyphs: 0, guideNew: true, hudScale: 2, meters: 0, mapHide: [], gfx: 2, gfxAuto: true, gfxV: 1, smooth: 1, gpu: 0,
     // grafik (Ayarlar → Grafik): çizim 3B (gfxAuto: oyuncu kendisi seçmedi; ekran kartı desteklemezse sessizce Melez'e döner),
     // hazır seviye Yüksek, kare hızı sınırsız, parlaklık normal (js/fx.js GFX)
     gfxPreset: 2, fpsCap: 0, bright: 2, ...GFX_PRESETS[2] },
@@ -76,7 +76,7 @@ const G = {
     this.travelT = 10; this.eventT = 70;
     this.amb = { birds: [], tumbles: [], flies: [] };
     this.curTown = null; this.curRegion = null; this.hints = {};
-    this.story = null; this.cine = false;
+    this.tale = null; this.tk = null; this.cine = false;
     FX.reset();
   },
 
@@ -213,7 +213,7 @@ const G = {
   applySettings() {
     const S = this.settings;
     if (S.gfx !== 2 && this.player) this.player.heldTool = null;
-    Object.assign(Audio_.vol, { master: S.master, music: S.music, sfx: S.sfx, amb: S.amb });
+    Object.assign(Audio_.vol, { master: S.master, music: S.music, sfx: S.sfx, amb: S.amb, voice: S.voice === undefined ? 0.85 : S.voice });
     Audio_.applyVolumes();
     $('#fps') && $('#fps').classList.toggle('hidden', !S.fps);
     // salınan bitkiler açılıp kapanınca bitkiler parçalara gömülür / çıkarılır (Ayarlar → Grafik)
@@ -307,11 +307,13 @@ const G = {
     const town = this.world.towns.find(t => t.id === BG.town);
     // kanun kaçağı kasabada değil, çetenin saklı kampında başlar (kanun adamları tanımasın)
     if (BG.start === 'hideout') this.hideout = this.findHideout(town);
-    const sx = this.hideout ? this.hideout.x : town.spawn.x, sy = this.hideout ? this.hideout.y : town.spawn.y;
+    // hikâyede çiftçi çocuğu büyüdüğü çiftlikte, on dört yıl önce bırakıldığı çitin yanında başlar (js/story_film.js)
+    const tale = profile.story !== false && !window.__testNoStory, home = tale && BG.id === 'farm' ? FARM_START : null;
+    const sx = this.hideout ? this.hideout.x : home ? home.x : town.spawn.x, sy = this.hideout ? this.hideout.y : home ? home.y : town.spawn.y;
     const P = this.player = new Player(sx, sy, profile);
     P.money = BG.money;
     for (const k in BG.skills) this.skills[k].lv += BG.skills[k];
-    const kit = this.startKit(BG, profile.story !== false && !window.__testNoStory);
+    const kit = this.startKit(BG);
     for (const id in kit) P.addItem(id, kit[id], true);
     for (const w of BG.weapons) P.giveWeapon(w, true);
     for (const a in BG.ammo) P.ammo[a] = BG.ammo[a];
@@ -325,46 +327,37 @@ const G = {
       // başlangıç atı oyuncunun yanında boş bir yerde (lamba, çit, fıçı, kaya, ağaç üstünde değil)
       const f = this.spiralFree(sx + 20, sy + 10, 160, (x, y) => this.horseFree(x, y, 0) ? [x, y] : null) || [sx + 20, sy + 10];
       const h = new Horse(f[0], f[1], BG.horse, { owner: 'player', name: pick(HORSE_NAMES) });
+      if (home) { h.x = home.horse[0]; h.y = home.horse[1]; h.ang = home.horse[2]; P.ang = home.ang; h.name = Tr('Yaşlı Kısrak'); }
       this.setHorse(h, true);
     }
+    this.taleNew(tale); this.taleWorld();   // hikâye (js/tale.js)
     this.initRomances();
     this.rebuildFog();
     this.revealAt(town.cx, town.cy, 1000);
     this.visited.add(town.id);
+    if (home) this.revealAt(home.x, home.y, 1100);
     if (this.hideout) { this.revealAt(this.hideout.x, this.hideout.y, 900); this.placeHideout(); }
-    // açılış sinematiği (5 geçmişe özel, geçilebilir); hikâye açıkken akıl hocası görünür, açılış satırları oynar
-    const SD = profile.story !== false && !window.__testNoStory ? STORIES[STORY_FOR_BG[profile.bg]] : null;
-    // testler açılışı yalnızca opening testinde çizer (yazılım GL'de ağırdır); öbürlerinde eski
-    // varış sinematiğinin süresi kadar beklenir, böylece oyunun ilk saniyelerindeki zamanlama aynı kalır
+    // açılış sinematiği (js/story_film.js): Hollow Rock'tan kaçış ve oyuncunun başladığı yer; kamera oyunun kamerasına iner.
+    // Hikâyesiz başlangıçta yalnızca varış oynar. Film açılamıyorsa (WebGL2 yok) oyun doğrudan başlar.
+    // testler açılışı yalnızca film testinde çizer (yazılım GL'de ağırdır); öbürlerinde eski varış sinematiğinin süresi kadar
+    // beklenir, böylece oyunun ilk saniyelerindeki zamanlama aynı kalır
     if (window.__testNoCine) await new Promise(r => setTimeout(r, 7800));
-    else try {
-      const lines = SD && SD.opening ? await this.openingLines(SD) : null;   // seslendirme dosyaları yüklenince başlar
-      await Cinema.play(profile.bg, { look: profile.look, seed, story: !!SD, sully: SD && SD.mentor.look, horseCol: this.horse && this.horse.look && this.horse.look.col,
-        lines, onLine: (ln, sc) => this.cineVoice(ln, sc) });
-    } catch (e) { console.warn(e); }
+    else try { await Film.play(tale ? 'acilis' : 'varis'); } catch (e) { console.warn(e); }
     this.unlock('begin');
     this.startPlay();
-    // hikâyeli başlangıç: rehber kapanınca Sully'nin ilk bölümü başlar
-    const story = this._storyNext = profile.story !== false && !window.__testNoStory;
     const hints = () => {
-      if (story && this.storyStart()) return;
       UI.help(Tr`<b>${P.name}</b>, 18 yaşındasın ve yıl ${START_YEAR}. Hedefin: <b>itibar sahibi ve zengin biri olmak.</b><br>Aç kalma, susuz kalma, uykusuz kalma. Avlan, çalış, keşfet.`, 12);
       if (this.hideout) setTimeout(() => UI.help(Tr`Başında <b>${fmtMoney(this.law.bounty)}</b> ödül var: kasabalarda kanun adamları yüzünü tanır. Kasabaya girmeden önce çantandan <b>Bandana</b>'yı tak ya da şerife teslim olup cezanı öde. Saklı kampın haritada işaretli.`, 12), 13000);
       setTimeout(() => UI.help(Tr`${Input.glyph('map')} Harita &nbsp; ${Input.glyph('satchel')} Çanta &nbsp; ${Input.glyph('journal')} Günlük &nbsp; ${Input.glyph('wheel')} Silah Çarkı &nbsp; ${Input.glyph('pause')} Duraklat`, 10), this.hideout ? 26000 : 13000);
     };
     // her yeni hayatta sinematikten hemen sonra kısa rehber açılır (Ayarlar'dan ya da rehberden kapatılabilir);
     // kapanınca hikâye ya da ipuçları başlar
-    if (this.settings.guideNew !== false && !window.__testNoGuide) setTimeout(() => { if (this.state === 'play' && !UI.isModal()) UI.openWelcome(() => setTimeout(hints, 600)); else hints(); }, 700);
+    if (this.settings.guideNew !== false && !window.__testNoGuide) setTimeout(() => { if (this.state === 'play' && !UI.isModal()) UI.openWelcome(() => setTimeout(hints, 600)); else hints(); }, tale && !window.__testNoCine ? 5000 : 700);   // hikâyede açılışın son sözü ve müziği sönsün
     else setTimeout(hints, 1200);
     this.saveGame(true);
   },
-  /* Geçmişin başlangıç çantası. Hikâye ilk erzakı oyuncuya kendi aldırıyorsa (noFood: Sully'de "Karnını Doyur")
-     hikâyeli başlangıçta yiyecek verilmez; matara ve öbür eşyalar kalır. Karakter ekranı da bunu gösterir. */
-  startKit(BG, story) {
-    const SD = story ? STORIES[STORY_FOR_BG[BG.id]] : null, kit = {};
-    for (const id in BG.items) if (!(SD && SD.noFood && ITEMS[id] && ITEMS[id].c === 'food')) kit[id] = BG.items[id];
-    return kit;
-  },
+  /* Geçmişin başlangıç çantası (karakter ekranı da bunu gösterir) */
+  startKit(BG) { return Object.assign({}, BG.items); },
   initRomances() {
     const R = new RNG(this.seed + 900);
     this.world.towns.forEach((t, i) => {
@@ -423,7 +416,7 @@ const G = {
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
       woodlots: [...this.woodlots],
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, memorials: this.memorials, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
-      skiff: this.skiff, story: this.saveStory(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, debugUsed: !!this.debugUsed, savedAt: Date.now(),
+      skiff: this.skiff, tale: this.saveTale(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
     try {
       // masaüstünde yazım beklenmez (Platform.setLater): kayıt anında kare takılmaz
@@ -600,7 +593,7 @@ const G = {
     // çevredeki dünya kaldığı gibi: NPC'ler, hayvanlar, arabalar, cesetler, yerdeki eşyalar
     try { this.loadEnts(d.world); } catch (e) { console.warn('dünya anlık görüntüsü yüklenemedi', e); }
     this.hideout = d.hideout || null; this.placeHideout();
-    try { this.loadStory(d.story); } catch (e) { console.warn('hikâye yüklenemedi', e); this.story = null; }
+    try { this.loadTale(d.tale, d); } catch (e) { console.warn('hikâye yüklenemedi', e); this.tale = null; }
     try { this.trainLoad(d.train); } catch (e) { console.warn('tren yolculuğu yüklenemedi', e); }
     if (d.below && !Underground.restore(this,d) && this.world.blocked(P.x,P.y,4,true,!p.riding)) {
       const t=this.nearestTown(P.x,P.y); P.x=t.spawn.x; P.y=t.spawn.y;
@@ -641,6 +634,7 @@ const G = {
     Input.poll(dt);
     if (this.state !== 'play') Audio_.pianoLevel = 0;
     Audio_.update(dt);
+    if (Film.on) { Film.frame(dt); UI.update(dt); Input.endFrame(); requestAnimationFrame(t => this.frame(t)); return; }   // sinematik (js/film.js)
     try {
       if (this.state === 'play' || this.state === 'dead') this.update(dt);
       UI.update(dt);
@@ -711,6 +705,7 @@ const G = {
     if (this.binoc) { if (modal || this.state !== 'play') this.binocOff(); else this.binocUpdate(dt); }
     // evi düzenleme (js/homestead.js): oyuncu durur, tuşlar düzenlemeye gider; katalog penceresi açıkken bekler
     if (this.homeEdit) { this.homeEditEl(true, modal); if (!modal) this.homeEditUpdate(dt); }   // pencere açıkken panel gizli
+    if (this.tk && this.state === 'play' && !modal) this.taleKeys();   // konuşma seçenekleri tuşları silahtan önce alır
     if (this.state === 'play' && !modal && !this.homeEdit) this.handleGlobalInput(dt);
     else this.cancelWheel();
     if (modal || this.state !== 'play') { Bubbles.clear(); AwareMarks.clear(); } else { this.talkTick(dt); Bubbles.update(dt); AwareMarks.update(); }
@@ -724,7 +719,6 @@ const G = {
     let ts = 1;
     if (this.wheelOpen) ts = 0.2;
     if (P.deadeye) ts = 0.35;
-    if (this.scnSlow) ts = Math.min(ts, 0.3);   // görev başarısız: ağır çekim (js/scenario.js)
     this.timeScale = ts;
     const sdt = dt * ts;
     this.t += dt;
@@ -773,12 +767,12 @@ const G = {
     // dead eye
     if (P.deadeye) {
       P.de -= dt * 18 * (this.hasPerk('longshot') ? 0.75 : 1) * this.coatFx('de');
-      if (P.de <= 0 || !P.aiming) { P.de = Math.max(0, P.de); P.deadeye = false; Audio_.tone(300, 0.3, 'sine', 0.08, null, 0, 150); }
+      if (P.de <= 0 || !P.aiming) { P.de = Math.max(0, P.de); P.deadeye = false; Audio_.play('focus_out'); }
     } else P.de = Math.min(100, P.de + dt * (0.6 + P.deCore / 60));
     P.poisonFx(dt);   // zehrin hasarı oyun saatiyle survivalUpdate'te
     P.hp = Math.min(P.hp, P.maxHp);
     this.lawUpdate(dt);
-    this.storyTick(dt);
+    this.taleTick(dt);   // hikâye: izler, Silas'ın sesi, konuşma (js/tale.js)
     this.doorBashTick(dt);   // kapı kırma animasyonu (js/systems.js breakDoor)
     this.hunterTick(dt);
     this.guardTick();
@@ -787,7 +781,7 @@ const G = {
     const ib = this.world.buildingAtPx(P.x, P.y);
     if (ib !== this.insideB) {
       if (ib && (!this.insideB || this.insideB !== ib)) {
-        UI.feed(`${Icons.glyph('door', '#efe6d2', 'ic inl')} ${ib.name}`); Audio_.tone(180, 0.06, 'triangle', 0.05);
+        UI.feed(`${Icons.glyph('door', '#efe6d2', 'ic inl')} ${ib.name}`);
         this.qEvent('enter', ib);
         if (ib.home !== undefined && typeof this.homeEditHint === 'function') this.homeEditHint(ib);   // kendi evin: düzenleme ipucu
         this.hintOnce('indoor', Tr`Binaların içinde dolaşabilirsin. Tezgahtaki çalışanla, yataklarla, masalarla ve diğer eşyalarla ${Input.glyph('interact')} ile etkileşime geç. Dükkanlar gece kapanır.`);
@@ -822,7 +816,9 @@ const G = {
       const env = this.envTick(0.25);
       const b = this.world.biomeAt(P.x, P.y);
       const tw = this.world.townAt(P.x, P.y, 2);
-      Audio_.ambientTick({ town: !!tw && !tw.ghost, indoor: !!this.insideB, storm: !!env.storm, rain: env.rain, wind: Math.max(env.dust, env.snow * 0.6, env.storm ? 0.6 : 0.12, 0.12 + (this.alt || 0) * 0.5), fire: clamp((this.fireHeat || 0) / 18, 0, 1), water: this.world.nearWater(P.x, P.y, 40) ? 1 : 0, night: this.isNight, nature: b === 'FOREST' || b === 'GRASS' || b === 'SWAMP' ? 1 : 0.4, wolves: b === 'FOREST' || b === 'SNOW' });
+      Audio_.ambientTick({ town: !!tw && !tw.ghost, indoor: !!this.insideB, storm: !!env.storm, rain: env.rain, wind: Math.max(env.dust, env.snow * 0.6, env.storm ? 0.6 : 0.12, 0.12 + (this.alt || 0) * 0.5), fire: clamp((this.fireHeat || 0) / 18, 0, 1), water: this.world.nearWater(P.x, P.y, 40) ? 1 : 0, night: this.isNight, nature: b === 'FOREST' || b === 'GRASS' || b === 'SWAMP' ? 1 : 0.4, wolves: b === 'FOREST' || b === 'SNOW',
+        hour: this.hour, farm: !tw && this.poiNear(P, 'farm', 700), ghost: (!!tw && !!tw.ghost) || this.poiNear(P, 'ghost', 520), bell: tw && this.townBell(tw),
+        forest: b === 'FOREST', swamp: b === 'SWAMP', cold: b === 'SNOW' || env.snow > 0.2, sea: this.seaNear(P), cave: !!(this.insideB && this.insideB.def && this.insideB.def.mine) });
       if (env.storm && Math.random() < 0.02) { this.fx.lightning = 1; Audio_.thunder(); }
       // piyano dosyası yüklenemezse eski prosedürel piyano
       if (Audio_.tr && Audio_.tr.piano && Audio_.tr.piano.failed && Audio_.pianoLevel > 0.02) {
@@ -916,9 +912,9 @@ const G = {
     // Odak (ağır çekim; klavyede Alt, kolda R3): nişan alırken açılır. Kolda aynı tuş nişan almıyorken iş tuşudur (klavyede
     // Q): önünde basılı tutulacak bir iş ya da kışkırtılacak biri varsa o işler (UI.workUpdate)
     if (I.pressed('deadeye')) {
-      if (P.deadeye) { P.deadeye = false; }
+      if (P.deadeye) { P.deadeye = false; Audio_.play('focus_out'); }
       else if (P.aiming && P.isArmed && P.de > 12) {
-        P.deadeye = true; this.stat('deadeyes', 1); Audio_.tone(120, 0.6, 'sine', 0.15, null, 0, 60);
+        P.deadeye = true; this.stat('deadeyes', 1); Audio_.play('focus_in');
         this.hintOnce('deadeye', Tr`Odak zamanı yavaşlatır. Çubuk bitince ya da nişanı bırakınca kapanır; ${I.glyph('deadeye')} ile erken kapatabilirsin.`, 7);
       }
       else if (!P.aiming && I.sameKey('deadeye', 'work') && UI.workFor(UI.curInteract)) {}   // tuş önündeki işte
@@ -947,7 +943,17 @@ const G = {
     let i = list.indexOf(P.weapon);
     i = (i + d + list.length) % list.length;
     P.equipWeapon(list[i]);
-    Audio_.tone(700, 0.04, 'square', 0.04);
+    Audio_.play('gun_draw');
+  },
+  /* kasabanın kilisesi: saat başı çanın çaldığı yer (yoksa null) */
+  townBell(tw) { const B = this._bellB || (this._bellB = {}); if (B[tw.id] === undefined) { const b = this.world.buildings.find(q => q.town === tw.id && q.type === 'church'); B[tw.id] = b ? { x: b.door.x, y: b.door.y } : null; } return B[tw.id]; },
+  /* o türden bir önemli yer yakın mı (çiftlik, hayalet kasaba) */
+  poiNear(P, type, r) { return this.world.pois.some(p => p.type === type && dist2(P.x, P.y, p.tx * TS, p.ty * TS) < r * r); },
+  /* Açık su (deniz, büyük göl) ne kadar yakın: 0..1. Çevredeki sekiz noktanın kaçı suda (js/audio.js: dalga sesi) */
+  seaNear(P) {
+    let n = 0;
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; for (const r of [150, 300]) if (this.world.isWaterPx(P.x + Math.cos(a) * r, P.y + Math.sin(a) * r)) n++; }
+    return n < 5 ? 0 : Math.min(1, (n - 3) / 6);
   },
   /* Bir ipucunu yalnızca bir kez göster; true: gösterildi. İpucunun el kitabında bir konusu varsa o konu "yeni"
      diye işaretlenir ve ipucu oraya yönlendirir. */
@@ -987,9 +993,6 @@ const G = {
   quickPick() {
     const P = this.player;
     if (P.poison > 0) for (const id of ['antidote', 'snake_oil']) if (P.has(id)) return id;
-    // görev "bir şeyler ye" diyorsa önce yiyecek (can ve su acil değilse)
-    const qf = P.hp >= P.maxHp * 0.35 && P.thirst >= 10 ? this.questFood() : null;
-    if (qf) return qf;
     if (P.hp < P.maxHp * 0.8) for (const id of ['health_cure', 'herbal_tonic', 'bandage', 'cooked_big', 'cooked_game', 'cooked_fish', 'stew']) if (P.has(id)) return id;
     if (P.thirst < 70 && P.canteen > 0) return 'canteen';
     if (P.hunger < 70) for (const id of ['cooked_game', 'cooked_big', 'beans', 'bread', 'jerky', 'cooked_fish', 'cooked_bird', 'peaches', 'apple', 'corn', 'berries']) if (P.has(id)) return id;
@@ -1590,13 +1593,6 @@ const G = {
     }
     // gözcülükle işaretlenenler (js/binoculars.js): başlarının üstünde ok
     this.spotDraw(ctx, this.cam.ox, this.cam.oy, this.cam.ox + this.vw, this.cam.oy + this.vh);
-    // hikâye hedefi: üstünde salınan altın elmas
-    const qm = this.questMark();
-    if (qm && !this.storyTalking() && Math.abs(qm.x - this.cam.x) < this.vw / 2 + 10 && Math.abs(qm.y - this.cam.y) < this.vh / 2 + 10) {
-      const b = Math.sin(this.t * 4) * 1.5, y = qm.y - (qm.kind ? 20 : 12) + b;
-      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.moveTo(qm.x, y - 5); ctx.lineTo(qm.x + 4.5, y); ctx.lineTo(qm.x, y + 5); ctx.lineTo(qm.x - 4.5, y); ctx.fill();
-      ctx.fillStyle = '#f0c040'; ctx.beginPath(); ctx.moveTo(qm.x, y - 4); ctx.lineTo(qm.x + 3.5, y); ctx.lineTo(qm.x, y + 4); ctx.lineTo(qm.x - 3.5, y); ctx.fill();
-    }
     // waypoint oku (ekran dışı)
     if (this.waypoint) {
       const wp = this.waypoint;
@@ -1758,7 +1754,7 @@ const G = {
     P.lastFall = null;
     const t = this.nearestTown(P.x, P.y, t => t.buildings.some(b => b.type === 'doctor'));
     const doc = t.buildings.find(b => b.type === 'doctor');
-    const lost = P.money * 0.25;
+    const lost = P.money * (this.tale && this.tale.tr.marsh === undefined && !this.taleGone('marsh') ? 0 : 0.25);   // ilk dönüşte başında Marsh vardır, para almaz
     P.money -= lost;
     this.scars = Math.min(30, (this.scars || 0) + 3);
     // omzundaki yük (ceset, bağlı kişi, leş) düştüğün yerde kalır; kement de elinden kaymıştır
@@ -1779,6 +1775,7 @@ const G = {
     const msg = Tr`${t.n} doktoru seni ölümün kıyısından döndürdü. <b>${fmtMoney(lost)}</b> kaybettin ve vücudunda kalıcı izler kaldı (maks. sağlık -3).`;
     if (!this.hintOnce('death', msg, 9)) UI.help(msg, 9);
     this.saveGame(true);
+    this.taleWake(doc);
   },
 };
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(GameSystems));
@@ -1824,5 +1821,4 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(EstateSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HeirloomSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DevSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DevWorldSystems));
-Object.defineProperties(G, Object.getOwnPropertyDescriptors(Story));
-Object.defineProperties(G, Object.getOwnPropertyDescriptors(Scenario));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(TaleSystems));

@@ -73,15 +73,10 @@ const DevWorldSystems = {
     if (this.hotelRent && this.hotelRent.b === b.id && this.clock < this.hotelRent.until) return true;
     const P = this.player;
     if (P && this.world.buildingAtPx(P.x, P.y) === b) return true;   // oyuncu içerideyken (beklerken, uyurken) kapanmaz
-    const S = this.story;
-    if (S && S.on && !S.done) {
-      if (b.town === S.town || b.town === S.dest) return true;
-      for (const k of ['store', 'office', 'gallery', 'hotel', 'bank']) if (S[k] === b.id) return true;
-    }
     return false;
   },
   /* Etkin hikâyenin kasabası (ya da gideceği kasaba): oraya yeni bina dikilmez (hikâye bitince açık kalan büyüme yetişir) */
-  devStoryTown(t) { const S = this.story; return !!(S && S.on && !S.done && (t.id === S.town || t.id === S.dest)); },
+  devStoryTown() { return false; },
   /* Kasabanın sakin sayısı: basamağa göre; boşalan her ev iki kişi eksiltir, hayalet kasabada birkaç kişi */
   devPop(t) {
     const S = this.devOf(t);

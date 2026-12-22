@@ -330,7 +330,7 @@ const FirmSystems = {
     let n = 0;
     for (const it of this.cratesNear(b)) { if (c.done >= c.n) break; if (it.g !== c.g) continue; this.crateTake(it); c.done++; n++; }
     if (!n) { UI.feed(Tr`Yanında ${GOODS[c.g].n} yok.`, 'warn'); return false; }
-    Audio_.thud(0.3); this.conProgress(c, n);
+    Audio_.play('crate') || Audio_.thud(0.3); this.conProgress(c, n);
     return true;
   },
   conProgress(c, n, who) {
@@ -342,15 +342,15 @@ const FirmSystems = {
   },
 
   /* ---------------- kredi, vergi, sigorta ---------------- */
-  loanMax() { return Math.max(0, Math.round(this.firmValue() * FIRM_LV[this.firmLv()].loan / 10) * 10); },
-  loanTotal(v) { return bizR2(v * (1 + FIRM_FIN.rate * (this.hasPerk('magnate') ? 0.5 : 1) * FIRM_FIN.days / this.dpy / 2)); },
+  loanMax() { return Math.max(0, Math.round(this.firmValue() * FIRM_LV[this.firmLv()].loan * (this.tale && this.tale.noCap ? 3 : 1) / 10) * 10); },
+  loanTotal(v) { return bizR2(v * (1 + FIRM_FIN.rate * (this.hasPerk('magnate') ? 0.5 : 1) * (this.tale && this.tale.half ? 0.5 : 1) * FIRM_FIN.days / this.dpy / 2)); },
   loanTake(v) {
     const F = this.firm;
     if (F.loan) { UI.feed(Tr('Önce eski krediyi kapat.'), 'warn'); return false; }
     v = Math.min(v, this.loanMax()); if (v < 10) return false;
     const tot = this.loanTotal(v);
     F.loan = { v, left: tot, pay: bizR2(tot / FIRM_FIN.days), miss: 0 };
-    this.bank += v; Audio_.ui('cash'); UI.feed(Tr`🏦 ${fmtMoney(v)} kredi hesabına yattı. ${FIRM_FIN.days} gün boyunca günde ${fmtMoney(F.loan.pay)} ödenecek.`);
+    this.bank += v; this.qEvent('loan', v); Audio_.ui('cash'); UI.feed(Tr`🏦 ${fmtMoney(v)} kredi hesabına yattı. ${FIRM_FIN.days} gün boyunca günde ${fmtMoney(F.loan.pay)} ödenecek.`);
     return true;
   },
   loanClose() { const F = this.firm; if (!F.loan) return false; const v = bizR2(F.loan.left * 0.98); if (this.bank >= v) this.bank -= v; else if (!this.spend(v)) return false; F.loan = null; UI.feed(Tr`🏦 Kredi kapandı: ${fmtMoney(v)} ödendi.`); return true; },

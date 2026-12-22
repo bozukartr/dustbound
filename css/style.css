@@ -1202,6 +1202,37 @@ body.fall-faint::after { background: radial-gradient(ellipse, transparent 12%, #
 .cn-ring circle { fill: none; stroke-width: 3.2; stroke: rgba(232, 220, 198, 0.22); }
 .cn-ring circle.p { stroke: var(--gold); stroke-dasharray: 94.25; stroke-dashoffset: 94.25; transform: rotate(-90deg); transform-origin: 50% 50%; stroke-linecap: round; }
 
+/* ================= SİNEMATİK (js/film.js) =================
+   Film görüntüsü sinema oranında ortada; siyah şeritler kayarak girer ve çıkar, görüntü oyunun görüntüsüyle erir. */
+#film { position: fixed; inset: 0; z-index: 72; display: none; overflow: hidden; }
+#film.on { display: block; }
+.fm-in { position: absolute; left: 0; right: 0; overflow: hidden; }
+.fm-in canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fm-bar { position: absolute; left: 0; right: 0; background: #000; transition: transform 0.85s cubic-bezier(0.45, 0, 0.2, 1); }
+.fm-bar.t { top: 0; transform: translateY(-101%); } .fm-bar.b { bottom: 0; transform: translateY(101%); }
+#film.bars .fm-bar { transform: none; }
+.fm-black { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+.fm-sub { position: absolute; left: 10%; right: 10%; transform: translateY(50%); display: flex; justify-content: center; text-align: center; pointer-events: none; }
+.fm-x { font-family: var(--serif); font-size: clamp(16px, 1.75vw, 29px); line-height: 1.3; color: #f6eedd; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, 0.9); max-width: 34em; animation: fmsub 0.28s ease-out; }
+.fm-x.vo { font-style: italic; }
+.fm-x b { font-family: var(--sc); font-weight: 400; letter-spacing: 1px; color: var(--gold); margin-right: 0.6em; }
+@keyframes fmsub { from { opacity: 0; } }
+.fm-card { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; font-family: var(--west); font-size: clamp(34px, 5.4vw, 92px); color: #f3e7cd; letter-spacing: 0.08em; text-shadow: 0 2px 22px rgba(0, 0, 0, 0.65), 0 0 2px rgba(0, 0, 0, 0.8); text-align: center; }
+.fm-card.place { align-items: flex-end; justify-content: flex-start; padding: 0 0 16vh 7vw; flex-direction: column; align-items: flex-start; justify-content: flex-end; line-height: 1; text-align: left; }
+.fm-card.place small { font-family: var(--sc); font-size: clamp(12px, 1.3vw, 20px); letter-spacing: 5px; text-transform: uppercase; color: var(--gold); margin-bottom: 0.5em; }
+.fm-skip { position: absolute; top: 0; right: 2.5%; color: rgba(232, 220, 198, 0.5); font-size: clamp(11px, 1vw, 15px); display: flex; align-items: center; gap: 6px; opacity: 0; transition: opacity 0.5s; pointer-events: none; }
+#film.bars .fm-skip { opacity: 0.75; transition-delay: 1.2s; }
+.fm-skip.off { visibility: hidden; }
+.fm-skip.hold { color: #f2e8d4; opacity: 1; transition: none; }
+/* bitiş: görüntü (ya da karanlık) oyunun üstünden yumuşakça kalkar */
+#film.out { pointer-events: none; }
+#film.out .fm-in, #film.out .fm-black { transition: opacity 0.95s ease-in-out; }
+#film.gone .fm-in, #film.gone .fm-black { opacity: 0 !important; }
+#film.gone .fm-skip { opacity: 0; transition: opacity 0.2s; }
+/* sinematikte oyunun göstergeleri solar, bitince geri gelir */
+#hud, #bubbles, #awaremarks { transition: opacity 0.6s; }
+body.film #hud, body.film #bubbles, body.film #awaremarks, body.film #touch { opacity: 0 !important; }
+
 /* Kasaba sakinlerinin konuşma baloncukları (dünyadaki konuma bağlı) */
 #bubbles { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 /* Fark edilme göstergesi (js/npcsense.js): şüphe dolan amber "?", fark etti kırmızı "!", arıyor yanıp sönen "?" */
@@ -2228,3 +2259,24 @@ body.touch .ct-p kbd { display: none; }
 }
 body.touch .fb-btn, body.touch .fb-step { min-height: 40px; } body.touch .fb-step b { width: 40px; line-height: 38px; } body.touch .fb-tog { min-height: 40px; }
 @media (prefers-reduced-motion: reduce) { .bf { animation-duration: 1.5s; animation-timing-function: linear; } #counter.shake { animation: none; } }
+
+/* ---- Hikâye (js/tale.js): uzaktan duyulan ses, seçenekler, kâğıt kartı, İsimler defteri ---- */
+#subtitle.soft { background: none; box-shadow: none; padding: 6px 18px; }
+#subtitle .tv { font-style: italic; color: #f3ead6; text-shadow: 0 1px 3px #000, 0 0 14px rgba(0, 0, 0, 0.85), 0 0 3px #000; }
+#subtitle .tv b { display: block; font-style: normal; font-weight: normal; font-family: var(--sc); font-size: 0.78em; letter-spacing: 1px; color: var(--gold); }
+#subtitle .tv.th { color: #d9d0bd; }
+#tale-ask { position: fixed; left: 50%; bottom: calc(168px * var(--hs, 1)); transform: translateX(-50%) translateY(6px); z-index: 30; display: flex; flex-direction: column; gap: 5px; width: max-content; max-width: min(560px, 86vw); opacity: 0; pointer-events: none; transition: opacity 0.22s, transform 0.22s; }
+#tale-ask.on { opacity: 1; transform: translateX(-50%); }
+#tale-ask.on button { pointer-events: auto; }
+#tale-ask button { display: flex; align-items: center; gap: 11px; min-height: 38px; padding: 5px 18px 6px 11px; font: 19px/1.25 var(--serif); color: #f1e8d2; text-align: left; background: rgba(16, 11, 7, 0.74); border: 0; border-left: 2px solid rgba(226, 182, 74, 0.55); cursor: pointer; }
+#tale-ask button i { flex: none; width: 23px; height: 23px; display: grid; place-items: center; font: 14px/1 var(--type); color: #1c140b; background: #d9bd7c; border-radius: 3px; }
+#tale-ask button:hover, #tale-ask button.on { background: rgba(58, 40, 20, 0.92); border-left-color: #f0c766; color: #fff; }
+body.touch #tale-ask { bottom: 31%; } body.touch #tale-ask button { min-height: 44px; font-size: clamp(15px, 4vh, 19px); padding-left: 15px; }
+body.film #tale-ask { bottom: 25%; z-index: 80; }
+#tale-card { position: fixed; right: 26px; top: 50%; transform: translate(24px, -50%) rotate(0.6deg); z-index: 29; width: min(330px, 74vw); max-height: 70vh; overflow: hidden; padding: 20px 22px 22px; color: #33261a; background: linear-gradient(160deg, #efe3c6, #dccaa2); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55); opacity: 0; pointer-events: none; transition: opacity 0.4s, transform 0.4s; }
+#tale-card.on { opacity: 1; transform: translate(0, -50%) rotate(0.6deg); pointer-events: auto; }
+#tale-card h4 { margin: 0 0 9px; font: 17px var(--sc); letter-spacing: 0.6px; color: #6a4a26; } #tale-card p { margin: 0; font: 19px/1.42 var(--serif); }
+body.film #tale-card { z-index: 79; }
+.tale-book { columns: 2; column-gap: 40px; } .tale-n { break-inside: avoid; margin: 0 0 20px; } .tale-n h3 { margin: 0 0 4px; font: 21px var(--sc); color: var(--gold); letter-spacing: 0.6px; } .tale-n p { margin: 0 0 7px; font-size: 17px; line-height: 1.42; font-style: italic; color: #e6dcc6; }
+.tale-p { display: flex; flex-wrap: wrap; gap: 8px; } .tale-p button { padding: 7px 14px; font: 16px var(--serif); color: #33261a; background: #dccaa2; border: 0; cursor: pointer; } .tale-p button:hover { background: #efe3c6; }
+.tale-stone { text-align: center; font-size: 22px; line-height: 1.6; } @media (max-width: 760px) { .tale-book { columns: 1; } #tale-card { right: 12px; } }

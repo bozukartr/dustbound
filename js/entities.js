@@ -53,7 +53,7 @@ class Particles {
           p.z = 0;
           if (p.type === 'drop') { p.life = 0; continue; }
           if (p.type === 'bile') { p.vx = p.vy = p.vz = 0; continue; }   // safra sekmez: yere yapışır, solarak kaybolur
-          if (p.vz < -18) { p.vz = -p.vz * 0.35; p.vx *= 0.5; p.vy *= 0.5; if (p.type === 'casing' && p.vz > 12 && Math.random() < 0.5) Audio_.tone(3200 + Math.random() * 900, 0.02, 'triangle', 0.012); }
+          if (p.vz < -18) { p.vz = -p.vz * 0.35; p.vx *= 0.5; p.vy *= 0.5; if (p.type === 'casing' && p.vz > 12 && Math.random() < 0.6) Audio_.play('casing', { x: p.x, y: p.y }); }
           else { p.vz = 0; p.vx *= 0.8; p.vy *= 0.8; }
         }
       }
@@ -687,7 +687,7 @@ class Player extends Ent {
       G.fx.shake = Math.min(6, G.fx.shake + dmg / 8);
       G.parts.burst('blood', this.x, this.y, 4 + dmg / 6, 30, 0.5, 1.4);
     }
-    if (!silent) { Audio_.thud(0.3); Input.rumble(Math.min(1, dmg / 30), 0.5, 180); }
+    if (!silent) { Audio_.play('punch', { vol: 0.8 }) || Audio_.thud(0.3); Input.rumble(Math.min(1, dmg / 30), 0.5, 180); }
     if (this.hp <= 0) { this.hp = 0; G.playerDied(src, by); }
   }
   /* Zehrin görüntüsü (kan yerine): solgun ten (lookNow), alından damlayan ter, sendeleme (updateFoot) ve ara ara
@@ -810,7 +810,7 @@ class Player extends Ent {
       if (this.reloadT <= 0) this.finishReload();
     }
     // takip (js/scenario.js): kontroller bırakılınca at akıl hocasının yanında gider
-    const mv = G.uiBlocksMove ? { x: 0, y: 0, m: 0 } : (G.scnAuto && G.scnAutoMove(this)) || I.moveVec();
+    const mv = G.uiBlocksMove ? { x: 0, y: 0, m: 0 } : I.moveVec();
     // ateşin başında oturuyor (js/roadevents.js): yürümek, nişan almak, yara almak ya da yük kalkmaktır
     if (this.sitAt) {
       const S0 = this.sitAt;
@@ -956,7 +956,7 @@ class Player extends Ent {
       // sağ analogu savur: o yöndeki hedefe geç
       if (L && flick && stick !== null && !justAimed) {
         const n = this.pickTarget(stick, 1.1, L, true);
-        if (n) { L = n; this.lockSnap = 0; Audio_.tone(880, 0.03, 'square', 0.03); Input.rumble(0.1, 0.05, 30); }
+        if (n) { L = n; this.lockSnap = 0; Audio_.play('gun_handle', { vol: 0.35, rate: 1.3 }); Input.rumble(0.1, 0.05, 30); }
       }
       // bilerek başka yöne itmek (standart yardımda): kısa bir basılı tutmadan sonra kilit bırakılır
       if (L && assist === 2 && stick !== null && m > 0.6 && Math.abs(angDiff(stick, this.angTo(L))) > 0.7) { this.breakT = (this.breakT || 0) + dt; if (this.breakT > 0.3) { L = null; this.acqT = 0; } }
@@ -1145,6 +1145,7 @@ class Player extends Ent {
     h.phase += dt * (3 + h.spd * 0.1);
     // toynak sesi yürüyüş biçimine göre (adım, tırıs, eşkin, dörtnala); her vuruşta toz
     if (!isWaterT(t) && Audio_.hoofTick(h, dt, h.spd)) Juice.hoof(h, t);
+    if (h.kind === 'wagon') Audio_.wheelTick(h, h.spd);
     // atla çarpma (NPC ve hayvanlara)
     if (h.spd > 110) {
       for (const e of G.ents) {
@@ -1152,7 +1153,7 @@ class Player extends Ent {
         if (dist2(e.x, e.y, h.x + Math.cos(h.ang) * 8, h.y + Math.sin(h.ang) * 8) < 100) {
           if (e.kind === 'npc') {
             // kanun adamına ya da sivile çarpmak ilk iki seferde uyarıdır; üçüncüsü saldırı sayılır
-            if (e.quest === 'mentor' || e.quest === 'kin') continue;   // hikâyenin akıl hocasına çarpmak suç değil, at onun yanından geçer
+            if (e.tale === 'silas' || e.tale === 'edith') continue;   // hikâyenin yaşlı adamı ve kadını: at yanlarından geçer
             if (!e.hostile && !e.bound && !['bandit', 'hunter', 'target'].includes(e.role) && G.npcBump(e, h)) continue;
             G.trampled(e, h, 18);   // düşer ya da savrulur (js/driving.js)
           }
@@ -1230,7 +1231,6 @@ class Player extends Ent {
       for (let i = 0; i < spent; i++) FX.casing(this.x + rnd(-1, 1), this.y + rnd(-1, 1), this.ang + rnd(-1, 1), this.weapon === 'shotgun');
       if (this.spent) this.spent[this.weapon] = 0;
     }
-    Audio_.tone(900, 0.05, 'square', 0.04); Audio_.tone(700, 0.05, 'square', 0.04, null, t * 0.6);
   }
   finishReload() {
     const Wp = this.W;
@@ -1250,7 +1250,7 @@ class Player extends Ent {
   shoot() {
     const Wp = this.W;
     const c = this.clip[this.weapon] || 0;
-    if (c <= 0) { if (this.ammo[Wp.ammo] > 0) this.startReload(); else { Audio_.tone(1200, 0.03, 'square', 0.05); UI.feed(Tr('Mermin kalmadı!'), 'warn'); } this.fireCd = 0.3; return; }
+    if (c <= 0) { if (this.ammo[Wp.ammo] > 0) this.startReload(); else { Audio_.play('gun_dry'); UI.feed(Tr('Mermin kalmadı!'), 'warn'); } this.fireCd = 0.3; return; }
     this.clip[this.weapon] = c - 1;
     this.spent = this.spent || {}; this.spent[this.weapon] = (this.spent[this.weapon] || 0) + 1;
     this.fireCd = Wp.rate;
@@ -1274,7 +1274,6 @@ class Player extends Ent {
       const hit = G.fireRay(ox, oy, a, Wp.range * G.hgRangeK(hk), Wp.dmg * (1 + lvl * 0.03), this, { weapon: this.weapon, gd: (this.aiming || this.rsAim || hip) ? this.aimDist + rnd(6, 60) : 0 });
       if (hit) shotHit = hit;
     }
-    G.scnShot(shotHit);   // görev bölümünün isabet sayacı (js/scenario.js)
     G.parts.add('flash', ox, oy, 0, 0, 0.06, 4);
     FX.gunSmoke(ox, oy, sa, Wp.kind === 'long');
     // kollu tüfekler her atışta kovan fırlatır; toplu tabanca, av tüfeği ve tek atımlık tüfek dolumda boşaltır
@@ -1318,7 +1317,7 @@ class Player extends Ent {
     G.projs.push({ type: 'dynamite', x: this.x, y: this.y, sx: this.x, sy: this.y, tx: this.x + Math.cos(a) * d, ty: this.y + Math.sin(a) * d, t: 0, dur: 0.8, fuse: 2.4, wait: 0.11, owner: this });
     this.swing = 1;   // kol arkadan öne savrulur; çubuk elden kolun önüne gelince çıkar (wait)
     this.tossAt = G.t;
-    Audio_.tone(200, 0.2, 'sine', 0.1);
+    Audio_.play('swing', { vol: 0.9, rate: 0.85 });
     if (!this.has('dynamite')) { this.weapon = 'fists'; }
   }
   /* ---- kement ---- */
@@ -1330,7 +1329,6 @@ class Player extends Ent {
     const tg = this.pickTarget(a, 0.35, null, true);
     // ip sesi ilmekle birlikte biter (ilmek değince ya da düşünce kısılır): kayıttaki dönen ip animasyondan sonra sürmez
     const snd = Audio_.play('lasso');
-    if (!snd) Audio_.tone(380, 0.18, 'sine', 0.04, null, 0, 220);
     // ilmek baş üstünden yay çizerek uçar (js/rope.js): hedefin gövde hizasına iner; ip elden arkasından açılır
     const tgt = tg && (tg.kind === 'npc' || tg.kind === 'animal') ? tg : null, hand = Rope.hand(this);
     const td = tgt ? Math.max(20, dist(this.x, this.y, tgt.x, tgt.y)) : R, A = tgt && Rope.anchor(tgt);
@@ -1409,7 +1407,7 @@ class Player extends Ent {
       hitAny = true;
       break;
     }
-    if (!Audio_.play('lasso', { vol: 0.35, rate: 1.8, dur: 0.25 })) Audio_.tone(300, 0.06, 'sine', 0.05, null, 0, 120);   // kol savuruşu: kol animasyonu kadar
+    Audio_.play('swing', { rate: this.weapon === 'knife' && !bash ? 1.25 : 1 });   // kol savuruşu: kol animasyonu kadar
     if (hitAny) { if (!Audio_.play(this.weapon === 'knife' && !bash ? 'hit_flesh' : 'punch')) Audio_.thud(0.5); G.fx.shake = 2; G.skillXp('strength', 1); }
     this.sta = Math.max(0, this.sta - 5);
   }
@@ -1519,7 +1517,7 @@ class Animal extends Ent {
   get bound() { return this.state === 'lassoed' || this.state === 'tied'; }
   hurt(dmg, by, how) {
     if (this.dead) return;
-    if (this.quest === 'mentor' || this.quest === 'kin') return;   // hikâyenin akıl hocası (ve yakını): vurulamaz, suç da yazılmaz
+    if (this.tale === 'silas' || this.tale === 'edith') return;   // hikâyenin yaşlı adamı ve kadını vurulamaz (js/tale.js)
     this.hp -= dmg;
     if (by === 'player') this.hits = (this.hits || 0) + 1;
     G.parts.burst('blood', this.x, this.y, 3 + dmg / 15, 35, 0.5, 1.4);
@@ -1581,7 +1579,6 @@ class Animal extends Ent {
   update(dt) {
     if (this.dead) { this.parade = null; this.deadT += dt; return; }
     if (this.bound) { this.parade = null; this.boundUpdate(dt); return; }
-    if (this.storyCoy && G.storyAnimal(this, dt)) return;   // hikâye çakalı tavuğa koşar
     const P = G.player, d = this.def;
     const pd = dist(this.x, this.y, P.x, P.y);
     this.t -= dt; this.atkCd -= dt; this.railT = (this.railT || 0) - dt;
@@ -1596,7 +1593,7 @@ class Animal extends Ent {
     if (paradeSpeed === null && (this.state === 'idle' || this.state === 'wander')) {
       if (d.beh === 'hostile' && pd < d.aggro * (G.isNight && d.night ? 1.3 : 1) * G.coatFx('aggro')) { this.state = 'attack'; this.t = 25; if (this.type === 'bear' || this.type === 'wolf' || this.type === 'cougar') Audio_.growl(this.type, this.x, this.y); }
       else if (d.beh === 'skittish' && pd < d.aggro && (P.hp < P.maxHp * 0.35 || G.isNight)) { this.state = 'attack'; this.t = 12; }
-      else if ((d.beh === 'flee' || d.beh === 'skittish') && pd < sense) { this.state = 'flee'; this.t = rnd(5, 9); this.fleeFrom(P); if (sc > 1.2 && pd > sense / sc) G.scentFled(this); }
+      else if ((d.beh === 'flee' || d.beh === 'skittish') && pd < sense) { this.state = 'flee'; this.t = rnd(5, 9); this.fleeFrom(P); }
       else if (d.beh === 'passive' && pd < 20) { this.state = 'flee'; this.t = 2; this.fleeFrom(P); }
       else if (this.t <= 0) {
         if (this.state === 'idle') { this.state = 'wander'; this.t = rnd(2, 5); this.ang += rnd(-1.5, 1.5); if (this.leader && !this.leader.dead) this.ang = Math.atan2(this.leader.y - this.y, this.leader.x - this.x) + rnd(-0.6, 0.6); if (this.home && dist(this.x, this.y, this.home.x, this.home.y) > this.home.r) this.ang = Math.atan2(this.home.y - this.y, this.home.x - this.x); }
@@ -1749,7 +1746,7 @@ class NPC extends Ent {
   get bound() { return this.state === 'lassoed' || this.state === 'tied' || this.state === 'downed'; }
   hurt(dmg, by, how) {
     if (this.dead) return;
-    if (this.quest === 'mentor' || this.quest === 'kin' || this.quest === 'ward') return;   // hikâyenin akıl hocası, yakını ve taşınan yaralısı: vurulamaz, suç da yazılmaz
+    if (this.tale === 'silas' || this.tale === 'edith') return;
     if (by === 'player' && this.state === 'surrender') G.shotSurrendered(this);   // teslim olanı vurmak onurdan götürür (js/npcmorale.js)
     this.hp -= dmg;
     if (how !== 'drown') this.hitAt = G.t;   // vuruldu: fark etmemişse atışın geldiği yöne alarm (js/npcsense.js)
@@ -1892,7 +1889,6 @@ class NPC extends Ent {
     }
     G.animTick(this, dt);
     if (G.railDodge(this, dt)) return;   // yaklaşan tren: raydan çekil ya da geçmeden bekle
-    if ((this.quest || this.scnAI) && G.questNpc(this, dt)) return;   // hikâyenin akıl hocası kendi yolunu izler
     if (this.guard && G.guardNpc(this, dt)) return;   // koruman (js/guards.js)
     this.t -= dt; this.cool -= dt;
     const P = G.player;
@@ -2180,7 +2176,7 @@ class NPC extends Ent {
     this.ang = turnTo(this.ang, a, dt * 6);
     if (pd > 14) this.walk(dt, 50);
     else if (this.cool <= 0) {
-      this.cool = rnd(0.8, 1.4); this.swing = 1; Juice.hurtFrom(this.x, this.y); Audio_.thud(0.4);
+      this.cool = rnd(0.8, 1.4); this.swing = 1; Juice.hurtFrom(this.x, this.y); Audio_.play('punch', { x: this.x, y: this.y }) || Audio_.thud(0.4);
       // yumruk kavgasında kimse ölmez: oyuncu yere serilince kavga biter
       const d = rndi(5, 9);
       if (P.hp - d <= 10) { P.hurt(Math.max(0, P.hp - 8), 'fist', false, this); G.brawlWin(this); return; }
@@ -2295,6 +2291,7 @@ class Train {
       else if (WN) for (let i = 0; i < WN.length; i++) if (Math.abs(WN[i].x - h0[0]) < RAIL_FAR_ENT && Math.abs(WN[i].y - h0[1]) < RAIL_FAR_ENT) { near = true; break; }
     }
     this.near = near;
+    if (h0 && near) Audio_.trainTick(this, h0[0], h0[1]);
     if (this.wait > 0) {
       this.wait -= dt; this.spd = 0;
       if (this.wait <= 0) {

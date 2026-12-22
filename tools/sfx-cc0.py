@@ -4,6 +4,7 @@
      - Freesound: yalnızca CC0 filtresiyle aranır; her sesin lisansı kendi sayfasından ayrıca
        doğrulanır (CC0 değilse betik durur). Herkese açık yüksek kaliteli önizleme indirilir.
      - Kenney (kenney.nl): bütün paketler CC0.
+     - OpenGameArt: sayfasında CC0 yazan paketler (OGA tablosu; Kenney'nin ve rubberduck'ın kendi yükledikleri).
    Her ses kırpılır, gerekirse tekil darbelere bölünür (adım, toynak), döngüler dikişsiz
    bağlanır, çeşitler aynı algılanan yükseklikte eşitlenir ve mono ogg'a çevrilir.
    audio/sfx/KAYNAKLAR.md: her dosyanın kaynağı, yazarı ve lisansı.
@@ -24,6 +25,12 @@ OUT = os.path.join(ROOT, 'audio', 'sfx')
 SR = 44100
 FF = subprocess.run([sys.executable, '-c', 'import imageio_ffmpeg as f; print(f.get_ffmpeg_exe())'], capture_output=True, text=True).stdout.strip() or 'ffmpeg'
 K = os.path.join(CACHE, 'kenney')
+OGA = {   # OpenGameArt paketleri (sayfa, dosya, yazar): hepsinin sayfasında lisans CC0
+    'rpg': ('50-rpg-sound-effects', 'RPGsounds_Kenney.zip', 'Kenney'), 'casino': ('54-casino-sound-effects-cards-dice-chips', 'kenney_casino-audio.zip', 'Kenney'),
+    'sfx1': ('100-cc0-sfx', '100-CC0-SFX_0.zip', 'rubberduck'), 'sfx2': ('100-cc0-sfx-2', 'sfx_100_v2.zip', 'rubberduck'), 'rpg2': ('80-cc0-rpg-sfx', '80-CC0-RPG-SFX_0.zip', 'rubberduck'),
+    'water': ('40-cc0-water-splash-slime-sfx', 'water-splash-slime-sfx.zip', 'rubberduck'), 'wood': ('100-cc0-metal-and-wood-sfx', '100-CC0-wood-metal-SFX.zip', 'rubberduck'), 'loops': ('30-cc0-sfx-loops', 'sfx_loops.zip', 'rubberduck'),
+}
+OGA_USER = {'forest-bird-sounds': 'PauliuW', 'beach-ocean-waves': 'jasinski (qubodup)', 'frog-croaks': 'ezduzziteh', 'birdcricketfrog-and-mosquito-sounds': 'AJ', 'crow-caw': 'zeroisnotnull', 'ambient-bird-sounds': 'isaiah658', 'park-ambiences': 'Thimras', 'steamboat-engine-sound': ''}   # tek dosyalar: 'f:sayfa/dosya'
 KENNEY = ['impact-sounds', 'rpg-audio', 'interface-sounds', 'ui-audio', 'casino-audio']
 
 # ---------------- Freesound (CC0) ----------------
@@ -47,7 +54,11 @@ def search(q, maxdur=None, mindur=None, page=1):
                     'mp3': (g('data-mp3') or '').replace('-lq.mp3', '-hq.mp3'), 'wave': g('data-waveform'), 'spec': g('data-spectrum')})
     return out
 def get(sid, user=None, dest=None):
+    __import__('time').sleep(7)      # siteyi yormadan, sırayla
     page = fetch(f'https://freesound.org/s/{sid}/')
+    for _ in range(6):                    # site yavaşlatıyorsa (kısa ret sayfası) bekle, sonra yeniden dene
+        if len(page) > 5000: break
+        __import__('time').sleep(75); page = fetch(f'https://freesound.org/s/{sid}/')
     um = re.search(r'href="/people/([^/"]+)/sounds/' + sid + r'/"', page) or re.search(r'data-username="([^"]+)"', page)
     user = um.group(1) if um else (user or '?')
     lic = re.search(r'creativecommons\.org/(publicdomain/zero|licenses/[a-z-]+)/[\d.]+', page)
@@ -61,6 +72,15 @@ def get(sid, user=None, dest=None):
     dest = dest or os.path.join(CACHE, 'fs', f'{sid}.mp3')
     subprocess.run(['curl', '-sL', '-m', '60', url, '-o', dest])
     return {'id': sid, 'user': user, 'license': lic, 'ok': True, 'url': f'https://freesound.org/people/{user}/sounds/{sid}/', 'file': dest, 'title': html.unescape(title.group(1).strip()) if title else ''}
+
+def oga(pack):
+    """OpenGameArt paketini bir kez indir ve aç; sayfasında CC0 yazmıyorsa dur"""
+    page, fn, user = OGA[pack]; d = os.path.join(CACHE, 'oga', fn[:-4])
+    if os.path.isdir(d): return d
+    os.makedirs(d, exist_ok=True); h = fetch('https://opengameart.org/content/' + page)
+    if "license-name'>CC0" not in h: raise SystemExit('OpenGameArt sayfasında CC0 yok: ' + page)
+    z = d + '.zip'; subprocess.run(['curl', '-sL', '-m', '180', 'https://opengameart.org/sites/default/files/' + fn, '-o', z], check=True); subprocess.run(['unzip', '-qo', z, '-d', d], check=True)
+    return d
 
 def kenney(pack):
     """Kenney paketini (CC0) bir kez indir ve aç"""
@@ -95,6 +115,18 @@ def src(key):
         m = json.load(open(mf))
         META[key] = {'title': re.sub(r'^Freesound - ', '', m['title']), 'url': m['url'], 'user': m['user'], 'license': 'CC0 1.0'}
         return [(key, load(f))]
+    if key.startswith('f:'):
+        page, fn = key[2:].split('/', 1); f = os.path.join(CACHE, 'oga', page + '__' + fn)
+        if not os.path.exists(f):
+            os.makedirs(os.path.dirname(f), exist_ok=True); h = fetch('https://opengameart.org/content/' + page); __import__('time').sleep(10)
+            if "license-name'>CC0" not in h or re.search(r"license-name'>(?!CC0)", h): raise SystemExit('OpenGameArt sayfasında CC0 yok: ' + page)
+            subprocess.run(['curl', '-sfL', '-m', '180', 'https://opengameart.org/sites/default/files/' + fn, '-o', f], check=True); __import__('time').sleep(10)
+        META[key] = {'title': page, 'url': 'https://opengameart.org/content/' + page, 'user': OGA_USER.get(page) or 'OpenGameArt', 'license': 'CC0 1.0'}; return [(key, load(f))]
+    if key.startswith('o:'):
+        pack, pat = key[2:].split('/', 1); files = sorted(glob.glob(os.path.join(oga(pack), '**', pat), recursive=True)); out = []
+        if not files: raise SystemExit('OpenGameArt dosyası yok: ' + key)
+        for f in files: kk = 'o:' + pack + '/' + os.path.basename(f); META[kk] = {'title': os.path.basename(f), 'url': 'https://opengameart.org/content/' + OGA[pack][0], 'user': OGA[pack][2], 'license': 'CC0 1.0'}; out.append((kk, load(f)))
+        return out
     if key.startswith('k:'):
         pack, pat = key[2:].split('/', 1)
         kenney(pack)
@@ -228,7 +260,7 @@ LV = {  # tepe seviyeleri (dBFS) — eski ses tasarımıyla aynı (manifestteki 
     'hit_flesh': -6, 'hit_dirt': -7, 'hit_wood': -6, 'step_': -3, 'hoof_': -3, 'horse_neigh': -3, 'wolf_howl': -5, 'coyote_howl': -5,
     'growl': -3, 'growl_bear': -3, 'cougar': -4, 'bird': -9, 'owl': -8, 'hawk': -9, 'thunder': -2, 'train_whistle': -6, 'punch': -2,
     'thud': -3, 'door_open': -4, 'saloon_door': -4, 'coins': -6, 'drink': -6, 'eat': -7, 'lasso': -6, 'rope': -6, 'skin': -6,
-    'whistle': -4, 'ui_move': -14, 'ui_ok': -10, 'ui_back': -12, 'ui_error': -10, 'ui_pick': -12, 'chime': -6, 'discover': -7,
+    'whistle': -4, 'gun_far': -3, 'car_crash': -1, 'ui_move': -14, 'ui_ok': -10, 'ui_back': -12, 'ui_error': -10, 'ui_pick': -12, 'chime': -6, 'discover': -7,
 }
 TL = {  # hedef algılanan yükseklik (en yüksek 100 ms RMS, dBFS)
     'gun_': -10, 'gun_bow': -18, 'reload_': -22, 'explosion': -9, 'ricochet': -20, 'hit_': -18, 'punch': -14, 'thud': -15,
@@ -236,6 +268,9 @@ TL = {  # hedef algılanan yükseklik (en yüksek 100 ms RMS, dBFS)
     'wolf_howl': -18, 'coyote_howl': -18, 'bird': -24, 'owl': -22, 'hawk': -24, 'thunder': -16, 'train_whistle': -18,
     'door_open': -20, 'saloon_door': -20, 'coins': -22, 'drink': -22, 'eat': -22, 'lasso': -20, 'rope': -24, 'skin': -20,
     'ui_': -26, 'ui_move': -30, 'chime': -20, 'discover': -20,
+    'gun_far': -16, 'gun_dry': -24, 'gun_draw': -22, 'gun_handle': -25, 'casing': -30, 'swing': -24, 'axe': -15, 'tree_fall': -15, 'hammer': -18, 'crate': -18, 'chest': -21, 'door_knock': -18, 'body_fall': -16, 'splash': -17,
+    'plop': -24, 'pour': -26, 'cloth': -26, 'cup': -24, 'paper': -25, 'pen': -28, 'lock_pin': -26, 'lock_open': -21, 'chip': -26, 'card': -26, 'coin_tick': -32, 'pool_hit': -22, 'pool_pot': -22, 'anvil': -20, 'debris': -18,
+    'car_crash': -12, 'car_horn': -16, 'bell_small': -22, 'sting': -16, 'focus_in': -18, 'focus_out': -22, 'heart': -18, 'retch': -20, 'crow': -22, 'rooster': -22, 'shovel': -20, 'harmonica': -20, 'reel': -26,
 }
 def target(name):
     if name in TL: return TL[name]
@@ -271,6 +306,30 @@ def amb(name, key, length=20, start=1.0, prep=lambda x: x, rms=-20, ceil=-3):
         y = loop(prep(x), length, 1.5, start)
         write(name, 1, dc(norm_rms(y, rms, ceil)), [kk], quality=3)
         return
+
+def mix(name, takes, quality=4):
+    """katmanlı ses: her çeşit [(kaynak, başlama sn, düzey dB, perde, işlem)] listesidir; parçalar üst üste konur"""
+    got = []
+    for take in takes:
+        parts, keys = [], []
+        for key, at, g, pt, *fx in take:
+            kk, x = src(key)[0]; x = pitch(trim(x, -24), pt); x = fx[0](x) if fx else x; x = x / max(np.abs(x).max(), 1e-9) * 10 ** (g / 20); parts.append((int(at * SR), x)); keys.append(kk)
+        y = np.zeros(max(a + len(x) for a, x in parts))
+        for a, x in parts: y[a:a + len(x)] += x
+        got.append((keys, y))
+    for k, ((keys, _), y) in enumerate(zip(got, norm_group([y for _, y in got], target(name))), 1): write(name, k, y, sorted(set(keys)), quality)
+def scatter(length, layers, seed=7):
+    """dikişsiz ortam: tekil kayıtlar halkaya serpilir (sondan taşan başa döner). layers: [(kaynaklar, adet, dB alt, dB üst, perde alt, perde üst, alçak geçiren alt, üst)]"""
+    rg = np.random.default_rng(seed); N = int(length * SR); y = np.zeros(N); used = []
+    for keys, n, g0, g1, p0, p1, f0, f1 in layers:
+        S = [src(k)[0] for k in keys]; used += [k for k, _ in S]
+        for i in range(n):
+            x = S[int(rg.integers(len(S)))][1]; x = trim(x); x = pitch(x, rg.uniform(p0, p1)); x = filt(x, 'low', rg.uniform(f0, f1)) if f1 < 18000 else x; x = x / max(np.abs(x).max(), 1e-9) * 10 ** (rg.uniform(g0, g1) / 20); a = int((i + rg.uniform(0, 0.9)) / n * N)
+            for k in range(0, len(x), N): z = x[k:k + N]; ix = (a + np.arange(len(z))) % N; y[ix] += z
+    return y, sorted(set(used))
+def bed(name, y, keys, rms=-20, ceil=-3): write(name, 1, dc(norm_rms(y, rms, ceil)), keys, quality=3)
+def fade(y, a=0.01, b=0.08):
+    y = y.copy(); n, m = min(int(a * SR), len(y) // 4), min(int(b * SR), len(y) // 2); y[:n] *= np.linspace(0, 1, n); y[-m:] *= np.linspace(1, 0, m) ** 2; return y
 
 def build(only=None):
     T = lambda nm: only is None or nm in only
@@ -333,6 +392,74 @@ def build(only=None):
     if T('amb_river'): amb('amb_river', 'fs:415151', 18, 3.0)
     if T('amb_crickets'): amb('amb_crickets', 'fs:734642', 20, 3.0)
     if T('amb_crowd'): amb('amb_crowd', 'fs:634880', 20, 3.0)
+    # hikâye ve gerçek kayıtlı el işleri (eskiden kodla üretilen "bip"ler)
+    lo = lambda f: (lambda y: filt(y, 'low', f)); hi = lambda f: (lambda y: filt(y, 'high', f))
+    if T('paper'): one('paper', ['o:rpg/bookFlip*.ogg'])
+    if T('pen'): one('pen', ['fs:337091', 'fs:154431'], lambda x: fade(trim(x)[:int(1.5 * SR)]))
+    if T('cloth'): one('cloth', ['o:rpg/cloth[1-4].ogg'])
+    if T('cup'): mix('cup', [[('o:rpg/metalPot1.ogg', 0, 0, 1.45)], [('o:rpg/metalPot2.ogg', 0, 0, 1.25)]])
+    if T('gun_handle'): mix('gun_handle', [[('o:rpg/handleSmallLeather.ogg', 0, -2, 1), ('o:rpg/metalClick.ogg', 0.03, -12, 0.9)], [('o:rpg/handleSmallLeather2.ogg', 0, -2, 0.9), ('o:rpg/metalLatch.ogg', 0.05, -15, 0.8)]])
+    if T('gun_draw'): mix('gun_draw', [[('o:rpg/dropLeather.ogg', 0, -5, 1.25), ('o:rpg/clothBelt.ogg', 0.02, -6, 1.1), ('o:rpg/metalClick.ogg', 0.16, -5, 0.8)], [('o:rpg/handleSmallLeather.ogg', 0, -4, 0.85), ('o:rpg/clothBelt2.ogg', 0.02, -6, 1.1), ('o:rpg/metalLatch.ogg', 0.17, -8, 0.75)]])
+    if T('gun_dry'): mix('gun_dry', [[('o:rpg/metalClick.ogg', 0, 0, 1.5), ('o:rpg/metalLatch.ogg', 0.01, -6, 1.3)], [('o:rpg/metalLatch.ogg', 0, 0, 1.45), ('o:rpg/metalClick.ogg', 0.012, -8, 1.7)]])
+    if T('gun_far'): one('gun_far', ['fs:541164', 'fs:385812'], lambda x: fade(trim(x, -20)[:int(2.8 * SR)], 0.002, 0.6))
+    if T('casing'): hits('casing', ['o:rpg2/item_coins_01.ogg', 'o:rpg2/item_coins_02.ogg', 'o:rpg/handleCoins.ogg'], n_each=2, length=0.22, total=5, min_gap=0.05, fade=0.12, post=lambda y: hi(1800)(pitch(y, 1.55)))
+    if T('swing'): mix('swing', [[('o:sfx2/sfx100v2_air_03.ogg', 0, 0, 0.62, lo(2600))], [('o:sfx2/sfx100v2_air_03.ogg', 0, 0, 0.74, lo(3000))]])
+    if T('axe'): mix('axe', [[('fs:421929', 0, 0, 1), ('o:rpg/chop.ogg', 0, -5, 0.8)], [('fs:421928', 0, 0, 1), ('o:rpg/chop.ogg', 0, -6, 0.86)], [('fs:421929', 0, 0, 0.92), ('o:wood/wood_hit_04.ogg', 0.004, -8, 0.8)]])
+    if T('tree_fall'): one('tree_fall', ['fs:139952'], lambda x: trim(x, fade=0.6))
+    if T('hammer'): mix('hammer', [[('o:wood/hammer_02.ogg', 0, 0, 0.92, lo(5200)), ('o:wood/wood_hammer_02.ogg', 0, -5, 1), ('o:wood/hammer_04.ogg', 0.34, -1, 0.95, lo(5200)), ('o:wood/wood_hammer_02.ogg', 0.34, -6, 1.04)], [('o:wood/hammer_03.ogg', 0, 0, 0.9, lo(5200)), ('o:wood/wood_hammer_01.ogg', 0, -5, 1)]])
+    if T('crate'): mix('crate', [[('o:wood/wood_falling_03.ogg', 0, 0, 0.9), ('o:sfx1/slam_04.ogg', 0, -6, 0.8, lo(700))], [('o:wood/wood_falling_04.ogg', 0, 0, 0.88), ('o:sfx1/slam_03.ogg', 0, -7, 0.9, lo(700))], [('o:wood/wood_close_01.ogg', 0, 0, 0.85), ('o:sfx1/slam_04.ogg', 0.01, -7, 0.72, lo(700))]])
+    if T('chest'): mix('chest', [[('o:rpg/creak1.ogg', 0, -4, 1.1), ('o:sfx1/wooded_box_open.ogg', 0.1, 0, 0.9)], [('o:rpg/metalLatch.ogg', 0, -8, 0.8), ('o:sfx1/wooded_box_open.ogg', 0.09, 0, 0.82)]])
+    if T('door_knock'): mix('door_knock', [[('o:wood/wood_hit_07.ogg', 0, 0, 1), ('o:wood/wood_hit_07.ogg', 0.2, -2, 1.02), ('o:wood/wood_hit_07.ogg', 0.42, -0.5, 0.98)], [('o:wood/wood_hit_08.ogg', 0, 0, 1.2), ('o:wood/wood_hit_08.ogg', 0.19, -1.5, 1.22)]])
+    if T('body_fall'): mix('body_fall', [[('o:sfx1/slam_04.ogg', 0, 0, 0.62, lo(520)), ('o:rpg/cloth1.ogg', 0.01, -7, 0.8), ('o:sfx1/slam_04.ogg', 0.13, -8, 0.72, lo(420))], [('o:sfx1/slam_03.ogg', 0, 0, 0.7, lo(480)), ('o:rpg/cloth3.ogg', 0.02, -7, 0.75), ('o:sfx1/slam_04.ogg', 0.17, -9, 0.6, lo(420))]])
+    if T('splash'): one('splash', ['o:water/splash_04.ogg', 'o:water/splash_05.ogg', 'o:water/splash_02.ogg'], lambda x: pitch(trim(x), 0.78))
+    if T('plop'): one('plop', ['o:sfx1/plop_0[12].ogg', 'o:water/splash_03.ogg'])
+    if T('pour'): one('pour', ['o:water/loop_water_02.ogg'], lambda x: fade(np.tile(x, 3)[:int(2.4 * SR)], 0.08, 0.6))
+    if T('lock_pin'): mix('lock_pin', [[('o:rpg/metalClick.ogg', 0, 0, 1.25)], [('o:rpg/metalLatch.ogg', 0, 0, 1.1)]])
+    if T('lock_open'): mix('lock_open', [[('o:wood/lock_open_01.ogg', 0, 0, 0.9), ('o:rpg/metalLatch.ogg', 0.28, -6, 0.7)]])
+    if T('chip'): one('chip', ['o:casino/chips-collide-[1-4].ogg'])
+    if T('card'): one('card', ['o:casino/card-place-[1-4].ogg'])
+    if T('coin_tick'): one('coin_tick', ['o:casino/chip-lay-[1-3].ogg'], lambda x: fade(trim(x)[:int(0.06 * SR)], 0.001, 0.03))
+    if T('pool_hit'): mix('pool_hit', [[('o:rpg2/item_stone_02.ogg', 0, 0, 1.35), ('o:wood/wood_hit_06.ogg', 0, -8, 1.9)], [('o:rpg2/item_stone_04.ogg', 0, 0, 1.3, lambda y: fade(y[:int(0.09 * SR)], 0.0005, 0.05)), ('o:wood/wood_hit_06.ogg', 0, -9, 2.0)]])
+    if T('pool_pot'): mix('pool_pot', [[('o:wood/wood_hit_05.ogg', 0, 0, 0.9), ('o:loops/rolling.ogg', 0.05, -14, 1.2, lambda y: fade(y[:int(0.6 * SR)], 0.02, 0.4))]])
+    if T('anvil'): one('anvil', ['o:wood/metal_hit_01.ogg', 'o:wood/metal_hit_02.ogg', 'o:wood/metal_hit_03.ogg'], lambda x: pitch(trim(x), 0.9))
+    if T('debris'): mix('debris', [[('o:rpg2/stones_03.ogg', 0, 0, 0.8), ('o:wood/wood_falling_05.ogg', 0.18, -4, 0.8), ('o:rpg2/stones_02.ogg', 0.55, -7, 0.75)], [('o:rpg2/stones_02.ogg', 0, 0, 0.75), ('o:wood/wood_falling_01.ogg', 0.12, -4, 0.7), ('o:rpg2/stones_03.ogg', 0.4, -8, 0.9)]])
+    if T('car_crash'): mix('car_crash', [[('o:wood/metal_slam_01.ogg', 0, 0, 0.8), ('o:sfx1/slam_03.ogg', 0, -2, 0.7, lo(700)), ('o:wood/metal_falling_01.ogg', 0.1, -9, 0.9), ('o:wood/wood_cracking_03.ogg', 0.02, -7, 0.8)], [('o:wood/metal_slam_01.ogg', 0, 0, 0.68), ('o:sfx1/slam_02.ogg', 0, -3, 0.8, lo(700)), ('o:wood/metal_falling_02.ogg', 0.12, -9, 0.8)]])
+    if T('bell_small'): one('bell_small', ['o:sfx1/bell_01.ogg'])
+    if T('sting'): mix('sting', [[('o:sfx1/gong_02.ogg', 0, 0, 0.5, lo(900)), ('o:sfx1/slam_04.ogg', 0, -2, 0.4, lo(260)), ('o:sfx1/gong_01.ogg', 0.02, -12, 0.42, lo(1200))]])
+    if T('focus_in'): mix('focus_in', [[('o:sfx1/slam_04.ogg', 0, 0, 0.36, lo(220)), ('o:sfx2/sfx100v2_air_02.ogg', 0.03, -7, 0.6, lo(900))]])
+    if T('focus_out'): mix('focus_out', [[('o:sfx2/sfx100v2_air_02.ogg', 0, 0, 0.95, lambda y: fade(lo(1100)(y[::-1].copy())[-int(0.6 * SR):], 0.15, 0.05))]])
+    if T('ui_tok'): one('ui_tok', ['o:sfx1/wooden_01.ogg'])
+    if T('heart'): one('heart', ['fs:276578'], lambda x: lo(260)(trim(x)))
+    if T('retch'): one('retch', ['fs:446001', 'fs:399290'], lambda x: fade(trim(x)[:int(1.9 * SR)], 0.005, 0.2))
+    if T('crow'): one('crow', ['f:crow-caw/crow_caw.wav'] * 3, lambda x, n=[0]: (n.__setitem__(0, n[0] + 1), np.concatenate([np.concatenate([pitch(trim(x), [1.0, 0.93, 1.06][n[0] - 1] * (1 - 0.02 * k)), np.zeros(int([0.16, 0.22, 0.12][n[0] - 1] * SR))]) for k in range([2, 1, 3][n[0] - 1])]))[1])
+    if T('rooster'): one('rooster', ['fs:435508', 'fs:477106'])
+    if T('car_horn'): one('car_horn', ['fs:480002'], lambda x: fade(trim(x, -12)[:int(1.6 * SR)], 0.004, 0.12))
+    if T('car_engine'): amb('car_engine', 'fs:149193', 6, 3.0)
+    if T('car_skid'): y, k = scatter(1.8, [(['o:sfx2/sfx100v2_stones_01.ogg', 'o:sfx2/sfx100v2_stones_02.ogg', 'o:sfx2/sfx100v2_stones_03.ogg', 'o:rpg2/stones_04.ogg'], 110, -16, -2, 0.8, 1.7, 2500, 9000), (['o:sfx2/sfx100v2_air_01.ogg'], 3, -10, -6, 0.7, 0.9, 1500, 2600)], 13); bed('car_skid', y, k)
+    if T('shovel'): hits('shovel', ['fs:353907', 'fs:503672'], n_each=3, length=0.9, total=5, min_gap=0.8, fade=0.2)
+    if T('train_run'): amb('train_run', 'fs:387871', 14, 12.0)
+    if T('amb_train'): amb('amb_train', 'fs:133099', 22, 20.0)
+    if T('harmonica'): one('harmonica', ['fs:369292'], lambda x: fade(trim(x), 0.005, 0.3))
+    if T('reel'):
+        c = pitch(trim(src('o:rpg/metalClick.ogg')[0][1], -20), 2.0)[:int(0.03 * SR)]; y = np.zeros(int(1.6 * SR)); rg = np.random.default_rng(4)
+        for i in range(40): a = int(i * 0.04 * SR); y[a:a + len(c)] += c * rg.uniform(0.7, 1.0)      # mandalın düzenli tıkırtısı
+        bed('reel', filt(y, 'low', 7000), ['o:rpg/metalClick.ogg'], -24)
+    if T('fish_cast'): mix('fish_cast', [[('o:sfx2/sfx100v2_air_03.ogg', 0, 0, 0.8, lo(4200))] + [('o:rpg/metalClick.ogg', 0.16 + 0.045 * i + 0.0016 * i * i, -17 - i * 0.7, 1.9) for i in range(15)]])
+    if T('dog'): one('dog', ['fs:485962', 'fs:54545'], lambda x: fade(trim(x)[:int(4 * SR)], 0.01, 0.4))
+    if T('cow'): one('cow', ['fs:59245', 'fs:700380'], lambda x: filt(trim(x), 'low', 3200))
+    if T('church_bell'): mix('church_bell', [[('o:sfx1/bell_03.ogg', 0, -4, 0.17, lo(2600)), ('o:sfx1/gong_01.ogg', 0, 0, 0.62, lo(1800)), ('o:sfx1/gong_02.ogg', 0, -6, 0.45, lo(900))]])
+    if T('cart_roll'):   # tahta tekerlek ve demir çember: yuvarlanma, taş üstünde tıkırtı, dingil gıcırtısı
+        kk, b = src('o:loops/rolling.ogg')[0]; b = pitch(b, 0.82); y0 = np.tile(b, int(np.ceil(6 * SR / len(b)))); L = len(y0) / SR; c, k2 = scatter(L, [(['o:wood/wood_hit_05.ogg', 'o:wood/wood_hit_08.ogg', 'o:wood/wood_hit_09.ogg'], 34, -22, -9, 0.7, 1.1, 900, 2600), (['o:wood/wood_squeak_01.ogg', 'o:wood/wood_squeak_02.ogg'], 5, -24, -14, 0.6, 0.85, 1800, 3400), (['o:rpg2/stones_04.ogg'], 14, -26, -15, 0.7, 1.0, 2000, 4500)], 9)
+        n = min(len(y0), len(c)); bed('cart_roll', y0[:n] / np.abs(y0).max() * 0.8 + c[:n], [kk] + k2)
+    if T('amb_meadow'):   # çayır: kuşlar, arada uzak cırcır
+        kk, b = src('f:ambient-bird-sounds/birds-isaiah658.ogg')[0]; b = loop(b, 26, 1.5, 1.0); c, k2 = scatter(26, [(['f:birdcricketfrog-and-mosquito-sounds/cricket.ogg'], 150, -34, -20, 0.8, 1.05, 3000, 6500)], 11); bed('amb_meadow', b / np.abs(b).max() + c, [kk] + k2)
+    if T('amb_frogs'): y, k = scatter(22, [(['f:frog-croaks/croak_02.mp3', 'f:birdcricketfrog-and-mosquito-sounds/frog.ogg'], 70, -26, -6, 0.7, 1.05, 1200, 4200), (['f:frog-croaks/croak_03.mp3'], 9, -18, -6, 0.8, 1.0, 1400, 3600)], 5); bed('amb_frogs', y, k)
+    if T('amb_ocean'): y, k = scatter(30, [([f'f:beach-ocean-waves/wave_0{i}_cc0-18363__jasinski__alkaibeach.flac' for i in (1, 2, 3, 4)], 13, -9, 0, 0.62, 0.95, 3500, 8000)], 3); bed('amb_ocean', y, k)
+    if T('amb_roof'):
+        kk, b = src('o:water/loop_rain*.ogg')[0]; bed('amb_roof', filt(filt(np.tile(b, max(1, int(np.ceil(12 * SR / len(b))))), 'low', 1700), 'high', 90), [kk])
+    if T('amb_forest'): amb('amb_forest', 'fs:490846', 26, 20.0)
+    if T('amb_cave'):   # maden: seyrek damlalar, taşın dibinde alçak uğultu
+        y, k = scatter(24, [(['o:sfx1/plop_01.ogg', 'o:sfx1/plop_02.ogg', 'o:water/splash_10.ogg'], 17, -20, -5, 0.8, 1.5, 2500, 7000)], 21); w = src('fs:726319')[0][1] if os.path.exists(os.path.join(CACHE, 'fs', '726319.json')) else np.random.default_rng(2).normal(size=len(y)); w = filt(np.resize(w, len(y)), 'low', 160, 2); bed('amb_cave', y + w / np.abs(w).max() * 0.10, k)
     # eylemler
     if T('door_open'): one('door_open', ['k:rpg-audio/doorOpen_[12].ogg', 'k:rpg-audio/doorClose_[12].ogg'])
     if T('saloon_door'): one('saloon_door', ['k:rpg-audio/creak[12].ogg'])
@@ -367,6 +494,15 @@ def credits():
         L.append(f"| {', '.join(f'`{n}`' for n in names)} ({len(fns)}) | [{m['title']}]({m['url']}) | {m['user']} | {m['license']} |")
     open(os.path.join(OUT, 'KAYNAKLAR.md'), 'w').write('\n'.join(L) + '\n')
 
+def credits_add():
+    """yalnızca bazı sesler yeniden üretildiyse: o seslerin satırlarını KAYNAKLAR.md'de yenile, gerisine dokunma"""
+    F = os.path.join(OUT, 'KAYNAKLAR.md'); L = open(F, encoding='utf-8').read().rstrip('\n').split('\n'); nm = {re.sub(r'_\d+\.ogg$', '', fn) for fn, _ in CREDITS}
+    L = [l for l in L if not (l.startswith('| `') and set(re.findall(r'`([a-z_]+)`', l.split('|')[1])) <= nm)]; by = {}
+    for fn, keys in CREDITS:
+        for k in keys: m = META[k]; g = (m['url'], m['user']); e = by.setdefault(g, [set(), 0, m['title'] if k[1] != ':' or k[0] not in 'of' else 'OpenGameArt: ' + m['url'].rsplit('/', 1)[1]]); e[0].add(re.sub(r'_\d+\.ogg$', '', fn)); e[1] += 1
+    for (url, user), (names, n, title) in by.items(): L.append(f"| {', '.join(f'`{x}`' for x in sorted(names))} ({n}) | [{title}]({url}) | {user} | CC0 1.0 |")
+    open(F, 'w', encoding='utf-8').write('\n'.join(L) + '\n')
+
 if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] == 'search':
         r = search(sys.argv[2], float(sys.argv[3]) if len(sys.argv) > 3 else None)
@@ -377,5 +513,5 @@ if __name__ == '__main__':
     if only is None:
         for f in glob.glob(os.path.join(OUT, '*.ogg')) + glob.glob(os.path.join(OUT, '*.mp3')): os.remove(f)
     build(only)
-    if only is None: credits()
+    credits() if only is None else credits_add()
     print('yazıldı:', len(CREDITS), 'dosya')
