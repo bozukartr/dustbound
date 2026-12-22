@@ -97,14 +97,14 @@ Dosyası olmayan ses, oyunun kodla ürettiği eski sesle çalar. Döngülerin ba
 | `lock_pin` | Maymuncukta pim | 2 |
 | `lock_open` | Kilidin açılması | 1 |
 | `heart` | Kalp atışı: can azken, vurulunca | 1 |
-| `retch` | Öğürme, zehirlenme | – |
+| `retch` | Öğürme, zehirlenme | 2 |
 | `harmonica` | Armonika çalma | 1 |
 | `chip` | Poker çipi | 4 |
 | `card` | Kâğıt dağıtma | 4 |
 | `pool_hit` | Bilardo topu | 2 |
 | `pool_pot` | Topun deliğe düşmesi | 1 |
 | `car_engine` | Döngü: otomobil motoru (devrine göre incelir) | 1 |
-| `car_skid` | Döngü: kayan lastik | – |
+| `car_skid` | Döngü: kayan lastik | 1 |
 | `car_horn` | Eski otomobil kornası | 1 |
 | `car_crash` | Otomobilin çarpması | 2 |
 | `cart_roll` | Döngü: at arabasının tekerlekleri | 1 |
@@ -113,8 +113,8 @@ Dosyası olmayan ses, oyunun kodla ürettiği eski sesle çalar. Döngülerin ba
 | `pen` | Deftere not düşme | 2 |
 | `crow` | Karga (harabe kasaba, mezarlık) | 3 |
 | `rooster` | Sabah horoz | 2 |
-| `dog` | Kasabada, çiftlikte uzaktan köpek | – |
-| `cow` | Çiftlik yakınında inek | – |
+| `dog` | Kasabada, çiftlikte uzaktan köpek | 2 |
+| `cow` | Çiftlik yakınında inek | 2 |
 | `church_bell` | Kasabada saat başı kilise çanı | 1 |
 | `bell_small` | Düelloda işaret, küçük zil | 1 |
 | `amb_meadow` | Döngü: gündüz çayır (böcek, kuş) | 1 |

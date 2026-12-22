@@ -217,7 +217,9 @@ module.exports = {
       t.ok(names.every(n => credits.includes('`' + n + '`')), 'her ses KAYNAKLAR.md içinde');
       t.ok(!/\| (?!CC0 1\.0)[^|]+ \|\s*$/m.test(credits.split('|---|---|---|---|')[1] || ''), 'bütün kaynaklar CC0');
       const q = await t.page({ sfx: true });
-      await q.evaluate(() => Audio_.unlock());
+      await q.evaluate(() => Audio_.unlock()); await q.waitForFunction(() => Audio_.man && Audio_.has('ui_move'), null, { timeout: 30000 });
+      t.ok(await q.evaluate(() => Audio_.LAZY.every(n => Audio_.man[n] && !Audio_.asked[n])), 'uzun döngüler istenene dek yüklenmez');
+      await q.evaluate(() => Audio_.LAZY.forEach(n => Audio_.want(n)));
       await q.waitForFunction((n) => Object.values(Audio_.bank).reduce((a, B) => a + B.bufs.length, 0) >= n, files.length, { timeout: 90000 });
       const r = await q.evaluate(() => ({ names: Object.keys(Audio_.bank).length, loops: Object.keys(Audio_.sloops).length, short: Object.entries(Audio_.bank).filter(([n, B]) => B.bufs.some(b => b.duration < 0.015)).map(([n]) => n) }));
       t.eq(r.names, names.length, 'bütün sesler bankada');
@@ -230,7 +232,7 @@ module.exports = {
       const n = Object.values(man).reduce((a, m) => a + m.files.length, 0);
       t.eq(Object.values(man).reduce((a, m) => a + Object.keys(m.alt || {}).length, 0), n, 'her .ogg dosyasının mp3 yedeği var');
       const q = await t.newGame({ sfx: true, init: () => { const c = HTMLMediaElement.prototype.canPlayType; HTMLMediaElement.prototype.canPlayType = function (x) { return /ogg/i.test(x) ? '' : c.call(this, x); }; } });
-      await q.evaluate(() => Audio_.unlock());
+      await q.evaluate(() => Audio_.unlock()); await q.waitForFunction(() => Audio_.man && Audio_.has('ui_move'), null, { timeout: 30000 }); await q.evaluate(() => Audio_.LAZY.forEach(n => Audio_.want(n)));
       await q.waitForFunction((n) => Object.values(Audio_.bank).reduce((a, B) => a + B.bufs.length, 0) >= n, n, { timeout: 90000 });
       await t.sleep(1500);
       const r = await q.evaluate(() => ({ canOgg: Audio_.canOgg, names: Object.keys(Audio_.bank).length, loops: Object.keys(Audio_.sloops).length,

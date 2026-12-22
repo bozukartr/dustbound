@@ -266,6 +266,17 @@
    "car_horn_01.ogg": "car_horn_01.mp3"
   }
  },
+ "car_skid": {
+  "loop": true,
+  "dist": 360,
+  "vol": 0.4,
+  "files": [
+   "car_skid_01.ogg"
+  ],
+  "alt": {
+   "car_skid_01.ogg": "car_skid_01.mp3"
+  }
+ },
  "card": {
   "bus": "ui",
   "pitch": 0.06,
@@ -436,6 +447,21 @@
    "cougar_02.ogg": "cougar_02.mp3"
   }
  },
+ "cow": {
+  "bus": "amb",
+  "dist": 1200,
+  "pitch": 0.05,
+  "rev": 0.5,
+  "vol": 0.3,
+  "files": [
+   "cow_01.ogg",
+   "cow_02.ogg"
+  ],
+  "alt": {
+   "cow_01.ogg": "cow_01.mp3",
+   "cow_02.ogg": "cow_02.mp3"
+  }
+ },
  "coyote_howl": {
   "bus": "amb",
   "dist": 3000,
@@ -523,6 +549,21 @@
   ],
   "alt": {
    "discover_01.ogg": "discover_01.mp3"
+  }
+ },
+ "dog": {
+  "bus": "amb",
+  "dist": 1400,
+  "pitch": 0.05,
+  "rev": 0.6,
+  "vol": 0.3,
+  "files": [
+   "dog_01.ogg",
+   "dog_02.ogg"
+  ],
+  "alt": {
+   "dog_01.ogg": "dog_01.mp3",
+   "dog_02.ogg": "dog_02.mp3"
   }
  },
  "door_knock": {
@@ -1330,6 +1371,20 @@
   "alt": {
    "reload_shotgun_01.ogg": "reload_shotgun_01.mp3",
    "reload_shotgun_02.ogg": "reload_shotgun_02.mp3"
+  }
+ },
+ "retch": {
+  "dist": 300,
+  "pitch": 0.05,
+  "rev": 0.15,
+  "vol": 0.5,
+  "files": [
+   "retch_01.ogg",
+   "retch_02.ogg"
+  ],
+  "alt": {
+   "retch_01.ogg": "retch_01.mp3",
+   "retch_02.ogg": "retch_02.mp3"
   }
  },
  "ricochet": {

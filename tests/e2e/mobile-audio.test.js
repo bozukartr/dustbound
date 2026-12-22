@@ -33,7 +33,7 @@ module.exports = {
       await p.waitForFunction(() => typeof G !== 'undefined' && G.state === 'menu');
       await open();
       const values = await p.locator('.st-touch-vol input').evaluateAll(inputs => inputs.map(n => n.valueAsNumber));
-      t.eq(values, [0, 55, 45, 50], 'dört kaydırıcı kayıtlı konumunda');
+      t.eq(values, [0, 55, 45, 50, 85], 'dört kaydırıcı kayıtlı konumunda');
       await row('master').locator('.st-step').last().tap();
       t.eq(await levels(), [5, 55, 45, 50, 45, 50], 'sesi geri aç');
     });

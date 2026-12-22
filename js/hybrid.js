@@ -1626,7 +1626,7 @@ const HY = (() => {
       const rim = rgb(jar ? '#7a6a4a' : '#7a7a82'), fill = rgb(jar ? '#9a9aa0' : '#3a2010');
       P.push({ e:[cx,hy+.2,r,r], col:(x,y) => Math.hypot(x-cx,y-hy-.2)>r*.64 ? rim : fill, h:h+.6, dome:jar ? .8 : 0 });
     }
-    else if (k === 'eat') P.push({ e: [hx + 1.2, hy, A.bite, .75*A.bite], col, h: h + 0.6 });
+    else if (k === 'eat') P.push({ e: [hx + 1.2, hy, A.bite || 1, .75 * (A.bite || 1)], col, h: h + 0.6 });
     else if (k === 'smoke') { P.push({ c: [hx + 0.6, hy, hx + 2.3, hy, 0.3], col: rgb('#e8e0d0'), h: h + 0.6 }); P.push({ e: [hx + 2.6, hy, 0.4, 0.4], col: rgb('#d0602a'), h: h + 0.7 }); }
     else if (k === 'salts') P.push({ e: [hx + 1.1, hy, 0.8, 0.7], col: rgb('#d8e0e8'), h: h + 0.6 });
   }

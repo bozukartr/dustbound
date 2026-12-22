@@ -309,6 +309,7 @@ const Audio_ = {
 
   harmonica() {
     if (!this.ctx) return 0;
+    this.want('harmonica');
     const V = this.play('harmonica', { bus: 'sfx', rev: 0.8 });
     if (V) { this.duck(0.5, V.src.buffer.duration * 0.8, 2, 'mus'); return V.src.buffer.duration; }
     const A = 220, n = s => A * Math.pow(2, s / 12);
@@ -369,13 +370,14 @@ const Audio_ = {
   /* döngüye özel süzgeç: kasaba uğultusu uzaktan, duvar ardından gelir gibi boğuk (sözler seçilmez) */
   LOOPFILT: { crowd: { type: 'lowpass', f: 620, q: 0.5 } },
   setLoop(name, v) {
-    if (!this.sloops[name] && !this.loops[name]) return;
+    if (!this.sloops[name]) { if (v > 0.002) this.want(this.LOOPMAP[name]); if (!this.loops[name]) return; }
     const S = this.sloops && this.sloops[name], L = this.loops[name], t = this.ctx.currentTime;
     if (S) { S.g.gain.setTargetAtTime(v * (this.LOOPGAIN[name] || 1), t, 0.6); if (L) L.g.gain.setTargetAtTime(0, t, 0.2); return; }
     if (L) L.g.gain.setTargetAtTime(v, t, 0.4);
   },
   ambientTick(env) {
     if (!this.ctx || this.cineL) return;   // sinematik sürerken ortamı sahne belirler
+    if (!this.asked.harmonica && G.player && G.player.has && G.player.has('harmonica')) this.want('harmonica');   // çalınacağı an hazır olsun
     const out = !env.indoor, dry = clamp(1 - env.rain * 1.7, 0, 1), calm = clamp(1.35 - env.wind, 0.2, 1), day = env.night ? 0 : 1, wild = env.town ? 0.25 : 1, roof = env.indoor && this.sloops.roof ? 1 : 0;
     this.setLoop('rain', env.rain * (this.sloops.rain ? 0.35 : 0.075) * (roof ? 0.25 : 1));
     this.setLoop('roof', roof ? env.rain * 0.3 : 0);   // içerideyken yağmur damda duyulur
@@ -512,7 +514,8 @@ const Audio_ = {
      id: sesin sahibi (nesne ya da ad); vol, rate her çağrıda yumuşakça değişir. Uzaklık, yön ve duvar da izlenir. */
   holds: new Map(),
   hold(id, name, vol, rate = 1, x, y) {
-    if (!this.ctx || !this.has(name)) return null;
+    if (!this.ctx) return null;
+    if (!this.has(name)) { this.want(name); return null; }
     const M = (this.man && this.man[name]) || {}, L = this.listener(), t = this.ctx.currentTime;
     let v = vol * (M.vol === undefined ? 1 : M.vol), pan = 0, cut = 18000;
     if (x !== undefined && L) {
@@ -835,10 +838,8 @@ Object.assign(Audio_, {
       const names = Object.keys(m).sort((x, y) => (pri.findIndex(p => x.startsWith(p)) + 1 || 9) - (pri.findIndex(p => y.startsWith(p)) + 1 || 9));
       const queue = [];
       // Safari .ogg açamaz: aynı adlı .mp3 yedeği varsa o yüklenir
-      for (const nm of names) for (const f of m[nm].files || []) {
-        const g = /\.ogg$/i.test(f) && !this.canOgg ? (m[nm].alt || {})[f] : f;
-        if (g) queue.push([nm, g]);
-      }
+      const add = (nm) => { for (const f of m[nm].files || []) { const g = /\.ogg$/i.test(f) && !this.canOgg ? (m[nm].alt || {})[f] : f; if (g) queue.push([nm, g]); } };
+      for (const nm of names) if (!this.LAZY.includes(nm)) add(nm);
       let busy = 0;
       const next = () => {
         while (busy < 4 && queue.length) {
@@ -848,9 +849,13 @@ Object.assign(Audio_, {
             .catch(() => {}).finally(() => { busy--; next(); });
         }
       };
+      this.want = (nm) => { if (!m[nm] || this.asked[nm] || !this.LAZY.includes(nm)) return; this.asked[nm] = 1; add(nm); next(); };
       next();
     }).catch(() => {});
   },
+  /* Uzun döngüler çözülünce bellekte yer tutar (telefonda önemli): başta değil, ilk duyulacakları anda yüklenir (setLoop, hold) */
+  LAZY: ['amb_meadow', 'amb_forest', 'amb_ocean', 'amb_frogs', 'amb_cave', 'amb_roof', 'amb_train', 'train_run', 'car_engine', 'car_skid', 'cart_roll', 'reel', 'harmonica'],
+  asked: {}, want() {},
   has(name) { const B = this.bank[name]; return !!(B && B.bufs.length); },
   /* MP3 kodlayıcısı başa ve sona birkaç milisaniyelik sessizlik ekler; döngüde bu bir tıkırtı/boşluk olur.
      Baştaki ve sondaki neredeyse sessiz örnekler (en çok ~70 ms) kırpılır. */
@@ -965,6 +970,7 @@ Object.assign(Audio_, {
     if (F) { f = c.createBiquadFilter(); f.type = F.type; f.frequency.value = F.f; f.Q.value = F.q; src.connect(f); f.connect(g); } else src.connect(g);
     try { src.start(c.currentTime, Math.random() * src.buffer.duration); } catch (e) { src.start(); }
     this.sloops[key] = { src, g, f };
+    if (this.cineL && this.cineL[key]) this.setLoop(key, this.cineL[key]);   // sahne sürerken yüklendi
     if (this.loops[key]) this.loops[key].g.gain.value = 0;
   },
 

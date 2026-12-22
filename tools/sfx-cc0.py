@@ -435,7 +435,7 @@ def build(only=None):
     if T('rooster'): one('rooster', ['fs:435508', 'fs:477106'])
     if T('car_horn'): one('car_horn', ['fs:480002'], lambda x: fade(trim(x, -12)[:int(1.6 * SR)], 0.004, 0.12))
     if T('car_engine'): amb('car_engine', 'fs:149193', 6, 3.0)
-    if T('car_skid'): amb('car_skid', 'fs:637161', 0.55, 0.15)
+    if T('car_skid'): y, k = scatter(1.8, [(['o:sfx2/sfx100v2_stones_01.ogg', 'o:sfx2/sfx100v2_stones_02.ogg', 'o:sfx2/sfx100v2_stones_03.ogg', 'o:rpg2/stones_04.ogg'], 110, -16, -2, 0.8, 1.7, 2500, 9000), (['o:sfx2/sfx100v2_air_01.ogg'], 3, -10, -6, 0.7, 0.9, 1500, 2600)], 13); bed('car_skid', y, k)
     if T('shovel'): hits('shovel', ['fs:353907', 'fs:503672'], n_each=3, length=0.9, total=5, min_gap=0.8, fade=0.2)
     if T('train_run'): amb('train_run', 'fs:387871', 14, 12.0)
     if T('amb_train'): amb('amb_train', 'fs:133099', 22, 20.0)

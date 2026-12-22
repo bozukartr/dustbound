@@ -148,8 +148,6 @@ Dosyalar kırpıldı, tekil darbelere bölündü, perdesi/süzgeci ayarlandı, s
 | `card`, `chip`, `coin_tick` (11) | [OpenGameArt: 54-casino-sound-effects-cards-dice-chips](https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips) | Kenney | CC0 1.0 |
 | `car_engine` (1) | [tractor idling by videog](https://freesound.org/people/videog/sounds/149193/) | videog | CC0 1.0 |
 | `car_horn` (1) | [R18-31-Old Car Ahooga Horn.wav by craigsmith](https://freesound.org/people/craigsmith/sounds/480002/) | craigsmith | CC0 1.0 |
-| `gun_far` (1) | [Distant Gunshot by Resaural](https://freesound.org/people/Resaural/sounds/541164/) | Resaural | CC0 1.0 |
-| `gun_far` (1) | [Single Distant Pistol Gunshot.wav by morganpurkis](https://freesound.org/people/morganpurkis/sounds/385812/) | morganpurkis | CC0 1.0 |
 | `heart` (1) | [Heavy Heartbeat by MickBoere](https://freesound.org/people/MickBoere/sounds/276578/) | MickBoere | CC0 1.0 |
 | `shovel` (3) | [Shovel_dirt.wav by dr19](https://freesound.org/people/dr19/sounds/353907/) | dr19 | CC0 1.0 |
 | `shovel` (2) | [Shovel in dirt by RavenWolfProds](https://freesound.org/people/RavenWolfProds/sounds/503672/) | RavenWolfProds | CC0 1.0 |
@@ -187,3 +185,13 @@ Dosyalar kırpıldı, tekil darbelere bölündü, perdesi/süzgeci ayarlandı, s
 | `crow` (3) | [OpenGameArt: crow-caw](https://opengameart.org/content/crow-caw) | zeroisnotnull | CC0 1.0 |
 | `rooster` (1) | [Rooster Crow 1 by BenjaminNelan](https://freesound.org/people/BenjaminNelan/sounds/435508/) | BenjaminNelan | CC0 1.0 |
 | `rooster` (1) | [FARM ROOSTER COCKADOODLEDOO.wav by BurghRecords](https://freesound.org/people/BurghRecords/sounds/477106/) | BurghRecords | CC0 1.0 |
+| `retch` (1) | [Gagging / Vomit / Throwing up by Breviceps](https://freesound.org/people/Breviceps/sounds/446001/) | Breviceps | CC0 1.0 |
+| `retch` (1) | [gagging by chestnutjam](https://freesound.org/people/chestnutjam/sounds/399290/) | chestnutjam | CC0 1.0 |
+| `car_skid` (1) | [OpenGameArt: 80-cc0-rpg-sfx](https://opengameart.org/content/80-cc0-rpg-sfx) | rubberduck | CC0 1.0 |
+| `car_skid` (4) | [OpenGameArt: 100-cc0-sfx-2](https://opengameart.org/content/100-cc0-sfx-2) | rubberduck | CC0 1.0 |
+| `dog` (1) | [Dog Barking Distance - 1.wav by SpaceJoe](https://freesound.org/people/SpaceJoe/sounds/485962/) | SpaceJoe | CC0 1.0 |
+| `dog` (1) | [distant_dog.wav by Heigh-hoo](https://freesound.org/people/Heigh-hoo/sounds/54545/) | Heigh-hoo | CC0 1.0 |
+| `cow` (1) | [z-moo01.wav by Zozzy](https://freesound.org/people/Zozzy/sounds/59245/) | Zozzy | CC0 1.0 |
+| `cow` (1) | [Moo 3 - Moo Moo the Cow by manofham](https://freesound.org/people/manofham/sounds/700380/) | manofham | CC0 1.0 |
+| `gun_far` (1) | [Distant Gunshot by Resaural](https://freesound.org/people/Resaural/sounds/541164/) | Resaural | CC0 1.0 |
+| `gun_far` (1) | [Single Distant Pistol Gunshot.wav by morganpurkis](https://freesound.org/people/morganpurkis/sounds/385812/) | morganpurkis | CC0 1.0 |
