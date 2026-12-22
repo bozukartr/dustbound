@@ -59,6 +59,7 @@ const G = {
     this.woodlots = new Map(); this.treeFall = null;
     this.waypoint = null; this.gps = null; if (typeof Nav !== 'undefined') Nav.clear(); this.skiff = null; this.fishing = null; this.camp = null; this.horse = null; this.hideout = null; this.pins = [];
     this.biz = []; this.lotsOwned = []; this.myWagon = null; this.myCar = null; this.haulers = []; this.raids = [];
+    this.firm = this.firmInit(); this.heist = null; this.counter = null; this._band = null; this.gBuy = null; this._gt = null; this._bizC = undefined; this._bd = undefined; this._bizIn = null;   // şirket ve dükkânlar (js/bizcore.js, js/bizfirm.js)
     this.playtime = 0; this.autoT = 0; this.posse = null; this.pokerTables = {}; this.homes = []; this.homeSeq = 0; this.homePreview = null; this.hitStopT = 0; Juice.reset();
     this.dmgLog = []; this.deathInfo = null;   // ölüm ekranının son anlar dökümü
     this.upB = null; this.hotelRent = null;   // otelin üst katı (oyuncu oradaysa), kiralık oda
@@ -416,7 +417,7 @@ const G = {
       v: SAVE_V, mapId: this.world._mapId, mapProgress: this.mapProgress, clock: this.clock, pace: this.pace, difficulty: this.difficulty, background: this.background,
       profile: this.profile,
       player: { x: P.x, y: P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: !!P.riding },
-      horse: h ? { breed: h.breed, name: h.name, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead } : null,
+      horse: h ? { breed: h.breed, name: h.name, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead, shod: h.shod } : null,
       train: this.trainSave(),   // trenle yolculuk sürüyorsa (js/trainride.js): yüklenince kaldığı yerden
       weather: this.weather, loads: [this.heatLoad || 0, this.coldLoad || 0], law: this.law, honor: this.honor, bank: this.bank, scars: this.scars, stats: this.stats, skills: this.skills, achieved: this.achieved,
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
@@ -569,7 +570,7 @@ const G = {
     if (!this.romances || !Object.keys(this.romances).length) this.initRomances();
     if (d.horse) {
       const h = new Horse(d.horse.x, d.horse.y, d.horse.breed, { owner: 'player', name: d.horse.name, look: d.horse.look, bond: d.horse.bond, hp: d.horse.hp });
-      h.dead = d.horse.dead;
+      h.dead = d.horse.dead; h.shod = d.horse.shod;
       this.setHorse(h, true);
       if (p.riding && !h.dead) { h.x = P.x; h.y = P.y; P.mount(h, true); }
     }
@@ -591,6 +592,7 @@ const G = {
     this.loadLegends(d.legends);
     this.pokerTables = d.poker || {};
     this.loadHaul(d.haul);
+    this.bizReady();   // işletmelerin alanları, döşemesi ve tabelası; eski kayıt yeni düzene geçer
     this.skiff = Harbor.load(d.skiff);
     if (this.skiff?.aboard) P.ang = this.skiff.ang;
     // kurulu kamp, haydutların ele geçirdiği eski kamplar ve toplanan kamplar (kamp yerlerinin haydutları anlık görüntüde)
@@ -705,7 +707,7 @@ const G = {
     // hikâye sinematiği oynarken dünya bekler
     if (this.cine) { P.pendingShot = null; this.cancelWheel(); this.uiBlocksMove = true; return; }
     const modal = UI.isModal() || UI.state === 'fade';
-    this.uiBlocksMove = modal || this.state !== 'play';
+    this.uiBlocksMove = modal || this.state !== 'play' || !!this.counter;
     if (this.binoc) { if (modal || this.state !== 'play') this.binocOff(); else this.binocUpdate(dt); }
     // evi düzenleme (js/homestead.js): oyuncu durur, tuşlar düzenlemeye gider; katalog penceresi açıkken bekler
     if (this.homeEdit) { this.homeEditEl(true, modal); if (!modal) this.homeEditUpdate(dt); }   // pencere açıkken panel gizli
@@ -797,6 +799,7 @@ const G = {
       this.insideB = ib;
     }
     this.closingTick(ib, dt);
+    this.bizLive(dt); this.bandTick(dt); this.heistTick(dt); this.counterTick(dt);
     this.floorTick();
     this.hotelStairsTick();
     this.estateTick(dt);
@@ -875,6 +878,7 @@ const G = {
   },
   handleGlobalInput(dt) {
     const I = Input, P = this.player;
+    if (this.counter) { this.counterInput(); return; }   // tezgâhta: rakamlar ürün verir (js/bizui.js)
     // silah / eşya çarkı (açıkken diğer kısayollar çalışmaz)
     if (P.weapon !== 'fists') P.lastWeapon = P.weapon;
     if (!this.wheelOpen && I.device === 'kb' && I.pressed('wheel')) this.wheelStart = performance.now();
@@ -908,6 +912,7 @@ const G = {
     if (I.pressed('map')) { UI.openMap(); return; }
     if (I.pressed('satchel')) { UI.openSatchel(); return; }
     if (I.pressed('journal')) { UI.openJournal(); return; }
+    if (I.pressed('firm')) { const hb = UI.cache.bizhud; UI.openFirm(this.bizOf(this.insideB) || (hb && hb._z) || null); return; }   // içindeki ya da kapısındaki dükkân, yoksa şirket
     // Odak (ağır çekim; klavyede Alt, kolda R3): nişan alırken açılır. Kolda aynı tuş nişan almıyorken iş tuşudur (klavyede
     // Q): önünde basılı tutulacak bir iş ya da kışkırtılacak biri varsa o işler (UI.workUpdate)
     if (I.pressed('deadeye')) {
@@ -932,7 +937,7 @@ const G = {
       UI.useTool(P.heldTool);
       return;
     }
-    UI.interactUpdate(dt);
+    if (!this.counter) UI.interactUpdate(dt);
   },
   cycleWeapon(d) {
     const P = this.player;
@@ -1241,6 +1246,8 @@ const G = {
       const iy = Z.bh > hh * 2 ? clamp(P.y, Z.cy - Z.bh / 2 + hh, Z.cy + Z.bh / 2 - hh) : Z.cy;
       tx = lerp(tx, ix, Z.k); ty = lerp(ty, iy, Z.k);
       lx = Z.k >= 1 && ix === P.x; ly = Z.k >= 1 && iy === P.y;
+      // tezgâhta alttaki sipariş paneli müşterileri örtmesin: sahne yukarı kayar (js/bizui.js)
+      if (this.counter) { ty += hh * 0.36; ly = false; }
     }
     // kamera oyuncuyla (ve atın önden bakış payıyla) birlikte taşınır: yürürken geride kalıp durunca yetişmeye çalışmaz,
     // oyuncu durduğu karede durur. Yalnızca hedefin geri kalanı (nişan, dürbün, iç mekân, at şahlanınca ya da inince
@@ -1790,6 +1797,11 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcCamp));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcActs));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(WorldSave));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(BizSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(BizCore));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(FirmSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(BizDesk));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(BizFurnUse));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(BizDeco));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(TycoonSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(InfluenceSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(GuardSystems));

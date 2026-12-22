@@ -3,10 +3,10 @@
    FRONTIER'S END — nakliyeciler (G nesnesine eklenir)
    - Ahırdan ya da posta ofisinden nakliyeci tutulur: peşin
      ücret + günlük maaş (önce bankadan, sonra cüzdandan).
-   - Nakliyeci kendi yük arabasıyla işletmelerini dolaşır: stoğu
-     en az olan işletmenin malını en uygun üreticiden/toptancıdan
-     alır (parası bankadan, yetmezse işletme kasalarından) ve
-     götürür. Oyuncu yakındayken araba yolda gerçekten görünür.
+   - Nakliyeci kendi yük arabasıyla mal kaynağı "Nakliyecilerim" olan işletmelerini dolaşır: en çok eksiği olandan
+     başlar, eksiklerin çoğunu tek yerden toplayabileceği satıcıyı ya da kendi deponu seçer, karışık yük taşır. Mal
+     parası işletmenin kasasından, yetmezse bankadan ödenir. Defterden kendisine verilen sözleşmenin malını da
+     toplayıp müşteriye götürür. Oyuncu yakındayken araba yolda gerçekten görünür.
    - Kasaba dışında haydut baskınına uğrayabilir. Yetişirsen
      haydutları dağıtıp yükü ve adamını kurtarırsın; yetişmezsen
      yük gider, adamın yaralanabilir. Korkak nakliyeci yükü
@@ -63,59 +63,103 @@ const HaulSystems = {
   /* ---------------- iş planı ---------------- */
   haulPlan(h) {
     const W = this.world;
-    // elde kalan yük varsa önce onu ihtiyacı olan işletmeye götür
+    // elde kalan yük varsa önce onu ihtiyacı olan yere götür
     if (h.cargo.length) {
-      const g = h.cargo[0];
-      const z = this.biz.filter(q => !q.site && BIZ[q.type].goods === g && q.stock < BIZ[q.type].cap - 0.5).sort((a, c) => this.haulDist(h, a) - this.haulDist(h, c))[0];
-      if (z) { const b = this.bizBuilding(z); h.tgt = z.bid; h.g = g; this.haulGo(h, 'toBiz', b.door.x, b.door.y + 10); }
+      const c = h.con && this.conActive().find(q => q.id === h.con), cb = c && this.conBuilding(c);
+      if (cb && h.cargo.includes(c.g)) { h.tgt = cb.id; this.haulGo(h, 'toBiz', cb.door.x, cb.door.y + 10); return; }
+      h.con = null;
+      const z = this.biz.filter(q => !q.site && !q.fin && h.cargo.some(g => this.bizTakes(q, g)) && this.depotFree(q) >= 1).sort((a, b) => this.haulDist(h, a) - this.haulDist(h, b))[0];
+      if (z) { const b = this.bizBuilding(z); h.tgt = z.bid; this.haulGo(h, 'toBiz', b.door.x, b.door.y + 10); h.lost = 0; return; }
+      // kimsenin işine yaramayan yük: bir gün sonra yarı yolda bir toptancıya satılır
+      if ((h.lost = (h.lost || 0) + 1) > 40) { let v = 0; for (const g of h.cargo) v += GOODS[g].p * 0.7; h.cargo = []; h.lost = 0; this.bank += v; UI.feed(Tr`🚚 ${h.name} elinde kalan yükü sattı: ${fmtMoney(v)} hesabına yattı.`); }
       return;
     }
-    const busy = new Set(this.haulers.filter(o => o !== h && o.state !== 'idle' && o.state !== 'rest').map(o => o.tgt));
-    const cands = this.biz.filter(z => !z.site && BIZ[z.type].goods && z.stock / BIZ[z.type].cap < 0.6 && !busy.has(z.bid))
-      .sort((a, c) => a.stock / BIZ[a.type].cap - c.stock / BIZ[c.type].cap);
-    const z = cands[0];
-    if (!z) return;
-    const b = this.bizBuilding(z), g = BIZ[z.type].goods;
-    let sup = null, best = 1e18;
-    for (const s of W.buildings) {
-      if (s === b) continue;
-      const it = this.goodsAt(s).find(x => x.g === g);
-      if (!it) continue;
-      const sc = dist(h.x, h.y, s.door.x, s.door.y) + dist(s.door.x, s.door.y, b.door.x, b.door.y) + it.p * 1500;
-      if (sc < best) { best = sc; sup = s; }
+    const J = this.haulJobs(h)[0];
+    if (!J) return;
+    const s = this.haulSupply(h, J);
+    if (!s) { h.waitT = 90; return; }
+    h.tgt = J.b.id; h.con = J.con ? J.con.id : null; h.src = s.b.id; h.list = s.list; h.g = s.list[0].g;
+    this.haulGo(h, 'toSrc', s.b.door.x, s.b.door.y + 10);
+  },
+  /* Yapılacak işler, en acili başta: [{ b, need: [{ g, n, w }], z | con, u }] */
+  haulJobs(h) {
+    const busy = new Set(this.haulers.filter(o => o !== h && o.state !== 'idle' && o.state !== 'rest').map(o => o.tgt)), out = [];
+    for (const c of this.conActive()) {
+      const b = c.hl && this.conBuilding(c);
+      if (b && !busy.has(b.id)) out.push({ b, con: c, need: [{ g: c.g, n: Math.min(HAUL_CAP, c.n - c.done), w: 2 }], u: (c.until - this.day) * 0.35 });
     }
-    if (!sup) return;
-    h.tgt = z.bid; h.src = sup.id; h.g = g; h.n = Math.min(HAUL_CAP, Math.ceil(BIZ[z.type].cap - z.stock));
-    this.haulGo(h, 'toSrc', sup.door.x, sup.door.y + 10);
+    for (const z of this.biz) {
+      if (z.site || z.fin || z.src !== 'haul' || busy.has(z.bid)) continue;
+      const b = this.bizBuilding(z);
+      const L = this.bizShort(z, 2.2).map(s => ({ g: s.g, n: this.orderTarget(z, s.g, s.need), w: 1 / (0.35 + s.d), d: s.d })).filter(q => q.n > 0);
+      if (b && L.length && this.depotFree(z) >= 1) out.push({ b, z, need: L, u: L[0].d });
+    }
+    return out.sort((a, c) => a.u - c.u);
+  },
+  /* İşin eksiklerini en iyi karşılayan yer: kendi depon ya da satıcı; { b, list: [{ g, n }] } */
+  haulSupply(h, J) {
+    const T_ = this._srcT || (this._srcT = new Set(Object.values(GOODS).flatMap(K => K.src.map(s => s[0]))));
+    let best = null, bs = 0;
+    for (const s of this.world.buildings) {
+      const z = this.bizOf(s);
+      if (s === J.b || s.shut || (!z && !T_.has(s.type)) || (z && (z.site || z.fin))) continue;
+      const at = z ? null : this.goodsAt(s);
+      let room = Math.min(HAUL_CAP, J.z ? Math.max(1, Math.floor(this.depotFree(J.z))) : HAUL_CAP), v = 0; const list = [];
+      for (const q of J.need) {
+        if (room <= 0) break;
+        const it = at && at.find(x => x.g === q.g), have = z ? this.bizSpare(z, q.g) && (this.bizMakers(q.g).includes(z) ? this.bizSpare(z, q.g) : 0) : it ? 99 : 0, n = Math.min(q.n, have, room);
+        if (n < 1) continue;
+        list.push({ g: q.g, n }); room -= n; v += n * q.w * (z ? 1.5 : clamp(this.goodTown(q.g, J.b.town) / it.p, 0.4, 1.5));
+      }
+      if (!list.length) continue;
+      const sc = v / (2600 + dist(h.x, h.y, s.door.x, s.door.y) * 0.5 + dist(s.door.x, s.door.y, J.b.door.x, J.b.door.y));
+      if (sc > bs) { bs = sc; best = { b: s, list }; }
+    }
+    return best;
   },
   haulDist(h, z) { const b = this.bizBuilding(z); return b ? dist(h.x, h.y, b.door.x, b.door.y) : 1e9; },
-  /* Mal parası: önce banka, sonra işletme kasaları */
-  haulPay(v) {
-    let paid = Math.min(v, this.bank); this.bank -= paid;
-    for (const z of this.biz) { if (paid >= v - 0.001) break; const k = Math.min(z.cash, v - paid); z.cash -= k; paid += k; }
+  /* Mal parası: önce malı isteyen işletmenin kasası, sonra banka, sonra öbür kasalar */
+  haulPay(v, z) {
+    let paid = z ? Math.min(z.cash, v) : 0; if (z) z.cash -= paid;
+    const k0 = Math.min(v - paid, Math.max(0, this.bank)); this.bank -= k0; paid += k0;
+    for (const q of this.biz) { if (paid >= v - 0.001) break; if (q.fin) continue; const k = Math.min(q.cash, v - paid); q.cash -= k; paid += k; }
     return paid;
   },
+  haulFunds() { return Math.max(0, this.bank) + this.biz.reduce((a, z) => a + (z.fin ? 0 : z.cash), 0); },
   haulArrive(h) {
     const W = this.world;
     if (h.state === 'toSrc') {
-      const s = W.buildings[h.src], it = s && this.goodsAt(s).find(x => x.g === h.g);
-      if (!it) { h.state = 'idle'; h.waitT = 30; return; }
-      const can = Math.min(h.n, Math.floor((this.bank + this.biz.reduce((a, z) => a + z.cash, 0) + 0.001) / it.p));
-      if (can <= 0) { h.state = 'idle'; h.waitT = 240; UI.feed(Tr`🚚 ${h.name} mal alamadı: bankada ve kasalarda para yok.`, 'warn'); return; }
-      this.haulPay(can * it.p);
-      h.cargo = Array(can).fill(h.g);
+      const s = W.buildings[h.src], own = s && this.bizOf(s), z = this.bizOf(W.buildings[h.tgt]), at = s && !own ? this.goodsAt(s) : null;
+      let poor = false;
+      for (const q of h.list || []) {
+        const it = at && at.find(x => x.g === q.g);
+        let n = Math.min(q.n, HAUL_CAP - h.cargo.length, own ? this.bizSpare(own, q.g) : it ? 99 : 0);
+        const p = own ? (z ? this.chainPrice(z, q.g) : 0) : it ? it.p : 0;
+        while (n > 0 && p * n > this.haulFunds() + 0.001) { n--; poor = true; }
+        if (n < 1) continue;
+        this.haulPay(p * n, z);
+        if (own) { own.g[q.g] -= n; own.cash += p * n; if (p) { own.cur.bulk = bizR2(own.cur.bulk + p * n); this.bizMoved(own, q.g, n, p * n); } }
+        if (z) z.cur.oth += (p - this.goodTown(q.g, z.town)) * n;
+        for (let k = 0; k < n; k++) h.cargo.push(q.g);
+      }
+      if (!h.cargo.length) { h.state = 'idle'; h.waitT = poor ? 240 : 30; if (poor) UI.feed(Tr`🚚 ${h.name} mal alamadı: bankada ve kasalarda para yok.`, 'warn'); return; }
       h.state = 'wait'; h.waitT = 20; h.why = 'load'; h.next = 'toBiz';
       return;
     }
     if (h.state === 'toBiz') {
-      const b = W.buildings[h.tgt], z = this.bizOf(b);
-      if (z) {
-        const B = BIZ[z.type];
+      const b = W.buildings[h.tgt], z = this.bizOf(b), c = this.conActive().find(q => q.id === h.con);
+      if (c && this.conBuilding(c) === b) {
         let n = 0;
-        while (h.cargo.length && B.goods === h.cargo[0] && z.stock < B.cap - 0.01) { h.cargo.shift(); z.stock = Math.min(B.cap, z.stock + 1); n++; }
-        if (n) UI.feed(Tr`🚚 ${h.name}, ${b.name} için ${n} ${GOODS[B.goods].n} getirdi.`);
+        for (let k = h.cargo.length - 1; k >= 0; k--) if (h.cargo[k] === c.g && c.done < c.n) { h.cargo.splice(k, 1); c.done++; n++; }
+        if (n) this.conProgress(c, n, h.name);
+      } else if (z && !z.site) {
+        const got = {};
+        for (let k = h.cargo.length - 1; k >= 0; k--) { const g = h.cargo[k]; if (!this.bizTakes(z, g) || this.depotFree(z) < 0.5) continue; h.cargo.splice(k, 1); z.g[g] = (z.g[g] || 0) + 1; got[g] = (got[g] || 0) + 1; }
+        z._pk = 0;
+        const ks = Object.keys(got);
+        if (ks.length) UI.feed(Tr`🚚 ${h.name}, ${this.bizName(z)} için ${ks.map(g => got[g] + ' ' + GOODS[g].n).join(', ')} getirdi.`);
       }
-      h.state = 'idle'; h.waitT = 10;
+      h.con = null; h.state = 'idle'; h.waitT = 10;
       return;
     }
     h.state = 'idle'; h.waitT = 10;
@@ -258,7 +302,7 @@ const HaulSystems = {
       case 'rest': return Tr('Yaralıyım, bugün dinleniyorum.');
       case 'raid': return Tr('Haydutlar! Yardım et!');
       case 'wait': return h.why === 'break' ? Tr('Biraz mola veriyorum.') : Tr('Yükleniyoruz.');
-      case 'toSrc': { const s = W.buildings[h.src]; return h.storm ? Tr('Fırtınanın dinmesini bekliyorum.') : Tr`${GOODS[h.g].n} almaya gidiyorum: ${s ? s.name : ''}.`; }
+      case 'toSrc': { const s = W.buildings[h.src]; return h.storm ? Tr('Fırtınanın dinmesini bekliyorum.') : Tr`${(h.list || [{ g: h.g }]).map(q => GOODS[q.g].n).join(', ')} almaya gidiyorum: ${s ? s.name : ''}.`; }
       case 'toBiz': { const b = W.buildings[h.tgt]; return h.storm ? Tr('Fırtınanın dinmesini bekliyorum.') : Tr`${h.cargo.length} sandık götürüyorum: ${b ? b.name : ''}.`; }
     }
     return '';
@@ -277,33 +321,36 @@ const HaulSystems = {
     return out;
   },
   hireHauler(c, b) {
-    if (this.haulers.length >= HAUL_MAX) { UI.feed(Tr`En fazla ${HAUL_MAX} nakliyeci tutabilirsin.`, 'warn'); return false; }
+    if (this.haulers.length >= this.haulMax()) { UI.feed(Tr`En fazla ${this.haulMax()} nakliyeci tutabilirsin.`, 'warn'); return false; }
     if (!this.spend(HAUL_HIRE)) return false;
     const h = { id: 'h' + Date.now().toString(36) + rndi(0, 999), name: c.name, look: randomLook(c.sex, new RNG(c.seed)), trait: c.trait, x: b.door.x + 20, y: b.door.y + 26, state: 'idle', waitT: 0, cargo: [], unpaid: 0, since: this.day };
     this.haulers.push(h);
     UI.toast(Tr('Nakliyeci Tutuldu'), Tr`${h.name} (${HAUL_TRAITS[h.trait].n}) işe başladı. İşletmelerini kendi dolaşıp mal getirecek.`, 'ok');
-    if (!this.biz.some(z => BIZ[z.type].goods)) UI.feed(Tr('Mal tüketen bir işletmen olmadıkça nakliyecinin yapacak işi yok.'), 'warn');
-    this.hintOnce('hauler', Tr`Nakliyeci, stoğu azalan işletmenin malını en uygun yerden alıp götürür. Mal parası önce bankadan, yetmezse işletme kasalarından ödenir; maaşı her gün bankadan kesilir. Yolda baskına uğrarsa haber gelir: yetişirsen yükü kurtarırsın.`, 12);
+    // ilk nakliyeci: toptancının getirdiği dükkânlar artık ondan mal bekler
+    if (this.haulers.length === 1) for (const z of this.biz) if (z.src === 'auto') z.src = 'haul';
+    if (!this.biz.some(z => !z.fin)) UI.feed(Tr('Bir işletmen olmadıkça nakliyecinin yapacak işi yok.'), 'warn');
+    this.hintOnce('hauler', Tr`Nakliyeci, malı azalan dükkânların eksiğini en uygun yerden toplar, kendi depolarından da taşır; toptancının getirdiğinden ucuza gelir. Hangi dükkânın malını kimin getireceğini İşletme Defteri'nden seçersin. Yolda baskına uğrarsa haber gelir: yetişirsen yükü kurtarırsın.`, 12);
     return true;
   },
   fireHauler(h, silent) {
     if (h.ent) { h.ent.remove = true; h.ent = null; }
     this.haulers.splice(this.haulers.indexOf(h), 1);
     this.raids = this.raids.filter(R => R.h !== h.id || R.coward);
+    if (!this.haulers.length) for (const z of this.biz) if (z.src === 'haul') z.src = 'auto';   // malı yine toptancı getirir
     if (!silent) UI.feed(Tr`${h.name} ile yollarını ayırdın.`);
   },
 
   /* ---------------- kayıt ---------------- */
   saveHaul() {
     return {
-      list: this.haulers.map(h => ({ id: h.id, name: h.name, look: h.look, trait: h.trait, x: Math.round(h.x), y: Math.round(h.y), state: h.state, tgt: h.tgt, src: h.src, g: h.g, n: h.n, cargo: h.cargo, waitT: h.waitT, next: h.next, why: h.why, restUntil: h.restUntil, unpaid: h.unpaid, since: h.since })),
+      list: this.haulers.map(h => ({ id: h.id, name: h.name, look: h.look, trait: h.trait, x: Math.round(h.x), y: Math.round(h.y), state: h.state, tgt: h.tgt, src: h.src, g: h.g, list: h.list, con: h.con, cargo: h.cargo, waitT: h.waitT, next: h.next, why: h.why, restUntil: h.restUntil, unpaid: h.unpaid, since: h.since })),
       raids: this.raids.map(R => ({ id: R.id, h: R.h, x: Math.round(R.x), y: Math.round(R.y), t: R.t, g: R.g, coward: R.coward })),
     };
   },
   loadHaul(d) {
     if (!d) return;
     const W = this.world;
-    this.haulers = (d.list || []).map(h => Object.assign({ cargo: [], unpaid: 0 }, h));
+    this.haulers = (d.list || []).map(h => Object.assign({ cargo: [], unpaid: 0, list: h.g ? [{ g: h.g, n: h.n || 2 }] : [] }, h));
     for (const h of this.haulers) {
       const b = W.buildings[h.state === 'toSrc' ? h.src : h.tgt];
       if ((h.state === 'toSrc' || h.state === 'toBiz') && b) this.haulGo(h, h.state, b.door.x, b.door.y + 10);

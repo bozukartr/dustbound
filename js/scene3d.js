@@ -36,7 +36,8 @@
   // oyuncunun tasarladığı evin cephe ve çatı malzemeleri (js/homestead.js b.ext; HOME_FACADES, HOME_ROOFS)
   const EXT_MAT = { plank: MAT.PLANKV, paint: MAT.PLANKH, log: MAT.LOG, adobe: MAT.PLASTER, brick: MAT.BRICK, stone: MAT.STONE };
   const ROOF_MAT = { shingle: MAT.SHINGLE, tin: MAT.TIN, tile: MAT.CLAYTILE, slate: MAT.SHINGLE };
-  const BACKWALL_O = new Set([O.SHELF, O.BOOKCASE, O.CABINET, O.WARDROBE, O.DRESSER, O.GCLOCK, O.FIREPLACE, O.OVEN, O.ORGAN, O.RACK, O.WASHSTAND, O.SAFE]);
+  const BACKWALL_O = new Set([O.SHELF, O.BOOKCASE, O.CABINET, O.WARDROBE, O.DRESSER, O.GCLOCK, O.FIREPLACE, O.OVEN, O.ORGAN, O.RACK, O.WASHSTAND, O.SAFE,
+    O.ICEBOX, O.DRACK, O.BOTTLES, O.HUMID, O.HOOKS]);
   const HEARTHS = new Set([O.FIREPLACE, O.STOVE, O.FORGE, O.OVEN]);
 
   /* tabela yazısı: 2D ve Melez'deki yazının (SIGN_TEXT) aynısı, 5x7'lik piksel harflerle (satır başına 5 bit; en soldaki
@@ -55,6 +56,7 @@
     4: [2, 6, 10, 18, 31, 2, 2], 5: [31, 16, 30, 1, 1, 17, 14], 6: [6, 8, 16, 30, 17, 17, 14], 7: [31, 1, 2, 4, 8, 8, 8],
     8: [14, 17, 17, 14, 17, 17, 14], 9: [14, 17, 17, 15, 1, 2, 12], '.': [0, 0, 0, 0, 0, 12, 12], '-': [0, 0, 0, 31, 0, 0, 0],
     "'": [12, 4, 8, 0, 0, 0, 0],
+    Ç: [14, 17, 16, 16, 17, 14, 4], Ğ: [10, 4, 15, 16, 19, 17, 15], İ: [4, 0, 14, 4, 4, 4, 14], Ö: [10, 0, 14, 17, 17, 17, 14], Ş: [15, 16, 14, 1, 17, 14, 4], Ü: [10, 0, 17, 17, 17, 17, 14],
   };
   const SIGN_RUNS = new Map();
   function signRuns(txt) {
@@ -371,7 +373,7 @@
       // üstünde; çatısı sokağa eğik yapıda duvarın üst kısmı saçakların arasında kaldığından veranda saçağının ucunda durur.
       // Levha uzun yazıya göre genişler (cepheden, alınlıkta alınlığın o yükseklikteki genişliğinden taşmadan)
       const sc = b.modern ? C('#1e2a24') : C(d.sign), sx = X0 + Wd / 2, sh = 6;
-      const txt = typeof SIGN_TEXT === 'undefined' ? '' : type === 'property' ? (b.owned ? 'HOME' : 'FOR SALE') : SIGN_TEXT[type];
+      const txt = typeof SIGN_TEXT === 'undefined' ? '' : signOf(b);
       const R = txt ? signRuns(txt) : null, need = R && R.runs.length ? (R.x1 - R.x0) / 2 + 4 : 0;
       let sy, sz = Z1, sw, cap = Wd / 2 - 2;
       if (!gable) { sw = Wd * 0.32; sy = Hw + 6.5; }
@@ -613,6 +615,7 @@
   const BLANKET = ['#8a2a2a', '#2a4a6a', '#6a5a2a', '#4a6a3a'];
   function furnItem(m, b, o, lx, ly, x, z, wz, at, Hw, rng, ruin, opened) {
     const L = at(lx - 1, ly) === o, R = at(lx + 1, ly) === o;
+    if (o >= O.TILL) { BizArt.model(m, o, x, z, wz, rng); return; }   // işletme donanımı (js/bizfurn.js)
     switch (o) {
       case O.COUNTER: FURN.counter(m, x, z, b.type === 'bank' ? 'bank' : 'counter', L, R); break;
       case O.BAR: FURN.counter(m, x, z, 'bar', L, R); break;

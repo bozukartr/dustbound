@@ -98,20 +98,23 @@ const O = {
   ARMCHAIR: 102, BOOKCASE: 103, GCLOCK: 104, FIREPLACE: 105, CABINET: 106, SACKS: 107, COATRACK: 108, BILLIARD: 109, FORGE: 110, ANVIL: 111,
   OVEN: 112, VAT: 113, WARDROBE: 114, WASHSTAND: 115, PALM: 116, LECTERN: 117, ORGAN: 118, ROULETTE: 119, SADDLE: 120, BUST: 121, DISPLAY: 122,
   LAMPSTAND: 123, STOOL: 124, DRESSER: 125, TELEGRAPH: 126, SCALE: 127,
+  // işletme donanımı (js/bizdata.js BIZ_EQ; çizimi js/bizfurn.js)
+  TILL: 128, PBOARD: 129, ICEBOX: 130, DRACK: 131, BCRADLE: 132, BOTTLES: 133, CANDY: 134, HUMID: 135, MIRROR: 136, COFFEE: 137,
+  SEWING: 138, MANGLE: 139, COPPER: 140, STILL: 141, QUERN: 142, BELLOWS: 143, LATHE: 144, HOOKS: 145, SLOT: 146, GRAMO: 147,
   LOTSIGN: 69,
   // zengin şehir: park ve meydan süsleri
   FOUNTAIN: 94, HEDGE: 95, FLOWERBED: 96, STATUE: 97,
 };
-const isFurnO = o => (o >= 70 && o <= 93) || (o >= 98 && o <= 127) || (o >= 17 && o <= 19);
-const SOLID_O = new Uint8Array(128);
+const isFurnO = o => (o >= 70 && o <= 93) || (o >= 98 && o <= 159) || (o >= 17 && o <= 19);
+const SOLID_O = new Uint8Array(160);
 [O.PINE, O.OAK, O.DEAD, O.CACTUS, O.SAGUARO, O.BOULDER, O.CYPRESS, O.BIRCH, O.SNOWPINE, O.APPLE, O.FENCEH, O.FENCEV, O.CRATE, O.BARREL, O.LAMP, O.WELL, O.TROUGH, O.TENT, O.HAY,
   O.HEADSTONE, O.FIELDNOTE, O.SIGN, O.WINDMILL, O.POLE, O.RUINWALL, O.WAGON, O.HITCH, O.BIGBONES, O.SEQUOIA, O.GALLOWS, O.BOARD, O.PUMP, O.SHIP, O.LOTSIGN, O.ELAMP, O.UPOLE,
   O.DERRICK, O.OILTANK, O.REFINERY, O.RUBBLE, O.LADDER,
   O.COUNTER, O.BAR, O.TABLE, O.PIANO, O.CARDTABLE, O.BED, O.STOVE, O.DESK, O.CELL, O.PEW, O.ALTAR, O.SAFE, O.TUB, O.BCHAIR, O.RACK, O.WORKBENCH, O.STALL, O.TICKET,
   O.SHELF, O.PLANT, O.HOMECHEST, O.IBLOCK, O.MANNEQUIN, O.FOUNTAIN, O.HEDGE, O.STATUE, O.SOFA].forEach(o => (SOLID_O[o] = 1));   // otel merdiveninde yürünür; oda kapısı kapalıyken duvar bandı olur (buildingSolid)
-for (let o = O.ARMCHAIR; o <= O.SCALE; o++) if (o !== O.STOOL) SOLID_O[o] = 1;   // bar taburesinin üstünden geçilir (sandalye gibi)
+for (let o = O.ARMCHAIR; o <= O.GRAMO; o++) if (o !== O.STOOL) SOLID_O[o] = 1;   // bar taburesinin üstünden geçilir (sandalye gibi)
 /* Gövdesi ince olan nesneler: tam kare yerine gövde boyutunda yuvarlak çarpışır (solid = 5) */
-const TRUNK_O = new Uint8Array(128);
+const TRUNK_O = new Uint8Array(160);
 [O.PINE, O.OAK, O.DEAD, O.CACTUS, O.CYPRESS, O.BIRCH, O.SNOWPINE, O.APPLE, O.LAMP, O.POLE, O.FIELDNOTE, O.SIGN, O.SAGUARO, O.ELAMP, O.UPOLE].forEach(o => (TRUNK_O[o] = 1));
 const TRUNK_R = 3.6, TRUNK_DY = 9;   // gövde yarıçapı ve karo içindeki dikey konumu
 /* Toplanabilirler: eşya, adet aralığı, yenilenme (gün), alet */
@@ -263,6 +266,9 @@ const INT_KEY = {
   v: O.ANVIL, O: O.OVEN, V: O.VAT, d: O.WARDROBE, j: O.WASHSTAND, G: O.PALM, y: O.LECTERN, z: O.ORGAN, e: O.ROULETTE, t: O.SADDLE, u: O.BUST,
   m: O.DISPLAY, Q: O.LAMPSTAND, 1: O.STOOL, E: O.DRESSER, '#': O.TELEGRAPH, '%': O.SCALE, x: O.CRATE, b: O.BARREL, Z: O.HAY, '~': O.TROUGH,
   '|': O.IBLOCK, '=': O.IBLOCK,
+  // işletme donanımı (Yunan harfleri; js/bizdata.js BIZ_EQ)
+  'α': O.TILL, 'β': O.PBOARD, 'γ': O.ICEBOX, 'δ': O.DRACK, 'ε': O.BCRADLE, 'ζ': O.BOTTLES, 'η': O.CANDY, 'θ': O.HUMID, 'ι': O.MIRROR, 'κ': O.COFFEE,
+  'λ': O.SEWING, 'μ': O.MANGLE, 'ν': O.COPPER, 'ξ': O.STILL, 'ο': O.QUERN, 'π': O.BELLOWS, 'ρ': O.LATHE, 'σ': O.HOOKS, 'τ': O.SLOT, 'υ': O.GRAMO,
   // harabe ve mahzen (RUIN_PLANS): moloz yığını, mahzen kapağı, mahzenden çıkan merdiven, iskelet
   '*': O.RUBBLE, '+': O.TRAPDOOR, '!': O.LADDER, '&': O.BONES,
 };
@@ -624,6 +630,24 @@ const TIER_PLANS = {
     std: { m: ['D=.V.V.V.', '.........', '.....bbbb', 'nn.......', 'xx.....bb', 'x.....W..'], at: [1.5, 2.2] },
     adv: { m: ['D=.V.V.Vk', '.........', '.....bbbb', 'nn.....%.', 'xx.....bb', 'x..h..W..'], at: [1.5, 2.2], rug: [[1, 2.4, 2.6, 1.4, 'g', '#5a3a24']] },
     lux: { m: ['D=qV.V.Vk', '.........', 'G....bbbb', 'nn.....%.', 'xx.Q...bb', 'x.....W.G'], at: [1.5, 2.2], rug: [[1, 2.4, 2.8, 1.5, 'o', '#3a2a24']] },
+  },
+  gunsmith: {
+    eco: { m: ['xr.@..', '.CCCC.', 'W.....', 'xb...b'] },
+    std: { m: ['Wr.@..', '.CCCC.', 'm.....', 'xr...b'], rug: [[2, 3.05, 4, 0.9, 'r', '#5a3a24']] },
+    adv: { m: ['Wr.@..', '.CCCC.', 'm.....', 'mρ...g'], rug: [[1.9, 3.05, 4.2, 1.3, 'g', '#3a4a3a']] },
+    lux: { m: ['Wk.@..', '.CCCC.', 'm.....', 'mρQ..G'], rug: [[1.9, 3.05, 4.2, 1.6, 'o', '#3a2a3a']] },
+  },
+  lumber: {
+    eco: { m: ['x.....D=x', '.WWW.....', '.........', 'xx.....xb', 'xxn....xb'], at: [8, 2.2] },
+    std: { m: ['rk....D=s', '.WWW.....', '.........', 'xx.....xb', 'xxn....xb'], at: [8, 2.2] },
+    adv: { m: ['rk....D=s', '.WWρ.....', '.........', 'δx.....xb', 'δxn....%b'], at: [8, 2.2], rug: [[6.4, 3, 3, 0.9, 'r', '#5a4a2a']] },
+    lux: { m: ['rkq...D=k', '.Wρρ.....', '........G', 'δδ......b', 'δxnQ...%G'], at: [8, 2.2], rug: [[6.2, 3, 3.2, 1.4, 'o', '#3a2a24']] },
+  },
+  warehouse: {
+    eco: { m: ['xxx.nn.xxx', 'bbb.nn.bbb', '..........', 'xx......@.', 'xn.....CC.', 'xx.......b'] },
+    std: { m: ['xxx.nn.xxx', 'bbb.nn.bbb', '..........', 'xx......@.', 'xn.....CC.', 'xx..%....b'] },
+    adv: { m: ['δδδ.nn.xxx', 'bbb.nn.bbb', '..........', 'xx......@.', 'xn.....CC.', 'xx..%..k.b'], rug: [[6.6, 3.05, 3.6, 0.9, 'r', '#5a4a2a']] },
+    lux: { m: ['δδδ.nn.δδδ', 'bbb.nn.bbb', '..........', 'xx......@.', 'xnkq...CC.', 'xx..%..Q.G'], rug: [[6.4, 3.05, 3.8, 1.4, 'o', '#3a2a24']] },
   },
   // oyuncunun kurduğu banka (js/tycoon.js): veznedarın tezgâhı, arkada masa ve kasa, önde bekleme sırası
   bank: {

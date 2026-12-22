@@ -406,7 +406,7 @@ module.exports = {
 
     await t.step('klavye kullanılınca düğmeler gizlenir, dokununca geri gelir', async () => {
       // eylemi olmayan bir tuş (X Seçenekler'dir: yanında at varken pencere açar ve düğmeler gizli kalır)
-      await p.keyboard.press('KeyK');
+      await p.keyboard.press('Semicolon');
       await frames(3);
       const kb = await p.evaluate(() => ({ dev: Input.device, vis: Touch.vis, cls: document.body.classList.contains('touch') }));
       t.eq(kb, { dev: 'kb', vis: false, cls: false }, 'klavyede gizli');
@@ -436,7 +436,7 @@ module.exports = {
       t.ok(r0.ok && r0.ren, '3B açık', r0);
       // dokunmatik ekranlı dizüstü: klavye/fareyle oynarken (3B'de fare kilitli) ekrana dokununca kilit bırakılır, oyun
       // duraklamaz (kilidin bırakılması Esc sayılmaz), taklit fare hareketi cihazı klavyeye çevirmez
-      await p.keyboard.press('KeyK');
+      await p.keyboard.press('Semicolon');
       await frames(3);
       const lk = await p.evaluate(() => !!document.pointerLockElement);
       await p.touchscreen.tap(W * 0.5, H * 0.06);

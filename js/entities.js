@@ -1093,7 +1093,7 @@ class Player extends Ent {
       this.x = h.x; this.y = h.y; this.ang = (this.aiming || this.rsAim) ? this.aimAng : h.ang; this.mv = 0;
       return;
     }
-    const sBonus = 1 + riding * 0.02;
+    const sBonus = (1 + riding * 0.02) * (h.shod > G.clock ? 1.06 : 1);   // yeni nallı at daha hızlı
     // Klavyede dizginle sürülür: W (ileri) gaz verir, A/D atın başını sola/sağa çevirir (dururken yerinde döner), S
     // frendir; durunca basılı tutulursa at (araba) geri geri gider (h.back). Kol analoğu mutlak yöndür: at analoğun
     // gösterdiği yöne döner, eğim hızı belirler. urge: binici atı sürüyor (dörtnaldan sert duruşta şahlanma için)

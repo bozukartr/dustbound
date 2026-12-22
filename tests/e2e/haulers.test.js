@@ -1,30 +1,30 @@
 'use strict';
-/* Nakliyeciler: işe alma, sefer, yolda araba, baskın, kayıt */
+/* Nakliyeciler: işe alma, sefer (karışık yük, kendi depon, sözleşme), yolda araba, baskın, kayıt */
 module.exports = {
   name: 'Nakliyeciler',
   async run(t) {
     const p = await t.newGame();
-    await t.step('nakliyeci tutulur, stoğu azalan işletmeye mal getirir', async () => {
+    await t.step('nakliyeci tutulur, deposu azalan işletmeye eksik mallarını getirir', async () => {
       const r = await p.evaluate(() => {
         const W = G.world, tw = TH.town('longhorn');
         G.player.money = 3000; G.bank = 200;
-        const shop = tw.buildings.find(b => G.bizForSale(b) && BIZ[b.type].goods) || W.buildings.find(b => G.bizForSale(b) && BIZ[b.type].goods);
-        G.buyBiz(shop); const z = G.bizOf(shop); z.stock = 0.5;
+        const ok = (b) => G.bizForSale(b) && !BIZ[b.type].fin && b.type !== 'warehouse', shop = tw.buildings.find(ok) || W.buildings.find(ok);
+        G.buyBiz(shop); const z = G.bizOf(shop), src0 = z.src, need = Object.keys(G.bizNeed(z)); for (const g in z.g) z.g[g] = 0.2; const depot = () => need.reduce((a, g) => a + (z.g[g] || 0), 0);
         const c = G.haulCandidates(tw); const cand = c.find(x => x.trait !== 'coward') || c[0];
         G.hireHauler(cand, tw.buildings.find(b => b.type === 'stable'));
         const h = G.haulers[0]; G.advanceClock(31);
-        const planned = h.state;
-        let n = 0; for (; n < 400 && !(h.state === 'idle' && z.stock > 1); n++) { G.advanceClock(15); if (h.state === 'raid') { G.raids = []; h.state = 'toBiz'; } }
-        return { cands: c.length, planned, stock: z.stock, bankSpent: G.bank < 200, mins: n * 15 };
+        const planned = h.state, list = h.list.map(q => q.g);
+        let n = 0; for (; n < 400 && !(h.state === 'idle' && depot() > 2); n++) { G.advanceClock(15); if (h.state === 'raid') { G.raids = []; h.state = 'toBiz'; } }
+        return { cands: c.length, planned, src0, src1: z.src, wanted: list.length > 0 && list.every(g => G.bizTakes(z, g)), stock: depot(), bankSpent: G.bank < 200, mins: n * 15 };
       });
       t.ok(r.cands > 0, 'iş arayan olmalı'); t.eq(r.planned, 'toSrc', 'nakliyeci mal almaya çıkmalı');
-      t.ok(r.stock > 1, 'stok artmalı', r); t.ok(r.bankSpent, 'mal parası bankadan ödenmeli');
+      t.eq([r.src0, r.src1], ['auto', 'haul'], 'ilk nakliyeciyle dükkânın malını o taşır'); t.ok(r.wanted, 'dükkânın kullandığı mallar'); t.ok(r.stock > 2, 'depo dolmalı', r); t.ok(r.bankSpent, 'mal parası bankadan ödenmeli');
     });
     await t.step('oyuncu yakındayken araba yolda görünür ve ilerler', async () => {
       const r = await p.evaluate(() => {
         const h = G.haulers[0], W = G.world, A = TH.town('harlow'), B = TH.town('carverjct');
         const shop = G.bizBuilding(G.biz[0]), wh = B.buildings.find(b => b.type === 'warehouse');
-        h.tgt = shop.id; h.src = wh.id; h.g = BIZ[shop.type].goods; h.n = 4; h.trait = 'reliable';
+        h.tgt = shop.id; h.src = wh.id; h.g = Object.keys(G.bizNeed(G.biz[0]))[0]; h.list = [{ g: h.g, n: 4 }]; h.con = null; h.n = 4; h.trait = 'reliable';
         h.x = A.cx; h.y = A.cy; G.haulGo(h, 'toSrc', wh.door.x, wh.door.y + 10);
         h.ri = Math.floor(h.route.length * 0.4); h.x = h.route[h.ri][0]; h.y = h.route[h.ri][1];
         TH.goto(h.x + 40, h.y + 40); G.advanceClock(0.01);
@@ -42,7 +42,7 @@ module.exports = {
     });
     await t.step('baskına yetişilip haydutlar yenilirse yük kurtulur', async () => {
       const r = await p.evaluate(() => {
-        const h = G.haulers[0]; h.cargo = ['dry', 'dry']; h.state = 'toBiz'; const b = G.world.buildings[h.tgt]; G.haulGo(h, 'toBiz', b.door.x, b.door.y);
+        const h = G.haulers[0]; h.cargo = ['dry', 'dry']; h.con = null; h.state = 'toBiz'; const b = G.world.buildings[h.tgt]; G.haulGo(h, 'toBiz', b.door.x, b.door.y);
         G.player.x += 3000; G.haulStartRaid(h); const R = G.raids[0];
         G.advanceClock(30); const waited = h.state;
         G.player.x = R.x + 200; G.player.y = R.y; G.advanceClock(1);
@@ -61,6 +61,19 @@ module.exports = {
       });
       t.eq(r.after.raids, 0, 'baskın zaman aşımıyla kapanmalı'); t.eq(r.after.cargo, 0, 'yük gitmeli'); t.eq(r.after.st, 'rest', 'nakliyeci yaralı dinlenmeli');
       t.eq(r.left, 0, 'iki gün maaş alamayan bırakmalı');
+    });
+    await t.step('kendi depondaki malı sözleşmenin kapısına götürür', async () => {
+      const r = await p.evaluate(() => {
+        const tw = TH.town('stclement'), wb = tw.buildings.find(b => b.type === 'warehouse' && !G.bizOf(b)) || G.world.buildings.find(b => b.type === 'warehouse' && !b.shut);
+        G.player.money = 2000; G.bank = 500; G.biz = []; const w = G.bizNew({ type: 'warehouse', town: wb.town, bid: wb.id }); G.biz.push(w); w.g.cloth = 6;
+        const cb = tw.buildings.find(b => b.type === 'church' && !b.shut), c = { id: 'kt', o: 'church', who: 'Kilise', town: 'stclement', bt: cb ? 'church' : 'doctor', g: 'cloth', n: 3, done: 0, pay: 20, days: 5, exp: G.bday + 4, on: false, honor: 0 };
+        G.firm.con = [c]; G.conTake(c); c.hl = true;
+        G.haulers = []; G.hireHauler(G.haulCandidates(tw)[0], tw.buildings.find(b => b.staff)); const h = G.haulers[0]; let own = false, n = 0;
+        for (; n < 200 && G.firm.con.includes(c); n++) { G.advanceClock(10); if (h.con && h.src === wb.id) own = true; if (h.state === 'raid') { G.raids = []; h.state = 'toBiz'; } }
+        G.fireHauler(h, true);
+        return { done: !G.firm.con.includes(c), own, left: w.g.cloth, n };
+      });
+      t.ok(r.done, 'sözleşme tamamlanır', r); t.ok(r.own, 'malı kendi depondan alır'); t.near(r.left, 3, 1.01, 'depodan düşer');
     });
     await t.step('nakliyeci kayıtla korunur', async () => {
       const r = await p.evaluate(async () => {

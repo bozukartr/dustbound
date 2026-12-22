@@ -85,7 +85,7 @@ module.exports = {
       });
       t.eq(r.bad, [], 'plan sorunları');
       t.eq(r.same, [], 'her türde dört farklı tasarım');
-      t.eq(r.n, 18, '3 ev + 15 işletme (otelin kendi lobi ve oda kademesi var)'); t.ok(r.hotel, 'otel kademeleri');
+      t.eq(r.n, 21, '3 ev + 18 işletme (otelin kendi lobi ve oda kademesi var)'); t.ok(r.hotel, 'otel kademeleri');
     });
 
     await t.step('işletme: arsada tür, sonra tasarım seçilir; lüks salon kurulur, plan ve görünüm uygulanır', async () => {
@@ -183,7 +183,7 @@ module.exports = {
         return { errs, out, cached: a === b, differ: a.ext !== c.ext && a.int !== c.int, world: G.world.lights.length > 0 };
       });
       t.eq(r.errs, [], 'önizleme hataları');
-      t.eq(r.out[1].n, 76, 'klasik: 19 tür × 4 kademe'); t.ok(r.out[0].hy, 'melez çizici açık'); t.eq(r.out[0].n, 76, 'melez: 19 tür × 4 kademe');
+      t.eq(r.out[1].n, 88, 'klasik: 22 tür × 4 kademe'); t.ok(r.out[0].hy, 'melez çizici açık'); t.eq(r.out[0].n, 88, 'melez: 22 tür × 4 kademe');
       t.ok(r.cached && r.differ, 'önbellek ve farklı tasarımlar');
     });
   },

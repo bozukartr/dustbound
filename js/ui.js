@@ -633,6 +633,7 @@ const UI = {
     setNeed('need-hunger', P.hunger); setNeed('need-thirst', P.thirst); setNeed('need-energy', P.energy); setNeed('need-clean', P.clean);
     if (!all && G.state === 'play' && !window.__testNoGuide) G.hintOnce('meters', Tr`Dolu göstergeler söner; azalınca, değişince ve çatışmada yeniden görünür. Hepsini sayılarıyla görmek için ${Input.glyph('radar')} tuşuna bas. Her zaman görünmeleri için: Ayarlar > Görüntü > Göstergeler.`, 9);
     this.setText('hud-time', G.timeStr());
+    this.bizHud();   // kendi dükkânının kartı ya da bekleyen karar (js/bizui.js)
     this.setText('hud-date', G.dateStr());
     this.setText('hud-age', Tr`${G.age} yaşında`);
     // gün kadranı: hava simgesi (gece ay, yağmurda bulut) saate göre halkada döner, öğle üstte; ortada hissedilen
@@ -1142,6 +1143,7 @@ const UI = {
     if (G.myCar && P.riding !== G.myCar) icon(G.myCar.x, G.myCar.y, 'car', '#f0d8a8', 'rgba(60,36,20,0.95)', 13, true);
     if (G.nomads) for (const nc of G.nomads) if (nc.era >= 0 && G.discovered.has(G.nomadId(nc))) icon(nc.x, nc.y, 'tent', '#f0e4c8', 'rgba(120,80,20,0.9)', 13);
     if (G.activeBounty && !G.activeBounty.done && G.activeBounty.status !== 'carried') icon(G.activeBounty.bx || G.activeBounty.x, G.activeBounty.by || G.activeBounty.y, 'skull', '#fff', 'rgba(150,20,20,0.95)', 15, true);
+    if (G.firm && G.firm.con.length) for (const c of G.conActive()) { const b = G.conBuilding(c); if (b) icon(b.door.x, b.door.y, 'crate', '#f6e2a0', 'rgba(120,60,20,0.95)', 14); }   // sözleşmenin teslim yeri
     if (G.waypoint) icon(G.waypoint.x, G.waypoint.y, 'waypoint', '#fff', 'rgba(140,40,140,0.95)', 15, true);
     const qm = G.questMark();
     if (qm) {
@@ -1703,6 +1705,7 @@ const UI = {
     for (const z of G.biz) { if (z.site) { const l = W.lots.find(x => x.id === z.lot); if (l) badge((l.x + l.w / 2) * TS, (l.y + l.h / 2) * TS, 'pick', 'rgba(170,130,30,0.95)', '#fff', 9); continue; } const b = G.bizBuilding(z); if (b) badge(b.door.x, b.door.y, BICON[b.type] || 'store', 'rgba(170,130,30,0.95)', '#fff', 9); }
     if (G.myWagon && G.player.riding !== G.myWagon) badge(G.myWagon.x, G.myWagon.y, 'bag', 'rgba(60,36,20,0.9)', '#f0d8a8', 9);
     if (G.myCar && G.player.riding !== G.myCar) badge(G.myCar.x, G.myCar.y, 'car', 'rgba(60,36,20,0.9)', '#f0d8a8', 9);
+    if (G.firm) for (const c of G.conActive()) { const b = G.conBuilding(c); if (b) badge(b.door.x, b.door.y - 14, 'crate', 'rgba(120,60,20,0.95)', '#f6e2a0', 9); }   // sözleşmenin teslim yeri
     for (const h of G.haulers) badge(h.x, h.y, 'wagon', h.state === 'raid' ? 'rgba(160,20,14,0.95)' : 'rgba(40,70,90,0.9)', '#f0e4c8', 9);
     // bilinen petrol sahaları (senin: altın, rakibin: koyu kırmızı) ve rafinerin
     const OL = G.tycoon && G.year >= OIL.year && !hid.has('derrick') ? G.tycoon.oil : null;
@@ -2234,6 +2237,7 @@ const UI = {
       const pc = $('#jr-portrait', el);
       if (pc) Spr.portrait(pc.getContext('2d'), pc.width, pc.height, G.player.look, G.age);
       if (m.tab === RB) Handbook.bind(el);
+      const fb = $('[data-firm]', el); if (fb) fb.onclick = () => this.openFirm(G.bizOf(G.insideB));
       const qa = $('[data-qa]', el);
       if (qa) qa.onclick = () => this.confirm(Tr('Hikâyeyi Bırak'), Tr`${G.storyDef().title()} hikâyesini bırakırsan bir daha devam edemezsin. Emin misin?`, () => { G.storyAbandon(); this.closeAll(); });
     };
@@ -2365,14 +2369,14 @@ const UI = {
     if (!L.length && !G.lotsOwned.length) h += `<p class="jr-note">${Tr`Henüz bir işletmen yok. Dükkânların tezgâhında sahibine satın almak istediğini söyleyebilir, ilçe binası ya da tapu dairesinden satılık işletmelere ve arsalara bakabilirsin.`}</p>`;
     else {
       let tot = 0, cash = 0;
-      h += `<table class="jr-biz"><tr><th>${Tr`İşletme`}</th><th>${Tr`Kasaba`}</th><th>${Tr`İşletmeci`}</th><th>${Tr`Stok`}</th><th>${Tr('@işletme|Kasa')}</th><th>${Tr('@gelir|Günlük')}</th></tr>`;
+      h += `<div class="jr-firm"><button type="button" class="jr-btn" data-firm="1">${Icons.glyph('book', '#f0d487')} ${Tr`İşletme Defterini Aç`} ${Input.glyph('firm')}</button></div><table class="jr-biz"><tr><th>${Tr`İşletme`}</th><th>${Tr`Kasaba`}</th><th>${Tr`Yönetici`}</th><th>${Tr`Mal`}</th><th>${Tr('@işletme|Kasa')}</th><th>${Tr('@gelir|Günlük')}</th></tr>`;
       for (const z of L) {
         const t = G.bizTown(z.town);
         if (z.site) { h += `<tr><td>${BUILDINGS[z.type].n}</td><td>${t ? t.n : ''}</td><td>${escapeHtml(z.mgr.name)}</td><td colspan="3" class="dim">${Tr`İnşaat: ${Math.max(0, z.ready - G.day)} gün kaldı`}</td></tr>`; continue; }
         const est = G.bizDailyEst(z); tot += est; cash += z.cash;
-        h += `<tr><td>${G.bizName(z)}</td><td>${t ? t.n : ''}</td><td>${escapeHtml(z.mgr.name)} <span class="dim">(${MGR_TRAITS[z.mgr.trait].n})</span></td><td class="st-${G.bizStockCls(z)}">${G.bizStockWord(z)}</td><td>${z.bank ? Tr('bankaya') : fmtMoney(z.cash)}</td><td>~${fmtMoney(est)}</td></tr>`;
+        h += `<tr><td>${escapeHtml(G.bizName(z))}</td><td>${t ? t.n : ''}</td><td>${escapeHtml(z.mgr.name)} <span class="dim">(${MGR_TRAITS[z.mgr.trait].n})</span></td><td class="st-${G.bizStockCls(z)}">${G.bizStockWord(z)}</td><td>${z.bank ? Tr('bankaya') : fmtMoney(z.cash)}</td><td>${this.fbMoney(est)}</td></tr>`;
       }
-      h += `</table><p class="jr-note">${Tr`Kasalarda toplam ${fmtMoney(cash)} bekliyor. Stok dolu olduğunda günlük brüt gelir ~${fmtMoney(tot)}.`}</p>`;
+      h += `</table><p class="jr-note">${Tr`Kasalarda toplam ${fmtMoney(cash)} bekliyor. Son günlerin ortalama kârı ${fmtMoney(tot)}.`}</p>`;
       const free = G.lotsOwned.filter(id => !G.biz.some(z => z.lot === id));
       if (free.length) h += `<p class="jr-note">${Tr`Boş arsaların: ${free.length}. Tabelasından ya da ilçe binasından inşaata başlayabilirsin.`}</p>`;
       const need = G.goodsNeeded(), nk = Object.keys(need).filter(g => need[g] > 0);
@@ -2968,7 +2972,10 @@ const UI = {
           if (s === 'rob' || s === 'robbank') { if (!z) crime.push(...this.svcItems(b, s)); }
           else svcIt.push(...this.svcItems(b, s));
         }
-        if (G.goodsAt(b).length) trade.push({ icon: '📦', label: Tr('Toptan Mal Al'), fn: () => this.openGoods(b) });
+        if (G.goodsAt(b).length) trade.push({ icon: '📦', label: G.bizOf(b) ? Tr('Depodan Mal Al') : Tr('Toptan Mal Al'), fn: () => this.openGoods(b) });
+        else if (!z && G.cratesNear(b).some(c => G.goodsBuyer(b, c.g))) trade.push({ icon: '📦', label: Tr('Toptan Mal Sat'), fn: () => this.openGoods(b) });
+        const cn = G.conAt(b);
+        if (cn) it.push({ icon: Icons.glyph('scroll', '#f0cc60'), label: Tr`Siparişi Teslim Et: ${GOODS[cn.g].n} (${cn.done}/${cn.n})`, fn: () => G.conDeliver(cn, b) });
         if (z) it.push(...this.bizItems(b, z), ...trade);
         else if (G.bizForSale(b)) trade.push({ icon: '📜', label: G.bizDistress(b) ? Tr('Bu İşletmeyi Ucuza Satın Al') : Tr('Bu İşletmeyi Satın Al'), right: fmtMoney(G.bizPrice(b)), fn: () => this.confirmBuyBiz(b) });
         else if (G.bizOfferable(b)) { const why = G.bizOfferWhy(b); trade.push({ icon: '💰', label: Tr('Satın Alma Teklifi Yap'), right: fmtMoney(G.bizOfferPrice(b)), disabled: !!why, why, fn: () => this.confirmBuyBiz(b, true) }); }
@@ -3055,7 +3062,7 @@ const UI = {
       case 'bank': it.push({ icon: '🏦', qn: 'deposit', label: Tr('Banka İşlemleri'), right: fmtMoney(G.bank), fn: () => this.openBank() }); break;
       case 'robbank': if (!G.bizOf(b)) it.push({ icon: '💣', label: Tr('Bankayı Soy'), cls: 'danger', fn: () => this.robBank(b) }); break;
       case 'train': it.push({ icon: '🚂', label: Tr('Tren Bileti Al'), fn: () => this.openTrain(b) }); break;
-      case 'stage': it.push({ icon: '🐴', label: Tr('Posta Arabası Bileti'), fn: () => this.openStage(b) }); it.push({ icon: '📦', label: G.haulers.length ? Tr`Nakliyeciler (${G.haulers.length}/${HAUL_MAX})` : Tr('Nakliyeci Tut'), fn: () => this.openHaulers(b) }); if (b.type === 'post') it.push(...this.coachItems(b)); break;
+      case 'stage': it.push({ icon: '🐴', label: Tr('Posta Arabası Bileti'), fn: () => this.openStage(b) }); it.push({ icon: '📦', label: G.haulers.length ? Tr`Nakliyeciler (${G.haulers.length}/${G.haulMax()})` : Tr('Nakliyeci Tut'), fn: () => this.openHaulers(b) }); if (b.type === 'post') it.push(...this.coachItems(b)); break;
       case 'donate': it.push({ icon: '🙏', label: Tr('Kiliseye Bağış Yap'), right: fmtMoney(0.5), fn: () => { if (G.spend(0.5)) { G.addHonor(3); this.feed(Tr('Rahip sana teşekkür etti.')); } } }); break;
       case 'pray': it.push({ icon: '✝', label: Tr('Dua Et'), fn: () => { const k = 'pray'; if (G.dailyTalk[k]) { this.feed(Tr('Bugün zaten dua ettin.')); return; } G.dailyTalk[k] = 1; P.energy = Math.min(100, P.energy + 8); P.deCore = Math.min(100, P.deCore + 20); G.addHonor(0.5); this.feed(Tr('İçin huzurla doldu.')); G.advanceClock(20); } }); break;
       case 'property': it.push({ icon: '📜', label: Tr('Satılık Mülkler'), fn: () => this.openLand() }); it.push({ icon: '🏪', label: Tr('Satılık İşletmeler ve Arsalar'), fn: () => this.openBizMarket(b) });
@@ -3603,7 +3610,7 @@ const UI = {
         return { icon: BICON[k] ? Icons.glyph(BICON[k], '#efe6d2') : '🏪', label: BUILDINGS[k].n, right: fmtRange(lo, hi), disabled: !!why || G.player.money < lo, why: why || Tr('Yeterli paran yok.'),
           side: this.bizSide(k, t) + `<div class="ps-p">${Tr('Dört tasarım: Ekonomik, Normal, Gelişmiş, Lüks.')}</div>`,
           fn: () => this.openTierPick({ type: k, glyph: BICON[k] || 'store', sub: () => Tr`${t.n} • ${BUILD_DAYS} günde biter`,
-            note: Tr('Tasarım yalnızca görünümü ve fiyatı değiştirir; işletmenin geliri aynıdır.'),
+            note: Tr('Tasarım fiyatı, görünümü ve başlangıç donanımını değiştirir: gösterişli dükkân daha çok müşteri çeker. Sonradan döşeme moduyla geliştirebilirsin.'),
             price: (tr) => G.bizBuildPrice(k, t, tr), pick: (tr) => { if (G.startBuild(lot, k, tr)) this.closeAll(); } }) };
       }),
     });
@@ -3633,10 +3640,15 @@ const UI = {
   },
   /* İşletme türü açıklaması (yan panel) */
   bizSide(type, t) {
-    const B = BIZ[type];
-    const k = G.secOf(type), S = k && G.sectors()[k];
-    const inc = type === 'bank' ? Tr`Geliri kredi faiziyle mevduat faizi arasındaki farktır. Kasabanın mevduatı: ~${fmtMoney(G.bankPool(t))}, öteki bankalarla paylaşılır.`
-      : Tr`Günlük brüt gelir: ~${fmtMoney(B.inc * G.bizTownMul(t))}` + '<br>' + (B.goods ? Tr`Tükettiği mal: <b>${GOODS[B.goods].n}</b> (depo ${B.cap} sandık, günde ~${B.use})` : Tr('Mal gerektirmez.'));
+    const B = BIZ[type], k = G.secOf(type), S = k && G.sectors()[k];
+    let inc;
+    if (type === 'bank') inc = Tr`Geliri kredi faiziyle mevduat faizi arasındaki farktır. Kasabanın mevduatı: ~${fmtMoney(G.bankPool(t))}, öteki bankalarla paylaşılır.`;
+    else {
+      const E = G.bizTypeEst(type, t), z = { type }, gs = type === 'warehouse' ? [] : G.bizGoods(z), out = (PRODS[type] || []).filter(p => p.k === 'bulk').map(p => GOODS[p.out].n), rv = t ? t.buildings.filter(x => x.type === type && !x.shut).length : 0;
+      inc = Tr`Ortalama bir günde ~${Math.round(E.n)} müşteri, ~${fmtMoney(E.rev)} ciro, ~${fmtMoney(E.net)} kâr. İyi işletilirse iki katına çıkar.`
+        + `<br>${type === 'warehouse' ? Tr('Bütün toptan malları alıp satar; kendi dükkânlarına ucuz mal sağlar.') : Tr`Kullandığı mallar: ${gs.map(g => GOODS[g].n).join(', ')}`}`
+        + (out.length ? `<br>${Tr`Toptan üretir: <b>${out.join(', ')}</b>`}` : '') + (rv > 1 ? `<br>${Tr`Bu kasabada ${rv - 1} rakibi olur.`}` : '');
+    }
     return `<div class="ps-t">${BUILDINGS[type].n}</div><div class="ps-d">${Tr`${BIZ_TIERS[B.tier]} işletme`}</div><div class="ps-e">${inc}</div>`
       + (S ? `<div class="ps-p">${Tr`Sektör: <b>${SECTORS[k].n}</b> — payın ${G.pct(S.share)}`}${S.own ? ` (${SECTOR_LV[S.lv].n})` : ''}</div>` : '');
   },
@@ -3650,15 +3662,21 @@ const UI = {
   },
   /* Sahip olunan işletmenin menü öğeleri */
   bizItems(b, z) {
-    const B = BIZ[z.type], T = MGR_TRAITS[z.mgr.trait], it = [];
+    const T = MGR_TRAITS[z.mgr.trait], it = [];
     it.push({ header: Tr('İşletmen') });
     if (z.fin) return it.concat(this.bankItems(b, z));
-    it.push({ html: `<div class="biz-card"><div><b>${Tr`İşletmeci:`}</b> ${escapeHtml(z.mgr.name)} <span class="dim">(${T.n})</span></div><div><b>${Tr`Stok:`}</b> <span class="st-${G.bizStockCls(z)}">${G.bizStockWord(z)}</span>${B.goods ? ` <span class="dim">— ${GOODS[B.goods].n}</span>` : ''}</div><div><b>${Tr`Dünkü gelir:`}</b> ${fmtMoney(z.last)} &nbsp; <b>${Tr`Toplam:`}</b> ${fmtMoney(z.total)}</div>${z.tier ? `<div><b>${Tr`Tasarım:`}</b> ${BUILD_TIERS[z.tier].n}</div>` : ''}${this.bizSecLine(z)}</div>` });
+    const D = z.cur, ask = z.ev.filter(e => e.ask).length;
+    it.push({ html: `<div class="biz-card"><div><b>${Tr`Yönetici:`}</b> ${escapeHtml(z.mgr.name)} <span class="dim">(${T.n})</span> &nbsp; ${this.fbStars(z.rat)}</div><div><b>${Tr`Bugün:`}</b> ${Tr`${D.n} müşteri`}, ${fmtMoney(D.rev + D.tip)} &nbsp; <b>${Tr`Dünkü kâr:`}</b> ${this.fbMoney(z.last || 0)}</div><div><b>${Tr`Mal:`}</b> <span class="st-${G.bizStockCls(z)}">${G.bizStockWord(z)}</span> &nbsp; <b>${Tr`Çalışan:`}</b> ${z.staff.length}/${G.bizSlots(z)}</div>${this.bizSecLine(z)}</div>` });
     it.push({ icon: '💵', label: Tr('Kasayı Al'), right: fmtMoney(z.cash), disabled: z.cash < 0.01, why: Tr('Kasa boş.'), fn: () => G.bizCollect(z) });
+    it.push({ icon: Icons.glyph('book', '#efe6d2'), label: Tr('İşletme Defteri') + (ask ? ` <span class="st-mid">${Tr`(${ask} karar bekliyor)`}</span>` : ''), fn: () => this.openFirm(z) });
+    const why = G.insideB === b ? G.counterWhy(z, b) : Tr('Önce dükkâna gir.');
+    it.push({ icon: Icons.glyph('talk', '#efe6d2'), label: Tr('Tezgâha Geç'), disabled: !!why, why, fn: () => G.counterStart(z, b) });
     const dl = G.deliverables(b);
     if (dl.length) it.push({ icon: '📦', label: Tr`Mal Teslim Et (${dl.length})`, fn: () => G.deliverGoods(b) });
-    it.push({ icon: '🏦', label: z.bank ? Tr('Gelir bankaya aktarılıyor (%10 kesinti)') : Tr('Gelir kasada birikiyor'), right: z.bank ? Tr('Açık') : Tr('Kapalı'), fn: () => { z.bank = !z.bank; } });
-    it.push({ icon: '👤', label: Tr('İşletmeciyi Değiştir'), right: fmtMoney(5), fn: () => this.confirm(Tr('İşletmeciyi Değiştir'), Tr`${z.mgr.name} gönderilir, yerine yeni biri gelir.`, () => G.bizNewMgr(z)) });
+    if (G.insideB === b) {
+      it.push({ icon: Icons.glyph('hammer', '#efe6d2'), label: Tr('Dükkânı Döşe'), fn: () => G.bizDecoStart(z) });
+      if (z.cln < 90) it.push({ icon: '🧹', label: Tr('Dükkânı Süpür'), right: '%' + Math.round(z.cln), fn: () => G.bizSweep(z) });
+    }
     return it;
   },
   /* Kendi bankan: durum kartı, kâr, yönetim (js/tycoon.js) */
@@ -3783,17 +3801,22 @@ const UI = {
   },
   /* Toptan mal satışı */
   openGoods(b) {
-    const need = G.goodsNeeded();
+    const own = G.bizOf(b);
     this.menu({
-      title: Tr('Toptan Mal'), wallet: true, sub: () => b.name, cls: 'small',
+      title: own ? Tr('Depodan Mal Al') : Tr('Toptan Mal'), wallet: true, sub: () => own ? G.bizName(own) : b.name, cls: 'small goods', side: (it) => it.side || '',
       build: () => {
-        const it = [];
-        for (const { g, p } of G.goodsAt(b)) {
-          const n = need[g] || 0;
-          it.push({ header: GOODS[g].n + (n ? Tr` — işletmelerinin ihtiyacı: ${n}` : '') });
-          for (const k of [1, 2, 4, 8]) it.push({ icon: '📦', label: Tr`${k} sandık`, right: fmtMoney(p * k), disabled: G.player.money < p * k, why: Tr('Yeterli paran yok.'), fn: () => { G.buyGoods(b, g, p, k); this.closeAll(); } });
+        const it = [], need = G.goodsNeeded(), side = (g) => { const K = GOODS[g], use = Object.keys(BIZ_T).filter(t => t !== 'warehouse' && G.typeUses(t, g)).map(t => BUILDINGS[t].n); return `<div class="ps-big">${Icons.good(g, 'ic big')}</div><div class="ps-t">${K.n}</div>${use.length ? `<div class="ps-e">${Tr`Kullananlar: ${use.join(', ')}`}</div>` : ''}<div class="ps-p">${Tr`Bu kasabadaki değeri: ${fmtMoney(G.goodTown(g, b.town))}`}</div>`; };
+        for (const { g, p, own: n } of G.goodsAt(b)) {
+          const w = need[g] || 0, S = side(g), con = G.conActive().find(c => c.g === g);
+          it.push({ header: `${GOODS[g].n}${n ? ` ×${n}` : ''}${w && !own ? Tr` — işletmelerinin ihtiyacı: ${w}` : ''}${con ? ` · ${Tr`sözleşme: ${con.n - con.done}`}` : ''}` });
+          for (const k of [1, 2, 4, 8]) if (!n || k <= n) it.push({ icon: Icons.good(g), label: Tr`${k} sandık`, right: own ? '' : fmtMoney(p * k), side: S, disabled: !own && G.player.money < p * k, why: Tr('Yeterli paran yok.'), fn: () => { G.buyGoods(b, g, p, k); this.closeAll(); } });
         }
-        if (!G.biz.length) it.unshift({ html: `<p class="dim">${Tr('Henüz bir işletmen yok. Toptan mal yalnızca işletme sahiplerinin işine yarar.')}</p>` });
+        if (!own) {   // yanındaki sandıkları sat
+          const C = {}; for (const c of G.cratesNear(b)) C[c.g] = (C[c.g] || 0) + 1;
+          const L = Object.keys(C).filter(g => G.goodsBuyer(b, g));
+          if (L.length) { it.push({ header: Tr('Yanındaki Malı Sat') }); for (const g of L) { const q = G.goodsBuyer(b, g), k = Math.min(C[g], q.n), pr = G.goodsBuyPrice(b, g); it.push({ icon: Icons.good(g), label: `${GOODS[g].n} ×${Math.max(1, k)}`, right: fmtMoney(pr * Math.max(1, k)), side: side(g), disabled: k < 1, why: Tr('Bugün bundan daha fazla almazlar.'), fn: () => G.sellGoods(b, g, k) }); } }
+        }
+        if (!G.biz.length && !own) it.unshift({ html: `<p class="dim">${Tr('Toptan mal, kendi dükkânın ya da sözleşmen olunca işine yarar; pahalı olduğu kasabada geri de satabilirsin.')}</p>` });
         return it;
       },
     });
@@ -3812,7 +3835,7 @@ const UI = {
         }
         const C = G.haulCandidates(t);
         it.push({ header: Tr('İş Arayanlar') });
-        for (const c of C) it.push({ icon: '🚚', label: `${escapeHtml(c.name)} <span class="dim">(${HAUL_TRAITS[c.trait].n})</span>`, right: Tr`${fmtMoney(HAUL_HIRE)} + ${fmtMoney(HAUL_TRAITS[c.trait].wage)}/gün`, side: traitSide(c.trait, c.name), disabled: G.haulers.length >= HAUL_MAX || G.player.money < HAUL_HIRE, why: G.haulers.length >= HAUL_MAX ? Tr`En fazla ${HAUL_MAX} nakliyeci tutabilirsin.` : Tr('Yeterli paran yok.'), fn: () => { G.hireHauler(c, b); } });
+        for (const c of C) it.push({ icon: '🚚', label: `${escapeHtml(c.name)} <span class="dim">(${HAUL_TRAITS[c.trait].n})</span>`, right: Tr`${fmtMoney(HAUL_HIRE)} + ${fmtMoney(HAUL_TRAITS[c.trait].wage)}/gün`, side: traitSide(c.trait, c.name), disabled: G.haulers.length >= G.haulMax() || G.player.money < HAUL_HIRE, why: G.haulers.length >= G.haulMax() ? Tr`En fazla ${G.haulMax()} nakliyeci tutabilirsin.` : Tr('Yeterli paran yok.'), fn: () => { G.hireHauler(c, b); } });
         return it;
       },
     });
@@ -4612,4 +4635,7 @@ const TIPS = [
   'İpucu: Başarımlar kalıcı yetenekler (perk) kazandırır.',
   'İpucu: Evlenmek için önce bir mülk sahibi olmalısın.',
   'İpucu: Hızlı kullanım tuşu en uygun yiyeceği ya da ilacı kendiliğinden seçer.',
+  'İpucu: Dükkânında mal kalmadıysa müşteri eli boş gider; defterde nedeni yazar.',
+  'İpucu: Kendi değirmenin, kendi fırınına ucuza un verir.',
+  'İpucu: Tezgâha kendin geçersen bahşiş de senin olur.',
 ];

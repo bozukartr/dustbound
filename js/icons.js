@@ -103,10 +103,22 @@ const IK = {
   horn: () => OUT(_p('M5 26 Q4 12 15 7 Q24 4 28 10 Q22 9 17 12 Q11 16 11 27Z', '#2e2622') + _p('M24 6 Q27 7 28 10 Q25 8.6 23 8.8Z', '#8a8274', NS)),
   fang: () => OUT(_p('M11 5 Q21 4 22 9 Q22 19 15 28 Q16 18 11 12 Q9 8 11 5Z', '#e8dcb0') + _p('M11 5 Q21 4 22 9 L19 9 Q15 7 11 8Z', '#b8a878', NS) + _s('M14 13 Q16 18 15 24', 'rgba(120,100,60,0.5)', 0.9)),
   whisker: (t, b) => IK.fish(t, b) + _s('M4.5 16 Q1 18 1.5 23 M5 16.5 Q2.5 20 4 25 M4.5 15.5 Q1.5 12 2.5 8', IC.D, 0.9),
+  // işletmelerin ürünleri (js/bizdata.js)
+  bun: () => OUT(_e(16, 19, 12, 8, '#c8843a') + _p('M4.5 18 Q6 8 16 8 Q26 8 27.5 18 Q22 21 16 20.5 Q10 21 4.5 18Z', '#e0a458') + _s('M9 14 q3 -3 7 -2.5 q4 0.5 7 3', '#fff4dc', 1.8) + _c(11, 11.5, 0.9, '#fbf4e0', NS) + _c(20, 11, 0.9, '#fbf4e0', NS)),
+  pie: () => OUT(_p('M3 17 Q16 11 29 17 L25 25 Q16 28 7 25Z', IC.metal) + _e(16, 17, 13, 5.2, '#d89a4a') + _e(16, 16.6, 10, 3.6, '#8a2a3a', 0, NS) + _s('M8 15 L18 19.5 M13 13.5 L24 18 M24 14.6 L13 19.6 M18.5 13.2 L8 18', '#e8b468', 1.5)),
+  sausage: () => OUT(_p('M5 9 Q3 21 14 25 Q24 28 28 21 Q29 18 26 17 Q23 21 16 19 Q10 17 11 9 Q10 5 7 6 Q5 7 5 9Z', '#a8452e') + _s('M7.5 10 Q6.5 19 15 22 Q21 24 25 20', 'rgba(255,220,190,0.45)', 1.3) + _s('M8 6 L6 3 M27 18 L30 16', IC.M, 1.6)),
+  bacon: () => OUT(_p('M4 12 q4 -5 8 0 t8 0 t8 0 v8 q-4 5 -8 0 t-8 0 t-8 0Z', '#b83a34') + _s('M4 14.5 q4 -5 8 0 t8 0 t8 0', '#f0d0b8', 1.7) + _s('M4 18.5 q4 -5 8 0 t8 0 t8 0', '#f0d0b8', 1.3)),
+  milk: () => OUT(_p('M12 3 h8 v4 q4 3 4 8 v11 q0 3 -3 3 h-10 q-3 0 -3 -3 v-11 q0 -5 4 -8z', '#e8f0f2') + _p('M8.6 14 Q16 12 23.4 14 V26 q0 2.4 -2.6 2.4 h-9.6 q-2.6 0 -2.6 -2.4z', '#fdfdf8', NS) + _r(11.5, 2, 9, 3.4, IC.metal, 1)),
+  lemonade: () => OUT(_p('M8 7 h16 l-2 20 q0 2 -2 2 h-8 q-2 0 -2 -2z', '#e8f0e8') + _p('M8.7 12 h14.6 l-1.5 14.6 q0 1.6 -1.6 1.6 h-8.4 q-1.6 0 -1.6 -1.6z', '#f0dc6a', NS) + _c(23.5, 8, 5, '#f4e27a') + _c(23.5, 8, 3.3, '#fdf6c0', NS) + _s('M23.5 5 V11 M20.7 6.5 L26.3 9.5 M20.7 9.5 L26.3 6.5', '#e0c040', 0.8) + _s('M14 5 L12 26', IC.red, 1.2)),
+  candy: () => OUT(_p('M9 16 L2.5 10 L3.5 22Z M23 16 L29.5 10 L28.5 22Z', '#e86a7a') + _c(16, 16, 8, '#d8384a') + _s('M11 11 Q18 14 15 23 M17 8.4 Q24 13 21 21.5', '#fbeee4', 2.4) + _c(13, 12.4, 1.4, 'rgba(255,255,255,0.7)', NS)),
+  soap_bar: () => OUT(_r(4, 11, 24, 15, '#a8c8c4', 5) + _r(8, 15, 16, 7, 'rgba(255,255,255,0.3)', 2, NS) + _c(24, 8, 3.2, 'rgba(230,245,250,0.85)') + _c(19, 5.5, 1.9, 'rgba(230,245,250,0.85)') + _s('M11 18.5 H21', '#6a8a86', 1.2)),
+  horseshoe: () => OUT(_p('M7 27 L5.5 14 Q6 4 16 4 Q26 4 26.5 14 L25 27 L20 27 L21 14 Q20.5 9 16 9 Q11.5 9 11 14 L12 27Z', IC.metalD) + [[8.4, 21], [8, 15], [24, 21], [24.2, 15], [11, 8.4], [21, 8.4]].map(([x, y]) => _c(x, y, 1, IC.D, NS)).join('')),
+  salted_fish: () => IK.fish('#8a98a0', '#dce4e4') + OUT(_c(7, 25, 1, '#fdfdf8', NS) + _c(12, 27, 0.9, '#fdfdf8', NS) + _c(22, 26, 1.1, '#fdfdf8', NS)),
 };
 
 /* ---------------- Eşya → ikon ---------------- */
 const ITEM_ICON = {
+  bun: IK.bun, pie: IK.pie, sausage: IK.sausage, bacon: IK.bacon, milk: IK.milk, lemonade: IK.lemonade, candy: IK.candy, soap_bar: IK.soap_bar, horseshoe: IK.horseshoe, salted_fish: IK.salted_fish,
   stakes: () => OUT(_p('M5 7H10V22L7.5 28L5 22Z M19 4H24V20L21.5 26L19 20Z',IC.W)
     + _p('M10 8L17 10L14 13L17 16L10 14Z M24 5L31 7L28 10L31 12L24 11Z',IC.red)
     + _s('M5 16L24 13M5 18L24 15', IC.P)),
@@ -285,6 +297,9 @@ const GLYPHS = {
   trophy: k => _p('M9 4 H23 V11 Q23 19 16 20 Q9 19 9 11Z', k) + _s('M9 7 H4 Q4 14 10 15 M23 7 H28 Q28 14 22 15', k, 2) + _r(14.5, 20, 3, 5, k) + _r(10, 25, 12, 3.5, k, 1),
   cloud: k => _p('M8 25 Q2.5 25 2.5 20 Q2.5 15.2 7.8 15 Q8.8 8.5 15.2 8.5 Q20.6 8.5 22.4 13.2 Q29.5 13 29.5 19 Q29.5 25 23.5 25Z', k),
   rain: k => _p('M8 19.5 Q3.5 19.5 3.5 15.4 Q3.5 11.4 7.9 11.3 Q8.8 6 14.6 6 Q19.4 6 20.9 9.9 Q27.5 9.7 27.5 14.8 Q27.5 19.5 22.4 19.5Z', k) + _s('M9.5 23 L7.8 28 M15.5 23 L13.8 28 M21.5 23 L19.8 28', k, 2.2),
+  hammer: k => `<g transform="rotate(38 16 16)">${_r(14.4, 9, 3.2, 20, k, 1) + _p('M7 4 H22 Q27 5 28 10 L22.5 9.5 V11 H7Z', k)}</g>`,
+  shield: k => _p('M16 2.5 L27.5 6.5 V15 Q27 24.5 16 29.5 Q5 24.5 4.5 15 V6.5Z', k) + _p('M16 6.5 L23.8 9.2 V15 Q23.4 21.6 16 25.4Z', 'rgba(0,0,0,0.35)'),
+  crate: k => _r(4, 7, 24, 20, k, 1) + _s('M4 12 H28 M4 22 H28 M9 12 L23 22', 'rgba(0,0,0,0.55)', 1.8),
   skill: k => _p('M16 3 L20 12 L29 13 L22 19 L24 28 L16 23.5 L8 28 L10 19 L3 13 L12 12Z', 'none', ` stroke="${k}" stroke-width="2.2"`) + _c(16, 16, 3.5, k),
 };
 
@@ -312,7 +327,30 @@ const EMOJI_GLYPH = {
   '🐻': 'paw', '🌉': 'arch', '✊': 'fist', '🎲': 'dice', '♠': 'cards', '🎭': 'mask', '🛢': 'derrick', '🤝': 'cash', '🛡': 'swords',
 };
 
+/* Toptan malların simgesi: görünüş (GOODS look) ve rengi */
+const GOOD_ART = {
+  crate: (c) => _r(4, 8, 24, 19, IC.W, 1) + _r(4, 8, 24, 4.4, '#b07a44', 1, NS) + _s('M4 27 L28 12.6 M4 12.6 H28', IC.B, 1.4),
+  barrel: (c) => _p('M8 4 H24 Q29 16 24 28 H8 Q3 16 8 4Z', IC.W) + _s('M12.5 4.5 Q10.5 16 12.5 27.5 M19.5 4.5 Q21.5 16 19.5 27.5', IC.B, 1) + _s('M6.4 9.4 H25.6 M6.4 22.6 H25.6', '#3a3634', 2),
+  sack: (c) => _p('M11 8 Q4 14 5 23 Q6 29 16 29 Q26 29 27 23 Q28 14 21 8Z', c) + _p('M11 8 L9 3.4 Q16 6 23 3.4 L21 8Z', shadeHex(c, -0.12)) + _s('M10.6 8 H21.4', IC.B, 2) + _s('M10 15 Q8.6 20 10 25', 'rgba(255,255,255,0.35)', 1.6),
+  bale: (c) => _r(4, 8, 24, 18, c, 3) + _r(4, 8, 24, 5, 'rgba(255,255,255,0.22)', 3, NS) + _s('M11 8 V26 M21 8 V26', IC.B, 1.8) + _s('M4 17 H28', 'rgba(0,0,0,0.25)', 1),
+  basket: (c) => _p('M4 14 H28 L25 28 H7Z', IC.M) + _s('M5 18.6 H27 M6 23.2 H26 M11 14 L12 28 M16 14 V28 M21 14 L20 28', '#8a6436', 1) + _c(9.5, 11.5, 4, c) + _c(16.5, 9.5, 4.6, shadeHex(c, 0.12)) + _c(23, 11.8, 3.8, '#c8583a'),
+  churn: (c) => _p('M11 9 H21 L25 15 V26 Q25 29 22 29 H10 Q7 29 7 26 V15Z', c) + _r(10.5, 4, 11, 5, shadeHex(c, 0.15), 1) + _s('M7 18 H25 M7 25 H25', shadeHex(c, -0.3), 1.2) + _s('M7 14 Q2.5 15 5 20 M25 14 Q29.5 15 27 20', shadeHex(c, -0.35), 1.8),
+  ties: (c) => _r(3, 9, 26, 5.4, c, 1) + _r(5, 15, 24, 5.4, shadeHex(c, -0.12), 1) + _r(3, 21, 26, 5.4, shadeHex(c, 0.08), 1) + _s('M10 8 V27 M22 8 V27', '#3a2a1a', 1.6),
+};
+GOOD_ART.hay = GOOD_ART.bale;
+/* Kabın üstündeki yuvarlak etikette malın işareti: [glif, renk] */
+const GOOD_EM = { dry: ['bowl', '#8a3a24'], drink: ['glass', '#8a3a24'], flour: ['wheat', '#a87a24'], grain: ['wheat', '#5a7a2a'], feed: ['horse', '#6a4a24'], meat: ['meat', '#a8302a'], cloth: ['scissors', '#5a3a6a'], iron: ['horseshoe', '#3a4048'], meds: ['cross', '#c02a20'], wheat: ['wheat', '#c89a2a'],
+  fish: ['fish', '#2a5a7a'], salt: ['snow', '#5a7a8a'], sugar: ['drop', '#c86a8a'], coffee: ['mug', '#5a3418'], tobac: ['fire', '#7a4a1a'], hide: ['paw', '#6a3a1a'], coal: ['fire', '#1a1a1c'], soap: ['soap', '#2a6a7a'], tools: ['hammer', '#3a4048'], wear: ['bag', '#2a4a7a'], arms: ['ammo', '#7a5a1a'], lux: ['star', '#8a1a3a'] };
+const GOOD_COL = { crate: '#e8dcc0', barrel: '#8a3a24', sack: '#d8c494', bale: '#8a6a8a', basket: '#5f8a3a', churn: '#b8bec2', ties: '#8a6238', hay: '#d0ae54' };
+
 const Icons = {
+  good(g, cls = 'ic') {
+    const k = 'gd:' + g + cls; if (this.cache.has(k)) return this.cache.get(k);
+    const K = GOODS[g] || { look: 'crate' }, look = GOOD_ART[K.look] ? K.look : 'crate', em = GOOD_EM[g], y = { crate: 17.6, barrel: 16, sack: 18.4, bale: 17 }[look],
+      s = this.svg(OUT(GOOD_ART[look](K.c || GOOD_COL[look])) + (em && y ? `<circle cx="16" cy="${y}" r="7.4" fill="#f4ead0" stroke="#3a2616" stroke-width="1"/><g transform="translate(${16 - 5.4} ${y - 5.4}) scale(.3375)">${GLYPHS[em[0]](em[1])}</g>` : ''), '0 0 32 32', cls);
+    this.cache.set(k, s);
+    return s;
+  },
   cache: new Map(),
   svg(inner, vb = '0 0 32 32', cls = 'ic') { return `<svg class="${cls}" viewBox="${vb}" aria-hidden="true">${inner}</svg>`; },
   item(id, cls = 'ic') {

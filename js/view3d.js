@@ -328,7 +328,7 @@
   }
   // yükün 3B modeli (iskeletliyse duruşuyla); f: omuzdaki cesedin bükülmesi
   function loadModel(it, style, f) {
-    if (it.kind === 'crate') return { mesh: meshFor('goods|' + P3.goodsLook(it.g) + (it.g === 'meds' ? '+' : ''), () => { const m = new Mesh(1500); P3.goods(m, it.g); return m; }) };
+    if (it.kind === 'crate') return { mesh: meshFor('goods|' + it.g, () => { const m = new Mesh(1500); P3.goods(m, it.g); return m; }) };
     if (it.kind === 'pelt') return { mesh: meshFor('pelt|' + it.col + '|' + (it.big ? 1 : 0), () => { const m = new Mesh(800); P3.peltRoll(m, it.col, it.big); return m; }) };
     if (it.kind === 'npc') { const L = humanLook(it.look || {}, {}); return { mesh: meshFor('h|' + JSON.stringify(L), () => buildHuman(L)), sk: HUMAN_SK, pose: style === 'lie' ? POSE.lie() : POSE.slung(f) }; }
     const am = animalMesh(it);
@@ -518,6 +518,31 @@
     const m = M4.mul(M4.translate(...hand), M4.mul(M4.rotY(-ang), M4.mul(M4.rotZ(angle), M4.scale(size,size,size))));
     const bones = K.bones(); bones.set(m,0); K.next();
     K.out.push({ mesh, bones });
+  }
+  // Bando çalgıları: boru sağ elden, trampet ve keman göğüs kemiğinden konumlanır (js/bizfirm.js bandTick)
+  const BAND_PROPS = { horn: 1, drum: 1, fiddle: 1 };
+  function bandProp(K, B, k, ang, scale, t) {
+    const mesh = meshFor('band|' + k, () => {
+      const m = new Mesh(700), brass = C('#d8a83a'), wood = C('#8a4a20'), dark = C('#2a1a10');
+      if (k === 'horn') {
+        m.tube([-2.1,.45,0],[3.2,.3,0],.24,.32,brass,{seg:8}); m.tube([3.2,.3,0],[4.9,.25,0],.34,1.55,brass,{seg:12}); m.tube([-2.4,.45,0],[-2.1,.45,0],.42,.3,brass,{seg:8});
+        m.tube([-.6,-.75,.05],[1.9,-.8,.05],.24,.24,brass,{seg:7}); m.tube([-.6,-.75,.05],[-.7,.4,0],.22,.22,brass,{seg:7}); m.tube([1.9,-.8,.05],[2.1,.35,0],.22,.22,brass,{seg:7});
+        for (const x of [-.1,.5,1.1]) m.tube([x,-.7,0],[x,1.05,0],.2,.2,C('#f0d487'),{seg:7});
+      } else if (k === 'drum') {
+        m.tube([0,-1.5,0],[0,1.3,0],2.5,2.5,C('#a8302a'),{seg:16}); m.tube([0,1.1,0],[0,1.5,0],2.68,2.68,brass,{seg:16}); m.tube([0,-1.7,0],[0,-1.3,0],2.68,2.68,brass,{seg:16});
+        m.ell(0,1.5,0,2.45,.12,2.45,C('#efe6d2'),{nu:16,nv:4});
+      } else {
+        m.ell(1.1,0,-1,1.75,.42,1.05,wood,{nu:12,nv:6}); m.ell(-.6,0,-.6,1.35,.42,1.2,wood,{nu:12,nv:6}); m.tube([2.2,.2,-1.4],[5.2,.2,-2.6],.2,.17,dark,{seg:6}); m.box(5.4,.15,-2.7,.7,.45,.45,dark);
+      }
+      return m;
+    });
+    const R = M4.xform(B.subarray(112,128),HAND_R), F = B.subarray(48,64), at = k === 'horn' ? R : M4.xform(F, k === 'drum' ? [4.7,13.4,0] : [3,19,-1.4]);
+    const put = (mesh, p, tilt) => { const bones = K.bones(); bones.set(M4.mul(M4.translate(...p), M4.mul(M4.rotY(-ang), M4.mul(M4.rotZ(tilt), M4.scale(scale,scale,scale)))),0); K.next(); K.out.push({ mesh, bones }); };
+    put(mesh, at, k === 'horn' ? .06 + .05 * Math.sin(t * 6) : k === 'drum' ? -.12 : .06);
+    if (k === 'horn') return;
+    const L = M4.xform(B.subarray(80,96),HAND_L);
+    if (k === 'drum') { const st = meshFor('band|stick', () => { const m = new Mesh(80); m.tube([-.6,0,0],[2.6,-.5,0],.15,.12,C('#c89a5a'),{seg:6}); m.ell(2.7,-.5,0,.26,.24,.24,C('#c89a5a'),{nu:7,nv:5}); return m; }); put(st, R, .1); put(st, L, .1); }
+    else put(meshFor('band|bow', () => { const m = new Mesh(80); m.tube([-.5,.1,.6],[1.4,.35,-5],.12,.1,C('#5a3418'),{seg:6}); m.tube([-.4,-.15,.4],[1.35,.1,-4.8],.06,.06,C('#efe6d2'),{seg:5}); return m; }), R, 0);
   }
   // Baltanın sapı el kemiğini izler. İki elin tutuşu aynı savuruş evresinden gelir.
   function heldAxe(K, B, ang, scale, swing, rest) {
@@ -1234,6 +1259,7 @@
         if (digs && digs.ph !== 'lay') buryShovel(K, B, P, digs);
         else if (chop) heldAxe(K,B,ang,scl,chop);
         else if (activity && !lie) heldProp(K, B, activity, ang, scl);
+        else if (BAND_PROPS[st.anim] && !lie) bandProp(K, B, st.anim, ang, scl, st.animT || 0);
         else if (fishing && !lie) rod3D(K,P,fishing);
         else if (held && !lie) {
           if (gun) heldGun(K,B,P,ang,lift,kick);

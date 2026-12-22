@@ -770,6 +770,12 @@
             g[i + 1] = [0, 0, high ? 0.5 : 1.2];
           }
           break;
+        // bando (js/bizfirm.js bandTick): boru ağızda, trampet belde, keman omuzda
+        case 'horn': hand(1, [4.9, 19.9, 0.7], 'horn'); hand(-1, [4.3, 19.3, -0.8], 'horn'); g[3] = [0, 0, 0.1 + 0.04 * wave]; g[2] = [0, 0.05 * wave, -0.06]; break;
+        case 'drum': hand(1, [4.3, 15.4, 1.9], 'drum'); hand(-1, [4.3, 15.4, -1.9], 'drum');
+          g[7] = [g[7][0], g[7][1], g[7][2] + 0.3 * Math.max(0, Math.sin(q * 13))]; g[5] = [g[5][0], g[5][1], g[5][2] + 0.3 * Math.max(0, -Math.sin(q * 13))]; g[3] = [0, 0, -0.12]; break;
+        case 'fiddle': hand(-1, [6.2, 19.6, -3.4], 'fiddle'); hand(1, [4.4, 19.2, 1.2], 'fiddle');
+          g[6] = [g[6][0], g[6][1] + 0.2 * Math.sin(q * 5), g[6][2]]; g[3] = [-0.22, -0.25, 0]; break;
         case 'laugh': g[2] = [0, 0, 0.15 + 0.07 * Math.sin(q * 16)]; g[3] = [0, 0, 0.16]; break;
         default: return;
       }
@@ -1410,11 +1416,11 @@
   };
   /* toptan mal (js/data.js GOODS görünüşü): sandık, fıçı, çuval, travers demeti, saman ya da kumaş balyası. Merkez
      orijinde; x derinlik, y yükseklik, z en (taşıyan iki eliyle yanlarından tutar). GOODS_H: yarı boylar */
-  const GOODS_H = { crate: [3.2, 3.0, 4.2], barrel: [3.0, 3.8, 3.0], sack: [3.0, 2.9, 4.0], ties: [2.5, 2.4, 6.6], hay: [3.2, 3.0, 4.6], bale: [3.0, 2.7, 4.2] };
+  const GOODS_H = { crate: [3.2, 3.0, 4.2], barrel: [3.0, 3.8, 3.0], sack: [3.0, 2.9, 4.0], ties: [2.5, 2.4, 6.6], hay: [3.2, 3.0, 4.6], bale: [3.0, 2.7, 4.2], basket: [3.0, 2.8, 4.0], churn: [2.7, 4.4, 2.7] };
   P3.goodsLook = (g) => { const d = typeof GOODS !== 'undefined' && GOODS[g]; return d && GOODS_H[d.look] ? d.look : 'crate'; };
   P3.goodsH = (g) => GOODS_H[P3.goodsLook(g)];
   P3.goods = (m, g) => {
-    const look = P3.goodsLook(g), [hx, hy, hz] = GOODS_H[look];
+    const look = P3.goodsLook(g), [hx, hy, hz] = GOODS_H[look], tint = typeof GOODS !== 'undefined' && GOODS[g] && GOODS[g].c;
     m.set({ mat: MAT.SOLID, wind: 0, flags: 0, bone: 0 });
     if (look === 'barrel') {
       const wood = C('#7a4e2a'), hoop = C('#2e2a26');
@@ -1424,8 +1430,18 @@
       m.set({ mat: MAT.SOLID });
       m.cyl(0, hy - 0.2, 0, hx * 0.9, 0.2, shade(wood, 0.12), { seg: 12 });
       m.cyl(0, -hy, 0, hx * 0.9, 0.2, shade(wood, -0.1), { seg: 12, bottom: true, top: false });
+    } else if (look === 'basket') {
+      const c = C('#a07c48'), t = C(tint);
+      m.set({ mat: MAT.STRAW });
+      m.box(0, -0.6, 0, hx * 0.86, hy * 0.72, hz * 0.9, c, { top: shade(c, -0.3) });
+      m.set({ mat: MAT.SOLID }); m.box(0, hy * 0.42, 0, hx, 0.35, hz, shade(c, -0.25));
+      for (const [x, z, r, k] of [[-1.1, -2, 1.5, 0], [1.1, -1.4, 1.4, 1], [-0.9, 0.9, 1.6, 2], [1.2, 1.6, 1.4, 0], [0, 2.7, 1.2, 1]]) m.ell(x, hy * 0.55, z, r, r * 0.85, r, k === 1 && g === 'veg' ? C('#c8583a') : shade(t, k * 0.08), { nu: 7, nv: 5 });
+    } else if (look === 'churn') {
+      const c = C(tint);
+      m.cyl(0, -hy, 0, hx, hy * 1.3, c, { seg: 14, bottom: true }); m.cyl(0, hy * 0.3, 0, hx, hy * 0.35, shade(c, 0.05), { seg: 14, r2: hx * 0.62 }); m.cyl(0, hy * 0.65, 0, hx * 0.62, hy * 0.22, c, { seg: 12 }); m.cyl(0, hy * 0.87, 0, hx * 0.74, hy * 0.14, shade(c, 0.14), { seg: 12 });
+      for (const s of [-1, 1]) m.tube([0, hy * 0.2, s * hz], [0, -hy * 0.2, s * (hz + 0.5)], 0.3, 0.3, shade(c, -0.35), { seg: 5 });
     } else if (look === 'sack') {
-      const c = C('#c8b48a');
+      const c = C(tint || '#c8b48a');
       m.set({ mat: MAT.CLOTH });
       m.ell(0, -0.3, 0, hx, hy * 0.85, hz, c, { nu: 12, nv: 8, amp: 0.06, seed: 3 });
       m.ell(0, hy * 0.62, 0, hx * 0.45, hy * 0.4, hz * 0.4, shade(c, -0.08), { nu: 8, nv: 5 });
@@ -1436,7 +1452,7 @@
       m.set({ mat: MAT.SOLID });
       for (const z of [-hz * 0.5, hz * 0.5]) m.box(0, 0, z, hx + 0.12, hy + 0.12, 0.35, C('#3a2a1a'));
     } else if (look === 'hay' || look === 'bale') {
-      const c = C(look === 'hay' ? '#c8a850' : '#8a6a8a');
+      const c = C(look === 'hay' ? '#c8a850' : tint || '#8a6a8a');
       m.set({ mat: look === 'hay' ? MAT.STRAW : MAT.CLOTH });
       m.box(0, 0, 0, hx, hy, hz, c, { top: shade(c, 0.12) });
       m.set({ mat: MAT.SOLID });
@@ -1451,6 +1467,7 @@
       for (const sy of [-1, 1]) for (const sz of [-1, 1]) m.box(0, sy * (hy - 0.2), sz * (hz - 0.2), hx + 0.05, 0.32, 0.32, d);
       for (const sx of [-1, 1]) { m.push(M4.mul(M4.translate(sx * (hx + 0.06), 0, 0), M4.rotX(-Math.atan2(hy, hz)))); m.box(0, 0, 0, 0.1, 0.3, Math.hypot(hy, hz) - 0.4, d); m.pop(); }
       if (g === 'meds') { const r = C('#c02a20'); m.box(0, hy + 0.05, 0, 0.6, 0.06, 2.0, r); m.box(0, hy + 0.05, 0, 2.0, 0.06, 0.6, r); }
+      else if (tint) { m.box(0, hy + 0.05, 0, 1.5, 0.06, 2.2, C(tint)); for (const sx of [-1, 1]) m.box(sx * (hx + 0.12), 0, 0, 0.06, 1.1, 1.8, C(tint)); }   // malın etiketi
     }
   };
   // dürülüp bağlanmış post: z ekseni boyunca rulo, iki bağ (2D çizimindeki gibi); merkez orijinde

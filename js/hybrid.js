@@ -99,6 +99,7 @@ const HY = (() => {
     rect(x0, y0, w, h, (x, y) => (x === x0 || x === x0 + w - 1 || y === y0 || y === y0 + h - 1) ? shT(bg, -0.45) : bg, facadeH(baseW), SOUTH);
     const fc = signText.c || (signText.c = makeCanvas(256, 32)), c = fc.getContext('2d', { willReadFrequently: true });
     c.clearRect(0, 0, 256, 32); c.font = 'bold 12px monospace'; c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillStyle = '#fff';
+    for (let px = 12; px > 6 && c.measureText(txt).width > w - 4; px--) c.font = `bold ${px}px monospace`;   // uzun dükkân adı levhaya sığana dek küçülür
     c.fillText(txt, 128, 16);
     const d = c.getImageData(0, 0, 256, 32).data, tw = c.measureText(txt).width, sx0 = Math.round(128 - tw / 2), ox = x0 + Math.round((w - tw) / 2), oy = y0 + Math.round(h / 2) - 16;
     for (let y = 0; y < 32; y++) for (let x = Math.max(0, sx0 - 1); x < Math.min(256, sx0 + tw + 1); x++) if (d[(y * 256 + x) * 4 + 3] > 120) {
@@ -527,7 +528,7 @@ const HY = (() => {
     yield* roofGable(X, Y, Wd, wy, FW, roof, id, h, snowy, b.type !== 'station', step, C.x ? C.x.ro : 'shingle');
     yield* step();
     // sahte cephe ve tabela
-    const txt = b.type === 'property' ? (b.owned ? 'HOME' : 'FOR SALE') : SIGN_TEXT[b.type];
+    const txt = signOf(b);
     if (!d.church && !WESTERN_SKIP.has(b.type) && !d.ruin) {
       const fh = 12 + (d.tall ? 6 : 0), top = wy - fh;
       yield* bands(xL, by(top), xR - xL, yTop - by(top), (x, y) => {
@@ -540,7 +541,7 @@ const HY = (() => {
         return c;
       }, facadeH(base), SOUTH, step);
       if (txt) { const sw = Math.min(Wd - 8, txt.length * 4.6 + 6); signText(txt, bx(X + Wd / 2 - sw / 2), by(top + 1), Math.round(sw * S), 18, rgb(d.sign || '#c9a45c'), rgb('#1a120c'), base); }
-    } else if (txt) { const sw = txt.length * 4.6 + 6; signText(txt, bx(X + Wd / 2 - sw / 2), by(wy - 9), Math.round(sw * S), 16, rgb(d.sign || '#c9a45c'), rgb('#1a120c'), base); }
+    } else if (txt) { const sw = Math.min(Wd + 4, txt.length * 4.6 + 6); signText(txt, bx(X + Wd / 2 - sw / 2), by(wy - 9), Math.round(sw * S), 16, rgb(d.sign || '#c9a45c'), rgb('#1a120c'), base); }
     yield* step();
     if (d.church) {
       const cx = X + Wd / 2, ry0 = Y - 8;
@@ -660,7 +661,7 @@ const HY = (() => {
     rect(chx, by(ry0 + 3), 14, 22, (x, y) => (y - by(ry0 + 3)) < 4 ? rgb('#3a2420') : (((y >> 1) + ((x >> 2) % 2)) % 2 ? rgb('#7a3e2e') : rgb('#6a3426')), FW + 12, [0, 0.3, 0.95]);
     if (d.tall) rect(bx(X + Wd / 2 - 10), by(ry0 - 6), 40, 14, (x, y) => (y - by(ry0 - 6) < 3 || y - by(ry0 - 6) > 11) ? trim : rgb('#4e5058'), FW + 6, SOUTH);
     // tabela: kapının üstünde koyu levha
-    const txt = b.type === 'property' ? (b.owned ? 'HOME' : 'FOR SALE') : SIGN_TEXT[b.type];
+    const txt = signOf(b);
     if (txt) { const sw = Math.min(Wd - 6, txt.length * 4.6 + 8); signText(txt, bx(X + Wd / 2 - sw / 2), by(mid - 9), Math.round(sw * S), 16, rgb('#1e2a24'), rgb('#ead490'), base); }
     // malikanenin revaklı girişi, kulübün kapı saçağı ve fenerleri (klasik çizimden keskinleştirilir; fener camları gece yanar)
     if (b.type === 'mansion' || b.type === 'club') {
@@ -1463,7 +1464,7 @@ const HY = (() => {
     }
   }
   /* NPC jestlerinin karesi: zamanla değişen el hareketleri birkaç kareye nicemlenir (önbellek anahtarı) */
-  const GEST = new Set(['smoke', 'drink', 'watch', 'wave', 'cross', 'hips', 'scratch', 'stretch', 'handsup', 'shrug', 'point', 'gesture', 'laugh', 'fan', 'rub', 'read', 'tie', 'hurry', 'pat']);
+  const GEST = new Set(['smoke', 'drink', 'watch', 'wave', 'cross', 'hips', 'scratch', 'stretch', 'handsup', 'shrug', 'point', 'gesture', 'laugh', 'fan', 'rub', 'read', 'tie', 'hurry', 'pat', 'horn', 'drum', 'fiddle']);
   const cycQ = (t, per, up) => { const u = t % per; return u < up ? Math.sin(u / up * Math.PI) : 0; };
   function gestFrame(k, t) {
     switch (k) {
@@ -1476,6 +1477,8 @@ const HY = (() => {
       case 'fan': return Math.sin(t * 14) > 0 ? 1 : 0;
       case 'tie': return Math.sin(t * 9) > 0 ? 1 : 0;
       case 'pat': return Math.sin(t * 7) > 0 ? 1 : 0;
+      case 'drum': return Math.sin(t * 13) > 0 ? 1 : 0;
+      case 'fiddle': return Math.sin(t * 5) > 0 ? 1 : 0;
       default: return 0;
     }
   }
@@ -1514,6 +1517,11 @@ const HY = (() => {
       case 'read': armPart(P, coat, skin, -1, 5.4, -2.9, 19); armPart(P, coat, skin, 1, 5.4, 2.9, 19); P.push({ e: [6.5, 0, 1.3, 3.6], col: (x, y) => Math.abs(((y + 4) % 1.4) - 0.7) < 0.2 && Math.abs(x - 6.5) < 0.9 ? rgb('#8a8478') : rgb('#d8d0bc'), h: 19.8 }); return true;
       case 'tie': armPart(P, coat, skin, -1, 6.2, -1.3 + (f ? 0.4 : -0.4), 15); armPart(P, coat, skin, 1, 6.2, 1.3, 15); return true;
       case 'hurry': armPart(P, coat, skin, -1, 0.6, -3.5, 21); armPart(P, coat, skin, 1, 0.6, 3.5, 21); return true;
+      // bando çalgıları (js/bizfirm.js bandTick)
+      case 'horn': armPart(P, coat, skin, -1, 5.2, -0.9, up); armPart(P, coat, skin, 1, 6.2, 0.9, up); P.push({ c: [3.6, 0, 9.4, 0, 0.55], col: rgb('#d8a83a'), h: up + 0.8 }); P.push({ e: [10, 0, 1.1, 1.9], col: (x) => rgb(x > 10.4 ? '#8a6420' : '#e8bc50'), h: up + 0.9, dome: 0.6 }); return true;
+      case 'drum': P.push({ e: [6.6, 0, 3.1, 3.1], col: (x, y) => Math.hypot(x - 6.6, y) > 2.4 ? rgb('#c89a3a') : rgb('#efe6d2'), h: 17 }); armPart(P, coat, skin, -1, 4.6, -3.2, 18.5); armPart(P, coat, skin, 1, 4.6, 3.2, 18.5);
+        P.push({ c: [4.8, -3, 7 + (f ? 0.6 : 0), -0.9, 0.3], col: rgb('#8a5a2a'), h: 19.5 }); P.push({ c: [4.8, 3, 7 + (f ? 0 : 0.6), 0.9, 0.3], col: rgb('#8a5a2a'), h: 19.5 }); return true;
+      case 'fiddle': P.push({ e: [4, -2.6, 2.2, 1.4], col: rgb('#9a5424'), h: 24 }); P.push({ c: [5.4, -3.2, 9, -4.8, 0.4], col: rgb('#2a1a10'), h: 24.2 }); armPart(P, coat, skin, -1, 8.2, -4.6, 22, 3, -6.6); armPart(P, coat, skin, 1, 4.6, 1.6 + (f ? 0.9 : -0.9), 24.6); P.push({ c: [4.2, 3.4 + (f ? 0.9 : -0.9), 4.8, -5 + (f ? 0.9 : -0.9), 0.28], col: rgb('#e8dcc0'), h: 25.4 }); return true;
       case 'pat': downArm(P, coat, skin, -1, sw); armPart(P, coat, skin, 1, 7.4 + (f ? 0.9 : -0.9), 1.8, 19); return true;
     }
     return false;

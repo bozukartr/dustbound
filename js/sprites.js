@@ -16,6 +16,9 @@ const SIGN_TEXT = {
   club: 'PRIVATE CLUB', mansion: '',
 };
 
+/* Binanın tabelası: oyuncunun dükkânına verdiği ad (b.sgn, js/bizfirm.js bizSign) ya da türünün yazısı */
+const signOf = (b) => b.sgn ? b.sgn : b.type === 'property' ? (b.owned ? 'HOME' : 'FOR SALE') : SIGN_TEXT[b.type];
+
 /* Zengin şehrin modern binaları: cephe taşları ve tente renkleri */
 const MODERN_WALLS = [{ c: '#8a3e2e', brick: true }, { c: '#7a4a34', brick: true }, { c: '#964a36', brick: true }, { c: '#b8a27e', brick: false }, { c: '#c8c0b0', brick: false }, { c: '#a89a86', brick: false }];
 const MODERN_TYPE_WALL = { bank: '#cfc6b4', county: '#c8c0ae', hotel: '#d4c8b0', sheriff: '#a8a090', doctor: '#d8d2c4', pharmacy: '#d8d2c4', mansion: '#ddd5c4', club: { c: '#6e3a2c', brick: true } };
@@ -1501,6 +1504,7 @@ const Spr = {
   },
   furn(g, o, cx, cy, world, i, b, h) {
     const same = (d) => world.obj[i + d] === o;
+    if (o >= O.TILL) { BizArt.draw(g, o, cx, cy, world, i, b, h); return; }   // işletme donanımı (js/bizfurn.js)
     const t = b.type, rich = richB(b) && t !== 'hotel';   // zengin şehir ya da lüks kademe (otel kendi eşyasını korur)
     switch (o) {
       case O.COUNTER: case O.BAR: case O.TICKET: {
@@ -2314,19 +2318,19 @@ const Spr = {
       o.fillStyle = 'rgba(0,0,0,0.15)'; for (let xx = X + 2; xx < X + W; xx += 4) o.fillRect(xx, wy - fh, 1, fh);
       o.fillStyle = shadeHex(wallC, -0.35); o.fillRect(X, wy - fh + 3, W, 1);
       if (C.trim) { o.fillStyle = C.trim; o.fillRect(X + W * 0.2, wy - fh, W * 0.6, 1.5); o.fillRect(X, wy - fh + 4, W * 0.2, 1.5); o.fillRect(X + W * 0.8, wy - fh + 4, W * 0.2, 1.5); }
-      const txt = SIGN_TEXT[b.type];
+      const txt = signOf(b);
       if (txt) {
         const sw = Math.min(W - 8, txt.length * 4.6 + 6);
         o.fillStyle = d.sign || '#c9a45c'; o.fillRect(X + W / 2 - sw / 2, wy - fh + 1, sw, 8);
         o.fillStyle = '#1a120c'; o.font = 'bold 7px monospace'; o.textAlign = 'center'; o.textBaseline = 'middle';
-        o.fillText(txt, X + W / 2, wy - fh + 5.2);
+        o.fillText(txt, X + W / 2, wy - fh + 5.2, sw - 2);
       }
     } else if (SIGN_TEXT[b.type]) {
-      const txt = b.type === 'property' ? (b.owned ? 'HOME' : 'FOR SALE') : SIGN_TEXT[b.type];
-      const sw = txt.length * 4.6 + 6;
+      const txt = signOf(b);
+      const sw = Math.min(W + 4, txt.length * 4.6 + 6);
       o.fillStyle = d.sign || '#c9a45c'; o.fillRect(X + W / 2 - sw / 2, wy - 9, sw, 8);
       o.fillStyle = '#1a120c'; o.font = 'bold 7px monospace'; o.textAlign = 'center'; o.textBaseline = 'middle';
-      o.fillText(txt, X + W / 2, wy - 4.8);
+      o.fillText(txt, X + W / 2, wy - 4.8, sw - 2);
     }
     if (d.church) {
       const cx = X + W / 2;
@@ -2630,9 +2634,18 @@ const Spr = {
       this.circ(ctx, 0, 0, 4.6, '#6a4424'); this.circ(ctx, 0, 0, 3.6, '#8a5a30');
       ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(0, 0, 4.6, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 2.2, 0, TAU); ctx.stroke();
     } else if (look === 'sack') {
-      ctx.fillStyle = '#c8b48a'; ctx.beginPath(); ctx.ellipse(0, 0.5, 4.6, 3.6, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#a8946a'; ctx.fillRect(-1, -4, 2, 2);
-      ctx.fillStyle = '#e0cfa4'; ctx.beginPath(); ctx.ellipse(-1.2, -0.5, 2.2, 1.4, 0, 0, TAU); ctx.fill();
+      const sc_ = G_.c || '#c8b48a';
+      ctx.fillStyle = sc_; ctx.beginPath(); ctx.ellipse(0, 0.5, 4.6, 3.6, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = shadeHex(sc_, -0.2); ctx.fillRect(-1, -4, 2, 2);
+      ctx.fillStyle = shadeHex(sc_, 0.16); ctx.beginPath(); ctx.ellipse(-1.2, -0.5, 2.2, 1.4, 0, 0, TAU); ctx.fill();
+    } else if (look === 'basket') {
+      // hasır sepet: içinde sebze, ot
+      ctx.fillStyle = '#8a6436'; ctx.fillRect(-4.6, -1.6, 9.2, 5.6); ctx.fillStyle = '#b08a52'; for (let k = 0; k < 4; k++) ctx.fillRect(-4.6 + k * 2.5, -1.6, 1.3, 5.6);
+      ctx.fillStyle = '#6a4a26'; ctx.fillRect(-4.8, -2, 9.6, 1); for (const [x, y, c] of [[-2.8, -3, G_.c], [0, -3.8, shadeHex(G_.c, 0.18)], [2.8, -3, g === 'veg' ? '#c8583a' : shadeHex(G_.c, -0.12)]]) this.circ(ctx, x, y, 1.9, c);
+    } else if (look === 'churn') {
+      // süt güğümü
+      this.circ(ctx, 0, 0.6, 3.9, shadeHex(G_.c, -0.25)); this.circ(ctx, 0, 0.6, 3.2, G_.c); this.circ(ctx, 0, -0.6, 2.2, shadeHex(G_.c, 0.18)); this.circ(ctx, 0, -0.6, 1.4, '#f4f6f4');
+      ctx.strokeStyle = shadeHex(G_.c, -0.4); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(-3.8, 0.4, 1.3, 0, TAU); ctx.arc(3.8, 0.4, 1.3, 0, TAU); ctx.stroke();
     } else if (look === 'ties') {
       // travers demeti: üst üste iki kalın kalas
       for (let k = 0; k < 2; k++) { ctx.fillStyle = k ? '#7a5634' : '#6a4a2c'; ctx.fillRect(-6, 1 - k * 3.2, 12, 3); ctx.fillStyle = '#9a7448'; ctx.fillRect(-6, 1 - k * 3.2, 12, 0.9); }
@@ -2643,12 +2656,14 @@ const Spr = {
       ctx.fillStyle = '#8a6a30'; ctx.fillRect(-2.2, -3.5, 0.8, 7); ctx.fillRect(1.6, -3.5, 0.8, 7);
       ctx.fillStyle = '#d8b858'; ctx.fillRect(-5.6, -1, 0.8, 1.4); ctx.fillRect(4.8, 0.4, 0.9, 1.2);
     } else if (look === 'bale') {
-      ctx.fillStyle = '#8a6a8a'; ctx.fillRect(-4.5, -3, 9, 6); ctx.fillStyle = '#a888a8'; ctx.fillRect(-4.5, -3, 9, 1.6);
+      const bc_ = G_.c || '#8a6a8a';
+      ctx.fillStyle = bc_; ctx.fillRect(-4.5, -3, 9, 6); ctx.fillStyle = shadeHex(bc_, 0.2); ctx.fillRect(-4.5, -3, 9, 1.6);
       ctx.fillStyle = '#4a3a2a'; ctx.fillRect(-2, -3, 0.8, 6); ctx.fillRect(1.6, -3, 0.8, 6);
     } else {
       ctx.fillStyle = '#7a5434'; ctx.fillRect(-4.5, -4, 9, 8); ctx.fillStyle = '#9a7048'; ctx.fillRect(-4.5, -4, 9, 1.8);
       ctx.strokeStyle = '#4a3020'; ctx.lineWidth = 0.7; ctx.strokeRect(-4.5, -4, 9, 8); ctx.beginPath(); ctx.moveTo(-4.5, -4); ctx.lineTo(4.5, 4); ctx.stroke();
       if (g === 'meds') { ctx.fillStyle = '#c02a20'; ctx.fillRect(-1, -2.4, 2, 5); ctx.fillRect(-2.5, -0.9, 5, 2); }
+      else if (G_ && G_.c) { ctx.fillStyle = G_.c; ctx.fillRect(-2.4, -1.4, 4.8, 3); }   // malın etiketi
     }
     ctx.restore();
   },

@@ -116,7 +116,7 @@ module.exports = {
         const T = TH.town('longhorn'), T2 = TH.town('cedarfalls');
         const gs = T.buildings.find(b => b.type === 'general');
         if (gs.shut) G.devSetShut(gs, false);
-        G.biz.push({ bid: gs.id, type: 'general', town: T.id, stock: 0, cash: 0, mgr: G.newManager(), since: G.day, bank: false, total: 0, last: 0 });
+        G.biz.push(G.bizNew({ bid: gs.id, type: 'general', town: T.id }));
         const S0 = G.story, shut2 = T2.buildings.filter(b => b.shut).length; G.story = { on: true, done: false, town: T2.id };
         // oyuncunun içinde durduğu bina (beklerken, uyurken) kapanmaz; çıkınca sonraki yılda kapanır
         const hb = G.devClosable(T, true)[0];
