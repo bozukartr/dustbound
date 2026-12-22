@@ -18,7 +18,7 @@ module.exports = {
       const r = await p.evaluate(() => QUIET(() => {
         const z = Z, L = G.staffPool(z), M = G.staffPool(z), roles = new Set(L.map(c => c.role)); const s = G.staffHire(z, L[0]), out = { same: L.map(c => c.name).join() === M.map(c => c.name).join(), n: L.length, roles: roles.size, gone: !G.staffPool(z).some(c => c.name === s.name) };
         const m0 = s.mood; for (let i = 0; i < 6; i++) G.staffDaily(z); G.staffWage(z, s, s.w * 1.6); const m1 = s.mood; for (let i = 0; i < 12; i++) G.staffDaily(z); const m2 = s.mood; G.staffBonus(z, s);
-        s.tr = ''; s.w = 0.1; let k = 0; const rr = Math.random; Math.random = () => 0.2; for (; k < 60 && z.staff.includes(s); k++) G.staffDaily(z); Math.random = rr; return Object.assign(out, { m0, m1, m2, quit: k }); }));
+        s.tr = ''; s.w = 0.1; s.sick = 0; let k = 0; const rr = Math.random; Math.random = () => 0.2; for (; k < 60 && z.staff.includes(s); k++) G.staffDaily(z); Math.random = rr; return Object.assign(out, { m0, m1, m2, quit: k }); }));
       t.ok(r.same && r.n >= 4 && r.roles >= 3 && r.gone, 'aday listesi', r); t.ok(r.m2 > r.m1, 'iyi ücret morali yükseltir', r); t.ok(r.quit < 60, 'boğaz tokluğuna çalışmaz, ayrılır', r.quit);
     });
 

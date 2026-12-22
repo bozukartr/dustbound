@@ -254,6 +254,7 @@ const BizFurnUse = {
    gibi demirbaşlar yerinde kalır; çalışanın yeri ('@' ya da plan.at) ve arka ofisin kapısı hep ulaşılır kalmalıdır. */
 const BIZ_O = {};
 for (const k in BIZ_EQ) if (INT_KEY[k] >= O.TILL) BIZ_O[INT_KEY[k]] = k;
+const BIZ_TALL = 'γδζθκξσsiOk';   // arkasındaki karoyu örten yüksek eşyalar
 const BizDeco = {
   /* Düzenlenebilir plan: ilk seferde dükkânın dünyadaki gerçek düzeninden kopyalanır (tezgâhın arkasına açılan geçit gibi
      plandan sonra kaldırılan eşyalar da boş sayılır) */
@@ -328,6 +329,10 @@ const BizDeco = {
       if (this.heCheck(E).why) continue;
       const side = x === 1 || x === b.w - 2 ? 1 : 0, back = y === 1 ? 1 : 0, till = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dx, dy]) => 'CRK'.includes(this.heCell(P, x + dx, y + dy)));
       let s = hash2(x, y, z.bid) * 0.5;
+      // yüksek eşya arkasındakini gizler: önüne (güneyine) başka eşya gelmesin, kendisi de bir eşyanın önüne konmasın
+      const N = this.heCell(P, x, y - 1), S = this.heCell(P, x, y + 1);
+      if (BIZ_TALL.includes(k) && y > 1) { if (!'.@'.includes(N)) s -= 4; if (y >= F) s -= 1.5; }
+      if (y < F && BIZ_TALL.includes(S)) s -= 3;
       if (wall) s += back * 4 + side * 1.5; else if (c === 'make') s += side * 2.5 + back * 2 + (y < F ? 0.5 : 0); else if (c === 'till') s += (till ? 3 : 0) + (y > 1 ? 0.5 : 0); else if (c === 'show') s += side * 2 + (y >= F - 1 ? 1.5 : 0); else if (c === 'store') s += side * 2 + back; else s += side * 1.2 + (y >= F ? 0.8 : 0);
       out.push([s, x, y]);
     }
