@@ -78,7 +78,7 @@ const InteractMarks = {
   /* sıradan kasabalı (selam, sohbet): öbür kişiler (hikâyenin kişileri, korumalar, olaylar, ödül hedefleri, yaralı,
      bağlı, teslim olmuş ya da ölü) önemli sayılır */
   plainNpc(e) {
-    return !(e.quest || e.storyNpc || e.guard || e.servant || e.eventType || e.bountyId || e.role === 'hunter' || e.role === 'nomad' || e.dead || e.bound || e.state === 'surrender');
+    return !(e.quest || e.guard || e.servant || e.eventType || e.bountyId || e.role === 'hunter' || e.role === 'nomad' || e.dead || e.bound || e.state === 'surrender');
   },
   /* simge dünyada nerede: varlıkta başının üstü, karoda nesnenin üstü, kapıda kapının üstü */
   anchor(s) {
@@ -97,7 +97,7 @@ const InteractMarks = {
     if (UI.isModal() || UI.state === 'fade' || UI.mapShown()) return true;
     if (P.riding || P.carry || P.passenger || P.aiming || P.deadeye || P.rope) return true;
     if (G.law && G.law.level > 0) return true;
-    return !!(G.storyTalking && G.storyTalking());
+    return !!(G.tk && G.tk.ask);
   },
   /* çatışma: yakında saldıran biri ya da saldırgan hayvan */
   fight() {
@@ -113,8 +113,7 @@ const InteractMarks = {
   scan() {
     const P = G.player, W = G.world, now = this.now;
     this.busy = this.fight();
-    const quest = G.story?.on && !G.story.done;
-    const cands = this.busy || (!quest && P.sprinting) ? null : G.findInteraction(quest ? IMARK.SCAN : IMARK.NEAR);
+    const cands = this.busy || P.sprinting ? null : G.findInteraction(IMARK.NEAR);
     const pIn = W.indoorPx(P.x, P.y), pb = W.bid[(P.y >> 4) * WW + (P.x >> 4)];
     const C = G.cam, mx = 14;
     const seen = new Set(), took = [];
@@ -126,7 +125,7 @@ const InteractMarks = {
       const d = dist(P.x, P.y, c.x, c.y);
       const all = UI.allActs(c);
       if (!all.length) continue;
-      const gi = G.qPromptGoal({ x: c.x, y: c.y, actions: all }), q = gi >= 0, A = this.pick(c, all, gi);
+      const gi = -1, q = gi >= 0, A = this.pick(c, all, gi);
       if (!A) continue;
       // menzil türüne göre; görevin hedefi her zaman tarama menzilinde
       if (!q) {
@@ -170,7 +169,7 @@ const InteractMarks = {
     // Ağaç kesme istemi HUD'da zaten var. Gövdenin üstüne ikinci bir Q çizme.
     if (!cur || cur.key == null || cur.riding || cur.far || cur.actions[0]?.chop) return null;
     let s = this.st.get(cur.key);
-    const all = UI.allActs(cur), gi = G.qPromptGoal({ x: cur.x, y: cur.y, actions: all }), A = this.pick(cur, all, gi);
+    const all = UI.allActs(cur), gi = -1, A = this.pick(cur, all, gi);
     if (!A) return null;
     if (gi < 0 && !UI.workTarget && !UI.holdTarget && (G.player.mv > .15 || G.player.sprinting || InteractionGuide.known(A))) return null;
     const act = A.n;

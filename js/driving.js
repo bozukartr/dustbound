@@ -159,7 +159,7 @@ Object.assign(Player.prototype, {
       const dx = e.x - h.x, dy = e.y - h.y, f = dx * c + dy * s, l = -dx * s + dy * c;
       if (f < -6 || f > 13 || Math.abs(l) > hw) continue;
       if (e.kind === 'animal') { if (v > 80) e.hurt(12 + (v - 80) * 0.3, 'player'); continue; }
-      if (e.quest === 'mentor' || e.quest === 'kin') continue;
+      if (e.tale === 'silas' || e.tale === 'edith') continue;
       if (!e.hostile && !e.bound && !['bandit', 'hunter', 'target'].includes(e.role) && G.npcBump(e, h)) { h.vf *= 0.55; h.spd = Math.abs(h.vf); continue; }
       if (v < 80) continue;
       G.trampled(e, h, 14 + (v - 80) * 0.3);

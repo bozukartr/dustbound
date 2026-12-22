@@ -41,7 +41,7 @@ const FeudSystems = {
     const near = (e) => dist2(e.x, e.y, P.x, P.y) < FEUD.R * FEUD.R;
     for (const a of ents) {
       // yırtıcı: boşta ya da gezinirken menzilindeki bir avı seçer
-      if (a.kind !== 'animal' || a.dead || a.bound || a.legend || a.storyCoy || !near(a)) continue;
+      if (a.kind !== 'animal' || a.dead || a.bound || a.legend || !near(a)) continue;
       const D = FEUD.PRED[a.type];
       if (!D || (a.state !== 'idle' && a.state !== 'wander') || (a.huntCd = (a.huntCd || 0) - 1) > 0) continue;
       if (Math.random() > D.p[night ? 1 : 0]) continue;
@@ -50,7 +50,7 @@ const FeudSystems = {
     }
     // haydut: yoldan geçen yaya yolcuyu soyar
     for (const b of ents) {
-      if (b.kind !== 'npc' || b.role !== 'bandit' || !b.hostile || b.aggro || b.dead || b.bound || b.feud || b.mounted || b.quest || b.event || b.storyNpc || !near(b)) continue;
+      if (b.kind !== 'npc' || b.role !== 'bandit' || !b.hostile || b.aggro || b.dead || b.bound || b.feud || b.mounted || b.quest || b.event || !near(b)) continue;
       if ((b.robCd || 0) > this.t || Math.random() > FEUD.ROB_P) continue;
       let v = null, vd = FEUD.ROB_R;
       for (const e of ents) {
@@ -78,8 +78,8 @@ const FeudSystems = {
     for (const e of this.ents) {
       if (e === a || e.dead || e.remove || e.hide || e.bound) continue;
       let ok = false;
-      if (e.kind === 'animal') ok = D.prey.includes(e.type) && !e.legend && !e.storyCoy && !(e.def.owned && !night && a.type !== 'coyote');
-      else if (e.kind === 'npc') ok = D.npc && (night || chance(0.35)) && FEUD.NPC_PREY.has(e.role) && !e.hostile && !e.mounted && !e.quest && !e.keep && !e.guard && !e.storyNpc && !e.event && !W.townAt(e.x, e.y, 6) && !W.indoorPx(e.x, e.y);
+      if (e.kind === 'animal') ok = D.prey.includes(e.type) && !e.legend && !(e.def.owned && !night && a.type !== 'coyote');
+      else if (e.kind === 'npc') ok = D.npc && (night || chance(0.35)) && FEUD.NPC_PREY.has(e.role) && !e.hostile && !e.mounted && !e.quest && !e.keep && !e.guard && !e.event && !W.townAt(e.x, e.y, 6) && !W.indoorPx(e.x, e.y);
       if (!ok) continue;
       const d = dist(e.x, e.y, a.x, a.y);
       if (d < bd) { bd = d; best = e; }

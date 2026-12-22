@@ -140,6 +140,8 @@ const ITEMS = {
   hl_musicbox:  { n: 'Ceviz Müzik Kutusu', c: 'heirloom', p: 0, i: '🎶', max: 1, heir: 1, d: 'Kapağı açılınca hüzünlü bir ninni çalan oymalı ceviz kutu. Kuzey ormanlarındaki münzevi onu yıllarca dinlemiş.' },
   hl_brooch:    { n: 'Yakut Broş', c: 'heirloom', p: 0, i: '💎', max: 1, heir: 1, d: 'Ortasında güvercin kanı bir yakut olan altın broş. Bir madenci onu terk edilmiş gümüş madeninin galerilerine saklamış.' },
   hl_cufflinks: { n: 'Armalı Kol Düğmeleri', c: 'heirloom', p: 0, i: '✨', max: 1, heir: 1, d: 'Ashcombe armalı bir çift altın kol düğmesi. Çetenin reisi asılmadan önce onları darağacının direğindeki bir oyuğa saklamış.' },
+  // hikâye (js/tale.js): postadan çıkan oyuncak; satılmaz
+  tale_horse:   { n: 'Tahta At', c: 'heirloom', p: 0, i: '🐴', max: 1, tale: 1, d: 'Elle oyulmuş küçük bir at. Bir bacağı kırılmış, sonra yapıştırılmış.' },
   // ---- Aletler
   bedroll:      { n: 'Uyku Tulumu', c: 'tool', p: 4.25, i: '🛏️', max: 1, d: 'Vahşi doğada kamp kurmanı sağlar.' },
   fishing_rod:  { n: 'Olta', c: 'tool', p: 2.1, i: '🎣', max: 1, d: 'Su kenarında balık tutmanı sağlar.' },
@@ -1447,7 +1449,7 @@ const BANK = {
 /* ---- Başarımlar (perk içerir) ---- */
 const ACHIEVEMENTS = [
   { id: 'begin',     n: 'Yeni Bir Hayat',        d: 'Batıda yeni bir hayata başla.', perk: '' },
-  { id: 'story',     n: 'Sully\'nin Senedi',      d: 'Çiftçi Çocuğu\'nun hikâyesini tamamla ve tapuyu sahibine geri ver.', perk: '' },
+  { id: 'story',     n: 'Geriye Kalan İsim',       d: 'Tepedeki ateşin başına otur ve isminin hikâyesini dinle.', perk: '' },
   { id: 'story_outlaw', n: 'Son İş',             d: 'Kanun Kaçağı\'nın hikâyesini tamamla ve çeteyle hesabını kapat.', perk: '' },
   { id: 'story_rail', n: 'Raylar ve Toz',      d: 'Demiryolu İşçisi\'nin hikâyesini tamamla ve ekibin maaşını geri getir.', perk: '' },
   { id: 'story_trapper', n: 'Babamın Tuzakları', d: 'Tuzakçı\'nın hikâyesini tamamla ve babanı eve getir.', perk: '' },

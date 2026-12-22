@@ -82,6 +82,7 @@ const TrainRideSystems = {
     P.passenger = tr; P.vx = P.vy = 0; P.aiming = false; P.crouch = false;
     this.trainSeat();
     this.cam.x = P.x; this.cam.y = P.y;
+    if (!resume) this.qEvent('trainRide', B);
     if (!resume) UI.feed(Tr`🚂 ${B.n} trenine bindin. Yolu atlamak için ${Input.glyph('interact')} basılı tut.`);
     return true;
   },
@@ -126,7 +127,7 @@ const TrainRideSystems = {
     const run = () => { try { cb(mins); } catch (e) { console.warn(e); } };
     if (window.__testNoCine || typeof Cinema === 'undefined' || !Cinema.has('trip_train')) { UI.fade(run, Tr`${B.n} yolunda...`); return; }
     this.cine = true; Bubbles.clear();
-    const st = B.station, env = STORY_ENV[this.storyBiome(st.door.x, st.door.y)] || 'plains';
+    const st = B.station, env = 'plains';
     const h = (((this.clock + mins) / 60) % 24 + 24) % 24, tod = h >= 5 && h < 8 ? 'dawn' : h >= 8 && h < 17.5 ? 'day' : h >= 17.5 && h < 20.5 ? 'dusk' : 'night';
     const fin = () => { this.cine = false; run(); };
     Cinema.play('trip_train', { look: this.player.look, seed: (this.seed || 1) + (this.day || 0) * 7, env, tod, cap: { k: Tr('Trenle Yolculuk'), n: B.n, s: '' } }).then(fin, fin);   // yazı varış çekiminde (sahnenin capAt'i)

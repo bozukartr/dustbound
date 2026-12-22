@@ -38,6 +38,7 @@ const RoadEventSystems = {
       else if (ev.type === 'wreck') this.wrTick(ev);
     }
     // liste büyümesin: biten ya da çok uzakta kalan olaylar atılır (varlıkları zaten temizlenmiştir)
+    for (const ev of this.events) if ((ev.type === 'injured' || ev.type === 'snakebite') && !ev.passed) { const d = dist2(ev.x, ev.y, P.x, P.y); if (d < 150 * 150) ev.met = 1; else if (ev.met && !ev.done && d > 900 * 900) { ev.passed = 1; this.qEvent('passed'); } }
     this.events = this.events.filter(ev => !ev.gone && !(dist2(ev.x, ev.y, P.x, P.y) > 2600 * 2600 && (ev.done || !ev.type || !['kidnap', 'campfire', 'wreck'].includes(ev.type))));
   },
   /* olay NPC'lerinin kendi davranışı (NPC.update'ten; true dönerse olağan davranış atlanır) */
@@ -269,6 +270,7 @@ const RoadEventSystems = {
   cfActs(ev) {
     const s = ev.s;
     if (!s || s.dead || s.hostile || ev.st === 'trap') return [];
+    if (ev.tale) return this.taleCampActs(ev);   // hikâyenin yabancısı (js/tale.js)
     const P = this.player, sat = P.sitAt && P.sitAt.ev === ev;
     const acts = [sat ? { n: Tr('Kalk'), fn: () => this.campStand() } : { n: Tr('Ateşin Başına Otur'), fn: () => this.cfSit(ev) }];
     if (ev.offer && !ev.offer.sold) acts.push({ n: Tr`Satın Al: ${ITEMS[ev.offer.id].n} (${fmtMoney(ev.offer.price)})`, fn: () => this.cfBuy(ev) });

@@ -93,6 +93,7 @@ const GameSystems = {
   onBirthday(age) {
     if (age >= 33) this.hintOnce('aging', Tr('Yaşın ilerliyor: en yüksek dayanıklılığın artık her yıl biraz azalacak.'), 8);
     UI.toast(Tr`${age} Yaşındasın`, pick([Tr('Doğum günün kutlu olsun.'), Tr('Bir yıl daha geride kaldı.'), Tr('Batı seni yaşlandırıyor ama yıkamıyor.'), Tr('Zaman akıp gidiyor.')]), 'year');
+    this.qEvent('birthday', age);
     // yaşlılık hastalıkları
     if (age >= 62 && Math.random() < 0.15 + (age - 62) * 0.012) {
       this.sicken(30, Tr('Yaşın ilerledikçe bünyen zayıflıyor. <b>Hastalandın</b>. Bir doktora görün ya da tonik kullan.'), 8);
@@ -432,7 +433,7 @@ const GameSystems = {
       Audio_.chime();
     }
   },
-  stat(k, v) { this.stats[k] = (this.stats[k] || 0) + v; if (k === 'kills') this.scnKill(v); },
+  stat(k, v) { this.stats[k] = (this.stats[k] || 0) + v; },
   hasPerk(id) { return !!this.achieved[id]; },
   checkAchievements() {
     const S = this.stats, P = this.player;
@@ -472,7 +473,6 @@ const GameSystems = {
   earn(v, why) {
     this.player.money += v;
     this.stats.earned += v;
-    this.scnEarn(v);
     UI.feed(`💵 +${fmtMoney(v)}${why ? ' — ' + why : ''}`, 'money');
     Audio_.ui('cash');
   },
@@ -527,6 +527,7 @@ const GameSystems = {
     let [bounty, lvl, honor, name, minor] = C;
     if (type === 'livestock' && victim && victim.type === 'chicken') { bounty = 0.5; honor = -1; name = Tr('Tavuk öldürme'); }
     if (!opts.noHonor) this.addHonor(honor);
+    if (lvl > 0 || bounty > 0) this.qEvent('crime', type);
     if (lvl > 0) this.devNote(x, y, 'crime');   // kasabada işlenen suç o yıl kasabanın gelişimini yavaşlatır
     if (lvl === 0 && !minor) return;
     if (this.truce && lvl > 0) this.lawResist(name);   // şerif ofisindeki ateşkes sırasında işlenen suç ateşkesi bozar
@@ -940,6 +941,7 @@ const GameSystems = {
   },
   surrender(cop) {
     const L = this.law, P = this.player;
+    if (this.taleMercy(cop, L.bounty + (L.maskBounty || 0))) return;   // ilk hafif suç: Reddick görmezden gelir (js/tale.js)
     if (P.masked) this.identify(cop);
     if (P.riding) P.dismount();
     P.aiming = false; P.crouch = false; P.rope = null;
@@ -974,7 +976,7 @@ const GameSystems = {
         { label: Tr`Hapse Gir (${days} gün)`, fn: () => {
           UI.closeAll();
           UI.fade(() => {
-            finish(false);
+            finish(false); this.qEvent('jail');
             if (office) { P.x = office.door.x; P.y = office.door.y + 10; if (G.horse && !G.horse.dead) this.horseBeside(G.horse, P.x, P.y + 6); }
             this.advanceClock(days * 1440);
             P.hunger = Math.max(P.hunger, 45); P.thirst = Math.max(P.thirst, 45); P.energy = 80; P.clean = Math.max(0, P.clean - 25);
@@ -1165,6 +1167,7 @@ const GameSystems = {
     return null;
   },
   playPiano(b, organ) {
+    if (!organ) this.qEvent('song');
     Audio_.pianoHold = 4;
     const sc = [262, 294, 330, 349, 392, 440, 494, 523];
     const tune = organ ? [0, 4, 7, 4, 5, 4, 2, 0, 2, 4, 0] : [0, 2, 4, 4, 5, 4, 2, 0, 1, 2, 4, 2, 0];
@@ -1210,7 +1213,7 @@ const GameSystems = {
       else UI.feed(this.shopNotice(b));
       UI.curInteract = null; UI._scanT = 0;
     }
-    if (this.cine || this.storyTalking() || UI.isModal() || this.player.carry || this.player.rise || this.player.hp <= 0) return;
+    if (this.cine || (this.tk && this.tk.ask) || UI.isModal() || this.player.carry || this.player.rise || this.player.hp <= 0) return;
     this.closing.left -= dt;
     if (this.closing.left <= 0) this.leaveShop(b);
   },
@@ -1249,7 +1252,7 @@ const GameSystems = {
      Saat gelince dükkân kendiliğinden açılmaz, tezgâhtar gelince açılır. Sahibi olmayan (şerif ofisi, sahibi ölmüş,
      işletmecisi tutulmuş) ya da kasabası yüklü olmayan yapıda yalnızca saatler */
   isOpen(b) {
-    if (!this.shopHours(b)) return false;
+    if (!this.shopHours(b) || this.taleShut(b)) return false;
     return !this.keeperRun(b) || !!b.kOpen;
   },
   /* Dükkânı sahibi açıp kapatıyor mu: sahibi (kasabanın sakini) kim; yoksa null. Saniyede bir yenilenir */
@@ -1438,7 +1441,7 @@ const GameSystems = {
       // yere yığılabilir (canlı yakalanabilsin, hikâye bozulmasın)
       else {
         if (owner && owner !== this.player) hit.hurtBy = owner;   // vuranı bilsin: kaçar ya da karşılık verir (js/npcfeud.js)
-        hit.hurt(dmg, owner === this.player || (opts.guard && (hit.isLaw || hit.role === 'target' || hit.quest || hit.storyNpc)) ? 'player' : 'npc', hitBody ? 'body' : 'gun');
+        hit.hurt(dmg, owner === this.player || (opts.guard && (hit.isLaw || hit.role === 'target' || hit.quest)) ? 'player' : 'npc', hitBody ? 'body' : 'gun');
         // savunan NPC'nin vurduğu haydut ona döner
         if (opts.def && hit.kind === 'npc' && hit.hostile && !hit.dead) { hit.foe = owner; hit.foeT = 10; hit.aggro = true; }
       }
@@ -1638,7 +1641,7 @@ const GameSystems = {
   bystanderRemark(kind) {
     const P = this.player;
     const witness = this.ents.find(e => e.kind === 'npc' && e.role === 'town' && !e.remove && !e.dead &&
-      !e.hide && !e.hostile && !e.mourning && !e.quest && !e.storyNpc && !e.child &&
+      !e.hide && !e.hostile && !e.mourning && !e.quest && !e.child &&
       (e.state === 'idle' || e.state === 'walk' || e.state === 'sit') &&
       dist2(P.x,P.y,e.x,e.y) < 85*85 && !this.floorHid(e) && this.los(e.x,e.y,P.x,P.y));
     const light = kind === 'lantern';
@@ -1962,7 +1965,7 @@ const GameSystems = {
         const cleared = this.campCleared[p.pid];
         if (d < 600 && !p.spawned && !(cleared !== undefined && this.day - cleared < 3)) {
           p.spawned = true;
-          const n = this.story && this.story.camp && this.story.camp.pid === p.pid && this.story.jack !== 'delivered' ? 3 : rndi(3, 5);
+          const n = rndi(3, 5);
           for (let k = 0; k < n; k++) {
             const pos = this.findSpawnPos(p.x, p.y, 20, 70);
             if (!pos) continue;
@@ -2281,6 +2284,7 @@ const GameSystems = {
           if (own) { n.res = kr; n.staffOf = b; kr.ent = n; kr.inside = null; }
           else if (shift) n.nightClerk = true;
           if (b.type === 'church') { n.look = Object.assign({}, n.look, { coat: '#1a1a1e', hat: 'none', shirt: '#f0ece0' }); n.name = Tr('Peder ') + n.name.split(' ')[1]; }
+          this.taleStaff(n, b);   // hikâyenin insanı mı (js/tale.js)
           this.addEnt(n); b.staffNpc = n;
         } else if (!open && alive(b.staffNpc) && this.insideB !== b) {
           // kapanış: sahibi tezgâhtan kalkıp kapıdan çıkar, evine gider (kapıyı arkasından kilitler); uzaktaysa görünmeden
@@ -2577,13 +2581,13 @@ const GameSystems = {
       if (e.kind === 'prop' && e.lgClue) { add(e.x, e.y, e.label, [{ n: Tr('İzi İncele'), hold: 0.8, kneel: 'look', fn: () => this.legendClue(e) }], 1); continue; }
       // devrilmiş yük arabası (js/roadevents.js)
       if (e.kind === 'prop' && e.type === 'wreck' && e.event) { const acts = this.wrPropActs(e.event), q = this.wrPoint(e); if (acts.length) add(q[0], q[1], Tr('Devrilmiş Araba'), acts, 1); continue; }
-      // hikâyenin yerleştirdiği nesneler (kaya, sandık vb.)
-      if (e.kind === 'prop' && e.storyAct) { const acts = this.storyPropActions(e); if (acts.length) add(e.x, e.y, e.label || e.type, acts, e.big ? 1 : 4); continue; }
+      // hikâyenin yerdeki küçük eşyaları (js/tale.js)
+      if (e.kind === 'tale') { const acts = this.talePropActs(e); if (acts.length) add(e.x, e.y, e.type === 'fire' ? Tr('Ateş') : e.type === 'kinin' ? Tr('Raf') : Tr('Sönmüş Ateş'), acts, 5); continue; }
       if (e.kind === 'wagon') { this.wagonActions(e, add); continue; }
       if (e.kind === 'npc') {
         if (e.dead) continue;
         if (e.hostile && e.aggro) continue;
-        const acts = this.npcActions(e);
+        const acts = e.tale ? this.taleActs(e, this.npcActions(e)) : this.npcActions(e);   // hikâyenin insanları (js/tale.js)
         // barışçıl atlıya E'ye dokununca selam verilir; eyerden çekmek X ile açılan seçeneklerde
         if (acts.length > 1 && acts[0].pull && !e.hostile && !e.bountyId && e.role !== 'bandit' && e.role !== 'target') acts.push(acts.shift());
         if (acts.length) add(e.x, e.y, e.res ? `${e.name} · ${this.occName(e.res)} <span class="dim">(${MOODS[this.moodOf(e.res)].n})</span>` : e.role === 'hunter' ? `${e.name} · ${Tr('Ödül Avcısı')}` : e.servant ? `${e.name} · ${SERVANTS[e.servant].n}` : e.heirNpc ? `${e.name} · ${Tr('Koleksiyoncu')}` : e.guard ? `${e.name} · ${GUARD_TRAITS[e.guard.trait].n} ${Tr('Koruma')}` : e.name, acts, 3);
@@ -2678,6 +2682,7 @@ const GameSystems = {
         }
         case O.HEADSTONE: {
           const plot = W.memorialPlots?.get(i);
+          if (plot && plot.tale) { add(ox, oy, Tr('Küçük Mezar'), this.taleStoneActs(plot), 4); break; }
           if (plot) add(ox,oy,plot.register ? plot.site.n : escapeHtml(plot.records[0].name), this.memorialActions(plot,i),4);
           break;
         }
@@ -2828,9 +2833,6 @@ const GameSystems = {
     if (e.servant) return this.servantActions(e);
     if (e.heirNpc) return this.heirActions(e);   // Ashcombe yadigârlarının koleksiyoncusu (js/heirlooms.js)
     if (e.role === 'hunter') return this.hunterActions(e);
-    if (e.quest === 'mentor') return this.mentorActions(e);
-    if (e.quest === 'kin') return this.kinActions(e);
-    if (e.storyNpc) { const a = this.storyNpcActions(e); if (a) return a; }
     if (e.bizS) { const a = this.crewActs(e); if (a) return a; }   // kendi çalışanın (js/bizfirm.js)
     // fark etmemiş haydudun arkasına çömelerek sokuldun: bayılt ya da (uyuyorsa) sessizce bağla (js/npccamp.js)
     const td = this.takedownActs(e);
@@ -2902,7 +2904,7 @@ const GameSystems = {
     const ack = this.helloAck(e);   // sakin önce selam verdiyse ve karşılık bekliyorsa sevinir
     const rl = !ack && !P.masked && this.residentGreet(e);
     let joke = '';
-    if (!ack && !P.masked && !e.hostile && !e.mourning && !e.quest && !e.storyNpc) {
+    if (!ack && !P.masked && !e.hostile && !e.mourning && !e.quest) {
       if (P.crouch && !P.riding && e.state !== 'sit') joke = this.oddLine('crouch',e.id,2,Tr('Şapkanı görüyorum. Gerisini de tahmin edebiliyorum.'));
       else if (P.riding?.kind === 'horse' && P.riding.name === P.name) joke = this.oddLine('names',e.id,1,Tr('İkinizden hangisine selam verdim, ben de bilmiyorum.'));
       else joke = this.oddLine('greet',e.id,4,Tr('Bir dahakine ben selam vereyim. Sen biraz dinlen.'));
@@ -3044,13 +3046,6 @@ const GameSystems = {
   scentK(a) {
     const P = this.player, w = FX.wind, down = Math.cos(angDiff(w.a, Math.atan2(a.y - P.y, a.x - P.x)));
     return down <= 0.3 ? 1 : 1 + (down - 0.3) / 0.7 * Math.min(1.5, 0.6 + w.s * 2.5);
-  },
-  /* koku yüzünden ürken av (hikâyenin sürüsü): bir kez bildirilir */
-  scentFled(a) {
-    if (!a.storyGame || this._scentT > this.t) return;
-    this._scentT = this.t + 20;
-    UI.feed(Tr('Rüzgâr kokunu taşıdı, sürü ürktü!'), 'warn');
-    this.hintOnce('scent', Tr('Rüzgâr kokunu hayvanlara taşıdı. Görev satırında rüzgârın nereden estiği yazar: rüzgârı karşına alarak yaklaş.'), 8);
   },
   tameHorse(a, lassoed) {
     const P = this.player;
@@ -3359,7 +3354,7 @@ const GameSystems = {
       this.saveGame(true);
       UI.feed(Tr('💾 Oyun kaydedildi'));
       // uyurken saldırı
-      if (!why && where === 'camp' && this.isNight && chance(0.1) && !this.storyOn) { this.eventT = 0; UI.help(Tr('Bir ses seni uyandırdı...'), 4); }
+      if (!why && where === 'camp' && this.isNight && chance(0.1)) { this.eventT = 0; UI.help(Tr('Bir ses seni uyandırdı...'), 4); }
       this.qEvent('sleep', where);
     }, Tr`${Math.round(hours)} saat uyudun...`);
   },
@@ -3474,7 +3469,7 @@ const GameSystems = {
       if (W.pois.some(p => dist(p.x, p.y, s[0], s[1]) < (p.kind === 'camp' ? 1300 : 380))) continue;
       return { x: s[0], y: s[1] };
     }
-    const s = this.sSpot(town.cx + 1500, town.cy, 0, 300);
+    const s = this.findSpawnPos(town.cx + 1500, town.cy, 0, 300) || [town.cx + 1500, town.cy];
     return { x: s[0], y: s[1] };
   },
   /* saklı kamp haritada işaretli, ateşi yanar (yüklemede de) */
@@ -3500,8 +3495,7 @@ const GameSystems = {
     if (C0 && !C0.hideout && !C0.remove) {
       const d = dist(C0.x, C0.y, P.x, P.y);
       if (d < CAMP_OWN.near) { UI.openCamp(); return; }
-      // hikâye burada kamp istiyorsa eskisi toplanmış sayılır (oyuncu yolun ortasında geri dönmek zorunda kalmasın)
-      if (!this.storyWantsCamp()) {
+      {
         UI.feed(Tr`Kampın kurulu: ${fmtDist(d)} ${dirWord(C0.x - P.x, C0.y - P.y)}. Yenisini kurmak için önce onu topla; uzakta unutulan kampa haydutlar yerleşebilir.`, 'warn');
         return;
       }
@@ -3523,11 +3517,6 @@ const GameSystems = {
   },
   /* kurulu kendi kampın yok (saklı kamp sayılmaz: kurulan kamp onun yerine geçer) */
   campFree() { const C = this.camp; return !C || C.hideout || C.remove; },
-  storyWantsCamp() {
-    if (!this.storyOn) return false;
-    const st = this.qStep(), pv = this.qPreview();
-    return !!((st && st.ev === 'camp') || (pv && pv.ev === 'camp'));
-  },
   /* Kampı topla (kamp menüsü): uyku tulumu sende kalır, yeni kamp kurulabilir */
   packCamp() {
     const C = this.camp;
@@ -3591,8 +3580,7 @@ const GameSystems = {
   campTakeable(p) {
     if (p.kind !== 'camp' || p.gone || this.campCleared[p.pid] === undefined) return false;
     if (this.ents.some(e => e.camp === p.pid && !e.dead && !e.remove && !e.bound)) return false;
-    const S = this.story;
-    return !(S && !S.done && S.camp && S.camp.pid === p.pid);
+    return true;
   },
   /* Kampı topla (claim: kampın yoksa burası senin kampın olur): çadırlar, ateş, sandık ve fıçı kalkar; bir daha haydut gelmez */
   packBanditCamp(p, claim) {

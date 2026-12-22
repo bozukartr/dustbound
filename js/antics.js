@@ -8,7 +8,7 @@ const Antics = {
     if (p.riding || g.insideB || g.world.isWaterPx(p.x,p.y)) return [];
     const range = e => dist2(e.x,e.y,p.x,p.y);
     return g.ents.filter(e => e.kind === 'animal' && e.type === 'chicken' && !e.dead && !e.bound &&
-      !e.remove && !e.hide && !e.storyHen && !e.threat && !(e.railT > 0) && range(e) < 155**2 &&
+      !e.remove && !e.hide && !e.threat && !(e.railT > 0) && range(e) < 155**2 &&
       g.los(e.x,e.y,p.x,p.y)).sort((a,b) => range(a)-range(b)).slice(0,6);
   },
   march(g,birds) {

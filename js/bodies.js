@@ -34,7 +34,7 @@ const BodySystems = {
       return { e, r: P.r || 3.6, m: 2, fixed: false, len: 0 };
     }
     if (e.kind === 'npc') {
-      if (e.bound || e.quest || e.storyNpc || e.cine) return null;
+      if (e.bound || e.quest || e.cine) return null;
       const st = e.state;
       if (st === 'sit' || st === 'sleep' || st === 'tied' || st === 'downed' || st === 'hurt' || st === 'lassoed' || st === 'dead') return null;
       if (e.mounted) { const a = e.hAng === undefined ? e.ang : e.hAng; return { e, r: 5, m: 5, fixed: false, len: 11, c: Math.cos(a), s: Math.sin(a) }; }

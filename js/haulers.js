@@ -324,7 +324,7 @@ const HaulSystems = {
     if (this.haulers.length >= this.haulMax()) { UI.feed(Tr`En fazla ${this.haulMax()} nakliyeci tutabilirsin.`, 'warn'); return false; }
     if (!this.spend(HAUL_HIRE)) return false;
     const h = { id: 'h' + Date.now().toString(36) + rndi(0, 999), name: c.name, look: randomLook(c.sex, new RNG(c.seed)), trait: c.trait, x: b.door.x + 20, y: b.door.y + 26, state: 'idle', waitT: 0, cargo: [], unpaid: 0, since: this.day };
-    this.haulers.push(h);
+    this.haulers.push(h); this.qEvent('hired', { h, b });   // ilki Mateo Reyes'tir (js/tale.js)
     UI.toast(Tr('Nakliyeci Tutuldu'), Tr`${h.name} (${HAUL_TRAITS[h.trait].n}) işe başladı. İşletmelerini kendi dolaşıp mal getirecek.`, 'ok');
     // ilk nakliyeci: toptancının getirdiği dükkânlar artık ondan mal bekler
     if (this.haulers.length === 1) for (const z of this.biz) if (z.src === 'auto') z.src = 'haul';

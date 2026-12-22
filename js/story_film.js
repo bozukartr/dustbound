@@ -20,6 +20,11 @@ const STORY_CAST = {
   silas: { sex: 'm', skin: '#c08f69', hair: '#a8a298', hairStyle: 0, beard: 4, beardLen: 0.75, hat: 'wide', hatCol: '#2c241c', coat: '#3f382e', shirt: '#9a8d74', pants: '#2a251f', eyes: '#4a5a5e', coatLen: 0.9 },
   reddick76: { sex: 'm', skin: '#c08a68', hair: '#4a3a2c', hairStyle: 0, beard: 6, beardLen: 0.8, hat: 'boss', hatCol: '#1c1814', coat: '#26272c', shirt: '#8a8272', pants: '#22211f', eyes: '#5a6a72', coatLen: 1 },
   reddick: { sex: 'm', skin: '#b98662', hair: '#c4beb2', hairStyle: 0, beard: 6, beardLen: 1, hat: 'boss', hatCol: '#1c1814', coat: '#2e2f35', shirt: '#a49a86', pants: '#26241f', eyes: '#5a6a72', coatLen: 0.6 },
+  garrick: { sex: 'm', skin: '#dcb290', hair: '#b9b2a6', hairStyle: 6, beard: 5, beardLen: 0.8, hat: 'none', hatCol: '#1a1614', coat: '#23262e', shirt: '#e6e1d6', pants: '#22242a', eyes: '#5d6a74', coatLen: 0.8 },
+  marsh: { sex: 'f', skin: '#e0b896', hair: '#5a4030', hairStyle: 2, beard: 0, hat: 'none', hatCol: '#3a2a1e', coat: '#4b5560', shirt: '#eae5da', pants: '#363b42', eyes: '#5a7a5a', coatLen: 1 },
+  oakes: { sex: 'm', skin: '#dbb497', hair: '#e2ded4', hairStyle: 9, beard: 7, beardLen: 0.7, hat: 'none', hatCol: '#1a1614', coat: '#17171b', shirt: '#eeeade', pants: '#17171b', eyes: '#7a92a4', coatLen: 1 },
+  reyes: { sex: 'm', skin: '#a8734c', hair: '#5f5850', hairStyle: 0, beard: 6, beardLen: 0.7, hat: 'straw', hatCol: '#c0a878', coat: '#6e4630', shirt: '#cfc3a6', pants: '#3c3226', eyes: '#3a2a1a', coatLen: 0 },
+  edith: { sex: 'f', skin: '#e2bd9e', hair: '#b8b0a6', hairStyle: 6, beard: 0, hat: 'bonnet', hatCol: '#5a4a56', coat: '#54424f', shirt: '#e4dccf', pants: '#3a2f38', eyes: '#6a7a8a', coatLen: 1 },
   farmwife: { sex: 'f', skin: '#d8ab86', hair: '#7a5232', hairStyle: 2, beard: 0, hat: 'none', hatCol: '#d8c8a8', coat: '#5d4a44', shirt: '#d9cdb6', pants: '#4a3a34', eyes: '#5a7a4a', coatLen: 1 },
 };
 (() => {

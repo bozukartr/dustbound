@@ -182,6 +182,7 @@ const RuinSystems = {
     return [{ n: Tr('Kilidi Yokla'), fn: () => UI.feed(Tr('Sağlam bir kilit. Maymuncuk olmadan açılmaz.'), 'warn') }];
   },
   ruinPiano() {
+    this.qEvent('song');
     const sc = [262, 277, 311, 349, 370, 415, 466, 523];
     [0, 2, 4, 3, 5, 1, 2, 0].forEach((n, k) => setTimeout(() => Audio_.pluck(sc[n] * (0.97 + Math.random() * 0.06), 0.1), k * 260));
     UI.feed(Tr('🎵 Akordu çoktan kaçmış piyanodan yamuk bir türkü döküldü.'));
@@ -195,7 +196,7 @@ const RuinSystems = {
     if (o === O.RUBBLE) return this.rubbleDone(b, key, S);
     let L = ruin ? this.ruinLootAt(b, key) : this.officeLoot(b, o, key);
     if (!L) L = this.junkLoot(S.j, key);
-    if (off) this.officeTheft(b, key);
+    if (off) { this.officeTheft(b, key); this.qEvent('office', b); }
     const got = this.giveLoot(L, ruin ? Tr('Harabe') : Tr('Hırsızlık'));
     this.searchFx(o, key);
     const where = S.l;

@@ -218,6 +218,8 @@
         if (e.kind === 'crate' || e.kind === 'pelt') { rec.log.length = mark; S.cap.push({ k: 'load', M: null, it: e, by: null }); }
         // yere konmuş fener ve mezar (js/groundwork.js), yere düşen silah: 3B model
         if (e.kind === 'lamp' || e.kind === 'grave' || e.kind === 'gun') { rec.log.length = mark; S.cap.push({ k: e.kind, e, M: null, x: e.x, y: e.y, ang: e.ang }); }
+        // hikâyenin küçük eşyaları (js/tale.js)
+        if (e.kind === 'tale') { rec.log.length = mark; S.cap.push({ k: 'tale', e, M: null, x: e.x, y: e.y, ang: e.ang }); }
         // oyuncunun kampı: taş halka, odunlar, alev, çadır ve oturak kütüğü 3B model (ışığı lightsOf'ta)
         if (e.kind === 'camp') { rec.log.length = mark; S.cap.push({ k: 'campsite', M: null, x: e.x, y: e.y }); }
         // otomobil: gövdesi 3B; sürücü (2D'de tentenin altında gizli) ön koltukta oturur; oyuncu nişan alırken 2D çizim onu zaten verdi
@@ -1376,6 +1378,9 @@
         out.push({ mesh, bones: B });
       } else if (c.k === 'grave') { grave3D(K, c.e, X, terrainZ, Z);
       } else if (c.k === 'gun') { gunDrop3D(K, c.e, X, fz(wx, wy), Z, t);
+      } else if (c.k === 'tale') {
+        const mesh = meshFor('tale|' + c.e.type + '|' + (c.e.n || 0), () => { const m = new Mesh(3000); c.e.build3(m, D3); return m; }), B = bones();
+        B.set(M4.mul(M4.translate(X, fz(wx, wy) + (c.e.z || 0), Z), M4.rotY(-(c.e.ang || 0))), 0); next(); out.push({ mesh, bones: B });
       } else if (c.k === 'campsite') {
         const mesh = meshFor('campsite', () => { const m = new Mesh(3000); P3.campsite(m); return m; });
         const B = bones(); B.set(M4.translate(X, terrainZ, Z), 0); next();
@@ -1623,6 +1628,7 @@
       else if (L.type === 'beacon') { if (night) add(L.x, L.y, 76, L.r, [1.0, 0.92, 0.6], nk); }
     }
     // oyuncunun kampının ve göçebe kamplarının ateşi (Melez çizimdeki gibi; kampın ateşi kurulduğu anda yanar)
+    for (const e of g.ents) if (e.kind === 'tale' && e.lit && !e.remove) add(e.x, e.y, 8 + fz(e.x, e.y), 118 * Juice.flicker(e.id, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
     if (g.camp) add(g.camp.x, g.camp.y, 8 + fz(g.camp.x, g.camp.y), (g.camp.stokedUntil > g.clock ? 148 : 96) * 1.2 * Juice.flicker(3.1, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
     if (g.evFires) for (const [fx, fy] of g.evFires()) add(fx, fy, 8 + fz(fx, fy), 96 * 1.2 * Juice.flicker(fx * 0.37 + fy, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);   // yol kenarındaki yabancının ateşi
     if (g.nomads) for (const c of g.nomads) if (c.spawned) add(c.x, c.y, 8 + fz(c.x, c.y), 100 * 1.2, [1.0, 0.6, 0.28], 0.4 + nk);
@@ -2663,14 +2669,6 @@
         X.strokeStyle = HP.bad ? 'rgba(230,80,60,0.9)' : 'rgba(240,220,140,0.9)'; X.lineWidth = 1; X.setLineDash([3, 2]);
         const ax = HP.tx * TS + 0.5, ay = HP.ty * TS + 0.5, bx = ax + HOME_FW * TS - 1, by = ay + HOME_FH * TS - 1;
         X.beginPath(); X.moveTo(ax, ay); X.lineTo(bx, ay); X.lineTo(bx, by); X.lineTo(ax, by); X.closePath(); X.stroke(); X.setLineDash([]);
-      }
-      const qm = g.questMark && g.questMark();
-      if (qm && !g.storyTalking() && onView(qm.x, qm.y, 10)) {
-        const bb = Math.sin(g.t * 4) * 1.5, y = qm.y - (qm.kind ? 20 : 12) + bb;
-        base(qm.x, qm.y);
-        X.fillStyle = 'rgba(0,0,0,0.5)'; X.beginPath(); X.moveTo(qm.x, y - 5); X.lineTo(qm.x + 4.5, y); X.lineTo(qm.x, y + 5); X.lineTo(qm.x - 4.5, y); X.fill();
-        X.fillStyle = '#f0c040'; X.beginPath(); X.moveTo(qm.x, y - 4); X.lineTo(qm.x + 3.5, y); X.lineTo(qm.x, y + 4); X.lineTo(qm.x - 3.5, y); X.fill();
-        base(null);
       }
       const wp = g.waypoint;
       if (wp && onView(wp.x, wp.y, 0)) {

@@ -222,7 +222,7 @@ const UI = {
       const items = spec.build ? spec.build(m) : spec.items;
       m.items = items;
       // görev rehberi: görevi ilerleten seçenek parlar; menü (ve sekme) onun üstünde açılır (pref)
-      const goals = items.map(it => !it.header && !it.html && !it.disabled && typeof G.qGoal === 'function' && G.qGoal(it));
+      const goals = items.map(() => false);
       const g0 = goals.indexOf(true);
       const keyed = focusKey == null ? -1 : items.findIndex(it => it.focusKey === focusKey);
       const prevI = keyed >= 0 ? keyed : m.focusEl ? +m.focusEl.dataset.i : (spec.focus || 0);
@@ -237,11 +237,10 @@ const UI = {
       }
       const sub = spec.sub ? (typeof spec.sub === 'function' ? spec.sub(m) : spec.sub) : '';
       let h = `<div class="p-head${wl ? ' has-wallet' : ''}${spec.purse ? ' has-purse' : ''}">${wl}<div class="p-title">${spec.title}</div>${sub ? `<div class="p-sub">${sub}</div>` : ''}</div>`;
-      if (spec.tabs) h += `<div class="p-tabs">${Input.glyph('tabL')}${spec.tabs.map((t, i) => `<span class="tab ${i === m.tab ? 'on' : ''}${i !== m.tab && spec.tabGoal && spec.tabGoal(i) ? ' q-goal' : ''}" data-tab="${i}">${t}</span>`).join('')}${Input.glyph('tabR')}</div>`;
+      if (spec.tabs) h += `<div class="p-tabs">${Input.glyph('tabL')}${spec.tabs.map((t, i) => `<span class="tab ${i === m.tab ? 'on' : ''}" data-tab="${i}">${t}</span>`).join('')}${Input.glyph('tabR')}</div>`;
       // listHead: listenin üstünde kaymayan sütun başlığı (dükkânda Sende / Fiyat)
       const cap = spec.listHead ? spec.listHead(m) : '';
       h += `<div class="p-body">${cap ? `<div class="p-main"><div class="p-cap">${cap}</div>` : ''}<div class="p-list scroll">`;
-      if (g0 >= 0) h += `<div class="p-quest">${G.questBanner()}</div>`;
       items.forEach((it, i) => {
         if (it.header) { h += `<div class="p-hdr">${it.header}</div>`; return; }
         if (it.html) { h += `<div class="p-html">${it.html}</div>`; return; }
@@ -420,20 +419,38 @@ const UI = {
     if (Input.device === 'kb') return this.coach('wheel', '<b>' + Tr('Silah Çarkı') + '</b> · ' + Tr`${Input.glyph('wheel')} kısa bas: yumruk / son silah • Basılı tut, fareyle seç ve bırak.`, 6);
     return this.coach('wheel', Tr`<b>Silah Çarkı</b> için ${Input.glyph('wheel')} tuşuna bas. Seçimini yapmak için tekrar bas.`, 6); },
   coachAim(dur = 5) { return this.coach('aim', Tr`<b>Nişan almak</b> için ${Input.glyph('aim')} basılı tut — atışların çok daha isabetli olur`, dur); },
-  /* görev adımı ateş etmeyi istiyor: önce silahı eline almak (çark), sonra nişan ipucu; adım değişince vazgeçilir */
-  coachStep() {
-    const C = this.coachFor, P = G.player;
-    if (!C || !P || G.state !== 'play') return;
-    if (G.qStep() !== C.st || this.coachLearned(C.k)) { this.coachFor = null; return; }
-    if (P.W.clip || P.weapon === 'bow') { if (this.coachAim(7)) this.coachFor = null; }
-    else if (!this.coachLearned('wheel')) this.coachWheel();
-  },
   subtitle(name, text, dur = 3, self, hint) {
     const s = this.el.sub;
     s.innerHTML = `<span class="sn ${self ? 'self' : ''}">${escapeHtml(name)}:</span> ${escapeHtml(text)}${hint ? `<span class="sub-skip">${hint}</span>` : ''}`;
-    s.classList.remove('hidden');
+    s.classList.remove('hidden', 'soft');
     clearTimeout(this._subT);
     this._subT = setTimeout(() => s.classList.add('hidden'), dur * 1000);
+  },
+  /* Uzaktan duyulan ses (Silas) ve oyuncunun aklından geçen: altyazının sade, italik hâli; ad ancak tanınınca yazılır */
+  taleVoice(name, text, dur, cls = 'vo') {
+    const s = this.el.sub;
+    s.innerHTML = `<span class="tv ${cls}">${name ? `<b>${escapeHtml(name)}</b>` : ''}${escapeHtml(text)}</span>`;
+    s.classList.add('soft'); s.classList.remove('hidden');
+    clearTimeout(this._subT);
+    this._subT = setTimeout(() => { s.classList.add('hidden'); s.classList.remove('soft'); }, dur * 1000);
+  },
+  /* Konuşma seçenekleri: ekranın altında, dünya durmaz. L: [{ t, fn }] ya da null (kapat); hold: gizle ama sakla */
+  taleAsk(L, hold, sel) {
+    let el = this._ask;
+    if (!L) { if (el) { el.classList.remove('on'); if (!hold) el._L = null; } return; }
+    if (!el) { el = this._ask = el_('div', ''); el.id = 'tale-ask'; document.body.appendChild(el); }
+    if (el._L !== L || sel !== undefined) {
+      el._L = L; const kb = Input.device === 'kb';
+      el.innerHTML = L.map((o, i) => `<button type="button" class="${i === sel ? 'on' : ''}" data-i="${i}">${kb ? `<i>${i + 1}</i>` : ''}<span>${escapeHtml(o.t)}</span></button>`).join('');
+      $$('button', el).forEach(n => { n.addEventListener('pointerdown', (e) => { e.stopPropagation(); }); n.onclick = (e) => { e.stopPropagation(); const o = el._L && el._L[+n.dataset.i]; if (o) o.fn(); }; });
+    }
+    el.classList.add('on');
+  },
+  /* Kâğıt: ekranın sağında kısa süre durur, oyunu durdurmaz; Günlük → İsimler'den yeniden okunur */
+  taleCard(title, html, dur = 9) {
+    let el = this._card; if (!el) { el = this._card = el_('div', ''); el.id = 'tale-card'; document.body.appendChild(el); el.onclick = () => el.classList.remove('on'); }
+    el.innerHTML = `<h4>${escapeHtml(title)}</h4><p>${html}</p>`; el.classList.add('on');
+    clearTimeout(this._cardT); this._cardT = setTimeout(() => el.classList.remove('on'), Math.max(dur, 4 + html.length * 0.045) * 1000);
   },
   locationTitle(name, sub) {
     const l = this.el.loc;
@@ -649,12 +666,6 @@ const UI = {
     }
     const ha = Math.round((G.hour - 12) * 30) / 2;   // yarım derecelik adımla (iki oyun dakikası)
     if (ev._ha !== ha) { ev._ha = ha; ev.style.setProperty('--ha', ha + 'deg'); }
-    // görev izleyicide hedefe uzaklık
-    const hq = this.cache.hq || (this.cache.hq = $('#hud-quest'));
-    if (!hq.classList.contains('hidden')) {
-      const de = hq.querySelector('.hq-d'), qm = G.questMark();
-      if (de) { const d = qm ? dist(P.x, P.y, qm.x, qm.y) : 0, t = d > 70 ? fmtDist(d) : ''; if (de._t !== t) { de._t = t; de.textContent = t; } }
-    }
     // aranma
     const L = G.law;
     const wz = this.cache.wz || (this.cache.wz = $('#hud-wanted'));
@@ -735,7 +746,6 @@ const UI = {
     this.setText('w-key', `${Input.glyph('wheel')} ${Tr('Çark')}`);
     const kw = !this.coachLearned('wheel'), wl = kw && P.weapons.size > 1;
     if (this._wl !== wl + '|' + kw) { this._wl = wl + '|' + kw; const wc = $('#weapon-hud'); wc.classList.toggle('learn', wl); wc.classList.toggle('kw', kw); }
-    this.coachStep();
     // ilk oyunda: bir süre sonra çark bir kez hatırlatılır
     if (wl && !this._coachW0 && G.state === 'play' && (this._coachPlay = (this._coachPlay || 0) + 0.1) > 45) { this._coachW0 = true; this.coachWheel(); }
     // efektler
@@ -878,7 +888,7 @@ const UI = {
       const ea = this.eActs(shown), wa = this.wActs(shown), all = this.allActs(shown), qa = this.qAct(shown), mf = this.menuFirst(shown);
       const a0 = mf ? null : ea[0], w0 = wa[0];
       // görev rehberi: görevi ilerleten eylem işaretlenir; doğrudan ulaşılmayan bir seçenekse adı istemde yazar
-      if (shown._qgT === undefined || G.t - shown._qgT > 0.25) { shown._qgT = G.t; shown._qg = G.qPromptGoal({ x: shown.x, y: shown.y, actions: all }); shown._qq = !!qa && G.qPromptGoal({ x: shown.x, y: shown.y, actions: [qa] }) === 0; }
+      shown._qg = -1; shown._qq = false;
       const ga = shown._qg >= 0 ? all[shown._qg] : null;
       const title = `<div class="prompt-title">${shown.label}</div>`;
       // Öğrenilen satırı gizlemek hedefi, düğmeleri ve menüdeki seçenekleri değiştirmez.
@@ -1003,7 +1013,7 @@ const UI = {
      seçilince kararmayla yapılır; koşulu tutmuyorsa (ör. gizlice bayıltma fark edilince) yapılmaz */
   contextMenu(it, list) {
     // peek: menü bu seçenekte açılır (at üstünde yakındakiyle ilk eylem); görevi ilerleten seçenek varsa o
-    const acts = list || this.allActs(it), pa = it.peek && !acts.some(a => G.qGoal(a)) ? it.actions[it.peek] : null;
+    const acts = list || this.allActs(it), pa = it.peek ? it.actions[it.peek] : null;
     this.menu({
       title: it.label, cls: 'context', items: acts.map(a => ({
         label: a.n, qe: a.qe, qn: a.qn, cls: a === pa ? 'pref' : '', fn: () => {
@@ -1145,12 +1155,6 @@ const UI = {
     if (G.activeBounty && !G.activeBounty.done && G.activeBounty.status !== 'carried') icon(G.activeBounty.bx || G.activeBounty.x, G.activeBounty.by || G.activeBounty.y, 'skull', '#fff', 'rgba(150,20,20,0.95)', 15, true);
     if (G.firm && G.firm.con.length) for (const c of G.conActive()) { const b = G.conBuilding(c); if (b) icon(b.door.x, b.door.y, 'crate', '#f6e2a0', 'rgba(120,60,20,0.95)', 14); }   // sözleşmenin teslim yeri
     if (G.waypoint) icon(G.waypoint.x, G.waypoint.y, 'waypoint', '#fff', 'rgba(140,40,140,0.95)', 15, true);
-    const qm = G.questMark();
-    if (qm) {
-      const qp = toR(qm.x, qm.y), qx = qp[0], qy = qp[1];
-      if (Math.hypot(qx - C, qy - C) <= R - 8) { const pr = 9 + (Math.sin(G.t * 4) * 0.5 + 0.5) * 4; c.strokeStyle = 'rgba(240,200,90,0.75)'; c.lineWidth = 1.5; c.beginPath(); c.arc(qx, qy, pr, 0, TAU); c.stroke(); }
-      icon(qm.x, qm.y, 'star', '#fff', 'rgba(190,140,20,0.98)', 15, 'quest');
-    }
     // canlılar
     for (let ei = 0; ei < G.ents.length; ei++) {
       const e = G.ents[ei];
@@ -1722,12 +1726,10 @@ const UI = {
       c.font = 'italic 13px "IM Fell English", serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(236,224,196,0.85)'; c.strokeText(pn.n, x, y + 21); c.fillStyle = '#1a2a30'; c.fillText(pn.n, x, y + 21);
     }
     if (G.waypoint) badge(G.waypoint.x, G.waypoint.y, 'waypoint', 'rgba(140,40,140,0.95)');
-    const qm = G.questMark();
-    if (qm) badge(qm.x, qm.y, 'star', 'rgba(190,140,20,0.95)', '#fff', 11);
     // oyuncu: koyu rozet, pirinç kenar ve yön oku (nabız gibi atan halkalar her karede drawMap'te)
     const P = G.player;
     const [px, py] = toS(P.x, P.y);
-    this._mapRings = { q: qm ? toS(qm.x, qm.y) : null, p: [px, py] };
+    this._mapRings = { q: null, p: [px, py] };
     c.fillStyle = 'rgba(20,13,8,0.92)'; c.beginPath(); c.arc(px, py, 12, 0, TAU); c.fill();
     c.strokeStyle = '#e6c47a'; c.lineWidth = 2; c.stroke();
     c.save(); c.translate(px, py); c.rotate(P.riding ? P.riding.ang : P.ang);
@@ -1797,10 +1799,8 @@ const UI = {
   /* Harita: sol alttaki konum kartı */
   mapMe() {
     const P = G.player, W = G.world, t = W.townAt(P.x, P.y, 20), reg = W.regionAt(P.x, P.y);
-    const qm = G.questMark(), st = G.storyOn && qm ? G.qStep() : null;
     let q = '';
-    if (st) q = `<div class="mme-q"><i></i>${st.t.call(G, G.story)}<span>${fmtDist(dist(P.x, P.y, qm.x, qm.y))}</span></div>` + this.mapEta(qm.x, qm.y);
-    else if (G.waypoint) q = `<div class="mme-q"><i></i>${G.waypoint.n ? Tr`Hedef: ${escapeHtml(G.waypoint.n)}` : Tr('Hedef işareti')}<span>${fmtDist(dist(P.x, P.y, G.waypoint.x, G.waypoint.y))}</span></div>` + this.mapEta(G.waypoint.x, G.waypoint.y);
+    if (G.waypoint) q = `<div class="mme-q"><i></i>${G.waypoint.n ? Tr`Hedef: ${escapeHtml(G.waypoint.n)}` : Tr('Hedef işareti')}<span>${fmtDist(dist(P.x, P.y, G.waypoint.x, G.waypoint.y))}</span></div>` + this.mapEta(G.waypoint.x, G.waypoint.y);
     return `<div class="mme-k">${Tr('Konumun')}</div><div class="mme-p">${t ? t.n : reg}</div>${t ? `<div class="mme-r">${reg}</div>` : ''}<div class="mme-t">${Icons.glyph(this.weatherGlyph(), '#efe6d2')}${this.weatherName()} • ${Math.round(G.feltTemp)}° • ${G.timeStr()} • ${G.dateStr()}</div>${q}`;
   },
   /* Süslü pusula gülü (harita köşesi) */
@@ -2167,7 +2167,6 @@ const UI = {
         return Tr('Kullan');
       },
       // görevi ilerleten eşyanın bulunduğu sekme işaretlenir
-      tabGoal: (i) => Object.keys(P.inv).some(id => P.count(id) > 0 && cats[i].includes(ITEMS[id].c) && G.qGoal({ label: ITEMS[id].n, qe: ITEMS[id].c === 'food' ? ['eat', id] : null })),
       sub: () => Tr`${fmtMoney(P.money)} • Matara: ${P.canteen}/5 • ${G.age} yaş`,
       build: (m) => {
         const items = [];
@@ -2218,13 +2217,13 @@ const UI = {
   },
   itemSide(it, extra) {
     const eff = this.itemEffects(it);
-    const val = it.heir ? Tr`Ashcombe yadigârı · satılmaz (${G.heirN('found')}/10)` : Tr`Değeri: ${fmtMoney(it.p)}`;   // js/heirlooms.js
+    const val = it.tale ? Tr('Satılmaz') : it.heir ? Tr`Ashcombe yadigârı · satılmaz (${G.heirN('found')}/10)` : Tr`Değeri: ${fmtMoney(it.p)}`;   // js/heirlooms.js
     return `<div class="ps-big">${Icons.item(it.id, 'ic big')}</div><div class="ps-t">${it.n}</div><div class="ps-d">${it.d || ''}</div>${eff.length || extra ? `<div class="ps-e">${extra || eff.join('<br>')}</div>` : ''}<div class="ps-p">${val}</div>`;
   },
 
   /* ================= GÜNLÜK ================= */
   openJournal(tab = 0) {
-    const tabs = [Tr('Karakter'), Tr('Yetenekler'), Tr('Başarımlar'), Tr('İstatistikler'), Tr('İlişkiler'), Tr('İşlerim'), Tr('Görevler'), Tr('Kasabalar'), Tr('Rehber')];
+    const tabs = [Tr('Karakter'), Tr('Yetenekler'), Tr('Başarımlar'), Tr('İstatistikler'), Tr('İlişkiler'), Tr('İşlerim'), Tr('İsimler'), Tr('Kasabalar'), Tr('Keşifler'), Tr('Rehber')];
     const RB = tabs.length - 1;   // Rehber sekmesi: okunmamış yeni konu varsa rozet
     const el = el_('div', 'modal panel journal');
     const m = this.makeModal(el, { scroll: true, noFocus: true, onTab: (d) => { m.tab = (m.tab + d + tabs.length) % tabs.length; render(); Audio_.ui('move'); } });
@@ -2238,8 +2237,7 @@ const UI = {
       if (pc) Spr.portrait(pc.getContext('2d'), pc.width, pc.height, G.player.look, G.age);
       if (m.tab === RB) Handbook.bind(el);
       const fb = $('[data-firm]', el); if (fb) fb.onclick = () => this.openFirm(G.bizOf(G.insideB));
-      const qa = $('[data-qa]', el);
-      if (qa) qa.onclick = () => this.confirm(Tr('Hikâyeyi Bırak'), Tr`${G.storyDef().title()} hikâyesini bırakırsan bir daha devam edemezsin. Emin misin?`, () => { G.storyAbandon(); this.closeAll(); });
+      $$('[data-paper]', el).forEach(n => { n.onclick = () => { const [t, x] = TALE_PAPER[n.dataset.paper](); this.info(t, `<p class="note">${x}</p>`); }; });
     };
     render();
     this.push(m);
@@ -2297,8 +2295,9 @@ const UI = {
       return h + `</div><p class="jr-note">${Tr`Her kasabada tanışabileceğin biri yaşıyor (haritada ♥). Onlarla her gün sohbet et, hediye ver. Yakınlık 80'e ulaştığında ve bir mülkün olduğunda evlenme teklif edebilirsin.`}</p>`;
     }
     if (t === 5) return this.bizJournal();
-    if (t === 6) return G.questJournal() + G.heirJournal() + this.fieldJournal();
+    if (t === 6) return G.taleJournal();
     if (t === 7) return this.townsJournal();
+    if (t === 8) return G.progressHtml() + G.heirJournal() + this.fieldJournal();
     return this.guideHtml();
   },
   /* Kasabalar: her kasabanın gelişmişliği ve gidişatı, son gelişmeler (js/develop.js) */
@@ -2440,7 +2439,6 @@ const UI = {
       return;
     }
     const P = G.state === 'menu' ? null : G.player, g = (a) => Input.glyph(a), dev = Input.device;
-    const S = P && G.story === null && G._storyNext ? STORIES[STORY_FOR_BG[G.background]] : null;
     const walk = dev === 'pad' ? Input.padGlyph(PS.L3).replace(/L3|LS/, 'L') : g('moveUp') + g('moveLeft') + g('moveDown') + g('moveRight');
     const keys = [[Tr('Yürü'), walk], [Tr('Koş'), g('sprint')], [Tr('Etkileş'), g('interact')], [Tr('Atını çağır'), g('whistle')],
       [Tr('Çanta'), g('satchel')], [Tr('Harita'), g('map')], [Tr('Silah seç'), g('wheel')],
@@ -2455,7 +2453,7 @@ const UI = {
     const go = (t) => { if (t === m.tab) return; m.tab = t; Audio_.ui('move'); render(); };
     const render = () => {
       const last = m.tab === tabs.length - 1, off = G.settings.guideNew === false;
-      el.innerHTML = `<div class="p-head"><div class="p-title">${P ? Tr`Hoş Geldin, ${escapeHtml(P.name.split(' ')[0])}` : Tr('Batıya Hoş Geldin')}</div><div class="p-sub">${S ? S.welcome() : Tr`Yıl ${START_YEAR}, 18 yaşındasın. Hedefin itibar sahibi ve zengin biri olmak.`}</div></div>
+      el.innerHTML = `<div class="p-head"><div class="p-title">${P ? Tr`Hoş Geldin, ${escapeHtml(P.name.split(' ')[0])}` : Tr('Batıya Hoş Geldin')}</div><div class="p-sub">${Tr`Yıl ${START_YEAR}, 18 yaşındasın. Hedefin itibar sahibi ve zengin biri olmak.`}</div></div>
         <div class="wl-tabs">${tabs.map(([t], i) => `<button type="button" class="wl-tab${i === m.tab ? ' on' : ''}" data-tab="${i}">${t}</button>`).join('')}</div>
         <div class="wl-body">${tabs[m.tab][1]}</div>
         <div class="wl-foot">${onDone ? `<button type="button" class="wl-skip${off ? ' on' : ''}" aria-pressed="${off}"><i></i>${Tr`Yeni hayatlarda bu rehberi gösterme`}${dev === 'pad' ? g('alt') : ''}</button>` : ''}
@@ -2582,11 +2580,9 @@ const UI = {
     const hn = hon > 50 ? Tr('Saygın') : hon > 15 ? Tr('İyi') : hon < -50 ? Tr('Kötü Şöhretli') : hon < -15 ? Tr('Şüpheli') : Tr('Nötr');
     const sec = G.playtime || 0, ph = Math.floor(sec / 3600), pm = Math.floor(sec / 60) % 60;
     const row = (g, k, v) => `<div class="pz-row">${Icons.glyph(g, '#d9c8a4')}<div><span>${k}</span><b>${v}</b></div></div>`;
-    // süren hedef: hikâye bölümü, ödül avı ya da haritadaki işaret
+    // süren hedef: ödül avı ya da haritadaki işaret
     let ok = '', ot = '', od = '';
-    const S = G.story, st = G.storyOn && G.qStep(), qm = G.questMark();
-    if (st) { const c = G.storyDef().chapters[S.ch]; ok = Tr`Bölüm ${S.ch + 1}` + (c ? ' · ' + c.t() : ''); ot = st.t.call(G, S); if (qm) od = fmtDist(dist(P.x, P.y, qm.x, qm.y)); }
-    else if (G.activeBounty && !G.activeBounty.done) { const B = G.activeBounty; ok = Tr('Ödül Avı'); ot = escapeHtml(B.name || ''); od = fmtDist(dist(P.x, P.y, B.bx || B.x, B.by || B.y)); }
+    if (G.activeBounty && !G.activeBounty.done) { const B = G.activeBounty; ok = Tr('Ödül Avı'); ot = escapeHtml(B.name || ''); od = fmtDist(dist(P.x, P.y, B.bx || B.x, B.by || B.y)); }
     else if (G.waypoint) { ok = Tr('Hedef'); ot = Tr('Hedef işareti'); od = fmtDist(dist(P.x, P.y, G.waypoint.x, G.waypoint.y)); }
     const law = G.law.level > 0 || G.law.bounty > 0 ? row('skull', Tr('Başındaki Ödül'), fmtMoney(G.law.bounty)) : '';
     return `<div class="pz-card">
@@ -2944,7 +2940,7 @@ const UI = {
         // sıra: hikâye adımı, hizmetler (menü günlük işle açılır), işletme (toptan mal, satın alma), kanunsuz işler.
         // Kendi işletmende önce işletme kartı ve kasa gelir. Çıkış satırı yok: alttaki Kapat düğmesi, köşedeki ✕, Geri
         // tuşu ve sağ tık çıkar
-        it.push(...G.storyBuildingActions(b));
+        for (const a of G.taleBldgActs(b)) it.push({ icon: '✒', label: a.n, fn: () => { this.closeAll(); a.fn(); } });   // hikâye (js/tale.js)
         const z = G.bizOf(b), svcIt = [], crime = [], trade = [];
         for (const s of svc) {
           if (s === 'rob' || s === 'robbank') { if (!z) crime.push(...this.svcItems(b, s)); }
@@ -3002,7 +2998,7 @@ const UI = {
         break;
       }
       case 'bath': it.push({ icon: '🛁', label: Tr('Sıcak Banyo'), right: fmtMoney(SVC.bath), fn: () => { if (G.spend(SVC.bath)) { this.closeAll(); Juice.act(P, 'rinse'); P.clean = 100; P.warmBuff = 60; this.feed(Tr('🛁 Tertemiz oldun. Kokun bile değişti.')); G.advanceClock(30); } } }); break;
-      case 'heal': { const c = SVC.heal * (G.hasPerk('saint') ? 0.5 : 1); it.push({ icon: '✚', label: Tr('Tedavi Ol (Sağlık, hastalık, zehir)'), right: fmtMoney(c), fn: () => { if (G.spend(c)) { P.hp = P.maxHp; P.sick = 0; P.poison = 0; this.feed(Tr('✚ Doktor seni muayene edip tedavi etti.')); G.advanceClock(30); } } }); break; }
+      case 'heal': { const c = SVC.heal * (G.hasPerk('saint') ? 0.5 : 1) * G.taleHeal(); it.push({ icon: '✚', label: Tr('Tedavi Ol (Sağlık, hastalık, zehir)'), right: fmtMoney(c), fn: () => { if (G.taleCover(c) || G.spend(c)) { P.hp = P.maxHp; P.sick = 0; P.poison = 0; this.feed(Tr('✚ Doktor seni muayene edip tedavi etti.')); G.advanceClock(30); } } }); break; }
       case 'bounty':
         // aranırken masada teslim olunur (ceza ya da hapis); aranmıyorsan başındaki ödül doğrudan ödenir
         if (G.law.level > 0 && G.suspect()) it.push({ icon: '⚖', label: Tr('Teslim Ol'), right: fmtMoney(G.law.bounty + (G.law.maskBounty || 0)), fn: () => G.turnIn(b) });
@@ -3209,6 +3205,7 @@ const UI = {
   },
   readNews() {
     if (!G.spend(0.1)) return;
+    G.qEvent('news');
     const [h, t] = G.devHeadline(G.world.towns.find(x => x.id === G.curTown)) || pick(HEADLINES);   // çoğunlukla kasabaların son gelişmeleri
     const unk = G.world.pois.filter(p => p.kind === 'landmark' && !G.discovered.has(p.id) && !G.rumored.has(p.id));
     let extra = '';
@@ -3253,7 +3250,6 @@ const UI = {
   },
   rumor() {
     if (!G.spend(SVC.rumor)) return;
-    if (G.storyRumor()) return;
     const unk = G.world.pois.filter(p => (p.kind === 'landmark' || p.kind === 'camp') && !p.gone && !G.discovered.has(p.id) && !G.rumored.has(p.id));
     const line = pick(LINES.rumor);
     // tanınmış birine barmen bir kasabanın şerifinin rüşvet alıp almadığını da fısıldar (js/influence.js)
@@ -3272,7 +3268,7 @@ const UI = {
   openSleep(where, cost) {
     const P = G.player;
     // sabah 07:00; hikâye adımı erken kalkmayı istiyorsa (ör. Sully baskın için şafaktan önce uyandırır) o saat
-    const untilMorning = ((G.storyWakeHour() - G.hour) + 24) % 24 || 24;
+    const untilMorning = ((7 - G.hour) + 24) % 24 || 24;
     const opts = [[2, Tr('2 Saat Kestir')], [4, Tr('4 Saat Uyu')], [8, Tr('8 Saat Uyu')], [Math.round(untilMorning * 6) / 6, Tr`Sabaha Kadar (${Math.round(untilMorning)} saat)`]];
     this.menu({
       title: where === 'hotel' ? Tr('Otel Odası') : where === 'home' ? Tr('Evin') : Tr('Kamp'), cls: 'small', sub: Tr`Uyku: ${Math.round(P.energy)}/100 • ${G.timeStr()}`,
@@ -3469,7 +3465,7 @@ const UI = {
     const P = G.player, Wd = G.world;
     const here = Wd.towns.find(t => t.id === b.town);
     // gidilebilecek yerler: ziyaret edilmiş kasabalar ve buraya yakın (komşu) kasabalar
-    const dests = Wd.towns.filter(t => t !== here && (G.visited.has(t.id) || dist(here.cx, here.cy, t.cx, t.cy) < 14000 || G.storyStageDest(t)))
+    const dests = Wd.towns.filter(t => t !== here && (G.visited.has(t.id) || dist(here.cx, here.cy, t.cx, t.cy) < 14000))
       .sort((a, c) => dist(here.cx, here.cy, a.cx, a.cy) - dist(here.cx, here.cy, c.cx, c.cy));
     this.menu({
       title: Tr('Posta Arabası'), sub: Tr`${here.n} Durağı`, cls: 'small', wallet: true,
@@ -3542,7 +3538,7 @@ const UI = {
       title: Tr('Ödül İlanları'), cls: 'shop board', side: (it) => it.sideHtml || '',
       build: () => {
         const it = [];
-        const A = G.activeBounty, sp = G.storyPoster();
+        const A = G.activeBounty, sp = null;
         if (sp) it.push({ html: sp });
         if (A) it.push({ html: `<p class="active-b">${Tr`Aktif: <b>${A.name}</b> — ${A.done ? Tr('Etkisiz hale getirildi. Ödülü bir şerif ofisinden al.') : Tr('{0} civarında.', A.where)}`}</p>` });
         for (const b of G.bounties) {
@@ -3911,7 +3907,7 @@ const UI = {
       else if (dv > 21 || pv > dv) { st.msg = Tr('Kazandın!'); win = 1; }
       else if (pv === dv) { st.msg = Tr('Berabere.'); win = 0; }
       else { st.msg = Tr('Kasa kazandı.'); win = -1; }
-      if (win > 0) { const bj = pv === 21 && st.ph.length === 2; P.money += st.bet * (bj ? 2.5 : 2); G.stat('bjWins', 1); Audio_.ui('cash'); if (bj) st.msg = Tr('Blackjack!'); }
+      if (win > 0) { const bj = pv === 21 && st.ph.length === 2; P.money += st.bet * (bj ? 2.5 : 2); G.stat('bjWins', 1); Audio_.ui('cash'); if (bj) st.msg = Tr('Blackjack!'); } else if (win < 0) G.qEvent('gambleLost');
       else if (win === 0) P.money += st.bet;
       st.phase = 'bet';
       draw();
@@ -4097,7 +4093,7 @@ const UI = {
             st.str = rnd(.6,1.4) * (ITEMS[st.fish].p / 4);
           }
         }
-        else if (st.t > 1.1) { st.msg = Tr('Balık kaçtı...'); st.phase = 'end'; }
+        else if (st.t > 1.1) { st.msg = Tr('Balık kaçtı...'); st.phase = 'end'; if (!G.stats.fish && (G.stats.fishMiss = (G.stats.fishMiss || 0) + 1) >= 3) G.qEvent('noFish'); }
       } else if (st.phase === 'reel') {
         const L = st.legend;
         if (L) { st.surgeT -= dt; if (st.surge > 0) st.surge -= dt; else if (st.surgeT <= 0) { st.surge = rnd(1, 1.6); st.surgeT = rnd(3.5, 6.5); Audio_.tone(170, 0.25, 'sawtooth', 0.05); } }
@@ -4163,7 +4159,7 @@ const UI = {
   showDeath() {
     if (document.querySelector('.deathscreen')) return;
     const el = el_('div', 'modal deathscreen');
-    const hard = G.difficulty === 'hard', det = this.deathDetails(), cp = G.scnCanRetry();   // görevde öldün: son kontrol noktası (js/scenario.js)
+    const hard = G.difficulty === 'hard', det = this.deathDetails(), cp = false;
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-labelledby', 'ds-title');
     el.innerHTML = `<div class="ds-inner${det ? ' full' : ''}">
@@ -4181,7 +4177,6 @@ const UI = {
     this.push(m);
     el.scrollTop = 0;
     $('#ds-cont', el).onclick = () => { this.pop(m); if (hard) { G.deleteSave(); this.showLegacy(); } else G.respawn(); };
-    if (cp) $('#ds-cp', el).onclick = () => { this.pop(m); G.scnDeathRetry(); };
     const lg = $('#ds-legacy', el);
     if (lg) lg.onclick = () => { this.pop(m); G.deleteSave(); this.showLegacy(); };
     $('#ds-menu', el).onclick = () => { this.closeAll(); if (hard) G.deleteSave(); this.showMainMenu(); };
@@ -4403,7 +4398,7 @@ const UI = {
       { t: 3, k: 'bg', n: Tr('Geçmiş'), get opts() { return BACKGROUNDS.filter(b => !bgLocked(b.id)).map(b => b.id); }, lab: v => BACKGROUNDS.find(b => b.id === v).n, prof: 1 },
       { t: 3, k: 'difficulty', n: Tr('Zorluk'), opts: DIFFICULTIES.map(b => b.id), lab: v => DIFFICULTIES.find(b => b.id === v).n, prof: 1 },
       { t: 3, k: 'pace', n: Tr('Yaşlanma Hızı'), opts: LIFE_PACES.map(b => b.id), lab: v => LIFE_PACES.find(b => b.id === v).n, prof: 1 },
-      { t: 3, k: 'story', n: Tr('Hikâyeli Başlangıç'), opts: [true, false], lab: v => (!STORY_FOR_BG[prof.bg] ? Tr('Bu geçmiş için yakında') : v ? Tr('Açık (önerilir)') : Tr('Kapalı')), prof: 1 },
+      { t: 3, k: 'story', n: Tr('Hikâye'), opts: [true, false], lab: v => (v ? Tr('Açık (önerilir)') : Tr('Kapalı')), prof: 1 },
     ];
     const BGI = { farm: 'wheat', immigrant: 'anchor', outlaw: 'skull', rail: 'train', trapper: 'fox' };
     let tab = 0;
@@ -4472,7 +4467,7 @@ const UI = {
       fitName();
       const place = BG.start === 'hideout' ? Tr('Saklı Kamp') : town.n;
       const sk = Object.keys(BG.skills).map(k => `<span class="cr-tag">${SKILLS[k].n} +${BG.skills[k]}</span>`).join(' · ');
-      const items = Object.keys(G.startKit(BG, prof.story)).map(id => `<span class="cr-it" title="${ITEMS[id].n}">${Icons.item(id)}</span>`).join('') + BG.weapons.filter(w => w !== 'knife').map(w => `<span class="cr-it wpn" title="${WEAPONS[w].n}">${Icons.weapon(w, 'ic wpn')}</span>`).join('');
+      const items = Object.keys(G.startKit(BG)).map(id => `<span class="cr-it" title="${ITEMS[id].n}">${Icons.item(id)}</span>`).join('') + BG.weapons.filter(w => w !== 'knife').map(w => `<span class="cr-it wpn" title="${WEAPONS[w].n}">${Icons.weapon(w, 'ic wpn')}</span>`).join('');
       // arka yüz: geçmişin belgeye işlenmiş hâli ve tasdik damgaları
       const F = (k, v, cls = '') => `<div class="bk-f ${cls}"><span>${k}</span><b>${v}</b></div>`;
       $('#cr-desc', el).innerHTML = `

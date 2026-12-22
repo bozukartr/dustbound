@@ -61,8 +61,6 @@ const NpcMorale = {
       }
       return false;
     }
-    // hikâyenin hedef kişisi: teslim olmaz, ekrandan çıkınca silinmez; kaçışı hikâyede (js/quests.js)
-    if (e.quest === 'rival') { e.retreat = m < MORALE.RETREAT; return this.rivalBreak(e, dt, P); }
     const pd = dist(e.x, e.y, P.x, P.y), sees = e.sees && pd < MORALE.GIVE;
     if (e.fleeing) {
       if (sees) { this.npcSurrender(e); return true; }   // kaçarken yakalandı

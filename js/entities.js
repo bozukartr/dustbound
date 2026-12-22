@@ -810,7 +810,7 @@ class Player extends Ent {
       if (this.reloadT <= 0) this.finishReload();
     }
     // takip (js/scenario.js): kontroller bırakılınca at akıl hocasının yanında gider
-    const mv = G.uiBlocksMove ? { x: 0, y: 0, m: 0 } : (G.scnAuto && G.scnAutoMove(this)) || I.moveVec();
+    const mv = G.uiBlocksMove ? { x: 0, y: 0, m: 0 } : I.moveVec();
     // ateşin başında oturuyor (js/roadevents.js): yürümek, nişan almak, yara almak ya da yük kalkmaktır
     if (this.sitAt) {
       const S0 = this.sitAt;
@@ -1152,7 +1152,7 @@ class Player extends Ent {
         if (dist2(e.x, e.y, h.x + Math.cos(h.ang) * 8, h.y + Math.sin(h.ang) * 8) < 100) {
           if (e.kind === 'npc') {
             // kanun adamına ya da sivile çarpmak ilk iki seferde uyarıdır; üçüncüsü saldırı sayılır
-            if (e.quest === 'mentor' || e.quest === 'kin') continue;   // hikâyenin akıl hocasına çarpmak suç değil, at onun yanından geçer
+            if (e.tale === 'silas' || e.tale === 'edith') continue;   // hikâyenin yaşlı adamı ve kadını: at yanlarından geçer
             if (!e.hostile && !e.bound && !['bandit', 'hunter', 'target'].includes(e.role) && G.npcBump(e, h)) continue;
             G.trampled(e, h, 18);   // düşer ya da savrulur (js/driving.js)
           }
@@ -1274,7 +1274,6 @@ class Player extends Ent {
       const hit = G.fireRay(ox, oy, a, Wp.range * G.hgRangeK(hk), Wp.dmg * (1 + lvl * 0.03), this, { weapon: this.weapon, gd: (this.aiming || this.rsAim || hip) ? this.aimDist + rnd(6, 60) : 0 });
       if (hit) shotHit = hit;
     }
-    G.scnShot(shotHit);   // görev bölümünün isabet sayacı (js/scenario.js)
     G.parts.add('flash', ox, oy, 0, 0, 0.06, 4);
     FX.gunSmoke(ox, oy, sa, Wp.kind === 'long');
     // kollu tüfekler her atışta kovan fırlatır; toplu tabanca, av tüfeği ve tek atımlık tüfek dolumda boşaltır
@@ -1519,7 +1518,7 @@ class Animal extends Ent {
   get bound() { return this.state === 'lassoed' || this.state === 'tied'; }
   hurt(dmg, by, how) {
     if (this.dead) return;
-    if (this.quest === 'mentor' || this.quest === 'kin') return;   // hikâyenin akıl hocası (ve yakını): vurulamaz, suç da yazılmaz
+    if (this.tale === 'silas' || this.tale === 'edith') return;   // hikâyenin yaşlı adamı ve kadını vurulamaz (js/tale.js)
     this.hp -= dmg;
     if (by === 'player') this.hits = (this.hits || 0) + 1;
     G.parts.burst('blood', this.x, this.y, 3 + dmg / 15, 35, 0.5, 1.4);
@@ -1581,7 +1580,6 @@ class Animal extends Ent {
   update(dt) {
     if (this.dead) { this.parade = null; this.deadT += dt; return; }
     if (this.bound) { this.parade = null; this.boundUpdate(dt); return; }
-    if (this.storyCoy && G.storyAnimal(this, dt)) return;   // hikâye çakalı tavuğa koşar
     const P = G.player, d = this.def;
     const pd = dist(this.x, this.y, P.x, P.y);
     this.t -= dt; this.atkCd -= dt; this.railT = (this.railT || 0) - dt;
@@ -1596,7 +1594,7 @@ class Animal extends Ent {
     if (paradeSpeed === null && (this.state === 'idle' || this.state === 'wander')) {
       if (d.beh === 'hostile' && pd < d.aggro * (G.isNight && d.night ? 1.3 : 1) * G.coatFx('aggro')) { this.state = 'attack'; this.t = 25; if (this.type === 'bear' || this.type === 'wolf' || this.type === 'cougar') Audio_.growl(this.type, this.x, this.y); }
       else if (d.beh === 'skittish' && pd < d.aggro && (P.hp < P.maxHp * 0.35 || G.isNight)) { this.state = 'attack'; this.t = 12; }
-      else if ((d.beh === 'flee' || d.beh === 'skittish') && pd < sense) { this.state = 'flee'; this.t = rnd(5, 9); this.fleeFrom(P); if (sc > 1.2 && pd > sense / sc) G.scentFled(this); }
+      else if ((d.beh === 'flee' || d.beh === 'skittish') && pd < sense) { this.state = 'flee'; this.t = rnd(5, 9); this.fleeFrom(P); }
       else if (d.beh === 'passive' && pd < 20) { this.state = 'flee'; this.t = 2; this.fleeFrom(P); }
       else if (this.t <= 0) {
         if (this.state === 'idle') { this.state = 'wander'; this.t = rnd(2, 5); this.ang += rnd(-1.5, 1.5); if (this.leader && !this.leader.dead) this.ang = Math.atan2(this.leader.y - this.y, this.leader.x - this.x) + rnd(-0.6, 0.6); if (this.home && dist(this.x, this.y, this.home.x, this.home.y) > this.home.r) this.ang = Math.atan2(this.home.y - this.y, this.home.x - this.x); }
@@ -1749,7 +1747,7 @@ class NPC extends Ent {
   get bound() { return this.state === 'lassoed' || this.state === 'tied' || this.state === 'downed'; }
   hurt(dmg, by, how) {
     if (this.dead) return;
-    if (this.quest === 'mentor' || this.quest === 'kin' || this.quest === 'ward') return;   // hikâyenin akıl hocası, yakını ve taşınan yaralısı: vurulamaz, suç da yazılmaz
+    if (this.tale === 'silas' || this.tale === 'edith') return;
     if (by === 'player' && this.state === 'surrender') G.shotSurrendered(this);   // teslim olanı vurmak onurdan götürür (js/npcmorale.js)
     this.hp -= dmg;
     if (how !== 'drown') this.hitAt = G.t;   // vuruldu: fark etmemişse atışın geldiği yöne alarm (js/npcsense.js)
@@ -1892,7 +1890,6 @@ class NPC extends Ent {
     }
     G.animTick(this, dt);
     if (G.railDodge(this, dt)) return;   // yaklaşan tren: raydan çekil ya da geçmeden bekle
-    if ((this.quest || this.scnAI) && G.questNpc(this, dt)) return;   // hikâyenin akıl hocası kendi yolunu izler
     if (this.guard && G.guardNpc(this, dt)) return;   // koruman (js/guards.js)
     this.t -= dt; this.cool -= dt;
     const P = G.player;

@@ -226,10 +226,8 @@ const CarrySystems = {
   /* Şerifin bu kişi için ödeyeceği para (0: aranmıyor) */
   wantedValue(e) {
     if (e.kind !== 'npc') return 0;
-    if (e.scnDeliver) return e.dead ? Math.round(e.scnDeliver / 2) : e.scnDeliver;   // hikâyenin aranan kişisi (js/story_sully2.js)
     const B = this.activeBounty;
     if (B && e.bountyId === B.id) return e.dead ? Math.round(B.reward * 0.5) : B.reward;
-    if (e.quest === 'rival') return this.rivalValue(e);
     if (e.role === 'bandit' || e.role === 'target') return e.dead ? 2 : 5;
     return 0;
   },
@@ -240,25 +238,7 @@ const CarrySystems = {
     this.devNote(this.player.x, this.player.y, 'bounty');   // teslim edilen kaçak kasabayı güvenli kılar
     const alive = !e.dead, target = this.isBountyTarget(e);
     this.takeCarried(it);
-    if (e.scnDeliver) {
-      this.earn(v, alive ? Tr('Canlı teslim') : Tr('Ceset teslimi')); this.addHonor(alive ? 4 : 1); this.stat('captures', 1); Audio_.ui('cash');
-      e.remove = true;
-      this.qEvent('deliver', e);
-      return;
-    }
-    if (e.quest === 'rival') {
-      this.earn(v, alive ? Tr('Canlı teslim') : Tr('Ceset teslimi')); this.addHonor(alive ? 5 : 2); this.stat('captures', 1); Audio_.ui('cash');
-      const S = this.story;
-      if (S && S.on && !S.done) {
-        // tapuyu almadan getirdiysen şerif Jack'in üstünden çıkarıp sana verir
-        const R = this.storyDef().rival;
-        if (!S.deed && R.take) { S.deed = true; UI.toast(R.take.k(), Tr('Şerif Jack\'in üstünden çıkan tapuyu sana verdi.'), 'quest'); }
-        if (S.alive === undefined) S.alive = alive;
-        S.jack = 'delivered';
-      }
-      this.qEvent('deliver', e);
-      return;
-    }
+    this.taleBounty(this.shopHere('sheriff'));   // ödülü Reddick öderse (js/tale.js)
     this.earn(v, alive ? Tr('Canlı teslim') : Tr('Ceset teslimi'));
     this.addHonor(alive ? 3 : 1);
     this.stat('captures', 1);
@@ -305,9 +285,9 @@ const CarrySystems = {
   /* Oyuncu bir şey taşırken etkileşim tuşu yalnızca yükle ilgilidir */
   carryInteraction() {
     const P = this.player, e = P.carry, W = this.world;
-    const acts = this.storyCarryActions(e);   // hikâye: ör. yaralıyı doktora teslim et
+    const acts = [];
     const sh = this.shopHere('sheriff');
-    if (sh && e.kind === 'npc' && e.quest !== 'ward') {
+    if (sh && e.kind === 'npc') {
       const v = this.wantedValue(e);
       acts.push({ n: v ? Tr`Şerife Teslim Et (${fmtMoney(v)})` : Tr('Şerife Göster'), fn: () => this.deliverToSheriff({ e, h: null }) });
     }
@@ -360,11 +340,9 @@ const CarrySystems = {
       return true;
     }
     if (e.kind !== 'npc') return false;
-    if (e.quest === 'mentor' || e.quest === 'kin') return false;   // hikâyenin akıl hocası (ve yakını) bağlıyken bile taşınmaz, soyulmaz; kendi eylemleri var
+    if (e.tale === 'silas' && !e.dead) return false;   // hikâyenin yaşlı adamı (js/tale.js)
     // hikâyenin yaralısı (ör. Tuzakçı'nın babası): bağlanmaz, soyulmaz; omuza alınır, eyere yüklenir
-    if (e.quest === 'ward' && !e.dead) { add(e.x, e.y, Tr`${e.name} (yaralı)`, this.storyNpcActions(e) || [take], 2); return true; }   // hikâye eylem verirse (ör. önce yarayı sar) yalnızca onlar
     // Kızıl Jack: tapuyu üstünden alma eylemi öbür seçeneklerin başına eklenir
-    if (e.quest === 'rival') { const ja = this.rivalActions(e); if (ja.length) { const add0 = add; add = (x, y, l, acts, p, tk) => add0(x, y, l, ja.concat(acts), p, tk); } }
     if (e.dead) {
       if (!e.looted) add(e.x, e.y, e.name, [{ n: Tr('Cesedi Ara'), hold: ActorMotion.lootDuration, kneel: 'loot', check: () => e.dead && !e.looted && !e.remove, fn: () => this.lootBody(e) }], 0, take);
       else {

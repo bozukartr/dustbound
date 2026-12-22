@@ -301,7 +301,7 @@ const GuardSystems = {
     }
     const sp = e.mounted ? (d > 180 ? 150 : d > 90 ? 110 : 60) : (d > 90 ? 64 : 36);
     // yakındaysa doğrudan ya da kasaba içinde yol bularak; uzaksa yolları izleyerek
-    if (d > 260) { this.mentorFollow(e, this.guardGoal(e, gx, gy, !!e.mounted), dt, sp); return; }
+    if (d > 260) { this.routeFollow(e, this.guardGoal(e, gx, gy, !!e.mounted), dt, sp); return; }
     if (e.mounted) { e.ang = turnTo(e.ang, Math.atan2(gy - e.y, gx - e.x), dt * 4); e.walk(dt, sp); return; }
     const r = this.navStep(e, gx, gy, dt, sp, { near: stop });
     if (r === 'fail' && !this.onScreen(e.x, e.y, 20)) { const s = this.findSpawnPos(gx, gy, stop, stop + 30); if (s) { e.x = s[0]; e.y = s[1]; e.nav = null; } }
@@ -332,4 +332,41 @@ const GuardSystems = {
   /* ---------------- kayıt ---------------- */
   saveGuards() { return this.guards.map(g => ({ id: g.id, name: g.name, look: g.look, trait: g.trait, hp: Math.round(g.ent && !g.ent.dead ? g.ent.hp : g.hp), unpaid: g.unpaid, since: g.since, wait: g.wait, hits: g.hits || 0 })); },
   loadGuards(d) { this.guards = (d || []).filter(g => GUARD_TRAITS[g.trait]).map(g => Object.assign({ hits: 0, wait: null }, g, { ent: null })); },
+  /* uzak hedefe yolları izleyerek gider; takılırsa bulunduğu yerden dolanır */
+  routeFollow(e, g, dt, sp) {
+    const R = this.routeOf(e, g);
+    while (R.ri < R.route.length - 1 && dist2(e.x, e.y, R.route[R.ri][0], R.route[R.ri][1]) < R.near * R.near) R.ri++;
+    const wp = R.route[R.ri], a = Math.atan2(wp[1] - e.y, wp[0] - e.x);
+    // keskin dönüşte yavaşlar, köşeyi kavisle alır
+    const turn = Math.abs(angDiff(e.ang, a));
+    e.ang = turnTo(e.ang, a + (e.dodge || 0), dt * (e.mounted ? 3 : 5));
+    const ox = e.x, oy = e.y;
+    e.walk(dt, sp * (turn > 1.2 ? 0.45 : turn > 0.6 ? 0.75 : 1));
+    if (Math.hypot(e.x - ox, e.y - oy) < 0.2) { e.dodge = (e.dodge || 0) + (chance(0.5) ? 0.6 : -0.6); if (Math.abs(e.dodge) > 2) e.dodge = 0; } else if (e.dodge) e.dodge *= 0.9;
+    // ilerleme yoksa (bir şeye takıldıysa) bulunduğu yerden dolanır
+    const wd = dist(e.x, e.y, wp[0], wp[1]);
+    if (R.ri !== R.bi) { R.bi = R.ri; R.best = wd; R.stuckT = 0; }
+    else if (wd < R.best - 2) { R.best = wd; R.stuckT = 0; } else if ((R.stuckT += dt) > 1.5) this.routeUnstick(e, R);
+    return true;
+  },
+  routeOf(e, g) {
+    const R = e.rr, rr = g.ride ? 6.5 : 4.5;
+    if (R && R.gx === g.x && R.gy === g.y && R.r === rr) return R;
+    let route = this.haulRoute(e.x, e.y, g.x, g.y, { r: rr, ride: true });
+    // son yaklaşma: kaba ızgara çiftlik evini, çiti görmez; son ~300 px karo ölçeğinde
+    if (!this.world.townAt(g.x, g.y, 4)) {
+      let k = route.length - 1;
+      while (k >= 0 && dist(route[k][0], route[k][1], g.x, g.y) < 300) k--;
+      const from = k >= 0 ? route[k] : [e.x, e.y], loc = TownPath.local(from[0], from[1], g.x, g.y, rr);
+      if (loc) route = route.slice(0, k + 1).concat(loc);
+    }
+    return (e.rr = { gx: g.x, gy: g.y, r: rr, near: g.ride ? 26 : 14, route: route.length ? route : [[g.x, g.y]], ri: 0, bi: -1, best: Infinity, stuckT: 0 });
+  },
+  routeUnstick(e, R) {
+    let j = R.ri;
+    while (j < R.route.length - 1 && dist(e.x, e.y, R.route[j][0], R.route[j][1]) < 200) j++;
+    const to = R.route[j], loc = TownPath.local(e.x, e.y, to[0], to[1], R.r);
+    if (loc) { R.route = loc.concat(R.route.slice(j + 1)); R.ri = 0; R.bi = -1; R.best = Infinity; R.stuckT = 0; }
+    else e.rr = null;
+  },
 };
