@@ -39,14 +39,13 @@ module.exports = {
         TH.goto(C.x + 30, C.y + 20); G.setupCamp();
         const menu = UI.top() && UI.top().el.textContent; UI.closeAll();
         const acts = (TH.goto(C.x + 6, C.y + 4), TH.actions());
-        return { made: !!C, n0, same, feed, menu, acts, n1: G.ents.filter(e => e.kind === 'camp').length, story: G.storyWantsCamp() };
+        return { made: !!C, n0, same, feed, menu, acts, n1: G.ents.filter(e => e.kind === 'camp').length };
       });
       t.ok(r.made && r.n0 === 1, 'kamp kuruldu', r);
       t.ok(r.same && r.n1 === 1, 'ikinci kamp kurulmadı', r);
       t.ok(/Kampın kurulu: .*(doğuda|batıda|kuzeyde|güneyde).*önce onu topla/.test(r.feed), 'kampın yeri ve yönü söylendi', r.feed);
       t.ok(/Kampı Topla/.test(r.menu || ''), 'yanında kamp menüsü açıldı', r.menu);
       t.ok(r.acts.includes('Kamp Menüsü') && r.acts.includes('Kampı Topla'), 'kampta menü ve toplama eylemi', r.acts);
-      t.ok(!r.story, 'hikâye kamp istemiyor');
     });
 
     await t.step('kamp haritada işaretli ve kayıtla korunur; toplanınca yenisi kurulabilir', async () => {

@@ -2349,7 +2349,7 @@ class Train {
       let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9;
       for (let i = 0; i < np; i++) { const q = this.pos[i]; if (q[0] < bx0) bx0 = q[0]; if (q[0] > bx1) bx1 = q[0]; if (q[1] < by0) by0 = q[1]; if (q[1] > by1) by1 = q[1]; }
       bx0 -= m; by0 -= m; bx1 += m; by1 += m;
-      if (P.passenger !== this && P.x > bx0 && P.x < bx1 && P.y > by0 && P.y < by1) for (let i = 0; i < np; i++) {   // bindiği trendeki yolcu çarpılmaz
+      if (!(P.passenger instanceof Train) && P.x > bx0 && P.x < bx1 && P.y > by0 && P.y < by1) for (let i = 0; i < np; i++) {   // trendeki yolcuya hatların kesiştiği yerde başka bir tren de çarpmaz
         const c = this.carNear(i, P.x, P.y, 5);
         if (c) { P.hurt(60, 'train'); const a = Math.atan2(P.y - c[1], P.x - c[0]); P.x = c[0] + Math.cos(a) * (TRAIN_HW + 14); P.y = c[1] + Math.sin(a) * (TRAIN_HW + 14); if (P.riding) { P.riding.x = P.x; P.riding.y = P.y; } break; }
       }

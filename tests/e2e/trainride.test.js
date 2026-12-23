@@ -48,6 +48,14 @@ module.exports = {
       t.ok(mins > 0.5 && mins < secs * b.mps + 2, 'zaman normal akıyor (atlama yok)', { mins, secs });
     }, { page: p });
 
+    await t.step('hatların kesiştiği yerde başka bir tren yolcuya çarpmaz', async () => {
+      const r = await p.evaluate(() => {
+        const R = G.trainRide, P = G.player, h = P.hurt; let n = 0; P.hurt = () => { n++; };
+        const X = new Train(R.line, 99); X.s = R.tr.s; X.dir = R.tr.dir; X.wait = 0; X.spd = 90; X.pos = R.tr.pos.map(q => [...q]);
+        const pass = P.passenger; for (let i = 0; i < 5; i++) X.update(1 / 60); const inside = n; P.passenger = null; X.update(1 / 60); const onFoot = n; P.passenger = pass; P.hurt = h; G.trainSeat(); return { inside, onFoot };
+      });
+      t.eq(r.inside, 0, 'yolcu zarar görmez'); t.ok(r.onFoot > 0, 'rayda yayaya çarpar', r);
+    });
     await t.step('kayıt ve yükleme: yolculuk kaldığı yerden sürer', async () => {
       const r = await p.evaluate(async () => {
         const s0 = Math.round(G.trainRide.tr.s); G.saveGame(true, 'manual');

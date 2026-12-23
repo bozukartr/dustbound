@@ -90,18 +90,17 @@ const FixedWorld = (() => {
     }
     w._authored={cells,sectors};
   }
-  // Content tag for save-slot compatibility, independent of formatting.
+  // Content tag, independent of formatting. A save from another map is moved to this one (js/savekeep.js SaveMove).
   function tag(p) {
     const text=JSON.stringify([p.layers,p.discoveries,p.wideRivers,p.seed,...(p.spans?.length?[p.spans]:[])]);
     let a=2166136261,b=5381;
     for(let i=0;i<text.length;i++){ const c=text.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c; }
     return 'world4-'+(a>>>0).toString(36)+'-'+(b>>>0).toString(36);
   }
-  async function decode(p, progress=()=>{}, expected) {
+  async function decode(p, progress=()=>{}) {
     valid(p?.format==='frontiers-end-world' && p.version===4 && p.width===WW && p.height===WH &&
       p.tilePixels===TS && typeof p.wideRivers==='boolean' && (p.seed|0)===p.seed && p.layers);
     const id=tag(p);
-    if (expected && expected!==id) throw Error('different-map');
     // Internal decoration and NPC variation use the same fixed value as the editor.
     const w=new World(p.seed,p.wideRivers);
     w._mapId=id;
@@ -131,6 +130,7 @@ const FixedWorld = (() => {
     for(const b of w._ports)valid(int(b.harborPier.x,0,WW*TS-1)&&int(b.harborPier.y,0,WH*TS-1));
     mountSpans(w,p.spans);
     indexSites(w,p.discoveries);
+    w._bt=SaveMove.table(w);   // kayda yazılır: harita değişirse eski bina numaraları buradan çevrilir
     w.rng=new RNG(w.seed*7+13);
     progress(Tr('Harita çiziliyor...'),.82);
     w.buildCost(); w.computeSolid();
@@ -151,7 +151,7 @@ const FixedWorld = (() => {
     w.buildMapImage();
     return w;
   }
-  async function load(expected) {
+  async function load() {
     UI.showLoading(true); UI.loading(Tr('Harita yükleniyor…'),.01);
     let p;
     try {
@@ -161,12 +161,11 @@ const FixedWorld = (() => {
         if(!res.ok) throw Error(String(res.status));
         p=await res.json();
       }
-      return await decode(p,(label,n)=>UI.loading(label,n),expected);
+      return await decode(p,(label,n)=>UI.loading(label,n));
     } catch(e) {
       console.warn('world.json',e);
       UI.showLoading(false);
-      const msg=e.message==='different-map' ? 'Kayıt başka bir haritaya ait. Eski world.json dosyasını geri koy veya yeni bir kayıt yuvasında başla.'
-        : p?.format==='frontiers-end-world' && p.version<4 ? 'Eski projeyi Dünya Editörü 4 ile aç ve world.json olarak kaydet.'
+      const msg=p?.format==='frontiers-end-world' && p.version<4 ? 'Eski projeyi Dünya Editörü 4 ile aç ve world.json olarak kaydet.'
         : 'js/world.json açılamadı. Dünya Editörü 4 ile kaydettiğin haritayı kontrol et.';
       throw Object.assign(Error(msg),{mapError:true});
     }

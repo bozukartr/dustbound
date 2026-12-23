@@ -4243,18 +4243,27 @@ const UI = {
   async loadSave(n, kind) {
     let ok = false, broke = false;
     let mapMessage;
+    await SaveKeep.soon();   // açılıştaki yedek ve onarım bitmeden kayda dokunulmaz
+    const at = n && kind ? { n, kind, meta: (G.slotMetaAll()[n] || {})[kind] || {} } : G.latestSave(n);
     try { ok = await G.loadGame(n, kind); } catch (e) {
       if (e.mapError) mapMessage = e.message;
       else { broke = true; console.warn('kayıt yüklenemedi:', e); }
     }
     if (ok) return true;
     const old = !broke && G.loadErr === 'old';
-    const why = mapMessage || (G.loadErr === 'map' ? Tr('Bu kayıt eski dünya sistemine ait. Yeni bir yuvada başla.') : '') || (old ? Tr('Bu kayıt oyunun eski bir sürümüne ait ve açılamıyor. Yeni bir hayata başla.')
+    const why = mapMessage || (old ? Tr('Bu kayıt oyunun eski bir sürümüne ait ve açılamıyor. Yeni bir hayata başla.')
       : Tr('Kayıt dosyası bozuk ya da eksik olduğu için açılamadı. Kayıt Yükle\'den aynı yuvanın öbür kaydını (otomatik ya da elle) deneyebilirsin.'));
     if (!broke && G.state === 'play') { if (!old) this.feed(why, 'warn'); return false; }   // eski sürüm uyarısını loadGame verdi
     this.showLoading(false);
     this.showMainMenu();
-    this.info(Tr('Kayıt Açılamadı'), `<p>${why}</p>`);
+    // açılamayan kaydın en yeni yedeği hemen önerilir. Dosya yarım kalmışsa aynı anın kopyası da olur; sağlam dosya yüklenirken
+    // hata verdiyse aynı an yine açılmaz, daha eskisi önerilir
+    const L = old || mapMessage || !at ? [] : await SaveKeep.list(at.n, true), b = L.find(i => !broke || i.t !== at.meta.savedAt);
+    if (b && G.state === 'menu') this.confirm(Tr('Kayıt Açılamadı'), Tr`${why}<br><br>Oyunun ayrı yerde tuttuğu yedek açılabilir: <b>${this.keepWhen(b.t)}</b>.`, async () => {
+      if (!await SaveKeep.restore(b.id, b.slot).catch(() => false)) { this.info(Tr('Yedek Açılamadı'), `<p>${Tr('Bu yedek okunamadı. Başka bir yedek dene.')}</p>`); return; }
+      this.closeAll(); $('#mainmenu').classList.add('hidden'); this.loadSave(b.slot, 'auto');
+    }, Tr('Vazgeç'), Tr('Yedeği Aç'));
+    else this.info(Tr('Kayıt Açılamadı'), `<p>${why}</p>`);
     return false;
   },
   /* ana menünün alt satırı: son kullanılan girişe göre (dokunmatikte tuş yok; js/touch.js cihaz değişince yeniler) */
@@ -4262,6 +4271,7 @@ const UI = {
     const f = $('#mm-foot');
     if (!f) return;
     f.innerHTML = `<span class="mm-hint">${Input.device === 'touch' ? Tr('Seçmek için dokun') : Tr`${Input.glyph('confirm')} Seç &nbsp;&nbsp; Oyun kolu desteklenir`}</span><span class="mm-ver">v${GAME_VERSION}</span>`;
+    Pwa.show();
   },
   showMainMenu() {
     G.state = 'menu';
@@ -4349,7 +4359,7 @@ const UI = {
         <div class="p-body"><div class="p-list scroll sl-list">${L.map(sl => {
           const meta = sl.auto && sl.manual ? (sl.auto.savedAt > sl.manual.savedAt ? sl.auto : sl.manual) : sl.auto || sl.manual;
           const cur = inGame && G.slot === sl.n;
-          if (!meta) return `<div class="sl-card empty ${mode === 'new' ? 'nav' + (sl.n === G.freeSlot() ? ' pref' : '') : ''}" data-act="new" data-n="${sl.n}"><div class="sl-num">${sl.n}</div><div class="sl-thumb none">${Icons.glyph('quill', 'rgba(201,164,92,0.5)')}</div><div class="sl-info"><div class="sl-name">${Tr('Boş Yuva')}</div><div class="sl-row dim">${mode === 'new' ? Tr('Yeni bir hayata burada başla.') : Tr('Burada henüz bir hayat yok.')}</div></div></div>`;
+          if (!meta) return `<div class="sl-card empty ${mode === 'new' ? 'nav' + (sl.n === G.freeSlot() ? ' pref' : '') : ''}" data-act="new" data-n="${sl.n}"><div class="sl-num">${sl.n}</div><div class="sl-thumb none">${Icons.glyph('quill', 'rgba(201,164,92,0.5)')}</div><div class="sl-info"><div class="sl-name">${Tr('Boş Yuva')}</div><div class="sl-row dim">${mode === 'new' ? Tr('Yeni bir hayata burada başla.') : Tr('Burada henüz bir hayat yok.')}</div></div>${mode === 'load' ? `<div class="sl-acts"><div class="sl-btn nav keep" data-act="file" data-n="${sl.n}"><b>${Tr('Dosyadan Al')}</b></div><div class="sl-btn nav keep" data-act="keep" data-n="${sl.n}"><b>${Tr('Yedekler')}</b></div></div>` : ''}</div>`;
           const bg = BACKGROUNDS.find(b => b.id === meta.bg), df = DIFFICULTIES.find(d => d.id === meta.diff);
           const btn = (kind) => sl[kind] ? `<div class="sl-btn nav" data-act="load" data-kind="${kind}" data-n="${sl.n}"><b>${kind === 'auto' ? Tr('Otomatik Kayıt') : Tr('Manuel Kayıt')}</b><span>${when(sl[kind].savedAt)} • ${Tr`${sl[kind].age} yaş`}</span></div>` : `<div class="sl-btn off"><b>${kind === 'auto' ? Tr('Otomatik Kayıt') : Tr('Manuel Kayıt')}</b><span>${Tr('yok')}</span></div>`;
           return `<div class="sl-card ${cur ? 'cur' : ''} ${mode === 'new' ? 'nav' : ''}" data-act="new" data-n="${sl.n}"><div class="sl-num">${sl.n}</div>
@@ -4357,7 +4367,7 @@ const UI = {
             <div class="sl-info"><div class="sl-name">${escapeHtml(meta.name)}${cur ? ` <em>${Tr('şu an oynanan')}</em>` : ''}</div>
               <div class="sl-row">${Tr`${meta.age} yaşında`} • ${bg ? bg.n : ''} • ${df ? df.n : ''}</div>
               <div class="sl-row dim">${meta.place ? escapeHtml(meta.place) + ' • ' : ''}${Tr`Yıl ${meta.year || ''}`} • ${fmtMoney(meta.money)} • ${Tr`Oynama: ${hm(meta.playtime || 0)}`}</div></div>
-            ${mode === 'load' ? `<div class="sl-acts">${btn('auto')}${btn('manual')}<div class="sl-btn nav del" data-act="del" data-n="${sl.n}"><b>${Tr('Sil')}</b></div></div>` : ''}</div>`;
+            ${mode === 'load' ? `<div class="sl-acts">${btn('auto')}${btn('manual')}<div class="sl-two"><div class="sl-btn nav keep" data-act="keep" data-n="${sl.n}"><b>${Tr('Yedekler')}</b></div><div class="sl-btn nav del" data-act="del" data-n="${sl.n}"><b>${Tr('Sil')}</b></div></div></div>` : ''}</div>`;
         }).join('')}</div></div>
         <div class="p-foot">${this.footBtn('confirm', Tr('Seç'))}${this.footBtn('back', this.backLabel(m), 'pf-back')}</div>`;
       $$('.nav', el).forEach(n => {
@@ -4377,9 +4387,11 @@ const UI = {
         const go = () => { this.closeAll(); $('#mainmenu').classList.add('hidden'); this.loadSave(k, n.dataset.kind); };
         if (G.state === 'play') this.confirm(Tr('Kayıt Yükle'), Tr('Son kayıttan sonraki ilerleme kaybolacak. Yüklensin mi?'), go, Tr('Vazgeç'), Tr('Yükle'));
         else go();
-      } else if (a === 'del') {
+      } else if (a === 'keep') this.openBackups(k);
+      else if (a === 'file') this.importSave(k, () => { if (m.alive) render(); if (G.state === 'menu' && !this.stack.includes(m)) this.showMainMenu(); });
+      else if (a === 'del') {
         if (inGame && G.slot === k) { this.feed(Tr('Şu an oynadığın hayatın yuvası silinemez.'), 'warn'); return; }
-        this.confirm(Tr('Yuvayı Sil'), Tr`${k}. yuvadaki hayat kalıcı olarak silinecek.`, () => {
+        this.confirm(Tr('Yuvayı Sil'), Tr`${k}. yuvadaki hayat silinecek. Yanlışlıkla silersen bir süre daha Yedekler'den geri alabilirsin.`, () => {
           G.deleteSlot(k);
           if (m.alive) render();
           if (G.state === 'menu' && !G.hasSave()) { this.closeAll(); this.showMainMenu(); }

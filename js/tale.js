@@ -86,7 +86,7 @@ const TaleSystems = {
   },
   saveTale() { return this.tale; },
   loadTale(d, save) {
-    const old = save && save.profile && save.profile.story !== false && !d;
+    const old = save && save.profile && save.profile.story !== false && !d && !window.__testNoStory;
     this.taleNew(!!d || !!old, old);
     if (d) { Object.assign(this.tale, d); this.tale.q = d.q || []; }
     this.taleWorld();
