@@ -132,9 +132,9 @@ const Film = (() => {
     actor(key, look, x, y, ang = 0, o = {}) {
       const n = new NPC(x, y, o.role || 'town', { look: Object.assign({}, look, { faceRig: ACTF }), name: key, money: 0, weapon: o.weapon || null, mounted: false });
       n.ang = ang; if (o.age) n.age = o.age; n.quest = 'film'; n.keep = true; n.id = 9000 + this.actors.length * 7; if (o.horse) { n.mounted = Object.assign({ mane: '#1a1410', blanket: '#5a4a3a', saddle: true }, o.horse); n.hAng = ang; }
-      const H = Object.create(Cinema.kit.Human.prototype); H.look = look; H.sk = Cinema.kit.humanSk(); H.seed = (key.charCodeAt(0) * 31 + this.actors.length * 17) % 997; H.W = new Array(20); H.blinkPh = H.seed % 10; H.head = null;
+      const H = Object.create(Cinema.kit.Human.prototype); H.look = look; H.sk = Cinema.kit.humanSk(); H.seed = (key.charCodeAt(0) * 31 + this.actors.length * 17) % 997; H.W = new Array(20); H.blinkPh = H.seed % 10; H.head = null; H.eyeOf = (B) => D3.M4.xform(B.subarray(48, 64), [0.9, 22, 0]);   // baş büyütülünce göz de yer değiştirir
       let P3 = null; H.draw = function (D, R, p) { this.R = R; Cinema.kit.bones(this.sk, p, this.W); this.head = this.eye(R, this.W); P3 = p; return this.W; };
-      const S = this, a = { key, n, H, scale: o.scale || 1, headK: o.headK || 0, x, y, ang, act: {}, fn: o.fn || null, get head() { return H.head || [n.x, S.z(n.x, n.y) + 22 * a.scale, n.y]; } };
+      const S = this, a = { key, n, H, scale: o.scale || 1, headK: o.headK || 0, headY: o.headY || 0, x, y, ang, act: {}, fn: o.fn || null, get head() { return H.head || [n.x, S.z(n.x, n.y) + 22 * a.scale, n.y]; } };
       n.update = function (dt) {
         const x0 = this.x, y0 = this.y; if (a.fn) a.fn.call(S, a, S.t, dt);
         this.x = a.x; this.y = a.y; this.ang = a.ang; if (this.mounted) this.hAng = a.hAng === undefined ? a.ang : a.hAng;
@@ -148,7 +148,7 @@ const Film = (() => {
           look: (tt, to) => { const f = [root[0], root[1], root[2]], l = Math.hypot(f[0], f[2]) || 1, e = a.head; if (A.look) { const q = typeof A.look === 'function' ? A.look.call(S, tt, to) : A.look; if (q) return q; } if (to === 'down') return [e[0] + f[0] / l * 1.5 * PXM, e[1] - 0.62 * PXM, e[2] + f[2] / l * 1.5 * PXM]; return null; } });
         for (let i = 0; i < 12; i++) pose[i] = P3[i]; pose.t = Object.assign({}, pose.t || {}); if (P3.t) for (let i = 0; i < 12; i++) if (P3.t[i]) pose.t[i] = P3.t[i]; pose[12] = foot[0]; pose[13] = foot[1];
       };
-      n.face3 = (B, out) => { if (a.headK) headScale(B, a.headK); faceBones(B, P3); if (a.props) for (const q of a.props) if (!q.on || q.on.call(S, S.t)) out.push({ mesh: q.mesh, bones: q.at(B, a) }); };
+      n.face3 = (B, out) => { if (a.headK) { headScale(B, a.headK, a.headY); H.head = H.eyeOf(B); } faceBones(B, P3); if (a.props) for (const q of a.props) if (!q.on || q.on.call(S, S.t)) out.push({ mesh: q.mesh, bones: q.at(B, a) }); };
       this.actors.push(a); this.ents.push(n); return a;
     }
     /* oyuncunun eline ya da kemiğine bağlı eşya. key: önbellek adı, build(m, D3): ağ; o: { bone, m: yerel matris } ya da at(B, a) → 16 sayı */
@@ -193,7 +193,7 @@ const Film = (() => {
     }
   }
   /* çocuğun başı gövdesine göre iridir: baş kemiği boyundan büyür */
-  function headScale(B, k) { const o = 48, p = [0, 18.4, 0]; for (let r = 0; r < 3; r++) { const s = B[o + r] * p[0] + B[o + 4 + r] * p[1] + B[o + 8 + r] * p[2]; B[o + 12 + r] += s * (1 - k); for (let c = 0; c < 3; c++) B[o + c * 4 + r] *= k; } }
+  function headScale(B, k, dy = 0) { const o = 48; for (let r = 0; r < 3; r++) B[o + 12 + r] += B[o + 4 + r] * dy; const p = [0, 18.4, 0]; for (let r = 0; r < 3; r++) { const s = B[o + r] * p[0] + B[o + 4 + r] * p[1] + B[o + 8 + r] * p[2]; B[o + 12 + r] += s * (1 - k); for (let c = 0; c < 3; c++) B[o + c * 4 + r] *= k; } }
   /* yüz kemikleri: baş kemiğine (3) bağlı; ağız ve kapaklar kendi dayanaklarında ölçeklenir */
   const FPIV = { 12: [2.3, 20.36, 0], 13: [2.15, 22, 0], 14: [2.2, 22.5, 0], 15: [2.15, 22, 0], 16: [2.3, 20.36, 0], 17: [2.3, 20.36, 0], 18: [2, 22.47, 0], 19: [2, 21.48, 0] };
   function faceBones(B, p) {

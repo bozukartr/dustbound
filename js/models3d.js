@@ -76,20 +76,31 @@
     [24.04, 1.88, 1.82, -1.69, 0], [24.39, 1.30, 1.2, -1.06, 0],
     [24.62, 0, 0.10, 0.10, 0],
   ];
+  /* küçük çocuğun başı (dört beş yaş): iri kafatası, başın ortasından aşağıda duran gözler, dolgun yanak, kısa çene, basık burun.
+     Göz (22) ve ağız (20,36) yetişkinle aynı yüksekliktedir: sinematiğin yüz kemikleri değişmeden çalışır */
+  const HEAD_KID = [
+    [19.40, 0.08, 1.20, 1.02, 0], [19.48, 0.74, 1.88, 0.36, 0], [19.64, 1.24, 2.19, -0.10, 0], [19.86, 1.66, 2.33, -0.68, 0],
+    [20.10, 1.94, 2.41, -1.18, 0], [20.36, 2.10, 2.46, -1.54, 0], [20.62, 2.21, 2.47, -1.80, 0], [20.86, 2.28, 2.43, -1.98, 0.03],
+    [21.00, 2.30, 2.41, -2.07, 0.22], [21.12, 2.32, 2.40, -2.14, 0.42], [21.26, 2.33, 2.39, -2.22, 0.42], [21.42, 2.33, 2.37, -2.29, 0.32],
+    [21.60, 2.33, 2.35, -2.35, 0.22], [21.80, 2.33, 2.33, -2.41, 0.15], [22, 2.34, 2.33, -2.46, 0.10], [22.22, 2.36, 2.38, -2.50, 0.05],
+    [22.50, 2.40, 2.51, -2.54, 0.02], [22.80, 2.45, 2.61, -2.57, 0], [23.20, 2.49, 2.65, -2.57, 0], [23.70, 2.47, 2.56, -2.50, 0],
+    [24.20, 2.33, 2.29, -2.30, 0], [24.70, 1.99, 1.82, -1.90, 0], [25.14, 1.37, 1.16, -1.25, 0], [25.44, 0, 0, 0, 0],
+  ];
   const bell = (v, w) => Math.exp(-((v / w) ** 2));
   function liveHead(m, L, skin, hair) {
-    const small = L.smallFace, rig = L.faceRig;
-    const fem = L.fem, age = clamp(((L.age || 30) - 32) / 45, 0, 1);
+    const small = L.smallFace, rig = L.faceRig, kid = !!L.kid, HD = kid ? HEAD_KID : HEAD, topY = kid ? 25.44 : 24.62;
+    const fem = L.fem || kid, age = clamp(((L.age || 30) - 32) / 45, 0, 1);
     const bd = fem || L.beardLen <= 0.05 ? 0 : L.beard | 0;
     const full = bd === 4 || bd === 8, chin = bd === 2 || bd === 7;
     const length = (L.beardLen ?? 1) * (bd === 4 ? 1 : chin ? 0.48 : 0.16);
-    const extent = (y) => 1 - (fem ? 0.14 : 0) * ActorMotion.ease((21.2 - y) / 1.8);
+    const extent = (y) => 1 - (kid ? 0 : fem ? 0.14 : 0) * ActorMotion.ease((21.2 - y) / 1.8);
     const cheek = (y, z) => bell(z - 1.13, 0.68) * bell(y - 21.43, 0.4);
     const socket = (y, z) => bell(z - 0.91, 0.56) * bell(y - 22, 0.32);
     function depth(y, z, c, front, back, nose) {
       const x = lerp(back, front, 0.5 + c * 0.5);
       if (c <= 0) return x;
       const a = Math.abs(z);
+      if (kid) return x + c * (nose * 0.84 * bell(a, 0.34) + 0.13 * bell(a - 0.27, 0.19) * bell(y - 21.1, 0.17) + 0.19 * bell(a - 1.22, 0.62) * bell(y - 20.98, 0.52) - 0.13 * socket(y, a));
       const ridge = nose * (fem ? 0.69 : 0.91) * bell(a, y < 21.4 ? 0.31 : 0.265);
       const wing = 0.31 * bell(a - 0.34, 0.20) * bell(y - 21.1, 0.16);
       const brow = (fem ? 0.06 : 0.14) * bell(a - 0.94, 0.63) * bell(y - 22.48, 0.22);
@@ -98,8 +109,8 @@
     }
     function section(y) {
       let i = 1;
-      while (i < HEAD.length - 1 && HEAD[i][0] < y) i++;
-      const a = HEAD[i - 1], b = HEAD[i], t = clamp((y - a[0]) / (b[0] - a[0]), 0, 1);
+      while (i < HD.length - 1 && HD[i][0] < y) i++;
+      const a = HD[i - 1], b = HD[i], t = clamp((y - a[0]) / (b[0] - a[0]), 0, 1);
       return k => lerp(a[k], b[k], t);
     }
     function frontAt(y, z) {
@@ -118,7 +129,7 @@
     const angles = small ? [0, .135, .31, .53, .82, 1.22, 1.61, 2.05, 2.57, Math.PI] :
       [0, .068, .137, .215, .31, .42, .54, .67, .82, 1, 1.21, 1.42, 1.63, 1.92, 2.22, 2.53, 2.83, Math.PI];
     const count = angles.length - 1;
-    const rows = small ? HEAD.filter((_, i) => ![2, 5, 7, 9, 10, 12, 14, 16, 19, 21].includes(i)) : HEAD;
+    const rows = small ? HD.filter((_, i) => ![2, 5, 7, 9, 10, 12, 14, 16, 19, 21].includes(i)) : HD;
     m.surf(count * 2, rows.length - 1, (u, v) => {
       const [y, w, front, back, nose] = rows[Math.round(v * (rows.length - 1))];
       const i = Math.round(u * 2 * count) - count, a = Math.sign(i) * angles[Math.abs(i)];
@@ -130,7 +141,7 @@
       return [x + beard * (0.057 + length * 0.17) - under * c, y - drop * (full && rig ? 0.86 : 1), z * (1 + 0.07 * beard) - under * Math.sin(a)];
     }, ([x, y, z]) => {
       const a = Math.abs(z);
-      let col = mixc(skin, [0.78, 0.35, 0.26], cheek(y, a) * 0.15);
+      let col = mixc(skin, [0.78, 0.35, 0.26], kid ? 0.30 * bell(a - 1.25, 0.6) * bell(y - 21.05, 0.5) : cheek(y, a) * 0.15);
       if (x > 0) {
         const ao = 0.21 * socket(y, a) + 0.18 * bell(y - 20.94, 0.10) * bell(z, 0.54)
           + 0.10 * bell(y - 19.98, 0.13) * bell(z, 0.67) + age * 0.10 * bell(y - 21.65, 0.13);
@@ -169,9 +180,9 @@
     for (const side of [-1, 1]) {
       // Göz yuvasının içinde bombeli göz yüzeyi ve iki ayrı kapak.
       const eye = (u, v) => {
-        const a = (u - 0.5) * 2, z = side * (0.90 + 0.50 * a), h = 1 - a*a;
-        const y = 22.0 + 0.033 * a + h * (v * (fem ? .306 : .295) - .124);
-        const lens = 2.151 - 0.195 * a - 0.156 * a*a - 0.96 * (y - 22.0) ** 2;
+        const a = (u - 0.5) * 2, z = side * ((kid ? 0.97 : 0.90) + (kid ? 0.54 : 0.50) * a), h = 1 - a*a;
+        const y = 22.0 + 0.033 * a + h * (kid ? v * .47 - .20 : v * (fem ? .306 : .295) - .124);
+        const lens = (kid ? 2.215 : 2.151) - 0.195 * a - 0.156 * a*a - (kid ? 0.62 : 0.96) * (y - 22.0) ** 2;
         return [lerp(frontAt(y, z) + 0.012, lens, ActorMotion.ease(h * 1.7)), y, z];
       };
       // Oyun gözü gölgelendiricide boyar. Sinematikte iris ve ışık yansıması kapaklarla birlikte hareket eder.
@@ -181,35 +192,35 @@
         m.set({ bone: rig.iris });
         const iris = C(L.eyes || '#3a2a1a');
         m.surf(16, 5, (u, v) => {
-          const a = u * Math.PI * 2, dz = .163 * v * Math.cos(a), dy = .143 * v * Math.sin(a);
-          return [2.178 - side * .39 * dz - .62 * dz*dz - .96 * dy*dy, 22.02 + dy, side * .9 + dz, v];
+          const a = u * Math.PI * 2, dz = (kid ? .225 : .163) * v * Math.cos(a), dy = (kid ? .208 : .143) * v * Math.sin(a);
+          return [(kid ? 2.243 : 2.178) - side * .39 * dz - .62 * dz*dz - .96 * dy*dy, 22.02 + dy, side * (kid ? .96 : .9) + dz, v];
         }, ([x,y,z,v]) => v < .45 ? C('#170f0d') : shade(iris, v > .9 ? -.55 : .08), [1.4,22,side*.9], false);
-        m.ell(2.196 - side * .017, 22.072, side * .9 + .044, .016, .022, .022, C('#ffebc5'), { nu: 6, nv: 4 });
+        m.ell((kid ? 2.262 : 2.196) - side * .017, kid ? 22.105 : 22.072, side * (kid ? .96 : .9) + (kid ? .062 : .044), .016, kid ? .034 : .022, kid ? .034 : .022, C('#ffebc5'), { nu: 6, nv: 4 });
       }
       for (const top of [0, 1]) {
         m.set({ mat: MAT.LID, bone: rig ? (top ? rig.upperLid : rig.lowerLid) : 3 });
         m.surf(small ? 6 : 10, small ? 2 : 4, (u, v) => {
           const [x, y, z] = eye(u, top), a = (u - 0.5) * 2;
-          const yy = lerp(y, 22 + (top ? 0.47 : -0.52) + a * 0.04, v);
+          const yy = lerp(y, 22 + (top ? (kid ? 0.56 : 0.47) : -0.52) + a * 0.04, v);
           const zz = z + side * a * 0.11 * v;
           const bulge = (1 - a*a) * Math.sin(Math.PI*v) * (top ? 0.042 : 0.065);
           return [lerp(x + 0.019, frontAt(yy, zz) - 0.042, v) + bulge - 0.06 * a**6 * v, yy, zz, v];
         }, ([x, y, z, v]) => {
-          if (!v) return top ? dark : shade(skin, -0.36);
+          if (!v) return top ? (kid ? shade(dark, -.1) : dark) : shade(skin, kid ? -0.2 : -0.36);
           return shade(skin, top ? -0.055 : -0.02);
         }, [1.1, 22, side * 0.9], false);
       }
       m.set({ mat: MAT.FACE, bone: rig ? rig.brow : 3 });
       // Kaş kemiği üzerindeki kavis dış uca doğru incelir.
       m.surf(small ? 5 : 10, small ? 1 : 3, (u, v) => {
-        const z = side * (0.33 + u * 1.20);
-        const y = 22.45 + (fem ? .11 : 0) + .137 * Math.sin(u * 3.35) + (v - .5) * (fem ? .092 : .154) * (1.05 - .85 * u);
-        return [frontAt(y, z) + 0.027 + 0.047 * Math.sin(v * Math.PI), y, z];
-      }, dark, root, false);
+        const z = side * (kid ? 0.50 + u * 0.98 : 0.33 + u * 1.20);
+        const y = 22.45 + (kid ? .36 : fem ? .11 : 0) + .137 * Math.sin(u * 3.35) + (v - .5) * (kid ? .078 : fem ? .092 : .154) * (1.05 - .85 * u);
+        return [frontAt(y, z) + 0.027 + (kid ? 0.02 : 0.047) * Math.sin(v * Math.PI), y, z];
+      }, kid ? mixc(hair, skin, .28) : dark, root, false);
       if (rig) m.set({ bone: 3 });
-      if (!small) m.ell(2.726, 21.027, side * 0.296, .085, .034, .09, shade(skin, -0.72), { nu: 7, nv: 4 });
+      if (!small) { if (kid) m.ell(frontAt(20.985, .2) + .01, 20.965, side * .205, .05, .026, .062, shade(skin, -0.6), { nu: 7, nv: 4 }); else m.ell(2.726, 21.027, side * 0.296, .085, .034, .09, shade(skin, -0.72), { nu: 7, nv: 4 }); }
     }
-    const lipWidth = fem ? .72 : .78;
+    const lipWidth = kid ? .55 : fem ? .72 : .78;
     const seam = a => 20.35 + .009 * a*a + .016 * Math.cos(a * 6);
     if (rig && L.mask !== 'bandana') {
       m.set({ bone: rig.mouth });
@@ -220,7 +231,7 @@
     }
     for (const top of [0, 1]) {
       if (rig && L.mask !== 'bandana') m.set({ bone: top ? rig.upperLip : rig.lowerLip });
-      const lip = mixc(skin, [0.51, 0.158, 0.126], fem ? 0.53 : 0.34);
+      const lip = mixc(skin, kid ? [0.62, 0.24, 0.20] : [0.51, 0.158, 0.126], kid ? 0.42 : fem ? 0.53 : 0.34);
       m.surf(small ? 6 : 14, small ? 2 : 4, (u, v) => {
         const a = 2*u - 1, z = a * lipWidth, h = 1 - a*a;
         const y = seam(a) + v * h * (top ? 0.127 + 0.064 * bell(Math.abs(a) - 0.32, 0.24) : -0.178);
@@ -247,11 +258,11 @@
         const a = (u - 0.5) * TAU, c = Math.cos(a), side = Math.sin(a);
         const temple = Math.abs(a);
         const fringe = (hs === 5 ? .22 * side : 0) + (hs === 9 ? .25 : 0);
-        const hairline = 23.48 + fringe + .16 * bell(a - part, .18) - .24 * bell(a + .31, .43);
+        const hairline = (kid ? 23.32 : 23.48) + fringe + .16 * bell(a - part, .18) - .24 * bell(a + .31, .43);
         const behind = (L.longHair ? 20.35 : 20.84) + 1.58 * bell(temple - 1.56, .37);
         const edge = lerp(hairline, behind, ActorMotion.ease((temple - .68) / .67))
           - .68 * bell(temple - 1.22, .128);
-        const t = Math.sin(v * Math.PI / 2), y = lerp(edge, 24.62, t), f = section(y);
+        const t = Math.sin(v * Math.PI / 2), y = lerp(edge, topY, t), f = section(y);
         const curl = (wave ? .063 : .029) * Math.sin(13 * a + 5 * v);
         const sweep = Math.max(c, 0) * (0.065 + 0.11 * Math.cos(5*a + v*4));
         const thickness = (.15 + curl + sweep + .05 * Math.sin(v*Math.PI)) * (1 - v**5);
@@ -273,7 +284,14 @@
           }, shade(hair,.025), [0,22,0], false);
         }
       }
-      if (L.longHair) for (const side of [-1, 1]) {
+      if (kid && L.fem) {
+        // iki yandan örülmüş saç; biri hep kısa kalır (Peder Oakes'un anlattığı çocuk)
+        for (const side of [-1, 1]) {
+          const n = side < 0 ? 8 : 6;
+          for (let i = 0; i < n; i++) m.ell(-.55 + .16 * i - .012 * i * i, 21.0 - .46 * i, side * (2.46 + .05 * i) + (i % 2 ? .10 : -.10), .40 - .018 * i, .34, .40 - .018 * i, shade(hair, i % 2 ? .05 : -.05), { nu: 8, nv: 5 });
+          m.ell(-.55 + .16 * n - .012 * n * n, 21.0 - .46 * n, side * (2.46 + .05 * n), .24, .16, .24, C('#8a3a34'), { nu: 7, nv: 4 });
+        }
+      } else if (L.longHair) for (const side of [-1, 1]) {
         m.tube([-0.75, 23, side * 1.77], [-1.3, 19, side * 1.85], 0.69, 0.78, hair, { seg: 7 });
         if (wave) {
           m.tube([1.1, 23.3, side * 1.87], [0.72, 21.8, side * 2.18], 0.45, 0.38, hair, { seg: 7 });
@@ -287,11 +305,11 @@
         m.surf(12, 4, (u, v) => {
           const a = u * TAU, r = 1 - .46*v;
           return [.048 + .35 * r * Math.sin(a) - .075*Math.cos(a), 21.60 + .57*r*Math.cos(a),
-            side * (2.33 + .155*Math.sin(v*Math.PI))];
+            side * ((kid ? 2.44 : 2.33) + .155*Math.sin(v*Math.PI))];
         }, shade(skin, -.035), [.05, 21.6, side * 2.0]);
       }
-      m.ell(0.05, 21.58, side * 2.18, 0.39, 0.65, 0.29, skin, { nu: 8, nv: 5 });
-      m.ell(0.19, 21.62, side * 2.39, 0.20, 0.37, 0.09, shade(skin, -0.24), { nu: 6, nv: 4 });
+      m.ell(0.05, 21.58, side * (kid ? 2.30 : 2.18), 0.39, 0.65, 0.29, skin, { nu: 8, nv: 5 });
+      m.ell(0.19, 21.62, side * (kid ? 2.51 : 2.39), 0.20, 0.37, 0.09, shade(skin, -0.24), { nu: 6, nv: 4 });
     }
   }
   // Yatay kesitler: yükseklik, derinlik yarıçapı, genişlik yarıçapı, merkez X ve Z.
@@ -529,6 +547,36 @@
     m.ell(1.17,9.4,side*4.23,.37,.59,.34,shade(skin,-.055),{nu:6,nv:4});
   }
 
+  /* battaniyeye sarılı küçük çocuk (sinematik): dar omuz, ince boyun; iki yumruğuyla battaniyeyi önünde tutar. L.wrap 1: at
+     sırtında (kalçaya kadar), 2: ayakta (baldıra kadar; altından uzun gömlek ve çizmeler görünür) */
+  function kidWrap(m, L, coat, shirt, skin) {
+    const sit = L.wrap === 1, hem = sit ? 8.7 : 5.3, mid = [0, 13, 0];
+    m.set({ bone: 1, mat: MAT.SUIT, flags: 0 });
+    if (!sit) garment(m, [[3.7, 2.42, 2.75], [5.2, 2.46, 2.80], [8, 2.34, 2.72], [10.8, 2.1, 2.55]], 22, shirt, (p, a, v) => { const f = .13 * Math.sin(a * 9 + 1) * (1 - v); p[0] += f * Math.cos(a); p[2] += f * Math.sin(a); return p; });
+    m.set({ bone: 2 });
+    garment(m, [[10.2, 2.1, 2.55], [13, 2.1, 2.5], [16.2, 1.85, 2.35], [17.5, 1.35, 1.75], [18.1, .92, 1.0], [18.35, .86, .92]], 18, shirt);
+    m.set({ mat: MAT.PONCHO, flags: F.TWOSIDED });
+    // boyundan omuza, omuzdan eteğe: yükseklik, ön-arka ve yan yarıçap, öndeki açıklık (yarım açı). Yaka kıvrılıp kalınlaşır,
+    // açıklık yumrukların tuttuğu yerde kapanır, aşağıda bir kenar ötekinin üstüne biner
+    const R = [[17.55, 1.34, 1.50, .95], [18.20, 1.52, 1.78, .92], [18.52, 1.82, 2.18, .88], [18.40, 2.14, 2.58, .82], [17.95, 2.34, 3.02, .72], [17.2, 2.50, 3.50, .56], [16.2, 2.66, 3.80, .36], [15.0, 2.80, 3.92, .13], [14.0, 2.90, 3.94, 0], [12.4, 3.04, 3.98, -.05], [lerp(12.4, hem, .5), 3.24, 4.08, -.08], [hem + .5, 3.44, 4.22, -.10], [hem, 3.48, 4.26, -.10]], N = R.length - 1;
+    const drape = (i, u) => {
+      const [y, rx, rz, gap] = R[i], a = gap + (TAU - 2 * gap) * u, c = Math.cos(a), z = Math.sin(a), k = Math.max(0, (i - 4) / (N - 4));
+      const fold = k * (.17 * Math.sin(a * 7 + .8) + .12 * Math.sin(a * 13 - y * .22)) + (i < 5 ? .06 * Math.sin(a * 9) : 0), over = gap < .2 ? .20 * (1 - u) ** 6 : 0, pinch = -.22 * bell(Math.min(u, 1 - u), .07) * bell(y - 14.3, 1.7);
+      const r = fold + over + pinch, dip = -.55 * bell(Math.min(u, 1 - u), .16) * (i < 6 ? 1 : 0) + (i >= N - 1 ? .24 * Math.sin(a * 5 + 1.3) : 0);
+      return [c * (rx + r) + .05, y + dip, z * (rz + r)];
+    };
+    m.surf(48, N, (u, v) => drape(Math.round(v * N), u), ([x, y, z]) => (y < hem + 1.3 && y > hem + .75 ? shade(coat, .24) : shade(coat, .03 - .13 * bell(Math.abs(z) - 2.6, .8) * bell(y - 17.9, .8) - (y < 14.5 ? .05 : 0))), mid);
+    m.set({ mat: MAT.SOLID, flags: 0 });
+    for (const u of [0, 1]) for (let i = 0; i < 8; i++) m.tube(drape(i, u), drape(i + 1, u), .13, .13, shade(coat, .10), { seg: 5, caps: false });   // dokunmuş kenar
+    m.set({ mat: MAT.FACE, flags: 0 });
+    for (const side of [-1, 1]) {
+      const y = 14.55 + side * .42, z = side * .66 + .05, x = 2.92;
+      m.ell(x, y, z, .66, .68, .64, skin, { nu: 12, nv: 8 });
+      for (let i = 0; i < 4; i++) m.ell(x + .46, y + .40 - i * .26, z - side * .14, .22, .15, .40, shade(skin, -.03 - .02 * i), { nu: 7, nv: 5 });
+      m.ell(x + .28, y + .62, z - side * .24, .34, .18, .20, shade(skin, -.02), { nu: 7, nv: 5 });
+    }
+  }
+
   function buildHuman(L, ankles = false) {
     const m = new Mesh(6000);
     const skin = C(L.skin), coat = C(L.coat), pants = C(L.pants), shirt = C(L.shirt), hair = C(L.hair || '#3a2618');
@@ -537,6 +585,12 @@
     const armC = mixc(style === 'vest' || style === 'poncho' ? layer : coat, SHD, 0.06);
     const B = (b, mat = MAT.CLOTH) => m.set({ bone: b, mat, flags: 0 });
     for (const sd of [-1, 1]) trousers(m, sd, ankles, L.smallFace, pants);
+    if (L.wrap) {
+      kidWrap(m, L, coat, shirt, skin);
+      B(3, MAT.FACE); m.tube([0, 17.6, 0], [0.12, 19.9, 0], 0.84, 0.80, skin, { seg: 10, caps: false });
+      liveHead(m, L, skin, hair);
+      return m;
+    }
     waist(m, L, pants, coat, style);
     B(1, MAT.SOLID);
     if (L.gun) { m.box(-0.1, 8.5, 4.15, 1.15, 1.9, 0.55, LEATHER); m.box(-0.35, 10.7, 4.2, 0.55, 0.85, 0.45, GRIP); }
