@@ -35,7 +35,7 @@ I18N.add('en', {
     "İlerleme": "Progress",
     "Bu topraklar kimseye söz vermez.": "This land makes no promises.",
     "Bazen bir at verir. Bazen bir isim.": "Sometimes it gives you a horse. Sometimes a name.",
-    "Temmuz 1876": "July 1876",
+    "Temmuz": "July",
     "Atlı": "Rider",
     "Komutan": "Captain",
     "Asker": "Soldier",

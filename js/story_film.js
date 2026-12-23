@@ -74,7 +74,7 @@ const STORY_CAST = {
     const C = 'C', A = 'S';
     // 1. geniş: iki kişi, bir at, koca bir gece
     S.shot(9.8, (t, u) => ({ eye: S.pt(20660 + 34 * E(u), 40990, 15), at: [20700 + 60 * u, S.z(20760, Y0) + 40, Y0 + 40], fov: 34, look: { dof: 0, exposure: 1.2 } }), {
-      look: NL, hoof: 0.42, block: { S: S1(from(20560, 27), ahead()), C: C1(ahead()) }, cards: [[1.8, 4.0, `<small>${Tr('Temmuz 1876')}</small>`, 'place']], cues: [[3.0, 'coyote_howl', { vol: 0.32, rev: 1 }]],
+      look: NL, hoof: 0.42, block: { S: S1(from(20560, 27), ahead()), C: C1(ahead()) }, cards: [[1.8, 4.0, `<small>${Tr('Temmuz')}</small>1876`, 'place']], cues: [[3.0, 'coyote_howl', { vol: 0.32, rev: 1 }]],
       say: [[5.0, null, Tr('Bu topraklar kimseye söz vermez.')]], tail: 1.2 });
     // 2. ikisi önden: çocuk sorar, atlı kısa keser
     const nod = (t) => sub(t, 0, 1);
@@ -155,11 +155,11 @@ const STORY_CAST = {
     const lean = (u) => sub(u, 1.3, 2.4) * (1 - sub(u, 4.2, 5.0));
     S.shot(5.0, (t, u) => ({ eye: S.pt(22958 + 5 * E(u), 21667, 18), at: [23000, Z(23000, 21660, 17.4), 21660.5], fov: 27 - 2 * E(u), look: { dof: 0.7, focus: 42 } }), {
       look: day(96, 7), block: { S2: sat(() => mix(kid2.head, hd(wife, 3, -3, 0), sub(S.u, 0.8, 1.4)), { at: (a, u) => { const k = sub(u, 0.9, 2.1); a.x = SD[0] + 1.5 * k; a.y = SD[1] - 8 * k; a.ang = -Math.PI / 2 - 0.2 - 0.15 * k; }, pose: (p) => { const k = lean(S.u); p[2] = [p[2] ? p[2][0] : 0, p[2] ? p[2][1] : 0, (p[2] ? p[2][2] : 0) - 0.22 * k]; } }), C2: cat(() => sil2.head), W: wat(() => hd(sil2, 0, 6, 0)) },
-      cards: [[1.9, 7.4, `<i class="fm-name">${escapeHtml(P.name)}</i>`]], cues: [[2.2, 'bird', { vol: 0.35 }]] });
+      cards: [[1.9, 7.4, escapeHtml(P.name), 'isim']], cues: [[2.2, 'bird', { vol: 0.35 }]] });
     // 14. kadının dudakları ismi tekrar eder: ses duyulmaz
     const lips = (p) => { const u = S.u - 0.5; if (u > 0 && u < 1.5) { const w = Math.max(0, Math.sin(u / 1.5 * Math.PI * 2.5)) * 0.62 * (u < 0.3 ? u / 0.3 : 1); p.s[12] = [1, 1 + w * 4.8, 1 - 0.09 * w]; p.t[16] = [0.017 * w, 0.058 * w, 0]; p.t[17] = [0.035 * w, -0.146 * w, 0]; } };
-    S.shot(4.4, (t, u) => ({ eye: hd(wife, -13, 21, -0.6), at: hd(wife, 0.2, 0, -0.5), fov: 21 - u, look: { dof: 1.6, focus: 25 } }), {
-      look: day(160, 13), block: { S2: sat(() => wife.head), C2: cat(() => wife.head), W: wat(() => kid2.head, { pose: lips, browAdd: 0.05 }) }, say: [[2.6, null, Tr('Bazen bir at verir. Bazen bir isim.')]], tail: -1.4 });
+    S.shot(4.4, (t, u) => ({ eye: hd(wife, -13, 21, -0.6), at: hd(wife, 3.0, 1.75, -0.5), fov: 21 - u, look: { dof: 1.6, focus: 25 } }), {
+      look: day(160, 13), block: { C2: cat(() => wife.head), W: wat(() => kid2.head, { pose: lips, browAdd: 0.05 }) }, say: [[2.6, null, Tr('Bazen bir at verir. Bazen bir isim.')]], tail: -1.4 });
     // 15. çitin yanında, kısrağın önünde: veda
     const SK = [KID0[0] - 12.5, KID0[1] + 1.5], kneel = () => { const p = K.P.kneel(); p[2] = [0, 0, -0.05]; p[3] = [0, 0, 0]; p[4] = [0.08, 0, 0.42]; p[5] = [0, 0, 0.75]; p[6] = [-0.08, 0, 0.42]; p[7] = [0, 0, 0.75]; return p; };
     const shoulder = () => { const h = kid2.head; return [h[0] - 0.6, h[1] - 4.6, h[2] + 2.6]; };

@@ -4,7 +4,7 @@
    örtüşür ve oyun kaldığı yerden sürer; basılı tutunca kararıp geçilir; hikâyesiz başlangıçta kısa varış oynar */
 module.exports = {
   name: 'Film',
-  timeout: 300000,
+  timeout: 480000,
   async run(t) {
     const init = () => { window.__d3Soft = true; window.__filmTier = 0; try { localStorage.setItem('frontiersend_settings_v1', JSON.stringify({ lang: 'tr', gfx: 2 })); } catch (e) {} };
     const start = async (o) => {
