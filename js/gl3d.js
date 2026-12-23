@@ -1226,8 +1226,9 @@ void put(vec3 c){
   if (uTone.w > 0.5) {
     c = mix(vec3(dot(c, vec3(0.213, 0.715, 0.072))), c, uTone.x); c = ((c - 0.5) * uTone.y + 0.5) * uTone.z;
     if (uVig.z > 0.0) c *= 1.0 - 0.5 * clamp((length((gl_FragCoord.xy - uVig.xy) * uVig.zw) - 0.55) / 0.45, 0.0, 1.0);
+    c = clamp(c, 0.0, 1.0);
   }
-  o = vec4(clamp(c, 0.0, 1.0), 1.0);
+  o = vec4(c, 1.0);   // sinematikte ışık 1'i aşar: kırpılmaz
 }
 float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
 void main(){

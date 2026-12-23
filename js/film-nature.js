@@ -123,7 +123,7 @@
     const tile = (x, z) => W.tileAtPx(x, z), at3 = (A, i) => [A[i * 3], A[i * 3 + 1], A[i * 3 + 2]], winter = W.season === 3;
     const mid = tile(X0 + 32, Z0 + 32); m.set({ mat: MAT.STONE, wind: 0, flags: 0, bone: 0, param: 0 });
     for (let i = 0, n = ST_[mid] || 0; i < n; i++) { const x = X0 + rng() * CS, z = Z0 + rng() * CS, t = tile(x, z); if (!ST_[t] || isWaterT(t) || W.isWaterPx(x, z) || inB(x, z)) continue; const r = 0.22 + rng() ** 3.2 * 1.35, y = W.groundZ(x, z), c = mix3(tb ? at3(tb, t) : [0.5, 0.42, 0.34], [0.46, 0.43, 0.40], 0.35 + rng() * 0.5); stone(m, x, y, z, r, rng, mul(c, 0.72 + rng() * 0.45)); }
-    const S = m.count, L = [], few = TR.tier === 0; let tries = Math.round(CS * CS * (few ? 0.2 : 0.52));   // telefon: seyrek ama geniş yapraklı çimen
+    const S = m.count, L = [], few = TR.tier === 0; let tries = Math.round(CS * CS * (few ? 0.26 : 0.52));   // telefon: seyrek, uzakta geniş yapraklı çimen
     for (let i = 0; i < tries; i++) {
       const x = X0 + rng() * CS, z = Z0 + rng() * CS, jx = x + (noise3(x * 0.09, 1, z * 0.09) - 0.5) * 20 + (rng() - 0.5) * 9, jz = z + (noise3(x * 0.09, 9, z * 0.09) - 0.5) * 20 + (rng() - 0.5) * 9, t = tile(jx, jz), t0 = tile(x, z), K = KIND[t]; if (!K || rng() > K.d / 0.52) continue;
       if (isWaterT(t0) || t0 === 15 || t0 === 19 || t0 === 21 || t0 === 22 || t0 === 24 || t0 === 14 || (W.flags[(z >> 4) * WW + (x >> 4)] & 10) || inB(x, z)) continue;
@@ -134,7 +134,7 @@
     L.forEach(([x, z, K, pa, pb, R], i) => {
       const g = gr ? mix3(at3(gr, Math.min(5, Math.floor(1 + pa * 3))), at3(gr, Math.min(5, Math.floor(2 + pb * 4))), rng()) : [0.36, 0.46, 0.2], straw = winter ? 0.75 : 0.18 + 0.5 * (1 - K.g) + 0.25 * Math.max(0, pa - 0.5) + (rng() > 0.86 ? 0.35 : 0); let c = mix3(g, [0.60, 0.51, 0.28], Math.min(1, straw)); c = mul(c, (K.dark || 1) * (0.82 + rng() * 0.38));
       const big = Math.sqrt(Math.max(1, R * Rm / 118)), h = (K.h[0] + (K.h[1] - K.h[0]) * (0.25 * rng() + 0.75 * Math.max(0, Math.min(1, pa * 0.7 + pb * 0.6 - 0.15)))) * (0.8 + rng() * 0.4) * (1 + 0.06 * big);
-      blade(m, x, W.groundZ(x, z) - 0.25, z, h, (0.13 + rng() * 0.09) * Math.min(big, 2.6) * (few ? 1.7 : 1), rng, c, R, (K.dry || 0) * 0.5); Rs[i] = R * Rm;
+      blade(m, x, W.groundZ(x, z) - 0.25, z, h, (0.13 + rng() * 0.09) * Math.min(big, 2.6) * (few && big > 1.3 ? 1.6 : 1), rng, c, R, (K.dry || 0) * 0.5); Rs[i] = R * Rm;
     });
     if (!m.count) return { n: 0 };
     const gl = D3.renderer.gl, g = new D3.GPUMesh(gl, m, gl.TRIANGLES); g.bb.noSh = true;
