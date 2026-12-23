@@ -948,6 +948,8 @@ const G = {
     if (this.counter) { this.counterInput(); return; }   // tezgâhta: rakamlar ürün verir (js/bizui.js)
     // silah / eşya çarkı (açıkken diğer kısayollar çalışmaz)
     if (P.weapon !== 'fists') P.lastWeapon = P.weapon;
+    // dokunmatik: Silah düğmesi basılı tutuluyor (js/touch.js wheelBegin); bırakınca Tab gibi kapanır
+    if (!this.wheelOpen && Touch.wh && Touch.wh.open && !Touch.wh.on && I.down('wheel')) { this.wheelOpen = this.wheelHold = true; UI.openWheel(); return; }
     if (!this.wheelOpen && I.device === 'kb' && I.pressed('wheel')) this.wheelStart = performance.now();
     if (this.wheelStart != null) {
       if (I.pressed('pause')) { this.cancelWheel(); return; }

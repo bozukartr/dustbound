@@ -15,7 +15,10 @@
      Dövüş, Çömel, Odak (nişan alırken) ve Silah (çark). Radara dokunmak haritayı açar.
    - Solda: atı çağır, hızlı iyileş, fener, kamp, seçenekler ve geniş radar; üstte: Duraklat, Harita, Çanta, Günlük.
      Ekran dolmasın diye o an işe yaramayacak düğme görünmez (atın yokken Islık, şarjörsüz silahta Şarjör...: hud).
-   - Silah çarkı dokunarak kullanılır: dilime dokun (seçer; seçili dilime yeniden dokununca aynı türde sıradaki),
+   - Silah çarkı, basılı tutarak (wheel*, masaüstündeki Tab gibi): Silah düğmesi basılıyken çark açık kalır, aynı parmak analog gibi
+     dilimi seçer, bırakınca kuşanılır ya da kullanılır (ortada bırakmak vazgeçer). Ekranın öbür yanında sağa sola kaydırmak
+     sekmeyi değiştirir (Aletler, Silahlar, Eşyalar), kısa dokunuş aynı türde sıradakine geçer.
+   - Silah düğmesine kısa dokununca çark açık kalır ve dokunarak kullanılır: dilime dokun (seçer; seçili dilime yeniden dokununca aynı türde sıradaki),
      ortaya dokun (eşya sayfasında kullanır), dışarı ya da silah sayfasında ortaya dokun (kapatır, seçilen silah alınır).
    Eylemler kolun yolundan geçer (Input.device = 'touch'): hedef seçimi dokunmatiğe özeldir.
    index.html?touch: masaüstünde fareyle denemek için dokunmatik düzeni zorlar.
@@ -62,7 +65,7 @@ const TOUCH_HELP = [
   ['fist', 'Dövüş', 'Yakın dövüş vuruşu.'],
   ['feet', 'Çömel', 'Çömelir ve gizlenirsin; yeniden dokun: kalkarsın.'],
   ['deadeye', 'Odak', 'Nişan alırken görünür: zaman yavaşlar.'],
-  ['gun', 'Silah', 'Üst sekmelerden silah, eşya veya alet seç. Dilime tekrar dokunarak değiştir. Kullanmak için ortaya dokun.'],
+  ['gun', 'Silah', 'Basılı tut: çark açılır, parmağını bir dilime doğru kaydır, bırakınca alırsın ya da kullanırsın; ortada bırakırsan vazgeçersin. Basılıyken ekranın öbür yanında sağa ya da sola kaydır: Aletler, Silahlar, Eşyalar. Öbür yana dokun: aynı türde sıradaki. Kısa dokun: çark açık kalır, dokunarak seçersin.'],
   ['horse', 'Islık', 'Atını çağırır.'],
   ['heartp', 'İyileş', 'Hızlı iyileş ya da ye (zehirliyken önce panzehir).'],
   ['lamp', 'Fener', 'Feneri yakar ya da söndürür.'],
@@ -181,6 +184,7 @@ const Touch = {
   fire: null,            // Ateş düğmesindeki parmak: { id, x0, y0, x, y, d, t0, gun, once, drag, shot }
   aimOn: false, aimKeep: 0, aimIdle: 0, searchT: 0, lockDir: null, swipe: 0, flickAt: 0,
   wheelCyc: 0, wheelUseReq: false,
+  wh: null,              // Silah düğmesindeki parmak (wheelDown): { id, x0, y0, x, y, held, open, on, up, i, sw }
   auto: null, tapT: 0,   // kendiliğinden ilerleme (çubuğa çift dokunuş): { ride, run }
   edit: null,            // düğmeleri yerleştirme ekranı açık (editOpen)
   lastT: -1e9, lastPT: null, tk: 1, tb: 1,
@@ -254,7 +258,7 @@ const Touch = {
     const r = document.createElement('div');
     r.id = 'touch'; r.className = 'hidden';
     const ic = (b) => b.ic ? Icons.glyph(b.ic, '#f3e6c8', 'ic tg') : '<b class="tg tp">❚❚</b>';
-    r.innerHTML = '<div class="tz tz-l"></div><div class="tz tz-r"></div><div class="tz tz-map" role="button"></div><div class="t-stick ghost"><i></i></div><div class="t-aim"><i></i></div>'
+    r.innerHTML = '<div class="tz tz-l"></div><div class="tz tz-r"></div><div class="tz tz-map" role="button"></div><div class="t-stick ghost"><i></i></div><div class="t-aim"><i></i></div><div class="t-sw"><b>‹</b><span></span><i></i><span></span><b>›</b></div>'
       + TOUCH_BTNS.map(b => `<div class="tb tb-${b.a} ${b.sz}${b.a in TOUCH_RC ? ' rc' : ''}" data-tb="${b.a}"><span class="ti">${ic(b)}</span><span class="tl"></span></div>`).join('');
     const hud = document.getElementById('hud');
     (hud && hud.parentNode ? hud.parentNode : document.body).insertBefore(r, hud ? hud.nextSibling : null);
@@ -262,7 +266,7 @@ const Touch = {
     MobileNotes.build(r);
     for (const b of TOUCH_BTNS) { const n = r.querySelector(`[data-tb="${b.a}"]`); this.btns[b.a] = { el: n, lb: n.querySelector('.tl'), ic: n.querySelector('.ti'), def: b }; }
     this.stickEl = r.querySelector('.t-stick'); this.knobEl = this.stickEl.querySelector('i');
-    this.aimEl = r.querySelector('.t-aim'); this.aimKnob = this.aimEl.querySelector('i'); this.mapEl = r.querySelector('.tz-map');
+    this.aimEl = r.querySelector('.t-aim'); this.aimKnob = this.aimEl.querySelector('i'); this.mapEl = r.querySelector('.tz-map'); this.swEl = r.querySelector('.t-sw');
     this.labels();
     r.addEventListener('pointerdown', (e) => this.down(e));
     r.addEventListener('pointermove', (e) => this.move(e));
@@ -276,6 +280,7 @@ const Touch = {
     // silah çarkı: dokunarak seç (çark açıkken bütün ekranı kaplar)
     const wh = document.getElementById('wheel');
     if (wh) {
+      wh.addEventListener('pointerdown', (e) => { this.wd = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
       wh.addEventListener('pointerup', (e) => this.wheelTap(e));
       wh.addEventListener('touchstart', (e) => { if (this.on) e.preventDefault(); }, { passive: false });
     }
@@ -325,7 +330,7 @@ const Touch = {
   camLook() { return this.cam3D(); },
 
   wantShow() {
-    if (typeof G === 'undefined' || G.state !== 'play' || !G.player || G.wheelOpen) return false;
+    if (typeof G === 'undefined' || G.state !== 'play' || !G.player || (G.wheelOpen && !(this.wh && this.wh.open))) return false;
     if (UI.isModal() || UI.mapShown()) return false;
     const c = document.getElementById('cinema');
     if (c && c.classList.contains('on')) return false;
@@ -339,12 +344,13 @@ const Touch = {
     const id = e.pointerId, t = e.target, b = t.closest ? t.closest('[data-tb]') : null;
     try { this.el.setPointerCapture(id); } catch (x) {}
     const x = e.clientX, y = e.clientY;
+    if (this.wh && this.wh.open) { this.swipeDown(id, x, y, e.timeStamp); return; }
     if (b) {
       const a = b.dataset.tb;
       if (b.classList.contains('on')) return;
       this.ptr.set(id, { k: 'btn', a, el: b });
       b.classList.add('on');
-      if (a === 'fire') this.fireDown(id, x, y, b, e.timeStamp); else if (a !== 'notes') this.press(a);
+      if (a === 'fire') this.fireDown(id, x, y, b, e.timeStamp); else if (a === 'wheel') this.wheelDown(id, x, y); else if (a !== 'notes') this.press(a);
       return;
     }
     if (t.classList.contains('tz-map')) { this.ptr.set(id, { k: 'map', x, y, t0: e.timeStamp }); return; }
@@ -365,6 +371,8 @@ const Touch = {
     if (!p) return;
     const x = e.clientX, y = e.clientY;
     if (p.a === 'fire') this.fireMove(x, y);
+    else if (p.a === 'wheel') this.wheelMove(x, y);
+    else if (p.k === 'sw') this.swipeMove(x, y);
     else if (p.k === 'stick' && this.stick) {
       const s = this.stick, R = this.R(), F = R * 1.6;
       s.x = x; s.y = y;
@@ -391,8 +399,10 @@ const Touch = {
       p.el.classList.remove('on');
       if (p.a === 'notes') { if (!cancelled) MobileNotes.open(); }
       else if (p.a === 'fire') this.fireUp(cancelled);
+      else if (p.a === 'wheel') this.wheelUp(cancelled);
       else this.release(p.a);
     }
+    else if (p.k === 'sw') this.swipeUp(cancelled, e.timeStamp);
     // radara dokunmak haritayı açar
     else if (p.k === 'map') { if (!cancelled && e.timeStamp - p.t0 < 700 && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 24 * this.tk) { this.buzz(6); this.tap.map = true; } }
     else if (p.k === 'stick') { const s = this.stick; this.stick = null; if (s && !tapped(s, s.sx, s.sy) && quick(s, s.sx, s.sy) && !this.tapAim(s.sx, s.sy)) this.tapRun(s, e.timeStamp); this.drawStick(); }
@@ -580,6 +590,7 @@ const Touch = {
   },
   /* düğmeler gizlenince bütün basışları bırak */
   reset() {
+    if (this.wh) { const on = this.wh.open; this.wheelOff(); if (on && G.wheelHold) G.cancelWheel(); }   // telefon çaldı, pencere açıldı: çark seçmeden kapanır
     this.act = Object.create(null); this.tap = Object.create(null);
     this.ax.fill(0);
     this.ptr.clear(); this.stick = null; this.look = null; this.fire = null; this.auto = null;
@@ -654,15 +665,114 @@ const Touch = {
     L.forEach((n, i) => n.classList.toggle('clash', bad.has(i)));
   },
 
-  /* ---- silah çarkı ---- */
+  /* ---- silah çarkı: basılı tutarak ----
+     Çarkı oyunun Tab yolu açar ve kapatır (G.wheelHold); seçim de farenin yolundan geçer: parmağın yönü, imleci o dilimin ortasına koyar */
+  wheelDown(id, x, y) { this.buzz(6); this.wh = { id, x0: x, y0: y, x, y, held: 0, i: -1, page: -1, open: false, on: false, up: false, sw: null }; },
+  wheelMove(x, y) {
+    const w = this.wh; if (!w) return;
+    w.x = x; w.y = y;
+    const F = 62 * this.tb, dx = x - w.x0, dy = y - w.y0, d = Math.hypot(dx, dy);
+    if (d > F) { w.x0 = x - (dx / d) * F; w.y0 = y - (dy / d) * F; }   // taban parmağı izler: yön değiştirmek uzun yol istemez
+  },
+  wheelUp(cancelled) {
+    const w = this.wh; if (!w) return;
+    if (!w.open) { this.wh = null; if (!cancelled) this.wheelToggle(); return; }   // kısa dokunuş: çark açık kalır
+    w.up = true; this.act.wheel = false;   // oyun çarkı bu karede kapatır, seçileni alır (G.handleGlobalInput)
+    if (cancelled) G.cancelWheel();
+  },
+  /* çark açılırken: yürüyen parmak çubuğu bırakmadan sekme kaydırabilsin diye 'sw' olur, yürüyüş aynı yöne sürer */
+  wheelBegin() {
+    const w = this.wh, s = this.stick; w.open = true;
+    if (this.aimOn || this.aimKeep) this.clearAim();
+    const run = !!this.act.sprint;
+    this.act = Object.create(null); this.act.wheel = true; this.fire = null; this.look = null; this.drawAim();
+    if (s) { w.sw = { id: s.id, x0: s.x, ext: s.x, x: s.x, y: s.y, dir: 0, t0: -1e9, ox: s.x - s.x0, oy: s.y - s.y0, go: [this.ax[0], this.ax[1], run] }; this.ptr.set(s.id, { k: 'sw' }); this.stick = null; }
+    this.ptr.forEach((p, id) => { if (p.k === 'look') this.ptr.delete(id); });
+    Input.mouse.x = innerWidth / 2; Input.mouse.y = innerHeight / 2;
+    this.el.classList.add('wheeling'); this.el.classList.toggle('wh-l', w.x0 < innerWidth / 2); document.body.classList.add('wheel-hold');
+    this.aimEl.classList.add('show'); this._aimVis = true; this._aimC = undefined;
+    this.swLabel(0); this.drawStick(); this.buzz(10);
+  },
+  /* çark kapandı ya da iptal: öbür parmak hâlâ ekrandaysa kaldığı yerden yürütür */
+  wheelOff() {
+    const w = this.wh, q = w && w.sw; this.wh = null; this.act.wheel = false;
+    this.el.classList.remove('wheeling', 'wh-l'); document.body.classList.remove('wheel-hold');
+    this.btns.wheel.el.classList.remove('on'); this._aimVis = undefined; this._aimC = undefined; this.aimEl.classList.remove('hit', 'off'); this.drawAim();
+    if (q && this.ptr.has(q.id)) {
+      const c = G.settings.tkFix ? this.stickHome() : [q.x - (q.ox || 0), q.y - (q.oy || 0)];
+      this.stick = { id: q.id, x0: c[0], y0: c[1], x: q.x, y: q.y, sx: q.x, sy: q.y, t0: -1e9 }; this.ptr.set(q.id, { k: 'stick' });
+    }
+    this.drawStick();
+  },
+  /* her kare; true: çark kipi sürüyor, öbür denetimler bekler */
+  wheelFrame(dt) {
+    const w = this.wh;
+    if (!w.open) {
+      // süre karelerle birikir: takılan tek kare kısa dokunuşu basılı tutma saydırmaz
+      w.held += Math.min(dt || 0, 0.05);
+      if (w.held < 0.14 && Math.hypot(w.x - w.x0, w.y - w.y0) < 16 * this.tb) return false;
+      this.wheelBegin();
+    }
+    if (G.wheelOpen && G.wheelHold) w.on = true; else if (w.on || w.up) { this.wheelOff(); return false; }
+    const q = w.sw, A = this.auto && !q && (G.player.riding || null) === this.auto.ride ? this.auto : null;
+    this.ax[0] = q && q.go ? q.go[0] : 0; this.ax[1] = q && q.go ? q.go[1] : A ? -1 : 0; this.ax[2] = this.ax[3] = 0;
+    this.act.sprint = q && q.go ? q.go[2] : !!(A && A.run);
+    // parmağın yönü dilimi seçer; sınırda titremesin diye komşuya geçmek küçük bir fazlalık ister
+    const dx = w.x - w.x0, dy = w.y - w.y0, d = Math.hypot(dx, dy), R = 58 * this.tb, k = d > R ? R / d : 1, off = d < 18 * this.tb;
+    if (w.on && !w.up) {
+      const pg = UI.wheelPage, N = UI.wheelSlots(pg).length, sc = UI.wheelScale || 1, mid = (i) => (i / N) * TAU - Math.PI / 2;
+      if (w.page !== pg) { w.page = pg; w.i = -1; this.swLabel(pg); }
+      if (off) { Input.mouse.x = innerWidth / 2; Input.mouse.y = innerHeight / 2; }
+      else {
+        const a = Math.atan2(dy, dx);
+        if (w.i < 0 || Math.abs(angDiff(mid(w.i), a)) > Math.PI / N + 0.07) { w.i = ((Math.round(((a + Math.PI / 2) / TAU) * N) % N) + N) % N; this.buzz(5); }
+        Input.mouse.x = innerWidth / 2 + Math.cos(mid(w.i)) * 166 * sc; Input.mouse.y = innerHeight / 2 + Math.sin(mid(w.i)) * 166 * sc;
+      }
+    }
+    this.aimEl.style.transform = `translate(${w.x0.toFixed(1)}px, ${w.y0.toFixed(1)}px)`;
+    this.aimKnob.style.transform = `translate(${(dx * k).toFixed(1)}px, ${(dy * k).toFixed(1)}px)`;
+    if (this._aimC !== off) { this._aimC = off; this.aimEl.classList.toggle('off', off); }
+    return true;
+  },
+  /* öbür yandaki parmak: sağa kaydır sağdaki sekme, sola kaydır soldaki; kısa dokunuş aynı türde sıradaki */
+  swipeDown(id, x, y, t) {
+    const w = this.wh; if (w.sw || (x < innerWidth / 2) === this.el.classList.contains('wh-l')) return;
+    w.sw = { id, x0: x, ext: x, x, y, dir: 0, t0: t, go: null }; this.ptr.set(id, { k: 'sw' });
+  },
+  swipeMove(x, y) {
+    const q = this.wh && this.wh.sw; if (!q) return;
+    q.x = x; q.y = y;
+    // ilk sekme 40 birimde; aynı yöne ikincisi parmak kalkmadan 100 birim daha, geri dönüş yine 40
+    const T = 40 * this.tk, D = q.dir;
+    if (D) q.ext = D > 0 ? Math.max(q.ext, x) : Math.min(q.ext, x);
+    const go = !D ? (Math.abs(x - q.x0) > T ? Math.sign(x - q.x0) : 0) : (q.ext - x) * D > T ? -D : (x - q.x0) * D > 100 * this.tk ? D : 0;
+    if (!go) return;
+    q.dir = go; q.x0 = q.ext = x; this.wheelGo(go);
+  },
+  swipeUp(cancelled, t) {
+    const w = this.wh, q = w && w.sw; if (!q) return;
+    w.sw = null;
+    if (!cancelled && !q.dir && t - q.t0 < 300) { this.wheelCyc = 1; this.buzz(6); }
+  },
+  /* sekmeler ekranda soldan sağa: Aletler (2), Silahlar (0), Eşyalar (1) */
+  wheelGo(step) { if (!G.wheelOpen) return; UI.wheelPage = (UI.wheelPage + step + 3) % 3; UI.wheelHover = false; this.buzz(8); Audio_.ui('move'); UI.renderWheel(); },
+  swLabel(p) {
+    const L = [Tr('Silahlar'), Tr('Eşyalar'), Tr('Aletler')], S = this.swEl.querySelectorAll('span');
+    S[0].textContent = L[(p + 2) % 3]; S[1].textContent = L[(p + 1) % 3];
+  },
+
+  /* ---- silah çarkı: kısa dokunuşla açılınca ---- */
   wheelToggle() {
     this.tap.wheel = true;
     // çark fareyle seçer: işaretçi ortada başlar (son dokunuşun yeri bir dilimi seçmesin)
     Input.mouse.x = innerWidth / 2; Input.mouse.y = innerHeight / 2;
   },
   wheelTap(e) {
-    if (!this.on || !G.wheelOpen) return;
+    if (!this.on || !G.wheelOpen || G.wheelHold) return;
     e.preventDefault();
+    // yana kaydırmak burada da sekme değiştirir
+    const s = this.wd; this.wd = null;
+    if (s && s.id === e.pointerId && Math.abs(e.clientX - s.x) > 44 * this.tk && Math.abs(e.clientX - s.x) > 1.6 * Math.abs(e.clientY - s.y)) { Input.mouse.x = innerWidth / 2; Input.mouse.y = innerHeight / 2; this.wheelGo(Math.sign(e.clientX - s.x)); return; }
     const tab = e.target.closest ? e.target.closest('.wh-tabs span') : null;
     if (tab) {
       const i = +tab.dataset.page;
@@ -696,6 +806,7 @@ const Touch = {
     const vis = on && this.wantShow();
     if (vis !== this.vis) { this.vis = vis; this.el.classList.toggle('hidden', !vis); if (!vis) this.reset(); }
     if (!vis) { this.ax.fill(0); return; }
+    if (this.wh && this.wheelFrame(dt)) return;
     const now = performance.now(), F = this.fire, armed = this.canAim(G.player);
     if (F && F.gun && !armed) { this.fire = null; this.act.fire = false; this.drawAim(); }
     if ((this.aimOn || this.aimKeep) && !armed) this.clearAim();
