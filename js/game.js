@@ -13,6 +13,8 @@ const SAVE_V = 5;
 /* Arayüz (HUD) boyutu seçenekleri; ayarda dizin tutulur */
 const HUD_SCALES = [0.8, 0.9, 1, 1.1, 1.25, 1.4];
 const SLOT_META = 'frontiersend_slots_v1';
+/* yuvarlanan çalı: saniyedeki doğma olasılığı (sakin hava, kum fırtınası) ve üstünde yuvarlanabildiği zeminler */
+const TUMBLE = { RATE: 1 / 60, STORM: 1 / 20, ON: new Set(['DESERT', 'SAND', 'ROAD', 'REDROCK', 'ROCK']) };
 const slotKey = (n, kind) => `frontiersend_slot${n}_${kind}`;
 /* Eski adla (Dustbound) tarayıcıda yapılmış ayarları yeni anahtara taşı */
 if (!Platform.desktop) try {
@@ -435,7 +437,7 @@ const G = {
       depths: this.depths, below: this.upB?.depth ? { level:this.upB.depth.level, origin:this.upB.depth.origin, litBefore:this.upB.depth.litBefore, lit:!!P.lantern } : null,
       v: SAVE_V, mapId: this.world._mapId, bt: this.world._bt, mapProgress: this.mapProgress, clock: this.clock, pace: this.pace, difficulty: this.difficulty, background: this.background,
       profile: this.profile,
-      player: { x: P.x, y: P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: !!P.riding },
+      player: { x: P.x, y: P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: P.riding ? (P.riding.kind === 'wagon' ? 2 : 1) : 0 },
       horse: h ? { breed: h.breed, name: h.name, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead, shod: h.shod } : null,
       train: this.trainSave(),   // trenle yolculuk sürüyorsa (js/trainride.js): yüklenince kaldığı yerden
       weather: this.weather, loads: [this.heatLoad || 0, this.coldLoad || 0], law: this.law, honor: this.honor, bank: this.bank, scars: this.scars, stats: this.stats, skills: this.skills, achieved: this.achieved,
@@ -622,7 +624,7 @@ const G = {
       const h = new Horse(d.horse.x, d.horse.y, d.horse.breed, { owner: 'player', name: d.horse.name, look: d.horse.look, bond: d.horse.bond, hp: d.horse.hp });
       h.dead = d.horse.dead; h.shod = d.horse.shod;
       this.setHorse(h, true);
-      if (p.riding && !h.dead) { h.x = P.x; h.y = P.y; P.mount(h, true); }
+      if (p.riding && p.riding !== 2 && !h.dead) { h.x = P.x; h.y = P.y; P.mount(h, true); }   // 2: arabadaydı (kendi arabası loadBiz'de, ele geçirdiği loadEnts'te)
     }
     part('carry', () => this.loadCarry(d.carry));
     // sonradan dikilen binalar (oyuncunun işletmeleri ve yapıları, kasabaların yeni binaları) kayıttaki numaralarıyla
@@ -1077,7 +1079,7 @@ const G = {
     if (!id) { UI.feed(Tr('Hızlı kullanılacak bir şey yok.'), 'warn'); return; }
     if (id === 'canteen') this.drinkCanteen(); else this.consume(id);
   },
-  /* Ortam canlıları: kuş sürüleri, çalı topları, ateşböcekleri */
+  /* Ortam canlıları: kuş sürüleri, çalı topları (çölde), ateşböcekleri */
   ambientLife(dt) {
     const A = this.amb, P = this.player, C = this.cam;
     if (!A) return;
@@ -1090,16 +1092,19 @@ const G = {
       for (let i = 0; i < n; i++) A.birds.push({ x: sx - dir * (i % 2 ? i : -i) * 3 - dir * i * 6, y: sy + (i % 2 ? 1 : -1) * i * 5, vx: dir * rnd(55, 70), vy, ph: Math.random() * 6 });
     }
     for (let i = A.birds.length - 1; i >= 0; i--) { const q = A.birds[i]; q.x += q.vx * dt; q.y += q.vy * dt; q.ph += dt * 12; if (q.x < x0 - 200 || q.x > x0 + vw + 200) A.birds.splice(i, 1); }
-    const dry = b === 'DESERT' || b === 'DRY' || b === 'REDROCK';
-    if (dry && A.tumbles.length < 3 && Math.random() < dt * 0.12) {
-      const dir = this.hour % 2 < 1 ? 1 : -1;
-      A.tumbles.push({ x: dir > 0 ? x0 - 20 : x0 + vw + 20, y: y0 + rnd(20, vh - 20), vx: dir * rnd(35, 65) * (env.dust ? 2 : 1), r: rnd(3, 5.5), rot: 0, bt: 0 });
+    // yuvarlanan çalı: yalnız çölde, kasaba dışında, seyrek (dakikada bir; kum fırtınasında sıklaşır) ve rüzgârın yönünde.
+    // Çölden çıkan çalı çime takılıp durur
+    if (b === 'DESERT' && !this.insideB && A.tumbles.length < (env.dust ? 2 : 1) && Math.random() < dt * (env.dust ? TUMBLE.STORM : TUMBLE.RATE)) {
+      const dir = FX.wind.x < 0 ? -1 : 1, x = dir > 0 ? x0 - 20 : x0 + vw + 20, y = y0 + rnd(20, vh - 20);
+      if (this.world.biomeAt(x, y) === 'DESERT' && !this.world.townAt(x, y, 4) && !this.world.isSolidPx(x, y)) A.tumbles.push({ x, y, vx: dir * rnd(35, 65) * (env.dust ? 2 : 1), r: rnd(3, 5.5), rot: 0, bt: 0 });
     }
     for (let i = A.tumbles.length - 1; i >= 0; i--) {
-      const q = A.tumbles[i];
-      q.x += q.vx * dt; q.rot += q.vx * dt / q.r; q.bt += dt * 6; q.y += Math.sin(q.bt * 0.7) * dt * 6;
+      const q = A.tumbles[i], sand = TUMBLE.ON.has(this.world.biomeAt(q.x, q.y));
+      if (!sand) q.vx *= Math.exp(-dt * 1.8);
+      const go = Math.min(1, Math.abs(q.vx) / 20);
+      q.x += q.vx * dt; q.rot += q.vx * dt / q.r; q.bt += dt * 6 * go; q.y += Math.sin(q.bt * 0.7) * dt * 6 * go;
       if (this.world.isSolidPx(q.x, q.y)) q.vx *= -0.6;
-      if (q.x < x0 - 60 || q.x > x0 + vw + 60) A.tumbles.splice(i, 1);
+      if (q.x < x0 - 60 || q.x > x0 + vw + 60 || q.y < y0 - 200 || q.y > y0 + vh + 200) A.tumbles.splice(i, 1);
     }
     if (this.isNight && this.season < 3 && (b === 'GRASS' || b === 'FOREST' || b === 'SWAMP') && A.flies.length < 34 && Math.random() < dt * 4) {
       A.flies.push({ x: x0 + rnd(0, vw), y: y0 + rnd(0, vh), vx: rnd(-6, 6), vy: rnd(-6, 6), t: 0, life: rnd(4, 9) });

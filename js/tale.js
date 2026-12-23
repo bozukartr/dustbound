@@ -592,7 +592,7 @@ const TaleSystems = {
   taleBodyTick(near) {
     const T = this.tale, B = T.body, V = this._tale; if (!B || T.grave2 || T.gone2) return; if (this.day > T.deadDay + 12 && !near(B.x, B.y, 900) && !B.seen) { T.gone2 = 1; T.body = null; T.grave2 = { x: Tr('Dükkâncı.'), y: this.year }; this.taleWorld(); this.taleNote('silasOldu'); return; }
     this.taleProp('tepe', 'ash', B.x, B.y); this.taleProp('ters', 'cupdown', B.x - 12, B.y + 10);
-    if (!near(B.x, B.y, 900) || this.player.carry && this.player.carry.tale === 'silas' || this.ents.some(e => e.tale === 'silas' && e.dead && !e.remove) || (this.horse && this.horse.load && this.horse.load.some(e => e && e.tale === 'silas'))) return;
+    if (!near(B.x, B.y, 900) || this.stowedAll().some(e => e && e.tale === 'silas') || this.ents.some(e => e.tale === 'silas' && e.dead && !e.remove)) return;
     if (B.moved && !V.body) { /* kayıttan dönüş: bırakıldığı yerde */ } const n = this.taleSpawn('silas', B.x + ROADEV.CAMP.LOG[0] - 4, B.y + ROADEV.CAMP.LOG[1], { exact: 1 }); n.dead = true; n.hp = 0; n.state = 'dead'; n.deadT = 0; n.looted = true; n.memorialId = 'tale'; V.body = n;
     if (!B.seen && near(B.x, B.y, 260) && this.taleCalm()) { B.seen = this.day; if (Film.can() && Film.has('sonkis')) { Film.play('sonkis', { at: [B.x, B.y] }).catch(() => {}); } }
   },

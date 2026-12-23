@@ -328,6 +328,7 @@ const GameSystems = {
     const e = it.e || {};
     if (it.c === 'horse') return this.useHorseItem(id);
     if (it.c === 'clothing') return this.equipClothing(id);
+    if (P.swims && Juice.actOf(id, it)[0] === 'smoke') { UI.feed(Tr('Suyun içinde yanmaz.'), 'warn'); return false; }
     if (id === 'binoculars') { this.toggleBinoc(); return true; }
     if (id === 'stakes') { this.useStakes(); return true; }
     if (id === 'lockpick') { UI.feed(Tr('Maymuncuğu kilitli ya da kapalı bir kapının önünde kullan.'), 'warn'); return false; }
@@ -2524,7 +2525,7 @@ const GameSystems = {
       if (P.riding.kind === 'wagon' && P.riding.cargo) acts.push({ n: P.riding.stage ? Tr('Posta Çantasını Ara') : Tr('Yükü Ara'), hold: 1.2, fn: () => this.lootWagon(P.riding) });
       // at sırtında şerif ofisinin kapısına gelince eyerdeki suçluyu teslim et
       const h = P.riding;
-      if (h === this.horse && h.load.length) {
+      if ((h === this.horse || h.kind === 'wagon' && this.cargoWagon(h)) && h.load.length) {
         const off = W.buildings.find(b => b.type === 'sheriff' && !b.shut && dist2(b.door.x, b.door.y, P.x, P.y) < 60 * 60);
         if (off) for (const e of h.load) if (e.kind === 'npc') acts.push({ n: Tr`Şerife Teslim Et: ${e.name}`, fn: () => this.deliverToSheriff({ e, h }) });
       }
@@ -2544,7 +2545,7 @@ const GameSystems = {
     for (const e of this.ents) {
       if (e.hide || this.floorHid(e)) continue;
       if (e.remove || e.fall) continue;   // eyerden düşen kişiyle o yarım saniyede etkileşim yok
-      const d = e.kind === 'wagon' ? Math.min(dist(P.x, P.y, e.x, e.y), dist(P.x, P.y, e.bx, e.by))   // arabanın gövdesi atların arkasında
+      const d = e.kind === 'wagon' ? Math.min(dist(P.x, P.y, e.x, e.y), dist(P.x, P.y, e.bx, e.by), dist(P.x, P.y, e.bx - Math.cos(e.bang) * 12, e.by - Math.sin(e.bang) * 12))   // arabanın gövdesi atların arkasında; arkasından da yetişilir
         : e.type === 'wreck' ? this.wrReach(e) : dist(P.x, P.y, e.x, e.y);   // yan yatmış araba: gövdenin boyunca
       if (d > (R || (e.held ? 50 : e.mounted ? 40 : 30))) continue;   // atlının atı uzun: yanındaki yayaya biraz daha uzaktan yetişir
       ck = e;
@@ -2742,9 +2743,10 @@ const GameSystems = {
     for (const [dx, dy] of [[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10]]) { const t = W.tileAtPx(P.x + dx, P.y + dy); if (t === T.WATER || t === T.DEEP) { wx = P.x + dx; wy = P.y + dy; break; } if (t === T.HOTWATER) { add(P.x + dx, P.y + dy, Tr('Sıcak Kaynak'), [{ n: Tr('Kaplıcada Dinlen'), fn: () => this.hotSpring() }]); break; } }
     if (wx !== null) {
       const acts = [{ n: Tr('Su İç'), fn: () => this.drinkWater(false) }, { n: Tr('Matarayı Doldur'), fn: () => this.fillCanteen() }, { n: Tr('Yıkan'), hold: 2.05, kneel: 'wash', fn: () => this.wash(wx,wy) }];
-      if (P.has('fishing_rod')) acts.push({ n: Tr('Balık Tut'), toolId: 'fishing_rod', fn: () => UI.startFishing() });
-      if (P.has('gold_pan')) acts.push({ n: Tr('Altın Ele'), toolId: 'gold_pan', hold: 3, kneel: 'pan', fn: () => this.panGold() });
-      add(wx, wy, onT === T.WATER ? Tr('Nehir') : Tr('Su Kenarı'), acts, -6);
+      // olta ve elek ayakta ya da diz üstünde kullanılır: yüzerken yok
+      if (P.has('fishing_rod') && !P.swims) acts.push({ n: Tr('Balık Tut'), toolId: 'fishing_rod', fn: () => UI.startFishing() });
+      if (P.has('gold_pan') && !P.swims) acts.push({ n: Tr('Altın Ele'), toolId: 'gold_pan', hold: 3, kneel: 'pan', fn: () => this.panGold() });
+      add(wx, wy, P.swims ? Tr('Derin Su') : onT === T.WATER ? Tr('Nehir') : Tr('Su Kenarı'), acts, -6);
     }
     // binalar: kapılar
     for (const b of W.buildings) {
@@ -3504,7 +3506,7 @@ const GameSystems = {
     if (W.railNear(P.x, P.y + 14, CAMP_OWN.rail)) { UI.feed(Tr('Demiryoluna bu kadar yakın kamp kuramazsın.'), 'warn'); return; }
     if (this.law.level > 0) { UI.feed(Tr('Aranırken kamp kuramazsın.'), 'warn'); return; }
     for (const e of this.ents) if (!e.dead && ((e.kind === 'npc' && e.hostile && !e.bound) || (e.kind === 'animal' && e.state === 'attack')) && dist2(e.x, e.y, P.x, P.y) < 400 * 400) { UI.feed(Tr('Yakında tehlike var!'), 'warn'); return; }
-    if (W.blocked(P.x, P.y + 14, 6)) { UI.feed(Tr('Burası kamp için uygun değil.'), 'warn'); return; }
+    if (W.blocked(P.x, P.y + 14, 6) || W.isWaterPx(P.x, P.y + 14)) { UI.feed(Tr('Burası kamp için uygun değil.'), 'warn'); return; }
     if (this.camp) this.camp.remove = true;
     this.camp = new Camp(P.x, P.y + 14);
     this.camp.seen = this.clock;

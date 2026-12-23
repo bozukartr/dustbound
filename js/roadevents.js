@@ -54,10 +54,9 @@ const RoadEventSystems = {
     for (const ev of this.events) if (ev.camp && !ev.camp.remove) out.push([ev.camp.x, ev.camp.y]);
     return out;
   },
-  /* olayın varlığını kaldır (oyuncunun omzundaki ya da eyerindeki değilse) */
+  /* olayın varlığını kaldır (oyuncunun omzundaki, eyerindeki ya da arabasındaki değilse) */
   evDrop(e) {
-    const P = this.player;
-    if (!e || e === P.carry || (this.horse && this.horse.load && this.horse.load.includes(e))) return;
+    if (!e || this.stowedAll().includes(e)) return;
     e.remove = true;
   },
 

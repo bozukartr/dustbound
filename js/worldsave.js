@@ -24,11 +24,11 @@ const WorldSave = {
   skipEnt(e) {
     const P = this.player;
     if (!e || e.remove || e.hide || e === P || e === this.horse || e === P.carry || e.event || e.eventType || e.quest) return true;
-    if (e.city && e.rider !== P) return true;   // şehir trafiği her açılışta yeniden kurulur
+    if (e.city && e.rider !== P && !(e.kind === 'wagon' && e.owner === 'player' && e.loaded)) return true;   // şehir trafiği her açılışta yeniden kurulur
     if (e.kind === 'npc') return e.staffOf || e.work !== undefined || e.role === 'clerk' || e.role === 'nomad' || e.role === 'hunter' || e.role === 'target'
       || e.role === 'spouse' || e.role === 'child' || e.role === 'stranger' || e.keep || e.job || e.bountyId || e.nomad !== undefined;
     if (e.kind === 'horse') return e.owner === 'player' || e.rider || e.nomad !== undefined;
-    if (e.kind === 'wagon') return e.mine || e.hauler || e.rider || e.coach;   // özel fayton malikane sisteminden yeniden çağrılır
+    if (e.kind === 'wagon') return e.mine || e.hauler || (e.rider && e.rider !== P) || e.coach;   // özel fayton malikane sisteminden yeniden çağrılır
     if (e.kind === 'animal') return e.nomad !== undefined || (!!e.legend && !e.dead) || (!!e.lgPack && !e.dead);   // yaşayan efsane ve sürüsü inde yeniden belirir; leşleri kalır
     return e.kind === 'prop' || e.kind === 'camp' || e.kind === 'ent' || e.kind === 'tale';
   },
@@ -63,6 +63,10 @@ const WorldSave = {
         if (e.slot) b.slot = [e.slot[0], e.slot[1], e.slot[2] ? e.slot[2].id : -1];
         if (e.shop) b.shop = e.shop.id;
         b.spd = Math.round(e.spd || 0);
+        // arkasındaki yükler; oyuncu sürüyorsa yüklenince yine koltuğunda olur
+        if (e.crates.length) b.crates = e.crates.slice();
+        if (e.load.length) b.load = e.load.map(x => this.serCarry(x));
+        if (e.rider === this.player) b.rid = 1;
       } else if (e.kind === 'pelt') Object.assign(b, { id: e.id, q: e.q, ang: e.ang, age: e.age });
       else if (e.kind === 'crate') Object.assign(b, { g: e.g });
       else if (e.kind === 'lamp') Object.assign(b, { lit: e.lit ? 1 : 0, lv: e.lv });
@@ -82,6 +86,7 @@ const WorldSave = {
   loadEnts(S) {
     if (!S || !S.ents) return;
     const W = this.world, made = [];
+    let ride = null;   // kayıtta oyuncunun sürdüğü (ele geçirilmiş) araba
     const town = (id) => W.towns.find(t => t.id === id);
     for (const b of S.ents) {
       let e = null;
@@ -117,7 +122,10 @@ const WorldSave = {
           if (b.stopT) e.stopT = town(b.stopT) || null;
           if (b.slot) e.slot = [b.slot[0], b.slot[1], W.buildings[b.slot[2]]];
           if (b.shop !== undefined) e.shop = W.buildings[b.shop];
-          if (!e.path && !e.route && !e.stopT) e.remove = true;
+          if (Array.isArray(b.crates)) e.crates = b.crates.filter(g => GOODS[g]);
+          if (Array.isArray(b.load)) e.load = b.load.map(x => this.deserCarry(x));
+          if (b.rid) ride = e;
+          if (!e.path && !e.route && !e.stopT && !b.rid && !e.loaded) e.remove = true;
         } else if (b.k === 'pelt') { if (!ITEMS[b.id]) continue; e = new Pelt(b.x, b.y, b.id, b.q || 1); e.ang = b.ang || 0; e.age = b.age || 0; }
         else if (b.k === 'crate') { if (!GOODS[b.g]) continue; e = new Crate(b.x, b.y, b.g); }
         else if (b.k === 'lamp') e = new GroundLamp(b.x, b.y, !!b.lit, b.lv || '');
@@ -127,6 +135,7 @@ const WorldSave = {
       made.push(e);
       if (e && !e.remove) this.addEnt(e);
     }
+    if (ride && !this.player.riding) { const P = this.player; ride.driver = null; P.x = ride.x; P.y = ride.y; P.mount(ride, true); }
     // yarım kalmış mezar: içine indirilen ya da başında bekleyen ceset yeniden bağlanır
     for (const g of made) if (g && g.kind === 'grave' && !g.done) g.body = made.find(e => e && e.kind === 'npc' && e.dead && dist2(e.x, e.y, g.x, g.y) < 70 * 70) || null;
     for (const g of made) if (g && g.kind === 'grave' && g.body && (g.fill > 0 || dist2(g.body.x, g.body.y, g.x, g.y) < 9)) { g.lay = 1; g.body.gr = g; }

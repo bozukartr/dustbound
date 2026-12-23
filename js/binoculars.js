@@ -24,6 +24,7 @@ const BinocSystems = {
     if (this.binoc) { this.binocOff(); return; }
     const P = this.player;
     if (P.riding) { UI.feed(Tr('At sırtında dürbün kullanamazsın.'), 'warn'); return; }
+    if (P.swims) { UI.feed(Tr('Yüzerken dürbün kullanamazsın.'), 'warn'); return; }
     if (this.insideB) { UI.feed(Tr('İçeride dürbünle bakacak bir şey yok.'), 'warn'); return; }
     if (UI.isModal()) UI.closeAll();
     this.binoc = { x: 0, y: 0, hp: P.hp, mouse: false, t: 0, seen: new Set(), hk: this.binocK() };

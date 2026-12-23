@@ -209,8 +209,10 @@
           // 2D çizimin kasadaki yükleri (Spr.carried) atılır: kasada 3B yerleriyle (yuvasıyla) aşağıda eklenir
           for (let i = S.cap.length - 1; i >= 0 && i >= S.capMark; i--) if (S.cap[i].k === 'load' && S.cap[i].by === e) S.cap.splice(i, 1);
           S.cap.push({ k: 'wagon', e, M: null, x: e.bx, y: e.by, ang: e.bang, col: e.body, stage: e.stage, cab: e.cab });
-          if (e.crates) e.crates.forEach((g, k) => S.cap.push({ k: 'load', M: null, it: { kind: 'crate', g }, by: e, slot: k }));
-          if (e.load && (e.mine || e.open)) e.load.forEach((it, j) => S.cap.push({ k: 'load', M: null, it, by: e, slot: (e.crates ? e.crates.length : 0) + j }));
+          if (e.loaded) {
+            const L = wagonItems(e), at = e.stage ? stageSpots(L) : bedSpots(L);
+            L.forEach((it, k) => S.cap.push({ k: 'load', M: null, it, by: e, at: at[k] }));
+          }
         }
         // devrilmiş yük arabası (js/roadevents.js): gövde 3B model, koşumlu atları yakalandı
         if (e.kind === 'prop' && e.type === 'wreck') { rec.log.length = mark; S.cap.push({ k: 'wreck', M: null, x: e.x, y: e.y, ang: e.ang, col: e.col, side: e.side || 1 }); }
@@ -326,6 +328,36 @@
   }
   // hayvan ölçüleri (js/fauna3d.js buildAnimal ile aynı): boy, en, gövde merkezinin yüksekliği, gövde yarıçapı, bacak
   const animalDims = D3.animalDims;
+  /* Arabadaki yükler ve yerleri (P3.wagon yerel ölçüsü). bedSpots: açık kasa, dört sıra ve iki yan; iri hayvan iki yer
+     kaplar, ortaya boyuna yatar. stageSpots: posta arabasının arka bagajında kat kat (küçükler yan yana, uzunlar enine),
+     bagaj kabin boyuna ulaşınca tavanda sıra sıra */
+  const wagonItems = (w) => (w.crates || []).map(g => ({ kind: 'crate', g })).concat(w.load);
+  function bedSpots(L) {
+    let k = 0;
+    return L.map((it) => {
+      const big = it.kind === 'animal' && G.heavyCarcass(it);
+      if (big && k & 1) k++;
+      const r = Math.min(3, k >> 1), at = { X: -8.85 + r * 5.9 + (big ? 1 : 0), Z: big ? 0 : k & 1 ? 2.35 : -2.35, y: 8 };
+      k += big ? 2 : 1;
+      return at;
+    });
+  }
+  function stageSpots(L) {
+    const B = P3.STAGE, X = (B.x0 + B.x1) / 2;
+    let y = B.y, h = 0, half = false, rx = B.rx0, roof = false, rd = 0;
+    return L.map((it) => {
+      const D = it.kind === 'animal' ? animalDims(it.def || {}, it.type) : null;
+      const small = it.kind === 'crate' || it.kind === 'pelt' || D && D.L * 0.55 < 5.4;
+      const ih = it.kind === 'crate' ? P3.goodsH(it.g)[1] * 1.4 : it.kind === 'pelt' ? P3.peltR(it.big) * 1.5 : it.kind === 'npc' ? 2.9 : D.W * 0.55;
+      const deep = it.kind === 'npc' ? 5 : it.kind === 'animal' ? Math.max(4, (D.yb + D.bodyR) * 0.4) : 5;
+      if (small && half) { half = false; h = Math.max(h, ih); return { X: roof ? rx + rd / 2 : X, Z: 2.5, y: roof ? B.ry : y }; }
+      // yeni kat (bagaj) ya da yeni sıra (tavan)
+      if (!roof) { y += h; h = ih; if (y + ih > B.top && y > B.y) { roof = true; rd = deep; } }
+      else { rx = Math.min(rx + rd, B.rx1 - 3); rd = deep; }
+      half = small;
+      return { X: roof ? rx + rd / 2 : X, Z: small ? -2.5 : 0, y: roof ? B.ry : y, q: small ? 0 : 1 };
+    });
+  }
   function animalMesh(a, lazy = false) {
     const d = a.def || ANIMALS[a.type] || ANIMALS.wolf;
     const col = a.skinned ? '#9a3a2a' : d.col;
@@ -352,13 +384,55 @@
     const am = animalMesh(it);
     return { mesh: am.mesh, sk: am.sk, pose: style === 'hang' ? hangRig(am.d).pose : {} };
   }
-  function emitLoad(K, md, M, it, by) {
+  function emitLoad(K, md, M, it, by, L) {
     const B = K.bones();
-    if (md.sk) skelPose(md.sk, md.pose, M, B); else B.set(M, 0);
+    let limp = null;
+    if (L) limp = Phys.limp(it, B, Object.assign(L, { OX: K.sc.OX, OZ: K.sc.OZ, by, live: !it.dead && it.state === 'tied', tied: !it.dead && it.state === 'tied' }));
+    if (limp) { /* kemikleri fizik yazdı */ } else if (md.sk) skelPose(md.sk, md.pose, M, B); else B.set(M, 0);
     K.next(); K.out.push({ mesh: md.mesh, bones: B, blink: it.kind === 'npc' ? +!!it.dead : undefined });
     // çizilen yükler (dünya pikseli ve yükseklik; sınama ve hata ayıklama için)
-    S.loads.push({ it, by, x: M[12] + K.sc.OX, y: M[14] + K.sc.OZ, h: M[13] });
+    S.loads.push({ it, by, x: M[12] + K.sc.OX, y: M[14] + K.sc.OZ, h: M[13], limp });
   }
+  /* zeminin eğimine yatıran dönüş (dünya eksenlerinde): yerdeki leş, sandık, post, silah */
+  function groundTilt(x, y, k = 1) {
+    const gx = clamp(G.world.gradeAt(x, y, 0), -0.8, 0.8), gz = clamp(G.world.gradeAt(x, y, Math.PI / 2), -0.8, 0.8);
+    return Math.abs(gx) + Math.abs(gz) < 0.01 ? M4.ident() : M4.mul(M4.rotZ(Math.atan(gx) * k), M4.rotX(-Math.atan(gz) * k));
+  }
+  /* oturan gövdeyi bineğin çerçevesinde (fx öne, fz sağa) kadar eğer; gövde yana dönükse eğim dönüş çerçevesine çevrilir */
+  function tiltTorso(pose, fx, fz) {
+    const a = pose[2][1], c = Math.cos(a), s = Math.sin(a), u = fx * c - fz * s, w = fx * s + fz * c;
+    pose[2][2] -= u; pose[2][0] += w;
+    const h = pose[3] || (pose[3] = [0, 0, 0]); h[2] += u * 0.62; h[0] -= w * 0.35;   // baş ileri bakar
+  }
+  /* yokuşta binici: pitch bineğin burnunun kalkıklığı, roll sağa yükselen yamaçta yatışı, jerk ileri savrulma (radyan) */
+  function rideBalance(pose, pitch, roll, jerk = 0) {
+    tiltTorso(pose, clamp(pitch * (pitch > 0 ? 1.3 : 1.75), -0.85, 0.85) + jerk, roll * 0.95);
+    // bacaklar: çıkarken baldır geriye, inerken öne (üzengi çekülde kalır); çıkarken eyerden hafif kalkar
+    for (const i of [8, 10]) { pose[i][2] -= pitch * 0.22; pose[i + 1][2] -= pitch * 0.5; }
+    if (pose.t && pose.t[1]) { pose.t[1][0] += clamp(pitch, -0.4, 0.5) * 1.5; pose.t[1][1] += Math.max(0, pitch) * 0.9; }
+  }
+  D3.balance = { groundTilt, tiltTorso, rideBalance };
+  /* Taşınan bedenin fiziği (js/physics3d.js Phys.limp) için: dünya konumundaki çerçeve ve taşıyanın gövdesini kaplayan
+     kapsüller. caps: kemik çerçevesinde [ax, ay, az, bx, by, bz, yarıçap] */
+  const dirOf = (M, v) => [0, 1, 2].map(k => M[k] * v[0] + M[4 + k] * v[1] + M[8 + k] * v[2]);
+  const inWorld = (K, M) => { const o = Float64Array.from(M); o[12] += K.sc.OX; o[14] += K.sc.OZ; return o; };
+  function capsules(K, list) {
+    const out = [];
+    for (const [M, caps] of list) for (const c of caps) {
+      const a = M4.xform(M, [c[0], c[1], c[2]]), b = M4.xform(M, [c[3], c[4], c[5]]);
+      out.push(a[0] + K.sc.OX, a[1], a[2] + K.sc.OZ, b[0] + K.sc.OX, b[1], b[2] + K.sc.OZ, c[6]);
+    }
+    return out;
+  }
+  const CAP_TORSO = [[-0.1, 11, -1.5, -0.1, 15.6, -1.7, 2.1], [-0.1, 11, 1.5, -0.1, 15.6, 1.7, 2.1], [-0.1, 16.3, -2.6, -0.1, 16.3, 2.6, 1.9], [0.3, 20.6, 0, 0.3, 22.2, 0, 2.3]];
+  const CAP_LEGL = [[0, 9, -1.75, 0.25, 5.2, -1.8, 1.5]], CAP_LEGR = [[0, 9, 1.75, 0.25, 5.2, 1.8, 1.5]], CAP_SHINL = [[0.25, 5.2, -1.8, 0.05, 1.4, -1.85, 1.2]], CAP_SHINR = [[0.25, 5.2, 1.8, 0.05, 1.4, 1.85, 1.2]];
+  const CAP_HORSE = [[-8.4, 21.4, 0, 6, 21, 0, 5.5], [-8, 20.6, -2.1, -8, 20.6, 2.1, 4.4], [-7.8, 18.6, -2.7, -8.3, 11, -2.7, 2], [-7.8, 18.6, 2.7, -8.3, 11, 2.7, 2]];
+  const CAP_RIDER = [[-0.6, 28, 0, -0.6, 38, 0, 2.7]];
+  const carrierCaps = (K, B) => capsules(K, [[B.subarray(32, 48), CAP_TORSO], [B.subarray(128, 144), CAP_LEGL], [B.subarray(160, 176), CAP_LEGR], [B.subarray(144, 160), CAP_SHINL], [B.subarray(176, 192), CAP_SHINR]]);
+  // hazır duruşun kemikleri (dünyada): fizik bu duruştan başlar
+  const poseBones = new Float32Array(16 * 24);
+  const startPose = (K, md, M) => () => { skelPose(md.sk, md.pose, M, poseBones); for (let i = 0; i < md.sk.n; i++) { poseBones[i * 16 + 12] += K.sc.OX; poseBones[i * 16 + 14] += K.sc.OZ; } return poseBones; };
+  const limpSk = (it) => it.kind === 'npc' ? null : it.kind === 'animal' && (it.def || {}).shape !== 'horse' ? animalMesh(it).sk : undefined;   // undefined: fizikle taşınmaz
   // insan taşıyanın gövde çerçevesinde (dinlenme duruşu) yükün dönüşümü A, merkezi c ve ellerin hedefleri [sol, sağ]
   function carryRig(it, style, s) {
     if (style === 'front') {
@@ -423,7 +497,19 @@
       reach(pose, -1, [q[0], q[1], q[2] - hw]); reach(pose, 1, [q[0], q[1], q[2] + hw]);
       skelPose(LIVE_SK, pose, root, B);
     }
-    emitLoad(K, loadModel(it, h < 1 && style === 'hang' ? 'yoke' : style, f), M, it, G.player);
+    const md = loadModel(it, h < 1 && style === 'hang' ? 'yoke' : style, f), sk = limpSk(it);
+    let L = null;
+    if (sk !== undefined) {
+      // kolların tuttuğu yer: cesedin dizleri sol kolun içinde, leşin ayakları iki elde, küçük av sağ avuçta
+      const at = (q) => { const w = M4.xform(W2, q); return [w[0] + K.sc.OX, w[1], w[2] + K.sc.OZ]; }, grip = ActorMotion.ease((h - 0.55) / 0.45), hold = [];
+      L = { sk, s, M: inWorld(K, M), C: h >= 1 ? carrierCaps(K, B) : capsules(K, [[W2, CAP_TORSO.slice(0, 2)]]), hold, floor: h < 1, h: h < 1 ? h : undefined, gx: ld.g ? ld.g[0] : 0, gz: ld.g ? ld.g[1] : 0, pose: sk ? null : startPose(K, md, M) };
+      if (style === 'slung' && grip) L.side = [...dirOf(W2, [-1, 0, 0]), grip];
+      if (style === 'slung' && grip) for (const [i, z] of [[11, -1.2], [12, 1.2]]) hold.push([i, i, 0, ...at([rig.hands[0][0] + 0.3, rig.hands[0][1] - 0.4, rig.hands[0][2] + z]), 0.4 * grip]);
+      if (style === 'yoke' && rig.hands && grip && sk.legs.length === 4) for (let j = 0; j < 4; j++) { const H = rig.hands[j < 2 ? 1 : 0], n = 6 + j * 3; hold.push([n + 1, n + 2, 0.62, ...at([H[0], H[1] + (j % 2 ? 0.55 : -0.55), H[2]]), 0.55 * grip]); }
+      if (style === 'hang') { const c = at(rig.c), z = [M4.xform(W2, [0, 0, 1]), M4.xform(W2, [0, 0, 0])]; L.at = [...c, z[0][0] - z[1][0], z[0][1] - z[1][1], z[0][2] - z[1][2], h >= 1 ? 1 : h]; }
+      if (sk && h < 1) L.calm = 0.35 * (1 - h) ** 2;   // hayvan yerde hazır duruşuyla yatar: ona yumuşakça döner
+    }
+    emitLoad(K, md, M, it, G.player, L);
   }
   // atın eyerindeki yük (atın gövde kemiği çerçevesinde): sağrısında enine; xh: eyerin gerisinde sıra, yt: sırt yüksekliği
   function horseLoadA(it, xh, yt) {
@@ -442,21 +528,44 @@
       let M, style = loadStyle(it), f = SLUNG_F;
       if (!by) {
         const X = it.x - sc.OX, Z = it.y - sc.OZ;
-        if (it.kind === 'crate') M = M4.mul(M4.translate(X, fz(it.x, it.y) + P3.goodsH(it.g)[1] * 1.2, Z), M4.mul(M4.rotY(-(it.ang || 0)), M4.scale(1.2, 1.2, 1.2)));
-        else M = M4.mul(M4.translate(X, fz(it.x, it.y) + P3.peltR(it.big), Z), M4.rotY(Math.PI / 2 - (it.ang || 0)));
+        // yamaçta zeminin eğimine oturur
+        const base = M4.mul(M4.translate(X, fz(it.x, it.y), Z), groundTilt(it.x, it.y));
+        if (it.kind === 'crate') M = M4.mul(base, M4.mul(M4.translate(0, P3.goodsH(it.g)[1] * 1.2, 0), M4.mul(M4.rotY(-(it.ang || 0)), M4.scale(1.2, 1.2, 1.2))));
+        else M = M4.mul(base, M4.mul(M4.translate(0, P3.peltR(it.big), 0), M4.rotY(Math.PI / 2 - (it.ang || 0))));
       } else if (by.kind === 'wagon') {
-        // kasada: sekiz yer (dört sıra, iki yan); sandık dik, post rulo, leş yan yatmış, ceset sırtüstü (boyuna)
-        const k = c.slot, X = -8.85 + (k >> 1) * 5.9, Z = k & 1 ? 2.35 : -2.35, bed = 8;
+        // kasada (bedSpots) ya da posta arabasının arka bagajında (stageSpots): sandık dik, post rulo, leş yan yatmış,
+        // ceset sırtüstü. q: enine (arka bagajda ve tavanda) yatırılan
+        const { X, Z, y: bed, q } = c.at;
         let A;
         if (it.kind === 'crate') { const s = 0.7; A = M4.mul(M4.translate(X, bed + P3.goodsH(it.g)[1] * s, Z), M4.mul(M4.rotY(Math.PI / 2), M4.scale(s, s, s))); }
         else if (it.kind === 'pelt') { const s = 0.75; A = M4.mul(M4.translate(X, bed + P3.peltR(it.big) * s, Z), M4.mul(M4.rotY(Math.PI / 2), M4.scale(s, s, s))); }
         else if (it.kind === 'npc') { const s = 0.55; A = M4.mul(M4.translate(X + 12 * s, bed + 2.65 * s, Z), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(s, s, s))); style = 'lie'; }
         else { const s = 0.55, D = animalDims(it.def || {}, it.type); A = M4.mul(M4.translate(X, bed + D.W * 0.5 * s, Z), M4.mul(M4.scale(s, s, s), M4.mul(M4.rotX(Math.PI / 2), M4.translate(0, -D.yb, 0)))); style = 'yoke'; }
+        if (q) A = M4.mul(M4.translate(X, 0, Z), M4.mul(M4.rotY(Math.PI / 2), M4.mul(M4.translate(-X, 0, -Z), A)));
         M = M4.mul(wagonFrame(K, by), M4.mul(M4.scale(WAGON_K, WAGON_K, WAGON_K), A));
       } else {
         const HB = K.hb.get(by);
         if (!HB) continue;
         const k = Math.max(0, by.load ? by.load.indexOf(it) : 0), xh = -6.5 - k * 2.8, yt = 27.1 - Math.max(0, -xh - 7.4) ** 2 * 0.1;
+        const sk = Phys.on ? limpSk(it) : undefined;
+        if (sk !== undefined) {   // bedenler bez bebek: kişi ve büyük av sağrıya enine atılı, küçük av yandan ayaklarıyla asılı
+          // birden çok yük: her biri biraz geride ve öncekinin üstünde
+          const xb = -6.2 - k * 2.5, yb = yt + k * 1.7;
+          let A = horseLoadA(it, xb, yb), at;
+          if (sk) {
+            const D = animalDims(it.def || {}, it.type), sd = k % 2 ? 1 : -1;
+            if (style === 'hang') {
+              const xs = -4.6 - (k >> 1) * 3.4, ys = 25.2;   // eyerin arkasında, iki yanda
+              A = M4.mul(M4.translate(xs, ys, sd * 5.9), M4.mul(R_HANG, M4.translate(sk.legs[sk.legs.length - 1].foot[0] * -sk.s, 0, 0)));
+              const c = M4.xform(HB, [xs, ys, sd * 5.9]), o = M4.xform(HB, [0, 0, 0]), z = M4.xform(HB, [1, 0, 0]);
+              at = [c[0] + sc.OX, c[1], c[2] + sc.OZ, z[0] - o[0], z[1] - o[1], z[2] - o[2], 1];
+            } else A = M4.mul(M4.translate(xb, yb + D.bodyR * 0.82, 0), M4.mul(M4.rotY(sd * Math.PI / 2), M4.translate(0, -D.yb, 0)));
+          }
+          M = M4.mul(HB, A);
+          const md = loadModel(it, sk ? 'yoke' : style, HORSE_F), caps = CAP_HORSE.concat(by.rider ? CAP_RIDER : []);
+          emitLoad(K, md, M, it, by, { sk, s: sk ? 1 : 0.85, M: inWorld(K, M), C: capsules(K, [[HB, caps]]), at, side: sk ? null : dirOf(HB, [0, 0, 1]), pose: sk ? null : startPose(K, md, M) });
+          continue;
+        }
         M = M4.mul(HB, horseLoadA(it, xh, yt));
         if (style === 'hang') style = 'yoke';
         f = HORSE_F;
@@ -978,7 +1087,9 @@
       if (c.M) { const M = c.M; wx = M.a * c.x + M.c * c.y + M.e + S.x0; wy = M.b * c.x + M.d * c.y + M.f + S.y0; scl = Math.hypot(M.a, M.b) || 1; rot = Math.atan2(M.b, M.a); }
       let X = wx - sc.OX, Z = wy - sc.OZ, ang = (c.ang || 0) + rot;
       const terrainZ = c.k === 'h' ? fz(wx, wy) : W.groundZ(wx, wy);
-      const slopeRoot = () => M4.mul(M4.rotY(-ang), M4.rotZ(Math.atan(W.gradeAt(wx, wy, ang))));
+      // dört ayaklı yamaca uyar: boyuna tam eğilir, enine yarısı kadar yatar (kalanını bacakları karşılar)
+      const slopeTilt = () => [Math.atan(W.gradeAt(wx, wy, ang)), Math.atan(W.gradeAt(wx, wy, ang + Math.PI / 2)) * 0.55];
+      const slopeRoot = (q = slopeTilt()) => M4.mul(M4.rotY(-ang), M4.mul(M4.rotZ(q[0]), M4.rotX(-q[1])));
       if (c.k === 'h') {
         const fh = terrainZ;   // iki katlı yapıda merdiven ve üst kat
         const st = c.st, L = humanLook(c.look || {}, st, c.e === P ? g.age : c.e?.age);
@@ -1063,6 +1174,10 @@
         const hop = c.e && (c.e.mountAnim || c.e.hop);
         const mounting = hop && !(hop.h && hop.h.kind === 'wagon');
         const saddle = !veh && (st.riding || mounting) && K.saddles.get(mount);
+        // ayağı yere değmeyen (yüzen) kişi diz çökmez, eğilmez: yıkanma ve su içme yüzerken yapılır (dunk)
+        const wdep = !st.riding && !mounting && !st.lying && !st.dead && st.sit === undefined && !fh && !(c.e === P && boat?.aboard) ? W.waterDepth(wx, wy) / scl : 0;
+        let dunk = null;
+        if ((st.kneel || st.ground) && Swimming.blend(wdep, 17) > 0.12) { dunk = st.ground && st.ground.wq !== undefined ? st.ground : null; st.kneel = null; st.ground = null; }
         const motion = ActorMotion.sample((veh ? c.look : c.e) || c.look || c, 'human', t, wx, wy, ang, st, g.timeScale || 1);
         ang = motion.ang;
         let pose, y = 0, lie = false, ck = 0, seatRoot, grip = 0, hold = null;   // hold: iki elin tutunduğu yerler (direksiyon, dizgin, kürek)
@@ -1121,6 +1236,7 @@
             const X0 = dx * ca + dz * sa, Z0 = dz * ca - dx * sa, Y0 = (mount.stage ? 8.6 : 6.7) * WAGON_K + 4;
             pose = POSE.coach(t, ph, mount.mv || 0, -(q.pitch || 0) * 1.5, -(q.roll || 0) * 1.2);
             pose[2][1] -= twist * 0.78; pose[3][1] -= twist * 0.22;
+            { const R = rig.road, n = (o) => Math.hypot(R[o], R[o + 1], R[o + 2]) || 1; tiltTorso(pose, Math.asin(clamp(R[1] / n(0), -1, 1)) * 0.85, Math.asin(clamp(R[9] / n(8), -1, 1)) * 0.7); }
             seatRoot = M4.mul(rig.body, M4.translate(X0, Y0, Z0));
             const bob = 0.35 * Math.sin((mount.phase || 0) * 2) * Math.min(1, mount.mv || 0);
             hold = drives ? { frame: seatRoot, left: [4.9, 9.4 + bob, -1.5], right: [4.9, 9.1 - bob, 1.5], wl: 1, wr: 1, reins: mount }
@@ -1136,6 +1252,13 @@
               grip = handsFree ? 1 : 0;
               const bodyTurn = grip ? 0.25 : 0.78;
               pose[2][1] -= twist * bodyTurn; pose[3][1] -= twist * (1 - bodyTurn);
+              if (saddle.tilt) {
+                // yokuş: at eğilir, binici dengesini korur. Çıkarken üzengiye basıp öne, inerken geriye yaslanır, yandan
+                // eğimde dik kalır; hızlanırken geride kalır, sert duruşta öne savrulur
+                const h = mount && mount.kind === 'horse' ? mount : null, acc = h && h.rider === P ? h.acc || 0 : 0;
+                const jerk = Phys.on ? Phys.spring(motion, 'rj', clamp(-acc * 0.0012, -0.12, 0.3), 1.7, 0.42, Phys.S.dt) : 0;
+                rideBalance(pose, saddle.tilt[0], saddle.tilt[1], jerk);
+              }
             }
           }
         } else {
@@ -1163,16 +1286,21 @@
           } else if (m.kneel < 1) {
             if (!m.kneel) {
               const grade = m.seat ? 0 : W.gradeAt(wx, wy, ang);
-              const lean = grade * Math.min(1, m.mv * 2.5);
+              const cross = m.seat ? 0 : clamp(W.gradeAt(wx, wy, ang + Math.PI / 2), -0.6, 0.6);
+              // çıkarken öne, inerken geriye; dururken de biraz. Omzunda yük varken daha çok eğilir
+              const lean = grade * Math.min(1, 0.35 + m.mv * 2.2) * (c.e === P && P.carry ? 1.35 : 1);
+              if (lean) {
+                const kl = handsFree ? 1 : 0.6;
+                pose[2][2] -= lean * 0.62 * kl;
+                pose[3][2] += lean * 0.32 * kl;
+              }
               if (handsFree && lean) {
-                pose[2][2] -= lean * 0.62;
-                pose[3][2] += lean * 0.32;
                 for (const arm of [4, 6]) {
                   pose[arm][0] += (arm === 4 ? -1 : 1) * Math.abs(lean) * 0.32;
                   pose[arm + 1][2] += Math.max(0, lean) * 0.8;
                 }
               }
-              POSE.plant(pose, m, y, scl, null, grade);
+              POSE.plant(pose, m, y, scl, null, grade, cross);
             } else {
               const kneeling = { ...pose };
               POSE.plant(pose, m, y, scl);
@@ -1221,13 +1349,23 @@
         if (fishing) { ang = P.ang; castPose(pose,fishing); }
         if (!mounting && st.riding) {
           if (mount && mount.kind !== 'wagon' && !seatRoot) y -= horseSink(W.waterDepth(mount.x, mount.y), t);
-        } else if (!rowing && !fishing && !mounting && !lie && !fh && st.sit === undefined && !st.kneel) {
-          const depth = W.waterDepth(wx, wy) / scl, swim = Swimming.blend(depth, 17);
+        } else if (!rowing && !fishing && !mounting && !lie && !fh && st.sit === undefined) {
+          const depth = W.waterDepth(wx, wy) / scl, swim = st.kneel ? 0 : Swimming.blend(depth, 17);   // sığda diz çöken de suyun dibindedir
           if (swim) {
             held = null; lantern = false;
             pose = POSE.mix(pose, POSE.swim(t, ph, motion.mv), swim, LIVE_SK.n);
             // Omuzları yüzeye sabitle: yatay pozda kalça ile omuz arası dikey mesafe kısalır.
             y += 7.3 * (1 - Math.cos(pose[1][2])) + swim * 0.34 * Math.sin(t * 4.8 + ph);
+            if (dunk) {   // yüzerken yıkanır: bacaklar suyu çiğner, iki el yüze gider, baş avuçlara eğilip bir an suya batar
+              const q = dunk.wq, rub = dunk.wash ? q * Math.sin(dunk.wt * 12) : 0;
+              pose[1][2] = lerp(pose[1][2], -0.1, q * 0.8);
+              for (const side of [-1, 1]) {
+                const goal = {}, i = side < 0 ? 4 : 6;
+                reach(goal, side, [2.8, 19.9 + 0.9 * side * rub, side * (dunk.wash ? 1.36 : 0.83)]);
+                for (const j of [i, i + 1]) pose[j] = V3.lerp(pose[j] || [0, 0, 0], goal[j], q);
+              }
+              pose[3][2] -= 0.2 * q; y -= 1.1 * q;
+            }
           }
           y -= Math.min(17, depth);
         }
@@ -1303,12 +1441,12 @@
         const mesh = meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL), !!c.e && c.e !== P.riding && c.e !== g.horse);
         if (!mesh) { skipH.add(c.e); continue; }
         const ph = ((c.e && c.e.id) || 0) * 2.3;
-        let pose, root, horseMotion;
+        let pose, root, horseMotion, tilt = null;
         const tip = c.e && c.e.kind === 'horse' ? Phys.topple(c.e, true) : null;
         if (st.dead) {
           pose = tip ? fallenPose(tip) : {};
           const a = tip ? tip.a : Math.PI / 2, k = Math.sin(a);
-          root = M4.mul(M4.translate(X, terrainZ, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6 * k, -21 * k), M4.rotX(a))));
+          root = M4.mul(M4.translate(X, terrainZ, Z), M4.mul(groundTilt(wx, wy), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6 * k, -21 * k), M4.rotX(a)))));
         } else {
           const owner = c.e || c.look || c;
           const team = owner.kind === 'wagon' || owner.kind === 'prop';
@@ -1318,16 +1456,17 @@
           horseMotion = m; ang = m.ang;
           const idle = owner._idle;
           const paw = idle?.act === 'count' ? Antics.paw(idle) : idle && idle.act === 'paw' ? Math.sin(Math.PI * Math.min(1.35, idle.a) / 0.45) ** 2 : 0;
-          pose = HPOSE.motion(m, t, ph + (slot === 'horseR' ? 1.8 : 0), st, paw);
+          tilt = slopeTilt();
+          pose = HPOSE.motion(m, t, ph + (slot === 'horseR' ? 1.8 : 0), st, paw, tilt[0]);
           const depth = W.waterDepth(wx, wy), swim = Swimming.blend(depth, 22);
           if (swim) pose = POSE.mix(pose, HPOSE.swim(t, ph), swim, HORSE_SK.n);
-          root = M4.mul(M4.translate(X, terrainZ - horseSink(depth, t), Z), slopeRoot());
+          root = M4.mul(M4.translate(X, terrainZ - horseSink(depth, t), Z), slopeRoot(tilt));
         }
         const B = bones(); skelPose(HORSE_SK, pose, root, B); next();
         if (c.e && !st.dead && c.e.kind !== 'wagon') {
           const body = B.subarray(16, 32);
           K.hb.set(c.e, body);
-          K.saddles.set(c.e, { body, ang, pitch: pose[1] ? pose[1][2] : 0, motion: horseMotion });
+          K.saddles.set(c.e, { body, ang, pitch: pose[1] ? pose[1][2] : 0, motion: horseMotion, tilt });
         }
         out.push({ mesh, bones: B });
       } else if (c.k === 'animal') {
@@ -1343,7 +1482,7 @@
           if (!mesh) continue;
           const tip = Phys.topple(a, true), ta = tip ? tip.a : Math.PI / 2, tk = Math.sin(ta);
           const pose = tip ? fallenPose(tip) : animalPose(a, t, swim, m, HORSE_SK);
-          const root = a.dead ? M4.mul(M4.translate(X, terrainZ, Z), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6 * tk, -21 * tk), M4.rotX(ta)))) : M4.mul(M4.translate(X, terrainZ - horseSink(depth, t), Z), slopeRoot());
+          const root = a.dead ? M4.mul(M4.translate(X, terrainZ, Z), M4.mul(groundTilt(wx, wy), M4.mul(M4.rotY(-ang), M4.mul(M4.translate(0, 4.6 * tk, -21 * tk), M4.rotX(ta))))) : M4.mul(M4.translate(X, terrainZ - horseSink(depth, t), Z), slopeRoot());
           const B = bones(); skelPose(HORSE_SK, pose, root, B); next();
           out.push({ mesh, bones: B });
           if (!a.dead && (a.state === 'lassoed' || a.state === 'tied')) ropeBound(K, a, 'horse', null, false, B, sc, g);
@@ -1356,7 +1495,7 @@
         let root;
         if (a.dead && a.type !== 'snake') {
           const D = animalDims(d, a.type), ta = tip ? tip.a : Math.PI / 2, tk = Math.sin(ta);
-          root = M4.mul(M4.translate(X, terrainZ + D.W * 0.5 * scl * tk, Z), M4.mul(M4.rotY(-ang),
+          root = M4.mul(M4.mul(M4.translate(X, terrainZ, Z), groundTilt(wx, wy)), M4.mul(M4.mul(M4.translate(0, D.W * 0.5 * scl * tk, 0), M4.rotY(-ang)),
             M4.mul(M4.translate(0, 0, -D.yb * scl * tk), M4.mul(M4.rotX(ta), M4.scale(scl, scl, scl)))));
         } else {
           const sink = Math.min(depth, level) - swim * Math.min(0.28, level * 0.1) * Math.sin(t * 4 + a.id);

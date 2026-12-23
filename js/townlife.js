@@ -365,12 +365,14 @@ class Wagon extends Ent {
     this.name = stage ? Tr('Posta Arabası') : Tr('Yük Arabası');
     this.honkT = 0; this.ang = 0; this.cargo = true;
     // oyuncu sürerken binicilik sistemi bunları kullanır
-    this.def = { spd: stage ? 0.8 : 0.62 }; this.sta = this.maxSta = 220; this.load = []; this.rider = null;
+    this.def = { spd: stage ? 0.8 : 0.62 }; this.sta = this.maxSta = 220; this.load = []; this.crates = []; this.rider = null;
     this.hp = this.maxHp = 400;
     if (road && road.pts[i + dir]) this.ang = Math.atan2(road.pts[i + dir][1] - this.y, road.pts[i + dir][0] - this.x);
     else if (at) this.ang = at.ang || 0;
     this.trail(true);
   }
+  /* Üstünde yük var mı (js/business.js: sandıklar ve omuzdan konanlar) */
+  get loaded() { return this.crates.length > 0 || this.load.length > 0; }
   /* Oyuncunun kendi yük arabası: sürücüsüz, açık kasalı, sandık taşır */
   static owned(x, y, ang) {
     const w = new Wagon(null, 0, 1, false, { x, y, ang });
@@ -479,7 +481,8 @@ class Wagon extends Ent {
     const c = Math.cos(this.bang || 0), s = Math.sin(this.bang || 0), o = m ? CAR_DIM.len * 0.2 : WAGON_HL * 0.5, rb = m ? CAR_DIM.w * 0.5 : WAGON_HW;
     C[0][0] = this.x; C[0][1] = this.y; C[0][2] = m ? CAR_DIM.w * 0.4 : 6.5;
     C[1][0] = this.bx + c * o; C[1][1] = this.by + s * o; C[1][2] = rb;
-    C[2][0] = this.bx - c * o; C[2][1] = this.by - s * o; C[2][2] = rb;
+    const oc = this.stage && !m ? o + 2.6 : o;   // posta arabasında arka bagajın payı
+    C[2][0] = this.bx - c * oc; C[2][1] = this.by - s * oc; C[2][2] = rb;
     return C;
   }
   /* (x, y, r) arabaya ne kadar giriyor (> 0 içeride): çemberler ve atlarla gövde arasındaki ok. Atlarla gövdenin önü
@@ -729,8 +732,12 @@ class Wagon extends Ent {
       ctx.fillStyle = this.body; ctx.fillRect(-10, -5.5, 19, 11);
       ctx.fillStyle = shadeHex(this.body, 0.2); ctx.fillRect(-10, -5.5, 19, 2);
       ctx.fillStyle = '#c8a040'; ctx.fillRect(-9, -5.5, 1, 11); ctx.fillRect(7, -5.5, 1, 11);
-      if (this.cargo) { ctx.fillStyle = '#5a3a20'; ctx.fillRect(-7, -3, 9, 6); ctx.fillStyle = '#8a6a44'; ctx.fillRect(-6, -2, 3, 4); ctx.fillStyle = '#6a2a1a'; ctx.fillRect(-2, -2.4, 3, 4.8); }   // tavandaki bagaj
-    } else if (this.mine || this.hauler || this.open) {
+      if (this.cargo) { ctx.fillStyle = '#5a3a20'; ctx.fillRect(-4, -3, 9, 6); ctx.fillStyle = '#8a6a44'; ctx.fillRect(-3, -2, 3, 4); ctx.fillStyle = '#6a2a1a'; ctx.fillRect(1, -2.4, 3, 4.8); }   // tavandaki bagaj
+      // arka bagaj: üst üste yığılan yükler
+      ctx.fillStyle = shadeHex(this.body, -0.3); ctx.fillRect(-14, -4.8, 6.5, 9.6);
+      this.crates.forEach((g, k) => Spr.goods(ctx, -11 + (k >> 1) * 0.8, k & 1 ? 2.3 : -2.3, g, 0.55));
+      this.load.forEach((e, j) => Spr.carried(ctx, e, -11 + ((this.crates.length + j) >> 1) * 0.8, 0, 0, 0.5));
+    } else if (this.mine || this.hauler || this.open || this.loaded) {
       ctx.fillStyle = this.body; ctx.fillRect(-10, -5, 18, 10);
       ctx.fillStyle = shadeHex(this.body, -0.25); ctx.fillRect(-9, -4, 16, 8);
       ctx.fillStyle = shadeHex(this.body, 0.2); ctx.fillRect(-10, -5, 18, 1.2); ctx.fillRect(-10, 3.8, 18, 1.2);
@@ -854,7 +861,7 @@ const TownLifeSystems = {
         const to = active.find(t => t.id === p.to);
         if (!to) { delete p.to; continue; }
         const r = src._res?.find(v => v.id === p.id);
-        if (r?.ent || this.ents.some(e => !e.remove && e.res?.id === p.id) || this.player?.carry?.res?.id === p.id || this.horse?.load?.some(e => e?.res?.id === p.id)) continue;
+        if (r?.ent || this.ents.some(e => !e.remove && e.res?.id === p.id) || this.stowedAll().some(e => e?.res?.id === p.id)) continue;
         if (r) src._res.splice(src._res.indexOf(r),1);
         p.from = src.id; p.town = to.id; p.day = d; delete p.to;
         if (to._res) to._res.push(this.immigrant(p,to));
@@ -935,8 +942,7 @@ const TownLifeSystems = {
       if (p.town === t.id && mem[p.id]?.dead === undefined) list.push(this.immigrant(p,t));
     }
     // kasaba yeniden yüklenirken dünyada kalan (omuzda, eyerde, bağlı) sakinler kendi kaydına yeniden bağlanır
-    const P = this.player, h = this.horse;
-    for (const e of [P && P.carry, ...((h && h.load) || []), ...this.ents]) {
+    for (const e of [...this.stowedAll(), ...this.ents]) {
       if (!e || !e.res || e.res.t !== t || e.remove) continue;
       const nr = list.find(r => r.id === e.res.id);
       if (nr) { e.res = nr; nr.ent = e; }
@@ -1555,7 +1561,8 @@ const TownLifeSystems = {
     const ra = w.kidnap ? this.kidWagonActs(w) : w.wreck ? this.wrWagonActs(w) : null;
     if (ra) { if (ra.length) add(w.kidnap ? w.bx : w.x, w.kidnap ? w.by : w.y, w.kidnap ? Tr('Kaçırılan Yolcu') : w.name, ra, w.kidnap ? 6 : 3); return; }   // kasadaki yolcu önce gelir (yakındaki ceset ve atlardan)
     if (w.coach) { if (!w.passenger) add(w.x, w.y, w.name, this.coachActions(w), 3); return; }
-    if (w.mine) { const nb = dist2(P.x, P.y, w.bx, w.by) < dist2(P.x, P.y, w.x, w.y); add(nb ? w.bx : w.x, nb ? w.by : w.y, w.name, this.myWagonActions(w), 3); return; }   // arkasından da (gövdeye yakınsan gövdede)
+    const nb = dist2(P.x, P.y, w.bx, w.by) < dist2(P.x, P.y, w.x, w.y), ax = nb ? w.bx : w.x, ay = nb ? w.by : w.y;   // arkasından da (gövdeye yakınsan gövdede)
+    if (w.mine) { add(ax, ay, w.name, this.myWagonActions(w), 3); return; }
     if (w.hauler) { this.haulerActions(w, add); return; }
     if (w.driver) {
       // sürücüyle araba giderken de selamlaşılır; durmuş arabanın sürücüsü zorla indirilebilir (seçeneklerde)
@@ -1564,8 +1571,9 @@ const TownLifeSystems = {
     } else {
       acts.push({ n: Tr('Arabayı Sür'), fn: () => this.driveWagon(w) });
       if (w.cargo) acts.push({ n: w.stage ? Tr('Posta Çantasını Ara') : Tr('Yükü Ara'), hold: 1.2, fn: () => this.lootWagon(w) });
+      if (w.loaded && this.cargoWagon(w)) acts.push(...this.wagonLoadActs(w));
     }
-    add(w.x, w.y, w.name, acts, 3);
+    add(ax, ay, w.name, acts, nb ? -6 : 3);   // gövdenin yanında duran kişi ve yerdeki şey önce gelir
   },
   /* Sürücüyü selamla: araba durmaz, sürücü yerinden karşılık verir (posta arabacısının vakti dar) */
   greetDriver(w) {
@@ -1597,7 +1605,7 @@ const TownLifeSystems = {
   driveHint(w) {
     const g = k => Input.glyph(k);
     if (w.motor) this.hintOnce('motor', Input.device === 'kb' ? Tr`${g('moveUp')} gaz, ${g('moveLeft')} ${g('moveRight')} direksiyon, ${g('moveDown')} fren; durunca basılı tutarsan geri vites. ${g('sprint')} ile hızlan, <b>Boşluk</b> el freni, ${g('whistle')} korna, ${g('interact')} ile in. Çalıntı taşıtı uzakta bırakırsan kaybolur.` : Tr`Sol analogla sür, ${g('sprint')} ile hızlan, ${g('crouch')} el freni, ${g('interact')} ile in. Çalıntı taşıtı uzakta bırakırsan kaybolur.`, 9);
-    else this.hintOnce('wagon', Tr`At arabasını at gibi sürersin: ${g('sprint')} ile hızlan, ${g('interact')} ile in. Çalıntı arabayı uzakta bırakırsan kaybolur.`, 8);
+    else this.hintOnce('wagon', Tr`At arabasını at gibi sürersin: ${g('sprint')} ile hızlan, ${g('interact')} ile in. Omzundaki yükü (sandık, post, leş, ceset, bağlı kişi) arabanın arkasına <b>yükleyebilirsin</b>. Çalıntı arabayı uzakta boş bırakırsan kaybolur.`, 9);
   },
   lootWagon(w) {
     const P = this.player;
@@ -1637,7 +1645,7 @@ const TownLifeSystems = {
   trafficTick() {
     const P = this.player, W = this.world;
     const wagons = this.ents.filter(e => e.kind === 'wagon' && e.owner !== 'player');
-    for (const w of this.ents) if (w.kind === 'wagon' && !w.mine && !w.storyWagon && !w.coach && w.rider !== P && dist2(w.x, w.y, P.x, P.y) > (w.owner === 'player' ? 3000 : 1500) ** 2) w.remove = true;
+    for (const w of this.ents) if (w.kind === 'wagon' && !w.mine && !w.storyWagon && !w.coach && w.rider !== P && dist2(w.x, w.y, P.x, P.y) > (w.loaded ? 9000 : w.owner === 'player' ? 3000 : 1500) ** 2) w.remove = true;
     // motor çağında yollar daha kalabalık
     const ms = this.motorShare();
     if (wagons.length >= 3 + Math.round(ms * 2) || !chance(0.07 * (1 + ms))) return;

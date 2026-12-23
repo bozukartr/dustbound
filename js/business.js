@@ -127,16 +127,29 @@ const BizSystems = {
     for (const b of this.world.buildings) { if (b.shut || !GOODS[g].src.some(s => s[0] === b.type) || this.bizOf(b)) continue; const d = dist2(x, y, b.door.x, b.door.y); if (d < bd) { bd = d; best = b; } }
     return best;
   },
-  myWagonNear(x, y, r = 90) { const w = this.myWagon; return w && !w.remove && dist(w.x, w.y, x, y) < r ? w : null; },
-  /* Kendi yük arabanın herhangi bir yanına (atlar, gövdenin önü ya da arkası) r px'ten yakın mı */
-  myWagonReach(x, y, r = 16) {
+  /* Yakındaki yük taşıyan araban: önce kendi yük araban, yoksa ele geçirdiğin yük ya da posta arabası */
+  myWagonNear(x, y, r = 90) {
     const w = this.myWagon;
-    if (!w || w.remove || w.bx === undefined) return null;
-    for (const c of w.circles()) if (dist(c[0], c[1], x, y) < c[2] + r) return w;
-    return null;
+    if (w && !w.remove && dist(w.x, w.y, x, y) < r) return w;
+    return this.ents.find(e => e.kind === 'wagon' && e.owner === 'player' && this.cargoWagon(e) && dist2(e.x, e.y, x, y) < r * r) || null;
   },
-  /* Arabadaki yük sayısı: sandıklar ve omuzdan konan yükler (post, leş, ceset, bağlı kişi); en çok WAGON_CAP */
-  wagonUsed(w) { return w.crates.length + (w.load ? w.load.length : 0); },
+  /* Yük konabilen araba: başında sürücüsü olmayan yük ya da posta arabası (kendi yük araban, ele geçirdiğin, sahipsiz).
+     Otomobil, fayton, nakliyecinin ve yol olaylarının arabası sayılmaz */
+  cargoWagon(w) { return w.kind === 'wagon' && !w.remove && !w.motor && !w.driver && !w.hauler && !w.coach && !w.cab && !w.kidnap && !w.wreck && w.bx !== undefined; },
+  /* Herhangi bir yanına (atlar, gövdenin önü ya da arkası) r px'ten yakın olunan yük konabilir en yakın araba */
+  wagonReach(x, y, r = 16) {
+    let best = null, bd = r;
+    for (const w of this.ents) {
+      if (w.kind !== 'wagon' || Math.abs(w.x - x) > 130 || Math.abs(w.y - y) > 130 || !this.cargoWagon(w)) continue;
+      for (const c of w.circles()) { const d = dist(c[0], c[1], x, y) - c[2]; if (d < bd) { bd = d; best = w; } }
+    }
+    return best;
+  },
+  /* Arabanın yük yeri (posta arabasında arka bagaj) ve dolu yer sayısı: sandıklar ve omuzdan konanlar (post, leş, ceset,
+     bağlı kişi) birer yer, omza alınamayan iri hayvan iki yer */
+  wagonCap(w) { return w.stage ? STAGE_CAP : WAGON_CAP; },
+  loadSlots(e) { return e.kind === 'animal' && this.heavyCarcass(e) ? 2 : 1; },
+  wagonUsed(w) { let n = w.crates.length; if (w.load) for (const e of w.load) n += this.loadSlots(e); return n; },
   /* Satın alınan sandıkları yerleştir: önce yakındaki yük arabası, sonra at, sonra omuz, kalanı kapının önüne */
   buyGoods(b, g, p, n) {
     const own = this.bizOf(b);
@@ -145,7 +158,7 @@ const BizSystems = {
     const P = this.player, w = this.myWagonNear(b.door.x, b.door.y, 120), h = this.nearHorse(160);
     let toW = 0, toH = 0, toP = 0, toG = 0;
     for (let k = 0; k < n; k++) {
-      if (w && w.crates.length < WAGON_CAP) { w.crates.push(g); toW++; continue; }
+      if (w && this.wagonUsed(w) < this.wagonCap(w)) { w.crates.push(g); toW++; continue; }
       if (h && this.loadWeight(h.load) + 2 <= this.horseCap()) { h.load.push(new Crate(0, 0, g)); toH++; continue; }
       if (!P.carry && !P.riding) { P.carry = new Crate(0, 0, g); toP++; continue; }
       const a = rnd(0, TAU);
@@ -208,20 +221,58 @@ const BizSystems = {
   stowOnWagon(w) {
     const P = this.player, e = P.carry;
     if (!e) return true;
-    if (this.wagonUsed(w) >= WAGON_CAP) { UI.feed(Tr('Araba dolu.'), 'warn'); return false; }
+    if (this.wagonUsed(w) + this.loadSlots(e) > this.wagonCap(w)) { UI.feed(Tr('Araba dolu.'), 'warn'); return false; }
     P.carry = null; P.lift = null;
     if (e.kind === 'crate') w.crates.push(e.g); else w.load.push(e);
     Audio_.play('crate') || Audio_.thud(0.2);
-    UI.feed(Tr`${this.carryName(e)} arabaya yüklendi (${this.wagonUsed(w)}/${WAGON_CAP}).`);
+    UI.feed(Tr`${this.carryName(e)} arabaya yüklendi (${this.wagonUsed(w)}/${this.wagonCap(w)}).`);
     return true;
   },
+  /* Omza alınamayan iri hayvan (bizon, ayı, at...) arabanın yanındaysa halatla doğrudan kasaya çekilir; indirilince
+     arabanın arkasına, yere iner */
+  hoistOnWagon(w, e) {
+    if (!this.cargoWagon(w) || !e || e.remove) return false;
+    if (this.wagonUsed(w) + this.loadSlots(e) > this.wagonCap(w)) { UI.feed(Tr('Araba dolu.'), 'warn'); return false; }
+    const i = this.ents.indexOf(e), P = this.player;
+    if (i >= 0) this.ents.splice(i, 1);
+    if (P.rope === e) P.rope = P.ropeSim = null;
+    e.die = null; w.load.push(e);
+    Audio_.play('rope', { x: w.bx, y: w.by }); Audio_.thud(0.35);
+    this.skillXp('strength', 2);
+    UI.feed(Tr`${this.carryName(e)} arabaya yüklendi (${this.wagonUsed(w)}/${this.wagonCap(w)}).`);
+    return true;
+  },
+  /* Yükü arabadan indir: omza alınır, iri hayvan arabanın arkasına konur */
+  unloadWagon(w, e) {
+    const P = this.player, heavy = this.loadSlots(e) > 1;
+    if (P.carry && !heavy) { UI.feed(Tr('Elin dolu.'), 'warn'); return; }
+    const k = w.load.indexOf(e);
+    if (k < 0) return;
+    w.load.splice(k, 1);
+    if (heavy) { const p = this.wagonTail(w); this.placeDown(e, p[0], p[1]); } else P.carry = e;
+    Audio_.thud(heavy ? 0.35 : 0.2);
+  },
+  wagonTail(w, side = 0) {
+    const c = Math.cos(w.bang), s = Math.sin(w.bang), W = this.world;
+    for (const d of [WAGON_HL + 18, WAGON_HL + 10]) { const x = w.bx - c * d - s * side, y = w.by - s * d + c * side; if (!W.blocked(x, y, 3)) return [x, y]; }
+    return [this.player.x, this.player.y];
+  },
+  /* Sürücüsü geri gelen arabadaki yükler arkasına indirilir */
+  wagonDump(w) {
+    let k = 0;
+    for (const g of w.crates.splice(0)) { const p = this.wagonTail(w, (k++ % 3 - 1) * 9), c = new Crate(p[0], p[1], g); this.addEnt(c); }
+    for (const e of w.load.splice(0)) { const p = this.wagonTail(w, (k++ % 3 - 1) * 9); this.placeDown(e, p[0], p[1]); }
+    return k;
+  },
   /* Kendi yük arabanın eylemleri */
-  myWagonActions(w) {
-    const P = this.player, acts = [{ n: Tr('Arabayı Sür'), fn: () => P.mount(w) }];
+  myWagonActions(w) { return [{ n: Tr('Arabayı Sür'), fn: () => this.player.mount(w) }].concat(this.wagonLoadActs(w)); },
+  /* Arabadaki yükleri indirme eylemleri (kendi ve ele geçirilen arabalar) */
+  wagonLoadActs(w) {
+    const P = this.player, acts = [];
     const kinds = [...new Set(w.crates)];
     for (const g of kinds) acts.push({ n: Tr`İndir: ${GOODS[g].n} (${w.crates.filter(x => x === g).length})`, fn: () => { if (P.carry) { UI.feed(Tr('Elin dolu.'), 'warn'); return; } w.crates.splice(w.crates.indexOf(g), 1); P.carry = new Crate(0, 0, g); Audio_.thud(0.2); } });
     // kasadaki öbür yükler (post, leş, ceset, bağlı kişi) tek tek omza alınır
-    for (const e of w.load) acts.push({ n: Tr`İndir: ${this.carryName(e)}`, fn: () => { if (P.carry) { UI.feed(Tr('Elin dolu.'), 'warn'); return; } const k = w.load.indexOf(e); if (k < 0) return; w.load.splice(k, 1); P.carry = e; Audio_.thud(0.2); } });
+    for (const e of w.load) acts.push({ n: Tr`İndir: ${this.carryName(e)}`, fn: () => this.unloadWagon(w, e) });
     return acts;
   },
   /* At ya da araba üstünden, kendi işletmenin kapısında: malı boşalt */
