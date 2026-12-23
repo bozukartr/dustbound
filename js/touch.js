@@ -174,7 +174,7 @@ const Touch = {
   ptr: new Map(),        // parmak → { k: 'btn' | 'stick' | 'look', a, el }
   stick: null, look: null,
   fire: null,            // Ateş düğmesindeki parmak: { id, x0, y0, x, y, d, t0, gun, once, drag, shot }
-  aimOn: false, aimKeep: 0, aimIdle: 0, searchT: 0, lockDir: null, swipe: 0,
+  aimOn: false, aimKeep: 0, aimIdle: 0, searchT: 0, lockDir: null, swipe: 0, flickAt: 0,
   wheelCyc: 0, wheelUseReq: false,
   lastT: -1e9, lastPT: null, tk: 1,
   el: null, btns: {},
@@ -458,6 +458,7 @@ const Touch = {
   swipeEnd(L, t = performance.now()) {
     const dx = L.x - L.x0, dy = L.y - L.y0;
     this.aimIdle = performance.now();
+    if (this.flickAt > L.t0) return;   // Klasik ve Melez: çubuk savurması hedefi bu dokunuşta zaten değiştirdi
     if (G.player && G.player.lockTarget && t - L.t0 < 280 && Math.abs(dx) > 44 * this.tk && Math.abs(dx) > 1.6 * Math.abs(dy)) this.swipe = Math.sign(dx);
   },
   /* nişan alırken (Player.padAim çağırır). stick: sürükleme yönü (dünya açısı; 3B'de kameraya göre çevrilmiş) */
@@ -471,7 +472,7 @@ const Touch = {
     this.searchT -= dt;
     if (tap && G.t - tap.t < .6 && this.targetOK(P,tap.e,range)) target = tap.e;
     else if (drag) { if (stick !== null) target = this.pick(P,range,stick,.36,old); }   // parmağın gösterdiği yöndeki hedefe yapışır
-    else if (flick && stick !== null) target = this.pick(P,range,stick,1,null) || target;
+    else if (flick && stick !== null) { target = this.pick(P,range,stick,1,null) || target; this.flickAt = performance.now(); }
     else if (side && target) target = this.beside(P,range,target,side);
     else if (!target && this.aimOn && (old || this.searchT <= 0)) { target = this.pick(P,range,this.lockDir,0,null); this.searchT = .12; }
     P.lockTarget = target;
@@ -570,7 +571,7 @@ const Touch = {
   takeWheelUse() { const u = this.wheelUseReq; this.wheelUseReq = false; return u; },
 
   /* ---- her kare (Input.poll başında) ---- */
-  frame() {
+  frame(dt) {
     if (!this.avail) return;
     const on = this.live && Input.device === 'touch';
     // gövde sınıfları her karede korunur (ana menü body.className'i sıfırlar)
@@ -590,8 +591,10 @@ const Touch = {
     if (F && F.gun && !armed) { this.fire = null; this.act.fire = false; this.drawAim(); }
     if ((this.aimOn || this.aimKeep) && !armed) this.clearAim();
     // basılı tutulan Ateş (sürüklenmeden): kısa bir bekleyişten sonra seri atış
-    if (F && F.gun && !F.shot && !F.drag && !F.once && now - F.t0 > 230) this.fireShot(F);
-    if (F && F.shot && !F.drag && now - F.t0 > 230) F.auto = true;   // seri atış: artık sürüklemek yalnız hedef değiştirir
+    // (süre karelerle birikir: takılan tek bir kare, henüz işlenmemiş bir sürüklemeyi basılı tutma saydırmaz)
+    if (F) F.held = (F.held || 0) + Math.min(dt || 0, 0.05);
+    if (F && F.gun && !F.shot && !F.drag && !F.once && F.held > 0.23) this.fireShot(F);
+    if (F && F.shot && !F.drag && F.held > 0.23) F.auto = true;   // seri atış: artık sürüklemek yalnız hedef değiştirir
     // düğmeyle açılan nişan hedefsiz ve dokunulmadan kalırsa kendiliğinden kapanır (oyuncu yavaş yürümeye takılıp kalmasın)
     if (this.aimOn && !G.player.lockTarget && !this.look && !(F && F.drag) && now - this.aimIdle > 6000) this.clearAim();
     if (this.aiming()) this.act.aim = true; else if (this.act.aim) this.clearAim();

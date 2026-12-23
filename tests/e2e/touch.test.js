@@ -166,6 +166,24 @@ module.exports = {
       await p.evaluate(() => { G.ents = window.__ents; });
     });
 
+    await t.step('kilitliyken ekranın sağında hızla yana savurmak o yandaki hedefe geçirir', async () => {
+      await p.evaluate(() => {
+        const P = G.player; P.clip.cattleman = 6; P.ang = 0; window.__ents = G.ents; G.ents = G.ents.filter(e => e === P || e === G.horse);
+        const spot = (l) => l.find(([x, y]) => G.los(P.x, P.y, P.x + x, P.y + y)) || l[0];
+        const mk = ([x, y]) => { const n = new NPC(P.x + x, P.y + y, 'bandit', { sex: 'm' }); n.say = () => {}; n.update = () => {}; n.hostile = true; n.hp = n.maxHp = 99999; G.addEnt(n); return n; };
+        window.__sol = mk(spot([[-60, 0], [-50, 20], [-50, -20], [-40, 0]])); window.__sag = mk(spot([[60, 0], [50, 20], [50, -20], [40, 0]]));
+      });
+      await tap('#touch [data-tb="aim"]');
+      await frames(4);
+      const swipe = async (dx) => { const x0 = W * 0.66 - dx / 2, y = H * 0.3; await touch('touchStart', [[x0, y, 4]]); await touch('touchMove', [[x0 + dx * 0.5, y, 4]]); await touch('touchMove', [[x0 + dx, y + 2, 4]]); await touch('touchEnd', []); await frames(4); };
+      const who = () => p.evaluate(() => (G.player.lockTarget === window.__sag ? 'sağ' : G.player.lockTarget === window.__sol ? 'sol' : 'yok'));
+      await swipe(-90 * k0); const a = await who();
+      await swipe(90 * k0); const b = await who();
+      t.eq([a, b], ['sol', 'sağ'], 'sola, sonra sağa');
+      await p.evaluate(() => { Touch.clearAim(); G.ents = window.__ents; });
+      await frames(3);
+    });
+
     // bağlama göre düğmeler: (ad → görünür mü)
     const vis = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#touch .tb')].map(e => [e.dataset.tb, getComputedStyle(e).display !== 'none'])));
     await t.step('düğmeler bağlama göre: o an işe yaramayacak düğme görünmez (Şarjör, Dövüş, İş, Fener, Seçenekler); üst sıra boşluksuz dizilir', async () => {
@@ -518,9 +536,10 @@ module.exports = {
       const at = () => p.evaluate(() => { const e = window.__b3, r = G.canvasRect(), k = r.width / G.vw, s = D3.w2s(e.x, e.y, 11 + (G.floorZ ? G.floorZ(e.x, e.y) : 0)); return [r.left + s[0] * k, r.top + s[1] * k]; });
       let q = await at();
       for (let i = 0; i < 25; i++) { await frames(4); const z = await at(), d = Math.hypot(z[0] - q[0], z[1] - q[1]); q = z; if (i > 1 && d < 0.5) break; }
-      await p.touchscreen.tap(q[0], q[1]);
+      // basış ve kalkış arasında kare beklenmez: yazılım 3B'sinde tek kare 300 ms'yi aşar, dokunuş uzun basış sayılırdı
+      await Promise.all([touch('touchStart', [[q[0], q[1], 6]]), touch('touchEnd', [])]);
       await frames(8);
-      const k = await p.evaluate(() => ({ lock: G.player.lockTarget === window.__b3, aiming: G.player.aiming, d3: D3.on3D() }));
+      const k = await p.evaluate(([x, y]) => { const P = G.player, e = window.__b3, u = document.elementFromPoint(x, y); return { lock: P.lockTarget === e, aiming: P.aiming, d3: D3.on3D(), nisan: Touch.canAim(P), uygun: Touch.targetOK(P, e, P.W.range || 200), gor: G.los(P.x, P.y, e.x, e.y), yer: [Math.round(e.x - P.x), Math.round(e.y - P.y)], alt: u && (u.className || u.id), nokta: [Math.round(x), Math.round(y)] }; }, q);
       t.ok(k.d3 && k.lock && k.aiming, 'dokunulan haydut kilitlendi', k);
       await p.evaluate(() => { Touch.aimOn = false; Touch.act.aim = false; window.__b3.remove = true; });
     });
