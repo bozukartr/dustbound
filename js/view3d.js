@@ -384,13 +384,36 @@
     const am = animalMesh(it);
     return { mesh: am.mesh, sk: am.sk, pose: style === 'hang' ? hangRig(am.d).pose : {} };
   }
-  function emitLoad(K, md, M, it, by) {
+  function emitLoad(K, md, M, it, by, L) {
     const B = K.bones();
-    if (md.sk) skelPose(md.sk, md.pose, M, B); else B.set(M, 0);
+    let limp = null;
+    if (L) limp = Phys.limp(it, B, Object.assign(L, { OX: K.sc.OX, OZ: K.sc.OZ, by, live: !it.dead && it.state === 'tied', tied: !it.dead && it.state === 'tied' }));
+    if (limp) { /* kemikleri fizik yazdı */ } else if (md.sk) skelPose(md.sk, md.pose, M, B); else B.set(M, 0);
     K.next(); K.out.push({ mesh: md.mesh, bones: B, blink: it.kind === 'npc' ? +!!it.dead : undefined });
     // çizilen yükler (dünya pikseli ve yükseklik; sınama ve hata ayıklama için)
-    S.loads.push({ it, by, x: M[12] + K.sc.OX, y: M[14] + K.sc.OZ, h: M[13] });
+    S.loads.push({ it, by, x: M[12] + K.sc.OX, y: M[14] + K.sc.OZ, h: M[13], limp });
   }
+  /* Taşınan bedenin fiziği (js/physics3d.js Phys.limp) için: dünya konumundaki çerçeve ve taşıyanın gövdesini kaplayan
+     kapsüller. caps: kemik çerçevesinde [ax, ay, az, bx, by, bz, yarıçap] */
+  const dirOf = (M, v) => [0, 1, 2].map(k => M[k] * v[0] + M[4 + k] * v[1] + M[8 + k] * v[2]);
+  const inWorld = (K, M) => { const o = Float64Array.from(M); o[12] += K.sc.OX; o[14] += K.sc.OZ; return o; };
+  function capsules(K, list) {
+    const out = [];
+    for (const [M, caps] of list) for (const c of caps) {
+      const a = M4.xform(M, [c[0], c[1], c[2]]), b = M4.xform(M, [c[3], c[4], c[5]]);
+      out.push(a[0] + K.sc.OX, a[1], a[2] + K.sc.OZ, b[0] + K.sc.OX, b[1], b[2] + K.sc.OZ, c[6]);
+    }
+    return out;
+  }
+  const CAP_TORSO = [[-0.1, 11, -1.5, -0.1, 15.6, -1.7, 2.1], [-0.1, 11, 1.5, -0.1, 15.6, 1.7, 2.1], [-0.1, 16.3, -2.6, -0.1, 16.3, 2.6, 1.9], [0.3, 20.6, 0, 0.3, 22.2, 0, 2.3]];
+  const CAP_LEGL = [[0, 9, -1.75, 0.25, 5.2, -1.8, 1.5]], CAP_LEGR = [[0, 9, 1.75, 0.25, 5.2, 1.8, 1.5]], CAP_SHINL = [[0.25, 5.2, -1.8, 0.05, 1.4, -1.85, 1.2]], CAP_SHINR = [[0.25, 5.2, 1.8, 0.05, 1.4, 1.85, 1.2]];
+  const CAP_HORSE = [[-8.4, 21.4, 0, 6, 21, 0, 5.5], [-8, 20.6, -2.1, -8, 20.6, 2.1, 4.4], [-7.8, 18.6, -2.7, -8.3, 11, -2.7, 2], [-7.8, 18.6, 2.7, -8.3, 11, 2.7, 2]];
+  const CAP_RIDER = [[-0.6, 28, 0, -0.6, 38, 0, 2.7]];
+  const carrierCaps = (K, B) => capsules(K, [[B.subarray(32, 48), CAP_TORSO], [B.subarray(128, 144), CAP_LEGL], [B.subarray(160, 176), CAP_LEGR], [B.subarray(144, 160), CAP_SHINL], [B.subarray(176, 192), CAP_SHINR]]);
+  // hazır duruşun kemikleri (dünyada): fizik bu duruştan başlar
+  const poseBones = new Float32Array(16 * 24);
+  const startPose = (K, md, M) => () => { skelPose(md.sk, md.pose, M, poseBones); for (let i = 0; i < md.sk.n; i++) { poseBones[i * 16 + 12] += K.sc.OX; poseBones[i * 16 + 14] += K.sc.OZ; } return poseBones; };
+  const limpSk = (it) => it.kind === 'npc' ? null : it.kind === 'animal' && (it.def || {}).shape !== 'horse' ? animalMesh(it).sk : undefined;   // undefined: fizikle taşınmaz
   // insan taşıyanın gövde çerçevesinde (dinlenme duruşu) yükün dönüşümü A, merkezi c ve ellerin hedefleri [sol, sağ]
   function carryRig(it, style, s) {
     if (style === 'front') {
@@ -455,7 +478,19 @@
       reach(pose, -1, [q[0], q[1], q[2] - hw]); reach(pose, 1, [q[0], q[1], q[2] + hw]);
       skelPose(LIVE_SK, pose, root, B);
     }
-    emitLoad(K, loadModel(it, h < 1 && style === 'hang' ? 'yoke' : style, f), M, it, G.player);
+    const md = loadModel(it, h < 1 && style === 'hang' ? 'yoke' : style, f), sk = limpSk(it);
+    let L = null;
+    if (sk !== undefined) {
+      // kolların tuttuğu yer: cesedin dizleri sol kolun içinde, leşin ayakları iki elde, küçük av sağ avuçta
+      const at = (q) => { const w = M4.xform(W2, q); return [w[0] + K.sc.OX, w[1], w[2] + K.sc.OZ]; }, grip = ActorMotion.ease((h - 0.55) / 0.45), hold = [];
+      L = { sk, s, M: inWorld(K, M), C: h >= 1 ? carrierCaps(K, B) : capsules(K, [[W2, CAP_TORSO.slice(0, 2)]]), hold, floor: h < 1, h: h < 1 ? h : undefined, gx: ld.g ? ld.g[0] : 0, gz: ld.g ? ld.g[1] : 0, pose: sk ? null : startPose(K, md, M) };
+      if (style === 'slung' && grip) L.side = [...dirOf(W2, [-1, 0, 0]), grip];
+      if (style === 'slung' && grip) for (const [i, z] of [[11, -1.2], [12, 1.2]]) hold.push([i, i, 0, ...at([rig.hands[0][0] + 0.3, rig.hands[0][1] - 0.4, rig.hands[0][2] + z]), 0.4 * grip]);
+      if (style === 'yoke' && rig.hands && grip && sk.legs.length === 4) for (let j = 0; j < 4; j++) { const H = rig.hands[j < 2 ? 1 : 0], n = 6 + j * 3; hold.push([n + 1, n + 2, 0.62, ...at([H[0], H[1] + (j % 2 ? 0.55 : -0.55), H[2]]), 0.55 * grip]); }
+      if (style === 'hang') { const c = at(rig.c), z = [M4.xform(W2, [0, 0, 1]), M4.xform(W2, [0, 0, 0])]; L.at = [...c, z[0][0] - z[1][0], z[0][1] - z[1][1], z[0][2] - z[1][2], h >= 1 ? 1 : h]; }
+      if (sk && h < 1) L.calm = 0.35 * (1 - h) ** 2;   // hayvan yerde hazır duruşuyla yatar: ona yumuşakça döner
+    }
+    emitLoad(K, md, M, it, G.player, L);
   }
   // atın eyerindeki yük (atın gövde kemiği çerçevesinde): sağrısında enine; xh: eyerin gerisinde sıra, yt: sırt yüksekliği
   function horseLoadA(it, xh, yt) {
@@ -491,6 +526,25 @@
         const HB = K.hb.get(by);
         if (!HB) continue;
         const k = Math.max(0, by.load ? by.load.indexOf(it) : 0), xh = -6.5 - k * 2.8, yt = 27.1 - Math.max(0, -xh - 7.4) ** 2 * 0.1;
+        const sk = Phys.on ? limpSk(it) : undefined;
+        if (sk !== undefined) {   // bedenler bez bebek: kişi ve büyük av sağrıya enine atılı, küçük av yandan ayaklarıyla asılı
+          // birden çok yük: her biri biraz geride ve öncekinin üstünde
+          const xb = -6.2 - k * 2.5, yb = yt + k * 1.7;
+          let A = horseLoadA(it, xb, yb), at;
+          if (sk) {
+            const D = animalDims(it.def || {}, it.type), sd = k % 2 ? 1 : -1;
+            if (style === 'hang') {
+              const xs = -4.6 - (k >> 1) * 3.4, ys = 25.2;   // eyerin arkasında, iki yanda
+              A = M4.mul(M4.translate(xs, ys, sd * 5.9), M4.mul(R_HANG, M4.translate(sk.legs[sk.legs.length - 1].foot[0] * -sk.s, 0, 0)));
+              const c = M4.xform(HB, [xs, ys, sd * 5.9]), o = M4.xform(HB, [0, 0, 0]), z = M4.xform(HB, [1, 0, 0]);
+              at = [c[0] + sc.OX, c[1], c[2] + sc.OZ, z[0] - o[0], z[1] - o[1], z[2] - o[2], 1];
+            } else A = M4.mul(M4.translate(xb, yb + D.bodyR * 0.82, 0), M4.mul(M4.rotY(sd * Math.PI / 2), M4.translate(0, -D.yb, 0)));
+          }
+          M = M4.mul(HB, A);
+          const md = loadModel(it, sk ? 'yoke' : style, HORSE_F), caps = CAP_HORSE.concat(by.rider ? CAP_RIDER : []);
+          emitLoad(K, md, M, it, by, { sk, s: sk ? 1 : 0.85, M: inWorld(K, M), C: capsules(K, [[HB, caps]]), at, side: sk ? null : dirOf(HB, [0, 0, 1]), pose: sk ? null : startPose(K, md, M) });
+          continue;
+        }
         M = M4.mul(HB, horseLoadA(it, xh, yt));
         if (style === 'hang') style = 'yoke';
         f = HORSE_F;
