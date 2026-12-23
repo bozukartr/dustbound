@@ -776,7 +776,9 @@
     },
     // Destek ayağı, gövdenin aldığı yol kadar geriye gider. Salınan ayak
     // aynı hızla yerden ayrılıp yumuşak bir yayla bir sonraki adıma gelir.
-    plant(p, m, seatHeight, size = 1, ground = null, grade = 0) {
+    plant(p, m, seatHeight, size = 1, ground = null, grade = 0, cross = 0) {
+      // yandan yükselen yamaç: yukarıdaki ayak kalkar, kalça alttaki ayağa yetişecek kadar iner
+      if (cross && p.t[1]) p.t[1] = [p.t[1][0], p.t[1][1] - Math.min(1.1, Math.abs(cross) * 1.5), p.t[1][2]];
       const hip = p.t[1], seated = ActorMotion.ease(m.seat), crouch = ActorMotion.ease(m.crouch);
       const run = ActorMotion.ease((m.mv - 0.58) / 0.52);
       const stride = ActorMotion.stride(m.mv, false) / size;
@@ -795,7 +797,7 @@
         const toe = wave * (swing - 0.5) * 0.91 * moving;
         // Diz ve ayak bileği mafsallarının gerçek merkezlerine göre çöz.
         const footX = ground ? (side<0 ? ground.front : ground.back) : x;
-        const lift = ground ? (side<0 ? ground.arc*1.05 : ground.rearArc*.72) : height + grade * x + wave * Math.abs(grade) * 2.4 * moving;
+        const lift = ground ? (side<0 ? ground.arc*1.05 : ground.rearArc*.72) : height + grade * x + cross * side * 1.85 + wave * Math.abs(grade) * 2.4 * moving;
         const dx = footX - hip[0], dy = 8.35 + hip[1] + seatHeight - lift;
         const upper = Math.hypot(4.2, 0.25), lower = Math.hypot(4.15, 0.2);
         const d = clamp(Math.hypot(dx, dy), 0.2, upper + lower - 0.001);
@@ -805,7 +807,7 @@
         const roll = Math.atan2(hip[2], Math.max(1, dy));
         p[leg] = [roll, 0, thigh];
         p[leg + 1] = [0, 0, shin - thigh];
-        p[foot] = [-roll, 0, toe - shin + Math.atan(grade)];
+        p[foot] = [-roll - Math.atan(cross), 0, toe - shin + Math.atan(grade)];
       }
     },
     gesture(p, st, t, ph) {
@@ -1280,6 +1282,27 @@
     }
     return m;
   }
+  /* dur–kıpırda: her dilimde (per sn) yeni bir hedefe (0–1) yumuşakça gider, kalan sürede bekler. Yalnız zamana bağlıdır */
+  const hash1 = (n, s) => { const x = Math.sin(n * 127.1 + s * 311.7) * 43758.5453; return x - Math.floor(x); };
+  const hold = (t, per, s, move) => { const n = Math.floor(t / per), a = hash1(n - 1, s); return a + (hash1(n, s) - a) * ActorMotion.ease((t / per - n) / move); };
+  const moving = (t, per, move) => Math.min(1, (t / per - Math.floor(t / per)) / move) % 1;   // kıpırdanan payın 0–1 ilerleyişi, beklerken 0
+  const shift = (t, per, s) => { const n = Math.floor(t / per); return Math.min(1, Math.abs(hash1(n, s) - hash1(n - 1, s)) * 2.2); };   // o kıpırdanışın büyüklüğü
+  // seyrek kısa hareket: dilimin içinde rastgele bir anda 0'dan 1'e ilerler, öbür zamanlar 0
+  const burst = (t, per, s, dur) => { const n = Math.floor(t / per), u = (t - n * per - hash1(n, s + 9) * (per - dur)) / dur; return u > 0 && u < 1 ? u : 0; };
+  /* atın bir bacağı: toynak dinlenme yerinden (dx, dz) ötede, lift kadar havada; gövde y inmiş, pitch eğilmiş, roll yana
+     yatmış olsa da yere basar. Ön dizler öne, arka dizler arkaya bükülür */
+  /* yokuşta at tepeye yüklenir: gövdesi toynaklarının önüne (inerken gerisine) kayar, bacakları çekül yönüne yaklaşır.
+     hill: gövdenin eğimi (radyan); [toynakların kayması, gövdenin inişi] */
+  const climb = (hill) => { const x = -Math.sin(clamp(hill, -0.6, 0.6)) * 8.2; return [x, -x * x / 34]; };
+  function hleg(P, i, dx, dz, lift, y, pitch, roll) {
+    const front = i < 9, side = i === 5 || i === 9 ? -1 : 1, l1 = front ? 9.6 : 10, l2 = front ? 9.2 : 9.6;
+    const dy = l1 + l2 + y + pitch * (front ? 6.6 : -7.6) - side * 2.65 * roll - lift;
+    const h = Math.hypot(dy, dz), len = Math.min(l1 + l2, Math.hypot(dx, h));
+    const bend = (front ? 1 : -1) * Math.acos(clamp((len * len - l1 * l1 - l2 * l2) / (2 * l1 * l2), -1, 1));
+    const upper = Math.atan2(dx, h) + Math.atan2(l2 * Math.sin(bend), l1 + l2 * Math.cos(bend));
+    P[i] = [-Math.atan2(dz, dy) - roll, 0, upper - pitch];
+    P[i + 1] = [0, 0, -bend];
+  }
   const HPOSE = {
     swim(t, ph) {
       const p = t * 5 + ph, pose = { 1: [0.04 * Math.sin(p), 0, 0.035], 2: [0, 0, 0.13], 3: [0, 0, 0.11 + 0.05 * Math.sin(p)], 4: [0.18 * Math.sin(p), 0, -0.5], 15: [0.27 * Math.sin(p - 0.8), 0, -0.55] };
@@ -1290,26 +1313,54 @@
       }
       return pose;
     },
-    stand(t, ph = 0, nod = 0, paw = 0) {
-      const b = Math.sin(t * 1.48 + ph), sw = Math.sin(t * 0.9 + ph);
-      const look = Math.sin(0.61 * t + ph), flick = ActorMotion.ease(sw);
-      return { t: { 1: [0, 0.12 * b, 0] },
-        2: [0, 0.12 * look, 0.05 * b - nod * 0.22],
-        3: [0.035 * sw, 0.17 * look, 0.04 * Math.sin(t * 1.7 + ph + 0.6)],
-        4: [0.44 * flick * Math.sin(t * 6 + ph), 0.14 * sw, -0.08 * flick],
-        13: [0.12 * look, -0.32 * flick, 0.61 * ActorMotion.ease((Math.sin(t * 2.7 + ph) - 0.7) / 0.3)],
-        14: [-0.13 * look, 0.23 * flick, 0.55 * ActorMotion.ease((Math.sin(t * 2.1 + ph) - 0.7) / 0.3)],
-        15: [0.39 * flick * Math.sin(t * 6 + ph - 1.1), 0, 0.06 * sw],
-        5: [0, 0, 0.47 * paw], 6: [0, 0, -0.81 * paw] };
+    /* Bekleyen at: soluk alır, ağırlığını bir arka bacaktan öbürüne geçirip birini dinlendirir (toynağının ucuna basar,
+       sağrısı o yana iner), boynu gevşek durur, başını ağır ağır kaldırır, çevirir, sonra öylece bekler; kulakları ayrı ayrı
+       oynar, kuyruğu ara sıra sinek kovalar. Hareketler dur–kıpırda düzenindedir (hold): sürekli salınma yoktur.
+       look: başını çevirdiği yön (atına yaklaşan oyuncu) */
+    stand(t, ph = 0, nod = 0, paw = 0, look = 0, hill = 0) {
+      const E = ActorMotion.ease, b = Math.sin(t * 1.3 + ph), w = hold(t, 11, ph, 0.13);
+      const restL = E((0.4 - w) / 0.16), restR = E((w - 0.6) / 0.16), roll = 0.03 * (restL - restR), sway = 0.42 * (restL - restR), [lx, ly] = climb(hill), y = -0.16 + 0.07 * b + ly;
+      const up = hold(t, 7.9, ph + 1.7, 0.2), turn = hold(t, 6.1, ph + 4.2, 0.16) - 0.5, seen = Math.min(1, Math.abs(look) * 1.6);
+      const neck = lerp(-0.36, 0.03, Math.max(up * up, seen * 0.85)) + 0.018 * b - hill * 0.45, yaw = lerp(turn * 0.62, look * 0.62, seen);
+      const P = { t: { 1: [0, y, sway] }, 1: [roll, 0, 0],
+        2: [0, yaw * 0.8, neck - nod * 0.10],
+        3: [0.05 * turn + nod * 0.13, yaw * 0.72 + nod * 0.05, -neck * 0.55 - 0.02 * b],
+      };
+      HPOSE.tail(P, t, ph); HPOSE.ears(P, t, ph, seen);
+      // ayaklar yerinde: gövdenin inişi ve yana kayması bacaklarla karşılanır; önler ara sıra bir adım yer değiştirir
+      for (const i of [5, 7]) {
+        const T = t + (i === 5 ? 0 : 9.7), x = (hold(T, 23, ph + i, 0.035) - 0.5) * 2.4, p = i === 5 ? paw : 0;
+        hleg(P, i, x + 3.4 * p + lx, -sway, 1.4 * Math.sin(Math.PI * moving(T, 23, 0.035)) * shift(T, 23, ph + i) + 3.6 * p, y, 0, roll);
+      }
+      for (const [i, r, x] of [[9, restL, -0.7], [11, restR, 0.5]]) hleg(P, i, x + 1.7 * r + lx, -sway, 1.15 * r, y, 0, roll);
+      return P;
     },
+    /* otlayan at: önü alçalır, bir ön ayağı önde, burnu otta; koparır, çiğner, ağır ağır yana kayar */
     graze(t, ph = 0) {
-      const chew = Math.sin(t * 3.7 + ph);
-      return { t: { 1: [0, -2.5, 0] }, 1: [0, 0, -0.26], 2: [0, Math.sin(t * 0.4 + ph) * 0.08, -1.85],
-        3: [0, 0, 1.26 + chew * 0.07], 4: [Math.sin(t * 1.1 + ph) * 0.2, 0, 0.26],
-        5: [0, 0, 0.99], 7: [0, 0, -0.49], 9: [0, 0, 0.04], 10: [0, 0, 0.44],
-        11: [0, 0, 0.04], 12: [0, 0, 0.44], 13: [0.17, 0, 0.12 * chew], 14: [-0.16, 0, 0.15] };
+      const chew = Math.sin(t * 5.2 + ph), tug = Math.sin(Math.PI * burst(t, 3.4, ph, 0.5)), side = hold(t, 4.3, ph + 2, 0.3) - 0.5, near = hold(t, 5.9, ph + 6, 0.25);
+      // gövde az iner: boyun dibinden öne kayıp uzar, bir ön ayak önde bir ön ayak geridedir (kısa adımlarla yer değişir)
+      const y = -0.62, pitch = -0.1, step = hold(t, 13, ph, 0.07) > 0.5 ? 1 : -1, was = hold(t - 13 * 0.93, 13, ph, 0.07) > 0.5 ? 1 : -1, u = moving(t, 13, 0.07), k = lerp(was, step, ActorMotion.ease(u || 1));
+      const P = { t: { 1: [0, y, 0], 2: [1.2, -1.5, 0], 3: [0.75, 0.95, 0] }, 1: [0, 0, pitch], 2: [0, side * 0.5, -1.98 + 0.15 * near + 0.05 * tug],
+        3: [0.05 * side, side * 0.3, 1.16 - 0.1 * near + 0.028 * chew + 0.16 * tug] };
+      HPOSE.tail(P, t, ph); HPOSE.ears(P, t, ph, 0);
+      const lift = was === step ? 0 : 1.5 * Math.sin(Math.PI * u);
+      hleg(P, 5, 0.8 + 3.1 * k, 0, step > 0 ? lift : 0, y, pitch, 0); hleg(P, 7, 0.8 - 3.1 * k, 0, step < 0 ? lift : 0, y, pitch, 0);
+      hleg(P, 9, 1.0, 0, 0, y, pitch, 0); hleg(P, 11, -1.4, 0, 0, y, pitch, 0);
+      return P;
     },
-    walk(p, mv, turn = 0, pivot = 0, normalized = true) {
+    // kuyruk gevşek sarkar; ara sıra iki yana savrulup sineği kovar (ucu geç kalır)
+    tail(P, t, ph) {
+      const u = burst(t, 8.5, ph + 3, 1.7), f = 0.6 * Math.sin(Math.PI * u), a = u * TAU * 2;
+      P[4] = [0.05 * Math.sin(t * 0.8 + ph) + f * Math.sin(a), 0, -0.03 - 0.1 * f]; P[15] = [0.05 * Math.sin(t * 0.8 + ph - 0.9) + f * 0.9 * Math.sin(a - 1.1), 0, 0.03];
+    },
+    // kulaklar ayrı ayrı döner; look > 0 iken ikisi de öne dikilir; ara sıra seğirir
+    ears(P, t, ph, look) {
+      for (const [i, s] of [[13, -1], [14, 1]]) {
+        const h = hold(t, 2.7, ph + 7 + i, 0.12), f = Math.sin(burst(t, 4.6, ph + i, 0.32) * TAU * 1.5) * 0.35;
+        P[i] = [s * (0.1 * (1 - look) - f), s * (0.55 - h * 1.1) * (1 - look), lerp(0.42 * h - 0.04, -0.1, look)];
+      }
+    },
+    walk(p, mv, turn = 0, pivot = 0, normalized = true, hill = 0) {
       // Ara sahnelerdeki 0–1 hız aralığını oyundaki at hızına çevir.
       if (normalized) mv *= 2.5;
       // Adım, tırıs ve dörtnal arasında her toynağın evresi sürekli kalır.
@@ -1317,10 +1368,10 @@
       const k = Math.min(1, mv * 1.65), stride = (4.2 + 1.75 * trot + 1.8 * gal) * k;
       const bounce = Math.sin(2 * p) * (0.24 + 0.36 * trot) * (1 - gal) + Math.sin(p) * gal * 0.94;
       const pitch = (Math.sin(2 * p + 0.4) * 0.022 + gal * Math.cos(p) * 0.073) * k;
-      const y = k * (bounce - 0.65 - 0.36 * trot) - 0.25 * pivot;
+      const [lx, ly] = climb(hill), y = k * (bounce - 0.65 - 0.36 * trot) - 0.25 * pivot + ly;
       const sway = 0.44 * pivot * Math.cos(p);
       const P = { t: { 1: [0, y, sway] }, 1: [0, 0, pitch],
-        2: [0, -0.23 * turn, 0.077 * Math.sin(2 * p + 0.55) * k - pitch],
+        2: [0, -0.23 * turn, 0.077 * Math.sin(2 * p + 0.55) * k - pitch - hill * 0.45],
         3: [0, -0.14 * turn, 0.055 * Math.sin(2 * p + 1.1) * k],
         4: [0.24 * Math.sin(p) - 0.28 * turn, 0, -0.34 * gal],
         13: [0.12, 0, 0.49 * gal + 0.08 * Math.sin(p)], 14: [-0.12, 0, 0.46 * gal + 0.08 * Math.cos(p)],
@@ -1335,23 +1386,17 @@
         const yaw = (ActorMotion.ease(cycle * 2) - cycle - 0.25) * TAU * 0.18 * clamp(turn * 4, -1, 1) * ActorMotion.ease(pivot / 0.45);
         const x = front ? 7.15 : -8.25, z = side * (front ? 2.6 : 2.7);
         const lift = up * up * ((2.1 + 2.6 * gal) * k + pivot * 1.75);
-        const dx = s * (stride - side * turn * k * 0.46) + (Math.cos(yaw) - 1) * x - Math.sin(yaw) * z;
+        const dx = s * (stride - side * turn * k * 0.46) + (Math.cos(yaw) - 1) * x - Math.sin(yaw) * z + lx;
         const dz = Math.sin(yaw) * x + (Math.cos(yaw) - 1) * z - sway;
-        const l1 = front ? 9.6 : 10, l2 = front ? 9.2 : 9.6;
-        const dy = l1 + l2 + y + pitch * (front ? 6.6 : -7.6) - lift;
-        const h = Math.hypot(dy, dz), len = Math.min(l1 + l2, Math.hypot(dx, h));
-        const bend = (front ? 1 : -1) * Math.acos(clamp((len * len - l1 * l1 - l2 * l2) / (2 * l1 * l2), -1, 1));
-        const upper = Math.atan2(dx, h) + Math.atan2(l2 * Math.sin(bend), l1 + l2 * Math.cos(bend));
-        P[i] = [-Math.atan2(dz, dy), 0, upper - pitch];
-        P[i + 1] = [0, 0, -bend];
+        hleg(P, i, dx, dz, lift, y, pitch, 0);
       }
       return P;
     },
-    motion(m, t, ph, st, paw = 0) {
+    motion(m, t, ph, st, paw = 0, hill = 0) {
       const k = ActorMotion.ease(((m.mv || 0) + (m.pivot || 0)) / 0.35);
-      let pose = HPOSE.stand(t, ph, st.nod || 0, paw * (1 - k));
+      let pose = HPOSE.stand(t, ph, st.nod || 0, paw * (1 - k), st.look || 0, hill);
       if (m.graze > 0.001) pose = POSE.mix(pose, HPOSE.graze(t, ph), m.graze, HORSE_SK.n);
-      if (k) pose = POSE.mix(pose, HPOSE.walk(m.phase, m.mv, m.turn, m.pivot, false), k, HORSE_SK.n);
+      if (k) pose = POSE.mix(pose, HPOSE.walk(m.phase, m.mv, m.turn, m.pivot, false, hill), k, HORSE_SK.n);
       if (st.rear > 0) pose = POSE.mix(pose, HPOSE.rear(st.rear), ActorMotion.ease(st.rear / 0.25), HORSE_SK.n);
       return pose;
     },

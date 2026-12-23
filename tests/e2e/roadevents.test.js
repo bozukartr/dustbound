@@ -87,7 +87,7 @@ module.exports = {
       t.ok(r.made, 'kaçırma olayı çıktı', r);
       t.ok(r.init.bandit && r.init.tied && r.init.inCart && !r.init.inWorld, 'haydut sürücü; yolcu kasada bağlı (dünyada ayrı varlık değil)', r.init);
       t.ok(r.init.esc >= 1 && r.init.esc <= 2 && r.init.escOk, '1–2 atlı haydut eşlik ediyor (henüz saldırmıyor)', r.init);
-      t.ok(r.init.d >= 300 && r.init.d <= 560, 'araba oyuncunun 300–560 px önünde', r.init);
+      t.ok(r.init.d >= 300 && r.init.d <= 780, 'araba oyuncunun 300–780 px önünde (ROADEV.KID.ROAD)', r.init);
       t.ok(r.moved > 60 && r.st === 'go', 'araba yolunda gidiyor', r);
       t.ok(r.near.every(d => d < 70), 'atlılar arabanın yanında', r.near);
     });
