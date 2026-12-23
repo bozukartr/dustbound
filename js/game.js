@@ -406,6 +406,7 @@ const G = {
      Tek Hayat zorluğunda yalnızca otomatik kayıt tutulur (eski bir kayda dönülemez). */
   saveGame(silent, kind) {
     if (!this.player || this.state === 'dead') return;
+    if (Film.on) { this._saveDue = true; return; }   // sinematikte dünya geçici olarak değişmiştir (js/film.js): bitince kaydedilir
     kind = kind || (silent || this.difficulty === 'hard' ? 'auto' : 'manual');
     if (!this.slot) this.slot = this.freeSlot() || 1;
     const P = this.player;
@@ -642,9 +643,9 @@ const G = {
       const t=this.nearestTown(P.x,P.y); P.x=t.spawn.x; P.y=t.spawn.y;
     }
     Platform.syncAchievements(this.achieved);
+    this._saveLost = Object.keys(lost).length ? lost : null;
     this.startPlay();
     UI.feed(Tr('Kayıt yüklendi. Hoş geldin, ') + P.name + '.');
-    this._saveLost = Object.keys(lost).length ? lost : null;
     this.loadNote = { moved, bad: [...new Set(bad)], paid };
     if (bad.length) setTimeout(() => { if (this.state === 'play') UI.help(Tr('Kaydının bir bölümü bu sürümde açılamadı, geri kalanı yerinde. O bölüm silinmedi: sonraki güncellemede yeniden denenecek. Eski hâline Kayıt Yükle ekranındaki <b>Yedekler</b> düğmesinden de dönebilirsin.'), 14); }, 2500);
     else if (moved) setTimeout(() => { if (this.state === 'play') UI.help(Tr('Oyunun haritası yenilendi. Hayatın yeni haritaya taşındı.') + (paid.length ? ' ' + Tr`Yeni haritada yeri olmayan işletmenin bedeli bankana yattı: <b>${fmtMoney(paid.reduce((a, b) => a + b, 0))}</b>.` : ''), 10); }, 2500);

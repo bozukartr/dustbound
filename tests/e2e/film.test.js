@@ -66,6 +66,16 @@ module.exports = {
       });
       for (const id of ['tas', 'ates', 'sonkis']) { t.ok(r[id] && !r[id].err && r[id].st === 'play' && !r[id].cine && !r[id].body && !r[id].left, id + ': oyun kaldığı yerden sürer', r[id]); t.ok(r[id].gap < 0.15, id + ': geçiş sıçramasız', r[id]); }
     });
+    await t.step('film oynarken uygulama arka plana atılırsa kayıt bozulmaz: kamp, canlılar ve saat filmden önceki hâliyle durur', async () => {
+      const r = await p.evaluate(async () => {
+        const wait = (f, n = 400) => new Promise(r => { let k = 0; const q = () => (f() || ++k > n ? r() : setTimeout(q, 50)); q(); }), rd = () => JSON.parse(Platform.get(slotKey(G.slot, 'auto'))), P = G.player, s = G.taleStone();
+        UI.closeAll(); P.x = s[0] - 30; P.y = s[1] + 26; G.clock = Math.floor(G.clock / 1440) * 1440 + 14 * 60; G.camp = new Camp(P.x + 60, P.y); G.addEnt(G.camp); G.addEnt(new Crate(P.x + 30, P.y, Object.keys(GOODS)[0])); P.lantern = false;
+        const pr = Film.play('tas').catch(() => {}); await wait(() => Film.cur && Film.cur.phase === 'play'); const mid = { camp: !!G.camp, n: G.ents.length }; Film.seek(3, 0.25);
+        const t0 = rd().savedAt; window.dispatchEvent(new Event('pagehide')); await new Promise(r => setTimeout(r, 100)); const a = rd(), out = { mid, same: a.savedAt === t0, camp: !!(a.camps && a.camps.own), crate: a.world.ents.some(e => e.k === 'crate') || (a.biz.ground || []).length > 0, h: Math.floor(a.clock / 60) % 24 };
+        Film.seek(400, 0.25); await wait(() => !Film.cur, 600); await pr; await new Promise(r => setTimeout(r, 500)); const b = rd(); return Object.assign(out, { later: b.savedAt > t0, camp2: !!(b.camps && b.camps.own), due: !!G._saveDue });
+      });
+      t.ok(!r.mid.camp, 'film sırasında dünya geçici olarak boş', r); t.ok(r.same && r.camp && r.crate && r.h === 14, 'arka plan kaydı filmden önceki hâl', r); t.ok(r.later && r.camp2 && !r.due, 'ertelenen kayıt film bitince alınır', r);
+    });
     await t.step('hikâyesiz başlangıçta kısa varış oynar, basılı tutunca kararıp geçilir', async () => {
       const q = await start({ story: false }); const a = await q.evaluate(() => [Film.cur.id, Film.cur.total]);
       t.eq(a[0], 'varis', 'sahne'); t.ok(a[1] < 14, 'kısa', a);

@@ -232,6 +232,9 @@ const Film = (() => {
 
   function play(id, o = {}) {
     if (cur || !SCENES[id] || !can()) return Promise.resolve(false);
+    // film sırasında dünya geçici olarak değişir (kamp, tekne, canlılar, saat): kayıt şimdi alınır, filmde kaydedilmez.
+    // Telefonda film oynarken uygulama kapanırsa oyun filmden hemen öncesinden sürer
+    if (G.state === 'play' && G.player) try { G.saveGame(true); } catch (e) { console.warn(e); }
     let S;
     try { S = make(id, o); } catch (e) { console.warn('film sahnesi kurulamadı', id, e); return Promise.resolve(false); }
     dom(); clearTimeout(elT); cur = S; Film.on = true; Film.cur = S;
@@ -415,6 +418,7 @@ const Film = (() => {
     requestAnimationFrame(() => requestAnimationFrame(() => { el.d.classList.remove('bars'); el.d.classList.add('gone'); }));
     clearTimeout(elT); elT = setTimeout(() => { if (!cur) { el.d.className = ''; el.a.width = el.b.width = 2; } }, 1500);
     S.done(true);
+    if (G._saveDue) { G._saveDue = false; setTimeout(() => { if (G.state === 'play' && !Film.on) G.saveGame(true); }, 60); }   // film sırasında istenen kayıt
   }
 
   /* ---------------- geçme (basılı tut) ---------------- */
