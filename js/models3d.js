@@ -1466,6 +1466,55 @@
     m.set({ mat: MAT.STONE, wind: 0, flags: 0, bone: 0 });
     m.ell(x, y + r * 0.25, z, r, r * 0.72, r * (0.8 + rng() * 0.3), (p, n) => n[1] > 0.55 ? c2 : c1, { nu: 9, nv: 6, amp: 0.22, fr: 1.8, seed: rng() * 60, ymin: -0.5 });
   };
+  /* ---- kalıplar ----
+     Ağaç, çalı ve kaya dünyada binlerce kez geçer. Her birini köşe köşe hesaplamak, hızlı giderken karenin en pahalı işiydi (telefonda
+     tek meşe birkaç ms). Bunun yerine tür, biçim, renk ve boy basamağı başına MVAR kalıp bir kez kurulur; dünyadaki her örnek bir
+     kalıbın döndürülmüş ve ölçeklenmiş kopyasıdır. Hangi kalıp ve hangi açı yerin tohumundan çıkar: aynı yerde hep aynı ağaç */
+  const MOLDS = new Map(), MVAR = 7, RAW = { oak: P3.oak, pine: P3.pine, bare: P3.bare, bush: P3.bush, rock: P3.rock };
+  const colKey = (L) => { if (!L) return 0; if (typeof L === 'string') return L; let h = 7; for (const c of L) h = h * 31 + c[0] * 997 + c[1] * 131 + c[2] * 17; return h.toFixed(4); };
+  function mold(key, lod, build) {
+    let T = MOLDS.get(key); if (T) return T;
+    if (MOLDS.size > 500) MOLDS.clear();   // mevsim ve ayar değiştikçe birikmesin
+    let h = 2166136261; for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+    const q = new Mesh(2048); q.lod = lod; build(q, RNG(h >>> 0));
+    MOLDS.set(key, T = { n: q.count, f: new Float32Array(q.buf.slice(0, q.count * 32)), st: Object.assign({}, q.st) }); T.u = new Uint32Array(T.f.buffer);
+    return T;
+  }
+  function stamp(m, T, x, y, z, k, a) {
+    while (m.count + T.n > m.cap) m.grow();
+    if (m.uBuf !== m.buf) { m.uBuf = m.buf; m.u32 = new Uint32Array(m.buf); }
+    const F_ = m.f32, U = m.u32, S = T.f, V = T.u, bb = m.bb, n = T.n * 8, c = Math.cos(a), s = Math.sin(a), ck = c * k, sk = s * k;
+    let o = m.count * 8, x0 = bb[0], y0 = bb[1], z0 = bb[2], x1 = bb[3], y1 = bb[4], z1 = bb[5];
+    for (let i = 0; i < n; i += 8, o += 8) {
+      const X = S[i], Z = S[i + 2], NX = S[i + 3], NZ = S[i + 5], px = x + X * ck + Z * sk, py = y + S[i + 1] * k, pz = z - X * sk + Z * ck;
+      F_[o] = px; F_[o + 1] = py; F_[o + 2] = pz; F_[o + 3] = NX * c + NZ * s; F_[o + 4] = S[i + 4]; F_[o + 5] = NZ * c - NX * s; U[o + 6] = V[i + 6]; U[o + 7] = V[i + 7];
+      if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; if (pz < z0) z0 = pz; if (pz > z1) z1 = pz;
+    }
+    bb[0] = x0; bb[1] = y0; bb[2] = z0; bb[3] = x1; bb[4] = y1; bb[5] = z1; m.count += T.n; m.boneMask |= 1; Object.assign(m.st, T.st);
+  }
+  // boy basamağı: kalıp en yakın basamakta kurulur, kalan fark ölçekle kapanır (en çok %7)
+  const stepOf = (s) => Math.pow(1.14, Math.round(Math.log(s) / Math.log(1.14)));
+  const plain = (m) => !m.stack.length && m.st.bone === 0;
+  P3.oak = (m, x, y, z, s, rng, pal, form = 'oak') => {
+    if (!plain(m)) return RAW.oak(m, x, y, z, s, rng, pal, form); const q = stepOf(s), v = Math.floor(rng() * MVAR);
+    stamp(m, mold(`o${form}|${colKey(pal)}|${q.toFixed(3)}|${v}|${m.lod}`, m.lod, (t, r) => RAW.oak(t, 0, 0, 0, q, r, pal, form)), x, y, z, s / q, rng() * TAU);
+  };
+  P3.pine = (m, x, y, z, s, rng, snowy, form = 'pine') => {
+    if (!plain(m)) return RAW.pine(m, x, y, z, s, rng, snowy, form); const q = stepOf(s), v = Math.floor(rng() * MVAR);
+    stamp(m, mold(`p${form}|${snowy ? 1 : 0}|${q.toFixed(3)}|${v}|${m.lod}`, m.lod, (t, r) => RAW.pine(t, 0, 0, 0, q, r, snowy, form)), x, y, z, s / q, rng() * TAU);
+  };
+  P3.bare = (m, x, y, z, s, rng, snowy) => {
+    if (!plain(m)) return RAW.bare(m, x, y, z, s, rng, snowy); const q = stepOf(s), v = Math.floor(rng() * MVAR);
+    stamp(m, mold(`b${snowy ? 1 : 0}|${q.toFixed(3)}|${v}|${m.lod}`, m.lod, (t, r) => RAW.bare(t, 0, 0, 0, q, r, snowy)), x, y, z, s / q, rng() * TAU);
+  };
+  P3.bush = (m, x, y, z, s, rng, cols) => {
+    if (!plain(m)) return RAW.bush(m, x, y, z, s, rng, cols); const v = Math.floor(rng() * MVAR * 2);
+    stamp(m, mold(`c${colKey(cols)}|${v}|${m.lod}`, m.lod, (t, r) => RAW.bush(t, 0, 0, 0, 1, r, cols)), x, y, z, s * (0.92 + rng() * 0.16), rng() * TAU);
+  };
+  P3.rock = (m, x, y, z, r, rng, col) => {
+    if (!plain(m)) return RAW.rock(m, x, y, z, r, rng, col); const v = Math.floor(rng() * MVAR);
+    stamp(m, mold(`r${colKey(col)}|${v}|${m.lod}`, m.lod, (t, g) => RAW.rock(t, 0, 0, 0, 8, g, col)), x, y, z, r / 8, rng() * TAU);
+  };
   P3.barrel = (m, x, y, z, r = 4, h = 10.5) => {
     m.set({ mat: MAT.PLANKV, wind: 0, flags: 0, bone: 0 });
     const wood = C('#6a4428'), hoop = C('#2e2a26');

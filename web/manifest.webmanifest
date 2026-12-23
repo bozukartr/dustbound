@@ -1,15 +1,27 @@
 {
   "name": "Frontier's End",
   "short_name": "Frontier's End",
-  "description": "A 2D open-world western survival and role-playing game set in 1890s America.",
+  "description": "An open-world western survival and role-playing game set in 1890s America.",
+  "lang": "en",
   "start_url": "../index.html",
   "scope": "../",
   "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
   "orientation": "landscape",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#0b1016",
+  "theme_color": "#0b1016",
+  "categories": ["games", "entertainment"],
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Devam Et / Continue", "short_name": "Devam Et", "url": "../index.html?devam", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ],
+  "screenshots": [
+    { "src": "ekran-1.jpg", "sizes": "1280x592", "type": "image/jpeg", "form_factor": "wide", "label": "Ride across the open frontier" },
+    { "src": "ekran-2.jpg", "sizes": "1280x592", "type": "image/jpeg", "form_factor": "wide", "label": "Live, trade and settle in a frontier town" },
+    { "src": "ekran-3.jpg", "sizes": "1280x592", "type": "image/jpeg", "form_factor": "wide", "label": "Main menu by the campfire" }
   ]
 }

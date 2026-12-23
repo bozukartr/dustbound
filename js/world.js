@@ -709,7 +709,7 @@ class World {
     this.cost = null;
     this.chunks = new Map();
     this.jobs = new Map();
-    this.mapCanvas = null;
+    this.mapCanvas = null; this.mapK = 1; this._mapQ = null;
     this.harvested = new Map(); // idx -> gün
     this.searched = new Map();  // aranmış (açık kalan) eşya: searchKey → hangi güne dek açık (js/ruins.js)
     this.season = 0;
@@ -1354,7 +1354,7 @@ class World {
     if (!this.mapCanvas || tw <= 0 || th <= 0) return;
     const job = this.mapRegion(tx0, ty0, tw, th, 1);
     let r; do r = job.next(); while (!r.done);
-    this.mapCanvas.getContext('2d').putImageData(r.value, tx0, ty0);
+    this.mapPut(r.value, tx0, ty0);
   }
   /* İç mekân yerleşimi: yerel karo koordinatları (0,0 sol üst; üst sıra arka duvar). Otelin kendi iki katlı planı
      vardır; diğer binalar INT_PLANS haritasından döşenir (zengin şehirde rich planı) */
@@ -1874,15 +1874,14 @@ class World {
 
   /* ---- Kaba maliyet ızgarası (A*) ---- */
   buildCost() {
-    const C = new Float32Array(CW * CHH);
+    const C = new Float32Array(CW * CHH), tile = this.tile, F = this.flags;
     const TC = [30, 9, 2.2, 2.4, 2, 2, 3, 4, 4, 5, 70, 4, 0.6, 1.5, 3, 1, 3, 70, 70, 1, 12];
     for (let cy = 0; cy < CHH; cy++) for (let cx = 0; cx < CW; cx++) {
       let c = 0, mx = 0;
-      for (let y = 0; y < CG; y++) for (let x = 0; x < CG; x++) {
-        const i = (cy * CG + y) * WW + cx * CG + x;
-        const v = TC[this.tile[i]];
+      for (let y = 0; y < CG; y++) for (let x = 0, i = (cy * CG + y) * WW + cx * CG; x < CG; x++, i++) {
+        const v = TC[tile[i]];
         c += v; if (v > mx) mx = v;
-        if (this.flags[i] & 8) mx = 1e6;
+        if (F[i] & 8) mx = 1e6;
       }
       C[cy * CW + cx] = Math.max(c / 16, mx * 0.6);
     }
@@ -2813,13 +2812,16 @@ class World {
   computeSolid() {
     if (this._heights) this._heights = null;
     this.pathVer++;
-    const N = WW * WH;
-    for (let i = 0; i < N; i++) {
-      this.solid[i] = this.baseSolid(i);
-    }
+    // baseSolid ile aynı sonuç; 9,4 milyon karoda işlev çağrısı yerine (zemin, nesne) tablosu: telefonda ~1,3 sn yerine ~0,1 sn
+    const N = WW * WH, S = this.solid, tile = this.tile, obj = this.obj, F = this.flags, L = new Uint8Array(TINFO.length << 8), big = [], BIG = new Uint8Array(256);
+    for (let t = 0; t < TINFO.length; t++) for (let o = 0; o < 256; o++) L[t << 8 | o] = t === T.DEEP ? (SOLID_O[o] ? 1 : 2) : isCliffT(t) && !SOLID_O[o] ? 4 : TINFO[t].solid ? 1 : SOLID_O[o] ? (TRUNK_O[o] ? 5 : 1) : 0;
+    for (const o of [O.SEQUOIA, O.WINDMILL, O.REFINERY, O.SHIP, O.ARCH, O.WAGON]) BIG[o] = 1;
+    for (let i = 0; i < N; i++) { const o = obj[i]; S[i] = F[i] & 8 ? 1 : L[tile[i] << 8 | o]; if (BIG[o]) big.push(i); }
+    if (this._deck) for (const i of this._deck.keys()) S[i] = 0;
+    if (this._guards) for (const i of this._guards) S[i] = 1;
     // sekoya ve kemer daha büyük
-    for (let i = 0; i < N; i++) {
-      const o = this.obj[i];
+    for (const i of big) {
+      const o = obj[i];
       if (o === O.SEQUOIA || o === O.WINDMILL || o === O.REFINERY) { for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) this.solid[i + y * WW + x] = 1; }
       if (o === O.SHIP) { for (let x = -3; x <= 3; x++) this.solid[i + x] = 1; }
       if (o === O.ARCH) { this.solid[i - 3] = this.solid[i + 3] = this.solid[i - 2] = this.solid[i + 2] = 1; this.solid[i] = 0; }
@@ -2917,20 +2919,63 @@ class World {
      taranmış su çizgileri, orman noktalamaları, kum ve çöl beneklenmesi, kâğıt dokusu. Yollar, demiryolu ve yazılar
      haritada vektörel olarak ayrıca çizilir. Bütün dünya karo başına bir piksel (mapCanvas); yakından bakan harita
      ekranı ve radar için MAPT karoluk parçalar karo başına 2x2 piksel ayrıca çizilir (mapTile). */
+  /* async: hepsi birden çizilmez (telefonda 3-4 saniye tutar). İlk açılışta kaba bir taslak konur; asıl resim MAPT karoluk
+     bölgeler hâlinde oyun ya da harita ekranı sürerken gelir (mapFill, bakılan yere en yakın bölge önce). Mevsim değişince ya da
+     yeni yapı kurulunca da aynı yol: bölgesi gelene kadar eski resim görünür.
+     mapK: karo başına piksel. Telefonda yarım: 37 MB yerine 9 MB; yakından bakınca zaten mapTile parçaları çizilir */
   buildMapImage(async) {
-    const tok = this._mapTok = {}, job = this.mapRegion(0, 0, WW, WH, 1);
     this._mapD = null;   // yakın parçalar yeni duruma (mevsim, yeni yapı) göre yeniden çizilir
-    const done = (img) => { const c = makeCanvas(WW, WH); c.getContext('2d').putImageData(img, 0, 0); this.mapCanvas = c; };
-    if (!async || !this.mapCanvas) { let r; do r = job.next(); while (!r.done); done(r.value); return; }
-    // oyun sırasında (mevsim değişimi, yeni yapı): parça parça çiz, bitene kadar eski harita görünür
-    const step = () => {
-      if (this._mapTok !== tok) return;
-      const t0 = performance.now();
-      let r;
-      do r = job.next(); while (!r.done && performance.now() - t0 < 6);
-      if (r.done) done(r.value); else setTimeout(step, 0);
-    };
-    setTimeout(step, 0);
+    if (!async) {
+      const job = this.mapRegion(0, 0, WW, WH, 1); let r; do r = job.next(); while (!r.done);
+      const c = makeCanvas(WW, WH); c.getContext('2d').putImageData(r.value, 0, 0); this.mapCanvas = c; this.mapK = 1; this._mapQ = null; return;
+    }
+    const first = !this.mapCanvas;
+    if (first) { this.mapK = G.isMobile() ? 0.5 : 1; this.mapCanvas = makeCanvas(WW * this.mapK, WH * this.mapK); }
+    if (first || (this._mapQ && this._mapQ.fresh)) this.mapDraft();
+    const left = new Set(); for (let y = 0; y * MAPT < WH; y++) for (let x = 0; x * MAPT < WW; x++) left.add(y * 64 + x);
+    this._mapQ = { left, gen: null, k: 0, fresh: first || !!(this._mapQ && this._mapQ.fresh) };
+  }
+  /* Kaba taslak: sekiz karoda bir örnek, yumuşatılarak büyütülür (birkaç ms) */
+  mapDraft() {
+    const S = 8, w = WW / S, h = WH / S, img = new ImageData(w, h), d = img.data, MC = World.MAPC || (World.MAPC = TINFO.map(t => hexToRgb(t.map))), E = this.elev;
+    for (let y = 0, q = 0; y < h; y++) for (let x = 0; x < w; x++, q += 4) {
+      const i = (y * S + 4) * WW + x * S + 4, t = this.tile[i], c = MC[t], road = t === T.TOWN || t === T.ROAD || t === T.BRIDGE || t === T.PLANK || isStoneT(t);
+      let r = road ? 196 : c[0], g = road ? 172 : c[1], b = road ? 132 : c[2]; const wt = isWaterT(t); if (wt) { r -= 26; g -= 14; b -= 5; } const sh = wt ? 0 : clamp(-((E[i + 2] - E[i - 2]) + (E[i + 2 * WW] - E[i - 2 * WW])), -40, 26);
+      if (this.season === 3 && SNOWABLE[t] && this.snowAmt(i, 0) > 0.25) { r = 238; g = 236; b = 230; }
+      d[q] = (r + sh) * 0.94 + 18; d[q + 1] = (g + sh) * 0.92 + 12; d[q + 2] = (b + sh * 0.8) * 0.86 + 4; d[q + 3] = 255;
+    }
+    const c = makeCanvas(w, h), m = this.mapCanvas, x = m.getContext('2d'); c.getContext('2d').putImageData(img, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(c, 0, 0, m.width, m.height);
+  }
+  /* Çizilmiş bölgeyi genel resme koyar (telefonda yarım boyda) */
+  mapPut(img, tx, ty) {
+    const x = this.mapCanvas.getContext('2d'), k = this.mapK; if (k === 1) { x.putImageData(img, tx, ty); return; }
+    const c = World.MPUT || (World.MPUT = makeCanvas(MAPT, MAPT)); if (c.width !== img.width || c.height !== img.height) { c.width = img.width; c.height = img.height; }
+    c.getContext('2d').putImageData(img, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(c, tx * k, ty * k, img.width * k, img.height * k);
+  }
+  /* Bekleyen bölgeleri süre payı (ms) içinde çizer; (cx, cy): bakılan karo. Bir bölge bittiyse true döner */
+  /* en yakın n bölge hemen (oyuna girerken, perde açılmadan: radar ilk karede ayrıntılı) */
+  mapNear(n, cx, cy) { for (; n > 0 && this._mapQ; n--) for (let k = 0; k < 999 && !this.mapFill(0, cx, cy) && this._mapQ; k++); }
+  /* sıradaki bölgenin (süren ya da en yakın) bakılan yere uzaklığı, karo */
+  mapNext(cx, cy) {
+    const Q = this._mapQ; if (!Q) return Infinity; let bd = Infinity;
+    for (const k of Q.gen ? [Q.k] : Q.left) { const e = Math.hypot((k % 64 + 0.5) * MAPT - cx, ((k >> 6) + 0.5) * MAPT - cy); if (e < bd) bd = e; }
+    return bd;
+  }
+  /* lazy: biten bölge hemen işlenmez, on ikisi birden işlenir. Radar resmi kullanırken her değişiklik tarayıcıya bütün resmi
+     (telefonda 9 MB) kopyalatır */
+  mapFill(budget, cx, cy, lazy) {
+    const Q = this._mapQ; if (!Q) return false; const t0 = performance.now(), wait = Q.wait || (Q.wait = []); let any = false;
+    const flush = () => { while (wait.length) { const [img, x, y] = wait.pop(); this.mapPut(img, x, y); any = true; } };
+    if (!lazy) flush();
+    do {
+      if (!Q.gen) {
+        if (!Q.left.size) { flush(); this._mapQ = null; break; }
+        let b = -1, bd = Infinity; for (const k of Q.left) { const e = Math.hypot((k % 64 + 0.5) * MAPT - cx, ((k >> 6) + 0.5) * MAPT - cy); if (e < bd) { bd = e; b = k; } }
+        Q.left.delete(b); Q.k = b; const x = (b % 64) * MAPT, y = (b >> 6) * MAPT; Q.gen = this.mapRegion(x, y, Math.min(MAPT, WW - x), Math.min(MAPT, WH - y), 1);
+      }
+      const r = Q.gen.next(); if (r.done) { wait.push([r.value, (Q.k % 64) * MAPT, (Q.k >> 6) * MAPT]); Q.gen = null; Q.fresh = false; if (!lazy || wait.length >= 12) flush(); }
+    } while (performance.now() - t0 < budget);
+    return any;
   }
   /* Harita resminin bir bölgesi: karo dikdörtgeni [x0, x0 + w) × [y0, y0 + h), karo başına SxS piksel. Üreteç: ara
      adımlarda durur (parça parça çizilebilsin), sonunda ImageData döner. Kıyıya uzaklık bölgenin 8 karoluk çevresiyle
@@ -2942,14 +2987,15 @@ class World {
     // su karelerinin kıyıya uzaklığı (0: kıyı, en fazla 6) — iki geçişli yaklaşık mesafe
     const X0 = Math.max(0, x0 - 8), Y0 = Math.max(0, y0 - 8), X1 = Math.min(WW, x0 + w + 8), Y1 = Math.min(WH, y0 + h + 8), RW = X1 - X0;
     const sd = new Uint8Array(RW * (Y1 - Y0));
-    for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) sd[(y - Y0) * RW + x - X0] = isWaterT(tile[y * WW + x]) ? 6 : 0;
+    // bölge bölge çizilirken (oyun sürerken) hiçbir adım kareyi uzatmasın: 48 satırda bir ara
+    for (let y = Y0; y < Y1; y++) { for (let x = X0; x < X1; x++) sd[(y - Y0) * RW + x - X0] = isWaterT(tile[y * WW + x]) ? 6 : 0; if ((y - Y0) % 48 === 47) yield; }
     for (let y = Math.max(1, Y0 + 1); y < Math.min(WH - 1, Y1); y++) {
       for (let x = Math.max(1, X0 + 1); x < Math.min(WW - 1, X1); x++) { const l = (y - Y0) * RW + x - X0; if (sd[l]) sd[l] = Math.min(sd[l], sd[l - 1] + 1, sd[l - RW] + 1); }
-      if ((y & 255) === 0) yield;
+      if ((y - Y0) % 48 === 47) yield;
     }
     for (let y = Math.min(WH - 2, Y1 - 2); y >= Math.max(1, Y0); y--) {
       for (let x = Math.min(WW - 2, X1 - 2); x >= Math.max(1, X0); x--) { const l = (y - Y0) * RW + x - X0; if (sd[l]) sd[l] = Math.min(sd[l], sd[l + 1] + 1, sd[l + RW] + 1); }
-      if ((y & 255) === 0) yield;
+      if ((y - Y0) % 48 === 47) yield;
     }
     // kâğıt lekeleri (düşük frekanslı gürültü), satır satır
     const nz = new Noise(this.seed + 901), XA = new Float64Array(w), XB = new Float64Array(w), PA = new Float64Array(w), PB = new Float64Array(w);
@@ -3055,7 +3101,7 @@ class World {
     const ax = Math.max(0, wx0), ay = Math.max(0, wy0), bx = Math.min(WW, wx1), by = Math.min(WH, wy1);
     if (bx <= ax || by <= ay) return;
     const X = (x) => dx + (x - wx0) * sc, Y = (y) => dy + (y - wy0) * sc;
-    ctx.drawImage(this.mapCanvas, ax, ay, bx - ax, by - ay, X(ax), Y(ay), (bx - ax) * sc, (by - ay) * sc);
+    const k = this.mapK; ctx.drawImage(this.mapCanvas, ax * k, ay * k, (bx - ax) * k, (by - ay) * k, X(ax), Y(ay), (bx - ax) * sc, (by - ay) * sc);
     if (!near) return;
     for (let ty = Math.floor(ay / MAPT); ty * MAPT < by; ty++) for (let tx = Math.floor(ax / MAPT); tx * MAPT < bx; tx++) {
       const c = this.mapTile(tx, ty);
@@ -3973,7 +4019,7 @@ const WorldCache = {
         if (k in A) w[k] = A[k];
         else if (k === 'rng') w.rng = new RNG(seed * 7 + 13);   // yalnızca üretimde kullanılır
         else if (k === 'chunks' || k === 'jobs') w[k] = new Map();
-        else if (k === 'mapCanvas') w.mapCanvas = null;
+        else if (k === 'mapCanvas' || k === '_mapQ') w[k] = null;
         else if (k in P) w[k] = P[k];
       }
       rec.defs.forEach((d, i) => { if (d !== null) w.buildings[i].def = BUILDINGS[d]; });

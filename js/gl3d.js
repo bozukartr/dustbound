@@ -714,7 +714,7 @@ void main(){
       ivec2 dp = ivec2(floor(vPos.xz - uDecalRect.xy));
       if (dp.x >= 0 && dp.y >= 0 && float(dp.x) < uDecalRect.z && float(dp.y) < uDecalRect.w) {
         vec4 dc = texelFetch(uDecal, dp, 0);
-        alb = mix(alb, dc.rgb, dc.a);
+        alb = alb * (1.0 - dc.a) + dc.rgb;   // renk saydamlığıyla çarpılmış gelir (decalUpload)
       }
     }
   } else if (mat == 5.0) {            // yatay tahta (dış cephe)
@@ -1542,8 +1542,10 @@ void main(){
       }
       gl.activeTexture(gl.TEXTURE5);
       gl.bindTexture(gl.TEXTURE_2D, this.decalTex);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      // 2D tuval renkleri zaten çarpılmış tutar: çarpılmış yüklemek dönüştürme istemez (telefonda her yenileme ~15 ms tutuyordu)
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       gl.bindTexture(gl.TEXTURE_2D, null);
     }
     /* gerçek dik (ortografik) kamera: yaw (zeminde dönüş) ve eğim (yerden yükseklik açısı θ). Ekranda yatayda dünya

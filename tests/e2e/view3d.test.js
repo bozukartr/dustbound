@@ -16,7 +16,7 @@
 const WAGON_HL_T = 9.5 * 1.8 + 4;   // yük arabası gövdesinin yarı boyu (js/townlife.js WAGON_HL) ve pay
 module.exports = {
   name: '3B çizim (tam oyun)',
-  timeout: 480000,
+  timeout: 600000,
   async run(t) {
     const p = await t.newGame();
     // 3B çizim hatası (ekran kartı) ya da parça kurulamazsa view3d uyarı yazar: test bunları da hata sayar

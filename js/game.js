@@ -28,7 +28,7 @@ const G = {
   fx: { flash: 0, shake: 0, muzzle: 0, boom: 0, lightning: 0 },
   cam: { x: 0, y: 0, ox: 0, oy: 0, sx(x) { return x - G.cam.ox; }, sy(y) { return y - G.cam.oy; } },
   scale: 3, vw: 640, vh: 360,
-  settings: { awareMarks: true, imarks: true, master: 0.7, music: 0.4, sfx: 0.7, amb: 0.5, voice: 0.85, taleVoice: true, mixV: 2, zoom: 0, fps: false, shake: true, aimAssist: 2, aimSens: 1, d3Sens: 0.5, tone: 0, lang: null, padGlyphs: 0, guideNew: true, hudScale: 2, meters: 0, mapHide: [], gfx: 2, gfxAuto: true, gfxV: 1, smooth: 1, gpu: 0,
+  settings: { awareMarks: true, imarks: true, master: 0.7, music: 0.4, sfx: 0.7, amb: 0.5, voice: 0.85, taleVoice: true, mixV: 2, zoom: 0, fps: false, shake: true, aimAssist: 2, aimSens: 1, d3Sens: 0.5, tone: 0, lang: null, padGlyphs: 0, guideNew: true, hudScale: 2, meters: 0, mapHide: [], tkSens: 0.5, tkSize: 2, tkOp: 1, tkLeft: false, tkFix: false, tkAuto: true, tkBuzz: true, tkPos: null, gfx: 2, gfxAuto: true, gfxV: 1, smooth: 1, gpu: 0,
     // grafik (Ayarlar → Grafik): çizim 3B (gfxAuto: oyuncu kendisi seçmedi; ekran kartı desteklemezse sessizce Melez'e döner),
     // hazır seviye Yüksek, kare hızı sınırsız, parlaklık normal (js/fx.js GFX)
     gfxPreset: 2, fpsCap: 0, bright: 2, ...GFX_PRESETS[2] },
@@ -179,6 +179,7 @@ const G = {
     const fps = (w.n * 1000) / (ts - w.t0);
     this._pw = null;
     const cur = S.gfxPreset, low = cur === GFX.CUSTOM || cur <= 0, cap = GFX.FPS[S.fpsCap] || 60;
+    if (this.sharpTry(fps, Math.min(cap, 60))) { this._pwN = 0; return; }
     if (fps >= Math.min(cap * 0.9, low ? 36 : 42)) { this._pwN = 0; return; }
     if (fps >= 27 && (this._pwN = (this._pwN || 0) + 1) < 2) return;
     this._pwN = 0;
@@ -192,6 +193,18 @@ const G = {
     GFX.apply(S, cur - 1);
     this.saveSettings();
     UI.feed(Tr`Oyun akıcı olsun diye grafik seviyesi düşürüldü: ${[Tr('Düşük'), Tr('Orta'), Tr('Yüksek'), Tr('Ultra')][cur - 1]}`);
+  },
+  /* Güçlü telefonda görüntü kendiliğinden keskinleşir: Orta seviyede yarım çözünürlükle başlanır; oyun rahat 60 kare veriyorsa
+     (üç ölçümde, işlemci payı düşükken) tam çözünürlüğe geçilir. Tutmazsa geri dönülür ve bir daha denenmez (gfxSharp: 1 açık,
+     -1 denendi olmadı). Yalnız grafiği oyuncu seçmemişken; ağların sadeliği (yarım çözünürlüğün ağacı) değişmez */
+  sharp() { const S = this.settings; return !!S.gfxMobile && S.gfxSharp === 1 && S.gfxPreset === 1; },
+  sharpTry(fps, cap) {
+    const S = this.settings; if (S.gfxPreset !== 1 || !S.hyRes) return false;
+    if (S.gfxSharp === 1) { if (fps >= cap * 0.88) return false; S.gfxSharp = -1; this._pwG = 0; this.saveSettings(); return true; }
+    if (S.gfxSharp) return false;
+    this._pwG = fps >= cap * 0.96 && (this.jsAvg || 99) < 8 ? (this._pwG || 0) + 1 : 0;
+    if (this._pwG >= 3) { S.gfxSharp = 1; this._pwG = 0; this.saveSettings(); return true; }
+    return false;
   },
   /* Tam ekran tercihi: ayarlarda ve F11 ile değişir, kayıtta saklanır */
   setFullscreenPref(on) {
@@ -223,6 +236,7 @@ const G = {
     Object.assign(Audio_.vol, { master: S.master, music: S.music, sfx: S.sfx, amb: S.amb, voice: S.voice === undefined ? 0.85 : S.voice });
     Audio_.applyVolumes();
     $('#fps') && $('#fps').classList.toggle('hidden', !S.fps);
+    if (Touch.avail) Touch.layout();   // düğme boyu, yeri, görünürlüğü (Ayarlar → Kontroller)
     // salınan bitkiler açılıp kapanınca bitkiler parçalara gömülür / çıkarılır (Ayarlar → Grafik)
     if (this._sway !== undefined && this._sway !== S.sway && this.world) this.world.refreshChunks();
     this._sway = S.sway;
@@ -261,6 +275,7 @@ const G = {
   resize() {
     this.hudScaleApply();
     const W = window.innerWidth, H = window.innerHeight;
+    this.winW = W; this.winH = H;   // her karede sormak, arayüz değiştiyse bütün sayfayı yerleştirir (js/nav.js, js/view3d.js)
     let s = this.settings.zoom || Math.max(2, Math.round(H / 270));
     if (W / s < 320) s = Math.max(1, Math.floor(W / 320));
     this.scale = s;
@@ -272,7 +287,7 @@ const G = {
     // melez ve 3B çizimde tuval iki kat yoğun (dünya pikseli başına 2x2 piksel); klasikte ve yarım çözünürlükte 1.
     // hy: melez çizim açık mı (yoğunluktan ayrı: yarım çözünürlükte melez açık, yoğunluk 1)
     const hy = this.hybridOn(), d3 = typeof D3 !== 'undefined' && typeof D3.want3D === 'function' && D3.want3D();
-    const ds = (hy || d3) && !this.settings.hyRes ? 2 : 1;
+    const ds = (hy || d3) && (!this.settings.hyRes || (d3 && this.sharp())) ? 2 : 1;
     if (hy && !this.hy && this.world) HY.flush(this.world);   // klasikteyken değişen yerler eskimiş kalmasın
     this.hy = hy; this.ds = ds;
     document.body.classList.toggle('hyb', hy);   // melezde renk tonu ışık geçişinde (tuvalde CSS süzgeci yok)
@@ -396,6 +411,7 @@ const G = {
     $('#hud').classList.remove('hidden');
     this.cam.x = this.player.x; this.cam.y = this.player.y;
     this.world.setSeason(this.season);
+    if (this.world._mapQ) this.world.mapNear(4, this.player.x / TS, this.player.y / TS);
     // görünür chunk'ları önceden üret
     this.prefetch(true);
     Audio_.playMusic('explore');
@@ -699,11 +715,14 @@ const G = {
       const wheel = this.wheelOpen && this.state === 'play' && !UI.isModal();
       // Açılışta son dünya karesini koru, çark 3B çizimi beklemesin.
       if (wheel && this._wheelDrawAt === undefined) this._wheelDrawAt = ts + 1000 / 60;
-      if (!wheel || ts >= this._wheelDrawAt - 0.5) {
-        this._wheelDrawAt = wheel ? ts + 50 : undefined;
+      // telefonda pencere açıkken dünya durur: arkadaki görüntü saniyede 10 kez tazelenir (pil ve ısı). Ana menünün ateşi 30 kare
+      const still = Touch.on && !wheel && ((this.state === 'play' && UI.isModal() && UI.state !== 'fade') || this.state === 'menu');
+      if (still && this._wheelDrawAt === undefined) this._wheelDrawAt = ts;
+      if ((!wheel && !still) || ts >= this._wheelDrawAt - 0.5) {
+        this._wheelDrawAt = wheel ? ts + 50 : still ? ts + (this.state === 'menu' ? 30 : 100) : undefined;
         this.hyOk = false;
         if (this.world && this.player && (this.state === 'play' || this.state === 'dead' || this.state === 'faint') && !UI.mapShown()) this.render(dt + (this._wheelDt || 0));
-        else if (this.state === 'menu' && !UI.loadOn) { if (FX.drunkCss) FX.clearCss(); UI.menuBg(dt); }
+        else if (this.state === 'menu' && !UI.loadOn) { if (FX.drunkCss) FX.clearCss(); UI.menuBg(dt + (this._wheelDt || 0)); }
         this._wheelDt = 0;
         Film.handTick(this);   // sinematikten dönüş: film görüntüsü oyunun çizilen karelerinin üstünden kalkar
       } else this._wheelDt = (this._wheelDt || 0) + dt;
@@ -718,6 +737,7 @@ const G = {
     this.perfWatch(ts);
     this.presenceTick(dt);
     this.jsMs = performance.now() - tf0;   // son karenin işlemci süresi (darboğaz ölçümü)
+    this.jsAvg = this.jsAvg ? this.jsAvg + (this.jsMs - this.jsAvg) * 0.01 : this.jsMs;
     // FPS ve kare başına işlemci süresi (oyunun kendi işi): FPS düşük ama süre kısaysa darboğaz ekran kartında. Melez
     // çizimde sürenin dökümü: 2D çizim (parçalar, zemin ayrıntıları, canlılar, üst katman, son katmanlar), GL komutları ve ekran kartının
     // kareyi bitirmesini bekleme (ışıklı görüntü ekrana kopyalanırken)
@@ -1371,7 +1391,7 @@ const G = {
     return A;
   },
   prefetch(sync) {
-    if (this.hy) return;   // melez çizim kendi parçalarını pişirir; 2D parçalar boşuna pişip bellekte kalmasın
+    if (this.hy || (typeof D3 !== 'undefined' && D3.want3D && D3.want3D())) return;   // melez ve 3B çizim kendi parçalarını kurar; 2D parçalar boşuna pişip bellekte kalmasın
     const W = this.world, A = this.chunkArea(), cx0 = A[0], cy0 = A[1], cx1 = A[2], cy1 = A[3];
     const NC = WW / CHUNK;
     if (sync) for (let cy = Math.max(0, cy0); cy <= Math.min(NC - 1, cy1); cy++) for (let cx = Math.max(0, cx0); cx <= Math.min(NC - 1, cx1); cx++) W.getChunk(cx, cy, true);

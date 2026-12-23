@@ -265,9 +265,10 @@ module.exports = {
       const B = [...await boxes('#touch .tb'), ...await boxes('#touch .tn-button'), ...await boxes('#hud-bl')];
       t.eq(overlap(B).filter(o => /tn-button|hud-bl/.test(o)), [], 'özet ve radar düğmelere ve birbirine binmez');
       await tap('#touch .tn-button');
-      await t.sleep(400);
-      t.ok(await p.evaluate(() => UI.isModal() && UI.top().el.classList.contains('tn-panel') &&
-        UI.top().el.textContent.includes('aynı') && !MobileNotes.unread && !Touch.vis), 'notlar okundu, kontroller gizli');
+      // okununca sayaç sıfırlanır (pencere açıkken gelen yeni bir olay yeniden saydırabilir: açılır açılmaz bakılır)
+      await p.waitForFunction(() => UI.isModal() && UI.top().el.classList.contains('tn-panel') && !Touch.vis, null, { timeout: 3000 }).catch(() => {});
+      const not = await p.evaluate(() => ({ cls: UI.top() && UI.top().el.className, var: !!UI.top() && UI.top().el.textContent.includes('aynı'), unread: MobileNotes.unread, son: MobileNotes.items[0] && MobileNotes.items[0].html, vis: Touch.vis }));
+      t.ok(/tn-panel/.test(not.cls) && not.var && !not.vis && not.unread <= 1, 'notlar okundu, kontroller gizli', not);
       await tap('.tn-panel .p-close');
       await t.sleep(400);
       t.eq(await p.evaluate(() => [!!UI.isModal(), Touch.vis, G.player.clip.cattleman]), [false, true, r.clip], 'ateş etmeden oyuna geri dönüldü');
