@@ -1,6 +1,7 @@
 'use strict';
 /* 3B akıcılık: nesne bloğu ve zemin penceresi karelere bölünerek kurulur (sonuç tek seferdekiyle aynı), zemin izi dokusu
-   boşken yüklenmez, kasabaya girince yeni kasabalı ağları aynı karede topluca kurulmaz (kare başı süre bütçesi) */
+   boşken yüklenmez, kasabaya girince yeni kasabalı ağları aynı karede topluca kurulmaz (kare başı süre bütçesi); kalabalık
+   bütçeleri: canlının sade çizimi, engel sorgusunun kısa yolu, balon sayısı, yoğun anda iki karede bir düşünen yaya */
 module.exports = {
   name: '3B akıcılık: bölünen kurulum, iz dokusu, ağ bütçesi',
   timeout: 300000,
@@ -91,6 +92,49 @@ module.exports = {
       });
       t.ok(r.total >= 10, 'on yeni kasabalının ağı kuruldu', r);
       t.ok(r.maxStep <= 4, 'bir karede en çok birkaç ağ', r);
+    });
+
+    await t.step('canlı ağının sade çizimi: gölgede ve kalabalıkta daha az üçgen, aynı köşeler, gövde kutusu korunur', async () => {
+      const r = await p.evaluate(() => {
+        const gl = D3.renderer.gl, live = [...D3.state.meshes].filter(([k]) => /^live\|/.test(k)).map(([, m]) => m), m = live[0];
+        gl.bindVertexArray(m.vao); const all = new Uint16Array(m.count + m.mid[1] + m.low[1]); gl.getBufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, all);
+        const size = gl.getBufferParameter(gl.ARRAY_BUFFER, gl.BUFFER_SIZE); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, m.buf); const v = new Float32Array(gl.getBufferParameter(gl.ARRAY_BUFFER, gl.BUFFER_SIZE) / 4); gl.getBufferSubData(gl.ARRAY_BUFFER, 0, v); gl.bindBuffer(gl.ARRAY_BUFFER, null);
+        const box = (q) => { const b = [9e9, 9e9, 9e9, -9e9, -9e9, -9e9]; let max = 0; for (let i = q[0]; i < q[0] + q[1]; i++) { const o = all[i] * 8; max = Math.max(max, all[i]); for (let j = 0; j < 3; j++) { b[j] = Math.min(b[j], v[o + j]); b[j + 3] = Math.max(b[j + 3], v[o + j]); } } return [b, max]; };
+        const F = box([0, m.count]), M = box(m.mid), L = box(m.low), gap = (a, b) => Math.max(...a.map((x, i) => Math.abs(x - b[i])));
+        return { n: live.length, hepsi: live.every(q => q.mid && q.low), oran: [m.mid[1] / m.count, m.low[1] / m.count], kutu: [gap(F[0], M[0]), gap(F[0], L[0])], uc: m.low[1] % 3 === 0 && m.mid[1] % 3 === 0, kose: Math.max(M[1], L[1]) < v.length / 8, size };
+      });
+      t.ok(r.n > 0 && r.hepsi && r.uc && r.kose, 'her kasabalının iki sade dizini var, köşeler tamponda', r);
+      t.ok(r.oran[0] < 0.7 && r.oran[1] < 0.35, 'üçgen sayısı azalır', r.oran); t.ok(r.kutu[0] < 0.7 && r.kutu[1] < 1.7, 'gövdenin boyu ve eni korunur', r.kutu);
+    });
+    await t.step('engel sorgusunun kısa yolu tam sorguyla aynı sonucu verir; sadeleştirilen rota engele girmez', async () => {
+      const r = await p.evaluate(() => {
+        const W = G.world, o = { fark: 0, n: 0, dolu: 0, rota: 0, kotu: 0 }, T = W.towns.filter(t => !t.ghost).slice(0, 6), rng = new RNG(7), rn = (a, b) => a + rng.next() * (b - a);
+        // tam sorgu: kısa yol olmadan, köşe örneklemesi ve ağaç gövdeleri (World.blocked'ın eski hâli)
+        const src = World.prototype.blocked.toString(), i = src.indexOf('const S = this.solid'), j = src.indexOf('const sp = '), full = (0, eval)('(function ' + src.slice(0, i) + src.slice(j) + ')');
+        for (const t of T) for (let k = 0; k < 4000; k++) { const x = rn(t.x * 16, (t.x + t.w) * 16), y = rn(t.y * 16, (t.y + t.h) * 16), q = rn(2, 9), a = !!W.blocked(x, y, q), b = !!full.call(W, x, y, q); o.n++; if (a !== b) o.fark++; if (b) o.dolu++; }
+        for (const t of T.slice(0, 3)) for (let k = 0; k < 12; k++) {
+          const g = TownPath.grid(t), cell = () => { for (let n = 0; n < 200; n++) { const x = Math.floor(rn(0, g.w)), y = Math.floor(rn(0, g.h)); if (g.pass[y * g.w + x]) return [(g.x0 + x) * 16 + 8, (g.y0 + y) * 16 + 8]; } return null; }, A = cell(), B = cell(); if (!A || !B) continue;
+          const R = TownPath.find(t, A[0], A[1], B[0], B[1]); if (!R) continue; o.rota++; let a = A; for (const q of R) { if (Math.hypot(q[0] - a[0], q[1] - a[1]) > 24 && !TownPath.walkable(a, q, 4.2)) o.kotu++; a = q; }
+        }
+        return o;
+      });
+      t.ok(r.fark === 0 && r.dolu > 500, 'iki sorgu birebir aynı', r); t.ok(r.rota > 10 && r.kotu === 0, 'uzun parçaların hepsi yürünebilir', r);
+    });
+    await t.step('kalabalıkta bütçe: konuşma balonu en çok sekiz, yerinde duranın konumu yeniden yazılmaz; yoğun anda uzaktaki yaya iki karede bir düşünür, yolu ve hızı aynı kalır', async () => {
+      const r = await p.evaluate(async () => {
+        const fr = (n) => new Promise(res => { const f0 = G.fno; const k = () => (G.fno - f0 >= n ? res() : requestAnimationFrame(k)); requestAnimationFrame(k); }), P = G.player, o = {};
+        const mb = G.mobileBudget; G.mobileBudget = () => {}; G.busy = false;   // yazılım çizimi yavaş: yoğun an kendiliğinden açılmasın
+        G.ents = G.ents.filter(e => e === P || e === G.horse); Bubbles.clear(); const men = [];
+        for (let i = 0; i < 14; i++) { const n = new NPC(P.x - 100 + i * 14, P.y + 40 + (i % 3) * 14, 'traveler', {}); n.update = () => {}; G.addEnt(n); men.push(n); }
+        men.forEach((n, i) => Bubbles.add(n, 'Söz ' + i, 20)); Bubbles.add(P, 'Ben', 20); o.balon = Bubbles.list.length; o.ben = Bubbles.list.some(b => b.e === P);
+        await fr(20); let w = 0; const ob = new MutationObserver(L => { w += L.length; }); for (const b of Bubbles.list) ob.observe(b.el, { attributes: true }); const f0 = G.fno; await fr(20); o.yazis = +(w / (G.fno - f0)).toFixed(2); ob.disconnect();
+        const u = Bubbles.list.find(b => b.e !== P), q = D3.w2s(u.e.x, u.e.y, G.floorZ(u.e.x, u.e.y)), k = G.canvasRect(), m = /translate\(([-\d.]+)px/.exec(u.el.style.transform); o.kayma = Math.abs(+m[1] - (k.left + q[0] * k.width / G.vw)); Bubbles.clear();
+        // yoğun an: aynı yürüyüş iki yolla
+        const yol = (busy) => { const n = new NPC(P.x + 100, P.y + 60, 'traveler', {}); let calls = 0; n.update = function (dt) { calls++; this.x += 40 * dt; this.age2 = (this.age2 || 0) + dt; }; const b0 = W0.blocked; W0.blocked = () => false; let jump = 0, last = n.x; for (let i = 0; i < 61; i++) { G.fno++; if (!(busy && G.coast(n, 1 / 60))) n.update(1 / 60); jump = Math.max(jump, Math.abs(n.x - last)); last = n.x; } W0.blocked = b0; return { calls, x: +(n.x - P.x - 100).toFixed(1), t: +n.age2.toFixed(2), jump: +jump.toFixed(2) }; }, W0 = G.world;
+        o.normal = yol(false); o.yogun = yol(true); G.busy = true; Bubbles.clear(); for (let i = 0; i < 5; i++) Bubbles.add(men[i], 'x', 5); o.balonYogun = Bubbles.list.length; Bubbles.clear(); G.busy = false; G.mobileBudget = mb; G.ents = G.ents.filter(e => e === P || e === G.horse); return o;
+      });
+      t.ok(r.balon === 8 && r.ben && r.balonYogun === 3, 'en çok sekiz balon (yoğun anda üç), oyuncununki kalır', r); t.ok(r.yazis < 0.6 && r.kayma < 3, 'duran balon yeniden yazılmaz, 3B görüntüdeki başın üstünde', r);
+      t.ok(r.yogun.calls <= r.normal.calls / 2 + 1 && Math.abs(r.yogun.x - r.normal.x) < 1.5 && Math.abs(r.yogun.t - r.normal.t) < 0.04 && r.yogun.jump < 1.6, 'yarı düşünme, aynı yol, sıçrama yok', r);
     });
   },
 };

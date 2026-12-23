@@ -1324,8 +1324,23 @@ void main(){
     return n * 32 + mesh.count * (wide ? 4 : 2) < mesh.count * 32 ? n : null;
   }
 
+  /* Canlının sade çizimi: köşeler c birimlik hücrelerde toplanır (aynı kemik), üçgen köşesi hücrenin ilk köşesine bağlanır, iki
+     köşesi aynı hücreye düşen üçgen atılır. Yeni köşe yoktur: aynı tampona ikinci bir dizin eklenir. Gölge haritasında ve dünya
+     biriminin bir piksel olduğu yarım çözünürlükte hücre pikselden küçüktür, görüntü değişmez; kalabalıkta üçgenin çoğu buydu */
+  const CELL = { mid: 0.62, low: 1.6 }, CROWD = 14;   // low: gölge; mid: yarım çözünürlükte, görüntüde CROWD'dan çok canlı varken (azken toka ve düğme görünsün)
+  function clusterIndex(n, count, c, out, at) {
+    const f = new Float32Array(vertices.buffer), u = new Uint8Array(vertices.buffer), rep = new Uint32Array(n), cells = new Map(), k = 1 / c;
+    for (let i = 0; i < n; i++) {
+      const o = i * 8, key = ((u[i * 32 + 28] * 160 + Math.round(f[o] * k) + 80) * 160 + Math.round(f[o + 1] * k) + 40) * 160 + Math.round(f[o + 2] * k) + 80;
+      const r = cells.get(key); if (r === undefined) { cells.set(key, i); rep[i] = i; } else rep[i] = r;
+    }
+    let w = at;
+    for (let i = 0; i < count; i += 3) { const a = rep[indices[i]], b = rep[indices[i + 1]], d = rep[indices[i + 2]]; if (a !== b && b !== d && a !== d) { out[w++] = a; out[w++] = b; out[w++] = d; } }
+    return w;
+  }
+
   class GPUMesh {
-    constructor(gl, mesh, mode, indexed = false, grid = null) {
+    constructor(gl, mesh, mode, indexed = false, grid = null, lods = false) {
       this.gl = gl; this.mode = mode || gl.TRIANGLES;
       this.count = mesh.count;
       this.bb = mesh.bb.slice();
@@ -1343,7 +1358,12 @@ void main(){
         gl.bufferData(gl.ARRAY_BUFFER, grid ? mesh.bytes() : vertices.subarray(0, n * 8), gl.STATIC_DRAW);
         this.ibo = gl.createBuffer();
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
-        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, grid || (wide ? indices : short).subarray(0, this.count), gl.STATIC_DRAW);
+        if (lods && !grid && !wide && this.count > 600) {
+          const all = new Uint16Array(this.count * 3); all.set(short.subarray(0, this.count));
+          const m = clusterIndex(n, this.count, CELL.mid, all, this.count), l = clusterIndex(n, this.count, CELL.low, all, m);
+          this.mid = [this.count, m - this.count]; this.low = [m, l - m];
+          gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, all.subarray(0, l), gl.STATIC_DRAW);
+        } else gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, grid || (wide ? indices : short).subarray(0, this.count), gl.STATIC_DRAW);
       } else gl.bufferData(gl.ARRAY_BUFFER, mesh.bytes(), gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
       gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
@@ -1643,7 +1663,7 @@ void main(){
                v + Math.min(0, dv) < h + 12 && v + Math.max(0, dv) > -h - 12 ? SHADOW : 0;
       };
       const flags = this.passFlags, box = this.actorBox;
-      const np = scene.parts.length;
+      const np = scene.parts.length, crowd = view.ds < 1.01 && actors.length > CROWD;
       for (let i = 0; i < np; i++) flags[i] = passes(scene.parts[i].mesh.bb, false);
       for (let i = 0; i < actors.length; i++) flags[np + i] = passes(actorBounds(actors[i], box), true);
       // what: 1 duran parçalar, 2 canlılar, 3 ikisi; seen: parça bayrakları (gölge önbelleği kendi kutusuyla eler)
@@ -1692,7 +1712,9 @@ void main(){
           const a = actors[i];
           if (a.blink !== undefined) gl.uniform1f(U.uBlink, a.blink);
           gl.uniformMatrix4fv(U.uBones, false, a.bones, 0, a.mesh.boneFloats);
-          a.mesh.draw(); draws++;
+          const q = FM ? null : pass === SHADOW ? a.mesh.low : crowd && !a.hero ? a.mesh.mid : null;
+          if (q) a.mesh.draw(q[0], q[1]); else a.mesh.draw();
+          draws++;
         }
         gl.uniform1i(U.uAnimated, 0);
       };
@@ -1765,7 +1787,7 @@ void main(){
       gl.uniform1f(U.uSoft, soft);
       gl.uniform1f(U.uSoftUV, soft * (FM ? FM.shSoft : 1.6) / (2 * R));   // gölge kenarı: hafifte ~0,8, güçlüde ~1,6 dünya pikseli
       gl.uniform1f(U.uCell, FM ? FM.cell : 1 / view.ds);
-      if (FM) { gl.uniform1f(U.uPen, FM.pen); gl.uniform1f(U.uShBias, 0.9 / (4 * R)); }
+      if (FM) { gl.uniform1f(U.uPen, FM.pen); gl.uniform1f(U.uShBias, (0.35 + 0.55 * Math.min(1, R / 420)) / (4 * R)); gl.uniform1f(U.uShW, 1 / (2 * R)); }
       gl.uniform1f(U.uNight, env.night ? 1 : 0);
       gl.uniform3fv(U.uTB, scene.pal.tb);
       gl.uniform3fv(U.uGrass, scene.pal.grass);

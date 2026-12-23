@@ -763,6 +763,9 @@ const NpcNav = {
      varlıklar için çalıştırır: kapanış ve sonuç nesnesi yaratılmaz, sınama satır içindedir (ondalık sayılar başka bir
      fonksiyona geçerken kutulanıp çöp olur). Sonuç hep aynı nesneye (AVOID) yazılır; çağıran değerleri hemen okur. */
   avoidSteer(e, a, ignore) {
+    // yön ve engeller 50 ms içinde değişmez: sonuç o süre saklanır (her yürüyen her karede herkese bakıyordu: kalabalıkta kare sayısının karesi)
+    const M = e._av || (e._av = { t: -1, a: 0, ig: null, steer: 0, slow: 1, wait: false, who: null });
+    if (this.t >= M.t && this.t - M.t < 0.05 && M.ig === ignore && Math.abs(a - M.a) < 0.3 && !(M.who && M.who.remove)) { AVOID.steer = M.steer; AVOID.slow = M.slow; AVOID.wait = M.wait; AVOID.who = M.who; return AVOID; }
     const fx = Math.cos(a), fy = Math.sin(a), P = this.player, E = this.ents, ex = e.x, ey = e.y, er = e.r + 2.5;
     let steer = 0, slow = 1, wait = false, who = null, wf = 1e9;
     for (let i = -1; i < E.length; i++) {
@@ -799,6 +802,7 @@ const NpcNav = {
     }
     // bekleyen biri sonsuza dek beklemesin: iki kişi karşı karşıya kalırsa sağa kayar
     AVOID.steer = clamp(steer, -1.3, 1.3); AVOID.slow = slow; AVOID.wait = wait; AVOID.who = who;
+    M.t = this.t; M.a = a; M.ig = ignore; M.steer = AVOID.steer; M.slow = slow; M.wait = wait; M.who = who;
     return AVOID;
   },
   /* Kasabada ulaşılabilir rastgele bir nokta (A* ızgarasından) */

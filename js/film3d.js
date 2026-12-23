@@ -95,6 +95,7 @@ vec3 lampE(vec3 wp, vec3 n){
   return E * uNat.w;
 }
 vec3 lit(ivec2 p, int mat, vec3 alb, vec3 wp, vec3 V, vec4 ax){
+  bool face = mat >= 23 && mat <= 27; if (face) ax = vec4(mix(1.0, ax.r, 0.55), 1.0, ax.ba);   // yüzde ekran uzayı lekeleri yok: temas gölgesi sayılmaz, çukur gölgesi hafif
   vec4 N = texelFetch(uNor, p, 0); vec3 n = normalize(N.rgb * 2.0 - 1.0); bool indoor = N.a < 0.5; float vis = clamp(indoor ? N.a / 0.49 : (N.a - 0.51) / 0.49, 0.0, 1.0) * ax.g;
   vec3 A = toLin(alb);
   if (mat == 3 || mat == 15) return A * uEmis * (mat == 15 ? 3.4 : 2.2);
@@ -212,6 +213,17 @@ float shadowTR(bool leaf){
   for (int i = 1; i < 8; i++) { float fi = float(i), b = a + fi * 2.39996; s += texture(uShadowCmp, vec3(p.xy + vec2(cos(b), sin(b)) * pen * sqrt(fi / 8.0), z)); }
   return s / 8.0;
 }
+/* yüz (deri, göz, kapak, saç, sakal): burnun, dudağın, kâkülün kendi üstüne düşürdüğü kaba lekeler sayılmaz (ışığa doğru ilk
+   uShW * 2.2 birim atlanır); siperin gölgesi geniş ve yumuşak iner, çevreden seken ışık onu yarı yarıya açar. Uzaktaki engel
+   (duvar, ağaç) yüzü olduğu gibi gölgede bırakır */
+float shadowFace(){
+  vec3 p = vLS.xyz / vLS.w * 0.5 + 0.5; if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0) return 1.0;
+  float z = p.z - uShW * 1.1, a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832, s = 0.0, zb = 0.0, nb = 0.0;
+  for (int i = 0; i < 16; i++) { float fi = float(i) + 0.5, b = a + fi * 2.39996; vec2 q = p.xy + vec2(cos(b), sin(b)) * uShW * 1.9 * sqrt(fi / 16.0); s += texture(uShadowCmp, vec3(q, z)); if ((i & 3) == 0) { float d = texture(uShadow, q).r; if (d < z) { zb += d; nb += 1.0; } } }
+  s = smoothstep(0.0, 1.0, s / 16.0); if (nb < 0.5) return s;
+  float far = (z - zb / nb) / uShW * 2.0;   // engelin uzaklığı, dünya birimi
+  return mix(s, 1.0, 0.5 * (1.0 - smoothstep(7.0, 16.0, far)));
+}
 `;
   /* kaynak → film sürümü */
   const SRC_VS = [
@@ -234,7 +246,7 @@ float shadowTR(bool leaf){
     ['if (isWater(tt)) { alb = waterCol(vPos, glint); mat = 2.0;', 'if (isWater(tt)) { if (uTR > 0.5) alb = waterTR(vPos); else alb = waterCol(vPos, glint); mat = 2.0;'],
     ['      alb = terrain(vPos, n, tt, mat);\n', '      if (uTR > 0.5) { int te = tileAt(vPos.xz); if (!isWater(te) && (!softT(te) || !softT(tt))) tt = te; alb = groundTR(vPos, n, tt, mat, hgt); } else alb = terrain(vPos, n, tt, mat);\n'],
     ['    alb += vec3(1.0, 0.94, 0.82) * spec * visibility;', '    if (uTR < 0.5) alb += vec3(1.0, 0.94, 0.82) * spec * visibility;'],
-    ['  float visibility = shadowVis();', `  float visibility = uTR > 0.5 ? shadowTR(mat == 1.0 || mat == GRASS_F) : shadowVis();
+    ['  float visibility = shadowVis();', `  float visibility = uTR < 0.5 ? shadowVis() : mat > 22.5 && mat < 27.5 ? shadowFace() : shadowTR(mat == 1.0 || mat == GRASS_F);
   if (uTR > 0.5) {   // yıpranma, leke ve ince kabartı
     float ft = foot(vPos.xz + vPos.y), near = 1.0 - smoothstep(0.10, 0.55, ft); vec3 w3 = vPos;
     if (mat == 4.0 || mat == 12.0 || (vCol.a * 255.0 > 3.5 && vCol.a * 255.0 < 4.5 && mat != 2.0)) n = bumpN(n, hgt * near, ft * 0.8);
@@ -260,7 +272,7 @@ float shadowTR(bool leaf){
     ['  return mix(mix(a,b,u.x), mix(c,d,u.x), u.y); }\nconst float BAY[16]', '  return mix(mix(mix(a,b,u.x), mix(c,d,u.x), u.y), 0.5, ft); }\nconst float BAY[16]'],
     ['float bayer(vec2 q){ ivec2 i = ivec2(mod(floor(q), 4.0)); return (BAY[i.y*4+i.x] + 0.5) / 16.0; }', 'float bayer(vec2 q){ ivec2 i = ivec2(mod(floor(q), 4.0)); return mix((BAY[i.y*4+i.x] + 0.5) / 16.0, 0.5, smoothstep(0.25, 0.8, foot(q))); }'],
     ['  float z = p.z - 0.0006;', '  float z = p.z - uShBias;'],
-    ['uniform highp sampler2DShadow uShadowCmp;', 'uniform float uShBias;\nuniform highp sampler2DShadow uShadowCmp;'],
+    ['uniform highp sampler2DShadow uShadowCmp;', 'uniform float uShBias, uShW;\nuniform highp sampler2DShadow uShadowCmp;'],
   ];
   const swapSrc = (src, list) => {
     for (const [a, b] of list) { if (src.split(a).length !== 2) throw new Error('film gölgelendiricisi tutmadı: ' + a.slice(0, 80)); src = src.replace(a, () => b); }

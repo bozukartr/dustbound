@@ -26,7 +26,7 @@
   const AIM_TOP = 0.12, P_LOW = 0.86;  // nişan ekranın tepesinden bu paydan yukarı çıkmaz; oyuncu bu çizgiden aşağı inmez
   const AIM_H = 11;              // nişan ve imleç bu yükseklikteki düzleme bakar (gövde hizası)
   const SOFT = [0, 0.5, 1];      // yumuşatma (Ayarlar → Grafik): Kapalı, Hafif, Güçlü → çizicinin yumuşatma gücü
-  const S = D3.state = { ok: true, scene: null, err: null, cap: [], pool: [], relost: 0, okN: 0, meshes: new Map(), skels: new Map(), ms: 0, frames: 0, loads: [], leafK: new WeakMap(),
+  const S = D3.state = { ok: true, scene: null, err: null, cap: [], pool: [], relost: 0, okN: 0, meshes: new Map(), skels: new Map(), lazy: new WeakMap(), ms: 0, frames: 0, loads: [], leafK: new WeakMap(),
     yaw: 0, pitch: PITCH, aim: AIM_DEF, look: false, relock: false, vc: null, ahead: 1, la: null, wantLock: 0,
     cam: { c: 1, s: 0, st: Math.sin(PITCH), ct: Math.cos(PITCH), u: 0, w: 0, cx: 0, cy: 0, ox: 0, oy: 0, vw: 1, vh: 1, la: 0, ok: false } };
   // fare hassasiyeti (Ayarlar > Kontroller): 0..1, ortası 1×; çarpan 0,25× .. 4×
@@ -284,7 +284,7 @@
       if (lazy && S.mfT > 3) return null;
       const t0 = performance.now();
       D3.meshLod = lod;
-      try { m = new GPUMesh(D3.renderer.gl, make(), D3.renderer.gl.TRIANGLES, true); } finally { D3.meshLod = 0; }
+      try { m = new GPUMesh(D3.renderer.gl, make(), D3.renderer.gl.TRIANGLES, true, null, LIVING.test(key)); } finally { D3.meshLod = 0; }
       S.meshes.set(key, m);
       S.mfT += performance.now() - t0;
     }
@@ -1069,7 +1069,16 @@
   }
   // tente yağmurda ve karda kapanır; bazı otomobiller hep kapalı gezer
   const carOpen = (e) => { const v = G.envCache || {}; return !((v.rain || 0) > 0.12 || (v.snow || 0) > 0.12) && (e.mine || e.rider === G.player || e.id % 3 !== 0); };
+  /* duruşu iki karede bir hesaplanabilecek kişi: ayakta duran ya da yürüyen, eline bir şey yapmayan, uzaktaki kasabalı. Düşen, vuran,
+     binen, bağlı, taşıyan ve yakındaki her karede hesaplanır */
+  function lazyPose(c, P) {
+    const e = c.e, s = c.st;
+    return !!e && e.kind === 'npc' && !e.dead && !e.mounted && !e.fall && !e.rise && !e.die && !e.collapse && !e.hop && !e.held && !e.act3 && e.state !== 'downed' && !e.child &&
+      !s.riding && !s.lying && !s.dead && !s.tied && !s.lasso && !s.swing && !s.kneel && !s.ground && !s.act && !s.hold && s.rope == null && s.sit === undefined &&
+      Math.abs(e.x - P.x) + Math.abs(e.y - P.y) > 90;
+  }
   function actors(g, sc, t) {
+    const lazyOK = (Touch.on || g.busy) && !(D3.film && D3.film.on);
     const out = [], P = g.player, W = g.world;
     let pi = 0;
     const bones = () => S.pool[pi] || (S.pool[pi] = new Float32Array(24 * 16)), next = () => pi++;
@@ -1087,6 +1096,15 @@
       if (c.M) { const M = c.M; wx = M.a * c.x + M.c * c.y + M.e + S.x0; wy = M.b * c.x + M.d * c.y + M.f + S.y0; scl = Math.hypot(M.a, M.b) || 1; rot = Math.atan2(M.b, M.a); }
       let X = wx - sc.OX, Z = wy - sc.OZ, ang = (c.ang || 0) + rot;
       const terrainZ = c.k === 'h' ? fz(wx, wy) : W.groundZ(wx, wy);
+      // telefonda ve kalabalıkta: uzaktaki kasabalının iskeleti iki karede bir hesaplanır, aradaki karede son duruşu yeni yerine
+      // taşınır. Kimin hangi karede hesaplanacağı kimliğindendir: yük karelere eşit dağılır
+      const LZ = lazyOK && c.k === 'h' && lazyPose(c, P) ? c.e : null, keep = LZ && S.lazy.get(LZ), n0 = out.length;
+      const wait = g.busy ? 3 : 2;   // yoğun anda üç karede bir
+      if (keep && (S.frames + LZ.id) % wait && S.frames - keep.f < wait && keep.ox === sc.OX && keep.oz === sc.OZ) {
+        const B = bones(), dx = X - keep.x, dy = terrainZ - keep.h, dz = Z - keep.z; next(); B.set(keep.B);
+        for (let i = 12; i < 14 * 16; i += 16) { B[i] += dx; B[i + 1] += dy; B[i + 2] += dz; }
+        keep.mesh.used = S.frames; out.push({ mesh: keep.mesh, bones: B, blink: keep.blink }); continue;
+      }
       // dört ayaklı yamaca uyar: boyuna tam eğilir, enine yarısı kadar yatar (kalanını bacakları karşılar)
       const slopeTilt = () => [Math.atan(W.gradeAt(wx, wy, ang)), Math.atan(W.gradeAt(wx, wy, ang + Math.PI / 2)) * 0.55];
       const slopeRoot = (q = slopeTilt()) => M4.mul(M4.rotY(-ang), M4.mul(M4.rotZ(q[0]), M4.rotX(-q[1])));
@@ -1434,7 +1452,11 @@
         if (person) Phys.keep(actor, B, sc.OX, sc.OZ, st.tied || st.lasso);
         const blink = lie ? +(!!st.dead || st.sleep !== undefined) : 1 - ActorMotion.ease(Math.abs(blinkTime - 1.83) / 0.095);
         if (c.e && c.e.face3) c.e.face3(B, out);   // yüz: ağız, göz, kaş (js/film.js)
-        out.push({ mesh, bones: B, blink });
+        out.push(c.e === P ? { mesh, bones: B, blink, hero: true } : { mesh, bones: B, blink });
+        if (LZ && out.length === n0 + 1) {
+          const q = keep || { B: new Float32Array(14 * 16) }; q.B.set(B.subarray(0, 14 * 16)); q.f = S.frames; q.mesh = mesh; q.blink = blink; q.x = X; q.z = Z; q.h = terrainZ; q.ox = sc.OX; q.oz = sc.OZ;
+          if (!keep) S.lazy.set(LZ, q);
+        }
       } else if (c.k === 'horse') {
         const st = c.st, L = c.look || {};
         const HL = { col: L.col || '#7a5434', mane: L.mane || '#1a1410', blaze: !!L.blaze, saddle: !!st.saddle, bags: !!st.bags, blanket: L.blanket || L.rug || '#8a2a20' };
@@ -2896,8 +2918,8 @@
       shiftEl(sm.el, bx, by);
     }
   });
-  if (typeof AwareMarks !== 'undefined') after(AwareMarks, 'update', function () { for (const [e, mk] of this.map) shiftEl(mk.el, e.x, e.y); });
-  if (typeof Bubbles !== 'undefined') after(Bubbles, 'update', function () { for (const bl of this.list) shiftEl(bl.el, bl.e.x, bl.e.y); });
+  // konuşma balonu ve fark edilme işareti kaymayı kendisi ekler (konum bir kez yazılır): düz 2D yerinden 3B görüntüdeki yerine, CSS pikseli
+  D3.markShift = (bx, by) => { if (!on3D()) return null; const r = G.canvasRect(), k = r.width / G.vw, q = w2s(bx, by, fz(bx, by)); return [(q[0] - bx + G.cam.ox) * k, (q[1] - by + G.cam.oy) * k]; };
   // ekran kenarı okları: hedef noktaları kısa süre 3B görüntüdeki yerlerine (düz 2D karşılığına) konur, ok o yöne bakar
   if (typeof Nav !== 'undefined' && typeof Nav.edge === 'function') {
     const edge = Nav.edge;

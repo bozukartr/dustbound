@@ -419,6 +419,7 @@ const UI = {
   coachHide() { const el = $('#coach'); if (el) el.classList.remove('show'); this._coachK = null; clearTimeout(this._coachTO); },
   coachWheel() {
     if (Input.device === 'kb') return this.coach('wheel', '<b>' + Tr('Silah Çarkı') + '</b> · ' + Tr`${Input.glyph('wheel')} kısa bas: yumruk / son silah • Basılı tut, fareyle seç ve bırak.`, 6);
+    if (Input.device === 'touch') return this.coach('wheel', '<b>' + Tr('Silah Çarkı') + '</b> · ' + Tr('Silah düğmesine kısa dokun: yumruk / son silah • Basılı tut, parmağını kaydırıp bırak.'), 6);
     return this.coach('wheel', Tr`<b>Silah Çarkı</b> için ${Input.glyph('wheel')} tuşuna bas. Seçimini yapmak için tekrar bas.`, 6); },
   coachAim(dur = 5) { return this.coach('aim', Tr`<b>Nişan almak</b> için ${Input.glyph('aim')} basılı tut — atışların çok daha isabetli olur`, dur); },
   subtitle(name, text, dur = 3, self, hint) {
@@ -1254,8 +1255,25 @@ const UI = {
     c.lineWidth = 1.5; c.beginPath(); c.arc(C, C, R + 0.6, 0, TAU); c.stroke();
     c.strokeStyle = 'rgba(0,0,0,0.8)'; c.lineWidth = 1; c.beginPath(); c.arc(C, C, R2 + 0.4, 0, TAU); c.stroke();
     // yön harfleri her çizimde (drawBezel): 3B'de kadranla birlikte döner
-    this._bezel = { cv, key };
+    this._bezel = { cv, key, at: null };
     return cv;
+  },
+  /* kadranın radar tuvalinin çözünürlüğündeki kopyası ve dört yön harfi (daireleriyle): telefonda her çizimde 448 pikselden
+     küçültmek ve harf yazmak yerine hazır resim kopyalanır */
+  bezelAt(C, R) {
+    const art = this.bezelArt(C, R), B = this._bezel, k = this._rk || 2;
+    if (B.at && B.at.k === k) return B.at;
+    const n = Math.round(224 * k), cv = makeCanvas(n, n), q = cv.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(art, 0, 0, n, n);
+    const lt = [Tr('@pusula|K'), Tr('@pusula|D'), Tr('@pusula|G'), Tr('@pusula|B')], S = Math.ceil(14 * 2 * k);
+    const let4 = lt.map((t, i) => {
+      const lc = makeCanvas(S, S), c = lc.getContext('2d'); c.setTransform(2 * k, 0, 0, 2 * k, S / 2, S / 2);
+      c.font = 'bold 9px "IM Fell English SC", serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = i === 0 ? '#8e1b12' : '#1d150e'; c.beginPath(); c.arc(0, 0, 5.6, 0, TAU); c.fill();
+      if (i === 0) { c.strokeStyle = 'rgba(240,212,135,0.9)'; c.lineWidth = 0.8; c.stroke(); }
+      c.fillStyle = i === 0 ? '#fff3d6' : 'rgba(236,216,172,0.92)'; c.fillText(t, 0, 0.4);
+      return lc;
+    });
+    return (B.at = { k, cv, let4, w: S / (2 * k) });
   },
   /* Radarın keşfedilmemiş kısmı: büyük haritadaki gibi taranmış eski kâğıt (desen dünyaya sabit, radar kayınca
      taramalar da kayar); açılan yerin kıyısına yumuşak mürekkep gölgesi düşer */
@@ -1288,17 +1306,11 @@ const UI = {
   },
   drawBezel(c, C, R, edges) {
     c.save();
-    c.drawImage(this.bezelArt(C, R), 0, 0, 224, 224);
+    const A = this.bezelAt(C, R);
+    c.drawImage(A.cv, 0, 0, 224, 224);
     // yön harfleri: harfin altındaki çentikleri örten koyu (kuzeyde kırmızı) daire; 3B'de radarla birlikte döner
     const rot = typeof D3 !== 'undefined' && D3.radarRot ? D3.radarRot() : 0;
-    const lt = [Tr('@pusula|K'), Tr('@pusula|D'), Tr('@pusula|G'), Tr('@pusula|B')];
-    c.font = 'bold 9px "IM Fell English SC", serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    lt.forEach((t, i) => {
-      const a = i * Math.PI / 2 - Math.PI / 2 + rot, x = C + Math.cos(a) * (R + 5.6), y = C + Math.sin(a) * (R + 5.6);
-      c.fillStyle = i === 0 ? '#8e1b12' : '#1d150e'; c.beginPath(); c.arc(x, y, 5.6, 0, TAU); c.fill();
-      if (i === 0) { c.strokeStyle = 'rgba(240,212,135,0.9)'; c.lineWidth = 0.8; c.stroke(); }
-      c.fillStyle = i === 0 ? '#fff3d6' : 'rgba(236,216,172,0.92)'; c.fillText(t, x, y + 0.4);
-    });
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 - Math.PI / 2 + rot; c.drawImage(A.let4[i], C + Math.cos(a) * (R + 5.6) - A.w / 2, C + Math.sin(a) * (R + 5.6) - A.w / 2, A.w, A.w); }
     // uzaktaki hedefler bandın üzerinde
     for (const e of edges) {
       const x = C + Math.cos(e.a) * (R + 5.6), y = C + Math.sin(e.a) * (R + 5.6), r = e.q ? 7 + Math.sin(G.t * 5) * 0.8 : 6.2;
@@ -2037,7 +2049,7 @@ const UI = {
     // aynı kategorideki girdiler arasında geç: D-Pad ←/→ (kol), tekerlek ya da ←/→ (klavye)
     let cyc = 0;
     if (I.padTap(PS.LEFT)) cyc = -1; else if (I.padTap(PS.RIGHT)) cyc = 1;
-    if (typeof Touch !== 'undefined' && Touch.wheelCyc) { cyc = Touch.wheelCyc; Touch.wheelCyc = 0; }   // seçili dilime yeniden dokunuldu
+    if (typeof Touch !== 'undefined' && Touch.wheelCyc) { cyc = Touch.wheelCyc; Touch.wheelCyc = 0; }   // öbür yana kısa dokunuldu
     if (I.device === 'kb') { if (I.mouse.wheel) cyc = I.mouse.wheel > 0 ? 1 : -1; else if (I.keyTap('ArrowLeft')) cyc = -1; else if (I.keyTap('ArrowRight')) cyc = 1; }
     let changed = false;
     if (cyc) {
@@ -2049,7 +2061,7 @@ const UI = {
       }
     }
     // eşya kullan: ✕ (kol) / sol tık, Enter, Boşluk (klavye)
-    if (!G.wheelHold && page !== 0 && (I.padTap(PS.X) || I.justMouse[0] || I.keyTap('Enter', 'Space') || (typeof Touch !== 'undefined' && Touch.takeWheelUse()))) {
+    if (!G.wheelHold && page !== 0 && (I.padTap(PS.X) || I.justMouse[0] || I.keyTap('Enter', 'Space'))) {
       const e = this.wheelPickOf(page, sel);
       if (e) {
         if (page === 2) G.cancelWheel();
@@ -4661,12 +4673,9 @@ const GAME_VERSION = '0.9.0';
 /* Oyunun çevrimiçi rehberi (bozukartr/frontiersend deposu, GitHub Pages); ana menüdeki Wiki düğmesi açar */
 const WIKI_URL = 'https://bozukartr.github.io/frontiersend/';
 const I_WHEEL_HINT = (page) => {
-  if (Input.device === 'touch' && G.wheelHold) return page
+  if (Input.device === 'touch') return page
     ? Tr('Parmağını kaydırarak seç, bırakınca kullanılır. Ortada bırak: vazgeç. Öbür yana dokun: sıradaki.')
     : Tr('Parmağını kaydırarak seç, bırakınca kuşanılır. Ortada bırak: vazgeç. Öbür yana dokun: sıradaki.');
-  if (Input.device === 'touch') return page
-    ? Tr('Dilime dokunarak seç, tekrar dokunarak değiştir. Kullanmak için ortaya dokun.')
-    : Tr('Silahı seçip ortaya dokun. Üstten aletlere ve eşyalara geçebilirsin.');
   const pad = Input.device === 'pad';
   const labels = [Tr('Silahlar'), Tr('Eşyalar'), Tr('Aletler')];
   const tabs = pad ? Input.padGlyph(PS.R1) + ' ' + Tr('Sekme') :

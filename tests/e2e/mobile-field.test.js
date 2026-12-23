@@ -41,7 +41,8 @@ module.exports = {
         Touch.swipe = 1; frame(still); check(P.lockTarget === behind,'Uçtan başa dön');
         Touch.swipe = -1; frame(still); check(P.lockTarget === c,'Soldan sona dön');
         c.dead = true; frame(); check(P.lockTarget && P.lockTarget !== c && !no.includes(P.lockTarget),'Düşen hedefin yerine sıradaki');
-        c.dead = false; P.lockTarget = b; b.blocked = true; frame(); check(P.lockTarget !== b && !no.includes(P.lockTarget),'Görüş hattı kesildi');
+        c.dead = false; P.lockTarget = b; b.blocked = true; frame(); check(P.lockTarget === b,'Bir an siper arkasında kalan hedefte kilit düşmez');
+        for (let i=0; i<32; i++) frame(); check(P.lockTarget && P.lockTarget !== b && !no.includes(P.lockTarget),'Görüş hattı yarım saniye kesik: sıradaki düşman, kasabalı değil');
         b.blocked = false;
         Touch.press('aim'); check(!Touch.aimOn && !P.lockTarget && !Touch.act.aim,'Yeniden dokunmak bırakır');
         // Ateş düğmesini sürüklemek: parmağın yönündeki hedefe yapışır, 3B'de yön kameraya göre

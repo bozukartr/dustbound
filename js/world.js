@@ -776,6 +776,14 @@ class World {
     if (swim && (px - r < 0 || py - r < 0 || px + r >= WW * TS || py + r >= WH * TS)) return true;
     const D = this.dyn;
     if (D.length) for (let k = 0; k < D.length; k++) { const d = D[k]; if (px + r > d.x0 && px - r < d.x1 && py + r > d.y0 && py - r < d.y1) return true; }
+    // açık yer (sorguların çoğu): gövdenin ve komşu ağaç gövdelerinin değebileceği karoların hepsi boşsa engel yok. Yol arayan
+    // ve kaçan kalabalıkta bu sorgu karede binlerce kez çalışır
+    const S = this.solid, ax = (px - r - 4) >> 4, bx = (px + r + 4) >> 4, ay = (py - r - 12) >> 4, by = (py + r) >> 4;
+    if (ax >= 0 && ay >= 0 && bx < WW && by < WH) {
+      let any = 0;
+      for (let ty = ay; ty <= by && !any; ty++) for (let i = ty * WW + ax, e = ty * WW + bx; i <= e; i++) any |= S[i];
+      if (!any) return false;
+    }
     // köşe örneklemesi (gövde karoları hariç: onlar aşağıda daire–daire testiyle)
     const sp = (x, y) => { const s = this.solid[(y >> 4) * WW + (x >> 4)]; return s !== 5 && !(swim && s === 2) && !(climb && s === 4) && this.isSolidPx(x, y); };
     if (sp(px - r, py - r) || sp(px + r, py - r) || sp(px - r, py + r) || sp(px + r, py + r)) return true;
