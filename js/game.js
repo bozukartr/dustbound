@@ -275,6 +275,7 @@ const G = {
   resize() {
     this.hudScaleApply();
     const W = window.innerWidth, H = window.innerHeight;
+    this.winW = W; this.winH = H;   // her karede sormak, arayüz değiştiyse bütün sayfayı yerleştirir (js/nav.js, js/view3d.js)
     let s = this.settings.zoom || Math.max(2, Math.round(H / 270));
     if (W / s < 320) s = Math.max(1, Math.floor(W / 320));
     this.scale = s;

@@ -327,7 +327,7 @@ const Nav = {
     const off = G.state !== 'play' || !P || P.dead || G.cine || G.binoc || UI.isModal() || UI.state === 'fade' || UI.mapShown();
     const A = this._arr || (this._arr = {});
     const r = G.canvasRect(), kx = r.width / G.vw, Cm = G.cam;
-    const vw = innerWidth, vh = innerHeight;
+    const vw = G.winW || innerWidth, vh = G.winH || innerHeight;
     for (const k of ['q', 'wp']) {
       let tgt = null;
       if (!off) {

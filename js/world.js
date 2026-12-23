@@ -2955,15 +2955,25 @@ class World {
   /* Bekleyen bölgeleri süre payı (ms) içinde çizer; (cx, cy): bakılan karo. Bir bölge bittiyse true döner */
   /* en yakın n bölge hemen (oyuna girerken, perde açılmadan: radar ilk karede ayrıntılı) */
   mapNear(n, cx, cy) { for (; n > 0 && this._mapQ; n--) for (let k = 0; k < 999 && !this.mapFill(0, cx, cy) && this._mapQ; k++); }
-  mapFill(budget, cx, cy) {
-    const Q = this._mapQ; if (!Q) return false; const t0 = performance.now(); let any = false;
+  /* sıradaki bölgenin (süren ya da en yakın) bakılan yere uzaklığı, karo */
+  mapNext(cx, cy) {
+    const Q = this._mapQ; if (!Q) return Infinity; let bd = Infinity;
+    for (const k of Q.gen ? [Q.k] : Q.left) { const e = Math.hypot((k % 64 + 0.5) * MAPT - cx, ((k >> 6) + 0.5) * MAPT - cy); if (e < bd) bd = e; }
+    return bd;
+  }
+  /* lazy: biten bölge hemen işlenmez, on ikisi birden işlenir. Radar resmi kullanırken her değişiklik tarayıcıya bütün resmi
+     (telefonda 9 MB) kopyalatır */
+  mapFill(budget, cx, cy, lazy) {
+    const Q = this._mapQ; if (!Q) return false; const t0 = performance.now(), wait = Q.wait || (Q.wait = []); let any = false;
+    const flush = () => { while (wait.length) { const [img, x, y] = wait.pop(); this.mapPut(img, x, y); any = true; } };
+    if (!lazy) flush();
     do {
       if (!Q.gen) {
-        if (!Q.left.size) { this._mapQ = null; break; }
+        if (!Q.left.size) { flush(); this._mapQ = null; break; }
         let b = -1, bd = Infinity; for (const k of Q.left) { const e = Math.hypot((k % 64 + 0.5) * MAPT - cx, ((k >> 6) + 0.5) * MAPT - cy); if (e < bd) { bd = e; b = k; } }
         Q.left.delete(b); Q.k = b; const x = (b % 64) * MAPT, y = (b >> 6) * MAPT; Q.gen = this.mapRegion(x, y, Math.min(MAPT, WW - x), Math.min(MAPT, WH - y), 1);
       }
-      const r = Q.gen.next(); if (r.done) { this.mapPut(r.value, (Q.k % 64) * MAPT, (Q.k >> 6) * MAPT); Q.gen = null; Q.fresh = false; any = true; }
+      const r = Q.gen.next(); if (r.done) { wait.push([r.value, (Q.k % 64) * MAPT, (Q.k >> 6) * MAPT]); Q.gen = null; Q.fresh = false; if (!lazy || wait.length >= 12) flush(); }
     } while (performance.now() - t0 < budget);
     return any;
   }
@@ -2977,14 +2987,15 @@ class World {
     // su karelerinin kıyıya uzaklığı (0: kıyı, en fazla 6) — iki geçişli yaklaşık mesafe
     const X0 = Math.max(0, x0 - 8), Y0 = Math.max(0, y0 - 8), X1 = Math.min(WW, x0 + w + 8), Y1 = Math.min(WH, y0 + h + 8), RW = X1 - X0;
     const sd = new Uint8Array(RW * (Y1 - Y0));
-    for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) sd[(y - Y0) * RW + x - X0] = isWaterT(tile[y * WW + x]) ? 6 : 0;
+    // bölge bölge çizilirken (oyun sürerken) hiçbir adım kareyi uzatmasın: 48 satırda bir ara
+    for (let y = Y0; y < Y1; y++) { for (let x = X0; x < X1; x++) sd[(y - Y0) * RW + x - X0] = isWaterT(tile[y * WW + x]) ? 6 : 0; if ((y - Y0) % 48 === 47) yield; }
     for (let y = Math.max(1, Y0 + 1); y < Math.min(WH - 1, Y1); y++) {
       for (let x = Math.max(1, X0 + 1); x < Math.min(WW - 1, X1); x++) { const l = (y - Y0) * RW + x - X0; if (sd[l]) sd[l] = Math.min(sd[l], sd[l - 1] + 1, sd[l - RW] + 1); }
-      if ((y & 255) === 0) yield;
+      if ((y - Y0) % 48 === 47) yield;
     }
     for (let y = Math.min(WH - 2, Y1 - 2); y >= Math.max(1, Y0); y--) {
       for (let x = Math.min(WW - 2, X1 - 2); x >= Math.max(1, X0); x--) { const l = (y - Y0) * RW + x - X0; if (sd[l]) sd[l] = Math.min(sd[l], sd[l + 1] + 1, sd[l + RW] + 1); }
-      if ((y & 255) === 0) yield;
+      if ((y - Y0) % 48 === 47) yield;
     }
     // kâğıt lekeleri (düşük frekanslı gürültü), satır satır
     const nz = new Noise(this.seed + 901), XA = new Float64Array(w), XB = new Float64Array(w), PA = new Float64Array(w), PB = new Float64Array(w);

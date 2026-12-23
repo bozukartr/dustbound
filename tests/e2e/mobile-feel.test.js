@@ -36,9 +36,9 @@ module.exports = {
 
     await t.step('oyunda pencereler, harita ve düğmeler çentik ile alt çubuğun dışında', async () => {
       t.eq(await under(['#touch .tb', '.tn-button']), [], 'düğmeler');
-      for (const [ad, f] of [['çanta', () => UI.openSatchel()], ['günlük', () => UI.openJournal()], ['ayarlar', () => UI.openSettings(4)], ['duraklat', () => UI.openPause()]]) {
+      for (const [ad, f] of [['çanta', () => UI.openSatchel()], ['günlük', () => UI.openJournal()], ['ayarlar', () => UI.openSettings(4)], ['duraklat', () => UI.openPause()], ['rehber', () => UI.openWelcome()], ['işletme defteri', () => UI.openFirm()]]) {
         await p.evaluate(() => UI.closeAll()); await p.evaluate(f); await t.sleep(250);
-        t.eq(await under(['.panel:not(.pause)', '.panel .p-close', '.panel .p-foot > *', '.panel .p-title']), [], ad);
+        t.eq(await under(['.panel:not(.pause):not(.firmbook)', '.panel .p-close', '.panel .p-foot > *', '.panel .p-title', '.wl-go', '.fb-nav', '.fb-right']), [], ad);
       }
       await p.evaluate(() => { UI.closeAll(); UI.openMap(); }); await t.sleep(300);
       t.eq(await under(['#map-legend', '#map-me', '#map-hint', '#map-pins']), [], 'harita');
@@ -124,18 +124,20 @@ module.exports = {
       t.eq(r, [false, true, false, false], 'işlemci dolu: hayır; boş: evet; yavaşlayınca hayır; yeniden denemez');
     });
 
-    await t.step('genel harita: oyuna girince oyuncunun çevresi hazır; işlemci dolu olsa da dolar; sonuç tek seferde çizilenle aynı', async () => {
+    await t.step('genel harita: oyuna girince oyuncunun çevresi hazır; işlemci dolu olsa da çevre dolar, uzak bölgeler oyuncu dururken; sonuç tek seferde çizilenle aynı', async () => {
       const r = await p.evaluate(async () => {
         const W = G.world, P = G.player, o = {}, k = W.mapK; const bol = (q) => (Math.floor(P.y / TS / 256) * 64 + Math.floor(P.x / TS / 256));
         W.mapCanvas = null; W.buildMapImage(true); o.taslak = W._mapQ.left.size; W.mapNear(4, P.x / TS, P.y / TS); o.yakin = !W._mapQ.left.has(bol()); o.kalan = o.taslak - W._mapQ.left.size;
-        G.mobileBusy = true; const n0 = W._mapQ.left.size + (W._mapQ.gen ? 0.5 : 0); for (let i = 0; i < 400; i++) UI.mapTrickle(W); o.dolar = W._mapQ.left.size < n0; G.mobileBusy = false;
+        const js = G.jsMs, cek = (n) => { const a = W._mapQ.left.size; for (let i = 0; i < n; i++) { G.jsMs = G.mobileBusy ? 20 : 2; UI.mapTrickle(W); } return a - W._mapQ.left.size; };
+        W.mapCanvas = null; W.buildMapImage(true); G.mobileBusy = true; o.cevre = cek(900); o.uzakDolu = W.mapNext(P.x / TS, P.y / TS) > 330 && cek(400) === 0;
+        G.mobileBusy = false; UI._mapMv = performance.now(); o.uzakGiderken = cek(60); UI._mapMv = -1e9; UI._mapX = P.x; UI._mapY = P.y; o.uzakDururken = cek(120); G.jsMs = js;
         while (W._mapQ) W.mapFill(50, P.x / TS, P.y / TS);
         const w = W.mapCanvas.width, a = W.mapCanvas.getContext('2d').getImageData(0, 0, w, w).data; o.k = [k, W.mapK, w];
         // tek seferde çizilen, aynı ölçeğe bölge bölge küçültülerek
         const j = W.mapRegion(0, 0, 3072, 3072, 1); let v; do v = j.next(); while (!v.done); const c = document.createElement('canvas'); c.width = c.height = w; const x = c.getContext('2d'), s = document.createElement('canvas'); s.width = s.height = 3072; s.getContext('2d').putImageData(v.value, 0, 0);
         x.imageSmoothingEnabled = true; x.drawImage(s, 0, 0, w, w); const b = x.getImageData(0, 0, w, w).data; let f = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) f++; o.fark = f / (a.length / 4); return o;
       });
-      t.ok(r.taslak === 144 && r.yakin && r.kalan >= 4, 'oyuncunun çevresi', r); t.ok(r.dolar, 'dolu işlemcide de ilerler', r);
+      t.ok(r.taslak === 144 && r.yakin && r.kalan >= 4, 'oyuncunun çevresi', r); t.ok(r.cevre >= 1 && r.uzakDolu, 'dolu işlemcide yalnız çevre dolar', r); t.ok(r.uzakGiderken === 0 && r.uzakDururken > 0, 'uzak bölgeler oyuncu dururken', r);
       t.eq(r.k[2], r.k[1] * 3072, 'telefonda yarım ölçek'); t.ok(r.fark < 0.002, 'aynı resim', r);
     });
 

@@ -1829,11 +1829,15 @@ const UI = {
     if (G.waypoint) q = `<div class="mme-q"><i></i>${G.waypoint.n ? Tr`Hedef: ${escapeHtml(G.waypoint.n)}` : Tr('Hedef işareti')}<span>${fmtDist(dist(P.x, P.y, G.waypoint.x, G.waypoint.y))}</span></div>` + this.mapEta(G.waypoint.x, G.waypoint.y);
     return `<div class="mme-k">${Tr('Konumun')}</div><div class="mme-p">${t ? t.n : reg}</div>${t ? `<div class="mme-r">${reg}</div>` : ''}<div class="mme-t">${Icons.glyph(this.weatherGlyph(), '#efe6d2')}${this.weatherName()} • ${Math.round(G.feltTemp)}° • ${G.timeStr()} • ${G.dateStr()}</div>${q}`;
   },
-  /* Genel haritanın bölgeleri oyun sürerken: boş karelerde, işlemci hep doluysa on karede bir küçük bir pay (sırada kalıp radar taslakta kalmasın) */
+  /* Genel haritanın bölgeleri oyun sürerken. Oyuncunun çevresi (radar gösterir): boş karelerde, işlemci hep doluysa on karede bir. Uzak
+     bölgeler yalnız harita açılınca görünür: oyuncu dururken ve işlemci boşken dolar, giderken kareden pay almaz */
   mapTrickle(W) {
     const busy = G.jsMs >= 9 || (Touch.on && (G.mobileBusy || (typeof D3 !== 'undefined' && D3.streamStore && D3.streamStore().stats.pend)));
+    const P = G.player, cx = P.x / TS, cy = P.y / TS, far = W.mapNext(cx, cy) > 330;
+    if (Math.abs(P.x - (this._mapX || 0)) + Math.abs(P.y - (this._mapY || 0)) > 24) { this._mapX = P.x; this._mapY = P.y; this._mapMv = performance.now(); }
+    if (far && Touch.on && (busy || performance.now() - (this._mapMv || 0) < 1500)) return;
     if (busy && (this._mapSkip = (this._mapSkip || 0) + 1) < 10) return;
-    this._mapSkip = 0; W.mapFill(Touch.on ? 0.8 : 2.5, G.player.x / TS, G.player.y / TS);
+    this._mapSkip = 0; W.mapFill(Touch.on ? 0.8 : 2.5, cx, cy, far);
   },
   /* Çentik ve alt çubuk payı, piksel (tuvaldeki süsler ve düğme yerleri için; CSS'teki --sl, --sr, --st, --sb). iPhone payı açılıştan
      biraz sonra bildirebilir, telefon baş aşağı dönünce yan değiştirir: iki saniyede bir yeniden okunur, değiştiyse düğmeler yerleşir */

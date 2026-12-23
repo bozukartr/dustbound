@@ -2231,8 +2231,8 @@
      Saniyede ~15 kez ya da pencere kayınca yenilenir. */
   const DEC = { cv: null, ctx: null, x0: NaN, y0: NaN, t: 0, sig: -1, empty: false };
   function decals(g, sc, mx, my) {
-    // telefonun küçük görüntüsüne 640'lık tuval yeter (yüklenen bayt %60 az); büyük pencerede 1024
-    const N = Math.hypot(g.vw, g.vh / S.cam.st) + 128 <= 640 ? 640 : 1024, slow = Touch.on ? 1.8 : 1;
+    // tuval görünen alanın köşegeni kadar (64'ün katı): telefonda 1024 yerine 704, yüklenen bayt yarı yarıya az
+    const N = clamp(Math.ceil((Math.hypot(g.vw, g.vh / S.cam.st) + 128) / 64) * 64, 640, 1024), slow = Touch.on ? 1.8 : 1;
     if (!DEC.cv) { DEC.cv = document.createElement('canvas'); DEC.ctx = DEC.cv.getContext('2d'); }
     if (DEC.cv.width !== N) { DEC.cv.width = DEC.cv.height = N; DEC.x0 = NaN; DEC.empty = false; }
     const x0 = Math.round(mx / 64) * 64 - N / 2, y0 = Math.round(my / 64) * 64 - N / 2, now = performance.now();
@@ -2246,6 +2246,9 @@
     const moved = x0 !== DEC.x0 || y0 !== DEC.y0, age = now - DEC.t;
     if (!busy && DEC.empty) return [x0 - sc.OX, y0 - sc.OZ, N, N];   // boş doku: kamera kaysa da boş
     if (!moved && (age < 66 * slow || (age < 250 * slow && !anim && sig === DEC.sig && busy))) return [x0 - sc.OX, y0 - sc.OZ, N, N];
+    // telefonda (yavaş işlemci: bir yenileme ~10-20 ms) at ya da araba iz bırakırken saniyede en çok 4 kez; kare taşmasın. Tuval
+    // görünenden her yana 64 birim geniş: arada eski yerinde kalması görünmez
+    if (Touch.on && !anim && age < 240 && DEC.x0 === DEC.x0 && Math.max(Math.abs(x0 - DEC.x0), Math.abs(y0 - DEC.y0)) <= 64) return [DEC.x0 - sc.OX, DEC.y0 - sc.OZ, N, N];
     DEC.t = now; DEC.x0 = x0; DEC.y0 = y0; DEC.sig = sig; DEC.empty = !busy;
     const c = DEC.ctx, C = g.cam, sv = [C.ox, C.oy, g.vw, g.vh];
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, N, N);
@@ -2352,7 +2355,7 @@
     const st = g.settings, live = st.tone === 1, V = S.grade || (S.grade = [1, 1, 1, 0, 0, 0, 0]);
     V[0] = live ? 1 : 0.93; V[1] = live ? 1 : 0.96; V[2] = GFX.BRIGHT[st.bright] || 1; V[5] = V[6] = 0;
     if (st.vignette) {
-      const k = ds / g.scale, zo = g.camZoom && g.camZoom.out > 0 ? g.camZoom.out : 1, cw = innerWidth / 2, ch = innerHeight / 2;
+      const k = ds / g.scale, zo = g.camZoom && g.camZoom.out > 0 ? g.camZoom.out : 1, cw = (g.winW || innerWidth) / 2, ch = (g.winH || innerHeight) / 2;
       V[3] = (cw - (g.cvL || 0)) * k; V[4] = lh - (ch - (g.cvT || 0)) * k; V[5] = zo / (cw * Math.SQRT2 * k); V[6] = zo / (ch * Math.SQRT2 * k);
     }
     return V;
