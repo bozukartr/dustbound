@@ -2855,7 +2855,8 @@ const UI = {
           if (!sl._tickT || performance.now() - sl._tickT > 70) { sl._tickT = performance.now(); Audio_.ui('move'); }
         };
         if ((Touch.on || G.isMobile()) && k !== 'd3Sens') {
-          // Telefonun kendi kaydırıcısı dokunmayı, sürüklemeyi ve klavyeyi yönetir.
+          // Parmağı oyun izler: çubuğun her yerine dokunulur ya da sürüklenir. Tarayıcının kendi kaydırıcısı iPhone'da çubuğa
+          // dokunmayı saymaz, bir kez dokunulan topuzunu da bir daha sürükletmez (WebKit 266283); burada yalnız klavye ve ekran okuyucu içindir
           const ctl = sl.parentElement, label = row.querySelector('.pi-l').textContent;
           row.classList.add('st-touch-vol');
           const range = document.createElement('input');
@@ -2869,6 +2870,16 @@ const UI = {
           };
           range.oninput = update;
           range.onchange = () => { update(); G.saveSettings(); };
+          let d = null;   // dokunan parmak
+          const at = (x) => { const r = sl.querySelector('.st-sl-track').getBoundingClientRect(); if (r.width) { range.value = clamp(Math.round((x - r.left) / r.width * 20) * 5, 0, 100); update(); } };
+          sl.onpointerdown = (e) => { if (d) return; d = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false }; try { sl.setPointerCapture(e.pointerId); } catch (_) {} };
+          sl.onpointermove = (e) => {
+            if (!d || e.pointerId !== d.id || (!d.on && Math.abs(e.clientX - d.x) < 4)) return;
+            d.on = true; sl.classList.add('drag'); at(e.clientX);
+          };
+          // liste kaydırılırsa (pointercancel) değer değişmez
+          const end = (e) => { if (!d || e.pointerId !== d.id) return; const q = d; d = null; sl.classList.remove('drag'); if (e.type === 'pointerup') at(e.clientX); else if (!q.on) return; G.saveSettings(); };
+          sl.onpointerup = sl.onpointercancel = end;
           for (const d of [-1, 1]) {
             const b = el_('button', 'st-step', d < 0 ? '−' : '+');
             b.type = 'button';
