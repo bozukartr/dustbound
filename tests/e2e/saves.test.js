@@ -108,9 +108,9 @@ module.exports = {
         out.menu = seen(); UI.closeAll();
         // dosya sağlam ama yükleme yarıda hata verirse yükleme ekranında kalınmaz
         G.startPlay(); G.saveGame(true);
-        const ld = G.loadDev; G.loadDev = () => { throw new Error('deneme'); };
+        const ld = G.rebuildFog; G.rebuildFog = () => { throw new Error('deneme'); };   // bölümlere ayrılmayan çekirdek (js/game.js loadGame)
         let ok;
-        try { ok = await UI.loadSave(3, 'auto'); } finally { G.loadDev = ld; }
+        try { ok = await UI.loadSave(3, 'auto'); } finally { G.rebuildFog = ld; }
         out.thrown = Object.assign(seen(), { ok });
         UI.closeAll();
         return out;

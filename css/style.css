@@ -792,6 +792,10 @@ table.ctrl td.c-ps { color: #a8c0ff; }
 .mm-item.mini .mm-ic .ic { width: 1.05em; height: 1.05em; }
 .mm-item.mini.focus { color: #fff6e0; }
 .mm-foot { display: flex; align-items: center; gap: 4px; min-height: 1.7em; font-size: 0.98em; color: #c4b598; text-shadow: 0 1px 3px #000; }
+.mm-new { pointer-events: auto; cursor: pointer; display: inline-flex; align-items: center; gap: 10px; margin-left: 14px; padding: 5px 6px 5px 12px; border: 1px solid rgba(226, 182, 74, 0.65); background: rgba(20, 13, 8, 0.82); color: #f6e6c2; font: inherit; }
+.mm-new b { font-family: var(--sc); font-weight: normal; }
+.mm-new span { background: #a8140f; color: #fff; padding: 3px 10px; font-family: var(--sc); }
+.mm-new:hover, .mm-new:focus-visible { border-color: #ffe2a3; background: rgba(48, 30, 16, 0.92); }
 .mm-foot .mm-ver { margin-left: auto; font-family: var(--type); font-size: 0.78em; color: rgba(240, 224, 192, 0.6); letter-spacing: 1px; }
 /* Wiki düğmesi: sağ üst köşede, gökte */
 .mm-wiki { position: absolute; top: 3.6vh; right: 2.6vw; width: clamp(62px, min(10.4vh, 6vw), 132px); aspect-ratio: 1; cursor: pointer; z-index: 2; outline: none;
@@ -1512,6 +1516,11 @@ body.dbg-nohud #hud { display: none; }
 .sl-btn.focus { background: linear-gradient(90deg, rgba(168, 20, 15, 0.95), rgba(168, 20, 15, 0.75)); border-color: rgba(255, 220, 180, 0.7); color: #fff; }
 .sl-btn.focus span { color: #f0e0c8; }
 .sl-btn.del.focus b { color: #fff; }
+.sl-btn.keep { flex-direction: row; justify-content: center; padding: 3px 10px; }
+.sl-btn.keep b { font-size: 14px; }
+.sl-two { display: flex; gap: 5px; }
+.sl-two .sl-btn { flex: 1; }
+.pi-l small { display: block; font-family: var(--type); font-size: 0.72em; opacity: 0.72; margin-top: 1px; }
 @media (max-width: 800px) { .sl-thumb { width: 128px; height: 72px; } .sl-acts { width: 150px; } .sl-num { display: none; } }
 @media (min-height: 1000px) and (min-width: 1500px) {
   .panel.slots { width: min(1200px, 90vw); height: min(800px, 86vh); }
@@ -2292,3 +2301,9 @@ body.film #tale-card { z-index: 79; }
 .tale-book { columns: 2; column-gap: 40px; } .tale-n { break-inside: avoid; margin: 0 0 20px; } .tale-n h3 { margin: 0 0 4px; font: 21px var(--sc); color: var(--gold); letter-spacing: 0.6px; } .tale-n p { margin: 0 0 7px; font-size: 17px; line-height: 1.42; font-style: italic; color: #e6dcc6; }
 .tale-p { display: flex; flex-wrap: wrap; gap: 8px; } .tale-p button { padding: 7px 14px; font: 16px var(--serif); color: #33261a; background: #dccaa2; border: 0; cursor: pointer; } .tale-p button:hover { background: #efe3c6; }
 .tale-stone { text-align: center; font-size: 22px; line-height: 1.6; } @media (max-width: 760px) { .tale-book { columns: 1; } #tale-card { right: 12px; } }
+
+/* Telefon: kayıt ekranındaki küçük düğmeler parmak boyunda */
+@media (max-height: 560px) and (pointer: coarse) {
+  .sl-btn.keep, .sl-btn.del { padding: 9px 8px; }
+  .panel.slots .p-list { gap: 9px; }
+}

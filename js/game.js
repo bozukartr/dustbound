@@ -37,6 +37,7 @@ const G = {
 
   resetState() {
     this.wheelOpen = this.wheelHold = false; this.wheelStart = null;
+    this._saveMore = null; this._saveLost = null; this.loadNote = null;   // yüklenen kaydın tanınmayan ve açılamayan bölümleri
     this.ents = []; this.projs = []; this.trains = []; this.parts = new Particles();
     this.clock = 8 * 60; this.pace = 'normal'; this.difficulty = 'story';
     this.weather = { type: 'clear', t: 180, i: 0, cloud: 0, fogI: 0 };
@@ -299,6 +300,7 @@ const G = {
     this.seed = seed;
     this.pace = profile.pace; this.difficulty = profile.difficulty; this.background = profile.bg;
     this.slot = profile.slot || this.freeSlot() || 1;
+    SaveKeep.claim(this.slot);
     this.profile = profile;
     this.buildWorld(fixed);
     Underground.init(this);
@@ -412,7 +414,7 @@ const G = {
     this.noteBountyState();
     const data = {
       depths: this.depths, below: this.upB?.depth ? { level:this.upB.depth.level, origin:this.upB.depth.origin, litBefore:this.upB.depth.litBefore, lit:!!P.lantern } : null,
-      v: SAVE_V, mapId: this.world._mapId, mapProgress: this.mapProgress, clock: this.clock, pace: this.pace, difficulty: this.difficulty, background: this.background,
+      v: SAVE_V, mapId: this.world._mapId, bt: this.world._bt, mapProgress: this.mapProgress, clock: this.clock, pace: this.pace, difficulty: this.difficulty, background: this.background,
       profile: this.profile,
       player: { x: P.x, y: P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: !!P.riding },
       horse: h ? { breed: h.breed, name: h.name, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead, shod: h.shod } : null,
@@ -423,17 +425,24 @@ const G = {
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, memorials: this.memorials, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
       skiff: this.skiff, tale: this.saveTale(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
+    // bu sürümün tanımadığı bölümler (kayıt daha yeni bir sürümden) ve açılamayan bölümlerin ham hâli silinmez (js/savekeep.js)
+    for (const k in this._saveMore) if (!(k in data)) data[k] = this._saveMore[k];
+    if (this._saveLost) data.lost = this._saveLost; else delete data.lost;
     try {
+      const M = this.slotMetaAll(), raw = JSON.stringify(data);
+      SaveKeep.before(this.slot, kind, M);
       // masaüstünde yazım beklenmez (Platform.setLater): kayıt anında kare takılmaz
-      Platform.setLater(slotKey(this.slot, kind), JSON.stringify(data));
+      Platform.setLater(slotKey(this.slot, kind), raw);
       // küçük resim tuvalden okunur ve ekran kartının kareyi bitirmesini bekletir: oyun akarken yapılan sessiz kayıtta
       // (otomatik kayıt, hikâye adımı) alınmaz, yuvada önceki resim kalır, yenisi oyun durunca (menü açılınca, pencere arka
       // plana geçince, kapanırken) alınır (flushThumb). Elle kayıtta hemen alınır
-      const live = silent && this.state === 'play' && !UI.isModal() && !document.hidden, M = this.slotMetaAll();
+      const live = silent && this.state === 'play' && !UI.isModal() && !document.hidden;
       const meta = this.slotMetaNow(!live);
+      meta.savedAt = data.savedAt;
       if (live) { const old = M[this.slot] && M[this.slot][kind]; meta.thumb = old ? old.thumb : null; this._thumbDue = { n: this.slot, kind, savedAt: meta.savedAt }; }
       else this._thumbDue = null;
       this.writeSlotMeta(this.slot, kind, meta, M);
+      SaveKeep.saved(this.slot, kind, raw, data, meta);
       if (!silent) UI.feed(Tr`💾 ${this.slot}. yuvaya kaydedildi.`);
     } catch (e) { UI.feed(Tr('Kayıt başarısız: ') + e.message, 'warn'); }
   },
@@ -503,6 +512,7 @@ const G = {
   saveInfo() { const L = this.latestSave(); return L ? Object.assign({ slot: L.n, kind: L.kind }, L.meta) : null; },
   deleteSlot(n) {
     if (!n) return;
+    SaveKeep.forget(n);
     for (const kind of ['auto', 'manual']) Platform.remove(slotKey(n, kind));
     const M = this.slotMetaAll(); delete M[n];
     try { Platform.set(SLOT_META, JSON.stringify(M)); } catch (e) {}
@@ -516,21 +526,41 @@ const G = {
     this.loadErr = null;   // açılamazsa nedeni: 'bad' (dosya bozuk ya da yok), 'old' (eski sürüm) — UI.loadSave
     if (!L) { this.loadErr = 'bad'; return false; }
     let d;
-    try { d = JSON.parse(Platform.get(slotKey(L.n, L.kind))); } catch (e) { d = null; }
+    const text = Platform.get(slotKey(L.n, L.kind));
+    try { d = JSON.parse(text); } catch (e) { d = null; }
     if (!d || typeof d !== 'object') { this.loadErr = 'bad'; return false; }
     if (!(d.v >= SAVE_V)) { this.loadErr = 'old'; UI.feed(Tr('Bu kayıt oyunun eski bir sürümüne ait ve açılamıyor. Yeni bir hayata başla.'), 'warn'); return false; }
-    if (!d.mapId) { this.loadErr = 'map'; return false; }
     const before = this.state;
     if (before === 'play') this.state = 'loading';
     let fixed;
-    try { fixed = await FixedWorld.load(d.mapId); }
+    try { fixed = await FixedWorld.load(); }
     catch (e) { this.state = before; throw e; }
+    SaveKeep.loaded(L.n, L.kind); SaveKeep.claim(L.n);   // üstüne yazılmadan önceki hâli yedeklenir
     this.resetState();
     if (this.state !== 'menu') this.state = 'loading';   // oyun içinden yüklerken dünya kurulana dek döngü bekler (bkz. newGame)
     this.slot = L.n;
     this.seed = fixed.seed;
     Object.assign(this, { clock: d.clock, pace: d.pace });   // mevsim dünya kurulmadan bilinsin
     this.buildWorld(fixed);
+    /* Bölüm bölüm yükleme: bir bölüm bu sürümde açılamazsa kaydın geri kalanı yine açılır. Açılamayan bölümün ham hâli
+       kayıtta saklanır (d.lost); sonraki açılışlarda bölüm hâlâ boşsa yeniden denenir. Bu sürümün tanımadığı bölümler de
+       durur (_saveMore): eski kod yeni kaydın üstüne yazınca hiçbir şey silinmez */
+    const lost = d.lost || {}, bad = [];
+    const empty = (v) => !v || (Array.isArray(v) ? !v.length : Array.isArray(v.list) ? !v.list.length : typeof v === 'object' && Object.values(v).every(x => x === null || x === undefined));
+    for (const k in lost) if (empty(d[k])) { d[k] = lost[k]; delete lost[k]; }
+    const part = (k, fn, alt) => {
+      try { fn(); } catch (e) {
+        console.warn('kaydın bir bölümü açılamadı:', k, e); bad.push(k);
+        const o = JSON.parse(text), was = empty(o[k]) ? (o.lost || {})[k] : o[k];   // yükleyici veriyi değiştirmiş olabilir: dokunulmamış hâli
+        if (!empty(was)) lost[k] = was;
+        if (alt) try { alt(); } catch (x) { console.warn('bölüm sıfırdan da kurulamadı:', k, x); }
+      }
+    };
+    const more = this._saveMore = Object.assign({}, d); for (const k of ['lost', 'reveal', 'world', 'bt']) delete more[k];
+    // kayıt başka bir haritadan (js/world.json değişti): numaralar ve yerler yeni haritaya taşınır (js/savekeep.js SaveMove)
+    const moved = d.mapId !== this.world._mapId;
+    let same = true;
+    if (moved) same = SaveMove.run(d, this.world);
     Object.assign(this.mapProgress, d.mapProgress || {});
     Object.assign(this.depths, d.depths || {});
     Underground.init(this);
@@ -543,17 +573,19 @@ const G = {
     this.campCleared = d.campCleared || {}; this.robbed = d.robbed || {}; this.chestsOpened = d.chestsOpened || {}; this.graves = d.graves || {}; this.treasure = d.treasure; this.activeBounty = d.activeBounty; this.stash = d.stash || {};
     if (this.activeBounty) this.activeBounty.spawned = false;
     this.hints = d.hints || {}; this.pins = Array.isArray(d.pins) ? d.pins.filter(p => p && isFinite(p.x) && isFinite(p.y)).slice(0, MAP_PINS) : []; this.resMem = d.resMem || {}; this.fieldNotes = d.fieldNotes || {}; this.settlement = d.settlement || null; this.debugUsed = !!d.debugUsed; this.playtime = d.playtime || 0;
-    this.restoreMemorials(d.memorials || []);
+    part('memorials', () => this.restoreMemorials(d.memorials || []), () => this.restoreMemorials([]));
     this.world.harvested = new Map(d.harvested || []);
-    Woodcutting.restore(d.woodlots);
+    part('woodlots', () => Woodcutting.restore(d.woodlots));
     this.world.searched = new Map(d.searched || []); this.ruinNotes = d.ruinNotes || {};   // harabe ve ofislerde aranan eşyalar (js/ruins.js)
-    this.loadHeir(d.heir);   // Ashcombe yadigârları (js/heirlooms.js)
-    this.applyRuinState();
+    part('heir', () => this.loadHeir(d.heir), () => this.loadHeir(null));   // Ashcombe yadigârları (js/heirlooms.js)
+    part('ruinNotes', () => this.applyRuinState());
     for (const b of this.world.buildings) if (b.prop && this.props.includes(b.prop)) b.owned = true;
-    const bin = atob(d.reveal);
-    for (let i = 0; i < bin.length; i++) { const b = bin.charCodeAt(i); for (let k = 0; k < 8; k++) this.reveal[i * 8 + k] = (b >> k) & 1; }
+    part('reveal', () => { const bin = atob(d.reveal || ''); for (let i = 0; i < bin.length; i++) { const b = bin.charCodeAt(i); for (let k = 0; k < 8; k++) this.reveal[i * 8 + k] = (b >> k) & 1; } });
     this.rebuildFog();
     const p = d.player;
+    // bu sürümün tanımadığı eşya çantayı bozmasın; kayıtta ayrı durur, tanıyan sürümde çantaya döner
+    { const inv = p.inv || {}, x = d.invX || {}; for (const k in x) if (ITEMS[k]) { inv[k] = (inv[k] || 0) + x[k]; delete x[k]; } for (const k in inv) if (!ITEMS[k]) { x[k] = (x[k] || 0) + inv[k]; delete inv[k]; } p.inv = inv; if (Object.keys(x).length) more.invX = x; else delete more.invX; }
+    p.weapons = (p.weapons || []).filter(w => WEAPONS[w]); if (!WEAPONS[p.weapon]) p.weapon = 'fists'; if (!WEAPONS[p.lastWeapon]) p.lastWeapon = 'fists';
     const P = this.player = new Player(p.x, p.y, { name: p.name, look: p.look });
     Object.assign(P, { inv: p.inv, ammo: p.ammo, clip: p.clip, weapon: p.weapon, lastWeapon: p.lastWeapon, money: p.money, hp: p.hp, sta: p.sta, de: p.de, hunger: p.hunger, thirst: p.thirst, energy: p.energy, clean: p.clean, deCore: p.deCore, sick: p.sick, immuneT: p.immuneT || 0, painT: p.painT || 0, limberT: p.limberT || 0, coolT: p.coolT || 0, poison: p.poison || 0, poisonBy: p.poisonBy || null, faintCd: p.faintCd || 0, canteen: p.canteen, coat: p.coat, mask: p.mask || null, lastMask: p.lastMask || null, lantern: p.lantern });
     P.weapons = new Set(p.weapons);
@@ -566,39 +598,45 @@ const G = {
     // kayıttaki yer bir duvarın içine düştüyse (dünya üretimi değiştiyse) kasabada başla
     if (!d.below && this.world.blocked(P.x, P.y, 4, true, !p.riding)) { const t = this.nearestTown(P.x, P.y); P.x = t.spawn.x; P.y = t.spawn.y; }
     if (!this.romances || !Object.keys(this.romances).length) this.initRomances();
+    if (d.horse && !HORSE_BREEDS[d.horse.breed]) d.horse.breed = Object.keys(HORSE_BREEDS)[0];
     if (d.horse) {
       const h = new Horse(d.horse.x, d.horse.y, d.horse.breed, { owner: 'player', name: d.horse.name, look: d.horse.look, bond: d.horse.bond, hp: d.horse.hp });
       h.dead = d.horse.dead; h.shod = d.horse.shod;
       this.setHorse(h, true);
       if (p.riding && !h.dead) { h.x = P.x; h.y = P.y; P.mount(h, true); }
     }
-    this.loadCarry(d.carry);
+    part('carry', () => this.loadCarry(d.carry));
     // sonradan dikilen binalar (oyuncunun işletmeleri ve yapıları, kasabaların yeni binaları) kayıttaki numaralarıyla
     // sırayla dikilir: bina numaraları kayıttan kayda aynı kalır (bkz. js/devworld.js bqAdd)
     this._bq = [];
-    this.loadBiz(d.biz);
-    this.officeSyncAll();   // kendi işletmenin arka ofisi açık (js/ruins.js)
-    this.loadHomes(d.homes);
-    this.loadEstate(d.estate);
-    this.loadDev(d.dev);
-    this.bqFlush(); this._bq = null;
+    if (moved) part('homes', () => { SaveMove.lots(this, d.biz); SaveMove.homes(this, d.homes); });
+    part('biz', () => this.loadBiz(d.biz), () => { this.biz = []; });
+    part('biz', () => this.officeSyncAll());   // kendi işletmenin arka ofisi açık (js/ruins.js)
+    part('homes', () => this.loadHomes(d.homes), () => { this.homes = []; });
+    part('estate', () => this.loadEstate(d.estate), () => this.loadEstate(null));
+    part('dev', () => this.loadDev(d.dev), () => this.loadDev(null));
+    part('dev', () => this.bqFlush()); this._bq = null;
+    let paid = []; if (moved) part('biz', () => { paid = SaveMove.end(this); });
     // eski kayıtta oyuncu sonradan kurulan bir arka ofisin yerindeyse kapı açılır: içeride kilitli kalmaz, çıkınca kilitlenir
     { const ob = this.world.buildingAtPx(P.x, P.y); if (ob && ob.off && !ob.offOpen && this.inOfficeP(ob)) { ob.offOpen = true; this.world.buildingSolid(ob); } }
-    this.loadTycoon(d.tycoon);
-    this.loadInfl(d.infl);
-    this.loadGuards(d.guards);
-    this.loadLegends(d.legends);
+    part('tycoon', () => this.loadTycoon(d.tycoon), () => this.loadTycoon(null));
+    part('infl', () => this.loadInfl(d.infl), () => this.loadInfl(null));
+    part('guards', () => this.loadGuards(d.guards), () => { this.guards = []; });
+    part('legends', () => this.loadLegends(d.legends), () => this.loadLegends(null));
     this.pokerTables = d.poker || {};
-    this.loadHaul(d.haul);
-    this.bizReady();   // işletmelerin alanları, döşemesi ve tabelası; eski kayıt yeni düzene geçer
-    this.skiff = Harbor.load(d.skiff);
+    part('haul', () => this.loadHaul(d.haul), () => { this.haulers = []; this.raids = []; });
+    // işletmelerin alanları, döşemesi ve tabelası; eski kayıt yeni düzene geçer. Olmazsa işletmeler kapanır, ham hâli saklanır
+    part('biz', () => this.bizReady(), () => { this.biz = []; this.bizReady(); });
+    part('skiff', () => { this.skiff = Harbor.load(d.skiff); }, () => { this.skiff = null; });
     if (this.skiff?.aboard) P.ang = this.skiff.ang;
     // kurulu kamp, haydutların ele geçirdiği eski kamplar ve toplanan kamplar (kamp yerlerinin haydutları anlık görüntüde)
-    try { this.loadCamps(d.camps); } catch (e) { console.warn('kamplar yüklenemedi', e); }
+    part('camps', () => this.loadCamps(d.camps));
     // çevredeki dünya kaldığı gibi: NPC'ler, hayvanlar, arabalar, cesetler, yerdeki eşyalar
     try { this.loadEnts(d.world); } catch (e) { console.warn('dünya anlık görüntüsü yüklenemedi', e); }
-    this.hideout = d.hideout || null; this.placeHideout();
-    try { this.loadTale(d.tale, d); } catch (e) { console.warn('hikâye yüklenemedi', e); this.tale = null; }
+    this.hideout = d.hideout || null;
+    if (moved && !same && this.hideout) this.hideout = this.findHideout(this.nearestTown(this.hideout.x, this.hideout.y)) || this.hideout;
+    part('hideout', () => this.placeHideout(), () => { this.hideout = null; });
+    part('tale', () => this.loadTale(d.tale, d), () => { this.tale = null; });
     try { this.trainLoad(d.train); } catch (e) { console.warn('tren yolculuğu yüklenemedi', e); }
     if (d.below && !Underground.restore(this,d) && this.world.blocked(P.x,P.y,4,true,!p.riding)) {
       const t=this.nearestTown(P.x,P.y); P.x=t.spawn.x; P.y=t.spawn.y;
@@ -606,6 +644,10 @@ const G = {
     Platform.syncAchievements(this.achieved);
     this.startPlay();
     UI.feed(Tr('Kayıt yüklendi. Hoş geldin, ') + P.name + '.');
+    this._saveLost = Object.keys(lost).length ? lost : null;
+    this.loadNote = { moved, bad: [...new Set(bad)], paid };
+    if (bad.length) setTimeout(() => { if (this.state === 'play') UI.help(Tr('Kaydının bir bölümü bu sürümde açılamadı, geri kalanı yerinde. O bölüm silinmedi: sonraki güncellemede yeniden denenecek. Eski hâline Kayıt Yükle ekranındaki <b>Yedekler</b> düğmesinden de dönebilirsin.'), 14); }, 2500);
+    else if (moved) setTimeout(() => { if (this.state === 'play') UI.help(Tr('Oyunun haritası yenilendi. Hayatın yeni haritaya taşındı.') + (paid.length ? ' ' + Tr`Yeni haritada yeri olmayan işletmenin bedeli bankana yattı: <b>${fmtMoney(paid.reduce((a, b) => a + b, 0))}</b>.` : ''), 10); }, 2500);
     return true;
   },
 

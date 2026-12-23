@@ -19,6 +19,8 @@ window.addEventListener('load', () => {
   Touch.init();   // telefon ve tablet: dokunmatik düğmeler (ilk dokunuşta belirir)
   G.resetState();
   G.init();
+  Pwa.init();   // web: güncellemeler bütün olarak iner (js/pwa.js, sw.js)
+  SaveKeep.boot();   // kayıtların yedeği ve onarımı (js/savekeep.js)
   Audio_.prewarm();   // ses bağlamı şimdi kurulur: ilk tuşta menü takılmasın
   // her açılışta önce açılış videosu (video/intro.mp4), sonra ana menü
   Intro.play(() => {
