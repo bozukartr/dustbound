@@ -1909,7 +1909,9 @@
       // Eskiden sabit 14 ms'ydi ve bölünemeyen büyük bloklar onu da aşıp kareyi 20-50 ms'ye çıkarıyordu
       // yavaş işlemcide (telefon) karenin geri kalanından artan süreyle de sınırlıdır: kurulum kareyi taşırmaz
       const fm = g.frameMs || 16.7, left = fm * 0.85 - Math.max(0, (g.jsMs || 0) - (SC.stats.ms || 0));
-      const budget = film ? film.budget : visReady ? (pend.some(j => !j.ready && inV(j.x, j.y, mx, my, VR + 120)) ? clamp(Math.min(fm * 0.5, left), 2.5, 9) : clamp(Math.min(fm * 0.2, left), 1, 4)) : 600;
+      let budget = film ? film.budget : visReady ? (pend.some(j => !j.ready && inV(j.x, j.y, mx, my, VR + 120)) ? clamp(Math.min(fm * 0.5, left), 2.5, 9) : clamp(Math.min(fm * 0.2, left), 1, 4)) : 600;
+      // oyuncunun yanında değişen blok (toplanan ot, kesilen ağaç, evde konan eşya) beklemez: birkaç karede yenilenir
+      const j0 = pend[0]; if (!film && j0.stale && j0.ready && (j0.x - mx) ** 2 + (j0.y - my) ** 2 < 220 * 220) budget = Math.max(budget, clamp(fm * 0.35, 2.5, 6));
       for (const j of pend) {
         if (performance.now() - now > budget) break;
         try { if (!buildJob(gl, W, j, now + budget)) break; }
