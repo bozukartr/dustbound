@@ -1916,6 +1916,17 @@ body.touch .lt-sub { font-size: 13px; }
 body.touch .lt-sub::before, body.touch .lt-sub::after { width: 40px; margin: 0 8px; }
 body.touch #wheel { pointer-events: auto; touch-action: none; }
 body.touch #wheel .wh-tabs span { padding: 5px 10px; }
+/* Silah düğmesi basılıyken (js/touch.js wheelBegin): düğmeler gizli, dokunuşlar çarka değil #touch'a gelir; iki yarı da tam boy */
+body.touch.wheel-hold #wheel { pointer-events: none; }
+#touch.wheeling .tb, #touch.wheeling .tn-button, #touch.wheeling .t-stick, #touch.wheeling .tz-map { visibility: hidden; }
+#touch.wheeling .tz-l, #touch.wheeling .tz-r { top: 0; width: 50%; }
+#touch .t-sw { position: absolute; left: calc(var(--safe-l) + 14px); top: 50%; width: min(21vw, 178px); height: calc(var(--tk) * 74px); transform: translateY(-50%); box-sizing: border-box; display: none; align-items: center; justify-content: center; gap: 7px; pointer-events: none;
+  border: 1.5px solid rgba(201, 164, 92, 0.5); border-radius: calc(var(--tk) * 37px); background: rgba(14, 9, 6, 0.55); color: #f3e6c8; font-family: var(--sc); font-size: calc(var(--tk) * 12.5px); letter-spacing: 0; white-space: nowrap; }
+#touch.wheeling .t-sw { display: flex; }
+#touch.wh-l .t-sw { left: auto; right: calc(var(--safe-r) + 14px); }
+#touch .t-sw span { flex: 1; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+#touch .t-sw i { flex: none; width: 5px; height: 5px; background: var(--gold); transform: rotate(45deg); opacity: 0.7; }
+#touch .t-sw b { flex: none; width: calc(var(--tk) * 16px); text-align: center; font-size: calc(var(--tk) * 22px); line-height: 1; color: var(--gold); font-weight: normal; }
 @media (max-width: 780px), (max-height: 530px) {
   #wheel-hint { bottom: max(2.5vh, 4px + var(--sb)); font-size: clamp(10px, 1.7vw, 14px); white-space: normal; width: 96%; justify-content: center; text-align: center; }
 }

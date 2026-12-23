@@ -6,6 +6,7 @@
    dokunuşun ardından gelen taklit fare olayları ateş sayılmaz ve
    cihazı klavyeye çevirmez; Etkileşim düğmesinde o anki iş yazar; silah çarkı dokunarak kullanılır; pencerelerin alt
    simgelerine dokunulur; harita parmakla kıstırılınca yakınlaşır, dokunuş hedef koyar, basılı tutmak işaret adı sorar;
+   Silah düğmesi basılı tutulunca çark açık kalır (wheel*): parmak dilimi seçer, bırakınca kuşanılır, öbür yanda kaydırmak sekme değiştirir;
    Kontroller'de Dokunmatik sekmesi; dik tutulunca yön uyarısı. Masaüstünde (dokunmatik yok) düğmeler kurulmaz.
    3B bağlamı kopunca (telefonda uygulama arka plana geçince) çizici yeniden kurulur, ayar Melez'e dönmez.
    Ekran dolmasın: o an işe yaramayacak düğme görünmez (yumrukta Şarjör ve Dövüş, hedefsiz İş, gündüz Fener, seçeneksiz
@@ -331,6 +332,59 @@ module.exports = {
       await p.touchscreen.tap(8, H - 8);
       await frames(4);
       t.eq(await p.evaluate(() => G.wheelOpen), false, 'dışarı dokununca kapandı');
+    });
+
+    await t.step('Silah düğmesi basılı tutulunca çark açık kalır; aynı parmak dilimi seçer, bırakınca kuşanır, ortada bırakmak vazgeçer', async () => {
+      await p.evaluate(() => { G.player.weapons.add('knife'); G.player.weapons.add('cattleman'); G.player.equipWeapon('fists'); });
+      const c = await center('#touch [data-tb="wheel"]'), yon = (id) => p.evaluate((id) => { const N = WHEEL_SLOTS.length, i = WHEEL_SLOTS.findIndex(sl => sl.w.includes(id)), a = (i / N) * TAU - Math.PI / 2; return [i, Math.cos(a), Math.sin(a)]; }, id);
+      const [i, kx, ky] = await yon('knife');
+      await touch('touchStart', [[c[0], c[1], 1]]); t.eq(await p.evaluate(() => G.wheelOpen), false, 'basar basmaz açılmaz'); await t.sleep(350); await frames(3);
+      t.eq(await p.evaluate(() => [G.wheelOpen, G.wheelHold, Touch.vis, getComputedStyle(document.querySelector('#touch .tb-fire')).visibility]), [true, true, true, 'hidden'], 'çark açık, düğmeler gizli');
+      for (const k of [12, 28, 44]) { await touch('touchMove', [[c[0] + kx * k, c[1] + ky * k, 1]]); await frames(1); }
+      await frames(3); t.eq(await p.evaluate(() => [UI.wheelSelP[0], UI.wheelHover]), [i, true], 'parmağın yönündeki dilim');
+      // yön değişince seçim de değişir (taban parmağı izler)
+      const [i2, qx, qy] = await yon('cattleman'); for (const k of [0.3, 0.7, 1]) { await touch('touchMove', [[c[0] + (kx + (qx - kx) * k) * 44, c[1] + (ky + (qy - ky) * k) * 44, 1]]); await frames(1); }
+      await frames(3); t.eq(await p.evaluate(() => UI.wheelSelP[0]), i2, 'başka yöne kayınca başka dilim');
+      await touch('touchEnd', []); await frames(5);
+      t.eq(await p.evaluate(() => [G.wheelOpen, G.player.weapon, Touch.wh, document.querySelector('#touch').classList.contains('wheeling')]), [false, 'cattleman', null, false], 'bırakınca kuşanıldı');
+      await touch('touchStart', [[c[0], c[1], 1]]); await t.sleep(300); await touch('touchMove', [[c[0] + kx * 44, c[1] + ky * 44, 1]]); await frames(3); const b = await p.evaluate(() => [Touch.wh.x0, Touch.wh.y0]);
+      await touch('touchMove', [[b[0], b[1], 1]]); await frames(3); await touch('touchEnd', []); await frames(5);
+      t.eq(await p.evaluate(() => [G.wheelOpen, G.player.weapon]), [false, 'cattleman'], 'ortada bırakınca silah değişmez');
+    });
+    await t.step('çark basılıyken öbür yanda sağa ya da sola kaydırmak sekme değiştirir, dokunmak aynı türde sıradakine geçer; yürüyen parmak yürümeyi sürdürür', async () => {
+      const c = await center('#touch [data-tb="wheel"]'), Y = H * 0.6, sayfa = () => p.evaluate(() => UI.wheelPage);
+      const kay = async (x0, x1) => { await touch('touchStart', [[c[0], c[1], 1], [x0, Y, 2]]); for (let k = 1; k <= 4; k++) await touch('touchMove', [[c[0], c[1], 1], [x0 + (x1 - x0) * k / 4, Y, 2]]); await touch('touchEnd', [[x1, Y, 2]]); await frames(3); };   // touchEnd: kalkan parmak
+      await touch('touchStart', [[c[0], c[1], 1]]); await t.sleep(300); await frames(2); t.eq(await sayfa(), 0, 'Silahlar');
+      await kay(100, 170); t.eq(await sayfa(), 1, 'sağa kaydır: Eşyalar'); await kay(170, 100); t.eq(await sayfa(), 0, 'sola: Silahlar'); await kay(170, 100); t.eq(await sayfa(), 2, 'sola: Aletler');
+      t.eq(await p.evaluate(() => [...document.querySelectorAll('.t-sw span')].map(n => n.textContent)), ['Eşyalar', 'Silahlar'], 'kaydırma alanında komşu sekmeler');
+      await kay(100, 170); await p.evaluate(() => { G.player.weapons.add('schofield'); });
+      const [ax, ay] = await p.evaluate(() => { const i = WHEEL_SLOTS.findIndex(sl => sl.w.includes('cattleman')), a = (i / WHEEL_SLOTS.length) * TAU - Math.PI / 2; UI.renderWheel(); return [Math.cos(a), Math.sin(a)]; }), m = [c[0] + ax * 40, c[1] + ay * 40, 1];
+      await touch('touchMove', [m]); await frames(3); const sec = () => p.evaluate(() => UI.wheelPickOf(0, UI.wheelSelP[0]).id), n = await p.evaluate(() => UI.wheelEntries(0, UI.wheelSelP[0]).length), a = await sec();
+      await touch('touchStart', [m, [120, Y, 2]]); await touch('touchEnd', [[120, Y, 2]]); await frames(3); const b = await sec(); t.ok(n > 1 && a !== b, 'aynı türde sıradaki', { n, a, b });
+      await touch('touchEnd', []); await frames(5); t.eq(await p.evaluate(() => [G.wheelOpen, G.player.weapon]), [false, b], 'sıradaki silah kuşanıldı');
+      // yürürken: sol parmak çubukta, sağ parmak çarkta
+      await touch('touchStart', [[120, H - 100, 2]]); await touch('touchMove', [[190, H - 100, 2]]); await frames(4); const run = await p.evaluate(() => Input.axes[0]);
+      await touch('touchStart', [[190, H - 100, 2], [c[0], c[1], 1]]); await t.sleep(300); await frames(2); const ic = await p.evaluate(() => [G.wheelOpen, Input.axes[0], UI.wheelPage]);
+      await touch('touchMove', [[250, H - 100, 2], [c[0], c[1], 1]]); await frames(3); const kaydi = await sayfa(); await touch('touchEnd', [[c[0], c[1], 1]]); await frames(5);
+      const son = await p.evaluate(() => [G.wheelOpen, Input.axes[0], !!Touch.stick]); await touch('touchEnd', []); await frames(3);
+      t.ok(run > 0.5 && ic[0] && ic[1] === run && ic[2] === 0 && kaydi === 1, 'çark açıkken aynı yöne yürür, aynı parmak sekme kaydırır', { run, ic, kaydi }); t.ok(!son[0] && son[1] > 0.5 && son[2], 'kapanınca çubuk sürer', son);
+      t.eq(await p.evaluate(() => [Input.axes[0], Touch.stick]), [0, null], 'parmak kalkınca durur');
+      // pencere odağı kaybolunca (arama geldi) seçmeden kapanır
+      const w0 = await p.evaluate(() => G.player.weapon); await touch('touchStart', [[c[0], c[1], 1]]); await t.sleep(300); await touch('touchMove', [[c[0], c[1] - 44, 1]]); await frames(3); await p.evaluate(() => Touch.reset()); await frames(4); await touch('touchEnd', []); await frames(3);
+      t.eq(await p.evaluate(() => [G.wheelOpen, G.wheelHold, G.player.weapon, Touch.vis]), [false, false, w0, true], 'seçmeden kapandı');
+      // solak düzen: düğme solda, sekmeler sağda kaydırılır; Aletler'de bırakınca kullanılır
+      await p.evaluate(() => { G.settings.tkLeft = true; Touch.layout(); G.player.addItem('lantern', 1, true); G.player.lantern = false; }); await frames(2);
+      const s = await center('#touch [data-tb="wheel"]'); await touch('touchStart', [[s[0], s[1], 1]]); await t.sleep(300); await frames(2);
+      const yan = async (x0, x1) => { await touch('touchStart', [[s[0], s[1], 1], [x0, Y, 2]]); for (let k = 1; k <= 4; k++) await touch('touchMove', [[s[0], s[1], 1], [x0 + (x1 - x0) * k / 4, Y, 2]]); await touch('touchEnd', [[x1, Y, 2]]); await frames(3); return sayfa(); };
+      t.eq([await yan(200, 130), await yan(W - 100, W - 170)], [0, 2], 'yalnız öbür yarı sayılır, sola: Aletler');
+      const [fx, fy] = await p.evaluate(() => { const S = UI.wheelSlots(2), i = S.findIndex(q => q.includes('lantern')), a = (i / S.length) * TAU - Math.PI / 2; return [Math.cos(a), Math.sin(a)]; });
+      await touch('touchMove', [[s[0] + fx * 44, s[1] + fy * 44, 1]]); await frames(3); await touch('touchEnd', []); await frames(5); t.eq(await p.evaluate(() => [G.wheelOpen, G.player.lantern]), [false, true], 'fener yakıldı');
+      await p.evaluate(() => { G.settings.tkLeft = false; Touch.layout(); G.player.lantern = false; G.player.heldTool = null; G.player.equipWeapon('knife'); UI.wheelSelP[2] = 0; }); await frames(2);
+    });
+    await t.step('kısa dokunuşla açılan çarkta da yana kaydırmak sekme değiştirir', async () => {
+      await tap('#touch [data-tb="wheel"]'); await frames(3); t.eq(await p.evaluate(() => [G.wheelOpen, G.wheelHold]), [true, false], 'çark açık kaldı');
+      await touch('touchStart', [[W / 2, H / 2, 1]]); for (let k = 1; k <= 4; k++) await touch('touchMove', [[W / 2 + k * 25, H / 2, 1]]); await touch('touchEnd', []); await frames(3);
+      t.eq(await p.evaluate(() => [G.wheelOpen, UI.wheelPage]), [true, 1], 'Eşyalar'); await p.touchscreen.tap(8, H - 8); await frames(4); t.eq(await p.evaluate(() => G.wheelOpen), false, 'kapandı'); await p.evaluate(() => { G.player.weapons.delete('schofield'); G.player.equipWeapon('knife'); });
     });
 
     await t.step('aletler sekmesine, fenere ve merkeze dokunarak kullanma', async () => {

@@ -4661,6 +4661,9 @@ const GAME_VERSION = '0.9.0';
 /* Oyunun çevrimiçi rehberi (bozukartr/frontiersend deposu, GitHub Pages); ana menüdeki Wiki düğmesi açar */
 const WIKI_URL = 'https://bozukartr.github.io/frontiersend/';
 const I_WHEEL_HINT = (page) => {
+  if (Input.device === 'touch' && G.wheelHold) return page
+    ? Tr('Parmağını kaydırarak seç, bırakınca kullanılır. Ortada bırak: vazgeç. Öbür yana dokun: sıradaki.')
+    : Tr('Parmağını kaydırarak seç, bırakınca kuşanılır. Ortada bırak: vazgeç. Öbür yana dokun: sıradaki.');
   if (Input.device === 'touch') return page
     ? Tr('Dilime dokunarak seç, tekrar dokunarak değiştir. Kullanmak için ortaya dokun.')
     : Tr('Silahı seçip ortaya dokun. Üstten aletlere ve eşyalara geçebilirsin.');
