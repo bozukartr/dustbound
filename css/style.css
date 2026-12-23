@@ -2197,11 +2197,12 @@ body.touch .lt-name { font-size: clamp(19px,5vh,28px); letter-spacing: 2px; }
 .tn-panel .tn-pin h3, .tn-panel .tn-news h3 { color: #edc574; }
 .tn-panel .hl-more { display: block; font-size: 12px; color: #ddc395; }
 
-/* Mobil ses ayarları: pirinç göstergenin üzerinde yerel dokunma alanı. */
+/* Mobil ses ayarları: göstergenin 44 piksellik alanı parmağı izler (js/ui.js); yerel kaydırıcı yalnız klavye ve ekran okuyucu için. */
 .st-row.st-touch-vol { padding: 2px 12px; gap: 8px; }
 .st-touch-vol .st-ctl { gap: 6px; flex: 0 1 68%; min-width: 0; }
-.st-touch-vol .st-slider { flex: 1; min-width: 0; height: 44px; }
-.st-touch-vol input[type=range] { position: absolute; inset: 0 -8px; width: calc(100% + 16px); height: 100%; margin: 0; opacity: 0; touch-action: none; }
+.st-touch-vol .st-slider { flex: 1; min-width: 0; height: 44px; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.st-touch-vol .st-slider > * { pointer-events: none; }
+.st-touch-vol input[type=range] { position: absolute; inset: 0 -8px; width: calc(100% + 16px); height: 100%; margin: 0; opacity: 0; }
 .st-touch-vol .st-slider:focus-within { outline: 1px solid var(--brass-hi); outline-offset: -1px; border-radius: 6px; }
 .st-touch-vol .st-step { flex: 0 0 44px; height: 44px; padding: 0; border: 1px solid #c9a45c88; border-radius: 7px;
   color: #f2d498; background: #241a10bb; font: 22px/1 system-ui; touch-action: manipulation; }

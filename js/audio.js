@@ -455,8 +455,7 @@ const Audio_ = {
     const el = new window.Audio();
     el.preload = 'none';
     const t = { el, key, vol: 0, fade: 0, target: 0, gain: null, filter: null, routed: false, failed: false, busy: false };
-    el.addEventListener('error', () => { t.failed = true; t.busy = false; });
-    el.addEventListener('ended', () => { t.busy = false; if (t.onEnd) t.onEnd(); });
+    this.trackOn(t);
     if (this.ctx && /^https?:$/.test(location.protocol)) {
       try {
         const src = this.ctx.createMediaElementSource(el);
@@ -464,10 +463,34 @@ const Audio_ = {
         if (lowpass) { const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 18000; f.Q.value = 0.5; src.connect(f); node = f; t.filter = f; }
         const g = this.ctx.createGain(); g.gain.value = 0; node.connect(g); g.connect(this.rec);
         t.gain = g; t.routed = true;
+        if (this.fixedVol()) { t.an = this.ctx.createAnalyser(); t.an.fftSize = 2048; src.connect(t.an); }
       } catch (e) { t.routed = false; }
     }
     this.tr[key] = t;
     return t;
+  },
+  trackOn(t) {
+    const el = t.el, me = (f) => () => { if (t.el === el) f(); };   // yerine çözülmüş parça geçtiyse eski öğe dinlenmez
+    el.addEventListener('error', me(() => { t.failed = true; t.busy = false; }));
+    el.addEventListener('ended', me(() => { t.busy = false; if (t.onEnd) t.onEnd(); }));
+  },
+  /* iPhone ve iPad'de öğenin kendi ses düzeyi salt okunurdur: ses ayarı yalnız kazanç düğümünden geçen sese işler */
+  fixedVol() {
+    if (this._fix === undefined) { const a = new window.Audio(); try { a.volume = 0.5; } catch (e) {} this._fix = Math.abs(a.volume - 0.5) > 0.01; }
+    return this._fix;
+  },
+  /* Öyle bir telefonda çalan parçanın sesi düğümlere hiç ulaşmıyorsa (Safari'nin bazı sürümlerinde parça ayardan bağımsız çalar ya da
+     hiç duyulmaz) parça çözülüp bağlamın içinden çalınır. Dosyalarda tam sessizlik yoktur: üç saniyelik sıfır yeterli kanıttır */
+  trackWatch(t, dt) {
+    if (!t.an || t.el.paused || !t.busy || this.ctx.state !== 'running') { t.dead = 0; return; }
+    if ((t.wt = (t.wt || 0) + dt) < 0.5) return;
+    const d = t.wt, c = t.el.currentTime, go = c !== t.lastC; t.wt = 0; t.lastC = c; if (!go) return;
+    const b = this._watch || (this._watch = new Float32Array(2048)); t.an.getFloatTimeDomainData(b);
+    t.dead = b.some(v => v !== 0) ? 0 : (t.dead || 0) + d;
+    if (t.dead < 3) return;
+    const old = t.el, src = old.dataset.src; t.an = null; t.el = new BufEl(this, t.filter || t.gain); t.el.loop = old.loop; this.trackOn(t);
+    old.pause(); old.removeAttribute('src'); try { old.load(); } catch (e) {}
+    this.startEl(t, src, c);
   },
   startEl(t, src, offset) {
     const el = t.el;
@@ -658,6 +681,7 @@ const Audio_ = {
     const gT = T.el.dataset.src === this.FILES.menu ? this.GAIN.menu : this.mode === 'menu' ? this.GAIN.theme : this.GAIN.themePlay;   // menüden oyuna geçince tema bir anda kısılmaz, birkaç saniyede iner
     this.gThm = this.gThm === undefined ? gT : this.gThm + (gT - this.gThm) * Math.min(1, dt * 0.55);
     this.applyTrack(T, T.fade * this.gThm * this.cmV);
+    this.trackWatch(P, dt); this.trackWatch(T, dt);
     if (hush && T.busy && !T.el.paused && this.cmV < 0.01) { T.el.pause(); T.busy = false; T.held = true; }
   },
   playSeq(name) {
@@ -705,6 +729,32 @@ const Audio_ = {
   },
   stopSeq() { if (this.seq) { this.seq.alive = false; clearTimeout(this.seq.timer); this.seq = null; } this.pendingMusic = null; },
 };
+
+/* <audio> öğesinin oyunun kullandığı kadarı, çözülmüş sesle (Audio_.trackWatch). Telefonda 24 kHz çözülür: parça başına 15-37 MB */
+class BufEl {
+  constructor(A, out) { this.A = A; this.out = out; this.dataset = {}; this.loop = false; this.paused = true; this.ended = false; this.readyState = 1; this.muted = false; this.pos = 0; this.on = {}; }
+  addEventListener(k, f) { (this.on[k] = this.on[k] || []).push(f); }
+  fire(k) { for (const f of this.on[k] || []) f(); }
+  set src(u) { this.cut(); this.url = u; this.buf = null; this.pos = 0; this.ended = false; }
+  get src() { return this.url; }
+  get duration() { return this.buf ? this.buf.duration : NaN; }
+  get currentTime() { const t = this.node ? this.pos + this.A.ctx.currentTime - this.t0 : this.pos; return this.buf && this.loop ? t % this.buf.duration : t; }
+  set currentTime(v) { const on = !!this.node; this.cut(); this.pos = v; if (on) this.run(); }
+  cut() { const n = this.node; if (!n) return; this.pos = this.currentTime; this.node = null; n.onended = null; try { n.stop(); } catch (e) {} n.disconnect(); }
+  run() {
+    const c = this.A.ctx, n = c.createBufferSource(); n.buffer = this.buf; n.loop = this.loop; n.connect(this.out);
+    n.onended = () => { if (this.node !== n) return; this.node = null; this.pos = 0; this.paused = this.ended = true; this.fire('ended'); };
+    this.t0 = c.currentTime; this.pos %= this.buf.duration; this.node = n; n.start(0, this.pos);
+  }
+  play() {
+    const u = this.url; this.paused = this.ended = false;
+    const go = () => { if (this.url === u && !this.paused && !this.node) this.run(); };
+    if (this.buf) { go(); return Promise.resolve(); }
+    return fetch(u).then(r => r.arrayBuffer()).then(ab => this.A.dec(ab, '__vo_muzik')).then((b) => { if (this.url === u) { this.buf = b; go(); } }).catch((e) => { if (this.url === u) this.fire('error'); });
+  }
+  pause() { this.paused = true; this.cut(); }
+}
+
 
 /* ==========================================================
    Örnek tabanlı ses motoru
