@@ -647,7 +647,7 @@ void main(){ vec2 uv = gl_FragCoord.xy / uRes, c0 = uv - 0.5; vec2 ca = c0 * dot
       for (let j = 0; j < i; j++) { gl.activeTexture(gl.TEXTURE0 + j); gl.bindTexture(gl.TEXTURE_2D, null); }
     };
     let cur = FB.a, oth = FB.b; const swap = () => { const x = cur; cur = oth; oth = x; };
-    pass(R.pFxaa, cur.f, w, h, { uTex: R.tComp }, (U) => { gl.uniform1f(U.uAmt, 1); gl.uniform4f(U.uTone, 1, 1, 1, 0); });   // oyunun telefon tonu burada uygulanmaz
+    pass(R.pFxaa, cur.f, w, h, { uTex: R.tComp }, (U) => { gl.uniform1f(U.uAmt, 1); gl.uniform4f(U.uTone, 1, 1, 1, 0); gl.uniform3f(U.uMatA, 1, 1, 1); gl.uniform3f(U.uMatB, 0, 0, 0); });   // oyunun telefon tonu burada uygulanmaz
     if (L.dof > 0 && this.q.dof) {
       const mx = L.dofMax * h / 816;
       pass(PR.half, FB.h1.f, FB.h1.w, FB.h1.h, { uTex: cur.t }, (U) => gl.uniform4f(U.uDof, L.focus, L.dof * h * 0.012, mx, L.dofPad));

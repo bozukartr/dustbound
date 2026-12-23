@@ -1220,6 +1220,7 @@ precision highp float;
 uniform sampler2D uTex;
 uniform vec2 uRes;
 uniform float uAmt;
+uniform vec3 uMatA, uMatB;   // sinematikten dönüşte oyunun rengi filminkinden başlar (js/film.js devir): c * A + B
 uniform vec4 uTone, uVig;   // telefon: ton (doygunluk, karşıtlık, parlaklık, açık) ve köşe karartması burada, sayfada değil
 out vec4 o;
 void put(vec3 c){
@@ -1228,7 +1229,7 @@ void put(vec3 c){
     if (uVig.z > 0.0) c *= 1.0 - 0.5 * clamp((length((gl_FragCoord.xy - uVig.xy) * uVig.zw) - 0.55) / 0.45, 0.0, 1.0);
     c = clamp(c, 0.0, 1.0);
   }
-  o = vec4(c, 1.0);   // sinematikte ışık 1'i aşar: kırpılmaz
+  o = vec4(c * uMatA + uMatB, 1.0);   // sinematikte ışık 1'i aşar: kırpılmaz
 }
 float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
 void main(){
@@ -1785,7 +1786,7 @@ void main(){
       // 3) birleştirme: yumuşatma kapalıysa doğrudan tuvale, açıksa dokuya (4. geçiş kenarları yumuşatıp tuvale yazar)
       if (FM) FM.auxPass(this, env, LVP);
       const grade = view.grade || null;   // [ton ×4, köşe karartması ×4] (js/view3d.js): son geçişte uygulanır
-      gl.bindFramebuffer(gl.FRAMEBUFFER, soft > 0 || FM || grade ? this.cFB : null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, soft > 0 || FM || grade || view.match ? this.cFB : null);
       gl.viewport(0, 0, lw, lh);
       gl.disable(gl.DEPTH_TEST);
       const pc = FM ? FM.pComp : this.pComp, UC = pc.U;
@@ -1828,7 +1829,7 @@ void main(){
       for (let i = 0; i < 4; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); }
       if (FM) { FM.post(this, env, t); this.stats.ms = performance.now() - t0; this.stats.draws = draws; return; }
       // 4) kenar yumuşatma (FXAA): birleştirilmiş görüntüden tuvale
-      if (soft > 0 || grade) {
+      if (soft > 0 || grade || view.match) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, lw, lh);
         const pf = this.pFxaa, UF = pf.U;
@@ -1837,6 +1838,7 @@ void main(){
         gl.uniform2f(UF.uRes, lw, lh);
         gl.uniform1f(UF.uAmt, soft > 0 ? 0.6 + 0.4 * soft : 0);
         if (grade) { gl.uniform4f(UF.uTone, grade[0], grade[1], grade[2], 1); gl.uniform4f(UF.uVig, grade[3], grade[4], grade[5], grade[6]); } else gl.uniform4f(UF.uTone, 1, 1, 1, 0);
+        const mt = view.match; gl.uniform3fv(UF.uMatA, mt ? mt.a : [1, 1, 1]); gl.uniform3fv(UF.uMatB, mt ? mt.b : [0, 0, 0]);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.bindTexture(gl.TEXTURE_2D, null);
         draws++;

@@ -358,6 +358,7 @@ const UI = {
     this.toastPump();
   },
   toastPump() {
+    if (Film.hand) { if (!this._toastH) { this._toastH = true; Film.settled().then(() => { this._toastH = false; this.toastPump(); }); } return; }   // sinematikten dönülürken bildirim çıkmaz
     const Q = this.toastQ, touch = Input.device === 'touch';
     while (Q && Q.length && this.el.toasts.querySelectorAll('.toast:not(.out)').length < (touch ? 1 : 2)) {
       const { title, sub, kind, key } = Q.shift();
@@ -2648,7 +2649,7 @@ const UI = {
       { n: Tr('@ayar|Genel'), g: 'gear', rows: [
         ['lang', 'Dil / Language', 'lang', Tr('Oyunun dili. Menüler, diyaloglar ve bütün metinler hemen değişir.')],
         ['shake', Tr('Ekran Sarsıntısı'), 'bool', Tr('Silah sesi, patlama ve darbelerde kameranın sarsılması. Baş dönmesi yapıyorsa kapat.')],
-        ['fps', Tr('FPS Göster'), 'bool', Tr('Ekranın köşesinde saniyedeki kare sayısını ve oyunun kare başına işlemci süresini (ms) gösterir. FPS düşük ama süre kısaysa yük ekran kartındadır. Melez çizimde parantez içinde sürenin dökümü yazar: 2D çizim, GL komutları ve ekran kartının kareyi bitirmesini bekleme.')],
+        ['fps', Tr('FPS Göster'), 'bool', Tr('Ekranın köşesinde saniyedeki kare sayısını ve oyunun kare başına işlemci süresini (ms) gösterir. FPS düşük ama süre kısaysa yük ekran kartındadır.')],
         ['guideNew', Tr('Yeni Hayatta Rehber'), 'bool', Tr('Her yeni hayatın başında, varış sinematiğinden sonra hoş geldin rehberi açılır. Duraklat menüsünden her zaman açabilirsin.')],
       ] },
       { n: Tr('Ses'), g: 'note', rows: [
@@ -2668,13 +2669,13 @@ const UI = {
         ['meters', Tr('Göstergeler'), 'opt', Tr('Gerektiğinde: radarın yayındaki halkalar (sağlık, dayanıklılık, odak ve ihtiyaçlar) doluyken söner; azalınca, değişince, çatışmada, nişan alırken ve genişletilmiş HUD\'da görünür. Her Zaman: hepsi hep ekranda.')],
       ] },
       { n: Tr('Grafik'), g: 'sun', rows: [
-        ['gfxPreset', Tr('Hazır Ayar'), 'opt', Tr('Bütün grafik ayarlarını tek seçimle kurar. Düşük: zayıf bilgisayarlar ve tümleşik ekran kartları için; Melez yarım çözünürlükte, gölge, parlama, bulut ve süslemeler kapalı. Orta: yarım çözünürlük, sade gölge ve temel efektler. Yüksek: oyunun tam görünümü. Ultra: daha ince güneş gölgesi ve daha çok parçacık. Aşağıdan tek bir ayarı değiştirince seviye Özel olur.')],
+        ['gfxPreset', Tr('Hazır Ayar'), 'opt', Tr('Bütün grafik ayarlarını tek seçimle kurar. Düşük: zayıf bilgisayarlar ve tümleşik ekran kartları için; yarım çözünürlükte, gölge, parlama, bulut ve süslemeler kapalı. Orta: yarım çözünürlük, sade gölge ve temel efektler. Yüksek: oyunun tam görünümü. Ultra: daha ince güneş gölgesi ve daha çok parçacık. Aşağıdan tek bir ayarı değiştirince seviye Özel olur.')],
         ['_hDraw', Tr('Çizim'), 'hdr'],
         ['gfx', Tr('Çizim Yöntemi'), 'opt', Tr('3B (varsayılan): dünya üç boyutlu çizilir; fare kamerayı döndürür ve nişanı taşır, radar kamerayla döner. Melez: iki kat piksel ayrıntısı, güneşe göre gölgeler, duvarda duran gece ışıkları, ışıyan pencereler ve fenerler. Klasik: eski düz çizim; zayıf bilgisayarlar için daha hafif. Ekran kartı 3B çizimi desteklemiyorsa oyun Melez çizime (o da açılamazsa Klasik çizime) geçer.')],
-        ['hyRes', Tr('Çözünürlük'), 'opt', Tr('Melez ve 3B çizimin ekrana çizildiği yoğunluk. Tam: dünya pikseli başına 2x2 piksel; pikseller daha ince, ışık, gölge ve dış hatlar daha keskin, kamera yarım piksel adımlarla kayar. Yarım: dünya pikseli başına 1 piksel; ekran kartının işi dörtte bire iner, kare sayısı en çok bu ayarla artar.'), 'hy3'],
+        ['hyRes', Tr('Çözünürlük'), 'opt', Tr('Dünyanın ekrana çizildiği yoğunluk. Tam: dünya pikseli başına 2x2 piksel; pikseller daha ince, ışık, gölge ve dış hatlar daha keskin, kamera yarım piksel adımlarla kayar. Yarım: dünya pikseli başına 1 piksel; ekran kartının işi dörtte bire iner, kare sayısı en çok bu ayarla artar.'), 'hy3'],
         ['smooth', Tr('Yumuşatma'), 'opt', Tr('3B görüntünün yumuşaklığı. Hafif: ışık tonları arasında yumuşak geçiş, daha hafif titreşim deseni ve dış hatlar, yumuşak gölge kenarı ve kenar tırtıklarının yumuşatılması; piksel görünümü korunur. Güçlü: tonlar daha akıcı, titreşim ve dış hatlar daha silik, gölge kenarı daha geniş. Kapalı: keskin piksel görünümü (eski çizim).'), 'd3'],
         ['fpsCap', Tr('Kare Hızı Sınırı'), 'opt', Tr('Saniyede en çok kaç kare çizileceği. Sınırsız: ekranın tazeleme hızı kadar. 60\'ı tutturamayan bilgisayarda 30 seçmek, 30 ile 50 arasında dalgalanan kare hızından daha akıcı görünür; dizüstünde pil ve ısı da azalır.')],
-        ['gpu', Tr('Ekran Kartı'), 'opt', Tr('Oyunun çizileceği ekran kartı. Otomatik, varsa güçlü (harici) kartı kullanır. Dizüstünde tasarruflu (tümleşik) kart pili uzatır ama Melez çizimde kare sayısı düşer.')],
+        ['gpu', Tr('Ekran Kartı'), 'opt', Tr('Oyunun çizileceği ekran kartı. Otomatik, varsa güçlü (harici) kartı kullanır. Dizüstünde tasarruflu (tümleşik) kart pili uzatır ama kare sayısı düşer.')],
         ['_hLight', Tr('Işık ve Gölge'), 'hdr'],
         ['shadows', Tr('Güneş Gölgeleri'), 'opt', Tr('Binaların, ağaçların ve kayaların güneşe göre düşen gölgesi. Düşük: daha kaba adımlarla, daha ucuz. Ultra: daha ince kenar ve en uzun gölgeler. Kapalı: gölge hesaplanmaz; canlılar yalnızca ayak dibinde küçük bir gölge bırakır.')],
         ['ao', Tr('Ortam Gölgesi'), 'tog', Tr('Duvar diplerinde, köşelerde ve dar aralıklarda hafif kararma. Sahneye derinlik katar.'), 'hy'],
@@ -2722,6 +2723,8 @@ const UI = {
       if (t === 'opt') return `<div class="st-seg">${OPTL[k].map((o, i) => `<span class="${i === (v === undefined ? 1 : v) ? 'on' : ''}" data-v="${i}">${o}</span>`).join('')}</div>`;
       return `<span class="st-link">${Icons.glyph('pad', 'currentColor')} ›</span>`;
     };
+    // eski çizimler kapalıyken (GFX.OLD) çizim yöntemi seçilmez, yalnız Melez'e ait satırlar ve çizim etiketleri görünmez
+    if (!GFX.OLD) for (const T of TABS) T.rows = T.rows.filter(r => r[0] !== 'gfx' && r[4] !== 'hy').map(r => (r[4] ? r.slice(0, 4) : r));
     // yalnızca Melez (satırın 5. öğesi 'hy') ya da yalnızca 3B çizimde ('d3') etkili ayar: öbür çizimde soluk görünür,
     // yan panel söyler
     const hyOnly = (row) => (row[4] === 'hy' && !G.hybridOn()) || (row[4] === 'd3' && G.settings.gfx !== 2) || (row[4] === 'hy3' && !G.hybridOn() && G.settings.gfx !== 2);
@@ -2917,7 +2920,8 @@ const UI = {
         : Tr('Seçilen kart kullanılamadı; sistem ya da tarayıcı başka kartı seçti.'));
     }
     if (!launch && D.cards.length !== 1) N.push(Tr('Tarayıcı bu seçimi her zaman uygulamayabilir.'));
-    if (D.soft && !G.hybridOn()) N.push(Tr('Ekran kartı kullanılamadığı için Melez çizim kapalı.'));
+    if (!GFX.OLD && G.settings.gfx !== 2) N.push(Tr('Ekran kartı 3B çizimi açamadı; oyun yedek çizimle sürüyor. Ekran kartı sürücüsünü güncellemek sorunu çözebilir.'));
+    if (GFX.OLD && D.soft && !G.hybridOn()) N.push(Tr('Ekran kartı kullanılamadığı için Melez çizim kapalı.'));
     return `<div class="st-gpu">${L.map(x => `<div>${x}</div>`).join('')}${N.map(x => `<div class="st-gpu-n">${x}</div>`).join('')}</div>`;
   },
   /* Masaüstünde kart değiştiyse ayarlardan çıkarken sorulur: kaydedip yeniden başlat (Steam'de kapat; Steam'den açılır) */

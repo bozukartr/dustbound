@@ -21,7 +21,8 @@ for (const lang of ['tr', 'en']) {
   for (const sex of ['m', 'f']) {
     G.player.look.sex = sex;
     const add = (g, k, w, t) => { t = tSex(t); const id = lang + '|' + w + '|' + t + (w === 'P' ? sex : ''); if (seen[id]) { if (!seen[id].sex.includes(sex)) seen[id].sex += sex; return; } out.push(seen[id] = { g, k, w, lang, sex, t, key: Audio_.voiceKey(t) }); };
-    for (const x of ['Bu topraklar kimseye söz vermez.', 'Bazen bir at verir. Bazen bir isim.', 'Gerisini sen kurarsın.']) add('acilis', 'a', 'S', Tr(x));
+    // açılış filmi: satırlar sahnenin kendisinden (js/story_film.js). Atlı, genç Silas'tır: aynı ses, başka yönerge (konuşma adı acilisA)
+    for (const l of Film.make('acilis', {}).lines) add(l.who === 'S' || l.who === 'S2' ? 'acilisA' : 'acilis', 'a', { S: 'S', S2: 'S', C: 'T', C2: 'T', R: 'R', X: 'C', W: 'N' }[l.who] || 'S', l.text);
     for (const k in TALE_SAY) add('say', k, 'S', TALE_SAY[k]());
     for (const k in TALE_AFTER) add('after', k, 'S', TALE_AFTER[k]());
     add('uyanis', 'nefes', 'M', Tr('Nefes al. Bir daha. Güzel.'));

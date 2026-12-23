@@ -336,6 +336,37 @@ module.exports = {
       t.ok(r.accent, 'dörtnalada son vuruş vurgulu', r);
       t.eq(r.stop, 0, 'duran at ses çıkarmaz');
     });
+    await t.step('sinematikte oyunun müziği susar: gitar ve tema söner, film boyunca yeni parça başlamaz; bitince tema kaldığı yerden sürer', async () => {
+      const r = await p.evaluate(() => {
+        const A = Audio_, keep = { mode: A.mode, phase: A.phase, th: A.tr && A.tr.theme, pl: A.pianoLevel }, up = (s) => { for (let k = 0; k < s * 20; k++) A.update(0.05); }, out = {};
+        A.tr = A.tr || {}; const el = { paused: true, dataset: {}, loop: false, currentTime: 0, readyState: 4, duration: 180, volume: 1, n: 0, play() { this.paused = false; this.n++; return Promise.resolve(); }, pause() { this.paused = true; } };
+        const T = A.tr.theme = { el, key: 'theme', vol: 0, fade: 0, target: 0, routed: false, failed: false, busy: false };
+        // gitar çalarken film açılır
+        A.mode = 'explore'; A.phase = { k: 'guitar', until: A.clock + 60 }; A.playSeq('explore'); out.g0 = !!A.seq; A.pianoLevel = 1;
+        A.cineHush(); out.g1 = !!A.seq; up(3); A.cineStart({ wind: 0.1 }); out.yeni = false; for (let k = 0; k < 300; k++) { up(1); if (A.seq || T.busy) out.yeni = true; } out.pia = A.tr.piano ? A.tr.piano.fade : 0; A.pianoLevel = 0;
+        A.cineEnd(); up(5); out.son = !!A.seq; up(90); out.geri = !!A.seq; A.stopSeq();
+        // tema çalarken film açılır
+        A.phase = { k: 'theme' }; up(12); out.t0 = [T.vol, el.paused]; const n0 = el.n; el.currentTime = 41;
+        A.cineHush(); const v = []; for (let k = 0; k < 40; k++) { up(0.05); v.push(T.vol); } out.jump = Math.max(...v.map((x, i) => (i ? v[i - 1] - x : 0))); up(3); out.t1 = [T.vol, el.paused]; up(200); out.t2 = [T.vol, el.paused, el.n - n0];
+        A.cineEnd(); up(8); out.t3 = [T.vol, el.paused, el.n - n0, el.currentTime, A.phase.k];
+        // filmin kendi müziği: kısıldıktan sonra yükselir, film bitince oyunda sürer
+        A.cineHush(); A.cineStart({}, { start: 0 }); up(4); const m0 = T.vol; A.cineTheme(0.5, 0.9, 3); up(9); out.f = [m0, T.vol, el.paused]; A.cineEnd(); up(3); out.f2 = [T.vol, el.paused];
+        // menünün kendi parçası: oyuna geçince söner; açılış filminin teması ise oyunda sürer; menüye dönünce tema söner, menü parçası baştan girer
+        const src = () => (el.dataset.src === A.FILES.menu ? 'menü' : el.dataset.src === A.FILES.theme ? 'tema' : '?'), top = () => { let m = 0, o = T.vol; for (let k = 0; k < 240; k++) { up(0.05); m = Math.max(m, Math.abs(T.vol - o)); o = T.vol; } return m; };
+        A.stopMusic(); up(12); A.playMusic('menu'); out.mj = top(); out.m1 = [src(), el.loop, el.paused, T.vol]; A.playMusic('explore'); out.mj = Math.max(out.mj, top()); out.m2 = [el.paused, T.vol, A.phase.k];
+        A.playMusic('menu'); up(12); A.cineHush(); A.cineStart({}, { start: 0 }); up(4); out.m3 = [src(), el.paused, T.vol]; A.cineTheme(0, 0.9, 5); up(8); A.cineEnd(); A.playMusic('explore'); up(6); out.m4 = [src(), el.loop, el.paused, T.vol];
+        A.playMusic('menu'); out.mj = Math.max(out.mj, top()); out.m5 = [src(), el.loop, el.paused, T.vol];
+        A.stopSeq(); A.tr.theme = keep.th; A.mode = keep.mode; A.phase = keep.phase; A.pianoLevel = keep.pl; if (!keep.th) delete A.tr.theme; A.cineOn = false; return out;
+      });
+      t.ok(r.g0 && !r.g1, 'gitar film açılınca susar', r); t.ok(!r.yeni && r.pia < 0.01, 'beş dakikalık sahnede yeni parça ve piyano yok', r); t.ok(!r.son && r.geri, 'gitarın sırası bir süre sonra yeniden gelir', r);
+      t.ok(r.t0[0] > 0.3 && !r.t0[1], 'tema oyunda çalıyordu', r); t.ok(r.jump < 0.1 && r.t1[0] < 0.01 && r.t1[1], 'tema basamaksız söner ve durur', r); t.ok(r.t2[0] < 0.01 && r.t2[1] && r.t2[2] === 0, 'film boyunca susar', r);
+      t.ok(r.t3[0] > 0.3 && !r.t3[1] && r.t3[2] === 1 && r.t3[3] === 41 && r.t3[4] === 'theme', 'film bitince kaldığı yerden sürer', r);
+      t.ok(r.f[0] < 0.01 && r.f[1] > 0.25 && !r.f[2] && r.f2[0] > 0.25 && !r.f2[1], 'filmin kendi müziği duyulur ve oyuna taşar', r);
+      const fs = require('fs'), path = require('path'), M = await p.evaluate(() => Audio_.FILES); for (const f of [M.menu, M.theme, ...M.piano]) t.ok(fs.existsSync(path.join(__dirname, '..', '..', f)), f + ' var');
+      t.ok(r.m1[0] === 'menü' && r.m1[1] && !r.m1[2] && Math.abs(r.m1[3] - 0.45) < 0.03, 'menüde menünün parçası döngüyle çalar', r); t.ok(r.m2[0] && r.m2[1] < 0.01 && r.m2[2] === 'quiet', 'oyuna geçince söner', r);
+      t.ok(r.m3[0] === 'menü' && r.m3[1] && r.m3[2] < 0.01, 'açılış filminde menünün parçası susar', r); t.ok(r.m4[0] === 'tema' && !r.m4[1] && !r.m4[2] && r.m4[3] > 0.25, 'filmin teması oyunda sürer', r);
+      t.ok(r.m5[0] === 'menü' && r.m5[1] && !r.m5[2] && r.m5[3] > 0.3, 'menüye dönünce menü parçası yeniden gelir', r); t.ok(r.mj < 0.1, 'hiçbir geçişte ses basamaklı değişmez', r);
+    });
     await t.step('ıslık spamı: 3 sn içinde tekrar ıslık ve kişneme olmaz', async () => {
       const r = await p.evaluate(async () => {
         const w = Audio_.whistle, n = Audio_.neigh; let W = 0, N = 0;

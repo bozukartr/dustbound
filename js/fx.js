@@ -21,13 +21,17 @@ const GFX_PRESETS = [
   { hyRes: 0, shadows: 3, ao: 1, lightN: 2, lightOcc: 1, bloom: 1, clouds: 1, weather: 1, parts: 2, tracks: 1, smoke: 1, sway: 1, ambient: 1, grade: 1, vignette: 1 },
 ];
 const GFX = {
+  /* Eski çizimler (Melez: js/hybrid.js, Klasik: 2B) oyundan kaldırıldı, dünya hep 3B çizilir. Kodları durur: geri getirmek için
+     OLD: true yeterlidir (Ayarlar'da Çizim Yöntemi satırı ve yalnız Melez'e ait ayarlar yeniden görünür, oyuncunun seçimi
+     korunur). Kapalıyken de ekran kartı 3B'yi hiç açamazsa oyun kararmasın diye yedek olarak onlarla çizilir (js/view3d.js) */
+  OLD: false, OLD_KEYS: ['ao', 'lightOcc'],
   CUSTOM: 4,
   LIGHTS: [6, 10, 16],                        // ışık sayısı (Melez: ışık geçişi, Klasik: ışık lekeleri)
   PARTS: [[0.4, 320], [1, 700], [1, 1400]],   // parçacık: doğma oranı ve aynı anda en çok
   BRIGHT: [0.8, 0.9, 1, 1.1, 1.2],            // parlaklık çarpanı
   FPS: [0, 144, 120, 60, 30],                 // kare hızı sınırı (0: sınırsız)
   /* seçili değerlerin uyduğu hazır seviye; uymuyorsa Özel */
-  presetOf(S) { const i = GFX_PRESETS.findIndex(P => GFX_KEYS.every(k => S[k] === P[k])); return i < 0 ? this.CUSTOM : i; },
+  presetOf(S) { const K = this.OLD ? GFX_KEYS : GFX_KEYS.filter(k => !this.OLD_KEYS.includes(k)), i = GFX_PRESETS.findIndex(P => K.every(k => S[k] === P[k])); return i < 0 ? this.CUSTOM : i; },
   apply(S, i) { if (GFX_PRESETS[i]) Object.assign(S, GFX_PRESETS[i]); S.gfxPreset = this.presetOf(S); },
   /* kayıtlı ayarlar yüklenince: eski "Görsel Efektler: Sade" (fxq 1) Orta seviyeye taşınır, eksik değerler varsayılan kalır */
   migrate(S, saved) {
@@ -218,8 +222,8 @@ const FX = {
       k.wet = false;
       if (G.settings.tracks) this.trackStep(e, k, kind);
     }
-    // nefes buharı
-    if (!wet && cold > 0 && !W.indoorPx(e.x, e.y) && !(e === G.player && G.insideB)) {
+    // nefes buharı (filmde yok: yakın planda ağız yerine göğüs hizasında duruyordu)
+    if (!wet && cold > 0 && !(typeof Film !== 'undefined' && Film.on) && !W.indoorPx(e.x, e.y) && !(e === G.player && G.insideB)) {
       k.br -= dt * (spd > 70 ? 2 : 1);
       if (k.br <= 0) {
         k.br = rnd(2.1, 2.9);

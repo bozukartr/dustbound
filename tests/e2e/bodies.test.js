@@ -36,10 +36,11 @@ module.exports = {
       t.ok(!/3B çizim kapatıldı/.test(boot.toast), 'oyuncu seçmediği için bildirim yok', boot);
       t.eq(boot.smooth, 1, 'yumuşatma varsayılanı Hafif');
       const r = await p.evaluate(() => {
-        // eski kayıt: Melez seçili ve gfxV yok → bir kez 3B; Klasik seçen Klasik'te kalır
+        // Klasik ve Melez oyundan kaldırıldı: ikisini seçmiş olan da 3B'de açılır, ayarda satır yok. Kod durur: GFX.OLD ile seçim geri gelir
         const keep = Platform.get(SET_KEY), out = {};
         Platform.set(SET_KEY, JSON.stringify({ gfx: 0 })); G.loadSettings(); out.mel = [G.settings.gfx, G.settings.gfxAuto, G.settings.gfxV];
-        Platform.set(SET_KEY, JSON.stringify({ gfx: 1 })); G.loadSettings(); out.kla = [G.settings.gfx, G.settings.gfxV];
+        Platform.set(SET_KEY, JSON.stringify({ gfx: 1 })); G.loadSettings(); out.kla = [G.settings.gfx, G.settings.gfxAuto];
+        Platform.set(SET_KEY, JSON.stringify({ gfx: 1, gfxV: 1, gfxAuto: false })); GFX.OLD = true; G.loadSettings(); out.old = [G.settings.gfx, G.settings.gfxAuto]; UI.openSettings(3); out.oldOpts = [...document.querySelectorAll('.st-row[data-k="gfx"] .st-seg span')].map(s => s.textContent); UI.closeAll(); GFX.OLD = false;
         Platform.set(SET_KEY, keep); G.loadSettings();
         UI.openSettings(3);
         out.opts = [...document.querySelectorAll('.st-row[data-k="smooth"] .st-seg span')].map(s => s.textContent);
@@ -48,9 +49,10 @@ module.exports = {
         return out;
       });
       t.eq(r.mel, [2, true, 1], 'eski Melez ayarı 3B\'ye geçti');
-      t.eq(r.kla, [1, 1], 'Klasik seçimi korundu');
+      t.eq(r.kla, [2, true], 'Klasik seçmiş olan da 3B\'de oynar');
+      t.eq([r.old, r.oldOpts], [[1, false], ['Melez', 'Klasik', '3B']], 'eski çizimler açılırsa (GFX.OLD) seçim ve satır geri gelir');
       t.eq(r.opts, ['Kapalı', 'Hafif', 'Güçlü'], 'Grafik sekmesinde Yumuşatma: Kapalı, Hafif, Güçlü');
-      t.eq(r.gfxOpts, ['Melez', 'Klasik', '3B'], 'çizim yöntemleri');
+      t.eq(r.gfxOpts, [], 'çizim yöntemi seçilmez');
     });
 
     await t.step('3B çizim üç yumuşatma kademesinde hatasız; yumuşatmada kenar geçişi çizilir', async () => {

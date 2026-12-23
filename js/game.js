@@ -121,6 +121,7 @@ const G = {
         if (!s.gfxV) { if (!s.gfx) { s.gfx = 2; s.gfxAuto = true; } s.gfxV = 1; }
         Object.assign(this.settings, s);
       }
+      if (!GFX.OLD) { this.settings.gfx = 2; this.settings.gfxAuto = true; }   // Klasik ya da Melez seçmiş olan da 3B'de oynar
       GFX.migrate(this.settings, s);
     } catch (e) {}
     // masaüstünde geçerli olan, bu açılışta uygulanan ekran kartı tercihidir (desktop.json)
@@ -185,7 +186,7 @@ const G = {
     if (low) {
       if (fps >= 24) return;
       // en düşük seviyede de yavaş: en hafif çizim önerilir (çizim yöntemi oyuncunun seçimidir, kendiliğinden değişmez)
-      if (S.gfx !== 1) UI.feed(Tr('Oyun hâlâ yavaşsa Ayarlar → Grafik → Çizim Yöntemi: Klasik en hafif çizimdir.'));
+      if (GFX.OLD && S.gfx !== 1) UI.feed(Tr('Oyun hâlâ yavaşsa Ayarlar → Grafik → Çizim Yöntemi: Klasik en hafif çizimdir.'));
       S.gfxMobile = false; this.saveSettings(); return;
     }
     GFX.apply(S, cur - 1);
@@ -359,8 +360,9 @@ const G = {
     };
     // her yeni hayatta sinematikten hemen sonra kısa rehber açılır (Ayarlar'dan ya da rehberden kapatılabilir);
     // kapanınca hikâye ya da ipuçları başlar
-    if (this.settings.guideNew !== false && !window.__testNoGuide) setTimeout(() => { if (this.state === 'play' && !UI.isModal()) UI.openWelcome(() => setTimeout(hints, 600)); else hints(); }, tale && !window.__testNoCine ? 5000 : 700);   // hikâyede açılışın son sözü ve müziği sönsün
-    else setTimeout(hints, 1200);
+    const seen = Film.settled();   // film görüntüsü oyuna tam eriyince
+    if (this.settings.guideNew !== false && !window.__testNoGuide) seen.then(() => setTimeout(() => { if (this.state === 'play' && !UI.isModal()) UI.openWelcome(() => setTimeout(hints, 600)); else hints(); }, tale && !window.__testNoCine ? 3400 : 700));   // hikâyede açılışın son sözü ve müziği sönsün
+    else seen.then(() => setTimeout(hints, 1200));
     this.saveGame(true);
   },
   /* Geçmişin başlangıç çantası (karakter ekranı da bunu gösterir) */
@@ -703,6 +705,7 @@ const G = {
         if (this.world && this.player && (this.state === 'play' || this.state === 'dead' || this.state === 'faint') && !UI.mapShown()) this.render(dt + (this._wheelDt || 0));
         else if (this.state === 'menu' && !UI.loadOn) { if (FX.drunkCss) FX.clearCss(); UI.menuBg(dt); }
         this._wheelDt = 0;
+        Film.handTick(this);   // sinematikten dönüş: film görüntüsü oyunun çizilen karelerinin üstünden kalkar
       } else this._wheelDt = (this._wheelDt || 0) + dt;
       // köşe karartması: melez çizim dünyayı çizdiyse son ışık geçişinde, değilse sayfadaki katman (#fx-vignette)
       if (this._glv !== this.hyOk) { this._glv = this.hyOk; document.body.classList.toggle('glvig', this.hyOk); }

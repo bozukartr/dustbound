@@ -1222,17 +1222,16 @@ body.fall-faint::after { background: radial-gradient(ellipse, transparent 12%, #
 .fm-x b { font-family: var(--sc); font-weight: 400; letter-spacing: 1px; color: var(--gold); margin-right: 0.6em; }
 @keyframes fmsub { from { opacity: 0; } }
 .fm-card { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; font-family: var(--west); font-size: clamp(34px, 5.4vw, 92px); color: #f3e7cd; letter-spacing: 0.08em; text-shadow: 0 2px 22px rgba(0, 0, 0, 0.65), 0 0 2px rgba(0, 0, 0, 0.8); text-align: center; }
+.fm-card.isim { justify-content: flex-end; padding-right: 6vw; font-size: clamp(26px, 4.3vw, 74px); text-align: right; }   /* açılışta söylenmeyen isim: sağdaki boşlukta, yüzü ve dudakları örtmez */
 .fm-card.place { align-items: flex-end; justify-content: flex-start; padding: 0 0 16vh 7vw; flex-direction: column; align-items: flex-start; justify-content: flex-end; line-height: 1; text-align: left; }
 .fm-card.place small { font-family: var(--sc); font-size: clamp(12px, 1.3vw, 20px); letter-spacing: 5px; text-transform: uppercase; color: var(--gold); margin-bottom: 0.5em; }
 .fm-skip { position: absolute; top: 0; right: 2.5%; color: rgba(232, 220, 198, 0.5); font-size: clamp(11px, 1vw, 15px); display: flex; align-items: center; gap: 6px; opacity: 0; transition: opacity 0.5s; pointer-events: none; }
 #film.bars .fm-skip { opacity: 0.75; transition-delay: 1.2s; }
 .fm-skip.off { visibility: hidden; }
 .fm-skip.hold { color: #f2e8d4; opacity: 1; transition: none; }
-/* bitiş: görüntü (ya da karanlık) oyunun üstünden yumuşakça kalkar */
+/* bitiş: görüntü (ya da karanlık) oyunun üstünden kalkar; saydamlığı js/film.js devir() oyunun çizilen karelerine göre yürütür */
 #film.out { pointer-events: none; }
-#film.out .fm-in, #film.out .fm-black { transition: opacity 0.95s ease-in-out; }
-#film.gone .fm-in, #film.gone .fm-black { opacity: 0 !important; }
-#film.gone .fm-skip { opacity: 0; transition: opacity 0.2s; }
+#film.out .fm-skip { opacity: 0; transition: opacity 0.2s; }
 /* sinematikte oyunun göstergeleri solar, bitince geri gelir */
 #hud, #bubbles, #awaremarks { transition: opacity 0.6s; }
 body.film #hud, body.film #bubbles, body.film #awaremarks, body.film #touch { opacity: 0 !important; }

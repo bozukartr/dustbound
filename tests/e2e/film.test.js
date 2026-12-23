@@ -4,7 +4,7 @@
    örtüşür ve oyun kaldığı yerden sürer; basılı tutunca kararıp geçilir; hikâyesiz başlangıçta kısa varış oynar */
 module.exports = {
   name: 'Film',
-  timeout: 300000,
+  timeout: 480000,
   async run(t) {
     const init = () => { window.__d3Soft = true; window.__filmTier = 0; try { localStorage.setItem('frontiersend_settings_v1', JSON.stringify({ lang: 'tr', gfx: 2 })); } catch (e) {} };
     const start = async (o) => {
@@ -16,8 +16,30 @@ module.exports = {
     const p = await start({ story: true });
     await t.step('hikâyeli yeni oyun açılış filmiyle başlar', async () => {
       const r = await p.evaluate(() => ({ id: Film.cur.id, dur: Film.cur.total, bars: document.getElementById('film').className, hud: getComputedStyle(document.getElementById('hud')).opacity, body: document.body.classList.contains('film'), ents: G.ents.length, P: [G.player.x, G.player.y], st: G.state, lines: Film.cur.lines.length }));
-      t.eq(r.id, 'acilis', 'sahne'); t.ok(r.dur > 60 && r.dur < 100, 'süre', r.dur); t.ok(/bars/.test(r.bars) && r.body, 'şeritler', r);
-      t.eq(r.P, [22902, 21722], 'oyuncu çiftlikteki çitin yanında'); t.ok(r.st !== 'play', 'oyun beklemede'); t.eq(r.lines, 3, 'anlatıcının üç cümlesi');
+      t.eq(r.id, 'acilis', 'sahne'); t.ok(r.dur > 100 && r.dur < 160, 'süre', r.dur); t.ok(/bars/.test(r.bars) && r.body, 'şeritler', r);
+      t.eq(r.P, [22902, 21722], 'oyuncu çiftlikteki çitin yanında'); t.ok(r.st !== 'play', 'oyun beklemede'); t.ok(r.lines > 25, 'konuşmalar', r.lines);
+    });
+    await t.step('açılışta süreklilik: çekimin içinde kimse kaybolmaz, belirmez ya da sıçramaz; konuşan ya kadrajdadır ya adı yazar', async () => {
+      const r = await p.evaluate(() => {
+        const S = Film.make('acilis', {}), bad = [], dt = 1 / 15; let end = 0, said = 0;
+        for (let i = 0; i < S.shots.length; i++) {
+          const c = S.shots[i], was = new Map(); S.si = i; if (Math.abs(c.t0 - end) > 1e-6) bad.push(['çekimler ardışık değil', i]); end = c.t0 + c.d;
+          for (let u = 0; u < c.d; u += dt) {
+            S.t = c.t0 + u; S.u = u; for (const e of S.ents) e.update(dt);
+            for (const e of S.ents) { const a = was.get(e), q = { h: !!e.hide, x: e.x, y: e.y, g: e.ang }; was.set(e, q); if (!a) continue; if (a.h !== q.h) bad.push([q.h ? 'kayboldu' : 'belirdi', i, u.toFixed(2), e.name || e.kind]); else if (!q.h && Math.hypot(a.x - q.x, a.y - q.y) > 3) bad.push(['sıçradı', i, u.toFixed(2), e.name || e.kind]); else if (!q.h && Math.abs(Math.atan2(Math.sin(a.g - q.g), Math.cos(a.g - q.g))) > 0.2) bad.push(['birden döndü', i, u.toFixed(2), e.name || e.kind]); }
+          }
+          for (const l of c.say || []) { said++; if (l.t < c.t0 - 1e-6 || l.t > end) bad.push(['söz çekimin dışında', i, l.text]); if (l.who && !(c.block && c.block[l.who]) && !l.name) bad.push(['konuşan belirsiz', i, l.text]); }
+          if (c.block && !Object.keys(c.block).length) bad.push(['boş çekim', i]);
+        }
+        const L = S.lines.slice().sort((a, b) => a.t - b.t); for (let i = 1; i < L.length; i++) if (L[i].t < L[i - 1].t + L[i - 1].vd - 0.01) bad.push(['sözler üst üste', L[i].text]);
+        for (const u of S.undo.reverse()) u();
+        return { bad, said, kid: ['C', 'C2'].every(k => { const a = S.actors.find(a => a.key === k); return a.H.look.kid === 1 && a.scale < 0.7; }), who: [...new Set(S.lines.map(l => l.who))].length };
+      });
+      t.eq(r.bad, [], 'süreklilik'); t.ok(r.said > 25 && r.who >= 6, 'karşılıklı konuşma', r); t.ok(r.kid, 'çocuk kendi modeliyle: küçültülmüş yetişkin değil');
+    });
+    await t.step('açılışın bütün Türkçe sözlerinin kaydı var', async () => {
+      const r = await p.evaluate(async () => { const M = await (await fetch('audio/vo/manifest.json')).json(); return Film.cur.lines.filter(l => !M.tr.includes(Audio_.voiceKey(l.text))).map(l => l.text); });
+      t.eq(r, [], 'kaydı olmayan söz');
     });
     await t.step('bütün kalite kademelerinin gölgelendiricileri derlenir', async () => {
       const r = await p.evaluate(() => { const F = D3.film, k = F.tier, out = []; for (const q of [1, 2, 0]) { F.tier = q; try { F.compile(); out.push('tamam'); } catch (e) { out.push(e.message); } } F.tier = k; F.compile(); return out; });
@@ -30,7 +52,7 @@ module.exports = {
         // oyunun telefon tonu (js/view3d.js gradeOf) filmin son geçişine sızmaz
         const R = D3.renderer, FX = R.pFxaa; R.gl.useProgram(FX.p); R.gl.uniform4f(FX.U.uTone, 0.5, 0.5, 0.5, 1);
         Film.seek(5.0, 0.2); const ton = R.gl.getUniform(FX.p, FX.U.uTone)[3]; const a = lum(); await new Promise(r => { const f = () => (said.length || Film.cur.t > 9 ? r() : setTimeout(f, 100)); f(); });
-        Film.seek(43, 0.25); const b = lum(); Audio_.voice = v0; return { a, b, said, ton, dr: D3.renderer.stats.draws };
+        Film.seek(Film.cur.shots.find(c => c.place === 1).t0 + 6, 0.25); const b = lum(); Audio_.voice = v0; return { a, b, said, ton, dr: D3.renderer.stats.draws };
       });
       t.ok(r.a[1] > 6 && r.b[1] > 12 && r.b[0] > 30, 'iki planda da görüntü var', r); t.eq(r.said[0], ['Bu topraklar kimseye söz vermez.', 0], 'anlatıcı yankısız konuşur'); t.eq(r.ton, 0, 'oyunun tonu filme uygulanmaz');
     });
@@ -38,13 +60,19 @@ module.exports = {
       const r = await p.evaluate(async () => {
         const S = Film.cur; Film.seek(S.total - 0.02, 0.25); const F = D3.film, pj = (x, y, h) => { const m = F.VP, q = [x - F.eye[0], h - F.eye[1], y - F.eye[2]], w = m[3] * q[0] + m[7] * q[1] + m[11] * q[2] + m[15]; return [(m[0] * q[0] + m[4] * q[1] + m[8] * q[2] + m[12]) / w, (m[1] * q[0] + m[5] * q[1] + m[9] * q[2] + m[13]) / w * S.band]; };
         const P = G.player, pts = [[P.x, P.y, 0], [P.x + 60, P.y + 20, 0], [P.x - 40, P.y - 50, 0]], film = pts.map(q => pj(q[0], q[1], S.z(q[0], q[1])));
-        await new Promise(r => { const f = () => (Film.cur ? setTimeout(f, 50) : r()); f(); });
+        // devir: film görüntüsü ancak oyun birkaç kare çizince kalkar, oyunun rengi filminkinden başlar ve kendine döner
+        const probe = document.createElement('canvas'); probe.width = 48; probe.height = 24; const px = probe.getContext('2d', { willReadFrequently: true }), mean = (c, w, h) => { px.drawImage(c, c.width * (1 - w) / 2, c.height * (1 - h) / 2, c.width * w, c.height * h, 0, 0, 48, 24); const d = px.getImageData(0, 0, 48, 24).data, m = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) m[k] += d[i + k] / (d.length / 4) / 255; return m; };
+        const log = [], H0 = Film.handTick, box = document.querySelector('.fm-in'), fa = document.querySelector('.fm-a'), band = S.band; let last = null, fr = 0;
+        Film.handTick = function (g) { if (!Film.cur && Film.hand && !last) last = mean(fa, 1, 1); if (g.state === 'play') fr++; H0.call(this, g); if (last) log.push({ fr, op: document.getElementById('film').className === '' ? 0 : box.style.opacity === '' ? 1 : +box.style.opacity, m: D3.state.match ? D3.state.match.a[0] : null, g: D3.state.match && log.length && log[log.length - 1].m !== null ? mean(G.canvas, Math.min(1, innerWidth / (G.vw * G.scale)), Math.min(1, innerHeight * band / (G.vh * G.scale))) : null, hud: !document.body.classList.contains('film') }); };
+        await new Promise(r => { const f = () => (Film.cur ? setTimeout(f, 50) : r()); f(); }); const toasts0 = UI.el.toasts.children.length;
+        await new Promise(r => { const f = () => (Film.hand || !log.length || D3.state.match ? setTimeout(f, 50) : r()); f(); }); Film.handTick = H0;
         await new Promise(r => { const f = () => (G.state === 'play' && D3.state.frames > 0 && D3.state.cam.ok ? r() : setTimeout(f, 50)); f(); }); await new Promise(r => setTimeout(r, 1500));
-        const game = pts.map(q => { const w = D3.w2s(q[0], q[1], G.world.groundZ(q[0], q[1])); return [w[0] / G.vw * 2 - 1, 1 - w[1] / G.vh * 2]; });
-        return { film, game, st: G.state, cine: G.cine, me: G.ents.some(e => e.quest === 'film'), horse: G.horse && [Math.round(G.horse.x), Math.round(G.horse.y)], cls: document.body.className, w: G.weather.type, h: G.hour };
+        const kx = G.scale / (innerWidth / 2), ky = G.scale / (innerHeight / 2), game = pts.map(q => { const w = D3.w2s(q[0], q[1], G.world.groundZ(q[0], q[1])); return [(w[0] - G.vw / 2) * kx, -(w[1] - G.vh / 2) * ky]; });   // tuval pencereden büyüktür (OVERSCAN)
+        const first = log.find(q => q.op < 1), g0 = log.find(q => q.g), ops = log.map(q => q.op).filter((v, i, a) => i === 0 || v !== a[i - 1]); return { dev: { n: log.length, first: first && first.fr, jump: Math.max(...ops.map((v, i) => (i ? Math.abs(v - ops[i - 1]) : 0))), up: ops.some((v, i) => i && v > ops[i - 1] + 1e-6 && i < ops.length - 1), last, g0: g0 && g0.g, hud: log.find(q => q.hud) && log.find(q => q.hud).op, toasts0 }, film, game, st: G.state, cine: G.cine, me: G.ents.some(e => e.quest === 'film'), horse: G.horse && [Math.round(G.horse.x), Math.round(G.horse.y)], cls: document.body.className, w: G.weather.type, h: G.hour };
       });
       t.eq(r.st, 'play', 'oyun başladı'); t.ok(!r.cine && !r.me && !/\bfilm\b/.test(r.cls), 'film temizlendi', r);
-      for (let i = 0; i < 3; i++) t.ok(Math.hypot(r.film[i][0] - r.game[i][0], r.film[i][1] - r.game[i][1]) < 0.12, 'aynı nokta aynı yerde: geçiş sıçramasız', r);
+      for (let i = 0; i < 3; i++) t.ok(Math.hypot(r.film[i][0] - r.game[i][0], r.film[i][1] - r.game[i][1]) < 0.02, 'aynı nokta aynı yerde: geçiş sıçramasız', r);
+      const D = r.dev; t.ok(D.first > 2, 'film ancak oyun birkaç kare çizince kalkar', D); t.ok(D.jump < 0.2 && !D.up, 'saydamlık basamaksız iner', D); t.ok(D.g0 && D.g0.every((v, k) => Math.abs(v - D.last[k]) < 0.04), 'oyunun rengi filmin son karesinin renginden başlar', D); t.ok(D.hud < 0.6, 'göstergeler erimenin ortasından sonra gelir', D); t.eq(D.toasts0, 0, 'erirken bildirim yok');
       t.ok(r.horse && Math.hypot(r.horse[0] - 22912, r.horse[1] - 21694) < 40, 'kısrak çitin yanında', r.horse);
     });
     await t.step('hikâye sahneleri (mezar taşı, ateşin başı, kış sabahı) oyunun kamerasına sıçramadan döner, geride iz bırakmaz', async () => {
@@ -53,18 +81,19 @@ module.exports = {
         G.settings.taleVoice = false; UI.closeAll();
         for (const [id, o, x, y] of [['tas', {}, s[0] - 30, s[1] + 26], ['ates', { at: [20212, 41470] }, 20180, 41500], ['sonkis', { at: [20212, 41470] }, 20240, 41500]]) {
           G.state = 'play'; P.x = x; P.y = y; await new Promise(r => setTimeout(r, 1200));
+          if (Audio_.ctx) { Audio_.phase = { k: 'guitar', until: 1e9 }; Audio_.playSeq('explore'); }
           const n0 = G.ents.length; let err = null; const pr = Film.play(id, o).catch(e => { err = e.message; }); await wait(() => Film.cur && Film.cur.phase === 'play'); const S = Film.cur; if (!S) { out[id] = { err: err || 'başlamadı' }; continue; }
-          S.auto = [/Kiminle/, /yok\)/, /taşıyacağım/]; Film.seek(400, 0.25); for (let k = 0; k < 4 && S.dg; k++) Film.seek(400 + k * 200, 0.25);
-          const F = D3.film, pj = (x, y, h) => { const m = F.VP, q = [x - F.eye[0], h - F.eye[1], y - F.eye[2]], w = m[3] * q[0] + m[7] * q[1] + m[11] * q[2] + m[15]; return [(m[0] * q[0] + m[4] * q[1] + m[8] * q[2] + m[12]) / w, (m[1] * q[0] + m[5] * q[1] + m[9] * q[2] + m[13]) / w]; };
+          const mus = !!Audio_.seq; S.auto = [/Kiminle/, /yok\)/, /taşıyacağım/]; Film.seek(400, 0.25); for (let k = 0; k < 4 && S.dg; k++) Film.seek(400 + k * 200, 0.25);
+          const F = D3.film, pj = (x, y, h) => { const m = F.VP, q = [x - F.eye[0], h - F.eye[1], y - F.eye[2]], w = m[3] * q[0] + m[7] * q[1] + m[11] * q[2] + m[15]; return [(m[0] * q[0] + m[4] * q[1] + m[8] * q[2] + m[12]) / w, (m[1] * q[0] + m[5] * q[1] + m[9] * q[2] + m[13]) / w * S.band]; };
           Film.seek(S.total - 0.02, 0.25); const pts = [[P.x, P.y], [P.x + 60, P.y + 20], [P.x - 40, P.y - 50]], film = pts.map(q => pj(q[0], q[1], S.z(q[0], q[1])));
-          await wait(() => !Film.cur, 600); await pr; await wait(() => G.state === 'play' && D3.state.cam.ok); await new Promise(r => setTimeout(r, 900));
-          const game = pts.map(q => { const w = D3.w2s(q[0], q[1], G.world.groundZ(q[0], q[1])); return [w[0] / G.vw * 2 - 1, 1 - w[1] / G.vh * 2]; });
-          out[id] = { err, st: G.state, cine: !!G.cine, body: /\bfilm\b/.test(document.body.className), gap: Math.max(...film.map((q, i) => Math.hypot(q[0] - game[i][0], q[1] - game[i][1]))), left: G.ents.filter(e => e.quest === 'film').length };
+          await wait(() => !Film.cur, 600); await pr; await wait(() => G.state === 'play' && D3.state.cam.ok && !Film.hand, 900); await new Promise(r => setTimeout(r, 300));
+          const game = pts.map(q => { const w = D3.w2s(q[0], q[1], G.world.groundZ(q[0], q[1])); return [(w[0] - G.vw / 2) * G.scale / (innerWidth / 2), -(w[1] - G.vh / 2) * G.scale / (innerHeight / 2)]; });
+          out[id] = { err, mus, st: G.state, cine: !!G.cine, body: /\bfilm\b/.test(document.body.className), gap: Math.max(...film.map((q, i) => Math.hypot(q[0] - game[i][0], q[1] - game[i][1]))), left: G.ents.filter(e => e.quest === 'film').length };
           UI.closeAll();
         }
         return out;
       });
-      for (const id of ['tas', 'ates', 'sonkis']) { t.ok(r[id] && !r[id].err && r[id].st === 'play' && !r[id].cine && !r[id].body && !r[id].left, id + ': oyun kaldığı yerden sürer', r[id]); t.ok(r[id].gap < 0.15, id + ': geçiş sıçramasız', r[id]); }
+      for (const id of ['tas', 'ates', 'sonkis']) { t.ok(r[id] && !r[id].err && r[id].st === 'play' && !r[id].cine && !r[id].body && !r[id].left, id + ': oyun kaldığı yerden sürer', r[id]); t.ok(r[id].gap < 0.04, id + ': geçiş sıçramasız', r[id]); t.ok(!r[id].mus, id + ': oyunun müziği filmde susar', r[id]); }
     });
     await t.step('film oynarken uygulama arka plana atılırsa kayıt bozulmaz: kamp, canlılar ve saat filmden önceki hâliyle durur', async () => {
       const r = await p.evaluate(async () => {
@@ -82,6 +111,16 @@ module.exports = {
       await q.keyboard.down('Enter'); const b = await q.waitForFunction(() => Film.cur && Film.cur.skipK > 0.2, null, { timeout: 30000 }).then(() => true, () => false);
       await q.waitForFunction(() => !Film.cur && G.state === 'play', null, { timeout: 60000 }); await q.keyboard.up('Enter'); t.ok(b, 'geçerken önce kararır');
       const c = await q.evaluate(() => [Math.round(G.player.x), Math.round(G.player.y)]); t.ok(Math.hypot(c[0] - 25611, c[1] - 19786) < 60, 'Harlow meydanında', c);
+      // 2B çizimde bakış açısı başkadır, erime çift görüntü verir: film kararır, oyun karanlıktan açılır. Oyunun ortasında karanlığa da kesilmez
+      const r = await q.evaluate(async () => {
+        const wait = (f, n = 900) => new Promise(r => { let k = 0; const q = () => (f() || ++k > n ? r() : setTimeout(q, 50)); q(); }), bl = document.querySelector('.fm-black'), box = document.querySelector('.fm-in'), dim = [], log = [], H0 = Film.handTick;
+        await wait(() => !Film.hand && G.state === 'play'); UI.closeAll(); G.settings.gfx = 0; G.resize(); const pr = Film.play('varis').catch(() => {}), iv = setInterval(() => dim.push(+getComputedStyle(bl).opacity), 25);
+        await wait(() => Film.cur && Film.cur.phase === 'play'); clearInterval(iv); const S = Film.cur, ex = S.exit; Film.handTick = function (g) { H0.call(this, g); if (!Film.cur) log.push([Film.hand ? +bl.style.opacity : 0, !!D3.state.match, +(box.style.opacity || 1)]); };
+        Film.seek(S.total - 0.02, 0.25); const k = +bl.style.opacity; await wait(() => !Film.cur); await wait(() => log.length > 3 && !Film.hand); Film.handTick = H0; const ops = log.map(v => v[0]).filter((v, i, a) => !i || v !== a[i - 1]);
+        return { dim: dim.filter((v, i, a) => !i || v !== a[i - 1]), ex, k, st: G.state, first: ops[0], end: ops[ops.length - 1], jump: Math.max(...ops.map((v, i) => (i ? Math.abs(v - ops[i - 1]) : 0))), match: log.some(v => v[1]), body: document.body.classList.contains('film') };
+      });
+      t.ok(r.dim[0] < 0.5 && r.dim.some(v => v > 0.05 && v < 0.95) && r.dim[r.dim.length - 1] > 0.98, 'oyun filme yumuşakça kararır', r); t.ok(r.ex === 'black' && r.k > 0.98, '2B çizimde film kararmayla biter', r);
+      t.ok(r.first > 0.98 && r.end === 0 && r.jump < 0.2 && !r.match && !r.body && r.st === 'play', 'oyun karanlıktan basamaksız açılır', r);
     });
   },
 };

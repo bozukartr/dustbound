@@ -54,6 +54,7 @@ module.exports = {
     const overlap = (B) => { const o = []; for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const A = B[i], C = B[j]; if (A[1] < C[3] - 1 && C[1] < A[3] - 1 && A[2] < C[4] - 1 && C[2] < A[4] - 1) o.push(A[0] + '/' + C[0]); } return o; };
 
     await t.step('telefon ana menüsü: seçenekler simgeli, parmak boyu düğmeler (ilki geniş); hepsi ekranda, birbirine binmez', async () => {
+      await p.evaluate(() => Promise.all(document.querySelector('#mm-items').getAnimations({ subtree: true }).filter(a => a.effect.getComputedTiming().endTime < 1e5).map(a => a.finished.catch(() => {}))));   // düğmeler sırayla kayarak gelir: yerlerine otursunlar
       const B = await boxes('#mm-items .mm-item');
       t.ok(B.length >= 4 && inView(B), 'düğmeler ekranda', B);
       t.ok(B.every(b => b[4] - b[2] >= 40), 'en az 40 px yükseklik', B);

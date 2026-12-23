@@ -245,6 +245,7 @@
       skin: L.skin || '#e0b48c', hair: L.hairNow || L.hair || '#3a2618', hat: L.hat || 'none', hatCol: hatCol(L), coat: L.coat || '#5a4a3a', coatLen: L.coatLen || 0,
       outfit: L.outfit || 'jacket', shirt: L.shirt || '#d8cdb4', pants: L.pants || '#3a3024', beard: L.beard | 0, mask: L.mask || null, fem,
       longHair: fem ? [0, 1, 4, 5, 7].includes(hs) : [1, 4, 7].includes(hs), bun: fem && (hs === 2 || hs === 6),
+      kid: L.kid || 0, wrap: L.wrap || 0,
       gun: !!st.hasGun, backGun: !!st.backGun, rod: st.hold === 'rod', broom: st.hold === 'broom', paper: st.hold === 'paper',
     };
   }
@@ -2374,7 +2375,7 @@
     const S0 = sunState(g), env = envOf(g, S0);
     const near = (e) => Math.abs(e.x - mx) < VR && Math.abs(e.y - my) < VR && (e.x - mx) ** 2 + (e.y - my) ** 2 < VR * VR;
     for (const e of g.ents) {
-      if (!near(e) || e.rider === P || (!FM && (g.floorHid(e) || Juice.lowerHid(e)))) continue;
+      if (!near(e) || (FM && e.hide) || e.rider === P || (!FM && (g.floorHid(e) || Juice.lowerHid(e)))) continue;
       if (!FM && Touch.on && !mobileActorVisible(e,K,env,g.settings.shadows)) continue;
       vis.push(e);
     }
@@ -2389,7 +2390,11 @@
       try { Juice.drawAfterCovers(dc, mx - VR, my - VR, mx + VR, my + VR, dt || 1 / 60); } catch (e) {}
     }
     Phys.begin(g, dt || 1 / 60, S.nearFn);
-    const act = actors(g, sc, g.t);
+    let act = actors(g, sc, g.t);
+    if (FM) {   // film: kesmenin ilk karesinde yüzler bir kez daha hesaplanır (bakışlar birbirinin yeni yerine göre), kamera en son kurulur
+      if (FM.again) { FM.again = false; act = actors(g, sc, g.t); }
+      if (FM.late) FM.late();
+    }
     if (g.mobileBusy && g.settings.gfxMobile) env.soft = 0;
     buildingState(g, sc, env.night);
     const lights = lightsOf(g, sc, mx, my, VR - 10, S0);
@@ -2410,7 +2415,7 @@
     const cellar = CBv ? [CBv.x * 16 - sc.OX + 1, CBv.y * 16 - sc.OZ + 1, (CBv.x + CBv.w) * 16 - sc.OX - 1, (CBv.y + CBv.h) * 16 - sc.OZ - 1] : null;
     const view = { lw, lh, ds, cam, wheel: g.wheelOpen, indoor, cellar, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc), shadows: g.settings.shadows };
     S.view = view;
-    view.grade = gradeOf(g, ds, lh);
+    view.grade = gradeOf(g, ds, lh); view.match = S.match || null;
     // 3B'de hedef hücre başına uygulanır. Hareket ederken hiçbir lamba sıra kaybetmez.
     view.lightTarget = GFX.LIGHTS[g.settings.lightN] || 16;
     view.pit = S.pit;
@@ -2800,7 +2805,9 @@
 
 
   /* dünya arayüzü dışındaki bütün 2D katmanlarda (ayarlar, testler) kullanılanlar */
-  Object.assign(D3, { camFrame, w2s, s2w, lookBy, sensMul, AIM_H, AIM_MIN, LOOK_YAW, AIM_K, want3D, on3D, streamReset, openRenderer, warmActor, meshFor, firearm, gunPose, HAND_R, HAND_L, filmDraw: draw, filmStream: stream, swapStream, streamStore: () => SC,
+  /* oyunun şu anki ışığı: film son çekiminde buna yumuşar (js/film.js) */
+  const gameLight = (g) => { const S0 = sunState(g), d = S0.dir; return { env: envOf(g, S0), sun: [Math.atan2(d[0], -d[1]) * 180 / Math.PI, Math.asin(d[2]) * 180 / Math.PI] }; };
+  Object.assign(D3, { gameLight, camFrame, w2s, s2w, lookBy, sensMul, AIM_H, AIM_MIN, LOOK_YAW, AIM_K, want3D, on3D, streamReset, openRenderer, warmActor, meshFor, firearm, gunPose, HAND_R, HAND_L, filmDraw: draw, filmStream: stream, swapStream, streamStore: () => SC,
     radarRot: () => (on3D() ? S.yaw : 0) });
   Object.defineProperty(D3, 'stream', { get: () => SC, configurable: true });   // etkin sahne deposu (sinematik kendi deposunu takar: swapStream)
 })();

@@ -313,7 +313,7 @@ const Debug = {
         h += this.sec(Tr('Oturum'), this.rows([[Tr('Dünya tohumu'), 'seed'], [Tr('Bellek'), 'mem'], [Tr('Başarımlar'), 'ach']]) + this.btns([this.btn(Tr('Kaydet'), 'save'), this.btn(Tr('Kaydı yükle'), 'load', 'ghost')]));
         break;
       case 'perf':
-        h += this.sec(Tr('Melez çizimin işlemci dökümü'), this.rows(this.SEGS().map(([k, n], i) => [n, 'sg' + i])) + this.rows([[Tr('Yükseklik tamponu: çizim / yama'), 'sgfg']]));
+        if (GFX.OLD || G.hy) h += this.sec(Tr('Melez çizimin işlemci dökümü'), this.rows(this.SEGS().map(([k, n], i) => [n, 'sg' + i])) + this.rows([[Tr('Yükseklik tamponu: çizim / yama'), 'sgfg']]));
         h += this.sec(Tr('Darboğaz ölçümü'), `<p class="dbg-note">${Tr('Çizim aşamaları sırayla kapatılıp kare süresi ölçülür (yarım dakika kadar). Kapatınca kare belirgin kısalan aşama pahalıdır. Ölçüm sürerken yerinde dur; görüntü yer yer bozulabilir.')}</p>` + this.btns([this.btn(Tr('Ölç'), 'bench', 'pri'), this.btn(Tr('Kopyala'), 'benchCopy', 'ghost')]) + `<div class="dbg-bench" id="dbg-bench">${this.benchHtml || this.esc(this.benchTxt || '')}</div>`);
         break;
       case 'player':
