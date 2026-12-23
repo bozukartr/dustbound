@@ -146,12 +146,12 @@ const G = {
     S.fpsCap = 3;
     S.gfxMobile = true;
   },
-  // Kalabalık sahnelerde geçici bütçe. Tek takılmada kip değiştirme,
-  // toparlanmak için daha uzun bir pencere bekle. Kayıtlı ayarlara dokunmaz.
+  // Kalabalık sahnelerde geçici bütçe (busy: her cihazda, mobileBusy: telefonda). Kare hızı bir saniyeye yakın düşük kalınca
+  // açılır, tek takılmada kip değişmez, toparlanmak için daha uzun bir pencere beklenir. Kayıtlı ayarlara dokunmaz.
   mobileBudget(ts) {
-    if (!Touch.on || this.state !== 'play' || UI.isModal() || UI.mapShown() || document.hidden) {
+    if (this.state !== 'play' || UI.isModal() || UI.mapShown() || document.hidden) {
       this._mobileWindow = null;
-      if (!Touch.on || this.state !== 'play') this.mobileBusy = false;
+      if (this.state !== 'play') this.busy = this.mobileBusy = false;
       return;
     }
     const w = this._mobileWindow;
@@ -161,11 +161,12 @@ const G = {
     }
     w.last = ts; w.frames++;
     const elapsed = ts-w.start;
-    if (elapsed < (this.mobileBusy ? 4000 : 1500)) return;
+    if (elapsed < (this.busy ? 3000 : 800)) return;
     const fps = 1000*w.frames/elapsed;
     const cap = GFX.FPS[this.settings.fpsCap] || 60;
-    if (fps < Math.min(40,cap*.82)) this.mobileBusy = true;
-    else if (fps > Math.min(50,cap*.94)) this.mobileBusy = false;
+    if (fps < Math.min(46,cap*.82)) this.busy = true;
+    else if (fps > Math.min(54,cap*.94)) this.busy = false;
+    this.mobileBusy = this.busy && Touch.on;
     this._mobileWindow = null;
   },
   /* Telefonda kare hızı bekçisi: grafik seviyesi oyuncunun seçimi değilken oyun 8 sn boyunca ortalama 27 karenin altında
@@ -271,7 +272,7 @@ const G = {
     const S = this.settings, w = innerWidth, h = innerHeight;
     const base = w >= 1500 && h >= 1000 ? 1.2 : w <= 800 ? 0.75 : 1;
     const hs = Math.min((HUD_SCALES[S.hudScale === undefined ? 2 : S.hudScale] || 1) * base, h / 560);
-    document.documentElement.style.setProperty('--hs', hs.toFixed(3));
+    document.documentElement.style.setProperty('--hs', hs.toFixed(3)); UI.hudScale = hs;
     if (typeof UI !== 'undefined' && UI.cache) UI.dangerFit();   // sağ üst sütun sağ alttakine binmesin
   },
   resize() {
@@ -673,6 +674,20 @@ const G = {
   },
 
   /* ---------------- Döngü ---------------- */
+  coast(e, dt) {
+    if (e.kind !== 'npc' || e.mounted || e.dead || e.bound || e.fall || e.hide || Math.abs(e.x - this.player.x) + Math.abs(e.y - this.player.y) < 90) return false;
+    const C = e._co || (e._co = { on: false, x: 0, y: 0, cx: 0, cy: 0, vx: 0, vy: 0 });
+    if ((this.fno + e.id) & 1) {
+      e.lodS = (e.lodS || 0) + dt; C.x = e.x; C.y = e.y;
+      const nx = e.x + C.vx * dt, ny = e.y + C.vy * dt;
+      if ((C.on = (C.vx || C.vy) !== 0 && !this.world.blocked(nx, ny, e.r))) { e.x = C.cx = nx; e.y = C.cy = ny; }
+      return true;
+    }
+    if (C.on) { C.on = false; if (e.x === C.cx && e.y === C.cy) { e.x = C.x; e.y = C.y; } }   // bu arada başka bir şey yerini değiştirdiyse dokunulmaz
+    const d = dt + (e.lodS || 0), x0 = e.x, y0 = e.y; e.lodS = 0; e.update(d);
+    C.vx = (e.x - x0) / d; C.vy = (e.y - y0) / d; if (Math.abs(C.vx) + Math.abs(C.vy) > 260) C.vx = C.vy = 0;
+    return true;
+  },
   onScreenResident(e, pad = 64) {
     if (typeof D3 !== 'undefined' && D3.on3D && D3.on3D()) {
       const cam = D3.state.cam;
@@ -818,6 +833,18 @@ const G = {
         e.update(e.lodT); e.lodT = 0;
         continue;
       }
+      // ekranın dışındaki kişi ve hayvan iki karede bir (telefonda ve yoğun anda üç karede bir) düşünür ve yürür: görünmeyen
+      // adımların akıcılığı fark edilmez, süre toplanıp bir kerede verilir
+      if ((e.kind === 'npc' || e.kind === 'animal') && !e.mounted && !e.rider && Math.abs(e.x - P.x) + Math.abs(e.y - P.y) > 330 && !e.fall && !this.onScreenResident(e)) {
+        e.lodS = (e.lodS || 0) + sdt;
+        if ((this.fno + e.id) % (this.busy || Touch.on ? 3 : 2) && e.lodS < 0.1) continue;
+        const d = e.lodS; e.lodS = 0; e.update(d);
+        continue;
+      }
+      // yoğun anda (busy) uzaktaki yaya iki karede bir düşünür; aradaki karede son hızıyla kayar (coast), sonra düşünmesi kaldığı
+      // yerden iki karelik süreyle sürer. Hareketi akıcı kalır, kararların maliyeti yarıya iner
+      if (this.busy && this.coast(e, sdt)) continue;
+      if (e.lodS) { const d = e.lodS; e.lodS = 0; e.update(sdt + d); continue; }
       e.update(sdt);
     }
     this.bodyTick(sdt);   // gövde çarpışmaları: canlılar birbirinin içinden geçmez (js/bodies.js)
@@ -972,6 +999,7 @@ const G = {
       }
       return;
     }
+    if (I.device === 'touch' && !this.wheelOpen && I.pressed('wheel')) { this.quickWeapon(); return; }   // Silah düğmesine kısa dokunuş: kısa Tab gibi
     if (I.pressed('wheel') || (this.wheelOpen && I.pressed('pause'))) {
       this.wheelOpen = !this.wheelOpen;
       if (this.wheelOpen) UI.openWheel();

@@ -96,10 +96,10 @@ const STORY_CAST = {
     S.shot(4.4, (t, u) => ({ eye: [silas.x - 21, hs() + 42.5, silas.y - 33], at: mix([RX + 6, ridge[1] - 16, RY], [RX + 6, ridge[1] - 4, RY], E(u)), fov: 25 - 3 * E(u), look: { dof: 0.5, focus: 300 } }), {
       look: NL, block: { S: S1(halt, HOLD), C: C1(HOLD), R: { at: (a, u) => { a.x = RX; a.y = RY + 34 - 34 * sub(u, 0.1, 3.0); a.ang = -Math.PI / 2 - 0.25; }, look: () => down() } },
       say: [[1.0, 'X', Tr('Komutanım! Derede biri mi var?'), { name: N.X, vol: 0.8 }]], tail: 0.9 });
-    // 6. tüfeğin ucundaki adam
-    const down = () => [silas.x, hs() + 36, silas.y], rz = () => S.z(RX, RY), post = (a) => { a.x = RX; a.y = RY; a.ang = -Math.PI / 2 - 0.25; };
-    red.pitch = () => { const q = down(), r = [red.x, S.z(red.x, red.y) + 17, red.y]; return Math.atan2(q[1] - r[1], Math.hypot(q[0] - r[0], q[2] - r[2])); };
-    const R1 = (up, more) => Object.assign({ at: post, look: down, up }, more);
+    // 6. tüfeğin ucundaki adam: göğsünde çapraz taşıdığı tüfeği omzuna kaldırır, gövdesi yana döner
+    const down = () => [silas.x, hs() + 36, silas.y], rz = () => S.z(RX, RY);
+    red.aimAt = down;
+    const R1 = (up, more) => Object.assign({ at: (a, u) => { a.x = RX; a.y = RY; a.ang = S.blade(Math.atan2(silas.y - RY, silas.x - RX), up(u)); }, look: down, up }, more);
     S.shot(3.8, (t, u) => ({ eye: [RX - 25, rz() + 21.4, RY - 27], at: [RX - 0.5, rz() + 21.2, RY - 2], fov: 24, look: { dof: 1.4, focus: 36 } }), {
       look: Object.assign({}, NL, { sun: [250, 18], sky2: [214, 14] }), block: { S: S1(halt, HOLD), C: C1(HOLD), R: R1((u) => sub(u, 1.0, 2.7)) }, cues: [[1.3, 'reload_repeater', { vol: 0.5, rev: 0.5 }]] });
     // 7. aşağıda, nefes alınmayan yerde

@@ -7,18 +7,22 @@
      npm run perf -- town --gfx 1         → Klasik çizimde kasabada yürüyüş
      npm run perf -- city --wrap          → en kalabalık şehir, yöntem başına öz süre
      npm run perf -- crowd                → şehir merkezinde 30 ek kasabalıyla sabit kamera
+     npm run perf -- fight --nogl --prof  → şehirde çatışma: kalabalık, on iki haydut, dinamit; yalnız oyunun kendi işi
      npm run perf -- fly --trace          → Chrome izleme kaydı: GC ve uzun kareler
      npm run perf -- town --heap          → bellek ayırma yerleri (çöpe gidenler dahil)
 
    Senaryolar: town (kasabada yürüyüş), ride (atla dörtnal), fly (oyuncu dörtnal hızında düz
    çizgide taşınır: sahne akışı, keşif), city (en kalabalık şehir), entertown (uzaktan bir
-   kasabaya girip merkezine gitme: yeni kasabalı ağları).
+   kasabaya girip merkezine gitme: yeni kasabalı ağları), fight (en ağır an: 24 kasabalı kaçışır, 12 haydut ateş eder,
+   üç saniyede bir dinamit patlar).
 
    Seçenekler: --gfx 0|1|2 (Melez, Klasik, 3B; varsayılan 2), --secs N, --w/--h (görünüm),
    --hyres 0|1 (3B/Melez çözünürlüğü), --wrap, --trace, --heap, --thr ms (uzun kare eşiği),
    --mobile (dokunmatik telefon: ilk açılıştaki telefon ayarları, görünüm 844×390), --cpu N (işlemci N kat yavaş;
    telefonda 4-6 gerçekçi), --set ad=değer,... (ayarları ölçümden önce değiştir: ör. shadows=0,smooth=0),
-   --prof (V8 işlemci profili: işlev başına öz süre, dosya:satır; 3B'nin iç işlevleri de görünür).
+   --nogl (çizim çağrıları sayılır ama yapılmaz: ekran kartının işi ölçüme girmez, geriye oyunun JS süresi kalır),
+   --dom (sayfa öğelerinin kare başına değişme sayısı),
+   --prof (V8 işlemci profili: işlev başına öz ve kapsayan süre, dosya:satır; 3B'nin iç işlevleri de görünür; --top N satır).
 
    Bu makinede ekran kartı yoksa tarayıcı yazılımla çizer: 3B'de kare süresinin çoğu GL
    beklemesidir, Windows'taki gerçek FPS'i göstermez. Oyunun kendi işi (simülasyon, sahne
@@ -112,6 +116,11 @@ function traceSummary(file) {
   for (const e of ev) if (on(e) && (e.name === 'MinorGC' || e.name === 'MajorGC')) { const s = gc[e.name] || (gc[e.name] = { n: 0, ms: 0, max: 0 }); s.n++; s.ms += e.dur / 1000; s.max = Math.max(s.max, e.dur / 1000); }
   for (const k in gc) { gc[k].ms = r1(gc[k].ms); gc[k].max = r1(gc[k].max); }
   console.log('GC', JSON.stringify(gc));
+  // tarayıcının ana iş parçacığındaki işleri: olay adına göre öz süre (içindeki olaylar hariç)
+  const L = ev.filter(e => on(e) && e.ph === 'X').sort((x, y) => x.ts - y.ts || y.dur - x.dur), st = [], own = new Map();
+  for (const e of L) { while (st.length && st[st.length - 1].ts + st[st.length - 1].dur <= e.ts) st.pop(); if (st.length) own.set(st[st.length - 1].name, (own.get(st[st.length - 1].name) || 0) - e.dur); own.set(e.name, (own.get(e.name) || 0) + e.dur); st.push(e); }
+  const N = ev.filter(e => on(e) && e.name === 'FireAnimationFrame').length || 1;
+  console.log('ANA İŞ PARÇACIĞI (kare başına öz süre, ms)', [...own].sort((x, y) => y[1] - x[1]).slice(0, 14).map(([k, v]) => k + ' ' + (v / 1000 / N).toFixed(2)).join(' | '));
 }
 
 (async () => {
@@ -146,6 +155,7 @@ function traceSummary(file) {
   await p.evaluate(() => { UI.closeAll(); UI.el.help.classList.add('hidden'); });
   console.log('durum', JSON.stringify(await p.evaluate(() => ({ cizim: ['Melez', 'Klasik', '3B'][G.settings.gfx], d3: typeof D3 !== 'undefined' && !!D3.on3D && D3.on3D(), varlik: G.ents.length }))));
   if (opt('set', null)) await p.evaluate((kv) => { for (const x of kv.split(',')) { const [k, v] = x.split('='); G.settings[k] = isNaN(+v) ? v : +v; } G.saveSettings(); G.resize(); }, opt('set'));
+  if (MOB) { await p.evaluate(() => { Input.device = 'touch'; Touch.live = true; }); await sleep(300); }   // parmakla oynanan düzen: radar, HUD ve düğmeler telefondaki gibi
   if (MOB) console.log('telefon', JSON.stringify(await p.evaluate(() => ({ seviye: G.settings.gfxPreset, hyRes: G.settings.hyRes, golge: G.settings.shadows, tuval: [G.canvas.width, G.canvas.height] }))));
   if (opt('cpu', null)) { const c = await ctx.newCDPSession(p); await c.send('Emulation.setCPUThrottlingRate', { rate: +opt('cpu') }); console.log('işlemci', opt('cpu') + ' kat yavaş'); }
   await p.evaluate(`(${instrument.toString()})(${has('wrap')}, ${THR})`);
@@ -172,7 +182,36 @@ function traceSummary(file) {
       }, null, { timeout: 120000 });
     }
   }
+  if (scen === 'fight') {
+    await p.evaluate(() => {
+      const city = G.world.towns.find(t => t.id === 'stclement'), P = G.player; TH.goto(city.cx, city.cy); G.godMode = true; P.weapons.add('cattleman'); P.equipWeapon('cattleman');
+      const at = (d0, d1) => { for (let k = 0; k < 60; k++) { const a = Math.random() * 6.283, d = d0 + Math.random() * (d1 - d0), x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d; if (!G.world.blocked(x, y, 6) && !G.world.buildingAtPx(x, y)) return [x, y]; } return [P.x + d0, P.y]; };
+      const X = window.__fight = { t: 0, men: [] }, of = G.update; P.hurt = () => {};
+      G.update = function (dt) {
+        const F = X, live = (r) => F.men.filter(e => !e.remove && !e.dead && e.__r === r).length; F.t += dt; P.hp = P.maxHp;
+        const add = (r) => { const q = at(r === 'bandit' ? 90 : 40, r === 'bandit' ? 190 : 200), n = new NPC(q[0], q[1], r, {}); n.__r = r; if (r === 'bandit') { n.hostile = n.aggro = true; n.weapon = 'cattleman'; n.hp = n.maxHp = 400; } n.keep = true; F.men.push(n); G.addEnt(n); };
+        if (live('bandit') < 12) add('bandit'); if (live('traveler') < 24) add('traveler');
+        if (F.t - (F.b || 0) > 3) { F.b = F.t; const q = at(50, 130); G.explode(q[0], q[1], P); }
+        if (F.t - (F.s || 0) > 0.3) { F.s = F.t; P.clip.cattleman = 6; const e = F.men.find(e => !e.dead && e.__r === 'bandit'); if (e) { P.aimAng = Math.atan2(e.y - P.y, e.x - P.x); Audio_.shot('pistol', 0.5); FX.muzzle && FX.muzzle(P.x + 10 * Math.cos(P.aimAng), P.y + 10 * Math.sin(P.aimAng), P.aimAng); } }
+        return of.call(this, dt);
+      };
+    });
+    await sleep(6000);
+  }
+  if (has('nogl')) await p.evaluate(() => {
+    const g = D3.renderer && D3.renderer.gl; if (!g) return; const N = window.__gl = { calls: 0, tris: 0, frames: 0 };
+    g.drawElements = (m, n) => { N.calls++; N.tris += n / 3; }; g.drawArrays = (m, f, n) => { N.calls++; N.tris += n / 3; };
+    g.drawElementsInstanced = (m, n, t, o, k) => { N.calls++; N.tris += n / 3 * k; }; g.drawArraysInstanced = (m, f, n, k) => { N.calls++; N.tris += n / 3 * k; };
+  });
   await sleep(3000);   // ısınma
+  if (has('tris')) console.log('ÜÇGENLER (bin; bir kare)', JSON.stringify(await p.evaluate(() => {   // hangi tür ağ kaç üçgen çiziyor
+    const R = D3.renderer, o = R.render, names = new Map(); let out = null;
+    for (const [k, m] of D3.state.meshes) names.set(m, k.split('|')[0]);
+    return new Promise(res => { R.render = function (sc, view, act, ...r) {
+      const q = o.call(this, sc, view, act, ...r); if (out) return q; out = { duran: 0, canli: act.length };
+      const n = (m) => (m.count || m.n || 0) / 3000; for (const P of sc.parts) out.duran += P.ground ? 0 : n(P.mesh);
+      for (const a of act) { const k = names.get(a.mesh) || '?'; out[k] = (out[k] || 0) + n(a.mesh); } for (const k in out) out[k] = Math.round(out[k] * 10) / 10; delete R.render; res(out); return q; }; });
+  })));
   const reset = () => p.evaluate(() => { const P = window.__perf; P.frames.length = 0; P.stream.length = 0; P.spikes.length = 0; P.tot.clear(); });
   await reset();
   let cdp = null;
@@ -184,7 +223,8 @@ function traceSummary(file) {
   if (has('prof')) { prof = await ctx.newCDPSession(p); await prof.send('Profiler.enable'); await prof.send('Profiler.setSamplingInterval', { interval: 200 }); await prof.send('Profiler.start'); }
   const T0 = Date.now();
   const mount = () => p.evaluate(() => { const P = G.player, h = G.horse; if (h) { h.x = P.x + 6; h.y = P.y; P.mount(h, true); P.mountAnim = null; } });
-  if (scen === 'crowd') {
+  if (scen === 'crowd' || scen === 'fight') {
+    if (has('nogl')) await p.evaluate(() => { __gl.calls = __gl.tris = 0; });
     await sleep(SECS * 1000);
   } else if (scen === 'town' || scen === 'city') {
     if (scen === 'city') {
@@ -232,6 +272,15 @@ function traceSummary(file) {
   if (has('trace')) await browser.stopTracing();
   const R = await p.evaluate(() => { const P = window.__perf; return { frames: P.frames, stream: P.stream, spikes: P.spikes, iso: P.iso, tot: [...P.tot].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k, v]) => [k, v / Math.max(1, P.frames.length)]) }; });
   const ms = R.frames.map(f => f[1]).sort((a, b) => a - b);
+  if (has('dom')) {   // sayfanın hangi öğeleri ne sıklıkta değişiyor (her değişiklik biçem, yerleşim ve katman işi doğurur)
+    const D = await p.evaluate(() => new Promise(done => {
+      const m = new Map(), f0 = G.fno, ob = new MutationObserver(L => { for (const r of L) { const e = r.target.nodeType === 1 ? r.target : r.target.parentElement || {}, k = (e.id ? '#' + e.id : '.' + String(e.className && e.className.baseVal === undefined ? e.className : '').split(' ').slice(0, 2).join('.')) + ' ' + (r.attributeName || r.type); m.set(k, (m.get(k) || 0) + 1); } });
+      ob.observe(document.documentElement, { attributes: true, childList: true, characterData: true, subtree: true });
+      setTimeout(() => { ob.disconnect(); const n = Math.max(1, G.fno - f0); done([...m].sort((a, b) => b[1] - a[1]).slice(0, 24).map(([k, v]) => k + ' ' + (v / n).toFixed(2))); }, 6000);
+    }));
+    console.log('SAYFA DEĞİŞİKLİKLERİ (kare başına)\n  ' + D.join('\n  '));
+  }
+  if (has('nogl')) console.log('ÇİZİM (kare başına)', JSON.stringify(await p.evaluate((n) => ({ cagri: Math.round(__gl.calls / n), ucgenBin: Math.round(__gl.tris / n / 1000) }), Math.max(1, ms.length))));
   console.log('KARE (JS ms)', JSON.stringify({ kare: ms.length, p50: r1(q(ms, 0.5)), p90: r1(q(ms, 0.9)), p99: r1(q(ms, 0.99)), enKotu: r1(ms[ms.length - 1] || 0), ['>' + THR]: ms.filter(x => x > THR).length, '>33': ms.filter(x => x > 33).length }));
   if (R.stream.length) {
     const calls = R.stream.map(x => x[3]).sort((a, b) => a - b);
@@ -262,6 +311,12 @@ function traceSummary(file) {
     const total = [...self.values()].reduce((x, y) => x + y, 0);
     console.log('İŞLEMCİ PROFİLİ (öz süre, toplam ' + (total / 1000).toFixed(0) + ' ms)');
     for (const [k, v] of [...self].sort((x, y) => y[1] - x[1]).slice(0, 30)) console.log('  ' + (v / total * 100).toFixed(1).padStart(5) + '%  ' + k);
+    // kapsayan süre: işlevin kendisi ve çağırdıkları (özyinelemede bir kez sayılır)
+    const by = new Map(profile.nodes.map(n => [n.id, n])), inc = new Map(), nm = (n) => { const c = n.callFrame; return (c.functionName || '(anon)') + (c.url ? ' @' + c.url.split('/').pop() + ':' + (c.lineNumber + 1) : ''); };
+    const go = (n, seen) => { let t = dt.get(n.id) || 0; const k = nm(n), own = !seen.has(k); if (own) seen.add(k); for (const c of n.children || []) t += go(by.get(c), seen); if (own) { seen.delete(k); inc.set(k, (inc.get(k) || 0) + t); } return t; };
+    go(profile.nodes[0], new Set());
+    console.log('KAPSAYAN SÜRE (kare başına ms)');
+    for (const [k, v] of [...inc].filter(([k]) => / @/.test(k)).sort((x, y) => y[1] - x[1]).slice(0, +opt('top', 60))) console.log('  ' + (v / 1000 / Math.max(1, ms.length)).toFixed(2).padStart(6) + '  ' + k);
   }
   if (has('trace')) { traceSummary(traceFile); console.log('izleme kaydı:', path.relative(ROOT, traceFile), '(chrome://tracing ya da DevTools → Performance)'); }
   if (errs.length) console.log('SAYFA HATALARI', errs.slice(0, 5));

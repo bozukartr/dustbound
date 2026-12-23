@@ -29,7 +29,24 @@ const Film = (() => {
   const cl = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, ease = (k) => { k = cl(k); return k * k * (3 - 2 * k); };
   const ease5 = (k) => { k = cl(k); return k * k * k * (k * (k * 6 - 15) + 10); };
   const lerpA = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
-  const V = { sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len: (a) => Math.hypot(a[0], a[1], a[2]), mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k], add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], norm: (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; } };
+  const V = { sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len: (a) => Math.hypot(a[0], a[1], a[2]), mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k], add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], norm: (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]] };
+  /* iki eklemli kol: el (gövdenin çerçevesinde) H noktasına gider, dirsek pole yönüne açılır, gövdenin içinden geçmez. Omuz ve
+     dirsek açıları iskeletin yazdığı sırayla (Ry·Rz·Rx, js/models3d.js skelPose) */
+  function armTo(p, side, H, pole) {
+    const S = [-0.1, 16.9, side * 4.1], a0 = [0.35, -3.7, side * 0.35], b0 = [0.35, -3.95, side * 0.1], la = V.len(a0), lb = V.len(b0), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const D = V.sub(H, S), d = Math.min(V.len(D), la + lb - 0.03), n = V.norm(D), k = (la * la - lb * lb + d * d) / (2 * d), w = V.norm(V.sub(pole, V.mul(n, dot(pole, n)))), h = Math.sqrt(Math.max(0, la * la - k * k));
+    const up = V.add(V.mul(n, k), V.mul(w, h)), fore = V.sub(V.mul(n, d), up);
+    // u → v dönüşü; z ekseni t'ye olabildiğince yakın kalır (dirseğin menteşesi)
+    const turn = (u, v, t) => {
+      const base = (e, q) => { const x = V.norm(e), z = V.norm(V.sub(q, V.mul(x, dot(q, x)))); return [x, V.cross(z, x), z]; }, E = base(u, [0, 0, 1]), F = base(v, t);
+      return [0, 1, 2].map(c => [0, 1, 2].map(r => F[0][r] * E[0][c] + F[1][r] * E[1][c] + F[2][r] * E[2][c]));   // sütunlar
+    };
+    const ang = (M) => [Math.atan2(-M[2][1], M[1][1]), Math.atan2(-M[0][2], M[0][0]), Math.asin(cl(M[0][1], -1, 1))];
+    const R = turn(a0, up, V.cross(up, fore)), i = side < 0 ? 4 : 6; p[i] = ang(R); p[i + 1] = ang(turn(b0, R.map(c => dot(c, fore)), [0, 0, 1]));
+  }
+  /* tüfeğin tutuşu, gövdenin çerçevesinde (x ileri, y yukarı, z sağ): taşırken kabza ve yön; nişanda dipçiğin yeri, dipçikten
+     kabzaya uzaklık, kabzadan kundağa (taşırken, nişanda); BLADE: nişanda gövde hedefe göre sağa döner, sol omuz öne geçer */
+  const RIFLE = { CARRY: [3.5, 12.1, 2.3], CARRY_D: V.norm([0.10, 0.56, -0.82]), BUTT: [2.3, 16.7, 3.5], STOCK: 4.2, FORE: [4.2, 3.7], BLADE: 0.92 };
   const FR = () => (typeof D3 !== 'undefined' ? D3.film : null);
   const ACTF = { mouth: 14, eye: 15, brow: 16, iris: 17, upperLip: 18, lowerLip: 19, upperLid: 20, lowerLid: 21 };   // film oyuncusunun yüz kemikleri (gövde 0-13)
 
@@ -169,13 +186,26 @@ const Film = (() => {
       const g = D3.meshFor('film|' + key, () => { const m = new D3.Mesh(900); m.set({ bone: 0, mat: D3.MAT.SOLID, flags: 0, wind: 0 }); build(m, D3); return m; }), M = D3.M4, L = o.m || M.ident(), i = (o.bone === undefined ? 7 : o.bone) * 16;
       const q = { mesh: g, on: o.on, at: o.at || ((B) => M.mul(B.subarray(i, i + 16), L)) }; (a.props = a.props || []).push(q); return q;
     }
-    /* uzun silah: sağ avuçtan sol avuca; up 0 (yere) .. 1 (nişan); oyuncunun kolları A.pose ile kalkar */
+    /* uzun silah. up 0: göğsün önünde çapraz taşınır (namlu sol omuzun üstünde); 1: dipçik sağ omuzda, namlu hedefte. İki el her an
+       silahın üstündedir: kabza sağ avuçta, sol el kundakta; kollar bu iki noktaya uzanır, gövdeye girmez. a.aimAt() nişan
+       alınan yer [x, z, y]. Gövde nişanda yan döner (RIFLE.BLADE): duruşu çekimin at işlevi verir (S.blade) */
     rifle(a, upFn) {
-      const M = D3.M4, S = this;
-      a.props = a.props || []; const mesh = D3.meshFor('firearm|rifle', () => D3.firearm('rifle')), t1 = D3.gunPose('long');
-      a.props.push({ mesh, at: (B) => { const R = M.xform(B.subarray(112, 128), D3.HAND_R), k = ease(upFn.call(S, S.t)), pitch = a.pitch ? a.pitch.call(S, S.t) : 0; return M.mul(M.translate(R[0], R[1], R[2]), M.mul(M.rotY(-a.ang + -0.52 * (1 - k)), M.rotZ(-0.62 * (1 - k) + pitch * k))); } });
-      a.act.pose = (p) => { const k = ease(upFn.call(S, S.t)); for (const j of [4, 5, 6, 7]) { const y = t1[j] || [0, 0, 0], r = [[0.10, 0, 0.06], [0, 0, 0.24], [-0.10, 0, 0.34], [0, 0, 0.62]][j - 4]; p[j] = [0, 1, 2].map(i => r[i] * (1 - k) + y[i] * k); } p[3] = [0, 0.13 * k, (p[3] ? p[3][2] : 0) * (1 - k)]; };
+      const M = D3.M4, S = this, R = RIFLE, mesh = D3.meshFor('firearm|rifle', () => D3.firearm('rifle')), K = () => ease(upFn.call(S, S.t));
+      const g = { d: R.CARRY_D };   // silahın yönü, gövdenin çerçevesinde (x ileri, y yukarı, z sağ)
+      a.act.pose = (p) => {
+        const k = K(), q = a.aimAt ? a.aimAt.call(S) : [a.x + Math.cos(a.ang) * 200, S.z(a.x, a.y) + 17, a.y + Math.sin(a.ang) * 200], dx = q[0] - a.x, dy = q[1] - S.z(a.x, a.y) - 17, dz = q[2] - a.y, c = Math.cos(a.ang), s = Math.sin(a.ang);
+        const da = V.norm([dx * c + dz * s, dy, dz * c - dx * s]), d = g.d = V.norm(lerpA(R.CARRY_D, da, k)), at = lerpA(R.CARRY, V.add(R.BUTT, V.mul(da, R.STOCK)), k), up = 1.2 * Math.sin(Math.PI * k);
+        at[0] += up; p[2] = [0, 0, (p[2] ? p[2][2] : 0) * (1 - k)];
+        armTo(p, 1, at, [-0.4, -1, 0.9]); armTo(p, -1, V.add(at, V.mul(d, R.FORE[0] + (R.FORE[1] - R.FORE[0]) * k)), [-0.2, -1, -0.8]);
+        p[3] = lerpA(p[3] || [0, 0, 0], [0.16, p[3] ? p[3][1] : 0, -0.10], k);   // yanak dipçikte
+      };
+      a.props = a.props || []; a.props.push({ mesh, at: (B) => {
+        const h = M.xform(B.subarray(112, 128), D3.HAND_R), t = B.subarray(32, 48), w = V.norm([0, 1, 2].map(i => t[i] * g.d[0] + t[4 + i] * g.d[1] + t[8 + i] * g.d[2])), z = V.norm(V.cross(w, [0, 1, 0])), y = V.cross(z, w);
+        return new Float32Array([w[0], w[1], w[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, h[0], h[1], h[2], 1]);
+      } });
     }
+    /* nişanda gövdenin yana dönüşü: hedefin yönü (açı) ve nişan payı → bakış açısı */
+    blade(ang, k) { return ang + RIFLE.BLADE * ease(k); }
     /* at: oyunun atı; fn(h, t, dt) */
     horse(look, x, y, ang, fn) {   // fn: işlev ya da kurgulu sahnede atın anahtarı
       const h = new Horse(x, y, 'mustang', { look: Object.assign({ mane: '#1a1410', blanket: '#5a4a3a' }, look), owner: 'npc' }); h.ang = ang; h.saddled = true; const S = this, a = { key: fn, x, y, ang, act: {} };
@@ -369,9 +399,12 @@ const Film = (() => {
     const s0 = q.sun || gl.sun; let d = gl.sun[0] - s0[0]; d = ((d + 540) % 360) - 180; q.sun = [s0[0] + d * k, m(s0[1], gl.sun[1])]; if (q.sky2 && k > 0.02) q.sky2 = [q.sky2[0], q.sky2[1]];
     const e = gl.env, o = q.env || e, r = {}; for (const n of ['sunCol', 'sunK', 'ambK', 'sky', 'ground', 'nightMul']) r[n] = o[n] === undefined ? e[n] : m(o[n], e[n]); r.night = k > 0.5 ? e.night : o.night === undefined ? e.night : o.night; q.env = r;
   }
+  /* gölge haritasının kapsadığı yarıçap çekime göredir: yakın planda küçük kutu, yüze düşen gölge pikseli de küçük (telefonda
+     bir yüze sekiz piksel yerine kırk). Çekimin ilk karesinde seçilir, kamera yürürken değişmez */
+  function shadowBox(q, c) { if (q.shR0 === undefined) q.shR0 = c.land !== undefined || c.over !== undefined ? 420 : cl(V.len(V.sub(c.at, c.eye)) * 3.2, 110, 420); return q.shR0; }
   function applyCam(S, c, dt) {
     const F = FR(), q = F.look = Object.assign({}, F.LOOK, S.look || {}, S.shots[S.si].look || {}, c.look || {}); if (c.land > 0 && S.gl) land(q, c.land, S.gl);
-    F.fov = c.fov || 34; F.roll = c.roll || 0; F.eye = c.eye.slice(); F.at = c.at.slice(); F.shR = c.shR || S.shR || 420; F.shFix = false; F.near = c.near || 5; F.far = c.far || 9000; F.nocut = true;
+    F.fov = c.fov || 34; F.roll = c.roll || 0; F.eye = c.eye.slice(); F.at = c.at.slice(); F.shR = c.shR || S.shR || shadowBox(S.shots[S.si], c); F.shFix = false; F.near = c.near || 5; F.far = c.far || 9000; F.nocut = true;
     const h = c.hand === undefined ? 0.5 : c.hand;   // omuz kamerası: yavaş, küçük salınım
     if (h > 0) { const t = S.t, d = V.len(V.sub(F.at, F.eye)) * 0.0035 * h, n = (a, b) => Math.sin(t * a + b) * 0.6 + Math.sin(t * a * 2.17 + b * 1.7) * 0.4; F.at[0] += n(0.83, 1) * d; F.at[1] += n(1.07, 4) * d * 0.8; F.at[2] += n(0.71, 2) * d; F.eye[0] += n(0.53, 7) * 0.10 * h; F.eye[1] += n(0.61, 3) * 0.10 * h; }
     const ov = c.over || 0; if (ov < 1) F.eye[1] = Math.max(F.eye[1], S.z(F.eye[0], F.eye[2]) + (c.low === undefined ? 4 : c.low));

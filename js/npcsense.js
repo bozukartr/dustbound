@@ -340,18 +340,19 @@ const AwareMarks = {
     }
     for (const [e, m] of this.map) if (!want.has(e)) { m.el.remove(); this.map.delete(e); }
     if (!want.size) return;
-    const C = G.cam, r = G.canvasRect(), kx = r.width / G.vw, root = this.root();
+    const C = G.cam, r = G.canvasRect(), kx = r.width / G.vw, root = this.root(), d3 = typeof D3 !== 'undefined' && D3.markShift ? D3.markShift : null;
     for (const [e, k] of want) {
       let m = this.map.get(e);
       if (!m) { const el = document.createElement('div'); el.className = 'awm'; el.innerHTML = '<i></i>'; root.appendChild(el); m = { el, s: '', v: -1 }; this.map.set(e, m); }
       if (m.s !== k.s) { m.s = k.s; m.el.className = 'awm ' + k.s; m.el.firstChild.textContent = k.s === 'alert' ? '!' : '?'; }
       const v = Math.round(k.v * 20) / 20;
       if (m.v !== v) { m.v = v; m.el.style.setProperty('--k', v); }
-      const x = r.left + (e.x - C.ox) * kx;
+      let x = r.left + (e.x - C.ox) * kx;
       let y = r.top + (e.y - C.oy - (e.mounted ? 24 : 17)) * kx;
       // konuşma balonu varsa işaret balonun üstünde durur (üst üste binmez)
       for (const B of Bubbles.list) if (B.e === e && B.py !== undefined) { y = Math.min(y, B.py - B.h - 2); break; }
-      m.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+      const q = d3 && d3(e.x, e.y); if (q) { x += q[0]; y += q[1]; }
+      if (m.wx === undefined || Math.abs(m.wx - x) + Math.abs(m.wy - y) > 0.5) { m.wx = x; m.wy = y; m.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; }
     }
   },
 };

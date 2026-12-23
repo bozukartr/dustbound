@@ -37,6 +37,31 @@ module.exports = {
       });
       t.eq(r.bad, [], 'süreklilik'); t.ok(r.said > 25 && r.who >= 6, 'karşılıklı konuşma', r); t.ok(r.kid, 'çocuk kendi modeliyle: küçültülmüş yetişkin değil');
     });
+    await t.step('komutanın tüfeği her çekimde iki elinde; kolu ve silah gövdesine girmez; yakın planda gölge haritası yüze sık düşer', async () => {
+      const r = await p.evaluate(() => {
+        const S = Film.cur, M = D3.M4, a = S.actors.find(q => q.key === 'R'), G3 = a.n.face3, o = { n: 0, right: 0, left: 0, gun: 9, elbow: 9, up: [9, -9], box: {} }; let B0 = null;
+        a.n.face3 = function (B, out) { B0 = new Float32Array(B); return G3.call(this, B, out); };
+        for (const i of [0, 1, 2]) { Film.seek(Math.max(S.t, S.shots[i].t0 + 1), 0.25); o.box[i] = Math.round(D3.film.shR); }
+        const body = (v) => Math.hypot(v[0] / 1.9, v[2] / 3.1);   // gövdenin kesiti: 1'in altı içerisi
+        S.shots.forEach((c, i) => {
+          if (!c.block || !c.block.R) return;
+          for (const k of [0.03, 0.4, 0.55, 0.7, 0.97]) {
+            B0 = null; S.t = Math.max(S.t, c.t0 + c.d * k - 0.3); Film.seek(c.t0 + c.d * k, 0.15); if (!B0 || a.n.hide) { o.kayip = (o.kayip || 0) + 1; continue; }
+            const g = a.props[0].at(B0, a), T = M.invert(B0.subarray(32, 48)), pt = (x, y = 0) => [0, 1, 2].map(j => g[12 + j] + g[j] * x + g[4 + j] * y), R = M.xform(B0.subarray(112, 128), D3.HAND_R), L = M.xform(B0.subarray(80, 96), D3.HAND_L), d = (u, v) => Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2]);
+            o.n++; o.right = Math.max(o.right, d(R, pt(0))); let l = 9; for (let x = 1; x < 7; x += 0.25) l = Math.min(l, d(L, pt(x, 0.5))); o.left = Math.max(o.left, l);
+            for (let x = -4; x <= 11; x += 0.5) { const v = M.xform(T, pt(x, 0.5)); if (v[1] > 9.5 && v[1] < 16.2) o.gun = Math.min(o.gun, body(v)); }
+            for (const [b, s] of [[64, -1], [96, 1]]) { const v = M.xform(T, M.xform(B0.subarray(b, b + 16), [0.25, 13.2, s * 4.45])); if (v[1] < 16) o.elbow = Math.min(o.elbow, body(v)); }
+            o.up = [Math.min(o.up[0], g[1]), Math.max(o.up[1], g[1])];
+          }
+        });
+        a.n.face3 = G3; S.t = 0; S.si = -1; S.cueI = 0; for (const l of S.lines) l.on = false;   // sonraki adımlar filmi baştan bulsun
+        for (const k of ['right', 'left', 'gun', 'elbow']) o[k] = +o[k].toFixed(2); o.up = o.up.map(v => +v.toFixed(2)); return o;
+      });
+      console.log('      ', JSON.stringify(r));
+      t.ok(r.n >= 20 && !r.kayip, 'komutanın olduğu bütün çekimlerde silah çizilir', r); t.ok(r.right < 0.05 && r.left < 1.1, 'kabza sağ avuçta, sol el kundakta', r);
+      t.ok(r.gun > 1.2 && r.elbow > 1.2, 'silah ve dirsekler gövdenin dışında', r); t.ok(r.up[1] > 0.4 && r.up[0] < 0, 'taşırken namlu yukarıda, nişanda aşağıdaki dereye', r);
+      t.ok(r.box[0] >= 380 && r.box[1] < 200 && r.box[2] < 160, 'gölge kutusu genişte büyük, yakın planda küçük', r.box);
+    });
     await t.step('açılışın bütün Türkçe sözlerinin kaydı var', async () => {
       const r = await p.evaluate(async () => { const M = await (await fetch('audio/vo/manifest.json')).json(); return Film.cur.lines.filter(l => !M.tr.includes(Audio_.voiceKey(l.text))).map(l => l.text); });
       t.eq(r, [], 'kaydı olmayan söz');

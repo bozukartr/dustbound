@@ -189,9 +189,11 @@ const TownPath = {
     const out = [];
     let a = 0;
     while (a < pts.length - 1) {
-      let b = Math.min(pts.length - 1, a + 28);
-      while (b > a + 1 && !this.walkable(pts[a], pts[b], r, avoid)) b--;
-      out.push(pts[b].slice()); a = b;
+      // düz gidilebilen en uzak nokta: önce en uzağı, olmazsa ikiye bölerek (nokta nokta geri gelmek dolambaçlı sokakta bir
+      // rota için binlerce engel sorgusu demekti; onlarca kişi aynı anda kaçarken kare uzuyordu)
+      let lo = a + 1, hi = Math.min(pts.length - 1, a + 28);
+      if (hi > lo && !this.walkable(pts[a], pts[hi], r, avoid)) { while (hi - lo > 1) { const m = (lo + hi) >> 1; if (this.walkable(pts[a], pts[m], r, avoid)) lo = m; else hi = m; } hi = lo; }
+      out.push(pts[hi].slice()); a = hi;
     }
     return out;
   },
@@ -294,22 +296,32 @@ const Bubbles = {
     const P = G.player;
     if (dist2(e.x, e.y, P.x, P.y) > 330 * 330) return;
     this.list = this.list.filter(b => { if (b.e === e) { b.el.remove(); return false; } return true; });
+    // kalabalıkta bütçe: aynı anda en çok MAX balon. Yer yoksa önce "konuşuyor" işaretleri, sonra en uzaktaki kalkar; oyuncunun,
+    // hikâyenin ve yakındakinin sözü kaybolmaz
+    const max = G.busy ? 3 : Touch.on ? 4 : 8;
+    if (this.list.length >= max) {
+      const w = (b) => (b.e === P || b.e.tale || b.e.storyNpc ? 1e6 : 0) - dist(b.e.x, b.e.y, P.x, P.y) - (b.talk ? 400 : 0), me = { e, talk };
+      let low = me; for (const b of this.list) if (w(b) < w(low)) low = b;
+      if (low === me) return;
+      low.el.remove(); this.list.splice(this.list.indexOf(low), 1);
+    }
     let root = document.getElementById('bubbles');
     if (!root) { root = document.createElement('div'); root.id = 'bubbles'; (document.getElementById('hud') || document.body).appendChild(root); }
     const el = document.createElement('div');
     el.className = 'bubble' + (e === P ? ' me' : '') + (talk ? ' talk' : '');
     if (talk) el.innerHTML = '<i></i><i></i><i></i>'; else el.textContent = text;
     root.appendChild(el);
-    this.list.push({ e, el, t: dur });
+    this.list.push({ e, el, talk, t: dur });
   },
   update(dt) {
     if (!this.list.length) return;
-    const C = G.cam, r = G.canvasRect();
+    const C = G.cam, r = G.canvasRect(), d3 = typeof D3 !== 'undefined' && D3.markShift ? D3.markShift : null;
     this.list = this.list.filter(b => {
       b.t -= dt;
       if (b.t <= 0 || b.e.remove || b.e.dead || G.state !== 'play') { b.el.remove(); return false; }
       const k = r.width / G.vw, lift = b.e.child ? 9 : 13;
-      b.x = r.left + (b.e.x - C.ox) * k; b.y = r.top + (b.e.y - C.oy - lift) * k;
+      b.x = r.left + (b.e.x - C.ox) * k; b.y = r.top + (b.e.y - C.oy - lift) * k; b.sy = 0;
+      const q = d3 && d3(b.e.x, b.e.y); if (q) { b.x += q[0]; b.y += q[1]; b.sy = q[1]; }   // 3B: başının görüntüdeki yeri
       const op = Math.min(1, b.t * 2).toFixed(2);
       if (b.op !== op) { b.op = op; b.el.style.opacity = op; }
       return true;
@@ -318,7 +330,7 @@ const Bubbles = {
     // ölçülür (metni değişmez); konum CSS dönüşümüyle verilir, sayfa düzenini her karede yeniden hesaplatmaz
     const placed = [];
     for (const b of this.list.slice().sort((a, c) => c.y - a.y)) {
-      if (b.w === undefined) { b.w = b.el.offsetWidth || 120; b.h = b.el.offsetHeight || 22; }
+      if (b.w === undefined) this.size(b);
       const w = b.w, h = b.h;
       let y = b.y;
       for (let n = 0; n < 6; n++) {
@@ -327,9 +339,18 @@ const Bubbles = {
         y = hit.y - hit.h - 4;
       }
       placed.push({ x: b.x, y, w, h });
-      b.py = y;
-      b.el.style.transform = `translate(${b.x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+      b.py = y - b.sy;   // düz 2D karşılığı: etkileşim belirteci balonun üstüne buna göre dizilir
+      // konum karede en çok bir kez ve yalnız yarım pikselden çok kayınca yazılır: her yazış sayfaya biçem ve katman işi çıkarır
+      if (b.wx === undefined || Math.abs(b.wx - b.x) + Math.abs(b.wy - y) > 0.5) { b.wx = b.x; b.wy = y; b.el.style.transform = `translate(${b.x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; }
     }
+  },
+  /* balonun boyu metinden hesaplanır (dizmeye yeter): öğeden ölçmek bütün sayfayı o anda yerleştirtir, telefonda bir kare uzardı */
+  size(b) {
+    const s = UI.hudScale || 1, M = this._m || (this._m = document.createElement('canvas').getContext('2d'));
+    if (b.talk) { b.w = 40 * s; b.h = 17; return; }
+    M.font = '14px "IM Fell English", Georgia, serif';
+    const w = M.measureText(b.el.textContent).width * s + 18, max = 220 * s, n = Math.ceil(w / (max - 24));
+    b.w = Math.min(max, w); b.h = (w <= max ? 1 : n) * 17.5 * s + 9;
   },
   clear() { for (const b of this.list) b.el.remove(); this.list = []; },
 };
