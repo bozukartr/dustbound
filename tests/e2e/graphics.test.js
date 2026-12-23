@@ -25,7 +25,7 @@ module.exports = {
       await p.evaluate(() => { GFX.apply(G.settings, 2); G.saveSettings(); });
     });
 
-    await t.step('Grafik sekmesi: bölüm başlıkları, satırlar, Melez etiketleri; varsayılan Yüksek', async () => {
+    await t.step('Grafik sekmesi: bölüm başlıkları, satırlar; Klasik ve Melez hiçbir ayarda geçmez; varsayılan Yüksek', async () => {
       const r = await p.evaluate(() => {
         UI.openSettings(3);
         const el = document.querySelector('.panel.settings');
@@ -43,14 +43,17 @@ module.exports = {
         UI.openSettings(2);
         o.disp2 = [...document.querySelectorAll('.st-row')].map(n => n.dataset.k);
         UI.closeAll();
+        // bütün sekmelerin satırları ve yan panel anlatımları (Türkçe ve İngilizce)
+        o.eski = [];
+        for (const L of ['tr', 'en']) { I18N.setLang(L); for (let i = 0; i < 5; i++) { UI.openSettings(i); const m = UI.top(); for (const n of document.querySelectorAll('.st-row')) { m.setFocus(n, true); const x = n.innerText + ' ' + document.querySelector('.st-side').innerText; if (/Melez|Klasik|Hybrid|Classic/i.test(x)) o.eski.push(L + ':' + n.dataset.k); } UI.closeAll(); } }
+        I18N.setLang('tr');
         return o;
       });
       t.ok(/Grafik/.test(r.tab), 'Grafik sekmesi', r.tab);
-      t.eq(r.keys, ['gfxPreset', 'gfx', 'hyRes', 'smooth', 'fpsCap', 'gpu', 'shadows', 'ao', 'lightN', 'lightOcc', 'bloom', 'clouds', 'weather', 'parts', 'tracks', 'smoke', 'sway', 'ambient', 'grade', 'vignette', 'tone', 'bright'], 'satırlar');
+      t.eq(r.keys, ['gfxPreset', 'hyRes', 'smooth', 'fpsCap', 'gpu', 'shadows', 'lightN', 'bloom', 'clouds', 'weather', 'parts', 'tracks', 'smoke', 'sway', 'ambient', 'grade', 'vignette', 'tone', 'bright'], 'satırlar');
       t.eq(r.hdr.length, 4, 'dört bölüm başlığı', r.hdr);
       t.ok(r.shown, 'başlıklar görünür');
-      t.eq(r.tags, ['hyRes', 'smooth', 'ao', 'lightOcc'], 'yalnızca Melez\'de (Çözünürlük: Melez ve 3B\'de, Yumuşatma: 3B\'de) etkili ayarların etiketi');
-      t.eq(r.tagTxt, ['Melez', '3B'], 'Çözünürlük Melez ve 3B çizimde etkili');
+      t.eq([r.tags, r.eski], [[], []], 'çizim etiketi yok; Klasik ve Melez hiçbir satırda ve anlatımda geçmez');
       t.eq(r.preset, 'Yüksek', 'hazır ayar Yüksek');
       t.ok(!r.disp2.includes('gfx') && !r.disp2.includes('fxq') && r.disp2.includes('zoom'), 'Görüntü sekmesinde grafik satırları kalmadı', r.disp2);
     });
@@ -85,9 +88,9 @@ module.exports = {
       t.eq(await p.evaluate(() => JSON.parse(localStorage.getItem('frontiersend_settings_v1')).gfxPreset), 2, 'kaydedilir');
     });
 
-    await t.step('Klasik çizimde yalnızca Melez\'de etkili satırlar soluk; yan panel söyler', async () => {
+    await t.step('eski çizimler geri açılırsa (GFX.OLD): Klasik\'te yalnızca Melez\'de etkili satırlar soluk; yan panel söyler', async () => {
       const r = await p.evaluate(() => {
-        window.__hySoft = true; G.settings.gfx = 0; G.applySettings();
+        GFX.OLD = true; window.__hySoft = true; G.settings.gfx = 0; G.applySettings();
         UI.openSettings(3, 'hyRes');
         const mel = { dim: [...document.querySelectorAll('.st-row.st-dim')].map(n => n.dataset.k), side: document.querySelector('.st-side').innerText };
         UI.closeAll();
@@ -95,7 +98,7 @@ module.exports = {
         UI.openSettings(3, 'hyRes');
         const kla = { dim: [...document.querySelectorAll('.st-row.st-dim')].map(n => n.dataset.k), side: document.querySelector('.st-side').innerText };
         UI.closeAll();
-        G.settings.gfx = 0; G.applySettings();
+        G.settings.gfx = 0; G.applySettings(); GFX.OLD = false;
         return { mel, kla };
       });
       t.eq(r.mel.dim, ['smooth'], 'Melez\'de yalnızca 3B\'ye özgü Yumuşatma soluk');

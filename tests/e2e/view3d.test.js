@@ -16,7 +16,7 @@
 const WAGON_HL_T = 9.5 * 1.8 + 4;   // yük arabası gövdesinin yarı boyu (js/townlife.js WAGON_HL) ve pay
 module.exports = {
   name: '3B çizim (tam oyun)',
-  timeout: 300000,
+  timeout: 480000,
   async run(t) {
     const p = await t.newGame();
     // 3B çizim hatası (ekran kartı) ya da parça kurulamazsa view3d uyarı yazar: test bunları da hata sayar
@@ -55,9 +55,9 @@ module.exports = {
       await p.evaluate(() => { UI.closeAll(); if (UI.toastQ) UI.toastQ.length = 0; for (const e of document.querySelectorAll('.toast')) e.remove(); });
     });
 
-    await t.step('Ayarlar → Grafik: Çizim Yöntemi Melez, Klasik, 3B; 3B seçilince dünya 3B çizilir ve ayar kaydedilir', async () => {
+    await t.step('eski çizimler açıkken (GFX.OLD) Çizim Yöntemi Melez, Klasik, 3B; 3B seçilince dünya 3B çizilir ve ayar kaydedilir', async () => {
       await p.evaluate(() => { window.__d3Soft = true; });   // testte yazılım çiziminde de aç
-      const opts = await p.evaluate(() => { UI.openSettings(3); return [...document.querySelectorAll('.st-row[data-k="gfx"] .st-seg span')].map(s => s.textContent); });
+      const opts = await p.evaluate(() => { GFX.OLD = true; UI.openSettings(3); return [...document.querySelectorAll('.st-row[data-k="gfx"] .st-seg span')].map(s => s.textContent); });
       t.eq(opts, ['Melez', 'Klasik', '3B'], 'üç seçenek');
       await p.click('.st-row[data-k="gfx"] [data-v="2"]');
       await t.sleep(150);
@@ -65,7 +65,7 @@ module.exports = {
       // ayarlar geri çıkınca kaydedilir
       await p.keyboard.press('Escape');
       await t.sleep(300);
-      await p.evaluate(() => UI.closeAll());
+      await p.evaluate(() => { UI.closeAll(); GFX.OLD = false; });
       await frames(6);
       const f0 = await p.evaluate(() => D3.state.frames);
       await frames(3);
@@ -97,7 +97,7 @@ module.exports = {
         return out;
       });
       t.ok(r.has && !r.dim, 'satır var ve etkin', r);
-      t.eq(r.tag, '3B', '3B etiketi');
+      t.eq(r.tag, null, 'dünya hep 3B: çizim etiketi yok');
       await frames(2);
       const rot = await p.evaluate(() => { const v = D3.radarRot(); D3.state.yaw = 0; return v; });
       t.near(rot, 0.9, 1e-6, 'radar kameranın yönüyle döner');

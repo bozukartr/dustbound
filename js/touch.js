@@ -48,7 +48,7 @@ const CTX_ROW = ['whistle', 'quick', 'lantern', 'camp', 'context'];
 /* Ayarlar > Kontroller > Dokunmatik: [simge, ad, anlatım] */
 const TOUCH_HELP = [
   ['feet', 'Sol Çubuk', 'Ekranın sol yarısına dokun ve sürükle: yürürsün. Halkanın dışına itince koşarsın (atta dörtnala, arabada gaz).'],
-  ['eye', 'Sağa Sürükle', '3B çizimde kamerayı döndürür (yukarı-aşağı bakışı uzatıp kısaltır). Klasik ve Melez çizimde nişan yönüdür. Bir hedefe kilitliyken hızla yana savurursan o yandaki hedefe geçersin.'],
+  ['eye', 'Sağa Sürükle', 'Kamerayı döndürür (yukarı-aşağı bakışı uzatıp kısaltır). Bir hedefe kilitliyken hızla yana savurursan o yandaki hedefe geçersin.'],
   ['gun', 'Ateş', 'Dokun: köşe işaretli hedefe ateş eder. Basılı tut: seri atar. Sürükle: o yöne nişan alırsın, bırakınca ateş eder; vazgeçmek için parmağını düğmenin ortasına getirip bırak. Silahsızken yumruk atar.'],
   ['eye', 'Nişan', ''],   // Ayarlar ve mobil kart aynı metni kullanır (MobileNotes.aimHelp)
   ['eye', 'Hedefe Dokun', 'Ekranda bir düşmana ya da ava dokun: nişan açılır ve ona kilitlenir. Kasabalıya kilitlenmez.'],

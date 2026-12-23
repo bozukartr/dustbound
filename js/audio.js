@@ -426,17 +426,18 @@ const Audio_ = {
   },
 
   /* ---- Müzik ----
-     menu: ana tema (döngü). explore: ana tema -> sessizlik -> prosedürel gitar -> sessizlik ...
+     menu: ana menünün kendi parçası (FILES.menu, döngü); oyuna geçince söner. explore: tema (FILES.theme) -> sessizlik ->
+     prosedürel gitar -> sessizlik ... Açılış filminin sonunda giren tema oyunda da sürer.
      death: prosedürel ağıt. Dosya yüklenemezse prosedürel müziğe düşülür. */
   playMusic(name) {
     if (this.mode === name) return;
     this.mode = name;
     this.stopSeq();
-    const th = this.tr && this.tr.theme;
-    if (name === 'menu') { if (this.themeOk()) this.phase = { k: 'theme', loop: true }; else this.playSeq('menu'); }
+    const th = this.tr && this.tr.theme; if (th) { th.held = false; if (name === 'menu' && !th.busy) th.el.dataset.src = ''; }   // menüde parça baştan başlar
+    if (name === 'menu') { if (this.themeOk()) this.phase = { k: 'theme', loop: true, src: this.FILES.menu }; else this.playSeq('menu'); }
     else if (name === 'explore') {
-      // menüden gelen tema çalıyorsa kesme: bitene kadar devam etsin
-      if (th && th.busy && !th.failed) { th.el.loop = false; this.phase = { k: 'theme', started: true }; }
+      // filmden gelen tema çalıyorsa kesme: bitene kadar devam etsin (menünün parçası ise söner)
+      if (th && th.busy && !th.failed && th.el.dataset.src !== this.FILES.menu) { th.el.loop = false; this.phase = { k: 'theme', started: true }; }
       else this.phase = { k: 'quiet', until: this.clock + 25 };
     }
     else { this.phase = null; this.playSeq(name); }
@@ -445,8 +446,8 @@ const Audio_ = {
   themeOk() { return !(this.tr && this.tr.theme && this.tr.theme.failed); },
 
   /* ---- Kayıtlı ses dosyaları: HTMLAudio ile akış (belleğe açılmaz), http'de WebAudio'dan geçer ---- */
-  FILES: { theme: 'audio/main-theme.mp3', piano: ['audio/saloon-piano-1.mp3', 'audio/saloon-piano-2.mp3', 'audio/saloon-piano-3.mp3'] },
-  GAIN: { theme: 0.8, themePlay: 0.42, piano: 0.85 },   // oyun sırasında tema daha kısık
+  FILES: { menu: 'audio/menu-theme.mp3', theme: 'audio/main-theme.mp3', piano: ['audio/saloon-piano-1.mp3', 'audio/saloon-piano-2.mp3', 'audio/saloon-piano-3.mp3'] },
+  GAIN: { menu: 0.45, theme: 0.8, themePlay: 0.42, piano: 0.85 },   // menü parçası 5 dB yüksek kayıtlı: temayla aynı duyulur; oyun sırasında tema daha kısık
   clock: 0, tr: null, pianoLevel: 0, pianoMuffle: 1, pianoHold: 0,
   track(key, lowpass) {
     this.tr = this.tr || {};
@@ -605,7 +606,7 @@ const Audio_ = {
     // saloon piyanosu
     const P = this.track('piano', true);
     this.pianoHold = Math.max(0, this.pianoHold - dt);
-    const lvl = this.cineL ? this.cineL.piano || 0 : this.pianoLevel, muf = this.cineL ? (this.cineL.pianoMuf === undefined ? 0.5 : this.cineL.pianoMuf) : this.pianoMuffle;
+    const lvl = this.cineL ? this.cineL.piano || 0 : this.cineOn ? 0 : this.pianoLevel, muf = this.cineL ? (this.cineL.pianoMuf === undefined ? 0.5 : this.cineL.pianoMuf) : this.pianoMuffle;
     const want = P.failed ? 0 : lvl * (this.pianoHold > 0 ? 0.15 : 1);
     P.fade += (want - P.fade) * Math.min(1, dt * 1.6);
     if (want > 0.002 && !P.failed) {
@@ -624,20 +625,28 @@ const Audio_ = {
     this.applyTrack(P, P.fade * this.GAIN.piano, muf);
     // ana tema
     const T = this.track('theme', false);
-    if (this.mode === 'menu' && T.failed && !this.seq) this.playSeq('menu');
+    // sinematik sürerken (cineOn) oyunun müzik sırası bekler: yeni parça başlamaz. Kısılan tema duyulmaz olunca durur (held),
+    // film bitince kaldığı yerden yumuşakça sürer; filmin kendi müziği (cineTheme) varsa o çalar
+    const hush = this.cineOn && !(this.cineMus && this.cineMus.k > 0);
+    if (this.mode === 'menu' && T.failed && !this.seq && !this.cineOn) this.playSeq('menu');
     const ph = this.phase;
     let tw = 0;
-    if (this.mode === 'explore' && ph) {
+    if (this.cineOn && ph && ph.until) ph.until += dt;
+    if (this.mode === 'explore' && ph && !this.cineOn) {
       if (ph.k === 'quiet' && this.clock > ph.until) {
         if (ph.next === 'guitar' || T.failed) { this.phase = { k: 'guitar', until: this.clock + rnd(50, 90) }; this.playSeq('explore'); }
         else { this.phase = { k: 'theme' }; T.el.dataset.src = ''; }
       } else if (ph.k === 'guitar' && this.clock > ph.until) { this.stopSeq(); this.phase = { k: 'quiet', until: this.clock + rnd(90, 180), next: 'theme' }; }
     }
     if (this.phase && this.phase.k === 'theme' && !T.failed) {
-      tw = 1;
-      if (!T.busy) {
+      // öğede başka parça çalıyorsa (menüye dönerken oyunun teması) önce o söner, sonra istenen başlar
+      const src = this.phase.src || this.FILES.theme, other = T.busy && T.el.dataset.src && T.el.dataset.src !== src;
+      tw = other ? 0 : 1;
+      if (other && T.fade * this.cmV < 0.02) { T.el.pause(); T.busy = false; T.fade = 0; tw = 1; }
+      if (T.held && !hush && this.phase.started) { T.held = false; this.startEl(T); }
+      else if (!T.busy && !hush) {
         if (this.phase.started && !this.phase.loop) { this.phase = { k: 'quiet', until: this.clock + rnd(120, 240), next: 'guitar' }; tw = 0; }
-        else { T.el.loop = !!this.phase.loop; this.startEl(T, this.FILES.theme); this.phase.started = true; }
+        else { T.held = false; T.el.loop = !!this.phase.loop; this.startEl(T, src); this.phase.started = true; }
       }
     }
     tw *= 1 - Math.min(1, P.fade * 1.4);            // piyano duyulurken tema kısılır
@@ -646,9 +655,10 @@ const Audio_ = {
     // sinematiğin müziği (cineStart / cineTheme): başta tema kısılır, sahnenin istediği anda yükselir; bitince oyuna döner
     const cm = this.cineMus, cmT = cm ? cm.k : 1;
     this.cmV = this.cmV === undefined ? 1 : this.cmV + (cmT - this.cmV) * Math.min(1, dt * (cm ? cm.rate : 0.6));
-    const gT = this.mode === 'menu' ? this.GAIN.theme : this.GAIN.themePlay;   // menüden oyuna geçince tema bir anda kısılmaz, birkaç saniyede iner
+    const gT = T.el.dataset.src === this.FILES.menu ? this.GAIN.menu : this.mode === 'menu' ? this.GAIN.theme : this.GAIN.themePlay;   // menüden oyuna geçince tema bir anda kısılmaz, birkaç saniyede iner
     this.gThm = this.gThm === undefined ? gT : this.gThm + (gT - this.gThm) * Math.min(1, dt * 0.55);
     this.applyTrack(T, T.fade * this.gThm * this.cmV);
+    if (hush && T.busy && !T.el.paused && this.cmV < 0.01) { T.el.pause(); T.busy = false; T.held = true; }
   },
   playSeq(name) {
     if (!this.ctx) { this.pendingMusic = name; return; }
@@ -984,8 +994,15 @@ Object.assign(Audio_, {
   CINE_LOOPS: ['rain', 'wind', 'fire', 'water', 'storm', 'crickets', 'crowd', 'meadow', 'forest', 'ocean', 'frogs', 'cave', 'roof', 'train'],
   /* music: { start: temanın sinematik başındaki düzeyi (0: kısılır), at: ana temanın yükseldiği an, from: temanın neresinden,
      vol, fade: yükselme süresi } (js/cinema.js S.sound.music) */
+  /* sinematik açılıyor (film daha hazırlanırken çağrılır): oyunun bütün müziği söner. Tema kısılıp durur, gitar yeni nota
+     çalmaz, saloon piyanosu çekilir; film bitince (cineEnd) tema sürer, gitarın sırası bir süre sonra yeniden gelir */
+  cineHush() {
+    this.cineOn = true; this.cineMus = { k: 0, rate: 2.2 }; this.stopSeq();
+    if (this.phase && this.phase.k === 'guitar') this.phase = { k: 'quiet', until: this.clock + rnd(40, 80), next: 'guitar' };
+  },
   cineStart(amb, music) {
-    this.cineMus = music ? { k: music.start !== undefined ? music.start : 0, rate: 1.2 } : null;
+    if (!this.cineOn) this.cineHush();
+    this.cineMus = { k: music && music.start !== undefined ? music.start : 0, rate: 2.2 };
     if (!this.ctx) return;
     this.cineL = Object.assign({}, amb || {}); this.cineV = [];
     for (const k of this.CINE_LOOPS) this.setLoop(k, this.cineL[k] || 0);
@@ -1001,13 +1018,13 @@ Object.assign(Audio_, {
     const T = this.track('theme', false);
     if (T.failed) return;
     this.stopSeq();
-    this.phase = { k: 'theme', started: true, loop: this.mode === 'menu' };
+    this.phase = { k: 'theme', started: true, loop: this.mode === 'menu' }; T.held = false;
     T.el.loop = this.mode === 'menu';
     this.startEl(T, this.FILES.theme, Math.max(0.01, from));
     this.cineMus = { k: vol, rate: 1 / Math.max(0.3, fade) };
   },
   cineEnd() {
-    this.cineMus = null;
+    this.cineMus = null; this.cineOn = false;
     if (!this.ctx) return;
     this.voiceStop();
     if (!this.cineL) return;

@@ -263,7 +263,7 @@ const Film = (() => {
     // 2B çizimlerde (Klasik, Melez) dünyanın bakış açısı başkadır: film karesi oyunun karesine oturmaz, erirken evler çift görünür.
     // Orada kamera yükselirken görüntü kararır, oyun karanlıktan açılır
     if (!D3.want3D()) { if (S.exit === 'game') S.exit = 'black'; if (S.enter === 'game') S.enter = 'black'; }
-    dom(); if (hand) handEnd(); cur = S; Film.on = true; Film.cur = S;
+    dom(); if (hand) handEnd(); cur = S; Film.on = true; Film.cur = S; Audio_.cineHush();   // oyunun müziği film hazırlanırken söner
     S.cine0 = G.cine; G.cine = true;
     const F = FR(); if (F.tier === 0) S.res = 1; else S.res = G.settings.filmK || 1;
     fit(S);

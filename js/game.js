@@ -121,6 +121,7 @@ const G = {
         if (!s.gfxV) { if (!s.gfx) { s.gfx = 2; s.gfxAuto = true; } s.gfxV = 1; }
         Object.assign(this.settings, s);
       }
+      if (!GFX.OLD) { this.settings.gfx = 2; this.settings.gfxAuto = true; }   // Klasik ya da Melez seçmiş olan da 3B'de oynar
       GFX.migrate(this.settings, s);
     } catch (e) {}
     // masaüstünde geçerli olan, bu açılışta uygulanan ekran kartı tercihidir (desktop.json)
@@ -185,7 +186,7 @@ const G = {
     if (low) {
       if (fps >= 24) return;
       // en düşük seviyede de yavaş: en hafif çizim önerilir (çizim yöntemi oyuncunun seçimidir, kendiliğinden değişmez)
-      if (S.gfx !== 1) UI.feed(Tr('Oyun hâlâ yavaşsa Ayarlar → Grafik → Çizim Yöntemi: Klasik en hafif çizimdir.'));
+      if (GFX.OLD && S.gfx !== 1) UI.feed(Tr('Oyun hâlâ yavaşsa Ayarlar → Grafik → Çizim Yöntemi: Klasik en hafif çizimdir.'));
       S.gfxMobile = false; this.saveSettings(); return;
     }
     GFX.apply(S, cur - 1);
