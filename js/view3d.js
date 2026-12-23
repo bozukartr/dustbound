@@ -268,20 +268,28 @@
   /* lazy: yeni ağ kurulacaksa ve bu karede kurulan ağlar 3 ms'yi doldurduysa null (canlı bu karede çizilmez, sonraki
      karelerde kurulur). Kasabaya girince her kasabalının görünüşü ayrı ağ olduğundan onlarca ağ aynı karede kuruluyordu
      (70 ms'lik takılma); şimdi birkaç kareye yayılır. Oyuncunun kendi ağı hiç bekletilmez */
+  // yarım çözünürlükte (telefon) dünya birimi ekranda bir piksel: canlının ağı da sadedir. Sinematik hep ayrıntılısını kurar
+  const LIVING = /^(live|h|horse|an|car|train|hat)\|/;
+  const simple = () => !!G.settings.hyRes && !S.hi && !(D3.film && D3.film.on);
   function meshFor(key, make, lazy) {
+    const lod = simple() ? (LIVING.test(key) ? 2 : 1) : 0;
+    if (lod) key += '~';
     let m = S.meshes.get(key);
     if (!m) {
       if (S.mfF !== S.frames) { S.mfF = S.frames; S.mfT = 0; }
       if (lazy && S.mfT > 3) return null;
       const t0 = performance.now();
-      m = new GPUMesh(D3.renderer.gl, make(), D3.renderer.gl.TRIANGLES, true); S.meshes.set(key, m);
+      D3.meshLod = lod;
+      try { m = new GPUMesh(D3.renderer.gl, make(), D3.renderer.gl.TRIANGLES, true); } finally { D3.meshLod = 0; }
+      S.meshes.set(key, m);
       S.mfT += performance.now() - t0;
     }
     m.used = S.frames;
     return m;
   }
   /* sinematik (js/film.js): oyuncunun ve atın ağı film başlamadan kurulur, sahnede belirince takılma olmaz */
-  function warmActor(e) {
+  function warmActor(e) { S.hi = true; try { warmActor0(e); } finally { S.hi = false; } }
+  function warmActor0(e) {
     if (e.kind === 'npc') { const L = humanLook(e.look, {}, e.age); meshFor(liveKey(null, L), () => buildHuman(L, true)); if (e.mounted) warmHorse(e.mounted, true, false); }
     else if (e.kind === 'horse') warmHorse(e.look, !!e.saddle, false);
   }
@@ -1774,13 +1782,17 @@
   /* until: bu karenin kurulum süresinin bittiği an. Nesne bloğu karo karo kurulur: süre dolarsa false döner, iş sonraki
      karede kaldığı yerden sürer (o arada eski ağ görünmeye devam eder) */
   function buildJob(gl, W, j, until = Infinity) {
+    D3.meshLod = SC.lod || 0;
+    try { return buildJob0(gl, W, j, until); } finally { D3.meshLod = 0; }
+  }
+  function buildJob0(gl, W, j, until) {
     const op = j.part, om = j.mesh;
     if (j.kind === 'b') j.part = D3.buildingPart(gl, W, j.b);
     else if (j.kind === 'o') {
       if (!j.gen) j.gen = D3.objectsBegin(gl, W, j.tx, j.ty, j.tx + BLK, j.ty + BLK);
       if (!j.gen.step(until)) return false;
       const r = j.gen.finish(); j.gen = null;
-      j.mesh = r.mesh; j.fires = r.fires; j.leafy = r.leafy; j.herbs = r.herbs; j.arts = r.arts; j.steam = r.steam; j.regrow = r.regrow;
+      j.mesh = r.mesh; j.subs = r.subs; j.fires = r.fires; j.leafy = r.leafy; j.herbs = r.herbs; j.arts = r.arts; j.steam = r.steam; j.regrow = r.regrow;
     }
     else j.mesh = D3.railsPart(gl, W, j.px, j.py, j.px + CH * 16, j.py + CH * 16);
     if (op && op !== j.part) { op.mesh.dispose(); if (op.ann) op.ann.mesh.dispose(); }
@@ -1860,6 +1872,9 @@
       SC.list = null;
     }
     if (SC.dirty.size) applyDirty();
+    // yarım çözünürlükte (telefon, zayıf ekran kartı) ağaç, çalı ve boruların ağı sadedir: farkı seçilmeyen üçgenler çizilmez
+    const lod = (SC.film ? D3.film.tier === 0 : g.settings.hyRes) ? 1 : 0;
+    if (SC.lod !== lod) { if (SC.lod !== undefined) for (const j of SC.jobs.values()) if (j.kind !== 'r') markStale(j); SC.lod = lod; }
     if (SC.terr && !SC.terrStale && (SC.terr.version !== W._groundVersion || SC.terr.heights !== W._heights)) terrDirty();
     // otlar: toplanan ot hemen kaybolur (bloğu yeniden kurulur); gün dönünce yeniden yeşeren otların blokları yenilenir
     const day = g.day;
@@ -1923,6 +1938,7 @@
       for (const j of SC.jobs.values()) {
         if (!j.ready) continue;
         if (j.kind === 'b') { if (j.part) { parts.push(j.part); bparts.set(j.b.id, j.part); if (j.part.ann) parts.push(j.part.ann); } }
+        else if (j.mesh && j.subs) for (const q of j.subs) parts.push({ mesh: q });
         else if (j.mesh) parts.push({ mesh: j.mesh, rails: j.kind === 'r' });
         if (j.fires) for (const f of j.fires) fires.push(f);
         if (j.leafy) for (const q of j.leafy) leafy.push(q);
@@ -2286,7 +2302,7 @@
       if (S.soft && window.__d3Soft) { S.ok = true; S.soft = false; }   // testler yazılım çizimini sonradan açtı
       else fallback(this, S.err || '3B çizim yok');
     }
-    if (!want3D() || !this.world || !this.player) { Phys.off(); return render.call(this, dt); }
+    if (!want3D() || !this.world || !this.player) { if (S.gt) { S.gt = false; document.body.classList.remove('gltone'); } Phys.off(); return render.call(this, dt); }
     try {
       if (S.lost) {
         if (document.hidden) return render.call(this, dt);
@@ -2319,6 +2335,22 @@
     const dy = (K.ct - K.st*(K.s*sx + K.c*sz)/sy)*drop;
     return x+Math.min(0,dx) < w && x+Math.max(0,dx) > -w &&
       y+Math.min(0,dy) < v && y+Math.max(0,dy) > -v;
+  }
+  /* Telefon: renk tonu ve köşe karartması sayfanın tuval süzgeci ve tam ekran katmanı yerine son 3B geçişinde uygulanır.
+     İkisi de ekranın gerçek çözünürlüğünde (telefonda 3 milyon piksel) her karede yeniden karıştırılıyordu; burada görüntünün
+     kendi çözünürlüğünde (100 bin piksel). css/style.css: body.gltone, --tone, #fx-vignette */
+  function gradeOf(g, ds, lh) {
+    const on = Touch.on, bc = document.body.classList;   // ana menü gövde sınıflarını sıfırlar: her karede denetlenir
+    if (bc.contains('gltone') !== on) bc.toggle('gltone', on);
+    S.gt = on;
+    if (!on) return null;
+    const st = g.settings, live = st.tone === 1, V = S.grade || (S.grade = [1, 1, 1, 0, 0, 0, 0]);
+    V[0] = live ? 1 : 0.93; V[1] = live ? 1 : 0.96; V[2] = GFX.BRIGHT[st.bright] || 1; V[5] = V[6] = 0;
+    if (st.vignette) {
+      const k = ds / g.scale, zo = g.camZoom && g.camZoom.out > 0 ? g.camZoom.out : 1, cw = innerWidth / 2, ch = innerHeight / 2;
+      V[3] = (cw - (g.cvL || 0)) * k; V[4] = lh - (ch - (g.cvT || 0)) * k; V[5] = zo / (cw * Math.SQRT2 * k); V[6] = zo / (ch * Math.SQRT2 * k);
+    }
+    return V;
   }
   function draw(g, dt) {
     const t0 = performance.now();
@@ -2375,6 +2407,7 @@
     const cellar = CBv ? [CBv.x * 16 - sc.OX + 1, CBv.y * 16 - sc.OZ + 1, (CBv.x + CBv.w) * 16 - sc.OX - 1, (CBv.y + CBv.h) * 16 - sc.OZ - 1] : null;
     const view = { lw, lh, ds, cam, wheel: g.wheelOpen, indoor, cellar, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc), shadows: g.settings.shadows };
     S.view = view;
+    view.grade = gradeOf(g, ds, lh);
     // 3B'de hedef hücre başına uygulanır. Hareket ederken hiçbir lamba sıra kaybetmez.
     view.lightTarget = GFX.LIGHTS[g.settings.lightN] || 16;
     view.pit = S.pit;
@@ -2610,7 +2643,7 @@
         let enemy = false;
         const L = P.lockTarget;
         if (L && !L.dead && (P.aiming || P.rsAim)) {
-          const hostile = P.targetClass(L) >= 2.5, r = (L.r || 4) + 4 + Math.sin(g.t * 8) * 0.6;
+          const hostile = P.targetClass(L) >= 2.5, r = (L.r || 4) + (Touch.on ? 6 : 4) + Math.sin(g.t * 8) * 0.6;
           base(L.x, L.y, AIM_H);
           X.fillStyle = hostile ? '#ff4a3a' : 'rgba(255,255,255,0.95)';
           for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { X.fillRect(L.x + sx * r - (sx > 0 ? 2 : 0), L.y + sy * r - (sy > 0 ? 0.6 : 0), 2.6, 0.9); X.fillRect(L.x + sx * r - (sx > 0 ? 0.6 : 0), L.y + sy * r - (sy > 0 ? 2 : 0), 0.9, 2.6); }
@@ -2619,6 +2652,13 @@
           for (const e of vis) {
             if (!e.dead && (e.kind === 'animal' || e.kind === 'npc') && dist2(e.x, e.y, rx, ry) < 64) { enemy = true; break; }
           }
+        }
+        // dokunmatik: silahtan nişan noktasına kesik çizgi (parmak düğmedeyken yön ekranda okunsun)
+        if (Touch.on && P.aiming) {
+          const n = Math.min(26, Math.floor((d - 10) / 6)), ca = Math.cos(P.aimAng), sa = Math.sin(P.aimAng);
+          X.fillStyle = enemy ? '#ff6a50' : 'rgba(255,248,226,0.9)'; X.globalAlpha = 0.75;
+          for (let k = 0; k < n; k++) { const q = 12 + k * 6, lx = P.x + ca * q, ly = P.y + sa * q; base(lx, ly, AIM_H); X.fillRect(lx - 0.7, ly - 0.7, 1.4, 1.4); }
+          X.globalAlpha = 1;
         }
         base(rx, ry, AIM_H);
         // menzil dışında soluk

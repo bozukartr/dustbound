@@ -68,7 +68,7 @@ const Film = (() => {
   const keyOf = (q) => `${Math.round(q.at[0] / 64)},${Math.round(q.at[1] / 64)}`;
   function build(q, ms) {
     const F = FR(), key = keyOf(q), NT = F.nature, st = stores.get(key);
-    const game = D3.swapStream(st); if (!st) stores.set(key, D3.streamStore());
+    const game = D3.swapStream(st); if (!st) { stores.set(key, D3.streamStore()); D3.streamStore().film = true; }
     const on0 = NT ? NT.on : false; if (NT) { NT.on = !!F.q.trees; NT.lod = q.lod || [q.at]; }
     try { D3.filmStream(G, q.at[0], q.at[1], Math.min(q.radius || 1e9, F.q.radius), { budget: ms }); } finally { if (NT) NT.on = on0; D3.swapStream(game); }
     return stores.get(key).stats.pend === 0;
@@ -79,6 +79,21 @@ const Film = (() => {
     // yeni oyunun açılışı: oyunun kendi sahnesi de film başlamadan kurulur (sonunda oyuna dönüş takılmasın)
     if (S.noCam && D3.want3D() && !S.gameOk) { D3.filmStream(G, G.player.x, G.player.y, 460, { budget: ms }); if (D3.streamStore().stats.pend) return false; S.gameOk = true; }
     for (const q of S.places) { const left = ms - (performance.now() - t0); if (q.ok) continue; if (left < 1) return false; if (!build(q, left)) return false; q.ok = true; }
+    return true;
+  }
+  /* çimen: her çekimin başı, ortası ve sonunda (konuşmalarda her kamerada) görünecek hücreler film başlamadan kurulur */
+  function primeAll(S, ms) {
+    const F = FR(), N = F.nature; if (!N || !N.prime || S.real > 6) return true;
+    if (!S.pq) { S.pq = []; let pi = 0; for (const c of S.shots) { if (c.place !== undefined) pi = c.place; for (const u of [0, 0.5, 1]) S.pq.push([pi, c, c.cam, u * c.d, u]); } if (S.dg) for (const k in S.dg.cams) for (const t of [0, 3]) S.pq.push([S.pi, S.dg, S.dg.cams[k], t, S.dg]); }
+    const until = performance.now() + ms;
+    while (S.pq.length) {
+      const [pi, c, cam, t, u] = S.pq[0], st = stores.get(keyOf(S.places[pi]));
+      try {
+        const q = cam.call(S, t, u, S); F.look = Object.assign({}, F.LOOK, S.look || {}, c.look || {}, q.look || {}); F.fov = q.fov || 34; F.roll = q.roll || 0; F.eye = q.eye.slice(); F.at = q.at.slice(); F.near = q.near || 5; F.begin();
+        if (!N.prime(st && st.pal, until)) return false;
+      } catch (e) {}   // kamera sahnenin sürmesine bağlı: çimeni oynarken kurulur
+      S.pq.shift();
+    }
     return true;
   }
   function drop(keep) {
@@ -337,7 +352,7 @@ const Film = (() => {
     S.real += dt; const F = FR();
     try {
       if (S.phase === 'prep') {
-        const ok = buildAll(S, S.enter === 'black' ? 60 : 24), rdy = F.ready();
+        const ms = S.enter === 'black' ? 60 : 24, ok = buildAll(S, ms) && primeAll(S, ms), rdy = F.ready();
         if ((ok && rdy && S.voReady && S.real > (S.enter === 'game' ? 0.7 : 0.2)) || S.real > 14) { buildAll(S, 1e9); F.compile(); begin(S); } else return;
       }
       if (S.phase === 'play') {
@@ -424,9 +439,9 @@ const Film = (() => {
   }
   /* testler ve kare kare çekim: sahneyi t anına kadar sabit adımla yürütür ve o kareyi çizer */
   function seek(t, dt = 1 / 30) {
-    const S = cur; if (!S || S.phase !== 'play') return false;
+    const S = cur; if (!S || S.phase !== 'play') return false; FR().sync = true;
     while (S.t < t - 1e-6) { S.t = Math.min(t, S.t + dt); flow(S); if (S.dg && S.dg.ask && S.auto) { const a = S.auto.shift(); (S.dg.ask.find(q => a && a.test(q.t)) || S.dg.ask[S.dg.ask.length - 1]).fn(); } const i = shotAt(S, Math.min(S.t, S.total - 1e-3)); if (i !== S.si) enterShot(S, i); step(S, dt); if (S.t > t - dt * 2.5 && S.t < t - 1e-6) draw(S, dt); }
-    if (S.si < 0) enterShot(S, 0); draw(S, dt); overlay(S, dt); return true;
+    if (S.si < 0) enterShot(S, 0); draw(S, dt); overlay(S, dt); FR().sync = false; return true;
   }
   return { on: false, off: false, cur: null, add: (id, fn) => { SCENES[id] = fn; }, has: (id) => !!SCENES[id], can, play, warm, frame, drop, make, ease, V, PXM, get el() { return el; }, seek, _b: build, _end: end };
 })();

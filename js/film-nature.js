@@ -123,7 +123,7 @@
     const tile = (x, z) => W.tileAtPx(x, z), at3 = (A, i) => [A[i * 3], A[i * 3 + 1], A[i * 3 + 2]], winter = W.season === 3;
     const mid = tile(X0 + 32, Z0 + 32); m.set({ mat: MAT.STONE, wind: 0, flags: 0, bone: 0, param: 0 });
     for (let i = 0, n = ST_[mid] || 0; i < n; i++) { const x = X0 + rng() * CS, z = Z0 + rng() * CS, t = tile(x, z); if (!ST_[t] || isWaterT(t) || W.isWaterPx(x, z) || inB(x, z)) continue; const r = 0.22 + rng() ** 3.2 * 1.35, y = W.groundZ(x, z), c = mix3(tb ? at3(tb, t) : [0.5, 0.42, 0.34], [0.46, 0.43, 0.40], 0.35 + rng() * 0.5); stone(m, x, y, z, r, rng, mul(c, 0.72 + rng() * 0.45)); }
-    const S = m.count, L = []; let tries = Math.round(CS * CS * 0.52);
+    const S = m.count, L = [], few = TR.tier === 0; let tries = Math.round(CS * CS * (few ? 0.2 : 0.52));   // telefon: seyrek ama geniş yapraklı çimen
     for (let i = 0; i < tries; i++) {
       const x = X0 + rng() * CS, z = Z0 + rng() * CS, jx = x + (noise3(x * 0.09, 1, z * 0.09) - 0.5) * 20 + (rng() - 0.5) * 9, jz = z + (noise3(x * 0.09, 9, z * 0.09) - 0.5) * 20 + (rng() - 0.5) * 9, t = tile(jx, jz), t0 = tile(x, z), K = KIND[t]; if (!K || rng() > K.d / 0.52) continue;
       if (isWaterT(t0) || t0 === 15 || t0 === 19 || t0 === 21 || t0 === 22 || t0 === 24 || t0 === 14 || (W.flags[(z >> 4) * WW + (x >> 4)] & 10) || inB(x, z)) continue;
@@ -134,7 +134,7 @@
     L.forEach(([x, z, K, pa, pb, R], i) => {
       const g = gr ? mix3(at3(gr, Math.min(5, Math.floor(1 + pa * 3))), at3(gr, Math.min(5, Math.floor(2 + pb * 4))), rng()) : [0.36, 0.46, 0.2], straw = winter ? 0.75 : 0.18 + 0.5 * (1 - K.g) + 0.25 * Math.max(0, pa - 0.5) + (rng() > 0.86 ? 0.35 : 0); let c = mix3(g, [0.60, 0.51, 0.28], Math.min(1, straw)); c = mul(c, (K.dark || 1) * (0.82 + rng() * 0.38));
       const big = Math.sqrt(Math.max(1, R * Rm / 118)), h = (K.h[0] + (K.h[1] - K.h[0]) * (0.25 * rng() + 0.75 * Math.max(0, Math.min(1, pa * 0.7 + pb * 0.6 - 0.15)))) * (0.8 + rng() * 0.4) * (1 + 0.06 * big);
-      blade(m, x, W.groundZ(x, z) - 0.25, z, h, (0.13 + rng() * 0.09) * Math.min(big, 2.6), rng, c, R, (K.dry || 0) * 0.5); Rs[i] = R * Rm;
+      blade(m, x, W.groundZ(x, z) - 0.25, z, h, (0.13 + rng() * 0.09) * Math.min(big, 2.6) * (few ? 1.7 : 1), rng, c, R, (K.dry || 0) * 0.5); Rs[i] = R * Rm;
     });
     if (!m.count) return { n: 0 };
     const gl = D3.renderer.gl, g = new D3.GPUMesh(gl, m, gl.TRIANGLES); g.bb.noSh = true;
@@ -142,13 +142,24 @@
   }
   const inB = (x, z) => { const b = G.world.buildingAtPx(x, z); return !!b; };
   function stone(m, x, y, z, r, rng, c) { const p = [], k = 5; for (let i = 0; i < k; i++) { const a = (i + rng() * 0.6) / k * TAU2, q = r * (0.75 + rng() * 0.5); p.push([x + Math.cos(a) * q, y - r * 0.2, z + Math.sin(a) * q]); } const t1 = [x + (rng() - 0.5) * r * 0.7, y + r * (0.5 + rng() * 0.35), z + (rng() - 0.5) * r * 0.7]; for (let i = 0; i < k; i++) { const a = p[i], b = p[(i + 1) % k], n = nrm(V3.cross(V3.sub(b, a), V3.sub(t1, a))), nn = n[1] < 0 ? mul(n, -1) : n; m.tri(a, b, t1, nn, nn, nn, mul(c, 0.7), mul(c, 0.7), c); } }
-  /* bu karede çizilecek hücreler */
+  const cellAt = (cx, cz) => { const key = cx * 10007 + cz; let c = cells.get(key); if (!c) cells.set(key, c = build(cx, cz)); return c; };
+  /* bu görüntüde gerekecek hücreleri film başlamadan kur (js/film.js, her çekimin birkaç anı için çağırır): çimen eskiden
+     sahne oynarken kuruluyordu ve kesmelerde kare 300 ms'yi aşıyordu. until: bu karede sürenin bittiği an; hepsi hazırsa doğru */
+  N.prime = (pal, until) => {
+    if (TR.look.grass === 0) return true; N.pal = pal || N.pal;
+    const e = TR.eye, R = Math.min(Rm, TR.q.grass, TR.look.grassR || Rm), z = Math.min(3.2, Math.max(1, 34 / TR.fov)), Rv = Math.min(R * z, 2200), L = [];
+    for (let cz = Math.floor((e[2] - Rv) / CS); cz <= (e[2] + Rv) / CS; cz++) for (let cx = Math.floor((e[0] - Rv) / CS); cx <= (e[0] + Rv) / CS; cx++) {
+      const D = Math.hypot(cx * CS + 32 - e[0], cz * CS + 32 - e[2]) - 46; if (D <= Rv && !cells.has(cx * 10007 + cz) && vis(cx * CS, cz * CS)) L.push([D, cx, cz]);
+    }
+    L.sort((a, b) => a[0] - b[0]); for (const [, cx, cz] of L) { if (performance.now() > until) return false; cellAt(cx, cz).used = tick; } return true;
+  };
+  /* bu karede çizilecek hücreler. Önceden kurulmamış hücre kalan süreye sığarsa kurulur, yoksa sonraki kareye kalır */
   N.parts = () => {
     if (!TR.on || TR.look.grass === 0) return []; const out = [], e = TR.eye, R = Math.min(Rm, TR.q.grass, TR.look.grassR || Rm), zoom = Math.max(1, 34 / TR.fov); tick++; N.zoom = Math.min(3.2, zoom);
-    const Rv = Math.min(R * N.zoom, 2200), c0 = Math.floor((e[0] - Rv) / CS), c1 = Math.floor((e[0] + Rv) / CS), d0 = Math.floor((e[2] - Rv) / CS), d1 = Math.floor((e[2] + Rv) / CS), hz = G.world.groundZ(e[0], e[2]); let made = 0;
+    const Rv = Math.min(R * N.zoom, 2200), c0 = Math.floor((e[0] - Rv) / CS), c1 = Math.floor((e[0] + Rv) / CS), d0 = Math.floor((e[2] - Rv) / CS), d1 = Math.floor((e[2] + Rv) / CS), until = TR.sync ? Infinity : performance.now() + (TR.tier === 0 ? 4 : 9); let made = 0;
     for (let cz = d0; cz <= d1; cz++) for (let cx = c0; cx <= c1; cx++) {
       const X = cx * CS + 32, Z = cz * CS + 32, dx = X - e[0], dz = Z - e[2], D = Math.hypot(dx, dz) - 46; if (D > Rv) continue;
-      if (!vis(cx * CS, cz * CS)) continue; const key = cx * 10007 + cz; let c = cells.get(key); if (!c) { cells.set(key, c = build(cx, cz)); made++; } c.used = tick; if (!c.g) continue;
+      if (!vis(cx * CS, cz * CS)) continue; let c = cells.get(cx * 10007 + cz); if (!c) { if (made && performance.now() > until) continue; c = cellAt(cx, cz); made++; } c.used = tick; if (!c.g) continue;
       const dn = Math.max(0, D) / N.zoom; let lo = 0, hi = c.n; while (lo < hi) { const q = (lo + hi) >> 1; if (c.Rs[q] > dn) lo = q + 1; else hi = q; } c.part.mesh.c = c.S + lo * 9; if (c.part.mesh.c) out.push(c.part);
     }
     if (cells.size > 900) for (const [k, c] of cells) if (tick - c.used > 40) { if (c.g) c.g.dispose(); cells.delete(k); }

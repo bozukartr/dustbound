@@ -201,7 +201,8 @@ const UI = {
       if (this.timers.hud <= 0) { this.timers.hud = 0.1; this.hudUpdate(); }
       this.moneyTick(dt);
       // harita açıkken radar görünmez; telefonda (dokunmatik düzen) saniyede 12 kez: radar küçük, işlemci kısıtlı
-      if (this.timers.radar <= 0 && !this.mapShown()) { this.timers.radar = Touch.on ? 1 / (G.mobileBusy ? 8 : 12) : 1 / 20; this.drawRadar(); }
+      if (Film.on) this.timers.radar = 0;   // sinematikte radar görünmez
+      else if (this.timers.radar <= 0 && !this.mapShown()) { this.timers.radar = Touch.on ? 1 / (G.mobileBusy ? 8 : 12) : 1 / 20; this.drawRadar(); }
       // radarın yakın harita parçaları her karede küçük bir payla pişer (eskiden radar çizilirken 3 ms'lik tek hamle: o kare uzuyordu)
       else if (!this.mapShown() && G.world) G.world.mapWork(Touch.on && G.mobileBusy ? 0.35 : 0.7);
       InteractMarks.update(dt);   // etkileşim belirteçleri: kamera bu karede yerine oturduktan sonra (js/imarks.js)
@@ -1062,42 +1063,11 @@ const UI = {
     // alanı, rotalar) döner, simgeler yeni yerlerinde dik kalır, oyuncu oku ve yön harfleri dönüşe uyar (2D'de rot 0)
     const rot = typeof D3 !== 'undefined' && D3.radarRot ? D3.radarRot() : 0, rc = Math.cos(rot), rs = Math.sin(rot);
     c.save(); c.translate(C, C); c.rotate(rot); c.translate(-C, -C);
-    c.imageSmoothingEnabled = z < 1.6;
-    const span = 2 * R / z;
-    // yürürken ve at sırtında yakın harita parçaları (karo başına 2x2 piksel), genişletilmiş radarda bütün dünyanın resmi
-    W.drawMapRect(c, tx - span / 2, ty - span / 2, tx + span / 2, ty + span / 2, C - R, C - R, z, z >= 1.2);
-    c.imageSmoothingEnabled = true;
+    if (Touch.on) this.radarLayer(c, tx, ty, z, dk, C, R); else this.radarGround(c, tx, ty, z, z >= 1.2, 1, C, R);
     // dünya → radar: sonuç her çağrıda aynı diziye yazılır, çağıran değerleri hemen okur
     const RP = [0, 0], toR0 = (wx, wy) => { RP[0] = C + (wx / TS - tx) * z; RP[1] = C + (wy / TS - ty) * z; return RP; };
     const toR = (wx, wy) => { const dx = (wx / TS - tx) * z, dy = (wy / TS - ty) * z; RP[0] = C + rc * dx - rs * dy; RP[1] = C + rs * dx + rc * dy; return RP; };
     const pp = toR(P.x, P.y).slice();   // oyuncunun radardaki yeri (ileriyi gösterirken merkezde değil)
-    // yollar ve demiryolu (vektörel); çizgiler 64 noktalık parçalara bölünür, radarın dışında kalan parça hiç dolaşılmaz
-    const lim = span * TS * 0.75, bx0 = P.x - lim, bx1 = P.x + lim, by0 = P.y - lim, by1 = P.y + lim;
-    // nokta başına dizi yaratmamak için dönüşüm (toR ile aynı) satır içinde; yol yolu bir kez kurulur, iki kez (koyu kenar,
-    // açık orta) çizilir; radarın dışında kalan yol hiç çizilmez
-    const poly = (pts, step) => {
-      c.beginPath(); let on = false, any = false;
-      const S = radarSegs(pts);
-      for (let j = 0; j < S.length; j++) {
-        const s = S[j];
-        if (s[2] < bx0 || s[0] > bx1 || s[3] < by0 || s[1] > by1) { on = false; continue; }
-        for (let k = s[4]; k < s[5]; k += step) { const q = pts[k]; if (Math.abs(q[0] - P.x) > lim || Math.abs(q[1] - P.y) > lim) { on = false; continue; } const x = C + (q[0] / TS - tx) * z, y = C + (q[1] / TS - ty) * z; if (on) c.lineTo(x, y); else { c.moveTo(x, y); on = true; any = true; } }
-      }
-      return any;
-    };
-    c.lineCap = 'round'; c.lineJoin = 'round';
-    for (let ri = 0; ri < W.roads.length; ri++) {
-      const r = W.roads[ri];
-      if (!poly(r.pts, 2)) continue;
-      c.strokeStyle = 'rgba(92,62,36,0.85)'; c.lineWidth = r.spur ? 1.6 : 2.6; c.stroke();
-      c.strokeStyle = 'rgba(214,190,140,0.9)'; c.lineWidth = r.spur ? 0.6 : 1.1; c.stroke();
-    }
-    c.strokeStyle = 'rgba(30,24,20,0.8)'; c.lineWidth = 1.2;
-    for (let li = 0; li < W.lines.length; li++) if (poly(W.lines[li].pts, 2)) c.stroke();
-    this.radarFog(c, tx, ty, span, z, C, R);
-    // gece: kâğıt hafifçe mürekkep mavisine döner (yollar ve simgeler okunur kalır)
-    const night = 1 - G.daylight;
-    if (night > 0.02) { c.globalCompositeOperation = 'multiply'; c.globalAlpha = 0.5 * night; c.fillStyle = '#5a6492'; c.fillRect(C - R, C - R, 2 * R, 2 * R); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
     // aranma alanı
     if (G.law.level > 0) {
       const lp = toR0(G.law.lastX, G.law.lastY), lx = lp[0], ly = lp[1];
@@ -1198,6 +1168,59 @@ const UI = {
     c.beginPath(); c.moveTo(9, 0); c.lineTo(-6, -6); c.lineTo(-2.5, 0); c.lineTo(-6, 6); c.closePath(); c.fill(); c.stroke();
     c.restore();
     this.drawBezel(c, C, R, edges);
+  },
+  /* Telefon: radarın zemini (harita, yollar, sis, gece tonu) kuzeye dönük, kenar payıyla ayrı bir katmana çizilir; radar
+     saniyede 12 kez yalnız bu katmanı döndürüp kopyalar. Oyuncu payın sonuna gelince, yakınlaşma ya da gün ışığı
+     değişince ve 1,5 saniyede bir (yeni pişen harita parçaları, açılan sis) yenilenir. */
+  radarLayer(c, tx, ty, z, dk, C, R) {
+    const M = 1.4, L = this._rLay || (this._rLay = { cv: makeCanvas(8, 8), t: -1e9 }), now = performance.now(), N = Math.round(2 * R * M * dk), night = 1 - G.daylight;
+    const still = Math.abs(L.x - tx) + Math.abs(L.y - ty) < 0.5;
+    if (L.w !== G.world || L.n !== N || Math.hypot(L.x - tx, L.y - ty) * z > R * (M - 1) * 0.92 || Math.abs(L.z / z - 1) > 0.13 || Math.abs(L.night - night) > 0.05 || now - L.t > (still ? 4000 : 1500)) {
+      if (L.n !== N) L.cv.width = L.cv.height = N;
+      const q = L.cv.getContext('2d'), k = dk * M;
+      // radar ölçüsündeki çizim M kat büyütülür: M kat geniş alan, aynı yazı ve çizgi kalınlığı
+      q.setTransform(k, 0, 0, k, (R - C) * k, (R - C) * k); q.clearRect(C - R, C - R, 2 * R, 2 * R);
+      this.radarGround(q, tx, ty, z / M, z >= 1.2, 1 / M, C, R);
+      Object.assign(L, { w: G.world, n: N, x: tx, y: ty, z, night, t: now });
+    }
+    const e = R * M * z / L.z;
+    c.imageSmoothingEnabled = true;
+    c.drawImage(L.cv, C + (L.x - tx) * z - e, C + (L.y - ty) * z - e, 2 * e, 2 * e);
+  },
+  /* Radarın zemini: harita, yollar, demiryolu, sis ve gece tonu. (tx, ty) ortadaki karo, z karo başına birim, lw çizgi payı */
+  radarGround(c, tx, ty, z, near, lw, C, R) {
+    const W = G.world, span = 2 * R / z, X = tx * TS, Y = ty * TS;
+    c.imageSmoothingEnabled = z < 1.6;
+    // yürürken ve at sırtında yakın harita parçaları (karo başına 2x2 piksel), genişletilmiş radarda bütün dünyanın resmi
+    W.drawMapRect(c, tx - span / 2, ty - span / 2, tx + span / 2, ty + span / 2, C - R, C - R, z, near);
+    c.imageSmoothingEnabled = true;
+    // yollar ve demiryolu (vektörel); çizgiler 64 noktalık parçalara bölünür, radarın dışında kalan parça hiç dolaşılmaz
+    const lim = span * TS * 0.75, bx0 = X - lim, bx1 = X + lim, by0 = Y - lim, by1 = Y + lim;
+    // nokta başına dizi yaratmamak için dönüşüm satır içinde; yol yolu bir kez kurulur, iki kez (koyu kenar, açık orta)
+    // çizilir; radarın dışında kalan yol hiç çizilmez
+    const poly = (pts, step) => {
+      c.beginPath(); let on = false, any = false;
+      const S = radarSegs(pts);
+      for (let j = 0; j < S.length; j++) {
+        const s = S[j];
+        if (s[2] < bx0 || s[0] > bx1 || s[3] < by0 || s[1] > by1) { on = false; continue; }
+        for (let k = s[4]; k < s[5]; k += step) { const q = pts[k]; if (Math.abs(q[0] - X) > lim || Math.abs(q[1] - Y) > lim) { on = false; continue; } const x = C + (q[0] / TS - tx) * z, y = C + (q[1] / TS - ty) * z; if (on) c.lineTo(x, y); else { c.moveTo(x, y); on = true; any = true; } }
+      }
+      return any;
+    };
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    for (let ri = 0; ri < W.roads.length; ri++) {
+      const r = W.roads[ri];
+      if (!poly(r.pts, 2)) continue;
+      c.strokeStyle = 'rgba(92,62,36,0.85)'; c.lineWidth = (r.spur ? 1.6 : 2.6) * lw; c.stroke();
+      c.strokeStyle = 'rgba(214,190,140,0.9)'; c.lineWidth = (r.spur ? 0.6 : 1.1) * lw; c.stroke();
+    }
+    c.strokeStyle = 'rgba(30,24,20,0.8)'; c.lineWidth = 1.2 * lw;
+    for (let li = 0; li < W.lines.length; li++) if (poly(W.lines[li].pts, 2)) c.stroke();
+    this.radarFog(c, tx, ty, span, z, C, R);
+    // gece: kâğıt hafifçe mürekkep mavisine döner (yollar ve simgeler okunur kalır)
+    const night = 1 - G.daylight;
+    if (night > 0.02) { c.globalCompositeOperation = 'multiply'; c.globalAlpha = 0.5 * night; c.fillStyle = '#5a6492'; c.fillRect(C - R, C - R, 2 * R, 2 * R); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
   },
   /* Radarın deri ve pirinç kadranı: çentikler, yön harfleri, bant üzerindeki uzak hedefler. Kadranın değişmeyen kısmı
      (halka, çentikler, pirinç kenarlar, harfler) bir kez çizilip saklanır; radar saniyede 20 kez çizilirken yalnızca
@@ -4207,6 +4230,7 @@ const UI = {
   /* ================= EKRANLAR ================= */
   hideScreens() { $$('.screen').forEach(s => s.classList.add('hidden')); },
   showLoading(on) {
+    this.loadOn = !!on;   // yüklenirken arkada görünmeyen menü çizilmez (G.frame)
     $('#loading').classList.toggle('hidden', !on);
     if (!on) return;
     $('#ld-tip').textContent = pick(TIPS).replace(/^[^:]{2,14}:\s*/, '');   // "İpucu:" başlığı kutunun üstünde

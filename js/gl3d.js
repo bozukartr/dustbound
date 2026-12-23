@@ -132,6 +132,9 @@ const D3 = window.D3 = window.D3 || {};
       this.f32 = new Float32Array(this.buf); this.u8 = new Uint8Array(this.buf);
       this.count = 0;
       this.boneMask = 0;
+      // sade ağ (yarım çözünürlük, telefon). 1: sahne, yuvarlaklar daha az kenarla kurulur (ell, tube, cyl); 2: canlı,
+      // bütün eğri yüzeyler seyrek (surf) ve yarım pikselden küçük düğme, toka gibi süsler hiç kurulmaz
+      this.lod = D3.meshLod || 0;
       this.st = { mat: 0, bone: 0, wind: 0, windBase: 0, windH: 0, flags: 0, param: 0 };
       this.M = M4.ident(); this.stack = [];
       this.bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
@@ -220,6 +223,7 @@ const D3 = window.D3 = window.D3 || {};
     }
     /* parametrik yüzey: P(u, v) -> yerel konum; normaller merkezden dışa */
     surf(nu, nv, P, col, center, closedU = true) {
+      if (this.lod === 2) { nu = nu > 7 ? Math.max(7, Math.round(nu * 0.6)) : nu; nv = nv > 4 ? Math.max(4, Math.round(nv * 0.6)) : nv; }
       const W = nu + 1, N = W * (nv + 1), pts = new Array(N);
       for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) pts[k++] = P(i / nu, j / nv);
       const at = (i, j) => {
@@ -259,7 +263,10 @@ const D3 = window.D3 = window.D3 || {};
     }
     /* elipsoit (isteğe bağlı gürültülü yarıçap: taç öbekleri, kaya); ymin: alttan kesme */
     ell(cx, cy, cz, rx, ry, rz, col, o = {}) {
-      const nu = o.nu || 14, nv = o.nv || 9, amp = o.amp || 0, fr = o.fr || 2.3, seed = o.seed || 0;
+      let nu = o.nu || 14, nv = o.nv || 9;
+      if (this.lod === 2 && Math.max(rx, ry, rz) < 0.17) return;
+      if (this.lod === 1) { nu = nu > 6 ? Math.max(6, Math.round(nu * 0.7)) : nu; nv = nv > 3 ? Math.max(3, Math.round(nv * 0.7)) : nv; }
+      const amp = o.amp || 0, fr = o.fr || 2.3, seed = o.seed || 0;
       const ymin = o.ymin !== undefined ? o.ymin : -1;
       const P = (u, v) => {
         const th = u * Math.PI * 2, yy = ymin + (1 - ymin) * v, sv = Math.sqrt(Math.max(0, 1 - yy * yy));
@@ -272,7 +279,7 @@ const D3 = window.D3 = window.D3 || {};
     }
     /* iki nokta arasında boru (yarıçap r1 -> r2), uçlarda isteğe bağlı küre kapak */
     tube(a, b, r1, r2, col, o = {}) {
-      const seg = o.seg || 8;
+      const lod = this.lod, seg = lod ? Math.max(3, Math.round((o.seg || 8) * 0.65)) : o.seg || 8;
       const d = V3.sub(b, a), L = V3.len(d), ax = V3.norm(d);
       const ref = Math.abs(ax[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
       const u = V3.norm(V3.cross(ax, ref)), w = V3.cross(ax, u);
@@ -296,13 +303,13 @@ const D3 = window.D3 = window.D3 || {};
             const th = uu * Math.PI * 2, ph = vv * Math.PI / 2;
             return V3.add(cen, V3.add(V3.mul(axd, Math.sin(ph) * r), V3.add(V3.mul(u, Math.cos(th) * Math.cos(ph) * r), V3.mul(w, Math.sin(th) * Math.cos(ph) * r))));
           };
-          this.surf(seg, 3, P, (p, n) => cf(p, n, 0), cen);
+          this.surf(seg, lod ? 1 : 3, P, (p, n) => cf(p, n, 0), cen);
         }
       }
     }
     /* dikey silindir / kesik koni: taban y=cy, yükseklik h */
     cyl(cx, cy, cz, r, h, col, o = {}) {
-      const seg = o.seg || 10, r2 = o.r2 !== undefined ? o.r2 : r;
+      const seg = this.lod && (o.seg || 10) > 6 ? Math.max(6, Math.round((o.seg || 10) * 0.7)) : o.seg || 10, r2 = o.r2 !== undefined ? o.r2 : r;
       const a0 = o.a0 || 0, a1 = o.a1 !== undefined ? o.a1 : Math.PI * 2;
       const cf = typeof col === 'function' ? col : () => col;
       const sl = (r - r2) / h;
@@ -1213,19 +1220,27 @@ precision highp float;
 uniform sampler2D uTex;
 uniform vec2 uRes;
 uniform float uAmt;
+uniform vec4 uTone, uVig;   // telefon: ton (doygunluk, karşıtlık, parlaklık, açık) ve köşe karartması burada, sayfada değil
 out vec4 o;
+void put(vec3 c){
+  if (uTone.w > 0.5) {
+    c = mix(vec3(dot(c, vec3(0.213, 0.715, 0.072))), c, uTone.x); c = ((c - 0.5) * uTone.y + 0.5) * uTone.z;
+    if (uVig.z > 0.0) c *= 1.0 - 0.5 * clamp((length((gl_FragCoord.xy - uVig.xy) * uVig.zw) - 0.55) / 0.45, 0.0, 1.0);
+  }
+  o = vec4(clamp(c, 0.0, 1.0), 1.0);
+}
 float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
 void main(){
   vec2 px = 1.0 / uRes, uv = gl_FragCoord.xy * px;
   vec4 cM4 = texture(uTex, uv);
   vec3 cM = cM4.rgb;
   // geometri kenarı değilse olduğu gibi: birleştirme geçişi kenarı saydamlığa yazar (komşularla derinlik sıçraması)
-  if (cM4.a < 0.5) { o = vec4(cM, 1.0); return; }
+  if (cM4.a < 0.5 || uAmt <= 0.0) { put(cM); return; }
   vec3 cNW = texture(uTex, uv + vec2(-1.0, -1.0) * px).rgb, cNE = texture(uTex, uv + vec2(1.0, -1.0) * px).rgb;
   vec3 cSW = texture(uTex, uv + vec2(-1.0, 1.0) * px).rgb, cSE = texture(uTex, uv + vec2(1.0, 1.0) * px).rgb;
   float lM = lum(cM), lNW = lum(cNW), lNE = lum(cNE), lSW = lum(cSW), lSE = lum(cSE);
   float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE))), lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
-  if (lMax - lMin < max(0.04, lMax * 0.12)) { o = vec4(cM, 1.0); return; }   // kenar yok
+  if (lMax - lMin < max(0.04, lMax * 0.12)) { put(cM); return; }   // kenar yok
   vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
   float red = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0);
   float rcp = 1.0 / (min(abs(dir.x), abs(dir.y)) + red);
@@ -1234,7 +1249,7 @@ void main(){
   vec3 cB = cA * 0.5 + 0.25 * (texture(uTex, uv - dir * 0.5).rgb + texture(uTex, uv + dir * 0.5).rgb);
   float lB = lum(cB);
   vec3 r = (lB < lMin || lB > lMax) ? cA : cB;
-  o = vec4(mix(cM, r, uAmt), 1.0);
+  put(mix(cM, r, uAmt));
 }`;
 
   /* ---------------- GL yardımcıları ---------------- */
@@ -1275,13 +1290,16 @@ void main(){
   // Kasabalılarda aynı köşe komşu üçgenlerde tekrar eder. Önbelleğe girecek ağı bir kez
   // sıkıştır. Çakışmada sekiz sözcük de aynı değilse yeni köşe yazılır (dikişler korunur).
   // İki GPU yüklemesi de eşzamanlı kopyalar. Her model için yeni ara tampon ayırma.
-  const slots = new Uint16Array(4096);
-  let vertices = new Uint32Array(0), indices = new Uint16Array(0);
-  function indexActor(mesh) {
-    if (mesh.count < 256 || mesh.count > 65535) return null;
+  // Sahne parçaları (ağaç, bina, ray) da böyle yüklenir: düzgün yüzeylerde köşe beşte bire iner (köşe gölgelendirmesi ve
+  // bellek). 65 bin ayrı köşeyi aşan parça 32 bitlik dizin kullanır.
+  const slots = new Uint32Array(4096);
+  let vertices = new Uint32Array(0), indices = new Uint32Array(0), short = new Uint16Array(0);
+  function indexMesh(mesh) {
+    if (mesh.count < 96) return null;
     if (indices.length < mesh.count) {
-      indices = new Uint16Array(Math.min(65535, mesh.cap));
+      indices = new Uint32Array(Math.max(mesh.count, 16384));
       vertices = new Uint32Array(indices.length * 8);
+      short = new Uint16Array(indices.length);
     }
     slots.fill(0);
     const src = new Uint32Array(mesh.buf);
@@ -1299,7 +1317,9 @@ void main(){
         slots[h] = n;
       }
     }
-    return n * 32 + mesh.count * 2 < mesh.count * 32 ? n : null;
+    const wide = n > 65535;
+    if (!wide) for (let i = 0; i < mesh.count; i++) short[i] = indices[i];
+    return n * 32 + mesh.count * (wide ? 4 : 2) < mesh.count * 32 ? n : null;
   }
 
   class GPUMesh {
@@ -1313,14 +1333,15 @@ void main(){
       gl.bindVertexArray(this.vao);
       this.buf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
-      const n = indexed && indexActor(mesh);
+      const n = indexed && indexMesh(mesh);
       if (n || grid) {
-        this.indexType = grid ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
+        const wide = !!grid || n > 65535;
+        this.indexType = wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
         if (grid) this.count = grid.length;
         gl.bufferData(gl.ARRAY_BUFFER, grid ? mesh.bytes() : vertices.subarray(0, n * 8), gl.STATIC_DRAW);
         this.ibo = gl.createBuffer();
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
-        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, grid || indices.subarray(0, this.count), gl.STATIC_DRAW);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, grid || (wide ? indices : short).subarray(0, this.count), gl.STATIC_DRAW);
       } else gl.bufferData(gl.ARRAY_BUFFER, mesh.bytes(), gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
       gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
@@ -1341,13 +1362,18 @@ void main(){
       const gl = this.gl;
       gl.bindVertexArray(this.vao);
       if (this.ibo) gl.drawElements(this.mode, count, this.indexType, first * (this.indexType === gl.UNSIGNED_INT ? 4 : 2));
-      else gl.drawArrays(this.mode, 0, this.count);
+      else gl.drawArrays(this.mode, first, count);
     }
     dispose() {
       if (this.ibo) this.gl.deleteBuffer(this.ibo);
       this.gl.deleteBuffer(this.buf);
       this.gl.deleteVertexArray(this.vao);
     }
+  }
+  /* büyük bir ağın bir bölümü: kendi kutusuyla ayrı elenir, aynı tampondan çizilir (nesne bloğunun çeyrekleri) */
+  class MeshRange {
+    constructor(mesh, first, count, bb) { this.mesh = mesh; this.first = first; this.count = count; this.bb = bb; }
+    draw() { this.mesh.draw(this.first, this.count); }
   }
 
   // Canlının yerel kutusunu kullanılan her kemikle dönüştür ve birleştir. Eklemdeki
@@ -1375,6 +1401,8 @@ void main(){
      scene: { parts: [{ mesh: GPUMesh, cut, cutH, winLit }], lines: GPUMesh, tiles: {tex, rect}, pal }
      view:  { x0, y0 (yerel birim, ekranın sol üstü), lw, lh (piksel), ds (dünya pikseli başına piksel), K, hole }
      actors: [{ mesh: GPUMesh, bones: Float32Array }]   lights: [{p, r, c, k}]   env: güneş ve ortam */
+  let UID = 0;   // ağ numarası (gölge önbelleğinin parmak izi)
+  const GB = [0, 0, 0, 0, 0, 0];   // zemin parçasının kutusu (sinematikte eleme)
   class Renderer {
     constructor() {
       this.cv = document.createElement('canvas');
@@ -1435,6 +1463,24 @@ void main(){
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFB);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shadowTex, 0);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+    /* duran nesnelerin gölge önbelleği: gölge haritasıyla aynı boyda derinlik dokusu */
+    statTarget() {
+      if (this.statTex && this.statN === this.SH) return;
+      const gl = this.gl;
+      if (this.statTex) gl.deleteTexture(this.statTex);
+      this.statN = this.SH; this.shStat = null;
+      this.statTex = tex(gl, this.SH, this.SH, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT);
+      if (!this.statFB) this.statFB = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.statFB);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.statTex, 0);
+      gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+    }
+    /* sahnenin parmak izi: parçalar (yeni kurulan, atılan) ve binaların kesit durumu değişince değişir */
+    partSig(parts) {
+      let h = parts.length;
+      for (let i = 0; i < parts.length; i++) { const P = parts[i], m = P.mesh; if (!m.uid) m.uid = ++UID; h = (Math.imul(h, 31) + m.uid + (P.cut ? 977 + Math.round((P.cutH || 6) * 8) : 0)) | 0; }
+      return h;
     }
     /* film: sinematik çizimde (js/film3d.js) renk ve yüzey yönü geniş ışık aralığında tutulur */
     resizeLow(w, h, film = false) {
@@ -1546,8 +1592,14 @@ void main(){
         prev.scene === scene && prev.terrain === scene.parts[0] && prev.count === scene.parts.length &&
         prev.cx === cx && prev.cz === cz && prev.R === R && prev.size === this.SH &&
         prev.s === K.s && prev.c === K.c && V3.dot(prev.sd, sd) > .9999;
+      // Düşük gölgede (telefon, zayıf ekran kartı) duran nesnelerin gölgesi önbellektedir: kutu, güneş, sahne ya da bina
+      // kesiti değişmedikçe yeniden çizilmez; her karede kopyalanır ve üstüne yalnız canlılar çizilir.
+      const stat = !FM && shq === 1 && shadow && !reuse, sig = stat ? this.partSig(scene.parts) : 0, SC0 = this.shStat;
+      const kept = stat && SC0 && SC0.scene === scene && SC0.sig === sig && SC0.cx === cx && SC0.cz === cz && SC0.R === R &&
+        SC0.size === this.SH && V3.dot(SC0.sd, sd) > .99999;
       let LVP;
       if (reuse) LVP = prev.LVP;
+      else if (kept) LVP = SC0.LVP;
       else {
         const lup = Math.abs(sd[1]) > 0.98 ? [0, 0, -1] : [0, 1, 0];
         let LV = M4.lookAt(V3.add([cx, 0, cz], V3.mul(sd, R * 2)), [cx, 0, cz], lup);
@@ -1590,33 +1642,48 @@ void main(){
       const np = scene.parts.length;
       for (let i = 0; i < np; i++) flags[i] = passes(scene.parts[i].mesh.bb, false);
       for (let i = 0; i < actors.length; i++) flags[np + i] = passes(actorBounds(actors[i], box), true);
-      const drawParts = (pr, pass) => {
+      // what: 1 duran parçalar, 2 canlılar, 3 ikisi; seen: parça bayrakları (gölge önbelleği kendi kutusuyla eler)
+      const drawParts = (pr, pass, what = 3, seen = flags) => {
         const U = pr.U;
         gl.uniform1i(U.uAnimated, 0);
         // Aynı programdaki ardışık parçalar çoğunlukla aynı değerleri kullanır.
         let cut, height, lit, hole;
-        for (let i = 0; i < np; i++) {
-          if (!(flags[i] & pass)) continue;
+        for (let i = what & 1 ? 0 : np; i < np; i++) {
+          if (!(seen[i] & pass)) continue;
           const P = scene.parts[i];
           if (cut !== !!P.cut) { cut = !!P.cut; gl.uniform1f(U.uCutOn, cut ? 1 : 0); }
           if (height !== (P.cutH || 6)) { height = P.cutH || 6; gl.uniform1f(U.uCutH, height); }
           if (U.uWinLit && lit !== !!P.winLit) { lit = !!P.winLit; gl.uniform1f(U.uWinLit, lit ? 1 : 0); }
           if (U.uHoleAll && hole !== !!P.holeAll) { hole = !!P.holeAll; gl.uniform1f(U.uHoleAll, hole ? 1 : 0); }
-          if (P.ground && pass === MAIN && !FM) {
-            // Sadece ekrandan geçen satırları gönder. Yüksek bir tepe kameraya göre
-            // yatayda da yer değiştirir, bu yüzden kot aralığını bütünüyle kapsa.
-            const r = P.rect, extent = Math.abs(K.s) * halfW + Math.abs(K.c) * (halfH + K.ct * RIDGE_MAX) / K.st + 32;
-            const lo = Math.max(0, Math.floor((K.cz - extent) / TS) - r[1]);
-            const hi = Math.min(r[3], Math.ceil((K.cz + extent) / TS) - r[1]);
+          if (P.ground && !FM) {
+            // Sadece ekrandan geçen satırları ve sütun şeritlerini gönder. Yüksek bir tepe kameraya göre
+            // yatayda da yer değiştirir, bu yüzden kot aralığını bütünüyle kapsa. Gölge geçişinde gölgesi
+            // görünen alana düşebilecek tepeler de çizilir (güneş alçaldıkça pay büyür).
+            const r = P.rect, w = P.strip, main = pass === MAIN, hy = (halfH + K.ct * RIDGE_MAX) / K.st;
+            const far = main ? 0 : R + RIDGE_MAX * Math.hypot(sd[0], sd[2]) / Math.max(0.12, sd[1]) + 32;
+            const ez = main ? Math.abs(K.s) * halfW + Math.abs(K.c) * hy + 32 : far, ex = main ? Math.abs(K.c) * halfW + Math.abs(K.s) * hy + 32 : far;
+            const lo = Math.max(0, Math.floor((K.cz - ez) / TS) - r[1]), hi = Math.min(r[3], Math.ceil((K.cz + ez) / TS) - r[1]);
+            const a = Math.max(0, Math.floor((Math.floor((K.cx - ex) / TS) - r[0]) / w)), b = Math.min(r[2] / w, Math.ceil((Math.ceil((K.cx + ex) / TS) - r[0]) / w));
             if (hi <= lo) continue;
-            P.mesh.draw(lo * r[2] * 6, (hi - lo) * r[2] * 6);
-          } else P.mesh.draw();
+            for (let q = a; q < b; q++) { P.mesh.draw((q * r[3] + lo) * w * 6, (hi - lo) * w * 6); draws++; }
+            continue;
+          }
+          if (P.ground) {   // sinematik: 32×32 karoluk parçalar, kamera piramidinin ve gölge kutusunun dışındakiler elenir
+            const r = P.rect, w = P.strip, Y = P.mesh.bb;
+            for (let q = 0; q * w < r[2]; q++) for (let y = 0; y < r[3]; y += 32) {
+              const n = Math.min(32, r[3] - y), x0 = (r[0] + q * w) * TS, z0 = (r[1] + y) * TS;
+              GB[0] = x0; GB[1] = Y[1]; GB[2] = z0; GB[3] = x0 + w * TS; GB[4] = Y[4]; GB[5] = z0 + n * TS;
+              if (FM.cull(GB, true) & pass) { P.mesh.draw((q * r[3] + y) * w * 6, n * w * 6); draws++; }
+            }
+            continue;
+          }
+          P.mesh.draw();
           draws++;
         }
         gl.uniform1f(U.uCutOn, 0);
         if (U.uHoleAll) gl.uniform1f(U.uHoleAll, 0);
         gl.uniform1i(U.uAnimated, 1);
-        for (let i = 0; i < actors.length; i++) {
+        for (let i = what & 2 ? 0 : actors.length; i < actors.length; i++) {
           if (!(flags[np + i] & pass)) continue;
           const a = actors[i];
           if (a.blink !== undefined) gl.uniform1f(U.uBlink, a.blink);
@@ -1639,15 +1706,33 @@ void main(){
       gl.disable(gl.CULL_FACE);
       // 1) gölge
       if (!reuse) {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFB);
         gl.viewport(0, 0, this.SH, this.SH);
         gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2.0);
-        gl.clear(gl.DEPTH_BUFFER_BIT);
         for (let i = 0; i < 3; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); }
         const ps = FM ? FM.pShadow : this.pShadow;
         gl.useProgram(ps.p);
         common(ps, true);
-        if (shadow) drawParts(ps, SHADOW);   // kapalıyken harita boş: her yer aydınlık
+        if (stat) {
+          this.statTarget();
+          if (!kept) {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, this.statFB);
+            gl.clear(gl.DEPTH_BUFFER_BIT);
+            const seen = this.statFlags || (this.statFlags = []);
+            for (let i = 0; i < np; i++) { const b = scene.parts[i].mesh.bb; seen[i] = b[3] > cx - R && b[0] < cx + R && b[5] > cz - R && b[2] < cz + R ? SHADOW : 0; }
+            gl.uniform1f(ps.U.uWind, 0);   // saklanan gölge sallanmaz (kutu değişince sıçramasın)
+            drawParts(ps, SHADOW, 1, seen);
+            gl.uniform1f(ps.U.uWind, env.wind === undefined ? 1 : env.wind);
+            this.shStat = { scene, sig, cx, cz, R, size: this.SH, sd, LVP };
+          }
+          gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.statFB); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.shadowFB);
+          gl.blitFramebuffer(0, 0, this.SH, this.SH, 0, 0, this.SH, this.SH, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFB);
+          drawParts(ps, SHADOW, 2);
+        } else {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFB);
+          gl.clear(gl.DEPTH_BUFFER_BIT);
+          if (shadow) drawParts(ps, SHADOW);   // kapalıyken harita boş: her yer aydınlık
+        }
         gl.disable(gl.POLYGON_OFFSET_FILL);
       }
       // 2) G-tamponu
@@ -1698,7 +1783,8 @@ void main(){
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindSampler(3, null);   // gölge haritası sonraki karede çizim hedefi
       // 3) birleştirme: yumuşatma kapalıysa doğrudan tuvale, açıksa dokuya (4. geçiş kenarları yumuşatıp tuvale yazar)
       if (FM) FM.auxPass(this, env, LVP);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, soft > 0 || FM ? this.cFB : null);
+      const grade = view.grade || null;   // [ton ×4, köşe karartması ×4] (js/view3d.js): son geçişte uygulanır
+      gl.bindFramebuffer(gl.FRAMEBUFFER, soft > 0 || FM || grade ? this.cFB : null);
       gl.viewport(0, 0, lw, lh);
       gl.disable(gl.DEPTH_TEST);
       const pc = FM ? FM.pComp : this.pComp, UC = pc.U;
@@ -1741,14 +1827,15 @@ void main(){
       for (let i = 0; i < 4; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); }
       if (FM) { FM.post(this, env, t); this.stats.ms = performance.now() - t0; this.stats.draws = draws; return; }
       // 4) kenar yumuşatma (FXAA): birleştirilmiş görüntüden tuvale
-      if (soft > 0) {
+      if (soft > 0 || grade) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, lw, lh);
         const pf = this.pFxaa, UF = pf.U;
         gl.useProgram(pf.p);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tComp); gl.uniform1i(UF.uTex, 0);
         gl.uniform2f(UF.uRes, lw, lh);
-        gl.uniform1f(UF.uAmt, 0.6 + 0.4 * soft);
+        gl.uniform1f(UF.uAmt, soft > 0 ? 0.6 + 0.4 * soft : 0);
+        if (grade) { gl.uniform4f(UF.uTone, grade[0], grade[1], grade[2], 1); gl.uniform4f(UF.uVig, grade[3], grade[4], grade[5], grade[6]); } else gl.uniform4f(UF.uTone, 1, 1, 1, 0);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.bindTexture(gl.TEXTURE_2D, null);
         draws++;
@@ -1760,5 +1847,5 @@ void main(){
     }
   }
 
-  Object.assign(D3, { V3, M4, C, hexRgb, mixc, shade, SHD, HIL, INK, MAT, F, SIDE, hash3, noise3, RNG, Mesh, LineMesh, GPUMesh, LightGrid, BitBuffer, Renderer, program, GLSL: { VS_MAIN, FS_SHADOW, FS_GBUF, VS_FULL, FS_COMP } });
+  Object.assign(D3, { V3, M4, C, hexRgb, mixc, shade, SHD, HIL, INK, MAT, F, SIDE, hash3, noise3, RNG, Mesh, LineMesh, GPUMesh, MeshRange, LightGrid, BitBuffer, Renderer, program, GLSL: { VS_MAIN, FS_SHADOW, FS_GBUF, VS_FULL, FS_COMP } });
 })();

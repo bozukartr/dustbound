@@ -1310,10 +1310,11 @@
     const r = (slender ? 1.14 : 1.65) * (0.69 + 0.36 * s), bend = (rng() - 0.5) * w * 5;
     const cols = pal || [C('#314d22'), C('#3f6129'), C('#557a35')];
     m.set({ mat: MAT.SOLID, wind: 0, flags: F.HOLE, bone: 0 });
-    m.tube([x, y - 2, z], [x + bend, y + h * 0.68, z], r, r * 0.44, tr, { seg: 7 });
+    // gövde ve dalların uçları toprağın, gövdenin ya da tacın içinde kalır: kapakları kurulmaz
+    m.tube([x, y - 2, z], [x + bend, y + h * 0.68, z], r, r * 0.44, tr, { seg: 7, caps: false });
     if (birch) for (let i = 1; i < 7; i++) {
       const t = 0.055 * i + rng() * 0.025, rad = r * (1 - t * 0.8) + 0.08;
-      m.tube([x + bend * t / 0.68, y + h * t, z], [x + bend * t / 0.68, y + h * t + 0.55, z], rad, rad, C('#756655'), { seg: 6 });
+      m.tube([x + bend * t / 0.68, y + h * t, z], [x + bend * t / 0.68, y + h * t + 0.55, z], rad, rad, C('#756655'), { seg: 6, caps: false });
     }
     const n = slender ? 5 : 7, cy = y + h * (slender ? 0.64 : 0.72);
     for (let i = 0; i < n; i++) {
@@ -1322,7 +1323,7 @@
       const by = cy + (slender ? i * 0.078 - 0.18 : rng() * 0.21 - 0.14) * h;
       const rr = (6 + rng() * 3) * w;
       m.set({ mat: MAT.SOLID, wind: 0 });
-      m.tube([x + bend * 0.48, y + h * 0.33, z], [bx, by, bz], r * 0.47, 0.34, tr, { seg: 4 });
+      m.tube([x + bend * 0.48, y + h * 0.33, z], [bx, by, bz], r * 0.47, 0.34, tr, { seg: 4, caps: false });
       m.set({ mat: MAT.FOLIAGE, wind: 0.7, windBase: y + h * 0.35, windH: h * 0.65 });
       m.ell(bx, by, bz, rr, h * (slender ? 0.19 : 0.15), rr, cols[by > cy ? 2 : i % 3 ? 1 : 0],
         { nu: 8, nv: 5, amp: 0.18, fr: 2.6, seed: rng() * 50 });
@@ -1339,10 +1340,10 @@
     const width = (giant ? 19 : narrow ? 6 : fir ? 14 : 12) * (0.79 + 0.14 * s);
     const tr = C(giant ? '#80442c' : '#513624');
     m.set({ mat: MAT.SOLID, wind: 0, flags: F.HOLE, bone: 0 });
-    m.tube([x, y - r, z], [x, y + h * 0.86, z], r, r * 0.27, tr, { seg: giant ? 9 : 6 });
+    m.tube([x, y - r, z], [x, y + h * 0.86, z], r, r * 0.27, tr, { seg: giant ? 9 : 6, caps: false });
     if (giant) for (let i = 0; i < 6; i++) {
       const a = i * Math.PI / 3;
-      m.tube([x + 6 * Math.cos(a), y - 3, z + 6 * Math.sin(a)], [x, y + 26, z], 2.4, 1.3, tr, { seg: 5 });
+      m.tube([x + 6 * Math.cos(a), y - 3, z + 6 * Math.sin(a)], [x, y + 26, z], 2.4, 1.3, tr, { seg: 5, caps: false });
     }
     m.set({ mat: MAT.FOLIAGE, wind: 0.36, windBase: y + base * h, windH: (1 - base) * h });
     const dark = C('#1d3523'), mid = C(fir ? '#315347' : narrow ? '#314927' : '#2f502e'), lt = C(fir ? '#567968' : '#466939');
@@ -1356,7 +1357,7 @@
         const rr = rad * (1 - v ** (narrow ? 2.2 : 0.85)) * (1 + edge);
         return [x + Math.cos(a) * rr, y0 + v * height - (1 - v) * edge * 9, z + Math.sin(a) * rr];
       };
-      m.surf(16, 3, P, (p, n) => snowy && n[1] > 0.25 && p[1] > y0 + height * 0.25 ? snw : p[1] < y0 + height * 0.18 ? dark : n[1] > 0.48 ? lt : mid, [x, y0 - 4, z]);
+      m.surf(m.lod ? 11 : 16, m.lod ? 2 : 3, P, (p, n) => snowy && n[1] > 0.25 && p[1] > y0 + height * 0.25 ? snw : p[1] < y0 + height * 0.18 ? dark : n[1] > 0.48 ? lt : mid, [x, y0 - 4, z]);
     }
     m.set({ wind: 0, flags: 0 });
   };

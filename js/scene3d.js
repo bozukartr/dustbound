@@ -9,7 +9,7 @@
    dilimlerini içerir: parçalar birbirine binmez, aralarında boşluk kalmaz.
    ===================================================================== */
 (() => {
-  const { M4, C, shade, mixc, INK, MAT, F, SIDE, RNG, Mesh, GPUMesh, P3, FURN } = D3;
+  const { M4, C, shade, mixc, INK, MAT, F, SIDE, RNG, Mesh, GPUMesh, MeshRange, P3, FURN } = D3;
 
   /* iç mekân tarzı (js/sprites.js içindeki STD tablosunun kopyası): [zemin, duvar] */
   const STD = {
@@ -1230,9 +1230,9 @@
         m.box(x+sign*4.7,0.55,z,0.22,0.05,8,C('#bf9156'));
       }
     }
-    const part = Object.assign({ mesh: new GPUMesh(gl, m), b, Hw, cut: false, cutH: 6, winLit: false, wins: winLights(W, b.id) }, extra);
+    const part = Object.assign({ mesh: new GPUMesh(gl, m, gl.TRIANGLES, true), b, Hw, cut: false, cutH: 6, winLit: false, wins: winLights(W, b.id) }, extra);
     // arka ofis: kendi kesiti olan ayrı parça (oyuncu ofisteyken alçalır)
-    if (am) part.ann = { mesh: new GPUMesh(gl, am.m), b, Hw: am.Ha, cut: false, cutH: 6, winLit: false, holeAll: false, annex: true };
+    if (am) part.ann = { mesh: new GPUMesh(gl, am.m, gl.TRIANGLES, true), b, Hw: am.Ha, cut: false, cutH: 6, winLit: false, holeAll: false, annex: true };
     return part;
   }
   // dış nesneler: [tx0, tx1) × [ty0, ty1) karoları; kamp ateşleri ve yaprak döken ağaçlar (efektler için) ayrıca
@@ -1242,27 +1242,40 @@
     return job.finish();
   }
   /* Bölünebilir kurulum: step(until) süre dolana dek karo karo kurar (en az bir karo), bitince true; finish() objectsPart'ın
-     sonucunu verir. Sık ormanlı bir blok tek seferde 20 ms'yi aşabiliyordu (atla giderken kare takılması). */
+     sonucunu verir. Sık ormanlı bir blok tek seferde 20 ms'yi aşabiliyordu (atla giderken kare takılması).
+     Blok çeyrek çeyrek (8×8 karo) kurulur; her çeyreğin kendi kutusu vardır (subs): ekranın dışında kalan çeyrek çizilmez. */
   function objectsBegin(gl, W, tx0, ty0, tx1, ty1) {
     const m = new Mesh(8192), info = { fires: [], leafy: [], herbs: [], arts: [], steam: [], regrow: false };
-    const it = objectTiles(W, tx0, ty0, tx1, ty1, 0, 0, m, info);
-    let done = false;
+    const quads = [], subs = [], box = m.bb;
+    for (let y = ty0; y < ty1; y += 8) for (let x = tx0; x < tx1; x += 8) quads.push([x, y, Math.min(tx1, x + 8), Math.min(ty1, y + 8)]);
+    let it = null, first = 0;
+    const next = () => { const q = quads.shift(); first = m.count; m.bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; it = objectTiles(W, q[0], q[1], q[2], q[3], 0, 0, m, info); };
+    const close = () => {
+      if (m.count > first) subs.push([first, m.count - first, m.bb]);
+      for (let k = 0; k < 3; k++) { box[k] = Math.min(box[k], m.bb[k]); box[k + 3] = Math.max(box[k + 3], m.bb[k + 3]); }
+      it = null;
+    };
+    next();
     return {
       step(until) {
-        while (!done) {
-          if (it.next().done) { done = true; break; }
+        while (it) {
+          if (it.next().done) { close(); if (quads.length) next(); }
           if (performance.now() > until) break;
         }
-        return done;
+        return !it;
       },
-      finish() { return Object.assign(info, { mesh: m.count ? new GPUMesh(gl, m) : null }); },
+      finish() {
+        m.bb = box;
+        const mesh = m.count ? new GPUMesh(gl, m, gl.TRIANGLES, true) : null;
+        return Object.assign(info, { mesh, subs: mesh ? subs.map(([a, n, bb]) => new MeshRange(mesh, a, n, bb)) : [] });
+      },
     };
   }
   // demiryolu: orta noktası [x0, x1) × [z0, z1) (piksel) içinde kalan traversler ve ray dilimleri
   function railsPart(gl, W, x0, z0, x1, z1) {
     const m = new Mesh(4096);
     for (const r of W.rails || []) railMesh(m, r, x0, z0, x1, z1, 0, 0);
-    return m.count ? new GPUMesh(gl, m) : null;
+    return m.count ? new GPUMesh(gl, m, gl.TRIANGLES, true) : null;
   }
   // zemin penceresi: yükseklik ağı; rengi gölgelendiricide karo dokusundan (karo türü), pencere kamerayla kayar
   function terrainPart(gl, W, tx0, ty0, tw, th) {
@@ -1290,7 +1303,9 @@
     const gm = new Mesh(stride * (th + 1)), grid = new Uint32Array(tw * th * 6);
     const rows = new Float32Array(3 * pitch), col = [0.4, 0.5, 0.3];
     gm.set({ mat: MAT.TERRAIN, flags: 0, param: 0 });
-    let y = -2, k = 0;
+    // üçgenler 32 sütunluk şeritler halinde sıralanır: çizici yalnız görünen şeritlerin görünen satırlarını gönderir (gl3d.js)
+    const strip = tw % 32 ? tw : 32;
+    let y = -2;
     return {
       rect: [tx0, ty0, tw, th],
       step(until) {
@@ -1305,6 +1320,8 @@
               gm.vw([(tx0 + x) * TS, rows[i], (ty0 + y) * TS],
                 [(rows[i - 1] - rows[i + 1]) / (2 * TS), 1, (rows[prev + x + 1] - rows[next + x + 1]) / (2 * TS)], col);
               if (x < tw && y < th) {
+                const q = Math.floor(x / strip);
+                let k = ((q * th + y) * strip + x - q * strip) * 6;
                 grid[k++] = a; grid[k++] = a + stride + 1; grid[k++] = a + 1;
                 grid[k++] = a; grid[k++] = a + stride; grid[k++] = a + stride + 1;
               }
@@ -1316,7 +1333,7 @@
       },
       finish() {
         const tex = D3.renderer.tileTexture(bytes, tw, th);
-        return { mesh: new GPUMesh(gl, gm, gl.TRIANGLES, false, grid), ground: true, version, heights: W._heights, tex, rect: [tx0, ty0, tw, th] };
+        return { mesh: new GPUMesh(gl, gm, gl.TRIANGLES, false, grid), ground: true, strip, version, heights: W._heights, tex, rect: [tx0, ty0, tw, th] };
       },
     };
   }

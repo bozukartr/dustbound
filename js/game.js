@@ -165,8 +165,9 @@ const G = {
     this._mobileWindow = null;
   },
   /* Telefonda kare hızı bekçisi: grafik seviyesi oyuncunun seçimi değilken oyun 8 sn boyunca ortalama 27 karenin altında
-     kalırsa seviye bir kademe düşer (en çok Düşük'e) ve duyurulur; en düşükte bekçi kapanır. 3B'de seviye gölge haritasını
-     (Düşük'te yok), ışık sayısını ve çözünürlüğü belirler */
+     ya da art arda iki kez 42 karenin altında kalırsa seviye bir kademe düşer (en çok Düşük'e) ve duyurulur. Düşük'te de
+     36 kare tutmuyorsa kare hızı 30'a sabitlenir: 30 ile 45 arasında oynayan hız, sabit 30'dan daha takılgan görünür ve
+     telefonu ısıtır. 3B'de seviye gölge haritasını (Düşük'te yok), ışık sayısını ve çözünürlüğü belirler */
   perfWatch(ts) {
     const S = this.settings;
     if (!S.gfxMobile || this.state !== 'play' || UI.isModal() || UI.mapShown() || document.hidden) { this._pw = null; return; }
@@ -175,9 +176,13 @@ const G = {
     if (ts - w.t0 < 8000) return;
     const fps = (w.n * 1000) / (ts - w.t0);
     this._pw = null;
-    if (fps >= 27) return;
-    const cur = S.gfxPreset;
-    if (cur === GFX.CUSTOM || cur <= 0) {
+    const cur = S.gfxPreset, low = cur === GFX.CUSTOM || cur <= 0, cap = GFX.FPS[S.fpsCap] || 60;
+    if (fps >= Math.min(cap * 0.9, low ? 36 : 42)) { this._pwN = 0; return; }
+    if (fps >= 27 && (this._pwN = (this._pwN || 0) + 1) < 2) return;
+    this._pwN = 0;
+    if (low && cap > 30) { S.fpsCap = 4; this.saveSettings(); UI.feed(Tr('Oyun takılmasın diye kare hızı 30\'a sabitlendi (Ayarlar → Grafik).')); return; }
+    if (low) {
+      if (fps >= 24) return;
       // en düşük seviyede de yavaş: en hafif çizim önerilir (çizim yöntemi oyuncunun seçimidir, kendiliğinden değişmez)
       if (S.gfx !== 1) UI.feed(Tr('Oyun hâlâ yavaşsa Ayarlar → Grafik → Çizim Yöntemi: Klasik en hafif çizimdir.'));
       S.gfxMobile = false; this.saveSettings(); return;
@@ -653,7 +658,7 @@ const G = {
         this._wheelDrawAt = wheel ? ts + 50 : undefined;
         this.hyOk = false;
         if (this.world && this.player && (this.state === 'play' || this.state === 'dead' || this.state === 'faint') && !UI.mapShown()) this.render(dt + (this._wheelDt || 0));
-        else if (this.state === 'menu') { if (FX.drunkCss) FX.clearCss(); UI.menuBg(dt); }
+        else if (this.state === 'menu' && !UI.loadOn) { if (FX.drunkCss) FX.clearCss(); UI.menuBg(dt); }
         this._wheelDt = 0;
       } else this._wheelDt = (this._wheelDt || 0) + dt;
       // köşe karartması: melez çizim dünyayı çizdiyse son ışık geçişinde, değilse sayfadaki katman (#fx-vignette)
@@ -1561,6 +1566,11 @@ const G = {
         ctx.fillStyle = hostile ? '#ff4a3a' : 'rgba(255,255,255,0.95)';
         for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.fillRect(L.x + sx * r - (sx > 0 ? 2 : 0), L.y + sy * r - (sy > 0 ? 0.6 : 0), 2.6, 0.9); ctx.fillRect(L.x + sx * r - (sx > 0 ? 0.6 : 0), L.y + sy * r - (sy > 0 ? 2 : 0), 0.9, 2.6); }
         enemy = hostile;
+      }
+      if (Touch.on && P.aiming) {   // dokunmatik: silahtan nişan noktasına kesik çizgi
+        ctx.fillStyle = enemy ? '#ff6a50' : 'rgba(255,248,226,0.9)'; ctx.globalAlpha = 0.75;
+        for (let q = 12; q < d - 4 && q < 170; q += 6) ctx.fillRect(P.x + Math.cos(P.aimAng) * q - 0.7, P.y - 5 + Math.sin(P.aimAng) * q - 0.7, 1.4, 1.4);
+        ctx.globalAlpha = 1;
       }
       const col = P.deadeye ? '#ff3b26' : enemy ? '#ff5040' : 'rgba(255,255,255,0.9)';
       ctx.fillStyle = col;
