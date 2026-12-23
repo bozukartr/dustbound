@@ -2415,7 +2415,7 @@
     const cellar = CBv ? [CBv.x * 16 - sc.OX + 1, CBv.y * 16 - sc.OZ + 1, (CBv.x + CBv.w) * 16 - sc.OX - 1, (CBv.y + CBv.h) * 16 - sc.OZ - 1] : null;
     const view = { lw, lh, ds, cam, wheel: g.wheelOpen, indoor, cellar, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc), shadows: g.settings.shadows };
     S.view = view;
-    view.grade = gradeOf(g, ds, lh);
+    view.grade = gradeOf(g, ds, lh); view.match = S.match || null;
     // 3B'de hedef hücre başına uygulanır. Hareket ederken hiçbir lamba sıra kaybetmez.
     view.lightTarget = GFX.LIGHTS[g.settings.lightN] || 16;
     view.pit = S.pit;
@@ -2805,7 +2805,9 @@
 
 
   /* dünya arayüzü dışındaki bütün 2D katmanlarda (ayarlar, testler) kullanılanlar */
-  Object.assign(D3, { camFrame, w2s, s2w, lookBy, sensMul, AIM_H, AIM_MIN, LOOK_YAW, AIM_K, want3D, on3D, streamReset, openRenderer, warmActor, meshFor, firearm, gunPose, HAND_R, HAND_L, filmDraw: draw, filmStream: stream, swapStream, streamStore: () => SC,
+  /* oyunun şu anki ışığı: film son çekiminde buna yumuşar (js/film.js) */
+  const gameLight = (g) => { const S0 = sunState(g), d = S0.dir; return { env: envOf(g, S0), sun: [Math.atan2(d[0], -d[1]) * 180 / Math.PI, Math.asin(d[2]) * 180 / Math.PI] }; };
+  Object.assign(D3, { gameLight, camFrame, w2s, s2w, lookBy, sensMul, AIM_H, AIM_MIN, LOOK_YAW, AIM_K, want3D, on3D, streamReset, openRenderer, warmActor, meshFor, firearm, gunPose, HAND_R, HAND_L, filmDraw: draw, filmStream: stream, swapStream, streamStore: () => SC,
     radarRot: () => (on3D() ? S.yaw : 0) });
   Object.defineProperty(D3, 'stream', { get: () => SC, configurable: true });   // etkin sahne deposu (sinematik kendi deposunu takar: swapStream)
 })();

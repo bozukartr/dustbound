@@ -90,6 +90,7 @@ const MobileNotes = {
     this.paint();
   },
   add(html, kind = 'info') {
+    if (typeof Film !== 'undefined' && Film.hand) { Film.settled().then(() => this.add(html, kind)); return; }   // sinematikten dönülürken beklenir
     this.sync();
     const now = performance.now();
     let note = this.items[0];

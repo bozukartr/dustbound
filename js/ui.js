@@ -358,6 +358,7 @@ const UI = {
     this.toastPump();
   },
   toastPump() {
+    if (Film.hand) { if (!this._toastH) { this._toastH = true; Film.settled().then(() => { this._toastH = false; this.toastPump(); }); } return; }   // sinematikten dönülürken bildirim çıkmaz
     const Q = this.toastQ, touch = Input.device === 'touch';
     while (Q && Q.length && this.el.toasts.querySelectorAll('.toast:not(.out)').length < (touch ? 1 : 2)) {
       const { title, sub, kind, key } = Q.shift();

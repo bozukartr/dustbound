@@ -447,6 +447,10 @@ const TaleSystems = {
   },
   taleHillTick(night, near) {
     const T = this.tale, P = this.player, V = this._tale, on = night && T.silas !== 'öldü' && (T.end || this.day >= T.mute);
+    if (V.stay) {
+      const [x, y] = V.stay, C = ROADEV.CAMP.LOG; if (dist(x, y, P.x, P.y) > 700 || T.silas === 'öldü') V.stay = null;
+      else { this.taleProp('tepe', 'fire', x, y); const n = this.talePpl('silas', true, () => { const n = this.taleSpawn('silas', x, y, { exact: 1 }); n.state = 'sit'; return n; }); if (n && !this.tk) { n.x = x + C[0] - 4; n.y = y + C[1]; n.ang = Math.atan2(y - n.y, x - n.x); } V.hill = V.stay; return; }
+    }
     let at = null; if (on) for (const [k, x, y] of this.taleHills()) if (near(x, y, 2600)) { const q = this.taleHillAt(x, y, k); if (q && (!at || dist2(q[0], q[1], P.x, P.y) < dist2(at[0], at[1], P.x, P.y))) at = q; }
     const ready = this.taleReady(), open = ready || T.end, out = V.outDay === this.day || (V.outDay === this.day - 1 && this.hour < 5);
     if (!at) { this.taleProp('tepe', null, 0, 0); this.talePpl('silas', false); V.hill = null; return; } V.hill = at;
@@ -562,7 +566,7 @@ const TaleSystems = {
   },
   taleFire(e) {
     const T = this.tale, P = this.player; if (P.riding) { UI.feed(Tr('Önce atından in.'), 'warn'); return; } const fin = () => { if (T.end) this.taleEnded(); };
-    if (Film.can() && Film.has('ates')) { const H = this._tale.hill || [P.x, P.y]; Film.play('ates', { at: H }).then(fin, fin); return; }
+    if (Film.can() && Film.has('ates')) { const H = this._tale.hill || [P.x, P.y], son = () => { if (T.end) this._tale.stay = [H[0], H[1]]; fin(); }; Film.play('ates', { at: H }).then(son, son); return; }   // stay: film ateşin başında biter, oyuncu uzaklaşana kadar Silas ve ateş oradadır
     this.taleTalk('ates', { e, done: fin });
   },
   taleEnd(k) { const T = this.tale; if (T.end) return; T.end = k; T.endDay = this.day; },

@@ -359,8 +359,9 @@ const G = {
     };
     // her yeni hayatta sinematikten hemen sonra kısa rehber açılır (Ayarlar'dan ya da rehberden kapatılabilir);
     // kapanınca hikâye ya da ipuçları başlar
-    if (this.settings.guideNew !== false && !window.__testNoGuide) setTimeout(() => { if (this.state === 'play' && !UI.isModal()) UI.openWelcome(() => setTimeout(hints, 600)); else hints(); }, tale && !window.__testNoCine ? 5000 : 700);   // hikâyede açılışın son sözü ve müziği sönsün
-    else setTimeout(hints, 1200);
+    const seen = Film.settled();   // film görüntüsü oyuna tam eriyince
+    if (this.settings.guideNew !== false && !window.__testNoGuide) seen.then(() => setTimeout(() => { if (this.state === 'play' && !UI.isModal()) UI.openWelcome(() => setTimeout(hints, 600)); else hints(); }, tale && !window.__testNoCine ? 3400 : 700));   // hikâyede açılışın son sözü ve müziği sönsün
+    else seen.then(() => setTimeout(hints, 1200));
     this.saveGame(true);
   },
   /* Geçmişin başlangıç çantası (karakter ekranı da bunu gösterir) */
@@ -703,6 +704,7 @@ const G = {
         if (this.world && this.player && (this.state === 'play' || this.state === 'dead' || this.state === 'faint') && !UI.mapShown()) this.render(dt + (this._wheelDt || 0));
         else if (this.state === 'menu' && !UI.loadOn) { if (FX.drunkCss) FX.clearCss(); UI.menuBg(dt); }
         this._wheelDt = 0;
+        Film.handTick(this);   // sinematikten dönüş: film görüntüsü oyunun çizilen karelerinin üstünden kalkar
       } else this._wheelDt = (this._wheelDt || 0) + dt;
       // köşe karartması: melez çizim dünyayı çizdiyse son ışık geçişinde, değilse sayfadaki katman (#fx-vignette)
       if (this._glv !== this.hyOk) { this._glv = this.hyOk; document.body.classList.toggle('glvig', this.hyOk); }

@@ -646,7 +646,9 @@ const Audio_ = {
     // sinematiğin müziği (cineStart / cineTheme): başta tema kısılır, sahnenin istediği anda yükselir; bitince oyuna döner
     const cm = this.cineMus, cmT = cm ? cm.k : 1;
     this.cmV = this.cmV === undefined ? 1 : this.cmV + (cmT - this.cmV) * Math.min(1, dt * (cm ? cm.rate : 0.6));
-    this.applyTrack(T, T.fade * (this.mode === 'menu' ? this.GAIN.theme : this.GAIN.themePlay) * this.cmV);
+    const gT = this.mode === 'menu' ? this.GAIN.theme : this.GAIN.themePlay;   // menüden oyuna geçince tema bir anda kısılmaz, birkaç saniyede iner
+    this.gThm = this.gThm === undefined ? gT : this.gThm + (gT - this.gThm) * Math.min(1, dt * 0.55);
+    this.applyTrack(T, T.fade * this.gThm * this.cmV);
   },
   playSeq(name) {
     if (!this.ctx) { this.pendingMusic = name; return; }

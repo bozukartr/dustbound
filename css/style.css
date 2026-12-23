@@ -1229,11 +1229,9 @@ body.fall-faint::after { background: radial-gradient(ellipse, transparent 12%, #
 #film.bars .fm-skip { opacity: 0.75; transition-delay: 1.2s; }
 .fm-skip.off { visibility: hidden; }
 .fm-skip.hold { color: #f2e8d4; opacity: 1; transition: none; }
-/* bitiş: görüntü (ya da karanlık) oyunun üstünden yumuşakça kalkar */
+/* bitiş: görüntü (ya da karanlık) oyunun üstünden kalkar; saydamlığı js/film.js devir() oyunun çizilen karelerine göre yürütür */
 #film.out { pointer-events: none; }
-#film.out .fm-in, #film.out .fm-black { transition: opacity 0.95s ease-in-out; }
-#film.gone .fm-in, #film.gone .fm-black { opacity: 0 !important; }
-#film.gone .fm-skip { opacity: 0; transition: opacity 0.2s; }
+#film.out .fm-skip { opacity: 0; transition: opacity 0.2s; }
 /* sinematikte oyunun göstergeleri solar, bitince geri gelir */
 #hud, #bubbles, #awaremarks { transition: opacity 0.6s; }
 body.film #hud, body.film #bubbles, body.film #awaremarks, body.film #touch { opacity: 0 !important; }

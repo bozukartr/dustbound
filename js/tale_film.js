@@ -132,12 +132,12 @@
   }
   const seat = (S, a) => { a.n.state = 'sit'; };
   Film.add('ates', (S, o) => {
-    const H = o.at, F = fireStage(S, H), T = G.tale; S.enter = 'black'; S.exit = 'game'; S.fadeIn = 2.2; S.hour = 22.6; S.look = Object.assign({}, NIGHT, { sat: 0.70 }); S.noCam = true;
+    const H = o.at, F = fireStage(S, H), T = G.tale; S.enter = 'black'; S.exit = 'game'; S.fadeIn = 2.2; S.hour = 22.6; S.look = Object.assign({}, NIGHT, { sat: 0.70 }); S.noCam = true; S.endHour = 5.6;   // son: şafak (js/tale.js taleEnded)
     const A = S.actor('A', STORY_CAST.silas, F.lx, F.ly, Math.atan2(F.y - F.ly, F.x - F.lx), { age: 66 }), B = S.actor('P', myLook(), F.px, F.py, Math.atan2(F.y - F.py, F.x - F.px), { age: G.age }); seat(S, A); seat(S, B);
-    const hx = F.x + 26, hy = F.y - 62; S.horse({ col: '#2e2620', mane: '#120e0c' }, hx, hy, 0.4); if (G.horse && !G.horse.dead) S.horse(G.horse.look, F.x + 66, F.y - 34, 2.7);
+    const hx = F.x + 26, hy = F.y - 62, kara = S.horse({ col: '#2e2620', mane: '#120e0c' }, hx, hy, 0.4), MY = [F.x + 66, F.y - 34, 2.7]; if (G.horse && !G.horse.dead) S.horse(G.horse.look, ...MY); let rise = null;
     let sat = 1e9, away = -9; const cup = A.act; A.act.look = (t) => (t < sat - 1.2 ? S.pt(F.x + 130, F.y + 60, 18) : t < away + 4 && t > away ? S.pt(F.x - 80, F.y + 60, 14) : t % 13 > 9.4 ? S.pt(F.x, F.y, 6) : B.head); B.act.look = (t) => (t % 11 > 8.6 ? S.pt(F.x, F.y, 6) : A.head); A.act.other = B; B.act.other = A;
     // oyuncu karanlıktan gelir, oturur
-    B.fn = (b, t) => { const W0 = [F.x + 95, F.y + 70], k = sat > 1e8 ? 0 : Math.min(1, Math.max(0, t - sat) / 3.2), kk = k * k * (3 - 2 * k); b.x = W0[0] + (F.px - W0[0]) * kk; b.y = W0[1] + (F.py - W0[1]) * kk; const go = k < 1; b.n.state = go ? 'idle' : 'sit'; b.ang = go ? Math.atan2(F.py - W0[1], F.px - W0[0]) : Math.atan2(F.y - F.py, F.x - F.px); };
+    B.fn = (b, t) => { const W0 = [F.x + 95, F.y + 70], k = sat > 1e8 ? 0 : Math.min(1, Math.max(0, t - sat) / 3.2), kk = k * k * (3 - 2 * k); b.x = W0[0] + (F.px - W0[0]) * kk; b.y = W0[1] + (F.py - W0[1]) * kk; const go = k < 1; if (rise) { const q = sub(t, rise.t + 0.5, rise.t + 2.2); b.n.state = 'idle'; b.x = F.px + (rise.x - F.px) * q; b.y = F.py + (rise.y - F.py) * q; b.ang = rise.ang; return; } b.n.state = go ? 'idle' : 'sit'; b.ang = go ? Math.atan2(F.py - W0[1], F.px - W0[0]) : Math.atan2(F.y - F.py, F.x - F.px); };
     const cams = pair(S, A, B, (p) => p, { side: 1, wide: 74 }), hS = () => A.head, hP = () => B.head, z = S.z(F.x, F.y);
     Object.assign(cams, {
       A1: (t) => ({ eye: [hS()[0] + 24 - 2.5 * slow(t), hS()[1] + 0.6, hS()[2] + 13], at: [hS()[0] + 0.4, hS()[1] - 1.2, hS()[2]], fov: 26, look: { dof: 1.2, focus: 27 } }), A2: (t) => ({ eye: [hS()[0] + 18.5 - 1.6 * slow(t), hS()[1] - 0.6, hS()[2] + 4.5], at: [hS()[0], hS()[1] - 0.8, hS()[2]], fov: 21, look: { dof: 1.4, focus: 19 } }),
@@ -152,10 +152,14 @@
       tail() {
         // şafak: iki kişi ateşin başında; aşağıda ışıklar söner, uzaktan tren düdüğü duyulur
         const t0 = S.dur, D = Object.assign({}, L.dawn, { sun: [98, 6], fogD: 2300, mtn: [0.045, 1.9, 0], cloud: 0.5 });
-        S.shot(11.5, (t, u) => ({ eye: [F.x - 44 - 70 * E(u), z + 22 + 22 * E(u), F.y - 30 - 46 * E(u)], at: [F.x + 12, z + 13, F.y + 10], fov: 40, look: { dof: 0.3, focus: 70 + 60 * u } }), { cut: 'dip', dipD: 1.5, hour: 5.7, look: D });
+        S.shot(11.5, (t, u) => ({ eye: [F.x - 44 - 70 * E(u), z + 22 + 22 * E(u), F.y - 30 - 46 * E(u)], at: [F.x + 12, z + 13, F.y + 10], fov: 40, look: { dof: 0.3, focus: 70 + 60 * u } }), { cut: 'dip', dipD: 1.5, hour: 5.7, look: D, enter() { kara.hide = true; } });
         S.lines.push(Object.assign({ at: t0 + 4.2, t: t0 + 4.2, who: null, dir: {}, x: Tr('Günün sonunda geriye bir isim kalır.'), vt: Tr('Günün sonunda geriye bir isim kalır.'), text: Tr('Günün sonunda geriye bir isim kalır.'), env: null, d: 4.4 })); S.cues.push({ at: t0 + 1.6, name: 'bird', o: { vol: 0.4 } }, { at: t0 + 2.6, name: 'train_whistle', o: { vol: 0.12, rev: 1 } }, { at: t0 + 6.5, name: 'bird', o: { vol: 0.35 } });
         S.music = { start: 0, at: t0 + 1.0, from: 0, vol: 0.9, fade: 5 }; S.ambAt = (t) => (t > t0 ? { wind: 0.09, crickets: 0.015, meadow: 0.07, fire: 0.10 } : { wind: 0.07, crickets: 0.09, fire: 0.26 });
-        S.shot(4.6, (t, u) => S.glide({ eye: [F.x - 114, z + 44, F.y - 76], at: [F.x + 12, z + 13, F.y + 10], fov: 40, look: { dof: 0.3, focus: 130 } }, S.gameCam(), u), { look: D, enter() { const P = G.player; P.x = F.px; P.y = F.py + 6; P.ang = Math.PI; } });
+        S.shot(4.6, (t, u) => S.glide({ eye: [F.x - 114, z + 44, F.y - 76], at: [F.x + 12, z + 13, F.y + 10], fov: 40, look: { dof: 0.3, focus: 130 } }, S.gameCam(), u), { look: D, enter() {
+          // oyuncu ayağa kalkar; oyun tam buradan sürer: aynı yer, aynı yön, atı aynı yerde
+          const P = G.player, KP = Cinema.kit.P; P.x = F.px; P.y = F.py + 6; P.ang = Math.atan2(F.y - P.y, F.x - P.x); if (P.riding) P.dismount(); if (G.horse && !G.horse.dead) { G.horse.x = MY[0]; G.horse.y = MY[1]; G.horse.ang = MY[2]; }
+          rise = { t: S.t, x: P.x, y: P.y, ang: P.ang }; B.act.base = (t) => KP.mix(KP.sit(t, 1), KP.stand(t, 1), sub(t, rise.t + 0.3, rise.t + 1.9)); B.act.look = (t) => (t < rise.t + 2.2 ? A.head : null);
+        } });
       },
     });
     S.amb = { wind: 0.07, crickets: 0.09, fire: 0.26 }; S.cue(3.4, 'owl', { vol: 0.22, rev: 1 }); S.cue(24, 'coyote_howl', { vol: 0.12, rev: 1 });
@@ -179,12 +183,12 @@
   /* ================= bir kış sabahı ================= */
   Film.add('sonkis', (S, o) => {
     const H = o.at, F = fireStage(S, H, { out: 1 }), P = G.player; S.enter = 'game'; S.exit = 'game'; S.hour = 7.2; S.look = Object.assign({}, L.dawn, { sat: 0.66, sun: [112, 9], fogD: 1300 });
-    const A = S.actor('A', STORY_CAST.silas, F.lx, F.ly, Math.atan2(F.y - F.ly, F.x - F.lx), { age: 68 }); seat(S, A); A.act.eyesShut = 1; A.act.blink = 0; A.act.look = () => S.pt(F.x, F.y, 2); A.act.pose = (p) => { p[2] = [0.05, 0, -0.22]; p[3] = [0.12, 0, -0.42]; }; S.add(new TaleProp(F.x - 9, F.y + 12, 'cupdown'));
+    const A = S.actor('A', STORY_CAST.silas, F.lx, F.ly, Math.atan2(F.y - F.ly, F.x - F.lx), { age: 68 }); seat(S, A); A.act.eyesShut = 1; A.act.blink = 0; A.act.look = () => S.pt(F.x, F.y, 2); A.act.pose = (p) => { p[2] = [0.05, 0, -0.22]; p[3] = [0.12, 0, -0.42]; }; S.add(new TaleProp(F.x - 12, F.y + 10, 'cupdown'));
     const W0 = [F.x + 90, F.y + 84], B = S.actor('P', myLook(), W0[0], W0[1], 0, { age: G.age, fn(b, t) { const k = sub(t, 3.4, 11); b.x = W0[0] + (F.x + 24 - W0[0]) * k; b.y = W0[1] + (F.y + 26 - W0[1]) * k; b.ang = Math.atan2(F.ly - W0[1], F.lx - W0[0]); } }); B.act.look = () => A.head;
     const z = S.z(F.x, F.y), st = S.gameCam(), W1 = { eye: [F.x + 70, z + 30, F.y + 104], at: [F.x, z + 9, F.y], fov: 36, look: { dof: 0.35, focus: 120 } };
     S.shot(4.4, (t, u) => S.glide(st, W1, u)); S.shot(5.6, (t, u) => ({ eye: [F.x + 12 - 5 * E(u), z + 4.2, F.y + 27 - 3 * u], at: [F.x - 8, z + 1.4, F.y + 11], fov: 27, look: { dof: 1.5, focus: 26 } }));
     S.shot(6.0, (t, u) => { const h = A.head; return { eye: [h[0] + 27 - 3 * u, h[1] + 1, h[2] + 17], at: [h[0], h[1] - 1.5, h[2]], fov: 26, look: { dof: 1.2, focus: 30 } }; }); S.shot(4.4, (t, u) => { const h = B.head; return { eye: [h[0] - 20, h[1] - 0.6, h[2] - 9], at: [h[0], h[1] - 0.9, h[2]], fov: 24, look: { dof: 1.4, focus: 22 } }; });
-    S.shot(4.6, (t, u) => S.glide({ eye: [F.x + 40, z + 34, F.y + 86], at: [F.x, z + 8, F.y], fov: 38, look: { dof: 0.3, focus: 96 } }, S.gameCam(), u), { enter() { S.noCam = true; P.x = F.x + 24; P.y = F.y + 26; } });
+    S.shot(4.6, (t, u) => S.glide({ eye: [F.x + 40, z + 34, F.y + 86], at: [F.x, z + 8, F.y], fov: 38, look: { dof: 0.3, focus: 96 } }, S.gameCam(), u), { enter() { S.noCam = true; if (P.riding) P.dismount(); P.x = F.x + 24; P.y = F.y + 26; P.ang = B.ang; A.raw = true; A.n.state = 'dead'; A.n.dead = true; A.n.deadT = 0; A.ang = 0; } });   // onu yere yatırmıştır: oyun da böyle bulur
     S.amb = { wind: 0.24 }; for (let k = 0; k < 6; k++) S.cue(4.4 + k * 1.15, 'step_dirt', { vol: 0.3 - k * 0.02 }); S.cue(14, 'crow', { vol: 0.14, rev: 1 });
   });
 })();
