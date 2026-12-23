@@ -253,7 +253,7 @@ const Input = {
   },
   rumble(strong, weak, ms) {
     // dokunmatikte yalnız güçlü sarsıntılar (vurulma, patlama) kısa titreşimdir
-    if (this.device === 'touch') { if (strong >= 0.35 && navigator.vibrate) try { navigator.vibrate(Math.min(70, ms | 0)); } catch (e) {} return; }
+    if (this.device === 'touch') { if (strong >= 0.35) Touch.buzz(Math.min(70, ms | 0)); return; }
     const p = this.pad;
     if (!p || this.device !== 'pad') return;
     try {

@@ -1907,8 +1907,9 @@
       pend.sort((a, b) => ((a.x - mx) ** 2 + (a.y - my) ** 2) - ((b.x - mx) ** 2 + (b.y - my) ** 2));
       // bütçe ekranın kare süresine göre: 60 Hz'de görünür alanda eksik varken ~8 ms, yoksa ~3 ms; 144 Hz'de yarısı.
       // Eskiden sabit 14 ms'ydi ve bölünemeyen büyük bloklar onu da aşıp kareyi 20-50 ms'ye çıkarıyordu
-      const fm = g.frameMs || 16.7;
-      const budget = film ? film.budget : visReady ? (pend.some(j => !j.ready && inV(j.x, j.y, mx, my, VR + 120)) ? clamp(fm * 0.5, 4, 9) : clamp(fm * 0.2, 1.5, 4)) : 600;
+      // yavaş işlemcide (telefon) karenin geri kalanından artan süreyle de sınırlıdır: kurulum kareyi taşırmaz
+      const fm = g.frameMs || 16.7, left = fm * 0.85 - Math.max(0, (g.jsMs || 0) - (SC.stats.ms || 0));
+      const budget = film ? film.budget : visReady ? (pend.some(j => !j.ready && inV(j.x, j.y, mx, my, VR + 120)) ? clamp(Math.min(fm * 0.5, left), 2.5, 9) : clamp(Math.min(fm * 0.2, left), 1, 4)) : 600;
       for (const j of pend) {
         if (performance.now() - now > budget) break;
         try { if (!buildJob(gl, W, j, now + budget)) break; }

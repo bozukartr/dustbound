@@ -204,7 +204,7 @@ const UI = {
       if (Film.on) this.timers.radar = 0;   // sinematikte radar görünmez
       else if (this.timers.radar <= 0 && !this.mapShown()) { this.timers.radar = Touch.on ? 1 / (G.mobileBusy ? 8 : 12) : 1 / 20; this.drawRadar(); }
       // radarın yakın harita parçaları her karede küçük bir payla pişer (eskiden radar çizilirken 3 ms'lik tek hamle: o kare uzuyordu)
-      else if (!this.mapShown() && G.world) G.world.mapWork(Touch.on && G.mobileBusy ? 0.35 : 0.7);
+      else if (!this.mapShown() && G.world) { const W = G.world; W.mapWork(Touch.on && G.mobileBusy ? 0.35 : 0.7); if (W._mapQ) this.mapTrickle(W); }
       InteractMarks.update(dt);   // etkileşim belirteçleri: kamera bu karede yerine oturduktan sonra (js/imarks.js)
       Nav.edge();                 // hedef ekranın dışındaysa kenarda yön oku (js/nav.js)
       this.feedUpdate(dt);
@@ -1491,7 +1491,7 @@ const UI = {
     const M = () => this.map, shown = () => !$('#mapscreen').classList.contains('hidden') && this.top() !== undefined;
     const press = (x, y, long) => {
       const [wx, wy] = this.mapToWorld(x, y), pin = this.mapPinAt(wx, wy), W = G.waypoint;
-      if (long) { if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) {} if (pin) this.mapDelPin(pin); else this.mapAddPin(wx, wy); }
+      if (long) { Touch.buzz(15); if (pin) this.mapDelPin(pin); else this.mapAddPin(wx, wy); }
       else if (pin) { G.setWaypoint(pin.x, pin.y, pin.n); this.feed(Tr`📍 Hedef: ${pin.n}`); }
       else if (W && Math.hypot(W.x - wx, W.y - wy) < 14 / M().zoom * TS) { G.setWaypoint(null); this.feed(Tr('📍 Hedef kaldırıldı')); }
       else this.mapSetWaypoint(wx, wy);
@@ -1609,6 +1609,7 @@ const UI = {
     const wp = G.waypoint, key = [M.cx, M.cy, M.zoom, w, h, d, G.fogVer || 0, wp ? wp.x + ',' + wp.y : '-'].join('|');
     const S = this.mapStatic || (this.mapStatic = document.createElement('canvas'));
     if (W.mapWork(8)) this.mapDirty = true;   // yakın harita parçası hazır
+    if (W._mapQ && W.mapFill(10, M.cx, M.cy)) this.mapDirty = true;   // genel resmin bölgesi hazır
     if (this.mapDirty || S._k !== key || S._gps !== Nav.wp || S._qr !== Nav.q || (this._mapPend && now - (this._mapPendT || 0) > 200)) {
       this.mapDirty = false; S._k = key; S._gps = Nav.wp; S._qr = Nav.q; this._mapPend = false; this._mapPendT = now;
       if (S.width !== c.canvas.width || S.height !== c.canvas.height) { S.width = c.canvas.width; S.height = c.canvas.height; }
@@ -1763,10 +1764,11 @@ const UI = {
     const g = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(40,20,5,0.55)');
     c.fillStyle = g; c.fillRect(0, 0, w, h);
-    this.drawCompass(c, w - 104, h - 168, 58);
+    const kr = Touch.avail ? this.safe() : { r: 0, b: 0 };
+    this.drawCompass(c, w - 104 - kr.r, h - 168 - kr.b, 58);
     // ölçek çubuğu: 1 mil ≈ 31 karo (yürüme istatistiğiyle aynı ölçek)
     const mile = 1609 / 3.2 / TS * M.zoom, miles = mile < 40 ? 5 : mile < 90 ? 2 : 1, bw = mile * miles;
-    const sx = w - 44 - bw, sy = h - 56;
+    const sx = w - 44 - bw - kr.r, sy = h - 56 - kr.b;
     c.fillStyle = 'rgba(236,224,196,0.85)'; c.fillRect(sx - 10, sy - 24, bw + 20, 36);
     c.strokeStyle = '#2a1a0e'; c.lineWidth = 1; c.strokeRect(sx - 10, sy - 24, bw + 20, 36);
     for (let k = 0; k < 4; k++) { c.fillStyle = k % 2 ? '#efe2c0' : '#2a1a0e'; c.fillRect(sx + bw / 4 * k, sy, bw / 4, 5); }
@@ -1826,6 +1828,24 @@ const UI = {
     let q = '';
     if (G.waypoint) q = `<div class="mme-q"><i></i>${G.waypoint.n ? Tr`Hedef: ${escapeHtml(G.waypoint.n)}` : Tr('Hedef işareti')}<span>${fmtDist(dist(P.x, P.y, G.waypoint.x, G.waypoint.y))}</span></div>` + this.mapEta(G.waypoint.x, G.waypoint.y);
     return `<div class="mme-k">${Tr('Konumun')}</div><div class="mme-p">${t ? t.n : reg}</div>${t ? `<div class="mme-r">${reg}</div>` : ''}<div class="mme-t">${Icons.glyph(this.weatherGlyph(), '#efe6d2')}${this.weatherName()} • ${Math.round(G.feltTemp)}° • ${G.timeStr()} • ${G.dateStr()}</div>${q}`;
+  },
+  /* Genel haritanın bölgeleri oyun sürerken: boş karelerde, işlemci hep doluysa on karede bir küçük bir pay (sırada kalıp radar taslakta kalmasın) */
+  mapTrickle(W) {
+    const busy = G.jsMs >= 9 || (Touch.on && (G.mobileBusy || (typeof D3 !== 'undefined' && D3.streamStore && D3.streamStore().stats.pend)));
+    if (busy && (this._mapSkip = (this._mapSkip || 0) + 1) < 10) return;
+    this._mapSkip = 0; W.mapFill(Touch.on ? 0.8 : 2.5, G.player.x / TS, G.player.y / TS);
+  },
+  /* Çentik ve alt çubuk payı, piksel (tuvaldeki süsler ve düğme yerleri için; CSS'teki --sl, --sr, --st, --sb). iPhone payı açılıştan
+     biraz sonra bildirebilir, telefon baş aşağı dönünce yan değiştirir: iki saniyede bir yeniden okunur, değiştiyse düğmeler yerleşir */
+  safe() {
+    const k = innerWidth + 'x' + innerHeight, now = performance.now();
+    if (this._safeK === k && now - this._safeT < 2000) return this._safe;
+    let d = this._safeEl;
+    if (!d) { d = this._safeEl = el_('div'); d.style.cssText = 'position:fixed;width:0;height:0;visibility:hidden;pointer-events:none;padding:var(--st) var(--sr) var(--sb) var(--sl)'; document.body.appendChild(d); }
+    const s = getComputedStyle(d), n = (v) => parseFloat(v) || 0, old = this._safe, v = { t: n(s.paddingTop), r: n(s.paddingRight), b: n(s.paddingBottom), l: n(s.paddingLeft) };
+    this._safeK = k; this._safeT = now; this._safe = v;
+    if (old && (old.t !== v.t || old.r !== v.r || old.b !== v.b || old.l !== v.l)) Touch.layout();
+    return v;
   },
   /* Süslü pusula gülü (harita köşesi) */
   drawCompass(c, x, y, r) {
@@ -2633,6 +2653,7 @@ const UI = {
   openSettings(tab = 0, focusKey = null) {
     const S = G.settings;
     const DEF = { awareMarks: true, imarks: true, master: 0.8, music: 0.5, sfx: 0.8, amb: 0.6, voice: 0.85, taleVoice: true, zoom: 0, fps: false, shake: true, aimAssist: 2, aimSens: 1, d3Sens: 0.5, tone: 0, padGlyphs: 0, guideNew: true, hudScale: 2, meters: 0, gfx: 2, smooth: 1, gpu: 0,
+      tkSens: 0.5, tkSize: 2, tkOp: 1, tkLeft: false, tkFix: false, tkAuto: true, tkBuzz: true,
       gfxPreset: 2, fpsCap: 0, bright: 2, ...GFX_PRESETS[2] };
     const OPTL = {
       aimAssist: [Tr('Kapalı'), Tr('Hafif'), Tr('Standart'), Tr('Tam Kilit')], aimSens: [Tr('Düşük'), Tr('Normal'), Tr('Yüksek')],
@@ -2644,7 +2665,10 @@ const UI = {
       fpsCap: [Tr('Sınırsız'), '144', '120', '60', '30'], shadows: [Tr('Kapalı'), Tr('Düşük'), Tr('Yüksek'), Tr('Ultra')],
       lightN: GFX.LIGHTS.map(String), weather: [Tr('Az'), Tr('Tam')], parts: [Tr('Az'), Tr('Normal'), Tr('Çok')], smoke: [Tr('Az'), Tr('Tam')],
       bright: ['−20%', '−10%', Tr('Normal'), '+10%', '+20%'],
+      tkSize: TOUCH_SIZES.map(v => Math.round(v * 100) + '%'),
     };
+    // telefonda kol takılı değilken kol ve fare satırları görünmez; dokunmatik ekranı olan her cihazda dokunmatik satırları vardır
+    const phone = Touch.avail && G.isMobile() && !Input.pad;
     const TABS = [
       { n: Tr('@ayar|Genel'), g: 'gear', rows: [
         ['lang', 'Dil / Language', 'lang', Tr('Oyunun dili. Menüler, diyaloglar ve bütün metinler hemen değişir.')],
@@ -2697,11 +2721,25 @@ const UI = {
         ['bright', Tr('Parlaklık'), 'opt', Tr('Bütün görüntünün parlaklığı. Ekranın karanlıksa ya da gece çok karanlık görünüyorsa artır.')],
       ] },
       { n: Tr('Kontroller'), g: 'pad', rows: [
+        ...(Touch.avail ? [
+          ...(phone ? [] : [['_hTk', Tr('Dokunmatik'), 'hdr']]),
+          ['tkEdit', Tr('Düğmeleri Yerleştir'), 'link', Tr('Ekrandaki düğmeleri ve çubuğu parmağınla sürükleyip elinin rahat ettiği yere koy.')],
+          ['tkSize', Tr('Düğme Boyutu'), 'opt', Tr('Ekrandaki düğmelerin ve çubuğun boyutu.')],
+          ['tkOp', Tr('Düğme Görünürlüğü'), 'vol', Tr('Düğmelerin ne kadar belirgin duracağı. Azaltınca saydamlaşır, dünya daha rahat görünür; yerleri ve işleri değişmez.')],
+          ['tkSens', Tr('Kamera Hızı'), 'vol', Tr('Parmağını sürükleyince kameranın dönme hızı. %50 normaldir.')],
+          ['tkLeft', Tr('Solak Düzen'), 'bool', Tr('Düğmeler sola, yürüme çubuğu sağa geçer.')],
+          ['tkFix', Tr('Sabit Çubuk'), 'bool', Tr('Kapalıyken çubuk parmağının değdiği yerde belirir. Açıkken hep aynı yerde durur.')],
+          ['tkAuto', Tr('Kendiliğinden İlerleme'), 'bool', Tr('Çubuk yarısına iki kez dokununca karakterin ya da atın kendisi ilerler, sen kamerayla yön verirsin. Çubuğa dokununca durur.')],
+          ...(navigator.vibrate ? [['tkBuzz', Tr('Titreşim'), 'bool', Tr('Düğmeye basınca ve vurulunca telefon kısa kısa titrer.')]] : []),
+        ] : []),
+        ...(phone ? [] : [
+        ...(Touch.avail ? [['_hPad', Tr('Oyun Kolu ve Fare'), 'hdr']] : []),
         ['padGlyphs', Tr('Kol Simgeleri'), 'opt', Tr('Ekranda gösterilecek oyun kolu tuş simgeleri. Otomatik, bağlı kolu tanır.')],
         ['aimAssist', Tr('Nişan Yardımı (Kol)'), 'opt', Tr('Kolla nişan alırken hedefe kilitlenme gücü. Tam Kilit, nişan tuşuna basınca en yakın hedefe kilitlenir.')],
         ['aimSens', Tr('Nişan Hassasiyeti (Kol)'), 'opt', Tr('Sağ analogla nişan alırken dönüş hızı.')],
         ['d3Sens', Tr('Fare Hassasiyeti (3B Kamera)'), 'vol', Tr('Farenin 3B kamerayı döndürme ve nişanı ileri-geri taşıma hızı. %50 normaldir; azaltınca daha yavaş, artırınca daha hızlı (dört katına kadar).'), 'd3'],
-        ['keys', Tr('Tuş Atamaları'), 'link', Tr('Klavye, fare ve oyun kolu tuşlarını değiştir.')],
+        ]),
+        phone ? ['keys', Tr('Düğmeler Ne İşe Yarar'), 'link', Tr('Ekrandaki her düğmenin ve parmak hareketinin anlatımı.')] : ['keys', Tr('Tuş Atamaları'), 'link', Tr('Klavye, fare ve oyun kolu tuşlarını değiştir.')],
       ] },
     ];
     const el = el_('div', 'modal panel settings');
@@ -2758,7 +2796,7 @@ const UI = {
         gpuLoad(); render();   // tarayıcıda kart hemen değişir: kullanılan kart yeniden algılanır
         return;
       }
-      if (t === 'link') { G.saveSettings(); this.openControls(); return; }
+      if (t === 'link') { G.saveSettings(); if (k === 'tkEdit') Touch.editOpen(() => { if (m.alive) render(); }); else this.openControls(); return; }
       if (t === 'vol') S[k] = clamp(direct !== undefined ? direct : Math.round((S[k] + d * 0.05) * 20) / 20, 0, 1);
       else if (t === 'bool') S[k] = direct !== undefined ? direct : !S[k];
       else if (t === 'tog') S[k] = direct !== undefined ? (direct ? 1 : 0) : (S[k] ? 0 : 1);
@@ -2876,6 +2914,7 @@ const UI = {
       onAlt: () => {
         const g0 = S.gpu || 0;
         for (const r of TABS[m.tab].rows) if (r[0] in DEF) S[r[0]] = DEF[r[0]];
+        if (TABS[m.tab].rows.some(r => r[0] === 'tkEdit')) S.tkPos = null;
         if (TABS[m.tab].rows.some(r => r[0] === 'gfx')) S.gfxAuto = true;   // varsayılan 3B: açılamazsa sessizce Melez
         if ((S.gpu || 0) !== g0) this.gpuAsk = true;
         G.applySettings(); G.saveSettings(); gpuLoad(); render(); this.feed(Tr('Bu sekmedeki ayarlar varsayılana döndü.'));
@@ -4292,9 +4331,11 @@ const UI = {
     const items = [];
     if (info) items.push(['load', Tr('Kayıt Yükle'), Tr`${SLOTS} kayıt yuvası`], ['new', Tr('Yeni Hayat'), Tr('18 yaşında, sıfırdan')]);
     items.push(['set', Tr('Ayarlar'), Tr('Görüntü, ses, dil')]);
+    // hiç kayıt yokken de dosyadan ya da yedekten alınabilsin (yeni telefon, ana ekrana eklenen uygulama)
+    if (!info && !window.DEMO) items.push(['file', Tr('Kaydım Var'), Tr('Dosyadan al ya da yedeğe dön')]);
     if (Platform.canQuit) items.push(['quit', Tr('Masaüstüne Çık'), '']);
     const minis = [['guide', Tr('Rehber')], ['ctrl', Tr('Kontroller')], ['about', Tr('Hakkında')]];
-    const MMI = { cont: 'horse', load: 'chest', new: 'quill', set: 'gear', guide: 'book', ctrl: 'pad', about: 'question', quit: 'door' };
+    const MMI = { cont: 'horse', load: 'chest', new: 'quill', set: 'gear', file: 'chest', guide: 'book', ctrl: 'pad', about: 'question', quit: 'door' };
     const ic = (id) => `<span class="mm-ic">${Icons.glyph(MMI[id] || 'star', 'currentColor')}</span>`;
     let hero;
     if (info) {
@@ -4316,7 +4357,7 @@ const UI = {
         Audio_.ui('ok');
         const id = n.dataset.id;
         if (id === 'cont') { this.pop(m); mm.classList.add('hidden'); this.loadSave(); }
-        else if (id === 'load') this.openSlots('load');
+        else if (id === 'load' || id === 'file') this.openSlots('load');
         else if (id === 'new') { if (info) this.openSlots('new'); else { this.pop(m); this.showCreate(1); } }
         else if (id === 'set') this.openSettings();
         else if (id === 'ctrl') this.openControls();
@@ -4349,6 +4390,7 @@ const UI = {
     this.updatePauseState();
     Audio_.playMusic('menu');
     this.menuBg(0);
+    clearTimeout(this._warmT); this._warmT = setTimeout(() => { if (G.state === 'menu') FixedWorld.warm(); }, 1500);   // harita dosyası menüde iner
   },
   /* Kayıt yuvaları. mode: 'load' (yükle) ya da 'new' (yeni hayat için yuva seç) */
   openSlots(mode) {

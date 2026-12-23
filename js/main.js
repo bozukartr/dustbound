@@ -19,11 +19,15 @@ window.addEventListener('load', () => {
   Touch.init();   // telefon ve tablet: dokunmatik düğmeler (ilk dokunuşta belirir)
   G.resetState();
   G.init();
+  Pwa.shell();  // telefon: ana ekrana ekleme, ekranın sönmemesi
   Pwa.init();   // web: güncellemeler bütün olarak iner (js/pwa.js, sw.js)
   SaveKeep.boot();   // kayıtların yedeği ve onarımı (js/savekeep.js)
   Audio_.prewarm();   // ses bağlamı şimdi kurulur: ilk tuşta menü takılmasın
   // her açılışta önce açılış videosu (video/intro.mp4), sonra ana menü
-  Intro.play(() => {
+  // ana ekrandaki simgeye basılı tutunca çıkan "Devam Et" (?devam): video ve menü geçilir, son kayıt açılır
+  const go = /[?&]devam\b/.test(location.search) && !!G.saveInfo();
+  if (go) { UI.showMainMenu(); reveal(); const h = document.querySelector('.mm-item[data-id="cont"]'); if (h) h.click(); }
+  else Intro.play(() => {
     UI.showMainMenu();
     reveal();
   },reveal);

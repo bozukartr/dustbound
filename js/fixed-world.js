@@ -10,7 +10,9 @@ const FixedWorld = (() => {
   const fields = ['buildings','towns','pois','roads','rails','lines','lights','chests','signs','lots','riverPaths','ponds'];
   async function inflate(src, limit, target) {
     valid(typeof src === 'string' && src.length <= 32*1024*1024);
-    const bytes = Uint8Array.from(atob(src), c => c.charCodeAt(0));
+    let bytes;
+    if (Uint8Array.fromBase64) bytes = Uint8Array.fromBase64(src);
+    else { const s = atob(src), n = s.length; bytes = new Uint8Array(n); for (let i = 0; i < n; i++) bytes[i] = s.charCodeAt(i); }
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
     const decoder = new TextDecoder('utf-8',{fatal:true});
     let off=0, text='';
@@ -125,7 +127,9 @@ const FixedWorld = (() => {
         && int(b.x,0,WW-b.w) && int(b.y,0,WH-b.h));
       b.def=BUILDINGS[b.type];
     });
-    for (let i=0;i<WW*WH;i++) valid(w.tile[i]<TINFO.length && w.bid[i]>=-1 && w.bid[i]<w.buildings.length);
+    { const T_=w.tile, B_=w.bid, N=WW*WH; let mt=0, b0=0, b1=-1;
+      for (let i=0;i<N;i++) { const t=T_[i], b=B_[i]; if (t>mt) mt=t; if (b<b0) b0=b; if (b>b1) b1=b; }
+      valid(mt<TINFO.length && b0>=-1 && b1<w.buildings.length); }
     w._ports=w.buildings.filter(b=>b.type==='docks' && b.harborPier);
     for(const b of w._ports)valid(int(b.harborPier.x,0,WW*TS-1)&&int(b.harborPier.y,0,WH*TS-1));
     mountSpans(w,p.spans);
@@ -148,8 +152,16 @@ const FixedWorld = (() => {
         valid(free);
       }
     }
-    w.buildMapImage();
+    w.buildMapImage(true);   // taslak; asıl resim oyun sürerken gelir (World.mapFill)
     return w;
+  }
+  /* Harita dosyası (5,9 MB) menüde arka planda indirilir: oyuna girerken ağ beklenmez. Dosya bir kez kullanılır; sonraki
+     girişlerde tarayıcının önbelleğinden gelir, sunucuya yalnız değişip değişmediği sorulur */
+  let warmed=null;
+  const get = async (o) => { const res=await fetch('js/world.json',Object.assign({cache:'no-cache'},o)); if(!res.ok) throw Error(String(res.status)); return res.arrayBuffer(); };
+  function warm() {
+    if (warmed || window.native?.readWorld || navigator.connection?.saveData) return;
+    const p=warmed=get({priority:'low'}); p.catch(()=>{ if (warmed===p) warmed=null; });
   }
   async function load() {
     UI.showLoading(true); UI.loading(Tr('Harita yükleniyor…'),.01);
@@ -157,9 +169,9 @@ const FixedWorld = (() => {
     try {
       if (window.native?.readWorld) p=JSON.parse(await window.native.readWorld());
       else {
-        const res=await fetch('js/world.json',{cache:'no-store'});
-        if(!res.ok) throw Error(String(res.status));
-        p=await res.json();
+        const w=warmed; warmed=null;
+        const buf=(w && await w.catch(()=>null)) || await get();
+        p=JSON.parse(new TextDecoder().decode(buf));
       }
       return await decode(p,(label,n)=>UI.loading(label,n));
     } catch(e) {
@@ -216,5 +228,5 @@ const FixedWorld = (() => {
         check:()=>available(g,s),fn:()=>visit(g,s)}],8,'editor:'+s.id);
     }
   }
-  return {load,decode,nearby};
+  return {load,decode,nearby,warm};
 })();

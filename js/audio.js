@@ -837,6 +837,15 @@ Object.assign(Audio_, {
     this.ambLP.frequency.setTargetAtTime(b ? 700 : 20000, this.ctx.currentTime, 0.25);
   },
 
+  /* Ses dosyasını çözer. Çözülmüş ses, dosyanın boyundan bağımsız yer tutar (saniyesi ~180 KB). Telefonda uzun ortam sesleri,
+     uzak hayvanlar ve konuşma 24 kHz çözülür: bellek yarıya iner, telefon hoparlöründe fark duyulmaz. Silah, adım, arayüz gibi
+     kısa ve parlak sesler tam çözülür */
+  LOWR: /^(amb_|thunder|explosion|train_run|cart_roll|car_|tree_fall|church_bell|owl|coyote|wolf|growl|rooster|dog|cow|__vo)/,
+  dec(ab, nm) {
+    let c = this.ctx;
+    if (this.LOWR.test(nm) && typeof G !== 'undefined' && G.isMobile()) { if (this._low === undefined) try { this._low = new OfflineAudioContext(1, 1, 24000); } catch (e) { this._low = null; } c = this._low || c; }
+    return new Promise((res, rej) => c.decodeAudioData(ab, res, rej));
+  },
   /* ---- örnek bankası ---- */
   loadBank() {
     const a = document.createElement('audio');
@@ -856,7 +865,7 @@ Object.assign(Audio_, {
       const next = () => {
         while (busy < 4 && queue.length) {
           const [nm, f] = queue.shift(); busy++;
-          fetch('audio/sfx/' + encodeURIComponent(f)).then(r => r.arrayBuffer()).then(ab => new Promise((res, rej) => this.ctx.decodeAudioData(ab, res, rej)))
+          fetch('audio/sfx/' + encodeURIComponent(f)).then(r => r.arrayBuffer()).then(ab => this.dec(ab, nm))
             .then(buf => { if (m[nm].loop && /\.mp3$/i.test(f)) buf = this.trimPad(buf); const B = this.bank[nm] || (this.bank[nm] = { bufs: [], last: -1 }); B.bufs.push(buf); if (m[nm].loop) this.loopReady(nm); })
             .catch(() => {}).finally(() => { busy--; next(); });
         }
@@ -1026,7 +1035,7 @@ Object.assign(Audio_, {
   cineEnd() {
     this.cineMus = null; this.cineOn = false;
     if (!this.ctx) return;
-    this.voiceStop();
+    this.voiceStop(); this.voFree();
     if (!this.cineL) return;
     for (const V of this.cineV) V.stop(0.4);
     this.cineV = []; this.cineL = null;
@@ -1073,12 +1082,14 @@ Object.assign(Audio_, {
       if (!id || this.vo.bufs[id]) return;
       if (!this.vo.loading[id]) {
         const ext = this.canOgg ? 'ogg' : 'mp3';
-        this.vo.loading[id] = fetch(`audio/vo/${id}.${ext}`).then(r => r.arrayBuffer()).then(ab => new Promise((res, rej) => this.ctx.decodeAudioData(ab, res, rej)))
+        this.vo.loading[id] = fetch(`audio/vo/${id}.${ext}`).then(r => r.arrayBuffer()).then(ab => this.dec(ab, '__vo'))
           .then(b => { this.vo.bufs[id] = b; }).catch(() => {});
       }
       return this.vo.loading[id];
     });
   },
+  /* Çözülmüş konuşmalar bırakılır (açılış filminin sözleri ~20 MB tutar). Film bitince hepsi, oyun içinde söylenen satır bitince kendisi */
+  voFree(id) { const V = this.vo; if (id) { delete V.bufs[id]; delete V.loading[id]; } else { V.bufs = {}; V.loading = {}; } },
   voDur(text, lang, sex) { const id = this.voId(text, lang, sex), b = id && this.vo.bufs[id]; return b ? b.duration : 0; },
   /* Kaydın şiddet zarfı (50 Hz, 0-1; en yüksek %5 dilime göre): sinematikte konuşanın ağzı ve jestleri bununla oynar */
   voEnv(text, lang, sex) {
@@ -1104,7 +1115,7 @@ Object.assign(Audio_, {
     if (!V) return 0;
     this.voCur = V; this.voiceOn = true;
     this.duck(0, 0, 0.5);
-    V.src.addEventListener('ended', () => { if (this.voCur === V) { this.voCur = null; this.voiceOn = false; this.duck(0, 0, 1); } });
+    V.src.addEventListener('ended', () => { if (!this.cineOn) this.voFree(id); if (this.voCur === V) { this.voCur = null; this.voiceOn = false; this.duck(0, 0, 1); } });
     return buf.duration;
   },
 });
