@@ -7,6 +7,7 @@ module.exports = {
   async run(t) {
     const p = await t.newGame({ story: true, init: () => { window.__taleFast = true; } });
     await p.evaluate(() => {
+      G.player.look.sex = 'm';   // karakter rastgele gelir; sözler cinsiyete göre değiştiğinden sabitlenir (kadın hâli son adımda)
       G.law.level = 0; UI.closeAll(); G.render = () => {};   // yalnız kurallar sınanır: çizim kapalıyken kareler hızlı akar
       window.TT = {
         T: () => G.tale,

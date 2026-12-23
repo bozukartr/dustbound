@@ -1,6 +1,6 @@
 'use strict';
 module.exports = {
-  name: 'Mobil · yönlü kilit, hedef değişimi, uzun basış ve saha notları',
+  name: 'Mobil · sürükleyerek nişan, kilit, hedef değişimi ve saha notları',
   async run(t) {
     const page = await t.page({touch:true,viewport:{width:844,height:390}});
     await t.newGame({page});
@@ -31,31 +31,32 @@ module.exports = {
         G.floorHid = e => e.hidden;
         G.settings.gfx = 1;
         P.ang = Math.PI;
-        Touch.press('aim'); Touch.release('aim'); tap();
-        check(P.lockTarget === b,'İki kare arasında hızlı çift dokunuş');
-        Touch.clearAim();
-        tap();
-        check(P.lockTarget === a && P.shotAng() === P.angTo(a),'Hareket yönündeki en yakın geçerli hedef');
-        a.y += 3;
-        frame(still);
-        check(P.aimAng === P.angTo(a),'Hareketli hedefi izle');
-        tap(still); check(P.lockTarget === b,'İkinci hedef');
-        tap(still); check(P.lockTarget === c,'Üçüncü hedef');
-        tap(still); check(P.lockTarget === a,'Başlangıca dön');
-        a.dead = true; frame(); check(P.lockTarget === b,'Düşen hedefin yerine sıradaki');
-        b.blocked = true; frame(); check(P.lockTarget === c,'Görüş hattı kesildi');
-        tap(); check(P.lockTarget === c,'Tek hedefte kilit korunmalı');
-        Touch.press('aim'); Touch.aimT -= 400; Touch.checkAimHold();
-        check(!Touch.aimOn && !P.lockTarget && !Touch.act.aim,'Parmak kalkmadan kilit bırakılmalı');
-        Touch.release('aim'); check(!Touch.cycle,'Uzun basış kısa dokunuşa dönüşmemeli');
-        G.settings.gfx = 2; D3.state.ok = true; cam.ok = true; D3.state.yaw = Math.PI/2;
-        tap(); check(P.lockTarget === north,'3B kameraya göre yürüme yönü');
-        Touch.reset(); check(!P.lockTarget && !Touch.aimOn,'Menüye geçiş');
-        P.ang = Math.PI;
-        tap(still); check(P.lockTarget === behind,'Dururken bakış yönü');
-        Touch.clearAim();
-        G.ents = [behind]; tap(); check(!P.lockTarget,'Arkaya otomatik dönme');
-        Touch.reset();
+        const no = events.filter(e => ![a,b,c,behind,north].includes(e));
+        tap(); check([a,b].includes(P.lockTarget),'Yürüme yönündeki uygun hedef');
+        check(P.shotAng() === P.angTo(P.lockTarget),'Atış kilitli hedefe');
+        const first = P.lockTarget; first.y += 3; frame(still);
+        check(P.lockTarget === first && P.aimAng === P.angTo(first),'Hareketli hedefi izle');
+        // yana savurma: ekrandaki sıraya göre komşu hedef, uçta başa döner
+        P.lockTarget = b; Touch.swipe = 1; frame(still); check(P.lockTarget === c,'Sağdaki hedef');
+        Touch.swipe = 1; frame(still); check(P.lockTarget === behind,'Uçtan başa dön');
+        Touch.swipe = -1; frame(still); check(P.lockTarget === c,'Soldan sona dön');
+        c.dead = true; frame(); check(P.lockTarget && P.lockTarget !== c && !no.includes(P.lockTarget),'Düşen hedefin yerine sıradaki');
+        c.dead = false; P.lockTarget = b; b.blocked = true; frame(); check(P.lockTarget !== b && !no.includes(P.lockTarget),'Görüş hattı kesildi');
+        b.blocked = false;
+        Touch.press('aim'); check(!Touch.aimOn && !P.lockTarget && !Touch.act.aim,'Yeniden dokunmak bırakır');
+        // Ateş düğmesini sürüklemek: parmağın yönündeki hedefe yapışır, 3B'de yön kameraya göre
+        const drag = (dx,dy) => { Touch.fireMove(400+dx,200+dy); const F = Touch.fire, m = F.d < 14*Touch.tk ? 0 : 1; Touch.ax[2] = F.d ? dx/F.d*m : 0; Touch.ax[3] = F.d ? dy/F.d*m : 0; Input.axes[2] = Touch.ax[2]; Input.axes[3] = Touch.ax[3]; frame(still); };
+        Touch.fireDown(1,400,200,null); drag(0,-50);
+        check(Touch.fire.drag && P.lockTarget === north,'Yukarı sürükleme kuzeydeki hedefe');
+        drag(-50,0); check(P.lockTarget === behind,'Sola çevirince soldaki hedefe');
+        drag(-20,46); check(!P.lockTarget && Math.abs(angDiff(P.aimAng,Math.atan2(46,-20))) < .01,'Hedef yoksa serbest yön');
+        Touch.tap.fire = false; Touch.fireUp(false); check(Touch.tap.fire === true && Touch.aiming(),'Bırakınca ateş, nişan kısa süre kalır');
+        Touch.clearAim(); Touch.tap.fire = false;
+        Touch.fireDown(1,400,200,null); Touch.fire.shot = false; drag(0,-50); drag(2,1); Touch.fireUp(false);
+        check(!Touch.tap.fire && !Touch.aiming(),'Ortada bırakmak vazgeçirir');
+        Touch.clearAim(); G.settings.gfx = 2; D3.state.ok = true; cam.ok = true; D3.state.yaw = Math.PI/2;
+        Touch.fireDown(1,400,200,null); drag(0,-50); check(P.lockTarget === behind,'3B kameraya göre sürükleme yönü');
+        Touch.reset(); Input.axes[2] = Input.axes[3] = 0; check(!P.lockTarget && !Touch.aiming(),'Menüye geçiş');
         MobileNotes.items.length = 0; MobileNotes.until = 0;
         UI.feed('A','warn'); UI.feed('B'); UI.feed('B');
         check(MobileNotes.preview.kind === 'warn' && MobileNotes.items[0].count===2,'Uyarı önceliği ve tekrarlar');

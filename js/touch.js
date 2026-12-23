@@ -4,10 +4,15 @@
    Dokunmatik ekranda ilk dokunuşla belirir; klavye, fare ya da kol kullanılınca gizlenir (Input.device).
    - Sol yarı: kayan çubuk. Parmağın değdiği yerde doğar, yürütür; halkanın dışına itince koşturur (atta dörtnala).
      Parmak çok uzaklaşırsa taban onu izler.
-   - Sağ yarı: sürükleme. 3B çizimde kamerayı döndürür (yatay) ve bakışı uzatıp kısaltır (dikey); Klasik ve Melez
-     çizimde kolun sağ çubuğudur (nişan yönü). Nişan açıkken her çizimde sağ çubuktur: savurunca hedef değişir.
-   - Sağ alt: Ateş, Nişan (dokun: kilitle/değiştir, basılı tut: bırak), Etkileşim ve İş (kolun tuşu gibi kısa ya
-     da basılı; o an yapılacak iş düğmenin yanında yazar), Şarjör, Dövüş, Çömel, Odak (nişan alırken) ve Silah (çark).
+   - Sağ yarı: sürükleme. 3B çizimde kamerayı döndürür (yatay) ve bakışı uzatıp kısaltır (dikey), nişan alırken de;
+     Klasik ve Melez çizimde kolun sağ çubuğudur (nişan yönü). Kilitliyken hızlı yana savurmak o yandaki hedefe geçer.
+   - Ateş düğmesi nişan çubuğudur (fire*): dokun → köşe işaretli hedefe tek atış; basılı tut → seri atış; sürükle → o
+     yöne nişan (yakındaki hedefe yapışır, nişan çizgisi görünür), bırakınca ateş eder, ortaya getirip bırakınca vazgeçer.
+     Saldıran biri ya da kilitli hedef varken basar basmaz ateş eder; seri atış sürerken sürüklemek ateşi o yöndeki hedefe
+     çevirir. Atıştan sonra nişan bir saniye kadar kilitli kalır: art arda dokunuşlar aynı hedefe gider.
+   - Nişan düğmesi kilidi açar ve kapatır; hedef ölünce sıradakine kendiliğinden geçer.
+   - Sağ alt: Etkileşim ve İş (kolun tuşu gibi kısa ya da basılı; o an yapılacak iş düğmenin yanında yazar), Şarjör,
+     Dövüş, Çömel, Odak (nişan alırken) ve Silah (çark). Radara dokunmak haritayı açar.
    - Solda: atı çağır, hızlı iyileş, fener, kamp, seçenekler ve geniş radar; üstte: Duraklat, Harita, Çanta, Günlük.
      Ekran dolmasın diye o an işe yaramayacak düğme görünmez (atın yokken Islık, şarjörsüz silahta Şarjör...: hud).
    - Silah çarkı dokunarak kullanılır: dilime dokun (seçer; seçili dilime yeniden dokununca aynı türde sıradaki),
@@ -19,7 +24,7 @@
 /* a: eylem (Input), ic: simge (Icons.glyph), n: yazı, sz: b büyük, m orta, s küçük, t üst sıra; kind: aim | wheel */
 const TOUCH_BTNS = [
   { a: 'fire', ic: 'gun', n: 'Ateş', sz: 'b' },
-  { a: 'aim', ic: 'eye', n: 'Nişan', sz: 'm', kind: 'aim' },
+  { a: 'aim', ic: 'eye', n: 'Nişan', sz: 'm' },
   { a: 'interact', ic: 'talk', n: 'Etkileşim', sz: 'm' },
   { a: 'work', ic: 'pick', n: 'İş', sz: 'm' },
   { a: 'reload', ic: 'ammo', n: 'Şarjör', sz: 's' },
@@ -43,8 +48,8 @@ const CTX_ROW = ['whistle', 'quick', 'lantern', 'camp', 'context'];
 /* Ayarlar > Kontroller > Dokunmatik: [simge, ad, anlatım] */
 const TOUCH_HELP = [
   ['feet', 'Sol Çubuk', 'Ekranın sol yarısına dokun ve sürükle: yürürsün. Halkanın dışına itince koşarsın (atta dörtnala, arabada gaz).'],
-  ['eye', 'Sağa Sürükle', '3B çizimde kamerayı döndürür (yukarı-aşağı bakışı uzatıp kısaltır). Klasik ve Melez çizimde nişan yönüdür. Nişan açıkken savurursan hedef değişir.'],
-  ['gun', 'Ateş', 'Ateş eder. Nişan kapalıyken köşe işaretli hedefe (önündeki düşman ya da av) döner; basılı tutunca seri atar. Silahsızken yumruk atar, yakın dövüş silahıyla vurur.'],
+  ['eye', 'Sağa Sürükle', '3B çizimde kamerayı döndürür (yukarı-aşağı bakışı uzatıp kısaltır). Klasik ve Melez çizimde nişan yönüdür. Bir hedefe kilitliyken hızla yana savurursan o yandaki hedefe geçersin.'],
+  ['gun', 'Ateş', 'Dokun: köşe işaretli hedefe ateş eder. Basılı tut: seri atar. Sürükle: o yöne nişan alırsın, bırakınca ateş eder; vazgeçmek için parmağını düğmenin ortasına getirip bırak. Silahsızken yumruk atar.'],
   ['eye', 'Nişan', ''],   // Ayarlar ve mobil kart aynı metni kullanır (MobileNotes.aimHelp)
   ['eye', 'Hedefe Dokun', 'Ekranda bir düşmana ya da ava dokun: nişan açılır ve ona kilitlenir. Kasabalıya kilitlenmez.'],
   ['talk', 'Etkileşim', 'Düğmeye dokunarak üzerindeki işi yap. Diğer eylemler için Seçenekler düğmesine dokun.'],
@@ -58,7 +63,7 @@ const TOUCH_HELP = [
   ['heartp', 'İyileş', 'Hızlı iyileş ya da ye (zehirliyken önce panzehir).'],
   ['lamp', 'Fener', 'Feneri yakar ya da söndürür.'],
   ['tent', 'Kamp', 'Kamp kurmak için bir kez dokun.'],
-  ['map', 'Harita', 'Dokun: hedef koy. Basılı tut: işaret koy (işaretin üstünde: sil). Sürükle: kaydır. İki parmak: yakınlaştır.'],
+  ['map', 'Harita', 'Sol üstteki radara ya da harita düğmesine dokununca açılır. Dokun: hedef koy. Basılı tut: işaret koy (işaretin üstünde: sil). Sürükle: kaydır. İki parmak: yakınlaştır.'],
   ['satchel', 'Pencereler', 'Seçeneklere ve alttaki simgelere dokun: ✓ seçer, ✕ geri döner, ‹ › sekme değiştirir. Listeler parmakla kayar.'],
 ];
 /* Pencere tuşlarının dokunmatik simgesi (pencerelerde simgeye dokunmak o tuşa basmaktır) */
@@ -73,8 +78,8 @@ const MobileNotes = {
   get title() { return I18N.lang === 'en' ? 'Field notes' : 'Saha notları'; },
   get aimHelp() {
     return I18N.lang === 'en'
-      ? 'Tap Aim to lock onto the nearest target ahead. Tap again to switch. Hold to unlock.'
-      : 'Nişana dokununca yürüdüğün yöndeki en yakın hedefe kilitlenirsin. Tekrar dokunarak hedef değiştir. Kilidi bırakmak için basılı tut.';
+      ? 'Drag the Fire button to aim and release to shoot. Tap it to fire at the marked target. Aim locks onto the nearest target; tap it again to let go. Swipe sideways to switch targets.'
+      : 'Ateş düğmesini sürükleyerek nişan al, bırakınca ateş edersin. Dokunursan köşe işaretli hedefe ateş eder. Nişan düğmesi en yakın hedefe kilitlenir, yeniden dokununca bırakır. Kilitliyken yana savurarak hedef değiştir.';
   },
   active() { return Input.device === 'touch' && G.state === 'play' && G.player && !G.cine; },
   sync() {
@@ -168,7 +173,8 @@ const Touch = {
   ax: [0, 0, 0, 0],      // sol çubuk (0, 1), sağ çubuk (2, 3)
   ptr: new Map(),        // parmak → { k: 'btn' | 'stick' | 'look', a, el }
   stick: null, look: null,
-  aimOn: false, aimHold: false, aimT: 0, aimAgain: false, cycle: 0, searchT: 0, lockDir: null,
+  fire: null,            // Ateş düğmesindeki parmak: { id, x0, y0, x, y, d, t0, gun, once, drag, shot }
+  aimOn: false, aimKeep: 0, aimIdle: 0, searchT: 0, lockDir: null, swipe: 0, flickAt: 0,
   wheelCyc: 0, wheelUseReq: false,
   lastT: -1e9, lastPT: null, tk: 1,
   el: null, btns: {},
@@ -240,7 +246,7 @@ const Touch = {
     const r = document.createElement('div');
     r.id = 'touch'; r.className = 'hidden';
     const ic = (b) => b.ic ? Icons.glyph(b.ic, '#f3e6c8', 'ic tg') : '<b class="tg tp">❚❚</b>';
-    r.innerHTML = '<div class="tz tz-l"></div><div class="tz tz-r"></div><div class="t-stick ghost"><i></i></div>'
+    r.innerHTML = '<div class="tz tz-l"></div><div class="tz tz-r"></div><div class="tz tz-map" role="button"></div><div class="t-stick ghost"><i></i></div><div class="t-aim"><i></i></div>'
       + TOUCH_BTNS.map(b => `<div class="tb tb-${b.a} ${b.sz}" data-tb="${b.a}"><span class="ti">${ic(b)}</span><span class="tl"></span></div>`).join('');
     const hud = document.getElementById('hud');
     (hud && hud.parentNode ? hud.parentNode : document.body).insertBefore(r, hud ? hud.nextSibling : null);
@@ -248,6 +254,7 @@ const Touch = {
     MobileNotes.build(r);
     for (const b of TOUCH_BTNS) { const n = r.querySelector(`[data-tb="${b.a}"]`); this.btns[b.a] = { el: n, lb: n.querySelector('.tl'), ic: n.querySelector('.ti'), def: b }; }
     this.stickEl = r.querySelector('.t-stick'); this.knobEl = this.stickEl.querySelector('i');
+    this.aimEl = r.querySelector('.t-aim'); this.aimKnob = this.aimEl.querySelector('i'); this.mapEl = r.querySelector('.tz-map');
     this.labels();
     r.addEventListener('pointerdown', (e) => this.down(e));
     r.addEventListener('pointermove', (e) => this.move(e));
@@ -271,7 +278,8 @@ const Touch = {
     // TOUCH_BTNS çeviri tablolarındadır (I18N.TABLES): dil değişince yerinde çevrilir
     for (const a in this.btns) { const B = this.btns[a]; B.lb.textContent = B.def.n; B.el.setAttribute('aria-label', B.def.n); }
     MobileNotes.paint();
-    this.aimCaption = null; this._car = undefined; this._lang = I18N.lang; this._ce = this._cw = undefined;
+    this.mapEl.setAttribute('aria-label', this.btns.map.def.n);
+    this.aimCaption = this.fireCaption = null; this._car = undefined; this._lang = I18N.lang; this._ce = this._cw = undefined;
   },
   /* Ölçek: kısa telefonda küçük, tablette büyük düğmeler */
   layout() {
@@ -280,8 +288,8 @@ const Touch = {
   },
   R() { return 48 * this.tk; },    // çubuk yarıçapı
   cam3D() { return typeof D3 !== 'undefined' && D3.on3D && D3.on3D(); },
-  /* sağ sürükleme kamerayı mı döndürür (3B, nişan kapalı) yoksa sağ çubuk mu */
-  camLook() { return this.cam3D() && !this.aimOn; },
+  /* sağ sürükleme kamerayı mı döndürür (3B) yoksa sağ çubuk mu (Klasik, Melez) */
+  camLook() { return this.cam3D(); },
 
   wantShow() {
     if (typeof G === 'undefined' || G.state !== 'play' || !G.player || G.wheelOpen) return false;
@@ -302,15 +310,16 @@ const Touch = {
       if (b.classList.contains('on')) return;
       this.ptr.set(id, { k: 'btn', a, el: b });
       b.classList.add('on');
-      if (a !== 'notes') this.press(a);
+      if (a === 'fire') this.fireDown(id, x, y, b, e.timeStamp); else if (a !== 'notes') this.press(a);
       return;
     }
+    if (t.classList.contains('tz-map')) { this.ptr.set(id, { k: 'map', x, y, t0: e.timeStamp }); return; }
     if (t.classList.contains('tz-l') && !this.stick) {
-      this.stick = { id, x0: x, y0: y, x, y, sx: x, sy: y, t0: performance.now() };
+      this.stick = { id, x0: x, y0: y, x, y, sx: x, sy: y, t0: e.timeStamp };
       this.ptr.set(id, { k: 'stick' });
       this.drawStick();
     } else if (t.classList.contains('tz-r') && !this.look) {
-      this.look = { id, x0: x, y0: y, x, y, lx: x, ly: y, cam: this.camLook(), t0: performance.now() };
+      this.look = { id, x0: x, y0: y, x, y, lx: x, ly: y, cam: this.camLook(), t0: e.timeStamp };
       this.ptr.set(id, { k: 'look' });
     }
   },
@@ -318,7 +327,8 @@ const Touch = {
     const p = this.ptr.get(e.pointerId);
     if (!p) return;
     const x = e.clientX, y = e.clientY;
-    if (p.k === 'stick' && this.stick) {
+    if (p.a === 'fire') this.fireMove(x, y);
+    else if (p.k === 'stick' && this.stick) {
       const s = this.stick, R = this.R(), F = R * 1.6;
       s.x = x; s.y = y;
       const dx = x - s.x0, dy = y - s.y0, d = Math.hypot(dx, dy);
@@ -336,17 +346,19 @@ const Touch = {
     this.ptr.delete(e.pointerId);
     const cancelled = e.type !== 'pointerup';
     // evi düzenlerken (js/homestead.js) kısa dokunuş imleci o karoya götürür
-    const tapped = (o, x0, y0) => !cancelled && o && typeof G !== 'undefined' && G.homeEdit && performance.now() - o.t0 < 350 && Math.hypot(o.x - x0, o.y - y0) < 14 && G.homeEditPoint(o.x, o.y);
+    const tapped = (o, x0, y0) => !cancelled && o && typeof G !== 'undefined' && G.homeEdit && e.timeStamp - o.t0 < 350 && Math.hypot(o.x - x0, o.y - y0) < 14 && G.homeEditPoint(o.x, o.y);
     // kısa dokunuş (sürüklemeden): dokunulan yerde bir düşman ya da av varsa ona nişan alınıp kilitlenir (tapAim)
-    const quick = (o, x0, y0) => !cancelled && o && performance.now() - o.t0 < 300 && Math.hypot(o.x - x0, o.y - y0) < 14;
+    const quick = (o, x0, y0) => !cancelled && o && e.timeStamp - o.t0 < 300 && Math.hypot(o.x - x0, o.y - y0) < 14;
     if (p.k === 'btn') {
       p.el.classList.remove('on');
       if (p.a === 'notes') { if (!cancelled) MobileNotes.open(); }
-      else if (cancelled && p.a === 'aim') this.clearAim();
+      else if (p.a === 'fire') this.fireUp(cancelled);
       else this.release(p.a);
     }
+    // radara dokunmak haritayı açar
+    else if (p.k === 'map') { if (!cancelled && e.timeStamp - p.t0 < 700 && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 24 * this.tk) { this.buzz(6); this.tap.map = true; } }
     else if (p.k === 'stick') { const s = this.stick; if (s && !tapped(s, s.sx, s.sy) && quick(s, s.sx, s.sy)) this.tapAim(s.sx, s.sy); this.stick = null; this.drawStick(); }
-    else if (p.k === 'look') { const L = this.look; if (L && !tapped(L, L.x0, L.y0) && quick(L, L.x0, L.y0)) this.tapAim(L.x, L.y); this.look = null; }
+    else if (p.k === 'look') { const L = this.look; if (L && !cancelled) this.swipeEnd(L, e.timeStamp); if (L && !tapped(L, L.x0, L.y0) && quick(L, L.x0, L.y0)) this.tapAim(L.x, L.y); this.look = null; }
   },
   /* Ekranda bir düşmana ya da ava dokunmak: nişan açılır ve o hedefe kilitlenir (sonra Ateş). Hedefin gövdesi
      parmağın değdiği yerin yakınında olmalı (dünya → ekran: 3B'de D3.w2s, öbür çizimlerde oyun kamerası); kasabalı
@@ -355,70 +367,129 @@ const Touch = {
     return !!(P && P.isArmed && !P.dead && !P.carry && !P.passenger && !G.homeEdit && !G.wheelOpen);
   },
   clearAim() {
-    this.aimOn = this.aimHold = this.aimAgain = this.act.aim = false;
+    this.aimOn = this.act.aim = false; this.aimKeep = 0;
     delete this.tap.aim;
-    this.cycle = 0; this.searchT = 0; this.lockDir = null;
+    this.searchT = 0; this.lockDir = null; this.swipe = 0;
     const P = G.player;
     if (P) P.lockTarget = P.tapLock = P.tapL = P.autoT = null;
   },
-  checkAimHold() {
-    if (!this.aimHold || performance.now() - this.aimT < 380) return;
-    this.clearAim();
-    Input.rumble(.4, .12, 24);
+  buzz(ms) { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (x) {} },
+  /* nişan etkin mi: düğmeyle açık, Ateş sürükleniyor ya da atıştan sonraki kısa süre */
+  aiming() { return this.aimOn || !!(this.fire && this.fire.drag) || performance.now() < this.aimKeep; },
+
+  /* ---- Ateş düğmesi: dokun, basılı tut, sürükle ----
+     shot: bu basış zaten ateş etti (bırakınca yeniden etmez). Tabanca ve tüfekte, saldıran biri ya da kilitli hedef varken
+     basar basmaz ateş; yoksa kısa süre beklenir: sürüklenirse nişan, bırakılırsa tek atış, basılı kalırsa seri atış.
+     t: olayın kendi zamanı (kare gecikse de dokunuşun süresi doğru ölçülür) */
+  fireDown(id, x, y, el, t = performance.now()) {
+    const P = G.player, W = (P && P.W) || {}, gun = this.canAim(P) && !W.melee && !P.heldTool, r = el ? el.getBoundingClientRect() : null;
+    const F = this.fire = { id, x0: x, y0: y, x, y, d: 0, t0: t, gun, once: !!(W.lasso || W.throw), drag: false, shot: false, cx: r ? r.left + r.width / 2 : x, cy: r ? r.top + r.height / 2 : y };
+    this.buzz(6); this.aimIdle = F.t0;
+    const hip = gun && P.hipTarget && P.hipTarget(), threat = hip && (hip.kind === 'animal' ? hip.state === 'attack' : !!hip.aggro);
+    if (!gun || P.weapon === 'bow' || (W.lasso && P.rope) || (!F.once && ((this.aiming() && P.lockTarget) || threat))) this.fireShot(F);
   },
-  // İlk kilit ve tekrar dokunuşlar aynı ileri koniyi kullanır. Oyuncu durduğunda
-  // silahın hedefe dönmesi, bir sonraki dokunuş için yönü değiştirmesin.
+  fireShot(F) { F.shot = true; this.act.fire = true; this.tap.fire = true; },
+  fireMove(x, y) {
+    const F = this.fire; if (!F) return;
+    F.x = x; F.y = y; F.d = Math.hypot(x - F.x0, y - F.y0);
+    if (!F.gun || F.drag || F.d < 14 * this.tk) return;
+    F.drag = true; this.searchT = 0; this.act.aim = this.tap.aim = true;
+    // hemen sürüklendi: seri atış başlamaz, nişan alınır ve bırakınca ateş edilir (yay gerilmeyi sürdürür)
+    if (F.shot && !F.auto && G.player.weapon !== 'bow') { F.shot = false; this.act.fire = false; }
+  },
+  fireUp(cancelled) {
+    const F = this.fire, P = G.player; this.fire = null; this.act.fire = false;
+    if (!F) return;
+    const off = cancelled || (F.drag && F.d < 14 * this.tk);   // ortaya getirip bırakmak: vazgeç
+    if (off && F.drag && P) P.draw_ = 0;                       // yay gerilmişse ok atılmaz
+    if (!off && !F.shot) this.tap.fire = true;
+    if (F.drag || F.gun) this.aimKeep = off ? 0 : F.drag ? performance.now() + 1300 : this.aimKeep && performance.now() + 1300;
+    this.aimIdle = performance.now();
+    this.drawAim();
+  },
+  /* sürükleme halkası: Ateş düğmesinin çevresinde; ortası vazgeçme yeri */
+  drawAim() {
+    const E = this.aimEl, F = this.fire, on = !!(F && F.drag);
+    if (!E) return;
+    if (this._aimVis !== on) { this._aimVis = on; E.classList.toggle('show', on); this.btns.fire.el.classList.toggle('drag', on); }
+    if (!on) return;
+    const R = this.aimR(), k = F.d > R ? R / F.d : 1, off = F.d < 14 * this.tk;
+    E.style.transform = `translate(${F.cx.toFixed(1)}px, ${F.cy.toFixed(1)}px)`;
+    this.aimKnob.style.transform = `translate(${((F.x - F.x0) * k).toFixed(1)}px, ${((F.y - F.y0) * k).toFixed(1)}px)`;
+    const c = off ? 'off' : G.player && G.player.lockTarget ? 'hit' : '';
+    if (this._aimC !== c) { this._aimC = c; E.classList.toggle('off', c === 'off'); E.classList.toggle('hit', c === 'hit'); }
+  },
+  aimR() { return 58 * this.tk; },   // sürükleme halkasının yarıçapı
+
   targetOK(P, e, range) {
     return e && !e.dead && !e.remove && !e.bound && e.state !== 'downed' &&
       P.targetClass(e) > 0 && dist2(P.x,P.y,e.x,e.y) <= range*range && P.validTarget(e,range);
   },
-  nearest(P, range, dir, current, steps) {
-    const fx = Math.cos(dir), fy = Math.sin(dir);
-    const choices = steps ? [] : null;
-    let best = null, nearest = Infinity;
+  /* dir yönüne göre en uygun hedef. cone: yarım açı (verilmezse her yön; arkadakiler geride kalır, saldıranlar öne geçer).
+     keep: eldeki hedef, sınırda titremesin diye küçük bir üstünlük alır */
+  pick(P, range, dir, cone, keep) {
+    let best = null, bs = Infinity;
     for (const e of G.ents) {
-      const x = e.x-P.x, y = e.y-P.y, d = x*x+y*y, dot = x*fx+y*fy;
-      // ±60°. Uzaklık ve açıdan sonra yalnızca adaylar için görüş testi yap.
-      if (dot <= 0 || dot*dot < d*.25 || d > range*range || (!choices && d >= nearest)) continue;
-      if (!this.targetOK(P,e,range)) continue;
-      if (choices) choices.push(e);
-      else { nearest = d; best = e; }
+      if (e.kind !== 'npc' && e.kind !== 'animal') continue;
+      const d = Math.hypot(e.x - P.x, e.y - P.y);
+      if (d > range || d < 1) continue;
+      const da = Math.abs(angDiff(dir, Math.atan2(e.y - P.y, e.x - P.x)));
+      if (cone && da > (e === keep ? cone * 1.35 : cone)) continue;
+      const cls = P.targetClass(e);
+      if (cls <= 0) continue;
+      const sc = cone ? da / cone + d / range * 0.4 - (cls >= 2.5 ? 0.15 : 0) - (e === keep ? 0.35 : 0) : d / range + da * 0.32 - (cls >= 2.5 ? 0.6 : 0);
+      if (sc < bs && this.targetOK(P, e, range)) { bs = sc; best = e; }
     }
-    if (!choices || !choices.length) return best;
-    choices.sort((a,b) => dist2(P.x,P.y,a.x,a.y)-dist2(P.x,P.y,b.x,b.y));
-    return choices[(choices.indexOf(current)+steps) % choices.length];
+    return best;
   },
-  track(P, dt, mv, stick, flick) {
-    const range = P.W.range || 200, old = P.lockTarget;
-    const first = this.lockDir == null;
-    const moving = mv && mv.m > .12;
-    if (moving || first)
-      this.lockDir = moving ? Math.atan2(mv.y,mv.x) : (P.riding || P).ang;
-    let target = this.targetOK(P,old,range) ? old : null;
-    const tap = P.tapLock, cycle = this.cycle || 0;
-    this.cycle = 0; P.tapLock = P.autoT = null;
-    this.searchT -= dt;
-    if (tap && G.t - tap.t < .6 && this.targetOK(P,tap.e,range)) {
-      target = tap.e;
-      this.lockDir = P.angTo(target);
-    } else if (flick && stick !== null) {
-      this.lockDir = stick;
-      target = this.nearest(P,range,stick,null,0) || target;
-    } else if (cycle || (!target && (old || this.searchT <= 0))) {
-      // Düşük kare hızında iki dokunuş aynı kareye sığabilir.
-      const steps = cycle && first && !target ? cycle + 1 : cycle;
-      target = this.nearest(P,range,this.lockDir,target,steps) || target;
-      this.searchT = .12;
+  /* ekranda kilitli hedefin sağındaki (side 1) ya da solundaki (-1) hedef; o yanda yoksa öbür uçtaki */
+  beside(P, range, cur, side) {
+    const y = this.cam3D() && D3.state ? D3.state.yaw : 0, c = Math.cos(y), s = Math.sin(y), sx = (e) => (c * (e.x - P.x) - s * (e.y - P.y)) * side, x0 = sx(cur);
+    let next = null, nx = Infinity, far = null, fx = Infinity;
+    for (const e of G.ents) {
+      if (e === cur || (e.kind !== 'npc' && e.kind !== 'animal') || !this.targetOK(P, e, range)) continue;
+      const x = sx(e);
+      if (x > x0 && x < nx) { nx = x; next = e; }
+      if (x <= x0 && x < fx) { fx = x; far = e; }
     }
+    return next || far || cur;
+  },
+  /* sağ yarıda hızlı yana savurma: kilitliyken hedef değiştirir */
+  swipeEnd(L, t = performance.now()) {
+    const dx = L.x - L.x0, dy = L.y - L.y0;
+    this.aimIdle = performance.now();
+    if (this.flickAt > L.t0) return;   // Klasik ve Melez: çubuk savurması hedefi bu dokunuşta zaten değiştirdi
+    if (G.player && G.player.lockTarget && t - L.t0 < 280 && Math.abs(dx) > 44 * this.tk && Math.abs(dx) > 1.6 * Math.abs(dy)) this.swipe = Math.sign(dx);
+  },
+  /* nişan alırken (Player.padAim çağırır). stick: sürükleme yönü (dünya açısı; 3B'de kameraya göre çevrilmiş) */
+  track(P, dt, mv, stick, flick) {
+    const range = P.W.range || 200, old = P.lockTarget, F = this.fire, drag = !!(F && F.drag);
+    const moving = mv && mv.m > .12;
+    if (moving || this.lockDir == null) this.lockDir = moving ? Math.atan2(mv.y,mv.x) : (P.riding || P).ang;
+    let target = this.targetOK(P,old,range) ? old : null;
+    const tap = P.tapLock, side = this.swipe, m = Math.min(1, Math.hypot(this.ax[2], this.ax[3]));
+    this.swipe = 0; P.tapLock = P.autoT = null;
+    this.searchT -= dt;
+    if (tap && G.t - tap.t < .6 && this.targetOK(P,tap.e,range)) target = tap.e;
+    else if (drag) { if (stick !== null) target = this.pick(P,range,stick,.36,old); }   // parmağın gösterdiği yöndeki hedefe yapışır
+    else if (flick && stick !== null) { target = this.pick(P,range,stick,1,null) || target; this.flickAt = performance.now(); }
+    else if (side && target) target = this.beside(P,range,target,side);
+    else if (!target && this.aimOn && (old || this.searchT <= 0)) { target = this.pick(P,range,this.lockDir,0,null); this.searchT = .12; }
     P.lockTarget = target;
     if (target) {
       if (target !== old) Input.rumble(.36,.1,16);
+      this.aimIdle = performance.now();
       P.aimAng = P.angTo(target);
       P.aimDist = dist(P.x,P.y,target.x,target.y);
-    } else {
-      P.aimAng = stick ?? this.lockDir;
-      P.aimDist = lerp(P.aimDist,clamp(range*.3,55,130),Math.min(1,dt*5));
+      return;
     }
+    // hedefsiz: parmağın yönü; parmak yoksa 3B'de kameranın baktığı yön (sağda sürükleyerek çevrilir), öbür çizimlerde yürüyüş yönü
+    // (sürükleme biterken ve atıştan sonraki kısa sürede son yön korunur)
+    const hold = stick === null && (drag || !this.aimOn);
+    if (hold) return;
+    const free = stick !== null ? stick : this.cam3D() ? Math.atan2(-Math.cos(D3.state.yaw), -Math.sin(D3.state.yaw)) : this.lockDir;
+    P.aimAng = stick !== null && drag ? free : turnTo(P.aimAng, free, dt * 14);
+    P.aimDist = lerp(P.aimDist, stick !== null ? lerp(50, Math.min(range, 170), m) : clamp(range*.3,55,130), Math.min(1,dt*9));
   },
   tapAim(x, y) {
     const P = G.player;
@@ -433,43 +504,35 @@ const Touch = {
       if (dd < bd) { bd = dd; best = e; }
     }
     if (!best) return false;
-    this.cycle = 0; P.tapLock = { e: best, t: G.t };
+    P.tapLock = { e: best, t: G.t };
     if (!this.aimOn) { this.aimOn = true; this.act.aim = true; this.tap.aim = true; }
-    if (navigator.vibrate) try { navigator.vibrate(10); } catch (x) {}
+    this.aimIdle = performance.now();
+    this.buzz(10);
     return true;
   },
   press(a) {
-    if (navigator.vibrate) try { navigator.vibrate(6); } catch (x) {}
+    this.buzz(6); this.aimIdle = performance.now();
     if (a === 'aim') {
       if (!this.canAim(G.player)) return;
-      this.aimAgain = this.aimOn;
-      this.aimHold = true; this.aimT = performance.now();
-      if (!this.aimOn) {
-        this.aimOn = this.act.aim = this.tap.aim = true;
-        this.searchT = 0; this.lockDir = null;
-      }
+      if (this.aimOn) { this.clearAim(); return; }
+      this.aimOn = this.act.aim = this.tap.aim = true;
+      this.searchT = 0; this.lockDir = null;
       return;
     }
     if (a === 'wheel') { this.wheelToggle(); return; }
     this.act[a] = true; this.tap[a] = true;
   },
   release(a) {
-    if (a === 'aim') {
-      this.checkAimHold();
-      if (this.aimHold && this.aimAgain) this.cycle++;
-      this.aimHold = this.aimAgain = false;
-      return;
-    }
-    if (a === 'wheel') return;
+    if (a === 'aim' || a === 'wheel') return;
     this.act[a] = false;
   },
   /* düğmeler gizlenince bütün basışları bırak */
   reset() {
     this.act = Object.create(null); this.tap = Object.create(null);
     this.ax.fill(0);
-    this.ptr.clear(); this.stick = null; this.look = null;
-    if (this.aimOn || this.aimHold) this.clearAim();
-    if (this.el) { this.el.querySelectorAll('[data-tb].on').forEach(n => n.classList.remove('on')); this.drawStick(); }
+    this.ptr.clear(); this.stick = null; this.look = null; this.fire = null;
+    if (this.aimOn || this.aimKeep || (G.player && G.player.lockTarget)) this.clearAim();
+    if (this.el) { this.el.querySelectorAll('[data-tb].on').forEach(n => n.classList.remove('on')); this.drawStick(); this.drawAim(); }
   },
   drawStick() {
     const s = this.stick, E = this.stickEl;
@@ -508,7 +571,7 @@ const Touch = {
   takeWheelUse() { const u = this.wheelUseReq; this.wheelUseReq = false; return u; },
 
   /* ---- her kare (Input.poll başında) ---- */
-  frame() {
+  frame(dt) {
     if (!this.avail) return;
     const on = this.live && Input.device === 'touch';
     // gövde sınıfları her karede korunur (ana menü body.className'i sıfırlar)
@@ -524,8 +587,17 @@ const Touch = {
     const vis = on && this.wantShow();
     if (vis !== this.vis) { this.vis = vis; this.el.classList.toggle('hidden', !vis); if (!vis) this.reset(); }
     if (!vis) { this.ax.fill(0); return; }
-    if (this.aimOn && !this.canAim(G.player)) this.clearAim();
-    this.checkAimHold();
+    const now = performance.now(), F = this.fire, armed = this.canAim(G.player);
+    if (F && F.gun && !armed) { this.fire = null; this.act.fire = false; this.drawAim(); }
+    if ((this.aimOn || this.aimKeep) && !armed) this.clearAim();
+    // basılı tutulan Ateş (sürüklenmeden): kısa bir bekleyişten sonra seri atış
+    // (süre karelerle birikir: takılan tek bir kare, henüz işlenmemiş bir sürüklemeyi basılı tutma saydırmaz)
+    if (F) F.held = (F.held || 0) + Math.min(dt || 0, 0.05);
+    if (F && F.gun && !F.shot && !F.drag && !F.once && F.held > 0.23) this.fireShot(F);
+    if (F && F.shot && !F.drag && F.held > 0.23) F.auto = true;   // seri atış: artık sürüklemek yalnız hedef değiştirir
+    // düğmeyle açılan nişan hedefsiz ve dokunulmadan kalırsa kendiliğinden kapanır (oyuncu yavaş yürümeye takılıp kalmasın)
+    if (this.aimOn && !G.player.lockTarget && !this.look && !(F && F.drag) && now - this.aimIdle > 6000) this.clearAim();
+    if (this.aiming()) this.act.aim = true; else if (this.act.aim) this.clearAim();
     // sol çubuk: yön ve itiş; halkanın dışında koşu
     const s = this.stick, R = this.R();
     if (s) {
@@ -543,6 +615,12 @@ const Touch = {
       const Rr = R * 1.15, dx = L.x - L.x0, dy = L.y - L.y0, d = Math.hypot(dx, dy), m = Math.min(1, d / Rr);
       this.ax[2] = d ? (dx / d) * m : 0; this.ax[3] = d ? (dy / d) * m : 0;
     } else { this.ax[2] = this.ax[3] = 0; }
+    // sürüklenen Ateş nişan çubuğudur
+    if (this.fire && this.fire.drag) {
+      const q = this.fire, r = this.aimR(), m = q.d < 14 * this.tk ? 0 : Math.min(1, q.d / r);
+      this.ax[2] = q.d ? (q.x - q.x0) / q.d * m : 0; this.ax[3] = q.d ? (q.y - q.y0) / q.d * m : 0;
+      this.drawAim();
+    }
     this.hud();
   },
   /* düğmelerin durumu: bağlama göre gizli, etkileşim ve işin o anki adı. Telefonun dar ekranı dolmasın diye bir düğme
@@ -555,14 +633,14 @@ const Touch = {
     const st = (a, cls, v) => { const n = B[a].el; if (n.classList.contains(cls) !== v) n.classList.toggle(cls, v); };
     st('aim', 'act', this.aimOn);
     st('aim', 'off', !this.canAim(P));
-    const locked = this.aimOn && !!P.lockTarget;
-    st('aim', 'locked', locked);
-    const caption = locked ? (I18N.lang === 'en' ? 'Next' : 'Değiştir') : B.aim.def.n;
+    st('aim', 'locked', this.aimOn && !!P.lockTarget);
+    const caption = this.aimOn ? Tr('@nişan|Bırak') : B.aim.def.n, hit = W.melee && !P.heldTool ? Tr('Vur') : B.fire.def.n;
     if (this.aimCaption !== caption) {
       this.aimCaption = caption;
       B.aim.lb.textContent = caption;
       B.aim.el.setAttribute('aria-label',caption);
     }
+    if (this.fireCaption !== hit) { this.fireCaption = hit; B.fire.lb.textContent = hit; B.fire.el.setAttribute('aria-label', hit); }
     st('deadeye', 'off', !(P.aiming && P.isArmed));
     st('reload', 'off', !W.clip || !!P.heldTool || P.clip[P.weapon] >= W.clip);
     // otomobilde Çömel düğmesi el frenidir, Islık düğmesi korna
@@ -577,9 +655,10 @@ const Touch = {
     st('interact','dim',!H.e);
     const now = performance.now();
     MobileNotes.update(now);
-    if (this._focus !== this.aimOn) {
-      this._focus = this.aimOn;
-      this.el.classList.toggle('aim-mode',this.aimOn);
+    const focus = this.aiming();
+    if (this._focus !== focus) {
+      this._focus = focus;
+      this.el.classList.toggle('aim-mode',focus);
     }
     if (!(now < this._rowT)) { this._rowT = now + 250; this.ctxRow(P, ride); }
     // silah düğmesi elindeki silahın simgesini taşır

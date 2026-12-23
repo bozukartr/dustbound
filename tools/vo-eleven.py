@@ -100,11 +100,17 @@ def cut(l, w, g, L):
     if not os.path.exists(b + '.wav'):
         open(b + '.mp3', 'wb').write(base64.b64decode(A['audio_base64'])); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', b + '.mp3', '-ac', '1', '-ar', '48000', b + '.wav'], check=True)
     y, sr = sf.read(b + '.wav'); al = A['alignment']; S = ''.join(al['characters']); t0, t1 = al['character_start_times_seconds'], al['character_end_times_seconds']; pos, sp = 0, []
-    for r in L: t = say(r['t'], l); i = S.index(t, pos); pos = i + len(t); sp.append((r, t0[i], t1[pos - 1]))
-    h = int(sr * .01); e = np.sqrt(np.convolve(y ** 2, np.ones(h) / h, 'same')); out = []
-    low = lambda a, c: a + int(np.argmin(e[a:c])) if c > a + 10 else a      # iki satırın arasındaki en sessiz an
-    for n, (r, a, c) in enumerate(sp):
-        lo = low(int(sp[n - 1][2] * sr), int(a * sr)) if n else 0; hi = low(int(c * sr), int(sp[n + 1][1] * sr)) if n + 1 < len(sp) else len(y); z = y[max(lo, int((a - 0.25) * sr)):min(hi, int((c + 0.7) * sr))]; k = np.where(np.sqrt(np.convolve(z ** 2, np.ones(h) / h, 'same')) > 0.006)[0]
+    for r in L:
+        t = say(r['t'], l); i = S.index(t, pos); pos = i + len(t); k = pos - 1
+        while k > i and not S[k].isalnum(): k -= 1
+        sp.append((r, t0[i], t1[pos - 1], t0[k]))   # t0[k]: son harfin başı (son harfin ve noktanın süresi duraksamayı da içerebilir)
+    h = int(sr * .05); e = np.sqrt(np.convolve(y ** 2, np.ones(h) / h, 'same')); h = int(sr * .01); out = []
+    # iki satırın sınırı: önceki satırın son harfiyle sonrakinin ilk harfi arasındaki en sessiz an (duraksamanın içi)
+    def low(n):
+        a, c = int(sp[n - 1][3] * sr), int((sp[n][1] + 0.04) * sr); return a + int(np.argmin(e[a:c])) if c > a + 10 else c
+    B = [0] + [low(n) for n in range(1, len(sp))] + [len(y)]
+    for n, (r, a, c, _) in enumerate(sp):
+        z = y[max(B[n], int((a - 0.25) * sr)):min(B[n + 1], int((c + 0.7) * sr))]; k = np.where(np.sqrt(np.convolve(z ** 2, np.ones(h) / h, 'same')) > 0.006)[0]
         out.append((r, z[max(0, k[0] - int(sr * .05)):k[-1] + int(sr * .09)] if len(k) else z, sr))
     return out
 

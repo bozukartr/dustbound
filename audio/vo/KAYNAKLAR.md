@@ -8,18 +8,23 @@ tek kanal, kurudur: gürültü altı kesilir, ıslıklılar yumuşatılır, düz
 
 | Kişi | Ses | Türkçe | İngilizce |
 |---|---|---|---|
-| Silas (fragmandaki anlatıcı) | Brian | açılış, ilk 12 cümle, ateşin başındaki yabancı, ateşin başı | yok |
-| Dr. Marsh | Matilda | uyanış, ilk tanışma | yok |
-| Peder Oakes, komşu kadın | Bill, Sarah | ilk tanışma | yok |
-| Mateo Reyes | Chris | ilk tanışma | yok |
-| Edith Crewe | Lily | trende, mektup | yok |
-| Garrick, Reddick, kâtip, müşteri, oyuncu | George, Callum, Daniel, Eric, Will / Jessica | yok | yok |
+| Silas (fragmandaki anlatıcı) | Brian | tamam | yok |
+| Dr. Marsh | Matilda | tamam | yok |
+| Peder Oakes, komşu kadın | Bill, Sarah | tamam | yok |
+| Mateo Reyes | Chris | tamam | yok |
+| Edith Crewe | Lily | tamam | yok |
+| Garrick, Reddick, kâtip, müşteri | George, Callum, Daniel, Eric | tamam | yok |
+| Oyuncu (erkek, kadın) | Will, Jessica | tamam | yok |
 
-Kaydı olmayan satır oyunda altyazıyla, sessiz geçer.
+Türkçe kayıtlar tamdır (210 satır). Kaydı olmayan satır oyunda altyazıyla, sessiz geçer.
 
-> **Lisans:** bu kayıtlar ElevenLabs'in ücretsiz planıyla üretildi (kaynak gösterilir: elevenlabs.io) ve yalnızca deneme içindir.
-> Ücretsiz planın kayıtları satılan bir üründe kullanılamaz; oyun satışa çıkmadan bütün satırlar ücretli planla yeniden okunmalıdır
-> (iki dil tek okuma: yaklaşık 32.000 harf).
+Aynı kişinin aynı konuşmadaki satırları tek istekte okunur ve sonradan bölünür: sınır, önceki satırın son harfiyle sonrakinin ilk
+harfi arasındaki en sessiz andır (`cut`), böylece hiçbir satırın başında ya da sonunda komşu cümlenin sesi kalmaz.
+
+> **Lisans:** ilk 78 satır ElevenLabs'in ücretsiz planıyla üretildi (kaynak gösterilir: elevenlabs.io). Kalan 132 satır sonradan
+> başka bir anahtarla okundu; onun planı burada doğrulanmadı. Ücretsiz planın kayıtları yalnızca deneme içindir ve satılan bir
+> üründe kullanılamaz: oyun satışa çıkmadan ücretsiz planla okunan bütün satırlar ücretli planla yeniden okunmalıdır (Türkçenin tek
+> okuması yaklaşık 14.000 harf).
 
 # Eski hikâyelerin kayıtları (`en/`)
 

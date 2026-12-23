@@ -27,10 +27,12 @@ module.exports = {
       const r = await p.evaluate(async () => {
         const said = []; const v0 = Audio_.voice; Audio_.voice = function (x, l, o) { said.push([x, o.rev]); return v0.call(this, x, l, o); };
         const lum = () => { const c = document.querySelector('.fm-a'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data; let s = 0, q = 0, n = 0; for (let i = 0; i < d.length; i += 164) { const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; s += l; q += l * l; n++; } return [s / n, Math.sqrt(q / n - (s / n) ** 2)]; };
-        Film.seek(5.0, 0.2); const a = lum(); await new Promise(r => { const f = () => (said.length || Film.cur.t > 9 ? r() : setTimeout(f, 100)); f(); });
-        Film.seek(43, 0.25); const b = lum(); Audio_.voice = v0; return { a, b, said, dr: D3.renderer.stats.draws };
+        // oyunun telefon tonu (js/view3d.js gradeOf) filmin son geçişine sızmaz
+        const R = D3.renderer, FX = R.pFxaa; R.gl.useProgram(FX.p); R.gl.uniform4f(FX.U.uTone, 0.5, 0.5, 0.5, 1);
+        Film.seek(5.0, 0.2); const ton = R.gl.getUniform(FX.p, FX.U.uTone)[3]; const a = lum(); await new Promise(r => { const f = () => (said.length || Film.cur.t > 9 ? r() : setTimeout(f, 100)); f(); });
+        Film.seek(43, 0.25); const b = lum(); Audio_.voice = v0; return { a, b, said, ton, dr: D3.renderer.stats.draws };
       });
-      t.ok(r.a[1] > 6 && r.b[1] > 12 && r.b[0] > 30, 'iki planda da görüntü var', r); t.eq(r.said[0], ['Bu topraklar kimseye söz vermez.', 0], 'anlatıcı yankısız konuşur');
+      t.ok(r.a[1] > 6 && r.b[1] > 12 && r.b[0] > 30, 'iki planda da görüntü var', r); t.eq(r.said[0], ['Bu topraklar kimseye söz vermez.', 0], 'anlatıcı yankısız konuşur'); t.eq(r.ton, 0, 'oyunun tonu filme uygulanmaz');
     });
     await t.step('sonunda kamera oyunun kamerasıyla örtüşür, oyun başlar, durum geri gelir', async () => {
       const r = await p.evaluate(async () => {

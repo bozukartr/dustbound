@@ -1,8 +1,9 @@
 'use strict';
 /* Telefon ve tablet (js/touch.js): dokunmatik telefonda ilk açılışta telefon ayarları (tam ekran, Orta grafik, 60 kare,
    kare hızı bekçisi); kısa ekranda ana menü sığar; ilk dokunuşta düğmeler belirir, klavye kullanılınca gizlenir; düğmeler
-   ekranın içinde ve üst üste binmez; sol çubuk yürütür, halkanın dışına itince koşturur; Nişan dokunuşla kilitlenir,
-   tekrar dokununca hedef değişir, basılı tutunca kilit bırakılır, Ateş ateş eder; dokunuşun ardından gelen taklit fare olayları ateş sayılmaz ve
+   ekranın içinde ve üst üste binmez; sol çubuk yürütür, halkanın dışına itince koşturur; Nişan açar ve kapatır, Ateş
+   sürüklenince nişan aldırır ve bırakınca ateş eder, ortaya getirilince vazgeçilir; radara dokunmak haritayı açar;
+   dokunuşun ardından gelen taklit fare olayları ateş sayılmaz ve
    cihazı klavyeye çevirmez; Etkileşim düğmesinde o anki iş yazar; silah çarkı dokunarak kullanılır; pencerelerin alt
    simgelerine dokunulur; harita parmakla kıstırılınca yakınlaşır, dokunuş hedef koyar, basılı tutmak işaret adı sorar;
    Kontroller'de Dokunmatik sekmesi; dik tutulunca yön uyarısı. Masaüstünde (dokunmatik yok) düğmeler kurulmaz.
@@ -119,29 +120,68 @@ module.exports = {
       t.eq([stop.ax, stop.mv], [0, 0], 'bırakınca durur');
     });
 
-    await t.step('Nişan kısa dokunuşlarda açık kalır, uzun basışta kapanır; Ateş bir mermi atar', async () => {
+    await t.step('Nişan düğmesi açar ve kapatır; Ateş bir mermi atar', async () => {
       await p.evaluate(() => { const P = G.player; P.weapons.add('cattleman'); P.weapon = 'cattleman'; P.clip.cattleman = 6; P.ammo.pistol = 24; P.reloadT = 0; });
       await frames(3);
       await tap('#touch [data-tb="aim"]');
       await t.sleep(400);
-      const on = await p.evaluate(() => ({ aiming: G.player.aiming, act: document.querySelector('#touch [data-tb="aim"]').classList.contains('act') }));
+      const on = await p.evaluate(() => ({ aiming: G.player.aiming, act: Touch.btns.aim.el.classList.contains('act'), ad: Touch.btns.aim.lb.textContent }));
       t.ok(await p.evaluate(() => Touch.btns.reload.el.classList.contains('off')), 'dolu şarjörle Şarjör gizli');
-      t.ok(on.aiming && on.act, 'dokununca nişan açık kalır', on);
+      t.ok(on.aiming && on.act && on.ad === 'Bırak', 'dokununca nişan açık kalır, düğme Bırak olur', on);
       const c0 = await p.evaluate(() => G.player.clip.cattleman);
       await tap('#touch [data-tb="fire"]');
       await t.sleep(300);
       t.eq(await p.evaluate(() => G.player.clip.cattleman), c0 - 1, 'Ateş bir mermi attı');
       await tap('#touch [data-tb="aim"]');
       await t.sleep(200);
-      t.eq(await p.evaluate(() => G.player.aiming), true, 'yeniden dokununca nişan açık kalır');
-      const a = await center('#touch [data-tb="aim"]');
-      await touch('touchStart', [[a[0], a[1], 3]]);
-      await t.sleep(600);
       await frames(3);
-      const held = await p.evaluate(() => G.player.aiming || Touch.aimOn || !!G.player.lockTarget);
+      t.eq(await p.evaluate(() => [G.player.aiming, Touch.aimOn, Touch.btns.aim.lb.textContent]), [false, false, 'Nişan'], 'yeniden dokununca kapanır');
+    });
+
+    const k0 = await p.evaluate(() => Touch.tk);
+    await t.step('Ateş düğmesi sürüklenince o yöne nişan alınır, bırakınca bir mermi gider; ortaya getirip bırakmak vazgeçirir', async () => {
+      const f = await center('#touch [data-tb="fire"]');
+      await p.evaluate(() => { const P = G.player; P.clip.cattleman = 6; P.reloadT = 0; window.__ents = G.ents; G.ents = G.ents.filter(e => e === P || e === G.horse); });
+      await touch('touchStart', [[f[0], f[1], 7]]);
+      await touch('touchMove', [[f[0], f[1] - 24 * k0, 7]]);
+      await touch('touchMove', [[f[0], f[1] - 50 * k0, 7]]);
+      await t.sleep(350); await frames(6);
+      const d = await p.evaluate(() => ({ aiming: G.player.aiming, clip: G.player.clip.cattleman, ang: G.player.aimAng, halka: document.querySelector('#touch .t-aim').classList.contains('show'), want: Math.atan2(-Math.cos(D3.on3D() ? D3.state.yaw : 0), -Math.sin(D3.on3D() ? D3.state.yaw : 0)) }));
+      t.ok(d.aiming && d.halka && d.clip === 6, 'sürüklerken nişan açık, halka görünür, ateş yok', d);
+      t.ok(Math.abs(Math.atan2(Math.sin(d.ang - d.want), Math.cos(d.ang - d.want))) < 0.05, 'yukarı sürüklemek ekranın yukarısına nişan aldırır', d);
       await touch('touchEnd', []);
+      await t.sleep(250); await frames(3);
+      const a = await p.evaluate(() => ({ clip: G.player.clip.cattleman, ang: G.player.aimAng, aiming: G.player.aiming }));
+      t.ok(a.clip === 5 && a.aiming && Math.abs(a.ang - d.ang) < 0.05, 'bırakınca aynı yöne tek mermi, nişan kısa süre kalır', a);
+      await t.sleep(1500); await frames(3);
+      t.eq(await p.evaluate(() => [G.player.aiming, Touch.act.aim]), [false, false], 'sonra kendiliğinden kapanır');
+      await touch('touchStart', [[f[0], f[1], 7]]);
+      await touch('touchMove', [[f[0] - 50 * k0, f[1], 7]]);
       await frames(3);
-      t.ok(!held && !(await p.evaluate(() => G.player.aiming)), 'parmak kalkmadan kapanır, bırakınca açılmaz');
+      await touch('touchMove', [[f[0] - 3, f[1] + 2, 7]]);
+      await frames(3);
+      await touch('touchEnd', []);
+      await t.sleep(300); await frames(3);
+      t.eq(await p.evaluate(() => [G.player.clip.cattleman, G.player.aiming]), [5, false], 'ortada bırakınca ateş edilmez');
+      await p.evaluate(() => { G.ents = window.__ents; });
+    });
+
+    await t.step('kilitliyken ekranın sağında hızla yana savurmak o yandaki hedefe geçirir', async () => {
+      await p.evaluate(() => {
+        const P = G.player; P.clip.cattleman = 6; P.ang = 0; window.__ents = G.ents; G.ents = G.ents.filter(e => e === P || e === G.horse);
+        const spot = (l) => l.find(([x, y]) => G.los(P.x, P.y, P.x + x, P.y + y)) || l[0];
+        const mk = ([x, y]) => { const n = new NPC(P.x + x, P.y + y, 'bandit', { sex: 'm' }); n.say = () => {}; n.update = () => {}; n.hostile = true; n.hp = n.maxHp = 99999; G.addEnt(n); return n; };
+        window.__sol = mk(spot([[-60, 0], [-50, 20], [-50, -20], [-40, 0]])); window.__sag = mk(spot([[60, 0], [50, 20], [50, -20], [40, 0]]));
+      });
+      await tap('#touch [data-tb="aim"]');
+      await frames(4);
+      const swipe = async (dx) => { const x0 = W * 0.66 - dx / 2, y = H * 0.3; await touch('touchStart', [[x0, y, 4]]); await touch('touchMove', [[x0 + dx * 0.5, y, 4]]); await touch('touchMove', [[x0 + dx, y + 2, 4]]); await touch('touchEnd', []); await frames(4); };
+      const who = () => p.evaluate(() => (G.player.lockTarget === window.__sag ? 'sağ' : G.player.lockTarget === window.__sol ? 'sol' : 'yok'));
+      await swipe(-90 * k0); const a = await who();
+      await swipe(90 * k0); const b = await who();
+      t.eq([a, b], ['sol', 'sağ'], 'sola, sonra sağa');
+      await p.evaluate(() => { Touch.clearAim(); G.ents = window.__ents; });
+      await frames(3);
     });
 
     // bağlama göre düğmeler: (ad → görünür mü)
@@ -193,12 +233,9 @@ module.exports = {
       await frames(8);
       const k = await p.evaluate(() => ({ lock: G.player.lockTarget === window.__b, aiming: G.player.aiming, on: Touch.aimOn }));
       t.ok(k.lock && k.aiming && k.on, 'dokunulan haydut kilitlendi, nişan açık', k);
-      const aim = await center('#touch [data-tb="aim"]');
-      await touch('touchStart', [[...aim, 3]]);
-      await t.sleep(500);
+      await tap('#touch [data-tb="aim"]');
       await frames(3);
-      t.ok(await p.evaluate(() => !Touch.aimOn && !G.player.lockTarget), 'uzun basış gerçek hedefi bırakır');
-      await touch('touchEnd', []);
+      t.ok(await p.evaluate(() => !Touch.aimOn && !G.player.lockTarget), 'Nişana dokunmak gerçek hedefi bırakır');
       // silah sesi atı ürkütür (G.noise): sonraki adımlar için sakinleştir
       await p.evaluate(() => { window.__b.remove = true; window.__f.remove = true; const h = G.horse; if (h) { h.state = 'idle'; h.t = 0; h.spd = 0; } });
       await frames(3);
@@ -302,6 +339,19 @@ module.exports = {
       await tap('#wheel .wh-tools .wh-slot[data-i="9"]');
       await p.touchscreen.tap(W/2,H/2); await frames(4);
       t.eq(await p.evaluate(()=>[G.wheelOpen,G.player.lantern,G.player.weapon]),[false,true,'knife'],'dokunarak fener yakıldı');
+    });
+
+    await t.step('radara dokunmak haritayı açar; radarın üstünden sürüklemek açmaz', async () => {
+      const r = await center('#radar'), z = await p.evaluate(() => { const a = document.querySelector('#touch .tz-map').getBoundingClientRect(), b = document.querySelector('#radar').getBoundingClientRect(); return [a.left - b.left, a.top - b.top, a.right - b.right, a.bottom - b.bottom].map(v => Math.abs(v)); });
+      t.ok(z.every(v => v < 14), 'dokunma alanı radarın üstünde', z);
+      await touch('touchStart', [[r[0], r[1], 5]]); await touch('touchMove', [[r[0] + 90, r[1] + 10, 5]]); await touch('touchEnd', []);
+      await t.sleep(200);
+      t.eq(await p.evaluate(() => UI.mapShown()), false, 'sürükleyince açılmaz');
+      await p.touchscreen.tap(r[0], r[1]);
+      await t.sleep(500);
+      t.eq(await p.evaluate(() => UI.mapShown()), true, 'dokununca harita açıldı');
+      await p.evaluate(() => UI.closeAll());
+      await frames(3);
     });
 
     await t.step('harita: düğmeyle açılır; kıstırınca yakınlaşır, dokunuş hedef koyar, basılı tutmak işaret adı sorar', async () => {
@@ -478,15 +528,18 @@ module.exports = {
     await t.step('3B: ekranda düşmana dokununca nişan açılıp ona kilitlenir', async () => {
       await p.evaluate(() => {
         UI.closeAll(); const P = G.player; P.weapon = 'cattleman'; P.clip.cattleman = 6; Touch.aimOn = false; Touch.act.aim = false;
-        const n = new NPC(P.x + 50, P.y + 10, 'bandit', { sex: 'm' }); n.say = () => {}; n.update = () => {}; n.hostile = true; n.hp = n.maxHp = 99999; G.addEnt(n); window.__b3 = n;
+        // at nerede durduysa: oyuncuyla arasında ağaç olmayan bir yer
+        const o = [[50, 10], [-50, 10], [45, -30], [-45, -30], [0, -50], [0, 45]].find(([x, y]) => G.los(P.x, P.y, P.x + x, P.y + y) && !G.world.blocked(P.x + x, P.y + y, 4)) || [50, 10];
+        const n = new NPC(P.x + o[0], P.y + o[1], 'bandit', { sex: 'm' }); n.say = () => {}; n.update = () => {}; n.hostile = true; n.hp = n.maxHp = 99999; G.addEnt(n); window.__b3 = n;
       });
       // kamera hâlâ süzülüyorsa ölçülen yer dokununcaya kadar kayar: haydut ekranda durana dek beklenir
       const at = () => p.evaluate(() => { const e = window.__b3, r = G.canvasRect(), k = r.width / G.vw, s = D3.w2s(e.x, e.y, 11 + (G.floorZ ? G.floorZ(e.x, e.y) : 0)); return [r.left + s[0] * k, r.top + s[1] * k]; });
       let q = await at();
       for (let i = 0; i < 25; i++) { await frames(4); const z = await at(), d = Math.hypot(z[0] - q[0], z[1] - q[1]); q = z; if (i > 1 && d < 0.5) break; }
-      await p.touchscreen.tap(q[0], q[1]);
+      // basış ve kalkış arasında kare beklenmez: yazılım 3B'sinde tek kare 300 ms'yi aşar, dokunuş uzun basış sayılırdı
+      await Promise.all([touch('touchStart', [[q[0], q[1], 6]]), touch('touchEnd', [])]);
       await frames(8);
-      const k = await p.evaluate(() => ({ lock: G.player.lockTarget === window.__b3, aiming: G.player.aiming, d3: D3.on3D() }));
+      const k = await p.evaluate(([x, y]) => { const P = G.player, e = window.__b3, u = document.elementFromPoint(x, y); return { lock: P.lockTarget === e, aiming: P.aiming, d3: D3.on3D(), nisan: Touch.canAim(P), uygun: Touch.targetOK(P, e, P.W.range || 200), gor: G.los(P.x, P.y, e.x, e.y), yer: [Math.round(e.x - P.x), Math.round(e.y - P.y)], alt: u && (u.className || u.id), nokta: [Math.round(x), Math.round(y)] }; }, q);
       t.ok(k.d3 && k.lock && k.aiming, 'dokunulan haydut kilitlendi', k);
       await p.evaluate(() => { Touch.aimOn = false; Touch.act.aim = false; window.__b3.remove = true; });
     });

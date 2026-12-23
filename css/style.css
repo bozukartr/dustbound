@@ -43,13 +43,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 body.vivid { --tone: saturate(1) brightness(var(--bri)); }
 #game { position: absolute; left: 0; top: 0; image-rendering: pixelated; image-rendering: crisp-edges; transition: filter 0.4s; filter: var(--tone); }
 /* Melez çizimde ton son ışık geçişinde (js/hybrid.js): tuvalde süzgeç yok, ekranın tam çözünürlüğünde ayrı bir geçiş olmaz */
-body.hyb { --tone: saturate(1); }
-body.hyb #game { filter: none; }
+body.hyb, body.gltone { --tone: saturate(1); }   /* gltone: telefonda 3B çizim, ton ve köşe karartması son 3B geçişinde (js/view3d.js gradeOf) */
+body.hyb #game, body.gltone #game { filter: none; }
 /* Odak: renkler hafifçe çekilir, ılık bir tona kayar; kontrast ancak biraz artar (göz yormaz, hedefin kırmızı işareti öne çıkar) */
 body.deadeye #game { filter: var(--tone) saturate(0.6) sepia(0.18) contrast(1.05) brightness(1.03); }
 body.drunk #game { filter: var(--tone) blur(0.5px); }
 #fx-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.5) 100%); }
-body.glvig #fx-vignette, body.novig #fx-vignette { display: none; }   /* melez çizim köşe karartmasını son ışık geçişinde uygular (tam ekran katman her karede yeniden karıştırılmaz) */
+body.glvig #fx-vignette, body.gltone #fx-vignette, body.novig #fx-vignette { display: none; }   /* melez çizim köşe karartmasını son ışık geçişinde uygular (tam ekran katman her karede yeniden karıştırılmaz) */
 #fx-hurt { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 40%, rgba(150, 0, 0, 0.85) 100%); }
 #fx-deadeye { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.35s; background: radial-gradient(ellipse at center, transparent 55%, rgba(34, 22, 12, 0.3) 85%, rgba(24, 16, 8, 0.45) 100%); }
 body.deadeye #fx-deadeye { opacity: 1; }
@@ -1775,6 +1775,18 @@ body.touchdev #game, body.touchdev #hud, body.touchdev #mapcanvas { touch-action
 #touch .tz { position: absolute; pointer-events: auto; touch-action: none; }
 #touch .tz-l { left: 0; top: 24%; width: 46%; bottom: 0; }
 #touch .tz-r { right: 0; top: 16%; width: 54%; bottom: 0; }
+/* radarın üstü: dokununca harita açılır */
+#touch .tz-map { left: calc(var(--tk) * 4px); top: calc(var(--tk) * 22px); width: calc(var(--tk) * 100px); height: calc(var(--tk) * 100px); border-radius: 50%; }
+/* Ateş düğmesi sürüklenince: nişan halkası, ortasında vazgeçme yeri; hedefe yapışınca kırmızı */
+#touch .t-aim { position: absolute; left: 0; top: 0; width: calc(var(--tk) * 116px); height: calc(var(--tk) * 116px); margin: calc(var(--tk) * -58px) 0 0 calc(var(--tk) * -58px); border-radius: 50%; box-sizing: border-box;
+  border: 2px solid rgba(246, 232, 200, 0.75); background: radial-gradient(circle, rgba(20, 14, 9, 0.5) 20%, rgba(20, 14, 9, 0.12) 22%, rgba(20, 14, 9, 0.4)); pointer-events: none; opacity: 0; visibility: hidden; z-index: 3; }
+#touch .t-aim.show { opacity: 1; visibility: visible; }
+#touch .t-aim i { position: absolute; left: 50%; top: 50%; width: calc(var(--tk) * 50px); height: calc(var(--tk) * 50px); margin: calc(var(--tk) * -25px) 0 0 calc(var(--tk) * -25px); border-radius: 50%; border: 2px solid rgba(255, 248, 226, 0.9); box-sizing: border-box; background: rgba(120, 88, 40, 0.6); }
+#touch .t-aim.hit { border-color: #ff6a50; }
+#touch .t-aim.hit i { background: rgba(170, 40, 24, 0.85); }
+#touch .t-aim.off { border-style: dashed; }
+#touch .t-aim.off i { background: rgba(60, 50, 40, 0.8); opacity: 0.7; }
+#touch .tb-fire.drag { opacity: 0.25; }
 /* kayan çubuk: taban parmağın değdiği yerde; dokunulmazken sol altta soluk bir gölgesi durur */
 #touch .t-stick { position: absolute; left: 0; top: 0; width: calc(var(--tk) * 104px); height: calc(var(--tk) * 104px); margin: calc(var(--tk) * -52px) 0 0 calc(var(--tk) * -52px); border-radius: 50%;
   border: 2px solid rgba(230, 194, 122, 0.55); background: radial-gradient(circle, rgba(20, 14, 9, 0.18), rgba(20, 14, 9, 0.42)); pointer-events: none; transition: border-color 0.12s, box-shadow 0.12s; }
