@@ -196,7 +196,7 @@ module.exports = {
       await p.waitForTimeout(2500);
       const r = await p.evaluate(() => {
         const S = D3.state, parts = [...S.scene.bparts.values()];
-        const flagB = parts.filter(q => ['sheriff', 'county', 'station', 'bank'].includes(q.b.type)), washB = parts.filter(q => q.b.type === 'laundry' || (q.b.type === 'house' && hash2(q.b.x, q.b.y, 61) < 0.35));
+        const flagB = parts.filter(q => ['sheriff', 'county', 'station', 'bank'].includes(q.b.type)), washB = parts.filter(q => !q.b.facing && (q.b.type === 'laundry' || (q.b.type === 'house' && hash2(q.b.x, q.b.y, 61) < 0.35)));   // çevrilmiş evde ip kurulmaz (scene3d.js)
         // parçacık: doğduğu yükseklik ve yükselme payı kaydedilir, yükselme ayrıca toplanır
         const P = G.player, e = G.parts.add('ember', P.x, P.y, 0, -10, 1, 1), h0 = e && e.h0, rv = e && e.rv;
         G.parts.update(0.1);

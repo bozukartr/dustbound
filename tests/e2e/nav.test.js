@@ -1,6 +1,6 @@
 'use strict';
-/* Yol gösterme (js/nav.js): yolları izleyen rota, ilerleme, sapınca yeniden hesaplama, görev rotası (kişisel hedeften
-   ayrı), radarda kalan yol/süre ve dönüş, ekran kenarı oku, hıza göre radar yakınlaşması, harita ekranı */
+/* Yol gösterme (js/nav.js): yolları izleyen rota, ilerleme, sapınca yeniden hesaplama, tek rota
+   (görev rotası yok), radarda kalan yol/süre ve dönüş, ekran kenarı oku, hıza göre radar yakınlaşması, harita ekranı */
 module.exports = {
   name: 'Yol gösterme ve radar',
   async run(t) {
@@ -79,22 +79,10 @@ module.exports = {
       t.ok(z.la > 5, 'radar gidiş yönünde ileriyi gösterir', z);
     });
 
-    await t.step('görev rotası kişisel hedeften ayrı: ikisi aynı anda, ayrı renkte', async () => {
-      const r = await p.evaluate(() => {
-        const P = G.player, q = TH.openSpot(P.x - 900, P.y + 700, 30);
-        window.__q = { x: q[0], y: q[1] };
-        G.questMark = () => window.__q; Object.defineProperty(G, 'storyOn', { get: () => true, configurable: true });
-        Nav.tT = 0; Nav.tick(0);
-        return { q: !!Nav.q && Nav.q.pts.length > 1, wp: !!Nav.wp, wpTgt: Nav.wp && [Nav.wp.tx, Nav.wp.ty], qTgt: Nav.q && [Nav.q.tx, Nav.q.ty], wpPt: G.waypoint && [G.waypoint.x, G.waypoint.y] };
-      });
-      t.ok(r.q && r.wp, 'iki rota birden', r);
-      t.ok(r.wpTgt[0] === r.wpPt[0] && r.qTgt[0] !== r.wpPt[0], 'görev rotası kişisel hedefi değiştirmedi', r);
-      // hedefe yaklaşınca görev rotası kalkar
-      await p.evaluate(() => { TH.goto(window.__q.x + 40, window.__q.y); });
+    await t.step('görev rotası yok (hikâyenin görev listesi yok): haritada yalnız kişisel hedefin rotası çizilir', async () => {
       await tick();
-      t.ok(!(await p.evaluate(() => !!Nav.q)), 'görev hedefine yaklaşınca rota çizilmez');
-      await p.evaluate(() => { const P = G.player; TH.goto(P.x + 900, P.y - 700); });
-      await tick();
+      const r = await p.evaluate(() => ({ q: Nav.q, wp: !!Nav.wp, tgt: Nav.wp && [Nav.wp.tx, Nav.wp.ty], pt: G.waypoint && [G.waypoint.x, G.waypoint.y] }));
+      t.eq([r.q, r.wp], [null, true], 'tek rota'); t.eq(r.tgt, r.pt, 'kişisel hedefe');
     });
 
     await t.step('hedef ekranın dışındaysa kenarda yön oku ve uzaklık; içindeyse ok yok', async () => {

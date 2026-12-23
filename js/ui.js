@@ -1074,7 +1074,7 @@ const UI = {
       c.fillStyle = 'rgba(180,20,20,0.22)'; c.strokeStyle = 'rgba(200,30,30,0.7)'; c.lineWidth = 1.5;
       c.beginPath(); c.arc(lx, ly, G.law.radius / TS * z, 0, TAU); c.fill(); c.stroke();
     }
-    // rotalar: kişisel hedef (mor) ve görev (altın); gidiş yönünde kayan oklar, sıradaki dönüş (js/nav.js)
+    // rota: kişisel hedef (mor); gidiş yönünde kayan oklar, sıradaki dönüş (js/nav.js)
     Nav.radar(c, toR0, C, R, G.t);
     c.restore();
     // simgeler; edge: daire dışındaysa kadran bandında gösterilir
@@ -1672,7 +1672,7 @@ const UI = {
       c.lineWidth = 3; c.strokeStyle = 'rgba(232,218,184,0.45)'; c.strokeText(txt, x, y);
       c.fillStyle = 'rgba(60,40,20,0.5)'; c.fillText(txt, x, y);
     }
-    // rotalar: kişisel hedef (mor) ve görev (altın), yolları izler (js/nav.js)
+    // rota: kişisel hedef (mor), yolları izler (js/nav.js)
     Nav.map(c, toS);
     // aranma
     if (G.law.level > 0) { const [x, y] = toS(G.law.lastX, G.law.lastY); c.fillStyle = 'rgba(180,20,20,0.2)'; c.beginPath(); c.arc(x, y, G.law.radius / TS * M.zoom, 0, TAU); c.fill(); }

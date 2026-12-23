@@ -38,7 +38,7 @@ module.exports = {
         const parts = [{ mesh: model('ev', 90) }, { mesh: model('uzak', -90) }];
         const scene = { parts, tiles: { tex: R.tileTexture(new Uint8Array(4), 1, 1), rect: [0, 0, 1, 1] }, pal: D3.palette() };
         const cam = { c: 1, s: 0, st: 0.6, ct: 0.8, cx: 0, cz: 0, zc: 0, u: 0, w: 0 };
-        const view = { cam, ds: 1, lw: 128, lh: 96, shadows: 1 };
+        const view = { cam, ds: 1, lw: 128, lh: 96, shadows: 2 };
         const white = [1, 1, 1];
         const env = { sunDir: [1, 1, 0], sunK: 1, sunCol: white, sky: white, ground: white, ambK: 1, nightMul: 1 };
         const actor = (name, x) => {
@@ -51,14 +51,23 @@ module.exports = {
         const day = render();
         env.sunDir = [-1, 1, 0];
         const evening = render();
+        // düşük gölge: duran nesnelerin gölgesi önbellekte (kutudaki hepsi bir kez), sonraki karede yalnız canlılar çizilir
+        view.shadows = 1;
+        const first = render(), kept = render();
+        parts[0].cut = true; const cut = render(); parts[0].cut = false;
+        env.sunDir = [-1, 1.2, 0]; const sun = render();
         view.shadows = 0;
         const off = render();
         for (const a of [...parts, ...actors]) a.mesh.dispose();
         gl.deleteTexture(scene.tiles.tex);
-        return { day, evening, off, err: gl.getError() };
+        return { day, evening, first, kept, cut, sun, off, err: gl.getError() };
       });
       t.eq(r.day, ['ev', 'yakın', 'gölge', 'yakın'], 'ışık sağdan');
       t.eq(r.evening, ['uzak', 'yakın', 'uzak', 'yakın'], 'ışık soldan');
+      t.eq(r.first, ['ev', 'uzak', 'yakın', 'uzak', 'yakın'], 'düşük gölgede ilk kare: kutudaki duran nesneler ve gölgesi görünen canlılar');
+      t.eq(r.kept, ['yakın', 'uzak', 'yakın'], 'sonraki kare: duranların gölgesi önbellekten');
+      t.eq(r.cut, r.first, 'bina kesiti değişince yeniden çizilir');
+      t.eq(r.sun.slice(0, 2), ['ev', 'uzak'], 'güneş kayınca yeniden çizilir');
       t.eq(r.off, ['yakın'], 'gölge kapalı');
       t.eq(r.err, 0, 'WebGL hatası yok');
     });

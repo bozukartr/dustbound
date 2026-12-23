@@ -138,7 +138,7 @@ module.exports = {
         } finally { R.render = render; }
         const [scene, view, actors, lights, env, t] = args;
         const run = (dt, wheel, cam = view.cam) => {
-          R.render(scene, { ...view, cam, wheel, shadows: 1 }, actors, lights, { ...env, sunK: 1 }, t + dt);
+          R.render(scene, { ...view, cam, wheel, shadows: 2 }, actors, lights, { ...env, sunK: 1 }, t + dt);
           return R.stats.draws;
         };
         const full = run(0, true), cached = run(.05, true), expired = run(.16, true);

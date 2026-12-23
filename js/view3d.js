@@ -268,11 +268,12 @@
   /* lazy: yeni ağ kurulacaksa ve bu karede kurulan ağlar 3 ms'yi doldurduysa null (canlı bu karede çizilmez, sonraki
      karelerde kurulur). Kasabaya girince her kasabalının görünüşü ayrı ağ olduğundan onlarca ağ aynı karede kuruluyordu
      (70 ms'lik takılma); şimdi birkaç kareye yayılır. Oyuncunun kendi ağı hiç bekletilmez */
-  // yarım çözünürlükte (telefon) dünya birimi ekranda bir piksel: canlının ağı da sadedir. Sinematik hep ayrıntılısını kurar
+  // yarım çözünürlükte (telefon) dünya birimi ekranda bir piksel: canlının ve taşıtın ağı da sadedir (adının sonunda ~; elde
+  // taşınan alet ve silahınki değişmez, zaten hafiftir). Sinematik hep ayrıntılısını kurar
   const LIVING = /^(live|h|horse|an|car|train|hat)\|/;
   const simple = () => !!G.settings.hyRes && !S.hi && !(D3.film && D3.film.on);
   function meshFor(key, make, lazy) {
-    const lod = simple() ? (LIVING.test(key) ? 2 : 1) : 0;
+    const lod = simple() && LIVING.test(key) ? 2 : 0;
     if (lod) key += '~';
     let m = S.meshes.get(key);
     if (!m) {
@@ -2226,10 +2227,12 @@
      birikinti, dinamit yanığı, yere düşen şapka, şahin gölgesi) görünen alanın çevresindeki 1024 px'lik bir tuvale
      dünya koordinatıyla çizilir; 3B zemin bu dokudan okur (binaların ve canlıların arkasında kalan iz görünmez).
      Saniyede ~15 kez ya da pencere kayınca yenilenir. */
-  const DEC = { N: 1024, cv: null, ctx: null, x0: NaN, y0: NaN, t: 0, sig: -1, empty: false };
+  const DEC = { cv: null, ctx: null, x0: NaN, y0: NaN, t: 0, sig: -1, empty: false };
   function decals(g, sc, mx, my) {
-    const N = DEC.N;
-    if (!DEC.cv) { DEC.cv = document.createElement('canvas'); DEC.cv.width = DEC.cv.height = N; DEC.ctx = DEC.cv.getContext('2d'); }
+    // telefonun küçük görüntüsüne 640'lık tuval yeter (yüklenen bayt %60 az); büyük pencerede 1024
+    const N = Math.hypot(g.vw, g.vh / S.cam.st) + 128 <= 640 ? 640 : 1024, slow = Touch.on ? 1.8 : 1;
+    if (!DEC.cv) { DEC.cv = document.createElement('canvas'); DEC.ctx = DEC.cv.getContext('2d'); }
+    if (DEC.cv.width !== N) { DEC.cv.width = DEC.cv.height = N; DEC.x0 = NaN; DEC.empty = false; }
     const x0 = Math.round(mx / 64) * 64 - N / 2, y0 = Math.round(my / 64) * 64 - N / 2, now = performance.now();
     // 1024×1024'lük tuval her yenilemede baştan çizilip ekran kartına yüklenir (4 MB). Eskiden içerik olmasa da saniyede 15
     // kez yükleniyordu: şimdi çizilecek iz yoksa hiç (boş doku kalır), yalnız sönen izler varken saniyede 4, yeni iz düşünce
@@ -2240,7 +2243,7 @@
     const anim = FX.ripples.length > 0 || (wet && ((g.envCache && g.envCache.rain) || 0) > 0.2);
     const moved = x0 !== DEC.x0 || y0 !== DEC.y0, age = now - DEC.t;
     if (!busy && DEC.empty) return [x0 - sc.OX, y0 - sc.OZ, N, N];   // boş doku: kamera kaysa da boş
-    if (!moved && (age < 66 || (age < 250 && !anim && sig === DEC.sig && busy))) return [x0 - sc.OX, y0 - sc.OZ, N, N];
+    if (!moved && (age < 66 * slow || (age < 250 * slow && !anim && sig === DEC.sig && busy))) return [x0 - sc.OX, y0 - sc.OZ, N, N];
     DEC.t = now; DEC.x0 = x0; DEC.y0 = y0; DEC.sig = sig; DEC.empty = !busy;
     const c = DEC.ctx, C = g.cam, sv = [C.ox, C.oy, g.vw, g.vh];
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, N, N);
