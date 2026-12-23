@@ -223,7 +223,7 @@ const TaleSystems = {
     const [w, x, o] = n;
     if (w === '-') { K.t = window.__taleFast ? 0.02 : x; return; }
     const s = tSex(x), e = (K.ents && K.ents[w]) || (w !== 'N' ? K.e : null);
-    const vd = Audio_.voice(s, I18N.lang, { rev: 0 }) || 0, d = Math.max(vd ? vd + 0.35 : 0, vd ? 0 : this.taleDur(s));
+    const vd = Audio_.voice(s, I18N.lang, { rev: 0 }) || 0, d = vd && !window.__taleFast ? vd + 0.35 : this.taleDur(s);
     K.line = o || {}; K.t = d; UI.subtitle(this.taleName(w), s, d + 0.1);
     if (e && !e.dead) { Bubbles.add(e, '', d - 0.2, true); if (!e.anim && !e.mounted && chance(0.55)) this.setAnim(e, pick(['gesture', 'shrug', 'rub', 'point'])); }
   },
