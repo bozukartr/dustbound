@@ -1303,7 +1303,7 @@ const MGR_TRAITS = {
   trader: { n: 'Pazarlıkçı', d: 'Malı sıkı pazarlıkla alır: sipariş fiyatları %8 düşer.', buy: 0.92 },
   dear:   { n: 'Sevilen', d: 'Müşterinin adını bilir, hâlini sorar; dükkânın puanı daha çabuk yükselir.', charm: 0.12 },
 };
-const WAGON_PRICE = 130, WAGON_CAP = 8, BUILD_DAYS = 3;
+const WAGON_PRICE = 130, WAGON_CAP = 8, STAGE_CAP = 6, BUILD_DAYS = 3;
 const CAR_PRICE = 520, CAR_YEAR = 1912;   // ahırda otomobil satılmaya başladığı yıl
 /* Nakliyeciler: işe alınır, kendi arabasıyla toptancıdan işletmelere mal taşır */
 const HAUL_TRAITS = {

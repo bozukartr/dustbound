@@ -2524,7 +2524,7 @@ const GameSystems = {
       if (P.riding.kind === 'wagon' && P.riding.cargo) acts.push({ n: P.riding.stage ? Tr('Posta Çantasını Ara') : Tr('Yükü Ara'), hold: 1.2, fn: () => this.lootWagon(P.riding) });
       // at sırtında şerif ofisinin kapısına gelince eyerdeki suçluyu teslim et
       const h = P.riding;
-      if (h === this.horse && h.load.length) {
+      if ((h === this.horse || h.kind === 'wagon' && this.cargoWagon(h)) && h.load.length) {
         const off = W.buildings.find(b => b.type === 'sheriff' && !b.shut && dist2(b.door.x, b.door.y, P.x, P.y) < 60 * 60);
         if (off) for (const e of h.load) if (e.kind === 'npc') acts.push({ n: Tr`Şerife Teslim Et: ${e.name}`, fn: () => this.deliverToSheriff({ e, h }) });
       }
@@ -2544,7 +2544,7 @@ const GameSystems = {
     for (const e of this.ents) {
       if (e.hide || this.floorHid(e)) continue;
       if (e.remove || e.fall) continue;   // eyerden düşen kişiyle o yarım saniyede etkileşim yok
-      const d = e.kind === 'wagon' ? Math.min(dist(P.x, P.y, e.x, e.y), dist(P.x, P.y, e.bx, e.by))   // arabanın gövdesi atların arkasında
+      const d = e.kind === 'wagon' ? Math.min(dist(P.x, P.y, e.x, e.y), dist(P.x, P.y, e.bx, e.by), dist(P.x, P.y, e.bx - Math.cos(e.bang) * 12, e.by - Math.sin(e.bang) * 12))   // arabanın gövdesi atların arkasında; arkasından da yetişilir
         : e.type === 'wreck' ? this.wrReach(e) : dist(P.x, P.y, e.x, e.y);   // yan yatmış araba: gövdenin boyunca
       if (d > (R || (e.held ? 50 : e.mounted ? 40 : 30))) continue;   // atlının atı uzun: yanındaki yayaya biraz daha uzaktan yetişir
       ck = e;

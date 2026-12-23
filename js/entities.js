@@ -99,14 +99,15 @@ const ActorMotion = {
   tracks: new WeakMap(),
   lootDuration: 1.25,
   ease(q) { q = clamp(q, 0, 1); return q * q * (3 - 2 * q); },
+  // Bir tam adım çiftinin boyu. Koşuda (hız 1'in üstünde) adım uzar: yalnızca tempo artsaydı ayaklar yerde kayardı.
   stride(speed, horse) {
-    return horse ? 32 + 22 * this.ease(speed / 2.6) : 13 + 8 * this.ease(speed);
+    return horse ? 32 + 22 * this.ease(speed / 2.6) : 13 + 8 * this.ease(speed) + 10.5 * this.ease((speed - 1) / 0.4);
   },
   sample(owner, slot, t, x, y, ang, st, scale = 1) {
     let slots = this.tracks.get(owner);
     if (!slots) this.tracks.set(owner, slots = Object.create(null));
     const horse = slot.startsWith('horse'), animal = slot === 'animal';
-    const speed = clamp(st.mv || 0, 0, horse ? 3 : 1.4);
+    const speed = clamp(st.mv || 0, 0, horse ? 3 : 1.52);
     const seated = st.sit !== undefined, low = seated || st.riding || st.kneel || st.lying || st.dead;
     const target = low ? 0 : speed;
     let m = slots[slot];
@@ -120,7 +121,7 @@ const ActorMotion = {
       const follow = (a, b, hz) => b + (a - b) * Math.exp(-dt * hz);
       const dx = x - m.x, dy = y - m.y, distance = Math.hypot(dx, dy);
       // Dönüş kısa yayı izler. Ani yön değişiminde gövdeyi ayaklar taşır.
-      const da = angDiff(m.ang, ang), limit = (horse ? 4.8 : animal ? 7 : 12) * dt;
+      const da = angDiff(m.ang, ang), limit = (horse ? 4.8 : animal ? 7 : 16) * dt;
       const step = st.aim || st.dead || st.lying || st.riding ? da : clamp(da, -limit, limit);
       m.ang += step;
       m.turn = follow(m.turn, clamp(step / dt / (horse ? 1.8 : 4), -1, 1), 14);
@@ -282,6 +283,10 @@ const MOVE_OFFS = [0.35, 0.7, 1.05, 1.4, 1.57];   // engelin çevresinden kayark
 const UNPIN_R = [1.5, 3, 4.5, 6, 8, 10, 12.5], UNPIN_A = [0, 0.4, 0.8, 1.2, 1.6];   // katıya gömülü gövdeyi çıkarırken denenen uzaklık ve sapmalar (Ent.unpin)
 
 /* ---------------- At ---------------- */
+/* Atın dayanıklılığı (saniyede puan). RUN: dörtnalda tükenen (bağ düzeyi başına BOND, yolda ROAD, binicilik ve başarım
+   azaltır); tırısta, adımda ve dururken dolan. Tükenen at sürünmez: soluklanır, dayanıklılığı BLOWN payına dolana dek
+   tırısta gider, dörtnala kalkmaz (h.blown) */
+const HORSE_STA = { RUN: 3.4, BOND: 0.06, ROAD: 0.8, TROT: 6, WALK: 9, REST: 14, BLOWN: 0.25 };
 class Horse extends Ent {
   constructor(x, y, breed, opts = {}) {
     super(x, y);
@@ -370,7 +375,8 @@ class Horse extends Ent {
     }
     this.mv = this.spd / 60;
     this.phase += dt * (4 + this.spd * 0.09);
-    this.sta = Math.min(this.maxSta, this.sta + dt * 6);
+    this.sta = Math.min(this.maxSta, this.sta + dt * (this.spd > 60 ? HORSE_STA.TROT : HORSE_STA.REST));
+    if (this.blown && this.sta >= this.maxSta * HORSE_STA.BLOWN) this.blown = false;
     Juice.idle(this, dt, this.spd > 3 || this.state !== 'idle');
   }
   /* Çağrılan atın gideceği yön (rota izleme). Kasabada sokaklardan (TownPath), dışarıda kaya, ağaç, çit ve suyun
@@ -627,7 +633,7 @@ class Player extends Ent {
   mount(h, instant) {
     if (h.dead || this.mountAnim) return;
     if (this.carry && h.motor) { UI.feed(Tr('Omzundaki yükle direksiyona geçemezsin. Önce yükü bırak.'), 'warn'); return; }
-    if (this.carry && !(h.mine ? G.stowOnWagon(h) : G.stowOnHorse(h))) return;
+    if (this.carry && !(h.kind === 'wagon' ? G.stowOnWagon(h) : G.stowOnHorse(h))) return;
     this.riding = h; h.rider = this; h.state = 'idle';
     this.crouch = false; h.spd *= 0.3; h.back = false;
     // otomobilde yön gövdeye oturur (yolda sürüklenen gövdenin açısı ön noktanınkinden biraz farklı olabilir)
@@ -1046,12 +1052,20 @@ class Player extends Ent {
     // zehirliyken hafif sendeleme (sarhoşluktan yumuşak, en çok ~11°)
     if (this.poison > 0) { const w = (Math.sin(G.t * 1.9) + Math.sin(G.t * 0.73 + 1.3)) * 0.1 * (0.5 + 0.5 * this.poisonK); const c = Math.cos(w), s = Math.sin(w); const nx = dx * c - dy * s; dy = dx * s + dy * c; dx = nx; }
     if (dx || dy) speed *= G.slopeMul(this.x, this.y, Math.atan2(dy, dx));   // yokuş yukarı yavaş, aşağı biraz hızlı
-    // Hız bir anda değişmez: kalkışta yumuşak ivmelenme, koşuya geçerken daha ağır hızlanma,
-    // bırakınca kısa bir yavaşlama; yön değişirken gövde biraz süzülür (ağırlık hissi)
-    const tvx = dx * speed, tvy = dy * speed, cur = Math.hypot(this.vx, this.vy), tgt = Math.hypot(tvx, tvy);
-    const rate = tgt < cur - 1 ? (tgt < 1 ? 9 : 6) : (cur > 62 ? 2.6 : 6.5);
-    const kk = 1 - Math.exp(-dt * rate);
-    this.vx += (tvx - this.vx) * kk; this.vy += (tvy - this.vy) * kk;
+    // Hızın büyüklüğü bir anda değişmez: kalkışta yumuşak ivmelenme, koşuya geçerken daha ağır hızlanma, bırakınca kısa bir
+    // yavaşlama (ağırlık hissi). Yönü ise ayakların bastığı yere döner: sağa sola kırınca eski yöndeki hız yana süzülmez,
+    // gövdeyle birlikte yeni yöne çevrilir (keskin dönüş koşudan biraz yer); geri dönüşte önce topuk basılır, sonra yeni
+    // yöne çıkılır. Yüzerken su kaydırır: dönüş ve duruş yumuşak kalır
+    const tvx = dx * speed, tvy = dy * speed, tgt = Math.hypot(tvx, tvy), swim = G.world.waterDepth(this.x, this.y) > 10;
+    let cur = Math.hypot(this.vx, this.vy), va = Math.atan2(this.vy, this.vx), plant = false;
+    if (tgt > 1) {
+      const ta = Math.atan2(tvy, tvx), off = angDiff(va, ta);
+      if (cur < 14) va = ta;
+      else if (Math.abs(off) > 2 && !swim) { cur *= Math.exp(-dt * 22); plant = true; }
+      else { const r = off * (1 - Math.exp(-dt * (swim ? 5 : 18))); va += r; cur *= Math.exp(-0.16 * Math.abs(r)); }
+    }
+    if (!plant) cur += (tgt - cur) * (1 - Math.exp(-dt * (tgt < cur - 1 ? (tgt < 1 ? (swim ? 5 : 11) : 6) : cur > 62 ? 3 : 6.5)));
+    this.vx = Math.cos(va) * cur; this.vy = Math.sin(va) * cur;
     if (tgt === 0 && Math.hypot(this.vx, this.vy) < 1.5) this.vx = this.vy = 0;
     const ox = this.x, oy = this.y;
     this.move(this.vx * dt, this.vy * dt);
@@ -1066,7 +1080,7 @@ class Player extends Ent {
     this.mv = vs / 58;
     if (vs > 4) {
       this.phase += dt * vs * 0.2;
-      if (!this.aiming && !this.rsAim) this.ang = turnTo(this.ang, mv.m > 0.1 ? Math.atan2(mv.y, mv.x) : Math.atan2(this.vy, this.vx), dt * 12);
+      if (!this.aiming && !this.rsAim) this.ang = turnTo(this.ang, mv.m > 0.1 ? Math.atan2(mv.y, mv.x) : Math.atan2(this.vy, this.vx), dt * 16);
       this.stepT -= dt * vs;
       if (this.stepT <= 0) {
         this.stepT = 22;
@@ -1098,7 +1112,8 @@ class Player extends Ent {
     // frendir; durunca basılı tutulursa at (araba) geri geri gider (h.back). Kol analoğu mutlak yöndür: at analoğun
     // gösterdiği yöne döner, eğim hızı belirler. urge: binici atı sürüyor (dörtnaldan sert duruşta şahlanma için)
     let urge = false, brake = false, gal = false;
-    const wantGal = I.down('sprint') && h.sta > 2;
+    if (h.blown && h.sta >= h.maxSta * HORSE_STA.BLOWN) h.blown = false;
+    const wantGal = I.down('sprint') && !h.blown;
     if (mv.kb && mv.m > 0.1) {
       const fwd = mv.y < -0.1 ? 1 : mv.y > 0.1 ? -1 : 0, turn = mv.x > 0.1 ? 1 : mv.x < -0.1 ? -1 : 0;
       // dönüş hızı: dörtnalda geniş, adımda ve tırısta keskin, dururken yerinde; araba daha ağır döner
@@ -1111,7 +1126,7 @@ class Player extends Ent {
     } else if (mv.m > 0.1) {
       if (h.back && h.spd > 2) brake = true;
       else {
-        h.back = false; urge = true; gal = mv.spd !== undefined ? mv.spd > 92 * B.spd && h.sta > 2 : wantGal;
+        h.back = false; urge = true; gal = mv.spd !== undefined ? mv.spd > 92 * B.spd && !h.blown : wantGal;
         const want = Math.atan2(mv.y, mv.x);
         h.ang += angDiff(h.ang, turnTo(h.ang, want, (h.spd > 130 ? 2.4 : 3.6) * dt));
         const align = Math.max(0, Math.cos(angDiff(h.ang, want)));
@@ -1120,11 +1135,17 @@ class Player extends Ent {
       }
     }
     this.galloping = gal;
-    if (gal && mv.spd === undefined) { h.sta = Math.max(0, h.sta - dt * 9 * (G.hasPerk('rider') ? 0.75 : 1) * (1 - riding * 0.03)); }
-    else h.sta = Math.min(h.maxSta, h.sta + dt * (urge ? 4 : 7));
+    const t = G.world.tileAtPx(h.x, h.y);
+    if (gal && mv.spd === undefined) {
+      const ease = (G.hasPerk('rider') ? 0.75 : 1) * (1 - riding * 0.03) * (1 - HORSE_STA.BOND * ((h.bondLv || 1) - 1)) * (t === T.ROAD || t === T.BRIDGE || isStoneT(t) ? HORSE_STA.ROAD : 1);
+      h.sta = Math.max(0, h.sta - dt * HORSE_STA.RUN * ease);
+      if (h.sta <= 0 && !h.blown) {
+        h.blown = true;
+        if (h.kind === 'horse') G.hintOnce('horseblown', Tr`${h.name} soluksuz kaldı: tırısta kendini toparlar, sonra yeniden dörtnala kalkar. Yolda ve aranızdaki <b>bağ</b> güçlendikçe daha geç yorulur; durunca çabuk dinlenir.`, 8);
+      }
+    } else h.sta = Math.min(h.maxSta, h.sta + dt * (h.spd > 70 ? HORSE_STA.TROT : h.spd > 8 ? HORSE_STA.WALK : HORSE_STA.REST));
     if (this.aiming) target = Math.min(target, 70);
-    if (h.load && h.load.length) target *= 1 - 0.035 * G.loadWeight(h.load);
-    if (h.sta < 5) target = Math.min(target, 60);
+    if (h.load && h.load.length) target *= 1 - (h.kind === 'wagon' ? 0.012 : 0.035) * G.loadWeight(h.load);
     // ivme de bir anda değişmez: kalkışta yavaş başlar, hız oturdukça açılır, hedefe yaklaşırken söner; frende daha sert
     const want = clamp((target - h.spd) * 2, brake ? -260 : -160, target > h.spd ? (h.spd < 40 ? 80 : 100) : 0);
     h.acc = (h.acc || 0) + (want - (h.acc || 0)) * (1 - Math.exp(-dt * (want < (h.acc || 0) ? 6 : 4.5)));
@@ -1134,7 +1155,7 @@ class Player extends Ent {
     if (h.spd > 120) h.brk = true;
     else if (urge && h.spd < 90) h.brk = false;
     if (h.brk && !urge && h.spd < 25) { h.brk = false; if (Math.random() < 0.6) Juice.rear(h); }
-    const t = G.world.tileAtPx(h.x, h.y), dir = h.back ? -1 : 1;
+    const dir = h.back ? -1 : 1;
     const sl = (isWaterT(t) ? h.slow() : t === T.SWAMP || t === T.MUD ? 0.8 : t === T.SNOW ? 0.85 : (t === T.ROAD || isStoneT(t) ? 1.05 : 1)) * (h.spd > 1 ? G.slopeMul(h.x, h.y, h.back ? h.ang + Math.PI : h.ang) : 1);
     const vx = Math.cos(h.ang) * h.spd * sl * dt * dir, vy = Math.sin(h.ang) * h.spd * sl * dt * dir;
     const ox = h.x, oy = h.y;
@@ -2315,7 +2336,7 @@ class Train {
         this.spd = Math.min(this.spd, Math.sqrt(Math.max(0, 2 * 70 * (ob.d - 19 * TRAIN_K - 5))));   // mahmuzun ucu engelden önce durur
         this.blockT = (this.blockT || 0) + dt;
         // uzun süre kıpırdamayan, görünmeyen NPC arabası: yoluna gitmiş sayılır (sonsuz bekleyiş olmasın)
-        if (this.blockT > 25 && !ob.o.mine && !ob.o.keep && !ob.o.rider && !G.onScreen(ob.o.x, ob.o.y, 60)) { ob.o.remove = true; this.blockT = 0; }
+        if (this.blockT > 25 && !ob.o.mine && !ob.o.keep && !ob.o.loaded && !ob.o.rider && !G.onScreen(ob.o.x, ob.o.y, 60)) { ob.o.remove = true; this.blockT = 0; }
         if (!(this.honkT > 0)) {
           this.honkT = 6;
           if (this.pos[0] && dist(G.player.x, G.player.y, this.pos[0][0], this.pos[0][1]) < 600) Audio_.train();

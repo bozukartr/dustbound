@@ -22,7 +22,7 @@ const CarrySystems = {
     if (e.kind === 'animal') return e.dead ? Tr`${e.def.n} Leşi` : Tr`${e.def.n} (bağlı)`;
     return e.name;
   },
-  /* Bu büyüklükteki bir hayvan omuza alınamaz; önce derisi yüzülür */
+  /* Bu büyüklükteki bir hayvan omuza alınamaz: derisi yüzülür ya da yanındaki arabaya çekilir (hoistOnWagon) */
   heavyCarcass(a) { return a.def.len >= 16; },
   isEvidence(e) { return e.kind === 'npc' && e.dead && e.evidence; },
   isBountyTarget(e) { const B = this.activeBounty; return !!(B && e.kind === 'npc' && e.bountyId === B.id); },
@@ -87,9 +87,16 @@ const CarrySystems = {
     if (P.carry) out.push({ e: P.carry, h: null });
     const h = this.nearHorse();
     if (h) for (const e of h.load) out.push({ e, h });
-    // yakındaki kendi yük arabanın kasasındakiler (sandıklar ayrı: işletmeye teslim)
-    const w = this.myWagon;
-    if (w && !w.remove && w.load && w.load.length && dist(w.bx, w.by, P.x, P.y) < 300) for (const e of w.load) out.push({ e, h: w });
+    // yakındaki yüklü arabalardakiler: kendi yük araban ve ele geçirdiğin yük ya da posta arabası (sandıklar ayrı:
+    // işletmeye teslim)
+    for (const w of this.ents) if (w.kind === 'wagon' && w.load && w.load.length && this.cargoWagon(w) && dist2(w.bx, w.by, P.x, P.y) < 300 * 300) for (const e of w.load) out.push({ e, h: w });
+    return out;
+  },
+  /* Dünyada yatmayan, bir yere yüklenmiş her şey: omuz, eyer, arabalar */
+  stowedAll() {
+    const P = this.player, h = this.horse, out = P && P.carry ? [P.carry] : [];
+    if (h && h.load) out.push(...h.load);
+    for (const w of this.ents) if (w.kind === 'wagon' && !w.remove && w.load && w.load.length) out.push(...w.load);
     return out;
   },
   takeCarried(it) {
@@ -294,9 +301,10 @@ const CarrySystems = {
     if (shop && e.kind !== 'npc') { const v = this.loadValue(e, shop.def.shop); if (v > 0) acts.push({ n: Tr`Sat (${fmtMoney(v)})`, fn: () => this.sellCarried(shop.def.shop, { e, h: null }) }); }
     if (e.kind === 'crate') this.bizCarryActions(e, acts);
     if (e.kind === 'crate' && e.wreck) this.wrCarryActs(e, acts);   // devrilmiş arabanın sandığı (js/roadevents.js)
-    // kendi yük arabanın herhangi bir yanında (arkası, yanları, atlar): her yük kasaya konur
-    const w = this.myWagonReach(P.x, P.y);
-    if (w) acts.push({ n: Tr`Arabaya Yükle (${this.wagonUsed(w)}/${WAGON_CAP})`, fn: () => this.stowOnWagon(w) });
+    // sürücüsüz bir yük ya da posta arabasının herhangi bir yanında (arkası, yanları, atlar): her yük kasaya (posta
+    // arabasında arka bagaja) konur
+    const w = this.wagonReach(P.x, P.y);
+    if (w) acts.push({ hintId: 'stow.wagon', n: Tr`Arabaya Yükle (${this.wagonUsed(w)}/${this.wagonCap(w)})`, fn: () => this.stowOnWagon(w) });
     const h = this.horse;
     if (h && !h.dead && dist(h.x, h.y, P.x, P.y) < 34) acts.push({ hintId: 'stow.horse', n: Tr`${h.name} Atına Yükle`, fn: () => this.stowOnHorse(h) });
     if (e.dead || e.kind === 'animal') {
@@ -312,6 +320,12 @@ const CarrySystems = {
   carryableActions(e, add, d) {
     const P = this.player;
     const take = { n: Tr('Omzuna Al'), fn: () => this.pickUp(e) };
+    // iri hayvan omza sığmaz; yanında yük konabilen bir araba varsa doğrudan ona çekilir
+    const lift = () => {
+      if (!this.heavyCarcass(e)) return take;
+      const w = this.wagonReach(e.x, e.y, 34 + e.def.len * 0.5);
+      return w ? { n: Tr`Arabaya Yükle (${this.wagonUsed(w)}/${this.wagonCap(w)})`, fn: () => this.hoistOnWagon(w, e) } : null;
+    };
     if (e.kind === 'pelt' || e.kind === 'crate') {
       const acts = [take];
       // devrilmiş arabadan saçılan sandık: açılıp yağmalanabilir (js/roadevents.js)
@@ -330,12 +344,12 @@ const CarrySystems = {
       return true;
     }
     if (e.kind === 'animal' && !e.dead && e.state === 'tied') {
-      add(e.x, e.y, Tr`${e.def.n} (bağlı)`, [{ n: Tr('Kes'), hold: 0.8, kneel: 'work', fn: () => e.hurt(9999, 'player', 'knife') }, { n: Tr('Serbest Bırak'), hold: 0.6, kneel: 'work', fn: () => e.freeUp() }], 2, this.heavyCarcass(e) ? null : take);
+      add(e.x, e.y, Tr`${e.def.n} (bağlı)`, [{ n: Tr('Kes'), hold: 0.8, kneel: 'work', fn: () => e.hurt(9999, 'player', 'knife') }, { n: Tr('Serbest Bırak'), hold: 0.6, kneel: 'work', fn: () => e.freeUp() }], 2, lift());
       return true;
     }
     if (e.kind === 'animal' && e.dead && !e.skinned) {
       const acts = [{ n: Tr('Derisini Yüz'), hold: 1.3, kneel: 'work', fn: () => this.skin(e) }];
-      add(e.x, e.y, e.def.n + Tr(' Leşi'), acts, 0, this.heavyCarcass(e) ? null : take);
+      add(e.x, e.y, e.def.n + Tr(' Leşi'), acts, 0, lift());
       return true;
     }
     if (e.kind !== 'npc') return false;
@@ -410,13 +424,13 @@ const CarrySystems = {
   serCarry(e) {
     if (e.kind === 'crate') return { k: 'crate', g: e.g };
     if (e.kind === 'pelt') return { k: 'pelt', id: e.id, q: e.q };
-    if (e.kind === 'animal') return { k: 'animal', type: e.type, male: e.male, look: e.look, legend: e.legend || undefined };
+    if (e.kind === 'animal') return { k: 'animal', type: e.type, male: e.male, look: e.look, legend: e.legend || undefined, live: e.dead ? undefined : 1, tieT: e.dead ? undefined : e.tieT };
     return { k: 'npc', role: e.role, name: e.name, look: e.look, dead: e.dead, state: e.state, tieT: e.tieT, money: e.money, weapon: e.weapon, looted: e.looted, bountyId: e.bountyId || null, quest: e.quest || null, evidence: !!e.evidence, hostile: e.hostile, assaulted: !!e.assaulted };
   },
   deserCarry(d) {
     if (d.k === 'crate') return new Crate(0, 0, d.g);
     if (d.k === 'pelt') return new Pelt(0, 0, d.id, d.q || 1);
-    if (d.k === 'animal') { const a = new Animal(0, 0, d.type); a.dead = true; a.state = 'dead'; a.hp = 0; a.male = d.male; if (d.look) a.look = d.look; if (d.legend && LEGENDS[d.legend]) { this.legendApply(a, d.legend); a.keep = true; } return a; }
+    if (d.k === 'animal') { const a = new Animal(0, 0, d.type); a.dead = true; a.state = 'dead'; a.hp = 0; a.male = d.male; if (d.look) a.look = d.look; if (d.legend && LEGENDS[d.legend]) { this.legendApply(a, d.legend); a.keep = true; } if (d.live) { a.dead = false; a.state = 'tied'; a.hp = a.maxHp; a.tieT = d.tieT || 120; } return a; }
     const n = new NPC(0, 0, d.role, { name: d.name, look: d.look, hostile: d.hostile, weapon: d.weapon, money: d.money });
     n.looted = d.looted; n.evidence = d.evidence; n.assaulted = d.assaulted;
     if (d.bountyId) { n.bountyId = d.bountyId; n.keep = true; }
@@ -438,8 +452,7 @@ const CarrySystems = {
   noteBountyState() {
     const B = this.activeBounty;
     if (!B || B.done) return;
-    const P = this.player, own = (P.carry ? [P.carry] : []).concat(this.horse ? this.horse.load : []);
-    if (own.some(e => e.bountyId === B.id)) { B.status = 'carried'; return; }
+    if (this.stowedAll().some(e => e.bountyId === B.id)) { B.status = 'carried'; return; }
     const t = this.ents.find(e => e.kind === 'npc' && e.bountyId === B.id && !e.remove);
     if (t) {
       if (t.dead) { B.status = 'dead'; B.bx = t.x; B.by = t.y; }

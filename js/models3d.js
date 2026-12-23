@@ -1721,16 +1721,31 @@
     if (ripe) { m.set({ mat: MAT.STRAW }); for (let k = 0; k < 4; k++) m.ell(x - 5 + k * 3.4, y + 6.4, z + (rng() - 0.5) * 2, 0.9, 1.3, 0.9, C('#e0c050'), { nu: 5, nv: 3 }); }
     m.set({ wind: 0, flags: 0 });
   };
-  // araba gövdesi: yük arabası açık kasa; posta arabası kapalı kabin (col: gövde rengi)
+  // posta arabasının arka bagajı (x0 arka .. x1 kabin, y taban, top yığılabileceği en üst) ve tavanı (rx0..rx1, ry)
+  P3.STAGE = { x0: -13.2, x1: -5.2, y: 8.6, top: 22.5, rx0: -4.6, rx1: 8.2, ry: 23.2 };
+  // araba gövdesi: yük arabası açık kasa; posta arabası kapalı kabin, arkada bagaj (col: gövde rengi)
   P3.wagon = (m, x, y, z, ang, col, stage, noPole, rolling = false) => {
     m.set({ mat: MAT.PLANKH, wind: 0, flags: 0, bone: 0 });
     m.push(M4.mul(M4.translate(x, y, z), M4.rotY(-ang)));
     const w = C(col || '#7a5836'), d = shade(w, -0.28);
     m.box(0, 7, 0, 12, 1.0, 5.5, w);
     if (stage) {
-      m.box(-1, 15, 0, 9, 7.2, 5.2, w, { top: shade(w, -0.35) });
-      m.set({ mat: MAT.GLASS }); for (const sd of [-1, 1]) m.box(-1, 17, sd * 5.25, 4, 2.4, 0.1, C('#3a4a54'));
-      m.set({ mat: MAT.SOLID }); m.box(-1, 22.6, 0, 9.6, 0.6, 5.8, C('#2a2420')); m.box(10, 11, 0, 2, 1.5, 4.5, d);
+      const B = P3.STAGE, iron = C('#2a2420'), hide = C('#4a3020');
+      m.box(1.8, 15, 0, 6.8, 7.2, 5.2, w, { top: shade(w, -0.35) });
+      m.set({ mat: MAT.GLASS }); for (const sd of [-1, 1]) m.box(1.8, 17, sd * 5.25, 3.2, 2.4, 0.1, C('#3a4a54'));
+      m.set({ mat: MAT.SOLID }); m.box(1.8, 22.6, 0, 7.4, 0.6, 5.8, iron); m.box(10, 11, 0, 2, 1.5, 4.5, d);
+      // arka bagaj: kabinin ardında yük tablası, alçak arka tahta; tavan köşesinden tablaya inen deri kayışlar
+      m.set({ mat: MAT.PLANKH });
+      m.box((B.x0 + B.x1) / 2, B.y - 0.6, 0, (B.x1 - B.x0) / 2 + 0.3, 0.6, 5.4, d);
+      m.box(B.x0 - 0.1, B.y + 0.9, 0, 0.35, 1.1, 5.4, w);
+      m.set({ mat: MAT.SOLID });
+      for (const sd of [-1, 1]) {
+        m.tube([B.x1 - 0.2, 21.6, sd * 5], [B.x0, B.y + 1.6, sd * 5.2], 0.22, 0.22, hide, { seg: 4 });
+        m.tube([B.x0, B.y - 0.8, sd * 4.6], [B.x1 - 1.5, 5.2, sd * 4], 0.3, 0.3, iron, { seg: 4 });
+      }
+      // tavan korkuluğu
+      for (const sd of [-1, 1]) m.box(1.8, 24.3, sd * 5.5, 7.2, 0.16, 0.16, iron);
+      for (const ex of [-5.2, 8.8]) { m.box(ex, 24.3, 0, 0.16, 0.16, 5.5, iron); for (const sd of [-1, 1]) m.box(ex, 23.7, sd * 5.5, 0.2, 0.7, 0.2, iron); }
     } else {
       m.box(0, 9.5, -5.2, 12, 2.4, 0.4, d); m.box(0, 9.5, 5.2, 12, 2.4, 0.4, d); m.box(-11.7, 9.5, 0, 0.4, 2.4, 5.2, d); m.box(11.7, 9.5, 0, 0.4, 2.4, 5.2, d);
       m.box(8.6, 10.2, 0, 1.4, 0.4, 4.9, w, { top: shade(w, 0.12) });   // sürücü oturağı (yanlara oturur)

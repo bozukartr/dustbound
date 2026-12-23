@@ -209,8 +209,10 @@
           // 2D çizimin kasadaki yükleri (Spr.carried) atılır: kasada 3B yerleriyle (yuvasıyla) aşağıda eklenir
           for (let i = S.cap.length - 1; i >= 0 && i >= S.capMark; i--) if (S.cap[i].k === 'load' && S.cap[i].by === e) S.cap.splice(i, 1);
           S.cap.push({ k: 'wagon', e, M: null, x: e.bx, y: e.by, ang: e.bang, col: e.body, stage: e.stage, cab: e.cab });
-          if (e.crates) e.crates.forEach((g, k) => S.cap.push({ k: 'load', M: null, it: { kind: 'crate', g }, by: e, slot: k }));
-          if (e.load && (e.mine || e.open)) e.load.forEach((it, j) => S.cap.push({ k: 'load', M: null, it, by: e, slot: (e.crates ? e.crates.length : 0) + j }));
+          if (e.loaded) {
+            const L = wagonItems(e), at = e.stage ? stageSpots(L) : bedSpots(L);
+            L.forEach((it, k) => S.cap.push({ k: 'load', M: null, it, by: e, at: at[k] }));
+          }
         }
         // devrilmiş yük arabası (js/roadevents.js): gövde 3B model, koşumlu atları yakalandı
         if (e.kind === 'prop' && e.type === 'wreck') { rec.log.length = mark; S.cap.push({ k: 'wreck', M: null, x: e.x, y: e.y, ang: e.ang, col: e.col, side: e.side || 1 }); }
@@ -326,6 +328,36 @@
   }
   // hayvan ölçüleri (js/fauna3d.js buildAnimal ile aynı): boy, en, gövde merkezinin yüksekliği, gövde yarıçapı, bacak
   const animalDims = D3.animalDims;
+  /* Arabadaki yükler ve yerleri (P3.wagon yerel ölçüsü). bedSpots: açık kasa, dört sıra ve iki yan; iri hayvan iki yer
+     kaplar, ortaya boyuna yatar. stageSpots: posta arabasının arka bagajında kat kat (küçükler yan yana, uzunlar enine),
+     bagaj kabin boyuna ulaşınca tavanda sıra sıra */
+  const wagonItems = (w) => (w.crates || []).map(g => ({ kind: 'crate', g })).concat(w.load);
+  function bedSpots(L) {
+    let k = 0;
+    return L.map((it) => {
+      const big = it.kind === 'animal' && G.heavyCarcass(it);
+      if (big && k & 1) k++;
+      const r = Math.min(3, k >> 1), at = { X: -8.85 + r * 5.9 + (big ? 1 : 0), Z: big ? 0 : k & 1 ? 2.35 : -2.35, y: 8 };
+      k += big ? 2 : 1;
+      return at;
+    });
+  }
+  function stageSpots(L) {
+    const B = P3.STAGE, X = (B.x0 + B.x1) / 2;
+    let y = B.y, h = 0, half = false, rx = B.rx0, roof = false, rd = 0;
+    return L.map((it) => {
+      const D = it.kind === 'animal' ? animalDims(it.def || {}, it.type) : null;
+      const small = it.kind === 'crate' || it.kind === 'pelt' || D && D.L * 0.55 < 5.4;
+      const ih = it.kind === 'crate' ? P3.goodsH(it.g)[1] * 1.4 : it.kind === 'pelt' ? P3.peltR(it.big) * 1.5 : it.kind === 'npc' ? 2.9 : D.W * 0.55;
+      const deep = it.kind === 'npc' ? 5 : it.kind === 'animal' ? Math.max(4, (D.yb + D.bodyR) * 0.4) : 5;
+      if (small && half) { half = false; h = Math.max(h, ih); return { X: roof ? rx + rd / 2 : X, Z: 2.5, y: roof ? B.ry : y }; }
+      // yeni kat (bagaj) ya da yeni sıra (tavan)
+      if (!roof) { y += h; h = ih; if (y + ih > B.top && y > B.y) { roof = true; rd = deep; } }
+      else { rx = Math.min(rx + rd, B.rx1 - 3); rd = deep; }
+      half = small;
+      return { X: roof ? rx + rd / 2 : X, Z: small ? -2.5 : 0, y: roof ? B.ry : y, q: small ? 0 : 1 };
+    });
+  }
   function animalMesh(a, lazy = false) {
     const d = a.def || ANIMALS[a.type] || ANIMALS.wolf;
     const col = a.skinned ? '#9a3a2a' : d.col;
@@ -445,13 +477,15 @@
         if (it.kind === 'crate') M = M4.mul(M4.translate(X, fz(it.x, it.y) + P3.goodsH(it.g)[1] * 1.2, Z), M4.mul(M4.rotY(-(it.ang || 0)), M4.scale(1.2, 1.2, 1.2)));
         else M = M4.mul(M4.translate(X, fz(it.x, it.y) + P3.peltR(it.big), Z), M4.rotY(Math.PI / 2 - (it.ang || 0)));
       } else if (by.kind === 'wagon') {
-        // kasada: sekiz yer (dört sıra, iki yan); sandık dik, post rulo, leş yan yatmış, ceset sırtüstü (boyuna)
-        const k = c.slot, X = -8.85 + (k >> 1) * 5.9, Z = k & 1 ? 2.35 : -2.35, bed = 8;
+        // kasada (bedSpots) ya da posta arabasının arka bagajında (stageSpots): sandık dik, post rulo, leş yan yatmış,
+        // ceset sırtüstü. q: enine (arka bagajda ve tavanda) yatırılan
+        const { X, Z, y: bed, q } = c.at;
         let A;
         if (it.kind === 'crate') { const s = 0.7; A = M4.mul(M4.translate(X, bed + P3.goodsH(it.g)[1] * s, Z), M4.mul(M4.rotY(Math.PI / 2), M4.scale(s, s, s))); }
         else if (it.kind === 'pelt') { const s = 0.75; A = M4.mul(M4.translate(X, bed + P3.peltR(it.big) * s, Z), M4.mul(M4.rotY(Math.PI / 2), M4.scale(s, s, s))); }
         else if (it.kind === 'npc') { const s = 0.55; A = M4.mul(M4.translate(X + 12 * s, bed + 2.65 * s, Z), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(s, s, s))); style = 'lie'; }
         else { const s = 0.55, D = animalDims(it.def || {}, it.type); A = M4.mul(M4.translate(X, bed + D.W * 0.5 * s, Z), M4.mul(M4.scale(s, s, s), M4.mul(M4.rotX(Math.PI / 2), M4.translate(0, -D.yb, 0)))); style = 'yoke'; }
+        if (q) A = M4.mul(M4.translate(X, 0, Z), M4.mul(M4.rotY(Math.PI / 2), M4.mul(M4.translate(-X, 0, -Z), A)));
         M = M4.mul(wagonFrame(K, by), M4.mul(M4.scale(WAGON_K, WAGON_K, WAGON_K), A));
       } else {
         const HB = K.hb.get(by);

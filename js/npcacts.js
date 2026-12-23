@@ -321,7 +321,9 @@ const NpcActs = {
         if (r !== 'moving') {
           // arabaya biner: yeniden sürücü koltuğunda
           e.remove = true; w.driver = w.awayDriver || { look: e.look, name: e.name }; w.driverEnt = null; w.awayDriver = null;
-          w.parkT = 1; Bubbles.add(w, pick(TEAMSTER.leave), 2);
+          // oyuncu arabaya yük koymuşsa sürücü yola çıkmadan arkaya indirir
+          const junk = w.loaded && this.wagonDump(w);
+          w.parkT = 1; Bubbles.add(w, junk ? Tr('Bunlar da kimin? Arabamda işi yok!') : pick(TEAMSTER.leave), 2);
         }
         break;
       }
