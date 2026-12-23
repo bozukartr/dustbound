@@ -8,9 +8,10 @@
    Kayıtlar kurudur: yankı, oda, müzik eklenmez; sahnedeki doğa sesi oyunda ayrı çalar.
    Anahtar ortamdaki ağ geçidinden ya da ELEVENLABS_API_KEY'den gelir."""
 import argparse, base64, hashlib, json, os, re, subprocess, sys
-ap = argparse.ArgumentParser(); ap.add_argument('mode', choices=['gen', 'check', 'put']); ap.add_argument('--lines', required=True); ap.add_argument('--work', required=True); ap.add_argument('--lang'); ap.add_argument('--who'); ap.add_argument('--only'); ap.add_argument('--take', type=int, default=0); ap.add_argument('--set', default=''); ap.add_argument('--model', default='eleven_v4'); ap.add_argument('--dry', action='store_true'); o = ap.parse_args()
+ap = argparse.ArgumentParser(); ap.add_argument('mode', choices=['gen', 'check', 'put']); ap.add_argument('--lines', required=True); ap.add_argument('--work', required=True); ap.add_argument('--lang'); ap.add_argument('--who'); ap.add_argument('--only'); ap.add_argument('--take', type=int, default=0); ap.add_argument('--set', default=''); ap.add_argument('--model', default='eleven_v4'); ap.add_argument('--dry', action='store_true'); ap.add_argument('--new', action='store_true', help='yalnız kaydı olmayan satırlar'); ap.add_argument('--dir', help='kota azken: bütün yönergelerin yerine tek kısa yönerge'); ap.add_argument('--tag', default='', help='--dir ile: satır yönergesi kalacak satırların başı, virgülle'); o = ap.parse_args()
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# kişi → (ses kimliği, genel yönerge, kararlılık). S: fragmanın anlatıcısı
+# kişi → (ses kimliği, genel yönerge, kararlılık[, perde çarpanı]). S: fragmanın anlatıcısı. T: açılıştaki dört yaşındaki çocuk; yetişkin
+# bir hazır ses, perdesi ve gırtlak rengi birlikte yükseltilir (süre değişmez)
 CAST = {
     'S': ('nPczCjzI2devNBz1zQrb', '[quiet, weathered old man, unhurried]', 0.45),
     'G': ('JBFqnCBsd6RMkjVDRZzb', '[dry, precise old banker, restrained]', 0.45),
@@ -22,12 +23,17 @@ CAST = {
     'K': ('onwK4e9ZLuTAKqWW03F9', '[bored clerk]', 0.5),
     'C': ('cjVigY5qzO86Huf0OWal', '[friendly customer, casual]', 0.45),
     'N': ('EXAVITQu4vr4xnSDxMaL', '[kind neighbour, half laughing]', 0.45),
+    'T': ('FGY2WhTYpPnrIDTdsKH5', '[small child, five years old, sleepy, quiet]', 0.4, 1.2),
     'Pm': ('bIHbv24MWmeRgasZH58o', '[quiet, close, a little rough]', 0.45),
     'Pf': ('cgSgspJ2msm6clMCkdW9', '[quiet, close, steady]', 0.45),
 }
 # konuşmanın yönergesi (kişi → oyunculuk); yoksa CAST'taki genel yönerge
 SCENE = {
     ('acilis', 'S'): '[deep, weathered voice, slow]',
+    ('acilisA', 'S'): '[younger man, tired, low, close, speaking quietly in the dark]',
+    ('acilis', 'R'): '[younger, tense, controlled]',
+    ('acilis', 'C'): '[young soldier, tense, calling out at night]',
+    ('acilis', 'N'): '[farm woman at her door at dawn, wary, then gentle]',
     ('say', 'S'): '[quiet, murmuring to himself by a small fire, tender]',
     ('after', 'S'): '[quiet, warm, almost smiling]',
     ('yabanci', 'S'): '[low, casual, tired, talking across a campfire]',
@@ -45,7 +51,9 @@ SCENE = {
 }
 # tek satırın yönergesi: metnin başındaki parça → yönerge
 LINE = {
-    'tr': {'Otuz bir kişiyi bir gecede': '[whispers]', 'Korktum.': '[long pause]', '“Geldiler” dedim.': '[barely audible]', 'Kim?': '[confused]', 'Şey...': '[softly]', 'Ateş etme!': '[startled, hurried]', 'Patron?': '[surprised]', 'Yer kalır mı?': '[small laugh]',
+    'tr': {'Annem de gelecek mi?': '[hopeful, very small voice]', 'Bir... iki...': '[counting slowly, sleepy]', 'Bize kızdı mı?': '[whispers]', 'Söz mü?': '[small voice, worried]', 'Kıpırdama.': '[whispers]', 'Yok. Korkuyor.': '[whispers]', 'Kimsesi kalmadı.': '[flat, tired]', 'Hasta mı?': '[worried]', 'Uzağa gitmem.': '[softly]',
+           'Komutanım!': '[calling out]', 'Yok bir şey. Çakal.': '[calls back, flat]', 'Peki adı?': '[gently]',
+           'Otuz bir kişiyi bir gecede': '[whispers]', 'Korktum.': '[long pause]', '“Geldiler” dedim.': '[barely audible]', 'Kim?': '[confused]', 'Şey...': '[softly]', 'Ateş etme!': '[startled, hurried]', 'Patron?': '[surprised]', 'Yer kalır mı?': '[small laugh]',
            'Dört gün bekledi': '[voice almost breaking]', 'O gece ikiniz de': '[slow]', 'Şarkı söyledi.': '[amused]', 'Dön.': '[grave]', 'Yapma.': '[grave, whispering]', 'Buldu.': '[breath out]'},
     'en': {'I killed thirty-one': '[whispers]', 'I was scared.': '[long pause]', '"They came,"': '[barely audible]', 'Who?': '[confused]', 'Well... a good': '[softly]', "Don't shoot!": '[startled, hurried]', 'Boss?': '[surprised]', 'Is there room?': '[small laugh]',
            'Four days, waiting.': '[voice almost breaking]', 'That night you were both': '[slow]', 'Turn back.': '[grave]', "Don't.": '[grave, whispering]'},
@@ -56,8 +64,9 @@ say = lambda t, l: re.sub(r'\s*\bS\.$', '', __import__('functools').reduce(lambd
 
 
 def jobs():
-    R = json.load(open(o.lines, encoding='utf-8')); G = {}
+    R = json.load(open(o.lines, encoding='utf-8')); G = {}; M = json.load(open(os.path.join(ROOT, 'audio', 'vo', 'manifest.json'))) if o.new else {}
     for r in R:
+        if o.new and r['key'] + ('.' + r['sex'][0] if r['w'] == 'P' else '') in M.get(r['lang'], []): continue
         w = 'P' + r['sex'][0] if r['w'] == 'P' else r['w']
         if (o.lang and r['lang'] != o.lang) or (o.who and w[0] not in o.who.split(',')) or (o.only and r['g'] not in o.only.split(',')): continue
         G.setdefault((r['lang'], w, r['g']), []).append(r)
@@ -77,10 +86,12 @@ def base(l, w, g, L): return os.path.join(o.work, f"{l}_{w}_{g}_{hashlib.md5('|'
 def gen():
     os.makedirs(o.work, exist_ok=True); tot = 0
     for l, w, g, L in jobs():
-        vid, dfl, stab = CAST[w]; d = SCENE.get((g, w), dfl); b = base(l, w, g, L); T = []
+        vid, dfl, stab = CAST[w][:3]; d = SCENE.get((g, w), dfl); b = base(l, w, g, L); T = []
         for i, r in enumerate(L):
-            q = next((v for k, v in LINE[l].items() if r['t'].startswith(k)), None); T.append(((d + ' ') if i == 0 or (i % 4 == 0 and not q) else '') + ((q + ' ') if q else '') + say(r['t'], l))
-        text = '\n\n'.join(T); tot += len(text)
+            q = next((v for k, v in LINE[l].items() if r['t'].startswith(k) and (o.dir is None or k in o.tag.split(','))), None)
+            if o.dir is not None: T.append((o.dir + ' ' if i == 0 and o.dir else '') + (q + ' ' if q else '') + say(r['t'], l)); continue
+            T.append(((d + ' ') if i == 0 or (i % 4 == 0 and not q) else '') + ((q + ' ') if q else '') + say(r['t'], l))
+        text = ('\n\n' if o.dir is None else '\n').join(T); tot += len(text)
         if os.path.exists(b + '.json'): continue
         if o.dry: print(l, w, g, len(L), len(text)); continue
         body = {'text': text, 'model_id': o.model, 'language_code': l, 'seed': 1876 + o.take, 'voice_settings': {'stability': stab, 'similarity_boost': 0.8}}; key = os.environ.get('ELEVENLABS_API_KEY')
@@ -98,7 +109,8 @@ def cut(l, w, g, L):
     if not os.path.exists(b + '.json'): return []
     A = json.load(open(b + '.json'))
     if not os.path.exists(b + '.wav'):
-        open(b + '.mp3', 'wb').write(base64.b64decode(A['audio_base64'])); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', b + '.mp3', '-ac', '1', '-ar', '48000', b + '.wav'], check=True)
+        open(b + '.mp3', 'wb').write(base64.b64decode(A['audio_base64'])); k = CAST[w][3] if len(CAST[w]) > 3 else 1
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', b + '.mp3', '-ac', '1'] + (['-af', f'asetrate={44100 * k:.0f},aresample=48000,atempo={1 / k:.5f}'] if k != 1 else []) + ['-ar', '48000', b + '.wav'], check=True)
     y, sr = sf.read(b + '.wav'); al = A['alignment']; S = ''.join(al['characters']); t0, t1 = al['character_start_times_seconds'], al['character_end_times_seconds']; pos, sp = 0, []
     for r in L:
         t = say(r['t'], l); i = S.index(t, pos); pos = i + len(t); k = pos - 1

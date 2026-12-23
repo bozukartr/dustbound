@@ -218,8 +218,8 @@ const FX = {
       k.wet = false;
       if (G.settings.tracks) this.trackStep(e, k, kind);
     }
-    // nefes buharı
-    if (!wet && cold > 0 && !W.indoorPx(e.x, e.y) && !(e === G.player && G.insideB)) {
+    // nefes buharı (filmde yok: yakın planda ağız yerine göğüs hizasında duruyordu)
+    if (!wet && cold > 0 && !(typeof Film !== 'undefined' && Film.on) && !W.indoorPx(e.x, e.y) && !(e === G.player && G.insideB)) {
       k.br -= dt * (spd > 70 ? 2 : 1);
       if (k.br <= 0) {
         k.br = rnd(2.1, 2.9);

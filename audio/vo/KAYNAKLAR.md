@@ -15,16 +15,18 @@ tek kanal, kurudur: gürültü altı kesilir, ıslıklılar yumuşatılır, düz
 | Edith Crewe | Lily | tamam | yok |
 | Garrick, Reddick, kâtip, müşteri | George, Callum, Daniel, Eric | tamam | yok |
 | Oyuncu (erkek, kadın) | Will, Jessica | tamam | yok |
+| Açılıştaki çocuk | Laura (yetişkin bir hazır ses; perdesi ve gırtlak rengi `ffmpeg` ile 1,2 katına çıkarıldı) | tamam | yok |
+| Açılış: genç Silas, komutan, asker, çiftçi kadın | Brian, Callum, Eric, Sarah | tamam | yok |
 
-Türkçe kayıtlar tamdır (210 satır). Kaydı olmayan satır oyunda altyazıyla, sessiz geçer.
+Türkçe kayıtlar tamdır (238 kayıt). Kaydı olmayan satır oyunda altyazıyla, sessiz geçer.
 
 Aynı kişinin aynı konuşmadaki satırları tek istekte okunur ve sonradan bölünür: sınır, önceki satırın son harfiyle sonrakinin ilk
 harfi arasındaki en sessiz andır (`cut`), böylece hiçbir satırın başında ya da sonunda komşu cümlenin sesi kalmaz.
 
-> **Lisans:** ilk 78 satır ElevenLabs'in ücretsiz planıyla üretildi (kaynak gösterilir: elevenlabs.io). Kalan 132 satır sonradan
-> başka bir anahtarla okundu; onun planı burada doğrulanmadı. Ücretsiz planın kayıtları yalnızca deneme içindir ve satılan bir
-> üründe kullanılamaz: oyun satışa çıkmadan ücretsiz planla okunan bütün satırlar ücretli planla yeniden okunmalıdır (Türkçenin tek
-> okuması yaklaşık 14.000 harf).
+> **Lisans:** bütün kayıtlar ElevenLabs'in ücretsiz planıyla üretildi (kaynak gösterilir: elevenlabs.io). İlk
+> anahtar ücretsiz plandaydı; sonraki ikisinde servis "Free users cannot use library voices" yanıtını verdi. Ücretsiz planın kayıtları yalnızca deneme içindir ve satılan
+> bir üründe kullanılamaz: oyun satışa çıkmadan bütün satırlar ücretli planla yeniden okunmalıdır (Türkçenin tek okuması yaklaşık
+> 15.000 harf).
 
 # Eski hikâyelerin kayıtları (`en/`)
 

@@ -16,8 +16,30 @@ module.exports = {
     const p = await start({ story: true });
     await t.step('hikâyeli yeni oyun açılış filmiyle başlar', async () => {
       const r = await p.evaluate(() => ({ id: Film.cur.id, dur: Film.cur.total, bars: document.getElementById('film').className, hud: getComputedStyle(document.getElementById('hud')).opacity, body: document.body.classList.contains('film'), ents: G.ents.length, P: [G.player.x, G.player.y], st: G.state, lines: Film.cur.lines.length }));
-      t.eq(r.id, 'acilis', 'sahne'); t.ok(r.dur > 60 && r.dur < 100, 'süre', r.dur); t.ok(/bars/.test(r.bars) && r.body, 'şeritler', r);
-      t.eq(r.P, [22902, 21722], 'oyuncu çiftlikteki çitin yanında'); t.ok(r.st !== 'play', 'oyun beklemede'); t.eq(r.lines, 3, 'anlatıcının üç cümlesi');
+      t.eq(r.id, 'acilis', 'sahne'); t.ok(r.dur > 100 && r.dur < 160, 'süre', r.dur); t.ok(/bars/.test(r.bars) && r.body, 'şeritler', r);
+      t.eq(r.P, [22902, 21722], 'oyuncu çiftlikteki çitin yanında'); t.ok(r.st !== 'play', 'oyun beklemede'); t.ok(r.lines > 25, 'konuşmalar', r.lines);
+    });
+    await t.step('açılışta süreklilik: çekimin içinde kimse kaybolmaz, belirmez ya da sıçramaz; konuşan ya kadrajdadır ya adı yazar', async () => {
+      const r = await p.evaluate(() => {
+        const S = Film.make('acilis', {}), bad = [], dt = 1 / 15; let end = 0, said = 0;
+        for (let i = 0; i < S.shots.length; i++) {
+          const c = S.shots[i], was = new Map(); S.si = i; if (Math.abs(c.t0 - end) > 1e-6) bad.push(['çekimler ardışık değil', i]); end = c.t0 + c.d;
+          for (let u = 0; u < c.d; u += dt) {
+            S.t = c.t0 + u; S.u = u; for (const e of S.ents) e.update(dt);
+            for (const e of S.ents) { const a = was.get(e), q = { h: !!e.hide, x: e.x, y: e.y, g: e.ang }; was.set(e, q); if (!a) continue; if (a.h !== q.h) bad.push([q.h ? 'kayboldu' : 'belirdi', i, u.toFixed(2), e.name || e.kind]); else if (!q.h && Math.hypot(a.x - q.x, a.y - q.y) > 3) bad.push(['sıçradı', i, u.toFixed(2), e.name || e.kind]); else if (!q.h && Math.abs(Math.atan2(Math.sin(a.g - q.g), Math.cos(a.g - q.g))) > 0.2) bad.push(['birden döndü', i, u.toFixed(2), e.name || e.kind]); }
+          }
+          for (const l of c.say || []) { said++; if (l.t < c.t0 - 1e-6 || l.t > end) bad.push(['söz çekimin dışında', i, l.text]); if (l.who && !(c.block && c.block[l.who]) && !l.name) bad.push(['konuşan belirsiz', i, l.text]); }
+          if (c.block && !Object.keys(c.block).length) bad.push(['boş çekim', i]);
+        }
+        const L = S.lines.slice().sort((a, b) => a.t - b.t); for (let i = 1; i < L.length; i++) if (L[i].t < L[i - 1].t + L[i - 1].vd - 0.01) bad.push(['sözler üst üste', L[i].text]);
+        for (const u of S.undo.reverse()) u();
+        return { bad, said, kid: ['C', 'C2'].every(k => { const a = S.actors.find(a => a.key === k); return a.H.look.kid === 1 && a.scale < 0.7; }), who: [...new Set(S.lines.map(l => l.who))].length };
+      });
+      t.eq(r.bad, [], 'süreklilik'); t.ok(r.said > 25 && r.who >= 6, 'karşılıklı konuşma', r); t.ok(r.kid, 'çocuk kendi modeliyle: küçültülmüş yetişkin değil');
+    });
+    await t.step('açılışın bütün Türkçe sözlerinin kaydı var', async () => {
+      const r = await p.evaluate(async () => { const M = await (await fetch('audio/vo/manifest.json')).json(); return Film.cur.lines.filter(l => !M.tr.includes(Audio_.voiceKey(l.text))).map(l => l.text); });
+      t.eq(r, [], 'kaydı olmayan söz');
     });
     await t.step('bütün kalite kademelerinin gölgelendiricileri derlenir', async () => {
       const r = await p.evaluate(() => { const F = D3.film, k = F.tier, out = []; for (const q of [1, 2, 0]) { F.tier = q; try { F.compile(); out.push('tamam'); } catch (e) { out.push(e.message); } } F.tier = k; F.compile(); return out; });
@@ -30,7 +52,7 @@ module.exports = {
         // oyunun telefon tonu (js/view3d.js gradeOf) filmin son geçişine sızmaz
         const R = D3.renderer, FX = R.pFxaa; R.gl.useProgram(FX.p); R.gl.uniform4f(FX.U.uTone, 0.5, 0.5, 0.5, 1);
         Film.seek(5.0, 0.2); const ton = R.gl.getUniform(FX.p, FX.U.uTone)[3]; const a = lum(); await new Promise(r => { const f = () => (said.length || Film.cur.t > 9 ? r() : setTimeout(f, 100)); f(); });
-        Film.seek(43, 0.25); const b = lum(); Audio_.voice = v0; return { a, b, said, ton, dr: D3.renderer.stats.draws };
+        Film.seek(Film.cur.shots.find(c => c.place === 1).t0 + 6, 0.25); const b = lum(); Audio_.voice = v0; return { a, b, said, ton, dr: D3.renderer.stats.draws };
       });
       t.ok(r.a[1] > 6 && r.b[1] > 12 && r.b[0] > 30, 'iki planda da görüntü var', r); t.eq(r.said[0], ['Bu topraklar kimseye söz vermez.', 0], 'anlatıcı yankısız konuşur'); t.eq(r.ton, 0, 'oyunun tonu filme uygulanmaz');
     });

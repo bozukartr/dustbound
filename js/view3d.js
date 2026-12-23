@@ -2375,7 +2375,7 @@
     const S0 = sunState(g), env = envOf(g, S0);
     const near = (e) => Math.abs(e.x - mx) < VR && Math.abs(e.y - my) < VR && (e.x - mx) ** 2 + (e.y - my) ** 2 < VR * VR;
     for (const e of g.ents) {
-      if (!near(e) || e.rider === P || (!FM && (g.floorHid(e) || Juice.lowerHid(e)))) continue;
+      if (!near(e) || (FM && e.hide) || e.rider === P || (!FM && (g.floorHid(e) || Juice.lowerHid(e)))) continue;
       if (!FM && Touch.on && !mobileActorVisible(e,K,env,g.settings.shadows)) continue;
       vis.push(e);
     }
@@ -2390,7 +2390,11 @@
       try { Juice.drawAfterCovers(dc, mx - VR, my - VR, mx + VR, my + VR, dt || 1 / 60); } catch (e) {}
     }
     Phys.begin(g, dt || 1 / 60, S.nearFn);
-    const act = actors(g, sc, g.t);
+    let act = actors(g, sc, g.t);
+    if (FM) {   // film: kesmenin ilk karesinde yüzler bir kez daha hesaplanır (bakışlar birbirinin yeni yerine göre), kamera en son kurulur
+      if (FM.again) { FM.again = false; act = actors(g, sc, g.t); }
+      if (FM.late) FM.late();
+    }
     if (g.mobileBusy && g.settings.gfxMobile) env.soft = 0;
     buildingState(g, sc, env.night);
     const lights = lightsOf(g, sc, mx, my, VR - 10, S0);

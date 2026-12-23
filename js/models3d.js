@@ -141,7 +141,7 @@
       return [x + beard * (0.057 + length * 0.17) - under * c, y - drop * (full && rig ? 0.86 : 1), z * (1 + 0.07 * beard) - under * Math.sin(a)];
     }, ([x, y, z]) => {
       const a = Math.abs(z);
-      let col = mixc(skin, [0.78, 0.35, 0.26], kid ? 0.30 * bell(a - 1.25, 0.6) * bell(y - 21.05, 0.5) : cheek(y, a) * 0.15);
+      let col = mixc(skin, [0.78, 0.35, 0.26], kid ? 0.13 * bell(a - 1.25, 0.6) * bell(y - 21.05, 0.5) : cheek(y, a) * 0.15);
       if (x > 0) {
         const ao = 0.21 * socket(y, a) + 0.18 * bell(y - 20.94, 0.10) * bell(z, 0.54)
           + 0.10 * bell(y - 19.98, 0.13) * bell(z, 0.67) + age * 0.10 * bell(y - 21.65, 0.13);
@@ -171,9 +171,10 @@
         const a = (u - .5) * 3.05, tip = .5 + .28 * Math.sin(u * 83 + cut) + .22 * Math.sin(u * 141 + 2 * cut);
         const w0 = section(20.4)(1) * extent(20.4), zt = Math.sin(a) * w0, top = 19.99 + 1.91 * (Math.abs(zt) / 2.16) ** 2.55 - .10 - cut * .34, y = lerp(top, 19.10, v * (.86 + .14 * tip));
         const f = section(y), z = Math.sin(a) * f(1) * extent(y), x = depth(y, z, Math.cos(a), f(2), f(3), f(4));
-        const beard = ActorMotion.ease(beardEdge(y, z) + .5) * ActorMotion.ease((x + .6) / 1.6), dr = length * beard * ActorMotion.ease((20.1 - y) / .82) * (.90 + .24 * tip);
+        const nar = ActorMotion.ease((v - .25) / .75), side = Math.cos(a) ** 2;   // aşağıya doğru daralır, yanlarda kısalır: çenenin biçimi kalır, düz bir önlük gibi durmaz
+        const beard = ActorMotion.ease(beardEdge(y, z) + .5) * ActorMotion.ease((x + .6) / 1.6), dr = length * beard * ActorMotion.ease((20.1 - y) / .82) * (.90 + .24 * tip) * (.35 + .65 * side);
         const o = off * Math.sin(Math.min(1, v * 2.4) * Math.PI / 2) - cut * .05 * (1 - Math.min(1, v * 2.4));
-        return [x + beard * (.057 + length * .17) + o * Math.cos(a), y - dr, z * (1 + .07 * beard) + o * Math.sin(a), v, tip];
+        return [x + beard * (.057 + length * .17 * side) + o * Math.cos(a), y - dr, z * (1 + .07 * beard) * (1 - .30 * nar) + o * Math.sin(a), v, tip];
       }, ([x, y, z, v, tip]) => shade(hair, k0 - .16 * v + .10 * (tip - .5)), root, false);
       lay(.05, 0, -.05); lay(.10, 1, .02);
     }
@@ -1227,8 +1228,11 @@
         m.tube([19.32, 28.16, sd * 1.52], [19.86, 29.8, 0], 0.16, 0.18, pts, { seg: 6 });
       }
       B(sd < 0 ? 13 : 14);
-      m.tube([14.78, 33.21, sd], [15.27, 36.14, sd * 1.62], 0.84, 0.08, pts, { seg: 7 });
-      m.tube([15.38, 33.68, sd * 1.14], [15.38, 35.78, sd * 1.54], 0.44, 0.03, shade(col, 0.15), { seg: 6 });
+      // kulak: tabanı dar, ortası geniş bir yaprak; önü oyuk, ucu hafifçe içe kıvrık
+      m.surf(10, 7, (u, v) => {
+        const a = u * Math.PI * 2, r = (0.60 + 0.58 * v) * Math.pow(Math.max(0, 1 - v ** 2.3), 0.75) + 0.03, f = Math.sin(a);
+        return [14.8 + 0.42 * v + r * (f > 0 ? -0.12 : 0.62) * f + (f > 0 ? 0.16 * r : 0), 32.95 + 3.25 * v, sd * (1.02 + 0.80 * v - 0.42 * v * v) + r * 0.86 * Math.cos(a) + sd * 0.10 * r * f, f, v];
+      }, ([x, y, z, f, v]) => (f > 0.3 ? shade(col, 0.15 - 0.22 * v) : v > 0.72 ? pts : shade(col, 0.02)), [14.7, 34.2, sd * 1.35]);
     }
     B(3, MAT.HAIR);
     m.tube([15.16, 33.73, 0], [17.61, 32.73, 0.72], 0.94, 0.08, mane, { seg: 8 });
