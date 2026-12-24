@@ -8,7 +8,7 @@ from scipy.ndimage import gaussian_filter, shift as _shift, zoom, distance_trans
 
 ITEMS = {}
 U = 5.12                      # birim başına piksel (512'lik tuval)
-PAY = 7                       # tuvalin çevresindeki boşluk (kontur ve kâğıt kenarı kesilmesin)
+PAY = 22                      # tuvalin çevresindeki boşluk (kontur ve kâğıt kenarı kesilmesin)
 INK = '#1c110a'
 TMP = tempfile.mkdtemp(prefix='cizim_'); atexit.register(shutil.rmtree, TMP, True)
 # palet: mat, sıcak, sınırlı
@@ -224,7 +224,7 @@ class Tuval:
         if hatch and sh:
             s.tara(m, (gaussian_filter(1 - s._sh(m, -sh * .9, -sh * 1.2), 2.2 * U) * 1.25 - .12) * hatch, ang, step)
         if line:
-            s.kontur(Q, line)
+            s.kontur(Q, line, clip)
         return m
 
     def tara(s, m, t, ang=None, step=2.5):
@@ -232,13 +232,13 @@ class Tuval:
         a = math.radians(-52 if ang is None else ang); ph = (s.xx * math.cos(a) + s.yy * math.sin(a)) / step + s.titrek[0][40:40 + s.h, 40:40 + s.w] * .55; w = np.abs((ph % 1) - .5) * 2
         k = np.clip(t, 0, 1) * .62; s._ink(np.clip((k - w) * step * U * .42 + .5, 0, 1) * (k > .05) * m, .88)
 
-    def kontur(s, S, line=1.5):
+    def kontur(s, S, line=1.5, clip=None):
         """ışık tarafında ince, gölge tarafında kalın (S: _pts'ten geçmiş noktalar)"""
-        L = s._raster(S, line); s._ink(s._rough(np.maximum(L, s._sh(L, line * .26, line * .36))))
+        L = s._raster(S, line); L = s._rough(np.maximum(L, s._sh(L, line * .26, line * .36))); s._ink(L if clip is None else L * clip)
 
-    def cizgi(s, S, line=1.5):
+    def cizgi(s, S, line=1.5, clip=None):
         """biçimin yalnız konturu"""
-        s.kontur(s._pts(S), line)
+        s.kontur(s._pts(S), line, clip)
 
     def ink(s, Q, w=1.1, taper=True, sm=8, wob=.32, k=1.0, clip=None):
         """serbest mürekkep çizgisi; Q nokta dizisi ya da SVG yolu"""

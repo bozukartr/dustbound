@@ -171,7 +171,7 @@ def f(t):
 
 # ------------------------------------------------ konserve, kavanoz, kutu
 def teneke(t, c, ad, art, c2='krem'):
-    t.shape('M20 20V84C20 92 80 92 80 84V20Z', 'acik', 7, hl=0); t.shape('M20 31C34 38 66 38 80 31V75C66 82 34 82 20 75Z', c, 9, hl=3); t.shape(ell(50, 20, 30, 9), 'acik', 0, hatch=0, hl=0); t.shape(ell(50, 20, 23, 6), 'celik', 2, hatch=.6, hl=0, line=1.0); t.ink([(20, 26), (35, 32.5), (65, 32.5), (80, 26)], .9, False); t.ink([(20, 80), (35, 87), (65, 87), (80, 80)], .9, False); t.text(ad, 50, 49, 15, c2, 'rye', maxw=48); t.fill(ribbon([(24, 38), (50, 42), (76, 38)], 1.0), c2); art(t)
+    t.shape('M20 20V84C20 92 80 92 80 84V20Z', 'acik', 7, hl=0); t.shape('M20 31C34 38 66 38 80 31V75C66 82 34 82 20 75Z', c, 9, hl=3); t.shape(ell(50, 20, 30, 9), 'acik', 0, hatch=0, hl=0); t.shape(ell(50, 20, 23, 6), 'celik', 2, hatch=.6, hl=0, line=1.0); t.ink([(20, 26), (35, 32.5), (65, 32.5), (80, 26)], .9, False); t.ink([(20, 80), (35, 87), (65, 87), (80, 80)], .9, False); t.text(ad, 50, 49, 15, c2, 'rye', maxw=44); t.fill(ribbon([(24, 38), (50, 42), (76, 38)], 1.0), c2); art(t)
 
 
 @item('beans')
