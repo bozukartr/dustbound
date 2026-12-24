@@ -198,7 +198,7 @@ module.exports = {
       t.eq(r.res.gain, r.res.won ? 5 : -5, 'kazanınca bahsin iki katı, kaybedince bahis gider', r.res);
     });
 
-    await t.step('özel fayton: ahırdan alınır, kapıya gelir; binilir, yol izlenir, onay basılı tutulunca atlanır', async () => {
+    await t.step('özel fayton: ahırdan alınır, kapıya gelir; binince yolculuk bekletmeden biter', async () => {
       const r = await p.evaluate(() => {
         UI.closeAll(); TH.clearNpcs();
         const P = G.player, tw = TH.town('stclement'), stb = tw.buildings.find(b => b.type === 'stable');
@@ -217,9 +217,8 @@ module.exports = {
         // at faytonun yanında: arkaya bağlanır
         const h = G.horse; if (P.riding) P.dismount(); h.x = w.x - 40; h.y = w.y + 10;
         G.law.level = 1; UI.closeAll(); out.wanted = G.rideStart(w, G.coachDests().find(d => d.town === 'harlow')); G.law.level = 0;
-        TH.act(/Faytona Bin/); TH.clickItem(/Harlow/);
-        out.ride = !!G.ride && !!P.passenger;
         window.RX = [P.x, P.y, G.clock];
+        TH.act(/Faytona Bin/); TH.clickItem(/Harlow/);
         return out;
       });
       t.ok(r.menu.includes('Özel Fayton ve Arabacı Al'), 'ahırda özel fayton', r.menu);
@@ -227,46 +226,19 @@ module.exports = {
       t.ok(r.acts.includes('Faytona Bin') && r.acts.includes('Arabacıyı Gönder'), 'fayton seçenekleri', r.acts);
       t.ok(r.dests.includes('Harlow') && !r.dests.includes('Saint Clement'), 'gidilecek yerler: bilinen öbür kasabalar', r.dests);
       t.ok(!r.wanted, 'aranırken arabacı yola çıkmaz');
-      t.ok(r.ride, 'yolculuk başladı');
-      // yük altında oyun saati gerçek zamandan yavaş akar: fayton yeterince yol alana kadar beklenir
-      await p.waitForFunction(() => Math.hypot(G.player.x - RX[0], G.player.y - RX[1]) > 66, null, { timeout: 15000 }).catch(() => {});   // denetim yuvarlanmış değerle (> 60)
-      const m = await p.evaluate(() => ({ moved: Math.round(Math.hypot(G.player.x - RX[0], G.player.y - RX[1])), acts: TH.actions(), horse: Math.round(Math.hypot(G.horse.x - G.coach.bx, G.horse.y - G.coach.by)), hLim: WAGON_HL + 20, prompt: !!document.querySelector('.prompt') && /Yolu Atla/.test(document.body.innerHTML) }));
-      t.ok(m.moved > 60, 'fayton yolu kendisi sürüyor', m.moved);
-      t.ok(m.acts.includes('Faytondan İn'), 'yolcuyken inme seçeneği', m.acts);
-      t.ok(m.horse < m.hLim, 'at faytonun arkasına bağlı (gövdenin hemen gerisinde)', m);
-      t.ok(m.prompt, 'yolu atla istemi');
-      // E basılı tutulur: halka dolar, yol atlanır (dolum oyun saatiyle: 1 oyun saniyesi); kısa dokunuş indirmez
-      await p.keyboard.press('KeyE'); await t.sleep(200); t.ok(await p.evaluate(() => !!G.ride && !!G.player.passenger), 'kısa dokunuşta arabadan inilmez');
-      await p.keyboard.down('KeyE');
-      const hold = await p.waitForFunction(() => UI.holdTarget && UI.holdT > 0.2 && [UI.holdT, !!document.querySelector('.prompt.holding')], null, { timeout: 8000 })
-        .then(h => h.jsonValue(), () => p.evaluate(() => [UI.holdT, !!document.querySelector('.prompt.holding')]));
-      await p.waitForFunction(() => !G.ride && !G.player.passenger, null, { timeout: 15000 }).catch(() => {});
-      await p.keyboard.up('KeyE');
-      await p.waitForFunction(() => !G.ride && !G.player.passenger, null, { timeout: 15000 });
-      await t.sleep(600);
+      await p.waitForFunction(() => !G.cine && UI.state !== 'fade' && G.clock - RX[2] > 30, null, { timeout: 15000 }); await t.sleep(200);
       const e = await p.evaluate(() => {
-        return { mins: Math.round(G.clock - RX[2]), town: (G.world.townAt(G.player.x, G.player.y, 6) || {}).id, feed: TH.feeds.filter(f => /Yolculuk bitti/.test(f)).slice(-1)[0] || '', horse: Math.round(Math.hypot(G.horse.x - G.player.x, G.horse.y - G.player.y)) };
+        const w = G.coach; return { mins: Math.round(G.clock - RX[2]), town: (G.world.townAt(G.player.x, G.player.y, 6) || {}).id, feed: TH.feeds.filter(f => /Yolculuk bitti/.test(f)).slice(-1)[0] || '', horse: Math.round(Math.hypot(G.horse.x - G.player.x, G.horse.y - G.player.y)), coach: !!w && Math.round(dist(w.x, w.y, G.player.x, G.player.y)), blocked: G.world.blocked(G.player.x, G.player.y, 4) };
       });
-      t.ok(hold[0] > 0.2 && hold[1], 'basılı tutarken istem doluyor', hold);
-      t.ok(e.mins > 30, 'yol atlanınca zaman ilerler', e.mins);
+      t.ok(e.mins > 30, 'yolun süresi kadar zaman geçer', e.mins);
       t.eq(e.town, 'harlow', 'Harlow\'a varıldı'); t.ok(/Harlow/.test(e.feed), 'varış bildirimi', e.feed);
-      t.ok(e.horse < 80, 'at da geldi', e.horse);
+      t.ok(e.horse < 80 && e.coach !== false && e.coach < 60 && !e.blocked, 'at da geldi, fayton kapıda', e);
     });
 
-    await t.step('fayton saldırıda durur; arabacının ücreti ödenmezse gider', async () => {
+    await t.step('arabacının ücreti ödenmezse gider', async () => {
       const r = await p.evaluate(() => {
         const P = G.player, H = TH.town('harlow'), post = H.buildings.find(b => b.type === 'post') || H.buildings.find(b => b.type === 'stable');
         G.coachCall(post);
-        const w = G.coach, d = G.coachDests().find(x => x.town === 'stclement') || G.coachDests()[0];
-        G.rideStart(w, d);
-        const before = !!G.ride;
-        const foe = new NPC(P.x + 30, P.y, 'bandit', {}); G.addEnt(foe);
-        G.godMode = false; P.hp = P.maxHp;
-        P.hurt(5, foe.name, false, foe);
-        G.godMode = true;
-        G.rideTick(0.016);
-        const stopped = [!G.ride, !P.passenger, TH.feeds.some(f => /Saldırıya uğradın/.test(f))];
-        foe.remove = true;
         G.bank = 0; P.money = 0; G.estate.staff = {};
         G.estateDaily(); G.estateDaily();
         const gone = [G.carriage.driver === null, !G.coach];
@@ -275,10 +247,8 @@ module.exports = {
         const menu = TH.menuLabels();
         TH.clickItem(/Yeni Arabacı Tut/);
         UI.closeAll();
-        return { before, stopped, gone, menu, driver: !!G.carriage.driver };
+        return { gone, menu, driver: !!G.carriage.driver };
       });
-      t.ok(r.before, 'yolculuk başladı');
-      t.eq(r.stopped, [true, true, true], 'saldırıya uğrayınca arabacı durur, yolcu iner');
       t.eq(r.gone, [true, true], 'iki gün ücret alamayan arabacı gider, fayton ahıra döner');
       t.ok(r.menu.includes('Yeni Arabacı Tut'), 'ahırdan yeni arabacı', r.menu); t.ok(r.driver, 'yeni arabacı tutuldu');
     });

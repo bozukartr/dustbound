@@ -737,7 +737,7 @@ class Player extends Ent {
     }
   }
   /* ayağı yere değmiyor, yüzüyor: silah, nişan, çömelme, olta ve elek yok (çizimde Swimming.blend ile aynı eşik) */
-  get swims() { return !this.riding && !this.passenger && !G.skiff?.aboard && !!G.world && G.world.waterDepth(this.x, this.y) > SWIM_D; }
+  get swims() { return !this.riding && !G.skiff?.aboard && !!G.world && G.world.waterDepth(this.x, this.y) > SWIM_D; }
   /* zehrin gücü (0-1): kalan süre ilk sokmanınkine eşit ya da fazlaysa tam */
   get poisonK() { return this.poison > 0 ? Math.min(1, this.poison / SURV.POISON_MIN) : 0; }
   /* Diz çök: k duruş ('work', 'look', 'pray', 'mouth'), (x, y) hedef; ttl saniye içinde tazelenmezse kalkar */
@@ -803,8 +803,7 @@ class Player extends Ent {
     const I = Input, W = G.world;
     const age = G.age;
     this.fireCd -= dt; this.meleeCd -= dt; this.hurtT -= dt;
-    if (this.pendingShot && (this.mountAnim || this.rise || this.passenger || this.yank || this.lift || this.lower || this.carry || G.wheelOpen)) this.pendingShot = null;
-    if (this.passenger) { this.vx = this.vy = 0; this.mv = 0; this.aiming = false; return; }   // faytonda ya da trende yolcu: konumu G.rideTick / G.trainTick verir
+    if (this.pendingShot && (this.mountAnim || this.rise || this.yank || this.lift || this.lower || this.carry || G.wheelOpen)) this.pendingShot = null;
     if (this.mountAnim) { if (this.mountAnim.on && (!this.riding || this.riding.dead)) this.mountAnim = null; else { this.mountAnimUpdate(dt); return; } }
     if (this.yank) { if ((this.yank.t += dt) >= this.yank.dur || this.riding) this.yank = null; else { this.mv = 0; this.ang = this.yank.ang; return; } }
     if (this.bash && (this.bash.t += dt) >= this.bash.dur) this.bash = null;
@@ -1219,7 +1218,7 @@ class Player extends Ent {
   // tek atış sakla. Bekleme, duraklama ve Odak etkisinden bağımsızdır.
   queueShot() {
     if (this.swims || this.heldTool || !this.W?.clip || this.W.projectile || !this.clip[this.weapon] || this.carry || this.reloadT > 0 ||
-        this.fireCd > 0.09 * (G.timeScale || 1) || this.mountAnim || this.rise || this.passenger || this.yank) return;
+        this.fireCd > 0.09 * (G.timeScale || 1) || this.mountAnim || this.rise || this.yank) return;
     this.pendingShot = { weapon: this.weapon, aiming: Input.down('aim'), until: performance.now() + 100 };
   }
   updateCombat(dt) {
@@ -1467,7 +1466,6 @@ class Player extends Ent {
     this.sta = Math.max(0, this.sta - 5);
   }
   draw(ctx) {
-    if (this.passenger) return;   // fayton yolcuyu kendisi çizer
     if (this.rec) { ctx.save(); ctx.translate(this.rec.x, this.rec.y); this.drawBody(ctx); ctx.restore(); return; }
     this.drawBody(ctx);
   }
@@ -2406,7 +2404,7 @@ class Train {
       let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9;
       for (let i = 0; i < np; i++) { const q = this.pos[i]; if (q[0] < bx0) bx0 = q[0]; if (q[0] > bx1) bx1 = q[0]; if (q[1] < by0) by0 = q[1]; if (q[1] > by1) by1 = q[1]; }
       bx0 -= m; by0 -= m; bx1 += m; by1 += m;
-      if (!(P.passenger instanceof Train) && P.x > bx0 && P.x < bx1 && P.y > by0 && P.y < by1) for (let i = 0; i < np; i++) {   // trendeki yolcuya hatların kesiştiği yerde başka bir tren de çarpmaz
+      if (P.x > bx0 && P.x < bx1 && P.y > by0 && P.y < by1) for (let i = 0; i < np; i++) {
         const c = this.carNear(i, P.x, P.y, 5);
         if (c) { P.hurt(60, 'train'); const a = Math.atan2(P.y - c[1], P.x - c[0]); P.x = c[0] + Math.cos(a) * (TRAIN_HW + 14); P.y = c[1] + Math.sin(a) * (TRAIN_HW + 14); if (P.riding) { P.riding.x = P.x; P.riding.y = P.y; } break; }
       }

@@ -53,7 +53,7 @@ const Harbor = {
   },
   launch(b) {
     const p = G.player;
-    if (b.type !== 'docks' || G.skiff?.aboard || p.riding || p.passenger || p.carry || p.rope || G.law.level) {
+    if (b.type !== 'docks' || G.skiff?.aboard || p.riding || p.carry || p.rope || G.law.level) {
       UI.feed(Tr('Yükünü bırak ve kanun peşinde değilken yaya olarak gel.'),'warn'); return;
     }
     const pos = this.launchSite(b);

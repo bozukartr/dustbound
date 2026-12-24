@@ -350,7 +350,7 @@ const SaveMove = {
     for (const o of [g.treasure, g.camp]) if (o && (W.indoorPx(o.x, o.y) || Bridges.hit(W, o.x, o.y, 4))) { const s = this.near(W, o.x, o.y, (x, y) => this.dry(W, x, y)); if (s) { o.x = s[0]; o.y = s[1]; } }
     if (m) { deck(m, m.kind === 'wagon' ? 9 : 7); P.x = m.x; P.y = m.y; }
     g.unstickOwned(true); g._pStuck = false;
-    if ((g.skiff && g.skiff.aboard) || g.trainRide || g.ride || (d.below && g.upB)) return;   // teknede, yolculukta, yeraltında: yeri o sistem verir
+    if ((g.skiff && g.skiff.aboard) || (d.below && g.upB)) return;   // teknede, yolculukta, yeraltında: yeri o sistem verir
     const b = W.buildingAtPx(P.x, P.y), stuck = () => W.blocked(P.x, P.y, 4, true, !m);
     if (!stuck() && !(b && fresh.includes(b))) return;
     let f = null;

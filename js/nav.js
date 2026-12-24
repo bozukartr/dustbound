@@ -195,10 +195,10 @@ const Nav = {
     for (const T of r.turns) if (T.d > r.done + 12) return T.d - r.done < 1500 ? { T, d: T.d - r.done } : null;
     return null;
   },
-  /* kalan süre (oyun dakikası): o anki gidişe göre (yaya, at, araba, fayton) */
+  /* kalan süre (oyun dakikası): o anki gidişe göre (yaya, at, araba) */
   etaMin(d) {
     const P = G.player, h = P.riding;
-    const sp = P.passenger ? (G.trainRide ? TRAIN_RIDE.SPD : CARRIAGE_SPD) : h ? (h.motor ? 210 : h.kind === 'wagon' ? 80 : 118 * ((h.def && h.def.spd) || 1)) : 58;
+    const sp = h ? (h.motor ? 210 : h.kind === 'wagon' ? 80 : 118 * ((h.def && h.def.spd) || 1)) : 58;
     return d / sp * MIN_PER_SEC;
   },
   fmtEta(m) { return m >= 60 ? Tr`~${Math.round(m / 6) / 10} sa` : Tr`~${Math.max(1, Math.round(m))} dk`; },

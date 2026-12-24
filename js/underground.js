@@ -236,7 +236,7 @@ const Underground = (() => {
   }
   function enter(g,b) {
     const p=g.player;
-    if(!b || g.upB || p.riding || p.carry || p.passenger || p.rope || g.skiff?.aboard) return;
+    if(!b || g.upB || p.riding || p.carry || p.rope || g.skiff?.aboard) return;
     if(b.secret) {
       if(!g.depths['slide'+b.id] || g.world.buildingAtPx(p.x,p.y)!==b ||
          dist2(p.x,p.y,...point(b,b.secret.x,b.secret.y))>26**2) return;

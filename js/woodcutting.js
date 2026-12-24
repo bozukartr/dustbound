@@ -8,7 +8,7 @@ const Woodcutting = {
     return W.solid[i] === 5 && !(W.flags[i] & 15) && this.species.has(W.obj[i]);
   },
   handsFree(P) {
-    return !P.riding && !P.passenger && !P.carry && !P.rope && !P.mountAnim && !P.sitAt &&
+    return !P.riding && !P.carry && !P.rope && !P.mountAnim && !P.sitAt &&
       !P.dead && P.hp > 0 && !P.rise && !P.act && !P.lift && !P.lower && !P.yank && !P.bash &&
       !P.aiming && !P.deadeye && !(P.reloadT > 0 || P.swing > 0) && !G.skiff?.aboard && !G.fishing &&
       G.world.waterDepth(P.x,P.y) <= 10;

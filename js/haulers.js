@@ -34,18 +34,22 @@ const HaulSystems = {
       for (const [gx, gy, k] of cands) { const d = o.ride ? (dist(gx, gy, tx, ty) + dist(gx, gy, fx, fy)) * k : dist2(gx, gy, tx, ty); if (d < bd) { bd = d; best = [gx, gy]; } }
       return best;
     };
+    // araba yolun kendi çizgisinden gider; rayın ve arazinin üstünden kestirme yapmaz (js/roadbed.js)
+    const len = (p) => { let l = 0, x = x0, y = y0; for (const q of p) { l += dist(x, y, q[0], q[1]); x = q[0]; y = q[1]; } return l; };
+    const R = o.ride ? null : RoadBed.route(W, x0, y0, x1, y1, t0, t1, inTown), RL = R ? len(R) : 0;
+    if (R && RL < Math.max(500, dist(x0, y0, x1, y1) * 1.7)) return R;
     const out = [];
     let ax = x0, ay = y0, bx = x1, by = y1;
     if (t0) { const g = gate(t0, x1, y1, x0, y0); out.push(...inTown(t0, x0, y0, g[0], g[1])); ax = g[0]; ay = g[1]; }
     if (t1) { const g = gate(t1, ax, ay, x1, y1); bx = g[0]; by = g[1]; }
-    const C = W.cost, cell = (v, m) => clamp((v / TS / CG) | 0, 0, m - 1);
-    const cost = o.ride ? (ni) => { const c = C[ni]; return c >= 1e5 ? 40 : c > 20 ? 60 : 0.7 + c * 0.35; } : (ni) => { const c = C[ni]; return c >= 1e5 ? 30 : c > 20 ? 40 : c; };
+    const rail = o.ride ? null : RoadBed.railCells(W), C = W.cost, cell = (v, m) => clamp((v / TS / CG) | 0, 0, m - 1);
+    const cost = o.ride ? (ni) => { const c = C[ni]; return c >= 1e5 ? 40 : c > 20 ? 60 : 0.7 + c * 0.35; } : (ni) => { const c = C[ni]; return (c >= 1e5 ? 30 : c > 20 ? 40 : c) + (rail[ni] ? 14 : 0); };
     const path = C && W.astar(cell(ax, CW), cell(ay, CHH), cell(bx, CW), cell(by, CHH), cost);
     if (path && path.length > 2) out.push(...World.chaikin(path.map(p => [p[0] * TS + 8, p[1] * TS + 8]), 2));
     out.push([bx, by]);
     if (t1) out.push(...inTown(t1, bx, by, x1, y1));
     else out.push([x1, y1]);
-    return out;
+    return R && RL < len(out) * 1.5 ? R : out;   // yol çok dolanıyorsa (kasabanın dışındaki depo gibi) kestirme
   },
   haulGo(h, state, x, y) {
     h.state = state; h.route = this.haulRoute(h.x, h.y, x, y); h.ri = 0;
