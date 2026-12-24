@@ -69,7 +69,7 @@ module.exports = {
         const P = G.player, out = { inv: [], icons: [], errs: [] };
         for (const h of ['boss', 'straw', 'top', 'fur', 'bonnet']) {
           out.inv.push(!!ITEMS['hat_' + h] && ITEMS['hat_' + h].hat === h);
-          out.icons.push(/<svg/.test(Icons.item('hat_' + h)));
+          out.icons.push(/<(svg|x-ic)/.test(Icons.item('hat_' + h)));
         }
         // her şapka ve saç stiliyle bir kare çiz (kuşbakışı)
         const c = document.createElement('canvas'), g = c.getContext('2d');

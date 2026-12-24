@@ -162,7 +162,7 @@ const BagGrid = {
               side: () => `<div class="ps-big">${Icons.weapon(w, 'ic wpn big')}</div><div class="ps-t">${W.n}</div>${W.lasso ? `<div class="ps-d">${Tr('Yakala, bağla, taşı. Aranan suçluları canlı teslim et.')}</div>` : ''}${held ? `<div class="ps-e">${Tr('Elinde')}</div>` : ''}<div class="ig-rows">${W.dmg ? `<div><span>${Tr('Hasar')}</span><b>${W.dmg}${W.pellets ? ' x' + W.pellets : ''}</b></div>` : ''}${W.range && !W.melee ? `<div><span>${Tr('Menzil')}</span><b>${W.range}</b></div>` : ''}${W.clip ? `<div><span>${Tr('Şarjör')}</span><b>${W.clip}</b></div>` : ''}${W.ammo ? `<div><span>${AMMO[W.ammo].n}</span><b>${P.ammo[W.ammo]} / ${AMMO[W.ammo].max}</b></div>` : ''}</div>` });
           }
           L.push({ pane: 0, header: Tr('Mühimmat') });
-          for (const a in AMMO) L.push({ pane: 0, key: 'ammo:' + a, dis: !P.ammo[a], icon: Icons.glyph('ammo', '#d9c8a4'), label: AMMO[a].n, n: P.ammo[a], acts: [], side: () => `<div class="ps-big">${Icons.glyph('ammo', '#d9c8a4', 'ic g big')}</div><div class="ps-t">${AMMO[a].n}</div><div class="ig-rows"><div><span>${Tr('Sende')}</span><b>${P.ammo[a]} / ${AMMO[a].max}</b></div></div>` });
+          for (const a in AMMO) L.push({ pane: 0, key: 'ammo:' + a, dis: !P.ammo[a], icon: Icons.ammo(a), label: AMMO[a].n, n: P.ammo[a], acts: [], side: () => `<div class="ps-big">${Icons.ammo(a, 'ic big')}</div><div class="ps-t">${AMMO[a].n}</div><div class="ig-rows"><div><span>${Tr('Sende')}</span><b>${P.ammo[a]} / ${AMMO[a].max}</b></div></div>` });
           return L;
         }
         for (const id of this.bagIds(P.inv, m.tab)) {

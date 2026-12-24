@@ -1,7 +1,8 @@
 'use strict';
 /* ==========================================================
-   FRONTIER'S END — vektör ikon seti (SVG)
-   - ITEM_ICONS: çok renkli, konturlu eşya/silah ikonları
+   FRONTIER'S END — simgeler
+   - Eşya, silah, giysi, mermi ve toptan mal: ışın izlemeli görseller (js/iconart.js, img/icons; tools/icons3d üretir)
+   - ITEM_ICON / WPN_ICON / GOOD_ART: aynı eşyaların SVG çizimi; görsel yüklenemezse bunlar görünür
    - GLYPHS: tek renkli arayüz glifleri (radar, harita, menü, HUD)
    ========================================================== */
 
@@ -345,28 +346,50 @@ const GOOD_EM = { dry: ['bowl', '#8a3a24'], drink: ['glass', '#8a3a24'], flour: 
 const GOOD_COL = { crate: '#e8dcc0', barrel: '#8a3a24', sack: '#d8c494', bale: '#8a6a8a', basket: '#5f8a3a', churn: '#b8bec2', ties: '#8a6238', hay: '#d0ae54' };
 
 const Icons = {
+  cache: new Map(),
+  svg(inner, vb = '0 0 32 32', cls = 'ic') { return `<svg class="${cls}" viewBox="${vb}" aria-hidden="true">${inner}</svg>`; },
+  /* ---------------- görseller ----------------
+     Tabaka CSS'te (.pic); burada yalnız hücrenin yeri yazılır. "big" sınıfında 256 piksellik tek resim tabakanın üstüne biner. */
+  artOn: true,
+  at: Object.fromEntries(Object.entries(ICON_ART).map(([k, A]) => [k, new Map(A.ids.map((id, i) => [id, [i % A.cols, Math.floor(i / A.cols)]]))])),
+  art(kind, id, cls, lg) {
+    const q = this.artOn && this.at[kind].get(id); if (!q) return '';
+    const A = ICON_ART[kind], pos = (i, n) => n > 1 ? Math.round(i / (n - 1) * 1e5) / 1e3 : 0;
+    return `<x-ic class="${cls} pic${kind === 'wpn' ? ' pw' : ''}${lg ? ' lg' : ''}" style="background-position:${pos(q[0], A.cols)}% ${pos(q[1], A.rows)}%" aria-hidden="true">`
+      + (/\bbig\b/.test(cls) ? `<b style="background-image:url(img/icons/b/${kind === 'wpn' ? 'w_' : ''}${id}.webp)"></b>` : '') + '</x-ic>';
+  },
+  /* Tabakaları ana menüdeyken indirip çözer; gelmezse SVG çizimlere döner */
+  loadArt() {
+    if (this.sheets || typeof Image === 'undefined') return;
+    const R = document.documentElement.style; for (const k in ICON_ART) R.setProperty('--ic-' + k, `${ICON_ART[k].cols * 100}% ${ICON_ART[k].rows * 100}%`);
+    this.sheets = ['esya', 'silah'].map(n => {
+      const im = new Image(); im.decoding = 'async'; im.onerror = () => { if (this.artOn) { this.artOn = false; this.cache.clear(); } }; im.src = `img/icons/${n}.webp`; if (im.decode) im.decode().catch(() => {}); return im;
+    });
+  },
   good(g, cls = 'ic') {
     const k = 'gd:' + g + cls; if (this.cache.has(k)) return this.cache.get(k);
+    const art = this.art('item', 'gd_' + g, cls); if (art) { this.cache.set(k, art); return art; }
     const K = GOODS[g] || { look: 'crate' }, look = GOOD_ART[K.look] ? K.look : 'crate', em = GOOD_EM[g], y = { crate: 17.6, barrel: 16, sack: 18.4, bale: 17 }[look],
       s = this.svg(OUT(GOOD_ART[look](K.c || GOOD_COL[look])) + (em && y ? `<circle cx="16" cy="${y}" r="7.4" fill="#f4ead0" stroke="#3a2616" stroke-width="1"/><g transform="translate(${16 - 5.4} ${y - 5.4}) scale(.3375)">${GLYPHS[em[0]](em[1])}</g>` : ''), '0 0 32 32', cls);
     this.cache.set(k, s);
     return s;
   },
-  cache: new Map(),
-  svg(inner, vb = '0 0 32 32', cls = 'ic') { return `<svg class="${cls}" viewBox="${vb}" aria-hidden="true">${inner}</svg>`; },
   item(id, cls = 'ic') {
     const k = 'i:' + id + cls;
     if (this.cache.has(k)) return this.cache.get(k);
     const f = ITEM_ICON[id] || ITEM_ICON[ITEMS[id]?.iconRef];
-    const s = f ? this.svg(f(), '0 0 32 32', cls) : this.glyph('satchel', '#efe6d2', cls);
+    const s = this.art('item', id, cls, ITEMS[id]?.legend) || (f ? this.svg(f(), '0 0 32 32', cls) : this.glyph('satchel', '#efe6d2', cls));
     this.cache.set(k, s);
     return s;
   },
+  ammo(a, cls = 'ic') { return this.art('item', 'am_' + a, cls) || this.glyph('ammo', '#d9c8a4', cls + ' g'); },
+  /* Terzinin diktiği takım: çanta (bag) ya da eyer (saddle) */
+  gear(k, cls = 'ic') { const id = k === 'bag' ? 'satchel' : 'saddle'; return this.art('item', id, cls) || this.glyph(k === 'bag' ? 'satchel' : 'horseshoe', '#efe6d2', cls); },
   weapon(id, cls = 'ic wpn') {
     const k = 'w:' + id + cls;
     if (this.cache.has(k)) return this.cache.get(k);
     const f = WPN_ICON[id];
-    const s = f ? (id === 'fists' || id === 'dynamite' ? this.svg(f(), '0 0 48 24', cls) : this.svg(f(), '0 0 48 24', cls)) : '';
+    const s = this.art('wpn', id, cls) || (f ? this.svg(f(), '0 0 48 24', cls) : '');
     this.cache.set(k, s);
     return s;
   },

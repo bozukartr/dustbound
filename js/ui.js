@@ -3179,10 +3179,10 @@ const UI = {
             for (const a of S.ammo) {
               const A = AMMO[a], pr = A.p * G.priceMul(true), full = P.ammo[a] >= A.max, poor = !full && P.money < pr;
               items.push({
-                qe: ['buy', { id: 'ammo_' + a, ammo: a, shop: shopId }], icon: Icons.glyph('ammo', '#d9c8a4'), label: `${A.n} (x${A.box})`, ok: buy,
+                qe: ['buy', { id: 'ammo_' + a, ammo: a, shop: shopId }], icon: Icons.ammo(a), label: `${A.n} (x${A.box})`, ok: buy,
                 right: this.shopRight(P.ammo[a], fmtMoney(pr), poor), disabled: full, why: Tr('Taşıyabileceğin en fazla mühimmat bu.'),
                 sideHtml: this.shopSide({
-                  pic: Icons.glyph('ammo', '#d9c8a4', 'ic g big'), name: A.n, tag: Tr('Mühimmat'), desc: Tr`Kutu başına ${A.box} adet.`,
+                  pic: Icons.ammo(a, 'ic big'), name: A.n, tag: Tr('Mühimmat'), desc: Tr`Kutu başına ${A.box} adet.`,
                   rows: [[Tr('Kutu Fiyatı'), fmtMoney(pr), poor ? 'no' : ''], [Tr('Sende'), `${P.ammo[a]} / ${A.max}`]],
                   note: full ? Tr('Taşıyabileceğin en fazla mühimmat bu.') : poor ? broke : '', bad: full || poor,
                 }),
@@ -4281,6 +4281,7 @@ const UI = {
   },
   showMainMenu() {
     G.state = 'menu';
+    Icons.loadArt();
     this.closeAll();
     $('#hud').classList.add('hidden');
     $('#mapscreen').classList.add('hidden');

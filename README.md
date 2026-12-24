@@ -183,6 +183,18 @@ Tuşların hepsi **Ayarlar → Tuş Atamaları** ekranından değiştirilebilir.
   - *Sandık:* solda çanta, sağda sandık. Hücreye basınca bir tane, **X** (□) ya da **Shift** + tıkla hepsi geçer; sürükleyip öbür bölmeye bırakmak da olur. **R** (△) *Benzerlerini Koy*: sandıkta zaten bulunan türleri çantadan toplar. Üstündeki giysi konmaz, taşıma sınırı aşılmaz.
   - *Kamp:* üstte uyu, bekle, kaydet gibi eylemler; solda çanta, sağda ateş ve tarifler. Çiğ eti ateşe sürüklemek pişirir; yapılamayan tarif neyin eksik olduğunu yazar. Evdeki ocak aynı ekranın eylemsiz hâlidir.
   - *Telefon:* ilk dokunuş seçer, ikincisi yapar; yana çekince sürüklenir, dikey çekince bölme kayar.
+- **Eşya görselleri** (`img/icons/`, `js/iconart.js`, `js/icons.js`): Yiyecek, ilaç, bitki, post, balık, alet, giysi, şapka, maske, silah, mermi, yadigâr, yol hatırası ve toptan malların her biri kendi görseliyle görünür; ahşap, deri, pirinç, cam, kumaş ve kürk gibi gerçek malzemeli 3B modellerden aynı stüdyo ışığında ışın izlemeyle çekilmiştir.
+  - Çanta, sandık, kamp, dükkân, terzi, işletme defteri, silah çarkı, gösterge, el kitabı ve bildirimler aynı görselleri kullanır; ayrıntı bölmesinde büyük hâli açılır. Efsanevi eşyanın arkasında altın bir hale durur.
+  - *Yüklenme:* küçük görseller iki tabakadadır (`esya.webp`, `silah.webp`), ana menüdeyken indirilip çözülür ve çevrimdışı takıma girer; 256 piksellik büyükler (`img/icons/b/`) yalnız gerektiğinde gelir. Resim gelmezse eski SVG çizimler görünür.
+  - *Yeniden üretme:* modeller `tools/icons3d/i_*.py` dosyalarında birer Python işlevidir. Python 3.13 ortamında `pip install bpy pillow fonttools brotli numpy`, ardından:
+    ```
+    cd tools/icons3d
+    PY=python ./go.sh /tmp/simge i_sise,i_yemek,i_doga,i_silah,i_alet,i_giysi,i_deger,i_mal -      # hepsini çeker (var olanı atlar; ~25 dk)
+    PY=python ./go.sh /tmp/simge i_yemek apple,bread                                               # yalnız seçilenler
+    python sheet.py /tmp/simge /tmp/baski.png --small                                              # denetim baskısı
+    python pack.py /tmp/simge                                                                      # img/icons ve js/iconart.js
+    ```
+    Yeni bir eşya eklenince `@item('kimlik')` ile modeli yazılır, çekilir ve paketlenir (paketleme klasördeki bütün çekimleri ister).
 - **İlerledikçe açılanlar** (`js/unlocks.js`): Önceki adımı olmadan anlamı olmayan seçenekler menüde durmaz; koşulu oluşunca açılır, bir kez bildirilir (**Yeni Açıldı**) ve el kitabındaki konusu "yeni" işaretlenir. Kısıtlama bilerek azdır: hayatta kalma, av, iş, yolculuk, silah, soygun, yük arabası, ilk dükkân, arsa ve ev baştan açıktır.
   - *Toptan mal, nakliyeci, sözleşme, piyasa ve finans sayfaları:* ilk işletmeyle (eline geçen sandığı satmak hep açık). *Satılık olmayan dükkâna teklif ve Rakipler sayfası:* ikinci işletme ya da Tüccar basamağı. *Özel fayton ve malikane ilanı:* Tanınmış olunca ya da $500 birikince. *Terzi ve saraç siparişi:* ilk avdan sonra. *Azılı çete reisi ilanı* (panoda dördüncü ilan, $130-220, dört beş adam): şerife üç suçlu teslim edince.
   - Zaten koşulu olanlar (koruma ve maaşlı şerif, banka, petrol, otomobil) aynı listede durur: **Günlük → Keşifler** ve **Rehber → İlerleme** sırada ne olduğunu, koşulunu ve ne kadar kaldığını gösterir.
@@ -761,6 +773,7 @@ Test çalıştırıcı (`tests/run.js`) oyunu bağımlılıksız küçük bir su
 | `guards` | koruma için nüfuz gerekir, saloonda adaylar, peşin bedel, en çok sayı; peşinden gelir, uzakta kalınca yanına gelir, atlıyken atlı; haydutlara ateş eder, vurduğu haydut onu hedef alır, arada masum varken ateş etmez; vurduğu ödül hedefi senin vurduğun gibi yere yığılır; kanuna kendiliğinden ateş etmez, direnişte yalnızca sadık savaşır, öteki çatışma büyüyünce gider; kanuna koşan tanığı susturur; ücret ödenmezse gider; vurursan gider, suç yazılmaz; kayıtta koruma ve beklediği yer, tek kopya; sayfa hatası yok |
 | `tiers` | yapı tasarımları: fiyat kademeyle artar (ev metrekare dökümüyle, işletmede Normal eski fiyat; kulübe $91.95/105.25/128.90/263.35); 21 türün (banka dahil) dört planı geçerli (boyut, kapı yolu, işlevli eşyaya ve işletmeciye ulaşım, zorunlu eşyalar, masa yanları) ve birbirinden farklı; arsada tür sonra tasarım menüsü (Normal seçili açılır, önizleme, parası yetmeyen tasarım kapalı), lüks salon: fiyat, plan, taş/tuğla cephe, taş kaldırım, malzeme; kazıkta ekonomik baraka: plan, yıpranmış cephe; kayıt/yükleme kademeyi ve planı korur; kasaba binaları ve satın alınan işletme kademesiz; 19 tür × 4 kademe önizleme iki çizicide hatasız |
 | `homestead` | yer uygunluğu (kasaba, su, yol), kazık ve plan menüsü, tapu alma, tapulu inşaat, şantiyede çalışma, aşamalar, iç eşyalar, ekler ve yemlik, kaçak yapı ihbarı/mühür/tapuya bağlama (tapu + $25 ceza; ceza tapu fiyatından ayrı), iç tasarımlar, kayıt; tapu yerini bulma: en yakın yer, haritada işaret |
+| `iconart` | eşya görselleri: her eşya, silah, mal ve merminin kendi görseli, tabaka ile harita uyumu, boş ya da taşan hücre olmaması, büyük görünüm, gösterge ve bildirim, çevrimdışı takım, resim gelmezse SVG çizim |
 | `invgrid` | ızgara envanter: çanta sekmeleri ve kullanma, sandıkta tek/hepsi/sürükle/klavye ile aktarma ve taşıma sınırı, kampta eti ateşe sürükleyip pişirme, eksik malzemeli tarif, telefonda dokunma, sürükleme, kaydırma ve ekrana sığma |
 | `unlocks` | ilerledikçe açılanlar: başlangıçta görünmeyen ve hep açık seçenekler, ilk ve ikinci işletme, azılı çete ilanı, bir kez bildirim, kayıt, eski kayıtlarda kilitlenmeme |
 | `townhome` | kasabada ev: arsaya ev (tapulu, arsaya sığan boy), satılık ev ilanı, satın alma, içinde uyku ve döşeme, nüfusa göre ek evler, kayıttan sonra aynı ev |
@@ -943,9 +956,11 @@ lang/en.js      İngilizce sözlük
 web/            ana ekran manifesti ve simgeleri (telefonda tam ekran, yatay)
 tools/i18n-check.js  eksik/fazla çeviri denetleyicisi (node)
 tools/perf-probe.js  kare süresi ölçümü: senaryo oynatır, kare başı JS süresi, 3B sahne akışı, yöntem başına öz süre, GC, bellek ayırma; `fight` kalabalık çatışma, `--nogl` çizimsiz, `--dom` sayfa yazımları, `--tris` üçgen dökümü (npm run perf; node)
+tools/icons3d/       eşya görsellerinin 3B modelleri ve çekimi (Blender Cycles, Python): lib.py stüdyo ve malzemeler, i_*.py eşyalar, render.py, sheet.py, pack.py
 tools/wiki-export.js  oyun verisini çevrimiçi rehbere (bozukartr/frontiersend, assets/data/game.js) aktarır (node)
 tools/wiki-map.js    çevrimiçi rehberin dünya haritasını (döşemeler ve işaretler) js/world.json'dan, oyunun harita çizimiyle üretir (node)
-js/icons.js     SVG ikon seti (eşya, silah, glif, PS tuşları)
+js/iconart.js   eşya görsellerinin tabakadaki yeri (tools/icons3d/pack.py üretir)
+js/icons.js     simgeler: eşya görselleri, yedek SVG çizimler, glifler, PS tuşları
 js/data.js      eşyalar, silahlar, hayvanlar, kasabalar, başarımlar
 js/input.js     klavye, fare ve oyun kolu (PlayStation, Xbox, Steam Deck simgeleri)
 js/touch.js     telefon ve tablet: dokunmatik düğmeler, kayan çubuk, sağ sürükleme, dokunmatik çark ve simgeler

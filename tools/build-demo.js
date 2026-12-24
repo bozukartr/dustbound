@@ -21,7 +21,7 @@ const fail = (m) => { console.error('demo paketi: ' + m); process.exit(1); };
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.rmSync(ZIP, { force: true });
 fs.mkdirSync(OUT, { recursive: true });
-for (const it of ['index.html', 'css', 'js', 'lang', 'audio', 'fonts', 'video', 'LICENSE']) if (fs.existsSync(path.join(ROOT, it))) fs.cpSync(path.join(ROOT, it), path.join(OUT, it), { recursive: true });
+for (const it of ['index.html', 'css', 'js', 'lang', 'audio', 'fonts', 'img', 'video', 'LICENSE']) if (fs.existsSync(path.join(ROOT, it))) fs.cpSync(path.join(ROOT, it), path.join(OUT, it), { recursive: true });
 for (const f of DROP_JS) fs.rmSync(path.join(OUT, 'js', f));
 // index.html'in yüklemediği betikler pakete girmez
 { const used = new Set([...fs.readFileSync(path.join(OUT, 'index.html'), 'utf8').matchAll(/<script src="js\/([^"]+)"/g)].map(m => m[1])); for (const f of fs.readdirSync(path.join(OUT, 'js'))) if (f.endsWith('.js') && !used.has(f)) fs.rmSync(path.join(OUT, 'js', f)); }

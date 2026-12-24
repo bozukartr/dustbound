@@ -5,7 +5,7 @@
    Oyun yüze yakın dosyadan oluşur. Tarayıcının önbelleği dosyaları tek tek tazelediği için bir güncellemenin hemen ardından
    eski ve yeni dosyalar bir arada çalışabiliyor, bu karışım kayda yazıyordu. Burada oyunun kodu tek takım olarak tutulur:
 
-     • oyun hep tek bir takımdan açılır (js/, lang/, css/, fonts/, web/, index.html)
+     • oyun hep tek bir takımdan açılır (js/, lang/, css/, fonts/, web/, görsel tabakaları, index.html)
      • yeni sürüm arka planda bütün olarak indirilir; ancak eksiksiz ve tek yayından geldiği doğrulanınca hazır sayılır
      • oyun açıkken takım değişmez: yeni takım sonraki açılışta (ya da menüdeki "Yenile" ile) devreye girer
      • internet yoksa oyun son takımla açılır
@@ -19,7 +19,7 @@
 const PRE = 'fe-core-', NOTE = 'fe-note', SES = 'fe-ses-';
 const ROOT = new URL('./', self.location).href;
 const isSes = (p) => /^audio\/.+\.(ogg|mp3|json)$/.test(p);
-const isCore = (p) => p === '' || p === 'index.html' || /^(js|lang|css|fonts|web)\//.test(p);
+const isCore = (p) => p === '' || p === 'index.html' || /^(js|lang|css|fonts|web)\//.test(p) || /^img\/icons\/[^/]+$/.test(p);   // görsel tabakaları haritalarıyla (js/iconart.js) aynı yayından gelmeli; tek tek büyük resimler takıma girmez
 
 /* ---------------- küçük not defteri (önbellekte durur: çalışan uykuya geçince bellek silinir) ---------------- */
 const get = async (k) => { const r = await (await caches.open(NOTE)).match(ROOT + '__' + k); return r ? r.json() : null; };

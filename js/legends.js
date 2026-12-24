@@ -519,7 +519,7 @@ Object.assign(UI, {
   orderSide(o) {
     const s = G.orderSpec(o);
     if (!s) return '';
-    const ic = o.k === 'coat' ? Icons.item(o.id, 'ic big') : Icons.glyph(o.k === 'bag' ? 'satchel' : 'horseshoe', '#efe6d2', 'ic big');
+    const ic = o.k === 'coat' ? Icons.item(o.id, 'ic big') : Icons.gear(o.k, 'ic big');
     const d = o.k === 'coat' ? ITEMS[o.id].d
       : o.k === 'bag' ? Tr`Yığılan eşyaların (yiyecek, ilaç, bitki, av ürünü, değerli ve koleksiyon eşyası) taşıma sınırı ×${SATCHEL[o.tier].mul}.`
         : Tr`Atının eyeri ${SADDLE[o.tier].cap} birim yük taşır (büyük leş 2, küçük leş ve post 1).`;
@@ -541,7 +541,7 @@ Object.assign(UI, {
     items.push({ header: Tr('Siparişlerin') });
     for (const o of mine) {
       const s = G.orderSpec(o), rd = G.orderReady(o);
-      items.push({ icon: o.k === 'coat' ? Icons.item(o.id) : Icons.glyph(o.k === 'bag' ? 'satchel' : 'horseshoe', '#efe6d2'), label: rd ? Tr`Teslim Al: ${s.n}` : s.n, cls: rd ? 'pref' : '', ok: Tr('Teslim Al'),
+      items.push({ icon: o.k === 'coat' ? Icons.item(o.id) : Icons.gear(o.k), label: rd ? Tr`Teslim Al: ${s.n}` : s.n, cls: rd ? 'pref' : '', ok: Tr('Teslim Al'),
         right: this.shopRight(null, rd ? Tr('Hazır') : Tr`${Math.max(1, Math.ceil((o.ready - G.clock) / 60))} sa`), disabled: !rd, why: Tr('Henüz hazır değil.'), side: this.orderSide(o), fn: () => G.collectOrder(o) });
     }
   },
@@ -562,7 +562,7 @@ Object.assign(UI, {
         SATCHEL.forEach((S, tier) => {
           if (!tier) return;
           const o = { k: 'bag', tier }, why = G.orderWhy(o), done = G.gear.bag >= tier;
-          it.push({ focusKey: 'bag:' + tier, icon: Icons.glyph('satchel', '#efe6d2'), label: S.n, ok: Tr('Sipariş Ver'), right: done ? this.shopRight('✓', Tr('Sende')) : this.shopRight(Tr`${G.orderHours(S)} sa`, fmtMoney(S.fee), G.player.money < S.fee), disabled: !!why, why, side: this.orderSide(o), fn: () => G.placeOrder(o, b) });
+          it.push({ focusKey: 'bag:' + tier, icon: Icons.gear('bag'), label: S.n, ok: Tr('Sipariş Ver'), right: done ? this.shopRight('✓', Tr('Sende')) : this.shopRight(Tr`${G.orderHours(S)} sa`, fmtMoney(S.fee), G.player.money < S.fee), disabled: !!why, why, side: this.orderSide(o), fn: () => G.placeOrder(o, b) });
         });
         return it;
       },
@@ -580,7 +580,7 @@ Object.assign(UI, {
         SADDLE.forEach((S, tier) => {
           if (!tier) return;
           const o = { k: 'saddle', tier }, why = G.orderWhy(o), done = G.gear.saddle >= tier;
-          it.push({ focusKey: 'saddle:' + tier, icon: Icons.glyph('horseshoe', '#efe6d2'), label: S.n, ok: Tr('Sipariş Ver'), right: done ? this.shopRight('✓', Tr('Sende')) : this.shopRight(Tr`${G.orderHours(S)} sa`, fmtMoney(S.fee), G.player.money < S.fee), disabled: !!why, why, side: this.orderSide(o), fn: () => G.placeOrder(o, b) });
+          it.push({ focusKey: 'saddle:' + tier, icon: Icons.gear('saddle'), label: S.n, ok: Tr('Sipariş Ver'), right: done ? this.shopRight('✓', Tr('Sende')) : this.shopRight(Tr`${G.orderHours(S)} sa`, fmtMoney(S.fee), G.player.money < S.fee), disabled: !!why, why, side: this.orderSide(o), fn: () => G.placeOrder(o, b) });
         });
         return it;
       },
