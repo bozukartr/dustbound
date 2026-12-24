@@ -639,7 +639,7 @@ const GameSystems = {
   cancelReport(r, why) {
     if (r.done) return;
     r.done = true;
-    for (const w of r.ws) if (w.witness === r) w.witness = null;
+    for (const w of r.ws) if (w.witness === r) { w.witness = null; w.held = false; }
     UI.feed(why || Tr('Tanık kalmadı. Suç kanuna ulaşmayacak.'), 'ok');
     Audio_.ui('ok');
   },

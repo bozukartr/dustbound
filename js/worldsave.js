@@ -139,8 +139,13 @@ const WorldSave = {
     }
     if (ride && !this.player.riding) { const P = this.player; ride.driver = null; P.x = ride.x; P.y = ride.y; P.mount(ride, true); }
     // yarım kalmış mezar: içine indirilen ya da başında bekleyen ceset yeniden bağlanır
-    for (const g of made) if (g && g.kind === 'grave' && !g.done) g.body = made.find(e => e && e.kind === 'npc' && e.dead && dist2(e.x, e.y, g.x, g.y) < 70 * 70) || null;
-    for (const g of made) if (g && g.kind === 'grave' && g.body && (g.fill > 0 || dist2(g.body.x, g.body.y, g.x, g.y) < 9)) { g.lay = 1; g.body.gr = g; }
+    // (en yakındaki; üstü örtülmeye başlanmışsa yalnız çukurun içindeki)
+    for (const g of made) if (g && g.kind === 'grave' && !g.done) {
+      let b = null, bd = g.fill > 0 ? 9 : 90 * 90;
+      for (const e of made) if (e && e.kind === 'npc' && e.dead && !e.gr) { const d = dist2(e.x, e.y, g.x, g.y); if (d < bd) { bd = d; b = e; } }
+      g.body = b;
+      if (b && bd < 9) { g.lay = 1; b.gr = g; }
+    }
     // sürü liderleri
     S.ents.forEach((b, i) => { if (b.k === 'animal' && b.leader !== undefined && made[i] && made[b.leader]) made[i].leader = made[b.leader]; });
     // bu kasabalar ve çiftlik/kamp yerleri zaten "doğmuş": sistemler ikinci kez doldurmasın

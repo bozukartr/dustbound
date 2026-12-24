@@ -87,6 +87,28 @@ module.exports = {
       t.ok(r.empty.done && r.empty.alive, 'ceset uzaktaysa çukur boş kapatılır, ceset kaybolmaz', r.empty);
     });
 
+    await t.step('silahla durdurulan tanık vurulunca da gömülür; başında ceset duran açık çukur boş kapatılmaz', async () => {
+      const r = await p.evaluate(() => {
+        GT.clear(); const P = G.player, out = {}; P.addItem('shovel', 1, true);
+        // tanık haber vermeye koşar; oyuncu silah doğrultunca durur, o hâldeyken vurulur
+        const e = new NPC(P.x + 34, P.y, 'town', {}); G.addEnt(e); GT.run(3);
+        const R = { type: 'theft', name: 'x', bounty: 5, lvl: 1, x: P.x, y: P.y, t: 0, limit: 60, ws: [e] }; G.reports.push(R); e.witness = R; e.state = 'report'; e.braveT = 0;
+        const gun = Object.keys(WEAPONS).find(w => WEAPONS[w].clip > 1 && !WEAPONS[w].melee); P.giveWeapon(gun, true); P.weapon = gun;
+        const st = P.update; P.update = () => { P.ang = P.aimAng = 0; P.aiming = true; }; GT.run(6); P.update = st; P.aiming = false;
+        out.held = !!e.held; e.hurt(500, 'player', 'gun'); out.clear = !e.held; GT.run(40); e.looted = true;
+        G.buryBody(e); const g = P.bury && P.bury.g; out.body = !!g && g.body === e; GT.run(60 * 40, [], () => !P.bury);
+        out.done = !!g && g.done; out.gone = !!e.remove; out.who = g && g.who === e.name;
+        // çukur açıldı, bağı koptu (ör. eski kayıt): yanındaki ceset yine içine konur
+        GT.clear(); const b = GT.body(); G.buryBody(b); const h = P.bury.g; GT.run(60 * 12, [], () => h.dig >= 1); G.buryStop(); G.graveSet(h, null); h.lay = 1;
+        out.act = G.graveActions(h).map(q => q.n); G.graveActions(h)[0].fn(); GT.run(60 * 40, [], () => !P.bury); out.done2 = h.done; out.gone2 = !!b.remove;
+        return out;
+      });
+      t.ok(r.held, 'silah doğrultulan tanık durur', r);
+      t.ok(r.clear && r.body && r.done && r.gone && r.who, 'vurulan tanık çukura konur ve gömülür', r);
+      t.eq(r.act, ['Gömmeye Devam Et'], 'başında ceset varken eylem');
+      t.ok(r.done2 && r.gone2, 'çukurun başındaki ceset gömülür', r);
+    });
+
     await t.step('kayıt: yerdeki fener ve mezar yüklenince yerindedir', async () => {
       const r = await p.evaluate(async () => {
         GT.clear(); const P = G.player, l = new GroundLamp(P.x + 12, P.y, true, ''); G.addEnt(l);

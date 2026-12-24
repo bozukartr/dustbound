@@ -1870,7 +1870,7 @@ class NPC extends Ent {
     if (this.hp <= 0) {
       if (G.player.rope === this) G.player.rope = null;
       const ps = this.state;
-      this.hp = 0; this.dead = true; this.state = 'dead'; this.deadT = 0; this._how = how;
+      this.hp = 0; this.dead = true; this.state = 'dead'; this.deadT = 0; this._how = how; this.held = false;
       G.recordDeath(this, by === 'player');
       Juice.die(this, how, ps, by === 'player' ? G.player : src);   // sendeleyip dizlerine çöker, yığılır (js/juice.js)
       G.dropNpcWeapon(this);
@@ -1949,6 +1949,7 @@ class NPC extends Ent {
     if (this.drownT > 7) this.hurt(9999, 'player', 'drown');
   }
   update(dt) {
+    if (this.held && this.state !== 'report') this.held = false;   // silahla durdurulan tanıktı: vuruldu, bağlandı ya da kaçtı
     Juice.seatTrack(this);   // oturdu, uzandı, kalkıyor: kısa geçiş (js/juice.js)
     if (this.fall) { Juice.fallTick(this, dt); return; }   // eyerden ya da koltuktan düşüyor (js/juice.js)
     if (this.rise) { if (this.dead || this.bound) this.rise = null; else { Juice.riseTick(this, dt); return; } }   // yerden kalkıyor
