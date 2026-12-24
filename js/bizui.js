@@ -245,7 +245,7 @@ const BizUI = {
     const el = el_('div', 'modal panel firmbook');
     const m = this.makeModal(el, { scroll: true, noFocus: true, onTab: (d) => { const n = tabs().length; m.tab = (m.tab + d + n) % n; m.fk = null; render(true); Audio_.ui('move'); } });
     m.sel = sel && G.biz.includes(sel) ? sel : null; m.tab = tab; m.gt = null;
-    const tabs = () => m.sel ? (m.sel.fin || m.sel.site ? FB_ONETAB : FB_TABS) : FB_COTABS;
+    const tabs = () => m.sel ? (m.sel.fin || m.sel.site ? FB_ONETAB : FB_TABS) : G.unlocked('trade') ? FB_COTABS : FB_COTABS.slice(0, 1);   // ilk işletmeden önce yalnız nasıl başlanacağı
     const run = (n, d) => {
       const f = this.FB_DO[n.dataset.do];
       if (!f) return;

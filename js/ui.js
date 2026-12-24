@@ -362,7 +362,7 @@ const UI = {
     const Q = this.toastQ, touch = Input.device === 'touch';
     while (Q && Q.length && this.el.toasts.querySelectorAll('.toast:not(.out)').length < (touch ? 1 : 2)) {
       const { title, sub, kind, key } = Q.shift();
-      const e = el_('div', 'toast tk-' + (kind || 'none'), `<div class="t-k">${{ ach: Tr('BAŞARIM'), skill: Tr('YETENEK'), year: Tr('YAŞ'), family: Tr('AİLE'), bounty: Tr('ÖDÜL'), horse: Tr('AT'), legend: Tr('EFSANE'), heir: Tr('YADİGÂR'), ok: '' }[kind] || ''}</div><div class="t-t">${Icons.iconize(title)}</div><div class="t-s">${Icons.iconize(sub || '')}</div>`);
+      const e = el_('div', 'toast tk-' + (kind || 'none'), `<div class="t-k">${{ ach: Tr('BAŞARIM'), open: Tr('YENİ AÇILDI'), skill: Tr('YETENEK'), year: Tr('YAŞ'), family: Tr('AİLE'), bounty: Tr('ÖDÜL'), horse: Tr('AT'), legend: Tr('EFSANE'), heir: Tr('YADİGÂR'), ok: '' }[kind] || ''}</div><div class="t-t">${Icons.iconize(title)}</div><div class="t-s">${Icons.iconize(sub || '')}</div>`);
       e._key = key;
       this.el.toasts.appendChild(e);
       this.toastDodge();
@@ -2363,7 +2363,7 @@ const UI = {
     if (t === 5) return this.bizJournal();
     if (t === 6) return G.taleJournal();
     if (t === 7) return this.townsJournal();
-    if (t === 8) return G.progressHtml() + G.heirJournal() + this.fieldJournal();
+    if (t === 8) return G.progressHtml() + G.unlocksHtml() + G.heirJournal() + this.fieldJournal();
     return this.guideHtml();
   },
   /* Kasabalar: her kasabanın gelişmişliği ve gidişatı, son gelişmeler (js/develop.js) */
@@ -3049,13 +3049,14 @@ const UI = {
           else svcIt.push(...this.svcItems(b, s));
         }
         if (b.type !== 'sheriff' && !svc.includes('property') && G.deedAt(b)) svcIt.push({ icon: '📜', label: Tr('Tapu İşleri'), right: '', fn: () => this.openDeeds(b) });   // şerifi de olmayan kasabada
-        if (G.goodsAt(b).length) trade.push({ icon: '📦', label: G.bizOf(b) ? Tr('Depodan Mal Al') : Tr('Toptan Mal Al'), fn: () => this.openGoods(b) });
+        // toptan mal ilk işletmeden sonra satılır; eline geçen sandığı satmak her zaman açık (js/unlocks.js)
+        if (G.goodsAt(b).length && (z || G.unlocked('trade'))) trade.push({ icon: '📦', label: G.bizOf(b) ? Tr('Depodan Mal Al') : Tr('Toptan Mal Al'), fn: () => this.openGoods(b) });
         else if (!z && G.cratesNear(b).some(c => G.goodsBuyer(b, c.g))) trade.push({ icon: '📦', label: Tr('Toptan Mal Sat'), fn: () => this.openGoods(b) });
         const cn = G.conAt(b);
         if (cn) it.push({ icon: Icons.glyph('scroll', '#f0cc60'), label: Tr`Siparişi Teslim Et: ${GOODS[cn.g].n} (${cn.done}/${cn.n})`, fn: () => G.conDeliver(cn, b) });
         if (z) it.push(...this.bizItems(b, z), ...trade);
         else if (G.bizForSale(b)) trade.push({ icon: '📜', label: G.bizDistress(b) ? Tr('Bu İşletmeyi Ucuza Satın Al') : Tr('Bu İşletmeyi Satın Al'), right: fmtMoney(G.bizPrice(b)), fn: () => this.confirmBuyBiz(b) });
-        else if (G.bizOfferable(b)) { const why = G.bizOfferWhy(b); trade.push({ icon: '💰', label: Tr('Satın Alma Teklifi Yap'), right: fmtMoney(G.bizOfferPrice(b)), disabled: !!why, why, fn: () => this.confirmBuyBiz(b, true) }); }
+        else if (G.bizOfferable(b) && G.unlocked('rivals')) { const why = G.bizOfferWhy(b); trade.push({ icon: '💰', label: Tr('Satın Alma Teklifi Yap'), right: fmtMoney(G.bizOfferPrice(b)), disabled: !!why, why, fn: () => this.confirmBuyBiz(b, true) }); }
         const grouped = !!z || trade.length > 0 || crime.length > 0;   // tek bölüm varsa başlık gereksiz
         if (svcIt.length) { if (grouped) it.push({ header: Tr('Hizmetler') }); it.push(...svcIt); }
         if (!z && trade.length) it.push({ header: Tr('İşletme') }, ...trade);
@@ -3084,6 +3085,7 @@ const UI = {
       // efsaneler ve posttan zanaat (js/legends.js)
       case 'tales': it.push({ icon: '👂', label: b.type === 'docks' ? Tr('Balıkçı Efsanelerini Dinle') : Tr('Av Efsanelerini Sor'), right: fmtMoney(SVC.tales), fn: () => this.legendTales(b.type === 'docks' ? 'fish' : 'beast') }); break;
       case 'order': case 'saddle': {
+        if (!G.unlocked('post')) break;
         const rd = G.orders.filter(o => G.orderHere(o, b) && G.orderReady(o)).length;
         it.push({ icon: s === 'order' ? '👔' : '🐴', label: s === 'order' ? Tr('Postundan Diktir') : Tr('Saraç: Eyerini Büyüt'), right: rd ? Tr`${rd} sipariş hazır` : '', cls: rd ? 'pref' : '', fn: () => (s === 'order' ? this.openTailor(b) : this.openSaddler(b)) });
         break;
@@ -3146,11 +3148,11 @@ const UI = {
       case 'bank': it.push({ icon: '🏦', qn: 'deposit', label: Tr('Banka İşlemleri'), right: fmtMoney(G.bank), fn: () => this.openBank() }); break;
       case 'robbank': if (!G.bizOf(b)) it.push({ icon: '💣', label: Tr('Bankayı Soy'), cls: 'danger', fn: () => this.robBank(b) }); break;
       case 'train': it.push({ icon: '🚂', label: Tr('Tren Bileti Al'), fn: () => this.openTrain(b) }); break;
-      case 'stage': it.push({ icon: '🐴', label: Tr('Posta Arabası Bileti'), fn: () => this.openStage(b) }); it.push({ icon: '📦', label: G.haulers.length ? Tr`Nakliyeciler (${G.haulers.length}/${G.haulMax()})` : Tr('Nakliyeci Tut'), fn: () => this.openHaulers(b) }); if (b.type === 'post') it.push(...this.coachItems(b)); break;
+      case 'stage': it.push({ icon: '🐴', label: Tr('Posta Arabası Bileti'), fn: () => this.openStage(b) }); if (G.haulers.length || G.unlocked('trade')) it.push({ icon: '📦', label: G.haulers.length ? Tr`Nakliyeciler (${G.haulers.length}/${G.haulMax()})` : Tr('Nakliyeci Tut'), fn: () => this.openHaulers(b) }); if (b.type === 'post') it.push(...this.coachItems(b)); break;
       case 'donate': it.push({ icon: '🙏', label: Tr('Kiliseye Bağış Yap'), right: fmtMoney(0.5), fn: () => { if (G.spend(0.5)) { G.addHonor(3); this.feed(Tr('Rahip sana teşekkür etti.')); } } }); break;
       case 'pray': it.push({ icon: '✝', label: Tr('Dua Et'), fn: () => { const k = 'pray'; if (G.dailyTalk[k]) { this.feed(Tr('Bugün zaten dua ettin.')); return; } G.dailyTalk[k] = 1; P.energy = Math.min(100, P.energy + 8); P.deCore = Math.min(100, P.deCore + 20); G.addHonor(0.5); this.feed(Tr('İçin huzurla doldu.')); G.advanceClock(20); } }); break;
       case 'property': it.push({ icon: '📜', label: Tr('Satılık Mülkler'), fn: () => this.openLand() }); it.push({ icon: '🏪', label: Tr('Satılık İşletmeler ve Arsalar'), fn: () => this.openBizMarket(b) });
-        { const mb = b.town === 'stclement' && G.mansionB(); if (mb) it.push({ icon: '🏛', label: G.estate ? Tr`${mb.name} (senin)` : Tr`Satılık: ${mb.name}`, right: G.estate ? '' : fmtMoney(G.mansionPrice()), fn: () => this.openMansion(mb) }); }
+        { const mb = b.town === 'stclement' && G.mansionB(); if (mb && G.unlocked('lux')) it.push({ icon: '🏛', label: G.estate ? Tr`${mb.name} (senin)` : Tr`Satılık: ${mb.name}`, right: G.estate ? '' : fmtMoney(G.mansionPrice()), fn: () => this.openMansion(mb) }); }
         it.push(...this.deedItems());
         break;
       case 'barber': it.push({ icon: '💈', label: Tr('Tıraş Ol / Saç Kestir'), right: fmtMoney(SVC.barber), fn: () => this.openBarber() }); break;
@@ -3641,11 +3643,13 @@ const UI = {
       const W = G.world;
       const crimes = [Tr('Tren soygunu'), Tr('Cinayet'), Tr('At hırsızlığı'), Tr('Banka soygunu'), Tr('Posta arabası soygunu'), Tr('Firar'), Tr('Sığır hırsızlığı')];
       G.bounties = [];
-      for (let k = 0; k < 3; k++) {
+      const big = G.unlocked('gang') ? 1 : 0;   // işini bilene azılı bir çete reisinin ilanı da asılır (js/unlocks.js)
+      for (let k = 0; k < 3 + big; k++) {
+        const gang = k === 3;
         const cands = W.pois.filter(p => (p.kind === 'landmark' || p.kind === 'camp') && !p.gone);
         const p = pick(cands);
         const sex = chance(0.85) ? 'm' : 'f';
-        G.bounties.push({ id: 'b' + G.day + k, name: pick(NAMES[sex]) + ' "' + pick([Tr('Kara'), Tr('Deli'), Tr('Sessiz'), Tr('Kör'), Tr('Kızıl'), Tr('Tilki'), Tr('Çakal'), Tr('Topal')]) + '" ' + pick(NAMES.last), crime: pick(crimes), reward: rndi(5, 20) * 5, x: p.x + rnd(-60, 60), y: p.y + rnd(-60, 60), where: p.n, hench: rndi(1, 3) });
+        G.bounties.push({ id: 'b' + G.day + k, name: pick(NAMES[sex]) + ' "' + pick([Tr('Kara'), Tr('Deli'), Tr('Sessiz'), Tr('Kör'), Tr('Kızıl'), Tr('Tilki'), Tr('Çakal'), Tr('Topal')]) + '" ' + pick(NAMES.last), crime: gang ? Tr('Çete reisi') : pick(crimes), gang: gang ? 1 : 0, reward: (gang ? rndi(GANG_PAY[0], GANG_PAY[1]) : rndi(5, 20)) * 5, x: p.x + rnd(-60, 60), y: p.y + rnd(-60, 60), where: p.n, hench: gang ? rndi(GANG_MEN[0], GANG_MEN[1]) : rndi(1, 3) });
       }
     }
     this.menu({
@@ -3897,7 +3901,7 @@ const UI = {
       title: own ? Tr('Depodan Mal Al') : Tr('Toptan Mal'), wallet: true, sub: () => own ? G.bizName(own) : b.name, cls: 'small goods', side: (it) => it.side || '',
       build: () => {
         const it = [], need = G.goodsNeeded(), side = (g) => { const K = GOODS[g], use = Object.keys(BIZ_T).filter(t => t !== 'warehouse' && G.typeUses(t, g)).map(t => BUILDINGS[t].n); return `<div class="ps-big">${Icons.good(g, 'ic big')}</div><div class="ps-t">${K.n}</div>${use.length ? `<div class="ps-e">${Tr`Kullananlar: ${use.join(', ')}`}</div>` : ''}<div class="ps-p">${Tr`Bu kasabadaki değeri: ${fmtMoney(G.goodTown(g, b.town))}`}</div>`; };
-        for (const { g, p, own: n } of G.goodsAt(b)) {
+        for (const { g, p, own: n } of own || G.unlocked('trade') ? G.goodsAt(b) : []) {
           const w = need[g] || 0, S = side(g), con = G.conActive().find(c => c.g === g);
           it.push({ header: `${GOODS[g].n}${n ? ` ×${n}` : ''}${w && !own ? Tr` — işletmelerinin ihtiyacı: ${w}` : ''}${con ? ` · ${Tr`sözleşme: ${con.n - con.done}`}` : ''}` });
           for (const k of [1, 2, 4, 8]) if (!n || k <= n) it.push({ icon: Icons.good(g), label: Tr`${k} sandık`, right: own ? '' : fmtMoney(p * k), side: S, disabled: !own && G.player.money < p * k, why: Tr('Yeterli paran yok.'), fn: () => { G.buyGoods(b, g, p, k); this.closeAll(); } });
@@ -3907,7 +3911,6 @@ const UI = {
           const L = Object.keys(C).filter(g => G.goodsBuyer(b, g));
           if (L.length) { it.push({ header: Tr('Yanındaki Malı Sat') }); for (const g of L) { const q = G.goodsBuyer(b, g), k = Math.min(C[g], q.n), pr = G.goodsBuyPrice(b, g); it.push({ icon: Icons.good(g), label: `${GOODS[g].n} ×${Math.max(1, k)}`, right: fmtMoney(pr * Math.max(1, k)), side: side(g), disabled: k < 1, why: Tr('Bugün bundan daha fazla almazlar.'), fn: () => G.sellGoods(b, g, k) }); } }
         }
-        if (!G.biz.length && !own) it.unshift({ html: `<p class="dim">${Tr('Toptan mal, kendi dükkânın ya da sözleşmen olunca işine yarar; pahalı olduğu kasabada geri de satabilirsin.')}</p>` });
         return it;
       },
     });
@@ -3953,20 +3956,23 @@ const UI = {
   /* İlçe binası / tapu dairesi: satılık işletmeler ve arsalar */
   openBizMarket(b) {
     const here = G.world.towns.find(t => t.id === b.town) || G.nearestTown(G.player.x, G.player.y);
+    // rakipler ve petrol sırası gelince açılır (js/unlocks.js)
+    const T_ = [[0, Tr('İşletmeler')], [1, Tr('Arsalar')], ...(G.unlocked('rivals') ? [[2, Tr('Rakipler')]] : []), ...(G.unlocked('oil') ? [[3, Tr('Petrol')]] : [])];
     this.menu({
       title: Tr('Satılık İşletmeler'), wallet: true, cls: 'small bizmarket', side: (it) => it.side || '',
-      tabs: [Tr('İşletmeler'), Tr('Arsalar'), Tr('Rakipler'), Tr('Petrol')],
+      tabs: T_.map(q => q[1]),
       build: (m) => {
+        const tab = T_[m.tab][0];
         const towns = G.world.towns.filter(t => t === here || G.visited.has(t.id)).sort((a, c) => dist(here.cx, here.cy, a.cx, a.cy) - dist(here.cx, here.cy, c.cx, c.cy));
         const it = [];
-        if (m.tab === 3) return this.oilMarketItems(here);
+        if (tab === 3) return this.oilMarketItems(here);
         for (const t of towns) {
-          if (m.tab === 0) {
+          if (tab === 0) {
             const list = t.buildings.filter(x => G.bizForSale(x));
             if (!list.length) continue;
             it.push({ header: t.n });
             for (const x of list) { const pr = G.bizPrice(x); it.push({ icon: BICON[x.type] ? Icons.glyph(BICON[x.type], '#efe6d2') : '🏪', label: BUILDINGS[x.type].n + (G.bizDistress(x) ? ` <span class="st-mid">${Tr('(zor durumda)')}</span>` : ''), right: fmtMoney(pr), disabled: G.player.money < pr, why: Tr('Yeterli paran yok.'), side: this.bizSide(x.type, t), fn: () => this.confirmBuyBiz(x) }); }
-          } else if (m.tab === 2) {
+          } else if (tab === 2) {
             // satmak istemeyen rakipler: teklifle alınır (bedel hakimiyetin arttıkça düşer)
             const list = t.buildings.filter(x => G.bizOfferable(x));
             if (!list.length) continue;

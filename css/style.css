@@ -1778,6 +1778,19 @@ body.scn-failfx #app canvas { filter: var(--tone) grayscale(0.85) contrast(1.1) 
 .pg-r { font-size: 14px; color: #e8dcc4; }
 .pg-r em { float: right; font-style: normal; color: #c8b890; }
 .pg-r .pg-bar { height: 5px; margin-top: 3px; }
+/* ilerledikçe açılanlar (js/unlocks.js) */
+.ul { margin: 16px 0 6px; }
+.ul h4 { font-family: var(--sc); color: #f0d890; margin: 0 0 4px; font-weight: normal; font-size: 17px; }
+.ul h4 small { float: right; font-size: 14px; color: #c8b890; }
+.ul-r { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-bottom: 1px solid rgba(201, 164, 92, 0.15); }
+.ul-r > svg, .ul-r > .ic { flex: 0 0 22px; width: 22px; height: 22px; margin-top: 1px; }
+.ul-r > div { flex: 1; min-width: 0; }
+.ul-r b { font-weight: normal; font-size: 15px; color: #e8dcc4; }
+.ul-r em { float: right; font-style: normal; font-size: 13px; color: #c8b890; margin-left: 10px; }
+.ul-r p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.45; color: #b9ab8c; }
+.ul-r p i { color: #f0d487; }
+.ul-r.on b { color: #f0d487; }
+.toast.tk-open .t-k { color: #a9d08a; }
 .pg-ml { margin-top: 14px; }
 .pg-ml h4 { font-family: var(--sc); color: #f0d890; margin: 0 0 4px; font-weight: normal; font-size: 17px; }
 .pg-m { padding: 7px 0; border-bottom: 1px solid rgba(201, 164, 92, 0.15); }

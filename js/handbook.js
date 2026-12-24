@@ -29,7 +29,7 @@ const Handbook = {
     const poisonH = S.POISON_MIN / 60, poisonSec = Math.round(S.POISON_MIN / MIN_PER_SEC), poisonSum = Math.round(S.POISON_HP * poisonH / 2);
     return [
       // oyunun tamamlanma yüzdesi ve tamamlanan hikâye bölümlerinin özetleri (js/scenario.js)
-      { id: 'progress', ic: 'star', t: Tr('İlerleme'), b: () => G.progressHtml() },
+      { id: 'progress', ic: 'star', t: Tr('İlerleme'), b: () => G.progressHtml() + G.unlocksHtml() },
       { id: 'time', ic: 'hourglass', t: Tr('Zaman'), b: () => li([
         Tr`Oyunda bir saat gerçekte yaklaşık <b>${hour} saniye</b>, bir gün yaklaşık <b>${dayMin} dakika</b> sürer.`,
         Tr`Bu hayatta bir yıl <b>${G.dpy} oyun günü</b> sürer (yaşlanma hızı yeni hayatta seçilir).`,

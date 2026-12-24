@@ -557,7 +557,7 @@ Object.assign(UI, {
   coachItems(b) {
     const it = [], C = G.carriage;
     if (!C) {
-      if (b.type === 'stable') it.push({ icon: '🎩', label: Tr('Özel Fayton ve Arabacı Al'), right: fmtMoney(G.carriagePrice()), side: `<div class="ps-t">${Tr('Özel Fayton')}</div><div class="ps-d">${Tr('Çift atlı, körüklü bir fayton ve üniformalı arabacısı. Gideceğin yere yolu kendisi sürer; yolculuğu izleyebilir ya da atlayabilirsin.')}</div><div class="ps-e">${Tr`Arabacının ücreti: günlük ${fmtMoney(CARRIAGE_WAGE)}`}</div>`, fn: () => { if (G.buyCarriage(b)) this.closeAll(); } });
+      if (b.type === 'stable' && G.unlocked('lux')) it.push({ icon: '🎩', label: Tr('Özel Fayton ve Arabacı Al'), right: fmtMoney(G.carriagePrice()), side: `<div class="ps-t">${Tr('Özel Fayton')}</div><div class="ps-d">${Tr('Çift atlı, körüklü bir fayton ve üniformalı arabacısı. Gideceğin yere yolu kendisi sürer; yolculuğu izleyebilir ya da atlayabilirsin.')}</div><div class="ps-e">${Tr`Arabacının ücreti: günlük ${fmtMoney(CARRIAGE_WAGE)}`}</div>`, fn: () => { if (G.buyCarriage(b)) this.closeAll(); } });
       return it;
     }
     if (!C.driver) { if (b.type === 'stable') it.push({ icon: '🎩', label: Tr('Yeni Arabacı Tut'), right: Tr`${fmtMoney(CARRIAGE_WAGE)}/gün`, fn: () => { G.hireCoachman(); this.pop(); } }); return it; }
