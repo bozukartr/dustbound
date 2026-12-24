@@ -25,7 +25,7 @@ module.exports = {
         const bad = ids.filter(id => !ITEMS[id] || ITEMS[id].c !== 'heirloom' || ITEMS[id].max !== 1 || !ITEM_ICON[id]);
         const sell = ids.filter(id => Object.keys(SHOPS).some(s => G.sellPrice(id, s) > 0));
         G.player.addItem('hl_watch', 1, true);
-        const m = UI.openSatchel(); m.tab = 2; m.render();
+        const m = UI.openSatchel(); m.tab = 3; m.render();
         const k = m.items.findIndex(it => it.id === 'hl_watch'), inBag = k >= 0;
         // "Bir Tane At" (alt tuşu): seçili eşya yadigârsa atılmaz
         const el = m.el.querySelector(`[data-i="${k}"]`); if (el) m.focusEl = el;

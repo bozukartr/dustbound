@@ -33,6 +33,7 @@ const BINDS = {
   back:     { k: ['Escape', 'Backspace'], p: PS.O },
   alt:      { k: ['KeyX'], p: PS.SQ },
   alt2:     { k: ['KeyY', 'KeyE'], p: PS.TRI },
+  bulk:     { k: ['KeyR'], p: PS.TRI },   // ızgara envanterde üçüncü eylem (js/invgrid.js)
   tabL:     { k: ['KeyQ', 'PageUp'], p: PS.L1 },
   tabR:     { k: ['KeyE', 'PageDown'], p: PS.R1 },
   up:       { k: ['ArrowUp', 'KeyW'], p: PS.UP, ax: [1, -1] },

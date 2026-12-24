@@ -1194,6 +1194,76 @@ body.touch .pk-b { min-height: 42px; min-width: 44px; }
   .cr-right, .cr-side.b { display: none; } .cr-stage, .cr-left, .cr-side.a { grid-column: 2; } .cr-head, .cr-foot { grid-column: 1 / 4; }
 }
 
+/* ==========================================================
+   Izgara envanter (js/invgrid.js): çanta, sandık, kamp ve ocak. --c: hücrenin kenarı
+   ========================================================== */
+.panel.igrid { --c: 64px; width: min(1020px, 96vw); height: min(680px, 92vh); }
+.panel.igrid.satchel { width: min(860px, 96vw); }
+.igrid .p-body { gap: 0; }
+.ig-pane { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; position: relative; transition: background-color 0.15s, box-shadow 0.15s; }
+.ig-cap { flex: none; display: flex; align-items: center; gap: 8px; padding: 9px 16px 4px; font-family: var(--sc); font-size: 17px; letter-spacing: 1.5px; color: #f0d890; }
+.ig-cap .ic.g { width: 18px; height: 18px; }
+.ig-cap small { margin-left: auto; font-family: var(--type); font-size: 12.5px; letter-spacing: 0; color: var(--dim); }
+.igrid .p-list { display: grid; grid-template-columns: repeat(auto-fill, var(--c)); grid-auto-rows: var(--c); gap: 6px; justify-content: center; align-content: start; padding: 8px 10px 14px; }
+.igrid .p-list > .p-hdr, .igrid .p-list > .p-html, .igrid .p-list > .p-empty { grid-column: 1 / -1; align-self: end; }
+.igrid .p-list > .p-hdr { padding: 0 4px 4px; margin-top: calc(var(--c) * -0.4); }
+.igrid .p-list > .p-empty { align-self: center; text-align: center; }
+.ig-c, .ig-e { border-radius: 3px; background: linear-gradient(160deg, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.24)); box-shadow: inset 0 0 0 1px rgba(201, 164, 92, 0.16), inset 0 3px 7px rgba(0, 0, 0, 0.55); }
+.ig-e { opacity: 0.45; }
+.p-item.ig-c { display: block; padding: 0; min-height: 0; background: linear-gradient(160deg, rgba(88, 64, 38, 0.36), rgba(20, 14, 9, 0.5)); touch-action: pan-y; transition: box-shadow 0.12s, transform 0.12s; }
+.p-item.ig-c::before { display: none; }
+.p-item.ig-c.wide { grid-column: span 2; }
+.p-item.ig-c .pi-ic { position: absolute; inset: 0; width: auto; height: auto; display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.75)); pointer-events: none; }
+.p-item.ig-c .pi-ic .ic { position: static; display: block; margin: 0; flex: none; width: calc(var(--c) * 0.62); height: calc(var(--c) * 0.62); transform: translateY(-9%); }
+.p-item.ig-c .pi-ic .ic.wpn { width: calc(var(--c) * 0.92); height: calc(var(--c) * 0.46); }
+.p-item.ig-c.wide .pi-ic .ic.wpn { width: calc(var(--c) * 1.6); height: calc(var(--c) * 0.8); }
+.p-item.ig-c .pi-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* ad ayrıntıda yazar; ekran okuyucu ve arama için hücrede de durur */
+.p-item.ig-c .pi-r { position: absolute; right: 5px; bottom: 2px; font-family: var(--type); font-size: 13.5px; line-height: 1.2; color: #f3e6c8; text-shadow: 0 1px 2px #000, 0 0 4px #000; pointer-events: none; }
+.p-item.ig-c.focus { background: linear-gradient(160deg, rgba(150, 34, 22, 0.75), rgba(82, 16, 11, 0.8)); box-shadow: inset 0 0 0 2px var(--brass-hi), 0 0 12px rgba(240, 212, 135, 0.28); z-index: 1; }
+.p-item.ig-c.on { box-shadow: inset 0 0 0 1px rgba(150, 205, 120, 0.7), inset 0 0 14px rgba(120, 180, 90, 0.18); }
+.p-item.ig-c.on.focus { box-shadow: inset 0 0 0 2px #b9e29a, 0 0 12px rgba(150, 205, 120, 0.3); }
+.p-item.ig-c.on::after { content: ''; position: absolute; left: 5px; top: 5px; width: 7px; height: 7px; border-radius: 50%; background: #9fd07c; box-shadow: 0 0 4px #000; }
+.p-item.ig-c.full .pi-r { color: #f0b050; }
+.p-item.ig-c.dis { opacity: 1; }
+.p-item.ig-c.dis .pi-ic { opacity: 0.3; filter: grayscale(0.7); }
+.p-item.ig-c.rel:not(.focus) { box-shadow: inset 0 0 0 2px rgba(240, 176, 80, 0.75); }
+.p-item.ig-c.held { opacity: 0.35; }
+.igrid .p-side { flex: 0 0 300px; width: auto; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.igrid .p-body.two .p-side { flex-basis: 236px; border-right: 1px solid var(--brass-faint); }
+.ig-inf { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 18px 8px; }
+.ig-none { display: flex; align-items: center; justify-content: center; color: var(--dim); font-style: italic; }
+.igrid .ps-big { padding: 2px 0 8px; }
+.igrid .ps-t { font-size: 20px; margin-bottom: 4px; }
+.igrid .ps-d { font-size: 15px; line-height: 1.4; }
+.igrid .ps-e, .igrid .ps-p { margin-top: 8px; font-size: 13.5px; }
+.ig-rows { margin-top: 10px; border-top: 1px solid var(--brass-faint); padding-top: 6px; font-size: 14.5px; }
+.ig-rows > div { display: flex; align-items: center; gap: 8px; padding: 2px 0; color: #cbbfa6; }
+.ig-rows b { margin-left: auto; font-family: var(--type); font-weight: normal; color: #f3e6c8; white-space: nowrap; }
+.ig-rows .no b { color: #ff9a8a; } .ig-rows .ok b { color: #bfe0a0; }
+.ig-acts { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 14px 12px; border-top: 1px solid var(--brass-faint); background: rgba(0, 0, 0, 0.2); }
+.ig-acts .pf-btn { width: 100%; justify-content: flex-start; margin: 0; min-height: 34px; font-size: 15px; }
+.ig-acts .pf-btn.no { opacity: 0.45; }
+.ig-tip { color: #8f8370; font-style: italic; }
+/* sürükleme */
+.ig-drag, .ig-drag * { cursor: grabbing !important; }
+.ig-pane.can { box-shadow: inset 0 0 0 1px rgba(240, 212, 135, 0.5); }
+.ig-pane.can.over { background: rgba(240, 200, 110, 0.09); box-shadow: inset 0 0 0 2px var(--brass-hi); }
+.ig-ghost { position: fixed; left: 0; top: 0; z-index: 99; pointer-events: none; width: 0; height: 0; }
+.ig-ghost .ic { position: absolute; left: -26px; top: -30px; width: 52px; height: 52px; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.8)); }
+.ig-ghost b { position: absolute; left: 14px; top: 8px; font: normal 15px var(--type); color: #fff; text-shadow: 0 1px 3px #000, 0 0 5px #000; }
+/* kamp: eylemler ve ateş */
+.ig-tiles { flex: none; display: flex; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--brass-faint); overflow-x: auto; scrollbar-width: none; }
+.p-item.ig-tile { flex: 1 1 0; min-width: max-content; justify-content: center; gap: 9px; padding: 9px 14px; font-family: var(--sc); font-size: 16px; letter-spacing: 0.5px; border-radius: 3px; background: linear-gradient(160deg, rgba(88, 64, 38, 0.4), rgba(20, 14, 9, 0.5)); box-shadow: inset 0 0 0 1px rgba(201, 164, 92, 0.22); }
+.p-item.ig-tile::before { display: none; }
+.p-item.ig-tile .pi-l { flex: none; }
+.p-item.ig-tile .pi-r { display: none; }
+.p-item.ig-tile.focus { background: linear-gradient(160deg, rgba(150, 34, 22, 0.9), rgba(92, 18, 12, 0.9)); box-shadow: inset 0 0 0 1px var(--brass-hi); }
+.ig-fire::before { content: ''; position: absolute; inset: 30% 0 0; pointer-events: none; background: radial-gradient(ellipse 62% 78% at 50% 108%, rgba(255, 150, 50, 0.34), rgba(220, 80, 20, 0.14) 48%, transparent 72%); animation: igFire 2.4s ease-in-out infinite; }
+.ig-fire > * { position: relative; }
+.ig-fire.can.over::before { background: radial-gradient(ellipse 80% 95% at 50% 108%, rgba(255, 170, 70, 0.6), rgba(230, 90, 25, 0.28) 50%, transparent 76%); }
+@keyframes igFire { 0%, 100% { opacity: 0.75; } 30% { opacity: 1; } 55% { opacity: 0.68; } 78% { opacity: 0.95; } }
+@media (max-width: 900px) { .panel.igrid { --c: 56px; } .igrid .p-side { display: flex; flex-basis: 220px; } .igrid .p-body.two .p-side { flex-basis: 188px; } .ig-tip { display: none; } }
+
 /* Gazete & düello */
 .news { background: #e8dcc0; color: #1a120c; padding: 14px 18px; font-family: var(--serif); box-shadow: inset 0 0 30px rgba(120, 90, 50, 0.3); }
 .nw-h { font-family: var(--west); font-size: 24px; border-bottom: 2px solid #1a120c; margin-bottom: 8px; }
@@ -2046,6 +2116,22 @@ body.touch .modal .btn.tch[data-act], body.touch #map-hint .btn.tch[data-act] { 
   .p-side { display: block; width: 38%; padding: 10px 12px; font-size: 14px; }
   .p-foot { padding: 4px 10px 5px; font-size: 13px; }
   .p-close { right: 6px; top: 6px; }
+  /* ızgara envanter: pencere ekranı doldurur, hücre parmak boyunda */
+  .panel.igrid, .panel.igrid.satchel { --c: 50px; width: calc(100vw - 12px - var(--sl) - var(--sr)); height: calc(100vh - 12px - var(--st) - var(--sb)); height: calc(100dvh - 12px - var(--st) - var(--sb)); }
+  .igrid .p-list { gap: 5px; padding: 5px 8px 10px; }
+  .p-item.ig-c { min-height: 0; padding: 0; font-size: 13px; }
+  .p-item.ig-c .pi-r { font-size: 12.5px; right: 4px; }
+  .ig-cap { padding: 4px 12px 1px; font-size: 14px; } .ig-cap small { font-size: 11.5px; }
+  .igrid .p-side { flex-basis: 232px; } .igrid .p-body.two .p-side { flex-basis: 200px; }
+  .ig-inf { padding: 6px 12px 4px; } .igrid .ps-big { padding: 0; float: right; margin-left: 6px; } .igrid .ps-big .ic { width: 38px; height: 38px; }
+  .igrid .ps-t { font-size: 16px; margin-bottom: 1px; } .igrid .ps-d { font-size: 13px; line-height: 1.3; } .igrid .ps-e, .igrid .ps-p { margin-top: 3px; font-size: 12px; }
+  .ig-rows { clear: both; margin-top: 5px; padding-top: 3px; font-size: 13px; }
+  /* eylemler yan yana, tuş simgesi yok: açıklamaya yer kalır */
+  .ig-acts { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, 1.5fr); gap: 5px; padding: 6px 8px; }
+  .ig-acts .pf-btn { min-height: 40px; padding: 4px 8px; font-size: 14px; line-height: 1.1; justify-content: center; text-align: center; border-radius: 3px; background: linear-gradient(160deg, rgba(88, 64, 38, 0.5), rgba(20, 14, 9, 0.6)); box-shadow: inset 0 0 0 1px rgba(201, 164, 92, 0.3); }
+  .ig-acts .pf-btn:only-child, .ig-acts .pf-btn:nth-child(3) { grid-column: 1 / -1; }
+  body.touch .ig-acts .pf-btn .btn { display: none; }
+  .ig-tiles { gap: 6px; padding: 5px 10px; } .p-item.ig-tile { min-height: 40px; padding: 5px 11px; font-size: 14px; gap: 6px; }
   /* Günlük */
   .jr { padding: 10px 16px; }
   .jr-char { gap: 16px; }

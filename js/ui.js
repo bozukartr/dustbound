@@ -2216,54 +2216,6 @@ const UI = {
   },
 
   /* ================= ÇANTA ================= */
-  openSatchel() {
-    const P = G.player;
-    const tabs = [Tr('Yiyecek'), Tr('İlaç & Bitki'), Tr('Av & Değerli'), Tr('Alet & Giysi'), Tr('Silahlar')];
-    const cats = [['food'], ['med', 'herb'], ['animal', 'valuable', 'collect', 'heirloom'], ['tool', 'horse', 'doc', 'clothing', 'ammo'], []];
-    const m = this.menu({
-      title: Tr('Çanta'), cls: 'satchel', tabs, side: (it) => it.sideHtml || '', altLabel: Tr('Bir Tane At'),
-      // onay tuşunun adı seçili eşyaya göre: yiyecekte Ye/İç, giyside Giy/Çıkar, silahta Kuşan
-      okLabel: (it) => {
-        const I = it && it.id && ITEMS[it.id], e = (I && I.e) || {};
-        if (it && it.weapon) return Tr('Kuşan');
-        if (it && it.canteen) return Tr('İç');
-        if (!I) return Tr('Kullan');
-        if (I.c === 'food') return (e.thirst > 0 && !e.hunger) || e.drunk ? Tr('İç') : Tr('Ye');
-        if (I.c === 'clothing') return it.worn ? Tr('Çıkar') : I.mask || I.hat ? Tr('Tak') : Tr('Giy');
-        return Tr('Kullan');
-      },
-      // görevi ilerleten eşyanın bulunduğu sekme işaretlenir
-      sub: () => Tr`${fmtMoney(P.money)} • Matara: ${P.canteen}/${CANTEEN_MAX} • ${G.age} yaş`,
-      build: (m) => {
-        const items = [];
-        if (m.tab === 0 && P.has('canteen')) items.push({ icon: Icons.item('canteen'), label: Tr('Matara'), right: `${P.canteen}/${CANTEEN_MAX}`, canteen: true, fn: () => G.drinkCanteen(), sideHtml: this.itemSide(ITEMS.canteen, Tr`Susuzluk +32`) });
-        if (m.tab === 4) {
-          for (const w of P.weapons) {
-            const W = WEAPONS[w];
-            if (w === 'dynamite') continue;
-            items.push({ icon: Icons.weapon(w), weapon: w, label: W.n + (!P.heldTool && P.weapon === w ? Tr(' <em>(elinde)</em>') : ''), right: W.clip ? `${P.clip[w] || 0} / ${P.ammo[W.ammo]}` : '', fn: () => { P.equipWeapon(w); this.feed(Tr`${W.n} kuşanıldı`); }, sideHtml: `<div class="ps-big">${Icons.weapon(w, 'ic wpn big')}</div><div class="ps-t">${W.n}</div><div class="ps-d">${W.lasso ? Tr('Yakala, bağla, taşı. Aranan suçluları canlı teslim et.') : W.melee ? Tr('Yakın dövüş') : Tr('Hasar ') + W.dmg + (W.pellets ? 'x' + W.pellets : '') + Tr(' • Menzil ') + W.range + Tr(' • Şarjör ') + (W.clip || '-')}</div>` });
-          }
-          items.push({ header: Tr('Mühimmat') });
-          for (const a in AMMO) items.push({ icon: Icons.glyph('ammo', '#d9c8a4'), label: AMMO[a].n, right: `${P.ammo[a]} / ${AMMO[a].max}`, disabled: true });
-          return items;
-        }
-        const ids = Object.keys(P.inv).filter(id => cats[m.tab].includes(ITEMS[id].c) && id !== 'canteen').sort((a, b) => ITEMS[a].n.localeCompare(ITEMS[b].n, 'tr'));
-        for (const id of ids) {
-          const it = ITEMS[id];
-          const worn = (P.coat === id) || (it.hat && P.look.hat === it.hat) || (it.mask && P.masked && P.mask === id);
-          items.push({ id, worn, qe: it.c === 'food' ? ['eat', id] : null, icon: Icons.item(id), label: it.n + (worn ? Tr(' <em>(giyili)</em>') : ''), right: 'x' + P.inv[id], fn: () => {
-            if (it.c === 'tool') { this.pop(m); this.useTool(id); }
-            else G.consume(id);
-          }, sideHtml: this.itemSide(it) });
-          if (id === 'lantern') items.push({ icon: Icons.item(id), label: Tr('Feneri Yere Bırak'), fn: () => { this.pop(m); this.useTool(id, true); }, sideHtml: this.itemSide(it) });
-        }
-        return items;
-      },
-      onAlt: (it) => { if (!it || !it.id) return; if (ITEMS[it.id].heir) { this.feed(Tr('Ashcombe yadigârı atılmaz.'), 'warn'); return; } this.confirm(Tr('Eşyayı At'), Tr`Bir adet ${ITEMS[it.id].n} atılsın mı?`, () => { P.removeItem(it.id, 1); if (P.coat === it.id && !P.has(it.id)) P.coat = null; }); },
-      empty: Tr('Bu bölmede eşyan yok.'),
-    });
-    return m;
-  },
   /* Eşyanın etkileri, okunur satırlar hâlinde (eşya kartı ve Rehber'in ilaç tablosu) */
   itemEffects(it) {
     const e = it.e || {};
@@ -3415,53 +3367,6 @@ const UI = {
       ],
     });
   },
-  openCamp() {
-    const P = G.player;
-    this.menu({
-      title: Tr('Kamp'), cls: 'small', sub: () => Tr`Ateşin başında ısınıyorsun • ${G.timeStr()}`,
-      items: [
-        { icon: '🛏', label: Tr('Uyu'), qn: 'sleep', fn: () => this.openSleep('camp') },
-        { icon: '🍖', label: Tr('Pişir ve Üret'), qn: 'cook', fn: () => this.openCook() },
-        ...(P.has('firewood') && G.camp && !(G.camp.stokedUntil > G.clock) ? [{
-          icon: Icons.item('firewood'), label: Tr('Ateşe Odun At'), right: '−1', fn: () => { if (Woodcutting.stoke()) this.pop(); }
-        }] : []),
-        { icon: '⏳', label: Tr('Ateş Başında Bekle'), fn: () => this.openWait() },
-        ...(P.has('harmonica') ? [{ icon: '🎵', label: Tr('Mızıka Çal'), fn: () => { const d = Audio_.harmonica(); P.deCore = Math.min(100, P.deCore + 15); P.energy = Math.min(100, P.energy + 3); G.advanceClock(15); this.feed(Tr('🎵 Ateşin başında hüzünlü bir ezgi çaldın.')); } }] : []),
-        { icon: '💾', label: Tr('Oyunu Kaydet'), fn: () => G.saveGame() },
-        { icon: '⛺', label: Tr('Kampı Topla'), fn: () => { G.packCamp(); this.pop(); } },
-      ],
-    });
-  },
-  openCook() {
-    const P = G.player;
-    const fishIds = Object.keys(ITEMS).filter(k => k.startsWith('fish_'));
-    const can = (R) => {
-      for (const k in R.need) {
-        if (R.anyFish && k === 'raw_fish') { const n = fishIds.reduce((s, f) => s + P.count(f), 0) + P.count('raw_fish'); if (n < R.need[k]) return false; continue; }
-        if (!P.has(k, R.need[k])) return false;
-      }
-      return true;
-    };
-    this.menu({
-      title: Tr('Pişir ve Üret'), cls: 'shop', side: (it) => it.sideHtml || '',
-      build: () => RECIPES.map(R => ({
-        qe: ['cook', R.id], icon: R.out ? Icons.item(Object.keys(R.out)[0]) : Icons.weapon('bow'), label: R.n, right: can(R) ? '✔' : '', disabled: !can(R), why: Tr('Gerekli malzemeler eksik.'),
-        sideHtml: `<div class="ps-t">${R.n}</div><div class="ps-d">${Tr`Gerekenler:<br>${Object.keys(R.need).map(k => `${Icons.item(k, 'ic inl')} ${R.anyFish && k === 'raw_fish' ? Tr('Herhangi bir balık') : ITEMS[k].n} x${R.need[k]} <small>[${R.anyFish && k === 'raw_fish' ? fishIds.reduce((s, f) => s + P.count(f), 0) + P.count('raw_fish') : P.count(k)}]</small>`).join('<br>')}`}</div>`,
-        fn: () => {
-          for (const k in R.need) {
-            if (R.anyFish && k === 'raw_fish') { let n = R.need[k]; for (const f of ['raw_fish', ...fishIds]) { const r = P.removeItem(f, n); n -= r; if (n <= 0) break; } continue; }
-            P.removeItem(k, R.need[k]);
-          }
-          if (R.out) for (const k in R.out) P.addItem(k, R.out[k]);
-          if (R.outAmmo) for (const k in R.outAmmo) { P.ammo[k] = Math.min(AMMO[k].max, P.ammo[k] + R.outAmmo[k]); this.feed(`+${R.outAmmo[k]} ${AMMO[k].n}`); }
-          G.advanceClock(10);
-          G.skillXp('survival', 2);
-          G.qEvent('cook', R.id);
-          if (G.hasPerk('camper') && R.id.startsWith('cook')) P.hp = Math.min(P.maxHp, P.hp + 5);
-        },
-      })),
-    });
-  },
   openProperty(b) {
     const P = G.player;
     const PR = PROPERTIES.find(p => p.id === b.prop);
@@ -3510,17 +3415,6 @@ const UI = {
           fn: () => { G.rumored.add(poi.id); this.confirm(PR.n, Tr`${fmtMoney(PR.p)} karşılığında satın alınsın mı? (Konum haritada işaretlendi.)`, () => this.buyProperty(PR)); G.setWaypoint(poi.x, poi.y); },
         };
       })],
-    });
-  },
-  openStash() {
-    const P = G.player;
-    this.menu({
-      title: Tr('Sandık'), cls: 'shop', tabs: [Tr('Çantadan Koy'), Tr('Sandıktan Al')],
-      build: (m) => {
-        if (m.tab === 0) return Object.keys(P.inv).filter(id => id !== 'canteen').map(id => ({ focusKey: id, icon: Icons.item(id), label: ITEMS[id].n, right: Tr`x${P.inv[id]} <small>[sandık ${G.stash[id] || 0}]</small>`, fn: () => { P.removeItem(id, 1); G.stash[id] = (G.stash[id] || 0) + 1; } }));
-        return Object.keys(G.stash).filter(id => G.stash[id] > 0).map(id => ({ focusKey: id, icon: Icons.item(id), label: ITEMS[id].n, right: `x${G.stash[id]}`, fn: () => { if (P.addItem(id, 1, true)) { G.stash[id]--; if (!G.stash[id]) delete G.stash[id]; } else this.feed(Tr('Çantada yer yok.'), 'warn'); } }));
-      },
-      empty: Tr('Boş.'),
     });
   },
   openHorseShop(b) {
