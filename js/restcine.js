@@ -104,8 +104,8 @@ if (typeof Film !== 'undefined') (() => {
     const x0 = b ? b.x * 16 + 8 : -1e9, x1 = b ? (b.x + b.w) * 16 - 8 : 1e9, y0 = b ? b.y * 16 + 15 : -1e9, y1 = b ? (b.y + b.h) * 16 - 8 : 1e9;
     const wall = b ? Math.min(ax > 0.5 ? x1 - X : ax < -0.5 ? X - x0 : 1e9, ay > 0.5 ? y1 - Y : ay < -0.5 ? Y - y0 : 1e9) : 1e9;
     const LOW = [O.TABLE, O.CARDTABLE, O.CHAIR, O.SOFA, O.ARMCHAIR, O.BENCH, O.BED, O.STOOL, O.COUNTER, O.BAR, O.DESK];
-    const sight = (e, h) => { let n = 0; for (let i = 0; i < 12; i++) { const u = i / 12, x = e[0] + (h[0] - e[0]) * u, y = e[2] + (h[2] - e[2]) * u; if (Math.hypot(h[0] - x, h[2] - y) < 9) break; const c = W.buildingAtPx(x, y); if (b ? c !== b || W.solid[(y >> 4) * WW + (x >> 4)] && !LOW.includes(W.obj[(y >> 4) * WW + (x >> 4)]) : !!c) n++; } return n; };
-    const at = (f, r, h) => [cl(X + ax * f + rx * r, x0, x1), z + h, cl(Y + ay * f + ry * r, y0, y1)];
+    const sight = (e, h) => { let n = 0; for (let i = 0; i < 12; i++) { const u = i / 12, x = e[0] + (h[0] - e[0]) * u, y = e[2] + (h[2] - e[2]) * u; if (Math.hypot(h[0] - x, h[2] - y) < 9) break; const c = W.buildingAtPx(x, y); if (b ? c !== b || W.solid[(y >> 4) * WW + (x >> 4)] && !LOW.includes(W.obj[(y >> 4) * WW + (x >> 4)]) : !!c || W.solid[(y >> 4) * WW + (x >> 4)] && W.obj[(y >> 4) * WW + (x >> 4)] !== O.BENCH) n++; else if (!b && W.obj[(y >> 4) * WW + (x >> 4)] === O.BUSH) n += 0.7; } return n; };
+    const at = (f, r, h) => { const x = cl(X + ax * f + rx * r, x0, x1), y = cl(Y + ay * f + ry * r, y0, y1); return [x, b ? z + h : Math.max(z + h, S.z(x, y) + Math.min(h, 13)), y]; };
     // oyuncu: ayakta bir an durur, oturur (kalça iner); sonra soluk alır, çevreye bakar
     const SIT = 0.9, me = S.actor('P', look, X, Y, s.ang, { age: G.age, fn(a, t) { const q = t < SIT * 0.45; a.n.state = q ? 'idle' : 'sit'; a.x = X + (q && s.chair ? ax * 3 : 0); a.y = Y + (q && s.chair ? ay * 3 : 0); } });
     if (!s.chair) me.n.camp = true; if (s.lift) me.root = (root) => { if (me.n.state === 'sit') root[13] += s.lift; };
@@ -113,7 +113,7 @@ if (typeof Film !== 'undefined') (() => {
     if (k === 'ates') me.act.arms = 'fire'; else me.act.arms = drink ? 'cup' : 'lap';
     if (drink) S.prop(me, 'fincan', (m, D) => { m.cyl(0, 0, 0, 0.75, 1.5, D.C(k === 'ev' ? '#d8d0c0' : '#a9b4b8'), { seg: 10, r2: 0.9, topCol: D.C(k === 'ev' ? '#3a2214' : '#a8641e') }); m.tube([0.85, 0.4, 0], [0.85, 1.1, 0], 0.16, 0.16, D.C('#d8d0c0'), { seg: 5 }); }, { on: (t) => t > SIT, at: (B) => { const M = D3.M4, h = M.xform(B.subarray(112, 128), D3.HAND_R); return M.mul(M.translate(h[0], h[1] - 0.4, h[2]), M.ident()); } });
     const far = [X + ax * 90, z + 18, Y + ay * 90], glance = (t) => { const w = Math.sin(t * 0.9 + 1) * 22; return [far[0] + rx * w, far[1] - 5, far[2] + ry * w]; };
-    me.act.look = (t) => k === 'ates' ? [s.fire[0], z + 6, s.fire[1]] : t < SIT ? null : glance(t);
+    me.act.look = (t) => k === 'ates' ? (t < SIT ? null : [s.fire[0] + ax * 30, z + 11, s.fire[1] + ay * 30]) : t < SIT ? null : glance(t);
     me.act.pose = (p, t) => { const q = sub(t, SIT, SIT + 0.9), br = Math.sin(t * 2.2) * 0.012; p[2] = [p[2] ? p[2][0] : 0, p[2] ? p[2][1] : 0, (p[2] ? p[2][2] : 0) + (s.chair ? 0.10 : -0.10) * q + br]; };   // sırtını yaslar
     // çevre: görevli, konuklar, yoldan geçenler, bir atlı
     const C = o.crowd || { looks: [] }, R = new RNG(Math.floor(o.h0 * 60) + (X | 0)), lookN = (i) => C.looks[i] || randomLook(R.chance(0.45) ? 'f' : 'm', new RNG(900 + i * 37 + (Y | 0)));
@@ -136,11 +136,11 @@ if (typeof Film !== 'undefined') (() => {
     const near = wall < 44, fm = (f) => Math.min(f, wall - 1), H = [X, z + 14, Y];
     // istenen yer görülmüyorsa önce öbür yan, sonra daha yakını
     const pick = (f, r, h) => { let best = null; for (const q of [1, 0.82, 0.64, 0.5]) for (const w of [sd, -sd]) { const e = at(fm(f) * Math.max(q, 0.7), w * r * q, h), n = sight(e, H) + (w === sd ? 0 : 0.4) + (1 - q) * 1.5; if (!best || n < best.n - 1e-6) best = { e, n, w }; } return best; };
-    const A1 = near ? pick(26, 46, 20) : pick(46, 27, 23); if (b) sd = A1.w;
-    let g0 = null;
+    const A1 = near ? pick(26, 46, 20) : pick(46, 27, 23); sd = A1.w;
+    let g0 = null; const mow = (e) => b ? null : [[e[0], e[2], 30], [e[0] + (X - e[0]) * 0.4, e[2] + (Y - e[2]) * 0.4, 26]];   // kameranın önündeki ot yatar
     // 1: oturuşu. Dışarıda oyunun kamerasından iner; içeride (çatı kesilmez) oyunun görüntüsü çekime erir, kamera ağır ağır yaklaşır
     const W1 = { eye: A1.e, at: at(2, 0, near ? 14.5 : b ? 13 : 10.5), fov: b ? 40 : 36, look: { dof: 0.5, focus: 54 } };
-    S.shot(T1, (t, u) => b ? { eye: [0, 1, 2].map(i => W1.eye[i] + (W1.at[i] - W1.eye[i]) * 0.10 * E(u)), at: W1.at, fov: (near ? 48 : 42) - 2 * u, look: W1.look } : S.glide(g0 = g0 || S.gameCam(), W1, Math.min(1, u * 1.04)), { look: lightAt(o.h0, b) });
+    S.shot(T1, (t, u) => b ? { eye: [0, 1, 2].map(i => W1.eye[i] + (W1.at[i] - W1.eye[i]) * 0.10 * E(u)), at: W1.at, fov: (near ? 48 : 42) - 2 * u, look: W1.look } : S.glide(g0 = g0 || S.gameCam(), W1, Math.min(1, u * 1.04)), { look: lightAt(o.h0, b), mow: mow(W1.eye) });
     // 2: ayrıntı. Işık bu çekimde yürür (zaman geçer). Sokakta omuz üstünden yol; lobide ve salonda yüzünün yanından tezgâh ve gelen konuk;
     // evde fincan ve eller, kampta ateşe uzanan eller
     const slide = (t) => lightAt(o.h0 + (o.h1 - o.h0) * (0.25 + 0.5 * t / T2), b), hh = { hour: ((hm % 24) + 24) % 24 };
@@ -148,10 +148,10 @@ if (typeof Film !== 'undefined') (() => {
     let O2 = null; if (K && kd > 44) for (const w of [1, -1]) { const e = [cl(X - kx * 21 - ky * 11 * w, x0, x1), z + 19, cl(Y - ky * 21 + kx * 11 * w, y0, y1)], n = sight(e, [K[0], 0, K[1]]) + (Math.hypot(e[0] - X, e[2] - Y) < 13 ? 3 : 0); if (!O2 || n < O2.n) O2 = { e, n }; }
     if (k === 'sokak' || k === 'kir') S.shot(T2, (t, u) => ({ eye: at(-17, sd * (12 - 3 * u), 21), at: at(60, -sd * 6, 9), fov: 40, look: Object.assign(slide(t), { dof: 0.7, focus: 92 }) }), hh);
     else if (O2 && O2.n < 3) S.shot(T2, (t, u) => ({ eye: [O2.e[0] + kx * 2 * u, O2.e[1], O2.e[2] + ky * 2 * u], at: [K[0], z + 15, K[1]], fov: 46, look: Object.assign(slide(t), { dof: 0.8, focus: kd * 0.9 }) }), hh);
-    else S.shot(T2, (t, u) => { const h = me.head, f = Math.min(17, wall - 1); return { eye: at(f - 2 * u, -sd * (13 + (17 - f) * 0.7), k === 'ates' ? 7 : 12.5), at: [h[0] + ax * 3.5, z + (k === 'ates' ? 6.6 : 10.4), h[2] + ay * 3.5], fov: 32, look: Object.assign(slide(t), { dof: 1.2, focus: 19 }) }; }, hh);
+    else S.shot(T2, (t, u) => { const h = me.head, f = Math.min(17, wall - 1); const c = k === 'ates' ? 8 : 3.5; return { eye: at(f - 2 * u, -sd * (13 + (17 - f) * 0.7 + (c - 3.5) * 1.6), k === 'ates' ? 9 : 12.5), at: [h[0] + ax * c, z + (k === 'ates' ? 7.4 : 10.4), h[2] + ay * c], fov: 32, look: Object.assign(slide(t), { dof: 1.2, focus: 19 }) }; }, Object.assign({ mow: mow(at(17, -sd * 13, 0)) }, hh));
     // 3: yüzü. Dışarıda sonunda kamera oyunun yerine çekilir; içeride biraz geri çekilir, görüntü oyuna erir
-    const lk1 = lightAt(o.h1, b), ff = Math.min(25, wall - 1), fr = 11 + (25 - ff) * 0.95, F0 = (q = 0) => { const h = me.head, v = [cl(h[0] + ax * ff + rx * sd * fr, x0, x1), h[1] + 1.2 + q * 1.5, cl(h[2] + ay * ff + ry * sd * fr, y0, y1)]; return { eye: v, at: [h[0], h[1] - 2.2 - q, h[2]], fov: 29 + q * 7, look: Object.assign({}, lk1, { dof: 1.0, focus: 27 }) }; };
-    S.shot(T3, (t, u) => b ? F0(E(u)) : S.glide(F0(), S.gameCam(), cl((u - 0.34) / 0.66, 0, 1)), { hour: S.endHour, look: lk1 });
+    const lk1 = lightAt(o.h1, b), ff = Math.min(25, wall - 1), fr = 11 + (25 - ff) * 0.95, F0 = (q = 0) => { const h = me.head, v = [cl(h[0] + ax * ff + rx * sd * fr, x0, x1), h[1] + (k === 'ates' ? -1.4 : 1.2) + q * 1.5, cl(h[2] + ay * ff + ry * sd * fr, y0, y1)]; return { eye: v, at: [h[0], h[1] - 2.2 - q, h[2]], fov: 29 + q * 7, look: Object.assign({}, lk1, { dof: 1.0, focus: 27 }) }; };
+    S.shot(T3, (t, u) => b ? F0(E(u)) : S.glide(F0(), S.gameCam(), cl((u - 0.34) / 0.66, 0, 1)), { hour: S.endHour, look: lk1, mow: mow(at(25, sd * 11, 0)) });
     S.card(T1 + T2 + 0.05, 1.5, `<small>${escapeHtml(o.txt || '')}</small>`, 'place');
     const night = S.endHour < 6 || S.endHour > 19.5;
     S.amb = b ? { wind: 0.02, fire: k === 'ev' ? 0.10 : 0.03, crowd: k === 'ev' ? 0 : 0.05, crickets: night ? 0.03 : 0 } : { wind: 0.09, crickets: night ? 0.09 : 0, crowd: k === 'sokak' && !night ? 0.05 : 0, meadow: night ? 0 : 0.05, fire: k === 'ates' ? 0.26 : 0 };
