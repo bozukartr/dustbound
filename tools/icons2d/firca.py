@@ -243,6 +243,8 @@ class Tuval:
     def ink(s, Q, w=1.1, taper=True, sm=8, wob=.32, k=1.0, clip=None):
         """serbest mürekkep çizgisi; Q nokta dizisi ya da SVG yolu"""
         for p in (svg(Q) if isinstance(Q, str) else [Q]):
+            if len(p) < 2:
+                continue
             R = ribbon(p, w, (lambda t: max(.12, math.sin(math.pi * (.06 + .90 * t)) ** .6)) if taper else None, sm if not isinstance(Q, str) else 0); L = s._raster(s._pts(R, wob)); L = L if clip is None else L * clip; s._ink(s._rough(L, .3), k)
 
     def inks(s, L, w=1.0, **k):

@@ -13,5 +13,5 @@ for i in (a.only.split(',') if a.only else list(firca.ITEMS))[k::n]:
         firca.ciz(i, os.path.join(a.out, i + '.png'), a.size)
     except Exception as e:
         import traceback
-        bad += 1; print('HATA', i, e, flush=True); traceback.print_exc()
+        bad += 1; print('HATA', i, repr(e)[:120], '|', traceback.extract_tb(e.__traceback__)[-2].lineno, flush=True)
 print(len(firca.ITEMS), 'kayıtlı,', bad, 'hata', flush=True)
