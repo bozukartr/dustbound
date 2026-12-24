@@ -202,7 +202,7 @@ const DevSystems = {
   /* ---------------- kayıt ---------------- */
   saveDev() {
     const D = this.dev;
-    return D ? { y: D.y, towns: D.towns, log: D.log, yr: D.yr, ops: D.ops, face: D.face, shut: Object.keys(D.shut), st: D.st, pend: D.pend, nk: D.nk } : null;
+    return D ? { y: D.y, towns: D.towns, log: D.log, yr: D.yr, ops: D.ops, face: D.face, shut: Object.keys(D.shut), st: D.st, pend: D.pend, nk: D.nk, hs: D.hs } : null;
   },
   loadDev(d) {
     this._devF = null; this._devCamps = null;

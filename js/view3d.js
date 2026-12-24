@@ -1041,29 +1041,59 @@
     W.tip = [a[0] + x[0] * 16.5 + K.sc.OX, a[1] + x[1] * 16.5, a[2] + x[2] * 16.5 + K.sc.OZ];
     K.out.push({ mesh: meshFor('gear|shovel', () => D3.buildEquipment('shovel', false, false)), bones: M });
   }
-  /* mezara inen kişi: yattığı duruştan kaldırılır, çukurun üstüne taşınır, sırtüstü ve düz indirilir */
+  /* cesedi çeken oyuncu: eğilip iki bileğinden tutar, ağırlığını geri verip çeker, adım adım geri gider, sonunda savurur.
+     Kollar bileklere ayrıca götürülür (haulGrip). Dönen değer kalçanın alçalması */
+  const hauling = (B) => B && (B.ph === 'grab' || B.ph === 'drag' || B.ph === 'toss');
+  function haulPose(pose, W) {
+    const q = W.g.hb, k = W.bend || 0, low = 1 - q.up, w = W.step || 0, drag = W.ph === 'drag' ? 1 : 0, pull = q.pull || 0; let drop = 1e9;
+    pose[1] = [0, 0, -0.12 * k]; pose[2] = [0, 0.05 * Math.sin(w) * drag, -(0.46 + 0.62 * low) * k + 0.20 * pull * drag]; pose[3] = [0, 0, (0.22 + 0.2 * low) * k - 0.12 * pull];
+    pose[4] = [0.1, 0, 0.5 * k]; pose[6] = [-0.1, 0, 0.5 * k]; pose[5] = pose[7] = [0, 0, 0.35];
+    for (const n of [0, 1]) {
+      const p = w + n * Math.PI, s = Math.sin(p) * drag, up = Math.max(0, Math.cos(p)) * drag, a = (0.52 + 0.42 * low) * k + 0.30 * s + (n ? 0.16 : -0.10) * k * (1 - drag), b = -(0.92 + 0.62 * low) * k - 0.42 * up;
+      pose[8 + n * 2] = [n ? -0.09 : 0.09, 0, a]; pose[9 + n * 2] = [0, 0, b]; pose[12 + n] = [0, 0, -(a + b) * 0.9]; drop = Math.min(drop, 8.35 - 4.2 * Math.cos(a) - 4.15 * Math.cos(a + b));
+    }
+    return drop;
+  }
+  /* çekilen gövdenin ayak bilekleri dünyada: [sol, sağ] (çeken kişiye göre) ve tutuşun gücü */
+  function haulGrip(W, sc, scl) {
+    const g = W.g, q = g.hb, h = haulLift(q, scl) + haulFloor(g, q, scl), sx = -q.dy * 1.85 * scl, sz = q.dx * 1.85 * scl, x = q.fx - sc.OX, z = q.fy - sc.OZ;
+    const w = W.ph === 'grab' ? ActorMotion.ease(W.t / (GRAVE.GRAB * 0.42)) : W.ph === 'toss' ? 1 - ActorMotion.ease((g.lay - 0.40) / 0.16) : 1;
+    return { w, left: [x - sx, h, z - sz], right: [x + sx, h, z + sz] };
+  }
+  const haulPhi = (q) => Math.asin(0.74 * q.up), haulLift = (q, scl) => (2.4 + 8.35 * Math.sin(haulPhi(q))) * scl;
+  const haulFloor = (g, q) => G.world.groundZ(q.fx + q.dx * 6, q.fy + q.dy * 6) + (q.air || 0) - GRAVE.DEPTH * g.dig * (q.fall || 0);
+  /* işi bekleyen kürek toprak yığınına saplı durur */
+  function plantShovel(K, g) {
+    const p = g.pileAt(), c = Math.cos(g.ang), s = Math.sin(g.ang), wx = g.x + c * p[0] - s * p[1], wz = g.y + s * p[0] + c * p[1], x = V3.norm([0.16 * c - 0.1 * s, -0.97, 0.16 * s + 0.1 * c]), zz = V3.norm(V3.cross(x, [c, 0, s])), y = V3.cross(zz, x), k = 1.2, M = K.bones(); K.next();
+    M.fill(0, 0, 16); const t = [wx - K.sc.OX, G.world.groundZ(wx, wz) + 1.2, wz - K.sc.OZ];
+    for (let i = 0; i < 3; i++) { M[i] = x[i] * k; M[4 + i] = y[i] * k; M[8 + i] = zz[i] * k; M[12 + i] = t[i] - x[i] * 14.1; }
+    M[15] = 1;
+    K.out.push({ mesh: meshFor('gear|shovel', () => D3.buildEquipment('shovel', false, false)), bones: M });
+  }
+  /* gömülen kişi: önce yattığı duruştan bilekleri kaldırılır, yerde sürüklenir (kolları başının üstüne açılır, başı arkada),
+     savrulup çukurun dibine düşer; sonra çukurda sırtüstü yatar */
   const lieB = new Float32Array(224);
   function graveBody(K, e, mesh, fh, X, Z, scl) {
-    const g = e.gr, sc = K.sc, B = K.bones(), k = ActorMotion.ease((g.lay - 0.10) / 0.78), h = G.world.groundZ(g.x, g.y) - GRAVE.DEPTH * g.dig + 2.4;
-    if (k < 1 && !g.from3) {   // ilk karedeki duruş (bez bebek ya da hazır yatış), kişinin o anki yerine göre
-      const F = g.from, r0 = e._rag, f3 = g.from3 = new Float32Array(224);
+    const g = e.gr, sc = K.sc, B = K.bones(), q = g.lay < 1 ? g.hb : null, pose = POSE.lie(), arm = q ? q.arm : 0;
+    if (q && !g.from3) {   // tutulduğu andaki duruş (bez bebek ya da hazır yatış), kişinin o anki yerine göre
+      const r0 = e._rag, f3 = g.from3 = new Float32Array(224);
       if (r0) { r0.write(f3, 0, 0, 0); for (let i = 0; i < 14; i++) { f3[i * 16 + 12] -= e.x; f3[i * 16 + 14] -= e.y; } }
-      else { const back = F.ang + Math.PI, rt = M4.mul(M4.translate(0, fh, 0), M4.mul(M4.rotY(-back), M4.scale(scl, scl, scl))), T = new Float32Array(24 * 16); skelPose(LIVE_SK, stillBody, rt, T); f3.set(T.subarray(0, 224)); }
-      Phys.drop(e); g.at3 = [F.x, F.y];
-      // başı hangi yandaysa o yana yatırılır (havada ters dönmez)
-      const at = (i, q) => { const p = LIVE_SK.piv[i], j = i * 16; return f3[j + q] * p[0] + f3[j + 4 + q] * p[1] + f3[j + 8 + q] * p[2] + f3[j + 12 + q]; };
-      g.turn = (at(3, 0) - at(0, 0)) * Math.cos(g.ang) + (at(3, 2) - at(0, 2)) * Math.sin(g.ang) > 0 ? Math.PI : 0;
+      else { const back = (e.ang || 0) + Math.PI, rt = M4.mul(M4.translate(0, fh, 0), M4.mul(M4.rotY(-back), M4.scale(scl, scl, scl))), T = new Float32Array(24 * 16); skelPose(LIVE_SK, stillBody, rt, T); f3.set(T.subarray(0, 224)); }
+      Phys.drop(e); g.at3 = [e.x, e.y];
     }
-    const a = g.ang + (g.turn || 0);
-    const pose = POSE.lie(); pose[4] = [0.1, 0, 0.62]; pose[5] = [0, 0, 1.35]; pose[6] = [-0.1, 0, 0.62]; pose[7] = [0, 0, 1.35];
-    const root = M4.mul(M4.translate(g.x - sc.OX + Math.cos(a) * 12.4 * scl, h, g.y - sc.OZ + Math.sin(a) * 12.4 * scl), M4.mul(M4.rotY(-a), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(scl, scl, scl))));
-    skelPose(LIVE_SK, pose, root, B); K.next();
-    if (k < 1) {
+    pose[4] = [0.1 + 2.35 * arm, 0, 0.62 - 0.5 * arm]; pose[6] = [-pose[4][0], 0, pose[4][2]]; pose[5] = [0, 0, 1.35 - 1.0 * arm]; pose[7] = [0, 0, 1.35 - 0.85 * arm];
+    let a = g.ang + (g.turn || 0), ox, oz, h;
+    if (q) {
+      const f = haulPhi(q), sw = Math.sin((g.body === e && G.player.bury && G.player.bury.step) || 0);
+      a = Math.atan2(-q.dy, -q.dx); pose[8] = [0.05, 0, f]; pose[10] = [-0.05, 0, f + 0.04]; pose[9] = [0, 0, -0.10 * q.up]; pose[11] = [0, 0, -0.16 * q.up];
+      pose[2] = [0, 0.06 * sw * q.up, -0.05]; pose[3] = [0, 0.4 + 0.25 * sw * q.up, -0.12]; pose[4][0] += 0.10 * sw * arm; pose[6][0] += 0.10 * sw * arm;
+      const n = (9.4 - 8.35 * Math.cos(f)) * scl; ox = q.fx - q.dx * n; oz = q.fy - q.dy * n; h = haulFloor(g, q) + 2.4 * scl;
+    } else { ox = g.x + Math.cos(a) * 12.4 * scl; oz = g.y + Math.sin(a) * 12.4 * scl; h = G.world.groundZ(g.x, g.y) - GRAVE.DEPTH * g.dig + 2.4; }
+    skelPose(LIVE_SK, pose, M4.mul(M4.translate(ox - sc.OX, h, oz - sc.OZ), M4.mul(M4.rotY(-a), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(scl, scl, scl)))), B); K.next();
+    if (q && q.k < 1) {
       lieB.set(g.from3);
       for (let i = 0; i < 14; i++) { lieB[i * 16 + 12] += g.at3[0] - sc.OX; lieB[i * 16 + 14] += g.at3[1] - sc.OZ; }
-      Phys.mixBones(lieB, B, k, LIVE_SK.piv, 14);
-      const up = Math.sin(Math.PI * Math.min(1, k * 1.15)) * 6.5;
-      if (up > 0) for (let i = 0; i < 14; i++) B[i * 16 + 13] += up;
+      Phys.mixBones(lieB, B, q.k, LIVE_SK.piv, 14);
     }
     K.out.push({ mesh, bones: B, blink: 1 });
   }
@@ -1146,11 +1176,11 @@
         if (!mesh || (c.e && c.e !== P && skipH.has(c.e))) continue;
         const ph = ((c.e && c.e.id) || 0) * 1.7;
         const actor = c.e;
-        if (actor && actor.gr && actor.gr.lay > 0 && !actor.held && (actor.gr.body === actor || actor.remove)) { graveBody(K, actor, mesh, fh, X, Z, scl); continue; }   // mezara indiriliyor
+        if (actor && actor.gr && (actor.gr.lay > 0 || actor.gr.hb) && !actor.held && (actor.gr.body === actor || actor.remove)) { graveBody(K, actor, mesh, fh, X, Z, scl); continue; }   // sürükleniyor ya da mezarda
         const digs = actor === P && P.bury && P.bury.w >= 1 ? P.bury : null;
-        if (digs) {   // mezar başında: kürekle çalışır ya da kişiyi iki eliyle indirir (js/groundwork.js)
+        const hands = digs && (hauling(digs) || digs.ph === 'go' || digs.ph === 'back');   // kürek elinde değil
+        if (digs) {   // mezar başında: kürekle çalışır ya da kişiyi bileklerinden çeker (js/groundwork.js)
           held = null; st.kneel = null; st.ground = null; st.hold = null;
-          if (digs.ph === 'lay') { const q = digs.g.lay; st.kneel = 'lift'; st.ground = GroundMotion.sample('lift', 9.5, Math.min(0.4, q * GRAVE.LAY), 0.4, clamp((q - 0.82) / 0.18, 0, 1)); }
         }
         const person = actor && (actor === P || actor.kind === 'npc') && !actor.held && !actor.hop;
         const fell = person && actor === P ? Juice.playerDrop(P) : person ? actor.collapse || actor.die : null;
@@ -1295,7 +1325,7 @@
           if (m.seat) {
             const an = st.anim, arms = an === 'piano' ? 'piano' : an === 'eat' || an === 'cards' || an === 'read' ? 'table' : 'lap';
             const o = W.obj[(wy >> 4) * WW + (wx >> 4)];
-            y = ActorMotion.ease(m.seat) * (!m.chair ? -3.45 : o === O.STOOL ? 1.8 : o === O.SOFA ? 0.8 : 0);
+            y = ActorMotion.ease(m.seat) * (!m.chair ? -3.45 : st.lift ? st.lift : o === O.STOOL ? 1.8 : o === O.SOFA ? 0.8 : 0);
             pose = POSE.lower(pose, POSE.sit(t, ph, arms), m.seat, m.chair);
           }
           if (st.ground) {
@@ -1307,6 +1337,15 @@
               const cross = m.seat ? 0 : clamp(W.gradeAt(wx, wy, ang + Math.PI / 2), -0.6, 0.6);
               // çıkarken öne, inerken geriye; dururken de biraz. Omzunda yük varken daha çok eğilir
               const lean = grade * Math.min(1, 0.35 + m.mv * 2.2) * (c.e === P && P.carry ? 1.35 : 1);
+              // omzunda ağırlık: gövde öne bükülür, yükün karşı yanına yatar, dizler kırılır; her adımda biraz daha çöker. Nefesi tükenince iki büklüm
+              const hv = c.e === P && P.carry && !P.lift ? G.carryLoad() : 0;
+              m.heft = (m.heft || 0) + (hv * (P.bent ? 1.35 : 1) - (m.heft || 0)) * Math.min(1, Phys.S.dt * 5);
+              if (m.heft > 0.05) {
+                const q = m.heft, bob = Math.abs(Math.sin(m.phase)) * Math.min(1, m.mv * 1.6), br = Math.sin(t * (P.bent ? 5.2 : 2.6)) * (P.bent ? 0.035 : 0.014) * q * (1 - Math.min(1, m.mv * 2));
+                pose[2][2] -= q * (0.17 + bob * 0.07) + br; pose[3][2] += q * 0.1;
+                if (loadStyle(P.carry || {}) === 'slung') pose[2][0] += q * 0.07;
+                y -= q * (0.75 + bob * 0.55);
+              }
               if (lean) {
                 const kl = handsFree ? 1 : 0.6;
                 pose[2][2] -= lean * 0.62 * kl;
@@ -1353,7 +1392,7 @@
           const h = pose[3] || [0, 0, 0];
           pose[3] = [h[0], h[1] * (1 - Math.min(1, Math.abs(motion.head) * 3)) - motion.head, h[2]];
         }
-        if (digs && digs.ph !== 'lay') { buryPose(pose, digs); lantern = false; }
+        if (hauling(digs)) { y -= haulPose(pose, digs); lantern = false; } else if (digs && !hands) { buryPose(pose, digs); lantern = false; }
         const rowing = c.e === P && boat?.aboard;
         if (rowing) {
           ang = P.ang;
@@ -1431,7 +1470,9 @@
           if (!Phys.cloth(c.e, MA.kind, MA.up, B, out)) L.cloth = false;
         }
         if (c.e === P && !lie) handOf(P, B, sc, g);
-        if (digs && digs.ph !== 'lay') buryShovel(K, B, P, digs);
+        if (hauling(digs)) { const G2 = haulGrip(digs, sc, scl); if (G2.w > 0) { D3.contactHands(pose, B, M4.ident(), G2.w, null, G2); skelPose(LIVE_SK, pose, root, B); } }
+        if (hands) plantShovel(K, digs.g);
+        else if (digs) buryShovel(K, B, P, digs);
         else if (chop) heldAxe(K,B,ang,scl,chop);
         else if (activity && !lie) heldProp(K, B, activity, ang, scl);
         else if (BAND_PROPS[st.anim] && !lie) bandProp(K, B, st.anim, ang, scl, st.animT || 0);
@@ -1593,7 +1634,7 @@
         const m = new Mesh(gh.rug ? 1200 : 4000);
         if (gh.rug) D3.rugGhost(m, gh.b, gh.rug.w, gh.rug.h, gh.rug.k, gh.rug.col);
         else if (gh.wall) D3.wallGhost(m, gh.wall.t, gh.wall.v);   // bölme ya da kapı
-        else D3.furnGhost(m, gh.b, W, gh.o, gh.lx, gh.ly);
+        else D3.furnGhost(m, gh.b, W, gh.o, gh.lx, gh.ly, gh.rot);
         return m;
       });
       const B = bones(); B.set(M4.translate(gh.x - sc.OX, gh.lift, gh.z - sc.OZ), 0); next();
@@ -1605,7 +1646,8 @@
       const q = tr.pos[i], kind = tr.cars[i];
       if (!q || !near(q[0], q[1], 30 * TRAIN_K)) continue;
       const mesh = meshFor('train|' + kind, () => { const m = new Mesh(9000); P3.trainCar(m, kind); return m; });
-      const B = bones(), base = M4.mul(M4.translate(q[0] - sc.OX, 0, q[1] - sc.OZ), M4.mul(M4.rotY(-q[2]), M4.scale(TRAIN_K, TRAIN_K, TRAIN_K)));
+      const e = 12 * TRAIN_K, za = Math.max(0, Bridges.height(g.world, q[0] - Math.cos(q[2]) * e, q[1] - Math.sin(q[2]) * e)), zb = Math.max(0, Bridges.height(g.world, q[0] + Math.cos(q[2]) * e, q[1] + Math.sin(q[2]) * e));   // köprü rampasında eğilir
+      const B = bones(), base = M4.mul(M4.translate(q[0] - sc.OX, (za + zb) / 2, q[1] - sc.OZ), M4.mul(M4.rotY(-q[2]), M4.mul(M4.rotZ(Math.atan2(zb - za, 2 * e)), M4.scale(TRAIN_K, TRAIN_K, TRAIN_K))));
       B.set(base, 0);
       for (const [index, ax] of P3.trainAxles.entries()) wheelBone(B, base, index + 1, ax, 2.5, 0, tr.s * tr.dir / TRAIN_K);
       next();
@@ -1781,6 +1823,49 @@
     c.restore();
     g.drawMotes(c, dt);
   }
+  /* Sık ormanda görüş: çevredeki uzun ağaçlar sayılır; sıklaştıkça oyuncunun çevresinde açıklık büyür (22 → 92 birim), nişan
+     alınan ya da yürünen yöne doğru biraz kayar. Açıklıktaki ağaçların yalnız kütüğü çizilir (gl3d uWood). Yakındaki insan ve
+     hayvanların önündeki taçlar da açılır. Ormanın dışında null: ağaçlar olduğu gibi */
+  const TALL = new Set([O.PINE, O.OAK, O.CYPRESS, O.BIRCH, O.SNOWPINE, O.APPLE]);
+  function woodView(g, sc, dt) {
+    const P = g.player, W = g.world, Q = S.wood || (S.wood = { k: 0, to: 0, t: 0, x: 0, y: 0, eyes: [], et: 0 });
+    if ((Q.t -= dt) <= 0) {
+      Q.t = 0.2; let n = 0;
+      if (!g.insideB && !g.photo) {
+        const tx = P.x >> 4, ty = P.y >> 4;
+        for (let j = -4; j <= 7; j++) for (let i = -6; i <= 6; i++) { const x = tx + i, y = ty + j; if (x >= 0 && y >= 0 && x < WW && y < WH && TALL.has(W.obj[y * WW + x])) n += j > 0 ? 1 : 0.6; }
+      }
+      Q.to = clamp((n - 3) / 13, 0, 1);
+    }
+    Q.k += (Q.to - Q.k) * Math.min(1, dt * 1.8);
+    if (Q.k < 0.03) return null;
+    const a = P.aiming ? P.aimAng : P.ang, l = Q.k * (P.aiming ? 34 : 10 + 14 * Math.min(1, P.mv || 0)), f = Math.min(1, dt * 3);
+    Q.x += (Math.cos(a) * l - Q.x) * f; Q.y += (Math.sin(a) * l - Q.y) * f;
+    const y0 = fz(P.x, P.y), D = 48, R = Q;
+    const gx = clamp((fz(P.x + D, P.y) - fz(P.x - D, P.y)) / (2 * D), -0.6, 0.6), gz = clamp((fz(P.x, P.y + D) - fz(P.x, P.y - D)) / (2 * D), -0.6, 0.6);
+    const eyes = [];
+    for (const e of g.ents) {
+      if (e.kind !== 'npc' && e.kind !== 'animal' && e.kind !== 'horse' || e.remove || e === P.riding || e.held) continue;
+      const d = dist2(e.x, e.y, P.x, P.y);
+      if (d < 270 * 270) eyes.push([e.x - sc.OX, 9 + fz(e.x, e.y), e.y - sc.OZ, (e.kind === 'npc' ? 19 : clamp(((e.def && e.def.len) || 12) * 1.5, 13, 26)) * Math.min(1, R.k * 2.5), e.hostile ? d * 0.2 : d]);
+    }
+    if (eyes.length > 6) eyes.sort((a, b) => a[4] - b[4]);
+    return { p: [P.x + Q.x - sc.OX, y0 + 6, P.y + Q.y - sc.OZ], r: lerp(22, P.aiming ? 104 : 92, Q.k), y: y0 + 7.5, gx, gz, eyes };
+  }
+  D3.woodView = woodView;
+  /* yön gösteren merdiven (G.stairGlow): izlenecek yolun noktaları [x, y]; yoksa null. Yukarı: kolun dibinden sahanlığa;
+     bodruma: balkondan sahanlığa, oradan kolun dibine */
+  function stairPath(g) {
+    const Q = g.stairGlow, b = Q && g.insideB;
+    if (!b || b.id !== Q.b || b.floor) return null;
+    const at = (u, v) => [Q.left ? b.x * 16 + u : (b.x + b.w) * 16 - u, b.y * 16 + v];
+    return Q.to === 1 ? [at(25.5, 70), at(25.5, 48), at(25.5, 25)] : [at(11, 70), at(11, 25), at(25.5, 25), at(25.5, 60)];
+  }
+  /* otelin lobisindeyken bodrum merdiveninin boşluğunda zemin delinir (mezar çukuru gibi: uPit) */
+  function stairPit(g, sc) {
+    const b = g.insideB;
+    return b && !b.floor && typeof downPlan === 'function' && downPlan(b) ? [(b.x + b.w) * 16 - (STAIR.FL + STAIR.U1) / 2 - sc.OX, b.y * 16 + (STAIR.LAND + STAIR.V1) / 2 - sc.OZ, 1, 0, 8, 19.5] : null;
+  }
   // mx, my: görüntü merkezi (dünya), VR: görünen alanın yarıçapı
   function lightsOf(g, sc, mx, my, VR, S0) {
     const out = [], W = g.world, P = g.player, night = S0.dark > 0.35, nk = clamp(S0.dark * 1.4, 0, 1), IB = g.insideB;
@@ -1793,11 +1878,17 @@
       if (IB?.depth) break;
       if (L.type === 'window') { if (night && Juice.windowLit(L)) add(L.x, L.y + 16, 9, L.r * 1.5, [1.0, 0.75, 0.42], 0.9 * nk); }
       else if (L.type === 'lamp') { if (night && !L.off) { if (L.el) add(L.x, L.y + 4, 30, 110, [0.94, 0.95, 1.0], 1.5 * nk); else add(L.x, L.y + 4, 21, 92 * Juice.flicker(L.x + L.y, g.t * 0.6, 0.035), [1.0, 0.72, 0.42], 1.5 * nk); } }
-      else if (L.type === 'inner') { if (IB && IB.id === L.b) add(L.x, L.y, 30 + (g.upB === IB ? STAIR.H : 0), L.r * 1.7, [1.0, 0.8, 0.52], night ? 1.25 : 0.32); }   // üst kattayken üst katın tavanında
+      else if (L.type === 'inner') { if (IB && IB.id === L.b) add(L.x, L.y, 30 + (IB.floor === 1 ? STAIR.H : 0), L.r * 1.7, [1.0, 0.8, 0.52], night || IB.floor === -1 ? 1.25 : 0.32); }   // üst kattayken üst katın tavanında
       else if (L.type === 'hearth') { if (IB && IB.id === L.b && g.upB !== IB) add(L.x, L.y + 8, 9, L.r * 1.4 * Juice.flicker(L.x + L.y * 0.3, g.t, 0.07), [1.0, 0.6, 0.3], night ? 1.1 : 0.4); }   // üst kattayken alttaki ocak ışımaz
       else if (L.type === 'fire') add(L.x, L.y, 8 + fz(L.x, L.y), L.r * 1.2 * Juice.flicker(L.x, g.t, 0.08), [1.0, 0.6, 0.28], 0.4 + nk);
       else if (L.type === 'beacon') { if (night) add(L.x, L.y, 76, L.r, [1.0, 0.92, 0.6], nk); }
     }
+    // otelin bodrumu: koridorda ve açık banyoda duvar lambaları; yön gösteren merdivenin ışığı (js/hotel.js)
+    if (IB && IB.floor === -1 && typeof downPlan === 'function' && downPlan(IB)) {
+      const R = downPlan(IB).rooms[IB.openRoom];
+      for (const [lx, ly] of [[2.5, 4], [6.5, 4], ...(R ? [[(R.area[0] + R.area[2] + 1) / 2, (R.area[1] + R.area[3] + 1) / 2]] : [])]) add((IB.x + lx) * 16, (IB.y + ly) * 16, 22, 78 * Juice.flicker(lx * 3 + ly, g.t, 0.04), [1.0, 0.8, 0.52], 1.0);
+    }
+    if (stairPath(g)) { const q = stairPath(g)[1]; add(q[0], q[1], fz(q[0], q[1]) + 12, 58, [1.0, 0.82, 0.4], 1.1 + 0.5 * Math.sin(g.t * 3.4)); }
     // oyuncunun kampının ve göçebe kamplarının ateşi (Melez çizimdeki gibi; kampın ateşi kurulduğu anda yanar)
     for (const e of g.ents) if (e.kind === 'tale' && e.lit && !e.remove) add(e.x, e.y, 8 + fz(e.x, e.y), 118 * Juice.flicker(e.id, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
     if (g.camp) add(g.camp.x, g.camp.y, 8 + fz(g.camp.x, g.camp.y), (g.camp.stokedUntil > g.clock ? 148 : 96) * 1.2 * Juice.flicker(3.1, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
@@ -2285,6 +2376,16 @@
       const hv = g.world.harvested.get(h[2]);
       if (hv === undefined || hv <= day) put(h[0], h[1], fz(h[0], h[1]) + 0.3, 7.5 + Math.sin(g.t * 4), [1.0, 0.94, 0.7], 0.15, 9, 1, 0, 1);
     }
+    // yön gösteren merdiven: basamaklar boyunca yürüyen altın ışıklar
+    const SP = stairPath(g);
+    if (SP) {
+      let len = 0; const L = [0]; for (let i = 1; i < SP.length; i++) L.push(len += Math.hypot(SP[i][0] - SP[i - 1][0], SP[i][1] - SP[i - 1][1]));
+      for (let k = 0; k < 9; k++) {
+        const f = ((k / 9 + g.t * 0.16) % 1), d = f * len; let i = 1; while (i < L.length - 1 && L[i] < d) i++;
+        const q = (d - L[i - 1]) / (L[i] - L[i - 1]), x = SP[i - 1][0] + (SP[i][0] - SP[i - 1][0]) * q, y = SP[i - 1][1] + (SP[i][1] - SP[i - 1][1]) * q, a = Math.sin(Math.PI * f);
+        put(x, y, fz(x, y) + 0.8, 6.5, [1.0, 0.84, 0.36], 0.75 * a, 9, 1, 0, 1); put(x, y, fz(x, y) + 2.4, 1.3, [1.6, 1.25, 0.5], 0.9 * a, 2, 1, k, 1);
+      }
+    }
     n = Phys.pack(BITS, n, O, Q);
     n = beams(g, n, O, Q, env);
     // gece: yakındaki ışık tozu ve dumanı aydınlatır (fener, ateş, far)
@@ -2547,7 +2648,7 @@
       vis.push(e);
     }
     if (P.riding && !FM) vis.push(P.riding);
-    if (!FM && !(P.passenger && P.passenger.ride)) vis.push(P);   // trendeki yolcu vagonun içinde (js/trainride.js)
+    if (!FM && !(P.passenger && (P.passenger.ride || P.passenger.stage))) vis.push(P);   // trendeki yolcu vagonun, posta arabasındaki kabinin içinde (js/trainride.js)
     for (const gh of Juice.ghosts || []) if (near(gh)) vis.push(gh);
     capture(g, vis, x0, y0);
     S.nearFn = (x, y, pad) => inV(x, y, mx, my, VR + pad);
@@ -2578,14 +2679,15 @@
     const m4 = (v) => ((Math.round(v * ds) % 4) + 4) % 4;
     cam.px = m4(K.phaseX); cam.py = m4(-K.phaseY);
     // harabenin mahzeni: yapının dışı karanlık (gl3d uCel)
-    const CBv = g.cellarB ? g.cellarB() : null;
-    const cellar = CBv ? [CBv.x * 16 - sc.OX + 1, CBv.y * 16 - sc.OZ + 1, (CBv.x + CBv.w) * 16 - sc.OX - 1, (CBv.y + CBv.h) * 16 - sc.OZ - 1] : null;
-    const view = { lw, lh, ds, cam, wheel: g.wheelOpen, indoor, cellar, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc), shadows: g.settings.shadows };
+    // (otelin bodrumunda da dışı karanlık, içi lambalarla aydınlık: beşinci sayı)
+    const CBv = g.upB && g.upB.floor === -1 ? g.upB : null;
+    const cellar = CBv ? [CBv.x * 16 - sc.OX + 1, CBv.y * 16 - sc.OZ + 1, (CBv.x + CBv.w) * 16 - sc.OX - 1, (CBv.y + CBv.h) * 16 - sc.OZ - 1, g.cellarB() ? 1 : 0.7] : null;
+    const view = { lw, lh, ds, cam, wheel: g.wheelOpen, indoor, cellar, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, wood: woodView(g, sc, dt || 1 / 60), decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc), shadows: g.settings.shadows };
     S.view = view;
     view.grade = gradeOf(g, ds, lh); view.match = S.match || null;
     // 3B'de hedef hücre başına uygulanır. Hareket ederken hiçbir lamba sıra kaybetmez.
     view.lightTarget = GFX.LIGHTS[g.settings.lightN] || 16;
-    view.pit = S.pit;
+    view.pit = S.pit || stairPit(g, sc);
     view.bits = bitsOf(g, sc, mx, my, VR, lights, env);
     D3.renderer.render(sc, view, act, lights, env, g.t);
     ctx.save();

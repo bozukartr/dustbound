@@ -15,6 +15,17 @@ const HORSE_CAP = 4;   // eyer kapasitesi (ceset/leş 2, küçük leş ve post 1
 const CarrySystems = {
   /* ---------------- yük ---------------- */
   carryWeight(e) { if (e.kind === 'crate') return 2; return e.kind === 'pelt' || (e.kind === 'animal' && e.def.len < 9) ? 1 : 2; },
+  /* Yükün kilosu: kişi 58-96, hayvan boyundan ve eninden (tavşan 2, kurt 40, geyik 70, ayı 390), post, çuval, sandık */
+  loadKg(e) {
+    if (!e) return 0;
+    if (e.kind === 'crate') { const l = (GOODS[e.g] || {}).look; return l === 'barrel' ? 48 : l === 'sack' ? 40 : l === 'ties' ? 52 : 34; }
+    if (e.kind === 'pelt') return e.big ? 22 : 6;
+    if (e.kind === 'npc') { let k = 7; for (const c of String(e.name || '')) k = (k * 31 + c.charCodeAt(0)) % 997; return (e.look && e.look.sex === 'f' ? 58 : 72) + k % 25; }
+    const d = e.def || {}, L = d.len || 8, W = d.wid || 3;
+    return Math.max(2, Math.round(L * W * W * 0.23 * clamp((L - 2) / 9, 0.05, 1)));
+  },
+  /* Omuzdaki yükün baskısı: 0 yüksüz, geyik ya da insan ~0,55. Yürüyüşü, kalkış ve duruşu, dönüşü, adım sesini, duruşu etkiler */
+  carryLoad() { const e = this.player.carry; if (!e) return 0; const kg = this.loadKg(e); return kg / (kg + 62); },
   loadWeight(list) { let w = 0; for (const e of list) w += this.carryWeight(e); return w; },
   carryName(e) {
     if (e.kind === 'crate') return GOODS[e.g].n;
@@ -314,7 +325,7 @@ const CarrySystems = {
       }
     }
     acts.push({ n: Tr('Yere Bırak'), fn: () => this.dropCarry() });
-    return { x: P.x, y: P.y, label: this.carryName(e), actions: acts, riding: true };
+    return { x: P.x, y: P.y, label: this.carryName(e) + ' · ' + this.loadKg(e) + ' kg', actions: acts, riding: true };
   },
   /* Yerdeki bir ceset, bağlı/baygın kişi, leş ya da post için eylemler; null: bu varlık bizim değil */
   carryableActions(e, add, d) {

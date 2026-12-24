@@ -58,6 +58,34 @@ module.exports = {
       t.ok(r.solid, 'koltuk karosu katı');
     });
 
+    await t.step('eşyanın yönü çevrilir: yerindeki ve elde tutulan; yatak yana döner, sığmadığı yöne dönmez; halı eni boyu değişir', async () => {
+      const r = await p.evaluate(() => {
+        const E = G.homeEdit, P = H1.plan, o = {}, m0 = P.m.slice(), rot0 = Object.assign({}, P.rot), rug0 = P.rug.map(r => r.slice()), st0 = Object.assign({}, H1.store), money = G.player.money;
+        G.player.money = 500;
+        for (let i = 0; i < P.m.length; i++) P.m[i] = '.'.repeat(P.m[i].length); P.rot = {}; P.rug = []; E.ver++;
+        // boş odada yatak: başı (2, 2)'de; dört yön, ayakucu o yönde
+        HE.go(2, 2, 'B'); E.rot = 0; o.ok0 = G.homeEditPlace() || E.msg; o.foot = [];
+        for (let k = 0; k < 4; k++) { const it = G.heItemAt(P, 2, 2); o.foot.push(!it ? o.ok0 : [it.r, it.cells[1][0] - 2, it.cells[1][1] - 2, HE.obj(it.cells[1][0], it.cells[1][1]) === O.IBLOCK]); G.heRotate(1); }
+        // ayakucundan da döner ve kalkar; arkası duvara dayalıyken kuzeye dönmez, atlar
+        HE.go(2, 3); const byFoot = G.heItemAt(P, 2, 3); o.byFoot = byFoot && [byFoot.k, byFoot.x, byFoot.y];
+        G.homeEditRemove(); o.gone = P.m.every(l => !/[B|]/.test(l)) && !Object.keys(P.rot).length;
+        HE.go(1, 1, 'B'); E.rot = 0; G.homeEditPlace(); G.heRotate(1); o.corner = G.heRot(P, 1, 1); G.homeEditRemove();
+        // elde tutulan eşyanın yönü yeni konana geçer
+        HE.go(2, 3, 'a'); E.rot = 0; G.heRotate(1); G.heRotate(1); o.held = E.rot; G.homeEditPlace(); o.arm = G.heRot(P, 2, 3);
+        E.sel = 'R3'; const f0 = G.heRugFoot(E, 'R3'); E.rot = 1; const f1 = G.heRugFoot(E, 'R3'); o.rug = [f0.w, f0.h, f1.w, f1.h];
+        // boy değişince yön korunur
+        const ft = G.heFitPlan(P, B1.w, B1.w, B1.h); o.fit = ft.plan.rot['2,3']; o.btn = !!document.querySelector('#hedit [data-he="rot"]');
+        // 3B modelleri kurulur
+        o.mesh = [0, 1, 2, 3].map(k => { const m = new D3.Mesh(4000); D3.furnGhost(m, B1, G.world, O.SOFA, 2, 2, k); return m.count > 0; });
+        G.saveGame(true); const d = JSON.parse(Platform.get(slotKey(G.slot, 'auto'))); const hl = d.homes.list || d.homes; o.saved = hl[0].plan.rot && hl[0].plan.rot['2,3'];
+        P.m = m0; P.rot = rot0; P.rug = rug0; H1.store = st0; G.player.money = money; E.rot = 0; E.sel = 'c'; E.ver++; G.world.refurnish(B1);
+        return o;
+      });
+      t.eq(r.foot, [[0, 0, 1, true], [1, -1, 0, true], [2, 0, -1, true], [3, 1, 0, true]], 'yatak dört yöne döner'); t.eq(r.byFoot, ['B', 2, 2], 'ayakucundan da tutulur');
+      t.ok(r.gone, 'kaldırılınca yönü de silinir', r); t.eq(r.corner, 3, 'köşede batıya ve kuzeye sığmaz: doğuya döner');
+      t.eq([r.held, r.arm, r.fit, r.saved], [2, 2, 2, 2], 'elde tutulanın yönü konana geçer, boy değişince ve kayıtta korunur'); t.eq([r.rug[0], r.rug[1]], [r.rug[3], r.rug[2]], 'halı yan döner'); t.ok(r.btn, 'panelde Döndür'); t.eq(r.mesh, [true, true, true, true], 'modeller');
+    });
+
     await t.step('kurallar: dolu karo, kapının önü, ön sıra, iki karoluk yatak, kapıdan ulaşılamayan yatak', async () => {
       const r = await p.evaluate(() => {
         const E = G.homeEdit, D = B1.w >> 1, F = B1.h - 2, plan = H1.plan;

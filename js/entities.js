@@ -550,7 +550,7 @@ class Player extends Ent {
     this.retchT = 0; this.retchCd = 3; this.sweatT = 0;   // zehir görüntüsü: öğürme süresi/arası, ter damlası
     this.poisonBy = null;   // zehirleyen hayvan türü (ölüm ekranı için)
     this.immuneT = 0; this.painT = 0; this.limberT = 0; this.coolT = 0;   // ilaçların süreli etkileri (oyun dakikası)
-    this.canteen = 3;
+    this.canteen = 6;
     this.coat = null;
     this.mask = null;
     this.lantern = false;
@@ -706,7 +706,7 @@ class Player extends Ent {
     if (this.hp <= 0) { this.hp = 0; G.playerDied(src, by); }
   }
   /* Zehrin görüntüsü (kan yerine): solgun ten (lookNow), alından damlayan ter, sendeleme (updateFoot) ve ara ara
-     öğürme. Öğürürken iki büklüm olup neredeyse durur, gövde iki kez öne kasılır ve her kasılmada safra çıkar. */
+     öğürme. Öğürürken iki büklüm olup neredeyse durur, gövde iki kez öne kasılır ve her kasılmada safra çıkar (sessiz). */
   poisonFx(dt) {
     if (this.retchT > 0) {
       const k0 = 1 - this.retchT / Player.RETCH;
@@ -735,7 +735,6 @@ class Player extends Ent {
       const p = G.parts.add('bile', mx, my, Math.cos(b) * sp, Math.sin(b) * sp, rnd(2.5, 4), Math.random() < 0.5 ? 1 : 1.5);
       if (p) { p.z = rnd(5, 7); p.vz = rnd(-8, 10); }
     }
-    Audio_.retch(0.2);
   }
   /* ayağı yere değmiyor, yüzüyor: silah, nişan, çömelme, olta ve elek yok (çizimde Swimming.blend ile aynı eşik) */
   get swims() { return !this.riding && !this.passenger && !G.skiff?.aboard && !!G.world && G.world.waterDepth(this.x, this.y) > SWIM_D; }
@@ -1056,7 +1055,14 @@ class Player extends Ent {
       if (!steep) this.sta = Math.min(this.maxSta, this.sta + dt * regen);
     }
     if (this.aiming) speed = Math.min(speed, 32);
-    if (this.carry) speed = Math.min(speed, this.carry.kind === 'pelt' ? 46 : this.carry.kind === 'crate' ? 42 : 38);   // yük taşırken koşulamaz
+    // Yük taşırken koşulamaz; kilosu kadar yavaşlatır, ağır yükle yürüdükçe nefes tükenir (tükenince iyice ağırlaşır, durunca toplanır)
+    const hv = this.carry ? G.carryLoad() : 0;
+    if (hv) {
+      speed = Math.min(speed, 58 * (1 - 0.74 * hv));
+      if (hv > 0.34 && mv.m > 0.2) this.sta = Math.max(0, this.sta - dt * (14 + 4.6 * hv) * (this.energy < 15 ? 0.4 : 1));   // 14: yürürken dolan pay geri alınır
+      if (this.sta < 1) this.bent = true; else if (this.sta > 28) this.bent = false;
+      if (this.bent) speed *= 0.72;
+    } else this.bent = false;
     if (age > 60) speed *= 1 - Math.min(0.25, (age - 60) * 0.012);
     if (this.hp < this.maxHp * 0.2) speed *= 0.85;
     if (G.worn) speed *= SURV.STAGE2_SPD;   // sıcaktan ya da soğuktan bitkin
@@ -1078,9 +1084,9 @@ class Player extends Ent {
       const ta = Math.atan2(tvy, tvx), off = angDiff(va, ta);
       if (cur < 14) va = ta;
       else if (Math.abs(off) > 2 && !swim) { cur *= Math.exp(-dt * 22); plant = true; }
-      else { const r = off * (1 - Math.exp(-dt * (swim ? 5 : 18))); va += r; cur *= Math.exp(-0.16 * Math.abs(r)); }
+      else { const r = off * (1 - Math.exp(-dt * (swim ? 5 : 18 * (1 - 0.72 * hv)))); va += r; cur *= Math.exp(-0.16 * Math.abs(r)); }
     }
-    if (!plant) cur += (tgt - cur) * (1 - Math.exp(-dt * (tgt < cur - 1 ? (tgt < 1 ? (swim ? 5 : 11) : 6) : cur > 62 ? 3 : 6.5)));
+    if (!plant) cur += (tgt - cur) * (1 - Math.exp(-dt * (1 - 0.6 * hv) * (tgt < cur - 1 ? (tgt < 1 ? (swim ? 5 : 11) : 6) : cur > 62 ? 3 : 6.5)));   // yüklüyken ağır kalkar, ağır durur
     this.vx = Math.cos(va) * cur; this.vy = Math.sin(va) * cur;
     if (tgt === 0 && Math.hypot(this.vx, this.vy) < 1.5) this.vx = this.vy = 0;
     const ox = this.x, oy = this.y;
@@ -1096,12 +1102,13 @@ class Player extends Ent {
     this.mv = vs / 58;
     if (vs > 4) {
       this.phase += dt * vs * 0.2;
-      if (!this.aiming && !this.rsAim) this.ang = turnTo(this.ang, mv.m > 0.1 ? Math.atan2(mv.y, mv.x) : Math.atan2(this.vy, this.vx), dt * 16);
+      if (!this.aiming && !this.rsAim) this.ang = turnTo(this.ang, mv.m > 0.1 ? Math.atan2(mv.y, mv.x) : Math.atan2(this.vy, this.vx), dt * 16 * (1 - 0.72 * hv));
       this.stepT -= dt * vs;
       if (this.stepT <= 0) {
-        this.stepT = 22;
+        this.stepT = 22 * (1 - 0.25 * hv);
         const t = G.world.tileAtPx(this.x, this.y);
-        if (!isWaterT(t)) Audio_.step(this.crouch ? 0.03 : this.sprinting ? 0.09 : 0.05);
+        if (!isWaterT(t)) Audio_.step((this.crouch ? 0.03 : this.sprinting ? 0.09 : 0.05) * (1 + 1.5 * hv));
+        if (hv > 0.4 && (t === T.DESERT || t === T.SAND || t === T.ROAD || t === T.DRY || t === T.GRAVEL)) G.parts.add('dust', this.x, this.y + 3, rnd(-4, 4), rnd(-3, 3), 0.5, 1.6);
         if ((t === T.DESERT || t === T.SAND || t === T.ROAD || t === T.DRY || t === T.GRAVEL) && this.sprinting) G.parts.add('dust', this.x, this.y + 3, rnd(-5, 5), rnd(-5, 5), 0.6, 2);
         if (t === T.MUD || t === T.SWAMP) this.clean = Math.max(0, this.clean - 0.3);
       }
@@ -1162,9 +1169,14 @@ class Player extends Ent {
       }
     } else h.sta = Math.min(h.maxSta, h.sta + dt * (h.spd > 70 ? HORSE_STA.TROT : h.spd > 8 ? HORSE_STA.WALK : HORSE_STA.REST));
     if (this.aiming) target = Math.min(target, 70);
-    if (h.load && h.load.length) target *= 1 - (h.kind === 'wagon' ? 0.012 : 0.035) * G.loadWeight(h.load);
+    // sağrıdaki yük kilosuyla ağırlaştırır (bir kişi ~%11); atlı araba yükünü kasasıyla taşır
+    let hl = 0;
+    if (h.load && h.load.length) {
+      if (h.kind === 'wagon') target *= 1 - 0.012 * G.loadWeight(h.load);
+      else { let kg = 0; for (const e of h.load) kg += G.loadKg(e); hl = Math.min(0.26, kg / 680); target *= 1 - hl; }
+    }
     // ivme de bir anda değişmez: kalkışta yavaş başlar, hız oturdukça açılır, hedefe yaklaşırken söner; frende daha sert
-    const want = clamp((target - h.spd) * 2, brake ? -260 : -160, target > h.spd ? (h.spd < 40 ? 80 : 100) : 0);
+    const want = clamp((target - h.spd) * 2, brake ? -260 : -160, target > h.spd ? (h.spd < 40 ? 80 : 100) * (1 - hl * 1.4) : 0);
     h.acc = (h.acc || 0) + (want - (h.acc || 0)) * (1 - Math.exp(-dt * (want < (h.acc || 0) ? 6 : 4.5)));
     h.spd = Math.max(0, h.spd + h.acc * dt);
     if (target === 0 && h.spd < 2) { h.spd = 0; h.acc = 0; h.back = false; }
@@ -1468,7 +1480,7 @@ class Player extends Ent {
     }
     const A = this.mountAnim;
     if (this.rise) { const p = Juice.risePose(this); Spr.human(ctx, this.x, this.y, p.ang, this.lookNow(), Juice.riseSt(p)); return; }
-    if (this.sitAt) { Spr.human(ctx, this.x, this.y, this.ang, this.lookNow(), { sit: 1, chair: false }); return; }   // ateşin başında yerde
+    if (this.sitAt) { Spr.human(ctx, this.x, this.y, this.ang, this.lookNow(), { sit: 1, chair: !!this.sitAt.chair, lift: this.sitAt.lift || 0 }); return; }   // ateşin başında yerde, sandalyede, bankta
     if (A) {
       // sıçrarken yerden yükselir; eyere yaklaşınca binici duruşuna geçer
       const k = Math.min(1, A.t / A.dur), hop = Math.sin(k * Math.PI) * (A.on ? 6 : 5), seated = A.on ? k > 0.7 : k < 0.3;
@@ -1530,6 +1542,8 @@ class Player extends Ent {
       this._lk = Object.assign({}, L, { hairNow: grey > 0 ? mixHex(L.hair, '#d8d4cc', grey) : L.hair, coat: coat && coat.col ? coat.col : L.coat, coatLen: coat ? coat.len : 0, outfit: coat?.style || 'jacket', mask });
       this._lkAge = age; this._lkCoat = this.coat; this._lkHat = L.hat; this._lkMask = mask; this._lkP = null;
     }
+    // küvette (js/hotel.js): şapkasız, ceketsiz
+    if (this.sitAt && this.sitAt.ev && this.sitAt.ev.bath) return this._lkB && this._lkB._of === this._lk ? this._lkB : (this._lkB = Object.assign({}, this._lk, { hat: 'none', coat: this._lk.skin, coatLen: 0, outfit: 'linen', shirt: this._lk.skin, mask: null, _of: this._lk }));
     // zehirliyken ten solgun yeşile çalar (ayrı ve kalıcı bir nesne: melez çizicinin sprite önbelleği bozulmaz)
     if (this.poison > 0) return this._lkP || (this._lkP = Object.assign({}, this._lk, { skin: mixHex(this._lk.skin, '#a3b87a', 0.42) }));
     return this._lk;

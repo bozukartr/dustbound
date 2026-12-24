@@ -474,6 +474,10 @@ uniform vec4 uInRect2;       // oyuncu arka ofisteyse ofisin iç dikdörtgeni (y
 uniform float uInH;
 uniform vec3 uHole;          // oyuncunun ekran konumu (piksel) ve derinliği: önündeki taç ve saçak delinir
 uniform float uHoleR, uHoleAll;
+// sık orman (js/view3d.js woodView): açıklığın ekran merkezi, yarıçapı ve kesme yüksekliği; oyuncunun yeri ve yamacın eğimi
+uniform vec4 uWood, uWoodP;
+uniform vec4 uEyes[6];       // yakındaki insan ve hayvanlar: önlerindeki taç da açılır (ekran x, y, derinlik, yarıçap)
+uniform int uEyeN;
 uniform vec4 uPit; uniform vec2 uPitR;   // açık mezar: merkez (x, z), yön (cos, sin); yarı boy ve en (0: yok). Zemin orada delinir
 uniform sampler2D uDecal;     // zemin izleri (ayak/toynak izi, birikinti, yanık): dünya pikseli başına bir doku pikseli
 uniform vec4 uDecalRect;      // yerel x0, z0, genişlik, yükseklik (birim); genişlik 0 ise yok
@@ -515,6 +519,30 @@ int tileJit(vec3 p){
   int t0 = tileAt(floor(p.xz / uCell) * uCell + 0.5 * uCell), t1 = tileAt(jitQ(p));
   return (t0 == 15 || t0 == 19 || t1 == 15 || t1 == 19) ? t0 : t1;
 }
+/* Toprak yolun kıyısı: karo basamağı yerine yumuşatılmış yol alanının (dokunun saydamlık kanalı, js/scene3d.js roadField) eğrisi.
+   Eğrinin içinde kalan çimen karosu yol, dışında kalan yol karosu yanındaki doğal zemin olur; kıyı gürültüyle hafifçe dalgalanır.
+   gRoad: noktanın yol içindeki payı (teker izi ve ortadaki ot için) */
+float gRoad = 0.0;
+float roadF(vec2 q){ return textureLod(uTiles, (q / 16.0 - uTileRect.xy) / uTileRect.zw, 0.0).a; }
+bool dirt(int t){ return t == 12 || t == 13; }
+bool wild(int t){ return !isWater(t) && !dirt(t) && t != 15 && t != 19 && t < 21; }
+int roadAt(vec3 p, int t){
+  gRoad = 0.0;
+  if (!dirt(t) && !wild(t)) return t;
+  vec2 q = floor(p.xz / uCell) * uCell + 0.5 * uCell;
+  float f = roadF(q);
+  if (f < 0.03) return t;
+  gRoad = f;
+  if (f > 0.93) return t;
+  float w = f + (vnoise(q * 0.052 + 3.7) - 0.5) * 0.20 + (vnoise(q * 0.19 + 21.0) - 0.5) * 0.15 + (vnoise(q * 0.62 + 5.0) - 0.5) * 0.08 + (bayer(p.xz / uCell) - 0.5) * 0.05;
+  bool in_ = w > 0.44;
+  if (in_ == dirt(t)) return t;
+  vec2 g = vec2(roadF(q + vec2(9.0, 0.0)) - roadF(q - vec2(9.0, 0.0)), roadF(q + vec2(0.0, 9.0)) - roadF(q - vec2(0.0, 9.0)));
+  float l = length(g); if (l < 0.004) return t;
+  g *= (in_ ? 1.0 : -1.0) / l;
+  for (int i = 1; i < 5; i++) { int o = tileAt(q + g * float(i) * 9.0); if (in_ ? dirt(o) : wild(o)) return o; }
+  return in_ ? 12 : t;
+}
 // kışın karın örtüsü (dokunun yeşil kanalı: oyunun kar miktarı, 0.25 üstü karlı); karo sınırı zeminle aynı kırılır
 float snowAt(vec3 p){
   vec2 t = floor(jitQ(p) / 16.0) - uTileRect.xy;
@@ -541,6 +569,11 @@ vec3 terrain(vec3 p, vec3 n, int t, out float matOut){
     col = ramp(base, g < 0.32 ? -0.16 : g < 0.62 ? 0.0 : 0.1);
     if (n3 > 0.8 && b > 0.55) col = ramp(base, 0.22);
     if (hash12(floor(q / 2.0)) > 0.985) col = ramp(base, -0.3);
+    if (t == 12 && gRoad > 0.0) {   // kır yolu: iki teker izi sıkışmış ve koyu, ortası yüksek, yer yer otlu; kıyısı tozlu
+      float r = gRoad + (n2 - 0.5) * 0.05, rut = 1.0 - smoothstep(0.0, 0.06, abs(r - 0.83));
+      col = ramp(col, -0.17 * rut + 0.07 * (1.0 - smoothstep(0.50, 0.66, r)));
+      if (r > 0.89 && gRoad < 0.985 && n2 * 0.6 + n3 * 0.4 > 0.60) col = mix(col, uGrass[2], 0.38);
+    }
   } else if (t == 19) {                        // tahta döşeme (veranda)
     float row = floor(p.x / 3.0);
     float seam = step(0.86, fract(p.x / 3.0));
@@ -675,13 +708,25 @@ void main(){
   int fl = int(vAux.z * 255.0 + 0.5);
   if (((fl & 64) != 0 || uHoleAll > 0.5) && uHoleR > 0.0) {
     // oyuncunun önündeki taç ve saçak: oyuncu çevresinde delik (kenarı titreşimli)
-    float dd = length(gl_FragCoord.xy - uHole.xy) / uHoleR + (bayer(gl_FragCoord.xy) - 0.5) * 0.16;
-    if (dd < 1.0 && gl_FragCoord.z < uHole.z) discard;
+    float bb = bayer(gl_FragCoord.xy) - 0.5, dd = length(gl_FragCoord.xy - uHole.xy) / uHoleR + bb * 0.16;
+    if (uWood.z > 0.0 && (fl & 2) == 0 && uHoleAll < 0.5) {
+      // sık ormanda ağaçlar: çevrede geniş, düzensiz kıyılı bir açıklık; kesilen ağacın kütüğü yerinde kalır (çarpılan yer bellidir)
+      if (vPos.y > uWood.w + dot(uWoodP.zw, vPos.xz - uWoodP.xy)) {
+        float nz = vnoise(vPos.xz * 0.045) - 0.5;
+        if (dd < 1.0 && gl_FragCoord.z < uHole.z) discard;
+        if (length(gl_FragCoord.xy - uWood.xy) / uWood.z + nz * 0.62 + bb * 0.05 < 1.0) discard;
+        for (int i = 0; i < 6; i++) {
+          if (i >= uEyeN) break;
+          if (gl_FragCoord.z < uEyes[i].z && length(gl_FragCoord.xy - uEyes[i].xy) / uEyes[i].w + nz * 0.45 + bb * 0.08 < 1.0) discard;
+        }
+      }
+    } else if (dd < 1.0 && gl_FragCoord.z < uHole.z) discard;
   }
   vec3 n = normalize(vNor);
   if (!gl_FrontFacing) n = -n;
   float mat = floor(vCol.a * 255.0 + 0.5);
   vec3 alb = vCol.rgb;
+  if (uWood.z > 0.0 && mat == 0.0 && (fl & 66) == 64 && !gl_FrontFacing) alb = vec3(0.72, 0.56, 0.36);   // açıklıktaki kütüğün içi
   float glint = 0.0;
   vec3 ap = vPos;
   if (mat == 4.0) {
@@ -689,7 +734,7 @@ void main(){
       vec2 r = vPos.xz - uPit.xy, l = vec2(uPit.z * r.x + uPit.w * r.y, uPit.z * r.y - uPit.w * r.x) / uPitR; l *= l;
       if (dot(l * l, vec2(1.0)) < 1.0) discard;
     }
-    int tt = tileJit(vPos);
+    int tt = roadAt(vPos, tileJit(vPos));
     if (isWater(tt)) { alb = waterCol(vPos, glint); mat = 2.0; n = vec3(0.0, 1.0, 0.0); }
     else {
       alb = terrain(vPos, n, tt, mat);
@@ -1028,7 +1073,8 @@ void lightAt(ivec2 p, out float L, out vec3 tint, out float lampAmt){
   vec3 wp = worldAt(p, dz);
   float hemi = n.y * 0.5 + 0.5;
   float amb = uAmbK * (0.35 + 0.65 * hemi) * (indoor ? 0.55 : 1.0);
-  if (uCelOn > 0.5) { sun = 0.0; amb *= 0.07; }   // mahzende güneş yok, ortam ışığı çok az: fener ve kapaktan sızan ışık
+  if (uCelOn > 0.5) { sun = 0.0; amb *= uCelOn > 0.9 ? 0.07 : 0.5; }   // 0,7: aydınlatılmış bodrum (otelin banyoları)
+     // mahzende güneş yok, ortam ışığı çok az: fener ve kapaktan sızan ışık
   vec3 E = mix(uGround, uSky, hemi) * amb + uSunCol * sun * uSunK;
   float Ln = amb + sun * uSunK;
   float Ll = 0.0; vec3 El = vec3(0.0);
@@ -1066,7 +1112,7 @@ vec3 shade(ivec2 p, int mat, vec3 alb, int kf, float ink){
   // Yüzde ışığı basamaklara yuvarlama. Çukur ve çıkıntılar yön değiştirirken
   // sürekli bir ton geçişi ve az miktarda sıcak yansıma alır.
   // mahzen: ışıktan uzak yer kararır (ton basamağının en koyusu bile seçilmesin), fenerin çevresi aydınlık
-  float cel = uCelOn > 0.5 ? mix(0.12, 1.0, clamp(L * 2.4, 0.0, 1.0)) : 1.0;
+  float cel = uCelOn > 0.9 ? mix(0.12, 1.0, clamp(L * 2.4, 0.0, 1.0)) : 1.0;
   if (mat >= 23 && mat < 32 && kf < 0) {   // canlıların yumuşak gölgelemesi (32 ve sonrası yapı malzemesi)
     float f = clamp(L, 0.0, 1.25);
     vec3 c = alb * (vec3(0.57, 0.51, 0.49) + vec3(0.72, 0.79, 0.81) * f);
@@ -1802,6 +1848,13 @@ void main(){
         gl.uniform3f(U.uHole, hp[0], hp[1], hp[2]);
         gl.uniform1f(U.uHoleR, hole.r * view.ds);
       } else gl.uniform1f(U.uHoleR, 0);
+      const wd = hole && view.wood;
+      if (wd) {
+        const q = this.project(VP, wd.p), E = this._eyes || (this._eyes = new Float32Array(24)); let n = 0;
+        gl.uniform4f(U.uWood, q[0], q[1], wd.r * view.ds, wd.y); gl.uniform4f(U.uWoodP, wd.p[0], wd.p[2], wd.gx, wd.gz);
+        for (const e of wd.eyes) { if (n >= 6) break; const s = this.project(VP, e); E[n * 4] = s[0]; E[n * 4 + 1] = s[1]; E[n * 4 + 2] = s[2]; E[n * 4 + 3] = e[3] * view.ds; n++; }
+        gl.uniform1i(U.uEyeN, n); if (n) gl.uniform4fv(U.uEyes, E);
+      } else if (U.uWood) { gl.uniform4f(U.uWood, 0, 0, 0, 0); gl.uniform1i(U.uEyeN, 0); }
       const pt = view.pit;
       if (pt) { gl.uniform4f(U.uPit, pt[0], pt[1], pt[2], pt[3]); gl.uniform2f(U.uPitR, pt[4], pt[5]); } else gl.uniform2f(U.uPitR, 0, 0);
       drawParts(pm, MAIN);
@@ -1836,7 +1889,7 @@ void main(){
       gl.uniform1f(UC.uSunK, env.sunK);
       gl.uniform1f(UC.uAmbK, env.ambK);
       const cr = view.cellar;
-      if (cr) { gl.uniform4f(UC.uCel, cr[0], cr[1], cr[2], cr[3]); gl.uniform1f(UC.uCelOn, 1); } else gl.uniform1f(UC.uCelOn, 0);
+      if (cr) { gl.uniform4f(UC.uCel, cr[0], cr[1], cr[2], cr[3]); gl.uniform1f(UC.uCelOn, cr[4] || 1); } else gl.uniform1f(UC.uCelOn, 0);
       const grid = this.lightGrid;
       grid.build(lights, view.lightTarget);
       gl.activeTexture(gl.TEXTURE3);

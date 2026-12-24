@@ -185,8 +185,6 @@ Dosyalar kırpıldı, tekil darbelere bölündü, perdesi/süzgeci ayarlandı, s
 | `crow` (3) | [OpenGameArt: crow-caw](https://opengameart.org/content/crow-caw) | zeroisnotnull | CC0 1.0 |
 | `rooster` (1) | [Rooster Crow 1 by BenjaminNelan](https://freesound.org/people/BenjaminNelan/sounds/435508/) | BenjaminNelan | CC0 1.0 |
 | `rooster` (1) | [FARM ROOSTER COCKADOODLEDOO.wav by BurghRecords](https://freesound.org/people/BurghRecords/sounds/477106/) | BurghRecords | CC0 1.0 |
-| `retch` (1) | [Gagging / Vomit / Throwing up by Breviceps](https://freesound.org/people/Breviceps/sounds/446001/) | Breviceps | CC0 1.0 |
-| `retch` (1) | [gagging by chestnutjam](https://freesound.org/people/chestnutjam/sounds/399290/) | chestnutjam | CC0 1.0 |
 | `car_skid` (1) | [OpenGameArt: 80-cc0-rpg-sfx](https://opengameart.org/content/80-cc0-rpg-sfx) | rubberduck | CC0 1.0 |
 | `car_skid` (4) | [OpenGameArt: 100-cc0-sfx-2](https://opengameart.org/content/100-cc0-sfx-2) | rubberduck | CC0 1.0 |
 | `dog` (1) | [Dog Barking Distance - 1.wav by SpaceJoe](https://freesound.org/people/SpaceJoe/sounds/485962/) | SpaceJoe | CC0 1.0 |

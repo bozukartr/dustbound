@@ -776,7 +776,7 @@ class Wagon extends Ent {
     for (const k of [-1, 1]) Spr.horse(ctx, this.x - s * k * WAGON_TEAM, this.y + c * k * WAGON_TEAM, this.ang, { col: this.hc[k < 0 ? 0 : 1], mane: '#1a1410' }, { phase: this.phase + (k > 0 ? 1.5 : 0), mv: this.mv });
     // sürücü önde oturur (oyuncu sürüyorsa oyuncu)
     const st = this.seat, P = G.player;
-    if (this.passenger === P) Spr.human(ctx, this.bx - Math.cos(this.bang) * 3 * WAGON_K, this.by - Math.sin(this.bang) * 3 * WAGON_K, this.bang, P.lookNow(), { riding: true });   // yolcu arka koltukta
+    if (this.passenger === P && !this.stage) Spr.human(ctx, this.bx - Math.cos(this.bang) * 3 * WAGON_K, this.by - Math.sin(this.bang) * 3 * WAGON_K, this.bang, P.lookNow(), { riding: true });   // yolcu arka koltukta
     if (this.rider === P && !P.mountAnim) { Spr.human(ctx, st.x, st.y, P.aiming || P.rsAim ? P.ang : this.bang, P.lookNow(), { riding: true, aim: P.aiming, wk: P.aimKind(), draw: P.draw_ }); if (P.aiming) Juice.throwOver(ctx, st.x, st.y, P.ang, P.aimKind(), P.swing, P.lookNow().skin); }
     else if (this.driver) Spr.human(ctx, st.x, st.y, this.bang, this.driver.look, { riding: true });
   }
@@ -820,7 +820,7 @@ const TownLifeSystems = {
   },
   immigrant(p, t) {
     const r = this.identity(p.id), R = new RNG(this.personalSeed(p.id) ^ 896);
-    const homes = t.buildings.filter(b => b.type === 'house' && !b.shut);
+    const homes = t.buildings.filter(b => b.type === 'house' && !b.shut && b.home === undefined);
     r.home = R.pick(homes) || t.buildings.find(b => b.enter && !b.shut) || t.buildings[0];
     r.t = t; r.record = p; r.ei = 0; r.until = 0; r.ent = null;
     r.inside = p.day === this.day ? 'away' : null;
@@ -1455,6 +1455,7 @@ const TownLifeSystems = {
       if (W.buildingAtPx(x, y) !== b || W.blocked(x, y, 3.5)) continue;
       if (S && y <= S.y + 20) continue;   // tezgâhın arkası ve tezgâhın sırası çalışanın
       if (Math.abs(x - b.door.x) < 10 && y > b.door.y - 40) continue;   // kapının önü
+      if (upPlan(b) && stairUV(b, x, y)) continue;   // merdivenin üstü
       if (this.ents.some(o => o !== e && o.kind === 'npc' && !o.remove && !o.dead && dist2(o.x, o.y, x, y) < 12 * 12)) continue;
       out.push({ x: x + rnd(-2, 2), y: y + rnd(-2, 2), d: S ? dist2(x, y, S.x, S.y + 26) : Math.random() });
     }
@@ -1581,7 +1582,7 @@ const TownLifeSystems = {
     // yol olayları (js/roadevents.js): kaçıranların arabası (kasada bağlı yolcu), doğrultulan yük arabası
     const ra = w.kidnap ? this.kidWagonActs(w) : w.wreck ? this.wrWagonActs(w) : null;
     if (ra) { if (ra.length) add(w.kidnap ? w.bx : w.x, w.kidnap ? w.by : w.y, w.kidnap ? Tr('Kaçırılan Yolcu') : w.name, ra, w.kidnap ? 6 : 3); return; }   // kasadaki yolcu önce gelir (yakındaki ceset ve atlardan)
-    if (w.coach) { if (!w.passenger) add(w.x, w.y, w.name, this.coachActions(w), 3); return; }
+    if (w.coach) { if (!w.passenger && !w.hired) add(w.x, w.y, w.name, this.coachActions(w), 3); return; }
     const nb = dist2(P.x, P.y, w.bx, w.by) < dist2(P.x, P.y, w.x, w.y), ax = nb ? w.bx : w.x, ay = nb ? w.by : w.y;   // arkasından da (gövdeye yakınsan gövdede)
     if (w.mine) { add(ax, ay, w.name, this.myWagonActions(w), 3); return; }
     if (w.hauler) { this.haulerActions(w, add); return; }
@@ -1597,7 +1598,7 @@ const TownLifeSystems = {
     add(ax, ay, w.name, acts, nb ? -6 : 3);   // gövdenin yanında duran kişi ve yerdeki şey önce gelir
   },
   /* Sürücüyü selamla: araba durmaz, sürücü yerinden karşılık verir (posta arabacısının vakti dar) */
-  greetDriver(w) {
+  greetDriver(w) { w.hiT = this.t;
     const P = this.player, d = w.driver, tod = this.timeOfDay();
     if (!d) return;
     UI.subtitle(P.name, this.freshLine(P, GREETS.reply[tod], 'reply'), 1.3, true);

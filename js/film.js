@@ -404,7 +404,7 @@ const Film = (() => {
   function shadowBox(q, c) { if (q.shR0 === undefined) q.shR0 = c.land !== undefined || c.over !== undefined ? 420 : cl(V.len(V.sub(c.at, c.eye)) * 3.2, 110, 420); return q.shR0; }
   function applyCam(S, c, dt) {
     const F = FR(), q = F.look = Object.assign({}, F.LOOK, S.look || {}, S.shots[S.si].look || {}, c.look || {}); if (c.land > 0 && S.gl) land(q, c.land, S.gl);
-    F.fov = c.fov || 34; F.roll = c.roll || 0; F.eye = c.eye.slice(); F.at = c.at.slice(); F.shR = c.shR || S.shR || shadowBox(S.shots[S.si], c); F.shFix = false; F.near = c.near || 5; F.far = c.far || 9000; F.nocut = true;
+    F.fov = c.fov || 34; F.roll = c.roll || 0; F.eye = c.eye.slice(); F.at = c.at.slice(); F.shR = c.shR || S.shR || shadowBox(S.shots[S.si], c); F.shFix = false; F.near = c.near || 5; F.far = c.far || 9000; F.nocut = true; F.mow = c.mow || S.shots[S.si].mow || null;   // mow: kameranın önünde yatan ot [x, y, yarıçap]
     const h = c.hand === undefined ? 0.5 : c.hand;   // omuz kamerası: yavaş, küçük salınım
     if (h > 0) { const t = S.t, d = V.len(V.sub(F.at, F.eye)) * 0.0035 * h, n = (a, b) => Math.sin(t * a + b) * 0.6 + Math.sin(t * a * 2.17 + b * 1.7) * 0.4; F.at[0] += n(0.83, 1) * d; F.at[1] += n(1.07, 4) * d * 0.8; F.at[2] += n(0.71, 2) * d; F.eye[0] += n(0.53, 7) * 0.10 * h; F.eye[1] += n(0.61, 3) * 0.10 * h; }
     const ov = c.over || 0; if (ov < 1) F.eye[1] = Math.max(F.eye[1], S.z(F.eye[0], F.eye[2]) + (c.low === undefined ? 4 : c.low));
@@ -494,7 +494,7 @@ const Film = (() => {
   function end(S) {
     if (S.phase === 'end') return; const was = S.phase; S.phase = 'end'; UI.taleAsk(null);
     if (S.dg) for (const n of S.dg.q) if (typeof n === 'function') try { n.call(G); } catch (e) { console.warn(e); }
-    const F = FR(); F.on = false; F.xl = []; F.inB = null; if (F.nature) F.nature.on = false;
+    const F = FR(); F.on = false; F.xl = []; F.inB = null; F.mow = null; if (F.nature) F.nature.on = false;
     try { if (S.props) for (const p of S.props) p.mesh.dispose(); } catch (e) {}
     for (const u of S.undo.reverse()) try { u(); } catch (e) { console.warn(e); }
     if (was === 'play') { if (S.swap) D3.swapStream(S.swap); S.restore(); }

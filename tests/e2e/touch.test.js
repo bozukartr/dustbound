@@ -535,8 +535,9 @@ module.exports = {
       await t.sleep(200);
       t.eq(await p.evaluate(() => getComputedStyle(document.getElementById('rotate')).display), 'flex', 'dikte uyarı görünür');
       await p.setViewportSize({ width: W, height: H });
-      await t.sleep(200);
+      await t.sleep(600);
       t.eq(await p.evaluate(() => getComputedStyle(document.getElementById('rotate')).display), 'none', 'yatayda gizli');
+      t.ok(await p.evaluate(() => !Touch.held), 'çevrilince oyun sürer');
     });
 
     await t.step('3B: fareyle oynarken dokununca kilit bırakılır, duraklamaz; bağlam kopunca çizici yeniden kurulur, ayar 3B kalır', async () => {

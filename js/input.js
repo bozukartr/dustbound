@@ -125,10 +125,13 @@ const Input = {
     window.addEventListener('gamepaddisconnected', e => { if (e.gamepad.index === this.padIndex) { this.padIndex = -1; this.btn.fill(0); this.axes.fill(0); } });
   },
 
+  /* bazı telefonlar parmak izi okuyucusunu ya da düğmelerini kol diye bildirir: çubuğu olmayan, az düğmeli, eşlemesiz "kol" sayılmaz */
+  ghostPad(q) { return q.mapping !== 'standard' && ((q.axes || []).length < 2 || (q.buttons || []).length < 8); },
+
   poll(dt) {
     // dokunmatik düzen (js/touch.js): düğmeler, çubuklar ve görünürlük
     const T = typeof Touch !== 'undefined' && Touch.avail ? Touch : null;
-    if (T) T.frame(dt);
+    if (T) try { T.frame(dt); } catch (e) { console.error(e); T.reset(); }   // buradaki bir hata oyunun döngüsünü durdurmasın
     // kol: önceki karenin düğmeleri (her karede yeni dizi oluşturmadan)
     if (!this.btnPrev) this.btnPrev = new Float32Array(this.btn.length);
     this.btnPrev.set(this.btn);
@@ -140,7 +143,7 @@ const Input = {
     const pads = scan && navigator.getGamepads ? navigator.getGamepads() : null;
     if (pads) {
       let p = this.padIndex >= 0 ? pads[this.padIndex] : null;
-      if (!p) for (const q of pads) if (q && q.connected) { p = q; this.padIndex = q.index; break; }
+      if (!p) for (const q of pads) if (q && q.connected && !(T && this.ghostPad(q))) { p = q; this.padIndex = q.index; break; }
       if (p && p.connected) {
         this.pad = p; this.padId = p.id;
         let active = false;

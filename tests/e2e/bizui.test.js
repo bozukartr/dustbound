@@ -38,11 +38,34 @@ module.exports = {
       await p.evaluate(() => { G.staffFire(Z, Z.staff[0]); for (const k in Z.sh) Z.sh[k] = 20; NOON(); TH.inside(B); Z.cap = 9; });
       await wait(500); t.ok(await p.evaluate(() => G.counterStart(Z, B)), 'tezgâha geçilir');
       await p.waitForFunction(() => G.counter && G.counter.cur, null, { timeout: 40000 });
+      // selam ve sohbet (E): sabır artar, müşteri karşılık verir; en çok bir selam, iki sohbet
+      const tk = await p.evaluate(async () => {
+        const C = G.counter, c = C.cur, e = c.e, B0 = document.querySelector('#counter .ct-t'), out = { btn: B0 && B0.textContent.trim(), said: [] }, s0 = e.say; e.say = function (x, ...a) { out.said.push(x); return s0.call(this, x, ...a); };
+        c.pat = 8; C.next = 99; G.counterTalk(); out.p1 = c.pat; out.hi = c.hi; out.fast = G.counterTalk(); out.nm = G.counterTalkN(c); await new Promise(r => setTimeout(r, 1100)); out.ans = out.said.length;
+        C.talkT = 0; c.pat = 8; G.counterTalk(); C.talkT = 0; G.counterTalk(); C.talkT = 0; out.last = G.counterTalk(); out.chat = c.chat; out.p2 = c.pat; clearTimeout(e.chatTimer); c.pat = c.max; C.next = 1; return out;
+      });
+      t.ok(/Selamla/.test(tk.btn) && tk.hi === 1 && tk.p1 > 12 && tk.ans > 0, 'selam: düğme, sabır ve karşılık', tk); t.ok(!tk.fast && /Sohbet/.test(tk.nm) && tk.chat === 2 && !tk.last && tk.p2 > 14, 'sonra iki sohbet', tk);
       const c0 = await p.evaluate(() => [Z.cash, G.counter.n]);
       for (let k = 0; k < 4; k++) { const n = await p.evaluate(() => { const C = G.counter; if (!C || !C.cur || C.n) return -1; const w = C.cur.want.find(q => !q.ok); return w ? G.counterShelf(Z).findIndex(q => q.id === w.p.id) : -1; }); if (n < 0) break; await key('Digit' + (n + 1)); }
       await p.waitForFunction(() => G.counter && G.counter.n >= 1, null, { timeout: 8000 });
       const r = await p.evaluate(() => ({ n: G.counter.n, sum: G.counter.sum, cash: Z.cash, vis: getComputedStyle(document.querySelector('#hud-bl')).visibility, y: G.player.y - B.staff.y })); t.ok(r.n >= 1 && r.sum > 0 && r.cash > c0[0], 'satış', r); t.eq(r.vis, 'hidden', 'radar tezgâhta gizli'); t.near(r.y, 0, 2, 'tezgâhın arkasında');
       await key('Escape'); t.ok(await p.evaluate(() => !G.counter && !UI.isModal() && document.querySelector('#counter').classList.contains('hidden')), 'Esc yalnız tezgâhı bırakır');
+    });
+
+    await t.step('kapanış saatinde kendi dükkânına girilir, dükkân istenen saatte açılıp kapatılır; çıkınca kilitlenir', async () => {
+      const r = await p.evaluate(async () => {
+        const o = {}, W = G.world, hrs = Z.hrs.slice(), at = (h) => { G.clock = Math.floor(G.clock / 1440) * 1440 + h * 60; if (G._krC) G._krC.clear(); }, i = B.door.x, wait = (ms) => new Promise(r => setTimeout(r, ms));
+        Z.hrs = [8, 18]; at(23); TH.goto(B.door.x + 300, B.door.y + 60); await wait(300); B.kOpen = false; o.far = G.doorOpen(B);   // eski sahibi evine gidip kilitlemiş
+        TH.goto(B.door.x, B.door.y + 20); o.near = G.doorOpen(B); o.closed = !G.bizOpenAt(Z) && !G.isOpen(B);
+        UI.openBuilding(B); o.menu = TH.menuLabels(); UI.closeAll(); TH.inside(B); await wait(300); o.in = G.insideB === B; o.kick = !!G.closing;
+        o.desk = G.counterStart(Z, B); o.open = G.isOpen(B) && G.bizAfterHours(Z); o.next = [G.bizOpenAt(Z, 12), G.bizOpenAt(Z, 3)]; G.townStaff && G.townStaff(TH.town('stclement')); o.staff = !!(B.staffNpc && !B.staffNpc.remove); G.counterEnd(true);
+        TH.goto(B.door.x, B.door.y + 60); await wait(400); o.left = !G.bizOpenAt(Z) && !Z.man;
+        at(12); TH.inside(B); await wait(200); o.day = G.bizOpenAt(Z); G.bizSet(Z, false); o.shut = !G.bizOpenAt(Z) && !G.isOpen(B); at(8.2); G.clock += 1440; o.morning = G.bizOpenAt(Z); Z.man = null;
+        // kapanış saati tezgâhta geçerse dükkân açık kalır
+        at(17.98); TH.inside(B); await wait(200); G.counterStart(Z, B); at(18.1); G.counterTick(0.01); o.late = !!G.counter && G.bizOpenAt(Z); G.counterEnd(true); Z.man = null; Z.hrs = hrs; NOON(); TH.inside(B); await wait(200); return o;
+      });
+      t.ok(!r.far && r.near && r.closed && r.in && !r.kick, 'kapı yalnız sahibine açılır, içeride kovulmaz', r); t.ok(r.menu.some(x => /Dükkânı Aç/.test(x)) && r.menu.some(x => /Kasayı Al/.test(x)), 'kapalıyken de menü', r.menu);
+      t.ok(r.desk && r.open && r.next[0] && !r.next[1] && !r.staff, 'tezgâha geçince açılır; öbür saatler değişmez, yönetici belirmez', r); t.ok(r.left, 'çıkınca kilitlenir', r); t.ok(r.day && r.shut && r.morning, 'mesaide kapatılır, ertesi sabah kendi düzeninde açılır', r); t.ok(r.late, 'tezgâhtayken kapanış saati geçse de açık', r);
     });
 
     await t.step('dükkânı döşe: katalogdan eşya konur, kaldırılınca depoya döner, tezgâhın ve kapının yolu kapatılamaz', async () => {

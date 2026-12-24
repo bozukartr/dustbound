@@ -21,6 +21,10 @@
      sekmeyi değiştirir (Aletler, Silahlar, Eşyalar), kısa dokunuş aynı türde sıradakine geçer.
    - Silah düğmesine kısa dokunmak masaüstündeki kısa Tab gibidir: yumruk ile son silah arasında geçer, elde alet varsa silaha döner.
    Eylemler kolun yolundan geçer (Input.device = 'touch'): hedef seçimi dokunmatiğe özeldir.
+   - Kendini onarma (heal, settle): telefon parmağın kalktığını her zaman bildirmez (ekran çevrilince, bildirim perdesi inince,
+     uygulama arka plana geçince). Kayıp parmağın kaydı kalırsa çubuk ya da düğme bir daha basılmaz, karakter kendi kendine yürür.
+     Ekranda başka parmak yokken gelen her dokunuş ve son parmağın kalkışı eski kayıtları siler; ekran çevrilince ve oyuna
+     dönünce hepsi bırakılır, boylar yerine oturana dek yeniden ölçülür. Telefon dik tutulurken oyun durur (port).
    index.html?touch: masaüstünde fareyle denemek için dokunmatik düzeni zorlar.
    ========================================================== */
 
@@ -188,6 +192,8 @@ const Touch = {
   auto: null, tapT: 0,   // kendiliğinden ilerleme (çubuğa çift dokunuş): { ride, run }
   edit: null,            // düğmeleri yerleştirme ekranı açık (editOpen)
   lastT: -1e9, lastPT: null, tk: 1, tb: 1,
+  ghost: new Map(),      // pencere açılınca bırakılan ama hâlâ ekranda duran çubuk ve kamera parmağı: { k, x0, y0 }
+  downN: 0, port: false, portT: 0, wd: 0, sT: [],
   el: null, btns: {},
 
   init() {
@@ -198,7 +204,13 @@ const Touch = {
     if (!this.avail) return;
     this.build();
     // dokunuş: dokunmatik düzen açılır (klavye, fare ya da kol kullanılınca Input başka cihaza geçer)
-    window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' || e.pointerType === 'pen' || this.force) this.note(); }, true);
+    window.addEventListener('pointerdown', (e) => {
+      this.downN++;
+      if (e.pointerType === 'touch' && e.isPrimary) this.heal(e.pointerId);   // ekrandaki tek parmak bu: öncekilerin kaydı bayattır
+      if (e.pointerType === 'touch' || e.pointerType === 'pen' || this.force) this.note();
+    }, true);
+    const left = (e) => { if (e.touches && !e.touches.length && (this.ptr.size || this.mk.size || this.ghost.size)) { const n = this.downN; setTimeout(() => { if (n === this.downN) this.heal(); }, 0); } };
+    for (const k of ['touchend', 'touchcancel']) window.addEventListener(k, left, { capture: true, passive: true });
     window.addEventListener('touchstart', () => this.note(), { capture: true, passive: true });
     // son işaretçinin türü: gerçek fare her fare olayından önce 'mouse' işaretçi olayı üretir; dokunuşun ardından gelen
     // taklit fare olaylarının önünde 'touch' kalır (kare ne kadar gecikirse geciksin)
@@ -206,15 +218,47 @@ const Touch = {
     for (const k of ['pointerdown', 'pointermove', 'pointerup']) window.addEventListener(k, pt, true);
     // iOS: iki parmakla sayfa yakınlaşmasın, uzun basınca seçim/menü çıkmasın
     document.addEventListener('gesturestart', (e) => e.preventDefault());
-    window.addEventListener('resize', () => this.layout());
-    window.addEventListener('orientationchange', () => this.layout());   // telefon baş aşağı çevrilince boyut aynı kalır, çentik öbür yana geçer
+    window.addEventListener('resize', () => { this.layout(); this.settle(); });
+    // telefon çevrildi (baş aşağı da: boyut aynı kalır, çentik öbür yana geçer), arka plana geçti ya da geri geldi: parmaklar bırakılır
+    const fresh = () => { this.heal(); this.reset(); this.settle(); };
+    for (const k of ['orientationchange', 'pagehide', 'pageshow']) window.addEventListener(k, fresh);
+    document.addEventListener('visibilitychange', fresh);
+    document.addEventListener('fullscreenchange', () => this.settle());
+    const mq = this.mq = window.matchMedia ? matchMedia('(orientation: portrait)') : null;   // css #rotate ile aynı koşul
+    if (mq) if (mq.addEventListener) mq.addEventListener('change', fresh); else if (mq.addListener) mq.addListener(fresh);
+    if (window.visualViewport) visualViewport.addEventListener('resize', () => this.settle());
+    window.addEventListener('focusout', () => this.settle());   // ekran klavyesi kapanınca iOS sayfayı kaymış bırakır: dokunuş yerini şaşırır
     // pencerelerde basılı tutma: alt simgeye (ya da balık panelinin herhangi bir yerine) basılı tutan parmak o pencere
     // tuşunu basılı tutar (olta atmak, makara sarmak); bırakınca bırakılır. Ardından gelen tıklama ikinci basış sayılmaz
     document.addEventListener('pointerdown', (e) => this.menuDown(e), true);
     document.addEventListener('pointerup', (e) => this.menuUp(e), true);
     document.addEventListener('pointercancel', (e) => this.menuUp(e), true);
+    this.fit();
+  },
+  /* bayat parmak kayıtlarını siler (keep: şimdi basan parmak). Silinen kayıt yarıda kesilmiş sayılır: ateş etmez, seçmez */
+  heal(keep) {
+    this.ghost.clear();
+    for (const id of [...this.ptr.keys()]) if (id !== keep) this.drop(id);
+    for (const id of [...this.mk.keys()]) if (id !== keep) this.menuUp({ pointerId: id });
+  },
+  drop(id) { this.up({ pointerId: id, type: 'pointercancel', timeStamp: performance.now(), clientX: 0, clientY: 0, target: this.el }); },
+  /* Ekran çevrilince telefon yeni boyu birkaç yüz milisaniye sonra bildirir (iOS çoğu zaman ikinci bir olay da vermez): yerine
+     oturana dek birkaç kez ölçülür */
+  settle() {
+    if (!this.avail) return;
+    for (const t of this.sT) clearTimeout(t);
+    this.sT = [0, 120, 350, 800, 1600].map(ms => setTimeout(() => this.fit(), ms));
+  },
+  fit() {
+    const port = !!(this.mq && this.mq.matches), a = document.activeElement;
+    if (this.port && !port) this.portT = performance.now() + 350;
+    this.port = port;
+    if (!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) && (window.scrollY || window.scrollX || document.body.scrollTop)) { window.scrollTo(0, 0); document.body.scrollTop = 0; }
+    if (G.canvas && (innerWidth !== G.winW || innerHeight !== G.winH)) G.resize();
     this.layout();
   },
+  /* dik tutuluyor ("yatay çevir" yazısı görünür): oyun durur, çevrilince görüntü oturunca sürer (js/game.js frame) */
+  get held() { return this.avail && (this.port || performance.now() < this.portT); },
   mk: new Map(), menuT: 0, menuAct: null,
   menuDown(e) {
     if (e.pointerType !== 'touch' || typeof UI === 'undefined' || !UI.isModal()) return;
@@ -342,27 +386,33 @@ const Touch = {
     if (this.wh && this.wh.open) { this.swipeDown(id, x, y, e.timeStamp); return; }
     if (b) {
       const a = b.dataset.tb;
-      if (b.classList.contains('on')) return;
+      if (b.classList.contains('on')) {   // önceki parmağın kalkışı bildirilmemiş: düğme yeni parmağın
+        for (const [k, q] of [...this.ptr]) if (q.el === b) this.drop(k);
+        b.classList.remove('on');
+      }
       this.ptr.set(id, { k: 'btn', a, el: b });
       b.classList.add('on');
       if (a === 'fire') this.fireDown(id, x, y, b, e.timeStamp); else if (a === 'wheel') this.wheelDown(id, x, y); else if (a !== 'notes') this.press(a);
       return;
     }
+    // çubuğun ya da kameranın parmağı çoktandır kıpırdamıyorsa kaydı bayat olabilir: yeni parmak devralır
+    const now = performance.now(), old = t.classList.contains('tz-l') ? this.stick : t.classList.contains('tz-r') ? this.look : null;
+    if (old && now - (old.mt || 0) > 700) this.drop(old.id);
     if (t.classList.contains('tz-map')) { this.ptr.set(id, { k: 'map', x, y, t0: e.timeStamp }); return; }
     if (t.classList.contains('tz-l') && !this.stick) {
       if (this.auto) { this.auto = null; this.autoOff = e.timeStamp; }   // kendiliğinden ilerlerken çubuğa dokunmak durdurur
       const c = G.settings.tkFix ? this.stickHome() : [x, y];
-      this.stick = { id, x0: c[0], y0: c[1], x, y, sx: x, sy: y, t0: e.timeStamp };
+      this.stick = { id, x0: c[0], y0: c[1], x, y, sx: x, sy: y, t0: e.timeStamp, mt: now };
       this.ptr.set(id, { k: 'stick' });
       this.drawStick();
     } else if (t.classList.contains('tz-r') && !this.look) {
-      this.look = { id, x0: x, y0: y, x, y, lx: x, ly: y, cam: this.camLook(), t0: e.timeStamp };
+      this.look = { id, x0: x, y0: y, x, y, lx: x, ly: y, cam: this.camLook(), t0: e.timeStamp, mt: now };
       this.ptr.set(id, { k: 'look' });
     }
   },
   move(e) {
     if (this.edit) { this.editMove(e); return; }
-    const p = this.ptr.get(e.pointerId);
+    const p = this.ptr.get(e.pointerId) || this.adopt(e);
     if (!p) return;
     const x = e.clientX, y = e.clientY;
     if (p.a === 'fire') this.fireMove(x, y);
@@ -370,18 +420,30 @@ const Touch = {
     else if (p.k === 'sw') this.swipeMove(x, y);
     else if (p.k === 'stick' && this.stick) {
       const s = this.stick, R = this.R(), F = R * 1.6;
-      s.x = x; s.y = y;
+      s.x = x; s.y = y; s.mt = performance.now();
       const dx = x - s.x0, dy = y - s.y0, d = Math.hypot(dx, dy);
       if (d > F && !G.settings.tkFix) { s.x0 = x - (dx / d) * F; s.y0 = y - (dy / d) * F; }   // taban parmağı izler
       this.drawStick();
     } else if (p.k === 'look' && this.look) {
       const L = this.look, dx = x - L.lx, dy = y - L.ly;
-      L.lx = L.x = x; L.ly = L.y = y;
+      L.lx = L.x = x; L.ly = L.y = y; L.mt = performance.now();
       if (Math.hypot(x - L.x0, y - L.y0) > 20 * this.tk) this.shy = false;   // kamerayı birine çevirdi
       if (L.cam && this.camLook() && D3.lookBy) { const k = this.sens(); D3.lookBy(dx * k, dy * k); }
     }
   },
+  /* pencere açılıp kapandı, parmak hiç kalkmadı: çubuk ve kamera kaldığı yerden sürer (yeniden dokunmak gerekmez) */
+  adopt(e) {
+    const g = this.ghost.get(e.pointerId);
+    if (!g || !this.vis || !e.buttons || this.wh || (g.k === 'stick' ? this.stick : this.look)) return null;
+    this.ghost.delete(e.pointerId);
+    const o = { id: e.pointerId, x0: g.x0, y0: g.y0, x: e.clientX, y: e.clientY, t0: -1e9, mt: performance.now() }, p = { k: g.k };
+    if (g.k === 'stick') { o.sx = o.x; o.sy = o.y; this.stick = o; } else { o.x0 = o.lx = o.x; o.y0 = o.ly = o.y; o.cam = this.camLook(); this.look = o; }
+    this.ptr.set(e.pointerId, p);
+    return p;
+  },
   up(e) {
+    if (e.type === 'lostpointercapture' && e.target !== this.el) return;   // yakalama düğmeden katmana geçti: parmak kalkmadı
+    this.ghost.delete(e.pointerId);
     if (this.edit) { this.editUp(e); return; }
     const p = this.ptr.get(e.pointerId);
     if (!p) return;
@@ -617,7 +679,10 @@ const Touch = {
     this.act[a] = false;
   },
   /* düğmeler gizlenince bütün basışları bırak */
-  reset() {
+  /* keep: denetimler bir pencere yüzünden gizlendi; ekranda duran çubuk ve kamera parmağı pencere kapanınca sürer (adopt) */
+  reset(keep) {
+    this.ghost.clear();
+    if (keep) for (const o of [this.stick, this.look]) if (o && this.ptr.has(o.id)) this.ghost.set(o.id, { k: o === this.stick ? 'stick' : 'look', x0: o.x0, y0: o.y0 });
     if (this.wh) { const on = this.wh.open; this.wheelOff(); if (on && G.wheelHold) G.cancelWheel(); }   // telefon çaldı, pencere açıldı: çark seçmeden kapanır
     this.act = Object.create(null); this.tap = Object.create(null);
     this.ax.fill(0);
@@ -804,7 +869,15 @@ const Touch = {
     }
     if (this._lang !== I18N.lang) this.labels();
     const vis = on && this.wantShow();
-    if (vis !== this.vis) { this.vis = vis; this.el.classList.toggle('hidden', !vis); if (!vis) this.reset(); }
+    if (vis !== this.vis) { this.vis = vis; this.el.classList.toggle('hidden', !vis); if (!vis) this.reset(true); }
+    // saniyede bir: ekranın boyu bildirimsiz değiştiyse yeniden ölç; parmağı kaybolmuş çark açık kalmasın
+    if (on && (this.wd -= dt || 0) <= 0) {
+      this.wd = 1;
+      if (innerWidth !== G.winW || innerHeight !== G.winH || this.port !== !!(this.mq && this.mq.matches)) this.settle();
+      const lost = G.wheelOpen && !(this.wh && this.wh.open);
+      if (lost && this.wdW) G.cancelWheel();
+      this.wdW = lost;
+    }
     if (!vis) { this.ax.fill(0); return; }
     if (this.wh && this.wheelFrame(dt)) return;
     const now = performance.now(), F = this.fire, armed = this.canAim(G.player);

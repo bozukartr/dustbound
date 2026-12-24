@@ -302,7 +302,26 @@ const BizCore = {
     for (const g in p.r) if ((z.g[g] || 0) < p.r[g]) return false;
     return true;
   },
-  bizOpenAt(z, h = this.hour) { const [o, c] = z.hrs; return !z.closed && (c > o ? h >= o && h < c : h >= o || h < c); },
+  /* Açık mı: çalışma saatleri (bizSched) ya da oyuncunun kendi eliyle açıp kapattığı hâl (z.man: { o: açık mı, t: bitişi }, bizSet).
+     h başka bir saatse yalnız çalışma saatlerine bakılır */
+  bizOpenAt(z, h = this.hour) { const M = z.man; return M && this.clock < M.t && Math.abs(h - this.hour) < 1.1 ? !!M.o : this.bizSched(z, h); },
+  bizSched(z, h = this.hour) { const [o, c] = z.hrs; return !z.closed && (c > o ? h >= o && h < c : h >= o || h < c); },
+  /* Çalışma saati dışında oyuncunun açtığı dükkân: yönetici ve çalışanlar yoktur, tezgâha oyuncu bakar */
+  bizAfterHours(z) { return !!z && this.bizOpenAt(z) && !this.bizSched(z); },
+  /* Oyuncu kendi dükkânını istediği an açar ya da kapatır. Mesai dışında açılan dükkân oyuncu çıkınca (bizLive) ya da çalışma
+     saati gelince, mesaide kapatılan bir sonraki açılış saatinde kendi düzenine döner */
+  bizSet(z, open) {
+    if (!z || z.site) return false;
+    if (open === this.bizOpenAt(z)) return false;
+    if (open && z.closed) z.closed = false;
+    if (open === this.bizSched(z)) z.man = null;
+    else { const left = ((z.hrs[0] - this.hour) % 24 + 24) % 24 || 24; z.man = { o: open ? 1 : 0, t: this.clock + left * 60 }; }
+    z._pk = 0; const b = this.bizBuilding(z); if (b && this._krC) this._krC.delete(b);
+    if (!open && this.counter && this.counter.z === z) this.counterEnd();
+    UI.feed(open ? Tr`🏪 ${this.bizName(z)} açıldı.` : Tr`🏪 ${this.bizName(z)} kapatıldı.`); Audio_.play('door_open');
+    if (open && this.bizAfterHours(z)) this.hintOnce('bizNight', Tr('Mesai dışında çalışanların evindedir: tezgâha sen bakarsın, müşteri seyrek gelir. Dükkândan çıkınca kapı kilitlenir. Çalışma saatlerini İşletme Defterinden değiştirebilirsin.'), 8);
+    return true;
+  },
   /* Bir saatte gelecek müşteri adayı */
   bizRate(z, h = Math.floor(this.hour)) { const T_ = BIZ_T[z.type]; return T_ ? T_.cust * this.bizTownPull(z) * BIZ_CURVE[T_.cv][h % 24] * this.bizPull(z).v * (this.hasPerk('fivestar') ? 1.05 : 1) : 0; },
 
@@ -600,6 +619,7 @@ const BizCore = {
   /* Her karede: bekleyen müşteriler kapıdan girer; çıkınca kalanlar görünmeden işlenir */
   bizLive(dt) {
     const b = this.insideB, z = b && this.bizOf(b), was = this._bizIn;
+    if (was && was !== z && this.bizAfterHours(was)) { was.man = null; was.pend = 0; UI.feed(Tr`🔒 ${this.bizName(was)} kilitlendi.`); }
     if (was && was !== z) { while (was.pend > 0) { was.pend--; this.bizGuest(was); } this.bizCrewOut(was); this._bizIn = null; if (this.counter) this.counterEnd(true); }
     if (!z || z.site || z.fin) return;
     this._bizIn = z;

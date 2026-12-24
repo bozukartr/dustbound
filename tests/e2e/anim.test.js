@@ -126,7 +126,7 @@ module.exports = {
         const run = async (k, fn) => { fn(); const A = P.act; let qmax = 0; await until(() => { if (P.act) qmax = Math.max(qmax, P.act.q); return !P.act; }, 4000); out[k] = { k: A && A.k, col: A && A.col, qmax: +qmax.toFixed(2), done: !P.act }; };
         P.addItem('bread'); await run('bread', () => G.consume('bread'));
         P.addItem('whiskey'); await run('whiskey', () => G.consume('whiskey'));
-        if (!P.has('canteen')) P.addItem('canteen'); P.canteen = 5; await run('canteen', () => G.drinkCanteen());
+        if (!P.has('canteen')) P.addItem('canteen'); P.canteen = CANTEEN_MAX; await run('canteen', () => G.drinkCanteen());
         P.addItem('cigarette'); await run('cig', () => G.consume('cigarette'));
         P.addItem('coffee'); await run('coffee', () => G.consume('coffee'));
         // avuçla su: diz çöker

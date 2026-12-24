@@ -1,11 +1,14 @@
 'use strict';
 /* ==========================================================
-   FRONTIER'S END — trenle yolculuk (G nesnesine eklenir)
+   FRONTIER'S END — trenle ve posta arabasıyla yolculuk (G nesnesine eklenir)
    Bilet alınınca oyuncu istasyondaki yolcu trenine biner. Tren rayda gerçekten yol alır: dünyadaki trenler gibi
    istasyonda bekler, düdük çalıp kalkar, hızlanır, varış durağına yaklaşınca yavaşlar ve durur. Oyuncu yolcu
    vagonunun içindedir (görünmez); kamera treni izler, zaman normal akar. Aktarmalı yolculukta hatlar uç uca eklenir.
    E basılı tutulunca kısa bir tren sinematiği oynar (js/storycine.js trip_train) ve kalan yolun süresi kadar zaman
-   geçip varılır. Raylar bağlı değilse (ayrı hat) yolculuk doğrudan sinematikle olur.
+   geçip varılır. Raylar bağlı değilse (ayrı hat) tren, varışa en yakın istasyona kadar gider; yolun gerisi (aktarma)
+   sinematikle geçilir. Oradan yakın istasyon yoksa yolculuk doğrudan sinematiktir.
+   Posta arabası (stage*): postaneden bilet alınınca durakta bekleyen kapalı arabaya binilir; araba faytonun sürüşüyle
+   (js/estate.js rideTick) yollardan gider, yolcu kabinin içindedir. Atlama, kayıt ve sinematik trendeki gibidir.
    Rota üstündeki hatların kendi trenleri yolculuk boyunca kenara alınır (aynı rayda iki tren üst üste binmesin);
    yolculuk treni varıştan sonra istasyonda bir süre durur, gözden çıkınca kaldırılır ve hatların trenleri geri gelir.
    Yolculuk kayda yazılır; yüklenince kaldığı yerden sürer.
@@ -57,9 +60,22 @@ const TrainRideSystems = {
     const len = cum[cum.length - 1];
     return { pts, cum, len, stops: [{ town: A.id, i: 0, d: 0 }, { town: B.id, i: pts.length - 1, d: len }], lines, ride: true };
   },
+  /* Rayı bağlı olmayan istasyona: hattın varışa en yakın istasyonuna kadar olan yol { line, X, rest } (rest: kalan yolun
+     boyu); A'dan daha yakını yoksa null */
+  railVia(A, B) {
+    let best = null, bd = dist(A.cx, A.cy, B.cx, B.cy) * 0.92;
+    for (const X of this.world.towns) {
+      if (!X.station || X === A || X === B) continue;
+      const d = dist(X.cx, X.cy, B.cx, B.cy);
+      if (d >= bd) continue;
+      const line = this.railRoute(A, X);
+      if (line) { bd = d; best = { line, X, rest: d * 1.25 }; }
+    }
+    return best;
+  },
   /* Biletteki süre (oyun dakikası): rayın boyu seyir hızıyla, biniş ve kalkış-varış payıyla; ray yoksa kuş uçuşu */
   trainMins(A, B) {
-    const R = this.railRoute(A, B), len = R ? R.len : dist(A.cx, A.cy, B.cx, B.cy) * 1.25;
+    const R = this.railRoute(A, B), V = R ? null : this.railVia(A, B), len = R ? R.len : V ? V.line.len + V.rest : dist(A.cx, A.cy, B.cx, B.cy) * 1.25;
     return (len / TRAIN_RIDE.SPD + TRAIN_RIDE.BOARD + 8) * MIN_PER_SEC;
   },
   /* Bilet alındı: istasyondaki yolcu trenine bin. resume: kayıttan dönüş ({ s }: trenin rayda aldığı yol) */
@@ -67,7 +83,9 @@ const TrainRideSystems = {
     const P = this.player;
     if (this.trainRide || !A || !B || !B.station) return false;
     if (P.riding) P.dismount();
-    const line = this.railRoute(A, B);
+    let line = this.railRoute(A, B);
+    const via = line ? null : this.railVia(A, B);
+    if (via) line = via.line;
     if (!line) { this.trainCine(B, this.trainMins(A, B), (m) => this.trainArrive(B, m)); return true; }
     const tr = new Train(line, 0);
     tr.ride = true; tr.dir = 1;
@@ -78,10 +96,9 @@ const TrainRideSystems = {
     // hattın kendi trenleri kenara: yolculuk treni kaldırılınca geri gelir
     tr.parked = this.trains.filter(t => !t.ride && line.lines.has(t.line));
     this.trains = this.trains.filter(t => !tr.parked.includes(t)).concat(tr);
-    this.trainRide = { from: A, to: B, line, tr, t: 0 };
+    this.trainRide = { from: A, to: B, line, tr, t: 0, via: via ? via.X : null, rest: via ? via.rest : 0 };
     P.passenger = tr; P.vx = P.vy = 0; P.aiming = false; P.crouch = false;
-    this.trainSeat();
-    this.cam.x = P.x; this.cam.y = P.y;
+    this.trainSeat(); this.camSnap();
     if (!resume) this.qEvent('trainRide', B);
     if (!resume) UI.feed(Tr`🚂 ${B.n} trenine bindin. Yolu atlamak için ${Input.glyph('interact')} basılı tut.`);
     return true;
@@ -111,24 +128,32 @@ const TrainRideSystems = {
     R.t += dt;
     this.trainSeat();
     // varış durağında durdu
-    if (!R.skip && tr.wait > 0 && tr.s >= R.line.len - 5) this.trainArrive(R.to, 0);
+    if (!R.skip && tr.wait > 0 && tr.s >= R.line.len - 5) {
+      if (R.via) { UI.feed(Tr`🚂 ${R.via.n}: hat burada bitiyor, aktarmayla sürüyor.`); this.trainSkip(); }
+      else this.trainArrive(R.to, 0);
+    }
   },
   /* E basılı: kısa tren sinematiği; kalan yolun süresi kadar zaman geçer ve varılır */
   trainSkip() {
     const R = this.trainRide;
     if (!R || R.skip) return;
     R.skip = true;
-    const mins = (Math.max(0, R.line.len - R.tr.s) / TRAIN_RIDE.SPD + Math.max(0, R.tr.wait)) * MIN_PER_SEC;
+    const mins = ((Math.max(0, R.line.len - R.tr.s) + R.rest) / TRAIN_RIDE.SPD + Math.max(0, R.tr.wait)) * MIN_PER_SEC;
     this.trainCine(R.to, mins, (m) => this.trainArrive(R.to, m));
   },
-  /* Kısa tren sinematiği (3B): varış yerinin doğası ve varış saati. Sinematik oynatılamıyorsa (WebGL yok, testler)
-     karartma. Sinematik boyunca dünya bekler; bitince ya da geçilince cb(mins) */
+  /* Kısa tren sinematiği (3B): varış yerinin doğası ve varış saati. Yolculuğun rayı yoksa varış istasyonunun hattında */
   trainCine(B, mins, cb) {
+    let line = this.trainRide && !this.trainRide.via && this.trainRide.line;
+    if (!line) for (const l of this.world.lines) if (l.stops.length > 1 && l.stops.some(s => s.town === B.id)) { line = l; break; }
+    this.tripCine(line ? 'tren' : '', { line, sub: Tr('Trenle Yolculuk') }, B.n, mins, cb);
+  },
+  /* Yolun atlanması: kısa sinematik (id: 'tren', 'araba'; js/tale_film.js). Oynatılamıyorsa (WebGL yok, testler) karartma.
+     Sinematik boyunca dünya bekler; bitince ya da geçilince cb(mins) */
+  tripCine(id, o, name, mins, cb) {
     const run = () => { try { cb(mins); } catch (e) { console.warn(e); } };
-    const line = this.trainRide && this.trainRide.line, h = (((this.clock + mins) / 60) % 24 + 24) % 24;
-    if (!line || !Film.can() || !Film.has('tren')) { UI.fade(run, Tr`${B.n} yolunda...`); return; }
-    this.cine = true; Bubbles.clear(); const fin = () => { this.cine = false; run(); };
-    Film.play('tren', { line, hour: h, name: B.n, sub: Tr('Trenle Yolculuk') }).then(fin, fin);
+    if (!id || !Film.can() || !Film.has(id)) { UI.fade(run, Tr`${name} yolunda...`); return; }
+    this.cine = true; Bubbles.clear(); const fin = (ok) => { this.cine = false; if (ok === false) UI.fade(run, Tr`${name} yolunda...`); else run(); };
+    Film.play(id, Object.assign({ hour: (((this.clock + mins) / 60) % 24 + 24) % 24, name }, o)).then(fin, fin);
   },
   /* Varış: tren durakta durur, oyuncu vagonundan perona (istasyon tarafına) iner; atı yanında. mins: atlanan yolun
      süresi (sinematikten sonra; 0: yol gerçekten alındı) */
@@ -139,7 +164,7 @@ const TrainRideSystems = {
     if (R) {
       const tr = R.tr;
       if (tr.s < R.line.len - 5) { tr.s = R.line.len; tr.spd = 0; tr.wait = 12; tr.update(0); }
-      q = tr.pos[TRAIN_RIDE.CAR];
+      q = R.via ? null : tr.pos[TRAIN_RIDE.CAR];   // aktarmalı: hattın sonunda değil, varış istasyonunun önünde
       P.passenger = null;   // iniş yeri aşağıda (istasyon tarafı)
       this.trainEnd();
     }
@@ -147,7 +172,7 @@ const TrainRideSystems = {
     P.passenger = null; P.vx = P.vy = 0;
     this.trainStepOff(q, B.station);
     if (this.horse && !this.horse.dead && !this.horse.rider) { this.horseBeside(this.horse, P.x, P.y); this.horse.state = 'idle'; }
-    if (mins > 1 || !R) { this.cam.x = P.x; this.cam.y = P.y; this.prefetch(true); }   // atlanan yol: dünya oyuncunun yanında hazır
+    if (mins > 1 || !R) { this.camSnap(); this.prefetch(true); }   // atlanan yol: dünya oyuncunun yanında hazır
     Audio_.train(P.x, P.y);
     this.stat('trainRides', 1);
     UI.feed(Tr`🚂 ${B.n} istasyonuna vardın.`);
@@ -183,5 +208,35 @@ const TrainRideSystems = {
     if (!d) return;
     const T = this.world.towns, A = T.find(t => t.id === d.from), B = T.find(t => t.id === d.to);
     if (A && B) this.trainStart(A, B, { s: d.s });
+  },
+
+  /* ---------------- posta arabası ---------------- */
+  /* Durak: postanenin (yoksa ahırın ya da otelin) önündeki kaldırım */
+  stageStop(t) {
+    const F = (k) => t.buildings.find(x => x.type === k), b = F('post') || F('stable') || F('hotel');
+    return b ? this.curbSpot(b) : { x: t.spawn.x, y: t.spawn.y, ang: 0 };
+  },
+  /* Kapalı posta arabası (kiralık: soyulmaz, sürücüsü indirilmez) */
+  stageAt(p) {
+    if (this.stageW) { this.stageW.remove = true; this.stageW = null; }
+    const w = new Wagon(null, 0, 1, true, { x: p.x, y: p.y, ang: p.ang || 0 });
+    Object.assign(w, { coach: true, hired: true, keep: true, cargo: false, max: 0 });
+    w.trail(true);
+    return this.addEnt(w) || w;
+  },
+  /* Bilet alındı: durakta bekleyen arabaya bin */
+  stageStart(A, B) {
+    if (this.ride || this.trainRide || !A || !B) return false;
+    const w = this.stageAt(this.stageStop(A)), q = this.stageStop(B);
+    if (!this.rideStart(w, { n: B.n, x: q.x, y: q.y, icon: 'store', town: B.id }, { stage: true, late: chance(0.15) ? rndi(1, 3) : 0 })) { w.remove = true; return false; }
+    UI.feed(Tr`🐴 ${B.n} arabasına bindin. Yolu atlamak için ${Input.glyph('interact')} basılı tut.`);
+    return true;
+  },
+  /* Yolcusunu indiren araba durakta bekler, gözden çıkınca kalkmış sayılır */
+  stageTick(dt) {
+    const w = this.stageW;
+    if (!w) return;
+    w.leaveT = (w.leaveT || 0) + dt;
+    if (w.remove || dist2(w.x, w.y, this.player.x, this.player.y) > 900 * 900 || (w.leaveT > 25 && !this.onScreen(w.bx, w.by, 90))) { w.remove = true; this.stageW = null; }
   },
 };

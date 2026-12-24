@@ -2096,7 +2096,7 @@ const Spr = {
       case O.RDOOR: {
         // üst kattaki oda kapısı: duvar bandının yerinde; kapalıyken kanat, açıkken odaya doğru açılmış kanat. Otelde
         // koridor yanında pirinç levhada oda numarası
-        const lx = (i % WW) - b.x, ly = Math.floor(i / WW) - b.y, UP = upPlan(b);
+        const lx = (i % WW) - b.x, ly = Math.floor(i / WW) - b.y, UP = planNow(b);
         const k = UP ? UP.rooms.findIndex(R => R.door[0] === lx && R.door[1] === ly) : -1;
         if (k < 0) break;
         const open = roomOpen(b, k), back = UP.rooms[k].side === 2;

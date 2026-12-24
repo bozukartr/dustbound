@@ -526,7 +526,7 @@ void main(){ vec2 uv = gl_FragCoord.xy / uRes, c0 = uv - 0.5; vec2 ca = c0 * dot
   };
 
   /* çimeni iten canlılar: kameraya en yakın sekiz */
-  function pushers() { const e = TR.eye, L = [], P = G.player, put = (x, y, r) => L.push([x, y, r, (x - e[0]) ** 2 + (y - e[2]) ** 2]); for (const q of G.ents) { if (q.x === undefined || q.kind === 'loot' || q === (P && P.riding)) continue; put(q.x, q.y, q.dead || q.state === 'downed' ? 16 : q.kind === 'wagon' ? 24 : q.kind === 'horse' || q.mounted || (q.L && q.L > 20) ? 15 : 8); } L.sort((a, b) => a[3] - b[3]); const u = TR.push || (TR.push = new Float32Array(24)); u.fill(0); L.slice(0, 8).forEach((q, i) => { u[i * 3] = q[0]; u[i * 3 + 1] = q[1]; u[i * 3 + 2] = q[2]; }); }
+  function pushers() { const e = TR.eye, L = (TR.mow || []).map(m => [m[0], m[1], m[2], -1]), P = G.player, put = (x, y, r) => L.push([x, y, r, (x - e[0]) ** 2 + (y - e[2]) ** 2]); for (const q of G.ents) { if (q.x === undefined || q.kind === 'loot' || q === (P && P.riding)) continue; put(q.x, q.y, q.dead || q.state === 'downed' ? 16 : q.kind === 'wagon' ? 24 : q.kind === 'horse' || q.mounted || (q.L && q.L > 20) ? 15 : 8); } L.sort((a, b) => a[3] - b[3]); const u = TR.push || (TR.push = new Float32Array(24)); u.fill(0); L.slice(0, 8).forEach((q, i) => { u[i * 3] = q[0]; u[i * 3 + 1] = q[1]; u[i * 3 + 2] = q[2]; }); }
 
   /* ---------- parçacık levhaları ---------- */
   const col = (s) => { // 'r,g,b' ya da '#rrggbb'

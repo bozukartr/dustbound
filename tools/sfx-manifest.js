@@ -102,7 +102,6 @@ const CATALOG = {
   lock_pin: ['Maymuncukta pim', { dist: 200, pitch: 0.03, rev: 0.1, vol: 0.45 }],
   lock_open: ['Kilidin açılması', { dist: 240, pitch: 0.03, rev: 0.2, vol: 0.5 }],
   heart: ['Kalp atışı: can azken, vurulunca', { pitch: 0.02, rev: 0, vol: 0.55 }],
-  retch: ['Öğürme, zehirlenme', { dist: 300, pitch: 0.05, rev: 0.15, vol: 0.5 }],
   harmonica: ['Armonika çalma', { dist: 500, pitch: 0.01, rev: 0.5, vol: 0.5 }],
   // masa oyunları
   chip: ['Poker çipi', { bus: 'ui', pitch: 0.08, rev: 0, vol: 0.5 }],

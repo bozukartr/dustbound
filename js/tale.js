@@ -322,7 +322,7 @@ const TaleSystems = {
   /* sabah: yabancı gitmiş, at yemlenmiş, matara dolu, kupa ateşin yanında */
   taleSleep(ev) {
     const P = this.player; UI.fade(() => {
-      const mins = (((6.6 - this.hour) % 24 + 24) % 24) * 60; this.advanceClock(mins); this.survivalUpdate(mins, false, true); P.energy = 100; P.hunger = Math.max(P.hunger, 40); P.canteen = 5; P.thirst = Math.max(P.thirst, 60); this.campStand();
+      const mins = (((6.6 - this.hour) % 24 + 24) % 24) * 60; this.advanceClock(mins); this.survivalUpdate(mins, false, true); P.energy = 100; P.hunger = Math.max(P.hunger, 40); P.canteen = CANTEEN_MAX; P.thirst = Math.max(P.thirst, 60); this.campStand();
       const x = ev.x, y = ev.y; this.cfEnd(ev); if (ev.s) ev.s.remove = true; this.addEnt(new TaleProp(x, y, 'ash', { warm: 40 })); const h = this.horse; if (h && !h.dead) { h.hp = h.maxHp || 100; this.horseBeside(h, P.x, P.y); h.bond = Math.min(100, (h.bond || 0) + 3); }
       UI.feed(Tr('Yabancı gitmiş. Atın yemlenmiş, mataran dolu.')); this.saveGame(true);
     }, Tr('Uyuyorsun...'));

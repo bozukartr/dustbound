@@ -21,24 +21,28 @@ module.exports = {
       };
     });
 
-    await t.step('at üstünde yakındakini selamlarsın: E\'ye dokunmak yine iner, selam seçeneklerde ve istemde görünür', async () => {
+    await t.step('at üstünde yakında biri varken kısa basış selam verir, basılı tutunca inilir; selamdan sonra kısa basış indirir', async () => {
       const r = await p.evaluate(() => {
         MT.rider();
         const P = G.player, n = MT.npc(34, 0);
         const it = G.findInteraction(), names = it.actions.map(a => a.n);
         const g = it.actions.find(a => a.n === 'Selamla: ' + n.name);
-        const day = n.greetDay;
+        const day = n.greetDay, long = it.long && it.long.a.n;
+        UI.curInteract = it; UI.promptTarget = it; UI.interactUpdate(0.016);
+        const prompt0 = document.getElementById('prompts').textContent;
         if (g) g.fn();
-        UI.curInteract = it; UI.interactUpdate(0.016);
+        const it2 = G.findInteraction(), after = [it2.actions[0].n, it2.long];
+        UI.curInteract = it2; UI.interactUpdate(0.016);
         const prompt = document.getElementById('prompts').textContent;
         // uzaktaki biri (48 pikselden öte) seçeneklere girmez
         n.x = P.x + 70;
         const far = G.findInteraction().actions.map(a => a.n);
         // basılı tutunca açılan menü selamın üstünde açılır (kısa basış zaten indirir)
-        UI.contextMenu(it); const focus = UI.top() && UI.top().focusEl ? UI.top().focusEl.textContent : ''; UI.closeAll();
-        return { a0: names[0], names, greeted: n.greetDay === G.day && day !== G.day, riding: !!P.riding, peek: it.peek, prompt, far, focus };
+        UI.contextMenu(it2); const focus = UI.top() && UI.top().focusEl ? UI.top().focusEl.textContent : ''; UI.closeAll();
+        return { a0: names[0], names, greeted: n.greetDay === G.day && day !== G.day, riding: !!P.riding, peek: it.peek, prompt, prompt0, long, after, far, focus };
       });
-      t.eq(r.a0, 'İn', 'E\'ye dokunmak yine indirir');
+      t.ok(/^Selamla: /.test(r.a0) && r.long === 'İn', 'kısa basış selam, basılı tutunca inilir', r); t.ok(/Selamla: .*İn.*basılı tut/.test(r.prompt0), 'istem ikisini de yazar', r.prompt0);
+      t.eq(r.after, ['İn', null], 'selamdan sonra kısa basış indirir');
       t.ok(r.names.some(n => /^Selamla: /.test(n)), 'seçeneklerde Selamla: ad', r.names);
       t.ok(r.greeted && r.riding, 'eyerden selam verildi, oyuncu atta kaldı', r);
       t.ok(/Seçenekler.*→ Selamla: /.test(r.prompt), 'istem seçeneklerin yanında selamı gösterir', r.prompt);
@@ -195,6 +199,18 @@ module.exports = {
       await t.sleep(1200);
       const sub = await p.evaluate(() => (document.getElementById('subtitle') || {}).textContent || '');
       t.ok(sub.startsWith(r.driver + ':'), 'sürücü karşılık verir', sub);
+    });
+
+    await t.step('gerçek tuşla: E\'ye kısa basınca selam verilir ve atta kalınır; basılı tutunca inilir', async () => {
+      const set = () => p.evaluate(() => { UI.closeAll(); MT.rider(); window.MN = MT.npc(34, 0); UI.curInteract = null; UI._scanT = 0; });
+      await set(); await t.sleep(300);
+      await p.keyboard.down('KeyE'); await t.sleep(90); await p.keyboard.up('KeyE'); await t.sleep(350);
+      const a = await p.evaluate(() => ({ hi: MN.greetDay === G.day, riding: !!G.player.riding }));
+      t.eq(a, { hi: true, riding: true }, 'kısa basış selam');
+      await set(); await t.sleep(300);
+      await p.keyboard.down('KeyE'); await p.waitForFunction(() => !G.player.riding, null, { timeout: 8000 }).catch(() => {}); await p.keyboard.up('KeyE');
+      const b = await p.evaluate(() => ({ hi: MN.greetDay === G.day, riding: !!G.player.riding }));
+      t.eq(b, { hi: false, riding: false }, 'basılı tutunca iner, selam vermez');
     });
   },
 };

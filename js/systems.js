@@ -83,7 +83,7 @@ const GameSystems = {
     let inc = 0;
     for (const id of this.props) { const P = PROPERTIES.find(p => p.id === id); if (P && P.income) inc += P.income; }
     if (inc > 0) { inc *= this.hasPerk('tycoon') ? 1.5 : 1; this.bank += inc; UI.feed(Tr`🏠 Mülk geliri bankaya yatırıldı: ${fmtMoney(inc)}`); this.stats.earned += inc; }
-    this.bizDaily(d); this.bizBuildTick(); this.tycoonDaily(d); this.haulDaily(); this.homeDaily(); this.estateDaily(); this.infDaily(d); this.guardDaily();
+    this.bizDaily(d); this.bizBuildTick(); this.tycoonDaily(d); this.haulDaily(); this.homeDaily(); this.hsaleDaily(); this.estateDaily(); this.infDaily(d); this.guardDaily();
     this.bounties = null; // ilanlar yenilenir
     const L = this.player.look;
     if (L.sex === 'm' && L.beard > 0) { L.beardLen = Math.min(1, (L.beardLen || 0.3) + 0.08); this.player._lk = null; }
@@ -382,7 +382,7 @@ const GameSystems = {
     Juice.act(P, 'canteen');
     this.coolDown();
     Audio_.play('drink');
-    UI.feed(Tr`🫗 Matara: ${P.canteen}/5`);
+    UI.feed(Tr`🫗 Matara: ${P.canteen}/${CANTEEN_MAX}`);
   },
   equipClothing(id) {
     const P = this.player, it = ITEMS[id];
@@ -1065,7 +1065,7 @@ const GameSystems = {
     const staff = b.staffNpc && !b.staffNpc.dead && !b.staffNpc.remove ? b.staffNpc : null;
     const counter = (label) => {
       const oz = this.bizOf(b);
-      if (oz && !oz.fin && b.staff) return { label, acts: [{ hintId: 'counter.own', n: staff ? Tr`${staff.name} ile Konuş` : Tr('Dükkânına Bak'), fn: () => U.openBuilding(b) }, { n: Tr('Tezgâha Geç'), fn: () => this.counterStart(oz, b) }, { n: Tr('İşletme Defteri'), fn: () => U.openFirm(oz) }] };
+      if (oz && !oz.fin && b.staff) return { label, acts: [{ hintId: 'counter.own', n: staff ? Tr`${staff.name} ile Konuş` : Tr('Dükkânına Bak'), fn: () => U.openBuilding(b) }, { n: Tr('Tezgâha Geç'), fn: () => this.counterStart(oz, b) }, { n: this.bizOpenAt(oz) ? Tr('Dükkânı Kapat') : Tr('Dükkânı Aç'), fn: () => this.bizSet(oz, !this.bizOpenAt(oz)) }, { n: Tr('İşletme Defteri'), fn: () => U.openFirm(oz) }] };
       if (staff || !b.staff) return { label, acts: [{ hintId: 'counter.' + b.type, n: staff ? Tr`${staff.name} ile Konuş` : Tr('Hizmet Al'), fn: () => U.openBuilding(b) }] };
       const acts = [{ n: Tr('Tezgahta kimse yok'), fn: () => UI.feed(Tr('Tezgahın arkasında kimse yok.')) }];
       if (b.def.svc.includes('rob') && !this.bizOf(b)) acts.push({ n: Tr('Kasayı Boşalt'), fn: () => U.robStore(b, true) });
@@ -1112,7 +1112,8 @@ const GameSystems = {
         if (b.type === 'doctor') return { label: Tr('Muayene Yatağı'), acts: svc('heal') };
         if (b.type === 'property' && this.props.includes(b.prop)) return { label: Tr('Yatağın'), acts: [{ n: Tr('Uyu'), fn: () => U.openSleep('home') }, { n: Tr('Oyunu Kaydet'), fn: () => this.saveGame() }] };
         return null;
-      case O.TUB: return b.def.svc.includes('bath') ? { label: Tr('Küvet'), acts: svc('bath') } : null;
+      case O.TUB: if (b.floor === -1 && downPlan(b)) return this.upSameRoom(b, i) && !this.bath ? { label: Tr('Küvet'), acts: [{ n: Tr('Küvete Gir'), fn: () => this.bathStart(b, i) }] } : null;
+        return b.def.svc.includes('bath') ? { label: Tr('Küvet'), acts: svc('bath') } : null;
       case O.CARDTABLE: return { label: Tr('Kart Masası'), acts: svc('poker', 'blackjack') };
       case O.TABLE:
         if (b.type === 'saloon' || b.type === 'cantina' || b.type === 'gambling') return { label: Tr('Masa'), acts: [...svc('meal'), ...svc('rumor'), ...svc('guards'), ...svc('arm')] };
@@ -1254,7 +1255,8 @@ const GameSystems = {
      işletmecisi tutulmuş) ya da kasabası yüklü olmayan yapıda yalnızca saatler */
   isOpen(b) {
     if (!this.shopHours(b) || this.taleShut(b)) return false;
-    return !this.keeperRun(b) || !!b.kOpen;
+    const own = this.bizOf(b);
+    return !this.keeperRun(b) || !!b.kOpen || !!(own && own.man && own.man.o);   // kendi dükkânını sahibi gelmeden de açabilirsin (js/bizcore.js bizSet)
   },
   /* Dükkânı sahibi açıp kapatıyor mu: sahibi (kasabanın sakini) kim; yoksa null. Saniyede bir yenilenir */
   keeperRun(b) {
@@ -1277,6 +1279,8 @@ const GameSystems = {
     }
     return false;
   },
+  /* Kapanmış kendi dükkânı: kapı yalnız sen önündeyken (elinde anahtarla) açılır, başkasına kilitlidir */
+  ownKey(b) { const P = this.player; return !!P && !P.dead && (this.insideB === b || dist2(P.x, P.y, b.door.x, b.door.y) < 44 * 44); },
   doorOpen(b) {
     if (!b) return true;
     if (this.insideB === b || (b.def && b.def.ruin)) return true;   // harabenin kapısı menteşesinden sarkıyor
@@ -1291,6 +1295,7 @@ const GameSystems = {
     if (b.type === 'mansion') return !!this.estate;   // malikane yalnızca sahibine
     if (b.type === 'club') return !!this.club || this.heirGuest();   // kulüp yalnızca üyelere (ve Bay Ashcombe'a yadigâr getirene)
     if (b.def.lock) return false;
+    if (this.bizOf(b) && this.ownKey(b)) return true;   // kendi dükkânının anahtarı sende: saat kaç olursa olsun girersin
     if (b.kOpen && this.keeperRun(b)) return true;   // kapanışta sahibi içeriden çıkıp kilitleyene dek kapı açık (js/systems.js townStaff)
     return this.isOpen(b);
   },
@@ -1912,7 +1917,7 @@ const GameSystems = {
       if (w.rider === P) { P.x = w.x; P.y = w.y; }
       n++;
     }
-    if (!P.riding && !P.mountAnim && W.blocked(P.x, P.y, P.r, true, true)) {
+    if (!P.riding && !P.mountAnim && !P.sitAt && W.blocked(P.x, P.y, P.r, true, true)) {
       if (this._pStuck) {
         const ind = W.indoorPx(P.x, P.y);
         const f = this.spiralFree(P.x, P.y, 120, (x, y) => !W.blocked(x, y, P.r + 1) && W.indoorPx(x, y) === ind && !W.isWaterPx(x, y) ? [x, y] : null);
@@ -2277,7 +2282,7 @@ const GameSystems = {
         // oda tutulur, saloonda içki alınır. Sabah sahibi işe gelince görevi ona bırakıp çekilir
         const keeperIn = !kr || (kr.inside === b && !kr.ent), shift = open && !!kr && !keeperIn && ALWAYS_OPEN.has(b.type);
         if (alive(b.staffNpc) && b.staffNpc.nightClerk && keeperIn && this.insideB !== b) { b.staffNpc.remove = true; b.staffNpc = null; }
-        if (open && !alive(b.staffNpc) && b.staffDead !== day && (keeperIn || shift) && !(this.counter && this.counter.b === b)) {
+        if (open && !alive(b.staffNpc) && b.staffDead !== day && (keeperIn || shift) && !this.bizAfterHours(z) && !(this.counter && this.counter.b === b)) {
           const role = b.type === 'sheriff' ? 'law' : 'clerk', own = kr && keeperIn;
           const staff = b.type === 'sheriff' ? this.identity(this.sheriffId(t)) : own ? kr : mg;
           const n = new NPC(b.staff.x, b.staff.y, role, { state: 'static', home: { x: b.staff.x, y: b.staff.y, r: 6 }, money: rnd(1, 4), look: staff?.look, name: staff?.name });
@@ -2396,35 +2401,63 @@ const GameSystems = {
   revealAt(px, py, r) {
     const cx = px / TS / 4, cy = py / TS / 4, cr = r / TS / 4;
     const M = this.reveal;
-    let changed = false;
-    const fc = this.fogCtx;
-    for (let y = Math.floor(cy - cr); y <= Math.ceil(cy + cr); y++) {
-      if (y < 0 || y >= FW) continue;
-      for (let x = Math.floor(cx - cr); x <= Math.ceil(cx + cr); x++) {
-        if (x < 0 || x >= FW) continue;
+    let x0 = FW, y0 = FW, x1 = -1, y1 = -1;
+    for (let y = Math.max(0, Math.floor(cy - cr)); y <= Math.min(FW - 1, Math.ceil(cy + cr)); y++) {
+      for (let x = Math.max(0, Math.floor(cx - cr)); x <= Math.min(FW - 1, Math.ceil(cx + cr)); x++) {
         const i = y * FW + x;
-        if (M[i]) continue;
-        if ((x - cx) * (x - cx) + (y - cy) * (y - cy) > cr * cr) continue;
-        M[i] = 1; changed = true;
-        fc.clearRect(x, y, 1, 1);
+        if (M[i] || (x - cx) * (x - cx) + (y - cy) * (y - cy) > cr * cr) continue;
+        M[i] = 1; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
       }
     }
-    return changed;
+    if (x1 < 0) return false;
+    this.paintFog(x0 - 6, y0 - 6, x1 + 6, y1 + 6);
+    return true;
   },
-  rebuildFog() {
-    const c = this.fogCanvas, fc = this.fogCtx;
-    fc.globalCompositeOperation = 'source-over';
-    fc.fillStyle = '#c9b48a'; fc.fillRect(0, 0, FW, FW);
-    const img = fc.getImageData(0, 0, FW, FW), d = img.data;
-    for (let i = 0; i < FW * FW; i++) {
-      if (this.reveal[i]) d[i * 4 + 3] = 0;
-      else { const n = (hash2(i % FW, (i / FW) | 0, 42) - 0.5) * 18; d[i * 4] += n; d[i * 4 + 1] += n; d[i * 4 + 2] += n; }
+  rebuildFog() { this.paintFog(0, 0, FW - 1, FW - 1); },
+  /* Keşfedilmemiş yerin örtüsü (hücre başına bir piksel, haritada büyütülür): fogCanvas örtünün kendisi, fogEdge açılan yerin
+     kıyısı. Keşif ızgarası keskin karelerden oluşur; burada komşularıyla yumuşatılır ve kıyısı gürültüyle bozulur, böylece
+     harita elle boyanmış gibi düzensiz bir kıyıyla açılır (suluboyanın kuruyan kenarı). Yalnız değişen pencere boyanır */
+  paintFog(x0, y0, x1, y1) {
+    x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(FW - 1, x1); y1 = Math.min(FW - 1, y1);
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, M = this.reveal, R = 5;
+    if (w < 1 || h < 1) return;
+    // toplam tablosu: pencere + R kenar; haritanın dışı keşfedilmemiş sayılır
+    const W = w + 2 * R + 1, S = new Int32Array(W * (h + 2 * R + 1));
+    for (let y = 1; y <= h + 2 * R; y++) {
+      const gy = y0 - R + y - 1; let row = 0;
+      for (let x = 1; x < W; x++) { const gx = x0 - R + x - 1; row += gx < 0 || gy < 0 || gx >= FW || gy >= FW || !M[gy * FW + gx] ? 1 : 0; S[y * W + x] = S[(y - 1) * W + x] + row; }
     }
-    fc.putImageData(img, 0, 0);
+    const fc = this.fogCtx, ec = this.fogEdgeCtx, A = fc.createImageData(w, h), B = ec.createImageData(w, h), a = A.data, b = B.data, D = 2 * R + 1, n2 = D * D;
+    const vn = (x, y, s, k) => { const u = x / s, v = y / s, i = Math.floor(u), j = Math.floor(v), p = u - i, r = v - j, fx = p * p * (3 - 2 * p), fy = r * r * (3 - 2 * r); return lerp(lerp(hash2(i, j, k), hash2(i + 1, j, k), fx), lerp(hash2(i, j + 1, k), hash2(i + 1, j + 1, k), fx), fy); };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const q = (S[(y + D) * W + x + D] - S[y * W + x + D] - S[(y + D) * W + x] + S[y * W + x]) / n2, o = (y * w + x) * 4;
+      a[o] = 201; a[o + 1] = 180; a[o + 2] = 138; b[o] = 74; b[o + 1] = 44; b[o + 2] = 18;
+      if (q <= 0) continue;
+      let k = 1;
+      if (q < 1) {
+        const gx = x0 + x, gy = y0 + y, e = q + (vn(gx, gy, 9, 61) * 0.72 + vn(gx, gy, 3.6, 62) * 0.28 - 0.5) * 1.05 * Math.min(1, 4 * q * (1 - q)), t = clamp((e - 0.2) / 0.4, 0, 1), d = (e - 0.44) / 0.15;
+        k = t * t * (3 - 2 * t); b[o + 3] = 118 * Math.exp(-d * d);
+      }
+      a[o + 3] = 255 * k;
+    }
+    fc.putImageData(A, x0, y0); ec.putImageData(B, x0, y0);
+    this.fogVer = (this.fogVer || 0) + 1;
+  },
+  /* Eski kayıtlar: gezilen yollar dar açılmıştı; açılmış her yer bugünkü görüş kadar genişler (kayıtta bir kez) */
+  widenReveal(r) {
+    const M = this.reveal, src = M.slice(), c = Math.round(r), W = new Int8Array(2 * c + 1);
+    for (let k = -c; k <= c; k++) W[k + c] = Math.floor(Math.sqrt(c * c - k * k));
+    for (let y = 0; y < FW; y++) for (let x = 0; x < FW; x++) {
+      const i = y * FW + x;
+      if (!src[i] || (x && src[i - 1] && x < FW - 1 && src[i + 1] && y && src[i - FW] && y < FW - 1 && src[i + FW])) continue;   // yalnız kıyıdaki hücreler yayılır
+      for (let k = -c; k <= c; k++) { const yy = y + k; if (yy < 0 || yy >= FW) continue; M.fill(1, yy * FW + Math.max(0, x - W[k + c]), yy * FW + Math.min(FW - 1, x + W[k + c]) + 1); }
+    }
   },
   discoverUpdate() {
     const P = this.player, W = this.world;
-    const r = 150 * (this.hasPerk('explore5') ? 1.35 : 1);
+    // görüş: yayan MAP_SIGHT (56 karo), at üstünde biraz daha uzak, yüksekten bakınca daha da uzak
+    const high = clamp((this.alt || 0) * 0.5, 0, 0.5);
+    const r = MAP_SIGHT * (P.riding || P.passenger ? 1.2 : 1) * (1 + high) * (this.hasPerk('explore5') ? 1.35 : 1);
     this.revealAt(P.x, P.y, r);
     // kasabalar
     const t = W.townAt(P.x, P.y, 6);
@@ -2489,6 +2522,7 @@ const GameSystems = {
      çalışır ve bütün adaylar (her biri kalıcı anahtarıyla: varlık, karo sırası, bina...) dizi olarak döner. Su kenarı ve
      rafinerinin adayları anahtarsızdır (belirteç çıkmaz). */
   findInteraction(scan, toolsOnly = false) {
+    if (this.player.bury) return null;   // mezar kazarken, cesedi çekerken istem çıkmaz
     if(this.upB?.depth) return Underground.targets(this,this.upB,scan,toolsOnly);
     const P = this.player, W = this.world;
     const boat = this.skiff;
@@ -2496,7 +2530,9 @@ const GameSystems = {
     if (scan && (P.passenger || P.carry || P.riding)) return null;
     // faytonda yolcuyken: yalnızca inmek
     if (P.passenger && this.trainRide) return this.trainRideInteraction();   // trende: E basılı tutulunca yol atlanır (js/trainride.js)
-    if (P.passenger) return this.ride ? { x: P.x, y: P.y, riding: true, label: Tr`Özel Faytonun · ${this.ride.d.n}`, actions: [{ n: Tr('Faytondan İn'), fn: () => this.rideEnd(false) }] } : null;
+    if (P.passenger) return this.ride && !this.ride.skip ? this.rideInteraction() : null;   // faytonda, posta arabasında (js/estate.js)
+    if (P.sitAt && P.sitAt.ev && P.sitAt.ev.rest) return scan ? null : { x: P.x, y: P.y, label: Tr('Oturuyorsun'), actions: [{ n: Tr('Kalk'), fn: () => this.campStand() }, { n: Tr('Bekle'), fn: () => UI.openWait() }] };
+    if (this.bath) return scan ? null : { x: this.bath.x, y: this.bath.y, label: Tr('Küvet'), actions: [{ n: Tr('Küvetten Çık'), fn: () => this.bathEnd(false) }] };
     const cands = [], R = scan || 0;
     let ck = null;   // adayın anahtarı (tarama kipinde belirteç aynı şeye bağlı kalır)
     const add = (x, y, label, actions, pri = 0, alt = null) => {
@@ -2530,12 +2566,15 @@ const GameSystems = {
         if (off) for (const e of h.load) if (e.kind === 'npc') acts.push({ n: Tr`Şerife Teslim Et: ${e.name}`, fn: () => this.deliverToSheriff({ e, h }) });
       }
       this.bizRidingActions(acts);
-      // yakındaki biriyle (yaya, atlı ya da araba sürücüsü) eyerden selamlaşılır: E'ye dokunmak yine indirir,
-      // selam ve benzerleri seçeneklerde; istem ilkini seçeneklerin yanında gösterir, menü onun üstünde açılır (peek)
+      // yakındaki biriyle (yaya, atlı ya da araba sürücüsü) eyerden selamlaşılır. Bugün selam vermediğin biri varsa E'ye kısa
+      // basmak selam verir, inmek için basılı tutulur (long); selamlaştıktan sonra ya da kimse yokken kısa basış indirir.
+      // Öbür seçenekler menüde; istem ilkini seçeneklerin yanında gösterir, menü onun üstünde açılır (peek)
       const so = this.mountedSocial(), k = acts.length;
       if (so) for (const a of so.acts) acts.push(Object.assign({}, a, { n: a.n + ': ' + so.name }));
+      const hi = so && so.acts[0].mt && so.acts[0].n === Tr('Selamla') && (so.e.kind === 'wagon' ? !(this.t - (so.e.hiT || -99) < 40) : so.e.greetDay !== this.day);
+      if (hi) acts.unshift(acts.splice(k, 1)[0]);
       // at sırtından kapı/tren vb. yok
-      return { x: P.x, y: P.y, label: P.riding.name || Tr('At'), actions: acts, riding: true, peek: so ? k : 0 };
+      return { x: P.x, y: P.y, label: P.riding.name || Tr('At'), actions: acts, riding: true, peek: hi ? 0 : so ? k : 0, long: hi ? { a: acts[1], t: 0.45 } : null };
     }
     if (!scan && this.closingForGuest(this.insideB)) {
       const b = this.insideB;
@@ -2698,7 +2737,7 @@ const GameSystems = {
         case O.SIGN: { const hm = this.homes.find(h => h.sign === i); if (hm) { add(ox, oy, this.homeSignLabel(hm), this.homeSignActs(hm)); break; } }
           add(ox, oy, Tr('Yol Tabelası'), [{ n: Tr('Tabelayı Oku'), fn: () => UI.showSign(ox, oy) }]); break;
         case O.BENCH: add(ox, oy, 'Bank', [{ n: Tr('Otur ve Bekle'), fn: () => UI.openWait() }]); break;
-        case O.LOTSIGN: { const lot = W.lots.find(l => l.sign === i); if (lot) add(ox, oy, this.lotOwned(lot) ? Tr('Arsan') : Tr('Satılık Arsa'), [{ n: this.lotOwned(lot) ? Tr('Arsaya Bak') : Tr('İlanı Oku'), fn: () => UI.showLot(lot) }]); break; }
+        case O.LOTSIGN: { const hs = this.hsale && this.hsale.list.find(e => e.i === i); if (hs) { add(ox, oy, Tr('Satılık Ev'), [{ n: Tr('İlanı Oku'), fn: () => UI.openHouseSale(hs) }]); break; } const lot = W.lots.find(l => l.sign === i); if (lot) add(ox, oy, this.lotOwned(lot) ? Tr('Arsan') : Tr('Satılık Arsa'), [{ n: this.lotOwned(lot) ? Tr('Arsaya Bak') : Tr('İlanı Oku'), fn: () => UI.showLot(lot) }]); break; }
         case O.BOARD: add(ox, oy, Tr('İlan Panosu'), [{ n: Tr('İlanlara Bak'), fn: () => UI.openBountyBoard() }]); break;
         case O.CAMPFIRE: {
           // temizlenmiş haydut kampının ateşi: kamp toplanır ya da sahiplenilir
@@ -2775,7 +2814,7 @@ const GameSystems = {
       if (b.type === 'mansion') { add(b.door.x, b.door.y, b.name, [{ n: Tr('Malikaneyi İncele'), fn: () => UI.openMansion(b) }, ...pickA], 5); continue; }
       if (b.type === 'club') { add(b.door.x, b.door.y, b.name, [{ n: Tr('Kapı Görevlisiyle Konuş'), fn: () => UI.openClubJoin(b) }], 5); continue; }
       if (b.home !== undefined) { add(b.door.x, b.door.y, Tr('Mühürlü Kapı'), [{ n: Tr('Mührü Oku'), fn: () => UI.feed(Tr('İlçe mührü: tapusuz yapı. Tapuya bağlanana kadar girmek yasak.'), 'warn') }, ...pickA, { n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) }], 5); continue; }
-      if (b.def.lock) { add(b.door.x, b.door.y, Tr('Kilitli Kapı'), [{ n: Tr('Kapıyı Çal'), fn: () => this.knock(b) }, ...pickA, { n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) }], 5); continue; }
+      if (b.def.lock) { const hs = this.hsaleOf(b); add(b.door.x, b.door.y, hs ? Tr('Satılık Ev') : Tr('Kilitli Kapı'), [...(hs ? [{ n: Tr`İlanı Oku (${fmtMoney(hs.p)})`, fn: () => UI.openHouseSale(hs) }] : []), { n: Tr('Kapıyı Çal'), fn: () => this.knock(b) }, ...pickA, { n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) }], 5); continue; }
       const acts = [{ n: Tr('Kapalı · Saatlere Bak'), fn: () => UI.feed(this.shopNotice(b)) }, ...pickA];
       if (this.tradingHouse(b) && !this.bizOf(b)) acts.push({ n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, menu: true,
         check: () => !this.doorOpen(b) && !b.shut && !this.bizOf(b) && dist2(P.x,P.y,b.door.x,b.door.y) <= 36*36,
@@ -3189,9 +3228,9 @@ const GameSystems = {
   fillCanteen() {
     const P = this.player;
     if (!P.has('canteen')) { UI.feed(Tr('Mataran yok. Genel mağazadan alabilirsin.'), 'warn'); return; }
-    const line = P.canteen === 5 && this.oddLine('canteen',0,2,Tr('Matara hâlâ 5/5. Altıncı yudumu cebine koymayı denedin.'));
+    const line = P.canteen === CANTEEN_MAX && this.oddLine('canteen',0,2,Tr('Matara hâlâ 10/10. On birinci yudumu cebine koymayı denedin.'));
     if (line) Antics.spill(this);
-    P.canteen = 5; UI.feed(line || Tr('🫗 Matara dolduruldu (5/5)'));
+    P.canteen = CANTEEN_MAX; UI.feed(line || Tr`🫗 Matara dolduruldu (${CANTEEN_MAX}/${CANTEEN_MAX})`);
     this.qEvent('fill');
     Audio_.play('pour');
   },
@@ -3359,17 +3398,21 @@ const GameSystems = {
       this.qEvent('sleep', where);
     }, Tr`${Math.round(hours)} saat uyudun...`);
   },
+  /* Saatler onar dakikalık adımlarla geçer; tehlikede durur, nedenini döndürür (yoksa null) */
+  passHours(hours) {
+    const P = this.player, steps = Math.round(hours * 6), hp0 = P.hp;
+    let why = null;
+    for (let k = 0; k < steps && !why; k++) {
+      const h1 = P.hp;
+      this.advanceClock(10); this.weatherUpdate(10); this.survivalUpdate(10, false);
+      if (this.state !== 'play') return null;
+      why = this.restBreak(hp0, h1);
+    }
+    return why;
+  },
   passTime(hours) {
-    const P = this.player;
     UI.fade(() => {
-      const steps = Math.round(hours * 6), hp0 = P.hp;
-      let why = null;
-      for (let k = 0; k < steps && !why; k++) {
-        const h1 = P.hp;
-        this.advanceClock(10); this.weatherUpdate(10); this.survivalUpdate(10, false);
-        if (this.state !== 'play') return;
-        why = this.restBreak(hp0, h1);
-      }
+      const why = this.passHours(hours);
       if (why) { UI.fadeText(Tr('Beklemeyi bıraktın...')); UI.help(Tr`Beklemeyi bıraktın. ${why}`, 8); }
     }, Tr`${hours} saat geçti...`);
   },

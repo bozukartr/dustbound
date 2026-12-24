@@ -19,6 +19,8 @@
 const HE_ORDER = [...'BHdEiksxbnSUjTc1oaFpqQgGhul'.split('').filter(k => HOME_FURN[k]), ...Object.keys(HOME_RUGS), ...Object.keys(HOME_BUILD)];
 const HE_SIDES = [1, 8, 2, 4];   // yapı araçlarında imlecin kenarı: kuzey, doğu, güney, batı
 const HE_TWO = { B: [0, 1, '|'], l: [1, 0, '='] };
+/* (x, y) yönünü üstten bakınca saat yönünde r çeyrek tur döndür */
+const heTurn = (x, y, r) => r === 1 ? [-y, x] : r === 2 ? [-x, -y] : r === 3 ? [y, -x] : [x, y];
 const HE_NEED = ['B', 'H', 'S', 'U'];
 const HE_RUGS = 10;
 const HE_OK = {}; for (const k in HOME_FURN) HE_OK[INT_KEY[k]] = k;
@@ -27,8 +29,16 @@ const HX_NEW_ROWS = ['type', ...HX_ROWS];   // yeni yapı: en üstte türü
 const HomeSystems = {
   homeOf(b) { return b && b.home !== undefined ? this.homes.find(h => h.id === b.home) : null; },
   homeBuilding(h) { return this.world.buildings.find(b => b.home === h.id) || null; },
-  homeRect(h) { const x = this.homeExtOf(h); return { x: h.tx + ((HOME_FW - x.w) >> 1), y: h.ty + 1, w: x.w, h: x.h }; },
-  homeAtIdx(i) { const x = i % WW, y = (i / WW) | 0; return this.homes.find(h => x >= h.tx && x < h.tx + HOME_FW && y >= h.ty && y < h.ty + HOME_FH) || null; },
+  /* Yapının karoları. Kasabadaki ev (js/townhome.js): alınan ev kendi yerinde (h.bk), arsaya kurulan arsanın ön kenarında */
+  homeRect(h) {
+    const x = this.homeExtOf(h), B = h.box;
+    if (h.bk !== undefined && B) return { x: B.x, y: B.y, w: B.w, h: B.h };
+    if (B) return { x: B.x + ((B.w - x.w) >> 1), y: B.y + B.h - x.h, w: x.w, h: x.h };
+    return { x: h.tx + ((HOME_FW - x.w) >> 1), y: h.ty + 1, w: x.w, h: x.h };
+  },
+  /* Arazisi: kasabada arsanın ya da evin yeri, kırda HOME_FW x HOME_FH */
+  homeArea(h) { return h.box || { x: h.tx, y: h.ty, w: HOME_FW, h: HOME_FH }; },
+  homeAtIdx(i) { const x = i % WW, y = (i / WW) | 0; return this.homes.find(h => { const A = this.homeArea(h); return x >= A.x && x < A.x + A.w && y >= A.y && y < A.y + A.h; }) || null; },
   homeName(h) { return BUILDINGS[h.type].n; },
   /* Sıradaki iş: önce yapı, sonra sırayla ekler */
   homeJob(h) { return !h.done ? h : h.addons.find(a => !a.done) || null; },
@@ -81,30 +91,30 @@ const HomeSystems = {
   homePrice(type, tier = 'std', x) { return this.homeBuildQuote(type, x || this.homeDesign(type, tier)).total; },
   /* İnşaat günü alandan: her 9 m² bir gün (en az 3); tuğla ve taş bir gün daha */
   homeDays(x) { return Math.max(3, Math.round(x.w * x.h / 9)) + (x.fa === 'brick' || x.fa === 'stone' ? 1 : 0); },
-  homeStart(tx, ty, type, legal, tier = 'std', design) {
+  homeStart(tx, ty, type, legal, tier = 'std', design, lot) {
     const P = this.player, x = design ? Object.assign({}, design) : this.homeDesign(type, tier);
     tier = x.fin || tier;
-    if (this.homeCheck(tx, ty)) return false;
-    if (legal && !P.has('land_deed')) { UI.feed(Tr('Arazi tapun yok.'), 'warn'); return false; }
-    if (!BUILD_TIERS[tier] || this.heFitWhy(x, null)) return false;
+    if (!lot && this.homeCheck(tx, ty)) return false;
+    if (legal && !lot && !P.has('land_deed')) { UI.feed(Tr('Arazi tapun yok.'), 'warn'); return false; }
+    if (!BUILD_TIERS[tier] || this.heFitWhy(x, null, lot)) return false;
     const days = this.homeDays(x), plan = this.heStartPlan(type, x), price = this.heQuote(null, x, this.heFurnCost(plan)).total;
     if (!this.spend(price)) return false;
-    if (legal) P.removeItem('land_deed', 1);
-    P.removeItem('stakes', 1);
+    if (!lot) { if (legal) P.removeItem('land_deed', 1); P.removeItem('stakes', 1); }
     delete x.fin;
     const h = { id: (this.homeSeq = (this.homeSeq || 0) + 1), tx, ty, type, tier, design: rndi(0, 2), legal, work: 0, need: days, since: this.day, done: false, addons: [], notice: 0, sealed: false, ext: x, cost: price };
+    if (lot) { h.lot = lot.id; h.box = this.lotBox(lot); }   // kasabada, satın alınan arsada (js/townhome.js)
     if (plan !== TIER_PLANS[type][tier]) h.plan = { m: plan.m.slice(), rug: (plan.rug || []).map(r => r.slice()) };   // hazır boyda değilse kendi planı
     this.homes.push(h);
     this.homeApply(h, true);
     this.homePoi(h);
     Audio_.ui('cash');
     UI.toast(Tr('İnşaat Başladı'), Tr`${this.homeName(h)} ${days} gün içinde bitecek. Yanında çalışırsan daha çabuk biter.`, 'ok');
-    if (!legal) this.hintOnce('illegal_home', Tr('Tapusuz bir yapı kuruyorsun. İhbar edilirse <b>3 gün içinde</b> tapu dairesinde ya da ilçe binasında tapuya bağlamazsan yapın <b>mühürlenir</b>. Kasabalardan uzak yapılar daha geç fark edilir.'), 10);
+    if (!legal) this.hintOnce('illegal_home', Tr('Tapusuz bir yapı kuruyorsun. İhbar edilirse <b>3 gün içinde</b> tapuya bağlamazsan yapın <b>mühürlenir</b>. Tapu işine tapu dairesi ve ilçe binası, ikisi de olmayan kasabada şerif, banka ya da mağaza bakar; yapının kapısındaki menü en yakınını haritada gösterir.'), 10);
     return true;
   },
   homeAddon(h, k) {
     const A = HOME_ADDONS[k];
-    if (!h.done || h.sealed || h.addons.some(a => a.k === k)) return false;
+    if (!h.done || h.sealed || h.box || h.addons.some(a => a.k === k)) return false;
     if (!this.spend(A.p)) return false;
     h.addons.push({ k, work: 0, need: A.days, done: false });
     this.homeApply(h);
@@ -155,7 +165,7 @@ const HomeSystems = {
           const p = d < 2400 ? 0.07 : d < 4000 ? 0.035 : 0.012;
           if (chance(p)) {
             h.notice = this.day + 3;
-            UI.toast(Tr('Kaçak Yapı İhbarı'), Tr`Biri tapusuz ${this.homeName(h)} yapını ilçeye bildirdi. 3 gün içinde tapu dairesinde ya da ilçe binasında tapuya bağlamazsan mühürlenecek.`, 'wanted');
+            UI.toast(Tr('Kaçak Yapı İhbarı'), Tr`Biri tapusuz ${this.homeName(h)} yapını ilçeye bildirdi. 3 gün içinde tapuya bağlamazsan mühürlenecek. En yakın yer: ${(this.deedNear(cx, cy) || { n: '' }).n}.`, 'wanted');
           }
         }
       }
@@ -169,6 +179,30 @@ const HomeSystems = {
     h.legal = true; h.notice = 0; h.sealed = false;
     Audio_.ui('cash');
     UI.toast(Tr('Tapu Alındı'), Tr`${this.homeName(h)} artık yasal olarak senin.`, 'ok');
+    return true;
+  },
+  /* Tapu işi görülen bina mı: tapu dairesi, ilçe binası; ikisi de olmayan kasabada şerif ofisi (şerif de yoksa banka, yoksa mağaza) */
+  deedAt(b) {
+    if (!b || b.shut) return false;
+    if (b.type === 'land' || b.type === 'county') return true;
+    const k = ['sheriff', 'bank', 'general'].indexOf(b.type);
+    if (k < 0 || !b.town) return false;
+    const up = ['land', 'county', 'sheriff', 'bank', 'general'].slice(0, 2 + k);
+    return !this.world.buildings.some(q => q.town === b.town && !q.shut && (up.includes(q.type) || q.type === b.type && q.id < b.id));
+  },
+  /* Bu noktaya en yakın tapu yeri ve kasabasının adı */
+  deedNear(x = this.player.x, y = this.player.y) {
+    let b = null, d = 1e18;
+    for (const q of this.world.buildings) if (q.town && dist2(x, y, q.door.x, q.door.y) < d && this.deedAt(q)) { const e = dist2(x, y, q.door.x, q.door.y); if (e < d) { d = e; b = q; } }
+    const t = b && this.world.towns.find(q => q.id === b.town);
+    return b ? { b, n: b.name, town: t ? t.n : '' } : null;
+  },
+  /* En yakın tapu yerini haritada hedef yap */
+  deedWay() {
+    const N = this.deedNear();
+    if (!N) return false;
+    this.setWaypoint(N.b.door.x, N.b.door.y, N.n);
+    UI.feed(Tr`📜 En yakın tapu yeri: ${N.n}. Haritada işaretlendi.`);
     return true;
   },
   buyDeed() {
@@ -198,13 +232,14 @@ const HomeSystems = {
 
   /* ---------------- dünyaya uygula ---------------- */
   homeApply(h, remap) {
-    const W = this.world, r = this.homeRect(h), FW = HOME_FW, FH = HOME_FH;
+    if (h.bk !== undefined) { this.houseApply(h); return; }   // kasabada alınan ev (js/townhome.js)
+    const W = this.world, r = this.homeRect(h), AR = this.homeArea(h), FW = AR.w, FH = AR.h, inA = (x, y) => !h.box || (x >= AR.x && x < AR.x + FW && y >= AR.y && y < AR.y + FH);
     const idx = (lx, ly) => (h.ty + ly) * WW + h.tx + lx;
-    const put = (x, y, o) => { const i = y * WW + x; if (!(W.flags[i] & 8)) W.obj[i] = o; };
+    const put = (x, y, o) => { const i = y * WW + x; if (!(W.flags[i] & 8) && inA(x, y)) W.obj[i] = o; };
     // arazi temizlenir; yapının çevresi ve kapıdan inen patika toprak
     for (let ly = 0; ly < FH; ly++) for (let lx = 0; lx < FW; lx++) { const i = idx(lx, ly); if (W.flags[i] & 8) continue; W.obj[i] = 0; W.flags[i] |= 1; }
     const doorX = r.x + (r.w >> 1);
-    for (let y = r.y - 1; y <= r.y + r.h + 1; y++) for (let x = r.x - 1; x <= r.x + r.w; x++) { const i = y * WW + x; if (!(W.flags[i] & 8) && W.tile[i] !== T.FARM) W.tile[i] = T.TOWN; }
+    for (let y = r.y - 1; y <= r.y + r.h + 1; y++) for (let x = r.x - 1; x <= r.x + r.w; x++) { const i = y * WW + x; if (!(W.flags[i] & 8) && W.tile[i] !== T.FARM && inA(x, y)) W.tile[i] = T.TOWN; }
     for (let y = r.y + r.h + 1; y < h.ty + FH; y++) W.tile[y * WW + doorX] = T.TOWN;
     let b = this.homeBuilding(h), built = false;
     if (!h.done) {
@@ -225,9 +260,16 @@ const HomeSystems = {
       h.bid = b.id;   // yüklemede aynı numarayla dikilsin
       built = true;
     }
-    // tabela: kapının solunda
-    h.sign = (r.y + r.h) * WW + r.x - 1;
-    W.obj[h.sign] = O.SIGN;
+    // tabela: kapının solunda; kasabada evin yanındaki boş karoda (yoksa kapı menüsü evin içinden açılır)
+    if (h.box) {
+      const y = r.y + r.h - 1, c = [[r.x - 1, y], [r.x + r.w, y], [r.x - 1, y + 1], [r.x + r.w, y + 1], [doorX - 2, y + 1], [doorX + 2, y + 1], [doorX - 2, y + 2], [doorX + 2, y + 2]].find(([x, yy]) => { const i = yy * WW + x; return !(W.flags[i] & 8) && (!W.obj[i] || devVeg(W.obj[i]) || W.obj[i] === O.SIGN) && W.tile[i] !== T.ROAD && !isStoneT(W.tile[i]); });
+      h.sign = c ? c[1] * WW + c[0] : -1;
+      if (h.sign >= 0) { W.obj[h.sign] = O.SIGN; W.solid[h.sign] = W.baseSolid(h.sign); }
+      const lot = W.lots.find(l => l.id === h.lot); if (lot) lot.built = b || null;
+    } else {
+      h.sign = (r.y + r.h) * WW + r.x - 1;
+      W.obj[h.sign] = O.SIGN;
+    }
     // ekler: bitmişse yapıları, sürüyorsa malzeme sandığı
     for (const a of h.addons) {
       if (a.k === 'stable') {
@@ -319,8 +361,9 @@ const HomeSystems = {
     return x.w === d.w && x.h === d.h ? src : this.heFitPlan(src, d.w, x.w, x.h).plan;
   },
   /* Boy arsaya sığıyor mu: '' ya da nedeni (h: ekleri olan ev) */
-  heFitWhy(x, h) {
-    const S = HOME_SIZE;
+  heFitWhy(x, h, lot) {
+    const S = HOME_SIZE, B = (h && h.box) || lot;
+    if (B && (x.w > B.w || x.h > B.h)) return Tr`Arsa en çok ${B.w} × ${B.h} m eve izin verir.`;
     if (x.w < S.w0 || x.w > S.w1 || x.h < S.h0 || x.h > S.h1) return Tr`Ev ${S.w0}–${S.w1} m eninde, ${S.h0}–${S.h1} m derinliğinde olabilir.`;
     const right = ((HOME_FW - x.w) >> 1) + x.w - 1;   // evin arsadaki en sağ sütunu
     if (h && h.addons.some(a => a.k === 'garden') && right >= HOME_FW - 5 && x.h >= 7) return Tr('Bostan yer kaplıyor: bu genişlikte ev en çok 6 m derin olabilir.');
@@ -335,12 +378,12 @@ const HomeSystems = {
     const dx = (x) => x < D0 ? 0 : x > D0 ? dw : D1 - D0;
     const rows = Array.from({ length: F1 }, () => Array(Math.max(0, w1 - 2)).fill('.'));
     const free = (x, y) => x >= 1 && x <= w1 - 2 && y >= 1 && y <= F1 && !(x === D1 && y >= F1 - 1) && rows[y - 1][x - 1] === '.';
-    const M = src.m || [];
+    const M = src.m || [], rot = {};
     for (let y = 1; y <= M.length; y++) for (let x = 1; x <= M[y - 1].length; x++) {
       const k = M[y - 1][x - 1];
       if (k === '.' || k === '|' || k === '=' || k === '@') continue;
-      const cells = this.heCells(k, x + dx(x), y);
-      if (cells.every(([cx, cy]) => free(cx, cy))) for (const [cx, cy, c] of cells) rows[cy - 1][cx - 1] = c;
+      const r = this.heRot(src, x, y), cells = this.heCells(k, x + dx(x), y, r);
+      if (cells.every(([cx, cy]) => free(cx, cy))) { for (const [cx, cy, c] of cells) rows[cy - 1][cx - 1] = c; if (r) rot[(x + dx(x)) + ',' + y] = r; }
       else if (HOME_FURN[k]) lost.push(k);
     }
     const rug = [];
@@ -363,7 +406,7 @@ const HomeSystems = {
       const e = moveE(r.x, r.y, r.v);
       if (e) reno.push(Object.assign({}, r, { x: e.x, y: e.y })); else drop.push(r);
     }
-    return { plan: { m: rows.map(r => r.join('')), rug, walls, doors, reno }, lost, drop };
+    return { plan: { m: rows.map(r => r.join('')), rot, rug, walls, doors, reno }, lost, drop };
   },
 
   /* Ustalar evin boyunu değiştirdi: plan yeni boya uyar (heFitPlan; sığmayan eşya depoya, yarım bölmenin parası geri),
@@ -414,7 +457,7 @@ const HomeSystems = {
     const acts = [{ n: h.done ? Tr('Yapına Bak') : Tr('İnşaata Bak'), fn: () => UI.openHome(h) }];
     if (this.homeJob(h) && !h.sealed) acts.push({ n: Tr('Şantiyede Çalış (2 saat)'), hold: 1, fn: () => this.homeWork(h) });
     if (h.plan && h.plan.reno && h.plan.reno.length && !h.sealed) acts.push({ n: Tr('Ustalara Yardım Et (1 saat)'), hold: 1, fn: () => this.homeRenoWork(h) });
-    if (h.done && !h.sealed) acts.push({ n: Tr('Evin Dışını Tasarla'), fn: () => this.homeExtStart(h) });
+    if (h.done && !h.sealed && h.bk === undefined) acts.push({ n: Tr('Evin Dışını Tasarla'), fn: () => this.homeExtStart(h) });
     return acts;
   },
   homeSignLabel(h) {
@@ -426,7 +469,7 @@ const HomeSystems = {
   homeFurn(b, o) {
     const h = this.homeOf(b), P = this.player, U = UI;
     const ok = h && h.done && !h.sealed;
-    const sealed = label => ({ label, acts: [{ n: Tr('Mühürlü'), fn: () => UI.feed(Tr('Yapın mühürlü. Önce tapuya bağlamalısın.'), 'warn') }] });
+    const sealed = label => ({ label, acts: [{ n: Tr('Mühürlü'), fn: () => UI.feed(Tr('Yapın mühürlü. Önce tapuya bağlamalısın.'), 'warn') }, { n: Tr('Tapu Nereden Alınır?'), fn: () => this.deedWay() }] });
     switch (o) {
       case O.BED: return ok ? { label: Tr('Yatağın'), acts: [{ n: Tr('Uyu'), fn: () => U.openSleep('home') }, { n: Tr('Oyunu Kaydet'), fn: () => this.saveGame() }] } : sealed(Tr('Yatak'));
       case O.STOVE: return ok ? { label: Tr('Ocak'), acts: [{ n: Tr('Yemek Pişir'), fn: () => U.openCook() }] } : undefined;
@@ -488,14 +531,23 @@ const HomeSystems = {
   heSet(P, lx, ly, ch) { const r = P.m[ly - 1]; if (r && lx >= 1 && lx <= r.length) P.m[ly - 1] = r.slice(0, lx - 1) + ch + r.slice(lx); },
   heHasBed(P) { return P.m.some(r => r.includes('B')); },
   /* Eşyanın karoları: [x, y, harf]; yatak ayakucu altta ('|'), bilardo sağda ('=') */
-  heCells(k, lx, ly) { const t = HE_TWO[k]; return t ? [[lx, ly, k], [lx + t[0], ly + t[1], t[2]]] : [[lx, ly, k]]; },
+  /* r: yön, çeyrek tur (0 öne bakar, 1 batıya, 2 kuzeye, 3 doğuya; üstten bakınca saat yönünde) */
+  heCells(k, lx, ly, r = 0) { const t = HE_TWO[k]; if (!t) return [[lx, ly, k]]; const [dx, dy] = heTurn(t[0], t[1], r); return [[lx, ly, k], [lx + dx, ly + dy, t[2]]]; },
+  /* Plandaki eşyanın yönü (P.rot: 'x,y' → çeyrek tur; öne bakan yazılmaz) */
+  heRot(P, lx, ly) { return (P.rot && P.rot[lx + ',' + ly]) || 0; },
+  heRotSet(P, lx, ly, r) { const k = lx + ',' + ly; if (r) (P.rot || (P.rot = {}))[k] = r; else if (P.rot) delete P.rot[k]; },
   /* İmlecin karosundaki eşya: { k, cells } ya da null */
   heItemAt(P, lx, ly) {
     let c = this.heCell(P, lx, ly);
-    if (c === '|') { ly--; c = this.heCell(P, lx, ly); }
-    else if (c === '=') { lx--; c = this.heCell(P, lx, ly); }
-    if (c === '.' || c === '|' || c === '=' || c === '@') return null;
-    return { k: c, x: lx, y: ly, cells: this.heCells(c, lx, ly) };
+    if (c === '|' || c === '=') {   // iki karoluk eşyanın öbür yarısı: başı, yönüyle bu karoya uzanan komşudur
+      const K = c === '|' ? 'B' : 'l', t = HE_TWO[K]; let f = null;
+      for (let r = 0; r < 4 && !f; r++) { const [dx, dy] = heTurn(t[0], t[1], r); if (this.heCell(P, lx - dx, ly - dy) === K && this.heRot(P, lx - dx, ly - dy) === r) f = [lx - dx, ly - dy]; }
+      if (!f) return null;
+      [lx, ly] = f; c = K;
+    }
+    if (c === '.' || c === '@') return null;
+    const r = this.heRot(P, lx, ly);
+    return { k: c, x: lx, y: ly, r, cells: this.heCells(c, lx, ly, r) };
   },
   /* Karonun ortasını örten en üstteki halı (sırası) ya da -1 */
   heRugAt(P, lx, ly) {
@@ -511,7 +563,7 @@ const HomeSystems = {
   },
   /* Seçili halının yeri: imleç halının ortasına yakın, halı odanın içine kaydırılır (ön sıraya da serilir) */
   heRugFoot(E, k) {
-    const R = HOME_RUGS[k], b = E.b, ok = R.w <= b.w - 2 && R.h <= b.h - 1;
+    const R0 = HOME_RUGS[k], R = E.rot & 1 ? { w: R0.h, h: R0.w } : R0, b = E.b, ok = R.w <= b.w - 2 && R.h <= b.h - 1;
     const x = clamp(E.cx - ((R.w - 1) >> 1), 1, Math.max(1, b.w - 1 - R.w)), y = clamp(E.cy - ((R.h - 1) >> 1), 1, Math.max(1, b.h - R.h));
     return { x, y, w: R.w, h: R.h, ok };
   },
@@ -554,7 +606,7 @@ const HomeSystems = {
       const c = this.heCell(P, lx, ly);
       if (!HE_NEED.includes(c)) continue;
       let ok = false;
-      for (const [x, y] of this.heCells(c, lx, ly)) for (let dy = -1; dy <= 1 && !ok; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && near(x, y, dx, dy)) { ok = true; break; }
+      for (const [x, y] of this.heCells(c, lx, ly, this.heRot(P, lx, ly))) for (let dy = -1; dy <= 1 && !ok; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && near(x, y, dx, dy)) { ok = true; break; }
       if (!ok) return this.heName(c);
     }
     return '';
@@ -597,8 +649,8 @@ const HomeSystems = {
       if (this.heEdgeAt(P, e)) return { why: Tr('Bu kenarda zaten bir bölme var. Önce onu kaldır.'), foot, occ: true };
       if (e.v === 1 && e.x === D && e.y >= F) return { why: Tr('Kapının önü açık kalmalı.'), foot };
       // iki karoluk eşya bölünmez
-      const a = e.v === 8 ? this.heCell(P, e.x, e.y) : this.heCell(P, e.x, e.y - 1), c = e.v === 8 ? this.heCell(P, e.x + 1, e.y) : this.heCell(P, e.x, e.y);
-      if ((e.v === 1 && a === 'B' && c === '|') || (e.v === 8 && a === 'l' && c === '=')) return { why: Tr`${this.heName(a)} ortadan bölünemez.`, foot };
+      const a = e.v === 8 ? this.heItemAt(P, e.x, e.y) : this.heItemAt(P, e.x, e.y - 1), c = e.v === 8 ? this.heItemAt(P, e.x + 1, e.y) : this.heItemAt(P, e.x, e.y);
+      if (a && c && a.x === c.x && a.y === c.y) return { why: Tr`${this.heName(a.k)} ortadan bölünemez.`, foot };
       if (k === 'Y1') { const blk = this.heBlocked(P, b, e); if (blk) return { why: Tr`Buraya örülürse ${blk} kapıdan ulaşılamaz kalır.`, foot }; }
       return { why: '', foot };
     }
@@ -608,12 +660,12 @@ const HomeSystems = {
       if (P.rug.length >= HE_RUGS) return { why: Tr`En çok ${HE_RUGS} halı serilebilir.`, foot: f };
       return { why: '', foot: f };
     }
-    const cells = this.heCells(k, E.cx, E.cy), xs = cells.map(c => c[0]), ys = cells.map(c => c[1]);
-    const foot = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs) + 1, h: Math.max(...ys) - Math.min(...ys) + 1 };
+    const cells = this.heCells(k, E.cx, E.cy, E.rot), xs = cells.map(c => c[0]), ys = cells.map(c => c[1]);
+    const foot = { rot: E.rot || 0, x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs) + 1, h: Math.max(...ys) - Math.min(...ys) + 1 };
     if (this.heItemAt(P, E.cx, E.cy)) return { why: Tr('Burası dolu. Önce oradaki eşyayı kaldır.'), foot, occ: true };
     for (const [x, y] of cells) {
       if (x < 1 || x > b.w - 2 || y < 1) return { why: Tr`${this.heName(k)} buraya sığmaz.`, foot, out: true };
-      if (y > F) return { why: y === E.cy ? Tr('Ön sıra yürüyüş yolu: buraya eşya konmaz.') : Tr`${this.heName(k)} iki karo uzunluğunda: altında yer yok.`, foot, out: y === E.cy };
+      if (y > F) return { why: y === E.cy ? Tr('Ön sıra yürüyüş yolu: buraya eşya konmaz.') : Tr`${this.heName(k)} iki karo uzunluğunda: önünde yer yok.`, foot, out: y === E.cy };
       if (x === D && y >= F - 1) return { why: Tr('Kapının önü boş kalmalı.'), foot };
       if (this.heCell(P, x, y) === '@' || (P.at && Math.floor(P.at[0]) === x && Math.floor(P.at[1]) === y)) return { why: Tr('Burası tezgâhtaki kişinin yeri: boş kalmalı.'), foot };
       if (this.heCell(P, x, y) !== '.') return { why: Tr`${this.heName(k)} iki karo kaplar: yanı dolu.`, foot };
@@ -621,16 +673,17 @@ const HomeSystems = {
       for (const e of this.ents) if (!e.remove && !e.hide && e !== this.player && (e.kind === 'npc' || e.kind === 'animal') && (e.x >> 4) === tx && (e.y >> 4) === ty) return { why: Tr('Orada biri duruyor.'), foot };
     }
     // konunca yatak, sandık, ocak ve küvete kapıdan yürünerek ulaşılmalı
-    const old = P.m.slice();
+    const old = P.m.slice(), r0 = this.heRot(P, E.cx, E.cy);
     for (const [x, y, ch] of cells) this.heSet(P, x, y, ch);
+    this.heRotSet(P, E.cx, E.cy, E.rot);
     const blk = this.heBlocked(P, b);
-    P.m = old;
+    P.m = old; this.heRotSet(P, E.cx, E.cy, r0);
     if (blk) return { why: Tr`Buraya konursa ${blk} kapıdan ulaşılamaz kalır.`, foot };
     return { why: '', foot };
   },
   /* Bu karenin denetimi (imleç, seçim ya da plan değişince yeniden) */
   heState() {
-    const E = this.homeEdit, key = E.sel + '|' + E.cx + ',' + E.cy + '|' + E.ver + '|' + E.col + '|' + E.side;
+    const E = this.homeEdit, key = E.sel + '|' + E.cx + ',' + E.cy + '|' + E.ver + '|' + E.col + '|' + E.side + '|' + (E.rot || 0);
     if (E.chkKey !== key) { E.chkKey = key; E.chk = this.heCheck(E); }
     return E.chk;
   },
@@ -649,7 +702,7 @@ const HomeSystems = {
     P.x = (b.x + D) * TS + 8; P.y = (b.y + F) * TS + 10; P.ang = -Math.PI / 2; P.mv = 0; P.spd = 0; P.aiming = false; P.deadeye = false;
     if (P.lastPos) { P.lastPos.x = P.x; P.lastPos.y = P.y; }
     UI.curInteract = null;
-    this.homeEdit = { h, b, cx: D, cy: Math.max(1, F - 2), sel: 'c', col: 0, side: 8, t: 0, hp: P.hp, rep: 0, rDown: false, rdrag: 0, ver: 0, msg: '', bad: false, msgT: 0 };
+    this.homeEdit = { h, b, cx: D, cy: Math.max(1, F - 2), sel: 'c', col: 0, rot: 0, side: 8, t: 0, hp: P.hp, rep: 0, rDown: false, rdrag: 0, ver: 0, msg: '', bad: false, msgT: 0 };
     const first = HE_ORDER.find(k => (h.store[k] || 0) > 0);
     if (first) this.homeEdit.sel = first;
     this.homeEditEl(true);
@@ -751,7 +804,7 @@ const HomeSystems = {
     if (!free && !this.spend(price)) { this.heMsg(Tr`Yeterli paran yok: ${this.heName(k)} ${fmtMoney(price)}.`, true); return false; }
     if (free) { h.store[k]--; if (!h.store[k]) delete h.store[k]; }
     if (HOME_RUGS[k]) { const f = st.foot; P.rug.push([f.x + 0.12, f.y + 0.12, f.w - 0.24, f.h - 0.24, HOME_RUGS[k].k, RUG_COLS[E.col]]); }
-    else for (const [x, y, ch] of this.heCells(k, E.cx, E.cy)) this.heSet(P, x, y, ch);
+    else { for (const [x, y, ch] of this.heCells(k, E.cx, E.cy, E.rot)) this.heSet(P, x, y, ch); this.heRotSet(P, E.cx, E.cy, E.rot); }
     if (E.biz) this.bizPlaced(E.biz, k, free);
     E.ver++;
     this.world.refurnish(E.b);
@@ -778,7 +831,7 @@ const HomeSystems = {
     const it = this.heItemAt(P, E.cx, E.cy);
     let k = null;
     if (it && E.biz && !BIZ_EQ[it.k]) { this.heMsg(Tr('Bu dükkânın demirbaşı: yerinden oynatılamaz.'), true); Audio_.ui('error'); return false; }
-    if (it) { for (const [x, y] of it.cells) this.heSet(P, x, y, '.'); k = it.k; }
+    if (it) { for (const [x, y] of it.cells) this.heSet(P, x, y, '.'); this.heRotSet(P, it.x, it.y, 0); k = it.k; E.rot = it.r; }
     else {
       const ri = this.heRugAt(P, E.cx, E.cy);
       if (ri < 0) { this.heMsg(Tr('Burada kaldırılacak bir şey yok.'), true); Audio_.ui('error'); return false; }
@@ -812,6 +865,31 @@ const HomeSystems = {
     E.sel = ORD[(i + d + ORD.length) % ORD.length];
     if (HOME_BUILD[E.sel]) this.heFixSide(E);
     E.msg = ''; Audio_.ui('move');
+  },
+  /* Döndür: imlecin üstündeki eşya yerinde döner (iki karoluk eşya sığan ilk yöne); boş yerde elde tutulan eşya ya da halı.
+     Bölme ve kapıda kenar değişir */
+  heRotate(d = 1) {
+    const E = this.homeEdit, P = E.h.plan;
+    if (HOME_BUILD[E.sel]) { this.heColor(d); return true; }
+    const it = this.heItemAt(P, E.cx, E.cy);
+    if (!it) { E.rot = ((E.rot || 0) + d + 4) % 4; E.msg = ''; Audio_.ui('move'); return true; }
+    if (E.biz && !BIZ_EQ[it.k]) { this.heMsg(Tr('Bu dükkânın demirbaşı: yerinden oynatılamaz.'), true); Audio_.ui('error'); return false; }
+    const s = { cx: E.cx, cy: E.cy, sel: E.sel, rot: E.rot };
+    for (const [x, y] of it.cells) this.heSet(P, x, y, '.');
+    this.heRotSet(P, it.x, it.y, 0);
+    let ok = -1;
+    Object.assign(E, { cx: it.x, cy: it.y, sel: it.k });
+    for (let n = 1; n < 4 && ok < 0; n++) { E.rot = (it.r + d * n + 8) % 4; if (!this.heCheck(E).why) ok = E.rot; }
+    Object.assign(E, s);
+    const r = ok < 0 ? it.r : ok;
+    for (const [x, y, ch] of this.heCells(it.k, it.x, it.y, r)) this.heSet(P, x, y, ch);
+    this.heRotSet(P, it.x, it.y, r);
+    E.ver++;
+    if (ok < 0) { this.heMsg(Tr`${this.heName(it.k)} burada dönemiyor: çevresinde yer yok.`, true); Audio_.ui('error'); return false; }
+    E.rot = r;
+    this.world.refurnish(E.b);
+    Audio_.thud(0.1); this.heMsg(Tr`${this.heName(it.k)} döndürüldü.`);
+    return true;
   },
   heColor(d = 1) {
     const E = this.homeEdit;
@@ -854,6 +932,7 @@ const HomeSystems = {
       case 'prev': this.heCycle(-1); break;
       case 'next': this.heCycle(1); break;
       case 'color': this.heColor(1); break;
+      case 'rot': this.heRotate(1); break;
       case 'help': this.homeRenoWork(E.h); break;
       case 'done': this.homeEditEnd(); break;
     }
@@ -875,8 +954,9 @@ const HomeSystems = {
       if (I.keyTap('KeyE', 'Enter', 'Space', 'NumpadEnter') || I.padTap(PS.X)) this.homeEditPlace();
       else if (I.keyTap('KeyX', 'Delete') || I.padTap(PS.SQ)) this.homeEditRemove();
       if (I.keyTap('KeyQ') || I.padTap(PS.L1) || I.mouse.wheel < 0) this.heCycle(-1);
-      if (I.keyTap('KeyR') || I.padTap(PS.R1) || I.mouse.wheel > 0) this.heCycle(1);
-      if (I.keyTap('KeyC') || I.padTap(PS.R2)) this.heColor(1);
+      if (I.keyTap('KeyT') || I.padTap(PS.R1) || I.mouse.wheel > 0) this.heCycle(1);
+      if (I.keyTap('KeyR') || I.padTap(PS.R3)) this.heRotate(1);
+      if (I.keyTap('KeyC') || I.padTap(PS.R2)) { if (HOME_RUGS[E.sel] || HOME_BUILD[E.sel]) this.heColor(1); else this.heRotate(1); }
       if ((I.keyTap('KeyH') || I.padTap(PS.L2)) && (E.h.plan.reno || []).length) this.homeRenoWork(E.h);
     }
     // imleç: yön tuşları ve sol çubuk (basılı tutunca yinelenir; 3B'de kameraya göre)
@@ -923,10 +1003,11 @@ const HomeSystems = {
     if (HOME_RUGS[k]) {
       const f = st.foot, R = HOME_RUGS[k];
       if (!f.ok) return null;
-      return { key: 'r' + k + E.col + (richB(b) ? 'L' : ''), b, rug: { w: f.w - 0.24, h: f.h - 0.24, k: R.k, col: RUG_COLS[E.col] }, x: (b.x + f.x + 0.12) * TS, z: (b.y + f.y + 0.12) * TS, lift: 0.8 + lift * 0.3 };
+      return { key: 'r' + k + E.col + (E.rot & 1) + (richB(b) ? 'L' : ''), b, rug: { w: f.w - 0.24, h: f.h - 0.24, k: R.k, col: RUG_COLS[E.col] }, x: (b.x + f.x + 0.12) * TS, z: (b.y + f.y + 0.12) * TS, lift: 0.8 + lift * 0.3 };
     }
     const W = this.world, at = (x, y) => W.obj[(b.y + y) * WW + b.x + x];
-    return { key: k + E.cx + ',' + E.cy + ':' + at(E.cx - 1, E.cy) + ',' + at(E.cx + 1, E.cy), b, o: INT_KEY[k], lx: E.cx, ly: E.cy, x: (b.x + E.cx) * TS + 8, z: (b.y + E.cy) * TS + 8, lift };
+    const r = E.rot || 0;
+    return { key: k + r + '@' + E.cx + ',' + E.cy + ':' + at(E.cx - 1, E.cy) + ',' + at(E.cx + 1, E.cy) + ',' + at(E.cx, E.cy - 1) + ',' + at(E.cx, E.cy + 1), b, o: INT_KEY[k], rot: r, lx: E.cx, ly: E.cy, x: (b.x + E.cx) * TS + 8, z: (b.y + E.cy) * TS + 8, lift };
   },
   /* İmlecin karoları (2D'de elde tutulan eşyanın soluk resmi de): ctx dünya koordinatında; 3B'de izdüşüren bağlam */
   homeEditDraw(X, d3) {
@@ -977,6 +1058,13 @@ const HomeSystems = {
     const pulse = 0.75 + Math.sin(t * 6) * 0.2;
     rect(f.x, f.y, f.w, f.h, st.why ? `rgba(232,92,72,${pulse})` : `rgba(150,230,120,${pulse})`, true);
     X.setLineDash([]);
+    // önünün baktığı yer: karonun önünde küçük ok (elde tutulanın, eşyanın üstündeyken onun)
+    if (!HOME_RUGS[k] && (it || !st.occ)) {
+      const r = it ? it.r : E.rot || 0, hx = it ? it.x : E.cx, hy = it ? it.y : E.cy, c0 = it ? it.cells : this.heCells(k, hx, hy, r), far = c0.length > 1 && HE_TWO[it ? it.k : k][1] ? c0[1] : c0[0];
+      const [dx, dy] = heTurn(0, 1, r), ax = (b.x + far[0]) * TS + 8 + dx * 9.5, ay = (b.y + far[1]) * TS + 8 + dy * 9.5;
+      X.fillStyle = it ? 'rgba(240,196,96,0.95)' : st.why ? `rgba(232,92,72,${pulse})` : `rgba(150,230,120,${pulse})`;
+      X.beginPath(); X.moveTo(ax + dx * 4, ay + dy * 4); X.lineTo(ax - dy * 3.4, ay + dx * 3.4); X.lineTo(ax + dy * 3.4, ay - dx * 3.4); X.closePath(); X.fill();
+    }
   },
   /* 2D önizleme ve katalog için halının resmi (IntDeco.rugAt ile aynı desen); kısa kenarlarda saçak payı */
   heRugCanvas(k, col, rich) {
@@ -1089,7 +1177,7 @@ const HomeSystems = {
     const sw = rug ? `<span class="he-sw" style="background:${RUG_COLS[E.col]}"></span>` : '';
     el.innerHTML = `<div class="he-top"><img class="he-ic" src="${this.heThumb(k)}" alt=""><div class="he-t"><b>${this.heName(k)}${sw}</b><span>${cost}</span></div><div class="he-w"><span>${Tr('Cüzdan')}</span><b>${fmtMoney(P.money)}</b></div></div>
       <div class="he-msg${bad ? ' bad' : ''}">${msg}</div>${reno}
-      <div class="he-row">${btn('prev', g('KeyQ', PS.L1), '◀', 'sq')}${btn('next', g('KeyR', PS.R1), '▶', 'sq')}${btn('place', g('KeyE', PS.X), build ? Tr('Ör') : Tr('Koy'), 'go')}${btn('remove', g('KeyX', PS.SQ), Tr('Kaldır'))}${btn('cat', g('Tab', PS.TRI), Tr('Katalog'))}${rug ? btn('color', g('KeyC', PS.R2), Tr('Renk')) : build ? btn('color', g('KeyC', PS.R2), Tr('Kenar')) : ''}${btn('done', g('Escape', PS.O), Tr('Bitir'), 'end')}</div>`;
+      <div class="he-row">${btn('prev', g('KeyQ', PS.L1), '◀', 'sq')}${btn('next', g('KeyT', PS.R1), '▶', 'sq')}${btn('place', g('KeyE', PS.X), build ? Tr('Ör') : Tr('Koy'), 'go')}${build ? '' : btn('rot', g('KeyR', PS.R3), Tr('Döndür'))}${btn('remove', g('KeyX', PS.SQ), Tr('Kaldır'))}${btn('cat', g('Tab', PS.TRI), Tr('Katalog'))}${rug ? btn('color', g('KeyC', PS.R2), Tr('Renk')) : build ? btn('color', g('KeyC', PS.R2), Tr('Kenar')) : ''}${btn('done', g('Escape', PS.O), Tr('Bitir'), 'end')}</div>`;
   },
 
   /* ---------------- evin dışını tasarlama (dünyada, evin önünde) ----------------
@@ -1100,11 +1188,11 @@ const HomeSystems = {
     const P = this.player;
     if (!P || P.riding || P.carry || this.insideB || this.state !== 'play') return null;
     const tx = P.x >> 4, ty = P.y >> 4;
-    return (this.homes || []).find(h => h.done && !h.sealed && tx >= h.tx && tx < h.tx + HOME_FW && ty >= h.ty - 1 && ty <= h.ty + HOME_FH) || null;
+    return (this.homes || []).find(h => { if (!h.done || h.sealed || h.bk !== undefined) return false; const A = this.homeArea(h); return tx >= A.x && tx < A.x + A.w && ty >= A.y - 1 && ty <= A.y + A.h + (h.box ? 2 : 0); }) || null;   // alınan kasaba evinin dışı kasabanındır
   },
   homeExtStart(h) {
     const b = this.homeBuilding(h), P = this.player, W = this.world;
-    if (!b || !h.done || h.sealed) return false;
+    if (!b || !h.done || h.sealed || h.bk !== undefined) return false;
     if (this.insideB || P.riding) { UI.feed(Tr('Evin dışını tasarlamak için önünde, yaya durmalısın.'), 'warn'); return false; }
     if (P.carry) { UI.feed(Tr('Elindekini bırakmadan evi tasarlayamazsın.'), 'warn'); return false; }
     if (this.homeEdit) return false;
@@ -1115,7 +1203,7 @@ const HomeSystems = {
     const job = (P_.reno || []).find(r => r.t === 'x');
     const draft = job ? Object.assign({}, base, job.ext, { fin: job.fin || base.fin }) : Object.assign({}, base);
     // oyuncu evin önündeki patikada, eve dönük durur: ev ekranın ortasında görünür
-    const py = Math.min(b.y + b.h + 3, h.ty + HOME_FH) * TS + 8, px = b.door.x;
+    const py = Math.min(b.y + b.h + 3, h.box ? 1e9 : h.ty + HOME_FH) * TS + 8, px = b.door.x;
     if (!W.blocked(px, py, 4)) { P.x = px; P.y = py; if (P.lastPos) { P.lastPos.x = px; P.lastPos.y = py; } }
     P.ang = -Math.PI / 2; P.mv = 0; P.spd = 0; P.aiming = false; P.deadeye = false;
     UI.curInteract = null;
@@ -1130,16 +1218,16 @@ const HomeSystems = {
   },
   /* Kazıkları çaktığın arsada kendi tasarımınla yeni yapı: aynı panel, en üstte yapının türü (adı ve ilk eşyaları);
      binanın yerine panelde önizleme resmi, arsada iple yeni taban */
-  homeExtNew(tx, ty, legal, type = 'hs_house') {
+  homeExtNew(tx, ty, legal, type = 'hs_house', lot) {
     const P = this.player;
-    if (this.homeEdit || this.homeCheck(tx, ty)) return false;
+    if (this.homeEdit || (lot ? !this.lotOwned(lot) || !this.lotFree(lot) : this.homeCheck(tx, ty))) return false;
     if (UI.isModal()) UI.closeAll();
     if (this.binoc) this.binocOff();
     this.cancelWheel();
-    this.homePreview = { tx, ty, bad: false };
+    this.homePreview = lot ? null : { tx, ty, bad: false };
     P.mv = 0; P.spd = 0; P.aiming = false;
     UI.curInteract = null;
-    this.homeEdit = { ext: true, lot: { tx, ty, legal }, type, h: null, b: null, base: null, draft: this.homeDesign(type, 'std'), row: 0, t: 0, hp: P.hp, rep: 0, held: false, ver: 0, msg: '', bad: false, msgT: 0, rDown: false, rdrag: 0 };
+    this.homeEdit = { ext: true, lot: { tx, ty, legal, lot }, type, h: null, b: null, base: null, draft: lot ? this.lotDesign(lot, type, 'std') : this.homeDesign(type, 'std'), row: 0, t: 0, hp: P.hp, rep: 0, held: false, ver: 0, msg: '', bad: false, msgT: 0, rDown: false, rdrag: 0 };
     this.heExtPreview();
     this.homeEditEl(true);
     Audio_.ui('pick');
@@ -1170,11 +1258,11 @@ const HomeSystems = {
   heExtStep(d) {
     const E = this.homeEdit, x = E.draft, k = this.heExtRows(E)[E.row];
     const cyc = (arr, v) => { let i = arr.indexOf(v); if (i < 0) i = d > 0 ? -1 : 0; return arr[(i + d + arr.length) % arr.length]; };
-    if (k === 'type') { E.type = cyc(Object.keys(HOME_TYPES), E.type); E.draft = this.homeDesign(E.type, x.fin); }   // türün kendi tasarımı
+    if (k === 'type') { E.type = cyc(Object.keys(HOME_TYPES), E.type); E.draft = E.lot && E.lot.lot ? this.lotDesign(E.lot.lot, E.type, x.fin) : this.homeDesign(E.type, x.fin); }   // türün kendi tasarımı
     else if (k === 'w' || k === 'h') {
       const S = HOME_SIZE, lo = k === 'w' ? S.w0 : S.h0, hi = k === 'w' ? S.w1 : S.h1, v = x[k] + d;
       if (v < lo || v > hi) { this.heMsg(v < lo ? Tr`En az ${lo} m.` : Tr`En çok ${hi} m.`, true); Audio_.ui('error'); return; }
-      const why = this.heFitWhy(Object.assign({}, x, { [k]: v }), E.h);
+      const why = this.heFitWhy(Object.assign({}, x, { [k]: v }), E.h, E.lot && E.lot.lot);
       if (why) { this.heMsg(why, true); Audio_.ui('error'); return; }
       x[k] = v;
     } else if (k === 'fin') x.fin = cyc(TIER_KEYS, x.fin);
@@ -1192,7 +1280,7 @@ const HomeSystems = {
   /* Taslağı evin şimdiki hâline (yeni yapıda türün kendi tasarımına) döndür */
   heExtReset() {
     const E = this.homeEdit;
-    E.draft = E.lot ? this.homeDesign(E.type, 'std') : Object.assign({}, E.base); E.msg = ''; E.ver++;
+    E.draft = E.lot ? (E.lot.lot ? this.lotDesign(E.lot.lot, E.type, 'std') : this.homeDesign(E.type, 'std')) : Object.assign({}, E.base); E.msg = ''; E.ver++;
     Audio_.ui('back');
     this.heExtPreview();
   },
@@ -1201,12 +1289,12 @@ const HomeSystems = {
     const E = this.homeEdit, P = this.player;
     if (E.lot) {   // yeni yapı: inşaat başlar (tapu, kazık ve para homeStart'ta)
       const L = E.lot, x = E.draft, price = this.homePrice(E.type, x.fin, x);
-      if (L.legal && !P.has('land_deed')) { this.heMsg(Tr('Arazi tapun yok.'), true); Audio_.ui('error'); return false; }
+      if (L.legal && !L.lot && !P.has('land_deed')) { this.heMsg(Tr('Arazi tapun yok.'), true); Audio_.ui('error'); return false; }
       if (P.money < price) { this.heMsg(Tr`Yeterli paran yok: ${fmtMoney(price)} gerekir.`, true); Audio_.ui('error'); return false; }
-      const why = this.homeCheck(L.tx, L.ty);
+      const why = L.lot ? this.heFitWhy(x, null, L.lot) : this.homeCheck(L.tx, L.ty);
       if (why) { this.heMsg(why, true); Audio_.ui('error'); return false; }
       this.homeExtEnd(true);
-      if (!this.homeStart(L.tx, L.ty, E.type, L.legal, x.fin, x)) { this.homeEdit = E; this.homeEditEl(true); this.homePreview = { tx: L.tx, ty: L.ty, bad: false }; return false; }
+      if (!this.homeStart(L.tx, L.ty, E.type, L.legal, x.fin, x, L.lot)) { this.homeEdit = E; this.homeEditEl(true); this.homePreview = L.lot ? null : { tx: L.tx, ty: L.ty, bad: false }; return false; }
       return true;
     }
     const h = E.h, R = h.plan.reno, q = this.heQuote(E.base, E.draft);
@@ -1274,7 +1362,7 @@ const HomeSystems = {
   homeExtDraw(X) {
     const E = this.homeEdit, L = E.h || E.lot, x = E.draft, b = E.b, k = this.heExtRows(E)[E.row], changed = !b || x.w !== b.w || x.h !== b.h;
     if (!changed && k !== 'w' && k !== 'h') return;
-    const x0 = (L.tx + ((HOME_FW - x.w) >> 1)) * TS + 0.5, y0 = (L.ty + 1) * TS + 0.5, x1 = x0 + x.w * TS - 1, y1 = y0 + x.h * TS - 1;
+    const B = E.h ? E.h.box : L.lot, x0 = (B ? B.x + ((B.w - x.w) >> 1) : L.tx + ((HOME_FW - x.w) >> 1)) * TS + 0.5, y0 = (B ? B.y + B.h - x.h : L.ty + 1) * TS + 0.5, x1 = x0 + x.w * TS - 1, y1 = y0 + x.h * TS - 1;
     const pulse = 0.72 + Math.sin(this.t * 5) * 0.22;
     X.save();
     X.lineWidth = 1; X.setLineDash([4, 3]);
@@ -1324,7 +1412,7 @@ const HomeSystems = {
   loadHomes(d) {
     this.homes = (d && d.list) || []; this.homeSeq = (d && d.seq) || this.homes.reduce((a, h) => Math.max(a, h.id), 0);
     // biten yapı kayıttaki numarasıyla sırasında dikilir (bkz. bqAdd); numarası kaydedilmemişse en sonda
-    for (const h of this.homes) { if (h.done) this.bqAdd(h.bid !== undefined ? h.bid : 1e9 + h.id, () => this.homeApply(h)); else this.homeApply(h); this.homePoi(h); }
+    for (const h of this.homes) { if (h.bk !== undefined) this.bqAdd(Infinity, () => this.homeApply(h)); else if (h.done) this.bqAdd(h.bid !== undefined ? h.bid : 1e9 + h.id, () => this.homeApply(h)); else this.homeApply(h); this.homePoi(h); }
     if (this.homes.some(h => h.done)) this.world.buildMapImage(true);
   },
 };
@@ -1347,6 +1435,8 @@ Object.assign(UI, {
       onClose: () => { G.homePreview = null; },
       build: () => {
         const it = [], deed = P.has('land_deed');
+        if (!deed) it.push({ icon: '📜', label: Tr('Tapu Nereden Alınır?'), right: fmtMoney(DEED_PRICE), close: true, fn: () => { this.closeAll(); G.deedWay(); },
+          side: (() => { const N = G.deedNear(); return `<div class="ps-t">${Tr('Arazi Tapusu')}</div><div class="ps-d">${Tr('Tapu işlerine tapu dairesi ve ilçe binası bakar; ikisi de olmayan kasabada şerif, banka ya da mağaza. İçeride Tapu İşleri satırını seç.')}</div>${N ? `<div class="ps-e">${Tr`En yakın: ${N.n}`}</div>` : ''}`; })() });
         for (const legal of [true, false]) {
           it.push({ header: legal ? Tr('Tapulu (yasal)') : Tr('Kaçak (tapusuz)') });
           for (const k of Object.keys(HOME_TYPES)) {
@@ -1382,13 +1472,14 @@ Object.assign(UI, {
         const adds = h.addons.map(a => `${HOME_ADDONS[a.k].n}${a.done ? '' : ` (%${G.homePct(a)})`}`).join(', ') || Tr('yok');
         it.push({ html: `<div class="biz-card"><div><b>${Tr`Durum:`}</b> ${st}</div><div><b>${Tr`İnşaat:`}</b> ${h.done ? Tr('tamamlandı') : `%${G.homePct(h)} · ${Tr`${Math.max(0, Math.ceil(h.need - h.work))} gün kaldı`}`}</div><div><b>${Tr`Ekler:`}</b> ${adds}</div>${h.tier ? `<div><b>${Tr`Tasarım:`}</b> ${BUILD_TIERS[h.tier].n}</div>` : ''}</div>` });
         if (job && !h.sealed) it.push({ icon: '🔨', label: Tr('Şantiyede Çalış (2 saat)'), right: `%${G.homePct(job)}`, fn: () => { G.homeWork(h); } });
-        if (!h.legal) it.push({ icon: '📜', label: Tr('Tapuya bağlamak için tapu dairesine ya da ilçe binasına git'), right: fmtMoney(G.homeLegalPrice(h)), disabled: true, why: '' });
+        if (!h.legal) it.push({ icon: '📜', label: Tr('Tapuya Bağla: En Yakın Yeri Haritada Göster'), right: fmtMoney(G.homeLegalPrice(h)), close: true, fn: () => { this.closeAll(); G.deedWay(); },
+          side: (() => { const N = G.deedNear(); return `<div class="ps-t">${Tr('Tapuya Bağla')}</div><div class="ps-d">${Tr('Tapu işlerine tapu dairesi ve ilçe binası bakar; ikisi de olmayan kasabada şerif, banka ya da mağaza. İçeride Tapu İşleri satırını seç.')}</div>${N ? `<div class="ps-e">${Tr`En yakın: ${N.n}`}</div>` : ''}`; })() });
         if (h.done && !h.sealed) it.push({ icon: '🛋️', label: Tr('Evi Düzenle'), right: '', disabled: true, why: Tr`Evin içinde ${Input.glyph('camp')} tuşuna bas ya da bir eşyanın seçeneklerinden Evi Düzenle'yi seç.` });
-        if (h.done && !h.sealed) it.push({ icon: '🏠', label: Tr('Evin Dışını Tasarla'), right: Tr('m² ile'), close: true, fn: () => { this.closeAll(); G.homeExtStart(h); },
+        if (h.done && !h.sealed && h.bk === undefined) it.push({ icon: '🏠', label: Tr('Evin Dışını Tasarla'), right: Tr('m² ile'), close: true, fn: () => { this.closeAll(); G.homeExtStart(h); },
           side: `<div class="ps-t">${Tr('Evin Dışını Tasarla')}</div><div class="ps-d">${Tr`Boyunu, iç döşemesini, cephesini, çatısını, pervazını ve verandasını seç. Fiyat metrekareyle; ustalar saatler ya da günler içinde bitirir. Evin önünde ${Input.glyph('camp')} tuşu da açar.`}</div>` });
         const R = (h.plan && h.plan.reno) || [];
         if (R.length && !h.sealed) it.push({ icon: '🔨', label: Tr('Ustalara Yardım Et (1 saat)'), right: G.heRenoLeft(h), fn: () => { G.homeRenoWork(h); } });
-        if (h.done && !h.sealed) {
+        if (h.done && !h.sealed && !h.box) {   // kasabada ek yapılara yer yok
           it.push({ header: Tr('Ekler') });
           for (const k of Object.keys(HOME_ADDONS)) {
             if (h.addons.some(a => a.k === k)) continue;

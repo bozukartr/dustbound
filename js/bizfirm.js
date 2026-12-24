@@ -405,7 +405,7 @@ const FirmSystems = {
     this._crewT = (this._crewT || 0) - dt;
     if (this._crewT > 0) return;
     this._crewT = 0.8;
-    const open = this.bizOpenAt(z), t = this.bizTown(z.town), W = this.world;
+    const open = this.bizOpenAt(z) && !this.bizAfterHours(z), t = this.bizTown(z.town), W = this.world;
     for (const s of z.staff) {
       const e = s.ent && !s.ent.remove && !s.ent.dead && this.ents.includes(s.ent) ? s.ent : (s.ent = null);
       if (e && e.bizS !== s.id) { s.ent = null; continue; }

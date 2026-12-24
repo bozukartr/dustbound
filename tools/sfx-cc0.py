@@ -270,7 +270,7 @@ TL = {  # hedef algılanan yükseklik (en yüksek 100 ms RMS, dBFS)
     'ui_': -26, 'ui_move': -30, 'chime': -20, 'discover': -20,
     'gun_far': -16, 'gun_dry': -24, 'gun_draw': -22, 'gun_handle': -25, 'casing': -30, 'swing': -24, 'axe': -15, 'tree_fall': -15, 'hammer': -18, 'crate': -18, 'chest': -21, 'door_knock': -18, 'body_fall': -16, 'splash': -17,
     'plop': -24, 'pour': -26, 'cloth': -26, 'cup': -24, 'paper': -25, 'pen': -28, 'lock_pin': -26, 'lock_open': -21, 'chip': -26, 'card': -26, 'coin_tick': -32, 'pool_hit': -22, 'pool_pot': -22, 'anvil': -20, 'debris': -18,
-    'car_crash': -12, 'car_horn': -16, 'bell_small': -22, 'sting': -16, 'focus_in': -18, 'focus_out': -22, 'heart': -18, 'retch': -20, 'crow': -22, 'rooster': -22, 'shovel': -20, 'harmonica': -20, 'reel': -26,
+    'car_crash': -12, 'car_horn': -16, 'bell_small': -22, 'sting': -16, 'focus_in': -18, 'focus_out': -22, 'heart': -18, 'crow': -22, 'rooster': -22, 'shovel': -20, 'harmonica': -20, 'reel': -26,
 }
 def target(name):
     if name in TL: return TL[name]
@@ -430,7 +430,6 @@ def build(only=None):
     if T('focus_out'): mix('focus_out', [[('o:sfx2/sfx100v2_air_02.ogg', 0, 0, 0.95, lambda y: fade(lo(1100)(y[::-1].copy())[-int(0.6 * SR):], 0.15, 0.05))]])
     if T('ui_tok'): one('ui_tok', ['o:sfx1/wooden_01.ogg'])
     if T('heart'): one('heart', ['fs:276578'], lambda x: lo(260)(trim(x)))
-    if T('retch'): one('retch', ['fs:446001', 'fs:399290'], lambda x: fade(trim(x)[:int(1.9 * SR)], 0.005, 0.2))
     if T('crow'): one('crow', ['f:crow-caw/crow_caw.wav'] * 3, lambda x, n=[0]: (n.__setitem__(0, n[0] + 1), np.concatenate([np.concatenate([pitch(trim(x), [1.0, 0.93, 1.06][n[0] - 1] * (1 - 0.02 * k)), np.zeros(int([0.16, 0.22, 0.12][n[0] - 1] * SR))]) for k in range([2, 1, 3][n[0] - 1])]))[1])
     if T('rooster'): one('rooster', ['fs:435508', 'fs:477106'])
     if T('car_horn'): one('car_horn', ['fs:480002'], lambda x: fade(trim(x, -12)[:int(1.6 * SR)], 0.004, 0.12))

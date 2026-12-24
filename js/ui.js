@@ -217,7 +217,7 @@ const UI = {
     let m;
     const render = () => {
       // Yenilemede satırı imlecin altında tut. Sekme değişince focusEl zaten temizlenir.
-      const oldList = spec.wallet && m.focusEl?.closest('.p-list');
+      const oldList = m.focusEl?.closest('.p-list');
       const rowY = oldList ? m.focusEl.getBoundingClientRect().top - oldList.getBoundingClientRect().top : null;
       const focusKey = oldList ? m.items[m.focusEl.dataset.i]?.focusKey : null;
       const items = spec.build ? spec.build(m) : spec.items;
@@ -582,7 +582,7 @@ const UI = {
     const P = G.player, g = k => Input.glyph(k);
     switch (d.id) {
       case 'thirst':
-        if (P.has('canteen') && P.canteen > 0) return [Tr`Mataradan iç (${P.canteen}/5)` + (q === 'canteen' ? g('quick') : '')];
+        if (P.has('canteen') && P.canteen > 0) return [Tr`Mataradan iç (${P.canteen}/${CANTEEN_MAX})` + (q === 'canteen' ? g('quick') : '')];
         return [G.world.nearWater(P.x, P.y, 20) ? Tr`Su kenarındasın: ${g('interact')} ile iç.` : Tr('Bir dereye, göle ya da kuyuya git.')];
       case 'cold': {
         const cur = P.coat ? ITEMS[P.coat].coat.warm : 0;
@@ -729,7 +729,7 @@ const UI = {
     let ammo = '', pips = '';
     if (tool) {
       if (tool === 'fishing_rod') ammo = Tr`Yem ×${P.count('bait')}`;
-      else if (tool === 'canteen') ammo = P.canteen + '/5';
+      else if (tool === 'canteen') ammo = P.canteen + '/' + CANTEEN_MAX;
       else if (tool === 'lantern') ammo = P.lantern ? Tr('Açık') : Tr('Kapalı');
       else if (ITEMS[tool].max > 1) ammo = '×' + P.count(tool);
     } else if (W.clip) {
@@ -847,6 +847,7 @@ const UI = {
         if (target) {
           if (this.menuFirst(target)) { this.contextMenu(target); return; }
           const a = this.eActs(target)[0];
+          if (target.long) { this.holdTarget = target; this.holdT = 0; return; }   // kısa basış ilk eylem, basılı tutma long (at üstünde selam / inme)
           if (a && !a.hold) { this.curInteract = null; this._scanT = 0; InteractionGuide.run(a); return; }
           if (a) { this.holdTarget = target; this.holdT = 0; }
           else if (this.wActs(target).length && !InteractionGuide.known(this.wActs(target)[0]) && !(this._wkT > G.t)) {
@@ -861,7 +862,13 @@ const UI = {
     if (tgt) {
       const a0 = this.eActs(tgt)[0];
       // far: uzaktan seslenilen hedef (ör. bekleyişteki ödül avcısı, tutuklamaya gelen kanun adamı)
-      if (!tgt.riding && !tgt.far && dist(P.x, P.y, tgt.x, tgt.y) > 48) this.holdTarget = null;
+      if (tgt.long) {
+        this.holdT += dt; holdPct = Math.min(1, this.holdT / tgt.long.t);
+        const go = holdPct >= 1 ? tgt.long.a : I.released('interact') || !I.down('interact') ? a0 : null;
+        if (!P.riding) this.holdTarget = null;
+        else if (go) { this.holdTarget = null; this.curInteract = null; this._scanT = 0; holdPct = 0; InteractionGuide.run(go); }
+      }
+      else if (!tgt.riding && !tgt.far && dist(P.x, P.y, tgt.x, tgt.y) > 48) this.holdTarget = null;
       else if (I.down('interact')) {
         if (this.holdT || !a0?.hold || !GroundMotion.kinds.has(a0.kneel) || !this.settling(P)) this.holdT += dt;
         if (a0 && a0.hold && this.holdT>0) {
@@ -899,10 +906,15 @@ const UI = {
       const showE = a0 && (urgent || this.holdTarget || ga === a0 || !InteractionGuide.known(a0));
       const showW = w0 && (urgent || this.workTarget || ga === w0 || !InteractionGuide.known(w0));
       const showQ = qa && (urgent || shown._qq || !InteractionGuide.known(qa));
-      if (showE) { lines.push(`<div class="prompt ${holdPct > 0 ? 'holding' : ''}${ga === a0 ? ' q-goal' : ''}" style="--p:${holdPct.toFixed(2)}">${I.glyph('interact')}<span>${a0.n}${a0.hold ? Tr(' <em>(basılı tut)</em>') : ''}</span></div>`); if (holdPct > 0) tl.push(lines[lines.length - 1]); }
+      const lg = shown.long && a0;   // kısa basış: selam; basılı tut: in
+      if (lg) {
+        lines.push(`<div class="prompt">${I.glyph('interact')}<span>${a0.n}</span></div>`);
+        lines.push(`<div class="prompt ${holdPct > 0 ? 'holding' : 'dim'}" style="--p:${holdPct.toFixed(2)}">${I.glyph('interact')}<span>${shown.long.a.n}${Tr(' <em>(basılı tut)</em>')}</span></div>`);
+        if (holdPct > 0) tl.push(lines[lines.length - 1]);
+      } else if (showE) { lines.push(`<div class="prompt ${holdPct > 0 ? 'holding' : ''}${ga === a0 ? ' q-goal' : ''}" style="--p:${holdPct.toFixed(2)}">${I.glyph('interact')}<span>${a0.n}${a0.hold ? Tr(' <em>(basılı tut)</em>') : ''}</span></div>`); if (holdPct > 0) tl.push(lines[lines.length - 1]); }
       // seçenekler: E'nin ilk eylemi ve Q'nun ilk işi dışında bir eylem varsa (ilk eylemi iş olanda E'nin kendisi).
       // At üstünde yakında biri varsa seçeneklerin yanında onunla ilk eylem (ör. Selamla: Ad) görünür
-      const more = mf || all.some(a => a.menu || (a !== a0 && a !== w0));
+      const more = mf || all.some(a => a.menu || (a !== a0 && a !== w0 && !(lg && a === shown.long.a)));
       const peek = shown.peek && !InteractionGuide.known(shown.actions[shown.peek]);
       if (more && (urgent || showE || showW || showQ || ga || peek || (mf && ea.some(a => !InteractionGuide.known(a))))) {
         const key = I.glyph(mf ? 'interact' : 'context');
@@ -923,13 +935,12 @@ const UI = {
     if (P.rope && !shown) { lines.push(`<div class="prompt dim">${I.glyph('fire')}<span>${Tr('Kementi Bırak')}</span></div>`); tl.push(lines[lines.length - 1]); }
     if (P.aiming && P.isArmed && !P.deadeye && P.de > 12) lines.push(`<div class="prompt dim">${I.glyph('deadeye')}<span>${Tr('Odak')}</span></div>`);
     if (P.riding) lines.push(`<div class="prompt dim">${I.glyph('sprint')}<span>${P.riding.motor ? Tr('Hızlan') : Tr`Dörtnala`}</span></div>`);
-    // faytonda: onay tuşu basılı tutulunca yol atlanır (halka dolar)
+    // faytonda ve posta arabasında: kalan yol
     const R = G.ride;
     if (P.passenger && R) {
-      const left = Math.max(0, R.len - R.done) / CARRIAGE_SPD * MIN_PER_SEC, hp = Math.min(1, R.hold);
-      lines.push(`<div class="prompt ${hp > 0 ? 'holding' : ''}" style="--p:${hp.toFixed(2)}">${I.glyph(I.device === 'touch' ? 'interact' : 'confirm')}<span>${Tr`Yolu Atla <em>(basılı tut)</em>`}</span></div>`);
+      const left = Math.max(0, R.len - R.done) / CARRIAGE_SPD * MIN_PER_SEC;
       lines.push(`<div class="prompt dim"><span>${left >= 60 ? Tr`Kalan yol: ~${Math.round(left / 6) / 10} sa` : Tr`Kalan yol: ~${Math.max(1, Math.round(left))} dk`}</span></div>`);
-      tl.push(...lines.slice(-2));
+      tl.push(lines[lines.length - 1]);
     }
     // trende: kalan yol (js/trainride.js)
     const TRd = G.trainRide;
@@ -1275,8 +1286,8 @@ const UI = {
     });
     return (B.at = { k, cv, let4, w: S / (2 * k) });
   },
-  /* Radarın keşfedilmemiş kısmı: büyük haritadaki gibi taranmış eski kâğıt (desen dünyaya sabit, radar kayınca
-     taramalar da kayar); açılan yerin kıyısına yumuşak mürekkep gölgesi düşer */
+  /* Radarın keşfedilmemiş kısmı: büyük haritadaki gibi boş eski kâğıt (desen dünyaya sabit, radar kayınca kâğıt da
+     kayar); açılan yerin kıyısı elle boyanmış gibi düzensiz ve yumuşaktır (js/systems.js paintFog) */
   radarFog(c, tx, ty, span, z, C, R) {
     // görünen alanın tamamı keşfedildiyse (kasabalar, gezilmiş yerler) hiçbir şey çizilmez
     const M = G.reveal, cx0 = Math.max(0, Math.floor((tx - span / 2) / 4)), cy0 = Math.max(0, Math.floor((ty - span / 2) / 4));
@@ -1286,22 +1297,16 @@ const UI = {
     if (!any) return;
     // katman radarın yarı çözünürlüğünde (224 px): taramalar ince kalır, iş dörtte bire iner
     const F = this._rFog || (this._rFog = makeCanvas(224, 224)), f = F.getContext('2d');
-    const S = this._rFogS || (this._rFogS = makeCanvas(56, 56)), s = S.getContext('2d');
     const sx = (tx - span / 2) / 4, sy = (ty - span / 2) / 4, sw = span / 4;
-    // kıyı gölgesi: sisin küçük ve bulanık koyu kopyası
-    s.globalCompositeOperation = 'source-over'; s.clearRect(0, 0, 56, 56); s.imageSmoothingEnabled = true;
-    s.drawImage(G.fogCanvas, sx, sy, sw, sw, 3, 3, 50, 50);
-    s.globalCompositeOperation = 'source-in'; s.fillStyle = 'rgba(70,40,16,0.7)'; s.fillRect(0, 0, 56, 56);
     // taranmış kâğıt: sis maskesi desenle dolar (desen dünyaya sabit: radar kayınca taramalar da kayar)
     f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, 224, 224); f.imageSmoothingEnabled = true;
     f.drawImage(G.fogCanvas, sx, sy, sw, sw, C - R, C - R, 2 * R, 2 * R);
     f.globalCompositeOperation = 'source-in';
-    const pat = this._rFogP || (this._rFogP = f.createPattern(this.fogTex(), 'repeat')), k = 0.42, T = 192 * k;
+    const pat = this._rFogP || (this._rFogP = f.createPattern(this.fogTex(), 'repeat')), k = 0.42, T = 384 * k;
     if (pat.setTransform) pat.setTransform(new DOMMatrix([k, 0, 0, k, -((tx * z) % T), -((ty * z) % T)]));
     f.fillStyle = pat; f.fillRect(0, 0, 224, 224);
     f.globalCompositeOperation = 'source-over';
-    const sc = 2 * R / 50;
-    c.drawImage(S, C - R - 3 * sc - 3, C - R - 3 * sc - 3, 56 * sc + 6, 56 * sc + 6);
+    f.drawImage(G.fogEdge, sx, sy, sw, sw, C - R, C - R, 2 * R, 2 * R);   // açılan yerin kıyısı: kuruyan boyanın koyu kenarı
     c.drawImage(F, 0, 0, 224, 224);
   },
   drawBezel(c, C, R, edges) {
@@ -1514,6 +1519,7 @@ const UI = {
       if (e.pointerType !== 'touch') return;
       e.preventDefault();
       try { c.setPointerCapture(e.pointerId); } catch (x) {}
+      if (e.isPrimary && tp.size) { tp.clear(); pinch = null; if (tap) clearTimeout(tap.timer); tap = null; }   // kalkışı bildirilmemiş parmaklar
       tp.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (tp.size === 1) {
         tap = { x: e.clientX, y: e.clientY, cx: M().cx, cy: M().cy, moved: false, done: false };
@@ -1788,42 +1794,42 @@ const UI = {
     c.fillStyle = '#2a1a0e'; c.font = 'italic 13px "IM Fell English", serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
     c.fillText(Tr`${miles} mil`, sx + bw / 2, sy - 7);
   },
-  /* Keşfedilmemiş alan: taranmış eski kâğıt; açılan yerlerin kıyısına mürekkep gölgesi düşer.
+  /* Keşfedilmemiş alan: boş eski kâğıt; açılan yerlerin kıyısı suluboya gibi düzensizdir, boya kenarda koyulaşır.
+     Örtü ve kıyısı hücre hücre G.paintFog'da hazırlanır (js/systems.js), burada büyütülür.
      Katman yalnızca görünüm değişince yeniden kurulur (sürükleme ve yakınlaştırma). */
   drawMapFog(c, ox, oy, mw, mh, w, h) {
     const d = this.mapDPR || 1, key = [ox, oy, mw, w, h, d].map(v => Math.round(v * 10)).join('|') + '|' + (G.fogVer || 0);
     const mk = (n) => this[n] || (this[n] = document.createElement('canvas'));
-    const L = mk('fogLayer'), A = mk('fogMask'), B = mk('fogBlur');
+    const L = mk('fogLayer');
     if (L._k !== key) {
       L._k = key;
-      for (const cv of [L, A]) if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
-      const a = A.getContext('2d');
-      a.setTransform(d, 0, 0, d, 0, 0); a.globalCompositeOperation = 'source-over'; a.clearRect(0, 0, w, h);
-      a.imageSmoothingEnabled = true; a.drawImage(G.fogCanvas, ox, oy, mw, mh);
-      a.globalCompositeOperation = 'source-in'; a.fillStyle = a.createPattern(this.fogTex(), 'repeat'); a.fillRect(0, 0, w, h);
-      a.globalCompositeOperation = 'source-over';
-      // gölge: sisin küçültülmüş (bulanık) koyu kopyası
-      const k = 6, bw = Math.ceil(w / k), bh = Math.ceil(h / k);
-      if (B.width !== bw || B.height !== bh) { B.width = bw; B.height = bh; }
-      const b = B.getContext('2d');
-      b.globalCompositeOperation = 'source-over'; b.clearRect(0, 0, bw, bh); b.imageSmoothingEnabled = true;
-      b.drawImage(G.fogCanvas, ox / k, oy / k, mw / k, mh / k);
-      b.globalCompositeOperation = 'source-in'; b.fillStyle = 'rgba(70,40,16,0.7)'; b.fillRect(0, 0, bw, bh);
+      if (L.width !== Math.round(w * d) || L.height !== Math.round(h * d)) { L.width = Math.round(w * d); L.height = Math.round(h * d); }
       const f = L.getContext('2d');
-      f.setTransform(d, 0, 0, d, 0, 0); f.clearRect(0, 0, w, h); f.imageSmoothingEnabled = true;
-      f.drawImage(B, -k * 1.5, -k * 1.5, w + k * 3, h + k * 3);
-      f.drawImage(A, 0, 0, w, h);
+      f.setTransform(d, 0, 0, d, 0, 0); f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, w, h);
+      f.imageSmoothingEnabled = true; f.imageSmoothingQuality = 'high';
+      f.drawImage(G.fogCanvas, ox, oy, mw, mh);
+      f.globalCompositeOperation = 'source-in';
+      const pat = f.createPattern(this.fogTex(), 'repeat');
+      if (pat.setTransform) pat.setTransform(new DOMMatrix([1, 0, 0, 1, ox % 384, oy % 384]));   // kâğıt haritayla birlikte kayar
+      f.fillStyle = pat; f.fillRect(0, 0, w, h);
+      f.globalCompositeOperation = 'source-over';
+      f.drawImage(G.fogEdge, ox, oy, mw, mh);
     }
     c.drawImage(L, 0, 0, w, h);
   },
   fogTex() {
     if (this._fogTex) return this._fogTex;
-    const n = 192, T = document.createElement('canvas'); T.width = T.height = n;
-    const t = T.getContext('2d'), R = new RNG(19);
-    t.fillStyle = '#c2a97c'; t.fillRect(0, 0, n, n);
-    for (let k = 0; k < 2400; k++) { const v = R.range(-1, 1); t.fillStyle = v > 0 ? `rgba(255,240,210,${(v * 0.14).toFixed(3)})` : `rgba(80,52,24,${(-v * 0.14).toFixed(3)})`; t.fillRect(R.range(0, n), R.range(0, n), R.range(1, 3), R.range(1, 3)); }
-    t.strokeStyle = 'rgba(96,64,32,0.17)'; t.lineWidth = 1;
-    for (let k = -n; k < n; k += 8) { t.beginPath(); t.moveTo(k, 0); t.lineTo(k + n, n); t.stroke(); }
+    // boş parşömen: iri lekeler, ince lifler ve benekler; kenarları birbirine oturur (her çizim dört yana da taşar)
+    const n = 384, T = document.createElement('canvas'); T.width = T.height = n;
+    const t = T.getContext('2d'), R = new RNG(19), wrap = (x, y, r, f) => { for (const dx of [-n, 0, n]) for (const dy of [-n, 0, n]) if (x + dx > -r && x + dx < n + r && y + dy > -r && y + dy < n + r) f(x + dx, y + dy); };
+    t.fillStyle = '#c9b088'; t.fillRect(0, 0, n, n);
+    for (let k = 0; k < 46; k++) {
+      const r = R.range(26, 92), dark = R.range(0, 1) > 0.5, a = R.range(0.05, 0.13);
+      wrap(R.range(0, n), R.range(0, n), r, (x, y) => { const g = t.createRadialGradient(x, y, 0, x, y, r), c = dark ? '112,76,38' : '250,234,200'; g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(1, `rgba(${c},0)`); t.fillStyle = g; t.fillRect(x - r, y - r, 2 * r, 2 * r); });
+    }
+    t.lineWidth = 1;
+    for (let k = 0; k < 190; k++) { const a = R.range(0, TAU), l = R.range(5, 20), v = R.range(0.03, 0.1), up = R.range(0, 1) > 0.45; wrap(R.range(0, n), R.range(0, n), 22, (x, y) => { t.strokeStyle = up ? `rgba(255,244,216,${v})` : `rgba(84,54,26,${v})`; t.beginPath(); t.moveTo(x, y); t.quadraticCurveTo(x + Math.cos(a + 0.4) * l * 0.5, y + Math.sin(a + 0.4) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l); t.stroke(); }); }
+    for (let k = 0; k < 5200; k++) { const v = R.range(-1, 1); t.fillStyle = v > 0 ? `rgba(255,240,210,${(v * 0.12).toFixed(3)})` : `rgba(80,52,24,${(-v * 0.12).toFixed(3)})`; t.fillRect(R.range(0, n), R.range(0, n), R.range(1, 2.2), R.range(1, 2.2)); }
     return (this._fogTex = T);
   },
   weatherName() {
@@ -1915,7 +1921,7 @@ const UI = {
     if (e.kind === 'tool') {
       const id = e.id, item = ITEMS[id];
       const am = id === 'fishing_rod' ? (P.has('bait') ? Tr`Yem ×${P.count('bait')}` : Tr('Yemsiz')) :
-        id === 'canteen' ? `${P.canteen}/5` : id === 'lantern' ? (P.lantern ? Tr('Açık') : Tr('Kapalı')) :
+        id === 'canteen' ? `${P.canteen}/${CANTEEN_MAX}` : id === 'lantern' ? (P.lantern ? Tr('Açık') : Tr('Kapalı')) :
         item.max > 1 ? '×' + P.count(id) : '';
       return { n:item.n, ic:Icons.item(id), am, d:this.toolHint(id) };
     }
@@ -1923,7 +1929,7 @@ const UI = {
       const W = WEAPONS[e.id];
       return { n: W.n, ic: Icons.weapon(e.id, 'ic wpn'), am: W.clip ? `${P.clip[e.id] || 0}<span>|</span>${P.ammo[W.ammo]}` : W.throw ? `x${P.count('dynamite')}` : '' };
     }
-    if (e.id === '@canteen') return { n: Tr('Matara'), ic: Icons.item('canteen'), am: `${P.canteen}/5`, d: P.canteen > 0 ? Tr('Bir yudum su iç. (Susuzluk +32)') : Tr('Matara boş. Bir kuyu ya da nehirde doldur.') };
+    if (e.id === '@canteen') return { n: Tr('Matara'), ic: Icons.item('canteen'), am: `${P.canteen}/${CANTEEN_MAX}`, d: P.canteen > 0 ? Tr('Bir yudum su iç. (Susuzluk +32)') : Tr('Matara boş. Bir kuyu ya da nehirde doldur.') };
     if (e.id === '@lantern') return { n: P.lantern ? Tr('Feneri Söndür') : Tr('Feneri Yak'), ic: Icons.item('lantern'), am: P.lantern ? Tr('Açık') : Tr('Kapalı'), d: Tr('Karanlıkta yolunu aydınlatır.') };
     if (e.id === '@harmonica') return { n: Tr('Mızıka Çal'), ic: Icons.item('harmonica'), am: '', d: Tr('Kısa bir ezgi çal. Ruhunu dinlendirir.') };
     const it = ITEMS[e.id];
@@ -2227,10 +2233,10 @@ const UI = {
         return Tr('Kullan');
       },
       // görevi ilerleten eşyanın bulunduğu sekme işaretlenir
-      sub: () => Tr`${fmtMoney(P.money)} • Matara: ${P.canteen}/5 • ${G.age} yaş`,
+      sub: () => Tr`${fmtMoney(P.money)} • Matara: ${P.canteen}/${CANTEEN_MAX} • ${G.age} yaş`,
       build: (m) => {
         const items = [];
-        if (m.tab === 0 && P.has('canteen')) items.push({ icon: Icons.item('canteen'), label: Tr('Matara'), right: `${P.canteen}/5`, canteen: true, fn: () => G.drinkCanteen(), sideHtml: this.itemSide(ITEMS.canteen, Tr`Susuzluk +32`) });
+        if (m.tab === 0 && P.has('canteen')) items.push({ icon: Icons.item('canteen'), label: Tr('Matara'), right: `${P.canteen}/${CANTEEN_MAX}`, canteen: true, fn: () => G.drinkCanteen(), sideHtml: this.itemSide(ITEMS.canteen, Tr`Susuzluk +32`) });
         if (m.tab === 4) {
           for (const w of P.weapons) {
             const W = WEAPONS[w];
@@ -2884,7 +2890,7 @@ const UI = {
           range.onchange = () => { update(); G.saveSettings(); };
           let d = null;   // dokunan parmak
           const at = (x) => { const r = sl.querySelector('.st-sl-track').getBoundingClientRect(); if (r.width) { range.value = clamp(Math.round((x - r.left) / r.width * 20) * 5, 0, 100); update(); } };
-          sl.onpointerdown = (e) => { if (d) return; d = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false }; try { sl.setPointerCapture(e.pointerId); } catch (_) {} };
+          sl.onpointerdown = (e) => { if (d && !e.isPrimary) return; d = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false }; try { sl.setPointerCapture(e.pointerId); } catch (_) {} };
           sl.onpointermove = (e) => {
             if (!d || e.pointerId !== d.id || (!d.on && Math.abs(e.clientX - d.x) < 4)) return;
             d.on = true; sl.classList.add('drag'); at(e.clientX);
@@ -3016,7 +3022,8 @@ const UI = {
       title: b.name, sub: () => Tr`${sub ? sub.n + ' • ' : ''}${G.timeStr()}`, wallet: true, cls: 'building',
       build: () => {
         const it = [];
-        const closed = !G.shopHours(b);
+        const closed = !G.shopHours(b), oz = G.bizOf(b);
+        if (closed && oz && !b.shut) return this.bizItems(b, oz);   // kapalı kendi dükkânın: kasa, defter, açma
         if (closed) {
           it.push({ html: `<p class="closed">${G.shopNotice(b)}</p>` });
           if (G.insideB === b && G.closingForGuest(b))
@@ -3041,6 +3048,7 @@ const UI = {
           if (s === 'rob' || s === 'robbank') { if (!z) crime.push(...this.svcItems(b, s)); }
           else svcIt.push(...this.svcItems(b, s));
         }
+        if (b.type !== 'sheriff' && !svc.includes('property') && G.deedAt(b)) svcIt.push({ icon: '📜', label: Tr('Tapu İşleri'), right: '', fn: () => this.openDeeds(b) });   // şerifi de olmayan kasabada
         if (G.goodsAt(b).length) trade.push({ icon: '📦', label: G.bizOf(b) ? Tr('Depodan Mal Al') : Tr('Toptan Mal Al'), fn: () => this.openGoods(b) });
         else if (!z && G.cratesNear(b).some(c => G.goodsBuyer(b, c.g))) trade.push({ icon: '📦', label: Tr('Toptan Mal Sat'), fn: () => this.openGoods(b) });
         const cn = G.conAt(b);
@@ -3092,9 +3100,16 @@ const UI = {
         else it.push({ icon: '🔑', label: Tr('Oda Kirala'), right: G.bizOf(b) ? Tr('Ücretsiz') : fmtMoney(SVC.room * G.priceMul(true)), fn: () => G.rentRoom(b) });
         break;
       }
-      case 'bath': it.push({ icon: '🛁', label: Tr('Sıcak Banyo'), right: fmtMoney(SVC.bath), fn: () => { if (G.spend(SVC.bath)) { this.closeAll(); Juice.act(P, 'rinse'); P.clean = 100; P.warmBuff = 60; this.feed(Tr('🛁 Tertemiz oldun. Kokun bile değişti.')); G.advanceClock(30); } } }); break;
+      case 'bath':
+        if (downPlan(b)) {   // otel: banyolar bodrumda (js/hotel.js)
+          const k = G.bathRoom(b);
+          it.push({ icon: '🛁', label: k >= 0 ? Tr`Banyon: ${k + 1} Numara` : Tr('Banyo Tut'), right: k >= 0 ? Tr('Bodrumda') : G.bizOf(b) ? Tr('Ücretsiz') : fmtMoney(SVC.bath), fn: () => { if (G.rentBath(b)) this.closeAll(); } });
+          break;
+        }
+        it.push({ icon: '🛁', label: Tr('Sıcak Banyo'), right: fmtMoney(SVC.bath), fn: () => { if (G.spend(SVC.bath)) { this.closeAll(); Juice.act(P, 'rinse'); P.clean = 100; P.warmBuff = 60; this.feed(Tr('🛁 Tertemiz oldun. Kokun bile değişti.')); G.advanceClock(30); } } }); break;
       case 'heal': { const c = SVC.heal * (G.hasPerk('saint') ? 0.5 : 1) * G.taleHeal(); it.push({ icon: '✚', label: Tr('Tedavi Ol (Sağlık, hastalık, zehir)'), right: fmtMoney(c), fn: () => { if (G.taleCover(c) || G.spend(c)) { P.hp = P.maxHp; P.sick = 0; P.poison = 0; this.feed(Tr('✚ Doktor seni muayene edip tedavi etti.')); G.advanceClock(30); } } }); break; }
       case 'bounty':
+        if (G.deedAt(b)) it.push({ icon: '📜', label: Tr('Tapu İşleri'), right: '', fn: () => this.openDeeds(b) });   // tapu dairesi olmayan kasabada şerif bakar
         // aranırken masada teslim olunur (ceza ya da hapis); aranmıyorsan başındaki ödül doğrudan ödenir
         if (G.law.level > 0 && G.suspect()) it.push({ icon: '⚖', label: Tr('Teslim Ol'), right: fmtMoney(G.law.bounty + (G.law.maskBounty || 0)), fn: () => G.turnIn(b) });
         else if (G.law.bounty > 0) it.push({ icon: '⚖', label: Tr('Başındaki Ödülü Öde'), right: fmtMoney(G.law.bounty), fn: () => G.payBounty() });
@@ -3136,8 +3151,7 @@ const UI = {
       case 'pray': it.push({ icon: '✝', label: Tr('Dua Et'), fn: () => { const k = 'pray'; if (G.dailyTalk[k]) { this.feed(Tr('Bugün zaten dua ettin.')); return; } G.dailyTalk[k] = 1; P.energy = Math.min(100, P.energy + 8); P.deCore = Math.min(100, P.deCore + 20); G.addHonor(0.5); this.feed(Tr('İçin huzurla doldu.')); G.advanceClock(20); } }); break;
       case 'property': it.push({ icon: '📜', label: Tr('Satılık Mülkler'), fn: () => this.openLand() }); it.push({ icon: '🏪', label: Tr('Satılık İşletmeler ve Arsalar'), fn: () => this.openBizMarket(b) });
         { const mb = b.town === 'stclement' && G.mansionB(); if (mb) it.push({ icon: '🏛', label: G.estate ? Tr`${mb.name} (senin)` : Tr`Satılık: ${mb.name}`, right: G.estate ? '' : fmtMoney(G.mansionPrice()), fn: () => this.openMansion(mb) }); }
-        it.push({ icon: '📜', label: Tr('Arazi Tapusu Al'), right: fmtMoney(DEED_PRICE), fn: () => G.buyDeed() });
-        for (const h of G.homes.filter(x => !x.legal)) it.push({ icon: '⚖', label: Tr`Tapuya Bağla: ${G.homeName(h)}${h.sealed ? Tr(' (mühürlü)') : h.notice ? Tr(' (ihbarlı)') : ''}`, right: fmtMoney(G.homeLegalPrice(h)), fn: () => { if (G.homeLegalize(h)) this.pop(); } });
+        it.push(...this.deedItems());
         break;
       case 'barber': it.push({ icon: '💈', label: Tr('Tıraş Ol / Saç Kestir'), right: fmtMoney(SVC.barber), fn: () => this.openBarber() }); break;
       case 'work':
@@ -3149,6 +3163,16 @@ const UI = {
         break;
     }
     return it;
+  },
+  /* Tapu satırları: arazi tapusu al, kaçak yapıları tapuya bağla (js/homestead.js) */
+  deedItems() {
+    const it = [{ icon: '📜', label: Tr('Arazi Tapusu Al'), right: fmtMoney(DEED_PRICE), fn: () => G.buyDeed() }];
+    for (const h of G.homes.filter(x => !x.legal)) it.push({ icon: '⚖', label: Tr`Tapuya Bağla: ${G.homeName(h)}${h.sealed ? Tr(' (mühürlü)') : h.notice ? Tr(' (ihbarlı)') : ''}`, right: fmtMoney(G.homeLegalPrice(h)), fn: () => { if (G.homeLegalize(h)) this.pop(); } });
+    return it;
+  },
+  openDeeds(b) {
+    if (G.law.level > 0) { this.feed(Tr('Aranırken kimse sana tapu vermez.'), 'warn'); return; }
+    this.menu({ title: Tr('Tapu İşleri'), cls: 'small', sub: () => Tr`${b.name} · Cüzdan: ${fmtMoney(G.player.money)}`, build: () => this.deedItems() });
   },
   /* ---- Dükkân ekranı (al / sat) ----
      Solda liste: simge, ad, sende kaç tane var, fiyat (paran yetmiyorsa kırmızı); odaktaki satırın sağında eylem etiketi
@@ -3372,7 +3396,10 @@ const UI = {
     });
   },
   openWait() {
-    this.menu({ title: Tr('Zaman Geçir'), cls: 'small', items: [[1, Tr('1 Saat Bekle')], [3, Tr('3 Saat Bekle')], [6, Tr('6 Saat Bekle')]].map(([h, n]) => ({ label: n, fn: () => { this.closeAll(); G.passTime(h); } })).concat([{ label: Tr('Kalk'), fn: () => this.pop() }]) });
+    // pencere açıkken oturma filminin yeri arka planda hazırlanır (js/restcine.js)
+    const m = this.menu({ title: Tr('Zaman Geçir'), cls: 'small', items: [[1, Tr('1 Saat Bekle')], [3, Tr('3 Saat Bekle')], [6, Tr('6 Saat Bekle')]].map(([h, n]) => ({ label: n, fn: () => { this.closeAll(); G.restWait(h); } })).concat([{ label: Tr('Vazgeç'), fn: () => this.pop() }]) });
+    const warm = () => { if (!m.alive || (typeof Film !== 'undefined' && Film.on)) return; try { if (G.restWarm()) return; } catch (e) { return; } setTimeout(warm, 34); };
+    setTimeout(warm, 60);
   },
   openWork(jobId, place) {
     const J = JOBS[jobId];
@@ -3468,7 +3495,11 @@ const UI = {
   openLand() {
     this.menu({
       title: Tr('Tapu Dairesi'), sub: Tr('Satılık mülkler'), cls: 'shop', wallet: true, side: (it) => it.sideHtml || '',
-      build: () => PROPERTIES.map(PR => {
+      build: () => [...((G.hsale && G.hsale.list) || []).map(e => {   // kasabalardaki satılık evler (js/townhome.js)
+        const b = G.bByKey(e.k), t = b && G.world.towns.find(q => q.id === b.town);
+        return b && t ? { icon: '🏠', label: Tr`${t.n}: Kasabada Ev`, right: fmtMoney(e.p), disabled: G.player.money < e.p, why: Tr('Yeterli paran yok.'),
+          sideHtml: `<div class="ps-t">${Tr`${t.n}: Kasabada Ev`}</div><div class="ps-d">${Tr`${b.w} × ${b.h} m, eşyalı kasaba evi. Uyku, kayıt, kendi döşemen. İlan ${Math.max(1, e.until - G.day)} gün daha geçerli.`}</div>`, fn: () => this.openHouseSale(e) } : null;
+      }).filter(Boolean), ...PROPERTIES.map(PR => {
         const own = G.props.includes(PR.id);
         const poi = G.world.pois.find(p => p.prop === PR.id);
         return {
@@ -3476,7 +3507,7 @@ const UI = {
           sideHtml: `<div class="ps-t">${PR.n}</div><div class="ps-d">${Tr`${PR.perks}<br><br>Konum: ${G.world.regionAt(poi.x, poi.y)}`}</div>`,
           fn: () => { G.rumored.add(poi.id); this.confirm(PR.n, Tr`${fmtMoney(PR.p)} karşılığında satın alınsın mı? (Konum haritada işaretlendi.)`, () => this.buyProperty(PR)); G.setWaypoint(poi.x, poi.y); },
         };
-      }),
+      })],
     });
   },
   openStash() {
@@ -3484,8 +3515,8 @@ const UI = {
     this.menu({
       title: Tr('Sandık'), cls: 'shop', tabs: [Tr('Çantadan Koy'), Tr('Sandıktan Al')],
       build: (m) => {
-        if (m.tab === 0) return Object.keys(P.inv).filter(id => id !== 'canteen').map(id => ({ icon: Icons.item(id), label: ITEMS[id].n, right: Tr`x${P.inv[id]} <small>[sandık ${G.stash[id] || 0}]</small>`, fn: () => { P.removeItem(id, 1); G.stash[id] = (G.stash[id] || 0) + 1; } }));
-        return Object.keys(G.stash).filter(id => G.stash[id] > 0).map(id => ({ icon: Icons.item(id), label: ITEMS[id].n, right: `x${G.stash[id]}`, fn: () => { if (P.addItem(id, 1, true)) { G.stash[id]--; if (!G.stash[id]) delete G.stash[id]; } else this.feed(Tr('Çantada yer yok.'), 'warn'); } }));
+        if (m.tab === 0) return Object.keys(P.inv).filter(id => id !== 'canteen').map(id => ({ focusKey: id, icon: Icons.item(id), label: ITEMS[id].n, right: Tr`x${P.inv[id]} <small>[sandık ${G.stash[id] || 0}]</small>`, fn: () => { P.removeItem(id, 1); G.stash[id] = (G.stash[id] || 0) + 1; } }));
+        return Object.keys(G.stash).filter(id => G.stash[id] > 0).map(id => ({ focusKey: id, icon: Icons.item(id), label: ITEMS[id].n, right: `x${G.stash[id]}`, fn: () => { if (P.addItem(id, 1, true)) { G.stash[id]--; if (!G.stash[id]) delete G.stash[id]; } else this.feed(Tr('Çantada yer yok.'), 'warn'); } }));
       },
       empty: Tr('Boş.'),
     });
@@ -3567,25 +3598,13 @@ const UI = {
       build: () => dests.map(t => {
         const d = dist(here.cx, here.cy, t.cx, t.cy);
         const pr = G.stagePrice(here, t);
-        const hrs = Math.max(2, Math.round(d / 2600));
+        const hrs = Math.max(1, Math.round(d * 1.3 / CARRIAGE_SPD * MIN_PER_SEC / 60));
         return { icon: '🐴', label: t.n + (G.visited.has(t.id) ? '' : Tr(' (yeni)')), right: Tr`${fmtMoney(pr)} • ${hrs} sa`, fn: () => {
           if (G.law.level > 0) { this.feed(Tr('Aranırken arabacı seni almaz!'), 'warn'); return; }
           if (!G.spend(pr)) return;
           this.closeAll();
-          const late = chance(0.15) ? rndi(1, 3) : 0;
-          this.fade(() => {
-            G.advanceClock((hrs + late) * 60);
-            G.survivalUpdate((hrs + late) * 60, false, true);
-            if (P.riding) P.dismount();
-            const st = t.buildings.find(x => x.type === 'post') || t.buildings.find(x => x.type === 'stable');
-            if (st) { P.x = st.door.x; P.y = st.door.y + 14; } else { P.x = t.spawn.x; P.y = t.spawn.y; }
-            if (G.horse && !G.horse.dead) { G.horseBeside(G.horse, P.x, P.y); G.horse.state = 'idle'; }
-            G.cam.x = P.x; G.cam.y = P.y;
-            G.stat('stageRides', 1);
-            G.prefetch(true);
-            G.qEvent('stage', t);
-            if (late) this.feed(Tr`Yolda bir tekerlek kırıldı; ${late} saat gecikmeyle vardın.`);
-          }, Tr`${t.n} yolunda...`);
+          // araba durakta bekler: yol gerçekten alınır, basılı tutulunca kısa sinematikle varılır (js/trainride.js)
+          this.fade(() => G.stageStart(here, t), Tr`${t.n} arabasına biniliyor...`);
         } };
       }),
       empty: Tr('Buradan kalkan bir sefer yok.'),
@@ -3658,13 +3677,14 @@ const UI = {
   },
   /* Arsa tabelası: satılık arsa, senin arsan ya da süren inşaat */
   showLot(lot) {
-    const t = G.world.towns.find(tw => tw.id === lot.town), mine = G.lotOwned(lot), z = G.lotBiz(lot);
+    const t = G.world.towns.find(tw => tw.id === lot.town), mine = G.lotOwned(lot), z = G.lotBiz(lot), hm = G.lotHome(lot);
+    if (hm) { this.openHome(hm); return; }
     const card = `<div class="signboard"><div class="sign-row"><span class="sn">${t ? t.n : ''}</span><span class="sm">${lot.w}×${lot.h}</span></div>${mine ? '' : `<div class="sign-row"><span class="sn">${Tr('Fiyat')}</span><span class="sm">$${lot.price}</span></div>`}</div>`;
     const items = [];
     if (z && z.site) items.push({ html: card + `<p>${Tr`Burada ${BUILDINGS[z.type].n} inşa ediliyor. Kalan: ${Math.max(0, z.ready - G.day)} gün.`}</p>` });
-    else if (mine) { items.push({ html: card + `<p>${Tr('Bu arsa senin. Üzerine bir işletme kurabilirsin.')}</p>` }); items.push({ icon: '🔨', label: Tr('İnşaata Başla'), fn: () => { this.pop(); this.openBuildMenu(lot); } }); }
+    else if (mine) { items.push({ html: card + `<p>${Tr('Bu arsa senin. Üzerine bir işletme ya da kendi evini kurabilirsin.')}</p>` }); items.push({ icon: '🔨', label: Tr('İnşaata Başla'), fn: () => { this.pop(); this.openLotPick(lot); } }); }
     else {
-      items.push({ html: card + `<p>${Tr('Arsayı satın alıp üzerine kendi işletmeni kurabilirsin. Tapu işleri ilçe binasında da görülür.')}</p>` });
+      items.push({ html: card + `<p>${Tr('Arsayı satın alıp üzerine kendi işletmeni ya da evini kurabilirsin. Tapu işleri ilçe binasında da görülür.')}</p>` });
       items.push({ icon: '📜', label: Tr('Arsayı Satın Al'), right: fmtMoney(lot.price), disabled: G.player.money < lot.price, why: Tr('Yeterli paran yok.'), fn: () => { if (G.buyLot(lot)) { this.pop(); this.showLot(lot); } } });
     }
     items.push({ label: Tr('Kapat'), fn: () => this.pop() });
@@ -3740,6 +3760,8 @@ const UI = {
     it.push({ icon: Icons.glyph('book', '#efe6d2'), label: Tr('İşletme Defteri') + (ask ? ` <span class="st-mid">${Tr`(${ask} karar bekliyor)`}</span>` : ''), fn: () => this.openFirm(z) });
     const why = G.insideB === b ? G.counterWhy(z, b) : Tr('Önce dükkâna gir.');
     it.push({ icon: Icons.glyph('talk', '#efe6d2'), label: Tr('Tezgâha Geç'), disabled: !!why, why, fn: () => G.counterStart(z, b) });
+    const op = G.bizOpenAt(z);
+    it.push({ icon: Icons.glyph('door', '#efe6d2'), label: op ? Tr('Dükkânı Kapat') : Tr('Dükkânı Aç'), right: op ? '' : Tr`açılış ${pad2(z.hrs[0])}:00`, fn: () => G.bizSet(z, !op) });
     const dl = G.deliverables(b);
     if (dl.length) it.push({ icon: '📦', label: Tr`Mal Teslim Et (${dl.length})`, fn: () => G.deliverGoods(b) });
     if (G.insideB === b) {
@@ -3951,11 +3973,11 @@ const UI = {
             it.push({ header: t.n });
             for (const x of list) { const pr = G.bizOfferPrice(x), why = G.bizOfferWhy(x); it.push({ icon: BICON[x.type] ? Icons.glyph(BICON[x.type], '#efe6d2') : '🏪', label: BUILDINGS[x.type].n, right: fmtMoney(pr), disabled: !!why || G.player.money < pr, why: why || Tr('Yeterli paran yok.'), side: this.bizSide(x.type, t) + `<div class="ps-p">${Tr('Sahibi satmak istemiyor; teklifin piyasa fiyatının üstünde olmalı. Pazardaki hakimiyetin arttıkça rakipler daha ucuza razı olur.')}</div>`, fn: () => this.confirmBuyBiz(x, true) }); }
           } else {
-            const lots = (t.lots || []).filter(l => !G.lotBiz(l));
+            const lots = (t.lots || []).filter(l => G.lotFree(l));
             if (!lots.length) continue;
             it.push({ header: t.n });
             for (const l of lots) {
-              if (G.lotOwned(l)) it.push({ icon: '🔨', label: Tr`Arsan (${l.w}×${l.h}) — İnşaata Başla`, fn: () => this.openBuildMenu(l) });
+              if (G.lotOwned(l)) it.push({ icon: '🔨', label: Tr`Arsan (${l.w}×${l.h}) — İnşaata Başla`, fn: () => this.openLotPick(l) });
               else it.push({ icon: '📜', label: Tr`Arsa ${l.w}×${l.h}`, right: fmtMoney(l.price), disabled: G.player.money < l.price, why: Tr('Yeterli paran yok.'), side: `<div class="ps-t">${Tr`Arsa ${l.w}×${l.h}`}</div><div class="ps-e">${Tr('Sığan işletmeler:')} ${G.lotTypes(l).map(k => BUILDINGS[k].n).join(', ')}</div>`, fn: () => G.buyLot(l) });
             }
           }
@@ -3986,12 +4008,17 @@ const UI = {
     const newDeck = () => { const d = []; for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) d.push({ r, s }); for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } return d; };
     const val = h => { let v = 0, a = 0; for (const c of h) { const x = c.r > 10 ? 10 : c.r; v += x === 1 ? 11 : x; if (x === 1) a++; } while (v > 21 && a) { v -= 10; a--; } return v; };
     const card = (c, hide) => hide ? '<div class="card back"></div>' : `<div class="card ${c.s % 2 ? 'red' : ''}"><span>${['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][c.r]}</span><span>${'♠♥♣♦'[c.s]}</span></div>`;
+    const bets = [0.1, 0.25, 0.5, 1], B = (a, t, c = '', dis) => `<button type="button" class="pk-b ${c}" data-a="${a}"${dis ? ' disabled' : ''}>${t}</button>`;
+    const btns = () => st.phase === 'bet'
+      ? this.betStep(Tr('Bahis'), fmtMoney(st.bet), st.bet > bets[0], st.bet < bets[3]) + B('deal', Tr('Dağıt'), 'pref') + B('leave', Tr('Kalk'))
+      : B('hit', Tr('Kart Çek'), 'pref') + B('stand', Tr('Dur')) + B('dbl', Tr('İkiye Katla'), '', st.ph.length !== 2 || P.money < st.bet);
     const draw = () => {
       const pv = val(st.ph), dv = val(st.dh);
       el.innerHTML = `<div class="p-head"><div class="p-title">${Tr`Yirmi Bir`}</div><div class="p-sub">${Tr`Cüzdan: ${fmtMoney(P.money)} • Bahis: ${fmtMoney(st.bet)}`}</div></div>
         <div class="bj-table"><div class="bj-h"><div class="bj-l">${Tr`Krupiye ${st.phase === 'play' ? '' : '(' + dv + ')'}`}</div><div class="bj-c">${st.dh.map((c, i) => card(c, st.phase === 'play' && i === 1)).join('')}</div></div>
         <div class="bj-msg">${st.msg}</div>
         <div class="bj-h"><div class="bj-l">${Tr`Sen (${pv})`}</div><div class="bj-c">${st.ph.map(c => card(c)).join('')}</div></div></div>
+        <div class="pk-btns">${btns()}</div>
         <div class="p-foot">${Tr`${st.phase === 'play' ? Tr`${Input.glyph('confirm')} Kart Çek &nbsp; ${Input.glyph('alt')} Dur &nbsp; ${Input.glyph('alt2')} İkiye Katla` : Tr`◀ ▶ Bahis &nbsp; ${Input.glyph('confirm')} Dağıt`} &nbsp; ${Input.glyph('back')} Kalk`}</div>`;
     };
     const finish = () => {
@@ -4013,10 +4040,18 @@ const UI = {
       if (m.born >= this.frame - 1) return;
       if (I.pressed('back')) { this.pop(m); return; }
       if (st.phase === 'bet') {
-        const bets = [0.1, 0.25, 0.5, 1];
-        if (I.nav('left', dt)) { st.bet = bets[Math.max(0, bets.indexOf(st.bet) - 1)]; draw(); }
-        if (I.nav('right', dt)) { st.bet = bets[Math.min(3, bets.indexOf(st.bet) + 1)]; draw(); }
-        if (I.pressed('confirm')) {
+        if (I.nav('left', dt)) act('n', -1);
+        if (I.nav('right', dt)) act('n', 1);
+        if (I.pressed('confirm')) act('deal');
+      } else if (I.pressed('confirm')) act('hit');
+      else if (I.pressed('alt')) act('stand');
+      else if (I.pressed('alt2')) act('dbl');
+    };
+    const act = (a, d) => {
+      if (a === 'leave') { this.pop(m); return; }
+      if (st.phase === 'bet') {
+        if (a === 'n') { st.bet = bets[clamp(bets.indexOf(st.bet) + d, 0, 3)]; draw(); }
+        else if (a === 'deal') {
           if (P.money < st.bet) { this.feed(Tr('Yeterli paran yok.'), 'warn'); return; }
           P.money -= st.bet;
           if (st.deck.length < 15) st.deck = newDeck();
@@ -4026,14 +4061,15 @@ const UI = {
           Audio_.ui('pick');
           if (val(st.ph) === 21) finish(); else draw();
         }
-      } else {
-        if (I.pressed('confirm')) { st.ph.push(st.deck.pop()); Audio_.ui('pick'); if (val(st.ph) > 21) finish(); else draw(); }
-        else if (I.pressed('alt')) finish();
-        else if (I.pressed('alt2') && st.ph.length === 2 && P.money >= st.bet) { P.money -= st.bet; st.bet *= 2; st.ph.push(st.deck.pop()); finish(); st.bet /= 2; }
-      }
+      } else if (a === 'hit') { st.ph.push(st.deck.pop()); Audio_.ui('pick'); if (val(st.ph) > 21) finish(); else draw(); }
+      else if (a === 'stand') finish();
+      else if (a === 'dbl' && st.ph.length === 2 && P.money >= st.bet) { P.money -= st.bet; st.bet *= 2; st.ph.push(st.deck.pop()); finish(); st.bet /= 2; draw(); }
     };
-    // bahis aşamasında masaya tıklamak kâğıt dağıtır (bir sonraki karede onay tuşu gibi); ✕ ve tuş simgeleri kendi işini yapar
-    el.addEventListener('click', (e) => { if (st.phase === 'bet' && !(e.target.closest && e.target.closest('[data-act]'))) Input.tapAction('confirm'); });
+    // düğmeler; bahis aşamasında masaya tıklamak kâğıt dağıtır. ✕ ve tuş simgeleri kendi işini yapar
+    el.addEventListener('click', (e) => {
+      const n = e.target.closest('[data-n]'), b = e.target.closest('[data-a]');
+      if (n) act('n', +n.dataset.n); else if (b) act(b.dataset.a); else if (st.phase === 'bet' && e.target.closest('.bj-table')) act('deal');
+    });
     draw();
     this.push(m);
   },
@@ -4705,11 +4741,11 @@ function radarSegs(pts) {
   }
   return S;
 }
-const RADAR_B = new Set(['general', 'saloon', 'sheriff', 'doctor', 'gunsmith', 'butcher', 'stable', 'hotel', 'station', 'bank', 'mine', 'lumber', 'docks', 'ranch', 'cabin', 'hermit', 'property', 'fence', 'bakery', 'smith', 'pharmacy', 'gambling', 'brewery', 'mill', 'county', 'post', 'warehouse', 'cantina', 'mansion', 'club']);
+const RADAR_B = new Set(['general', 'land', 'saloon', 'sheriff', 'doctor', 'gunsmith', 'butcher', 'stable', 'hotel', 'station', 'bank', 'mine', 'lumber', 'docks', 'ranch', 'cabin', 'hermit', 'property', 'fence', 'bakery', 'smith', 'pharmacy', 'gambling', 'brewery', 'mill', 'county', 'post', 'warehouse', 'cantina', 'mansion', 'club']);
 /* Harita açıklamaları: [simge, ad]; MAP_LEGEND_B: simgenin bina türleri */
-const mapLegend = () => [['store', Tr('Mağaza')], ['glass', Tr('Saloon')], ['star', Tr('Şerif')], ['cross', Tr('Doktor')], ['gun', Tr('Silahçı')], ['horseshoe', Tr('Ahır')], ['bed', Tr('Otel')], ['train', Tr('İstasyon')], ['bank', Tr('Banka')], ['house', Tr('Mülk')], ['pick', Tr('İş')], ['derrick', Tr('Petrol')], ['tent', Tr('Haydut Kampı')], ['eye', Tr('Önemli Yer')], ['paw', Tr('Efsane')], ['question', Tr('Söylenti')], ['waypoint', Tr('Hedef')]];
+const mapLegend = () => [['store', Tr('Mağaza')], ['glass', Tr('Saloon')], ['star', Tr('Şerif')], ['cross', Tr('Doktor')], ['gun', Tr('Silahçı')], ['horseshoe', Tr('Ahır')], ['bed', Tr('Otel')], ['train', Tr('İstasyon')], ['bank', Tr('Banka')], ['scroll', Tr('Tapu ve İlçe')], ['house', Tr('Mülk')], ['pick', Tr('İş')], ['derrick', Tr('Petrol')], ['tent', Tr('Haydut Kampı')], ['eye', Tr('Önemli Yer')], ['paw', Tr('Efsane')], ['question', Tr('Söylenti')], ['waypoint', Tr('Hedef')]];
 const MAP_PINS = 24;   // haritaya konabilecek en çok işaret
-const MAP_LEGEND_B = { store: ['general'], glass: ['saloon', 'cantina', 'gambling'], star: ['sheriff'], cross: ['doctor', 'pharmacy'], gun: ['gunsmith'], horseshoe: ['stable'], bed: ['hotel'], train: ['station'], bank: ['bank'], pick: ['mine', 'smith', 'lumber'] };
+const MAP_LEGEND_B = { store: ['general'], glass: ['saloon', 'cantina', 'gambling'], star: ['sheriff'], cross: ['doctor', 'pharmacy'], gun: ['gunsmith'], horseshoe: ['stable'], bed: ['hotel'], train: ['station'], bank: ['bank'], scroll: ['land', 'county'], pick: ['mine', 'smith', 'lumber'] };
 const BICON = { general: 'store', saloon: 'glass', sheriff: 'star', doctor: 'cross', gunsmith: 'gun', butcher: 'cleaver', stable: 'horseshoe', hotel: 'bed', bank: 'bank', station: 'train', church: 'church', land: 'scroll', barber: 'barber', tailor: 'scissors', fence: 'bag', mine: 'pick', lumber: 'axe', docks: 'anchor', ranch: 'wheat', cabin: 'fox', hermit: 'hut', property: 'house', bakery: 'wheat', smith: 'pick', pharmacy: 'cross', laundry: 'drop', gambling: 'glass', brewery: 'mug', mill: 'windmill', county: 'scroll', post: 'scroll', warehouse: 'bag', cantina: 'glass', mansion: 'house', club: 'cards' };
 const PICON = { hideout: 'tent', railcamp: 'train', trappercamp: 'fox', fathercabin: 'hut', camp: 'tent', farm: 'wheat', property: 'house', home: 'hut', crater: 'crater', sequoia: 'tree', ruins: 'ruins', ghost: 'ghost', mine: 'mine', hotspring: 'spring', dino: 'bones', hanging: 'gallows', wreck: 'wheel', lighthouse: 'lighthouse', hermit: 'hut', trapper: 'fox', battlefield: 'swords', fortruin: 'fort', windmill: 'windmill', oasis: 'palm', lookout: 'eye', cave: 'paw', graveyard: 'grave', shipwreck: 'anchor', arch: 'arch' };
 const TIPS = [

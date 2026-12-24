@@ -63,9 +63,9 @@ const G = {
     this.waypoint = null; this.gps = null; if (typeof Nav !== 'undefined') Nav.clear(); this.skiff = null; this.fishing = null; this.camp = null; this.horse = null; this.hideout = null; this.pins = [];
     this.biz = []; this.lotsOwned = []; this.myWagon = null; this.myCar = null; this.haulers = []; this.raids = [];
     this.firm = this.firmInit(); this.heist = null; this.counter = null; this._band = null; this.gBuy = null; this._gt = null; this._bizC = undefined; this._bd = undefined; this._bizIn = null;   // şirket ve dükkânlar (js/bizcore.js, js/bizfirm.js)
-    this.playtime = 0; this.autoT = 0; this.posse = null; this.pokerTables = {}; this.homes = []; this.homeSeq = 0; this.homePreview = null; this.hitStopT = 0; Juice.reset();
+    this.playtime = 0; this.autoT = 0; this.posse = null; this.pokerTables = {}; this.homes = []; this.homeSeq = 0; this.hsale = null; this.homePreview = null; this.hitStopT = 0; Juice.reset();
     this.dmgLog = []; this.deathInfo = null;   // ölüm ekranının son anlar dökümü
-    this.upB = null; this.hotelRent = null;   // otelin üst katı (oyuncu oradaysa), kiralık oda
+    this.upB = null; this.hotelRent = this.bathRent = this.bath = this.stairGlow = null;   // otelin üst katı (oyuncu oradaysa), kiralık oda
     this.estate = null; this.club = null; this.carriage = null; this.coach = null; this.ride = null; this.trainRide = null; this._serv = null; this._manB = null; this._estIn = null;   // malikane, kulüp, özel fayton
     this.dev = null; this._devF = null; this._devCamps = null; this._devB = null; this._bq = null;   // kasabaların gelişimi (js/develop.js, js/devworld.js)
     this.tycoon = null; this._sec = null;   // tekelleşme (js/tycoon.js)
@@ -75,7 +75,7 @@ const G = {
     if (this.binoc) this.binocOff();
     if (this.homeEdit) this.homeEditEnd(true);   // evi düzenleme kipi (js/homestead.js)
     this.reveal = new Uint8Array(FW * FW);
-    if (!this.fogCanvas || this.fogCanvas.width !== FW) { this.fogCanvas = makeCanvas(FW, FW); this.fogCtx = this.fogCanvas.getContext('2d', { willReadFrequently: true }); }
+    if (!this.fogCanvas || this.fogCanvas.width !== FW) { this.fogCanvas = makeCanvas(FW, FW); this.fogCtx = this.fogCanvas.getContext('2d'); this.fogEdge = makeCanvas(FW, FW); this.fogEdgeCtx = this.fogEdge.getContext('2d'); }
     this.travelT = 10; this.eventT = 70;
     this.amb = { birds: [], tumbles: [], flies: [] };
     this.curTown = null; this.curRegion = null; this.hints = {};
@@ -304,6 +304,7 @@ const G = {
     this.light.width = this.vw; this.light.height = this.vh;
     this.over.width = this.vw; this.over.height = this.vh;
     this.ctx.imageSmoothingEnabled = false;
+    if (UI.mapCanvas && UI.mapShown()) { UI.mapResize(); UI.mapDirty = true; }   // harita açıkken ekran çevrildi
   },
 
   /* ---------------- Yeni oyun ---------------- */
@@ -326,6 +327,7 @@ const G = {
     this.restoreMemorials([]);
     this.devPrep();
     this.devInit();
+    this.housingFill(); this.hsaleInit();   // kasabaların evleri nüfusa göre; satılık evler (js/townhome.js)
     this.tycoonInit();
     this.infInit();
     if (bgLocked(profile.bg)) profile.bg = 'farm';   // tam sürümde açılan geçmiş (js/data.js FULL_ONLY_BG)
@@ -440,12 +442,12 @@ const G = {
       profile: this.profile,
       player: { x: P.x, y: P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: P.riding ? (P.riding.kind === 'wagon' ? 2 : 1) : 0 },
       horse: h ? { breed: h.breed, name: h.name, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead, shod: h.shod } : null,
-      train: this.trainSave(),   // trenle yolculuk sürüyorsa (js/trainride.js): yüklenince kaldığı yerden
+      train: this.trainSave(), ride: this.rideSave(),   // trenle, posta arabasıyla ya da faytonla yolculuk sürüyorsa (js/trainride.js, js/estate.js): yüklenince kaldığı yerden
       weather: this.weather, loads: [this.heatLoad || 0, this.coldLoad || 0], law: this.law, honor: this.honor, bank: this.bank, scars: this.scars, stats: this.stats, skills: this.skills, achieved: this.achieved,
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
       woodlots: [...this.woodlots],
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, memorials: this.memorials, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
-      skiff: this.skiff, tale: this.saveTale(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, debugUsed: !!this.debugUsed, savedAt: Date.now(),
+      sight: 1, hsale: this.saveHsale(), skiff: this.skiff, tale: this.saveTale(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, bathRent: this.bathRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
     // bu sürümün tanımadığı bölümler (kayıt daha yeni bir sürümden) ve açılamayan bölümlerin ham hâli silinmez (js/savekeep.js)
     for (const k in this._saveMore) if (!(k in data)) data[k] = this._saveMore[k];
@@ -603,6 +605,7 @@ const G = {
     part('ruinNotes', () => this.applyRuinState());
     for (const b of this.world.buildings) if (b.prop && this.props.includes(b.prop)) b.owned = true;
     part('reveal', () => { const bin = atob(d.reveal || ''); for (let i = 0; i < bin.length; i++) { const b = bin.charCodeAt(i); for (let k = 0; k < 8; k++) this.reveal[i * 8 + k] = (b >> k) & 1; } });
+    if (d.sight !== 1) this.widenReveal((MAP_SIGHT - 150) / TS / 4);   // eski kayıt: yollar dar açılmıştı
     this.rebuildFog();
     const p = d.player;
     // bu sürümün tanımadığı eşya çantayı bozmasın; kayıtta ayrı durur, tanıyan sürümde çantaya döner
@@ -614,7 +617,8 @@ const G = {
     if (this.settings.gfx === 2 && p.heldTool && P.has(p.heldTool) && TOOL_SLOTS.some(s => s.includes(p.heldTool))) P.heldTool = p.heldTool;
     // otelin üst katında kaydedildiyse o kat geri kurulur (oyuncunun yeri zemin katta bir eşyanın içine düşebilir)
     this.hotelRent = d.hotelRent || null;
-    if (d.upB != null && upPlan(this.world.buildings[d.upB]) && this.world.buildingAtPx(P.x, P.y) === this.world.buildings[d.upB]) this.setFloor(this.world.buildings[d.upB], 1);
+    this.bathRent = d.bathRent || null;
+    if (d.upB != null && upPlan(this.world.buildings[d.upB]) && (d.upF !== -1 || downPlan(this.world.buildings[d.upB])) && this.world.buildingAtPx(P.x, P.y) === this.world.buildings[d.upB]) this.setFloor(this.world.buildings[d.upB], d.upF === -1 ? -1 : 1);
     // harabenin mahzeninde kaydedildiyse mahzen geri kurulur
     else if (d.upB != null && d.upF === -1 && cellarPlan(this.world.buildings[d.upB]) && this.world.buildingAtPx(P.x, P.y) === this.world.buildings[d.upB]) this.setFloor(this.world.buildings[d.upB], -1);
     // kayıttaki yer bir duvarın içine düştüyse (dünya üretimi değiştiyse) kasabada başla
@@ -638,6 +642,7 @@ const G = {
     part('estate', () => this.loadEstate(d.estate), () => this.loadEstate(null));
     part('dev', () => this.loadDev(d.dev), () => this.loadDev(null));
     part('dev', () => this.bqFlush()); this._bq = null;
+    part('homes', () => this.loadHsale(d.hsale), () => this.hsaleInit());
     let paid = []; if (moved) part('biz', () => { paid = SaveMove.end(this); });
     // eski kayıtta oyuncu sonradan kurulan bir arka ofisin yerindeyse kapı açılır: içeride kilitli kalmaz, çıkınca kilitlenir
     { const ob = this.world.buildingAtPx(P.x, P.y); if (ob && ob.off && !ob.offOpen && this.inOfficeP(ob)) { ob.offOpen = true; this.world.buildingSolid(ob); } }
@@ -659,7 +664,7 @@ const G = {
     if (moved && !same && this.hideout) this.hideout = this.findHideout(this.nearestTown(this.hideout.x, this.hideout.y)) || this.hideout;
     part('hideout', () => this.placeHideout(), () => { this.hideout = null; });
     part('tale', () => this.loadTale(d.tale, d), () => { this.tale = null; });
-    try { this.trainLoad(d.train); } catch (e) { console.warn('tren yolculuğu yüklenemedi', e); }
+    try { this.trainLoad(d.train); this.rideLoad(d.ride); } catch (e) { console.warn('yolculuk yüklenemedi', e); }
     if (d.below && !Underground.restore(this,d) && this.world.blocked(P.x,P.y,4,true,!p.riding)) {
       const t=this.nearestTown(P.x,P.y); P.x=t.spawn.x; P.y=t.spawn.y;
     }
@@ -677,7 +682,7 @@ const G = {
   coast(e, dt) {
     if (e.kind !== 'npc' || e.mounted || e.dead || e.bound || e.fall || e.hide || Math.abs(e.x - this.player.x) + Math.abs(e.y - this.player.y) < 90) return false;
     const C = e._co || (e._co = { on: false, x: 0, y: 0, cx: 0, cy: 0, vx: 0, vy: 0 });
-    if ((this.fno + e.id) & 1) {
+    if ((this.uno + e.id) & 1) {
       e.lodS = (e.lodS || 0) + dt; C.x = e.x; C.y = e.y;
       const nx = e.x + C.vx * dt, ny = e.y + C.vy * dt;
       if ((C.on = (C.vx || C.vy) !== 0 && !this.world.blocked(nx, ny, e.r))) { e.x = C.cx = nx; e.y = C.cy = ny; }
@@ -717,6 +722,7 @@ const G = {
     Input.poll(dt);
     if (this.state !== 'play') Audio_.pianoLevel = 0;
     Audio_.update(dt);
+    if (Touch.held && this.state !== 'menu') { Input.endFrame(); requestAnimationFrame(t => this.frame(t)); return; }   // telefon dik tutuluyor: oyun ve film durur
     if (Film.on) { Film.frame(dt); UI.update(dt); Input.endFrame(); requestAnimationFrame(t => this.frame(t)); return; }   // sinematik (js/film.js)
     try {
       if (this.state === 'play' || this.state === 'dead') this.update(dt);
@@ -819,6 +825,7 @@ const G = {
     // Respawn or scripted relocation must leave the boat behind.
     if (this.skiff?.aboard && (P.riding || P.passenger || dist2(P.x,P.y,this.skiff.x,this.skiff.y) > 4)) this.skiff.aboard = false;
     if (this.state === 'play' && !this.binoc && !this.homeEdit) P.update(sdt);
+    this.uno = (this.uno || 0) + 1;   // güncelleme sayacı: seyrek düşünen canlıların sırası (kare çizilmeden ilerleyen adımlarda da döner)
     for (const e of this.ents) {
       if (e === P) continue;
       if ((e.kind === 'npc' && !e.dead && !e.bound && !e.hide) || (e.kind === 'horse' && !e.rider && !e.dead) || (e.kind === 'wagon' && e !== P.riding)) {
@@ -837,7 +844,7 @@ const G = {
       // adımların akıcılığı fark edilmez, süre toplanıp bir kerede verilir
       if ((e.kind === 'npc' || e.kind === 'animal') && !e.mounted && !e.rider && Math.abs(e.x - P.x) + Math.abs(e.y - P.y) > 330 && !e.fall && !this.onScreenResident(e)) {
         e.lodS = (e.lodS || 0) + sdt;
-        if ((this.fno + e.id) % (this.busy || Touch.on ? 3 : 2) && e.lodS < 0.1) continue;
+        if ((this.uno + e.id) % (this.busy || Touch.on ? 3 : 2) && e.lodS < 0.1) continue;
         const d = e.lodS; e.lodS = 0; e.update(d);
         continue;
       }
@@ -929,6 +936,7 @@ const G = {
     }
     this.saloonAudio();
     TownPath.warmNear(this.player.x, this.player.y);   // yaklaşılan kasabanın yol ızgarası önceden, azar azar
+    this.bathTick(dt); this.stairGlowTick();   // oteldeki banyo ve yön gösteren merdiven (js/hotel.js)
     this.updateCamera(dt);
   },
   /* Saloon piyanosu: içeride tam, dışarıda kapıya yaklaştıkça yükselir; duvar arkasından boğuk */
@@ -1300,15 +1308,24 @@ const G = {
     const up = R[1] * Math.cos(ang) + R[2] * Math.sin(ang), m = Math.min(1, Math.max(0, Math.abs(up) - SLOPE_FLAT) / (SLOPE_STEEP - SLOPE_FLAT));
     return up > 0 ? 1 - m * 0.18 : 1 + m * 0.1;
   },
+  /* kamerayı oyuncunun üstüne hemen oturt (yakındaki bir yere geçişte: istasyondan trene, postaneden arabaya) */
+  camSnap() { this.cam.x = this.player.x; this.cam.y = this.player.y; if (this.camZoom) this.camZoom.snap = true; },
   zoomUpdate(dt) {
     const Z = this.camZoom || (this.camZoom = { z: 1, from: 1, to: 1, k: 0, kFrom: 0, kTo: 0, t: 1, b: null, cx: 0, cy: 0 });
+    // oyuncu ışınlandıysa (yolculuk, uyku, kayıt) yakınlaşma eski binadan yumuşakça ayrılmaz: kamera eski yerin üstünden bütün
+    // haritayı geçip yeni yere uçardı. Geçiş o karede biter
+    const PZ = this.player, jump = Z.snap || (Z.px !== undefined && Math.abs(PZ.x - Z.px) + Math.abs(PZ.y - Z.py) > 400);
+    Z.px = PZ.x; Z.py = PZ.y; Z.snap = false;
+    // karartma sürerken insideB hâlâ ayrılınan binadır: o binaya artık yakınlaşılmaz
+    if (jump) Z.gone = this.insideB && this.world.buildingAtPx(PZ.x, PZ.y) !== this.insideB ? this.insideB : null; else if (Z.gone && this.insideB !== Z.gone) Z.gone = null;
     if (this.state === 'play') this.reliefTick(dt);
-    const IB = this.state === 'play' && this.insideB && this.insideB.enter ? this.insideB : null;
+    const IB = this.state === 'play' && this.insideB && this.insideB.enter && this.insideB !== Z.gone ? this.insideB : null;
     if (IB !== Z.b) {
       Z.b = IB; Z.t = 0; Z.from = Z.z; Z.kFrom = Z.k;
       Z.to = IB ? this.zoomFor(IB) : 1; Z.kTo = IB ? 1 : 0;
       if (IB) { const R = bRect(IB); Z.cx = (R[0] + R[2]) / 2 * TS; Z.cy = (R[1] + R[3]) / 2 * TS; Z.bw = (R[2] - R[0]) * TS; Z.bh = (R[3] - R[1] + 1) * TS; }
     }
+    if (jump) { Z.t = 1; Z.z = Z.to; Z.k = Z.kTo; this.cam.x = PZ.x; this.cam.y = PZ.y; }
     if (Z.t < 1) {
       Z.t = Math.min(1, Z.t + dt / 0.75);
       const u = Z.t, e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;   // yumuşak başlayıp yumuşak biten geçiş
@@ -1926,6 +1943,8 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(HunterSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(PokerSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(BinocSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HomeSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(TownHomeSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(RestSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HotelSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(RuinSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(EstateSystems));
