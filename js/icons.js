@@ -345,23 +345,26 @@ const GOOD_EM = { dry: ['bowl', '#8a3a24'], drink: ['glass', '#8a3a24'], flour: 
   fish: ['fish', '#2a5a7a'], salt: ['snow', '#5a7a8a'], sugar: ['drop', '#c86a8a'], coffee: ['mug', '#5a3418'], tobac: ['fire', '#7a4a1a'], hide: ['paw', '#6a3a1a'], coal: ['fire', '#1a1a1c'], soap: ['soap', '#2a6a7a'], tools: ['hammer', '#3a4048'], wear: ['bag', '#2a4a7a'], arms: ['ammo', '#7a5a1a'], lux: ['star', '#8a1a3a'] };
 const GOOD_COL = { crate: '#e8dcc0', barrel: '#8a3a24', sack: '#d8c494', bale: '#8a6a8a', basket: '#5f8a3a', churn: '#b8bec2', ties: '#8a6238', hay: '#d0ae54' };
 
+/* Tabaka haritası (js/iconart.js); yoksa her şey SVG çizilir */
+const ART_MAP = typeof ICON_ART === 'undefined' ? { item: { cols: 1, rows: 1, ids: [] }, wpn: { cols: 1, rows: 1, ids: [] } } : ICON_ART;
+
 const Icons = {
   cache: new Map(),
   svg(inner, vb = '0 0 32 32', cls = 'ic') { return `<svg class="${cls}" viewBox="${vb}" aria-hidden="true">${inner}</svg>`; },
   /* ---------------- görseller ----------------
      Tabaka CSS'te (.pic); burada yalnız hücrenin yeri yazılır. "big" sınıfında 256 piksellik tek resim tabakanın üstüne biner. */
   artOn: true,
-  at: Object.fromEntries(Object.entries(ICON_ART).map(([k, A]) => [k, new Map(A.ids.map((id, i) => [id, [i % A.cols, Math.floor(i / A.cols)]]))])),
+  at: Object.fromEntries(Object.entries(ART_MAP).map(([k, A]) => [k, new Map(A.ids.map((id, i) => [id, [i % A.cols, Math.floor(i / A.cols)]]))])),
   art(kind, id, cls, lg) {
     const q = this.artOn && this.at[kind].get(id); if (!q) return '';
-    const A = ICON_ART[kind], pos = (i, n) => n > 1 ? Math.round(i / (n - 1) * 1e5) / 1e3 : 0;
+    const A = ART_MAP[kind], pos = (i, n) => n > 1 ? Math.round(i / (n - 1) * 1e5) / 1e3 : 0;
     return `<x-ic class="${cls} pic${kind === 'wpn' ? ' pw' : ''}${lg ? ' lg' : ''}" style="background-position:${pos(q[0], A.cols)}% ${pos(q[1], A.rows)}%" aria-hidden="true">`
       + (/\bbig\b/.test(cls) ? `<b style="background-image:url(img/icons/b/${kind === 'wpn' ? 'w_' : ''}${id}.webp)"></b>` : '') + '</x-ic>';
   },
   /* Tabakaları ana menüdeyken indirip çözer; gelmezse SVG çizimlere döner */
   loadArt() {
     if (this.sheets || typeof Image === 'undefined') return;
-    const R = document.documentElement.style; for (const k in ICON_ART) R.setProperty('--ic-' + k, `${ICON_ART[k].cols * 100}% ${ICON_ART[k].rows * 100}%`);
+    const R = document.documentElement.style; for (const k in ART_MAP) R.setProperty('--ic-' + k, `${ART_MAP[k].cols * 100}% ${ART_MAP[k].rows * 100}%`);
     this.sheets = ['esya', 'silah'].map(n => {
       const im = new Image(); im.decoding = 'async'; im.onerror = () => { if (this.artOn) { this.artOn = false; this.cache.clear(); } }; im.src = `img/icons/${n}.webp`; if (im.decode) im.decode().catch(() => {}); return im;
     });
