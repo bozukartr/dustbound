@@ -440,7 +440,7 @@ const G = {
       profile: this.profile,
       player: { x: P.x, y: P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: P.riding ? (P.riding.kind === 'wagon' ? 2 : 1) : 0 },
       horse: h ? { breed: h.breed, name: h.name, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead, shod: h.shod } : null,
-      train: this.trainSave(),   // trenle yolculuk sürüyorsa (js/trainride.js): yüklenince kaldığı yerden
+      train: this.trainSave(), ride: this.rideSave(),   // trenle, posta arabasıyla ya da faytonla yolculuk sürüyorsa (js/trainride.js, js/estate.js): yüklenince kaldığı yerden
       weather: this.weather, loads: [this.heatLoad || 0, this.coldLoad || 0], law: this.law, honor: this.honor, bank: this.bank, scars: this.scars, stats: this.stats, skills: this.skills, achieved: this.achieved,
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
       woodlots: [...this.woodlots],
@@ -659,7 +659,7 @@ const G = {
     if (moved && !same && this.hideout) this.hideout = this.findHideout(this.nearestTown(this.hideout.x, this.hideout.y)) || this.hideout;
     part('hideout', () => this.placeHideout(), () => { this.hideout = null; });
     part('tale', () => this.loadTale(d.tale, d), () => { this.tale = null; });
-    try { this.trainLoad(d.train); } catch (e) { console.warn('tren yolculuğu yüklenemedi', e); }
+    try { this.trainLoad(d.train); this.rideLoad(d.ride); } catch (e) { console.warn('yolculuk yüklenemedi', e); }
     if (d.below && !Underground.restore(this,d) && this.world.blocked(P.x,P.y,4,true,!p.riding)) {
       const t=this.nearestTown(P.x,P.y); P.x=t.spawn.x; P.y=t.spawn.y;
     }
@@ -1300,15 +1300,24 @@ const G = {
     const up = R[1] * Math.cos(ang) + R[2] * Math.sin(ang), m = Math.min(1, Math.max(0, Math.abs(up) - SLOPE_FLAT) / (SLOPE_STEEP - SLOPE_FLAT));
     return up > 0 ? 1 - m * 0.18 : 1 + m * 0.1;
   },
+  /* kamerayı oyuncunun üstüne hemen oturt (yakındaki bir yere geçişte: istasyondan trene, postaneden arabaya) */
+  camSnap() { this.cam.x = this.player.x; this.cam.y = this.player.y; if (this.camZoom) this.camZoom.snap = true; },
   zoomUpdate(dt) {
     const Z = this.camZoom || (this.camZoom = { z: 1, from: 1, to: 1, k: 0, kFrom: 0, kTo: 0, t: 1, b: null, cx: 0, cy: 0 });
+    // oyuncu ışınlandıysa (yolculuk, uyku, kayıt) yakınlaşma eski binadan yumuşakça ayrılmaz: kamera eski yerin üstünden bütün
+    // haritayı geçip yeni yere uçardı. Geçiş o karede biter
+    const PZ = this.player, jump = Z.snap || (Z.px !== undefined && Math.abs(PZ.x - Z.px) + Math.abs(PZ.y - Z.py) > 400);
+    Z.px = PZ.x; Z.py = PZ.y; Z.snap = false;
+    // karartma sürerken insideB hâlâ ayrılınan binadır: o binaya artık yakınlaşılmaz
+    if (jump) Z.gone = this.insideB && this.world.buildingAtPx(PZ.x, PZ.y) !== this.insideB ? this.insideB : null; else if (Z.gone && this.insideB !== Z.gone) Z.gone = null;
     if (this.state === 'play') this.reliefTick(dt);
-    const IB = this.state === 'play' && this.insideB && this.insideB.enter ? this.insideB : null;
+    const IB = this.state === 'play' && this.insideB && this.insideB.enter && this.insideB !== Z.gone ? this.insideB : null;
     if (IB !== Z.b) {
       Z.b = IB; Z.t = 0; Z.from = Z.z; Z.kFrom = Z.k;
       Z.to = IB ? this.zoomFor(IB) : 1; Z.kTo = IB ? 1 : 0;
       if (IB) { const R = bRect(IB); Z.cx = (R[0] + R[2]) / 2 * TS; Z.cy = (R[1] + R[3]) / 2 * TS; Z.bw = (R[2] - R[0]) * TS; Z.bh = (R[3] - R[1] + 1) * TS; }
     }
+    if (jump) { Z.t = 1; Z.z = Z.to; Z.k = Z.kTo; this.cam.x = PZ.x; this.cam.y = PZ.y; }
     if (Z.t < 1) {
       Z.t = Math.min(1, Z.t + dt / 0.75);
       const u = Z.t, e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;   // yumuşak başlayıp yumuşak biten geçiş

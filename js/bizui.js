@@ -6,16 +6,17 @@
      Her düğme data-do / data-a taşır (FB.H işler); .fb-step artı eksi düğmesidir (sol sağ tuşları da değiştirir).
    - HUD: kendi dükkânının içinde ya da kapısındayken dükkân kartı; bekleyen karar varsa küçük bir uyarı.
    - Satışta kişinin üstünde yükselen tutar (UI.bizFloat).
-   - Tezgâhtarlık (G.counter): oyuncu tezgâha geçer, müşterinin istediğini numaralı raftan verir; hızlıysa bahşiş alır.
+   - Tezgâhtarlık (G.counter): oyuncu tezgâha geçer, müşterinin istediğini numaralı raftan verir; hızlıysa bahşiş alır. Müşteriyi
+     selamlayıp sohbet edebilir (counterTalk): hoşnut müşteri daha sabırlıdır ve daha çok bahşiş bırakır, sıradakiler bekler.
+     Kapalı dükkânda tezgâha geçmek dükkânı açar (js/bizcore.js bizSet).
    ========================================================== */
 
 /* ================= TEZGÂH (G nesnesine eklenir) ================= */
-const COUNTER = { PAT: 17, SLOTS: 8 };
+const COUNTER = { PAT: 17, SLOTS: 8, HI: 5, CHAT: 4, CHATS: 2 };   // HI, CHAT: selamın ve sohbetin kazandırdığı sabır (sn); CHATS: müşteri başına sohbet
 const BizDesk = {
   counterWhy(z, b) {
     const P = this.player;
     if (!z || z.site || z.fin || !b.staff) return Tr('Bu dükkânın tezgâhı yok.');
-    if (!this.bizOpenAt(z)) return Tr('Dükkân kapalı.');
     if (this.law.level > 0) return Tr('Aranırken tezgâha geçilmez.');
     if (P.carry) return Tr('Önce omzundakini bırak.');
     return '';
@@ -23,6 +24,7 @@ const BizDesk = {
   counterStart(z, b) {
     const why = this.counterWhy(z, b), P = this.player;
     if (why) { UI.feed(why, 'warn'); return false; }
+    if (!this.bizOpenAt(z)) this.bizSet(z, true);
     UI.closeAll(); document.body.classList.add('counter-on');
     const s = b.staffNpc;
     this.counter = { z, b, q: [], cur: null, next: 1.5, n: 0, sum: 0, tips: 0, streak: 0, best: 0, sel: 0, x0: P.x, y0: P.y };
@@ -60,7 +62,8 @@ const BizDesk = {
     const C = this.counter;
     if (!C) return;
     const { z, b } = C, P = this.player;
-    if (this.insideB !== b || P.dead || this.law.level > 0 || !this.bizOpenAt(z) || !this.biz.includes(z)) { this.counterEnd(); return; }
+    if (this.insideB !== b || P.dead || this.law.level > 0 || !this.biz.includes(z)) { this.counterEnd(); return; }
+    if (!this.bizOpenAt(z)) this.bizSet(z, true);   // kapanış saati geçti: sen tezgâhtayken dükkân açık kalır
     P.x = b.staff.x; P.y = b.staff.y; P.mv = 0; if (!P.aiming) P.ang = turnTo(P.ang, Math.PI / 2, dt * 6);
     // yeni müşteri: günün saatine göre sık ya da seyrek
     if ((C.next -= dt) <= 0) {
@@ -70,7 +73,15 @@ const BizDesk = {
     }
     C.q = C.q.filter(c => !c.e.remove && !c.e.dead);
     const c = C.q[0] || null;
-    if (c !== C.cur) { C.cur = c; if (c) { C.sel = 0; Audio_.ui('pick'); c.e.ang = Math.atan2(P.y - c.e.y, P.x - c.e.x); } }
+    if (c !== C.cur) {
+      C.cur = c;
+      if (c) {
+        C.sel = 0; Audio_.ui('pick'); c.e.ang = Math.atan2(P.y - c.e.y, P.x - c.e.x);
+        // sırası gelen müşteri söze kendisi başlar
+        const w = c.want.map(q => this.prodName(q.p)), day = this.hour < 17;
+        c.e.say(w.length > 1 ? Tr`${day ? Tr('İyi günler') : Tr('İyi akşamlar')}. ${w.slice(0, -1).join(', ')} ve ${w[w.length - 1]} alacaktım.` : Tr`${day ? Tr('İyi günler') : Tr('İyi akşamlar')}. ${w[0]} alacaktım.`, 3);
+      }
+    }
     C.q.forEach((q, i) => { q.pat -= dt * (i ? 0.35 : 1); });
     for (const q of C.q.slice()) if (q.pat <= 0) { this.counterDone(q, null); q.e.say(pick([Tr('Bekleyemem, işim var.'), Tr('Başka dükkâna giderim ben de.')]), 2.2); z.rat = clamp(z.rat - 0.012, 1, 5); z.cur.lw++; z.cur.n++; C.streak = 0; UI.bizFloat(q.e.x, q.e.y - 22, Tr('Çok bekledim'), 'bad'); }
     UI.counterDraw(C);
@@ -84,7 +95,20 @@ const BizDesk = {
       if (I.pressed('left')) { C.sel = (C.sel + L.length - 1) % L.length; Audio_.ui('move'); }
       if (I.pressed('right')) { C.sel = (C.sel + 1) % L.length; Audio_.ui('move'); }
     }
-    if (I.pressed('confirm') || (I.device === 'kb' && I.pressed('interact'))) this.counterPick(C.sel);
+    if (I.pressed('interact')) { this.counterTalk(); return; }
+    if (I.pressed('confirm')) this.counterPick(C.sel);
+  },
+  /* Öndeki müşteriyle konuş: önce selam, sonra en çok iki sohbet. Selam ve sohbet sabrını ve bahşişini artırır; konuşurken
+     arkadakiler bekler */
+  counterTalkN(c) { return !c ? '' : !c.hi ? Tr('Selamla') : (c.chat || 0) < COUNTER.CHATS && c.e.res && !this.player.masked ? Tr('Sohbet Et') : ''; },
+  counterTalk() {
+    const C = this.counter, c = C && C.cur, e = c && c.e;
+    if (!c || !this.counterTalkN(c)) return false;
+    if (this.t < (C.talkT || 0)) return false;   // karşılığını dinle
+    C.talkT = this.t + 1.8; Audio_.ui('pick');
+    if (!c.hi) { c.hi = 1; c.pat = Math.min(c.max, c.pat + COUNTER.HI); this.greet(e); }
+    else { c.chat = (c.chat || 0) + 1; c.pat = Math.min(c.max, c.pat + COUNTER.CHAT); this.smallTalk(e); if (this.resOpinion) this.resOpinion(e, 1); this.skillXp('charisma', 0.5); }
+    return true;
   },
   /* Raftan bir ürün ver */
   counterPick(k) {
@@ -108,7 +132,7 @@ const BizDesk = {
     if (R.sum > 0) {
       C.streak++; C.best = Math.max(C.best, C.streak);
       // bahşiş doğrudan sana: hız ve art arda doğru servis
-      const tip = f > 0.4 ? bizR2(Math.max(0.01, R.sum * (0.06 + 0.2 * f) * (1 + Math.min(1, C.streak * 0.08)) * (this.hasPerk('counter') ? 1.5 : 1))) : 0;
+      const tip = f > 0.4 ? bizR2(Math.max(0.01, R.sum * (0.06 + 0.2 * f) * (1 + Math.min(1, C.streak * 0.08)) * (1 + (c.hi ? 0.2 : 0) + (c.chat || 0) * 0.15) * (this.hasPerk('counter') ? 1.5 : 1))) : 0;
       if (tip) { this.player.money += tip; C.tips += tip; }
       UI.bizFloat(c.e.x, c.e.y - 22, '+' + fmtMoney(R.sum + tip), tip ? 'tip' : '');
       Audio_.ui('coin'); if (chance(0.4)) c.e.say(pick([Tr('Eline sağlık.'), Tr('Hızlısın maşallah.'), Tr('Hayırlı işler.')]), 1.8);
@@ -197,12 +221,12 @@ const BizUI = {
   /* ---------------- tezgâh paneli ---------------- */
   counterDraw(C) {
     let el = $('#counter');
-    if (!el) { el = document.createElement('div'); el.id = 'counter'; $('#hud').appendChild(el); el.addEventListener('click', (e) => { const n = e.target.closest('[data-k]'), q = e.target.closest('[data-q]'); if (n && G.counter) G.counterPick(+n.dataset.k); else if (q) G.counterEnd(); }); }
-    const L = G.counterShelf(C.z), c = C.cur, key = [c ? c.e.id + ':' + c.want.map(w => w.ok).join('') : '-', C.q.length, C.sel, C.n, Input.device, L.map(p => G.prodReady(C.z, p) ? (p.k === 'shelf' ? Math.floor(C.z.sh[p.id] || 0) : 1) : 0).join()].join('|');
+    if (!el) { el = document.createElement('div'); el.id = 'counter'; $('#hud').appendChild(el); el.addEventListener('click', (e) => { const n = e.target.closest('[data-k]'), q = e.target.closest('[data-q]'); if (n && G.counter) G.counterPick(+n.dataset.k); else if (e.target.closest('[data-t]')) G.counterTalk(); else if (q) G.counterEnd(); }); }
+    const L = G.counterShelf(C.z), c = C.cur, tk = G.counterTalkN(c), key = [tk, c ? c.e.id + ':' + c.want.map(w => w.ok).join('') : '-', C.q.length, C.sel, C.n, Input.device, L.map(p => G.prodReady(C.z, p) ? (p.k === 'shelf' ? Math.floor(C.z.sh[p.id] || 0) : 1) : 0).join()].join('|');
     if (el._k !== key) {
       el._k = key; el.classList.remove('hidden');
       const pad = Input.device === 'pad';
-      el.innerHTML = `<div class="ct-top"><div class="ct-c">${c ? `<b>${escapeHtml(c.e.name)}</b><span class="ct-w">${c.want.map(w => `<i class="${w.ok > 0 ? 'ok' : w.ok < 0 ? 'no' : ''}">${G.prodIcon(w.p)}<u>${G.prodName(w.p)}</u></i>`).join('')}</span>` : `<span class="dim">${Tr('Müşteri bekleniyor...')}</span>`}</div>
+      el.innerHTML = `<div class="ct-top"><div class="ct-c">${c ? `<b>${escapeHtml(c.e.name)}</b><span class="ct-w">${c.want.map(w => `<i class="${w.ok > 0 ? 'ok' : w.ok < 0 ? 'no' : ''}">${G.prodIcon(w.p)}<u>${G.prodName(w.p)}</u></i>`).join('')}</span>${tk ? `<button type="button" class="ct-t" data-t="1">${Input.device === 'touch' ? Icons.glyph('talk', '#efe6d2') : Input.glyph('interact')} ${tk}</button>` : ''}` : `<span class="dim">${Tr('Müşteri bekleniyor...')}</span>`}</div>
         <div class="ct-s"><span>${Icons.glyph('feet', '#efe6d2')}${C.n}</span><span>${Icons.glyph('coin', '#e2c070')}${fmtMoney(C.sum)}</span><span>${Tr('Bahşiş')} ${fmtMoney(C.tips)}</span>${C.q.length > 1 ? `<span class="ct-q">${Tr`Sırada ${C.q.length - 1}`}</span>` : ''}</div></div>
         <div class="ct-bar"><i></i></div>
         <div class="ct-l">${L.map((p, k) => `<button type="button" class="ct-p${G.prodReady(C.z, p) ? '' : ' out'}${pad && k === C.sel ? ' on' : ''}" data-k="${k}"><kbd>${k + 1}</kbd>${G.prodIcon(p)}<span>${G.prodName(p)}</span><small>${fmtMoney(G.prodPrice(C.z, p))}${p.k === 'shelf' ? ` · ${Math.floor(C.z.sh[p.id] || 0)}` : ''}</small></button>`).join('')}</div>
@@ -413,7 +437,7 @@ const BizUI = {
     if (A.length) h += this.fbH(Tr`Yönetici ${escapeHtml(z.mgr.name)} diyor ki`) + `<div class="fb-adv">${A.map((a, i) => this.fbBtn('tab', a.go + ',' + i, a.t, { cls: 'adv' })).join('')}</div>`;
     const tot = P.v;
     h += this.fbH(Tr('Müşteri Neden Geliyor?'), `<small>${Tr`toplam çekicilik ×${tot.toFixed(2)}`}</small>`) + `<div class="fb-pull">${P.parts.map(([k, v]) => { const d = v - 1, w = Math.min(50, Math.abs(d) * 80); return `<div><span>${Tr(FB_PULL[k])}</span><i class="${d < 0 ? 'neg' : ''}"><u style="${d < 0 ? `right:50%` : `left:50%`};width:${w.toFixed(0)}%"></u></i><b class="${d < -0.03 ? 'st-low' : d > 0.03 ? 'st-ok' : ''}">${d >= 0 ? '+' : '−'}%${Math.abs(Math.round(d * 100))}</b></div>`; }).join('')}</div>`;
-    h += this.fbH(Tr('Saatler ve Temizlik')) + `<div class="fb-acts">${this.fbStep('h0', '', Tr`Açılış ${pad2(z.hrs[0])}:00`)}${this.fbStep('h1', '', Tr`Kapanış ${pad2(z.hrs[1] % 24)}:00`)}${this.fbTog('closed', '', !z.closed, z.closed ? Tr('Dükkân tatilde') : Tr('Dükkân çalışıyor'))}</div>${this.fbHours(z)}<div class="fb-kv"><span>${Tr('Temizlik')}</span>${this.fbBar(z.cln / 100, z.cln < 40 ? 'low' : '')}<b>%${Math.round(z.cln)}</b><span>${Tr('Tanınırlık')}</span>${this.fbBar(z.aw)}<b>%${Math.round(z.aw * 100)}</b><span>${Tr('Kalite')}</span>${this.fbBar(G.bizQual(z) / 100)}<b>${G.bizQual(z)}</b></div>`;
+    h += this.fbH(Tr('Saatler ve Temizlik')) + `<div class="fb-acts">${this.fbStep('h0', '', Tr`Açılış ${pad2(z.hrs[0])}:00`)}${this.fbStep('h1', '', Tr`Kapanış ${pad2(z.hrs[1] % 24)}:00`)}${this.fbTog('closed', '', !z.closed, z.closed ? Tr('Dükkân tatilde') : Tr('Dükkân çalışıyor'))}${this.fbBtn('openn', '', open ? Tr('Şimdi Kapat') : Tr('Şimdi Aç'), { ic: Icons.glyph('door', '#efe6d2'), dis: open || here ? 0 : Tr('Mesai dışında açmak için dükkânda olmalısın.') })}</div>${this.fbHours(z)}<div class="fb-kv"><span>${Tr('Temizlik')}</span>${this.fbBar(z.cln / 100, z.cln < 40 ? 'low' : '')}<b>%${Math.round(z.cln)}</b><span>${Tr('Tanınırlık')}</span>${this.fbBar(z.aw)}<b>%${Math.round(z.aw * 100)}</b><span>${Tr('Kalite')}</span>${this.fbBar(G.bizQual(z) / 100)}<b>${G.bizQual(z)}</b></div>`;
     h += this.fbH(Tr('Yönetici')) + `<div class="fb-man"><div><b>${escapeHtml(z.mgr.name)}</b> <span class="fb-tag">${T.n}</span><p>${T.d} ${Tr`Günlüğü ${fmtMoney(MGR_WAGE[BIZ[z.type].tier])}.`}${z.skimmed ? ` <span class="st-low">${Tr`Kasadan ${fmtMoney(z.skimmed)} eksildi.`}</span>` : ''}</p></div><div class="fb-acts">${this.fbBtn('mgr', '', Tr('Yöneticiyi Değiştir'), { r: fmtMoney(5) })}</div></div>`;
     h += this.fbH(Tr('Emanet Raf')) + `<p class="dim">${Tr('Çantandan rafa koyduğun değerli eşya, takı ve giysileri müşteriler tam fiyatına alır; dükkân onda birini keser.')}</p><div class="fb-cons">${Object.keys(z.con).map(id => `<span class="fb-chip2">${Icons.item(id)}${ITEMS[id].n} ×${z.con[id]}${here ? this.fbBtn('conback', id, Tr('Geri Al')) : ''}</span>`).join('') || `<span class="dim">${Tr('Raf boş.')}</span>`}</div>${here ? `<div class="fb-acts">${this.fbConsItems().map(id => this.fbBtn('conadd', id, ITEMS[id].n, { ic: Icons.item(id), r: `×${G.player.count(id)} · ${fmtMoney(ITEMS[id].p * 0.9)}` })).join('') || `<span class="dim">${Tr('Çantanda rafa konacak bir şey yok.')}</span>`}</div>` : ''}`;
     h += this.fbH(Tr('Dükkân')) + `<div class="fb-acts">${this.fbBtn('rename', '', Tr('Adını ve Tabelasını Değiştir'), { ic: Icons.glyph('quill', '#efe6d2') })}${this.fbBtn('sell', '', Tr('Dükkânı Sat'), { cls: 'bad', r: fmtMoney(G.bizSellPrice(z)) })}</div>`;
@@ -556,9 +580,10 @@ BizUI.FB_DO = {
   desk(m) { const z = m.sel; G.counterStart(z, G.bizBuilding(z)); return false; },
   sweep(m) { G.bizSweep(m.sel); return false; },
   map(m) { const b = G.bizBuilding(m.sel); G.setWaypoint(b.door.x, b.door.y); this.feed(Tr`${b.name} haritada işaretlendi.`); },
-  h0(m, a, d) { const z = m.sel; z.hrs[0] = (z.hrs[0] + d + 24) % 24; if (z.hrs[0] === z.hrs[1] % 24) z.hrs[0] = (z.hrs[0] + d + 24) % 24; z._pk = 0; },
-  h1(m, a, d) { const z = m.sel; let v = z.hrs[1] + d; if (v > 24) v = 1; if (v < 1) v = 24; if (v % 24 === z.hrs[0]) v += d; z.hrs[1] = v < 1 ? 24 : v > 24 ? 1 : v; z._pk = 0; },
-  closed(m) { m.sel.closed = !m.sel.closed; },
+  h0(m, a, d) { const z = m.sel; z.hrs[0] = (z.hrs[0] + d + 24) % 24; if (z.hrs[0] === z.hrs[1] % 24) z.hrs[0] = (z.hrs[0] + d + 24) % 24; z._pk = 0; z.man = null; },
+  h1(m, a, d) { const z = m.sel; let v = z.hrs[1] + d; if (v > 24) v = 1; if (v < 1) v = 24; if (v % 24 === z.hrs[0]) v += d; z.hrs[1] = v < 1 ? 24 : v > 24 ? 1 : v; z._pk = 0; z.man = null; },
+  closed(m) { m.sel.closed = !m.sel.closed; m.sel.man = null; },
+  openn(m) { G.bizSet(m.sel, !G.bizOpenAt(m.sel)); },
   mgr(m) { const z = m.sel; this.confirm(Tr('Yöneticiyi Değiştir'), Tr`${z.mgr.name} gönderilir, yerine yeni biri gelir.`, () => { G.bizNewMgr(z); m.render(); }); return false; },
   conadd(m, id) { const P = G.player, z = m.sel; if (P.count(id) > 0) { P.removeItem(id, 1); z.con[id] = (z.con[id] || 0) + 1; } },
   conback(m, id) { const z = m.sel; if (z.con[id] > 0 && G.player.addItem(id, 1) !== false) { if (--z.con[id] <= 0) delete z.con[id]; } },

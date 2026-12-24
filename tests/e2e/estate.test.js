@@ -255,13 +255,13 @@ module.exports = {
       t.ok(m.acts.includes('Faytondan İn'), 'yolcuyken inme seçeneği', m.acts);
       t.ok(m.horse < m.hLim, 'at faytonun arkasına bağlı (gövdenin hemen gerisinde)', m);
       t.ok(m.prompt, 'yolu atla istemi');
-      // onay tuşunu basılı tut: halka dolar, yol atlanır
-      // dolum oyun saatiyle (1 oyun saniyesi): halka dolmaya başlayınca bakılır, yol atlanana kadar basılı tutulur
-      await p.keyboard.down('Enter');
-      const hold = await p.waitForFunction(() => G.ride && G.ride.hold > 0.2 && [G.ride.hold, !!document.querySelector('.prompt.holding')], null, { timeout: 8000 })
-        .then(h => h.jsonValue(), () => p.evaluate(() => [G.ride && G.ride.hold, !!document.querySelector('.prompt.holding')]));
+      // E basılı tutulur: halka dolar, yol atlanır (dolum oyun saatiyle: 1 oyun saniyesi); kısa dokunuş indirmez
+      await p.keyboard.press('KeyE'); await t.sleep(200); t.ok(await p.evaluate(() => !!G.ride && !!G.player.passenger), 'kısa dokunuşta arabadan inilmez');
+      await p.keyboard.down('KeyE');
+      const hold = await p.waitForFunction(() => UI.holdTarget && UI.holdT > 0.2 && [UI.holdT, !!document.querySelector('.prompt.holding')], null, { timeout: 8000 })
+        .then(h => h.jsonValue(), () => p.evaluate(() => [UI.holdT, !!document.querySelector('.prompt.holding')]));
       await p.waitForFunction(() => !G.ride && !G.player.passenger, null, { timeout: 15000 }).catch(() => {});
-      await p.keyboard.up('Enter');
+      await p.keyboard.up('KeyE');
       await p.waitForFunction(() => !G.ride && !G.player.passenger, null, { timeout: 15000 });
       await t.sleep(600);
       const e = await p.evaluate(() => {

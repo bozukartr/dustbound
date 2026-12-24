@@ -267,7 +267,7 @@ const EstateSystems = {
     this.carriage = { driver: this.newCoachman(), unpaid: 0, body: pick(['#1e2a3a', '#2a1a1e', '#1e3a2a', '#26262c']), hc: [pick(HORSE_BREEDS.standardbred.cols), pick(HORSE_BREEDS.standardbred.cols)] };
     Audio_.ui('cash');
     UI.toast(Tr('Özel Fayton'), Tr`Faytonun ve arabacın ${this.carriage.driver.name} kapıda bekliyor. Onu ahırdan, postaneden ya da malikanendeki uşaktan çağırabilirsin.`, 'horse');
-    this.hintOnce('coach', Tr`Faytona binip gideceğin yeri seç: arabacı yolu kendisi sürer. Yolculuğu izleyebilir ya da ${Input.glyph('confirm')} tuşunu <b>basılı tutarak</b> yolu atlayabilirsin; ${Input.glyph('interact')} ile inersin. Atın faytonun arkasına bağlanıp gelir.`, 12);
+    this.hintOnce('coach', Tr`Faytona binip gideceğin yeri seç: arabacı yolu kendisi sürer. Yolculuğu izleyebilir ya da ${Input.glyph('interact')} <b>basılı tutarak</b> yolu atlayabilirsin; ${Input.glyph('context')} ile inersin. Atın faytonun arkasına bağlanıp gelir.`, 12);
     this.coachCall(b);
     return true;
   },
@@ -290,6 +290,14 @@ const EstateSystems = {
     if (!C.driver) { UI.feed(Tr('Faytonunun arabacısı yok. Ahırdan yeni bir arabacı tutmalısın.'), 'warn'); return false; }
     if (this.ride) return false;
     const p = this.curbSpot(b);
+    this.coachAt(p);
+    if (e) e.say(Tr('Faytonunuz kapıda, efendim.'), 3);
+    UI.feed(Tr('🐴 Faytonun kapının önünde seni bekliyor.'));
+    return true;
+  },
+  /* Faytonu verilen yere koy (yoksa yarat) */
+  coachAt(p) {
+    const C = this.carriage;
     let w = this.coach;
     if (!w || w.remove || !this.ents.includes(w)) {
       w = new Wagon(null, 0, 1, false, { x: p.x, y: p.y, ang: p.ang || 0 });
@@ -298,9 +306,7 @@ const EstateSystems = {
     }
     Object.assign(w, { x: p.x, y: p.y, ang: p.ang || 0, spd: 0, mv: 0, driver: C.driver, body: C.body, hc: C.hc, name: Tr('Özel Faytonun'), remove: false });
     w.bx = undefined; w.trail(true);
-    if (e) e.say(Tr('Faytonunuz kapıda, efendim.'), 3);
-    UI.feed(Tr('🐴 Faytonun kapının önünde seni bekliyor.'));
-    return true;
+    return w;
   },
   coachAway() { if (this.coach) { this.coach.remove = true; this.coach = null; } },
   coachActions(w) {
@@ -325,9 +331,11 @@ const EstateSystems = {
   },
   /* Tahmini yolculuk süresi (oyun dakikası): kuş uçuşu mesafenin yol payıyla */
   coachMins(d) { return dist(this.player.x, this.player.y, d.x, d.y) * 1.3 / CARRIAGE_SPD * MIN_PER_SEC; },
-  rideStart(w, d) {
+  /* o.stage: ücretli posta arabası (js/trainride.js stageStart): yolcu kapalı kabindedir, saldırıda araba durmaz, kırbaç şaklar.
+     o.resume: kayıttan dönüş */
+  rideStart(w, d, o = {}) {
     const P = this.player;
-    if (this.law.level > 0) { UI.feed(Tr('Aranırken arabacın yola çıkmaz!'), 'warn'); return false; }
+    if (this.law.level > 0 && !o.resume) { UI.feed(Tr('Aranırken arabacın yola çıkmaz!'), 'warn'); return false; }
     if (P.carry) { UI.feed(Tr('Omzundaki yükle faytona binemezsin.'), 'warn'); return false; }
     if (P.riding) P.dismount();
     const route = this.haulRoute(w.x, w.y, d.x, d.y, { r: 6 });
@@ -335,11 +343,11 @@ const EstateSystems = {
     let len = 0;
     for (let k = 1; k < pts.length; k++) len += dist(pts[k - 1][0], pts[k - 1][1], pts[k][0], pts[k][1]);
     const h = this.horse;
-    this.ride = { w, d, route: pts, ri: 1, done: 0, len, v: 0, hold: 0, hitT: P.hitT || 0, horse: !!h && !h.dead && !h.rider && dist(h.x, h.y, w.x, w.y) < 500 };
-    P.passenger = w; w.passenger = P; P.vx = P.vy = 0;
-    this.coachSeat();
+    this.ride = { w, d, route: pts, ri: 1, done: 0, len, v: 0, hitT: P.hitT || 0, stage: !!o.stage, late: o.late || 0, horse: !!h && !h.dead && !h.rider && dist(h.x, h.y, w.x, w.y) < (o.stage ? 4000 : 500) };
+    P.passenger = w; w.passenger = P; P.vx = P.vy = 0; P.aiming = P.crouch = false;
+    this.coachSeat(); this.camSnap();
     Audio_.neigh();
-    this.qEvent('coachRide', d);
+    if (!o.stage && !o.resume) this.qEvent('coachRide', d);
     return true;
   },
   /* Yolcu arka koltukta, sürücünün arkasında */
@@ -359,17 +367,21 @@ const EstateSystems = {
   },
   rideTick(dt) {
     const R = this.ride;
-    if (!R) return;
+    if (!R || R.skip) return;
     const P = this.player, w = R.w;
     if (w.remove || !this.ents.includes(w) || this.state !== 'play' || P.hp <= 0) { this.rideEnd(false); return; }
-    if (this.law.level > 0) { UI.feed(Tr('Arabacın kanunu görünce faytonu durdurdu: "İnin, ben bu işe karışmam!"'), 'warn'); this.rideEnd(false); return; }
-    if ((P.hitT || 0) > R.hitT) { UI.feed(Tr('Saldırıya uğradın! Arabacı faytonu durdurdu.'), 'warn'); this.rideEnd(false); return; }
-    // yolu atlamak için onay tuşu basılı tutulur
-    // dokunmatikte Etkileşim düğmesi (ekranda onay tuşu yok)
-    if (Input.down('confirm') || (Input.device === 'touch' && Input.down('interact'))) { R.hold += dt; if (R.hold >= 1) { R.hold = 0; this.rideSkip(); return; } }
-    else R.hold = Math.max(0, R.hold - dt * 3);
+    if (this.law.level > 0) { UI.feed(R.stage ? Tr('Arabacı kanunu görünce arabayı durdurdu: "İnin, ben bu işe karışmam!"') : Tr('Arabacın kanunu görünce faytonu durdurdu: "İnin, ben bu işe karışmam!"'), 'warn'); this.rideEnd(false); return; }
+    if ((P.hitT || 0) > R.hitT && R.stage) { R.hitT = P.hitT; R.fast = 8; if (!(R.sayT > this.t)) { R.sayT = this.t + 12; Bubbles.add(w, Tr('Sıkı tutunun! Deh!'), 2.5); } }
+    else if ((P.hitT || 0) > R.hitT) { UI.feed(Tr('Saldırıya uğradın! Arabacı faytonu durdurdu.'), 'warn'); this.rideEnd(false); return; }
+    // posta arabası yolda tekerlek kırabilir: arabacı onarırken kısa bir mola
+    if (R.late && R.done > R.len * 0.5) {
+      if (R.fixT === undefined) { R.fixT = 9; Bubbles.add(w, Tr('Hooop! Tekerlek gevşedi, bir bakayım.'), 4); }
+      if ((R.fixT -= dt) > 0) { R.v = 0; w.spd = 0; w.mv = 0; this.coachSeat(); return; }
+      R.late = 0;
+    }
     // hızlanarak kalkar, varmadan önce yavaşlar
-    R.v = Math.min(CARRIAGE_SPD, R.v + 55 * dt);
+    R.fast = Math.max(0, (R.fast || 0) - dt);
+    R.v = Math.min(CARRIAGE_SPD * (R.fast ? 1.3 : 1), R.v + 55 * dt);
     const sp = Math.min(R.v, Math.max(22, (R.len - R.done) * 1.1));
     let step = sp * dt;
     while (step > 0 && R.ri < R.route.length) {
@@ -396,18 +408,39 @@ const EstateSystems = {
   },
   /* Yolu atla: kalan yol faytonun hızıyla geçen süre kadar zaman ilerler */
   rideSkip() {
-    const R = this.ride, w = R.w, P = this.player;
-    const mins = Math.max(0, R.len - R.done) / CARRIAGE_SPD * MIN_PER_SEC;
-    UI.fade(() => {
-      if (!this.ride) return;
+    const R = this.ride, w = R && R.w, P = this.player;
+    if (!R || R.skip) return;
+    R.skip = true;
+    const late = R.late, mins = Math.max(0, R.len - R.done) / CARRIAGE_SPD * MIN_PER_SEC + late * 60;
+    // kısa sinematik: araba yolda (js/tale_film.js 'araba'); çizilemiyorsa karartma
+    this.tripCine('araba', { pts: R.route, stage: R.stage, body: w.body, hc: w.hc, driver: w.driver, sub: R.stage ? Tr('Posta Arabası') : Tr('Özel Fayton') }, R.d.n, mins, () => {
+      if (this.ride !== R) return;
       if (mins > 1) { this.advanceClock(mins); this.survivalUpdate(mins, false, true); }
       const end = R.route[R.route.length - 1], pv = R.route[R.route.length - 2] || [end[0] - 1, end[1]];
       w.x = end[0]; w.y = end[1]; w.ang = Math.atan2(end[1] - pv[1], end[0] - pv[0]); w.bx = undefined; w.trail(true);
       R.done = R.len; R.ri = R.route.length;
       this.rideEnd(true);
-      this.cam.x = P.x; this.cam.y = P.y;
+      this.camSnap();
       this.prefetch(true);
-    }, Tr`${R.d.n} yolunda...`);
+      if (late) UI.feed(Tr`Yolda bir tekerlek kırıldı; ${late} saat gecikmeyle vardın.`);
+    });
+  },
+  /* Yolcunun istemi: E basılı tutulunca yol atlanır (trendeki gibi); inmek Seçenekler'de. Dokunmatikte Etkileşim düğmesine basar
+     basmaz inilirdi, yol hiç atlanamazdı */
+  rideInteraction() {
+    const R = this.ride, P = this.player;
+    return { x: P.x, y: P.y, riding: true, label: R.stage ? Tr`Posta Arabası · ${R.d.n}` : Tr`Özel Faytonun · ${R.d.n}`,
+      actions: [{ n: Tr('Yolu Atla'), hold: TRAIN_RIDE.SKIP, e: 1, fn: () => this.rideSkip() }, { n: R.stage ? Tr('Arabadan İn') : Tr('Faytondan İn'), fn: () => this.rideEnd(false) }] };
+  },
+  /* Kayıt: yolculuk sürüyorsa arabanın yeri ve gidilecek yer; yüklenince kalan yol yeniden çizilir */
+  rideSave() {
+    const R = this.ride, w = R && R.w;
+    return R ? { stage: R.stage ? 1 : 0, x: Math.round(w.x), y: Math.round(w.y), ang: +w.ang.toFixed(2), late: R.late, d: { n: R.d.n, x: R.d.x, y: R.d.y, icon: R.d.icon, town: R.d.town } } : null;
+  },
+  rideLoad(s) {
+    if (!s || !s.d) return;
+    if (!s.stage && !(this.carriage && this.carriage.driver)) return;
+    this.rideStart(s.stage ? this.stageAt(s) : this.coachAt(s), s.d, { stage: !!s.stage, late: s.late || 0, resume: true });
   },
   rideEnd(arrived) {
     const R = this.ride, P = this.player;
@@ -424,6 +457,7 @@ const EstateSystems = {
     if (!ok) { const s = this.findSpawnPos(w.x, w.y, 10, 60); if (s) { P.x = s[0]; P.y = s[1]; } }
     P.vx = P.vy = 0;
     const h = this.horse;
+    if (R.stage) { this.stageW = w; w.hired = true; w.leaveT = 0; }   // posta arabası durakta kalır, gözden çıkınca kalkar (stageTick)
     if (R.horse && h && !h.dead && !h.rider) {
       const s = this.findSpawnPos(P.x, P.y, 18, 60);
       if (s) { h.x = s[0]; h.y = s[1]; }
@@ -431,9 +465,9 @@ const EstateSystems = {
     }
     if (arrived) {
       UI.feed(Tr`🐴 Yolculuk bitti: ${R.d.n}.`);
-      this.stat('coachRides', 1);
+      this.stat(R.stage ? 'stageRides' : 'coachRides', 1);
       if (R.d.town) this.qEvent('stage', W.towns.find(t => t.id === R.d.town));
-    } else UI.feed(Tr('Faytondan indin.'));
+    } else UI.feed(R.stage ? Tr('Posta arabasından indin.') : Tr('Faytondan indin.'));
   },
   /* Her kare: hizmetçiler, uşağın karşılaması, seyis, fayton yolculuğu, uzakta kalan fayton */
   estateTick(dt) {
@@ -444,7 +478,7 @@ const EstateSystems = {
       this._estIn = ib;
     }
     if ((this._groomT = (this._groomT || 0) - dt) <= 0) { this._groomT = 1; this.groomTick(); }
-    this.rideTick(dt);
+    this.rideTick(dt); this.stageTick(dt);
     const w = this.coach, P = this.player;
     if (w && !this.ride && (w.remove || dist2(w.x, w.y, P.x, P.y) > 1100 * 1100)) this.coachAway();
   },
@@ -453,7 +487,7 @@ const EstateSystems = {
   saveEstate() { return { estate: this.estate, club: this.club, carriage: this.carriage }; },
   loadEstate(d) {
     this.estate = (d && d.estate) || null; this.club = (d && d.club) || null; this.carriage = (d && d.carriage) || null;
-    this._serv = null; this._manB = null; this.coach = null; this.ride = null;
+    this._serv = null; this._manB = null; this.coach = null; this.ride = null; this.stageW = null;
   },
 };
 

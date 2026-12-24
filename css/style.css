@@ -1129,6 +1129,24 @@ body.fall-faint::after { background: radial-gradient(ellipse, transparent 12%, #
 .pk-chip { position: fixed; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; z-index: 60; pointer-events: none; border: 2px dashed #f4ecd8; box-shadow: 0 2px 3px rgba(0, 0, 0, 0.55); }
 .pk-chip.red { background: #b02a22; } .pk-chip.blue { background: #2a4a9a; } .pk-chip.white { background: #d8d0c0; border-color: #6a5a48; } .pk-chip.green { background: #2a7a3a; }
 .pk-b:hover, .pk-b.pref { border-color: #e0b040; background: rgba(224, 176, 64, 0.15); }
+.pk-b:disabled { opacity: 0.4; cursor: default; }
+.pk-ante { display: inline-flex; align-items: center; gap: 8px; } .pk-ante > span { display: inline-flex; flex-direction: column; align-items: center; min-width: 52px; line-height: 1.1; } .pk-ante small { font-size: 12px; color: #c9b48a; } .pk-ante b { font-size: 18px; color: #ffe8a0; font-weight: normal; }
+body.touch .pk-b { min-height: 42px; min-width: 44px; }
+/* telefon (yatay, alçak ekran): masa solda, düğmeler sağda alt alta; kaydırma yok */
+@media (max-height: 520px) and (min-width: 520px) {
+  .panel.poker, .panel.blackjack { left: 0; top: 0; transform: none; box-sizing: border-box; width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; padding: var(--st) var(--sr) var(--sb) var(--sl); display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(132px, 21vw, 190px); overflow: hidden; }
+  .panel.poker > .p-close, .panel.blackjack > .p-close { right: calc(6px + var(--sr)); top: calc(5px + var(--st)); }
+  .panel.poker .p-head, .panel.blackjack .p-head { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 14px; padding: 7px 60px 5px 16px; min-height: 0; } .panel.poker .p-head::after, .panel.blackjack .p-head::after { display: none; }
+  .panel.poker .p-title, .panel.blackjack .p-title { font-size: 21px; line-height: 1.1; } .panel.poker .p-sub, .panel.blackjack .p-sub { font-size: 14px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .panel.poker .p-foot, .panel.blackjack .p-foot { display: none; }
+  .pk-table, .bj-table { margin: 0 0 8px 10px; padding: 6px 10px; border-width: 4px; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
+  .panel.poker .pk-btns, .panel.blackjack .pk-btns { flex-direction: column; flex-wrap: nowrap; justify-content: flex-end; align-items: stretch; gap: 7px; padding: 0 10px 8px; } .panel.poker .pk-btns .pk-b, .panel.blackjack .pk-btns .pk-b { font-size: 14.5px; padding: 5px 6px; line-height: 1.15; } .pk-ante { justify-content: space-between; gap: 3px; } .pk-ante > span { min-width: 0; } .pk-btns .pk-ante .pk-b { width: 40px; min-width: 0; font-size: 22px !important; }
+  .pk-seat { padding: 3px 6px; } .pk-name { font-size: 14px; line-height: 1.2; } .pk-stack { position: absolute; right: 6px; bottom: 4px; } .pk-act { text-align: left; min-height: 16px; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 48px; } .pk-tell { display: inline; font-size: 11.5px; margin: 0; } .pk-cards { margin: 2px 0; min-height: 36px; }
+  .card.sm { width: 25px; height: 36px; padding: 1px 3px; font-size: 11px; } .card.sm span:last-child { font-size: 12px; line-height: 1; } .pk-say { top: 26px; transform: translate(-50%, 0); z-index: 2; font-size: 12.5px; }
+  .pk-mid { margin: 2px 0; } .pk-pot { font-size: 16px; min-height: 18px; } .pk-mid .bj-msg, .panel.blackjack .bj-msg { font-size: 18px; min-height: 22px; line-height: 1.2; }
+  .pk-me { padding: 3px 8px 5px; } .bj-l { font-size: 15px; margin-bottom: 3px; } .bj-h { margin: 0; } .bj-c { justify-content: center; min-height: 72px; } .panel.poker .card:not(.sm), .panel.blackjack .card { width: clamp(44px, 14vh, 58px); height: clamp(60px, 20vh, 82px); font-size: 17px; padding: 3px 6px; } .panel.poker .card:not(.sm) span:last-child, .panel.blackjack .card span:last-child { font-size: 20px; line-height: 1; }
+  .pk-slot.sel { transform: translateY(-8px); }
+}
 @media (max-width: 560px) { .pk-opps { grid-template-columns: 1fr; } .card { width: 50px; height: 72px; font-size: 16px; } .pk-hand { gap: 5px; } }
 .panel.lockpick { width: min(520px, 94vw); }
 .lp-pins { display: flex; justify-content: center; gap: 12px; margin: 22px 0 6px; }
@@ -2310,6 +2328,7 @@ body.counter-on #hud-br, body.counter-on #hud-help, body.counter-on #hud-biz, bo
 .ct-s { display: flex; gap: 14px; font-size: 15px; white-space: nowrap; } .ct-s .ic { width: 15px; height: 15px; vertical-align: -2px; margin-right: 4px; } .ct-q { color: #f0cc60; }
 .ct-bar { height: 5px; background: rgba(239, 230, 210, .14); margin: 9px 0 10px; } .ct-bar i { display: block; height: 100%; background: #8ab85a; transform-origin: left; transform: scaleX(0); } .ct-bar i.mid { background: #d8a83a; } .ct-bar i.low { background: #d2513e; }
 .ct-l { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 7px; } .ct-p { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 6px; font: inherit; font-size: 13.5px; line-height: 1.15; color: #efe4cc; background: rgba(201, 164, 92, .09); border: 1px solid var(--brass-faint); cursor: pointer; text-align: center; } .ct-p:hover, .ct-p.on { background: rgba(142, 27, 18, .7); border-color: var(--brass-hi); } .ct-p .ic { width: 32px; height: 32px; } .ct-p small { color: #d8c08a; font-size: 12px; } .ct-p.out { opacity: .42; } .ct-p kbd { position: absolute; left: 4px; top: 4px; min-width: 18px; height: 18px; font: 700 12px/18px Arial, sans-serif; background: #f7f2e7; color: #17110c; border-radius: 3px; text-align: center; }
+.ct-t { margin-left: 10px; font: inherit; font-size: 14.5px; color: #f4ead2; background: rgba(201, 164, 92, .16); border: 1px solid var(--brass); padding: 4px 12px; cursor: pointer; vertical-align: middle; white-space: nowrap; } .ct-t:hover { background: rgba(142, 27, 18, .7); } .ct-t .ic { width: 16px; height: 16px; vertical-align: -3px; } body.touch .ct-t { min-height: 40px; min-width: 96px; }
 .ct-x { margin-top: 9px; font: inherit; font-size: 14.5px; color: #e8dcc4; background: none; border: 1px solid var(--brass-faint); padding: 3px 12px; cursor: pointer; }
 body.touch .ct-p kbd { display: none; }
 

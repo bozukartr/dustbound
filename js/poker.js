@@ -324,6 +324,8 @@ Object.assign(UI, {
       delay += 70;
     }
   },
+  /* bahis ya da giriş parası: − tutar + (fare ve parmak; klavyede ◀ ▶) */
+  betStep(n, v, lo, hi) { return `<span class="pk-ante"><button type="button" class="pk-b" data-n="-1" aria-label="−"${lo ? '' : ' disabled'}>−</button><span><small>${n}</small><b>${v}</b></span><button type="button" class="pk-b" data-n="1" aria-label="+"${hi ? '' : ' disabled'}>+</button></span>`; },
   openPoker(b) {
     const P = G.player, table = G.pokerTable(b), AN = Poker.antes(b);
     if (!table.opps.length) { this.feed(Tr('Masada oynayacak kimse kalmadı. Yarın yine gel.'), 'warn'); return; }
@@ -344,7 +346,8 @@ Object.assign(UI, {
         if (Poker.canRaise(st)) b.push(['raise', G_('alt') + ' ' + (st.cur ? Tr`Artır (${fmtMoney((tc + size) / 100)})` : Tr`Bahis (${fmtMoney(size / 100)})`)]);
         b.push(['fold', G_('alt2') + ' ' + Tr('Çekil')], ['leave', G_('back') + ' ' + Tr('Çekil ve Kalk')]);
       } else if (me.folded) b.push(['leave', G_('back') + ' ' + Tr('Kalk')]);
-      return b.map(([a, t, c]) => `<button class="pk-b ${c || ''}" data-a="${a}">${t}</button>`).join('');
+      const k = AN.indexOf(st.ante);
+      return (st.phase === 'idle' ? this.betStep(Tr('Giriş'), fmtMoney(st.ante / 100), k > 0, k < AN.length - 1) : '') + b.map(([a, t, c]) => `<button class="pk-b ${c || ''}" data-a="${a}">${t}</button>`).join('');
     };
     const draw = () => {
       const me = st.seats[0], cur = Poker.toAct(st), perk = G.hasPerk('gambler'), inHand = st.phase !== 'idle';
@@ -360,7 +363,7 @@ Object.assign(UI, {
       }).join('');
       const pick_ = st.phase === 'draw' && !me.folded;
       const mine = me.hand.map((c, i) => `<div class="pk-slot ${pick_ ? 'pickable' : ''} ${st.sel.has(i) ? 'sel' : ''} ${pick_ && st.cursor === i ? 'cur' : ''}" data-i="${i}">${card(c)}</div>`).join('');
-      el.innerHTML = `<div class="p-head"><div class="p-title">${Tr`Poker`}</div><div class="p-sub">${Tr`Beş kart çekmeli · Cüzdan: ${fmtMoney(P.money)} · Giriş: ${st.phase === 'idle' ? '◀ ' + fmtMoney(st.ante / 100) + ' ▶' : fmtMoney(st.ante / 100)}`}</div></div>
+      el.innerHTML = `<div class="p-head"><div class="p-title">${Tr`Poker`}</div><div class="p-sub">${Tr`Beş kart çekmeli · Cüzdan: ${fmtMoney(P.money)} · Giriş: ${fmtMoney(st.ante / 100)}`}</div></div>
         <div class="pk-table"><div class="pk-opps">${opps}</div>
         <div class="pk-mid"><div class="pk-pot">${st.phase === 'idle' ? (st.lastPot ? '' : Tr`Masaya oturmak için en az ${fmtMoney(Poker.minStack(st.ante) / 100)} gerekir.`) : Tr`Pot: ${fmtMoney(st.pot / 100)}`}</div><div class="bj-msg">${st.msg || (pick_ ? Tr`Değiştireceğin kartları seç (en fazla ${POKER_MAXDRAW})` : cur > 0 ? Tr`${st.seats[cur].name} düşünüyor…` : '')}</div></div>
         <div class="pk-me ${cur === 0 ? 'turn' : ''} ${me.folded && inHand ? 'folded' : ''} ${me.win ? 'win' : ''}"><div class="bj-l">${Tr`Sen`}${st.btn === 0 ? ' <i class="pk-dealer">D</i>' : ''}${me.hand.length ? ' · ' + Poker.handName(me.hand) : ''}${me.act && inHand ? ' · ' + me.act : ''}</div><div class="bj-c pk-hand">${mine}</div></div></div>
@@ -399,9 +402,8 @@ Object.assign(UI, {
       if (m.born >= this.frame - 1) { if (dirty) draw(); return; }
       if (I.pressed('back')) { leave(); return; }
       if (st.phase === 'idle') {
-        const k = AN.indexOf(st.ante);
-        if (I.nav('left', dt) && k > 0) { st.ante = AN[k - 1]; dirty = true; }
-        if (I.nav('right', dt) && k < AN.length - 1) { st.ante = AN[k + 1]; dirty = true; }
+        if (I.nav('left', dt)) ante(-1);
+        if (I.nav('right', dt)) ante(1);
         if (I.pressed('confirm')) { deal(); return; }
       } else if (st.phase === 'draw' && !st.seats[0].folded) {
         if (I.nav('left', dt)) { st.cursor = (st.cursor + 4) % 5; dirty = true; }
@@ -415,6 +417,7 @@ Object.assign(UI, {
       }
       if (dirty) draw();
     };
+    const ante = (d) => { const v = AN[AN.indexOf(st.ante) + d]; if (st.phase === 'idle' && v) { st.ante = v; Audio_.ui('move'); draw(); } };
     const toggle = (i) => {
       if (st.sel.has(i)) st.sel.delete(i);
       else if (st.sel.size < POKER_MAXDRAW) st.sel.add(i);
@@ -422,6 +425,8 @@ Object.assign(UI, {
       st.cursor = i; Audio_.ui('move'); draw();
     };
     el.addEventListener('click', (e) => {
+      const bs = e.target.closest('[data-n]');
+      if (bs) { ante(+bs.dataset.n); return; }
       const btn = e.target.closest('[data-a]');
       if (btn) { doAct(btn.dataset.a); return; }
       const slot = e.target.closest('.pk-slot.pickable');

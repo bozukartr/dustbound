@@ -1065,7 +1065,7 @@ const GameSystems = {
     const staff = b.staffNpc && !b.staffNpc.dead && !b.staffNpc.remove ? b.staffNpc : null;
     const counter = (label) => {
       const oz = this.bizOf(b);
-      if (oz && !oz.fin && b.staff) return { label, acts: [{ hintId: 'counter.own', n: staff ? Tr`${staff.name} ile Konuş` : Tr('Dükkânına Bak'), fn: () => U.openBuilding(b) }, { n: Tr('Tezgâha Geç'), fn: () => this.counterStart(oz, b) }, { n: Tr('İşletme Defteri'), fn: () => U.openFirm(oz) }] };
+      if (oz && !oz.fin && b.staff) return { label, acts: [{ hintId: 'counter.own', n: staff ? Tr`${staff.name} ile Konuş` : Tr('Dükkânına Bak'), fn: () => U.openBuilding(b) }, { n: Tr('Tezgâha Geç'), fn: () => this.counterStart(oz, b) }, { n: this.bizOpenAt(oz) ? Tr('Dükkânı Kapat') : Tr('Dükkânı Aç'), fn: () => this.bizSet(oz, !this.bizOpenAt(oz)) }, { n: Tr('İşletme Defteri'), fn: () => U.openFirm(oz) }] };
       if (staff || !b.staff) return { label, acts: [{ hintId: 'counter.' + b.type, n: staff ? Tr`${staff.name} ile Konuş` : Tr('Hizmet Al'), fn: () => U.openBuilding(b) }] };
       const acts = [{ n: Tr('Tezgahta kimse yok'), fn: () => UI.feed(Tr('Tezgahın arkasında kimse yok.')) }];
       if (b.def.svc.includes('rob') && !this.bizOf(b)) acts.push({ n: Tr('Kasayı Boşalt'), fn: () => U.robStore(b, true) });
@@ -1254,7 +1254,8 @@ const GameSystems = {
      işletmecisi tutulmuş) ya da kasabası yüklü olmayan yapıda yalnızca saatler */
   isOpen(b) {
     if (!this.shopHours(b) || this.taleShut(b)) return false;
-    return !this.keeperRun(b) || !!b.kOpen;
+    const own = this.bizOf(b);
+    return !this.keeperRun(b) || !!b.kOpen || !!(own && own.man && own.man.o);   // kendi dükkânını sahibi gelmeden de açabilirsin (js/bizcore.js bizSet)
   },
   /* Dükkânı sahibi açıp kapatıyor mu: sahibi (kasabanın sakini) kim; yoksa null. Saniyede bir yenilenir */
   keeperRun(b) {
@@ -1277,6 +1278,8 @@ const GameSystems = {
     }
     return false;
   },
+  /* Kapanmış kendi dükkânı: kapı yalnız sen önündeyken (elinde anahtarla) açılır, başkasına kilitlidir */
+  ownKey(b) { const P = this.player; return !!P && !P.dead && (this.insideB === b || dist2(P.x, P.y, b.door.x, b.door.y) < 44 * 44); },
   doorOpen(b) {
     if (!b) return true;
     if (this.insideB === b || (b.def && b.def.ruin)) return true;   // harabenin kapısı menteşesinden sarkıyor
@@ -1291,6 +1294,7 @@ const GameSystems = {
     if (b.type === 'mansion') return !!this.estate;   // malikane yalnızca sahibine
     if (b.type === 'club') return !!this.club || this.heirGuest();   // kulüp yalnızca üyelere (ve Bay Ashcombe'a yadigâr getirene)
     if (b.def.lock) return false;
+    if (this.bizOf(b) && this.ownKey(b)) return true;   // kendi dükkânının anahtarı sende: saat kaç olursa olsun girersin
     if (b.kOpen && this.keeperRun(b)) return true;   // kapanışta sahibi içeriden çıkıp kilitleyene dek kapı açık (js/systems.js townStaff)
     return this.isOpen(b);
   },
@@ -2277,7 +2281,7 @@ const GameSystems = {
         // oda tutulur, saloonda içki alınır. Sabah sahibi işe gelince görevi ona bırakıp çekilir
         const keeperIn = !kr || (kr.inside === b && !kr.ent), shift = open && !!kr && !keeperIn && ALWAYS_OPEN.has(b.type);
         if (alive(b.staffNpc) && b.staffNpc.nightClerk && keeperIn && this.insideB !== b) { b.staffNpc.remove = true; b.staffNpc = null; }
-        if (open && !alive(b.staffNpc) && b.staffDead !== day && (keeperIn || shift) && !(this.counter && this.counter.b === b)) {
+        if (open && !alive(b.staffNpc) && b.staffDead !== day && (keeperIn || shift) && !this.bizAfterHours(z) && !(this.counter && this.counter.b === b)) {
           const role = b.type === 'sheriff' ? 'law' : 'clerk', own = kr && keeperIn;
           const staff = b.type === 'sheriff' ? this.identity(this.sheriffId(t)) : own ? kr : mg;
           const n = new NPC(b.staff.x, b.staff.y, role, { state: 'static', home: { x: b.staff.x, y: b.staff.y, r: 6 }, money: rnd(1, 4), look: staff?.look, name: staff?.name });
@@ -2496,7 +2500,7 @@ const GameSystems = {
     if (scan && (P.passenger || P.carry || P.riding)) return null;
     // faytonda yolcuyken: yalnızca inmek
     if (P.passenger && this.trainRide) return this.trainRideInteraction();   // trende: E basılı tutulunca yol atlanır (js/trainride.js)
-    if (P.passenger) return this.ride ? { x: P.x, y: P.y, riding: true, label: Tr`Özel Faytonun · ${this.ride.d.n}`, actions: [{ n: Tr('Faytondan İn'), fn: () => this.rideEnd(false) }] } : null;
+    if (P.passenger) return this.ride && !this.ride.skip ? this.rideInteraction() : null;   // faytonda, posta arabasında (js/estate.js)
     const cands = [], R = scan || 0;
     let ck = null;   // adayın anahtarı (tarama kipinde belirteç aynı şeye bağlı kalır)
     const add = (x, y, label, actions, pri = 0, alt = null) => {

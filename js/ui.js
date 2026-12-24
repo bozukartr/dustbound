@@ -217,7 +217,7 @@ const UI = {
     let m;
     const render = () => {
       // Yenilemede satırı imlecin altında tut. Sekme değişince focusEl zaten temizlenir.
-      const oldList = spec.wallet && m.focusEl?.closest('.p-list');
+      const oldList = m.focusEl?.closest('.p-list');
       const rowY = oldList ? m.focusEl.getBoundingClientRect().top - oldList.getBoundingClientRect().top : null;
       const focusKey = oldList ? m.items[m.focusEl.dataset.i]?.focusKey : null;
       const items = spec.build ? spec.build(m) : spec.items;
@@ -923,13 +923,12 @@ const UI = {
     if (P.rope && !shown) { lines.push(`<div class="prompt dim">${I.glyph('fire')}<span>${Tr('Kementi Bırak')}</span></div>`); tl.push(lines[lines.length - 1]); }
     if (P.aiming && P.isArmed && !P.deadeye && P.de > 12) lines.push(`<div class="prompt dim">${I.glyph('deadeye')}<span>${Tr('Odak')}</span></div>`);
     if (P.riding) lines.push(`<div class="prompt dim">${I.glyph('sprint')}<span>${P.riding.motor ? Tr('Hızlan') : Tr`Dörtnala`}</span></div>`);
-    // faytonda: onay tuşu basılı tutulunca yol atlanır (halka dolar)
+    // faytonda ve posta arabasında: kalan yol
     const R = G.ride;
     if (P.passenger && R) {
-      const left = Math.max(0, R.len - R.done) / CARRIAGE_SPD * MIN_PER_SEC, hp = Math.min(1, R.hold);
-      lines.push(`<div class="prompt ${hp > 0 ? 'holding' : ''}" style="--p:${hp.toFixed(2)}">${I.glyph(I.device === 'touch' ? 'interact' : 'confirm')}<span>${Tr`Yolu Atla <em>(basılı tut)</em>`}</span></div>`);
+      const left = Math.max(0, R.len - R.done) / CARRIAGE_SPD * MIN_PER_SEC;
       lines.push(`<div class="prompt dim"><span>${left >= 60 ? Tr`Kalan yol: ~${Math.round(left / 6) / 10} sa` : Tr`Kalan yol: ~${Math.max(1, Math.round(left))} dk`}</span></div>`);
-      tl.push(...lines.slice(-2));
+      tl.push(lines[lines.length - 1]);
     }
     // trende: kalan yol (js/trainride.js)
     const TRd = G.trainRide;
@@ -3016,7 +3015,8 @@ const UI = {
       title: b.name, sub: () => Tr`${sub ? sub.n + ' • ' : ''}${G.timeStr()}`, wallet: true, cls: 'building',
       build: () => {
         const it = [];
-        const closed = !G.shopHours(b);
+        const closed = !G.shopHours(b), oz = G.bizOf(b);
+        if (closed && oz && !b.shut) return this.bizItems(b, oz);   // kapalı kendi dükkânın: kasa, defter, açma
         if (closed) {
           it.push({ html: `<p class="closed">${G.shopNotice(b)}</p>` });
           if (G.insideB === b && G.closingForGuest(b))
@@ -3484,8 +3484,8 @@ const UI = {
     this.menu({
       title: Tr('Sandık'), cls: 'shop', tabs: [Tr('Çantadan Koy'), Tr('Sandıktan Al')],
       build: (m) => {
-        if (m.tab === 0) return Object.keys(P.inv).filter(id => id !== 'canteen').map(id => ({ icon: Icons.item(id), label: ITEMS[id].n, right: Tr`x${P.inv[id]} <small>[sandık ${G.stash[id] || 0}]</small>`, fn: () => { P.removeItem(id, 1); G.stash[id] = (G.stash[id] || 0) + 1; } }));
-        return Object.keys(G.stash).filter(id => G.stash[id] > 0).map(id => ({ icon: Icons.item(id), label: ITEMS[id].n, right: `x${G.stash[id]}`, fn: () => { if (P.addItem(id, 1, true)) { G.stash[id]--; if (!G.stash[id]) delete G.stash[id]; } else this.feed(Tr('Çantada yer yok.'), 'warn'); } }));
+        if (m.tab === 0) return Object.keys(P.inv).filter(id => id !== 'canteen').map(id => ({ focusKey: id, icon: Icons.item(id), label: ITEMS[id].n, right: Tr`x${P.inv[id]} <small>[sandık ${G.stash[id] || 0}]</small>`, fn: () => { P.removeItem(id, 1); G.stash[id] = (G.stash[id] || 0) + 1; } }));
+        return Object.keys(G.stash).filter(id => G.stash[id] > 0).map(id => ({ focusKey: id, icon: Icons.item(id), label: ITEMS[id].n, right: `x${G.stash[id]}`, fn: () => { if (P.addItem(id, 1, true)) { G.stash[id]--; if (!G.stash[id]) delete G.stash[id]; } else this.feed(Tr('Çantada yer yok.'), 'warn'); } }));
       },
       empty: Tr('Boş.'),
     });
@@ -3567,25 +3567,13 @@ const UI = {
       build: () => dests.map(t => {
         const d = dist(here.cx, here.cy, t.cx, t.cy);
         const pr = G.stagePrice(here, t);
-        const hrs = Math.max(2, Math.round(d / 2600));
+        const hrs = Math.max(1, Math.round(d * 1.3 / CARRIAGE_SPD * MIN_PER_SEC / 60));
         return { icon: '🐴', label: t.n + (G.visited.has(t.id) ? '' : Tr(' (yeni)')), right: Tr`${fmtMoney(pr)} • ${hrs} sa`, fn: () => {
           if (G.law.level > 0) { this.feed(Tr('Aranırken arabacı seni almaz!'), 'warn'); return; }
           if (!G.spend(pr)) return;
           this.closeAll();
-          const late = chance(0.15) ? rndi(1, 3) : 0;
-          this.fade(() => {
-            G.advanceClock((hrs + late) * 60);
-            G.survivalUpdate((hrs + late) * 60, false, true);
-            if (P.riding) P.dismount();
-            const st = t.buildings.find(x => x.type === 'post') || t.buildings.find(x => x.type === 'stable');
-            if (st) { P.x = st.door.x; P.y = st.door.y + 14; } else { P.x = t.spawn.x; P.y = t.spawn.y; }
-            if (G.horse && !G.horse.dead) { G.horseBeside(G.horse, P.x, P.y); G.horse.state = 'idle'; }
-            G.cam.x = P.x; G.cam.y = P.y;
-            G.stat('stageRides', 1);
-            G.prefetch(true);
-            G.qEvent('stage', t);
-            if (late) this.feed(Tr`Yolda bir tekerlek kırıldı; ${late} saat gecikmeyle vardın.`);
-          }, Tr`${t.n} yolunda...`);
+          // araba durakta bekler: yol gerçekten alınır, basılı tutulunca kısa sinematikle varılır (js/trainride.js)
+          this.fade(() => G.stageStart(here, t), Tr`${t.n} arabasına biniliyor...`);
         } };
       }),
       empty: Tr('Buradan kalkan bir sefer yok.'),
@@ -3740,6 +3728,8 @@ const UI = {
     it.push({ icon: Icons.glyph('book', '#efe6d2'), label: Tr('İşletme Defteri') + (ask ? ` <span class="st-mid">${Tr`(${ask} karar bekliyor)`}</span>` : ''), fn: () => this.openFirm(z) });
     const why = G.insideB === b ? G.counterWhy(z, b) : Tr('Önce dükkâna gir.');
     it.push({ icon: Icons.glyph('talk', '#efe6d2'), label: Tr('Tezgâha Geç'), disabled: !!why, why, fn: () => G.counterStart(z, b) });
+    const op = G.bizOpenAt(z);
+    it.push({ icon: Icons.glyph('door', '#efe6d2'), label: op ? Tr('Dükkânı Kapat') : Tr('Dükkânı Aç'), right: op ? '' : Tr`açılış ${pad2(z.hrs[0])}:00`, fn: () => G.bizSet(z, !op) });
     const dl = G.deliverables(b);
     if (dl.length) it.push({ icon: '📦', label: Tr`Mal Teslim Et (${dl.length})`, fn: () => G.deliverGoods(b) });
     if (G.insideB === b) {
@@ -3986,12 +3976,17 @@ const UI = {
     const newDeck = () => { const d = []; for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) d.push({ r, s }); for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } return d; };
     const val = h => { let v = 0, a = 0; for (const c of h) { const x = c.r > 10 ? 10 : c.r; v += x === 1 ? 11 : x; if (x === 1) a++; } while (v > 21 && a) { v -= 10; a--; } return v; };
     const card = (c, hide) => hide ? '<div class="card back"></div>' : `<div class="card ${c.s % 2 ? 'red' : ''}"><span>${['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][c.r]}</span><span>${'♠♥♣♦'[c.s]}</span></div>`;
+    const bets = [0.1, 0.25, 0.5, 1], B = (a, t, c = '', dis) => `<button type="button" class="pk-b ${c}" data-a="${a}"${dis ? ' disabled' : ''}>${t}</button>`;
+    const btns = () => st.phase === 'bet'
+      ? this.betStep(Tr('Bahis'), fmtMoney(st.bet), st.bet > bets[0], st.bet < bets[3]) + B('deal', Tr('Dağıt'), 'pref') + B('leave', Tr('Kalk'))
+      : B('hit', Tr('Kart Çek'), 'pref') + B('stand', Tr('Dur')) + B('dbl', Tr('İkiye Katla'), '', st.ph.length !== 2 || P.money < st.bet);
     const draw = () => {
       const pv = val(st.ph), dv = val(st.dh);
       el.innerHTML = `<div class="p-head"><div class="p-title">${Tr`Yirmi Bir`}</div><div class="p-sub">${Tr`Cüzdan: ${fmtMoney(P.money)} • Bahis: ${fmtMoney(st.bet)}`}</div></div>
         <div class="bj-table"><div class="bj-h"><div class="bj-l">${Tr`Krupiye ${st.phase === 'play' ? '' : '(' + dv + ')'}`}</div><div class="bj-c">${st.dh.map((c, i) => card(c, st.phase === 'play' && i === 1)).join('')}</div></div>
         <div class="bj-msg">${st.msg}</div>
         <div class="bj-h"><div class="bj-l">${Tr`Sen (${pv})`}</div><div class="bj-c">${st.ph.map(c => card(c)).join('')}</div></div></div>
+        <div class="pk-btns">${btns()}</div>
         <div class="p-foot">${Tr`${st.phase === 'play' ? Tr`${Input.glyph('confirm')} Kart Çek &nbsp; ${Input.glyph('alt')} Dur &nbsp; ${Input.glyph('alt2')} İkiye Katla` : Tr`◀ ▶ Bahis &nbsp; ${Input.glyph('confirm')} Dağıt`} &nbsp; ${Input.glyph('back')} Kalk`}</div>`;
     };
     const finish = () => {
@@ -4013,10 +4008,18 @@ const UI = {
       if (m.born >= this.frame - 1) return;
       if (I.pressed('back')) { this.pop(m); return; }
       if (st.phase === 'bet') {
-        const bets = [0.1, 0.25, 0.5, 1];
-        if (I.nav('left', dt)) { st.bet = bets[Math.max(0, bets.indexOf(st.bet) - 1)]; draw(); }
-        if (I.nav('right', dt)) { st.bet = bets[Math.min(3, bets.indexOf(st.bet) + 1)]; draw(); }
-        if (I.pressed('confirm')) {
+        if (I.nav('left', dt)) act('n', -1);
+        if (I.nav('right', dt)) act('n', 1);
+        if (I.pressed('confirm')) act('deal');
+      } else if (I.pressed('confirm')) act('hit');
+      else if (I.pressed('alt')) act('stand');
+      else if (I.pressed('alt2')) act('dbl');
+    };
+    const act = (a, d) => {
+      if (a === 'leave') { this.pop(m); return; }
+      if (st.phase === 'bet') {
+        if (a === 'n') { st.bet = bets[clamp(bets.indexOf(st.bet) + d, 0, 3)]; draw(); }
+        else if (a === 'deal') {
           if (P.money < st.bet) { this.feed(Tr('Yeterli paran yok.'), 'warn'); return; }
           P.money -= st.bet;
           if (st.deck.length < 15) st.deck = newDeck();
@@ -4026,14 +4029,15 @@ const UI = {
           Audio_.ui('pick');
           if (val(st.ph) === 21) finish(); else draw();
         }
-      } else {
-        if (I.pressed('confirm')) { st.ph.push(st.deck.pop()); Audio_.ui('pick'); if (val(st.ph) > 21) finish(); else draw(); }
-        else if (I.pressed('alt')) finish();
-        else if (I.pressed('alt2') && st.ph.length === 2 && P.money >= st.bet) { P.money -= st.bet; st.bet *= 2; st.ph.push(st.deck.pop()); finish(); st.bet /= 2; }
-      }
+      } else if (a === 'hit') { st.ph.push(st.deck.pop()); Audio_.ui('pick'); if (val(st.ph) > 21) finish(); else draw(); }
+      else if (a === 'stand') finish();
+      else if (a === 'dbl' && st.ph.length === 2 && P.money >= st.bet) { P.money -= st.bet; st.bet *= 2; st.ph.push(st.deck.pop()); finish(); st.bet /= 2; draw(); }
     };
-    // bahis aşamasında masaya tıklamak kâğıt dağıtır (bir sonraki karede onay tuşu gibi); ✕ ve tuş simgeleri kendi işini yapar
-    el.addEventListener('click', (e) => { if (st.phase === 'bet' && !(e.target.closest && e.target.closest('[data-act]'))) Input.tapAction('confirm'); });
+    // düğmeler; bahis aşamasında masaya tıklamak kâğıt dağıtır. ✕ ve tuş simgeleri kendi işini yapar
+    el.addEventListener('click', (e) => {
+      const n = e.target.closest('[data-n]'), b = e.target.closest('[data-a]');
+      if (n) act('n', +n.dataset.n); else if (b) act(b.dataset.a); else if (st.phase === 'bet' && e.target.closest('.bj-table')) act('deal');
+    });
     draw();
     this.push(m);
   },

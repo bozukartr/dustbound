@@ -99,5 +99,19 @@ module.exports = {
       t.eq(after.label, before.label, 'Yeni siparişlerin eklenmesi seçimi kaydırmadı');
       t.near(after.y, before.y, 1, 'Giysi aynı yerde');
     });
+
+    await t.step('Ev sandığında da: art arda koyup alırken satır imlecin altında kalır, biten eşyanın yerine sıradaki gelir', async () => {
+      await p.evaluate(() => { UI.closeAll(); const P = G.player, ids = Object.keys(ITEMS).filter(id => id !== 'canteen' && !ITEMS[id].heir).slice(0, 26); P.inv = {}; G.stash = {}; for (const id of ids) P.inv[id] = 4; window.IDS = ids; UI.openStash(); });
+      for (const tab of [0, 1]) {
+        const q = await p.evaluate((tab) => { const m = UI.top(); if (tab) { for (const id of IDS) G.stash[id] = 4; G.player.inv = {}; m.tab = 1; m.focusEl = null; m.render(); m.focusFirst(); } const row = m.el.querySelector('[data-i="17"]'); row.scrollIntoView({ block: 'center' }); const r = row.getBoundingClientRect(), l = m.el.querySelector('.p-list'); return { x: r.left + 54, y: r.top + r.height / 2, s: l.scrollTop, over: l.scrollHeight - l.clientHeight, id: m.items[17].focusKey }; }, tab);
+        t.ok(q.s > 20 && q.over > 60, 'uzun liste kaydırılmış', q); await p.mouse.move(2, 2); await p.mouse.move(q.x, q.y);
+        for (let i = 1; i <= 4; i++) {
+          await p.mouse.click(q.x, q.y);
+          const a = await p.evaluate(([id, y]) => { const m = UI.top(), r = m.focusEl.getBoundingClientRect(); return { on: r.top <= y && r.bottom >= y, key: m.items[m.focusEl.dataset.i].focusKey, s: m.el.querySelector('.p-list').scrollTop, bag: G.player.inv[id] || 0, st: G.stash[id] || 0 }; }, [q.id, q.y]);
+          t.ok(a.on, 'seçili satır imlecin altında', a); t.near(a.s, q.s, 1, 'liste kaymadı'); t.eq(tab ? a.bag : a.st, i, 'eşya taşındı: ' + JSON.stringify([q, a])); t.eq(a.key === q.id, i < 4, 'bitene dek aynı eşya');
+        }
+      }
+      await p.evaluate(() => UI.closeAll());
+    });
   },
 };

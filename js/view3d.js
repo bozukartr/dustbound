@@ -2547,7 +2547,7 @@
       vis.push(e);
     }
     if (P.riding && !FM) vis.push(P.riding);
-    if (!FM && !(P.passenger && P.passenger.ride)) vis.push(P);   // trendeki yolcu vagonun içinde (js/trainride.js)
+    if (!FM && !(P.passenger && (P.passenger.ride || P.passenger.stage))) vis.push(P);   // trendeki yolcu vagonun, posta arabasındaki kabinin içinde (js/trainride.js)
     for (const gh of Juice.ghosts || []) if (near(gh)) vis.push(gh);
     capture(g, vis, x0, y0);
     S.nearFn = (x, y, pad) => inV(x, y, mx, my, VR + pad);
