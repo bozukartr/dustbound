@@ -258,6 +258,8 @@ function build() {
     SECTOR_LV: D.SECTOR_LV.map(L => ({ n: nm(L.n), min: L.min, inc: L.inc, goods: L.goods, offer: L.offer })),
     INF_LV: D.INF_LV.map(L => ({ n: nm(L.n), min: L.min })),
     GUARD_MAX: D.GUARD_MAX,
+    // gece de açık yapılar; öbür dükkânlar 06–22 arası, sahibinin gelişine göre (js/systems.js shopHours, js/townlife.js personalDay)
+    OPEN24: [...constOf('js/systems.js', 'ALWAYS_OPEN')], SHOP_HOURS: [6, 22],
     PAYROLL: pick(D.PAYROLL, ['lv', 'sign', 'wage']),
     BRIBE: pick(D.BRIBE, ['reformYear', 'reform', 'taintYrs']),
     BANK: { honor: D.BANK.honor, runDays: D.BANK.runDays, rates: D.BANK.rates.map(r => r.r) },
