@@ -35,7 +35,7 @@ function loadData() {
     'CARRIAGE_WAGE', 'BUILD_TIERS', 'HOME_TYPES', 'HOME_ADDONS', 'DEED_PRICE', 'HOME_FINE', 'GOODS', 'BIZ', 'WAGON_PRICE', 'WAGON_CAP', 'CANTEEN_MAX',
     'BUILD_DAYS', 'CAR_PRICE', 'CAR_YEAR', 'SECTOR_LV', 'OIL', 'INF_LV', 'BRIBE', 'PAYROLL', 'GUARD_MAX', 'BANK', 'ACHIEVEMENTS', 'SKILLS',
     'BACKGROUNDS', 'DIFFICULTIES', 'LIFE_PACES', 'RECIPES', 'START_YEAR', 'START_AGE', 'DEV_END_YEAR', 'REGIONS',
-    'LEGEND_WHEN', 'LEGENDS', 'LEGEND_FISH', 'TAILOR', 'SATCHEL', 'SADDLE'];
+    'LEGEND_WHEN', 'LEGENDS', 'LEGEND_FISH', 'TAILOR', 'SATCHEL', 'SADDLE', 'FIRM_LV', 'BIZ_TIERS'];
   vm.runInContext(['js/data.js', 'js/bizdata.js', 'js/bizcore.js'].map(f => read(f).replace(/^'use strict';/, '')).join('\n;\n') + `\n;globalThis.__D = { ${names.join(', ')}, PRODS, BIZ_T, BizCore };`, ctx, { filename: 'data.js' });
   return ctx.__D;
 }
@@ -102,6 +102,37 @@ function gatherables() {
   return { gather, ore: [m[3], m[2], m[1]] };
 }
 
+/* tuşlar (js/input.js): değiştirilebilir eylemler, varsayılan klavye ve kol; wiki'deki etkileşimli klavye bunu gösterir */
+function keyTables() {
+  const src = read('js/input.js'), i = src.indexOf('const PS = {'), j = src.indexOf('const FIXED_KB = ');
+  if (i < 0 || j < 0) throw new Error('js/input.js: tuş tabloları bulunamadı');
+  const ctx = {}; vm.createContext(ctx);
+  vm.runInContext(src.slice(i, j) + ';this.T = { PS, GAME_ACTIONS, DEFAULT_KB, DEFAULT_PAD };', ctx);
+  const { PS, GAME_ACTIONS, DEFAULT_KB, DEFAULT_PAD } = ctx.T, padName = Object.fromEntries(Object.entries(PS).map(([k, v]) => [v, k]));
+  return GAME_ACTIONS.filter(a => !/^zoom/.test(a.id)).map(a => ({ id: a.id, n: a.n, kb: DEFAULT_KB[a.id] || [], pad: DEFAULT_PAD[a.id] == null ? null : padName[DEFAULT_PAD[a.id]] }));
+}
+
+/* ilerledikçe açılanlar (js/unlocks.js): ad, koşul ve ne açıldığı, iki dilde (Tr anahtarı sözlükten) */
+function unlockTable(D, look) {
+  const src = read('js/unlocks.js'), i = src.indexOf('const UNLOCKS = {'), j = src.indexOf('const UnlockSystems = ');
+  if (i < 0 || j < 0) throw new Error('js/unlocks.js: UNLOCKS bulunamadı');
+  const money = (v) => '$' + v;
+  const run = (lang) => {
+    const Tr = (s, ...a) => {
+      const key = Array.isArray(s) ? s.reduce((k, p, n) => k + (n ? '{' + (n - 1) + '}' : '') + p, '') : s, out = lang === 'en' ? look(key) : key;
+      return out.replace(/\{(\d+):([^|}]*)\|([^}]*)\}/g, (m, n, one, many) => (+a[n] === 1 ? one : many)).replace(/\{(\d+)\}/g, (m, n) => (a[n] !== undefined ? a[n] : m));
+    };
+    const loc = (o) => (Array.isArray(o) ? o.map(loc) : o && typeof o === 'object' ? Object.assign({}, o, typeof o.n === 'string' ? { n: lang === 'en' ? look(o.n) : o.n } : {}) : o);
+    const ctx = { Tr, fmtMoney: money, PAYROLL: D.PAYROLL, BANK: D.BANK, OIL: D.OIL, CAR_YEAR: D.CAR_YEAR, FIRM_LV: loc(D.FIRM_LV), INF_LV: loc(D.INF_LV) };
+    vm.createContext(ctx);
+    vm.runInContext(src.slice(i, j) + ';this.U = Object.fromEntries(Object.entries(UNLOCKS).map(([k, u]) => [k, { n: u.n(), how: u.how(), what: u.what() }]));', ctx);
+    return ctx.U;
+  };
+  const tr = run('tr'), en = run('en'), out = {};
+  for (const k in tr) out[k] = Object.fromEntries(['n', 'how', 'what'].map(f => [f, { tr: tr[k][f], en: en[k][f] }]));
+  return out;
+}
+
 /* ---------- İngilizce adlar ---------- */
 function loadEn() {
   let dict = null, same = [];
@@ -140,16 +171,16 @@ function build() {
   const weapons = {};
   for (const [id, w] of Object.entries(D.WEAPONS)) {
     if (id === 'fists') continue;
-    weapons[id] = Object.assign({ n: nm(w.n) }, pick(w, ['p', 'dmg', 'clip', 'pellets', 'ammo', 'kind', 'melee', 'silent', 'throw', 'lasso', 'scope', 'item', 'range']));
+    weapons[id] = Object.assign({ n: nm(w.n) }, pick(w, ['p', 'dmg', 'clip', 'pellets', 'ammo', 'kind', 'melee', 'silent', 'throw', 'lasso', 'scope', 'item', 'range', 'rate', 'reload', 'spread']));
   }
   const ammo = {};
   for (const [id, a] of Object.entries(D.AMMO)) ammo[id] = { n: nm(a.n), p: a.p, box: a.box, max: a.max };
   const horses = {};
-  for (const [id, h] of Object.entries(D.HORSE_BREEDS)) horses[id] = { n: nm(h.n), p: h.p, spd: h.spd, sta: h.sta, hp: h.hp };
+  for (const [id, h] of Object.entries(D.HORSE_BREEDS)) horses[id] = { n: nm(h.n), p: h.p, spd: h.spd, sta: h.sta, hp: h.hp, cols: h.cols };
   const animals = {};
   for (const [id, a] of Object.entries(D.ANIMALS)) {
     animals[id] = Object.assign({ n: nm(a.n) }, pick(a, ['beh', 'hp', 'dmg', 'venom', 'grp', 'night', 'pelt', 'meat', 'extra', 'owned', 'tame']),
-      { b: Object.keys(a.b || {}).sort((x, y) => a.b[y] - a.b[x]) });
+      { b: Object.keys(a.b || {}).sort((x, y) => a.b[y] - a.b[x]), bw: Object.values(a.b || {}).sort((x, y) => y - x) });
   }
   const shops = {};
   for (const [id, s] of Object.entries(D.SHOPS)) shops[id] = Object.assign({ n: nm(s.n) }, pick(s, ['sell', 'ammo', 'weapons', 'buy']));
@@ -203,14 +234,17 @@ function build() {
   const goods = {};
   for (const [id, g] of Object.entries(D.GOODS)) if (g.src && g.src.length) goods[id] = { n: nm(g.n), p: g.p, src: g.src };
   const props = Object.fromEntries(D.PROPERTIES.map(p => [p.id, { n: nm(p.n), p: p.p, income: p.income || 0 }]));
-  const backgrounds = Object.fromEntries(D.BACKGROUNDS.map(b => [b.id, Object.assign({ n: nm(b.n), town: b.town, money: b.money },
-    b.horse ? { horse: b.horse } : {}, b.bounty ? { bounty: b.bounty } : {})]));
+  // tek hikâye, tek başlangıç: oyunun yeni hayatta kullandığı ilk kayıt (js/game.js)
+  const B0 = D.BACKGROUNDS.find(b => b.id === 'farm');
+  const start = { town: B0.town, money: B0.money, horse: B0.horse, weapons: B0.weapons, skills: B0.skills };
   const home = {
     types: Object.fromEntries(Object.entries(D.HOME_TYPES).map(([k, h]) => [k, { n: nm(D.BUILDINGS[k].n), p: h.p, days: h.days }])),
     addons: Object.fromEntries(Object.entries(D.HOME_ADDONS).map(([k, h]) => [k, { n: nm(h.n), p: h.p, days: h.days }])),
     tiers: Object.fromEntries(Object.entries(D.BUILD_TIERS).map(([k, t]) => [k, { n: nm(t.n), k: t.k }])),
     deed: D.DEED_PRICE, fine: D.HOME_FINE,
   };
+  const keys = keyTables().map(k => Object.assign(k, { n: nm(k.n) }));
+  const unlocks = unlockTable(D, en);
   const SURV = constOf('js/systems.js', 'SURV');
   const MIN_PER_SEC = constOf('js/systems.js', 'MIN_PER_SEC');
   const c = {
@@ -224,6 +258,8 @@ function build() {
     SECTOR_LV: D.SECTOR_LV.map(L => ({ n: nm(L.n), min: L.min, inc: L.inc, goods: L.goods, offer: L.offer })),
     INF_LV: D.INF_LV.map(L => ({ n: nm(L.n), min: L.min })),
     GUARD_MAX: D.GUARD_MAX,
+    // gece de açık yapılar; öbür dükkânlar 06–22 arası, sahibinin gelişine göre (js/systems.js shopHours, js/townlife.js personalDay)
+    OPEN24: [...constOf('js/systems.js', 'ALWAYS_OPEN')], SHOP_HOURS: [6, 22],
     PAYROLL: pick(D.PAYROLL, ['lv', 'sign', 'wage']),
     BRIBE: pick(D.BRIBE, ['reformYear', 'reform', 'taintYrs']),
     BANK: { honor: D.BANK.honor, runDays: D.BANK.runDays, rates: D.BANK.rates.map(r => r.r) },
@@ -231,7 +267,9 @@ function build() {
     LIFE_PACES: D.LIFE_PACES.map(p => ({ id: p.id, n: nm(p.n), dpy: p.dpy })),
     DEV_TIERS: D.DEV_TIERS.map(nm),
     SURV,
+    HORSE: Object.assign({ GALLOP_SPD: 165, TROT_SPD: 95 }, constOf('js/entities.js', 'HORSE_STA')), PX_MILE: 502.8,
   };
+  if (!read('js/entities.js').includes('165 * B.spd * sBonus : 95 * B.spd') || !read('js/util.js').includes('px / 502.8')) throw new Error('at hızı (js/entities.js) ya da mil ölçüsü (js/util.js) değişmiş');
   // hesaplanmış değerler (makalelerde doğrudan kullanılır)
   const range = (p) => [Math.round(p * D.BUILD_TIERS.eco.k), Math.round(p * D.BUILD_TIERS.lux.k)];
   const d = {
@@ -246,7 +284,7 @@ function build() {
   };
   const data = {
     items, weapons, ammo, horses, animals, fish: D.FISH_POOLS, shops, buildings, towns, townKinds, landmarks, nomads, recipes,
-    achievements, skills, jobs, biz, goods, props, home, backgrounds, gather, ore, svc: D.SVC, c, d,
+    achievements, skills, jobs, biz, goods, props, home, start, keys, unlocks, gather, ore, svc: D.SVC, c, d,
     legendWhen, legends, legendFish, tailor, satchel, saddle,
   };
   // her bağlantı geçerli mi (dükkânın sattığı eşya, hayvanın verdiği post, tarifin malzemesi…)

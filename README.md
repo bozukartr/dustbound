@@ -964,8 +964,10 @@ web/            ana ekran manifesti ve simgeleri (telefonda tam ekran, yatay)
 tools/i18n-check.js  eksik/fazla çeviri denetleyicisi (node)
 tools/perf-probe.js  kare süresi ölçümü: senaryo oynatır, kare başı JS süresi, 3B sahne akışı, yöntem başına öz süre, GC, bellek ayırma; `fight` kalabalık çatışma, `--nogl` çizimsiz, `--dom` sayfa yazımları, `--tris` üçgen dökümü (npm run perf; node)
 tools/icons2d/       eşya çizimleri (Python, skia): firca.py çizim motoru, c_*.py eşyalar, ciz.py çizer, pack.py oyuna paketler
-tools/wiki-export.js  oyun verisini çevrimiçi rehbere (bozukartr/frontiersend, assets/data/game.js) aktarır (node)
+tools/wiki-export.js  oyun verisini (tablolar, dükkân saatleri, tuşlar, ilerledikçe açılanlar) çevrimiçi rehbere (bozukartr/frontiersend, assets/data/game.js) aktarır (node)
 tools/wiki-map.js    çevrimiçi rehberin dünya haritasını (döşemeler ve işaretler) js/world.json'dan, oyunun harita çizimiyle üretir (node)
+tools/wiki-routes.js  rehberin yol verisi: kasabalar arası rota, uzunluk, posta arabası ve tren süreleriyle ücretleri, arazi haritası (node, playwright)
+tools/wiki-art.js     rehberin çizimleri: arayüzdeki eşya çizimlerinin boyları, 3B modellerden hayvan ve at portreleri (wiki_art.py; node, playwright, numpy, scipy, Pillow)
 js/iconart.js   eşya görsellerinin tabakadaki yeri (tools/icons2d/pack.py üretir)
 js/icons.js     simgeler: eşya görselleri, yedek SVG çizimler, glifler, PS tuşları
 js/data.js      eşyalar, silahlar, hayvanlar, kasabalar, başarımlar
