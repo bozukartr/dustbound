@@ -12,7 +12,7 @@ const FILM_LIGHT = {
   dusk: { skyTop: [0.17, 0.25, 0.46], skyHor: [0.96, 0.62, 0.38], glow: [0.62, 0.30, 0.10], cloud: 0.55, fogD: 2100, fogP: 1.45, mtn: [0.08, 1.3, 0], mtnCol: [0.36, 0.28, 0.38], motes: 0.25, thr: 1.1, bloom: 0.14, rays: 0.4, env: { sunCol: [1.0, 0.66, 0.40], sunK: 1.75, ambK: 0.24, sky: [0.54, 0.60, 0.86], ground: [0.74, 0.52, 0.38], nightMul: 1, night: false } },
   night: { skyTop: [0.03, 0.05, 0.115], skyHor: [0.10, 0.145, 0.25], glow: [0.06, 0.085, 0.14], cloud: 0.25, stars: 1, disc: 0, moon: 1, fogD: 1900, fogP: 1.4, mtn: [0.075, 1.3, 0], mtnCol: [0.05, 0.07, 0.13], thr: 0.9, bloom: 0.2, rays: 0, emis: 1.9, part: [0.42, 0.5, 0.7], contrast: 0.14, sh: [0.0, 0.004, 0.014], hi: [0.012, 0.004, -0.008], exposure: 1.15, env: { sunCol: [0.55, 0.68, 1.0], sunK: 0.9, ambK: 0.34, sky: [0.42, 0.55, 0.95], ground: [0.28, 0.3, 0.46], nightMul: 0.62, night: true } },
 };
-/* çiftçi çocuğunun başladığı yer: Miller Çiftliği'nin çiti; at çite bağlı (yalnız hikâyede) */
+/* oyuncunun başladığı yer: büyüdüğü çiftliğin (Miller) çiti; at çite bağlı */
 const FARM_START = { x: 22902, y: 21722, ang: 0.55, horse: [22912, 21694, 0.12] };
 /* hikâyenin insanları: 1876'daki ve oyundaki hâlleri */
 const STORY_CAST = {

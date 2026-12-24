@@ -98,7 +98,7 @@ const SaveKeep = {
       for (let n = 1; n <= SLOTS; n++) { const b = G.latestSave(n); if (b) await this._backup(n, b.kind, 'boot'); }
       await this.prune();
     }).then(() => {
-      if (back && G.state === 'menu') { UI.showMainMenu(); UI.info(Tr('Kayıtların Geri Geldi'), `<p>${Tr('Tarayıcı kayıtlarını silmiş ya da yarım bırakmıştı. Oyunun ayrı yerde tuttuğu kopyalardan geri getirildiler.')}</p>`); }
+      if (back && G.state === 'menu') { UI.showMainMenu(); UI.info(Tr('Kayıtların Geri Geldi'), `<p>${Tr('Tarayıcı kayıtlarını silmişti. Oyunun kopyalarından geri getirildiler.')}</p>`); }
       return back;
     });
     return this.ready;
@@ -451,7 +451,7 @@ Object.assign(UI, {
       build: () => {
         const it = L.map(i => ({ icon: ic_('hourglass'), label: `${this.keepWhen(i.t)} · ${escapeHtml(i.meta.name)}<small>${[WHY[i.why], Tr`${i.meta.age} yaşında`, i.meta.place ? escapeHtml(i.meta.place) : ''].filter(Boolean).join(' · ')}</small>`, right: fmtMoney(i.meta.money || 0), fn: () => go(i) }));
         const hard = (G.latestSave(n) || { meta: {} }).meta.diff === 'hard';
-        if (!L.length) it.push({ html: `<p class="dim">${hard ? Tr('Tek Hayat\'ta eski bir ana dönülmez. Oyun yine de bir yedek saklar; kayıt bozulursa açılışta onu önerir.') : Tr('Henüz yedek yok. İlk yedek oyun açılırken ya da oynadıkça alınır.')}</p>` });
+        if (!L.length) it.push({ html: `<p class="dim">${hard ? Tr('Tek Hayat\'ta eski bir ana dönülmez.') : Tr('Henüz yedek yok.')}</p>` });
         if (has) it.push({ icon: ic_('quill'), label: `${Tr('Dosyaya Aktar')}<small>${Tr('Kaydı başka bir cihaza ya da tarayıcıya taşımak için.')}</small>`, fn: async () => { const r = await SaveKeep.exportSlot(n).catch(() => false); if (r === false) this.feed(Tr('Dosya hazırlanamadı.'), 'warn'); } });
         return it;
       },

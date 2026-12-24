@@ -220,7 +220,7 @@ const RuinSystems = {
     this.skillXp('strength', 2);
     if (hatch) {
       setTimeout(() => Audio_.play('discover'), 250);
-      UI.help(Tr('Molozun altından demir halkalı bir <b>yer kapağı</b> çıktı. Aşağısı zifiri karanlık olmalı; inmeden önce fenerini yak.'), 7);
+      UI.help(Tr('Molozun altından demir halkalı bir kapak çıktı.'), 7);
       return;
     }
     const L = this.junkLoot('rubble', i), got = this.giveLoot(L, Tr('Harabe'));
@@ -257,7 +257,7 @@ const RuinSystems = {
   cellarDown(b, i) {
     const P = this.player;
     if (P.carry || P.riding) { UI.feed(Tr('Elin doluyken merdivenden inemezsin.'), 'warn'); return; }
-    if (this.law.level > 0) { UI.feed(Tr('Kanun peşindeyken mahzene saklanamazsın: kapağın üstüne çıkıp seni bulurlar.'), 'warn'); return; }
+    if (this.law.level > 0) { UI.feed(Tr('Kanun peşindeyken mahzene saklanamazsın.'), 'warn'); return; }
     Audio_.play('door_open', { vol: 0.7, rate: 0.7 });
     UI.fade(() => {
       if (!this.setFloor(b, -1)) return;
@@ -265,7 +265,7 @@ const RuinSystems = {
       this.qEvent('cellar', b);
       const lit = P.lantern && P.has('lantern');
       UI.feed(lit ? Tr('🏮 Fenerin ışığı rutubetli taş duvarlara vurdu.') : P.has('lantern') ? Tr`Burası zifiri karanlık. Fenerini yak (${Input.glyph('lantern')}).` : Tr('Burası zifiri karanlık; kapaktan sızan ışık yalnızca merdivenin dibini aydınlatıyor.'), lit ? '' : 'warn');
-      this.hintOnce('cellar', Tr('Mahzendesin. Eşyaları yine tek tek arayabilirsin; çıkmak için merdivene dön.'), 7);
+      this.hintOnce('cellar', Tr('Çıkmak için merdivene dön.'), 7);
     }, Tr('Merdivenden iniyorsun...'), true);
   },
   /* Merdivenden çık: kapağın yanında durursun */

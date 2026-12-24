@@ -209,7 +209,7 @@ const HaulSystems = {
       if (this.bank >= w) { this.bank -= w; h.unpaid = 0; }
       else if (this.player.money >= w) { this.player.money -= w; h.unpaid = 0; }
       else if (++h.unpaid >= 2) { this.fireHauler(h, true); UI.feed(Tr`🚚 ${h.name} maaşını alamadığı için işi bıraktı.`, 'warn'); }
-      else UI.feed(Tr`🚚 Nakliyecin ${h.name} maaşını alamadı. Yarın da ödenmezse gidecek.`, 'warn');
+      else UI.feed(Tr`🚚 Nakliyecin ${h.name} maaşını alamadı.`, 'warn');
     }
   },
 
@@ -220,7 +220,7 @@ const HaulSystems = {
     this.raids.push(R);
     if (R.coward) { h.cargo = []; h.state = 'idle'; h.waitT = 120; }
     else h.state = 'raid';
-    UI.toast(Tr('Nakliyecine Baskın!'), R.coward ? Tr`${h.name} ${t.n} yakınlarında haydutları görünce yükü bırakıp kaçtı. Yetişirsen malı geri alabilirsin.` : Tr`${h.name} ${t.n} yakınlarında haydutlara yakalandı! Yetişirsen adamını ve yükü kurtarabilirsin.`, 'bounty');
+    UI.toast(Tr('Nakliyecine Baskın!'), R.coward ? Tr`${h.name} ${t.n} yakınlarında yükü bırakıp kaçtı.` : Tr`${h.name} ${t.n} yakınlarında haydutlara yakalandı!`, 'bounty');
     Audio_.ui('error');
   },
   raidTick(m) {
@@ -254,14 +254,14 @@ const HaulSystems = {
     for (const b of R.bandits) b.keep = false;
     this.addHonor(3);
     if (h && !R.coward) { h.state = 'wait'; h.waitT = 5; h.why = 'load'; h.next = 'toBiz'; }
-    UI.toast(Tr('Baskın Püskürtüldü'), R.coward ? Tr('Haydutlar dağıldı. Bırakılan sandıklar yerde; alıp götürebilirsin.') : Tr`${h ? h.name : ''} yoluna devam ediyor. Yük kurtuldu.`, 'ok');
+    UI.toast(Tr('Baskın Püskürtüldü'), R.coward ? Tr('Bırakılan sandıklar yerde.') : Tr`${h ? h.name : ''} yoluna devam ediyor. Yük kurtuldu.`, 'ok');
   },
   raidLose(R, h) {
     this.raids.splice(this.raids.indexOf(R), 1);
     for (const b of R.bandits) if (!b.dead) b.remove = true;
     if (R.coward) { UI.feed(Tr('🚚 Korkak nakliyecinin bıraktığı yük yağmalandı.'), 'warn'); return; }
     if (!h) return;
-    if (chance(h.trait === 'reliable' ? 0.6 : 0.35)) { h.state = 'wait'; h.waitT = 10; h.why = 'load'; h.next = 'toBiz'; UI.feed(Tr`🚚 ${h.name} haydutları tek başına savuşturdu ve yoluna devam ediyor.`); return; }
+    if (chance(h.trait === 'reliable' ? 0.6 : 0.35)) { h.state = 'wait'; h.waitT = 10; h.why = 'load'; h.next = 'toBiz'; UI.feed(Tr`🚚 ${h.name} haydutları savuşturdu.`); return; }
     h.cargo = []; h.state = 'rest'; h.restUntil = this.day + 1;
     UI.feed(Tr`🚚 ${h.name} soyuldu ve yaralandı. Yük gitti; yarın işe döner.`, 'warn');
   },
@@ -325,11 +325,11 @@ const HaulSystems = {
     if (!this.spend(HAUL_HIRE)) return false;
     const h = { id: 'h' + Date.now().toString(36) + rndi(0, 999), name: c.name, look: randomLook(c.sex, new RNG(c.seed)), trait: c.trait, x: b.door.x + 20, y: b.door.y + 26, state: 'idle', waitT: 0, cargo: [], unpaid: 0, since: this.day };
     this.haulers.push(h); this.qEvent('hired', { h, b });   // ilki Mateo Reyes'tir (js/tale.js)
-    UI.toast(Tr('Nakliyeci Tutuldu'), Tr`${h.name} (${HAUL_TRAITS[h.trait].n}) işe başladı. İşletmelerini kendi dolaşıp mal getirecek.`, 'ok');
+    UI.toast(Tr('Nakliyeci Tutuldu'), Tr`${h.name} (${HAUL_TRAITS[h.trait].n}) işe başladı.`, 'ok');
     // ilk nakliyeci: toptancının getirdiği dükkânlar artık ondan mal bekler
     if (this.haulers.length === 1) for (const z of this.biz) if (z.src === 'auto') z.src = 'haul';
     if (!this.biz.some(z => !z.fin)) UI.feed(Tr('Bir işletmen olmadıkça nakliyecinin yapacak işi yok.'), 'warn');
-    this.hintOnce('hauler', Tr`Nakliyeci, malı azalan dükkânların eksiğini en uygun yerden toplar, kendi depolarından da taşır; toptancının getirdiğinden ucuza gelir. Hangi dükkânın malını kimin getireceğini İşletme Defteri'nden seçersin. Yolda baskına uğrarsa haber gelir: yetişirsen yükü kurtarırsın.`, 12);
+    this.hintOnce('hauler', Tr('Hangi dükkânın malını kimin getireceğini İşletme Defteri\'nden seçersin.'), 12);
     return true;
   },
   fireHauler(h, silent) {

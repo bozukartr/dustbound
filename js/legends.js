@@ -244,7 +244,7 @@ const LegendSystems = {
     Audio_.play('pen') || Audio_.ui('pick');
     let tail;
     if (R.c.length >= 3) { R.f = 1; tail = Tr`İnin yeri artık belli; haritana işlendi. ${L.n} ${this.legendWhen(L.when)} görünür.`; }
-    else tail = first ? Tr`Bu bir efsanenin izi: <b>${L.n}</b>. Haritanda arama çemberi açıldı; başka izler onu daraltır.` : Tr`Arama çemberi daraldı (${R.c.length}/3 iz).`;
+    else tail = first ? Tr`${L.n}: haritanda arama çemberi açıldı.` : Tr`Arama çemberi daraldı (${R.c.length}/3 iz).`;
     UI.toast(L.n, `${legendClueText(id, i)} ${tail}`, 'legend');
     this.guideFlag('legends');
   },
@@ -492,7 +492,7 @@ const LegendSystems = {
     const s = this.orderSpec(o), P = this.player;
     if (o.k === 'coat' && P.count(o.id) >= P.cap(o.id)) { UI.feed(Tr('Çantada yer yok.'), 'warn'); return false; }
     this.orders.splice(i, 1);
-    if (o.k === 'coat') { P.addItem(o.id, 1); this.hintOnce('madecoat', Tr`Dikilen giysiyi ${Input.glyph('satchel')} Çanta → <b>Alet & Giysi</b> sekmesinden giyersin. Etkileri giysinin açıklamasında yazar.`, 8); }
+    if (o.k === 'coat') { P.addItem(o.id, 1); this.hintOnce('madecoat', Tr`${Input.glyph('satchel')} Çanta → Alet & Giysi sekmesinden giy.`, 8); }
     else if (o.k === 'bag') { this.gear.bag = Math.max(this.gear.bag, o.tier); UI.feed(Tr`${s.n}: yığılan eşyaların taşıma sınırı ×${SATCHEL[this.gear.bag].mul}.`); }
     else { this.gear.saddle = Math.max(this.gear.saddle, o.tier); UI.feed(Tr`${s.n}: atın artık ${this.horseCap()} birim yük taşır.`); }
     UI.toast(s.n, Tr('Siparişini teslim aldın.'), 'ok');
@@ -521,8 +521,8 @@ Object.assign(UI, {
     if (!s) return '';
     const ic = o.k === 'coat' ? Icons.item(o.id, 'ic big') : Icons.gear(o.k, 'ic big');
     const d = o.k === 'coat' ? ITEMS[o.id].d
-      : o.k === 'bag' ? Tr`Yığılan eşyaların (yiyecek, ilaç, bitki, av ürünü, değerli ve koleksiyon eşyası) taşıma sınırı ×${SATCHEL[o.tier].mul}.`
-        : Tr`Atının eyeri ${SADDLE[o.tier].cap} birim yük taşır (büyük leş 2, küçük leş ve post 1).`;
+      : o.k === 'bag' ? Tr`Yığılan eşyaların taşıma sınırı ×${SATCHEL[o.tier].mul}.`
+        : Tr`Eyer ${SADDLE[o.tier].cap} birim yük taşır.`;
     // ayrıntı paneli dükkânla aynı düzende (UI.shopSide): altta gereken postlar (elindeki / gereken), ücret ve süre
     const need = Object.entries(s.need).map(([id, n]) => { const h = G.matHave(id); return [`${Icons.item(id, 'ic inl')} ${ITEMS[id].n}`, `${Math.min(h, n)} / ${n}`, h >= n ? 'ok' : 'no']; });
     // verilmiş sipariş (ready alanı var): postlar ve ücret alınmıştır; yalnızca kalan süre yazar
@@ -549,7 +549,7 @@ Object.assign(UI, {
   openTailor(b) {
     this.menu({
       title: Tr('Postundan Diktir'), cls: 'shop trade', wallet: true, side: (it) => it.side || '', okLabel: (it) => (it && it.ok) || Tr('Seç'),
-      sub: () => Tr('Postlar çantandan, omzundan ya da kapıdaki atının eyerinden alınır.'),
+      sub: () => Tr('Postlar çantandan, omzundan ya da eyerinden alınır.'),
       build: () => {
         const it = [];
         this.orderRows(b, it);
@@ -572,7 +572,7 @@ Object.assign(UI, {
   openSaddler(b) {
     this.menu({
       title: Tr('Saraç'), cls: 'shop trade', wallet: true, side: (it) => it.side || '', okLabel: (it) => (it && it.ok) || Tr('Seç'),
-      sub: () => Tr`Eyerin şimdi ${G.horseCap()} birim taşıyor. Derileri çantandan, omzundan ya da kapıdaki atının eyerinden alır.`,
+      sub: () => Tr`Eyerin şimdi ${G.horseCap()} birim taşıyor.`,
       build: () => {
         const it = [];
         this.orderRows(b, it);

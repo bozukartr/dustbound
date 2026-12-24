@@ -199,7 +199,7 @@ module.exports = {
       if (r.none) { t.ok(true, 'gözetleme tepesi yok'); return; }
       t.eq(r.k, 1, 'gözetleme tepesinde yükseklik payı tam');
       t.ok(r.R > 420 * 2, 'dürbün iki kattan uzağa bakar', r);
-      t.ok(r.grew > 0 && /Gözetleme tepesinden/.test(r.feeds), 'çevre bir anda açıldı', r);
+      t.ok(r.grew > 0 && /Haritanın büyük bir kısmı açıldı/.test(r.feeds), 'çevre bir anda açıldı', r);
       t.ok(r.spotted.b && r.spotted.w && r.spotted.kb.ic === 'skull' && r.spotted.kb.bad && r.spotted.kw.ic === 'paw', 'haydut ve kurt işaretlendi', r.spotted);
       t.ok(/İşaretlendi: .*1 haydut.*1 yırtıcı/.test(r.feeds), 'işaretlenenler sayıldı', r.feeds);
       t.ok(r.still, 'dürbün inince de işaretli kalır');

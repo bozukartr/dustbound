@@ -190,7 +190,7 @@ const InfluenceSystems = {
       const fb = Math.min(Math.max(0, this.bank), left); this.bank -= fb; left -= fb;
       const fp = Math.min(Math.max(0, this.player.money), left); this.player.money -= fp;
     }
-    UI.toast(Tr('Rüşvet Skandalı'), reform ? Tr`${t.n} şerifine verdiğin rüşvetler ortaya çıktı. Islah Komisyonu ${fmtMoney(fine)} ceza kesti; şerif görevden alındı.` : Tr`${t.n} şerifine verdiğin rüşvetler gazeteye düştü. Şerif görevden alındı; nüfuzun birkaç yıl zarar görecek.`);
+    UI.toast(Tr('Rüşvet Skandalı'), reform ? Tr`${t.n} şerifine verdiğin rüşvetler ortaya çıktı. ${fmtMoney(fine)} ceza ödedin, şerif görevden alındı.` : Tr`${t.n} şerifine verdiğin rüşvetler gazeteye düştü. Şerif görevden alındı.`);
     this.ecoLog(reform ? 'islahceza' : 'skandal', t, reform ? { m: fine } : {});
     Audio_.ui('error');
   },
@@ -234,7 +234,7 @@ const InfluenceSystems = {
     if (by) setTimeout(() => by.say(pick(LINES.payDeal), 2.5), 600);
     this.addHonor(-3);
     this.skillXp('charisma', 3);
-    UI.toast(Tr('Şerif Maaşında'), Tr`${t.n} şerifi artık senin adamın: kasabada hafif suçlara göz yumar, orta suçların ödülü yarıya iner, eski ödülünle tanınmazsın ve rüşvet ucuzlar. Maaşı her gün bankandan ödenir.`, 'ok');
+    UI.toast(Tr('Şerif Maaşında'), Tr`${t.n} şerifi hafif suçlara göz yumar, orta suçların ödülünü yarıya indirir.`, 'ok');
     this.bribeHeat(t, 0, 1);
     return 'ok';
   },
@@ -243,9 +243,9 @@ const InfluenceSystems = {
     const I = this.infl;
     if (!I.pay[t.id]) return;
     delete I.pay[t.id];
-    if (why === 'new') { UI.toast(Tr('Yeni Şerif'), Tr`${t.n} kasabasına rüşvet almayan yeni bir şerif atandı. Anlaşman bitti.`, 'warn'); return; }
-    if (why === 'unpaid') UI.toast(Tr('Anlaşma Bozuldu'), Tr`${t.n} şerifi maaşını alamadı; anlaşma bitti. Küsen şerif ağzından laf kaçırabilir.`, 'warn');
-    else UI.feed(Tr`🤝 ${t.n} şerifiyle anlaşman bitti. Küsen şerif ağzından laf kaçırabilir.`, 'law');
+    if (why === 'new') { UI.toast(Tr('Yeni Şerif'), Tr`${t.n} kasabasına rüşvet almayan bir şerif geldi.`, 'warn'); return; }
+    if (why === 'unpaid') UI.toast(Tr('Anlaşma Bozuldu'), Tr`${t.n} şerifi maaşını alamadı.`, 'warn');
+    else UI.feed(Tr`🤝 ${t.n} şerifiyle anlaşman bitti.`, 'law');
     this.bribeHeat(t, 0, PAYROLL.grudge);
   },
   /* Günlük maaşlar: önce banka, sonra cüzdan; iki gün ödenmezse anlaşma biter. Maaş yavaşça söylenti biriktirir. */
@@ -281,7 +281,6 @@ const InfluenceSystems = {
     if (lv === I.cur) return;
     if (lv > I.cur) {
       UI.toast(Tr`Nüfuz: ${INF_LV[lv].n}`, INF_LV[lv].d, 'ok');
-      this.hintOnce('influence', Tr('Nüfuzun arttıkça kanun seninle pazarlığa yanaşır; nüfuzlu biri şerifi maaşa bağlayabilir ve koruma tutabilir. Ayrıntılar Günlük → Rehber\'de.'), 10);
     }
     else UI.feed(Tr`Nüfuzun azaldı: ${INF_LV[lv].n}.`, 'warn');
     I.cur = lv; I.top = Math.max(I.top, lv);

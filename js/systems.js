@@ -76,7 +76,7 @@ const GameSystems = {
     this.settleDay(d);
     this.memorialDay(d);
     if (this.world && this.world.setSeason(this.season)) {
-      const msg = [Tr('İlkbahar geldi. Karlar eriyor, ovalar yeşeriyor.'), Tr('Yaz geldi. Güneş yakıyor, suyunu eksik etme.'), Tr('Sonbahar geldi. Yapraklar sararıyor, geceler serinliyor.'), Tr('Kış geldi. Kuzey ve ovalar karla örtüldü; sıkı giyin, bitki bulmak zorlaşacak.')][this.season];
+      const msg = [Tr('İlkbahar geldi. Karlar eriyor, ovalar yeşeriyor.'), Tr('Yaz geldi. Güneş yakıyor, suyunu eksik etme.'), Tr('Sonbahar geldi. Yapraklar sararıyor, geceler serinliyor.'), Tr('Kış geldi. Kuzey ve ovalar karla örtüldü.')][this.season];
       UI.toast(SEASONS[this.season], msg, 'ok');
     }
     // mülk geliri
@@ -91,12 +91,12 @@ const GameSystems = {
     if (last) this.saveGame(true);
   },
   onBirthday(age) {
-    if (age >= 33) this.hintOnce('aging', Tr('Yaşın ilerliyor: en yüksek dayanıklılığın artık her yıl biraz azalacak.'), 8);
+    if (age >= 33) this.hintOnce('aging', Tr('Yaşın ilerliyor: dayanıklılığın her yıl biraz azalır.'), 8);
     UI.toast(Tr`${age} Yaşındasın`, pick([Tr('Doğum günün kutlu olsun.'), Tr('Bir yıl daha geride kaldı.'), Tr('Batı seni yaşlandırıyor ama yıkamıyor.'), Tr('Zaman akıp gidiyor.')]), 'year');
     this.qEvent('birthday', age);
     // yaşlılık hastalıkları
     if (age >= 62 && Math.random() < 0.15 + (age - 62) * 0.012) {
-      this.sicken(30, Tr('Yaşın ilerledikçe bünyen zayıflıyor. <b>Hastalandın</b>. Bir doktora görün ya da tonik kullan.'), 8);
+      this.sicken(30, Tr('Hastalandın. Doktora görün ya da tonik iç.'), 8);
     }
     // aile
     if (this.family.spouse && this.family.children.length < 4 && Math.random() < 0.4 && age < 58) {
@@ -356,7 +356,7 @@ const GameSystems = {
     if (e.limber) P.limberT = Math.max(P.limberT, e.limber * 60);
     if (e.cool) P.coolT = Math.max(P.coolT, e.cool * 60);
     if (e.sober && P.drunk > 0) { P.drunk = 0; UI.feed(Tr('Burnun yandı, başın bir anda açıldı.')); }
-    if (it.raw && Math.random() < it.raw * (this.hasPerk('eater') ? 0.5 : 1)) this.sicken(8, Tr('Çiğ et yedin ve midenin bozulduğunu hissediyorsun. <b>Hastasın.</b>'));
+    if (it.raw && Math.random() < it.raw * (this.hasPerk('eater') ? 0.5 : 1)) this.sicken(8, Tr('Çiğ et dokundu. Hastasın.'));
     const liquid = e.thirst > 0 && !e.hunger || e.drunk;
     if (it.c === 'food') { this.qEvent('eat', id); this.stat('eaten', 1); Audio_.play(liquid ? 'drink' : 'eat'); }
     else if (!(liquid && Audio_.play('drink'))) Audio_.ui('pick');
@@ -591,7 +591,7 @@ const GameSystems = {
       e.witness = R; e.state = 'report'; e.held = false; e.braveT = 0; e.tgtT = 0; e.chatT = rnd(0.2, 1.2);
     }
     UI.feed(Tr`${Icons.glyph('witness', '#f0b050', 'ic inl')} ${R.ws.length > 1 ? R.ws.length + Tr(' tanık') : Tr('Bir tanık')} kanuna haber vermeye koşuyor! Onları durdur ya da kaç.`, 'law');
-    this.hintOnce('witness', Tr`Suçunu gören biri şerife koşuyor. Kanuna ulaşmadan önce ona silah doğrultup ${Input.glyph('interact')} ile <b>tehdit edebilir</b> ya da <b>rüşvet</b> verebilirsin. Tanık kalmazsa suç kayda geçmez.`);
+    this.hintOnce('witness', Tr`Tanığa silah doğrultup ${Input.glyph('interact')} ile tehdit et ya da rüşvet ver. Tanık kalmazsa suç kayda geçmez.`);
     for (const e of this.ents) if (e.kind === 'npc' && !e.dead && !e.bound && !e.hostile && e.role !== 'bandit' && e.state !== 'report' && dist2(e.x, e.y, x, y) < 300 * 300) { e.state = 'flee'; e.t = 10; }
   },
   /* Maskeli ve kimliği bilinmeyen biri mi? */
@@ -615,7 +615,7 @@ const GameSystems = {
     L.spawnT = instant ? 2 : 5;
     if (r.masked) UI.toast(r.name.toUpperCase(), Tr`Maskeli bir yabancı aranıyor (+${fmtMoney(r.bounty)})`, 'wanted');
     else UI.wanted(r.name, r.bounty);
-    if (r.masked) this.hintOnce('masked', Tr('Maskeliyken suç işledin: kanun <b>maskeli bir yabancıyı</b> arıyor, seni değil. Kimse görmeden maskeni çıkarırsan izini kaybederler. Biri görürse kimliğin açığa çıkar.'));
+    if (r.masked) this.hintOnce('masked', Tr('Kanun maskeli birini arıyor. Kimse görmeden maskeni çıkar.'));
     for (const e of this.ents) if (e.kind === 'npc' && e.isLaw && !e.dead && (instant || dist2(e.x, e.y, r.x, r.y) < 900 * 900)) e.hostile = true;
     if (instant) for (const e of this.ents) if (e.kind === 'npc' && !e.dead && !e.bound && !e.hostile && e.role !== 'bandit' && e.state !== 'report' && dist2(e.x, e.y, r.x, r.y) < 300 * 300) { e.state = 'flee'; e.t = 10; }
   },
@@ -729,14 +729,14 @@ const GameSystems = {
     }
     id = id || (P.lastMask && P.has(P.lastMask) ? P.lastMask : ['mask_bandana', 'mask_sack'].find(k => P.has(k)));
     if (!id) P.maskAt = undefined;
-    if (!id) { UI.feed(Tr('Maskenin yok. Genel mağaza, terzi ya da kaçakçıdan bandana alabilirsin.'), 'warn'); Audio_.ui('error'); return; }
+    if (!id) { UI.feed(Tr('Maskenin yok. Bandana genel mağazada satılır.'), 'warn'); Audio_.ui('error'); return; }
     const was = P.masked;
     P.mask = id; P.lastMask = id;
     UI.feed(Tr`${Icons.item(id, 'ic inl')} ${ITEMS[id].n} takıldı`);
     Audio_.ui('pick');
     if (!was) {
       P.maskBlown = !!this.watcher(90);
-      if (P.maskBlown) UI.feed(Tr('Maskeni takarken biri seni gördü. Onun gözünde artık kim olduğun belli.'), 'warn');
+      if (P.maskBlown) UI.feed(Tr('Maskeni takarken biri seni gördü.'), 'warn');
     }
     this.qEvent('mask', true);
   },
@@ -813,7 +813,7 @@ const GameSystems = {
     const need = this.hasPerk('outlaw') ? 7 : 12;
     if (out && L.unseen > need) {
       L.level = 0;
-      if (L.masked && L.bounty <= 0) UI.feed(Tr('Maskeli yabancının izi kayboldu. Kimse kim olduğunu bilmiyor.'), 'law');
+      if (L.masked && L.bounty <= 0) UI.feed(Tr('Maskeli yabancının izi kayboldu.'), 'law');
       else UI.feed(L.masked ? Tr('Maskeli yabancının izi kayboldu.') : Tr('Kanundan kaçtın. Ama başındaki ödül hâlâ duruyor.'), 'law');
       L.maskBounty = 0; L.masked = false; L.resist = false; L.arrestT = 0; L.warned = false; L.fleeWarn = false; L.fleeT = 0;
       this.recDropMasked();
@@ -866,8 +866,8 @@ const GameSystems = {
       this.truce = { t: used, warned: last };
       const cop = this.officeCop(b);
       if (cop) cop.say(last ? Tr('Son kez söylüyorum: teslim ol!') : P.aiming && P.isArmed ? Tr('Silahını indir! Hemen!') : pick([Tr('Olduğun yerde dur! Ellerini görebileceğim yerde tut.'), Tr('Teslim olmaya geldiysen silahına dokunma.')]), 3);
-      UI.feed(Tr('⚖ Şerif ofisindesin: silahına dokunmazsan ateş etmezler. Teslim olup cezanı ödeyebilirsin.'), 'law');
-      this.hintOnce('office', Tr`Aranırken şerif ofisine girersen kanun <b>${TRUCE_SEC} saniye</b> ateş etmez. Kanun adamının yanında ya da şerifin masasında ${Input.glyph('interact')} ile <b>teslim ol</b>: cezanı ödeyebilir ya da hapis yatabilirsin. Ateş eder ya da silah doğrultursan ateşkes bozulur.`, 10);
+      UI.feed(Tr('⚖ Silahına dokunmazsan ateş etmezler.'), 'law');
+      this.hintOnce('office', Tr`Kanun ${TRUCE_SEC} saniye ateş etmez. ${Input.glyph('interact')} ile teslim ol: ceza öde ya da hapis yat.`, 10);
       return;
     }
     const T = this.truce;
@@ -922,7 +922,7 @@ const GameSystems = {
     const cop = this.arrestingCop(260);
     if (!cop) { L.fleeT = Math.max(0, (L.fleeT || 0) - dt); return; }
     const d = dist(cop.x, cop.y, P.x, P.y);
-    if (!this.truce) this.hintOnce('surrender', Tr`Kanun seni tutuklamak istiyor. Kanun adamının yanında ${Input.glyph('work')} basılı tutarak <b>teslim olabilirsin</b>. Ateş edersen, silah doğrultursan ya da kaçarsan ateş açarlar.`, 9);
+    if (!this.truce) this.hintOnce('surrender', Tr`${Input.glyph('work')} basılı tut: teslim ol. Kaçarsan ateş açarlar.`, 9);
     // kanun adamına silah doğrultmak
     if (P.aiming && P.isArmed && Math.abs(angDiff(P.aimAng, Math.atan2(cop.y - P.y, cop.x - P.x))) < 0.3) { L.aimT = (L.aimT || 0) + dt; if (L.aimT > 1.1) { this.lawResist(Tr('Kanun adamına silah doğrulttun')); return; } } else L.aimT = 0;
     // şerif ofisinde kaçmak ve beklemek sayılmaz: süreyi ateşkes tutar, ofisten çıkınca ateşkes biter
@@ -964,7 +964,7 @@ const GameSystems = {
       title: Tr('Tutuklandın'), cls: 'small', sub: Tr`${sheriff ? sheriff.n + Tr(' şerifi') : Tr('Kanun')} seni bekliyor`,
       onBack: () => {}, noClose: true, footer: () => Tr`${Input.glyph('confirm')} Seç`,
       items: [
-        { html: `<p>${Tr`Başındaki ödül: <b>${fmtMoney(fine)}</b>. Cezanı ödersen serbest kalırsın. Ödeyemezsen ya da ödemek istemezsen <b>${days} gün</b> hapis yatarsın.`}</p>` },
+        { html: `<p>${Tr`Başındaki ödül: ${fmtMoney(fine)}. Ödemezsen ${days} gün hapis yatarsın.`}</p>` },
         { label: Tr`Cezayı Öde (${fmtMoney(fine)})`, disabled: P.money < fine, why: Tr('Yeterli paran yok.'), fn: () => {
           P.money -= fine; UI.closeAll(); finish(true); this.addHonor(1);
           UI.feed(Tr`⚖ ${fmtMoney(fine)} ceza ödendi. Serbestsin.`); Audio_.ui('cash');
@@ -1523,7 +1523,7 @@ const GameSystems = {
     if (a.type === 'bear') this.stat('bears', 1);
     this.skillXp('hunting', a.def.xp);
     if (a.def.owned) this.crime('livestock', a.x, a.y, a);
-    else this.hintOnce('hunt', Tr`İlk avın! Leşin yanında ${Input.glyph('work')} basılı tutup <b>derisini yüz</b> ya da ${Input.glyph('interact')} ile leşi bütün olarak omzuna al. Postu ve leşi kasap ya da tuzakçı alır.`, 9);
+    else this.hintOnce('hunt', Tr`İlk avın! ${Input.glyph('work')} basılı tut: derisini yüz. ${Input.glyph('interact')}: omzuna al.`, 9);
     const d = dist(this.player.x, this.player.y, a.x, a.y);
     if (d > 400) this.stat('longKills', 1);
     a.how = how;   // hikâye: ör. yayla avlanmış mı
@@ -1607,23 +1607,23 @@ const GameSystems = {
   },
   /* Ölüm sebebine göre kısa öğüt (oyunun gerçek işleyişine göre) */
   deathTip(src) {
-    if (ANIMALS[src]) return Tr('Vahşi hayvanlarla yakın dövüşe girme; uzaktan vur ya da at sırtında kaç.');
+    if (ANIMALS[src]) return Tr('Vahşi hayvanı uzaktan vur.');
     const g = k => Input.glyph(k);
     switch (src) {
-      case 'zehir': return Tr`Yılan sokunca hemen Panzehir ya da Yılan Yağı kullan; ${g('quick')} zehirliyken önce panzehiri seçer. At sırtındayken yılan zehirleyemez.`;
-      case 'thirst': return Tr('Mataranı dolu tut; kuyu ve nehir başında doldurulur. Susuzluk sıfıra inince can gider; önce bayılırsın ama kısa sürede yine düşersen ölürsün.');
-      case 'hunger': return Tr('Çantanda hep yiyecek bulunsun. Açlık sıfıra inince can yavaş yavaş gider.');
-      case 'cold': return Tr('Soğuk bölgelere kalın paltoyla git; ateş, sıcak yemek ve kahve ısıtır.');
-      case 'heat': return Tr('Çölde sık su iç; Sarsaparilla serinletir, geniş kenarlı şapka korur.');
-      case 'tired': return Tr('Uyku sıfıra inince can gider. Otelde, evinde ya da kampta uyu.');
-      case 'sick': return Tr('Kirli su ve çiğ et hastalık yapar. Kinin hem iyileştirir hem bir gün korur.');
-      case 'haydut': return Tr('Çatışmada canın azalınca geri çekil ve iyileş; Sağlık İksiri ve Bandaj taşı.');
-      case 'kanun': return Tr('Aranırken kasabalardan uzak dur; radardaki kırmızı alanın dışına çıkıp görünmeden bekle.');
-      case 'avci': return Tr('Ödül avcılarıyla parayla anlaşabilir ya da teslim olabilirsin; başındaki ödül büyüdükçe daha kalabalık gelirler.');
-      case 'duello': return Tr('Düelloda «ÇEK!» yazısından önce davranma; sarhoşken düelloya girme.');
-      case 'fall': return Tr('Atın canı biterse yere düşersin. Atın yaralıysa Saman ya da At Toniği ver; çatışmada attan in.');
-      case 'kaza': return Tr('Tam gazla duvara, ağaca ya da kayaya çarpmak yaralar; dönüşten önce frene bas.');
-      case 'patlama': return Tr('Dinamiti attıktan sonra uzaklaş; patlama yakındaki herkesi yaralar.');
+      case 'zehir': return Tr('Yılan sokunca hemen Panzehir kullan.');
+      case 'thirst': return Tr('Mataranı dolu tut.');
+      case 'hunger': return Tr('Çantanda hep yiyecek bulunsun.');
+      case 'cold': return Tr('Soğuk bölgelere kalın paltoyla git.');
+      case 'heat': return Tr('Çölde sık su iç.');
+      case 'tired': return Tr('Otelde, evinde ya da kampta uyu.');
+      case 'sick': return Tr('Kirli su içme, çiğ et yeme. Kinin iyileştirir.');
+      case 'haydut': return Tr('Canın azalınca geri çekil, Bandaj kullan.');
+      case 'kanun': return Tr('Aranırken kasabalardan uzak dur.');
+      case 'avci': return Tr('Ödül avcılarına para verebilir ya da teslim olabilirsin.');
+      case 'duello': return Tr('«ÇEK!» yazısından önce davranma.');
+      case 'fall': return Tr('Çatışmada attan in.');
+      case 'kaza': return Tr('Dönüşten önce frene bas.');
+      case 'patlama': return Tr('Dinamiti atınca uzaklaş.');
       case 'train': return Tr('Raylardan uzak dur; tren yaklaşırken raydan çekil.');
     }
     return '';
@@ -1676,7 +1676,7 @@ const GameSystems = {
       }
       return;
     }
-    if (!h) { UI.feed(Tr('Bir atın yok. Ahırdan satın alabilir ya da yabani bir atı evcilleştirebilirsin.'), 'warn'); return; }
+    if (!h) { UI.feed(Tr('Bir atın yok.'), 'warn'); return; }
     if (h.dead) { UI.feed(Tr`${h.name} yaralı yatıyor. At Diriltici gerekli.`, 'warn'); return; }
     const d = dist(P.x, P.y, h.x, h.y);
     if (d <= 26) {
@@ -1984,7 +1984,7 @@ const GameSystems = {
           if (!alive && ents.some(e => e.camp === p.pid)) {
             this.campCleared[p.pid] = this.day; UI.toast(Tr('Kamp Temizlendi'), p.n, 'bounty'); this.addHonor(4); this.devNote(p.x, p.y, 'camp', DEV_CAMP_R);
             for (const e of ents) if (e.camp === p.pid) e.camp = -1;
-            if (this.campTakeable(p)) UI.feed(Tr`${p.n}: ateşin başında kampı toplayabilirsin; kampın yoksa sahiplenebilirsin. Toplanan kampa bir daha haydut gelmez.`);
+            if (this.campTakeable(p)) UI.feed(Tr`${p.n}: kamp boşaldı. Ateşin başında toplayabilir ya da sahiplenebilirsin.`);
           }
         } else if (p.spawned && cleared !== undefined && this.day - cleared >= 3) delete this.campCleared[p.pid];
       }
@@ -2239,7 +2239,7 @@ const GameSystems = {
     if (unk.length && !this.dailyTalk['nr' + e.nomad]) {
       this.dailyTalk['nr' + e.nomad] = 1;
       const p = pick(unk); this.rumored.add(p.id);
-      UI.feed(Tr`Ateş başında ${p.n} hakkında bir hikâye dinledin. Haritanda işaretlendi.`);
+      UI.feed(Tr`Ateş başında ${p.n} anlatıldı. Haritanda işaretli.`);
     } else UI.feed(Tr('Ateş başında bir saat dinlendin.'));
   },
 
@@ -2477,8 +2477,7 @@ const GameSystems = {
           UI.locationTitle(p.n, Tr('Keşfedildi'));
           Audio_.discover();
           this.skillXp('survival', 8);
-          if (p.type === 'trail') UI.help(Tr('Tabeladaki notu oku. Bulduklarını Günlük → Görevler altında tekrar okuyabilirsin.'), 6);
-          if (p.type === 'lookout') { this.revealAt(p.x, p.y, 1400); UI.help(Tr('Bu yüksek noktadan etrafı gözlemledin. <b>Haritanın büyük bir kısmı açıldı.</b>'), 6); }
+          if (p.type === 'lookout') { this.revealAt(p.x, p.y, 1400); UI.help(Tr('Haritanın büyük bir kısmı açıldı.'), 6); }
         } else UI.feed(Tr`📍 Keşfedildi: ${p.n}`);
       }
     }
@@ -2813,7 +2812,7 @@ const GameSystems = {
       const pickA = P.has('lockpick') ? [{ n: Tr('Maymuncukla Aç'), toolId: 'lockpick', fn: () => UI.openLockpick(b) }] : [];
       if (b.type === 'mansion') { add(b.door.x, b.door.y, b.name, [{ n: Tr('Malikaneyi İncele'), fn: () => UI.openMansion(b) }, ...pickA], 5); continue; }
       if (b.type === 'club') { add(b.door.x, b.door.y, b.name, [{ n: Tr('Kapı Görevlisiyle Konuş'), fn: () => UI.openClubJoin(b) }], 5); continue; }
-      if (b.home !== undefined) { add(b.door.x, b.door.y, Tr('Mühürlü Kapı'), [{ n: Tr('Mührü Oku'), fn: () => UI.feed(Tr('İlçe mührü: tapusuz yapı. Tapuya bağlanana kadar girmek yasak.'), 'warn') }, ...pickA, { n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) }], 5); continue; }
+      if (b.home !== undefined) { add(b.door.x, b.door.y, Tr('Mühürlü Kapı'), [{ n: Tr('Mührü Oku'), fn: () => UI.feed(Tr('İlçe mührü: tapusuz yapı. Girmek yasak.'), 'warn') }, ...pickA, { n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) }], 5); continue; }
       if (b.def.lock) { const hs = this.hsaleOf(b); add(b.door.x, b.door.y, hs ? Tr('Satılık Ev') : Tr('Kilitli Kapı'), [...(hs ? [{ n: Tr`İlanı Oku (${fmtMoney(hs.p)})`, fn: () => UI.openHouseSale(hs) }] : []), { n: Tr('Kapıyı Çal'), fn: () => this.knock(b) }, ...pickA, { n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) }], 5); continue; }
       const acts = [{ n: Tr('Kapalı · Saatlere Bak'), fn: () => UI.feed(this.shopNotice(b)) }, ...pickA];
       if (this.tradingHouse(b) && !this.bizOf(b)) acts.push({ n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, menu: true,
@@ -3066,7 +3065,7 @@ const GameSystems = {
         // büyük postlar çantaya sığmaz: omuza alınır ya da eyere yüklenir. Temiz vuruşla (tek atış) düşen hayvanın postu kusursuz
         const pe = new Pelt(a.x, a.y, d.pelt[0], n > 1 || a.clean ? 1.5 : 1);
         if (a.clean) UI.feed(Tr('Temiz vuruş: post kusursuz çıktı.'));
-        if (!P.carry && !P.riding) { P.carry = pe; UI.feed(Tr`${pe.name} omzunda.`); this.hintOnce('carry', Tr`Yük taşırken koşamaz ve silah kullanamazsın. ${Input.glyph('interact')} ile yere bırakabilir, atının yanındayken <b>eyere yükleyebilirsin</b>. Aranan suçluları şerif ofisine, postları ve leşleri kasap ya da tuzakçıya götür.`, 10); }
+        if (!P.carry && !P.riding) { P.carry = pe; UI.feed(Tr`${pe.name} omzunda.`); this.hintOnce('carry', Tr`${Input.glyph('interact')} ile yere bırak. Atının yanındayken eyere yükle.`, 10); }
         else this.placeDown(pe, a.x + rnd(-6, 6), a.y + rnd(-6, 6));
       } else P.addItem(d.pelt[0], n);
     }
@@ -3185,7 +3184,7 @@ const GameSystems = {
     // Ashcombe yadigârları (js/heirlooms.js): soygunun yerindeki posta arabasının ve karaya oturan geminin sandığında
     if (loot === 'wreck') this.heirSource('wreck', Tr('Sandığın dibinde, kurumuş bir posta çantasının içinde armalı bir cep saati!'));
     else if (loot === 'ship') this.heirSource('ship', Tr('Kaptan sandığının çift dibinde pirinç bir dürbün saklıymış.'));
-    if (!this.treasure && chance(0.25)) { P.addItem('treasure_map'); this.makeTreasure(); UI.help(Tr('Sandıkta eski bir <b>hazine haritası</b> buldun! Çantandan inceleyebilirsin.'), 6); }
+    if (!this.treasure && chance(0.25)) { P.addItem('treasure_map'); this.makeTreasure(); UI.help(Tr('Sandıktan bir hazine haritası çıktı. Çantanda.'), 6); }
   },
   makeTreasure() {
     if (this.treasure) return;
@@ -3266,7 +3265,7 @@ const GameSystems = {
     this.advanceClock(15);
     this.revealAt(b.door.x, b.door.y, 1600);
     if (this.chestsOpened[k] === undefined) { this.chestsOpened[k] = this.day; this.addHonor(0.5); }
-    UI.help(Tr('Fenerin tepesinden kıyı boyunca uzanan her şeyi görebiliyorsun. <b>Haritanın büyük bir kısmı açıldı.</b>'), 6);
+    UI.help(Tr('Haritanın büyük bir kısmı açıldı.'), 6);
     this.heirSource('light', Tr('Fenercinin dolabında, eski seyir defterlerinin arasında yıldız kakmalı gümüş bir pusula duruyor.'));
   },
   panGold() {
@@ -3540,11 +3539,11 @@ const GameSystems = {
       const d = dist(C0.x, C0.y, P.x, P.y);
       if (d < CAMP_OWN.near) { UI.openCamp(); return; }
       {
-        UI.feed(Tr`Kampın kurulu: ${fmtDist(d)} ${dirWord(C0.x - P.x, C0.y - P.y)}. Yenisini kurmak için önce onu topla; uzakta unutulan kampa haydutlar yerleşebilir.`, 'warn');
+        UI.feed(Tr`Kampın kurulu: ${fmtDist(d)} ${dirWord(C0.x - P.x, C0.y - P.y)}. Önce onu topla.`, 'warn');
         return;
       }
     }
-    if (!P.has('bedroll')) { UI.feed(Tr('Kamp kurmak için bir Uyku Tulumu gerekir. Genel mağazalarda satılır.'), 'warn'); return; }
+    if (!P.has('bedroll')) { UI.feed(Tr('Uyku Tulumun yok. Genel mağazada satılır.'), 'warn'); return; }
     if (W.townAt(P.x, P.y, 30)) { UI.feed(Tr('Kasabaya bu kadar yakın kamp kuramazsın.'), 'warn'); return; }
     if (W.railNear(P.x, P.y + 14, CAMP_OWN.rail)) { UI.feed(Tr('Demiryoluna bu kadar yakın kamp kuramazsın.'), 'warn'); return; }
     if (this.law.level > 0) { UI.feed(Tr('Aranırken kamp kuramazsın.'), 'warn'); return; }
@@ -3589,7 +3588,7 @@ const GameSystems = {
     if (!C) return;
     C.remove = true; this.camp = null;
     const p = this.addDynCamp(null, C.x, C.y);
-    UI.toast(Tr('Kampın Ele Geçirildi'), Tr`Uzakta unuttuğun kampa haydutlar yerleşti. Haritada işaretli; geri alıp toplayabilirsin.`, 'bounty');
+    UI.toast(Tr('Kampın Ele Geçirildi'), Tr('Kampına haydutlar yerleşti. Haritada işaretli.'), 'bounty');
     return p;
   },
   /* Oyuncunun eski kampından haydut kampı: dünyaya iki çadır, ateş ve bir sandık konur (koyulan karolar kayıtta, toplanınca
@@ -3635,12 +3634,12 @@ const GameSystems = {
     if (claim && this.campFree() && P.has('bedroll')) {
       if (this.camp) this.camp.remove = true;   // saklı kampın yerine
       this.camp = new Camp(p.x, p.y); this.camp.seen = this.clock; this.addEnt(this.camp);
-      UI.feed(Tr`${p.n}: kamp artık senin. Haydutların çadırlarını söküp kendi kampını kurdun.`);
+      UI.feed(Tr`${p.n}: kamp artık senin.`);
     } else {
       const m = Math.round(rnd(2, 7) * 4) / 4;
       P.money += m; this.stat('earned', m);
       P.addItem('jerky', rndi(1, 2)); P.addItem('coffee', 1);
-      UI.feed(Tr`${p.n} toplandı: ${fmtMoney(m)}, kurutulmuş et ve kahve. Buraya bir daha haydut gelmez.`);
+      UI.feed(Tr`${p.n} toplandı: ${fmtMoney(m)}, kurutulmuş et ve kahve.`);
     }
     this.addHonor(2);
     Audio_.thud(0.3);

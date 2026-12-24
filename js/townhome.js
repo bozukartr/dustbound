@@ -69,7 +69,7 @@ const TownHomeSystems = {
   hsaleAdd(b, t) {
     const e = { k: this.bKey(b), t: t.id, p: this.hsalePrice(t, b), until: this.day + rndi(HSALE_STAY[0], HSALE_STAY[1]), i: this.hsaleSpot(b) };
     this.hsale.list.push(e); this.hsaleSign(e, true);
-    if (this.visited.has(t.id)) UI.feed(Tr`🏠 ${t.n} kasabasında satılık bir ev var: ${fmtMoney(e.p)}. Tapu dairesine sor.`);
+    if (this.visited.has(t.id)) UI.feed(Tr`🏠 ${t.n} kasabasında satılık bir ev var: ${fmtMoney(e.p)}.`);
     return e;
   },
   hsaleDrop(e) { this.hsaleSign(e, false); this.hsale.list = this.hsale.list.filter(q => q !== e); },
@@ -128,7 +128,7 @@ const TownHomeSystems = {
     this.devRefresh(t, [b]);
     this.stat('homesBuilt', 1);
     Audio_.ui('cash');
-    UI.toast(Tr('Ev Senin'), Tr`${t.n} kasabasındaki ev artık senin. Yatağında uyuyup oyunu kaydedebilir, içini kendin döşeyebilirsin.`, 'ok');
+    UI.toast(Tr('Ev Senin'), Tr`${t.n} kasabasındaki ev artık senin.`, 'ok');
     return true;
   },
   /* Alınan kasaba evi: bina kasabanınki, içi oyuncunun planı */
@@ -186,7 +186,7 @@ Object.assign(UI, {
     this.menu({
       title: Tr('Satılık Ev'), cls: 'small', wallet: true, sub: t.n,
       build: () => [
-        { html: `<div class="signboard"><div class="sign-row"><span class="sn">${Tr`${b.w} × ${b.h} m, eşyalı`}</span><span class="sm">${fmtMoney(e.p)}</span></div></div><p>${Tr`Sahipleri kasabadan ayrılıyor; ilan ${Math.max(1, e.until - G.day)} gün daha duracak. Ev tapusuyla gelir: içinde uyur, kaydeder, dilediğin gibi döşersin.`}</p>` },
+        { html: `<div class="signboard"><div class="sign-row"><span class="sn">${Tr`${b.w} × ${b.h} m, eşyalı`}</span><span class="sm">${fmtMoney(e.p)}</span></div></div><p>${Tr`Sahipleri taşınıyor. İlan ${Math.max(1, e.until - G.day)} gün daha geçerli.`}</p>` },
         { icon: '📜', label: Tr('Evi Satın Al'), right: fmtMoney(e.p), disabled: P.money < e.p, why: Tr('Yeterli paran yok.'), fn: () => { if (G.hsaleBuy(e)) this.closeAll(); } },
         { icon: '📍', label: Tr('Haritada Göster'), fn: () => { this.closeAll(); G.setWaypoint(b.door.x, b.door.y, Tr('Satılık Ev')); this.feed(Tr('Satılık ev haritada işaretlendi.')); } },
         { label: Tr('Kapat'), fn: () => this.pop() },
@@ -217,7 +217,7 @@ Object.assign(UI, {
               price: pr, pick: (tr) => { if (G.lotHomeStart(lot, k, tr)) this.closeAll(); } }) });
         }
         if (dist2((lot.x + lot.w / 2) * TS, (lot.y + lot.h) * TS, P.x, P.y) < 260 * 260) it.push({ icon: Icons.glyph('house', '#f0cc60'), label: Tr('Kendi Tasarımın'), right: Tr('m² ile'),
-          side: `<div class="ps-big">${Icons.glyph('house', '#f0cc60', 'ic big')}</div><div class="ps-t">${Tr('Kendi Tasarımın')}</div><div class="ps-d">${Tr`Evin boyunu, iç döşemesini, cephesini, çatısını, pervazını ve verandasını kendin seç. Arsa en çok ${lot.w} × ${lot.h} m eve izin verir.`}</div>`,
+          side: `<div class="ps-big">${Icons.glyph('house', '#f0cc60', 'ic big')}</div><div class="ps-t">${Tr('Kendi Tasarımın')}</div><div class="ps-d">${Tr`En çok ${lot.w} × ${lot.h} m. Fiyat metrekareyle.`}</div>`,
           fn: () => { this.closeAll(); G.homeExtNew(lot.x, lot.y, true, 'hs_cabin', lot); } });
         return it;
       },

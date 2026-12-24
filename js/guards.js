@@ -52,7 +52,7 @@ const GuardSystems = {
     this.guardSpawn(g);
     if (g.ent) g.ent.say(pick(GUARD_LINES.hire), 3);
     UI.toast(Tr('Koruma Tutuldu'), Tr`${g.name} (${T.n}) artık seni koruyor. Ücreti her gün bankandan ödenir.`, 'ok');
-    this.hintOnce('guards', Tr`Korumaların peşinden gelir; haydutlara, sana saldıran ödül avcılarına ve vahşi hayvanlara ateş eder. Kanuna kendiliğinden asla ateş etmezler: kanuna direnirsen yalnızca sadık olanlar yanında savaşır. Korumanın yanında ${Input.glyph('context')} ile bir yeri tutmasını isteyebilir ya da işine son verebilirsin.`, 12);
+    this.hintOnce('guards', Tr`Kanuna kendiliğinden ateş etmezler. Yanında ${Input.glyph('context')} ile yerini ya da işini konuş.`, 12);
     return true;
   },
   /* Koruma gider. why: 'fired' (sen kovdun), 'unpaid' (ücret), 'law' (kanunla çatışma), 'hurt' (ona ateş ettin) */

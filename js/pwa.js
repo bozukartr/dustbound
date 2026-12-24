@@ -30,7 +30,7 @@ const Pwa = {
   canAdd() { return !this.app && !this.installed && (!!this.ask || (this.ios && !!Touch.avail)); },
   add() {
     if (this.ask) { const a = this.ask; this.ask = null; a.prompt(); Promise.resolve(a.userChoice).then((r) => { if (r && r.outcome !== 'accepted') { this.ask = a; this.show(); } }).catch(() => {}); const b = document.getElementById('mm-app'); if (b) b.remove(); return; }
-    UI.info(Tr('Ana Ekrana Ekle'), `<p>${Tr('Oyun telefonunda uygulama gibi açılır: tam ekran, adres çubuğu yok, internet olmadan da oynanır.')}</p><p>${Tr('1. Tarayıcının Paylaş düğmesine dokun.')}<br>${Tr('2. Ana Ekrana Ekle seçeneğini bul ve dokun.')}<br>${Tr('3. Oyunu ana ekrandaki simgesinden aç.')}</p>${G.latestSave() ? `<p class="note">${Tr('iPhone uygulamanın kayıtlarını tarayıcınınkinden ayrı tutar. Süren hayatını taşımak için: burada Kayıt Yükle ekranından Yedekler, Dosyaya Aktar; uygulamada ana menüden Kaydım Var, Dosyadan Al.')}</p>` : ''}`);
+    UI.info(Tr('Ana Ekrana Ekle'), `<p>${Tr('Tam ekran açılır, internetsiz de oynanır.')}</p><p>${Tr('1. Tarayıcının Paylaş düğmesine dokun.')}<br>${Tr('2. Ana Ekrana Ekle seçeneğini bul ve dokun.')}<br>${Tr('3. Oyunu ana ekrandaki simgesinden aç.')}</p>${G.latestSave() ? `<p class="note">${Tr('Süren hayatını taşımak için: burada Yedekler, Dosyaya Aktar; uygulamada Kaydım Var, Dosyadan Al.')}</p>` : ''}`);
   },
   /* uygulama olarak açıldıysa: müzik ve efektler arka planda iner, internetsiz de duyulur. Veri tasarrufunda inmez, mobil ağda yalnız efektler */
   sounds() {

@@ -69,7 +69,7 @@ const BizSystems = {
     return true;
   },
 
-  bizIntro() { this.hintOnce('biz', Tr`Dükkânın sen yokken de çalışır: müşteri gelir, mal eksilir, para kasada birikir. <b>${Input.glyph('firm')} İşletme Defteri</b>'nden fiyatları, siparişi, çalışanları ve donanımı yönet; tezgâha uğrayıp <b>kasayı al</b>.`, 13); },
+  bizIntro() { this.hintOnce('biz', Tr`${Input.glyph('firm')} İşletme Defteri'nden yönet, kasayı tezgâhtan al.`, 13); },
 
   /* ---------------- inşaat ve kasa ---------------- */
   /* Arsa inşaatları: süresi dolan binayı dikip işletmeyi açar */
@@ -173,7 +173,7 @@ const BizSystems = {
     UI.feed(Tr`📦 ${n} ${GOODS[g].n}: ${parts.join(', ')}.`);
     this.qEvent('goods', { g, n, b, wagon: toW });
     Audio_.play('crate') || Audio_.thud(0.25);
-    this.hintOnce('crate', Tr`Sandığı kendi işletmenin kapısına ya da tezgâhına götür ve <b>Teslim Et</b>. Atın 2, yük araban ${WAGON_CAP} sandık taşır; araba ahırdan alınır.`, 10);
+    this.hintOnce('crate', Tr`Dükkânının kapısında ya da tezgâhında Teslim Et. Atın 2, yük araban ${WAGON_CAP} sandık taşır.`, 10);
   },
   /* b işletmesine gidebilecek yakındaki yük: [{ g, from, … }]; et alan dükkâna leş de olur */
   deliverables(b) {
@@ -293,7 +293,7 @@ const BizSystems = {
     const p = this.vehSpot(b, false, 1);   // kapının sağ önünde; lamba, direk, çit ya da başka bir araç varsa boş bir yerde
     this.spawnMyWagon(p.x, p.y, p.ang, []);
     UI.toast(Tr('Yük Arabası'), Tr`Ahırın önünde seni bekliyor. ${WAGON_CAP} sandık taşır.`, 'horse');
-    this.hintOnce('mywagon', Tr`Yük arabana binip at gibi sürersin. Omzundaki yükü (sandık, post, leş, ceset) arabanın yanında <b>Arabaya Yükle</b>; işletmenin kapısına arabayla gelince <b>Malı Boşalt</b>. Arabanı herhangi bir ahıra getirtebilirsin.`, 10);
+    this.hintOnce('mywagon', Tr('Omzundaki yükü arabanın yanında yükle, dükkânın kapısında boşalt.'), 10);
   },
   spawnMyWagon(x, y, ang, crates) {
     const w = Wagon.owned(x, y, ang);
@@ -346,7 +346,7 @@ const BizSystems = {
     if (!this.spend(lot.price)) return false;
     this.lotsOwned.push(lot.id);
     Audio_.ui('cash');
-    UI.toast(Tr('Arsa Satın Alındı'), Tr('İlçe binasında ya da arsanın tabelasından inşaata başlayabilirsin.'), 'ok');
+    UI.toast(Tr('Arsa Satın Alındı'), Tr('İnşaata arsanın tabelasından başlanır.'), 'ok');
     return true;
   },
   /* Bu arsaya sığan işletme türleri */

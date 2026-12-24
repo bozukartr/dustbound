@@ -197,7 +197,7 @@ module.exports = {
         UI.closeAll(); reset();
         return out;
       });
-      t.ok(/Üşüyorsun!/.test(r.cold) && /Ayrıntılar: .*Günlük → Rehber/.test(r.cold), 'ilk soğuk ipucu Rehber\'e yönlendirir', r.cold);
+      t.ok(/Üşüyorsun\./.test(r.cold) && /Ayrıntılar: .*Günlük → Rehber/.test(r.cold), 'ilk soğuk ipucu Rehber\'e yönlendirir', r.cold);
       t.eq([r.flag, r.unread], [1, true], 'Sıcak ve Soğuk konusu yeni');
       t.ok(r.hotShown && /Sıcak çarpıyor!/.test(r.hot) && !/Ayrıntılar/.test(r.hot), 'aynı konunun ikinci ipucu yönlendirmez', r.hot);
       t.eq(r.again, false, 'ipucu bir kez');

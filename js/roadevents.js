@@ -390,7 +390,7 @@ const RoadEventSystems = {
     if (!o || o.sold || !this.spend(o.price)) return false;
     o.sold = true;
     P.addItem(o.id);
-    if (o.id === 'treasure_map' && !this.treasure) { this.makeTreasure(); UI.help(Tr('Yolcudan bir <b>hazine haritası</b> aldın. Çantandan inceleyebilirsin.'), 7); }
+    if (o.id === 'treasure_map' && !this.treasure) { this.makeTreasure(); UI.help(Tr('Hazine haritası çantanda.'), 7); }
     Audio_.ui('cash');
     if (s && !s.dead) s.say(pick([Tr('Hayrını gör.'), Tr('İyi yolculuklar, yabancı.'), Tr('Bereketli olsun.')]), 2.4);
     this.skillXp('trade', 2);

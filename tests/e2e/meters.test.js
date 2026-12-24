@@ -78,7 +78,7 @@ module.exports = {
       t.ok(r.v === 1 && r.saved === 1, 'Her Zaman seçilir ve saklanır', r);
     });
 
-    await t.step('ipucu bir kez çıkar: sayılar için kamp tuşu ve ayarın yeri', async () => {
+    await t.step('ipucu bir kez çıkar: hepsini gösteren tuş', async () => {
       const r = await p.evaluate(() => {
         window.__testNoGuide = false; if (G.hints) delete G.hints.meters;
         MS.full(); MS.tick();
@@ -87,7 +87,7 @@ module.exports = {
         window.__testNoGuide = true;
         return { h1, h2 };
       });
-      t.ok(/Dolu göstergeler söner/.test(r.h1) && /Ayarlar > Görüntü > Göstergeler/.test(r.h1), 'ipucu çıkar', r.h1);
+      t.ok(/Dolu göstergeler söner\. Hepsini görmek için .+ tuşuna bas\./.test(r.h1), 'ipucu çıkar', r.h1);
       t.ok(!/Dolu göstergeler/.test(r.h2), 'yalnızca bir kez');
     });
   },

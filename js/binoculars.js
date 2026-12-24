@@ -35,10 +35,10 @@ const BinocSystems = {
     const hk = this.binoc.hk, key = ((P.x / 200) | 0) + ',' + ((P.y / 200) | 0);
     if (hk > 0.3 && this._panoKey !== key) {
       this._panoKey = key;
-      if (this.revealAt(P.x, P.y, 500 + 900 * hk)) UI.feed(hk >= 1 ? Tr('🔭 Gözetleme tepesinden bütün çevre ayağının altında. Haritanın büyük bir kısmı açıldı.') : Tr('🔭 Tepeden uzakları görüyorsun. Haritanın çevresi açıldı.'));
+      if (this.revealAt(P.x, P.y, 500 + 900 * hk)) UI.feed(hk >= 1 ? Tr('🔭 Haritanın büyük bir kısmı açıldı.') : Tr('🔭 Tepeden uzakları görüyorsun. Haritanın çevresi açıldı.'));
       this.skillXp('survival', 3);
     }
-    this.hintOnce('binoc', Tr`Dürbünle bakıyorsun. Fareyle, yön tuşlarıyla ya da çubukla uzağa bak. Bakarken fark ettiğin yerler haritanda işaretlenir. ${Input.glyph('back')} ile indir.`, 8);
+    this.hintOnce('binoc', Tr`Bakarken fark ettiğin yerler haritana işlenir. ${Input.glyph('back')} ile indir.`, 8);
   },
   binocOff() {
     if (!this.binoc) return;

@@ -262,7 +262,7 @@ Object.assign(UI, {
     };
     const leave = () => {
       if (st.phase !== 'bet' && st.phase !== 'over') {
-        if (!(st.quitT > 0)) { st.quitT = 2.5; say(Tr`Oyunu bırakırsan bahsi kaybedersin. Bırakmak için ${G_('back')} tuşuna yeniden bas.`); return; }
+        if (!(st.quitT > 0)) { st.quitT = 2.5; say(Tr`Bırakırsan bahsi kaybedersin. Bırakmak için ${G_('back')} tuşuna yeniden bas.`); return; }
         finish(false);
       }
       if (st.games) G.advanceClock(st.games * 25);

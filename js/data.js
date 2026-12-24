@@ -1516,6 +1516,8 @@ const SKILLS = {
   strength: { n: 'Güç', d: 'Yakın dövüş ve iş verimi' },
 };
 
+/* Tek hikâye vardır: yeni hayat hep 'farm' ile, Harlow'daki çiftlikte başlar, geçmiş seçilmez. Öbürleri o geçmişlerle
+   başlamış eski kayıtlar için durur; testler window.__fullVersion ile onlardan da başlatır (js/game.js newGame) */
 const BACKGROUNDS = [
   { id: 'farm', n: 'Çiftçi Çocuğu', d: 'Harlow ovalarında büyüdün. Toprağı ve hayvanları bilirsin.', town: 'harlow', money: 6,
     skills: { survival: 2, riding: 1 }, items: { bread: 3, beans: 2, apple: 4, canteen: 1 }, weapons: ['knife', 'lasso', 'cattleman'], ammo: { pistol: 24 }, horse: 'nag' },
@@ -1529,19 +1531,14 @@ const BACKGROUNDS = [
     skills: { hunting: 3, survival: 1 }, items: { jerky: 4, canteen: 1, bedroll: 1, coat_sheep: 1 }, weapons: ['knife', 'lasso', 'bow'], ammo: { arrow: 20 }, horse: 'morgan' },
 ];
 
-/* Tam sürümde açılan geçmişler: şimdilik yalnızca Çiftçi Çocuğu oynanır. Öbürlerinin hikâyeleri yerinde durur; karakter
-   ekranında kartları "Tam Sürümde" etiketiyle kilitli görünür, seçilemez. window.__fullVersion hepsini açar (testler) */
-const FULL_ONLY_BG = ['immigrant', 'outlaw', 'rail', 'trapper'];
-const bgLocked = (id) => FULL_ONLY_BG.includes(id) && !(typeof window !== 'undefined' && window.__fullVersion);
-
 const DIFFICULTIES = [
-  { id: 'story', n: 'Hikaye', d: 'Ölürsen doktor seni kurtarır ama paranın bir kısmını ve sağlığından bir parça kaybedersin.' },
-  { id: 'hard',  n: 'Tek Hayat', d: 'Ölüm kalıcıdır. Kayıt silinir. Gerçek hayatta kalma.' },
+  { id: 'story', n: 'Normal', d: 'Ölürsen doktor kurtarır, paran azalır.' },
+  { id: 'hard',  n: 'Tek Hayat', d: 'Ölünce kayıt silinir.' },
 ];
 const LIFE_PACES = [
-  { id: 'slow',   n: 'Yavaş', d: 'Bir yıl 10 oyun günü sürer.', dpy: 10 },
-  { id: 'normal', n: 'Normal', d: 'Bir yıl 6 oyun günü sürer.', dpy: 6 },
-  { id: 'fast',   n: 'Hızlı', d: 'Bir yıl 3 oyun günü sürer.', dpy: 3 },
+  { id: 'slow',   n: 'Yavaş', d: 'Bir yıl 10 oyun günü.', dpy: 10 },
+  { id: 'normal', n: 'Normal', d: 'Bir yıl 6 oyun günü.', dpy: 6 },
+  { id: 'fast',   n: 'Hızlı', d: 'Bir yıl 3 oyun günü.', dpy: 3 },
 ];
 
 /* Görünüm seçenekleri */

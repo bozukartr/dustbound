@@ -44,7 +44,7 @@ const HotelSystems = {
   rentRoom(b, free) {
     if (!isHotel2(b)) return false;
     const has = this.hotelRoom(b);
-    if (has >= 0) { UI.feed(Tr`🔑 ${has + 1} numaralı oda zaten senin. Soldaki merdivenden üst kata çık.`); return true; }
+    if (has >= 0) { UI.feed(Tr`🔑 ${has + 1} numaralı oda zaten senin. Üst katta.`); return true; }
     const own = !!this.bizOf(b), cost = own || free ? 0 : SVC.room * this.priceMul(true);
     const fr = this.hotelFree(b);
     if (!fr.length) { UI.feed(Tr('Bu gece bütün odalar dolu.'), 'warn'); return false; }
@@ -52,8 +52,8 @@ const HotelSystems = {
     const k = fr[0];
     this.hotelRent = { b: b.id, room: k, until: this.clock + 24 * 60 };
     if (cost) Audio_.ui('cash');
-    UI.feed(own ? Tr`🔑 Kendi otelin: ${k + 1} numaralı oda senin, ücret yok.` : free ? Tr`🔑 ${k + 1} numaralı oda senin.` : Tr`🔑 ${k + 1} numaralı odayı kiraladın (${fmtMoney(cost)}). Kapısı yalnızca sana açık.`);
-    this.hintOnce('hotel', Tr('Odan üst katta: soldaki merdivenden yürüyerek çık, odadaki yatakta uyuyabilirsin. Kira bir gün sürer.'), 8);
+    UI.feed(own ? Tr`🔑 Kendi otelin: ${k + 1} numaralı oda senin, ücret yok.` : free ? Tr`🔑 ${k + 1} numaralı oda senin.` : Tr`🔑 ${k + 1} numaralı oda senin (${fmtMoney(cost)}).`);
+    this.hintOnce('hotel', Tr('Odan üst katta, merdiven solda.'), 8);
     this.stairShow(b, 'room');
     this.qEvent('rent', b);
     return true;
@@ -65,13 +65,13 @@ const HotelSystems = {
   rentBath(b) {
     if (!downPlan(b)) return false;
     const has = this.bathRoom(b);
-    if (has >= 0) { UI.feed(Tr`🛁 ${has + 1} numaralı banyo seni bekliyor. Sağdaki merdivenden bodruma in.`); this.stairShow(b, 'bath'); return true; }
+    if (has >= 0) { UI.feed(Tr`🛁 ${has + 1} numaralı banyo hazır. Merdiven sağda.`); this.stairShow(b, 'bath'); return true; }
     const own = !!this.bizOf(b);
     if (!own && !this.spend(SVC.bath)) return false;
     const k = Math.floor(hash2(b.id, this.day * 24 + Math.floor(this.hour), 77) * 4) % 4;
     this.bathRent = { b: b.id, room: k, until: this.clock + 180 };
     if (!own) Audio_.ui('cash');
-    UI.feed(Tr`🛁 ${k + 1} numaralı banyoda suyun ısındı. Sağdaki merdivenden bodruma in.`);
+    UI.feed(Tr`🛁 ${k + 1} numaralı banyoda suyun ısındı. Merdiven sağda.`);
     this.stairShow(b, 'bath');
     return true;
   },
@@ -182,7 +182,7 @@ const HotelSystems = {
     // lobi ile bodrum aynı yükseklikte çizilir: kamera kat farkı kadar kayar, yürüyen kişi ekranda yerinde kalır
     if (downPlan(b) && (f0 === -1) !== (lv === -1) && typeof D3 !== 'undefined' && D3.state && Number.isFinite(D3.state.camZ)) D3.state.camZ += lv === -1 ? STAIR.H : -STAIR.H;
     if (typeof Bubbles !== 'undefined') Bubbles.clear();
-    if (lv === 1 && b.type === 'hotel') this.hintOnce('hotelup', this.hotelRoom(b) >= 0 ? Tr`Kiraladığın odanın kapısı açık. Yatağa yaklaşıp ${Input.glyph('interact')} ile uyuyabilirsin.` : Tr('Odalar kilitli. Oda kiralamak için aşağıdaki resepsiyona git.'), 6);
+    if (lv === 1 && b.type === 'hotel') this.hintOnce('hotelup', this.hotelRoom(b) >= 0 ? Tr('Odanın kapısı açık.') : Tr('Odalar kilitli.'), 6);
     return true;
   },
   /* İki katlı yapının üst katında bir yerel karonun bulunduğu oda (koridor ve merdivende -1) */

@@ -126,7 +126,7 @@ module.exports = {
         for (let ty = 40; ty < WH - 40 && !best; ty += 7) for (let tx = 40; tx < WW - 40 && !best; tx += 7) if (!G.homeCheck(tx, ty)) best = [tx, ty];
         TH.goto((best[0] + (HOME_FW >> 1)) * TS + 8, (best[1] + HOME_FH - 2) * TS + 8); TH.clearNpcs();
         G.consume('stakes');
-        UI.top().items.find(i => i.label === BUILDINGS.hs_shack.n + Tr(' (kaçak)')).fn();
+        UI.top().items.filter(i => i.label === BUILDINGS.hs_shack.n).pop().fn();
         const tiers = UI.top().items.map(i => i.tier), title = UI.top().el.querySelector('.p-title').textContent;
         const m0 = P.money; UI.top().items.find(i => i.tier === 'eco').fn();
         const h = G.homes[G.homes.length - 1]; window.H = h;

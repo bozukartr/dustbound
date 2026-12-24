@@ -1626,8 +1626,8 @@ const TownLifeSystems = {
   },
   driveHint(w) {
     const g = k => Input.glyph(k);
-    if (w.motor) this.hintOnce('motor', Input.device === 'kb' ? Tr`${g('moveUp')} gaz, ${g('moveLeft')} ${g('moveRight')} direksiyon, ${g('moveDown')} fren; durunca basılı tutarsan geri vites. ${g('sprint')} ile hızlan, <b>Boşluk</b> el freni, ${g('whistle')} korna, ${g('interact')} ile in. Çalıntı taşıtı uzakta bırakırsan kaybolur.` : Tr`Sol analogla sür, ${g('sprint')} ile hızlan, ${g('crouch')} el freni, ${g('interact')} ile in. Çalıntı taşıtı uzakta bırakırsan kaybolur.`, 9);
-    else this.hintOnce('wagon', Tr`At arabasını at gibi sürersin: ${g('sprint')} ile hızlan, ${g('interact')} ile in. Omzundaki yükü (sandık, post, leş, ceset, bağlı kişi) arabanın arkasına <b>yükleyebilirsin</b>. Çalıntı arabayı uzakta boş bırakırsan kaybolur.`, 9);
+    if (w.motor) this.hintOnce('motor', Input.device === 'kb' ? Tr`${g('moveUp')} gaz, ${g('moveLeft')} ${g('moveRight')} direksiyon, ${g('moveDown')} fren ve geri, Boşluk el freni, ${g('sprint')} ile hızlan, ${g('whistle')} korna, ${g('interact')} ile in.` : Tr`Sol analogla sür, ${g('sprint')} ile hızlan, ${g('crouch')} el freni, ${g('interact')} ile in.`, 9);
+    else this.hintOnce('wagon', Tr`${g('sprint')} ile hızlan, ${g('interact')} ile in. Omzundaki yükü arkaya yükleyebilirsin.`, 9);
   },
   lootWagon(w) {
     const P = this.player;

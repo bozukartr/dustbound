@@ -52,7 +52,7 @@ const HomeSystems = {
     const W = this.world, FW = HOME_FW, FH = HOME_FH;
     if (tx < 6 || ty < 6 || tx + FW > WW - 6 || ty + FH > WH - 6) return Tr('Dünyanın kenarına bu kadar yakın yapı kurulamaz.');
     const cx = (tx + FW / 2) * TS, cy = (ty + FH / 2) * TS;
-    for (const [x, y] of [[tx, ty], [tx + FW, ty], [tx, ty + FH], [tx + FW, ty + FH]]) if (W.townAt(x * TS, y * TS, 30)) return Tr('Kasabaya çok yakın. Kasabada yapı için arsa satın almalısın.');
+    for (const [x, y] of [[tx, ty], [tx + FW, ty], [tx, ty + FH], [tx + FW, ty + FH]]) if (W.townAt(x * TS, y * TS, 30)) return Tr('Kasabaya çok yakın.');
     if (this.homes.some(h => Math.abs(h.tx - tx) < FW + 24 && Math.abs(h.ty - ty) < FH + 24)) return Tr('Başka bir yapına çok yakın.');
     for (const p of W.pois) if (dist2(p.x, p.y, cx, cy) < 360 * 360) return Tr`Burası ${p.n || Tr('bir yer')} için ayrılmış; biraz daha uzaklaş.`;
     for (const nc of this.nomads || []) if (nc.x !== undefined && dist2(nc.x, nc.y, cx, cy) < 400 * 400) return Tr('Göçebelerin kamp yerine çok yakın.');
@@ -69,7 +69,7 @@ const HomeSystems = {
       if (t === T.FARM) return Tr('Burası birinin tarlası.');
       if (W.obj[i] && SOLID_O[W.obj[i]]) trees++;
     }
-    if (trees > FW * FH * 0.3) return Tr('Burası çok sık ağaçlık ya da kayalık. Daha açık bir yer bul.');
+    if (trees > FW * FH * 0.3) return Tr('Burası çok ağaçlık ya da kayalık.');
     return '';
   },
   /* Arazi Kazıkları kullanılınca */
@@ -108,8 +108,8 @@ const HomeSystems = {
     this.homeApply(h, true);
     this.homePoi(h);
     Audio_.ui('cash');
-    UI.toast(Tr('İnşaat Başladı'), Tr`${this.homeName(h)} ${days} gün içinde bitecek. Yanında çalışırsan daha çabuk biter.`, 'ok');
-    if (!legal) this.hintOnce('illegal_home', Tr('Tapusuz bir yapı kuruyorsun. İhbar edilirse <b>3 gün içinde</b> tapuya bağlamazsan yapın <b>mühürlenir</b>. Tapu işine tapu dairesi ve ilçe binası, ikisi de olmayan kasabada şerif, banka ya da mağaza bakar; yapının kapısındaki menü en yakınını haritada gösterir.'), 10);
+    UI.toast(Tr('İnşaat Başladı'), Tr`${this.homeName(h)} ${days} gün içinde bitecek.`, 'ok');
+    if (!legal) this.hintOnce('illegal_home', Tr('Tapusuz yapı ihbar edilirse 3 gün içinde mühürlenir.'), 10);
     return true;
   },
   homeAddon(h, k) {
@@ -157,7 +157,7 @@ const HomeSystems = {
       if (!h.legal && !h.sealed) {
         if (h.notice && this.day >= h.notice) {
           h.sealed = true;
-          UI.toast(Tr('Yapın Mühürlendi'), Tr`Tapusuz ${this.homeName(h)} ilçe tarafından mühürlendi. Tapuya bağlarsan mühür kalkar.`, 'wanted');
+          UI.toast(Tr('Yapın Mühürlendi'), Tr`Tapusuz ${this.homeName(h)} mühürlendi. Tapuyla açılır.`, 'wanted');
         } else if (!h.notice) {
           const r = this.homeRect(h), cx = (r.x + r.w / 2) * TS, cy = (r.y + r.h / 2) * TS;
           let d = 1e9;
@@ -165,7 +165,7 @@ const HomeSystems = {
           const p = d < 2400 ? 0.07 : d < 4000 ? 0.035 : 0.012;
           if (chance(p)) {
             h.notice = this.day + 3;
-            UI.toast(Tr('Kaçak Yapı İhbarı'), Tr`Biri tapusuz ${this.homeName(h)} yapını ilçeye bildirdi. 3 gün içinde tapuya bağlamazsan mühürlenecek. En yakın yer: ${(this.deedNear(cx, cy) || { n: '' }).n}.`, 'wanted');
+            UI.toast(Tr('Kaçak Yapı İhbarı'), Tr`Tapusuz ${this.homeName(h)} ihbar edildi. 3 gün içinde tapuya bağla. En yakın yer: ${(this.deedNear(cx, cy) || { n: '' }).n}.`, 'wanted');
           }
         }
       }
@@ -209,7 +209,7 @@ const HomeSystems = {
     if (!this.player.has('land_deed') || this.player.count('land_deed') < this.player.cap('land_deed')) {
       if (!this.spend(DEED_PRICE)) return false;
       this.player.addItem('land_deed', 1, true);
-      UI.feed(Tr('📜 Arazi tapusu aldın. Kazıkları çaktığın yere yasal yapı kurabilirsin.'));
+      UI.feed(Tr('📜 Arazi tapusu aldın.'));
       return true;
     }
     UI.feed(Tr('Daha fazla tapu taşıyamazsın.'), 'warn'); return false;
@@ -366,7 +366,7 @@ const HomeSystems = {
     if (B && (x.w > B.w || x.h > B.h)) return Tr`Arsa en çok ${B.w} × ${B.h} m eve izin verir.`;
     if (x.w < S.w0 || x.w > S.w1 || x.h < S.h0 || x.h > S.h1) return Tr`Ev ${S.w0}–${S.w1} m eninde, ${S.h0}–${S.h1} m derinliğinde olabilir.`;
     const right = ((HOME_FW - x.w) >> 1) + x.w - 1;   // evin arsadaki en sağ sütunu
-    if (h && h.addons.some(a => a.k === 'garden') && right >= HOME_FW - 5 && x.h >= 7) return Tr('Bostan yer kaplıyor: bu genişlikte ev en çok 6 m derin olabilir.');
+    if (h && h.addons.some(a => a.k === 'garden') && right >= HOME_FW - 5 && x.h >= 7) return Tr('Bostan varken bu genişlikte ev en çok 6 m derin olur.');
     return '';
   },
   /* Planı yeni boya uydur: kapı sütununun solundaki eşya sol duvara, sağındaki sağ duvara yaslı kalır (yeni alan ortada,
@@ -498,7 +498,7 @@ const HomeSystems = {
   homeEditHint(b) {
     const h = this.homeOf(b);
     if (!h || !h.done || h.sealed) return;
-    this.hintOnce('home_edit', Tr`Evini dilediğin gibi döşeyebilirsin: ${Input.glyph('camp')} ya da bir eşyanın seçeneklerinde <b>Evi Düzenle</b>. Eşya alır, taşır, kaldırır, halı serersin.`, 9);
+    this.hintOnce('home_edit', Tr`${Input.glyph('camp')}: Evi Düzenle.`, 9);
   },
   /* Kendi evindeki eşyanın seçeneklerine "Evi Düzenle" eklenir (js/systems.js) */
   homeEditActs(b, o, fa) {
@@ -708,9 +708,9 @@ const HomeSystems = {
     this.homeEditEl(true);
     Audio_.ui('pick');
     this.hintOnce('home_edit_keys', Input.device === 'touch'
-      ? Tr('Odanın bir karosuna dokun: imleç oraya gider. Alttaki düğmelerle eşyayı koy, kaldır ya da katalogdan başka eşya seç. 3B\'de sağa sürüklersen kamera döner.')
-      : Input.device === 'pad' ? Tr('Sol çubukla karoyu seç; alttaki düğmeler koyar, kaldırır ve kataloğu açar. 3B\'de sağ çubuk kamerayı döndürür.')
-      : Tr('Fareyle karoyu seç: sol tık koyar, sağ tık kaldırır; 3B\'de sağ tuşla sürükleyince kamera döner. Yön tuşlarıyla da gezinebilirsin.'), 10);
+      ? Tr('Bir karoya dokun, alttaki düğmelerle koy ya da kaldır.')
+      : Input.device === 'pad' ? Tr('Sol çubuk karo seçer, sağ çubuk kamerayı döndürür.')
+      : Tr('Sol tık koyar, sağ tık kaldırır, sağ tuşla sürüklemek kamerayı döndürür.'), 10);
     return true;
   },
   homeEditEnd(forced) {
@@ -1162,7 +1162,7 @@ const HomeSystems = {
     const I = Input, k = E.sel, n = E.h.store[k] || 0, st = this.heState(), P = this.player, rug = !!HOME_RUGS[k], build = !!HOME_BUILD[k];
     const it = build ? null : this.heItemAt(E.h.plan, E.cx, E.cy);
     const ed = build && this.heEdgeOk(E.b, st.foot.edge) ? this.heEdgeAt(E.h.plan, st.foot.edge) : null;
-    const edMsg = ed && (ed.k === 'r' ? Tr`Ustalar burada çalışıyor (%${Math.round(ed.list[ed.i].done / ed.list[ed.i].need * 100)}). Kaldırırsan vazgeçilir, para geri gelir.`
+    const edMsg = ed && (ed.k === 'r' ? Tr`Ustalar burada çalışıyor (%${Math.round(ed.list[ed.i].done / ed.list[ed.i].need * 100)}). Kaldırırsan paran geri gelir.`
       : ed.k === 'd' ? Tr('Burada kapı var. Kaldırırsan sökülür.') : Tr('Burada bölme var. Kaldırırsan yıkılır.'));
     const msg = E.msg || edMsg || st.why || (it ? Tr`Burada: ${this.heName(it.k)}. Kaldırırsan depoya gider.` : build ? (k === 'Y2' ? Tr('Kapı buraya konabilir.') : Tr('Bölme buraya örülebilir.')) : rug ? Tr('Halı buraya serilebilir.') : Tr('Buraya konabilir.'));
     const bad = E.msg ? E.bad : !ed && !!st.why;
@@ -1211,9 +1211,9 @@ const HomeSystems = {
     this.heExtPreview();
     this.homeEditEl(true);
     Audio_.ui('pick');
-    this.hintOnce('home_ext_keys', Input.device === 'touch' ? Tr('Satıra dokunup ◀ ▶ ile değiştir. Değişiklik evde hemen görünür; fiyat metrekareyle hesaplanır. Yaptır deyince ustalar işe başlar.')
-      : Input.device === 'pad' ? Tr('Sol çubukla satır seç ve değeri değiştir. Değişiklik evde hemen görünür; fiyat metrekareyle hesaplanır. Onay tuşu ustalara yaptırır.')
-      : Tr('Yukarı ve aşağı tuşlarıyla satır seç, sağ ve sol tuşlarla değiştir. Değişiklik evde hemen görünür; fiyat metrekareyle hesaplanır. E ustalara yaptırır, Esc vazgeçer.'), 10);
+    this.hintOnce('home_ext_keys', Input.device === 'touch' ? Tr('Satıra dokun, ◀ ▶ ile değiştir.')
+      : Input.device === 'pad' ? Tr('Sol çubukla satır seç, değiştir.')
+      : Tr('Yön tuşlarıyla satır seç, değiştir. E yaptırır, Esc vazgeçer.'), 10);
     return true;
   },
   /* Kazıkları çaktığın arsada kendi tasarımınla yeni yapı: aynı panel, en üstte yapının türü (adı ve ilk eşyaları);
@@ -1312,7 +1312,7 @@ const HomeSystems = {
     const x = E.draft;
     R.push({ t: 'x', ext: { w: x.w, h: x.h, fa: x.fa, fc: x.fc, ro: x.ro, rc: x.rc, tr: x.tr, po: x.po }, fin: x.fin, need: Math.max(30, Math.round(q.hrs * 60)), done: 0, cost: q.total });
     Audio_.ui('cash');
-    UI.feed(Tr`🔨 Ustalar işe başladı: ${this.heDur(q.hrs)}. Bitince evin yeni hâline kavuşur.`);
+    UI.feed(Tr`🔨 Ustalar işe başladı: ${this.heDur(q.hrs)}.`);
     this.homeExtEnd();
     return true;
   },
@@ -1396,8 +1396,8 @@ const HomeSystems = {
     const ql = q.L.map(l => `<div class="hx-q"><span>${l.n}</span><i>${l.q ? `${l.q} ${l.u} × ${fmtMoney(l.p)}` : ''}</i><b>${fmtMoney(l.c)}</b></div>`).join('');
     const dur = lot ? Tr`inşaat ${this.homeDays(x)} gün` : Tr`ustalar ${this.heDur(q.hrs)}`;
     const quote = q.L.length ? `${ql}<div class="hx-q tot"><span>${Tr('Toplam')}</span><i>${dur}</i><b>${fmtMoney(q.total)}</b></div>`
-      : `<div class="hx-q none">${job ? Tr('Bekleyen dış iş var. Yaptır dersen iptal edilir, parası geri gelir.') : Tr('Bir satırı değiştir: fiyat burada metrekareyle hesaplanır.')}</div>`;
-    const msg = E.msg || (job && q.L.length ? Tr('Yeni tasarım bekleyen dış işin yerine geçer; onun parası geri verilir.') : '');
+      : `<div class="hx-q none">${job ? Tr('Bekleyen dış iş var. Yaptır dersen iptal olur, parası geri gelir.') : Tr('Bir satırı değiştir: fiyat burada metrekareyle hesaplanır.')}</div>`;
+    const msg = E.msg || (job && q.L.length ? Tr('Bekleyen dış işin parası geri verilir.') : '');
     const reno = R.length ? `<div class="he-reno"><span>${Tr`🔨 Ustalar çalışıyor: ${R.length} iş, ${left}`}</span><i style="width:${pct}%"></i>${btn('help', g('KeyH', PS.L2), Tr('Yardım Et (1 saat)'))}</div>` : '';
     const title = lot ? Tr('Yeni Yapı') : Tr('Evin Dışı'), sub = lot ? `${lot.legal ? Tr('Tapulu') : Tr('Kaçak')} · ${Tr`${A.floor} m² taban`}` : `${this.homeName(E.h)} · ${Tr`${A.floor} m² taban`}`;
     const img = lot && E.img ? `<div class="hx-img"><img src="${E.img.ext}" alt=""></div>` : '';
@@ -1422,8 +1422,8 @@ Object.assign(UI, {
   homeSide(k, legal) {
     const T_ = HOME_TYPES[k], x = G.homeDesign(k, 'std');
     return `<div class="ps-big">${Icons.glyph(k === 'hs_house' ? 'house' : 'hut', '#efe6d2', 'ic big')}</div><div class="ps-t">${BUILDINGS[k].n}</div><div class="ps-d">${T_.d}</div>
-      <div class="ps-e">${Tr`${x.w} × ${x.h} m · ${x.w * x.h} m² taban`}<br>${Tr`İnşaat: ${G.homeDays(x)} gün`}<br>${legal ? Tr('Tapulu: yapın yasal olarak senin.') : Tr('Kaçak: ihbar edilirse 3 gün içinde tapuya bağlamazsan mühürlenir.')}</div>
-      <div class="ps-p">${Tr('Dört tasarım: Ekonomik, Normal, Gelişmiş, Lüks. Fiyat metrekareyle.')}</div>`;
+      <div class="ps-e">${Tr`${x.w} × ${x.h} m · ${x.w * x.h} m² taban`}<br>${Tr`İnşaat: ${G.homeDays(x)} gün`}<br>${legal ? Tr('Tapulu') : Tr('Kaçak: ihbar edilirse mühürlenir.')}</div>
+      `;
   },
   /* Kazıklar çakıldı: ne kurulacak? */
   openHomePlan(tx, ty) {
@@ -1436,24 +1436,24 @@ Object.assign(UI, {
       build: () => {
         const it = [], deed = P.has('land_deed');
         if (!deed) it.push({ icon: '📜', label: Tr('Tapu Nereden Alınır?'), right: fmtMoney(DEED_PRICE), close: true, fn: () => { this.closeAll(); G.deedWay(); },
-          side: (() => { const N = G.deedNear(); return `<div class="ps-t">${Tr('Arazi Tapusu')}</div><div class="ps-d">${Tr('Tapu işlerine tapu dairesi ve ilçe binası bakar; ikisi de olmayan kasabada şerif, banka ya da mağaza. İçeride Tapu İşleri satırını seç.')}</div>${N ? `<div class="ps-e">${Tr`En yakın: ${N.n}`}</div>` : ''}`; })() });
+          side: (() => { const N = G.deedNear(); return `<div class="ps-t">${Tr('Arazi Tapusu')}</div><div class="ps-d">${Tr('Tapu dairesinde ya da ilçe binasında satılır.')}</div>${N ? `<div class="ps-e">${Tr`En yakın: ${N.n}`}</div>` : ''}`; })() });
         for (const legal of [true, false]) {
           it.push({ header: legal ? Tr('Tapulu (yasal)') : Tr('Kaçak (tapusuz)') });
           for (const k of Object.keys(HOME_TYPES)) {
             const lo = G.homePrice(k, 'eco'), hi = G.homePrice(k, 'lux'), poor = P.money < lo, glyph = k === 'hs_house' ? 'house' : 'hut';
-            it.push({ icon: Icons.glyph(glyph, '#efe6d2'), label: BUILDINGS[k].n + (legal ? '' : Tr(' (kaçak)')), right: fmtRange(lo, hi), side: this.homeSide(k, legal),
-              disabled: poor || (legal && !deed), why: legal && !deed ? Tr('Önce tapu dairesinden ya da ilçe binasından arazi tapusu almalısın.') : Tr('Yeterli paran yok.'),
+            it.push({ icon: Icons.glyph(glyph, '#efe6d2'), label: BUILDINGS[k].n, right: fmtRange(lo, hi), side: this.homeSide(k, legal),
+              disabled: poor || (legal && !deed), why: legal && !deed ? Tr('Önce arazi tapusu almalısın.') : Tr('Yeterli paran yok.'),
               // ikinci adım: tasarım (kademe) seçimi
               fn: () => this.openTierPick({ type: k, glyph, title: BUILDINGS[k].n + (legal ? '' : Tr(' (kaçak)')), sub: () => Tr`Arazi tapusu: ${P.count('land_deed')} · İnşaat: ${G.homeDays(G.homeDesign(k, 'std'))} gün`,
-                note: legal ? Tr('Tapulu: yapın yasal olarak senin.') : Tr('Kaçak: ihbar edilirse 3 gün içinde tapuya bağlamazsan mühürlenir.'),
+                note: legal ? Tr('Tapulu') : Tr('Kaçak: ihbar edilirse mühürlenir.'),
                 price: (tr) => G.homePrice(k, tr), pick: (tr) => { if (G.homeStart(tx, ty, k, legal, tr)) this.closeAll(); } }) });
           }
           // kendi tasarımın: boy, iç döşeme, cephe, çatı, pervaz, veranda (arsada, metrekareyle)
           const lo = Math.min(...Object.keys(HOME_TYPES).map(k => G.homePrice(k, 'eco', Object.assign(G.homeDesign(k, 'eco'), { w: HOME_SIZE.w0, h: HOME_SIZE.h0 }))));
-          it.push({ icon: Icons.glyph('house', '#f0cc60'), label: Tr('Kendi Tasarımın') + (legal ? '' : Tr(' (kaçak)')), right: Tr`${fmtMoney(lo)}'den`,
-            side: `<div class="ps-big">${Icons.glyph('house', '#f0cc60', 'ic big')}</div><div class="ps-t">${Tr('Kendi Tasarımın')}</div><div class="ps-d">${Tr`Evin boyunu (${HOME_SIZE.w0}–${HOME_SIZE.w1} × ${HOME_SIZE.h0}–${HOME_SIZE.h1} m), iç döşemesini, cephesini, çatısını, pervazını ve verandasını kendin seç. Fiyat metrekareyle; inşaat alana göre sürer.`}</div>
-              <div class="ps-e">${legal ? Tr('Tapulu: yapın yasal olarak senin.') : Tr('Kaçak: ihbar edilirse 3 gün içinde tapuya bağlamazsan mühürlenir.')}</div>`,
-            disabled: legal && !deed, why: Tr('Önce tapu dairesinden ya da ilçe binasından arazi tapusu almalısın.'), fn: () => { this.closeAll(); G.homeExtNew(tx, ty, legal); } });
+          it.push({ icon: Icons.glyph('house', '#f0cc60'), label: Tr('Kendi Tasarımın'), right: Tr`${fmtMoney(lo)}'den`,
+            side: `<div class="ps-big">${Icons.glyph('house', '#f0cc60', 'ic big')}</div><div class="ps-t">${Tr('Kendi Tasarımın')}</div><div class="ps-d">${Tr`${HOME_SIZE.w0}–${HOME_SIZE.w1} × ${HOME_SIZE.h0}–${HOME_SIZE.h1} m. Fiyat metrekareyle.`}</div>
+              <div class="ps-e">${legal ? Tr('Tapulu') : Tr('Kaçak: ihbar edilirse mühürlenir.')}</div>`,
+            disabled: legal && !deed, why: Tr('Önce arazi tapusu almalısın.'), fn: () => { this.closeAll(); G.homeExtNew(tx, ty, legal); } });
         }
         return it;
       },
@@ -1473,10 +1473,10 @@ Object.assign(UI, {
         it.push({ html: `<div class="biz-card"><div><b>${Tr`Durum:`}</b> ${st}</div><div><b>${Tr`İnşaat:`}</b> ${h.done ? Tr('tamamlandı') : `%${G.homePct(h)} · ${Tr`${Math.max(0, Math.ceil(h.need - h.work))} gün kaldı`}`}</div><div><b>${Tr`Ekler:`}</b> ${adds}</div>${h.tier ? `<div><b>${Tr`Tasarım:`}</b> ${BUILD_TIERS[h.tier].n}</div>` : ''}</div>` });
         if (job && !h.sealed) it.push({ icon: '🔨', label: Tr('Şantiyede Çalış (2 saat)'), right: `%${G.homePct(job)}`, fn: () => { G.homeWork(h); } });
         if (!h.legal) it.push({ icon: '📜', label: Tr('Tapuya Bağla: En Yakın Yeri Haritada Göster'), right: fmtMoney(G.homeLegalPrice(h)), close: true, fn: () => { this.closeAll(); G.deedWay(); },
-          side: (() => { const N = G.deedNear(); return `<div class="ps-t">${Tr('Tapuya Bağla')}</div><div class="ps-d">${Tr('Tapu işlerine tapu dairesi ve ilçe binası bakar; ikisi de olmayan kasabada şerif, banka ya da mağaza. İçeride Tapu İşleri satırını seç.')}</div>${N ? `<div class="ps-e">${Tr`En yakın: ${N.n}`}</div>` : ''}`; })() });
-        if (h.done && !h.sealed) it.push({ icon: '🛋️', label: Tr('Evi Düzenle'), right: '', disabled: true, why: Tr`Evin içinde ${Input.glyph('camp')} tuşuna bas ya da bir eşyanın seçeneklerinden Evi Düzenle'yi seç.` });
+          side: (() => { const N = G.deedNear(); return `<div class="ps-t">${Tr('Tapuya Bağla')}</div><div class="ps-d">${Tr('Tapu dairesinde ya da ilçe binasında yapılır.')}</div>${N ? `<div class="ps-e">${Tr`En yakın: ${N.n}`}</div>` : ''}`; })() });
+        if (h.done && !h.sealed) it.push({ icon: '🛋️', label: Tr('Evi Düzenle'), right: '', disabled: true, why: Tr`Evin içindeyken ${Input.glyph('camp')}` });
         if (h.done && !h.sealed && h.bk === undefined) it.push({ icon: '🏠', label: Tr('Evin Dışını Tasarla'), right: Tr('m² ile'), close: true, fn: () => { this.closeAll(); G.homeExtStart(h); },
-          side: `<div class="ps-t">${Tr('Evin Dışını Tasarla')}</div><div class="ps-d">${Tr`Boyunu, iç döşemesini, cephesini, çatısını, pervazını ve verandasını seç. Fiyat metrekareyle; ustalar saatler ya da günler içinde bitirir. Evin önünde ${Input.glyph('camp')} tuşu da açar.`}</div>` });
+          side: `<div class="ps-t">${Tr('Evin Dışını Tasarla')}</div><div class="ps-d">${Tr('Fiyat metrekareyle.')}</div>` });
         const R = (h.plan && h.plan.reno) || [];
         if (R.length && !h.sealed) it.push({ icon: '🔨', label: Tr('Ustalara Yardım Et (1 saat)'), right: G.heRenoLeft(h), fn: () => { G.homeRenoWork(h); } });
         if (h.done && !h.sealed && !h.box) {   // kasabada ek yapılara yer yok

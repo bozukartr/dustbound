@@ -112,7 +112,7 @@ const NpcCamp = {
     if (standing) Juice.unconscious(e);
     this.noise(e.x, e.y, TAKEDOWN.NOISE, 'quiet');   // yalnız çok yakındaki uyanık biri duyar (uyuyan duymaz)
     this.skillXp('strength', 2);
-    this.hintOnce('takedown', Tr`Arkadan bayılttın. Uyanmadan ${Input.glyph('work')} basılı tutarak <b>bağla</b>. Baygın ya da bağlı birini gören arkadaşı alarm verir; onu gözden uzağa taşıyabilirsin.`, 9);
+    this.hintOnce('takedown', Tr`Uyanmadan ${Input.glyph('work')} basılı tutup bağla, gözden uzağa taşı.`, 9);
     this.qEvent('takedown', e);
   },
   /* Uyuyanı uyandırmadan bağla: ağzı da bağlandığı için bağıramaz */

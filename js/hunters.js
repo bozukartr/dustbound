@@ -57,7 +57,7 @@ const HunterSystems = {
     }
     this.posse = { ents, phase: 'approach', t: 0, warnT: 0, aimT: 0 };
     L.hunterNext = this.clock + 1440 * 1.5;
-    UI.toast(Tr('Ödül Avcıları'), Tr`Başındaki ${fmtMoney(L.bounty)} ödül birilerinin iştahını kabarttı. ${n} avcı sana doğru geliyor.`, 'bounty');
+    UI.toast(Tr('Ödül Avcıları'), Tr`Başındaki ${fmtMoney(L.bounty)} ödül için ${n} avcı geliyor.`, 'bounty');
     Audio_.ui('error');
     return true;
   },
@@ -70,7 +70,7 @@ const HunterSystems = {
       this.posse = null;
       if (S.phase !== 'leave') {
         this.stat('huntersBeaten', 1);
-        UI.toast(Tr('Ödül Avcıları Püskürtüldü'), Tr('Peşindeki avcılar artık kimseyi rahatsız etmeyecek. Ama ödül hâlâ başında.'), 'bounty');
+        UI.toast(Tr('Ödül Avcıları Püskürtüldü'), Tr('Ama ödül hâlâ başında.'), 'bounty');
       }
       return;
     }
@@ -87,7 +87,7 @@ const HunterSystems = {
         S.phase = 'standoff'; S.warnT = 11;
         const line = this.hunterLine('demand');
         lead.say(line, 5); UI.subtitle(lead.name + ' · ' + Tr('Ödül Avcısı'), line, 5);
-        this.hintOnce('hunters', Tr`Ödül avcıları seni sıkıştırdı. Onlara seslenirsin (at üstünden de): ${Input.glyph('work')} basılı tutarak <b>teslim olabilir</b>, ${Input.glyph('interact')} ile <b>parayla kurtulabilirsin</b>. Kaçarsan, onlara nişan alırsan ya da beklersen ateş açarlar.`, 10);
+        this.hintOnce('hunters', Tr`${Input.glyph('work')} basılı tut: teslim ol. ${Input.glyph('interact')}: parayla kurtul. Kaçarsan ateş açarlar.`, 10);
       } else if (S.t > 70) this.hunterFight();
       return;
     }

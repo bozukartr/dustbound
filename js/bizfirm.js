@@ -183,7 +183,7 @@ const FirmSystems = {
     z.ev.push(e);
     UI.toast(`${BIZ_EVENTS[k].n} · ${this.bizName(z)}`, this.bizEventText(z, e), 'biz');
     Audio_.ui('pick');
-    this.hintOnce('bizev', Tr`İşletmende bir olay oldu. <b>İşletme Defteri</b>'nden (${Input.glyph('firm')}) kararını ver; vermezsen birkaç gün içinde yöneticin kendi bildiğini yapar.`, 9);
+    this.hintOnce('bizev', Tr`İşletmende karar bekleyen bir iş var (${Input.glyph('firm')}).`, 9);
     return e;
   },
   bizEventText(z, e) {
@@ -244,7 +244,7 @@ const FirmSystems = {
     const b = this.bizBuilding(z), P = this.player;
     z.robT = this.bday;
     if (!b) return;
-    if (dist2(b.door.x, b.door.y, P.x, P.y) < 1500 * 1500 && !P.dead && this.state === 'play') { this.heist = { bid: z.bid, t: 70, spawned: false, b: [] }; UI.toast(Tr('Dükkânın Soyuluyor!'), Tr`${this.bizName(z)} önünde silahlı adamlar var. Yetişirsen kasanı kurtarırsın.`, 'bounty'); Audio_.ui('error'); return; }
+    if (dist2(b.door.x, b.door.y, P.x, P.y) < 1500 * 1500 && !P.dead && this.state === 'play') { this.heist = { bid: z.bid, t: 70, spawned: false, b: [] }; UI.toast(Tr('Dükkânın Soyuluyor!'), Tr`${this.bizName(z)} önünde silahlı adamlar var.`, 'bounty'); Audio_.ui('error'); return; }
     this.robLoss(z);
   },
   robLoss(z) {
@@ -287,7 +287,7 @@ const FirmSystems = {
       if (this.biz.some(z => !z.site && !z.fin && this.bizTakes(z, n.g))) UI.feed(Tr`📈 Piyasa: ${n.t}`);
     }
     if (F.fair && F.fair.until <= this.bday) F.fair = null;
-    if (!F.fair && chance(0.05)) { const T_ = this.world.towns.filter(t => this.visited.has(t.id)); if (T_.length) { const t = pick(T_); F.fair = { t: t.id, until: this.bday + 2 }; this.ecoLog('panayir', t); if (this.biz.some(z => z.town === t.id)) UI.toast(Tr('Panayır'), Tr`${t.n} kasabasında iki gün panayır var: dükkânlar dolup taşacak. Raflarını doldur!`, 'biz'); } }
+    if (!F.fair && chance(0.05)) { const T_ = this.world.towns.filter(t => this.visited.has(t.id)); if (T_.length) { const t = pick(T_); F.fair = { t: t.id, until: this.bday + 2 }; this.ecoLog('panayir', t); if (this.biz.some(z => z.town === t.id)) UI.toast(Tr('Panayır'), Tr`${t.n} kasabasında iki gün panayır var.`, 'biz'); } }
   },
 
   /* ---------------- sözleşmeler ---------------- */
@@ -317,10 +317,10 @@ const FirmSystems = {
     return c;
   },
   conTake(c) {
-    if (this.conActive().length >= FIRM_LV[this.firmLv()].con) { UI.feed(Tr`Aynı anda en fazla ${FIRM_LV[this.firmLv()].con} sözleşme yürütebilirsin. Şirketin büyüdükçe artar.`, 'warn'); return false; }
+    if (this.conActive().length >= FIRM_LV[this.firmLv()].con) { UI.feed(Tr`Aynı anda en fazla ${FIRM_LV[this.firmLv()].con} sözleşme yürütebilirsin.`, 'warn'); return false; }
     c.on = true; c.until = this.bday + c.days;
     UI.feed(Tr`📜 Sözleşme: ${c.who} — ${c.n} ${GOODS[c.g].n}, ${c.days} gün.`); Audio_.ui('ok');
-    this.hintOnce('contract', Tr`Malı kapısına götür: sandıkları omzunda, atında ya da yük arabanda taşı, ${this.bizTown(c.town).n} kasabasındaki binanın önünde <b>Siparişi Teslim Et</b>. Kendi deponda varsa ya da nakliyecin boştaysa defterden <b>nakliyeciye ver</b>.`, 12);
+    this.hintOnce('contract', Tr`Malı ${this.bizTown(c.town).n} kasabasındaki binanın önünde teslim et ya da defterden nakliyeciye ver.`, 12);
     return true;
   },
   conDrop(c) { const F = this.firm, v = bizR2(c.pay * 0.1); if (!this.spend(v)) return false; F.con.splice(F.con.indexOf(c), 1); UI.feed(Tr`Sözleşmeden caydın; ${fmtMoney(v)} ödedin.`, 'warn'); return true; },
@@ -361,10 +361,10 @@ const FirmSystems = {
     if (F.loan) {
       const v = Math.min(F.loan.pay, F.loan.left);
       if (this.bank >= v) { this.bank -= v; F.loan.left = bizR2(F.loan.left - v); F.loan.miss = 0; if (F.loan.left < 0.01) { F.loan = null; UI.feed(Tr('🏦 Şirket kredisi bitti. Banka teşekkür ediyor.')); } }
-      else { F.loan.left = bizR2(F.loan.left * 1.02); if (++F.loan.miss >= 5) this.loanSeize(); else UI.feed(Tr`🏦 Kredi taksiti ödenemedi (${F.loan.miss}/5). Bankana para koy; yoksa banka bir işletmene el koyar.`, 'warn'); }
+      else { F.loan.left = bizR2(F.loan.left * 1.02); if (++F.loan.miss >= 5) this.loanSeize(); else UI.feed(Tr`🏦 Kredi taksiti ödenemedi (${F.loan.miss}/5).`, 'warn'); }
     }
     // yıl dönümü: vergi defteri kesilir; üç gün içinde ödenmezse cezası biner
-    if (d % this.dpy === 0 && F.tax > 0.5) { F.due = bizR2(F.due + F.tax); F.tax = 0; F.dueT = d + 3; if (this.bank >= F.due) { this.bank -= F.due; UI.feed(Tr`🧾 Yıllık işletme vergisi hesabından ödendi: ${fmtMoney(F.due)}.`); F.due = 0; } else UI.toast(Tr('Vergi Zamanı'), Tr`${fmtMoney(F.due)} işletme vergin var; hesabında yeterli para yok. Üç gün içinde İşletme Defteri'nden öde.`, 'biz'); }
+    if (d % this.dpy === 0 && F.tax > 0.5) { F.due = bizR2(F.due + F.tax); F.tax = 0; F.dueT = d + 3; if (this.bank >= F.due) { this.bank -= F.due; UI.feed(Tr`🧾 Yıllık işletme vergisi hesabından ödendi: ${fmtMoney(F.due)}.`); F.due = 0; } else UI.toast(Tr('Vergi Zamanı'), Tr`${fmtMoney(F.due)} işletme vergin var. Üç gün içinde öde.`, 'biz'); }
     else if (F.due && d >= F.dueT) { F.due = bizR2(F.due * 1.15); F.dueT = d + 3; this.addHonor(-1); UI.feed(Tr`🧾 Ödenmeyen vergiye ceza bindi: ${fmtMoney(F.due)}.`, 'warn'); }
     let net = -this.haulWages(); for (const z of this.biz) if (!z.site && !z.fin) net += z.last || 0;   // bankanın kârını bankDaily ekler (js/tycoon.js)
     if (this.biz.some(z => !z.site)) { F.hist.push({ d: d - 1, n: bizR2(net) }); if (F.hist.length > 60) F.hist.shift(); }
