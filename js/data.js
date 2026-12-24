@@ -946,6 +946,7 @@ const DEV_NEWS = {
   // görünür gelişim (js/devworld.js): {b} binanın türü
   open: { h: '{k}: YENİ {b}', t: '{k} kasabasında yeni bir {b} kapılarını açtı. Kasabalılar ilk gün kapıda kuyruk oldu.', s: '{k}: yeni {b} açıldı!' },
   reopen: { h: '{k}: {b} YENİDEN AÇILDI', t: '{k} kasabasında yıllardır kapalı duran {b} yeniden açıldı. Tahta perdeler söküldü, vitrin yeniden pırıl pırıl.', s: '{k}: {b} yeniden açıldı!' },
+  rise: { h: '{k}: {b} BÜYÜYOR', t: '{k} kasabasındaki {b} binasına kat çıkılıyor. Ustalar iskeleyi kurdu; tuğlalar arabalarla geliyor.', s: '{k}: {b} büyüyor!' },
   shut: { h: '{k}: {b} KAPANDI', t: '{k} kasabasındaki {b} kepenk indirdi; sahibi eşyalarını arabasına yükleyip kasabadan ayrıldı.', s: '{k}: {b} kapandı!' },
 };
 
@@ -1273,6 +1274,8 @@ const GOODS = {
   // satılmaz: Sully'nin çiftliğinde samanlıktan ambara taşınan balyalar (Bölüm 6)
   hay:   { n: 'Saman Balyası', p: 0.4, look: 'hay', src: [] },
 };
+/* Binaların seviyeleri (js/bldlook.js) */
+const BL_NAMES = ['Yıpranmış', 'Sade', 'Boyalı', 'Tuğla', 'İki Katlı', 'Şehir Binası'];
 const BIZ = {
   barber:   { tier: 1, p: 140 },
   laundry:  { tier: 1, p: 135 },

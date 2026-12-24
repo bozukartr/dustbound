@@ -3633,6 +3633,7 @@ const UI = {
     it.push({ icon: Icons.glyph('talk', '#efe6d2'), label: Tr('Tezgâha Geç'), disabled: !!why, why, fn: () => G.counterStart(z, b) });
     const op = G.bizOpenAt(z);
     it.push({ icon: Icons.glyph('door', '#efe6d2'), label: op ? Tr('Dükkânı Kapat') : Tr('Dükkânı Aç'), right: op ? '' : Tr`açılış ${pad2(z.hrs[0])}:00`, fn: () => G.bizSet(z, !op) });
+    this.raiseItem(it, z);
     const dl = G.deliverables(b);
     if (dl.length) it.push({ icon: '📦', label: Tr`Mal Teslim Et (${dl.length})`, fn: () => G.deliverGoods(b) });
     if (G.insideB === b) {
@@ -3641,6 +3642,12 @@ const UI = {
     }
     return it;
   },
+  /* Dükkânın binasını bir seviye geliştir (js/devworld.js bizRaise) */
+  raiseItem(it, z) {
+    const I = G.bizRaiseInfo(z); if (!I) return;
+    it.push({ icon: Icons.glyph('hammer', '#efe6d2'), label: Tr('Binayı Geliştir') + ` <span class="dim">${Tr(BL_NAMES[I.lv])}</span>`, right: fmtMoney(I.price), disabled: !!I.why, why: I.why,
+      fn: () => this.confirm(Tr('Binayı Geliştir'), Tr`${I.b.name}: ${Tr(BL_NAMES[bLv(I.b)])} → ${Tr(BL_NAMES[I.lv])}. Müşteri +%5.`, () => { if (G.bizRaise(z)) this.closeAll(); }, Tr('Vazgeç'), Tr`Başlat (${fmtMoney(I.price)})`) });
+  },
   /* Kendi bankan: durum kartı, kâr, yönetim (js/tycoon.js) */
   bankItems(b, z) {
     const F = z.fin, T = MGR_TRAITS[z.mgr.trait], it = [];
@@ -3648,6 +3655,7 @@ const UI = {
     if (F.run) it.push({ icon: '💰', cls: 'danger', label: Tr`Paniği Durdur: Sermaye Ekle`, right: fmtMoney(F.run.need), disabled: G.player.money < F.run.need, why: Tr('Yeterli paran yok.'), fn: () => G.bankAdd(z, F.run.need) });
     it.push({ icon: '💵', label: Tr('Kârı Al'), right: fmtMoney(z.cash), disabled: z.cash < 0.01, why: Tr('Kasa boş.'), fn: () => G.bizCollect(z) });
     it.push({ icon: '🏦', label: Tr('Bankayı Yönet'), fn: () => this.openBankMgmt(z) });
+    this.raiseItem(it, z);
     it.push({ icon: '🏦', label: z.bank ? Tr('Kâr hesabına aktarılıyor (%10 kesinti)') : Tr('Kâr kasada birikiyor'), right: z.bank ? Tr('Açık') : Tr('Kapalı'), fn: () => { z.bank = !z.bank; } });
     it.push({ icon: '👤', label: Tr('Müdürü Değiştir'), right: fmtMoney(5), fn: () => this.confirm(Tr('Müdürü Değiştir'), Tr`${z.mgr.name} gönderilir, yerine yeni biri gelir.`, () => G.bizNewMgr(z)) });
     return it;

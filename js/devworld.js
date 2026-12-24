@@ -6,9 +6,14 @@
    - Yeni binalar: kasaba büyüdükçe sokağa toprak patikayla bağlanan
      boş yerlere evler ve dükkânlar gelir (her üç binadan biri dükkân).
      Mevcut binalar yerinden oynamaz, kimsenin kapısı ve yolu kapanmaz.
-   - Cepheler: büyüyen kasabanın binaları yıllar içinde boyanır, şehirde
-     tuğla ve taşa döner; gerileyen kasabada boya solar, tahta yıpranır.
-     Yalnız dış görünüş değişir, iç mekân aynı kalır.
+   - Binalar: her binanın 0-5 arası seviyesi vardır (js/bldlook.js: yıpranmış,
+     sade, boyalı, tuğla, iki katlı, şehir binası). Hedef seviye kasabanın
+     gelişmişliğinden, binanın merkeze yakınlığından, türünden, kendi
+     talihinden ve geçen yıllardan gelir; büyüyen kasabada her yıl birkaç bina
+     bir seviye yükselir. Çalışma birkaç gün sürer ve cephede iskele durur
+     (dev.wip); iskele oyuncu bakmıyorken kurulur ve sökülür. Gerileyen
+     kasabada boya solar, tahta yıpranır. Oyuncunun dükkânını yalnız oyuncu
+     yükseltir (bizRaise). Çarpışma ve iç plan aynı kalır.
    - Sokaklar: toprak → çakıl → arnavut kaldırımı (taş kaldırım ve
      bordürle) → asfalt (Asfalt döneminde büyük şehirde, Modern Kasaba
      döneminde şehirlerde). Yeni gaz lambaları dikilir.
@@ -51,6 +56,7 @@ const DEV_SHUT = {
   hotel: 2, smith: 2, butcher: 2, mill: 2, cantina: 3, doctor: 3, post: 3, stable: 3, general: 4, saloon: 4, sheriff: 5, church: 5, mine: 5, lumber: 5, docks: 5, ranch: 5,
 };
 const DEV_HITCH = new Set(['saloon', 'general', 'sheriff', 'hotel', 'cantina', 'gambling', 'warehouse']);
+const DEV_LVB = { bank: 0.6, hotel: 0.5, county: 0.5, general: 0.3, gambling: 0.3, saloon: 0.25, post: 0.2, house: -0.25 };   // önce gelişen türler
 const DEV_GROUND = new Set([T.TOWN, T.GRASS, T.DRY, T.DESERT, T.SAND, T.SNOW, T.ROCK, T.REDROCK, T.FOREST]);   // doğal zemin (patika ve kaldırım olur)
 const devVeg = (o) => (o >= O.PINE && o <= O.APPLE) || (o >= O.BERRY && o <= O.WFLOWER);   // bina yerinden temizlenen bitki ve taş
 
@@ -119,6 +125,7 @@ const DevWorldSystems = {
         if (isSt.has(j) || sw.has(j) || (f & 8) || !(f & 4) || (f & 2) || !(t.modern ? W.tile[j] === T.PAVE : DEV_GROUND.has(W.tile[j])) || nearLot(j % WW, (j / WW) | 0)) continue;
         sw.add(j);
       }
+      for (const b of t.buildings) if (!this.devMine(b)) b.lv0 = this.devLvTarget(t, b, this.devV0(t), START_YEAR);   // kasabanın bugünkü çeşitliliği
       t._dv = { st: Int32Array.from(st), so: Uint8Array.from(so), sw: Int32Array.from([...sw].sort((a, b) => a - b)) };
     }
   },
@@ -153,7 +160,7 @@ const DevWorldSystems = {
     return n;
   },
   /* Oyun sırasında yarım saniyede bir: görüş alanından çıkan kasabanın bekleyen yılı (bir seferde bir kasaba-yılı) */
-  devTick() { if (this.dev && this.dev.pend && this.dev.pend.length) this.devFlush(false, 1); },
+  devTick() { if (this.dev && this.dev.pend && this.dev.pend.length) this.devFlush(false, 1); this.devWorks(); },
 
   /* Bir kasabanın bir yılı. s: o yılın durumu { tier, prog, ghost, pk }. catchup: eski kaydı yetiştirme (sınırsız adım) */
   devTownYear(t, y, s, catchup) {
@@ -178,16 +185,24 @@ const DevWorldSystems = {
       changed.add(b);
       if (b.type !== 'house') this.devLog(y, t, sh ? 'shut' : 'reopen', b.type, quiet);
     });
-    // ---- cepheler: büyüyen kasabada boya, şehirde tuğla ve taş; gerileyende boya solar
+    // ---- binaların seviyesi: büyüyen kasabada yükselir (iskeleyle, yılın içine yayılarak), gerileyende boya solar
+    const wait = [], up = [], W0 = D.wip || (D.wip = {});
     for (const b of t.buildings) {
-      if (!this.devFaceOk(t, b)) continue;
-      const cur = b.face === undefined ? 1 : b.face, r = roll(this.devKeyNum(b), 71);
+      if (W0[this.bKey(b)]) { this.devRaised(b); changed.add(b); }   // geçen yılın işi bu yıla sarkmaz
+      if (!this.devFaceOk(t, b) || b.shut) continue;
+      const cur = bLv(b), r = roll(this.devKeyNum(b), 71), down = s.tier < start || s.pk - v > 0.6;
       let nf = cur;
       if (s.ghost) { if (cur > 0 && cur < 3 && r < (catchup ? 1 : 0.35)) nf = catchup ? 0 : cur - 1; }
-      else if (s.tier > start) { const tg = this.devFaceTarget(s.tier, b); if (cur < tg && (catchup || r < 0.25)) nf = catchup ? tg : cur + 1; }
-      else if (s.tier < start || s.pk - v > 0.6) { if (cur === 2 && r < 0.15) nf = 1; else if (cur === 1 && s.tier === 0 && r < 0.2) nf = 0; }
+      else if (down) { if (cur === 2 && r < 0.15) nf = 1; else if (cur === 1 && s.tier === 0 && r < 0.2) nf = 0; }
+      else { const tg = this.devLvTarget(t, b, v, y); if (cur < tg) { if (catchup) nf = tg; else (r < 0.45 ? up : wait).push([r, b]); } }
       if (nf !== cur) { this.devSetFace(b, nf); changed.add(b); }
     }
+    if (!up.length && wait.length) up.push(wait.sort((a, b) => a[0] - b[0])[0]);   // sırada bina varken boş yıl geçmez
+    up.sort((a, b) => a[0] - b[0]).slice(0, Math.max(2, Math.ceil(t.buildings.length * 0.15))).forEach(([r, b], k) => {
+      const lv = bLv(b) + 1;
+      this.devWork(b, lv, Math.floor(((k * 0.37 + r) % 1) * this.dpy * 0.6));
+      if (lv >= 4 && b.type !== 'house') this.devLog(y, t, 'rise', b.type, quiet);
+    });
     // ---- sokaklar: çakıl, arnavut kaldırımı (kaldırımla), asfalt (dönemine gelince)
     const lv = this.devStreetLv(t);
     let lt = s.tier >= 3 ? 2 : s.tier >= 2 ? 1 : 0;
@@ -241,7 +256,7 @@ const DevWorldSystems = {
     const h = hash2(spot.x, spot.y, 17), L = spot.x - 1, Rt = spot.x + def.w, side = h < 0.5 ? [L, Rt] : [Rt, L];
     if (DEV_HITCH.has(type)) for (const x of side) if (free(x, spot.y + def.h)) { decor.push([(spot.y + def.h) * WW + x, O.HITCH]); break; }
     if (hash2(spot.x, spot.y, 18) < 0.55) { const x = side[1]; if (free(x, spot.y + def.h - 2)) decor.push([(spot.y + def.h - 2) * WW + x, h > 0.75 ? O.CRATE : O.BARREL]); }
-    const face = s.tier > this.devStartTier(t) ? this.devFaceTarget(s.tier, { type, dkey: key }) : 1;
+    const face = Math.max(1, this.devLvTarget(t, { type, dkey: key, def, x: spot.x, y: spot.y, w: def.w, h: def.h }, s.tier + Math.min(s.prog, 0.999), this.year));
     const op = ['b', t.id, type, spot.x, spot.y, key, W.buildings.length, spot.path, decor, face];
     D.ops.push(op);
     const b = this.devBuild(op, false);
@@ -264,7 +279,7 @@ const DevWorldSystems = {
     }
     const b = W.addBuilding(type, x, y, t, undefined, { dkey: key });
     t.buildings.push(b);
-    if (face !== undefined && face !== 1) b.face = face;
+    if (face !== undefined) b.face = face;
     if (this._devB) this._devB.set(key, b);
     for (const i of path) {
       if (W.flags[i] & 8) continue;
@@ -398,17 +413,69 @@ const DevWorldSystems = {
 
   /* ---------------- cephe ve tahta perde ---------------- */
   devKeyNum(b) { return b.dkey !== undefined ? 100000 + (+b.dkey.slice(1)) : b.id; },
-  /* Cephesi gelişimle değişebilen bina: kasabanın kendi binası (zengin şehrin binaları zaten tuğla ve taş) */
-  devFaceOk(t, b) { return !t.modern && !this.devMine(b) && !b.def.ruin && b.type !== 'market'; },
-  /* Basamağa göre hedef cephe: 1 düz tahta, 2 boyalı (pervazlı), 3 tuğla ya da taş */
-  devFaceTarget(tier, b) {
-    const u = hash2(this.seed, this.devKeyNum(b), 71), cap = MODERN_SKIP.has(b.type) ? 2 : 3;
-    const f = tier >= 4 ? (u < 0.75 ? 3 : 2) : tier >= 3 ? (u < 0.4 ? 3 : u < 0.85 ? 2 : 1) : tier >= 2 ? (u < 0.55 ? 2 : 1) : 1;
-    return Math.min(cap, f);
+  /* Seviyesi kasabayla değişen bina: kasabanın kendi binası (oyuncunun dükkânını oyuncu geliştirir) */
+  devFaceOk(t, b) { return !this.devMine(b) && !this.bizOf(b) && bLvCap(b.type) > 1; },
+  /* Binanın v gelişmişliğindeki (basamak + ilerleme) kasabada y yılında ulaşacağı seviye: merkez kenardan, banka ve otel
+     evden önce yükselir; yıllar geçtikçe durgun kasabanın binaları da yenilenir */
+  devLvTarget(t, b, v, y) {
+    const u = hash2(this.seed, this.devKeyNum(b), 71), px = t.plaza ? t.plaza.x : t.cx / TS, py = t.plaza ? t.plaza.y : t.cy / TS;
+    const far = clamp(dist(b.x + b.w / 2, b.y + b.h / 2, px, py) / Math.max(12, Math.max(t.w, t.h) / 2), 0, 1);
+    const s = v + (DEV_LVB[b.type] || 0) + 0.35 - 0.7 * far + (u - 0.5) * 1.3 + clamp((y - START_YEAR) * 0.012, 0, 0.9);
+    return Math.min(bLvCap(b.type), Math.max(t.modern ? 3 : 1, s >= 4.35 ? 5 : s >= 3.3 ? 4 : s >= 2.6 ? 3 : s >= 1.6 ? 2 : 1));
   },
-  devSetFace(b, f) {
-    this.dev.face[this.bKey(b)] = f;
-    if (f === 1) delete b.face; else b.face = f;
+  devSetFace(b, f) { this.dev.face[this.bKey(b)] = f; b.face = f; },
+  /* Binada çalışma: wait gün sonra iskele kurulur, birkaç gün sonra seviye lv olur */
+  devWork(b, lv, wait) {
+    const d0 = this.day + wait, d1 = d0 + Math.max(1, Math.round(this.dpy * (0.25 + lv * 0.1)));
+    (this.dev.wip || (this.dev.wip = {}))[this.bKey(b)] = [d0, d1, lv];
+    return d1 - d0;
+  },
+  /* Çalışma biter: seviye yükselir, iskele sökülür (yenilemeyi çağıran yapar) */
+  devRaised(b) {
+    const k = this.bKey(b), w = this.dev.wip[k];
+    delete this.dev.wip[k]; delete b.wip;
+    if (w && !b.ext) this.devSetFace(b, w[2]);
+  },
+  /* Bina oyuncunun görüş alanında mı */
+  devSeenB(b) {
+    if (this.state !== 'play' || !this.player || (typeof UI !== 'undefined' && UI.state === 'fade')) return false;
+    const C = this.cam || this.player, k = this.binoc ? 2 : 1, mx = (this.vw || 900) / 2 * k + 90, my = (this.vh || 600) / 2 * k + 130;
+    return C.x > b.x * TS - mx && C.x < (b.x + b.w) * TS + mx && C.y > b.y * TS - my && C.y < (b.y + b.h) * TS + my;
+  },
+  /* Yarım saniyede bir (yüklemede force): zamanı gelen iskele kurulur ya da sökülür; gündüz yakındaki iskeleden çekiç sesi */
+  devWorks(force) {
+    const L = this.dev && this.dev.wip, W = this.world, P = this.player;
+    if (!L) return;
+    for (const k in L) {
+      const b = this.bByKey(k), [d0, d1] = L[k];
+      if (!b || b.home !== undefined || b.ext) { delete L[k]; continue; }
+      if (this.day >= d1) {
+        if (!force && this.devSeenB(b)) continue;
+        this.devRaised(b); W.buildingDirty(b);
+        const z = this.bizOf(b); if (z) { z.ver = (z.ver || 0) + 1; UI.feed(Tr`🔨 ${b.name}: çalışma bitti.`, 'good'); }
+      } else if (this.day >= d0 && !b.wip) { if (force || !this.devSeenB(b)) { b.wip = true; if (!force) W.buildingDirty(b); } }
+      else if (b.wip && !force && P && this.state === 'play' && this.hour > 7.5 && this.hour < 18 && chance(0.3)) {
+        const x = (b.x + b.w / 2) * TS, y = (b.y + b.h) * TS; if (dist2(x, y, P.x, P.y) < 420 * 420) Audio_.play('hammer', { x, y, dist: 460, vol: 0.55 });
+      }
+    }
+  },
+  /* Oyuncunun kendi dükkânını geliştirmesi: { lv: sonraki seviye, price, why } (en üstteyse null) */
+  bizRaiseInfo(z) {
+    const b = this.bizBuilding(z);
+    if (!b || z.site || bLv(b) >= bLvCap(b.type)) return null;
+    const lv = bLv(b) + 1, S = this.dev.towns[z.town], max = S ? [2, 3, 4, 5, 5][clamp(S.tier, 0, 4)] : 5, price = Math.round(BIZ[z.type].p * [0, 0.12, 0.25, 0.45, 0.8, 1.3][lv] / 5) * 5;
+    const why = this.dev.wip && this.dev.wip[this.bKey(b)] ? Tr('Çalışma sürüyor.') : lv > max ? Tr('Önce kasaba büyümeli.') : this.player.money < price ? Tr('Yeterli paran yok.') : '';
+    return { b, lv, price, why };
+  },
+  bizRaise(z) {
+    const I = this.bizRaiseInfo(z);
+    if (!I || I.why) return false;
+    this.player.money -= I.price;
+    const n = this.devWork(I.b, I.lv, 0);
+    I.b.wip = true; this.world.buildingDirty(I.b);
+    Audio_.play('hammer') || Audio_.thud(0.25);
+    UI.feed(Tr`🔨 ${I.b.name}: iskele kuruldu, ${n} gün sürecek.`, 'good');
+    return n;
   },
   devSetShut(b, on) {
     const D = this.dev, k = this.bKey(b);
@@ -593,7 +660,7 @@ const DevWorldSystems = {
      numarasına göre oyuncunun binaları girer; sonra cepheler, tahta perdeler, sokaklar ve ışıklar son hâlleriyle */
   devPhysLoad(d) {
     const D = this.dev, W = this.world;
-    D.ops = (d && d.ops) || []; D.face = (d && d.face) || {}; D.st = (d && d.st) || {}; D.lamps = {}; D.elec = {}; D.pend = (d && d.pend) || []; D.nk = (d && d.nk) || 0; if (d && d.hs) D.hs = d.hs;
+    D.ops = (d && d.ops) || []; D.face = (d && d.face) || {}; D.st = (d && d.st) || {}; D.lamps = {}; D.elec = {}; D.pend = (d && d.pend) || []; D.wip = (d && d.wip) || {}; D.nk = (d && d.nk) || 0; if (d && d.hs) D.hs = d.hs;
     W.wires = {};
     D.shut = {};
     for (const k of (d && d.shut) || []) D.shut[k] = 1;
@@ -606,7 +673,8 @@ const DevWorldSystems = {
       else if (op[0] === 'e') this.devElecApply(op);
     }
     this.bqFlush();
-    for (const k in D.face) { const b = this.bByKey(k); if (b) { if (D.face[k] === 1) delete b.face; else b.face = D.face[k]; } }
+    for (const k in D.face) { const b = this.bByKey(k); if (b) b.face = D.face[k]; }
+    this.devWorks(true);
     for (const k in D.shut) { const b = this.bByKey(k); if (b) b.shut = true; }
     for (const t of W.towns) {
       const lv = D.st[t.id];

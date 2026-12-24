@@ -173,7 +173,7 @@ const BizDesk = {
 const FB_COTABS = ['Genel Bakış', 'Sözleşmeler', 'Piyasa', 'Finans'];
 const FB_ONETAB = ['Genel'];
 const FB_TABS = ['Genel', 'Raf', 'Depo', 'Çalışanlar', 'Donanım', 'Tanıtım', 'Defter'];
-const FB_PULL = { price: 'Fiyatlar', rat: 'Puan ve yönetici', aw: 'Tanınırlık', stock: 'Ürün çeşidi', clean: 'Temizlik', decor: 'Görünüm ve donanım', rival: 'Rakipler', sector: 'Pazar hakimiyeti', ad: 'Tanıtım', season: 'Mevsim, hava, panayır' };
+const FB_PULL = { price: 'Fiyatlar', rat: 'Puan ve yönetici', aw: 'Tanınırlık', stock: 'Ürün çeşidi', clean: 'Temizlik', decor: 'Görünüm ve donanım', bld: 'Bina', rival: 'Rakipler', sector: 'Pazar hakimiyeti', ad: 'Tanıtım', season: 'Mevsim, hava, panayır' };
 const BizUI = {
   /* Donanımın küçük resmi (döşeme katalogundaki) */
   eqThumb(k) { return G.heThumb(k); },

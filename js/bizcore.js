@@ -285,6 +285,7 @@ const BizCore = {
       ['stock', 0.5 + 0.5 * av / all],
       ['clean', 0.75 + 0.3 * z.cln / 100],
       ['decor', 0.95 + F.decor * 0.0045 + F.attr],
+      ['bld', this.bizBuilding(z) ? 0.95 + 0.05 * bLv(this.bizBuilding(z)) : 1],
       ['rival', (rv.length ? 1 / (1 + 0.14 * rv.filter(b => !this.bizOf(b)).length + 0.07 * rv.filter(b => this.bizOf(b)).length) : 1.08) * war],
       ['sector', S.inc],
       ['ad', 1 + ad],
