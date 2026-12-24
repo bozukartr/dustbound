@@ -519,6 +519,30 @@ int tileJit(vec3 p){
   int t0 = tileAt(floor(p.xz / uCell) * uCell + 0.5 * uCell), t1 = tileAt(jitQ(p));
   return (t0 == 15 || t0 == 19 || t1 == 15 || t1 == 19) ? t0 : t1;
 }
+/* Toprak yolun kıyısı: karo basamağı yerine yumuşatılmış yol alanının (dokunun saydamlık kanalı, js/scene3d.js roadField) eğrisi.
+   Eğrinin içinde kalan çimen karosu yol, dışında kalan yol karosu yanındaki doğal zemin olur; kıyı gürültüyle hafifçe dalgalanır.
+   gRoad: noktanın yol içindeki payı (teker izi ve ortadaki ot için) */
+float gRoad = 0.0;
+float roadF(vec2 q){ return textureLod(uTiles, (q / 16.0 - uTileRect.xy) / uTileRect.zw, 0.0).a; }
+bool dirt(int t){ return t == 12 || t == 13; }
+bool wild(int t){ return !isWater(t) && !dirt(t) && t != 15 && t != 19 && t < 21; }
+int roadAt(vec3 p, int t){
+  gRoad = 0.0;
+  if (!dirt(t) && !wild(t)) return t;
+  vec2 q = floor(p.xz / uCell) * uCell + 0.5 * uCell;
+  float f = roadF(q);
+  if (f < 0.03) return t;
+  gRoad = f;
+  if (f > 0.93) return t;
+  float w = f + (vnoise(q * 0.052 + 3.7) - 0.5) * 0.20 + (vnoise(q * 0.19 + 21.0) - 0.5) * 0.15 + (vnoise(q * 0.62 + 5.0) - 0.5) * 0.08 + (bayer(p.xz / uCell) - 0.5) * 0.05;
+  bool in_ = w > 0.44;
+  if (in_ == dirt(t)) return t;
+  vec2 g = vec2(roadF(q + vec2(9.0, 0.0)) - roadF(q - vec2(9.0, 0.0)), roadF(q + vec2(0.0, 9.0)) - roadF(q - vec2(0.0, 9.0)));
+  float l = length(g); if (l < 0.004) return t;
+  g *= (in_ ? 1.0 : -1.0) / l;
+  for (int i = 1; i < 5; i++) { int o = tileAt(q + g * float(i) * 9.0); if (in_ ? dirt(o) : wild(o)) return o; }
+  return in_ ? 12 : t;
+}
 // kışın karın örtüsü (dokunun yeşil kanalı: oyunun kar miktarı, 0.25 üstü karlı); karo sınırı zeminle aynı kırılır
 float snowAt(vec3 p){
   vec2 t = floor(jitQ(p) / 16.0) - uTileRect.xy;
@@ -545,6 +569,11 @@ vec3 terrain(vec3 p, vec3 n, int t, out float matOut){
     col = ramp(base, g < 0.32 ? -0.16 : g < 0.62 ? 0.0 : 0.1);
     if (n3 > 0.8 && b > 0.55) col = ramp(base, 0.22);
     if (hash12(floor(q / 2.0)) > 0.985) col = ramp(base, -0.3);
+    if (t == 12 && gRoad > 0.0) {   // kır yolu: iki teker izi sıkışmış ve koyu, ortası yüksek, yer yer otlu; kıyısı tozlu
+      float r = gRoad + (n2 - 0.5) * 0.05, rut = 1.0 - smoothstep(0.0, 0.06, abs(r - 0.83));
+      col = ramp(col, -0.17 * rut + 0.07 * (1.0 - smoothstep(0.50, 0.66, r)));
+      if (r > 0.89 && gRoad < 0.985 && n2 * 0.6 + n3 * 0.4 > 0.60) col = mix(col, uGrass[2], 0.38);
+    }
   } else if (t == 19) {                        // tahta döşeme (veranda)
     float row = floor(p.x / 3.0);
     float seam = step(0.86, fract(p.x / 3.0));
@@ -705,7 +734,7 @@ void main(){
       vec2 r = vPos.xz - uPit.xy, l = vec2(uPit.z * r.x + uPit.w * r.y, uPit.z * r.y - uPit.w * r.x) / uPitR; l *= l;
       if (dot(l * l, vec2(1.0)) < 1.0) discard;
     }
-    int tt = tileJit(vPos);
+    int tt = roadAt(vPos, tileJit(vPos));
     if (isWater(tt)) { alb = waterCol(vPos, glint); mat = 2.0; n = vec3(0.0, 1.0, 0.0); }
     else {
       alb = terrain(vPos, n, tt, mat);

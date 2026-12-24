@@ -1154,6 +1154,17 @@
   const BRASSC = C('#c8a040');
 
   /* ---------------- zemin dokusu ---------------- */
+  /* Yol alanı: toprak yol ve sokak karolarının yumuşatılmış payı (0-1). Karolar basamaklıdır; gölgelendirici yolun kıyısını bu
+     alanın eş değer eğrisinden çizer (js/gl3d.js roadAt), köşeler yuvarlanır, çapraz yol düz bir bant olur. Binalar, köprüler
+     ve taş döşeli sokaklar da sayılır: duvar dibinde ve köprü başında yol daralmaz */
+  const ROADK = (() => { const k = []; let s = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const w = Math.exp(-(i * i + j * j) / (2 * 0.85 * 0.85)); k.push([i, j, w]); s += w; } return k.map(([i, j, w]) => [i, j, w / s]); })();
+  const ROADT = new Uint8Array(64); for (const t of [T.ROAD, T.TOWN, T.GRAVEL, T.COBBLE, T.PAVE, T.ASPHALT, T.BRIDGE, T.PLANK]) ROADT[t] = 1;
+  function roadField(W, gx, gy) {
+    if (gx < 2 || gy < 2 || gx >= WW - 2 || gy >= WH - 2) return 0;
+    const TL = W.tile, F = W.flags; let s = 0, any = 0;
+    for (let n = 0; n < 25; n++) { const k = ROADK[n], i = (gy + k[1]) * WW + gx + k[0]; if (ROADT[TL[i]] || F[i] & 8) { s += k[2]; any |= ROADT[TL[i]]; } }
+    return any ? s : 0;
+  }
   // zemin dokusunun [y0, y1) satırları (pencere satır satır, birkaç kareye yayılarak da kurulabilir)
   function tileRows(W, bytes, tx0, ty0, w, y0, y1) {
     for (let y = y0; y < y1; y++) for (let x = 0; x < w; x++) {
@@ -1161,7 +1172,7 @@
       const ib = gx >= 0 && gy >= 0 && gx < WW && gy < WH, t = ib ? W.tile[gy * WW + gx] : T.GRASS;
       // kışın kar miktarı (oyunun snowyTile kuralı: karonun kendi payıyla 0.25 üstü karlı); suda kar yok
       const sn = ib && W.season === 3 && !isWaterT(t) ? Math.max(0, Math.min(1, W.snowAmt(gy * WW + gx, (hash2(gx, gy, 71) - 0.5) * 0.8))) : 0;
-      bytes[o] = t; bytes[o + 1] = Math.round(sn * 255); bytes[o + 2] = isWaterT(t) ? Math.round(255 * W.waterTone(gx, gy)) : 0; bytes[o + 3] = 255;
+      bytes[o] = t; bytes[o + 1] = Math.round(sn * 255); bytes[o + 2] = isWaterT(t) ? Math.round(255 * W.waterTone(gx, gy)) : 0; bytes[o + 3] = ib ? Math.round(255 * roadField(W, gx, gy)) : 0;
     }
   }
   // karo türlerinin taban rengi: oyunun doğal tonu (TONE_NAT), yoksa TINFO rengi
