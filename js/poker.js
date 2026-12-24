@@ -1,10 +1,10 @@
 'use strict';
 /* ==========================================================
-   FRONTIER'S END — poker (beş kart çekmeli)
-   - Saloon, kumarhane ve cantinadaki kart masasında üç rakiple
-     oynanır. Herkes giriş parası (ante) koyar, beşer kart dağıtılır,
-     bir bahis turu, en fazla 3 kart değiştirme, ikinci bahis turu ve
-     el gösterme.
+   FRONTIER'S END — poker: beş kart çekmeli (Poker) ve Texas Hold'em (js/holdem.js); masanın görünümü js/pokerui.js
+   - Saloon, kumarhane, cantina ve kulüpteki kart masasında üç rakiple
+     oynanır. Beş kartta herkes giriş parası (ante) koyar, beşer kart
+     dağıtılır, bir bahis turu, en fazla 3 kart değiştirme, ikinci
+     bahis turu ve el gösterme.
    - Sabit limit: ilk turda bahis 2×ante, ikinci turda 4×ante; bir
      turda en fazla bir bahis ve iki artırma. Masaya oturmak için elin
      sonuna kadar yetecek para gerekir (all-in ve yan pot yoktur).
@@ -35,13 +35,8 @@ const POKER_LINES = {
 };
 
 const Poker = {
-  speed: 1,
-  deck() {
-    const d = [];
-    for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) d.push({ r, s });
-    for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
-    return d;
-  },
+  id: 'draw', speed: 1,
+  deck: () => Cards.deck(),
   rank: c => (c.r === 1 ? 14 : c.r),
   /* [kategori, ...eşitlik bozucular] — büyük olan kazanır */
   evalHand(h) {
@@ -111,9 +106,10 @@ const Poker = {
   minStack: ante => ante + POKER_CAP * 2 * ante + POKER_CAP * 4 * ante,
   /* Masanın giriş paraları: kulüpte yüksek bahis */
   antes: b => (b && b.type === 'club' ? CLUB_ANTES : POKER_ANTES),
+  name: () => Tr('Beş Kart'),
   newOpp(rich) {
     const sex = chance(0.8) ? 'm' : 'f';
-    return { name: randomName(sex), stack: rich ? rndi(60, 240) * 50 : rndi(50, 180) * 5, style: rndi(0, POKER_STYLES.length - 1) };
+    return { sex, name: randomName(sex), stack: rich ? rndi(60, 240) * 50 : rndi(50, 180) * 5, style: rndi(0, POKER_STYLES.length - 1) };
   },
 
   /* ---------------- bir elin akışı ----------------
@@ -296,143 +292,3 @@ const PokerSystems = {
   },
 };
 
-/* ---------------- arayüz ---------------- */
-Object.assign(UI, {
-  /* Fişler oturandan pota, kazanınca pottan kazanana kayar */
-  chipFly(el, st) {
-    const F = st.fly; if (!F || !F.length) return;
-    st.fly = [];
-    const pot = el.querySelector('.pk-pot'); if (!pot || !el.isConnected) return;
-    const seatEl = i => i === 0 ? el.querySelector('.pk-me') : el.querySelectorAll('.pk-seat')[i - 1];
-    const mid = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
-    const pr = mid(pot.getBoundingClientRect());
-    let delay = 0;
-    for (const f of F) {
-      const se = seatEl(f.i); if (!se) continue;
-      const sr = mid(se.getBoundingClientRect()), a = f.win ? pr : sr, b = f.win ? sr : pr;
-      const n = Math.min(4, 1 + Math.floor(f.c / Math.max(1, st.ante)));
-      for (let k = 0; k < n; k++) {
-        const c = document.createElement('div');
-        c.className = 'pk-chip ' + ['red', 'blue', 'white', 'green'][(f.i + k) % 4];
-        document.body.appendChild(c);
-        const j = () => rnd(-10, 10);
-        const an = c.animate([{ transform: `translate(${a.x + j()}px,${a.y + j()}px)`, opacity: 1 }, { transform: `translate(${b.x + j()}px,${b.y + j() * 0.5}px)`, opacity: 1, offset: 0.85 }, { transform: `translate(${b.x}px,${b.y}px)`, opacity: 0 }],
-          { duration: 480, delay: delay + k * 45, easing: 'cubic-bezier(.25,.7,.35,1)', fill: 'both' });
-        an.onfinish = () => c.remove();
-        setTimeout(() => { if (c.isConnected) Audio_.play('chip'); }, delay + k * 45 + 400);
-      }
-      delay += 70;
-    }
-  },
-  /* bahis ya da giriş parası: − tutar + (fare ve parmak; klavyede ◀ ▶) */
-  betStep(n, v, lo, hi) { return `<span class="pk-ante"><button type="button" class="pk-b" data-n="-1" aria-label="−"${lo ? '' : ' disabled'}>−</button><span><small>${n}</small><b>${v}</b></span><button type="button" class="pk-b" data-n="1" aria-label="+"${hi ? '' : ' disabled'}>+</button></span>`; },
-  openPoker(b) {
-    const P = G.player, table = G.pokerTable(b), AN = Poker.antes(b);
-    if (!table.opps.length) { this.feed(Tr('Masada oynayacak kimse kalmadı. Yarın yine gel.'), 'warn'); return; }
-    const el = el_('div', 'modal panel poker');
-    const st = { ante: AN[0], phase: 'idle', btn: rndi(0, table.opps.length), pot: 0, pending: [], sel: new Set(), cursor: 0, wait: 0, msg: '', table,
-      seats: [{ me: true, name: Tr('Sen'), hand: [], folded: true }, ...table.opps.map(o => ({ o, name: o.name, hand: [], folded: true }))] };
-    const card = (c, cls = '') => `<div class="card ${cls} ${c.s % 2 ? 'red' : ''}"><span>${['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][c.r]}</span><span>${'♠♥♣♦'[c.s]}</span></div>`;
-    const G_ = (a) => Input.glyph(a);
-    const buttons = () => {
-      const me = st.seats[0], turn = Poker.toAct(st) === 0, b = [];
-      if (st.phase === 'idle') {
-        b.push(['deal', G_('confirm') + ' ' + Tr('Dağıt'), 'pref'], ['leave', G_('back') + ' ' + Tr('Kalk')]);
-      } else if (st.phase === 'draw' && !me.folded) {
-        b.push(['draw', G_('alt') + ' ' + (st.sel.size ? Tr`${st.sel.size} Kart Değiştir` : Tr('Kart Almadan Devam')), 'pref'], ['leave', G_('back') + ' ' + Tr('Çekil ve Kalk')]);
-      } else if (turn) {
-        const tc = Poker.toCall(st, me), size = Poker.betSize(st);
-        b.push(['call', G_('confirm') + ' ' + (tc ? Tr`Gör (${fmtMoney(tc / 100)})` : Tr('Pas')), 'pref']);
-        if (Poker.canRaise(st)) b.push(['raise', G_('alt') + ' ' + (st.cur ? Tr`Artır (${fmtMoney((tc + size) / 100)})` : Tr`Bahis (${fmtMoney(size / 100)})`)]);
-        b.push(['fold', G_('alt2') + ' ' + Tr('Çekil')], ['leave', G_('back') + ' ' + Tr('Çekil ve Kalk')]);
-      } else if (me.folded) b.push(['leave', G_('back') + ' ' + Tr('Kalk')]);
-      const k = AN.indexOf(st.ante);
-      return (st.phase === 'idle' ? this.betStep(Tr('Giriş'), fmtMoney(st.ante / 100), k > 0, k < AN.length - 1) : '') + b.map(([a, t, c]) => `<button class="pk-b ${c || ''}" data-a="${a}">${t}</button>`).join('');
-    };
-    const draw = () => {
-      const me = st.seats[0], cur = Poker.toAct(st), perk = G.hasPerk('gambler'), inHand = st.phase !== 'idle';
-      const opps = st.seats.slice(1).map((s, k) => {
-        const i = k + 1, show = st.reveal && !s.folded;
-        const cards = s.hand.length ? s.hand.map(c => (show ? card(c, 'sm') : '<div class="card sm back"></div>')).join('') : '';
-        return `<div class="pk-seat ${s.folded && inHand ? 'folded' : ''} ${cur === i ? 'turn' : ''} ${s.win ? 'win' : ''}">
-          <div class="pk-name">${s.name}${st.btn === i ? ' <i class="pk-dealer">D</i>' : ''}</div><div class="pk-stack">${fmtMoney(s.o.stack / 100)}</div>
-          <div class="pk-cards">${cards}</div>
-          <div class="pk-act">${s.out ? Tr('Bu el oynamıyor') : show ? Poker.handName(s.hand) : s.act || '&nbsp;'}</div>
-          ${perk && inHand && !s.folded && !s.out ? `<div class="pk-tell">${s.tell}</div>` : ''}
-          ${s.sayT > 0 ? `<div class="pk-say">${s.say}</div>` : ''}</div>`;
-      }).join('');
-      const pick_ = st.phase === 'draw' && !me.folded;
-      const mine = me.hand.map((c, i) => `<div class="pk-slot ${pick_ ? 'pickable' : ''} ${st.sel.has(i) ? 'sel' : ''} ${pick_ && st.cursor === i ? 'cur' : ''}" data-i="${i}">${card(c)}</div>`).join('');
-      el.innerHTML = `<div class="p-head"><div class="p-title">${Tr`Poker`}</div><div class="p-sub">${Tr`Beş kart çekmeli · Cüzdan: ${fmtMoney(P.money)} · Giriş: ${fmtMoney(st.ante / 100)}`}</div></div>
-        <div class="pk-table"><div class="pk-opps">${opps}</div>
-        <div class="pk-mid"><div class="pk-pot">${st.phase === 'idle' ? (st.lastPot ? '' : Tr`Masaya oturmak için en az ${fmtMoney(Poker.minStack(st.ante) / 100)} gerekir.`) : Tr`Pot: ${fmtMoney(st.pot / 100)}`}</div><div class="bj-msg">${st.msg || (pick_ ? Tr`Değiştireceğin kartları seç (en fazla ${POKER_MAXDRAW})` : cur > 0 ? Tr`${st.seats[cur].name} düşünüyor…` : '')}</div></div>
-        <div class="pk-me ${cur === 0 ? 'turn' : ''} ${me.folded && inHand ? 'folded' : ''} ${me.win ? 'win' : ''}"><div class="bj-l">${Tr`Sen`}${st.btn === 0 ? ' <i class="pk-dealer">D</i>' : ''}${me.hand.length ? ' · ' + Poker.handName(me.hand) : ''}${me.act && inHand ? ' · ' + me.act : ''}</div><div class="bj-c pk-hand">${mine}</div></div></div>
-        <div class="pk-btns">${buttons()}</div>
-        <div class="p-foot">${st.phase === 'draw' && !me.folded ? Tr`◀ ▶ Kart &nbsp; ${G_('confirm')} Seç` : st.phase === 'idle' ? Tr`◀ ▶ Giriş parası` : Tr`Sabit limit: bahis ${fmtMoney(Poker.betSize(st) / 100)}, turda en fazla ${POKER_CAP} bahis`}</div>`;
-      this.chipFly(el, st);
-    };
-    const deal = () => {
-      if (st.phase !== 'idle') return;
-      const live = st.seats.filter(s => !s.me && s.o.stack >= Poker.minStack(st.ante));
-      if (!live.length) { st.msg = Tr('Bu girişle oynayacak kimse kalmadı.'); Audio_.ui('error'); draw(); return; }
-      if (P.money * 100 < Poker.minStack(st.ante) - 0.001) { st.msg = Tr`Masaya oturmak için en az ${fmtMoney(Poker.minStack(st.ante) / 100)} gerekir.`; Audio_.ui('error'); draw(); return; }
-      Poker.deal(st); G.advanceClock(3); Audio_.ui('pick'); draw();
-    };
-    const leave = () => {
-      if (st.phase !== 'idle') { Poker.fold(st, 0); Poker.runOut(st); }
-      table.opps = table.opps.filter(o => o.stack >= Poker.minStack(AN[0]));
-      this.pop(m);
-    };
-    const doAct = (a) => {
-      if (a === 'leave') { leave(); return; }
-      if (a === 'deal') { deal(); return; }
-      if (a === 'draw') { Poker.drawAll(st, st.sel); Audio_.ui('pick'); draw(); return; }
-      if (Poker.toAct(st) !== 0) return;
-      Poker.act(st, 0, a); Audio_.ui(a === 'fold' ? 'back' : 'pick'); draw();
-    };
-    const m = this.makeModal(el, { customInput: true, noFocus: true, onBack: leave });
-    m.poker = st; m.pokerAct = doAct;
-    m.update = (dt) => {
-      const I = Input;
-      let dirty = false;
-      for (const s of st.seats) if (s.sayT > 0 && (s.sayT -= dt) <= 0) dirty = true;
-      const cur = Poker.toAct(st);
-      if (cur > 0 && (st.wait -= dt * Poker.speed) <= 0) { Poker.aiAct(st); dirty = true; }
-      else if (st.phase === 'draw' && st.seats[0].folded) { Poker.drawAll(st, []); dirty = true; }
-      if (m.born >= this.frame - 1) { if (dirty) draw(); return; }
-      if (I.pressed('back')) { leave(); return; }
-      if (st.phase === 'idle') {
-        if (I.nav('left', dt)) ante(-1);
-        if (I.nav('right', dt)) ante(1);
-        if (I.pressed('confirm')) { deal(); return; }
-      } else if (st.phase === 'draw' && !st.seats[0].folded) {
-        if (I.nav('left', dt)) { st.cursor = (st.cursor + 4) % 5; dirty = true; }
-        if (I.nav('right', dt)) { st.cursor = (st.cursor + 1) % 5; dirty = true; }
-        if (I.pressed('confirm')) { toggle(st.cursor); return; }
-        if (I.pressed('alt')) { doAct('draw'); return; }
-      } else if (Poker.toAct(st) === 0) {
-        if (I.pressed('confirm')) { doAct('call'); return; }
-        if (I.pressed('alt')) { doAct('raise'); return; }
-        if (I.pressed('alt2')) { doAct('fold'); return; }
-      }
-      if (dirty) draw();
-    };
-    const ante = (d) => { const v = AN[AN.indexOf(st.ante) + d]; if (st.phase === 'idle' && v) { st.ante = v; Audio_.ui('move'); draw(); } };
-    const toggle = (i) => {
-      if (st.sel.has(i)) st.sel.delete(i);
-      else if (st.sel.size < POKER_MAXDRAW) st.sel.add(i);
-      else { Audio_.ui('error'); return; }
-      st.cursor = i; Audio_.ui('move'); draw();
-    };
-    el.addEventListener('click', (e) => {
-      const bs = e.target.closest('[data-n]');
-      if (bs) { ante(+bs.dataset.n); return; }
-      const btn = e.target.closest('[data-a]');
-      if (btn) { doAct(btn.dataset.a); return; }
-      const slot = e.target.closest('.pk-slot.pickable');
-      if (slot) toggle(+slot.dataset.i);
-    });
-    draw();
-    this.push(m);
-  },
-});

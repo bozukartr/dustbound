@@ -243,7 +243,7 @@ const EstateSystems = {
     switch (o) {
       case O.LECTERN: return { label: Tr('Gazete Kürsüsü'), acts: [{ n: Tr('Gazeteleri Oku'), qe: ['news'], fn: () => UI.clubPapers() }] };
       case O.BILLIARD: return { label: Tr('Bilardo Masası'), acts: [{ n: Tr('Bilardo Oyna'), fn: () => UI.openBilliards(b) }] };
-      case O.CARDTABLE: return { label: Tr('Kart Masası'), acts: [{ n: Tr('Yüksek Bahisli Poker'), fn: () => UI.openPoker(b) }] };
+      case O.CARDTABLE: return { label: Tr('Kart Masası'), acts: [{ n: Tr('Yüksek Bahisli Poker'), fn: () => UI.openPoker(b) }, { n: Tr('Yirmi Bir Oyna'), fn: () => UI.openBlackjack(b) }] };
       case O.ARMCHAIR: case O.SOFA: {
         const acts = [];
         if (P.has('cigar')) acts.push({ n: Tr('Puro Tüttür'), fn: () => { this.consume('cigar'); P.energy = Math.min(100, P.energy + 8); UI.feed(Tr('Koltuğa gömülüp ağır ağır bir puro tüttürdün.')); this.advanceClock(30); } });

@@ -1055,6 +1055,8 @@ const GameSystems = {
     UI.feed(Tr('🗝️ Kilit sessizce açıldı.'));
   },
   /* İç mekân eşyası -> etkileşimler (i: eşyanın karo indeksi) */
+  /* Binanın içinde bu eşya var mı */
+  hasFurn(b, o) { for (let y = b.y + 1; y < b.y + b.h - 1; y++) for (let x = b.x + 1; x < b.x + b.w - 1; x++) if (this.world.obj[y * WW + x] === o) return true; return false; },
   furnActions(b, o, i) {
     const P = this.player, U = UI;
     const svc = (...ids) => {
@@ -1092,6 +1094,7 @@ const GameSystems = {
     if (b.home !== undefined) { const r = this.homeFurn(b, o); if (r !== undefined) return r; }
     if (b.type === 'mansion') { const r = this.mansionFurn(b, o); if (r !== undefined) return r; }
     if (b.type === 'club') { const r = this.clubFurn(b, o); if (r !== undefined) return r; }
+    if (o === O.DARTBOARD) return { label: Tr('Dart Tahtası'), acts: svc('darts') };
     if (o >= O.TILL) return this.bizFurnActs(b, o, i);   // işletme donanımı (js/bizfurn.js)
     switch (o) {
       case O.COUNTER: return counter(b.type === 'bank' ? Tr('Veznedar') : b.type === 'hotel' ? Tr('Resepsiyon') : Tr('Tezgah'));
@@ -1115,6 +1118,7 @@ const GameSystems = {
       case O.TUB: if (b.floor === -1 && downPlan(b)) return this.upSameRoom(b, i) && !this.bath ? { label: Tr('Küvet'), acts: [{ n: Tr('Küvete Gir'), fn: () => this.bathStart(b, i) }] } : null;
         return b.def.svc.includes('bath') ? { label: Tr('Küvet'), acts: svc('bath') } : null;
       case O.CARDTABLE: return { label: Tr('Kart Masası'), acts: svc('poker', 'blackjack') };
+      case O.BILLIARD: return { label: Tr('Bilardo Masası'), acts: svc('billiards') };
       case O.TABLE:
         if (b.type === 'saloon' || b.type === 'cantina' || b.type === 'gambling') return { label: Tr('Masa'), acts: [...svc('meal'), ...svc('rumor'), ...svc('guards'), ...svc('arm')] };
         if (b.type === 'bakery') return { label: Tr('Masa'), acts: [{ n: Tr('Otur ve Bekle'), fn: () => U.openWait() }] };
