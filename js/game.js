@@ -682,7 +682,7 @@ const G = {
   coast(e, dt) {
     if (e.kind !== 'npc' || e.mounted || e.dead || e.bound || e.fall || e.hide || Math.abs(e.x - this.player.x) + Math.abs(e.y - this.player.y) < 90) return false;
     const C = e._co || (e._co = { on: false, x: 0, y: 0, cx: 0, cy: 0, vx: 0, vy: 0 });
-    if ((this.fno + e.id) & 1) {
+    if ((this.uno + e.id) & 1) {
       e.lodS = (e.lodS || 0) + dt; C.x = e.x; C.y = e.y;
       const nx = e.x + C.vx * dt, ny = e.y + C.vy * dt;
       if ((C.on = (C.vx || C.vy) !== 0 && !this.world.blocked(nx, ny, e.r))) { e.x = C.cx = nx; e.y = C.cy = ny; }
@@ -825,6 +825,7 @@ const G = {
     // Respawn or scripted relocation must leave the boat behind.
     if (this.skiff?.aboard && (P.riding || P.passenger || dist2(P.x,P.y,this.skiff.x,this.skiff.y) > 4)) this.skiff.aboard = false;
     if (this.state === 'play' && !this.binoc && !this.homeEdit) P.update(sdt);
+    this.uno = (this.uno || 0) + 1;   // güncelleme sayacı: seyrek düşünen canlıların sırası (kare çizilmeden ilerleyen adımlarda da döner)
     for (const e of this.ents) {
       if (e === P) continue;
       if ((e.kind === 'npc' && !e.dead && !e.bound && !e.hide) || (e.kind === 'horse' && !e.rider && !e.dead) || (e.kind === 'wagon' && e !== P.riding)) {
@@ -843,7 +844,7 @@ const G = {
       // adımların akıcılığı fark edilmez, süre toplanıp bir kerede verilir
       if ((e.kind === 'npc' || e.kind === 'animal') && !e.mounted && !e.rider && Math.abs(e.x - P.x) + Math.abs(e.y - P.y) > 330 && !e.fall && !this.onScreenResident(e)) {
         e.lodS = (e.lodS || 0) + sdt;
-        if ((this.fno + e.id) % (this.busy || Touch.on ? 3 : 2) && e.lodS < 0.1) continue;
+        if ((this.uno + e.id) % (this.busy || Touch.on ? 3 : 2) && e.lodS < 0.1) continue;
         const d = e.lodS; e.lodS = 0; e.update(d);
         continue;
       }
