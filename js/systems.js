@@ -2522,6 +2522,7 @@ const GameSystems = {
      çalışır ve bütün adaylar (her biri kalıcı anahtarıyla: varlık, karo sırası, bina...) dizi olarak döner. Su kenarı ve
      rafinerinin adayları anahtarsızdır (belirteç çıkmaz). */
   findInteraction(scan, toolsOnly = false) {
+    if (this.player.bury) return null;   // mezar kazarken, cesedi çekerken istem çıkmaz
     if(this.upB?.depth) return Underground.targets(this,this.upB,scan,toolsOnly);
     const P = this.player, W = this.world;
     const boat = this.skiff;

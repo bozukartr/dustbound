@@ -236,6 +236,13 @@ const Ruts = {
     }
     if (moved > 0) this.dust(w, c, s, L, dt);
   },
+  /* sürüklenen gövdenin toprakta bıraktığı iz (js/groundwork.js) */
+  scuff(x, y, px, py, wd = 4.6) {
+    const C = px === undefined || !G.settings.tracks ? null : this.soil(x, y);
+    if (!C) return;
+    if (this.list.length >= (G.settings.gfxMobile ? 150 : 460)) this.list.shift();
+    this.list.push({ x0: px, y0: py, x1: x, y1: y, a: Math.atan2(y - py, x - px), C, wd, k: 0.8, life: this.LIFE, max: this.LIFE, live: false }); this.v++;
+  },
   /* tekerlek tozu: hız ve kaymayla artar; çamurda ve patinajda topak, karda kar tozu, suda damla */
   dust(w, c, s, L, dt) {
     const v = w.vf !== undefined && w.rider ? Math.abs(w.vf) : w.spd || 0, slip = Math.max(w.skid || 0, w.spinW || 0);

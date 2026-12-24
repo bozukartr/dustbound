@@ -97,7 +97,6 @@ Dosyası olmayan ses, oyunun kodla ürettiği eski sesle çalar. Döngülerin ba
 | `lock_pin` | Maymuncukta pim | 2 |
 | `lock_open` | Kilidin açılması | 1 |
 | `heart` | Kalp atışı: can azken, vurulunca | 1 |
-| `retch` | Öğürme, zehirlenme | 2 |
 | `harmonica` | Armonika çalma | 1 |
 | `chip` | Poker çipi | 4 |
 | `card` | Kâğıt dağıtma | 4 |

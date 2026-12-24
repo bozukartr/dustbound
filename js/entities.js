@@ -706,7 +706,7 @@ class Player extends Ent {
     if (this.hp <= 0) { this.hp = 0; G.playerDied(src, by); }
   }
   /* Zehrin görüntüsü (kan yerine): solgun ten (lookNow), alından damlayan ter, sendeleme (updateFoot) ve ara ara
-     öğürme. Öğürürken iki büklüm olup neredeyse durur, gövde iki kez öne kasılır ve her kasılmada safra çıkar. */
+     öğürme. Öğürürken iki büklüm olup neredeyse durur, gövde iki kez öne kasılır ve her kasılmada safra çıkar (sessiz). */
   poisonFx(dt) {
     if (this.retchT > 0) {
       const k0 = 1 - this.retchT / Player.RETCH;
@@ -735,7 +735,6 @@ class Player extends Ent {
       const p = G.parts.add('bile', mx, my, Math.cos(b) * sp, Math.sin(b) * sp, rnd(2.5, 4), Math.random() < 0.5 ? 1 : 1.5);
       if (p) { p.z = rnd(5, 7); p.vz = rnd(-8, 10); }
     }
-    Audio_.retch(0.2);
   }
   /* ayağı yere değmiyor, yüzüyor: silah, nişan, çömelme, olta ve elek yok (çizimde Swimming.blend ile aynı eşik) */
   get swims() { return !this.riding && !this.passenger && !G.skiff?.aboard && !!G.world && G.world.waterDepth(this.x, this.y) > SWIM_D; }

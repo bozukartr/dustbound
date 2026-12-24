@@ -1041,29 +1041,59 @@
     W.tip = [a[0] + x[0] * 16.5 + K.sc.OX, a[1] + x[1] * 16.5, a[2] + x[2] * 16.5 + K.sc.OZ];
     K.out.push({ mesh: meshFor('gear|shovel', () => D3.buildEquipment('shovel', false, false)), bones: M });
   }
-  /* mezara inen kişi: yattığı duruştan kaldırılır, çukurun üstüne taşınır, sırtüstü ve düz indirilir */
+  /* cesedi çeken oyuncu: eğilip iki bileğinden tutar, ağırlığını geri verip çeker, adım adım geri gider, sonunda savurur.
+     Kollar bileklere ayrıca götürülür (haulGrip). Dönen değer kalçanın alçalması */
+  const hauling = (B) => B && (B.ph === 'grab' || B.ph === 'drag' || B.ph === 'toss');
+  function haulPose(pose, W) {
+    const q = W.g.hb, k = W.bend || 0, low = 1 - q.up, w = W.step || 0, drag = W.ph === 'drag' ? 1 : 0, pull = q.pull || 0; let drop = 1e9;
+    pose[1] = [0, 0, -0.12 * k]; pose[2] = [0, 0.05 * Math.sin(w) * drag, -(0.46 + 0.62 * low) * k + 0.20 * pull * drag]; pose[3] = [0, 0, (0.22 + 0.2 * low) * k - 0.12 * pull];
+    pose[4] = [0.1, 0, 0.5 * k]; pose[6] = [-0.1, 0, 0.5 * k]; pose[5] = pose[7] = [0, 0, 0.35];
+    for (const n of [0, 1]) {
+      const p = w + n * Math.PI, s = Math.sin(p) * drag, up = Math.max(0, Math.cos(p)) * drag, a = (0.52 + 0.42 * low) * k + 0.30 * s + (n ? 0.16 : -0.10) * k * (1 - drag), b = -(0.92 + 0.62 * low) * k - 0.42 * up;
+      pose[8 + n * 2] = [n ? -0.09 : 0.09, 0, a]; pose[9 + n * 2] = [0, 0, b]; pose[12 + n] = [0, 0, -(a + b) * 0.9]; drop = Math.min(drop, 8.35 - 4.2 * Math.cos(a) - 4.15 * Math.cos(a + b));
+    }
+    return drop;
+  }
+  /* çekilen gövdenin ayak bilekleri dünyada: [sol, sağ] (çeken kişiye göre) ve tutuşun gücü */
+  function haulGrip(W, sc, scl) {
+    const g = W.g, q = g.hb, h = haulLift(q, scl) + haulFloor(g, q, scl), sx = -q.dy * 1.85 * scl, sz = q.dx * 1.85 * scl, x = q.fx - sc.OX, z = q.fy - sc.OZ;
+    const w = W.ph === 'grab' ? ActorMotion.ease(W.t / (GRAVE.GRAB * 0.42)) : W.ph === 'toss' ? 1 - ActorMotion.ease((g.lay - 0.40) / 0.16) : 1;
+    return { w, left: [x - sx, h, z - sz], right: [x + sx, h, z + sz] };
+  }
+  const haulPhi = (q) => Math.asin(0.74 * q.up), haulLift = (q, scl) => (2.4 + 8.35 * Math.sin(haulPhi(q))) * scl;
+  const haulFloor = (g, q) => G.world.groundZ(q.fx + q.dx * 6, q.fy + q.dy * 6) + (q.air || 0) - GRAVE.DEPTH * g.dig * (q.fall || 0);
+  /* işi bekleyen kürek toprak yığınına saplı durur */
+  function plantShovel(K, g) {
+    const p = g.pileAt(), c = Math.cos(g.ang), s = Math.sin(g.ang), wx = g.x + c * p[0] - s * p[1], wz = g.y + s * p[0] + c * p[1], x = V3.norm([0.16 * c - 0.1 * s, -0.97, 0.16 * s + 0.1 * c]), zz = V3.norm(V3.cross(x, [c, 0, s])), y = V3.cross(zz, x), k = 1.2, M = K.bones(); K.next();
+    M.fill(0, 0, 16); const t = [wx - K.sc.OX, G.world.groundZ(wx, wz) + 1.2, wz - K.sc.OZ];
+    for (let i = 0; i < 3; i++) { M[i] = x[i] * k; M[4 + i] = y[i] * k; M[8 + i] = zz[i] * k; M[12 + i] = t[i] - x[i] * 14.1; }
+    M[15] = 1;
+    K.out.push({ mesh: meshFor('gear|shovel', () => D3.buildEquipment('shovel', false, false)), bones: M });
+  }
+  /* gömülen kişi: önce yattığı duruştan bilekleri kaldırılır, yerde sürüklenir (kolları başının üstüne açılır, başı arkada),
+     savrulup çukurun dibine düşer; sonra çukurda sırtüstü yatar */
   const lieB = new Float32Array(224);
   function graveBody(K, e, mesh, fh, X, Z, scl) {
-    const g = e.gr, sc = K.sc, B = K.bones(), k = ActorMotion.ease((g.lay - 0.10) / 0.78), h = G.world.groundZ(g.x, g.y) - GRAVE.DEPTH * g.dig + 2.4;
-    if (k < 1 && !g.from3) {   // ilk karedeki duruş (bez bebek ya da hazır yatış), kişinin o anki yerine göre
-      const F = g.from, r0 = e._rag, f3 = g.from3 = new Float32Array(224);
+    const g = e.gr, sc = K.sc, B = K.bones(), q = g.lay < 1 ? g.hb : null, pose = POSE.lie(), arm = q ? q.arm : 0;
+    if (q && !g.from3) {   // tutulduğu andaki duruş (bez bebek ya da hazır yatış), kişinin o anki yerine göre
+      const r0 = e._rag, f3 = g.from3 = new Float32Array(224);
       if (r0) { r0.write(f3, 0, 0, 0); for (let i = 0; i < 14; i++) { f3[i * 16 + 12] -= e.x; f3[i * 16 + 14] -= e.y; } }
-      else { const back = F.ang + Math.PI, rt = M4.mul(M4.translate(0, fh, 0), M4.mul(M4.rotY(-back), M4.scale(scl, scl, scl))), T = new Float32Array(24 * 16); skelPose(LIVE_SK, stillBody, rt, T); f3.set(T.subarray(0, 224)); }
-      Phys.drop(e); g.at3 = [F.x, F.y];
-      // başı hangi yandaysa o yana yatırılır (havada ters dönmez)
-      const at = (i, q) => { const p = LIVE_SK.piv[i], j = i * 16; return f3[j + q] * p[0] + f3[j + 4 + q] * p[1] + f3[j + 8 + q] * p[2] + f3[j + 12 + q]; };
-      g.turn = (at(3, 0) - at(0, 0)) * Math.cos(g.ang) + (at(3, 2) - at(0, 2)) * Math.sin(g.ang) > 0 ? Math.PI : 0;
+      else { const back = (e.ang || 0) + Math.PI, rt = M4.mul(M4.translate(0, fh, 0), M4.mul(M4.rotY(-back), M4.scale(scl, scl, scl))), T = new Float32Array(24 * 16); skelPose(LIVE_SK, stillBody, rt, T); f3.set(T.subarray(0, 224)); }
+      Phys.drop(e); g.at3 = [e.x, e.y];
     }
-    const a = g.ang + (g.turn || 0);
-    const pose = POSE.lie(); pose[4] = [0.1, 0, 0.62]; pose[5] = [0, 0, 1.35]; pose[6] = [-0.1, 0, 0.62]; pose[7] = [0, 0, 1.35];
-    const root = M4.mul(M4.translate(g.x - sc.OX + Math.cos(a) * 12.4 * scl, h, g.y - sc.OZ + Math.sin(a) * 12.4 * scl), M4.mul(M4.rotY(-a), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(scl, scl, scl))));
-    skelPose(LIVE_SK, pose, root, B); K.next();
-    if (k < 1) {
+    pose[4] = [0.1 + 2.35 * arm, 0, 0.62 - 0.5 * arm]; pose[6] = [-pose[4][0], 0, pose[4][2]]; pose[5] = [0, 0, 1.35 - 1.0 * arm]; pose[7] = [0, 0, 1.35 - 0.85 * arm];
+    let a = g.ang + (g.turn || 0), ox, oz, h;
+    if (q) {
+      const f = haulPhi(q), sw = Math.sin((g.body === e && G.player.bury && G.player.bury.step) || 0);
+      a = Math.atan2(-q.dy, -q.dx); pose[8] = [0.05, 0, f]; pose[10] = [-0.05, 0, f + 0.04]; pose[9] = [0, 0, -0.10 * q.up]; pose[11] = [0, 0, -0.16 * q.up];
+      pose[2] = [0, 0.06 * sw * q.up, -0.05]; pose[3] = [0, 0.4 + 0.25 * sw * q.up, -0.12]; pose[4][0] += 0.10 * sw * arm; pose[6][0] += 0.10 * sw * arm;
+      const n = (9.4 - 8.35 * Math.cos(f)) * scl; ox = q.fx - q.dx * n; oz = q.fy - q.dy * n; h = haulFloor(g, q) + 2.4 * scl;
+    } else { ox = g.x + Math.cos(a) * 12.4 * scl; oz = g.y + Math.sin(a) * 12.4 * scl; h = G.world.groundZ(g.x, g.y) - GRAVE.DEPTH * g.dig + 2.4; }
+    skelPose(LIVE_SK, pose, M4.mul(M4.translate(ox - sc.OX, h, oz - sc.OZ), M4.mul(M4.rotY(-a), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(scl, scl, scl)))), B); K.next();
+    if (q && q.k < 1) {
       lieB.set(g.from3);
       for (let i = 0; i < 14; i++) { lieB[i * 16 + 12] += g.at3[0] - sc.OX; lieB[i * 16 + 14] += g.at3[1] - sc.OZ; }
-      Phys.mixBones(lieB, B, k, LIVE_SK.piv, 14);
-      const up = Math.sin(Math.PI * Math.min(1, k * 1.15)) * 6.5;
-      if (up > 0) for (let i = 0; i < 14; i++) B[i * 16 + 13] += up;
+      Phys.mixBones(lieB, B, q.k, LIVE_SK.piv, 14);
     }
     K.out.push({ mesh, bones: B, blink: 1 });
   }
@@ -1146,11 +1176,11 @@
         if (!mesh || (c.e && c.e !== P && skipH.has(c.e))) continue;
         const ph = ((c.e && c.e.id) || 0) * 1.7;
         const actor = c.e;
-        if (actor && actor.gr && actor.gr.lay > 0 && !actor.held && (actor.gr.body === actor || actor.remove)) { graveBody(K, actor, mesh, fh, X, Z, scl); continue; }   // mezara indiriliyor
+        if (actor && actor.gr && (actor.gr.lay > 0 || actor.gr.hb) && !actor.held && (actor.gr.body === actor || actor.remove)) { graveBody(K, actor, mesh, fh, X, Z, scl); continue; }   // sürükleniyor ya da mezarda
         const digs = actor === P && P.bury && P.bury.w >= 1 ? P.bury : null;
-        if (digs) {   // mezar başında: kürekle çalışır ya da kişiyi iki eliyle indirir (js/groundwork.js)
+        const hands = digs && (hauling(digs) || digs.ph === 'go' || digs.ph === 'back');   // kürek elinde değil
+        if (digs) {   // mezar başında: kürekle çalışır ya da kişiyi bileklerinden çeker (js/groundwork.js)
           held = null; st.kneel = null; st.ground = null; st.hold = null;
-          if (digs.ph === 'lay') { const q = digs.g.lay; st.kneel = 'lift'; st.ground = GroundMotion.sample('lift', 9.5, Math.min(0.4, q * GRAVE.LAY), 0.4, clamp((q - 0.82) / 0.18, 0, 1)); }
         }
         const person = actor && (actor === P || actor.kind === 'npc') && !actor.held && !actor.hop;
         const fell = person && actor === P ? Juice.playerDrop(P) : person ? actor.collapse || actor.die : null;
@@ -1362,7 +1392,7 @@
           const h = pose[3] || [0, 0, 0];
           pose[3] = [h[0], h[1] * (1 - Math.min(1, Math.abs(motion.head) * 3)) - motion.head, h[2]];
         }
-        if (digs && digs.ph !== 'lay') { buryPose(pose, digs); lantern = false; }
+        if (hauling(digs)) { y -= haulPose(pose, digs); lantern = false; } else if (digs && !hands) { buryPose(pose, digs); lantern = false; }
         const rowing = c.e === P && boat?.aboard;
         if (rowing) {
           ang = P.ang;
@@ -1440,7 +1470,9 @@
           if (!Phys.cloth(c.e, MA.kind, MA.up, B, out)) L.cloth = false;
         }
         if (c.e === P && !lie) handOf(P, B, sc, g);
-        if (digs && digs.ph !== 'lay') buryShovel(K, B, P, digs);
+        if (hauling(digs)) { const G2 = haulGrip(digs, sc, scl); if (G2.w > 0) { D3.contactHands(pose, B, M4.ident(), G2.w, null, G2); skelPose(LIVE_SK, pose, root, B); } }
+        if (hands) plantShovel(K, digs.g);
+        else if (digs) buryShovel(K, B, P, digs);
         else if (chop) heldAxe(K,B,ang,scl,chop);
         else if (activity && !lie) heldProp(K, B, activity, ang, scl);
         else if (BAND_PROPS[st.anim] && !lie) bandProp(K, B, st.anim, ang, scl, st.animT || 0);
