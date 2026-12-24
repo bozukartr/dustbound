@@ -1174,6 +1174,7 @@
      ve taş döşeli sokaklar da sayılır: duvar dibinde ve köprü başında yol daralmaz */
   const ROADK = (() => { const k = []; let s = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const w = Math.exp(-(i * i + j * j) / (2 * 0.85 * 0.85)); k.push([i, j, w]); s += w; } return k.map(([i, j, w]) => [i, j, w / s]); })();
   const ROADT = new Uint8Array(64); for (const t of [T.ROAD, T.TOWN, T.GRAVEL, T.COBBLE, T.PAVE, T.ASPHALT, T.BRIDGE, T.PLANK]) ROADT[t] = 1;
+  const STONET = new Uint8Array(64); for (const t of [T.GRAVEL, T.COBBLE, T.PAVE, T.ASPHALT]) STONET[t] = 1;
   function roadField(W, gx, gy) {
     if (gx < 2 || gy < 2 || gx >= WW - 2 || gy >= WH - 2) return 0;
     const TL = W.tile, F = W.flags; let s = 0, any = 0;
@@ -1188,7 +1189,11 @@
       if (t === T.BRIDGE && W._brg && W._brg.M.has(gy * WW + gx)) t = T.WATER;   // köprünün altından su akar (js/bridges.js)
       // kışın kar miktarı (oyunun snowyTile kuralı: karonun kendi payıyla 0.25 üstü karlı); suda kar yok
       const sn = ib && W.season === 3 && !isWaterT(t) ? Math.max(0, Math.min(1, W.snowAmt(gy * WW + gx, (hash2(gx, gy, 71) - 0.5) * 0.8))) : 0;
-      bytes[o] = t; bytes[o + 1] = Math.round(sn * 255); bytes[o + 2] = isWaterT(t) ? Math.round(255 * W.waterTone(gx, gy)) : 0; bytes[o + 3] = ib ? Math.round(255 * roadField(W, gx, gy)) : 0;
+      // gölgelendirici sınırdan uzak karoyu tek okumayla geçsin: +32 komşusu başka türden, +64 yakınında döşenmiş zemin
+      let fl = 0;
+      if (gx > 0 && gy > 0 && gx < WW - 1 && gy < WH - 1) for (let j = -1; j <= 1; j++) for (let i = -1, n = (gy + j) * WW + gx - 1; i <= 1; i++, n++) { const u = W.tile[n]; if (u !== t) { fl |= 32; if (STONET[u]) fl |= 64; } }
+      if (fl && STONET[t]) fl |= 64;
+      bytes[o] = t + fl; bytes[o + 1] = Math.round(sn * 255); bytes[o + 2] = isWaterT(t) ? Math.round(255 * W.waterTone(gx, gy)) : 0; bytes[o + 3] = ib ? Math.round(255 * roadField(W, gx, gy)) : 0;
     }
   }
   // karo türlerinin taban rengi: oyunun doğal tonu (TONE_NAT), yoksa TINFO rengi
@@ -1215,7 +1220,7 @@
      iki yanda RAIL_GAUGE uzakta çelik ray (çizginin ortalama normaline göre kaydırılmış noktalar arasında); ölçüler
      trenle büyür (TRAIN_K, js/data.js). Traversler yarı gömülü.
      Travers ve ray dilimi, orta noktası [x0, x1) × [z0, z1) içindeyse bu parçaya girer (komşu parçalarla çakışmaz). */
-  const TS_RAIL = 4 * TRAIN_K;
+  const TS_RAIL = 4 * TRAIN_K, UP = [0, 1, 0];
   function railMesh(m, r, x0, z0, x1, z1, OX, OZ, W = null) {
     const tie = C('#4a3522'), tieTop = C('#5a4430'), steel = C('#6e6e72'), steelTop = C('#b4b4b8');
     const own = (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1;
@@ -1226,6 +1231,18 @@
       m.box(0, 0, 0, hl, hh, hw, col, { top, skip: ['bottom'] });
       m.pop();
     };
+    // yatak: çizgi boyunca kırma taş şerit; ortası hafif yüksek, kıyısı gölgelendiricide dağılır (renk: 0 kenar, 1 orta)
+    m.set({ mat: MAT.BALLAST, flags: F.NOSHADOW, param: 0, wind: 0, bone: 0 });
+    const BW = RAIL_TIE + 7, side = (i, s) => {
+      const p = r[i], a = r[Math.max(0, i - 1)], b = r[Math.min(r.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      return [p[0] - OX - (b[1] - a[1]) / l * BW * s, s ? 0.08 : 0.34, p[1] - OZ + (b[0] - a[0]) / l * BW * s];
+    }, MIDC = [1, 0, 0], EDGC = [0, 0, 0];
+    for (let i = 1; i < r.length; i++) {
+      const A = r[i - 1], B = r[i];
+      if (!own((A[0] + B[0]) / 2, (A[1] + B[1]) / 2) || rz(A[0], A[1]) > 0.3 || rz(B[0], B[1]) > 0.3) continue;
+      const a = side(i - 1, 0), b = side(i, 0);
+      for (const s of [-1, 1]) { const c = side(i - 1, s), d = side(i, s); m.tri(a, b, d, UP, UP, UP, MIDC, MIDC, EDGC); m.tri(a, d, c, UP, UP, UP, MIDC, EDGC, EDGC); }
+    }
     m.set({ mat: MAT.PLANKH, flags: 0, param: 0, wind: 0, bone: 0 });
     let acc = 0;
     for (let i = 0; i < r.length - 1; i++) {

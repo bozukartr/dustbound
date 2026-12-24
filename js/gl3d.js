@@ -98,7 +98,7 @@ const D3 = window.D3 = window.D3 || {};
   const MAT = {
     SOLID: 0, FOLIAGE: 1, WATER: 2, EMIT: 3, TERRAIN: 4, PLANKH: 5, PLANKV: 6, SHINGLE: 7, LOG: 8, FLOOR: 9,
     PAPER: 10, GLASS: 11, STRATA: 12, CLOTH: 13, HAIR: 14, FIRE: 15, STONE: 16, CHECK: 17, PLASTER: 18, BRICK: 19, STRAW: 20,
-    FACE: 23, EYE: 24, LID: 25, LOCK: 26, BEARD: 27, SUIT: 28, HIDE: 29, TAIL: 30, PONCHO: 31, CLAYTILE: 32, TIN: 33, PAINT: 34, METAL: 35,
+    FACE: 23, EYE: 24, LID: 25, LOCK: 26, BEARD: 27, SUIT: 28, HIDE: 29, TAIL: 30, PONCHO: 31, CLAYTILE: 32, TIN: 33, PAINT: 34, METAL: 35, BALLAST: 36,
   };
   // aux.z: CUT kesitte kameraya bakan duvar alçalır; HIDECUT kesitte gizlenir (süs); ROOF kesitte gizlenir ama gölge düşürür;
   // HOLE oyuncunun önünü kapatınca oyuncunun çevresinde delinir (taç, saçak); CLOTH kumaş: rüzgârda dalgalanır (bayrak,
@@ -501,23 +501,58 @@ float shadowVis(){
   return 0.25 * (texture(uShadowCmp, vec3(p.xy + vec2(-o.x, -o.y), z)) + texture(uShadowCmp, vec3(p.xy + vec2(o.x, -o.y), z))
                + texture(uShadowCmp, vec3(p.xy + vec2(-o.x, o.y), z)) + texture(uShadowCmp, vec3(p.xy + vec2(o.x, o.y), z)));
 }
-int tileAt(vec2 q){
-  vec2 t = floor(q / 16.0) - uTileRect.xy;
-  if (t.x < 0.0 || t.y < 0.0 || t.x >= uTileRect.z || t.y >= uTileRect.w) return 5;
-  return int(texelFetch(uTiles, ivec2(t), 0).r * 255.0 + 0.5);
+int texAt(ivec2 t){   // karo türü; +32: komşusu başka türden (sınır), +64: yakınında döşenmiş zemin (js/scene3d.js tileRows)
+  if (t.x < 0 || t.y < 0 || t.x >= int(uTileRect.z) || t.y >= int(uTileRect.w)) return 5;
+  return int(texelFetch(uTiles, t, 0).r * 255.0 + 0.5);
 }
+int tileAt(vec2 q){ return texAt(ivec2(floor(q / 16.0) - uTileRect.xy)) & 31; }
 bool isWater(int t){ return t == 0 || t == 1 || t == 20; }
 vec3 ramp(vec3 c, float k){ return k < 0.0 ? mix(c, vec3(0.16, 0.12, 0.09), -k) : mix(c, vec3(0.96, 0.92, 0.8), k); }
-// karo sınırını kır: örnek noktası gürültüyle birkaç piksel kayar (aynı kayma su ve zeminde)
-vec2 jitQ(vec3 p){
-  vec2 q = floor(p.xz / uCell) * uCell;
-  vec2 j = vec2(vnoise(q * 0.21 + 11.0), vnoise(q * 0.21 + 37.0)) - 0.5;
-  return q + j * 7.0 + (bayer(p.xz / uCell) - 0.5) * 1.5;
+/* Karo sınırı: karo basamağı yerine çevredeki dokuz karonun yumuşak oylamasıyla (ikinci derece B-spline ağırlıkları) yuvarlanan,
+   gürültüyle kıvrılan kıyı. gEdge: noktanın sınıra uzaklığı (yaklaşık karo; sınırda 0, içeride 1), gOther: öbür yandaki tür
+   (-1 yok). Akraba türler (kuru ot-çöl, çimen-orman...) birbirine öbek öbek karışır; çimenin kıyısı tutam tutamdır; döşenmiş
+   sokakların kenarı düzgün kalır. Sınırdan uzaktaki karo tek okumayla döner */
+float gEdge = 1.0; int gOther = -1;
+bool leafy(int t){ return t >= 4 && t <= 7; }
+bool rocky(int t){ return t == 9 || t == 10 || t == 16 || t == 17; }
+bool softPair(int a, int b){
+  if (leafy(a) && leafy(b)) return true;
+  if ((a == 2 || a == 3 || a == 4 || a == 13) && (b == 2 || b == 3 || b == 4 || b == 13)) return true;
+  if ((a == 7 && b == 8) || (a == 8 && b == 7)) return true;
+  return (rocky(a) || a == 3 || a == 4) && (rocky(b) || b == 3 || b == 4);
 }
-// köprü ve veranda tahtası biçimini korur (2D'deki gibi): ikisinin sınırında kenar kırılmaz
 int tileJit(vec3 p){
-  int t0 = tileAt(floor(p.xz / uCell) * uCell + 0.5 * uCell), t1 = tileAt(jitQ(p));
-  return (t0 == 15 || t0 == 19 || t1 == 15 || t1 == 19) ? t0 : t1;
+  vec2 q = (floor(p.xz / uCell) + 0.5) * uCell;
+  gEdge = 1.0; gOther = -1;
+  int r = texAt(ivec2(floor(q / 16.0) - uTileRect.xy)), t0 = r & 31;
+  if (r < 32 || t0 == 15 || t0 == 19) return t0;   // köprü ve veranda tahtası biçimini korur
+  vec2 w = q;
+  if (r < 64) w += (vec2(vnoise(q * 0.043 + 11.0), vnoise(q * 0.043 + 37.0)) - 0.5) * 12.0 + (vec2(vnoise(q * 0.21 + 11.0), vnoise(q * 0.21 + 37.0)) - 0.5) * 4.5;
+  w = w / 16.0 - uTileRect.xy;
+  ivec2 c = ivec2(floor(w)); vec2 f = fract(w) - 0.5, lo = 0.5 - f, hi = 0.5 + f;
+  vec3 wx = vec3(0.5 * lo.x * lo.x, 0.75 - f.x * f.x, 0.5 * hi.x * hi.x), wy = vec3(0.5 * lo.y * lo.y, 0.75 - f.y * f.y, 0.5 * hi.y * hi.y);
+  int ka = -1, kb = -1, kc = -1; float va = 0.0, vb = 0.0, vc = 0.0;
+  for (int i = 0; i < 9; i++) {
+    int x = i % 3, y = i / 3, t = texAt(c + ivec2(x - 1, y - 1)) & 31;
+    if (t == 15 || t == 19) continue;
+    float s = wx[x] * wy[y];
+    if (t == ka) va += s; else if (t == kb) vb += s; else if (t == kc) vc += s;
+    else if (ka < 0) { ka = t; va = s; } else if (kb < 0) { kb = t; vb = s; } else if (kc < 0) { kc = t; vc = s; }
+  }
+  if (vb > va) { int k = ka; ka = kb; kb = k; float v = va; va = vb; vb = v; }
+  if (vc > va) { int k = ka; ka = kc; kc = k; float v = va; va = vc; vc = v; }
+  if (vc > vb) { kb = kc; vb = vc; }
+  if (ka < 0) return t0;
+  if (kb < 0) return ka;
+  float sg = ka < kb ? 1.0 : -1.0, e = (va - vb) / (va + vb) * sg;
+  if (r < 64 && isWater(ka) == isWater(kb)) {
+    if (softPair(ka, kb)) e += ((vnoise(q * 0.11 + 60.0) - 0.5) * 0.9 + (vnoise(q * 0.42 + 3.1) - 0.5) * 0.55 + (bayer(p.xz / uCell) - 0.5) * 0.16) * smoothstep(0.95, 0.45, abs(e));
+    else if (ka == 11 || kb == 11) e += ((vnoise(q * 0.30 + 3.1) - 0.5) * 0.5 + (vnoise(q * 0.9 + 8.0) - 0.5) * 0.22) * smoothstep(0.8, 0.3, abs(e));
+    else if (leafy(ka) != leafy(kb)) e += (hash12(floor(q * vec2(0.85, 0.40))) - 0.5) * 0.26 * smoothstep(0.6, 0.2, abs(e));
+  }
+  if (e * sg < 0.0) { int k = ka; ka = kb; kb = k; }
+  gEdge = abs(e); gOther = kb;
+  return ka;
 }
 /* Toprak yolun kıyısı: karo basamağı yerine yumuşatılmış yol alanının (dokunun saydamlık kanalı, js/scene3d.js roadField) eğrisi.
    Eğrinin içinde kalan çimen karosu yol, dışında kalan yol karosu yanındaki doğal zemin olur; kıyı gürültüyle hafifçe dalgalanır.
@@ -533,9 +568,12 @@ int roadAt(vec3 p, int t){
   float f = roadF(q);
   if (f < 0.03) return t;
   gRoad = f;
+  if (dirt(t) != dirt(gOther) && gOther >= 0 && !isWater(gOther) && gOther < 21) { gEdge = 1.0; gOther = -1; }   // yolun kıyısını karo değil yol alanı belirler
   if (f > 0.93) return t;
   float w = f + (vnoise(q * 0.052 + 3.7) - 0.5) * 0.20 + (vnoise(q * 0.19 + 21.0) - 0.5) * 0.15 + (vnoise(q * 0.62 + 5.0) - 0.5) * 0.08 + (bayer(p.xz / uCell) - 0.5) * 0.05;
   bool in_ = w > 0.44;
+  float re = abs(w - 0.44) * 2.1;
+  if (re < gEdge) { gEdge = re; gOther = in_ ? 5 : 12; }
   if (in_ == dirt(t)) return t;
   vec2 g = vec2(roadF(q + vec2(9.0, 0.0)) - roadF(q - vec2(9.0, 0.0)), roadF(q + vec2(0.0, 9.0)) - roadF(q - vec2(0.0, 9.0)));
   float l = length(g); if (l < 0.004) return t;
@@ -543,11 +581,33 @@ int roadAt(vec3 p, int t){
   for (int i = 1; i < 5; i++) { int o = tileAt(q + g * float(i) * 9.0); if (in_ ? dirt(o) : wild(o)) return o; }
   return in_ ? 12 : t;
 }
-// kışın karın örtüsü (dokunun yeşil kanalı: oyunun kar miktarı, 0.25 üstü karlı); karo sınırı zeminle aynı kırılır
-float snowAt(vec3 p){
-  vec2 t = floor(jitQ(p) / 16.0) - uTileRect.xy;
-  if (t.x < 0.0 || t.y < 0.0 || t.x >= uTileRect.z || t.y >= uTileRect.w) return 0.0;
-  return texelFetch(uTiles, ivec2(t), 0).g;
+// kışın karın örtüsü (dokunun yeşil kanalı, yumuşatılmış: oyunun kar miktarı, 0.25 üstü karlı)
+float snowAt(vec3 p){ return textureLod(uTiles, (p.xz / 16.0 - uTileRect.xy) / uTileRect.zw, 0.0).g; }
+/* ---- zemin ayrıntıları: s aralıklı ızgarada hücre başına bir tane; hepsi dünyaya sabit ---- */
+vec3 h32(vec2 p){ vec3 a = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); a += dot(a, a.yxz + 33.33); return fract((a.xxy + a.yzz) * a.zyx); }
+vec2 scat(vec2 q, float s, float sd, out vec3 h){ vec2 c = floor(q / s); h = h32(c + sd); return q - (c + 0.22 + 0.56 * h.xy) * s; }
+// çakıl: güneşe bakan yüzü açık, öbür yanında kısa gölge
+void pebble(inout vec3 col, vec2 q, float s, float sd, float dens, vec3 tone){
+  vec3 h; vec2 d = scat(q, s, sd, h);
+  if (h.z > dens) return;
+  float r = 0.55 + 1.25 * h.x * h.x, l = length(d * vec2(1.0, 1.3)), lit = dot(d, uSunDir.xz);
+  if (l < r) col = shade3(tone * (0.88 + 0.24 * h.y), lit > 0.12 * r ? 0.14 : lit < -0.3 * r ? -0.2 : 0.0);
+  else if (l < r + 0.8 && lit < 0.0) col *= 0.82;
+}
+// ot tutamı: dibinden üç yaprak; kamera dönse de yukarı bakar
+void tuft(inout vec3 col, vec2 q, float s, float sd, float dens, vec3 light, vec3 dark){
+  vec3 h; vec2 d = scat(q, s, sd, h);
+  if (h.z > dens) return;
+  vec2 b = normalize(uViewDir.xz + 1e-4); float u = dot(d, vec2(b.y, -b.x)), v = -dot(d, b), H = 1.8 + 2.4 * h.x;
+  if (v > -0.7 && v < H && (abs(abs(u) - 0.15 - v * 0.42) < 0.36 || abs(u + v * (h.y - 0.5) * 0.4) < 0.34)) col = v < 0.7 ? dark : light;
+  else if (v > -1.5 && v < 0.0 && abs(u) < 1.5) col *= 0.90;
+}
+// çatlak: gürültünün eş değer eğrisi; ince koyu çizgi, güneşe bakan dudağı açık
+void crack(inout vec3 col, float n, float w, float k){ float a = n - 0.5; if (abs(a) < w) col = shade3(col, -k); else if (a > 0.0 && a < w * 2.4) col = shade3(col, k * 0.42); }
+vec3 snowCol(vec2 q, float b){
+  float d = vnoise(q * vec2(0.022, 0.05) + 5.1) * 0.62 + vnoise(q * vec2(0.09, 0.21) + 9.7) * 0.38 + (b - 0.5) * 0.10;   // rüzgârla uzamış yığınlar
+  vec3 c = d > 0.62 ? vec3(0.965, 0.975, 0.99) : d > 0.47 ? vec3(0.915, 0.938, 0.968) : d > 0.36 ? vec3(0.862, 0.898, 0.946) : vec3(0.815, 0.860, 0.925);
+  return hash12(floor(q)) > 0.994 ? vec3(1.0) : c;
 }
 vec3 terrain(vec3 p, vec3 n, int t, out float matOut){
   vec2 q = floor(p.xz / uCell) * uCell;
@@ -555,20 +615,68 @@ vec3 terrain(vec3 p, vec3 n, int t, out float matOut){
   float n1 = vnoise(q * 0.031), n2 = vnoise(q * 0.12 + 7.3), n3 = vnoise(q * 0.45 + 3.1);
   matOut = 4.0;
   vec3 base = uTB[t];
+  float e = gOther < 0 ? 1.0 : gEdge;
+  bool wet = gOther >= 0 && isWater(gOther);
+  if (e < 0.7 && !wet && softPair(t, gOther)) base = mix(uTB[gOther], base, 0.55 + 0.45 * smoothstep(0.0, 0.7, e));   // akraba zeminlerin rengi birbirine döner
   vec3 col = base;
-  if (t == 5 || t == 6 || t == 7) {            // çimen, orman, bataklık: 6 tonlu rampa, öbekler ve tutamlar
-    float g = 0.5 + (n1 - 0.5) * 0.75 + (n2 - 0.5) * 0.6 + (n3 - 0.5) * 0.55;
-    int gi = int(clamp(g * 4.2 + 0.4 + (b - 0.5) * 0.45, 0.0, 5.0));
-    col = uGrass[gi] * (base / uTB[5]);
-  } else if (t == 4 || t == 3 || t == 2) {     // kuru ot, çöl, kum: dört ton
-    float g = n3 * 0.6 + n2 * 0.4 + (b - 0.5) * 0.35;
-    col = ramp(base, g < 0.3 ? -0.2 : g < 0.5 ? -0.07 : g < 0.72 ? 0.0 : 0.12);
-    if (t == 4 && n1 > 0.62 && n3 > 0.55) col = mix(col, uGrass[2], 0.6);
-  } else if (t == 13 || t == 12 || t == 23) {  // kasaba toprağı, yol, çakıl: sıkışmış toprak, iz, çakıl taşı
-    float g = n2 * 0.55 + n3 * 0.45 + (b - 0.5) * 0.3;
-    col = ramp(base, g < 0.32 ? -0.16 : g < 0.62 ? 0.0 : 0.1);
-    if (n3 > 0.8 && b > 0.55) col = ramp(base, 0.22);
-    if (hash12(floor(q / 2.0)) > 0.985) col = ramp(base, -0.3);
+  if (t == 5 || t == 6 || t == 7) {            // çimen, orman, bataklık: ton öbekleri, dikey fırça izleri, tutamlar
+    float st = vnoise(vec2(q.x * 0.72, q.y * 0.21) + 17.0);
+    float g = 0.5 + (n1 - 0.5) * 0.70 + (n2 - 0.5) * 0.46 + (st - 0.5) * 0.62;
+    int gi = int(clamp(g * 4.2 + 0.4 + (b - 0.5) * 0.38, 0.0, 5.0));
+    vec3 tint = base / uTB[5];
+    col = uGrass[gi] * tint;
+    if (t == 5) {
+      if (n1 * 0.55 + n2 * 0.35 + n3 * 0.10 > 0.735) { col = ramp(mix(uTB[12] * vec3(0.95, 0.96, 0.80), uGrass[2], 0.42), (st - 0.5) * 0.22); pebble(col, q, 6.0, 3.0, 0.4, uTB[12] * 1.12); }   // ot tutmamış toprak
+      else {
+        tuft(col, q, 9.0, 1.0, 0.16 + 0.34 * n1, uGrass[min(gi + 2, 5)] * tint, uGrass[max(gi - 1, 0)] * tint);
+        vec3 h; vec2 d = scat(q, 8.0, 9.0, h);   // kır çiçekleri: öbek öbek, öbekte tek renk
+        if (h.z < 0.42 * smoothstep(0.60, 0.78, vnoise(q * 0.017 + 3.0)) && dot(d, d) < 0.45 + h.x * 0.75) {
+          float k = hash12(floor(q / 150.0) + 5.0);
+          col = dot(d, d) < 0.14 ? vec3(0.86, 0.66, 0.24) : k < 0.35 ? vec3(0.90, 0.88, 0.78) : k < 0.65 ? vec3(0.87, 0.74, 0.32) : k < 0.85 ? vec3(0.66, 0.55, 0.76) : vec3(0.80, 0.42, 0.34);
+        }
+      }
+    } else if (t == 6) {                       // orman tabanı: dökülen yaprak ve ibre, dal, yosun
+      vec3 h; vec2 d = scat(q, 3.6, 5.0, h); float a = h.x * 6.28, lit = 0.20 + 0.5 * n2;
+      vec2 l = vec2(d.x * cos(a) + d.y * sin(a), d.y * cos(a) - d.x * sin(a));
+      if (h.z < lit && abs(l.x) < 1.05 && abs(l.y) < 0.5) col = mix(col, h.y < 0.4 ? vec3(0.44, 0.30, 0.17) : h.y < 0.75 ? vec3(0.55, 0.42, 0.22) : vec3(0.33, 0.27, 0.16), 0.62);
+      d = scat(q, 27.0, 8.0, h); a = h.x * 6.28; l = vec2(d.x * cos(a) + d.y * sin(a), d.y * cos(a) - d.x * sin(a));
+      if (h.z < 0.35 && abs(l.x) < 4.2 && abs(l.y + 0.05 * l.x * l.x * (h.y - 0.5)) < 0.48) col = l.y > 0.0 ? vec3(0.27, 0.20, 0.14) : vec3(0.42, 0.33, 0.23);
+      if (n2 > 0.70) tuft(col, q, 7.0, 2.0, 0.5, uGrass[4] * tint, uGrass[1] * tint);
+    } else {                                   // bataklık: suya doymuş çukurlar, yosun, saz dibi
+      float w = n1 * 0.62 + n2 * 0.26 + n3 * 0.12;
+      if (w < 0.355) { col = mix(col * 0.76, uWaterR[4], 0.18); if (w > 0.34) col *= 0.84; else if (st > 0.72) col = mix(col, uWaterR[1], 0.14); }
+      else tuft(col, q, 8.0, 4.0, 0.42, uGrass[4] * tint * vec3(1.06, 1.0, 0.7), uGrass[0] * tint);
+      if (n3 > 0.82) col = mix(col, uGrass[3] * tint, 0.45);
+    }
+  } else if (t == 4) {                         // kuru ot: saman rengi fırça izleri, solgun yeşil öbekler, çıplak toprak
+    float st = vnoise(vec2(q.x * 0.66, q.y * 0.19) + 29.0), g = st * 0.50 + n2 * 0.34 + n1 * 0.16 + (b - 0.5) * 0.15;
+    col = ramp(base, g < 0.33 ? -0.17 : g < 0.46 ? -0.07 : g < 0.62 ? 0.0 : g < 0.72 ? 0.09 : 0.17) * (g < 0.46 ? vec3(0.985, 1.0, 0.90) : vec3(1.0));
+    float gr = n1 * 0.62 + st * 0.38;
+    if (gr > 0.56) col = mix(col, uGrass[g < 0.5 ? 2 : 3], gr > 0.66 ? 0.42 : 0.22);
+    else if (n2 * 0.42 + (1.0 - n1) * 0.46 + n3 * 0.12 > 0.715) { col = ramp(mix(uTB[12] * vec3(1.0, 0.99, 0.84), base, 0.45), (n3 - 0.5) * 0.18); crack(col, vnoise(q * 0.17 + 40.0) * 0.8 + n3 * 0.2, 0.014, 0.16); }
+    tuft(col, q, 9.0, 1.0, 0.30, ramp(base, 0.24), ramp(base, -0.22));
+    pebble(col, q, 17.0, 6.0, 0.30, vec3(0.60, 0.56, 0.49));
+  } else if (t == 3 || t == 2) {               // çöl ve kumsal: rüzgâr dalgaları, sert toprakta çatlak, çakıl
+    float soft = t == 2 ? 1.0 : smoothstep(0.36, 0.50, vnoise(q * 0.013 + 2.0));
+    float g = n2 * 0.55 + n1 * 0.45 + (b - 0.5) * 0.10 + (n3 - 0.5) * 0.16;
+    col = ramp(base, g < 0.34 ? -0.12 : g < 0.47 ? -0.05 : g < 0.64 ? 0.0 : 0.07);
+    float rp = sin(q.y * (t == 2 ? 0.92 : 0.68) + q.x * 0.17 + n1 * 11.0 + n2 * 2.6) - (n3 - 0.5) * 0.7, amp = soft * smoothstep(0.30, 0.55, n1 * 0.4 + n2 * 0.6);
+    if (rp > 0.60) col = ramp(col, 0.10 * amp); else if (rp < -0.70) col = ramp(col, -0.13 * amp);
+    if (t == 3 && soft < 0.35) crack(col, vnoise(q * 0.105 + 12.0) * 0.75 + n3 * 0.25, 0.013, 0.20);
+    pebble(col, q, t == 2 ? 19.0 : 12.0, 6.0, t == 2 ? 0.22 : 0.34 - 0.16 * soft, t == 2 ? vec3(0.72, 0.66, 0.57) : mix(base, vec3(0.52, 0.42, 0.36), 0.62));
+    if (t == 2) { vec3 h; vec2 d = scat(q, 31.0, 12.0, h); if (h.z < 0.4 && dot(d, d) < 1.3) col = d.y < 0.0 ? vec3(0.95, 0.90, 0.82) : vec3(0.80, 0.70, 0.62); }   // deniz kabuğu
+  } else if (t == 13 || t == 12 || t == 23) {  // kasaba toprağı, yol, çakıl: basılmış düz zemin, tozlu öbek, taş ve saman kırıntısı
+    float g = n2 * 0.62 + n1 * 0.22 + n3 * 0.16 + (b - 0.5) * 0.14;
+    col = ramp(base, g < 0.35 ? -0.13 : g < 0.45 ? -0.06 : g < 0.62 ? 0.0 : 0.07);
+    if (t == 23) { pebble(col, q, 3.4, 2.0, 0.72, base * 0.96); pebble(col, q, 5.5, 7.0, 0.5, base * 1.08); }
+    else {
+      pebble(col, q, 11.0, 2.0, 0.36, mix(base, vec3(0.55, 0.50, 0.44), 0.6));
+      if (t == 13) {
+        vec3 h; vec2 d = scat(q, 13.0, 4.0, h); float a = h.x * 6.28;
+        if (h.z < 0.30 && abs(d.x * cos(a) + d.y * sin(a)) < 1.7 && abs(d.y * cos(a) - d.x * sin(a)) < 0.36) col = ramp(vec3(0.78, 0.66, 0.38), h.y * 0.2 - 0.1);
+        crack(col, vnoise(q * 0.075 + 33.0) * 0.8 + n3 * 0.2, n1 > 0.55 ? 0.008 : 0.0, 0.13);
+      }
+    }
     if (t == 12 && gRoad > 0.0) {   // kır yolu: iki teker izi sıkışmış ve koyu, ortası yüksek, yer yer otlu; kıyısı tozlu
       float r = gRoad + (n2 - 0.5) * 0.05, rut = 1.0 - smoothstep(0.0, 0.06, abs(r - 0.83));
       col = ramp(col, -0.17 * rut + 0.07 * (1.0 - smoothstep(0.50, 0.66, r)));
@@ -582,8 +690,11 @@ vec3 terrain(vec3 p, vec3 n, int t, out float matOut){
     col = seam + jn > 0.5 ? ramp(base, -0.32) : tone > 0.7 ? ramp(base, 0.07) : tone < 0.25 ? ramp(base, -0.08) : base;
     matOut = 9.0;
   } else if (t == 14) {                        // tarla: sürülmüş sıralar
-    float r = fract(p.z / 5.0 + n1 * 0.15);
-    col = r < 0.4 ? ramp(base, -0.18) : r > 0.8 ? ramp(base, 0.08) : base;
+    float y = q.y / 6.0 + n1 * 0.22, r = fract(y);
+    col = ramp(base, r < 0.20 ? -0.26 : r < 0.36 ? -0.12 : r < 0.62 ? 0.02 : r < 0.84 ? 0.11 : -0.03);
+    if (n3 > 0.66) col = ramp(col, 0.09); else if (n3 < 0.28) col = ramp(col, -0.10);
+    vec3 h = h32(vec2(floor(q.x / 5.0), floor(y)) + 3.0); vec2 d = vec2(fract(q.x / 5.0) * 5.0 - 1.2 - h.x * 2.4, (r - 0.66) * 6.0);   // sırtta filiz
+    if (h.z < 0.30 + 0.5 * n1 && d.y > -1.3 && d.y < 0.9 && abs(abs(d.x) + d.y * 0.7) < 0.42) col = d.y < -0.3 ? uGrass[4] : uGrass[2];
   } else if (t == 9 || t == 10 || t == 16 || t == 17 || t == 18) {   // kaya
     float g = n3 * 0.7 + n2 * 0.3 + (b - 0.5) * 0.3;
     col = ramp(base, g < 0.35 ? -0.18 : g > 0.7 ? 0.12 : 0.0);
@@ -598,14 +709,29 @@ vec3 terrain(vec3 p, vec3 n, int t, out float matOut){
     if (t == 18) {
       float drift = smoothstep(0.37, 0.53, n1 * 0.6 + n2 * 0.25 + n3 * 0.15 - slope * 0.23);
       col = mix(strata, mix(vec3(0.74, 0.81, 0.88), vec3(0.96, 0.97, 1.0), g), drift);
-    } else col = mix(col, strata, slope);
+    } else {
+      crack(col, vnoise(q * 0.082 + 15.0) * 0.72 + n2 * 0.18 + n3 * 0.10, 0.012, 0.24);
+      if (t != 10) { pebble(col, q, 9.0, 3.0, 0.40, base * 1.02); if (n1 * 0.6 + n2 * 0.4 < 0.33) col = mix(col, uTB[4], 0.30); }
+      col = mix(col, strata, slope);
+    }
     matOut = 12.0;
-  } else if (t == 21 || t == 22) {             // arnavut kaldırımı, taş döşeme
-    vec2 c = fract(p.xz / vec2(t == 21 ? 4.0 : 8.0, t == 21 ? 4.0 : 5.0) + vec2(0.0, 0.5 * step(0.5, fract(p.z / 10.0))));
-    float jn = step(0.85, max(c.x, c.y));
-    col = jn > 0.5 ? ramp(base, -0.25) : ramp(base, (hash12(floor(p.xz / 4.0)) - 0.5) * 0.12);
-  } else if (t == 8) {
-    col = ramp(base, n3 > 0.6 ? 0.06 : n3 < 0.3 ? -0.1 : 0.0);
+  } else if (t == 21) {                        // arnavut kaldırımı: şaşırtmalı sıralar, her taşın kendi tonu, üstü aydınlık altı gölgeli
+    float row = floor(q.y / 4.0), x = q.x / 5.2 + 0.5 * mod(row, 2.0) + hash12(vec2(row, 4.0)) * 0.3; vec2 c = vec2(fract(x) * 5.2, fract(q.y / 4.0) * 4.0); float h = hash12(vec2(floor(x), row));
+    float jn = max(abs(c.x - 2.6) - 2.0, abs(c.y - 2.0) - 1.42), rd = length(max(abs(c - vec2(2.6, 2.0)) - vec2(1.4, 0.8), 0.0));
+    col = jn > 0.0 || rd > 0.80 ? ramp(base, -0.30 + 0.08 * n3) : ramp(base, (h - 0.5) * 0.20 + (n1 - 0.5) * 0.14 + (c.y < 1.15 ? 0.09 : c.y > 2.85 ? -0.09 : 0.0));
+  } else if (t == 22) {                        // kaldırım: büyük levhalar, ince derz, yer yer kırık
+    float row = floor(q.y / 8.0), x = q.x / 12.0 + 0.5 * mod(row, 2.0); vec2 c = vec2(fract(x) * 12.0, fract(q.y / 8.0) * 8.0); float h = hash12(vec2(floor(x), row) + 9.0);
+    col = ramp(base, (h - 0.5) * 0.13 + (n2 - 0.5) * 0.10 + (n1 - 0.5) * 0.08);
+    if (h > 0.86) crack(col, n2 * 0.7 + n3 * 0.3, 0.022, 0.18);
+    if (c.x < 0.7 || c.y < 0.7) col = ramp(base, -0.24); else if (c.y < 1.5 || c.x < 1.3) col = ramp(col, 0.10); else if (c.y > 7.3) col = ramp(col, -0.07);
+    if (e < 0.20 && gOther != 5 && gOther != 6) { col = e < 0.045 ? ramp(base, -0.42) : ramp(base, e < 0.09 ? -0.12 : 0.15); if (fract((q.x + q.y) / 13.0) < 0.055) col = ramp(base, -0.22); }   // bordür
+  } else if (t == 8) {                         // çamur: ıslak çukurlar parlar, kuruyan yeri çatlar
+    float w = n1 * 0.62 + n2 * 0.26 + n3 * 0.12;
+    col = ramp(base, w < 0.40 ? -0.18 : (n2 - 0.5) * 0.12 + (n3 - 0.5) * 0.14);
+    if (w < 0.315) { col = mix(col, uWaterR[3], 0.30); if (vnoise(q * vec2(0.06, 0.34) + 6.0) > 0.72) col = mix(col, uWaterR[0], 0.22); }
+    else if (w < 0.33) col = ramp(base, 0.10);
+    else if (w > 0.60) crack(col, vnoise(q * 0.11 + 21.0) * 0.78 + n3 * 0.22, 0.013, 0.20);
+    pebble(col, q, 16.0, 6.0, 0.3, base * 1.25);
   } else if (t == 15) {                        // köprü (2D'deki gibi): 4 piksellik tahta derzleri, kenarlarda koyu kiriş
     float ex = fract(p.x / 16.0);
     col = (ex < 0.07 || ex > 0.93) ? base * 0.55 : fract(p.z / 4.0) < 0.25 ? base * 0.7 : ramp(base, (hash12(vec2(floor(p.z / 4.0), floor(p.x / 16.0))) - 0.5) * 0.12);
@@ -613,7 +739,22 @@ vec3 terrain(vec3 p, vec3 n, int t, out float matOut){
   } else if (t == 24) {                        // asfalt: koyu, düzgün; ince kum dokusu, yer yer yama
     col = ramp(base, (hash12(floor(p.xz)) - 0.5) * 0.06 - (hash12(floor(p.xz / 8.0) + 3.0) > 0.88 ? 0.05 : 0.0));
   } else if (t == 11) {                        // kar: rüzgârın bıraktığı hafif dalgalar, mavimsi çukurlar
-    col = n3 > 0.66 ? ramp(base, 0.06) : n3 < 0.3 ? mix(base, vec3(0.78, 0.84, 0.92), 0.5) : base;
+    col = snowCol(q, b);
+    pebble(col, q, 26.0, 6.0, 0.30, vec3(0.50, 0.49, 0.50));
+    tuft(col, q, 23.0, 2.0, 0.28, vec3(0.62, 0.55, 0.38), vec3(0.45, 0.40, 0.30));
+  }
+  // sınır: su kıyısı ıslak ve koyu, çimenin dibinde ince gölge, karın kenarı mavi, kar serpintisi
+  if (e < 0.75 && t != 15 && t != 19) {
+    if (wet) {
+      float w = e + (n2 - 0.5) * 0.22, k = t == 2 || t == 3 ? 0.62 : 0.34;
+      if (w < k) col *= mix(w < k * 0.45 ? 0.74 : 0.84, 1.0, smoothstep(k * 0.7, k, w)) * vec3(0.98, 1.0, 1.03);
+      if (t == 2 && abs(w - k - 0.06) < 0.035 && n3 > 0.42) col = mix(col, vec3(0.42, 0.38, 0.24), 0.55);   // dalganın bıraktığı yosun çizgisi
+    } else if (t == 11) { if (e < 0.16) col = mix(col, vec3(0.70, 0.78, 0.90), e < 0.07 ? 0.75 : 0.4); }
+    else if (gOther == 11) { if (e < 0.7 && vnoise(q * 0.55 + 4.0) > 0.70 + 0.34 * e) col = snowCol(q, b); else if (e < 0.10) col *= 0.84; }
+    else if (leafy(t) != leafy(gOther) && t < 20 && gOther < 20) {
+      if (leafy(t)) { if (e < 0.10) col = ramp(col, 0.10); }
+      else if (e < 0.075) col *= 0.76; else if (e < 0.15) col *= 0.89;
+    }
   }
   if (p.y > 0.0) {
     float side = dot(n.xz, vec2(-0.68, 0.73));
@@ -658,7 +799,7 @@ vec3 waterCol(vec3 p, out float glint){
   vec2 dh = (k1 * cos(p1) * 1.5 + k2 * cos(p2) * 1.3 + k3 * cos(p3) * 0.75) * amp;
   // derinlik rengi: yüzeyin eğimi kadar kayan örnek (ışığın kırılması)
   float d = clamp(waterTone(q + dh * 62.0) + (vnoise(q * 0.06 + vec2(t * 0.05, -t * 0.03)) - 0.5) * 0.10 * smoothstep(0.02, 0.2, tone), 0.0, 1.0);
-  float lv = d * 5.2 + (b - 0.5) * 0.9;
+  float lv = d * 5.2 + (b - 0.5) * 0.9, shore = min(tone, gOther >= 0 && !isWater(gOther) ? gEdge * 0.26 : 1.0);
   int wi = int(clamp(lv, 0.0, 5.0));
   vec3 col = uWaterR[wi];
   // sığ: dipteki kum seçilir, üstünde güneşin ışık ağı kıvrılır
@@ -697,8 +838,8 @@ vec3 waterCol(vec3 p, out float glint){
     else if (cr < -0.75) col *= 1.0 - 0.07 * str;
   }
   float swash = 0.5 + 0.5 * sin(t * 0.85 + nz * 7.0), edge = mix(0.012 + 0.010 * swash, 0.022 + 0.036 * swash, open);
-  if (tone < edge) col = tone < edge * 0.45 || fr > 0.36 ? vec3(0.93, 0.96, 0.93) : mix(col, vec3(0.93, 0.96, 0.93), 0.45);
-  else if (tone < edge + 0.05 * (1.0 - swash) && fr > 0.56) col = mix(col, vec3(0.93, 0.96, 0.93), 0.55);   // geride kalan köpük
+  if (shore < edge) col = shore < edge * 0.45 || fr > 0.36 ? vec3(0.93, 0.96, 0.93) : mix(col, vec3(0.93, 0.96, 0.93), 0.45);
+  else if (shore < edge + 0.05 * (1.0 - swash) && fr > 0.56) col = mix(col, vec3(0.93, 0.96, 0.93), 0.55);   // geride kalan köpük
   // güneş parıltısı: dalgaların üstünde yanıp sönen ince kıvılcımlar
   float sp = vnoise(q * vec2(0.55, 1.10) + vec2(t * 0.9, -t * 0.6)) * vnoise(q * vec2(0.42, 0.85) - vec2(t * 0.7, t * 0.5) + 13.0);
   if (sp > 0.64 && face > 0.10 && tone > 0.10) glint = 1.0;
@@ -747,11 +888,11 @@ void main(){
       float sn = snowAt(vPos);
       if (sn > 0.0) {
         vec2 qq = floor(vPos.xz / uCell) * uCell;
-        float b2 = bayer(vPos.xz / uCell), nn = vnoise(qq * 0.12 + 5.1), nf = vnoise(qq * 0.45 + 9.7);
+        float b2 = bayer(vPos.xz / uCell), nn = vnoise(qq * 0.12 + 5.1);
         float k = step(0.25, sn + (nn - 0.5) * 0.35 + (b2 - 0.5) * 0.12);
-        vec3 sc = nf > 0.66 ? vec3(0.97, 0.98, 1.0) : nf < 0.3 ? vec3(0.80, 0.85, 0.92) : vec3(0.90, 0.93, 0.97);
+        vec3 sc = snowCol(qq, b2);
         if (k > 0.5) { alb = sc; mat = 4.0; }
-        else if (sn + (nn - 0.5) * 0.35 > 0.12 && b2 > 0.7) alb = mix(alb, sc, 0.6);   // karın kenarında serpinti
+        else if (sn + (nn - 0.5) * 0.35 > 0.205 && b2 > 0.7) alb = mix(alb, sc, 0.5);   // karın kenarında serpinti
       }
     }
     // zemin izleri: oyunun kendi 2D zemin çizimi (izler, birikintiler, yanık, sudaki halkalar) dünyaya oturan dokudan
@@ -762,6 +903,13 @@ void main(){
         alb = alb * (1.0 - dc.a) + dc.rgb;   // renk saydamlığıyla çarpılmış gelir (decalUpload)
       }
     }
+  } else if (mat == 36.0) {           // ray yatağı: kırma taş; kıyısı gürültüyle dağılır (renk kırmızısı: kenarda 0, ortada 1)
+    vec2 q = floor(vPos.xz / uCell) * uCell; float nb = vnoise(q * 0.30 + 8.0), nf = vnoise(q * 0.07 + 2.0);
+    if (vCol.r < 0.10 + 0.34 * nb) discard;
+    alb = shade3(vec3(0.47, 0.42, 0.36), (nf - 0.5) * 0.24 + (nb - 0.5) * 0.16);
+    pebble(alb, q, 3.0, 2.0, 0.80, vec3(0.55, 0.50, 0.44)); pebble(alb, q, 4.6, 7.0, 0.60, vec3(0.44, 0.41, 0.38));
+    if (vCol.r < 0.22 + 0.34 * nb) alb = shade3(alb, -0.20);
+    mat = 4.0;
   } else if (mat == 5.0) {            // yatay tahta (dış cephe)
     float r = fract(ap.y / 3.0);
     float seam = step(0.86, r);
