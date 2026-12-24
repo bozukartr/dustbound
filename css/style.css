@@ -368,7 +368,7 @@ body.modal-open #hud > :not(#toasts):not(#feed) { opacity: 0.0; }
 .ic.wpn.inl { width: 2.3em; height: 1.15em; }
 .ic.big { width: 64px; height: 64px; }
 .ic.wpn.big { width: 150px; height: 75px; }
-/* Işın izlemeli görseller: iki tabaka, hücrenin yeri satır içinde; gölge resmin içinde olduğu için süzgeç gerekmez.
+/* Eşya çizimleri: iki tabaka, hücrenin yeri satır içinde; gölge resmin içinde olduğu için süzgeç gerekmez.
    Büyük görünümde 256 piksellik tek resim (b) tabakanın üstüne biner. lg: efsanevi eşyanın altın halesi */
 .ic.pic { position: relative; background-image: url(../img/icons/esya.webp); background-size: var(--ic-item, 1600% 1700%); background-repeat: no-repeat; }
 .ic.pic.pw { background-image: url(../img/icons/silah.webp); background-size: var(--ic-wpn, 400% 300%); }

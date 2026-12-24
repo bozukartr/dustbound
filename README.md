@@ -183,18 +183,17 @@ Tuşların hepsi **Ayarlar → Tuş Atamaları** ekranından değiştirilebilir.
   - *Sandık:* solda çanta, sağda sandık. Hücreye basınca bir tane, **X** (□) ya da **Shift** + tıkla hepsi geçer; sürükleyip öbür bölmeye bırakmak da olur. **R** (△) *Benzerlerini Koy*: sandıkta zaten bulunan türleri çantadan toplar. Üstündeki giysi konmaz, taşıma sınırı aşılmaz.
   - *Kamp:* üstte uyu, bekle, kaydet gibi eylemler; solda çanta, sağda ateş ve tarifler. Çiğ eti ateşe sürüklemek pişirir; yapılamayan tarif neyin eksik olduğunu yazar. Evdeki ocak aynı ekranın eylemsiz hâlidir.
   - *Telefon:* ilk dokunuş seçer, ikincisi yapar; yana çekince sürüklenir, dikey çekince bölme kayar.
-- **Eşya görselleri** (`img/icons/`, `js/iconart.js`, `js/icons.js`): Yiyecek, ilaç, bitki, post, balık, alet, giysi, şapka, maske, silah, mermi, yadigâr, yol hatırası ve toptan malların her biri kendi görseliyle görünür; ahşap, deri, pirinç, cam, kumaş ve kürk gibi gerçek malzemeli 3B modellerden aynı stüdyo ışığında ışın izlemeyle çekilmiştir.
+- **Eşya görselleri** (`img/icons/`, `js/iconart.js`, `js/icons.js`): Yiyecek, ilaç, bitki, post, balık, alet, giysi, şapka, maske, silah, mermi, yadigâr, yol hatırası ve toptan malların her biri kendi çizimiyle görünür. Hepsi aynı elden çıkmış bir set: dönemin ilan ve kutu baskıları gibi kalın mürekkep kontur, tarama gölge, sınırlı ve hafif kayık basılmış renk, kâğıt kenarı. Şişe, kutu, çuval ve sandıkların üstünde dönem yazılı etiketi vardır.
   - Çanta, sandık, kamp, dükkân, terzi, işletme defteri, silah çarkı, gösterge, el kitabı ve bildirimler aynı görselleri kullanır; ayrıntı bölmesinde büyük hâli açılır. Efsanevi eşyanın arkasında altın bir hale durur.
   - *Yüklenme:* küçük görseller iki tabakadadır (`esya.webp`, `silah.webp`), ana menüdeyken indirilip çözülür ve çevrimdışı takıma girer; 256 piksellik büyükler (`img/icons/b/`) yalnız gerektiğinde gelir. Resim gelmezse eski SVG çizimler görünür.
-  - *Yeniden üretme:* modeller `tools/icons3d/i_*.py` dosyalarında birer Python işlevidir. Python 3.13 ortamında `pip install bpy pillow fonttools brotli numpy`, ardından:
+  - *Yeniden üretme:* her çizim `tools/icons2d/c_*.py` içinde kısa bir Python işlevidir; fırça, tarama, renk ve baskı dokusu `firca.py`'dedir, yazılar oyunun kendi yazı tipleridir (`fonts/`). `pip install skia-python numpy scipy pillow fonttools brotli` (Linux'ta `libegl1`, `libgl1`), ardından:
     ```
-    cd tools/icons3d
-    PY=python ./go.sh /tmp/simge i_sise,i_yemek,i_doga,i_silah,i_alet,i_giysi,i_deger,i_mal -      # hepsini çeker (var olanı atlar; ~25 dk)
-    PY=python ./go.sh /tmp/simge i_yemek apple,bread                                               # yalnız seçilenler
-    python sheet.py /tmp/simge /tmp/baski.png --small                                              # denetim baskısı
-    python pack.py /tmp/simge                                                                      # img/icons ve js/iconart.js
+    cd tools/icons2d
+    python ciz.py --out /tmp/cizim --jobs 4               # hepsini çizer (~3 dk)
+    python ciz.py --out /tmp/cizim --only apple,bread     # yalnız seçilenler
+    python pack.py /tmp/cizim                             # img/icons ve js/iconart.js
     ```
-    Yeni bir eşya eklenince `@item('kimlik')` ile modeli yazılır, çekilir ve paketlenir (paketleme klasördeki bütün çekimleri ister).
+    Yeni bir eşya eklenince `@item('kimlik')` ile çizimi yazılır, çizilir ve paketlenir (paketleme klasördeki bütün çizimleri ister). Silahlar 2:1 tuvaldedir (`wide=True`); mal `gd_`, mermi `am_` önekini alır.
 - **İlerledikçe açılanlar** (`js/unlocks.js`): Önceki adımı olmadan anlamı olmayan seçenekler menüde durmaz; koşulu oluşunca açılır, bir kez bildirilir (**Yeni Açıldı**) ve el kitabındaki konusu "yeni" işaretlenir. Kısıtlama bilerek azdır: hayatta kalma, av, iş, yolculuk, silah, soygun, yük arabası, ilk dükkân, arsa ve ev baştan açıktır.
   - *Toptan mal, nakliyeci, sözleşme, piyasa ve finans sayfaları:* ilk işletmeyle (eline geçen sandığı satmak hep açık). *Satılık olmayan dükkâna teklif ve Rakipler sayfası:* ikinci işletme ya da Tüccar basamağı. *Özel fayton ve malikane ilanı:* Tanınmış olunca ya da $500 birikince. *Terzi ve saraç siparişi:* ilk avdan sonra. *Azılı çete reisi ilanı* (panoda dördüncü ilan, $130-220, dört beş adam): şerife üç suçlu teslim edince.
   - Zaten koşulu olanlar (koruma ve maaşlı şerif, banka, petrol, otomobil) aynı listede durur: **Günlük → Keşifler** ve **Rehber → İlerleme** sırada ne olduğunu, koşulunu ve ne kadar kaldığını gösterir.
@@ -956,10 +955,10 @@ lang/en.js      İngilizce sözlük
 web/            ana ekran manifesti ve simgeleri (telefonda tam ekran, yatay)
 tools/i18n-check.js  eksik/fazla çeviri denetleyicisi (node)
 tools/perf-probe.js  kare süresi ölçümü: senaryo oynatır, kare başı JS süresi, 3B sahne akışı, yöntem başına öz süre, GC, bellek ayırma; `fight` kalabalık çatışma, `--nogl` çizimsiz, `--dom` sayfa yazımları, `--tris` üçgen dökümü (npm run perf; node)
-tools/icons3d/       eşya görsellerinin 3B modelleri ve çekimi (Blender Cycles, Python): lib.py stüdyo ve malzemeler, i_*.py eşyalar, render.py, sheet.py, pack.py
+tools/icons2d/       eşya çizimleri (Python, skia): firca.py çizim motoru, c_*.py eşyalar, ciz.py çizer, pack.py oyuna paketler
 tools/wiki-export.js  oyun verisini çevrimiçi rehbere (bozukartr/frontiersend, assets/data/game.js) aktarır (node)
 tools/wiki-map.js    çevrimiçi rehberin dünya haritasını (döşemeler ve işaretler) js/world.json'dan, oyunun harita çizimiyle üretir (node)
-js/iconart.js   eşya görsellerinin tabakadaki yeri (tools/icons3d/pack.py üretir)
+js/iconart.js   eşya görsellerinin tabakadaki yeri (tools/icons2d/pack.py üretir)
 js/icons.js     simgeler: eşya görselleri, yedek SVG çizimler, glifler, PS tuşları
 js/data.js      eşyalar, silahlar, hayvanlar, kasabalar, başarımlar
 js/input.js     klavye, fare ve oyun kolu (PlayStation, Xbox, Steam Deck simgeleri)

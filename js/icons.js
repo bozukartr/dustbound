@@ -1,8 +1,8 @@
 'use strict';
 /* ==========================================================
    FRONTIER'S END — simgeler
-   - Eşya, silah, giysi, mermi ve toptan mal: ışın izlemeli görseller (js/iconart.js, img/icons; tools/icons3d üretir)
-   - ITEM_ICON / WPN_ICON / GOOD_ART: aynı eşyaların SVG çizimi; görsel yüklenemezse bunlar görünür
+   - Eşya, silah, giysi, mermi ve toptan mal: çizim seti (js/iconart.js, img/icons; tools/icons2d üretir)
+   - ITEM_ICON / WPN_ICON / GOOD_ART: aynı eşyaların sade SVG'si; resim yüklenemezse bunlar görünür
    - GLYPHS: tek renkli arayüz glifleri (radar, harita, menü, HUD)
    ========================================================== */
 
