@@ -1112,7 +1112,8 @@ const GameSystems = {
         if (b.type === 'doctor') return { label: Tr('Muayene Yatağı'), acts: svc('heal') };
         if (b.type === 'property' && this.props.includes(b.prop)) return { label: Tr('Yatağın'), acts: [{ n: Tr('Uyu'), fn: () => U.openSleep('home') }, { n: Tr('Oyunu Kaydet'), fn: () => this.saveGame() }] };
         return null;
-      case O.TUB: return b.def.svc.includes('bath') ? { label: Tr('Küvet'), acts: svc('bath') } : null;
+      case O.TUB: if (b.floor === -1 && downPlan(b)) return this.upSameRoom(b, i) && !this.bath ? { label: Tr('Küvet'), acts: [{ n: Tr('Küvete Gir'), fn: () => this.bathStart(b, i) }] } : null;
+        return b.def.svc.includes('bath') ? { label: Tr('Küvet'), acts: svc('bath') } : null;
       case O.CARDTABLE: return { label: Tr('Kart Masası'), acts: svc('poker', 'blackjack') };
       case O.TABLE:
         if (b.type === 'saloon' || b.type === 'cantina' || b.type === 'gambling') return { label: Tr('Masa'), acts: [...svc('meal'), ...svc('rumor'), ...svc('guards'), ...svc('arm')] };
@@ -1916,7 +1917,7 @@ const GameSystems = {
       if (w.rider === P) { P.x = w.x; P.y = w.y; }
       n++;
     }
-    if (!P.riding && !P.mountAnim && W.blocked(P.x, P.y, P.r, true, true)) {
+    if (!P.riding && !P.mountAnim && !this.bath && W.blocked(P.x, P.y, P.r, true, true)) {
       if (this._pStuck) {
         const ind = W.indoorPx(P.x, P.y);
         const f = this.spiralFree(P.x, P.y, 120, (x, y) => !W.blocked(x, y, P.r + 1) && W.indoorPx(x, y) === ind && !W.isWaterPx(x, y) ? [x, y] : null);
@@ -2400,35 +2401,63 @@ const GameSystems = {
   revealAt(px, py, r) {
     const cx = px / TS / 4, cy = py / TS / 4, cr = r / TS / 4;
     const M = this.reveal;
-    let changed = false;
-    const fc = this.fogCtx;
-    for (let y = Math.floor(cy - cr); y <= Math.ceil(cy + cr); y++) {
-      if (y < 0 || y >= FW) continue;
-      for (let x = Math.floor(cx - cr); x <= Math.ceil(cx + cr); x++) {
-        if (x < 0 || x >= FW) continue;
+    let x0 = FW, y0 = FW, x1 = -1, y1 = -1;
+    for (let y = Math.max(0, Math.floor(cy - cr)); y <= Math.min(FW - 1, Math.ceil(cy + cr)); y++) {
+      for (let x = Math.max(0, Math.floor(cx - cr)); x <= Math.min(FW - 1, Math.ceil(cx + cr)); x++) {
         const i = y * FW + x;
-        if (M[i]) continue;
-        if ((x - cx) * (x - cx) + (y - cy) * (y - cy) > cr * cr) continue;
-        M[i] = 1; changed = true;
-        fc.clearRect(x, y, 1, 1);
+        if (M[i] || (x - cx) * (x - cx) + (y - cy) * (y - cy) > cr * cr) continue;
+        M[i] = 1; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
       }
     }
-    return changed;
+    if (x1 < 0) return false;
+    this.paintFog(x0 - 6, y0 - 6, x1 + 6, y1 + 6);
+    return true;
   },
-  rebuildFog() {
-    const c = this.fogCanvas, fc = this.fogCtx;
-    fc.globalCompositeOperation = 'source-over';
-    fc.fillStyle = '#c9b48a'; fc.fillRect(0, 0, FW, FW);
-    const img = fc.getImageData(0, 0, FW, FW), d = img.data;
-    for (let i = 0; i < FW * FW; i++) {
-      if (this.reveal[i]) d[i * 4 + 3] = 0;
-      else { const n = (hash2(i % FW, (i / FW) | 0, 42) - 0.5) * 18; d[i * 4] += n; d[i * 4 + 1] += n; d[i * 4 + 2] += n; }
+  rebuildFog() { this.paintFog(0, 0, FW - 1, FW - 1); },
+  /* Keşfedilmemiş yerin örtüsü (hücre başına bir piksel, haritada büyütülür): fogCanvas örtünün kendisi, fogEdge açılan yerin
+     kıyısı. Keşif ızgarası keskin karelerden oluşur; burada komşularıyla yumuşatılır ve kıyısı gürültüyle bozulur, böylece
+     harita elle boyanmış gibi düzensiz bir kıyıyla açılır (suluboyanın kuruyan kenarı). Yalnız değişen pencere boyanır */
+  paintFog(x0, y0, x1, y1) {
+    x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(FW - 1, x1); y1 = Math.min(FW - 1, y1);
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, M = this.reveal, R = 5;
+    if (w < 1 || h < 1) return;
+    // toplam tablosu: pencere + R kenar; haritanın dışı keşfedilmemiş sayılır
+    const W = w + 2 * R + 1, S = new Int32Array(W * (h + 2 * R + 1));
+    for (let y = 1; y <= h + 2 * R; y++) {
+      const gy = y0 - R + y - 1; let row = 0;
+      for (let x = 1; x < W; x++) { const gx = x0 - R + x - 1; row += gx < 0 || gy < 0 || gx >= FW || gy >= FW || !M[gy * FW + gx] ? 1 : 0; S[y * W + x] = S[(y - 1) * W + x] + row; }
     }
-    fc.putImageData(img, 0, 0);
+    const fc = this.fogCtx, ec = this.fogEdgeCtx, A = fc.createImageData(w, h), B = ec.createImageData(w, h), a = A.data, b = B.data, D = 2 * R + 1, n2 = D * D;
+    const vn = (x, y, s, k) => { const u = x / s, v = y / s, i = Math.floor(u), j = Math.floor(v), p = u - i, r = v - j, fx = p * p * (3 - 2 * p), fy = r * r * (3 - 2 * r); return lerp(lerp(hash2(i, j, k), hash2(i + 1, j, k), fx), lerp(hash2(i, j + 1, k), hash2(i + 1, j + 1, k), fx), fy); };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const q = (S[(y + D) * W + x + D] - S[y * W + x + D] - S[(y + D) * W + x] + S[y * W + x]) / n2, o = (y * w + x) * 4;
+      a[o] = 201; a[o + 1] = 180; a[o + 2] = 138; b[o] = 74; b[o + 1] = 44; b[o + 2] = 18;
+      if (q <= 0) continue;
+      let k = 1;
+      if (q < 1) {
+        const gx = x0 + x, gy = y0 + y, e = q + (vn(gx, gy, 9, 61) * 0.72 + vn(gx, gy, 3.6, 62) * 0.28 - 0.5) * 1.05 * Math.min(1, 4 * q * (1 - q)), t = clamp((e - 0.2) / 0.4, 0, 1), d = (e - 0.44) / 0.15;
+        k = t * t * (3 - 2 * t); b[o + 3] = 118 * Math.exp(-d * d);
+      }
+      a[o + 3] = 255 * k;
+    }
+    fc.putImageData(A, x0, y0); ec.putImageData(B, x0, y0);
+    this.fogVer = (this.fogVer || 0) + 1;
+  },
+  /* Eski kayıtlar: gezilen yollar dar açılmıştı; açılmış her yer bugünkü görüş kadar genişler (kayıtta bir kez) */
+  widenReveal(r) {
+    const M = this.reveal, src = M.slice(), c = Math.round(r), W = new Int8Array(2 * c + 1);
+    for (let k = -c; k <= c; k++) W[k + c] = Math.floor(Math.sqrt(c * c - k * k));
+    for (let y = 0; y < FW; y++) for (let x = 0; x < FW; x++) {
+      const i = y * FW + x;
+      if (!src[i] || (x && src[i - 1] && x < FW - 1 && src[i + 1] && y && src[i - FW] && y < FW - 1 && src[i + FW])) continue;   // yalnız kıyıdaki hücreler yayılır
+      for (let k = -c; k <= c; k++) { const yy = y + k; if (yy < 0 || yy >= FW) continue; M.fill(1, yy * FW + Math.max(0, x - W[k + c]), yy * FW + Math.min(FW - 1, x + W[k + c]) + 1); }
+    }
   },
   discoverUpdate() {
     const P = this.player, W = this.world;
-    const r = 150 * (this.hasPerk('explore5') ? 1.35 : 1);
+    // görüş: yayan MAP_SIGHT (56 karo), at üstünde biraz daha uzak, yüksekten bakınca daha da uzak
+    const high = clamp((this.alt || 0) * 0.5, 0, 0.5);
+    const r = MAP_SIGHT * (P.riding || P.passenger ? 1.2 : 1) * (1 + high) * (this.hasPerk('explore5') ? 1.35 : 1);
     this.revealAt(P.x, P.y, r);
     // kasabalar
     const t = W.townAt(P.x, P.y, 6);
@@ -2501,6 +2530,7 @@ const GameSystems = {
     // faytonda yolcuyken: yalnızca inmek
     if (P.passenger && this.trainRide) return this.trainRideInteraction();   // trende: E basılı tutulunca yol atlanır (js/trainride.js)
     if (P.passenger) return this.ride && !this.ride.skip ? this.rideInteraction() : null;   // faytonda, posta arabasında (js/estate.js)
+    if (this.bath) return scan ? null : { x: this.bath.x, y: this.bath.y, label: Tr('Küvet'), actions: [{ n: Tr('Küvetten Çık'), fn: () => this.bathEnd(false) }] };
     const cands = [], R = scan || 0;
     let ck = null;   // adayın anahtarı (tarama kipinde belirteç aynı şeye bağlı kalır)
     const add = (x, y, label, actions, pri = 0, alt = null) => {

@@ -1028,7 +1028,8 @@ void lightAt(ivec2 p, out float L, out vec3 tint, out float lampAmt){
   vec3 wp = worldAt(p, dz);
   float hemi = n.y * 0.5 + 0.5;
   float amb = uAmbK * (0.35 + 0.65 * hemi) * (indoor ? 0.55 : 1.0);
-  if (uCelOn > 0.5) { sun = 0.0; amb *= 0.07; }   // mahzende güneş yok, ortam ışığı çok az: fener ve kapaktan sızan ışık
+  if (uCelOn > 0.5) { sun = 0.0; amb *= uCelOn > 0.9 ? 0.07 : 0.5; }   // 0,7: aydınlatılmış bodrum (otelin banyoları)
+     // mahzende güneş yok, ortam ışığı çok az: fener ve kapaktan sızan ışık
   vec3 E = mix(uGround, uSky, hemi) * amb + uSunCol * sun * uSunK;
   float Ln = amb + sun * uSunK;
   float Ll = 0.0; vec3 El = vec3(0.0);
@@ -1066,7 +1067,7 @@ vec3 shade(ivec2 p, int mat, vec3 alb, int kf, float ink){
   // Yüzde ışığı basamaklara yuvarlama. Çukur ve çıkıntılar yön değiştirirken
   // sürekli bir ton geçişi ve az miktarda sıcak yansıma alır.
   // mahzen: ışıktan uzak yer kararır (ton basamağının en koyusu bile seçilmesin), fenerin çevresi aydınlık
-  float cel = uCelOn > 0.5 ? mix(0.12, 1.0, clamp(L * 2.4, 0.0, 1.0)) : 1.0;
+  float cel = uCelOn > 0.9 ? mix(0.12, 1.0, clamp(L * 2.4, 0.0, 1.0)) : 1.0;
   if (mat >= 23 && mat < 32 && kf < 0) {   // canlıların yumuşak gölgelemesi (32 ve sonrası yapı malzemesi)
     float f = clamp(L, 0.0, 1.25);
     vec3 c = alb * (vec3(0.57, 0.51, 0.49) + vec3(0.72, 0.79, 0.81) * f);
@@ -1836,7 +1837,7 @@ void main(){
       gl.uniform1f(UC.uSunK, env.sunK);
       gl.uniform1f(UC.uAmbK, env.ambK);
       const cr = view.cellar;
-      if (cr) { gl.uniform4f(UC.uCel, cr[0], cr[1], cr[2], cr[3]); gl.uniform1f(UC.uCelOn, 1); } else gl.uniform1f(UC.uCelOn, 0);
+      if (cr) { gl.uniform4f(UC.uCel, cr[0], cr[1], cr[2], cr[3]); gl.uniform1f(UC.uCelOn, cr[4] || 1); } else gl.uniform1f(UC.uCelOn, 0);
       const grid = this.lightGrid;
       grid.build(lights, view.lightTarget);
       gl.activeTexture(gl.TEXTURE3);

@@ -1455,6 +1455,7 @@ const TownLifeSystems = {
       if (W.buildingAtPx(x, y) !== b || W.blocked(x, y, 3.5)) continue;
       if (S && y <= S.y + 20) continue;   // tezgâhın arkası ve tezgâhın sırası çalışanın
       if (Math.abs(x - b.door.x) < 10 && y > b.door.y - 40) continue;   // kapının önü
+      if (upPlan(b) && stairUV(b, x, y)) continue;   // merdivenin üstü
       if (this.ents.some(o => o !== e && o.kind === 'npc' && !o.remove && !o.dead && dist2(o.x, o.y, x, y) < 12 * 12)) continue;
       out.push({ x: x + rnd(-2, 2), y: y + rnd(-2, 2), d: S ? dist2(x, y, S.x, S.y + 26) : Math.random() });
     }

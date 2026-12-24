@@ -1307,6 +1307,15 @@
               const cross = m.seat ? 0 : clamp(W.gradeAt(wx, wy, ang + Math.PI / 2), -0.6, 0.6);
               // çıkarken öne, inerken geriye; dururken de biraz. Omzunda yük varken daha çok eğilir
               const lean = grade * Math.min(1, 0.35 + m.mv * 2.2) * (c.e === P && P.carry ? 1.35 : 1);
+              // omzunda ağırlık: gövde öne bükülür, yükün karşı yanına yatar, dizler kırılır; her adımda biraz daha çöker. Nefesi tükenince iki büklüm
+              const hv = c.e === P && P.carry && !P.lift ? G.carryLoad() : 0;
+              m.heft = (m.heft || 0) + (hv * (P.bent ? 1.35 : 1) - (m.heft || 0)) * Math.min(1, Phys.S.dt * 5);
+              if (m.heft > 0.05) {
+                const q = m.heft, bob = Math.abs(Math.sin(m.phase)) * Math.min(1, m.mv * 1.6), br = Math.sin(t * (P.bent ? 5.2 : 2.6)) * (P.bent ? 0.035 : 0.014) * q * (1 - Math.min(1, m.mv * 2));
+                pose[2][2] -= q * (0.17 + bob * 0.07) + br; pose[3][2] += q * 0.1;
+                if (loadStyle(P.carry || {}) === 'slung') pose[2][0] += q * 0.07;
+                y -= q * (0.75 + bob * 0.55);
+              }
               if (lean) {
                 const kl = handsFree ? 1 : 0.6;
                 pose[2][2] -= lean * 0.62 * kl;
@@ -1781,6 +1790,19 @@
     c.restore();
     g.drawMotes(c, dt);
   }
+  /* yön gösteren merdiven (G.stairGlow): izlenecek yolun noktaları [x, y]; yoksa null. Yukarı: kolun dibinden sahanlığa;
+     bodruma: balkondan sahanlığa, oradan kolun dibine */
+  function stairPath(g) {
+    const Q = g.stairGlow, b = Q && g.insideB;
+    if (!b || b.id !== Q.b || b.floor) return null;
+    const at = (u, v) => [Q.left ? b.x * 16 + u : (b.x + b.w) * 16 - u, b.y * 16 + v];
+    return Q.to === 1 ? [at(25.5, 70), at(25.5, 48), at(25.5, 25)] : [at(11, 70), at(11, 25), at(25.5, 25), at(25.5, 60)];
+  }
+  /* otelin lobisindeyken bodrum merdiveninin boşluğunda zemin delinir (mezar çukuru gibi: uPit) */
+  function stairPit(g, sc) {
+    const b = g.insideB;
+    return b && !b.floor && typeof downPlan === 'function' && downPlan(b) ? [(b.x + b.w) * 16 - (STAIR.FL + STAIR.U1) / 2 - sc.OX, b.y * 16 + (STAIR.LAND + STAIR.V1) / 2 - sc.OZ, 1, 0, 8, 19.5] : null;
+  }
   // mx, my: görüntü merkezi (dünya), VR: görünen alanın yarıçapı
   function lightsOf(g, sc, mx, my, VR, S0) {
     const out = [], W = g.world, P = g.player, night = S0.dark > 0.35, nk = clamp(S0.dark * 1.4, 0, 1), IB = g.insideB;
@@ -1793,11 +1815,17 @@
       if (IB?.depth) break;
       if (L.type === 'window') { if (night && Juice.windowLit(L)) add(L.x, L.y + 16, 9, L.r * 1.5, [1.0, 0.75, 0.42], 0.9 * nk); }
       else if (L.type === 'lamp') { if (night && !L.off) { if (L.el) add(L.x, L.y + 4, 30, 110, [0.94, 0.95, 1.0], 1.5 * nk); else add(L.x, L.y + 4, 21, 92 * Juice.flicker(L.x + L.y, g.t * 0.6, 0.035), [1.0, 0.72, 0.42], 1.5 * nk); } }
-      else if (L.type === 'inner') { if (IB && IB.id === L.b) add(L.x, L.y, 30 + (g.upB === IB ? STAIR.H : 0), L.r * 1.7, [1.0, 0.8, 0.52], night ? 1.25 : 0.32); }   // üst kattayken üst katın tavanında
+      else if (L.type === 'inner') { if (IB && IB.id === L.b) add(L.x, L.y, 30 + (IB.floor === 1 ? STAIR.H : 0), L.r * 1.7, [1.0, 0.8, 0.52], night || IB.floor === -1 ? 1.25 : 0.32); }   // üst kattayken üst katın tavanında
       else if (L.type === 'hearth') { if (IB && IB.id === L.b && g.upB !== IB) add(L.x, L.y + 8, 9, L.r * 1.4 * Juice.flicker(L.x + L.y * 0.3, g.t, 0.07), [1.0, 0.6, 0.3], night ? 1.1 : 0.4); }   // üst kattayken alttaki ocak ışımaz
       else if (L.type === 'fire') add(L.x, L.y, 8 + fz(L.x, L.y), L.r * 1.2 * Juice.flicker(L.x, g.t, 0.08), [1.0, 0.6, 0.28], 0.4 + nk);
       else if (L.type === 'beacon') { if (night) add(L.x, L.y, 76, L.r, [1.0, 0.92, 0.6], nk); }
     }
+    // otelin bodrumu: koridorda ve açık banyoda duvar lambaları; yön gösteren merdivenin ışığı (js/hotel.js)
+    if (IB && IB.floor === -1 && typeof downPlan === 'function' && downPlan(IB)) {
+      const R = downPlan(IB).rooms[IB.openRoom];
+      for (const [lx, ly] of [[2.5, 4], [6.5, 4], ...(R ? [[(R.area[0] + R.area[2] + 1) / 2, (R.area[1] + R.area[3] + 1) / 2]] : [])]) add((IB.x + lx) * 16, (IB.y + ly) * 16, 22, 78 * Juice.flicker(lx * 3 + ly, g.t, 0.04), [1.0, 0.8, 0.52], 1.0);
+    }
+    if (stairPath(g)) { const q = stairPath(g)[1]; add(q[0], q[1], fz(q[0], q[1]) + 12, 58, [1.0, 0.82, 0.4], 1.1 + 0.5 * Math.sin(g.t * 3.4)); }
     // oyuncunun kampının ve göçebe kamplarının ateşi (Melez çizimdeki gibi; kampın ateşi kurulduğu anda yanar)
     for (const e of g.ents) if (e.kind === 'tale' && e.lit && !e.remove) add(e.x, e.y, 8 + fz(e.x, e.y), 118 * Juice.flicker(e.id, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
     if (g.camp) add(g.camp.x, g.camp.y, 8 + fz(g.camp.x, g.camp.y), (g.camp.stokedUntil > g.clock ? 148 : 96) * 1.2 * Juice.flicker(3.1, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
@@ -2285,6 +2313,16 @@
       const hv = g.world.harvested.get(h[2]);
       if (hv === undefined || hv <= day) put(h[0], h[1], fz(h[0], h[1]) + 0.3, 7.5 + Math.sin(g.t * 4), [1.0, 0.94, 0.7], 0.15, 9, 1, 0, 1);
     }
+    // yön gösteren merdiven: basamaklar boyunca yürüyen altın ışıklar
+    const SP = stairPath(g);
+    if (SP) {
+      let len = 0; const L = [0]; for (let i = 1; i < SP.length; i++) L.push(len += Math.hypot(SP[i][0] - SP[i - 1][0], SP[i][1] - SP[i - 1][1]));
+      for (let k = 0; k < 9; k++) {
+        const f = ((k / 9 + g.t * 0.16) % 1), d = f * len; let i = 1; while (i < L.length - 1 && L[i] < d) i++;
+        const q = (d - L[i - 1]) / (L[i] - L[i - 1]), x = SP[i - 1][0] + (SP[i][0] - SP[i - 1][0]) * q, y = SP[i - 1][1] + (SP[i][1] - SP[i - 1][1]) * q, a = Math.sin(Math.PI * f);
+        put(x, y, fz(x, y) + 0.8, 6.5, [1.0, 0.84, 0.36], 0.75 * a, 9, 1, 0, 1); put(x, y, fz(x, y) + 2.4, 1.3, [1.6, 1.25, 0.5], 0.9 * a, 2, 1, k, 1);
+      }
+    }
     n = Phys.pack(BITS, n, O, Q);
     n = beams(g, n, O, Q, env);
     // gece: yakındaki ışık tozu ve dumanı aydınlatır (fener, ateş, far)
@@ -2578,14 +2616,15 @@
     const m4 = (v) => ((Math.round(v * ds) % 4) + 4) % 4;
     cam.px = m4(K.phaseX); cam.py = m4(-K.phaseY);
     // harabenin mahzeni: yapının dışı karanlık (gl3d uCel)
-    const CBv = g.cellarB ? g.cellarB() : null;
-    const cellar = CBv ? [CBv.x * 16 - sc.OX + 1, CBv.y * 16 - sc.OZ + 1, (CBv.x + CBv.w) * 16 - sc.OX - 1, (CBv.y + CBv.h) * 16 - sc.OZ - 1] : null;
+    // (otelin bodrumunda da dışı karanlık, içi lambalarla aydınlık: beşinci sayı)
+    const CBv = g.upB && g.upB.floor === -1 ? g.upB : null;
+    const cellar = CBv ? [CBv.x * 16 - sc.OX + 1, CBv.y * 16 - sc.OZ + 1, (CBv.x + CBv.w) * 16 - sc.OX - 1, (CBv.y + CBv.h) * 16 - sc.OZ - 1, g.cellarB() ? 1 : 0.7] : null;
     const view = { lw, lh, ds, cam, wheel: g.wheelOpen, indoor, cellar, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc), shadows: g.settings.shadows };
     S.view = view;
     view.grade = gradeOf(g, ds, lh); view.match = S.match || null;
     // 3B'de hedef hücre başına uygulanır. Hareket ederken hiçbir lamba sıra kaybetmez.
     view.lightTarget = GFX.LIGHTS[g.settings.lightN] || 16;
-    view.pit = S.pit;
+    view.pit = S.pit || stairPit(g, sc);
     view.bits = bitsOf(g, sc, mx, my, VR, lights, env);
     D3.renderer.render(sc, view, act, lights, env, g.t);
     ctx.save();

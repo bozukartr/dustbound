@@ -65,7 +65,7 @@ const G = {
     this.firm = this.firmInit(); this.heist = null; this.counter = null; this._band = null; this.gBuy = null; this._gt = null; this._bizC = undefined; this._bd = undefined; this._bizIn = null;   // şirket ve dükkânlar (js/bizcore.js, js/bizfirm.js)
     this.playtime = 0; this.autoT = 0; this.posse = null; this.pokerTables = {}; this.homes = []; this.homeSeq = 0; this.homePreview = null; this.hitStopT = 0; Juice.reset();
     this.dmgLog = []; this.deathInfo = null;   // ölüm ekranının son anlar dökümü
-    this.upB = null; this.hotelRent = null;   // otelin üst katı (oyuncu oradaysa), kiralık oda
+    this.upB = null; this.hotelRent = this.bathRent = this.bath = this.stairGlow = null;   // otelin üst katı (oyuncu oradaysa), kiralık oda
     this.estate = null; this.club = null; this.carriage = null; this.coach = null; this.ride = null; this.trainRide = null; this._serv = null; this._manB = null; this._estIn = null;   // malikane, kulüp, özel fayton
     this.dev = null; this._devF = null; this._devCamps = null; this._devB = null; this._bq = null;   // kasabaların gelişimi (js/develop.js, js/devworld.js)
     this.tycoon = null; this._sec = null;   // tekelleşme (js/tycoon.js)
@@ -75,7 +75,7 @@ const G = {
     if (this.binoc) this.binocOff();
     if (this.homeEdit) this.homeEditEnd(true);   // evi düzenleme kipi (js/homestead.js)
     this.reveal = new Uint8Array(FW * FW);
-    if (!this.fogCanvas || this.fogCanvas.width !== FW) { this.fogCanvas = makeCanvas(FW, FW); this.fogCtx = this.fogCanvas.getContext('2d', { willReadFrequently: true }); }
+    if (!this.fogCanvas || this.fogCanvas.width !== FW) { this.fogCanvas = makeCanvas(FW, FW); this.fogCtx = this.fogCanvas.getContext('2d'); this.fogEdge = makeCanvas(FW, FW); this.fogEdgeCtx = this.fogEdge.getContext('2d'); }
     this.travelT = 10; this.eventT = 70;
     this.amb = { birds: [], tumbles: [], flies: [] };
     this.curTown = null; this.curRegion = null; this.hints = {};
@@ -445,7 +445,7 @@ const G = {
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
       woodlots: [...this.woodlots],
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, memorials: this.memorials, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
-      skiff: this.skiff, tale: this.saveTale(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, debugUsed: !!this.debugUsed, savedAt: Date.now(),
+      sight: 1, skiff: this.skiff, tale: this.saveTale(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, bathRent: this.bathRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
     // bu sürümün tanımadığı bölümler (kayıt daha yeni bir sürümden) ve açılamayan bölümlerin ham hâli silinmez (js/savekeep.js)
     for (const k in this._saveMore) if (!(k in data)) data[k] = this._saveMore[k];
@@ -603,6 +603,7 @@ const G = {
     part('ruinNotes', () => this.applyRuinState());
     for (const b of this.world.buildings) if (b.prop && this.props.includes(b.prop)) b.owned = true;
     part('reveal', () => { const bin = atob(d.reveal || ''); for (let i = 0; i < bin.length; i++) { const b = bin.charCodeAt(i); for (let k = 0; k < 8; k++) this.reveal[i * 8 + k] = (b >> k) & 1; } });
+    if (d.sight !== 1) this.widenReveal((MAP_SIGHT - 150) / TS / 4);   // eski kayıt: yollar dar açılmıştı
     this.rebuildFog();
     const p = d.player;
     // bu sürümün tanımadığı eşya çantayı bozmasın; kayıtta ayrı durur, tanıyan sürümde çantaya döner
@@ -614,7 +615,8 @@ const G = {
     if (this.settings.gfx === 2 && p.heldTool && P.has(p.heldTool) && TOOL_SLOTS.some(s => s.includes(p.heldTool))) P.heldTool = p.heldTool;
     // otelin üst katında kaydedildiyse o kat geri kurulur (oyuncunun yeri zemin katta bir eşyanın içine düşebilir)
     this.hotelRent = d.hotelRent || null;
-    if (d.upB != null && upPlan(this.world.buildings[d.upB]) && this.world.buildingAtPx(P.x, P.y) === this.world.buildings[d.upB]) this.setFloor(this.world.buildings[d.upB], 1);
+    this.bathRent = d.bathRent || null;
+    if (d.upB != null && upPlan(this.world.buildings[d.upB]) && (d.upF !== -1 || downPlan(this.world.buildings[d.upB])) && this.world.buildingAtPx(P.x, P.y) === this.world.buildings[d.upB]) this.setFloor(this.world.buildings[d.upB], d.upF === -1 ? -1 : 1);
     // harabenin mahzeninde kaydedildiyse mahzen geri kurulur
     else if (d.upB != null && d.upF === -1 && cellarPlan(this.world.buildings[d.upB]) && this.world.buildingAtPx(P.x, P.y) === this.world.buildings[d.upB]) this.setFloor(this.world.buildings[d.upB], -1);
     // kayıttaki yer bir duvarın içine düştüyse (dünya üretimi değiştiyse) kasabada başla
@@ -929,6 +931,7 @@ const G = {
     }
     this.saloonAudio();
     TownPath.warmNear(this.player.x, this.player.y);   // yaklaşılan kasabanın yol ızgarası önceden, azar azar
+    this.bathTick(dt); this.stairGlowTick();   // oteldeki banyo ve yön gösteren merdiven (js/hotel.js)
     this.updateCamera(dt);
   },
   /* Saloon piyanosu: içeride tam, dışarıda kapıya yaklaştıkça yükselir; duvar arkasından boğuk */

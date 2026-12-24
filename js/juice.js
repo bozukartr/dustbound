@@ -172,10 +172,12 @@ const Juice = {
      çizimi iner); kaldırırken bırakılırsa o yükseklikten iner. */
   LIFT_T: 0.86, LOWER_T: 0.74,
   lift(P, e) {
-    P.lift = { t: 0, dur: this.LIFT_T, x: e.x, y: e.y, a: e.ang || 0 }; P.lower = null;
+    P.lift = { t: 0, dur: this.LIFT_T * this.heft(e), x: e.x, y: e.y, a: e.ang || 0 }; P.lower = null;
     if (dist2(e.x, e.y, P.x, P.y) > 9) P.ang = Math.atan2(e.y - P.y, e.x - P.x);
   },
-  lower(P, e, h0) { P.lower = { t: 0, dur: this.LOWER_T, e, h0: h0 === undefined ? 1 : h0 }; P.lift = null; },
+  /* ağır yük ağır kalkar: tavşan 0,7, insan ve geyik ~1,3 katı sürer */
+  heft: (e) => typeof G.loadKg === 'function' && (e.kind || e.g) ? clamp(0.68 + G.loadKg(e) / 125, 0.68, 1.45) : 1,
+  lower(P, e, h0) { P.lower = { t: 0, dur: this.LOWER_T * Math.min(1.2, this.heft(e)), e, h0: h0 === undefined ? 1 : h0 }; P.lift = null; },
   liftU(P) { const L = P.lift || P.lower; return clamp(L.t / L.dur, 0, 1); },
   // yükün yüksekliği: 0 yerde, 1 omuzda
   liftH(P) {
@@ -193,7 +195,11 @@ const Juice = {
   liftTick(P, dt) {
     const L = P.lift || P.lower, h1 = this.liftH(P);
     L.t += dt;
-    if (P.lower && h1 > 0 && this.liftH(P) <= 0) Audio_.thud(0.2);   // yere değdi
+    if (P.lower && h1 > 0 && this.liftH(P) <= 0) {   // yere değdi: kilosu kadar tok
+      const e = P.lower.e, kg = G.loadKg(e), k = clamp(kg / 90, 0.1, 1.4);
+      Audio_.thud(0.12 + 0.16 * k);
+      if (kg > 30) { if (typeof Phys !== 'undefined' && Phys.on) Phys.dust(e.x, e.y, Math.round(4 + 6 * k), 0.6 + 0.4 * k); if (kg > 55 && this.motion) G.fx.shake = Math.max(G.fx.shake || 0, 0.7 * k); }
+    }
     if (L.t >= L.dur) { P.lift = null; P.lower = null; }
   },
   // inen yük, yere değene dek dünyada çizilmez (oyuncuyla birlikte çizilir)

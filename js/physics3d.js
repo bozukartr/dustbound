@@ -38,15 +38,35 @@ const Phys = (() => {
   const link = (a, b, k = 1, lo = 1, hi = 1) => { const L = rlen(a, b); LK.push(a, b, L * lo, L * hi, k); };
   for (const [a, b] of [[0, 1], [0, 3], [0, 4], [1, 3], [1, 4], [3, 4], [0, 9], [0, 10], [9, 10], [9, 3], [10, 4], [9, 4], [10, 3]]) link(a, b, 0.9, 0.95, 1.05);
   for (const b of [0, 1, 3, 4, 9, 10]) link(15, b, 0.8, 0.95, 1.05);
-  link(1, 2); link(2, 3, 0.35, 0.72, 1.25); link(2, 4, 0.35, 0.72, 1.25); link(2, 0, 0.3, 0.86, 1.02); link(2, 15, 0.3, 0.62, 1.2);
+  link(1, 2); link(2, 3, 0.5, 0.84, 1.14); link(2, 4, 0.5, 0.84, 1.14); link(2, 0, 0.45, 0.93, 1.01); link(2, 15, 0.45, 0.76, 1.12);
   for (const [a, b] of [[3, 5], [5, 7], [4, 6], [6, 8], [9, 11], [11, 13], [10, 12], [12, 14]]) link(a, b);
-  link(3, 7, 0.6, 0.34, 1); link(4, 8, 0.6, 0.34, 1); link(9, 13, 0.6, 0.42, 1); link(10, 14, 0.6, 0.42, 1);
-  link(11, 12, 0.3, 0.45, 2.6); link(7, 0, 0.2, 0.42, 3); link(8, 0, 0.2, 0.42, 3); link(11, 1, 0.3, 0.62, 1.12); link(12, 1, 0.3, 0.62, 1.12);
+  link(3, 7, 0.6, 0.55, 0.995); link(4, 8, 0.6, 0.55, 0.995); link(9, 13, 0.6, 0.55, 0.995); link(10, 14, 0.6, 0.55, 0.995);
+  link(11, 12, 0.3, 0.55, 2.1); link(7, 0, 0.2, 0.42, 3); link(8, 0, 0.2, 0.42, 3); link(11, 1, 0.3, 0.68, 1.08); link(12, 1, 0.3, 0.68, 1.08);
   const LINKS = new Float64Array(LK), NL = LK.length / 5;
   // kas bağları: vurulduğu andaki açıyı kısa süre korur
   const MUS = [[3, 7], [4, 8], [9, 13], [10, 14], [11, 1], [12, 1], [7, 0], [8, 0], [2, 15]];
   const HINGE = [[9, 11, 13, 1], [10, 12, 14, 1], [3, 5, 7, -1], [4, 6, 8, -1]];
   const px = new Float64Array(NP * 3);   // alt adımın başındaki konum
+  /* Eklem sürtünmesi: bedenin ağırlığını ve sertliğini veren budur. Gövde (tors) katı bir kütle gibi döner ve gider; baş,
+     kol ve bacak ona göre ne kadar hızlı kıpırdarsa o kadar frenlenir. Uzuvlar kamçı gibi savrulmaz, beden bir bütün olarak
+     devrilir; dizler çözülürken bile direnir (serbest düşmez). Verilen hız gövdeden geri alınır (momentum korunur). */
+  const TOR = [0, 1, 3, 4, 9, 10, 15], LIMB = [2, 5, 6, 7, 8, 11, 12, 13, 14], TM = TOR.reduce((m, i) => m + 1 / RW[i], 0), RG = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  /* gövdenin ağırlık merkezi, hızı ve dönüşü → RG: [cx, cy, cz, vx, vy, vz, wx, wy, wz] */
+  function rigid(p, v, W, T, tm) {
+    let cx = 0, cy = 0, cz = 0, vx = 0, vy = 0, vz = 0;
+    for (const i of T) { const m = 1 / W[i] / tm, j = i * 3; cx += p[j] * m; cy += p[j + 1] * m; cz += p[j + 2] * m; vx += v[j] * m; vy += v[j + 1] * m; vz += v[j + 2] * m; }
+    let xx = 0, yy = 0, zz = 0, xy = 0, xz = 0, yz = 0, lx = 0, ly = 0, lz = 0;
+    for (const i of T) {
+      const m = 1 / W[i], j = i * 3, x = p[j] - cx, y = p[j + 1] - cy, z = p[j + 2] - cz, a = v[j] - vx, b = v[j + 1] - vy, c = v[j + 2] - vz;
+      xx += m * (y * y + z * z); yy += m * (x * x + z * z); zz += m * (x * x + y * y); xy -= m * x * y; xz -= m * x * z; yz -= m * y * z;
+      lx += m * (y * c - z * b); ly += m * (z * a - x * c); lz += m * (x * b - y * a);
+    }
+    const A = yy * zz - yz * yz, B = xz * yz - xy * zz, C = xy * yz - xz * yy, D = xx * A + xy * B + xz * C || 1;
+    RG[0] = cx; RG[1] = cy; RG[2] = cz; RG[3] = vx; RG[4] = vy; RG[5] = vz;
+    RG[6] = (A * lx + B * ly + C * lz) / D;
+    RG[7] = (B * lx + (xx * zz - xz * xz) * ly + (xy * xz - xx * yz) * lz) / D;
+    RG[8] = (C * lx + (xy * xz - xx * yz) * ly + (xx * yy - xy * xy) * lz) / D;
+  }
 
   class Rag {
     constructor(e, B, o) {
@@ -84,7 +104,8 @@ const Phys = (() => {
         const x = p[i * 3], z = p[i * 3 + 2], f = floorAt(x, z), d = W.waterDepth(x, z);
         this.wet[i] = d > 3 ? f : -1e9; g[i] = f - Math.min(d, 14) + RR[i];
       }
-      const st = this.steer && this.steer(), drag = 1 - (this.t > 1.4 ? 1.8 : 0.12) * h, mk = this.tone * Math.exp(-this.t * (this.soft ? 9 : 5.5));
+      const st = this.steer && this.steer(), hit = this.hit ? this.t - this.hitT : -1, drag = 1 - (hit < 0 ? 0.1 : hit < 0.12 ? 7 : 2.6) * h, mk = this.tone * Math.exp(-this.t * (this.soft ? 6 : 3.4)),
+        jf = 1 - Math.exp(-(this.soft ? 7 : 9 + 8 * Math.min(1, this.tone) * Math.exp(-this.t * 2)) * h);   // eklem sürtünmesi
       for (let s = 0; s < n; s++) {
         px.set(p);
         // düşüşün varacağı yere bütün gövde birlikte çekilir (savrulma ve takla bozulmaz)
@@ -98,27 +119,31 @@ const Phys = (() => {
           v[j] += ax; v[j + 2] += az;
           p[j] += v[j] * h; p[j + 1] += v[j + 1] * h; p[j + 2] += v[j + 2] * h;
         }
+        this.lim(h);
         for (let q = 0; q < 6; q++) {
           for (let l = 0; l < NL; l++) {
             const m = l * 5, a = LINKS[m] * 3, b = LINKS[m + 1] * 3, dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2];
-            const L = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-5, t = L < LINKS[m + 2] ? LINKS[m + 2] : L > LINKS[m + 3] ? LINKS[m + 3] : L;
+            const L = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-5, lo = this.lo[l], t = L < lo ? lo : L > LINKS[m + 3] ? LINKS[m + 3] : L;
             if (t === L) continue;
             this.pull(a, b, dx, dy, dz, (L - t) / L * LINKS[m + 4]);
           }
-          if (mk > 0.03) for (let l = 0; l < MUS.length; l++) {
+          for (let l = 0; l < MUS.length; l++) {
+            const mq = l < 4 ? Math.max(mk, 0.012) : mk;   // dirsek ve diz büsbütün gevşemez
+            if (mq < 0.004) continue;
             const a = MUS[l][0] * 3, b = MUS[l][1] * 3, dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2], L = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-5;
-            this.pull(a, b, dx, dy, dz, (L - this.mus[l]) / L * mk * 0.35);
+            this.pull(a, b, dx, dy, dz, (L - this.mus[l]) / L * mq * 0.35);
           }
           this.hinge();
           for (let i = 0; i < NP; i++) {
             const j = i * 3;
             if (p[j + 1] >= g[i]) continue;
             p[j + 1] = g[i];
-            p[j] += (px[j] - p[j]) * 0.24; p[j + 2] += (px[j + 2] - p[j + 2]) * 0.24;   // yer tutar
+            const gr = i < 5 || i > 8 && i < 11 ? 0.42 : 0.34; p[j] += (px[j] - p[j]) * gr; p[j + 2] += (px[j + 2] - p[j + 2]) * gr;   // yer tutar
             if (!(this.first >> i & 1)) { this.first |= 1 << i; this.land(i, (px[j + 1] - p[j + 1]) / h - v[j + 1]); }
           }
         }
         for (let j = 0; j < NP * 3; j++) v[j] = (p[j] - px[j]) / h;
+        this.brake(jf);
       }
       this.t += dt;
       this.walls();
@@ -126,6 +151,25 @@ const Phys = (() => {
       for (let j = 0; j < NP * 3; j++) m = Math.max(m, Math.abs(v[j]));
       this.still = m < 7 ? this.still + dt : 0;
       if (this.still > 0.3 && this.t > 0.7 || this.t > 7) this.done = true;   // begin() dondurur
+    }
+    /* eklem sınırları vurulduğu andaki duruştan başlar (çömelmiş, oturmuş kişinin dizi bir anda açılmaz), yavaşça oturur */
+    lim(h) {
+      const p = this.p, o = this.lo;
+      if (!o) {
+        const q = this.lo = new Float64Array(NL);
+        for (let l = 0; l < NL; l++) { const a = LINKS[l * 5] * 3, b = LINKS[l * 5 + 1] * 3; q[l] = Math.min(LINKS[l * 5 + 2], Math.hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2])); }
+      } else for (let l = 0; l < NL; l++) o[l] += (LINKS[l * 5 + 2] - o[l]) * Math.min(1, h * 5);
+    }
+    /* eklem sürtünmesi (LIMB): uzuvlar gövdenin katı hareketine doğru frenlenir */
+    brake(k) {
+      const p = this.p, v = this.v; rigid(p, v, RW, TOR, TM);
+      const [cx, cy, cz, vx, vy, vz, wx, wy, wz] = RG; let sx = 0, sy = 0, sz = 0;
+      for (const i of LIMB) {
+        const j = i * 3, x = p[j] - cx, y = p[j + 1] - cy, z = p[j + 2] - cz, m = 1 / RW[i];
+        const a = (vx + wy * z - wz * y - v[j]) * k, b = (vy + wz * x - wx * z - v[j + 1]) * k, c = (vz + wx * y - wy * x - v[j + 2]) * k;
+        v[j] += a; v[j + 1] += b; v[j + 2] += c; sx += a * m; sy += b * m; sz += c * m;
+      }
+      for (const i of TOR) { const j = i * 3; v[j] -= sx / TM; v[j + 1] -= sy / TM; v[j + 2] -= sz / TM; }
     }
     pull(a, b, dx, dy, dz, c) {
       const p = this.p, wa = RW[a / 3], wb = RW[b / 3], k = c / (wa + wb), ka = k * wa, kb = k * wb;
@@ -151,7 +195,7 @@ const Phys = (() => {
       const p = this.p, x = p[i * 3], z = p[i * 3 + 2];
       if (this.wet[i] > -1e8) { if (!this.splashed && dv > 20) { this.splashed = true; splash(x, z, this.wet[i], cl(dv / 150, 0.35, 0.9)); } return; }
       if ((i !== 0 && i !== 15 && i !== 1) || this.hit || dv < 30) return;
-      this.hit = true;
+      this.hit = true; this.hitT = this.t;
       const k = cl(dv / 130, 0.3, 1.2);
       dust(x, z, Math.round(5 + k * 7), 0.7 + k * 0.5);
       if (!this.quiet) Audio_.play('body_fall', { x, y: z, vol: 0.5 + 0.6 * k }) || Audio_.thud(0.16 + 0.14 * k, x, z);
@@ -248,9 +292,9 @@ const Phys = (() => {
     }
     if (e.kb && !e.fall) {   // vuruşun savurması gövdeye geçer (kişi artık bez bebekle birlikte taşınır)
       const k = e.kb, pw = Math.hypot(k.vx, k.vy), blast = e._how === 'explosion', ram = e._how === 'trample';
-      if (blast) { r.push(k.vx * 1.15, 70 + pw * 0.75, k.vy * 1.15, 11, 220, 2.6); r.tone *= 0.3; }
-      else if (ram) { r.push(k.vx * 0.9, 48 + pw * 0.28, k.vy * 0.9, 6, 90, 3.2); r.tone *= 0.3; }
-      else { r.push(k.vx * 1.15, 14, k.vy * 1.15, 15.5, 26); r.push(k.vx * 0.3, 0, k.vy * 0.3, 10, 400); }
+      if (blast) { r.push(k.vx * 0.95, 55 + pw * 0.55, k.vy * 0.95, 11, 300, 1.9); r.tone *= 0.5; }
+      else if (ram) { r.push(k.vx * 0.8, 36 + pw * 0.22, k.vy * 0.8, 6, 120, 2.4); r.tone *= 0.5; }
+      else { r.push(k.vx * 0.52, 0, k.vy * 0.52, 16, 22); r.push(k.vx * 0.1, 0, k.vy * 0.1, 10, 400); }
       e.kb = null;
     }
     return r;
@@ -793,7 +837,12 @@ const Phys = (() => {
      Tanecikler dünya konumundadır (verlet); tutunma noktaları (pin) taşıyanın kemiğinden gelir. */
   const LINK_H = (() => {   // insan bağları: ikiye katlanınca açmaya zorlayanlar (diz-boyun, el-kalça) olmadan
     const o = [];
-    for (let i = 0; i < NL; i++) { const a = LINKS[i * 5], b = LINKS[i * 5 + 1]; if (b === 1 && a > 10 || b === 0 && a > 6 && a < 9) continue; o.push(...LINKS.subarray(i * 5, i * 5 + 5)); }
+    for (let i = 0; i < NL; i++) {
+      const a = LINKS[i * 5], b = LINKS[i * 5 + 1]; if (b === 1 && a > 10 || b === 0 && a > 6 && a < 9) continue;
+      const q = Array.from(LINKS.subarray(i * 5, i * 5 + 5)), arm = b === 7 && a === 3 || b === 8 && a === 4, leg = b === 13 && a === 9 || b === 14 && a === 10;
+      if (arm) { q[2] = q[3] * 0.86; q[4] = 0.35; } else if (leg) { q[2] = q[3] * 0.76; q[4] = 0.35; }   // cansız kol ve bacak tek parça sarkar: dirsek, diz az bükülür
+      o.push(...q);
+    }
     return o;
   })();
   const flat = (R) => { const o = new Float64Array(R.length * 3); R.forEach((r, i) => o.set(r, i * 3)); return o; };
@@ -825,7 +874,7 @@ const Phys = (() => {
       const n = sk.legs.length, hips = [];
       for (let j = 0; j < n; j++) {
         const h = add(P[3 + j], 0.5, 0.5), k = add(P[8 + j], 0.42, 1), f = add(P[12 + j], 0.38, 1.1), z = j % 2 ? 1 : -1;
-        ln(h, k); ln(k, f); ln(h, f, 0.52, 1, 0.8); hips.push(h);
+        ln(h, k); ln(k, f); ln(h, f, 0.84, 1, 0.35); hips.push(h);
         seg[3 + j] = [h, k]; seg[8 + j] = [k, f]; kick.push(f);
         hinge.push([h, k, f, sk.legs[j].bend < 0 ? -1 : 1, z < 0 ? h : h - 3, z < 0 ? h + 3 : h]);
         if (n === 2 || j > 1) hang.push(f);
@@ -833,7 +882,7 @@ const Phys = (() => {
       }
       const body = [0, 3, ...hips];
       for (let i = 0; i < body.length; i++) for (let j = i + 1; j < body.length; j++) ln(body[i], body[j]);
-      ln(0, 1); ln(1, 2); ln(0, 2, 0.6, 1.04, 0.5); ln(1, 3, 0.8, 1.05, 0.5);
+      ln(0, 1); ln(1, 2); ln(0, 2, 0.78, 1.02, 0.6); ln(1, 3, 0.86, 1.04, 0.5);
       for (const h of hips.slice(0, 2)) ln(1, h, 0.62, 1.12, 0.4);
       ln(3, 4); ln(4, 5);
       hips.forEach((h, j) => ln(h + 1, n === 2 || j < 2 ? 0 : 3, 0.7, 2.2, 0.4));   // diz enseye, kuyruk dibine katlanmaz
@@ -876,16 +925,28 @@ const Phys = (() => {
         this.kn--; this.kq = 0.11 + Math.random() * 0.07;
         for (const i of X.kick) { v[i * 3] += rn(75); v[i * 3 + 1] += 25 + rn(55); v[i * 3 + 2] += rn(75); }
       }
+      // taşıyanla birlikte katı gidiş (dönüşü de): her tanecik çerçevenin o noktadaki hızına doğru frenlenir (eklem sürtünmesi).
+      // Uzuvlar kamçı gibi değil, ağır bir sarkaç gibi bir kez gidip gelir
+      const rf = this.rf || (this.rf = new Float64Array(N * 3)), wig = o.live && this.kn > 0 ? 2.5 : X.sk && X.sk.k === 'snake' ? 4 : 8;
+      for (let i = 0; i < N; i++) {
+        const j = i * 3, x = p[j] - M0[12], y = p[j + 1] - M0[13], z = p[j + 2] - M0[14], s2 = M0[0] * M0[0] + M0[1] * M0[1] + M0[2] * M0[2] || 1;
+        const a = (x * M0[0] + y * M0[1] + z * M0[2]) / s2, b = (x * M0[4] + y * M0[5] + z * M0[6]) / s2, c = (x * M0[8] + y * M0[9] + z * M0[10]) / s2;
+        for (let k = 0; k < 3; k++) rf[j + k] = cl((M1[12 + k] + M1[k] * a + M1[4 + k] * b + M1[8 + k] * c - p[j + k]) / dt, -380, 380);
+      }
+      // taşıyan duruyorsa beden de ağır ağır durulur (titremez)
+      let mov = 0; for (let j = 0; j < N * 3; j++) mov = Math.max(mov, Math.abs(rf[j]), Math.abs(v[j]) * 0.27);
+      this.calmT = mov < 6 && !(this.kn > 0) && this.offT <= 0 ? (this.calmT || 0) + dt : 0;
+      const jf = 1 - Math.exp(-(wig + 26 * cl((this.calmT - 0.35) / 0.5, 0, 1)) * h);
       for (let u = 1; u <= n; u++) {
         const f = u / n;
-        this.bv += (-34 * 34 * this.bob - 2 * 0.3 * 34 * this.bv - ay * 0.8) * h; this.bob = cl(this.bob + this.bv * h, -0.3, 1.3);
+        this.bv += (-26 * 26 * this.bob - 2 * 0.55 * 26 * this.bv - ay * 0.8) * h; this.bob = cl(this.bob + this.bv * h, -0.25, 1.5);   // gövde ağır ağır oturur
         for (let k = 0; k < 16; k++) lm[k] = M0[k] + (M1[k] - M0[k]) * f;
         this.offT = Math.max(0, this.offT - h / 0.42);
         const ok = this.offT * this.offT * (3 - 2 * this.offT), arc = this.offT > 0 ? Math.sin(Math.PI * this.offT) * this.arc : 0;
         q.set(p);
         for (let j = 0; j < N * 3; j += 3) {
           v[j + 1] -= GRAV * h;
-          for (let k = 0; k < 3; k++) { v[j + k] = cl(v[j + k] - (v[j + k] - rv[k] * 0.86) * 2.4 * h, -420, 420); p[j + k] += v[j + k] * h; }
+          for (let k = 0; k < 3; k++) { v[j + k] = cl(v[j + k] + (rf[j + k] - v[j + k]) * jf, -420, 420); p[j + k] += v[j + k] * h; }
         }
         for (let it = 0; it < 6; it++) {
           for (let l = 0; l < nl; l++) {
@@ -1042,7 +1103,7 @@ const Phys = (() => {
     }
     L.s += (o.s - L.s) * Math.min(1, S.dt * 6);
     if (L.hold && o.h !== undefined) { L.offT = Math.max(0, 1 - o.h * 1.15); if (o.h >= 0.87) L.hold = 0; L.arc = 0; }
-    if (fresh) { L.s = o.s; const live = o.live; o.live = false; for (let i = 0; i < 90; i++) { L.step(1 / 60, o); for (let j = 0; j < L.v.length; j++) L.v[j] *= 0.94; } o.live = live; L.v.fill(0); }
+    if (fresh) { L.s = o.s; const live = o.live; o.live = false; for (let i = 0; i < 90; i++) { L.calmT = -9; L.step(1 / 60, o); for (let j = 0; j < L.v.length; j++) L.v[j] *= 0.94; } o.live = live; L.v.fill(0); L.calmT = 0; }
     else if (S.dt > 0) L.step(S.dt, o);
     else if (!L.M) L.M = Float64Array.from(o.M);
     L.t = S.t;

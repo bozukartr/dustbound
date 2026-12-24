@@ -33,7 +33,7 @@ const RuinSystems = {
   /* b yapısının (o anki katındaki) i karosundaki eşya şu an aranmış (açık) mı */
   searchedAt(b, i) { const S = this.world.searched, d = S && S.get(searchKey(b, i)); return d !== undefined && d >= this.day; },
   /* Oyuncu bir harabenin mahzenindeyse o yapı */
-  cellarB() { const B = this.upB; return B && B.floor === -1 ? B : null; },
+  cellarB() { const B = this.upB; return B && B.floor === -1 && !downPlan(B) ? B : null; },   // otelin bodrumu aydınlıktır (js/hotel.js)
   /* Aranabilir eşyanın adı, eylemi, süresi, duruşu ve türü (ganimet havuzu). Aranmayan eşya: null */
   searchSpec(o) {
     switch (o) {

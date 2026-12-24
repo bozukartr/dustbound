@@ -419,6 +419,7 @@ const RoadEventSystems = {
   campStand() {
     const P = this.player;
     if (!P.sitAt) return;
+    if (P.sitAt.ev && P.sitAt.ev.bath) { this.bathEnd(false); return; }   // küvetten kalkar (js/hotel.js)
     P.sitAt = null;
     Juice.rise(P, 0.5, 0, { k0: 0.45, a0: P.ang + Math.PI });   // oturuştan kalkış (yüzü ateşe dönük kalır)
   },

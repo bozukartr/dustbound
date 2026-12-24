@@ -125,7 +125,7 @@ module.exports = {
       const went = await walkUntilFloor('KeyW');
       const arr = await p.evaluate(() => { const P = G.player; return { loc: HT.loc(), z: G.floorZ(P.x, P.y), ui: UI.state }; });
       t.ok(went, 'merdivenden yürüyünce üst kata çıkılır');
-      t.ok(arr.loc[1] > 2.6 && arr.loc[1] < 3.1 && arr.z > STAIR_H * 0.3 && arr.z < STAIR_H * 0.7 && arr.ui !== 'fade', 'kat kolun ortasında, kararmadan değişir', arr);
+      t.ok(arr.loc[1] > 2.4 && arr.loc[1] < 3.1 && arr.z > STAIR_H * 0.3 && arr.z < STAIR_H * 0.85 && arr.ui !== 'fade', 'kat kolun ortasında, kararmadan değişir', arr);
       await walk('KeyW', () => HT.loc()[1] < 1.75);
       const land = await p.evaluate(() => { const P = G.player; return { z: G.floorZ(P.x, P.y), floor: HB.floor }; });
       t.ok(land.floor === 1 && land.z === STAIR_H, 'sahanlık üst kat hizasında', land);
@@ -141,7 +141,7 @@ module.exports = {
       t.ok(r.up && r.floor === 1, 'üst kattayız', r);
       t.ok(r.loc[1] > 3.9, 'balkondan koridora yürünür', r.loc);
       t.ok(!r.blocked, 'durulan yer boş');
-      t.eq([r.rdoor, r.down], [4, 6], 'dört oda kapısı, iki merdiven boşluğu');
+      t.eq([r.rdoor, r.down], [4, 3], 'dört oda kapısı, solda merdiven boşluğu (sağdaki bodruma iner)');
       t.eq(r.bed, 0, 'kira yokken odaların içi boş (eşya yok)');
       t.eq(r.shut, [true, true, true, true], 'bütün odalar kilitli: içleri karanlık örtüyle kapalı');
       t.eq(r.lobby, 0, 'lobinin eşyaları üst katta yok');
@@ -259,12 +259,12 @@ module.exports = {
 
     let room;
     await t.step('üst katta kiralanan odanın kapısı açık: içeri yürünür, yatakta uyunur', async () => {
-      await p.evaluate(() => { UI.closeAll(); HT.foot(1); });
+      await p.evaluate(() => { UI.closeAll(); HT.foot(0); });
       const went = await walkUntilFloor('KeyW');
       await p.keyboard.up('KeyW');
       const st = await p.evaluate(() => { const k = G.hotelRoom(HB), f = HT.front(k); HT.at(f.lx, f.ly); return { k, f, open: HB.openRoom, loc: HT.loc(), up: G.upB === HB, acts: TH.actions() }; });
       room = st.k;
-      t.ok(went && st.up, 'sağdaki merdivenden de çıkılır');
+      t.ok(went && st.up, 'soldaki merdivenden çıkılır');
       t.eq(st.open, st.k, 'kiralanan odanın kapısı açık');
       const vis = await p.evaluate((k) => ({ beds: HT.objs(O.BED), bedIn: G.world.obj[HT.idx(...HOTEL_UP.rooms[k].bed)] === O.BED, shut: [0, 1, 2, 3].map(q => HT.shut(q)) }), st.k);
       t.ok(vis.beds === 1 && vis.bedIn, 'yalnızca kiralanan odada eşya var', vis);

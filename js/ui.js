@@ -1274,8 +1274,8 @@ const UI = {
     });
     return (B.at = { k, cv, let4, w: S / (2 * k) });
   },
-  /* Radarın keşfedilmemiş kısmı: büyük haritadaki gibi taranmış eski kâğıt (desen dünyaya sabit, radar kayınca
-     taramalar da kayar); açılan yerin kıyısına yumuşak mürekkep gölgesi düşer */
+  /* Radarın keşfedilmemiş kısmı: büyük haritadaki gibi boş eski kâğıt (desen dünyaya sabit, radar kayınca kâğıt da
+     kayar); açılan yerin kıyısı elle boyanmış gibi düzensiz ve yumuşaktır (js/systems.js paintFog) */
   radarFog(c, tx, ty, span, z, C, R) {
     // görünen alanın tamamı keşfedildiyse (kasabalar, gezilmiş yerler) hiçbir şey çizilmez
     const M = G.reveal, cx0 = Math.max(0, Math.floor((tx - span / 2) / 4)), cy0 = Math.max(0, Math.floor((ty - span / 2) / 4));
@@ -1285,22 +1285,16 @@ const UI = {
     if (!any) return;
     // katman radarın yarı çözünürlüğünde (224 px): taramalar ince kalır, iş dörtte bire iner
     const F = this._rFog || (this._rFog = makeCanvas(224, 224)), f = F.getContext('2d');
-    const S = this._rFogS || (this._rFogS = makeCanvas(56, 56)), s = S.getContext('2d');
     const sx = (tx - span / 2) / 4, sy = (ty - span / 2) / 4, sw = span / 4;
-    // kıyı gölgesi: sisin küçük ve bulanık koyu kopyası
-    s.globalCompositeOperation = 'source-over'; s.clearRect(0, 0, 56, 56); s.imageSmoothingEnabled = true;
-    s.drawImage(G.fogCanvas, sx, sy, sw, sw, 3, 3, 50, 50);
-    s.globalCompositeOperation = 'source-in'; s.fillStyle = 'rgba(70,40,16,0.7)'; s.fillRect(0, 0, 56, 56);
     // taranmış kâğıt: sis maskesi desenle dolar (desen dünyaya sabit: radar kayınca taramalar da kayar)
     f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, 224, 224); f.imageSmoothingEnabled = true;
     f.drawImage(G.fogCanvas, sx, sy, sw, sw, C - R, C - R, 2 * R, 2 * R);
     f.globalCompositeOperation = 'source-in';
-    const pat = this._rFogP || (this._rFogP = f.createPattern(this.fogTex(), 'repeat')), k = 0.42, T = 192 * k;
+    const pat = this._rFogP || (this._rFogP = f.createPattern(this.fogTex(), 'repeat')), k = 0.42, T = 384 * k;
     if (pat.setTransform) pat.setTransform(new DOMMatrix([k, 0, 0, k, -((tx * z) % T), -((ty * z) % T)]));
     f.fillStyle = pat; f.fillRect(0, 0, 224, 224);
     f.globalCompositeOperation = 'source-over';
-    const sc = 2 * R / 50;
-    c.drawImage(S, C - R - 3 * sc - 3, C - R - 3 * sc - 3, 56 * sc + 6, 56 * sc + 6);
+    f.drawImage(G.fogEdge, sx, sy, sw, sw, C - R, C - R, 2 * R, 2 * R);   // açılan yerin kıyısı: kuruyan boyanın koyu kenarı
     c.drawImage(F, 0, 0, 224, 224);
   },
   drawBezel(c, C, R, edges) {
@@ -1787,42 +1781,42 @@ const UI = {
     c.fillStyle = '#2a1a0e'; c.font = 'italic 13px "IM Fell English", serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
     c.fillText(Tr`${miles} mil`, sx + bw / 2, sy - 7);
   },
-  /* Keşfedilmemiş alan: taranmış eski kâğıt; açılan yerlerin kıyısına mürekkep gölgesi düşer.
+  /* Keşfedilmemiş alan: boş eski kâğıt; açılan yerlerin kıyısı suluboya gibi düzensizdir, boya kenarda koyulaşır.
+     Örtü ve kıyısı hücre hücre G.paintFog'da hazırlanır (js/systems.js), burada büyütülür.
      Katman yalnızca görünüm değişince yeniden kurulur (sürükleme ve yakınlaştırma). */
   drawMapFog(c, ox, oy, mw, mh, w, h) {
     const d = this.mapDPR || 1, key = [ox, oy, mw, w, h, d].map(v => Math.round(v * 10)).join('|') + '|' + (G.fogVer || 0);
     const mk = (n) => this[n] || (this[n] = document.createElement('canvas'));
-    const L = mk('fogLayer'), A = mk('fogMask'), B = mk('fogBlur');
+    const L = mk('fogLayer');
     if (L._k !== key) {
       L._k = key;
-      for (const cv of [L, A]) if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
-      const a = A.getContext('2d');
-      a.setTransform(d, 0, 0, d, 0, 0); a.globalCompositeOperation = 'source-over'; a.clearRect(0, 0, w, h);
-      a.imageSmoothingEnabled = true; a.drawImage(G.fogCanvas, ox, oy, mw, mh);
-      a.globalCompositeOperation = 'source-in'; a.fillStyle = a.createPattern(this.fogTex(), 'repeat'); a.fillRect(0, 0, w, h);
-      a.globalCompositeOperation = 'source-over';
-      // gölge: sisin küçültülmüş (bulanık) koyu kopyası
-      const k = 6, bw = Math.ceil(w / k), bh = Math.ceil(h / k);
-      if (B.width !== bw || B.height !== bh) { B.width = bw; B.height = bh; }
-      const b = B.getContext('2d');
-      b.globalCompositeOperation = 'source-over'; b.clearRect(0, 0, bw, bh); b.imageSmoothingEnabled = true;
-      b.drawImage(G.fogCanvas, ox / k, oy / k, mw / k, mh / k);
-      b.globalCompositeOperation = 'source-in'; b.fillStyle = 'rgba(70,40,16,0.7)'; b.fillRect(0, 0, bw, bh);
+      if (L.width !== Math.round(w * d) || L.height !== Math.round(h * d)) { L.width = Math.round(w * d); L.height = Math.round(h * d); }
       const f = L.getContext('2d');
-      f.setTransform(d, 0, 0, d, 0, 0); f.clearRect(0, 0, w, h); f.imageSmoothingEnabled = true;
-      f.drawImage(B, -k * 1.5, -k * 1.5, w + k * 3, h + k * 3);
-      f.drawImage(A, 0, 0, w, h);
+      f.setTransform(d, 0, 0, d, 0, 0); f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, w, h);
+      f.imageSmoothingEnabled = true; f.imageSmoothingQuality = 'high';
+      f.drawImage(G.fogCanvas, ox, oy, mw, mh);
+      f.globalCompositeOperation = 'source-in';
+      const pat = f.createPattern(this.fogTex(), 'repeat');
+      if (pat.setTransform) pat.setTransform(new DOMMatrix([1, 0, 0, 1, ox % 384, oy % 384]));   // kâğıt haritayla birlikte kayar
+      f.fillStyle = pat; f.fillRect(0, 0, w, h);
+      f.globalCompositeOperation = 'source-over';
+      f.drawImage(G.fogEdge, ox, oy, mw, mh);
     }
     c.drawImage(L, 0, 0, w, h);
   },
   fogTex() {
     if (this._fogTex) return this._fogTex;
-    const n = 192, T = document.createElement('canvas'); T.width = T.height = n;
-    const t = T.getContext('2d'), R = new RNG(19);
-    t.fillStyle = '#c2a97c'; t.fillRect(0, 0, n, n);
-    for (let k = 0; k < 2400; k++) { const v = R.range(-1, 1); t.fillStyle = v > 0 ? `rgba(255,240,210,${(v * 0.14).toFixed(3)})` : `rgba(80,52,24,${(-v * 0.14).toFixed(3)})`; t.fillRect(R.range(0, n), R.range(0, n), R.range(1, 3), R.range(1, 3)); }
-    t.strokeStyle = 'rgba(96,64,32,0.17)'; t.lineWidth = 1;
-    for (let k = -n; k < n; k += 8) { t.beginPath(); t.moveTo(k, 0); t.lineTo(k + n, n); t.stroke(); }
+    // boş parşömen: iri lekeler, ince lifler ve benekler; kenarları birbirine oturur (her çizim dört yana da taşar)
+    const n = 384, T = document.createElement('canvas'); T.width = T.height = n;
+    const t = T.getContext('2d'), R = new RNG(19), wrap = (x, y, r, f) => { for (const dx of [-n, 0, n]) for (const dy of [-n, 0, n]) if (x + dx > -r && x + dx < n + r && y + dy > -r && y + dy < n + r) f(x + dx, y + dy); };
+    t.fillStyle = '#c9b088'; t.fillRect(0, 0, n, n);
+    for (let k = 0; k < 46; k++) {
+      const r = R.range(26, 92), dark = R.range(0, 1) > 0.5, a = R.range(0.05, 0.13);
+      wrap(R.range(0, n), R.range(0, n), r, (x, y) => { const g = t.createRadialGradient(x, y, 0, x, y, r), c = dark ? '112,76,38' : '250,234,200'; g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(1, `rgba(${c},0)`); t.fillStyle = g; t.fillRect(x - r, y - r, 2 * r, 2 * r); });
+    }
+    t.lineWidth = 1;
+    for (let k = 0; k < 190; k++) { const a = R.range(0, TAU), l = R.range(5, 20), v = R.range(0.03, 0.1), up = R.range(0, 1) > 0.45; wrap(R.range(0, n), R.range(0, n), 22, (x, y) => { t.strokeStyle = up ? `rgba(255,244,216,${v})` : `rgba(84,54,26,${v})`; t.beginPath(); t.moveTo(x, y); t.quadraticCurveTo(x + Math.cos(a + 0.4) * l * 0.5, y + Math.sin(a + 0.4) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l); t.stroke(); }); }
+    for (let k = 0; k < 5200; k++) { const v = R.range(-1, 1); t.fillStyle = v > 0 ? `rgba(255,240,210,${(v * 0.12).toFixed(3)})` : `rgba(80,52,24,${(-v * 0.12).toFixed(3)})`; t.fillRect(R.range(0, n), R.range(0, n), R.range(1, 2.2), R.range(1, 2.2)); }
     return (this._fogTex = T);
   },
   weatherName() {
@@ -3041,6 +3035,7 @@ const UI = {
           if (s === 'rob' || s === 'robbank') { if (!z) crime.push(...this.svcItems(b, s)); }
           else svcIt.push(...this.svcItems(b, s));
         }
+        if (b.type !== 'sheriff' && !svc.includes('property') && G.deedAt(b)) svcIt.push({ icon: '📜', label: Tr('Tapu İşleri'), right: '', fn: () => this.openDeeds(b) });   // şerifi de olmayan kasabada
         if (G.goodsAt(b).length) trade.push({ icon: '📦', label: G.bizOf(b) ? Tr('Depodan Mal Al') : Tr('Toptan Mal Al'), fn: () => this.openGoods(b) });
         else if (!z && G.cratesNear(b).some(c => G.goodsBuyer(b, c.g))) trade.push({ icon: '📦', label: Tr('Toptan Mal Sat'), fn: () => this.openGoods(b) });
         const cn = G.conAt(b);
@@ -3092,9 +3087,16 @@ const UI = {
         else it.push({ icon: '🔑', label: Tr('Oda Kirala'), right: G.bizOf(b) ? Tr('Ücretsiz') : fmtMoney(SVC.room * G.priceMul(true)), fn: () => G.rentRoom(b) });
         break;
       }
-      case 'bath': it.push({ icon: '🛁', label: Tr('Sıcak Banyo'), right: fmtMoney(SVC.bath), fn: () => { if (G.spend(SVC.bath)) { this.closeAll(); Juice.act(P, 'rinse'); P.clean = 100; P.warmBuff = 60; this.feed(Tr('🛁 Tertemiz oldun. Kokun bile değişti.')); G.advanceClock(30); } } }); break;
+      case 'bath':
+        if (downPlan(b)) {   // otel: banyolar bodrumda (js/hotel.js)
+          const k = G.bathRoom(b);
+          it.push({ icon: '🛁', label: k >= 0 ? Tr`Banyon: ${k + 1} Numara` : Tr('Banyo Tut'), right: k >= 0 ? Tr('Bodrumda') : G.bizOf(b) ? Tr('Ücretsiz') : fmtMoney(SVC.bath), fn: () => { if (G.rentBath(b)) this.closeAll(); } });
+          break;
+        }
+        it.push({ icon: '🛁', label: Tr('Sıcak Banyo'), right: fmtMoney(SVC.bath), fn: () => { if (G.spend(SVC.bath)) { this.closeAll(); Juice.act(P, 'rinse'); P.clean = 100; P.warmBuff = 60; this.feed(Tr('🛁 Tertemiz oldun. Kokun bile değişti.')); G.advanceClock(30); } } }); break;
       case 'heal': { const c = SVC.heal * (G.hasPerk('saint') ? 0.5 : 1) * G.taleHeal(); it.push({ icon: '✚', label: Tr('Tedavi Ol (Sağlık, hastalık, zehir)'), right: fmtMoney(c), fn: () => { if (G.taleCover(c) || G.spend(c)) { P.hp = P.maxHp; P.sick = 0; P.poison = 0; this.feed(Tr('✚ Doktor seni muayene edip tedavi etti.')); G.advanceClock(30); } } }); break; }
       case 'bounty':
+        if (G.deedAt(b)) it.push({ icon: '📜', label: Tr('Tapu İşleri'), right: '', fn: () => this.openDeeds(b) });   // tapu dairesi olmayan kasabada şerif bakar
         // aranırken masada teslim olunur (ceza ya da hapis); aranmıyorsan başındaki ödül doğrudan ödenir
         if (G.law.level > 0 && G.suspect()) it.push({ icon: '⚖', label: Tr('Teslim Ol'), right: fmtMoney(G.law.bounty + (G.law.maskBounty || 0)), fn: () => G.turnIn(b) });
         else if (G.law.bounty > 0) it.push({ icon: '⚖', label: Tr('Başındaki Ödülü Öde'), right: fmtMoney(G.law.bounty), fn: () => G.payBounty() });
@@ -3136,8 +3138,7 @@ const UI = {
       case 'pray': it.push({ icon: '✝', label: Tr('Dua Et'), fn: () => { const k = 'pray'; if (G.dailyTalk[k]) { this.feed(Tr('Bugün zaten dua ettin.')); return; } G.dailyTalk[k] = 1; P.energy = Math.min(100, P.energy + 8); P.deCore = Math.min(100, P.deCore + 20); G.addHonor(0.5); this.feed(Tr('İçin huzurla doldu.')); G.advanceClock(20); } }); break;
       case 'property': it.push({ icon: '📜', label: Tr('Satılık Mülkler'), fn: () => this.openLand() }); it.push({ icon: '🏪', label: Tr('Satılık İşletmeler ve Arsalar'), fn: () => this.openBizMarket(b) });
         { const mb = b.town === 'stclement' && G.mansionB(); if (mb) it.push({ icon: '🏛', label: G.estate ? Tr`${mb.name} (senin)` : Tr`Satılık: ${mb.name}`, right: G.estate ? '' : fmtMoney(G.mansionPrice()), fn: () => this.openMansion(mb) }); }
-        it.push({ icon: '📜', label: Tr('Arazi Tapusu Al'), right: fmtMoney(DEED_PRICE), fn: () => G.buyDeed() });
-        for (const h of G.homes.filter(x => !x.legal)) it.push({ icon: '⚖', label: Tr`Tapuya Bağla: ${G.homeName(h)}${h.sealed ? Tr(' (mühürlü)') : h.notice ? Tr(' (ihbarlı)') : ''}`, right: fmtMoney(G.homeLegalPrice(h)), fn: () => { if (G.homeLegalize(h)) this.pop(); } });
+        it.push(...this.deedItems());
         break;
       case 'barber': it.push({ icon: '💈', label: Tr('Tıraş Ol / Saç Kestir'), right: fmtMoney(SVC.barber), fn: () => this.openBarber() }); break;
       case 'work':
@@ -3149,6 +3150,16 @@ const UI = {
         break;
     }
     return it;
+  },
+  /* Tapu satırları: arazi tapusu al, kaçak yapıları tapuya bağla (js/homestead.js) */
+  deedItems() {
+    const it = [{ icon: '📜', label: Tr('Arazi Tapusu Al'), right: fmtMoney(DEED_PRICE), fn: () => G.buyDeed() }];
+    for (const h of G.homes.filter(x => !x.legal)) it.push({ icon: '⚖', label: Tr`Tapuya Bağla: ${G.homeName(h)}${h.sealed ? Tr(' (mühürlü)') : h.notice ? Tr(' (ihbarlı)') : ''}`, right: fmtMoney(G.homeLegalPrice(h)), fn: () => { if (G.homeLegalize(h)) this.pop(); } });
+    return it;
+  },
+  openDeeds(b) {
+    if (G.law.level > 0) { this.feed(Tr('Aranırken kimse sana tapu vermez.'), 'warn'); return; }
+    this.menu({ title: Tr('Tapu İşleri'), cls: 'small', sub: () => Tr`${b.name} · Cüzdan: ${fmtMoney(G.player.money)}`, build: () => this.deedItems() });
   },
   /* ---- Dükkân ekranı (al / sat) ----
      Solda liste: simge, ad, sende kaç tane var, fiyat (paran yetmiyorsa kırmızı); odaktaki satırın sağında eylem etiketi
@@ -4709,11 +4720,11 @@ function radarSegs(pts) {
   }
   return S;
 }
-const RADAR_B = new Set(['general', 'saloon', 'sheriff', 'doctor', 'gunsmith', 'butcher', 'stable', 'hotel', 'station', 'bank', 'mine', 'lumber', 'docks', 'ranch', 'cabin', 'hermit', 'property', 'fence', 'bakery', 'smith', 'pharmacy', 'gambling', 'brewery', 'mill', 'county', 'post', 'warehouse', 'cantina', 'mansion', 'club']);
+const RADAR_B = new Set(['general', 'land', 'saloon', 'sheriff', 'doctor', 'gunsmith', 'butcher', 'stable', 'hotel', 'station', 'bank', 'mine', 'lumber', 'docks', 'ranch', 'cabin', 'hermit', 'property', 'fence', 'bakery', 'smith', 'pharmacy', 'gambling', 'brewery', 'mill', 'county', 'post', 'warehouse', 'cantina', 'mansion', 'club']);
 /* Harita açıklamaları: [simge, ad]; MAP_LEGEND_B: simgenin bina türleri */
-const mapLegend = () => [['store', Tr('Mağaza')], ['glass', Tr('Saloon')], ['star', Tr('Şerif')], ['cross', Tr('Doktor')], ['gun', Tr('Silahçı')], ['horseshoe', Tr('Ahır')], ['bed', Tr('Otel')], ['train', Tr('İstasyon')], ['bank', Tr('Banka')], ['house', Tr('Mülk')], ['pick', Tr('İş')], ['derrick', Tr('Petrol')], ['tent', Tr('Haydut Kampı')], ['eye', Tr('Önemli Yer')], ['paw', Tr('Efsane')], ['question', Tr('Söylenti')], ['waypoint', Tr('Hedef')]];
+const mapLegend = () => [['store', Tr('Mağaza')], ['glass', Tr('Saloon')], ['star', Tr('Şerif')], ['cross', Tr('Doktor')], ['gun', Tr('Silahçı')], ['horseshoe', Tr('Ahır')], ['bed', Tr('Otel')], ['train', Tr('İstasyon')], ['bank', Tr('Banka')], ['scroll', Tr('Tapu ve İlçe')], ['house', Tr('Mülk')], ['pick', Tr('İş')], ['derrick', Tr('Petrol')], ['tent', Tr('Haydut Kampı')], ['eye', Tr('Önemli Yer')], ['paw', Tr('Efsane')], ['question', Tr('Söylenti')], ['waypoint', Tr('Hedef')]];
 const MAP_PINS = 24;   // haritaya konabilecek en çok işaret
-const MAP_LEGEND_B = { store: ['general'], glass: ['saloon', 'cantina', 'gambling'], star: ['sheriff'], cross: ['doctor', 'pharmacy'], gun: ['gunsmith'], horseshoe: ['stable'], bed: ['hotel'], train: ['station'], bank: ['bank'], pick: ['mine', 'smith', 'lumber'] };
+const MAP_LEGEND_B = { store: ['general'], glass: ['saloon', 'cantina', 'gambling'], star: ['sheriff'], cross: ['doctor', 'pharmacy'], gun: ['gunsmith'], horseshoe: ['stable'], bed: ['hotel'], train: ['station'], bank: ['bank'], scroll: ['land', 'county'], pick: ['mine', 'smith', 'lumber'] };
 const BICON = { general: 'store', saloon: 'glass', sheriff: 'star', doctor: 'cross', gunsmith: 'gun', butcher: 'cleaver', stable: 'horseshoe', hotel: 'bed', bank: 'bank', station: 'train', church: 'church', land: 'scroll', barber: 'barber', tailor: 'scissors', fence: 'bag', mine: 'pick', lumber: 'axe', docks: 'anchor', ranch: 'wheat', cabin: 'fox', hermit: 'hut', property: 'house', bakery: 'wheat', smith: 'pick', pharmacy: 'cross', laundry: 'drop', gambling: 'glass', brewery: 'mug', mill: 'windmill', county: 'scroll', post: 'scroll', warehouse: 'bag', cantina: 'glass', mansion: 'house', club: 'cards' };
 const PICON = { hideout: 'tent', railcamp: 'train', trappercamp: 'fox', fathercabin: 'hut', camp: 'tent', farm: 'wheat', property: 'house', home: 'hut', crater: 'crater', sequoia: 'tree', ruins: 'ruins', ghost: 'ghost', mine: 'mine', hotspring: 'spring', dino: 'bones', hanging: 'gallows', wreck: 'wheel', lighthouse: 'lighthouse', hermit: 'hut', trapper: 'fox', battlefield: 'swords', fortruin: 'fort', windmill: 'windmill', oasis: 'palm', lookout: 'eye', cave: 'paw', graveyard: 'grave', shipwreck: 'anchor', arch: 'arch' };
 const TIPS = [

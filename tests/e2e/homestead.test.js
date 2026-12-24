@@ -53,7 +53,7 @@ module.exports = {
       });
       t.ok(r.warned, 'kasabada uyarı ve kırmızı önizleme');
       t.eq(r.spot, await p.evaluate(() => [S1[0], S1[1]]), 'oyuncunun durduğu yer araziyi belirler');
-      t.eq(r.labels.length, 8, 'üç yapı ve kendi tasarımın × tapulu/kaçak', r.labels);
+      t.eq(r.labels.length, 9, 'üç yapı ve kendi tasarımın × tapulu/kaçak; tapu yokken "Tapu Nereden Alınır?"', r.labels);
       t.eq(r.labels.filter(l => /Kendi Tasarımın/.test(l)).length, 2, 'kendi tasarımın tapulu ve kaçak');
       t.ok(r.preview, 'sarı önizleme');
     });
@@ -163,6 +163,24 @@ module.exports = {
       t.ok(r.notice, 'ihbar'); t.ok(r.sealed && !r.open, 'mühürlenir, kapı kapanır');
       t.ok(r.door.some(a => /Mühürlü/.test(a)), 'mühürlü kapı', r.door);
       t.ok(r.item, 'tapuya bağlama seçeneği'); t.eq(r.paid, r.deed + r.fine, 'tapu + ceza'); t.eq(r.fine, 25, 'ceza ürün değil, tapu fiyatından ayrı ($25)'); t.ok(r.legal && r.unsealed && r.open2, 'yasallaştı');
+    });
+    await t.step('tapu yeri bulunur: tapu dairesi haritada, her kasabada tapu işi görülür, kapıdaki menü en yakınını işaretler', async () => {
+      const r = await p.evaluate(() => {
+        const W = G.world, P = G.player, o = {};
+        o.map = ['land', 'county'].every(k => RADAR_B.has(k) && MAP_LEGEND_B.scroll.includes(k));
+        o.none = W.towns.filter(t => !t.ghost && W.buildings.filter(b => b.town === t.id && G.deedAt(b)).length < 1).map(t => t.id);
+        const gn = W.buildings.find(b => b.type === 'general' && G.deedAt(b)); UI.openBuilding(gn); o.gen = TH.menuLabels(); UI.closeAll();
+        const sh = W.buildings.find(b => b.type === 'sheriff' && G.deedAt(b)), hq = W.buildings.find(b => b.type === 'sheriff' && b.town === 'harlow');
+        o.sheriff = !!sh && UI.svcItems(sh, 'bounty').some(i => i.label === Tr('Tapu İşleri')); o.harlow = UI.svcItems(hq, 'bounty').some(i => i.label === Tr('Tapu İşleri'));
+        // kaçak yapının menüsü en yakın tapu yerini hedef yapar; şerifte tapuya bağlanır
+        H2.legal = false; P.money = 200; TH.goto(B2.door.x, B2.door.y + 10); G.setWaypoint(null); UI.openHome(H2); TH.clickItem(/Tapuya Bağla: En Yakın/);
+        const N = G.deedNear(); o.way = !!G.waypoint && dist(G.waypoint.x, G.waypoint.y, N.b.door.x, N.b.door.y) < 2; o.near = N.n; G.setWaypoint(null);
+        UI.closeAll(); UI.openDeeds(sh); o.items = TH.menuLabels(); TH.clickItem(/^Tapuya Bağla/); o.legal = H2.legal; UI.closeAll();
+        return o;
+      });
+      t.ok(r.map, 'tapu dairesi ve ilçe binası haritada'); t.eq(r.none, [], 'her kasabada bir tapu yeri var');
+      t.eq([r.sheriff, r.harlow], [true, false], 'tapu dairesi olmayan kasabada şerif bakar'); t.ok(r.gen.includes('Tapu İşleri'), 'şerifi olmayan kasabada mağaza bakar', r.gen); t.ok(r.way, 'en yakın yer hedef olur', r);
+      t.ok(r.legal, 'şerif ofisinde tapuya bağlanır', r.items);
     });
     await t.step('iç tasarımlar farklıdır; kayıt/yükleme yapıları, ekleri ve tasarımı korur', async () => {
       const r = await p.evaluate(async () => {

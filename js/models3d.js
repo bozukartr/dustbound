@@ -2612,9 +2612,18 @@
     },
     tub(m, x, z) {
       m.set({ mat: MAT.SOLID, flags: 0, bone: 0 });
-      m.push(M4.mul(M4.translate(x, 0, z), M4.scale(1.6, 1, 1)));
-      m.cyl(0, 0, 0, 5, 6, C('#9aa0a6'), { seg: 14, topCol: C('#7aa8c0') });
+      // ayaklı emaye küvet: içi boş, kıvrık pirinç kenarlı, sıcak köpüklü suyla dolu; başında pirinç musluk
+      const en = C('#dcd8cc'), wat = C('#6fa6b8'), K = 1.62;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(x + sx * 5.6, 0.7, z + sz * 3, 0.7, 0.7, 0.7, BRASS);
+      m.push(M4.mul(M4.translate(x, 0, z), M4.scale(K, 1, 1)));
+      m.cyl(0, 1.1, 0, 4.3, 7, en, { seg: 18, r2: 5.5, top: false, bottom: true });
+      m.cyl(0, 6.3, 0, 5.1, 1.8, shade(en, -0.16), { seg: 18, r2: 5.3, top: false });
+      m.cyl(0, 6.2, 0, 5.15, 0.15, wat, { seg: 18, topCol: wat });
       m.pop();
+      const rim = (i) => [x + Math.cos(i / 18 * Math.PI * 2) * 5.5 * K, 8.1, z + Math.sin(i / 18 * Math.PI * 2) * 5.5];
+      for (let i = 0; i < 18; i++) m.tube(rim(i), rim(i + 1), 0.55, 0.55, shade(en, 0.1), { seg: 5, caps: false });
+      for (const [fx, fz, r] of [[-3.6, -3, 1.3], [-1.4, -3.5, 1], [2.6, 3, 1.4], [4.4, 2.2, 1], [0.6, 3.6, 0.9], [5.4, -1.8, 1.1]]) m.ell(x + fx, 6.4, z + fz, r, 0.55, r * 0.8, C('#f2f4f2'), { nu: 7, nv: 4 });
+      m.tube([x, 7.5, z - 5.7], [x, 11, z - 5.7], 0.4, 0.4, BRASS, { seg: 6 }); m.tube([x, 11, z - 5.7], [x, 10.3, z - 3.4], 0.4, 0.34, BRASS, { seg: 6 });
     },
     mannequin(m, x, z, rng) {
       m.set({ mat: MAT.SOLID, flags: 0, bone: 0 });

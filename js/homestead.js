@@ -99,7 +99,7 @@ const HomeSystems = {
     this.homePoi(h);
     Audio_.ui('cash');
     UI.toast(Tr('İnşaat Başladı'), Tr`${this.homeName(h)} ${days} gün içinde bitecek. Yanında çalışırsan daha çabuk biter.`, 'ok');
-    if (!legal) this.hintOnce('illegal_home', Tr('Tapusuz bir yapı kuruyorsun. İhbar edilirse <b>3 gün içinde</b> tapu dairesinde ya da ilçe binasında tapuya bağlamazsan yapın <b>mühürlenir</b>. Kasabalardan uzak yapılar daha geç fark edilir.'), 10);
+    if (!legal) this.hintOnce('illegal_home', Tr('Tapusuz bir yapı kuruyorsun. İhbar edilirse <b>3 gün içinde</b> tapuya bağlamazsan yapın <b>mühürlenir</b>. Tapu işine tapu dairesi ve ilçe binası, ikisi de olmayan kasabada şerif, banka ya da mağaza bakar; yapının kapısındaki menü en yakınını haritada gösterir.'), 10);
     return true;
   },
   homeAddon(h, k) {
@@ -155,7 +155,7 @@ const HomeSystems = {
           const p = d < 2400 ? 0.07 : d < 4000 ? 0.035 : 0.012;
           if (chance(p)) {
             h.notice = this.day + 3;
-            UI.toast(Tr('Kaçak Yapı İhbarı'), Tr`Biri tapusuz ${this.homeName(h)} yapını ilçeye bildirdi. 3 gün içinde tapu dairesinde ya da ilçe binasında tapuya bağlamazsan mühürlenecek.`, 'wanted');
+            UI.toast(Tr('Kaçak Yapı İhbarı'), Tr`Biri tapusuz ${this.homeName(h)} yapını ilçeye bildirdi. 3 gün içinde tapuya bağlamazsan mühürlenecek. En yakın yer: ${(this.deedNear(cx, cy) || { n: '' }).n}.`, 'wanted');
           }
         }
       }
@@ -169,6 +169,30 @@ const HomeSystems = {
     h.legal = true; h.notice = 0; h.sealed = false;
     Audio_.ui('cash');
     UI.toast(Tr('Tapu Alındı'), Tr`${this.homeName(h)} artık yasal olarak senin.`, 'ok');
+    return true;
+  },
+  /* Tapu işi görülen bina mı: tapu dairesi, ilçe binası; ikisi de olmayan kasabada şerif ofisi (şerif de yoksa banka, yoksa mağaza) */
+  deedAt(b) {
+    if (!b || b.shut) return false;
+    if (b.type === 'land' || b.type === 'county') return true;
+    const k = ['sheriff', 'bank', 'general'].indexOf(b.type);
+    if (k < 0 || !b.town) return false;
+    const up = ['land', 'county', 'sheriff', 'bank', 'general'].slice(0, 2 + k);
+    return !this.world.buildings.some(q => q.town === b.town && !q.shut && (up.includes(q.type) || q.type === b.type && q.id < b.id));
+  },
+  /* Bu noktaya en yakın tapu yeri ve kasabasının adı */
+  deedNear(x = this.player.x, y = this.player.y) {
+    let b = null, d = 1e18;
+    for (const q of this.world.buildings) if (q.town && dist2(x, y, q.door.x, q.door.y) < d && this.deedAt(q)) { const e = dist2(x, y, q.door.x, q.door.y); if (e < d) { d = e; b = q; } }
+    const t = b && this.world.towns.find(q => q.id === b.town);
+    return b ? { b, n: b.name, town: t ? t.n : '' } : null;
+  },
+  /* En yakın tapu yerini haritada hedef yap */
+  deedWay() {
+    const N = this.deedNear();
+    if (!N) return false;
+    this.setWaypoint(N.b.door.x, N.b.door.y, N.n);
+    UI.feed(Tr`📜 En yakın tapu yeri: ${N.n}. Haritada işaretlendi.`);
     return true;
   },
   buyDeed() {
@@ -426,7 +450,7 @@ const HomeSystems = {
   homeFurn(b, o) {
     const h = this.homeOf(b), P = this.player, U = UI;
     const ok = h && h.done && !h.sealed;
-    const sealed = label => ({ label, acts: [{ n: Tr('Mühürlü'), fn: () => UI.feed(Tr('Yapın mühürlü. Önce tapuya bağlamalısın.'), 'warn') }] });
+    const sealed = label => ({ label, acts: [{ n: Tr('Mühürlü'), fn: () => UI.feed(Tr('Yapın mühürlü. Önce tapuya bağlamalısın.'), 'warn') }, { n: Tr('Tapu Nereden Alınır?'), fn: () => this.deedWay() }] });
     switch (o) {
       case O.BED: return ok ? { label: Tr('Yatağın'), acts: [{ n: Tr('Uyu'), fn: () => U.openSleep('home') }, { n: Tr('Oyunu Kaydet'), fn: () => this.saveGame() }] } : sealed(Tr('Yatak'));
       case O.STOVE: return ok ? { label: Tr('Ocak'), acts: [{ n: Tr('Yemek Pişir'), fn: () => U.openCook() }] } : undefined;
@@ -1347,6 +1371,8 @@ Object.assign(UI, {
       onClose: () => { G.homePreview = null; },
       build: () => {
         const it = [], deed = P.has('land_deed');
+        if (!deed) it.push({ icon: '📜', label: Tr('Tapu Nereden Alınır?'), right: fmtMoney(DEED_PRICE), close: true, fn: () => { this.closeAll(); G.deedWay(); },
+          side: (() => { const N = G.deedNear(); return `<div class="ps-t">${Tr('Arazi Tapusu')}</div><div class="ps-d">${Tr('Tapu işlerine tapu dairesi ve ilçe binası bakar; ikisi de olmayan kasabada şerif, banka ya da mağaza. İçeride Tapu İşleri satırını seç.')}</div>${N ? `<div class="ps-e">${Tr`En yakın: ${N.n}`}</div>` : ''}`; })() });
         for (const legal of [true, false]) {
           it.push({ header: legal ? Tr('Tapulu (yasal)') : Tr('Kaçak (tapusuz)') });
           for (const k of Object.keys(HOME_TYPES)) {
@@ -1382,7 +1408,8 @@ Object.assign(UI, {
         const adds = h.addons.map(a => `${HOME_ADDONS[a.k].n}${a.done ? '' : ` (%${G.homePct(a)})`}`).join(', ') || Tr('yok');
         it.push({ html: `<div class="biz-card"><div><b>${Tr`Durum:`}</b> ${st}</div><div><b>${Tr`İnşaat:`}</b> ${h.done ? Tr('tamamlandı') : `%${G.homePct(h)} · ${Tr`${Math.max(0, Math.ceil(h.need - h.work))} gün kaldı`}`}</div><div><b>${Tr`Ekler:`}</b> ${adds}</div>${h.tier ? `<div><b>${Tr`Tasarım:`}</b> ${BUILD_TIERS[h.tier].n}</div>` : ''}</div>` });
         if (job && !h.sealed) it.push({ icon: '🔨', label: Tr('Şantiyede Çalış (2 saat)'), right: `%${G.homePct(job)}`, fn: () => { G.homeWork(h); } });
-        if (!h.legal) it.push({ icon: '📜', label: Tr('Tapuya bağlamak için tapu dairesine ya da ilçe binasına git'), right: fmtMoney(G.homeLegalPrice(h)), disabled: true, why: '' });
+        if (!h.legal) it.push({ icon: '📜', label: Tr('Tapuya Bağla: En Yakın Yeri Haritada Göster'), right: fmtMoney(G.homeLegalPrice(h)), close: true, fn: () => { this.closeAll(); G.deedWay(); },
+          side: (() => { const N = G.deedNear(); return `<div class="ps-t">${Tr('Tapuya Bağla')}</div><div class="ps-d">${Tr('Tapu işlerine tapu dairesi ve ilçe binası bakar; ikisi de olmayan kasabada şerif, banka ya da mağaza. İçeride Tapu İşleri satırını seç.')}</div>${N ? `<div class="ps-e">${Tr`En yakın: ${N.n}`}</div>` : ''}`; })() });
         if (h.done && !h.sealed) it.push({ icon: '🛋️', label: Tr('Evi Düzenle'), right: '', disabled: true, why: Tr`Evin içinde ${Input.glyph('camp')} tuşuna bas ya da bir eşyanın seçeneklerinden Evi Düzenle'yi seç.` });
         if (h.done && !h.sealed) it.push({ icon: '🏠', label: Tr('Evin Dışını Tasarla'), right: Tr('m² ile'), close: true, fn: () => { this.closeAll(); G.homeExtStart(h); },
           side: `<div class="ps-t">${Tr('Evin Dışını Tasarla')}</div><div class="ps-d">${Tr`Boyunu, iç döşemesini, cephesini, çatısını, pervazını ve verandasını seç. Fiyat metrekareyle; ustalar saatler ya da günler içinde bitirir. Evin önünde ${Input.glyph('camp')} tuşu da açar.`}</div>` });

@@ -196,13 +196,21 @@
     const roofMat = HX ? ROOF_MAT[HX.ro] || MAT.SHINGLE : MAT.SHINGLE;
     const S = STD[type] || [['plank', '#7a5a3a'], ['paper', '#8a7058']];
     const enter = b.enter, cel = enter && b.floor === -1;   // harabenin mahzeni (js/ruins.js): taş döşeme ve duvar, kapı ve pencere yok
-    const flMat = cel ? MAT.STONE : FLOORMAT[S[0][0]] || MAT.FLOOR, flC = cel ? C('#4e4842') : C(S[0][1]);
-    const inMat = cel ? MAT.STONE : WALLMAT[S[1][0]] || MAT.PAPER, inC = cel ? C('#625a52') : C(S[1][1]);
+    const spa = cel && type === 'hotel';   // otelin bodrumu: banyolar (js/world.js HOTEL_DOWN); taş döşeme, badanalı duvar
+    const flMat = cel ? MAT.STONE : FLOORMAT[S[0][0]] || MAT.FLOOR, flC = cel ? C(spa ? '#7a746a' : '#4e4842') : C(S[0][1]);
+    const inMat = spa ? MAT.PLASTER : cel ? MAT.STONE : WALLMAT[S[1][0]] || MAT.PAPER, inC = cel ? C(spa ? '#a39a88' : '#625a52') : C(S[1][1]);
     const capC = shade(wallC, -0.55);
     // temel ve iç döşeme
     m.set({ mat: MAT.STONE, flags: 0, param: 0, wind: 0, bone: 0 });
-    m.box(X0 + Wd / 2, -0.4, Z0 + Hd / 2, Wd / 2 + 0.6, 0.6, Hd / 2 + 0.6, C('#6a645c'));
-    if (enter) { m.set({ mat: flMat }); m.box(X0 + Wd / 2, 0.2, Z0 + 15 + (Hd - 19) / 2, Wd / 2 - 5, 0.2, (Hd - 19) / 2, flC); }
+    // otelin lobisinde bodruma inen merdivenin boşluğu: döşeme ve temel orada açılır (zemini js/view3d.js stairPit deler)
+    const PIT = enter && !b.floor && typeof downPlan === 'function' && downPlan(b) ? [X1 - STAIR.U1, X1 - STAIR.FL, Z0 + STAIR.LAND, Z0 + STAIR.V1] : null;
+    const slabAt = (x0, x1, z0, z1, y, hy, col) => {
+      const put = (a, c, e, f) => { if (c - a > 0.05 && f - e > 0.05) m.box((a + c) / 2, y, (e + f) / 2, (c - a) / 2, hy, (f - e) / 2, col); };
+      if (!PIT) { put(x0, x1, z0, z1); return; }
+      put(x0, PIT[0], z0, z1); put(PIT[1], x1, z0, z1); put(PIT[0], PIT[1], z0, PIT[2]); put(PIT[0], PIT[1], PIT[3], z1);
+    };
+    slabAt(X0 - 0.6, X1 + 0.6, Z0 - 0.6, Z1 + 0.6, -0.4, 0.6, C('#6a645c'));
+    if (enter) { m.set({ mat: flMat }); slabAt(X0 + 5, X1 - 5, Z0 + 15, Z1 - 4, 0.2, 0.2, flC); }
     // duvar parçası: [u0,u1] boyunca, dış ve iç kat ayrı malzeme
     const wallBox = (x0, x1, z0, z1, y0, y1, mat, col, flags, param, top) => {
       if (x1 - x0 < 0.05 || z1 - z0 < 0.05 || y1 - y0 < 0.05) return;
@@ -437,7 +445,19 @@
     }
     // merdiven (js/world.js STAIR) iki katta da aynı; üst kattayken döşeme kolun boşluğu dışında her yeri örter
     if (UPP) {
-      for (const lx of UPP.stairs) stairCore(m, lx === 1, X0, X1, Z0, flC);
+      for (const left of [true, false]) {
+        const SA = stairAt(b, left);
+        if (!SA) continue;
+        const pit = SA.lo === -1 && !b.floor;   // lobiden bodruma: aynı merdiven, bir kat aşağıda
+        if (pit) m.push(M4.translate(0, -STAIR.H, 0));
+        stairCore(m, left, X0, X1, Z0, flC);
+        if (pit) {   // boşluğun lobi ve koridor yanındaki duvarları
+          const xa = X1 - STAIR.U1, xb = X1 - STAIR.FL, za = Z0 + STAIR.LAND, zb = Z0 + STAIR.V1, wc = C('#7d7466');
+          m.set({ mat: MAT.STONE, flags: 0, param: 0 });
+          m.box(xa - 0.4, STAIR.H / 2 - 0.3, (za + zb) / 2, 0.4, STAIR.H / 2, (zb - za) / 2, wc); m.box((xa + xb) / 2, STAIR.H / 2 - 0.3, zb + 0.4, (xb - xa) / 2 + 0.8, STAIR.H / 2, 0.4, wc);
+          m.pop();
+        }
+      }
       if (up) {
         const L = UPP.stairs.includes(1), R = UPP.stairs.includes(b.w - 2), S = STAIR, zi0 = Z0 + 15.5, zi1 = Z1 - 4;
         m.set({ mat: flMat, flags: 0, param: 0 });
@@ -464,7 +484,7 @@
       // oyuncunun evi (js/homestead.js): kasalı kapılar ve yapımı süren bölmelerin iskeleti (kesitte duvarlarla alçalır)
       for (const [lx, ly, v] of typeof floorDoors === 'function' ? floorDoors(b) : []) homeDoor3D(m, X0 + lx * 16, Z0 + ly * 16, v);
       for (const r of typeof floorFrames === 'function' ? floorFrames(b) : []) homeFrame3D(m, X0 + r.x * 16, Z0 + r.y * 16, r.v, Hw);
-      if (up && typeof hotelShut === 'function') {
+      if ((up || spa) && typeof hotelShut === 'function') {
         m.set({ mat: MAT.PLANKH, flags: F.NOSHADOW, param: 0 });
         for (const [x, y, w, h] of hotelShut(b)) { m.box(X0 + x + w / 2, FH + 6.5, Z0 + y + h / 2, w / 2, 0.45, h / 2, C('#1c130d')); extra.shut = (extra.shut || 0) + 1; }
         m.set({ flags: 0 });
@@ -667,7 +687,7 @@
       case O.SADDLE: FURN.saddle(m, x, z); break;
       case O.STAIRS: case O.STAIRSD: break;   // merdiven şeridin bütünüyle bir kez kurulur (stairCore)
       case O.RDOOR: {
-        const UP = typeof upPlan === 'function' ? upPlan(b) : null, k = UP ? UP.rooms.findIndex(R => R.door[0] === lx && R.door[1] === ly) : -1;
+        const UP = typeof planNow === 'function' ? planNow(b) : null, k = UP ? UP.rooms.findIndex(R => R.door[0] === lx && R.door[1] === ly) : -1;
         if (k >= 0) FURN.roomDoor(m, x, z, roomOpen(b, k), UP.rooms[k].side === 2, b.type === 'hotel');
         break;
       }
@@ -815,12 +835,13 @@
     // bar arkası: barın üstündeki arka duvarda raflar ve şişeler
     if (barRow <= 3) for (let x = barX0; x <= barX1; x += 16) FURN.backbar(m, x, wallZ, rng, ruin);
     if (ruin) { ruinDecor(m, b, at, X0, Z0, Hw, rng, cel); return; }   // harabede tablo yok: toz, kum, enkaz, örümcek ağı
+    if (cel) return;   // otelin bodrumu: çıplak duvar
     // arka duvar süsleri: çerçeveler ve aplik (boş yerlerde)
     const frames = Math.max(1, Math.floor(b.w / 4));
     for (let k = 0; k < frames; k++) {
       const x = X0 + (k + 0.5 + (rng() - 0.5) * 0.3) * b.w * 16 / frames;
       if (x < X0 + 14 || x > X0 + b.w * 16 - 14 || busyX.some(q => Math.abs(q - x) < 14) || (barRow <= 3 && x > barX0 - 10 && x < barX1 + 10)) continue;
-      if (UPs && ((UPs.stairs.includes(1) && x < X0 + 40) || (UPs.stairs.includes(b.w - 2) && x > X0 + b.w * 16 - 40))) continue;   // merdivenin sahanlığı
+      if (UPs && ((stairAt(b, true) && x < X0 + 40) || (stairAt(b, false) && x > X0 + b.w * 16 - 40))) continue;   // merdivenin sahanlığı
       const fc = C(['#6a5a3a', '#5a6a4a', '#4a5a6a', '#7a4a3a'][Math.floor(rng() * 4)]), w = 3.5 + rng() * 2, h = 3 + rng() * 1.6, y = 19 + rng() * 4;
       m.set({ mat: MAT.SOLID, flags: 0, param: 0 });
       m.box(x, y, wallZ + 0.3, w, h, 0.3, C('#3a2416'));

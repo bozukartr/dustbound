@@ -13,6 +13,7 @@ const CN = WW / CHUNK;    // bir kenardaki chunk sayısı (chunk anahtarı: cy *
 const CG = 4;             // kaba ızgara hücresi (karo)
 const CW = WW / CG, CHH = WH / CG;
 const FW = WW / 4;        // keşif (sis) ızgarası: 4x4 karo başına bir hücre
+const MAP_SIGHT = 900;    // yürürken haritada açılan alanın yarıçapı (piksel)
 const MAPT = 256;         // yakın harita parçasının kenarı (karo)
 
 const T = { DEEP: 0, WATER: 1, SAND: 2, DESERT: 3, DRY: 4, GRASS: 5, FOREST: 6, SWAMP: 7, MUD: 8, ROCK: 9, CLIFF: 10, SNOW: 11, ROAD: 12, TOWN: 13, FARM: 14, BRIDGE: 15, REDROCK: 16, MESA: 17, SNOWCLIFF: 18, PLANK: 19, HOTWATER: 20, COBBLE: 21, PAVE: 22, GRAVEL: 23, ASPHALT: 24 };
@@ -134,14 +135,14 @@ const HARVEST = {
   [O.ARTIFACT]: { item: 'artifact', n: [1, 1], re: 9999, label: 'İncele' },
 };
 const isHerbO = o => o >= 20 && o <= 28;
-/* Otelin üst katı (yerel karo; otel 10x8). Merdiven boşlukları zemin kattaki merdivenlerle aynı sütunlarda (1 ve 8,
-   satır 1-3); ortada koridor, arkada iki, önde iki oda. Oda duvarları karo kenarındaki ince bantlardır (wall: karo başına
+/* Otelin üst katı (yerel karo; otel 10x8). Yukarı merdiven solda (sütun 1, satır 1-3; sağdaki bodruma iner: HOTEL_DOWN);
+   ortada koridor, arkada iki, önde iki oda. Oda duvarları karo kenarındaki ince bantlardır (wall: karo başına
    çarpışma maskesi: 1 üst, 2 alt, 4 sol, 8 sağ); kapı karosunun bandı yalnızca kapı kapalıyken eklenir (side).
    area: odanın kapladığı karolar [x0, y0, x1, y1] (yatağa yalnızca odanın içinden uzanılır).
    Merdivenlerde yürünür: merdivenin şeridi yan duvarla lobi korkuluğu arasıdır (sol merdivende karo 0'ın duvar dışı ve
    karo 1, sağda karo 8 ve karo 9'un duvar dışı); düzeni STAIR'de. */
 const HOTEL_UP = {
-  w: 10, h: 8, stairs: [1, 8],
+  w: 10, h: 8, stairs: [1], props: [[8, 1, 'k']],
   rooms: [
     { door: [3, 2], side: 2, bed: [2, 1], chair: [4, 1], area: [2, 1, 4, 2] },
     { door: [6, 2], side: 2, bed: [7, 1], chair: [5, 1], area: [5, 1, 7, 2] },
@@ -150,6 +151,21 @@ const HOTEL_UP = {
   ],
   wall: [[2, 1, 4], [2, 2, 4], [4, 1, 8], [4, 2, 8], [5, 1, 4], [5, 2, 4], [7, 1, 8], [7, 2, 8],
     [2, 2, 2], [4, 2, 2], [5, 2, 2], [7, 2, 2],
+    [0, 5, 1], [1, 5, 1], [3, 5, 1], [4, 5, 1], [5, 5, 1], [6, 5, 1], [8, 5, 1], [9, 5, 1],
+    [4, 5, 8], [4, 6, 8], [4, 7, 8], [5, 5, 4], [5, 6, 4], [5, 7, 4]],
+};
+/* Otelin bodrumu: banyolar. Merdiven sağda (sütun 8): lobiden aşağı iner; kolun dibi koridordadır. Arkada iki, önde iki banyo
+   odası, her birinde küvet, lavabo ve sandalye. Yalnızca tutulan banyonun kapısı açılır (js/hotel.js rentBath) */
+const HOTEL_DOWN = {
+  w: 10, h: 8, stairs: [8], props: [[3, 3, 'g']],
+  rooms: [
+    { n: 'Banyo', door: [2, 2], side: 2, area: [0, 1, 3, 2], tub: [1, 1], items: [[1, 1, 'U'], [3, 1, 'j']] },
+    { n: 'Banyo', door: [5, 2], side: 2, area: [4, 1, 7, 2], tub: [7, 1], items: [[7, 1, 'U'], [4, 1, 'j']] },
+    { n: 'Banyo', door: [2, 5], side: 1, area: [0, 5, 4, 7], tub: [1, 6], items: [[1, 6, 'U'], [4, 6, 'j'], [4, 7, 'c']] },
+    { n: 'Banyo', door: [7, 5], side: 1, area: [5, 5, 9, 7], tub: [8, 6], items: [[8, 6, 'U'], [5, 6, 'j'], [5, 7, 'c']] },
+  ],
+  wall: [[3, 1, 8], [3, 2, 8], [4, 1, 4], [4, 2, 4], [7, 1, 8], [7, 2, 8],
+    [0, 2, 2], [1, 2, 2], [3, 2, 2], [4, 2, 2], [6, 2, 2], [7, 2, 2],
     [0, 5, 1], [1, 5, 1], [3, 5, 1], [4, 5, 1], [5, 5, 1], [6, 5, 1], [8, 5, 1], [9, 5, 1],
     [4, 5, 8], [4, 6, 8], [4, 7, 8], [5, 5, 4], [5, 6, 4], [5, 7, 4]],
 };
@@ -186,6 +202,16 @@ const FLOOR0_WALL = { club: [[5, 1, 8], [5, 2, 8], [5, 3, 8], [5, 4, 8], [5, 5, 
 /* İki katlı yapılar: tür → üst kat planı (bina o boyda olmalı) */
 const UPPER = { hotel: HOTEL_UP, mansion: MANSION_UP, club: CLUB_UP };
 const upPlan = (b) => { const P = b && UPPER[b.type]; return P && b.w === P.w && b.h === P.h ? P : null; };
+/* Bodrumu olan yapı (otel) ve oyuncunun o an bulunduğu katın planı (üst kat ya da bodrum; zemin katta null) */
+const downPlan = (b) => b && b.type === 'hotel' && b.w === HOTEL_DOWN.w && b.h === HOTEL_DOWN.h ? HOTEL_DOWN : null;
+const planNow = (b) => !b ? null : b.floor === 1 ? upPlan(b) : b.floor === -1 ? downPlan(b) : null;
+/* Bir yandaki merdiven hangi iki katı bağlar ({ lo, hi }) ve o anki katta var mı; yoksa null. Yukarı merdiven 0 ile 1, bodrum
+   merdiveni -1 ile 0 arasındadır; ikisinin de düzeni aynıdır (STAIR) */
+const STAIR_UP = { lo: 0, hi: 1 }, STAIR_DN = { lo: -1, hi: 0 };
+const stairAt = (b, left) => {
+  const c = left ? 1 : b.w - 2, UP = upPlan(b), DN = downPlan(b), S = UP && UP.stairs.includes(c) ? STAIR_UP : DN && DN.stairs.includes(c) ? STAIR_DN : null, f = b.floor | 0;
+  return S && (f === S.lo || f === S.hi) ? S : null;
+};
 /* İki katlı yapıların merdiveni (yerel piksel; u: merdivenin dayandığı yan duvardan içeri, v: binanın arka kenarından
    güneye). Şerit u 5-32, v 16-64 (karo sırası 1-3); lobiden ve üst katın koridorundan şeride güney ucundan girilir.
    - Kol (u 19-32, lobi korkuluğu tarafı): güneyden kuzeye yükselir; dibi zemin kat, tepesi (v 32) üst kat hizası (H).
@@ -197,31 +223,29 @@ const upPlan = (b) => { const P = b && UPPER[b.type]; return P && b.w === P.w &&
    v > 49; G.hotelStairsTick). 3B'de üst kat H yüksekliğinde çizilir (js/scene3d.js), oyuncu döşemesinin yüksekliğinde
    (G.floorZ). */
 const STAIR = { H: 26, U0: 5, DIV: 17, FL: 19, U1: 32, V0: 16, LAND: 32, V1: 64, CLOSE: 61, SWAP: [47, 49] };
-/* (px, py) iki katlı yapı b'nin bir merdiven şeridindeyse yerel { u, v }, değilse null */
+/* (px, py) iki katlı yapı b'nin bir merdiven şeridindeyse yerel { u, v, up: o anki kat şeridin üst katı mı, lo, hi }, değilse null */
 const stairUV = (b, px, py) => {
-  const UP = upPlan(b);
-  if (!UP) return null;
-  const lx = px - b.x * TS, v = py - b.y * TS;
+  if (!upPlan(b)) return null;
+  const lx = px - b.x * TS, v = py - b.y * TS, W = b.w * TS;
   if (v < STAIR.V0 || v >= STAIR.V1) return null;
-  if (lx < STAIR.U1 && UP.stairs.includes(1)) return { u: lx, v };
-  const W = b.w * TS;
-  if (lx >= W - STAIR.U1 && UP.stairs.includes(b.w - 2)) return { u: W - lx, v };
-  return null;
+  const left = lx < STAIR.U1;
+  if (!left && lx < W - STAIR.U1) return null;
+  const S = stairAt(b, left);
+  return S ? { u: left ? lx : W - lx, v, up: (b.floor | 0) === S.hi, lo: S.lo, hi: S.hi } : null;
 };
-/* Merdiven şeridinde (u, v) noktası katı mı (o anki kata göre) */
-const stairSolid = (b, u, v) => {
+/* Merdiven şeridinde (u, v) noktası katı mı (up: şeridin üst katındayken) */
+const stairSolid = (up, u, v) => {
   if (u < STAIR.U0) return true;                                  // yan duvar
   if (v < STAIR.LAND) return false;                               // sahanlık
   if (u >= STAIR.DIV && u < STAIR.FL) return true;                // balkonla kolun arasındaki korkuluk
-  if (b.floor !== 1) return u < STAIR.FL;                         // zemin kat: balkonun altı kapalı
+  if (!up) return u < STAIR.FL;                                   // alt kat: balkonun altı kapalı
   return u >= STAIR.FL && v >= STAIR.CLOSE;                       // üst kat: kolun koridora bakan ucunda korkuluk
 };
 /* Binanın o anki katındaki iç duvar bantları: üst katta odaların duvarları, zemin katta (varsa) ara duvar; oyuncunun
    evinde kendi ördürdüğü bölmeler (js/homestead.js b.plan.walls) */
 const floorWalls = (b) => {
   const UP = upPlan(b);
-  if (UP && b.floor === 1) return UP.wall;
-  if (b.floor === -1) return [];   // harabenin mahzeni: bölmesiz tek oda
+  if (b.floor === 1 || b.floor === -1) { const PN = planNow(b); return PN ? PN.wall : []; }   // harabenin mahzeni: bölmesiz tek oda
   if (b.plan && b.plan.walls) return b.plan.walls;
   return UP ? FLOOR0_WALL[b.type] || [] : [];
 };
@@ -241,8 +265,8 @@ const roomOpen = (b, k) => b.type !== 'hotel' || b.openRoom === k;
 /* Üst katta kilitli odaların (dolu ya da kiralanmamış) içi görünmez: odanın döşemesi (duvar bantlarının arası) ve arka
    odalarda arka duvarın odaya bakan yüzü karanlık bir tavanla örtülür. Binaya göre yerel piksel dikdörtgenleri [x, y, w, h]. */
 const hotelShut = (b) => {
-  const out = [], UP = upPlan(b);
-  if (!UP || b.floor !== 1) return out;
+  const out = [], UP = planNow(b);
+  if (!UP) return out;
   UP.rooms.forEach((R, k) => {
     if (roomOpen(b, k)) return;
     const A = R.area, back = R.side === 2, x0 = A[0] * TS + 5, x1 = (A[2] + 1) * TS - 5, y0 = back ? TS : A[1] * TS + 6, y1 = (A[3] + 1) * TS - 4;
@@ -748,7 +772,7 @@ class World {
     if (s <= 2 || s === 4) return s !== 0;
     if (s === 3) return !this.doorOpen(i);
     if (s === 5) { const dx = (px & 15) - 8, dy = (py & 15) - TRUNK_DY; return dx * dx + dy * dy < TRUNK_R * TRUNK_R; }
-    if (s === 6) { const b = this.buildings[this.bid[i]], q = b && stairUV(b, px, py); return !!q && stairSolid(b, q.u, q.v); }   // merdiven kolu (STAIR)
+    if (s === 6) { const b = this.buildings[this.bid[i]], q = b && stairUV(b, px, py); return !!q && stairSolid(q.up, q.u, q.v); }   // merdiven kolu (STAIR)
     const lx = px & 15, ly = py & 15;
     return ((s & 1) && ly < 6) || ((s & 2) && ly >= 12) || ((s & 4) && lx < 5) || ((s & 8) && lx >= 11);
   }
@@ -805,14 +829,14 @@ class World {
   }
   /* Merdiven şeridinde (px±r, py±r) kutusu bir korkuluğa ya da kapalı yere değiyor mu (STAIR; o anki kata göre) */
   stairBox(b, px, py, r) {
-    const UP = upPlan(b);
-    if (!UP) return false;
+    if (!upPlan(b)) return false;
     const S = STAIR, lx = px - b.x * TS, W = b.w * TS, v = py - b.y * TS;
     const va = Math.max(v - r, S.V0), vb = Math.min(v + r, S.V1);
     if (va >= vb) return false;
-    const up = b.floor === 1;
     for (const left of [true, false]) {
-      if (!UP.stairs.includes(left ? 1 : b.w - 2)) continue;
+      const SA = stairAt(b, left);
+      if (!SA) continue;
+      const up = (b.floor | 0) === SA.hi;
       const ua = left ? lx - r : W - lx - r, ub = left ? lx + r : W - lx + r;
       if (ub <= 0 || ua >= S.U1) continue;
       const hit = (u0, u1, v0, v1) => ua < u1 && ub > u0 && va < v1 && vb > v0;
@@ -1375,9 +1399,10 @@ class World {
     b.staff = null; b.seats = [];
     if (b.type === 'hotel') {
       if (isHotel2(b)) {
-        // lobi: resepsiyon girişin karşısında, binanın tam ortasında; iki arka köşede üst kata merdiven; önde iki oturma köşesi
+        // lobi: resepsiyon girişin karşısında, binanın tam ortasında; sol arka köşede üst kata, sağ arka köşede bodruma (banyolar)
+        // merdiven; önde iki oturma köşesi
         // (oyuncunun kurduğu otelde lobinin eşyaları kademeye göre)
-        for (let ly = 1; ly <= 3; ly++) { put(1, ly, O.STAIRS); put(W - 2, ly, O.STAIRS); }
+        for (let ly = 1; ly <= 3; ly++) { put(1, ly, O.STAIRS); put(W - 2, ly, O.STAIRSD); }
         row(2, 3, W - 4, O.COUNTER); b.staff = at(W / 2 - 0.5, 1);
         const HT = b.tier && HOTEL_TIER[b.tier];
         if (HT) for (const [lx, ly, ch] of HT.lobby) put(lx, ly, INT_KEY[ch]);
@@ -2840,7 +2865,7 @@ class World {
   buildingSolid(b) {
     if(b.facing)return Facade.solid(this,b);
     const UP = upPlan(b), upF = (!!UP && b.floor === 1) || b.floor === -1, mask = upF ? b.upMask : this.wallMask0(b);   // mahzende (floor -1) de kapı yoktur
-    const rL = UP && UP.stairs.includes(1), rR = UP && UP.stairs.includes(b.w - 2);
+    const rL = UP && stairAt(b, true), rR = UP && stairAt(b, false), f0 = b.floor | 0;
     for (let ly = 0; ly < b.h; ly++) for (let lx = 0; lx < b.w; lx++) {
       const i = (b.y + ly) * WW + b.x + lx;
       if (ly === 0 || SOLID_O[this.obj[i]]) { this.solid[i] = 1; continue; }
@@ -2853,7 +2878,7 @@ class World {
         if (lx === 2 && rL) m |= 4; if (lx === b.w - 3 && rR) m |= 8;   // lobi korkuluğu: merdivene yalnızca güney ucundan girilir (iki katta da)
         // merdiven (STAIR): kolun karosu ayrıntılı düzenle; yan duvar karosunda zemin katta balkonun altı (dolap) kapalı
         if ((lx === 1 && rL) || (lx === b.w - 2 && rR)) { this.solid[i] = 6; continue; }
-        if (!upF && ly >= 2 && ((lx === 0 && rL) || (lx === b.w - 1 && rR))) { this.solid[i] = 1; continue; }
+        if (ly >= 2 && ((lx === 0 && rL && f0 === rL.lo) || (lx === b.w - 1 && rR && f0 === rR.lo))) { this.solid[i] = 1; continue; }
       }
       if (mask) m |= mask[ly * b.w + lx];
       this.solid[i] = m ? 16 | m : 0;
@@ -2882,22 +2907,25 @@ class World {
      kopyalanır (dünya önbelleği üretimden hemen sonra alındığı için bu kopyalar ona girmez). open: kapısı açık oda
      (kiralanan), yoksa -1. Üst katta eşyalar yalnızca açık odadadır; kilitli odaların içi boştur ve örtülür (hotelShut). */
   setFloor(b, lv, open = -1) {
-    // lv 1: iki katlı yapının üst katı; lv -1: harabenin mahzeni (cellarPlan; kapağın altında, merdivenle çıkılır); 0: zemin kat
-    const UP = upPlan(b), CEL = cellarPlan(b);
-    if (lv === -1 ? !CEL : lv === 1 ? !UP : !UP && !CEL) return false;
+    // lv 1: iki katlı yapının üst katı; lv -1: harabenin mahzeni (cellarPlan; kapağın altında, merdivenle çıkılır) ya da otelin
+    // bodrumu (HOTEL_DOWN); 0: zemin kat
+    const UP = upPlan(b), CEL = cellarPlan(b), DN = downPlan(b), PN = lv === 1 ? UP : lv === -1 ? DN : null;
+    if (lv === -1 ? !CEL && !DN : lv === 1 ? !UP : !UP && !CEL) return false;
     const n = b.w * b.h, at = (k) => (b.y + Math.floor(k / b.w)) * WW + b.x + k % b.w;
     // zemin katın nesneleri o kattan ayrılırken kopyalanır (sonradan değişen eşya, ör. kaldırılan moloz, kopyada kalsın)
     if (!b.floor || !b.fl0) { b.fl0 = b.fl0 || new Uint8Array(n); if (!b.floor) for (let k = 0; k < n; k++) b.fl0[k] = this.obj[at(k)]; }
-    if (lv === -1 && !b.flC) {
+    if (lv === -1 && CEL && !b.flC) {
       const o = b.flC = new Uint8Array(n);
       CEL.m.forEach((line, r) => { for (let c = 0; c < line.length; c++) { const v = INT_KEY[line[c]]; if (v) o[(r + 1) * b.w + c + 1] = v; } });
     }
-    if (lv === 1) {
+    if (PN) {
       const o = b.fl1 || (b.fl1 = new Uint8Array(n)), put = (lx, ly, v) => { o[ly * b.w + lx] = v; };
       o.fill(0);
-      for (let ly = 1; ly <= 3; ly++) for (const lx of UP.stairs) put(lx, ly, O.STAIRSD);
-      UP.rooms.forEach((R, k) => {
+      for (let ly = 1; ly <= 3; ly++) for (const lx of PN.stairs) put(lx, ly, lv === 1 ? O.STAIRSD : O.STAIRS);
+      for (const [lx, ly, ch] of PN.props || []) put(lx, ly, INT_KEY[ch]);
+      PN.rooms.forEach((R, k) => {
         put(R.door[0], R.door[1], O.RDOOR);
+        if (R.items && lv === -1 && k !== open) return;   // kapalı banyonun içi görünmez
         if (R.items) { for (const [lx, ly, ch] of R.items) put(lx, ly, INT_KEY[ch]); return; }   // malikane ve kulüp: odalar hep döşeli
         if (k !== open) return;
         put(R.bed[0], R.bed[1], O.BED); put(R.bed[0], R.bed[1] + 1, O.IBLOCK);
@@ -2906,13 +2934,13 @@ class World {
         if (R.shelf) put(R.shelf[0], R.shelf[1], RT ? INT_KEY[RT.shelf] : O.SHELF);
       });
     }
-    b.floor = lv === 1 ? 1 : lv === -1 ? -1 : 0; b.openRoom = lv === 1 ? open : -1;
-    if (lv === 1) {
+    b.floor = lv === 1 ? 1 : lv === -1 ? -1 : 0; b.openRoom = PN ? open : -1;
+    if (PN) {
       const m = b.upMask = new Uint8Array(n);
-      for (const [lx, ly, v] of UP.wall) m[ly * b.w + lx] |= v;
-      UP.rooms.forEach((R, k) => { if (!roomOpen(b, k)) m[R.door[1] * b.w + R.door[0]] |= R.side; });
+      for (const [lx, ly, v] of PN.wall) m[ly * b.w + lx] |= v;
+      PN.rooms.forEach((R, k) => { if (!roomOpen(b, k)) m[R.door[1] * b.w + R.door[0]] |= R.side; });
     } else b.upMask = null;
-    const src = lv === 1 ? b.fl1 : lv === -1 ? b.flC : b.fl0;
+    const src = PN ? b.fl1 : lv === -1 ? b.flC : b.fl0;
     for (let k = 0; k < n; k++) this.obj[at(k)] = src[k];
     this.buildingSolid(b);
     const x0 = b.x * TS, y0 = b.y * TS, x1 = (b.x + b.w) * TS - 1, y1 = (b.y + b.h) * TS - 1;
