@@ -1766,7 +1766,7 @@
     const { rain = 0, snow = 0, dust = 0, fog = 0 } = g.envCache || {};
     const w = g.vw, h = g.vh, K = S.cam, dl = clamp(g.daylight, 0, 1);
     const wind = clamp(K.c * FX.wind.x - K.s * FX.wind.y, -1, 1);
-    const full = g.settings.weather, density = full ? 1 : 0.4;
+    const full = g.settings.weather, density = Pace.lite() ? 0.25 : full ? 1 : 0.4;
     const field = (grad, rgb, a, b) => {
       grad.addColorStop(0, 'rgba(' + rgb + ',' + a + ')');
       grad.addColorStop(1, 'rgba(' + rgb + ',' + b + ')');
@@ -2497,7 +2497,8 @@
   function decals(g, sc, mx, my) {
     // tuval görünen alanın köşegeni kadar (64'ün katı): telefonda 1024 yerine 704, yüklenen bayt yarı yarıya az
     const N = clamp(Math.ceil((Math.hypot(g.vw, g.vh / S.cam.st) + 128) / 64) * 64, 640, 1024), slow = Touch.on ? 1.8 : 1;
-    if (!DEC.cv) { DEC.cv = document.createElement('canvas'); DEC.ctx = DEC.cv.getContext('2d'); }
+    // telefonda bu tuval işlemcide durur: dokuya yüklenirken ekran kartından geri okunup kareyi bekletmez
+    if (!DEC.cv) { DEC.cv = document.createElement('canvas'); DEC.ctx = DEC.cv.getContext('2d', { willReadFrequently: Touch.avail }); }
     if (DEC.cv.width !== N) { DEC.cv.width = DEC.cv.height = N; DEC.x0 = NaN; DEC.empty = false; }
     const x0 = Math.round(mx / 64) * 64 - N / 2, y0 = Math.round(my / 64) * 64 - N / 2, now = performance.now();
     // 1024×1024'lük tuval her yenilemede baştan çizilip ekran kartına yüklenir (4 MB). Eskiden içerik olmasa da saniyede 15
@@ -2568,6 +2569,40 @@
     D3.renderer = new Renderer();
     D3.renderer.cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); S.lost = true; });
   }
+  /* ---------------- telefonda doğrudan görüntü ----------------
+     3B görüntü ekrana kendi tuvalinden (#glc) gelir, oyunun tuvali (#game) onun üstünde saydam bir katmandır: işaretler, yağmur,
+     nişangâh. Eskiden 3B görüntü her karede oyunun tuvaline kopyalanıyordu; Safari'de bu kopya ekran kartının kareyi bitirmesini
+     bekletebilir. Oyunun tuvalinde birleşik görüntü gereken karelerde (küçük resim, filmden dönüş, çift görme, sayfa süzgeçleri:
+     Odak, duraklatma, ölüm) eski yol sürer: kopyalanır, alttaki tuval görünmez. Masaüstünde hep eski yol */
+  const FLAT = /(?:^| )(?:deadeye|paused|fall-death|dying|fall-faint|scn-failfx|drunk|film)(?: |$)/, DIR = { css: '', till: 0, grab: -1e9 };
+  function mount(g) {
+    const cv = D3.renderer.cv, old = document.getElementById('glc');
+    if (!g.canvas.parentNode || old === cv) return;
+    if (old) old.remove();
+    cv.id = 'glc'; g.canvas.before(cv); DIR.css = '';
+  }
+  const canDirect = (g) => !!g.alphaCv && Touch.on && !!D3.renderer.cv.parentNode;
+  function present(g, ctx) {
+    const now = performance.now(), f = FX.g;
+    if (S.flatOnce || FLAT.test(document.body.className) || Film.handing || f.drunk > 0.02 || f.poison > 0.02) DIR.till = now + (S.flatOnce ? 0 : 500);   // süzgeç 0,4 sn'de söner
+    // kayıt yuvasının küçük resmi: her sessiz kayıttan sonraki karede ve 45 saniyede bir, birleşik görüntüden küçük bir kopya
+    const due = g._thumbDue && g._thumbDue !== DIR.due, grab = S.flatOnce || due || now - DIR.grab > 45000;
+    S.direct = canDirect(g) && now > DIR.till && !grab;
+    DIR.shoot = canDirect(g) && grab;
+    if (S.direct) ctx.clearRect(0, 0, g.canvas.width, g.canvas.height); else ctx.drawImage(D3.renderer.cv, 0, 0);
+  }
+  function presented(g) {
+    if (DIR.shoot) { DIR.shoot = false; DIR.grab = performance.now(); DIR.due = g._thumbDue; g.thumbGrab(); }
+    const c = D3.renderer.cv, css = g.canvas.style.cssText;   // yakınlaşma ve ekran boyu iki tuvalde aynı
+    if (c.parentNode && css !== DIR.css) c.style.cssText = DIR.css = css;
+  }
+  /* birleşik görüntü oyunun tuvalinde şimdi gerekiyor (film başlıyor, elle kayıt): son kare yeniden, kopyalanarak çizilir */
+  D3.flat = () => {
+    if (!S.direct || S.lost || document.hidden || !on3D() || !G.world || !G.player) return false;
+    S.flatOnce = true;
+    try { G.render(0); } finally { S.flatOnce = false; }
+    return true;
+  };
   const render = G.render;
   G.render = function (dt) {
     if (this.settings.gfx === 2 && !S.ok) {
@@ -2582,6 +2617,7 @@
         rebuild();
       }
       openRenderer();
+      if (this.alphaCv) mount(this);
       draw(this, dt);
       if (S.relost && ++S.okN > 600) { S.relost = 0; S.okN = 0; }   // uzun süre sorunsuz: sayaç sıfırlanır
       if (this.binoc) this.binocDraw();
@@ -2640,11 +2676,11 @@
     // görünen alan: dönmüş ve derinliği uzamış zemin dikdörtgenini (ve kameraya yakın uzun canlıları) kapsayan çember
     const vis = [], mx = FM ? FM.center[0] : K.cx, my = FM ? FM.center[1] : K.cy, VR = FM ? FM.radius : Math.hypot(vw, vh / K.st) / 2 + 150;
     const sc = stream(g, mx, my, VR, FM);
-    const S0 = sunState(g), env = envOf(g, S0);
+    const S0 = sunState(g), env = envOf(g, S0), shq = Pace.shadows();
     const near = (e) => Math.abs(e.x - mx) < VR && Math.abs(e.y - my) < VR && (e.x - mx) ** 2 + (e.y - my) ** 2 < VR * VR;
     for (const e of g.ents) {
       if (!near(e) || (FM && e.hide) || e.rider === P || (!FM && (g.floorHid(e) || Juice.lowerHid(e)))) continue;
-      if (!FM && Touch.on && !mobileActorVisible(e,K,env,g.settings.shadows)) continue;
+      if (!FM && Touch.on && !mobileActorVisible(e,K,env,shq)) continue;
       vis.push(e);
     }
     if (P.riding && !FM) vis.push(P.riding);
@@ -2663,7 +2699,7 @@
       if (FM.again) { FM.again = false; act = actors(g, sc, g.t); }
       if (FM.late) FM.late();
     }
-    if (g.mobileBusy && g.settings.gfxMobile) env.soft = 0;
+    if (Pace.lite()) env.soft = 0;
     buildingState(g, sc, env.night);
     const lights = lightsOf(g, sc, mx, my, VR - 10, S0);
     if (FM) { FM.render(g, sc, act, lights, env, dt); S.frames++; sweepMeshes(); return; }
@@ -2682,18 +2718,18 @@
     // (otelin bodrumunda da dışı karanlık, içi lambalarla aydınlık: beşinci sayı)
     const CBv = g.upB && g.upB.floor === -1 ? g.upB : null;
     const cellar = CBv ? [CBv.x * 16 - sc.OX + 1, CBv.y * 16 - sc.OZ + 1, (CBv.x + CBv.w) * 16 - sc.OX - 1, (CBv.y + CBv.h) * 16 - sc.OZ - 1, g.cellarB() ? 1 : 0.7] : null;
-    const view = { lw, lh, ds, cam, wheel: g.wheelOpen, indoor, cellar, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, wood: woodView(g, sc, dt || 1 / 60), decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc), shadows: g.settings.shadows };
+    const view = { lw, lh, ds, cam, wheel: g.wheelOpen, indoor, cellar, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, wood: woodView(g, sc, dt || 1 / 60), decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc), shadows: shq };
     S.view = view;
     view.grade = gradeOf(g, ds, lh); view.match = S.match || null;
     // 3B'de hedef hücre başına uygulanır. Hareket ederken hiçbir lamba sıra kaybetmez.
-    view.lightTarget = GFX.LIGHTS[g.settings.lightN] || 16;
+    view.lightTarget = Pace.lights();
     view.pit = S.pit || stairPit(g, sc);
     view.bits = bitsOf(g, sc, mx, my, VR, lights, env);
     D3.renderer.render(sc, view, act, lights, env, g.t);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    ctx.drawImage(D3.renderer.cv, 0, 0);
+    present(g, ctx);
     ctx.restore();
     // 2D: varlıkların ek çizimleri, mermiler (gövde hizasında), parçacıklar; dünya koordinatından 3B görüntüye izdüşürülür
     // (tuval dünya pikseli başına ds piksel: Ayarlar → Grafik → Çözünürlük)
@@ -2736,6 +2772,7 @@
     swap(Juice, 'drawGlow', scr(glow3D));
     ctx.setTransform(ds, 0, 0, ds, 0, 0);
     try { g.renderTail(ctx, dt, x0, y0, x1, y1, [], false, weather3D, env); } finally { for (let i = swaps.length - 1; i >= 0; i--) { const [o, k, f] = swaps[i]; o[k] = f; } ctx.setTransform(1, 0, 0, 1, 0, 0); }
+    presented(g);
     S.frames++;
     sweepMeshes();
     S.ms = S.ms * 0.9 + (performance.now() - t0) * 0.1;

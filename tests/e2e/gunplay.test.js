@@ -79,7 +79,7 @@ module.exports = {
         let inputs = 0, updates = 0, draws = 0;
         const test = Object.create(G);
         Object.assign(test, { wheelOpen: true, _wheelDrawAt: undefined, last: 0,
-          settings: { ...G.settings, fpsCap: 0, fps: false }, perfWatch() {}, presenceTick() {},
+          settings: { ...G.settings, fpsCap: 0, fps: false }, presenceTick() {},
           render() { draws++; }, update() { updates++; } });
         try {
           window.requestAnimationFrame = () => 0;
