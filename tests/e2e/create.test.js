@@ -19,8 +19,8 @@ module.exports = {
       const r = await st();
       const focus = await p.evaluate(() => document.activeElement && document.activeElement.id);
       t.eq(r.tab, 0, 'Kimlik bölümü'); t.eq(focus, 'cr-name', 'isim kutusu odakta');
-      t.ok(/Görünüm/.test(r.go) && !/Hayata/.test(r.go), 'ana düğme İleri: Görünüm', r.go);
-      t.ok(await p.evaluate(() => !!document.querySelector('.cr-guide') && /Adım 1\/4/.test(document.querySelector('.cr-sec').textContent)), 'adım ve açıklama');
+      t.ok(/İleri/.test(r.go) && !/Hayata/.test(r.go), 'ana düğme İleri', r.go);
+      t.eq(await p.evaluate(() => [...document.querySelectorAll('.cr-tab')].map(n => n.textContent)), ['Kimlik', 'Görünüm', 'Kıyafet', 'Yolculuk'], 'dört bölüm');
     });
     await t.step('isim yazıp iki kez Enter: oyun başlamaz, sıradaki bölüme geçer', async () => {
       await p.keyboard.press('Control+A'); await p.keyboard.type('Jesse <Callahan>');
@@ -68,7 +68,7 @@ module.exports = {
         const row = l => [...document.querySelectorAll('.opt')].find(x => x.querySelector('.cr-l').textContent === l);
         const hat = () => row('Şapka').querySelector('.v').textContent;
         tab(2);
-        const out = { start: hat(), labels: [...document.querySelectorAll('.opt .cr-l')].map(n => n.textContent), guide: document.querySelector('.cr-guide').textContent, early: [], late: new Set() };
+        const out = { cams: row('Şapka').querySelectorAll('.cr-cam canvas').length, hats: LOOKS.hat.length, start: hat(), labels: [...document.querySelectorAll('.opt .cr-l')].map(n => n.textContent), early: [], late: new Set() };
         // saç ve sakal seçilirken (Görünüm) Rastgele şapka takmaz
         for (let k = 0; k < 12; k++) { tab(1); document.querySelector('#cr-rand').click(); tab(2); out.early.push(hat()); }
         // Kıyafet adımında Rastgele şapkayı da seçer
@@ -78,42 +78,50 @@ module.exports = {
         out.late = [...out.late]; out.end = hat();
         return out;
       });
+      t.ok(r.cams >= r.hats - 1, 'her şapkanın küçük portresi var', r);
       t.eq(r.start, 'Şapkasız', 'ekran açılınca şapkasız');
       t.ok(r.early.every(h => h === 'Şapkasız'), 'Kıyafet adımından önce Rastgele şapka takmaz', r.early);
       t.ok(r.late.some(h => h !== 'Şapkasız'), 'Kıyafet adımında Rastgele şapka da seçer', r.late);
       t.ok(!r.labels.includes('Pantolon') && r.labels.includes('Şapka') && r.labels.includes('Ceket') && r.labels.includes('Gömlek'), 'Kıyafet: pantolon satırı yok', r.labels);
-      t.ok(!/pantolon/i.test(r.guide), 'açıklamada pantolon yok', r.guide);
       t.eq(r.end, 'Şapkasız', 'şapka satırından şapkasıza dönülür');
     });
-    await t.step('öbür geçmişler "Tam Sürümde" kilitli: kartı seçilmez, ◀ ▶ yalnızca Çiftçi Çocuğu', async () => {
+    await t.step('geçmiş seçilmez: Yolculuk yalnızca zorluk, yaşlanma, hikâye; arka yüz hikâyenin sırrını açmaz', async () => {
       const r = await p.evaluate(() => {
         document.querySelectorAll('.cr-tab')[3].click();
-        const cards = () => [...document.querySelectorAll('.cr-card')], on = () => cards().find(n => n.classList.contains('on')).dataset.bg;
-        const locked = cards().filter(n => n.classList.contains('locked')).map(n => n.dataset.bg);
-        const labels = cards().filter(n => n.querySelector('.cr-lock')).map(n => n.querySelector('.cr-lock').textContent);
-        cards().find(n => n.dataset.bg === 'rail').click();
-        const afterCard = on();
-        const row = [...document.querySelectorAll('.opt')].find(n => /Geçmiş/.test(n.querySelector('.cr-l').textContent));
-        row._lr(1); const r1 = on();
-        const row2 = [...document.querySelectorAll('.opt')].find(n => /Geçmiş/.test(n.querySelector('.cr-l').textContent));
-        row2._lr(-1); const r2 = on();
-        return { locked, labels, afterCard, r1, r2 };
+        const back = document.querySelector('#cr-desc').textContent;
+        return { rows: [...document.querySelectorAll('.opt .cr-l')].map(n => n.textContent), cards: document.querySelectorAll('.cr-card').length, all: document.querySelector('.create').textContent, back };
       });
-      t.eq(r.locked, ['immigrant', 'outlaw', 'rail', 'trapper'], 'Çiftçi Çocuğu dışındaki dört geçmiş kilitli');
-      t.ok(r.labels.length === 4 && r.labels.every(l => l === 'Tam Sürümde'), '"Tam Sürümde" etiketi', r.labels);
-      t.eq(r.afterCard, 'farm', 'kilitli kart tıklanınca seçim değişmez');
-      t.ok(r.r1 === 'farm' && r.r2 === 'farm', '◀ ▶ kilitli geçmişi seçmez', r);
+      t.eq(r.rows, ['Zorluk', 'Yaşlanma', 'Hikâye'], 'üç seçenek'); t.eq(r.cards, 0, 'geçmiş kartı yok');
+      t.ok(!/Tam Sürümde|Göçmen|Kanun Kaçağı|Tuzakçı/.test(r.all), 'kilitli geçmişlerden söz edilmez', r.all);
+      t.ok(/Bilinmiyor/.test(r.back) && /Harlow/.test(r.back) && /bir atlı/.test(r.back), 'arka yüz hikâyenin bilinen başı', r.back);
+      t.ok(!/Silas|Hollow Rock|kinin/i.test(r.back), 'sır açılmaz', r.back);
     });
 
+    await t.step('saç küçük portreden, zorluk yazının üstünden seçilir; Geri ilk bölümde ana menüye döner', async () => {
+      const q = await t.page({}); await t.sleep(300); await q.keyboard.press('Enter'); await q.waitForSelector('#cr-go', { timeout: 20000 });
+      const r = await q.evaluate(async () => {
+        const tab = i => document.querySelectorAll('.cr-tab')[i].click(), row = l => [...document.querySelectorAll('.opt')].find(x => x.querySelector('.cr-l').textContent === l);
+        tab(1); row('Saç').querySelectorAll('.cr-cam')[7].click(); const hair = row('Saç').querySelector('.v').textContent;
+        for (let k = 0; k < 40; k++) await new Promise(requestAnimationFrame);
+        // portre gerçekten çizildi: ortasında ten ya da saç rengi var, zemin rengi değil
+        const drawn = [...row('Saç').querySelectorAll('canvas')].filter(c => c.getContext('2d').getImageData(48, 58, 1, 1).data[3] > 200).length;
+        tab(3); row('Zorluk').querySelectorAll('[data-j]')[1].click(); const hard = row('Zorluk').textContent, wait = document.querySelector('.bk-stamp2').classList.contains('wait');
+        tab(2); const ok = !document.querySelector('.bk-stamp2').classList.contains('wait');
+        tab(0); document.querySelector('#cr-prev').click();
+        return { hair, drawn, hard, wait, ok, closed: !document.querySelector('.create'), menu: !document.querySelector('#mainmenu').classList.contains('hidden') };
+      });
+      t.eq(r.hair, 'Kıvırcık', 'sekizinci portre'); t.eq(r.drawn, 10, 'on saç portresi çizildi');
+      t.ok(/Ölünce kayıt silinir/.test(r.hard), 'Tek Hayat uyarısı satırında', r.hard); t.ok(r.wait && r.ok, 'Geçerlidir damgası bütün bölümler görülünce', r);
+      t.ok(r.closed && r.menu, 'ilk bölümde Geri ana menüye döner', r); await q.close();
+    });
     await t.step('bütün bölümler görülünce Hayata Başla; isim temizlenir, seçimler oyuna geçer', async () => {
-      // öbür geçmişler tam sürümde açılır: tam sürüm bayrağıyla dördüncü kart seçilir
-      await p.evaluate(() => { window.__fullVersion = true; document.querySelectorAll('.cr-tab')[3].click(); document.querySelectorAll('.cr-card')[3].click(); });
+      await p.evaluate(() => { document.querySelectorAll('.cr-tab')[3].click(); [...document.querySelectorAll('.opt')].find(n => n.querySelector('.cr-l').textContent === 'Yaşlanma').querySelectorAll('[data-j]')[2].click(); });
       for (let k = 0; k < 6 && (await st()).state !== 'play'; k++) { await p.evaluate(() => document.querySelector('#cr-go') && document.querySelector('#cr-go').click()); await t.sleep(150); }
       await p.waitForFunction(() => G.state === 'play', null, { timeout: 150000 });
-      const r = await p.evaluate(() => ({ name: G.player.name, bg: G.background, want: BACKGROUNDS[3].id, tf: Input.textFocus, hat: G.player.look.hat, pants: LOOKS.pants.includes(G.player.look.pants) }));
+      const r = await p.evaluate(() => ({ name: G.player.name, bg: G.background, pace: G.pace, want: LIFE_PACES[2].id, tf: Input.textFocus, hat: G.player.look.hat, pants: LOOKS.pants.includes(G.player.look.pants) }));
       t.eq(r.tf, false, 'oyunda klavye yazı moduna takılı kalmaz');
       t.eq(r.hat, 'none', 'şapka seçilmedikçe şapkasız'); t.ok(r.pants, 'pantolon rengi yine var (seçilmeden)');
-      t.eq(r.name, 'Jesse Callahan', 'isimde < > kalmaz'); t.eq(r.bg, r.want, 'seçilen geçmiş');
+      t.eq(r.name, 'Jesse Callahan', 'isimde < > kalmaz'); t.eq(r.bg, 'farm', 'tek geçmiş'); t.eq(r.pace, r.want, 'seçilen yaşlanma');
     });
   },
 };

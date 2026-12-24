@@ -43,15 +43,15 @@ module.exports = {
       const r = await p.evaluate(() => {
         const rowsAt = (tab) => { document.querySelectorAll('.cr-tab')[tab].click(); return [...document.querySelectorAll('.cr-row.opt')]; };
         const find = (tab, re) => rowsAt(tab).find(n => re.test(n.querySelector('.cr-l').textContent));
-        const setSex = (sx) => { for (let i = 0; i < 2 && !(sx === 'f' ? /Kadın/ : /Erkek/).test(find(0, /Cinsiyet/).textContent); i++) find(0, /Cinsiyet/)._lr(1); };
+        const setSex = (sx) => { for (let i = 0; i < 2 && !(sx === 'f' ? /Kadın/ : /Erkek/).test(find(0, /Cinsiyet/).querySelector('.on').textContent); i++) find(0, /Cinsiyet/)._lr(1); };
         const cycle = (tab, re, n) => { const seen = []; for (let i = 0; i < n; i++) { const row = find(tab, re); seen.push(row.querySelector('.v').textContent.trim()); row._lr(1); } return seen; };
         setSex('f');
-        const fHair = cycle(1, /Saç Stili/, LOOKS.hairStyle.length), fHats = cycle(2, /^Şapka$/, LOOKS.hat.length);
+        const fHair = cycle(1, /^Saç$/, LOOKS.hairStyle.length), fHats = cycle(2, /^Şapka$/, LOOKS.hat.length);
         // bone seçiliyken erkeğe geç
-        while (!/Bone/.test(find(2, /^Şapka$/).textContent)) find(2, /^Şapka$/)._lr(1);
+        for (let k = 0; k < 12 && !/Bone/.test(find(2, /^Şapka$/).textContent); k++) find(2, /^Şapka$/)._lr(1);
         setSex('m');
         const afterHat = find(2, /^Şapka$/).querySelector('.v').textContent.trim();
-        const mHair = cycle(1, /Saç Stili/, LOOKS.hairStyle.length), mHats = cycle(2, /^Şapka$/, LOOKS.hat.length), mBeard = cycle(1, /Sakal/, LOOKS.beard.length);
+        const mHair = cycle(1, /^Saç$/, LOOKS.hairStyle.length), mHats = cycle(2, /^Şapka$/, LOOKS.hat.length), mBeard = cycle(1, /Sakal/, LOOKS.beard.length);
         return { fHair, fHats, mHair, mHats, mBeard, afterHat };
       });
       t.ok(r.fHair.includes('Topuz') && r.fHair.includes('İki Örgü') && !r.fHair.includes('Kazınmış'), 'kadın saç adları', r.fHair);
@@ -95,8 +95,8 @@ module.exports = {
       await t.sleep(300); await q.keyboard.press('Enter'); await t.sleep(400);
       await q.evaluate(() => {
         const find = (tab, re) => { document.querySelectorAll('.cr-tab')[tab].click(); return [...document.querySelectorAll('.cr-row.opt')].find(n => re.test(n.querySelector('.cr-l').textContent)); };
-        for (let i = 0; i < 2 && !/Kadın/.test(find(0, /Cinsiyet/).textContent); i++) find(0, /Cinsiyet/)._lr(1);
-        while (!/Bone/.test(find(2, /^Şapka$/).textContent)) find(2, /^Şapka$/)._lr(1);
+        for (let i = 0; i < 2 && !/Kadın/.test(find(0, /Cinsiyet/).querySelector('.on').textContent); i++) find(0, /Cinsiyet/)._lr(1);
+        for (let k = 0; k < 12 && !/Bone/.test(find(2, /^Şapka$/).textContent); k++) find(2, /^Şapka$/)._lr(1);
         document.querySelectorAll('.cr-tab')[0].click();
         for (let k = 0; k < 8 && document.querySelector('#cr-go'); k++) document.querySelector('#cr-go').click();
       });

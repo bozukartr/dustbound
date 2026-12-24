@@ -139,7 +139,7 @@ module.exports = {
         window.__testNoGuide = true; P.dismount(); P.mountAnim = null;
         return { h1, h2 };
       });
-      t.ok(/ile sür/.test(r.h1) && /ile dön/.test(r.h1) && /geri gidersin/.test(r.h1), 'ipucu çıkar', r.h1);
+      t.ok(/ sür, .+ dön, .+ dur\..+dörtnal/.test(r.h1), 'ipucu çıkar', r.h1);
       t.ok(!/ile sür/.test(r.h2), 'yalnızca bir kez', r.h2);
     });
   },

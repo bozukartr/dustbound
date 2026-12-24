@@ -37,8 +37,8 @@ function audit() {
   const inp = C.querySelector('#cr-name'); if (inp && inp.scrollWidth > inp.clientWidth + 1) bad.push('isim kutusuna sığmadı "' + inp.value + '"');
   // bölümler üst üste binmemeli
   const box = (sel) => { const n = C.querySelector(sel); return n && vis(n) ? R(n) : null; };
-  const head = box('.cr-head'), st = box('.cr-stage'), lf = box('.cr-left'), rt = box('.cr-right'), sa = box('.cr-side.a');
-  if (head && sa && sa.top < head.bottom - E) bad.push('başlık yan etiketle çakışıyor');
+  const head = box('.cr-head'), st = box('.cr-stage'), lf = box('.cr-left'), rt = box('.cr-right');
+  if (head && st && st.top < head.bottom - E) bad.push('başlık belgeyle çakışıyor');
   // alt çubuğun düğmeleri ve tuş ipuçları kartlara değmemeli (eğik arka yüzün köşesi boşluğa taşabilir)
   for (const sel of ['.cr-btns', '.cr-keys']) {
     const f = box(sel); if (!f) continue;
@@ -72,14 +72,20 @@ module.exports = {
     await t.step('yazı tipleri yüklü; Türkçe harfler (İ ş ğ) belgenin kendi yazı tipleriyle çizilir', async () => {
       const r = await p.evaluate(async () => {
         await document.fonts.ready;
-        const fams = ['Old Standard TT', 'Playfair Display', 'Playfair Display SC', 'Pinyon Script'];
+        const fams = ['Old Standard TT', 'Playfair Display', 'Playfair Display SC'];
         const faces = [...document.fonts].filter(f => fams.includes(f.family.replace(/["']/g, '')));
         // latin-ext dilimleri (Ğ ş İ) yüklenmiş olmalı
         const ext = fams.filter(fm => faces.some(f => f.family.replace(/["']/g, '') === fm && f.status === 'loaded' && /U\+100-|U\+0100-/i.test(f.unicodeRange)));
-        return { status: document.fonts.status, ext, used: getComputedStyle(document.querySelector('.cd-band')).fontFamily };
+        const hand = [...document.fonts].filter(f => /Frontier (Hand|Caps)/.test(f.family) && f.status === 'loaded').length;
+        const g = document.createElement('canvas').getContext('2d'), el = (ch, fm) => { g.font = '80px ' + fm; return g.measureText(ch).width; };
+        // el yazısında her Türkçe harf kendi şekliyle var: yedek yazıya düşmez
+        const miss = [...'ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZabcçdefgğhıijklmnoöprsştuüvyzâîû0123456789'].filter(c => el(c, "'Frontier Hand', monospace") === el(c, 'monospace'));
+        return { hand, miss, name: getComputedStyle(document.querySelector('#cr-pn')).fontFamily, menu: getComputedStyle(document.body).fontFamily, status: document.fonts.status, ext, used: getComputedStyle(document.querySelector('.cd-band')).fontFamily };
       });
       t.eq(r.status, 'loaded', 'yazı tipleri yüklendi');
-      t.eq(r.ext.length, 4, 'dört yazı tipinin Türkçe dilimi yüklü', r.ext);
+      t.eq(r.ext.length, 3, 'üç yazı tipinin Türkçe dilimi yüklü', r.ext);
+      t.ok(r.hand >= 2 && !r.miss.length, 'oyunun kendi el yazısı yüklü, Türkçe harfleri tam', r);
+      t.ok(/Frontier Hand/.test(r.name) && !/Frontier Hand/.test(r.menu), 'el yazısı yalnız belgede', r);
       t.ok(/Playfair/.test(r.used), 'başlık bandı belge yazı tipinde', r.used);
     });
 
@@ -97,13 +103,12 @@ module.exports = {
             if (i % 2) sex.click();
             document.querySelector('#cr-rand').click();
             const inp = document.querySelector('#cr-name'); inp.value = nm; inp.dispatchEvent(new Event('input'));
-            // geçmiş, zorluk, yaşlanma, hikâye: her karakterde farklı
+            // zorluk, yaşlanma, hikâye: her karakterde farklı
             tab(3);
-            document.querySelectorAll('.cr-card')[i % BACKGROUNDS.length].click();
             const opt = (k) => [...document.querySelectorAll('.opt')][k];
-            for (let a = 0; a < i % 2; a++) opt(1).click();
-            for (let a = 0; a < i % 3; a++) opt(2).click();
-            if (i % 4 === 3) opt(3).click();
+            for (let a = 0; a < i % 2; a++) opt(0).click();
+            for (let a = 0; a < i % 3; a++) opt(1).click();
+            if (i % 4 === 3) opt(2).click();
             return document.querySelector('#cr-pn').textContent + ' / ' + document.querySelector('.bk-f b').textContent;
           }, [i, NAMES[i]]);
           for (const tb of [0, 1, 2, 3]) {

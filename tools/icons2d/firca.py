@@ -296,10 +296,10 @@ _F = {}
 
 
 def _face(k):
-    """oyunun kendi yazı tipleri (fonts/*.woff2)"""
+    """oyunun kendi yazı tipleri (fonts/*.woff2); oyunda artık kullanılmayan el yazısı bu aracın yanında durur (font/)"""
     if k not in _F:
         from fontTools.ttLib import TTFont
-        t = TTFont(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'fonts', FACE[k] + '.woff2')); t.flavor = None; p = os.path.join(TMP, k + '.ttf'); t.save(p); _F[k] = skia.Typeface.MakeFromFile(p)
+        d = os.path.dirname(os.path.abspath(__file__)); p = os.path.join(d, 'font', FACE[k] + '.woff2'); t = TTFont(p if os.path.exists(p) else os.path.join(d, '..', '..', 'fonts', FACE[k] + '.woff2')); t.flavor = None; p = os.path.join(TMP, k + '.ttf'); t.save(p); _F[k] = skia.Typeface.MakeFromFile(p)
     return _F[k]
 
 

@@ -435,7 +435,7 @@ class Horse extends Ent {
       this.hp = 0; this.dead = true;
       if (this.load && this.load.length) G.dropHorseLoad(this);
       if (this.rider === G.player) G.player.dismount(true);
-      if (this === G.horse) { UI.help(Tr`${this.name} yaralandı ve yere düştü. Bir <b>At Diriltici</b> kullanabilir ya da ahırdan yeni at alabilirsin.`, 8); Audio_.neigh(); }
+      if (this === G.horse) { UI.help(Tr`${this.name} yere düştü. At Diriltici kullan ya da ahırdan yeni at al.`, 8); Audio_.neigh(); }
     } else if (!this.rider && this.owner !== 'player') { this.state = 'flee'; this.t = 4; }
   }
   draw(ctx) {
@@ -857,7 +857,7 @@ class Player extends Ent {
       if ((this._lampT += dt) >= 0.42) { this._lampT = -1; G.dropLantern(); }   // basılı tutunca yere koyar (js/groundwork.js)
     } else if (this._lampT >= 0) {   // kısa basış: yakar ya da söndürür
       this._lampT = -1;
-      if (this.has('lantern')) { this.lantern = !this.lantern; G.bystanderRemark('lantern'); Audio_.ui('pick'); UI.feed(this.lantern ? Tr('🏮 Fener yakıldı') : Tr('🏮 Fener söndürüldü')); if (this.lantern) G.hintOnce('lampdrop', Tr`${I.glyph('lantern')} basılı tutarsan feneri yere bırakırsın; yanan fener yerde de aydınlatır.`, 6); }
+      if (this.has('lantern')) { this.lantern = !this.lantern; G.bystanderRemark('lantern'); Audio_.ui('pick'); UI.feed(this.lantern ? Tr('🏮 Fener yakıldı') : Tr('🏮 Fener söndürüldü')); if (this.lantern) G.hintOnce('lampdrop', Tr`${I.glyph('lantern')} basılı tut: feneri yere bırak.`, 6); }
       else UI.feed(Tr('Fenerin yok. Genel mağazadan alabilirsin.'), 'warn');
     }
     if (!G.wheelOpen) {
@@ -1165,7 +1165,7 @@ class Player extends Ent {
       h.sta = Math.max(0, h.sta - dt * HORSE_STA.RUN * ease);
       if (h.sta <= 0 && !h.blown) {
         h.blown = true;
-        if (h.kind === 'horse') G.hintOnce('horseblown', Tr`${h.name} soluksuz kaldı: tırısta kendini toparlar, sonra yeniden dörtnala kalkar. Yolda ve aranızdaki <b>bağ</b> güçlendikçe daha geç yorulur; durunca çabuk dinlenir.`, 8);
+        if (h.kind === 'horse') G.hintOnce('horseblown', Tr`${h.name} soluksuz kaldı. Tırısta kendini toparlar.`, 8);
       }
     } else h.sta = Math.min(h.maxSta, h.sta + dt * (h.spd > 70 ? HORSE_STA.TROT : h.spd > 8 ? HORSE_STA.WALK : HORSE_STA.REST));
     if (this.aiming) target = Math.min(target, 70);
@@ -1229,7 +1229,7 @@ class Player extends Ent {
         performance.now() > pending.until || this.reloadT > 0 || this.carry || I.pressed('melee') || I.pressed('reload'))) this.pendingShot = null;
     if (this.rope && this.weapon !== 'lasso') this.releaseRope();
     if (this.swims) {   // yüzerken iki kol da suda
-      if (I.pressed('fire') || I.pressed('aim')) G.hintOnce('swimgun', Tr('Yüzerken silah kullanamazsın: iki kolun da suda. Ayağın yere değen sığlığa çık.'), 6);
+      if (I.pressed('fire') || I.pressed('aim')) G.hintOnce('swimgun', Tr('Yüzerken silah kullanamazsın.'), 6);
       this.pendingShot = null;
       return;
     }
@@ -1321,7 +1321,7 @@ class Player extends Ent {
     // yüksek zemin (js/highground.js): nişan noktasından yüksekteysen dağılım daralır, menzil uzar; aşağıdaysan tersi
     const hk = G.hgAim(this);
     spread *= G.hgSpreadMul(hk);
-    if (hk > 0.5) G.hintOnce('highground', Tr('Yukarıdan ateş ediyorsun: isabetin ve menzilin arttı (nişangâhın yanında ▲). Aşağıdakinin nişanı zayıftır; tepeyi tutan haydutlara karşı da aynısı geçerli.'), 8);
+    if (hk > 0.5) G.hintOnce('highground', Tr('Yukarıdan isabetin ve menzilin artar (▲).'), 8);
     const firstParticle = G.parts.list.length;
     let shotHit = null;
     for (let i = 0; i < n; i++) {

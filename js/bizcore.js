@@ -61,7 +61,7 @@ const BizCore = {
       if (z.nm) this.bizSign(z);
       this.bizTouch(z);
     }
-    if (this._bizOld) { this._bizOld = false; UI.toast(Tr('İşletme Defteri Yenilendi'), Tr`Dükkânların artık gerçekten çalışıyor: ürün, fiyat, çalışan, donanım ve sözleşmeler. Defteri ${Input.glyph('firm')} ile aç.`, 'ok'); }
+    if (this._bizOld) { this._bizOld = false; UI.toast(Tr('İşletme Defteri Yenilendi'), Tr`Defteri ${Input.glyph('firm')} ile aç.`, 'ok'); }
   },
   /* Başlangıç malı: n günlük */
   bizStarter(z, n) {
@@ -319,7 +319,7 @@ const BizCore = {
     z._pk = 0; const b = this.bizBuilding(z); if (b && this._krC) this._krC.delete(b);
     if (!open && this.counter && this.counter.z === z) this.counterEnd();
     UI.feed(open ? Tr`🏪 ${this.bizName(z)} açıldı.` : Tr`🏪 ${this.bizName(z)} kapatıldı.`); Audio_.play('door_open');
-    if (open && this.bizAfterHours(z)) this.hintOnce('bizNight', Tr('Mesai dışında çalışanların evindedir: tezgâha sen bakarsın, müşteri seyrek gelir. Dükkândan çıkınca kapı kilitlenir. Çalışma saatlerini İşletme Defterinden değiştirebilirsin.'), 8);
+    if (open && this.bizAfterHours(z)) this.hintOnce('bizNight', Tr('Mesai dışında tezgâha sen bakarsın.'), 8);
     return true;
   },
   /* Bir saatte gelecek müşteri adayı */
@@ -584,8 +584,8 @@ const BizCore = {
     if (!n) return;
     UI.feed(sum >= 0 ? Tr`🏪 İşletmelerin dün ${fmtMoney(sum)} kâr etti${bank ? Tr` (${fmtMoney(bank)} bankaya)` : ''}.` : Tr`🏪 İşletmelerin dün ${fmtMoney(-sum)} zarar etti.`, sum >= 0 ? '' : 'warn');
     const cnt = (k) => warn.filter(x => x === k).length;
-    if (cnt('broke')) UI.feed(Tr`📉 ${cnt('broke')} işletmenin kasası ücretlere yetmedi. Bankana para koy ya da gideri azalt.`, 'warn');
-    if (cnt('stock')) UI.feed(Tr`📦 ${cnt('stock')} işletmenin malı azaldı. İşletme Defteri'nden sipariş ver.`, 'warn');
+    if (cnt('broke')) UI.feed(Tr`📉 ${cnt('broke')} işletmenin kasası ücretlere yetmedi.`, 'warn');
+    if (cnt('stock')) UI.feed(Tr`📦 ${cnt('stock')} işletmenin malı azaldı.`, 'warn');
     if (cnt('skim') && chance(0.5)) UI.feed(Tr('Bir işletmende kasa beklenenden az çıktı...'), 'warn');
   },
 

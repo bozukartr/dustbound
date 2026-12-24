@@ -115,7 +115,7 @@ module.exports = {
         UI.closeAll();
         return out;
       });
-      const bad = /Kayıt dosyası bozuk ya da eksik olduğu için açılamadı/;
+      const bad = /Kayıt dosyası açılamadı/;
       t.ok(!r.inGame.ok && r.inGame.state === 'play' && !r.inGame.menu && bad.test(r.inGame.feed), 'oyun içinden: açılmaz, oyun sürer, uyarı', r.inGame);
       t.ok(r.cont, 'Devam Et görünür');
       t.ok(r.menu.state === 'menu' && r.menu.menu && !r.menu.loading && /Kayıt Açılamadı/.test(r.menu.modal) && bad.test(r.menu.modal), 'ana menüden: menüye dönülür ve neden söylenir', r.menu);

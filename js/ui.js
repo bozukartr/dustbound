@@ -30,7 +30,7 @@ const UI = {
     $$('[data-g]').forEach(n => { n.innerHTML = Icons.glyph(n.dataset.g, n.closest('.core') ? (n.dataset.g === 'deadeye' ? '#7a1a10' : '#1a1612') : '#efe6d2'); });
     this.setupMapMouse();
     // karakter belgesinin yazı tipleri önceden yüklenir: ekran açılınca yedek yazı tipinden geçiş görünmesin
-    if (document.fonts) for (const f of ["400 1em 'Old Standard TT'", "italic 400 1em 'Old Standard TT'", "700 1em 'Playfair Display'", "900 1em 'Playfair Display'", "400 1em 'Playfair Display SC'", "700 1em 'Playfair Display SC'", "400 1em 'Pinyon Script'"]) document.fonts.load(f, 'AaİıŞşĞğ').catch(() => {});
+    if (document.fonts) for (const f of ["400 1em 'Old Standard TT'", "italic 400 1em 'Old Standard TT'", "700 1em 'Playfair Display'", "900 1em 'Playfair Display'", "400 1em 'Playfair Display SC'", "700 1em 'Playfair Display SC'", "400 1em 'Frontier Caps'", "700 1em 'Frontier Caps'", "400 1em 'Frontier Hand'"]) document.fonts.load(f, 'AaİıŞşĞğ').catch(() => {});
   },
   isModal() { return this.stack.length > 0; },
   top() { return this.stack[this.stack.length - 1]; },
@@ -247,7 +247,7 @@ const UI = {
         if (it.html) { h += `<div class="p-html">${it.html}</div>`; return; }
         h += `<div class="p-item nav ${it.disabled ? 'dis' : ''} ${it.cls || ''}${goals[i] ? ' q-goal' : ''}${i === g0 ? ' pref' : ''}" data-i="${i}"${it.ok ? ` data-ok="${it.ok}"` : ''}>${it.icon ? `<span class="pi-ic">${Icons.iconize(it.icon)}</span>` : ''}<span class="pi-l">${Icons.iconize(it.label)}</span>${it.right !== undefined ? `<span class="pi-r">${Icons.iconize(String(it.right))}</span>` : ''}</div>`;
       });
-      if (!items.some(it => !it.header && !it.html)) h += `<div class="p-empty">${spec.empty || Tr('Burada bir şey yok.')}</div>`;
+      if (spec.empty !== '' && !items.some(it => !it.header && !it.html)) h += `<div class="p-empty">${spec.empty || Tr('Burada bir şey yok.')}</div>`;
       h += `</div>${cap ? '</div>' : ''}`;
       if (spec.side) h += `<div class="p-side"></div>`;
       h += `</div><div class="p-foot">${spec.footer ? spec.footer(m) : this.footer(spec, items[prevI], m)}</div>`;
@@ -421,7 +421,7 @@ const UI = {
     if (Input.device === 'kb') return this.coach('wheel', '<b>' + Tr('Silah Çarkı') + '</b> · ' + Tr`${Input.glyph('wheel')} kısa bas: yumruk / son silah • Basılı tut, fareyle seç ve bırak.`, 6);
     if (Input.device === 'touch') return this.coach('wheel', '<b>' + Tr('Silah Çarkı') + '</b> · ' + Tr('Silah düğmesine kısa dokun: yumruk / son silah • Basılı tut, parmağını kaydırıp bırak.'), 6);
     return this.coach('wheel', Tr`<b>Silah Çarkı</b> için ${Input.glyph('wheel')} tuşuna bas. Seçimini yapmak için tekrar bas.`, 6); },
-  coachAim(dur = 5) { return this.coach('aim', Tr`<b>Nişan almak</b> için ${Input.glyph('aim')} basılı tut — atışların çok daha isabetli olur`, dur); },
+  coachAim(dur = 5) { return this.coach('aim', Tr`<b>Nişan almak</b> için ${Input.glyph('aim')} basılı tut`, dur); },
   subtitle(name, text, dur = 3, self, hint) {
     const s = this.el.sub;
     s.innerHTML = `<span class="sn ${self ? 'self' : ''}">${escapeHtml(name)}:</span> ${escapeHtml(text)}${hint ? `<span class="sub-skip">${hint}</span>` : ''}`;
@@ -570,7 +570,7 @@ const UI = {
       { id: 'poison', g: 'skull', col: '#b8e070', on: P.poison > 0, t: Tr('ZEHİRLENDİN'), left: P.poison / MIN_PER_SEC, max: SURV.POISON_MIN / MIN_PER_SEC, fix: e => e.poison, rank: e => e.health || 0, doc: true, none: Tr('Çantanda panzehir yok.') },
       { id: 'sick', g: 'sick', col: '#b8d890', on: P.sick > 0, t: Tr('HASTASIN'), left: P.sick * 60 / MIN_PER_SEC, fix: e => e.cure, rank: e => (e.health || 0) + (e.immune || 0), doc: true, none: Tr('Çantanda hastalığa iyi gelen bir şey yok.') },
       { id: 'thirst', g: 'drop', col: '#8cc8f0', on: P.thirst <= 0, t: Tr('SUSUZSUN'), until: Tr('su içene dek'), fix: e => e.thirst > 0 && sober(e), rank: e => e.thirst },
-      { id: 'hunger', g: 'meat', col: '#e8b080', on: P.hunger <= 0, t: Tr('AÇSIN'), until: Tr('bir şey yiyene dek'), fix: e => e.hunger > 0, rank: (e, it) => e.hunger - (it.raw ? 50 : 0), none: Tr('Yiyeceğin yok: genel mağaza ya da saloondan al, ya da avlan.') },
+      { id: 'hunger', g: 'meat', col: '#e8b080', on: P.hunger <= 0, t: Tr('AÇSIN'), until: Tr('bir şey yiyene dek'), fix: e => e.hunger > 0, rank: (e, it) => e.hunger - (it.raw ? 50 : 0), none: Tr('Yiyeceğin yok. Mağazadan al ya da avlan.') },
       // sıcak ve soğuk: 2. aşamada (bitkinlik) görünür; çubuk birikmiş yükü gösterir (dolunca 3. aşama: can gider)
       { id: 'cold', g: 'snow', col: '#9cc8ff', on: cs >= 2, t: cs >= 3 ? Tr('DONUYORSUN') : Tr('TİTRİYORSUN'), until: Tr('ısınana dek'), bar: G.coldLoad / SURV.LOAD3, fix: e => e.warmth > 0, rank: e => e.warmth },
       { id: 'heat', g: 'sun', col: '#ffb060', on: hs >= 2, t: hs >= 3 ? Tr('SICAK ÇARPMASI') : Tr('SICAKTAN BİTKİNSİN'), until: Tr('serinleyene dek'), bar: G.heatLoad / SURV.LOAD3, fix: e => (e.cool > 0 || e.thirst > 0) && sober(e), rank: e => (e.cool || 0) * 10 + (e.thirst || 0) },
@@ -651,7 +651,7 @@ const UI = {
       if (e._k !== k) { e._k = k; e.style.setProperty('--v', v / 100); e.classList.toggle('low', v < 20); e.classList.toggle('off', !on); }
     };
     setNeed('need-hunger', P.hunger); setNeed('need-thirst', P.thirst); setNeed('need-energy', P.energy); setNeed('need-clean', P.clean);
-    if (!all && G.state === 'play' && !window.__testNoGuide) G.hintOnce('meters', Tr`Dolu göstergeler söner; azalınca, değişince ve çatışmada yeniden görünür. Hepsini sayılarıyla görmek için ${Input.glyph('radar')} tuşuna bas. Her zaman görünmeleri için: Ayarlar > Görüntü > Göstergeler.`, 9);
+    if (!all && G.state === 'play' && !window.__testNoGuide) G.hintOnce('meters', Tr`Dolu göstergeler söner. Hepsini görmek için ${Input.glyph('radar')} tuşuna bas.`, 9);
     this.setText('hud-time', G.timeStr());
     this.bizHud();   // kendi dükkânının kartı ya da bekleyen karar (js/bizui.js)
     this.setText('hud-date', G.dateStr());
@@ -2263,13 +2263,11 @@ const UI = {
   journalTab(t) {
     const P = G.player, S = G.stats;
     if (t === 0) {
-      const BG = BACKGROUNDS.find(b => b.id === G.background);
       const honorTxt = G.honor > 60 ? Tr('Saygın') : G.honor > 20 ? Tr('Dürüst') : G.honor > -20 ? Tr('Nötr') : G.honor > -60 ? Tr('Şüpheli') : Tr('Kötü Şöhretli');
       const born = START_YEAR - START_AGE;
       return `<div class="jr-char"><canvas id="jr-portrait" width="220" height="264"></canvas><div class="jr-info">
         <h2>${escapeHtml(P.name)}</h2>
         <div class="jr-row">${Tr`<b>Doğum:</b> ${born} &nbsp; <b>Yaş:</b> ${G.age} &nbsp; <b>Yıl:</b> ${G.year}`}</div>
-        <div class="jr-row">${Tr`<b>Geçmiş:</b> ${BG ? BG.n : ''}`}</div>
         <div class="jr-row">${Tr`<b>Onur:</b> ${honorTxt} (${Math.round(G.honor)})`}<div class="honorbar"><i style="left:${50 + G.honor / 2}%"></i></div></div>
         ${this.infRow()}
         <div class="jr-row">${Tr`<b>Nakit:</b> ${fmtMoney(P.money)} &nbsp; <b>Banka:</b> ${fmtMoney(G.bank)}`}</div>
@@ -2287,7 +2285,7 @@ const UI = {
       return `<div class="skills">` + Object.keys(SKILLS).map(k => {
         const s = G.skills[k], need = Math.round(40 * Math.pow(s.lv, 1.5));
         return `<div class="skill"><div class="sk-n">${SKILLS[k].n} <span>${Tr`Sv. ${s.lv}/10`}</span></div><div class="sk-d">${SKILLS[k].d}</div><div class="sk-bar"><i style="width:${s.lv >= 10 ? 100 : s.xp / need * 100}%"></i></div></div>`;
-      }).join('') + `</div><p class="jr-note">${Tr`Yetenekler, ilgili işleri yaptıkça gelişir: avlanmak, ateş etmek, at sürmek, ticaret yapmak, insanlarla konuşmak ve çalışmak.`}</p>`;
+      }).join('') + `</div>`;
     }
     if (t === 2) {
       const n = Object.keys(G.achieved).length;
@@ -2310,7 +2308,7 @@ const UI = {
         const met = G.visited.has(t.id);
         h += `<div class="rel"><div class="r-n">${met ? R.name : '???'}</div><div class="r-t">${t.n}</div><div class="r-bar"><i style="width:${married ? 100 : R.rel}%"></i></div><div class="r-s">${married ? Tr('❤ Eşin') : R.rel >= 80 ? Tr('Evlenmeye hazır') : R.rel >= 50 ? Tr('Yakın') : R.rel >= 20 ? Tr('Tanıdık') : Tr('Yabancı')}</div></div>`;
       }
-      return h + `</div><p class="jr-note">${Tr`Her kasabada tanışabileceğin biri yaşıyor (haritada ♥). Onlarla her gün sohbet et, hediye ver. Yakınlık 80'e ulaştığında ve bir mülkün olduğunda evlenme teklif edebilirsin.`}</p>`;
+      return h + `</div><p class="jr-note">${Tr('Yakınlık 80 olunca, bir mülkün de varsa evlenme teklif edebilirsin.')}</p>`;
     }
     if (t === 5) return this.bizJournal();
     if (t === 6) return G.taleJournal();
@@ -2339,7 +2337,7 @@ const UI = {
     if (!D) return '';
     const y = G.year, rank = (t) => (D.towns[t.id].ghost ? -1 : D.towns[t.id].tier);
     let h = `<div class="jr-dev-h">${Tr`${y} • ${G.eraOf(y).n} dönemi`}</div>`;
-    h += `<p class="jr-note">${Tr`Toplam nüfus · ${G.population()} kişi`}</p>`;
+    h += `<p class="jr-note">${Tr`Toplam nüfus: ${G.population()}`}</p>`;
     h += `<table class="jr-biz jr-towns"><tr><th>${Tr`Kasaba`}</th><th>${Tr`Durum`}</th><th>${Tr`Nüfus`}</th><th>${Tr`Gidişat`}</th><th>${Tr`Türü`}</th></tr>`;
     for (const t of [...G.world.towns].sort((a, b) => rank(b) - rank(a) || a.n.localeCompare(b.n))) {
       const S = D.towns[t.id];
@@ -2356,9 +2354,8 @@ const UI = {
     h += `<h3 class="jr-sub">${Tr`Son gelişmeler`}</h3>`;
     const L = D.log.slice(-12).reverse().map(e => G.devStory(e)).filter(Boolean);
     h += L.length ? `<ul class="jr-news">${L.map(s => `<li><b>${s.y}</b>${s.s}</li>`).join('')}</ul>`
-      : `<p class="jr-note">${Tr`Henüz kayda değer bir gelişme yok. Kasabalar yıllar içinde büyür ya da geriler; gazeteler ve kasabalılar olan biteni anlatır.`}</p>`;
-    return h + `<p class="jr-note">${Tr`Demiryolu, güvenlik ve ticaret bir kasabayı büyütür; suç ve çevresindeki haydut kampları geriletir. Bir kasabadaki işletmelerin, evlerin ve mülklerin onun büyümesini hızlandırır, gerilemesini yavaşlatır. Kasabalar ${DEV_END_YEAR} yılına kadar gelişir.`}</p>`
-      + `<p class="jr-note">${Tr`Büyüyen kasabaya yeni evler ve dükkânlar gelir, binalar boyanır, şehirde tuğla ve taşa döner; sokaklar çakıl, arnavut kaldırımı ve sonunda asfalt olur, yeni sokak lambaları dikilir. Gerileyen kasabada dükkânlar ve evler tahta perdeyle kapanır; hayalet kasabada lambalar söner. Değişiklikler sen oradayken değil, gözden uzakta olur.`}</p>`;
+      : `<p class="jr-note">${Tr('Henüz bir gelişme yok.')}</p>`;
+    return h;
   },
   /* Nüfuz satırı (js/influence.js): basamak, puan, parçaları ve bulunduğun kasabadaki nüfuz */
   infRow() {
@@ -2383,7 +2380,7 @@ const UI = {
   bizJournal() {
     const L = G.biz;
     let h = '';
-    if (!L.length && !G.lotsOwned.length) h += `<p class="jr-note">${Tr`Henüz bir işletmen yok. Dükkânların tezgâhında sahibine satın almak istediğini söyleyebilir, ilçe binası ya da tapu dairesinden satılık işletmelere ve arsalara bakabilirsin.`}</p>`;
+    if (!L.length && !G.lotsOwned.length) h += `<p class="jr-note">${Tr('Henüz bir işletmen yok. Satılıkların listesi ilçe binasında.')}</p>`;
     else {
       let tot = 0, cash = 0;
       h += `<div class="jr-firm"><button type="button" class="jr-btn" data-firm="1">${Icons.glyph('book', '#f0d487')} ${Tr`İşletme Defterini Aç`} ${Input.glyph('firm')}</button></div><table class="jr-biz"><tr><th>${Tr`İşletme`}</th><th>${Tr`Kasaba`}</th><th>${Tr`Yönetici`}</th><th>${Tr`Mal`}</th><th>${Tr('@işletme|Kasa')}</th><th>${Tr('@gelir|Günlük')}</th></tr>`;
@@ -2393,9 +2390,9 @@ const UI = {
         const est = G.bizDailyEst(z); tot += est; cash += z.cash;
         h += `<tr><td>${escapeHtml(G.bizName(z))}</td><td>${t ? t.n : ''}</td><td>${escapeHtml(z.mgr.name)} <span class="dim">(${MGR_TRAITS[z.mgr.trait].n})</span></td><td class="st-${G.bizStockCls(z)}">${G.bizStockWord(z)}</td><td>${z.bank ? Tr('bankaya') : fmtMoney(z.cash)}</td><td>${this.fbMoney(est)}</td></tr>`;
       }
-      h += `</table><p class="jr-note">${Tr`Kasalarda toplam ${fmtMoney(cash)} bekliyor. Son günlerin ortalama kârı ${fmtMoney(tot)}.`}</p>`;
+      h += `</table><p class="jr-note">${Tr`Kasalarda ${fmtMoney(cash)} var. Günlük ortalama kâr ${fmtMoney(tot)}.`}</p>`;
       const free = G.lotsOwned.filter(id => !G.biz.some(z => z.lot === id));
-      if (free.length) h += `<p class="jr-note">${Tr`Boş arsaların: ${free.length}. Tabelasından ya da ilçe binasından inşaata başlayabilirsin.`}</p>`;
+      if (free.length) h += `<p class="jr-note">${Tr`Boş arsaların: ${free.length}`}</p>`;
       const need = G.goodsNeeded(), nk = Object.keys(need).filter(g => need[g] > 0);
       if (nk.length) h += `<p class="jr-note">${Tr`Getirilmesi gereken mallar:`} ${nk.map(g => `${GOODS[g].n} ×${need[g]}`).join(', ')}</p>`;
     }
@@ -2409,7 +2406,7 @@ const UI = {
     }
     for (const R of G.raids) h += `<p class="jr-note st-low">${Tr`Baskın: ${G.nearestTown(R.x, R.y).n} yakınlarında, haritada kırmızı işaret.`}</p>`;
     const w = G.myWagon;
-    h += `<p class="jr-note">${w ? Tr`Yük araban: ${w.crates.length}/${WAGON_CAP} sandık.` : Tr`Yük araban yok. Ahırdan ${fmtMoney(WAGON_PRICE)} karşılığında alabilirsin; ${WAGON_CAP} sandık taşır.`}</p>`;
+    h += `<p class="jr-note">${w ? Tr`Yük araban: ${w.crates.length}/${WAGON_CAP} sandık.` : Tr('Yük araban yok.')}</p>`;
     // malikane, hizmetçiler, kulüp ve özel fayton
     const E = G.estate, C = G.carriage;
     if (E || G.club || C) {
@@ -2434,8 +2431,8 @@ const UI = {
       if (!s.n) continue;
       h += `<tr><td>${SECTORS[k].n}</td><td>${G.pct(s.share)}<div class="sc-bar"><i style="width:${Math.round(s.share * 100)}%"></i>${ticks}</div></td><td>${s.own}/${s.n}</td><td class="sc-l${s.lv}">${s.own ? SECTOR_LV[s.lv].n : '—'}</td></tr>`;
     }
-    h += `</table><p class="jr-note">${Tr`Bir sektördeki payın, bütün kasabalardaki o türden işletmelerin değerinden seninkilerin oranıdır. Payın %25'i geçince güçlü, %50'yi geçince hakim, %75'i geçince tekel olursun: o sektördeki işletmelerin daha çok kazanır, toptan mal ucuzlar, satmak istemeyen rakipler teklifine daha kolay razı olur. Hakim olduğun pazarda zorlanan rakipler ucuza satılığa çıkar. Tekelciler sevilmez; ${TEKEL_YEAR} yılından sonra ticaret odası tekellere ceza keser.`}</p>`;
-    if (S.petrol.n) h += `<p class="jr-note">${Tr`Petrolde payın, bütün kuyuların günlük üretiminden seninkilerin oranıdır; pazar en az ${SECTORS.petrol.minN} kuyuya ulaşmadan hakimiyet sayılmaz.`}</p>`;
+    h += `</table><p class="jr-note">${Tr`${TEKEL_YEAR} yılından sonra tekele ceza kesilir.`}</p>`;
+    if (S.petrol.n) h += `<p class="jr-note">${Tr`Petrol pazarı en az ${SECTORS.petrol.minN} kuyuyla sayılır.`}</p>`;
     if (G.tycoon && G.tycoon.fines) h += `<p class="jr-note st-low">${Tr`Ödenen tekel cezaları: ${fmtMoney(G.tycoon.fines)}`}</p>`;
     const banks = G.biz.filter(z => z.fin && !z.site);
     if (banks.length) {
@@ -2471,7 +2468,7 @@ const UI = {
     const go = (t) => { if (t === m.tab) return; m.tab = t; Audio_.ui('move'); render(); };
     const render = () => {
       const last = m.tab === tabs.length - 1, off = G.settings.guideNew === false;
-      el.innerHTML = `<div class="p-head"><div class="p-title">${P ? Tr`Hoş Geldin, ${escapeHtml(P.name.split(' ')[0])}` : Tr('Batıya Hoş Geldin')}</div><div class="p-sub">${Tr`Yıl ${START_YEAR}, 18 yaşındasın. Hedefin itibar sahibi ve zengin biri olmak.`}</div></div>
+      el.innerHTML = `<div class="p-head"><div class="p-title">${P ? Tr`Hoş Geldin, ${escapeHtml(P.name.split(' ')[0])}` : Tr('Batıya Hoş Geldin')}</div><div class="p-sub">${Tr`Yıl ${START_YEAR}, 18 yaşındasın.`}</div></div>
         <div class="wl-tabs">${tabs.map(([t], i) => `<button type="button" class="wl-tab${i === m.tab ? ' on' : ''}" data-tab="${i}">${t}</button>`).join('')}</div>
         <div class="wl-body">${tabs[m.tab][1]}</div>
         <div class="wl-foot">${onDone ? `<button type="button" class="wl-skip${off ? ' on' : ''}" aria-pressed="${off}"><i></i>${Tr`Yeni hayatlarda bu rehberi gösterme`}${dev === 'pad' ? g('alt') : ''}</button>` : ''}
@@ -2515,7 +2512,7 @@ const UI = {
     if (!touch && tab === 2) tab = 0;
     const m = this.menu({
       title: Tr('Tuş Atamaları'), cls: 'shop controls', tabs: touch ? [Tr('Klavye / Fare'), Tr('Oyun Kolu'), Tr('Dokunmatik')] : [Tr('Klavye / Fare'), Tr('Oyun Kolu')], tab,
-      sub: (mm) => mm.tab === 2 ? Tr('Dokunmatik düğmeler oyunda ekranda durur; burada ne işe yaradıkları yazar.') : mm.tab === 0 ? Tr('Bir eyleme bas, ardından yeni tuşa ya da fare düğmesine bas. Esc iptal eder.') : Tr`Bir eyleme bas, ardından koldaki yeni tuşa bas. 6 saniye beklersen iptal olur. Menülerde ${Input.padGlyph(PS.X)} seç, ${Input.padGlyph(PS.O)} geri sabittir.`,
+      sub: (mm) => mm.tab === 2 ? '' : mm.tab === 0 ? Tr('Bir eyleme, sonra yeni tuşa bas. Esc vazgeçer.') : Tr('Bir eyleme, sonra koldaki yeni tuşa bas.'),
       altLabel: Tr('Varsayılana Dön'), okLabel: Tr('Değiştir'),
       side: (it) => it.sideHtml || '',
       build: (mm) => {
@@ -2593,7 +2590,7 @@ const UI = {
   },
   pauseDossier() {
     const P = G.player, W = G.world, t = W.townAt(P.x, P.y, 20), reg = W.regionAt(P.x, P.y);
-    const bg = BACKGROUNDS.find(b => b.id === G.background), df = DIFFICULTIES.find(d => d.id === G.difficulty);
+    const df = DIFFICULTIES.find(d => d.id === G.difficulty);
     const h = G.horse && !G.horse.dead ? G.horse : null, hon = G.honor;
     const hn = hon > 50 ? Tr('Saygın') : hon > 15 ? Tr('İyi') : hon < -50 ? Tr('Kötü Şöhretli') : hon < -15 ? Tr('Şüpheli') : Tr('Nötr');
     const sec = G.playtime || 0, ph = Math.floor(sec / 3600), pm = Math.floor(sec / 60) % 60;
@@ -2606,7 +2603,7 @@ const UI = {
     return `<div class="pz-card">
       <div class="pz-top"><div class="pz-frame">${this.portraitURL(P.look, G.age) ? `<img src="${this.portraitURL(P.look, G.age)}" alt="">` : ''}</div>
         <div class="pz-id"><div class="pz-k">${Tr('Kayıt Defteri')}</div><div class="pz-n">${escapeHtml(P.name)}</div>
-          <div class="pz-s">${Tr`${G.age} yaşında`}${bg ? ' • ' + bg.n : ''}</div><div class="pz-s dim">${df ? df.n : ''}</div>
+          <div class="pz-s">${Tr`${G.age} yaşında`}</div><div class="pz-s dim">${df ? df.n : ''}</div>
           <div class="pz-bars"><div class="pz-bar"><span>${Tr('Onur')}</span><i class="hon"><b style="left:${(clamp((hon + 100) / 200, 0, 1) * 100).toFixed(1)}%"></b></i><em>${hn}</em></div></div>
         </div></div>
       <div class="pz-rows">
@@ -2623,7 +2620,7 @@ const UI = {
   },
   /* Ayarlar: sekmeli (Genel / Ses / Görüntü / Grafik / Kontroller). Her satırın kendi denetimi var:
      ses için dilimli kaydırıcı, açık/kapalı için anahtar, seçenekler için düğme dizisi.
-     Sağda odaktaki ayarın açıklaması durur. ◀ ▶ değiştirir, Q/E sekme, Alt varsayılana döndürür. */
+     Yalnız adından anlaşılmayan ayarın altta tek satırlık açıklaması çıkar. ◀ ▶ değiştirir, Q/E sekme, Alt varsayılana döndürür. */
   openSettings(tab = 0, focusKey = null) {
     const S = G.settings;
     const DEF = { awareMarks: true, imarks: true, master: 0.8, music: 0.5, sfx: 0.8, amb: 0.6, voice: 0.85, taleVoice: true, zoom: 0, fps: false, shake: true, aimAssist: 2, aimSens: 1, d3Sens: 0.5, tone: 0, padGlyphs: 0, guideNew: true, hudScale: 2, meters: 0, gfx: 2, smooth: 1, gpu: 0,
@@ -2645,75 +2642,75 @@ const UI = {
     const phone = Touch.avail && G.isMobile() && !Input.pad;
     const TABS = [
       { n: Tr('@ayar|Genel'), g: 'gear', rows: [
-        ['lang', 'Dil / Language', 'lang', Tr('Oyunun dili. Menüler, diyaloglar ve bütün metinler hemen değişir.')],
-        ['shake', Tr('Ekran Sarsıntısı'), 'bool', Tr('Silah sesi, patlama ve darbelerde kameranın sarsılması. Baş dönmesi yapıyorsa kapat.')],
-        ['fps', Tr('FPS Göster'), 'bool', Tr('Ekranın köşesinde saniyedeki kare sayısını ve oyunun kare başına işlemci süresini (ms) gösterir. FPS düşük ama süre kısaysa yük ekran kartındadır.')],
-        ['guideNew', Tr('Yeni Hayatta Rehber'), 'bool', Tr('Her yeni hayatın başında, varış sinematiğinden sonra hoş geldin rehberi açılır. Duraklat menüsünden her zaman açabilirsin.')],
+        ['lang', 'Dil / Language', 'lang'],
+        ['shake', Tr('Ekran Sarsıntısı'), 'bool'],
+        ['fps', Tr('FPS Göster'), 'bool'],
+        ['guideNew', Tr('Yeni Hayatta Rehber'), 'bool'],
       ] },
       { n: Tr('Ses'), g: 'note', rows: [
-        ['master', Tr('Ana Ses'), 'vol', Tr('Bütün seslerin genel seviyesi.')],
-        ['music', Tr('Müzik'), 'vol', Tr('Saloon piyanosu, menü ve sahne müzikleri.')],
-        ['sfx', Tr('Efektler'), 'vol', Tr('Silahlar, adımlar, atlar ve arayüz sesleri.')],
-        ['amb', Tr('Ortam Sesleri'), 'vol', Tr('Rüzgâr, yağmur, kuşlar, böcekler ve kasaba uğultusu.')],
-        ['voice', Tr('Konuşmalar'), 'vol', Tr('Sinematiklerin ve hikâyedeki kişilerin seslendirmesi.')],
-        ['taleVoice', Tr('Uzaktan Gelen Ses'), 'bool', Tr('Hikâyede ara sıra duyulan, senden söz eden ses. Kapatırsan yalnız sinematiklerde ve konuşmalarda duyulur.')],
+        ['master', Tr('Ana Ses'), 'vol'],
+        ['music', Tr('Müzik'), 'vol'],
+        ['sfx', Tr('Efektler'), 'vol'],
+        ['amb', Tr('Ortam Sesleri'), 'vol'],
+        ['voice', Tr('Konuşmalar'), 'vol'],
+        ['taleVoice', Tr('Uzaktan Gelen Ses'), 'bool', Tr('Sinematiklerdeki konuşmaları etkilemez.')],
       ] },
       { n: Tr('Görüntü'), g: 'eye', rows: [
-        ...(Platform.canFullscreen === false ? [] : [['fullscreen', Tr('Tam Ekran'), 'fs', Tr('Oyunu tam ekranda ya da pencerede çalıştırır. Tercih kaydedilir; tarayıcıda tam ekrandan çıkmak için Esc tuşunu basılı tut.')]]),
-        ['zoom', Tr('Piksel Ölçeği'), 'opt', Tr('Dünyanın kaç kat büyütülerek çizileceği. Otomatik, ekran çözünürlüğüne göre seçer; küçük değer daha geniş bir alan gösterir.')],
-        ['hudScale', Tr('Arayüz Boyutu'), 'opt', Tr('Ekrandaki göstergelerin (sağlık halkaları, radar, para ve saat, hedef, silah, bildirimler, altyazı) boyutu. Büyük ekranda büyüt, küçük ekranda küçült.')],
-        ['awareMarks', Tr('Fark Edilme Göstergesi'), 'bool', Tr('Haydutların ve aranırken kanun adamlarının başının üstünde, seni sezince dolan amber "?" ve fark edince kırmızı "!" işareti; seni ararken yeniden "?". Kapatınca yalnızca davranışlarından anlarsın.')],
-        ['imarks', Tr('Etkileşim Belirteçleri'), 'bool', Tr('Simgeler yürürken azalır, koşarken gizlenir. Kullandığın eylemlerin ipuçları kaybolur. Tekrar görmek için geniş radarı aç. Görevler altın halkalıdır. Bu ayarı kapatırsan sağ alttaki istemler kalır.')],
-        ['meters', Tr('Göstergeler'), 'opt', Tr('Gerektiğinde: radarın yayındaki halkalar (sağlık, dayanıklılık, odak ve ihtiyaçlar) doluyken söner; azalınca, değişince, çatışmada, nişan alırken ve genişletilmiş HUD\'da görünür. Her Zaman: hepsi hep ekranda.')],
+        ...(Platform.canFullscreen === false ? [] : [['fullscreen', Tr('Tam Ekran'), 'fs']]),
+        ['zoom', Tr('Piksel Ölçeği'), 'opt', Tr('Küçük ölçek daha geniş bir alan gösterir.')],
+        ['hudScale', Tr('Arayüz Boyutu'), 'opt'],
+        ['awareMarks', Tr('Fark Edilme Göstergesi'), 'bool', Tr('Seni sezenlerin başındaki "?" ve "!" işareti.')],
+        ['imarks', Tr('Etkileşim Belirteçleri'), 'bool', Tr('Yakındaki işlerin üstündeki simgeler.')],
+        ['meters', Tr('Göstergeler'), 'opt', Tr('Gerektiğinde: halkalar doluyken söner.')],
       ] },
       { n: Tr('Grafik'), g: 'sun', rows: [
-        ['gfxPreset', Tr('Hazır Ayar'), 'opt', Tr('Bütün grafik ayarlarını tek seçimle kurar. Düşük: zayıf bilgisayarlar ve tümleşik ekran kartları için; yarım çözünürlükte, gölge, parlama, bulut ve süslemeler kapalı. Orta: yarım çözünürlük, sade gölge ve temel efektler. Yüksek: oyunun tam görünümü. Ultra: daha ince güneş gölgesi ve daha çok parçacık. Aşağıdan tek bir ayarı değiştirince seviye Özel olur.')],
+        ['gfxPreset', Tr('Hazır Ayar'), 'opt'],
         ['_hDraw', Tr('Çizim'), 'hdr'],
-        ['gfx', Tr('Çizim Yöntemi'), 'opt', Tr('3B (varsayılan): dünya üç boyutlu çizilir; fare kamerayı döndürür ve nişanı taşır, radar kamerayla döner. Melez: iki kat piksel ayrıntısı, güneşe göre gölgeler, duvarda duran gece ışıkları, ışıyan pencereler ve fenerler. Klasik: eski düz çizim; zayıf bilgisayarlar için daha hafif. Ekran kartı 3B çizimi desteklemiyorsa oyun Melez çizime (o da açılamazsa Klasik çizime) geçer.')],
-        ['hyRes', Tr('Çözünürlük'), 'opt', Tr('Dünyanın ekrana çizildiği yoğunluk. Tam: dünya pikseli başına 2x2 piksel; pikseller daha ince, ışık, gölge ve dış hatlar daha keskin, kamera yarım piksel adımlarla kayar. Yarım: dünya pikseli başına 1 piksel; ekran kartının işi dörtte bire iner, kare sayısı en çok bu ayarla artar.'), 'hy3'],
-        ['smooth', Tr('Yumuşatma'), 'opt', Tr('3B görüntünün yumuşaklığı. Hafif: ışık tonları arasında yumuşak geçiş, daha hafif titreşim deseni ve dış hatlar, yumuşak gölge kenarı ve kenar tırtıklarının yumuşatılması; piksel görünümü korunur. Güçlü: tonlar daha akıcı, titreşim ve dış hatlar daha silik, gölge kenarı daha geniş. Kapalı: keskin piksel görünümü (eski çizim).'), 'd3'],
-        ['fpsCap', Tr('Kare Hızı Sınırı'), 'opt', Tr('Saniyede en çok kaç kare çizileceği. Sınırsız: ekranın tazeleme hızı kadar. 60\'ı tutturamayan bilgisayarda 30 seçmek, 30 ile 50 arasında dalgalanan kare hızından daha akıcı görünür; dizüstünde pil ve ısı da azalır.')],
-        ['gpu', Tr('Ekran Kartı'), 'opt', Tr('Oyunun çizileceği ekran kartı. Otomatik, varsa güçlü (harici) kartı kullanır. Dizüstünde tasarruflu (tümleşik) kart pili uzatır ama kare sayısı düşer.')],
+        ['gfx', Tr('Çizim Yöntemi'), 'opt', Tr('3B açılamazsa oyun Melez çizime geçer.')],
+        ['hyRes', Tr('Çözünürlük'), 'opt', Tr('Kare sayısını en çok Yarım artırır.'), 'hy3'],
+        ['smooth', Tr('Yumuşatma'), 'opt', Tr('Kapalı: keskin piksel görünümü.'), 'd3'],
+        ['fpsCap', Tr('Kare Hızı Sınırı'), 'opt', Tr('60 tutmuyorsa 30 daha akıcı görünür.')],
+        ['gpu', Tr('Ekran Kartı'), 'opt'],
         ['_hLight', Tr('Işık ve Gölge'), 'hdr'],
-        ['shadows', Tr('Güneş Gölgeleri'), 'opt', Tr('Binaların, ağaçların ve kayaların güneşe göre düşen gölgesi. Düşük: daha kaba adımlarla, daha ucuz. Ultra: daha ince kenar ve en uzun gölgeler. Kapalı: gölge hesaplanmaz; canlılar yalnızca ayak dibinde küçük bir gölge bırakır.')],
-        ['ao', Tr('Ortam Gölgesi'), 'tog', Tr('Duvar diplerinde, köşelerde ve dar aralıklarda hafif kararma. Sahneye derinlik katar.'), 'hy'],
-        ['lightN', Tr('Işık Sayısı'), 'opt', Tr('Gece aynı anda hesaplanan en çok ışık sayısı (fener, sokak lambası, pencere, kamp ateşi). Az ışık kalabalık kasabada geceyi hızlandırır; uzaktaki ışıklar söner.')],
-        ['lightOcc', Tr('Işığın Duvarda Kesilmesi'), 'tog', Tr('Fener ve lamba ışığı duvarlarda ve binalarda durur, arkası karanlık kalır. Kapalıyken ışık engelleri aşar; gece kasabada ekran kartının işi azalır.'), 'hy'],
-        ['bloom', Tr('Parlama'), 'tog', Tr('Ateş, fener ve ışıyan pencerelerin çevresine taşan sıcak ışık hâlesi.')],
+        ['shadows', Tr('Güneş Gölgeleri'), 'opt'],
+        ['ao', Tr('Ortam Gölgesi'), 'tog', Tr('Duvar diplerinde ve köşelerde hafif kararma.'), 'hy'],
+        ['lightN', Tr('Işık Sayısı'), 'opt'],
+        ['lightOcc', Tr('Işığın Duvarda Kesilmesi'), 'tog', Tr('Işık duvarın arkasına geçmez.'), 'hy'],
+        ['bloom', Tr('Parlama'), 'tog', Tr('Ateşin ve ışıklı pencerelerin hâlesi.')],
         ['_hFx', Tr('Görsel Efektler'), 'hdr'],
-        ['clouds', Tr('Bulut Gölgeleri'), 'tog', Tr('Rüzgârla yerde kayan bulut gölgeleri (gündüz, açık ve parçalı havada).')],
-        ['weather', Tr('Hava Efektleri'), 'opt', Tr('Yağmur damlaları, kar taneleri, toz ve sudaki yağmur halkalarının yoğunluğu. Az: daha seyrek ve daha hafif.')],
-        ['parts', Tr('Parçacıklar'), 'opt', Tr('Toz, kıvılcım, kan, kovan, kıymık ve buhar gibi küçük parçacıkların sayısı. Çok: büyük çatışmalarda ve patlamalarda daha çok parçacık.')],
-        ['tracks', Tr('Ayak İzleri'), 'tog', Tr('Kumda, çamurda ve karda kalan ayak, nal ve pati izleri.')],
-        ['smoke', Tr('Duman'), 'opt', Tr('Baca, kamp ateşi ve silah dumanının yoğunluğu.')],
-        ['sway', Tr('Salınan Bitkiler'), 'tog', Tr('Rüzgârda salınan otlar, sazlar, çiçekler ve çalılar. Kapalıyken yerinde durur (zemine işlenir).')],
-        ['ambient', Tr('Çevre Ayrıntıları'), 'tog', Tr('Toz şeytanları, süzülen şahin gölgesi, sıçrayan balıklar, sudaki parıltı ve sonbaharda dökülen yapraklar.')],
+        ['clouds', Tr('Bulut Gölgeleri'), 'tog'],
+        ['weather', Tr('Hava Efektleri'), 'opt'],
+        ['parts', Tr('Parçacıklar'), 'opt', Tr('Toz, kıvılcım, kan, kovan.')],
+        ['tracks', Tr('Ayak İzleri'), 'tog'],
+        ['smoke', Tr('Duman'), 'opt'],
+        ['sway', Tr('Salınan Bitkiler'), 'tog'],
+        ['ambient', Tr('Çevre Ayrıntıları'), 'tog', Tr('Toz şeytanları, balıklar, dökülen yapraklar.')],
         ['_hColor', Tr('Renk'), 'hdr'],
-        ['grade', Tr('Renk Derecelendirmesi'), 'tog', Tr('Gün doğumu ve batımında altın, gecenin mavisi, çölün sıcağı, yağmurun griliği gibi saate, havaya ve yöreye göre renk tonları. Sağlık ve zehir gibi durum efektleri her zaman görünür.')],
-        ['vignette', Tr('Köşe Karartması'), 'tog', Tr('Ekranın köşelerine doğru hafif kararma.')],
-        ['tone', Tr('Görüntü Tonu'), 'opt', Tr('Doğal: gerçeğe yakın, yumuşak renkler ve daha düşük kontrast; uzun oyunda gözü yormaz. Canlı: daha doygun, parlak renkler.')],
-        ['bright', Tr('Parlaklık'), 'opt', Tr('Bütün görüntünün parlaklığı. Ekranın karanlıksa ya da gece çok karanlık görünüyorsa artır.')],
+        ['grade', Tr('Renk Derecelendirmesi'), 'tog', Tr('Saate, havaya ve yöreye göre renk.')],
+        ['vignette', Tr('Köşe Karartması'), 'tog'],
+        ['tone', Tr('Görüntü Tonu'), 'opt'],
+        ['bright', Tr('Parlaklık'), 'opt'],
       ] },
       { n: Tr('Kontroller'), g: 'pad', rows: [
         ...(Touch.avail ? [
           ...(phone ? [] : [['_hTk', Tr('Dokunmatik'), 'hdr']]),
-          ['tkEdit', Tr('Düğmeleri Yerleştir'), 'link', Tr('Ekrandaki düğmeleri ve çubuğu parmağınla sürükleyip elinin rahat ettiği yere koy.')],
-          ['tkSize', Tr('Düğme Boyutu'), 'opt', Tr('Ekrandaki düğmelerin ve çubuğun boyutu.')],
-          ['tkOp', Tr('Düğme Görünürlüğü'), 'vol', Tr('Düğmelerin ne kadar belirgin duracağı. Azaltınca saydamlaşır, dünya daha rahat görünür; yerleri ve işleri değişmez.')],
-          ['tkSens', Tr('Kamera Hızı'), 'vol', Tr('Parmağını sürükleyince kameranın dönme hızı. %50 normaldir.')],
-          ['tkLeft', Tr('Solak Düzen'), 'bool', Tr('Düğmeler sola, yürüme çubuğu sağa geçer.')],
-          ['tkFix', Tr('Sabit Çubuk'), 'bool', Tr('Kapalıyken çubuk parmağının değdiği yerde belirir. Açıkken hep aynı yerde durur.')],
-          ['tkAuto', Tr('Kendiliğinden İlerleme'), 'bool', Tr('Çubuk yarısına iki kez dokununca karakterin ya da atın kendisi ilerler, sen kamerayla yön verirsin. Çubuğa dokununca durur.')],
-          ...(navigator.vibrate ? [['tkBuzz', Tr('Titreşim'), 'bool', Tr('Düğmeye basınca ve vurulunca telefon kısa kısa titrer.')]] : []),
+          ['tkEdit', Tr('Düğmeleri Yerleştir'), 'link'],
+          ['tkSize', Tr('Düğme Boyutu'), 'opt'],
+          ['tkOp', Tr('Düğme Görünürlüğü'), 'vol'],
+          ['tkSens', Tr('Kamera Hızı'), 'vol'],
+          ['tkLeft', Tr('Solak Düzen'), 'bool'],
+          ['tkFix', Tr('Sabit Çubuk'), 'bool', Tr('Kapalıyken çubuk parmağının değdiği yerde belirir.')],
+          ['tkAuto', Tr('Kendiliğinden İlerleme'), 'bool', Tr('Çubuk tarafına iki kez dokununca kendiliğinden ilerler.')],
+          ...(navigator.vibrate ? [['tkBuzz', Tr('Titreşim'), 'bool']] : []),
         ] : []),
         ...(phone ? [] : [
         ...(Touch.avail ? [['_hPad', Tr('Oyun Kolu ve Fare'), 'hdr']] : []),
-        ['padGlyphs', Tr('Kol Simgeleri'), 'opt', Tr('Ekranda gösterilecek oyun kolu tuş simgeleri. Otomatik, bağlı kolu tanır.')],
-        ['aimAssist', Tr('Nişan Yardımı (Kol)'), 'opt', Tr('Kolla nişan alırken hedefe kilitlenme gücü. Tam Kilit, nişan tuşuna basınca en yakın hedefe kilitlenir.')],
-        ['aimSens', Tr('Nişan Hassasiyeti (Kol)'), 'opt', Tr('Sağ analogla nişan alırken dönüş hızı.')],
-        ['d3Sens', Tr('Fare Hassasiyeti (3B Kamera)'), 'vol', Tr('Farenin 3B kamerayı döndürme ve nişanı ileri-geri taşıma hızı. %50 normaldir; azaltınca daha yavaş, artırınca daha hızlı (dört katına kadar).'), 'd3'],
+        ['padGlyphs', Tr('Kol Simgeleri'), 'opt'],
+        ['aimAssist', Tr('Nişan Yardımı (Kol)'), 'opt', Tr('Tam Kilit: nişan alınca en yakın hedefe kilitlenir.')],
+        ['aimSens', Tr('Nişan Hassasiyeti (Kol)'), 'opt'],
+        ['d3Sens', Tr('Fare Hassasiyeti (3B Kamera)'), 'vol', '', 'd3'],
         ]),
-        phone ? ['keys', Tr('Düğmeler Ne İşe Yarar'), 'link', Tr('Ekrandaki her düğmenin ve parmak hareketinin anlatımı.')] : ['keys', Tr('Tuş Atamaları'), 'link', Tr('Klavye, fare ve oyun kolu tuşlarını değiştir.')],
+        phone ? ['keys', Tr('Düğmeler Ne İşe Yarar'), 'link'] : ['keys', Tr('Tuş Atamaları'), 'link'],
       ] },
     ];
     const el = el_('div', 'modal panel settings');
@@ -2741,16 +2738,9 @@ const UI = {
     // yan panel söyler
     const hyOnly = (row) => (row[4] === 'hy' && !G.hybridOn()) || (row[4] === 'd3' && G.settings.gfx !== 2) || (row[4] === 'hy3' && !G.hybridOn() && G.settings.gfx !== 2);
     const side = (row) => {
-      const [k, n, t, help] = row;
-      const d0 = k === 'lightN' && G.settings.gfx === 2
-        ? (I18N.lang === 'en'
-          ? 'Target number of lights per area. A lower value divides busy streets into smaller areas. Distant lights stay on at every setting.'
-          : 'Her bölge için hedef ışık sayısı. Değeri düşürünce oyun, kalabalık sokakları daha küçük bölgelere ayırır. Uzaktaki ışıklar her ayarda açık kalır.')
-        : help;
+      const [k, , , help] = row;
       const now = G.settings.gfx === 2 ? Tr('Bu ayar yalnızca Melez çizimde etkilidir; şu an 3B çizim kullanılıyor.') : Tr('Bu ayar yalnızca Melez çizimde etkilidir; şu an Klasik çizim kullanılıyor.');
-      const d = d0 + (row[4] === 'hy3' ? `<div class="st-hyn">${hyOnly(row) ? Tr('Bu ayar Melez ve 3B çizimde etkilidir; şu an Klasik çizim kullanılıyor.') : Tr('Melez ve 3B çizimde etkilidir.')}</div>` : row[4] === 'hy' ? `<div class="st-hyn">${hyOnly(row) ? now : Tr('Yalnızca Melez çizimde etkilidir.')}</div>` : row[4] === 'd3' ? `<div class="st-hyn">${hyOnly(row) ? Tr('Bu ayar yalnızca 3B çizimde etkilidir; Çizim Yöntemi şu an 3B değil.') : Tr('Yalnızca 3B çizimde etkilidir.')}</div>` : '');
-      const T = TABS[m.tab];
-      return `<div class="st-side-ic">${Icons.glyph(T.g, '#c9a45c')}</div><div class="ps-t">${n}</div>${t !== 'link' ? `<div class="st-side-v">${valTxt(k, t)}</div>` : ''}<div class="ps-d st-desc">${d}</div>${k === 'gpu' ? this.gpuSide() : ''}${k in DEF ? `<div class="st-def">${Tr`Varsayılan:`} ${t === 'vol' ? Math.round(DEF[k] * 100) + '%' : t === 'bool' || t === 'tog' ? (DEF[k] ? Tr('Açık') : Tr('Kapalı')) : OPTL[k][DEF[k]]}</div>` : ''}`;
+      return (help ? `<div>${help}</div>` : '') + (row[4] === 'hy3' ? `<div class="st-hyn">${hyOnly(row) ? Tr('Bu ayar Melez ve 3B çizimde etkilidir; şu an Klasik çizim kullanılıyor.') : Tr('Melez ve 3B çizimde etkilidir.')}</div>` : row[4] === 'hy' ? `<div class="st-hyn">${hyOnly(row) ? now : Tr('Yalnızca Melez çizimde etkilidir.')}</div>` : row[4] === 'd3' ? `<div class="st-hyn">${hyOnly(row) ? Tr('Bu ayar yalnızca 3B çizimde etkilidir; Çizim Yöntemi şu an 3B değil.') : Tr('Yalnızca 3B çizimde etkilidir.')}</div>` : '') + (k === 'gpu' ? this.gpuSide() : '');
     };
     const change = (k, t, d, direct) => {
       if (t === 'lang') {
@@ -2821,7 +2811,6 @@ const UI = {
           const pc = Math.round(v * 100);
           sl.querySelector('.st-sl-fill').style.width = pc + '%'; sl.querySelector('.st-sl-knob').style.left = pc + '%';
           row.querySelector('.st-num').textContent = pc;
-          const sv = $('.st-side-v', el); if (sv && m.focusEl === row) sv.textContent = pc + '%';
           if (!sl._tickT || performance.now() - sl._tickT > 70) { sl._tickT = performance.now(); Audio_.ui('move'); }
         };
         if ((Touch.on || G.isMobile()) && k !== 'd3Sens') {
@@ -2944,7 +2933,7 @@ const UI = {
         : Tr('Seçilen kart kullanılamadı; sistem ya da tarayıcı başka kartı seçti.'));
     }
     if (!launch && D.cards.length !== 1) N.push(Tr('Tarayıcı bu seçimi her zaman uygulamayabilir.'));
-    if (!GFX.OLD && G.settings.gfx !== 2) N.push(Tr('Ekran kartı 3B çizimi açamadı; oyun yedek çizimle sürüyor. Ekran kartı sürücüsünü güncellemek sorunu çözebilir.'));
+    if (!GFX.OLD && G.settings.gfx !== 2) N.push(Tr('Ekran kartı 3B çizimi açamadı, oyun yedek çizimle sürüyor. Sürücüyü güncellemeyi dene.'));
     if (GFX.OLD && D.soft && !G.hybridOn()) N.push(Tr('Ekran kartı kullanılamadığı için Melez çizim kapalı.'));
     return `<div class="st-gpu">${L.map(x => `<div>${x}</div>`).join('')}${N.map(x => `<div class="st-gpu-n">${x}</div>`).join('')}</div>`;
   },
@@ -3265,8 +3254,8 @@ const UI = {
   },
   robBank(b) {
     if (!G.player.has('dynamite') && !G.player.isArmed) { this.feed(Tr('Banka soymak için silah ya da dinamit gerekli.'), 'warn'); return; }
-    if (this.robbedRecently(b, 7)) { this.feed(Tr('Kasa boş. Banka yeni para getirtene kadar soyulacak bir şey yok.'), 'warn'); return; }
-    this.confirm(Tr('Bankayı Soy'), Tr('Büyük bir suç. Bütün kanun peşine düşecek (4 yıldız). Emin misin?'), () => {
+    if (this.robbedRecently(b, 7)) { this.feed(Tr('Kasa boş.'), 'warn'); return; }
+    this.confirm(Tr('Bankayı Soy'), Tr('Bütün kanun peşine düşecek (4 yıldız). Emin misin?'), () => {
       if (this.robbedRecently(b, 7)) return;
       G.robbed[b.id] = G.day;
       const v = rnd(200, 600) * (G.hasPerk('devil') ? 1.5 : 1);
@@ -3374,7 +3363,7 @@ const UI = {
       this.menu({
         title: PR.n, sub: Tr('Satılık'), cls: 'small',
         items: [
-          { html: `<p>${PR.perks}</p><p>${Tr`<b>Fiyat:</b> ${fmtMoney(PR.p)}`}</p><p class="dim">${Tr`Mülk sahibi olmak; güvenli uyku, kayıt, eşya sandığı ve evlilik imkânı sağlar.`}</p>` },
+          { html: `<p>${PR.perks}</p><p>${Tr`<b>Fiyat:</b> ${fmtMoney(PR.p)}`}</p>` },
           { label: Tr`Satın Al (${fmtMoney(PR.p)})`, disabled: P.money < PR.p, why: Tr('Paran yetmiyor. Bankadaki parayı çekmeyi unutma.'), fn: () => this.buyProperty(PR) },
           { label: Tr('Vazgeç'), fn: () => this.pop() },
         ],
@@ -3405,14 +3394,14 @@ const UI = {
       build: () => [...((G.hsale && G.hsale.list) || []).map(e => {   // kasabalardaki satılık evler (js/townhome.js)
         const b = G.bByKey(e.k), t = b && G.world.towns.find(q => q.id === b.town);
         return b && t ? { icon: '🏠', label: Tr`${t.n}: Kasabada Ev`, right: fmtMoney(e.p), disabled: G.player.money < e.p, why: Tr('Yeterli paran yok.'),
-          sideHtml: `<div class="ps-t">${Tr`${t.n}: Kasabada Ev`}</div><div class="ps-d">${Tr`${b.w} × ${b.h} m, eşyalı kasaba evi. Uyku, kayıt, kendi döşemen. İlan ${Math.max(1, e.until - G.day)} gün daha geçerli.`}</div>`, fn: () => this.openHouseSale(e) } : null;
+          sideHtml: `<div class="ps-t">${Tr`${t.n}: Kasabada Ev`}</div><div class="ps-d">${Tr`${b.w} × ${b.h} m, eşyalı. İlan ${Math.max(1, e.until - G.day)} gün daha geçerli.`}</div>`, fn: () => this.openHouseSale(e) } : null;
       }).filter(Boolean), ...PROPERTIES.map(PR => {
         const own = G.props.includes(PR.id);
         const poi = G.world.pois.find(p => p.prop === PR.id);
         return {
           icon: '🏠', label: PR.n, right: own ? Tr('Sahipsin') : fmtMoney(PR.p), disabled: own,
           sideHtml: `<div class="ps-t">${PR.n}</div><div class="ps-d">${Tr`${PR.perks}<br><br>Konum: ${G.world.regionAt(poi.x, poi.y)}`}</div>`,
-          fn: () => { G.rumored.add(poi.id); this.confirm(PR.n, Tr`${fmtMoney(PR.p)} karşılığında satın alınsın mı? (Konum haritada işaretlendi.)`, () => this.buyProperty(PR)); G.setWaypoint(poi.x, poi.y); },
+          fn: () => { G.rumored.add(poi.id); this.confirm(PR.n, Tr`${fmtMoney(PR.p)} karşılığında satın alınsın mı?`, () => this.buyProperty(PR)); G.setWaypoint(poi.x, poi.y); },
         };
       })],
     });
@@ -3446,7 +3435,7 @@ const UI = {
     const P = G.player;
     this.menu({
       title: Tr('Banka'), wallet: true, cls: 'small bank', purse: () => [[Tr('Hesap'), fmtMoney(G.bank)]],
-      sub: () => Tr('Bankadaki para ölünce kaybolmaz ve yıllık %2 faiz kazanır.'),
+      sub: () => Tr('Yıllık %2 faiz. Ölünce kaybolmaz.'),
       build: () => {
         // satırlar çift çift dizilir (yatır, çek): liste iki sütunlu ızgaradır
         const it = [{ header: Tr('Para Yatır') }, { header: Tr('Para Çek') }];
@@ -3529,7 +3518,7 @@ const UI = {
         const ids = Object.keys(P.inv).filter(id => ITEMS[id].gift);
         return ids.map(id => ({ icon: Icons.item(id), label: ITEMS[id].n, right: 'x' + P.inv[id], fn: () => { G.giveGift(e, R, id); this.pop(); } }));
       },
-      empty: Tr('Hediye edebileceğin bir şey yok. (Çiçek, çikolata, mücevher…)'),
+      empty: Tr('Hediye edebileceğin bir şey yok.'),
     });
   },
   openBountyBoard() {
@@ -3580,9 +3569,9 @@ const UI = {
     const card = `<div class="signboard"><div class="sign-row"><span class="sn">${t ? t.n : ''}</span><span class="sm">${lot.w}×${lot.h}</span></div>${mine ? '' : `<div class="sign-row"><span class="sn">${Tr('Fiyat')}</span><span class="sm">$${lot.price}</span></div>`}</div>`;
     const items = [];
     if (z && z.site) items.push({ html: card + `<p>${Tr`Burada ${BUILDINGS[z.type].n} inşa ediliyor. Kalan: ${Math.max(0, z.ready - G.day)} gün.`}</p>` });
-    else if (mine) { items.push({ html: card + `<p>${Tr('Bu arsa senin. Üzerine bir işletme ya da kendi evini kurabilirsin.')}</p>` }); items.push({ icon: '🔨', label: Tr('İnşaata Başla'), fn: () => { this.pop(); this.openLotPick(lot); } }); }
+    else if (mine) { items.push({ html: card + `<p>${Tr('Bu arsa senin.')}</p>` }); items.push({ icon: '🔨', label: Tr('İnşaata Başla'), fn: () => { this.pop(); this.openLotPick(lot); } }); }
     else {
-      items.push({ html: card + `<p>${Tr('Arsayı satın alıp üzerine kendi işletmeni ya da evini kurabilirsin. Tapu işleri ilçe binasında da görülür.')}</p>` });
+      items.push({ html: card + `` });
       items.push({ icon: '📜', label: Tr('Arsayı Satın Al'), right: fmtMoney(lot.price), disabled: G.player.money < lot.price, why: Tr('Yeterli paran yok.'), fn: () => { if (G.buyLot(lot)) { this.pop(); this.showLot(lot); } } });
     }
     items.push({ label: Tr('Kapat'), fn: () => this.pop() });
@@ -3597,7 +3586,7 @@ const UI = {
         return { icon: BICON[k] ? Icons.glyph(BICON[k], '#efe6d2') : '🏪', label: BUILDINGS[k].n, right: fmtRange(lo, hi), disabled: !!why || G.player.money < lo, why: why || Tr('Yeterli paran yok.'),
           side: this.bizSide(k, t) + `<div class="ps-p">${Tr('Dört tasarım: Ekonomik, Normal, Gelişmiş, Lüks.')}</div>`,
           fn: () => this.openTierPick({ type: k, glyph: BICON[k] || 'store', sub: () => Tr`${t.n} • ${BUILD_DAYS} günde biter`,
-            note: Tr('Tasarım fiyatı, görünümü ve başlangıç donanımını değiştirir: gösterişli dükkân daha çok müşteri çeker. Sonradan döşeme moduyla geliştirebilirsin.'),
+            note: Tr('Gösterişli dükkân daha çok müşteri çeker.'),
             price: (tr) => G.bizBuildPrice(k, t, tr), pick: (tr) => { if (G.startBuild(lot, k, tr)) this.closeAll(); } }) };
       }),
     });
@@ -3629,11 +3618,11 @@ const UI = {
   bizSide(type, t) {
     const B = BIZ[type], k = G.secOf(type), S = k && G.sectors()[k];
     let inc;
-    if (type === 'bank') inc = Tr`Geliri kredi faiziyle mevduat faizi arasındaki farktır. Kasabanın mevduatı: ~${fmtMoney(G.bankPool(t))}, öteki bankalarla paylaşılır.`;
+    if (type === 'bank') inc = Tr`Kasabanın mevduatı ~${fmtMoney(G.bankPool(t))}, öteki bankalarla paylaşılır.`;
     else {
       const E = G.bizTypeEst(type, t), z = { type }, gs = type === 'warehouse' ? [] : G.bizGoods(z), out = (PRODS[type] || []).filter(p => p.k === 'bulk').map(p => GOODS[p.out].n), rv = t ? t.buildings.filter(x => x.type === type && !x.shut).length : 0;
-      inc = Tr`Ortalama bir günde ~${Math.round(E.n)} müşteri, ~${fmtMoney(E.rev)} ciro, ~${fmtMoney(E.net)} kâr. İyi işletilirse iki katına çıkar.`
-        + `<br>${type === 'warehouse' ? Tr('Bütün toptan malları alıp satar; kendi dükkânlarına ucuz mal sağlar.') : Tr`Kullandığı mallar: ${gs.map(g => GOODS[g].n).join(', ')}`}`
+      inc = Tr`Günde ~${Math.round(E.n)} müşteri, ~${fmtMoney(E.rev)} ciro, ~${fmtMoney(E.net)} kâr.`
+        + `<br>${type === 'warehouse' ? Tr('Bütün toptan malları alır, satar.') : Tr`Kullandığı mallar: ${gs.map(g => GOODS[g].n).join(', ')}`}`
         + (out.length ? `<br>${Tr`Toptan üretir: <b>${out.join(', ')}</b>`}` : '') + (rv > 1 ? `<br>${Tr`Bu kasabada ${rv - 1} rakibi olur.`}` : '');
     }
     return `<div class="ps-t">${BUILDINGS[type].n}</div><div class="ps-d">${Tr`${BIZ_TIERS[B.tier]} işletme`}</div><div class="ps-e">${inc}</div>`
@@ -3642,7 +3631,7 @@ const UI = {
   /* offer: satmak istemeyen sahibine teklif (js/tycoon.js) */
   confirmBuyBiz(b, offer) {
     const pr = offer ? G.bizOfferPrice(b) : G.bizPrice(b), kr = G.keeperOf(b), A = G.secAfter(b);
-    const why = offer ? Tr`Sahibi satmak istemiyor; ancak piyasa fiyatının ${G.pct(SECTOR_LV[A ? A.lv0 : 0].offer - 1)} fazlasına razı olur.` + ' ' : G.bizDistress(b) ? Tr('Sahibi zor durumda, ucuza satıyor.') + ' ' : '';
+    const why = offer ? Tr`Sahibi ancak piyasa fiyatının ${G.pct(SECTOR_LV[A ? A.lv0 : 0].offer - 1)} fazlasına satar.` + ' ' : G.bizDistress(b) ? Tr('Sahibi zor durumda, ucuza satıyor.') + ' ' : '';
     const sec = A ? ' ' + Tr`${SECTORS[A.k].n} pazarındaki payın: ${G.pct(A.before)} → ${G.pct(A.share)} (${SECTOR_LV[A.lv].n}).` : '';
     this.confirm(offer ? Tr('Satın Alma Teklifi') : Tr('İşletme Satın Al'), why + Tr`${b.name} — ${fmtMoney(pr)}. ${kr ? Tr`${kr.name} işletmeci olarak kalır.` : ''}` + sec,
       () => { if (G.buyBiz(b, pr)) this.closeAll(); }, Tr('Vazgeç'), offer ? Tr`Teklif Et (${fmtMoney(pr)})` : Tr`Satın Al (${fmtMoney(pr)})`);
@@ -3684,7 +3673,7 @@ const UI = {
     return `<div><b>${Tr`Mevduat:`}</b> ${fmtMoney(F.d)} &nbsp; <b>${Tr`Krediler:`}</b> ${fmtMoney(F.l)}</div>`
       + `<div><b>${Tr`Kasa:`}</b> <span class="${v < F.d * 0.2 ? 'st-low' : ''}">${fmtMoney(Math.max(0, v))}</span> &nbsp; <b>${Tr`Sermaye:`}</b> <span class="${F.e < 0 ? 'st-low' : ''}">${fmtMoney(F.e)}</span></div>`
       + `<div><b>${Tr`Güven:`}</b> <span class="${F.tr > 0.6 ? 'st-ok' : F.tr > 0.35 ? 'st-mid' : 'st-low'}">${G.bankTrustWord(F.tr)}</span> &nbsp; <b>${Tr`Dünkü kâr:`}</b> <span class="${F.prof < 0 ? 'st-low' : ''}">${fmtMoney(F.prof)}</span></div>`
-      + (F.run ? `<div class="st-low">${Tr`Ödemeler durdu: kuyruktakiler ${fmtMoney(F.run.need)} bekliyor. ${Math.max(0, F.run.until - G.day)} gün içinde sermaye eklemezsen banka batar.`}</div>` : '');
+      + (F.run ? `<div class="st-low">${Tr`Ödemeler durdu: kuyruktakiler ${fmtMoney(F.run.need)} bekliyor. ${Math.max(0, F.run.until - G.day)} gün içinde sermaye eklenmezse banka batar.`}</div>` : '');
   },
   /* Faiz, kredi politikası, bekçi ve sermaye */
   openBankMgmt(z) {
@@ -3699,8 +3688,8 @@ const UI = {
         it.push({ header: Tr('Kredi Politikası') });
         BANK.lends.forEach((L, i) => it.push({ icon: F.rl === i ? '✔' : '', label: L.n, right: Tr`faiz ${G.pct(L.r, 1)}`, side: side(L.n, L.d), fn: () => { F.rl = i; } }));
         it.push({ header: Tr('Güvenlik ve Sermaye') });
-        it.push({ icon: '🔫', label: F.g ? Tr('Bekçi: Var') : Tr('Bekçi: Yok'), right: Tr`${fmtMoney(BANK.guard)}/gün`, side: side(Tr('Bekçi'), Tr('Silahlı bir bekçi soyguncuları caydırır ve halkın güvenini artırır.')), fn: () => { F.g = !F.g; } });
-        const sc = side(Tr('Sermaye'), Tr('Sermaye, bankanın kendi parasıdır: zararları karşılar, kasayı doldurur ve güven verir. Panik anında kuyruktakilere önce sermaye ödenir.'));
+        it.push({ icon: '🔫', label: F.g ? Tr('Bekçi: Var') : Tr('Bekçi: Yok'), right: Tr`${fmtMoney(BANK.guard)}/gün`, side: side(Tr('Bekçi'), Tr('Soygunları caydırır, güveni artırır.')), fn: () => { F.g = !F.g; } });
+        const sc = side(Tr('Sermaye'), Tr('Panikte kuyruktakilere önce sermayeden ödenir.'));
         for (const v of [100, 500]) it.push({ icon: '💰', label: Tr('Sermaye Ekle'), right: fmtMoney(v), side: sc, disabled: G.player.money < v, why: Tr('Yeterli paran yok.'), fn: () => G.bankAdd(z, v) });
         const fr = G.bankFree(z);
         it.push({ icon: '💵', label: Tr('Sermaye Çek'), right: fmtMoney(Math.min(100, fr)), side: sc, disabled: fr < 0.01, why: Tr('Kasada çekilebilecek sermaye yok.'), fn: () => G.bankTake(z, 100) });
@@ -3732,7 +3721,7 @@ const UI = {
           it.push({ icon: '🛢', label: Tr('Sondaj Kulesi Kur'), right: fmtMoney(OIL.well), disabled: !!no || G.player.money < OIL.well, why: no || Tr('Yeterli paran yok.'), fn: () => G.oilDrill(i) });
         }
         it.push({ icon: '📍', label: Tr('Haritada İşaretle'), fn: () => { G.setWaypoint(pos.x, pos.y); this.feed(Tr('Petrol sahası haritada işaretlendi.')); } });
-        it.push({ html: `<p class="dim">${Tr`Kuru kuyu olasılığı %${Math.round(OIL.dry * 100)}; kuyuların üretimi rezerv azaldıkça düşer. Petrol her gün satılır, para hesabına yatar.`}</p>` });
+        it.push({ html: `<p class="dim">${Tr`Kuru kuyu olasılığı %${Math.round(OIL.dry * 100)}.`}</p>` });
         return it;
       },
     });
@@ -3746,15 +3735,15 @@ const UI = {
   /* İlçe binası → Petrol: bilinen sahalar, rafineri */
   oilMarketItems(here) {
     const O_ = G.tycoon.oil, it = [];
-    if (G.year < OIL.year) return [{ html: `<p class="dim">${Tr`Henüz kimse petrolle ilgilenmiyor. ${OIL.year} yılından sonra kara sızıntılı araziler değerlenecek.`}</p>` }];
+    if (G.year < OIL.year) return [{ html: `<p class="dim">${Tr`Petrol ${OIL.year} yılından sonra değerlenecek.`}</p>` }];
     it.push({ header: Tr('Rafineri') });
     const R = O_.ref;
-    const refSide = `<div class="ps-t">${Tr('Rafineri')}</div><div class="ps-e">${Tr`Ham petrolü gazyağına ve benzine çevirir: bütün petrolün ${OIL.refMul} katı fiyata satılır. Demiryolu istasyonu olan bir kasabaya kurulur; ${OIL.refDays} günde biter.`}</div>`;
+    const refSide = `<div class="ps-t">${Tr('Rafineri')}</div><div class="ps-e">${Tr`Ham petrolü ${OIL.refMul} katı fiyata satılan gazyağına ve benzine çevirir. İstasyonu olan kasabaya kurulur, ${OIL.refDays} günde biter.`}</div>`;
     if (R) it.push({ icon: Icons.glyph('refinery', '#efe6d2'), label: R.done ? Tr`Rafinerin: ${G.bizTown(R.town).n}` : Tr`Rafineri inşaatı: ${G.bizTown(R.town).n}`, right: R.done ? '' : Tr`${Math.max(0, R.ready - G.day)} gün`, side: refSide, fn: () => this.openOilOverview() });
     else { const why = G.refWhy(here); it.push({ icon: Icons.glyph('refinery', '#efe6d2'), label: Tr`Rafineri Kur: ${here.n}`, right: fmtMoney(OIL.ref), disabled: !!why || G.player.money < OIL.ref, why: why || Tr('Yeterli paran yok.'), side: refSide, fn: () => { if (G.refBuild(here)) this.closeAll(); } }); }
     const L = O_.f.map((f, i) => i).filter(i => O_.f[i].known).sort((a, c) => { const A = G.oilPos(a), C = G.oilPos(c); return dist(here.cx, here.cy, A.x, A.y) - dist(here.cx, here.cy, C.x, C.y); });
     it.push({ header: Tr('Petrol Sahaları') });
-    if (!L.length) it.push({ html: `<p class="dim">${Tr('Bilinen bir petrol sahası yok. Kırlarda kara, yağlı sızıntılar ara; gazeteler de yeni bulunan sahaları yazar.')}</p>` });
+    if (!L.length) it.push({ html: `<p class="dim">${Tr('Bilinen bir petrol sahası yok. Kırlarda kara sızıntılar ara.')}</p>` });
     for (const i of L) {
       const f = O_.f[i], pr = f.own === null ? G.oilLandPrice() : f.own === 'p' ? 0 : G.oilOfferPrice(i);
       it.push({ icon: Icons.glyph('derrick', f.own === 'p' ? '#f0cc60' : '#efe6d2'), label: `${G.oilName(i)} <span class="dim">— ${G.oilOwnerName(f)}</span>`, right: pr ? fmtMoney(pr) : '', side: `<div class="ps-t">${Tr('Petrol Sahası')}</div><div class="ps-e">${this.oilCard(i)}</div>`, fn: () => this.openOilField(i) });
@@ -3763,13 +3752,13 @@ const UI = {
   },
   /* Petrol işlerinin özeti: fiyat, rafineri, sahalar */
   openOilOverview() {
-    this.menu({ title: Tr('Petrol İşlerin'), cls: 'small', wallet: true, build: () => [{ html: this.oilJournal(true) }, ...G.tycoon.oil.f.map((f, i) => i).filter(i => G.tycoon.oil.f[i].own === 'p').map(i => ({ icon: Icons.glyph('derrick', '#f0cc60'), label: G.oilName(i), right: Tr`${Math.round(G.oilCap(i))} varil/gün`, fn: () => this.openOilField(i) }))] });
+    this.menu({ title: Tr('Petrol İşlerin'), cls: 'small', wallet: true, empty: '', build: () => [{ html: this.oilJournal(true) || `<p class="dim">${Tr`Petrol ${OIL.year} yılından sonra değerlenecek.`}</p>` }, ...G.tycoon.oil.f.map((f, i) => i).filter(i => G.tycoon.oil.f[i].own === 'p').map(i => ({ icon: Icons.glyph('derrick', '#f0cc60'), label: G.oilName(i), right: Tr`${Math.round(G.oilCap(i))} varil/gün`, fn: () => this.openOilField(i) }))] });
   },
   oilJournal(full) {
     const O_ = G.tycoon && G.tycoon.oil;
     if (!O_ || G.year < OIL.year) return '';
     const mine = O_.f.map((f, i) => i).filter(i => O_.f[i].own === 'p');
-    if (!mine.length && !O_.ref && !full) return O_.f.some(f => f.known) ? `<h3 class="jr-h">${Tr`Petrol`}</h3><p class="jr-note">${Tr`Bilinen petrol sahaları var. İlçe binasından ya da sızıntıların başından araziyi satın alıp sondaj kulesi kurabilirsin. Varilin fiyatı bugün ${fmtMoney(G.oilPrice() * O_.mk)}.`}</p>` : '';
+    if (!mine.length && !O_.ref && !full) return O_.f.some(f => f.known) ? `<h3 class="jr-h">${Tr`Petrol`}</h3><p class="jr-note">${Tr`Araziyi ilçe binasından ya da sızıntının başından al. Varil bugün ${fmtMoney(G.oilPrice() * O_.mk)}.`}</p>` : '';
     let h = `<h3 class="jr-h">${Tr`Petrol`}</h3>`;
     if (mine.length) {
       h += `<table class="jr-biz"><tr><th>${Tr`Saha`}</th><th>${Tr`Kuleler`}</th><th>${Tr`Rezerv`}</th><th>${Tr`Günlük üretim`}</th></tr>`;
@@ -3777,9 +3766,9 @@ const UI = {
       h += `</table>`;
     }
     const R = O_.ref;
-    h += `<p class="jr-note">${Tr`Varilin fiyatı bugün ${fmtMoney(G.oilPrice() * O_.mk)}; senin petrolün ${fmtMoney(G.oilSell())}. Dün ${Math.round(O_.prod)} varil satıldı (${fmtMoney(O_.rev)}); bugüne dek toplam ${fmtMoney(O_.total)}.`}</p>`;
-    h += `<p class="jr-note">${R ? (R.done ? Tr`Rafinerin ${G.bizTown(R.town).n} istasyonunun yanında çalışıyor.` : Tr`Rafinerin ${G.bizTown(R.town).n} istasyonunun yanında yapılıyor: ${Math.max(0, R.ready - G.day)} gün kaldı.`) : Tr`Rafinerin yok: istasyonu olan bir kasabanın ilçe binasından kurabilirsin; petrolün ${OIL.refMul} katı fiyata satılır.`}</p>`;
-    return h + `<p class="jr-note">${Tr`Elektrik yaygınlaştıkça gazyağına talep düşer; otomobiller yaygınlaştıkça benzine talep artar.`}</p>`;
+    h += `<p class="jr-note">${Tr`Varil bugün ${fmtMoney(G.oilPrice() * O_.mk)}, seninki ${fmtMoney(G.oilSell())}. Dün ${Math.round(O_.prod)} varil satıldı (${fmtMoney(O_.rev)}), toplam ${fmtMoney(O_.total)}.`}</p>`;
+    h += `<p class="jr-note">${R ? (R.done ? Tr`Rafinerin ${G.bizTown(R.town).n} istasyonunun yanında çalışıyor.` : Tr`Rafinerin ${G.bizTown(R.town).n} istasyonunun yanında yapılıyor: ${Math.max(0, R.ready - G.day)} gün kaldı.`) : Tr('Rafinerin yok.')}</p>`;
+    return h;
   },
   /* İşletmenin sektörü ve oradaki hakimiyetin (js/tycoon.js) */
   bizSecLine(z) {
@@ -3871,7 +3860,7 @@ const UI = {
             const list = t.buildings.filter(x => G.bizOfferable(x));
             if (!list.length) continue;
             it.push({ header: t.n });
-            for (const x of list) { const pr = G.bizOfferPrice(x), why = G.bizOfferWhy(x); it.push({ icon: BICON[x.type] ? Icons.glyph(BICON[x.type], '#efe6d2') : '🏪', label: BUILDINGS[x.type].n, right: fmtMoney(pr), disabled: !!why || G.player.money < pr, why: why || Tr('Yeterli paran yok.'), side: this.bizSide(x.type, t) + `<div class="ps-p">${Tr('Sahibi satmak istemiyor; teklifin piyasa fiyatının üstünde olmalı. Pazardaki hakimiyetin arttıkça rakipler daha ucuza razı olur.')}</div>`, fn: () => this.confirmBuyBiz(x, true) }); }
+            for (const x of list) { const pr = G.bizOfferPrice(x), why = G.bizOfferWhy(x); it.push({ icon: BICON[x.type] ? Icons.glyph(BICON[x.type], '#efe6d2') : '🏪', label: BUILDINGS[x.type].n, right: fmtMoney(pr), disabled: !!why || G.player.money < pr, why: why || Tr('Yeterli paran yok.'), side: this.bizSide(x.type, t) + `<div class="ps-p">${Tr('Teklifin piyasa fiyatının üstünde olmalı.')}</div>`, fn: () => this.confirmBuyBiz(x, true) }); }
           } else {
             const lots = (t.lots || []).filter(l => G.lotFree(l));
             if (!lots.length) continue;
@@ -3884,7 +3873,7 @@ const UI = {
         }
         return it;
       },
-      empty: Tr('Şu an satılık bir şey yok. Başka kasabaları gezdikçe liste genişler.'),
+      empty: Tr('Şu an satılık bir şey yok.'),
     });
   },
   showTreasureMap() {
@@ -4149,7 +4138,7 @@ const UI = {
             st.msg = Tr('Çanta dolu. Balığı suya bıraktın.'); st.fish = null; draw(); return;
           }
           st.msg = Tr`${Icons.item(st.fish, 'ic inl')} ${it.n} tuttun!`; G.stat('fish', 1); G.skillXp('survival', 4); Audio_.ui('cash');
-          G.hintOnce('fish', Tr('İlk balığın! Hangi balığın vuracağı suyun iklimine göre değişir; yem balığın daha çabuk vurmasını sağlar.'), 8);
+          G.hintOnce('fish', Tr('İlk balığın! Yemle daha çabuk vururlar.'), 8);
           if (P.has('bait') && chance(0.5)) P.removeItem('bait', 1);
         }
       } else if (st.phase === 'end') {
@@ -4258,7 +4247,7 @@ const UI = {
     if (ok) return true;
     const old = !broke && G.loadErr === 'old';
     const why = mapMessage || (old ? Tr('Bu kayıt oyunun eski bir sürümüne ait ve açılamıyor. Yeni bir hayata başla.')
-      : Tr('Kayıt dosyası bozuk ya da eksik olduğu için açılamadı. Kayıt Yükle\'den aynı yuvanın öbür kaydını (otomatik ya da elle) deneyebilirsin.'));
+      : Tr('Kayıt dosyası açılamadı. Aynı yuvanın öbür kaydını dene.'));
     if (!broke && G.state === 'play') { if (!old) this.feed(why, 'warn'); return false; }   // eski sürüm uyarısını loadGame verdi
     this.showLoading(false);
     this.showMainMenu();
@@ -4327,7 +4316,7 @@ const UI = {
         else if (id === 'ctrl') this.openControls();
         else if (id === 'guide') this.openWelcome();
         else if (id === 'quit') Platform.quit();
-        else if (id === 'about') this.info("Frontier's End", `<p>${Tr`<b>Frontier's End</b>, 1890'lar Amerika'sında geçen açık dünya hayatta kalma, ticaret ve rol yapma oyunudur.`}</p><p>${Tr`İstersen kısa bir hikâyeyle başla, istersen doğrudan hayatın içine dal. 18 yaşında başla; avlan, çalış, keşfet; dükkânını aç, evini kur, sev ve sevil; itibar sahibi ve zengin biri olmaya çalış.`}</p><p class="dim">${Tr`Dünya, grafikler ve sesler oyunun içinde çizilir ve üretilir.`}</p>`);
+        else if (id === 'about') this.info("Frontier's End", `<p>${Tr`<b>Frontier's End</b>, 1890'lar Amerika'sında geçen açık dünya hayatta kalma, ticaret ve rol yapma oyunudur.`}</p>`);
       };
     });
     // Wiki düğmesi: çevrimiçi rehberi oyunun diliyle açar (yön tuşlarıyla "sağ" ile de seçilir)
@@ -4365,17 +4354,17 @@ const UI = {
     const inGame = G.state === 'play' || G.state === 'dead';
     const render = () => {
       const L = G.slotList();
-      el.innerHTML = `<div class="p-head"><div class="p-title">${mode === 'new' ? Tr('Yeni Hayat: Yuva Seç') : Tr('Kayıt Yükle')}</div><div class="p-sub">${mode === 'new' ? Tr('Yeni hayatın hangi yuvada saklansın? Dolu bir yuva seçersen içindeki hayat silinir.') : Tr('Her yuva ayrı bir hayattır. Otomatik kayıt gün dönümünde, uykuda ve birkaç dakikada bir; manuel kayıt senin istediğin anda alınır.')}</div></div>
+      el.innerHTML = `<div class="p-head"><div class="p-title">${mode === 'new' ? Tr('Yeni Hayat: Yuva Seç') : Tr('Kayıt Yükle')}</div><div class="p-sub">${mode === 'new' ? Tr('Dolu bir yuva seçersen içindeki hayat silinir.') : ''}</div></div>
         <div class="p-body"><div class="p-list scroll sl-list">${L.map(sl => {
           const meta = sl.auto && sl.manual ? (sl.auto.savedAt > sl.manual.savedAt ? sl.auto : sl.manual) : sl.auto || sl.manual;
           const cur = inGame && G.slot === sl.n;
-          if (!meta) return `<div class="sl-card empty ${mode === 'new' ? 'nav' + (sl.n === G.freeSlot() ? ' pref' : '') : ''}" data-act="new" data-n="${sl.n}"><div class="sl-num">${sl.n}</div><div class="sl-thumb none">${Icons.glyph('quill', 'rgba(201,164,92,0.5)')}</div><div class="sl-info"><div class="sl-name">${Tr('Boş Yuva')}</div><div class="sl-row dim">${mode === 'new' ? Tr('Yeni bir hayata burada başla.') : Tr('Burada henüz bir hayat yok.')}</div></div>${mode === 'load' ? `<div class="sl-acts"><div class="sl-btn nav keep" data-act="file" data-n="${sl.n}"><b>${Tr('Dosyadan Al')}</b></div><div class="sl-btn nav keep" data-act="keep" data-n="${sl.n}"><b>${Tr('Yedekler')}</b></div></div>` : ''}</div>`;
-          const bg = BACKGROUNDS.find(b => b.id === meta.bg), df = DIFFICULTIES.find(d => d.id === meta.diff);
+          if (!meta) return `<div class="sl-card empty ${mode === 'new' ? 'nav' + (sl.n === G.freeSlot() ? ' pref' : '') : ''}" data-act="new" data-n="${sl.n}"><div class="sl-num">${sl.n}</div><div class="sl-thumb none">${Icons.glyph('quill', 'rgba(201,164,92,0.5)')}</div><div class="sl-info"><div class="sl-name">${Tr('Boş Yuva')}</div></div>${mode === 'load' ? `<div class="sl-acts"><div class="sl-btn nav keep" data-act="file" data-n="${sl.n}"><b>${Tr('Dosyadan Al')}</b></div><div class="sl-btn nav keep" data-act="keep" data-n="${sl.n}"><b>${Tr('Yedekler')}</b></div></div>` : ''}</div>`;
+          const df = DIFFICULTIES.find(d => d.id === meta.diff);
           const btn = (kind) => sl[kind] ? `<div class="sl-btn nav" data-act="load" data-kind="${kind}" data-n="${sl.n}"><b>${kind === 'auto' ? Tr('Otomatik Kayıt') : Tr('Manuel Kayıt')}</b><span>${when(sl[kind].savedAt)} • ${Tr`${sl[kind].age} yaş`}</span></div>` : `<div class="sl-btn off"><b>${kind === 'auto' ? Tr('Otomatik Kayıt') : Tr('Manuel Kayıt')}</b><span>${Tr('yok')}</span></div>`;
           return `<div class="sl-card ${cur ? 'cur' : ''} ${mode === 'new' ? 'nav' : ''}" data-act="new" data-n="${sl.n}"><div class="sl-num">${sl.n}</div>
             <div class="sl-thumb">${meta.thumb ? `<img src="${meta.thumb}" alt="">` : Icons.glyph('horse', 'rgba(201,164,92,0.5)')}</div>
             <div class="sl-info"><div class="sl-name">${escapeHtml(meta.name)}${cur ? ` <em>${Tr('şu an oynanan')}</em>` : ''}</div>
-              <div class="sl-row">${Tr`${meta.age} yaşında`} • ${bg ? bg.n : ''} • ${df ? df.n : ''}</div>
+              <div class="sl-row">${Tr`${meta.age} yaşında`} • ${df ? df.n : ''}</div>
               <div class="sl-row dim">${meta.place ? escapeHtml(meta.place) + ' • ' : ''}${Tr`Yıl ${meta.year || ''}`} • ${fmtMoney(meta.money)} • ${Tr`Oynama: ${hm(meta.playtime || 0)}`}</div></div>
             ${mode === 'load' ? `<div class="sl-acts">${btn('auto')}${btn('manual')}<div class="sl-two"><div class="sl-btn nav keep" data-act="keep" data-n="${sl.n}"><b>${Tr('Yedekler')}</b></div><div class="sl-btn nav del" data-act="del" data-n="${sl.n}"><b>${Tr('Sil')}</b></div></div></div>` : ''}</div>`;
         }).join('')}</div></div>
@@ -4401,7 +4390,7 @@ const UI = {
       else if (a === 'file') this.importSave(k, () => { if (m.alive) render(); if (G.state === 'menu' && !this.stack.includes(m)) this.showMainMenu(); });
       else if (a === 'del') {
         if (inGame && G.slot === k) { this.feed(Tr('Şu an oynadığın hayatın yuvası silinemez.'), 'warn'); return; }
-        this.confirm(Tr('Yuvayı Sil'), Tr`${k}. yuvadaki hayat silinecek. Yanlışlıkla silersen bir süre daha Yedekler'den geri alabilirsin.`, () => {
+        this.confirm(Tr('Yuvayı Sil'), Tr`${k}. yuvadaki hayat silinecek. Bir süre Yedekler'den geri alabilirsin.`, () => {
           G.deleteSlot(k);
           if (m.alive) render();
           if (G.state === 'menu' && !G.hasSave()) { this.closeAll(); this.showMainMenu(); }
@@ -4418,77 +4407,92 @@ const UI = {
     // şapka Kıyafet adımında seçilir: saç ve yüz seçilirken görünsün diye karakter şapkasız başlar
     look.coatLen = 0; look.hat = 'none';
     const rndName = (sex) => pick(NAMES[sex]) + ' ' + pick(NAMES.last);
-    const prof = { name: rndName(look.sex), look, bg: 'farm', difficulty: 'story', pace: 'normal', story: true, slot: slot || G.freeSlot() || 1 };
+    // tek hikâye: herkes Harlow'daki çiftlikte büyüdü (js/story_film.js, açılış)
+    const BG = BACKGROUNDS.find(b => b.id === 'farm');
+    const prof = { name: rndName(look.sex), look, bg: BG.id, difficulty: 'story', pace: 'normal', story: true, slot: slot || G.freeSlot() || 1 };
     // oyuncu kendi ismini yazdıysa cinsiyet değişince ya da Rastgele'de korunur
     let customName = false, started = false;
     const el = el_('div', 'modal create');
-    const TABS = [
-      { n: Tr('Kimlik'), g: 'quill', d: Tr('Adını yaz; cinsiyetini, ten ve göz rengini seç.') },
-      { n: Tr('Görünüm'), g: 'barber', d: Tr('Saçını ve sakalını belirle. Portre her değişikliği gösterir.') },
-      { n: Tr('Kıyafet'), g: 'scissors', d: Tr('Batıya ne giyerek geleceğini seç: şapka, ceket ve gömlek.') },
-      { n: Tr('Hikâye'), g: 'book', d: Tr('Geçmişin başlangıç kasabanı, paranı, atını ve becerilerini belirler. Zorluğu ve yaşlanma hızını seç, sonra hayata başla.') },
-    ];
+    const TABS = [Tr('Kimlik'), Tr('Görünüm'), Tr('Kıyafet'), Tr('Yolculuk')];
     // her bölüme en az bir kez bakılmadan hayata başlanamaz
     const seen = new Set([0]);
     const allSeen = () => seen.size === TABS.length;
+    /* cam: küçük portrelerden seçilir (x, y, genişlik: 200x240'lık portreden kesilen yer) · sw: renk · öbürleri: seçenekler yan yana */
     const rows = [
       { t: 0, k: 'sex', n: Tr('Cinsiyet'), opts: ['m', 'f'], lab: v => (v === 'm' ? Tr('Erkek') : Tr('Kadın')) },
       { t: 0, k: 'skin', n: Tr('Ten Rengi'), opts: LOOKS.skin, sw: 1 },
       { t: 0, k: 'eyes', n: Tr('Göz Rengi'), opts: LOOKS.eyes, sw: 1 },
       { t: 1, k: 'hair', n: Tr('Saç Rengi'), opts: LOOKS.hair, sw: 1 },
-      { t: 1, k: 'hairStyle', n: Tr('Saç Stili'), opts: LOOKS.hairStyle.map((_, i) => i), lab: v => hairStyleN(look, v) },
-      { t: 1, k: 'beard', n: Tr('Sakal'), opts: LOOKS.beard.map((_, i) => i), lab: v => LOOKS.beard[v], male: 1 },
+      { t: 1, k: 'hairStyle', n: Tr('Saç'), opts: LOOKS.hairStyle.map((_, i) => i), lab: v => hairStyleN(look, v), cam: [36, 34, 128] },
+      { t: 1, k: 'beard', n: Tr('Sakal'), opts: LOOKS.beard.map((_, i) => i), lab: v => LOOKS.beard[v], male: 1, cam: [52, 72, 96] },
       // bone yalnızca kadınlarda; seçenek listesi cinsiyete göre
-      { t: 2, k: 'hat', n: Tr('Şapka'), get opts() { return look.sex === 'f' ? LOOKS.hat : LOOKS.hat.filter(h => !LOOKS.hatF.includes(h)); }, lab: v => LOOKS.hatN[v] },
+      { t: 2, k: 'hat', n: Tr('Şapka'), get opts() { return look.sex === 'f' ? LOOKS.hat : LOOKS.hat.filter(h => !LOOKS.hatF.includes(h)); }, lab: v => LOOKS.hatN[v], cam: [18, 4, 164] },
       { t: 2, k: 'hatCol', n: Tr('Şapka Rengi'), opts: LOOKS.hatCol, sw: 1 },
       { t: 2, k: 'coat', n: Tr('Ceket'), opts: LOOKS.coat, sw: 1 },
       { t: 2, k: 'shirt', n: Tr('Gömlek'), opts: LOOKS.shirt, sw: 1 },
-      // kilitli geçmişler (tam sürümde) ◀ ▶ ile seçilmez; kartları etiketli görünür
-      { t: 3, k: 'bg', n: Tr('Geçmiş'), get opts() { return BACKGROUNDS.filter(b => !bgLocked(b.id)).map(b => b.id); }, lab: v => BACKGROUNDS.find(b => b.id === v).n, prof: 1 },
-      { t: 3, k: 'difficulty', n: Tr('Zorluk'), opts: DIFFICULTIES.map(b => b.id), lab: v => DIFFICULTIES.find(b => b.id === v).n, prof: 1 },
-      { t: 3, k: 'pace', n: Tr('Yaşlanma Hızı'), opts: LIFE_PACES.map(b => b.id), lab: v => LIFE_PACES.find(b => b.id === v).n, prof: 1 },
-      { t: 3, k: 'story', n: Tr('Hikâye'), opts: [true, false], lab: v => (v ? Tr('Açık (önerilir)') : Tr('Kapalı')), prof: 1 },
+      { t: 3, k: 'difficulty', n: Tr('Zorluk'), opts: DIFFICULTIES.map(b => b.id), lab: v => DIFFICULTIES.find(b => b.id === v).n, d: v => DIFFICULTIES.find(b => b.id === v).d, prof: 1 },
+      { t: 3, k: 'pace', n: Tr('Yaşlanma'), opts: LIFE_PACES.map(b => b.id), lab: v => LIFE_PACES.find(b => b.id === v).n, d: v => LIFE_PACES.find(b => b.id === v).d, prof: 1 },
+      { t: 3, k: 'story', n: Tr('Hikâye'), opts: [true, false], lab: v => (v ? Tr('Açık') : Tr('Kapalı')), prof: 1 },
     ];
-    const BGI = { farm: 'wheat', immigrant: 'anchor', outlaw: 'skull', rail: 'train', trapper: 'fox' };
     let tab = 0;
     const get = r => (r.prof ? prof[r.k] : look[r.k]);
-    const valHtml = (r) => {
-      const v = get(r);
-      if (!r.sw) return `<span class="v">${r.lab(v)}</span><span class="cr-dots">${r.opts.map(o => `<i class="${o === v ? 'on' : ''}"></i>`).join('')}</span>`;
-      return `<span class="cr-chips">${r.opts.map((o, j) => `<i class="chip ${o === v ? 'on' : ''}" data-j="${j}" style="background:${o}"></i>`).join('')}</span>`;
+    const rowHtml = (r, i) => {
+      const v = get(r), open = `<div class="cr-row nav opt ${r.sw ? 'sw' : r.cam ? 'cam' : 'ring'}" data-i="${i}" data-lr>`, l = `<span class="cr-l">${r.n}</span>`;
+      if (r.cam) return `${open}<span class="cr-cl">${l}<span class="v">${r.lab(v)}</span></span><span class="cr-cams">${r.opts.map((o, j) => `<i class="cr-cam ${o === v ? 'on' : ''}" data-j="${j}" title="${r.lab(o)}"></i>`).join('')}</span></div>`;
+      if (r.sw) return `${open}${l}<span class="cr-chips">${r.opts.map((o, j) => `<i class="chip ${o === v ? 'on' : ''}" data-j="${j}" style="background:${o}"></i>`).join('')}</span></div>`;
+      return `${open}${l}<span class="cr-ch">${r.opts.map((o, j) => `<i class="${o === v ? 'v on' : ''}" data-j="${j}">${r.lab(o)}</i>`).join('')}</span>${r.d ? `<em class="cr-d ${v === 'hard' ? 'red' : ''}">${r.d(v)}</em>` : ''}</div>`;
     };
     const rowsHtml = () => {
       let h = '';
-      if (tab === 0) h += `<div class="cr-row nav" id="cr-name-row"><span class="cr-l">${Tr`İsim`}</span><span class="cr-name-w"><input id="cr-name" maxlength="28" value="${escapeHtml(prof.name)}"><span class="cr-rand" id="cr-rn" title="${Tr('Rastgele isim')}">${Icons.glyph('dice', '#c9a45c')}</span></span></div>`;
-      rows.forEach((r, i) => {
-        if (r.t !== tab || (r.male && look.sex !== 'm')) return;
-        h += `<div class="cr-row nav opt ${r.sw ? 'sw' : ''}" data-i="${i}" data-lr><span class="cr-l">${r.n}</span><span class="cr-v"><b class="arr">◀</b>${valHtml(r)}<b class="arr">▶</b></span></div>`;
-      });
+      if (tab === 0) h += `<div class="cr-row nav" id="cr-name-row"><span class="cr-l">${Tr`İsim`}</span><span class="cr-name-w"><input id="cr-name" maxlength="28" autocomplete="off" spellcheck="false" value="${escapeHtml(prof.name)}"><span class="cr-rand" id="cr-rn" title="${Tr('Rastgele isim')}">${Icons.glyph('dice', '#c9a45c')}</span></span></div>`;
+      rows.forEach((r, i) => { if (r.t === tab && !(r.male && look.sex !== 'm')) h += rowHtml(r, i); });
       if (tab === 0) {
-        const BG = BACKGROUNDS.find(b => b.id === prof.bg);
-        const place = BG.start === 'hideout' ? Tr('Saklı Kamp') : TOWNS.find(t => t.id === BG.town).n;
-        h += `<div class="cr-row cr-fix"><span class="cr-l">${Tr`Doğum Yılı`}</span><span class="v">${START_YEAR - 18}</span></div>`;
-        h += `<div class="cr-row cr-fix"><span class="cr-l">${Tr`Veriliş`}</span><span class="v">${Tr`${place}, 18 Nisan ${START_YEAR}`}</span></div>`;
+        const fix = (k, v) => `<div class="cr-row cr-fix"><span class="cr-l">${k}</span><span class="v">${v}</span></div>`;
+        h += fix(Tr`Doğum Yılı`, START_YEAR - 18) + fix(Tr`Veriliş`, Tr`${TOWNS.find(t => t.id === BG.town).n}, 18 Nisan ${START_YEAR}`);
       }
-      if (tab === 3) h += `<div class="cr-cards">${BACKGROUNDS.map(b => { const lk = bgLocked(b.id); return `<div class="cr-card ${b.id === prof.bg ? 'on' : ''} ${lk ? 'locked' : ''}" data-bg="${b.id}" ${lk ? `title="${Tr('Bu hikâye tam sürümde oynanabilir.')}"` : ''}>${Icons.glyph(BGI[b.id] || 'star', b.id === prof.bg ? '#f0d890' : '#6a4a24')}<span>${b.n}</span>${lk ? `<em class="cr-lock">${Tr('Tam Sürümde')}</em>` : ''}</div>`; }).join('')}</div>`;
       return h;
     };
+    const last = TABS.length - 1;
     const html = () => `
       <div class="cr-head">
-        <div class="cr-title"><div class="p-title">${Tr`Yeni Bir Hayat`}</div><div class="cr-sub">${Tr`Amerika, ${START_YEAR} • 18 yaşındasın`}</div></div>
-        <div class="cr-tabs">${Input.glyph('tabL')}${TABS.map((t, i) => `<span class="cr-tab ${i === tab ? 'on' : ''} ${seen.has(i) ? 'seen' : 'new'}" data-t="${i}"><em class="cr-tn">${seen.has(i) && i !== tab ? '✓' : i + 1}</em>${Icons.glyph(t.g, i === tab ? '#fff' : '#a89c88')}${t.n}</span>`).join('')}${Input.glyph('tabR')}</div>
+        <div class="cr-title"><div class="p-title">${Tr`Yeni Bir Hayat`}</div><div class="cr-sub">${Tr`Amerika, ${START_YEAR}`}</div></div>
+        <div class="cr-tabs">${Input.glyph('tabL')}${TABS.map((n, i) => `<span class="cr-tab ${i === tab ? 'on' : ''} ${seen.has(i) ? 'seen' : 'new'}" data-t="${i}">${n}</span>`).join('')}${Input.glyph('tabR')}</div>
       </div>
-      <div class="cr-side a">${Tr`Ön Yüz`}</div><div class="cr-side b">${Tr`Arka Yüz`}</div>
-      <div class="cr-left"><div class="cr-sec">${Tr`Adım ${tab + 1}/${TABS.length}`} · ${TABS[tab].n}</div><div class="cr-steps">${TABS.map((t, i) => `<i class="${i === tab ? 'on' : seen.has(i) ? 'ok' : ''}"></i>`).join('')}</div><p class="cr-guide">${TABS[tab].d}</p><div class="cr-list">${rowsHtml()}</div></div>
       <div class="cr-stage">
         <div class="cd-band">${Tr`Seyahat Belgesi`}<small>${Tr`Batı Toprakları`}</small></div>
         <div class="cd-row"><div class="cr-frame"><canvas id="cr-portrait" width="400" height="480"></canvas></div>
         <div class="cr-under"><div class="cr-plate"><div class="cr-pk">${Tr`Hamil`}</div><div class="cr-pn" id="cr-pn"></div><div class="cr-ps" id="cr-ps"></div></div></div></div>
       </div>
+      <div class="cr-left"><div class="cr-list">${rowsHtml()}</div></div>
       <div class="cr-right" id="cr-desc"></div>
-      <div class="cr-foot"><div class="cr-keys">${Tr`${Input.glyph('up')}${Input.glyph('down')} Seç &nbsp; ◀ ▶ Değiştir &nbsp; ${Input.glyph('tabL')}${Input.glyph('tabR')} Bölüm &nbsp; ${Input.glyph('back')} Geri`}</div>
-        <div class="cr-btns"><div class="p-item nav" id="cr-rand">${Tr`${Icons.glyph('dice', '#e8dcc6')} Rastgele`}</div>${tab > 0 ? `<div class="p-item nav" id="cr-prev">${Tr`◂ Geri`}</div>` : ''}<div class="p-item nav pref ${tab === TABS.length - 1 && allSeen() ? 'go' : 'next'}" id="cr-go">${tab < TABS.length - 1 ? Tr`İleri: ${TABS[tab + 1].n} ▸` : !allSeen() ? Tr`Sırada: ${TABS[TABS.findIndex((t, i) => !seen.has(i))].n} ▸` : Tr`Hayata Başla`} ${Input.glyph('confirm')}</div></div></div>`;
-    let m, ptQ = false;
+      <div class="cr-foot"><div class="cr-keys">${Tr`${Input.glyph('up')}${Input.glyph('down')} Seç &nbsp; ◀ ▶ Değiştir`}</div>
+        <div class="cr-btns">${tab < last ? `<div class="p-item nav" id="cr-rand">${Tr`${Icons.glyph('dice', '#e8dcc6')} Rastgele`}</div>` : ''}<div class="p-item nav" id="cr-prev">${Tr`Geri`} ${Input.glyph('back')}</div><div class="p-item nav pref ${tab === last && allSeen() ? 'go' : 'next'}" id="cr-go">${tab < last ? Tr`İleri` : !allSeen() ? TABS[TABS.findIndex((t, i) => !seen.has(i))] : Tr`Hayata Başla`} ${Input.glyph('confirm')}</div></div></div>`;
+    /* Küçük portreler: her seçeneğin tuvali bir kez yapılır, görünüş değişince karede birkaçı yenilenir (yenisi çizilene dek eskisi durur) */
+    const cams = new Map(); let camQ = [], camOn = false;
+    const camStep = () => {
+      const t0 = performance.now();
+      while (camQ.length && performance.now() - t0 < 6) {
+        const { c, r, v, key } = camQ.shift(), [x, y, w] = r.cam, g = c.cv.getContext('2d'), k = c.cv.width / w;
+        g.setTransform(k, 0, 0, k, -x * k, -y * k);
+        PortraitArt.draw(g, 200, 240, Object.assign({}, look, r.k === 'hat' ? {} : { hat: 'none' }, { [r.k]: v }), 18);
+        c.key = key;   // çizilince işaretlenir: sırası gelmeden ekran yenilenirse yeniden sıraya girer
+      }
+      camOn = camQ.length > 0 && el.isConnected; if (camOn) requestAnimationFrame(camStep);
+    };
+    const drawCams = () => {
+      camQ = [];
+      $$('.opt.cam', el).forEach(n => {
+        const r = rows[+n.dataset.i], opts = r.opts;
+        $$('.cr-cam', n).forEach(b => {
+          const v = opts[+b.dataset.j], id = r.k + v; let c = cams.get(id);
+          if (!c) { const cv = document.createElement('canvas'); cv.width = 96; cv.height = 116; cams.set(id, c = { cv, key: '' }); }
+          const key = [look.sex, look.skin, look.eyes, look.hair, look.coat, look.shirt, r.k === 'hairStyle' || look.hairStyle, r.k === 'beard' || look.beard, r.k !== 'hat' || look.hatCol].join();
+          b.appendChild(c.cv); if (c.key !== key) camQ.push({ c, r, v, key });
+        });
+      });
+      if (camQ.length && !camOn) { camOn = true; requestAnimationFrame(camStep); }
+    };
+    let m, ptQ = false, stamped = false;
     // portre bir sonraki karede çizilir: ok tuşu basılı tutulunca art arda değişiklikler tek çizimde birleşir
     const drawPortrait = () => {
       if (ptQ) return; ptQ = true;
@@ -4497,11 +4501,11 @@ const UI = {
     const fitName = () => {
       // isim kutusu da uzun isimde küçülür: yazılan isim kutuda kaymadan bütünüyle görünür
       const inp = $('#cr-name', el);
-      if (inp) for (let s = 20; s >= 12; s -= 1) { inp.style.fontSize = `calc(var(--u) * ${s})`; if (inp.scrollWidth <= inp.clientWidth + 1) break; }
+      if (inp) for (let s = 25; s >= 13; s -= 1) { inp.style.fontSize = `calc(var(--u) * ${s})`; if (inp.scrollWidth <= inp.clientWidth + 1) break; }
       const pn = $('#cr-pn', el), box = $('.cr-under', el); if (!pn || !box) return;
       // önce kelimeler bölünmeden sığdırılır; en küçük boyda da sığmayan tek uzun kelime harf aralarından kırılır
       pn.style.overflowWrap = 'normal';
-      for (let s = 36; s >= 16; s -= 2) {
+      for (let s = 46; s >= 18; s -= 2) {
         pn.style.fontSize = `calc(var(--u) * ${s})`;
         if (box.scrollHeight <= box.clientHeight + 1 && pn.scrollWidth <= pn.clientWidth + 1) return;
       }
@@ -4509,28 +4513,27 @@ const UI = {
     };
     const refresh = () => {
       drawPortrait();
-      const BG = BACKGROUNDS.find(b => b.id === prof.bg), D = DIFFICULTIES.find(d => d.id === prof.difficulty), L = LIFE_PACES.find(p => p.id === prof.pace);
       const town = TOWNS.find(t => t.id === BG.town);
       $('#cr-pn', el).textContent = prof.name || '—';
-      $('#cr-ps', el).textContent = Tr`${look.sex === 'm' ? Tr('Erkek') : Tr('Kadın')} • 18 yaşında • ${BG.n}`;
-      fitName();
-      const place = BG.start === 'hideout' ? Tr('Saklı Kamp') : town.n;
-      const sk = Object.keys(BG.skills).map(k => `<span class="cr-tag">${SKILLS[k].n} +${BG.skills[k]}</span>`).join(' · ');
+      $('#cr-ps', el).textContent = Tr`${look.sex === 'm' ? Tr('Erkek') : Tr('Kadın')}, 18 yaşında`;
+      fitName(); drawCams();
+      const sk = Object.keys(BG.skills).map(k => `<span class="cr-tag">${SKILLS[k].n} +${BG.skills[k]}</span>`).join(', ');
       const items = Object.keys(G.startKit(BG)).map(id => `<span class="cr-it" title="${ITEMS[id].n}">${Icons.item(id)}</span>`).join('') + BG.weapons.filter(w => w !== 'knife').map(w => `<span class="cr-it wpn" title="${WEAPONS[w].n}">${Icons.weapon(w, 'ic wpn')}</span>`).join('');
-      // arka yüz: geçmişin belgeye işlenmiş hâli ve tasdik damgaları
+      // arka yüz: kişinin kendisi hakkında bildiği (açılış filmiyle aynı), üstündekiler ve damgalar; "Geçerlidir" bütün bölümler doldurulunca basılır
       const F = (k, v, cls = '') => `<div class="bk-f ${cls}"><span>${k}</span><b>${v}</b></div>`;
+      const ok = allSeen(), fresh = ok && !stamped; stamped = ok;
       $('#cr-desc', el).innerHTML = `
-        <div class="bk-band">${Tr`Tasdik`}<small>${Tr`Hamilin geçmişi ve beyanı`}</small></div>
-        <div class="cr-facts">${F(Tr`Geçmiş`, BG.n, 'full')}${F(Tr`Başlangıç`, place)}${F(Tr`Cüzdan`, fmtMoney(BG.money))}${F(Tr`At`, BG.horse ? HORSE_BREEDS[BG.horse].n : Tr('Yok'))}${BG.bounty ? F(Tr`Ödül`, fmtMoney(BG.bounty), 'red') : ''}
-          ${F(Tr`Beceriler`, sk, 'full')}${F(Tr`Zorluk`, `${D.n}<i>${D.d}</i>`, 'full')}${F(Tr`Yaşlanma`, `${L.n}<i>${L.d}</i>`, 'full')}</div>
-        <div class="bk-low"><div class="bk-lt"><p class="bk-d">${BG.d}</p><div class="cr-items">${items}</div></div>
-          <div class="bk-st"><div class="bk-stamp">${town.n}<b>★</b>${Tr`18 Nis ${START_YEAR}`}</div><div class="bk-stamp2">${Tr`Geçerlidir`}</div></div></div>`;
+        <div class="bk-band">${Tr`Tasdik`}</div>
+        <div class="cr-facts">${F(Tr`Ana, Baba`, Tr('Bilinmiyor'), 'full')}${F(Tr`İkamet`, Tr`${town.n}, bir çiftlik`, 'full')}
+          ${F(Tr`Beceriler`, sk, 'full')}${F(Tr`At`, HORSE_BREEDS[BG.horse].n)}${F(Tr`Cüzdan`, fmtMoney(BG.money))}</div>
+        <p class="bk-d"><span>${Tr('Dört yaşındayken bir atlı getirdi. Adını söyledi, nereden geldiğini söylemedi.')}</span></p><div class="cr-items">${items}</div>
+        <div class="bk-st"><div class="bk-stamp2 ${ok ? fresh ? 'press' : '' : 'wait'}">${Tr`Geçerlidir`}</div><div class="bk-stamp">${town.n}<b>★</b>${Tr`18 Nis ${START_YEAR}`}</div></div>`;
     };
     const setTab = (t, focusRows) => { tab = (t + TABS.length) % TABS.length; seen.add(tab); build(); if (focusRows) { const f = $('.cr-list .nav', el); if (f) m.setFocus(f, true); } else m.setFocus($('#cr-go', el), true); Audio_.ui('move'); };
     const build = () => {
       // isim kutusu odaktayken sayfa yeniden çizilirse blur gelmez: yazı modu açık kalmasın
       Input.textFocus = false;
-      el.dataset.tab = tab;   // telefonda Hikâye adımında solda portrenin yerine belgenin arka yüzü (css: .create[data-tab])
+      el.dataset.tab = tab;   // telefonda Yolculuk adımında solda portrenin yerine belgenin arka yüzü (css: .create[data-tab])
       el.innerHTML = html();
       const nameIn = $('#cr-name', el);
       if (nameIn) {
@@ -4546,7 +4549,6 @@ const UI = {
         $('#cr-name-row', el).dataset.lr = '';
       }
       $$('.cr-tab', el).forEach(n => (n.onclick = () => setTab(+n.dataset.t, true)));
-      $$('.cr-card', el).forEach(n => (n.onclick = () => { if (bgLocked(n.dataset.bg)) { Audio_.ui('error'); n.classList.toggle('shake', false); void n.offsetWidth; n.classList.toggle('shake', true); return; } prof.bg = n.dataset.bg; const f = m.focusEl && m.focusEl.dataset.i; build(); const back = f !== undefined && $(`.opt[data-i="${f}"]`, el); m.setFocus(back || $('.cr-list .nav', el), true); Audio_.ui('move'); }));
       $$('.opt', el).forEach(n => {
         const r = rows[+n.dataset.i];
         const setV = (v) => {
@@ -4555,17 +4557,16 @@ const UI = {
           const i = +n.dataset.i; build(); const back = $(`.opt[data-i="${i}"]`, el); if (back) m.setFocus(back, true);
         };
         n._lr = (d) => { const i = r.opts.indexOf(get(r)); setV(r.opts[(i + d + r.opts.length) % r.opts.length]); };
-        n.onclick = (e) => { if (e.target.classList.contains('chip')) { setV(r.opts[+e.target.dataset.j]); return; } n._lr(1); };
-        $$('.arr', n).forEach((a, i) => (a.onclick = (e) => { e.stopPropagation(); n._lr(i ? 1 : -1); }));
+        n.onclick = (e) => { const j = e.target.closest('[data-j]'); if (j) { setV(r.opts[+j.dataset.j]); return; } n._lr(1); };
         n.onmouseenter = () => m && m.setFocus(n, true);
       });
-      $('#cr-rand', el).onclick = () => {
+      const rnd = $('#cr-rand', el); if (rnd) rnd.onclick = () => {
         const nl = randomLook(look.sex);
         // Kıyafet adımından önce Rastgele şapka takmaz: seçili şapka (başta şapkasız) kalır
         if (tab < 2) { nl.hat = look.hat; nl.hatCol = look.hatCol; }
         Object.assign(look, nl, { coatLen: 0 }); if (!customName) prof.name = rndName(look.sex); build(); m.setFocus($('#cr-rand', el), true);
       };
-      const prev = $('#cr-prev', el); if (prev) prev.onclick = () => setTab(tab - 1);
+      $('#cr-prev', el).onclick = () => m.onBack();
       $('#cr-go', el).onclick = () => {
         if (started || !m.alive) return;   // çift tıklama yeni hayatı iki kez başlatmasın
         if (tab < TABS.length - 1) { setTab(tab + 1); return; }

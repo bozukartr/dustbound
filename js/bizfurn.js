@@ -303,7 +303,6 @@ const BizDeco = {
     E.sel = this.bizDecoList(z).find(k => (z.store[k] || 0) > 0) || 'α';
     this.homeEditEl(true);
     Audio_.ui('pick');
-    this.hintOnce('biz_deco', Tr('Dükkânın donanımını kendin yerleştir: karoyu seç, eşyayı koy ya da kaldır, katalogdan yenisini al. Donanım dükkânın hızını, kalitesini ve çekiciliğini artırır; süsler görünüm puanını yükseltir.'), 10);
     return true;
   },
   /* ---- satın alma ve yerleştirme (defterden) ---- */
@@ -314,7 +313,7 @@ const BizDeco = {
     if (!this.spend(this.bizEqPrice(z, k))) return false;
     z.store[k] = (z.store[k] || 0) + 1; this.stat('equip', 1);
     const ok = this.bizAutoPlace(z, k);
-    UI.feed(ok ? Tr`🔨 ${E.n} ${this.bizName(z)} içine yerleştirildi.` : Tr`📦 ${E.n} dükkânın deposuna kondu: uygun boş yer yok. Döşeme modunda yer aç.`, ok ? '' : 'warn');
+    UI.feed(ok ? Tr`🔨 ${E.n} ${this.bizName(z)} içine yerleştirildi.` : Tr`📦 ${E.n} depoya kondu: boş yer yok.`, ok ? '' : 'warn');
     Audio_.play('crate') || Audio_.thud(0.2);
     return true;
   },

@@ -250,7 +250,7 @@ module.exports = {
       t.near(r.paid, r.cost, 1e-6, 'oda ücreti ödendi');
       t.near(r.paid2, r.cost, 1e-6, 'ikinci kez ücret alınmaz');
       t.ok(r.k >= 0 && r.k < 4 && !r.occ, 'boş bir oda kiralandı', r);
-      t.ok(r.feeds.some(f => new RegExp(`${r.k + 1} numaralı odayı kiraladın`).test(f)), 'kira mesajı', r.feeds);
+      t.ok(r.feeds.some(f => new RegExp(`${r.k + 1} numaralı oda senin`).test(f)), 'kira mesajı', r.feeds);
       t.ok(/zaten senin/.test(r.again), 'zaten kiralı', r.again);
       t.near(r.until, 1440, 0.01, 'kira bir gün');
       const lab = await p.evaluate(() => { UI.closeAll(); UI.openBuilding(HB); const L = TH.menuLabels(); UI.closeAll(); return L; });

@@ -163,7 +163,7 @@ const GroundworkSystems = {
     P.bury = { g, t: 0, w: 0, x: g.x - s * sd * GRAVE.STAND, y: g.y + c * sd * GRAVE.STAND, stroke: -1, out: 0, tip: null };
     P.kneel = null; P.aiming = false; P.crouch = false;
     UI.curInteract = UI.holdTarget = UI.autoSearch = UI.workTarget = null;
-    this.hintOnce('bury', Tr('Mezar kazılıyor. <b>Yürürsen</b> yarıda bırakırsın; mezara dönünce kaldığın yerden sürer.'), 7);
+    this.hintOnce('bury', Tr('Yürürsen yarıda kalır, dönünce sürer.'), 7);
   },
   buryStop() {
     const P = this.player, g = P.bury && P.bury.g;

@@ -43,7 +43,7 @@ module.exports = {
       });
       t.ok(r.made && r.n0 === 1, 'kamp kuruldu', r);
       t.ok(r.same && r.n1 === 1, 'ikinci kamp kurulmadı', r);
-      t.ok(/Kampın kurulu: .*(doğuda|batıda|kuzeyde|güneyde).*önce onu topla/.test(r.feed), 'kampın yeri ve yönü söylendi', r.feed);
+      t.ok(/Kampın kurulu: .*(doğuda|batıda|kuzeyde|güneyde).*Önce onu topla/.test(r.feed), 'kampın yeri ve yönü söylendi', r.feed);
       t.ok(/Kampı Topla/.test(r.menu || ''), 'yanında kamp menüsü açıldı', r.menu);
       t.ok(r.acts.includes('Kamp Menüsü') && r.acts.includes('Kampı Topla'), 'kampta menü ve toplama eylemi', r.acts);
     });
@@ -130,7 +130,7 @@ module.exports = {
         res.after = { has: !!q2, gone: q2 && q2.gone, fire: G.world.obj[i] === O.CAMPFIRE };
         return res;
       });
-      t.ok(r.cleared, 'kamp temizlendi'); t.ok(/kampı toplayabilirsin/.test(r.hint), 'toplanabileceği söylendi', r.hint);
+      t.ok(r.cleared, 'kamp temizlendi'); t.ok(/Ateşin başında toplayabilir/.test(r.hint), 'toplanabileceği söylendi', r.hint);
       t.ok(r.acts.includes('Kampı Topla') && r.acts.includes('Kampı Sahiplen'), 'ateşin başında topla ve sahiplen', r.acts);
       t.ok(r.ok && r.gone, 'kamp toplandı', r);
       t.ok(r.money > 0 && r.jerky > 0, 'para ve erzak', r);

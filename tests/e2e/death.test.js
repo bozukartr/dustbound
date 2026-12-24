@@ -118,7 +118,7 @@ module.exports = {
       t.ok(/Ölüm sebebi: ödül avcısı kurşunu/.test(r.text) && /Öldüren: Jed Barlow · /.test(r.text), 'sebep ve öldüren', r.text);
       t.ok(/SON ANLAR/.test(r.text) && /Ödül avcısı kurşunu/.test(r.kill), 'son anlar, ölümcül satır', r.kill);
       t.ok(/−\$1\.60/.test(r.text) && /Bankadaki \$12\.50 güvende/.test(r.text) && /Kalıcı iz/.test(r.text) && /Aranman sona erer/.test(r.text), 'bedel', r.text);
-      t.ok(/parayla anlaşabilir ya da teslim olabilirsin/.test(r.text), 'sebebe göre öğüt', r.text);
+      t.ok(/para verebilir ya da teslim olabilirsin/.test(r.text), 'sebebe göre öğüt', r.text);
       t.eq(r.state, 'play', 'doktor kurtardı');
       t.near(r.money, 4.8, 0.001, 'paranın dörtte biri gitti'); t.eq(r.bank, 12.5, 'banka güvende');
       t.eq(r.scars, 3, 'kalıcı iz'); t.eq(r.level, 0, 'aranma bitti'); t.eq(r.bounty, 30, 'ödül kaldı'); t.eq(r.log, 0, 'döküm sıfırlandı');
@@ -150,7 +150,7 @@ module.exports = {
       t.ok(/TEK HAYAT/.test(r.text) && /Bu hayat burada biter; kaydı silindi\./.test(r.text), 'kayıt silindi', r.text);
       t.eq(r.cont, 'Hayatının Özeti', 'özet düğmesi'); t.ok(!r.legacy, 'Bu Hayatı Bitir yok'); t.eq(r.del, 1, 'kayıt bir kez silindi');
       t.eq(r.src, 'bear', 'ayı saldırısı');
-      t.ok(/Boz Ayı saldırısı/.test(r.text) && /Vahşi hayvanlarla/.test(r.text), 'döküm ve öğüt', r.text);
+      t.ok(/Boz Ayı saldırısı/.test(r.text) && /Vahşi hayvanı uzaktan vur/.test(r.text), 'döküm ve öğüt', r.text);
     });
 
     await t.step('düelloda erken davranıp vurulunca: düello kurşunu, öldüren rakip (gerçek tuş)', async () => {

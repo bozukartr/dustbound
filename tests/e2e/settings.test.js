@@ -25,8 +25,9 @@ module.exports = {
       t.eq(await p.evaluate(() => [G.settings.gfxPreset, G.settings.shadows, G.settings.bloom]), [0, 0, 0], 'hazır ayar: Düşük');
       await p.keyboard.press('KeyX'); await t.sleep(200);
       t.eq(await p.evaluate(() => [G.settings.gfxPreset, G.settings.shadows, G.settings.bloom]), [2, 2, 1], 'Alt tuşu sekmeyi varsayılana döndürür (Yüksek)');
-      const side = await p.evaluate(() => document.querySelector('.st-side .ps-t').textContent);
-      t.ok(side.length > 2, 'yan panelde açıklama olmalı');
+      const side = (k) => p.evaluate((k) => { UI.top().setFocus(document.querySelector(`.st-row[data-k="${k}"]`), true); return document.querySelector('.st-side').textContent; }, k);
+      t.ok((await side('fpsCap')).length > 5, 'gerekli ayarın kısa açıklaması alttaki şeritte');
+      t.eq(await side('gfxPreset'), '', 'adı yeterli olan ayarda açıklama yok');
       await p.keyboard.press('Escape'); await t.sleep(200);
       const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('frontiersend_settings_v1')).music);
       t.near(saved, 0.3, 0.001, 'ayarlar kapanınca kaydedilir');

@@ -47,8 +47,8 @@ const EstateSystems = {
     if (!this.spend(this.mansionPrice())) return false;
     this.estate = { bid: b.id, since: this.day, staff: {}, meal: -1, groomed: -1 };
     Audio_.ui('cash');
-    UI.toast(Tr('Malikane Senin'), Tr`${b.name} artık senin. Yatağında uyuyup oyunu kaydedebilir, sandığı, ocağı ve küveti kullanabilirsin.`, 'ok');
-    this.hintOnce('mansion', Tr`Merdivenler salonun iki arka köşesinde. Hizmetçileri üst kattaki <b>çalışma odasının masasından</b> (Malikane Defteri) tutarsın: aşçı, seyis ve uşak günlük ücretle çalışır.`, 10);
+    UI.toast(Tr('Malikane Senin'), Tr`${b.name} artık senin.`, 'ok');
+    this.hintOnce('mansion', Tr('Hizmetçiler üst kattaki çalışma odasından tutulur.'), 10);
     this.stat('mansions', 1);
     this.qEvent('mansion', b);
     return true;
@@ -106,13 +106,13 @@ const EstateSystems = {
     if (E) for (const k of Object.keys(E.staff)) {
       const s = E.staff[k];
       if (this.payWage(SERVANTS[k].wage)) s.unpaid = 0;
-      else if (++s.unpaid >= 2) { delete E.staff[k]; UI.toast(Tr('Hizmetçin Gitti'), Tr`${SERVANTS[k].n} ${s.name} iki gündür ücretini alamadığı için malikaneden ayrıldı.`, 'wanted'); }
+      else if (++s.unpaid >= 2) { delete E.staff[k]; UI.toast(Tr('Hizmetçin Gitti'), Tr`${SERVANTS[k].n} ${s.name} iki gündür ücretini alamadı, ayrıldı.`, 'wanted'); }
       else UI.feed(Tr`🏠 ${SERVANTS[k].n} ${s.name} ücretini alamadı. Yarın da ödenmezse gidecek.`, 'warn');
     }
     const C = this.carriage;
     if (C && C.driver) {
       if (this.payWage(CARRIAGE_WAGE)) C.unpaid = 0;
-      else if (++C.unpaid >= 2) { UI.toast(Tr('Arabacın Gitti'), Tr`Arabacın ${C.driver.name} iki gündür ücretini alamadığı için işi bıraktı. Ahırdan yeni bir arabacı tutabilirsin.`, 'wanted'); C.driver = null; this.coachAway(); }
+      else if (++C.unpaid >= 2) { UI.toast(Tr('Arabacın Gitti'), Tr`Arabacın ${C.driver.name} iki gündür ücretini alamadı, ayrıldı.`, 'wanted'); C.driver = null; this.coachAway(); }
       else UI.feed(Tr`🐴 Arabacın ${C.driver.name} ücretini alamadı. Yarın da ödenmezse gidecek.`, 'warn');
     }
     if (E) this.servantSync(true);
@@ -168,7 +168,7 @@ const EstateSystems = {
     E.meal = this.day;
     P.hunger = 100; P.thirst = Math.min(100, P.thirst + 50); P.hp = Math.min(P.maxHp, P.hp + 25); P.energy = Math.min(100, P.energy + 10); P.warmBuff = Math.max(P.warmBuff, 150);
     this.stat('eaten', 1);
-    UI.feed(auto ? Tr`🍳 Aşçı ${c.name} kahvaltını hazırlamış: sıcak ekmek, yumurta, kızarmış et ve kahve. Karnın doydu, için ısındı.` : Tr`🍳 Aşçı ${c.name} sıcak bir kahvaltı getirdi. Karnın doydu, için ısındı.`);
+    UI.feed(auto ? Tr`🍳 Aşçı ${c.name} kahvaltını hazırlamış.` : Tr`🍳 Aşçı ${c.name} sıcak bir kahvaltı getirdi.`);
     if (!auto) this.advanceClock(20);
     this.qEvent('eat', 'meal');
   },
@@ -186,7 +186,7 @@ const EstateSystems = {
       this.stash[id] = (this.stash[id] || 0) + q; n += q;
     }
     if (e) e.say(n ? Tr`Eşyalarınızı sandığa kaldırdım, efendim.` : Tr('Kaldırılacak bir şey yok, efendim.'), 3);
-    UI.feed(n ? Tr`📦 Uşağın ${n} parça post, değerli eşya ve koleksiyonu yatak odasındaki sandığa kaldırdı.` : Tr('Çantanda sandığa kaldırılacak ganimet yok.'));
+    UI.feed(n ? Tr`📦 Uşağın ${n} parça eşyayı sandığa kaldırdı.` : Tr('Çantanda sandığa kaldırılacak ganimet yok.'));
     if (n) Audio_.ui('pick');
   },
   /* Seyis: atın bahçe kapısının yakınındaysa tımarlanır, beslenir ve dinlenir (günde bir bağ kurar) */
@@ -194,7 +194,7 @@ const EstateSystems = {
     const E = this.estate, h = this.horse, s = E && E.staff.groom;
     if (!s || !h || h.dead || h.rider) return;
     h.hp = h.maxHp; h.sta = h.maxSta; h.dirty = 0;
-    if (E.groomed !== this.day) { E.groomed = this.day; h.addBond(2); UI.feed(Tr`🐴 Seyis ${s.name} atın ${h.name} ile ilgilendi: tımarlandı, beslendi, dinlendi.`); }
+    if (E.groomed !== this.day) { E.groomed = this.day; h.addBond(2); UI.feed(Tr`🐴 Seyis ${s.name} atın ${h.name} ile ilgilendi.`); }
     else if (asked) UI.feed(Tr`🐴 ${h.name} tımarlı ve dinç.`);
     if (e) e.say(pick(SERVANT_LINES.groom), 3);
   },
@@ -224,8 +224,8 @@ const EstateSystems = {
     if (!this.spend(this.clubPrice())) return false;
     this.club = { since: this.day };
     Audio_.ui('cash');
-    UI.toast(Tr('Kulüp Üyeliği'), Tr`${b.name} üyesisin. Puro ve konyak salonu, okuma odası, üst katta kart odası ve bilardo salonu emrinde.`, 'ok');
-    this.hintOnce('club', Tr`Kulüpte okuma odasındaki kürsüden günün gazetelerini okursun; bar puro ve konyak satar. Merdiven sağ arka köşede: üst katta <b>yüksek bahisli poker</b> ve <b>bilardo</b> oynanır.`, 10);
+    UI.toast(Tr('Kulüp Üyeliği'), Tr`${b.name} üyesisin.`, 'ok');
+    this.hintOnce('club', Tr('Poker ve bilardo üst katta.'), 10);
     this.qEvent('club', b);
     return true;
   },
@@ -266,8 +266,8 @@ const EstateSystems = {
     if (!this.spend(this.carriagePrice())) return false;
     this.carriage = { driver: this.newCoachman(), unpaid: 0, body: pick(['#1e2a3a', '#2a1a1e', '#1e3a2a', '#26262c']), hc: [pick(HORSE_BREEDS.standardbred.cols), pick(HORSE_BREEDS.standardbred.cols)] };
     Audio_.ui('cash');
-    UI.toast(Tr('Özel Fayton'), Tr`Faytonun ve arabacın ${this.carriage.driver.name} kapıda bekliyor. Onu ahırdan, postaneden ya da malikanendeki uşaktan çağırabilirsin.`, 'horse');
-    this.hintOnce('coach', Tr`Faytona binip gideceğin yeri seç: arabacı yolu kendisi sürer. Yolculuğu izleyebilir ya da ${Input.glyph('interact')} <b>basılı tutarak</b> yolu atlayabilirsin; ${Input.glyph('context')} ile inersin. Atın faytonun arkasına bağlanıp gelir.`, 12);
+    UI.toast(Tr('Özel Fayton'), Tr`Arabacın ${this.carriage.driver.name} kapıda bekliyor.`, 'horse');
+    this.hintOnce('coach', Tr`Bin, gideceğin yeri seç. ${Input.glyph('interact')} basılı tut: yolu atla. ${Input.glyph('context')} ile in.`, 12);
     this.coachCall(b);
     return true;
   },
@@ -287,7 +287,7 @@ const EstateSystems = {
   coachCall(b, e) {
     const C = this.carriage;
     if (!C || !b) return false;
-    if (!C.driver) { UI.feed(Tr('Faytonunun arabacısı yok. Ahırdan yeni bir arabacı tutmalısın.'), 'warn'); return false; }
+    if (!C.driver) { UI.feed(Tr('Faytonunun arabacısı yok. Ahırdan tutulur.'), 'warn'); return false; }
     if (this.ride) return false;
     const p = this.curbSpot(b);
     this.coachAt(p);
@@ -310,7 +310,7 @@ const EstateSystems = {
   },
   coachAway() { if (this.coach) { this.coach.remove = true; this.coach = null; } },
   coachActions(w) {
-    return [{ n: Tr('Faytona Bin'), fn: () => UI.openCoach(w) }, { n: Tr('Arabacıyı Gönder'), fn: () => { this.coachAway(); UI.feed(Tr('Arabacın faytonu ahıra götürdü. İstediğinde yeniden çağırabilirsin.')); } }];
+    return [{ n: Tr('Faytona Bin'), fn: () => UI.openCoach(w) }, { n: Tr('Arabacıyı Gönder'), fn: () => { this.coachAway(); UI.feed(Tr('Arabacın faytonu ahıra götürdü.')); } }];
   },
   /* Faytonla gidilebilecek yerler: bildiğin kasabalar, malikane, kendi yapıların ve haritadaki işaret */
   coachDests() {
@@ -500,7 +500,7 @@ Object.assign(UI, {
       title: b.name, cls: 'small', wallet: true,
       sub: own ? Tr('Senin malikanen') : Tr`Satılık · ${fmtMoney(pr)}`,
       build: () => {
-        const it = [{ html: `<div class="biz-card"><p>${Tr('Şehrin kuzeyinde, yan bahçeli iki katlı bir taş malikane. Zemin katta şömineli büyük salon, piyano, yemek masaları ve mutfak köşesi; üst katta çalışma odası, banyo, yatak odası ve misafir odası.')}</p><p class="dim">${Tr('Ev gibi kullanılır: yatakta uyku ve kayıt, sandık, ocak, küvet. Aşçı, seyis ve uşak günlük ücretle tutulabilir.')}</p></div>` }];
+        const it = [{ html: `<div class="biz-card"><p>${Tr('Şehrin kuzeyinde, yan bahçeli iki katlı taş malikane.')}</p></div>` }];
         if (own) it.push({ icon: '🏠', label: Tr('Malikane senin'), disabled: true, why: '' });
         else it.push({ icon: '📜', label: Tr('Malikaneyi Satın Al'), right: fmtMoney(pr), disabled: G.player.money < pr, why: Tr('Yeterli paran yok.'), fn: () => { if (G.buyMansion(b)) this.closeAll(); } });
         return it;
@@ -524,7 +524,7 @@ Object.assign(UI, {
           else it.push({ icon: '➕', label: Tr`${S.n} Tut`, right: Tr`${fmtMoney(S.wage)}/gün`, side, fn: () => { G.hireServant(k); } });
         }
         if (G.carriage && G.carriage.driver) tot += CARRIAGE_WAGE;
-        it.push({ html: `<p class="dim">${Tr`Günlük toplam ücret: ${fmtMoney(tot)}. İki gün ödenmeyen hizmetçi işi bırakır.`}</p>` });
+        it.push({ html: `<p class="dim">${Tr`Günlük toplam ücret: ${fmtMoney(tot)}`}</p>` });
         return it;
       },
     });
@@ -535,8 +535,8 @@ Object.assign(UI, {
     this.menu({
       title: b.name, cls: 'small', wallet: true, sub: Tr('Yalnızca üyeler'),
       build: () => [
-        { html: `<div class="biz-card"><p class="quote">${Tr('"İyi günler. Kulübümüz yalnızca üyelerine açıktır."')}</p><p>${Tr('Üyeler puro ve konyak salonunu, okuma odasını ve üst kattaki kart odası ile bilardo salonunu kullanır. Kart odasında bahisler yüksektir.')}</p></div>` },
-        { icon: '🎩', label: Tr('Kulübe Üye Ol'), right: fmtMoney(pr), disabled: G.player.money < pr, why: Tr('Yeterli paran yok.'), fn: () => { if (G.joinClub(b)) this.closeAll(); } },
+        { html: `<div class="biz-card"><p class="quote">${Tr('"İyi günler. Kulübümüz yalnızca üyelerine açıktır."')}</p></div>` },
+        { icon: '🃏', label: Tr('Kulübe Üye Ol'), right: fmtMoney(pr), disabled: G.player.money < pr, why: Tr('Yeterli paran yok.'), fn: () => { if (G.joinClub(b)) this.closeAll(); } },
         { icon: '🚪', label: Tr('Vazgeç'), fn: () => this.pop() },
       ],
     });
@@ -549,7 +549,7 @@ Object.assign(UI, {
     const [h, t] = G.devHeadline(G.world.towns.find(x => x.id === G.curTown)) || pick(HEADLINES);
     const unk = G.world.pois.filter(p => (p.kind === 'landmark' || p.kind === 'camp') && !p.gone && !G.discovered.has(p.id) && !G.rumored.has(p.id));
     let extra = '';
-    if (unk.length) { const p = pick(unk); G.rumored.add(p.id); extra = `<p class="dim">${Tr`Koltuklarda gazetelerini okuyan üyeler <b>${p.n}</b> hakkında konuşuyor. Haritanda işaretlendi.`}</p>`; }
+    if (unk.length) { const p = pick(unk); G.rumored.add(p.id); extra = `<p class="dim">${Tr`Üyeler ${p.n} hakkında konuşuyor. Haritanda işaretlendi.`}</p>`; }
     this.info(Tr('Okuma Odası'), `<div class="news"><div class="nw-h">${h}</div><p>${t}</p></div>${extra}`);
     G.qEvent('news');
   },
@@ -557,10 +557,10 @@ Object.assign(UI, {
   coachItems(b) {
     const it = [], C = G.carriage;
     if (!C) {
-      if (b.type === 'stable' && G.unlocked('lux')) it.push({ icon: '🎩', label: Tr('Özel Fayton ve Arabacı Al'), right: fmtMoney(G.carriagePrice()), side: `<div class="ps-t">${Tr('Özel Fayton')}</div><div class="ps-d">${Tr('Çift atlı, körüklü bir fayton ve üniformalı arabacısı. Gideceğin yere yolu kendisi sürer; yolculuğu izleyebilir ya da atlayabilirsin.')}</div><div class="ps-e">${Tr`Arabacının ücreti: günlük ${fmtMoney(CARRIAGE_WAGE)}`}</div>`, fn: () => { if (G.buyCarriage(b)) this.closeAll(); } });
+      if (b.type === 'stable' && G.unlocked('lux')) it.push({ icon: '🛞', label: Tr('Özel Fayton ve Arabacı Al'), right: fmtMoney(G.carriagePrice()), side: `<div class="ps-t">${Tr('Özel Fayton')}</div><div class="ps-d">${Tr('Çift atlı, körüklü fayton ve üniformalı arabacısı.')}</div><div class="ps-e">${Tr`Arabacının ücreti: günlük ${fmtMoney(CARRIAGE_WAGE)}`}</div>`, fn: () => { if (G.buyCarriage(b)) this.closeAll(); } });
       return it;
     }
-    if (!C.driver) { if (b.type === 'stable') it.push({ icon: '🎩', label: Tr('Yeni Arabacı Tut'), right: Tr`${fmtMoney(CARRIAGE_WAGE)}/gün`, fn: () => { G.hireCoachman(); this.pop(); } }); return it; }
+    if (!C.driver) { if (b.type === 'stable') it.push({ icon: '🛞', label: Tr('Yeni Arabacı Tut'), right: Tr`${fmtMoney(CARRIAGE_WAGE)}/gün`, fn: () => { G.hireCoachman(); this.pop(); } }); return it; }
     it.push({ icon: '🐴', label: Tr('Faytonunu Çağır'), right: C.driver.name, fn: () => { if (G.coachCall(b)) this.closeAll(); } });
     return it;
   },
@@ -573,7 +573,7 @@ Object.assign(UI, {
         const m = G.coachMins(d), hrs = m / 60;
         return { icon: Icons.glyph(d.icon, '#efe6d2'), label: d.n, right: hrs >= 1 ? Tr`~${Math.round(hrs * 10) / 10} sa` : Tr`~${Math.max(5, Math.round(m / 5) * 5)} dk`, fn: () => { this.closeAll(); G.rideStart(w, d); } };
       }),
-      empty: Tr('Gidecek bir yer yok. Önce kasabaları keşfet ya da haritada bir yer işaretle.'),
+      empty: Tr('Gidecek bir yer yok.'),
     });
   },
 });

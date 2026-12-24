@@ -153,7 +153,7 @@ const TycoonSystems = {
       const lv = S[k].lv, cur = T.cur[k] || 0;
       if (lv === cur) continue;
       T.cur[k] = lv;
-      if (lv > cur) UI.toast(Tr`${SECTORS[k].n}: ${SECTOR_LV[lv].n}`, [Tr`Bu pazarda artık sözün geçiyor: işletmelerin daha çok kazanır, toptan mal ucuzlar.`, Tr`Pazarın yarısı senin: rakipler fiyatlarını sana bakarak belirliyor.`, Tr`Pazar neredeyse tamamen senin. Ama halk tekelcileri sevmez.`][lv - 1], 'ok');
+      if (lv > cur) UI.toast(Tr`${SECTORS[k].n}: ${SECTOR_LV[lv].n}`, [Tr('İşletmelerin daha çok kazanır, toptan mal ucuzlar.'), Tr('Pazarın yarısı senin.'), Tr`Pazar neredeyse tamamen senin. Ama halk tekelcileri sevmez.`][lv - 1], 'ok');
       else UI.feed(Tr`📉 ${SECTORS[k].n} pazarındaki hakimiyetin geriledi: ${SECTOR_LV[lv].n}.`, 'warn');
       if (lv > (T.lv[k] || 0)) {
         T.lv[k] = lv;
@@ -199,13 +199,13 @@ const TycoonSystems = {
   bizBuildWhy(type, lot) {
     if (type !== 'bank') return '';
     const S = this.devOf(this.bizTown(lot.town));
-    if (!S || S.ghost || S.tier < BANK.minTier) return Tr`Banka ancak gelişmiş bir kasabada kurulur (${DEV_TIERS[BANK.minTier]} ya da daha büyüğü).`;
-    if (this.honor < BANK.honor) return Tr`Halk parasını ancak itibarlı birine emanet eder (itibar ${BANK.honor} ve üstü).`;
+    if (!S || S.ghost || S.tier < BANK.minTier) return Tr`En az ${DEV_TIERS[BANK.minTier]} büyüklüğünde bir kasaba gerekir.`;
+    if (this.honor < BANK.honor) return Tr`En az ${BANK.honor} itibar gerekir.`;
     return '';
   },
   /* Satmak istemeyen işletmeye neden teklif yapılamıyor ('' ise yapılabilir) */
   bizOfferWhy(b) {
-    if (b.type === 'bank' && this.honor < BANK.honor) return Tr`Bankanın hissedarları yalnızca itibarlı birine satar (itibar ${BANK.honor} ve üstü).`;
+    if (b.type === 'bank' && this.honor < BANK.honor) return Tr`En az ${BANK.honor} itibar gerekir.`;
     return '';
   },
   /* fresh: yeni kurulan banka (mevduatı sıfırdan toplar); yoksa kasabanın bankası müşterileriyle devralınır */
@@ -213,7 +213,7 @@ const TycoonSystems = {
     const F = z.fin = { d: 0, l: 0, e: BANK.cap0, tr: fresh ? 0.45 : 0.6, rd: 1, rl: 1, g: false, run: null, prof: 0, avg: 0 };
     if (!fresh) { F.d = this.bankTarget(z) * 0.9; F.l = F.d * BANK.lends[1].k * 0.9; }
     this.ecoLog(fresh ? 'banka' : 'bankal', this.bizTown(z.town));
-    this.hintOnce('bank', Tr`Bankan kendi kendine işler: mevduat toplar, kredi verir. Tezgâhtan <b>mevduat faizini</b>, <b>kredi politikasını</b> ve <b>bekçiyi</b> seçer, <b>sermaye</b> ekler ya da çekersin. Kasada yeterli para kalmazsa bir panik bankanı batırabilir.`, 14);
+    this.hintOnce('bank', Tr('Kasada para kalmazsa panik bankanı batırabilir.'), 14);
   },
   bankVault(F) { return F.d + F.e - F.l; },
   /* Kasabanın mevduatı: basamağına göre (hayalet kasabada neredeyse hiç) */
@@ -294,7 +294,7 @@ const TycoonSystems = {
     this.ecoLog('panik', t);
     if (v >= W) {
       F.d -= W; F.tr = Math.min(1, F.tr + 0.08);
-      UI.toast(Tr('Bankada Panik'), Tr`Mevduat sahipleri ${this.bizName(z)} önünde kuyruk oldu; kasadan ${fmtMoney(W)} ödendi. Banka paniği atlattı.`);
+      UI.toast(Tr('Bankada Panik'), Tr`${this.bizName(z)} önünde kuyruk oldu, ${fmtMoney(W)} ödendi. Banka paniği atlattı.`);
       this.ecoLog('atlatti', t);
       return;
     }
@@ -302,14 +302,14 @@ const TycoonSystems = {
     const need = W - v;
     if (this.bank >= need) {
       this.bank -= need; F.e += need; F.d -= W; F.tr = Math.min(1, F.tr + 0.03);
-      UI.toast(Tr('Bankada Panik'), Tr`${this.bizName(z)} kasası yetmedi; açığı kapatmak için hesabından ${fmtMoney(need)} aktarıldı. Banka paniği atlattı.`);
+      UI.toast(Tr('Bankada Panik'), Tr`${this.bizName(z)} kasası yetmedi, hesabından ${fmtMoney(need)} aktarıldı.`);
       this.ecoLog('atlatti', t);
       return;
     }
     F.d -= v;
     F.run = { need, until: this.day + BANK.runDays };
     F.tr = Math.max(0, F.tr - 0.2);
-    UI.toast(Tr('Bankanda Panik!'), Tr`${this.bizName(z)} ödemeleri durdurdu: mevduat sahipleri ${fmtMoney(need)} daha istiyor. ${BANK.runDays} gün içinde tezgâha gidip sermaye eklemezsen banka batar.`);
+    UI.toast(Tr('Bankanda Panik!'), Tr`${this.bizName(z)} ödemeleri durdurdu: ${fmtMoney(need)} eksik. ${BANK.runDays} gün içinde sermaye ekle.`);
     Audio_.ui('error');
   },
   /* Sermaye ekle (panikte önce bekleyen ödemeler yapılır) */
@@ -342,7 +342,7 @@ const TycoonSystems = {
     this.biz.splice(this.biz.indexOf(z), 1);
     this.secDirty();
     this.addHonor(-8);
-    UI.toast(Tr('Bankan Battı'), Tr`${name} ödemelerini yapamadı ve kapılarını kapattı. Sermayen ve bankan elinden gitti.`);
+    UI.toast(Tr('Bankan Battı'), Tr`${name} kapılarını kapattı. Sermayen gitti.`);
     this.ecoLog('iflas', t);
     Audio_.ui('error');
   },
@@ -476,7 +476,7 @@ const TycoonSystems = {
         if (!w || w.s !== 'dig' || this.day < w.t) continue;
         const r = Math.random();
         if (r < OIL.dry) { w.s = 'dry'; UI.toast(Tr('Kuru Kuyu'), Tr`${this.oilTown(i).n} yakınlarındaki sondajdan petrol çıkmadı. Kule söküldü.`); }
-        else if (r < OIL.dry + OIL.gush) { w.s = 'gush'; UI.toast(Tr('Petrol Fışkırdı!'), Tr`${this.oilTown(i).n} yakınlarındaki kuyudan kara altın göğe fışkırıyor! Bu kuyu ötekilerden çok daha bereketli.`, 'ok'); this.ecoLog('fiskirdi', this.oilTown(i)); }
+        else if (r < OIL.dry + OIL.gush) { w.s = 'gush'; UI.toast(Tr('Petrol Fışkırdı!'), Tr`${this.oilTown(i).n} yakınlarındaki kuyudan petrol fışkırıyor!`, 'ok'); this.ecoLog('fiskirdi', this.oilTown(i)); }
         else { w.s = 'ok'; UI.toast(Tr('Petrol Bulundu'), Tr`${this.oilTown(i).n} yakınlarındaki yeni kuyu üretime başladı.`, 'ok'); }
         changed = true; this.oilApply(i);
       }
@@ -484,7 +484,7 @@ const TycoonSystems = {
       if (out <= 0) return;
       f.rem = Math.max(0, f.rem - out);
       if (f.own === 'p') mine += out;
-      if (f.rem <= 0 && !f.emp) { f.emp = true; changed = true; this.ecoLog('tukendi', this.oilTown(i)); if (f.own === 'p') UI.toast(Tr('Saha Tükendi'), Tr`${this.oilTown(i).n} yakınlarındaki sahanda petrol bitti. Kuleler artık boş dönüyor.`); }
+      if (f.rem <= 0 && !f.emp) { f.emp = true; changed = true; this.ecoLog('tukendi', this.oilTown(i)); if (f.own === 'p') UI.toast(Tr('Saha Tükendi'), Tr`${this.oilTown(i).n} yakınlarındaki sahanda petrol bitti.`); }
     });
     if (changed) this.secDirty();
     // rafineri inşaatı
@@ -492,7 +492,7 @@ const TycoonSystems = {
     if (R && !R.done && this.day >= R.ready) {
       R.done = true; this.refApply(); this.secDirty();
       const t = this.bizTown(R.town);
-      UI.toast(Tr('Rafineri Açıldı'), Tr`${t.n} istasyonunun yanındaki rafinerin çalışıyor: petrolün artık ${OIL.refMul} katı fiyata satılıyor.`, 'ok');
+      UI.toast(Tr('Rafineri Açıldı'), Tr`Petrolün artık ${OIL.refMul} katı fiyata satılıyor.`, 'ok');
       this.ecoLog('rafineri', t);
     }
     O_.prod = mine;
@@ -521,8 +521,8 @@ const TycoonSystems = {
     if (typeof rival === 'number') this.ecoLog('sahaal', this.oilTown(i), { c: rival });
     this.secDirty(); this.addHonor(0.5);
     Audio_.ui('cash');
-    UI.toast(Tr('Petrol Sahası'), typeof rival === 'number' ? Tr`${OIL_COS[rival]} sahasını kuyularıyla birlikte sana devretti.` : Tr('Arazinin tapusu artık senin. Sızıntıların yanına sondaj kulesi kurabilirsin.'), 'ok');
-    this.hintOnce('oil', Tr`Sahanın menüsünden ya da ilçe binasından <b>sondaj kulesi</b> kur: ${OIL.wellDays} günde biter; kuyu kuru çıkabilir ya da fışkırabilir. Petrol her gün satılır, para hesabına yatar. Varilin fiyatı otomobiller yaygınlaştıkça artar; istasyonlu bir kasabaya kuracağın <b>rafineri</b> petrolünü daha pahalıya sattırır.`, 14);
+    UI.toast(Tr('Petrol Sahası'), typeof rival === 'number' ? Tr`${OIL_COS[rival]} sahasını kuyularıyla birlikte sana devretti.` : Tr('Arazinin tapusu artık senin.'), 'ok');
+    this.hintOnce('oil', Tr`Kule ${OIL.wellDays} günde biter. Kuyu kuru da çıkabilir.`, 14);
     this.ecoCheck();
     return true;
   },
@@ -541,7 +541,7 @@ const TycoonSystems = {
   /* Rafineri: istasyonlu kasabada, istasyonun yakınında boş bir yer */
   refWhy(t) {
     if (this.year < OIL.refYear) return Tr`Rafineri kurmak için daha erken (${OIL.refYear}).`;
-    if (!t || !t.station) return Tr('Rafineri ancak demiryolu istasyonu olan bir kasabaya kurulur.');
+    if (!t || !t.station) return Tr('İstasyonu olan bir kasaba gerekir.');
     if (this.tycoon.oil.ref) return Tr('Zaten bir rafinerin var.');
     if (this.law.level > 0) return Tr('Aranırken kimse sana tapu vermez.');
     if (!this.refSpot(t)) return Tr('İstasyonun yakınında rafineriye yer yok.');
@@ -602,7 +602,7 @@ const TycoonSystems = {
         if (f.known || dist2(P.x, P.y, F.x * TS, F.y * TS) > 420 * 420) return;
         f.known = true;
         if (this.year >= OIL.year) {
-          UI.toast(Tr('Petrol Sızıntısı'), Tr('Toprakta kara, yağlı sızıntılar var: burada petrol olabilir. Araziyi sızıntının başından ya da bir ilçe binasından satın alabilirsin.'), 'ok');
+          UI.toast(Tr('Petrol Sızıntısı'), Tr('Burada petrol olabilir.'), 'ok');
           this.secDirty();
         }
       });
@@ -632,7 +632,7 @@ const TycoonSystems = {
     const i = this.oilFieldAt(tx, ty);
     if (i < 0 || !this.tycoon) return null;
     const f = this.tycoon.oil.f[i];
-    if (this.year < OIL.year) return { label: Tr('Kara Sızıntı'), acts: [{ n: Tr('İncele'), fn: () => UI.feed(Tr('Topraktan kara, kokulu bir sıvı sızıyor. Çiftçiler hayvanlarını bu lanetli sudan uzak tutar. Belki bir gün bir işe yarar.')) }] };
+    if (this.year < OIL.year) return { label: Tr('Kara Sızıntı'), acts: [{ n: Tr('İncele'), fn: () => UI.feed(Tr('Topraktan kara, kokulu bir sıvı sızıyor. Çiftçiler hayvanlarını uzak tutar.')) }] };
     if (!f.known) { f.known = true; this.secDirty(); }
     const label = o === O.SEEP ? Tr('Petrol Sızıntısı') : o === O.OILTANK ? Tr('Petrol Deposu') : Tr('Sondaj Kulesi');
     const acts = [{ n: Tr('Sahaya Bak'), fn: () => UI.openOilField(i) }];

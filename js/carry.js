@@ -47,7 +47,7 @@ const CarrySystems = {
     P.carry = e; P.crouch = false; e.die = null;
     Juice.lift(P, e);   // eğilip kaldırır, omzuna alır (js/juice.js)
     Audio_.play(e.kind === 'crate' ? 'crate' : 'cloth', { vol: 0.7, rate: 1.1 }) || Audio_.thud(0.25);
-    this.hintOnce('carry', Tr`Yük taşırken koşamaz ve silah kullanamazsın. ${Input.glyph('interact')} ile yere bırakabilir, atının yanındayken <b>eyere yükleyebilirsin</b>. Aranan suçluları şerif ofisine, postları ve leşleri kasap ya da tuzakçıya götür.`, 10);
+    this.hintOnce('carry', Tr`${Input.glyph('interact')} ile yere bırak. Atının yanındayken eyere yükle.`, 10);
   },
   /* Yükü dünyaya geri koy (x, y verilmezse oyuncunun önüne) */
   placeDown(e, x, y) {
@@ -167,7 +167,7 @@ const CarrySystems = {
     e.say(pick([Tr('Hey! Bırak beni!'), Tr('Ne yapıyorsun?!'), Tr('Lanet olsun!')]), 2);
     if (e.isLaw) e.hostile = true;
     if (!e.hostile && !outlaw && !e.assaulted) { e.assaulted = true; this.crime(e.isLaw ? 'assaultLaw' : 'assault', e.x, e.y, e); }
-    this.hintOnce('lasso', Tr`Kementle yakaladın! Yaklaş ve ${Input.glyph('work')} basılı tutarak <b>bağla</b>. Uzaklaşırsan onu peşinden sürüklersin. Ateş tuşu ipi bırakır.`, 9);
+    this.hintOnce('lasso', Tr`Yaklaş, ${Input.glyph('work')} basılı tutup bağla. Uzaklaşırsan peşinden sürüklersin.`, 9);
     this.skillXp('riding', 2);
   },
   /* Hayvanı kementle yakala: küçük ve orta boy hayvanlar bağlanabilir, yabani at evcilleştirilebilir */
@@ -181,7 +181,7 @@ const CarrySystems = {
     P.rope = a;
     Audio_.thud(0.3);
     if (a.type === 'whorse') Audio_.neigh();
-    this.hintOnce('lassoAnimal', Tr`İp kısalınca hayvan sana yaklaşır. Küçük ve orta boy hayvanları yaya haldeyken ${Input.glyph('work')} basılı tutarak <b>bağlayabilirsin</b>. Yabani at kementteyken çok daha kolay evcilleşir. Bağlı hayvan suda boğulur.`, 9);
+    this.hintOnce('lassoAnimal', Tr`İp kısalınca yaklaşır. Atından inip ${Input.glyph('work')} basılı tutarak bağla.`, 9);
     this.skillXp('riding', 1);
   },
   canTieAnimal(a) { return !a.legend && !a.def.tame && a.def.shape !== 'snake' && a.def.len <= (a.def.beh === 'hostile' ? 13 : 16); },
