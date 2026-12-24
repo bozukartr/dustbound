@@ -21,7 +21,7 @@
    --mobile (dokunmatik telefon: ilk açılıştaki telefon ayarları, görünüm 844×390), --cpu N (işlemci N kat yavaş;
    telefonda 4-6 gerçekçi), --set ad=değer,... (ayarları ölçümden önce değiştir: ör. shadows=0,smooth=0),
    --nogl (çizim çağrıları sayılır ama yapılmaz: ekran kartının işi ölçüme girmez, geriye oyunun JS süresi kalır),
-   --dom (sayfa öğelerinin kare başına değişme sayısı),
+   --dom (sayfa öğelerinin kare başına değişme sayısı), --calls (WebGL ve 2D tuval çağrıları, ada göre),
    --prof (V8 işlemci profili: işlev başına öz ve kapsayan süre, dosya:satır; 3B'nin iç işlevleri de görünür; --top N satır).
 
    Bu makinede ekran kartı yoksa tarayıcı yazılımla çizer: 3B'de kare süresinin çoğu GL
@@ -203,6 +203,12 @@ function traceSummary(file) {
     g.drawElements = (m, n) => { N.calls++; N.tris += n / 3; }; g.drawArrays = (m, f, n) => { N.calls++; N.tris += n / 3; };
     g.drawElementsInstanced = (m, n, t, o, k) => { N.calls++; N.tris += n / 3 * k; }; g.drawArraysInstanced = (m, f, n, k) => { N.calls++; N.tris += n / 3 * k; };
   });
+  if (has('calls')) await p.evaluate(() => {   // WebGL ve 2D tuval çağrıları, ada göre (Safari'de her GL çağrısı ekran kartı sürecine ayrı iletidir)
+    const C = window.__calls = new Map(), hook = (o, tag) => { for (const k of Object.getOwnPropertyNames(o)) { const d = Object.getOwnPropertyDescriptor(o, k);
+      if (d && typeof d.value === 'function' && k !== 'constructor') { const f = d.value, n = tag + k; o[k] = function () { C.set(n, (C.get(n) || 0) + 1); return f.apply(this, arguments); }; }
+      else if (d && d.set && /^(filter|shadowBlur|globalCompositeOperation|font)$/.test(k)) Object.defineProperty(o, k, { get: d.get, set(v) { const n = tag + k + '='; C.set(n, (C.get(n) || 0) + 1); d.set.call(this, v); }, configurable: true }); } };
+    hook(WebGL2RenderingContext.prototype, 'gl.'); hook(CanvasRenderingContext2D.prototype, '2d.');
+  });
   await sleep(3000);   // ısınma
   if (has('tris')) console.log('ÜÇGENLER (bin; bir kare)', JSON.stringify(await p.evaluate(() => {   // hangi tür ağ kaç üçgen çiziyor
     const R = D3.renderer, o = R.render, names = new Map(); let out = null;
@@ -212,7 +218,7 @@ function traceSummary(file) {
       const n = (m) => (m.count || m.n || 0) / 3000; for (const P of sc.parts) out.duran += P.ground ? 0 : n(P.mesh);
       for (const a of act) { const k = names.get(a.mesh) || '?'; out[k] = (out[k] || 0) + n(a.mesh); } for (const k in out) out[k] = Math.round(out[k] * 10) / 10; delete R.render; res(out); return q; }; });
   })));
-  const reset = () => p.evaluate(() => { const P = window.__perf; P.frames.length = 0; P.stream.length = 0; P.spikes.length = 0; P.tot.clear(); });
+  const reset = () => p.evaluate(() => { const P = window.__perf; if (window.__calls) __calls.clear(); P.frames.length = 0; P.stream.length = 0; P.spikes.length = 0; P.tot.clear(); });
   await reset();
   let cdp = null;
   if (has('heap')) { cdp = await ctx.newCDPSession(p); await cdp.send('HeapProfiler.enable'); await cdp.send('HeapProfiler.startSampling', { samplingInterval: 8192, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true }); }
@@ -282,6 +288,7 @@ function traceSummary(file) {
   }
   if (has('nogl')) console.log('ÇİZİM (kare başına)', JSON.stringify(await p.evaluate((n) => ({ cagri: Math.round(__gl.calls / n), ucgenBin: Math.round(__gl.tris / n / 1000) }), Math.max(1, ms.length))));
   console.log('KARE (JS ms)', JSON.stringify({ kare: ms.length, p50: r1(q(ms, 0.5)), p90: r1(q(ms, 0.9)), p99: r1(q(ms, 0.99)), enKotu: r1(ms[ms.length - 1] || 0), ['>' + THR]: ms.filter(x => x > THR).length, '>33': ms.filter(x => x > 33).length }));
+  if (has('calls')) console.log('ÇAĞRILAR (kare başına)\n  ' + (await p.evaluate((n) => { let g = 0, d = 0; const L = [...__calls]; for (const [k, v] of L) if (k.startsWith('gl.')) g += v; else d += v; return ['WebGL toplam ' + (g / n).toFixed(0), '2D toplam ' + (d / n).toFixed(0), ...L.sort((a, b) => b[1] - a[1]).slice(0, 48).map(([k, v]) => k + ' ' + (v / n).toFixed(1))]; }, Math.max(1, ms.length))).join(' | '));
   if (R.stream.length) {
     const calls = R.stream.map(x => x[3]).sort((a, b) => a - b);
     console.log('3B ÇİZİM ÇAĞRISI (kare başına)', JSON.stringify({ p50: q(calls, 0.5), p90: q(calls, 0.9) }));

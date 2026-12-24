@@ -293,7 +293,7 @@ const Film = (() => {
     // 2B çizimlerde (Klasik, Melez) dünyanın bakış açısı başkadır: film karesi oyunun karesine oturmaz, erirken evler çift görünür.
     // Orada kamera yükselirken görüntü kararır, oyun karanlıktan açılır
     if (!D3.want3D()) { if (S.exit === 'game') S.exit = 'black'; if (S.enter === 'game') S.enter = 'black'; }
-    dom(); if (hand) handEnd(); cur = S; Film.on = true; Film.cur = S; Audio_.cineHush();   // oyunun müziği film hazırlanırken söner
+    dom(); if (hand) handEnd(); if (D3.flat) D3.flat(); cur = S; Film.on = true; Film.cur = S; Audio_.cineHush();   // oyunun müziği film hazırlanırken söner
     S.cine0 = G.cine; G.cine = true;
     const F = FR(); if (F.tier === 0) S.res = 1; else S.res = G.settings.filmK || 1;
     fit(S);
@@ -501,7 +501,7 @@ const Film = (() => {
     if (S.noCam) { D3.state.la = null; D3.state.cam.ok = false; G.cam.x = G.player.x; G.cam.y = G.player.y; G.cam.qx = undefined; }   // oyunun kamerası oyuncunun (yeni) yerinden başlar
     drop(); F.free(); unhook(S);
     Audio_.cineEnd();
-    G.cine = S.cine0; cur = null; Film.on = false; Film.cur = null; G.last = performance.now(); G._pw = null; G._pwN = 0;   // filmde geçen süre kare hızı bekçisine yavaş oyun gibi görünmesin
+    G.cine = S.cine0; cur = null; Film.on = false; Film.cur = null; G.last = performance.now(); Pace.w = null;   // filmde geçen süre kare temposuna yavaş oyun gibi görünmesin
     const black = S.exit === 'black' || S.skipped || S.failed; el.sub.innerHTML = ''; el.card.style.opacity = 0; el.b.style.opacity = 0;
     if (black) { el.black.style.opacity = 1; el.a.style.opacity = 0; }
     el.d.className = 'on bars out';
@@ -573,7 +573,7 @@ const Film = (() => {
     if (each) { FR().sync = false; return true; }
     if (S.si < 0) enterShot(S, 0); draw(S, dt); overlay(S, dt); FR().sync = false; return true;
   }
-  return { on: false, off: false, cur: null, handTick,
+  return { on: false, off: false, cur: null, handTick, get handing() { return !!hand; },
     /* devir sürüyor mu (görüntü daha oyuna kalkmadı) ve bitince çözülen söz */
     get hand() { return hand && !hand.seen ? hand : null; }, settled: () => (hand && !hand.seen ? hand.p : Promise.resolve()), add: (id, fn) => { SCENES[id] = fn; }, has: (id) => !!SCENES[id], can, play, warm, frame, drop, make, ease, V, PXM, get el() { return el; }, seek, _b: build, _end: end };
 })();

@@ -1,7 +1,7 @@
 'use strict';
 /* Telefon deneyimi: ekrandaki düğmelerin yeri, boyu ve düzeni oyuncunun (Ayarlar → Kontroller, js/touch.js editOpen); solak düzen,
    sabit çubuk, kendiliğinden ilerleme, titreşim; çentik ve alt çubuk payı (viewport-fit=cover); genel haritanın oyun sürerken
-   bölge bölge dolması (World.mapFill) ve tek seferde çizilenle aynı olması; güçlü telefonda tam çözünürlük (G.sharpTry);
+   bölge bölge dolması (World.mapFill) ve tek seferde çizilenle aynı olması;
    kayıt yokken de dosyadan alma yolu */
 module.exports = {
   name: 'Telefon deneyimi (düğme düzeni, çentik, harita dolması)',
@@ -111,17 +111,6 @@ module.exports = {
         const k = () => Touch.sens() * (D3.sensMul ? D3.sensMul() : 1); S.d3Sens = 0.5; const a = k(); S.d3Sens = 1; o.same = Math.abs(k() - a) < 1e-6; S.d3Sens = 0.5; S.tkSens = 1; o.fast = k() / a; S.tkSens = 0.5; return o;
       });
       t.eq([r.on, r.off, r.same], [2, 0, true], 'titreşim ve hız'); t.ok(r.fast > 2, 'hız ayarı', r.fast);
-    });
-
-    await t.step('güçlü telefonda tam çözünürlük kendiliğinden açılır, hız düşerse geri döner ve bir daha denenmez', async () => {
-      const r = await p.evaluate(() => {
-        const S = G.settings, eski = { ...S }, o = [], js = G.jsAvg, kay = G.saveSettings; G.saveSettings = () => {}; Object.assign(S, { gfxMobile: true, gfxPreset: 1, hyRes: 1, gfxSharp: undefined }); G._pwG = 0;
-        G.jsAvg = 12; for (let i = 0; i < 5; i++) G.sharpTry(60, 60); o.push(!!S.gfxSharp);
-        G.jsAvg = 4; for (let i = 0; i < 3; i++) G.sharpTry(60, 60); o.push(G.sharp());
-        G.sharpTry(45, 60); o.push(G.sharp()); for (let i = 0; i < 6; i++) G.sharpTry(60, 60); o.push(G.sharp());
-        G.jsAvg = js; G.saveSettings = kay; Object.assign(S, eski); if (!('gfxSharp' in eski)) delete S.gfxSharp; return o;
-      });
-      t.eq(r, [false, true, false, false], 'işlemci dolu: hayır; boş: evet; yavaşlayınca hayır; yeniden denemez');
     });
 
     await t.step('genel harita: oyuna girince oyuncunun çevresi hazır; işlemci dolu olsa da çevre dolar, uzak bölgeler oyuncu dururken; sonuç tek seferde çizilenle aynı', async () => {

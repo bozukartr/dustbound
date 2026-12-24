@@ -2768,7 +2768,7 @@ const UI = {
       else if (k === 'gfxPreset' && direct === undefined) { const c = S.gfxPreset; S.gfxPreset = c >= GFX.CUSTOM ? (d > 0 ? 0 : GFX.CUSTOM - 1) : (c + d + GFX.CUSTOM) % GFX.CUSTOM; }
       else if (t === 'opt') { const n = OPTL[k].length; S[k] = direct !== undefined ? direct : ((S[k] === undefined ? 1 : S[k]) + d + n) % n; }
       if (k === 'gfx') S.gfxAuto = false;   // çizim yöntemini oyuncu seçti: 3B açılamazsa bildirilir
-      if (k === 'gfx' || k === 'gfxPreset' || k === 'fpsCap' || GFX_KEYS.includes(k)) S.gfxMobile = false;   // grafiği oyuncu seçti: telefonun kare hızı bekçisi (G.perfWatch) kapanır
+      if (k === 'gfx' || k === 'gfxPreset' || k === 'fpsCap' || GFX_KEYS.includes(k)) S.gfxMobile = false;   // grafiği oyuncu seçti: kare temposu (js/pace.js) bu seçimin üstüne çıkmaz
       // hazır seviye seçilince bütün grafik ayarları kurulur (Özel seçilirse değerler kalır); tek ayar değişince seviye yeniden bulunur
       if (k === 'gfxPreset') GFX.apply(S, S.gfxPreset);
       else if (GFX_KEYS.includes(k)) S.gfxPreset = GFX.presetOf(S);

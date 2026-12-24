@@ -85,7 +85,8 @@ const G = {
 
   init() {
     this.canvas = $('#game');
-    this.ctx = this.canvas.getContext('2d', { alpha: false });
+    this.alphaCv = this.isMobile();   // telefonda 3B görüntünün üstünde saydam katman (js/view3d.js present)
+    this.ctx = this.canvas.getContext('2d', { alpha: this.alphaCv });
     this.light = makeCanvas(16, 16); this.lctx = this.light.getContext('2d');
     this.over = makeCanvas(16, 16); this.octx = this.over.getContext('2d');
     // ışık sprite'ı
@@ -108,6 +109,8 @@ const G = {
     FX.init();
     this.loadSettings();
     window.addEventListener('resize', () => this.resize());
+    // telefonda göstergeye dokununca son dakikaların ölçümü panoya kopyalanır (js/pace.js report)
+    $('#fps').addEventListener('click', () => { if (Pace.on()) try { navigator.clipboard.writeText(Pace.report()).then(() => UI.feed(Tr('Ölçüm kopyalandı.')), () => {}); } catch (e) {} });
     this.resize();
     this.last = performance.now();
     requestAnimationFrame(t => this.frame(t));
@@ -125,6 +128,7 @@ const G = {
       }
       if (!GFX.OLD) { this.settings.gfx = 2; this.settings.gfxAuto = true; }   // Klasik ya da Melez seçmiş olan da 3B'de oynar
       GFX.migrate(this.settings, s);
+      this.paceMigrate(s);
     } catch (e) {}
     // masaüstünde geçerli olan, bu açılışta uygulanan ekran kartı tercihidir (desktop.json)
     if (Platform.gpuLaunch) this.settings.gpu = Platform.GPU_PREFS.indexOf(Platform.gpuLaunch);
@@ -132,8 +136,8 @@ const G = {
     this.applySettings();
   },
   /* Telefon ve tablet (dokunmatik, ince imleç yok): ilk açılışta tam ekran, Orta grafik seviyesi (Melez yarım çözünürlük,
-     düşük gölge, az ışık, bulut/hava/duman/salınım kapalı) ve 60 kare sınırı (120 Hz ekranda pil ve ısı). Grafik
-     oyuncunun seçimi olmadıkça kare hızı bekçisi (perfWatch) gerekirse bir kademe daha düşürür. */
+     düşük gölge, az ışık, bulut/hava/duman/salınım kapalı) ve 60 kare sınırı (120 Hz ekranda pil ve ısı). Kare hızı
+     düşünce çizimi geçici olarak hafifletip düzelince geri veren kare temposudur (js/pace.js). */
   isMobile() {
     if (Platform.native) return false;
     try { return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches && (navigator.maxTouchPoints || 0) > 0); } catch (e) { return false; }
@@ -145,6 +149,15 @@ const G = {
     GFX.apply(S, 1);
     S.fpsCap = 3;
     S.gfxMobile = true;
+  },
+  /* Eski kare hızı bekçisi telefon bir kez ısınınca grafiği Düşük'e indirip hızı kalıcı olarak 30'a sabitliyordu. O ayarlarda kalan
+     telefon bir kez Orta seviyeye ve 60 kareye döner; bundan sonrası geçici kademelerle yürür (js/pace.js) */
+  paceMigrate(s) {
+    const S = this.settings;
+    if (S.paceV) return;
+    S.paceV = 1; if (!s || !this.isMobile()) return;
+    if (S.gfxMobile ? S.gfxPreset === 0 || S.fpsCap === 4 : S.gfxPreset === 0 && S.fpsCap === 4) { GFX.apply(S, 1); S.fpsCap = 3; S.gfxMobile = true; }
+    if (S.gfxSharp < 0) delete S.gfxSharp;
   },
   // Kalabalık sahnelerde geçici bütçe (busy: her cihazda, mobileBusy: telefonda). Kare hızı bir saniyeye yakın düşük kalınca
   // açılır, tek takılmada kip değişmez, toparlanmak için daha uzun bir pencere beklenir. Kayıtlı ayarlara dokunmaz.
@@ -163,51 +176,11 @@ const G = {
     const elapsed = ts-w.start;
     if (elapsed < (this.busy ? 3000 : 800)) return;
     const fps = 1000*w.frames/elapsed;
-    const cap = GFX.FPS[this.settings.fpsCap] || 60;
+    const cap = Pace.on() ? Pace.goal() : GFX.FPS[this.settings.fpsCap] || 60;
     if (fps < Math.min(46,cap*.82)) this.busy = true;
     else if (fps > Math.min(54,cap*.94)) this.busy = false;
     this.mobileBusy = this.busy && Touch.on;
     this._mobileWindow = null;
-  },
-  /* Telefonda kare hızı bekçisi: grafik seviyesi oyuncunun seçimi değilken oyun 8 sn boyunca ortalama 27 karenin altında
-     ya da art arda iki kez 42 karenin altında kalırsa seviye bir kademe düşer (en çok Düşük'e) ve duyurulur. Düşük'te de
-     36 kare tutmuyorsa kare hızı 30'a sabitlenir: 30 ile 45 arasında oynayan hız, sabit 30'dan daha takılgan görünür ve
-     telefonu ısıtır. 3B'de seviye gölge haritasını (Düşük'te yok), ışık sayısını ve çözünürlüğü belirler */
-  perfWatch(ts) {
-    const S = this.settings;
-    if (!S.gfxMobile || this.state !== 'play' || UI.isModal() || UI.mapShown() || document.hidden) { this._pw = null; return; }
-    const w = this._pw || (this._pw = { t0: ts, n: 0 });
-    w.n++;
-    if (ts - w.t0 < 8000) return;
-    const fps = (w.n * 1000) / (ts - w.t0);
-    this._pw = null;
-    const cur = S.gfxPreset, low = cur === GFX.CUSTOM || cur <= 0, cap = GFX.FPS[S.fpsCap] || 60;
-    if (this.sharpTry(fps, Math.min(cap, 60))) { this._pwN = 0; return; }
-    if (fps >= Math.min(cap * 0.9, low ? 36 : 42)) { this._pwN = 0; return; }
-    if (fps >= 27 && (this._pwN = (this._pwN || 0) + 1) < 2) return;
-    this._pwN = 0;
-    if (low && cap > 30) { S.fpsCap = 4; this.saveSettings(); UI.feed(Tr('Oyun takılmasın diye kare hızı 30\'a sabitlendi (Ayarlar → Grafik).')); return; }
-    if (low) {
-      if (fps >= 24) return;
-      // en düşük seviyede de yavaş: en hafif çizim önerilir (çizim yöntemi oyuncunun seçimidir, kendiliğinden değişmez)
-      if (GFX.OLD && S.gfx !== 1) UI.feed(Tr('Oyun hâlâ yavaşsa Ayarlar → Grafik → Çizim Yöntemi: Klasik en hafif çizimdir.'));
-      S.gfxMobile = false; this.saveSettings(); return;
-    }
-    GFX.apply(S, cur - 1);
-    this.saveSettings();
-    UI.feed(Tr`Oyun akıcı olsun diye grafik seviyesi düşürüldü: ${[Tr('Düşük'), Tr('Orta'), Tr('Yüksek'), Tr('Ultra')][cur - 1]}`);
-  },
-  /* Güçlü telefonda görüntü kendiliğinden keskinleşir: Orta seviyede yarım çözünürlükle başlanır; oyun rahat 60 kare veriyorsa
-     (üç ölçümde, işlemci payı düşükken) tam çözünürlüğe geçilir. Tutmazsa geri dönülür ve bir daha denenmez (gfxSharp: 1 açık,
-     -1 denendi olmadı). Yalnız grafiği oyuncu seçmemişken; ağların sadeliği (yarım çözünürlüğün ağacı) değişmez */
-  sharp() { const S = this.settings; return !!S.gfxMobile && S.gfxSharp === 1 && S.gfxPreset === 1; },
-  sharpTry(fps, cap) {
-    const S = this.settings; if (S.gfxPreset !== 1 || !S.hyRes) return false;
-    if (S.gfxSharp === 1) { if (fps >= cap * 0.88) return false; S.gfxSharp = -1; this._pwG = 0; this.saveSettings(); return true; }
-    if (S.gfxSharp) return false;
-    this._pwG = fps >= cap * 0.96 && (this.jsAvg || 99) < 8 ? (this._pwG || 0) + 1 : 0;
-    if (this._pwG >= 3) { S.gfxSharp = 1; this._pwG = 0; this.saveSettings(); return true; }
-    return false;
   },
   /* Tam ekran tercihi: ayarlarda ve F11 ile değişir, kayıtta saklanır */
   setFullscreenPref(on) {
@@ -215,10 +188,10 @@ const G = {
     Platform.setFullscreen(!!on);
     this.saveSettings();
   },
-  saveSettings() {
+  saveSettings() { this.storeSettings(); this.applySettings(); },
+  storeSettings() {
     this.settings.binds = JSON.parse(JSON.stringify(Input.binds));
     try { Platform.setLater(SET_KEY, JSON.stringify(this.settings)); } catch (e) {}   // oyun içinde de değişir (yakınlaşma tuşu): beklemeden
-    this.applySettings();
   },
   /* Piksel ölçeğini ayarlara girmeden değiştir: +1 / -1, 0 = döngü (kol R3) */
   binds_zoom() { return Input.binds.pad.zoomIn != null || Input.binds.pad.zoomOut != null; },
@@ -259,6 +232,7 @@ const G = {
       UI.gpuDet = UI.gpuDetP = null;   // kullanılan kart yeniden algılanır (yarım kalan eski algılama sayılmaz)
     }
     this._gpu = gp;
+    Pace.settings();
     this.resize();
   },
   /* Ekran kartı tercihi: auto (varsa güçlü kart) | high | low */
@@ -290,7 +264,7 @@ const G = {
     // melez ve 3B çizimde tuval iki kat yoğun (dünya pikseli başına 2x2 piksel); klasikte ve yarım çözünürlükte 1.
     // hy: melez çizim açık mı (yoğunluktan ayrı: yarım çözünürlükte melez açık, yoğunluk 1)
     const hy = this.hybridOn(), d3 = typeof D3 !== 'undefined' && typeof D3.want3D === 'function' && D3.want3D();
-    const ds = (hy || d3) && (!this.settings.hyRes || (d3 && this.sharp())) ? 2 : 1;
+    const ds = (hy || d3) && Pace.dense(d3) ? 2 : 1;
     if (hy && !this.hy && this.world) HY.flush(this.world);   // klasikteyken değişen yerler eskimiş kalmasın
     this.hy = hy; this.ds = ds;
     document.body.classList.toggle('hyb', hy);   // melezde renk tonu ışık geçişinde (tuvalde CSS süzgeci yok)
@@ -509,14 +483,19 @@ const G = {
     let thumb = null;
     try {
       if (this.canvas && this.canvas.width) {
-        // yalnız ekranda görünen alan (yakınlaşma dahil): tuvalin görünmeyen kenarı melezde siyah kalır
-        const c = makeCanvas(224, 126), g = c.getContext('2d'), cv = this.canvas, k = cv.width / this.vw, zo = this.camZoom && this.camZoom.out > 0 ? this.camZoom.out : 1;
-        const hw = Math.min(this.vw / 2, innerWidth / (2 * this.scale * zo)), hh = Math.min(this.vh / 2, innerHeight / (2 * this.scale * zo));
-        g.drawImage(cv, (this.vw / 2 - hw) * k, (this.vh / 2 - hh) * k, 2 * hw * k, 2 * hh * k, 0, 0, c.width, c.height);
-        thumb = c.toDataURL('image/jpeg', 0.72);
+        // telefonda oyunun tuvali yalnız üst katmandır: birleşik görüntü çizilir, sayfa gizliyse son alınan kopya kullanılır
+        const D = typeof D3 !== 'undefined' && D3.state && D3.state.direct && D3.on3D();
+        if (!D || (!D3.flat() && !this._thumbCv)) this.thumbGrab();
+        if (this._thumbCv) thumb = this._thumbCv.toDataURL('image/jpeg', 0.72);
       }
     } catch (e) { thumb = null; }
     return thumb;
+  },
+  /* yalnız ekranda görünen alan (yakınlaşma dahil): tuvalin görünmeyen kenarı melezde siyah kalır */
+  thumbGrab() {
+    const c = this._thumbCv || (this._thumbCv = makeCanvas(224, 126)), g = c.getContext('2d'), cv = this.canvas, k = cv.width / this.vw, zo = this.camZoom && this.camZoom.out > 0 ? this.camZoom.out : 1;
+    const hw = Math.min(this.vw / 2, innerWidth / (2 * this.scale * zo)), hh = Math.min(this.vh / 2, innerHeight / (2 * this.scale * zo));
+    g.drawImage(cv, (this.vw / 2 - hw) * k, (this.vh / 2 - hh) * k, 2 * hw * k, 2 * hh * k, 0, 0, c.width, c.height);
   },
   /* Yuvalar: eski biçimdeki (SAVE_V öncesi) kayıtlar yok sayılır, yuva boş görünür */
   slotList() {
@@ -707,15 +686,9 @@ const G = {
       Math.abs(e.y - this.cam.oy - this.vh / 2) < this.vh / 2 + pad;
   },
   frame(ts) {
-    // kare hızı sınırı (Ayarlar → Grafik): sıradaki karenin zamanı gelmediyse bu ekran yenilemesi atlanır. Ekranın
-    // tazeleme aralığı sınırı tam bölmüyorsa (144 Hz'de 60) kareler ortalamada sınırda kalır; geride kalınca yeniden başlar
-    const cap = GFX.FPS[this.settings.fpsCap] || 0;
-    if (cap && this.last) {
-      const iv = 1000 / cap;
-      if (this._due === undefined || ts - this._due > iv) this._due = ts;
-      if (ts < this._due - 1.5) { requestAnimationFrame(t => this.frame(t)); return; }
-      this._due += iv;
-    } else this._due = undefined;
+    // kare hızı sınırı (Ayarlar → Grafik): sıradaki karenin zamanı gelmediyse bu ekran yenilemesi atlanır (js/pace.js)
+    if (!Pace.due(ts, Pace.cap())) { requestAnimationFrame(t => this.frame(t)); return; }
+    Pace.begin(ts);
     const tf0 = performance.now();
     this.fno = (this.fno || 0) + 1;   // kare sayacı (kare başına iş bütçeleri için)
     const dt = clamp((ts - this.last) / 1000, 0, 0.05);   // zaman geri gitmez, uzun duraksama tek kareye yayılmaz
@@ -760,7 +733,7 @@ const G = {
     }
     Input.endFrame();
     this.mobileBudget(ts);
-    this.perfWatch(ts);
+    Pace.tick(ts);
     this.presenceTick(dt);
     this.jsMs = performance.now() - tf0;   // son karenin işlemci süresi (darboğaz ölçümü)
     this.jsAvg = this.jsAvg ? this.jsAvg + (this.jsMs - this.jsAvg) * 0.01 : this.jsMs;
@@ -775,6 +748,8 @@ const G = {
           const s = HY.stat.seg, v = (k) => s[k] || 0;
           t += ` (2D ${(v('parçalar') + v('zemin ayrıntıları') + v('canlılar') + v('üst katman') + v('2D üst katman')).toFixed(1)} · GL ${v('ışık (GPU komutları)').toFixed(1)} · ${Tr('bekleme')} ${v('GPU bekleme').toFixed(1)})`;
         }
+        // telefonda: ekranın verdiği yenileme (iPhone ısınınca ve Düşük Güç Modu'nda 30'a iner) ya da oyunun geçici 30 sınırı
+        if (Pace.on() && Pace.vs > 24) t += ` · ${Tr('ekran')} ${Math.round(1000 / Pace.vs)} Hz`; else if (Pace.lock) t += ' · 30';
         $('#fps').textContent = t; this._fc = 0; this._ft = 0; this._fw = 0;
       }
     }

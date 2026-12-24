@@ -42,6 +42,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 :root { --bri: 1; --tone: saturate(0.93) contrast(0.96) brightness(var(--bri)); }
 body.vivid { --tone: saturate(1) brightness(var(--bri)); }
 #game { position: absolute; left: 0; top: 0; image-rendering: pixelated; image-rendering: crisp-edges; transition: filter 0.4s; filter: var(--tone); }
+/* telefonda 3B görüntünün kendi tuvali: oyunun tuvalinin altında, aynı yerde (js/view3d.js present) */
+#glc { position: absolute; image-rendering: pixelated; image-rendering: crisp-edges; pointer-events: none; }
 /* Melez çizimde ton son ışık geçişinde (js/hybrid.js): tuvalde süzgeç yok, ekranın tam çözünürlüğünde ayrı bir geçiş olmaz */
 body.hyb, body.gltone { --tone: saturate(1); }   /* gltone: telefonda 3B çizim, ton ve köşe karartması son 3B geçişinde (js/view3d.js gradeOf) */
 body.hyb #game, body.gltone #game { filter: none; }
@@ -296,6 +298,7 @@ body.modal-open #hud > :not(#toasts):not(#feed) { opacity: 0.0; }
 #honor-flash.bad::after { content: '▼ Onur'; color: #ff7a6a; text-shadow: 0 0 4px #000; }
 @keyframes hflash { 10%, 70% { opacity: 1; } 100% { opacity: 0; } }
 #fps { position: absolute; right: 8px; bottom: 4px; font: 12px monospace; color: #9f9; text-shadow: 0 0 2px #000; }
+body.touch #fps { right: auto; left: 50%; bottom: 0; transform: translateX(-50%); padding: 10px 14px 5px; white-space: nowrap; pointer-events: auto; z-index: 60; }
 
 /* ---------------- Silah çarkı ---------------- */
 #wheel { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
@@ -1900,6 +1903,10 @@ body.scn-failfx #app canvas { filter: var(--tone) grayscale(0.85) contrast(1.1) 
 /* çentik, yuvarlak köşe ve alt çubuk payı (viewport-fit=cover): kenara yaslanan her şey bunları kullanır */
 :root { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); }
 body.touchdev { touch-action: pan-x pan-y; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+/* Telefonda ekran üç kat yoğun: göstergeler tek büyük katmanda dururken bir simge kıpırdayınca ya da bir sayı değişince o katman
+   (2778×1284) baştan kopyalanır. Her karede gezen ve sık değişen parçalar kendi küçük katmanında: kıpırdamak boyama istemez */
+body.touch .imk, body.touch .nava, body.touch .bubble, body.touch #awaremarks > *, body.touch #hud-bl, body.touch #hud-tr, body.touch #hud-br, body.touch #feed, body.touch #fps,
+#touch .t-stick, #touch .t-stick i, #touch .t-aim, #touch .t-aim i { will-change: transform; }
 body.touchdev #game, body.touchdev #hud, body.touchdev #mapcanvas { touch-action: none; }
 #touch { position: absolute; inset: 0; z-index: 20; pointer-events: none; user-select: none; -webkit-user-select: none; }
 #touch.hidden { display: none; }

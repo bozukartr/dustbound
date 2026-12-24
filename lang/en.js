@@ -5433,8 +5433,6 @@ I18N.add('en', {
     "Kaçırılan Yolcu": "Kidnapped Traveler",
     "Yumuşatma": "Smoothing",
     /* ---------------- Dokunmatik (telefon ve tablet) ---------------- */
-    "Oyun hâlâ yavaşsa Ayarlar → Grafik → Çizim Yöntemi: Klasik en hafif çizimdir.": "If the game is still slow, Settings → Graphics → Rendering: Classic is the lightest renderer.",
-    "Oyun akıcı olsun diye grafik seviyesi düşürüldü: {0}": "Graphics quality lowered to keep the game smooth: {0}",
     "Haritada bir yere basılı tut: oraya işaret koy": "Press and hold a spot on the map to place a marker there",
     "📍 Hedef kaldırıldı": "📍 Waypoint removed",
     "Dokun: Hedef &nbsp; Basılı Tut: İşaret &nbsp; Sürükle: Kaydır &nbsp; İki Parmak: Yakınlaştır &nbsp; {0} Kapat": "Tap: Waypoint &nbsp; Hold: Marker &nbsp; Drag: Pan &nbsp; Two Fingers: Zoom &nbsp; {0} Close",
@@ -5444,7 +5442,8 @@ I18N.add('en', {
     "3B: ekranın sağ yarısında sürükle: kamerayı döndür": "3D: drag on the right half of the screen to turn the camera",
     "Frontier's End yatay ekranda oynanır.": "Frontier's End is played in landscape.",
     "Ateş": "Fire",
-    "Oyun takılmasın diye kare hızı 30'a sabitlendi (Ayarlar → Grafik).": "Frame rate locked to 30 to keep the game smooth (Settings → Graphics).",
+    "Ölçüm kopyalandı.": "Measurement copied.",
+    "ekran": "display",
     "@nişan|Bırak": "Let Go",
     "Vur": "Hit",
     "Nişan": "Aim",

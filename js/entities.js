@@ -24,7 +24,7 @@ class Particles {
   constructor() { this.list = []; this.pool = []; }
   add(type, x, y, vx, vy, life, size, col) {
     // Ayarlar → Grafik → Parçacıklar: doğma oranı ve aynı anda en çok (mermi izi hep çizilir)
-    const PL = (typeof G !== 'undefined' && G.settings && GFX.PARTS[G.settings.parts]) || GFX.PARTS[1];
+    const own = (typeof G !== 'undefined' && G.settings && GFX.PARTS[G.settings.parts]) || GFX.PARTS[1], PL = typeof Pace !== 'undefined' && Pace.lite() && own[0] > GFX.PARTS[0][0] ? GFX.PARTS[0] : own;   // telefon zorlanıyorsa en az tanecik
     if (this.list.length > PL[1]) return;
     if (PL[0] < 1 && type !== 'tracer' && Math.random() > PL[0]) return;
     const p = this.pool.pop() || {};

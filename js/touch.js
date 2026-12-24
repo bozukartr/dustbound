@@ -694,12 +694,13 @@ const Touch = {
     const s = this.stick, E = this.stickEl;
     if (!E) return;
     if (E.classList.contains('auto') !== !!this.auto) E.classList.toggle('auto', !!this.auto);
-    if (!s) { E.classList.add('ghost'); E.style.transform = ''; this.knobEl.style.transform = ''; E.classList.remove('run'); return; }
+    const cl = (c, on) => { if (E.classList.contains(c) !== on) E.classList.toggle(c, on); };   // her dokunuş olayında çağrılır: yalnız değişince yaz
+    if (!s) { cl('ghost', true); cl('run', false); if (E.style.transform) E.style.transform = ''; if (this.knobEl.style.transform) this.knobEl.style.transform = ''; return; }
     const R = this.R(), dx = s.x - s.x0, dy = s.y - s.y0, d = Math.hypot(dx, dy), k = d > R ? R / d : 1;
-    E.classList.remove('ghost');
-    E.style.transform = `translate(${(s.x0).toFixed(1)}px, ${(s.y0).toFixed(1)}px)`;
+    cl('ghost', false);
+    const tf = `translate(${(s.x0).toFixed(1)}px, ${(s.y0).toFixed(1)}px)`; if (this._stTf !== tf || !E.style.transform) E.style.transform = this._stTf = tf;
     this.knobEl.style.transform = `translate(${(dx * k).toFixed(1)}px, ${(dy * k).toFixed(1)}px)`;
-    E.classList.toggle('run', d > R * (this.act.sprint ? 1.06 : 1.18));
+    cl('run', d > R * (this.act.sprint ? 1.06 : 1.18));
   },
 
   /* ---- düğmeleri yerleştirme (Ayarlar → Dokunmatik → Düğmeleri Yerleştir) ----
