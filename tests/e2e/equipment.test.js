@@ -189,7 +189,7 @@ module.exports = {
       const r=await p.evaluate(()=>{
         const P=G.player;
         TH.goto(...TH.waterSpot());
-        const satchel=UI.openSatchel(); satchel.tab=3; satchel.render();
+        const satchel=UI.openSatchel(); satchel.tab=4; satchel.render();
         satchel.items.find(e=>e.id==='fishing_rod').fn();
         const shore=!!G.fishing && !satchel.alive; UI.closeAll();
         const port=G.world.buildings.find(b=>b.type==='docks' && b.town==='brinecove');

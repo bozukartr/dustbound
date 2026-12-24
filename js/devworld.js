@@ -244,7 +244,9 @@ const DevWorldSystems = {
     const face = s.tier > this.devStartTier(t) ? this.devFaceTarget(s.tier, { type, dkey: key }) : 1;
     const op = ['b', t.id, type, spot.x, spot.y, key, W.buildings.length, spot.path, decor, face];
     D.ops.push(op);
-    return this.devBuild(op, false);
+    const b = this.devBuild(op, false);
+    if (b && this._fresh) this._fresh.push(b);
+    return b;
   },
   /* Kayıttaki (ya da yeni) bina kaydını dünyaya uygula. replay: yüklemede (yenileme ve tahliye sonra toplu) */
   devBuild(op, replay) {
@@ -321,6 +323,8 @@ const DevWorldSystems = {
     // kapıların önü açık kalır
     for (const b of t.buildings) { const dx = b.doorI % WW; for (let y = b.y + b.h; y <= b.y + b.h + 2; y++) for (let x = dx - 1; x <= dx + 1; x++) if (inG(x, y) && occ[at(x, y)] === 0) occ[at(x, y)] = 4; }
     if (avoid) for (let y = avoid.y - 9; y <= avoid.y + 9; y++) for (let x = avoid.x - 9; x <= avoid.x + 9; x++) if (inG(x, y) && occ[at(x, y)] === 0) occ[at(x, y)] = 4;
+    // kayıt açılırken: oyuncunun, atının, aracının, kampının ve yerdeki eşyanın olduğu yere bina dikilmez (js/savekeep.js keepOff)
+    for (const q of this._keepOff || []) for (let y = q.y - q.r; y <= q.y + q.r; y++) for (let x = q.x - q.r; x <= q.x + q.r; x++) if (inG(x, y) && occ[at(x, y)] === 0) occ[at(x, y)] = 4;
     for (let k = 0; k < N; k++) {
       if (occ[k] !== 0) continue;
       const x = k % GW, y = (k / GW) | 0;

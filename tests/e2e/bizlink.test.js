@@ -38,7 +38,7 @@ module.exports = {
           if (!K.src.some(([b]) => G.world.buildings.some(q => q.type === b && !q.shut))) bad.push(g + ': satıcı yok');
           if (!uses[g] && !FIRM_ORDERS.some(o => o.g.includes(g))) bad.push(g + ': tüketici yok');
           if (!uses[g] && g !== 'lux') bad.push(g + ': hiçbir dükkân kullanmıyor');
-          if (!/svg|img|canvas/i.test(Icons.good(g))) bad.push(g + ': simge yok');
+          if (!/svg|x-ic|img|canvas/i.test(Icons.good(g))) bad.push(g + ': simge yok');
           if (!['crate', 'barrel', 'sack', 'bale', 'basket', 'churn', 'ties'].includes(K.look)) bad.push(g + ': görünüş ' + K.look);
           if (!(G.goodTown(g, TH.town('stclement')) > 0)) bad.push(g + ': fiyat yok');
         }
@@ -58,7 +58,7 @@ module.exports = {
             const id = k + '/' + q.id;
             if (q.k === 'bulk') { if (!GOODS[q.out]) bad.push(id + ': çıktı yok'); }
             else {
-              if (q.it && !ITEMS[q.it]) bad.push(id + ': eşya yok'); if (!G.prodName(q)) bad.push(id + ': ad yok'); if (!/svg|img|canvas/i.test(G.prodIcon(q))) bad.push(id + ': simge yok');
+              if (q.it && !ITEMS[q.it]) bad.push(id + ': eşya yok'); if (!G.prodName(q)) bad.push(id + ': ad yok'); if (!/svg|x-ic|img|canvas/i.test(G.prodIcon(q))) bad.push(id + ': simge yok');
               const pr = G.prodBase(z, q), c = G.prodCost(z, q); if (!(pr > 0) || !(pr > c)) bad.push(id + `: fiyat ${pr} maliyet ${c}`);
               if (!['shelf', 'svc'].includes(q.k)) bad.push(id + ': tür ' + q.k);
             }

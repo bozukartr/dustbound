@@ -1,6 +1,7 @@
 'use strict';
 /* Eski sürümlerin kayıtları bugünkü oyunda açılır. tests/fixtures/saves/ altındakiler geçmiş yayınların kendi koduyla
-   üretilmiş gerçek kayıtlardır (171 ve 172 başka haritalardandır). Yeni bir yayında kayıt biçimi değiştiyse o sürümün kaydı
+   üretilmiş gerçek kayıtlardır (171 ve 172 başka haritalardandır; 189'lar köprüler, yeni evler ve otel bodrumundan önce, tam
+   onların yerinde kaydedilmiştir: yakin en çok kaç piksel kayabileceği, kat aynı kalması gereken bina ve kat). Yeni bir yayında kayıt biçimi değiştiyse o sürümün kaydı
    buraya eklenir; hiçbiri silinmez, SAVE_V artırılmaz. */
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const DIR = path.join(__dirname, '..', 'fixtures', 'saves');
@@ -22,20 +23,50 @@ module.exports = {
       await t.step(`#${f.replace('.json.gz', '')}: açılır, hiçbir şey kaybolmaz, yeniden kaydedilip açılır`, async () => {
         const S = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(DIR, f)))), o = S.ozet;
         const r = await p.evaluate(async (S) => {
-          KS.put(S.raw, S.meta); const ok = await KS.open(), a = KS.sum(), note = G.loadNote;
+          KS.put(S.raw, S.meta); const ok = await KS.open(), a = KS.sum(), note = G.loadNote, P = G.player, ib = G.world.buildingAtPx(P.x, P.y), h = G.horse;
+          const pos = { x: P.x, y: P.y, kat: ib ? [ib.id, ib.floor | 0] : null, ev: !!ib && ib.type === 'house', at: !h || (!P.riding && (G.world.blocked(h.x, h.y, 5) || G.world.indoorPx(h.x, h.y))) ? 'kapalı' : 'boş' };
           G.saveGame(true); const b0 = KS.raw(), was = JSON.parse(S.raw), gone = Object.keys(was).filter(k => was[k] != null && b0[k] == null);
-          const ok2 = await KS.open('auto'); return { ok, ok2, a, b: KS.sum(), note, again: G.loadNote, gone, map: b0.mapId === G.world._mapId, bt: (b0.bt || []).length };
+          const ok2 = await KS.open('auto'); return { ok, ok2, a, pos, b: KS.sum(), note, again: G.loadNote, gone, map: b0.mapId === G.world._mapId, bt: (b0.bt || []).length };
         }, S);
         t.ok(r.ok && !r.note.bad.length, 'açılmalı, bölüm atlanmamalı', r.note);
         for (const [k, v] of [['para', o.para], ['banka', o.banka], ['onur', o.onur], ['gun', o.gun], ['mulk', o.mulk], ['koruma', o.koruma], ['nak', o.nak], ['malikane', o.malikane], ['inv', o.inv], ['silah', [...o.silah].sort()]]) t.eq(r.a[k], v, k);
         t.eq(r.a.isletme, o.isletme.map(([ty, town]) => [ty, ty, town]), 'işletmeler aynı türden binada, aynı kasabada');
         t.eq(r.a.ev, o.ev.map(h => [h[0], h[3], h[3]]), 'evler dikili');
         t.ok(!r.a.kapali, 'oyuncu duvarın içinde değil');
+        // dünya kodla değişti (köprü korkuluğu, kasabaya eklenen ev, otel katı): oyuncu kaydettiği yerde kalır, kasabaya atılmaz
+        if (o.yakin) { t.ok(Math.hypot(r.pos.x - o.yer[0], r.pos.y - o.yer[1]) <= o.yakin, `kaydedilen yerin en çok ${o.yakin} piksel ötesinde`, [r.pos, o.yer]); t.eq(r.pos.at, 'boş', 'at boş yerde'); t.ok(!r.pos.ev, 'yeni dikilen evin içinde değil', r.pos); }
+        if (o.kat) t.eq(r.pos.kat, o.kat, 'aynı binada, aynı katta');
         t.eq(r.gone.filter(k => k !== 'train'), [], 'yeniden kaydedince bölüm kaybolmaz');
         t.ok(r.ok2 && !r.again.moved && r.map && r.bt > 200, 'yeniden kaydedilen kayıt artık bu haritanın', r);
         t.eq(r.b, r.a, 'ikinci açılışta aynı hayat');
       });
     }
+    await t.step('kayıttan sonra kasabalara eklenen evler atın, eşyanın, ölünün, kampın ve hazinenin üstüne dikilmez', async () => {
+      const r = await p.evaluate(async (raw) => {
+        // bugünkü oyunda yeni evlerin dikildiği yerler: eski kayıtta tam oralarda bir şeyler olsun
+        const d = JSON.parse(raw), own = new Set(d.homes.list.map(h => h.bid)), at = G.world.buildings.filter(b => b.type === 'house' && b.id >= 234 && b.dkey !== undefined && !own.has(b.id)).map(b => [b.x * 16 + 48, b.y * 16 + 48]);
+        const [h, c, k, ...rest] = at; Object.assign(d.horse, { x: h[0], y: h[1] }); d.camps = Object.assign({}, d.camps, { own: { x: c[0], y: c[1] } }); d.treasure = { x: k[0], y: k[1], hint: '', region: '' };
+        d.world.ents = rest.map(([x, y]) => ({ k: 'crate', x, y, g: 'flour' }));
+        Platform.set(slotKey(2, 'auto'), JSON.stringify(d)); const ok = await KS.open('auto'), W = G.world, bad = (e) => !e || W.indoorPx(e.x, e.y) || W.blocked(e.x, e.y, 4), far = (e, [x, y]) => Math.round(Math.hypot(e.x - x, e.y - y));
+        const L = G.ents.filter(e => e.kind === 'crate'), hs = W.buildings.filter(b => b.type === 'house' && b.dkey !== undefined).length;
+        return { ok, n: at.length, hs, horse: [bad(G.horse), far(G.horse, h)], camp: [bad(G.camp), far(G.camp, c)], tr: [bad(G.treasure), far(G.treasure, k)], ents: L.length, inside: L.filter(bad).length, note: G.loadNote.bad };
+      }, JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(DIR, '189-yeni-ev.json.gz')))).raw);
+      t.ok(r.ok && !r.note.length && r.n >= 10 && r.hs >= 10, 'açılır, kasabalara evler eklenir', r);
+      t.ok(!r.horse[0] && r.horse[1] < 60 && !r.camp[0] && r.camp[1] < 8 && !r.tr[0] && r.tr[1] < 8, 'at, kamp ve hazine yerinde, açıkta', r);
+      t.ok(r.ents >= r.n - 3 && r.inside === 0, 'yerdeki sandıklar evin içinde ya da duvarında kalmaz', r);
+    });
+    await t.step('oturarken kaydedilen oyun: oturmadan önceki yerde, aynı binada açılır', async () => {
+      const r = await p.evaluate(async () => {
+        const W = G.world, P = G.player; if (P.riding) { P.riding.rider = null; P.riding = null; } let s = null;
+        for (const b of W.buildings) { if (b.type !== 'saloon' || s) continue; for (let y = b.y + 1; y < b.y + b.h - 1 && !s; y++) for (let x = b.x + 1; x < b.x + b.w - 1 && !s; x++) { const X = x * 16 + 8, Y = y * 16 + 8; if (W.blocked(X, Y, 4)) continue; P.x = X; P.y = Y; G.insideB = b; const q = G.restSpot(); if (q && q.b === b) s = q; } }
+        const p0 = [P.x, P.y]; G.restSit(s); const seat = [P.x, P.y]; G.saveGame(true); const d = KS.raw().player, ok = await KS.open('auto'), Q = G.player, b = G.world.buildingAtPx(Q.x, Q.y);
+        // önceki sürümler sandalyenin yerini yazıyordu: yine aynı binada, boş bir yerde açılır
+        const e = KS.raw(); e.player.x = seat[0]; e.player.y = seat[1]; Platform.set(slotKey(2, 'auto'), JSON.stringify(e)); const at = [Q.x, Q.y]; await KS.open('auto'); const Z = G.player, z = G.world.buildingAtPx(Z.x, Z.y);
+        return { ok, p0, kayit: [d.x, d.y], at, b: b && b.type, old: { b: z && z.type, same: !!z && z.id === b.id, far: Math.round(Math.hypot(Z.x - seat[0], Z.y - seat[1])), kapali: G.world.blocked(Z.x, Z.y, 4) } };
+      });
+      t.ok(r.ok, 'açılır'); t.eq(r.kayit, r.p0, 'kayda oturmadan önceki yer yazılır'); t.eq([r.at, r.b], [r.p0, 'saloon'], 'aynı yerde açılır');
+      t.ok(r.old.same && r.old.far < 40 && !r.old.kapali, 'sandalyenin yerini yazan eski kayıt da aynı binada açılır', r.old);
+    });
     await t.step('harita sonradan değişirse: bina sırası karışsa da işletme, malikâne ve ev yerini bulur', async () => {
       const r = await p.evaluate(async () => {
         // son kayıttan "başka haritanın kaydı" üret: ilk binaların numaraları ters çevrilmiş, listenin sonuna olmayan bir bina eklenmiş

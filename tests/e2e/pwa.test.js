@@ -34,7 +34,8 @@ module.exports = {
       await t.step('ilk açılıştan sonra oyun internetsiz de açılır, dünya haritası dahil', async () => {
         await p.waitForFunction(() => Pwa.last === 'guncel', null, { timeout: 60000 }); t.eq(await sets(), 1, 'tek takım');
         V.down = true; await load(); t.eq(await ver(), '1/1', 'sürüm');
-        const w = await p.evaluate(async () => { G.render = () => {}; const w = await FixedWorld.load(); return w.buildings.length; }); t.ok(w > 200, 'harita', w); V.down = false;
+        const w = await p.evaluate(async () => { G.render = () => {}; const w = await FixedWorld.load(); return w.buildings.length; }); t.ok(w > 200, 'harita', w);
+        const ic = await p.evaluate(async () => { const L = []; for (const im of Icons.sheets) { await im.decode().catch(() => {}); L.push(im.naturalWidth > 0); } return [...L, Icons.artOn]; }); t.eq(ic, [true, true, true], 'eşya görselleri internetsiz'); V.down = false;
       });
       const SESLER = ['audio/menu-theme.mp3', 'audio/sfx/' + fs.readdirSync(path.join(ROOT, 'audio', 'sfx')).filter(f => f.endsWith('.ogg'))[0]];
       const iste = (f, range) => p.evaluate(async ([f, g]) => { const r = await fetch(f, g ? { headers: { range: g } } : {}); return [r.status, (await r.arrayBuffer()).byteLength, r.headers.get('content-range')]; }, [f, range]);

@@ -8,7 +8,7 @@ module.exports = {
     await t.step('yeni eşyalar tanımlı, ikonlu ve dükkânlarda satılıyor', async () => {
       const r = await p.evaluate((NEW) => NEW.map(id => {
         const it = ITEMS[id]; if (!it) return id + ': yok';
-        const svg = Icons.item(id); if (!/<svg/.test(svg) || /undefined|NaN/.test(svg)) return id + ': ikon';
+        const svg = Icons.item(id); if (!/<(svg|x-ic)/.test(svg) || /undefined|NaN/.test(svg)) return id + ': ikon';
         if (!Object.values(SHOPS).some(s => (s.sell || []).includes(id))) return id + ': satan yok';
         return '';
       }).filter(Boolean), NEW);

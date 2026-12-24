@@ -78,7 +78,7 @@ const TOUCH_HELP = [
   ['satchel', 'Pencereler', 'Seçeneklere ve alttaki simgelere dokun: ✓ seçer, ✕ geri döner, ‹ › sekme değiştirir. Listeler parmakla kayar.'],
 ];
 /* Pencere tuşlarının dokunmatik simgesi (pencerelerde simgeye dokunmak o tuşa basmaktır) */
-const TOUCH_MENU_G = { confirm: '✓', back: '✕', alt: '◆', alt2: '▲', tabL: '‹', tabR: '›', up: '▲', down: '▼', left: '◀', right: '▶' };
+const TOUCH_MENU_G = { confirm: '✓', back: '✕', alt: '◆', alt2: '▲', bulk: '▲', tabL: '‹', tabR: '›', up: '▲', down: '▼', left: '◀', right: '▶' };
 /* Oyun eylemlerinin simgesi (istemlerde ve ipuçlarında; düğmedekiyle aynı) */
 const TOUCH_ICON = Object.assign({ sprint: 'bolt', mask: 'mask', zoomIn: null, zoomOut: null }, ...TOUCH_BTNS.map(b => ({ [b.a]: b.ic })));
 

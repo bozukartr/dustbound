@@ -49,7 +49,7 @@ const G = {
     this.honor = 0; this.bank = 0; this.scars = 0;
     this.stats = { animals: 0, bears: 0, discoveries: 0, towns: 0, rideMiles: 0, walkMiles: 0, eaten: 0, herbs: 0, fish: 0, longKills: 0, bandits: 0, kills: 0, maxCash: 0, earned: 0, shifts: 0, helped: 0, maxBounty: 0, maxHonor: 0, minHonor: 0, properties: 0, married: 0, children: 0, bjWins: 0, armWins: 0, pokerWins: 0, locksPicked: 0, homesBuilt: 0, hoursDesert: 0, hoursCold: 0, nuggets: 0, collectibles: 0, tamed: 0, camps: 0, treasures: 0, trainRides: 0, deadeyes: 0, age: START_AGE };
     this.skills = {}; for (const k in SKILLS) this.skills[k] = { lv: 1, xp: 0 };
-    this.achieved = {};
+    this.achieved = {}; this.opened = {};   // ilerledikçe açılanlar (js/unlocks.js)
     this.visited = new Set(); this.discovered = new Set(); this.rumored = new Set();
     this.props = []; this.family = { spouse: null, children: [] }; this.romances = {}; this.stable = [];
     this.memorials = []; this.cemeteries = []; this.dueRecords = []; this.visitDue = new Set(); this.oddities = new Map(); this.antics = {};
@@ -372,6 +372,7 @@ const G = {
     if (window.__testNoCine) await new Promise(r => setTimeout(r, 7800));
     else try { await Film.play(tale ? 'acilis' : 'varis'); } catch (e) { console.warn(e); }
     this.unlock('begin');
+    this.unlockInit();   // baştan sağlanan koşullar bildirimsiz (js/unlocks.js)
     this.startPlay();
     const hints = () => {
       UI.help(Tr`<b>${P.name}</b>, 18 yaşındasın ve yıl ${START_YEAR}. Hedefin: <b>itibar sahibi ve zengin biri olmak.</b><br>Aç kalma, susuz kalma, uykusuz kalma. Avlan, çalış, keşfet.`, 12);
@@ -432,7 +433,7 @@ const G = {
     if (Film.on) { this._saveDue = true; return; }   // sinematikte dünya geçici olarak değişmiştir (js/film.js): bitince kaydedilir
     kind = kind || (silent || this.difficulty === 'hard' ? 'auto' : 'manual');
     if (!this.slot) this.slot = this.freeSlot() || 1;
-    const P = this.player;
+    const P = this.player, sat = P.sitAt && P.sitAt.ev && isFinite(P.sitAt.ev.x0) ? P.sitAt.ev : null;   // sandalyede ya da küvetteyken: oturmadan önce durduğu yer (eşyanın içi değil)
     const enc = (arr) => { let s = ''; for (let i = 0; i < arr.length; i += 8) { let b = 0; for (let k = 0; k < 8; k++) if (arr[i + k]) b |= 1 << k; s += String.fromCharCode(b); } return btoa(s); };
     const h = this.horse;
     this.noteBountyState();
@@ -440,14 +441,14 @@ const G = {
       depths: this.depths, below: this.upB?.depth ? { level:this.upB.depth.level, origin:this.upB.depth.origin, litBefore:this.upB.depth.litBefore, lit:!!P.lantern } : null,
       v: SAVE_V, mapId: this.world._mapId, bt: this.world._bt, mapProgress: this.mapProgress, clock: this.clock, pace: this.pace, difficulty: this.difficulty, background: this.background,
       profile: this.profile,
-      player: { x: P.x, y: P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: P.riding ? (P.riding.kind === 'wagon' ? 2 : 1) : 0 },
+      player: { x: sat ? sat.x0 : P.x, y: sat ? sat.y0 : P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: P.riding ? (P.riding.kind === 'wagon' ? 2 : 1) : 0 },
       horse: h ? { breed: h.breed, name: h.name, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead, shod: h.shod } : null,
       train: this.trainSave(), ride: this.rideSave(),   // trenle, posta arabasıyla ya da faytonla yolculuk sürüyorsa (js/trainride.js, js/estate.js): yüklenince kaldığı yerden
       weather: this.weather, loads: [this.heatLoad || 0, this.coldLoad || 0], law: this.law, honor: this.honor, bank: this.bank, scars: this.scars, stats: this.stats, skills: this.skills, achieved: this.achieved,
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
       woodlots: [...this.woodlots],
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, memorials: this.memorials, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
-      sight: 1, hsale: this.saveHsale(), skiff: this.skiff, tale: this.saveTale(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, bathRent: this.bathRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, debugUsed: !!this.debugUsed, savedAt: Date.now(),
+      sight: 1, opened: this.opened, hsale: this.saveHsale(), skiff: this.skiff, tale: this.saveTale(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, bathRent: this.bathRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
     // bu sürümün tanımadığı bölümler (kayıt daha yeni bir sürümden) ve açılamayan bölümlerin ham hâli silinmez (js/savekeep.js)
     for (const k in this._saveMore) if (!(k in data)) data[k] = this._saveMore[k];
@@ -621,8 +622,6 @@ const G = {
     if (d.upB != null && upPlan(this.world.buildings[d.upB]) && (d.upF !== -1 || downPlan(this.world.buildings[d.upB])) && this.world.buildingAtPx(P.x, P.y) === this.world.buildings[d.upB]) this.setFloor(this.world.buildings[d.upB], d.upF === -1 ? -1 : 1);
     // harabenin mahzeninde kaydedildiyse mahzen geri kurulur
     else if (d.upB != null && d.upF === -1 && cellarPlan(this.world.buildings[d.upB]) && this.world.buildingAtPx(P.x, P.y) === this.world.buildings[d.upB]) this.setFloor(this.world.buildings[d.upB], -1);
-    // kayıttaki yer bir duvarın içine düştüyse (dünya üretimi değiştiyse) kasabada başla
-    if (!d.below && this.world.blocked(P.x, P.y, 4, true, !p.riding)) { const t = this.nearestTown(P.x, P.y); P.x = t.spawn.x; P.y = t.spawn.y; }
     if (!this.romances || !Object.keys(this.romances).length) this.initRomances();
     if (d.horse && !HORSE_BREEDS[d.horse.breed]) d.horse.breed = Object.keys(HORSE_BREEDS)[0];
     if (d.horse) {
@@ -635,6 +634,7 @@ const G = {
     // sonradan dikilen binalar (oyuncunun işletmeleri ve yapıları, kasabaların yeni binaları) kayıttaki numaralarıyla
     // sırayla dikilir: bina numaraları kayıttan kayda aynı kalır (bkz. js/devworld.js bqAdd)
     this._bq = [];
+    this._keepOff = SaveMove.keepOff(d); this._fresh = [];   // bu açılışta dikilen binalar kayıttakilerin üstüne gelmesin
     if (moved) part('homes', () => { SaveMove.lots(this, d.biz); SaveMove.homes(this, d.homes); });
     part('biz', () => this.loadBiz(d.biz), () => { this.biz = []; });
     part('biz', () => this.officeSyncAll());   // kendi işletmenin arka ofisi açık (js/ruins.js)
@@ -668,8 +668,10 @@ const G = {
     if (d.below && !Underground.restore(this,d) && this.world.blocked(P.x,P.y,4,true,!p.riding)) {
       const t=this.nearestTown(P.x,P.y); P.x=t.spawn.x; P.y=t.spawn.y;
     }
+    try { SaveMove.settle(this, d, this._fresh); } catch (e) { console.warn('kayıttaki yer denetlenemedi', e); } this._keepOff = this._fresh = null;   // dünyada artık kapalı olan bir yerde kaydedilmişse en yakın boş yere
     Platform.syncAchievements(this.achieved);
     this._saveLost = Object.keys(lost).length ? lost : null;
+    this.opened = d.opened && typeof d.opened === 'object' ? d.opened : {}; this.unlockInit(d.opened ? null : d);   // eski kayıtta kullanılmış hiçbir şey kilitlenmez
     this.startPlay();
     UI.feed(Tr('Kayıt yüklendi. Hoş geldin, ') + P.name + '.');
     this.loadNote = { moved, bad: [...new Set(bad)], paid };
@@ -913,7 +915,7 @@ const G = {
     if ((T_.stk = (T_.stk || 0) - dt) <= 0) { T_.stk = 1; this.unstickOwned(); if (ib && ib.off) this.officeSync(ib); }   // satın alınan işletmenin arka ofisi açılır (js/ruins.js)   // katının içinde kalan at, araç ya da oyuncu (js/systems.js)
     T_.leg -= dt; if (T_.leg <= 0) { T_.leg = 0.5; this.legendTick(); }   // efsaneler ve siparişler (js/legends.js)   // görüş alanından çıkan kasabanın bekleyen gelişimi
     T_.disc -= dt; if (T_.disc <= 0) { T_.disc = 0.4; this.discoverUpdate(); }
-    T_.ach -= dt; if (T_.ach <= 0) { T_.ach = 1; this.checkAchievements(); }
+    T_.ach -= dt; if (T_.ach <= 0) { T_.ach = 1; this.checkAchievements(); this.unlockTick(); }
     T_.fire -= dt; if (T_.fire <= 0) { T_.fire = 0.5; this.checkFire(); if (this.t > 30) this.hintTick(); }
     T_.gps -= dt; if (T_.gps <= 0 && this.waypoint) { T_.gps = 0.5; if (dist(P.x, P.y, this.waypoint.x, this.waypoint.y) < 40) { this.setWaypoint(null); UI.feed(Tr('📍 Hedefe ulaştın')); } }
     Nav.tick(dt);   // rotalar: kişisel hedef ve görev (js/nav.js)
@@ -1944,6 +1946,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(PokerSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(BinocSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HomeSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(TownHomeSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(UnlockSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(RestSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HotelSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(RuinSystems));

@@ -1896,9 +1896,9 @@ const GameSystems = {
      vermediği için bu yalnız dışarıdan gelen değişiklikte olur: yıllar içinde kasabaya dikilen direk, lamba, bağlama
      direği ya da yeni bina, eski kayıt. Oyuncu ancak iki denetim üst üste gömülü kalırsa taşınır (kapı kapanırken
      eşikte duruyorsa bir an gömülü görünebilir). */
-  unstickOwned() {
+  unstickOwned(load) {   // load: kayıt açılırken (js/savekeep.js settle), oyun başlamadan
     const W = this.world, P = this.player;
-    if (!W || !P || this.state !== 'play') return 0;
+    if (!W || !P || (!load && this.state !== 'play')) return 0;
     let n = 0;
     const m = P.riding;
     for (const h of [this.horse, m && m.kind === 'horse' && m !== this.horse ? m : null]) {
@@ -2020,7 +2020,7 @@ const GameSystems = {
     const bx = B && B.status ? B.bx || B.x : B && B.x, by = B && B.status ? B.by || B.y : B && B.y;
     if (B && !B.done && !B.spawned && dist(P.x, P.y, bx, by) < 650) {
       B.spawned = true;
-      const t = new NPC(bx, by, 'target', { hostile: true, name: B.name, hp: 170, weapon: 'repeater', home: { x: B.x, y: B.y, r: 40 }, money: rnd(3, 10) });
+      const t = new NPC(bx, by, 'target', { hostile: true, name: B.name, hp: B.gang ? 230 : 170, weapon: 'repeater', home: { x: B.x, y: B.y, r: 40 }, money: rnd(3, 10) });
       t.bountyId = B.id; t.keep = true; t.camp = 'b' + B.id; this.addEnt(t);
       // kayıttan dönüş: hedef önceden öldürülmüş ya da bağlanmışsa öyle belirir
       if (B.status === 'dead') { t.dead = true; t.hp = 0; t.state = 'dead'; t.deadT = 0; }

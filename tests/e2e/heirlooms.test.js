@@ -25,7 +25,7 @@ module.exports = {
         const bad = ids.filter(id => !ITEMS[id] || ITEMS[id].c !== 'heirloom' || ITEMS[id].max !== 1 || !ITEM_ICON[id]);
         const sell = ids.filter(id => Object.keys(SHOPS).some(s => G.sellPrice(id, s) > 0));
         G.player.addItem('hl_watch', 1, true);
-        const m = UI.openSatchel(); m.tab = 2; m.render();
+        const m = UI.openSatchel(); m.tab = 3; m.render();
         const k = m.items.findIndex(it => it.id === 'hl_watch'), inBag = k >= 0;
         // "Bir Tane At" (alt tuşu): seçili eşya yadigârsa atılmaz
         const el = m.el.querySelector(`[data-i="${k}"]`); if (el) m.focusEl = el;
@@ -75,11 +75,17 @@ module.exports = {
         out.officeType = ob.type; out.safe = si >= 0;
         G.searchDone(ob, si, O.SAFE, G.searchSpec(O.SAFE));
         out.office = HAS('hl_deed');
-        // maden galerisi (fenerle; tavan çökmesin)
-        P.addItem('lantern', 1, true);
-        const mine = W.buildings.find(b => b.type === 'mineentrance' && !b.cave), R0 = Math.random;
-        Math.random = () => 0.5;
-        try { G.exploreMine(mine); await new Promise(res => setTimeout(res, 2500)); } finally { Math.random = R0; }
+        // maden: içinde yürünür (js/underground.js); broş, yadigâr işaretli teneke kutudan çıkar
+        P.addItem('lantern', 1, true); P.addItem('pickaxe', 1, true); G.law.level = 0;
+        const mine = W.buildings.find(b => b.type === 'mineentrance' && !b.cave), wait = async (f, ms = 6000) => { for (let q = 0; q < ms / 50 && !f(); q++) await new Promise(res => setTimeout(res, 50)); return f(); };
+        P.riding = null; P.carry = null; P.x = mine.door.x; P.y = mine.door.y; G.exploreMine(mine);
+        for (let lv = 0; lv < 2 && !HAS('hl_brooch'); lv++) {
+          if (!await wait(() => G.upB === mine && mine.depth && mine.depth.level === lv)) break;
+          const go = (s) => { P.x = (mine.x + s.x + 0.5) * TS; P.y = (mine.y + s.y + 0.5) * TS; const h = Underground.targets(G, mine, 60).find(q => q.key === s.key); if (h) h.actions[0].fn(); UI.closeAll(); };
+          const hs = mine.depth.spots.find(s => s.find && s.find[5]); if (hs) { go(hs); break; }
+          const dn = mine.depth.spots.find(s => s.ch === 'D'); if (dn) go(dn);
+        }
+        out.mineAt = [!!G.upB, mine.depth && mine.depth.level];
         out.mine = HAS('hl_brooch');
         // darağacı: direğin dibindeki oyuk (etkileşim, sonra arama)
         const hp = W.pois.find(q => q.id === 'hanging');
@@ -146,7 +152,7 @@ module.exports = {
         out.acts = G.npcActions(e).map(a => a.n);
         // tanış: liste günlüğe düşer
         G.npcActions(e).find(a => /ile Konuş/.test(a.n)).fn(); UI.closeAll();
-        const j = UI.journalTab(6);
+        const j = UI.journalTab(8);
         out.journal = /Ashcombe Yadigârları/.test(j) && (j.match(/jr-note/g) || []).length >= 10;
         window.HN = e;
         return out;
@@ -185,8 +191,8 @@ module.exports = {
         const di = (house.y + 1) * WW + house.x + 4, ci = (bar.y + 3) * WW + bar.x + 6;
         W.searched.set(di, 1e9); W.searched.set(-(ci + 1), 1e9);
         G.loadHeir(undefined);
-        const part = G.scnProgress().parts.find(x => x.k === 'heir');
-        return { drawer: W.searched.has(di), chest: W.searched.has(-(ci + 1)), fresh: Object.keys(G.heir.found).length, part: part ? [part.have, part.total] : null };
+        const part = G.progressHtml().match(/Ashcombe yadigârları<\/span><em>(\d+)\/(\d+)/);
+        return { drawer: W.searched.has(di), chest: W.searched.has(-(ci + 1)), fresh: Object.keys(G.heir.found).length, part: part ? [+part[1], +part[2]] : null };
       });
       t.ok(!r.drawer && !r.chest && r.fresh === 0, 'eski kayıtta yadigârlı eşyalar yeniden aranabilir', r);
       t.eq(r.part, [0, 10], 'ilerlemede yadigâr kalemi');

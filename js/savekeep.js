@@ -320,6 +320,65 @@ const SaveMove = {
   dry(W, x, y) { return W.inb(x >> 4, y >> 4) && !W.blocked(x, y, 6) && !W.isWaterPx(x, y) && !W.indoorPx(x, y); },
   near(W, x, y, test, R = 6400) { for (let r = 32; r < R; r += 32) for (let k = 0, n = Math.min(48, 8 + (r >> 5)); k < n; k++) { const a = k / n * TAU, X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r; if (test(X, Y)) return [X, Y]; } return null; },
 
+  /* Dünya kodla da değişir (köprü korkulukları, kasabalara eklenen evler, otelin katları); harita dosyası aynı kaldığından kayıt
+     "taşınmış" sayılmaz. keepOff: kayıttaki oyuncu, at, araç, kamp, define, ölü ve eşya: açılışta dikilen binalar bunların
+     üstüne gelmez (karo; r yarıçap) */
+  keepOff(d) {
+    const L = [], add = (o, r) => { if (o && isFinite(o.x) && isFinite(o.y)) L.push({ x: o.x >> 4, y: o.y >> 4, r }); };
+    add(d.player, 6); add(d.horse, 3); add(d.camps && d.camps.own, 5); add(d.treasure, 3); add(d.biz && d.biz.wagon, 4); add(d.biz && d.biz.car, 4);
+    for (const e of (d.world && d.world.ents) || []) if (['horse', 'wagon', 'pelt', 'crate', 'lamp', 'grave', 'gun'].includes(e.k) || e.dead) add(e, e.k === 'horse' || e.k === 'wagon' ? 3 : 2);
+    return L;
+  },
+  /* Her açılışta, her şey yüklendikten sonra: kayıttaki yer artık kapalıysa (duvar, korkuluk, değişen eşya) en yakın boş yere.
+     Binanın içindeyse aynı katta, köprüdeyse korkuluğun iç yanında kalır; kasabaya ancak yakında hiç yer yoksa gidilir */
+  settle(g, d, fresh = []) {
+    const W = g.world, P = g.player, m = P.riding;
+    const deck = (e, r) => {
+      const L = Bridges.near(W, e.x, e.y); if (!L) return false;
+      for (const [b, i, j] of L) {
+        if (!b.hit(e.x, e.y, r, i, j)) continue;
+        const { s, v } = b.loc(e.x, e.y, i, j), k = clamp(s / b.step, 0, b.n - 0.001), A = b.p[k | 0], B = b.p[(k | 0) + 1], u = k % 1, l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, nv = Math.sign(v) * (b.hw - r - 5);
+        e.x = lerp(A[0], B[0], u) - (B[1] - A[1]) / l * nv; e.y = lerp(A[1], B[1], u) + (B[0] - A[0]) / l * nv; return true;
+      }
+      return false;
+    };
+    for (const e of g.ents) {
+      if (e === P || e.remove || e.mounted || e.hide || W.indoorPx(e.x, e.y)) continue;
+      if (deck(e, e.kind === 'wagon' ? 9 : e.kind === 'horse' ? 7 : Math.min(6, e.r || 4)) && e.kind === 'wagon') { e.bx = undefined; if (e.trail) e.trail(true); }
+    }
+    for (const b of fresh) g.devEvict(b);
+    for (const o of [g.treasure, g.camp]) if (o && (W.indoorPx(o.x, o.y) || Bridges.hit(W, o.x, o.y, 4))) { const s = this.near(W, o.x, o.y, (x, y) => this.dry(W, x, y)); if (s) { o.x = s[0]; o.y = s[1]; } }
+    if (m) { deck(m, m.kind === 'wagon' ? 9 : 7); P.x = m.x; P.y = m.y; }
+    g.unstickOwned(true); g._pStuck = false;
+    if ((g.skiff && g.skiff.aboard) || g.trainRide || g.ride || (d.below && g.upB)) return;   // teknede, yolculukta, yeraltında: yeri o sistem verir
+    const b = W.buildingAtPx(P.x, P.y), stuck = () => W.blocked(P.x, P.y, 4, true, !m);
+    if (!stuck() && !(b && fresh.includes(b))) return;
+    let f = null;
+    if (!m) {
+      deck(P, P.r || 4);
+      if (!stuck() && !W.indoorPx(P.x, P.y)) return;
+      if (b && !fresh.includes(b)) f = this.roomSpot(g, b, P.x, P.y);
+      if (!f) f = g.spiralFree(P.x, P.y, 400, (x, y) => !W.blocked(x, y, P.r + 1) && !W.indoorPx(x, y) && !W.isWaterPx(x, y) ? [x, y] : null);
+    }
+    if (!f) { const t = g.nearestTown(P.x, P.y); f = [t.spawn.x, t.spawn.y]; }
+    P.x = f[0]; P.y = f[1]; if (m) { m.x = P.x; m.y = P.y; g.unstickOwned(true); }
+  },
+  /* Binanın o anki katında (x, y)'ye en yakın boş karo; birbirine bağlı en geniş boşluktan (kilitli bir odaya düşmesin),
+     önce arada duvar olmayanlar. Karoların arasındaki ince duvarlar da sayılır; merdiven kolu sayılmaz (kat değişmesin) */
+  roomSpot(g, b, x, y) {
+    const W = g.world;
+    const n = b.w * b.h, px = (k) => (b.x + k % b.w) * TS + 8, py = (k) => (b.y + ((k / b.w) | 0)) * TS + 8, ok = (k) => W.solid[(b.y + ((k / b.w) | 0)) * WW + b.x + k % b.w] !== 6 && !W.blocked(px(k), py(k), 5), way = (k, j) => !W.blocked((px(k) + px(j)) / 2, (py(k) + py(j)) / 2, 4), id = new Int16Array(n).fill(-1);
+    let best = [];
+    for (let s = 0; s < n; s++) {
+      if (id[s] >= 0 || !ok(s)) continue;
+      const Q = [s]; id[s] = s;
+      for (let q = 0; q < Q.length; q++) { const k = Q[q], c = k % b.w; for (const j of [c ? k - 1 : -1, c < b.w - 1 ? k + 1 : -1, k - b.w, k + b.w]) if (j >= 0 && j < n && id[j] < 0 && ok(j) && way(k, j)) { id[j] = s; Q.push(j); } }
+      if (Q.length > best.length) best = Q;
+    }
+    let f = null, bd = Infinity; for (const k of best) { const q = dist2(px(k), py(k), x, y) + (g.los(px(k), py(k), x, y) ? 0 : 1e6); if (q < bd) { bd = q; f = [px(k), py(k)]; } }
+    return f;
+  },
+
   /* Ev arsası yeni haritada binanın, yolun, rayın ya da suyun üstüne düştüyse en yakın uygun yere taşınır */
   homes(g, d) {
     const W = g.world, L = (d && d.list) || []; let n = 0;
