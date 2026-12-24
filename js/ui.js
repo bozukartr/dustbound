@@ -2296,7 +2296,7 @@ const UI = {
       }).join('') + '</div>';
     }
     if (t === 3) {
-      const rows = [[Tr('Hayatta kalınan gün'), G.day], [Tr('Avlanan hayvan'), S.animals], [Tr('Öldürülen haydut'), S.bandits], [Tr('Toplam öldürülen insan'), S.kills], [Tr('Yürünen mesafe'), S.walkMiles.toFixed(1) + Tr(' mil')], [Tr('At sırtında'), S.rideMiles.toFixed(1) + Tr(' mil')], [Tr('Toplanan bitki'), S.herbs], [Tr('Tutulan balık'), S.fish], [Tr('Yenen yemek'), S.eaten], [Tr('Kazanılan toplam para'), fmtMoney(S.earned)], [Tr('Çalışılan vardiya'), S.shifts], [Tr('Yardım edilen yabancı'), S.helped], [Tr('Keşfedilen yer'), G.discovered.size], [Tr('Ziyaret edilen kasaba'), G.visited.size + ' / ' + G.world.towns.length], [Tr('Kurulan kamp'), S.camps], [Tr('Tren yolculuğu'), S.trainRides], [Tr('Bulunan altın'), S.nuggets], [Tr('Kazanılan Yirmi Bir eli'), S.bjWins], [Tr('Kazanılan poker eli'), S.pokerWins || 0], [Tr('Bilek güreşi zaferi'), S.armWins]];
+      const rows = [[Tr('Hayatta kalınan gün'), G.day], [Tr('Avlanan hayvan'), S.animals], [Tr('Öldürülen haydut'), S.bandits], [Tr('Toplam öldürülen insan'), S.kills], [Tr('Yürünen mesafe'), S.walkMiles.toFixed(1) + Tr(' mil')], [Tr('At sırtında'), S.rideMiles.toFixed(1) + Tr(' mil')], [Tr('Toplanan bitki'), S.herbs], [Tr('Tutulan balık'), S.fish], [Tr('Yenen yemek'), S.eaten], [Tr('Kazanılan toplam para'), fmtMoney(S.earned)], [Tr('Çalışılan vardiya'), S.shifts], [Tr('Yardım edilen yabancı'), S.helped], [Tr('Keşfedilen yer'), G.discovered.size], [Tr('Ziyaret edilen kasaba'), G.visited.size + ' / ' + G.world.towns.length], [Tr('Kurulan kamp'), S.camps], [Tr('Tren yolculuğu'), S.trainRides], [Tr('Bulunan altın'), S.nuggets], [Tr('Kazanılan Yirmi Bir eli'), S.bjWins], [Tr('Kazanılan poker eli'), S.pokerWins || 0], [Tr('Kazanılan bilardo oyunu'), S.billiardsWon || 0], [Tr('Kazanılan dart oyunu'), S.dartWins || 0], [Tr('Bilek güreşi zaferi'), S.armWins]];
       return `<table class="stats">${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`;
     }
     if (t === 4) {
@@ -3020,7 +3020,9 @@ const UI = {
       case 'meal': it.push({ icon: '🍲', qe: ['eat', 'meal'], label: Tr('Sıcak Yemek Ye'), right: fmtMoney(0.5 * G.priceMul(true)), fn: () => { if (G.spend(0.5 * G.priceMul(true))) { this.closeAll(); Juice.act(P, 'eat'); P.hunger = Math.min(100, P.hunger + 60); P.thirst = Math.min(100, P.thirst + 25); P.hp = Math.min(P.maxHp, P.hp + 20); P.warmBuff = 120; G.stat('eaten', 1); this.feed(Tr('🍲 Doyasıya yedin.')); G.advanceClock(20); G.qEvent('eat', 'meal'); } } });
         it.push({ icon: '🥃', qe: ['drink', 'whiskey'], label: Tr('Bir Viski İç'), right: fmtMoney(0.2), fn: () => { if (G.spend(0.2)) { this.closeAll(); P.addItem('whiskey', 1, true); G.consume('whiskey'); G.qEvent('drink', 'whiskey'); } } }); break;
       case 'poker': it.push({ icon: '♠', label: Tr('Poker Oyna'), fn: () => this.openPoker(b) }); break;
-      case 'blackjack': it.push({ icon: '🃏', label: Tr('Yirmi Bir Oyna'), fn: () => this.openBlackjack() }); break;
+      case 'blackjack': it.push({ icon: '🃏', label: Tr('Yirmi Bir Oyna'), fn: () => this.openBlackjack(b) }); break;
+      case 'billiards': if (G.hasFurn(b, O.BILLIARD)) it.push({ icon: '🎱', label: Tr('Bilardo Oyna'), fn: () => this.openBilliards(b) }); break;
+      case 'darts': if (G.hasFurn(b, O.DARTBOARD)) it.push({ icon: '🎯', label: Tr('Dart Oyna'), fn: () => this.openDarts(b) }); break;
       case 'arm': it.push({ icon: '💪', label: Tr('Bilek Güreşi (25¢ bahis)'), fn: () => this.openArmWrestle() }); break;
       case 'rumor': it.push({ icon: '👂', qe: ['rumor'], label: Tr('Söylenti Dinle'), right: fmtMoney(SVC.rumor), fn: () => this.rumor() }); break;
       // efsaneler ve posttan zanaat (js/legends.js)
@@ -3890,78 +3892,6 @@ const UI = {
   },
 
   /* ================= MİNİ OYUNLAR ================= */
-  openBlackjack() {
-    const P = G.player;
-    const el = el_('div', 'modal panel blackjack');
-    const st = { bet: 0.1, phase: 'bet', deck: [], ph: [], dh: [], msg: '' };
-    const newDeck = () => { const d = []; for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) d.push({ r, s }); for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } return d; };
-    const val = h => { let v = 0, a = 0; for (const c of h) { const x = c.r > 10 ? 10 : c.r; v += x === 1 ? 11 : x; if (x === 1) a++; } while (v > 21 && a) { v -= 10; a--; } return v; };
-    const card = (c, hide) => hide ? '<div class="card back"></div>' : `<div class="card ${c.s % 2 ? 'red' : ''}"><span>${['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][c.r]}</span><span>${'♠♥♣♦'[c.s]}</span></div>`;
-    const bets = [0.1, 0.25, 0.5, 1], B = (a, t, c = '', dis) => `<button type="button" class="pk-b ${c}" data-a="${a}"${dis ? ' disabled' : ''}>${t}</button>`;
-    const btns = () => st.phase === 'bet'
-      ? this.betStep(Tr('Bahis'), fmtMoney(st.bet), st.bet > bets[0], st.bet < bets[3]) + B('deal', Tr('Dağıt'), 'pref') + B('leave', Tr('Kalk'))
-      : B('hit', Tr('Kart Çek'), 'pref') + B('stand', Tr('Dur')) + B('dbl', Tr('İkiye Katla'), '', st.ph.length !== 2 || P.money < st.bet);
-    const draw = () => {
-      const pv = val(st.ph), dv = val(st.dh);
-      el.innerHTML = `<div class="p-head"><div class="p-title">${Tr`Yirmi Bir`}</div><div class="p-sub">${Tr`Cüzdan: ${fmtMoney(P.money)} • Bahis: ${fmtMoney(st.bet)}`}</div></div>
-        <div class="bj-table"><div class="bj-h"><div class="bj-l">${Tr`Krupiye ${st.phase === 'play' ? '' : '(' + dv + ')'}`}</div><div class="bj-c">${st.dh.map((c, i) => card(c, st.phase === 'play' && i === 1)).join('')}</div></div>
-        <div class="bj-msg">${st.msg}</div>
-        <div class="bj-h"><div class="bj-l">${Tr`Sen (${pv})`}</div><div class="bj-c">${st.ph.map(c => card(c)).join('')}</div></div></div>
-        <div class="pk-btns">${btns()}</div>
-        <div class="p-foot">${Tr`${st.phase === 'play' ? Tr`${Input.glyph('confirm')} Kart Çek &nbsp; ${Input.glyph('alt')} Dur &nbsp; ${Input.glyph('alt2')} İkiye Katla` : Tr`◀ ▶ Bahis &nbsp; ${Input.glyph('confirm')} Dağıt`} &nbsp; ${Input.glyph('back')} Kalk`}</div>`;
-    };
-    const finish = () => {
-      while (val(st.dh) < 17) st.dh.push(st.deck.pop());
-      const pv = val(st.ph), dv = val(st.dh);
-      let win = 0;
-      if (pv > 21) { st.msg = Tr('Battın!'); win = -1; }
-      else if (dv > 21 || pv > dv) { st.msg = Tr('Kazandın!'); win = 1; }
-      else if (pv === dv) { st.msg = Tr('Berabere.'); win = 0; }
-      else { st.msg = Tr('Kasa kazandı.'); win = -1; }
-      if (win > 0) { const bj = pv === 21 && st.ph.length === 2; P.money += st.bet * (bj ? 2.5 : 2); G.stat('bjWins', 1); Audio_.ui('cash'); if (bj) st.msg = Tr('Blackjack!'); } else if (win < 0) G.qEvent('gambleLost');
-      else if (win === 0) P.money += st.bet;
-      st.phase = 'bet';
-      draw();
-    };
-    const m = this.makeModal(el, { customInput: true });
-    m.update = (dt) => {
-      const I = Input;
-      if (m.born >= this.frame - 1) return;
-      if (I.pressed('back')) { this.pop(m); return; }
-      if (st.phase === 'bet') {
-        if (I.nav('left', dt)) act('n', -1);
-        if (I.nav('right', dt)) act('n', 1);
-        if (I.pressed('confirm')) act('deal');
-      } else if (I.pressed('confirm')) act('hit');
-      else if (I.pressed('alt')) act('stand');
-      else if (I.pressed('alt2')) act('dbl');
-    };
-    const act = (a, d) => {
-      if (a === 'leave') { this.pop(m); return; }
-      if (st.phase === 'bet') {
-        if (a === 'n') { st.bet = bets[clamp(bets.indexOf(st.bet) + d, 0, 3)]; draw(); }
-        else if (a === 'deal') {
-          if (P.money < st.bet) { this.feed(Tr('Yeterli paran yok.'), 'warn'); return; }
-          P.money -= st.bet;
-          if (st.deck.length < 15) st.deck = newDeck();
-          st.ph = [st.deck.pop(), st.deck.pop()]; st.dh = [st.deck.pop(), st.deck.pop()];
-          if (G.hasPerk('gambler') && val(st.ph) < 12 && chance(0.25)) st.ph[1] = st.deck.pop();
-          st.phase = 'play'; st.msg = '';
-          Audio_.ui('pick');
-          if (val(st.ph) === 21) finish(); else draw();
-        }
-      } else if (a === 'hit') { st.ph.push(st.deck.pop()); Audio_.ui('pick'); if (val(st.ph) > 21) finish(); else draw(); }
-      else if (a === 'stand') finish();
-      else if (a === 'dbl' && st.ph.length === 2 && P.money >= st.bet) { P.money -= st.bet; st.bet *= 2; st.ph.push(st.deck.pop()); finish(); st.bet /= 2; draw(); }
-    };
-    // düğmeler; bahis aşamasında masaya tıklamak kâğıt dağıtır. ✕ ve tuş simgeleri kendi işini yapar
-    el.addEventListener('click', (e) => {
-      const n = e.target.closest('[data-n]'), b = e.target.closest('[data-a]');
-      if (n) act('n', +n.dataset.n); else if (b) act(b.dataset.a); else if (st.phase === 'bet' && e.target.closest('.bj-table')) act('deal');
-    });
-    draw();
-    this.push(m);
-  },
   /* Maymuncuk: gösterge tatlı bölgedeyken bas, bütün pimleri yerine oturt.
      Iskalarsan kilit tıkırdar; maymuncuk kırılabilir. */
   /* Maymuncuk: kapı (b) ya da kasa, sandık, ofis kapısı (opts: name, pins, onOpen, noise [x, y]; js/ruins.js) */

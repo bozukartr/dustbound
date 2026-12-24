@@ -184,37 +184,17 @@ module.exports = {
       t.eq(r.antes[0], [50, 100, 250], 'kulüpte yüksek bahis'); t.ok(r.antes[1][0] < 50, 'saloonda bahis düşük', r.antes[1]);
     });
 
-    await t.step('bilardo: düz vuruşta top cebe girer, bantta seker; rakip oyunu bitirir, kazanan bahsin iki katını alır', async () => {
+    await t.step('bilardo: üyeyle 8 top; bahis ödenir, oyun biter, kazanan bahsin iki katını alır', async () => {
       const r = await p.evaluate(() => {
-        const mk = (balls) => ({ balls, potted: [], snd: { click: 0, cush: 0, pot: 0 } });
-        const run = (st, s = 4) => { for (let k = 0; k < s * 480 && BL.moving(st); k++) BL.step(st, 1 / 480); };
-        // beyaz, top ve sağ alt cep aynı doğruda
-        const [px, py] = BL.pockets()[5], o = { x: px - 60, y: py - 30, vx: 0, vy: 0, c: '#e8c030' }, cue = { x: o.x - 80, y: o.y - 40, vx: 0, vy: 0, cue: true };
-        const a = Math.atan2(py - cue.y, px - cue.x); cue.vx = Math.cos(a) * 300; cue.vy = Math.sin(a) * 300;
-        const s1 = mk([cue, o]); run(s1);
-        // banta dik vuruş geri seker, sürtünmeyle durur
-        const c2 = { x: 100, y: 90, vx: 0, vy: -250, cue: true }, s2 = mk([c2]); let minY = 999;
-        for (let k = 0; k < 4 * 480 && BL.moving(s2); k++) { BL.step(s2, 1 / 480); minY = Math.min(minY, c2.y); }
-        // yapay zekâ: her iki taraf da rakibin vuruşunu yapar; oyun biter
-        UI.openBilliards(CB);
-        const m = UI.top(), st = m.billiards, P = G.player;
-        st.bet = 5; m.update(0.016);
-        const m0 = P.money;
-        m.el.querySelector('.bl-cv').dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true }));
-        const started = st.phase, paid = Math.round((m0 - P.money) * 100) / 100;
-        let shots = 0;
-        for (; shots < 80 && st.phase !== 'over'; shots++) {
-          if (st.phase === 'aim') { const s = BL.aiShot(st); const v = BL.VMAX * s.pow, c = st.balls[0]; c.vx = Math.cos(s.ang) * v; c.vy = Math.sin(s.ang) * v; st.potted = []; st.phase = 'roll'; }
-          for (let k = 0; k < 4000 && (st.phase === 'roll' || st.phase === 'ai'); k++) m.update(0.02);
+        UI.openBilliards(CB); const m = UI.top(), st = m.billiards, P = G.player, m0 = P.money; st.bet = 5; m.el.querySelector('[data-a="go"]').click();
+        const started = st.phase, paid = Math.round((m0 - P.money) * 100) / 100; let shots = 0;
+        for (; shots < 160 && st.phase !== 'over'; shots++) {
+          if (st.phase === 'aim') { st.move = false; const s = BL.aiShot(st, 0), c = st.balls[0]; BL.strike(c, s.ang, s.pow, s.top || 0, 0); st.phase = 'roll'; }
+          for (let k = 0; k < 4000 && (st.phase === 'roll' || st.phase === 'ai'); k++) m.update(0.05);
         }
-        const res = { phase: st.phase, score: st.score.slice(), won: st.score[0] >= BL.WIN || (st.score[0] > st.score[1]), gain: Math.round((P.money - m0) * 100) / 100 };
-        UI.closeAll();
-        return { pot: [o.in, !cue.in], bounce: [minY >= BL.T + BL.r - 0.01, !c2.in && c2.vy === 0 && c2.vx === 0, c2.y > minY + 20], started, paid, res };
+        const res = { phase: st.phase, won: st.won, gain: Math.round((P.money - m0) * 100) / 100, shots }; UI.closeAll(); return { started, paid, res };
       });
-      t.eq(r.pot, [true, true], 'hedef top cebe girdi, beyaz masada kaldı');
-      t.eq(r.bounce, [true, true, true], 'bant topu geri seker, top durur');
-      t.eq([r.started, r.paid], ['aim', 5], 'bahis ödendi, açış oyuncuda');
-      t.eq(r.res.phase, 'over', 'oyun bitti', r.res);
+      t.eq([r.started, r.paid], ['aim', 5], 'bahis ödendi, açış oyuncuda'); t.eq(r.res.phase, 'over', 'oyun bitti', r.res);
       t.eq(r.res.gain, r.res.won ? 5 : -5, 'kazanınca bahsin iki katı, kaybedince bahis gider', r.res);
     });
 

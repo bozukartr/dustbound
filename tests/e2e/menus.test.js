@@ -98,22 +98,23 @@ module.exports = {
     });
 
     await t.step('oyun masası: ✕ var, tuş simgeleri tıklanır, sağ tık masadan kaldırmaz', async () => {
-      const r = await p.evaluate(() => { UI.closeAll(); const P = G.player; P.money = 5; UI.openBlackjack(); return { x: !!UI.top().el.querySelector(':scope > .p-close'), keys: [...UI.top().el.querySelectorAll('.p-foot [data-act]')].map(n => n.dataset.act), deal: XY('.p-foot [data-act="confirm"]') }; });
-      t.ok(r.x, 'köşede ✕'); t.eq(r.keys, ['confirm', 'back'], 'bahis aşamasının tuşları');
+      const r = await p.evaluate(() => { UI.closeAll(); const P = G.player; P.money = 5; UI.openBlackjack(); return { x: !!UI.top().el.querySelector(':scope > .p-close'), keys: [...UI.top().el.querySelectorAll('.gt-bar [data-a]')].map(n => n.dataset.a), deal: XY('.gt-bar [data-a="deal"]') }; });
+      t.ok(r.x, 'köşede ✕'); t.eq(r.keys, ['clear', 'deal'], 'bahis aşamasının düğmeleri');
       await frames();
       await click([640, 360], { button: 'right' });
       t.eq((await st()).depth, 1, 'sağ tık masadan kaldırmaz');
-      await click(r.deal);
-      const a = await p.evaluate(() => ({ cards: UI.top().el.querySelectorAll('.bj-c .card').length, money: G.player.money, x: XY(':scope > .p-close') }));
-      // dağıtınca bahis düşer; ilk iki kâğıt 21 ise (blackjack) el hemen biter ve para artar: her iki durumda da para değişir
-      t.ok(a.cards >= 4 && a.money !== 5, 'onay tuşuna tıklayınca kâğıt dağıtılır', a);
-      const stand = await p.evaluate(() => XY('.p-foot [data-act="alt"]'));   // ilk el 21 değilse
-      if (stand) await click(stand);   // Dur: el biter, yeniden bahis aşaması
-      const c = await p.evaluate(() => ({ bet: !UI.top().el.querySelector('.p-foot [data-act="alt"]'), money: G.player.money, table: XY('.bj-table') }));
-      t.ok(c.bet, 'Dur tuşuna tıklayınca el biter', c);
-      await click(c.table);
-      const d = await p.evaluate(() => ({ cards: UI.top().el.querySelectorAll('.bj-c .card').length, money: G.player.money, x: XY(':scope > .p-close') }));
-      t.ok(d.cards >= 4 && d.money !== c.money, 'bahis aşamasında masaya tıklamak da dağıtır', { c, d });
+      // belli kâğıtlar: oyuncu 10-9, krupiye 10-8 (iki el üst üste)
+      const wait = (ph) => p.waitForFunction((ph) => { const q = UI.top().bj; return q.phase === ph && !(q.wait > 0); }, ph, { timeout: 15000 });
+      await p.evaluate(() => { const c = [10, 10, 9, 8, 10, 10, 9, 8].map((r, i) => ({ r, s: i % 4 })); UI.top().bj.deck = [...Cards.deck(2), ...c.reverse()]; });
+      await click(r.deal); await wait('play');
+      const a = await p.evaluate(() => ({ cards: UI.top().el.querySelectorAll('.gcard:not(.gone)').length, money: G.player.money, x: XY(':scope > .p-close'), stand: XY('.gt-bar [data-a="stand"]') }));
+      t.ok(a.cards === 4 && a.money < 5, 'Dağıt düğmesine tıklayınca bahis düşer, kâğıtlar dağıtılır', a);
+      await click(a.stand); await wait('bet');
+      const c = await p.evaluate(() => ({ money: G.player.money, res: UI.top().bj.hands[0].res, table: XY('.gt-felt') }));
+      t.ok(c.res && c.res[1] === 'win' && c.money > 5, 'Dur: krupiye açar, 19 kazanır', c);
+      await click(c.table); await wait('play');
+      const d = await p.evaluate(() => ({ cards: UI.top().el.querySelectorAll('.gcard:not(.gone)').length, money: G.player.money, x: XY(':scope > .p-close') }));
+      t.ok(d.cards === 4 && d.money < c.money, 'bahis aşamasında masaya tıklamak da dağıtır', { c, d });
       await click(d.x);
       t.eq((await st()).depth, 0, '✕ masadan kaldırır');
     });

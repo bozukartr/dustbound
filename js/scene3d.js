@@ -37,7 +37,7 @@
   const EXT_MAT = { plank: MAT.PLANKV, paint: MAT.PLANKH, log: MAT.LOG, adobe: MAT.PLASTER, brick: MAT.BRICK, stone: MAT.STONE };
   const ROOF_MAT = { shingle: MAT.SHINGLE, tin: MAT.TIN, tile: MAT.CLAYTILE, slate: MAT.SHINGLE };
   const BACKWALL_O = new Set([O.SHELF, O.BOOKCASE, O.CABINET, O.WARDROBE, O.DRESSER, O.GCLOCK, O.FIREPLACE, O.OVEN, O.ORGAN, O.RACK, O.WASHSTAND, O.SAFE,
-    O.ICEBOX, O.DRACK, O.BOTTLES, O.HUMID, O.HOOKS]);
+    O.ICEBOX, O.DRACK, O.BOTTLES, O.HUMID, O.HOOKS, O.DARTBOARD]);
   const HEARTHS = new Set([O.FIREPLACE, O.STOVE, O.FORGE, O.OVEN]);
 
   /* tabela yazısı: 2D ve Melez'deki yazının (SIGN_TEXT) aynısı, 5x7'lik piksel harflerle (satır başına 5 bit; en soldaki
@@ -710,7 +710,17 @@
         break;
       }
       case O.BONES: P3.bones(m, x, 0, z); break;
-      case O.BILLIARD: FURN.generic(m, x + 8, z, '#2e6a3a', 9); break;
+      case O.BILLIARD: {   // iki karoluk masa: tornalı ayaklar, ahşap çerçeve, çuha, cepler, toplar ve istaka
+        const cx = x + 8, W = 14.4, D = 7.4, Y = 11; m.set({ mat: MAT.PLANKH });
+        for (const s of [-1, 1]) for (const t of [-1, 1]) { m.cyl(cx + s * (W - 2.2), 0, z + t * (D - 1.8), 1.1, 8, C('#4a2816'), { seg: 8, r2: 1.6 }); m.cyl(cx + s * (W - 2.2), 0, z + t * (D - 1.8), 1.6, 1, C('#33190c'), { seg: 8 }); }
+        m.box(cx, 9, z, W - 0.8, 1.6, D - 0.8, C('#4a2816')); for (const t of [-1, 1]) { m.box(cx, Y, z + t * (D - 0.6), W, 0.8, 0.9, C('#6b3c20')); m.box(cx + t * (W - 0.6), Y, z, 0.9, 0.8, D, C('#6b3c20')); }
+        m.set({ mat: MAT.CLOTH }); m.box(cx, Y - 0.3, z, W - 1.3, 0.55, D - 1.3, C('#2f6d4c')); for (const t of [-1, 1]) { m.box(cx, Y + 0.35, z + t * (D - 1.8), W - 2.4, 0.3, 0.45, C('#24573c')); m.box(cx + t * (W - 1.8), Y + 0.35, z, 0.45, 0.3, D - 2.4, C('#24573c')); }
+        m.set({ mat: MAT.SOLID }); for (const s of [-1, 0, 1]) for (const t of [-1, 1]) m.cyl(cx + s * (W - 1.5), Y + 0.3, z + t * (D - 1.5), 1.15, 0.6, C('#120a06'), { seg: 10 });
+        const cols = ['#e3b02c', '#2c4f9c', '#c2331f', '#5b2f7a', '#dc6d22', '#23744a', '#1d1815', '#f2ead6']; let k = 0;
+        for (let i = 0; i < 4; i++) for (let j = 0; j <= i; j++) if (k < 7) m.ell(cx + 4.4 + i * 1.05, Y + 0.85, z + (j - i / 2) * 1.2, 0.6, 0.6, 0.6, C(cols[k++]), { nu: 7, nv: 5 });
+        m.ell(cx - 6, Y + 0.85, z + 0.6, 0.6, 0.6, 0.6, C(cols[7]), { nu: 7, nv: 5 }); m.tube([cx - 9, Y + 1.2, z + 3.4], [cx + 5, Y + 1.1, z + 4.4], 0.34, 0.16, C('#c99a58'), { seg: 6, caps: true });
+        break;
+      }
       case O.ROULETTE: FURN.generic(m, x + 8, z, '#3a1a12', 9); break;
       case O.LAMPSTAND: m.set({ mat: MAT.SOLID }); m.cyl(x, 0, z, 0.5, 14, C('#3a3a3a'), { seg: 5 }); m.set({ mat: MAT.EMIT }); m.cyl(x, 14, z, 2, 3, C('#ffd890'), { seg: 6, r2: 1 }); break;
       default: FURN.generic(m, x, z);

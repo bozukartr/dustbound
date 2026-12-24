@@ -1,5 +1,5 @@
 'use strict';
-/* Poker (beş kart çekmeli): el değerlendirme, masa, klavye ve fareyle el, çekilme, günlük rakipler */
+/* Poker (Beş Kart; Texas Hold'em tests/e2e/minigames.test.js'te): el değerlendirme, masa, klavye ve fareyle el, çekilme, günlük rakipler */
 module.exports = {
   name: 'Poker',
   async run(t) {
@@ -57,7 +57,7 @@ module.exports = {
       await p.evaluate(() => {
         PK.aiAct = Poker.aiAct;
         Poker.aiAct = (st) => { const i = Poker.toAct(st); if (i < 0 || st.seats[i].me) return false; Poker.act(st, i, 'call'); return true; };
-        TH.inside(PK.saloon()); G.player.money = 20; UI.openPoker(PK.saloon());
+        TH.inside(PK.saloon()); G.player.money = 20; UI.openPoker(PK.saloon(), 'draw');
       });
       await t.sleep(200);
       const t0 = await p.evaluate(() => ({ total: PK.total(), clock: G.clock }));
@@ -75,7 +75,7 @@ module.exports = {
         } else if (s.turn === 0) await key('Enter');
         await t.sleep(80);
       }
-      const r = await p.evaluate(() => { Poker.aiAct = PK.aiAct; const st = PK.top(); return { ph: st.phase, msg: st.msg, pot: st.pot, total: PK.total(), drew: st.seats[0].drew, reveal: st.reveal, shown: document.querySelectorAll('.pk-seat .card.sm:not(.back)').length, clock: G.clock, hands: st.seats.filter(s => s.hand.length === 5).length }; });
+      const r = await p.evaluate(() => { Poker.aiAct = PK.aiAct; const st = PK.top(); return { ph: st.phase, msg: st.msg, pot: st.pot, total: PK.total(), drew: st.seats[0].drew, reveal: st.reveal, shown: document.querySelectorAll('.gcard.opp.up').length, clock: G.clock, hands: st.seats.filter(s => s.hand.length === 5).length }; });
       t.eq(r.ph, 'idle', 'el bitmeli');
       t.ok(r.msg, 'sonuç yazılmalı');
       t.eq(r.pot, 0, 'pot dağıtılmalı');
@@ -137,7 +137,7 @@ module.exports = {
       const r = await p.evaluate(() => {
         const b = G.world.buildings.find(x => x.type === 'saloon');
         for (const o of G.pokerTable(b).opps) o.stack = 40;
-        const n0 = UI.stack.length; UI.openPoker(b);
+        const n0 = UI.stack.length; UI.openPoker(b, 'draw');
         const opened = UI.stack.length > n0;
         const msg = TH.feeds.join(' | ');
         G.clock += 1440;
@@ -150,14 +150,14 @@ module.exports = {
     await t.step('yetersiz para ve Kumarbaz yeteneği (yüz okuma)', async () => {
       const r = await p.evaluate(() => {
         const b = G.world.buildings.find(x => x.type === 'saloon');
-        G.player.money = 0.5; UI.openPoker(b); const st = PK.top();
+        G.player.money = 0.5; UI.openPoker(b, 'draw'); const st = PK.top();
         UI.top().pokerAct('deal'); const poor = st.phase === 'idle' && /en az/.test(st.msg);
         UI.pop();
-        G.player.money = 20; delete G.achieved.gambler; UI.openPoker(b); UI.top().pokerAct('deal');
-        const noTell = !document.querySelector('.poker .pk-tell');
+        G.player.money = 20; delete G.achieved.gambler; UI.openPoker(b, 'draw'); UI.top().pokerAct('deal');
+        const tells = () => [...document.querySelectorAll('.poker .pk-tell')].filter(e => e.textContent.trim()).length, noTell = !tells();
         UI.top().pokerAct('leave');
-        G.achieved.gambler = true; UI.openPoker(b); UI.top().pokerAct('deal');
-        const tell = document.querySelectorAll('.poker .pk-tell').length;
+        G.achieved.gambler = true; UI.openPoker(b, 'draw'); UI.top().pokerAct('deal');
+        const tell = tells();
         UI.top().pokerAct('leave');
         return { poor, noTell, tell };
       });
