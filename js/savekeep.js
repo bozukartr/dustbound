@@ -299,11 +299,12 @@ const SaveMove = {
     for (const h of (d.haul && d.haul.list) || []) { h.tgt = id(h.tgt); h.src = id(h.src); }
     if (!same && d.haul) { d.haul.raids = []; for (const h of d.haul.list || []) h.state = 'idle'; }
     if (d.biz) for (const z of d.biz.list || []) { if (!z.lot || !z.site) z.bid = id(z.bid); for (const o of z.ord || []) if (o.own !== undefined) { o.own = id(o.own); if (o.own === null) delete o.own; } }
-    for (const h of (d.homes && d.homes.list) || []) { if (h.bid !== undefined) h.bid = id(h.bid); }
+    for (const h of (d.homes && d.homes.list) || []) { if (h.bid !== undefined) h.bid = id(h.bid); if (typeof h.bk === 'number') h.bk = id(h.bk); }
+    for (const e of (d.hsale && d.hsale.list) || []) if (typeof e.k === 'number') e.k = id(e.k);
     const D = d.dev;
     if (D) {
       if (same) { for (const op of D.ops || []) if (op[0] === 'b') op[6] = id(op[6]); D.face = keys(D.face); D.shut = (D.shut || []).map(k => (/^\d+$/.test(k) ? id(+k) : k)).filter(k => k !== null); }
-      else for (const k of ['ops', 'face', 'shut', 'st', 'pend', 'nk']) delete D[k];   // kasabaların düzeni değişti: gelişim binaları yeni sokaklara yeniden kurulur
+      else for (const k of ['ops', 'face', 'shut', 'st', 'pend', 'nk', 'hs']) delete D[k];   // kasabaların düzeni değişti: gelişim binaları yeni sokaklara yeniden kurulur
     }
     // çevredeki dünya: yoldaki ve kasabadaki canlılar yeniden doğar; yerdeki eşya, mezar ve ölüler kalır
     if (d.world && d.world.ents) {
@@ -330,6 +331,13 @@ const SaveMove = {
     };
     const keep = g.homes; g.homes = [];
     for (const h of L) {
+      // kasabadaki ev: arsası ya da binası yeni haritada da varsa oradadır; yoksa kasabanın dışında kendi arazisine taşınır
+      if (h.box) {
+        const lot = h.lot !== undefined && W.lots.find(l => l.id === h.lot), hb = h.bk !== undefined && W.buildings[h.bk];
+        if (lot) { h.box = { x: lot.x, y: lot.y, w: lot.w, h: lot.h }; h.tx = lot.x; h.ty = lot.y; const X = g.homeExtOf(h); X.w = Math.min(X.w, lot.w); X.h = Math.min(X.h, lot.h); }
+        if (lot || (hb && hb.type === 'house')) { g.homes.push(h); continue; }
+        delete h.box; delete h.lot; if (h.bk !== undefined) { delete h.bk; delete h.sg; delete h.ext; delete h.plan; h.type = 'hs_cabin'; h.tier = 'std'; }
+      }
       if (bad(h.tx, h.ty)) {
         const s = this.near(W, h.tx * 16, h.ty * 16, (x, y) => !g.homeCheck(x >> 4, y >> 4), 16000);
         if (s) { h.tx = s[0] >> 4; h.ty = s[1] >> 4; n++; }

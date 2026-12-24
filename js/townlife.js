@@ -820,7 +820,7 @@ const TownLifeSystems = {
   },
   immigrant(p, t) {
     const r = this.identity(p.id), R = new RNG(this.personalSeed(p.id) ^ 896);
-    const homes = t.buildings.filter(b => b.type === 'house' && !b.shut);
+    const homes = t.buildings.filter(b => b.type === 'house' && !b.shut && b.home === undefined);
     r.home = R.pick(homes) || t.buildings.find(b => b.enter && !b.shut) || t.buildings[0];
     r.t = t; r.record = p; r.ei = 0; r.until = 0; r.ent = null;
     r.inside = p.day === this.day ? 'away' : null;
@@ -1598,7 +1598,7 @@ const TownLifeSystems = {
     add(ax, ay, w.name, acts, nb ? -6 : 3);   // gövdenin yanında duran kişi ve yerdeki şey önce gelir
   },
   /* Sürücüyü selamla: araba durmaz, sürücü yerinden karşılık verir (posta arabacısının vakti dar) */
-  greetDriver(w) {
+  greetDriver(w) { w.hiT = this.t;
     const P = this.player, d = w.driver, tod = this.timeOfDay();
     if (!d) return;
     UI.subtitle(P.name, this.freshLine(P, GREETS.reply[tod], 'reply'), 1.3, true);

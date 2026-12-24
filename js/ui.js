@@ -582,7 +582,7 @@ const UI = {
     const P = G.player, g = k => Input.glyph(k);
     switch (d.id) {
       case 'thirst':
-        if (P.has('canteen') && P.canteen > 0) return [Tr`Mataradan iç (${P.canteen}/5)` + (q === 'canteen' ? g('quick') : '')];
+        if (P.has('canteen') && P.canteen > 0) return [Tr`Mataradan iç (${P.canteen}/${CANTEEN_MAX})` + (q === 'canteen' ? g('quick') : '')];
         return [G.world.nearWater(P.x, P.y, 20) ? Tr`Su kenarındasın: ${g('interact')} ile iç.` : Tr('Bir dereye, göle ya da kuyuya git.')];
       case 'cold': {
         const cur = P.coat ? ITEMS[P.coat].coat.warm : 0;
@@ -729,7 +729,7 @@ const UI = {
     let ammo = '', pips = '';
     if (tool) {
       if (tool === 'fishing_rod') ammo = Tr`Yem ×${P.count('bait')}`;
-      else if (tool === 'canteen') ammo = P.canteen + '/5';
+      else if (tool === 'canteen') ammo = P.canteen + '/' + CANTEEN_MAX;
       else if (tool === 'lantern') ammo = P.lantern ? Tr('Açık') : Tr('Kapalı');
       else if (ITEMS[tool].max > 1) ammo = '×' + P.count(tool);
     } else if (W.clip) {
@@ -847,6 +847,7 @@ const UI = {
         if (target) {
           if (this.menuFirst(target)) { this.contextMenu(target); return; }
           const a = this.eActs(target)[0];
+          if (target.long) { this.holdTarget = target; this.holdT = 0; return; }   // kısa basış ilk eylem, basılı tutma long (at üstünde selam / inme)
           if (a && !a.hold) { this.curInteract = null; this._scanT = 0; InteractionGuide.run(a); return; }
           if (a) { this.holdTarget = target; this.holdT = 0; }
           else if (this.wActs(target).length && !InteractionGuide.known(this.wActs(target)[0]) && !(this._wkT > G.t)) {
@@ -861,7 +862,13 @@ const UI = {
     if (tgt) {
       const a0 = this.eActs(tgt)[0];
       // far: uzaktan seslenilen hedef (ör. bekleyişteki ödül avcısı, tutuklamaya gelen kanun adamı)
-      if (!tgt.riding && !tgt.far && dist(P.x, P.y, tgt.x, tgt.y) > 48) this.holdTarget = null;
+      if (tgt.long) {
+        this.holdT += dt; holdPct = Math.min(1, this.holdT / tgt.long.t);
+        const go = holdPct >= 1 ? tgt.long.a : I.released('interact') || !I.down('interact') ? a0 : null;
+        if (!P.riding) this.holdTarget = null;
+        else if (go) { this.holdTarget = null; this.curInteract = null; this._scanT = 0; holdPct = 0; InteractionGuide.run(go); }
+      }
+      else if (!tgt.riding && !tgt.far && dist(P.x, P.y, tgt.x, tgt.y) > 48) this.holdTarget = null;
       else if (I.down('interact')) {
         if (this.holdT || !a0?.hold || !GroundMotion.kinds.has(a0.kneel) || !this.settling(P)) this.holdT += dt;
         if (a0 && a0.hold && this.holdT>0) {
@@ -899,10 +906,15 @@ const UI = {
       const showE = a0 && (urgent || this.holdTarget || ga === a0 || !InteractionGuide.known(a0));
       const showW = w0 && (urgent || this.workTarget || ga === w0 || !InteractionGuide.known(w0));
       const showQ = qa && (urgent || shown._qq || !InteractionGuide.known(qa));
-      if (showE) { lines.push(`<div class="prompt ${holdPct > 0 ? 'holding' : ''}${ga === a0 ? ' q-goal' : ''}" style="--p:${holdPct.toFixed(2)}">${I.glyph('interact')}<span>${a0.n}${a0.hold ? Tr(' <em>(basılı tut)</em>') : ''}</span></div>`); if (holdPct > 0) tl.push(lines[lines.length - 1]); }
+      const lg = shown.long && a0;   // kısa basış: selam; basılı tut: in
+      if (lg) {
+        lines.push(`<div class="prompt">${I.glyph('interact')}<span>${a0.n}</span></div>`);
+        lines.push(`<div class="prompt ${holdPct > 0 ? 'holding' : 'dim'}" style="--p:${holdPct.toFixed(2)}">${I.glyph('interact')}<span>${shown.long.a.n}${Tr(' <em>(basılı tut)</em>')}</span></div>`);
+        if (holdPct > 0) tl.push(lines[lines.length - 1]);
+      } else if (showE) { lines.push(`<div class="prompt ${holdPct > 0 ? 'holding' : ''}${ga === a0 ? ' q-goal' : ''}" style="--p:${holdPct.toFixed(2)}">${I.glyph('interact')}<span>${a0.n}${a0.hold ? Tr(' <em>(basılı tut)</em>') : ''}</span></div>`); if (holdPct > 0) tl.push(lines[lines.length - 1]); }
       // seçenekler: E'nin ilk eylemi ve Q'nun ilk işi dışında bir eylem varsa (ilk eylemi iş olanda E'nin kendisi).
       // At üstünde yakında biri varsa seçeneklerin yanında onunla ilk eylem (ör. Selamla: Ad) görünür
-      const more = mf || all.some(a => a.menu || (a !== a0 && a !== w0));
+      const more = mf || all.some(a => a.menu || (a !== a0 && a !== w0 && !(lg && a === shown.long.a)));
       const peek = shown.peek && !InteractionGuide.known(shown.actions[shown.peek]);
       if (more && (urgent || showE || showW || showQ || ga || peek || (mf && ea.some(a => !InteractionGuide.known(a))))) {
         const key = I.glyph(mf ? 'interact' : 'context');
@@ -1908,7 +1920,7 @@ const UI = {
     if (e.kind === 'tool') {
       const id = e.id, item = ITEMS[id];
       const am = id === 'fishing_rod' ? (P.has('bait') ? Tr`Yem ×${P.count('bait')}` : Tr('Yemsiz')) :
-        id === 'canteen' ? `${P.canteen}/5` : id === 'lantern' ? (P.lantern ? Tr('Açık') : Tr('Kapalı')) :
+        id === 'canteen' ? `${P.canteen}/${CANTEEN_MAX}` : id === 'lantern' ? (P.lantern ? Tr('Açık') : Tr('Kapalı')) :
         item.max > 1 ? '×' + P.count(id) : '';
       return { n:item.n, ic:Icons.item(id), am, d:this.toolHint(id) };
     }
@@ -1916,7 +1928,7 @@ const UI = {
       const W = WEAPONS[e.id];
       return { n: W.n, ic: Icons.weapon(e.id, 'ic wpn'), am: W.clip ? `${P.clip[e.id] || 0}<span>|</span>${P.ammo[W.ammo]}` : W.throw ? `x${P.count('dynamite')}` : '' };
     }
-    if (e.id === '@canteen') return { n: Tr('Matara'), ic: Icons.item('canteen'), am: `${P.canteen}/5`, d: P.canteen > 0 ? Tr('Bir yudum su iç. (Susuzluk +32)') : Tr('Matara boş. Bir kuyu ya da nehirde doldur.') };
+    if (e.id === '@canteen') return { n: Tr('Matara'), ic: Icons.item('canteen'), am: `${P.canteen}/${CANTEEN_MAX}`, d: P.canteen > 0 ? Tr('Bir yudum su iç. (Susuzluk +32)') : Tr('Matara boş. Bir kuyu ya da nehirde doldur.') };
     if (e.id === '@lantern') return { n: P.lantern ? Tr('Feneri Söndür') : Tr('Feneri Yak'), ic: Icons.item('lantern'), am: P.lantern ? Tr('Açık') : Tr('Kapalı'), d: Tr('Karanlıkta yolunu aydınlatır.') };
     if (e.id === '@harmonica') return { n: Tr('Mızıka Çal'), ic: Icons.item('harmonica'), am: '', d: Tr('Kısa bir ezgi çal. Ruhunu dinlendirir.') };
     const it = ITEMS[e.id];
@@ -2220,10 +2232,10 @@ const UI = {
         return Tr('Kullan');
       },
       // görevi ilerleten eşyanın bulunduğu sekme işaretlenir
-      sub: () => Tr`${fmtMoney(P.money)} • Matara: ${P.canteen}/5 • ${G.age} yaş`,
+      sub: () => Tr`${fmtMoney(P.money)} • Matara: ${P.canteen}/${CANTEEN_MAX} • ${G.age} yaş`,
       build: (m) => {
         const items = [];
-        if (m.tab === 0 && P.has('canteen')) items.push({ icon: Icons.item('canteen'), label: Tr('Matara'), right: `${P.canteen}/5`, canteen: true, fn: () => G.drinkCanteen(), sideHtml: this.itemSide(ITEMS.canteen, Tr`Susuzluk +32`) });
+        if (m.tab === 0 && P.has('canteen')) items.push({ icon: Icons.item('canteen'), label: Tr('Matara'), right: `${P.canteen}/${CANTEEN_MAX}`, canteen: true, fn: () => G.drinkCanteen(), sideHtml: this.itemSide(ITEMS.canteen, Tr`Susuzluk +32`) });
         if (m.tab === 4) {
           for (const w of P.weapons) {
             const W = WEAPONS[w];
@@ -3479,7 +3491,11 @@ const UI = {
   openLand() {
     this.menu({
       title: Tr('Tapu Dairesi'), sub: Tr('Satılık mülkler'), cls: 'shop', wallet: true, side: (it) => it.sideHtml || '',
-      build: () => PROPERTIES.map(PR => {
+      build: () => [...((G.hsale && G.hsale.list) || []).map(e => {   // kasabalardaki satılık evler (js/townhome.js)
+        const b = G.bByKey(e.k), t = b && G.world.towns.find(q => q.id === b.town);
+        return b && t ? { icon: '🏠', label: Tr`${t.n}: Kasabada Ev`, right: fmtMoney(e.p), disabled: G.player.money < e.p, why: Tr('Yeterli paran yok.'),
+          sideHtml: `<div class="ps-t">${Tr`${t.n}: Kasabada Ev`}</div><div class="ps-d">${Tr`${b.w} × ${b.h} m, eşyalı kasaba evi. Uyku, kayıt, kendi döşemen. İlan ${Math.max(1, e.until - G.day)} gün daha geçerli.`}</div>`, fn: () => this.openHouseSale(e) } : null;
+      }).filter(Boolean), ...PROPERTIES.map(PR => {
         const own = G.props.includes(PR.id);
         const poi = G.world.pois.find(p => p.prop === PR.id);
         return {
@@ -3487,7 +3503,7 @@ const UI = {
           sideHtml: `<div class="ps-t">${PR.n}</div><div class="ps-d">${Tr`${PR.perks}<br><br>Konum: ${G.world.regionAt(poi.x, poi.y)}`}</div>`,
           fn: () => { G.rumored.add(poi.id); this.confirm(PR.n, Tr`${fmtMoney(PR.p)} karşılığında satın alınsın mı? (Konum haritada işaretlendi.)`, () => this.buyProperty(PR)); G.setWaypoint(poi.x, poi.y); },
         };
-      }),
+      })],
     });
   },
   openStash() {
@@ -3657,13 +3673,14 @@ const UI = {
   },
   /* Arsa tabelası: satılık arsa, senin arsan ya da süren inşaat */
   showLot(lot) {
-    const t = G.world.towns.find(tw => tw.id === lot.town), mine = G.lotOwned(lot), z = G.lotBiz(lot);
+    const t = G.world.towns.find(tw => tw.id === lot.town), mine = G.lotOwned(lot), z = G.lotBiz(lot), hm = G.lotHome(lot);
+    if (hm) { this.openHome(hm); return; }
     const card = `<div class="signboard"><div class="sign-row"><span class="sn">${t ? t.n : ''}</span><span class="sm">${lot.w}×${lot.h}</span></div>${mine ? '' : `<div class="sign-row"><span class="sn">${Tr('Fiyat')}</span><span class="sm">$${lot.price}</span></div>`}</div>`;
     const items = [];
     if (z && z.site) items.push({ html: card + `<p>${Tr`Burada ${BUILDINGS[z.type].n} inşa ediliyor. Kalan: ${Math.max(0, z.ready - G.day)} gün.`}</p>` });
-    else if (mine) { items.push({ html: card + `<p>${Tr('Bu arsa senin. Üzerine bir işletme kurabilirsin.')}</p>` }); items.push({ icon: '🔨', label: Tr('İnşaata Başla'), fn: () => { this.pop(); this.openBuildMenu(lot); } }); }
+    else if (mine) { items.push({ html: card + `<p>${Tr('Bu arsa senin. Üzerine bir işletme ya da kendi evini kurabilirsin.')}</p>` }); items.push({ icon: '🔨', label: Tr('İnşaata Başla'), fn: () => { this.pop(); this.openLotPick(lot); } }); }
     else {
-      items.push({ html: card + `<p>${Tr('Arsayı satın alıp üzerine kendi işletmeni kurabilirsin. Tapu işleri ilçe binasında da görülür.')}</p>` });
+      items.push({ html: card + `<p>${Tr('Arsayı satın alıp üzerine kendi işletmeni ya da evini kurabilirsin. Tapu işleri ilçe binasında da görülür.')}</p>` });
       items.push({ icon: '📜', label: Tr('Arsayı Satın Al'), right: fmtMoney(lot.price), disabled: G.player.money < lot.price, why: Tr('Yeterli paran yok.'), fn: () => { if (G.buyLot(lot)) { this.pop(); this.showLot(lot); } } });
     }
     items.push({ label: Tr('Kapat'), fn: () => this.pop() });
@@ -3952,11 +3969,11 @@ const UI = {
             it.push({ header: t.n });
             for (const x of list) { const pr = G.bizOfferPrice(x), why = G.bizOfferWhy(x); it.push({ icon: BICON[x.type] ? Icons.glyph(BICON[x.type], '#efe6d2') : '🏪', label: BUILDINGS[x.type].n, right: fmtMoney(pr), disabled: !!why || G.player.money < pr, why: why || Tr('Yeterli paran yok.'), side: this.bizSide(x.type, t) + `<div class="ps-p">${Tr('Sahibi satmak istemiyor; teklifin piyasa fiyatının üstünde olmalı. Pazardaki hakimiyetin arttıkça rakipler daha ucuza razı olur.')}</div>`, fn: () => this.confirmBuyBiz(x, true) }); }
           } else {
-            const lots = (t.lots || []).filter(l => !G.lotBiz(l));
+            const lots = (t.lots || []).filter(l => G.lotFree(l));
             if (!lots.length) continue;
             it.push({ header: t.n });
             for (const l of lots) {
-              if (G.lotOwned(l)) it.push({ icon: '🔨', label: Tr`Arsan (${l.w}×${l.h}) — İnşaata Başla`, fn: () => this.openBuildMenu(l) });
+              if (G.lotOwned(l)) it.push({ icon: '🔨', label: Tr`Arsan (${l.w}×${l.h}) — İnşaata Başla`, fn: () => this.openLotPick(l) });
               else it.push({ icon: '📜', label: Tr`Arsa ${l.w}×${l.h}`, right: fmtMoney(l.price), disabled: G.player.money < l.price, why: Tr('Yeterli paran yok.'), side: `<div class="ps-t">${Tr`Arsa ${l.w}×${l.h}`}</div><div class="ps-e">${Tr('Sığan işletmeler:')} ${G.lotTypes(l).map(k => BUILDINGS[k].n).join(', ')}</div>`, fn: () => G.buyLot(l) });
             }
           }

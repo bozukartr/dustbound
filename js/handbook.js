@@ -48,7 +48,7 @@ const Handbook = {
         Tr`Sıfıra inerlerse can gider: açlıkta saatte <b>${S.HUNGER_HP}</b>, susuzlukta <b>${S.THIRST_HP}</b>, uykusuzlukta <b>${S.TIRED_HP}</b>.`,
         Tr('Uyurken ya da beklerken tehlike seni kaldırır: sıcaktan ya da soğuktan bitkin düşmek, susuzluğun ya da açlığın 5\'e inmesi, canının belirgin düşmesi. Uykuda ölmezsin.'),
         Tr('Uyku 20\'nin altındayken koşu dayanıklılığı 1,5 kat hızlı tükenir; 15\'in altında dayanıklılık yavaş dolar; 10\'un altında en yüksek dayanıklılık %40 düşer.'),
-        Tr`Matara 5 yudum alır, her yudum susuzluğu 32 doldurur (${g('quick')} ile hızlıca iç). Kuyu, çeşme ve nehir başında dolar.`,
+        Tr`Matara ${CANTEEN_MAX} yudum alır, her yudum susuzluğu 32 doldurur (${g('quick')} ile hızlıca iç). Kuyu, çeşme ve nehir başında dolar.`,
         Tr('Nehir ya da gölden içmek susuzluğu 40 doldurur ama %6 (bataklıkta %20) hastalık riski taşır; kuyu ve çeşme temizdir.'),
         Tr`Otelde oda resepsiyondan kiralanır (<b>${fmtMoney(SVC.room)}</b>, bir gün geçerli; otel senin işletmense ücretsiz). Odan üst kattadır: merdivenden çık, odandaki yatakta uyu. Öbür odalar kilitlidir.`,
       ]) },

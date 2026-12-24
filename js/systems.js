@@ -83,7 +83,7 @@ const GameSystems = {
     let inc = 0;
     for (const id of this.props) { const P = PROPERTIES.find(p => p.id === id); if (P && P.income) inc += P.income; }
     if (inc > 0) { inc *= this.hasPerk('tycoon') ? 1.5 : 1; this.bank += inc; UI.feed(Tr`🏠 Mülk geliri bankaya yatırıldı: ${fmtMoney(inc)}`); this.stats.earned += inc; }
-    this.bizDaily(d); this.bizBuildTick(); this.tycoonDaily(d); this.haulDaily(); this.homeDaily(); this.estateDaily(); this.infDaily(d); this.guardDaily();
+    this.bizDaily(d); this.bizBuildTick(); this.tycoonDaily(d); this.haulDaily(); this.homeDaily(); this.hsaleDaily(); this.estateDaily(); this.infDaily(d); this.guardDaily();
     this.bounties = null; // ilanlar yenilenir
     const L = this.player.look;
     if (L.sex === 'm' && L.beard > 0) { L.beardLen = Math.min(1, (L.beardLen || 0.3) + 0.08); this.player._lk = null; }
@@ -382,7 +382,7 @@ const GameSystems = {
     Juice.act(P, 'canteen');
     this.coolDown();
     Audio_.play('drink');
-    UI.feed(Tr`🫗 Matara: ${P.canteen}/5`);
+    UI.feed(Tr`🫗 Matara: ${P.canteen}/${CANTEEN_MAX}`);
   },
   equipClothing(id) {
     const P = this.player, it = ITEMS[id];
@@ -2564,12 +2564,15 @@ const GameSystems = {
         if (off) for (const e of h.load) if (e.kind === 'npc') acts.push({ n: Tr`Şerife Teslim Et: ${e.name}`, fn: () => this.deliverToSheriff({ e, h }) });
       }
       this.bizRidingActions(acts);
-      // yakındaki biriyle (yaya, atlı ya da araba sürücüsü) eyerden selamlaşılır: E'ye dokunmak yine indirir,
-      // selam ve benzerleri seçeneklerde; istem ilkini seçeneklerin yanında gösterir, menü onun üstünde açılır (peek)
+      // yakındaki biriyle (yaya, atlı ya da araba sürücüsü) eyerden selamlaşılır. Bugün selam vermediğin biri varsa E'ye kısa
+      // basmak selam verir, inmek için basılı tutulur (long); selamlaştıktan sonra ya da kimse yokken kısa basış indirir.
+      // Öbür seçenekler menüde; istem ilkini seçeneklerin yanında gösterir, menü onun üstünde açılır (peek)
       const so = this.mountedSocial(), k = acts.length;
       if (so) for (const a of so.acts) acts.push(Object.assign({}, a, { n: a.n + ': ' + so.name }));
+      const hi = so && so.acts[0].mt && so.acts[0].n === Tr('Selamla') && (so.e.kind === 'wagon' ? !(this.t - (so.e.hiT || -99) < 40) : so.e.greetDay !== this.day);
+      if (hi) acts.unshift(acts.splice(k, 1)[0]);
       // at sırtından kapı/tren vb. yok
-      return { x: P.x, y: P.y, label: P.riding.name || Tr('At'), actions: acts, riding: true, peek: so ? k : 0 };
+      return { x: P.x, y: P.y, label: P.riding.name || Tr('At'), actions: acts, riding: true, peek: hi ? 0 : so ? k : 0, long: hi ? { a: acts[1], t: 0.45 } : null };
     }
     if (!scan && this.closingForGuest(this.insideB)) {
       const b = this.insideB;
@@ -2732,7 +2735,7 @@ const GameSystems = {
         case O.SIGN: { const hm = this.homes.find(h => h.sign === i); if (hm) { add(ox, oy, this.homeSignLabel(hm), this.homeSignActs(hm)); break; } }
           add(ox, oy, Tr('Yol Tabelası'), [{ n: Tr('Tabelayı Oku'), fn: () => UI.showSign(ox, oy) }]); break;
         case O.BENCH: add(ox, oy, 'Bank', [{ n: Tr('Otur ve Bekle'), fn: () => UI.openWait() }]); break;
-        case O.LOTSIGN: { const lot = W.lots.find(l => l.sign === i); if (lot) add(ox, oy, this.lotOwned(lot) ? Tr('Arsan') : Tr('Satılık Arsa'), [{ n: this.lotOwned(lot) ? Tr('Arsaya Bak') : Tr('İlanı Oku'), fn: () => UI.showLot(lot) }]); break; }
+        case O.LOTSIGN: { const hs = this.hsale && this.hsale.list.find(e => e.i === i); if (hs) { add(ox, oy, Tr('Satılık Ev'), [{ n: Tr('İlanı Oku'), fn: () => UI.openHouseSale(hs) }]); break; } const lot = W.lots.find(l => l.sign === i); if (lot) add(ox, oy, this.lotOwned(lot) ? Tr('Arsan') : Tr('Satılık Arsa'), [{ n: this.lotOwned(lot) ? Tr('Arsaya Bak') : Tr('İlanı Oku'), fn: () => UI.showLot(lot) }]); break; }
         case O.BOARD: add(ox, oy, Tr('İlan Panosu'), [{ n: Tr('İlanlara Bak'), fn: () => UI.openBountyBoard() }]); break;
         case O.CAMPFIRE: {
           // temizlenmiş haydut kampının ateşi: kamp toplanır ya da sahiplenilir
@@ -2809,7 +2812,7 @@ const GameSystems = {
       if (b.type === 'mansion') { add(b.door.x, b.door.y, b.name, [{ n: Tr('Malikaneyi İncele'), fn: () => UI.openMansion(b) }, ...pickA], 5); continue; }
       if (b.type === 'club') { add(b.door.x, b.door.y, b.name, [{ n: Tr('Kapı Görevlisiyle Konuş'), fn: () => UI.openClubJoin(b) }], 5); continue; }
       if (b.home !== undefined) { add(b.door.x, b.door.y, Tr('Mühürlü Kapı'), [{ n: Tr('Mührü Oku'), fn: () => UI.feed(Tr('İlçe mührü: tapusuz yapı. Tapuya bağlanana kadar girmek yasak.'), 'warn') }, ...pickA, { n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) }], 5); continue; }
-      if (b.def.lock) { add(b.door.x, b.door.y, Tr('Kilitli Kapı'), [{ n: Tr('Kapıyı Çal'), fn: () => this.knock(b) }, ...pickA, { n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) }], 5); continue; }
+      if (b.def.lock) { const hs = this.hsaleOf(b); add(b.door.x, b.door.y, hs ? Tr('Satılık Ev') : Tr('Kilitli Kapı'), [...(hs ? [{ n: Tr`İlanı Oku (${fmtMoney(hs.p)})`, fn: () => UI.openHouseSale(hs) }] : []), { n: Tr('Kapıyı Çal'), fn: () => this.knock(b) }, ...pickA, { n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, fn: () => this.breakDoor(b) }], 5); continue; }
       const acts = [{ n: Tr('Kapalı · Saatlere Bak'), fn: () => UI.feed(this.shopNotice(b)) }, ...pickA];
       if (this.tradingHouse(b) && !this.bizOf(b)) acts.push({ n: Tr('Kapıyı Kır'), hold: DOOR_BASH.HOLD, nofade: true, menu: true,
         check: () => !this.doorOpen(b) && !b.shut && !this.bizOf(b) && dist2(P.x,P.y,b.door.x,b.door.y) <= 36*36,
@@ -3223,9 +3226,9 @@ const GameSystems = {
   fillCanteen() {
     const P = this.player;
     if (!P.has('canteen')) { UI.feed(Tr('Mataran yok. Genel mağazadan alabilirsin.'), 'warn'); return; }
-    const line = P.canteen === 5 && this.oddLine('canteen',0,2,Tr('Matara hâlâ 5/5. Altıncı yudumu cebine koymayı denedin.'));
+    const line = P.canteen === CANTEEN_MAX && this.oddLine('canteen',0,2,Tr('Matara hâlâ 10/10. On birinci yudumu cebine koymayı denedin.'));
     if (line) Antics.spill(this);
-    P.canteen = 5; UI.feed(line || Tr('🫗 Matara dolduruldu (5/5)'));
+    P.canteen = CANTEEN_MAX; UI.feed(line || Tr`🫗 Matara dolduruldu (${CANTEEN_MAX}/${CANTEEN_MAX})`);
     this.qEvent('fill');
     Audio_.play('pour');
   },

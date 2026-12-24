@@ -550,7 +550,7 @@ class Player extends Ent {
     this.retchT = 0; this.retchCd = 3; this.sweatT = 0;   // zehir görüntüsü: öğürme süresi/arası, ter damlası
     this.poisonBy = null;   // zehirleyen hayvan türü (ölüm ekranı için)
     this.immuneT = 0; this.painT = 0; this.limberT = 0; this.coolT = 0;   // ilaçların süreli etkileri (oyun dakikası)
-    this.canteen = 3;
+    this.canteen = 6;
     this.coat = null;
     this.mask = null;
     this.lantern = false;

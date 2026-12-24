@@ -75,13 +75,13 @@ module.exports = {
     await t.step('Taşan mataranın suyu altı adımda biter',async () => {
       const result=await page.evaluate(() => {
         const p=G.player;
-        G.t+=24; p.inv.canteen=1; p.canteen=5;
+        G.t+=24; p.inv.canteen=1; p.canteen=CANTEEN_MAX;
         G.fillCanteen(); G.fillCanteen();
         if (!G.antics.boots) return false;
         for(let i=0;i<5;i++) { p.x+=8; Antics.update(G,.15); }
         if (G.antics.boots.steps!==1) return false;
         p.x+=8; Antics.update(G,.15);
-        return !G.antics.boots && p.canteen===5;
+        return !G.antics.boots && p.canteen===CANTEEN_MAX;
       });
       t.ok(result,'Matara kapasitesi veya damlama süresi');
     });

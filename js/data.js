@@ -9,6 +9,7 @@ const START_AGE = 18;
 
 /* e: tüketim etkileri. raw: çiğse hastalık ihtimali. cook: pişince dönüşeceği eşya.
    gift: hediye değeri. max: yığın sınırı. */
+const CANTEEN_MAX = 10;   // mataranın aldığı yudum
 const ITEMS = {
   // ---- Yiyecek & İçecek
   beans:        { n: 'Konserve Fasulye', c: 'food', p: 0.2, i: '🥫', e: { hunger: 32, health: 4 }, d: 'Yolun sadık dostu. Ucuz ve doyurucu.' },
@@ -150,7 +151,7 @@ const ITEMS = {
   firewood:     { n: 'Yakacak Odun', c: 'valuable', p: 0.12, i: '🪵', max: 16, d: 'Kamp ateşini harla veya kereste fabrikasına sat.' },
   pickaxe:      { n: 'Kazma', c: 'tool', p: 2.5, i: '⛏️', max: 1, d: 'Cevher kayalarını kazmak için.' },
   shovel:       { n: 'Kürek', c: 'tool', p: 2.1, i: '⚒️', max: 1, d: 'Hazine kazmak için.' },
-  canteen:      { n: 'Matara', c: 'tool', p: 1.2, i: '🫗', max: 1, d: 'Su taşımanı sağlar. Kuyu ve nehirlerde doldur.' },
+  canteen:      { n: 'Matara', c: 'tool', p: 1.2, i: '🫗', max: 1, d: 'On yudum su taşır. Kuyu ve nehirlerde doldur.' },
   lantern:      { n: 'Fener', c: 'tool', p: 2.1, i: '🏮', max: 1, d: 'Karanlıkta yolunu aydınlatır.' },
   hay:          { n: 'Saman', c: 'horse', p: 0.1, i: '🌾', max: 15, d: 'Atını besler, sağlığını ve dayanıklılığını yeniler.' },
   horse_brush:  { n: 'At Fırçası', c: 'tool', p: 0.7, i: '🧹', max: 1, d: 'Atını temizler, bağınızı güçlendirir.' },

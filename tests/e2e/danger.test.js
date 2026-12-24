@@ -155,7 +155,7 @@ module.exports = {
         return { c, fc, q, mps: MIN_PER_SEC };
       });
       t.eq(r.c.ids, ['thirst', 'hunger'], 'iki durum, önce susuzluk');
-      t.ok(/SUSUZSUN/.test(r.c.text) && /su içene dek/.test(r.c.text) && /Mataradan iç \(2\/5\)/.test(r.c.text), 'susuzluk: matara', r.c.text);
+      t.ok(/SUSUZSUN/.test(r.c.text) && /su içene dek/.test(r.c.text) && /Mataradan iç \(2\/10\)/.test(r.c.text), 'susuzluk: matara', r.c.text);
       t.ok(/AÇSIN/.test(r.c.text) && /Konserve Fasulye ×2/.test(r.c.text) && /Ekmek ×1/.test(r.c.text), 'açlık: yiyecekler, çoktan aza', r.c.text);
       t.eq(r.q, 'canteen', 'hızlı kullanım matarayı seçer');
       t.ok(r.fc.faint, 'önce bayılırsın');

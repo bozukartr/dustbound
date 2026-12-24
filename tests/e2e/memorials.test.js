@@ -36,7 +36,7 @@ module.exports = {
           g.t += 20;
           g.ents.push({x:s.x,y:s.y,mourning:{}});
           for (let i=0; i<15; i++) g.bystanderRemark('squat');
-          return {horse,door,witness,quiet:lines.length===before+1,fill:g.player.canteen===5 && g.oddities.get('canteen').shown===20};
+          return {horse,door,witness,quiet:lines.length===before+1,fill:g.player.canteen===CANTEEN_MAX && g.oddities.get('canteen').shown===20};
         } finally { UI.feed=feed; Audio_.whistle=whistle; Audio_.tone=tone; }
       });
       t.ok(Object.values(result).every(Boolean),'Tekrar sınırı veya yas sırasında sessizlik bozuldu',result);

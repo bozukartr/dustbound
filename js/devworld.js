@@ -163,7 +163,7 @@ const DevWorldSystems = {
     let area = false;
     // ---- yeni binalar: kasabanın ulaştığı en yüksek gelişmişliğe göre (yıkılmaz; gerilerken boşalır)
     const want = s.ghost || this.devStoryTown(t) ? 0 : Math.min(DEV_BMAX[t.sz] || 12, Math.floor(Math.max(0, s.pk - this.devV0(t)) * (DEV_BPT[t.sz] || 5)));
-    let have = this.devBuilt(t);
+    let have = this.devBuilt(t) - ((D.hs && D.hs[t.id]) || 0);   // konut için dikilen evler gelişimin payından sayılmaz
     for (let k = 0; have < want && k < (catchup ? 40 : 2); k++) {
       const b = this.devNewBuilding(t, y, have, s, quiet);
       if (!b) break;
@@ -226,8 +226,14 @@ const DevWorldSystems = {
   },
   devNewBuilding(t, y, k, s, quiet) {
     const P = this.player, avoid = !quiet && P && this.state === 'play' ? { x: P.x >> 4, y: P.y >> 4 } : null;
-    let type = this.devNewType(t, k, s), spot = this.devSpot(t, type, avoid);
-    if (!spot && type !== 'house') { type = 'house'; spot = this.devSpot(t, type, avoid); }
+    let type = this.devNewType(t, k, s), b = this.devPlace(t, type, s, quiet, avoid);
+    if (!b && type !== 'house') { type = 'house'; b = this.devPlace(t, type, s, quiet, avoid); }
+    if (b && type !== 'house') this.devLog(y, t, 'open', type, quiet);
+    return b;
+  },
+  /* type türünden bir binaya yer bul, kaydını yaz ve dik (yer yoksa null). Konut da (js/townhome.js housingFill) bunu kullanır */
+  devPlace(t, type, s, quiet, avoid) {
+    const spot = this.devSpot(t, type, avoid);
     if (!spot) return null;
     const D = this.dev, key = 'd' + (D.nk++), def = BUILDINGS[type], W = this.world;
     // kapı yanında bağlama direği, yanda fıçı ya da sandık (boş yerlere)
@@ -238,9 +244,7 @@ const DevWorldSystems = {
     const face = s.tier > this.devStartTier(t) ? this.devFaceTarget(s.tier, { type, dkey: key }) : 1;
     const op = ['b', t.id, type, spot.x, spot.y, key, W.buildings.length, spot.path, decor, face];
     D.ops.push(op);
-    const b = this.devBuild(op, false);
-    if (type !== 'house') this.devLog(y, t, 'open', type, quiet);
-    return b;
+    return this.devBuild(op, false);
   },
   /* Kayıttaki (ya da yeni) bina kaydını dünyaya uygula. replay: yüklemede (yenileme ve tahliye sonra toplu) */
   devBuild(op, replay) {
@@ -540,7 +544,7 @@ const DevWorldSystems = {
     if (!this.dev || !this.dev.towns[t.id]) return;
     const sd = (k) => ((this.seed ^ Math.floor(hash2(t.cx | 0, t.cy | 0, 78) * 1e9) ^ Math.imul(k + 1, 2654435761)) >>> 0);
     for (const b of t.buildings) if (b.dkey !== undefined && b.enter && b.staff && b.type !== 'sheriff') { setR(new RNG(sd(100000 + this.devKeyNum(b)))); mk('keeper', { work: b }, t.id + ':' + b.dkey); }
-    const N = this.devPop(t), homes = t.buildings.filter(b => b.type === 'house' && !b.shut).sort((a, b) => (b.dkey !== undefined) - (a.dkey !== undefined));
+    const N = this.devPop(t), homes = t.buildings.filter(b => b.type === 'house' && !b.shut && b.home === undefined).sort((a, b) => (b.dkey !== undefined) - (a.dkey !== undefined));
     for (let k = 0; list.length < N && k < 200; k++) { const R = new RNG(sd(k)); setR(R); const r = mk(R.pick(bag), {}, t.id + ':x' + k); if (homes.length) r.home = homes[k % homes.length]; }
     // gidenler: kapanan dükkânın esnafı; sonra sondan başa (yaşlı ve serseri en son)
     for (let i = list.length - 1; i >= 0; i--) if (list[i].work && list[i].work.shut) list.splice(i, 1);
@@ -551,9 +555,19 @@ const DevWorldSystems = {
       list.splice(i, 1);
     }
     for (let i = list.length - 1; i >= 0 && list.length > N; i--) list.splice(i, 1);
-    // boşalan evden açık bir eve (yoksa açık bir binaya)
+    // boşalan evden (ya da oyuncunun aldığı evden) açık bir eve (yoksa açık bir binaya)
     const open = t.buildings.find(b => !b.shut && b.enter);
-    list.forEach((r, i) => { if (r.home && r.home.shut) r.home = homes.length ? homes[i % homes.length] : open || r.home; });
+    list.forEach((r, i) => { if (r.home && (r.home.shut || r.home.home !== undefined)) r.home = homes.length ? homes[i % homes.length] : open || r.home; });
+    // sonradan dikilen evler kalabalık evlerden dolar: aileler (soyadı) bölünmeden taşınır
+    const at = new Map(homes.map(b => [b, []])); for (const r of list) if (at.has(r.home)) at.get(r.home).push(r);
+    for (const b of homes) {
+      if (b.dkey === undefined || at.get(b).length) continue;
+      const from = [...at.values()].reduce((a, q) => (q.length > a.length ? q : a), []);
+      if (from.length < 4) break;
+      const fam = new Map(); for (const r of from) { const k = String(r.name || '').split(' ').pop(); if (!fam.has(k)) fam.set(k, []); fam.get(k).push(r); }
+      const mv = []; for (const g of [...fam.values()].reverse()) if (mv.length < Math.min(5, from.length / 2) && mv.length + g.length < from.length) mv.push(...g);
+      for (const r of mv) { r.home = b; from.splice(from.indexOf(r), 1); at.get(b).push(r); }
+    }
   },
 
   /* ---------------- yenileme ---------------- */
@@ -575,7 +589,7 @@ const DevWorldSystems = {
      numarasına göre oyuncunun binaları girer; sonra cepheler, tahta perdeler, sokaklar ve ışıklar son hâlleriyle */
   devPhysLoad(d) {
     const D = this.dev, W = this.world;
-    D.ops = (d && d.ops) || []; D.face = (d && d.face) || {}; D.st = (d && d.st) || {}; D.lamps = {}; D.elec = {}; D.pend = (d && d.pend) || []; D.nk = (d && d.nk) || 0;
+    D.ops = (d && d.ops) || []; D.face = (d && d.face) || {}; D.st = (d && d.st) || {}; D.lamps = {}; D.elec = {}; D.pend = (d && d.pend) || []; D.nk = (d && d.nk) || 0; if (d && d.hs) D.hs = d.hs;
     W.wires = {};
     D.shut = {};
     for (const k of (d && d.shut) || []) D.shut[k] = 1;
@@ -603,8 +617,9 @@ const DevWorldSystems = {
     }
     // görünür gelişimden önceki kayıt: kasabalar bugünkü durumlarına bir kerede getirilir
     if (!d || !d.ops) for (const t of W.towns) { const S = D.towns[t.id]; if (S) this.devTownYear(t, this.dev.y, { tier: S.tier, prog: S.prog, ghost: S.ghost, pk: S.pk }, true); }
-    // kayıtta bekleyen yıllar (yükleme ekranında görünmeden)
+    // kayıtta bekleyen yıllar (yükleme ekranında görünmeden); konuttan önceki kayıtta kasabaların eksik evleri
     this.devFlush(true);
+    this.housingFill();
     W.refreshChunks();
     if (D.ops.length) W.buildMapImage(true);
   },
@@ -615,6 +630,6 @@ const DevWorldSystems = {
     const Q = this._bq;
     if (!Q || !Q.length) return;
     Q.sort((a, b) => a[0] - b[0]);
-    while (Q.length && Q[0][0] < upto) Q.shift()[1]();
+    while (Q.length && (Q[0][0] < upto || upto === Infinity)) Q.shift()[1]();   // en sona bırakılanlar (Infinity) da dikilir
   },
 };
