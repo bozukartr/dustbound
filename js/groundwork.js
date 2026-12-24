@@ -131,6 +131,19 @@ const GroundworkSystems = {
     for (const q of [q0, -q0]) for (const d of [30, 26, 21, 17]) if (fits(e.x - s0 * q * d, e.y + c0 * q * d, a0)) return [e.x - s0 * q * d, e.y + c0 * q * d, a0];
     return this.spiralFree(e.x, e.y, 80, (x, y) => { if (clear(x, y)) for (const a of [a0, a0 + Math.PI / 2, 0]) if (fits(x, y, a)) return [x, y, a]; return null; });
   },
+  /* ceset yerde mi: omuza, eyere ya da arabaya alınan dünyadan çıkar */
+  bodyOn(e) { return !e.remove && this.ents.includes(e); },
+  /* henüz kapatılmamış çukurun başında bekleyen, üstü aranmış en yakın ceset (başka mezarın kişisi değil) */
+  graveNear(g) {
+    if (g.done || g.fill >= 0.6) return null;
+    let best = null, bd = 60 * 60;
+    for (const e of this.ents) {
+      if (e.kind !== 'npc' || !e.dead || !e.looted || e.remove || e.gr) continue;
+      const d = dist2(e.x, e.y, g.x, g.y);
+      if (d < bd && !this.isBountyTarget(e) && !this.ents.some(o => o.kind === 'grave' && o !== g && !o.done && o.body === e)) { bd = d; best = e; }
+    }
+    return best;
+  },
   buryBody(e) {
     const P = this.player;
     if (this.isBountyTarget(e)) { UI.feed(Tr('Ödül için onu şerife teslim etmelisin.'), 'warn'); return; }
@@ -153,7 +166,8 @@ const GroundworkSystems = {
   buryGo(g) {
     const P = this.player, W = this.world, c = Math.cos(g.ang), s = Math.sin(g.ang);
     if (!P.has('shovel')) { UI.feed(Tr('Kazmak için bir küreğe ihtiyacın var.'), 'warn'); return; }
-    if (g.body && (g.body.remove || g.body.held || dist2(g.body.x, g.body.y, g.x, g.y) > 90 * 90)) this.graveSet(g, null);
+    if (g.body && (!this.bodyOn(g.body) || dist2(g.body.x, g.body.y, g.x, g.y) > 90 * 90)) this.graveSet(g, null);
+    if (!g.body) { const n = this.graveNear(g); if (n) this.graveSet(g, n); }   // başında ceset varken çukur boş kapatılmaz
     // çukurun oyuncuya yakın, boş yanında durur; toprak sağına yığılır
     const e = g.body && g.lay < 1 ? g.body : null, bd = e ? (e.x - g.x) * -s + (e.y - g.y) * c : 0;
     let sd = g.side || (Math.abs(bd) > 8 ? (bd > 0 ? -1 : 1) : (P.x - g.x) * -s + (P.y - g.y) * c < 0 ? -1 : 1);   // ceset öbür yanda kalır
@@ -242,7 +256,7 @@ const GroundworkSystems = {
     const B = P.bury, g = B.g, e = g.body, K = GRAVE;
     P.vx = P.vy = 0; P.mv = 0; P.aiming = false;
     if (g.remove || P.hp <= 0) { this.buryStop(); return; }
-    if (e && (e.remove || e.held)) { P.bury = null; UI._scanT = 0; this.graveSet(g, null); return; }
+    if (e && !this.bodyOn(e)) { P.bury = null; UI._scanT = 0; this.graveSet(g, null); return; }
     B.out = mv && mv.m > 0.4 ? B.out + dt : 0;
     if (B.out > 0.28) { this.buryStop(); UI.feed(Tr('Mezar yarım kaldı.')); return; }
     // önce yerine geçer
@@ -309,7 +323,7 @@ const GroundworkSystems = {
   },
   graveActions(g) {
     if (g.done) return [];
-    return [{ n: g.dig < 1 || g.body ? Tr('Gömmeye Devam Et') : Tr('Mezarı Kapat'), fn: () => this.buryGo(g) }];
+    return [{ n: g.dig < 1 || g.body || this.graveNear(g) ? Tr('Gömmeye Devam Et') : Tr('Mezarı Kapat'), fn: () => this.buryGo(g) }];
   },
   /* eski mezarlar sınırlı tutulur: uzaktaki en eskiler silinir */
   graveSweep() {
