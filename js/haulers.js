@@ -61,7 +61,7 @@ const HaulSystems = {
       const A = w.scanAhead();
       if (A.o && A.d < 7 && !(h.passT > this.t)) { if ((h.holdT = (h.holdT || 0) + 1) < 60 * 8) { if (A.o.kind === 'npc') w.clearWay(A.o); return false; } h.holdT = 0; h.passT = this.t + 5; } else if (!A.o) h.holdT = 0;
     }
-    let d = HAUL_SPD * HAUL_TRAITS[h.trait].spd * m;
+    let d = HAUL_SPD * HAUL_TRAITS[h.trait].spd * (h.fast ? 1.15 : 1) * m;   // fast: hikâyede işte tutulan Reyes “gecikmez”
     while (d > 0 && h.route && h.ri < h.route.length) {
       const [tx, ty] = h.route[h.ri], dd = dist(h.x, h.y, tx, ty);
       if (dd <= d) { h.x = tx; h.y = ty; d -= dd; h.ri++; }

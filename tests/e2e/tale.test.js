@@ -99,10 +99,10 @@ module.exports = {
     await t.step('ateşin başı: sorular, seçim ve isim', async () => {
       const r = await p.evaluate(async () => {
         await TT.until(() => G.state === 'play'); UI.closeAll(); TT.calm(); TT.at(22.5, G.day + 1); const s = G.taleStone(); const ready = G.taleReady(); const L = G.taleHills()[0], H = G.taleHillAt(L[1], L[2], L[0]); TH.goto(H[0] + 40, H[1] + 24); const e = await TT.until(() => G.ents.find(x => x.tale === 'silas' && !x.remove), 8000); await new Promise(r => setTimeout(r, 700));
-        const lit = G.ents.some(x => x.kind === 'tale' && x.type === 'fire' && !x.remove), act = G.taleSilasActs(e)[0]; act.fn(); const said = await TT.talk([/Bu sesi/, /Mezarda/, /Neden beni/, /doğrusunu|Yalan/, /Çakılı/, /Başka soru/, /geri veriyorum/], 40000); await TT.until(() => G.tale.done, 4000);
-        const i = Math.floor(s[1] / 16) * WW + Math.floor(s[0] / 16); return { ready, lit, act: act.n, said: said.map(q => q[1]), end: G.tale.end, name: G.player.name, old: G.tale.name0, silas: G.tale.silas, nt: G.tale.nt.map(n => n[0]), stone: G.world.memorialPlots.get(i).records[0].name };
+        const lit = G.ents.some(x => x.kind === 'tale' && x.type === 'fire' && !x.remove), act = G.taleSilasActs(e)[0]; act.fn(); const said = await TT.talk([/Bu sesi/, /Mezarda/, /Neden beni/, /doğrusunu|Yalan/, /Çakılı/, /Başka soru/, /geri veriyorum/], 40000); await TT.until(() => G.tale.done, 4000); await TT.until(() => G.achieved.story, 4000);
+        const i = Math.floor(s[1] / 16) * WW + Math.floor(s[0] / 16); return { ready, lit, act: act.n, said: said.map(q => q[1]), end: G.tale.end, name: G.player.name, old: G.tale.name0, silas: G.tale.silas, nt: G.tale.nt.map(n => n[0]), stone: G.world.memorialPlots.get(i).records[0].name, ach: !!G.achieved.story };
       });
-      t.ok(r.ready && r.lit, 'ateş sönmez', r); t.ok(r.said.some(x => /Benimki çoktan gitmişti/.test(x)) && r.said.some(x => /“Geldiler” dedim/.test(x)) && r.said.some(x => /Dokunmadım/.test(x)), 'anlatılanlar', r.said); t.eq(r.end, 'ver', 'seçim'); t.ok(/^Fran[cç][ie]s Whitlock$/.test(r.name), 'yeni ad', r.name); t.ok(r.stone === r.old, 'taştaki ad eskisi', r); t.eq(r.silas, 'dost', 'Silas'); t.ok(r.nt.includes('ben'), 'defterde');
+      t.ok(r.ready && r.lit, 'ateş sönmez', r); t.ok(r.said.some(x => /Benimki çoktan gitmişti/.test(x)) && r.said.some(x => /“Geldiler” dedim/.test(x)) && r.said.some(x => /Dokunmadım/.test(x)), 'anlatılanlar', r.said); t.eq(r.end, 'ver', 'seçim'); t.ok(/^Fran[cç][ie]s Whitlock$/.test(r.name), 'yeni ad', r.name); t.ok(r.stone === r.old, 'taştaki ad eskisi', r); t.eq(r.silas, 'dost', 'Silas'); t.ok(r.nt.includes('ben'), 'defterde'); t.ok(r.ach, 'final başarımı');
     });
     await t.step('kışın Silas ölür; çocuğunun yanına gömülünce taşına söz seçilir', async () => {
       const r = await p.evaluate(async () => {
@@ -117,6 +117,13 @@ module.exports = {
         const sx = G.player.look.sex; G.player.look.sex = 'f'; const f = TALE_SAY.sabah(), o = TALE_TALK.oakes1()[0][1]; G.player.look.sex = 'm'; const m = TALE_SAY.sabah(); G.player.look.sex = sx; return { late: G.tale.late, pap: G.tale.papers, f, m, o };
       });
       t.ok(r.late && r.pap.includes('son'), 'paket', r); t.ok(r.f !== r.m && /Frances/.test(r.o), 'kadın karakter', r);
+    });
+    await t.step('yaşlı kısrak ölünce ve finalden sonra para kazanınca Silas konuşur', async () => {
+      const r = await p.evaluate(async () => {
+        G.taleNew(true); const T = G.tale, P = G.player, h = new Horse(P.x + 60, P.y, 'nag', { owner: 'player' }), o = {}; G.addEnt(h); T.q = []; h.hurt(9999, null); o.dead = h.dead; o.mare = T.q.map(q => q.k);
+        T.q = []; T.end = 'tasi'; T.done = 1; T.say = {}; G.stats.earned = 5; await TT.until(() => T.say.para !== undefined, 6000); o.para = T.say.para !== undefined; o.old = T.say.kazanc !== undefined; return o;
+      });
+      t.ok(r.dead && r.mare.includes('kisrak'), 'kısrak', r); t.ok(r.para && !r.old, 'finalden sonraki kazanç cümlesi', r);
     });
   },
 };

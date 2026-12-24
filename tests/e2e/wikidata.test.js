@@ -37,6 +37,9 @@ module.exports = {
       let out = '', ok = true;
       try { out = execFileSync(process.execPath, [TOOL, '--check', WIKI], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { ok = false; out = String(e.stderr || e.stdout || e.message); }
       t.ok(ok, 'wiki verisi oyunla aynı olmalı: ' + out.trim());
+      if (!fs.existsSync(path.join(path.dirname(WIKI), 'story.js'))) return;
+      try { out = execFileSync(process.execPath, [path.join(ROOT, 'tools', 'wiki-story.js'), '--check'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { ok = false; out = String(e.stderr || e.stdout || e.message); }
+      t.ok(ok, 'wikideki hikâye metinleri oyunla aynı olmalı (node tools/wiki-story.js): ' + out.trim());
     });
   },
 };

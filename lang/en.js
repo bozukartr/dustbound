@@ -276,6 +276,7 @@ I18N.add('en', {
     "Kaç yaşında bu kısrak?": "How old is that mare?",
     "Bilmem. Benden eski.": "Don't know. Older than me.",
     "Değil.": "She isn't.",
+    "@akraba|Değil.": "No.",
     "Öyle durmuyor yani.": "She doesn't look it, I mean.",
     "Uyku tutuyor mu seni?": "Do you sleep all right?",
     "Tutar.": "I do.",

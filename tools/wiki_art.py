@@ -7,8 +7,9 @@ from concurrent.futures import ProcessPoolExecutor
 from PIL import Image
 from scipy.ndimage import gaussian_filter, map_coordinates, binary_dilation, distance_transform_edt, maximum_filter, zoom
 
-W, H, SS = 720, 560, 2                       # çıktının iki katında çizilir
+W0, H0, SS = 720, 560, 2                       # çıktının iki katında çizilir
 INK = np.array([0x1c, 0x11, 0x0a]) / 255
+KESIM = 12.6                                  # portrenin alt sınırı (modelin birimi; göz 22)
 KAGIT = np.array([0xe2, 0xcf, 0x9f]) / 255
 
 
@@ -79,7 +80,9 @@ def smooth(a, lo, hi): t = np.clip((a - lo) / (hi - lo), 0, 1); return t * t * (
 
 def ciz(job):
     src, dst, name = job
-    V = np.fromfile(src, np.float32).reshape(-1, 9); w, h = W * SS, H * SS; seed = sum(map(ord, name))
+    V = np.fromfile(src, np.float32).reshape(-1, 9); seed = sum(map(ord, name)); kisi = name.startswith('p-'); W, H = (560, 640) if kisi else (W0, H0); w, h = W * SS, H * SS
+    if kisi:                                 # göğüs portresi: omuzların altı alınmaz
+        T = V.reshape(-1, 3, 9); V = T[T[:, :, 1].max(1) > KESIM].reshape(-1, 9); V[:, 1] = np.maximum(V[:, 1], KESIM)
     fur = name.startswith('a-') and not any(k in name for k in ('gator', 'snake', 'turkey', 'chicken', 'whorse'))
     n, col, z, m = raster(egri(V, 1 if 'rabbit' in name else 3), w, h)
     M = m.astype(np.float32); k = SS
@@ -145,6 +148,7 @@ def ciz(job):
     A = np.clip(M + out, 0, 1)
     img = np.where(m[..., None], p, INK) * (1 - ink[..., None]) + INK * ink[..., None]
     img, A = warp(img, jx, jy), warp(A, jx, jy)
+    if kisi: return portre(img, A, dst, name, seed)
     # yer: ayakların altında yatay taramalı gölge ve birkaç ot
     G = np.zeros((h, w), np.float32); r = np.random.default_rng(seed + 20); base = np.nonzero(m.any(1))[0].max(); cols = np.nonzero(m[int(base - 30 * k):base + 1].any(0))[0]
     x0, x1 = cols.min() - 22 * k, cols.max() + 34 * k; cx, hw = (x0 + x1) / 2, (x1 - x0) / 2
@@ -166,12 +170,29 @@ def ciz(job):
     G *= .8
     a2 = A + G * (1 - A); rgb = (img * A[..., None] + INK * (G * (1 - A))[..., None]) / np.maximum(a2, 1e-4)[..., None]
     im = np.concatenate([np.clip(rgb, 0, 1), a2[..., None]], -1)
+    sz, b = kucult(im, dst, W, H)
+    return name, sz, b
+
+
+def kucult(im, dst, W, H, ust=14, alt=10):
     pm = im.copy(); pm[..., :3] *= pm[..., 3:]
     pm = pm.reshape(H, SS, W, SS, 4).mean((1, 3)); al = pm[..., 3:]; pm[..., :3] = pm[..., :3] / np.maximum(al, 1e-4)
     I = Image.fromarray((np.clip(pm, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA')
-    bb = I.getchannel('A').point(lambda v: 255 if v > 8 else 0).getbbox(); I = I.crop((0, max(0, bb[1] - 14), W, min(H, bb[3] + 10)))
+    bb = I.getchannel('A').point(lambda v: 255 if v > 8 else 0).getbbox(); I = I.crop((0, max(0, bb[1] - ust), W, min(H, bb[3] + alt)))
     I.save(dst, 'WEBP', quality=86, method=6, alpha_quality=88)
-    return name, I.size, os.path.getsize(dst)
+    return I.size, os.path.getsize(dst)
+
+
+def portre(img, A, dst, name, seed):
+    """göğüs portresi: aşağıda boya biter, omuzlar gravür çizgileriyle kâğıda karışır"""
+    h, w = A.shape; k = SS; yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    u = yy / h - .16 * ((xx / w - .5) * 2) ** 2 * -1 + noise(h, w, 60 * k, seed + 30) * .018       # kenarlarda daha erken biter
+    boya = 1 - smooth(u, .80, .93)
+    f = (yy * .94 + xx * .34 + noise(h, w, 50 * k, seed + 31) * 3 * k) / (5.0 * k); t = np.abs(f - np.floor(f) - .5) * 2
+    kal = np.clip(1 - smooth(u, .80, 1.04), 0, 1); cizgi = smooth(t, 1 - .52 * kal, 1 - .52 * kal + .2) * (kal > .02) * A
+    a2 = np.maximum(A * boya, cizgi * .9 * (u > .78)); mix = np.where(a2 > 1e-4, np.clip(A * boya / np.maximum(a2, 1e-4), 0, 1), 0)[..., None]
+    sz, b = kucult(np.concatenate([np.clip(img * mix + INK * (1 - mix), 0, 1), a2[..., None]], -1), dst, w // SS, h // SS)
+    return name, sz, b
 
 
 def main():

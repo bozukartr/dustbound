@@ -219,7 +219,7 @@ const TALE_TALK = {
     ['C', Tr('Bu soyadını bir tabelada daha görmüştüm. Yetmiş beşte, Hollow Rock’ta.')],
     ['C', Tr('Sahibi iyi adamdı. Küçüğünü tezgâha oturturdu, şekerleri o satardı. Yarısını kendi yerdi.')],
     ['C', Tr('Akraban mı?')],
-    { ask: [{ t: Tr('Bilmiyorum.'), go: [['C', Tr('Bilmemek ayıp değil. Gerçi soracak kimse de kalmadı orada.')]] }, { t: Tr('Değil.'), go: [['C', Tr('Eh. Dünya küçük, soyadı az.')]] }] },
+    { ask: [{ t: Tr('Bilmiyorum.'), go: [['C', Tr('Bilmemek ayıp değil. Gerçi soracak kimse de kalmadı orada.')]] }, { t: Tr('@akraba|Değil.'), go: [['C', Tr('Eh. Dünya küçük, soyadı az.')]] }] },
   ],
   katip: () => [
     ['K', Tr('Hollow Rock mu? Kaydı var. Yıllardır isteyen olmadı.')],
