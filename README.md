@@ -932,7 +932,7 @@ web/            ana ekran manifesti ve simgeleri (telefonda tam ekran, yatay)
 tools/i18n-check.js  eksik/fazla çeviri denetleyicisi (node)
 tools/perf-probe.js  kare süresi ölçümü: senaryo oynatır, kare başı JS süresi, 3B sahne akışı, yöntem başına öz süre, GC, bellek ayırma; `fight` kalabalık çatışma, `--nogl` çizimsiz, `--dom` sayfa yazımları, `--tris` üçgen dökümü (npm run perf; node)
 tools/wiki-export.js  oyun verisini çevrimiçi rehbere (bozukartr/frontiersend, assets/data/game.js) aktarır (node)
-tools/wiki-map.js    çevrimiçi rehberin dünya haritasını (döşemeler ve işaretler) oyunun harita çizimiyle üretir (node)
+tools/wiki-map.js    çevrimiçi rehberin dünya haritasını (döşemeler ve işaretler) js/world.json'dan, oyunun harita çizimiyle üretir (node)
 js/icons.js     SVG ikon seti (eşya, silah, glif, PS tuşları)
 js/data.js      eşyalar, silahlar, hayvanlar, kasabalar, başarımlar
 js/input.js     klavye, fare ve oyun kolu (PlayStation, Xbox, Steam Deck simgeleri)

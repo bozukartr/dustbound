@@ -3,7 +3,7 @@
 /* ==========================================================
    Çevrimiçi rehber (wiki, bozukartr/frontiersend) için çok yüksek çözünürlüklü dünya haritası.
 
-   Oyunu başsız Chromium'da açar, sabit bir tohumla dünyayı oyunun kendi üreticisiyle kurar ve haritayı oyunun
+   Oyunu başsız Chromium'da açar, oyunun tek haritasını (js/world.json, js/fixed-world.js) yükler ve oyunun
    kendi harita çizimiyle (World.mapRegion: kâğıt dokusu, kıyı mürekkebi, eş yükselti çizgileri, binalar; üstüne
    yollar, patikalar, demiryolları, mil ızgarası ve bölge adları) döşemeler hâlinde çizer. En ayrıntılı düzeyde
    karo başına 4 piksel: 3072 karoluk dünya 12288 × 12288 piksel olur. Alttaki düzeyler aynı çizimle daha küçük
@@ -14,14 +14,12 @@
    (assets/data/map.js). Simgeler oyunun kendi simgeleridir. Kasabalar dışındaki her işaret "spoiler" sayılır: wiki
    haritası varsayılan olarak yalnız kasaba adlarını gösterir, SPOILER düğmesiyle hepsini açar.
 
-   Dünya her yeni hayatta farklı üretilir: kasabaların ve mülklerin yeri aynıdır; önemli yerler, kamplar ve
-   çiftlikler hep aynı bölgededir ama birkaç mil kayabilir; kıyının, göllerin, nehir kıvrımlarının ve yolların
-   ayrıntısı değişir. Harita bu yüzden "örnek bir dünya"dır; wiki bunu sayfada söyler.
+   Dünya her hayatta aynıdır; js/world.json (Dünya Editörü) ya da harita çizimi değişince harita yeniden üretilir.
 
    Kullanım:
      node tools/wiki-map.js                      ../frontiersend'e yazar (assets/map/, assets/data/map.js)
      node tools/wiki-map.js --root <wiki klasörü>
-     node tools/wiki-map.js --seed 1890 --scale 4 --quality 0.8
+     node tools/wiki-map.js --scale 4 --quality 0.8
    ========================================================== */
 const http = require('http');
 const fs = require('fs');
@@ -32,11 +30,10 @@ const ROOT = path.join(__dirname, '..');
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 && args[i + 1] ? args[i + 1] : d; };
 const WIKI = path.resolve(opt('root', path.join(ROOT, '..', 'frontiersend')));
-const SEED = +opt('seed', 1890);
 const SMAX = +opt('scale', 4);          // en ayrıntılı düzeyde karo başına piksel (2'nin kuvveti)
 const QUALITY = +opt('quality', 0.8);   // WebP kalitesi
 const TILE = 512;
-const GEN_V = 2;                        // çizim yöntemi ya da veri biçimi değişince artırılır
+const GEN_V = 3;                        // çizim yöntemi ya da veri biçimi değişince artırılır
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.webm': 'video/webm' };
 function serve() {
@@ -58,10 +55,10 @@ function serve() {
 
 /* ---------- sayfada: dünya, işaretler, döşeme çizimi ----------
    Bu iki işlev oyunun sayfasında çalışır (page.evaluate); oyunun genel adlarını kullanır. */
-/* global World, TS, WW, WH, TOWNS, PICON, GLYPHS, REGIONS, G, __WM */
-async function pageSetup({ seed, smax, tile, levels }) {
-  const w = new World(seed);
-  await w.generate();
+/* global FixedWorld, TS, WW, WH, TOWNS, PICON, GLYPHS, REGIONS, G, __WM */
+async function pageSetup({ smax, tile, levels }) {
+  const w = await FixedWorld.load();
+  w.buildMapImage();   // yükleme yalnız kaba taslak çizer; küçük düzeyler bütün resimden küçültülür
   window.__WM = { w, smax, tile, levels };
   await document.fonts.load('italic 40px "IM Fell English"');
   // çizgilerin döşeme döşeme ayıklanması için sınır kutuları (karo)
@@ -80,7 +77,7 @@ async function pageSetup({ seed, smax, tile, levels }) {
   // simgeler: oyunun çizgi simgeleri, koyu rozetin üstünde açık renk
   const icons = {};
   for (const m of marks) if (m.icon && !icons[m.icon] && GLYPHS[m.icon]) icons[m.icon] = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${GLYPHS[m.icon]('#f0e4c8')}</svg>`;
-  return { world: WW, marks, icons, regions: REGIONS.map(r => ({ n: r.n, x: r.x * WW, y: r.y * WH })), roads: w.roads.length, lines: w.lines.length };
+  return { world: WW, map: w._mapId, marks, icons, regions: REGIONS.map(r => ({ n: r.n, x: r.x * WW, y: r.y * WH })), roads: w.roads.length, lines: w.lines.length };
 }
 
 async function pageTile({ z, tx, ty, q }) {
@@ -156,8 +153,8 @@ async function pageTile({ z, tx, ty, q }) {
   // düzeyler: en küçüğü tek döşemeye sığana kadar yarıya
   let levels = 1;
   while (3072 * SMAX / 2 ** (levels - 1) > TILE) levels++;
-  const info = await page.evaluate(pageSetup, { seed: SEED, smax: SMAX, tile: TILE, levels });
-  console.log(`dünya üretildi (tohum ${SEED}): ${info.marks.length} işaret, ${info.roads} yol, ${info.lines} demiryolu hattı`);
+  const info = await page.evaluate(pageSetup, { smax: SMAX, tile: TILE, levels });
+  console.log(`harita yüklendi (${info.map}): ${info.marks.length} işaret, ${info.roads} yol, ${info.lines} demiryolu hattı`);
 
   const OUT = path.join(WIKI, 'assets', 'map');
   fs.rmSync(OUT, { recursive: true, force: true });
@@ -191,14 +188,14 @@ async function pageTile({ z, tx, ty, q }) {
   if (unknown.length) console.log('  İngilizce adı olmayanlar (Türkçesi kullanıldı):', unknown.join(', '));
   const version = (fs.readFileSync(path.join(ROOT, 'js', 'ui.js'), 'utf8').match(/const GAME_VERSION = '([^']+)'/) || [])[1] || '';
   const data = {
-    meta: { game: "Frontier's End", version, seed: SEED, gen: GEN_V },
+    meta: { game: "Frontier's End", version, map: info.map, gen: GEN_V },
     world: info.world,                                   // dünyanın kenarı (karo); işaret konumları karo cinsinden
     tiles: { size: TILE, levels, scale: SMAX, sizes, ext: 'webp', path: 'assets/map' },
     icons: info.icons, regions, marks,
   };
   const lines = [
     "/* OTOMATİK ÜRETİLDİ — elle düzenlemeyin.",
-    `   Kaynak: Frontier's End (sürüm ${version}), bozukartr/dustbound: node tools/wiki-map.js (tohum ${SEED})`,
+    `   Kaynak: Frontier's End (sürüm ${version}), bozukartr/dustbound: node tools/wiki-map.js (js/world.json: ${info.map})`,
     '   Dünya haritasının döşeme bilgisi (assets/map/<düzey>/<x>-<y>.webp) ve üstündeki işaretler. */',
     '(function (root) {',
     "  'use strict';",
