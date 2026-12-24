@@ -547,7 +547,7 @@ body.modal-open #modals { background: radial-gradient(ellipse at 50% 45%, rgba(1
 .sd-pic::after { content: ''; position: absolute; inset: -1px; background: var(--corners); background-size: 10px 1px, 1px 10px, 10px 1px, 1px 10px, 10px 1px, 1px 10px, 10px 1px, 1px 10px; pointer-events: none; opacity: 0.75; }
 .sd-pic .ic { filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.75)); }
 .sd-pic .ic.g.big { width: 54px; height: 54px; }
-.sd-pic .ic.big.pic { width: 124px; height: 124px; margin: -8px 0; } .sd-pic .ic.wpn.big.pic { width: 216px; height: 108px; margin: 0; }
+.sd-pic .ic.big.pic { width: 104px; height: 104px; } .sd-pic .ic.wpn.big.pic { width: 216px; height: 108px; margin: 0; }
 .sd .ps-t { margin-bottom: 3px; }
 .sd-tag { font-family: var(--sc); font-size: 12px; letter-spacing: 2.5px; text-transform: uppercase; color: var(--gold); margin-bottom: 9px; }
 .sd-stats { margin-top: 12px; }
@@ -1242,7 +1242,7 @@ body.touch .pk-b { min-height: 42px; min-width: 44px; }
 .p-item.ig-c .pi-ic .ic.wpn.pic { width: calc(var(--c) * 0.96); height: calc(var(--c) * 0.48); }
 .p-item.ig-c.wide .pi-ic .ic.wpn.pic { width: calc(var(--c) * 1.9); height: calc(var(--c) * 0.95); }
 .p-item.ig-c .pi-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* ad ayrıntıda yazar; ekran okuyucu ve arama için hücrede de durur */
-.p-item.ig-c .pi-r { position: absolute; right: 5px; bottom: 2px; font-family: var(--type); font-size: 13.5px; line-height: 1.2; color: #f3e6c8; text-shadow: 0 1px 2px #000, 0 0 4px #000; pointer-events: none; }
+.p-item.ig-c .pi-r { position: absolute; right: 3px; bottom: 3px; font-family: var(--type); font-size: 13.5px; line-height: 1.2; color: #fff3d6; background: rgba(16, 10, 5, 0.72); border-radius: 3px; padding: 0 4px; pointer-events: none; }
 .p-item.ig-c.focus { background: linear-gradient(160deg, rgba(150, 34, 22, 0.75), rgba(82, 16, 11, 0.8)); box-shadow: inset 0 0 0 2px var(--brass-hi), 0 0 12px rgba(240, 212, 135, 0.28); z-index: 1; }
 .p-item.ig-c.on { box-shadow: inset 0 0 0 1px rgba(150, 205, 120, 0.7), inset 0 0 14px rgba(120, 180, 90, 0.18); }
 .p-item.ig-c.on.focus { box-shadow: inset 0 0 0 2px #b9e29a, 0 0 12px rgba(150, 205, 120, 0.3); }
@@ -2145,9 +2145,10 @@ body.touch .modal .btn.tch[data-act], body.touch #map-hint .btn.tch[data-act] { 
   .panel.igrid, .panel.igrid.satchel { --c: 50px; width: calc(100vw - 12px - var(--sl) - var(--sr)); height: calc(100vh - 12px - var(--st) - var(--sb)); height: calc(100dvh - 12px - var(--st) - var(--sb)); }
   .igrid .p-list { gap: 5px; padding: 5px 8px 10px; }
   .p-item.ig-c { min-height: 0; padding: 0; font-size: 13px; }
-  .p-item.ig-c .pi-r { font-size: 12.5px; right: 4px; }
+  .p-item.ig-c .pi-r { font-size: 12.5px; padding: 0 3px; }
   .ig-cap { padding: 4px 12px 1px; font-size: 14px; } .ig-cap small { font-size: 11.5px; }
   .igrid .p-side { flex-basis: 232px; } .igrid .p-body.two .p-side { flex-basis: 200px; }
+  .sd-pic { height: 84px; margin-bottom: 8px; } .sd-pic .ic.big.pic { width: 78px; height: 78px; } .sd-pic .ic.wpn.big.pic { width: 152px; height: 76px; }
   .ig-inf { padding: 6px 12px 4px; } .igrid .ps-big { padding: 0; float: right; margin-left: 6px; } .igrid .ps-big .ic { width: 38px; height: 38px; } .igrid .ps-big .ic.pic { width: 62px; height: 62px; } .igrid .ps-big .ic.wpn.pic { width: 104px; height: 52px; }
   .igrid .ps-t { font-size: 16px; margin-bottom: 1px; } .igrid .ps-d { font-size: 13px; line-height: 1.3; } .igrid .ps-e, .igrid .ps-p { margin-top: 3px; font-size: 12px; }
   .ig-rows { clear: both; margin-top: 5px; padding-top: 3px; font-size: 13px; }

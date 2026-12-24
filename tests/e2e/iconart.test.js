@@ -25,20 +25,20 @@ module.exports = {
       t.ok(r.n > 250, 'görsel sayısı', r.n);
     });
 
-    await t.step('tabakalar yükleniyor, ölçüleri haritayla uyuşuyor; hücreler dolu ve kenarından taşmıyor', async () => {
+    await t.step('tabakalar yükleniyor, ölçüleri haritayla uyuşuyor; hücreler dolu, ortalı ve kenarından taşmıyor', async () => {
       const r = await p.evaluate(async () => {
         await Promise.all(Icons.sheets.map(im => im.complete ? 0 : new Promise((ok, no) => { im.onload = ok; im.onerror = no; })));
-        const out = { bos: [], tasan: [], css: [] };
+        const out = { bos: [], tasan: [], kayik: [], css: [] };
         for (const [k, im] of [['item', Icons.sheets[0]], ['wpn', Icons.sheets[1]]]) {
           const A = ICON_ART[k], w = im.naturalWidth / A.cols, h = im.naturalHeight / A.rows, c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
           out[k] = [w, h]; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
-          A.ids.forEach((id, i) => { const d = g.getImageData(i % A.cols * w, Math.floor(i / A.cols) * h, w, h).data; let n = 0, e = 0; for (let q = 3, j = 0; q < d.length; q += 4, j++) if (d[q] > 128) { n++; const x = j % w, y = j / w | 0; if (!x || !y || x === w - 1 || y === h - 1) e++; } if (n < w * h * 0.03) out.bos.push(id); if (e) out.tasan.push(id); });
+          A.ids.forEach((id, i) => { const d = g.getImageData(i % A.cols * w, Math.floor(i / A.cols) * h, w, h).data; let n = 0, e = 0, x0 = w, x1 = 0, y0 = h, y1 = 0; for (let q = 3, j = 0; q < d.length; q += 4, j++) if (d[q] > 128) { n++; const x = j % w, y = j / w | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); if (!x || !y || x === w - 1 || y === h - 1) e++; } if (n < w * h * 0.03) out.bos.push(id); if (e) out.tasan.push(id); if (Math.abs(x0 + x1 + 1 - w) > 8 || Math.abs(y0 + y1 + 1 - h) > 8 || Math.max((x1 - x0) / w, (y1 - y0) / h) < 0.8) out.kayik.push(id); });
           out.css.push(getComputedStyle(document.documentElement).getPropertyValue('--ic-' + k).trim() === `${A.cols * 100}% ${A.rows * 100}%`);
         }
         return out;
       });
       t.eq(r.item, [128, 128], 'eşya hücresi'); t.eq(r.wpn, [256, 128], 'silah hücresi');
-      t.eq(r.bos, [], 'boş hücre yok'); t.eq(r.tasan, [], 'taşan görsel yok'); t.eq(r.css, [true, true], 'CSS tabaka ölçüleri haritadan');
+      t.eq(r.bos, [], 'boş hücre yok'); t.eq(r.tasan, [], 'taşan görsel yok'); t.eq(r.kayik, [], 'görseller hücrede ortalı ve hücreyi dolduruyor'); t.eq(r.css, [true, true], 'CSS tabaka ölçüleri haritadan');
     });
 
     await t.step('büyük görünüm: dosyası var; dükkânda ve çantada tam boy görünüyor', async () => {

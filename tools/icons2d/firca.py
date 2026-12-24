@@ -179,8 +179,9 @@ class Tuval:
             o.append(q)
         return o
 
+    # skia diziyi sahiplenmez: çizim okunana kadar s._bel tutar
     def _yuz(s):
-        surf = skia.Surface(np.zeros((s.h, s.w, 4), dtype=np.uint8)); return surf, surf.getCanvas(), skia.Paint(AntiAlias=True, Color=skia.ColorWHITE)
+        s._bel = np.zeros((s.h, s.w, 4), dtype=np.uint8); surf = skia.Surface(s._bel); return surf, surf.getCanvas(), skia.Paint(AntiAlias=True, Color=skia.ColorWHITE)
 
     def _al(s, surf):
         return surf.makeImageSnapshot().toarray()[..., 3].astype('f') / 255
@@ -306,4 +307,4 @@ def ciz(id, out, size=256):
     """çizer, kareye oturtur, kaydeder"""
     from PIL import Image
     f, o = ITEMS[id]; wide = o.get('wide'); t = Tuval(200 if wide else 100, 100); f(t, id) if f.__code__.co_argcount > 1 else f(t)
-    im = t.bitir(); im = im.crop(im.getchannel('A').getbbox()); W, H = size * (2 if wide else 1), size; k = min(W * .955 / im.width, H * .955 / im.height); q = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS); r = Image.new('RGBA', (W, H), (0, 0, 0, 0)); r.paste(q, ((W - q.width) // 2, (H - q.height) // 2)); r.save(out)
+    im = t.bitir(); im = im.crop(im.getchannel('A').point(lambda v: 255 * (v > 24)).getbbox()); W, H = size * (2 if wide else 1), size; k = min(W * .955 / im.width, H * .955 / im.height); q = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS); r = Image.new('RGBA', (W, H), (0, 0, 0, 0)); r.paste(q, ((W - q.width) // 2, (H - q.height) // 2)); r.save(out)
