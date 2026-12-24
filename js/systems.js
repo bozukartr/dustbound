@@ -1917,7 +1917,7 @@ const GameSystems = {
       if (w.rider === P) { P.x = w.x; P.y = w.y; }
       n++;
     }
-    if (!P.riding && !P.mountAnim && !this.bath && W.blocked(P.x, P.y, P.r, true, true)) {
+    if (!P.riding && !P.mountAnim && !P.sitAt && W.blocked(P.x, P.y, P.r, true, true)) {
       if (this._pStuck) {
         const ind = W.indoorPx(P.x, P.y);
         const f = this.spiralFree(P.x, P.y, 120, (x, y) => !W.blocked(x, y, P.r + 1) && W.indoorPx(x, y) === ind && !W.isWaterPx(x, y) ? [x, y] : null);
@@ -2530,6 +2530,7 @@ const GameSystems = {
     // faytonda yolcuyken: yalnızca inmek
     if (P.passenger && this.trainRide) return this.trainRideInteraction();   // trende: E basılı tutulunca yol atlanır (js/trainride.js)
     if (P.passenger) return this.ride && !this.ride.skip ? this.rideInteraction() : null;   // faytonda, posta arabasında (js/estate.js)
+    if (P.sitAt && P.sitAt.ev && P.sitAt.ev.rest) return scan ? null : { x: P.x, y: P.y, label: Tr('Oturuyorsun'), actions: [{ n: Tr('Kalk'), fn: () => this.campStand() }, { n: Tr('Bekle'), fn: () => UI.openWait() }] };
     if (this.bath) return scan ? null : { x: this.bath.x, y: this.bath.y, label: Tr('Küvet'), actions: [{ n: Tr('Küvetten Çık'), fn: () => this.bathEnd(false) }] };
     const cands = [], R = scan || 0;
     let ck = null;   // adayın anahtarı (tarama kipinde belirteç aynı şeye bağlı kalır)
@@ -3396,17 +3397,21 @@ const GameSystems = {
       this.qEvent('sleep', where);
     }, Tr`${Math.round(hours)} saat uyudun...`);
   },
+  /* Saatler onar dakikalık adımlarla geçer; tehlikede durur, nedenini döndürür (yoksa null) */
+  passHours(hours) {
+    const P = this.player, steps = Math.round(hours * 6), hp0 = P.hp;
+    let why = null;
+    for (let k = 0; k < steps && !why; k++) {
+      const h1 = P.hp;
+      this.advanceClock(10); this.weatherUpdate(10); this.survivalUpdate(10, false);
+      if (this.state !== 'play') return null;
+      why = this.restBreak(hp0, h1);
+    }
+    return why;
+  },
   passTime(hours) {
-    const P = this.player;
     UI.fade(() => {
-      const steps = Math.round(hours * 6), hp0 = P.hp;
-      let why = null;
-      for (let k = 0; k < steps && !why; k++) {
-        const h1 = P.hp;
-        this.advanceClock(10); this.weatherUpdate(10); this.survivalUpdate(10, false);
-        if (this.state !== 'play') return;
-        why = this.restBreak(hp0, h1);
-      }
+      const why = this.passHours(hours);
       if (why) { UI.fadeText(Tr('Beklemeyi bıraktın...')); UI.help(Tr`Beklemeyi bıraktın. ${why}`, 8); }
     }, Tr`${hours} saat geçti...`);
   },

@@ -3395,7 +3395,10 @@ const UI = {
     });
   },
   openWait() {
-    this.menu({ title: Tr('Zaman Geçir'), cls: 'small', items: [[1, Tr('1 Saat Bekle')], [3, Tr('3 Saat Bekle')], [6, Tr('6 Saat Bekle')]].map(([h, n]) => ({ label: n, fn: () => { this.closeAll(); G.passTime(h); } })).concat([{ label: Tr('Kalk'), fn: () => this.pop() }]) });
+    // pencere açıkken oturma filminin yeri arka planda hazırlanır (js/restcine.js)
+    const m = this.menu({ title: Tr('Zaman Geçir'), cls: 'small', items: [[1, Tr('1 Saat Bekle')], [3, Tr('3 Saat Bekle')], [6, Tr('6 Saat Bekle')]].map(([h, n]) => ({ label: n, fn: () => { this.closeAll(); G.restWait(h); } })).concat([{ label: Tr('Vazgeç'), fn: () => this.pop() }]) });
+    const warm = () => { if (!m.alive || (typeof Film !== 'undefined' && Film.on)) return; try { if (G.restWarm()) return; } catch (e) { return; } setTimeout(warm, 34); };
+    setTimeout(warm, 60);
   },
   openWork(jobId, place) {
     const J = JOBS[jobId];

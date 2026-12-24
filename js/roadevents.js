@@ -420,6 +420,7 @@ const RoadEventSystems = {
     const P = this.player;
     if (!P.sitAt) return;
     if (P.sitAt.ev && P.sitAt.ev.bath) { this.bathEnd(false); return; }   // küvetten kalkar (js/hotel.js)
+    if (P.sitAt.ev && P.sitAt.ev.rest) this.restStand(P.sitAt.ev);   // oturup bekleme (js/restcine.js): oturduğu yerin önüne kalkar
     P.sitAt = null;
     Juice.rise(P, 0.5, 0, { k0: 0.45, a0: P.ang + Math.PI });   // oturuştan kalkış (yüzü ateşe dönük kalır)
   },
