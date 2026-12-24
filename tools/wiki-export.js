@@ -32,7 +32,7 @@ function loadData() {
   vm.createContext(ctx);
   const names = ['ITEMS', 'AMMO', 'WEAPONS', 'ANIMALS', 'FISH_POOLS', 'HORSE_BREEDS', 'TOWNS', 'DEV_TIERS', 'TOWN_KINDS', 'TOWN_GROWTH',
     'BUILDINGS', 'JOBS', 'SHOPS', 'SVC', 'LANDMARKS', 'NOMADS', 'PROPERTIES', 'MANSION_PRICE', 'SERVANTS', 'CLUB_FEE', 'CARRIAGE_PRICE',
-    'CARRIAGE_WAGE', 'BUILD_TIERS', 'HOME_TYPES', 'HOME_ADDONS', 'DEED_PRICE', 'HOME_FINE', 'GOODS', 'BIZ', 'WAGON_PRICE', 'WAGON_CAP',
+    'CARRIAGE_WAGE', 'BUILD_TIERS', 'HOME_TYPES', 'HOME_ADDONS', 'DEED_PRICE', 'HOME_FINE', 'GOODS', 'BIZ', 'WAGON_PRICE', 'WAGON_CAP', 'CANTEEN_MAX',
     'BUILD_DAYS', 'CAR_PRICE', 'CAR_YEAR', 'SECTOR_LV', 'OIL', 'INF_LV', 'BRIBE', 'PAYROLL', 'GUARD_MAX', 'BANK', 'ACHIEVEMENTS', 'SKILLS',
     'BACKGROUNDS', 'DIFFICULTIES', 'LIFE_PACES', 'RECIPES', 'START_YEAR', 'START_AGE', 'DEV_END_YEAR', 'REGIONS',
     'LEGEND_WHEN', 'LEGENDS', 'LEGEND_FISH', 'TAILOR', 'SATCHEL', 'SADDLE'];
@@ -128,6 +128,7 @@ function build() {
 
   const items = {};
   for (const [id, it] of Object.entries(D.ITEMS)) {
+    if (it.tale) continue;   // hikâye eşyası (js/tale*.js): rehber hikâyeyi anlatmaz
     const r = { n: nm(it.n), c: it.c, p: it.p, max: it.max || 10 };
     if (it.e && Object.keys(it.e).length) r.e = it.e;
     if (it.coat) { r.warm = it.coat.warm; for (const k of ['rain', 'scent', 'guard', 'aggro', 'sta', 'de', 'venom']) if (it.coat[k] !== undefined) r[k] = it.coat[k]; }   // giysinin etkileri (js/legends.js coatFx)
@@ -171,7 +172,7 @@ function build() {
   const { gather, ore } = gatherables();
   const nomads = D.NOMADS.map(n => ({ kind: n.kind, n: nm(n.n), shop: n.shop }));
   const recipes = D.RECIPES.map(r => Object.assign({ id: r.id, n: nm(r.n), need: r.need }, r.out ? { out: r.out } : {}, r.outAmmo ? { outAmmo: r.outAmmo } : {}));
-  const achievements = D.ACHIEVEMENTS.filter(a => !/^story/.test(a.id)).map(a => Object.assign({ id: a.id, n: nm(a.n), d: nm(a.d) }, a.perk ? { perk: nm(a.perk) } : {}));
+  const achievements = D.ACHIEVEMENTS.filter(a => !/^(story|tale)/.test(a.id)).map(a => Object.assign({ id: a.id, n: nm(a.n), d: nm(a.d) }, a.perk ? { perk: nm(a.perk) } : {}));
   const skills = {};
   for (const [id, s] of Object.entries(D.SKILLS)) skills[id] = { n: nm(s.n), d: nm(s.d) };
   // efsaneler (js/legends.js): bölge, aramanın başladığı noktaya en yakın bölgedir (oyun da yeri oradan arar)
@@ -218,7 +219,7 @@ function build() {
     HORSE_CAP: constOf('js/carry.js', 'HORSE_CAP'), MAP_PINS: constOf('js/ui.js', 'MAP_PINS'),
     CLUB_ANTES: constOf('js/poker.js', 'CLUB_ANTES'), BILLIARD_BETS: constOf('js/billiards.js', 'BILLIARD_BETS'),
     MANSION_PRICE: D.MANSION_PRICE, CLUB_FEE: D.CLUB_FEE, CARRIAGE_PRICE: D.CARRIAGE_PRICE, CARRIAGE_WAGE: D.CARRIAGE_WAGE,
-    WAGON_PRICE: D.WAGON_PRICE, WAGON_CAP: D.WAGON_CAP, BUILD_DAYS: D.BUILD_DAYS, CAR_PRICE: D.CAR_PRICE, CAR_YEAR: D.CAR_YEAR,
+    WAGON_PRICE: D.WAGON_PRICE, WAGON_CAP: D.WAGON_CAP, CANTEEN_MAX: D.CANTEEN_MAX, BUILD_DAYS: D.BUILD_DAYS, CAR_PRICE: D.CAR_PRICE, CAR_YEAR: D.CAR_YEAR,
     SERVANTS: Object.fromEntries(Object.entries(D.SERVANTS).map(([k, s]) => [k, { n: nm(s.n), wage: s.wage }])),
     SECTOR_LV: D.SECTOR_LV.map(L => ({ n: nm(L.n), min: L.min, inc: L.inc, goods: L.goods, offer: L.offer })),
     INF_LV: D.INF_LV.map(L => ({ n: nm(L.n), min: L.min })),

@@ -15,10 +15,12 @@ module.exports = {
     await t.step('dışa aktarma oyunun bütün tablolarını İngilizce adlarıyla, tutarlı üretir', async () => {
       const { build } = require(TOOL);
       const { data } = build();
-      t.eq(Object.keys(data.items).length, Object.keys(require('vm').runInNewContext('ITEMS', loadData())).length, 'bütün eşyalar');
+      const all = Object.entries(require('vm').runInNewContext('ITEMS', loadData()));
+      t.eq(Object.keys(data.items), all.filter(([, it]) => !it.tale).map(([id]) => id), 'hikâyeninkiler dışında bütün eşyalar');
+      t.ok(all.some(([, it]) => it.tale), 'hikâye eşyaları işaretli');
       t.ok(Object.keys(data.weapons).length >= 9 && !data.weapons.fists, 'silahlar (yumruk hariç)');
       t.ok(data.towns.length === 13 && data.landmarks.length >= 20, 'kasabalar ve önemli yerler');
-      t.ok(!data.achievements.some(a => /^story/.test(a.id)), 'hikâye başarımları aktarılmaz');
+      t.ok(!data.achievements.some(a => /^(story|tale)/.test(a.id)), 'hikâye başarımları aktarılmaz');
       const noEn = [];
       const walk = (o) => { if (o && typeof o === 'object') { if (o.tr !== undefined && !o.en) noEn.push(o.tr); Object.values(o).forEach(walk); } };
       walk(data);
