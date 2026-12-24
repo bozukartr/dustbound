@@ -29,7 +29,8 @@ module.exports = {
       t.eq(data.d.hourSec, Math.round(60 / data.c.MIN_PER_SEC), 'hesaplanan değerler');
       t.ok(data.landmarks.find(l => l.id === 'crater').chest.includes('meteorite'), 'önemli yerlerin sandıkları oyunun tablosundan');
       t.ok(data.gather.includes('ginseng') && data.ore.includes('silver_ore'), 'doğada toplananlar ve cevher kayası');
-      t.ok(data.backgrounds.outlaw.bounty > 0 && data.props.ranch.income > 0, 'başlangıç geçmişleri ve mülkler');
+      t.ok(data.start.town === 'harlow' && !data.backgrounds && data.props.ranch.income > 0, 'tek başlangıç ve mülkler');
+      t.ok(data.keys.find(k => k.id === 'interact').kb[0] === 'KeyE' && data.unlocks.trade.how.en && data.weapons.rifle.rate > 0, 'tuşlar, ilerledikçe açılanlar, atış hızı');
     });
     await t.step('wiki kopyası güncel (frontiersend oyunun yanındaysa)', async () => {
       if (!fs.existsSync(WIKI)) { t.ok(true, 'frontiersend klonu yok: atlandı'); return; }
