@@ -225,7 +225,7 @@ const TycoonSystems = {
   bankAppeal(F) { return (0.4 + F.tr) * BANK.rates[F.rd].pull; },
   /* Bankanın payına düşen mevduat: öteki bankalar 1 çekicilikle, yastık altı da bir pay alır */
   bankTarget(z) {
-    const t = this.bizTown(z.town), a = this.bankAppeal(z.fin);
+    const t = this.bizTown(z.town), bd = this.bizBuilding(z), a = this.bankAppeal(z.fin) * (bd ? 0.95 + 0.05 * bLv(bd) : 1);
     let others = BANK.mattress;
     for (const b of t.buildings) {
       if (b.type !== 'bank' || b.shut || b.id === z.bid) continue;

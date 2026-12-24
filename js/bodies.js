@@ -30,7 +30,7 @@ const BodySystems = {
     if (!e || e.remove || e.hide || e.dead || e.fall || e.rise || e.hop) return null;
     if (e.ghostT > this.t || this.floorHid(e)) return null;
     if (e === P) {
-      if (P.riding || P.passenger || P.sitAt || P.lift || P.lower || P.yank || this.state !== 'play') return null;
+      if (P.riding || P.sitAt || P.lift || P.lower || P.yank || this.state !== 'play') return null;
       return { e, r: P.r || 3.6, m: 2, fixed: false, len: 0 };
     }
     if (e.kind === 'npc') {

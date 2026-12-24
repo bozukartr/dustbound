@@ -1431,7 +1431,7 @@ const GameSystems = {
     }
     for (const tr of this.trains || []) {
       const B = tr.box, cc = tr.circles;
-      if (!B || !cc || (this.player.passenger && this.player.passenger === tr)) continue;
+      if (!B || !cc) continue;
       if (Math.max(ox, ox + dx * hd) < B[0] || Math.min(ox, ox + dx * hd) > B[2] || Math.max(oy, oy + dy * hd) < B[1] || Math.min(oy, oy + dy * hd) > B[3]) continue;
       for (let i = 0; i < cc.length; i++) block(cc[i][0], cc[i][1], TRAIN_HW);
     }
@@ -2033,7 +2033,7 @@ const GameSystems = {
     }
     // rastgele olaylar
     this.eventT -= 1;
-    if (this.eventT <= 0 && !inTown && !this.player.passenger) { this.eventT = rndi(60, 120); this.spawnEvent(); }   // yolcuyken (tren, fayton) olay çıkmaz
+    if (this.eventT <= 0 && !inTown) { this.eventT = rndi(60, 120); this.spawnEvent(); }   // yolcuyken (tren, fayton) olay çıkmaz
     this.roadEvTick();   // yol olayları: kaçırma, kamp ateşi, devrilmiş araba (js/roadevents.js)
     // tümünü temizle
     this.ents = this.ents.filter(e => !e.remove);
@@ -2461,7 +2461,7 @@ const GameSystems = {
     const P = this.player, W = this.world;
     // görüş: yayan MAP_SIGHT (56 karo), at üstünde biraz daha uzak, yüksekten bakınca daha da uzak
     const high = clamp((this.alt || 0) * 0.5, 0, 0.5);
-    const r = MAP_SIGHT * (P.riding || P.passenger ? 1.2 : 1) * (1 + high) * (this.hasPerk('explore5') ? 1.35 : 1);
+    const r = MAP_SIGHT * (P.riding ? 1.2 : 1) * (1 + high) * (this.hasPerk('explore5') ? 1.35 : 1);
     this.revealAt(P.x, P.y, r);
     // kasabalar
     const t = W.townAt(P.x, P.y, 6);
@@ -2530,10 +2530,7 @@ const GameSystems = {
     const P = this.player, W = this.world;
     const boat = this.skiff;
     if (boat?.aboard) return scan ? null : Harbor.interaction(boat);
-    if (scan && (P.passenger || P.carry || P.riding)) return null;
-    // faytonda yolcuyken: yalnızca inmek
-    if (P.passenger && this.trainRide) return this.trainRideInteraction();   // trende: E basılı tutulunca yol atlanır (js/trainride.js)
-    if (P.passenger) return this.ride && !this.ride.skip ? this.rideInteraction() : null;   // faytonda, posta arabasında (js/estate.js)
+    if (scan && (P.carry || P.riding)) return null;
     if (P.sitAt && P.sitAt.ev && P.sitAt.ev.rest) return scan ? null : { x: P.x, y: P.y, label: Tr('Oturuyorsun'), actions: [{ n: Tr('Kalk'), fn: () => this.campStand() }, { n: Tr('Bekle'), fn: () => UI.openWait() }] };
     if (this.bath) return scan ? null : { x: this.bath.x, y: this.bath.y, label: Tr('Küvet'), actions: [{ n: Tr('Küvetten Çık'), fn: () => this.bathEnd(false) }] };
     const cands = [], R = scan || 0;
@@ -2543,7 +2540,7 @@ const GameSystems = {
       const d = dist(P.x, P.y, x, y) - pri;
       cands.push({ x, y, label, actions, d, alt, key: ck });
     };
-    if (boat && !P.carry && !P.riding && !P.passenger && !P.rope && dist2(P.x,P.y,boat.x,boat.y) <= 38*38) {
+    if (boat && !P.carry && !P.riding && !P.rope && dist2(P.x,P.y,boat.x,boat.y) <= 38*38) {
       ck = boat;
       add(boat.x,boat.y,Tr('Kürekli Kayık'),[{ n:Tr('Kayığa Bin'), fn:()=>{
         if (boat !== this.skiff || dist2(P.x,P.y,boat.x,boat.y)>38*38 || !Harbor.fits(W,boat.x,boat.y,boat.ang)) return;
@@ -3440,7 +3437,6 @@ const GameSystems = {
     if (this.state !== 'play') return;
     this.state = 'faint';
     P.faintCd = SURV.FAINT_CD;
-    if (this.ride) this.rideEnd(false);
     P.mountAnim = null;
     if (P.riding) P.dismount();
     if (this.binoc) this.binocOff();

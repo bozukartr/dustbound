@@ -77,7 +77,7 @@ const GroundworkSystems = {
   dropLantern() {
     const P = this.player, W = this.world;
     if (!P.has('lantern')) { UI.feed(Tr('Fenerin yok. Genel mağazadan alabilirsin.'), 'warn'); return; }
-    if (P.riding || P.passenger || P.mountAnim || (this.skiff && this.skiff.aboard)) { UI.feed(Tr('Feneri bırakmak için önce in.'), 'warn'); return; }
+    if (P.riding || P.mountAnim || (this.skiff && this.skiff.aboard)) { UI.feed(Tr('Feneri bırakmak için önce in.'), 'warn'); return; }
     if (P.carry || P.rope || P.bury || P.dead) { UI.feed(Tr('Elin dolu. Önce taşıdığını bırak.'), 'warn'); return; }
     // önündeki boş yere; orası doluysa ayağının dibine
     const ok = (x, y) => !W.blocked(x, y, 2) && W.waterDepth(x, y) < 1 && W.indoorPx(x, y) === W.indoorPx(P.x, P.y);

@@ -165,40 +165,6 @@
     S.amb = { wind: 0.07, crickets: 0.09, fire: 0.26 }; S.cue(3.4, 'owl', { vol: 0.22, rev: 1 }); S.cue(24, 'coyote_howl', { vol: 0.12, rev: 1 });
   });
 
-  /* ================= trenle yolculuk ================= */
-  Film.add('tren', (S, o) => {
-    const Ln = o.line, tr = new Train(Ln, 0), h = o.hour === undefined ? 12 : o.hour, W = G.world; tr.ride = true; tr.dir = 1; tr.wait = 0; S.enter = 'black'; S.exit = 'black'; S.fadeIn = 1.1; S.fadeOut = 1.2; S.hour = h;
-    // rayın kasabadan uzak, açık bir yeri; kamera açık tarafta
-    let s0 = Ln.len * 0.45, side = 1, best = -1; for (let k = 2; k < 15; k++) { const s = Ln.len * k / 17, a = tr.at(s); for (const q of [1, -1]) { let v = 0; for (let d = 30; d <= 150; d += 20) for (const e of [-120, 0, 120, 260]) { const p = tr.at(cl(s + e, 0, Ln.len)), x = p[0] - Math.sin(p[2]) * d * q, y = p[1] + Math.cos(p[2]) * d * q; if (!W.blocked(x, y, 8) && !W.isWaterPx(x, y) && !W.townAt(x, y, 60) && Math.abs(W.groundZ(x, y) - W.groundZ(p[0], p[1])) < 16) v++; } if (v > best) { best = v; s0 = s; side = q; } } }
-    const V0 = 92, sAt = (t) => s0 - 170 + V0 * t, P0 = tr.at(s0), at = (s, d, hh) => { const p = tr.at(cl(s, 0, Ln.len)), x = p[0] - Math.sin(p[2]) * d * side, y = p[1] + Math.cos(p[2]) * d * side; return [x, S.z(x, y) + hh, y]; }; S.at = [P0[0], P0[1]]; S.clearLine([at(s0 - 200, 60, 0)[0], at(s0 - 200, 60, 0)[2]], [at(s0 + 330, 60, 0)[0], at(s0 + 330, 60, 0)[2]], 34);
-    S.look = Object.assign({}, h < 5 || h > 20.5 ? NIGHT : h < 8 ? L.dawn : h < 17 ? L.day : L.dusk, h < 5 || h > 20.5 ? { sun: [150, 24], sky2: [200, 16] } : {});
-    S.start = () => { G.trains = [tr]; }; S.tick = (t, dt) => { tr.s = sAt(t); tr.spd = V0; tr.wait = 0; tr.whistleT = 0; tr.update(dt); if (!G.trains.includes(tr)) G.trains = [tr]; };
-    S.shot(3.6, (t, u) => ({ eye: at(s0 + 150, 26, 9), at: at(sAt(S.t) + 14, 0, 17), fov: 40 - 4 * u, look: { dof: 0.35, focus: 150 } }));
-    S.shot(3.4, (t) => ({ eye: at(sAt(S.t) - 62 + t * 5, 74, 27), at: at(sAt(S.t) - 44 + t * 4, 0, 15), fov: 40, look: { dof: 0.3, focus: 80, shutter: 0.7 } }));
-    S.shot(3.8, (t, u) => { const e = at(sAt(3.6 + 3.4) + 40, 70, 34 + 6 * u), q = at(sAt(S.t) + 60, 0, 14); return { eye: e, at: q, fov: 34, look: { dof: 0.25, focus: 220 } }; });
-    if (o.name) S.card(7.6, 3.0, `<small>${escapeHtml(o.sub || '')}</small>${escapeHtml(o.name)}`, 'place');
-    S.amb = { wind: 0.10, crickets: h < 5 || h > 20 ? 0.05 : 0, train: 0.2 }; S.cue(0.5, 'train_whistle', { vol: 0.42, rev: 0.6 }); S.cue(7.4, 'train_whistle', { vol: 0.16, rev: 1 });
-  });
-
-  /* ================= posta arabasıyla, faytonla yolculuk ================= */
-  Film.add('araba', (S, o) => {
-    const pts = [o.pts[0]], cum = [0], W = G.world, h = o.hour === undefined ? 12 : o.hour; for (const q of o.pts) { const l = pts[pts.length - 1], d = Math.hypot(q[0] - l[0], q[1] - l[1]); if (d > 1) { cum.push(cum[cum.length - 1] + d); pts.push(q); } }
-    const len = cum[cum.length - 1], at0 = (s) => { s = cl(s, 0, len); let i = 1; while (i < cum.length - 1 && cum[i] < s) i++; const a = pts[i - 1], b = pts[i] || a, f = (s - cum[i - 1]) / Math.max(1e-6, (cum[i] || s) - cum[i - 1]); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
-    const dir = (s) => { const a = at0(s - 26), b = at0(s + 26); return Math.atan2(b[1] - a[1], b[0] - a[0]); };
-    S.enter = 'black'; S.exit = 'black'; S.fadeIn = 1.1; S.fadeOut = 1.2; S.hour = h;
-    // yolun kasabadan uzak, düz ve açık bir yeri; kamera açık tarafta
-    let s0 = len * 0.5, side = 1, best = -1; for (let k = 2; k < 19; k++) { const s = len * k / 20; for (const q of [1, -1]) { let v = 0; for (const e of [-150, 0, 150, 300]) { const p = at0(s + e), a = dir(s + e); if (W.townAt(p[0], p[1], 60) || s + e < 0 || s + e > len) v -= 4; v -= Math.abs(Math.atan2(Math.sin(a - dir(s)), Math.cos(a - dir(s)))) * 2; for (let d = 30; d <= 130; d += 20) { const x = p[0] - Math.sin(a) * d * q, y = p[1] + Math.cos(a) * d * q; if (!W.blocked(x, y, 8) && !W.isWaterPx(x, y) && Math.abs(W.groundZ(x, y) - W.groundZ(p[0], p[1])) < 16) v++; } } if (v > best) { best = v; s0 = s; side = q; } } }
-    const V0 = 104, sAt = (t) => s0 - 170 + V0 * t, P0 = at0(s0), at = (s, d, hh) => { const p = at0(s), a = dir(s), x = p[0] - Math.sin(a) * d * side, y = p[1] + Math.cos(a) * d * side; return [x, S.z(x, y) + hh, y]; }; S.at = [P0[0], P0[1]]; S.clearLine([at(s0 - 200, 50, 0)[0], at(s0 - 200, 50, 0)[2]], [at(s0 + 330, 50, 0)[0], at(s0 + 330, 50, 0)[2]], 34);
-    S.look = Object.assign({}, h < 5 || h > 20.5 ? NIGHT : h < 8 ? L.dawn : h < 17 ? L.day : L.dusk, h < 5 || h > 20.5 ? { sun: [150, 24], sky2: [200, 16] } : {});
-    const w = S.add(new Wagon(null, 0, 1, !!o.stage, { x: at0(sAt(0))[0], y: at0(sAt(0))[1], ang: dir(sAt(0)) })); Object.assign(w, { cab: !o.stage, coach: true, cargo: false, max: 0, body: o.body || w.body, hc: o.hc || w.hc, driver: o.driver || w.driver });
-    w.update = function (dt) { const s = sAt(Math.max(0, S.t)), p = at0(s); this.x = p[0]; this.y = p[1]; this.ang = dir(s); this.spd = V0; this.mv = V0 / 60; this.phase = (this.phase || 0) + dt * V0 * 0.15; this.trail(!this._f); this._f = true; };
-    S.shot(3.4, (t, u) => ({ eye: at(s0 + 120, 24, 8), at: at(sAt(S.t) + 8, 0, 13), fov: 40 - 4 * u, look: { dof: 0.35, focus: 120 } }));
-    S.shot(3.4, (t) => ({ eye: at(sAt(S.t) - 34 + t * 5, 62, 22), at: at(sAt(S.t) - 14 + t * 4, 0, 11), fov: 38, look: { dof: 0.3, focus: 66, shutter: 0.7 } }));
-    S.shot(3.8, (t, u) => { const e = at(sAt(6.8) + 30, 58, 30 + 6 * u), q = at(sAt(S.t) + 30, 0, 11); return { eye: e, at: q, fov: 33, look: { dof: 0.25, focus: 190 } }; });
-    if (o.name) S.card(7.2, 3.0, `<small>${escapeHtml(o.sub || '')}</small>${escapeHtml(o.name)}`, 'place');
-    S.amb = { wind: 0.10, crickets: h < 5 || h > 20 ? 0.05 : 0 }; for (let t = 0.2; t < 10; t += 0.36) S.cue(t, 'hoof_dirt', { vol: 0.34 * (t < 6.8 ? 1 : Math.max(0.3, 1 - (t - 6.8) / 5)) }); S.cue(1.2, 'horse_neigh', { vol: 0.16, rev: 0.6 });
-  });
-
   /* ================= bir kış sabahı ================= */
   Film.add('sonkis', (S, o) => {
     const H = o.at, F = fireStage(S, H, { out: 1 }), P = G.player; S.enter = 'game'; S.exit = 'game'; S.hour = 7.2; S.look = Object.assign({}, L.dawn, { sat: 0.66, sun: [112, 9], fogD: 1300 });

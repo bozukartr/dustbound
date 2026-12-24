@@ -295,7 +295,7 @@ const TaleSystems = {
     // kilise levhası, kasabada posta, eski istasyonda Edith
     if (t && day && !P.riding && this.taleMail(d, no)) return true;
     // tepedeki ışığa ilk bakış ve sıcak kül taleEnts'te kurulur; ateş başındaki yabancı: gece, yolda
-    if (no('yabanci') && d >= 2 && (h >= 20.5 || h < 3) && !b && !t && !P.passenger && !this.events.some(e => e.type === 'campfire' && !e.gone) && Math.random() < 0.02) return this.taleCampfire();
+    if (no('yabanci') && d >= 2 && (h >= 20.5 || h < 3) && !b && !t && !this.events.some(e => e.type === 'campfire' && !e.gone) && Math.random() < 0.02) return this.taleCampfire();
     // Reyes'in yarım kalan şarkısı
     if (no('sarkisi') && !no('reyes')) { const y = this.taleHauler(); if (y && y.ent && !y.ent.remove && !t && dist(y.ent.x, y.ent.y, P.x, P.y) < 150) return this.taleSong(y); }
     return false;
@@ -344,8 +344,9 @@ const TaleSystems = {
       case 'crime': this.taleSay('suc'); break;
       case 'horse': if (d) this.taleSay(taleBlack(d.look && d.look.col) ? 'karaAt' : 'at'); break;
       case 'horseDead': this.taleSay('kisrak'); break;
-      case 'train': this.taleSay('tren'); break;
-      case 'trainRide': if (T.tr.edith === undefined && this.day >= 3 && !T.end && this.taleFresh()) this.taleTalk('edith', { far: 1, delay: 4, names: { E: Tr('Yanındaki Kadın') }, done() { this.taleHit('edith'); this.taleNote('yer'); } }); break;
+      case 'train':   // trenden inince yanına bir kadın gelir (Edith); başka yolculukta Silas'ın cümlesi
+        if (T.tr.edith === undefined && this.day >= 3 && !T.end && this.taleFresh()) { const P = this.player, e = this.taleSpawn('edith', P.x + 20, P.y + 6, { ang: Math.PI }); e.leave = 1; this.taleTalk('edith', { e, delay: 1.6, names: { E: Tr('Yanındaki Kadın') }, done() { this.taleHit('edith'); this.taleNote('yer'); } }); } else this.taleSay('tren');
+        break;
       case 'brawlLost': this.taleSay('dayak'); break;
       case 'gambleLost': this.taleSay('kumar'); break;
       case 'song': this.taleSay('sarki'); break;
@@ -465,7 +466,7 @@ const TaleSystems = {
     const T = this.tale, P = this.player, g = this.taleGhost(); if (!g) return false; const d = dist(g.x, g.y, P.x, P.y); if (d > TALE.GHOST) return false;
     if (T.stone === undefined && T.silas !== 'öldü') this.taleSay('don', 1);
     const b = this.insideB; if (b && b.type === 'ruin' && b.rk === 'store' && T.tr.kutular === undefined && b.floor !== -1) { const e = this._tale.props.kinin; if (e && dist(e.x, e.y, P.x, P.y) < 40) { this.taleHit('kutular'); this.taleThink(Tr('Bu rafta toz yok. Kinin kutuları. Her birinde bir yıl yazıyor.')); return true; } }
-    const s = this.taleStone(); if (T.stone === undefined && !P.passenger && dist(s[0], s[1], P.x, P.y) < TALE.STONE) { this.taleFound(); return true; }
+    const s = this.taleStone(); if (T.stone === undefined && dist(s[0], s[1], P.x, P.y) < TALE.STONE) { this.taleFound(); return true; }
     if (T.stone === undefined && T.tr.yer === undefined && d < 900) { T.tr.yer = this.day; this.taleNote('yer'); }
     return false;
   },

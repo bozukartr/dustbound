@@ -902,7 +902,7 @@ const UI = {
       const ga = shown._qg >= 0 ? all[shown._qg] : null;
       const title = `<div class="prompt-title">${shown.label}</div>`;
       // Öğrenilen satırı gizlemek hedefi, düğmeleri ve menüdeki seçenekleri değiştirmez.
-      const urgent = shown.far || P.passenger || shown.urgent;
+      const urgent = shown.far || shown.urgent;
       const showE = a0 && (urgent || this.holdTarget || ga === a0 || !InteractionGuide.known(a0));
       const showW = w0 && (urgent || this.workTarget || ga === w0 || !InteractionGuide.known(w0));
       const showQ = qa && (urgent || shown._qq || !InteractionGuide.known(qa));
@@ -935,20 +935,6 @@ const UI = {
     if (P.rope && !shown) { lines.push(`<div class="prompt dim">${I.glyph('fire')}<span>${Tr('Kementi Bırak')}</span></div>`); tl.push(lines[lines.length - 1]); }
     if (P.aiming && P.isArmed && !P.deadeye && P.de > 12) lines.push(`<div class="prompt dim">${I.glyph('deadeye')}<span>${Tr('Odak')}</span></div>`);
     if (P.riding) lines.push(`<div class="prompt dim">${I.glyph('sprint')}<span>${P.riding.motor ? Tr('Hızlan') : Tr`Dörtnala`}</span></div>`);
-    // faytonda ve posta arabasında: kalan yol
-    const R = G.ride;
-    if (P.passenger && R) {
-      const left = Math.max(0, R.len - R.done) / CARRIAGE_SPD * MIN_PER_SEC;
-      lines.push(`<div class="prompt dim"><span>${left >= 60 ? Tr`Kalan yol: ~${Math.round(left / 6) / 10} sa` : Tr`Kalan yol: ~${Math.max(1, Math.round(left))} dk`}</span></div>`);
-      tl.push(lines[lines.length - 1]);
-    }
-    // trende: kalan yol (js/trainride.js)
-    const TRd = G.trainRide;
-    if (P.passenger && TRd) {
-      const left = (Math.max(0, TRd.line.len - TRd.tr.s) / TRAIN_RIDE.SPD + Math.max(0, TRd.tr.wait)) * MIN_PER_SEC;
-      lines.push(`<div class="prompt dim"><span>${left >= 60 ? Tr`Kalan yol: ~${Math.round(left / 6) / 10} sa` : Tr`Kalan yol: ~${Math.max(1, Math.round(left))} dk`}</span></div>`);
-      tl.push(lines[lines.length - 1]);
-    }
     const out = tch ? tl : lines, key = out.join('');
     if (this._pk !== key) { this._pk = key; this.el.prompts.innerHTML = key; }
     if (this._pn !== out.length) { this._pn = out.length; this.dangerFit(); }   // istem bloğu büyüdü ya da küçüldü: tehlike kartı sığıyor mu
@@ -2153,7 +2139,7 @@ const UI = {
   },
   toolHandsFree() {
     const P = G.player;
-    return !P.riding && !P.passenger && !P.carry && !P.rope && !P.mountAnim && !P.aiming && !P.deadeye && !P.dead && P.hp > 0;
+    return !P.riding && !P.carry && !P.rope && !P.mountAnim && !P.aiming && !P.deadeye && !P.dead && P.hp > 0;
   },
   useTool(id, drop) {
     const P = G.player;
@@ -3465,10 +3451,7 @@ const UI = {
           if (G.law.level > 0) { this.feed(Tr('Aranırken trene binemezsin!'), 'warn'); return; }
           if (!G.spend(pr)) return;
           this.closeAll();
-          // istasyonda bekleyen yolcu trenine biniş: tren rayda gerçekten yol alır; E basılı tutulunca kısa sinematikle
-          // varılır. Raylar bağlı değilse doğrudan sinematik
-          if (G.railRoute(here, t)) this.fade(() => G.trainStart(here, t), Tr`${t.n} trenine biniliyor...`);
-          else G.trainStart(here, t);
+          G.trainStart(here, t);   // yolculuğun filmi, sonra varış peronu (js/trainride.js)
         } };
       }),
     });
@@ -3485,13 +3468,12 @@ const UI = {
       build: () => dests.map(t => {
         const d = dist(here.cx, here.cy, t.cx, t.cy);
         const pr = G.stagePrice(here, t);
-        const hrs = Math.max(1, Math.round(d * 1.3 / CARRIAGE_SPD * MIN_PER_SEC / 60));
+        const hrs = Math.max(1, Math.round(G.stageMins(here, t) / 60));
         return { icon: '🐴', label: t.n + (G.visited.has(t.id) ? '' : Tr(' (yeni)')), right: Tr`${fmtMoney(pr)} • ${hrs} sa`, fn: () => {
           if (G.law.level > 0) { this.feed(Tr('Aranırken arabacı seni almaz!'), 'warn'); return; }
           if (!G.spend(pr)) return;
           this.closeAll();
-          // araba durakta bekler: yol gerçekten alınır, basılı tutulunca kısa sinematikle varılır (js/trainride.js)
-          this.fade(() => G.stageStart(here, t), Tr`${t.n} arabasına biniliyor...`);
+          G.stageStart(here, t);
         } };
       }),
       empty: Tr('Buradan kalkan bir sefer yok.'),
@@ -3651,6 +3633,7 @@ const UI = {
     it.push({ icon: Icons.glyph('talk', '#efe6d2'), label: Tr('Tezgâha Geç'), disabled: !!why, why, fn: () => G.counterStart(z, b) });
     const op = G.bizOpenAt(z);
     it.push({ icon: Icons.glyph('door', '#efe6d2'), label: op ? Tr('Dükkânı Kapat') : Tr('Dükkânı Aç'), right: op ? '' : Tr`açılış ${pad2(z.hrs[0])}:00`, fn: () => G.bizSet(z, !op) });
+    this.raiseItem(it, z);
     const dl = G.deliverables(b);
     if (dl.length) it.push({ icon: '📦', label: Tr`Mal Teslim Et (${dl.length})`, fn: () => G.deliverGoods(b) });
     if (G.insideB === b) {
@@ -3659,6 +3642,12 @@ const UI = {
     }
     return it;
   },
+  /* Dükkânın binasını bir seviye geliştir (js/devworld.js bizRaise) */
+  raiseItem(it, z) {
+    const I = G.bizRaiseInfo(z); if (!I) return;
+    it.push({ icon: Icons.glyph('hammer', '#efe6d2'), label: Tr('Binayı Geliştir') + ` <span class="dim">${Tr(BL_NAMES[I.lv])}</span>`, right: fmtMoney(I.price), disabled: !!I.why, why: I.why,
+      fn: () => this.confirm(Tr('Binayı Geliştir'), Tr`${I.b.name}: ${Tr(BL_NAMES[bLv(I.b)])} → ${Tr(BL_NAMES[I.lv])}. Müşteri +%5.`, () => { if (G.bizRaise(z)) this.closeAll(); }, Tr('Vazgeç'), Tr`Başlat (${fmtMoney(I.price)})`) });
+  },
   /* Kendi bankan: durum kartı, kâr, yönetim (js/tycoon.js) */
   bankItems(b, z) {
     const F = z.fin, T = MGR_TRAITS[z.mgr.trait], it = [];
@@ -3666,6 +3655,7 @@ const UI = {
     if (F.run) it.push({ icon: '💰', cls: 'danger', label: Tr`Paniği Durdur: Sermaye Ekle`, right: fmtMoney(F.run.need), disabled: G.player.money < F.run.need, why: Tr('Yeterli paran yok.'), fn: () => G.bankAdd(z, F.run.need) });
     it.push({ icon: '💵', label: Tr('Kârı Al'), right: fmtMoney(z.cash), disabled: z.cash < 0.01, why: Tr('Kasa boş.'), fn: () => G.bizCollect(z) });
     it.push({ icon: '🏦', label: Tr('Bankayı Yönet'), fn: () => this.openBankMgmt(z) });
+    this.raiseItem(it, z);
     it.push({ icon: '🏦', label: z.bank ? Tr('Kâr hesabına aktarılıyor (%10 kesinti)') : Tr('Kâr kasada birikiyor'), right: z.bank ? Tr('Açık') : Tr('Kapalı'), fn: () => { z.bank = !z.bank; } });
     it.push({ icon: '👤', label: Tr('Müdürü Değiştir'), right: fmtMoney(5), fn: () => this.confirm(Tr('Müdürü Değiştir'), Tr`${z.mgr.name} gönderilir, yerine yeni biri gelir.`, () => G.bizNewMgr(z)) });
     return it;

@@ -32,7 +32,7 @@ const MODERN_SKIP = new Set(['church', 'station', 'stable', 'barn', 'lighthouse'
    olmayan türlerde (ahır) gelişmiş gibi boyalı. Ekonomik: boyasız, yıpranmış tahta; gelişmiş: boyalı, beyaz pervazlı. */
 const typeSeed = (t) => { let n = 7; for (let i = 0; i < t.length; i++) n = (n * 31 + t.charCodeAt(i)) | 0; return n; };
 const bHash = (b, s) => b.tier ? hash2(typeSeed(b.type), TIER_KEYS.indexOf(b.tier) + 1, s) : hash2(b.x, b.y, s);
-const modernB = (b) => !b.ext && (richB(b) || (!b.tier && b.face === 3)) && !MODERN_SKIP.has(b.type);
+const modernB = (b) => !b.ext && (richB(b) || (!b.tier && b.face >= 3)) && !MODERN_SKIP.has(b.type);
 const ADV_PAINT = ['#d8ccb0', '#a8b4a0', '#9aa8b8', '#c8b078', '#b8a0a0', '#e0d8c8'], ADV_ROOF = ['#6a2e24', '#3e4a52', '#4a5a3a', '#5a3a2a'];
 /* Oyuncunun evinin dışı (js/homestead.js h.ext, binada b.ext): { w, h: boyut (karo = m), fa: cephe (HOME_FACADES), fc: rengi,
    ro: çatı (HOME_ROOFS), rc: rengi, tr: pervaz rengi, po: veranda (0 yok, 1 saçak, 2 veranda), worn: yıpranmış tahta }.
@@ -404,7 +404,7 @@ const IntDeco = (() => {
   }
   /* Binanın kaplama kaydını unut (oyuncu evinin halıları değişti, js/world.js refurnish): kayıtla birlikte pişmiş tuvali de */
   function forget(b) { for (const C of [cache, cacheUp, cacheCel]) { const st = C.get(b); if (st) { LRU.delete(st); C.delete(b); } } }
-  return { style, floor, wall, rug, rugAt, canvas, bake, sconces, rgb, forget };
+  return { tables: { STD, TIER, RICH }, style, floor, wall, rug, rugAt, canvas, bake, sconces, rgb, forget };
 })();
 
 /* Toplanabilir bitkilerin renkleri (sap, çiçek/meyve): bir kez kurulur, her karede yeniden yaratılmaz */

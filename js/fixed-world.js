@@ -133,6 +133,7 @@ const FixedWorld = (() => {
     w._ports=w.buildings.filter(b=>b.type==='docks' && b.harborPier);
     for(const b of w._ports)valid(int(b.harborPier.x,0,WW*TS-1)&&int(b.harborPier.y,0,WH*TS-1));
     mountSpans(w,p.spans);
+    RoadBed.mount(w,p.discoveries);   // rayla aynı çizgideki yollar rayın yanına alınır (js/roadbed.js)
     Bridges.mount(w);   // suyu geçen yollar ve raylar (js/bridges.js)
     indexSites(w,p.discoveries);
     DT.mount(w);   // salonların duvarına dart tahtası (js/darts.js)
@@ -186,7 +187,7 @@ const FixedWorld = (() => {
   }
   function available(g,s) {
     const w=g.world, P=g.player, state=g.mapProgress;
-    if (!P || P.riding || P.passenger || P.carry || !state || (s.requires && !state[s.requires]?.found)) return false;
+    if (!P || P.riding || P.carry || !state || (s.requires && !state[s.requires]?.found)) return false;
     const room=w.buildingAtPx(P.x,P.y);
     if(s.building ? room!==w.buildings[w.bid[s.y*WW+s.x]] || room.floor : !!room) return false;
     if (s.when!=='any' && (s.when==='night')!==!!g.isNight) return false;

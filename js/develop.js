@@ -84,7 +84,7 @@ const DevSystems = {
 
   /* ---------------- durum ---------------- */
   devInit() {
-    const D = this.dev = { y: START_YEAR, towns: {}, log: [], yr: {}, fresh: [], ops: [], face: {}, shut: {}, st: {}, lamps: {}, elec: {}, pend: [], nk: 0 };
+    const D = this.dev = { y: START_YEAR, towns: {}, log: [], yr: {}, fresh: [], ops: [], wip: {}, face: {}, shut: {}, st: {}, lamps: {}, elec: {}, pend: [], nk: 0 };
     for (const t of this.world.towns) { const S = D.towns[t.id] = { tier: this.devStartTier(t), prog: 0.2 + hash2(this.seed, this.devIdx(t), 3) * 0.4, ghost: false, g: 0 }; S.pk = this.devVit(S); }
     this._devF = null; this._devCamps = null;
     this.devMirror();
@@ -161,7 +161,7 @@ const DevSystems = {
     if (e.k === 'eco') return this.ecoStory(e, t);   // ekonomi haberleri (js/tycoon.js)
     let N, good;
     if (e.k === 'fate') { const f = this.devFates(t).find(o => o.id === e.v); N = f && f.def; good = f && f.g > 0; }
-    else { N = e.k === 'up' ? DEV_NEWS.up[e.v] : DEV_NEWS[e.k]; good = e.k === 'up' || e.k === 'revive' || e.k === 'open' || e.k === 'reopen'; }
+    else { N = e.k === 'up' ? DEV_NEWS.up[e.v] : DEV_NEWS[e.k]; good = e.k === 'up' || e.k === 'revive' || e.k === 'open' || e.k === 'reopen' || e.k === 'rise'; }
     if (!N) return null;
     // dükkân haberlerinde {b}: binanın türü (gazete başlığında büyük, metinde küçük harfle)
     const bn = BUILDINGS[e.v] ? BUILDINGS[e.v].n : '', lang = typeof I18N !== 'undefined' && I18N.lang === 'en' ? 'en' : 'tr';
@@ -202,7 +202,7 @@ const DevSystems = {
   /* ---------------- kayıt ---------------- */
   saveDev() {
     const D = this.dev;
-    return D ? { y: D.y, towns: D.towns, log: D.log, yr: D.yr, ops: D.ops, face: D.face, shut: Object.keys(D.shut), st: D.st, pend: D.pend, nk: D.nk, hs: D.hs } : null;
+    return D ? { y: D.y, towns: D.towns, log: D.log, yr: D.yr, ops: D.ops, face: D.face, shut: Object.keys(D.shut), st: D.st, wip: D.wip, pend: D.pend, nk: D.nk, hs: D.hs } : null;
   },
   loadDev(d) {
     this._devF = null; this._devCamps = null;

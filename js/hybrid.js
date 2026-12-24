@@ -2377,7 +2377,6 @@ const HY = (() => {
       if (e === P && P.rec) { nx += P.rec.x; ny += P.rec.y; }   // ateş edince geri tepme: Klasik'teki gibi bütün gövde
       fc.translate(nx - sdx, ny - sdy); sdx = nx; sdy = ny;
       if (e === P) {
-        if (P.passenger) continue;   // fayton yolcuyu kendisi çizer
         const D = Juice.playerDrop(P);
         if (D) {
           const p = Juice.diePose(P, D);

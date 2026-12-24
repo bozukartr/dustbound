@@ -56,6 +56,13 @@ module.exports = {
       });
       t.ok(!r.same, 'günde tek iz'); t.ok(/Oakes/.test(r.n), 'papaz', r.n); t.ok(/Hoş geldin Francis/.test(r.said[0]), 'yanlış isim', r.said); t.ok(r.said.includes('Kim?'), 'seçime göre yanıt', r.said); t.ok(r.nt.includes('oakes'), 'defterde');
     });
+    await t.step('trenden inince yanına Edith gelir ve konuşur', async () => {
+      const r = await p.evaluate(async () => {
+        TT.calm(); TT.at(12, Math.max(4, G.day + 1)); const h = TH.town('harlow'); TH.goto(h.station.door.x, h.station.door.y + 14); const had = G.tale.tr.edith; if (G.tk) G.taleTalkEnd(false); G.qEvent('train', h);
+        const e = G.ents.find(x => x.tale === 'edith'), key = G.tk && G.tk.key, near = e && Math.round(dist(e.x, e.y, G.player.x, G.player.y)); await TT.until(() => { if (G.tk && G.tk.ask) G.tk.ask[0].fn(); return G.tale.tr.edith !== undefined; }, 15000); return { had, key, near, hit: G.tale.tr.edith !== undefined, one: G.ents.filter(x => x.tale === 'edith' && !x.remove).length };
+      });
+      t.ok(r.had === undefined && r.key === 'edith' && r.near < 60 && r.one === 1, 'kadın peronda', r); t.ok(r.hit, 'konuşma biter, iz yazılır', r);
+    });
     await t.step('ikinci ateş, mektup ve tepedeki ışık', async () => {
       const r = await p.evaluate(async () => {
         TT.calm(); const q = TH.openSpot(24000, 20500, 140); TH.goto(q[0], q[1]); TT.at(6.5, G.day + 1); G.qEvent('sleep', 'camp'); const A = G.tale.ash; if (!A) return { A }; TH.goto(A.x + 14, A.y);

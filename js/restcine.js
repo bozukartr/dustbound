@@ -96,6 +96,7 @@ if (typeof Film !== 'undefined') (() => {
     const env = night ? Object.assign({}, L.night.env, { ambK: 0.17 }) : { sunCol: h < 7.6 || h > 17.4 ? [1.0, 0.70, 0.42] : [1.0, 0.90, 0.74], sunK: 1.05, ambK: 0.16, sky: [0.74, 0.76, 0.86], ground: [0.62, 0.50, 0.38], nightMul: 1, night: false };
     return Object.assign({}, base, ROOM, { env, sun, exposure: night ? 1.24 : 1.30 });
   }
+  Film.lightAt = lightAt;   // yolculuk filmi de aynı ışıkla (js/tripcine.js)
   Film.add('otur', (S, o) => {
     const s = o.s, P = G.player, W = G.world, b = s.b, k = s.k, look = Object.assign({}, P.lookNow ? P.lookNow() : P.look, { gun: false, backGun: false, hat: b && k !== 'salon' ? 'none' : (P.lookNow ? P.lookNow() : P.look).hat });
     const X = s.x, Y = s.y, ax = Math.cos(s.ang), ay = Math.sin(s.ang), rx = -ay, ry = ax, z = (b ? 0 : S.z(X, Y)), hm = o.h0 + (o.h1 - o.h0) * 0.55;

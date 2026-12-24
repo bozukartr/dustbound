@@ -444,7 +444,7 @@ const Debug = {
       this.set('dyr', `${Tr('suç')} ${Y.crime || 0} • ${Tr('temizlenen kamp')} ${Y.camp || 0} • ${Tr('teslim')} ${Y.bounty || 0} <i>${Tr('çevredeki kamp')} ${G.devCamps(t)}</i>`);
       this.set('dfate', G.devFates(t).map(f => `${f.id} ${f.y}`).join(', ') || '—');
       // görünür gelişim: yeni ve kapalı binalar, sokak düzeyi, yeni lambalar, nüfus, uygulanmayı bekleyen yıllar
-      const fc = [0, 0, 0, 0]; for (const b of t.buildings) fc[b.face === undefined ? 1 : b.face]++;
+      const fc = [0, 0, 0, 0, 0, 0]; for (const b of t.buildings) fc[bLv(b)]++;
       this.set('dphys', `${Tr('yeni bina')} ${G.devBuilt(t)} • ${Tr('kapalı')} ${G.devShutN(t)} • ${Tr('sokak')} ${[Tr('toprak'), Tr('çakıl'), Tr('arnavut kaldırımı'), Tr('asfalt')][G.devStreetLv(t)]} • ${Tr('lamba')} +${G.dev.lamps[t.id] || 0} • ${Tr('nüfus')} ${G.devPop(t)} <i>${Tr('cephe')} ${fc.join('/')} • ${Tr('bekleyen')} ${G.dev.pend.filter(p => p[0] === t.id).length}</i>`);
     }
     const tb = this.el.querySelector('#dbg-res');

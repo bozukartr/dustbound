@@ -66,7 +66,7 @@ const G = {
     this.playtime = 0; this.autoT = 0; this.posse = null; this.pokerTables = {}; this.homes = []; this.homeSeq = 0; this.hsale = null; this.homePreview = null; this.hitStopT = 0; Juice.reset();
     this.dmgLog = []; this.deathInfo = null;   // ölüm ekranının son anlar dökümü
     this.upB = null; this.hotelRent = this.bathRent = this.bath = this.stairGlow = null;   // otelin üst katı (oyuncu oradaysa), kiralık oda
-    this.estate = null; this.club = null; this.carriage = null; this.coach = null; this.ride = null; this.trainRide = null; this._serv = null; this._manB = null; this._estIn = null;   // malikane, kulüp, özel fayton
+    this.estate = null; this.club = null; this.carriage = null; this.coach = null; this._serv = null; this._manB = null; this._estIn = null;   // malikane, kulüp, özel fayton
     this.dev = null; this._devF = null; this._devCamps = null; this._devB = null; this._bq = null;   // kasabaların gelişimi (js/develop.js, js/devworld.js)
     this.tycoon = null; this._sec = null;   // tekelleşme (js/tycoon.js)
     this.infl = null;   // nüfuz (js/influence.js)
@@ -418,7 +418,6 @@ const G = {
       profile: this.profile,
       player: { x: sat ? sat.x0 : P.x, y: sat ? sat.y0 : P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: P.riding ? (P.riding.kind === 'wagon' ? 2 : 1) : 0 },
       horse: h ? { breed: h.breed, name: h.name, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead, shod: h.shod } : null,
-      train: this.trainSave(), ride: this.rideSave(),   // trenle, posta arabasıyla ya da faytonla yolculuk sürüyorsa (js/trainride.js, js/estate.js): yüklenince kaldığı yerden
       weather: this.weather, loads: [this.heatLoad || 0, this.coldLoad || 0], law: this.law, honor: this.honor, bank: this.bank, scars: this.scars, stats: this.stats, skills: this.skills, achieved: this.achieved,
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
       woodlots: [...this.woodlots],
@@ -801,7 +800,7 @@ const G = {
       if ((this.autoT += dt) > 240 && this.law.level === 0) { this.autoT = 0; this.saveGame(true); }
     }
     // Respawn or scripted relocation must leave the boat behind.
-    if (this.skiff?.aboard && (P.riding || P.passenger || dist2(P.x,P.y,this.skiff.x,this.skiff.y) > 4)) this.skiff.aboard = false;
+    if (this.skiff?.aboard && (P.riding || dist2(P.x,P.y,this.skiff.x,this.skiff.y) > 4)) this.skiff.aboard = false;
     if (this.state === 'play' && !this.binoc && !this.homeEdit) P.update(sdt);
     this.uno = (this.uno || 0) + 1;   // güncelleme sayacı: seyrek düşünen canlıların sırası (kare çizilmeden ilerleyen adımlarda da döner)
     for (const e of this.ents) {
@@ -836,7 +835,7 @@ const G = {
     this.updateProjectiles(sdt);
     this.ambientLife(sdt);
     for (const tr of this.trains) tr.update(sdt);
-    this.trainTick(sdt);   // trenle yolculuk (js/trainride.js): yolcunun yeri, varış
+    this.trainTick(sdt);   // yolcusunu bırakan tren (js/trainride.js)
     // demiryolu: tehlike koridorları (herkes yaklaşan trenden kaçınır), raya girmiş araba kenara itilir
     this.railTick();
     for (const tr of this.trains) this.trainShove(tr);
@@ -1018,7 +1017,7 @@ const G = {
     if (I.pressed('quick')) this.quickUse();
     // Çarkı yeniden açmadan eldeki aleti yeni hedefte kullan.
     if (P.heldTool && I.pressed('fire') && !this.uiBlocksMove && !this.binoc &&
-        !UI.workTarget && !UI.holdTarget && !P.carry && !P.act && !P.rise && !P.passenger && !P.mountAnim) {
+        !UI.workTarget && !UI.holdTarget && !P.carry && !P.act && !P.rise && !P.mountAnim) {
       UI.useTool(P.heldTool);
       return;
     }

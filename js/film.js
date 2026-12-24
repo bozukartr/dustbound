@@ -305,6 +305,7 @@ const Film = (() => {
     S.ring = el.skip.querySelector('.p');
     document.body.classList.add('film');
     void el.d.offsetWidth; el.d.classList.add('bars'); if (S.dim) { el.black.style.transition = 'opacity 0.5s ease-in-out'; el.black.style.opacity = 1; }
+    else if (S.wait && S.enter === 'game') { el.black.style.transition = 'opacity 1.8s ease-in-out'; el.black.style.opacity = S.wait; }   // S.wait: hazırlık sürerken oyunun donan karesi hafifçe kararır, film oradan açılır
     S.p = new Promise((res) => { S.done = res; });
     hookInput(S);
     /* sesler: satırların kayıtları önceden yüklenir, süreleri ve şiddet zarfları (ağız) hazır olur */
@@ -377,7 +378,7 @@ const Film = (() => {
     try { G.world.setSeason(G.season); D3.state.la = null; D3.state.cam.ok = false; G.cam.x = P.x; G.cam.y = P.y; G.cam.qx = undefined; G.state = 'play'; for (let i = 0; i < 2; i++) G.render(1 / 60); } catch (e) { console.warn(e); } finally { G.state = st; }
   }
   function begin(S) {   // S.gl: film bitince oyunun ışığı (kamera inerken ona yumuşar)
-    const F = FR(); S.phase = 'play'; el.black.style.transition = 'none'; try { const c0 = G.clock; if (S.endHour !== undefined) setHour(S.endHour); S.gl = D3.gameLight(G); G.clock = c0; } catch (e) {} S.restore = keepState(); S.pi = 0; S.swap = D3.swapStream(stores.get(keyOf(S.places[0]))); G.ents = S.ents; S.hour0 = null;
+    const F = FR(); S.phase = 'play'; if (S.wait && S.enter === 'game') S.k0 = +getComputedStyle(el.black).opacity || 0; el.black.style.transition = 'none'; try { const c0 = G.clock; if (S.endHour !== undefined) setHour(S.endHour); S.gl = D3.gameLight(G); G.clock = c0; } catch (e) {} S.restore = keepState(); S.pi = 0; S.swap = D3.swapStream(stores.get(keyOf(S.places[0]))); G.ents = S.ents; S.hour0 = null;
     F.on = true; F.budget = 1e9; F.xl = []; F.extra = []; F.shFix = false; F.inB = S.inB || null; F.resetHistory();
     if (F.nature) { F.nature.on = !!F.q.trees; F.nature.lod = S.lod || [S.at]; }
     weather(S, S.wx); setHour(S.hour);
@@ -446,7 +447,7 @@ const Film = (() => {
     S.real += dt; const F = FR();
     try {
       if (S.phase === 'prep') {
-        const ms = S.enter === 'black' ? 60 : 24, ok = buildAll(S, ms) && primeAll(S, ms), rdy = F.ready();
+        const ms = S.enter === 'black' || S.wait ? 60 : 24, ok = buildAll(S, ms) && primeAll(S, ms), rdy = F.ready();
         if ((ok && rdy && S.voReady && S.real > (S.enter === 'game' ? 0.7 : S.dim ? 0.6 : 0.2)) || S.real > 14) { buildAll(S, 1e9); F.compile(); if (G.state !== 'play') dry(); begin(S); } else return;
       }
       if (S.phase === 'play') {
@@ -479,7 +480,7 @@ const Film = (() => {
     const inD = S.enter === 'game' ? 0.9 : 0.01; el.a.style.opacity = ease(S.t / inD).toFixed(3);
     if (S.cross) { S.cross.t += dt; const k = 1 - ease(S.cross.t / S.cross.d); el.b.style.opacity = k.toFixed(3); if (k <= 0) S.cross = null; }
     // kararma: başta ve sonda, 'dip' kesmelerinde, sahnenin istediği yerde (S.black(t))
-    let k = 0; if (S.enter === 'black') k = Math.max(k, 1 - ease(S.t / (S.fadeIn || 1.6))); if (S.exit === 'black') k = Math.max(k, ease((S.t - S.total + (S.fadeOut || 1.4)) / (S.fadeOut || 1.4)));
+    let k = S.k0 ? S.k0 * (1 - ease(S.t / inD)) : 0; if (S.enter === 'black') k = Math.max(k, 1 - ease(S.t / (S.fadeIn || 1.6))); if (S.exit === 'black') k = Math.max(k, ease((S.t - S.total + (S.fadeOut || 1.4)) / (S.fadeOut || 1.4)));
     for (let i = 1; i < S.shots.length; i++) if (S.shots[i].cut === 'dip') { const a = Math.abs(S.t - S.shots[i].t0), d = S.shots[i].dipD || 0.6; k = Math.max(k, 1 - ease(a / d)); }
     if (S.black) k = Math.max(k, S.black.call(S, S.t)); if (S.skipK) k = Math.max(k, S.skipK);
     if (Math.abs(k - S.blk) > 0.002 || k === 0 || k === 1) { S.blk = k; el.black.style.opacity = k.toFixed(3); }

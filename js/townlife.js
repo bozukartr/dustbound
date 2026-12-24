@@ -590,7 +590,7 @@ class Wagon extends Ent {
   }
   update(dt) {
     if (this.hauler) { G.haulSync(this, dt); return; }
-    if (this.coach) { if (!this.passenger) { this.spd = 0; this.mv = 0; this.trail(); } return; }   // özel fayton: yolculukta G.rideTick sürer
+    if (this.coach) { this.spd = 0; this.mv = 0; this.trail(); return; }   // özel fayton ve durakta bekleyen posta arabası
     if (this.motor) this.motorFx(dt);
     if (this.rider) {
       // oyuncu sürüyor: hareketi binicilik sistemi yapar, gövde arkadan izler
@@ -741,11 +741,10 @@ class Wagon extends Ent {
       ctx.fillRect(-2.5, -1, 5, 2); ctx.restore();
     }
     if (this.cab) {
-      // fayton: koyu gövde, arkada katlanır körük, önde sürücü yeri ve fenerler; yolcu taşırken körük arkaya katlıdır
+      // fayton: koyu gövde, arkada katlanır körük, önde sürücü yeri ve fenerler
       ctx.fillStyle = this.body; ctx.fillRect(-9, -5, 16, 10);
       ctx.fillStyle = shadeHex(this.body, 0.25); ctx.fillRect(-9, -5, 16, 1.4);
-      if (this.passenger) { ctx.fillStyle = '#5a2a24'; ctx.fillRect(-6.5, -4, 5.5, 8); ctx.fillStyle = '#16120e'; ctx.fillRect(-10.5, -5, 3, 10); ctx.fillStyle = '#2c241e'; ctx.fillRect(-10.5, -5, 1, 10); }
-      else { ctx.fillStyle = '#16120e'; ctx.beginPath(); ctx.ellipse(-4.5, 0, 5, 5.2, 0, 0, TAU); ctx.fill(); }
+      ctx.fillStyle = '#16120e'; ctx.beginPath(); ctx.ellipse(-4.5, 0, 5, 5.2, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = '#2c241e'; ctx.fillRect(-9, -4.2, 4.5, 8.4);
       ctx.fillStyle = shadeHex(this.body, -0.2); ctx.fillRect(1, -4, 5, 8);
       ctx.fillStyle = '#c8a040'; ctx.fillRect(6.2, -5.2, 1.2, 1.4); ctx.fillRect(6.2, 3.8, 1.2, 1.4);
@@ -776,7 +775,6 @@ class Wagon extends Ent {
     for (const k of [-1, 1]) Spr.horse(ctx, this.x - s * k * WAGON_TEAM, this.y + c * k * WAGON_TEAM, this.ang, { col: this.hc[k < 0 ? 0 : 1], mane: '#1a1410' }, { phase: this.phase + (k > 0 ? 1.5 : 0), mv: this.mv });
     // sürücü önde oturur (oyuncu sürüyorsa oyuncu)
     const st = this.seat, P = G.player;
-    if (this.passenger === P && !this.stage) Spr.human(ctx, this.bx - Math.cos(this.bang) * 3 * WAGON_K, this.by - Math.sin(this.bang) * 3 * WAGON_K, this.bang, P.lookNow(), { riding: true });   // yolcu arka koltukta
     if (this.rider === P && !P.mountAnim) { Spr.human(ctx, st.x, st.y, P.aiming || P.rsAim ? P.ang : this.bang, P.lookNow(), { riding: true, aim: P.aiming, wk: P.aimKind(), draw: P.draw_ }); if (P.aiming) Juice.throwOver(ctx, st.x, st.y, P.ang, P.aimKind(), P.swing, P.lookNow().skin); }
     else if (this.driver) Spr.human(ctx, st.x, st.y, this.bang, this.driver.look, { riding: true });
   }
@@ -1582,7 +1580,7 @@ const TownLifeSystems = {
     // yol olayları (js/roadevents.js): kaçıranların arabası (kasada bağlı yolcu), doğrultulan yük arabası
     const ra = w.kidnap ? this.kidWagonActs(w) : w.wreck ? this.wrWagonActs(w) : null;
     if (ra) { if (ra.length) add(w.kidnap ? w.bx : w.x, w.kidnap ? w.by : w.y, w.kidnap ? Tr('Kaçırılan Yolcu') : w.name, ra, w.kidnap ? 6 : 3); return; }   // kasadaki yolcu önce gelir (yakındaki ceset ve atlardan)
-    if (w.coach) { if (!w.passenger && !w.hired) add(w.x, w.y, w.name, this.coachActions(w), 3); return; }
+    if (w.coach) { if (!w.hired) add(w.x, w.y, w.name, this.coachActions(w), 3); return; }
     const nb = dist2(P.x, P.y, w.bx, w.by) < dist2(P.x, P.y, w.x, w.y), ax = nb ? w.bx : w.x, ay = nb ? w.by : w.y;   // arkasından da (gövdeye yakınsan gövdede)
     if (w.mine) { add(ax, ay, w.name, this.myWagonActions(w), 3); return; }
     if (w.hauler) { this.haulerActions(w, add); return; }

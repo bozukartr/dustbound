@@ -157,7 +157,7 @@ const NpcActs = {
       return true;
     }
     // eşkin ya da dörtnala geçen atlıya, faytondaki yolcuya selam verilmez (karşılık veremez)
-    if (d2 > 55 * 55 || d2 < 10 * 10 || e.talk || e.state === 'sit' || P.masked || P.passenger || (P.riding && P.riding.spd > 80)) return false;
+    if (d2 > 55 * 55 || d2 < 10 * 10 || e.talk || e.state === 'sit' || P.masked || (P.riding && P.riding.spd > 80)) return false;
     const m = this.mem(r);
     if (m.hiDay === this.day || this.opOf(r) <= -30 || (this.hiT || 0) > this.t) return false;
     const k = { jolly: 0.55, grumpy: 0.12, shy: 0.18, gossip: 0.45, pious: 0.4, plain: 0.3 }[this.moodOf(r)] || 0.3;

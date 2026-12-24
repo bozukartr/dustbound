@@ -27,8 +27,9 @@
     post: [['plank', '#7a5a3a'], ['paper', '#5a6a70']], warehouse: [['plank', '#7a6a50'], ['plankv', '#6a5a48']], cantina: [['hex', '#9e5a3c'], ['plaster', '#d8b888']],
     hotel: [['plank', '#7a5434'], ['paper', '#6a4a3a']], ruin: [['plank', '#5a4834'], ['plankv', '#5e4e3e']],
   };
-  const FLOORMAT = { plank: MAT.FLOOR, straw: MAT.STRAW, checker: MAT.CHECK, hex: MAT.CHECK, brick: MAT.STONE, stone: MAT.STONE, parquet: MAT.FLOOR, ttile: MAT.CHECK, wide: MAT.FLOOR };
-  const WALLMAT = { paper: MAT.PAPER, plaster: MAT.PLASTER, plankv: MAT.PLANKV, log: MAT.LOG, brick: MAT.BRICK, stripe: MAT.PAPER, damask: MAT.PAPER, panel: MAT.PLANKV };
+  const lum = (h) => { const c = C(h); return c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; };
+  const FLOORMAT = { marble: MAT.CHECK, plank: MAT.FLOOR, straw: MAT.STRAW, checker: MAT.CHECK, hex: MAT.CHECK, brick: MAT.STONE, stone: MAT.STONE, parquet: MAT.FLOOR, ttile: MAT.CHECK, wide: MAT.FLOOR };
+  const WALLMAT = { tile: MAT.PLASTER, paper: MAT.PAPER, plaster: MAT.PLASTER, plankv: MAT.PLANKV, log: MAT.LOG, brick: MAT.BRICK, stripe: MAT.PAPER, damask: MAT.PAPER, panel: MAT.PLANKV };
   // yalancı cepheli dükkânlar (geri kalanlar beşik çatılı)
   const GABLE = new Set(['house', 'church', 'stable', 'barn', 'cabin', 'ranch', 'hs_shack', 'hs_cabin', 'hs_house', 'property', 'ruin', 'hermit', 'mill', 'lumber', 'warehouse', 'docks', 'mine']);
   const GABLE_Z = new Set(['church', 'stable', 'barn', 'mill']);   // alınlığı sokağa bakan
@@ -189,15 +190,15 @@
     if(b.depth) return underground(b,m,X0,Z0,rng);
     if(type==='mineentrance') return portal(b,m,X0,Z0,rng);
     const gable = GABLE.has(type), gz = GABLE_Z.has(type);
-    const Hw = wallH(b);
-    const HX = b.ext;   // oyuncunun tasarladığı ev: cephe ve çatı malzemesi, renkleri, pervaz, veranda
-    const wallC = C(HX ? HX.fc : d.wall || '#8a6a48'), roofC = C(HX ? HX.rc : d.roof || '#4a3424'), trim = HX ? C(HX.tr) : mixc(wallC, C('#e8dcc0'), 0.55);
-    const extMat = HX ? EXT_MAT[HX.fa] || MAT.PLANKH : d.brick ? MAT.BRICK : LOGW.has(type) ? MAT.LOG : type === 'stable' || type === 'barn' ? MAT.PLANKV : type === 'church' || type === 'doctor' ? MAT.PLASTER : MAT.PLANKH;
+    const HX = b.ext, LK = typeof BLook !== 'undefined' ? BLook.of(b) : null;   // oyuncunun tasarladığı ev: cephe ve çatı malzemesi, renkleri, pervaz, veranda; öbür binalarda seviyenin görünüşü (js/bldlook.js)
+    const Hw = (LK && LK.Hw) || wallH(b);
+    const wallC = C(HX ? HX.fc : LK ? LK.wall : d.wall || '#8a6a48'), roofC = C(HX ? HX.rc : LK ? LK.roof : d.roof || '#4a3424'), trim = HX ? C(HX.tr) : LK && LK.trim ? C(LK.trim) : mixc(wallC, C('#e8dcc0'), 0.55);
+    const extMat = HX ? EXT_MAT[HX.fa] || MAT.PLANKH : LK && LK.mat ? LK.mat : d.brick ? MAT.BRICK : LOGW.has(type) ? MAT.LOG : type === 'stable' || type === 'barn' ? MAT.PLANKV : type === 'church' || type === 'doctor' ? MAT.PLASTER : MAT.PLANKH;
     const roofMat = HX ? ROOF_MAT[HX.ro] || MAT.SHINGLE : MAT.SHINGLE;
-    const S = STD[type] || [['plank', '#7a5a3a'], ['paper', '#8a7058']];
+    const S = (LK && b.enter && b.floor !== -1 && BLook.inside(b, LK.lv)) || STD[type] || [['plank', '#7a5a3a'], ['paper', '#8a7058']];
     const enter = b.enter, cel = enter && b.floor === -1;   // harabenin mahzeni (js/ruins.js): taş döşeme ve duvar, kapı ve pencere yok
     const spa = cel && type === 'hotel';   // otelin bodrumu: banyolar (js/world.js HOTEL_DOWN); taş döşeme, badanalı duvar
-    const flMat = cel ? MAT.STONE : FLOORMAT[S[0][0]] || MAT.FLOOR, flC = cel ? C(spa ? '#7a746a' : '#4e4842') : C(S[0][1]);
+    const flMat = cel ? MAT.STONE : FLOORMAT[S[0][0]] || MAT.FLOOR, flC = cel ? C(spa ? '#7a746a' : '#4e4842') : C(S[0][0] === 'checker' && S[0][2] && lum(S[0][2]) > lum(S[0][1]) ? S[0][2] : S[0][1]);
     const inMat = spa ? MAT.PLASTER : cel ? MAT.STONE : WALLMAT[S[1][0]] || MAT.PAPER, inC = cel ? C(spa ? '#a39a88' : '#625a52') : C(S[1][1]);
     const capC = shade(wallC, -0.55);
     // temel ve iç döşeme
@@ -237,7 +238,9 @@
     const UPP = enter && typeof upPlan === 'function' ? upPlan(b) : null, up = !!UPP && b.floor === 1, FH = up ? STAIR.H : 0;
     const ops = cel ? [] : [{ u0: dx - DW, u1: dx + DW, y0: 0, y1: DH, door: true }];
     const WY0 = 11, WY1 = 25, WW2 = 5;
-    if (!cel) for (const cx of wins) { ops.push({ u0: cx - WW2, u1: cx + WW2, y0: WY0, y1: WY1 }); if (d.tall) ops.push({ u0: cx - WW2, u1: cx + WW2, y0: 33, y1: 45 }); }
+    const shopW = LK && LK.stone && !LK.house;   // tuğla dükkânda geniş vitrin
+    if (!cel) for (const cx of wins) { const w = shopW ? Math.min(8, Math.abs(cx - dx) - DW - 2.4) : WW2; ops.push({ u0: cx - w, u1: cx + w, y0: shopW ? 7 : WY0, y1: WY1 }); }
+    if (!cel) for (let s = 1; s < (LK ? LK.st : d.tall ? 2 : 1); s++) for (let k = 0; k < nWin; k++) { const cx = X0 + (k + 0.5) * Wd / nWin; if (!LK || LK.lv < 3 ? wins.includes(cx) : true) ops.push({ u0: cx - WW2, u1: cx + WW2, y0: 14 + 19 * s, y1: 26 + 19 * s }); }
     const cuts = [X0, X1];
     for (const o of ops) cuts.push(o.u0, o.u1);
     cuts.sort((a, c) => a - c);
@@ -283,10 +286,10 @@
     const pTop = Math.min(Hw - 1, type === 'stable' ? DH + 5 : 34), pPH = pTop - (deep ? 3 : 2), pAD = deep ? 7.5 : 6.5;   // saçağın üst kenarı, ucu, derinliği
     m.set({ mat: MAT.FLOOR, flags: 0, param: 0 });
     m.box(X0 + Wd / 2, 0.45, Z1 + 8, Wd / 2, 0.45, 8, C(b.modern ? '#a89c88' : '#86663f'));
-    if (porch) {
+    if (porch && (!LK || LK.awn === 'roof')) {
       // dar saçak: kapı ve pencerelerin üstünde kalır (yukarıdan bakışta cepheyi örtmez); uçlarda ince direk
       const top = pTop, PH = pPH, AD = pAD;
-      const posts = deep ? Math.max(3, Math.round(b.w / 3) + 1) : b.w >= 10 ? 3 : 2, postC = deep ? trim : C('#4a3422');
+      const posts = deep ? Math.max(3, Math.round(b.w / 3) + 1) : b.w >= 10 ? 3 : 2, postC = deep || (LK && LK.lv >= 2) ? trim : C('#4a3422');
       for (let i = 0; i < posts; i++) {
         const x = X0 + 1.5 + i * (Wd - 3) / (posts - 1);
         m.set({ mat: MAT.SOLID, flags: F.HIDECUT, param: SIDE.s });
@@ -380,7 +383,7 @@
       // Yeri eğik kameradan görünür olmalı: yalancı cephede saçağın üstünde; alınlığı sokağa bakan yapıda alınlıkta, saçağın
       // üstünde; çatısı sokağa eğik yapıda duvarın üst kısmı saçakların arasında kaldığından veranda saçağının ucunda durur.
       // Levha uzun yazıya göre genişler (cepheden, alınlıkta alınlığın o yükseklikteki genişliğinden taşmadan)
-      const sc = b.modern ? C('#1e2a24') : C(d.sign), sx = X0 + Wd / 2, sh = 6;
+      const rich = b.modern || (LK && LK.stone), sc = rich ? C('#1e2a24') : C(d.sign), sx = X0 + Wd / 2, sh = 6;
       const txt = typeof SIGN_TEXT === 'undefined' ? '' : signOf(b);
       const R = txt ? signRuns(txt) : null, need = R && R.runs.length ? (R.x1 - R.x0) / 2 + 4 : 0;
       let sy, sz = Z1, sw, cap = Wd / 2 - 2;
@@ -390,10 +393,11 @@
       else { sw = Math.min(Wd * 0.34, 32); sy = Hw - 7; }
       sw = Math.min(Math.max(sw, need), Math.max(sw, cap));
       m.set({ mat: MAT.SOLID, flags: F.HIDECUT, param: SIDE.s });
-      m.box(sx, sy, sz + 0.5, sw, sh, 0.45, b.modern ? C('#c8a850') : mixc(sc, C('#3a2a1a'), 0.15));
+      m.box(sx, sy, sz + 0.5, sw, sh, 0.45, rich ? C('#c8a850') : mixc(sc, C('#3a2a1a'), 0.15));
       m.box(sx, sy, sz + 0.75, sw - 1, sh - 1, 0.35, sc);
-      if (txt && signText(m, txt, sx, sy, sz + 1.16, sw - 1, sh - 1, b.modern ? C('#ead490') : C('#1a120c'))) { signTxt = txt; signBox = [sy, sz - Z1, sw]; }
+      if (txt && signText(m, txt, sx, sy, sz + 1.16, sw - 1, sh - 1, rich ? C('#ead490') : C('#1a120c'))) { signTxt = txt; signBox = [sy, sz - Z1, sw]; }
     }
+    if (LK && !cel) BLook.extras(m, b, LK, { X0, X1, Z0, Z1, Hw, dx, DW, DH, gable, gz, trim, wallC, roofC, porch, wins: ops.filter(o => !o.door).map(o => ({ cx: (o.u0 + o.u1) / 2, hw: (o.u1 - o.u0) / 2, y0: o.y0, y1: o.y1 })) });
     // baca: ocaklı yapıda arka duvarda (duman bu tepeden çıkar)
     const extra = {};
     if (signTxt) { extra.sign = signTxt; extra.signBox = signBox; }   // tabelaya işlenen yazı; levhanın yüksekliği, cepheden uzaklığı, yarım genişliği
@@ -1170,6 +1174,7 @@
      ve taş döşeli sokaklar da sayılır: duvar dibinde ve köprü başında yol daralmaz */
   const ROADK = (() => { const k = []; let s = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const w = Math.exp(-(i * i + j * j) / (2 * 0.85 * 0.85)); k.push([i, j, w]); s += w; } return k.map(([i, j, w]) => [i, j, w / s]); })();
   const ROADT = new Uint8Array(64); for (const t of [T.ROAD, T.TOWN, T.GRAVEL, T.COBBLE, T.PAVE, T.ASPHALT, T.BRIDGE, T.PLANK]) ROADT[t] = 1;
+  const STONET = new Uint8Array(64); for (const t of [T.GRAVEL, T.COBBLE, T.PAVE, T.ASPHALT]) STONET[t] = 1;
   function roadField(W, gx, gy) {
     if (gx < 2 || gy < 2 || gx >= WW - 2 || gy >= WH - 2) return 0;
     const TL = W.tile, F = W.flags; let s = 0, any = 0;
@@ -1184,7 +1189,11 @@
       if (t === T.BRIDGE && W._brg && W._brg.M.has(gy * WW + gx)) t = T.WATER;   // köprünün altından su akar (js/bridges.js)
       // kışın kar miktarı (oyunun snowyTile kuralı: karonun kendi payıyla 0.25 üstü karlı); suda kar yok
       const sn = ib && W.season === 3 && !isWaterT(t) ? Math.max(0, Math.min(1, W.snowAmt(gy * WW + gx, (hash2(gx, gy, 71) - 0.5) * 0.8))) : 0;
-      bytes[o] = t; bytes[o + 1] = Math.round(sn * 255); bytes[o + 2] = isWaterT(t) ? Math.round(255 * W.waterTone(gx, gy)) : 0; bytes[o + 3] = ib ? Math.round(255 * roadField(W, gx, gy)) : 0;
+      // gölgelendirici sınırdan uzak karoyu tek okumayla geçsin: +32 komşusu başka türden, +64 yakınında döşenmiş zemin
+      let fl = 0;
+      if (gx > 0 && gy > 0 && gx < WW - 1 && gy < WH - 1) for (let j = -1; j <= 1; j++) for (let i = -1, n = (gy + j) * WW + gx - 1; i <= 1; i++, n++) { const u = W.tile[n]; if (u !== t) { fl |= 32; if (STONET[u]) fl |= 64; } }
+      if (fl && STONET[t]) fl |= 64;
+      bytes[o] = t + fl; bytes[o + 1] = Math.round(sn * 255); bytes[o + 2] = isWaterT(t) ? Math.round(255 * W.waterTone(gx, gy)) : 0; bytes[o + 3] = ib ? Math.round(255 * roadField(W, gx, gy)) : 0;
     }
   }
   // karo türlerinin taban rengi: oyunun doğal tonu (TONE_NAT), yoksa TINFO rengi
@@ -1211,7 +1220,7 @@
      iki yanda RAIL_GAUGE uzakta çelik ray (çizginin ortalama normaline göre kaydırılmış noktalar arasında); ölçüler
      trenle büyür (TRAIN_K, js/data.js). Traversler yarı gömülü.
      Travers ve ray dilimi, orta noktası [x0, x1) × [z0, z1) içindeyse bu parçaya girer (komşu parçalarla çakışmaz). */
-  const TS_RAIL = 4 * TRAIN_K;
+  const TS_RAIL = 4 * TRAIN_K, UP = [0, 1, 0];
   function railMesh(m, r, x0, z0, x1, z1, OX, OZ, W = null) {
     const tie = C('#4a3522'), tieTop = C('#5a4430'), steel = C('#6e6e72'), steelTop = C('#b4b4b8');
     const own = (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1;
@@ -1222,6 +1231,18 @@
       m.box(0, 0, 0, hl, hh, hw, col, { top, skip: ['bottom'] });
       m.pop();
     };
+    // yatak: çizgi boyunca kırma taş şerit; ortası hafif yüksek, kıyısı gölgelendiricide dağılır (renk: 0 kenar, 1 orta)
+    m.set({ mat: MAT.BALLAST, flags: F.NOSHADOW, param: 0, wind: 0, bone: 0 });
+    const BW = RAIL_TIE + 7, side = (i, s) => {
+      const p = r[i], a = r[Math.max(0, i - 1)], b = r[Math.min(r.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      return [p[0] - OX - (b[1] - a[1]) / l * BW * s, s ? 0.08 : 0.34, p[1] - OZ + (b[0] - a[0]) / l * BW * s];
+    }, MIDC = [1, 0, 0], EDGC = [0, 0, 0];
+    for (let i = 1; i < r.length; i++) {
+      const A = r[i - 1], B = r[i];
+      if (!own((A[0] + B[0]) / 2, (A[1] + B[1]) / 2) || rz(A[0], A[1]) > 0.3 || rz(B[0], B[1]) > 0.3) continue;
+      const a = side(i - 1, 0), b = side(i, 0);
+      for (const s of [-1, 1]) { const c = side(i - 1, s), d = side(i, s); m.tri(a, b, d, UP, UP, UP, MIDC, MIDC, EDGC); m.tri(a, d, c, UP, UP, UP, MIDC, EDGC, EDGC); }
+    }
     m.set({ mat: MAT.PLANKH, flags: 0, param: 0, wind: 0, bone: 0 });
     let acc = 0;
     for (let i = 0; i < r.length - 1; i++) {

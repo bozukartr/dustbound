@@ -86,7 +86,7 @@ const NpcCamp = {
     const P = this.player;
     if (!e || e.kind !== 'npc' || !(e.role === 'bandit' || e.role === 'target') || e.dead || e.remove || e.bound || e.mounted) return false;
     if (e.aggro || e.awState === 'alert' || e.awPend || e.state === 'surrender' || e.fleeing) return false;
-    if (P.riding || P.carry || P.passenger || !P.crouch || dist2(P.x, P.y, e.x, e.y) > TAKEDOWN.R * TAKEDOWN.R) return false;
+    if (P.riding || P.carry || !P.crouch || dist2(P.x, P.y, e.x, e.y) > TAKEDOWN.R * TAKEDOWN.R) return false;
     if (e.asleep) return true;
     const look = e.lookAt != null ? e.lookAt : e.ang;
     return Math.abs(angDiff(look, Math.atan2(P.y - e.y, P.x - e.x))) > TAKEDOWN.BACK;

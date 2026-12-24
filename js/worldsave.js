@@ -95,6 +95,7 @@ const WorldSave = {
           const path = b.road !== undefined && W.roads[b.road] ? W.roads[b.road].pts : null;
           e = new NPC(b.x, b.y, b.role, { name: b.name, look: b.look, path, pi: b.pi, pdir: b.pdir, hostile: b.hostile, weapon: b.weapon, money: b.money });
           for (const k of NPC_KEYS) if (b[k] !== undefined) e[k] = b[k];
+          if (path && !path[e.pi]) e.pi = RoadBed.nearest(path, e.x, e.y);
           if (e.state === 'walk' && !e.target) e.state = 'idle';
           if (e.mounted && typeof e.mounted !== 'object') e.mounted = null;
           // kasaba sakini: kayıt tutucu yer tutucu; kasaba sakinleri üretilince gerçek kayda bağlanır
@@ -118,6 +119,7 @@ const WorldSave = {
           e = new Wagon(null, 0, b.dir || 1, b.stage, { x: b.x, y: b.y, ang: b.ang || 0 });
           if (road) e.path = road.pts;
           for (const k of WAGON_KEYS) if (b[k] !== undefined) e[k] = b[k];
+          if (road && !(road.pts[e.pi] && dist2(road.pts[e.pi][0], road.pts[e.pi][1], e.x, e.y) < 200 * 200)) e.pi = RoadBed.nearest(road.pts, e.x, e.y);   // yolun çizgisi değişmiş olabilir
           e.driver = b.driver; e.spd = b.spd || 0;
           if (b.stopT) e.stopT = town(b.stopT) || null;
           if (b.slot) e.slot = [b.slot[0], b.slot[1], W.buildings[b.slot[2]]];

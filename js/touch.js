@@ -470,7 +470,7 @@ const Touch = {
      parmağın değdiği yerin yakınında olmalı (dünya → ekran: 3B'de D3.w2s, öbür çizimlerde oyun kamerası).
      low (çubuk yarısı): yalnız düşman ve av; yürürken yapılan dokunuş kasabalıya silah doğrultmaz */
   canAim(P) {
-    return !!(P && P.isArmed && !P.dead && !P.carry && !P.passenger && !G.homeEdit && !G.wheelOpen);
+    return !!(P && P.isArmed && !P.dead && !P.carry && !G.homeEdit && !G.wheelOpen);
   },
   clearAim() {
     this.aimOn = this.act.aim = false; this.aimKeep = 0;
