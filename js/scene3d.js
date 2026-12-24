@@ -977,7 +977,8 @@
         continue;
       }
       // köprü: suya bakan kenarlarında korkuluk (demiryolu köprüsünde yok: vagon köprünün kenarından taşar)
-      if (W.tile[i] === T.BRIDGE && !(W.flags[i] & 2)) for (const [nx, ny, a, b] of [[0, -1, [0, 0], [16, 0]], [0, 1, [0, 16], [16, 16]], [-1, 0, [0, 0], [0, 16]], [1, 0, [16, 0], [16, 16]]]) {
+      if (W._brg) Bridges.draw(out, W, i, OX, OZ);
+      if (W.tile[i] === T.BRIDGE && !(W.flags[i] & 2) && !(W._brg && W._brg.M.has(i))) for (const [nx, ny, a, b] of [[0, -1, [0, 0], [16, 0]], [0, 1, [0, 16], [16, 16]], [-1, 0, [0, 0], [0, 16]], [1, 0, [16, 0], [16, 16]]]) {
         const q = tx + nx >= 0 && ty + ny >= 0 && tx + nx < WW && ty + ny < WH ? W.tile[(ty + ny) * WW + tx + nx] : T.WATER;
         if (isWaterT(q)) P3.bridgeRail(out, [tx * 16 + a[0] - OX + (nx ? -nx * 0.8 : 0), ty * 16 + a[1] - OZ + (ny ? -ny * 0.8 : 0)], [tx * 16 + b[0] - OX + (nx ? -nx * 0.8 : 0), ty * 16 + b[1] - OZ + (ny ? -ny * 0.8 : 0)]);
       }
@@ -1169,7 +1170,8 @@
   function tileRows(W, bytes, tx0, ty0, w, y0, y1) {
     for (let y = y0; y < y1; y++) for (let x = 0; x < w; x++) {
       const gx = tx0 + x, gy = ty0 + y, o = (y * w + x) * 4;
-      const ib = gx >= 0 && gy >= 0 && gx < WW && gy < WH, t = ib ? W.tile[gy * WW + gx] : T.GRASS;
+      const ib = gx >= 0 && gy >= 0 && gx < WW && gy < WH; let t = ib ? W.tile[gy * WW + gx] : T.GRASS;
+      if (t === T.BRIDGE && W._brg && W._brg.M.has(gy * WW + gx)) t = T.WATER;   // köprünün altından su akar (js/bridges.js)
       // kışın kar miktarı (oyunun snowyTile kuralı: karonun kendi payıyla 0.25 üstü karlı); suda kar yok
       const sn = ib && W.season === 3 && !isWaterT(t) ? Math.max(0, Math.min(1, W.snowAmt(gy * WW + gx, (hash2(gx, gy, 71) - 0.5) * 0.8))) : 0;
       bytes[o] = t; bytes[o + 1] = Math.round(sn * 255); bytes[o + 2] = isWaterT(t) ? Math.round(255 * W.waterTone(gx, gy)) : 0; bytes[o + 3] = ib ? Math.round(255 * roadField(W, gx, gy)) : 0;
@@ -1200,12 +1202,13 @@
      trenle büyür (TRAIN_K, js/data.js). Traversler yarı gömülü.
      Travers ve ray dilimi, orta noktası [x0, x1) × [z0, z1) içindeyse bu parçaya girer (komşu parçalarla çakışmaz). */
   const TS_RAIL = 4 * TRAIN_K;
-  function railMesh(m, r, x0, z0, x1, z1, OX, OZ) {
+  function railMesh(m, r, x0, z0, x1, z1, OX, OZ, W = null) {
     const tie = C('#4a3522'), tieTop = C('#5a4430'), steel = C('#6e6e72'), steelTop = C('#b4b4b8');
     const own = (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1;
     const near = (p) => p[0] > x0 - 32 && p[0] < x1 + 32 && p[1] > z0 - 32 && p[1] < z1 + 32;
-    const obox = (cx, cy, cz, ang, hl, hh, hw, col, top) => {
-      m.push(M4.mul(M4.translate(cx, cy, cz), M4.rotY(-ang)));
+    const rz = (x, z) => W && W._brg ? Math.max(0, Bridges.height(W, x, z)) : 0;   // ray köprüde ve rampasında yükselir
+    const obox = (cx, cy, cz, ang, hl, hh, hw, col, top, pit = 0) => {
+      m.push(M4.mul(M4.translate(cx, cy, cz), pit ? M4.mul(M4.rotY(-ang), M4.rotZ(pit)) : M4.rotY(-ang)));
       m.box(0, 0, 0, hl, hh, hw, col, { top, skip: ['bottom'] });
       m.pop();
     };
@@ -1219,7 +1222,7 @@
       const ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L, na = Math.atan2(ux, -uz);
       for (let s0 = (TS_RAIL - (acc % TS_RAIL)) % TS_RAIL; s0 <= L; s0 += TS_RAIL) {
         const px = A[0] + ux * s0, pz = A[1] + uz * s0;
-        if (own(px, pz)) obox(px - OX, 0.35, pz - OZ, na, RAIL_TIE + 0.2, 0.7, 0.85 * TRAIN_K, tie, tieTop);
+        if (own(px, pz)) obox(px - OX, 0.35 + rz(px, pz), pz - OZ, na, RAIL_TIE + 0.2, 0.7, 0.85 * TRAIN_K, tie, tieTop);
       }
       acc += L;
     }
@@ -1235,7 +1238,7 @@
         const p = offAt(i, off), q = offAt(i - 1, off);
         if (!own((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)) continue;
         const dx = p[0] - q[0], dz = p[1] - q[1], sl = Math.hypot(dx, dz);
-        if (sl > 0.01) obox((p[0] + q[0]) / 2 - OX, 1.35, (p[1] + q[1]) / 2 - OZ, Math.atan2(dz, dx), sl / 2 + 0.15, 0.55, 0.5, steel, steelTop);
+        if (sl > 0.01) { const h0 = rz(q[0], q[1]), h1 = rz(p[0], p[1]); obox((p[0] + q[0]) / 2 - OX, 1.35 + (h0 + h1) / 2, (p[1] + q[1]) / 2 - OZ, Math.atan2(dz, dx), sl / 2 + 0.15, 0.55, 0.5, steel, steelTop, h0 || h1 ? Math.atan2(h1 - h0, sl) : 0); }
       }
     }
   }
@@ -1322,7 +1325,7 @@
   // demiryolu: orta noktası [x0, x1) × [z0, z1) (piksel) içinde kalan traversler ve ray dilimleri
   function railsPart(gl, W, x0, z0, x1, z1) {
     const m = new Mesh(4096);
-    for (const r of W.rails || []) railMesh(m, r, x0, z0, x1, z1, 0, 0);
+    for (const r of W.rails || []) railMesh(m, r, x0, z0, x1, z1, 0, 0, W);
     return m.count ? new GPUMesh(gl, m, gl.TRIANGLES, true) : null;
   }
   // zemin penceresi: yükseklik ağı; rengi gölgelendiricide karo dokusundan (karo türü), pencere kamerayla kayar

@@ -1646,7 +1646,8 @@
       const q = tr.pos[i], kind = tr.cars[i];
       if (!q || !near(q[0], q[1], 30 * TRAIN_K)) continue;
       const mesh = meshFor('train|' + kind, () => { const m = new Mesh(9000); P3.trainCar(m, kind); return m; });
-      const B = bones(), base = M4.mul(M4.translate(q[0] - sc.OX, 0, q[1] - sc.OZ), M4.mul(M4.rotY(-q[2]), M4.scale(TRAIN_K, TRAIN_K, TRAIN_K)));
+      const e = 12 * TRAIN_K, za = Math.max(0, Bridges.height(g.world, q[0] - Math.cos(q[2]) * e, q[1] - Math.sin(q[2]) * e)), zb = Math.max(0, Bridges.height(g.world, q[0] + Math.cos(q[2]) * e, q[1] + Math.sin(q[2]) * e));   // köprü rampasında eğilir
+      const B = bones(), base = M4.mul(M4.translate(q[0] - sc.OX, (za + zb) / 2, q[1] - sc.OZ), M4.mul(M4.rotY(-q[2]), M4.mul(M4.rotZ(Math.atan2(zb - za, 2 * e)), M4.scale(TRAIN_K, TRAIN_K, TRAIN_K))));
       B.set(base, 0);
       for (const [index, ax] of P3.trainAxles.entries()) wheelBone(B, base, index + 1, ax, 2.5, 0, tr.s * tr.dir / TRAIN_K);
       next();

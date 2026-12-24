@@ -133,6 +133,7 @@ const FixedWorld = (() => {
     w._ports=w.buildings.filter(b=>b.type==='docks' && b.harborPier);
     for(const b of w._ports)valid(int(b.harborPier.x,0,WW*TS-1)&&int(b.harborPier.y,0,WH*TS-1));
     mountSpans(w,p.spans);
+    Bridges.mount(w);   // suyu geçen yollar ve raylar (js/bridges.js)
     indexSites(w,p.discoveries);
     w._bt=SaveMove.table(w);   // kayda yazılır: harita değişirse eski bina numaraları buradan çevrilir
     w.rng=new RNG(w.seed*7+13);

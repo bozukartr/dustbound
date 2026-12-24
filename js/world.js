@@ -798,6 +798,7 @@ class World {
   }
   blocked(px, py, r, swim = false, climb = false) {
     if (swim && (px - r < 0 || py - r < 0 || px + r >= WW * TS || py + r >= WH * TS)) return true;
+    if (this._brg && Bridges.hit(this, px, py, r)) return true;   // köprü korkuluğu
     const D = this.dyn;
     if (D.length) for (let k = 0; k < D.length; k++) { const d = D[k]; if (px + r > d.x0 && px - r < d.x1 && py + r > d.y0 && py - r < d.y1) return true; }
     // açık yer (sorguların çoğu): gövdenin ve komşu ağaç gövdelerinin değebileceği karoların hepsi boşsa engel yok. Yol arayan
@@ -847,15 +848,16 @@ class World {
   }
   // En yakın kuru karonun kenarına uzaklık. Karşı kıyı da hesaba
   // katıldığı için dar dereler ortada bile sığ kalır.
-  shoreDistance(px, py) {
+  shoreDistance(px, py, under = false) {   // under: köprünün altındaki su da ölçülür
     const tx = Math.floor(px / TS), ty = Math.floor(py / TS);
-    if (!this.inb(tx, ty) || !isWaterT(this.t(tx, ty))) return 0;
+    if (!this.inb(tx, ty) || !isWaterT(this.t(tx, ty)) && !(under && this.t(tx, ty) === T.BRIDGE)) return 0;
     let best = (5 * TS) ** 2;
     for (let j = ty - 5; j <= ty + 5; j++) {
       const dy = Math.max(0, Math.abs(py - (j + 0.5) * TS) - TS / 2);
       if (dy * dy >= best) continue;
       for (let i = tx - 5; i <= tx + 5; i++) {
-        if (isWaterT(this.t(i, j))) continue;
+        const q = this.t(i, j);
+        if (isWaterT(q) || q === T.BRIDGE) continue;   // köprü kıyı sayılmaz
         const dx = Math.max(0, Math.abs(px - (i + 0.5) * TS) - TS / 2);
         best = Math.min(best, dx * dx + dy * dy);
       }
@@ -873,7 +875,7 @@ class World {
   }
   // İki çizici de aynı karo merkezi örneklerini ara değerleyerek kullanır.
   waterTone(tx, ty) {
-    const x = (tx + 0.5) * TS, y = (ty + 0.5) * TS, dist = this.shoreDistance(x, y);
+    const x = (tx + 0.5) * TS, y = (ty + 0.5) * TS, dist = this.shoreDistance(x, y, true);
     return 0.45 * dist / (5 * TS) + 0.55 * this.waterDepth(x, y, dist) / 26;
   }
   isWaterPx(px, py) { return isWaterT(this.tileAtPx(px, py)); }
@@ -984,8 +986,9 @@ class World {
     const tx = Math.floor(x / TS), ty = Math.floor(y / TS), u = x / TS - tx, v = y / TS - ty;
     const a = this.groundCorner(tx, ty), c = this.groundCorner(tx + 1, ty + 1);
     // terrainBegin ile aynı sol üst → sağ alt köşegen. İki üçgen düzlemi üzerinde doğrusal.
-    return u >= v ? a * (1 - u) + this.groundCorner(tx + 1, ty) * (u - v) + c * v
+    const b = this._brg ? Bridges.height(this, x, y) : -1, g = u >= v ? a * (1 - u) + this.groundCorner(tx + 1, ty) * (u - v) + c * v
       : a * (1 - v) + this.groundCorner(tx, ty + 1) * (v - u) + c * u;
+    return b > g ? b : g;
   }
   gradeAt(x, y, ang) {
     const dx = Math.cos(ang) * 7, dy = Math.sin(ang) * 7;
