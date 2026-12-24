@@ -42,7 +42,7 @@ const RestSystems = {
   },
   /* Oturt: sandalye, bank, kanepe ya da ateşin başı. ev.rest: kalkınca eski yerine döner (js/roadevents.js campStand) */
   restSit(s) {
-    const P = this.player, ev = { rest: true, x0: P.x, y0: P.y, a0: P.ang };
+    const P = this.player, ev = { rest: true, x0: P.x, y0: P.y, spot: s };
     P.vx = P.vy = P.mv = 0; P.aiming = P.crouch = false; P.x = s.x; P.y = s.y; P.ang = s.ang;
     P.sitAt = { x: s.x, y: s.y, ang: s.ang, ev, chair: s.chair, lift: s.lift || 0 };
     UI.curInteract = null;
@@ -58,16 +58,16 @@ const RestSystems = {
   restWait(hours) {
     const P = this.player;
     if (P.riding || P.carry || P.dead) return;
-    const s = this.restSpot(), h0 = this.clock;
-    const ok = !!s && !P.sitAt && typeof Film !== 'undefined' && Film.has('otur') && Film.can();
+    const sat = P.sitAt && P.sitAt.ev && P.sitAt.ev.spot, s = sat || this.restSpot(), h0 = this.clock;   // sat: zaten oturuyordu, beklemeyi uzatıyor
+    const ok = !!s && (sat || !P.sitAt) && typeof Film !== 'undefined' && Film.has('otur') && Film.can();
     if (!ok) { if (s && !P.sitAt) this.restSit(s); this.passTime(hours); return; }
-    this.restSit(s);
+    if (!sat) this.restSit(s);
     const crowd = this.restCrowd(s), why = this.passHours(hours), done = (this.clock - h0) / 60;
     if (this.state !== 'play') return;
     if (why || done < 0.4) { UI.fade(() => {}, why ? Tr('Beklemeyi bıraktın...') : Tr`${hours} saat geçti...`); if (why) UI.help(Tr`Beklemeyi bıraktın. ${why}`, 8); return; }
     const hr = Math.max(1, Math.round(done)), H0 = (h0 / 60) % 24, end = () => { this.cine = false; this.camSnap && !P.sitAt && this.camSnap(); };
     this.cine = true; Bubbles.clear();
-    Film.play('otur', { s, h0: H0, h1: H0 + done, txt: Tr`${hr} saat sonra`, crowd }).then((r) => { end(); if (r === false) UI.fade(() => {}, Tr`${hr} saat geçti...`); }, end);
+    Film.play('otur', { s, h0: H0, h1: H0 + done, txt: Tr`${hr} saat sonra`, crowd, sat: !!sat }).then((r) => { end(); if (r === false) UI.fade(() => {}, Tr`${hr} saat geçti...`); }, end);
   },
   /* Filmde görünecekler: çevredeki gerçek kişilerin görünüşleri (yoksa kasabalı) */
   restCrowd(s) {
@@ -107,7 +107,7 @@ if (typeof Film !== 'undefined') (() => {
     const sight = (e, h) => { let n = 0; for (let i = 0; i < 12; i++) { const u = i / 12, x = e[0] + (h[0] - e[0]) * u, y = e[2] + (h[2] - e[2]) * u; if (Math.hypot(h[0] - x, h[2] - y) < 9) break; const c = W.buildingAtPx(x, y); if (b ? c !== b || W.solid[(y >> 4) * WW + (x >> 4)] && !LOW.includes(W.obj[(y >> 4) * WW + (x >> 4)]) : !!c || W.solid[(y >> 4) * WW + (x >> 4)] && W.obj[(y >> 4) * WW + (x >> 4)] !== O.BENCH) n++; else if (!b && W.obj[(y >> 4) * WW + (x >> 4)] === O.BUSH) n += 0.7; } return n; };
     const at = (f, r, h) => { const x = cl(X + ax * f + rx * r, x0, x1), y = cl(Y + ay * f + ry * r, y0, y1); return [x, b ? z + h : Math.max(z + h, S.z(x, y) + Math.min(h, 13)), y]; };
     // oyuncu: ayakta bir an durur, oturur (kalça iner); sonra soluk alır, çevreye bakar
-    const SIT = 0.9, me = S.actor('P', look, X, Y, s.ang, { age: G.age, fn(a, t) { const q = t < SIT * 0.45; a.n.state = q ? 'idle' : 'sit'; a.x = X + (q && s.chair ? ax * 3 : 0); a.y = Y + (q && s.chair ? ay * 3 : 0); } });
+    const SIT = 0.9, me = S.actor('P', look, X, Y, s.ang, { age: G.age, fn(a, t) { const q = !o.sat && t < SIT * 0.45; a.n.state = q ? 'idle' : 'sit'; a.x = X + (q && s.chair ? ax * 3 : 0); a.y = Y + (q && s.chair ? ay * 3 : 0); } });
     if (!s.chair) me.n.camp = true; if (s.lift) me.root = (root) => { if (me.n.state === 'sit') root[13] += s.lift; };
     const drink = k === 'ev' || k === 'salon', T1 = 1.75, T2 = 1.45, T3 = 1.75;
     if (k === 'ates') me.act.arms = 'fire'; else me.act.arms = drink ? 'cup' : 'lap';

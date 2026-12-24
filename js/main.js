@@ -47,7 +47,7 @@ window.addEventListener('load', () => {
   // tarayıcı sekmesi kapanırken ya da arka plana geçerken kaldığın yeri kaydet
   const quickSave = () => { try { if (G.state === 'play' && G.player) { G.saveGame(true); G.flushThumb(); } } catch (e) {} };
   window.addEventListener('pagehide', quickSave);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') quickSave(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') return; quickSave(); if (Touch.avail && G.state === 'play' && !UI.isModal() && !Film.on && !G.cine) UI.openPause(); });   // iPhone arka plana geçerken 'blur' vermeyebilir
   // ilk kullanıcı etkileşiminde ses bağlamını aç. Dokunmatikte tarayıcı sesi ancak parmak kalkınca (pointerup, touchend)
   // açtırır; dokunuşun başı (pointerdown) yetmez
   // İlk açılıştan sonra da dokunuş sonunda kesilen sesi ve engellenen parçayı yeniden dene.

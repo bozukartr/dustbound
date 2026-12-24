@@ -63,6 +63,17 @@ module.exports = {
       t.ok(r.n === 0 && !r.cine && r.dt < 30, 'film yok, oyun sürüyor', r);
     });
 
+    await t.step('otururken yeniden Bekle: yeri değişmez, film yine oynar', async () => {
+      const r = await p.evaluate(async () => {
+        RT.sokak(); await new Promise(f => setTimeout(f, 300)); const P = G.player, ph = G.passHours, f0 = Film.play, can = Film.can, L = []; G.passHours = function (h) { G.clock += h * 60; return ''; }; window.__testNoCine = false;
+        Film.play = (id, o) => { L.push([id, o.sat, o.txt, G.cine]); return Promise.resolve(true); }; Film.can = () => true; let a, b;
+        try { G.restWait(2); await new Promise(f => setTimeout(f, 50)); a = [P.x, P.y]; G.restWait(3); await new Promise(f => setTimeout(f, 50)); b = [P.x, P.y]; } finally { G.passHours = ph; Film.play = f0; Film.can = can; window.__testNoCine = true; }
+        return { L, same: a[0] === b[0] && a[1] === b[1], sit: !!P.sitAt, cine: G.cine };
+      });
+      t.eq(r.L, [['otur', false, '2 saat sonra', true], ['otur', true, '3 saat sonra', true]], 'iki film', r);
+      t.ok(r.same && r.sit && !r.cine, 'yerinde, oyun sürüyor', r);
+    });
+
     await t.step('film: üç çekim, 4-5,5 saniye; bitince oyun geri gelir, oyuncu oturuyor', async () => {
       await p.setViewportSize({ width: 480, height: 270 });
       const a = await p.evaluate(async () => {

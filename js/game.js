@@ -304,6 +304,7 @@ const G = {
     this.light.width = this.vw; this.light.height = this.vh;
     this.over.width = this.vw; this.over.height = this.vh;
     this.ctx.imageSmoothingEnabled = false;
+    if (UI.mapCanvas && UI.mapShown()) { UI.mapResize(); UI.mapDirty = true; }   // harita açıkken ekran çevrildi
   },
 
   /* ---------------- Yeni oyun ---------------- */
@@ -721,6 +722,7 @@ const G = {
     Input.poll(dt);
     if (this.state !== 'play') Audio_.pianoLevel = 0;
     Audio_.update(dt);
+    if (Touch.held && this.state !== 'menu') { Input.endFrame(); requestAnimationFrame(t => this.frame(t)); return; }   // telefon dik tutuluyor: oyun ve film durur
     if (Film.on) { Film.frame(dt); UI.update(dt); Input.endFrame(); requestAnimationFrame(t => this.frame(t)); return; }   // sinematik (js/film.js)
     try {
       if (this.state === 'play' || this.state === 'dead') this.update(dt);

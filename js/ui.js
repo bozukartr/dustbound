@@ -1519,6 +1519,7 @@ const UI = {
       if (e.pointerType !== 'touch') return;
       e.preventDefault();
       try { c.setPointerCapture(e.pointerId); } catch (x) {}
+      if (e.isPrimary && tp.size) { tp.clear(); pinch = null; if (tap) clearTimeout(tap.timer); tap = null; }   // kalkışı bildirilmemiş parmaklar
       tp.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (tp.size === 1) {
         tap = { x: e.clientX, y: e.clientY, cx: M().cx, cy: M().cy, moved: false, done: false };
@@ -2889,7 +2890,7 @@ const UI = {
           range.onchange = () => { update(); G.saveSettings(); };
           let d = null;   // dokunan parmak
           const at = (x) => { const r = sl.querySelector('.st-sl-track').getBoundingClientRect(); if (r.width) { range.value = clamp(Math.round((x - r.left) / r.width * 20) * 5, 0, 100); update(); } };
-          sl.onpointerdown = (e) => { if (d) return; d = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false }; try { sl.setPointerCapture(e.pointerId); } catch (_) {} };
+          sl.onpointerdown = (e) => { if (d && !e.isPrimary) return; d = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false }; try { sl.setPointerCapture(e.pointerId); } catch (_) {} };
           sl.onpointermove = (e) => {
             if (!d || e.pointerId !== d.id || (!d.on && Math.abs(e.clientX - d.x) < 4)) return;
             d.on = true; sl.classList.add('drag'); at(e.clientX);

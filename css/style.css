@@ -1797,7 +1797,7 @@ body.scn-failfx #app canvas { filter: var(--tone) grayscale(0.85) contrast(1.1) 
 :root { --tk: 1; --tb: 1; --to: 1; }
 /* çentik, yuvarlak köşe ve alt çubuk payı (viewport-fit=cover): kenara yaslanan her şey bunları kullanır */
 :root { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); }
-body.touchdev { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+body.touchdev { touch-action: pan-x pan-y; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
 body.touchdev #game, body.touchdev #hud, body.touchdev #mapcanvas { touch-action: none; }
 #touch { position: absolute; inset: 0; z-index: 20; pointer-events: none; user-select: none; -webkit-user-select: none; }
 #touch.hidden { display: none; }
