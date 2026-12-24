@@ -249,9 +249,10 @@ const TaleSystems = {
   },
   taleSlow() {
     const T = this.tale, P = this.player, W = this.world, h = this.hour, d = this.day, S = this.stats, first = this.taleFresh();
+    if (T.done && !this.achieved.story) this.unlock('story');   // finali eski sürümde bitirmiş kayıtlar da alır
     /* --- yaşananlardan Silas'ın cümleleri --- */
     if (!T.say.sabah && this.playtime > 150 && h > 5 && h < 20) this.taleSay('sabah');
-    if (S.earned > 0.4) this.taleSay('kazanc');
+    if (S.earned > 0.4) this.taleSay(T.end ? 'para' : 'kazanc');
     if (S.helped) { this.taleSay('yardim'); }
     if (S.businesses) this.taleSay('dukkan');
     if (S.served) this.taleSay('satis');

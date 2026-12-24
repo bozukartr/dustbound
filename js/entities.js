@@ -439,7 +439,7 @@ class Horse extends Ent {
     this.hp -= dmg;
     G.parts.burst('blood', this.x, this.y, 5, 30, 0.5, 1.5);
     if (this.hp <= 0) {
-      this.hp = 0; this.dead = true;
+      this.hp = 0; this.dead = true; if (this.owner === 'player' && this.breed === 'nag') G.qEvent('horseDead');   // seni çiftliğe getiren yaşlı kısrak (js/tale.js)
       if (this.load && this.load.length) G.dropHorseLoad(this);
       if (this.rider === G.player) G.player.dismount(true);
       if (this === G.horse) { UI.help(Tr`${this.name} yere düştü. At Diriltici kullan ya da ahırdan yeni at al.`, 8); Audio_.neigh(); }

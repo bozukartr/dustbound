@@ -20,6 +20,12 @@ module.exports = {
       t.ok(r.cands > 0, 'iş arayan olmalı'); t.eq(r.planned, 'toSrc', 'nakliyeci mal almaya çıkmalı');
       t.eq([r.src0, r.src1], ['auto', 'haul'], 'ilk nakliyeciyle dükkânın malını o taşır'); t.ok(r.wanted, 'dükkânın kullandığı mallar'); t.ok(r.stock > 2, 'depo dolmalı', r); t.ok(r.bankSpent, 'mal parası bankadan ödenmeli');
     });
+    await t.step('hikâyede işte tutulan nakliyeci (Reyes) yolu daha çabuk alır', async () => {
+      const r = await p.evaluate(() => {
+        const mk = (fast) => ({ trait: 'reliable', fast, x: 0, y: 0, ri: 0, route: [[1e6, 0]] }), a = mk(0), b = mk(1); G.haulMove(a, 5); G.haulMove(b, 5); return [a.x, b.x];
+      });
+      t.ok(r[0] > 0 && Math.abs(r[1] / r[0] - 1.15) < 0.01, 'yüzde on beş', r);
+    });
     await t.step('oyuncu yakındayken araba yolda görünür ve ilerler', async () => {
       const r = await p.evaluate(() => {
         const h = G.haulers[0], W = G.world, A = TH.town('harlow'), B = TH.town('carverjct');
