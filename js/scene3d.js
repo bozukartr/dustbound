@@ -809,10 +809,24 @@
   }
   /* Evi düzenlerken elde tutulan eşya (js/homestead.js, js/view3d.js): binanın lx, ly karosuna konacak eşyanın modeli,
      karonun ortası kökende; komşulara göre (masanın boş yanında sandalye, yan yana kanepe) gerçek yerindeki gibi */
-  function furnGhost(m, b, W, o, lx, ly) {
+  /* Oyuncunun çevirdiği eşya (evin ya da dükkânın planı: rot 'x,y' → çeyrek tur): model karonun ortasında döner. Komşuya
+     bakan eşya (yan yana kanepe, masanın sandalyeleri) kendi yönüne göre komşularını görür; başka yöne bakan eş komşu sayılmaz */
+  const rotOf = (b, lx, ly) => (b.plan && b.plan.rot && b.plan.rot[lx + ',' + ly]) || 0;
+  function furnTurned(m, b, o, lx, ly, r, x, z, wz, at, Hw, rng, ruin, opened, turned) {
+    const see = (X, Y) => {
+      const [dx, dy] = heTurn(X - lx, Y - ly, r), qx = lx + dx, qy = ly + dy, v = at(qx, qy);
+      if (r && !v && (qx < 1 || qy < 1 || qx > b.w - 2 || qy > b.h - 2)) return -1;
+      return v === o && (dx || dy) && rotOf(b, qx, qy) !== r ? -1 : v;
+    };
+    if (!r) { furnItem(m, b, o, lx, ly, x, z, wz, turned ? see : at, Hw, rng, ruin, opened); return; }
+    m.push(M4.mul(M4.translate(x, 0, z), M4.rotY(-r * Math.PI / 2)));
+    furnItem(m, b, o, lx, ly, 0, 0, -6, see, Hw, rng, ruin, opened);
+    m.pop();
+  }
+  function furnGhost(m, b, W, o, lx, ly, r = 0) {
     const at = (x, y) => (x === lx && y === ly ? o : (x < 0 || y < 0 || x >= b.w || y >= b.h) ? -1 : W.obj[(b.y + y) * WW + b.x + x]);
     const back = ly === 1 && BACKWALL_O.has(o);
-    furnItem(m, b, o, lx, ly, 0, 0, back ? 7.5 - ly * 16 : -6, at, wallH(b), RNG(o * 977 + 13), false, () => false);
+    furnTurned(m, b, o, lx, ly, r, 0, 0, back ? 7.5 - ly * 16 : -6, at, wallH(b), RNG(o * 977 + 13), false, () => false, true);
   }
   /* Elde tutulan halı: sol üst köşesi kökende */
   function rugGhost(m, b, w, d, k, col) { rug3D(m, 0, 0, w * 16, d * 16, k, col, richB(b)); }
@@ -822,15 +836,17 @@
     // harabe ve mahzeni (js/ruins.js): aranmış eşya açık çizilir (çekmece dışarıda, kapak açık); soba soğuk, lamba sönük
     const ruin = b.type === 'ruin', cel = b.floor === -1;
     const opened = (lx, ly) => !!W.searched && W.searched.has(typeof searchKey === 'function' ? searchKey(b, (b.y + ly) * WW + b.x + lx) : (b.y + ly) * WW + b.x + lx);
+    const turned = !!(b.plan && b.plan.rot && Object.keys(b.plan.rot).length);
     const busyX = [];
     let barX0 = 1e9, barX1 = -1e9, barRow = 99;
     for (let ly = 1; ly < b.h - 1; ly++) for (let lx = 1; lx < b.w - 1; lx++) {
       const o = at(lx, ly);
       if (!o) continue;
       const x = X0 + lx * 16 + 8, z = Z0 + ly * 16 + 8, back = ly === 1 && BACKWALL_O.has(o), wz = back ? wallZ : z - 6;
-      if (back) busyX.push(x);
+      if (back && !(turned && rotOf(b, lx, ly))) busyX.push(x);
       if (o === O.BAR) { barX0 = Math.min(barX0, x); barX1 = Math.max(barX1, x); barRow = Math.min(barRow, ly); }
-      furnItem(m, b, o, lx, ly, x, z, wz, at, Hw, rng, ruin, opened);
+      if (turned) furnTurned(m, b, o, lx, ly, rotOf(b, lx, ly), x, z, wz, at, Hw, rng, ruin, opened, true);
+      else furnItem(m, b, o, lx, ly, x, z, wz, at, Hw, rng, ruin, opened);
     }
     // bar arkası: barın üstündeki arka duvarda raflar ve şişeler
     if (barRow <= 3) for (let x = barX0; x <= barX1; x += 16) FURN.backbar(m, x, wallZ, rng, ruin);

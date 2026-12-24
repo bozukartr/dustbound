@@ -1602,7 +1602,7 @@
         const m = new Mesh(gh.rug ? 1200 : 4000);
         if (gh.rug) D3.rugGhost(m, gh.b, gh.rug.w, gh.rug.h, gh.rug.k, gh.rug.col);
         else if (gh.wall) D3.wallGhost(m, gh.wall.t, gh.wall.v);   // bölme ya da kapı
-        else D3.furnGhost(m, gh.b, W, gh.o, gh.lx, gh.ly);
+        else D3.furnGhost(m, gh.b, W, gh.o, gh.lx, gh.ly, gh.rot);
         return m;
       });
       const B = bones(); B.set(M4.translate(gh.x - sc.OX, gh.lift, gh.z - sc.OZ), 0); next();
@@ -1790,6 +1790,36 @@
     c.restore();
     g.drawMotes(c, dt);
   }
+  /* Sık ormanda görüş: çevredeki uzun ağaçlar sayılır; sıklaştıkça oyuncunun çevresinde açıklık büyür (22 → 92 birim), nişan
+     alınan ya da yürünen yöne doğru biraz kayar. Açıklıktaki ağaçların yalnız kütüğü çizilir (gl3d uWood). Yakındaki insan ve
+     hayvanların önündeki taçlar da açılır. Ormanın dışında null: ağaçlar olduğu gibi */
+  const TALL = new Set([O.PINE, O.OAK, O.CYPRESS, O.BIRCH, O.SNOWPINE, O.APPLE]);
+  function woodView(g, sc, dt) {
+    const P = g.player, W = g.world, Q = S.wood || (S.wood = { k: 0, to: 0, t: 0, x: 0, y: 0, eyes: [], et: 0 });
+    if ((Q.t -= dt) <= 0) {
+      Q.t = 0.2; let n = 0;
+      if (!g.insideB && !g.photo) {
+        const tx = P.x >> 4, ty = P.y >> 4;
+        for (let j = -4; j <= 7; j++) for (let i = -6; i <= 6; i++) { const x = tx + i, y = ty + j; if (x >= 0 && y >= 0 && x < WW && y < WH && TALL.has(W.obj[y * WW + x])) n += j > 0 ? 1 : 0.6; }
+      }
+      Q.to = clamp((n - 3) / 13, 0, 1);
+    }
+    Q.k += (Q.to - Q.k) * Math.min(1, dt * 1.8);
+    if (Q.k < 0.03) return null;
+    const a = P.aiming ? P.aimAng : P.ang, l = Q.k * (P.aiming ? 34 : 10 + 14 * Math.min(1, P.mv || 0)), f = Math.min(1, dt * 3);
+    Q.x += (Math.cos(a) * l - Q.x) * f; Q.y += (Math.sin(a) * l - Q.y) * f;
+    const y0 = fz(P.x, P.y), D = 48, R = Q;
+    const gx = clamp((fz(P.x + D, P.y) - fz(P.x - D, P.y)) / (2 * D), -0.6, 0.6), gz = clamp((fz(P.x, P.y + D) - fz(P.x, P.y - D)) / (2 * D), -0.6, 0.6);
+    const eyes = [];
+    for (const e of g.ents) {
+      if (e.kind !== 'npc' && e.kind !== 'animal' && e.kind !== 'horse' || e.remove || e === P.riding || e.held) continue;
+      const d = dist2(e.x, e.y, P.x, P.y);
+      if (d < 270 * 270) eyes.push([e.x - sc.OX, 9 + fz(e.x, e.y), e.y - sc.OZ, (e.kind === 'npc' ? 19 : clamp(((e.def && e.def.len) || 12) * 1.5, 13, 26)) * Math.min(1, R.k * 2.5), e.hostile ? d * 0.2 : d]);
+    }
+    if (eyes.length > 6) eyes.sort((a, b) => a[4] - b[4]);
+    return { p: [P.x + Q.x - sc.OX, y0 + 6, P.y + Q.y - sc.OZ], r: lerp(22, P.aiming ? 104 : 92, Q.k), y: y0 + 7.5, gx, gz, eyes };
+  }
+  D3.woodView = woodView;
   /* yön gösteren merdiven (G.stairGlow): izlenecek yolun noktaları [x, y]; yoksa null. Yukarı: kolun dibinden sahanlığa;
      bodruma: balkondan sahanlığa, oradan kolun dibine */
   function stairPath(g) {
@@ -2619,7 +2649,7 @@
     // (otelin bodrumunda da dışı karanlık, içi lambalarla aydınlık: beşinci sayı)
     const CBv = g.upB && g.upB.floor === -1 ? g.upB : null;
     const cellar = CBv ? [CBv.x * 16 - sc.OX + 1, CBv.y * 16 - sc.OZ + 1, (CBv.x + CBv.w) * 16 - sc.OX - 1, (CBv.y + CBv.h) * 16 - sc.OZ - 1, g.cellarB() ? 1 : 0.7] : null;
-    const view = { lw, lh, ds, cam, wheel: g.wheelOpen, indoor, cellar, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc), shadows: g.settings.shadows };
+    const view = { lw, lh, ds, cam, wheel: g.wheelOpen, indoor, cellar, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, wood: woodView(g, sc, dt || 1 / 60), decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc), shadows: g.settings.shadows };
     S.view = view;
     view.grade = gradeOf(g, ds, lh); view.match = S.match || null;
     // 3B'de hedef hücre başına uygulanır. Hareket ederken hiçbir lamba sıra kaybetmez.

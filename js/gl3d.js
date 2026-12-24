@@ -474,6 +474,10 @@ uniform vec4 uInRect2;       // oyuncu arka ofisteyse ofisin iç dikdörtgeni (y
 uniform float uInH;
 uniform vec3 uHole;          // oyuncunun ekran konumu (piksel) ve derinliği: önündeki taç ve saçak delinir
 uniform float uHoleR, uHoleAll;
+// sık orman (js/view3d.js woodView): açıklığın ekran merkezi, yarıçapı ve kesme yüksekliği; oyuncunun yeri ve yamacın eğimi
+uniform vec4 uWood, uWoodP;
+uniform vec4 uEyes[6];       // yakındaki insan ve hayvanlar: önlerindeki taç da açılır (ekran x, y, derinlik, yarıçap)
+uniform int uEyeN;
 uniform vec4 uPit; uniform vec2 uPitR;   // açık mezar: merkez (x, z), yön (cos, sin); yarı boy ve en (0: yok). Zemin orada delinir
 uniform sampler2D uDecal;     // zemin izleri (ayak/toynak izi, birikinti, yanık): dünya pikseli başına bir doku pikseli
 uniform vec4 uDecalRect;      // yerel x0, z0, genişlik, yükseklik (birim); genişlik 0 ise yok
@@ -675,13 +679,25 @@ void main(){
   int fl = int(vAux.z * 255.0 + 0.5);
   if (((fl & 64) != 0 || uHoleAll > 0.5) && uHoleR > 0.0) {
     // oyuncunun önündeki taç ve saçak: oyuncu çevresinde delik (kenarı titreşimli)
-    float dd = length(gl_FragCoord.xy - uHole.xy) / uHoleR + (bayer(gl_FragCoord.xy) - 0.5) * 0.16;
-    if (dd < 1.0 && gl_FragCoord.z < uHole.z) discard;
+    float bb = bayer(gl_FragCoord.xy) - 0.5, dd = length(gl_FragCoord.xy - uHole.xy) / uHoleR + bb * 0.16;
+    if (uWood.z > 0.0 && (fl & 2) == 0 && uHoleAll < 0.5) {
+      // sık ormanda ağaçlar: çevrede geniş, düzensiz kıyılı bir açıklık; kesilen ağacın kütüğü yerinde kalır (çarpılan yer bellidir)
+      if (vPos.y > uWood.w + dot(uWoodP.zw, vPos.xz - uWoodP.xy)) {
+        float nz = vnoise(vPos.xz * 0.045) - 0.5;
+        if (dd < 1.0 && gl_FragCoord.z < uHole.z) discard;
+        if (length(gl_FragCoord.xy - uWood.xy) / uWood.z + nz * 0.62 + bb * 0.05 < 1.0) discard;
+        for (int i = 0; i < 6; i++) {
+          if (i >= uEyeN) break;
+          if (gl_FragCoord.z < uEyes[i].z && length(gl_FragCoord.xy - uEyes[i].xy) / uEyes[i].w + nz * 0.45 + bb * 0.08 < 1.0) discard;
+        }
+      }
+    } else if (dd < 1.0 && gl_FragCoord.z < uHole.z) discard;
   }
   vec3 n = normalize(vNor);
   if (!gl_FrontFacing) n = -n;
   float mat = floor(vCol.a * 255.0 + 0.5);
   vec3 alb = vCol.rgb;
+  if (uWood.z > 0.0 && mat == 0.0 && (fl & 66) == 64 && !gl_FrontFacing) alb = vec3(0.72, 0.56, 0.36);   // açıklıktaki kütüğün içi
   float glint = 0.0;
   vec3 ap = vPos;
   if (mat == 4.0) {
@@ -1803,6 +1819,13 @@ void main(){
         gl.uniform3f(U.uHole, hp[0], hp[1], hp[2]);
         gl.uniform1f(U.uHoleR, hole.r * view.ds);
       } else gl.uniform1f(U.uHoleR, 0);
+      const wd = hole && view.wood;
+      if (wd) {
+        const q = this.project(VP, wd.p), E = this._eyes || (this._eyes = new Float32Array(24)); let n = 0;
+        gl.uniform4f(U.uWood, q[0], q[1], wd.r * view.ds, wd.y); gl.uniform4f(U.uWoodP, wd.p[0], wd.p[2], wd.gx, wd.gz);
+        for (const e of wd.eyes) { if (n >= 6) break; const s = this.project(VP, e); E[n * 4] = s[0]; E[n * 4 + 1] = s[1]; E[n * 4 + 2] = s[2]; E[n * 4 + 3] = e[3] * view.ds; n++; }
+        gl.uniform1i(U.uEyeN, n); if (n) gl.uniform4fv(U.uEyes, E);
+      } else if (U.uWood) { gl.uniform4f(U.uWood, 0, 0, 0, 0); gl.uniform1i(U.uEyeN, 0); }
       const pt = view.pit;
       if (pt) { gl.uniform4f(U.uPit, pt[0], pt[1], pt[2], pt[3]); gl.uniform2f(U.uPitR, pt[4], pt[5]); } else gl.uniform2f(U.uPitR, 0, 0);
       drawParts(pm, MAIN);
