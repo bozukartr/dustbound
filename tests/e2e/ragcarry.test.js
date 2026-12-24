@@ -12,7 +12,7 @@ module.exports = {
     });
     await p.waitForFunction(() => D3.on3D() && D3.stream.terr, null, { timeout: 60000 });
     await p.evaluate(() => {
-      const U = G.update, R = G.render; window.FR = (n) => { for (let i = 0; i < n; i++) { U.call(G, 1 / 60); R.call(G, 1 / 60); } };
+      const U = G.update, R = G.render; window.FR = (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) { U.call(G, dt); R.call(G, dt); } };
       G.update = () => {}; G.render = () => {};   // sahneyi durdur: fizik elle yürütülür
       const { M4 } = D3, S = Phys.S;
       const HORSE = [[-8.4, 21.4, 0, 6, 21, 0, 5.5], [-8, 20.6, -2.1, -8, 20.6, 2.1, 4.4]];
@@ -128,6 +128,32 @@ module.exports = {
       t.ok(r.lift && r.shoulder > 16 && r.same, 'yerden omuza, omuzdan ata aynı beden', r);
       t.ok(r.horse > 24 && r.head < -4 && r.all === 5, 'sağrıda, başı aşağıda; geyik, tavşan, hindi ve yılan da', r);
       t.ok(r.inWorld && r.rag && r.high > 10 && r.low < 5, 'at ölünce sağrıdan yere yığılır', r);
+    });
+    await t.step('Yüksek arazide omuzdan indirilen ceset ve leş ayağının dibine düşer; yeniden alınır, arabaya yüklenir', async () => {
+      const r = await p.evaluate(() => {
+        const P = G.player, W = G.world; let s = null, sd = 7; const R = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+        for (let k = 0; k < 60000 && !s; k++) {
+          const x = 300 + R() * (WW * 16 - 600), y = 300 + R() * (WH * 16 - 600);
+          if (![T.GRASS, T.DRY, T.DESERT].includes(W.tileAtPx(x, y)) || W.groundZ(x, y) < 60 || Math.abs(W.gradeAt(x, y, 0)) > 0.06 || Math.abs(W.gradeAt(x, y, Math.PI / 2)) > 0.06) continue;
+          s = [x, y]; for (let a = 0; a < 6.2; a += 0.7) for (const d of [30, 60, 90]) if (W.blocked(x + Math.cos(a) * d, y + Math.sin(a) * d, 10)) s = null;
+        }
+        if (!s) return { yok: true };
+        G.horse.load = []; TH.goto(s[0], s[1]); TH.clearNpcs(); P.carry = null; D3.state.la = null; G.cam.x = P.x; G.cam.y = P.y; const F = (n) => FR(n, 1 / 30); F(3);
+        const w = new Wagon(null, 0, 1, true, { x: P.x + 60, y: P.y + 40, ang: 0 }); w.driver = null; w.owner = 'player'; G.addEnt(w);
+        const out = { h: Math.round(W.groundZ(s[0], s[1])) };
+        for (const [ad, e] of [['ceset', RC.npc()], ['geyik', RC.ani('deer')]]) {
+          P.x = s[0]; P.y = s[1]; e.hp = 0; e.looted = true; e.x = P.x + 10; e.y = P.y; G.ents.push(e); F(4); G.pickUp(e); F(20); G.dropCarry();
+          let mx = -1e9; const gz = W.groundZ(P.x, P.y);
+          for (let i = 0; i < 20; i++) { F(1); if (e._rag) mx = Math.max(mx, (e._rag.rest ? e._rag.rest[13] : e._rag.p[1]) - gz); else mx = Math.max(mx, 0); }
+          const q = out[ad] = { mx: +mx.toFixed(1), d: Math.round(dist(e.x, e.y, P.x, P.y)), var: G.ents.includes(e) };
+          G.pickUp(e); F(8); q.omuz = P.carry === e;
+          P.x = w.bx - Math.cos(w.bang) * 34; P.y = w.by - Math.sin(w.bang) * 34; P.ang = w.bang; F(1);
+          q.yukle = TH.act(/Arabaya Yükle/); F(1); q.arabada = w.load.includes(e) && !P.carry;
+        }
+        w.remove = true; return out;
+      });
+      console.log('      ', JSON.stringify(r));
+      for (const k of ['ceset', 'geyik']) t.ok(!r.yok && Math.abs(r[k].mx) < 45 && r[k].d < 40 && r[k].var && r[k].omuz && r[k].yukle && r[k].arabada, k + ' ayağının dibinde, yeniden alınıp yüklendi', r);
     });
   },
 };

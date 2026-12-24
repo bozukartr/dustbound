@@ -1,16 +1,17 @@
 'use strict';
 /* ==========================================================
    FRONTIER'S END — gövde çarpışmaları (G nesnesine eklenir; her karede G.update'ten bodyTick)
-   Oyuncu, yayalar, atlılar, atlar ve hayvanlar birbirinin içinden geçmez. Oyuncunun çevresindeki (BODY.R) canlı
-   gövdeler arasındaki örtüşme her karede kütlelerine göre paylaştırılarak açılır: ağır olan (at, atlı, bizon) az
-   itilir, iki yaya birbirini yarı yarıya iter, oyuncu yayadan biraz ağırdır. Uzun gövdeler (at, atlı, uzun hayvan)
-   iki daireyle (ön ve arka) temsil edilir. İtilen gövde duvara, ağaca, arabaya ya da trene girmez; giremiyorsa itişin
-   tamamını öbürü alır. Sayılmayanlar: oturan, uyuyan, yatan (yaralı, baygın), bağlı, kementteki, ölü, gizli ve
-   başka kattaki gövdeler, hikâye kişileri. Yerinden oynamayan (sabit): bağlı at; olduğu yerde duran NPC (esnaf, nöbetçi)
-   ağırdır, zorla itilir (yolu kapatıp kimseyi kilitlemez).
+   Oyuncu, yayalar, atlılar, atlar, hayvanlar ve arabalar birbirinin içinden geçmez. Oyuncunun çevresindeki (BODY.R)
+   canlı gövdeler arasındaki örtüşme her karede kütlelerine göre paylaştırılarak açılır: ağır olan (at, atlı, bizon) az
+   itilir, iki yaya birbirini yarı yarıya iter, oyuncu yayadan biraz ağırdır. Gövdeler gerçek modelin boyunda kapsüldür
+   (js/traffic.js Traffic.caps: at burundan sağrıya). Araba itilmez, değdiğini yana iter; at ve atlı araba itince çekilir.
+   İtilen gövde duvara, ağaca, arabaya ya da trene girmez; giremiyorsa itişin tamamını öbürü alır. Sayılmayanlar: oturan,
+   uyuyan, yatan (yaralı, baygın), bağlı, kementteki, ölü, gizli ve başka kattaki gövdeler, hikâye kişileri. Yerinden
+   oynamayan (sabit): bağlı at; olduğu yerde duran NPC (esnaf, nöbetçi) ağırdır, zorla itilir (yolu kapatıp kimseyi
+   kilitlemez).
    Yırtıcı ile avladığı (kovaladığı) hayvan ya da kişi birbirini itmez: yetişip ısırabilir.
-   Kaçış: ilerleyemeden yürümeye çalışan NPC ya da hayvan (dar kapıda karşılaşma, park etmiş arabanın arkasında
-   sıkışma) kısa süre gövdelerin ve arabaların içinden geçebilir (ghostT): kimse kalıcı olarak takılmaz.
+   Kaçış: ilerleyemeden yürümeye çalışan yaya ya da hayvan (dar kapıda karşılaşma) kısa süre öbür yayaların içinden
+   geçebilir (ghostT). İri gövdelerin (at, araba) içinden ancak uzun süre çıkamazsa geçer (ghostB); atlı önce geri çekilir.
    ========================================================== */
 const BODY = {
   R: 520,          // oyuncunun bu çevresindeki gövdeler çözülür (px)
@@ -18,7 +19,8 @@ const BODY = {
   K: 0.6,          // 60 FPS'lik karede açılan örtüşme payı (yumuşak itişme; titreme olmaz). Kare uzadıkça pay büyür:
                    // düşük kare hızında da gövdeler birbirine aynı ölçüde girer (saniyede açılan pay sabit)
   STUCK: 0.8,      // bu kadar süre ilerleyemeyen NPC/hayvan ...
-  GHOST: 1.4,      // ... bu kadar süre gövdelerin ve arabaların içinden geçebilir (sn)
+  GHOST: 1.4,      // ... bu kadar süre öbür yayaların içinden geçebilir (sn)
+  BIG: 3, BIGM: 7, // bu kadar kez üst üste ilerleyemeyen yaya ve atlı, at ve arabaların içinden de geçebilir
 };
 
 const HITC = new Float32Array(9);   // isabet kutusu daireleri (G.hitCircles; mermi ve ok)
@@ -28,7 +30,7 @@ const BodySystems = {
   bodyOf(e) {
     const P = this.player;
     if (!e || e.remove || e.hide || e.dead || e.fall || e.rise || e.hop) return null;
-    if (e.ghostT > this.t || this.floorHid(e)) return null;
+    if (this.floorHid(e)) return null;
     if (e === P) {
       if (P.riding || P.sitAt || P.lift || P.lower || P.yank || this.state !== 'play') return null;
       return { e, r: P.r || 3.6, m: 2, fixed: false, len: 0 };
@@ -37,34 +39,28 @@ const BodySystems = {
       if (e.bound || e.quest || e.cine) return null;
       const st = e.state;
       if (st === 'sit' || st === 'sleep' || st === 'tied' || st === 'downed' || st === 'hurt' || st === 'lassoed' || st === 'dead') return null;
-      if (e.mounted) { const a = e.hAng === undefined ? e.ang : e.hAng; return { e, r: 5, m: 5, fixed: false, len: 11, c: Math.cos(a), s: Math.sin(a) }; }
+      if (e.mounted) return { e, r: 5, m: 5, fixed: false, len: 11 };
       return { e, r: e.r || 3.6, m: st === 'static' ? 4 : e.role === 'child' ? 0.6 : 1, fixed: false, len: 0 };   // duran (tezgâh, nöbet) ağır: zorla itilir
     }
     if (e.kind === 'horse') {
       if (e.rider && e.rider !== P) return null;   // NPC'nin binili atı NPC'nin gövdesidir
-      return { e, r: e.r || 5, m: 5, fixed: !!e.hitch && !e.rider, len: e.len || 11, c: Math.cos(e.ang), s: Math.sin(e.ang) };
+      return { e, r: e.r || 5, m: 5, fixed: !!e.hitch && !e.rider, len: e.len || 11 };
     }
     if (e.kind === 'animal') {
       if (e.bound || e.state === 'lassoed' || e.state === 'tied' || (e.def && e.def.shape === 'snake') || (e.r || 0) < 2.4) return null;
       const D = e.def || {}, len = (D.len || 0) * 0.5;
-      return { e, r: e.r, m: Math.max(0.25, ((D.len || 8) * (D.wid || 4)) / 50), fixed: false, len: len > e.r ? len : 0, c: Math.cos(e.ang), s: Math.sin(e.ang) };
+      return { e, r: e.r, m: Math.max(0.25, ((D.len || 8) * (D.wid || 4)) / 50), fixed: false, len: len > e.r ? len : 0 };
     }
     return null;
   },
-  /* gövdenin daireleri: uzun gövde ön ve arka, kısa gövde tek */
-  bodyCircles(b, out) {
-    const e = b.e;
-    if (!b.len) { out[0] = e.x; out[1] = e.y; return 1; }
-    const f = b.len * 0.45, r = b.len * 0.35;
-    out[0] = e.x + b.c * f; out[1] = e.y + b.s * f;
-    out[2] = e.x - b.c * r; out[3] = e.y - b.s * r;
-    return 2;
-  },
-  /* gövdeyi (dx, dy) kadar it: duvara, ağaca, arabaya giremez. Binilen atı iterken oyuncu da gider */
+  /* gövdeyi (dx, dy) kadar it: duvara, ağaca, arabaya giremez (içindeki arabadan ancak
+     dışarı doğru itilir). Binilen atı iterken oyuncu da gider */
   bodyPush(b, dx, dy) {
     if (b.fixed) return false;
     const e = b.e, nx = e.x + dx, ny = e.y + dy, W = this.world;
-    if (W.blocked(nx, ny, b.r, e.canSwim) || (this.solidAt && this.solidAt(nx, ny, b.r, e))) return false;
+    if (W.blocked(nx, ny, b.r, e.canSwim)) return false;
+    const o = this.solidAt && this.solidAt(nx, ny, b.r, e);
+    if (o && !(o.kind === 'wagon' && o.penAt(nx, ny, b.r) <= o.penAt(e.x, e.y, b.r))) return false;
     if (e.noIndoor && W.indoorPx(nx, ny)) return false;
     e.x = nx; e.y = ny;
     const P = this.player;
@@ -95,8 +91,8 @@ const BodySystems = {
       if (!a) grid.set(k, a = []);
       a.push(i);
     }
-    const ca = this._bca || (this._bca = new Float32Array(4)), cb = this._bcb || (this._bcb = new Float32Array(4));
-    const K = 1 - Math.pow(1 - BODY.K, Math.min(4, dt * 60));
+    const K = 1 - Math.pow(1 - BODY.K, Math.min(4, dt * 60)), T0 = this.t;
+    for (let i = 0; i < list.length; i++) { const b = list[i]; b.C = b.e._caps || (b.e._caps = new Float32Array(5)); Traffic.caps(b.e, b.C); }
     for (let i = 0; i < list.length; i++) {
       const A = list[i], gx = (A.e.x / C) | 0, gy = (A.e.y / C) | 0;
       for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
@@ -107,17 +103,9 @@ const BodySystems = {
           const B = list[j];
           if (A.fixed && B.fixed) continue;
           if (A.e.prey === B.e || B.e.prey === A.e) continue;   // yırtıcı ile avı: yetişip ısırabilsin
-          // en derin örtüşen daire çifti
-          const na = this.bodyCircles(A, ca), nb = this.bodyCircles(B, cb), rr = A.r + B.r;
-          let best = 0, nx = 0, ny = 0;
-          for (let p = 0; p < na; p++) for (let q = 0; q < nb; q++) {
-            const dx = cb[q * 2] - ca[p * 2], dy = cb[q * 2 + 1] - ca[p * 2 + 1], d2 = dx * dx + dy * dy;
-            if (d2 >= rr * rr) continue;
-            const d = Math.sqrt(d2), ov = rr - d;
-            if (ov <= best) continue;
-            best = ov;
-            if (d > 1e-4) { nx = dx / d; ny = dy / d; } else { const a = ((A.e.id * 7 + B.e.id * 13) % 16) / 16 * TAU; nx = Math.cos(a); ny = Math.sin(a); }
-          }
+          const big = A.len || B.len;
+          if (big ? A.e.ghostB > T0 || B.e.ghostB > T0 : A.e.ghostT > T0 || B.e.ghostT > T0) continue;
+          const best = Traffic.pen(A.C, 1, B.C, 1), nx = PENR.x, ny = PENR.y;
           if (best <= 0) continue;
           const tot = best * K, wa = A.fixed ? 0 : B.fixed ? 1 : B.m / (A.m + B.m), wb = 1 - wa;
           const okA = wa > 0 && this.bodyPush(A, -nx * tot * wa, -ny * tot * wa);
@@ -128,20 +116,40 @@ const BodySystems = {
         }
       }
     }
+    // arabalar: itilmez, değdiğini iter (yanından geçen yayayı, atı, atlıyı)
+    const WN = this.wagonsNow;
+    if (WN) for (const w of WN) {
+      if (Math.abs(w.x - cx) > R || Math.abs(w.y - cy) > R || w.bx === undefined) continue;
+      let n = 0;
+      for (const b of list) {
+        const e = b.e;
+        if (b.fixed || Math.abs(e.x - w.x) > 90 || Math.abs(e.y - w.y) > 90 || e.ghostB > T0 || w.driverEnt === e || (e.job && e.job.w === w) || (e.evAI && e.evAI.w === w)) continue;
+        if (!n) n = Traffic.caps(w, this._wcaps || (this._wcaps = new Float32Array(15)));
+        Traffic.caps(e, b.C);
+        const p = Traffic.pen(this._wcaps, n, b.C, 1);
+        if (p > 0) this.bodyPush(b, PENR.x * p * K, PENR.y * p * K);
+      }
+    }
   },
   /* ilerleyemeyen yürüyen (NPC ya da hayvan): yürümek istediği yolun dörtte birini bile alamıyorsa (engele dayanıp
-     kalmış ya da önünde ileri geri kayıp duruyor) kısa süre gövdelerin ve arabaların içinden geçebilir */
+     kalmış ya da önünde ileri geri kayıp duruyor) bodyGhost */
   bodyStuck(e, dt) {
-    if (e === this.player || e.dead || e.ghostT > this.t) return;
-    if (e.kind === 'npc' && e.stuck > BODY.STUCK) { e.ghostT = this.t + BODY.GHOST; e.stuck = 0; return; }
+    if (e === this.player || e.dead) return;
+    if (e.kind === 'npc' && !e.mounted && e.stuck > BODY.STUCK) { this.bodyGhost(e); e.stuck = 0; return; }
     const B = e._bd || (e._bd = { x: e.x, y: e.y, t: 0, want: 0 });
     const sp = e.kind === 'npc' ? (e.wT !== undefined && this.t - e.wT < 0.2 ? e.wspd || 0 : 0) : (e.spd || 0);
     if (sp > 8) {
       B.t += dt; B.want += sp * dt;
       if (B.t > BODY.STUCK) {
-        if (B.want > 12 && Math.hypot(e.x - B.x, e.y - B.y) < B.want * 0.25) e.ghostT = this.t + BODY.GHOST;
+        if (B.want > 12 && Math.hypot(e.x - B.x, e.y - B.y) < B.want * 0.25) this.bodyGhost(e); else e.jamB = Math.max(0, (e.jamB || 0) - 0.3);
         B.t = 0; B.want = 0; B.x = e.x; B.y = e.y;
       }
     } else { B.t = 0; B.want = 0; B.x = e.x; B.y = e.y; }
+  },
+  /* sıkıştı: yaya öbür yayalardan sıyrılır, atlı geri çekilir; üst üste olursa iri gövdelerden de sıyrılır */
+  bodyGhost(e) {
+    e.jamB = (e.jamB || 0) + 1;
+    if (e.mounted) { if (!(e.backT > 0)) e.backT = 0.7 + (e.id % 5) * 0.12; } else e.ghostT = this.t + BODY.GHOST;
+    if (e.jamB > (e.mounted ? BODY.BIGM : BODY.BIG)) { e.ghostB = this.t + BODY.GHOST; e.jamB = 0; }
   },
 };

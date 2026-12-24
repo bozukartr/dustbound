@@ -470,26 +470,26 @@
       M = M4.mul(W2, rig.A);
     } else {
       // kaldırma ya da indirme: yük yerdeki yerinden taşıdığı yere yay çizer, dönüşü yerdekinden taşınana kayar
-      const g = ld.g, OX = K.sc.OX, OZ = K.sc.OZ, arc = Math.sin(h * Math.PI) * LIFT_ARC;
+      const g = ld.g, OX = K.sc.OX, OZ = K.sc.OZ, arc = Math.sin(h * Math.PI) * LIFT_ARC, gy = fz(g[0], g[1]);   // yükün yattığı yerin yüksekliği (tepe, yamaç, üst kat)
       const att = M4.mul(W2, M4.translate(rig.c[0], rig.c[1], rig.c[2])), Pa = [att[12], att[13], att[14]];
       const at = (Pg) => { const q = mix3(Pg, Pa, h); q[1] += arc; return q; };
       let ctr;
       if (style === 'slung') {
         f = SLUNG_F * h;
-        ctr = at([g[0] - OX, 2.4 * s, g[1] - OZ]);
+        ctr = at([g[0] - OX, gy + 2.4 * s, g[1] - OZ]);
         M = slungA(ctr[0], ctr[1], ctr[2], -(ang + Math.PI), f, s);
       } else if (style === 'front') {
         const k = lerp(1.2, s, h), yaw = g[2] + angDiff(g[2], ang) * h;
-        ctr = at([g[0] - OX, P3.goodsH(it.g)[1] * 1.2, g[1] - OZ]);
+        ctr = at([g[0] - OX, gy + P3.goodsH(it.g)[1] * 1.2, g[1] - OZ]);
         M = M4.mul(M4.translate(ctr[0], ctr[1], ctr[2]), M4.mul(M4.rotY(-yaw), M4.scale(k, k, k)));
       } else if (style === 'back') {
         const y0 = g[2] - Math.PI / 2, yaw = y0 + angDiff(y0, ang) * h;
-        ctr = at([g[0] - OX, P3.peltR(it.big), g[1] - OZ]);
+        ctr = at([g[0] - OX, gy + P3.peltR(it.big), g[1] - OZ]);
         M = M4.mul(M4.translate(ctr[0], ctr[1], ctr[2]), M4.rotY(-yaw));
       } else {
         // leş: yerde yan yatar (dünyadaki ölü hayvanla aynı yerde), omza enine kalkar
         const D = animalDims(it.def || {}, it.type), ga = g[2], ya = ang + Math.PI / 2, yaw = ga + angDiff(ga, ya) * h;
-        ctr = at([g[0] - OX - Math.sin(ga) * D.yb, ((it.def && it.def.wid) || 3) * 0.45, g[1] - OZ + Math.cos(ga) * D.yb]);
+        ctr = at([g[0] - OX - Math.sin(ga) * D.yb, gy + ((it.def && it.def.wid) || 3) * 0.45, g[1] - OZ + Math.cos(ga) * D.yb]);
         M = M4.mul(M4.translate(ctr[0], ctr[1], ctr[2]), M4.mul(M4.rotY(-yaw), M4.mul(M4.rotX(Math.PI / 2), M4.translate(0, -D.yb, 0))));
       }
       // iki el yüke uzanır
@@ -1566,7 +1566,7 @@
         }
         const B = bones(); skelPose(sk, a.dead ? {} : animalPose(a, t, swim, m, sk), root, B); next();
         out.push({ mesh, bones: B });
-        if (!a.dead && (a.state === 'lassoed' || a.state === 'tied') && d.shape !== 'snake') ropeBound(K, a, 'a', d, false, B, sc, g);
+        if (!a.dead && (a.state === 'lassoed' || a.state === 'tied' || a.ropeCut > g.t) && d.shape !== 'snake') ropeBound(K, a, 'a', d, false, B, sc, g);
       } else if (c.k === 'car') {
         const open = carOpen(c.e);
         const mesh = meshFor('car|' + c.col + (open ? '|o' : ''), () => { const m = new Mesh(24000); P3.car(m, c.col, open); return m; }, c.e.rider !== P);

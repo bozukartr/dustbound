@@ -181,8 +181,65 @@ const CarrySystems = {
     P.rope = a;
     Audio_.thud(0.3);
     if (a.type === 'whorse') Audio_.neigh();
+    a.strain = a.strainMax = 0;
+    if (this.ropeBreaks(a)) {
+      // iri hayvan ipe gelmez: asılır, tutanı peşinden sürükler ve bir süre sonra ipi koparır (strainStep)
+      a.strainMax = (a.legend ? rnd(1, 1.6) : a.def.beh === 'hostile' ? rnd(2.4, 3.4) : rnd(3.8, 5.4)) * (1 + this.skill('riding') * 0.04);
+      a.leadLength = Math.max(ROPE.HOLD, a.leadLength);
+      a.ang = Math.atan2(a.y - P.y, a.x - P.x) + rnd(-0.5, 0.5);
+      if (a.def.beh === 'hostile') Audio_.growl(a.type, a.x, a.y);
+      return;
+    }
     this.hintOnce('lassoAnimal', Tr`İp kısalınca yaklaşır. Atından inip ${Input.glyph('work')} basılı tutarak bağla.`, 9);
     this.skillXp('riding', 1);
+  },
+  /* Kementin tutamayacağı kadar güçlü hayvan: bizon, ayı ve efsaneler */
+  ropeBreaks(a) { return a.kind === 'animal' && !a.def.tame && a.def.shape !== 'snake' && (!!a.legend || a.def.len >= 17); },
+  /* İpteki iri hayvan her karede: kaçış yönüne hamle hamle asılır; ip gerilince oyuncuyu (ya da atını) sürükler. Oyuncu ne
+     kadar asılırsa ip o kadar çabuk kopar. */
+  strainStep(a, dt) {
+    const P = this.player, R = P.riding, d = Math.max(0.01, dist(P.x, P.y, a.x, a.y)), L = a.leadLength;
+    a.strain += dt;
+    const sg = Math.pow(0.5 + 0.5 * Math.sin(a.strain * 6.2), 2), taut = d > L - 1.5;
+    const away = Math.atan2(a.y - P.y, a.x - P.x) + Math.sin(a.strain * 1.9 + a.id) * 0.55;
+    a.ang = turnTo(a.ang, away, dt * 5);
+    // ip boştayken koşar; gerilince ancak hamlesinin gücü kadar ilerler
+    const x0 = a.x, y0 = a.y, sp = taut ? (14 + 62 * sg) * (R ? 0.7 : 1) : a.def.spd * 0.9;
+    a.move(Math.cos(a.ang) * sp * dt, Math.sin(a.ang) * sp * dt);
+    const d1 = Math.max(0.01, dist(P.x, P.y, a.x, a.y)), over = d1 - L;
+    if (over > 0) {
+      const o = R && R.kind === 'horse' ? R : P, k = Math.min(over, 90 * dt) / d1, px = o.x, py = o.y;
+      if (!R || R.kind === 'horse') { o.move((a.x - o.x) * k, (a.y - o.y) * k); if (R) { P.x = R.x; P.y = R.y; R.spd *= Math.max(0, 1 - dt * 2.5); } }
+      const left = dist(P.x, P.y, a.x, a.y) - L;
+      a.strain += dt * clamp(left / 6, 0, 1.6);   // karşı koyan ipi daha çok gerer
+      if (left > 14) { const q = (left - 14) / Math.max(0.01, dist(P.x, P.y, a.x, a.y)); a.move((P.x - a.x) * q, (P.y - a.y) * q); }
+      if (!R && dist(px, py, P.x, P.y) > 0.2 && chance(dt * 9)) this.parts.add('dust', P.x + rnd(-2, 2), P.y + rnd(-2, 2), rnd(-6, 6), rnd(-6, 6), 0.7, 2);
+      this.fx.shake = Math.max(this.fx.shake, 0.9 * sg);
+    }
+    // toynakları toprağı kazar; her hamlede ip gıcırdar
+    a.leadStep = dist(x0, y0, a.x, a.y); a.dig = taut ? sg : 0;
+    if (taut && chance(dt * (4 + 14 * sg))) this.parts.add('dust', a.x - Math.cos(a.ang) * a.def.len * 0.4 + rnd(-3, 3), a.y - Math.sin(a.ang) * a.def.len * 0.4 + rnd(-3, 3), -Math.cos(a.ang) * 14 + rnd(-8, 8), -Math.sin(a.ang) * 14 + rnd(-8, 8), 0.8, 2.4);
+    const beat = Math.floor((a.strain * 6.2 - Math.PI / 2) / TAU);
+    if (beat !== a.strainBeat) { a.strainBeat = beat; if (taut) { Audio_.play('rope', { x: a.x, y: a.y, vol: 0.5, rate: 0.8 + 0.25 * a.strain / a.strainMax }); Input.rumble(0.35, 0.2, 120); } }
+    if (a.strain >= a.strainMax) this.ropeSnap(a);
+  },
+  /* İp ortasından kopar: bir ucu oyuncunun eline geri savrulur, öbür ucu hayvanın boynunda sürüklenir */
+  ropeSnap(a) {
+    const P = this.player, r = P.ropeSim, back = Math.atan2(P.y - a.y, P.x - a.x);
+    P.rope = P.ropeSim = null;
+    if (r) {
+      const n = r.P.length, m = r.P[n >> 1], tail = Rope.make(m);
+      for (let i = 0; i < n; i++) { const q = r.P[n - 1 - (i >> 1)], t = tail.P[i]; t.x = t.px = q.x; t.y = t.py = q.y; t.z = t.pz = q.z; }
+      this.ropeBack({ rope: r, x: m.x + Math.cos(back) * 6, y: m.y + Math.sin(back) * 6, owner: P });
+      this.projs.push({ type: 'ropeend', rope: tail, e: a, x: a.x, y: a.y, t: 0, life: 9, len: dist(m.x, m.y, a.x, a.y) * 0.9 });
+      a.ropeCut = this.t + 9;
+    }
+    a.strain = a.strainMax = 0; a.dig = 0;
+    Audio_.play('rope', { x: a.x, y: a.y, rate: 1.7 }); Audio_.play('swing', { x: P.x, y: P.y, rate: 1.5 });
+    this.fx.shake = Math.max(this.fx.shake, 3); Input.rumble(0.8, 0.5, 200);
+    if (!P.riding) Juice.flinch(P, back, 0.9);
+    UI.feed(Tr`${a.def.n} kementi kopardı!`, 'warn');
+    a.freeUp(); a.t = Math.max(a.t, 9);
   },
   canTieAnimal(a) { return !a.legend && !a.def.tame && a.def.shape !== 'snake' && a.def.len <= (a.def.beh === 'hostile' ? 13 : 16); },
   hogtieAnimal(a) {

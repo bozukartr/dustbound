@@ -674,9 +674,10 @@
     const graze = grazer && !alert ? ease((sin(t * 0.74 + id) - 0.14) / 0.68) : 0;
     const eat = idle * (1 - swim) * feedReach[k] * (bird ? peck : (m.feeding ?? (a.state === 'eat' ? 1 : 0)) || graze);
     const rise = hop ? Math.max(0, beat) ** 2 * 1.42 : Math.sin(phase * 2 - 0.3) * (heavy ? 0.105 : 0.17) + run * 0.34 * beat;
-    const dy = (mv * (rise - 0.21) + idle * breath * 0.052) * (gator ? 0.26 : 1) - eat * (bird ? 0.62 : grazer ? 0.51 : 0.72);
+    const pull = a.strainMax && a.state === 'lassoed' ? 0.4 + 0.6 * (a.dig || 0) : 0;   // kementte ipe asılıyor: başı eğik, omuzları yerde
+    const dy = (mv * (rise - 0.21) + idle * breath * 0.052) * (gator ? 0.26 : 1) - 0.5 * pull - eat * (bird ? 0.62 : grazer ? 0.51 : 0.72);
     const pitch =
-      -(bird ? 0.51 : grazer ? 0.24 : 0.28) * eat + mv * (hop ? 0.31 * cos(phase) : 0.061 * run * cos(phase)) - (gator ? 0 : 0.11) * bite;
+      -(bird ? 0.51 : grazer ? 0.24 : 0.28) * eat + mv * (hop ? 0.31 * cos(phase) : 0.061 * run * cos(phase)) - (gator ? 0 : 0.11) * bite - 0.1 * pull;
     p.t[1] = [bite * 0.64 * s, dy * s, 0];
     p[1] = [0, gator ? 0.12 * mv * beat : 0, pitch];
     p[2] = [
@@ -685,7 +686,8 @@
       (gator ? 0.02 : 0.06) * breath +
         0.085 * mv * sin(2 * phase) -
         eat * (bird ? 1.44 : grazer ? 1.87 : 1.08) +
-        (gator ? 0.19 : -0.17) * bite,
+        (gator ? 0.19 : -0.17) * bite -
+        pull * (0.42 + 0.14 * sin(9.5 * t + id)),
     ];
     p[16] = [
       0.06 * idle * sin(1.21 * t + id),

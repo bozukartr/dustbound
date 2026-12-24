@@ -122,7 +122,7 @@ module.exports = {
       t.ok(r.nm > r.hm * 2 && r.nm > 2, 'yaya attan çok daha fazla itildi', r);
     });
 
-    await t.step('araba oyuncu ve yaya için katı; arabanın arkasında sıkışan yaya kısa süre içinden geçer', async () => {
+    await t.step('araba oyuncu ve yaya için katı; arabanın arkasında uzun süre çıkamayan yaya sonunda kurtulur', async () => {
       await p.evaluate(() => {
         const o = ARENA(150), P = G.player;
         const w = new Wagon(null, 0, 1, false, { x: o[0] + 40, y: o[1], ang: Math.PI / 2 }); w.driver = null; G.addEnt(w); window.W1 = w;
@@ -136,19 +136,19 @@ module.exports = {
         const n = NPCX(w.bx - 30, w.by + 1);
         const tx = w.bx + 40, ty = w.by;
         let blocked = 1e9, ghost = -1, was = false;
-        const T = RUN(6, (f) => {
+        const T = RUN(9, (f) => {
           const a = Math.atan2(ty - n.y, tx - n.x); n.ang = a; n.walk(1 / 30, 46, a); n.state = 'idle'; n.t = 999;
           const inside = w.penAt(n.x, n.y, n.r) > 0.5;
-          if (inside && !was && !(n.ghostT > G.t)) blocked = Math.min(blocked, f);   // geçiş izni yokken arabaya girdi
+          if (inside && !was && !(n.ghostB > G.t)) blocked = Math.min(blocked, f);   // geçiş izni yokken arabaya girdi
           was = inside;
-          if (n.ghostT > G.t && ghost < 0) ghost = f;
+          if (n.ghostB > G.t && ghost < 0) ghost = f;
           return n.x > tx - 6;
         });
         return { pen: +pen.toFixed(2), through: T, ghost, blocked: blocked < 1e9, nx: Math.round(n.x - w.bx) };
       });
       t.ok(r.pen <= 0.5, 'oyuncu arabanın içine girmedi', r);
       t.ok(!r.blocked, 'yaya (geçiş izni yokken) arabanın içine girmedi', r);
-      t.ok(r.ghost > 10 && r.through > 0, 'sıkışan yaya kısa süre sonra içinden geçti (kalıcı takılma yok)', r);
+      t.ok(r.ghost > 60 && r.through > 0, 'sıkışan yaya önce bekledi, uzun sürünce kurtuldu (kalıcı takılma yok)', r);
     });
 
     await t.step('ince duvar: gövde bandın içine girmez, tek karede uzun hareket duvarı atlamaz', async () => {

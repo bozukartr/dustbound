@@ -1245,6 +1245,11 @@ const G = {
         Rope.step(p.rope, h, { x: bx, y: by, z: bz }, Math.hypot(bx - h.x, by - h.y) + 3, dt);
         p.bx = bx; p.by = by; p.bz = bz;
         if (k >= 1) L.splice(i, 1);
+      } else if (p.type === 'ropeend') {
+        // kopan ipin hayvanda kalan ucu: boynundan sarkıp peşinden sürünür
+        p.t += dt; p.x = p.e.x; p.y = p.e.y;
+        Rope.step(p.rope, Rope.anchor(p.e, p.rope.P[3]), null, p.len, dt);
+        if (p.t > p.life || p.e.remove) { p.e.ropeCut = 0; L.splice(i, 1); }
       } else if (p.type === 'dynamite') {
         if (p.wait > 0) { p.wait -= dt; p.x = p.sx; p.y = p.sy; p.z = 0; continue; }   // henüz elde
         p.t += dt; p.fuse -= dt;
@@ -1546,7 +1551,7 @@ const G = {
         const u = Math.min(1, p.t / (p.dur || 0.4)), z0 = p.z0 !== undefined ? p.z0 : 14, zb = z0 + ((p.z1 !== undefined ? p.z1 : 3) - z0) * u, dz = (p.z || 8) - zb;
         if (p.rope) Rope.draw2D(ctx, p.rope, undefined, Rope.knot(p).z - dz); else { const o = p.owner; Spr.rope(ctx, o.x, o.y, p.x, p.y, 2); }
         Rope.fly2D(ctx, p, dz * ROPE.ZK);
-      } else if (p.type === 'lassoback') { if (!this._rope3D && p.rope) Rope.draw2D(ctx, p.rope); }
+      } else if (p.type === 'lassoback' || p.type === 'ropeend') { if (!this._rope3D && p.rope) Rope.draw2D(ctx, p.rope); }
       else if (p.type === 'dynamite') { Spr.shadow(ctx, p.x, p.y + 2, 3, 1.5, 0.3); ctx.save(); ctx.translate(p.x, p.y - p.z); ctx.rotate(p.t * 12); ctx.fillStyle = '#b02a20'; ctx.fillRect(-3, -1, 6, 2.4); ctx.restore(); }
     }
     // kementteki kişiye uzanan ip

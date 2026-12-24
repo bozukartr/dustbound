@@ -538,7 +538,7 @@ const NpcNav = {
         return 'moving';
       }
       if (N.waitT < 1.6) return 'moving';
-      if (stat && avWho !== this.player) e.ghostT = Math.max(e.ghostT || 0, this.t + 1.2);
+      if (stat && avWho !== this.player) { e.ghostT = Math.max(e.ghostT || 0, this.t + 1.2); if (N.waitT > 4) e.ghostB = Math.max(e.ghostB || 0, this.t + 1.2); }
     }
     else N.waitT = 0;
     // kişisel hız, zamanla hafif değişen tempo, kalkışta hızlanma, varışta yavaşlama
@@ -583,12 +583,12 @@ const NpcNav = {
     const RT = N.route, suf = N.suf = new Float32Array(RT.length);
     for (let i = RT.length - 2; i >= 0; i--) suf[i] = suf[i + 1] + Math.hypot(RT[i + 1][0] - RT[i][0], RT[i + 1][1] - RT[i][1]);
   },
-  /* ---- takılma hafızası: NPC'nin bu hedefe giderken öğrendiği engeller (15 sn geçerli, en çok 8) ---- */
+  /* ---- takılma hafızası: NPC'nin bu hedefe giderken öğrendiği engeller (15 sn geçerli, en çok 12) ---- */
   addBlock(N, x, y, r) {
     const B = N.block || (N.block = []);
     for (const b of B) if (Math.abs(b.x - x) < 6 && Math.abs(b.y - y) < 6) { b.t = this.t; b.r = Math.max(b.r, r); return; }
     B.push({ x, y, r, t: this.t });
-    if (B.length > 8) B.shift();
+    if (B.length > 12) B.shift();
   },
   blockLive(N) {
     const B = N.block;
@@ -622,7 +622,10 @@ const NpcNav = {
       const C = o.circles();
       for (let k = 0; k < 3; k++) this.addBlock(N, C[k][0], C[k][1], C[k][2] + 1);
       this.addBlock(N, (C[0][0] + C[1][0]) / 2, (C[0][1] + C[1][1]) / 2, 5);
-    } else this.addBlock(N, o.x, o.y, o.kind === 'horse' ? 9 : 5);
+    } else if (o.kind === 'horse' || o.mounted) {   // at burnundan sağrısına: iki çember
+      const a = o.mounted && o.hAng !== undefined ? o.hAng : o.ang, c = Math.cos(a), s = Math.sin(a);
+      this.addBlock(N, o.x - c * 3, o.y - s * 3, 7); this.addBlock(N, o.x + c * 9, o.y + s * 9, 7);
+    } else this.addBlock(N, o.x, o.y, 5);
   },
   /* Gezinirken sesli düşünme (REACT.nav*): yolu kesen at, araba ya da kişi, çıkmaz yer, vazgeçme, attan inme. Seyrek
      (kişi başına 25 sn, herkes için 5 sn), yalnız oyuncunun yakınında ve ekranda; çatışmadaki ya da kaçan söylenmez */
@@ -769,23 +772,24 @@ const NpcNav = {
     const fx = Math.cos(a), fy = Math.sin(a), P = this.player, E = this.ents, ex = e.x, ey = e.y, er = e.r + 2.5;
     let steer = 0, slow = 1, wait = false, who = null, wf = 1e9;
     for (let i = -1; i < E.length; i++) {
-      let o, rr, n = 1;   // n: çember sayısı (arabada iki: atlar ve gövde)
+      let o, rr, n = 1, px = 0, py = 0;   // n: çember sayısı (arabada iki: atlar ve gövde); px, py: bakılan nokta (atta gövdesinin en yakın yeri)
       if (i < 0) {
         // oyuncu: yayayken (yok sayılmıyorsa) ya da atlıyken
         if (!P) continue;
         if (P.riding) rr = 8; else if (P === ignore) continue; else rr = P.r || 4;
-        o = P;
+        o = P; px = P.x; py = P.y;
       } else {
         o = E[i];
         if (o === e || o === ignore || o.remove || o.hide) continue;
         const k = o.kind;
+        px = o.x; py = o.y;
         if (k === 'npc') { if (o.dead) rr = 5; else if (o.state !== 'sit') rr = o.r; else continue; }
-        else if (k === 'horse') rr = 7;
+        else if (k === 'horse') { rr = 5.5; if (Math.abs(px - ex) < 42 && Math.abs(py - ey) < 42) { const c = Math.cos(o.ang), s = Math.sin(o.ang), u = clamp((ex - px) * c + (ey - py) * s, TRAF.H[0], TRAF.H[1]); px += c * u; py += s * u; } }
         else if (k === 'wagon') { rr = 9; n = 2; }
         else continue;
       }
       for (let q = 0; q < n; q++) {
-        const dx = (q ? o.bx : o.x) - ex, dy = (q ? o.by : o.y) - ey;
+        const dx = (q ? o.bx : px) - ex, dy = (q ? o.by : py) - ey;
         if (q) rr = 10;
         if (dx > 28 || dx < -28 || dy > 28 || dy < -28) continue;
         const fwd = dx * fx + dy * fy;

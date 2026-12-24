@@ -202,6 +202,7 @@ class Ent {
       ((typeof D3 !== 'undefined' && D3.on3D?.()) || W.touchesRidge(this.x, this.y, r));
     if (W.blocked(x, y, r, this.canSwim, climb)) return false;
     if (this.kind === 'wagon' && Swimming.tooDeep(this, x, y)) return false;
+    if (this.len && Traffic.noseHit(this, x, y, c, s)) return false;   // atın burnu arabaya girmez
     if (inSolid) { if (inSolid.kind === 'wagon' && inSolid.penAt(x, y, r) > pen0 + 1e-6) return false; }
     else if (G.solidAt && G.solidAt(x, y, r, this)) return false;
     if (this.noIndoor) {
@@ -398,8 +399,10 @@ class Horse extends Ent {
       if (TownPath.busy() && ++N.wait <= 8) return null;
       N.wait = 0;
       const W = G.world, t = W.townAt(this.x, this.y, 10) || W.townAt(P.x, P.y, 10);
-      let R = t ? TownPath.find(t, this.x, this.y, P.x, P.y, 5) : null;
-      if (!R) R = WildPath.find(this.x, this.y, P.x, P.y, 4.6);
+      // bir kez takıldıysa duran atların ve arabaların etrafından giden rota; onlarla yol çıkmazsa engelsiz
+      const av = N.jam ? Traffic.blocks(this.x, this.y, 220, this) : null;
+      let R = t ? (av && TownPath.find(t, this.x, this.y, P.x, P.y, 5, av)) || TownPath.find(t, this.x, this.y, P.x, P.y, 5) : null;
+      if (!R) R = (av && WildPath.find(this.x, this.y, P.x, P.y, 4.6, av)) || WildPath.find(this.x, this.y, P.x, P.y, 4.6);
       N.route = R && R.length ? R : [[P.x, P.y]]; N.partial = !R || !!R.partial;
       N.ri = 0; N.tx = P.x; N.ty = P.y; N.t = 3;
     }
@@ -417,9 +420,13 @@ class Horse extends Ent {
     if (dist2(N.ax, N.ay, this.x, this.y) > 6 * 6) { N.ax = this.x; N.ay = this.y; N.noProg = 0; } else N.noProg += dt;
     // takıldı ya da ulaşılamayan oyuncunun en yakınına vardı: yeniden rota; üçüncüsünde yakına gel ya da bekle
     if (N.noProg > 1.2 || (last && N.partial && wd < 18)) {
-      N.noProg = 0; N.ax = this.x; N.ay = this.y; N.route = null;
+      // önünü at ya da araba kesmiş: etrafından dolanacağı ara nokta (js/traffic.js); sonra yoluna yeniden bakar
+      const by = N.noProg > 1.2 && N.fails < 4 && (N.by = (N.by || 0) + 1) <= 6 ? Traffic.around(this, wp[0], wp[1]) : null;
+      N.noProg = 0; N.ax = this.x; N.ay = this.y; N.route = null; N.jam = true;
+      if (by) { N.fails++; N.route = [by, [P.x, P.y]]; N.partial = true; N.ri = 0; N.tx = P.x; N.ty = P.y; N.t = 1.6; return Math.atan2(by[1] - this.y, by[0] - this.x); }
       if (++N.fails >= 3) {
         N.fails = 0;
+        if (!N.thru) { N.thru = true; this.ghostB = G.t + 1.6; return Math.atan2(wp[1] - this.y, wp[0] - this.x); }   // çıkış yok: bir kez sıyrılır
         const f = !G.onScreen(this.x, this.y, 40) ? G.horseNear(P, this) : null;
         if (f) { this.x = f[0]; this.y = f[1]; this.ang = f[2]; this.spd = 0; return null; }
         this.state = 'idle'; this.spd = 0; this.cnav = null; return null;
@@ -1121,6 +1128,8 @@ class Player extends Ent {
     if (h.dead) { this.dismount(true); return; }
     if (h.motor) { this.updateCar(dt, mv); return; }   // otomobil: js/driving.js
     const B = h.def;
+    let ov0 = 0;
+    if (h.kind === 'wagon') { Traffic.save(h); ov0 = Traffic.touch(h); }   // sürülen araba da katıdır (js/traffic.js)
     let target = 0;
     const riding = G.skill('riding');
     if (h.rearT > 0) {   // şahlanırken kontrol yok
@@ -1188,6 +1197,7 @@ class Player extends Ent {
     const vx = Math.cos(h.ang) * h.spd * sl * dt * dir, vy = Math.sin(h.ang) * h.spd * sl * dt * dir;
     const ox = h.x, oy = h.y;
     h.move(vx, vy);
+    if (h.kind === 'wagon') Traffic.hold(h, ov0, dt);
     const actual = dist(ox, oy, h.x, h.y);
     if (actual < Math.hypot(vx, vy) * 0.3 && h.spd > 100) { h.spd *= 0.3; G.fx.shake = 3; Audio_.thud(0.3); h.brk = false; Juice.rear(h, true); }
     h.mv = h.spd / 60;
@@ -1417,6 +1427,12 @@ class Player extends Ent {
     if (!e) { this.ropeSim = null; return; }
     if (e.dead || e.remove || e.state !== 'lassoed') { this.rope = null; this.ropeSim = null; return; }
     const animal = e.kind === 'animal';
+    if (animal && e.strainMax) {   // iri hayvan: ip kısalmaz, koparana kadar asılır (js/carry.js)
+      G.strainStep(e, dt);
+      this._ropeX = this.x; this._ropeY = this.y;
+      if (this.rope === e && this.ropeSim) { this.ropeCatchT = (this.ropeCatchT || 0) + dt; Rope.step(this.ropeSim, Rope.hand(this), Rope.anchor(e), ROPE.HOLD, dt); }
+      return;
+    }
     const d = dist(this.x, this.y, e.x, e.y);
     // İp kısaldıkça boşluk geri verilmez. Yaklaşan oyuncudan kaçış döngüsü oluşmaz.
     if (animal) {
@@ -1605,6 +1621,12 @@ class Animal extends Ent {
       if (P.rope !== this) { this.freeUp(); return; }
       const step = this.leadStep || 0;
       this.leadStep = 0;
+      if (this.strainMax) {   // asılıyor: ayakları olduğu yerde de işler (ipin gerisi: js/carry.js strainStep)
+        this.mv = Math.min(1, Math.max(step / Math.max(0.001, dt * this.def.spd), 0.25 + 0.6 * (this.dig || 0)));
+        this.phase += Math.max(step * 0.19, dt * 7 * (this.dig || 0));
+        this.waterTick(dt);
+        return;
+      }
       this.ang = turnTo(this.ang, Math.atan2(P.y-this.y, P.x-this.x) + .12*Math.sin(G.t*5 + this.id), dt*6);
       this.mv = Math.min(1, step / Math.max(.001, dt * this.def.spd));
       this.phase += step * .19;
@@ -2080,6 +2102,13 @@ class NPC extends Ent {
     const wr = sp < this.wspd ? (this.mounted ? 2.6 : 7) : (this.mounted ? 1.4 : 4.5);
     this.wspd += (sp - this.wspd) * (1 - Math.exp(-dt * wr));
     let a = dir === undefined ? this.ang : dir, s = this.wspd * this.slow();
+    if (this.mounted && this.backT > 0) {   // önü kapalı: at birkaç adım geri geri gider (js/bodies.js bodyGhost)
+      this.backT -= dt; this.wspd = 0; this.stuck = 0;
+      const h = this.hAng === undefined ? this.ang : this.hAng;
+      if (!this.move(-Math.cos(h) * 20 * dt, -Math.sin(h) * 20 * dt)) this.backT = 0;
+      this.mv = 0.35; this.phase -= dt * 4;
+      return;
+    }
     if (this.mounted) {
       const h0 = this.hAng === undefined ? this.ang : this.hAng, rt = dt * (s > 100 ? 2.2 : 3);
       let h1 = turnTo(h0, a, rt);
