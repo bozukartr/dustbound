@@ -1896,9 +1896,9 @@ const GameSystems = {
      vermediği için bu yalnız dışarıdan gelen değişiklikte olur: yıllar içinde kasabaya dikilen direk, lamba, bağlama
      direği ya da yeni bina, eski kayıt. Oyuncu ancak iki denetim üst üste gömülü kalırsa taşınır (kapı kapanırken
      eşikte duruyorsa bir an gömülü görünebilir). */
-  unstickOwned() {
+  unstickOwned(load) {   // load: kayıt açılırken (js/savekeep.js settle), oyun başlamadan
     const W = this.world, P = this.player;
-    if (!W || !P || this.state !== 'play') return 0;
+    if (!W || !P || (!load && this.state !== 'play')) return 0;
     let n = 0;
     const m = P.riding;
     for (const h of [this.horse, m && m.kind === 'horse' && m !== this.horse ? m : null]) {

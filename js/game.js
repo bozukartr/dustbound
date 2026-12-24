@@ -432,7 +432,7 @@ const G = {
     if (Film.on) { this._saveDue = true; return; }   // sinematikte dünya geçici olarak değişmiştir (js/film.js): bitince kaydedilir
     kind = kind || (silent || this.difficulty === 'hard' ? 'auto' : 'manual');
     if (!this.slot) this.slot = this.freeSlot() || 1;
-    const P = this.player;
+    const P = this.player, sat = P.sitAt && P.sitAt.ev && isFinite(P.sitAt.ev.x0) ? P.sitAt.ev : null;   // sandalyede ya da küvetteyken: oturmadan önce durduğu yer (eşyanın içi değil)
     const enc = (arr) => { let s = ''; for (let i = 0; i < arr.length; i += 8) { let b = 0; for (let k = 0; k < 8; k++) if (arr[i + k]) b |= 1 << k; s += String.fromCharCode(b); } return btoa(s); };
     const h = this.horse;
     this.noteBountyState();
@@ -440,7 +440,7 @@ const G = {
       depths: this.depths, below: this.upB?.depth ? { level:this.upB.depth.level, origin:this.upB.depth.origin, litBefore:this.upB.depth.litBefore, lit:!!P.lantern } : null,
       v: SAVE_V, mapId: this.world._mapId, bt: this.world._bt, mapProgress: this.mapProgress, clock: this.clock, pace: this.pace, difficulty: this.difficulty, background: this.background,
       profile: this.profile,
-      player: { x: P.x, y: P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: P.riding ? (P.riding.kind === 'wagon' ? 2 : 1) : 0 },
+      player: { x: sat ? sat.x0 : P.x, y: sat ? sat.y0 : P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: P.riding ? (P.riding.kind === 'wagon' ? 2 : 1) : 0 },
       horse: h ? { breed: h.breed, name: h.name, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead, shod: h.shod } : null,
       train: this.trainSave(), ride: this.rideSave(),   // trenle, posta arabasıyla ya da faytonla yolculuk sürüyorsa (js/trainride.js, js/estate.js): yüklenince kaldığı yerden
       weather: this.weather, loads: [this.heatLoad || 0, this.coldLoad || 0], law: this.law, honor: this.honor, bank: this.bank, scars: this.scars, stats: this.stats, skills: this.skills, achieved: this.achieved,
@@ -621,8 +621,6 @@ const G = {
     if (d.upB != null && upPlan(this.world.buildings[d.upB]) && (d.upF !== -1 || downPlan(this.world.buildings[d.upB])) && this.world.buildingAtPx(P.x, P.y) === this.world.buildings[d.upB]) this.setFloor(this.world.buildings[d.upB], d.upF === -1 ? -1 : 1);
     // harabenin mahzeninde kaydedildiyse mahzen geri kurulur
     else if (d.upB != null && d.upF === -1 && cellarPlan(this.world.buildings[d.upB]) && this.world.buildingAtPx(P.x, P.y) === this.world.buildings[d.upB]) this.setFloor(this.world.buildings[d.upB], -1);
-    // kayıttaki yer bir duvarın içine düştüyse (dünya üretimi değiştiyse) kasabada başla
-    if (!d.below && this.world.blocked(P.x, P.y, 4, true, !p.riding)) { const t = this.nearestTown(P.x, P.y); P.x = t.spawn.x; P.y = t.spawn.y; }
     if (!this.romances || !Object.keys(this.romances).length) this.initRomances();
     if (d.horse && !HORSE_BREEDS[d.horse.breed]) d.horse.breed = Object.keys(HORSE_BREEDS)[0];
     if (d.horse) {
@@ -635,6 +633,7 @@ const G = {
     // sonradan dikilen binalar (oyuncunun işletmeleri ve yapıları, kasabaların yeni binaları) kayıttaki numaralarıyla
     // sırayla dikilir: bina numaraları kayıttan kayda aynı kalır (bkz. js/devworld.js bqAdd)
     this._bq = [];
+    this._keepOff = SaveMove.keepOff(d); this._fresh = [];   // bu açılışta dikilen binalar kayıttakilerin üstüne gelmesin
     if (moved) part('homes', () => { SaveMove.lots(this, d.biz); SaveMove.homes(this, d.homes); });
     part('biz', () => this.loadBiz(d.biz), () => { this.biz = []; });
     part('biz', () => this.officeSyncAll());   // kendi işletmenin arka ofisi açık (js/ruins.js)
@@ -668,6 +667,7 @@ const G = {
     if (d.below && !Underground.restore(this,d) && this.world.blocked(P.x,P.y,4,true,!p.riding)) {
       const t=this.nearestTown(P.x,P.y); P.x=t.spawn.x; P.y=t.spawn.y;
     }
+    try { SaveMove.settle(this, d, this._fresh); } catch (e) { console.warn('kayıttaki yer denetlenemedi', e); } this._keepOff = this._fresh = null;   // dünyada artık kapalı olan bir yerde kaydedilmişse en yakın boş yere
     Platform.syncAchievements(this.achieved);
     this._saveLost = Object.keys(lost).length ? lost : null;
     this.startPlay();
