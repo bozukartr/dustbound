@@ -31,31 +31,32 @@ const ROPE = {
 };
 const Rope = {
   make(a) { const P = []; for (let i = 0; i < ROPE.N; i++) P.push({ x: a.x, y: a.y, z: a.z, px: a.x, py: a.y, pz: a.z }); return { P }; },
-  /* a: el ucu, b: öbür uç ({x, y, z}); len: ipin boyu */
+  /* a: el ucu, b: öbür uç ({x, y, z}; null: boşta, kopmuş uç); len: ipin boyu */
   step(r, a, b, len, dt) {
     const P = r.P, n = P.length, seg = Math.max(0.3, len / (n - 1)), g = ROPE.G * dt * dt;
-    for (let i = 1; i < n - 1; i++) {
+    const M = b ? n - 1 : n;   // [1, M) serbest noktalar
+    for (let i = 1; i < M; i++) {
       const p = P[i], vx = (p.x - p.px) * ROPE.DAMP, vy = (p.y - p.py) * ROPE.DAMP, vz = (p.z - p.pz) * ROPE.DAMP;
       p.px = p.x; p.py = p.y; p.pz = p.z;
       p.x += vx; p.y += vy; p.z += vz - g;
     }
     const A = P[0], B = P[n - 1];
     A.x = A.px = a.x; A.y = A.py = a.y; A.z = A.pz = a.z;
-    B.x = B.px = b.x; B.y = B.py = b.y; B.z = B.pz = b.z;
+    if (b) { B.x = B.px = b.x; B.y = B.py = b.y; B.z = B.pz = b.z; }
     for (let it = 0; it < ROPE.IT; it++) {
       for (let i = 0; i < n - 1; i++) {
         const p = P[i], q = P[i + 1], dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (d <= seg || d < 1e-6) continue;   // gevşek: ip kısalabilir
-        const wa = i === 0 ? 0 : 1, wb = i + 1 === n - 1 ? 0 : 1, w = wa + wb;
+        const wa = i === 0 ? 0 : 1, wb = i + 1 === M ? 0 : 1, w = wa + wb;
         if (!w) continue;
         const k = (d - seg) / d / w;
         if (wa) { p.x += dx * k; p.y += dy * k; p.z += dz * k; }
         if (wb) { q.x -= dx * k; q.y -= dy * k; q.z -= dz * k; }
       }
-      for (let i = 1; i < n - 1; i++) { const p = P[i]; if (p.z < 0.3) p.z = 0.3; }
+      for (let i = 1; i < M; i++) { const p = P[i]; if (p.z < 0.3) p.z = 0.3; }
     }
     // yere değen nokta sürtünür (yerde sürünen ip)
-    for (let i = 1; i < n - 1; i++) { const p = P[i]; if (p.z <= 0.31) { p.pz = p.z; p.px = p.x - (p.x - p.px) * ROPE.FRIC; p.py = p.y - (p.y - p.py) * ROPE.FRIC; } }
+    for (let i = 1; i < M; i++) { const p = P[i]; if (p.z <= 0.31) { p.pz = p.z; p.px = p.x - (p.x - p.px) * ROPE.FRIC; p.py = p.y - (p.y - p.py) * ROPE.FRIC; } }
   },
   /* 3B'de bu karede çizilen modelden alınan yer (js/view3d.js: avuç, ip halkası); 3B kapalıysa ya da eskiyse null */
   fresh(o) { return o && typeof D3 !== 'undefined' && D3.on3D && D3.on3D() && Math.abs(G.t - o.t) < 0.3 ? o : null; },
@@ -212,6 +213,7 @@ const Rope = {
     const P = g.player, H = this.fresh(P._hand3D);
     let mine = false;
     for (const p of g.projs) {
+      if (p.type === 'ropeend') { this.draw3D(c, p.rope, w2s, fz, this.anchor(p.e, p.rope.P[3])); continue; }
       if ((p.type !== 'lasso' && p.type !== 'lassoback') || !p.rope) continue;
       const own = p.owner === P;
       if (own) mine = true;

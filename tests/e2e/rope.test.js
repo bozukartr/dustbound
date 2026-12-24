@@ -154,5 +154,25 @@ module.exports = {
       t.eq(r.st, 'downed', 'baygın');
       t.ok(r.acts.includes('Üstünü Ara') && r.got >= 1.49 && r.looted, 'baygının üstü arandı', r);
     });
+
+    await t.step('Bizon ve ayı kementte tutulmaz: bir süre zorlar, oyuncuyu sürükler, ipi koparıp kaçar; geyik kementte kalır', async () => {
+      const r = await p.evaluate(() => {
+        const P = G.player, o = {}; G.godMode = true;
+        const out = (ty) => {
+          if (P.rope) P.releaseRope(); G.ents = G.ents.filter(e => e === P || e === G.horse); G.projs.length = 0;
+          const s = TH.openSpot(P.x + 200, P.y, 120); P.x = s[0]; P.y = s[1]; RUN(1.2);
+          const a = new Animal(P.x + 60, P.y, ty); a.state = 'idle'; a.t = 99; G.addEnt(a); AIM(a); P.throwLasso(); RUN(1.2, () => !!P.rope);
+          const q = { tuttu: P.rope === a }, x = P.x, y = P.y; let T = 0;
+          RUN(ty === 'deer' ? 2.5 : 9, () => { T += 1 / 30; return P.rope !== a; });
+          q.sn = +T.toFixed(1); q.koptu = P.rope !== a; q.suruk = Math.round(dist(x, y, P.x, P.y)); q.ip = G.projs.some(k => k.type === 'ropeend'); q.st = a.state;
+          RUN(1.5); q.d = Math.round(dist(P.x, P.y, a.x, a.y)); return q;
+        };
+        for (const ty of ['bison', 'bear', 'deer']) o[ty] = out(ty);
+        return o;
+      });
+      t.ok(r.bison.tuttu && r.bison.koptu && r.bison.sn > 2.5 && r.bison.sn < 8 && r.bison.suruk > 30 && r.bison.ip && r.bison.d > 90, 'bizon zorlar, koparır, kaçar', r);
+      t.ok(r.bear.tuttu && r.bear.koptu && r.bear.sn > 1.5 && r.bear.sn < 6, 'ayı daha çabuk koparır', r);
+      t.ok(r.deer.tuttu && !r.deer.koptu, 'geyik kementte kalır', r);
+    });
   },
 };

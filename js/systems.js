@@ -1706,6 +1706,8 @@ const GameSystems = {
       if (!silent) UI.feed(Tr`${old.name} ahıra gönderildi.`);
     } else if (this.horse && this.horse.dead) this.horse.remove = true;
     h.owner = 'player'; h.saddle = true; h.hitch = false;
+    // artık kasabanın, çiftliğin ya da kampın malı değil: oradan uzaklaşınca onlarla birlikte silinmez
+    delete h.town; delete h.poi; delete h.camp; h.remove = false;
     this.horse = h;
     if (!this.ents.includes(h)) this.addEnt(h);
   },
@@ -1769,7 +1771,7 @@ const GameSystems = {
     if (x < 40 || y < 40 || x > WW * TS - 40 || y > WH * TS - 40) return false;
     if (W.blocked(x, y, 6) || W.indoorPx(x, y) || W.isWaterPx(x, y) || this.vehAt(x, y, 6, self) || this.trainBlock(x, y, 6)) return false;
     for (let k = 0; k < 2; k++) { const d = k ? -9 : 11, px = x + c * d, py = y + s * d; if (W.blocked(px, py, 3) || W.indoorPx(px, py)) return false; }
-    return true;
+    return !Traffic.clash(x, y, ang, self);   // orada başka bir at ya da araba duruyorsa yer dolu
   },
   /* Araç (otomobil ya da atlı araba) ön noktası (x, y), ang yönüne bakarak durabilir mi: boyunca sıralı noktalar (ön
      uç, ön nokta, orta, arka) payla boşta; önü ya da arkası açık (sürülüp çıkılabilir) */
@@ -1782,7 +1784,7 @@ const GameSystems = {
       if (W.blocked(px, py, r) || W.indoorPx(px, py) || W.isWaterPx(px, py) || this.vehAt(px, py, r - 1, self) || this.trainBlock(px, py, r)) return false;
     }
     const open = (d) => { const px = x + c * d, py = y + s * d; return !W.blocked(px, py, 6) && !W.indoorPx(px, py) && !W.isWaterPx(px, py); };
-    return open(18) || open(L[L.length - 1][0] - 16);
+    return (open(18) || open(L[L.length - 1][0] - 16)) && !Traffic.clash(x, y, ang, self, car ? 'car' : 'wagon');
   },
   /* (x, y) çevresinde test(x, y) sağlanan en yakın yer: içten dışa halkalar (6 px adım, en çok R). test bir sonuç
      (ör. [x, y, ang]) ya da null döner. */
@@ -1935,11 +1937,12 @@ const GameSystems = {
     this.memorialTick();
     const P = this.player, W = this.world;
     const ents = this.ents;
+    const mine = (e) => e === this.horse || e === P.riding || e.owner === 'player';   // oyuncununki ya da üstünde olduğu: bölge kapanınca silinmez
     // uzaktakileri temizle
     this.graveSweep();
     for (const e of ents) {
       const d = dist(e.x, e.y, P.x, P.y);
-      if (e === this.horse || e.kind === 'camp' || e.keep) continue;
+      if (mine(e) || e.kind === 'camp' || e.keep) continue;
       if (e.kind === 'animal' && (d > 1200 || (e.dead && e.deadT > 200 && d > 500))) e.remove = true;
       if (e.kind === 'npc' && !e.town && d > 1400 && !e.bountyId) e.remove = true;
       if (e.kind === 'npc' && e.dead && e.deadT > 180 && d > 450 && !this.isBountyTarget(e)) e.remove = true;
@@ -1951,7 +1954,7 @@ const GameSystems = {
     for (const t of W.towns) {
       const d = dist(t.cx, t.cy, P.x, P.y);
       if (d < 1100 && !t.spawned) this.spawnTown(t);
-      else if (d > 1500 && t.spawned) { t.spawned = false; t._res = null; for (const e of ents) if (e.town === t.id) e.remove = true; }
+      else if (d > 1500 && t.spawned) { t.spawned = false; t._res = null; for (const e of ents) if (e.town === t.id && !mine(e)) e.remove = true; }
     }
     // kasaba hayatı: sakinlerin günlük programı, dükkân çalışanları, yol trafiği
     for (const t of W.towns) if (t.spawned) { this.townTick(t); this.townStaff(t); if (t.net) this.cityTick(t); else this.townRiderTick(t); }
@@ -1969,7 +1972,7 @@ const GameSystems = {
             n.poi = p.pid; n.keepPoi = true; this.addEnt(n);
           }
           for (let k = 0; k < 4; k++) { const c = new Animal(p.x + rnd(-60, 60), p.y + rnd(40, 110), chance(0.6) ? 'cow' : 'chicken'); c.home = { x: p.x, y: p.y + 70, r: 80 }; c.poi = p.pid; this.addEnt(c); }
-        } else if (d > 1100 && p.spawned) { p.spawned = false; for (const e of ents) if (e.poi === p.pid) e.remove = true; }
+        } else if (d > 1100 && p.spawned) { p.spawned = false; for (const e of ents) if (e.poi === p.pid && !mine(e)) e.remove = true; }
       }
       if (p.kind === 'camp' && !p.gone) {
         const cleared = this.campCleared[p.pid];
@@ -1982,7 +1985,7 @@ const GameSystems = {
             const b = new NPC(pos[0], pos[1], 'bandit', { hostile: true, home: { x: p.x, y: p.y, r: 60 }, money: rnd(3, 15) });
             b.poi = p.pid; b.camp = p.pid; this.addEnt(b);
           }
-        } else if (p.spawned && d > 1100) { p.spawned = false; for (const e of ents) if (e.poi === p.pid && !e.dead) e.remove = true; }
+        } else if (p.spawned && d > 1100) { p.spawned = false; for (const e of ents) if (e.poi === p.pid && !e.dead && !mine(e)) e.remove = true; }
         if (p.spawned && !cleared) {
           const alive = ents.some(e => e.camp === p.pid && !e.dead && !e.remove && !e.bound);
           if (!alive && ents.some(e => e.camp === p.pid)) {
@@ -2000,7 +2003,7 @@ const GameSystems = {
           const n = new NPC(b.door.x + 10, b.door.y + 10, 'spouse', { look: s.look, name: s.name, home: { x: b.door.x, y: b.door.y + 16, r: 40 } });
           n.poi = p.pid; n.keep = true; this.addEnt(n);
           this.family.children.forEach((c, i) => { const k = new NPC(b.door.x - 10 - i * 8, b.door.y + 16, 'child', { look: c.look || (c.look = randomLook(c.sex)), name: c.name, home: { x: b.door.x, y: b.door.y + 20, r: 50 } }); k.child = true; k.poi = p.pid; k.keep = true; this.addEnt(k); });
-        } else if (d > 1100 && p.spawned) { p.spawned = false; for (const e of ents) if (e.poi === p.pid) e.remove = true; }
+        } else if (d > 1100 && p.spawned) { p.spawned = false; for (const e of ents) if (e.poi === p.pid && !mine(e)) e.remove = true; }
       }
     }
     this.ownCampTick();

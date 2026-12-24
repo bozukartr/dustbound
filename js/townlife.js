@@ -370,11 +370,9 @@ const CAR_DIM = { l: 10 * CAR_K, ra: 8.6 * CAR_K, len: 26 * CAR_K, w: 12 * CAR_K
    çeki demirine (atların sağrısının hemen arkası), WAGON_OFF çeki demirinden gövde ortasına (3B gövdenin önü demirin
    2 px gerisinde); WAGON_HL / WAGON_HW gövdenin yarı boyu ve yarı eni; WAGON_TEAM iki atın yan yana aralığının yarısı */
 const WAGON_K = 1.8, WAGON_HITCH = 16, WAGON_OFF = 12 * WAGON_K + 2, WAGON_HL = 9.5 * WAGON_K, WAGON_HW = 5.5 * WAGON_K, WAGON_TEAM = 5.6;
-/* Araba trafiğinde sıkışma: iki araba birbirinin önünde bu kadar saniye durursa (karşılıklı kilitlenme) biri yol verir:
-   sağa açılır, öbürü sola geçip onu engel saymadan yanından geçer (PASS sn). Park etmiş ya da yükünü taşıyan arabanın
-   önünde kalan da onu sollar. Kasabaya aynı anda en çok TOWN araba park eder; yer yoksa araba kasabaya girmeden yoluna
-   devam eder (dükkân önleri tıkanmaz) */
-const WJAM = { LOCK: 2.5, PASS: 3.2, TOWN: 3 };
+/* Kasabaya aynı anda en çok TOWN araba park eder; yer yoksa araba kasabaya girmeden yoluna devam eder (dükkân önleri
+   tıkanmaz). Sıkışma, yol verme ve şerit: js/traffic.js */
+const WJAM = { TOWN: 3 };
 class Wagon extends Ent {
   constructor(road, i, dir, stage, at) {
     super(road ? road.pts[i][0] : at.x, road ? road.pts[i][1] : at.y);
@@ -483,7 +481,7 @@ class Wagon extends Ent {
       const sd = this.x < b.door.x ? 1 : -1;
       for (const k of [0, 1, -1]) slots.push([b.door.x + sd * (len + k * gap), b.curbY || b.door.y + 34, b]);
     }
-    const taken = (x, y) => G.ents.some(o => o !== this && o.kind === 'wagon' && ((o.slot && dist2(o.slot[0], o.slot[1], x, y) < (gap - 4) ** 2) || dist2(o.x, o.y, x, y) < (gap - 10) ** 2 || dist2(o.bx, o.by, x, y) < (WAGON_HL + 12) ** 2));
+    const taken = (x, y) => G.ents.some(o => (o.kind === 'horse' && !o.dead && !o.rider && Math.abs(o.y - y) < 22 && Math.abs(o.x - x - (this.x < x ? -1 : 1) * len * 0.4) < len * 0.6 + 14) || o !== this && o.kind === 'wagon' && ((o.slot && dist2(o.slot[0], o.slot[1], x, y) < (gap - 4) ** 2) || dist2(o.x, o.y, x, y) < (gap - 10) ** 2 || dist2(o.bx, o.by, x, y) < (WAGON_HL + 12) ** 2));
     // gövde atların arkasında kalır: geldiği yana doğru (son yaklaşma cepheye paralel) boş olmalı
     const back = (x) => (this.x < x ? -1 : 1) * (len - WAGON_HL);
     const slot = slots.find(([x, y]) => !taken(x, y) && !W.blocked(x, y, 9) && !W.blocked(x + back(x) * 0.55, y, 7) && !W.blocked(x + back(x), y, 7) && !W.indoorPx(x, y));
@@ -500,7 +498,8 @@ class Wagon extends Ent {
   circles() {   // her çağrıda aynı diziler yerinde güncellenir (çağıran hemen okur): kare başına çöp yok
     const C = this._cc || (this._cc = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]), m = this.motor;
     const c = Math.cos(this.bang || 0), s = Math.sin(this.bang || 0), o = m ? CAR_DIM.len * 0.2 : WAGON_HL * 0.5, rb = m ? CAR_DIM.w * 0.5 : WAGON_HW;
-    C[0][0] = this.x; C[0][1] = this.y; C[0][2] = m ? CAR_DIM.w * 0.4 : 6.5;
+    if (m) { C[0][0] = this.x; C[0][1] = this.y; C[0][2] = CAR_DIM.w * 0.4; }
+    else { C[0][0] = this.x + Math.cos(this.ang) * 3; C[0][1] = this.y + Math.sin(this.ang) * 3; C[0][2] = 9.4; }   // koşumdaki iki at
     C[1][0] = this.bx + c * o; C[1][1] = this.by + s * o; C[1][2] = rb;
     const oc = this.stage && !m ? o + 2.6 : o;   // posta arabasında arka bagajın payı
     C[2][0] = this.bx - c * oc; C[2][1] = this.by - s * oc; C[2][2] = rb;
@@ -521,21 +520,15 @@ class Wagon extends Ent {
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const v = A[i][2] + B[j][2] - Math.hypot(A[i][0] - B[j][0], A[i][1] - B[j][1]); if (v > m) m = v; }
     return m;
   }
-  maxOverlap() {
-    const E = G.ents, R = 2 * (WAGON_HITCH + WAGON_OFF + WAGON_HL) + 10;
-    let m = 0;
-    for (let i = 0; i < E.length; i++) { const o = E[i]; if (o !== this && o.kind === 'wagon' && !o.remove && Math.abs(o.x - this.x) < R && Math.abs(o.y - this.y) < R) m = Math.max(m, this.overlapWith(o)); }
-    return m;
-  }
   /* Önündeki en yakın engel (araba, at, insan, oyuncu): mesafe ve kendisi. Her araba her karede çağırır: kapanış ve sonuç
      nesnesi yaratılmaz; sonuç arabanın kendi nesnesine (this._ah) yazılır, çağıran hemen okur. */
   aheadChk(A, x, y, r, o, reach) {
     if (A.outside && G.world.indoorPx(x, y)) return;   // dışarıdaki araba duvarın ardındakini (bina içindekini) engel saymaz
-    const dx = x - A.fx, dy = y - A.fy, fwd = dx * A.c + dy * A.s;
-    if (fwd < -4 || fwd > reach) return;
+    const dx = x - A.fx, dy = y - A.fy, fwd = dx * A.c + dy * A.s, d = fwd - r;
+    if (fwd < -6 || d > reach) return;
     const lat = -dx * A.s + dy * A.c;
     if (Math.abs(lat) > r + A.hw) return;   // kendi yarı eni kadar yan bant: yanından geçen gövdesine değmez
-    if (fwd < A.d) { A.d = fwd; A.o = o; }
+    if (d < A.d) { A.d = d; A.o = o; }
   }
   /* Gövdenin yanına sokulmuş hayvan: araba kıpırdarsa (dönerken gövde yana savrulur) ona değer; durup ürkütür */
   sideChk(A, o) {
@@ -545,8 +538,8 @@ class Wagon extends Ent {
   }
   scanAhead() {
     const A = this._ah || (this._ah = { o: null, d: 99, c: 0, s: 0, fx: 0, fy: 0, hw: 6, outside: true }), P = G.player, E = G.ents;
-    // bakış noktası: otomobilin burnu ya da atların başı
-    const f = this.motor ? 5 : 10;
+    // bakış noktası: otomobilin burnu ya da atların burnu; A.d: burundan öndekinin yüzeyine boşluk
+    const f = this.motor ? 6 : TRAF.NOSE;
     A.hw = (this.motor ? CAR_DIM.w * 0.5 : WAGON_HW) + 1; A.len = this.motor ? CAR_DIM.l + CAR_DIM.len * 0.5 + 5 : WAGON_HITCH + WAGON_OFF + WAGON_HL + 10;
     A.c = Math.cos(this.ang); A.s = Math.sin(this.ang); A.fx = this.x + A.c * f; A.fy = this.y + A.s * f; A.o = null; A.d = 99;
     A.outside = !G.world.indoorPx(this.x, this.y);
@@ -555,12 +548,15 @@ class Wagon extends Ent {
       const o = E[i];
       if (o === this || o.remove || o.hide || (o === this.ignoreO && this.ignoreT > 0) || Math.abs(o.x - this.x) > R || Math.abs(o.y - this.y) > R) continue;
       if (o.evAI && o.evAI.w === this) continue;   // kendi atlıları (kaçıranların arabası, js/roadevents.js) yolu kesmez
-      if (o.kind === 'wagon') { const C = o.circles(); for (let k = 0; k < 3; k++) this.aheadChk(A, C[k][0], C[k][1], C[k][2], o, 46); }
-      else if (o.kind === 'horse' && !o.dead) this.aheadChk(A, o.x, o.y, 5, o, 26);
-      else if (o.kind === 'npc' && !o.dead) this.aheadChk(A, o.x, o.y, 3, o, 26);
+      const wg = o.kind === 'wagon';
+      if (wg || (o.kind === 'horse' && !o.dead && !(o.rider && o.rider !== P)) || (o.kind === 'npc' && o.mounted && !o.dead)) {
+        // iri gövde: kapsüllerinin iki ucu ve ortası
+        const C = CAPS_B, n = Traffic.caps(o, C), rc = wg ? 46 : 28;
+        for (let k = 0; k < n; k++) { const i = k * 5, r = C[i + 4]; this.aheadChk(A, C[i], C[i + 1], r, o, rc); this.aheadChk(A, C[i + 2], C[i + 3], r, o, rc); this.aheadChk(A, (C[i] + C[i + 2]) / 2, (C[i + 1] + C[i + 3]) / 2, r, o, rc); }
+      } else if (o.kind === 'npc' && !o.dead) this.aheadChk(A, o.x, o.y, 3, o, 26);
       else if (o.kind === 'animal' && !o.dead) { this.aheadChk(A, o.x, o.y, o.r || 3, o, 26); this.sideChk(A, o); }
     }
-    if (!P.riding || P.riding !== this) this.aheadChk(A, P.x, P.y, P.riding ? 6 : 3, P, 26);
+    if (!P.riding) this.aheadChk(A, P.x, P.y, 3, P, 26);   // atlı oyuncu yukarıda (bindiği at ya da araba)
     return A;
   }
   /* Yoldaki yaya kenara çekilir (sürücü seslenir) */
@@ -625,89 +621,72 @@ class Wagon extends Ent {
     } else if (this.city) { G.cityNext(this); return; }
     else { pt = this.path[this.pi + this.dir]; prev = this.path[this.pi]; }
     if (!pt) { if (this.kidnap) { this.dir = -this.dir; return; } if (!this.enterTown()) this.remove = true; return; }
-    // sağdan gidiş: hedef nokta yolun sağ şeridine kaydırılır; karşıdan gelene yol verirken daha da sağa,
-    // duran bir arabayı sollarken sola geçer
+    // geri çekiliyor (js/traffic.js): dümdüz arkaya, sonra yoluna yeniden bakar
+    this.honkT -= dt; this.panicT = (this.panicT || 0) - dt; this.ignoreT = (this.ignoreT || 0) - dt; this.ghostT = (this.ghostT || 0) - dt;
+    if (this.backD > 0) { this.scanAhead(); Traffic.backStep(this, dt); return; }
+    // sağdan gidiş: hedef nokta yolun sağ şeridine kaydırılır. Önünde duran ya da karşıdan gelen varsa boş şeride süzülür
     const sa = prev ? Math.atan2(pt[1] - prev[1], pt[0] - prev[0]) : Math.atan2(pt[1] - this.y, pt[0] - this.x);
-    // şerit: arabanın yarı eni kadar sağda (karşıdan gelenle gövdeler değmez); sollarken öbür şeritte, öndekine değmeden
-    const lane = this.passT > 0 ? -(WAGON_HW + 6) : (this.city ? 0 : this.route ? 3 : WAGON_HW + 1) + (this.shy || 0);   // şehir rotası noktaları zaten sağ şeritte
-    const tx = pt[0] - Math.sin(sa) * lane, ty = pt[1] + Math.cos(sa) * lane;
+    const lane = this.city ? 0 : this.route ? 3 : WAGON_HW + 1;   // şehir rotası noktaları zaten sağ şeritte
+    const slotIn = this.route && this.leg === 'in' && this.ri >= this.route.length - 1;   // park yerine son yaklaşma: şeridinde kalır
+    const off = Traffic.laneTick(this, lane, this.motor ? CAR_DIM.w / 2 : WAGON_HW, this.motor ? 90 : 116, dt, 8 + this.spd * 0.4) && !slotIn;
+    let tx = pt[0] - Math.sin(sa) * lane, ty = pt[1] + Math.cos(sa) * lane;
+    if (off && Traffic.pathAt(this, this._ah && this._ah.o && this._ah.d < 24 ? 26 : 36)) { tx = TPT.x - Math.sin(TPT.a) * this.lnNow; ty = TPT.y + Math.cos(TPT.a) * this.lnNow; }
     const a = Math.atan2(ty - this.y, tx - this.x), da = Math.abs(angDiff(this.ang, a));
     const P = G.player;
-    this.honkT -= dt; this.panicT = (this.panicT || 0) - dt; this.passT = (this.passT || 0) - dt; this.ignoreT = (this.ignoreT || 0) - dt;
     // önünde kim var: araba ise hızına uy ya da yol ver, insan ise dur ve seslen
-    const A = this.scanAhead(), ob = A.o;
+    const A = this.scanAhead(), ob = A.o === P.riding && P.riding ? P : A.o;
     const turnK = da > 1.2 ? 0.15 : da > 0.5 ? 0.5 : 1;
     // motorlu taşıt kasabada ve şehirde ağır gider
     const vmax = this.motor && (this.route || this.city) ? Math.min(this.max, 46) : this.max;
     let target = vmax * (this.panicT > 0 ? 1.7 : 1) * turnK, block = false;
-    if (ob) {
-      if (ob.kind === 'wagon') {
-        const same = Math.cos(angDiff(this.ang, ob.ang)) > 0.2;
-        if (same) target = Math.min(target, Math.max(0, (ob.spd || 0) * 0.95 + (A.d - 20) * 1.4));
-        else { this.shy = Math.min(10, (this.shy || 0) + dt * 18); target = Math.min(target, 12); }
-        if (A.d < 9) target = 0;
-        // önündeki araba park etmiş ya da duruyorsa bir süre sonra sollar
-        if (same && (ob.spd || 0) < 3 && this.spd < 3) { this.waitW = (this.waitW || 0) + dt; if (this.waitW > 3.5) { this.passT = 6; this.waitW = 0; } }
-        // kilitlenme: ikisi de duruyor. Karşılıklıysa kimliği küçük olan yol verir (sağa açılır), öbürü sola geçip onu
-        // engel saymadan geçer; öndeki park etmişse (ya da sürücüsü yük taşıyorsa) yanından geçilir
-        if (this.spd < 3 && (ob.spd || 0) < 3) {
-          if ((this.lockT = (this.lockT || 0) + dt) > WJAM.LOCK) {
-            this.lockT = 0;
-            const mutual = !!(ob._ah && ob._ah.o === this), parked = ob.parkT > 0 || !!ob.driverEnt || !ob.driver;
-            if (mutual && this.id < ob.id) { this.shy = 12; this.ignoreO = ob; this.ignoreT = WJAM.PASS; this.ghostT = WJAM.PASS; }
-            else if (mutual || parked || same) { this.passT = WJAM.PASS + 1; this.ignoreO = ob; this.ignoreT = WJAM.PASS; this.ghostT = WJAM.PASS; }
-          }
-        } else this.lockT = 0;
+    if (off) target = Math.min(target, vmax * 0.8);
+    if (A.o) {
+      const o = A.o;
+      if (o.kind === 'wagon' && o !== P.riding) {
+        if (Math.cos(angDiff(this.ang, o.ang)) > 0.2) target = Math.min(target, Math.max(0, (o.spd || 0) * 0.95 + (A.d - 10) * 1.4));
+        else target = Math.min(target, Math.max(0, (A.d - 6) * 1.6));
+        if (A.d < 4) target = 0;
       } else {
-        target = Math.min(target, Math.max(0, (A.d - 9) * 2.2));
-        if (A.d < 20) { block = true; this.clearWay(ob); }
-        // yoldan çekilmeyen biri (oyuncu, duran atlı) için bir süre sonra etrafından dolaşır
-        if (this.spd < 3) {
-          // kıpırdamayacağı belli engel (yola bağlanmış at, oturan, bağlı biri): beklemeden yanından dolaşır
-          const still = ob !== P && (ob.hitch || ob.bound || ob.state === 'sit' || ob.state === 'static' || ob.state === 'sleep');
-          this.waitP = (this.waitP || 0) + dt; this.waitLong = (this.waitLong || 0) + dt;
-          if (this.waitP > (still ? 1.2 : 4)) { this.passT = 5; this.waitP = 0; }
-          // hiç kıpırdamayan engel: sonunda yanından sıyrılıp geçer
-          if (this.waitLong > (still ? 4 : 10) && ob !== P) { this.ignoreO = ob; this.ignoreT = 4; this.waitLong = 0; }
-        }
+        target = Math.min(target, Math.max(0, (A.d - 6) * 2.2));
+        if (A.d < 16) { block = true; this.clearWay(o); }
       }
-    } else { this.shy = Math.max(0, (this.shy || 0) - dt * 3); this.waitLong = 0; this.waitP = 0; this.lockT = 0; }
-    if (!ob || ob.kind !== 'wagon') this.waitW = 0;
+    }
+    if (!this.lnNone && A.o && (A.d > 1.5 || (A.d < 0 && A.o === this.skirt && !(A.o.len || A.o.mounted))) && Traffic.inWay(this, A.o, sa) === 1) target = Math.max(target, 14);   // yanı boş: dönerken yavaşça süzülür (değmeye Traffic.touch izin vermez; yanı başındaki yaya kenara itilir)
+    if (this.lnNone && !A.o) target = Math.min(target, 16);   // ilerisi kapalı: ağırdan alır
     // demiryolu geçidi: tren yaklaşıyorsa (ya da rayda tren duruyorsa) geçitten önce dur; raydaysan hızla karşıya geç
     const rail = G.railWagon(this);
     if (rail === 'stop') {
       target = 0; this.railWaitT = (this.railWaitT || 0) + dt;
       if (this.railWaitT > 1 && !(this.railSayT > G.t) && chance(0.4)) { this.railSayT = G.t + 15; Bubbles.add(this, pick([Tr('Tren geçsin, bekleyelim.'), Tr('Hooop! Tren var.'), Tr('Önce tren geçsin.')]), 2); }
-    } else if (rail === 'cross' && !(ob && A.d < 10)) { target = Math.max(target, this.max * 1.2); this.railWaitT = 0; }
+    } else if (rail === 'cross' && !(ob && A.d < 6)) { target = Math.max(target, this.max * 1.2); this.railWaitT = 0; }
     else this.railWaitT = 0;
+    // son güvence: bu adım bir arabanın, atın ya da atlının içine giriyorsa atma (dönüş de sayılır)
+    Traffic.save(this);
+    const ov0 = Traffic.touch(this);
     this.ang = turnTo(this.ang, a, dt * 2.6);
     this.spd += clamp(target - this.spd, -90 * dt, (this.motor ? 48 : 30) * dt);
-    // son güvence: bu adım başka bir arabayla üst üste binmeyi artırıyorsa atma
-    const ox = this.x, oy = this.y, obx = this.bx, oby = this.by, obang = this.bang, travel = this.wheelTravel, ov0 = this.maxOverlap();
+    const ox = this.x, oy = this.y;
     const step = this.spd * dt * (G.world.isWaterPx(ox, oy) ? this.slow() : 1);
     const nx = ox + Math.cos(this.ang) * step, ny = oy + Math.sin(this.ang) * step;
     const deep = Swimming.tooDeep(this, nx, ny);
     this.x = nx; this.y = ny;
     this.trail();
-    const ov1 = this.maxOverlap();
-    if (deep || (ov1 > 0.5 && ov1 > ov0 + 0.02 && !(this.ghostT > 0))) {
-      this.x = ox; this.y = oy; this.bx = obx; this.by = oby; this.bang = obang; this.wheelTravel = travel; this.spd = 0;
-      this.jamT = (this.jamT || 0) + dt;
-      // kilitlenme: görünmüyorsa yoluna gitmiş say, görünüyorsa geri dön ya da kısa süre sıkışarak geç
-      if (this.jamT > 8 && !G.onScreen(this.x, this.y, 60)) { this.remove = true; return; }
-      if (this.jamT > 8 && !this.route) { this.dir = -this.dir; this.jamT = 0; this.ghostT = 1.5; }
-      else if (this.jamT > 14) { this.ghostT = 2; this.jamT = 0; if (this._ah && this._ah.o) { this.ignoreO = this._ah.o; this.ignoreT = 2; } }
-    } else this.jamT = Math.max(0, (this.jamT || 0) - dt);
-    this.ghostT = (this.ghostT || 0) - dt;
+    const ov1 = Traffic.touch(this);
+    let hit = null;
+    if (deep || (ov1 > 0.6 && ov1 > ov0 + 0.002 && !(this.ghostT > 0))) { hit = this._ovO; Traffic.restore(this); this.spd = 0; }
+    if (deep) { if ((this.deepT = (this.deepT || 0) + dt) > 3) { this.deepT = 0; Traffic.turnAway(this); } } else this.deepT = 0;   // önü derin su
+    // yolu kapalı: bekler, geri çekilir, dolanır ya da geri döner; zorlamaz
+    if (rail !== 'stop') Traffic.jamThink(this, A.o && A.d < 14 ? A.o : hit, A.o ? A.d : 0, dt); else this.hold = 0;
+    if (this.remove) return;
     if (block && P === ob && this.honkT <= 0) { this.honkT = 5; if (this.motor) this.honk(); Bubbles.add(this, pick(this.motor ? [Tr('Dıt dıt! Çekil yoldan!'), Tr('Hey! Çekil önümden!'), Tr('Açılın!')] : [Tr('Yoldan çekil!'), Tr('Hey! Çekil önümden!'), Tr('Açılın!')]), 2); }
     this.phase += dt * this.spd * 0.15; this.mv = this.spd / 60;
     // hedef noktaya varınca ya da onu geçince (arkada kalınca) bir sonrakine geç
     const d2 = dist2(this.x, this.y, pt[0], pt[1]);
-    const behind = (pt[0] - this.x) * Math.cos(this.ang) + (pt[1] - this.y) * Math.sin(this.ang) < 0;
+    const behind = off && prev ? Traffic.passed(this, prev, pt) : (pt[0] - this.x) * Math.cos(this.ang) + (pt[1] - this.y) * Math.sin(this.ang) < 0;
     // hedefe 4 sn boyunca hiç yaklaşamıyorsa (etrafında dönüyorsa) o noktayı atla
     if (!(d2 < (this.bestD2 === undefined ? Infinity : this.bestD2) - 9)) this.wpT = (this.wpT || 0) + dt; else { this.bestD2 = d2; this.wpT = 0; }
     if (block || target < 1) this.wpT = 0;
-    if (d2 < 16 * 16 || (behind && d2 < 40 * 40) || this.wpT > 4) {
+    if (d2 < 16 * 16 || (behind && d2 < (40 + (off ? this.lnLat : 0)) ** 2) || this.wpT > 4) {
       this.wpT = 0; this.bestD2 = undefined;
       if (this.route) { if (this.city && pt[3] === 's') this.parkT = rnd(4, 9); this.ri++; }   // kaldırım kenarı durağı: yolcu iner, biner
       else this.pi += this.dir;

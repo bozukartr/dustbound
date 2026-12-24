@@ -106,6 +106,8 @@ Object.assign(Player.prototype, {
       const nx = h.x - Math.cos(h.ang + da) * L, ny = h.y - Math.sin(h.ang + da) * L;
       if (Math.abs(h.vs) > 25 && W.blocked(nx, ny, 6) && !W.blocked(rx, ry, 6)) { h.vs *= -0.25; h.yawV *= -0.2; da = 0; }
     }
+    Traffic.save(h);
+    const ov0 = Traffic.touch(h);
     const c0 = Math.cos(h.ang), n0 = Math.sin(h.ang), cd = Math.cos(da), sd = Math.sin(da);
     h.ang += da;
     const vf = h.vf * cd + h.vs * sd, vs = -h.vf * sd + h.vs * cd, fr = grip * dt, gone = clamp(vs, -fr, fr);
@@ -119,7 +121,8 @@ Object.assign(Player.prototype, {
     const dx = (h.vf * c - h.vs * n) * dt * slow + L * (c - c0), dy = (h.vf * n + h.vs * c) * dt * slow + L * (n - n0);
     const ox = h.x, oy = h.y, want = Math.hypot(dx, dy);
     if (want > 1e-5) h.move(dx, dy);
-    if (want > 0.12) {
+    if (Traffic.hold(h, ov0, dt)) this.carCrash(h, Math.abs(h.vf), 0);   // başka bir araba ya da at (js/traffic.js)
+    else if (want > 0.12) {
       const gx = h.x - ox - L * (c - c0), gy = h.y - oy - L * (n - n0), q = 1 / (dt * Math.max(slow, 0.05));
       const af = (gx * c + gy * n) * q, lost = Math.abs(h.vf) - Math.abs(af);
       if (Math.hypot(h.x - ox, h.y - oy) < want * 0.55 && lost > 8) this.carCrash(h, Math.abs(h.vf), af);

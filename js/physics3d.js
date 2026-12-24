@@ -68,6 +68,7 @@ const Phys = (() => {
     RG[8] = (C * lx + (xy * xz - xx * yz) * ly + (xx * yy - xy * xy) * lz) / D;
   }
 
+  const SINK = 1;   // yerin bir alt adımda bedene hız olarak geri verebileceği en çok derinlik
   class Rag {
     constructor(e, B, o) {
       this.e = e; this.t = 0; this.still = 0; this.rest = null;
@@ -78,6 +79,10 @@ const Phys = (() => {
         for (let k = 0; k < 3; k++) { p[i * 3 + k] = B[b + k] * r[0] + B[b + 4 + k] * r[1] + B[b + 8 + k] * r[2] + B[b + 12 + k]; }
         v[i * 3] = o.vx || 0; v[i * 3 + 2] = o.vz || 0;
       }
+      // toprağın içinde ya da havada kalmış duruş yere getirilir (yoksa yer gövdeyi göğe fırlatır)
+      const f0 = floorAt(o.x, o.z), wd = G.world.waterDepth(o.x, o.z); let up = 0, lo = 1e9;
+      for (let i = 0; i < NP; i++) { up = Math.max(up, floorAt(p[i * 3], p[i * 3 + 2]) - Math.min(wd, 14) + RR[i] - p[i * 3 + 1]); lo = Math.min(lo, p[i * 3 + 1]); }
+      if (up > 8) for (let i = 0; i < NP; i++) p[i * 3 + 1] += up; else if (lo - f0 > 60) for (let i = 0; i < NP; i++) p[i * 3 + 1] -= lo - f0 - 2;
       this.tone = o.tone === undefined ? 1 : o.tone;
       this.mus = MUS.map(([a, b]) => Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]));
       this.steer = o.steer || null; this.first = 0; this.splashed = false;
@@ -137,6 +142,7 @@ const Phys = (() => {
           for (let i = 0; i < NP; i++) {
             const j = i * 3;
             if (p[j + 1] >= g[i]) continue;
+            const e = g[i] - p[j + 1]; if (e > SINK) px[j + 1] += e - SINK;   // derine girmişse konumu düzelir, hız kazanmaz
             p[j + 1] = g[i];
             const gr = i < 5 || i > 8 && i < 11 ? 0.42 : 0.34; p[j] += (px[j] - p[j]) * gr; p[j + 2] += (px[j + 2] - p[j + 2]) * gr;   // yer tutar
             if (!(this.first >> i & 1)) { this.first |= 1 << i; this.land(i, (px[j + 1] - p[j + 1]) / h - v[j + 1]); }
@@ -1034,7 +1040,7 @@ const Phys = (() => {
           if (it === 0) for (let m = 0; m < 3; m++) q[j + m] += (p[j + m] - q[j + m]) * 0.035;
         }
       }
-      if (this.g[0] > -1e8) for (let i = 0; i < N; i++) { const j = i * 3; if (p[j + 1] < this.g[i]) { p[j + 1] = this.g[i]; q[j] += (p[j] - q[j]) * 0.3; q[j + 2] += (p[j + 2] - q[j + 2]) * 0.3; } }
+      if (this.g[0] > -1e8) for (let i = 0; i < N; i++) { const j = i * 3; if (p[j + 1] < this.g[i]) { const e = this.g[i] - p[j + 1]; if (e > SINK) q[j + 1] += e - SINK; p[j + 1] = this.g[i]; q[j] += (p[j] - q[j]) * 0.3; q[j + 2] += (p[j + 2] - q[j + 2]) * 0.3; } }
     }
     /* kemik matrisleri; OX, OZ sahnenin köşesi */
     write(B, OX, OZ, hang) {
@@ -1174,6 +1180,7 @@ const Phys = (() => {
       S.act++;
       const x0 = r.p[0], z0 = r.p[2];
       r.step(d);
+      if (!(Math.abs(r.p[1] - floorAt(r.p[0], r.p[2])) < 220 && Math.abs(r.p[0] - x0) + Math.abs(r.p[2] - z0) < 60)) { S.rags.delete(r); e._rag = null; if (e._b3) e._b3.t = -9; continue; }   // fizik bozulduysa bırakılır: kişi yerinde hazır duruşuyla yatar
       // kişi (yer, etkileşim, üstünü arama) gövdeyle birlikte kayar; duvar durdurursa gövde de durur
       if (!e.fall && typeof e.move === 'function' && (e.dead || e.state === 'downed')) {
         const wx = r.p[0] - x0, wz = r.p[2] - z0;
