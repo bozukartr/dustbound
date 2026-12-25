@@ -656,7 +656,7 @@ class Player extends Ent {
     if (h.motor && h.bx !== undefined) { h.ang = h.bang; h.x = h.bx + Math.cos(h.bang) * CAR_DIM.l; h.y = h.by + Math.sin(h.bang) * CAR_DIM.l; }
     const d = dist(this.x, this.y, h.x, h.y);
     if (instant || d < 2 || G.world.waterDepth(h.x, h.y) > 10) { this.x = h.x; this.y = h.y; this.ang = h.ang; }
-    else this.mountAnim = { on: true, h, t: 0, dur: 0.34 + Math.min(0.3, d / 140), fx: this.x, fy: this.y, fa: this.ang };
+    else this.mountAnim = { on: true, h, t: 0, dur: h.kind === 'horse' ? 0.7 + Math.min(0.2, d / 140) : 0.34 + Math.min(0.3, d / 140), fx: this.x, fy: this.y, fa: this.ang };
     if (!G.world.isWaterPx(this.x, this.y)) Audio_.step(0.2, true);
   }
   /* İn: eyerden yana atlar. fall: düşerek (anında, hasarlı); anim: etkileşimle inerken sıçrama */
@@ -675,7 +675,7 @@ class Player extends Ent {
       anim = false;
     }
     if (fall) { this.hurt(12, 'fall', true, h); UI.feed(Tr('Attan düştün!')); }
-    else if (anim) { this.mountAnim = { on: false, h, t: 0, dur: 0.36, fx, fy, tx: this.x, ty: this.y, fa: this.ang }; this.x = fx; this.y = fy; Audio_.step(0.2, true); }
+    else if (anim) { this.mountAnim = { on: false, h, t: 0, dur: h.kind === 'horse' ? 0.62 : 0.36, fx, fy, tx: this.x, ty: this.y, fa: this.ang }; this.x = fx; this.y = fy; Audio_.step(0.2, true); }
     h.spd *= h.back ? 0 : 0.3; h.back = false;
   }
   /* Binme/inme animasyonu: yay çizen kısa sıçrama; bu sırada kontrol yok */

@@ -853,7 +853,7 @@
     for (const q of [0, 1]) {
       const h = M4.xform(B.subarray(HAND[q][0] * 16, HAND[q][0] * 16 + 16), HAND[q][1]), sd = q ? 1 : -1;
       const bit = [w.x - K.sc.OX + c * 17.5 - s * sd * (WAGON_TEAM + 1.2), z0 + 28.5 + Math.sin((w.phase || 0) + q) * 0.5 * Math.min(1, w.mv || 0), w.y - K.sc.OZ + s * 17.5 + c * sd * (WAGON_TEAM + 1.2)];
-      S.straps.push({ a: h, b: bit, sag: 3.2 + 0.8 * Math.sin((w.phase || 0) * 2 + q), c: [0.40, 0.25, 0.14], r: 0.30 });
+      S.straps.push({ a: h, b: bit, sag: 3.2 + 0.8 * Math.sin((w.phase || 0) * 2 + q), c: [0.40, 0.25, 0.14], r: 0.30, w: hold.wave || 0 });
     }
   }
   /* oyuncunun maskesi: V'ye basınca eller boyna uzanır, mendili tutup burnun üstüne çeker (çuvalı baştan geçirir); çıkarınca
@@ -916,6 +916,8 @@
     K.next(); K.out.push({mesh,bones:B});
     if (f.st) f.tip = w2s(pt[0]+K.sc.OX,pt[2]+K.sc.OZ,pt[1]);
   }
+  const CREW = [{ sex: 'm', hat: 'flat', hatCol: '#3a3f4c', outfit: 'vest', coat: '#3d4a5e', shirt: '#7d8ba0', pants: '#33404f', hair: '#5a4a3a', beard: 2, skin: '#d9a37c' }, { sex: 'm', hat: 'flat', hatCol: '#2c2a2a', outfit: 'vest', coat: '#4a3a2c', shirt: '#a88f6a', pants: '#2f2a26', hair: '#2a1c12', beard: 1, skin: '#b98258' }];
+  const OAR = [-5.6,6.8];   // ıskarmozun yeri: kürekçinin önünde (kıça dönük oturur, js/rider.js row)
   function rowboat(K,b,t) {
     const mesh = meshFor('rowboat', () => {
       const m = new Mesh(3200), plank = C('#a86a37'), oak = C('#704125'), trim = C('#e2b779');
@@ -932,19 +934,23 @@
           m.tube([10,i*1.3+.4,side*(5.65+i*.34)],[17.5,i*1.5+.5,0],.95,.95,i===3 ? trim : oak,{seg:6});
         }
         m.set({bone:side<0?1:2});
-        m.tube([0,0,-side*4.8],[0,0,side*10],.41,.34,trim,{seg:7});
-        m.box(0,0,side*9.5,1.12,.25,2.25,plank);
+        m.tube([0,0,-side*4.9],[0,0,side*11],.36,.34,trim,{seg:7});
+        m.box(0,0,side*11.9,1.12,.25,2.0,plank);
+        m.set({bone:0});
+        for (const q of [-.62,.62]) m.tube([OAR[0]+q,4.6,side*6.7],[OAR[0]+q,7.5,side*6.7],.2,.17,C('#4a4238'),{seg:5});   // ıskarmoz
       }
       return m;
     });
     S.oars = S.oars || [];
     const B = K.bones(), base = M4.mul(M4.translate(b.x-K.sc.OX,boatBob(t),b.y-K.sc.OZ),M4.rotY(-b.ang));
     B.set(base,0);
+    // k: kürek çekiyor (0: kürekler suyun üstünde dinleniyor), sh: kürekler içeri alınmış (balık tutarken, kayıkta kimse yokken)
+    const R = S.rowing || (S.rowing = {t,k:0,sh:1}), dt = clamp(t-R.t,0,.1), pull = b.aboard && (b.speed > .3 || b.rv) && !G.fishing, q = Rider.stroke(b.stroke || 0);
+    R.t = t; R.k += ((pull ? 1 : 0)-R.k)*(1-Math.exp(-dt*6)); R.sh += ((b.aboard && !G.fishing ? 0 : 1)-R.sh)*(1-Math.exp(-dt*5));
     for (const side of [-1,1]) {
-      const ph = b.stroke || 0, rowing = b.aboard && b.speed > .3 && !G.fishing;
-      const pivot = M4.mul(base,M4.translate(2,5.7,side*6.7));
-      const sweep = rowing ? .65*Math.sin(ph) : 1.47;
-      const rot = M4.mul(M4.rotY(-side*sweep),M4.rotX(side*(rowing ? .39+.25*Math.cos(ph) : 0)));
+      const pivot = M4.mul(base,M4.translate(OAR[0],OAR[1],side*6.7));
+      const sweep = lerp(lerp(.1,-.85+1.7*q.u,R.k),1.47,R.sh);
+      const rot = M4.mul(M4.rotY(-side*sweep),M4.rotX(side*lerp(lerp(.24,.28+.32*q.dip,R.k),0,R.sh)));
       const oar = M4.mul(pivot,rot);
       B.set(oar,side<0?16:32);
       S.oars[side<0?0:1] = M4.xform(oar,[0,.2,-side*4.4]);   // sapın ucu
@@ -1246,6 +1252,16 @@
         if (st.lying || st.dead) {
           pose = POSE.lie(); lie = true;
           if (st.sleep !== undefined) pose.t = { 2: [0.19 * st.sleep, 0, 0] };
+        } else if (mounting && saddle) {
+          // ayak üzengide, iki el eyer kaşında; bacak sağrının üstünden geçer (js/rider.js mount)
+          const u = clamp(hop.t / hop.dur, 0, 1), k = hop.on ? u : 1 - u, face = saddle.ang;
+          const groundX = hop.h ? (hop.on ? hop.fx : hop.tx) : hop.on ? hop.sx : c.e.x, groundY = hop.h ? (hop.on ? hop.fy : hop.ty) : hop.on ? hop.sy : c.e.y;
+          const foot = Math.min(10, W.waterDepth(groundX, groundY)), side = (groundY - mount.y) * Math.cos(face) - (groundX - mount.x) * Math.sin(face) < 0 ? -1 : 1;
+          const from = M4.xform(M4.invert(saddle.body), [groundX - sc.OX, W.groundZ(groundX, groundY) - foot, groundY - sc.OZ]);
+          const q = Rider.mount(t, ph, k, side, from, Rider.ride(t, saddle.motion, { ph, id: c.e.id, hero: c.e === P, busy: 1 }));
+          pose = q.p; grip = handsFree ? q.grip : 0;
+          const turn = angDiff(face, hop.fa === undefined ? face : hop.fa) * (1 - ActorMotion.ease(k / 0.26)) * (hop.on ? 1 : 0);
+          seatRoot = M4.mul(M4.mul(saddle.body, M4.translate(q.at[0], q.at[1], q.at[2])), M4.rotY(-turn)); ang = face + turn;
         } else if (mounting) {
           // 2B sıçrama ekran ekseninde yapılır. 3B'de hareketi eyer ve
           // zemin arasında kur, ekrandaki kaymayı dünya konumuna ekleme.
@@ -1277,7 +1293,8 @@
           pose[2][1] -= twist * 0.78; pose[3][1] -= twist * 0.22;
           seatRoot = M4.mul(rig.body, M4.translate(sx, sy, -sz));
           const rim = (a) => V3.add(SW.c, V3.add(V3.mul(SW.u, Math.cos(a) * SW.R), V3.mul(SW.v, Math.sin(a) * SW.R)));
-          hold = { frame: rig.body, left: rim(-1.15 + turn), right: rim(1.15 + turn), wl: 1, wr: 1 };
+          const bk = Rider.motor(pose, mount, t);   // geri: omzunun üstünden arkaya bakar, sağ el yandaki koltukta
+          hold = { frame: rig.body, left: rim(-1.15 + turn), right: bk > 0.001 ? V3.lerp(rim(1.15 + turn), [sx - 2.4, sy + 11.4, -sz + 7.6], bk) : rim(1.15 + turn), wl: 1, wr: 1 };
         } else if (st.riding) {
           if (veh) {
             // arabanın oturağında: iki elinde dizgin; yolcu oturağın kenarına tutunur
@@ -1288,25 +1305,24 @@
             pose[2][1] -= twist * 0.78; pose[3][1] -= twist * 0.22;
             { const R = rig.road, n = (o) => Math.hypot(R[o], R[o + 1], R[o + 2]) || 1; tiltTorso(pose, Math.asin(clamp(R[1] / n(0), -1, 1)) * 0.85, Math.asin(clamp(R[9] / n(8), -1, 1)) * 0.7); }
             seatRoot = M4.mul(rig.body, M4.translate(X0, Y0, Z0));
-            const bob = 0.35 * Math.sin((mount.phase || 0) * 2) * Math.min(1, mount.mv || 0);
-            hold = drives ? { frame: seatRoot, left: [4.9, 9.4 + bob, -1.5], right: [4.9, 9.1 - bob, 1.5], wl: 1, wr: 1, reins: mount }
-              : { frame: seatRoot, left: [0.2, 6.6, -4.9], right: [0.2, 6.6, 4.9], wl: 1, wr: 1 };
+            const D = Rider.coach(pose, mount, t, ph, drives);
+            hold = { frame: seatRoot, left: D.l, right: D.r, wl: D.wl, wr: D.wr, reins: drives ? mount : null, wave: D.wave };
           } else {
             const gait = saddle ? saddle.motion : mount || {};
-            pose = POSE.ride(t, gait.mv || 0, ph, gait.phase || 0, gait.turn || 0, saddle ? saddle.pitch : 0);
+            pose = Rider.ride(t, gait, { ph, id: c.e ? c.e.id : 0, hero: c.e === P, aim: st.aim || lift > 0.3, busy: !handsFree, pitch: saddle ? saddle.pitch : 0, rear: saddle ? saddle.rear : 0, shy: gait.sh || 0, shySide: gait.sd || 0 });
             y = 18.4;
             if (saddle) {
               // Kalça ve bacaklar eyerle döner. Baş ve omuzlar bağımsız bakabilir.
               seatRoot = M4.mul(saddle.body, M4.translate(-0.45, y, 0));
               const twist = clamp(angDiff(saddle.ang, ang), -1.55, 1.55);
-              grip = handsFree ? 1 : 0;
-              const bodyTurn = grip ? 0.25 : 0.78;
+              const H = pose.H, bodyTurn = handsFree ? 0.25 : 0.78;
+              hold = { frame: saddle.body, left: H.left, right: H.right, wl: 1, wr: 1, horse: saddle, two: H.two, slack: H.slack };
               pose[2][1] -= twist * bodyTurn; pose[3][1] -= twist * (1 - bodyTurn);
               if (saddle.tilt) {
                 // yokuş: at eğilir, binici dengesini korur. Çıkarken üzengiye basıp öne, inerken geriye yaslanır, yandan
                 // eğimde dik kalır; hızlanırken geride kalır, sert duruşta öne savrulur
                 const h = mount && mount.kind === 'horse' ? mount : null, acc = h && h.rider === P ? h.acc || 0 : 0;
-                const jerk = Phys.on ? Phys.spring(motion, 'rj', clamp(-acc * 0.0012, -0.12, 0.3), 1.7, 0.42, Phys.S.dt) : 0;
+                const jerk = Phys.on ? Phys.spring(motion, 'rj', clamp(-acc * 0.0008, -0.10, 0.18), 1.7, 0.42, Phys.S.dt) : 0;
                 rideBalance(pose, saddle.tilt[0], saddle.tilt[1], jerk);
               }
             }
@@ -1410,10 +1426,11 @@
         if (rowing) {
           ang = P.ang;
           y = boatBob(t) - .4;
-          pose = POSE.sit(t,ph,'table');
-          if (!fishing) {
-            if (boat.speed > .3) pose[2][2] += Math.sin(boat.stroke || 0)*.18;
-            if (S.oars) hold = { frame: M4.ident(), left: S.oars[0], right: S.oars[1], wl: 1, wr: 1 };   // iki el küreklerin sapında
+          if (fishing || st.aim) pose = POSE.sit(t,ph,'table');
+          else {
+            ang += Math.PI;   // kürekçi kıça dönük oturur
+            pose = Rider.row(t,boat.stroke || 0,ph,S.rowing ? S.rowing.k : 0);
+            if (S.oars) hold = { frame: M4.ident(), left: S.oars[1], right: S.oars[0], wl: 1, wr: 1 };   // iki el küreklerin sapında
           }
         }
         if (fishing) { ang = P.ang; castPose(pose,fishing); }
@@ -1453,6 +1470,7 @@
           !canHold || work || chop || activity || st.reload || st.swing || st.ground || P.rope || g.binoc,
           motion.mv,ck);
         if (actor === P && !lampMount) motion.lamp = null;
+        if (pose.foot && st.riding) Rider.feet(pose);   // ayaklar üzengide
         let root;
         if (lie) root = M4.mul(M4.translate(X + Math.cos(ang) * 13 * scl, 2.6 * scl + fh, Z + Math.sin(ang) * 13 * scl), M4.mul(M4.rotY(-ang), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(scl, scl, scl))));
         else if (seatRoot) root = seatRoot;
@@ -1461,12 +1479,17 @@
         const B = bones(); skelPose(LIVE_SK, pose, root, B); next();
         // binekte tutunma: el boşsa iki el, bir elde silah ya da fener varsa öbürü dizginde, simitte ya da kürekte kalır
         const two = (lift > 0.03 && P.W.kind === 'long') || (held && !gun && held !== 'knife') || activity || st.swing || st.reload || st.rope != null;
-        if (!lie && !hold && st.riding && saddle && !mounting && !grip && !two) hold = { frame: saddle.body, left: [3.55, 29.55, -1.02], right: [3.55, 29.55, 1.02], wl: 1, wr: 1 };
         if (hold && !lie) {
           const right = gun || lift > 0.03 || st.aim || lampMount === 'right' || held, left = lampMount === 'left' || two;
           hold.wr = right || two ? 0 : 1; hold.wl = left ? 0 : 1;
+          if (rfx && hold.horse && hold.wr && c.e !== P) hold.wr = 1 - Reflex.loose(c.e);   // vurulan, irkilen atlının sağ eli dizginden kopar
+          if (hold.horse && !hold.wl && hold.wr) { hold.two = 1; hold.right = [hold.left[0], hold.left[1], -hold.left[2]]; }   // sol eli doluysa dizgin sağda
           if (hold.wl || hold.wr) { D3.contactHands(pose, B, hold.frame, 1, null, hold); skelPose(LIVE_SK, pose, root, B); }
           if (hold.reins) reins(K, hold.reins, B, hold);
+          if (hold.horse && hold.horse.B && (hold.wl || hold.wr) && S.straps.length < 40 && (c.e === P || dist2(wx, wy, P.x, P.y) < 300 * 300)) {
+            const HD = (s) => M4.xform(B.subarray(s < 0 ? 80 : 112, s < 0 ? 96 : 128), [0.6, 9.25, s * 4.55]), hl = hold.wl ? HD(-1) : null, hr = hold.wr > 0.6 && hold.two > 0.45 ? HD(1) : null;
+            if (hl || hr) Rider.reins(S.straps, hold.horse.B, hl || hr, hr || hl, hold.slack || 0);
+          }
         }
         const search = !lie && !st.riding && !mounting && handsFree && motion.lootQ != null && motion.kneel;
         const ground = handsFree && !lie && !st.riding && !mounting && st.ground;
@@ -1529,7 +1552,8 @@
           const right = team && ((wy - owner.y) * Math.cos(ang) - (wx - owner.x) * Math.sin(ang) > 0);
           const slot = right ? 'horseR' : 'horse';
           const m = ActorMotion.sample(owner, slot, t, wx, wy, ang, st, g.timeScale || 1);
-          horseMotion = m; ang = m.ang;
+          horseMotion = Rider.track(m); ang = m.ang;
+          { const q = Reflex.shy(owner); m.sh = q ? q.k : 0; if (q) m.sd = q.sd; m.back = !!owner.back; }
           const idle = owner._idle;
           const paw = idle?.act === 'count' ? Antics.paw(idle) : idle && idle.act === 'paw' ? Math.sin(Math.PI * Math.min(1.35, idle.a) / 0.45) ** 2 : 0;
           tilt = slopeTilt();
@@ -1542,7 +1566,7 @@
         if (c.e && !st.dead && c.e.kind !== 'wagon') {
           const body = B.subarray(16, 32);
           K.hb.set(c.e, body);
-          K.saddles.set(c.e, { body, ang, pitch: pose[1] ? pose[1][2] : 0, motion: horseMotion, tilt });
+          K.saddles.set(c.e, { body, ang, pitch: pose[1] ? pose[1][2] : 0, motion: horseMotion, tilt, B, rear: st.rear || 0 });
         }
         out.push({ mesh, bones: B });
       } else if (c.k === 'animal') {
@@ -1665,6 +1689,15 @@
       for (const [index, ax] of P3.trainAxles.entries()) wheelBone(B, base, index + 1, ax, 2.5, 0, tr.s * tr.dir / TRAIN_K);
       next();
       out.push({ mesh, bones: B });
+      const CS = S.crewSide || (S.crewSide = new WeakMap());
+      if (kind === 'loco' && dist2(q[0], q[1], P.x, P.y) > 420 * 420) CS.delete(tr);
+      else if (kind === 'loco') {   // makinist, kabinin bize bakan camında
+        if (!CS.has(tr)) CS.set(tr, Math.cos(q[2] - (S.yaw || 0)) >= 0 ? 1 : -1);
+        const look = CREW[g.trains.indexOf(tr) % CREW.length], crew = meshFor('crew|' + look.shirt, () => buildHuman(humanLook(look, {}), true));
+        const s = CS.get(tr), B2 = bones();
+        skelPose(LIVE_SK, Rider.engineer(t, 3.1, s, clamp(tr.whistleT || 0, 0, 1), Math.min(1, (tr.spd || 0) / 40)), M4.mul(base, M4.mul(M4.translate(-9.0, 4.7, s * 3.7), M4.scale(1 / TRAIN_K, 1 / TRAIN_K, 1 / TRAIN_K))), B2); next();
+        out.push({ mesh: crew, bones: B2 });
+      }
     }
     // çatı bayrakları: kumaş rüzgârın estiği yöne döner (direk binanın parçası)
     const wa = FX.wind && FX.wind.a !== undefined ? FX.wind.a : 0;
@@ -2457,8 +2490,8 @@
     // sarkan kayışlar (dizgin) ve otomobil camı
     for (const q of S.straps || []) {
       let x = q.a[0], y = q.a[1], z = q.a[2];
-      for (let i = 1; i <= 6; i++) {
-        const u = i / 6, X = q.a[0] + (q.b[0] - q.a[0]) * u, Y = q.a[1] + (q.b[1] - q.a[1]) * u - Math.sin(u * Math.PI) * q.sag, Z = q.a[2] + (q.b[2] - q.a[2]) * u;
+      for (let i = 1, N = q.n || 6; i <= N; i++) {
+        const u = i / N, X = q.a[0] + (q.b[0] - q.a[0]) * u, Y = q.a[1] + (q.b[1] - q.a[1]) * u - Math.sin(u * Math.PI) * q.sag + (q.w ? 1.8 * Math.exp(-(((q.w * 1.5 - 0.3 - u) / 0.16) ** 2)) : 0), Z = q.a[2] + (q.b[2] - q.a[2]) * u;
         n = BITS.add(n, x, y, z, q.r, q.c[0], q.c[1], q.c[2], 1, X - x, Y - y, Z - z, 8, 0.3, 0, 0);
         x = X; y = Y; z = Z;
       }

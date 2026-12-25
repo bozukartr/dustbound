@@ -270,7 +270,14 @@ Tuşların hepsi **Ayarlar → Tuş Atamaları** ekranından değiştirilebilir.
     - **Patlama:** parlama, büyüyen ateş topu, kararıp yükselen duman, savrulan toprak, yerde yayılan toz halkası.
     - **Su:** denizde kıyıya yürüyen dalgalar ve köpük, nehirde akıntı yönünde süzülen çizgiler, sığ dipte ışık ağı. Suya giren, yüzen ve atla geçen halka ve damla çıkarır; suya düşen şey su sütunu kaldırır.
     - **Toprak ve toz:** nal, tekerlek ve kayan lastik zemine uygun renkte toz kaldırır; kürek toprak savurur; devrilen ağaç toz ve yaprak kaldırır.
-    - **Tutunma:** atlı eyerde bir eliyle dizgini tutar (öbür el silah ya da fener için boştur), at arabasında iki elde dizgin vardır, kayıkta iki el küreklerdedir, otomobilde direksiyondadır.
+    - **Bineklerin üstünde** (`js/rider.js`): duruş, bineğin hareketinden çıkar. Atlının ayakları her durumda üzengidedir, dizgin elinden atın ağzına uzanır.
+      - *At:* adımda kalça atın sırtıyla sağa sola gider, bir el dizginde öbürü uyluktadır. Tırısta kalkıp oturur. Dörtnalda eyerden kalkar, öne yatar; kalkarken topuk vurur. Frende geriye yaslanıp dizgini karnına çeker, at başını kaldırır. Dönüşte at da binici de içe yatar. Şahlanan ya da ürken atın boynuna kapanır. Beklerken ağırlığını değiştirir, çevresine bakar, atının boynunu okşar.
+      - *Biniş ve iniş:* iki el eyer kaşına, yakındaki ayak üzengiye; öbür bacak sağrının üstünden geçer. İniş tersidir.
+      - *Ürkme:* yakındaki silah ve patlama sesinde at gövdesini kaçırır, başını kaldırır, kulaklarını yatırır (yalnız görüntü). Bağı yüksek at daha sakindir.
+      - *At arabası:* sürücü kalkışta ve arada bir dizgini şaklatır, frende geriye yaslanıp ayaklarını dayar, tekerlek sekince hoplar. Yolcu oturağın kenarına tutunur.
+      - *Otomobil:* iki el direksiyondadır; geri giderken sağ omzunun üstünden arkaya bakar.
+      - *Kayık:* kürekçi kıça dönük oturur; öne uzanır, kürek suya girer, geriye yaslanıp çeker. Durunca kürekler suyun üstünde dinlenir.
+      - *Tren:* makinist kabinin camından yola sarkar, düdük çalarken ipe asılır. Yolcu vagonunun camlarında oturanlar görünür.
   - *Tekerlek izi* (`Ruts`, js/driving.js; bütün çizimlerde): at arabası, posta arabası, fayton ve otomobil toprakta, kumda ve karda iz bırakır; iz zamanla silinir, yağmurda daha çabuk kaybolur. Kayan lastik koyu iz bırakır. At arabaları yolun bozukluğunda hafifçe sallanır.
   - *Animasyonlar* (`js/juice.js`; iki çizicide de, Melez'de birkaç kareye bölünerek):
     - **Yerden kalkma:** baygınlıktan ayılan, kementten ya da iplerinden kurtulan, eyerden ya da koltuktan düşüp yerde kalmayan kişi bir anda dikilmez: sırtüstü yatıştan doğrulup oturur, dizine gelir (bir eli yerde, biri dizde), çömelip kalkar ve ayaklarının yönüne döner. Bu sürede yapay zekâsı bekler. Bayılıp ayılan oyuncu da ekran açılırken bir an yatar, sonra kalkar (o sırada yürünmez).
@@ -856,6 +863,7 @@ Test çalıştırıcı (`tests/run.js`) oyunu bağımlılıksız küçük bir su
 | `lastride` | Tek Hayat'ta finalden önce ölünce cenaze sinematiği: yalnız o durumda oynar, 12-14 saniye, Silas uzakta ve sonra taşın başında, ardından ölüm ekranı gelir, silinen kayıt geri dönmez |
 | `fair` | Sokakta panayır: her kasabada yer ve yarış yolu, tezgâhlar, çalışanlar, sakinler, turnuvalar, at yarışı (oyuncu uzaklaşsa da biniciler silinmez), gece kapanış, kayıt |
 | `reflex` | Refleksler: silah sesinde sırayla irkilme, yakından geçen mermide eğilme, vurulan yeri tutma ve topallama, çarpınca sendeleme, eller yukarı, patlamada savrulma, yangında yüzünü siper etme |
+| `rider` | bineklerin üstünde: her yürüyüşte üzengide kalan ayaklar, tırısta kalkıp oturma, dörtnal ve fren oturuşu, dönüşte içe yatma, biniş ve iniş, dizginin gem halkasına uzanması, ürken at, dizgin şaklatma, otomobilde geri bakış, kürek çekişi, camdaki makinist |
 | `burning` | Yanan bina (3B): yanığın yayılması, sırayla patlayan camlar, yanan kapı, çöken çatı, kurtulan evin isi, telefondaki parça sayısı |
 | `townfire` | Yangın: her kasabada zincir yeri, kovayla söndürme ve kazanılan gönül, yanan evin iskeleyle yeniden yapımı, yangın sürerken kayıt, tutuşma koşulları |
 | `mayor` | Belediye başkanlığı: her kasabada başkan, seçim günü, kürsü ve okul yeri; kampanya, konuşma, sandık kuyruğu, destek ve adaylık, kararların fiyata, vergiye, sokağa ve okula etkisi, görevden alınma, kayıt |
@@ -1061,7 +1069,8 @@ js/bizdata.js   işletme verisi: ürünler ve tarifler, müşteri ve saatler, g�
 js/bizcore.js   işletme çekirdeği: müşteri, satış, üretim, depo, sipariş, kalite ve puan, gün sonu defteri, içeride görünen müşteriler
 js/bizfirm.js   şirket: çalışanlar, tanıtım ve bando, olaylar, soygun, piyasa ve panayır, sözleşmeler, kredi, vergi, sigorta, ad ve tabela
 js/streetfair.js sokakta panayır: yer seçimi, tezgâhlar, çalışanlar, at yarışı, turnuvalar
-js/reflex.js    refleksler: irkilme, eğilme, vurulma, sendeleme, sıçrama, yüzünü siper etme, titreme, topallama
+js/reflex.js    refleksler: irkilme, eğilme, vurulma, sendeleme, sıçrama, yüzünü siper etme, titreme, topallama; atın ürkmesi
+js/rider.js     bineklerin üstünde duruş (3B): at, at arabası, otomobil, kayık, tren; biniş ve iniş, dizgin, üzengi
 js/burning.js   yanan binanın görünüşü: yayılan yanık, alev dilleri, duman, korlar, patlayan cam, çöken çatı, is
 js/townfire.js  yangın: tutuşma, kova zinciri, alev ve duman, oyuncunun kovası, yanan evin yeniden yapımı
 js/mayor.js     belediye başkanlığı: seçim, kürsü ve sandık, adaylık, başkanın kararları, okul

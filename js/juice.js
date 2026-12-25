@@ -380,7 +380,7 @@ const Juice = {
      Oyuncunun binişindeki gibi yay çizen kısa bir sıçrama. on: yerden (sx, sy) eyere (hx, hy; e.x, e.y orası olur),
      değilse eyerden (hx, hy) yere (e.x, e.y). Binerken at eyeriyle beklediği yerde çizilir. ghost: at bir varlık değilse
      (koruma, Sully) binerken arkadan tırısla gelir, inince öne doğru uzaklaşıp gözden kaybolur. Bu sürede yapay zekâ bekler. */
-  HOP_T: 0.42,
+  HOP_T: 0.72,
   hop(e, on, o) {
     e.hop = { on, t: 0, dur: o.dur || this.HOP_T, sx: o.sx, sy: o.sy, hx: o.hx, hy: o.hy, ha: o.ha === undefined ? e.ang : o.ha, fa: e.ang, ghost: !!o.ghost };
     e.mv = 0; e.path = null; e.kb = null;

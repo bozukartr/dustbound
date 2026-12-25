@@ -84,6 +84,7 @@ const Harbor = {
   row(p, dt, mv) {
     const boat = G.skiff, w = G.world;
     p.ang = boat.ang; p.vx = p.vy = p.mv = 0; p.sprinting = false;
+    boat.rv = false;
     if (!mv.m && !boat.speed) return;
     const a = boat.ang, speed = boat.speed || 0;
     const aim = mv.m > .05 ? Math.atan2(mv.y,mv.x) : a;
@@ -95,16 +96,16 @@ const Harbor = {
     const dx = Math.cos(boat.ang), dy = Math.sin(boat.ang);
     // A blocked turn near a beach can always be backed out of.
     const reverse = mv.m > .05 && Math.cos(aim - boat.ang) < -.65 && boat.ang === a;
-    const v = reverse ? -26 * mv.m : boat.speed;
+    const v = reverse ? -26 * mv.m : boat.speed; boat.rv = reverse;
     const x = p.x + dx*v*dt, y = p.y + dy*v*dt;
     if (this.fits(w,x,y,boat.ang)) { p.x = boat.x = x; p.y = boat.y = y; }
     else { boat.speed = 0; p.ang = boat.ang; return; }
     p.ang = boat.ang;
     const ph = boat.stroke || 0;
-    boat.stroke = ph + dt * Math.abs(v) * .105;
+    boat.stroke = ph + dt * v * .068;   // dakikada 45–65 çekiş; geri giderken ters
     if (Math.floor(ph/TAU) !== Math.floor(boat.stroke/TAU)) {
       Audio_.play('step_water',{vol:.32});
-      for (const s of [-1,1]) G.parts.add('splash',p.x-dy*s*14,p.y+dx*s*14,0,0,.45,3);
+      for (const s of [-1,1]) G.parts.add('splash',p.x-dy*s*16+dx*3,p.y+dx*s*16+dy*3,0,0,.45,3);
     }
   },
   landing(b) {

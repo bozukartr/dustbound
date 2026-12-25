@@ -71,6 +71,7 @@ const Reflex = (() => {
   function sound(x, y, r, type) {
     const R = type === 'gun' ? Math.min(r, 520) : type === 'loud' ? Math.min(r, 240) : 0; if (!R) return;
     const P = G.player; if (dist2(x, y, P.x, P.y) > (RFX.R + R) * (RFX.R + R)) return;
+    if (type === 'gun') shyAt(x, y, Math.min(260, R));
     for (const e of G.ents) {
       if (e.kind !== 'npc' || Math.abs(e.x - x) > R || Math.abs(e.y - y) > R || !able(e)) continue;
       const d = dist(e.x, e.y, x, y); if (d > R || d < 9) continue;   // ateş edenin kendisi irkilmez
@@ -125,6 +126,7 @@ const Reflex = (() => {
   }
   /* patlama: yakındaki savrulur, ayaktakiler yüzünü kapatıp sendeler (js/systems.js explode) */
   function blast(x, y, R) {
+    shyAt(x, y, 340);
     for (const e of G.ents) {
       if (e.kind !== 'npc' || !able(e) || Math.abs(e.x - x) > 170 || Math.abs(e.y - y) > 170) continue;
       const d = dist(e.x, e.y, x, y), a = Math.atan2(e.y - y, e.x - x); if (d > 170) continue;
@@ -313,6 +315,23 @@ const Reflex = (() => {
     }
     if (R) { const W = R.was; if (W) armsOne(p, W.rf, W.k * (1 - W.t / 0.14) / Math.max(0.05, env(W.rf)), ang, H); armsOne(p, R, 1, ang, H); }
   }
+  /* atın ürkmesi: silah ve patlama sesinde gövdesini geri ve yana kaçırır, başını kaldırır. e: at, atlı NPC ya da araba */
+  const HSH = { k: 0, sd: 1 }, SHY = new WeakMap();
+  function shyAt(x, y, r, me) {
+    const P = G.player; if (dist2(x, y, P.x, P.y) > (RFX.R + r) * (RFX.R + r)) return;
+    for (const e of G.ents) {
+      if (!(e.kind === 'horse' || e.kind === 'wagon' || (e.kind === 'npc' && e.mounted)) || e.dead || e.motor || Math.abs(e.x - x) > r || Math.abs(e.y - y) > r) continue;
+      const d = dist(e.x, e.y, x, y), mine = e === P.riding || e === G.horse, own = d < 14; if (d > r || (SHY.has(e) && G.t - SHY.get(e).t < 1.1)) continue;
+      const pow = (0.45 + 0.55 * (1 - d / r)) * (own ? 0.4 : 1) * (mine ? 1 / Math.max(1, (e.bondLv || 1) * 0.6) : 1) * (e.isLaw || e.hostile ? 0.6 : 1); if (pow < 0.12) continue;
+      const a = Math.atan2(y - e.y, x - e.x) - (e.hAng === undefined ? e.ang : e.hAng); SHY.set(e, { t: G.t + (own ? 0 : 0.05 + d / 2600), p: Math.min(1, pow), sd: Math.sin(a) > 0 ? -1 : 1 });
+    }
+  }
+  function shy(e) {
+    const S = SHY.get(e); if (!S) return null; const u = G.t - S.t; if (u > 1.15 || u < -1) { SHY.delete(e); return null; } if (u < 0) return null;
+    HSH.k = S.p * E(u / 0.09) * (1 - E((u - 0.38) / 0.77)); HSH.sd = S.sd; return HSH;
+  }
+  /* atlının sağ elini dizginden ayıran pay (0–1) */
+  const loose = (e) => { const R = e.rf, S = e.rs; return R && (R.k === 'hit' || R.k === 'duck' || R.k === 'brace') ? env(R) : S ? Math.min(1, Math.max(S.sh || 0, S.cl ? 0.9 : 0)) : 0; };
   const busy = (e) => !!(e.rf || e.rs || e.handsT > 0 || e.state === 'cower');
-  return { play, later, sound, sky, crack, whiz, hit, bump, blast, leap, alert, held, tick, hands, standing, head, gait, body, arms, cower, busy, able, env, on3 };
+  return { play, later, sound, sky, crack, whiz, hit, bump, blast, leap, alert, held, tick, hands, standing, head, gait, body, arms, cower, busy, able, env, on3, shy, shyAt, loose };
 })();
