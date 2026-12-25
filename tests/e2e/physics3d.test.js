@@ -105,11 +105,11 @@ module.exports = {
         const d = G.world.buildings.find(b => b.type === 'docks' && Harbor.launchSite(b)); let oar = null;
         if (d) { const s = Harbor.launchSite(d); G.skiff = { ...s, port: d.id, aboard: true }; Harbor.movePlayer(G.skiff, G.skiff.ang); await PT.run(60, [], 20);
           for (const k of ['KeyW', 'KeyD', 'KeyS', 'KeyA']) { await PT.run(24, [k], 8); if (G.skiff.speed > 3) break; }
-          const O = D3.state.oars; oar = { v: G.skiff.speed, d: PT.hands((l, r) => Math.max(Math.hypot(l[0] - O[0][0], l[1] - O[0][1], l[2] - O[0][2]), Math.hypot(r[0] - O[1][0], r[1] - O[1][1], r[2] - O[1][2]))) }; G.skiff.aboard = false; }
+          const O = D3.state.oars; oar = { v: G.skiff.speed, d: PT.hands((l, r) => Math.max(Math.hypot(l[0] - O[1][0], l[1] - O[1][1], l[2] - O[1][2]), Math.hypot(r[0] - O[0][0], r[1] - O[0][1], r[2] - O[0][2]))) }; G.skiff.aboard = false; }
         return { straps, hd, oar };
       });
       t.ok(r.straps >= 2 && r.hd < 1.5, 'dizginler ellerden çıkar', r);
-      t.ok(!r.oar || r.oar.d < 3, 'eller kürek saplarında', r);
+      t.ok(!r.oar || r.oar.d < 3, 'kürekçi kıça dönük: sol eli sancak, sağ eli iskele küreğinde', r);
     });
 
     await t.step('mezar 3B\'de kazılır: zemin açılır, kişi çukurun dibine iner, sonunda alçak kabarıklık kalır; yerdeki fener ışık verir', async () => {

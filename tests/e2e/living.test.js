@@ -31,7 +31,7 @@ module.exports = {
         chat.fn();
         npc.x += 200;
         await new Promise(resolve => setTimeout(resolve, 1750));
-        return replies.length === 1 && SMALL_TALK.kid.some(pair => pair[1] === replies[0]);
+        return replies.length === 1 && [...SMALL_TALK.kid, ...G.kinTalk(res)].some(pair => pair[1] === replies[0]);
       });
       t.ok(result, 'çocuğun yanıtı ve mesafe kontrolü');
     });

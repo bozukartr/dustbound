@@ -25,7 +25,7 @@
    - Görünmeden: kasaba oyuncunun görüş alanındaysa değişiklik bekler;
      uykuda, beklerken, yolculukta ya da oyuncu uzaklaşınca yapılır.
    - Oyuncunun işletmelerine, kiraladığı odaya, içinde bulunduğu binaya
-     ve etkin hikâyenin binalarına (hikâyenin kasabası dahil) dokunulmaz.
+     ve hikâyede henüz hesaplaşmadığı kişinin çalıştığı binaya dokunulmaz.
    - Kayıt: yeni binalar ve lambalar sırasıyla, somut konumlarıyla
      yazılır (yüklemede aynen uygulanır: kod değişse de kasaba aynı);
      cepheler, tahta perdeler ve sokak düzeyi son hâlleriyle. Oyuncunun
@@ -75,14 +75,12 @@ const DevWorldSystems = {
   /* Oyuncunun ya da hikâyenin binası: gelişim dokunmaz */
   devMine(b) { return b.lot !== undefined || b.home !== undefined || !!b.tier || b.prop !== undefined; },
   devProtected(b) {
-    if (this.devMine(b) || this.bizOf(b)) return true;
+    if (this.devMine(b) || this.bizOf(b) || this.taleNeeds(b)) return true;
     if (this.hotelRent && this.hotelRent.b === b.id && this.clock < this.hotelRent.until) return true;
     const P = this.player;
     if (P && this.world.buildingAtPx(P.x, P.y) === b) return true;   // oyuncu içerideyken (beklerken, uyurken) kapanmaz
     return false;
   },
-  /* Etkin hikâyenin kasabası (ya da gideceği kasaba): oraya yeni bina dikilmez (hikâye bitince açık kalan büyüme yetişir) */
-  devStoryTown() { return false; },
   /* Kasabanın sakin sayısı: basamağa göre; boşalan her ev iki kişi eksiltir, hayalet kasabada birkaç kişi */
   devPop(t) {
     const S = this.devOf(t);
@@ -169,7 +167,7 @@ const DevWorldSystems = {
     const changed = new Set(), quiet = !!catchup;
     let area = false;
     // ---- yeni binalar: kasabanın ulaştığı en yüksek gelişmişliğe göre (yıkılmaz; gerilerken boşalır)
-    const want = s.ghost || this.devStoryTown(t) ? 0 : Math.min(DEV_BMAX[t.sz] || 12, Math.floor(Math.max(0, s.pk - this.devV0(t)) * (DEV_BPT[t.sz] || 5)));
+    const want = s.ghost ? 0 : Math.min(DEV_BMAX[t.sz] || 12, Math.floor(Math.max(0, s.pk - this.devV0(t)) * (DEV_BPT[t.sz] || 5)));
     let have = this.devBuilt(t) - ((D.hs && D.hs[t.id]) || 0);   // konut için dikilen evler gelişimin payından sayılmaz
     for (let k = 0; have < want && k < (catchup ? 40 : 2); k++) {
       const b = this.devNewBuilding(t, y, have, s, quiet);
@@ -180,7 +178,7 @@ const DevWorldSystems = {
     const cl = this.devClosable(t, s.ghost), c = s.ghost ? 1 : clamp((s.pk - v) * 0.4, 0, 0.8), nShut = Math.round(c * cl.length);
     cl.forEach((b, k) => {
       const sh = k < nShut;
-      if (!!b.shut === sh) return;
+      if (b.burnt || b.fire || !!b.shut === sh) return;
       this.devSetShut(b, sh);
       changed.add(b);
       if (b.type !== 'house') this.devLog(y, t, sh ? 'shut' : 'reopen', b.type, quiet);
@@ -188,7 +186,7 @@ const DevWorldSystems = {
     // ---- binaların seviyesi: büyüyen kasabada yükselir (iskeleyle, yılın içine yayılarak), gerileyende boya solar
     const wait = [], up = [], W0 = D.wip || (D.wip = {});
     for (const b of t.buildings) {
-      if (W0[this.bKey(b)]) { this.devRaised(b); changed.add(b); }   // geçen yılın işi bu yıla sarkmaz
+      if (W0[this.bKey(b)] && !b.burnt) { this.devRaised(b); changed.add(b); }   // geçen yılın işi bu yıla sarkmaz
       if (!this.devFaceOk(t, b) || b.shut) continue;
       const cur = bLv(b), r = roll(this.devKeyNum(b), 71), down = s.tier < start || s.pk - v > 0.6;
       let nf = cur;
@@ -319,7 +317,9 @@ const DevWorldSystems = {
      yolunu kapatmayan en iyi boş yer. Organik kasabada bina sokaktan en az bir karo geride durur; ızgara planlı şehirde
      cephe hizası kaldırımdır (veranda kaldırımın üstünde). Döner: { x, y, path: [karo dizini...] } ya da null.
      avoid: bu karonun çevresinde dikilmez (oyuncu) */
+  /* okul kasabanın kıyısına da yapılır (out: sınırın dışına taşabileceği karo) */
   devSpot(t, type, avoid) {
+    const out = BUILDINGS[type].school ? 7 : 1, far = out > 1 ? 30 : 14, tries = out > 1 ? 40 : 10;
     const W = this.world, def = BUILDINGS[type], bw = def.w, bh = def.h, inside = this.devInside(t), grid = t.plan === 'grid';
     const gx0 = t.x - 3, gy0 = t.y - 3, GW = t.w + 6, GH = t.h + 8, N = GW * GH;
     // 0 boş, 1 yol kenarı (yürünür, dikilmez), 2 dolu, 3 taşıt yolu, 4 ayrılmış (yürünür, dikilmez), 5 kaldırım
@@ -377,11 +377,11 @@ const DevWorldSystems = {
       if (sum(SA, x - 1, y - 1, x + bw, y + bh - 1)) continue;                    // ayak izi ve bir karo çevresi
       if (sum(SB, x - 1, y + bh, x + bw, y + bh)) continue;                       // veranda sırası
       const wx = gx0 + x, wy = gy0 + y;
-      if (!inside(wx - 1, wy - 1, 1) || !inside(wx + bw, wy - 1, 1) || !inside(wx - 1, wy + bh, 1) || !inside(wx + bw, wy + bh, 1)) continue;
+      if (!inside(wx - 1, wy - 1, out) || !inside(wx + bw, wy - 1, out) || !inside(wx - 1, wy + bh, out) || !inside(wx + bw, wy + bh, out)) continue;
       const fk = (y + bh + 1) * GW + x + (bw >> 1);
       if (fk >= N || !walk(fk) && !road(fk)) continue;
       const dd = road(fk) ? 0 : D0[fk];
-      if (dd < 0 || dd > 14) continue;
+      if (dd < 0 || dd > far) continue;
       let blocked = false;
       for (let xx = x - 1; xx <= x + bw && !blocked; xx++) { const k = (y + bh + 1) * GW + xx; if (occ[k] === 2) blocked = true; }
       if (blocked) continue;
@@ -389,7 +389,7 @@ const DevWorldSystems = {
       cand.push([sc, x, y]);
     }
     cand.sort((a, b) => a[0] - b[0]);
-    for (let n = 0; n < Math.min(cand.length, 10); n++) {
+    for (let n = 0; n < Math.min(cand.length, tries); n++) {
       const [, x, y] = cand[n];
       const inFoot = (k) => { const cx = k % GW, cy = (k / GW) | 0; return cx >= x - 1 && cx <= x + bw && cy >= y - 1 && cy < y + bh; };
       const dd = reach(inFoot);
@@ -435,6 +435,7 @@ const DevWorldSystems = {
     const k = this.bKey(b), w = this.dev.wip[k];
     delete this.dev.wip[k]; delete b.wip;
     if (w && !b.ext) this.devSetFace(b, w[2]);
+    if (b.burnt) this.fireBuilt(b);   // yanan bina yeniden yapıldı (js/townfire.js)
   },
   /* Bina oyuncunun görüş alanında mı */
   devSeenB(b) {
@@ -674,6 +675,7 @@ const DevWorldSystems = {
     }
     this.bqFlush();
     for (const k in D.face) { const b = this.bByKey(k); if (b) b.face = D.face[k]; }
+    D.bn = (d && d.bn) || {}; for (const k in D.bn) { const b = this.bByKey(k); if (b) { b.burnt = 1; if (!D.wip[k]) this.devWork(b, Math.max(1, bLv(b)), 0); } else delete D.bn[k]; }
     this.devWorks(true);
     for (const k in D.shut) { const b = this.bByKey(k); if (b) b.shut = true; }
     for (const t of W.towns) {

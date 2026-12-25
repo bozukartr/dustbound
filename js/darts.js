@@ -137,10 +137,11 @@ const DTV = {
 };
 
 Object.assign(UI, {
-  openDarts(b) {
-    const P = G.player, bets = DART_BETS, sex = chance(0.8) ? 'm' : 'f', opp = { name: randomName(sex), sex, age: rndi(22, 66) }, M = DART_MODES();
-    const st = { phase: 'bet', bet: bets.includes(G.settings.dartBet) ? G.settings.dartBet : bets[0], g: DT.fresh(M[G.settings.darts] ? G.settings.darts : '301'), darts: [], fly: null, rx: 0, ry: -60, ax: 0, ay: -60, spr: 52, hold: 0, tm: 0, zoom: 1, zx: 0, zy: 0, first: opp.name.split(' ')[0], opp: opp.name, games: 0, msgT: 0, quitT: 0, wait: 0, fast: 1, pop: null, ai: null, won: null };
-    const el = this.gameTable('darts billiards', Tr('Dart'), `<div class="gt-seg">${['301', 'sum', 'clock'].map(k => `<button type="button" data-v="${k}">${M[k]}</button>`).join('')}</div>`), main = el.querySelector('.gt-main'), bar = el.querySelector('.gt-bar');
+  /* cup: panayır turnuvası (js/streetfair.js): rakip bellidir, en çok sayı oynanır, bahis yoktur, sonucu cup.done alır */
+  openDarts(b, cup) {
+    const P = G.player, bets = DART_BETS, sex = chance(0.8) ? 'm' : 'f', opp = cup ? cup.foe : { name: randomName(sex), sex, age: rndi(22, 66) }, M = DART_MODES();
+    const st = { phase: 'bet', bet: bets.includes(G.settings.dartBet) ? G.settings.dartBet : bets[0], g: DT.fresh(cup ? 'sum' : M[G.settings.darts] ? G.settings.darts : '301'), darts: [], fly: null, rx: 0, ry: -60, ax: 0, ay: -60, spr: 52, hold: 0, tm: 0, zoom: 1, zx: 0, zy: 0, first: opp.name.split(' ')[0], opp: opp.name, games: 0, msgT: 0, quitT: 0, wait: 0, fast: 1, pop: null, ai: null, won: null };
+    const el = this.gameTable('darts billiards', cup ? Tr('Dart Turnuvası') : Tr('Dart'), cup ? '' : `<div class="gt-seg">${['301', 'sum', 'clock'].map(k => `<button type="button" data-v="${k}">${M[k]}</button>`).join('')}</div>`), main = el.querySelector('.gt-main'), bar = el.querySelector('.gt-bar');
     main.innerHTML = '<div class="bl-st"><canvas class="bl-cv"></canvas><div class="gt-msg"></div></div>';
     const plate = (i, n) => `<div class="bl-pl" data-p="${i}"><canvas class="pk-face" width="100" height="120"></canvas><div><b>${n}</b><span class="bl-left"></span></div></div>`;
     bar.innerHTML = `${plate(1, escapeHtml(opp.name))}${plate(0, Tr('Sen'))}<div class="bl-act"></div>`;
@@ -157,7 +158,7 @@ Object.assign(UI, {
     const say = (t, s = 2.2, cls = '') => { this.setT(msg, t); msg.className = 'gt-msg ' + cls; st.msgT = t ? s : 0; }, live = () => st.phase !== 'bet' && st.phase !== 'over';
     const B = (a, t, c = '') => `<button type="button" class="pk-b ${c}" data-a="${a}">${t}</button>`;
     const hud = () => {
-      const k = bets.indexOf(st.bet), h = live() ? '' : `<div class="pk-ante">${B('n-', '−', k ? '' : 'off')}<span><small>${Tr('Bahis')}</small><b>${fmtMoney(st.bet)}</b></span>${B('n+', '+', k < bets.length - 1 ? '' : 'off')}</div>${B('go', key('confirm') + (st.games ? Tr('Yeni Oyun') : Tr('Başla')), 'pref big')}`;
+      const k = bets.indexOf(st.bet), h = live() ? '' : cup ? B('go', key('confirm') + (st.won === null || st.won === undefined ? Tr('Başla') : Tr('Tamam')), 'pref big') : `<div class="pk-ante">${B('n-', '−', k ? '' : 'off')}<span><small>${Tr('Bahis')}</small><b>${fmtMoney(st.bet)}</b></span>${B('n+', '+', k < bets.length - 1 ? '' : 'off')}</div>${B('go', key('confirm') + (st.games ? Tr('Yeni Oyun') : Tr('Başla')), 'pref big')}`;
       if (h !== sig) { sig = h; $('.bl-act').innerHTML = h; } el.classList.toggle('playing', live());
       for (const e of el.querySelectorAll('.gt-seg button')) { e.classList.toggle('on', e.dataset.v === st.g.mode); e.disabled = live(); }
       this.setT($('.gt-cash'), fmtMoney(P.money));
@@ -165,12 +166,13 @@ Object.assign(UI, {
       dirty = true;
     };
     const start = () => {
-      if (!G.spend(st.bet)) { say(Tr('Bu bahse yetecek paran yok.')); Audio_.ui('error'); return; }
-      Audio_.ui('cash'); st.games++; st.g = DT.fresh(st.g.mode); st.darts = []; st.won = null; st.quitT = 0; st.pop = null; turn();
+      if (cup && st.phase === 'over') { leave(); return; }
+      if (!cup && !G.spend(st.bet)) { say(Tr('Bu bahse yetecek paran yok.')); Audio_.ui('error'); return; }
+      Audio_.ui(cup ? 'ok' : 'cash'); st.games++; st.g = DT.fresh(st.g.mode); st.darts = []; st.won = null; st.quitT = 0; st.pop = null; turn();
       say(G.settings.dtTip ? '' : Tr('Basılı tut, halka küçülünce bırak'), 5);
     };
     const turn = () => { st.darts = []; st.hold = 0; st.fast = 1; D = null; if (st.g.turn) { st.phase = 'ai'; st.ai = null; st.wait = 0.5; } else { st.phase = 'aim'; } hud(); };
-    const sd = () => DT.SKILL[bets.indexOf(st.bet)] || 13;
+    const sd = () => cup ? cup.sd : DT.SKILL[bets.indexOf(st.bet)] || 13;
     /* dart uçar: (x, y) düşeceği yer */
     const toss = (x, y) => { st.fly = { x, y, t: 0, T: 0.26, me: st.g.turn === 0, a: Math.PI * (0.22 + (hash2(x | 0, y | 0, 3) - 0.5) * 0.12) }; st.hold = 0; D = null; Audio_.play('swing', { vol: 0.35, rate: 1.5 }); if (st.phase === 'aim') st.phase = 'fly'; hud(); };
     const throwIt = () => { const [x, y] = DT.land(st.ax, st.ay, st.spr / 2.1); if (!G.settings.dtTip) { G.settings.dtTip = 1; G.saveSettings(); } if (st.msgT > 2) say(''); toss(x, y); };
@@ -186,12 +188,13 @@ Object.assign(UI, {
     };
     const finish = (w) => {
       st.phase = 'over'; st.won = w; st.zoomTo = 1;
-      if (!w) { G.earn(st.bet * 2, Tr('Dart')); G.stat('dartWins', 1); say(Tr`Kazandın! ${fmtMoney(st.bet * 2)}`, 99, 'won'); } else { Audio_.ui('error'); G.qEvent('gambleLost'); say(Tr`${escapeHtml(st.first)} kazandı`, 99, 'end'); }
+      if (cup) { Audio_.ui(w ? 'error' : 'ok'); if (!w) G.stat('dartWins', 1); say(w ? Tr`${escapeHtml(st.first)} kazandı` : Tr('Kazandın!'), 99, w ? 'end' : 'won'); }
+      else if (!w) { G.earn(st.bet * 2, Tr('Dart')); G.stat('dartWins', 1); say(Tr`Kazandın! ${fmtMoney(st.bet * 2)}`, 99, 'won'); } else { Audio_.ui('error'); G.qEvent('gambleLost'); say(Tr`${escapeHtml(st.first)} kazandı`, 99, 'end'); }
       hud();
     };
-    const leave = () => { if (live()) { if (!(st.quitT > 0)) { st.quitT = 2.5; say(Tr('Kalkarsan bahsi kaybedersin. Kalkmak için yeniden bas.'), 2.5, 'end'); return; } finish(1); } if (st.games) G.advanceClock(st.games * 15); this.pop(m); };
-    const pickBet = (d) => { const k = clamp(bets.indexOf(st.bet) + d, 0, bets.length - 1); if (bets[k] === st.bet) return; st.bet = bets[k]; G.settings.dartBet = st.bet; G.saveSettings(); Audio_.play('chip'); hud(); };
-    const setMode = (v) => { if (live() || v === st.g.mode) return; G.settings.darts = v; G.saveSettings(); st.phase = 'bet'; st.g = DT.fresh(v); st.darts = []; say(''); Audio_.ui('move'); hud(); };
+    const leave = () => { if (live()) { if (!(st.quitT > 0)) { st.quitT = 2.5; say(cup ? Tr('Kalkarsan elenirsin. Kalkmak için yeniden bas.') : Tr('Kalkarsan bahsi kaybedersin. Kalkmak için yeniden bas.'), 2.5, 'end'); return; } finish(1); } if (st.games) G.advanceClock(st.games * 15); this.pop(m); if (cup && st.phase === 'over') cup.done(!st.won); };
+    const pickBet = (d) => { if (cup) return; const k = clamp(bets.indexOf(st.bet) + d, 0, bets.length - 1); if (bets[k] === st.bet) return; st.bet = bets[k]; G.settings.dartBet = st.bet; G.saveSettings(); Audio_.play('chip'); hud(); };
+    const setMode = (v) => { if (cup || live() || v === st.g.mode) return; G.settings.darts = v; G.saveSettings(); st.phase = 'bet'; st.g = DT.fresh(v); st.darts = []; say(''); Audio_.ui('move'); hud(); };
     /* ---- fare ve dokunma ---- */
     const mm = (e) => { const R = cv.getBoundingClientRect(), z = st.zoom, zx = V.bx + st.zx * V.s, zy = V.by + st.zy * V.s, ox = clamp(zx - zx * z, V.w - V.w * z, 0), oy = clamp(zy - zy * z, V.h - V.h * z, 0); return [(((e.clientX - R.left) / R.width * V.w - ox) / z - V.bx) / V.s, (((e.clientY - R.top) / R.height * V.h - oy) / z - V.by) / V.s]; };
     const aimAt = (x, y) => { const d = Math.hypot(x, y), k = d > 215 ? 215 / d : 1; st.rx = x * k; st.ry = y * k; };

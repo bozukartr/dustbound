@@ -947,6 +947,7 @@ const DEV_NEWS = {
   open: { h: '{k}: YENİ {b}', t: '{k} kasabasında yeni bir {b} kapılarını açtı. Kasabalılar ilk gün kapıda kuyruk oldu.', s: '{k}: yeni {b} açıldı!' },
   reopen: { h: '{k}: {b} YENİDEN AÇILDI', t: '{k} kasabasında yıllardır kapalı duran {b} yeniden açıldı. Tahta perdeler söküldü, vitrin yeniden pırıl pırıl.', s: '{k}: {b} yeniden açıldı!' },
   rise: { h: '{k}: {b} BÜYÜYOR', t: '{k} kasabasındaki {b} binasına kat çıkılıyor. Ustalar iskeleyi kurdu; tuğlalar arabalarla geliyor.', s: '{k}: {b} büyüyor!' },
+  mayor: { h: '{k} BAŞKANINI SEÇTİ', t: '{k} halkı sandığa gitti. Belediyenin başında artık {n} var.', s: '{k} seçimini yaptı: başkan {n}!' },
   shut: { h: '{k}: {b} KAPANDI', t: '{k} kasabasındaki {b} kepenk indirdi; sahibi eşyalarını arabasına yükleyip kasabadan ayrıldı.', s: '{k}: {b} kapandı!' },
 };
 
@@ -963,6 +964,7 @@ const BUILDINGS = {
   bank:     { n: 'Banka', w: 10, h: 8, wall: '#8a4a3a', roof: '#3a2a24', sign: '#d8b040', svc: ['bank', 'robbank'], brick: 1, tall: 1 },
   station:  { n: 'Tren İstasyonu', w: 11, h: 6, wall: '#7a6a50', roof: '#3a4a5a', sign: '#e0e0d0', svc: ['train'] },
   church:   { n: 'Kilise', w: 8, h: 10, wall: '#e8e0d0', roof: '#5a4a44', sign: '#ffffff', svc: ['donate', 'pray'], church: 1 },
+  school:   { n: 'Okul', w: 9, h: 6, wall: '#a04534', roof: '#4a4038', sign: '#ece4d0', svc: ['schoolgift'], school: 1 },   // belediye kararıyla yapılır (js/mayor.js)
   land:     { n: 'Tapu Dairesi', w: 7, h: 6, wall: '#9a8a6a', roof: '#4a4030', sign: '#80a060', svc: ['property'] },
   barber:   { n: 'Berber', w: 7, h: 6, wall: '#c0b0a0', roof: '#6a3030', sign: '#d04040', svc: ['barber'] },
   tailor:   { n: 'Terzi', w: 8, h: 6, wall: '#a09080', roof: '#4a3a4a', sign: '#a080c0', svc: ['shop', 'order'], shop: 'tailor' },
@@ -1034,6 +1036,10 @@ const SHOPS = {
   docks:   { n: 'Liman Tüccarı', sell: ['fishing_rod', 'bait', 'salted_fish', 'whiskey', 'peaches', 'beans'], buy: { food: 0.8, animal: 0.6 } },
   trapper: { n: 'Tuzakçı', sell: ['coat_fur', 'coat_sheep', 'jerky', 'bait'], ammo: ['arrow'], buy: { animal: 1.15, food: 0.6 } },
   hermit:  { n: 'Münzevi', sell: ['herbal_tonic', 'snake_oil', 'antidote', 'mushroom', 'treasure_map', 'quinine'], buy: { herb: 1.2, collect: 1.0 } },
+  fairPie: { n: 'Turtacı', sell: ['pie', 'bun', 'pastry', 'corn'], buy: {} },
+  fairDeli: { n: 'Kavanozcu', sell: ['peaches', 'apple', 'corn', 'jerky'], buy: {} },
+  fairToy: { n: 'Şekerci', sell: ['candy', 'chocolate', 'apple'], buy: {} },
+  fairCup: { n: 'Kahveci', sell: ['coffee', 'lemonade', 'beer', 'sarsaparilla'], buy: {} },
   bakery:  { n: 'Fırın', sell: ['bread', 'bun', 'pie', 'chocolate', 'coffee', 'corn'], buy: { food: 0.5 } },
   smith:   { n: 'Demirci', sell: ['horseshoe', 'pickaxe', 'axe', 'shovel', 'lantern', 'gold_pan', 'horse_brush'], weapons: ['knife'], buy: { valuable: 0.6, tool: 0.6 } },
   pharmacy:{ n: 'Eczane', sell: ['health_cure', 'bandage', 'antidote', 'stamina_tonic', 'herbal_tonic', 'snake_oil', 'tobacco', 'quinine', 'laudanum', 'liniment', 'smelling_salts', 'sarsaparilla', 'soap_bar'], buy: { herb: 1.1, med: 0.55 } },
@@ -1538,11 +1544,22 @@ const DIFFICULTIES = [
   { id: 'story', n: 'Normal', d: 'Ölürsen doktor kurtarır, paran azalır.' },
   { id: 'hard',  n: 'Tek Hayat', d: 'Ölünce kayıt silinir.' },
 ];
+/* dpy: bir yılın oyun günü; was: önceki sürümlerdeki uzunluk (eski kayıtlar) */
 const LIFE_PACES = [
-  { id: 'slow',   n: 'Yavaş', d: 'Bir yıl 10 oyun günü.', dpy: 10 },
-  { id: 'normal', n: 'Normal', d: 'Bir yıl 6 oyun günü.', dpy: 6 },
-  { id: 'fast',   n: 'Hızlı', d: 'Bir yıl 3 oyun günü.', dpy: 3 },
+  { id: 'slow',   n: 'Yavaş', d: 'Bir yıl 18 oyun günü.', dpy: 18, was: 10 },
+  { id: 'normal', n: 'Normal', d: 'Bir yıl 12 oyun günü.', dpy: 12, was: 6 },
+  { id: 'fast',   n: 'Hızlı', d: 'Bir yıl 6 oyun günü.', dpy: 6, was: 3 },
 ];
+const paceOf = (id) => LIFE_PACES.find(p => p.id === id) || LIFE_PACES[1];
+/* Kaydın takvimi. Yıllar daha kısayken başlamış hayatta tarih geri atlamaz: d gününe kadar bir yıl o gün sürmüştür, sonrası
+   yeni uzunlukla işler. s, o günün yılını ve mevsimini yerinde tutan kaydırmadır. null: baştan beri yeni uzunluk */
+function calOf(save) {
+  if (save.cal !== undefined) return save.cal || null;
+  const p = paceOf(save.pace), d = Math.floor((save.clock || 0) / 1440);
+  return d ? { d, o: p.was, s: Math.floor(d / p.was) * p.dpy + Math.floor(d % p.was * p.dpy / p.was) - d } : null;
+}
+/* d. güne kadar geçen yıl (kesirli) */
+const calYears = (cal, dpy, d) => cal && d < cal.d ? d / cal.o : (d + (cal ? cal.s : 0)) / dpy;
 
 /* Görünüm seçenekleri */
 const LOOKS = {

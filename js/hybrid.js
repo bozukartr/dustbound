@@ -2444,7 +2444,7 @@ const HY = (() => {
           continue;
         }
         if (e.mounted && !e.dead) { creatureShadow(fc, e.x, e.y, 6, 4, 26, sd, shk); horse(e.x, e.y, e.hAng === undefined ? e.ang : e.hAng, e.mounted, { phase: e.phase, mv: e.mv, saddle: true }); human(e.x + fx, e.y + fy, e.ang + fa, e.look, { riding: true, mount: e, aim: !rl && e.hostile && e.aggro !== false, wk: e.weapon ? WEAPONS[e.weapon].kind : null, reload: rl }, e); continue; }
-        const sc = e.child ? 0.7 : 1;
+        const sc = e.child ? e.kk || 0.7 : 1;
         if (e.dead || e.state === 'hurt' || e.bound) {
           if (e.dead && !e.inWater) { const pk = Math.min(1, (e.deadT || 0) / 6), r = 3 + 6 * pk; fc.fillStyle = `rgba(${130 - 62 * pk | 0},10,10,${(0.5 + 0.2 * pk) * (1 - 0.7 * Juice.soak(e))})`; fc.beginPath(); fc.ellipse(e.x + 2, e.y + 2, r * 1.1, r * 0.66, 0, 0, TAU); fc.fill(); }
           human(e.x, e.y, e.ang, e.look, { lying: true, tied: e.state === 'tied', lasso: e.state === 'lassoed' }, e, 0, sc);   // ipliyse göğüste sargılar

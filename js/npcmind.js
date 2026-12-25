@@ -226,15 +226,6 @@ const TALKS = {
   gallop: [
     ['Az kalsın biri beni atla ezecekti!', 'Kim?', 'Bilmem, tozdan göremedim.'],
   ],
-  robbery: [
-    ['{x}\'in dükkânını soymuşlar!', 'Bu kasabaya ne oldu böyle?', 'Kapıyı iki kere kilitleyeceğim artık.'],
-  ],
-  bounty: [
-    ['Şerife ceset getirmişler, gördün mü?', 'Ödül avcısı mı?', 'Öyle diyorlar. Bu işler bana göre değil.'],
-  ],
-  rich: [
-    ['{ad} yeni bir dükkân almış diyorlar.', 'Parası nereden?', 'Sorma. Ben sormadım, sen de sorma.'],
-  ],
 };
 
 /* ---------------- oyuncuya sataşmalar ---------------- */
@@ -275,6 +266,7 @@ const RETORT = {
 const REACT = {
   gallopDodge: ['Hey! Dikkat et!', 'Az kalsın eziyordun!', 'Deli misin sen?!'],
   handsUp: ['Tamam! Tamam! Ateş etme!', 'Hey! İndir şunu!', 'Param yok, yemin ederim!'],
+  fire: ['Yangın var!', 'Kova bulun, çabuk!', 'Rüzgâr büyütmese bari.', 'İçeride kimse kalmasın!', 'Geri durun, çatı inecek!'],
   corpse: ['Aman Tanrım!', 'Biri şerifi çağırsın!', 'Bakamıyorum...', 'Kim yaptı bunu?'],
   rainHurry: ['Of, yine yağmur!', 'Şapkam ıslanacak!'],
   bump: ['Önüne bak!', 'Pardon!', 'Dikkat!', 'Yavaş!'],
@@ -449,7 +441,7 @@ const NpcNav = {
         // kasabada kasaba ızgarası; dışarıda (ya da ızgara yol bulamazsa) kaya, ağaç ve uçurumların etrafından karo yolu.
         // Atlının rotası atın gövdesiyle (dar aralıktan geçmez). Takılınca öğrenilen engeller (N.block: sıkıştığı yer,
         // yolu kesen duran at, araba ya da kişi) rotada aşılmaz; onlarla yol çıkmazsa engelsiz denenir
-        const rr = mt ? WildPath.R[1] : 4.2, AV = this.blockLive(N);
+        const rr = mt ? WildPath.R[1] : 4.2, AV = this.propAvoid(this.blockLive(N), sx, sy, gx, gy);
         let R = t ? TownPath.find(t, sx, sy, gx, gy, rr, AV) : null;
         if (!R && t && AV) R = TownPath.find(t, sx, sy, gx, gy, rr);
         if (!R) R = WildPath.find(sx, sy, gx, gy, rr, AV);
@@ -915,6 +907,7 @@ const NpcMind = {
   townNote(x, y, kind) {
     const t = this.world.townAt(x, y, 40);
     if (!t) return;
+    if (RUM_NOTE[kind]) { this.rumAdd(RUM_NOTE[kind], { t, x, y }); return; }   // yayılan haberler (js/gossip.js)
     const N = this.townNews || (this.townNews = {});
     N[t.id] = N[t.id] || {};
     N[t.id][kind] = this.clock;
@@ -927,10 +920,12 @@ const NpcMind = {
   },
   smallTalkPool(e) {
     const r = e.res;
-    if (r.occ === 'kid') return SMALL_TALK.kid;
+    if (r.occ === 'kid') { const own = chance(0.4) ? this.kinTalk(r) : []; return own.length ? own : SMALL_TALK.kid; }
     const day = this.personalDay(r);
     if (day.scared || (day.hurry && this.hour < 11)) return SMALL_TALK.busy;
+    const heard = this.rumAsk(r); if (heard && chance(0.7)) return [heard];
     const pool = [...(SMALL_TALK[this.moodOf(r)] || []), ...(SMALL_TALK[r.occ] || [])];
+    const own = this.kinTalk(r); if (own.length && chance(0.6)) return own;   // ailesinden söz eder (js/families.js)
     if (this.opOf(r) >= 30) pool.push(...SMALL_TALK.friend);
     if (this.envCache?.rain > .3) pool.push(...SMALL_TALK.rain);
     if (this.timeOfDay() === 'night') pool.push(...SMALL_TALK.night);
@@ -940,6 +935,7 @@ const NpcMind = {
   smallTalk(e) {
     const p = this.player;
     if (p.masked || this.opOf(e.res) < -25) return e.say(Tr('Bu konuyu başkasına sor.'), 3);
+    if (!e.favAsk && this.favCan(e) && chance(0.35) && this.favAsk(e)) return;   // söz arasında rica eder (js/favors.js)
     const [question, reply] = this.freshLine(e, this.smallTalkPool(e), 'chat');
     e.pauseT = Math.max(e.pauseT || 0, 4);
     e.ang = Math.atan2(p.y - e.y, p.x - e.x);
@@ -979,7 +975,8 @@ const NpcMind = {
     // üçüncü kişi: yeni bir sohbetten çıkmış olan (bekleme süresinde) katılmaz
     const c = this.ents.find(o => o !== a && o !== b && o.res && !o.dead && !o.hostile && !o.talk && !(o.talkCd > this.clock) && o.state !== 'flee' && dist2(o.x, o.y, a.x, a.y) < 34 * 34 && chance(0.4));
     if (c) ppl.push(c);
-    const script = (lines || this.freshLine(a, this.talkPool(a, b, t), 'talk', b)).map(l => this.fmtTalk(l, t));
+    const news = lines ? null : this.rumTalk(ppl, t);   // biri bildiğini ötekine anlatır (js/gossip.js)
+    const script = (lines || news || this.freshLine(a, this.talkPool(a, b, t), 'talk', b)).map(l => this.fmtTalk(l, t));
     const T = { ppl, script, i: 0, t: 0.3, t0: this.clock };
     for (const p of ppl) { p.talk = T; p.talkT = 0; p.pauseT = 0; }
     (this.talks || (this.talks = [])).push(T);
@@ -1023,11 +1020,17 @@ const NpcMind = {
     if (!e.talk && !(e.shockT > this.clock)) {
       const body = this.ents.find(o => o.kind === 'npc' && o.dead && !o.remove && dist2(o.x, o.y, e.x, e.y) < 70 * 70 && (o.deadT || 0) < 600);
       if (body && this.los(e.x, e.y, body.x, body.y)) {
-        e.shockT = this.clock + 90; e.pauseT = rnd(3, 6); e.ang = Math.atan2(body.y - e.y, body.x - e.x);
+        this.setAnim(e, 'gasp'); e.shockT = this.clock + 90; e.pauseT = rnd(3, 6); e.ang = Math.atan2(body.y - e.y, body.x - e.x);
         Bubbles.add(e, pick(REACT.corpse), 2.4);
         this.townNote(body.x, body.y, 'death');
         return;
       }
+    }
+    // yangın yakınında kimse selam verip hâl hatır sormaz: durur bakar, seslenir
+    if (this.fireNear(e.x, e.y)) {
+      if (e.talk) e.talk = null; const b = this._fireS.b;
+      if (!(e.fireCd > this.clock) && e.state !== 'sit' && !(e.plan && e.plan.act === 'fire') && this.los(e.x, e.y, b.door.x, b.door.y)) { e.fireCd = this.clock + rnd(14, 34); e.pauseT = rnd(3, 6); e.ang = Math.atan2(b.door.y - e.y, b.door.x - e.x); this.setAnim(e, chance(0.5) ? 'point' : 'gasp'); if (chance(0.6)) Bubbles.add(e, pick(REACT.fire), 2.2); }
+      return;
     }
     if (e.talk || e.state === 'sit' && !chance(0.3)) return;
     // yağmur başlayınca söylenip adımlarını sıklaştırır
@@ -1143,7 +1146,7 @@ const NpcMind = {
       const va = R.ang, rel = Math.atan2(-dy, -dx);
       if (Math.abs(angDiff(va, rel)) < 0.9) {
         const side = Math.sign(-Math.sin(va) * (-dx) + Math.cos(va) * (-dy)) || 1;
-        e.dodgeT = 0.5; e.dodgeA = va + side * Math.PI / 2; e.talk = null;
+        e.dodgeT = 0.5; e.dodgeA = va + side * Math.PI / 2; e.talk = null; Reflex.leap(e, e.dodgeA, P);
         if (chance(0.7)) Bubbles.add(e, pick(REACT.gallopDodge), 2);
         if (e.res) this.resOpinion(e, -1);
         this.townNote(e.x, e.y, 'gallop');

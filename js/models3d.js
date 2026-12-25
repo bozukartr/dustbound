@@ -605,6 +605,12 @@
       B(7, MAT.SOLID); m.tube([-0.6, 13.4, 4.5], [3.6, 1.6, 4.9], 0.3, 0.3, C('#8a6a44'), { seg: 5 });
       B(7, MAT.STRAW); m.ell(4.1, 1.2, 4.95, 1.0, 1.3, 1.9, C('#c8a860'), { nu: 8, nv: 5 });
     }
+    // kova: sapı sağ elde, kol kalkınca devrilir
+    if (L.pail) {
+      B(7, MAT.SOLID); for (const s of [-1, 1]) m.tube([0.5, 9.0, 5.2], [0.5, 6.7, 5.2 + s * 1.9], 0.14, 0.14, IRON, { seg: 4 });
+      m.cyl(0.5, 3.1, 5.2, 1.55, 3.6, C('#8a6540'), { seg: 12, r2: 2.0 }); for (const y of [3.7, 5.9]) m.cyl(0.5, y, 5.2, 1.68 + (y - 3.1) * 0.125, 0.4, C('#6d7072'), { seg: 12 });
+      m.cyl(0.5, 6.5, 5.2, 1.7, 0.24, C(L.pail === 1 ? '#5f8ea3' : '#2a1e14'), { seg: 12 });
+    }
     if (L.paper) {
       B(6, MAT.SOLID); m.box(0.5, 14.6, 5.55, 1.5, 2.1, 0.28, C('#d8d0bc'));
       for (const y of [15.2, 14.3]) m.box(0.5, y, 5.86, 1.2, 0.12, 0.04, C('#8a8478'));
@@ -758,6 +764,12 @@
         pose[arm] = [-side * 0.09, 0, -0.08 + side * s * (0.42 + run * 0.19) * k];
         pose[arm + 1] = [0, 0, 0.35 + run * 0.68 + side * 0.1 * c];
       }
+      if (gait === 'limp') {   // aksak: sol ayağa basınca kalça düşer, gövde öbür yana devrilir, o yandaki kol kısa sallanır
+        const b = Math.max(0, s) * k; pose.t[1][1] -= 1.05 * b; pose.t[1][2] += 0.55 * b; pose[2][0] += 0.2 * b; pose[2][2] -= 0.12 * k + 0.1 * b; pose[3][2] += 0.08 * k; pose[4][2] *= 0.35; pose[5][2] += 0.3 * k;
+      } else if (gait === 'panic') {   // can havli: gövde öne, dirsekler yukarıda, kollar geniş savrulur
+        const r = 0.3 + 0.7 * run; pose[2][2] -= 0.13 * r; pose[2][0] += 0.08 * c * r; pose[3][2] += 0.1 * r;
+        for (const side of [-1, 1]) { const arm = side < 0 ? 4 : 6; pose[arm][0] = -side * (0.09 + 0.24 * r); pose[arm][2] = 0.18 * r + side * s * (0.42 + 0.5 * r) * k; pose[arm + 1][2] = 0.35 + 1.1 * r; }
+      }
       return pose;
     },
     // Kalça geriye oturur, bel öne kapanır. Sol el dizden destek alır.
@@ -848,6 +860,12 @@
           g[7] = [g[7][0], g[7][1], g[7][2] + 0.3 * Math.max(0, Math.sin(q * 13))]; g[5] = [g[5][0], g[5][1], g[5][2] + 0.3 * Math.max(0, -Math.sin(q * 13))]; g[3] = [0, 0, -0.12]; break;
         case 'fiddle': hand(-1, [6.2, 19.6, -3.4], 'fiddle'); hand(1, [4.4, 19.2, 1.2], 'fiddle');
           g[6] = [g[6][0], g[6][1] + 0.2 * Math.sin(q * 5), g[6][2]]; g[3] = [-0.22, -0.25, 0]; break;
+        case 'hurry': hand(1, [2.7, 22.9, 2.4], 'hat'); g[3] = [0, 0, -0.2]; g[4] = [0.12, 0, 0.5 + 0.2 * wave]; g[5] = [0, 0, 1.2]; break;   // yağmurda şapkasını tutar
+        case 'fist': g[6] = [-0.3, 0, 1.75 + 0.3 * Math.sin(q * 12)]; g[7] = [0, 0, 1.15 - 0.45 * Math.sin(q * 12)]; g[4] = [0.42, 0, -0.25]; g[5] = [0, 0, 1.15]; g[3] = [0, 0, 0.08]; g[2] = [0, 0.06 * Math.sin(q * 12), -0.14]; break;
+        case 'chest': hand(1, [3.35, 15.6, 0.3], 'chest'); g[4] = [0.12, 0, 0.12]; g[5] = [0, 0, 0.3]; g[2] = [0, 0, 0.03 + 0.05 * Math.sin(q * 4.6)]; g[3] = [0, 0, 0.15]; break;
+        case 'gasp': hand(1, [2.95, 20.0, 0.4], 'gasp'); hand(-1, [3.3, 15.2, -0.4], 'gasp'); g[2] = [0, 0, 0.13]; g[3] = [0, 0.1 * wave, -0.1]; break;
+        case 'cough': { const c = Math.max(0, Math.sin(q * 8.5)); hand(1, [3.1, 19.7, 0.6], 'cough'); hand(-1, [3.4, 13.4, -0.6], 'cough'); g[2] = [0, 0, -0.26 - 0.16 * c]; g[3] = [0, 0, -0.16 - 0.12 * c]; break; }
+        case 'holster': g[6] = [-0.42, 0, -0.34]; g[7] = [0, 0, 0.72]; g[4] = [0.34, 0, 0.42]; g[5] = [0, 0, 0.7]; g[2] = [0, 0, -0.06]; break;
         case 'laugh': g[2] = [0, 0, 0.15 + 0.07 * Math.sin(q * 16)]; g[3] = [0, 0, 0.16]; break;
         default: return;
       }
@@ -1061,7 +1079,19 @@
     if (st.aim && wk) { p[6] = [-0.1, 0, 1.5]; p[7] = [0, 0, 0.05]; return; }
     if (st.hold === 'rod') { p[6] = [-0.1, 0, 0.9]; p[7] = [0, 0, 0.5]; }
     else if (st.hold === 'broom') { p[6] = [-0.1, 0, 0.35]; p[7] = [0, 0, 0.35]; }
+    else if (st.hold === 'pail') pailPose(p, st);
     else if (st.hold === 'paper') { p[6] = [-0.12, 0, 0.1]; p[7] = [0, 0, 0.75]; }
+  }
+  /* kova: taşırken kol aşağıda, elden ele verirken iki el önde; dökerken geriye alınıp öne savrulur */
+  function pailPose(p, st) {
+    const E = ActorMotion.ease, q = st.pour != null ? st.pour : st.anim === 'pour' ? st.animT || 0 : -1;
+    if (q >= 0) {
+      const w = E(q / 0.24) * (1 - E((q - 0.24) / 0.14)), f = E((q - 0.24) / 0.16) * (1 - E((q - 0.6) / 0.35));
+      p[6] = [-0.12, 0, 0.12 - 0.75 * w + 1.35 * f]; p[7] = [0, 0, 0.2 + 0.25 * f]; p[4] = [0.12, 0, 0.3 - 0.5 * w + 1.0 * f]; p[5] = [0, 0, 0.35 + 0.2 * f];
+      p[2] = [p[2][0], p[2][1] - 0.35 * w + 0.3 * f, p[2][2] + 0.12 * w - 0.3 * f]; return;
+    }
+    if (st.anim === 'pass') { const f = Math.sin(Math.min(1, (st.animT || 0) / 0.9) * Math.PI); p[6] = [-0.05, 0, 0.25 + 0.55 * f]; p[7] = [0, 0, 0.3 + 0.4 * f]; p[4] = [0.1, 0, 0.4 + 0.5 * f]; p[5] = [0, 0, 0.6 + 0.4 * f]; p[2] = [p[2][0], p[2][1], p[2][2] - 0.14 * f]; return; }
+    p[6] = [0.1, 0, 0.06 + p[6][2] * 0.3]; p[7] = [0, 0, 0.12]; p[2] = [p[2][0] - 0.05, p[2][1], p[2][2]];
   }
   /* dinamit atışı: kol geride gerili, sol kol hedefi gösterir, gövde sağa burulu bekler; atınca önce kalça ve omuz döner, kol
      kırbaç gibi öne savrulur, çubuk elden çıkar (TOSS_OUT), kol karşı dize iner, ağırlık öndeki ayağa biner, sonra doğrulur */
@@ -1275,8 +1305,10 @@
       m.ell(3.55, 29.55, 0, 0.88, 0.45, 1.12, lh, { nu: 8, nv: 4 });
       m.box(-2.9, 27.6, 0, 0.6, 0.95, 2.25, lc);
       for (const sd of [-1, 1]) {
-        m.box(0.4, 22.0, sd * 4.75, 0.45, 4.0, 0.16, lc);
-        m.box(0.4, 17.5, sd * 4.85, 1.0, 0.55, 0.6, C('#3a2a1c'));
+        m.tube([0.35, 26.7, sd * 2.7], [0.4, 23.6, sd * 4.55], 0.42, 0.38, lc, { seg: 6, caps: false });
+        m.tube([0.4, 23.6, sd * 4.55], [0.75, 22.5, sd * 4.95], 0.38, 0.3, lc, { seg: 6 });
+        for (const q of [-1, 1]) m.tube([0.75, 22.6, sd * 4.95], [0.85 + q * 0.95, 20.7, sd * 5.05], 0.16, 0.2, C('#8d8068'), { seg: 5 });
+        m.box(0.85, 20.5, sd * 5.05, 1.05, 0.2, 0.72, C('#3a2a1c'));
         if (L.bags) m.box(-5.4, 23.4, sd * 4.55, 1.6, 1.6, 0.75, C('#6a4424'));
       }
     }
@@ -1293,6 +1325,8 @@
      yatmış olsa da yere basar. Ön dizler öne, arka dizler arkaya bükülür */
   /* yokuşta at tepeye yüklenir: gövdesi toynaklarının önüne (inerken gerisine) kayar, bacakları çekül yönüne yaklaşır.
      hill: gövdenin eğimi (radyan); [toynakların kayması, gövdenin inişi] */
+  // gövdenin toynaklara göre kaçışı (ürkme, sert duruş): [geri, aşağı, yana]; toynaklar yerinde kalır
+  const HX = [0, 0, 0];
   const climb = (hill) => { const x = -Math.sin(clamp(hill, -0.6, 0.6)) * 8.2; return [x, -x * x / 34]; };
   function hleg(P, i, dx, dz, lift, y, pitch, roll) {
     const front = i < 9, side = i === 5 || i === 9 ? -1 : 1, l1 = front ? 9.6 : 10, l2 = front ? 9.2 : 9.6;
@@ -1319,7 +1353,7 @@
        look: başını çevirdiği yön (atına yaklaşan oyuncu) */
     stand(t, ph = 0, nod = 0, paw = 0, look = 0, hill = 0) {
       const E = ActorMotion.ease, b = Math.sin(t * 1.3 + ph), w = hold(t, 11, ph, 0.13);
-      const restL = E((0.4 - w) / 0.16), restR = E((w - 0.6) / 0.16), roll = 0.03 * (restL - restR), sway = 0.42 * (restL - restR), [lx, ly] = climb(hill), y = -0.16 + 0.07 * b + ly;
+      const restL = E((0.4 - w) / 0.16), restR = E((w - 0.6) / 0.16), roll = 0.03 * (restL - restR), sway = 0.42 * (restL - restR) + HX[2], [lx0, ly] = climb(hill), lx = lx0 + HX[0], y = -0.16 + 0.07 * b + ly - HX[1];
       const up = hold(t, 7.9, ph + 1.7, 0.2), turn = hold(t, 6.1, ph + 4.2, 0.16) - 0.5, seen = Math.min(1, Math.abs(look) * 1.6);
       const neck = lerp(-0.36, 0.03, Math.max(up * up, seen * 0.85)) + 0.018 * b - hill * 0.45, yaw = lerp(turn * 0.62, look * 0.62, seen);
       const P = { t: { 1: [0, y, sway] }, 1: [roll, 0, 0],
@@ -1368,9 +1402,10 @@
       const k = Math.min(1, mv * 1.65), stride = (4.2 + 1.75 * trot + 1.8 * gal) * k;
       const bounce = Math.sin(2 * p) * (0.24 + 0.36 * trot) * (1 - gal) + Math.sin(p) * gal * 0.94;
       const pitch = (Math.sin(2 * p + 0.4) * 0.022 + gal * Math.cos(p) * 0.073) * k;
-      const [lx, ly] = climb(hill), y = k * (bounce - 0.65 - 0.36 * trot) - 0.25 * pivot + ly;
-      const sway = 0.44 * pivot * Math.cos(p);
-      const P = { t: { 1: [0, y, sway] }, 1: [0, 0, pitch],
+      const [lx0, ly] = climb(hill), lx = lx0 + HX[0], y = k * (bounce - 0.65 - 0.36 * trot) - 0.25 * pivot + ly - HX[1];
+      const sway = 0.44 * pivot * Math.cos(p) + HX[2];
+      const bank = clamp(turn, -1, 1) * (0.045 * trot + 0.085 * gal);   // hızlı dönüşte içe yatar
+      const P = { t: { 1: [0, y, sway] }, 1: [bank, 0, pitch],
         2: [0, -0.23 * turn, 0.077 * Math.sin(2 * p + 0.55) * k - pitch - hill * 0.45],
         3: [0, -0.14 * turn, 0.055 * Math.sin(2 * p + 1.1) * k],
         4: [0.24 * Math.sin(p) - 0.28 * turn, 0, -0.34 * gal],
@@ -1388,15 +1423,23 @@
         const lift = up * up * ((2.1 + 2.6 * gal) * k + pivot * 1.75);
         const dx = s * (stride - side * turn * k * 0.46) + (Math.cos(yaw) - 1) * x - Math.sin(yaw) * z + lx;
         const dz = Math.sin(yaw) * x + (Math.cos(yaw) - 1) * z - sway;
-        hleg(P, i, dx, dz, lift, y, pitch, 0);
+        hleg(P, i, dx, dz, lift, y, pitch, bank);
       }
       return P;
     },
+    // m.br fren, m.sh ürkme, m.sd ürktüğü yan (js/rider.js track, js/reflex.js shy)
     motion(m, t, ph, st, paw = 0, hill = 0) {
-      const k = ActorMotion.ease(((m.mv || 0) + (m.pivot || 0)) / 0.35);
+      const k = ActorMotion.ease(((m.mv || 0) + (m.pivot || 0)) / 0.35), br = m.br || 0, sh = m.sh || 0;
+      HX[0] = 1.1 * br + 0.9 * sh; HX[1] = 0.55 * br + 1.0 * sh; HX[2] = (m.sd || 0) * 1.3 * sh;
       let pose = HPOSE.stand(t, ph, st.nod || 0, paw * (1 - k), st.look || 0, hill);
       if (m.graze > 0.001) pose = POSE.mix(pose, HPOSE.graze(t, ph), m.graze, HORSE_SK.n);
       if (k) pose = POSE.mix(pose, HPOSE.walk(m.phase, m.mv, m.turn, m.pivot, false, hill), k, HORSE_SK.n);
+      HX[0] = HX[1] = HX[2] = 0;
+      if (br > 0.01 || sh > 0.01) {   // başını kaldırır; ürkünce kulaklar yatar, boyun gerilir
+        pose[2][2] += 0.30 * br + 0.46 * sh; pose[3][2] -= 0.12 * br + 0.10 * sh; pose[2][1] -= (m.sd || 0) * 0.34 * sh; pose[3][1] -= (m.sd || 0) * 0.3 * sh;
+        for (const i of [13, 14]) pose[i] = [pose[i][0], pose[i][1] * (1 - sh), lerp(pose[i][2], 0.62, sh)];
+        if (pose[4]) pose[4] = [pose[4][0], pose[4][1], pose[4][2] - 0.3 * sh];
+      }
       if (st.rear > 0) pose = POSE.mix(pose, HPOSE.rear(st.rear), ActorMotion.ease(st.rear / 0.25), HORSE_SK.n);
       return pose;
     },
@@ -2312,6 +2355,12 @@
         m.set({ mat: MAT.EMIT, flags: F.NOSHADOW });
         for (let k = 0; k < 4; k++) for (const sd of [-1, 1]) m.box(-9 + k * 6, 12.4, sd * 5.85, 1.5, 1.6, 0.1, C('#e8d890'));
         m.set({ mat: MAT.SOLID, flags: 0 });
+        // camın ardında oturan yolcular
+        for (const [k, sd, h] of [[0, 1, 0], [1, 1, 1], [3, 1, 0], [0, -1, 1], [2, -1, 0], [3, -1, 1]]) {
+          const px = -9 + k * 6 + (k % 2 ? 0.3 : -0.3), c = C(h ? '#3a3026' : '#41352c');
+          m.box(px, 11.3, sd * 5.9, 0.85, 0.5, 0.1, c); m.ell(px, 12.45, sd * 5.88, 0.42, 0.55, 0.14, c, { nu: 8, nv: 6 });
+          if (h) { m.box(px, 12.85, sd * 5.92, 0.8, 0.07, 0.1, c); m.box(px, 13.1, sd * 5.92, 0.42, 0.24, 0.1, c); }
+        }
         for (const ex of [-13.3, 13.3]) m.box(ex, 10.4, 0, 0.3, 5.2, 2.2, C('#2a3428'));   // uç kapıları
       } else {
         for (const sd of [-1, 1]) { m.box(0, 10.2, sd * 5.85, 4.2, 5.2, 0.12, C('#4a2616')); m.box(0, 10.2, sd * 5.95, 0.25, 5.2, 0.1, C('#2a160c')); }

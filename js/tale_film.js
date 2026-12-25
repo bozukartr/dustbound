@@ -7,6 +7,7 @@
      yuz        beş yüzleşme (o.who): bankada, muayenehanede, şerif ofisinde, kilisede, yıkık mağazada
      ates       ateşin başı: Silas anlatır, oyuncu sorar ve ismine karar verir; şafakla biter
      sonkis     bir kış sabahı: ateş sönmüş, kupa ters çevrilmiş
+     cenaze     Tek Hayat'ta finalden önce ölünce oyuncunun cenazesi: Silas uzakta bekler, herkes gidince taşa gelir
      tren       trenle yolculuğun kısa sahnesi (js/trainride.js)
    Bina içi: çekimler gerçek odada, tezgâhın iki yanında kurulur; kamera duvarın içine giremez (room).
    ========================================================== */
@@ -94,12 +95,16 @@
     const d = g.getImageData(0, 0, tw, c.height).data, k = Math.min(h / H, w * 2 / tw), n = [0, 0, 1];
     for (let y = 0; y < c.height; y += 2) for (let x = 0; x < tw; x++) { if (d[(y * tw + x) * 4 + 3] < 120) continue; let e = x; while (e < tw && d[(y * tw + e) * 4 + 3] >= 120) e++; const xa = cx + (x - tw / 2) * k, xb = cx + (e - tw / 2) * k, ya = cy + (H * 0.62 - y) * k, yb = ya - 2.05 * k; m.quad([xa, yb, z], [xb, yb, z], [xb, ya, z], [xa, ya, z], col, n); x = e; }
   }
+  /* mezar taşı; geri verdiği işlev taşa yazı oyar: (yazı, yükseklik, en, boy, italik) */
+  function headstone(S, m, D, x, y) {
+    const z = S.z(x, y), C = D.C, st = C('#a09c90'), dk = C('#2f2c27'); m.set({ bone: 0, mat: D.MAT.STONE, flags: 0, wind: 0 });
+    m.box(x, z + 5.4, y - 2.2, 5.6, 5.6, 1.0, st); m.ell(x, z + 10.9, y - 2.2, 5.6, 2.5, 1.0, st, { nu: 18, nv: 8 }); return (txt, cy, pw, ph, it) => carve(m, txt, x, z + cy, y - 1.17, pw, ph, dk, it);
+  }
   /* taşın üstündeki yazı: oyuncunun adı, iki tarih, bir cümle */
   function stoneMesh(S, x, y, two) {
     const T = G.tale, nm = (T && T.name0) || G.player.name;
     S.mesh((m, D) => {
-      const z = S.z(x, y), C = D.C, st = C('#a09c90'), dk = C('#2f2c27'); m.set({ bone: 0, mat: D.MAT.STONE, flags: 0, wind: 0 });
-      m.box(x, z + 5.4, y - 2.2, 5.6, 5.6, 1.0, st); m.ell(x, z + 10.9, y - 2.2, 5.6, 2.5, 1.0, st, { nu: 18, nv: 8 }); const w = (txt, cy, pw, ph, it) => carve(m, txt, x, z + cy, y - 1.17, pw, ph, dk, it); w(nm, 9.4, 4.8, 1.75); w('1872 – 1876', 7.1, 3.6, 1.2); w(Tr('Sabahı bekledi.'), 5.2, 4.2, 1.15, true); if (two) w(tSex(Tr`${taleBorn()} Whitlock onun yerine yaşadı.`), 3.3, 4.9, 0.8, true);
+      const z = S.z(x, y), C = D.C, w = headstone(S, m, D, x, y); w(nm, 9.4, 4.8, 1.75); w('1872 – 1876', 7.1, 3.6, 1.2); w(Tr('Sabahı bekledi.'), 5.2, 4.2, 1.15, true); if (two) w(tSex(Tr`${taleBorn()} Whitlock onun yerine yaşadı.`), 3.3, 4.9, 0.8, true);
       m.ell(x, z + 0.05, y + 5, 6.2, 0.75, 7.2, C('#6b4c38'), { nu: 22, nv: 8 });   // çapalanmış toprak
     });
   }
@@ -179,5 +184,42 @@
     S.shot(6.0, (t, u) => { const h = A.head; return { eye: [h[0] + 27 - 3 * u, h[1] + 1, h[2] + 17], at: [h[0], h[1] - 1.5, h[2]], fov: 26, look: { dof: 1.2, focus: 30 } }; }); S.shot(4.4, (t, u) => { const h = B.head; return { eye: [h[0] - 20, h[1] - 0.6, h[2] - 9], at: [h[0], h[1] - 0.9, h[2]], fov: 24, look: { dof: 1.4, focus: 22 } }; });
     S.shot(4.6, (t, u) => S.glide({ eye: [F.x + 40, z + 34, F.y + 86], at: [F.x, z + 8, F.y], fov: 38, look: { dof: 0.3, focus: 96 } }, S.gameCam(), u), { enter() { S.noCam = true; if (P.riding) P.dismount(); P.x = F.x + 24; P.y = F.y + 26; P.ang = B.ang; A.raw = true; A.n.state = 'dead'; A.n.dead = true; A.n.deadT = 0; A.ang = 0; } });   // onu yere yatırmıştır: oyun da böyle bulur
     S.amb = { wind: 0.24 }; for (let k = 0; k < 6; k++) S.cue(4.4 + k * 1.15, 'step_dirt', { vol: 0.3 - k * 0.02 }); S.cue(14, 'crow', { vol: 0.14, rev: 1 });
+  });
+
+  /* ================= oyuncunun cenazesi (Tek Hayat, finalden önce) ================= */
+  Film.add('cenaze', (S, o) => {
+    const [X, Y] = o.at, K = Cinema.kit.P, M4 = D3.M4, C = STORY_CAST.silas; S.at = [X - 40, Y + 10]; S.radius = 900; S.enter = 'black'; S.exit = 'black'; S.fadeIn = 1.3; S.fadeOut = 1.5; S.hour = 17.6; S.wx = { type: 'clear', i: 0, cloud: 0.55 };
+    S.look = Object.assign({}, L.dusk, { sat: 0.66, fogD: 1500, cloud: 0.8, rays: 0.15 }); S.clear(X, Y + 10, 34); const face = (x, y) => Math.atan2(Y + 12 - y, X - x);
+    S.mesh((m, D) => { const w = headstone(S, m, D, X, Y); w(G.player.name, 9.2, 4.8, 1.75); w(`${START_YEAR - START_AGE} – ${G.year}`, 6.8, 3.6, 1.25); });
+    // çukur, yanında çıkan toprak, üstünde tabut; herkes gidince yerinde taze toprak
+    const pit = S.add(new TaleProp(X, Y + 13, 'cukur')), box = S.add(new TownProp(X, Y + 13, 'coffin', { ang: Math.PI / 2 }));
+    const at = [[-15, 2], [-17, 12], [-15, 23], [11, -4], [-24, 7], [-23, 19], [16, 24]]; o.folk.slice(0, 7).forEach((f, i) => { const [dx, dy] = at[i], a = S.actor('F' + i, Object.assign({}, f.look, f.kid ? {} : { coat: '#24211f' }), X + dx, Y + dy, face(X + dx, Y + dy), { age: f.age || 40, scale: f.kid ? 0.72 : 1, headK: f.kid ? 1.12 : 0, headY: f.kid ? -0.5 : 0 }); a.act.look = () => S.pt(X, Y + 13, 4); a.act.arms = 'hang'; a.act.pose = (p) => { p[3] = [0, 0, -0.2]; }; });
+    const pr = S.actor('R', { sex: 'm', skin: '#caa080', hair: '#8c867c', hairStyle: 6, beard: 2, beardLen: 0.5, hat: 'none', hatCol: '#1a1614', coat: '#1c1a1a', shirt: '#e6e1d6', pants: '#1c1a1a', eyes: '#5d6a74', coatLen: 0.9 }, X - 9, Y - 7, face(X - 9, Y - 7), { age: 58 }); pr.act.look = () => S.pt(X, Y + 13, 4); pr.act.pose = (p) => { p[3] = [0, 0, -0.16]; };
+    // Silas: kalabalıktan uzakta, atının yanında
+    const sx = X - 104, sy = Y + 15, sa = Math.atan2(Y + 11 - sy, X - sx), side = (o, f, h, s) => [o.x + Math.cos(o.ang) * f - Math.sin(o.ang) * s, S.z(o.x, o.y) + h, o.y + Math.sin(o.ang) * f + Math.cos(o.ang) * s]; S.clear(sx, sy, 30);
+    const hp = side({ x: sx, y: sy, ang: sa }, -30, 0, 21), kara = S.horse({ col: '#2e2620', mane: '#120e0c' }, hp[0], hp[2], sa + 0.55);
+    const A = S.actor('S', C, sx, sy, sa, { age: 66 }); A.act.look = () => S.pt(X, Y + 13, 8); A.act.arms = 'hang';
+    // aynı kişi, şapkası elinde; sonra taşın başında diz çökmüş, avucunda bir çakıl
+    const T1 = 4.8, T2 = 3.2, T3 = 5.6, t3 = T1 + T2, z = S.z(X, Y), top = [X - 2.5, z + 13.2, Y - 2.2]; let down = false;
+    const B = S.actor('A', Object.assign({}, C, { hat: 'none' }), sx, sy, sa, { age: 66 }), fr = (f, h, s) => side(B, f, h, s), put = () => sub(S.t, t3 + 1.0, t3 + 2.3), set = () => S.t > t3 + 2.45; B.n.hide = true;
+    const hand = () => { const w = put(), a = fr(5.2, 11.5, 3.2), k = sub(S.t, t3 + 2.7, t3 + 3.6), b = [top[0] - 1.6 * k, top[1] + 1.5 - 1.2 * k, top[2] + 0.5 * k]; return a.map((v, i) => v + (b[i] - v) * w + (i === 1 ? Math.sin(w * Math.PI) * 1.6 : 0)); };
+    B.props = [
+      { mesh: D3.meshFor('film|sapkaSilas', () => D3.hatMesh(C.hat, C.hatCol)), on: () => true, at: () => { const p = down ? fr(1.6, 8.2, -4.7) : fr(5.0, 9.6, 0); return M4.mul(M4.translate(p[0], p[1], p[2]), M4.mul(M4.rotY(-B.ang), M4.rotZ(-1.25))); } },
+      { mesh: D3.meshFor('film|cakil', () => { const m = new D3.Mesh(120); m.set({ bone: 0, mat: D3.MAT.STONE, flags: 0, wind: 0 }); m.ell(0, 0, 0, 0.85, 0.5, 0.7, D3.C('#c2bcae'), { nu: 10, nv: 6 }); return m; }), on: () => down, at: () => { const h = hand(), p = set() ? [top[0], top[1] + 0.05, top[2]] : [h[0], h[1] - 0.75, h[2]]; return M4.translate(p[0], p[1], p[2]); } },
+    ];
+    B.act.reach = () => (down ? [{ side: 1, w: 1, p: hand() }, { side: -1, w: 1, p: fr(2.2, 9.4, -4.2) }] : [{ side: 1, w: 1, p: fr(4.6, 10.9, 3.3) }, { side: -1, w: 1, p: fr(4.6, 10.9, -3.3) }]);
+    B.act.look = (t) => (down ? (t < t3 + 2.6 ? top : [X + 0.5, z + 8.4, Y - 1]) : t < 6.0 ? S.pt(X, Y + 13, 6) : fr(14, 3, 0)); B.act.brow = -0.5; B.act.blink = 0.34;
+    B.act.pose = (p, t) => { const k = down ? 0.25 + 0.75 * sub(t, t3 + 3.2, t3 + 4.4) : sub(t, 5.3, 7.2); if (!down) p[2] = [0, 0, (p[2] ? p[2][2] : 0) - 0.07 * k]; p[3] = [p[3] ? p[3][0] : 0, p[3] ? p[3][1] : 0, (p[3] ? p[3][2] : 0) - 0.24 * k]; B.act.blink = down ? 0.34 : 0.34 + 0.66 * sub(t, 6.9, 7.3); };
+    // tabutun başı; netlik yavaşça uzaktaki yabancıya kayar
+    S.shot(T1, (t, u) => ({ eye: [X + 66 - 12 * E(u), z + 21 - 2 * u, Y + 56 - 9 * E(u)], at: [X - 16 - 20 * E(u), z + 12.5, Y + 5 - 1 * E(u)], fov: 33 - 3 * E(u), look: { dof: 1.1, focus: 76 + 86 * E(cl((u - 0.36) / 0.36, 0, 1)) } }), { mow: [[X, Y + 12, 15]] });
+    S.shot(T2, (t, u) => { const h = [sx, S.z(sx, sy) + 21.5, sy], c = Math.cos(sa), s = Math.sin(sa), d = 29 - 3.5 * E(u); return { eye: [h[0] + c * d - s * 9, h[1] - 2.2, h[2] + s * d + c * 9], at: [h[0], h[1] - 3.2, h[2]], fov: 27, look: { dof: 1.25, focus: d + 1, exposure: 1.12 } }; }, { enter() { A.n.hide = true; B.n.hide = false; } });
+    // herkes gitmiş: taşın önünde diz çöker, üstüne bir çakıl bırakır
+    const kx = X - 9.4, ky = Y + 2.2, ka = Math.atan2(top[2] - ky, top[0] - kx);
+    S.shot(T3, (t, u) => ({ eye: [X + 21 - 3 * E(u), z + 11.5, Y + 42 - 6 * E(u)], at: [X - 5.2, z + 9.4, Y + 1], fov: 31 - 2 * E(u), look: { dof: 0.9, focus: 49 - 7 * E(u) } }), { cut: 'dip', dipD: 0.55, hour: 18.7, mow: [[X, Y + 12, 17]], enter() {
+      for (const a of S.actors) if (a !== B) a.n.hide = true; box.hide = pit.hide = true; G.ents.push(S.add(new TaleProp(X, Y + 13, 'toprak'))); down = true; B.x = B.n.x = kx; B.y = B.n.y = ky; B.ang = ka; kara.x = X - 78; kara.y = Y - 40; kara.ang = 0.5;
+      B.act.base = () => { const p = K.kneel(); p[2] = [0, 0, -0.1 - 0.16 * put()]; return p; };
+    } });
+    S.line(1.5, null, TALE_GRAVE.yola(), { dir: {} }); S.line(t3 + 2.5, 'A', TALE_GRAVE.el(), { dir: { gest: 0 } });
+    S.amb = { wind: 0.20, meadow: 0.02 }; S.cue(0.25, 'church_bell', { vol: 0.26, rev: 1 }); S.cue(3.6, 'church_bell', { vol: 0.2, rev: 1 }); S.cue(T1 + 1.2, 'crow', { vol: 0.13, rev: 1 }); S.cue(t3 + 0.2, 'cloth', { vol: 0.25 }); S.music = { at: 0.6, from: 0, vol: 0.45, fade: 3 };
   });
 })();

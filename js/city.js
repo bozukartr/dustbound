@@ -355,7 +355,7 @@ const CitySystems = {
     return { carts: Math.round(CITY_CARTS * k * (1 - wet * 0.3) * (1 + ms * 0.8)), riders: Math.round(CITY_RIDERS * k * (1 - wet * 0.5) * (1 - ms * 0.85)) };
   },
   townRiderTick(t) {
-    if (!t.ridePath || this.t < (t.nextRider || 0)) return;
+    if (!t.ridePath || this.t < (t.nextRider || 0) || this.streetBusy(t)) return;
     const limit = Math.ceil(this.cityWant().riders * (t.sz === 's' ? .3 : .48));
     if (!limit || this.ents.filter(e => e.town === t.id && e.streetRide && e.mounted && !e.dead && !e.remove).length >= limit) return;
     const path = t.ridePath;
@@ -377,6 +377,7 @@ const CitySystems = {
     if (!t.net) return;
     const P = this.player;
     if (P.x < (t.x - 40) * TS || P.x > (t.x + t.w + 40) * TS || P.y < (t.y - 40) * TS || P.y > (t.y + t.h + 40) * TS) return;
+    if (this.streetBusy(t)) return;   // düğün, cenaze, panayır
     const want = this.cityWant();
     let carts = 0, riders = 0;
     for (const e of this.ents) {
@@ -405,7 +406,9 @@ const CitySystems = {
     if (seq.length < 2) return;
     if (kind === 'cart') {
       const cab = chance(0.65), pts = this.cityPts(t, seq, 0, true), a = Math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0]);
-      const w = new Wagon(null, 0, 1, false, { x: pts[0][0], y: pts[0][1], ang: a });
+      // kasası arkada: sokağın içinden başlar, köşedeki kaldırıma taşmaz
+      const L = Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]), f = Math.max(0, Math.min(WAGON_HITCH + WAGON_OFF + WAGON_HL, L - 30));
+      const w = new Wagon(null, 0, 1, false, { x: pts[0][0] + Math.cos(a) * f, y: pts[0][1] + Math.sin(a) * f, ang: a });
       w.city = t.id; w.route = pts; w.ri = 1; w.leg = 'city'; w.cnode = seq[seq.length - 1]; w.cprev = seq[seq.length - 2];
       if (cab) {
         w.cab = true; w.cargo = false; w.max = rnd(32, 37); w.name = Tr('Fayton');

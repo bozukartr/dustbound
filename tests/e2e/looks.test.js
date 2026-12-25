@@ -38,11 +38,12 @@ module.exports = {
       t.ok(r[0].cloth !== r[1].cloth && r[1].cloth !== r[2].cloth, 'kıyafetler dönemine göre değişir');
     });
 
+    // yaşlananın saçı ağarır (js/families.js): yüz karşılaştırması gençlik saçıyla (look0) yapılır
     await t.step('kasaba sakinleri yıllar geçince adını ve yüzünü korur, dönemin kıyafetini giyer', async () => {
       const r = await p.evaluate(() => {
         const T = TH.town('harlow');
-        LK.year(1891); T._res = null; const a = G.residents(T).map(x => ({ id: x.id, name: x.name, face: LK.face(x.look), hat: x.look.hat }));
-        LK.year(1940); T._res = null; const b = G.residents(T).map(x => ({ id: x.id, name: x.name, face: LK.face(x.look), hat: x.look.hat }));
+        LK.year(1891); T._res = null; const a = G.residents(T).map(x => ({ id: x.id, name: x.name, face: LK.face({ ...x.look, hair: x.look0 }), hat: x.look.hat }));
+        LK.year(1940); T._res = null; const b = G.residents(T).map(x => ({ id: x.id, name: x.name, face: LK.face({ ...x.look, hair: x.look0 }), hat: x.look.hat }));
         const same = a.filter(x => b.some(y => y.id === x.id && y.name === x.name && y.face === x.face)).length;
         return { n: a.length, same, hatsA: [...new Set(a.map(x => x.hat))], hatsB: [...new Set(b.map(x => x.hat))] };
       });
@@ -58,7 +59,7 @@ module.exports = {
         LK.year(1909); T._res = null; const a = G.residents(T);
         LK.year(1910); G.devTownYear(T, 1910, st); const b = G.residents(T);   // 1910: yeni moda
         // kalan sakinler (gelişim gereği gidenler hariç) aynı ad ve yüzle kalır
-        const both = a.filter(x => b.some(y => y.id === x.id)), same = both.filter(x => b.some(y => y.id === x.id && y.name === x.name && LK.face(y.look) === LK.face(x.look)));
+        const both = a.filter(x => b.some(y => y.id === x.id)), same = both.filter(x => b.some(y => y.id === x.id && y.name === x.name && LK.face({ ...y.look, hair: y.look0 }) === LK.face({ ...x.look, hair: x.look0 })));
         return { renewed: b !== a, hatsA: [...new Set(a.map(x => x.look.hat))], hatsB: [...new Set(b.map(x => x.look.hat))], both: both.length, same: same.length, n: a.length };
       });
       t.ok(r.renewed, '1910\'da sakin kayıtları yenilenir', r);

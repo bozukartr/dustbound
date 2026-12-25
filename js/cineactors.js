@@ -74,7 +74,7 @@
       skin: L.skin || '#e0b48c', hair: L.hairNow || L.hair || '#3a2618', hat: o.noHat ? 'none' : L.hat || 'none', hatCol: (typeof hatColor === 'function' ? hatColor(L.hat, L.hatCol) : L.hatCol) || '#3a2a1e',
       coat: L.coat || '#5a4a3a', coatLen: L.coatLen || 0, shirt: L.shirt || '#d8cdb4', pants: L.pants || '#3a3024', beard: L.beard | 0, mask: L.mask || null, fem,
       longHair: fem ? [0, 1, 4, 5, 7].includes(hs) : [1, 4, 7].includes(hs), bun: fem && (hs === 2 || hs === 6),
-      gun: !!o.gun, backGun: !!o.backGun, rod: false, broom: false, paper: false, badge: !!o.badge,
+      gun: !!o.gun, backGun: !!o.backGun, rod: false, broom: false, paper: false, pail: 0, badge: !!o.badge,
       portrait: true, faceRig: FACE, eyes: L.eyes, hairStyle: hs, age: L.age, beardLen: L.beardLen ?? 1,
       outfit: L.outfit || 'jacket', hatDrop: ['bowler', 'top', 'flat', 'cowboy', 'wide', 'straw', 'boss', 'fedora'].includes(L.hat) ? .57 : 0,
     };

@@ -13,7 +13,7 @@
 
 const BL_TIER = { eco: 0, std: 1, adv: 2, lux: 3 };   // oyuncunun kurduğu yapının kademesi
 const BL_TALL = new Set(['hotel', 'bank', 'county', 'general', 'saloon', 'gambling', 'post', 'pharmacy', 'tailor']);   // üç kata çıkabilen
-const BL_LOW = new Set(['stable', 'barn', 'church', 'station', 'docks', 'warehouse', 'mill', 'lumber', 'mine', 'ranch', 'cabin', 'property']);   // ahşap kalan
+const BL_LOW = new Set(['stable', 'barn', 'church', 'school', 'station', 'docks', 'warehouse', 'mill', 'lumber', 'mine', 'ranch', 'cabin', 'property']);   // ahşap kalan
 const BL_NONE = new Set(['market', 'lighthouse', 'mineentrance', 'hermit', 'ruin', 'lot']);
 const bLvCap = (type) => BL_NONE.has(type) || !BUILDINGS[type] || BUILDINGS[type].ruin ? 1 : BL_LOW.has(type) ? 2 : BL_TALL.has(type) ? 5 : 4;
 /* Binanın seviyesi: kayıttaki (b.face), oyuncunun kurduğunda kademesi, yoksa kasabanın başlangıçtaki hâline göre (b.lv0) */
@@ -39,7 +39,7 @@ const BLook = (() => {
     else if (lv === 2 || (house && lv === 3)) {
       o.trim = CREAM; o.roof = pick(ADV_ROOF, 62);
       if (t === 'stable' || t === 'barn' || t === 'warehouse' || t === 'mill' || t === 'lumber' || t === 'docks' || t === 'mine') o.wall = pick(BARN, 61);
-      else if (t !== 'church' && !d.brick) o.wall = pick(ADV_PAINT, 61);
+      else if (t !== 'church' && t !== 'school' && !d.brick) o.wall = pick(ADV_PAINT, 61);
     } else {
       const br = house || u(66) < 0.7, M = modernWall(b, pick(MODERN_WALLS.filter(w => w.brick === br), 7));   // çoğu tuğla, azı kesme taş
       o.wall = M.c; o.mat = M.brick ? MAT.BRICK : MAT.PLASTER; o.stone = true; o.trim = M.brick ? LIME : hexOf(shadeHex(M.c, 0.28));
@@ -49,6 +49,7 @@ const BLook = (() => {
     if (house ? lv >= 3 : lv >= 4) o.st = 2;
     if (lv >= 5) o.st = 3;
     o.Hw = o.st === 3 ? 71 : o.st === 2 ? 52 : 0;
+    if (b.burnt) { o.wall = '#2a2420'; o.roof = '#1b1715'; o.trim = null; o.mat = null; o.awn = 'none'; o.stone = false; }   // yangından kalan kömürleşmiş duvarlar
     o.accent = C(pick(MODERN_AWN, 65));
     return o;
   }
@@ -131,7 +132,7 @@ const BLook = (() => {
         const q = (a + e) / 2; m.tri([a, y0, z1 + 0.05], [q, y0 - 2.6, z1 + 0.05], [e, y0, z1 + 0.05], [0, 0, 1], null, null, shade(col, -0.1));
       }
       front(MAT.SOLID, F.HIDECUT | F.HOLE); for (const x of [X0 + 1.8, X1 - 1.8]) m.tube([x, y0 + 0.2, z1], [x, y0 - 3, z0], 0.3, 0.3, C('#3a342e'), { seg: 5 });
-    } else if (porch && K.awn !== 'roof') {
+    } else if (porch && K.awn !== 'roof' && K.awn !== 'none') {
       const civ = K.awn === 'portico', w = civ ? Math.min(Wd / 2 - 2, 22) : Wd / 2 - 1, zc = Z1 + 6.6, y = 29.4, cc = civ ? stone : C('#e8e0d0'), n = civ ? (w > 17 ? 4 : 2) : Math.max(2, Math.round(Wd / 40) + 1);
       front(MAT.SOLID, F.HIDECUT);
       for (let k = 0; k < n; k++) {
@@ -156,7 +157,7 @@ const BLook = (() => {
         if (b.def.sign) for (let k = 0; k < 9; k++) { m.set({ mat: MAT.GLASS, flags: F.HIDECUT | F.NOSHADOW, param: SIDE.s }); m.ell(xm + (k - 4) * Wd * 0.085, Hw - 0.6, Z1 + 2.2, 0.8, 0.9, 0.8, C('#e8dcb0'), { nu: 7, nv: 5 }); }
       }
     }
-    if (b.shut) boards(m, b, c);
+    if (b.shut && !b.fire && !b.burnt) boards(m, b, c);
     if (b.wip) scaffold(m, b, c, top, rng);
   }
   const dx0 = (x, w, k, n) => x - w + 2 * w * k / (n - 1);

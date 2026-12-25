@@ -71,7 +71,7 @@ const DRUNK = ['Hık!', 'Bir tane daha... hık!', 'Ev... ev ne tarafta?', '♪ O
 
 /* Hareketlerin süresi [en az, en çok] ve yürürken sürebilenler */
 const ANIM_DUR = { smoke: [10, 16], drink: [7, 11], watch: [2.4, 3.2], scratch: [1.4, 2], cross: [4, 8], hips: [3, 6], stretch: [2, 2.6], shrug: [1, 1.4],
-  point: [1.4, 2], tie: [2.2, 3], fan: [4, 7], rub: [3, 5], read: [8, 16], laugh: [1.4, 2], wave: [1.6, 2.2], tiphat: [1.2, 1.4], gesture: [2, 3], pat: [3, 5], hurry: [1.5, 1.5], horn: [9, 9], drum: [9, 9], fiddle: [9, 9] };
+  point: [1.4, 2], tie: [2.2, 3], fan: [4, 7], rub: [3, 5], read: [8, 16], laugh: [1.4, 2], wave: [1.6, 2.2], tiphat: [1.2, 1.4], gesture: [2, 3], pat: [3, 5], hurry: [1.5, 1.5], fist: [1.4, 1.9], chest: [1.6, 2.2], gasp: [2, 2.8], cough: [1.6, 2.4], holster: [1.2, 1.6], horn: [9, 9], drum: [9, 9], fiddle: [9, 9], pass: [0.9, 0.9], pour: [1, 1] };
 const ANIM_MOVE = { smoke: 1, hurry: 1 };
 
 const NpcActs = {
@@ -150,7 +150,7 @@ const NpcActs = {
   /* ---------------- selamlaşma ---------------- */
   /* Sakin oyuncuyu selamlar; karşılık gelmezse bozulur. Meşgulse true döner. */
   helloTick(e, r, M, d2) {
-    const P = this.player;
+    const P = this.player; if (e.plan && e.plan.act === 'fire') { e.hiWait = 0; return true; }   // yangında selam sırası değil
     if (e.hiWait) {
       // atlı sürüp uzaklaştıysa selamı duymamıştır, küsülmez; at üstünde durup karşılık vermeyene küsülür
       if (this.t - e.hiWait > 7) { e.hiWait = 0; if (!P.riding || d2 < 150 * 150) this.snubbed(e, r, M); }

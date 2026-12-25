@@ -10,7 +10,7 @@ const REF_PARTS = [['stack', -8], ['still', -7], ['column', -6], ['pipes', -1], 
 const SIGN_TEXT = {
   general: 'GENERAL', saloon: 'SALOON', sheriff: 'SHERIFF', doctor: 'DOCTOR', gunsmith: 'GUNS', butcher: 'BUTCHER', stable: 'STABLE',
   hotel: 'HOTEL', bank: 'BANK', station: 'STATION', land: 'LAND', barber: 'BARBER', tailor: 'TAILOR', fence: 'TRADER', mine: 'MINING CO',
-  lumber: 'LUMBER', docks: 'DOCKS', ranch: 'RANCH', property: 'FOR SALE', cabin: 'FURS', hermit: '', church: '',
+  lumber: 'LUMBER', docks: 'DOCKS', ranch: 'RANCH', school: 'SCHOOL', property: 'FOR SALE', cabin: 'FURS', hermit: '', church: '',
   bakery: 'BAKERY', smith: 'BLACKSMITH', pharmacy: 'DRUGS', laundry: 'LAUNDRY', gambling: 'GAMBLING HALL', brewery: 'BREWERY',
   mill: 'MILL', county: 'COUNTY', post: 'POST & TELEGRAPH', warehouse: 'WHOLESALE', cantina: 'CANTINA', market: 'MARKET',
   club: 'PRIVATE CLUB', mansion: '',
@@ -26,7 +26,7 @@ const MODERN_TYPE_WALL = { bank: '#cfc6b4', county: '#c8c0ae', hotel: '#d4c8b0',
 const modernWall = (b, pal) => { const tw = MODERN_TYPE_WALL[b.type]; return tw ? { c: tw.c || tw, brick: !!tw.brick } : pal; };
 const MODERN_AWN = ['#a83a2a', '#2e6a4a', '#2e4a7a', '#7a2a5a', '#a8782a'];
 const MODERN_SHOP = new Set(['general', 'tailor', 'bakery', 'pharmacy', 'barber', 'butcher', 'gunsmith', 'saloon', 'gambling', 'laundry', 'brewery', 'fence']);
-const MODERN_SKIP = new Set(['church', 'station', 'stable', 'barn', 'lighthouse', 'mineentrance', 'ruin', 'docks', 'warehouse', 'lot']);
+const MODERN_SKIP = new Set(['church', 'school', 'station', 'stable', 'barn', 'lighthouse', 'mineentrance', 'ruin', 'docks', 'warehouse', 'lot']);
 /* Oyuncunun kurduğu (kademeli) yapının görünüm ayrıntıları türüne ve kademesine bağlıdır: menüdeki önizleme dünyadaki
    binayla aynı görünür; öbür yapılarda konuma göre seçilir. Lüks yapı tuğla ya da taş (modern) cepheli; modern cephesi
    olmayan türlerde (ahır) gelişmiş gibi boyalı. Ekonomik: boyasız, yıpranmış tahta; gelişmiş: boyalı, beyaz pervazlı. */
@@ -100,7 +100,7 @@ const IntDeco = (() => {
     general: [['plank', '#7a5a3a'], ['paper', '#7e6044']], saloon: [['plank', '#5e4028'], ['paper', '#6a2a24']], sheriff: [['plank', '#6e5a40'], ['plankv', '#8a7a60']],
     doctor: [['plank', '#a08a6a'], ['plaster', '#d8d0c0']], gunsmith: [['plank', '#6a4a30'], ['plankv', '#5e4e3e']], butcher: [['plank', '#8a6a4a', 'saw'], ['plaster', '#bfae94']],
     stable: [['straw', '#8a7250'], ['plankv', '#7a5a38']], barn: [['straw', '#8a7250'], ['plankv', '#7a2e22']], bank: [['checker', '#8a7a64', '#c8b89a'], ['paper', '#2e4234']],
-    station: [['plank', '#6a5a44'], ['paper', '#6a5e4a']], church: [['plank', '#9a7a52'], ['plaster', '#e8e0d0']], land: [['plank', '#7a5a3a'], ['paper', '#8a7a5a']],
+    station: [['plank', '#6a5a44'], ['paper', '#6a5e4a']], church: [['plank', '#9a7a52'], ['plaster', '#e8e0d0']], land: [['plank', '#7a5a3a'], ['paper', '#8a7a5a']], school: [['plank', '#8a6844'], ['plaster', '#d8d4bc']],
     barber: [['hex', '#dcd6c8', '#2a2a2a'], ['paper', '#b8a890']], tailor: [['plank', '#7a5a3a'], ['stripe', '#7a6078']], fence: [['plank', '#4e3a28'], ['plankv', '#4a3a2a']],
     mine: [['plank', '#6a5a48', 'saw'], ['plankv', '#5a5048']], lumber: [['plank', '#8a6a44', 'saw'], ['plankv', '#7a5a34']], docks: [['plank', '#6a6258'], ['plankv', '#5a5a54']],
     ranch: [['plank', '#7a5a3a'], ['log', '#7a5434']], house: [['plank', '#7a5a3a'], ['paper', '#8a7058']], property: [['plank', '#7a5a3a'], ['log', '#7a5434']],
@@ -136,7 +136,7 @@ const IntDeco = (() => {
     general: [['parquet', '#8a5a32'], ['stripe', '#2e4a3e']], saloon: [['wide', '#4a2a18'], ['damask', '#5a1420']], sheriff: [['parquet', '#7a5030'], ['panel', '#5a3a24']],
     doctor: [['hex', '#ecebe4', '#2a4a5a'], ['stripe', '#b8c8c0']], gunsmith: [['parquet', '#6a4228'], ['panel', '#4a2e1c']], butcher: [['hex', '#ecebe4', '#7a2a2a'], ['tile', '#dcdcd4']],
     stable: [['stone', '#7a7268', 'straw'], ['brick', '#7a4030']], bank: [['marble', '#e6e0d4', '#2e4a3e'], ['panel', '#3a2414']], station: [['marble', '#d8d0c0', '#6a3a2a'], ['stripe', '#4a5a4a']],
-    church: [['marble', '#e4e0d8', '#8a8478'], ['plaster', '#efe8da']], land: [['parquet', '#7a5030'], ['panel', '#4a3020']], barber: [['checker', '#33302c', '#e6e0d4'], ['stripe', '#d8ccb8']],
+    church: [['marble', '#e4e0d8', '#8a8478'], ['plaster', '#efe8da']], land: [['parquet', '#7a5030'], ['panel', '#4a3020']], school: [['parquet', '#8a5a32'], ['plaster', '#dcd8c4']], barber: [['checker', '#33302c', '#e6e0d4'], ['stripe', '#d8ccb8']],
     tailor: [['parquet', '#8a5a32'], ['damask', '#6a3a5a']], docks: [['wide', '#6a6258'], ['panel', '#4a3a2a']], house: [['parquet', '#7a5030'], ['damask', '#3a4a5a']],
     bakery: [['checker', '#a85a3a', '#ece0c8'], ['tile', '#e8e0d0']], pharmacy: [['hex', '#ecebe4', '#1e3a3a'], ['stripe', '#3a5a4a']], gambling: [['wide', '#3a2014'], ['damask', '#4a1018']],
     post: [['parquet', '#7a5030'], ['stripe', '#4a5a6a']], county: [['marble', '#dcd4c4', '#5a5040'], ['panel', '#4a3420']], laundry: [['hex', '#ecebe4', '#3a5a6a'], ['tile', '#d8e0e0']],
@@ -1430,6 +1430,7 @@ const Spr = {
         break;
       }
       case 'sheriff': for (const f of [0.3, 0.38, 0.46]) at(poster, X + W * f, 3); at((x) => map(x, 12), X + W * 0.62, 7); at(win, X + W * 0.8); if (rich) at(portrait, X + W * 0.45); else at(clock, X + W * 0.45, 4); break;
+      case 'school': at((x) => frame(x, '#25322c', 26), X + W * 0.5, 13); at((x) => map(x, 12), X + W * 0.8, 7); at(win, X + W * 0.2); break;
       case 'church': {
         const cx = X + W / 2; cross(cx);
         for (const x of rich ? [X + W * 0.14, X + W * 0.3, X + W * 0.7, X + W * 0.86] : [X + W * 0.2, X + W * 0.8]) at(stained, x);

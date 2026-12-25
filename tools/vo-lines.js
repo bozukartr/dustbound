@@ -24,6 +24,7 @@ for (const lang of ['tr', 'en']) {
     // açılış filmi: satırlar sahnenin kendisinden (js/story_film.js). Atlı, genç Silas'tır: aynı ses, başka yönerge (konuşma adı acilisA)
     for (const l of Film.make('acilis', {}).lines) add(l.who === 'S' || l.who === 'S2' ? 'acilisA' : 'acilis', 'a', { S: 'S', S2: 'S', C: 'T', C2: 'T', R: 'R', X: 'C', W: 'N' }[l.who] || 'S', l.text);
     for (const k in TALE_SAY) add('say', k, 'S', TALE_SAY[k]());
+    for (const k in TALE_GRAVE) add('cenaze', k, 'S', TALE_GRAVE[k]());
     for (const k in TALE_AFTER) add('after', k, 'S', TALE_AFTER[k]());
     add('uyanis', 'nefes', 'M', Tr('Nefes al. Bir daha. Güzel.'));
     const walk = (g, q) => { for (const n of q) { if (typeof n === 'function') continue; if (Array.isArray(n)) { if (n[0] !== '-') add(g, '', n[0] === 'X' ? 'S' : n[0], n[1]); } else if (n.ask) for (const a of n.ask) walk(g, a.go || []); else if (n.menu) for (const a of TALE_TALK[n.menu]()) walk(g, a.go || []); } };

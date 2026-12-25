@@ -41,7 +41,7 @@ const G = {
     this.wheelOpen = this.wheelHold = false; this.wheelStart = null;
     this._saveMore = null; this._saveLost = null; this.loadNote = null;   // yüklenen kaydın tanınmayan ve açılamayan bölümleri
     this.ents = []; this.projs = []; this.trains = []; this.parts = new Particles();
-    this.clock = 8 * 60; this.pace = 'normal'; this.difficulty = 'story';
+    this.clock = 8 * 60; this.pace = 'normal'; this.cal = null; this.difficulty = 'story';
     this.weather = { type: 'clear', t: 180, i: 0, cloud: 0, fogI: 0 };
     this.law = { level: 0, bounty: 0, lastX: 0, lastY: 0, unseen: 0, spawnT: 0, radius: 0, maskBounty: 0, masked: false, desc: null };
     this.reports = []; this.nomads = null; this.truce = null; this.truceUsed = 0; this.truceArm = false;
@@ -55,7 +55,7 @@ const G = {
     this.memorials = []; this.cemeteries = []; this.dueRecords = []; this.visitDue = new Set(); this.oddities = new Map(); this.antics = {};
     this.campCleared = {}; this.chestsOpened = {}; this.graves = {}; this.dailyTalk = {}; this.robbed = {}; this.lostItems = []; this.events = [];
     this.dynCamps = []; this.campsGone = {}; this.dynCampSeq = 0;   // haydutların ele geçirdiği eski kamplar, toplanan haydut kampları
-    this.treasure = null; this.activeBounty = null; this.bounties = null; this.stash = {}; this.resMem = {}; this.fieldNotes = {}; this.ruinNotes = {}; this.heir = null; this._heirNpc = null; this._heirClub = null; this.settlement = null; this._krC = null; this._feltOk = false; this.fireHeat = 0; this.heatLoad = 0; this.coldLoad = 0; this.debugUsed = false;
+    this.treasure = null; this.activeBounty = null; this.bounties = null; this.stash = {}; this.resMem = {}; this.fieldNotes = {}; this.ruinNotes = {}; this.heir = null; this._heirNpc = null; this._heirClub = null; this.settlement = null; this.kin = this.kinNew(false); this._cerS = null; this._cerR = null; this._fairS = this._fairF = this._race = null; this.raceSay(); this._fireS = null; this.tfire = this.fireNew(); this._mayS = null; this._mayF = null; this._mayB = null; this.may = this.mayNew(); this.rum = []; this.fav = this.favNew(); this._favE = this._favH = null; this._favW = 0; this._krC = null; this._feltOk = false; this.fireHeat = 0; this.heatLoad = 0; this.coldLoad = 0; this.debugUsed = false;
     if (typeof Bubbles !== 'undefined') Bubbles.clear();
     if (typeof AwareMarks !== 'undefined') AwareMarks.clear();
     if (typeof InteractMarks !== 'undefined') InteractMarks.clear();
@@ -414,7 +414,7 @@ const G = {
     this.noteBountyState();
     const data = {
       depths: this.depths, below: this.upB?.depth ? { level:this.upB.depth.level, origin:this.upB.depth.origin, litBefore:this.upB.depth.litBefore, lit:!!P.lantern } : null,
-      v: SAVE_V, mapId: this.world._mapId, bt: this.world._bt, mapProgress: this.mapProgress, clock: this.clock, pace: this.pace, difficulty: this.difficulty, background: this.background,
+      v: SAVE_V, mapId: this.world._mapId, bt: this.world._bt, mapProgress: this.mapProgress, clock: this.clock, pace: this.pace, cal: this.cal || 0, difficulty: this.difficulty, background: this.background,
       profile: this.profile,
       player: { x: sat ? sat.x0 : P.x, y: sat ? sat.y0 : P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: P.riding ? (P.riding.kind === 'wagon' ? 2 : 1) : 0 },
       horse: h ? { breed: h.breed, name: h.name, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead, shod: h.shod } : null,
@@ -422,7 +422,7 @@ const G = {
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
       woodlots: [...this.woodlots],
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, memorials: this.memorials, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
-      sight: 1, opened: this.opened, hsale: this.saveHsale(), skiff: this.skiff, tale: this.saveTale(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, bathRent: this.bathRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, debugUsed: !!this.debugUsed, savedAt: Date.now(),
+      sight: 1, opened: this.opened, hsale: this.saveHsale(), skiff: this.skiff, tale: this.saveTale(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, bathRent: this.bathRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, kin: this.kin, tfire: this.tfire, may: this.may, rum: this.rum, fav: this.fav, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
     // bu sürümün tanımadığı bölümler (kayıt daha yeni bir sürümden) ve açılamayan bölümlerin ham hâli silinmez (js/savekeep.js)
     for (const k in this._saveMore) if (!(k in data)) data[k] = this._saveMore[k];
@@ -544,7 +544,7 @@ const G = {
     if (this.state !== 'menu') this.state = 'loading';   // oyun içinden yüklerken dünya kurulana dek döngü bekler (bkz. newGame)
     this.slot = L.n;
     this.seed = fixed.seed;
-    Object.assign(this, { clock: d.clock, pace: d.pace });   // mevsim dünya kurulmadan bilinsin
+    Object.assign(this, { clock: d.clock, pace: d.pace, cal: calOf(d) });   // mevsim dünya kurulmadan bilinsin
     this.buildWorld(fixed);
     /* Bölüm bölüm yükleme: bir bölüm bu sürümde açılamazsa kaydın geri kalanı yine açılır. Açılamayan bölümün ham hâli
        kayıtta saklanır (d.lost); sonraki açılışlarda bölüm hâlâ boşsa yeniden denenir. Bu sürümün tanımadığı bölümler de
@@ -569,14 +569,14 @@ const G = {
     Object.assign(this.depths, d.depths || {});
     Underground.init(this);
     this.devPrep();   // kasabaların üretimdeki sokakları (oyuncunun ve gelişimin değişikliklerinden önce)
-    Object.assign(this, { clock: d.clock, pace: d.pace, difficulty: d.difficulty, background: d.background, profile: d.profile, honor: d.honor, bank: d.bank, scars: d.scars || 0 });
+    Object.assign(this, { clock: d.clock, pace: d.pace, cal: calOf(d), difficulty: d.difficulty, background: d.background, profile: d.profile, honor: d.honor, bank: d.bank, scars: d.scars || 0 });
     Object.assign(this.weather, d.weather); [this.heatLoad, this.coldLoad] = Array.isArray(d.loads) ? d.loads.map(v => +v || 0) : [0, 0]; Object.assign(this.law, d.law); this.law.level = 0; this.law.maskBounty = 0; this.law.masked = false; this.law.resist = false; this.law.arrestT = 0; this.law.warned = false;
     Object.assign(this.stats, d.stats); Object.assign(this.skills, d.skills); this.achieved = d.achieved || {};
     this.visited = new Set(d.visited); this.discovered = new Set(d.discovered); this.rumored = new Set(d.rumored || []);
     this.props = d.props || []; this.family = d.family || { spouse: null, children: [] }; this.romances = d.romances || {}; this.stable = d.stable || [];
     this.campCleared = d.campCleared || {}; this.robbed = d.robbed || {}; this.chestsOpened = d.chestsOpened || {}; this.graves = d.graves || {}; this.treasure = d.treasure; this.activeBounty = d.activeBounty; this.stash = d.stash || {};
     if (this.activeBounty) this.activeBounty.spawned = false;
-    this.hints = d.hints || {}; this.pins = Array.isArray(d.pins) ? d.pins.filter(p => p && isFinite(p.x) && isFinite(p.y)).slice(0, MAP_PINS) : []; this.resMem = d.resMem || {}; this.fieldNotes = d.fieldNotes || {}; this.settlement = d.settlement || null; this.debugUsed = !!d.debugUsed; this.playtime = d.playtime || 0;
+    this.hints = d.hints || {}; this.pins = Array.isArray(d.pins) ? d.pins.filter(p => p && isFinite(p.x) && isFinite(p.y)).slice(0, MAP_PINS) : []; this.resMem = d.resMem || {}; this.fieldNotes = d.fieldNotes || {}; this.settlement = d.settlement || null; this.kinLoad(d.kin); this._fairS = this._fairF = this._race = null; this.raceSay(); this._fireS = null; this.tfire = this.fireLoad(d.tfire); this._mayS = null; this._mayF = null; this._mayB = null; this.may = this.mayLoad(d.may); this.rum = Array.isArray(d.rum) ? d.rum : []; this.fav = this.favLoad(d.fav); this._favE = this._favH = null; this._favW = 0; this.debugUsed = !!d.debugUsed; this.playtime = d.playtime || 0;
     part('memorials', () => this.restoreMemorials(d.memorials || []), () => this.restoreMemorials([]));
     this.world.harvested = new Map(d.harvested || []);
     part('woodlots', () => Woodcutting.restore(d.woodlots));
@@ -877,7 +877,7 @@ const G = {
       this.insideB = ib;
     }
     this.closingTick(ib, dt);
-    this.bizLive(dt); this.bandTick(dt); this.heistTick(dt); this.counterTick(dt);
+    this.bizLive(dt); this.bandTick(dt); if (this._race) this.raceTick(dt); if (this._fireS) this.fireStep(dt); this.heistTick(dt); this.counterTick(dt);
     this.floorTick();
     this.hotelStairsTick();
     this.estateTick(dt);
@@ -892,7 +892,7 @@ const G = {
     T_.disc -= dt; if (T_.disc <= 0) { T_.disc = 0.4; this.discoverUpdate(); }
     T_.ach -= dt; if (T_.ach <= 0) { T_.ach = 1; this.checkAchievements(); this.unlockTick(); }
     T_.fire -= dt; if (T_.fire <= 0) { T_.fire = 0.5; this.checkFire(); if (this.t > 30) this.hintTick(); }
-    T_.gps -= dt; if (T_.gps <= 0 && this.waypoint) { T_.gps = 0.5; if (dist(P.x, P.y, this.waypoint.x, this.waypoint.y) < 40) { this.setWaypoint(null); UI.feed(Tr('📍 Hedefe ulaştın')); } }
+    T_.gps -= dt; if (T_.gps <= 0 && this.waypoint && !this.waypoint.fav && !this.waypoint.race && !this.waypoint.fire) { T_.gps = 0.5; if (dist(P.x, P.y, this.waypoint.x, this.waypoint.y) < 40) { this.setWaypoint(null); UI.feed(Tr('📍 Hedefe ulaştın')); } }
     Nav.tick(dt);   // rotalar: kişisel hedef ve görev (js/nav.js)
     T_.amb -= dt;
     if (T_.amb <= 0) {
@@ -903,7 +903,7 @@ const G = {
       Audio_.ambientTick({ town: !!tw && !tw.ghost, indoor: !!this.insideB, storm: !!env.storm, rain: env.rain, wind: Math.max(env.dust, env.snow * 0.6, env.storm ? 0.6 : 0.12, 0.12 + (this.alt || 0) * 0.5), fire: clamp((this.fireHeat || 0) / 18, 0, 1), water: this.world.nearWater(P.x, P.y, 40) ? 1 : 0, night: this.isNight, nature: b === 'FOREST' || b === 'GRASS' || b === 'SWAMP' ? 1 : 0.4, wolves: b === 'FOREST' || b === 'SNOW',
         hour: this.hour, farm: !tw && this.poiNear(P, 'farm', 700), ghost: (!!tw && !!tw.ghost) || this.poiNear(P, 'ghost', 520), bell: tw && this.townBell(tw),
         forest: b === 'FOREST', swamp: b === 'SWAMP', cold: b === 'SNOW' || env.snow > 0.2, sea: this.seaNear(P), cave: !!(this.insideB && this.insideB.def && this.insideB.def.mine) });
-      if (env.storm && Math.random() < 0.02) { this.fx.lightning = 1; Audio_.thunder(); }
+      if (env.storm && Math.random() < 0.02) { this.fx.lightning = 1; Audio_.thunder(); Reflex.sky(); }
       // piyano dosyası yüklenemezse eski prosedürel piyano
       if (Audio_.tr && Audio_.tr.piano && Audio_.tr.piano.failed && Audio_.pianoLevel > 0.02) {
         const scale = [262, 294, 330, 392, 440, 523, 587, 659], v = 0.12 * Audio_.pianoLevel;
@@ -1162,6 +1162,7 @@ const G = {
     if (this.camp) src(this.camp.x, this.camp.y, this.camp.stokedUntil > this.clock ? 140 : 90);
     if (this.nomads) for (const c of this.nomads) if (c.spawned) src(c.x, c.y, 80);
     for (const [fx, fy] of this.evFires()) src(fx, fy, 80);   // yol kenarındaki yabancının ateşi (js/roadevents.js)
+    const S = this._fireS; if (S && !S.end && S.f.h > 0.1) { const b = S.b; src(clamp(P.x, b.x * TS, (b.x + b.w) * TS), clamp(P.y, b.y * TS, (b.y + b.h) * TS), 90 + 150 * clamp(S.f.h, 0, 1)); }   // yanan bina
     const tx = P.x >> 4, ty = P.y >> 4;
     for (let y = ty - 5; y <= ty + 5; y++) for (let x = tx - 5; x <= tx + 5; x++) if (W.inb(x, y) && W.obj[y * WW + x] === O.CAMPFIRE) src(x * TS + 8, y * TS + 8, 80);
     this.fireHeat = heat;
@@ -1509,7 +1510,7 @@ const G = {
       const nx = Math.round(e.x) - e.x, ny = Math.round(e.y) - e.y;
       ctx.translate(nx - sdx, ny - sdy); sdx = nx; sdy = ny;
       if (e.rider === P) { e.draw(ctx); if (e.kind === 'horse' || P.mountAnim) P.draw(ctx); continue; }   // araba sürücüyü kendisi çizer (binme animasyonu hariç)
-      if (e.child) { ctx.save(); ctx.translate(e.x, e.y); ctx.scale(0.7, 0.7); ctx.translate(-e.x, -e.y); e.draw(ctx); ctx.restore(); continue; }
+      if (e.child) { ctx.save(); const kk = e.kk || 0.7; ctx.translate(e.x, e.y); ctx.scale(kk, kk); ctx.translate(-e.x, -e.y); e.draw(ctx); ctx.restore(); continue; }
       e.draw(ctx);
       if (e.gr && e.dead) e.gr.drawFill(ctx);   // üstüne atılan toprak
     }
@@ -1894,6 +1895,13 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(TownLifeSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DriveSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(GroundworkSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(MemorialSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(KinSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(CeremonySystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(GossipSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(FavorSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(FairSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(FireSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(MayorSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CitySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcNav));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcMind));

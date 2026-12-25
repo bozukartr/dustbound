@@ -41,6 +41,8 @@ const MemorialSystems = {
   },
   chooseKin(r,res) {
     const family = r.name.split(' ').pop();
+    const near = this.kinOf(res).find(q => !OCCS[q.r.occ].kid && q.r.occ !== 'keeper' && !q.r.work)?.r;   // gerçek akrabası varsa mezarına o gider
+    if (near) return { id:near.id, name:near.name, look:near.look, local:true };
     // Önce aynı evden veya aynı soyadından bir yetişkin. Esnafın tezgâhı boş kalmasın.
     const kin = res?.t && this.residents(res.t).find(a => a.id !== res.id && !a.dead &&
       !OCCS[a.occ]?.kid && a.occ !== 'keeper' && !a.work &&
@@ -54,6 +56,7 @@ const MemorialSystems = {
   },
   recordDeath(n,byPlayer) {
     if (n.tale && n.dead) this.taleDeath(n, byPlayer);   // hikâyenin insanı (js/tale.js)
+    if (n.dead && n.res && !n.natural) this.kinSlain(n.res, byPlayer);   // ailesi (js/families.js)
     if (!n.dead || n.memorialId || !this.cemeteries?.length) return;
     const id = n.res?.id || n.mourning?.kinId || 'traveler:' + this.memorials.length;
     if (this.memorials.some(r => r.id === id)) return;
@@ -78,7 +81,8 @@ const MemorialSystems = {
     r.next = this.nextVisit(r,this.day);
     this.memorials.push(r);
     this.indexMemorial(r);
-    this.discovered.add(site.id);
+    if (!n.natural) this.discovered.add(site.id);
+    this.funPlan(r, n.res);
   },
   finishVisit(r,d) {
     r.last = r.flowerDay = d;
@@ -150,13 +154,13 @@ const MemorialSystems = {
   memorialList(records) {
     return '<ul class="jr-news">' + [...records].reverse().map(r => {
       const site = this.world.memorialPlots.get(r.tile)?.site;
-      const date = (START_YEAR+Math.floor(r.next/this.dpy)) + ' · ' + Tr('Gün') + ' ' + (r.next%this.dpy+1);
+      const date = this.yearAt(r.next) + ' · ' + Tr('Gün') + ' ' + (this.yearDay(r.next)+1);
       return '<li><b>'+r.year+'</b><div>'+escapeHtml(r.name)+' · '+escapeHtml(r.town)+'<br>'+
         escapeHtml(site?.n || '')+(r.day === this.day ? ' · '+Tr('Yarın defnedilecek') : '')+
         (r.byPlayer ? ' · '+Tr('Ölümüne sen sebep oldun.') : '')+
         '<br>'+escapeHtml(r.kin.name)+' · '+Tr('Sonraki ziyaret')+' '+date+' · '+
         pad2(9+Math.floor((r.slot%12)/2))+(r.slot%2 ? '.30' : '.00')+'–17.00'+
-        (r.last != null ? '<br>'+Tr('Son ziyaret')+' '+(START_YEAR+Math.floor(r.last/this.dpy)) : '')+'</div></li>';
+        (r.last != null ? '<br>'+Tr('Son ziyaret')+' '+this.yearAt(r.last) : '')+'</div></li>';
     }).join('')+'</ul>';
   },
   memorialActions(plot,i) {

@@ -1733,6 +1733,7 @@ const UI = {
     if (!hid.has('paw')) G.legendMap(c, toS, M.zoom, badge);
     if (G.activeBounty && !G.activeBounty.done && G.activeBounty.status !== 'carried') badge(G.activeBounty.bx || G.activeBounty.x, G.activeBounty.by || G.activeBounty.y, 'skull', 'rgba(150,20,20,0.9)');
     if (G.camp) badge(G.camp.x, G.camp.y, 'tent', 'rgba(30,20,12,0.85)', '#efe6d2');
+    { const F = G.fairNow(), t = F && W.towns.find(q => q.id === F.t), s = t && G.visited.has(t.id) && G.fairSite(t); if (s && !s.none) badge(s.x, s.y + 90, 'horseshoe', 'rgba(165,52,43,0.95)', '#f6e8c8', 10); }   // panayır yeri
     for (const e of G.ents) if (e.spotT > G.t && !e.dead && !e.remove && !e.hide) { const K = G.spotKind(e); badge(e.x, e.y, K.ic, K.bad ? 'rgba(150,24,18,0.9)' : 'rgba(40,30,20,0.85)', '#f0e4c8', 6); }   // gözcülük
     // işletmelerin (altın) ve yük araban
     for (const z of G.biz) { if (z.site) { const l = W.lots.find(x => x.id === z.lot); if (l) badge((l.x + l.w / 2) * TS, (l.y + l.h / 2) * TS, 'pick', 'rgba(170,130,30,0.95)', '#fff', 9); continue; } const b = G.bizBuilding(z); if (b) badge(b.door.x, b.door.y, BICON[b.type] || 'store', 'rgba(170,130,30,0.95)', '#fff', 9); }
@@ -2294,7 +2295,7 @@ const UI = {
         const met = G.visited.has(t.id);
         h += `<div class="rel"><div class="r-n">${met ? R.name : '???'}</div><div class="r-t">${t.n}</div><div class="r-bar"><i style="width:${married ? 100 : R.rel}%"></i></div><div class="r-s">${married ? Tr('❤ Eşin') : R.rel >= 80 ? Tr('Evlenmeye hazır') : R.rel >= 50 ? Tr('Yakın') : R.rel >= 20 ? Tr('Tanıdık') : Tr('Yabancı')}</div></div>`;
       }
-      return h + `</div><p class="jr-note">${Tr('Yakınlık 80 olunca, bir mülkün de varsa evlenme teklif edebilirsin.')}</p>`;
+      return h + `</div>${G.favJournal()}${G.kinJournal()}${G.rumJournal()}<p class="jr-note">${Tr('Yakınlık 80 olunca, bir mülkün de varsa evlenme teklif edebilirsin.')}</p>`;
     }
     if (t === 5) return this.bizJournal();
     if (t === 6) return G.taleJournal();
@@ -2333,10 +2334,10 @@ const UI = {
       h += `<tr><td>${t.n}${t.station ? ' 🚂' : ''}</td><td>${G.devTierName(t)}<div class="dv-bar"><i style="width:${S.ghost ? 0 : Math.round(clamp(S.prog, 0, 1) * 100)}%"></i></div></td><td>${G.population(t)}${sub ? `<div class="jr-sm">${sub}</div>` : ''}</td><td class="dv-${tr[0]}">${tr[1]}</td><td>${G.devKind(t).n}</td></tr>`;
     }
     h += '</table>';
-    if (G.memorials.length) h += '<h3 class="jr-sub">' + Tr('Son vefatlar') + '</h3>' + G.memorialList(G.memorials.slice(-8));
+    h += G.mayJournal(); if (G.memorials.length) h += '<h3 class="jr-sub">' + Tr('Son vefatlar') + '</h3>' + G.memorialList(G.memorials.slice(-8));
     const news = (G.settlement?.news || []).slice(-10).reverse();
     if (news.length) h += `<h3 class="jr-sub">${Tr('Kasaba haberleri')}</h3><ul class="jr-news">${news.map(n =>
-      `<li><b>${START_YEAR + Math.floor(n.d/G.dpy)}</b>${escapeHtml(n.text)}</li>`).join('')}</ul>`;
+      `<li><b>${G.yearAt(n.d)}</b>${escapeHtml(n.text)}</li>`).join('')}</ul>`;
     h += `<h3 class="jr-sub">${Tr`Son gelişmeler`}</h3>`;
     const L = D.log.slice(-12).reverse().map(e => G.devStory(e)).filter(Boolean);
     h += L.length ? `<ul class="jr-news">${L.map(s => `<li><b>${s.y}</b>${s.s}</li>`).join('')}</ul>`
@@ -3079,6 +3080,7 @@ const UI = {
       case 'train': it.push({ icon: '🚂', label: Tr('Tren Bileti Al'), fn: () => this.openTrain(b) }); break;
       case 'stage': it.push({ icon: '🐴', label: Tr('Posta Arabası Bileti'), fn: () => this.openStage(b) }); if (G.haulers.length || G.unlocked('trade')) it.push({ icon: '📦', label: G.haulers.length ? Tr`Nakliyeciler (${G.haulers.length}/${G.haulMax()})` : Tr('Nakliyeci Tut'), fn: () => this.openHaulers(b) }); if (b.type === 'post') it.push(...this.coachItems(b)); break;
       case 'donate': it.push({ icon: '🙏', label: Tr('Kiliseye Bağış Yap'), right: fmtMoney(0.5), fn: () => { if (G.spend(0.5)) { G.addHonor(3); this.feed(Tr('Rahip sana teşekkür etti.')); } } }); break;
+      case 'schoolgift': it.push({ icon: '📚', label: Tr('Okula Kitap Bağışla'), right: fmtMoney(1), fn: () => { if (G.dailyTalk.school) { this.feed(Tr('Bugünlük raf doldu.')); return; } if (G.spend(1)) { G.dailyTalk.school = 1; G.addHonor(4); this.feed(Tr('Öğretmen kitabın içine adını yazdı.')); } } }); break;
       case 'pray': it.push({ icon: '✝', label: Tr('Dua Et'), fn: () => { const k = 'pray'; if (G.dailyTalk[k]) { this.feed(Tr('Bugün zaten dua ettin.')); return; } G.dailyTalk[k] = 1; P.energy = Math.min(100, P.energy + 8); P.deCore = Math.min(100, P.deCore + 20); G.addHonor(0.5); this.feed(Tr('İçin huzurla doldu.')); G.advanceClock(20); } }); break;
       case 'property': it.push({ icon: '📜', label: Tr('Satılık Mülkler'), fn: () => this.openLand() }); it.push({ icon: '🏪', label: Tr('Satılık İşletmeler ve Arsalar'), fn: () => this.openBizMarket(b) });
         { const mb = b.town === 'stclement' && G.mansionB(); if (mb && G.unlocked('lux')) it.push({ icon: '🏛', label: G.estate ? Tr`${mb.name} (senin)` : Tr`Satılık: ${mb.name}`, right: G.estate ? '' : fmtMoney(G.mansionPrice()), fn: () => this.openMansion(mb) }); }
@@ -3934,14 +3936,14 @@ const UI = {
     draw();
     this.push(m);
   },
-  openArmWrestle() {
+  /* cup: panayır turnuvası (js/streetfair.js): rakip ve gücü bellidir, bahis yoktur, sonucu cup.done alır */
+  openArmWrestle(cup) {
     const P = G.player;
-    if (P.money < 0.25) { this.feed(Tr('Bahis için 25¢ gerekli.'), 'warn'); return; }
-    if ((G.dailyTalk.arm || 0) >= 3) { this.feed(Tr('Bugün kimse seninle bilek güreşi yapmak istemiyor. Yarın gel.'), 'warn'); return; }
-    G.dailyTalk.arm = (G.dailyTalk.arm || 0) + 1;
-    P.money -= 0.25;
+    if (cup) { /* giriş parası panayırda alındı */ } else if (P.money < 0.25) { this.feed(Tr('Bahis için 25¢ gerekli.'), 'warn'); return; }
+    if (!cup && (G.dailyTalk.arm || 0) >= 3) { this.feed(Tr('Bugün kimse seninle bilek güreşi yapmak istemiyor. Yarın gel.'), 'warn'); return; }
+    if (!cup) { G.dailyTalk.arm = (G.dailyTalk.arm || 0) + 1; P.money -= 0.25; }
     const el = el_('div', 'modal panel arm');
-    const opp = { n: randomName('m'), str: rnd(0.8, 1.35) };
+    const opp = cup ? { n: cup.foe.name, str: cup.str } : { n: randomName('m'), str: rnd(0.8, 1.35) };
     const st = { pos: 0.5, t: 0, done: false, start: 1.5 };
     const draw = () => {
       el.innerHTML = `<div class="p-head"><div class="p-title">${Tr`Bilek Güreşi`}</div><div class="p-sub">${Tr`Rakip: ${opp.n}`}</div></div>
@@ -3949,7 +3951,7 @@ const UI = {
         <div class="arm-msg">${st.done ? st.msg : st.start > 0 ? Tr('Hazır ol... ') + Math.ceil(st.start) : Tr('Hızlıca bas!')}</div>
         <div class="p-foot">${Tr`${Input.glyph('confirm')} Tekrar tekrar bas &nbsp; ${st.done ? Input.glyph('back') + Tr(' Kapat') : ''}`}</div>`;
     };
-    const m = this.makeModal(el, { customInput: true, noClose: true });   // maç bitene dek kalkılmaz: ✕ sonuçla birlikte gelir
+    const m = this.makeModal(el, { customInput: true, noClose: true, onClose: () => { if (cup && st.done) cup.done(!!st.win); } });   // maç bitene dek kalkılmaz: ✕ sonuçla birlikte gelir
     m.arm = st;
     m.update = (dt) => {
       const I = Input;
@@ -3959,7 +3961,7 @@ const UI = {
       const str = (1 + G.skill('strength') * 0.08) * (G.hasPerk('arm') ? 1.2 : 1) * (P.drunk > 40 ? 0.85 : 1);
       if (I.pressed('confirm') || I.pressed('sprint')) st.pos -= 0.028 * str;
       st.pos += dt * 0.19 * opp.str * (1 + Math.sin(G.t * 3) * 0.3);
-      if (st.pos <= 0.05) { st.done = true; st.msg = Tr('KAZANDIN! +50¢'); P.money += 0.5; G.stat('armWins', 1); G.skillXp('strength', 10); Audio_.ui('cash'); }
+      if (st.pos <= 0.05) { st.done = st.win = true; st.msg = cup ? Tr('KAZANDIN!') : Tr('KAZANDIN! +50¢'); if (!cup) P.money += 0.5; G.stat('armWins', 1); G.skillXp('strength', 10); Audio_.ui('cash'); }
       if (st.pos >= 0.95) { st.done = true; st.msg = Tr('Kaybettin.'); Audio_.ui('error'); }
       if (st.done) m.opts.noClose = false;
       draw();
@@ -4563,12 +4565,12 @@ function radarSegs(pts) {
   }
   return S;
 }
-const RADAR_B = new Set(['general', 'land', 'saloon', 'sheriff', 'doctor', 'gunsmith', 'butcher', 'stable', 'hotel', 'station', 'bank', 'mine', 'lumber', 'docks', 'ranch', 'cabin', 'hermit', 'property', 'fence', 'bakery', 'smith', 'pharmacy', 'gambling', 'brewery', 'mill', 'county', 'post', 'warehouse', 'cantina', 'mansion', 'club']);
+const RADAR_B = new Set(['general', 'land', 'saloon', 'sheriff', 'doctor', 'gunsmith', 'butcher', 'stable', 'hotel', 'station', 'bank', 'mine', 'lumber', 'docks', 'ranch', 'cabin', 'hermit', 'property', 'fence', 'bakery', 'smith', 'pharmacy', 'gambling', 'brewery', 'mill', 'county', 'post', 'warehouse', 'cantina', 'mansion', 'club', 'school']);
 /* Harita açıklamaları: [simge, ad]; MAP_LEGEND_B: simgenin bina türleri */
 const mapLegend = () => [['store', Tr('Mağaza')], ['glass', Tr('Saloon')], ['star', Tr('Şerif')], ['cross', Tr('Doktor')], ['gun', Tr('Silahçı')], ['horseshoe', Tr('Ahır')], ['bed', Tr('Otel')], ['train', Tr('İstasyon')], ['bank', Tr('Banka')], ['scroll', Tr('Tapu ve İlçe')], ['house', Tr('Mülk')], ['pick', Tr('İş')], ['derrick', Tr('Petrol')], ['tent', Tr('Haydut Kampı')], ['eye', Tr('Önemli Yer')], ['paw', Tr('Efsane')], ['question', Tr('Söylenti')], ['waypoint', Tr('Hedef')]];
 const MAP_PINS = 24;   // haritaya konabilecek en çok işaret
 const MAP_LEGEND_B = { store: ['general'], glass: ['saloon', 'cantina', 'gambling'], star: ['sheriff'], cross: ['doctor', 'pharmacy'], gun: ['gunsmith'], horseshoe: ['stable'], bed: ['hotel'], train: ['station'], bank: ['bank'], scroll: ['land', 'county'], pick: ['mine', 'smith', 'lumber'] };
-const BICON = { general: 'store', saloon: 'glass', sheriff: 'star', doctor: 'cross', gunsmith: 'gun', butcher: 'cleaver', stable: 'horseshoe', hotel: 'bed', bank: 'bank', station: 'train', church: 'church', land: 'scroll', barber: 'barber', tailor: 'scissors', fence: 'bag', mine: 'pick', lumber: 'axe', docks: 'anchor', ranch: 'wheat', cabin: 'fox', hermit: 'hut', property: 'house', bakery: 'wheat', smith: 'pick', pharmacy: 'cross', laundry: 'drop', gambling: 'glass', brewery: 'mug', mill: 'windmill', county: 'scroll', post: 'scroll', warehouse: 'bag', cantina: 'glass', mansion: 'house', club: 'cards' };
+const BICON = { general: 'store', saloon: 'glass', sheriff: 'star', doctor: 'cross', gunsmith: 'gun', butcher: 'cleaver', stable: 'horseshoe', hotel: 'bed', bank: 'bank', station: 'train', church: 'church', school: 'book', land: 'scroll', barber: 'barber', tailor: 'scissors', fence: 'bag', mine: 'pick', lumber: 'axe', docks: 'anchor', ranch: 'wheat', cabin: 'fox', hermit: 'hut', property: 'house', bakery: 'wheat', smith: 'pick', pharmacy: 'cross', laundry: 'drop', gambling: 'glass', brewery: 'mug', mill: 'windmill', county: 'scroll', post: 'scroll', warehouse: 'bag', cantina: 'glass', mansion: 'house', club: 'cards' };
 const PICON = { hideout: 'tent', railcamp: 'train', trappercamp: 'fox', fathercabin: 'hut', camp: 'tent', farm: 'wheat', property: 'house', home: 'hut', crater: 'crater', sequoia: 'tree', ruins: 'ruins', ghost: 'ghost', mine: 'mine', hotspring: 'spring', dino: 'bones', hanging: 'gallows', wreck: 'wheel', lighthouse: 'lighthouse', hermit: 'hut', trapper: 'fox', battlefield: 'swords', fortruin: 'fort', windmill: 'windmill', oasis: 'palm', lookout: 'eye', cave: 'paw', graveyard: 'grave', shipwreck: 'anchor', arch: 'arch' };
 const TIPS = [
   'İpucu: Çömelerek hayvanlara daha kolay yaklaşabilirsin.',

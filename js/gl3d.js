@@ -362,6 +362,7 @@ uniform float uBlink;
 uniform bool uAnimated;
 uniform float uTime, uCutOn, uCutH, uShadowPass, uWind;
 uniform vec2 uCamH;       // yatayda sahneden kameraya doğru yön (dünya x, z)
+uniform vec3 uFall;       // yanan binanın çatısı (js/burning.js): duvar yüksekliği, iniş (0-1), tohum
 out vec3 vPos; out vec3 vNor; out vec4 vCol; out vec4 vAux; out vec4 vLS;
 mat4 pose(inout vec3 local, int material){
   int bi = int(aAux.x * 255.0 + 0.5);
@@ -425,6 +426,10 @@ void main(){
     wp.xyz += normalize(n) * wv * aAux.y * (0.9 + uWind * 0.9);
     w = 0.0;
   }
+  if (uFall.y > 0.0 && (fl & 4) != 0 && wp.y > uFall.x - 5.0) {   // çatı sarkar, sonra içeri iner
+    float r = uFall.y * (0.72 + 0.28 * sin(wp.x * 0.047 + wp.z * 0.031 + uFall.z)), d = uFall.y;
+    wp.y = mix(wp.y, uFall.x * 0.16 + (wp.y - uFall.x) * 0.22, mix(r, 1.0, d * d));
+  }
   if (w > 0.0) {
     float ph = uTime * 1.6 + wp.x * 0.045 + wp.z * 0.037;
     wp.x += (sin(ph) + 0.4 * sin(ph * 2.3 + 1.7)) * w * 0.7;
@@ -478,6 +483,7 @@ uniform float uHoleR, uHoleAll;
 uniform vec4 uWood, uWoodP;
 uniform vec4 uEyes[6];       // yakındaki insan ve hayvanlar: önlerindeki taç da açılır (ekran x, y, derinlik, yarıçap)
 uniform int uEyeN;
+uniform vec4 uBurn, uBurnK;    // yanan bina (js/burning.js): tutuşma noktası (x, y, z) ve yanığın yarıçapı (0: yanmıyor); alev, hasar, soğuma, tohum
 uniform vec4 uPit; uniform vec2 uPitR;   // açık mezar: merkez (x, z), yön (cos, sin); yarı boy ve en (0: yok). Zemin orada delinir
 uniform sampler2D uDecal;     // zemin izleri (ayak/toynak izi, birikinti, yanık): dünya pikseli başına bir doku pikseli
 uniform vec4 uDecalRect;      // yerel x0, z0, genişlik, yükseklik (birim); genişlik 0 ise yok
@@ -866,7 +872,7 @@ void main(){
   vec3 n = normalize(vNor);
   if (!gl_FrontFacing) n = -n;
   float mat = floor(vCol.a * 255.0 + 0.5);
-  vec3 alb = vCol.rgb;
+  vec3 alb = vCol.rgb; float oldMat = mat;
   if (uWood.z > 0.0 && mat == 0.0 && (fl & 66) == 64 && !gl_FrontFacing) alb = vec3(0.72, 0.56, 0.36);   // açıklıktaki kütüğün içi
   float glint = 0.0;
   vec3 ap = vPos;
@@ -1032,6 +1038,35 @@ void main(){
     float line = 0.3 + 0.16 * sin(dot(vPos.xz, vec2(0.7, 0.52)) + uTime * 4.0);
     alb *= mix(0.68, 1.0, smoothstep(line, 2.0, vPos.y));
     alb = mix(alb, uWaterR[0], 0.64 * (1.0 - smoothstep(line, line + 0.34, vPos.y)));
+  }
+  // yanan bina: yanık tutuştuğu noktadan yayılır. Kenarı sararır ve kor hâlinde ilerler, arkası timsah derisi gibi çatlayan
+  // kömürdür; çatı hasarla delinir, deliğin ağzı kordur. Alev sönünce korlar kararır (uBurnK.z)
+  if (uBurn.w > 0.0) {
+    vec2 bq = vPos.xz + vPos.y * vec2(0.62, -0.78);
+    float b1 = vnoise(bq * 0.062 + uBurnK.w), b2 = vnoise(bq * 0.31 + uBurnK.w * 3.0), b3 = vnoise(bq * 0.94 - uBurnK.w);
+    float c = uBurn.w - length((vPos - uBurn.xyz) * vec3(1.0, 0.8, 0.9)) - (b1 - 0.5) * 46.0 - (b2 - 0.5) * 13.0;
+    float hole = -1.0;
+    if ((fl & 4) != 0 && (mat == 7.0 || mat == 32.0 || mat == 33.0)) {
+      hole = min((c - 20.0) * 0.022, (uBurnK.y - 0.30) * 0.68) - (b1 * 0.62 + b2 * 0.30 + b3 * 0.08) * 0.92 + 0.10;
+      if (hole > 0.0) discard;
+    }
+    float ch = smoothstep(-1.0, 15.0, c), hot = uBurnK.x; if (mat == 16.0 || mat == 19.0) ch *= 0.62;   // taş ve tuğla yalnız islenir
+    if (uBurnK.w < 0.0) ch *= 0.55;
+    alb = mix(alb, alb * vec3(0.52, 0.40, 0.29), smoothstep(-16.0, 0.0, c) * (1.0 - ch));
+    float crk = abs(b2 - 0.5) * 2.0 + abs(b3 - 0.5) * 0.9;
+    vec3 coal = vec3(0.105, 0.088, 0.077) * (0.62 + 0.85 * b3) + vec3(0.13, 0.122, 0.115) * smoothstep(0.62, 0.88, b1) * smoothstep(0.42, 0.7, b3) * smoothstep(24.0, 80.0, c);
+    if (crk < 0.16) coal *= 0.45;
+    alb = mix(alb, coal, ch * 0.95);
+    float pulse = 0.62 + 0.38 * sin(uTime * 2.3 + b1 * 31.0 + b2 * 9.0), live = max(hot, uBurnK.z);
+    float gl = hot * exp(-(c - 3.0) * (c - 3.0) / 26.0) * (0.55 + 0.9 * b3)
+             + live * ch * smoothstep(0.30, 0.06, crk) * pulse * (0.35 + 0.65 * exp(-max(c, 0.0) * 0.014))
+             + live * smoothstep(-0.10, -0.012, hole) * (0.7 + 0.5 * b3);
+    bool pane = (fl & 2) != 0 && (oldMat == 11.0);
+    if (pane && c > 0.0) {   // cam: arkasında alev oynar, sönünce kara boşluk
+      float fl1 = vnoise(vec2(vPos.x * 0.32 + vPos.z * 0.32, vPos.y * 0.22 - uTime * 2.6)), k = smoothstep(0.0, 10.0, c) * live;
+      alb = mix(vec3(0.05, 0.043, 0.04), fl1 > 0.62 ? vec3(1.0, 0.80, 0.36) : fl1 > 0.36 ? vec3(0.98, 0.50, 0.13) : vec3(0.66, 0.20, 0.06), k); mat = k > 0.25 ? 15.0 : 4.0;
+    } else if (gl > 0.46) { alb = gl > 0.95 ? vec3(1.0, 0.76, 0.32) : gl > 0.68 ? vec3(0.99, 0.47, 0.12) : vec3(0.70, 0.19, 0.055); mat = 15.0; }
+    else alb += vec3(0.42, 0.115, 0.022) * gl;
   }
   float sun = max(dot(n, uSunDir), 0.0);
   if (mat == 1.0) sun = clamp(dot(n, uSunDir) * 0.55 + 0.45, 0.0, 1.0);
@@ -1381,6 +1416,16 @@ void main(){
   else if (k == 5) { if (r > 1.0) discard; a *= smoothstep(1.0, 0.75, r); c *= 0.82 + 0.35 * step(0.15, vU.y); }
   else if (k == 9) { a *= smoothstep(1.0, 0.55, r); add = 0.6; }   // yerde yumuşak leke
   else if (k == 8) { c *= 0.8 + 0.4 * step(0.0, vU.x); }   // kayış, ip
+  else if (k == 10) {   // alev: yukarı akan gürültü gövdeyi yırtar, uçta birkaç dile ayrılır; üç dört tonlu (js/burning.js)
+    float T = vP, sd = vE.z, t = vU.y * 0.5 + 0.5, x = vU.x + (n2(vec2(sd * 3.1, t * 1.5 - T * 1.3)) - 0.5) * 0.95 * t;
+    float n = n2(vec2(x * 1.9 + sd * 7.3, t * 2.1 - T * 2.1)) * 0.58 + n2(vec2(x * 4.3 - sd, t * 4.4 - T * 3.7)) * 0.30 + n2(vec2(x * 9.0 + sd, t * 8.0 - T * 5.6)) * 0.12;
+    float v = 1.02 - t * 1.12 - pow(abs(x), 1.9) * (0.62 + t * 0.7) + (n - 0.52) * (0.55 + 1.95 * t); v *= smoothstep(1.0, 0.86, abs(vU.x));
+    v -= smoothstep(0.34, 0.0, t) * (0.12 + 1.25 * x * x + 1.1 * n) * 0.95;   // dibi düz bitmez
+    if (v <= 0.03) discard;
+    float q = v * (0.72 + 0.4 * vE.y) + (n - 0.5) * 0.45;
+    c = q > 0.86 ? vec3(1.0, 0.93, 0.62) : q > 0.55 ? vec3(1.0, 0.71, 0.23) : q > 0.27 ? vec3(0.98, 0.43, 0.09) : vec3(0.72, 0.19, 0.055);
+    a *= smoothstep(0.0, 0.10, v) * mix(0.97, 0.74, t) * clamp(dz * 0.8 + 0.25, 0.0, 1.0); add = 0.2;
+  }
   else if (k == 7) {   // cam: ince mavi ton, bakış değiştikçe kayan parlak şeritler, kenarda ışık
     float g = vU.x * 0.9 + vU.y * 0.55 + vP, b = fract(g * 0.42);
     float st = smoothstep(0.0, 0.05, b) * smoothstep(0.34, 0.27, b) + 0.7 * smoothstep(0.42, 0.45, b) * smoothstep(0.52, 0.49, b);
@@ -1695,7 +1740,7 @@ void main(){
     /* sahnenin parmak izi: parçalar (yeni kurulan, atılan) ve binaların kesit durumu değişince değişir */
     partSig(parts) {
       let h = parts.length;
-      for (let i = 0; i < parts.length; i++) { const P = parts[i], m = P.mesh; if (!m.uid) m.uid = ++UID; h = (Math.imul(h, 31) + m.uid + (P.cut ? 977 + Math.round((P.cutH || 6) * 8) : 0)) | 0; }
+      for (let i = 0; i < parts.length; i++) { const P = parts[i], m = P.mesh; if (!m.uid) m.uid = ++UID; h = (Math.imul(h, 31) + m.uid + (P.cut ? 977 + Math.round((P.cutH || 6) * 8) : 0) + (P.fall ? Math.round(P.fall * 60) * 1291 : 0)) | 0; }
       return h;
     }
     /* film: sinematik çizimde (js/film3d.js) renk ve yüzey yönü geniş ışık aralığında tutulur */
@@ -1865,13 +1910,15 @@ void main(){
         const U = pr.U;
         gl.uniform1i(U.uAnimated, 0);
         // Aynı programdaki ardışık parçalar çoğunlukla aynı değerleri kullanır.
-        let cut, height, lit, hole;
+        let cut, height, lit, hole, burn = null, fall = 0;
         for (let i = what & 1 ? 0 : np; i < np; i++) {
           if (!(seen[i] & pass)) continue;
           const P = scene.parts[i];
           if (cut !== !!P.cut) { cut = !!P.cut; gl.uniform1f(U.uCutOn, cut ? 1 : 0); }
           if (height !== (P.cutH || 6)) { height = P.cutH || 6; gl.uniform1f(U.uCutH, height); }
           if (U.uWinLit && lit !== !!P.winLit) { lit = !!P.winLit; gl.uniform1f(U.uWinLit, lit ? 1 : 0); }
+          if (burn !== (P.burn || null) && U.uBurn) { burn = P.burn || null; const q = burn; if (q) { gl.uniform4f(U.uBurn, q[0], q[1], q[2], q[3]); gl.uniform4f(U.uBurnK, q[4], q[5], q[6], q[7]); } else gl.uniform4f(U.uBurn, 0, 0, 0, 0); }
+          if (fall !== (P.fall || 0)) { fall = P.fall || 0; gl.uniform3f(U.uFall, P.Hw || 34, fall, 1.7); }
           if (U.uHoleAll && hole !== !!P.holeAll) { hole = !!P.holeAll; gl.uniform1f(U.uHoleAll, hole ? 1 : 0); }
           if (P.ground && !FM) {
             // Sadece ekrandan geçen satırları ve sütun şeritlerini gönder. Yüksek bir tepe kameraya göre
@@ -1898,7 +1945,7 @@ void main(){
           P.mesh.draw();
           draws++;
         }
-        gl.uniform1f(U.uCutOn, 0);
+        gl.uniform1f(U.uCutOn, 0); if (burn) gl.uniform4f(U.uBurn, 0, 0, 0, 0); if (fall) gl.uniform3f(U.uFall, 0, 0, 0);
         if (U.uHoleAll) gl.uniform1f(U.uHoleAll, 0);
         gl.uniform1i(U.uAnimated, 1);
         for (let i = what & 2 ? 0 : actors.length; i < actors.length; i++) {

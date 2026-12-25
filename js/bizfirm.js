@@ -95,6 +95,7 @@ const FirmSystems = {
       const b = this.bizBuilding(z);
       if (b && this.hour >= 9 && this.hour < 20 && dist2(b.door.x, b.door.y, P.x, P.y) < 420 * 420) { near = z; break; }
     }
+    const party = this.partyBand(); if (party) near = this._band && this._band.z && this._band.z.id === party.id ? this._band.z : party;   // düğün ve panayır (js/ceremony.js)
     const B = this._band || (this._band = { z: null, L: [], next: 0 });
     if (B.z !== near) { for (const e of B.L) if (!e.dead && !e.remove) { if (this.onScreen(e.x, e.y, 20)) { e.state = 'idle'; e.home = { x: e.x, y: e.y, r: 200 }; e.keepTown = false; e.band = undefined; } else e.remove = true; } B.L = []; B.z = near; if (near) this.bandCome(near, B); }
     if (!near) return;
@@ -115,9 +116,9 @@ const FirmSystems = {
     });
   },
   bandCome(z, B) {
-    const b = this.bizBuilding(z), W = this.world, D = b.door;
+    const b = z.party ? z.b : this.bizBuilding(z), W = this.world, D = b.door;
     for (const [k, dx, dy] of [['horn', -34, 16], ['drum', -52, 20], ['fiddle', 36, 16]]) {
-      let x = D.x + dx, y = D.y + dy, ok = false;
+      const q = z.at ? [z.at[0] + dx * 0.6, z.at[1]] : z.party ? this.frontAt(b, dx < 0 ? dx - 12 : dx + 14, (z.z || 40) - 18) : [D.x + dx, D.y + dy]; let x = q[0], y = q[1], ok = false;
       for (let i = 0; i < 6 && !ok; i++) { ok = !W.blocked(x, y, 5) && !W.buildingAtPx(x, y); if (!ok) { y += 5; } }
       if (!ok) continue;
       const n = new NPC(x, y, 'town', { look: Object.assign(randomLook('m'), { hat: 'flat', hatCol: '#7a221c', coat: '#8a2a22' }), money: rnd(0.1, 0.6), state: 'static', home: { x, y, r: 4 } });
@@ -287,7 +288,7 @@ const FirmSystems = {
       if (this.biz.some(z => !z.site && !z.fin && this.bizTakes(z, n.g))) UI.feed(Tr`📈 Piyasa: ${n.t}`);
     }
     if (F.fair && F.fair.until <= this.bday) F.fair = null;
-    if (!F.fair && chance(0.05)) { const T_ = this.world.towns.filter(t => this.visited.has(t.id)); if (T_.length) { const t = pick(T_); F.fair = { t: t.id, until: this.bday + 2 }; this.ecoLog('panayir', t); if (this.biz.some(z => z.town === t.id)) UI.toast(Tr('Panayır'), Tr`${t.n} kasabasında iki gün panayır var.`, 'biz'); } }
+    if (!F.fair && chance(0.08)) { const T_ = this.world.towns.filter(t => this.visited.has(t.id)); if (T_.length) { const t = pick(T_); F.fair = { t: t.id, until: this.bday + 2 }; this.ecoLog('panayir', t); this.rumAdd('fair', { t, n: { u: F.fair.until } }); if (this.biz.some(z => z.town === t.id)) UI.toast(Tr('Panayır'), Tr`${t.n} kasabasında iki gün panayır var.`, 'biz'); } }
   },
 
   /* ---------------- sözleşmeler ---------------- */
@@ -364,7 +365,7 @@ const FirmSystems = {
       else { F.loan.left = bizR2(F.loan.left * 1.02); if (++F.loan.miss >= 5) this.loanSeize(); else UI.feed(Tr`🏦 Kredi taksiti ödenemedi (${F.loan.miss}/5).`, 'warn'); }
     }
     // yıl dönümü: vergi defteri kesilir; üç gün içinde ödenmezse cezası biner
-    if (d % this.dpy === 0 && F.tax > 0.5) { F.due = bizR2(F.due + F.tax); F.tax = 0; F.dueT = d + 3; if (this.bank >= F.due) { this.bank -= F.due; UI.feed(Tr`🧾 Yıllık işletme vergisi hesabından ödendi: ${fmtMoney(F.due)}.`); F.due = 0; } else UI.toast(Tr('Vergi Zamanı'), Tr`${fmtMoney(F.due)} işletme vergin var. Üç gün içinde öde.`, 'biz'); }
+    if (this.yearDay(d) === 0 && F.tax > 0.5) { F.due = bizR2(F.due + F.tax); F.tax = 0; F.dueT = d + 3; if (this.bank >= F.due) { this.bank -= F.due; UI.feed(Tr`🧾 Yıllık işletme vergisi hesabından ödendi: ${fmtMoney(F.due)}.`); F.due = 0; } else UI.toast(Tr('Vergi Zamanı'), Tr`${fmtMoney(F.due)} işletme vergin var. Üç gün içinde öde.`, 'biz'); }
     else if (F.due && d >= F.dueT) { F.due = bizR2(F.due * 1.15); F.dueT = d + 3; this.addHonor(-1); UI.feed(Tr`🧾 Ödenmeyen vergiye ceza bindi: ${fmtMoney(F.due)}.`, 'warn'); }
     let net = -this.haulWages(); for (const z of this.biz) if (!z.site && !z.fin) net += z.last || 0;   // bankanın kârını bankDaily ekler (js/tycoon.js)
     if (this.biz.some(z => !z.site)) { F.hist.push({ d: d - 1, n: bizR2(net) }); if (F.hist.length > 60) F.hist.shift(); }

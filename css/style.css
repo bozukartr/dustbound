@@ -174,6 +174,9 @@ body.modal-open #hud > :not(#toasts):not(#feed) { opacity: 0.0; }
 #hud-witness .wt-t .ic { width: 18px; height: 18px; vertical-align: -4px; margin-right: 4px; }
 #hud-witness .wt-bar { height: 4px; margin-top: 4px; background: rgba(0, 0, 0, 0.45); }
 #hud-witness .wt-bar i { display: block; height: 100%; width: 0; margin-left: auto; background: #f0a030; }
+#hud-race { position: absolute; left: 50%; top: 15%; transform: translateX(-50%); text-align: center; pointer-events: none; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); }
+#hud-race b { display: block; font-family: var(--title, Rye), Rye, Georgia, serif; font-weight: normal; font-size: 34px; line-height: 1.1; color: #ffe9bf; }
+#hud-race span { font-family: var(--type); font-size: 15px; color: #efe6d2; }
 #hud-bounty { margin-top: 8px; font-family: var(--type); font-size: 13px; color: #e8a090; }
 /* Tehlike kartı: can götüren durumlar, bu gidişle ölüme kalan süre ve ne yapmalı */
 #hud-danger { margin: 12px 0 0 auto; width: 310px; padding: 8px 12px 9px; text-align: left; font-family: var(--type); font-size: 13px; line-height: 1.35; color: #efe6d2;
@@ -592,6 +595,7 @@ body.modal-open #modals { background: radial-gradient(ellipse at 50% 45%, rgba(1
 .biz-card .dim, .p-html .dim { opacity: 0.7; }
 .st-ok { color: #9fcf7a; } .st-mid { color: #e2b64a; } .st-low { color: #e0604a; }
 .jr-biz { width: 100%; border-collapse: collapse; } .jr-biz td, .jr-biz th { padding: 5px 8px; border-bottom: 1px solid rgba(239, 230, 210, 0.12); text-align: left; } .jr-biz th { opacity: 0.7; font-weight: normal; }
+.may-t { width: 100%; border-collapse: collapse; } .may-t td, .may-t th { padding: 5px 10px; border-bottom: 1px solid rgba(239, 230, 210, 0.12); text-align: left; } .may-t td:last-child { text-align: right; } .may-t th { font-family: var(--sc); font-weight: normal; color: var(--gold); padding-top: 10px; }
 .jr-dev-h { font-family: var(--sc); font-size: 18px; letter-spacing: 1px; color: var(--gold); margin: 2px 0 10px; }
 .jr-towns .dv-bar { height: 4px; width: 96px; margin-top: 4px; background: rgba(239, 230, 210, 0.12); } .jr-towns .dv-bar i { display: block; height: 100%; background: var(--gold); }
 .dv-up { color: #9fcf7a; } .dv-dn { color: #e0604a; } .dv-eq { color: var(--dim); } .dv-gh { color: var(--dim); font-style: italic; }

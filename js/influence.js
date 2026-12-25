@@ -272,8 +272,8 @@ const InfluenceSystems = {
     if (!this.infl) this.infInit();
     const I = this.infl;
     this.payDaily();
-    if (d !== undefined && d % this.dpy === 0) {
-      const y = START_YEAR + d / this.dpy;
+    if (d !== undefined && this.yearDay(d) === 0) {
+      const y = this.yearAt(d);
       for (const k in I.heat) { I.heat[k] *= 0.5; if (I.heat[k] < 0.5) delete I.heat[k]; }
       if (y === BRIBE.reformYear) this.ecoLog('islah', this.infTown());
     }
