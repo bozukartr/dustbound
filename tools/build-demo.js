@@ -14,7 +14,7 @@
    ========================================================== */
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'dist-demo'), ZIP = path.join(ROOT, 'dist-demo.zip');
-const DROP_JS = ['debug.js'];
+const DROP_JS = ['debugkit.js', 'debug.js'];
 const fail = (m) => { console.error('demo paketi: ' + m); process.exit(1); };
 
 /* ---- 1) kopya ---- */

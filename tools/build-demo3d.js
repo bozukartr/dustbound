@@ -17,7 +17,7 @@ const fs = require('fs'), path = require('path'), { execFileSync } = require('ch
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'dist-demo3d'), ZIP = path.join(ROOT, 'dist-demo3d.zip');
 const LAYER = ['demo.js'];   // demo3d/ altından pakete girer (3B çizimin kendisi js/ altında)
 const CORE3D = ['gl3d.js', 'models3d.js', 'fauna3d.js', 'bldlook.js', 'scene3d.js', 'equipment3d.js', 'physics3d.js', 'view3d.js'];
-const DROP_JS = ['debug.js'];
+const DROP_JS = ['debugkit.js', 'debug.js'];
 const fail = (m) => { console.error('3B test paketi: ' + m); process.exit(1); };
 
 /* ---- 1) kopya ---- */

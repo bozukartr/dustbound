@@ -1,15 +1,17 @@
 'use strict';
 /* ==========================================================
    FRONTIER'S END — hata ayıklama modu (Ctrl+Alt+C)
-   - Sağda sürüklenebilir, sekmeli bir panel: performans, oyuncu,
-     dünya, varlık oluşturma, görsel katmanlar, kasaba sakinleri, günlük.
+   - Aletler ve panel js/debugkit.js içindedir (arama, sabitler, Yenilikler,
+     sekmeler, küçülen gösterge). Burada: şifre, hileler, işlemler, canlı
+     değerler, darboğaz ölçümü, katmanlar. Telefonda FPS göstergesine
+     bir saniye basılı tutmak açar.
    - Katmanlar oyunun düşük çözünürlüklü tuvaline değil, ekranın üstündeki
      tam çözünürlüklü ayrı bir tuvale çizilir (yazılar net okunur).
    - Hile sayılan bir şey kullanılırsa o kayıtta başarımlar kapanır.
    ========================================================== */
 const Debug = {
   open: false,
-  tab: 'overview',
+  tab: 'pins',
   opt: {
     god: false, ammo: false, stamina: false, noclip: false, nolaw: false, speed: 1,
     timeScale: 1, freeze: false, clickTp: false,
@@ -88,14 +90,14 @@ const Debug = {
     if (!this.open && !this.unlocked) { this.askPin(); return; }
     this.open = !this.open;
     this.el.classList.toggle('hidden', !this.open);
-    if (this.open) { this.renderTab(); this.refresh(true); }
+    if (this.open) { this.place(); this.renderTab(); this.refresh(true); }
     else { Input.textFocus = false; }
     Audio_.ui('move');
   },
   /* ---------------- şifre ----------------
      Panel 4 haneli bir şifreyle açılır (oturum boyunca bir kez sorulur).
      Şifre kaynakta düz yazılmaz; yalnızca özeti tutulur. */
-  PIN_HASH: '13f5sou7',
+  PIN_HASH: '144crf48',
   pinHash(p) {
     const f = s => { let h = 0x811c9dc5; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h; };
     let h = 'fe-dbg:' + p;
@@ -198,7 +200,7 @@ const Debug = {
     if (!this.open) return;
     this._t = (this._t || 0) + 1;
     if (this._t % 6 === 0) this.refresh();
-    if (this._t % 3 === 0) this.drawGraph();
+    if (this._t % 4 === 0) this.drawGraph();
   },
 
   /* ---------------- yardımcılar ---------------- */
@@ -217,149 +219,6 @@ const Debug = {
     P.x = x; P.y = y; G.cam.x = x; G.cam.y = y;
     this.mark();
   },
-  fmt(v, d = 1) { return typeof v === 'number' ? v.toFixed(d) : v; },
-  esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); },
-
-  /* ---------------- panel ---------------- */
-  TABS() {
-    return [
-      ['overview', Tr('Genel'), 'gauge'], ['perf', Tr('Performans'), 'bolt'], ['player', Tr('Oyuncu'), 'user'], ['world', Tr('Dünya'), 'globe'], ['spawn', Tr('Oluştur'), 'plus'],
-      ['layers', Tr('Katmanlar'), 'layers'], ['town', Tr('Kasaba'), 'home'], ['log', Tr('Günlük'), 'list'],
-    ];
-  },
-  ICON: {
-    gauge: '<path d="M12 14l4-4M4.9 17a8 8 0 1 1 14.2 0"/><circle cx="12" cy="14" r="1.6"/>',
-    user: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.6 4-5.2 7-5.2s5.8 1.6 7 5.2"/>',
-    globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.2 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.2-3.8-8.5S9.4 5.9 12 3.5z"/>',
-    plus: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>',
-    layers: '<path d="M12 4l8.5 4.5L12 13 3.5 8.5z"/><path d="M3.5 12.5L12 17l8.5-4.5M3.5 16L12 20.5 20.5 16"/>',
-    home: '<path d="M4 11l8-6.5 8 6.5V20H4z"/><path d="M10 20v-5h4v5"/>',
-    bolt: '<path d="M13.5 3L5.5 13.5h5.5l-1 7.5 8-10.5h-5.5z"/>',
-    list: '<path d="M8 7h12M8 12h12M8 17h12"/><circle cx="4.5" cy="7" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="17" r="1"/>',
-    close: '<path d="M6 6l12 12M18 6L6 18"/>',
-    min: '<path d="M6 12h12"/>',
-  },
-  icon(n) { return `<svg viewBox="0 0 24 24" class="dbg-ic">${this.ICON[n]}</svg>`; },
-  build() {
-    const el = this.el = document.createElement('div');
-    el.id = 'dbg'; el.className = 'dbg hidden';
-    el.innerHTML = `
-      <div class="dbg-head" id="dbg-drag">
-        <div class="dbg-brand"><span class="dbg-dot"></span><b>DEBUG</b><span class="dbg-sub" id="dbg-sub"></span></div>
-        <div class="dbg-hbtn">
-          <span class="dbg-badge" id="dbg-badge" title="${Tr('Hata var')}"></span>
-          <button data-a="min" title="${Tr('Küçült')}">${this.icon('min')}</button>
-          <button data-a="close" title="${Tr('Kapat (Ctrl+Alt+C)')}">${this.icon('close')}</button>
-        </div>
-      </div>
-      <div class="dbg-kpis">
-        <div class="dbg-kpi"><span>FPS</span><b id="dbg-fps">–</b></div>
-        <div class="dbg-kpi"><span>${Tr('Kare')}</span><b id="dbg-ft">–</b></div>
-        <div class="dbg-kpi"><span>${Tr('Güncelleme')}</span><b id="dbg-upd">–</b></div>
-        <div class="dbg-kpi"><span>${Tr('Çizim')}</span><b id="dbg-ren">–</b></div>
-        <canvas id="dbg-graph" width="720" height="84"></canvas>
-      </div>
-      <nav class="dbg-tabs" id="dbg-tabs"></nav>
-      <div class="dbg-body" id="dbg-body"></div>
-      <div class="dbg-foot" id="dbg-foot"></div>`;
-    document.body.appendChild(el);
-    this.badge = el.querySelector('#dbg-badge');
-    this.ov = document.createElement('canvas');
-    this.ov.id = 'dbg-ov';
-    document.body.appendChild(this.ov);
-    // panel oyunun fare ve klavye girdisini yutmasın
-    for (const ev of ['mousedown', 'mouseup', 'click', 'wheel', 'contextmenu']) el.addEventListener(ev, e => e.stopPropagation());
-    el.addEventListener('focusin', e => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) Input.textFocus = true; });
-    el.addEventListener('focusout', () => { Input.textFocus = false; });
-    el.addEventListener('keydown', e => { if (e.code !== 'KeyC' || !e.ctrlKey) e.stopPropagation(); });
-    el.addEventListener('click', e => this.onClick(e));
-    el.addEventListener('input', e => this.onInput(e));
-    el.addEventListener('change', e => this.onInput(e));
-    // sürükleme
-    const hd = el.querySelector('#dbg-drag');
-    hd.addEventListener('pointerdown', e => {
-      if (e.target.closest('button')) return;
-      const r = el.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
-      hd.setPointerCapture(e.pointerId);
-      const mvh = ev => { el.style.left = clamp(ev.clientX - ox, 0, innerWidth - 120) + 'px'; el.style.top = clamp(ev.clientY - oy, 0, innerHeight - 40) + 'px'; el.style.right = 'auto'; };
-      const up = () => { hd.removeEventListener('pointermove', mvh); hd.removeEventListener('pointerup', up); };
-      hd.addEventListener('pointermove', mvh); hd.addEventListener('pointerup', up);
-    });
-  },
-  renderTabs() {
-    this.el.querySelector('#dbg-tabs').innerHTML = this.TABS().map(([id, n, ic]) => `<button class="dbg-tab ${this.tab === id ? 'on' : ''}" data-tab="${id}" title="${n}">${this.icon(ic)}<span>${n}</span></button>`).join('');
-  },
-
-  /* ---- küçük arayüz yapı taşları ---- */
-  sec(title, body, extra = '') { return `<section class="dbg-sec"><header>${title}${extra}</header>${body}</section>`; },
-  rows(list) { return `<div class="dbg-rows">${list.map(([k, id]) => `<div class="dbg-r"><span>${k}</span><b id="dbg-v-${id}">–</b></div>`).join('')}</div>`; },
-  tog(key, label, hint = '') { return `<label class="dbg-tog"><input type="checkbox" data-opt="${key}" ${this.opt[key] ? 'checked' : ''}><i></i><span>${label}${hint ? `<small>${hint}</small>` : ''}</span></label>`; },
-  slider(key, label, min, max, step, val, unit = '') { return `<div class="dbg-sl"><div class="dbg-slh"><span>${label}</span><b id="dbg-sv-${key}">${val}${unit}</b></div><input type="range" data-sl="${key}" data-unit="${unit}" min="${min}" max="${max}" step="${step}" value="${val}"></div>`; },
-  btn(label, act, cls = '') { return `<button class="dbg-btn ${cls}" data-act="${act}">${label}</button>`; },
-  btns(list) { return `<div class="dbg-btns">${list.join('')}</div>`; },
-  sel(id, options, val) { return `<select class="dbg-in" id="${id}">${options.map(([v, n]) => `<option value="${v}" ${v === val ? 'selected' : ''}>${this.esc(n)}</option>`).join('')}</select>`; },
-
-  renderTab() {
-    this.renderTabs();
-    const b = this.el.querySelector('#dbg-body');
-    const P = G.player, W = G.world, o = this.opt;
-    let h = '';
-    switch (this.tab) {
-      case 'overview':
-        h += this.sec(Tr('Konum'), this.rows([[Tr('Piksel'), 'px'], [Tr('Karo / chunk'), 'tile'], [Tr('Zemin'), 'ground'], [Tr('Bölge'), 'region'], [Tr('Kasaba / bina'), 'place']]));
-        h += this.sec(Tr('Zaman ve hava'), this.rows([[Tr('Saat'), 'time'], [Tr('Tarih'), 'date'], [Tr('Hava'), 'weather'], [Tr('Sıcaklık'), 'temp']]));
-        h += this.sec(Tr('Varlıklar'), this.rows([[Tr('Toplam'), 'ents'], ['NPC', 'npcs'], [Tr('Hayvan / at'), 'animals'], [Tr('Araba / diğer'), 'other'], [Tr('Parçacık / mermi'), 'parts'], [Tr('Chunk önbelleği'), 'chunks']]));
-        h += this.sec(Tr('Kanun ve onur'), this.rows([[Tr('Aranma'), 'law'], [Tr('Tanıklar'), 'wit'], [Tr('Onur'), 'honor']]));
-        h += this.sec(Tr('Oturum'), this.rows([[Tr('Dünya tohumu'), 'seed'], [Tr('Bellek'), 'mem'], [Tr('Başarımlar'), 'ach']]) + this.btns([this.btn(Tr('Kaydet'), 'save'), this.btn(Tr('Kaydı yükle'), 'load', 'ghost')]));
-        break;
-      case 'perf':
-        if (GFX.OLD || G.hy) h += this.sec(Tr('Melez çizimin işlemci dökümü'), this.rows(this.SEGS().map(([k, n], i) => [n, 'sg' + i])) + this.rows([[Tr('Yükseklik tamponu: çizim / yama'), 'sgfg']]));
-        h += this.sec(Tr('Darboğaz ölçümü'), `<p class="dbg-note">${Tr('Çizim aşamaları sırayla kapatılıp kare süresi ölçülür (yarım dakika kadar). Kapatınca kare belirgin kısalan aşama pahalıdır. Ölçüm sürerken yerinde dur; görüntü yer yer bozulabilir.')}</p>` + this.btns([this.btn(Tr('Ölç'), 'bench', 'pri'), this.btn(Tr('Kopyala'), 'benchCopy', 'ghost')]) + `<div class="dbg-bench" id="dbg-bench">${this.benchHtml || this.esc(this.benchTxt || '')}</div>`);
-        break;
-      case 'player':
-        h += this.sec(Tr('Hileler'), this.tog('god', Tr('Ölümsüzlük'), Tr('Hasar almazsın')) + this.tog('ammo', Tr('Sınırsız mermi')) + this.tog('stamina', Tr('Sınırsız dayanıklılık ve odak'), Tr('Binek dahil')) + this.tog('noclip', Tr('Duvarlardan geç'), Tr('Çarpışma kapalı')) + this.tog('nolaw', Tr('Kanun görmez'), Tr('Suçlar kaydedilmez, aranma sıfırlanır')) + this.slider('speed', Tr('Hareket hızı'), 0.5, 5, 0.25, o.speed, '×'));
-        h += this.sec(Tr('Durum'), this.btns([this.btn(Tr('Canı doldur'), 'heal'), this.btn(Tr('İhtiyaçları doldur'), 'needs'), this.btn(Tr('Temizlen'), 'clean')]) + this.btns([this.btn('+$1', 'money1'), this.btn('+$10', 'money10'), this.btn('+$100', 'money100'), this.btn('+$1000', 'money1000')]) + this.slider('honor', Tr('Onur'), -100, 100, 1, Math.round(G.honor)));
-        h += this.sec(Tr('Donanım'), this.btns([this.btn(Tr('Bütün silahlar'), 'weapons'), this.btn(Tr('Mermileri doldur'), 'refill'), this.btn(Tr('Yetenekler 10'), 'skills')]) +
-          `<div class="dbg-line">${this.sel('dbg-item', Object.keys(ITEMS).map(id => [id, ITEMS[id].n]).sort((a, b) => a[1].localeCompare(b[1])), 'bread')}<input class="dbg-in num" id="dbg-qty" type="number" min="1" max="99" value="1">${this.btn(Tr('Ver'), 'give', 'pri')}</div>`);
-        h += this.sec(Tr('At'), this.btns([this.btn(Tr('Atı yanına getir'), 'horseHere'), this.btn(Tr('Atı iyileştir'), 'horseHeal'), this.btn(Tr('Bağ en yüksek'), 'horseBond')]));
-        h += this.sec(Tr('Kanun'), this.btns([this.btn(Tr('Aranmayı temizle'), 'clearLaw'), this.btn(Tr('+$10 ödül'), 'addBounty', 'ghost')]));
-        break;
-      case 'world':
-        h += this.sec(Tr('Zaman'), this.slider('hour', Tr('Saat'), 0, 23.75, 0.25, +(G.hour).toFixed(2), '') + this.btns([this.btn('+1 ' + Tr('saat'), 'h1'), this.btn('+6 ' + Tr('saat'), 'h6'), this.btn('+1 ' + Tr('gün'), 'd1'), this.btn(Tr('Sonraki mevsim'), 'season'), this.btn(Tr('+1 yıl'), 'y1'), this.btn(Tr('+10 yıl'), 'y10')]) + this.slider('timeScale', Tr('Oyun hızı'), 0.25, 8, 0.25, o.timeScale, '×') + this.tog('freeze', Tr('Saati dondur')));
-        h += this.sec(Tr('Hava'), `<div class="dbg-seg" id="dbg-wx">${[['clear', Tr('Açık hava')], ['cloudy', Tr('Bulutlu')], ['rain', Tr('Yağmurlu')], ['storm', Tr('Fırtınalı')], ['fog', Tr('Sisli')]].map(([k, n]) => `<button data-wx="${k}" class="${G.weather.type === k ? 'on' : ''}">${n}</button>`).join('')}</div>`);
-        h += this.sec(Tr('Harita'), this.btns([this.btn(Tr('Haritayı aç'), 'reveal'), this.btn(Tr('Bütün yerleri keşfet'), 'discover'), this.btn(Tr('Kasabaları ziyaret et'), 'visit')]));
-        h += this.sec(Tr('Işınlan'), `<div class="dbg-line">${this.sel('dbg-tp', [...W.towns.map(t => ['t:' + t.id, '🏠 ' + t.n]), ...W.pois.filter(p => p.n).map(p => ['p:' + p.id, '• ' + p.n])], '')}${this.btn(Tr('Git'), 'tp', 'pri')}</div>` + this.btns([this.btn(Tr('Hedef noktaya'), 'tpWaypoint'), this.btn(Tr('Atın yanına'), 'tpHorse', 'ghost')]) + this.tog('clickTp', Tr('Alt + tık ile ışınlan'), Tr('Ekranda tıkladığın yere')));
-        break;
-      case 'spawn':
-        h += this.sec(Tr('İnsan'), `<div class="dbg-line">${this.sel('dbg-npc', [['town', Tr('Kasabalı')], ['traveler', Tr('Gezgin')], ['rider', Tr('Atlı gezgin')], ['bandit', Tr('Haydut (düşman)')], ['banditR', Tr('Atlı haydut')], ['law', Tr('Kanun adamı')], ['lawR', Tr('Atlı kanun adamı')]], 'bandit')}${this.btn(Tr('Oluştur'), 'spawnNpc', 'pri')}${this.btn(Tr('Ödül avcıları'), 'hunters')}</div>`);
-        h += this.sec(Tr('Hayvan'), `<div class="dbg-line">${this.sel('dbg-ani', Object.keys(ANIMALS).map(k => [k, ANIMALS[k].n]), 'deer')}<input class="dbg-in num" id="dbg-anin" type="number" min="1" max="12" value="1">${this.btn(Tr('Oluştur'), 'spawnAni', 'pri')}</div>`);
-        h += this.sec(Tr('Araç ve binek'), this.btns([this.btn(Tr('Yük arabası'), 'wagon'), this.btn(Tr('Posta arabası'), 'stage'), this.btn(Tr('Sahipsiz at'), 'horse')]));
-        h += this.sec(Tr('Temizle'), this.btns([this.btn(Tr('Düşmanları öldür'), 'killHostile', 'warn'), this.btn(Tr('Cesetleri kaldır'), 'clearDead', 'ghost'), this.btn(Tr('Yakındaki hayvanları sil'), 'clearAni', 'ghost')]));
-        break;
-      case 'layers':
-        h += this.sec(Tr('Dünya katmanları'), this.tog('ovHit', Tr('Çarpışma çemberleri'), Tr('Varlık türüne göre renkli')) + this.tog('ovSolid', Tr('Engel karoları'), Tr('Duvar, kapı, iç duvar')) + this.tog('ovChunks', Tr('Chunk ve karo ızgarası')));
-        h += this.sec(Tr('Yapay zekâ'), this.tog('ovLabels', Tr('NPC etiketleri'), Tr('Ad, durum, plan, can')) + this.tog('ovRoutes', Tr('Sakin rotaları'), Tr('A* yolu ve hedef')) + this.tog('ovCombat', Tr('Çatışma ve yol bulma'), Tr('Rota, son görülen yer, görüş konisi, şüphe, arama noktaları, mermi')) + this.tog('ovWagons', Tr('Araba rotaları'), Tr('Yol noktası ve çeki')) + this.tog('ovLaw', Tr('Kanun ve tanıklar'), Tr('Arama alanı, tanık hedefleri')));
-        h += this.sec(Tr('Oyuncu'), this.tog('ovAim', Tr('Nişan ve etkileşim'), Tr('Nişan konisi, kilit, etkileşim hedefi')) + this.tog('hideHud', Tr('Arayüzü gizle'), Tr('Ekran görüntüsü için')));
-        break;
-      case 'town': {
-        const cur = W.townAt(P.x, P.y, 40) || G.nearestTown(P.x, P.y);
-        const sel = this.townSel || cur.id;
-        h += `<div class="dbg-line">${this.sel('dbg-town', W.towns.map(t => [t.id, t.n + (t.spawned ? ' ●' : '')]), sel)}${this.btn(Tr('Yeniden yükle'), 'townReload', 'ghost')}</div>`;
-        h += this.sec(Tr('Nüfus'), this.rows([[Tr('Sakin'), 'tpop'], [Tr('Dışarıda'), 'tout'], [Tr('İçeride'), 'tin'], [Tr('Kasaba dışında / ölü'), 'taway']]) + this.btns([this.btn(Tr('Herkes sevsin'), 'loveTown'), this.btn(Tr('Hafızayı sıfırla'), 'forget', 'ghost')]));
-        h += this.sec(Tr('Gelişim'), this.rows([[Tr('Basamak'), 'dtier'], [Tr('Türü'), 'dkind'], [Tr('Yıllık gelişim'), 'dgrow'], [Tr('Bu yıl'), 'dyr'], [Tr('Kader'), 'dfate'], [Tr('Görünür'), 'dphys']]));
-        h += `<div class="dbg-table" id="dbg-res"></div>`;
-        break;
-      }
-      case 'log':
-        h += `<div class="dbg-seg sm" id="dbg-lf">${[['all', Tr('Tümü')], ['error', Tr('Hatalar')], ['warn', Tr('Uyarılar')], ['game', Tr('Oyun')]].map(([k, n]) => `<button data-lf="${k}" class="${this.logFilter === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
-        h += `<div class="dbg-log" id="dbg-log"></div>` + this.btns([this.btn(Tr('Temizle'), 'logClear', 'ghost'), this.btn(Tr('Kopyala'), 'logCopy', 'ghost')]);
-        this.badge.classList.remove('on');
-        break;
-    }
-    b.innerHTML = h;
-    this.refresh(true);
-  },
-
   /* ---- canlı değerler ---- */
   set(id, v) { const e = this.el.querySelector('#dbg-v-' + id); if (e && e._v !== v) { e._v = v; e.innerHTML = v; } },
   refresh(force) {
@@ -370,11 +229,10 @@ const Debug = {
     const avg = n ? sum / n : 16.7;
     const q = (id, v, cls) => { const e = this.el.querySelector(id); if (e) { e.textContent = v; e.className = cls || ''; } };
     q('#dbg-fps', Math.round(1000 / avg), avg > 33 ? 'bad' : avg > 20 ? 'mid' : 'good');
-    q('#dbg-ft', avg.toFixed(1) + ' ms', worst > 50 ? 'mid' : '');
-    q('#dbg-upd', p.upd.toFixed(2) + ' ms');
-    q('#dbg-ren', p.ren.toFixed(2) + ' ms');
-    this.el.querySelector('#dbg-sub').textContent = `${G.timeStr()} • ${Tr('Gün')} ${G.day + 1}`;
-    this.el.querySelector('#dbg-foot').innerHTML = G.debugUsed ? `<span class="warn">●</span> ${Tr('Bu kayıtta hile kullanıldı: başarımlar kapalı.')}` : `<span>●</span> ${Tr('Bilgi ve katmanlar kaydı etkilemez.')} <kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>C</kbd>`;
+    q('#dbg-ft', avg.toFixed(1) + ' ms', 'dk-ms');
+    this.el.querySelector('#dbg-sub').textContent = G.timeStr(); this.foot(); if (this.min) return;
+    for (const r of this.el.querySelectorAll('[data-sl]')) { if (document.activeElement === r) continue; const x = this.tool(r.dataset.sl), v = x.get(); if (+r.value !== v) r.value = v; const b = r.parentNode.querySelector('b'), t = x.txt ? x.txt() : v + x.u; if (b.textContent !== t) b.textContent = t; }
+    if (this.q) return;
     switch (this.tab) {
       case 'overview': {
         const tx = P.x >> 4, ty = P.y >> 4, t = W.townAt(P.x, P.y, 20), env = G.envCache || {};
@@ -383,7 +241,6 @@ const Debug = {
         this.set('ground', `${W.biomeAt(P.x, P.y)} <i>${Tr('yükselti')} ${W.elev[ty * WW + tx]}</i>`);
         this.set('region', W.regionAt(P.x, P.y));
         this.set('place', (t ? t.n : '—') + (G.insideB ? ` <i>/ ${G.insideB.name}</i>` : ''));
-        this.set('time', `${G.timeStr()} <i>${G.isNight ? Tr('gece') : Tr('gündüz')}</i>`);
         this.set('date', `${G.dateStr()} <i>• ${G.age} ${Tr('yaş')}</i>`);
         const wn = { clear: Tr('Açık hava'), cloudy: Tr('Bulutlu'), rain: Tr('Yağmurlu'), storm: Tr('Fırtınalı'), fog: Tr('Sisli') }[G.weather.type] || G.weather.type;
         this.set('weather', `${wn} <i>i ${G.weather.i.toFixed(2)} • ${Tr('yağmur')} ${(env.rain || 0).toFixed(2)}</i>`);
@@ -399,23 +256,13 @@ const Debug = {
         this.set('law', `${'★'.repeat(G.law.level)}${'☆'.repeat(5 - G.law.level)} <i>${fmtMoney(G.law.bounty)}</i>`);
         this.set('wit', G.reports.filter(r => !r.done).reduce((a, r) => a + r.ws.length, 0));
         this.set('honor', Math.round(G.honor));
-        this.set('seed', G.seed);
+        this.set('ver', `${GAME_VERSION} <i>${G.difficulty}</i>`); this.set('seed', G.seed);
         this.set('mem', performance.memory ? `${(performance.memory.usedJSHeapSize / 1048576).toFixed(0)} MB` : '—');
         this.set('ach', G.debugUsed ? `<span class="warn">${Tr('kapalı')}</span>` : `${Object.keys(G.achieved).length} / ${ACHIEVEMENTS.length}`);
         break;
       }
-      case 'player': {
-        const s = this.el.querySelector('[data-sl="honor"]');
-        if (s && document.activeElement !== s) { s.value = Math.round(G.honor); this.el.querySelector('#dbg-sv-honor').textContent = Math.round(G.honor); }
-        break;
-      }
-      case 'world': {
-        const s = this.el.querySelector('[data-sl="hour"]');
-        if (s && document.activeElement !== s) { s.value = G.hour.toFixed(2); this.el.querySelector('#dbg-sv-hour').textContent = G.timeStr(); }
-        this.el.querySelectorAll('#dbg-wx button').forEach(b => b.classList.toggle('on', b.dataset.wx === G.weather.type));
-        break;
-      }
       case 'perf': {
+        this.set('pavg', `${avg.toFixed(1)} <i>/ ${worst.toFixed(1)} ms</i>`); this.set('pupd', p.upd.toFixed(2) + ' ms'); this.set('pren', p.ren.toFixed(2) + ' ms');
         const sg = this.segs();
         this.SEGS().forEach(([k], i) => this.set('sg' + i, sg ? sg[k].toFixed(2) + ' ms' : '—'));
         this.set('sgfg', typeof HY !== 'undefined' && G.hy ? `${HY.stat.fg} / ${HY.stat.fgp}` : '—');
@@ -466,60 +313,19 @@ const Debug = {
     L.innerHTML = list.length ? list.map(l => `<div class="dbg-ll ${l.kind}"><time>${l.t}</time><span>${this.esc(l.msg)}</span></div>`).join('') : `<div class="dbg-empty">${Tr('Kayıt yok')}</div>`;
     L.scrollTop = L.scrollHeight;
   },
-  drawGraph() {
-    const c = this.el.querySelector('#dbg-graph');
-    if (!c) return;
-    const x = c.getContext('2d'), w = c.width, h = c.height, p = this.perf, N = p.frames.length;
+  /* başlıktaki küçük çizgi her zaman; Performans sekmesinde büyük grafik */
+  drawGraph() { this.graph(this.el.querySelector('#dbg-spark'), 0); const g = this.tab === 'perf' && !this.min && this.el.querySelector('#dbg-graph'); if (g) this.graph(g, 1); },
+  graph(c, big) {
+    const x = c.getContext('2d'), w = c.width, h = c.height, p = this.perf, N = big ? p.frames.length : 60, F = p.frames.length, at = (k) => p.frames[(p.fi + F - N + k) % F], y = ms => h - Math.min(1, ms / 50) * (h - 6) - 3;
     x.clearRect(0, 0, w, h);
-    const y = ms => h - Math.min(1, ms / 50) * (h - 6) - 3;
-    x.strokeStyle = 'rgba(255,255,255,0.08)'; x.lineWidth = 2;
-    for (const ms of [16.7, 33.3]) { x.beginPath(); x.moveTo(0, y(ms)); x.lineTo(w, y(ms)); x.stroke(); }
-    x.fillStyle = 'rgba(255,255,255,0.28)'; x.font = '18px ui-monospace, monospace'; x.fillText('60', 6, y(16.7) - 5); x.fillText('30', 6, y(33.3) - 5);
-    const grad = x.createLinearGradient(0, 0, 0, h); grad.addColorStop(0, 'rgba(245,165,36,0.35)'); grad.addColorStop(1, 'rgba(245,165,36,0)');
-    x.beginPath(); x.moveTo(0, h);
-    for (let k = 0; k < N; k++) x.lineTo(k / (N - 1) * w, y(p.frames[(p.fi + k) % N]));
-    x.lineTo(w, h); x.closePath(); x.fillStyle = grad; x.fill();
-    x.beginPath();
-    for (let k = 0; k < N; k++) { const v = p.frames[(p.fi + k) % N]; k ? x.lineTo(k / (N - 1) * w, y(v)) : x.moveTo(0, y(v)); }
-    x.strokeStyle = '#f5a524'; x.lineWidth = 2.5; x.stroke();
+    if (big) { x.strokeStyle = 'rgba(255,255,255,0.08)'; x.lineWidth = 2; x.fillStyle = 'rgba(255,255,255,0.35)'; x.font = '18px ui-monospace, monospace'; for (const [ms, t] of [[16.7, '60'], [33.3, '30']]) { x.beginPath(); x.moveTo(0, y(ms)); x.lineTo(w, y(ms)); x.stroke(); x.fillText(t, w - 26, y(ms) - 5); } }
+    x.beginPath(); for (let k = 0; k < N; k++) { const v = at(k); k ? x.lineTo(k / (N - 1) * w, y(v)) : x.moveTo(0, y(v)); } x.strokeStyle = '#e8b04b'; x.lineWidth = big ? 2.5 : 3; x.lineJoin = 'round'; x.stroke();
   },
 
-  /* ---------------- olaylar ---------------- */
-  onClick(e) {
-    const t = e.target.closest('button,[data-res]');
-    if (!t) return;
-    if (t.tagName === 'BUTTON') t.blur();
-    if (t.dataset.a === 'close') return this.toggle();
-    if (t.dataset.a === 'min') { this.el.classList.toggle('min'); return; }
-    if (t.dataset.tab) { this.tab = t.dataset.tab; this.renderTab(); return; }
-    if (t.dataset.wx) return this.setWeather(t.dataset.wx);
-    if (t.dataset.lf) { this.logFilter = t.dataset.lf; this.renderTab(); return; }
-    if (t.dataset.res !== undefined) {
-      const tw = G.world.towns.find(x => x.id === this.el.querySelector('#dbg-town').value), r = G.residents(tw)[+t.dataset.res];
-      if (r && r.ent) this.teleport(r.ent.x + 14, r.ent.y + 10);
-      else if (r && r.inside && r.inside.door) this.teleport(r.inside.door.x, r.inside.door.y + 14);
-      return;
-    }
-    if (t.dataset.act) this.act(t.dataset.act);
-  },
-  onInput(e) {
-    const t = e.target;
-    if (t.dataset.opt) {
-      this.opt[t.dataset.opt] = t.checked;
-      if (t.dataset.opt === 'hideHud') document.body.classList.toggle('dbg-nohud', t.checked);
-      if (['god', 'ammo', 'stamina', 'noclip', 'nolaw', 'clickTp'].includes(t.dataset.opt) && t.checked) this.mark();
-      if (t.dataset.opt === 'god' && !t.checked) G.godMode = false;
-      return;
-    }
-    if (t.dataset.sl) {
-      const k = t.dataset.sl, v = +t.value, lab = this.el.querySelector('#dbg-sv-' + k);
-      if (k === 'hour') { G.clock = G.day * 1440 + v * 60; if (lab) lab.textContent = G.timeStr(); this.mark(); return; }
-      if (k === 'honor') { G.honor = v; if (lab) lab.textContent = v; this.mark(); return; }
-      this.opt[k] = v; if (lab) lab.textContent = v + (t.dataset.unit || '');
-      if (k === 'speed' && v !== 1) this.mark();
-      return;
-    }
-    if (t.id === 'dbg-town' && e.type === 'change') { this.townSel = t.value; this.refreshTown(true); }
+  /* ---------------- işlemler ---------------- */
+  tpTo(v) {
+    const W = G.world, k = v.slice(0, 1), id = v.slice(2);
+    if (k === 't') { const t = W.towns.find(x => x.id === id); this.teleport(t.spawn.x, t.spawn.y); } else { const p = W.pois.find(x => String(x.id) === id); if (p) this.teleport(p.x, p.y + 30); }
   },
   setWeather(type) {
     const W = G.weather;
@@ -552,7 +358,6 @@ const Debug = {
       case 'weapons': for (const w of Object.keys(WEAPONS)) if (w !== 'fists' && !WEAPONS[w].throw) P.giveWeapon(w, true); this.act('refill'); this.mark(); break;
       case 'refill': for (const k of Object.keys(AMMO)) P.ammo[k] = AMMO[k].max; for (const w of P.weapons) if (WEAPONS[w].clip) P.clip[w] = WEAPONS[w].clip; this.mark(); break;
       case 'skills': for (const k in G.skills) G.skills[k].lv = 10; this.mark(); break;
-      case 'give': { const id = this.el.querySelector('#dbg-item').value, n = clamp(+this.el.querySelector('#dbg-qty').value || 1, 1, 99); P.addItem(id, n); this.mark(); break; }
       case 'horseHere': { const h = G.horse; if (h && !h.dead && !h.rider) { h.x = P.x + 18; h.y = P.y; h.state = 'idle'; h.spd = 0; } break; }
       case 'horseHeal': { const h = G.horse; if (h) { h.dead = false; h.hp = h.maxHp; h.sta = h.maxSta; } this.mark(); break; }
       case 'horseBond': { const h = G.horse; if (h) h.bond = 400; this.mark(); break; }
@@ -567,16 +372,8 @@ const Debug = {
       case 'reveal': G.reveal.fill(1); G.rebuildFog(); this.mark(); break;
       case 'discover': for (const p of W.pois) G.discovered.add(p.id); this.mark(); break;
       case 'visit': for (const t of W.towns) G.visited.add(t.id); this.mark(); break;
-      case 'tp': {
-        const v = this.el.querySelector('#dbg-tp').value, [k, id] = [v.slice(0, 1), v.slice(2)];
-        if (k === 't') { const t = W.towns.find(x => x.id === id); this.teleport(t.spawn.x, t.spawn.y); }
-        else { const p = W.pois.find(x => String(x.id) === id); if (p) this.teleport(p.x, p.y + 30); }
-        break;
-      }
       case 'tpWaypoint': if (G.waypoint) this.teleport(G.waypoint.x, G.waypoint.y); else UI.feed(Tr('Haritada hedef işaretli değil.'), 'warn'); break;
       case 'tpHorse': if (G.horse && !G.horse.dead) this.teleport(G.horse.x + 16, G.horse.y); break;
-      case 'spawnNpc': this.spawnNpc(this.el.querySelector('#dbg-npc').value); break;
-      case 'spawnAni': { const type = this.el.querySelector('#dbg-ani').value, n = clamp(+this.el.querySelector('#dbg-anin').value || 1, 1, 12); const [x, y] = this.ahead(60); for (let k = 0; k < n; k++) G.addEnt(new Animal(x + rnd(-20, 20), y + rnd(-20, 20), type)); break; }
       case 'wagon': case 'stage': {
         // oyuncuya en yakın yol noktasına
         let best = null, bd = 1e12;
@@ -837,4 +634,5 @@ const Debug = {
     c.fillStyle = col; c.textAlign = 'center'; c.fillText(text, x, y + 0.5); c.textAlign = 'left';
   },
 };
+Object.assign(Debug, DebugKit);
 Debug.install();

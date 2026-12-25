@@ -247,11 +247,22 @@ function build() {
   const unlocks = unlockTable(D, en);
   const SURV = constOf('js/systems.js', 'SURV');
   const MIN_PER_SEC = constOf('js/systems.js', 'MIN_PER_SEC');
+  const cents = (v) => v / 100;
   const c = {
     START_YEAR: D.START_YEAR, START_AGE: D.START_AGE, DEV_END_YEAR: D.DEV_END_YEAR, MIN_PER_SEC,
     TRUCE_SEC: constOf('js/systems.js', 'TRUCE_SEC'), HUNTER_MIN: constOf('js/hunters.js', 'HUNTER_MIN'),
     HORSE_CAP: constOf('js/carry.js', 'HORSE_CAP'), MAP_PINS: constOf('js/ui.js', 'MAP_PINS'),
     CLUB_ANTES: constOf('js/poker.js', 'CLUB_ANTES'), BILLIARD_BETS: constOf('js/billiards.js', 'BILLIARD_BETS'),
+    // oyun masaları (dolar): dart, salon bilardosu, Texas Hold'em'in büyük körü, yirmi birin fişleri ve en yüksek bahsi
+    DART_BETS: constOf('js/darts.js', 'DART_BETS'), BILLIARD_SALOON: constOf('js/billiards.js', 'BILLIARD_SALOON'),
+    HOLDEM: constOf('js/holdem.js', 'HOLDEM_BLINDS').map(cents), HOLDEM_CLUB: constOf('js/holdem.js', 'HOLDEM_CLUB').map(cents), POKER_ANTES: constOf('js/poker.js', 'POKER_ANTES').map(cents),
+    BJ_LIMITS: Object.fromEntries(Object.entries(constOf('js/blackjack.js', 'BJ_LIMITS')).map(([k, [chips, max]]) => [k, { min: cents(chips[0]), max: cents(max) }])),
+    // yaşayan kasaba: aileler, düğün ve cenaze, ricalar, panayır, yangın, belediye
+    KIN: pick(constOf('js/families.js', 'KIN'), ['WORK', 'WED', 'OLD', 'GRAY']), WED_GIFT: constOf('js/ceremony.js', 'CER').GIFT,
+    FAV: ((F) => ({ op: F.OP, off: Math.round(100 - F.DISC * 100) / 100, days: F.DAYS, h: F.H }))(constOf('js/favors.js', 'FAV')),
+    FAIR: pick(constOf('js/streetfair.js', 'FAIR'), ['RACES', 'FEE', 'PRIZE', 'CUP', 'MAX']),
+    TFIRE: pick(constOf('js/townfire.js', 'TFIRE'), ['GAP', 'H']),
+    MAYOR: pick(constOf('js/mayor.js', 'MAYOR'), ['TERM', 'CAMP', 'VOTE', 'RES', 'FEE', 'GIFT', 'FILL', 'LAW', 'SCHOOL']),
     MANSION_PRICE: D.MANSION_PRICE, CLUB_FEE: D.CLUB_FEE, CARRIAGE_PRICE: D.CARRIAGE_PRICE, CARRIAGE_WAGE: D.CARRIAGE_WAGE,
     WAGON_PRICE: D.WAGON_PRICE, WAGON_CAP: D.WAGON_CAP, CANTEEN_MAX: D.CANTEEN_MAX, BUILD_DAYS: D.BUILD_DAYS, CAR_PRICE: D.CAR_PRICE, CAR_YEAR: D.CAR_YEAR,
     SERVANTS: Object.fromEntries(Object.entries(D.SERVANTS).map(([k, s]) => [k, { n: nm(s.n), wage: s.wage }])),
