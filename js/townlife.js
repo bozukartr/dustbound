@@ -1222,6 +1222,7 @@ const TownLifeSystems = {
       if (plan.act === 'errand') plan = this.errandPlan(r) || { act: 'home', b: r.home };
       const key = planKeyOf(plan);
       if (e) {
+        if (e.nc || e.jail) continue;   // suç sahnesinde ya da hücreden çıkıyor
         if (e.staffOf) continue;   // tezgâhtaki esnaf: dükkân kapanınca townStaff çıkarır
         if (e.shopFor !== undefined) { this.lifeExtras(e, t); continue; }   // oyuncunun dükkânına çağrılan müşteri: işi bitene dek (js/bizcore.js)
         if (e.planKey !== key) {

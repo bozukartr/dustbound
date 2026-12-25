@@ -90,7 +90,7 @@ module.exports = {
 
     await t.step('Yenilikler denenenleri sayar; sayfada hata yok', async () => {
       const r = await p.evaluate(() => { UI.closeAll(); Debug.setMin(false); Debug.find(''); Debug.tab = 'news'; Debug.renderTab(); return [...document.querySelectorAll('.dk-new')].map(s => s.querySelector('em').textContent); });
-      t.ok(r.length >= 13 && r.includes('5/5') && r.includes('1/1'), 'sayaç', r); t.eq(errs, [], 'sayfa hatası'); t.eq(await p.evaluate(() => Debug.log.filter(l => l.kind === 'error').map(l => l.msg)), [], 'günlükte hata');
+      t.ok(r.length >= 14 && r.includes('5/5') && r.includes('1/1'), 'sayaç', r); t.eq(errs, [], 'sayfa hatası'); t.eq(await p.evaluate(() => Debug.log.filter(l => l.kind === 'error').map(l => l.msg)), [], 'günlükte hata');
     });
   },
 };

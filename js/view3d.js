@@ -1090,7 +1090,7 @@
     pose[4] = [0.1 + 2.35 * arm, 0, 0.62 - 0.5 * arm]; pose[6] = [-pose[4][0], 0, pose[4][2]]; pose[5] = [0, 0, 1.35 - 1.0 * arm]; pose[7] = [0, 0, 1.35 - 0.85 * arm];
     let a = g.ang + (g.turn || 0), ox, oz, h;
     if (q) {
-      const f = haulPhi(q), sw = Math.sin((g.body === e && G.player.bury && G.player.bury.step) || 0);
+      const f = haulPhi(q), sw = Math.sin((g.body === e && g.by && g.by.bury && g.by.bury.step) || 0);
       a = Math.atan2(-q.dy, -q.dx); pose[8] = [0.05, 0, f]; pose[10] = [-0.05, 0, f + 0.04]; pose[9] = [0, 0, -0.10 * q.up]; pose[11] = [0, 0, -0.16 * q.up];
       pose[2] = [0, 0.06 * sw * q.up, -0.05]; pose[3] = [0, 0.4 + 0.25 * sw * q.up, -0.12]; pose[4][0] += 0.10 * sw * arm; pose[6][0] += 0.10 * sw * arm;
       const n = (9.4 - 8.35 * Math.cos(f)) * scl; ox = q.fx - q.dx * n; oz = q.fy - q.dy * n; h = haulFloor(g, q) + 2.4 * scl;
@@ -1184,7 +1184,7 @@
         const ph = ((c.e && c.e.id) || 0) * 1.7;
         const actor = c.e;
         if (actor && actor.gr && (actor.gr.lay > 0 || actor.gr.hb) && !actor.held && (actor.gr.body === actor || actor.remove)) { graveBody(K, actor, mesh, fh, X, Z, scl); continue; }   // sürükleniyor ya da mezarda
-        const digs = actor === P && P.bury && P.bury.w >= 1 ? P.bury : null;
+        const digs = actor && actor.bury && actor.bury.w >= 1 ? actor.bury : null;
         const hands = digs && (hauling(digs) || digs.ph === 'go' || digs.ph === 'back');   // kürek elinde değil
         if (digs) {   // mezar başında: kürekle çalışır ya da kişiyi bileklerinden çeker (js/groundwork.js)
           held = null; st.kneel = null; st.ground = null; st.hold = null;
@@ -1507,7 +1507,7 @@
         }
         if (c.e === P && !lie) handOf(P, B, sc, g);
         if (hauling(digs)) { const G2 = haulGrip(digs, sc, scl); if (G2.w > 0) { D3.contactHands(pose, B, M4.ident(), G2.w, null, G2); skelPose(LIVE_SK, pose, root, B); } }
-        if (hands) plantShovel(K, digs.g);
+        if (hands) { if (digs.g.pileAt) plantShovel(K, digs.g); }   // çukursuz sürüklemede kürek yok (js/npccrime.js)
         else if (digs) buryShovel(K, B, P, digs);
         else if (chop) heldAxe(K,B,ang,scl,chop);
         else if (activity && !lie) heldProp(K, B, activity, ang, scl);

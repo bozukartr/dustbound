@@ -23,6 +23,7 @@ const RUMS = {
   fair:   { op: 0, far: 1, d: 4 },
   race:   { op: 4, far: 1, d: 8 },
   mayor:  { op: 0, far: 1, d: 10 },
+  nc:     { op: 0, far: 1, d: 8 },   // kasabalıların suçları (js/npccrime.js); n: { k suç, c yakalandı, nm suçlu, h ceset yok }
 };
 /* townNote türleri: yalnız bu ikisi burada yayılır; silah sesi ve dörtnal o an konuşulup unutulur */
 const RUM_NOTE = { robbery: 'rob', bounty: 'bounty', rich: 'rich' };
@@ -32,7 +33,7 @@ const GossipSystems = {
   /* o: { t, x, y, v: adı geçen, n: ek söz, who: 1 oyuncunun adı geçer } */
   rumAdd(k, o) {
     const D = RUMS[k]; if (!D || !this.rum || !o.t) return null;
-    const who = o.who !== undefined ? o.who : ['wed', 'fun', 'fire', 'fair', 'mayor'].includes(k) ? 0 : k === 'rob' ? +!this.anonymous() : 1;
+    const who = o.who !== undefined ? o.who : ['wed', 'fun', 'fire', 'fair', 'mayor', 'nc'].includes(k) ? 0 : k === 'rob' ? +!this.anonymous() : 1;
     const same = this.rum.find(r => r.k === k && r.src === o.t.id && (r.v || '') === (o.v || '') && this.clock - r.c < 360); if (same) { if (who) same.who = 1; return same; }
     const R = { id: (this.rum.reduce((m, r) => Math.max(m, r.id), 0) || 0) + 1, k, c: Math.round(this.clock), d: this.day, src: o.t.id, who, v: o.v, n: o.n, tw: {} };
     // ilk bilenler: görenler ve duyanlar; kimse yoksa bir kişi
@@ -103,6 +104,14 @@ const GossipSystems = {
       case 'fair': return far ? [Tr`${s} kasabasında panayır kuruluyormuş.`, Tr('At yarışı var mı?'), Tr('Ödülü de iyiymiş.')] : [Tr('Panayıra gidiyor musun?'), Tr('Bütün paramı at yarışına yatırdım.'), Tr('Eşine söyledin mi?')];
       case 'race': return [Tr`Panayırda yarışı ${P} kazanmış.`, Tr('Ata para basmayan var mı?'), Tr('Var. Ben.')];
       case 'mayor': return far ? [Tr`${s} kasabası belediye başkanını seçmiş: ${v}.`, Tr('Bizde de seçim olsa.'), Tr('Olsa da aynı kişi kazanır.')] : [Tr`Başkan ${v} ne yapacak dersin?`, Tr('Söz verdiğini yaparsa iyi.'), Tr('Yapmazsa iki yıl bekleriz.')];
+      case 'nc': {
+        const N = R.n || {}, w = N.nm;
+        if (N.k === 'murder') return N.h ? pick([[Tr`${v} iki gündür ortada yok.`, Tr('Belki başka kasabaya gitti.'), Tr('Şapkasını almadan mı?')], [Tr`${v} nerede, bilen var mı?`, Tr('Kürekle birini görmüşler tepede.'), Tr('Gece vakti bahçe işi olmaz.')]])
+          : w ? [Tr`${v} cinayetini ${w} işlemiş.`, Tr('Dün bana şapka çıkarmıştı.'), Tr('Şimdi şapkası da yok.')] : [far ? Tr`${s} kasabasında ${v} ölü bulunmuş.` : Tr`${v} ölü bulunmuş, duydun mu?`, Tr('Kim yapar bunu?'), Tr('Aramızdan biri. Kapını kilitle.')];
+        if (N.k === 'horse') return w ? [Tr`At hırsızı ${w} çıktı.`, Tr('Yürüyerek gezerdi hep.'), Tr('Demek bundanmış.')] : [far ? Tr`${s} kasabasında at çalınmış.` : Tr('Dün gece bir at gitmiş.'), Tr('Kendi mi gitmiş?'), Tr('Üstünde biri varmış.')];
+        if (N.k === 'rob') return w ? [Tr`${w} yol kesmiş. Yakalamışlar.`, Tr('Tabancası var mıymış?'), Tr('Varmış. Mermisi yokmuş.')] : [far ? Tr`${s} sokaklarında gece adam soyuyorlarmış.` : Tr`${v} dün gece soyulmuş.`, Tr('Ne almışlar?'), Tr('Parasını. Bir de uykusunu.')];
+        return w ? [Tr`${v} hırsızı bulundu: ${w}.`, Tr('Ne çalmış?'), Tr('Bir kaşık takımı. Çatallar duruyormuş.')] : [Tr`${v} soyulmuş.`, Tr('Kapı kilitli değil miymiş?'), Tr('Kilitliymiş. Hâlâ kilitli. İçi boş.')];
+      }
     }
     return null;
   },
@@ -125,6 +134,12 @@ const GossipSystems = {
       case 'wed': return Tr`${v} evlendi. Bütün kasaba oradaydı.`;
       case 'fun': return Tr`${v} öldü. İyi insandı.`;
       case 'fair': return far ? Tr`${s} kasabasında panayır var. Atın iyiyse git.` : Tr('Panayır kuruldu. Yarışa yazılmayı unutma.');
+      case 'nc': {
+        const N = R.n || {}, w = N.nm;
+        if (w) return Tr`${w} hücrede. ${this.jailCrime(N.k)}. Kim derdi ki?`;
+        if (N.k === 'murder') return N.h ? Tr`${v} kayıp. Gece kürek sesi duyan olmuş.` : Tr`${v} öldürüldü. Katil aramızda geziyor.`;
+        if (N.k === 'horse') return Tr('At çalıyorlar. Seninkini sıkı bağla.'); if (N.k === 'rob') return Tr('Gece sokağa çıkma. Yol kesiyorlar.'); return Tr`${v} soyuldu. Bizim köpeği eve aldım.`;
+      }
       case 'mayor': return far ? Tr`${s} kasabasının yeni başkanı ${v} olmuş.` : Tr`Başkan artık ${v}. Göreceğiz bakalım.`;
     }
     return null;

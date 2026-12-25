@@ -135,7 +135,7 @@ const CarrySystems = {
   searchNpc(e) {
     if (!e || e.looted || e.dead) return;
     e.looted = true; e.robbed = true;
-    const P = this.player, innocent = !(e.role === 'bandit' || e.role === 'target' || e.hostile);
+    const P = this.player, innocent = !(e.role === 'bandit' || e.role === 'target' || e.hostile || this.outlawed(e));
     if (e.money > 0.05) { this.earn(e.money * (this.hasPerk('devil') ? 1.5 : 1), Tr('Üstünü aradın')); e.money = 0; }
     if (e.weapon) { const W = WEAPONS[e.weapon]; if (W && W.ammo) { const n = rndi(2, 6); P.ammo[W.ammo] = Math.min(AMMO[W.ammo].max, (P.ammo[W.ammo] || 0) + n); UI.feed(`+${n} ${AMMO[W.ammo].n}`); } }
     if (chance(0.35)) P.addItem(pick(['jerky', 'bread', 'tobacco', 'whiskey', 'cigarette', 'bandage']));
@@ -159,7 +159,7 @@ const CarrySystems = {
       const a = Math.atan2(P.y - hp[1], P.x - hp[0]), land = this.fallSpot(hp[0], hp[1], a, 14, P);
       Juice.fall(e, { x0: hp[0], y0: hp[1], x1: land[0], y1: land[1], dur: 0.42, peak: 6 });
     }
-    const outlaw = e.role === 'bandit' || e.role === 'target';
+    const outlaw = e.role === 'bandit' || e.role === 'target' || this.outlawed(e);
     // hikâyenin hedef kişisine (ör. atından düşürülen Kızıl Jack) inip bağlamak için biraz daha zaman
     e.state = 'lassoed'; e.lasT = (outlaw ? rnd(4, 6) : rnd(6, 9)) + (e.quest === 'rival' ? 5 : 0); e.wrig = 0; e.aggro = false; e.path = null;
     P.rope = e;
@@ -262,7 +262,7 @@ const CarrySystems = {
     this.addEnt(h); Juice.rear(h);
     e.mounted = null; e.path = null;
     Audio_.thud(0.22);
-    const outlaw = e.role === 'bandit' || e.role === 'target';
+    const outlaw = e.role === 'bandit' || e.role === 'target' || this.outlawed(e);
     if (e.isLaw) e.hostile = true;
     if (!e.hostile && !outlaw && !e.assaulted) { e.assaulted = true; this.crime(e.isLaw ? 'assaultLaw' : 'assault', e.x, e.y, e); }
     // oyuncunun yan çaprazına düşer (üstüne değil): çekiş yönünden bir yana sapar
@@ -276,7 +276,7 @@ const CarrySystems = {
   hogtie(e) {
     const P = this.player;
     if (P.rope === e) P.rope = null;
-    const outlaw = e.role === 'bandit' || e.role === 'target';
+    const outlaw = e.role === 'bandit' || e.role === 'target' || this.outlawed(e);
     e.state = 'tied'; e.tieT = rnd(110, 170) + this.skill('survival') * 8; e.wrig = 0; e.aggro = false; e.anim = null;
     Audio_.play('rope', { x: e.x, y: e.y });
     e.say(pick([Tr('Bunu ödeyeceksin!'), Tr('Çöz beni!'), Tr('Hmmf!')]), 2);
@@ -285,7 +285,7 @@ const CarrySystems = {
     this.skillXp('strength', 2);
   },
   untie(e) {
-    const innocent = !(e.role === 'bandit' || e.role === 'target');
+    const innocent = !(e.role === 'bandit' || e.role === 'target' || this.outlawed(e));
     e.recover();
     if (innocent) { this.addHonor(1); e.say(pick([Tr('Bir daha yaklaşma bana!'), Tr('Deli misin sen?!')]), 2); }
   },
@@ -302,6 +302,7 @@ const CarrySystems = {
     if (e.kind !== 'npc') return 0;
     const B = this.activeBounty;
     if (B && e.bountyId === B.id) return e.dead ? Math.round(B.reward * 0.5) : B.reward;
+    if (this.outlawed(e)) return e.dead ? 1.5 : NC.PAY[e.ncw.k] + 1;   // suçüstü yakalanan (js/npccrime.js)
     if (e.role === 'bandit' || e.role === 'target') return e.dead ? 2 : 5;
     return 0;
   },
@@ -314,7 +315,7 @@ const CarrySystems = {
     this.takeCarried(it);
     this.taleBounty(this.shopHere('sheriff'));   // ödülü Reddick öderse (js/tale.js)
     this.earn(v, alive ? Tr('Canlı teslim') : Tr('Ceset teslimi'));
-    if (alive) { const sb = this.shopHere('sheriff'), st = this.world.towns.find(t => sb && t.id === sb.town); if (st) { this.jailPut(st, 'bandit', { lk: e.look, nm: e.name, by: 1, v }); this.jailTick(); if (sb._jd) this.jailDoorOpen(sb, 1.2); } }   // hücreye konur (js/jail.js)
+    if (alive) { const sb = this.shopHere('sheriff'), st = this.world.towns.find(t => sb && t.id === sb.town); if (st) { const w = e.ncw, wr = w && w.r ? this.jailFind(w.r) : null; this.jailPut(st, w ? w.k : (target && this._bountyK) || 'bandit', wr && !wr.dead ? { res: wr, ent: e, by: 1, v } : { lk: w ? w.lk : e.look, nm: w ? w.nm : e.name, by: 1, v }); if (w && this.ncr.s && this.ncr.s.by.nm === w.nm) this.ncr.s = null; this.jailTick(); if (sb._jd) this.jailDoorOpen(sb, 1.2); } }   // hücreye konur (js/jail.js)
     this.addHonor(alive ? 3 : 1);
     this.stat('captures', 1);
     Audio_.ui('cash');

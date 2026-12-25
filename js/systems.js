@@ -1554,9 +1554,9 @@ const GameSystems = {
     this.stat('kills', 1);
     if (n.role === 'bandit' || n.role === 'target') { this.stat('bandits', 1); this.addHonor(1); this.skillXp('shooting', 6); }
     else if (n.isLaw) { if (!n.hostile || this.law.level === 0) this.crime('murderLaw', n.x, n.y, n); else { if (this.anonymous()) this.law.maskBounty = (this.law.maskBounty || 0) + 30; else this.law.bounty += 30; this.recAdd('murderLaw', 30, this.anonymous()); this.law.level = Math.min(5, this.law.level + (chance(0.4) ? 1 : 0)); this.addHonor(-4); UI.wanted(Tr('Kanun adamı öldürüldü'), 30); } }
-    else if (!n.hostile) { if (n.assaulted) { this.law.bounty = Math.max(0, this.law.bounty - 12); this.addHonor(3); } this.crime(how === 'trample' ? 'trample' : 'murder', n.x, n.y, n); }
+    else if (!n.hostile && !this.outlawed(n)) { if (n.assaulted) { this.law.bounty = Math.max(0, this.law.bounty - 12); this.addHonor(3); } this.crime(how === 'trample' ? 'trample' : 'murder', n.x, n.y, n); }
     // masum birinin cesedi kanıttır: bulunursa ve sen yakındaysan suç sana yazılır
-    if (!(n.role === 'bandit' || n.role === 'target')) n.evidence = true;
+    if (!(n.role === 'bandit' || n.role === 'target' || n.hostile && n.ncw || this.outlawed(n))) n.evidence = true;
     if (n.event && n.event.onDeath) n.event.onDeath(n);
     if (n.role === 'target' && this.activeBounty && n.bountyId === this.activeBounty.id) {
       const B = this.activeBounty;
@@ -2045,8 +2045,8 @@ const GameSystems = {
     const bx = B && B.status ? B.bx || B.x : B && B.x, by = B && B.status ? B.by || B.y : B && B.y;
     if (B && !B.done && !B.spawned && dist(P.x, P.y, bx, by) < 650) {
       B.spawned = true;
-      const t = new NPC(bx, by, 'target', { hostile: true, name: B.name, hp: B.gang ? 230 : 170, weapon: 'repeater', home: { x: B.x, y: B.y, r: 40 }, money: rnd(3, 10) });
-      t.bountyId = B.id; t.keep = true; t.camp = 'b' + B.id; this.addEnt(t);
+      const t = new NPC(bx, by, 'target', { hostile: true, name: B.name, hp: B.gang ? 230 : 170, weapon: 'repeater', home: { x: B.x, y: B.y, r: 40 }, money: rnd(3, 10), look: B.lk });
+      t.bountyId = B.id; this._bountyK = JAILK[B.k] ? B.k : null; t.keep = true; t.camp = 'b' + B.id; this.addEnt(t);
       // kayıttan dönüş: hedef önceden öldürülmüş ya da bağlanmışsa öyle belirir
       if (B.status === 'dead') { t.dead = true; t.hp = 0; t.state = 'dead'; t.deadT = 0; }
       else if (B.status === 'tied') { t.state = 'tied'; t.tieT = rnd(80, 140); t.hp = 60; }
@@ -2902,6 +2902,7 @@ const GameSystems = {
   },
   npcActions(e) {
     if (e.jail) return this.jailActs(e);   // tutuklu (js/jail.js)
+    if (e.nc) { const a = this.ncActs(e); if (a) return a; }   // suçüstü (js/npccrime.js)
     const cer = this.cerActs(e); if (cer) return cer;   // düğünde, cenazede (js/ceremony.js)
     const mr = this.mayActs(e); if (mr) return mr;   // aday, seçim memuru (js/mayor.js)
     const fav = this.favActs(e); if (fav) return fav;   // komşu ricası (js/favors.js)
@@ -2916,7 +2917,7 @@ const GameSystems = {
     const td = this.takedownActs(e);
     if (td) return td;
     const P = this.player;
-    const acts = [];
+    const acts = this.ncTellActs(e);   // gördüğün suçu bildir
     // mt: at ya da araba üstünden de yapılabilen (sözlü) eylem
     // yumruk kavgasından sonra özür dilenebilir
     if (this.canApologize(e)) acts.push({ n: Tr('Özür Dile'), mt: 1, fn: () => this.apologize(e) });
@@ -3036,7 +3037,7 @@ const GameSystems = {
   lootBody(e) {
     e.looted = true;
     const P = this.player;
-    const innocent = !(e.role === 'bandit' || e.role === 'target' || (e.isLaw && e.hostile));
+    const innocent = !(e.role === 'bandit' || e.role === 'target' || (e.isLaw && e.hostile) || this.outlawed(e));
     if (e.money > 0.2) this.earn(e.money * (this.hasPerk('devil') ? 1.5 : 1), Tr('Ceset'));
     // kemerdeki yedek mermi; silahın kendisi öldüğünde yere düştü (dropNpcWeapon), yerden alınır
     if (e.weapon) { const W = WEAPONS[e.weapon]; if (W.ammo) { const n = rndi(3, 8); P.ammo[W.ammo] = Math.min(AMMO[W.ammo].max, P.ammo[W.ammo] + n); UI.feed(`+${n} ${AMMO[W.ammo].n}`); } }
