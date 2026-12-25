@@ -169,10 +169,18 @@ const Underground = (() => {
     return b.type==='mineentrance' ? levels[b.cave?'cave':'mine'][level] : null;
   }
   const fields=['tile','flags','bid','solid','obj'];
+  // The 3D surface scene stays as it was while the player is below (view3d.js
+  // draws only the active floor), so only the building part is rebuilt there.
+  function quietly(w,fn) {
+    w._quiet=true;
+    try { fn(); } finally { w._quiet=false; }
+  }
   function refresh(w,b) {
-    w.buildingDirty(b);
-    for(let y=b.y>>3;y<=(b.y+b.h-1)>>3;y++) for(let x=b.x>>3;x<=(b.x+b.w-1)>>3;x++)
-      w.invalidateChunkAt(x*128,y*128,true);
+    quietly(w,()=>{
+      w.buildingDirty(b);
+      for(let y=b.y>>3;y<=(b.y+b.h-1)>>3;y++) for(let x=b.x>>3;x<=(b.x+b.w-1)>>3;x++)
+        w.invalidateChunkAt(x*128,y*128,true);
+    });
     UI._scanT=0;
   }
   function close(g,b) {
@@ -182,7 +190,7 @@ const Underground = (() => {
     refresh(w,b);
     Object.assign(b,d.surface);
     delete b.depth;
-    w._below=null;
+    w._below=w._surf=null;
     g.upB=null;
     g.insideB=null;
     refresh(w,b);
@@ -214,6 +222,7 @@ const Underground = (() => {
       }
     }
     w._below=b;
+    w._surf=new Map(tiles);
     g.upB=g.insideB=b;
     g.exitB=null;
     if(typeof Bubbles!=='undefined') Bubbles.clear();
@@ -281,7 +290,7 @@ const Underground = (() => {
       s.empty=record.done=true;
       if(ore) g.skillXp('strength',3);
       if(heir) g.heirSource('mine',Tr('Paslı teneke kutunun dibinde yakut bir broş parlıyor.'));
-      g.world.buildingDirty(b);
+      quietly(g.world,()=>g.world.buildingDirty(b));
     }
     UI._scanT=0;
     UI.info(Tr(label),'<p>'+Tr(note)+'</p>'+(got?'<p>'+ITEMS[item].n+' × '+got+'</p>':'')+

@@ -932,16 +932,16 @@ class World {
      eğim sınırına yetecek kadar geniş. Böylece blokların hesap sırası önemsiz. */
   ridgeBlock(bx, by) {
     const pad = RIDGE_PAD, n = 64 + 2 * pad, a = new Float32Array(n * n);
-    const noise = this._ridgeNoise || (this._ridgeNoise = new Noise(this.seed ^ 0x12b98e));
+    const noise = this._ridgeNoise || (this._ridgeNoise = new Noise(this.seed ^ 0x12b98e)), surf = this._surf;   // yeraltındayken yüzeyin kendi karoları (js/underground.js)
     for (let j = 0; j < n; j++) {
       const y = by * 64 + j - pad;
       if (y < 0 || y >= WH) continue;
       for (let k = 0; k < n; k++) {
         const x = bx * 64 + k - pad;
         if (x < 0 || x >= WW) continue;
-        const i = y * WW + x, t = this.tile[i];
+        const i = y * WW + x, q = surf && surf.get(i), t = q ? q[0] : this.tile[i];
         // Kıyılar, raylar, köprüler, binalar ve yerleşim alanları düz kalır.
-        if ((this.flags[i] & 14) || AREA_NEUTRAL.has(t) || t === T.SWAMP) continue;
+        if (((q ? q[1] : this.flags[i]) & 14) || AREA_NEUTRAL.has(t) || t === T.SWAMP) continue;
         const h = (this.elev[i] - 65) * 0.62 + (noise.v(x / 14, y / 14) - 0.38) * 45
           + (noise.v(x / 5, y / 5) - 0.5) * 11 + (isCliffT(t) ? 26 : 0) + (t === T.MESA ? 65 : 0);
         a[j * n + k] = clamp(h, 0, RIDGE_MAX);
@@ -966,6 +966,12 @@ class World {
   groundCorner(tx, ty) {
     const room=this._below;
     if(room && tx>=room.x && ty>=room.y && tx<=room.x+room.w && ty<=room.y+room.h) return 0;
+    return this.surfaceCorner(tx,ty);
+  }
+  // Yüzeyin karosu: oyuncu yeraltındayken galerinin değil üstündekinin türü (harita, js/underground.js)
+  surfaceTile(i) { const q = this._surf && this._surf.get(i); return q ? q[0] : this.tile[i]; }
+  // Yüzeyin yüksekliği: oyuncu yeraltındayken de üstteki tepe (3B zemin ağı bunu okur).
+  surfaceCorner(tx, ty) {
     const bank=this._banks?.get(ty*WW+tx);
     const v=this.terrainCorner(tx,ty);
     return bank ? (bank[2]?bank[0]*bank[1]:lerp(v,bank[1],bank[0])) : v;
@@ -2979,7 +2985,7 @@ class World {
   mapDraft() {
     const S = 8, w = WW / S, h = WH / S, img = new ImageData(w, h), d = img.data, MC = World.MAPC || (World.MAPC = TINFO.map(t => hexToRgb(t.map))), E = this.elev;
     for (let y = 0, q = 0; y < h; y++) for (let x = 0; x < w; x++, q += 4) {
-      const i = (y * S + 4) * WW + x * S + 4, t = this.tile[i], c = MC[t], road = t === T.TOWN || t === T.ROAD || t === T.BRIDGE || t === T.PLANK || isStoneT(t);
+      const i = (y * S + 4) * WW + x * S + 4, t = this.surfaceTile(i), c = MC[t], road = t === T.TOWN || t === T.ROAD || t === T.BRIDGE || t === T.PLANK || isStoneT(t);
       let r = road ? 196 : c[0], g = road ? 172 : c[1], b = road ? 132 : c[2]; const wt = isWaterT(t); if (wt) { r -= 26; g -= 14; b -= 5; } const sh = wt ? 0 : clamp(-((E[i + 2] - E[i - 2]) + (E[i + 2 * WW] - E[i - 2 * WW])), -40, 26);
       if (this.season === 3 && SNOWABLE[t] && this.snowAmt(i, 0) > 0.25) { r = 238; g = 236; b = 230; }
       d[q] = (r + sh) * 0.94 + 18; d[q + 1] = (g + sh) * 0.92 + 12; d[q + 2] = (b + sh * 0.8) * 0.86 + 4; d[q + 3] = 255;
@@ -3019,7 +3025,8 @@ class World {
   }
   /* Harita resminin bir bölgesi: karo dikdörtgeni [x0, x0 + w) × [y0, y0 + h), karo başına SxS piksel. Üreteç: ara
      adımlarda durur (parça parça çizilebilsin), sonunda ImageData döner. Kıyıya uzaklık bölgenin 8 karoluk çevresiyle
-     birlikte hesaplanır; en çok 6 olduğundan bölgenin içinde bütün dünya üzerinden hesaplanmışıyla aynıdır. */
+     birlikte hesaplanır; en çok 6 olduğundan bölgenin içinde bütün dünya üzerinden hesaplanmışıyla aynıdır.
+     Oyuncu madendeyken (_surf, js/underground.js) galerinin değil üstündeki yüzeyin karoları okunur. */
   *mapRegion(x0, y0, w, h, S) {
     const MW = w * S, img = new ImageData(MW, h * S), d = img.data;
     const MC = World.MAPC || (World.MAPC = TINFO.map(t => hexToRgb(t.map)));
@@ -3028,7 +3035,7 @@ class World {
     const X0 = Math.max(0, x0 - 8), Y0 = Math.max(0, y0 - 8), X1 = Math.min(WW, x0 + w + 8), Y1 = Math.min(WH, y0 + h + 8), RW = X1 - X0;
     const sd = new Uint8Array(RW * (Y1 - Y0));
     // bölge bölge çizilirken (oyun sürerken) hiçbir adım kareyi uzatmasın: 48 satırda bir ara
-    for (let y = Y0; y < Y1; y++) { for (let x = X0; x < X1; x++) sd[(y - Y0) * RW + x - X0] = isWaterT(tile[y * WW + x]) ? 6 : 0; if ((y - Y0) % 48 === 47) yield; }
+    for (let y = Y0; y < Y1; y++) { for (let x = X0; x < X1; x++) sd[(y - Y0) * RW + x - X0] = isWaterT(this.surfaceTile(y * WW + x)) ? 6 : 0; if ((y - Y0) % 48 === 47) yield; }
     for (let y = Math.max(1, Y0 + 1); y < Math.min(WH - 1, Y1); y++) {
       for (let x = Math.max(1, X0 + 1); x < Math.min(WW - 1, X1); x++) { const l = (y - Y0) * RW + x - X0; if (sd[l]) sd[l] = Math.min(sd[l], sd[l - 1] + 1, sd[l - RW] + 1); }
       if ((y - Y0) % 48 === 47) yield;
@@ -3048,9 +3055,9 @@ class World {
     // aynı sırayla işlenir (d bir Uint8ClampedArray olduğundan değerler yazılırken 0..255 aralığına sınırlanır)
     for (let y = y0; y < y0 + h; y++) {
       nz.row(PA, XA, y / 46, 1); nz.row(PB, XB, y / 9, 1);
-      const edgeY = y === 0 || y === WH - 1, ly = (y - Y0) * RW - X0;
+      const edgeY = y === 0 || y === WH - 1, ly = (y - Y0) * RW - X0, surf = this._surf;
       for (let x = x0; x < x0 + w; x++) {
-        const i = y * WW + x, l = ly + x, t = tile[i], mc = MC[t];
+        const i = y * WW + x, l = ly + x, up = surf && surf.get(i), t = up ? up[0] : tile[i], mc = MC[t];
         let r0 = mc[0], g0 = mc[1], b0 = mc[2];
         if (t === T.TOWN || t === T.ROAD || t === T.BRIDGE || t === T.PLANK || isStoneT(t)) { r0 = 196; g0 = 172; b0 = 132; }   // yollar vektörel çizilir
         if (winter && SNOWABLE[t] && this.snowAmt(i, (hash2(x, y, 71) - 0.5) * 0.8) > 0.25) { r0 = 238; g0 = 236; b0 = 230; }
@@ -3061,9 +3068,9 @@ class World {
         else { eR = E[i + 1]; eL = E[i - 1]; eD = E[i + WW]; eU = E[i - WW]; }
         const sh0 = clamp(-((eR - eL) + (eD - eU)) * 2.2, -46, 30) | 0, e0 = (E[i] / CT) | 0;
         const cf = (e0 !== ((eR / CT) | 0) ? 1 : 0) | (e0 !== ((eD / CT) | 0) ? 2 : 0);
-        const water = sd[l] > 0, k = sd[l], fl = flags[i], pa = ((PA[x - x0] - 0.5) * 22 + (PB[x - x0] - 0.5) * 6) | 0;
+        const water = sd[l] > 0, k = sd[l], fl = up ? up[1] : flags[i], pa = ((PA[x - x0] - 0.5) * 22 + (PB[x - x0] - 0.5) * 6) | 0;
         const cliff = isCliffT(t), rock = t === T.ROCK || t === T.REDROCK, sand = t === T.DESERT || t === T.SAND || t === T.DRY;
-        const dot = (t === T.FOREST || t === T.SWAMP) && hsh(x, y, 5) < 0.34, o = obj[i], solidO = o && SOLID_O[o] && o < 17 && t !== T.FOREST;
+        const dot = (t === T.FOREST || t === T.SWAMP) && hsh(x, y, 5) < 0.34, o = up ? up[4] : obj[i], solidO = o && SOLID_O[o] && o < 17 && t !== T.FOREST;
         const cL = x > 0 && sd[l - 1] === 1, cR = x < WW - 1 && sd[l + 1] === 1, cU = sd[l - RW] === 1, cD = sd[l + RW] === 1;
         for (let q = 0; q < S * S; q++) {
           const sx = q % S, sy = (q / S) | 0, X = S * x + sx, Y = S * y + sy;

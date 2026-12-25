@@ -127,22 +127,36 @@
     const stone=C(cellar?'#60574e':mine?'#574837':'#434851'), wood=C('#785230');
     m.set({mat:MAT.STONE,flags:0});
     m.box(X+b.w*8,0,Z+b.h*8,b.w*8,0.4,b.h*8,shade(stone,-0.15));
-    const free=(x,y)=>rows[y]?.[x] && rows[y][x]!=='#';
+    const free=(x,y)=>rows[y]?.[x] && rows[y][x]!=='#' ? 1 : 0;
+    // The walls and props between the camera and the gallery step aside just
+    // like a building cutaway, whichever way the camera turns: the stones sink
+    // and the timber disappears, so the player never walks beneath the rubble.
+    const facing=(dx,dz)=>dx||dz ? (Math.atan2(dz,dx)/(2*Math.PI)+1)%1 : SIDE.any;
+    const prop=(x,z,dx,dz)=>{
+      m.push(M4.mul(M4.translate(x+8.8*dx,0,z+8.8*dz),M4.rotY(Math.atan2(dx,dz))));
+      m.set({mat:MAT.PLANKV,flags:F.HIDECUT,param:facing(-dx,-dz)});
+      m.box(0,8.6,0,1.3,8.6,1.3,wood);
+      m.set({mat:MAT.PLANKH});
+      m.box(0,18.2,-0.2,7.4,1.2,1.7,shade(wood,0.06));
+      for(const s of [-1,1]) {
+        m.push(M4.mul(M4.translate(3*s,14.4,0),M4.rotZ(s*-0.72)));
+        m.box(0,0,0,0.7,3.9,0.8,shade(wood,-0.1));
+        m.pop();
+      }
+      m.pop();
+      m.set({flags:0,param:0});
+    };
     for(let j=0;j<b.h;j++) for(let i=0;i<b.w;i++){
       const x=X+16*i+8,z=Z+16*j+8;
       if(rows[j][i]==='#') {
         const edge=free(i-1,j)||free(i+1,j)||free(i,j-1)||free(i,j+1);
         const h=cellar?8:edge?4+rng()*4:9;
-        m.set({mat:MAT.STONE,flags:0});
+        const W=free(i-1,j),E=free(i+1,j),N=free(i,j-1),S=free(i,j+1);
+        m.set({mat:MAT.STONE,flags:edge?F.CUT:0,param:edge?facing(W-E,N-S):0});
         m.box(x,h/2,z,8,h/2,8,shade(stone,-0.32),{top:C('#211e1d')});
-        if(!edge) continue;
-        if(!cellar) P3.rock(m,x,h-2,z,6+2*rng(),rng,mine?'#534537':'#41464c');
-        if(mine && (i+j)%3===0) {
-          m.set({mat:MAT.PLANKV});
-          m.box(x,11,z,1.7,11,1.7,wood);
-          m.set({mat:MAT.PLANKH});
-          m.box(x,22,z,6,1.2,2,wood);
-        }
+        if(edge && !cellar) P3.rock(m,x,h-2,z,6+2*rng(),rng,mine?'#534537':'#41464c');
+        m.set({flags:0,param:0});
+        if(edge && mine && (i+j)%3===0) for(const [on,dx,dz] of [[N,0,-1],[S,0,1],[W,-1,0],[E,1,0]]) if(on) prop(x,z,dx,dz);
       } else if(mine && rows[j][i]==='.' && free(i-1,j) && free(i+1,j) && !free(i,j-1)){
         m.set({mat:MAT.PLANKH});
         for(let k=-1;k<=1;k++) m.box(x+5.4*k,0.7,z,1,0.35,6,wood);
@@ -155,7 +169,7 @@
     for(const s of d.spots){
       const x=X+s.x*16+8,z=Z+s.y*16+8;
       m.set({mat:MAT.SOLID,flags:0});
-      if(s.ch==='L') FURN.ladder(m,x,z,26);
+      if(s.ch==='L') FURN.ladder(m,x,z+9,21,0);
       else if(s.ch==='D') FURN.trapdoor(m,x,z);
       else if(s.find[4]) {
         if(s.empty) P3.rock(m,x,0,z,4,rng);
@@ -1394,7 +1408,7 @@
         do {
           if (y > th) break;
           const prev = ((y + 3) % 3) * pitch, cur = ((y + 4) % 3) * pitch, next = ((y + 5) % 3) * pitch;
-          for (let x = -1; x <= stride; x++) rows[next + x + 1] = W.groundCorner?.(tx0 + x, ty0 + y + 1) || 0;
+          for (let x = -1; x <= stride; x++) rows[next + x + 1] = W.surfaceCorner?.(tx0 + x, ty0 + y + 1) || 0;
           if (y >= 0) {
             if (y < th) tileRows(W, bytes, tx0, ty0, tw, y, y + 1);
             for (let x = 0; x <= tw; x++) {

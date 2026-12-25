@@ -2041,7 +2041,7 @@
   }
   function buildJob0(gl, W, j, until) {
     const op = j.part, om = j.mesh;
-    if (j.kind === 'b') j.part = D3.buildingPart(gl, W, j.b);
+    if (j.kind === 'b') { j.part = D3.buildingPart(gl, W, j.b); if (j.part) j.part.depth = j.b.depth || null; }
     else if (j.kind === 'o') {
       if (!j.gen) j.gen = D3.objectsBegin(gl, W, j.tx, j.ty, j.tx + BLK, j.ty + BLK);
       if (!j.gen.step(until)) return false;
@@ -2058,7 +2058,7 @@
   if (typeof World !== 'undefined') {
     const inv = World.prototype.invalidateChunkAt;
     World.prototype.invalidateChunkAt = function (px, py, keepCover) {
-      if (this === SC.world) { const k = Math.floor(px / 256) + ',' + Math.floor(py / 256); if (!SC.dirty.has(k)) SC.dirty.set(k, [px, py, null]); }
+      if (this === SC.world && !this._quiet) { const k = Math.floor(px / 256) + ',' + Math.floor(py / 256); if (!SC.dirty.has(k)) SC.dirty.set(k, [px, py, null]); }
       return inv.call(this, px, py, keepCover);
     };
     // mevsim değişti: nesneler (kışın karlı yerde otlar, çit ve süslerin karı) yeniden kurulur
@@ -2103,8 +2103,11 @@
     }
     return (SC.wires = new GPUMesh(gl, m, gl.LINES));
   }
-  function applyDirty() {
-    for (const [px, py, b] of SC.dirty.values()) {
+  // only: oyuncu yeraltında, yalnız o yapı yenilenir; yüzeyin değişiklikleri çıkışı bekler
+  function applyDirty(only) {
+    for (const [k, [px, py, b]] of SC.dirty) {
+      if (only && b !== only) continue;
+      SC.dirty.delete(k);
       if (b) { const j = SC.jobs.get('b' + b.id); if (j) markStale(j); continue; }
       const tx = Math.floor(px / 16), ty = Math.floor(py / 16);
       const oj = SC.jobs.get('o' + Math.floor(tx / BLK) * BLK + ',' + Math.floor(ty / BLK) * BLK); if (oj) markStale(oj);
@@ -2112,7 +2115,20 @@
       for (const bb of (SC.byChunk && SC.byChunk.get(ck)) || []) { const R = bRect(bb); if (tx >= R[0] - 2 && tx <= R[2] + 2 && ty >= R[1] - 3 && ty <= R[3] + 2) { const j = SC.jobs.get('b' + bb.id); if (j) markStale(j); } }
       terrDirty();
     }
-    SC.dirty.clear();
+  }
+  /* Yeraltı katları (js/underground.js) yüzeyin karolarının yerine geçici olarak kurulur. Oyuncu aşağıdayken yalnız o katın
+     parçası çizilir, yüzeyin parçaları ve zemini olduğu gibi bekler: tepe galerinin üstüne binmez, çıkınca yüzey ilk
+     karede hazırdır. İnince, çıkınca ve kat değişince yapının parçası beklemeden kurulur: eski kat bir kare bile görünmez */
+  function belowSync(gl, W, below) {
+    const d = below ? below.depth : null;
+    if (SC.belowD === d) return;
+    const was = SC.belowB;
+    SC.belowB = below; SC.belowD = d; SC.list = null;
+    for (const b of new Set([was, below])) {
+      const j = b && SC.jobs.get('b' + b.id);
+      if (j) try { buildJob(gl, W, j); } catch (e) { markStale(j); }
+    }
+    if (!below && SC.terr && SC.terr.below) terrDirty(true);   // kayıt yeraltında açıldıysa zemin dokusu o katın karolarıyla kuruldu
   }
   function stream(g, mx, my, VR, film = null) {
     const W = g.world, gl = D3.renderer.gl, now = performance.now();
@@ -2125,7 +2141,9 @@
       for (const ck of SC.planned.keys()) for (const b of SC.byChunk.get(ck) || []) addJob('b' + b.id, 'b', (b.x + b.w / 2) * 16, (b.y + b.h / 2) * 16, { b }, ck);
       SC.list = null;
     }
-    if (SC.dirty.size) applyDirty();
+    const below = film ? null : W._below || null;
+    if (SC.dirty.size) applyDirty(below);
+    belowSync(gl, W, below);
     // yarım çözünürlükte (telefon, zayıf ekran kartı) ağaç, çalı ve boruların ağı sadedir: farkı seçilmeyen üçgenler çizilmez
     const lod = (SC.film ? D3.film.tier === 0 : g.settings.hyRes) ? 1 : 0;
     if (SC.lod !== lod) { if (SC.lod !== undefined) for (const j of SC.jobs.values()) if (j.kind !== 'r') markStale(j); SC.lod = lod; }
@@ -2152,6 +2170,7 @@
     const pend = [];
     let visReady = false;
     for (const j of SC.jobs.values()) {
+      if (below && j.b !== below) continue;
       if (!j.ready || j.stale) pend.push(j);
       else if (!visReady && inV(j.x, j.y, mx, my, VR)) visReady = true;
     }
@@ -2177,14 +2196,15 @@
     const off = T0 ? Math.max(Math.abs(ttx - (T0.rect[0] + TWIN / 2)), Math.abs(tty - (T0.rect[1] + TWIN / 2))) : Infinity;
     const hard = off > TSHIFT || SC.terrUrgent, soft = off > TSOFT || (SC.terrStale && now - SC.terrT > 500);
     let TJ = SC.terrJob;
+    const hold = below && T0;   // yeraltındayken yüzeyin zemini dondurulur
     if (hard && TJ && (Math.max(Math.abs(ttx - TJ.cx), Math.abs(tty - TJ.cy)) > TSOFT || (SC.terrUrgent && TJ.v !== SC.terrV))) TJ = SC.terrJob = null;
-    if (!TJ && (hard || soft)) {
+    if (!hold && !TJ && (hard || soft)) {
       const reuse = T0 && off <= TSOFT && T0.version === W._groundVersion && T0.heights === W._heights ? T0 : null;
       const x = reuse ? T0.rect[0] : ttx - TWIN / 2, y = reuse ? T0.rect[1] : tty - TWIN / 2;
       TJ = SC.terrJob = { job: D3.terrainBegin(gl, W, x, y, TWIN, TWIN, reuse), cx: x + TWIN / 2, cy: y + TWIN / 2, v: SC.terrV };
     }
-    if (TJ && TJ.job.step(hard && !(film && film.budget < 100) ? Infinity : film ? performance.now() + film.budget : performance.now() + clamp((g.frameMs || 16.7) * 0.1, 0.6, 1.6))) {
-      SC.terr = TJ.job.finish(); SC.terrJob = null;
+    if (!hold && TJ && TJ.job.step(hard && !(film && film.budget < 100) ? Infinity : film ? performance.now() + film.budget : performance.now() + clamp((g.frameMs || 16.7) * 0.1, 0.6, 1.6))) {
+      SC.terr = TJ.job.finish(); SC.terrJob = null; SC.terr.below = !!below;
       // kurulum sürerken zemin yeniden değiştiyse pencere bayat kalır, yarım saniye sonra yeniden kurulur
       SC.terrT = now; SC.terrStale = TJ.v !== SC.terrV;
       if (!SC.terrStale) SC.terrUrgent = false;
@@ -2193,8 +2213,8 @@
     if (!SC.list) {
       const parts = [], bparts = new Map(), fires = [], leafy = [], herbs = [], arts = [], steam = [];
       for (const j of SC.jobs.values()) {
-        if (!j.ready) continue;
-        if (j.kind === 'b') { if (j.part) { parts.push(j.part); bparts.set(j.b.id, j.part); if (j.part.ann) parts.push(j.part.ann); } }
+        if (!j.ready || (below && j.b !== below)) continue;
+        if (j.kind === 'b') { if (j.part && j.part.depth === (j.b.depth || null)) { parts.push(j.part); bparts.set(j.b.id, j.part); if (j.part.ann) parts.push(j.part.ann); } }
         else if (j.mesh && j.subs) for (const q of j.subs) parts.push({ mesh: q });
         else if (j.mesh) parts.push({ mesh: j.mesh, rails: j.kind === 'r' });
         if (j.fires) for (const f of j.fires) fires.push(f);
@@ -2208,10 +2228,10 @@
     SC.stats.ms = performance.now() - now; SC.stats.jobs = SC.jobs.size; SC.stats.pend = pend.length;
     if (!SC.terr) { SC.stats.pend++; return null; }   // sinematik deposu arka planda kuruluyor (js/film.js)
     const sc = SC.scene || (SC.scene = { OX: 0, OZ: 0, lines: null });
-    sc.parts = [SC.terr, ...SC.list.parts, ...(D3.extraParts || [])];
+    sc.parts = [...(below ? [] : [SC.terr]), ...SC.list.parts, ...(D3.extraParts || [])];
     sc.bparts = SC.list.bparts; sc.fires = SC.list.fires; sc.leafy = SC.list.leafy;
     sc.herbs = SC.list.herbs; sc.arts = SC.list.arts; sc.steam = SC.list.steam;
-    sc.lines = wiresMesh(gl, W);
+    sc.lines = below ? null : wiresMesh(gl, W);
     sc.tiles = { tex: SC.terr.tex, rect: SC.terr.rect }; sc.pal = SC.pal;
     return (S.scene = sc);
   }

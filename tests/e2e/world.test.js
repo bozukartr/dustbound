@@ -63,7 +63,9 @@ module.exports = {
           await new Promise(requestAnimationFrame);
         const s1 = d.state; G.hogtieAnimal(d); const s2 = d.state;
         const bear = new Animal(G.player.x - 30, G.player.y, 'bear'); G.addEnt(bear); G.player.weapon = 'lasso'; G.lassoAnimal(bear);
-        await new Promise(res => setTimeout(res, 3000)); const bs = bear.state; bear.remove = true;
+        // ayı ipi rastgele bir sürede (en geç 3,4 sn) koparır: oyun saatiyle 4 sn'ye kadar beklenir
+        const b0 = G.t, bd = performance.now() + 15000; while (G.t - b0 < 4 && performance.now() < bd && bear.state === 'lassoed') await new Promise(requestAnimationFrame);
+        const bs = bear.state; bear.remove = true;
         return { s1, s2, bs };
       });
       t.eq(r.s1, 'lassoed', 'geyik kementlenmeli'); t.eq(r.s2, 'tied', 'geyik bağlanmalı'); t.ok(r.bs !== 'lassoed', 'ayı kemenden kurtulmalı', r.bs);
