@@ -109,6 +109,14 @@ const DebugKit = {
     else if (k === 'me') { if (G.mayMe(t)) return Tr('Zaten başkansın.'); R.el = { L: [{ id: 'me', n: G.player.name, k: 'tax', me: 1, b: 0 }] }; G.mayClose(t, R); R.c = Math.max(R.c, 100); }
     else G.mayPanel(t);
   },
+  /* şerif ofisi: içeri al, salıver, kendin yat (js/jail.js) */
+  jail(k) {
+    const t = this.needTown(), b = t && G.jailOffice(t); if (!t) return this.FAR(); if (!b) return Tr('Bu kasabada şerif ofisi yok.');
+    if (k === 'out') { const L = G.jailList(t); if (!L.length) return Tr('Hücre boş.'); G.jailFree(t, L[0]); }
+    else if (k === 'me') { if (G.jail.me) G.jailMeOut(); else G.jailMeIn(b, 2); }
+    else if (JAILK[k].w) G.jailPetty(t, k); else { const lk = randomLook(chance(0.85) ? 'm' : 'f'); G.jailPut(t, k, { lk, nm: randomName(lk.sex) }); }
+    G.jailTick();
+  },
   gossip(k) {
     if (k === 'all') { for (const R of G.rum) { R.tw = R.tw || {}; for (const t of G.world.towns) R.tw[t.id] = { c: G.clock, kn: [], all: 1 }; R.go = null; } return G.rum.length ? undefined : Tr('Yayılan haber yok.'); }
     if (k === 'clear') { G.rum.length = 0; return; }
@@ -185,6 +193,8 @@ const DebugKit = {
       ...A('town', Tr('Seçim'), [['mayCamp', Tr('Kampanya'), () => this.mayor('camp')], ['mayVote', Tr('Seçim günü'), () => this.mayor('vote')], ['mayCount', Tr('Sonucu açıkla'), () => this.mayor('count')], ['mayMe', Tr('Beni başkan yap'), () => this.mayor('me')], ['mayPanel', Tr('Belediye'), () => this.mayor('panel')]].map(x => [...x, c])),
       ...A('town', Tr('Haber'), [['rumBad', Tr('Kötü haber yay'), () => this.gossip('kill')], ['rumGood', Tr('İyi haber yay'), () => this.gossip('help')], ['rumAll', Tr('Herkes duysun'), () => this.gossip('all')], ['rumClear', Tr('Haberleri sil'), () => this.gossip('clear')]].map(x => [...x, c])),
       ...A('town', Tr('Yakındaki bina'), [['bldUp', Tr('Seviye yükselt'), () => this.house(1), c], ['bldDown', Tr('Seviye düşür'), () => this.house(-1), c]]),
+      { id: 'jailIn', t: 'town', s: Tr('Suç ve ceza'), n: Tr('Hücreye al'), b: Tr('Al'), k: 'pick', L: () => Object.keys(JAILK).map(q => [q, G.jailCrime(q)]), r: v => this.jail(v) },
+      ...A('town', Tr('Suç ve ceza'), [['jailOut', Tr('Birini salıver'), () => this.jail('out')], ['jailMe', Tr('Hücreye gir / çık'), () => this.jail('me')]]),
       { id: 'reflex', t: 'town', s: Tr('Refleks'), n: Tr('Refleks'), b: Tr('Oynat'), k: 'pick', L: () => [['startle', Tr('İrkilme')], ['duck', Tr('Eğilme')], ['push', Tr('Sendeleme')], ['leap', Tr('Sıçrama')], ['brace', Tr('Yüzünü kapatma')], ['hands', Tr('Eller yukarı')], ['hit:torso', Tr('Vurulma: karın')], ['hit:leg', Tr('Vurulma: bacak')], ['hit:arm', Tr('Vurulma: kol')], ['hit:head', Tr('Vurulma: baş')]], r: v => this.reflex(v, true) },
 
       { id: 'film', t: 'play', s: Tr('Sinematikler'), n: Tr('Sinematik'), b: Tr('İzle'), k: 'pick', c: 1, L: () => this.FILMS(), r: v => this.film(v) },
@@ -202,6 +212,7 @@ const DebugKit = {
   /* son güncellemeler: [ad, gün, aletler] — en yenisi üstte. Yeni bir özellik eklenince buraya bir satır girer */
   NEWS() {
     return [
+      [Tr('Şerifin hücresi ve tutuklular'), '26.12', ['jailIn', 'jailOut', 'jailMe']],
       [Tr('Binici animasyonları'), '25.12', ['horseMount', 'horseShy', 'wagon']],
       [Tr('NPC refleksleri'), '25.12', ['reflex']],
       [Tr('Yanma efekti ve yangın'), '25.12', ['fireStart', 'fireGrow', 'fireOut', 'fireLost', 'fireFix']],

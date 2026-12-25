@@ -314,6 +314,7 @@ const CarrySystems = {
     this.takeCarried(it);
     this.taleBounty(this.shopHere('sheriff'));   // ödülü Reddick öderse (js/tale.js)
     this.earn(v, alive ? Tr('Canlı teslim') : Tr('Ceset teslimi'));
+    if (alive) { const sb = this.shopHere('sheriff'), st = this.world.towns.find(t => sb && t.id === sb.town); if (st) { this.jailPut(st, 'bandit', { lk: e.look, nm: e.name, by: 1, v }); this.jailTick(); if (sb._jd) this.jailDoorOpen(sb, 1.2); } }   // hücreye konur (js/jail.js)
     this.addHonor(alive ? 3 : 1);
     this.stat('captures', 1);
     Audio_.ui('cash');

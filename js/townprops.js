@@ -26,6 +26,7 @@ class TownProp extends Ent {
       case 'ballot': R('#6d4a2c', -9, -5, 18, 10); R('#8a6238', -4, -3, 8, 6); R('#1c120b', -2, -0.5, 4, 1); break;
       case 'podium': R('#6d4a2c', -13, -9, 26, 18); R('#8a6238', -12, -8, 24, 16); R(a, -12, 6, 24, 3); break;
       case 'poster': R('#6d4a2c', -0.8, -1, 1.6, 6); R('#eadfbe', -4, -7, 8, 9); R('#7a2b22', -3, -6, 6, 2); break;
+      case 'celldoor': for (let k = 0; k < 5; k++) R('#2e2e34', 0.6 + k * 3, -0.8, 1.2, 1.6); R('#2e2e34', 0, -0.4, 14, 0.8); break;
       case 'table': R('#5b3f26', -10, -7, 20, 14); R('#7c5836', -9, -6, 18, 12); break;
     }
     ctx.restore();
@@ -75,6 +76,10 @@ class TownProp extends Ent {
       case 'ballot': S(M.PLANKH); m.box(0, 8, 0, 10, 0.5, 5.5, lite); S(); for (const x of [-9, 9]) for (const z of [-4.6, 4.6]) m.box(x, 3.8, z, 0.55, 3.8, 0.55, dark); S(M.PLANKV); m.box(0, 11.4, 0, 3.6, 3, 2.8, wood); m.box(0, 14.6, 0, 3.8, 0.3, 3, lite); S(); m.box(0, 14.95, 0, 1.7, 0.1, 0.3, C('#1a110a')); m.box(0, 11.6, 2.95, 2, 1.1, 0.12, C('#eadfbe')); for (let k = 0; k < 5; k++) m.box(-7 + (k % 3) * 0.7, 8.7 + k * 0.12, 1 + k * 0.3, 1.2, 0.05, 0.9, C('#e8dcba')); break;
       case 'podium': S(M.PLANKH); m.box(0, 5, 0, 13, 0.6, 9, lite); for (const z of [-8.6, 8.6]) m.box(0, 2.4, z, 12.6, 2.3, 0.35, wood); for (const x of [-12.6, 12.6]) m.box(x, 2.4, 0, 0.35, 2.3, 8.6, wood); m.box(16, 1.6, 0, 2.4, 1.6, 5, wood); S(M.CLOTH, F.TWOSIDED || 0, 0.06); for (let k = 0; k < 8; k++) m.quad([-13 + k * 3.25, 1.4, 9.4], [-9.75 + k * 3.25, 1.4, 9.4], [-9.75 + k * 3.25, 5.3, 9.3], [-13 + k * 3.25, 5.3, 9.3], C(['#a5342b', '#efe3c8', '#2f4f6a'][k % 3])); break;
       case 'poster': m.tube([0, 0, 0], [0, 17, 0], 0.55, 0.5, wood, { seg: 6 }); m.box(0, 13, 0.7, 4.4, 5, 0.2, C('#e9ddb9')); m.box(0, 16.2, 0.95, 3.6, 0.9, 0.06, C('#7a2b22')); m.box(0, 12.6, 0.95, 1.7, 2, 0.06, C('#5a4632')); for (let k = 0; k < 2; k++) m.box(0, 9.6 - k * 0.9, 0.95, 3 - k, 0.22, 0.06, C('#3a2c1e')); break;
+      case 'celldoor': {   // hücre kapısının kanadı: menteşe kökte, kilit kutusu uçta
+        const I = C('#34353a'), K = C('#5a5348'); for (const y of [1.6, 13.6, 24.2]) m.box(7, y, 0, 7, 0.55, 0.55, I); for (const x of [0.5, 13.5]) m.box(x, 12.9, 0, 0.6, 11.8, 0.6, I);
+        for (let k = 1; k < 5; k++) m.cyl(0.5 + k * 2.6, 1.6, 0, 0.42, 22.6, I, { seg: 6 }); m.box(12.6, 13.6, 0, 1.7, 1.9, 1.1, K); m.box(12.6, 13.3, 1.2, 0.3, 0.6, 0.12, C('#17130e')); break;
+      }
       case 'table': S(M.PLANKH); m.box(0, 8, 0, 10, 0.5, 7, lite); S(); for (const x of [-8.6, 8.6]) for (const z of [-5.8, 5.8]) m.box(x, 3.8, z, 0.6, 3.8, 0.6, dark); break;
     }
   }

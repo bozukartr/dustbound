@@ -689,7 +689,11 @@
       case O.BED: FURN.bed(m, x, z + 8, 28, ruin ? '#5a5048' : BLANKET[Math.floor(rng() * BLANKET.length)]); if (opened(lx, ly)) FURN.strewn(m, x + 9, z + 10, rng); break;
       case O.STOVE: FURN.stove(m, x, z, Hw - 1, ruin, ruin && opened(lx, ly)); break;
       case O.DESK: FURN.desk(m, x - 7, x + 22, z, rng, opened(lx, ly), ruin); break;
-      case O.CELL: FURN.cell(m, x, z, L || R, at(lx, ly - 1) === o || at(lx, ly + 1) === o); break;
+      case O.CELL: case O.CELLDOOR: {   // hücre: köşesi köşe, ucu duvara dayalı
+        const bar = (q) => q === O.CELL || q === O.CELLDOOR, l = lx === 1 ? 19 : bar(at(lx - 1, ly)) ? 8 : 0, r = lx === b.w - 2 ? 19 : bar(at(lx + 1, ly)) ? 8 : 0, n = ly === 1 ? 19 : bar(at(lx, ly - 1)) ? 8 : 0, s = bar(at(lx, ly + 1)) ? 8 : 0;
+        const side = l === 19 || r === 19 ? bar(at(lx - 1, ly)) || bar(at(lx + 1, ly)) : l || r;
+        FURN.cell(m, x, z, side ? l : 0, side ? r : 0, n, s, o === O.CELLDOOR); break;
+      }
       case O.PEW: FURN.pew(m, x, z, L, R); break;
       case O.ALTAR: FURN.altar(m, x - 6, z); break;
       case O.LECTERN: FURN.lectern(m, x, z); break;

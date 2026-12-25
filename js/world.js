@@ -103,6 +103,7 @@ const O = {
   TILL: 128, PBOARD: 129, ICEBOX: 130, DRACK: 131, BCRADLE: 132, BOTTLES: 133, CANDY: 134, HUMID: 135, MIRROR: 136, COFFEE: 137,
   SEWING: 138, MANGLE: 139, COPPER: 140, STILL: 141, QUERN: 142, BELLOWS: 143, LATHE: 144, HOOKS: 145, SLOT: 146, GRAMO: 147,
   DARTBOARD: 148,   // duvarda asılı dart tahtası (js/darts.js); altındaki karoya basılır
+  CELLDOOR: 149,    // hücrenin parmaklık kapısı (js/jail.js); kanadı ayrı eşyadır
   LOTSIGN: 69,
   // zengin şehir: park ve meydan süsleri
   FOUNTAIN: 94, HEDGE: 95, FLOWERBED: 96, STATUE: 97,
@@ -112,7 +113,7 @@ const SOLID_O = new Uint8Array(160);
 [O.PINE, O.OAK, O.DEAD, O.CACTUS, O.SAGUARO, O.BOULDER, O.CYPRESS, O.BIRCH, O.SNOWPINE, O.APPLE, O.FENCEH, O.FENCEV, O.CRATE, O.BARREL, O.LAMP, O.WELL, O.TROUGH, O.TENT, O.HAY,
   O.HEADSTONE, O.FIELDNOTE, O.SIGN, O.WINDMILL, O.POLE, O.RUINWALL, O.WAGON, O.HITCH, O.BIGBONES, O.SEQUOIA, O.GALLOWS, O.BOARD, O.PUMP, O.SHIP, O.LOTSIGN, O.ELAMP, O.UPOLE,
   O.DERRICK, O.OILTANK, O.REFINERY, O.RUBBLE, O.LADDER,
-  O.COUNTER, O.BAR, O.TABLE, O.PIANO, O.CARDTABLE, O.BED, O.STOVE, O.DESK, O.CELL, O.PEW, O.ALTAR, O.SAFE, O.TUB, O.BCHAIR, O.RACK, O.WORKBENCH, O.STALL, O.TICKET,
+  O.COUNTER, O.BAR, O.TABLE, O.PIANO, O.CARDTABLE, O.BED, O.STOVE, O.DESK, O.CELL, O.CELLDOOR, O.PEW, O.ALTAR, O.SAFE, O.TUB, O.BCHAIR, O.RACK, O.WORKBENCH, O.STALL, O.TICKET,
   O.SHELF, O.PLANT, O.HOMECHEST, O.IBLOCK, O.MANNEQUIN, O.FOUNTAIN, O.HEDGE, O.STATUE, O.SOFA].forEach(o => (SOLID_O[o] = 1));   // otel merdiveninde yürünür; oda kapısı kapalıyken duvar bandı olur (buildingSolid)
 for (let o = O.ARMCHAIR; o <= O.GRAMO; o++) if (o !== O.STOOL) SOLID_O[o] = 1;   // bar taburesinin üstünden geçilir (sandalye gibi)
 /* Gövdesi ince olan nesneler: tam kare yerine gövde boyutunda yuvarlak çarpışır (solid = 5) */
@@ -285,7 +286,7 @@ const hotelShut = (b) => {
    rug: halılar [x, y, gen, boy (karo), desen (o: işlemeli, r: yolluk, g: geometrik, c: kilise halısı), renk].
    Masa ve kart masasının iki yanı sandalyedir (boş kalmalı); bar taburesi barın önündedir. */
 const INT_KEY = {
-  C: O.COUNTER, R: O.BAR, K: O.TICKET, T: O.TABLE, P: O.CARDTABLE, p: O.PIANO, B: O.BED, S: O.STOVE, D: O.DESK, X: O.CELL, w: O.PEW, A: O.ALTAR,
+  C: O.COUNTER, R: O.BAR, K: O.TICKET, T: O.TABLE, P: O.CARDTABLE, p: O.PIANO, B: O.BED, S: O.STOVE, D: O.DESK, X: O.CELL, '?': O.CELLDOOR, w: O.PEW, A: O.ALTAR,
   $: O.SAFE, U: O.TUB, Y: O.BCHAIR, r: O.RACK, W: O.WORKBENCH, L: O.STALL, s: O.SHELF, c: O.CHAIR, g: O.PLANT, H: O.HOMECHEST, M: O.MANNEQUIN,
   o: O.SOFA, a: O.ARMCHAIR, k: O.BOOKCASE, q: O.GCLOCK, F: O.FIREPLACE, i: O.CABINET, n: O.SACKS, h: O.COATRACK, l: O.BILLIARD, f: O.FORGE,
   v: O.ANVIL, O: O.OVEN, V: O.VAT, d: O.WARDROBE, j: O.WASHSTAND, G: O.PALM, y: O.LECTERN, z: O.ORGAN, e: O.ROULETTE, t: O.SADDLE, u: O.BUST,
@@ -316,8 +317,8 @@ const INT_PLANS = {
     ],
   },
   sheriff: {
-    std: [{ m: ['k@.rX.B', '.D=.X.|', 'bc..XXX', '.......', 'hww...S'], rug: [[1.2, 3.1, 3.2, 1.6, 'g', '#5a3a2a']] }],
-    rich: [{ m: ['k@.kX.B', '.D=.X.|', 'qc..XXX', '.......', 'aaQ...S'], rug: [[1.1, 2.9, 3.4, 1.9, 'o', '#3a2430']] }],
+    std: [{ m: ['.@rX..B', '.D=X..|', '.c.XX?X', 'b......', 'hww...S'], rug: [[1.1, 3.1, 2.7, 1.6, 'g', '#5a3a2a']] }],
+    rich: [{ m: ['.@rX..B', '.D=X..|', '.c.XX?X', 'g......', 'aaQ...S'], rug: [[1.1, 2.9, 2.8, 1.9, 'o', '#3a2430']] }],
   },
   doctor: {
     std: [{ m: ['i@s.jk', 'CCC..B', '.....|', 'cc....', 'g....i'], rug: [[1.2, 3.2, 2.6, 1.5, 'p', '#3a5a6a']] }],
@@ -1492,7 +1493,7 @@ class World {
     const W = b.w, H = b.h, N = W * H, sx = (b.staff.x >> 4) - b.x, sy = (b.staff.y >> 4) - b.y, s0 = (H - 1) * W + Math.floor(W / 2);
     if (sx < 0 || sy < 1 || sx >= W || sy >= H) return;
     const at = (lx, ly) => this.obj[(b.y + ly) * WW + b.x + lx];
-    const BIG = new Set([O.BED, O.IBLOCK, O.TUB, O.SAFE, O.PIANO, O.CELL, O.ALTAR]);
+    const BIG = new Set([O.BED, O.IBLOCK, O.TUB, O.SAFE, O.PIANO, O.CELL, O.CELLDOOR, O.ALTAR]);
     const tc = (lx, ly) => {
       if (lx < 0 || ly < 1 || lx >= W || ly >= H) return Infinity;
       const o = at(lx, ly);
@@ -2888,6 +2889,8 @@ class World {
       if (lx === 0) m |= 4;
       if (lx === b.w - 1) m |= 8;
       if (ly === b.h - 1) m |= 2;
+      // hücrenin parmaklığı yan duvara kadar uzanır: duvar karosunun içindeki boşluktan geçilmez
+      if (m & 12) { const q = this.obj[i + (lx ? -1 : 1)]; if (q === O.CELL || q === O.CELLDOOR) { this.solid[i] = 1; continue; } }
       if (UP && ly >= 1 && ly <= 3) {
         if (lx === 2 && rL) m |= 4; if (lx === b.w - 3 && rR) m |= 8;   // lobi korkuluğu: merdivene yalnızca güney ucundan girilir (iki katta da)
         // merdiven (STAIR): kolun karosu ayrıntılı düzenle; yan duvar karosunda zemin katta balkonun altı (dolap) kapalı

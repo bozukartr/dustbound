@@ -70,12 +70,14 @@ module.exports = {
       const r = await p.evaluate(() => ({ lvl: G.law.level, b: G.law.bounty, money: G.player.money }));
       t.eq(r.lvl, 0, 'aranma bitmeli'); t.eq(r.b, 0, 'ödül silinmeli'); t.near(r.money, 70, 0.01, 'ceza düşülmeli');
     });
-    await t.step('hapis: günler geçer, borç silinir', async () => {
+    await t.step('hapis: hücrede yatılır, günler geçer, borç silinir', async () => {
       await setup();
       await p.evaluate(() => { Object.assign(G.law, { level: 1, bounty: 120, lastX: G.player.x, lastY: G.player.y, spawnT: 99 }); window.cop = mk(150, 0, 'law', { hostile: true, weapon: 'cattleman' }); window.d0 = G.day; G.surrender(cop); });
       await t.sleep(300);
       t.ok(await p.evaluate(() => TH.clickItem(/Hapse/)), 'hapse girme seçeneği olmalı');
       await t.sleep(2500);
+      t.ok(await p.evaluate(() => { const C = G.jail.me && G.jailCell(G.world.buildings[G.jail.me.b]); return !!C && G.jailIn(C, G.player); }), 'hücrenin içinde olmalı');
+      await p.evaluate(() => { G.jailMeActs()[0].fn(); }); await t.sleep(2500);
       const r = await p.evaluate(() => ({ days: G.day - d0, lvl: G.law.level, b: G.law.bounty }));
       t.ok(r.days >= 1, 'en az bir gün geçmeli', r); t.eq(r.b, 0, 'ödül silinmeli'); t.eq(r.lvl, 0, 'aranma bitmeli');
     });

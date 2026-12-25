@@ -529,7 +529,7 @@ const GameSystems = {
     const C = {
       murder: [50, 2, -12, Tr('Cinayet')], murderLaw: [100, 3, -15, Tr('Kanun adamı öldürme')], assault: [5, 1, -3, Tr('Saldırı')], assaultLaw: [10, 2, -4, Tr('Kanun adamına saldırı')],
       livestock: [3, 0, -3, Tr('Hayvan öldürme'), 1], livestockHurt: [0, 0, -1, ''], horsetheft: [25, 1, -4, Tr('At hırsızlığı')], cartheft: [25, 1, -4, Tr('Araç hırsızlığı')], robbery: [8, 1, -6, Tr('Soygun')],
-      storerob: [30, 2, -8, Tr('Dükkan soygunu')], storeNight: [15, 2, -6, Tr('Gece dükkan soygunu')], trespass: [1, 0, -2, Tr('Haneye tecavüz'), 1], bankrob: [200, 4, -15, Tr('Banka soygunu')], looting: [2, 1, -2, Tr('Ceset soyma')], theft: [8, 1, -1, Tr('Hırsızlık')], trample: [5, 1, -3, Tr('Ezme')],
+      storerob: [30, 2, -8, Tr('Dükkan soygunu')], storeNight: [15, 2, -6, Tr('Gece dükkan soygunu')], trespass: [1, 0, -2, Tr('Haneye tecavüz'), 1], jailbreak: [20, 2, -6, Tr('Mahkûm kaçırma')], bankrob: [200, 4, -15, Tr('Banka soygunu')], looting: [2, 1, -2, Tr('Ceset soyma')], theft: [8, 1, -1, Tr('Hırsızlık')], trample: [5, 1, -3, Tr('Ezme')],
     }[type];
     if (!C) return;
     let [bounty, lvl, honor, name, minor] = C;
@@ -986,13 +986,14 @@ const GameSystems = {
           UI.closeAll();
           UI.fade(() => {
             finish(false); this.qEvent('jail');
+            if (office && this.jailMeIn(office, days)) return;   // hücrede yatar (js/jail.js)
             if (office) { P.x = office.door.x; P.y = office.door.y + 10; if (G.horse && !G.horse.dead) this.horseBeside(G.horse, P.x, P.y + 6); }
             this.advanceClock(days * 1440);
             P.hunger = Math.max(P.hunger, 45); P.thirst = Math.max(P.thirst, 45); P.energy = 80; P.clean = Math.max(0, P.clean - 25);
             this.addHonor(2);
             this.cam.x = P.x; this.cam.y = P.y;
             UI.toast(Tr('Serbest Bırakıldın'), Tr`${days} gün hapis yattın. Borcun ödendi.`, 'ok');
-          }, Tr`${days} gün sonra...`);
+          }, office && this.jailCell(office) ? Tr('Hücre kapısı kapandı.') : Tr`${days} gün sonra...`);
         } },
       ],
     });
@@ -1176,7 +1177,7 @@ const GameSystems = {
         } }] };
       }
       case O.SOFA: return { label: Tr('Kanepe'), acts: [{ n: Tr('Otur ve Bekle'), fn: () => U.openWait() }] };
-      case O.CELL: return { label: Tr('Hücre'), acts: [{ n: Tr('Parmaklıklara Bak'), fn: () => UI.subtitle(Tr('Mahkum'), pick([Tr('Bir sigaran var mı, dostum?'), Tr('Masumum, yemin ederim!'), Tr('Beni buradan çıkar, sana altının yerini söylerim...')]), 3) }] };
+      case O.CELLDOOR: return this.jailDoorActs(b);
     }
     return null;
   },
@@ -2900,6 +2901,7 @@ const GameSystems = {
     return best;
   },
   npcActions(e) {
+    if (e.jail) return this.jailActs(e);   // tutuklu (js/jail.js)
     const cer = this.cerActs(e); if (cer) return cer;   // düğünde, cenazede (js/ceremony.js)
     const mr = this.mayActs(e); if (mr) return mr;   // aday, seçim memuru (js/mayor.js)
     const fav = this.favActs(e); if (fav) return fav;   // komşu ricası (js/favors.js)

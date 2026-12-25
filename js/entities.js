@@ -1958,6 +1958,7 @@ class NPC extends Ent {
     if (this.dead) { this.deadT = (this.deadT || 0) + dt; this.waterTick(dt); return; }
     if (this.bound) { this.boundUpdate(dt); if (!this.dead) this.waterTick(dt); return; }
     if (this.hide) { if (this.job) G.jobUpdate(this, dt); return; }   // dükkânın içinde (sandık taşıyor)
+    if (this.jail) { G.animTick(this, dt); if (!Reflex.held(this, dt)) G.jailNpc(this, dt, dist(this.x, this.y, G.player.x, G.player.y)); return; }   // hücrede (js/jail.js)
     if (G.floorHid(this)) { this.mv = 0; return; }   // oyuncu otelin üst katındayken alt kattakiler bekler
     if (this.mounted) {
       // binaya kaçan oyuncunun peşindeki atlı, kasabaya girince ya da yaklaşınca atından iner, sokaklardan yürüyerek

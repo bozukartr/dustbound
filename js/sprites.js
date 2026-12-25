@@ -1592,8 +1592,8 @@ const Spr = {
         g.fillStyle = '#e8d070'; this.circ(g, cx + 16, cy - 3, 1.8, '#e8d070'); g.fillStyle = '#6a6a6a'; g.fillRect(cx + 15.5, cy - 2, 1, 2);
         break;
       }
-      case O.CELL: {
-        const hz = same(-1) || same(1), vt = same(-WW) || same(WW);
+      case O.CELLDOOR: case O.CELL: {
+        const hz = o === O.CELLDOOR || same(-1) || same(1), vt = same(-WW) || same(WW);
         g.fillStyle = '#2e2e34';
         if (hz || !vt) { g.fillRect(cx - 8, cy - 10, 16, 1.5); g.fillRect(cx - 8, cy + 4, 16, 1.5); for (let x = cx - 7; x < cx + 8; x += 3) g.fillRect(x, cy - 10, 1, 15); }
         if (vt) { g.fillRect(cx - 1, cy - 8, 2, 16); for (let y = cy - 7; y < cy + 8; y += 3) g.fillRect(cx - 2, y, 4, 1); }

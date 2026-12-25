@@ -2604,11 +2604,17 @@
       m.box(x, 22, wallZ + 1.2, 7.5, 1.0, 1.2, w); m.box(x, 6, wallZ + 1.2, 7.5, 1.0, 1.4, w);
       for (let k = -5; k <= 5; k += 3.4) { m.box(x + k, 14, wallZ + 2.2, 0.35, 8.5, 0.35, IRON); m.box(x + k, 7.5, wallZ + 2.4, 0.7, 3.5, 0.55, C('#6a4428')); }
     },
-    cell(m, x, z, hz, vt) {
+    /* Hücrenin parmaklığı: l, r, n, s dört yana uzunluk (0: o yanda yok); kapı karosunda yalnız kasa, kanat ayrı döner */
+    cell(m, x, z, l, r, n, s, door) {
       m.set({ mat: MAT.SOLID, flags: 0, bone: 0 });
-      const h = 26;
-      if (hz || !vt) { for (let k = -7; k <= 7; k += 3) m.box(x + k, h / 2, z, 0.4, h / 2, 0.4, IRON); m.box(x, h - 0.6, z, 8, 0.6, 0.6, IRON); m.box(x, 1.2, z, 8, 0.5, 0.5, IRON); m.box(x, h * 0.55, z, 8, 0.5, 0.5, IRON); }
-      if (vt) { for (let k = -7; k <= 7; k += 3) m.box(x, h / 2, z + k, 0.4, h / 2, 0.4, IRON); m.box(x, h - 0.6, z, 0.6, 0.6, 8, IRON); m.box(x, h * 0.55, z, 0.5, 0.5, 8, IRON); }
+      const h = 26, P = C('#2b2c30'), rail = (x0, x1, z0, z1, y, t) => m.box((x0 + x1) / 2, y, (z0 + z1) / 2, Math.max(t, (x1 - x0) / 2), t, Math.max(t, (z1 - z0) / 2), IRON);
+      if (door) { for (const k of [-7.6, 7.6]) m.box(x + k, h / 2 + 0.3, z, 0.75, h / 2 + 0.3, 0.75, P); rail(x - 8, x + 8, z, z, h - 0.4, 0.7); m.box(x, 0.25, z, 7, 0.25, 0.9, P); return; }
+      for (const [a, c, X] of [[-l, r, 1], [-n, s, 0]]) {
+        if (!(c - a)) continue;
+        for (const [y, t] of [[h - 0.6, 0.6], [h * 0.55, 0.45], [1.2, 0.5]]) X ? rail(x + a, x + c, z, z, y, t) : rail(x, x, z + a, z + c, y, t);
+        for (let k = Math.ceil((a + 1.2) / 2.8) * 2.8; k < c - 0.6; k += 2.8) m.cyl(X ? x + k : x, 0, X ? z : z + k, 0.42, h, IRON, { seg: 6 });
+      }
+      if ((l || r) && (n || s) || !(l && r) && !(n && s)) m.box(x, h / 2 + 0.3, z, 0.8, h / 2 + 0.3, 0.8, P);   // köşe direği
     },
     stall(m, x, z) {
       // ahır bölmesi: kuzey-güney uzanan yarım duvar ve direk

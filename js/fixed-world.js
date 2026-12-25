@@ -137,6 +137,7 @@ const FixedWorld = (() => {
     Bridges.mount(w);   // suyu geçen yollar ve raylar (js/bridges.js)
     indexSites(w,p.discoveries);
     DT.mount(w);   // salonların duvarına dart tahtası (js/darts.js)
+    Jail.mount(w);   // şerif ofislerinin hücresi (js/jail.js)
     w._bt=SaveMove.table(w);   // kayda yazılır: harita değişirse eski bina numaraları buradan çevrilir
     w.rng=new RNG(w.seed*7+13);
     progress(Tr('Harita çiziliyor...'),.82);
