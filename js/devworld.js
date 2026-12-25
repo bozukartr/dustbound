@@ -25,7 +25,7 @@
    - Görünmeden: kasaba oyuncunun görüş alanındaysa değişiklik bekler;
      uykuda, beklerken, yolculukta ya da oyuncu uzaklaşınca yapılır.
    - Oyuncunun işletmelerine, kiraladığı odaya, içinde bulunduğu binaya
-     ve etkin hikâyenin binalarına (hikâyenin kasabası dahil) dokunulmaz.
+     ve hikâyede henüz hesaplaşmadığı kişinin çalıştığı binaya dokunulmaz.
    - Kayıt: yeni binalar ve lambalar sırasıyla, somut konumlarıyla
      yazılır (yüklemede aynen uygulanır: kod değişse de kasaba aynı);
      cepheler, tahta perdeler ve sokak düzeyi son hâlleriyle. Oyuncunun
@@ -75,14 +75,12 @@ const DevWorldSystems = {
   /* Oyuncunun ya da hikâyenin binası: gelişim dokunmaz */
   devMine(b) { return b.lot !== undefined || b.home !== undefined || !!b.tier || b.prop !== undefined; },
   devProtected(b) {
-    if (this.devMine(b) || this.bizOf(b)) return true;
+    if (this.devMine(b) || this.bizOf(b) || this.taleNeeds(b)) return true;
     if (this.hotelRent && this.hotelRent.b === b.id && this.clock < this.hotelRent.until) return true;
     const P = this.player;
     if (P && this.world.buildingAtPx(P.x, P.y) === b) return true;   // oyuncu içerideyken (beklerken, uyurken) kapanmaz
     return false;
   },
-  /* Etkin hikâyenin kasabası (ya da gideceği kasaba): oraya yeni bina dikilmez (hikâye bitince açık kalan büyüme yetişir) */
-  devStoryTown() { return false; },
   /* Kasabanın sakin sayısı: basamağa göre; boşalan her ev iki kişi eksiltir, hayalet kasabada birkaç kişi */
   devPop(t) {
     const S = this.devOf(t);
@@ -169,7 +167,7 @@ const DevWorldSystems = {
     const changed = new Set(), quiet = !!catchup;
     let area = false;
     // ---- yeni binalar: kasabanın ulaştığı en yüksek gelişmişliğe göre (yıkılmaz; gerilerken boşalır)
-    const want = s.ghost || this.devStoryTown(t) ? 0 : Math.min(DEV_BMAX[t.sz] || 12, Math.floor(Math.max(0, s.pk - this.devV0(t)) * (DEV_BPT[t.sz] || 5)));
+    const want = s.ghost ? 0 : Math.min(DEV_BMAX[t.sz] || 12, Math.floor(Math.max(0, s.pk - this.devV0(t)) * (DEV_BPT[t.sz] || 5)));
     let have = this.devBuilt(t) - ((D.hs && D.hs[t.id]) || 0);   // konut için dikilen evler gelişimin payından sayılmaz
     for (let k = 0; have < want && k < (catchup ? 40 : 2); k++) {
       const b = this.devNewBuilding(t, y, have, s, quiet);

@@ -110,15 +110,15 @@ module.exports = {
       t.eq(r.H.h, before.h, 'karo, nesne, bayrak, çarpışma ve bina dizileri');
     });
 
-    await t.step('gerileme: hayalet kasabada her şey kapanır, lambalar söner; oyuncunun işletmesi, içinde durduğu bina ve hikâyenin kasabası kapanmaz', async () => {
+    await t.step('gerileme: hayalet kasabada her şey kapanır, lambalar söner; oyuncunun işletmesi, içinde durduğu bina ve hikâyede bekleyen kişinin işyeri kapanmaz', async () => {
       const r = await p.evaluate(() => {
         __far();
-        const T = TH.town('longhorn'), T2 = TH.town('cedarfalls');
+        const T = TH.town('longhorn'), T2 = TH.town('fortmercy'), off = T2.buildings.find(b => b.type === 'sheriff');
+        const T0 = G.tale; G.taleNew(true);   // testlerde hikâye kapalı başlar
         const gs = T.buildings.find(b => b.type === 'general');
-        if (gs.shut) G.devSetShut(gs, false);
+        if (gs.shut) G.devSetShut(gs, false); if (off.shut) G.devSetShut(off, false);
         G.biz.push(G.bizNew({ bid: gs.id, type: 'general', town: T.id }));
-        const S0 = G.story, shut2 = T2.buildings.filter(b => b.shut).length; G.story = { on: true, done: false, town: T2.id };
-        // oyuncunun içinde durduğu bina (beklerken, uyurken) kapanmaz; çıkınca sonraki yılda kapanır
+                // oyuncunun içinde durduğu bina (beklerken, uyurken) kapanmaz; çıkınca sonraki yılda kapanır
         const hb = G.devClosable(T, true)[0];
         if (hb.shut) G.devSetShut(hb, false);
         TH.inside(hb);
@@ -127,17 +127,18 @@ module.exports = {
         for (const tw of [T, T2]) { Object.assign(G.dev.towns[tw.id], { tier: 0, prog: -0.5, ghost: true }); G.devTownYear(tw, G.dev.y, { tier: 0, prog: -0.5, ghost: true, pk: 3 }); }
         const hbOpen = !hb.shut;
         __far(); G.devTownYear(T, G.dev.y, { tier: 0, prog: -0.5, ghost: true, pk: 3 });
-        G.story = S0;
+        const needs = { hikaye: !!G.tale, open: !off.shut, other: T2.buildings.some(b => b.type === 'church' && b.shut) || T2.buildings.some(b => b.type === 'house' && b.shut) };
+        G.tale.fate.reddick = 'ates'; G.devTownYear(T2, G.dev.y, { tier: 0, prog: -0.5, ghost: true, pk: 3 }); needs.after = !!off.shut; G.tale = T0;
         const cl = T.buildings.filter(b => b !== gs && DEV_SHUT[b.type] !== undefined && b.enter);
         const x0 = T.x * TS, y0 = T.y * TS, x1 = (T.x + T.w) * TS, y1 = (T.y + T.h) * TS;
         const lamps = G.world.lights.filter(L => L.type === 'lamp' && L.x >= x0 && L.x <= x1 && L.y >= y0 && L.y <= y1);
         window.__shutB = cl.find(b => b.type === 'saloon' || b.type === 'butcher' || b.type === 'smith') || cl[0];
-        return { own: !!gs.shut, all: cl.every(b => b.shut), n: cl.length, story: T2.buildings.filter(b => b.shut).length - shut2, lamps: lamps.length, off: lamps.every(L => L.off), pop: G.residents(T).length, inHb, hbOpen, hbShut: !!hb.shut, hb: hb.type };
+        return { own: !!gs.shut, all: cl.every(b => b.shut), n: cl.length, needs, lamps: lamps.length, off: lamps.every(L => L.off), pop: G.residents(T).length, inHb, hbOpen, hbShut: !!hb.shut, hb: hb.type };
       });
       t.ok(!r.own, 'oyuncunun işletmesi açık kalmalı');
       t.ok(r.inHb && r.hbOpen && r.hbShut, 'oyuncunun içinde durduğu bina o yıl kapanmaz, çıkınca kapanır', r);
       t.ok(r.all && r.n > 3, 'öbür dükkânlar ve evler tahta perdeyle kapanmalı', r);
-      t.eq(r.story, 0, 'etkin hikâyenin kasabasında yeni bina kapanmamalı');
+      t.ok(r.needs.hikaye && r.needs.open && r.needs.other && r.needs.after, 'Reddick ile hesaplaşılana dek Fort Mercy şerif ofisi açık kalır, sonra kapanır', r.needs);
       t.ok(r.lamps > 0 && r.off, 'hayalet kasabada lambalar sönük', r);
       t.eq(r.pop, 3, 'hayalet kasabada birkaç kişi kalır');
     });

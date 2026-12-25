@@ -143,6 +143,8 @@ const TaleSystems = {
     const at = T.at[k]; if (k === 'garrick') return !at || at === b.town ? k : null; if (k === 'oakes') return at ? (at === b.town ? k : null) : b.town !== 'harlow' ? k : null;
     return b.town === TALE_PEOPLE[k].town ? k : null;
   },
+  /* b yapısı hikâyede kalan bir imzanın işyeri mi: oyuncu o kişiyle hesaplaşana dek kasaba terk edilse de kapanmaz (js/devworld.js) */
+  taleNeeds(b) { const T = this.tale; if (!T || T.end) return false; const k = this.talePersonAt(b); return !!k && !T.fate[k] && b.town === (T.at[k] || TALE_PEOPLE[k].town); },
   taleStaff(n, b) { const k = this.talePersonAt(b); if (k) this.taleDress(n, k); },
   taleDress(n, k) { const p = TALE_PEOPLE[k]; n.tale = k; n.name = p.n(); n.look = Object.assign({}, STORY_CAST[p.look]); n.sex = n.look.sex; n.coatLen = n.look.coatLen; n.keep = true; },
   /* konuşulan kişinin ekrandaki adı: tanımadan önce meslek adı */
