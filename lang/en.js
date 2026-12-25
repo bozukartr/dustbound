@@ -7556,5 +7556,7 @@ I18N.add('en', {
     "Beşte bir indirim": "A fifth off",
     "Bir kez senden yana tanıklık edecek.": "Will vouch for you once.",
     "Ricalar": "Favors",
+    "Bugün yine yola çıktı. Bu sefer sana geliyor.": "Set out again today. This time the road leads to you.",
+    "Elini tut. Yolu bilmez.": "Hold {his|her} hand. {He|She} doesn't know the way.",
   },
 });

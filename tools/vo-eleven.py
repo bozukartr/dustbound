@@ -35,6 +35,7 @@ SCENE = {
     ('acilis', 'C'): '[young soldier, tense, calling out at night]',
     ('acilis', 'N'): '[farm woman at her door at dawn, wary, then gentle]',
     ('say', 'S'): '[quiet, murmuring to himself by a small fire, tender]',
+    ('cenaze', 'S'): '[grieving, very quiet, close, slow]',
     ('after', 'S'): '[quiet, warm, almost smiling]',
     ('yabanci', 'S'): '[low, casual, tired, talking across a campfire]',
     ('ates', 'S'): '[low, tired, very quiet, talking across a campfire]',

@@ -61,6 +61,8 @@ class TaleProp extends Ent {
       if (this.type === 'fire') { m.set({ mat: M.FIRE, flags: F.NOSHADOW || 0 }); m.cyl(0, 0.5, 0, 2.4, 6.4, C('#f0a030'), { seg: 8, r2: 0.25 }); m.cyl(0.8, 0.5, 0.6, 1.3, 4.0, C('#ffd070'), { seg: 7, r2: 0.2 }); m.set({ mat: M.SOLID, flags: 0 }); }
       if (this.type === 'ash') cup(9, 0.1, 3, 1);
     } else if (this.type === 'cup') cup(0, 0.05, 0, 1);
+    else if (this.type === 'cukur') { m.box(0, 0.12, 0, 6.6, 0.1, 12.6, C('#1d140e')); for (let k = 0; k < 11; k++) m.ell(12 + Math.sin(k * 4) * 2.2, 0.8 + (k % 3) * 0.8, -9 + k * 1.8, 3.4 + Math.sin(k * 7), 2.0 - (k % 3) * 0.3, 2.8, C(k % 2 ? '#5f4431' : '#6f5140'), { nu: 9, nv: 6 }); }
+    else if (this.type === 'toprak') { m.ell(0, 0.2, 0, 6.0, 1.5, 11.6, C('#66493a'), { nu: 22, nv: 8 }); for (let k = 0; k < 26; k++) m.ell(Math.sin(k * 5.3) * 5.4, 0.9 + 0.5 * Math.cos(k * 5.3) ** 2, -10.5 + k * 0.82, 0.9 + 0.4 * Math.sin(k * 3), 0.45, 0.8, C(k % 2 ? '#5a3f30' : '#775747'), { nu: 6, nv: 4 }); }
     else if (this.type === 'cupdown') cup(0, 0.05, 0, 0);
     else if (this.type === 'kinin') for (let k = 0; k < Math.min(this.n, 24); k++) { const x = -5.6 + (k % 12) * 1.0, y = 0.8 + Math.floor(k / 12) * 6.5; m.box(x, y, 1.0 + Math.sin(k * 9) * 0.12, 0.42, 0.8, 0.6, C(k % 3 ? '#a59c84' : '#978d74')); m.box(x, y + 0.1, 1.62, 0.40, 0.30, 0.03, C('#7a3428')); }
     else if (this.type === 'cakil') for (let k = 0; k < this.n; k++) m.ell(-8 + (k % 10) * 1.75 + Math.sin(k * 5) * 0.3, 0.35, Math.floor(k / 10) * 1.9 + Math.sin(k * 3) * 0.2, 0.72 + 0.14 * Math.sin(k * 7), 0.42, 0.62, C(['#9d988c', '#b7b1a2', '#857f74'][k % 3]), { nu: 8, nv: 5 });
@@ -589,6 +591,17 @@ const TaleSystems = {
     return false;
   },
   /* Silas'ın ölümü: bir kış sabahı. Ateş sönmüş, kupa yıkanıp ters çevrilmiştir */
+  /* Tek Hayat'ta finalden önce ölüm: ölüm ekranından önce oyuncunun cenazesi (js/tale_film.js). done: ölüm ekranı */
+  taleFuneral(done) {
+    const T = this.tale, W = this.world, P = this.player; if (this.difficulty !== 'hard' || !T || T.end || T.silas === 'öldü' || !Film.has('cenaze') || !Film.can()) return done();
+    const L = (this.cemeteries || []).slice().sort((a, b) => dist2(a.x, a.y, P.x, P.y) - dist2(b.x, b.y, P.x, P.y)), c = L[0]; if (!c) return done();
+    // kütükte boş bir yer: yolun sağında, ortaya yakın
+    let at = null, bd = 1e9; for (const col of [5, 6, 7, 8]) for (let row = 1; row < 7; row++) { const tx = c.tx + (col - 4) * 2, ty = c.ty - 8 + row * 2, d = Math.abs(col - 6) + Math.abs(row - 4) * 0.8 + (W.memorialPlots.has(ty * WW + tx) ? 50 : 0); if (d < bd) { bd = d; at = [tx * TS + 8, ty * TS + 8]; } }
+    // gelenler: ailen ve seni sevenler; kimsen yoksa yalnız papaz
+    const F = this.family, folk = []; if (F.spouse && F.spouse.look) folk.push({ look: F.spouse.look, age: 34 }); for (const k of F.children.slice(0, 2)) { const a = this.year - k.born; if (a > 3) folk.push({ look: randomLook(k.sex, new RNG(this.personalSeed(k.name))), kid: a < 14, age: a }); }
+    const near = this.nearestTown(P.x, P.y), fr = Object.keys(this.resMem).filter(i => this.resMem[i].op >= 15 && this.resMem[i].dead === undefined).sort((a, b) => this.resMem[b].op - this.resMem[a].op).slice(0, 12); for (const t of [near, ...W.towns.filter(q => q !== near)]) { if (!t || folk.length > 6 || !fr.length) break; const ix = this.kinIx(t); for (const i of fr) { const r = ix.get(i); if (r && folk.length < 7) folk.push({ look: r.look, age: Math.min(80, this.ageOf(r)), kid: !!OCCS[r.occ].kid }); } }
+    const end = () => { Audio_.mode = null; Audio_.playMusic('death'); done(); }; Film.play('cenaze', { at, folk }).then(end, end);
+  },
   taleSilasDies() {
     const T = this.tale, S = this.stats, q = this.taleHills()[0], at = q && this.taleHillAt(q[1], q[2], q[0]); T.silas = 'öldü'; T.deadDay = this.day; T.meDay = this.day + Math.max(2, Math.round(this.dpy / 2)); T.kids = S.children || 0; T.shops = S.businesses || 0; T.helps = S.helped || 0; T.q = []; T.work = 0;
     const g = this.taleGhost(); T.body = at ? { x: at[0], y: at[1], g: q[0] === 'kasaba' ? 1 : 0 } : { x: g.x + 200, y: g.y + 260, g: 1 };

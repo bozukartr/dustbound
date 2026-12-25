@@ -300,7 +300,7 @@ const Film = (() => {
     if (typeof Bubbles !== 'undefined') Bubbles.clear(); if (typeof UI !== 'undefined' && UI.el && UI.el.sub) UI.el.sub.classList.add('hidden');
     el.d.className = 'on'; el.box.style.opacity = ''; el.a.style.opacity = 0; el.b.style.opacity = 0; el.sub.innerHTML = ''; el.card.innerHTML = ''; el.card.style.opacity = 0;
     // oyunun ortasında karanlığa kesilmez: ekran hazırlık sürerken yumuşakça kararır (CSS geçişi: ağır karelerde de akıcı)
-    S.dim = S.enter === 'black' && G.state === 'play'; el.black.style.transition = 'none'; el.black.style.opacity = S.enter === 'black' && !S.dim ? 1 : 0; S.blk = S.enter === 'black' ? 1 : 0;
+    S.dim = S.enter === 'black' && (G.state === 'play' || G.state === 'dead'); el.black.style.transition = 'none'; el.black.style.opacity = S.enter === 'black' && !S.dim ? 1 : 0; S.blk = S.enter === 'black' ? 1 : 0;
     el.skip.innerHTML = '<svg class="cn-ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15"/><circle class="p" cx="18" cy="18" r="15"/></svg>' + Tr`${Input.glyph('confirm')} Geçmek için basılı tut`;
     S.ring = el.skip.querySelector('.p');
     document.body.classList.add('film');

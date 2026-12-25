@@ -1572,7 +1572,8 @@ const GameSystems = {
     Audio_.playMusic('death');
     const P = this.player, D = Juice.playerFall(P, 'dead', cause, by);
     setTimeout(() => {
-      if (this.state === 'dead' && this.player === P && P.lastFall === D) UI.showDeath();
+      const on = () => this.state === 'dead' && this.player === P && P.lastFall === D;
+      if (on()) this.taleFuneral(() => { if (on()) UI.showDeath(); });   // Tek Hayat: cenaze (js/tale.js)
     }, 1800);
   },
 

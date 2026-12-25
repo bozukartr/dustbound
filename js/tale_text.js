@@ -79,6 +79,11 @@ const TALE_AFTER = {
   yaz: () => Tr('Bu gece Hollow Rock’a ineceğim. Gelirsen iki kupa getir.'),
   para: () => Tr('Thomas da böyleydi. Kitabı satar, parasını iki kere sayardı.'),
 };
+/* Tek Hayat'ta finalden önce ölürsen (cenaze sinematiği): ilk günün sözüne döner, ölen çocuğuna seni emanet eder */
+const TALE_GRAVE = {
+  yola: () => Tr('Bugün yine yola çıktı. Bu sefer sana geliyor.'),
+  el: () => Tr('Elini tut. Yolu bilmez.'),
+};
 /* Silas ölünce: senin sesin. Artık sen ona anlatırsın */
 const TALE_ME = {
   kar: () => Tr('Kar yağdı Silas. Ona da söyle.'),
