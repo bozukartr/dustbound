@@ -13,7 +13,7 @@
 
 const BL_TIER = { eco: 0, std: 1, adv: 2, lux: 3 };   // oyuncunun kurduğu yapının kademesi
 const BL_TALL = new Set(['hotel', 'bank', 'county', 'general', 'saloon', 'gambling', 'post', 'pharmacy', 'tailor']);   // üç kata çıkabilen
-const BL_LOW = new Set(['stable', 'barn', 'church', 'station', 'docks', 'warehouse', 'mill', 'lumber', 'mine', 'ranch', 'cabin', 'property']);   // ahşap kalan
+const BL_LOW = new Set(['stable', 'barn', 'church', 'school', 'station', 'docks', 'warehouse', 'mill', 'lumber', 'mine', 'ranch', 'cabin', 'property']);   // ahşap kalan
 const BL_NONE = new Set(['market', 'lighthouse', 'mineentrance', 'hermit', 'ruin', 'lot']);
 const bLvCap = (type) => BL_NONE.has(type) || !BUILDINGS[type] || BUILDINGS[type].ruin ? 1 : BL_LOW.has(type) ? 2 : BL_TALL.has(type) ? 5 : 4;
 /* Binanın seviyesi: kayıttaki (b.face), oyuncunun kurduğunda kademesi, yoksa kasabanın başlangıçtaki hâline göre (b.lv0) */
@@ -39,7 +39,7 @@ const BLook = (() => {
     else if (lv === 2 || (house && lv === 3)) {
       o.trim = CREAM; o.roof = pick(ADV_ROOF, 62);
       if (t === 'stable' || t === 'barn' || t === 'warehouse' || t === 'mill' || t === 'lumber' || t === 'docks' || t === 'mine') o.wall = pick(BARN, 61);
-      else if (t !== 'church' && !d.brick) o.wall = pick(ADV_PAINT, 61);
+      else if (t !== 'church' && t !== 'school' && !d.brick) o.wall = pick(ADV_PAINT, 61);
     } else {
       const br = house || u(66) < 0.7, M = modernWall(b, pick(MODERN_WALLS.filter(w => w.brick === br), 7));   // çoğu tuğla, azı kesme taş
       o.wall = M.c; o.mat = M.brick ? MAT.BRICK : MAT.PLASTER; o.stone = true; o.trim = M.brick ? LIME : hexOf(shadeHex(M.c, 0.28));

@@ -36,7 +36,7 @@ const OCCS = {
 /* Dükkân sahiplerinin meslek adı, çalıştığı yere göre */
 const KEEPER_N = {
   general: 'Bakkal', saloon: 'Barmen', doctor: 'Doktor', gunsmith: 'Silahçı', butcher: 'Kasap', stable: 'Seyis', hotel: 'Otelci', bank: 'Bankacı',
-  station: 'İstasyon Memuru', church: 'Peder', barber: 'Berber', tailor: 'Terzi', fence: 'Kaçakçı', mine: 'Maden Kâtibi', docks: 'Liman Kâtibi', lumber: 'Kereste Ustası',
+  station: 'İstasyon Memuru', church: 'Peder', school: 'Öğretmen', barber: 'Berber', tailor: 'Terzi', fence: 'Kaçakçı', mine: 'Maden Kâtibi', docks: 'Liman Kâtibi', lumber: 'Kereste Ustası',
   bakery: 'Fırıncı', smith: 'Demirci', pharmacy: 'Eczacı', laundry: 'Çamaşırcı', gambling: 'Krupiye', brewery: 'Bira Ustası', mill: 'Değirmenci',
   county: 'İlçe Memuru', post: 'Telgrafçı', warehouse: 'Ambar Kâtibi', cantina: 'Cantinero', club: 'Kulüp Kâhyası',
 };
@@ -504,7 +504,7 @@ class Wagon extends Ent {
   /* Yolun sonu bir kasabaysa içeri girer: dükkânın önünde durur, sonra geri döner */
   enterTown() {
     const t = G.world.townAt(this.x, this.y, 10);
-    if (!t || this.stopT) return false;
+    if (!t || this.stopT || G.mayBusy(t)) return false;   // seçim kalabalığı: arabalar durmadan geçer
     // kasabada yeterince araba park etmiş ya da park yerine gidiyorsa girmez (yoluna devam eder)
     let here = 0;
     for (const o of G.ents) if (o !== this && o.kind === 'wagon' && !o.remove && o.stopT === t) here++;
@@ -521,13 +521,13 @@ class Wagon extends Ent {
     const taken = (x, y) => G.ents.some(o => (o.kind === 'horse' && !o.dead && !o.rider && Math.abs(o.y - y) < 22 && Math.abs(o.x - x - (this.x < x ? -1 : 1) * len * 0.4) < len * 0.6 + 14) || o !== this && o.kind === 'wagon' && ((o.slot && dist2(o.slot[0], o.slot[1], x, y) < (gap - 4) ** 2) || dist2(o.x, o.y, x, y) < (gap - 10) ** 2 || dist2(o.bx, o.by, x, y) < (WAGON_HL + 12) ** 2));
     // gövde atların arkasında kalır: geldiği yana doğru (son yaklaşma cepheye paralel) boş olmalı
     const back = (x) => (this.x < x ? -1 : 1) * (len - WAGON_HL);
-    const slot = slots.find(([x, y]) => !taken(x, y) && !W.blocked(x, y, 9) && !W.blocked(x + back(x) * 0.55, y, 7) && !W.blocked(x + back(x), y, 7) && !W.indoorPx(x, y));
+    const slot = slots.find(([x, y]) => !G.mayAt(x, y, 110) && !taken(x, y) && !W.blocked(x, y, 9) && !W.blocked(x + back(x) * 0.55, y, 7) && !W.blocked(x + back(x), y, 7) && !W.indoorPx(x, y));
     if (!slot) return false;
     // son yaklaşma cepheye paralel: araba dükkânın önüne yan yana durur
     const side = this.x < slot[0] ? -1 : 1, pre = [slot[0] + side * 30 * WAGON_K, slot[1]];
     let r = TownPath.cartFits(pre[0], pre[1]) && TownPath.walkable(pre, slot, 6) ? TownPath.find(t, this.x, this.y, pre[0], pre[1], 6) : null;
     if (r) r.push([slot[0], slot[1]]); else r = TownPath.find(t, this.x, this.y, slot[0], slot[1], 6);
-    if (!r) return false;
+    if (!r || G.mayCart(r)) return false;
     this.stopT = t; this.route = r; this.ri = 0; this.leg = 'in'; this.exitPt = [this.x, this.y]; this.slot = slot; this.shop = slot[2];
     return true;
   }
@@ -1022,7 +1022,7 @@ const TownLifeSystems = {
   },
   mem(r) { this.resMem = this.resMem || {}; return this.resMem[r.id] || (this.resMem[r.id] = { op: 0 }); },
   opOf(r) { const m = this.resMem && this.resMem[r.id], g = this.rumOp(r), v = (m && m.op) || 0; return g ? clamp(v + g, -100, 100) : v; },   // kayıt oluşturmadan okur
-  occName(r) { return r.record?.retired ? Tr('Emekli şerif') : r.occ === 'employee' ? Tr`${r.work.name} çalışanı` : r.occ === 'keeper' ? KEEPER_N[r.work.type] || OCCS.keeper.n : OCCS[r.occ].n; },
+  occName(r) { const R = r.t && this.may && this.may.t[r.t.id]; if (R && R.m && R.m.id === r.id) return Tr('Belediye Başkanı'); return r.record?.retired ? Tr('Emekli şerif') : r.occ === 'employee' ? Tr`${r.work.name} çalışanı` : r.occ === 'keeper' ? KEEPER_N[r.work.type] || OCCS.keeper.n : OCCS[r.occ].n; },
   keeperOf(b) {
     const t = this.world.towns.find(x => x.id === b.town);
     if (!t) return null;
@@ -1121,7 +1121,7 @@ const TownLifeSystems = {
     if (this.visitDue.has(r.id) && this.hour >= 7 && this.hour < 19) return { act:'away' };
     const a = this.personalDay(r), day = this.day, t = r.t;
     const h = (this.hour + r.jit + a.shift + 24) % 24;
-    const b = (ty) => t.buildings.find(x => x.type === ty && !x.shut);
+    const b = (ty) => t.buildings.find(x => x.type === ty && !x.shut && !(x.wip && x.def.school));
     const home = { act: 'home', b: r.home };
     const env = this.envCache || {};
     const bad = (env.rain || 0) > 0.35 || env.storm || (env.dust || 0) > 0.5 || (env.snow || 0) > 0.6;
@@ -1170,7 +1170,7 @@ const TownLifeSystems = {
         if (h >= 11 && h < 19) return leisure('play');
         return home;
       case 'kid':
-        if (h >= 8 && h < 12 && church && day % 7 !== 0) return { act: 'school', b: church };
+        if (h >= 8 && h < 12 && day % 7 !== 0) { const sc = b('school') || church; if (sc) return h >= 9.9 && h < 10.4 && sc.def.school && !bad ? { act: 'play', b: sc } : { act: 'school', b: sc }; }   // okulu olan kasabada teneffüs de var
         if (h >= 12 && h < 19.5) return leisure('play');
         return home;
       case 'homemaker':
@@ -1367,7 +1367,7 @@ const TownLifeSystems = {
       case 'sweep': e.goal = street(140); if (e.goal) e.goal.pause = [2, 5]; e.carry2 = 'broom'; break;
       case 'news': e.goal = street(200); if (e.goal) e.goal.pause = [1, 3]; e.carry2 = 'paper'; break;
       case 'stroll': e.goal = street(260); if (e.goal) e.goal.pause = [2, 7]; break;
-      case 'play': { const d = r.home.door; for (let k = 0; k < 6; k++) { const x = d.x + rnd(-60, 60), y = d.y + rnd(10, 70); if (!W.blocked(x, y, 4) && !W.indoorPx(x, y)) { e.goal = { x, y, kind: 'spot', pause: [0.3, 1.5] }; break; } } break; }
+      case 'play': { const d = (p.b || r.home).door; for (let k = 0; k < 6; k++) { const x = d.x + rnd(-60, 60), y = d.y + rnd(10, 70); if (!W.blocked(x, y, 4) && !W.indoorPx(x, y)) { e.goal = { x, y, kind: 'spot', pause: [0.3, 1.5] }; break; } } break; }
       case 'lamps': {
         const L = this.townLamps(t);
         e.lampI = (e.lampI || 0) % Math.max(1, L.length);
@@ -1628,6 +1628,7 @@ const TownLifeSystems = {
     if (m.greetDay !== this.day) { m.greetDay = this.day; m.op = clamp((m.op || 0) + 2, -100, m.slain ? -40 : 100); }
     if (m.slain) return this.kinLine(r);
     if (m.op <= -30) return this.fmtLine(this.freshLine(e, RES_LINES.hate));
+    if (this.mayMe(r.t) && m.op > -10 && chance(0.4)) return pick(this.may.t[r.t.id].a < 35 ? [Tr('Başkan, verdiğin sözler ne oldu?'), Tr('Bir dahaki seçimi bekliyoruz, başkan.')] : [Tr('Selamlar, başkan.'), Tr('Oyum boşa gitmedi, başkan.'), Tr('Başkan bizim sokaktan geçiyor!')]);   // js/mayor.js
     const line = this.dayLine(r);
     if (line && m.planDay !== this.day) { m.planDay = this.day; return line; }
     if (m.op >= 30 && chance(0.6)) return this.fmtLine(this.freshLine(e, RES_LINES.friend));

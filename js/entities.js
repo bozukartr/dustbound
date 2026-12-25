@@ -2039,7 +2039,7 @@ class NPC extends Ent {
     }
     if (this.state === 'walk') {
       // yol bularak yürür: binaların etrafından dolaşır, kalabalıkta yol verir
-      const tg = this.target;
+      const tg = this.target; if (!tg) { this.state = 'idle'; this.t = 2; return; }
       const r = this.mounted ? (this.walk(dt, 28), dist(this.x, this.y, tg.x, tg.y) < 10 ? 'arrived' : 'moving') : G.navStep(this, tg.x, tg.y, dt, this.isLaw ? 30 : 28);
       if (this.mounted) this.ang = turnTo(this.ang, Math.atan2(tg.y - this.y, tg.x - this.x), dt * 4);
       if (this.goHome) {

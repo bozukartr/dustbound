@@ -16,7 +16,7 @@
     general: [['plank', '#7a5a3a'], ['paper', '#7e6044']], saloon: [['plank', '#5e4028'], ['paper', '#6a2a24']], sheriff: [['plank', '#6e5a40'], ['plankv', '#8a7a60']],
     doctor: [['plank', '#a08a6a'], ['plaster', '#d8d0c0']], gunsmith: [['plank', '#6a4a30'], ['plankv', '#5e4e3e']], butcher: [['plank', '#8a6a4a'], ['plaster', '#bfae94']],
     stable: [['straw', '#8a7250'], ['plankv', '#7a5a38']], barn: [['straw', '#8a7250'], ['plankv', '#7a2e22']], bank: [['checker', '#8a7a64'], ['paper', '#2e4234']],
-    station: [['plank', '#6a5a44'], ['paper', '#6a5e4a']], church: [['plank', '#9a7a52'], ['plaster', '#e8e0d0']], land: [['plank', '#7a5a3a'], ['paper', '#8a7a5a']],
+    station: [['plank', '#6a5a44'], ['paper', '#6a5e4a']], church: [['plank', '#9a7a52'], ['plaster', '#e8e0d0']], land: [['plank', '#7a5a3a'], ['paper', '#8a7a5a']], school: [['plank', '#8a6844'], ['plaster', '#d8d4bc']],
     barber: [['hex', '#dcd6c8'], ['paper', '#b8a890']], tailor: [['plank', '#7a5a3a'], ['paper', '#7a6078']], fence: [['plank', '#4e3a28'], ['plankv', '#4a3a2a']],
     mine: [['plank', '#6a5a48'], ['plankv', '#5a5048']], lumber: [['plank', '#8a6a44'], ['plankv', '#7a5a34']], docks: [['plank', '#6a6258'], ['plankv', '#5a5a54']],
     ranch: [['plank', '#7a5a3a'], ['log', '#7a5434']], house: [['plank', '#7a5a3a'], ['paper', '#8a7058']], property: [['plank', '#7a5a3a'], ['log', '#7a5434']],
@@ -31,8 +31,8 @@
   const FLOORMAT = { marble: MAT.CHECK, plank: MAT.FLOOR, straw: MAT.STRAW, checker: MAT.CHECK, hex: MAT.CHECK, brick: MAT.STONE, stone: MAT.STONE, parquet: MAT.FLOOR, ttile: MAT.CHECK, wide: MAT.FLOOR };
   const WALLMAT = { tile: MAT.PLASTER, paper: MAT.PAPER, plaster: MAT.PLASTER, plankv: MAT.PLANKV, log: MAT.LOG, brick: MAT.BRICK, stripe: MAT.PAPER, damask: MAT.PAPER, panel: MAT.PLANKV };
   // yalancı cepheli dükkânlar (geri kalanlar beşik çatılı)
-  const GABLE = new Set(['house', 'church', 'stable', 'barn', 'cabin', 'ranch', 'hs_shack', 'hs_cabin', 'hs_house', 'property', 'ruin', 'hermit', 'mill', 'lumber', 'warehouse', 'docks', 'mine']);
-  const GABLE_Z = new Set(['church', 'stable', 'barn', 'mill']);   // alınlığı sokağa bakan
+  const GABLE = new Set(['house', 'church', 'school', 'stable', 'barn', 'cabin', 'ranch', 'hs_shack', 'hs_cabin', 'hs_house', 'property', 'ruin', 'hermit', 'mill', 'lumber', 'warehouse', 'docks', 'mine']);
+  const GABLE_Z = new Set(['church', 'school', 'stable', 'barn', 'mill']);   // alınlığı sokağa bakan
   const LOGW = new Set(['cabin', 'hs_cabin', 'ranch']);
   // oyuncunun tasarladığı evin cephe ve çatı malzemeleri (js/homestead.js b.ext; HOME_FACADES, HOME_ROOFS)
   const EXT_MAT = { plank: MAT.PLANKV, paint: MAT.PLANKH, log: MAT.LOG, adobe: MAT.PLASTER, brick: MAT.BRICK, stone: MAT.STONE };
@@ -372,6 +372,14 @@
       m.tri([X0, Hw, Z0], [X1, Hw, Z0], [xm, Hw + rise - 0.5, Z0], [0, 0, -1], null, null, wallC);
       if (type === 'stable' || type === 'barn') {   // samanlık kapağı
         m.set({ mat: MAT.PLANKV, flags: F.ROOF, param: SIDE.s }); m.box(xm, Hw + rise * 0.4, Z1 + 0.6, 5, 5.5, 0.4, C('#3a2416'));
+      }
+      if (type === 'school') {
+        // çan kulübesi: mahyanın ön ucunda dört direk, sivri külah, içinde pirinç çan
+        const tz = Z1 - 12, ty = Hw + rise - 1, wh = C('#ece4d0');
+        m.set({ mat: MAT.PLANKH, flags: F.ROOF, param: SIDE.s }); m.box(xm, ty + 1.6, tz, 6.4, 3.4, 6.4, wallC, { top: capC });
+        m.set({ mat: MAT.SOLID, flags: F.ROOF }); m.box(xm, ty + 5.2, tz, 7, 0.5, 7, wh); for (const a of [-5.4, 5.4]) for (const q of [-5.4, 5.4]) m.box(xm + a, ty + 9.6, tz + q, 0.75, 4.2, 0.75, wh);
+        m.box(xm, ty + 13.9, tz, 6.6, 0.5, 6.6, wh); m.box(xm, ty + 12.9, tz, 5, 0.4, 0.4, C('#4a3624')); m.cyl(xm, ty + 8.4, tz, 2.7, 3.2, C('#b8862e'), { seg: 12, r2: 1.2 }); m.cyl(xm, ty + 11.5, tz, 1.2, 1.2, C('#c89a3e'), { seg: 10, r2: 0.4 });
+        m.set({ mat: MAT.SHINGLE, flags: F.ROOF | F.TWOSIDED }); m.cyl(xm, ty + 14.3, tz, 9.6, 9, roofC, { seg: 4, r2: 0.2, a0: Math.PI / 4, a1: Math.PI / 4 + Math.PI * 2, top: false });
       }
       if (type === 'church') {
         // çan kulesi: ön alınlığın üstünde, sivri külah ve haç
@@ -880,6 +888,11 @@
     if (barRow <= 3) for (let x = barX0; x <= barX1; x += 16) FURN.backbar(m, x, wallZ, rng, ruin);
     if (ruin) { ruinDecor(m, b, at, X0, Z0, Hw, rng, cel); return; }   // harabede tablo yok: toz, kum, enkaz, örümcek ağı
     if (cel) return;   // otelin bodrumu: çıplak duvar
+    if (b.type === 'school') {   // kara tahta: tebeşir satırları, altında tebeşirlik; yanında harita
+      const x = X0 + b.w * 8, ch = C('#d8dccc'); m.set({ mat: MAT.SOLID, flags: 0, param: 0 }); m.box(x, 22, wallZ + 0.3, 17, 7.6, 0.3, C('#6a4a2c')); m.box(x, 22, wallZ + 0.55, 16, 6.7, 0.2, C('#25322c')); m.box(x, 14, wallZ + 1.2, 16, 0.4, 1, C('#6a4a2c'));
+      for (let k = 0; k < 9; k++) { const w = 1.6 + rng() * 2.6; m.box(x - 12 + (k % 3) * 10.5 + rng() * 2, 26 - Math.floor(k / 3) * 3.6, wallZ + 0.78, w, 0.28, 0.05, ch); }
+      m.box(x + 30, 21, wallZ + 0.35, 7, 6, 0.3, C('#cdb98a')); m.box(x + 28, 22, wallZ + 0.6, 3, 2.6, 0.12, C('#7f9a62')); m.box(x + 33, 19.6, wallZ + 0.6, 2.2, 2.2, 0.12, C('#a3794a')); return;
+    }
     // arka duvar süsleri: çerçeveler ve aplik (boş yerlerde)
     const frames = Math.max(1, Math.floor(b.w / 4));
     for (let k = 0; k < frames; k++) {

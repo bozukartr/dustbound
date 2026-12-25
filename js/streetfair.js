@@ -106,14 +106,14 @@ const FairSystems = {
     who(s.x - 84, s.y + 104, 'bilek', 'm', Math.PI / 2, { look: { hat: 'none', beard: 2, coat: '#7a5638' } }); who(s.x + 62, s.y + 92, 'dart', 'm');
     if (S.route) { let h = null; for (const [dx, dy] of [[14, -34], [14, 34], [26, -28], [26, 28], [-26, -34], [-26, 34], [8, -26]]) { h = this.raceSlot(S.route, dx, dy); if (!this.world.blocked(h[0], h[1], 6)) break; } who(h[0], h[1], 'hakem', 'm', h[2] + Math.PI / 2, { look: { hat: 'top', hatCol: '#1c1a1a', coat: '#2a2624', coatLen: 0.9 } }); }
   },
-  fairFolkOff(S) { S.open = false; for (const n of S.ppl) if (!n.dead && n.cer) n.cer.until = -1; if (!this._race) for (const n of S.rid) if (!n.dead) { n.race = null; n.state = 'walk'; if (!this.onScreen(n.x, n.y, 40)) n.remove = true; } if (!this._race) S.rid = []; },
+  fairFolkOff(S) { S.open = false; for (const n of S.ppl) if (!n.dead && n.cer) n.cer.until = -1; if (!this._race) for (const n of S.rid) if (!n.dead) { this.raceGo(n, S.route); if (!this.onScreen(n.x, n.y, 40)) n.remove = true; } if (!this._race) S.rid = []; },
   fairClean() { const S = this._fairS; if (!S) return; if (this._race) this.raceEnd(); this.fairFolkOff(S); for (const p of S.props) p.remove = true; for (const n of [...S.ppl, ...S.rid]) if (!n.dead && !this.onScreen(n.x, n.y, 40)) n.remove = true; this._fairS = null; },
   /* çalan bando (js/bizfirm.js) */
   fairBand() { const S = this._fairS; return S && S.open ? { id: 'fair' + S.f.until, town: S.t.id, b: S.t.buildings[0], at: [S.site.x, S.site.y + 96], party: 1 } : null; },
   /* tezgâh, masa ve tahta katıdır: gövde giremez, yaya rotası etrafından geçer */
-  propBlock(x, y, r, self) { const S = this._fairS; if (!S || (self && self.cer && self.cer.k === 'tezgah')) return null; if (Math.abs(x - S.site.x) > 190 || y < S.site.y - 40 || y > S.site.y + 220) return null; for (const p of S.hits) if (Math.abs(x - p.x) < p.hit[0] + r && Math.abs(y - p.y) < p.hit[1] + r) return p; return null; },
+  propBlock(x, y, r, self) { const m = this._mayS && this.mayBlock(x, y, r, self); if (m) return m; const S = this._fairS; if (!S || (self && self.cer && self.cer.k === 'tezgah')) return null; if (Math.abs(x - S.site.x) > 190 || y < S.site.y - 40 || y > S.site.y + 220) return null; for (const p of S.hits) if (Math.abs(x - p.x) < p.hit[0] + r && Math.abs(y - p.y) < p.hit[1] + r) return p; return null; },
   propAvoid(AV, x, y, gx, gy) {
-    const S = this._fairS; if (!S) return AV; const s = S.site, a = 260; if (Math.max(x, gx) < s.x - a || Math.min(x, gx) > s.x + a || Math.max(y, gy) < s.y - 60 || Math.min(y, gy) > s.y + 260) return AV;
+    if (this._mayS) { const b = this._mayS.box; AV = (AV || []).concat([{ x: b.x - 6, y: b.y, r: 7 }, { x: b.x + 6, y: b.y, r: 7 }]); } const S = this._fairS; if (!S) return AV; const s = S.site, a = 260; if (Math.max(x, gx) < s.x - a || Math.min(x, gx) > s.x + a || Math.max(y, gy) < s.y - 60 || Math.min(y, gy) > s.y + 260) return AV;
     if (!S.av) { S.av = []; for (const p of S.hits) for (let k = p.hit[0] > 12 ? -1 : 0; k <= (p.hit[0] > 12 ? 1 : 0); k++) S.av.push({ x: p.x + k * 10, y: p.y, r: p.hit[1] + 1 }); } return AV ? AV.concat(S.av) : S.av;
   },
 
@@ -128,12 +128,15 @@ const FairSystems = {
       } S.rode = 1;
     }
     // saatli yarış: oyuncu yazılmadıysa kendi aralarında koşarlar
-    const h = Math.floor(this.hour); if (on && !this._race && FAIR.RACES.includes(h) && S.auto !== this.day * 24 + h && this.hour - h < 0.4 && S.rid.length > 1 && dist2(P.x, P.y, a[0], a[1]) < 700 ** 2) { S.auto = this.day * 24 + h; this.raceCall(S, Tr('Yarış başlıyor! Yolu boşaltın!')); this._race = { S, R, st: 'count', t: 4.6, me: null, ord: [] }; }
+    const h = Math.floor(this.hour); if (on && !this._race && FAIR.RACES.includes(h) && S.auto !== this.day * 24 + h && this.hour - h < 0.4 && this.raceReady(S) > 1 && dist2(P.x, P.y, a[0], a[1]) < 700 ** 2) { S.auto = this.day * 24 + h; this.raceCall(S, Tr('Yarış başlıyor! Yolu boşaltın!')); this._race = { S, R, st: 'count', t: 4.6, me: null, ord: [] }; }
   },
+  /* çizgide hazır duran biniciler */
+  raceAtLine(S, n) { const [x, y] = this.raceSlot(S.route, ...FAIR.SLOT[n.race.k]); return dist2(n.x, n.y, x, y) < 90 * 90; },
+  raceReady(S) { return S.rid.filter(n => n.race && !n.dead && !n.remove && this.raceAtLine(S, n)).length; },
   raceCall(S, line) { const n = S.ppl.find(n => n.cer && n.cer.k === 'hakem' && !n.dead && !n.remove); if (n) { Bubbles.add(n, line, 3); this.setAnim(n, 'point'); } },
   raceJoin(e) {
     const S = this._fairS, F = S.f, P = this.player, on = P.riding && P.riding.kind === 'horse', h = on ? P.riding : this.horse; if (!h || h.dead) return e.say(Tr('Atın nerede? Yarışı yaya koşturmuyoruz.'), 3);
-    if (this._race) return e.say(Tr('Koşu sürüyor. Bitsin, seni de yazarım.'), 3); if ((F.rc || 0) >= FAIR.MAX) return e.say(Tr('Bu panayırlık yeter. Atın da öyle diyor.'), 3); if (S.rid.length < 2) return e.say(Tr('Biniciler daha gelmedi. Biraz bekle.'), 3);
+    if (this._race) return e.say(Tr('Koşu sürüyor. Bitsin, seni de yazarım.'), 3); if ((F.rc || 0) >= FAIR.MAX) return e.say(Tr('Bu panayırlık yeter. Atın da öyle diyor.'), 3); if (this.raceReady(S) < 2) return e.say(Tr('Biniciler daha gelmedi. Biraz bekle.'), 3);
     if (!this.spend(FAIR.FEE)) return; F.rc = (F.rc || 0) + 1; const s = this.raceSlot(S.route, -12, 0); this._race = { S, R: S.route, st: 'line', t: 90, me: { p: 0, back: false, tot: 0, off: 0 }, ord: [], s };
     e.say(on ? Tr('Çizgide yerini al. Bayrağın çevresinden dönüp buraya geleceksin.') : Tr('Atına bin, çizgide yerini al. Bayrağın çevresinden dönüp buraya geleceksin.'), 4.6); this.raceMark(s[0], s[1], Tr('Başlangıç çizgisi'));
   },
@@ -156,7 +159,8 @@ const FairSystems = {
     if (Z.st === 'count') {
       const n = Math.ceil(Z.t - 0.9); if (me) this.raceSay(n > 0 ? n : '', ''); if (n !== Z.n && n > 0 && n < 4) { Z.n = n; if (me) Audio_.ui('move'); }
       if (me && (!h || dist2(h.x, h.y, Z.s[0], Z.s[1]) > 46 * 46)) { Z.st = 'line'; Z.t = 40; UI.feed(Tr('Erken çıktın. Yerine dön.'), 'warn'); return; }
-      if (Z.t <= 0.9) { Z.st = 'run'; Z.t = 0; const a = Z.R.pts[0]; Audio_.shot('pistol', clamp(1 - dist(P.x, P.y, a[0], a[1]) / 900, 0, 0.8)); if (me) { const b = Z.R.pts[Z.R.pts.length - 1]; this.raceMark(b[0], b[1], Tr('Dönüş bayrağı')); this.raceSay(Tr('Git!')); } }
+      if (Z.t <= 0.9) { Z.st = 'run'; Z.t = 0; for (const n of Z.S.rid) if (n.race && !this.raceAtLine(Z.S, n)) n.race.fin = 2;   // çizgiye yetişemeyen binici koşmaz
+        const a = Z.R.pts[0]; Audio_.shot('pistol', clamp(1 - dist(P.x, P.y, a[0], a[1]) / 900, 0, 0.8)); if (me) { const b = Z.R.pts[Z.R.pts.length - 1]; this.raceMark(b[0], b[1], Tr('Dönüş bayrağı')); this.raceSay(Tr('Git!')); } }
       return;
     }
     // koşu
@@ -183,8 +187,10 @@ const FairSystems = {
   raceDrop() { const Z = this._race; if (!Z) return; Z.me = null; this.raceSay(); if (!this.waypoint?.race) return; const w = Z.wp; this.setWaypoint(null); if (w) { this.waypoint = w; this.computeGps(); } },   // eski hedefin geri gelir
   raceEnd() { const Z = this._race; if (!Z) return; this.raceDrop(); for (const n of Z.S.rid) if (n.race) Object.assign(n.race, { fin: 0, s: 0, arc: 0, v: 0, home: 1 }); this._race = null; },
   /* yarışçının hareketi (NPC.update): yol üstünde kendi şeridinde sürer, bayrağın çevresinden döner */
+  /* panayır bitti: binici yarış yolundan kasabanın dışına sürer, gözden uzaklaşınca dünyadan çıkar */
+  raceGo(e, R) { e.race = null; const p = R && R.pts[Math.min(R.pts.length - 1, 60)], a = e.hAng || 0; e.target = p ? { x: p[0], y: p[1] } : { x: e.x + Math.cos(a) * 600, y: e.y + Math.sin(a) * 600 }; e.state = 'walk'; e.goHome = true; e.t = 12; },
   raceStep(e, dt) {
-    const S = this._fairS, q = e.race, Z = this._race; if (!S || !S.route) { e.race = null; e.state = 'walk'; return; } const R = S.route, go = (x, y, a, v) => { const d = Math.hypot(x - e.x, y - e.y), m = Math.max(v * 1.35, 26) * dt, k = d > m ? m / d : 1; e.x += (x - e.x) * k; e.y += (y - e.y) * k; e.hAng = turnTo(e.hAng === undefined ? a : e.hAng, a, dt * 4.5); e.ang = e.hAng; e.wspd = v; e.mv = v / 50; e.phase += dt * v * 0.2; };
+    const S = this._fairS, q = e.race, Z = this._race; if (!S || !S.route) { this.raceGo(e); return; } const R = S.route, go = (x, y, a, v) => { const d = Math.hypot(x - e.x, y - e.y), m = Math.max(v * 1.35, 26) * dt, k = d > m ? m / d : 1; e.x += (x - e.x) * k; e.y += (y - e.y) * k; e.hAng = turnTo(e.hAng === undefined ? a : e.hAng, a, dt * 4.5); e.ang = e.hAng; e.wspd = v; e.mv = v / 50; e.phase += dt * v * 0.2; };
     if (!Z || Z.st !== 'run' || Z.S !== S || q.fin) {
       const [x, y, g] = this.raceSlot(R, ...FAIR.SLOT[q.k]), d = Math.hypot(x - e.x, y - e.y); q.v = lerp(q.v, 0, 1 - Math.exp(-dt * 1.6));
       if (d > 5) { const a = Math.atan2(y - e.y, x - e.x), v = Math.min(70, 18 + d); e.hAng = turnTo(e.hAng, a, dt * 3); const m = v * Math.max(0.25, Math.cos(angDiff(e.hAng, a))), x0 = e.x, y0 = e.y; e.move(Math.cos(a) * m * dt, Math.sin(a) * m * dt); q.stuck = Math.hypot(e.x - x0, e.y - y0) < m * dt * 0.3 ? (q.stuck || 0) + dt : 0; if (q.stuck > 1.5) { e.x += Math.cos(a) * m * dt; e.y += Math.sin(a) * m * dt; } e.ang = e.hAng; e.mv = m / 50; e.phase += dt * m * 0.2; }

@@ -543,7 +543,7 @@ const BizCore = {
       }
       // ücretler ve bakım
       let wage = MGR_WAGE[B.tier]; for (const s of z.staff) wage += s.w;
-      D.wage = wage; D.up = bizR2(B.p * 0.0007 + F.up); D.tax = bizR2(B.p * this.bizTownMul(this.bizTown(z.town)) * FIRM_FIN.tax / this.dpy);
+      D.wage = wage; D.up = bizR2(B.p * 0.0007 + F.up); D.tax = bizR2(B.p * this.bizTownMul(this.bizTown(z.town)) * FIRM_FIN.tax * this.mayFirm(z.town) / this.dpy);
       if (z.ins) D.up += bizR2(this.bizValue(z) * FIRM_FIN.ins);
       this.firm.tax += D.tax;
       z.broke = !this.bizPay(z, wage + D.up) && (z.cash = 0, true);

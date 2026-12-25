@@ -317,7 +317,9 @@ const DevWorldSystems = {
      yolunu kapatmayan en iyi boş yer. Organik kasabada bina sokaktan en az bir karo geride durur; ızgara planlı şehirde
      cephe hizası kaldırımdır (veranda kaldırımın üstünde). Döner: { x, y, path: [karo dizini...] } ya da null.
      avoid: bu karonun çevresinde dikilmez (oyuncu) */
+  /* okul kasabanın kıyısına da yapılır (out: sınırın dışına taşabileceği karo) */
   devSpot(t, type, avoid) {
+    const out = BUILDINGS[type].school ? 7 : 1, far = out > 1 ? 30 : 14, tries = out > 1 ? 40 : 10;
     const W = this.world, def = BUILDINGS[type], bw = def.w, bh = def.h, inside = this.devInside(t), grid = t.plan === 'grid';
     const gx0 = t.x - 3, gy0 = t.y - 3, GW = t.w + 6, GH = t.h + 8, N = GW * GH;
     // 0 boş, 1 yol kenarı (yürünür, dikilmez), 2 dolu, 3 taşıt yolu, 4 ayrılmış (yürünür, dikilmez), 5 kaldırım
@@ -375,11 +377,11 @@ const DevWorldSystems = {
       if (sum(SA, x - 1, y - 1, x + bw, y + bh - 1)) continue;                    // ayak izi ve bir karo çevresi
       if (sum(SB, x - 1, y + bh, x + bw, y + bh)) continue;                       // veranda sırası
       const wx = gx0 + x, wy = gy0 + y;
-      if (!inside(wx - 1, wy - 1, 1) || !inside(wx + bw, wy - 1, 1) || !inside(wx - 1, wy + bh, 1) || !inside(wx + bw, wy + bh, 1)) continue;
+      if (!inside(wx - 1, wy - 1, out) || !inside(wx + bw, wy - 1, out) || !inside(wx - 1, wy + bh, out) || !inside(wx + bw, wy + bh, out)) continue;
       const fk = (y + bh + 1) * GW + x + (bw >> 1);
       if (fk >= N || !walk(fk) && !road(fk)) continue;
       const dd = road(fk) ? 0 : D0[fk];
-      if (dd < 0 || dd > 14) continue;
+      if (dd < 0 || dd > far) continue;
       let blocked = false;
       for (let xx = x - 1; xx <= x + bw && !blocked; xx++) { const k = (y + bh + 1) * GW + xx; if (occ[k] === 2) blocked = true; }
       if (blocked) continue;
@@ -387,7 +389,7 @@ const DevWorldSystems = {
       cand.push([sc, x, y]);
     }
     cand.sort((a, b) => a[0] - b[0]);
-    for (let n = 0; n < Math.min(cand.length, 10); n++) {
+    for (let n = 0; n < Math.min(cand.length, tries); n++) {
       const [, x, y] = cand[n];
       const inFoot = (k) => { const cx = k % GW, cy = (k / GW) | 0; return cx >= x - 1 && cx <= x + bw && cy >= y - 1 && cy < y + bh; };
       const dd = reach(inFoot);

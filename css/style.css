@@ -595,6 +595,7 @@ body.modal-open #modals { background: radial-gradient(ellipse at 50% 45%, rgba(1
 .biz-card .dim, .p-html .dim { opacity: 0.7; }
 .st-ok { color: #9fcf7a; } .st-mid { color: #e2b64a; } .st-low { color: #e0604a; }
 .jr-biz { width: 100%; border-collapse: collapse; } .jr-biz td, .jr-biz th { padding: 5px 8px; border-bottom: 1px solid rgba(239, 230, 210, 0.12); text-align: left; } .jr-biz th { opacity: 0.7; font-weight: normal; }
+.may-t { width: 100%; border-collapse: collapse; } .may-t td, .may-t th { padding: 5px 10px; border-bottom: 1px solid rgba(239, 230, 210, 0.12); text-align: left; } .may-t td:last-child { text-align: right; } .may-t th { font-family: var(--sc); font-weight: normal; color: var(--gold); padding-top: 10px; }
 .jr-dev-h { font-family: var(--sc); font-size: 18px; letter-spacing: 1px; color: var(--gold); margin: 2px 0 10px; }
 .jr-towns .dv-bar { height: 4px; width: 96px; margin-top: 4px; background: rgba(239, 230, 210, 0.12); } .jr-towns .dv-bar i { display: block; height: 100%; background: var(--gold); }
 .dv-up { color: #9fcf7a; } .dv-dn { color: #e0604a; } .dv-eq { color: var(--dim); } .dv-gh { color: var(--dim); font-style: italic; }

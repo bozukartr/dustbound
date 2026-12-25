@@ -163,7 +163,7 @@ const HotelSystems = {
      bakınca kol yerin altına iner (eksi); bodrumdayken bodrumun döşemesi 0'dır, kol ondan yükselir */
   floorZ(x, y) {
     const b = this.world.buildingAtPx(x, y);
-    if (!b) return this.world.groundZ(x, y);
+    if (!b) return this.world.groundZ(x, y) + (this._mayS ? this.mayStep(x, y) : 0);   // seçim kürsüsünün üstü (js/mayor.js)
     if (!b.enter || !upPlan(b)) return 0;
     const q = stairUV(b, x, y), H = STAIR.H;
     if (q && q.u >= STAIR.U0) {

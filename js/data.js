@@ -947,6 +947,7 @@ const DEV_NEWS = {
   open: { h: '{k}: YENİ {b}', t: '{k} kasabasında yeni bir {b} kapılarını açtı. Kasabalılar ilk gün kapıda kuyruk oldu.', s: '{k}: yeni {b} açıldı!' },
   reopen: { h: '{k}: {b} YENİDEN AÇILDI', t: '{k} kasabasında yıllardır kapalı duran {b} yeniden açıldı. Tahta perdeler söküldü, vitrin yeniden pırıl pırıl.', s: '{k}: {b} yeniden açıldı!' },
   rise: { h: '{k}: {b} BÜYÜYOR', t: '{k} kasabasındaki {b} binasına kat çıkılıyor. Ustalar iskeleyi kurdu; tuğlalar arabalarla geliyor.', s: '{k}: {b} büyüyor!' },
+  mayor: { h: '{k} BAŞKANINI SEÇTİ', t: '{k} halkı sandığa gitti. Belediyenin başında artık {n} var.', s: '{k} seçimini yaptı: başkan {n}!' },
   shut: { h: '{k}: {b} KAPANDI', t: '{k} kasabasındaki {b} kepenk indirdi; sahibi eşyalarını arabasına yükleyip kasabadan ayrıldı.', s: '{k}: {b} kapandı!' },
 };
 
@@ -963,6 +964,7 @@ const BUILDINGS = {
   bank:     { n: 'Banka', w: 10, h: 8, wall: '#8a4a3a', roof: '#3a2a24', sign: '#d8b040', svc: ['bank', 'robbank'], brick: 1, tall: 1 },
   station:  { n: 'Tren İstasyonu', w: 11, h: 6, wall: '#7a6a50', roof: '#3a4a5a', sign: '#e0e0d0', svc: ['train'] },
   church:   { n: 'Kilise', w: 8, h: 10, wall: '#e8e0d0', roof: '#5a4a44', sign: '#ffffff', svc: ['donate', 'pray'], church: 1 },
+  school:   { n: 'Okul', w: 9, h: 6, wall: '#a04534', roof: '#4a4038', sign: '#ece4d0', svc: ['schoolgift'], school: 1 },   // belediye kararıyla yapılır (js/mayor.js)
   land:     { n: 'Tapu Dairesi', w: 7, h: 6, wall: '#9a8a6a', roof: '#4a4030', sign: '#80a060', svc: ['property'] },
   barber:   { n: 'Berber', w: 7, h: 6, wall: '#c0b0a0', roof: '#6a3030', sign: '#d04040', svc: ['barber'] },
   tailor:   { n: 'Terzi', w: 8, h: 6, wall: '#a09080', roof: '#4a3a4a', sign: '#a080c0', svc: ['shop', 'order'], shop: 'tailor' },

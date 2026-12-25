@@ -75,7 +75,8 @@ const DevSystems = {
     w.safety = -0.006 * Math.min(3, this.devCamps(t)) - 0.006 * Math.min(6, Y.crime || 0) + 0.01 * Math.min(3, Y.camp || 0) + 0.005 * Math.min(4, Y.bounty || 0);
     w.fate = 0;
     for (const f of this.devFates(t)) if (y >= f.y && (!f.d || y < f.y + f.d)) w.fate += f.g;
-    let g = w.base + w.rail + w.luck + w.safety + w.fate;
+    w.may = quiet ? 0 : this.mayGrow(t);   // okul, vergi, yardımcılar (js/mayor.js)
+    let g = w.base + w.rail + w.luck + w.safety + w.fate + w.may;
     // oyuncunun yatırımı: büyüyeni hızlandırır, gerileyeni yavaşlatır (doymalı)
     const L = quiet ? 0 : 1 - Math.exp(-this.devInvest(t));
     w.player = L * (0.003 + (g > 0 ? 0.5 * g : Math.min(-g, 0.06)));
@@ -161,11 +162,11 @@ const DevSystems = {
     if (e.k === 'eco') return this.ecoStory(e, t);   // ekonomi haberleri (js/tycoon.js)
     let N, good;
     if (e.k === 'fate') { const f = this.devFates(t).find(o => o.id === e.v); N = f && f.def; good = f && f.g > 0; }
-    else { N = e.k === 'up' ? DEV_NEWS.up[e.v] : DEV_NEWS[e.k]; good = e.k === 'up' || e.k === 'revive' || e.k === 'open' || e.k === 'reopen' || e.k === 'rise'; }
+    else { N = e.k === 'up' ? DEV_NEWS.up[e.v] : DEV_NEWS[e.k]; good = e.k === 'up' || e.k === 'revive' || e.k === 'open' || e.k === 'reopen' || e.k === 'rise' || e.k === 'mayor'; }
     if (!N) return null;
     // dükkân haberlerinde {b}: binanın türü (gazete başlığında büyük, metinde küçük harfle)
     const bn = BUILDINGS[e.v] ? BUILDINGS[e.v].n : '', lang = typeof I18N !== 'undefined' && I18N.lang === 'en' ? 'en' : 'tr';
-    const k = (s, up) => s.replace(/\{k\}/g, up ? t.n.toUpperCase() : t.n).replace(/\{b\}/g, up ? bn.toLocaleUpperCase(lang) : bn.toLocaleLowerCase(lang));
+    const k = (s, up) => s.replace(/\{k\}/g, up ? t.n.toUpperCase() : t.n).replace(/\{n\}/g, e.k !== 'mayor' ? '' : up ? String(e.v).toLocaleUpperCase(lang) : e.v).replace(/\{b\}/g, up ? bn.toLocaleUpperCase(lang) : bn.toLocaleLowerCase(lang));
     return { h: k(N.h, true), t: k(N.t), s: k(N.s), good, y: e.y, town: t };
   },
   /* Son iki yılın gelişmeleri (yeniden eskiye) */
@@ -193,7 +194,7 @@ const DevSystems = {
   /* Kasabalıların sohbeti: kasabada son bir yılda iyi ya da kötü bir gelişme olduysa onu konuşurlar */
   devTalk(t) {
     if (!t) return null;
-    const e = this.devRecent(1).find(x => x.t === t.id && x.k !== 'eco');
+    const e = this.devRecent(1).find(x => x.t === t.id && x.k !== 'eco' && x.k !== 'mayor');
     if (!e) return null;
     const s = this.devStory(e);
     return s ? (s.good ? TALKS.grow : TALKS.decline) : null;

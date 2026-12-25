@@ -496,6 +496,7 @@ const GameSystems = {
       m *= 1 - this.skill('trade') * 0.02;
       if (this.honor > 50) m *= 0.95; else if (this.honor < -50) m *= 1.1;
       if (this.player.clean < 20) m *= 1.1;
+      m *= this.mayPrice();   // kasabanın vergisi (js/mayor.js)
     } else {
       m *= 1 + this.skill('trade') * 0.025;
     }
@@ -1108,10 +1109,10 @@ const GameSystems = {
       case O.BAR: return counter(Tr('Bar'));
       case O.TICKET: return staff ? { label: Tr('Bilet Gişesi'), acts: svc('train') } : counter(Tr('Bilet Gişesi'));
       case O.DESK:
-        if (b.type === 'sheriff') return { label: Tr('Şerifin Masası'), acts: [...svc('bounty', 'board'), { n: Tr('Konuş'), fn: () => U.openBuilding(b) }] };
+        if (b.type === 'sheriff') return { label: Tr('Şerifin Masası'), acts: [...svc('bounty', 'board'), { n: Tr('Konuş'), fn: () => U.openBuilding(b) }, ...this.mayBtn()] };
         if (b.type === 'land') return { label: Tr('Tapu Memuru'), acts: svc('property') };
         if (b.type === 'ranch' || b.type === 'lumber' || b.type === 'brewery') return { label: Tr('İş Masası'), acts: svc('work') };
-        if (b.type === 'county') return { label: Tr('İlçe Memuru'), acts: [...svc('property'), { n: Tr('Konuş'), fn: () => U.openBuilding(b) }] };
+        if (b.type === 'county') return { label: Tr('İlçe Memuru'), acts: [...svc('property'), { n: Tr('Konuş'), fn: () => U.openBuilding(b) }, ...this.mayBtn()] };
         return counter(Tr('Masa'));
       case O.BED:
         if (b.type === 'hotel') {
@@ -1193,6 +1194,7 @@ const GameSystems = {
   /* Çalışma saatleri: kasaba yapıları 06–22, her saat açık yapılar (otel, saloon...) hep. Dükkân sahibi bu saatlerde işe
      gelir; dükkânın açık olması ayrıca sahibinin gelip kapıyı açmasına bağlıdır (isOpen) */
   shopHours(b) {
+    if (b.wip && b.def.school) return false;   // yapılmakta olan okul
     if (b.shut) return false;   // kasaba gerilerken tahta perdeyle kapanan bina (js/devworld.js)
     const z = this.bizOf(b);
     if (z && z.hrs) return this.bizOpenAt(z);   // kendi dükkânının saatini sen belirlersin
@@ -2090,6 +2092,7 @@ const GameSystems = {
     t.spawned = true;
     t._res = null;
     const sheriff = t.buildings.find(b => b.type === 'sheriff' && !b.shut);
+    t._dep = this.mayLaw(t); if (sheriff) for (let i = 0; i < t._dep; i++) this.mayDep(t, sheriff);   // başkanın tuttuğu yardımcılar (js/mayor.js)
     if (sheriff) for (let i = 0; i < 2; i++) {
       const x = sheriff.door.x + rnd(-30, 30), y = sheriff.door.y + 20;
       const law = new NPC(x, y, 'law', { home: { x, y, r: 200 } });
@@ -2597,6 +2600,7 @@ const GameSystems = {
       const b = this.insideB;
       return { x: P.x, y: P.y, label: b.name, urgent: true, actions: [{ n: Tr('Dışarı Çık'), fn: () => this.leaveShop(b) }] };
     }
+    if (this._mayS) this.mayScan(add);   // seçim kürsüsü (js/mayor.js)
     if (this._fireS) this.fireScan(add);   // kova doldurma ve dökme (js/townfire.js)
     this.favScan(add, R);   // komşu ricası: doktorun tezgâhı, evin kapısı (js/favors.js)
     // varlıklar
@@ -2760,7 +2764,7 @@ const GameSystems = {
           add(ox, oy, Tr('Yol Tabelası'), [{ n: Tr('Tabelayı Oku'), fn: () => UI.showSign(ox, oy) }]); break;
         case O.BENCH: add(ox, oy, 'Bank', [{ n: Tr('Otur ve Bekle'), fn: () => UI.openWait() }]); break;
         case O.LOTSIGN: { const hs = this.hsale && this.hsale.list.find(e => e.i === i); if (hs) { add(ox, oy, Tr('Satılık Ev'), [{ n: Tr('İlanı Oku'), fn: () => UI.openHouseSale(hs) }]); break; } const lot = W.lots.find(l => l.sign === i); if (lot) add(ox, oy, this.lotOwned(lot) ? Tr('Arsan') : Tr('Satılık Arsa'), [{ n: this.lotOwned(lot) ? Tr('Arsaya Bak') : Tr('İlanı Oku'), fn: () => UI.showLot(lot) }]); break; }
-        case O.BOARD: add(ox, oy, Tr('İlan Panosu'), [{ n: Tr('İlanlara Bak'), fn: () => UI.openBountyBoard() }]); break;
+        case O.BOARD: add(ox, oy, Tr('İlan Panosu'), [{ n: Tr('İlanlara Bak'), fn: () => UI.openBountyBoard() }, ...this.mayBtn()]); break;
         case O.CAMPFIRE: {
           // temizlenmiş haydut kampının ateşi: kamp toplanır ya da sahiplenilir
           const cp = W.pois.find(p => p.kind === 'camp' && p.tx === tx && p.ty === ty && !p.gone);
@@ -2893,6 +2897,7 @@ const GameSystems = {
   },
   npcActions(e) {
     const cer = this.cerActs(e); if (cer) return cer;   // düğünde, cenazede (js/ceremony.js)
+    const mr = this.mayActs(e); if (mr) return mr;   // aday, seçim memuru (js/mayor.js)
     const fav = this.favActs(e); if (fav) return fav;   // komşu ricası (js/favors.js)
     const fr = this.fairActs(e); if (fr) return fr;   // panayırın çalışanları (js/streetfair.js)
     if (e.mourning) return [{ n:Tr('Başsağlığı Dile'), mt:1, fn:() => e.say(Tr('Sağ ol. Biraz yalnız kalacağım.'),3) }];

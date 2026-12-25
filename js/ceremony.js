@@ -112,7 +112,7 @@ const CeremonySystems = {
     return h >= (W ? CER.WED[0] : CER.FARE[0]) && h <= (W ? CER.WED[1] : CER.AWAY) && this.cerRoles(e).by.has(r.id);
   },
   /* törende ya da panayırda o kasabanın sokağına yeni araba ve atlı çıkmaz */
-  streetBusy(t) { const S = this._cerS; return !!(S && S.place === 'kilise' && S.e.t === t.id) || !!(this.fairOn && this.fairOn(t)); },
+  streetBusy(t) { const S = this._cerS; return !!(S && S.place === 'kilise' && S.e.t === t.id) || !!(this.fairOn && this.fairOn(t)) || this.mayBusy(t); },
   /* görüş dışında geciken konuk yolun sonuna alınır; tören onu beklemez */
   cerLate(S, h) {
     if (h < (S.e.k === 'wed' ? CER.PAIR + 0.35 : CER.FARE[0] + 0.3)) return;
@@ -123,7 +123,7 @@ const CeremonySystems = {
   },
 
   /* ---------------- sahne: saniyede bir ---------------- */
-  lifeTick() { this.cerTick(); this.rumTick(); this.favTick(); this.fairTick(); this.fireTick(); },
+  lifeTick() { this.cerTick(); this.rumTick(); this.favTick(); this.fairTick(); this.fireTick(); this.mayTick(); },
   cerClean() {
     const S = this._cerS; if (!S) return; for (const p of S.props) p.remove = true; for (const n of S.ppl) if (!n.dead) { n.cer = Object.assign(n.cer || {}, { until: -1 }); if (!this.onScreen(n.x, n.y, 40)) n.remove = true; }
     if (S.hid && !S.hid.remove) S.hid.hide = false; this._cerS = null;
