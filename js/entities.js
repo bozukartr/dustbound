@@ -2013,6 +2013,7 @@ class NPC extends Ent {
     if (this.state === 'robbed') { this.mv = 0; if (this.t <= 0) { this.state = this.witness ? 'report' : 'flee'; this.t = 8; } return; }
     if (this.state === 'fightFist') { this.fistFight(dt, pd); return; }
     if (this.state === 'glare') { G.glareTick(this, dt, pd); return; }
+    if (this.race) { G.raceStep(this, dt); return; }             // panayır yarışçısı (js/streetfair.js)
     if (this.role !== 'law' && G.perceive(this, dt)) return;   // atlıdan kaç, silaha el kaldır, bak
     if (this.mourning) { G.mourningStep(this, dt); return; }
     if (this.cer) { G.cerStep(this, dt); return; }               // törende duran (js/ceremony.js)

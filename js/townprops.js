@@ -8,7 +8,7 @@
    ========================================================== */
 const TP_COL = [['#a5342b', '#efe3c8'], ['#2f5f7a', '#efe3c8'], ['#c28a2c', '#f3ead2'], ['#4d6b3a', '#efe3c8']];
 class TownProp extends Ent {
-  constructor(x, y, type, o = {}) { super(x, y); this.kind = 'tale'; this.type = type; this.town3 = 1; this.r = 0; this.low = type !== 'stall' && type !== 'arch' && type !== 'gate'; this.keep = true; this.ang = o.ang || 0; this.n = o.n || 0; this.label = o.label || ''; this.acts = o.acts || null; }
+  constructor(x, y, type, o = {}) { super(x, y); this.kind = 'tale'; this.type = type; this.town3 = 1; this.r = 0; this.low = !['stall', 'arch', 'gate', 'pole', 'dartstand'].includes(type); this.keep = true; this.ang = o.ang || 0; this.n = o.n || 0; this.label = o.label || ''; this.acts = o.acts || null; }
   get lit() { return false; }
   update() {}
   draw(ctx) {
@@ -19,6 +19,8 @@ class TownProp extends Ent {
       case 'stall': R('rgba(0,0,0,.25)', -17, -9, 36, 21); for (let k = 0; k < 8; k++) R(k % 2 ? a : b, -17 + k * 4.25, -11, 4.25, 18); R('#6d4a2c', -17, 7, 34, 4); for (let k = 0; k < 6; k++) Spr.circ(ctx, -13 + k * 5, 9, 1.4, ['#b8402c', '#d9a23a', '#7a9a4a'][(k + this.n) % 3]); break;
       case 'gate': R('#5c4028', -34, -1.5, 3, 3); R('#5c4028', 31, -1.5, 3, 3); for (let k = 0; k < 13; k++) R(k % 2 ? a : b, -31 + k * 4.8, -1.4, 4.8, 2.8); break;
       case 'flags': R('#5c4028', -1.2, -1.2, 2.4, 2.4); for (let k = 0; k < 6; k++) R(TP_COL[k % 4][0], 4 + k * 5, -1, 3, 2); break;
+      case 'dartstand': R('#5c4028', -9, -1.2, 18, 2.4); Spr.circ(ctx, 0, -0.4, 6, '#1f1a16'); Spr.circ(ctx, 0, -0.4, 5, '#d9c79a'); Spr.circ(ctx, 0, -0.4, 1.4, '#a5342b'); break;
+      case 'pole': Spr.circ(ctx, 0, 0, 1.8, '#efe3c8'); R('#a5342b', 1.5, -1.6, 11, 5); break;
       case 'bucket': Spr.circ(ctx, 0, 0, 3, '#7c5a36'); Spr.circ(ctx, 0, 0, 2.1, this.n ? '#4f7f96' : '#2c2018'); break;
       case 'trough': R('#5b3f26', -11, -4, 22, 8); R('#4f7f96', -9.5, -2.6, 19, 5.2); break;
       case 'ballot': R('#6d4a2c', -9, -5, 18, 10); R('#8a6238', -4, -3, 8, 6); R('#1c120b', -2, -0.5, 4, 1); break;
@@ -62,6 +64,12 @@ class TownProp extends Ent {
         m.tube([0, 0, 0], [0, 27, 0], 0.8, 0.6, wood, { seg: 6 }); const L = this.n > 9 ? this.n : 60, y = (u) => 26 - Math.sin(u * Math.PI) * 4; for (let k = 0; k < 12; k++) m.tube([L * k / 12, y(k / 12), 0], [L * (k + 1) / 12, y((k + 1) / 12), 0], 0.14, 0.14, dark, { seg: 4, caps: false }); m.tube([L, 0, 0], [L, 27, 0], 0.8, 0.6, wood, { seg: 6 });
         S(M.CLOTH, F.TWOSIDED || 0, 0.5); for (let k = 0; k < Math.floor(L / 5); k++) { const u = (k + 0.5) / Math.floor(L / 5), x = L * u, yy = y(u); m.tri([x - 1.5, yy, 0], [x + 1.5, yy, 0], [x, yy - 3.6, 0], [0, 0, 1], [0, 0, 1], [0, 0, 1], C(TP_COL[k % 4][0]), C(TP_COL[k % 4][0]), C(TP_COL[k % 4][0])); } break;
       }
+      case 'dartstand': {
+        for (const x of [-7.5, 7.5]) { m.tube([x, 0, 1.5], [x * 0.92, 27, -0.6], 0.7, 0.6, wood, { seg: 6 }); m.tube([x * 0.95, 18, -0.2], [x, 0, -6], 0.5, 0.5, dark, { seg: 6 }); } S(M.PLANKV); m.box(0, 17, 0.2, 9, 9, 0.5, wood); S();
+        const ring = (r, z, c) => { for (let k = 0; k < 20; k++) { const p = (q) => [Math.cos(q) * r, 18 + Math.sin(q) * r, z], q = k / 20 * Math.PI * 2, d = Math.PI / 10; m.tri([0, 18, z], p(q), p(q + d), [0, 0, 1], [0, 0, 1], [0, 0, 1], C(c[k % c.length]), C(c[k % c.length]), C(c[k % c.length])); } };
+        ring(6.4, 0.95, ['#1f1a16']); ring(5.6, 1.02, ['#b8402c', '#4d6b3a']); ring(5.1, 1.08, ['#e2d2a6', '#221c18']); ring(3.3, 1.14, ['#b8402c', '#4d6b3a']); ring(2.8, 1.2, ['#e2d2a6', '#221c18']); ring(1.2, 1.26, ['#4d6b3a']); ring(0.55, 1.32, ['#b8402c']); break;
+      }
+      case 'pole': m.tube([0, 0, 0], [0, 40, 0], 0.9, 0.6, C('#efe3c8'), { seg: 8 }); for (let k = 0; k < 4; k++) m.cyl(0, 4 + k * 9, 0, 0.95, 4, C('#a5342b'), { seg: 8, r2: 0.9 }); m.ell(0, 40.6, 0, 1.2, 1.2, 1.2, C('#c9a13e'), { nu: 8, nv: 6 }); S(M.CLOTH, F.TWOSIDED || 0, 0.9); for (let k = 0; k < 5; k++) { const x0 = 0.6 + k * 3, x1 = x0 + 3, h = (x) => 5.4 * (1 - x / 20), d = (x) => Math.sin(x * 0.5) * 0.9; m.quad([x0, 35 - h(x0), d(x0)], [x1, 35 - h(x1), d(x1)], [x1, 35 + h(x1) * 0.6, d(x1)], [x0, 35 + h(x0) * 0.6, d(x0)], C(k % 2 ? '#efe3c8' : '#a5342b')); } break;
       case 'bucket': m.cyl(0, 0, 0, 2.1, 4.2, wood, { seg: 12, r2: 2.6 }); m.cyl(0, 1, 0, 2.35, 0.4, C('#6d7072'), { seg: 12 }); if (this.n) { m.cyl(0, 3.7, 0, 2.3, 0.25, C('#4b7487'), { seg: 12 }); } break;
       case 'trough': S(M.PLANKH); m.box(0, 3, -4, 12, 2.6, 0.5, wood); m.box(0, 3, 4, 12, 2.6, 0.5, wood); for (const x of [-11.6, 11.6]) m.box(x, 3, 0, 0.5, 2.8, 4.2, dark); m.box(0, 0.8, 0, 11.6, 0.4, 4, dark); S(); m.box(0, 4.7, 0, 11.2, 0.15, 3.6, C('#4b7487')); break;
       case 'ballot': S(M.PLANKH); m.box(0, 8, 0, 10, 0.5, 5.5, lite); S(); for (const x of [-9, 9]) for (const z of [-4.6, 4.6]) m.box(x, 3.8, z, 0.55, 3.8, 0.55, dark); S(M.PLANKV); m.box(0, 11.4, 0, 3.6, 3, 2.8, wood); m.box(0, 14.6, 0, 3.8, 0.3, 3, lite); S(); m.box(0, 14.95, 0, 1.7, 0.1, 0.3, C('#1a110a')); m.box(0, 11.6, 2.95, 2, 1.1, 0.12, C('#eadfbe')); for (let k = 0; k < 5; k++) m.box(-7 + (k % 3) * 0.7, 8.7 + k * 0.12, 1 + k * 0.3, 1.2, 0.05, 0.9, C('#e8dcba')); break;

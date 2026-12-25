@@ -1947,7 +1947,7 @@ const GameSystems = {
     this.memorialTick();
     const P = this.player, W = this.world;
     const ents = this.ents;
-    const mine = (e) => e === this.horse || e === P.riding || e.owner === 'player';   // oyuncununki ya da üstünde olduğu: bölge kapanınca silinmez
+    const fair = this._fairS, mine = (e) => e === this.horse || e === P.riding || e.owner === 'player' || (fair && (e.race || e.cer) && (fair.rid.includes(e) || fair.ppl.includes(e)));   // oyuncununki ya da üstünde olduğu: bölge kapanınca silinmez
     // uzaktakileri temizle
     this.graveSweep();
     for (const e of ents) {
@@ -2587,9 +2587,9 @@ const GameSystems = {
       // Öbür seçenekler menüde; istem ilkini seçeneklerin yanında gösterir, menü onun üstünde açılır (peek)
       const so = this.mountedSocial(), k = acts.length;
       if (so) for (const a of so.acts) acts.push(Object.assign({}, a, { n: a.n + ': ' + so.name }));
-      const hi = so && so.acts[0].mt && (so.acts[0].fav || so.acts[0].n === Tr('Selamla') && (so.e.kind === 'wagon' ? !(this.t - (so.e.hiT || -99) < 40) : so.e.greetDay !== this.day));
+      const fr = this.fairRide(), hi = !fr && so && so.acts[0].mt && (so.acts[0].fav || so.acts[0].n === Tr('Selamla') && (so.e.kind === 'wagon' ? !(this.t - (so.e.hiT || -99) < 40) : so.e.greetDay !== this.day));
       if (hi) acts.unshift(acts.splice(k, 1)[0]);
-      const fv = hi ? null : this.favRide(); if (fv) acts.unshift(fv);   // komşunun kaçan atı, ilacın bırakılacağı kapı (js/favors.js)
+      const fv = hi ? null : fr || this.favRide(); if (fv) acts.unshift(fv);   // komşunun kaçan atı, ilacın bırakılacağı kapı (js/favors.js)
       // at sırtından kapı/tren vb. yok
       return { x: P.x, y: P.y, label: P.riding.name || Tr('At'), actions: acts, riding: true, peek: hi || fv ? 0 : so ? k : 0, long: hi || fv ? { a: acts[1], t: 0.45 } : null };
     }
@@ -2892,6 +2892,7 @@ const GameSystems = {
   npcActions(e) {
     const cer = this.cerActs(e); if (cer) return cer;   // düğünde, cenazede (js/ceremony.js)
     const fav = this.favActs(e); if (fav) return fav;   // komşu ricası (js/favors.js)
+    const fr = this.fairActs(e); if (fr) return fr;   // panayırın çalışanları (js/streetfair.js)
     if (e.mourning) return [{ n:Tr('Başsağlığı Dile'), mt:1, fn:() => e.say(Tr('Sağ ol. Biraz yalnız kalacağım.'),3) }];
     if (e.guard) return this.guardActions(e);
     if (e.servant) return this.servantActions(e);

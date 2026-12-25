@@ -118,7 +118,7 @@ const FirmSystems = {
   bandCome(z, B) {
     const b = z.party ? z.b : this.bizBuilding(z), W = this.world, D = b.door;
     for (const [k, dx, dy] of [['horn', -34, 16], ['drum', -52, 20], ['fiddle', 36, 16]]) {
-      const q = z.party ? this.frontAt(b, dx < 0 ? dx - 12 : dx + 14, (z.z || 40) - 18) : [D.x + dx, D.y + dy]; let x = q[0], y = q[1], ok = false;
+      const q = z.at ? [z.at[0] + dx * 0.6, z.at[1]] : z.party ? this.frontAt(b, dx < 0 ? dx - 12 : dx + 14, (z.z || 40) - 18) : [D.x + dx, D.y + dy]; let x = q[0], y = q[1], ok = false;
       for (let i = 0; i < 6 && !ok; i++) { ok = !W.blocked(x, y, 5) && !W.buildingAtPx(x, y); if (!ok) { y += 5; } }
       if (!ok) continue;
       const n = new NPC(x, y, 'town', { look: Object.assign(randomLook('m'), { hat: 'flat', hatCol: '#7a221c', coat: '#8a2a22' }), money: rnd(0.1, 0.6), state: 'static', home: { x, y, r: 4 } });
@@ -288,7 +288,7 @@ const FirmSystems = {
       if (this.biz.some(z => !z.site && !z.fin && this.bizTakes(z, n.g))) UI.feed(Tr`📈 Piyasa: ${n.t}`);
     }
     if (F.fair && F.fair.until <= this.bday) F.fair = null;
-    if (!F.fair && chance(0.05)) { const T_ = this.world.towns.filter(t => this.visited.has(t.id)); if (T_.length) { const t = pick(T_); F.fair = { t: t.id, until: this.bday + 2 }; this.ecoLog('panayir', t); if (this.biz.some(z => z.town === t.id)) UI.toast(Tr('Panayır'), Tr`${t.n} kasabasında iki gün panayır var.`, 'biz'); } }
+    if (!F.fair && chance(0.08)) { const T_ = this.world.towns.filter(t => this.visited.has(t.id)); if (T_.length) { const t = pick(T_); F.fair = { t: t.id, until: this.bday + 2 }; this.ecoLog('panayir', t); this.rumAdd('fair', { t, n: { u: F.fair.until } }); if (this.biz.some(z => z.town === t.id)) UI.toast(Tr('Panayır'), Tr`${t.n} kasabasında iki gün panayır var.`, 'biz'); } }
   },
 
   /* ---------------- sözleşmeler ---------------- */

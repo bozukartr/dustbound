@@ -174,6 +174,9 @@ body.modal-open #hud > :not(#toasts):not(#feed) { opacity: 0.0; }
 #hud-witness .wt-t .ic { width: 18px; height: 18px; vertical-align: -4px; margin-right: 4px; }
 #hud-witness .wt-bar { height: 4px; margin-top: 4px; background: rgba(0, 0, 0, 0.45); }
 #hud-witness .wt-bar i { display: block; height: 100%; width: 0; margin-left: auto; background: #f0a030; }
+#hud-race { position: absolute; left: 50%; top: 15%; transform: translateX(-50%); text-align: center; pointer-events: none; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); }
+#hud-race b { display: block; font-family: var(--title, Rye), Rye, Georgia, serif; font-weight: normal; font-size: 34px; line-height: 1.1; color: #ffe9bf; }
+#hud-race span { font-family: var(--type); font-size: 15px; color: #efe6d2; }
 #hud-bounty { margin-top: 8px; font-family: var(--type); font-size: 13px; color: #e8a090; }
 /* Tehlike kartı: can götüren durumlar, bu gidişle ölüme kalan süre ve ne yapmalı */
 #hud-danger { margin: 12px 0 0 auto; width: 310px; padding: 8px 12px 9px; text-align: left; font-family: var(--type); font-size: 13px; line-height: 1.35; color: #efe6d2;

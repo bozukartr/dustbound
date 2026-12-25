@@ -26,7 +26,7 @@ const WorldSave = {
     if (!e || e.remove || e.hide || e === P || e === this.horse || e === P.carry || e.event || e.eventType || e.quest) return true;
     if (e.city && e.rider !== P && !(e.kind === 'wagon' && e.owner === 'player' && e.loaded)) return true;   // şehir trafiği her açılışta yeniden kurulur
     if (e.kind === 'npc') return e.staffOf || e.work !== undefined || e.role === 'clerk' || e.role === 'nomad' || e.role === 'hunter' || e.role === 'target'
-      || e.role === 'spouse' || e.role === 'child' || e.role === 'stranger' || e.keep || e.job || e.cer || e.bountyId || e.nomad !== undefined;
+      || e.role === 'spouse' || e.role === 'child' || e.role === 'stranger' || e.keep || e.job || e.cer || e.race || e.bountyId || e.nomad !== undefined;
     if (e.kind === 'horse') return e.owner === 'player' || e.rider || e.nomad !== undefined || !!e.fav;
     if (e.kind === 'wagon') return e.mine || e.hauler || (e.rider && e.rider !== P) || e.coach;   // özel fayton malikane sisteminden yeniden çağrılır
     if (e.kind === 'animal') return e.nomad !== undefined || (!!e.legend && !e.dead) || (!!e.lgPack && !e.dead);   // yaşayan efsane ve sürüsü inde yeniden belirir; leşleri kalır

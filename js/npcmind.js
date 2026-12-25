@@ -440,7 +440,7 @@ const NpcNav = {
         // kasabada kasaba ızgarası; dışarıda (ya da ızgara yol bulamazsa) kaya, ağaç ve uçurumların etrafından karo yolu.
         // Atlının rotası atın gövdesiyle (dar aralıktan geçmez). Takılınca öğrenilen engeller (N.block: sıkıştığı yer,
         // yolu kesen duran at, araba ya da kişi) rotada aşılmaz; onlarla yol çıkmazsa engelsiz denenir
-        const rr = mt ? WildPath.R[1] : 4.2, AV = this.blockLive(N);
+        const rr = mt ? WildPath.R[1] : 4.2, AV = this.propAvoid(this.blockLive(N), sx, sy, gx, gy);
         let R = t ? TownPath.find(t, sx, sy, gx, gy, rr, AV) : null;
         if (!R && t && AV) R = TownPath.find(t, sx, sy, gx, gy, rr);
         if (!R) R = WildPath.find(sx, sy, gx, gy, rr, AV);

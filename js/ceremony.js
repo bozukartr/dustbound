@@ -101,7 +101,8 @@ const CeremonySystems = {
       const o = this.kinIx(e.res.t).get(p.pt)?.ent; if (!o || o.remove || dist2(o.x, o.y, p.dc[0], p.dc[1]) > 16 * 16) { if (dist2(e.x, e.y, p.x, p.y) > 12 * 12) return false; e.mv = 0; e.goal = null; e.ang = turnTo(e.ang, Math.atan2(p.dc[1] - e.y, p.dc[0] - e.x), dt * 4); return true; }
       const a = p.dp + this.t * 1.5, x = p.dc[0] + Math.cos(a) * 5.2, y = p.dc[1] + Math.sin(a) * 5.2; if (dist2(e.x, e.y, x, y) > 14 * 14) return false; e.x = x; e.y = y; e.ang = a + Math.PI; e.mv = 0.45; e.phase += dt * 6; return true; }
     if (dist2(e.x, e.y, p.x, p.y) > 6 * 6) return false;
-    e.mv = 0; e.goal = null; e.ang = turnTo(e.ang, p.ang, dt * 4); if (p.fun && !e.anim && Math.random() < dt * 0.25) this.setAnim(e, 'cross'); else if (!p.fun && !e.anim && Math.random() < dt * 0.05) this.setAnim(e, chance(0.5) ? 'hips' : 'gesture');
+    e.mv = 0; e.goal = null; e.ang = turnTo(e.ang, p.ang, dt * 4); if (p.fair) { if (!e.anim && Math.random() < dt * 0.14) this.setAnim(e, pick(['laugh', 'point', 'gesture', 'drink', 'hips'])); return true; }
+    if (p.fun && !e.anim && Math.random() < dt * 0.25) this.setAnim(e, 'cross'); else if (!p.fun && !e.anim && Math.random() < dt * 0.05) this.setAnim(e, chance(0.5) ? 'hips' : 'gesture');
     return true;
   },
 
@@ -122,7 +123,7 @@ const CeremonySystems = {
   },
 
   /* ---------------- sahne: saniyede bir ---------------- */
-  lifeTick() { this.cerTick(); this.rumTick(); this.favTick(); },
+  lifeTick() { this.cerTick(); this.rumTick(); this.favTick(); this.fairTick(); },
   cerClean() {
     const S = this._cerS; if (!S) return; for (const p of S.props) p.remove = true; for (const n of S.ppl) if (!n.dead) { n.cer = Object.assign(n.cer || {}, { until: -1 }); if (!this.onScreen(n.x, n.y, 40)) n.remove = true; }
     if (S.hid && !S.hid.remove) S.hid.hide = false; this._cerS = null;

@@ -80,7 +80,7 @@ const RailSystems = {
     return null;
   },
   /* Ent.move için: trenin vagonları ve arabalar katıdır */
-  solidAt(x, y, r, self) { return this.trainBlock(x, y, r) || this.wagonBlock(x, y, r, self); },
+  solidAt(x, y, r, self) { return this.trainBlock(x, y, r) || this.wagonBlock(x, y, r, self) || this.propBlock(x, y, r, self); },
   /* (x, y) çevresindeki tehlike: koridora `pad` mesafesinden yakınsa en yakın ray noktası, yönü ve varış süresi */
   railDanger(x, y, pad) {
     // en yakın nokta: ara nesne yaratmadan (yalnızca tehlike varsa sonuç nesnesi)

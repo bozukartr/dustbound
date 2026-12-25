@@ -55,7 +55,7 @@ const G = {
     this.memorials = []; this.cemeteries = []; this.dueRecords = []; this.visitDue = new Set(); this.oddities = new Map(); this.antics = {};
     this.campCleared = {}; this.chestsOpened = {}; this.graves = {}; this.dailyTalk = {}; this.robbed = {}; this.lostItems = []; this.events = [];
     this.dynCamps = []; this.campsGone = {}; this.dynCampSeq = 0;   // haydutların ele geçirdiği eski kamplar, toplanan haydut kampları
-    this.treasure = null; this.activeBounty = null; this.bounties = null; this.stash = {}; this.resMem = {}; this.fieldNotes = {}; this.ruinNotes = {}; this.heir = null; this._heirNpc = null; this._heirClub = null; this.settlement = null; this.kin = this.kinNew(false); this._cerS = null; this._cerR = null; this.rum = []; this.fav = this.favNew(); this._favE = this._favH = null; this._favW = 0; this._krC = null; this._feltOk = false; this.fireHeat = 0; this.heatLoad = 0; this.coldLoad = 0; this.debugUsed = false;
+    this.treasure = null; this.activeBounty = null; this.bounties = null; this.stash = {}; this.resMem = {}; this.fieldNotes = {}; this.ruinNotes = {}; this.heir = null; this._heirNpc = null; this._heirClub = null; this.settlement = null; this.kin = this.kinNew(false); this._cerS = null; this._cerR = null; this._fairS = this._fairF = this._race = null; this.raceSay(); this.rum = []; this.fav = this.favNew(); this._favE = this._favH = null; this._favW = 0; this._krC = null; this._feltOk = false; this.fireHeat = 0; this.heatLoad = 0; this.coldLoad = 0; this.debugUsed = false;
     if (typeof Bubbles !== 'undefined') Bubbles.clear();
     if (typeof AwareMarks !== 'undefined') AwareMarks.clear();
     if (typeof InteractMarks !== 'undefined') InteractMarks.clear();
@@ -576,7 +576,7 @@ const G = {
     this.props = d.props || []; this.family = d.family || { spouse: null, children: [] }; this.romances = d.romances || {}; this.stable = d.stable || [];
     this.campCleared = d.campCleared || {}; this.robbed = d.robbed || {}; this.chestsOpened = d.chestsOpened || {}; this.graves = d.graves || {}; this.treasure = d.treasure; this.activeBounty = d.activeBounty; this.stash = d.stash || {};
     if (this.activeBounty) this.activeBounty.spawned = false;
-    this.hints = d.hints || {}; this.pins = Array.isArray(d.pins) ? d.pins.filter(p => p && isFinite(p.x) && isFinite(p.y)).slice(0, MAP_PINS) : []; this.resMem = d.resMem || {}; this.fieldNotes = d.fieldNotes || {}; this.settlement = d.settlement || null; this.kinLoad(d.kin); this.rum = Array.isArray(d.rum) ? d.rum : []; this.fav = this.favLoad(d.fav); this._favE = this._favH = null; this._favW = 0; this.debugUsed = !!d.debugUsed; this.playtime = d.playtime || 0;
+    this.hints = d.hints || {}; this.pins = Array.isArray(d.pins) ? d.pins.filter(p => p && isFinite(p.x) && isFinite(p.y)).slice(0, MAP_PINS) : []; this.resMem = d.resMem || {}; this.fieldNotes = d.fieldNotes || {}; this.settlement = d.settlement || null; this.kinLoad(d.kin); this._fairS = this._fairF = this._race = null; this.raceSay(); this.rum = Array.isArray(d.rum) ? d.rum : []; this.fav = this.favLoad(d.fav); this._favE = this._favH = null; this._favW = 0; this.debugUsed = !!d.debugUsed; this.playtime = d.playtime || 0;
     part('memorials', () => this.restoreMemorials(d.memorials || []), () => this.restoreMemorials([]));
     this.world.harvested = new Map(d.harvested || []);
     part('woodlots', () => Woodcutting.restore(d.woodlots));
@@ -877,7 +877,7 @@ const G = {
       this.insideB = ib;
     }
     this.closingTick(ib, dt);
-    this.bizLive(dt); this.bandTick(dt); this.heistTick(dt); this.counterTick(dt);
+    this.bizLive(dt); this.bandTick(dt); if (this._race) this.raceTick(dt); this.heistTick(dt); this.counterTick(dt);
     this.floorTick();
     this.hotelStairsTick();
     this.estateTick(dt);
@@ -892,7 +892,7 @@ const G = {
     T_.disc -= dt; if (T_.disc <= 0) { T_.disc = 0.4; this.discoverUpdate(); }
     T_.ach -= dt; if (T_.ach <= 0) { T_.ach = 1; this.checkAchievements(); this.unlockTick(); }
     T_.fire -= dt; if (T_.fire <= 0) { T_.fire = 0.5; this.checkFire(); if (this.t > 30) this.hintTick(); }
-    T_.gps -= dt; if (T_.gps <= 0 && this.waypoint && !this.waypoint.fav) { T_.gps = 0.5; if (dist(P.x, P.y, this.waypoint.x, this.waypoint.y) < 40) { this.setWaypoint(null); UI.feed(Tr('📍 Hedefe ulaştın')); } }
+    T_.gps -= dt; if (T_.gps <= 0 && this.waypoint && !this.waypoint.fav && !this.waypoint.race) { T_.gps = 0.5; if (dist(P.x, P.y, this.waypoint.x, this.waypoint.y) < 40) { this.setWaypoint(null); UI.feed(Tr('📍 Hedefe ulaştın')); } }
     Nav.tick(dt);   // rotalar: kişisel hedef ve görev (js/nav.js)
     T_.amb -= dt;
     if (T_.amb <= 0) {
@@ -1898,6 +1898,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(KinSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CeremonySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(GossipSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(FavorSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(FairSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CitySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcNav));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcMind));

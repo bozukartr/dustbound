@@ -1733,6 +1733,7 @@ const UI = {
     if (!hid.has('paw')) G.legendMap(c, toS, M.zoom, badge);
     if (G.activeBounty && !G.activeBounty.done && G.activeBounty.status !== 'carried') badge(G.activeBounty.bx || G.activeBounty.x, G.activeBounty.by || G.activeBounty.y, 'skull', 'rgba(150,20,20,0.9)');
     if (G.camp) badge(G.camp.x, G.camp.y, 'tent', 'rgba(30,20,12,0.85)', '#efe6d2');
+    { const F = G.fairNow(), t = F && W.towns.find(q => q.id === F.t), s = t && G.visited.has(t.id) && G.fairSite(t); if (s && !s.none) badge(s.x, s.y + 90, 'horseshoe', 'rgba(165,52,43,0.95)', '#f6e8c8', 10); }   // panayır yeri
     for (const e of G.ents) if (e.spotT > G.t && !e.dead && !e.remove && !e.hide) { const K = G.spotKind(e); badge(e.x, e.y, K.ic, K.bad ? 'rgba(150,24,18,0.9)' : 'rgba(40,30,20,0.85)', '#f0e4c8', 6); }   // gözcülük
     // işletmelerin (altın) ve yük araban
     for (const z of G.biz) { if (z.site) { const l = W.lots.find(x => x.id === z.lot); if (l) badge((l.x + l.w / 2) * TS, (l.y + l.h / 2) * TS, 'pick', 'rgba(170,130,30,0.95)', '#fff', 9); continue; } const b = G.bizBuilding(z); if (b) badge(b.door.x, b.door.y, BICON[b.type] || 'store', 'rgba(170,130,30,0.95)', '#fff', 9); }
@@ -3934,14 +3935,14 @@ const UI = {
     draw();
     this.push(m);
   },
-  openArmWrestle() {
+  /* cup: panayır turnuvası (js/streetfair.js): rakip ve gücü bellidir, bahis yoktur, sonucu cup.done alır */
+  openArmWrestle(cup) {
     const P = G.player;
-    if (P.money < 0.25) { this.feed(Tr('Bahis için 25¢ gerekli.'), 'warn'); return; }
-    if ((G.dailyTalk.arm || 0) >= 3) { this.feed(Tr('Bugün kimse seninle bilek güreşi yapmak istemiyor. Yarın gel.'), 'warn'); return; }
-    G.dailyTalk.arm = (G.dailyTalk.arm || 0) + 1;
-    P.money -= 0.25;
+    if (cup) { /* giriş parası panayırda alındı */ } else if (P.money < 0.25) { this.feed(Tr('Bahis için 25¢ gerekli.'), 'warn'); return; }
+    if (!cup && (G.dailyTalk.arm || 0) >= 3) { this.feed(Tr('Bugün kimse seninle bilek güreşi yapmak istemiyor. Yarın gel.'), 'warn'); return; }
+    if (!cup) { G.dailyTalk.arm = (G.dailyTalk.arm || 0) + 1; P.money -= 0.25; }
     const el = el_('div', 'modal panel arm');
-    const opp = { n: randomName('m'), str: rnd(0.8, 1.35) };
+    const opp = cup ? { n: cup.foe.name, str: cup.str } : { n: randomName('m'), str: rnd(0.8, 1.35) };
     const st = { pos: 0.5, t: 0, done: false, start: 1.5 };
     const draw = () => {
       el.innerHTML = `<div class="p-head"><div class="p-title">${Tr`Bilek Güreşi`}</div><div class="p-sub">${Tr`Rakip: ${opp.n}`}</div></div>
@@ -3949,7 +3950,7 @@ const UI = {
         <div class="arm-msg">${st.done ? st.msg : st.start > 0 ? Tr('Hazır ol... ') + Math.ceil(st.start) : Tr('Hızlıca bas!')}</div>
         <div class="p-foot">${Tr`${Input.glyph('confirm')} Tekrar tekrar bas &nbsp; ${st.done ? Input.glyph('back') + Tr(' Kapat') : ''}`}</div>`;
     };
-    const m = this.makeModal(el, { customInput: true, noClose: true });   // maç bitene dek kalkılmaz: ✕ sonuçla birlikte gelir
+    const m = this.makeModal(el, { customInput: true, noClose: true, onClose: () => { if (cup && st.done) cup.done(!!st.win); } });   // maç bitene dek kalkılmaz: ✕ sonuçla birlikte gelir
     m.arm = st;
     m.update = (dt) => {
       const I = Input;
@@ -3959,7 +3960,7 @@ const UI = {
       const str = (1 + G.skill('strength') * 0.08) * (G.hasPerk('arm') ? 1.2 : 1) * (P.drunk > 40 ? 0.85 : 1);
       if (I.pressed('confirm') || I.pressed('sprint')) st.pos -= 0.028 * str;
       st.pos += dt * 0.19 * opp.str * (1 + Math.sin(G.t * 3) * 0.3);
-      if (st.pos <= 0.05) { st.done = true; st.msg = Tr('KAZANDIN! +50¢'); P.money += 0.5; G.stat('armWins', 1); G.skillXp('strength', 10); Audio_.ui('cash'); }
+      if (st.pos <= 0.05) { st.done = st.win = true; st.msg = cup ? Tr('KAZANDIN!') : Tr('KAZANDIN! +50¢'); if (!cup) P.money += 0.5; G.stat('armWins', 1); G.skillXp('strength', 10); Audio_.ui('cash'); }
       if (st.pos >= 0.95) { st.done = true; st.msg = Tr('Kaybettin.'); Audio_.ui('error'); }
       if (st.done) m.opts.noClose = false;
       draw();
