@@ -143,7 +143,7 @@
     Object.assign(cams, {
       A1: (t) => ({ eye: [hS()[0] + 24 - 2.5 * slow(t), hS()[1] + 0.6, hS()[2] + 13], at: [hS()[0] + 0.4, hS()[1] - 1.2, hS()[2]], fov: 26, look: { dof: 1.2, focus: 27 } }), A2: (t) => ({ eye: [hS()[0] + 18.5 - 1.6 * slow(t), hS()[1] - 0.6, hS()[2] + 4.5], at: [hS()[0], hS()[1] - 0.8, hS()[2]], fov: 21, look: { dof: 1.4, focus: 19 } }),
       OA: (t) => {
-        const p = hP(), q = hS(), dx = p[0] - q[0], dz = p[2] - q[2], l = Math.hypot(dx, dz) || 1; if (l < 60) return { eye: [p[0] + 11, p[1] + 2.5, p[2] + 9 - slow(t)], at: [q[0], q[1] - 2, q[2]], fov: 33, look: { dof: 0.9, focus: 42 } };
+        const p = hP(), q = hS(), dx = p[0] - q[0], dz = p[2] - q[2], l = Math.hypot(dx, dz) || 1; if (l < 60) { const ux = dx / l, uz = dz / l, k = 10.5 - 0.6 * slow(t); return { eye: [p[0] + ux * 15 - uz * k, p[1] + 2.8, p[2] + uz * 15 + ux * k], at: [q[0] + ux * 5 + uz * 4, q[1] - 2, q[2] + uz * 5 - ux * 4], fov: 32, look: { dof: 0.9, focus: l + 14 } }; }   // omzunun yanından: şapka Silas'ın yüzünü örtmez
         return { eye: [p[0] + dx / l * 30 + dz / l * 11, p[1] + 3, p[2] + dz / l * 30 - dx / l * 11], at: [q[0] + dz / l * 6, q[1] + 1, q[2] - dx / l * 6], fov: 24, look: { dof: 0.6, focus: l + 30 } };   // daha oturmamış: arkasında, uzaktan
       }, B1: (t) => ({ eye: [hP()[0] - 22 + 2 * slow(t), hP()[1] + 0.4, hP()[2] + 9], at: [hP()[0], hP()[1] - 1, hP()[2]], fov: 26, look: { dof: 1.25, focus: 24 } }),
       W: (t) => ({ eye: [F.x + 6 - 8 * slow(t, 16), z + 23, F.y + 78], at: [F.x, z + 11, F.y], fov: 40, look: { dof: 0.35, focus: 78 } }), BK: (t) => ({ eye: [hS()[0] - 27 + 2 * slow(t), hS()[1] + 5, hS()[2] - 12], at: [hS()[0] + 14, hS()[1] - 1.5, hS()[2] + 6], fov: 36, look: { dof: 0.6, focus: 34 } }),
