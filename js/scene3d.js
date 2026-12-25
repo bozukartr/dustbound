@@ -333,26 +333,36 @@
     }
     // çatı (kesitte gizlenir, gölge düşürür) ve alınlıklar
     const ov = 3;
+    if (gable && (b.fire || b.soot) && !b.burnt) {
+      // yanan bina: kaplama delindikçe altından mertekler, aşıklar ve gergi kirişleri çıkar (js/burning.js)
+      const L = gz ? Hd : Wd, half = (gz ? Wd : Hd) / 2, rise = (gz ? 0.6 : 0.5) * half, a0 = gz ? Z0 : X0, mid = (gz ? X0 : Z0) + half, n = Math.max(3, Math.round(L / 11)), at = (u, y, v) => gz ? [v, y, u] : [u, y, v], rc = C('#4a3524');
+      m.set({ mat: MAT.SOLID, flags: F.ROOF | F.NOSHADOW, param: 0 });
+      for (let i = 0; i <= n; i++) { const u = a0 + 1.5 + i * (L - 3) / n; for (const s of [-1, 1]) m.tube(at(u, Hw - 1.6, mid + s * half), at(u, Hw + rise - 1.6, mid), 0.75, 0.75, rc, { seg: 4 }); if (i % 2) m.tube(at(u, Hw - 1.2, mid - half), at(u, Hw - 1.2, mid + half), 0.8, 0.8, rc, { seg: 4 }); }
+      for (const s of [-1, 1]) for (const f of [0.35, 0.7]) m.tube(at(a0 + 1, Hw - 1.4 + rise * f, mid + s * half * (1 - f)), at(a0 + L - 1, Hw - 1.4 + rise * f, mid + s * half * (1 - f)), 0.5, 0.5, rc, { seg: 4 });
+    }
     m.set({ mat: roofMat, flags: F.ROOF | F.TWOSIDED, param: 0 });
     if (!gable) {
       // yalancı cepheli dükkân: kuzeye hafif eğik düz çatı
       m.quad([X0 - 1, Hw + 1, Z1], [X1 + 1, Hw + 1, Z1], [X1 + 1, Hw - 3, Z0 - ov], [X0 - 1, Hw - 3, Z0 - ov], roofC);
-    } else if (!gz && (d.ruin || b.burnt)) {
-      // harabe: çatının kaplaması yer yer çökmüş (karo boyu şeritler; kimi eksik, kimi yarım), boşluklarda mertekler
-      const rise = 0.5 * Hd / 2, ym = Z0 + Hd / 2, e = ov * 0.5, n = b.w;
+    } else if (b.burnt || (!gz && d.ruin)) {
+      // harabe ve yanık ev: çatının kaplaması yer yer çökmüş (karo boyu şeritler; kimi eksik, kimi yarım), boşluklarda mertekler
+      const L = gz ? Hd : Wd, half = (gz ? Wd : Hd) / 2, rise = gz ? 0.6 * half : 0.5 * half, e = ov * 0.5, n = gz ? b.h : b.w, a0 = gz ? Z0 : X0, mid = (gz ? X0 : Z0) + half, bad = 0.3;
+      const at = (u, y, v) => gz ? [v, y, u] : [u, y, v], Q = (p, q, r, t) => gz ? m.quad(t, r, q, p, roofC) : m.quad(p, q, r, t, roofC);
       for (const sd of [1, -1]) {
-        const ze = sd > 0 ? Z1 + ov : Z0 - ov;
+        const ze = mid + sd * (half + ov);
         for (let k = 0; k < n; k++) {
-          const xa = k === 0 ? X0 - ov : X0 + k * 16, xb = k === n - 1 ? X1 + ov : X0 + (k + 1) * 16, q = hash2(b.x + k, b.y + sd, 23);
-          const t = q < 0.3 ? 0 : q < 0.55 ? 0.35 + q * 0.6 : 1, P = (x, f) => [x, Hw - e + (rise + e) * f, ze + (ym - ze) * f];
-          if (t > 0) { m.set({ mat: MAT.SHINGLE, flags: F.ROOF | F.TWOSIDED }); if (sd > 0) m.quad(P(xa, 0), P(xb, 0), P(xb, t), P(xa, t), roofC); else m.quad(P(xb, 0), P(xa, 0), P(xa, t), P(xb, t), roofC); }
-          if (t < 1) { m.set({ mat: MAT.SOLID, flags: F.ROOF }); const xm = (xa + xb) / 2, a = P(xm, t), c = P(xm, 1); m.tube(a, c, 0.7, 0.7, C('#3a2a1c'), { seg: 4 }); }
+          const xa = k === 0 ? a0 - ov : a0 + k * 16, xb = k === n - 1 ? a0 + L + ov : a0 + (k + 1) * 16, q = hash2(b.x + k, b.y + sd, 23);
+          const t = b.burnt ? 0.16 + q * 0.5 : q < bad ? 0 : q < bad + 0.25 ? 0.35 + (q - bad + 0.3) * 0.6 : 1, P = (x, f) => at(x, Hw - e + (rise + e) * f, ze + (mid - ze) * f);
+          if (t > 0) { m.set({ mat: MAT.SHINGLE, flags: F.ROOF | F.TWOSIDED }); if (sd > 0) Q(P(xa, 0), P(xb, 0), P(xb, t), P(xa, t)); else Q(P(xb, 0), P(xa, 0), P(xa, t), P(xb, t)); }
+          if (t < 1) { m.set({ mat: MAT.SOLID, flags: F.ROOF }); const xm = (xa + xb) / 2; if (b.burnt) for (const j of [0.25, 0.75]) { const r = hash2(b.x * 3 + k, b.y + sd, 29 + j * 8), f = r < 0.3 ? 1 : t + (0.85 - t) * r, u = xa + (xb - xa) * j; m.tube(P(u, 0.02), P(u, f), 0.75, r < 0.3 ? 0.75 : 0.4, C('#3a2a1c'), { seg: 4 }); } else m.tube(P(xm, t), P(xm, 1), 0.7, 0.7, C('#3a2a1c'), { seg: 4 }); }
         }
       }
-      m.set({ mat: MAT.SOLID, flags: F.ROOF }); m.box(X0 + Wd / 2, Hw + rise + 0.3, ym, Wd / 2 + ov, 0.6, 0.9, shade(roofC, -0.25));
-      m.set({ mat: extMat, flags: F.ROOF });
-      m.tri([X0, Hw, Z0], [X0, Hw, Z1], [X0, Hw + rise - 0.5, ym], [-1, 0, 0], null, null, wallC);
-      m.tri([X1, Hw, Z0], [X1, Hw, Z1], [X1, Hw + rise - 0.5, ym], [1, 0, 0], null, null, wallC);
+      m.set({ mat: MAT.SOLID, flags: F.ROOF }); if (b.burnt) { const c1 = a0 + L * 0.38, c2 = a0 + L * 0.74; m.tube(at(a0, Hw + rise - 1, mid), at(c1, Hw + rise - 3, mid), 0.95, 0.8, C('#3a2a1c'), { seg: 4 }); m.tube(at(c1 + 1, Hw + rise - 4, mid), at(c2 - 6, Hw * 0.3, mid + 5), 0.9, 0.7, C('#3a2a1c'), { seg: 4 }); m.tube(at(a0 + L, Hw + rise - 1, mid), at(c2, Hw + rise - 1.6, mid), 0.95, 0.5, C('#3a2a1c'), { seg: 4 }); }
+      else if (gz) m.box(mid, Hw + rise + 0.3, Z0 + Hd / 2, 0.9, 0.6, Hd / 2 + ov, shade(roofC, -0.25)); else m.box(X0 + Wd / 2, Hw + rise + 0.3, mid, Wd / 2 + ov, 0.6, 0.9, shade(roofC, -0.25));
+      m.set({ mat: extMat, flags: F.ROOF, param: gz ? SIDE.s : 0 });
+      m.tri(at(a0 + L, Hw, mid - half), at(a0 + L, Hw, mid + half), at(a0 + L, Hw + rise - 0.5, mid), gz ? [0, 0, 1] : [1, 0, 0], null, null, wallC);
+      if (gz) m.set({ param: SIDE.n });
+      m.tri(at(a0, Hw, mid - half), at(a0, Hw, mid + half), at(a0, Hw + rise - 0.5, mid), gz ? [0, 0, -1] : [-1, 0, 0], null, null, wallC);
     } else if (!gz) {
       const rise = 0.5 * Hd / 2, ym = Z0 + Hd / 2, e = ov * 0.5;
       m.quad([X0 - ov, Hw - e, Z1 + ov], [X1 + ov, Hw - e, Z1 + ov], [X1 + ov, Hw + rise, ym], [X0 - ov, Hw + rise, ym], roofC);

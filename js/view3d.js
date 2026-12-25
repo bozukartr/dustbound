@@ -1680,14 +1680,15 @@
     for (const part of sc.bparts.values()) {
       const L = part.leaf;
       if (!L || part.cut || !near(L.x, L.z, 30)) continue;
-      const b = part.b, open = !!b.enter && !b.shut && (typeof g.doorOpen !== 'function' || g.doorOpen(b)), tgt = open ? 1 : 0;
+      const b = part.b, bl = b.fire || b.burnt || b.soot ? Burn.leaf(g, b) : 0; if (bl === 2) continue;   // yanan kapı: önce kömür, sonra boşluk
+      const open = !!b.enter && !b.shut && (typeof g.doorOpen !== 'function' || g.doorOpen(b)), tgt = open ? 1 : 0;
       const sp = b.burst !== undefined && g.t - b.burst < 1.2 ? 9 : 2.2;   // kırılan kapı içe savrulur
       const k0 = S.leafK.has(b) ? S.leafK.get(b) : tgt, k = clamp(k0 + clamp(tgt - k0, -dtL * sp, dtL * sp), 0, 1);
       S.leafK.set(b, k);
       const jo = b.jolt || 0;
       if (jo) b.jolt = Math.max(0, jo - dtL * 3.5);
       const e = k * k * (3 - 2 * k) + jo * 0.12 * Math.sin(jo * 28);   // omuz atılınca kanat sarsılır
-      const mesh = meshFor('leaf|' + L.w + '|' + L.h + '|' + (L.barn ? 1 : 0), () => { const m = new Mesh(400); P3.doorLeaf(m, L.barn ? L.w : L.w * 2, L.h, L.barn); return m; });
+      const mesh = meshFor('leaf|' + L.w + '|' + L.h + '|' + (L.barn ? 1 : 0) + (bl ? '|k' : ''), () => { const m = new Mesh(400); P3.doorLeaf(m, L.barn ? L.w : L.w * 2, L.h, L.barn); if (bl) for (let i = 0; i < m.count; i++) for (let c = 24; c < 27; c++) m.u8[i * 32 + c] *= 0.24; return m; });
       if (L.barn) {
         // ahır: iki kanat dışa açılır
         for (const sg of [-1, 1]) {
@@ -1905,7 +1906,8 @@
       for (let k = 0; k < 2; k++) add((IB.x + 1.5 + hash2(IB.id, k, 5) * (IB.w - 3)) * 16, (IB.y + 1.5 + hash2(IB.id, k, 9) * (IB.h - 3)) * 16, 60, 44, [1.0, 0.93, 0.78], 0.9 * (1 - S0.dark / 0.6));
     }
     // yere konmuş yanan fenerler (js/groundwork.js)
-    g.lampsIn(e => add(e.x, e.y, 3.6 + fz(e.x, e.y), (CB ? 104 : 116) * Juice.flicker(e.x + e.y, g.t, 0.035), [1.0, 0.82, 0.52], 1.35 * Math.max(CB ? 1.15 : 0.3, nk)));
+    g.lampsIn(e => e.c ? add(e.x, e.y, e.h + fz(e.x, e.y), e.r * Juice.flicker(e.id * 9, g.t, e.fl), e.c, (e.k[0] + (e.k[1] - e.k[0]) * nk) * Juice.flicker(e.id * 5, g.t, e.fl))   // yanan bina
+      : add(e.x, e.y, 3.6 + fz(e.x, e.y), (CB ? 104 : 116) * Juice.flicker(e.x + e.y, g.t, 0.035), [1.0, 0.82, 0.52], 1.35 * Math.max(CB ? 1.15 : 0.3, nk)));
     if (P.lantern && P.has && P.has('lantern')) {
       const l = S.lamp;
       add(l ? l[0]+sc.OX : P.x + Math.cos(P.ang)*6, l ? l[2]+sc.OZ : P.y + Math.sin(P.ang)*6,
@@ -1959,6 +1961,7 @@
       // ekranda oyuncunun çevresinde ve oyuncudan kameraya yakın parçaları atar (2D'de çatı saydamlaşır)
       part.holeAll = !part.cut && Math.abs(P.x - (bx + bw / 2)) < bw / 2 + 90 && Math.abs(P.y - (by + b.h * 8)) < b.h * 8 + 90;
       part.winLit = night && part.wins.some(L => Juice.windowLit(L));
+      part.burn = Burn.part(g, part);   // yanan, islenen, yanmış bina (js/burning.js)
       // arka ofis: oyuncu ofisin içindeyken (ya da kapısının eşiğinde) kesitte alçalır, çatısı gizlenir
       const A = part.ann;
       if (A) {
@@ -1966,7 +1969,7 @@
         A.cut = part.cut && !!a && (inAnnex(b, tx, ty) || (tx === a.dx && ty === b.y));
         A.cutH = 6 + (A.cut ? S.camZ || 0 : 0);
         A.holeAll = !A.cut && !!a && Math.abs(P.x - (a.x + a.w / 2) * 16) < a.w * 8 + 90 && Math.abs(P.y - (a.y + a.h / 2) * 16) < a.h * 8 + 90;
-        A.winLit = part.winLit;
+        A.winLit = part.winLit; A.burn = part.burn;
       }
     }
   }
@@ -2406,6 +2409,7 @@
         put(x, y, fz(x, y) + 0.8, 6.5, [1.0, 0.84, 0.36], 0.75 * a, 9, 1, 0, 1); put(x, y, fz(x, y) + 2.4, 1.3, [1.6, 1.25, 0.5], 0.9 * a, 2, 1, k, 1);
       }
     }
+    if (g._fireS) n = Burn.bits(g, BITS, n, O, Q);
     n = Phys.pack(BITS, n, O, Q);
     n = beams(g, n, O, Q, env);
     // gece: yakındaki ışık tozu ve dumanı aydınlatır (fener, ateş, far)

@@ -13,12 +13,12 @@ const FIRE_B = new Set(['house', 'barn']);
 
 const FireSystems = {
   fireNew() { return { cur: null, next: 0 }; },
-  fireLoad(d) { const F = this.fireNew(); if (d && typeof d === 'object') { F.next = +d.next || 0; const c = d.cur; if (c && c.t && c.b !== undefined && isFinite(c.h) && isFinite(c.d)) F.cur = c; } return F; },
+  fireLoad(d) { const F = this.fireNew(); if (d && typeof d === 'object') { F.next = +d.next || 0; const c = d.cur, k = d.soot; if (k && k.b !== undefined && isFinite(k.d) && isFinite(k.o) && isFinite(k.day)) F.soot = k; if (c && c.t && c.b !== undefined && isFinite(c.h) && isFinite(c.d)) F.cur = c; } return F; },
   fireOn(t) { const S = this._fireS; return !!S && S.t === t; },
 
   /* ---------------- saniyede bir (lifeTick) ---------------- */
   fireTick() {
-    const F = this.tfire, S = this._fireS; if (!F) return; if (S) return this.fireScene(S);
+    const F = this.tfire, S = this._fireS; if (!F) return; if (F.soot && this.day >= F.soot.day + 2) this.fireScrub(F); if (S) return this.fireScene(S);
     if (F.cur) { const t = this.world.towns.find(q => q.id === F.cur.t), b = this.bByKey(F.cur.b); if (!t || !b || b.burnt || !this.fireOpen(t, b)) F.cur = null; return; }
     if (!F.next) F.next = this.day + rndi(TFIRE.FIRST, TFIRE.FIRST + 5);
     const t = this.curTown && this.world.towns.find(q => q.id === this.curTown), h = this.hour, env = this.envCache || {}; if (!t || t.ghost || !t.spawned || this.day < F.next || h < TFIRE.H[0] || h > TFIRE.H[1] || (env.rain || 0) > 0.1 || (env.snow || 0) > 0.1 || this.law.level > 0 || this.streetBusy(t) || this._race || !chance(0.02)) return;
@@ -33,6 +33,8 @@ const FireSystems = {
     const F = this.tfire; F.cur = { t: t.id, b: this.bKey(b), h: 0.25, d: 0, me: 0, c: Math.round(this.clock) }; if (!this.fireOpen(t, b)) { F.cur = null; return false; }
     F.next = this.day + rndi(TFIRE.GAP[0], TFIRE.GAP[1]); UI.toast(Tr('Yangın!'), Tr`${this.fireName(t, b)} yanıyor. Kova taşıyan lazım.`, 'warn'); return true;
   },
+  /* kurtulan evin isi iki gün sonra temizlenir (oyuncu görmezken) */
+  fireScrub(F) { const b = this.bByKey(F.soot.b); if (b && b.soot && this.onScreen((b.x + b.w / 2) * TS, (b.y + b.h / 2) * TS, 160)) return; F.soot = null; if (b && b.soot) { b.soot = 0; this.world.buildingDirty(b); } },
   /* evde oturanların soyadıyla anılır */
   fireName(t, b) { const r = b.type === 'house' && this.residents(t).find(r => !r.dead && r.home === b); return r ? Tr`${r.name.split(' ').pop()} ailesinin evi` : b.name; },
   /* su nereden gelecek, zincir nereden geçecek: { src, own (teknesini biz koyarız), ch: [[x, y, geri, ileri]] } */
@@ -53,7 +55,7 @@ const FireSystems = {
   },
   fireOpen(t, b) {
     const L = this.fireLayout(t, b); if (!L) return false; const S = this._fireS = { f: this.tfire.cur, t, b, L, e: { k: 'fire' }, props: [], ppl: [], who: new Map(), clk: 0, have: 0, n: 0, end: '', nm: this.fireName(t, b), ox: hash2(b.x, b.y, 13), fx: 0, fs: 0 };
-    b.fire = 1; b.shut = true; const [x, y] = L.src, acts = () => this.fireFillActs();
+    b.fire = 1; b.shut = true; this.world.buildingDirty(b); const [x, y] = L.src, acts = () => this.fireFillActs();
     if (L.own) { const p = this.cerProp(S, 'trough', x, y, 0); p.label = Tr('Su Teknesi'); p.acts = acts; }
     for (let k = 0; k < 4; k++) { const a = k * 1.9 + 0.7, px = x + Math.cos(a) * 19, py = y + Math.sin(a) * 15; if (!this.world.blocked(px, py, 3)) this.cerProp(S, 'bucket', px, py, k % 2); }
     // zincir: eli iş tutan yakın sakinler; ev halkı ve meraklılar dışarıda
@@ -97,6 +99,7 @@ const FireSystems = {
   },
   /* alev pencerelerden ve çatıdan çıkar, tutuştuğu köşeden bütün binaya yayılır */
   fireFx(S, dt) {
+    if (typeof Burn !== 'undefined' && Burn.step(S, dt)) return;   // 3B: js/burning.js
     const b = S.b, C = this.cam || this.player, X0 = b.x * TS, W = b.w * TS, Z0 = b.y * TS, H = b.h * TS; if (dist2(C.x, C.y, X0 + W / 2, Z0 + H) > 760 * 760) return;
     const h = clamp(S.end ? 0 : S.f.h, 0, 1), sm = S.end ? S.fs : h, on = typeof Phys !== 'undefined' && Phys.on, lite = typeof Pace !== 'undefined' && Pace.lite() ? 0.4 : 1, rn = (v) => (Math.random() * 2 - 1) * v; if (!S.g) { const K = typeof BLook !== 'undefined' && BLook.of(b), z = typeof this.floorZ === 'function' ? this.floorZ(b.door.x, b.door.y) : 0; S.g = { hw: (K && K.Hw) || 30, z }; }
     // alevin çıktığı yerler: pencereler, kapı, çatı; tutuştuğu uca yakın olandan başlar, hasarla çoğalır
@@ -110,10 +113,10 @@ const FireSystems = {
     if (on && Math.random() < dt * lite * (3 + 13 * sm) * (sm > 0.02 ? 1 : 0)) { const [x, y, z] = at(8), c = S.end === 'out' ? 0.6 : 0.17; Phys.bit({ x, y: G_.z + y + 8, z, vx: rn(5), vy: 24 + Math.random() * 16, vz: rn(4), s: 6 + Math.random() * 5, c: [c, c * 0.96, c * 0.92], a: 0.34, d: 3 + Math.random() * 2, g: -0.03, drag: 0.35, grow: 2, soft: 8, swirl: 14, air: 0.9, fade: 1.3, in: 0.4 }); }
   },
   /* gece yanan bina çevresini aydınlatır (js/groundwork.js lampsIn) */
-  fireLights(fn) { const S = this._fireS; if (S.end || S.f.h < 0.1) return; const b = S.b, y = (b.y + b.h) * TS + 12; fn({ x: (b.x + b.w * 0.25) * TS, y, id: 1 }); fn({ x: (b.x + b.w * 0.75) * TS, y, id: 2 }); },
+  fireLights(fn) { const S = this._fireS; if (S.v && Burn.lights(S, fn)) return; if (S.end || S.f.h < 0.1) return; const b = S.b, y = (b.y + b.h) * TS + 12; fn({ x: (b.x + b.w * 0.25) * TS, y, id: 1 }); fn({ x: (b.x + b.w * 0.75) * TS, y, id: 2 }); },
   /* savrulan su: kovadan cepheye yay, çarptığı yerden buhar */
   fireWater(S, x, y) {
-    const b = S.b, X0 = b.x * TS, Z0 = b.y * TS, tx = clamp(x, X0 + 6, X0 + b.w * TS - 6), ty = clamp(y, Z0, Z0 + b.h * TS), z = S.g ? S.g.z : 0; Audio_.play('splash', { x, y, vol: 0.7 });
+    const b = S.b, X0 = b.x * TS, Z0 = b.y * TS, tx = clamp(x, X0 + 6, X0 + b.w * TS - 6), ty = clamp(y, Z0, Z0 + b.h * TS), z = S.v ? S.v.z : S.g ? S.g.z : 0; Audio_.play('splash', { x, y, vol: 0.7 }); if (S.v) Burn.douse(S, tx, ty);
     if (typeof Phys === 'undefined' || !Phys.on) { for (let i = 0; i < 6; i++) this.parts.add('splash', tx + rnd(-6, 6), ty + rnd(-8, 4), 0, 0, 0.4, 2); return; }
     const T = 0.42, g = Phys.GRAV; for (let i = 0; i < 26; i++) { const k = Math.random(), dx = tx + rnd(-9, 9) - x, dy = ty - y, H = 6 + k * 14; Phys.bit({ x, y: z + 11 + rnd(-1, 1), z: y, vx: dx / T * rnd(0.86, 1.05), vy: H / T + 0.5 * g * 0.9 * T, vz: dy / T * rnd(0.86, 1.05), s: 0.5 + Math.random() * 0.8, c: [0.82, 0.92, 0.97], a: 0.9, k: 5, d: 0.62, g: 0.9, drag: 0.1, tail: 0.03 }); }
     for (let i = 0; i < 7; i++) Phys.bit({ x: tx + rnd(-10, 10), y: z + rnd(8, 22), z: ty + 2, vx: rnd(-6, 6), vy: rnd(14, 26), vz: rnd(0, 6), s: 3.4, c: [0.93, 0.94, 0.95], a: 0.34, d: 1.3, g: -0.03, drag: 0.9, grow: 1.8, soft: 5, wait: T, swirl: 16 });
@@ -131,21 +134,22 @@ const FireSystems = {
   fireFolk(S) { return [...S.who.keys()].map(id => this.kinIx(S.t).get(id)).filter(r => r && !r.dead); },
   fireEnd(S, k) { S.end = k; S.late = 0; S.f.h = Math.max(0, S.f.h); S.b.fire = 0; this.tfire.cur = null; this.raceSay(); if (this.waypoint && this.waypoint.fire) this.setWaypoint(null); for (const p of S.props) p.acts = null; },
   fireOut(S) {
-    const b = S.b, t = S.t, me = S.f.me; this.fireEnd(S, 'out'); delete b.shut; this.world.buildingDirty(b); if (dist2(this.player.x, this.player.y, b.door.x, b.door.y) > 700 ** 2) return;
+    const b = S.b, t = S.t, me = S.f.me; this.fireEnd(S, 'out'); delete b.shut; if (S.f.d > 0.03) { this.tfire.soot = { b: this.bKey(b), d: Math.round(S.f.d * 1000) / 1000, o: S.ox, day: this.day }; b.soot = 1; } this.world.buildingDirty(b); if (dist2(this.player.x, this.player.y, b.door.x, b.door.y) > 700 ** 2) return;
     if (!me) { UI.feed(Tr`${S.nm} kurtuldu. Komşular söndürdü.`); return; }
     const L = this.fireFolk(S); for (const r of L) { const m = this.mem(r); m.op = clamp((m.op || 0) + (r.home === b ? 20 : 6), -100, 100); } this.addHonor(3); this.stat('firesOut', 1); this.rumAdd('saved', { t, x: b.door.x, y: b.door.y, n: S.nm });
     UI.toast(Tr('Yangın söndü'), Tr`${S.nm} ayakta. ${me} kova taşıdın.`, 'biz'); this.cerJoy(b, 260, [Tr('Söndü!'), Tr('Aferin size!'), Tr('Şükür!')]); const o = L.find(r => r.home === b && r.ent && !r.ent.remove); if (o) { o.ent.pauseT = 5; o.ent.ang = Math.atan2(this.player.y - o.ent.y, this.player.x - o.ent.x); Bubbles.add(o.ent, Tr('Evimizi kurtardın. Unutmam bunu.'), 4); }
   },
   fireLost(S) {
-    const b = S.b, t = S.t, near = dist2(this.player.x, this.player.y, b.door.x, b.door.y) < 900 ** 2; this.fireEnd(S, 'lost'); S.fs = 0.9; this.fireBurn(b);
+    const b = S.b, t = S.t, near = dist2(this.player.x, this.player.y, b.door.x, b.door.y) < 900 ** 2; this.fireEnd(S, 'lost'); S.fs = 0.9; const show = !!S.v && Phys.on && Burn.near(S); this.fireBurn(b, show); if (S.v && !show) S.v.roof = 0;
     for (const r of this.residents(t)) if (r.home === b) { const L = t.buildings.filter(q => q.type === 'house' && !q.shut && q.home === undefined); r.home0 = b; r.home = L.length ? pick(L) : t.buildings.find(q => q.enter && !q.shut) || b; if (r.inside === b) r.inside = null; if (r.ent) r.ent.planKey = null; }
     this.rumAdd('fire', { t, x: b.door.x, y: b.door.y, n: S.nm }); if (!near) return;
-    UI.toast(Tr`${S.nm} yandı`, S.f.me ? Tr('Elinden geleni yaptın.') : Tr('Yarın iskele kurulur.'), 'warn'); Audio_.play('tree_fall', { x: b.door.x, y: b.door.y, dist: 900 }); this.fx.shake = Math.max(this.fx.shake || 0, 2.4);
+    UI.toast(Tr`${S.nm} yandı`, S.f.me ? Tr('Elinden geleni yaptın.') : Tr('Yarın iskele kurulur.'), 'warn'); if (!show) Audio_.play('tree_fall', { x: b.door.x, y: b.door.y, dist: 900 }); this.fx.shake = Math.max(this.fx.shake || 0, 2.4);
     if (S.f.me) for (const r of this.fireFolk(S)) { const m = this.mem(r); m.op = clamp((m.op || 0) + (r.home0 === b ? 10 : 3), -100, 100); }
-    if (typeof Phys !== 'undefined' && Phys.on) { const x = (b.x + b.w / 2) * TS, y = (b.y + b.h) * TS; for (let i = 0; i < 5; i++) Phys.dust(x + rnd(-b.w, b.w) * 7, y + rnd(-20, 6), 12, 1.7); for (let i = 0; i < 60; i++) Phys.bit({ x: x + rnd(-b.w, b.w) * 7, y: (S.g ? S.g.z : 0) + rnd(10, 34), z: y - rnd(0, b.h * 14), vx: rnd(-40, 40), vy: rnd(30, 110), vz: rnd(-30, 40), s: 0.5, c: [2.6, 1.2, 0.36], k: 3, d: rnd(0.8, 1.9), glow: 1, drag: 0.8, tail: 0.035, swirl: 30 }); }
+    if (!show && typeof Phys !== 'undefined' && Phys.on) { const x = (b.x + b.w / 2) * TS, y = (b.y + b.h) * TS; for (let i = 0; i < 5; i++) Phys.dust(x + rnd(-b.w, b.w) * 7, y + rnd(-20, 6), 12, 1.7); for (let i = 0; i < 60; i++) Phys.bit({ x: x + rnd(-b.w, b.w) * 7, y: (S.g ? S.g.z : 0) + rnd(10, 34), z: y - rnd(0, b.h * 14), vx: rnd(-40, 40), vy: rnd(30, 110), vz: rnd(-30, 40), s: 0.5, c: [2.6, 1.2, 0.36], k: 3, d: rnd(0.8, 1.9), glow: 1, drag: 0.8, tail: 0.035, swirl: 30 }); }
   },
-  /* bina kararır ve kapanır; ertesi gün iskele, birkaç gün sonra yenisi (js/devworld.js devRaised) */
-  fireBurn(b) { const D = this.dev; (D.bn || (D.bn = {}))[this.bKey(b)] = 1; b.burnt = 1; b.fire = 0; this.devSetShut(b, true); delete b.wip; this.devWork(b, Math.max(1, bLv(b)), 1); this.world.buildingDirty(b); },
+  /* bina kararır ve kapanır; ertesi gün iskele, birkaç gün sonra yenisi (js/devworld.js devRaised). late: 3B'de çatı
+     gözünün önünde çöker, yanmış hâli çöküş bitince kurulur (js/burning.js) */
+  fireBurn(b, late) { const D = this.dev; (D.bn || (D.bn = {}))[this.bKey(b)] = 1; b.burnt = 1; b.fire = 0; this.devSetShut(b, true); delete b.wip; this.devWork(b, Math.max(1, bLv(b)), 1); if (!late) this.world.buildingDirty(b); },
   fireBuilt(b) { const D = this.dev, k = this.bKey(b); if (!D.bn || !D.bn[k]) return; delete D.bn[k]; delete b.burnt; this.devSetShut(b, false); if (b.town) { const t = this.world.towns.find(q => q.id === b.town); for (const r of (t && t._res) || []) if (r.home0 === b) { r.home = b; r.home0 = null; } } },
-  fireClean() { const S = this._fireS; if (!S) return; for (const p of S.props) p.remove = true; if (S.b.fire) { S.b.fire = 0; delete S.b.shut; } this.player.pail = 0; this.player.pour = null; this._fireS = null; },
+  fireClean() { const S = this._fireS; if (!S) return; for (const p of S.props) p.remove = true; if (S.b.fire) { S.b.fire = 0; delete S.b.shut; this.world.buildingDirty(S.b); } this.player.pail = 0; this.player.pour = null; this._fireS = null; },
 };

@@ -1162,6 +1162,7 @@ const G = {
     if (this.camp) src(this.camp.x, this.camp.y, this.camp.stokedUntil > this.clock ? 140 : 90);
     if (this.nomads) for (const c of this.nomads) if (c.spawned) src(c.x, c.y, 80);
     for (const [fx, fy] of this.evFires()) src(fx, fy, 80);   // yol kenarındaki yabancının ateşi (js/roadevents.js)
+    const S = this._fireS; if (S && !S.end && S.f.h > 0.1) { const b = S.b; src(clamp(P.x, b.x * TS, (b.x + b.w) * TS), clamp(P.y, b.y * TS, (b.y + b.h) * TS), 90 + 150 * clamp(S.f.h, 0, 1)); }   // yanan bina
     const tx = P.x >> 4, ty = P.y >> 4;
     for (let y = ty - 5; y <= ty + 5; y++) for (let x = tx - 5; x <= tx + 5; x++) if (W.inb(x, y) && W.obj[y * WW + x] === O.CAMPFIRE) src(x * TS + 8, y * TS + 8, 80);
     this.fireHeat = heat;
