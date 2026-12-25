@@ -578,6 +578,16 @@
     }
   }
 
+  /* mahkûm giysisinin koyu şeritleri: gövdede, kollarda ve paçalarda kumaşın üstüne oturan halkalar */
+  const CON_BODY = [[10.32, 2.37, 3.20, -.08], [12.16, 2.29, 3.07, -.04], [13.47, 2.44, 3.32, -.05], [14.92, 2.60, 3.64, -.04], [16.14, 2.53, 3.94, -.08], [16.94, 2.28, 4.14, -.13], [17.59, 1.98, 3.87, -.19]];
+  const CON_ARM = [[10.29, .83, .78, .5, 4.55], [11.94, 1.03, .93, .38, 4.52], [13.2, 1.02, .92, .24, 4.45], [14.83, 1.14, 1.08, .05, 4.3], [16.35, 1.28, 1.17, -.10, 4.11], [17.13, 1.21, 1.17, -.12, 3.95]];
+  const CON_LEG = [[3.19, .96, .89, .08, 1.83], [4.27, 1.08, 1, .13, 1.81], [5.25, 1.08, 1.02, .24, 1.8], [6.69, 1.33, 1.25, .05, 1.79], [7.88, 1.56, 1.43, -.02, 1.74], [8.89, 1.65, 1.51, -.04, 1.71]];
+  function convictBands(m, small) {
+    const col = C('#2c2d33'), at = (R, y) => { let k = 0; while (k < R.length - 2 && R[k + 1][0] < y) k++; const a = R[k], b = R[k + 1], u = Math.max(0, Math.min(1, (y - a[0]) / (b[0] - a[0]))); return a.map((v, i) => v + (b[i] - v) * u); };
+    const band = (R, bone, y, h, sd, n) => { const a = at(R, y), b = at(R, y + h), o = 0.085; m.set({ bone, mat: MAT.SUIT }); m.surf(n, 1, (u, v) => { const q = v < 0.5 ? a : b, t = u * TAU; return [q[3] + Math.cos(t) * (q[1] + o), q[0], (q[4] || 0) * sd + Math.sin(t) * (q[2] + o)]; }, col, [a[3], y + h / 2, (a[4] || 0) * sd]); };
+    for (let k = 0; k < 5; k++) band(CON_BODY, 2, 10.75 + k * 1.42, 0.68, 0, small ? 14 : 20);
+    for (const sd of [-1, 1]) { const A = sd < 0 ? 4 : 6, G_ = sd < 0 ? 8 : 10, n = small ? 8 : 11; for (const y of [10.7, 11.95]) band(CON_ARM, A + 1, y, 0.62, sd, n); for (const y of [13.6, 14.9, 16.15]) band(CON_ARM, A, y, 0.62, sd, n); for (const y of [3.5, 4.5]) band(CON_LEG, G_ + 1, y, 0.5, sd, n); for (const y of [5.75, 6.95, 8.15]) band(CON_LEG, G_, y, 0.6, sd, n); }
+  }
   function buildHuman(L, ankles = false) {
     const m = new Mesh(6000);
     const skin = C(L.skin), coat = C(L.coat), pants = C(L.pants), shirt = C(L.shirt), hair = C(L.hair || '#3a2618');
@@ -599,6 +609,10 @@
     if (L.badge) { B(2, MAT.SOLID); m.box(2.55, 15.2, -1.7, 0.25, 0.62, 0.62, C('#e0c050')); }
     if (L.backGun) { B(2, MAT.SOLID); m.push(M4.mul(M4.translate(-3.0, 14.5, 0), M4.rotX(0.75))); m.box(0, 0, 0, 0.5, 7.5, 0.6, C('#4a3020')); m.box(0, 5.5, 0, 0.3, 4, 0.3, IRON); m.pop(); }
     for (const sd of [-1, 1]) sleeve(m, sd, L.smallFace, armC, layer, skin);
+    if (L.stripes) convictBands(m, L.smallFace);
+    if (L.pick) {   // kazma: sap sağ elde öne uzanır, demiri ucunda (js/prison.js)
+      B(7, MAT.SOLID); m.tube([-3.2, 9.1, 4.6], [10.5, 9.5, 4.3], 0.36, 0.42, C('#8a6a44'), { seg: 6 }); m.tube([10.3, 9.4, 4.3], [9.2, 13.6, 4.3], 0.62, 0.16, IRON, { seg: 6 }); m.tube([10.3, 9.4, 4.3], [9.2, 5.2, 4.3], 0.62, 0.16, IRON, { seg: 6 });
+    }
     if (L.rod) { B(7, MAT.SOLID); m.tube([0.6, 9.2, 4.55], [12, 16, 4.0], 0.3, 0.2, C('#6a4a28'), { seg: 4 }); }
     // süpürge: sap sağ elde, çalı ucu yerde önde; gazete: sağ kolun altında
     if (L.broom) {

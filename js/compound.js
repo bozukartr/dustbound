@@ -107,7 +107,7 @@ const CompoundSystems = {
       const C = this.cmp[k]; if (C.X === undefined) continue; const cx = (C.X + C.D.W / 2) * TS, cy = (C.Y + C.D.H / 2) * TS, d2 = dist2(P.x, P.y, cx, cy);
       if (!C.up) { if (d2 < 1050 * 1050) this.cmpSpawn(C); else continue; } else if (d2 > 1450 * 1450) { this.cmpClear(C); continue; }
       for (const e of C.ents) if (e.dead && e.post && C.dead[e.post.id] === undefined) C.dead[e.post.id] = this.day; C.ents = C.ents.filter(e => !e.remove);
-      if (C.van > 0) C.van--; this.cmpGate(C, this.cmpGateWant(C)); this.cmpGuard(C);
+      if (C.van > 0) C.van--; this.cmpGate(C, this.cmpGateWant(C)); this.cmpGuard(C); if (k === 'prison') this.prisonTick(C);
     }
   },
   /* oyuncuyu gören görevli: gündüz uzaktan, gece ve çömelmişken yakından */
@@ -246,7 +246,7 @@ const CompoundSystems = {
   },
   /* duvardaki gevşek kazık: gizli giriş ve çıkış */
   cmpWallActs(add, R) {
-    const P = this.player; for (const k in this.cmp || {}) { const C = this.cmp[k]; if (C.X === undefined || !C.D.loose) continue; const x = (C.X + C.D.loose[0]) * TS + 8, y = (C.Y + C.D.loose[1]) * TS + 8; if (dist2(P.x, P.y, x, y) > 26 * 26 || P.riding || P.carry || (this.jail.me && this.jail.me.pl === 'prison')) continue;
+    this.prisonSpots(add); const P = this.player; for (const k in this.cmp || {}) { const C = this.cmp[k]; if (C.X === undefined || !C.D.loose) continue; const x = (C.X + C.D.loose[0]) * TS + 8, y = (C.Y + C.D.loose[1]) * TS + 8; if (dist2(P.x, P.y, x, y) > 26 * 26 || P.riding || P.carry || (this.jail.me && this.jail.me.pl === 'prison')) continue;
       add(x, y, C.k === 'fort' ? Tr('Gevşek Kazık') : Tr('Kırık Izgara'), [{ n: this.cmpIn(C, P.x, P.y, -6) ? Tr('Dışarı Sürün') : Tr('İçeri Sürün'), hold: 1.6, kneel: 'work', fn: () => { const out = P.y > y; UI.fade(() => { P.x = x; P.y = out ? y - 17 : y + 17; this.cam.x = P.x; this.cam.y = P.y; }, '', true); } }], 5); }
   },
 };

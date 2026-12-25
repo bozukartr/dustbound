@@ -31,6 +31,7 @@ const CrimeSystems = {
   },
   /* suçu bilinen kişi: durdurmak, bağlamak, teslim etmek suç değildir */
   outlawed(e) { return !!(e && e.ncw && this.clock < e.ncw.u); },
+  ncTag(C) { return { k: C.k, u: this.clock + NC.WANT, nm: C.nm, lk: C.look, r: C.who.res ? C.who.res.id : null }; },   // suçüstü kaydı: eskisi dolmuşsa yenilenir
 
   /* ---------------- plan: öğleden öğleye bir gün ---------------- */
   ncRoll(t) {
@@ -129,7 +130,7 @@ const CrimeSystems = {
     if (C.age > 260 || d2 > 1500 * 1500 || !C.t.spawned) { if (C.st === 'march' || C.st === 'held') this.ncJail(C, true); else this.ncEnd(C, C.did ? 'free' : 'off'); return; }
     if (e.hide || C.st === 'held' || C.st === 'march' || C.st === 'fight') return;
     if (NC_HOT.has(C.st)) {
-      if (!e.ncw) e.ncw = { k: C.k, u: this.clock + NC.WANT, nm: C.nm, lk: C.look, r: C.who.res ? C.who.res.id : null };
+      if (!this.outlawed(e) || e.ncw.k !== C.k) e.ncw = this.ncTag(C);
       if (!C.pl && d2 < 300 * 300 && this.onScreen(e.x, e.y, -20) && this.los(P.x, P.y, e.x, e.y)) { C.pl = 1; this.ncSeen(C); }
       for (const o of this.ents) {
         if (o === e || o === C.v || o.kind !== 'npc' || o.dead || o.remove || o.hide || o.hostile || o.bound || o.nc || o.jail || o.child || o.cer || o.guard || o.staffOf || o.state === 'sleep' || o.role === 'bandit' || o.role === 'target' || o.role === 'hunter' || this.floorHid(o)) continue;
@@ -395,7 +396,7 @@ const CrimeSystems = {
   ncEnd(C, how) {
     const e = C.e; if (C.over) return; this.ncClose(C); if (!e) return; if (e.bury) this.buryStop(e); e.bury = null; e.hide = false; e.nc = null; e.act3 = null; e.gAim = false; e.carry2 = null; if (e.anim && e.anim.k === 'handsup') e.anim = null; this.ncMask(C, false); e.nav = null;
     if (how === 'free') { if (C.did) { this.ncDone(C, 0); if (C.wit || C.alarm) this.ncWanted(C.t, C.k, C.who); } }
-    else if (how === 'dead') this.ncDone(C, 0); else if (how === 'tied') { if (!e.ncw) e.ncw = { k: C.k, u: this.clock + NC.WANT, nm: C.nm, lk: C.look, r: C.who.res ? C.who.res.id : null }; if (C.mine) { this.earn(C.cash, Tr('Geri aldın')); C.mine = 0; } this.ncDone(C, 1); return; }
+    else if (how === 'dead') this.ncDone(C, 0); else if (how === 'tied') { if (!this.outlawed(e) || e.ncw.k !== C.k) e.ncw = this.ncTag(C); if (C.mine) { this.earn(C.cash, Tr('Geri aldın')); C.mine = 0; } this.ncDone(C, 1); return; }
     if (how === 'fight' || how === 'dead') return; e.weapon = null; if (how === 'off') e.ncw = null; e.state = 'idle';
     if (C.who.res && e.res) { e.goal = null; e.planKey = null; }
     else if (!e.remove) { const g = this.ncEdge(C.t, e); if (g) { e.target = { x: g[0], y: g[1] }; e.state = 'walk'; e.goHome = true; e.t = 60; } }

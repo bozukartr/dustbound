@@ -1550,6 +1550,7 @@ class Player extends Ent {
   lookNow() {
     const age = G.age;
     const L = this.look;
+    if (G.jail && G.jail.me && G.jail.me.pl === 'prison') return G.inmateLook(L);   // çizgili mahkûm giysisi (js/prison.js)
     const mask = this.masked ? ITEMS[this.mask].mask : null;
     if (!this._lk || this._lkAge !== age || this._lkCoat !== this.coat || this._lkHat !== L.hat || this._lkMask !== mask) {
       const grey = clamp((age - 42) / 30, 0, 1);

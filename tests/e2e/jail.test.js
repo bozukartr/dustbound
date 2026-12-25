@@ -9,7 +9,7 @@ module.exports = { name: 'Hücre ve tutuklular', timeout: 120000, async run(t) {
     t.eq(r.length, 9, 'dokuz ofis'); for (const q of r) t.ok(q[1] && q[2] === 0 && q[3] && q[4] && q[5], 'hücre kapalı, şerifin masasına yürünür', q);
   });
   await t.step('kasabaya gelince içeride tutuklu olur, gerçekten hücrede durur', async () => {
-    const r = await p.evaluate(() => { UI.closeAll(); G.clock = 11 * 60; const T = TH.town('harlow'), b = T.buildings.find(q => q.type === 'sheriff'); window.B = b; window.T1 = T; let n = 0; for (let k = 0; k < 40; k++) { G.jail.c.harlow = []; delete G.jail.d.harlow; G.jailRoll(T); n += G.jail.c.harlow.length ? 1 : 0; }
+    const r = await p.evaluate(() => { UI.closeAll(); G.ncTick = () => {}; G.clock = 11 * 60; const T = TH.town('harlow'), b = T.buildings.find(q => q.type === 'sheriff'); window.B = b; window.T1 = T; let n = 0; for (let k = 0; k < 40; k++) { G.jail.c.harlow = []; delete G.jail.d.harlow; G.jailRoll(T); n += G.jail.c.harlow.length ? 1 : 0; }
       G.jail.c.harlow = []; G.jailPut(T, 'drunk', { lk: randomLook('m'), nm: 'Test Bir' }); G.jailPut(T, 'burgle', { lk: randomLook('m'), nm: 'Test İki' }); G.player.x = b.x * 16 + 56; G.player.y = b.y * 16 + 74; G.jailTick(); for (let i = 0; i < 1200; i++) G.update(1 / 20);
       const C = G.jailCell(b), M = [...b._jail.values()]; return [n, M.length, M.every(e => e.x > C.x0 - 6 && e.x < C.x1 + 12 && e.y > C.y0 - 2 && e.y < C.y1 + 5), M.map(e => e.jail.k), !!b._jd, G.npcActions(M[0]).map(a => a.n)]; });
     t.ok(r[0] >= 28, 'ilk gelişte çoğunlukla biri var', r); t.eq(r[1], 2); t.ok(r[2] && r[4], 'içeride, kapı kanadı var', r); t.ok(r[5].some(a => /Kefalet/.test(a)) && r[5].some(a => /Suçunu/.test(a)), 'konuşulur, kefalet ödenir', r);

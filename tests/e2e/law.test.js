@@ -72,7 +72,7 @@ module.exports = {
     });
     await t.step('hapis: hücrede yatılır, günler geçer, borç silinir', async () => {
       await setup();
-      await p.evaluate(() => { Object.assign(G.law, { level: 1, bounty: 120, lastX: G.player.x, lastY: G.player.y, spawnT: 99 }); window.cop = mk(150, 0, 'law', { hostile: true, weapon: 'cattleman' }); window.d0 = G.day; G.surrender(cop); });
+      await p.evaluate(() => { Object.assign(G.law, { level: 1, bounty: 40, lastX: G.player.x, lastY: G.player.y, spawnT: 99 }); window.cop = mk(150, 0, 'law', { hostile: true, weapon: 'cattleman' }); window.d0 = G.day; G.surrender(cop); });
       await t.sleep(300);
       t.ok(await p.evaluate(() => TH.clickItem(/Hapse/)), 'hapse girme seçeneği olmalı');
       await t.sleep(2500);

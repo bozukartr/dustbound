@@ -22,13 +22,13 @@ const JAIL_FOOD = ['bread', 'beans', 'jerky', 'apple', 'corn', 'cooked_game', 'c
 const JailCells = new WeakMap();   // bina → hücrenin ölçüleri
 
 const JailSystems = {
-  jailNew() { return { c: {}, d: {}, n: 0, me: null, p: null }; },
+  jailNew() { return { c: {}, d: {}, n: 0, me: null, p: null, em: null }; },   // em: hapishanede emanette kalan silahlar (js/prison.js)
   jailLoad(d) {
     const J = this.jailNew(); this._jailR = null; if (!d || typeof d !== 'object') return J;
     const ok = (r) => r && JAILK[r.k] && typeof r.nm === 'string' && r.lk && isFinite(r.a) && isFinite(r.u);
     for (const id in d.c || {}) if (Array.isArray(d.c[id])) J.c[id] = d.c[id].filter(ok).slice(0, JAIL_MAX + 1);
     J.d = d.d && typeof d.d === 'object' ? d.d : {}; J.n = d.n | 0; J.p = Array.isArray(d.p) ? d.p.filter(ok) : null;
-    if (d.me && isFinite(d.me.u) && d.me.pl) J.me = d.me;
+    if (d.me && isFinite(d.me.u) && d.me.pl) J.me = d.me; if (d.em && Array.isArray(d.em.w)) J.em = d.em;
     return J;
   },
   jailCrime(k) {
@@ -112,7 +112,7 @@ const JailSystems = {
   jailSend(t, rec) {
     const J = this.jail, L = this.jailList(t), k = L.indexOf(rec); if (k >= 0) L.splice(k, 1); this._jailR = null;
     const b = this.jailOffice(t), e = b && b._jail && b._jail.get(rec.id); if (b && b._jail) b._jail.delete(rec.id); if (e) e.remove = true;
-    if (!J.p) J.p = []; rec.f = t.id; J.p.push(rec);
+    if (!J.p) J.p = []; rec.f = t.id; rec.nw = this.clock; J.p.push(rec);   // nw: henüz kapıdan girmedi (js/prison.js prisonArrive)
   },
 
   /* ---------------- saniyede bir (js/ceremony.js lifeTick) ---------------- */
@@ -125,7 +125,7 @@ const JailSystems = {
       if (!b) { for (const q of t.buildings) if (q.type === 'sheriff' && q._jail) { for (const e of q._jail.values()) e.remove = true; q._jail = null; q._jd = null; } continue; }
       this.jailRoll(t); this.jailSync(t, b);
     }
-    if (J.me && J.me.pl === 'cell' && this.clock >= J.me.u && UI.state !== 'fade') this.jailMeOut();
+    if (J.me && (this.clock >= J.me.u || (J.me.pl === 'prison' && !this.prison())) && UI.state !== 'fade') this.jailMeOut();
   },
   /* Geceden kalanlar: sarhoş, kavgacı, borçlu. Kasabaya ilk gelişte içeride çoğunlukla biri olur */
   jailRoll(t) {
@@ -277,6 +277,7 @@ const JailSystems = {
     return true;
   },
   jailMeOut() {
+    if (this.jail.me && this.jail.me.pl === 'prison') { this.prisonOut(); return; }
     const J = this.jail, m = J.me, P = this.player, b = m && this.world.buildings[m.b], C = b && this.jailCell(b); if (!m) return; J.me = null;
     P.weapons = new Set([...P.weapons, ...(m.w || [])]); if (P.weapons.has(m.wp)) P.weapon = m.wp;
     if (C) { P.x = C.out[0]; P.y = C.out[1] + 2; P.ang = P.aimAng = Math.PI; this.jailDoorOpen(b, 1.2); }

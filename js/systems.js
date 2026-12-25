@@ -957,7 +957,7 @@ const GameSystems = {
     this.dropCarry(true);
     if (this.horse && this.horse.load.length) { const n = this.horse.load.length; this.dropHorseLoad(this.horse); if (n) UI.feed(Tr('Eyerindeki yükleri indirdiler.'), 'law'); }
     const fine = Math.round((L.bounty + (L.maskBounty || 0)) * 100) / 100;
-    const days = clamp(Math.ceil(fine / 15), 1, 7);
+    const big = this.prisonFor(fine), days = big ? this.prisonDays(fine) : clamp(Math.ceil(fine / 15), 1, 7);   // ağır suç hapishaneye (js/prison.js)
     const sheriff = this.nearestTown(P.x, P.y, t => t.buildings.some(b => b.type === 'sheriff'));
     const office = sheriff && sheriff.buildings.find(b => b.type === 'sheriff');
     cop.say(pick([Tr('Akıllıca bir karar.'), Tr('Eller arkaya. Yavaşça.'), Tr('Hadi bakalım, şerif ofisine.')]), 3);
@@ -972,7 +972,7 @@ const GameSystems = {
       title: Tr('Tutuklandın'), cls: 'small', sub: Tr`${sheriff ? sheriff.n + Tr(' şerifi') : Tr('Kanun')} seni bekliyor`,
       onBack: () => {}, noClose: true, footer: () => Tr`${Input.glyph('confirm')} Seç`,
       items: [
-        { html: `<p>${Tr`Başındaki ödül: ${fmtMoney(fine)}. Ödemezsen ${days} gün hapis yatarsın.`}</p>` },
+        { html: `<p>${big ? Tr`Başındaki ödül: ${fmtMoney(fine)}. Ödemezsen ${days} gün Ironstone hapishanesinde yatarsın.` : Tr`Başındaki ödül: ${fmtMoney(fine)}. Ödemezsen ${days} gün hapis yatarsın.`}</p>` },
         { label: Tr`Cezayı Öde (${fmtMoney(fine)})`, disabled: P.money < fine, why: Tr('Yeterli paran yok.'), fn: () => {
           P.money -= fine; UI.closeAll(); finish(true); this.addHonor(1);
           UI.feed(Tr`⚖ ${fmtMoney(fine)} ceza ödendi. Serbestsin.`); Audio_.ui('cash');
@@ -982,10 +982,11 @@ const GameSystems = {
           UI.closeAll();
           if (r !== 'ok') this.surrender(cop);   // geri çevirdi ya da dürüst çıktı: tutukluluk sürer (dosya kabarmış olabilir)
         } }] : []),
-        { label: Tr`Hapse Gir (${days} gün)`, fn: () => {
+        { label: big ? Tr`Hapishaneye Git (${days} gün)` : Tr`Hapse Gir (${days} gün)`, fn: () => {
           UI.closeAll();
           UI.fade(() => {
             finish(false); this.qEvent('jail');
+            if (big && this.prisonIn(fine, days)) return;
             if (office && this.jailMeIn(office, days)) return;   // hücrede yatar (js/jail.js)
             if (office) { P.x = office.door.x; P.y = office.door.y + 10; if (G.horse && !G.horse.dead) this.horseBeside(G.horse, P.x, P.y + 6); }
             this.advanceClock(days * 1440);
@@ -993,7 +994,7 @@ const GameSystems = {
             this.addHonor(2);
             this.cam.x = P.x; this.cam.y = P.y;
             UI.toast(Tr('Serbest Bırakıldın'), Tr`${days} gün hapis yattın. Borcun ödendi.`, 'ok');
-          }, office && this.jailCell(office) ? Tr('Hücre kapısı kapandı.') : Tr`${days} gün sonra...`);
+          }, big ? Tr('Hapishane arabası bütün gece yol aldı.') : office && this.jailCell(office) ? Tr('Hücre kapısı kapandı.') : Tr`${days} gün sonra...`);
         } },
       ],
     });
