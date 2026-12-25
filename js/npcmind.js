@@ -934,6 +934,7 @@ const NpcMind = {
   smallTalk(e) {
     const p = this.player;
     if (p.masked || this.opOf(e.res) < -25) return e.say(Tr('Bu konuyu başkasına sor.'), 3);
+    if (!e.favAsk && this.favCan(e) && chance(0.35) && this.favAsk(e)) return;   // söz arasında rica eder (js/favors.js)
     const [question, reply] = this.freshLine(e, this.smallTalkPool(e), 'chat');
     e.pauseT = Math.max(e.pauseT || 0, 4);
     e.ang = Math.atan2(p.y - e.y, p.x - e.x);

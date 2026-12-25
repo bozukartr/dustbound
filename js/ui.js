@@ -2294,7 +2294,7 @@ const UI = {
         const met = G.visited.has(t.id);
         h += `<div class="rel"><div class="r-n">${met ? R.name : '???'}</div><div class="r-t">${t.n}</div><div class="r-bar"><i style="width:${married ? 100 : R.rel}%"></i></div><div class="r-s">${married ? Tr('❤ Eşin') : R.rel >= 80 ? Tr('Evlenmeye hazır') : R.rel >= 50 ? Tr('Yakın') : R.rel >= 20 ? Tr('Tanıdık') : Tr('Yabancı')}</div></div>`;
       }
-      return h + `</div>${G.kinJournal()}${G.rumJournal()}<p class="jr-note">${Tr('Yakınlık 80 olunca, bir mülkün de varsa evlenme teklif edebilirsin.')}</p>`;
+      return h + `</div>${G.favJournal()}${G.kinJournal()}${G.rumJournal()}<p class="jr-note">${Tr('Yakınlık 80 olunca, bir mülkün de varsa evlenme teklif edebilirsin.')}</p>`;
     }
     if (t === 5) return this.bizJournal();
     if (t === 6) return G.taleJournal();
