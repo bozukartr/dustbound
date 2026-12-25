@@ -7746,5 +7746,10 @@ I18N.add('en', {
     "{k} halkı sandığa gitti. Belediyenin başında artık {n} var.": "The people of {k} went to the ballot box. {n} now runs the town hall.",
     "{k} seçimini yaptı: başkan {n}!": "{k} has voted: Mayor {n}!",
     "Öğretmen": "Teacher",
+    "Yangın var!": "Fire!",
+    "Kova bulun, çabuk!": "Buckets, quick!",
+    "Rüzgâr büyütmese bari.": "Pray the wind holds off.",
+    "İçeride kimse kalmasın!": "Get everyone out of there!",
+    "Geri durun, çatı inecek!": "Stand back, the roof's going!",
   },
 });

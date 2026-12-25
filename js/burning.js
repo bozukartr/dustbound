@@ -46,7 +46,7 @@ const Burn = (() => {
     const v = S.v, d = v.g.ez, x = s.p[0], y = v.z + s.p[1] + 7, z = s.p[2]; v.flare = 1; s.fl = 1; Audio_.play('cup', { x, y: z, vol: 0.9, rate: 1.45, dist: 700 }); Audio_.play('debris', { x, y: z, vol: 0.35, rate: 1.9, dist: 600 });
     const n = lite() ? 9 : 26; for (let i = 0; i < n; i++) { const u = rn(4), f = 24 + Math.random() * 62; Phys.bit({ x: x + d[1] * u, y: y + rn(6), z: z + d[0] * u, vx: d[0] * f + rn(26), vy: 8 + Math.random() * 46, vz: d[1] * f + rn(26), s: 0.25 + Math.random() * 0.55, c: Math.random() < 0.6 ? [0.80, 0.90, 0.94] : [1.0, 0.78, 0.46], a: 0.9, k: 1, d: 2.4 + Math.random() * 3, rest: true, drag: 0.3 }); }
     for (let i = 0; i < (lite() ? 3 : 8); i++) Phys.bit({ x: x + rn(3), y: y + rn(4), z: z + 1, vx: d[0] * (20 + Math.random() * 34) + rn(8), vy: 14 + Math.random() * 22, vz: d[1] * (20 + Math.random() * 34) + rn(8), s: 3 + Math.random() * 3, a: 0.85, d: 0.5 + Math.random() * 0.3, g: -0.08, drag: 2.2, grow: 0.7, soft: 2, hot: 1.6 + Math.random(), in: 0.03 });
-    S.pops = (S.pops || 0) + 1;
+    S.pops = (S.pops || 0) + 1; Reflex.crack(x, z, 130, 0.9);
   }
   function sparks(x, y, z, n, k = 1) { if (lite()) n = Math.ceil(n * 0.35); for (let i = 0; i < n; i++) Phys.bit({ x: x + rn(5 * k), y: y + rn(2), z: z + rn(5 * k), vx: rn(34 * k), vy: (18 + Math.random() * 62) * (0.6 + k * 0.4), vz: rn(34 * k), s: 0.36 + Math.random() * 0.2, c: [2.6, 1.25, 0.38], k: 3, d: 0.6 + Math.random() * 1.3, g: 0.12, drag: 0.7, glow: 1, tail: 0.03, swirl: 36, air: 0.8 }); }
   function plank(S) {
@@ -56,6 +56,7 @@ const Burn = (() => {
     S.drops = (S.drops || 0) + 1;
   }
   function crash(S) {
+    Reflex.crack(S.b.door.x, S.b.door.y, 190, 1.3);
     const v = S.v, g = v.g, n = lite() ? 3 : 7; G.fx.shake = Math.max(G.fx.shake || 0, 3); Audio_.play('tree_fall', { x: S.b.door.x, y: S.b.door.y, dist: 900 }); Audio_.play('debris', { x: S.b.door.x, y: S.b.door.y, dist: 900, rate: 0.7 });
     for (let i = 0; i < n; i++) { const p = g.at(rnd(6, g.W - 6), 0, rnd(6, g.H + 6)); Phys.dust(p[0], p[2], 9, 1.9); sparks(p[0], v.z + 14, p[2], 14, 1.8); }
     for (let i = 0; i < (lite() ? 8 : 22); i++) { const p = g.at(rnd(4, g.W - 4), rnd(6, 26), rnd(4, g.H - 2)); Phys.bit({ x: p[0], y: v.z + p[1], z: p[2], vx: rn(30), vy: 16 + Math.random() * 30, vz: rn(30), s: 9 + Math.random() * 7, c: [0.20, 0.18, 0.17], a: 0.55, d: 2.4 + Math.random() * 2.4, g: -0.02, drag: 1.1, grow: 1.5, soft: 9, swirl: 14, air: 0.8, in: 0.1 }); }

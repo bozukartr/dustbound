@@ -518,14 +518,15 @@ const Juice = {
      Vurulan ya da yumruk yiyen (ölmeyen) kişi vuruş yönünde kısa bir sarsılır: gövde geriye itilir ve yana döner, hemen
      toparlanır. Yalnızca görünüş; konumu ve yapay zekâsı değişmez. Ekran sarsıntısı kapalıysa da olur (kamera oynamaz). */
   FLINCH_T: 0.3,
-  flinch(e, ang, pow = 1) {
+  flinch(e, ang, pow = 1, how) {
     if (!e || e.dead) return;
+    Reflex.hit(e, ang, clamp(pow, 0.4, 1.4), how);   // 3B: iskelette, yerine göre (js/reflex.js)
     e.flinch = { t: 0, ang, pow: clamp(pow, 0.4, 1.4), sd: Math.random() < 0.5 ? -1 : 1 };
   },
   /* [dx, dy, dönüş] (tek dizi); sarsılma yoksa null */
   flinchOff(e) {
     const F = e.flinch;
-    if (!F) return null;
+    if (!F || Reflex.on3()) return null;
     const k = F.t / this.FLINCH_T, env = k < 0.22 ? k / 0.22 : Math.max(0, 1 - (k - 0.22) / 0.78), o = this._fo || (this._fo = [0, 0, 0]);
     const d = 2.4 * F.pow * env * env * (3 - 2 * env);
     o[0] = Math.cos(F.ang) * d; o[1] = Math.sin(F.ang) * d; o[2] = F.sd * 0.32 * F.pow * env;
@@ -661,6 +662,7 @@ const Juice = {
     for (let i = this.decals.length - 1; i >= 0; i--) if ((this.decals[i].age += dt) > this.decals[i].life) this.decals.splice(i, 1);
     this.ghostTick(dt);
     this.flinchTick(P, dt);
+    Reflex.tick(dt);
     // elde yanan dinamit fitili kıvılcım saçar
     if (!Phys.on && P.weapon === 'dynamite' && P.aiming && !(P.swing > 0) && Math.random() < dt * 16) { const f = this.locPt(P.x, P.y, P.ang, 0.5, 7.7); G.parts.add('spark', f[0], f[1], rnd(-8, 8), rnd(-14, 0), 0.25, 1); }
     // savrulan cesetler

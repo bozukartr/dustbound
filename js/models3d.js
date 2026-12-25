@@ -764,6 +764,12 @@
         pose[arm] = [-side * 0.09, 0, -0.08 + side * s * (0.42 + run * 0.19) * k];
         pose[arm + 1] = [0, 0, 0.35 + run * 0.68 + side * 0.1 * c];
       }
+      if (gait === 'limp') {   // aksak: sol ayağa basınca kalça düşer, gövde öbür yana devrilir, o yandaki kol kısa sallanır
+        const b = Math.max(0, s) * k; pose.t[1][1] -= 1.05 * b; pose.t[1][2] += 0.55 * b; pose[2][0] += 0.2 * b; pose[2][2] -= 0.12 * k + 0.1 * b; pose[3][2] += 0.08 * k; pose[4][2] *= 0.35; pose[5][2] += 0.3 * k;
+      } else if (gait === 'panic') {   // can havli: gövde öne, dirsekler yukarıda, kollar geniş savrulur
+        const r = 0.3 + 0.7 * run; pose[2][2] -= 0.13 * r; pose[2][0] += 0.08 * c * r; pose[3][2] += 0.1 * r;
+        for (const side of [-1, 1]) { const arm = side < 0 ? 4 : 6; pose[arm][0] = -side * (0.09 + 0.24 * r); pose[arm][2] = 0.18 * r + side * s * (0.42 + 0.5 * r) * k; pose[arm + 1][2] = 0.35 + 1.1 * r; }
+      }
       return pose;
     },
     // Kalça geriye oturur, bel öne kapanır. Sol el dizden destek alır.
@@ -854,6 +860,12 @@
           g[7] = [g[7][0], g[7][1], g[7][2] + 0.3 * Math.max(0, Math.sin(q * 13))]; g[5] = [g[5][0], g[5][1], g[5][2] + 0.3 * Math.max(0, -Math.sin(q * 13))]; g[3] = [0, 0, -0.12]; break;
         case 'fiddle': hand(-1, [6.2, 19.6, -3.4], 'fiddle'); hand(1, [4.4, 19.2, 1.2], 'fiddle');
           g[6] = [g[6][0], g[6][1] + 0.2 * Math.sin(q * 5), g[6][2]]; g[3] = [-0.22, -0.25, 0]; break;
+        case 'hurry': hand(1, [2.7, 22.9, 2.4], 'hat'); g[3] = [0, 0, -0.2]; g[4] = [0.12, 0, 0.5 + 0.2 * wave]; g[5] = [0, 0, 1.2]; break;   // yağmurda şapkasını tutar
+        case 'fist': g[6] = [-0.3, 0, 1.75 + 0.3 * Math.sin(q * 12)]; g[7] = [0, 0, 1.15 - 0.45 * Math.sin(q * 12)]; g[4] = [0.42, 0, -0.25]; g[5] = [0, 0, 1.15]; g[3] = [0, 0, 0.08]; g[2] = [0, 0.06 * Math.sin(q * 12), -0.14]; break;
+        case 'chest': hand(1, [3.35, 15.6, 0.3], 'chest'); g[4] = [0.12, 0, 0.12]; g[5] = [0, 0, 0.3]; g[2] = [0, 0, 0.03 + 0.05 * Math.sin(q * 4.6)]; g[3] = [0, 0, 0.15]; break;
+        case 'gasp': hand(1, [2.95, 20.0, 0.4], 'gasp'); hand(-1, [3.3, 15.2, -0.4], 'gasp'); g[2] = [0, 0, 0.13]; g[3] = [0, 0.1 * wave, -0.1]; break;
+        case 'cough': { const c = Math.max(0, Math.sin(q * 8.5)); hand(1, [3.1, 19.7, 0.6], 'cough'); hand(-1, [3.4, 13.4, -0.6], 'cough'); g[2] = [0, 0, -0.26 - 0.16 * c]; g[3] = [0, 0, -0.16 - 0.12 * c]; break; }
+        case 'holster': g[6] = [-0.42, 0, -0.34]; g[7] = [0, 0, 0.72]; g[4] = [0.34, 0, 0.42]; g[5] = [0, 0, 0.7]; g[2] = [0, 0, -0.06]; break;
         case 'laugh': g[2] = [0, 0, 0.15 + 0.07 * Math.sin(q * 16)]; g[3] = [0, 0, 0.16]; break;
         default: return;
       }

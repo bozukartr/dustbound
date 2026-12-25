@@ -266,6 +266,7 @@ const RETORT = {
 const REACT = {
   gallopDodge: ['Hey! Dikkat et!', 'Az kalsın eziyordun!', 'Deli misin sen?!'],
   handsUp: ['Tamam! Tamam! Ateş etme!', 'Hey! İndir şunu!', 'Param yok, yemin ederim!'],
+  fire: ['Yangın var!', 'Kova bulun, çabuk!', 'Rüzgâr büyütmese bari.', 'İçeride kimse kalmasın!', 'Geri durun, çatı inecek!'],
   corpse: ['Aman Tanrım!', 'Biri şerifi çağırsın!', 'Bakamıyorum...', 'Kim yaptı bunu?'],
   rainHurry: ['Of, yine yağmur!', 'Şapkam ıslanacak!'],
   bump: ['Önüne bak!', 'Pardon!', 'Dikkat!', 'Yavaş!'],
@@ -1019,11 +1020,17 @@ const NpcMind = {
     if (!e.talk && !(e.shockT > this.clock)) {
       const body = this.ents.find(o => o.kind === 'npc' && o.dead && !o.remove && dist2(o.x, o.y, e.x, e.y) < 70 * 70 && (o.deadT || 0) < 600);
       if (body && this.los(e.x, e.y, body.x, body.y)) {
-        e.shockT = this.clock + 90; e.pauseT = rnd(3, 6); e.ang = Math.atan2(body.y - e.y, body.x - e.x);
+        this.setAnim(e, 'gasp'); e.shockT = this.clock + 90; e.pauseT = rnd(3, 6); e.ang = Math.atan2(body.y - e.y, body.x - e.x);
         Bubbles.add(e, pick(REACT.corpse), 2.4);
         this.townNote(body.x, body.y, 'death');
         return;
       }
+    }
+    // yangın yakınında kimse selam verip hâl hatır sormaz: durur bakar, seslenir
+    if (this.fireNear(e.x, e.y)) {
+      if (e.talk) e.talk = null; const b = this._fireS.b;
+      if (!(e.fireCd > this.clock) && e.state !== 'sit' && !(e.plan && e.plan.act === 'fire') && this.los(e.x, e.y, b.door.x, b.door.y)) { e.fireCd = this.clock + rnd(14, 34); e.pauseT = rnd(3, 6); e.ang = Math.atan2(b.door.y - e.y, b.door.x - e.x); this.setAnim(e, chance(0.5) ? 'point' : 'gasp'); if (chance(0.6)) Bubbles.add(e, pick(REACT.fire), 2.2); }
+      return;
     }
     if (e.talk || e.state === 'sit' && !chance(0.3)) return;
     // yağmur başlayınca söylenip adımlarını sıklaştırır
@@ -1139,7 +1146,7 @@ const NpcMind = {
       const va = R.ang, rel = Math.atan2(-dy, -dx);
       if (Math.abs(angDiff(va, rel)) < 0.9) {
         const side = Math.sign(-Math.sin(va) * (-dx) + Math.cos(va) * (-dy)) || 1;
-        e.dodgeT = 0.5; e.dodgeA = va + side * Math.PI / 2; e.talk = null;
+        e.dodgeT = 0.5; e.dodgeA = va + side * Math.PI / 2; e.talk = null; Reflex.leap(e, e.dodgeA, P);
         if (chance(0.7)) Bubbles.add(e, pick(REACT.gallopDodge), 2);
         if (e.res) this.resOpinion(e, -1);
         this.townNote(e.x, e.y, 'gallop');

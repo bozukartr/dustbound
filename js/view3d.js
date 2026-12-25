@@ -1101,10 +1101,11 @@
   const carOpen = (e) => { const v = G.envCache || {}; return !((v.rain || 0) > 0.12 || (v.snow || 0) > 0.12) && (e.mine || e.rider === G.player || e.id % 3 !== 0); };
   /* duruşu iki karede bir hesaplanabilecek kişi: ayakta duran ya da yürüyen, eline bir şey yapmayan, uzaktaki kasabalı. Düşen, vuran,
      binen, bağlı, taşıyan ve yakındaki her karede hesaplanır */
+  const RFH = { l: 1, r: 1 };
   function lazyPose(c, P) {
     const e = c.e, s = c.st;
     return !!e && e.kind === 'npc' && !e.dead && !e.mounted && !e.fall && !e.rise && !e.die && !e.collapse && !e.hop && !e.held && !e.act3 && e.state !== 'downed' && !e.child &&
-      !s.riding && !s.lying && !s.dead && !s.tied && !s.lasso && !s.swing && !s.kneel && !s.ground && !s.act && !s.hold && s.rope == null && s.sit === undefined &&
+      !Reflex.busy(e) && !s.riding && !s.lying && !s.dead && !s.tied && !s.lasso && !s.swing && !s.kneel && !s.ground && !s.act && !s.hold && s.rope == null && s.sit === undefined &&
       Math.abs(e.x - P.x) + Math.abs(e.y - P.y) > 90;
   }
   function actors(g, sc, t) {
@@ -1238,6 +1239,7 @@
           else motion.raise = clamp((motion.raise || 0) + dtGun * (st.aim ? 10 : -8), 0, 1);
         }
         const lift = gun ? ActorMotion.ease(motion.raise) : 0;
+        const rfx = c.e && !c.e.act3 && !st.lying && !st.dead && (c.e.rf || c.e.rs || c.e.handsT > 0) ? c.e : null;
         const kick = firing ? 1 - ActorMotion.ease(age / .18) : 0;
         const activity = !st.aim && !st.hold && !st.reload && !st.kneel && !st.lying && !mounting && Juice.activity(st);
         const handsFree = !lantern && !held && !lift && !st.aim && !activity && !st.hold && !st.reload && !st.swing && st.rope == null;
@@ -1315,6 +1317,7 @@
           if (walking) pose = POSE.mix(pose, POSE.walk(m.phase, m.mv, m.turn, m.pivot, st.gait, !m.kneel), walking);
           ck = ActorMotion.ease(m.crouch);
           if (ck) pose = POSE.mix(pose, POSE.crouch(t, ph, m.phase, m.mv, !!st.cower), ck);
+          if (st.cower && ck && c.e) Reflex.cower(pose, c.e, ck);
           if (st.kneel === 'loot') m.lootQ = st.kneelQ || 0;
           else if (!m.kneel || st.kneel) m.lootQ = null;
           if (m.kneel) pose = POSE.mix(pose, m.lootQ != null ? POSE.loot(m.lootQ) : POSE.kneel(), ActorMotion.ease(m.kneel));
@@ -1328,6 +1331,7 @@
             y = ActorMotion.ease(m.seat) * (!m.chair ? -3.45 : st.lift ? st.lift : o === O.STOOL ? 1.8 : o === O.SOFA ? 0.8 : 0);
             pose = POSE.lower(pose, POSE.sit(t, ph, arms), m.seat, m.chair);
           }
+          if (rfx) Reflex.body(pose, c.e, ang, { low: m.seat > 0.4 || m.kneel > 0.4 });   // irkilme, vuruş, sendeleme: ayaklar yerinde kalır (js/reflex.js)
           if (st.ground) {
             POSE.ground(pose,st.ground);
             POSE.plant(pose,m,y,scl,st.ground);
@@ -1368,6 +1372,7 @@
             POSE.gesture(pose, st, t, ph);
           }
         }
+        if (rfx && (st.riding || mounting) && !mounting) Reflex.body(pose, c.e, ang, { low: true });
         if (grip) pose[2][2] -= 0.22 * grip;
         if (gun) D3.equipmentPose(pose,held,st,P,work,motion.mv,t);
         if (lift && !lie) {
@@ -1386,11 +1391,19 @@
           pose[4] = [0, 0, 0.04]; pose[6] = [0, 0, 0.04]; pose[5] = [0, 0, 0.06]; pose[7] = [0, 0, 0.06];
           if (st.tied) { pose[8] = [-0.05, 0, 0]; pose[10] = [0.05, 0, 0]; }
         }
+        if (rfx && !lie && !mounting) {   // boş eller: irkilince göğse, yaraya, sıcakta yüze
+          const full = st.aim || st.reload || activity || st.rope != null || st.swing > 0 || work ? 0 : 1, H = RFH;
+          H.r = full && !(gun || lift > 0.03 || held || st.hold) ? 1 : 0; H.l = full && !(lantern || held || (st.hold && st.hold !== 'paper')) && !(gun && P.W.kind === 'long') ? 1 : 0;
+          if (st.riding && c.e !== P) H.l = 0;   // bir eli dizginde kalır
+          if (H.l || H.r) Reflex.arms(pose, c.e, ang, H);
+        }
         // nişan alırken kollar ve baş gövdenin öne eğimini telafi eder (namlu düz kalır)
         if (ck > 0 && st.aim && !gun) { const L = CROUCH.lean * ck; for (const i of [4, 6]) if (pose[i]) pose[i] = [pose[i][0], pose[i][1], pose[i][2] + L]; const h = pose[3] || [0, 0, 0]; pose[3] = [h[0], h[1], L * 0.8]; }
         if (Math.abs(motion.head) > 0.001 && !lie && !st.aim) {
-          const h = pose[3] || [0, 0, 0];
-          pose[3] = [h[0], h[1] * (1 - Math.min(1, Math.abs(motion.head) * 3)) - motion.head, h[2]];
+          // baş yetmeyince omuzlar da döner
+          const h = pose[3] || [0, 0, 0], hd = motion.head, tw = Math.sign(hd) * Math.max(0, Math.abs(hd) - 0.55) * 0.5;
+          if (tw && pose[2]) pose[2] = [pose[2][0], pose[2][1] - tw, pose[2][2]];
+          pose[3] = [h[0], h[1] * (1 - Math.min(1, Math.abs(hd) * 3)) - hd + tw, h[2]];
         }
         if (hauling(digs)) { y -= haulPose(pose, digs); lantern = false; } else if (digs && !hands) { buryPose(pose, digs); lantern = false; }
         const rowing = c.e === P && boat?.aboard;

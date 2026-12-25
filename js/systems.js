@@ -1453,6 +1453,7 @@ const GameSystems = {
       if (stop < hd) { hd = stop; hit = null; cover = true; }
     }
     if (owner === this.player) this.suppress(ox, oy, dx, dy, hd, hit);   // yakınından mermi geçen düşman titrer (js/npccombat.js)
+    Reflex.whiz(ox, oy, dx, dy, hd, owner, hit);   // yanından geçtiği kişi eğilir (js/reflex.js)
     const ex = ox + dx * hd, ey = oy + dy * hd;
     this.parts.tracer(ox, oy, ex, ey);
     if (hit) {
@@ -1510,11 +1511,13 @@ const GameSystems = {
     }
     Juice.explosion(x, y);
     this.noise(x, y, 900, 'gun');
+    Reflex.blast(x, y, R);
     this.qEvent('blast', { x, y, owner });
   },
   noise(x, y, r, type) {
     if (type === 'gun') this.townNote(x, y, 'gunfire');
     this.lastNoise = { x, y, t: this.t, type };   // tanıklar: yakın silah sesi başı çevirir (js/npcsense.js)
+    Reflex.sound(x, y, r, type);   // duyan irkilir (js/reflex.js)
     const wanted = this.law.level > 0 && this.suspect();
     for (const e of this.ents) {
       if (e.dead) continue;
@@ -1526,7 +1529,8 @@ const GameSystems = {
       } else if (wanted && e.kind === 'npc' && e.isLaw && !e.bound) this.senseNoise(e, x, y, r, type, d2);   // aranırken kanun adamı sesi araştırır
       else if (e.kind === 'npc' && !e.hostile && e.role !== 'bandit' && !e.guard && type === 'gun') {
         if (e.talk) e.talk = null;
-        if (e.state !== 'hurt' && e.state !== 'static' && e.state !== 'report' && !e.bound) { e.state = e.role === 'town' && chance(0.4) ? 'cower' : 'flee'; e.t = rnd(5, 10); if (chance(0.2)) e.say(pick(LINES.flee), 2); if (e.state === 'cower') setTimeout(() => { if (e.state === 'cower') e.state = 'idle'; }, 8000); }
+        if (e.isLaw) { if (e.state !== 'hurt') Reflex.alert(e, x, y); continue; }   // kanun adamı kaçmaz, bakmaya gider
+        if (e.state !== 'hurt' && e.state !== 'static' && e.state !== 'report' && !e.bound) { e.state = e.role === 'town' && e.state !== 'flee' && chance(0.4) ? 'cower' : 'flee'; e.t = rnd(5, 10); if (chance(0.2)) e.say(pick(LINES.flee), 2); if (e.state === 'cower') setTimeout(() => { if (e.state === 'cower') e.state = 'idle'; }, 8000); }
       } else if (e.kind === 'horse' && e.owner !== 'player' && !e.rider && type === 'gun' && !e.hitch) { e.state = 'flee'; e.t = 5; e.ang = Math.atan2(e.y - y, e.x - x); }
       // haydut ve ödül hedefi: yakın silah sesi alarm, uzak ses şüphe; ses tam yeri vermez (js/npcsense.js)
       else if (e.kind === 'npc' && (e.role === 'bandit' || e.role === 'target') && !e.bound && e.state !== 'surrender') this.senseNoise(e, x, y, r, type, d2);
@@ -2981,7 +2985,8 @@ const GameSystems = {
       else if (P.riding?.kind === 'horse' && P.riding.name === P.name) joke = this.oddLine('names',e.id,1,Tr('İkinizden hangisine selam verdim, ben de bilmiyorum.'));
       else joke = this.oddLine('greet',e.id,4,Tr('Bir dahakine ben selam vereyim. Sen biraz dinlen.'));
     }
-    if (ack) line = ack;
+    if (this.fireNear(e.x, e.y)) line = this.freshLine(e, REACT.fire);
+    else if (ack) line = ack;
     else if (joke) line = joke;
     else if (P.masked) line = this.freshLine(e, LINES.maskTown);
     else if (rl) line = rl;

@@ -704,7 +704,7 @@ class Player extends Ent {
     this.hp -= dmg;
     if (!inner) {
       this.hurtT = 0.4;
-      if (by && by.x !== undefined && this.hp > 0) Juice.flinch(this, Math.atan2(this.y - by.y, this.x - by.x), dmg / 25);   // isabet tepkisi
+      if (by && by.x !== undefined && this.hp > 0) Juice.flinch(this, Math.atan2(this.y - by.y, this.x - by.x), dmg / 25, by.state === 'fightFist' ? 'fist' : '');   // isabet tepkisi
       G.fx.flash = Math.min(0.6, G.fx.flash + dmg / 40);
       G.fx.shake = Math.min(6, G.fx.shake + dmg / 8);
       G.parts.burst('blood', this.x, this.y, 4 + dmg / 6, 30, 0.5, 1.4);
@@ -1473,7 +1473,7 @@ class Player extends Ent {
       const da = Math.abs(angDiff(ang, Math.atan2(e.y - this.y, e.x - this.x)));
       if (da > 1.1 || !G.los(this.x, this.y, e.x, e.y)) continue;   // duvarın ardındakine bıçak da yumruk da değmez
       if (e.hurt) e.hurt(dmg, 'player', this.weapon === 'knife' && !bash ? 'knife' : this.weapon === 'fists' && !bash ? 'fist' : 'melee');
-      if (e.kind === 'npc' && !e.dead) Juice.flinch(e, ang, bash ? 1.1 : 0.9);
+      if (e.kind === 'npc' && !e.dead) Juice.flinch(e, ang, bash ? 1.1 : 0.9, 'fist');
       e.x += Math.cos(ang) * 5; e.y += Math.sin(ang) * 5;
       hitAny = true;
       break;
@@ -1967,6 +1967,7 @@ class NPC extends Ent {
       if (W.indoorPx(this.x, this.y) || (chase && (dist2(this.x, this.y, P.x, P.y) < 200 * 200 || W.townAt(this.x, this.y, 10) || this.blockT > 0.8))) this.alight();
     }
     G.animTick(this, dt);
+    if (Reflex.held(this, dt)) return;   // irkildi, vuruldu, itildi: bir an olduğu yerde (js/reflex.js)
     if (G.railDodge(this, dt)) return;   // yaklaşan tren: raydan çekil ya da geçmeden bekle
     if (this.guard && G.guardNpc(this, dt)) return;   // koruman (js/guards.js)
     this.t -= dt; this.cool -= dt;
@@ -2006,6 +2007,7 @@ class NPC extends Ent {
     }
     if (this.state === 'cower' || this.state === 'hurt' || this.state === 'sit' || this.state === 'static' || this.state === 'sleep') {
       this.mv = 0;
+      if (this.state === 'cower') Reflex.hands(this, dt);
       if (this.state === 'cower' && this.cowerT !== undefined && (this.cowerT -= dt) <= 0) { this.cowerT = undefined; this.state = 'idle'; this.t = 2; }
       if (this.state === 'static' && pd < 60) this.ang = turnTo(this.ang, Math.atan2(P.y - this.y, P.x - this.x), dt * 3);
       if (this.state === 'sit' && !this.hostile) G.sitTick(this, dt);
@@ -2313,15 +2315,15 @@ class NPC extends Ent {
     } else if (seat) {
       Spr.human(ctx, this.x + fx, this.y + fy, this.ang + fa, this.look, {
         sit: 1, chair: Juice.seatChair(this), anim: this.anim ? this.anim.k : null, animT: this.anim ? this.anim.t : 0, animDur: this.anim && this.anim.dur,
-        head: this.lookAt != null ? clamp(angDiff(this.ang, this.lookAt), -1.2, 1.2) : 0,
+        head: Reflex.head(this),
       });
     } else Spr.human(ctx, this.x + fx, this.y + fy, this.ang + fa, this.look, {
-      walk: this.phase, mv: Math.min(1, this.mv), dead: this.dead, reload: rl, noPool: this.inWater, pool: this.dead ? Math.min(1, (this.deadT || 0) / 6) : 0, soak: this.dead ? Juice.soak(this) : 0, crouch: this.state === 'cower' || this.state === 'sit' || this.state === 'sleep' || this.held || (this.anim && this.anim.k === 'tie') || (this.cov && this.cov.st === 'hide' && !this.dead), cower: this.state === 'cower' && !this.dead,
-      anim: this.anim && !this.dead ? this.anim.k : null, animT: this.anim ? this.anim.t : 0, animDur: this.anim && this.anim.dur, gait: this.walkStyle || (this.gt && this.gt.style),
+      walk: this.phase, mv: Math.min(1, this.mv), dead: this.dead, reload: rl, noPool: this.inWater, pool: this.dead ? Math.min(1, (this.deadT || 0) / 6) : 0, soak: this.dead ? Juice.soak(this) : 0, crouch: (this.state === 'cower' && !Reflex.standing(this)) || this.state === 'sit' || this.state === 'sleep' || this.held || (this.anim && this.anim.k === 'tie') || (this.cov && this.cov.st === 'hide' && !this.dead), cower: this.state === 'cower' && !this.dead,
+      anim: this.anim && !this.dead ? this.anim.k : null, animT: this.anim ? this.anim.t : 0, animDur: this.anim && this.anim.dur, gait: Reflex.gait(this, this.walkStyle || (this.gt && this.gt.style)),
       hatK: this.anim && this.anim.k === 'tiphat' ? Math.sin(Math.min(1, this.anim.t / this.anim.dur) * Math.PI) : 0,
       aim: !rl && ((this.hostile && (this.aggro || this.isLaw) && !!this.weapon) || this.state === 'robbing' || !!this.gAim), wk: this.weapon ? WEAPONS[this.weapon].kind : (this.state === 'fightFist' ? 'fists' : null),
       swing: this.swing > 0 ? this.swing : 0, hasGun: !!this.weapon, hold: this.state === 'flee' || this.state === 'report' ? null : this.carry2,
-      head: this.lookAt != null && !this.dead ? clamp(angDiff(this.ang, this.lookAt), -1.2, 1.2) : 0,
+      head: Reflex.head(this),
     });
     if (this.lantern && !this.dead && !seat) {
       // elinde fener (ör. Sully çakal gecesinde): sapı ve sıcak camı

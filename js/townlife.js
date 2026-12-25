@@ -625,7 +625,7 @@ class Wagon extends Ent {
     }
     if (!o || o.kind !== 'npc' || o.dead || o.bound || o.hostile || o.isLaw || o.state === 'sit' || o.dodgeT > 0) return;
     const side = Math.sign(-Math.sin(this.ang) * (o.x - this.x) + Math.cos(this.ang) * (o.y - this.y)) || 1;
-    o.talk = null; o.pauseT = 0; o.dodgeT = 0.7; o.dodgeA = this.ang + side * Math.PI / 2;
+    o.talk = null; o.pauseT = 0; o.dodgeT = 0.7; o.dodgeA = this.ang + side * Math.PI / 2; Reflex.leap(o, o.dodgeA, this);
     if (this.honkT <= 0) { this.honkT = 4; if (this.motor) this.honk(); Bubbles.add(this, pick(this.motor ? [Tr('Dıt dıt!'), Tr('Yol verin!'), Tr('Çekilin, araba geliyor!')] : [Tr('Yol verin!'), Tr('Çekilin, araba geliyor!'), Tr('Hooop!')]), 1.8); }
     if (chance(0.35)) setTimeout(() => { if (!o.dead && !o.remove) Bubbles.add(o, pick([Tr('Tamam, tamam!'), Tr('Gözünü aç biraz!'), Tr('Ezecektin az kalsın!')]), 1.8); }, 500);
   }

@@ -367,6 +367,13 @@ Tuşların hepsi **Ayarlar → Tuş Atamaları** ekranından değiştirilebilir.
   - *Gizli etkisizleştirme (js/npccamp.js):* Fark etmemiş bir haydudun (uyuyan ya da sırtı dönük: bakış yönünün arkası, görme sisteminin kör noktası) yanına çömelerek sokulunca istemde **Bayılt** (kısa basılı tut) çıkar; uyuyana önce **Sessizce Bağla** (uzun basılı tut, uyandırmadan, ağzı da bağlı olduğundan bağıramaz). Bayılan 75–110 sn baygın kalır; bağlanabilir, omza alınabilir. Basılı tutarken haydut dönüp seni görürse ya da ayağa kalkarsan iş yarıda kalır. Bayıltmanın boğuk sesini yalnız çok yakındaki uyanık biri duyar. Uyanık arkadaşı bağlı ya da baygın birini görünce seni görmeden alarm verir ("Biri onu bağlamış!") ve oradan aramaya başlar; uyuyan görmez.
   - *Takılma:* Takılan NPC önce yeniden rota çizer, sonra en yakın boş yere çıkıp devam eder, olmazsa hedefini değiştirir. Duvara doğru yürüyüp kalma yok.
   - *Kalabalık:* Kalabalıkta birbirinden, oyuncudan, atlardan ve arabalardan kaçınırlar. Karşılaşınca sağdan geçerler, önleri kapalıysa kısa süre beklerler. Karşı karşıya yürüyen iki kişiden yalnızca biri yol verir (öbürü geçer); dar bir kapıda iki kişi birden beklerse kilitlenirlerdi. Önü uzun süre açılmayan yana kaymaz, yavaşça düz ilerler (pervaza sürtünüp takılmaz).
+  - *Refleksler* (`js/reflex.js`): Kişiler olan bitene önce bedenleriyle karşılık verir, sonra karar verir. Herkesin tepki süresi farklıdır; aynı şey art arda olunca alışırlar.
+    - *Silah sesi, gök gürültüsü:* Omuzları kalkar, bir an donar, sese bakar; sonra kaçar ya da siner. Kanun adamı kaçmaz: eli kılıfına gider, sese döner, bakmaya yürür. Zaten kaçan durmaz, koşarken irkilir ve ara ara arkasına bakar.
+    - *Yakından geçen mermi:* 24 px'ten yakın geçtiği kişi başını kollayıp eğilir.
+    - *Vurulma:* Beden kuvvetin yönüne savrulur, sonra vurulan yere kapanır (karın, kol, bacak, çene). Birkaç saniye yarasını tutar; bacağından vurulan topallar. Art arda isabet kimseyi yerinde dondurmaz.
+    - *Çarpma:* Koşarak çarpılan kollarını açıp sendeler, yürürken değilen omuz çevirir. Atın, arabanın önünden sıçrayan arkasından yumruk sallar.
+    - *Doğrultulan silah:* Yakındaki siviller geri yaslanıp ellerini öne alır; hedefteki elleri havada, namlu üstündeyken indirmez. Sinen titrer, arada başını kaldırıp bakar.
+    - *Patlama, yangın, toz:* Dibindeki savrulur ve kalkar, uzaktaki yüzünü koluyla kapatıp geri sendeler. Yanan duvara yaklaşan kolunu yüzüne siper eder, geri çekilir, öksürür; yangının çevresinde kimse selam verip hâl hatır sormaz.
   - *Tepkiler:*
     - Dörtnala gelen atlıdan yana sıçrayıp söylenirler.
     - Silah doğrultulan sivil ellerini kaldırır.
@@ -848,6 +855,7 @@ Test çalıştırıcı (`tests/run.js`) oyunu bağımlılıksız küçük bir su
 | `tale` | hikâye baştan sona: açık başlar, görev paneli yok; Silas günde en çok bir cümle söyler ve ad yazmaz; bankacı konuşurken uzaklaşınca susar, dönünce sürer; günde tek iz; papazın "Francis" demesi; ikinci ateş, mektup, tepedeki ışık; mezar taşı ve eylemleri; tutanak, Reddick'in sonu; kayıt; ateşin başı ve isim seçimi; Silas'ın gömülmesi; 1906'daki paket, kadın karakterin sözleri; yaşlı kısrak ölünce ve finalden sonraki kazançta Silas'ın cümlesi |
 | `lastride` | Tek Hayat'ta finalden önce ölünce cenaze sinematiği: yalnız o durumda oynar, 12-14 saniye, Silas uzakta ve sonra taşın başında, ardından ölüm ekranı gelir, silinen kayıt geri dönmez |
 | `fair` | Sokakta panayır: her kasabada yer ve yarış yolu, tezgâhlar, çalışanlar, sakinler, turnuvalar, at yarışı (oyuncu uzaklaşsa da biniciler silinmez), gece kapanış, kayıt |
+| `reflex` | Refleksler: silah sesinde sırayla irkilme, yakından geçen mermide eğilme, vurulan yeri tutma ve topallama, çarpınca sendeleme, eller yukarı, patlamada savrulma, yangında yüzünü siper etme |
 | `burning` | Yanan bina (3B): yanığın yayılması, sırayla patlayan camlar, yanan kapı, çöken çatı, kurtulan evin isi, telefondaki parça sayısı |
 | `townfire` | Yangın: her kasabada zincir yeri, kovayla söndürme ve kazanılan gönül, yanan evin iskeleyle yeniden yapımı, yangın sürerken kayıt, tutuşma koşulları |
 | `mayor` | Belediye başkanlığı: her kasabada başkan, seçim günü, kürsü ve okul yeri; kampanya, konuşma, sandık kuyruğu, destek ve adaylık, kararların fiyata, vergiye, sokağa ve okula etkisi, görevden alınma, kayıt |
@@ -1053,6 +1061,7 @@ js/bizdata.js   işletme verisi: ürünler ve tarifler, müşteri ve saatler, g�
 js/bizcore.js   işletme çekirdeği: müşteri, satış, üretim, depo, sipariş, kalite ve puan, gün sonu defteri, içeride görünen müşteriler
 js/bizfirm.js   şirket: çalışanlar, tanıtım ve bando, olaylar, soygun, piyasa ve panayır, sözleşmeler, kredi, vergi, sigorta, ad ve tabela
 js/streetfair.js sokakta panayır: yer seçimi, tezgâhlar, çalışanlar, at yarışı, turnuvalar
+js/reflex.js    refleksler: irkilme, eğilme, vurulma, sendeleme, sıçrama, yüzünü siper etme, titreme, topallama
 js/burning.js   yanan binanın görünüşü: yayılan yanık, alev dilleri, duman, korlar, patlayan cam, çöken çatı, is
 js/townfire.js  yangın: tutuşma, kova zinciri, alev ve duman, oyuncunun kovası, yanan evin yeniden yapımı
 js/mayor.js     belediye başkanlığı: seçim, kürsü ve sandık, adaylık, başkanın kararları, okul

@@ -903,7 +903,7 @@ const G = {
       Audio_.ambientTick({ town: !!tw && !tw.ghost, indoor: !!this.insideB, storm: !!env.storm, rain: env.rain, wind: Math.max(env.dust, env.snow * 0.6, env.storm ? 0.6 : 0.12, 0.12 + (this.alt || 0) * 0.5), fire: clamp((this.fireHeat || 0) / 18, 0, 1), water: this.world.nearWater(P.x, P.y, 40) ? 1 : 0, night: this.isNight, nature: b === 'FOREST' || b === 'GRASS' || b === 'SWAMP' ? 1 : 0.4, wolves: b === 'FOREST' || b === 'SNOW',
         hour: this.hour, farm: !tw && this.poiNear(P, 'farm', 700), ghost: (!!tw && !!tw.ghost) || this.poiNear(P, 'ghost', 520), bell: tw && this.townBell(tw),
         forest: b === 'FOREST', swamp: b === 'SWAMP', cold: b === 'SNOW' || env.snow > 0.2, sea: this.seaNear(P), cave: !!(this.insideB && this.insideB.def && this.insideB.def.mine) });
-      if (env.storm && Math.random() < 0.02) { this.fx.lightning = 1; Audio_.thunder(); }
+      if (env.storm && Math.random() < 0.02) { this.fx.lightning = 1; Audio_.thunder(); Reflex.sky(); }
       // piyano dosyası yüklenemezse eski prosedürel piyano
       if (Audio_.tr && Audio_.tr.piano && Audio_.tr.piano.failed && Audio_.pianoLevel > 0.02) {
         const scale = [262, 294, 330, 392, 440, 523, 587, 659], v = 0.12 * Audio_.pianoLevel;

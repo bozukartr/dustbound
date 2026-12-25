@@ -107,6 +107,7 @@ const BodySystems = {
           if (big ? A.e.ghostB > T0 || B.e.ghostB > T0 : A.e.ghostT > T0 || B.e.ghostT > T0) continue;
           const best = Traffic.pen(A.C, 1, B.C, 1), nx = PENR.x, ny = PENR.y;
           if (best <= 0) continue;
+          this.bodyHit(A.e, B.e, best);
           const tot = best * K, wa = A.fixed ? 0 : B.fixed ? 1 : B.m / (A.m + B.m), wb = 1 - wa;
           const okA = wa > 0 && this.bodyPush(A, -nx * tot * wa, -ny * tot * wa);
           const okB = wb > 0 && this.bodyPush(B, nx * tot * wb, ny * tot * wb);
@@ -130,6 +131,15 @@ const BodySystems = {
         if (p > 0) this.bodyPush(b, PENR.x * p * K, PENR.y * p * K);
       }
     }
+  },
+  /* çarpan ile çarpılan: hızlı olan ötekini sarsar (js/reflex.js bump) */
+  bodyHit(a, b, pen) {
+    if (pen < 0.15) return;
+    const P = this.player, sp = (e) => e === P ? Math.hypot(P.vx || 0, P.vy || 0) : e.kind === 'npc' ? (e.wT !== undefined && this.t - e.wT < 0.2 ? e.wspd || 0 : 0) : e.spd || 0;
+    const man = (e) => e === P || (e.kind === 'npc' && !e.mounted), va = sp(a), vb = sp(b), A = va >= vb ? a : b, B = A === a ? b : a, v = Math.max(va, vb); if (v < 18 || !man(B)) return;
+    // yalnız üstüne gidiyorsa: yan yana yürüyenler sarsılmaz
+    const m = A === P ? Math.atan2(P.vy || 0, P.vx || 0) : A.kind === 'horse' || A.hAng !== undefined ? A.hAng || A.ang : A.ang; if (Math.abs(angDiff(m, Math.atan2(B.y - A.y, B.x - A.x))) > 1.15) return;
+    Reflex.bump(A, B, v, !man(A));
   },
   /* ilerleyemeyen yürüyen (NPC ya da hayvan): yürümek istediği yolun dörtte birini bile alamıyorsa (engele dayanıp
      kalmış ya da önünde ileri geri kayıp duruyor) bodyGhost */

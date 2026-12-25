@@ -14,6 +14,7 @@ const FIRE_B = new Set(['house', 'barn']);
 const FireSystems = {
   fireNew() { return { cur: null, next: 0 }; },
   fireLoad(d) { const F = this.fireNew(); if (d && typeof d === 'object') { F.next = +d.next || 0; const c = d.cur, k = d.soot; if (k && k.b !== undefined && isFinite(k.d) && isFinite(k.o) && isFinite(k.day)) F.soot = k; if (c && c.t && c.b !== undefined && isFinite(c.h) && isFinite(c.d)) F.cur = c; } return F; },
+  fireNear(x, y, r = 330) { const S = this._fireS; return !!S && !S.end && dist2(x, y, S.b.door.x, S.b.door.y) < r * r; },
   fireOn(t) { const S = this._fireS; return !!S && S.t === t; },
 
   /* ---------------- saniyede bir (lifeTick) ---------------- */
