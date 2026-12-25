@@ -605,6 +605,12 @@
       B(7, MAT.SOLID); m.tube([-0.6, 13.4, 4.5], [3.6, 1.6, 4.9], 0.3, 0.3, C('#8a6a44'), { seg: 5 });
       B(7, MAT.STRAW); m.ell(4.1, 1.2, 4.95, 1.0, 1.3, 1.9, C('#c8a860'), { nu: 8, nv: 5 });
     }
+    // kova: sapı sağ elde, kol kalkınca devrilir
+    if (L.pail) {
+      B(7, MAT.SOLID); for (const s of [-1, 1]) m.tube([0.5, 9.0, 5.2], [0.5, 6.7, 5.2 + s * 1.9], 0.14, 0.14, IRON, { seg: 4 });
+      m.cyl(0.5, 3.1, 5.2, 1.55, 3.6, C('#8a6540'), { seg: 12, r2: 2.0 }); for (const y of [3.7, 5.9]) m.cyl(0.5, y, 5.2, 1.68 + (y - 3.1) * 0.125, 0.4, C('#6d7072'), { seg: 12 });
+      m.cyl(0.5, 6.5, 5.2, 1.7, 0.24, C(L.pail === 1 ? '#5f8ea3' : '#2a1e14'), { seg: 12 });
+    }
     if (L.paper) {
       B(6, MAT.SOLID); m.box(0.5, 14.6, 5.55, 1.5, 2.1, 0.28, C('#d8d0bc'));
       for (const y of [15.2, 14.3]) m.box(0.5, y, 5.86, 1.2, 0.12, 0.04, C('#8a8478'));
@@ -1061,7 +1067,19 @@
     if (st.aim && wk) { p[6] = [-0.1, 0, 1.5]; p[7] = [0, 0, 0.05]; return; }
     if (st.hold === 'rod') { p[6] = [-0.1, 0, 0.9]; p[7] = [0, 0, 0.5]; }
     else if (st.hold === 'broom') { p[6] = [-0.1, 0, 0.35]; p[7] = [0, 0, 0.35]; }
+    else if (st.hold === 'pail') pailPose(p, st);
     else if (st.hold === 'paper') { p[6] = [-0.12, 0, 0.1]; p[7] = [0, 0, 0.75]; }
+  }
+  /* kova: taşırken kol aşağıda, elden ele verirken iki el önde; dökerken geriye alınıp öne savrulur */
+  function pailPose(p, st) {
+    const E = ActorMotion.ease, q = st.pour != null ? st.pour : st.anim === 'pour' ? st.animT || 0 : -1;
+    if (q >= 0) {
+      const w = E(q / 0.24) * (1 - E((q - 0.24) / 0.14)), f = E((q - 0.24) / 0.16) * (1 - E((q - 0.6) / 0.35));
+      p[6] = [-0.12, 0, 0.12 - 0.75 * w + 1.35 * f]; p[7] = [0, 0, 0.2 + 0.25 * f]; p[4] = [0.12, 0, 0.3 - 0.5 * w + 1.0 * f]; p[5] = [0, 0, 0.35 + 0.2 * f];
+      p[2] = [p[2][0], p[2][1] - 0.35 * w + 0.3 * f, p[2][2] + 0.12 * w - 0.3 * f]; return;
+    }
+    if (st.anim === 'pass') { const f = Math.sin(Math.min(1, (st.animT || 0) / 0.9) * Math.PI); p[6] = [-0.05, 0, 0.25 + 0.55 * f]; p[7] = [0, 0, 0.3 + 0.4 * f]; p[4] = [0.1, 0, 0.4 + 0.5 * f]; p[5] = [0, 0, 0.6 + 0.4 * f]; p[2] = [p[2][0], p[2][1], p[2][2] - 0.14 * f]; return; }
+    p[6] = [0.1, 0, 0.06 + p[6][2] * 0.3]; p[7] = [0, 0, 0.12]; p[2] = [p[2][0] - 0.05, p[2][1], p[2][2]];
   }
   /* dinamit atışı: kol geride gerili, sol kol hedefi gösterir, gövde sağa burulu bekler; atınca önce kalça ve omuz döner, kol
      kırbaç gibi öne savrulur, çubuk elden çıkar (TOSS_OUT), kol karşı dize iner, ağırlık öndeki ayağa biner, sonra doğrulur */

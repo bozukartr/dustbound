@@ -1069,6 +1069,7 @@ class Player extends Ent {
       if (this.sta < 1) this.bent = true; else if (this.sta > 28) this.bent = false;
       if (this.bent) speed *= 0.72;
     } else this.bent = false;
+    if (this.pail === 1) speed = Math.min(speed, 82);   // dolu kova (js/townfire.js)
     if (age > 60) speed *= 1 - Math.min(0.25, (age - 60) * 0.012);
     if (this.hp < this.maxHp * 0.2) speed *= 0.85;
     if (G.worn) speed *= SURV.STAGE2_SPD;   // sıcaktan ya da soğuktan bitkin
@@ -1529,7 +1530,7 @@ class Player extends Ent {
     const rh = this.weapon === 'lasso' && !this.carry && !Y ? this.ropeRel(ba) : null;   // kement ipi elde: kol ipin yönüne uzanır
     Spr.human(ctx, bx, by, ba, this.lookNow(), {
       walk: this.phase, mv: Math.min(1, this.mv), aim, wk: ak, crouch: this.crouch || this.retchT > 0, swing: Y ? yk : this.swing, draw: this.draw_, head: this.idleA || 0, hatK: this.hatK || 0, rope: rh,
-      reload: rl || null, act: !Y && !rl ? this.act : null, hold: fish ? 'rod' : null,
+      reload: rl || null, act: !Y && !rl ? this.act : null, hold: fish ? 'rod' : this.pail || this.pour ? 'pail' : null, pail: this.pail, pour: this.pour ? this.pour.t : null,
       hasGun: this.weapons.has('cattleman') || this.weapons.has('schofield'), backGun: this.weapons.has('repeater') || this.weapons.has('winchester') || this.weapons.has('rifle') || this.weapons.has('shotgun'),
     });
     if (thr && aim && !this.carry && rh === null) Juice.throwOver(ctx, bx, by, ba, ak, this.swing, this.lookNow().skin);

@@ -248,7 +248,7 @@
       outfit: L.outfit || 'jacket', shirt: L.shirt || '#d8cdb4', pants: L.pants || '#3a3024', beard: L.beard | 0, mask: L.mask || null, fem,
       longHair: fem ? [0, 1, 4, 5, 7].includes(hs) : [1, 4, 7].includes(hs), bun: fem && (hs === 2 || hs === 6),
       kid: L.kid || 0, wrap: L.wrap || 0,
-      gun: !!st.hasGun, backGun: !!st.backGun, rod: st.hold === 'rod', broom: st.hold === 'broom', paper: st.hold === 'paper',
+      gun: !!st.hasGun, backGun: !!st.backGun, rod: st.hold === 'rod', broom: st.hold === 'broom', paper: st.hold === 'paper', pail: st.hold === 'pail' ? (st.pail === 2 ? 2 : 1) : 0,
     };
   }
   // humanLook sabit alanlı bir kayıt verir. Görünüş değişmedikçe aynı

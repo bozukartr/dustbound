@@ -123,7 +123,7 @@ const CeremonySystems = {
   },
 
   /* ---------------- sahne: saniyede bir ---------------- */
-  lifeTick() { this.cerTick(); this.rumTick(); this.favTick(); this.fairTick(); },
+  lifeTick() { this.cerTick(); this.rumTick(); this.favTick(); this.fairTick(); this.fireTick(); },
   cerClean() {
     const S = this._cerS; if (!S) return; for (const p of S.props) p.remove = true; for (const n of S.ppl) if (!n.dead) { n.cer = Object.assign(n.cer || {}, { until: -1 }); if (!this.onScreen(n.x, n.y, 40)) n.remove = true; }
     if (S.hid && !S.hid.remove) S.hid.hide = false; this._cerS = null;
@@ -184,7 +184,7 @@ const CeremonySystems = {
     }
   },
   /* yakındaki sakinler sevinir */
-  cerJoy(b, r) { for (const o of this.ents) if (o.res && !o.dead && !o.remove && dist2(o.x, o.y, b.door.x, b.door.y) < r * r) { this.setAnim(o, chance(0.6) ? 'wave' : 'laugh'); if (chance(0.3)) Bubbles.add(o, pick([Tr('Yaşasın!'), Tr('Mutluluklar!'), Tr('Bir yastıkta kocayın!')]), 2.2); } },
+  cerJoy(b, r, L) { for (const o of this.ents) if (o.res && !o.dead && !o.remove && dist2(o.x, o.y, b.door.x, b.door.y) < r * r) { this.setAnim(o, chance(0.6) ? 'wave' : 'laugh'); if (chance(0.3)) Bubbles.add(o, pick(L || [Tr('Yaşasın!'), Tr('Mutluluklar!'), Tr('Bir yastıkta kocayın!')]), 2.2); } },
   /* bandonun düğünde ve panayırda çalacağı yer (js/bizfirm.js) */
   partyBand() {
     const S = this._cerS; if (S && S.e.k === 'wed' && S.st >= 9) return { id: 'wed' + S.e.d, town: S.e.t, b: S.at, z: 46, party: 1 };

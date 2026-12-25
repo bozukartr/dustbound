@@ -49,6 +49,7 @@ const BLook = (() => {
     if (house ? lv >= 3 : lv >= 4) o.st = 2;
     if (lv >= 5) o.st = 3;
     o.Hw = o.st === 3 ? 71 : o.st === 2 ? 52 : 0;
+    if (b.burnt) { o.wall = '#2a2420'; o.roof = '#1b1715'; o.trim = null; o.mat = null; o.awn = 'none'; o.stone = false; }   // yangından kalan kömürleşmiş duvarlar
     o.accent = C(pick(MODERN_AWN, 65));
     return o;
   }
@@ -131,7 +132,7 @@ const BLook = (() => {
         const q = (a + e) / 2; m.tri([a, y0, z1 + 0.05], [q, y0 - 2.6, z1 + 0.05], [e, y0, z1 + 0.05], [0, 0, 1], null, null, shade(col, -0.1));
       }
       front(MAT.SOLID, F.HIDECUT | F.HOLE); for (const x of [X0 + 1.8, X1 - 1.8]) m.tube([x, y0 + 0.2, z1], [x, y0 - 3, z0], 0.3, 0.3, C('#3a342e'), { seg: 5 });
-    } else if (porch && K.awn !== 'roof') {
+    } else if (porch && K.awn !== 'roof' && K.awn !== 'none') {
       const civ = K.awn === 'portico', w = civ ? Math.min(Wd / 2 - 2, 22) : Wd / 2 - 1, zc = Z1 + 6.6, y = 29.4, cc = civ ? stone : C('#e8e0d0'), n = civ ? (w > 17 ? 4 : 2) : Math.max(2, Math.round(Wd / 40) + 1);
       front(MAT.SOLID, F.HIDECUT);
       for (let k = 0; k < n; k++) {
@@ -156,7 +157,7 @@ const BLook = (() => {
         if (b.def.sign) for (let k = 0; k < 9; k++) { m.set({ mat: MAT.GLASS, flags: F.HIDECUT | F.NOSHADOW, param: SIDE.s }); m.ell(xm + (k - 4) * Wd * 0.085, Hw - 0.6, Z1 + 2.2, 0.8, 0.9, 0.8, C('#e8dcb0'), { nu: 7, nv: 5 }); }
       }
     }
-    if (b.shut) boards(m, b, c);
+    if (b.shut && !b.fire && !b.burnt) boards(m, b, c);
     if (b.wip) scaffold(m, b, c, top, rng);
   }
   const dx0 = (x, w, k, n) => x - w + 2 * w * k / (n - 1);

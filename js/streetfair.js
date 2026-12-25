@@ -89,7 +89,7 @@ const FairSystems = {
     if (!S) { if (this.t > 5 && (this._fairW = (this._fairW || 0) + 1) < 60 && this.onScreen(site.x, site.y + 80, 120)) return; this._fairW = 0; S = this.fairBuild(F, t, site, R); }
     const on = this.fairHour(), dusk = on && this.hour > 18; for (const p of S.props) if (p.type === 'stall') p.glow = dusk;
     if (on && !S.open) this.fairOpen(S); else if (!on && S.open) this.fairFolkOff(S);
-    if (on && !F.seen && this.curTown === t) { F.seen = 1; UI.toast(Tr('Panayır'), Tr('Tezgâhlar kuruldu, bando çalıyor.'), 'biz'); }
+    if (on && !F.seen && this.curTown === t.id) { F.seen = 1; UI.toast(Tr('Panayır'), Tr('Tezgâhlar kuruldu, bando çalıyor.'), 'biz'); }
     if (S.route) this.fairRiders(S, on);
   },
   fairBuild(F, t, s, R) {

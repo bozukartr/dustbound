@@ -2597,6 +2597,7 @@ const GameSystems = {
       const b = this.insideB;
       return { x: P.x, y: P.y, label: b.name, urgent: true, actions: [{ n: Tr('Dışarı Çık'), fn: () => this.leaveShop(b) }] };
     }
+    if (this._fireS) this.fireScan(add);   // kova doldurma ve dökme (js/townfire.js)
     this.favScan(add, R);   // komşu ricası: doktorun tezgâhı, evin kapısı (js/favors.js)
     // varlıklar
     for (const e of this.ents) {
@@ -2830,6 +2831,7 @@ const GameSystems = {
         continue;
       }
       if (this.doorOpen(b)) continue;
+      if (b.fire) continue; if (b.burnt) { add(b.door.x, b.door.y, b.name, [{ n: Tr('Yanık Bina'), fn: () => UI.feed(b.wip ? Tr`${b.name} yeniden yapılıyor.` : Tr`${b.name} yandı. Yarın iskele kurulur.`) }], 5); continue; }
       if (b.shut) { add(b.door.x, b.door.y, b.name, [{ n: Tr('Tahta Perdeli'), fn: () => UI.feed(Tr`${b.name} kapanmış; kapısına ve pencerelerine tahta çakılmış.`) }], 5); continue; }
       const pickA = P.has('lockpick') ? [{ n: Tr('Maymuncukla Aç'), toolId: 'lockpick', fn: () => UI.openLockpick(b) }] : [];
       if (b.type === 'mansion') { add(b.door.x, b.door.y, b.name, [{ n: Tr('Malikaneyi İncele'), fn: () => UI.openMansion(b) }, ...pickA], 5); continue; }

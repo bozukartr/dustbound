@@ -29,10 +29,10 @@ module.exports = {
       const r = await p.evaluate(() => {
         const q = fair('harlow', 16.2), s = G.fairSite(q); TH.goto(s.x + 20, s.y + 176); run(62); const S = G._fairS, L = G.ents.filter(e => e.res && e.plan && e.plan.act === 'cer' && !e.remove), at = L.filter(e => dist(e.x, e.y, e.plan.x, e.plan.y) < 9);
         return { props: S.props.map(o => o.type).sort().join(), staff: S.ppl.filter(n => !n.remove && dist(n.x, n.y, n.cer.x, n.cer.y) < 8).map(n => n.cer.k).sort().join(), n: L.length, at: at.length, band: G._band.L.length, bx: G._band.L.every(e => dist(e.x, e.y, s.x, s.y + 96) < 60),
-          inside: G.ents.filter(e => e.kind === 'npc' && !(e.cer && e.cer.k === 'tezgah') && S.hits.some(o => Math.abs(e.x - o.x) < o.hit[0] - 1 && Math.abs(e.y - o.y) < o.hit[1] - 1)).map(e => e.name), rid: S.rid.length, rum: 1 };
+          inside: G.ents.filter(e => e.kind === 'npc' && !(e.cer && e.cer.k === 'tezgah') && S.hits.some(o => Math.abs(e.x - o.x) < o.hit[0] - 1 && Math.abs(e.y - o.y) < o.hit[1] - 1)).map(e => e.name), rid: S.rid.length, rum: 1, seen: G.firm.fair.seen };
       });
       t.eq(r.props, 'dartstand,flags,flags,gate,pole,poster,stall,stall,stall,stall,table', 'eşyalar'); t.eq(r.staff, 'bilek,dart,hakem,tezgah,tezgah,tezgah,tezgah', 'çalışanlar');
-      t.ok(r.n >= 10 && r.at >= r.n * 0.55, 'sakinler panayırda', r); t.ok(r.band === 3 && r.bx, 'bando alanda', r); t.eq(r.inside, [], 'tezgâhın içinde kimse yok'); t.eq(r.rid, 4, 'dört binici');
+      t.ok(r.n >= 10 && r.at >= r.n * 0.55, 'sakinler panayırda', r); t.ok(r.band === 3 && r.bx, 'bando alanda', r); t.eq(r.inside, [], 'tezgâhın içinde kimse yok'); t.eq(r.rid, 4, 'dört binici'); t.eq(r.seen, 1, 'panayır bildirimi');
     });
 
     await t.step('tezgâhtan alışveriş; bilek güreşi turnuvası üç galibiyetle ödül verir, dartta yenilen elenir', async () => {

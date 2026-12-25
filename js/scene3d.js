@@ -212,8 +212,8 @@
     const S = (LK && b.enter && b.floor !== -1 && BLook.inside(b, LK.lv)) || STD[type] || [['plank', '#7a5a3a'], ['paper', '#8a7058']];
     const enter = b.enter, cel = enter && b.floor === -1;   // harabenin mahzeni (js/ruins.js): taş döşeme ve duvar, kapı ve pencere yok
     const spa = cel && type === 'hotel';   // otelin bodrumu: banyolar (js/world.js HOTEL_DOWN); taş döşeme, badanalı duvar
-    const flMat = cel ? MAT.STONE : FLOORMAT[S[0][0]] || MAT.FLOOR, flC = cel ? C(spa ? '#7a746a' : '#4e4842') : C(S[0][0] === 'checker' && S[0][2] && lum(S[0][2]) > lum(S[0][1]) ? S[0][2] : S[0][1]);
-    const inMat = spa ? MAT.PLASTER : cel ? MAT.STONE : WALLMAT[S[1][0]] || MAT.PAPER, inC = cel ? C(spa ? '#a39a88' : '#625a52') : C(S[1][1]);
+    const flMat = cel ? MAT.STONE : FLOORMAT[S[0][0]] || MAT.FLOOR, flC = b.burnt ? C('#352c26') : cel ? C(spa ? '#7a746a' : '#4e4842') : C(S[0][0] === 'checker' && S[0][2] && lum(S[0][2]) > lum(S[0][1]) ? S[0][2] : S[0][1]);
+    const inMat = spa ? MAT.PLASTER : cel ? MAT.STONE : WALLMAT[S[1][0]] || MAT.PAPER, inC = b.burnt ? C('#3a312b') : cel ? C(spa ? '#a39a88' : '#625a52') : C(S[1][1]);
     const capC = shade(wallC, -0.55);
     // temel ve iç döşeme
     m.set({ mat: MAT.STONE, flags: 0, param: 0, wind: 0, bone: 0 });
@@ -337,7 +337,7 @@
     if (!gable) {
       // yalancı cepheli dükkân: kuzeye hafif eğik düz çatı
       m.quad([X0 - 1, Hw + 1, Z1], [X1 + 1, Hw + 1, Z1], [X1 + 1, Hw - 3, Z0 - ov], [X0 - 1, Hw - 3, Z0 - ov], roofC);
-    } else if (!gz && d.ruin) {
+    } else if (!gz && (d.ruin || b.burnt)) {
       // harabe: çatının kaplaması yer yer çökmüş (karo boyu şeritler; kimi eksik, kimi yarım), boşluklarda mertekler
       const rise = 0.5 * Hd / 2, ym = Z0 + Hd / 2, e = ov * 0.5, n = b.w;
       for (const sd of [1, -1]) {
@@ -862,7 +862,7 @@
     const X0 = b.x * 16 - OX, Z0 = b.y * 16 - OZ, wallZ = Z0 + 15.5, UPs = typeof upPlan === 'function' ? upPlan(b) : null;
     const at = (lx, ly) => (lx < 0 || ly < 0 || lx >= b.w || ly >= b.h) ? -1 : W.obj[(b.y + ly) * WW + b.x + lx];
     // harabe ve mahzeni (js/ruins.js): aranmış eşya açık çizilir (çekmece dışarıda, kapak açık); soba soğuk, lamba sönük
-    const ruin = b.type === 'ruin', cel = b.floor === -1;
+    const ruin = b.type === 'ruin' || !!b.burnt, cel = b.floor === -1;   // yanan ev de (js/townfire.js) soğuk soba ve enkazla çizilir
     const opened = (lx, ly) => !!W.searched && W.searched.has(typeof searchKey === 'function' ? searchKey(b, (b.y + ly) * WW + b.x + lx) : (b.y + ly) * WW + b.x + lx);
     const turned = !!(b.plan && b.plan.rot && Object.keys(b.plan.rot).length);
     const busyX = [];

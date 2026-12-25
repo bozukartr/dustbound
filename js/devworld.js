@@ -178,7 +178,7 @@ const DevWorldSystems = {
     const cl = this.devClosable(t, s.ghost), c = s.ghost ? 1 : clamp((s.pk - v) * 0.4, 0, 0.8), nShut = Math.round(c * cl.length);
     cl.forEach((b, k) => {
       const sh = k < nShut;
-      if (!!b.shut === sh) return;
+      if (b.burnt || b.fire || !!b.shut === sh) return;
       this.devSetShut(b, sh);
       changed.add(b);
       if (b.type !== 'house') this.devLog(y, t, sh ? 'shut' : 'reopen', b.type, quiet);
@@ -186,7 +186,7 @@ const DevWorldSystems = {
     // ---- binaların seviyesi: büyüyen kasabada yükselir (iskeleyle, yılın içine yayılarak), gerileyende boya solar
     const wait = [], up = [], W0 = D.wip || (D.wip = {});
     for (const b of t.buildings) {
-      if (W0[this.bKey(b)]) { this.devRaised(b); changed.add(b); }   // geçen yılın işi bu yıla sarkmaz
+      if (W0[this.bKey(b)] && !b.burnt) { this.devRaised(b); changed.add(b); }   // geçen yılın işi bu yıla sarkmaz
       if (!this.devFaceOk(t, b) || b.shut) continue;
       const cur = bLv(b), r = roll(this.devKeyNum(b), 71), down = s.tier < start || s.pk - v > 0.6;
       let nf = cur;
@@ -433,6 +433,7 @@ const DevWorldSystems = {
     const k = this.bKey(b), w = this.dev.wip[k];
     delete this.dev.wip[k]; delete b.wip;
     if (w && !b.ext) this.devSetFace(b, w[2]);
+    if (b.burnt) this.fireBuilt(b);   // yanan bina yeniden yapıldı (js/townfire.js)
   },
   /* Bina oyuncunun görüş alanında mı */
   devSeenB(b) {
@@ -672,6 +673,7 @@ const DevWorldSystems = {
     }
     this.bqFlush();
     for (const k in D.face) { const b = this.bByKey(k); if (b) b.face = D.face[k]; }
+    D.bn = (d && d.bn) || {}; for (const k in D.bn) { const b = this.bByKey(k); if (b) { b.burnt = 1; if (!D.wip[k]) this.devWork(b, Math.max(1, bLv(b)), 0); } else delete D.bn[k]; }
     this.devWorks(true);
     for (const k in D.shut) { const b = this.bByKey(k); if (b) b.shut = true; }
     for (const t of W.towns) {

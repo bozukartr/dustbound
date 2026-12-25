@@ -1314,6 +1314,7 @@ const TownLifeSystems = {
     if (e.browseB) { this.browseDone(e); if (e.remove || e.browseB) return; }   // browseB sürüyorsa tezgâhta sırada bekliyor
     if (!p) { e.mv = 0; return; }
     if (p.act === 'cer' && this.cerStand(e, dt)) return;
+    if (p.act === 'fire' && this.fireStand(e, dt)) return;
     if (!e.goal) this.pickGoal(e);
     const g = e.goal;
     if (!g) { e.mv = 0; e.pauseT = rnd(1, 3); return; }
