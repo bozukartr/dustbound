@@ -203,7 +203,7 @@ module.exports = {
         W.obj[i] = o0; W.flags[i] = f0;
         // Tek karo için GPU'ya giden yükseklikler ve köşegen. Eski düz dörtgen bu testi geçemez.
         const hill = Object.create(W);
-        hill.groundCorner = (x, y) => 70 + (x - tx) * 6 + (y - ty) * 4;
+        hill.surfaceCorner = hill.groundCorner = (x, y) => 70 + (x - tx) * 6 + (y - ty) * 4;
         const geo = D3.terrainPart(gl, hill, tx, ty, 1, 1), verts = new Float32Array(32), idx = new Uint32Array(6);
         gl.bindBuffer(gl.ARRAY_BUFFER, geo.mesh.buf);
         gl.getBufferSubData(gl.ARRAY_BUFFER, 0, verts);

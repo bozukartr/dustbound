@@ -2794,8 +2794,8 @@
       m.pop();
     },
     /* mahzenden yukarı merdiven: döşemeden kapağa (tavana) uzanır */
-    ladder(m, x, z, top) {
-      m.set({ mat: MAT.SOLID, flags: F.CUT, param: SIDE.any, bone: 0 });
+    ladder(m, x, z, top, cut = F.CUT) {
+      m.set({ mat: MAT.SOLID, flags: cut, param: cut ? SIDE.any : 0, bone: 0 });
       const w = C('#6a4a2c');
       for (const sd of [-1, 1]) m.box(x + sd * 3.2, top / 2, z - 2, 0.55, top / 2, 0.55, w);
       for (let y = 3; y < top - 1; y += 3.6) m.box(x, y, z - 2, 3, 0.35, 0.4, shade(w, 0.1));

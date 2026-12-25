@@ -2461,6 +2461,7 @@ const GameSystems = {
     }
   },
   discoverUpdate() {
+    if (this.upB?.depth) return;   // yeraltında: üstteki bölge ve yerler bildirilmez
     const P = this.player, W = this.world;
     // görüş: yayan MAP_SIGHT (56 karo), at üstünde biraz daha uzak, yüksekten bakınca daha da uzak
     const high = clamp((this.alt || 0) * 0.5, 0, 0.5);
