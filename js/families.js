@@ -33,7 +33,7 @@ const KinSystems = {
   },
   kinLoad(d) { this.kin = d && d.p ? Object.assign(this.kinNew(true), { od: undefined }, d) : this.kinNew(true); this._kinEv = null; },
   kinSeed(r) { return r.sd === undefined ? (r.sd = this.personalSeed(r.id)) : r.sd; },
-  ageOf(r, d = this.day) { return (r.a0 === undefined ? 30 : r.a0) + (d - (r.arr === undefined ? this.kin.d0 : r.arr)) / this.dpy; },
+  ageOf(r, d = this.day) { return (r.a0 === undefined ? 30 : r.a0) + this.yearsAt(d) - this.yearsAt(r.arr === undefined ? this.kin.d0 : r.arr); },
 
   /* ---------------- ev halkı ---------------- */
   /* L: aynı evde yaşayanlar. Yaşları, eşi, anne babası tohumdan kurulur */
@@ -272,7 +272,7 @@ const KinSystems = {
   kinLine(r) {
     const m = this.resMem && this.resMem[r.id], K = this.kin, d = this.day; if (!K) return null;
     if (m && m.slain) {
-      const w = this.kinWord({ k: m.slain.k, r: { sex: m.slain.s } }, 2), yrs = Math.floor((d - m.slain.d) / this.dpy);
+      const w = this.kinWord({ k: m.slain.k, r: { sex: m.slain.s } }, 2), yrs = Math.floor(this.yearsBetween(m.slain.d, d));
       if (yrs >= 1 && m.slain.a < 14) return capFirst(Tr`${w} vurduğunda ${m.slain.a} yaşındaydım. Unuttum mu sandın?`);
       return yrs >= 1 ? Tr`${yrs} yıl oldu. ${w} öldürdüğünü dün gibi hatırlıyorum.` : capFirst(Tr`${w} sen öldürdün. Çekil karşımdan.`);
     }

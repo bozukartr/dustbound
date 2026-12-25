@@ -40,12 +40,17 @@ const DOOR_BASH = { HOLD: 0.5, FIRST: 0.12, GAP: 0.42, LUNGE: 0.3, HITS: 3, AFTE
 const LAW_SPAWN = { MIN: 520, R: [560, 680, 800], SEEN: 3, PAD: 60 };
 const GameSystems = {
   /* ================= ZAMAN ================= */
-  get dpy() { return (LIFE_PACES.find(p => p.id === this.pace) || LIFE_PACES[1]).dpy; },
+  get dpy() { return paceOf(this.pace).dpy; },
+  /* takvim (js/data.js calOf): d. günde geçmiş yıl, takvim yılı, yılın kaçıncı günü; a gününden b gününe geçen yıl */
+  yearsAt(d = this.day) { return calYears(this.cal, this.dpy, d); },
+  yearAt(d) { return START_YEAR + Math.floor(this.yearsAt(d)); },
+  yearDay(d = this.day) { const c = this.cal; return c && d < c.d ? d % c.o : (d + (c ? c.s : 0)) % this.dpy; },
+  yearsBetween(a, b) { return this.yearsAt(b) - this.yearsAt(a) + 1e-9; },
   get day() { return Math.floor(this.clock / 1440); },
   get hour() { return (this.clock / 60) % 24; },
-  get age() { return START_AGE + Math.floor(this.day / this.dpy); },
-  get year() { return START_YEAR + Math.floor(this.day / this.dpy); },
-  get season() { return Math.floor(((this.day % this.dpy) / this.dpy) * 4) % 4; },
+  get age() { return START_AGE + this.yearsPassed(); },
+  get year() { return START_YEAR + this.yearsPassed(); },
+  get season() { return Math.floor((this.yearDay() / this.dpy) * 4) % 4; },
   get isNight() { const h = this.hour; return h < 5.5 || h > 20.5; },
   get daylight() {
     const h = this.hour;
@@ -55,7 +60,7 @@ const GameSystems = {
     return 1;
   },
   timeStr() { const h = Math.floor(this.hour), m = Math.floor(this.clock % 60); return pad2(h) + ':' + pad2(m); },
-  dateStr() { return Tr`${SEASONS[this.season]} ${this.year} • Gün ${this.day % this.dpy + 1}`; },
+  dateStr() { return Tr`${SEASONS[this.season]} ${this.year} • Gün ${this.yearDay() + 1}`; },
 
   advanceClock(mins) {
     const prevDay = this.day, prevAge = this.age;
@@ -71,7 +76,7 @@ const GameSystems = {
   onNewDay(d, last = true) {
     this.census(d-1);
     if (last) this.ruinDayTick();   // arka ofisler yeniden dolu, kırılan kapılar onarıldı (js/ruins.js)
-    if (d % this.dpy === 0) this.devYear(START_YEAR + d / this.dpy);   // yıl dönümü: kasabaların gelişimi
+    if (this.yearDay(d) === 0) this.devYear(this.yearAt(d));   // yıl dönümü: kasabaların gelişimi
     if (last && this.woodlots.size) Woodcutting.regrow(d);
     this.settleDay(d);
     this.lifeDay(d);   // yaşlanma, evlilik, doğum, ölüm (js/families.js)
@@ -2118,7 +2123,7 @@ const GameSystems = {
       return Object.assign({}, N, { k, period, phase: Math.floor(hash2(k, this.seed & 0xffff, 77) * period), era: -1, x: 0, y: 0, spawned: false, ents: [] });
     });
   },
-  yearsPassed() { return Math.floor(this.day / this.dpy); },
+  yearsPassed() { return Math.floor(this.yearsAt()); },
   nomadId(c) { return 'nomad' + c.k + '_' + c.era; },
   nomadPlace(c) {
     const W = this.world, R = new RNG((this.seed * 131 + c.k * 977 + c.era * 7919) >>> 0);

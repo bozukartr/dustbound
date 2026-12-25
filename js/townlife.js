@@ -887,7 +887,7 @@ const TownLifeSystems = {
     // Dönem bittiğinde eski şerif aynı kimlikle kasabada kalır.
     for (const t of active) {
       const since = S.offices[t.id] ?? S.start;
-      if (d-since < this.serviceYears(t)*this.dpy) continue;
+      if (this.yearsBetween(since,d) < this.serviceYears(t)) continue;
       const b = t.buildings.find(b => b.type === 'sheriff' && !b.shut);
       if (!b) continue;
       const id = this.sheriffId(t);
@@ -895,7 +895,7 @@ const TownLifeSystems = {
       const s = b.staffNpc;
       if (s && !s.remove) { s.remove = true; b.staffNpc = null; }
       if (s?.dead || this.resMem[id]?.dead !== undefined) continue;
-      join({ id, day:d, town:t.id, retired:Math.floor((d-since)/this.dpy) }, t);
+      join({ id, day:d, town:t.id, retired:Math.floor(this.yearsBetween(since,d)) }, t);
       news(Tr`${t.n} şerifi ${this.identity(id).name} emekli oldu. Görevi ${this.identity(this.sheriffId(t)).name} aldı.`);
     }
     if (!active.length) return;

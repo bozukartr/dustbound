@@ -181,7 +181,7 @@ const TycoonSystems = {
   },
   tycoonDaily(d) {
     if (!this.tycoon) this.tycoonInit();
-    if (d % this.dpy === 0) { const y = START_YEAR + d / this.dpy; this.oilYear(y); this.ecoYear(y); }
+    if (this.yearDay(d) === 0) { const y = this.yearAt(d); this.oilYear(y); this.ecoYear(y); }
     this.bankDaily();
     this.oilDaily();
     this.ecoFine();

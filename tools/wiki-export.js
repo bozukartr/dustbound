@@ -223,7 +223,7 @@ function build() {
   }
   const biz = {};
   // inc: orta boy kasabada, yalnız yöneticiyle ortalama günlük kâr (oyunun kendi tahmini); goods: en çok harcadığı mal, uses: bütün malları, makes: toptan ürettikleri
-  const est = Object.assign({}, D.BizCore, { biz: [], firm: null, dpy: 6, bday: 0, bizTown: () => null, bizOf: () => null, secLv: () => 0, secIncMul: () => 1, secGoodsMul: () => 1 });
+  const est = Object.assign({}, D.BizCore, { biz: [], firm: null, dpy: D.LIFE_PACES[1].dpy, bday: 0, bizTown: () => null, bizOf: () => null, secLv: () => 0, secIncMul: () => 1, secGoodsMul: () => 1 });
   for (const [id, b] of Object.entries(D.BIZ)) {
     const T = D.BIZ_T[id], P = D.PRODS[id] || [], use = {};
     for (const p of P) for (const g in p.r || {}) use[g] = (use[g] || 0) + p.r[g] * (p.w || 0.2) * D.GOODS[g].p;

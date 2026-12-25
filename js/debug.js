@@ -563,7 +563,7 @@ const Debug = {
       case 'd1': G.advanceClock(1440); this.mark(); break;
       // yıl atlama: ekran kararırken (kasabaların değişimi de görünmeden uygulanır)
       case 'y1': case 'y10': UI.fade(() => { G.advanceClock((a === 'y1' ? 1 : 10) * G.dpy * 1440); G.devFlush(true); }, a === 'y1' ? Tr('+1 yıl') : Tr('+10 yıl')); this.mark(); break;
-      case 'season': { const per = G.dpy / 4, d = G.day % G.dpy, next = Math.floor(d / per + 1) * per; G.advanceClock(Math.max(1, Math.ceil((next - d) * 1440 - (G.clock % 1440)))); this.mark(); break; }
+      case 'season': { const per = G.dpy / 4, d = G.yearDay(), next = Math.floor(d / per + 1) * per; G.advanceClock(Math.max(1, Math.ceil((next - d) * 1440 - (G.clock % 1440)))); this.mark(); break; }
       case 'reveal': G.reveal.fill(1); G.rebuildFog(); this.mark(); break;
       case 'discover': for (const p of W.pois) G.discovered.add(p.id); this.mark(); break;
       case 'visit': for (const t of W.towns) G.visited.add(t.id); this.mark(); break;

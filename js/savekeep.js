@@ -70,7 +70,7 @@ const SaveKeep = {
   },
   /* Yuva özeti (ad, yaş, para) kayıttan yeniden çıkarılır: özet dosyası kaybolursa dolu yuva boş görünmesin */
   metaOf(d) {
-    const day = Math.floor(d.clock / 1440), dpy = (LIFE_PACES.find(p => p.id === d.pace) || LIFE_PACES[1]).dpy, y = Math.floor(day / dpy);
+    const day = Math.floor(d.clock / 1440), y = Math.floor(calYears(calOf(d), paceOf(d.pace).dpy, day));
     return { name: d.player.name, age: START_AGE + y, money: d.player.money, bg: d.background, diff: d.difficulty, day, year: START_YEAR + y, place: '', savedAt: d.savedAt || Date.now(), playtime: d.playtime || 0, biz: ((d.biz && d.biz.list) || []).length, thumb: null, v: SAVE_V };
   },
 

@@ -1538,11 +1538,22 @@ const DIFFICULTIES = [
   { id: 'story', n: 'Normal', d: 'Ölürsen doktor kurtarır, paran azalır.' },
   { id: 'hard',  n: 'Tek Hayat', d: 'Ölünce kayıt silinir.' },
 ];
+/* dpy: bir yılın oyun günü; was: önceki sürümlerdeki uzunluk (eski kayıtlar) */
 const LIFE_PACES = [
-  { id: 'slow',   n: 'Yavaş', d: 'Bir yıl 10 oyun günü.', dpy: 10 },
-  { id: 'normal', n: 'Normal', d: 'Bir yıl 6 oyun günü.', dpy: 6 },
-  { id: 'fast',   n: 'Hızlı', d: 'Bir yıl 3 oyun günü.', dpy: 3 },
+  { id: 'slow',   n: 'Yavaş', d: 'Bir yıl 18 oyun günü.', dpy: 18, was: 10 },
+  { id: 'normal', n: 'Normal', d: 'Bir yıl 12 oyun günü.', dpy: 12, was: 6 },
+  { id: 'fast',   n: 'Hızlı', d: 'Bir yıl 6 oyun günü.', dpy: 6, was: 3 },
 ];
+const paceOf = (id) => LIFE_PACES.find(p => p.id === id) || LIFE_PACES[1];
+/* Kaydın takvimi. Yıllar daha kısayken başlamış hayatta tarih geri atlamaz: d gününe kadar bir yıl o gün sürmüştür, sonrası
+   yeni uzunlukla işler. s, o günün yılını ve mevsimini yerinde tutan kaydırmadır. null: baştan beri yeni uzunluk */
+function calOf(save) {
+  if (save.cal !== undefined) return save.cal || null;
+  const p = paceOf(save.pace), d = Math.floor((save.clock || 0) / 1440);
+  return d ? { d, o: p.was, s: Math.floor(d / p.was) * p.dpy + Math.floor(d % p.was * p.dpy / p.was) - d } : null;
+}
+/* d. güne kadar geçen yıl (kesirli) */
+const calYears = (cal, dpy, d) => cal && d < cal.d ? d / cal.o : (d + (cal ? cal.s : 0)) / dpy;
 
 /* Görünüm seçenekleri */
 const LOOKS = {

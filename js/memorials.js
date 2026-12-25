@@ -154,13 +154,13 @@ const MemorialSystems = {
   memorialList(records) {
     return '<ul class="jr-news">' + [...records].reverse().map(r => {
       const site = this.world.memorialPlots.get(r.tile)?.site;
-      const date = (START_YEAR+Math.floor(r.next/this.dpy)) + ' · ' + Tr('Gün') + ' ' + (r.next%this.dpy+1);
+      const date = this.yearAt(r.next) + ' · ' + Tr('Gün') + ' ' + (this.yearDay(r.next)+1);
       return '<li><b>'+r.year+'</b><div>'+escapeHtml(r.name)+' · '+escapeHtml(r.town)+'<br>'+
         escapeHtml(site?.n || '')+(r.day === this.day ? ' · '+Tr('Yarın defnedilecek') : '')+
         (r.byPlayer ? ' · '+Tr('Ölümüne sen sebep oldun.') : '')+
         '<br>'+escapeHtml(r.kin.name)+' · '+Tr('Sonraki ziyaret')+' '+date+' · '+
         pad2(9+Math.floor((r.slot%12)/2))+(r.slot%2 ? '.30' : '.00')+'–17.00'+
-        (r.last != null ? '<br>'+Tr('Son ziyaret')+' '+(START_YEAR+Math.floor(r.last/this.dpy)) : '')+'</div></li>';
+        (r.last != null ? '<br>'+Tr('Son ziyaret')+' '+this.yearAt(r.last) : '')+'</div></li>';
     }).join('')+'</ul>';
   },
   memorialActions(plot,i) {

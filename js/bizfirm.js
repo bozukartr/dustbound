@@ -365,7 +365,7 @@ const FirmSystems = {
       else { F.loan.left = bizR2(F.loan.left * 1.02); if (++F.loan.miss >= 5) this.loanSeize(); else UI.feed(Tr`🏦 Kredi taksiti ödenemedi (${F.loan.miss}/5).`, 'warn'); }
     }
     // yıl dönümü: vergi defteri kesilir; üç gün içinde ödenmezse cezası biner
-    if (d % this.dpy === 0 && F.tax > 0.5) { F.due = bizR2(F.due + F.tax); F.tax = 0; F.dueT = d + 3; if (this.bank >= F.due) { this.bank -= F.due; UI.feed(Tr`🧾 Yıllık işletme vergisi hesabından ödendi: ${fmtMoney(F.due)}.`); F.due = 0; } else UI.toast(Tr('Vergi Zamanı'), Tr`${fmtMoney(F.due)} işletme vergin var. Üç gün içinde öde.`, 'biz'); }
+    if (this.yearDay(d) === 0 && F.tax > 0.5) { F.due = bizR2(F.due + F.tax); F.tax = 0; F.dueT = d + 3; if (this.bank >= F.due) { this.bank -= F.due; UI.feed(Tr`🧾 Yıllık işletme vergisi hesabından ödendi: ${fmtMoney(F.due)}.`); F.due = 0; } else UI.toast(Tr('Vergi Zamanı'), Tr`${fmtMoney(F.due)} işletme vergin var. Üç gün içinde öde.`, 'biz'); }
     else if (F.due && d >= F.dueT) { F.due = bizR2(F.due * 1.15); F.dueT = d + 3; this.addHonor(-1); UI.feed(Tr`🧾 Ödenmeyen vergiye ceza bindi: ${fmtMoney(F.due)}.`, 'warn'); }
     let net = -this.haulWages(); for (const z of this.biz) if (!z.site && !z.fin) net += z.last || 0;   // bankanın kârını bankDaily ekler (js/tycoon.js)
     if (this.biz.some(z => !z.site)) { F.hist.push({ d: d - 1, n: bizR2(net) }); if (F.hist.length > 60) F.hist.shift(); }
