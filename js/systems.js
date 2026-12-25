@@ -74,6 +74,7 @@ const GameSystems = {
     if (d % this.dpy === 0) this.devYear(START_YEAR + d / this.dpy);   // yıl dönümü: kasabaların gelişimi
     if (last && this.woodlots.size) Woodcutting.regrow(d);
     this.settleDay(d);
+    this.lifeDay(d);   // yaşlanma, evlilik, doğum, ölüm (js/families.js)
     this.memorialDay(d);
     if (this.world && this.world.setSeason(this.season)) {
       const msg = [Tr('İlkbahar geldi. Karlar eriyor, ovalar yeşeriyor.'), Tr('Yaz geldi. Güneş yakıyor, suyunu eksik etme.'), Tr('Sonbahar geldi. Yapraklar sararıyor, geceler serinliyor.'), Tr('Kış geldi. Kuzey ve ovalar karla örtüldü.')][this.season];
@@ -518,7 +519,7 @@ const GameSystems = {
 
   /* ================= KANUN ================= */
   crime(type, x, y, victim, opts = {}) {
-    if (type === 'robbery' || type === 'storerob' || type === 'storeNight' || type === 'bankrob') this.townNote(x, y, 'robbery');
+    if (type === 'robbery' || type === 'storerob' || type === 'storeNight' || type === 'bankrob') this.townNote(x, y, 'robbery');   // dilden dile (js/gossip.js)
     const C = {
       murder: [50, 2, -12, Tr('Cinayet')], murderLaw: [100, 3, -15, Tr('Kanun adamı öldürme')], assault: [5, 1, -3, Tr('Saldırı')], assaultLaw: [10, 2, -4, Tr('Kanun adamına saldırı')],
       livestock: [3, 0, -3, Tr('Hayvan öldürme'), 1], livestockHurt: [0, 0, -1, ''], horsetheft: [25, 1, -4, Tr('At hırsızlığı')], cartheft: [25, 1, -4, Tr('Araç hırsızlığı')], robbery: [8, 1, -6, Tr('Soygun')],
@@ -1192,6 +1193,7 @@ const GameSystems = {
     if (ALWAYS_OPEN.has(b.type) || (b.def.home && b.home === undefined)) return true;
     const owner = this.keeperRun(b);
     if (!owner || this.bizOf(b)) return this.hour >= 6 && this.hour <= 22;
+    if (this.cerShut(owner)) return false;   // ailesinin düğünü ya da cenazesi (js/ceremony.js)
     const a = this.personalDay(owner);
     return this.hour >= a.start && this.hour < a.end;
   },
@@ -1243,6 +1245,7 @@ const GameSystems = {
   shopNotice(b) {
     const owner = this.keeperRun(b);
     if (owner && !this.bizOf(b)) {
+      if (this.cerShut(owner)) return this.cerAt(owner.t).k === 'wed' ? Tr('Düğün var. Bugün öğleden sonra açık.') : Tr('Cenaze var. Bugün kapalı.');
       const a = this.personalDay(owner);
       if (this.hour < a.start) {
         const mins = Math.ceil(a.start*60);
@@ -1958,6 +1961,7 @@ const GameSystems = {
     }
     // kasaba hayatı: sakinlerin günlük programı, dükkân çalışanları, yol trafiği
     for (const t of W.towns) if (t.spawned) { this.townTick(t); this.townStaff(t); if (t.net) this.cityTick(t); else this.townRiderTick(t); }
+    this.lifeTick();   // düğün, cenaze ve kasabanın öbür olayları
     this.trafficTick();
     this.nomadTick();
     // çiftlikler & kamplar
@@ -2289,6 +2293,7 @@ const GameSystems = {
         // oda tutulur, saloonda içki alınır. Sabah sahibi işe gelince görevi ona bırakıp çekilir
         const keeperIn = !kr || (kr.inside === b && !kr.ent), shift = open && !!kr && !keeperIn && ALWAYS_OPEN.has(b.type);
         if (alive(b.staffNpc) && b.staffNpc.nightClerk && keeperIn && this.insideB !== b) { b.staffNpc.remove = true; b.staffNpc = null; }
+        if (alive(b.staffNpc) && b.staffNpc.staffOf === b && kr && this.insideB !== b && this.cerShut(kr)) this.leaveWork(b.staffNpc, b, kr);   // ailesinin törenine gider; her saat açık yerde yerine görevli bakar
         if (open && !alive(b.staffNpc) && b.staffDead !== day && (keeperIn || shift) && !this.bizAfterHours(z) && !(this.counter && this.counter.b === b)) {
           const role = b.type === 'sheriff' ? 'law' : 'clerk', own = kr && keeperIn;
           const staff = b.type === 'sheriff' ? this.identity(this.sheriffId(t)) : own ? kr : mg;
@@ -2626,6 +2631,7 @@ const GameSystems = {
       // devrilmiş yük arabası (js/roadevents.js)
       if (e.kind === 'prop' && e.type === 'wreck' && e.event) { const acts = this.wrPropActs(e.event), q = this.wrPoint(e); if (acts.length) add(q[0], q[1], Tr('Devrilmiş Araba'), acts, 1); continue; }
       // hikâyenin yerdeki küçük eşyaları (js/tale.js)
+      if (e.town3) { const acts = e.acts ? e.acts() : []; if (acts.length) add(e.x, e.y, e.label, acts, 4); continue; }   // kasaba olaylarının eşyası (js/townprops.js)
       if (e.kind === 'tale') { const acts = this.talePropActs(e); if (acts.length) add(e.x, e.y, e.type === 'fire' ? Tr('Ateş') : e.type === 'kinin' ? Tr('Raf') : Tr('Sönmüş Ateş'), acts, 5); continue; }
       if (e.kind === 'wagon') { this.wagonActions(e, add); continue; }
       if (e.kind === 'npc') {
@@ -2873,6 +2879,7 @@ const GameSystems = {
     return best;
   },
   npcActions(e) {
+    const cer = this.cerActs(e); if (cer) return cer;   // düğünde, cenazede (js/ceremony.js)
     if (e.mourning) return [{ n:Tr('Başsağlığı Dile'), mt:1, fn:() => e.say(Tr('Sağ ol. Biraz yalnız kalacağım.'),3) }];
     if (e.guard) return this.guardActions(e);
     if (e.servant) return this.servantActions(e);

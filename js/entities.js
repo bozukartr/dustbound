@@ -2015,6 +2015,7 @@ class NPC extends Ent {
     if (this.state === 'glare') { G.glareTick(this, dt, pd); return; }
     if (this.role !== 'law' && G.perceive(this, dt)) return;   // atlıdan kaç, silaha el kaldır, bak
     if (this.mourning) { G.mourningStep(this, dt); return; }
+    if (this.cer) { G.cerStep(this, dt); return; }               // törende duran (js/ceremony.js)
     if (this.job) { G.jobUpdate(this, dt); return; }             // araba sürücüsü, yolcu
     if (this.res) { G.drive(this, dt); return; }   // kasaba sakini: günlük programını izler
     this.idleUpdate(dt, pd);

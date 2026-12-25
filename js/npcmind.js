@@ -226,15 +226,6 @@ const TALKS = {
   gallop: [
     ['Az kalsın biri beni atla ezecekti!', 'Kim?', 'Bilmem, tozdan göremedim.'],
   ],
-  robbery: [
-    ['{x}\'in dükkânını soymuşlar!', 'Bu kasabaya ne oldu böyle?', 'Kapıyı iki kere kilitleyeceğim artık.'],
-  ],
-  bounty: [
-    ['Şerife ceset getirmişler, gördün mü?', 'Ödül avcısı mı?', 'Öyle diyorlar. Bu işler bana göre değil.'],
-  ],
-  rich: [
-    ['{ad} yeni bir dükkân almış diyorlar.', 'Parası nereden?', 'Sorma. Ben sormadım, sen de sorma.'],
-  ],
 };
 
 /* ---------------- oyuncuya sataşmalar ---------------- */
@@ -915,6 +906,7 @@ const NpcMind = {
   townNote(x, y, kind) {
     const t = this.world.townAt(x, y, 40);
     if (!t) return;
+    if (RUM_NOTE[kind]) { this.rumAdd(RUM_NOTE[kind], { t, x, y }); return; }   // yayılan haberler (js/gossip.js)
     const N = this.townNews || (this.townNews = {});
     N[t.id] = N[t.id] || {};
     N[t.id][kind] = this.clock;
@@ -927,10 +919,12 @@ const NpcMind = {
   },
   smallTalkPool(e) {
     const r = e.res;
-    if (r.occ === 'kid') return SMALL_TALK.kid;
+    if (r.occ === 'kid') { const own = chance(0.4) ? this.kinTalk(r) : []; return own.length ? own : SMALL_TALK.kid; }
     const day = this.personalDay(r);
     if (day.scared || (day.hurry && this.hour < 11)) return SMALL_TALK.busy;
+    const heard = this.rumAsk(r); if (heard && chance(0.7)) return [heard];
     const pool = [...(SMALL_TALK[this.moodOf(r)] || []), ...(SMALL_TALK[r.occ] || [])];
+    const own = this.kinTalk(r); if (own.length && chance(0.6)) return own;   // ailesinden söz eder (js/families.js)
     if (this.opOf(r) >= 30) pool.push(...SMALL_TALK.friend);
     if (this.envCache?.rain > .3) pool.push(...SMALL_TALK.rain);
     if (this.timeOfDay() === 'night') pool.push(...SMALL_TALK.night);
@@ -979,7 +973,8 @@ const NpcMind = {
     // üçüncü kişi: yeni bir sohbetten çıkmış olan (bekleme süresinde) katılmaz
     const c = this.ents.find(o => o !== a && o !== b && o.res && !o.dead && !o.hostile && !o.talk && !(o.talkCd > this.clock) && o.state !== 'flee' && dist2(o.x, o.y, a.x, a.y) < 34 * 34 && chance(0.4));
     if (c) ppl.push(c);
-    const script = (lines || this.freshLine(a, this.talkPool(a, b, t), 'talk', b)).map(l => this.fmtTalk(l, t));
+    const news = lines ? null : this.rumTalk(ppl, t);   // biri bildiğini ötekine anlatır (js/gossip.js)
+    const script = (lines || news || this.freshLine(a, this.talkPool(a, b, t), 'talk', b)).map(l => this.fmtTalk(l, t));
     const T = { ppl, script, i: 0, t: 0.3, t0: this.clock };
     for (const p of ppl) { p.talk = T; p.talkT = 0; p.pauseT = 0; }
     (this.talks || (this.talks = [])).push(T);

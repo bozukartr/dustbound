@@ -55,7 +55,7 @@ const G = {
     this.memorials = []; this.cemeteries = []; this.dueRecords = []; this.visitDue = new Set(); this.oddities = new Map(); this.antics = {};
     this.campCleared = {}; this.chestsOpened = {}; this.graves = {}; this.dailyTalk = {}; this.robbed = {}; this.lostItems = []; this.events = [];
     this.dynCamps = []; this.campsGone = {}; this.dynCampSeq = 0;   // haydutların ele geçirdiği eski kamplar, toplanan haydut kampları
-    this.treasure = null; this.activeBounty = null; this.bounties = null; this.stash = {}; this.resMem = {}; this.fieldNotes = {}; this.ruinNotes = {}; this.heir = null; this._heirNpc = null; this._heirClub = null; this.settlement = null; this._krC = null; this._feltOk = false; this.fireHeat = 0; this.heatLoad = 0; this.coldLoad = 0; this.debugUsed = false;
+    this.treasure = null; this.activeBounty = null; this.bounties = null; this.stash = {}; this.resMem = {}; this.fieldNotes = {}; this.ruinNotes = {}; this.heir = null; this._heirNpc = null; this._heirClub = null; this.settlement = null; this.kin = this.kinNew(false); this._cerS = null; this._cerR = null; this.rum = []; this._krC = null; this._feltOk = false; this.fireHeat = 0; this.heatLoad = 0; this.coldLoad = 0; this.debugUsed = false;
     if (typeof Bubbles !== 'undefined') Bubbles.clear();
     if (typeof AwareMarks !== 'undefined') AwareMarks.clear();
     if (typeof InteractMarks !== 'undefined') InteractMarks.clear();
@@ -422,7 +422,7 @@ const G = {
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
       woodlots: [...this.woodlots],
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, memorials: this.memorials, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
-      sight: 1, opened: this.opened, hsale: this.saveHsale(), skiff: this.skiff, tale: this.saveTale(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, bathRent: this.bathRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, debugUsed: !!this.debugUsed, savedAt: Date.now(),
+      sight: 1, opened: this.opened, hsale: this.saveHsale(), skiff: this.skiff, tale: this.saveTale(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, bathRent: this.bathRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, kin: this.kin, rum: this.rum, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
     // bu sürümün tanımadığı bölümler (kayıt daha yeni bir sürümden) ve açılamayan bölümlerin ham hâli silinmez (js/savekeep.js)
     for (const k in this._saveMore) if (!(k in data)) data[k] = this._saveMore[k];
@@ -576,7 +576,7 @@ const G = {
     this.props = d.props || []; this.family = d.family || { spouse: null, children: [] }; this.romances = d.romances || {}; this.stable = d.stable || [];
     this.campCleared = d.campCleared || {}; this.robbed = d.robbed || {}; this.chestsOpened = d.chestsOpened || {}; this.graves = d.graves || {}; this.treasure = d.treasure; this.activeBounty = d.activeBounty; this.stash = d.stash || {};
     if (this.activeBounty) this.activeBounty.spawned = false;
-    this.hints = d.hints || {}; this.pins = Array.isArray(d.pins) ? d.pins.filter(p => p && isFinite(p.x) && isFinite(p.y)).slice(0, MAP_PINS) : []; this.resMem = d.resMem || {}; this.fieldNotes = d.fieldNotes || {}; this.settlement = d.settlement || null; this.debugUsed = !!d.debugUsed; this.playtime = d.playtime || 0;
+    this.hints = d.hints || {}; this.pins = Array.isArray(d.pins) ? d.pins.filter(p => p && isFinite(p.x) && isFinite(p.y)).slice(0, MAP_PINS) : []; this.resMem = d.resMem || {}; this.fieldNotes = d.fieldNotes || {}; this.settlement = d.settlement || null; this.kinLoad(d.kin); this.rum = Array.isArray(d.rum) ? d.rum : []; this.debugUsed = !!d.debugUsed; this.playtime = d.playtime || 0;
     part('memorials', () => this.restoreMemorials(d.memorials || []), () => this.restoreMemorials([]));
     this.world.harvested = new Map(d.harvested || []);
     part('woodlots', () => Woodcutting.restore(d.woodlots));
@@ -1509,7 +1509,7 @@ const G = {
       const nx = Math.round(e.x) - e.x, ny = Math.round(e.y) - e.y;
       ctx.translate(nx - sdx, ny - sdy); sdx = nx; sdy = ny;
       if (e.rider === P) { e.draw(ctx); if (e.kind === 'horse' || P.mountAnim) P.draw(ctx); continue; }   // araba sürücüyü kendisi çizer (binme animasyonu hariç)
-      if (e.child) { ctx.save(); ctx.translate(e.x, e.y); ctx.scale(0.7, 0.7); ctx.translate(-e.x, -e.y); e.draw(ctx); ctx.restore(); continue; }
+      if (e.child) { ctx.save(); const kk = e.kk || 0.7; ctx.translate(e.x, e.y); ctx.scale(kk, kk); ctx.translate(-e.x, -e.y); e.draw(ctx); ctx.restore(); continue; }
       e.draw(ctx);
       if (e.gr && e.dead) e.gr.drawFill(ctx);   // üstüne atılan toprak
     }
@@ -1894,6 +1894,9 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(TownLifeSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DriveSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(GroundworkSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(MemorialSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(KinSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(CeremonySystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(GossipSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CitySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcNav));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcMind));

@@ -355,7 +355,7 @@ const CitySystems = {
     return { carts: Math.round(CITY_CARTS * k * (1 - wet * 0.3) * (1 + ms * 0.8)), riders: Math.round(CITY_RIDERS * k * (1 - wet * 0.5) * (1 - ms * 0.85)) };
   },
   townRiderTick(t) {
-    if (!t.ridePath || this.t < (t.nextRider || 0)) return;
+    if (!t.ridePath || this.t < (t.nextRider || 0) || this.streetBusy(t)) return;
     const limit = Math.ceil(this.cityWant().riders * (t.sz === 's' ? .3 : .48));
     if (!limit || this.ents.filter(e => e.town === t.id && e.streetRide && e.mounted && !e.dead && !e.remove).length >= limit) return;
     const path = t.ridePath;
@@ -377,6 +377,7 @@ const CitySystems = {
     if (!t.net) return;
     const P = this.player;
     if (P.x < (t.x - 40) * TS || P.x > (t.x + t.w + 40) * TS || P.y < (t.y - 40) * TS || P.y > (t.y + t.h + 40) * TS) return;
+    if (this.streetBusy(t)) return;   // düğün, cenaze, panayır
     const want = this.cityWant();
     let carts = 0, riders = 0;
     for (const e of this.ents) {

@@ -200,7 +200,7 @@
         S.capMark = S.cap.length;
         try {
           if (e.rider === P) { e.draw(ctx); if (e.kind === 'horse' || P.mountAnim) { S.curEnt = P; P.draw(ctx); } }
-          else if (e.child) { ctx.save(); ctx.translate(e.x, e.y); ctx.scale(0.7, 0.7); ctx.translate(-e.x, -e.y); e.draw(ctx); ctx.restore(); }
+          else if (e.child) { const kk = e.kk || 0.7; ctx.save(); ctx.translate(e.x, e.y); ctx.scale(kk, kk); ctx.translate(-e.x, -e.y); e.draw(ctx); ctx.restore(); }
           else e.draw(ctx);
         } catch (err) { if (!S.drawErr) { S.drawErr = true; console.warn('3B: varlık çizimi', err); } }
         // araba: gövdesi 3B çizilir, 2D gövde çizimi atılır (atlar ve sürücü yakalandı); yük arabasındaki sandıklar kasada

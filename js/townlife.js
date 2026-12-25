@@ -22,6 +22,7 @@ const OCCS = {
   employee:  { n: 'Dükkân çalışanı' },
   laborer:   { n: 'Hamal', out: 'haul' },
   sweeper:   { n: 'Lambacı', out: 'sweep' },
+  baby:      { n: 'Bebek', kid: 1 },
   newsboy:   { n: 'Gazeteci Çocuk', out: 'news', kid: 1 },
   kid:       { n: 'Çocuk', kid: 1 },
   homemaker: { n: 'Ev Hanımı' },
@@ -204,7 +205,6 @@ const TownPath = {
     if (!raw) return null;
     return this.simplify([[ax, ay], ...raw, [bx, by]], r, avoid);
   },
-  /* rota sadeleştirme: gövdeyle (r) düz gidilebilen (kaçınılacak noktalara değmeyen) ara noktalar atlanır */
   cartRoute(g, ax, ay, bx, by) {
     const ax0 = (ax >> 4) - g.x0, ay0 = (ay >> 4) - g.y0, bx0 = (bx >> 4) - g.x0, by0 = (by >> 4) - g.y0, s = this.near(g, ax0, ay0, g.cart), e = this.near(g, bx0, by0, g.cart);
     const off = (c, x, y) => !c || x < 0 || y < 0 || x >= g.w || y >= g.h || Math.abs(c[0] - x) + Math.abs(c[1] - y) > 4; if (off(s, ax0, ay0) || off(e, bx0, by0)) return null;
@@ -221,6 +221,7 @@ const TownPath = {
     }
     return true;
   },
+  /* rota sadeleştirme: gövdeyle (r) düz gidilebilen (kaçınılacak noktalara değmeyen) ara noktalar atlanır */
   simplify(pts, r, avoid, cart) {
     const out = [], ok = cart ? (a, b) => this.cartWay(cart, a, b) : (a, b) => this.walkable(a, b, r, avoid);
     let a = 0;
@@ -530,7 +531,6 @@ class Wagon extends Ent {
     this.stopT = t; this.route = r; this.ri = 0; this.leg = 'in'; this.exitPt = [this.x, this.y]; this.slot = slot; this.shop = slot[2];
     return true;
   }
-  /* Çarpışma çemberleri: önde atlar (otomobilde ön nokta), gövdenin önü ve arkası. [x, y, r] */
   /* park yerinden çıkış: önce sokağın ortasına doğru açılır, dönüşünü orada yapar (kasası verandaya savrulmasın) */
   leaveSlot() {
     const t = this.stopT, E = this.exitPt, b = this.shop, c = Math.cos(this.ang), s = Math.sin(this.ang), k = b && (this.x - b.door.x) * -s + (this.y - b.door.y) * c < 0 ? -1 : 1;   // sokak tarafı
@@ -551,6 +551,7 @@ class Wagon extends Ent {
     if (!N) N = TownPath.find(t, this.x, this.y, to[0], to[1], 6);
     if (N && N.length) { if (pre) N.push(last); this.route = N; this.ri = 0; }
   }
+  /* Çarpışma çemberleri: önde atlar (otomobilde ön nokta), gövdenin önü ve arkası. [x, y, r] */
   circles() {   // her çağrıda aynı diziler yerinde güncellenir (çağıran hemen okur): kare başına çöp yok
     const C = this._cc || (this._cc = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]), m = this.motor;
     const c = Math.cos(this.bang || 0), s = Math.sin(this.bang || 0), o = m ? CAR_DIM.len * 0.2 : WAGON_HL * 0.5, rb = m ? CAR_DIM.w * 0.5 : WAGON_HW;
@@ -678,8 +679,8 @@ class Wagon extends Ent {
     else { pt = this.path[this.pi + this.dir]; prev = this.path[this.pi]; }
     if (!pt) { if (this.kidnap) { this.dir = -this.dir; return; } if (!this.enterTown()) this.remove = true; return; }
     // geri çekiliyor (js/traffic.js): dümdüz arkaya, sonra yoluna yeniden bakar
-    this.honkT -= dt; this.panicT = (this.panicT || 0) - dt; this.ignoreT = (this.ignoreT || 0) - dt; this.ghostT = (this.ghostT || 0) - dt;
     if (this.reway && !(this.backD > 0)) this.wayCheck(true);
+    this.honkT -= dt; this.panicT = (this.panicT || 0) - dt; this.ignoreT = (this.ignoreT || 0) - dt; this.ghostT = (this.ghostT || 0) - dt;
     if (this.backD > 0) { this.scanAhead(); Traffic.backStep(this, dt); return; }
     // sağdan gidiş: hedef nokta yolun sağ şeridine kaydırılır. Önünde duran ya da karşıdan gelen varsa boş şeride süzülür
     const sa = prev ? Math.atan2(pt[1] - prev[1], pt[0] - prev[0]) : Math.atan2(pt[1] - this.y, pt[0] - this.x);
@@ -731,8 +732,8 @@ class Wagon extends Ent {
     const ov1 = Traffic.touch(this);
     let hit = null;
     if (deep || (ov1 > 0.6 && ov1 > ov0 + 0.002 && !(this.ghostT > 0))) { hit = this._ovO; Traffic.restore(this); this.spd = 0; }
-    if (deep) { if ((this.deepT = (this.deepT || 0) + dt) > 3) { this.deepT = 0; Traffic.turnAway(this); } } else this.deepT = 0;   // önü derin su
     if (!hit && !deep && !(this.wallPass > G.t) && Traffic.wall(this) > wl0 && !Traffic.wallSlide(this, wl0, dt)) { Traffic.restore(this); Traffic.wallStop(this, dt); }   // binanın içinden sürüklenmez
+    if (deep) { if ((this.deepT = (this.deepT || 0) + dt) > 3) { this.deepT = 0; Traffic.turnAway(this); } } else this.deepT = 0;   // önü derin su
     // yolu kapalı: bekler, geri çekilir, dolanır ya da geri döner; zorlamaz
     if (rail !== 'stop') Traffic.jamThink(this, A.o && A.d < 14 ? A.o : hit, A.o ? A.d : 0, dt); else this.hold = 0;
     if (this.remove) return;
@@ -817,10 +818,10 @@ class Wagon extends Ent {
   }
 }
 
-const TownLifeSystems = {
 /* planın kimliği: değişince sakin yeni hedefine yürür */
 const planKeyOf = (p) => p.act + ':' + (p.b ? p.b.id : p.k || '');
 
+const TownLifeSystems = {
   /* ---------------- sakinler ---------------- */
   // Kasaba basamağının nüfusu ayrı kalır. Kayıtta göç edenlerin yalnızca
   // kimliği, adresi ve kararları var. Varlıklar yakında yeniden kurulur.
@@ -829,9 +830,9 @@ const planKeyOf = (p) => p.act + ':' + (p.b ? p.b.id : p.k || '');
     return this.settlement;
   },
   population(t) {
-    const places = t ? [t] : this.world.towns;
-    let n = places.reduce((s, a) => s + this.devPop(a), 0);
-    for (const p of this.settlement?.people || []) if ((!t || t.id === p.town) && this.resMem[p.id]?.dead === undefined) n++;
+    // yerine yenisi gelecek ölüler de sayılır; eceliyle ölen sayılmaz
+    const places = t ? [t] : this.world.towns; let n = 0;
+    for (const a of places) for (const r of this.residents(a)) if (!r.dead || !r.nat) n++;
     return n;
   },
   personalSeed(id) {
@@ -869,6 +870,7 @@ const planKeyOf = (p) => p.act + ':' + (p.b ? p.b.id : p.k || '');
       if (vacancy && R.chance(.48)) { r.occ = 'employee'; r.work = vacancy; }
       else r.occ = R.pick(['laborer','farmhand','drifter','sweeper']);
     }
+    const m = /^arrival:(\d+):/.exec(p.id); this.kinSingle(r, m ? +m[1] : p.day); this.kinJobSet(r); this.kinStage(r);   // yaşı (js/families.js)
     return r;
   },
   settleDay(d) {
@@ -913,7 +915,7 @@ const planKeyOf = (p) => p.act + ':' + (p.b ? p.b.id : p.k || '');
     // yerinden silinmez. Kapıya ulaşıp şehirden çıkması beklenir.
     let planned = false;
     for (const p of S.people) {
-      if (p.retired || this.resMem[p.id]?.dead !== undefined) continue;
+      if (p.retired || this.resMem[p.id]?.dead !== undefined || this.kinRooted(p.id)) continue;
       const src = towns.find(t => t.id === p.town);
       if (!src) continue;
       if (p.to) {
@@ -980,18 +982,25 @@ const planKeyOf = (p) => p.act + ':' + (p.b ? p.b.id : p.k || '');
     if (has('lumber')) bag.push('lumberman', 'lumberman');
     mk('sweeper'); mk('newsboy');
     while (list.length < N) mk(R.pick(bag));
+    if (!this.kin) this.kin = this.kinNew(!!this.day);
+    this.kinBase(list);
     if (this.devResidents) this.devResidents(t, list, mk, bag, (s) => { R = s; });
+    this.kinExtra(t, list, t.buildings.filter(b => b.type === 'house' && !b.shut && b.home === undefined));
     R = R0;   // ölenlerin yerine gelenler eskisi gibi kasabanın tohumundan
     // ölenlerin yerine birkaç gün sonra yenileri gelir (aynı iş ve ev)
     const mem = this.resMem || {};
     for (let i = 0, n = list.length; i < n; i++) {
       let r = list[i];
-      while (mem[r.id] && mem[r.id].dead !== undefined && this.day - mem[r.id].dead >= 3) {
-        const nr = { ...r, id: r.id + 'n', look: randomLook(r.sex === 'f' ? 'f' : 'm', R), name: R.pick(NAMES[r.sex]) + ' ' + R.pick(NAMES.last), ent: null };
+      while (mem[r.id] && mem[r.id].dead !== undefined && !mem[r.id].nat && this.day - mem[r.id].dead >= 3) {
+        const o = this.kin.p[r.id], id = r.id + 'n', Q = this.kin.od && this.kin.od.includes(r.id) ? R : new RNG(this.personalSeed(id));   // od: eski kayıttaki yeni gelenler aynı kişi kalır
+        const nr = { ...r, id, sd: undefined, look: randomLook(r.sex === 'f' ? 'f' : 'm', Q), name: Q.pick(NAMES[r.sex]) + ' ' + Q.pick(NAMES.last), ent: null };
+        if (o && o.o) { nr.occ = o.o; nr.work = o.w !== undefined ? this.bByKey(o.w) : undefined; if (!nr.work && (nr.occ === 'keeper' || nr.occ === 'employee')) nr.occ = 'laborer'; }
+        this.kinSingle(nr, mem[r.id].dead + 3);
         list[i] = nr; r = nr;
       }
     }
-    for (const r of list) r.dead = !!(mem[r.id] && mem[r.id].dead !== undefined);
+    // eceliyle ölenin yerine kimse gelmez: birkaç gün sonra adı yalnızca mezar taşında kalır
+    for (let i = list.length - 1; i >= 0; i--) { const m = mem[list[i].id]; if (m && m.nat && this.day - m.dead >= 3) list.splice(i, 1); }
     // Yeni iş rolleri eski sakinlerin kimlik ve yüz sırasını değiştirmez.
     const jobs = this.jobs(t);
     for (const r of list) if (jobs.length && r.occ === 'laborer' && hash2(this.personalSeed(r.id),8,22) < .36) {
@@ -1000,6 +1009,8 @@ const planKeyOf = (p) => p.act + ':' + (p.b ? p.b.id : p.k || '');
     for (const p of this.settlement?.people || []) {
       if (p.town === t.id && mem[p.id]?.dead === undefined) list.push(this.immigrant(p,t));
     }
+    this.kinApply(t, list);
+    for (const r of list) { const m = mem[r.id]; r.dead = !!(m && m.dead !== undefined); r.nat = !!(m && m.nat); }
     // kasaba yeniden yüklenirken dünyada kalan (omuzda, eyerde, bağlı) sakinler kendi kaydına yeniden bağlanır
     for (const e of [...this.stowedAll(), ...this.ents]) {
       if (!e || !e.res || e.res.t !== t || e.remove) continue;
@@ -1010,7 +1021,7 @@ const planKeyOf = (p) => p.act + ':' + (p.b ? p.b.id : p.k || '');
     return list;
   },
   mem(r) { this.resMem = this.resMem || {}; return this.resMem[r.id] || (this.resMem[r.id] = { op: 0 }); },
-  opOf(r) { const m = this.resMem && this.resMem[r.id]; return (m && m.op) || 0; },   // kayıt oluşturmadan okur
+  opOf(r) { const m = this.resMem && this.resMem[r.id], g = this.rumOp(r), v = (m && m.op) || 0; return g ? clamp(v + g, -100, 100) : v; },   // kayıt oluşturmadan okur
   occName(r) { return r.record?.retired ? Tr('Emekli şerif') : r.occ === 'employee' ? Tr`${r.work.name} çalışanı` : r.occ === 'keeper' ? KEEPER_N[r.work.type] || OCCS.keeper.n : OCCS[r.occ].n; },
   keeperOf(b) {
     const t = this.world.towns.find(x => x.id === b.town);
@@ -1022,7 +1033,7 @@ const planKeyOf = (p) => p.act + ':' + (p.b ? p.b.id : p.k || '');
     const r = e && e.res;
     if (!r) return;
     const m = this.mem(r);
-    m.op = clamp((m.op || 0) + d, -100, 100);
+    m.op = clamp((m.op || 0) + d, -100, m.slain ? -40 : 100);   // ailesinden birini öldürdüysen barışmaz
     if (why) m[why] = this.day;
   },
 
@@ -1049,6 +1060,10 @@ const planKeyOf = (p) => p.act + ':' + (p.b ? p.b.id : p.k || '');
   },
   dayLine(r) {
     const a = this.personalDay(r), h = this.hour;
+    const own = this.kinLine(r);   // yası, düğünü, bebeği (js/families.js)
+    if (own) return own;
+    const heard = this.rumLine(r);   // duyduğu haber (js/gossip.js)
+    if (heard) return heard;
     if (r.record?.to) {
       const t = this.world.towns.find(t => t.id === r.record.to);
       if (t && r.record.reason === 'quiet') return Tr`Burada rahat uyuyamıyorum. ${t.n} tarafına gideceğim.`;
@@ -1091,6 +1106,7 @@ const planKeyOf = (p) => p.act + ':' + (p.b ? p.b.id : p.k || '');
       sweep: Tr('Sokağı bir bitireyim de kahvemi içeyim.'), news: Tr('Öğlene kadar şu gazeteleri dağıtmam gerek.'),
       play: Tr('Arkadaşlarla buluşacağız.'), school: Tr('Derse yetişmem lazım.'), church: Tr('Kiliseye uğrayacağım.'),
       haul: Tr('Bir yük daha bekliyorum. Sonra biraz otururum.'), errand: Tr('Eve birkaç eksik alıp döneceğim.'),
+      cer: e.plan?.fun ? Tr('Cenaze var. Biraz sessiz olalım.') : Tr('Düğün var! Bugün iş yok.'),
       lamps: Tr('Karanlık çökmeden sokakları aydınlatayım.'), shelter: Tr('Hava düzelene kadar içeride bekleyeceğim.'),
       saloon: Tr('Saloon’da bir arkadaşım bekliyor.'), sit: Tr('Biraz oturup gelen geçeni seyredeceğim.'),
     };
@@ -1100,6 +1116,8 @@ const planKeyOf = (p) => p.act + ':' + (p.b ? p.b.id : p.k || '');
       a.talk ? Tr('Bu akşam birkaç dostu görmeyi umuyorum.') : Tr('Acele etmiyorum. Biraz dolaşacağım.')), 4);
   },
   schedule(r) {
+    if (r.occ === 'baby') return { act: 'home', b: r.home };
+    const ev = this.lifePlan(r); if (ev) return ev;   // yangın, tören, panayır, seçim
     if (this.visitDue.has(r.id) && this.hour >= 7 && this.hour < 19) return { act:'away' };
     const a = this.personalDay(r), day = this.day, t = r.t;
     const h = (this.hour + r.jit + a.shift + 24) % 24;
@@ -1202,7 +1220,7 @@ const planKeyOf = (p) => p.act + ':' + (p.b ? p.b.id : p.k || '');
       let plan = this.schedule(r);
       if (this.hour >= 21 && (e?.seatB || (plan.act === 'saloon' && r.inside === plan.b))) this.mem(r).lateNight = this.day;
       if (plan.act === 'errand') plan = this.errandPlan(r) || { act: 'home', b: r.home };
-      const key = plan.act + ':' + (plan.b ? plan.b.id : '');
+      const key = planKeyOf(plan);
       if (e) {
         if (e.staffOf) continue;   // tezgâhtaki esnaf: dükkân kapanınca townStaff çıkarır
         if (e.shopFor !== undefined) { this.lifeExtras(e, t); continue; }   // oyuncunun dükkânına çağrılan müşteri: işi bitene dek (js/bizcore.js)
@@ -1261,8 +1279,8 @@ const planKeyOf = (p) => p.act + ':' + (p.b ? p.b.id : p.k || '');
     }
     const o = OCCS[r.occ];
     const n = new NPC(x, y, 'town', { look: r.look, name: r.name, money: rnd(0.05, 1.2) });
-    n.town = t.id; n.keepTown = true; n.res = r; n.plan = plan; n.planKey = plan.act + ':' + (plan.b ? plan.b.id : ''); n.ang = Math.PI / 2;
-    if (o && o.kid) { n.child = true; n.maxHp = n.hp = 40; }
+    n.town = t.id; n.keepTown = true; n.res = r; n.plan = plan; n.planKey = planKeyOf(plan); n.ang = Math.PI / 2;
+    if (o && o.kid) { n.child = true; n.kk = r.kk; n.maxHp = n.hp = 40; }
     if (plan.act === 'errand' && r.inside === plan.b) r.ei++;   // bu dükkândaki iş bitti
     r.inside = null; r.until = 0; r.ent = n;
     this.addEnt(n);
@@ -1295,11 +1313,13 @@ const planKeyOf = (p) => p.act + ':' + (p.b ? p.b.id : p.k || '');
     }
     if (e.browseB) { this.browseDone(e); if (e.remove || e.browseB) return; }   // browseB sürüyorsa tezgâhta sırada bekliyor
     if (!p) { e.mv = 0; return; }
+    if (p.act === 'cer' && this.cerStand(e, dt)) return;
     if (!e.goal) this.pickGoal(e);
     const g = e.goal;
     if (!g) { e.mv = 0; e.pauseT = rnd(1, 3); return; }
     const o = OCCS[r.occ] || {}, env = this.envCache || {};
-    let sp = p.act === 'play' ? 52 : r.occ === 'elder' ? 20 : ['home', 'in', 'away', 'saloon', 'shelter', 'errand', 'church', 'school'].includes(p.act) ? 34 : 26;
+    let sp = p.act === 'play' ? 52 : r.occ === 'elder' ? 20 : ['home', 'in', 'away', 'saloon', 'shelter', 'errand', 'church', 'school', 'cer'].includes(p.act) ? 34 : p.act === 'fire' ? 78 : 26;
+    if (p.act === 'cer') sp = Math.max(sp, 34);
     const a = this.personalDay(r);
     if (a.hurry && this.hour < 11 && ['haul','in','away','school','sweep','news'].includes(p.act)) sp *= 1.43;
     else if (a.relax && p.act === 'stroll') sp *= .83;
@@ -1359,6 +1379,7 @@ const planKeyOf = (p) => p.act + ':' + (p.b ? p.b.id : p.k || '');
         e.goal = sp ? { x: sp.x, y: sp.y, kind: 'sit', ang: sp.ang } : street(200);
         break;
       }
+      case 'cer': case 'fire': e.goal = { x: p.x, y: p.y, kind: 'post' }; break;   // törende, kova zincirinde kendi yeri
       default: e.goal = street(200);
     }
     e.nav = null;
@@ -1386,6 +1407,7 @@ const planKeyOf = (p) => p.act + ':' + (p.b ? p.b.id : p.k || '');
       if (g.seatIn && g.b) { e.seat = g.seatIn; e.seatB = g.b; g.b.patrons = (g.b.patrons || []).filter(q => !q.dead && !q.remove && q !== e); g.b.patrons.push(e); }
       return;
     }
+    if (g.kind === 'post') { e.pauseT = 0; return; }
     if (g.toggle === 'crate') e.carry2 = e.carry2 === 'crate' ? null : 'crate';
     if (g.pause) e.pauseT = rnd(g.pause[0], g.pause[1]);
   },
@@ -1467,7 +1489,7 @@ const planKeyOf = (p) => p.act + ':' + (p.b ? p.b.id : p.k || '');
     if (p && p.act === 'errand' && p.b === b) {
       r.ei++;
       const np = this.errandPlan(r) || { act: 'home', b: r.home };
-      e.plan = np; e.planKey = np.act + ':' + (np.b ? np.b.id : ''); e.goal = null; e.nav = null;
+      e.plan = np; e.planKey = planKeyOf(np); e.goal = null; e.nav = null;
       return;
     }
     // hâlâ o yapının içindeyse (başka bir sebeple dışarı çıkmadıysa) içeride kalır
@@ -1518,10 +1540,10 @@ const planKeyOf = (p) => p.act + ':' + (p.b ? p.b.id : p.k || '');
     const s = this.browseSpot(b, null);
     if (!s) return false;
     const n = new NPC(s.x, s.y, 'town', { look: r.look, name: r.name, money: rnd(0.05, 1.2) });
-    n.town = r.t.id; n.keepTown = true; n.res = r; n.plan = plan; n.planKey = plan.act + ':' + (plan.b ? plan.b.id : '');
+    n.town = r.t.id; n.keepTown = true; n.res = r; n.plan = plan; n.planKey = planKeyOf(plan);
     const S = b.staff; n.ang = S ? Math.atan2(S.y - s.y, S.x - s.x) : -Math.PI / 2;
     const o = OCCS[r.occ];
-    if (o && o.kid) { n.child = true; n.maxHp = n.hp = 40; }
+    if (o && o.kid) { n.child = true; n.kk = r.kk; n.maxHp = n.hp = 40; }
     if (plan.b === b && (plan.act === 'errand' || this.indoorAct(plan))) {
       // hâlâ burada işi var: kalan süre kadar bakınır
       n.browseB = b; n.pauseT = r.until && this.clock < r.until ? Math.max(3, (r.until - this.clock) / MIN_PER_SEC) : rnd(WALKIN.BROWSE[0], WALKIN.BROWSE[1]);
@@ -1544,7 +1566,7 @@ const planKeyOf = (p) => p.act + ':' + (p.b ? p.b.id : p.k || '');
     const n = new NPC(s.x, s.y, 'town', { look: s.look, name: s.name, money: s.money || rnd(0.1, 1) });
     n.town = t.id; n.keepTown = true; n.res = res; n.ang = s.ang;
     const plan = r ? this.schedule(r) : res.home ? { act: 'home', b: res.home } : { act: 'away' };
-    n.plan = plan; n.planKey = plan.act + ':' + (plan.b ? plan.b.id : '');
+    n.plan = plan; n.planKey = planKeyOf(plan);
     res.ent = n; res.inside = null;
     this.addEnt(n);
     return n;
@@ -1602,7 +1624,8 @@ const planKeyOf = (p) => p.act + ':' + (p.b ? p.b.id : p.k || '');
     const r = e.res;
     if (!r) return null;
     const m = this.mem(r);
-    if (m.greetDay !== this.day) { m.greetDay = this.day; m.op = clamp((m.op || 0) + 2, -100, 100); }
+    if (m.greetDay !== this.day) { m.greetDay = this.day; m.op = clamp((m.op || 0) + 2, -100, m.slain ? -40 : 100); }
+    if (m.slain) return this.kinLine(r);
     if (m.op <= -30) return this.fmtLine(this.freshLine(e, RES_LINES.hate));
     const line = this.dayLine(r);
     if (line && m.planDay !== this.day) { m.planDay = this.day; return line; }

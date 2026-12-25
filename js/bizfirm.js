@@ -95,6 +95,7 @@ const FirmSystems = {
       const b = this.bizBuilding(z);
       if (b && this.hour >= 9 && this.hour < 20 && dist2(b.door.x, b.door.y, P.x, P.y) < 420 * 420) { near = z; break; }
     }
+    const party = this.partyBand(); if (party) near = this._band && this._band.z && this._band.z.id === party.id ? this._band.z : party;   // düğün ve panayır (js/ceremony.js)
     const B = this._band || (this._band = { z: null, L: [], next: 0 });
     if (B.z !== near) { for (const e of B.L) if (!e.dead && !e.remove) { if (this.onScreen(e.x, e.y, 20)) { e.state = 'idle'; e.home = { x: e.x, y: e.y, r: 200 }; e.keepTown = false; e.band = undefined; } else e.remove = true; } B.L = []; B.z = near; if (near) this.bandCome(near, B); }
     if (!near) return;
@@ -115,9 +116,9 @@ const FirmSystems = {
     });
   },
   bandCome(z, B) {
-    const b = this.bizBuilding(z), W = this.world, D = b.door;
+    const b = z.party ? z.b : this.bizBuilding(z), W = this.world, D = b.door;
     for (const [k, dx, dy] of [['horn', -34, 16], ['drum', -52, 20], ['fiddle', 36, 16]]) {
-      let x = D.x + dx, y = D.y + dy, ok = false;
+      const q = z.party ? this.frontAt(b, dx < 0 ? dx - 12 : dx + 14, (z.z || 40) - 18) : [D.x + dx, D.y + dy]; let x = q[0], y = q[1], ok = false;
       for (let i = 0; i < 6 && !ok; i++) { ok = !W.blocked(x, y, 5) && !W.buildingAtPx(x, y); if (!ok) { y += 5; } }
       if (!ok) continue;
       const n = new NPC(x, y, 'town', { look: Object.assign(randomLook('m'), { hat: 'flat', hatCol: '#7a221c', coat: '#8a2a22' }), money: rnd(0.1, 0.6), state: 'static', home: { x, y, r: 4 } });

@@ -116,7 +116,7 @@ module.exports = {
         const town=G.world.towns[0], res=G.residents(town).find(a=>!a.dead);
         const n={name:res.name,res,dead:true};
         G.recordDeath(n,true);
-        const entry=G.memorials[1];
+        const entry=G.memorials.find(m=>m.id===res.id);   // arada eceliyle ölenlerin de taşı var
         return r.last===day && r.next>G.day && entry.byPlayer && entry.id===res.id &&
           G.mem(res).dead===G.day && entry.kin.id!==res.id && G.memorialList([entry]).includes(escapeHtml(res.name));
       });

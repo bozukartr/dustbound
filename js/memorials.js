@@ -41,6 +41,8 @@ const MemorialSystems = {
   },
   chooseKin(r,res) {
     const family = r.name.split(' ').pop();
+    const near = this.kinOf(res).find(q => !OCCS[q.r.occ].kid && q.r.occ !== 'keeper' && !q.r.work)?.r;   // gerçek akrabası varsa mezarına o gider
+    if (near) return { id:near.id, name:near.name, look:near.look, local:true };
     // Önce aynı evden veya aynı soyadından bir yetişkin. Esnafın tezgâhı boş kalmasın.
     const kin = res?.t && this.residents(res.t).find(a => a.id !== res.id && !a.dead &&
       !OCCS[a.occ]?.kid && a.occ !== 'keeper' && !a.work &&
@@ -54,6 +56,7 @@ const MemorialSystems = {
   },
   recordDeath(n,byPlayer) {
     if (n.tale && n.dead) this.taleDeath(n, byPlayer);   // hikâyenin insanı (js/tale.js)
+    if (n.dead && n.res && !n.natural) this.kinSlain(n.res, byPlayer);   // ailesi (js/families.js)
     if (!n.dead || n.memorialId || !this.cemeteries?.length) return;
     const id = n.res?.id || n.mourning?.kinId || 'traveler:' + this.memorials.length;
     if (this.memorials.some(r => r.id === id)) return;
@@ -78,7 +81,8 @@ const MemorialSystems = {
     r.next = this.nextVisit(r,this.day);
     this.memorials.push(r);
     this.indexMemorial(r);
-    this.discovered.add(site.id);
+    if (!n.natural) this.discovered.add(site.id);
+    this.funPlan(r, n.res);
   },
   finishVisit(r,d) {
     r.last = r.flowerDay = d;
