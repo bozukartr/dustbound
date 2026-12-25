@@ -131,6 +131,7 @@
     return { x, y, lx, ly, px, py, f };
   }
   const seat = (S, a) => { a.n.state = 'sit'; };
+  Film.taleKit = { pair, fireStage, stoneMesh, seat, myLook };   // hikâye filminin köprü sahneleri aynı parçalarla kurulur (tools/story-film)
   Film.add('ates', (S, o) => {
     const H = o.at, F = fireStage(S, H), T = G.tale; S.enter = 'black'; S.exit = 'game'; S.fadeIn = 2.2; S.hour = 22.6; S.look = Object.assign({}, NIGHT, { sat: 0.70 }); S.noCam = true; S.endHour = 5.6;   // son: şafak (js/tale.js taleEnded)
     const A = S.actor('A', STORY_CAST.silas, F.lx, F.ly, Math.atan2(F.y - F.ly, F.x - F.lx), { age: 66 }), B = S.actor('P', myLook(), F.px, F.py, Math.atan2(F.y - F.py, F.x - F.px), { age: G.age }); seat(S, A); seat(S, B);
@@ -141,7 +142,10 @@
     const cams = pair(S, A, B, (p) => p, { side: 1, wide: 74 }), hS = () => A.head, hP = () => B.head, z = S.z(F.x, F.y);
     Object.assign(cams, {
       A1: (t) => ({ eye: [hS()[0] + 24 - 2.5 * slow(t), hS()[1] + 0.6, hS()[2] + 13], at: [hS()[0] + 0.4, hS()[1] - 1.2, hS()[2]], fov: 26, look: { dof: 1.2, focus: 27 } }), A2: (t) => ({ eye: [hS()[0] + 18.5 - 1.6 * slow(t), hS()[1] - 0.6, hS()[2] + 4.5], at: [hS()[0], hS()[1] - 0.8, hS()[2]], fov: 21, look: { dof: 1.4, focus: 19 } }),
-      OA: (t) => ({ eye: [hP()[0] + 11, hP()[1] + 2.5, hP()[2] + 9 - slow(t)], at: [hS()[0], hS()[1] - 2, hS()[2]], fov: 33, look: { dof: 0.9, focus: 42 } }), B1: (t) => ({ eye: [hP()[0] - 22 + 2 * slow(t), hP()[1] + 0.4, hP()[2] + 9], at: [hP()[0], hP()[1] - 1, hP()[2]], fov: 26, look: { dof: 1.25, focus: 24 } }),
+      OA: (t) => {
+        const p = hP(), q = hS(), dx = p[0] - q[0], dz = p[2] - q[2], l = Math.hypot(dx, dz) || 1; if (l < 60) return { eye: [p[0] + 11, p[1] + 2.5, p[2] + 9 - slow(t)], at: [q[0], q[1] - 2, q[2]], fov: 33, look: { dof: 0.9, focus: 42 } };
+        return { eye: [p[0] + dx / l * 30 + dz / l * 11, p[1] + 3, p[2] + dz / l * 30 - dx / l * 11], at: [q[0] + dz / l * 6, q[1] + 1, q[2] - dx / l * 6], fov: 24, look: { dof: 0.6, focus: l + 30 } };   // daha oturmamış: arkasında, uzaktan
+      }, B1: (t) => ({ eye: [hP()[0] - 22 + 2 * slow(t), hP()[1] + 0.4, hP()[2] + 9], at: [hP()[0], hP()[1] - 1, hP()[2]], fov: 26, look: { dof: 1.25, focus: 24 } }),
       W: (t) => ({ eye: [F.x + 6 - 8 * slow(t, 16), z + 23, F.y + 78], at: [F.x, z + 11, F.y], fov: 40, look: { dof: 0.35, focus: 78 } }), BK: (t) => ({ eye: [hS()[0] - 27 + 2 * slow(t), hS()[1] + 5, hS()[2] - 12], at: [hS()[0] + 14, hS()[1] - 1.5, hS()[2] + 6], fov: 36, look: { dof: 0.6, focus: 34 } }),
       FR: (t) => ({ eye: [F.x + 13, z + 5.5, F.y + 16 - 2 * slow(t)], at: [F.x, z + 4.2, F.y], fov: 28, look: { dof: 1.5, focus: 20 } }),
     });
