@@ -405,7 +405,9 @@ const CitySystems = {
     if (seq.length < 2) return;
     if (kind === 'cart') {
       const cab = chance(0.65), pts = this.cityPts(t, seq, 0, true), a = Math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0]);
-      const w = new Wagon(null, 0, 1, false, { x: pts[0][0], y: pts[0][1], ang: a });
+      // kasası arkada: sokağın içinden başlar, köşedeki kaldırıma taşmaz
+      const L = Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]), f = Math.max(0, Math.min(WAGON_HITCH + WAGON_OFF + WAGON_HL, L - 30));
+      const w = new Wagon(null, 0, 1, false, { x: pts[0][0] + Math.cos(a) * f, y: pts[0][1] + Math.sin(a) * f, ang: a });
       w.city = t.id; w.route = pts; w.ri = 1; w.leg = 'city'; w.cnode = seq[seq.length - 1]; w.cprev = seq[seq.length - 2];
       if (cab) {
         w.cab = true; w.cargo = false; w.max = rnd(32, 37); w.name = Tr('Fayton');

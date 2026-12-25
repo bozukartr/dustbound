@@ -9,6 +9,7 @@
    kimliği küçük olan), öbürü bekler ve geçer. Yer yoksa geri dönüp başka yoldan gider. İçinden geçmek yalnızca uzun
    süre hiçbir şey işe yaramazsa olur (TRAF.LAST); görünmüyorsa araba yoluna gitmiş sayılır.
    ========================================================== */
+const WALL_C = [0, 1, 2, 3, 4, 5, 6, 7].map(k => Math.cos(k * Math.PI / 4));
 const TRAF = {
   H: [-6.5, 12.5, 4.8],        // at ve atlı: merkezden geriye, ileriye ve yarıçap
   TEAM: [-5, 10, 9.6],         // koşumdaki iki at (yan yana)
@@ -226,11 +227,50 @@ const Traffic = {
     w.spd *= Math.max(0, 1 - dt * 14);
     return true;
   },
+  /* gövdenin ve atların kaç noktası bir binanın ya da verandanın içinde (js/townlife.js TownPath.porch) */
+  wall(w) {
+    const C = w.circles(); let n = 0;
+    for (let k = 0; k < 3; k++) { const r = C[k][2] * 0.7; for (let a = 0; a < 8; a++) if (TownPath.porch(C[k][0] + WALL_C[a] * r, C[k][1] + WALL_C[(a + 6) & 7] * r)) n++; }
+    return n;
+  },
+  /* değen noktaların tersi: binadan uzağa birim yön (değen yoksa null) */
+  wallDir(w, m) {
+    const C = w.circles(); let hx = 0, hy = 0;
+    for (let k = 0; k < 3; k++) { const r = C[k][2] * 0.7 + m; for (let a = 0; a < 8; a++) { const cx = WALL_C[a], cy = WALL_C[(a + 6) & 7]; if (TownPath.porch(C[k][0] + cx * r, C[k][1] + cy * r)) { hx -= cx; hy -= cy; } } }
+    const l = Math.hypot(hx, hy); return l > 0.1 ? [hx / l, hy / l] : null;
+  },
+  /* köşeyi dar alan araba duvara sürtmeden dışa açılır: bütün gövde binadan uzağa kayar (en çok saniyede 26 px) */
+  wallSlide(w, wl0, dt) {
+    const d = this.wallDir(w, 0); if (!d) return false;
+    const W = G.world, x = w.x, y = w.y, bx = w.bx, by = w.by, v = 26 * dt;
+    for (const k of [0.5, 1]) {
+      w.x = x + d[0] * v * k; w.y = y + d[1] * v * k; w.bx = bx + d[0] * v * k; w.by = by + d[1] * v * k;
+      if (this.wall(w) <= wl0 && !W.blocked(w.x, w.y, 6)) return true;
+    }
+    w.x = x; w.y = y; w.bx = bx; w.by = by; return false;
+  },
+  /* önü duvar: biraz geri çekilir, yolunu yeniden çizer. Birkaç kez olmazsa (sıkışmış) geçmesine göz yumulur */
+  wallStop(w, dt) {
+    w.spd = 0; w.wallT = (w.wallT || 0) + dt; if (w.wallT < 0.3) return;
+    if (w.wallX === undefined || Math.hypot(w.x - w.wallX, w.y - w.wallY) > 80) { w.wallX = w.x; w.wallY = w.y; w.wallK = 0; }
+    w.wallAway = this.wallDir(w, 4);
+    w.wallT = 0; w.wallK++; w.wayT = 0; if (w.wallK > 5) {
+      w.wallK = 0;
+      // görünmüyorsa yolunun açık bir noktasından sürdürür
+      if (w.route && !G.onScreenResident(w, 90)) for (let i = w.ri; i < w.route.length - 1; i++) {
+        const p = w.route[i], q = w.route[i + 1], a = Math.atan2(q[1] - p[1], q[0] - p[0]); this.save(w);
+        w.x = p[0]; w.y = p[1]; w.ang = w.bang = a; w.bx = w.x - Math.cos(a) * (WAGON_HITCH + WAGON_OFF); w.by = w.y - Math.sin(a) * (WAGON_HITCH + WAGON_OFF); w.ri = i + 1;
+        if (!this.wall(w) && this.touch(w) <= 0) return; this.restore(w); w.ri = i;
+      }
+      w.wallPass = G.t + 5; return;
+    }
+    if (w.wallK % 2 || !w.route) { w.backD = 18 + w.wallK * 5; w.reway = true; } else w.wayCheck(true);
+  },
   /* geri çekilme adımı: kasası arkaya, atlar arkasından; arkası kapalıysa biter */
   backStep(w, dt) {
     const v = TRAF.BACK * dt, W = G.world, P = G.player;
     this.save(w);
-    const ov = this.touch(w);
+    const ov = this.touch(w), wl = this.wall(w);
     if (w.motor) {
       w.ang = turnTo(w.ang, w.bang, dt * 2); w.bx -= Math.cos(w.bang) * v; w.by -= Math.sin(w.bang) * v;
       w.x = w.bx + Math.cos(w.bang) * CAR_DIM.l; w.y = w.by + Math.sin(w.bang) * CAR_DIM.l;
@@ -241,6 +281,7 @@ const Traffic = {
     w.wheelTravel = (w.wheelTravel || 0) - v;
     const h = (w.motor ? CAR_DIM.len / 2 : WAGON_HL) + 3, rx = w.bx - Math.cos(w.bang) * h, ry = w.by - Math.sin(w.bang) * h;
     let bad = W.blocked(rx, ry, 8) || W.waterDepth(rx, ry) > 3 || (!P.riding && dist2(P.x, P.y, rx, ry) < 15 * 15);
+    if (!bad && !(w.wallPass > G.t)) bad = this.wall(w) > wl;
     if (!bad) { const n = this.touch(w); bad = n > 0.6 && n > ov + 0.002; }
     if (bad) { this.restore(w); w.backD = 0; w.backNo = G.t + 5; return false; }
     w.backD -= v; w.spd = 0; w.mv = 0.3; w.phase -= dt * 3;

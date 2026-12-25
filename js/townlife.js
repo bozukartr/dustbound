@@ -106,7 +106,25 @@ const TownPath = {
         if ((y & 15) === 15) yield 0;
       }
     }
-    return { x0, y0, w, h, pass, cache: new Map(), cf, cc };
+    // araba: gövdesi yayadan geniştir. Duvara, verandaya, direğe payı kalmayan karodan geçmez (yoksa kasası binanın içinden sürüklenir)
+    const cart = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) if (pass[y * w + x]) cart[y * w + x] = this.cartFits((x0 + x) * TS + 8, (y0 + y) * TS + 8) ? 1 : 0;
+      if ((y & 3) === 3) yield 0;
+    }
+    return { x0, y0, w, h, pass, cache: new Map(), cf, cc, cart };
+  },
+  /* (x, y) bir arabanın gövdesine yeter mi: 12 px çevresinde bina ve veranda, 9 px çevresinde engel yok */
+  cartFits(x, y) {
+    const W = G.world; if (W.blocked(x, y, 9) || this.porch(x, y)) return false;
+    for (let k = 0; k < 8; k++) { const px = x + Math.cos(k * 0.7854) * 12, py = y + Math.sin(k * 0.7854) * 12; if (this.porch(px, py)) return false; }
+    return true;
+  },
+  /* binanın gövdesi ya da verandası (kapı cephesinin önündeki döşeme) */
+  porch(x, y) {
+    const W = G.world, tx = x >> 4, ty = y >> 4; if (!W.inb(tx, ty)) return false; const i = ty * WW + tx;
+    if (W.flags[i] & (8 | 16)) return true;
+    return (W.tile[i] === T.PLANK || W.tile[i] === T.PAVE) && ty > 0 && (W.flags[i - WW] & 8) !== 0;
   },
   /* Oyuncunun yaklaştığı kasabaların ızgarasını önceden kurar: kare başına en çok WARM ms. Büyük şehrin ızgarası tek
      seferde 5-7 ms sürer; kasabaya girildiği karede (herkes aynı anda rota isterken) kurulunca kare atlatıyordu. */
@@ -166,7 +184,9 @@ const TownPath = {
   /* avoid: kaçınılacak noktalar (bkz. masked); varken önbellek kullanılmaz. Atlı (r 7 ve üstü, araba değil) duvar
      dibinden ve dar aralıktan pahalı geçer: at dönemez, sokağın ortasından gider */
   route(t, ax, ay, bx, by, r, avoid) {
-    const g = this.grid(t), pass = avoid ? this.masked(g, avoid, r) : g.pass;
+    const g = this.grid(t);
+    if (r === 6 && !avoid) { const R = this.cartRoute(g, ax, ay, bx, by); if (R) return R; }   // araba (geçecek kadar geniş yol yoksa yayanınki)
+    const pass = avoid ? this.masked(g, avoid, r) : g.pass;
     const ax0 = (ax >> 4) - g.x0, ay0 = (ay >> 4) - g.y0, bx0 = (bx >> 4) - g.x0, by0 = (by >> 4) - g.y0;
     const s = this.near(g, ax0, ay0, pass), e = this.near(g, bx0, by0, pass);
     if (!s || !e) return null;
@@ -185,14 +205,30 @@ const TownPath = {
     return this.simplify([[ax, ay], ...raw, [bx, by]], r, avoid);
   },
   /* rota sadeleştirme: gövdeyle (r) düz gidilebilen (kaçınılacak noktalara değmeyen) ara noktalar atlanır */
-  simplify(pts, r, avoid) {
-    const out = [];
+  cartRoute(g, ax, ay, bx, by) {
+    const ax0 = (ax >> 4) - g.x0, ay0 = (ay >> 4) - g.y0, bx0 = (bx >> 4) - g.x0, by0 = (by >> 4) - g.y0, s = this.near(g, ax0, ay0, g.cart), e = this.near(g, bx0, by0, g.cart);
+    const off = (c, x, y) => !c || x < 0 || y < 0 || x >= g.w || y >= g.h || Math.abs(c[0] - x) + Math.abs(c[1] - y) > 4; if (off(s, ax0, ay0) || off(e, bx0, by0)) return null;
+    const key = 'w' + s[0] + ',' + s[1] + '>' + e[0] + ',' + e[1]; let raw = g.cache.get(key);
+    if (raw === undefined) { raw = this.astar(g, s, e, 14000, g.cc, g.cart, 0.9); if (g.cache.size > 400) g.cache.delete(g.cache.keys().next().value); g.cache.set(key, raw); }
+    return raw && this.simplify([[ax, ay], ...raw, [bx, by]], 6, null, g);
+  },
+  /* arabanın gövdesiyle düz gidilebilir mi; uçlarda (park yeri, kasaba kapısı) yayanınki kadar yer yeter */
+  cartWay(g, a, b) {
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = Math.ceil(d / 5), sx = -(b[1] - a[1]) / d * 13, sy = (b[0] - a[0]) / d * 13;   // iki yanında gövdenin yarısı ve şerit payı
+    for (let i = 1; i < n; i++) {
+      const x = a[0] + (b[0] - a[0]) * i / n, y = a[1] + (b[1] - a[1]) * i / n; if (this.porch(x + sx, y + sy) || this.porch(x - sx, y - sy)) return false; const cx = (x >> 4) - g.x0, cy = (y >> 4) - g.y0;
+      if (cx < 0 || cy < 0 || cx >= g.w || cy >= g.h || !g.cart[cy * g.w + cx]) return false;
+    }
+    return true;
+  },
+  simplify(pts, r, avoid, cart) {
+    const out = [], ok = cart ? (a, b) => this.cartWay(cart, a, b) : (a, b) => this.walkable(a, b, r, avoid);
     let a = 0;
     while (a < pts.length - 1) {
       // düz gidilebilen en uzak nokta: önce en uzağı, olmazsa ikiye bölerek (nokta nokta geri gelmek dolambaçlı sokakta bir
       // rota için binlerce engel sorgusu demekti; onlarca kişi aynı anda kaçarken kare uzuyordu)
       let lo = a + 1, hi = Math.min(pts.length - 1, a + 28);
-      if (hi > lo && !this.walkable(pts[a], pts[hi], r, avoid)) { while (hi - lo > 1) { const m = (lo + hi) >> 1; if (this.walkable(pts[a], pts[m], r, avoid)) lo = m; else hi = m; } hi = lo; }
+      if (hi > lo && !ok(pts[a], pts[hi])) { while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ok(pts[a], pts[m])) lo = m; else hi = m; } hi = lo; }
       out.push(pts[hi].slice()); a = hi;
     }
     return out;
@@ -486,15 +522,35 @@ class Wagon extends Ent {
     const back = (x) => (this.x < x ? -1 : 1) * (len - WAGON_HL);
     const slot = slots.find(([x, y]) => !taken(x, y) && !W.blocked(x, y, 9) && !W.blocked(x + back(x) * 0.55, y, 7) && !W.blocked(x + back(x), y, 7) && !W.indoorPx(x, y));
     if (!slot) return false;
-    const r = TownPath.find(t, this.x, this.y, slot[0], slot[1], 6);
-    if (!r) return false;
     // son yaklaşma cepheye paralel: araba dükkânın önüne yan yana durur
     const side = this.x < slot[0] ? -1 : 1, pre = [slot[0] + side * 30 * WAGON_K, slot[1]];
-    if (!W.blocked(pre[0], pre[1], 8) && !W.indoorPx(pre[0], pre[1]) && TownPath.walkable(pre, slot, 6)) r.splice(r.length - 1, 0, pre);
+    let r = TownPath.cartFits(pre[0], pre[1]) && TownPath.walkable(pre, slot, 6) ? TownPath.find(t, this.x, this.y, pre[0], pre[1], 6) : null;
+    if (r) r.push([slot[0], slot[1]]); else r = TownPath.find(t, this.x, this.y, slot[0], slot[1], 6);
+    if (!r) return false;
     this.stopT = t; this.route = r; this.ri = 0; this.leg = 'in'; this.exitPt = [this.x, this.y]; this.slot = slot; this.shop = slot[2];
     return true;
   }
   /* Çarpışma çemberleri: önde atlar (otomobilde ön nokta), gövdenin önü ve arkası. [x, y, r] */
+  /* park yerinden çıkış: önce sokağın ortasına doğru açılır, dönüşünü orada yapar (kasası verandaya savrulmasın) */
+  leaveSlot() {
+    const t = this.stopT, E = this.exitPt, b = this.shop, c = Math.cos(this.ang), s = Math.sin(this.ang), k = b && (this.x - b.door.x) * -s + (this.y - b.door.y) * c < 0 ? -1 : 1;   // sokak tarafı
+    for (const [f, o] of [[34, 30], [30, 20], [44, 12], [50, 0]]) {
+      const x = this.x + c * f - s * k * o, y = this.y + s * f + c * k * o; if (!TownPath.cartFits(x, y) || !TownPath.walkable([this.x, this.y], [x, y], 6)) continue;
+      const R = TownPath.find(t, x, y, E[0], E[1], 6); if (R) { R.unshift([x, y]); return R; }
+    }
+    return TownPath.find(t, this.x, this.y, E[0], E[1], 6) || [E.slice()];
+  }
+  /* Noktaya varmadan ötekine geçtiyse (önü kapanmış, başkasının yanından dolanmış) araya bina girebilir: yolunu yeniden çizer */
+  wayCheck(force) {
+    this.reway = false; const R = this.route, n = R && R[this.ri], t = this.stopT; if (!n || !t || this.wayT > G.t) return; const g = TownPath.grid(t); if (!force && TownPath.cartWay(g, [this.x, this.y], n)) return;
+    this.wayT = G.t + 3; const last = R[R.length - 1], pre = this.leg === 'in' && R.length > 1 && this.ri < R.length - 1 ? R[R.length - 2] : null, to = pre || last, W = this.wallAway; let N = null; this.wallAway = null;
+    if (W) for (const f of [24, 8, 40]) {   // önce duvardan açılır
+      const x = this.x + Math.cos(this.ang) * f + W[0] * 24, y = this.y + Math.sin(this.ang) * f + W[1] * 24; if (!TownPath.cartFits(x, y) || !TownPath.walkable([this.x, this.y], [x, y], 6)) continue;
+      N = TownPath.find(t, x, y, to[0], to[1], 6); if (N) { N.unshift([x, y]); break; }
+    }
+    if (!N) N = TownPath.find(t, this.x, this.y, to[0], to[1], 6);
+    if (N && N.length) { if (pre) N.push(last); this.route = N; this.ri = 0; }
+  }
   circles() {   // her çağrıda aynı diziler yerinde güncellenir (çağıran hemen okur): kare başına çöp yok
     const C = this._cc || (this._cc = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]), m = this.motor;
     const c = Math.cos(this.bang || 0), s = Math.sin(this.bang || 0), o = m ? CAR_DIM.len * 0.2 : WAGON_HL * 0.5, rb = m ? CAR_DIM.w * 0.5 : WAGON_HW;
@@ -605,7 +661,7 @@ class Wagon extends Ent {
     }
     if (this.parkT > 0) {
       this.spd = 0; this.mv = 0; this.parkT -= dt;
-      if (this.parkT <= 0 && !this.city) { this.route = TownPath.find(this.stopT, this.x, this.y, this.exitPt[0], this.exitPt[1], 6) || [this.exitPt.slice()]; this.slot = null; this.ri = 0; this.leg = 'out'; }
+      if (this.parkT <= 0 && !this.city) { this.route = this.leaveSlot(); this.slot = null; this.ri = 0; this.leg = 'out'; }
       return;
     }
     let pt, prev;
@@ -623,6 +679,7 @@ class Wagon extends Ent {
     if (!pt) { if (this.kidnap) { this.dir = -this.dir; return; } if (!this.enterTown()) this.remove = true; return; }
     // geri çekiliyor (js/traffic.js): dümdüz arkaya, sonra yoluna yeniden bakar
     this.honkT -= dt; this.panicT = (this.panicT || 0) - dt; this.ignoreT = (this.ignoreT || 0) - dt; this.ghostT = (this.ghostT || 0) - dt;
+    if (this.reway && !(this.backD > 0)) this.wayCheck(true);
     if (this.backD > 0) { this.scanAhead(); Traffic.backStep(this, dt); return; }
     // sağdan gidiş: hedef nokta yolun sağ şeridine kaydırılır. Önünde duran ya da karşıdan gelen varsa boş şeride süzülür
     const sa = prev ? Math.atan2(pt[1] - prev[1], pt[0] - prev[0]) : Math.atan2(pt[1] - this.y, pt[0] - this.x);
@@ -662,7 +719,7 @@ class Wagon extends Ent {
     else this.railWaitT = 0;
     // son güvence: bu adım bir arabanın, atın ya da atlının içine giriyorsa atma (dönüş de sayılır)
     Traffic.save(this);
-    const ov0 = Traffic.touch(this);
+    const ov0 = Traffic.touch(this), wl0 = Traffic.wall(this);
     this.ang = turnTo(this.ang, a, dt * 2.6);
     this.spd += clamp(target - this.spd, -90 * dt, (this.motor ? 48 : 30) * dt);
     const ox = this.x, oy = this.y;
@@ -675,6 +732,7 @@ class Wagon extends Ent {
     let hit = null;
     if (deep || (ov1 > 0.6 && ov1 > ov0 + 0.002 && !(this.ghostT > 0))) { hit = this._ovO; Traffic.restore(this); this.spd = 0; }
     if (deep) { if ((this.deepT = (this.deepT || 0) + dt) > 3) { this.deepT = 0; Traffic.turnAway(this); } } else this.deepT = 0;   // önü derin su
+    if (!hit && !deep && !(this.wallPass > G.t) && Traffic.wall(this) > wl0 && !Traffic.wallSlide(this, wl0, dt)) { Traffic.restore(this); Traffic.wallStop(this, dt); }   // binanın içinden sürüklenmez
     // yolu kapalı: bekler, geri çekilir, dolanır ya da geri döner; zorlamaz
     if (rail !== 'stop') Traffic.jamThink(this, A.o && A.d < 14 ? A.o : hit, A.o ? A.d : 0, dt); else this.hold = 0;
     if (this.remove) return;
@@ -688,7 +746,7 @@ class Wagon extends Ent {
     if (block || target < 1) this.wpT = 0;
     if (d2 < 16 * 16 || (behind && d2 < (40 + (off ? this.lnLat : 0)) ** 2) || this.wpT > 4) {
       this.wpT = 0; this.bestD2 = undefined;
-      if (this.route) { if (this.city && pt[3] === 's') this.parkT = rnd(4, 9); this.ri++; }   // kaldırım kenarı durağı: yolcu iner, biner
+      if (this.route) { if (this.city && pt[3] === 's') this.parkT = rnd(4, 9); this.ri++; if (!this.city) this.wayCheck(); }   // kaldırım kenarı durağı: yolcu iner, biner
       else this.pi += this.dir;
     }
     if (!Phys.on && this.stage && this.spd > 30 && Math.random() < 0.2) { const t = G.world.tileAtPx(this.x, this.y); if (t === T.DESERT || t === T.DRY || t === T.ROAD || t === T.SAND || t === T.GRAVEL) G.parts.add('dust', this.bx - Math.cos(this.bang) * WAGON_HL, this.by - Math.sin(this.bang) * WAGON_HL, rnd(-8, 8), rnd(-8, 8), 0.8, 3); }
@@ -760,6 +818,9 @@ class Wagon extends Ent {
 }
 
 const TownLifeSystems = {
+/* planın kimliği: değişince sakin yeni hedefine yürür */
+const planKeyOf = (p) => p.act + ':' + (p.b ? p.b.id : p.k || '');
+
   /* ---------------- sakinler ---------------- */
   // Kasaba basamağının nüfusu ayrı kalır. Kayıtta göç edenlerin yalnızca
   // kimliği, adresi ve kararları var. Varlıklar yakında yeniden kurulur.

@@ -24,7 +24,7 @@ const HaulSystems = {
   haulRoute(x0, y0, x1, y1, o = {}) {
     const W = this.world;
     const t0 = W.townAt(x0, y0, 4), t1 = W.townAt(x1, y1, 4);
-    const inTown = (t, ax, ay, bx, by) => (t && TownPath.find(t, ax, ay, bx, by, o.r)) || [[bx, by]];
+    const inTown = (t, ax, ay, bx, by) => (t && TownPath.find(t, ax, ay, bx, by, o.r || (o.ride ? undefined : 6))) || [[bx, by]];
     if (t0 && t0 === t1) return inTown(t0, x0, y0, x1, y1);
     const gate = (t, tx, ty, fx, fy) => {
       let best = [t.cx, t.cy], bd = 1e18;
