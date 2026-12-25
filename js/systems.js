@@ -529,7 +529,7 @@ const GameSystems = {
     const C = {
       murder: [50, 2, -12, Tr('Cinayet')], murderLaw: [100, 3, -15, Tr('Kanun adamı öldürme')], assault: [5, 1, -3, Tr('Saldırı')], assaultLaw: [10, 2, -4, Tr('Kanun adamına saldırı')],
       livestock: [3, 0, -3, Tr('Hayvan öldürme'), 1], livestockHurt: [0, 0, -1, ''], horsetheft: [25, 1, -4, Tr('At hırsızlığı')], cartheft: [25, 1, -4, Tr('Araç hırsızlığı')], robbery: [8, 1, -6, Tr('Soygun')],
-      storerob: [30, 2, -8, Tr('Dükkan soygunu')], storeNight: [15, 2, -6, Tr('Gece dükkan soygunu')], trespass: [1, 0, -2, Tr('Haneye tecavüz'), 1], jailbreak: [20, 2, -6, Tr('Mahkûm kaçırma')], bankrob: [200, 4, -15, Tr('Banka soygunu')], looting: [2, 1, -2, Tr('Ceset soyma')], theft: [8, 1, -1, Tr('Hırsızlık')], trample: [5, 1, -3, Tr('Ezme')],
+      storerob: [30, 2, -8, Tr('Dükkan soygunu')], storeNight: [15, 2, -6, Tr('Gece dükkan soygunu')], trespass: [1, 0, -2, Tr('Haneye tecavüz'), 1], jailbreak: [20, 2, -6, Tr('Mahkûm kaçırma')], trespassMil: [12, 2, -3, Tr('Yasak bölgeye girme')], armoryrob: [90, 3, -8, Tr('Kale soygunu')], bankrob: [200, 4, -15, Tr('Banka soygunu')], looting: [2, 1, -2, Tr('Ceset soyma')], theft: [8, 1, -1, Tr('Hırsızlık')], trample: [5, 1, -3, Tr('Ezme')],
     }[type];
     if (!C) return;
     let [bounty, lvl, honor, name, minor] = C;
@@ -1103,6 +1103,7 @@ const GameSystems = {
     if (b.home !== undefined) { const r = this.homeFurn(b, o); if (r !== undefined) return r; }
     if (b.type === 'mansion') { const r = this.mansionFurn(b, o); if (r !== undefined) return r; }
     if (b.type === 'club') { const r = this.clubFurn(b, o); if (r !== undefined) return r; }
+    if (b.cmp) { const r = this.cmpFurn(b, o, i); if (r !== undefined) return r; }
     if (o === O.DARTBOARD) return { label: Tr('Dart Tahtası'), acts: svc('darts') };
     if (o >= O.TILL) return this.bizFurnActs(b, o, i);   // işletme donanımı (js/bizfurn.js)
     switch (o) {
@@ -1307,6 +1308,7 @@ const GameSystems = {
     if (b.shut) return false;
     if (b.type === 'property') return this.props.includes(b.prop);
     if (b.forced === this.day || b.picked === this.day) return true;
+    if (b.cmp) return this.cmpDoorOpen(b);   // kale, hapishane (js/compound.js)
     if (b.home !== undefined) { const h = this.homeOf(b); return !!h && !h.sealed; }   // kendi yapın: mühürlenmediyse hep açık   // kırılan ya da maymuncukla açılan kapı o gün açık kalır
     if (b.type === 'mansion') return !!this.estate;   // malikane yalnızca sahibine
     if (b.type === 'club') return !!this.club || this.heirGuest();   // kulüp yalnızca üyelere (ve Bay Ashcombe'a yadigâr getirene)
@@ -1363,7 +1365,7 @@ const GameSystems = {
             // bütün karo: bina, kaya, harabe duvarı, uçurum; küçük nesneler (ağaç, çalı) görüşü azaltır ya da bazen keser
             const o = W.obj[idx];
             if (!isFurnO(o)) {
-              if ((W.flags[idx] & 8) || o === O.BOULDER || o === O.RUINWALL || isCliffT(W.tile[idx])) return 0;
+              if ((W.flags[idx] & 8) || o === O.BOULDER || WALL_O[o] || isCliffT(W.tile[idx])) return 0;
               if (o && o < 20 && SOLID_O[o]) { if (soft) { v *= 0.55; if (v < 0.1) return 0; } else if (Math.random() < 0.5) return 0; }
             }
           }
@@ -1405,7 +1407,7 @@ const GameSystems = {
         if (sv >= 16) { if (W.isSolidPx(x, y)) { wallD = s; break; } continue; }
         const o = W.obj[idx];
         if (isFurnO(o) && o !== O.SAFE && o !== O.STOVE && o !== O.FIREPLACE && o !== O.FORGE && o !== O.ANVIL && o !== O.OVEN) continue;   // demir ve taş eşyalar mermiyi tutar
-        if ((W.flags[idx] & 8) || isCliffT(W.tile[idx]) || o === O.BOULDER || o === O.RUINWALL || o === O.CRATE || o === O.BARREL || o === O.WAGON || (o && o < 20 && Math.random() < 0.6)) { wallD = s; break; }
+        if ((W.flags[idx] & 8) || isCliffT(W.tile[idx]) || o === O.BOULDER || WALL_O[o] || o === O.CRATE || o === O.BARREL || o === O.WAGON || (o && o < 20 && Math.random() < 0.6)) { wallD = s; break; }
       }
     }
     let hit = null, hd = wallD, hitBody = false;
@@ -2501,7 +2503,7 @@ const GameSystems = {
       if (this.discovered.has(p.id)) continue;
       if (dist2(p.x, p.y, P.x, P.y) < 110 * 110) {
         this.discovered.add(p.id);
-        if (p.kind === 'landmark' || p.kind === 'camp') {
+        if (p.kind === 'landmark' || p.kind === 'camp' || p.kind === 'comp') {
           UI.locationTitle(p.n, Tr('Keşfedildi'));
           Audio_.discover();
           this.skillXp('survival', 8);
@@ -2664,6 +2666,7 @@ const GameSystems = {
         if (acts.length) add(e.x, e.y, e.res ? `${e.name} · ${this.occName(e.res)} <span class="dim">(${MOODS[this.moodOf(e.res)].n})</span>` : e.role === 'hunter' ? `${e.name} · ${Tr('Ödül Avcısı')}` : e.servant ? `${e.name} · ${SERVANTS[e.servant].n}` : e.heirNpc ? `${e.name} · ${Tr('Koleksiyoncu')}` : e.guard ? `${e.name} · ${GUARD_TRAITS[e.guard.trait].n} ${Tr('Koruma')}` : e.name, acts, 3);
       }
     }
+    this.cmpWallActs(add, R);   // surdaki gizli geçit (js/compound.js)
     // kayıp eşyalar
     for (let i = 0; i < this.lostItems.length; i++) {
       const L = this.lostItems[i];
@@ -2902,6 +2905,7 @@ const GameSystems = {
   },
   npcActions(e) {
     if (e.jail) return this.jailActs(e);   // tutuklu (js/jail.js)
+    if (e.post) return this.cmpActs(e);   // asker, gardiyan (js/compound.js)
     if (e.nc) { const a = this.ncActs(e); if (a) return a; }   // suçüstü (js/npccrime.js)
     const cer = this.cerActs(e); if (cer) return cer;   // düğünde, cenazede (js/ceremony.js)
     const mr = this.mayActs(e); if (mr) return mr;   // aday, seçim memuru (js/mayor.js)

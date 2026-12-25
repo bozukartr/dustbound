@@ -27,7 +27,7 @@ const NpcCombat = {
   /* Mermiyi tutan, gövdeyi gizleyen kalıcı engel */
   coverTile(i) {
     const W = this.world, o = W.obj[i];
-    return o === O.BOULDER || o === O.RUINWALL || o === O.CRATE || o === O.BARREL || o === O.WAGON || (W.flags[i] & 8) || isCliffT(W.tile[i]);
+    return o === O.BOULDER || WALL_O[o] || o === O.CRATE || o === O.BARREL || o === O.WAGON || (W.flags[i] & 8) || isCliffT(W.tile[i]);
   },
   /* Siper ara: tehdide (tx, ty) göre engelin arka yüzünde, gövdenin sığdığı, tehditten görülmeyen ve yanında görüşün
      açıldığı (atış için) bir nokta. Puan: NPC'ye yakınlık, silahına uygun mesafe, arkadaşların siperinden uzaklık,

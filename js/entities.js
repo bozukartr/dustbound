@@ -1975,6 +1975,7 @@ class NPC extends Ent {
     const P = G.player;
     const pd = dist(this.x, this.y, P.x, P.y);
     if (this.feud && G.feudNpc(this, dt, pd)) return;   // soygun, kurban, savunma (js/npcfeud.js)
+    if (this.post && G.postNpc(this, dt, pd)) return;   // asker, gardiyan, mahkûm (js/compound.js)
     if (this.nc && G.ncNpc(this, dt, pd)) return;   // suç işleyen, gören, kovalayan (js/npccrime.js)
     if (this.evAI && G.eventAI(this, dt, pd)) return;   // yol olaylarının kişileri: kaçıranların atlıları (js/roadevents.js)
     // aranırken kanun adamı seni ancak görür ya da duyarsa düşman olur: ışık, bakış yönü, duruş ve örtü (js/npcsense.js)

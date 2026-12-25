@@ -122,6 +122,12 @@ const DebugKit = {
     const t = this.needTown(); if (!t) return this.FAR(); if (G._ncS) G.ncEnd(G._ncS, 'off'); let C = null; for (let n = 0; n < 12 && !C; n++) C = G.ncStart(t, k); if (!C) return Tr('Şimdi olmadı: kurban ya da at yok.');
     G.setWaypoint && G.setWaypoint(C.e.x, C.e.y); UI.feed(`${G.jailCrime(k)}: ${C.nm}${C.b ? ' → ' + C.pl8 : C.v ? ' → ' + C.vn : ''}`);
   },
+  /* surlu yerleşkeler: git, izin, alarm (js/compound.js) */
+  cmp(k, act) {
+    const C = G.cmp[k], P = G.player; if (!C || C.X === undefined) return Tr('Bu kayıtta kurulamadı.');
+    if (act === 'go') { P.x = C.gx; P.y = C.gy + 70; if (P.riding) { P.riding.x = P.x; P.riding.y = P.y; } G.cam.x = P.x; G.cam.y = P.y; if (G.horse && !G.horse.dead && G.horse !== P.riding) G.horseBeside(G.horse, P.x + 20, P.y + 10); G.cmpTick(); }
+    else if (act === 'pass') { C.pass = G.clock + 720; C.warn = C.al = 0; } else { C.warn = 10; C.al = 1; G.cmpGuard(C); }
+  },
   gossip(k) {
     if (k === 'all') { for (const R of G.rum) { R.tw = R.tw || {}; for (const t of G.world.towns) R.tw[t.id] = { c: G.clock, kn: [], all: 1 }; R.go = null; } return G.rum.length ? undefined : Tr('Yayılan haber yok.'); }
     if (k === 'clear') { G.rum.length = 0; return; }
@@ -202,6 +208,7 @@ const DebugKit = {
       ...A('town', Tr('Suç ve ceza'), [['crimeCop', Tr('Kanunu peşine sal'), () => { const C = G._ncS, c = C && G.ncCops(C, C.e.x, C.e.y, 2000)[0]; if (!c) return Tr('Sahne ya da kanun adamı yok.'); G.ncAlarm(C, c); }]]),
       { id: 'jailIn', t: 'town', s: Tr('Suç ve ceza'), n: Tr('Hücreye al'), b: Tr('Al'), k: 'pick', L: () => Object.keys(JAILK).map(q => [q, G.jailCrime(q)]), r: v => this.jail(v) },
       ...A('town', Tr('Suç ve ceza'), [['jailOut', Tr('Birini salıver'), () => this.jail('out')], ['jailMe', Tr('Hücreye gir / çık'), () => this.jail('me')]]),
+      ...A('world', Tr('Kale ve hapishane'), [['fortGo', Tr('Kaleye git'), () => this.cmp('fort', 'go'), c], ['fortPass', Tr('Ziyaret izni ver'), () => this.cmp('fort', 'pass')], ['fortAl', Tr('Alarm'), () => this.cmp('fort', 'al')]]),
       { id: 'reflex', t: 'town', s: Tr('Refleks'), n: Tr('Refleks'), b: Tr('Oynat'), k: 'pick', L: () => [['startle', Tr('İrkilme')], ['duck', Tr('Eğilme')], ['push', Tr('Sendeleme')], ['leap', Tr('Sıçrama')], ['brace', Tr('Yüzünü kapatma')], ['hands', Tr('Eller yukarı')], ['hit:torso', Tr('Vurulma: karın')], ['hit:leg', Tr('Vurulma: bacak')], ['hit:arm', Tr('Vurulma: kol')], ['hit:head', Tr('Vurulma: baş')]], r: v => this.reflex(v, true) },
 
       { id: 'film', t: 'play', s: Tr('Sinematikler'), n: Tr('Sinematik'), b: Tr('İzle'), k: 'pick', c: 1, L: () => this.FILMS(), r: v => this.film(v) },
@@ -219,6 +226,7 @@ const DebugKit = {
   /* son güncellemeler: [ad, gün, aletler] — en yenisi üstte. Yeni bir özellik eklenince buraya bir satır girer */
   NEWS() {
     return [
+      [Tr('Askerî kale: Fort Calder'), '26.12', ['fortGo', 'fortPass', 'fortAl']],
       [Tr('Kasabalıların suçları'), '26.12', ['crime', 'crimeCop']],
       [Tr('Şerifin hücresi ve tutuklular'), '26.12', ['jailIn', 'jailOut', 'jailMe']],
       [Tr('Binici animasyonları'), '25.12', ['horseMount', 'horseShy', 'wagon']],

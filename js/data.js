@@ -955,6 +955,14 @@ const DEV_NEWS = {
 const BUILDINGS = {
   general:  { n: 'Genel Mağaza', w: 10, h: 7, wall: '#8a6a48', roof: '#5b3a29', sign: '#c9a45c', svc: ['shop', 'news', 'rob'], shop: 'general' },
   saloon:   { n: 'Saloon', w: 12, h: 9, wall: '#7a4f33', roof: '#46291c', sign: '#b3261e', svc: ['meal', 'shop', 'poker', 'blackjack', 'billiards', 'darts', 'arm', 'rumor', 'guards', 'rob'], shop: 'saloon', tall: 1 },
+  // surlu yerleşkeler: kale ve hapishane (js/compound.js); kasabada kurulmaz
+  barracks: { n: 'Kışla', w: 14, h: 8, wall: '#8c7a5c', roof: '#4b4336', svc: [] },
+  forthq:   { n: 'Komutanlık', w: 12, h: 8, wall: '#c8bea8', roof: '#3a3d48', sign: '#d8c890', svc: [] },
+  armory:   { n: 'Cephanelik', lock: 1, w: 8, h: 7, wall: '#7c766c', roof: '#2f3036', svc: [], stone: 1 },
+  sutler:   { n: 'Levazım', w: 8, h: 6, wall: '#8a6e4a', roof: '#4a3a28', sign: '#c8b080', svc: ['shop'], shop: 'sutler' },
+  guardhut: { n: 'Nöbetçi Kulübesi', w: 6, h: 5, wall: '#84704e', roof: '#463c2e', svc: [] },
+  cellblock:{ n: 'Hücre Bloğu', w: 20, h: 10, wall: '#726e68', roof: '#34353a', svc: [], stone: 1 },
+  warden:   { n: 'Müdürlük', w: 9, h: 7, wall: '#7a756c', roof: '#383a40', sign: '#c8c0a8', svc: [], stone: 1 },
   sheriff:  { n: 'Şerif Ofisi', w: 9, h: 7, wall: '#9a8a70', roof: '#4a3a2a', sign: '#d8c080', svc: ['bounty', 'board'] },
   doctor:   { n: 'Doktor', w: 8, h: 7, wall: '#d8d0c0', roof: '#5a4a40', sign: '#e8e8e8', svc: ['heal', 'shop'], shop: 'doctor' },
   gunsmith: { n: 'Silahçı', w: 8, h: 6, wall: '#6a5a4a', roof: '#3a2e24', sign: '#909090', svc: ['shop', 'rob'], shop: 'gunsmith' },
@@ -1024,6 +1032,7 @@ const SHOPS = {
   club:    { n: 'Kulüp Barı', mul: 1.3, sell: ['cognac', 'cigar', 'champagne', 'fine_coffee', 'oysters', 'cheese', 'pastry'], buy: {} },
   doctor:  { n: 'Doktor', sell: ['health_cure', 'bandage', 'antidote', 'snake_oil', 'stamina_tonic', 'herbal_tonic', 'quinine', 'laudanum', 'liniment', 'smelling_salts'], buy: { herb: 1.0, med: 0.5 } },
   gunsmith:{ n: 'Silahçı', weapons: ['knife', 'lasso', 'cattleman', 'schofield', 'repeater', 'winchester', 'rifle', 'shotgun', 'bow'], ammo: ['pistol', 'repeater', 'rifle', 'shotgun', 'arrow'], sell: ['dynamite', 'binoculars'], buy: {} },
+  sutler: { n: 'Levazım', mul: 0.9, sell: ['jerky', 'beans', 'coffee', 'bread', 'bandage', 'canteen', 'bedroll', 'tobacco', 'cigarette', 'binoculars', 'horse_tonic'], ammo: ['pistol', 'repeater', 'rifle', 'shotgun'], buy: {} },   // kalenin levazımı (js/compound.js)
   butcher: { n: 'Kasap', sell: ['cooked_game', 'cooked_big', 'sausage', 'bacon', 'salted_fish', 'jerky', 'raw_game', 'bait'], buy: { animal: 1.0, food: 0.7 } },
   tailor:  { n: 'Terzi', sell: ['coat_duster', 'coat_sheep', 'coat_fur', 'coat_poncho', 'coat_linen', 'hat_cowboy', 'hat_bowler', 'hat_flat', 'hat_wide', 'hat_boss', 'hat_straw', 'hat_top', 'hat_fur', 'hat_bonnet', 'mask_bandana'], buy: { clothing: 0.5 } },
   fence:   { n: 'Kaçakçı', sell: ['dynamite', 'snake_oil', 'whiskey', 'tobacco', 'mask_bandana', 'mask_sack', 'lockpick', 'laudanum'], buy: { valuable: 1.0, collect: 0.9, clothing: 0.6 } },

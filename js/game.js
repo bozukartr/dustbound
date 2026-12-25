@@ -55,7 +55,7 @@ const G = {
     this.memorials = []; this.cemeteries = []; this.dueRecords = []; this.visitDue = new Set(); this.oddities = new Map(); this.antics = {};
     this.campCleared = {}; this.chestsOpened = {}; this.graves = {}; this.dailyTalk = {}; this.robbed = {}; this.lostItems = []; this.events = [];
     this.dynCamps = []; this.campsGone = {}; this.dynCampSeq = 0;   // haydutların ele geçirdiği eski kamplar, toplanan haydut kampları
-    this.treasure = null; this.activeBounty = null; this.bounties = null; this.stash = {}; this.resMem = {}; this.fieldNotes = {}; this.ruinNotes = {}; this.heir = null; this._heirNpc = null; this._heirClub = null; this.settlement = null; this.kin = this.kinNew(false); this._cerS = null; this._cerR = null; this._fairS = this._fairF = this._race = null; this.raceSay(); this._fireS = null; this.tfire = this.fireNew(); this._mayS = null; this._mayF = null; this._mayB = null; this.may = this.mayNew(); this.rum = []; this.jail = this.jailNew(); this._jailR = null; this.ncr = this.ncNew(); this._ncS = null; this.fav = this.favNew(); this._favE = this._favH = null; this._favW = 0; this._krC = null; this._feltOk = false; this.fireHeat = 0; this.heatLoad = 0; this.coldLoad = 0; this.debugUsed = false;
+    this.treasure = null; this.activeBounty = null; this.bounties = null; this.stash = {}; this.resMem = {}; this.fieldNotes = {}; this.ruinNotes = {}; this.heir = null; this._heirNpc = null; this._heirClub = null; this.settlement = null; this.kin = this.kinNew(false); this._cerS = null; this._cerR = null; this._fairS = this._fairF = this._race = null; this.raceSay(); this._fireS = null; this.tfire = this.fireNew(); this._mayS = null; this._mayF = null; this._mayB = null; this.may = this.mayNew(); this.rum = []; this.jail = this.jailNew(); this._jailR = null; this.ncr = this.ncNew(); this._ncS = null; this.cmp = {}; this.fav = this.favNew(); this._favE = this._favH = null; this._favW = 0; this._krC = null; this._feltOk = false; this.fireHeat = 0; this.heatLoad = 0; this.coldLoad = 0; this.debugUsed = false;
     if (typeof Bubbles !== 'undefined') Bubbles.clear();
     if (typeof AwareMarks !== 'undefined') AwareMarks.clear();
     if (typeof InteractMarks !== 'undefined') InteractMarks.clear();
@@ -305,6 +305,7 @@ const G = {
     this.housingFill(); this.hsaleInit();   // kasabaların evleri nüfusa göre; satılık evler (js/townhome.js)
     this.tycoonInit();
     this.infInit();
+    this.cmpMount(null);   // kale ve hapishane, bütün binalardan sonra (js/compound.js)
     const BG = BACKGROUNDS.find(b => b.id === profile.bg);
     const town = this.world.towns.find(t => t.id === BG.town);
     // kanun kaçağı kasabada değil, çetenin saklı kampında başlar (kanun adamları tanımasın)
@@ -422,7 +423,7 @@ const G = {
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
       woodlots: [...this.woodlots],
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, memorials: this.memorials, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
-      sight: 1, opened: this.opened, hsale: this.saveHsale(), skiff: this.skiff, tale: this.saveTale(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, bathRent: this.bathRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, kin: this.kin, tfire: this.tfire, may: this.may, rum: this.rum, jail: this.jail, ncr: this.ncr, fav: this.fav, debugUsed: !!this.debugUsed, savedAt: Date.now(),
+      sight: 1, opened: this.opened, hsale: this.saveHsale(), skiff: this.skiff, tale: this.saveTale(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, bathRent: this.bathRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, kin: this.kin, tfire: this.tfire, may: this.may, rum: this.rum, jail: this.jail, ncr: this.ncr, cmp: this.cmpSave(), fav: this.fav, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
     // bu sürümün tanımadığı bölümler (kayıt daha yeni bir sürümden) ve açılamayan bölümlerin ham hâli silinmez (js/savekeep.js)
     for (const k in this._saveMore) if (!(k in data)) data[k] = this._saveMore[k];
@@ -619,6 +620,7 @@ const G = {
     part('biz', () => this.officeSyncAll());   // kendi işletmenin arka ofisi açık (js/ruins.js)
     part('homes', () => this.loadHomes(d.homes), () => { this.homes = []; });
     part('estate', () => this.loadEstate(d.estate), () => this.loadEstate(null));
+    part('cmp', () => this.bqAdd(d.cmp && d.cmp.fort && isFinite(d.cmp.fort.b) ? d.cmp.fort.b : 1e10, () => this.cmpMount(d.cmp, this._keepOff.concat(d.hideout ? [{ x: d.hideout.x >> 4, y: d.hideout.y >> 4, r: 14 }] : []))), () => { this.cmp = {}; });   // kale ve hapishane (js/compound.js); loadDev kuyruğu boşaltmadan sıraya girer
     part('dev', () => this.loadDev(d.dev), () => this.loadDev(null));
     part('dev', () => this.bqFlush()); this._bq = null;
     part('homes', () => this.loadHsale(d.hsale), () => this.hsaleInit());
@@ -1904,6 +1906,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(FireSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(MayorSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(JailSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CrimeSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(CompoundSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CitySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcNav));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcMind));

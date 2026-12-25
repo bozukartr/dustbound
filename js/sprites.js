@@ -14,6 +14,7 @@ const SIGN_TEXT = {
   bakery: 'BAKERY', smith: 'BLACKSMITH', pharmacy: 'DRUGS', laundry: 'LAUNDRY', gambling: 'GAMBLING HALL', brewery: 'BREWERY',
   mill: 'MILL', county: 'COUNTY', post: 'POST & TELEGRAPH', warehouse: 'WHOLESALE', cantina: 'CANTINA', market: 'MARKET',
   club: 'PRIVATE CLUB', mansion: '',
+  forthq: 'HEADQUARTERS', armory: 'ARMORY', sutler: 'SUTLER', warden: 'WARDEN',
 };
 
 /* Binanın tabelası: oyuncunun dükkânına verdiği ad (b.sgn, js/bizfirm.js bizSign) ya da türünün yazısı */
@@ -97,6 +98,8 @@ const IntDeco = (() => {
      brick (tuğla örgü), ttile (pişmiş toprak), straw (saman). Duvar: paper (desenli kâğıt), stripe (çizgili), damask
      (işlemeli kâğıt), plaster (sıva), plankv (dikey tahta), log (kütük), brick (tuğla), panel (ahşap lambri), tile (çini) */
   const STD = {
+    barracks: [['plank', '#6a5a42'], ['plankv', '#7a6a4e']], forthq: [['wide', '#6e5232'], ['paper', '#4a5a6e']], armory: [['stone', '#5a5650'], ['brick', '#5e5a54']], sutler: [['plank', '#6e5a3e'], ['plankv', '#7e6a4a']],
+    guardhut: [['plank', '#665540'], ['plankv', '#74644a']], cellblock: [['stone', '#55524c'], ['brick', '#66625c']], warden: [['plank', '#5e4a34'], ['plaster', '#8c8878']],
     general: [['plank', '#7a5a3a'], ['paper', '#7e6044']], saloon: [['plank', '#5e4028'], ['paper', '#6a2a24']], sheriff: [['plank', '#6e5a40'], ['plankv', '#8a7a60']],
     doctor: [['plank', '#a08a6a'], ['plaster', '#d8d0c0']], gunsmith: [['plank', '#6a4a30'], ['plankv', '#5e4e3e']], butcher: [['plank', '#8a6a4a', 'saw'], ['plaster', '#bfae94']],
     stable: [['straw', '#8a7250'], ['plankv', '#7a5a38']], barn: [['straw', '#8a7250'], ['plankv', '#7a2e22']], bank: [['checker', '#8a7a64', '#c8b89a'], ['paper', '#2e4234']],
@@ -901,6 +904,13 @@ const Spr = {
         o.fillStyle = '#5a4430'; o.fillRect(x - 0.8, y - 22, 1.6, 16); o.fillRect(x - 5, y - 20, 10, 1.4);
         break;
       }
+      case O.PALIS: case O.SWALL: {
+        const st = o === O.SWALL; g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x - 6, y + 2, 16, 7); g.fillStyle = st ? '#6e6a63' : '#5e4228'; g.fillRect(x - 8, y - 8, 16, 16); g.fillStyle = st ? '#8c887f' : '#8a6640';
+        if (st) g.fillRect(x - 8, y - 8, 16, 3); else for (let k = 0; k < 4; k++) this.circ(g, x - 6 + k * 4, y - 2, 1.8, k % 2 ? '#8a6640' : '#7a5836'); break;
+      }
+      case O.WTOWER: g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x - 16, y - 12, 38, 34); g.fillStyle = '#54402c'; g.fillRect(x - 18, y - 18, 36, 36); this.line(g, x - 18, y - 18, x + 18, y + 18, '#3c2c1c', 1.4); this.line(g, x + 18, y - 18, x - 18, y + 18, '#3c2c1c', 1.4); break;
+      case O.FLAGPOLE: this.circ(g, x, y, 4, '#8a857b'); this.circ(g, x, y, 1.6, '#e4dccb'); g.fillStyle = '#a5342c'; g.fillRect(x + 1, y - 6, 14, 5); g.fillStyle = '#e9e2d2'; g.fillRect(x + 1, y - 4.4, 14, 1.4); break;
+      case O.CANNON: g.fillStyle = '#4a3220'; g.fillRect(x - 7, y - 4, 2.4, 9); g.fillRect(x + 4.6, y - 4, 2.4, 9); g.fillStyle = '#33343a'; g.fillRect(x - 2, y - 6, 4, 16); break;
       case O.RUINWALL: {
         g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x - 6, y, 14, 6);
         g.fillStyle = h > 0.5 ? '#8a7a64' : '#7a6a58'; g.fillRect(x - 8, y - 4 - h * 5, 16, 9 + h * 5);
