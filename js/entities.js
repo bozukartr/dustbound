@@ -2182,7 +2182,7 @@ class NPC extends Ent {
     if (this.foe) {
       if ((this.seeT = (this.seeT || 0) - dt) <= 0) { this.seeT = 0.2; this.sees = pd < 900 && G.los(this.x, this.y, P.x, P.y); if (this.sees || !this.lkp) this.lkp = { x: P.x, y: P.y }; }
       this.lostT = this.sees ? 0 : (this.lostT || 0) + dt;
-      T = this.sees ? P : this.lkp;
+      T = this.sees ? P : this.lkp || (this.lkp = { x: P.x, y: P.y });
     } else T = G.npcEyes(this, dt, P);
     // moral (js/npcmorale.js): düşükse geri çekilir; kırılınca haydut kaçar ya da teslim olur, kanun adamı destek çağırır
     if (!this.foe && G.moraleStep(this, dt, P)) return;

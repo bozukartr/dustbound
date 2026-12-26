@@ -212,7 +212,7 @@ const NpcSense = {
       } else if (!e.lkp) e.lkp = this.senseGuess(e, T.x, T.y);
     }
     e.lostT = e.sees ? 0 : (e.lostT || 0) + dt;
-    return e.sees ? T : e.lkp;
+    return e.sees ? T : e.lkp || (e.lkp = this.senseGuess(e, T.x, T.y));   // yeri hiç bilinmiyorsa (teslimden, aramadan dönünce) tahmin eder
   },
   /* Görmüyor: son bilinen yere yol bularak gider, varınca gözetler, sonra arar. Döner: true (bu karenin hareketi yapıldı) */
   npcSeek(e, dt, sp) {
