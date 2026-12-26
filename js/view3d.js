@@ -273,7 +273,7 @@
      (70 ms'lik takılma); şimdi birkaç kareye yayılır. Oyuncunun kendi ağı hiç bekletilmez */
   // yarım çözünürlükte (telefon) dünya birimi ekranda bir piksel: canlının ve taşıtın ağı da sadedir (adının sonunda ~; elde
   // taşınan alet ve silahınki değişmez, zaten hafiftir). Sinematik hep ayrıntılısını kurar
-  const LIVING = /^(live|h|horse|an|car|train|hat)\|/;
+  const LIVING = /^(live|h|horse|an|bones|car|train|hat)\|/;
   const simple = () => !!G.settings.hyRes && !S.hi && !(D3.film && D3.film.on);
   function meshFor(key, make, lazy) {
     const lod = simple() && LIVING.test(key) ? 2 : 0;
@@ -359,8 +359,9 @@
     });
   }
   function animalMesh(a, lazy = false) {
-    const d = a.def || ANIMALS[a.type] || ANIMALS.wolf;
-    const col = a.skinned ? '#9a3a2a' : d.col;
+    const d = a.def || ANIMALS[a.type] || ANIMALS.wolf, st = a.dead && a.rot ? G.rotStage(a) : 0;
+    if (st >= 3) { const male = a.male !== false, k0 = 'bones|' + a.type + '|' + male + '|' + st + '|' + d.len + '|' + d.col + (a.skinned ? 's' : ''); let sk = S.skels.get(k0); if (!sk) S.skels.set(k0, sk = animalSkel(d, a.type)); return { mesh: meshFor(k0, () => D3.carcassBones(d, a.type, male, a.skinned ? 4 : st, sk), lazy), sk, d }; }
+    const col = st ? D3.rotHide(a.skinned ? '#9a3a2a' : d.col, st) : a.skinned ? '#9a3a2a' : d.col;
     const male = (d.antler || a.type === 'pronghorn' || a.type === 'cow') ? a.male !== false : true;
     const key = 'an|' + a.type + '|' + col + '|' + d.col2 + '|' + d.len + '|' + d.wid + '|' + male + '|' + (a.legend || '');
     let sk = S.skels.get(key);
@@ -379,8 +380,8 @@
   // yükün 3B modeli (iskeletliyse duruşuyla); f: omuzdaki cesedin bükülmesi
   function loadModel(it, style, f) {
     if (it.kind === 'crate') return { mesh: meshFor('goods|' + it.g, () => { const m = new Mesh(1500); P3.goods(m, it.g); return m; }) };
-    if (it.kind === 'pelt') return { mesh: meshFor('pelt|' + it.col + '|' + (it.big ? 1 : 0), () => { const m = new Mesh(800); P3.peltRoll(m, it.col, it.big); return m; }) };
-    if (it.kind === 'npc') { const L = humanLook(it.look || {}, {}); return { mesh: meshFor('h|' + JSON.stringify(L), () => buildHuman(L)), sk: HUMAN_SK, pose: style === 'lie' ? POSE.lie() : POSE.slung(f) }; }
+    if (it.kind === 'pelt') { const w = G.remWorn(it), col = w ? D3.rotHide(it.col, w) : it.col; return { mesh: meshFor('pelt|' + col + '|' + (it.big ? 1 : 0), () => { const m = new Mesh(800); P3.peltRoll(m, col, it.big); return m; }) }; }
+    if (it.kind === 'npc') { const L = humanLook(it.look || {}, {}), rs = it.dead && it.rot ? Math.min(2, G.rotStage(it)) : 0; if (rs) L.rot = rs; return { mesh: meshFor('h|' + JSON.stringify(L), () => buildHuman(L)), sk: HUMAN_SK, pose: style === 'lie' ? POSE.lie() : POSE.slung(f) }; }
     const am = animalMesh(it);
     return { mesh: am.mesh, sk: am.sk, pose: style === 'hang' ? hangRig(am.d).pose : {} };
   }
@@ -1035,6 +1036,12 @@
     }
   }
   /* yere düşen silah: sahibinin elinden savrulur, seker, yan yatar (js/physics3d.js Body) */
+  // yerde kalan silah paslanır: ağın köşe renkleri pasa döner
+  function rusty(m, k) {
+    if (!k) return m; const R = [116, 66, 38], q = k > 1 ? 0.8 : 0.42, U = m.u8;
+    for (let i = 0; i < m.count; i++) { const o = i * 32 + 24, j = q * (0.7 + 0.3 * ((i * 37 % 17) / 17)); for (let c = 0; c < 3; c++) U[o + c] += (R[c] - U[o + c]) * j; }
+    return m;
+  }
   function gunDrop3D(K, e, X, h, Z, t) {
     let b = e._b;
     if (!b) {
@@ -1044,7 +1051,7 @@
       Phys.hide(e, '_b', b);
     }
     if (!b.sleep && b.f !== Phys.S.f) { b.f = Phys.S.f; b.step(Phys.S.dt); e.x = b.p[0]; e.y = b.p[2]; }
-    const fire = ['long', 'pistol'].includes((WEAPONS[e.w] || {}).kind), mesh = meshFor((fire ? 'firearm|' : 'gear|') + e.w, () => fire ? firearm(e.w) : D3.buildEquipment(e.w, false, false)), B = K.bones();
+    const fire = ['long', 'pistol'].includes((WEAPONS[e.w] || {}).kind), worn = G.remWorn(e), mesh = meshFor((fire ? 'firearm|' : 'gear|') + e.w + (worn ? '|pas' + worn : ''), () => rusty(fire ? firearm(e.w) : D3.buildEquipment(e.w, false, false), worn)), B = K.bones();
     B.set(b.B.subarray(0, 16), 0); B[12] -= K.sc.OX; B[14] -= K.sc.OZ;
     if (mesh.boneMask > 1) for (let i = 1; i < 8; i++) B.copyWithin(i * 16, 0, 16);
     K.next(); K.out.push({ mesh, bones: B });
@@ -1210,6 +1217,7 @@
         if (gun && P.W.kind === 'pistol') L.gun = false;
         const fishing = c.e === P && st.hold === 'rod' && g.fishing;
         if (fishing) L.rod = false; // dynamic rod replaces the rigid NPC prop
+        const rotS = c.e && c.e.dead && c.e.rot && c.e !== P ? g.rotStage(c.e) : 0; if (rotS) L.rot = rotS;   // js/remains.js
         const key = liveKey(c.e, L);
         const mesh = meshFor(key, () => buildHuman(L, true), c.e !== P);
         if (!mesh || (c.e && c.e !== P && skipH.has(c.e))) continue;
@@ -1577,7 +1585,8 @@
       } else if (c.k === 'horse') {
         const st = c.st, L = c.look || {};
         const HL = { col: L.col || '#7a5434', mane: L.mane || '#1a1410', blaze: !!L.blaze, saddle: !!st.saddle, bags: !!st.bags, blanket: L.blanket || L.rug || '#8a2a20' };
-        const mesh = meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL), !!c.e && c.e !== P.riding && c.e !== g.horse);
+        const hs = st.dead && c.e && c.e.rot && c.e !== g.horse ? g.rotStage(c.e) : 0; if (hs) { HL.col = D3.rotHide(HL.col, Math.min(2, hs)); if (hs >= 2) HL.bags = false; }
+        const mesh = hs >= 3 ? meshFor('bones|horse|' + hs + L.col, () => D3.carcassBones(ANIMALS.whorse, 'whorse', true, hs, HORSE_SK, L.col || '#7a5434')) : meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL), !!c.e && c.e !== P.riding && c.e !== g.horse);
         if (!mesh) { skipH.add(c.e); continue; }
         const ph = ((c.e && c.e.id) || 0) * 2.3;
         let pose, root, horseMotion, tilt = null;
@@ -1617,8 +1626,9 @@
         if (!a.dead && !a.bound) ang = m.ang;
         if (d.shape === 'horse') {
           // yabani at: at modeli, eyersiz
-          const HL = { col: a.skinned ? '#9a3a2a' : a.look?.col || d.col, mane: d.col2 || '#2a1c14', blaze: false, saddle: false, bags: false, blanket: '#8a2a20' };
-          const mesh = meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL), true);
+          const hs = a.dead && a.rot ? g.rotStage(a) : 0, hc = a.skinned ? '#9a3a2a' : a.look?.col || d.col;
+          const HL = { col: hs ? D3.rotHide(hc, Math.min(2, hs)) : hc, mane: d.col2 || '#2a1c14', blaze: false, saddle: false, bags: false, blanket: '#8a2a20' };
+          const mesh = hs >= 3 ? meshFor('bones|horse|' + hs + hc, () => D3.carcassBones(d, a.type, true, hs, HORSE_SK, hc)) : meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL), true);
           if (!mesh) continue;
           const tip = Phys.topple(a, true), ta = tip ? tip.a : Math.PI / 2, tk = Math.sin(ta);
           const pose = tip ? fallenPose(tip) : animalPose(a, t, swim, m, HORSE_SK);
@@ -1668,6 +1678,7 @@
       } else if (c.k === 'grave') { grave3D(K, c.e, X, terrainZ, Z);
       } else if (c.k === 'gun') { gunDrop3D(K, c.e, X, fz(wx, wy), Z, t);
       } else if (c.k === 'tale') {
+        if (c.e.rem1 === 'stain') continue;   // zemin izinde (js/remains.js remGround)
         const mesh = meshFor('tale|' + c.e.type + '|' + (c.e.n || 0), () => { const m = new Mesh(3000); c.e.build3(m, D3); return m; }), B = bones();
         B.set(M4.mul(M4.translate(X, fz(wx, wy) + (c.e.z || 0), Z), M4.rotY(-(c.e.ang || 0))), 0); next(); out.push({ mesh, bones: B });
       } else if (c.k === 'campsite') {
@@ -1795,6 +1806,13 @@
       const root = M4.mul(M4.translate(q.x - sc.OX, W.groundZ(q.x, q.y + 36) + 60 + 0.4 * Math.sin(q.ph), q.y + 36 - sc.OZ), M4.rotY(-Math.atan2(q.vy, q.vx)));
       skelPose(D3.flightSkel, D3.flightPose(q.ph), root, B); next();
       out.push({ mesh, bones: B });
+    }
+    // leşin üstündeki akbabalar (js/remains.js vultTick)
+    for (const v of g._vult || []) {
+      if (!near(v.x, v.y, 120)) continue; const z = W.groundZ(v.x, v.y), B = bones(), k = 1.25;
+      if (v.land) { const pk = Math.max(0, Math.sin(t * 1.9 + v.id)) ** 3; skelPose(D3.VULT_SK, { 0: [0, 0, 0], 1: [0, 0.5 * Math.sin(t * 0.7 + v.id) * (1 - pk), -1.35 * pk] }, M4.mul(M4.translate(v.x - sc.OX, z, v.y - sc.OZ), M4.mul(M4.rotY(-v.ang), M4.scale(1.1, 1.1, 1.1))), B); next(); out.push({ mesh: meshFor('vult|1', () => D3.vultMesh(true)), bones: B }); continue; }
+      const glide = v.h > 66 && !v.up ? 0.22 : 1, fp = D3.flightPose(v.ph), p2 = {}; for (const i in fp) p2[i] = i === 't' ? fp[i] : fp[i].map(q => q * glide + 0); if (glide < 1) { p2[1] = [0.16, 0, 0]; p2[2] = [-0.16, 0, 0]; }
+      skelPose(D3.flightSkel, p2, M4.mul(M4.translate(v.x - sc.OX, z + v.h, v.y - sc.OZ), M4.mul(M4.rotY(-v.ang), M4.mul(M4.rotX(glide < 1 ? 0.22 : 0), M4.scale(k * 1.35, k * 1.35, k * 1.35)))), B); next(); out.push({ mesh: meshFor('vult|0', () => D3.vultMesh(false)), bones: B });
     }
     // yuvarlanan çalılar (kurak yerde rüzgârla gelir)
     for (const q of (g.amb && g.amb.tumbles) || []) {
@@ -2573,6 +2591,7 @@
   function juiceHigh3D(c) { if (G.antics.fish) Antics.drawFish(c, G.antics.fish, w2s); }
   // ateş böcekleri (iki tür): yerden biraz yukarıda
   function flies3D(c, mx, my, VR) {
+    c.globalCompositeOperation = 'source-over'; c.fillStyle = 'rgba(16,12,10,0.8)'; G.remFlies((x, y, h) => { if (!inV(x, y, mx, my, VR)) return; const s = w2s(x, y, h + fz(x, y)); c.fillRect(s[0] - 0.5, s[1] - 0.5, 1, 1); });   // leşin sinekleri
     c.globalCompositeOperation = 'lighter';
     for (const q of G.amb.flies) {
       const a = Math.max(0, Math.sin(q.t * 3 + q.life)) * Math.min(1, q.life - q.t);
@@ -2615,16 +2634,18 @@
     // kez yükleniyordu: şimdi çizilecek iz yoksa hiç (boş doku kalır), yalnız sönen izler varken saniyede 4, yeni iz düşünce
     // ya da kıpırdayan halka ve yağmur varken saniyede 15 kez
     const J = Juice, wet = J.wet > 0.02 && !g.insideB;
-    const busy = Ruts.list.length || FX.tracks.length || FX.snowTracks.length || FX.ripples.length || (J.decals && J.decals.length) || wet;
-    const sig = ((FX.tracks.length * 31 + FX.snowTracks.length) * 31 + ((J.decals && J.decals.length) || 0)) * 31 + Ruts.v;
+    const RS = g.remStains(), rs = RS.length ? g.remSig(RS) + 1 : 0;   // kan, çürüme ve ocak lekeleri: durağan
+    const live = Ruts.list.length || FX.tracks.length || FX.snowTracks.length || FX.ripples.length || (J.decals && J.decals.length) || wet, busy = live || rs;
+    const sig = ((FX.tracks.length * 31 + FX.snowTracks.length) * 31 + ((J.decals && J.decals.length) || 0)) * 31 + Ruts.v + rs * 0.5;
     const anim = FX.ripples.length > 0 || (wet && ((g.envCache && g.envCache.rain) || 0) > 0.2);
     const moved = x0 !== DEC.x0 || y0 !== DEC.y0, age = now - DEC.t;
     if (!busy && DEC.empty) return [x0 - sc.OX, y0 - sc.OZ, N, N];   // boş doku: kamera kaysa da boş
+    if (!moved && !live && DEC.live === false && sig === DEC.sig) return [x0 - sc.OX, y0 - sc.OZ, N, N];   // yalnız durağan leke var: yeniden yüklenmez
     if (!moved && (age < 66 * slow || (age < 250 * slow && !anim && sig === DEC.sig && busy))) return [x0 - sc.OX, y0 - sc.OZ, N, N];
     // telefonda (yavaş işlemci: bir yenileme ~10-20 ms) at ya da araba iz bırakırken saniyede en çok 4 kez; kare taşmasın. Tuval
     // görünenden her yana 64 birim geniş: arada eski yerinde kalması görünmez
     if (Touch.on && !anim && age < 240 && DEC.x0 === DEC.x0 && Math.max(Math.abs(x0 - DEC.x0), Math.abs(y0 - DEC.y0)) <= 64) return [DEC.x0 - sc.OX, DEC.y0 - sc.OZ, N, N];
-    DEC.t = now; DEC.x0 = x0; DEC.y0 = y0; DEC.sig = sig; DEC.empty = !busy;
+    DEC.t = now; DEC.x0 = x0; DEC.y0 = y0; DEC.sig = sig; DEC.empty = !busy; DEC.live = !!live;
     const c = DEC.ctx, C = g.cam, sv = [C.ox, C.oy, g.vw, g.vh];
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, N, N);
     c.setTransform(1, 0, 0, 1, -x0, -y0);

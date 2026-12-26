@@ -684,7 +684,8 @@ const Juice = {
         h.vz -= 200 * dt; h.z += h.vz * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += h.vr * dt;
         if (h.z <= 0) { h.z = 0; if (h.vz < -25) { h.vz = -h.vz * 0.3; h.vx *= 0.55; h.vy *= 0.55; h.vr *= 0.5; } else { h.vz = 0; h.vx = 0; h.vy = 0; h.vr = 0; } }
       }
-      if (h.age > 900 || Math.abs(h.x - P.x) > 1600 || Math.abs(h.y - P.y) > 1600) this.hats.splice(i, 1);
+      if (h.rd === undefined) h.rd = G.clock;
+      if (G.clock - h.rd > 5 * 1440 || Math.abs(h.x - P.x) > 1100 || Math.abs(h.y - P.y) > 1100) { G.remHat(h); this.hats.splice(i, 1); }   // uzakta da yerinde kalır (js/remains.js)
     }
     // güneşin açısı: sabah gölgeler batıya uzun, öğlen kısa, akşam doğuya
     const hr = G.hour, dl = G.daylight;
@@ -778,6 +779,7 @@ const Juice = {
         if (rain > 0.2 && Math.sin(t * 7 + h * 400) > 0.93) { ctx.strokeStyle = `rgba(200,220,235,${a * 0.6})`; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.ellipse(cx + (h * 97 % 1) * rx - rx / 2, cy, 1.5, 0.8, 0, 0, TAU); ctx.stroke(); }
       }
     }
+    if (this.hats3D) G.remGround(ctx, x0, y0, x1, y1);   // kan ve ocak izi (js/remains.js)
     // dinamit yanık izleri
     for (const d of this.decals) {
       if (d.x < x0 - 30 || d.x > x1 + 30 || d.y < y0 - 30 || d.y > y1 + 30) continue;

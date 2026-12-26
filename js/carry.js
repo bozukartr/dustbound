@@ -44,7 +44,9 @@ const CarrySystems = {
     if (P.rope === e) P.rope = null;
     const i = this.ents.indexOf(e);
     if (i >= 0) this.ents.splice(i, 1);
-    P.carry = e; P.crouch = false; e.die = null;
+    P.carry = e; P.crouch = false; e.die = null; e.pose = null;
+    if (e.dead && e.bl && e.kind !== 'pelt' && this.rotStage(e) < 3 && (e.deadT || 0) > 4) this.remMarkAt('stain', e.x, e.y, e.kind === 'npc' ? 7 : clamp(e.def.len * 0.5, 3, 11));   // kaldırılan ölünün altındaki kan
+    if (e.dead && this.rotStage(e) === 2) { P.clean = Math.max(0, P.clean - 25); UI.feed(Tr('Koku üstüne sindi.'), 'warn'); }
     Juice.lift(P, e);   // eğilip kaldırır, omzuna alır (js/juice.js)
     Audio_.play(e.kind === 'crate' ? 'crate' : 'cloth', { vol: 0.7, rate: 1.1 }) || Audio_.thud(0.25);
     this.hintOnce('carry', Tr`${Input.glyph('interact')} ile yere bırak. Atının yanındayken eyere yükle.`, 10);
@@ -328,12 +330,12 @@ const CarrySystems = {
 
   /* ---------------- av satışı ---------------- */
   loadValue(e, shop) {
-    if (e.kind === 'pelt') return this.sellPrice(e.id, shop) * e.q;
+    if (e.kind === 'pelt') return this.sellPrice(e.id, shop) * e.q * [1, 0.5, 0][this.remWorn(e)];   // yerde kalıp bozulan post (js/remains.js)
     if (e.kind === 'animal') {
-      const d = e.def; let v = 0;
-      if (d.pelt) v += this.sellPrice(d.pelt[0], shop) * d.pelt[1];
-      if (d.meat) v += this.sellPrice(d.meat[0], shop) * d.meat[1];
-      return v * 1.1;   // bütün leş, parça parça satmaktan biraz iyi
+      const d = e.def, s = e.dead ? this.rotStage(e) : 0; let v = 0;   // beklemiş leşin eti, çürüyenin postu para etmez
+      if (d.pelt && s < 2) v += this.sellPrice(d.pelt[0], shop) * d.pelt[1];
+      if (d.meat && s < 1) v += this.sellPrice(d.meat[0], shop) * d.meat[1];
+      return v * (s ? 0.7 : 1.1);   // bütün leş, parça parça satmaktan biraz iyi
     }
     return 0;
   },
@@ -417,9 +419,12 @@ const CarrySystems = {
       add(e.x, e.y, Tr`${e.def.n} (bağlı)`, [{ n: Tr('Kes'), hold: 0.8, kneel: 'work', fn: () => e.hurt(9999, 'player', 'knife') }, { n: Tr('Serbest Bırak'), hold: 0.6, kneel: 'work', fn: () => e.freeUp() }], 2, lift());
       return true;
     }
+    if ((e.kind === 'animal' || e.kind === 'horse' && e !== this.horse) && e.dead && this.rotStage(e) > (e.skinned || e.kind === 'horse' ? 0 : 1)) {   // çürümüş leş, kemik (js/remains.js)
+      const L = this.remActs(e); add(e.x, e.y, this.remName(e), L); return true;
+    }
     if (e.kind === 'animal' && e.dead && !e.skinned) {
       const acts = [{ n: Tr('Derisini Yüz'), hold: 1.3, kneel: 'work', fn: () => this.skin(e) }];
-      add(e.x, e.y, e.def.n + Tr(' Leşi'), acts, 0, lift());
+      add(e.x, e.y, this.remName(e), acts, 0, lift());
       return true;
     }
     if (e.kind !== 'npc') return false;
@@ -427,11 +432,13 @@ const CarrySystems = {
     // hikâyenin yaralısı (ör. Tuzakçı'nın babası): bağlanmaz, soyulmaz; omuza alınır, eyere yüklenir
     // Kızıl Jack: tapuyu üstünden alma eylemi öbür seçeneklerin başına eklenir
     if (e.dead) {
-      if (!e.looted) add(e.x, e.y, e.name, [{ n: Tr('Cesedi Ara'), hold: ActorMotion.lootDuration, kneel: 'loot', check: () => e.dead && !e.looted && !e.remove, fn: () => this.lootBody(e) }], 0, take);
+      const bone = this.rotStage(e) > 2, nm = this.remName(e);
+      if (!e.looted) add(e.x, e.y, nm, [{ n: Tr('Cesedi Ara'), hold: ActorMotion.lootDuration, kneel: 'loot', check: () => e.dead && !e.looted && !e.remove, fn: () => this.lootBody(e) }], 0, bone ? null : take);
       else {
-        const acts = [take];
+        const acts = bone ? [] : [take];
         if (P.has('shovel')) acts.push({ n: Tr('Göm'), hold: 0.6, nofade: true, fn: () => this.buryBody(e) });   // çukuru kazar, indirir, kapatır (js/groundwork.js)
-        add(e.x, e.y, e.name, acts);
+        if (this.rotStage(e)) acts.push(...this.remActs(e));
+        if (acts.length) add(e.x, e.y, nm, acts);
       }
       return true;
     }
@@ -493,19 +500,19 @@ const CarrySystems = {
   /* ---------------- kayıt ---------------- */
   serCarry(e) {
     if (e.kind === 'crate') return { k: 'crate', g: e.g };
-    if (e.kind === 'pelt') return { k: 'pelt', id: e.id, q: e.q };
-    if (e.kind === 'animal') return { k: 'animal', type: e.type, male: e.male, look: e.look, legend: e.legend || undefined, live: e.dead ? undefined : 1, tieT: e.dead ? undefined : e.tieT };
-    return { k: 'npc', role: e.role, name: e.name, look: e.look, dead: e.dead, state: e.state, tieT: e.tieT, money: e.money, weapon: e.weapon, looted: e.looted, bountyId: e.bountyId || null, quest: e.quest || null, evidence: !!e.evidence, hostile: e.hostile, assaulted: !!e.assaulted };
+    if (e.kind === 'pelt') return { k: 'pelt', id: e.id, q: e.q, rd: this.remWorn(e) ? e.rd : undefined };
+    if (e.kind === 'animal') return { k: 'animal', type: e.type, male: e.male, look: e.look, legend: e.legend || undefined, live: e.dead ? undefined : 1, tieT: e.dead ? undefined : e.tieT, ...(e.dead ? this.remMark(e) : {}) };
+    return { k: 'npc', role: e.role, name: e.name, look: e.look, dead: e.dead, state: e.state, tieT: e.tieT, money: e.money, weapon: e.weapon, looted: e.looted, bountyId: e.bountyId || null, quest: e.quest || null, evidence: !!e.evidence, hostile: e.hostile, assaulted: !!e.assaulted, ...(e.dead ? this.remMark(e) : {}) };
   },
   deserCarry(d) {
     if (d.k === 'crate') return new Crate(0, 0, d.g);
-    if (d.k === 'pelt') return new Pelt(0, 0, d.id, d.q || 1);
-    if (d.k === 'animal') { const a = new Animal(0, 0, d.type); a.dead = true; a.state = 'dead'; a.hp = 0; a.male = d.male; if (d.look) a.look = d.look; if (d.legend && LEGENDS[d.legend]) { this.legendApply(a, d.legend); a.keep = true; } if (d.live) { a.dead = false; a.state = 'tied'; a.hp = a.maxHp; a.tieT = d.tieT || 120; } return a; }
+    if (d.k === 'pelt') { const e = new Pelt(0, 0, d.id, d.q || 1); if (d.rd !== undefined) e.rd = d.rd; return e; }
+    if (d.k === 'animal') { const a = new Animal(0, 0, d.type); a.dead = true; a.state = 'dead'; a.hp = 0; a.male = d.male; if (d.look) a.look = d.look; if (d.legend && LEGENDS[d.legend]) { this.legendApply(a, d.legend); a.keep = true; } if (d.live) { a.dead = false; a.state = 'tied'; a.hp = a.maxHp; a.tieT = d.tieT || 120; } this.remMark(d, a); return a; }
     const n = new NPC(0, 0, d.role, { name: d.name, look: d.look, hostile: d.hostile, weapon: d.weapon, money: d.money });
     n.looted = d.looted; n.evidence = d.evidence; n.assaulted = d.assaulted;
     if (d.bountyId) { n.bountyId = d.bountyId; n.keep = true; }
     if (d.quest) { n.quest = d.quest; n.keep = true; }
-    if (d.dead) { n.dead = true; n.hp = 0; n.state = 'dead'; } else { n.state = 'tied'; n.tieT = d.tieT || 120; n.hp = Math.max(1, n.maxHp * 0.3); }
+    if (d.dead) { n.dead = true; n.hp = 0; n.state = 'dead'; this.remMark(d, n); } else { n.state = 'tied'; n.tieT = d.tieT || 120; n.hp = Math.max(1, n.maxHp * 0.3); }
     if (d.quest === 'ward' && !d.dead) { n.state = 'downed'; n.downT = 9999; }   // hikâyenin yaralısı bağlı değil, baygın
     return n;
   },

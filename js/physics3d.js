@@ -284,6 +284,7 @@ const Phys = (() => {
     if (!S.on || !st || e.held) { if (r) drop(e); return null; }
     if (r && (Math.abs(e.x - r.sx) > 90 || Math.abs(e.y - r.sz) > 90)) { drop(e); r = null; }   // taşındı ya da ışınlandı
     if (st === 'rise') return r || null;
+    if (!r && e.pose && st === 'lie' && e.dead) return lay(e);   // geride bırakıldığı duruşta (js/remains.js)
     if (!r) {
       const L = e._b3;
       if (!L || S.t - L.t > 0.25 || L.bound || (S.act || 0) >= (mobile() ? 2 : 5)) return null;
@@ -304,6 +305,20 @@ const Phys = (() => {
       e.kb = null;
     }
     return r;
+  }
+  /* yerde duran ölünün duruşu: noktalar yerine göre, onda bir piksel (js/remains.js kaydeder) */
+  function poseOf(e) {
+    const r = e._rag; if (!r || !r.p || (!r.rest && r.t < 0.5)) return e.pose || null;
+    const p = r.p, x = r.rest ? r.rx : e.x, z = r.rest ? r.rz : e.y, f = floorAt(x, z), o = [];
+    for (let i = 0; i < NP; i++) o.push(Math.round((p[i * 3] - x) * 10), Math.round(cl(p[i * 3 + 1] - f, -20, 14) * 10), Math.round((p[i * 3 + 2] - z) * 10));
+    return o.every(v => Math.abs(v) < 400) ? o : e.pose || null;
+  }
+  function lay(e) {
+    const q = e.pose, r = Object.create(Rag.prototype), f = floorAt(e.x, e.y), p = new Float64Array(NP * 3); if (!Array.isArray(q) || q.length !== NP * 3) { e.pose = null; return null; }
+    for (let i = 0; i < NP; i++) { p[i * 3] = e.x + q[i * 3] / 10; p[i * 3 + 1] = f + q[i * 3 + 1] / 10; p[i * 3 + 2] = e.y + q[i * 3 + 2] / 10; }
+    Object.assign(r, { e, p, v: new Float64Array(NP * 3), g: new Float64Array(NP), wet: new Float64Array(NP), t: 9, still: 1, tone: 0, steer: null, first: 0x7fff, splashed: true, sx: e.x, sz: e.y, soft: true, a0: e.ang });
+    r.mus = MUS.map(([a, b]) => Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]));
+    hide(e, '_rag', r); S.rags.add(r); r.freeze(); return r;
   }
   /* Kalkarken: ilk üçte birde bez bebeğin duruşundan canlandırmanınkine karışır */
   const qa = new Float64Array(4), qb = new Float64Array(4);
@@ -1176,7 +1191,7 @@ const Phys = (() => {
     for (const r of S.rags) {
       const e = r.e;
       if (e._rag !== r || e.remove) { S.rags.delete(r); continue; }
-      if (r.rest) { if (!near(e.x, e.y, 200)) { S.rags.delete(r); e._rag = null; } continue; }
+      if (r.rest) { if (!near(e.x, e.y, 200)) { if (e.dead) e.pose = poseOf(e); S.rags.delete(r); e._rag = null; } continue; }
       S.act++;
       const x0 = r.p[0], z0 = r.p[2];
       r.step(d);
@@ -1214,7 +1229,7 @@ const Phys = (() => {
     }
     return n;
   }
-  const api = { S, spring, begin, draw, pack, keep, person, riseMix, topple, chunk, debris, bit, dust, dirt, splash, rings, fireball, leaves, soil, hoof, wade, chips, shed, timberHit, cloth, Cloth, susp, onRoad, drop, mixBones, Rag, Body, Limp, limp, GRAV, ease, hide,
+  const api = { S, spring, begin, draw, pack, keep, person, poseOf, riseMix, topple, chunk, debris, bit, dust, dirt, splash, rings, fireball, leaves, soil, hoof, wade, chips, shed, timberHit, cloth, Cloth, susp, onRoad, drop, mixBones, Rag, Body, Limp, limp, GRAV, ease, hide,
     get on() { return !!S.on && G.settings.gfx === 2; }, off() { S.on = false; } };
   return api;
 })();

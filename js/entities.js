@@ -651,7 +651,7 @@ class Player extends Ent {
     if (h.dead || this.mountAnim) return;
     if (this.carry && h.motor) { UI.feed(Tr('Omzundaki yükle direksiyona geçemezsin. Önce yükü bırak.'), 'warn'); return; }
     if (this.carry && !(h.kind === 'wagon' ? G.stowOnWagon(h) : G.stowOnHorse(h))) return;
-    this.riding = h; h.rider = this; h.state = 'idle';
+    this.riding = h; h.rider = this; h.state = 'idle'; if (h.kind === 'horse' && h !== G.horse) h.wasRid = 1;   // bırakırsan bir süre oralarda otlar (js/remains.js)
     this.crouch = false; h.spd *= 0.3; h.back = false;
     // otomobilde yön gövdeye oturur (yolda sürüklenen gövdenin açısı ön noktanınkinden biraz farklı olabilir)
     if (h.motor && h.bx !== undefined) { h.ang = h.bang; h.x = h.bx + Math.cos(h.bang) * CAR_DIM.l; h.y = h.by + Math.sin(h.bang) * CAR_DIM.l; }
@@ -1770,6 +1770,7 @@ class Animal extends Ent {
     this.phase += dt * (2 + this.spd * 0.18);
   }
   draw(ctx) {
+    if (this.dead && this.rot > 3 && !G._capture3D && G.rotStage(this) > 2) { G.remDraw2(ctx, this); return; }   // kemik (js/remains.js)
     Spr.animal(ctx, this);
     // boynundaki ilmek, bağlıysa arka bacaklarında da ip: 2B'de enine şerit; 3B'de kemiğe bağlı model (js/view3d.js)
     if (this.bound && !this.dead && !(typeof D3 !== 'undefined' && D3.on3D && D3.on3D())) Rope.neck2D(ctx, this);
@@ -2299,6 +2300,7 @@ class NPC extends Ent {
       Spr.human(ctx, this.x + fx, this.y + fy, this.ang + fa, this.look, { riding: true, mount: this, aim: !rl && this.hostile && (this.isLaw || !!this.aggro), wk: this.weapon ? WEAPONS[this.weapon].kind : null, reload: rl });
       return;
     }
+    if (this.dead && this.rot > 3 && !G._capture3D && G.rotStage(this) > 2) { G.remDraw2(ctx, this); return; }
     if (this.low && !this.dead && !this.bound) { Spr.human(ctx, this.x, this.y, this.ang, this.look, LowPose.st(this)); return; }   // dua, zar, kilit, arama (js/lowpose.js)
     if (this.feud?.st === 'loot' && this.feud.searchT && !this.dead && !this.bound) {
       Spr.human(ctx, this.x, this.y, this.ang, this.look, GroundMotion.search(this));
@@ -2676,9 +2678,9 @@ class Pelt extends Ent {
     this.col = L ? L.def.col : src ? src.col : '#8a6a4a';
     if (L) this.keep = true;   // efsanevi post uzakta bırakılsa da kaybolmaz
   }
-  get name() { return this.q > 1 ? Tr`Kusursuz ${ITEMS[this.id].n}` : ITEMS[this.id].n; }
+  get name() { const w = G.remWorn(this); if (w) return Tr`${ITEMS[this.id].n} · ${w > 1 ? Tr('çürümüş') : Tr('bozuluyor')}`; return this.q > 1 ? Tr`Kusursuz ${ITEMS[this.id].n}` : ITEMS[this.id].n; }
   update(dt) { this.age += dt; }
-  draw(ctx) { Spr.pelt(ctx, this.x, this.y, this.ang, this.col, this.big); }
+  draw(ctx) { const w = G.remWorn(this); Spr.pelt(ctx, this.x, this.y, this.ang, w ? D3.rotHide(this.col, w) : this.col, this.big); }
 }
 
 /* ---------------- Yere düşen silah ----------------
@@ -2689,7 +2691,7 @@ class GunDrop extends Ent {
     super(x, y);
     this.kind = 'gun'; this.w = w; this.n = n; this.r = 0; this.ang = rnd(-Math.PI, Math.PI); this.age = 0;
   }
-  get name() { return WEAPONS[this.w].n; }
+  get name() { const w = G.remWorn(this); return w ? Tr`${WEAPONS[this.w].n} · ${w > 1 ? Tr('çürük') : Tr('paslı')}` : WEAPONS[this.w].n; }
   update(dt) { this.age += dt; }
   draw(ctx) { Spr.gunDrop(ctx, this.x, this.y, this.ang, this.w, this.age); }
 }

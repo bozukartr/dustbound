@@ -1519,6 +1519,7 @@ const GameSystems = {
     this.qEvent('blast', { x, y, owner });
   },
   noise(x, y, r, type) {
+    if (type === 'gun') this._bangT = this.t;   // leşteki akbabalar ürker (js/remains.js)
     if (type === 'gun') this.townNote(x, y, 'gunfire');
     this.lastNoise = { x, y, t: this.t, type };   // tanıklar: yakın silah sesi başı çevirir (js/npcsense.js)
     Reflex.sound(x, y, r, type);   // duyan irkilir (js/reflex.js)
@@ -1725,7 +1726,7 @@ const GameSystems = {
       if (this.stable.length > 3) this.stable.shift();
       old.remove = true;
       if (!silent) UI.feed(Tr`${old.name} ahıra gönderildi.`);
-    } else if (this.horse && this.horse.dead) this.horse.remove = true;
+    } else if (this.horse && this.horse.dead) { const o = this.horse; if (o.load && o.load.length) this.dropHorseLoad(o); o.owner = 'npc'; o.rot = 0; o.rotC = o.rd = this.clock; }   // ölen atın düştüğü yerde kalır (js/remains.js)
     h.owner = 'player'; h.saddle = true; h.hitch = false;
     // artık kasabanın, çiftliğin ya da kampın malı değil: oradan uzaklaşınca onlarla birlikte silinmez
     delete h.town; delete h.poi; delete h.camp; h.remove = false;
@@ -1958,17 +1959,15 @@ const GameSystems = {
     this.memorialTick();
     const P = this.player, W = this.world;
     const ents = this.ents;
-    const fair = this._fairS, mine = (e) => e === this.horse || e === P.riding || e.owner === 'player' || (fair && (e.race || e.cer) && (fair.rid.includes(e) || fair.ppl.includes(e)));   // oyuncununki ya da üstünde olduğu: bölge kapanınca silinmez
-    // uzaktakileri temizle
-    this.graveSweep();
+    const fair = this._fairS, mine = (e) => (e.dead && this.remCan(e)) || this.remThing(e) || e === this.horse || e === P.riding || e.owner === 'player' || (fair && (e.race || e.cer) && (fair.rid.includes(e) || fair.ppl.includes(e)));   // oyuncununki ya da üstünde olduğu: bölge kapanınca silinmez
+    // uzaktakileri temizle; ölüler silinmez, yerinde kalır (js/remains.js)
+    this.remTick(); this.graveSweep();
     for (const e of ents) {
       const d = dist(e.x, e.y, P.x, P.y);
       if (mine(e) || e.kind === 'camp' || e.keep) continue;
       if (e.kind === 'animal' && (d > 1200 || (e.dead && e.deadT > 200 && d > 500))) e.remove = true;
       if (e.kind === 'npc' && !e.town && d > 1400 && !e.bountyId) e.remove = true;
       if (e.kind === 'npc' && e.dead && e.deadT > 180 && d > 450 && !this.isBountyTarget(e)) e.remove = true;
-      if (e.kind === 'pelt' && d > 1600) e.remove = true;
-      if (e.kind === 'gun' && (d > 1600 || (e.age > 300 && d > 450))) e.remove = true;
       if (e.kind === 'horse' && e.owner !== 'player' && d > 1300 && !e.hitch && !(e.fav && this.fav.cur?.st)) e.remove = true;
     }
     // kasabalar
@@ -3080,16 +3079,16 @@ const GameSystems = {
   /* Yerdeki silahın eylemi: sende yoksa silahı al; varsa yalnızca şarjöründeki mermileri. Alınacak bir şey
      yoksa (sende olan boş ya da mermisiz silah) eylem yoktur, yakındaki cesedin eylemlerini kapatmaz. */
   gunPickAction(g) {
-    const W = WEAPONS[g.w];
+    const W = WEAPONS[g.w], worn = this.remWorn(g); if (worn > 1) return { n: Tr('İncele'), dip: true, fn: () => { UI.feed(Tr('Pas yemiş. Tetiği bile dönmüyor.'), 'warn'); } };   // js/remains.js
     if (!this.player.weapons.has(g.w)) return { n: Tr('Silahı Al'), dip: true, fn: () => this.pickGun(g) };
-    if (W.ammo && g.n > 0) return { n: Tr`Mermilerini Al (${g.n})`, dip: true, fn: () => this.pickGun(g) };
+    if (W.ammo && g.n > 0 && !worn) return { n: Tr`Mermilerini Al (${g.n})`, dip: true, fn: () => this.pickGun(g) };
     return null;
   },
   pickGun(g) {
     const P = this.player, W = WEAPONS[g.w];
     if (!P.weapons.has(g.w)) {
       P.giveWeapon(g.w);
-      if (W.clip) P.clip[g.w] = Math.min(W.clip, g.n || 0);   // şarjör, silah yere düştüğündeki kadar dolu
+      if (W.clip) P.clip[g.w] = this.remWorn(g) ? 0 : Math.min(W.clip, g.n || 0);   // şarjör, silah yere düştüğündeki kadar dolu; günlerce kalanın barutu nemlenmiş
       g.remove = true;
     } else {
       if (!W.ammo || !(g.n > 0)) return;
@@ -3103,8 +3102,8 @@ const GameSystems = {
   },
   skin(a) {
     if (a.legend && LEGENDS[a.legend]) { this.legendSkin(a); return; }   // efsanevi av: eşsiz post ve ganimet (js/legends.js); hikâyenin Yaşlı Kral'ı sıradan ayı postu verir
-    const P = this.player, d = a.def;
-    a.skinned = true;
+    const P = this.player, d = a.def, old = this.rotStage(a) > 0;   // bir gün beklemiş: eti yenmez, postu sıradan
+    a.skinned = true; if (old) { a.clean = false; UI.feed(Tr('Eti bozulmuş. Yalnız postunu aldın.'), 'warn'); }
     const lvl = this.skill('hunting');
     if (d.pelt) {
       let n = d.pelt[1];
@@ -3117,7 +3116,7 @@ const GameSystems = {
         else this.placeDown(pe, a.x + rnd(-6, 6), a.y + rnd(-6, 6));
       } else P.addItem(d.pelt[0], n);
     }
-    if (d.meat) {
+    if (d.meat && !old) {
       let n = d.meat[1] + (this.hasPerk('hunt1') && chance(0.5) ? 1 : 0);
       P.addItem(d.meat[0], n);
     }
@@ -3611,7 +3610,7 @@ const GameSystems = {
   packCamp() {
     const C = this.camp;
     if (!C) return;
-    C.remove = true; this.ents = this.ents.filter(e => e !== C); this.camp = null;
+    C.remove = true; this.ents = this.ents.filter(e => e !== C); this.camp = null; this.remMarkAt('ash', C.x, C.y, 6);   // sönmüş ocağın izi günlerce kalır (js/remains.js)
     Audio_.play('cloth', { vol: 1.2, rate: 0.85 }) || Audio_.thud(0.25);
     UI.feed(Tr('Kampı topladın.'));
   },

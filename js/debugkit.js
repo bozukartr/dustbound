@@ -128,6 +128,13 @@ const DebugKit = {
     if (L.length < 2) return Tr('Uygun kimse yok.'); if (k === 'fist') { G.plotFight(L[0], L[1]); return; } this.goHour(2); if (k === 'des') { const e = L[L.length - 1]; if (e.state === 'sleep') e.state = 'idle'; e.act3 = null; e.post.pl = { k: 'desert', st: 'bed', tm: 0 }; return; }
     const w = L.slice(0, 2); G.jail.plot = { d: G.day, n: G.plotNight(), w: w.map(e => e.post.rec.id), st: 'plan', kn: 1 }; G.plotGo(C, w);
   },
+  /* yanına bir ölü bırakır ya da yakındakileri yaşlandırır (js/remains.js) */
+  corpse(k) {
+    const P = G.player, near = () => G.ents.filter(e => G.remCan(e) && !e.remove && dist2(e.x, e.y, P.x, P.y) < 500 * 500);
+    if (k === 'age') { const L = near(); if (!L.length) return Tr('Yakında ölü yok.'); for (const e of L) { const s = G.rotStage(e); e.rot = s > 3 ? 0 : REM.STAGE[s] + 0.05; e.rd = G.clock - Math.round(e.rot * 1440); e.civil = false; } return ['ok', String(L.length)]; }
+    const pos = G.findSpawnPos(P.x, P.y, 26, 60) || [P.x + 30, P.y], e = k === 'npc' ? new NPC(pos[0], pos[1], 'bandit', { money: rnd(1, 6), look: randomLook(chance(0.5) ? 'm' : 'f') }) : k === 'horse' ? new Horse(pos[0], pos[1], 'morgan', { owner: 'npc' }) : new Animal(pos[0], pos[1], k);
+    e.ang = rnd(-3, 3); G.addEnt(e); if (k === 'horse') { e.dead = true; e.hp = 0; e.state = 'dead'; } else e.hurt(9999, 'npc', 'gun'); e.civil = false;
+  },
   /* yakındaki bir kasabalıya kendi kararıymış gibi bir iş yaptırır (js/npcdaily.js) */
   freeWill(k) {
     const P = G.player, L = G.ents.filter(e => G.wlFree(e) && !G.isKid(e) && dist2(e.x, e.y, P.x, P.y) < 600 * 600).sort((a, b) => dist2(a.x, a.y, P.x, P.y) - dist2(b.x, b.y, P.x, P.y)), e = L[0], o = L[1]; if (!e || (['row', 'dice', 'woo'].includes(k) && !o)) return Tr('Uygun kimse yok.');
@@ -222,6 +229,8 @@ const DebugKit = {
       ...A('town', Tr('Suç ve ceza'), [['crimeCop', Tr('Kanunu peşine sal'), () => { const C = G._ncS, c = C && G.ncCops(C, C.e.x, C.e.y, 2000)[0]; if (!c) return Tr('Sahne ya da kanun adamı yok.'); G.ncAlarm(C, c); }]]),
       { id: 'jailIn', t: 'town', s: Tr('Suç ve ceza'), n: Tr('Hücreye al'), b: Tr('Al'), k: 'pick', L: () => Object.keys(JAILK).map(q => [q, G.jailCrime(q)]), r: v => this.jail(v) },
       ...A('town', Tr('Suç ve ceza'), [['jailOut', Tr('Birini salıver'), () => this.jail('out')], ['jailMe', Tr('Hücreye gir / çık'), () => this.jail('me')]]),
+      { id: 'corpse', t: 'world', s: Tr('Geride kalanlar'), n: Tr('Ölü bırak'), b: Tr('Bırak'), k: 'pick', L: () => [['npc', Tr('İnsan')], ['horse', Tr('At')], ...['deer', 'elk', 'bison', 'cow', 'bear', 'wolf', 'boar', 'gator', 'rabbit', 'turkey', 'snake'].map(q => [q, ANIMALS[q].n])], r: v => this.corpse(v) },
+      ...A('world', Tr('Geride kalanlar'), [['corpseAge', Tr('Yakındaki ölüleri yaşlandır'), () => this.corpse('age')]]),
       ...A('world', Tr('Kale ve hapishane'), [['fortGo', Tr('Kaleye git'), () => this.cmp('fort', 'go'), c], ['fortPass', Tr('Ziyaret izni ver'), () => this.cmp('fort', 'pass')], ['fortAl', Tr('Alarm'), () => this.cmp('fort', 'al')], ['prGo', Tr('Hapishaneye git'), () => this.cmp('prison', 'go'), c], ['prRun', Tr('Firar başlat'), () => this.plot('run')], ['prFist', Tr('Avlu kavgası'), () => this.plot('fist')], ['fortRun', Tr('Kaçan er'), () => this.plot('des')], ['prMe', Tr('Mahkûm ol / çık'), () => { const m = G.jail.me; if (m && m.pl === 'prison') G.prisonOut(); else if (!m && !G.prisonIn(100, 8)) return Tr('Bu kayıtta kurulamadı.'); }]]),
       { id: 'reflex', t: 'town', s: Tr('Refleks'), n: Tr('Refleks'), b: Tr('Oynat'), k: 'pick', L: () => [['startle', Tr('İrkilme')], ['duck', Tr('Eğilme')], ['push', Tr('Sendeleme')], ['leap', Tr('Sıçrama')], ['brace', Tr('Yüzünü kapatma')], ['hands', Tr('Eller yukarı')], ['hit:torso', Tr('Vurulma: karın')], ['hit:leg', Tr('Vurulma: bacak')], ['hit:arm', Tr('Vurulma: kol')], ['hit:head', Tr('Vurulma: baş')]], r: v => this.reflex(v, true) },
 
@@ -240,6 +249,7 @@ const DebugKit = {
   /* son güncellemeler: [ad, gün, aletler] — en yenisi üstte. Yeni bir özellik eklenince buraya bir satır girer */
   NEWS() {
     return [
+      [Tr('Geride kalanlar'), '26.12', ['corpse', 'corpseAge']],
       [Tr('Hapishane ve kale planları'), '26.12', ['prRun', 'prFist', 'fortRun']],
       [Tr('Kasabalının aklı'), '26.12', ['free', 'minds', 'woes']],
       [Tr('Hapishane: Ironstone'), '26.12', ['prGo', 'prMe']],
