@@ -123,7 +123,7 @@ const LowPose = {
     const rolled = D.i === T.i && T.i >= 0, sum = D.f[0] + D.f[1], good = sum === 7 || sum === 11, bad = sum <= 3 || sum === 12, end = T.i >= 4, win = D.sum[L.side] >= D.sum[1 - L.side];
     const get = me && T.i < 4 ? E(u / 0.3) * (1 - E((u - 0.34) / 0.3)) : 0, shake = me && T.i < 4 ? E((u - 0.5) / 0.15) * (1 - E((u - 1.3) / 0.16)) : 0, cast = me && T.i < 4 ? E((u - 1.3) / 0.12) * (1 - E((u - 1.95) / 0.35)) : 0;
     const watch = T.i >= 0 && T.i < 4 ? E((u - 1.6) / 0.25) * (1 - E((u - 2.35) / 0.3)) : 0, tell = end ? 1 : me ? E((u - 2.3) / 0.16) * (1 - E((u - 2.75) / 0.15)) : 0;
-    const lean = 0.5 + 0.5 * get + 0.3 * cast + 0.14 * watch - 0.06 * shake + 0.012 * b, p = { t: {} };
+    const lean = 0.48 + 0.5 * get + 0.18 * cast + 0.1 * watch - 0.06 * shake + 0.012 * b, p = { t: {} };
     // sallarken bütün gövde hafifçe tempo tutar
     const beat = Math.sin(u * 21) * shake;
     p.t[1] = sm ? [-1.5 + 0.8 * get + 0.5 * cast, -5.0 + 0.1 * beat, 0] : [-0.4 + 0.5 * get, -4.0 + 0.07 * beat, 0];
