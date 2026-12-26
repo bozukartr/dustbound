@@ -674,6 +674,7 @@ const WEAPONS = {
   molotov:   { n: 'Molotof Kokteyli', slot: 7, item: 'molotov', dmg: 40, rate: 1.1, i: '🍾', throw: true },
   lasso:     { n: 'Kement', slot: 8, dmg: 0, rate: 0.9, range: 120, i: '➰', p: 1.5, lasso: true },
 };
+for (const w in WEAPONS) if (WEAPONS[w].item && ITEMS[WEAPONS[w].item]) ITEMS[WEAPONS[w].item].arm = 1;   // elde silah olan eşya: dinamit, molotof, meşale (çantada "Kuşan")
 const WHEEL_SLOTS = [
   { n: 'Silahsız', w: ['fists'] },
   { n: 'Yakın Dövüş', w: ['knife', 'torch'] },

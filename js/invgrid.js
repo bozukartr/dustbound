@@ -130,11 +130,11 @@ const BagGrid = {
   gridSide(it, rows, extra) { return this.itemSide(it, extra) + `<div class="ig-rows">${rows.map(([a, b, c]) => `<div${c ? ` class="${c}"` : ''}><span>${a}</span><b>${b}</b></div>`).join('')}</div>`; },
   useWord(I, worn) {
     const e = I.e || {};
-    if (I.c === 'food') return (e.thirst > 0 && !e.hunger) || e.drunk ? Tr('İç') : Tr('Ye');
+    if (I.arm) return Tr('Kuşan'); if (I.c === 'food') return (e.thirst > 0 && !e.hunger) || e.drunk ? Tr('İç') : Tr('Ye');
     if (I.c === 'clothing') return worn ? Tr('Çıkar') : I.mask || I.hat ? Tr('Tak') : Tr('Giy');
     return Tr('Kullan');
   },
-  bagUse(id, m) { if (ITEMS[id].c === 'tool') { this.pop(m); this.useTool(id); } else G.consume(id); },
+  bagUse(id, m) { if (WEAPONS[id] && WEAPONS[id].item) { this.pop(m); this.bagArm(id); } else if (ITEMS[id].c === 'tool') { this.pop(m); this.useTool(id); } else G.consume(id); },
   canteenItem(pane) {
     const P = G.player;
     return { pane, key: 'canteen', id: 'canteen', canteen: true, icon: Icons.item('canteen'), label: Tr('Matara'), n: `${P.canteen}/${CANTEEN_MAX}`, side: () => this.itemSide(ITEMS.canteen, Tr`Susuzluk +32`),
