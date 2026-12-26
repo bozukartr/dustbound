@@ -1911,6 +1911,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(PrisonSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(WillSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CrimeMind));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DailySystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(PlotSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CitySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcNav));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcMind));

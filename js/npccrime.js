@@ -332,7 +332,7 @@ const CrimeSystems = {
       }
       case 'sack': case 'home': case 'flee': {
         if (C.st === 'flee' && (C.thk = (C.thk === undefined ? 1.2 : C.thk) - dt) <= 0) { C.thk = rnd(2, 3.2); if (this.cmFlee(C, pd)) return true; }
-        const run = C.st === 'flee', H = C.who.res && !run ? C.who.res.home : null; if (!C.to || C.toR !== run) { C.toR = run; C.to = H ? [H.door.x, H.door.y + 6] : this.ncEdge(C.t, run ? e : null) || [e.x, e.y]; }
+        const run = C.st === 'flee', H = C.who.res && !run ? C.who.res.home : null; if (!C.to || C.toR !== run) { C.toR = run; C.to = H ? this.frontAt(H, 0, 6) : this.ncEdge(C.t, run ? e : null) || [e.x, e.y]; }
         if (C.st === 'home' && C.tm > 1.5) this.ncMask(C, false);
         // koşan yorulur; kanun adamı yakınsa bir çıkıştan ötekine kaçar
         const cop = run && C.alarm ? this.ents.find(o => o.nc && o.nc.r === 'cop' && o.nc.C === C && dist2(o.x, o.y, e.x, e.y) < 280 * 280) : null, r = go(C.to[0], C.to[1], run ? NC.RUN + (C.leg || (C.leg = rnd(-5, 9))) - clamp((C.tm - 5) * 2, 0, 24) : NC.WALK, 8);

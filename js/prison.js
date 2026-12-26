@@ -44,7 +44,7 @@ const PrisonSystems = {
   /* gündüz kapılar açık, gece kilitli */
   prisonDoors(C) {
     const b = this.cmpB(C, 'cellblock'), h = this.hour, open = h >= 6 && h < 20 && C.al < 2; if (!b) return; const L = this.prisonCells(b), W = this.world;
-    L.forEach((c, k) => { const p = C.doors && C.doors[k]; if (p) { p.jd.day = open; if (open) { p.jd.to = 1; p.jd.t = 0; } else if (!(p.jd.t > 0) && p.jd.to) { p.jd.to = 0; p.jd.shut = 1; } } const s = open ? 0 : 1; if (W.solid[c.i] !== s) { W.solid[c.i] = s; W.pathVer++; } });
+    L.forEach((c, k) => { const p = C.doors && C.doors[k]; if (p) { p.jd.day = open; if (open) { p.jd.to = 1; p.jd.t = 0; } else if (!(p.jd.t > 0) && p.jd.to) { p.jd.to = 0; p.jd.shut = 1; } } const s = open || (C.cells && C.cells.has(k)) ? 0 : 1; if (!s && !open && p) { p.jd.to = 1; p.jd.t = Math.max(p.jd.t || 0, 1.6); } if (W.solid[c.i] !== s) { W.solid[c.i] = s; W.pathVer++; } });
   },
   prisonOpen(C, k) { const p = C.doors && C.doors[k]; if (!p || p.jd.day) return; if (!p.jd.to) Audio_.play('door_open', { x: p.x, y: p.y, vol: 0.4, rate: 0.72 }); p.jd.to = 1; p.jd.t = Math.max(p.jd.t || 0, 0.8); },
 
@@ -80,11 +80,12 @@ const PrisonSystems = {
   },
 
   /* ---------------- günün düzeni ---------------- */
-  prisonAct(h) { return h < 6 || h >= 22 ? 'sleep' : h < 7 ? 'roll' : h < 11.5 || (h >= 15.5 && h < 18) ? 'work' : h < 13 || (h >= 18 && h < 19) ? 'mess' : h >= 20 ? 'cell' : 'yard'; },
+  prisonAct(h) { if (this.jail.str === this.day && h >= 7 && h < 11.5) return 'strike'; return h < 6 || h >= 22 ? 'sleep' : h < 7 ? 'roll' : h < 11.5 || (h >= 15.5 && h < 18) ? 'work' : h < 13 || (h >= 18 && h < 19) ? 'mess' : h >= 20 ? 'cell' : 'yard'; },
   prisonPlan(C, i, h, b = this.cmpB(C, 'cellblock')) {
     const A = this.prisonAct(h), at = (x, y) => [(C.X + x) * TS, (C.Y + y) * TS], cells = this.prisonCells(b), c = cells[(i >> 1) % 5], mk = (s, k, id) => Object.assign({}, s, { id: id + i, k, b, via: c.via });
     if (A === 'sleep') return mk(i & 1 ? c.floor : c.bed, 'sleep', 'uyku'); if (A === 'cell') return mk(i & 1 ? c.bars : c.edge, i & 1 ? 'bars' : 'sit', 'hucre');
     if (A === 'roll') { const p = at(17 + i * 1.5, 18); return { id: 'sayim' + i, x: p[0], y: p[1], ang: Math.PI / 2, k: 'stand' }; }
+    if (A === 'strike') { const r = PRISON_ROCKS[i % PRISON_ROCKS.length], p = at(r[0], r[1]); return { id: 'grev' + i, x: p[0], y: p[1], ang: r[2] + Math.PI, k: 'sit' }; }   // taş kırmayı bıraktılar
     if (A === 'work') { const r = PRISON_ROCKS[i % PRISON_ROCKS.length], p = at(r[0], r[1]); return { id: 'tas' + i, x: p[0], y: p[1], ang: r[2], k: 'stand' }; }
     if (A === 'mess') { const s = b.seats && b.seats[i]; if (s) return { id: 'yemek' + i, x: s.x, y: s.y, ang: s.ang, k: 'sit', up: 1, b, via: [[b.door.x, (b.y + 7.4) * TS], [s.x, (b.y + 7.4) * TS]] }; const p = at(28 + (i - 8) * 1.6, 15.2); return { id: 'sira' + i, x: p[0], y: p[1], ang: -Math.PI / 2, k: 'stand' }; }
     const S = [null, null, null, [36, 21.2, 1.4, 'sit'], [36.8, 27.2, 1.6, 'sit'], [29, 27, 0, 'stand'], [30.6, 27, Math.PI, 'stand'], [18.4, 28, 0.4, 'sit'], [20, 29, 3.6, 'sit'], [40, 18, -1.6, 'stand']][i % 10]; if (!S) { const a = this.t * 0.16 + i * TAU / 3; return { id: 'volta' + i, k: 'walk', x: (C.X + 24.5) * TS + Math.cos(a) * 74, y: (C.Y + 22.5) * TS + Math.sin(a) * 58 }; } const p = at(S[0], S[1]); return { id: 'avlu' + i, x: p[0], y: p[1], ang: S[2], k: S[3] };
@@ -92,7 +93,7 @@ const PrisonSystems = {
   prisonTool(e, A) { const w = A === 'work'; e.carry2 = w ? 'pick' : null; },
   prisonNpc(e, q, C, dt, pd, h) {
     if (q.r === 'escort') { this.prisonEscort(e, q, C, dt); return true; } if (q.arr) { this.prisonMarch(e, q, C, dt); return true; }
-    if (q.r === 'watch') { if (dist2(e.x, e.y, q.x, q.y) > 40) { this.navGo(e, q.x, q.y, dt, 40, { near: 5, enter: true }); return true; } e.mv = 0; e.ang = turnTo(e.ang, pd < 70 ? Math.atan2(this.player.y - e.y, this.player.x - e.x) : q.ang + Math.sin(this.t * 0.4 + e.id) * 0.7, dt * 2); this.standTick(e, dt, 0.05); return true; }
+    if (q.r === 'watch') { if (dist2(e.x, e.y, q.x, q.y) > 40) { this.navGo(e, q.x, q.y, dt, 40, { near: 5, enter: true }); return true; } if (this.guardDoze(e, dt)) return true; e.mv = 0; e.ang = turnTo(e.ang, pd < 70 ? Math.atan2(this.player.y - e.y, this.player.x - e.x) : q.ang + Math.sin(this.t * 0.4 + e.id) * 0.7, dt * 2); this.standTick(e, dt, 0.05); return true; }
     const A = this.prisonAct(h), tg = this.prisonPlan(C, q.i, h), b = this.cmpB(C, 'cellblock'); if (!q.at && e.carry2) e.carry2 = null;
     const c = this.prisonCells(b)[(q.i >> 1) % 5]; if (Math.abs(e.x - c.door[0]) < 14 && Math.abs(e.y - c.door[1]) < 20 && !q.at) this.prisonOpen(C, c.k);
     if (tg.k === 'walk') {   // avluda volta: aynı çemberde, aralıklı
@@ -102,20 +103,20 @@ const PrisonSystems = {
     if (!this.cmpTo(e, q, tg, dt, A === 'roll' ? 40 : 32)) return true;
     if (A === 'work') { this.prisonTool(e, A); if (!e.act3) e.act3 = (p, root, t) => PRISON_POSE.dig(p, root, t, e.id); const u = ((this.t + e.id * 0.37) % 1.7) / 1.7; if (u > 0.55 && !q.hit) { q.hit = 1; const x = e.x + Math.cos(e.ang) * 14, y = e.y + Math.sin(e.ang) * 14; if (pd < 420) { Audio_.play('chip', { x, y, vol: 0.4 }) || Audio_.thud(0.1, x, y); for (let i = 0; i < 3; i++) { const s = this.parts.add('chip', x, y, rnd(-22, 22), rnd(-16, 16), 0.5, rnd(0.8, 1.5), '#8d8880'); if (s) s.vz = rnd(20, 46); } } } else if (u < 0.3) q.hit = 0; }
     else if (tg.k === 'sit') { if (A === 'mess' && !e.anim && Math.random() < dt * 0.3) this.setAnim(e, 'eat', 5); else this.sitTick(e, dt); } else if (tg.k === 'stand' && A !== 'roll') this.standTick(e, dt, 0.12);
-    if ((q.say -= dt) <= 0 && pd < 80 && A !== 'sleep' && A !== 'roll') { q.say = rnd(20, 40); e.say(this.prisonLine(q.rec), 3); } return true;
+    if ((q.say -= dt) <= 0 && pd < 80 && A !== 'sleep' && A !== 'roll') { q.say = rnd(20, 40); e.say(A === 'strike' ? pick([Tr('Çorba düzelene kadar taş yok!'), Tr('Müdür gelsin, o kırsın!')]) : this.jail.me && this.jail.me.rat && chance(0.5) ? pick([Tr('Kuş cıvıldıyormuş buralarda.'), Tr('Gece gözünü açık tut, ispiyoncu.')]) : this.prisonLine(q.rec), 3); } return true;
   },
   prisonLine(rec) { return chance(0.45) ? this.jailSay(rec) : this.freshLine({ id: 'tas' + rec.id, x: 0, y: 0 }, [Tr('Taş kıra kıra taş oldum.'), Tr('Çorbada bir patates varmış. Gören var mı?'), Tr('Kuledeki nişancı şaşıymış. Denemek istemem.'), Tr('Karım yazmış. Mektubu müdür okumuş, ağlamış.'), Tr('Çizgiler zayıf gösteriyor derler.'), Tr('Bin dört yüz on iki. Yarın bin dört yüz on bir.')], 'mahkum'); },
 
   /* ---------------- konuşma ---------------- */
   prisonStaffActs(e, q, C) {
-    const P = this.player, me = this.jail.me && this.jail.me.pl === 'prison';
+    const P = this.player, me = this.jail.me && this.jail.me.pl === 'prison', pa = this.plotActs(e, q, C); if (q.con && pa) return pa;
     if (q.con) {
       const rec = q.rec, A = [{ n: Tr('Konuş'), fn: () => { q.say = 14; e.say(this.prisonLine(rec), 3); } }, { n: Tr('Suçunu Sor'), fn: () => { q.say = 16; UI.subtitle(e.name, Tr`${this.jailCrime(rec.k)}. ${this.jailLeft(rec)} daha buradayım.`, 3.5); } }], g = ['cigarette', 'tobacco', 'whiskey'].find(id => P.has(id));
       if (g && rec.fed !== this.day) A.push({ n: Tr`Ver: ${Tr(ITEMS[g].n)}`, fn: () => { P.removeItem(g, 1); rec.fed = this.day; this.addHonor(1); q.say = 18; const m = this.jail.me; if (me && !m.tip) { m.tip = 1; e.say(Tr('Son hücrenin arka duvarında bir taş oynar. Gece dene. Benden duymadın.'), 5); } else { const r = rec.r ? this.jailFind(rec.r) : null; if (r) this.mem(r).op = clamp((this.mem(r).op || 0) + 10, -100, 100); e.say(pick([Tr('Bunu unutmam. Unutacak yerim de yok zaten.'), Tr('Dışarıda bir dost, içeride altın eder.')]), 3); } } });
       return A;
     }
-    if (me) return [{ n: Tr('Konuş'), fn: () => e.say(q.cmd ? Tr('Uslu dur, taş kır, çorbanı iç. Üçü de zor değil.') : pick([Tr('Sıraya gir.'), Tr('Ellerini görebileyim.'), Tr('Akşam sekizde hücrende ol.')]), 2.6) }];
-    const A = this.prisonGive(q); if (q.r === 'gate') { if (C.pass > this.clock) A.push({ n: Tr('Konuş'), fn: () => e.say(Tr('Yediye kadar. Parmaklıklara elini sokma.'), 2.6) }); else A.push({ n: Tr('Ziyaret İzni İste'), fn: () => this.cmpAsk(e, C) }); return A; }
+    if (me) return [{ n: Tr('Konuş'), fn: () => e.say(q.cmd ? Tr('Uslu dur, taş kır, çorbanı iç. Üçü de zor değil.') : pick([Tr('Sıraya gir.'), Tr('Ellerini görebileyim.'), Tr('Akşam sekizde hücrende ol.')]), 2.6) }, ...pa];
+    const A = this.prisonGive(q).concat(pa); if (q.r === 'gate') { if (C.pass > this.clock) A.push({ n: Tr('Konuş'), fn: () => e.say(Tr('Yediye kadar. Parmaklıklara elini sokma.'), 2.6) }); else A.push({ n: Tr('Ziyaret İzni İste'), fn: () => this.cmpAsk(e, C) }); return A; }
     A.push({ n: Tr('Konuş'), fn: () => e.say(this.freshLine(e, q.cmd ? [Tr('Burada herkes masum. Bir tek ben suçluyum, kapıyı kilitleyen benim.'), Tr('On yılda iki kaçış. İkisi de çorba yüzünden.')] : [Tr('Gözüm üstlerinde. Onların gözü de çorbada.'), Tr('Gece ıslık çalan biri var. Hangisi, bulamadım.')], 'gardiyan'), 3) }); return A;
   },
   /* emanetteki silahlar: ceza bitince ya da ödül ödenince geri istenir */
@@ -125,7 +126,7 @@ const PrisonSystems = {
     const m = this.jail.me, me = m && m.pl === 'prison', P = this.player;
     if (b.type === 'warden' && o === O.WARDROBE) return this.jail.em ? { label: Tr('Emanet Dolabı'), acts: [{ n: Tr('Silahlarını Al'), hold: 1.4, fn: () => this.prisonGear() }] } : null;
     if (b.type !== 'cellblock') return undefined; if (o === O.CELLDOOR || o === O.CELL) return null;
-    if (o === O.BED) { if (!me) return null; const c = this.prisonCells(b)[5], n = Math.max(1, Math.ceil((m.u - this.clock) / 1440)); if (Math.abs(i % WW * TS + 8 - c.bed.x) > 4) return null; return { label: Tr('Yatağın'), acts: [{ n: Tr`Cezanı Çek (${n} gün)`, fn: () => UI.fade(() => { this.advanceClock(Math.max(0, m.u - this.clock)); this.jailMeOut(); }, Tr`${n} gün sonra...`) }, ...(this.hour >= 19 || this.hour < 6 ? [{ n: Tr('Sabaha Kadar Uyu'), fn: () => UI.fade(() => { this.advanceClock(((6.1 - this.hour + 24) % 24) * 60); P.energy = 90; }, Tr('Sabah oldu.')) }] : [])] }; }
+    if (o === O.BED) { if (!me) return null; const c = this.prisonCells(b)[5], n = Math.max(1, Math.ceil((m.u - this.clock) / 1440)); if (Math.abs(i % WW * TS + 8 - c.bed.x) > 4) return null; return { label: Tr('Yatağın'), acts: [{ n: Tr`Cezanı Çek (${n} gün)`, fn: () => UI.fade(() => { this.advanceClock(Math.max(0, m.u - this.clock)); this.jailMeOut(); }, Tr`${n} gün sonra...`) }, ...(this.hour >= 19 || this.hour < 6 ? [{ n: Tr('Sabaha Kadar Uyu'), fn: () => UI.fade(() => { const go = (m.join && this.jail.plot && this.jail.plot.st === 'plan') || m.open === this.plotNight(); this.advanceClock((((go ? 1.5 : 6.1) - this.hour + 24) % 24) * 60); P.energy = 90; }, Tr('Sabah oldu.')) }] : [])] }; }
     return undefined;
   },
   /* oyuncunun yapabildikleri: taş kırmak, oynayan taş */
@@ -153,10 +154,12 @@ const PrisonSystems = {
   prisonTick(C) {
     if (!C.up) return; this.prisonDoors(C); this.prisonArrive(C);
     for (const e of C.ents) if (e.dead && e.post && e.post.con && !e.post.gone) { e.post.gone = 1; const k = this.jail.p.indexOf(e.post.rec), r = e.post.rec.r && this.jailFind(e.post.rec.r); if (k >= 0) this.jail.p.splice(k, 1); if (r) { this.mem(r).dead = this.day; r.dead = true; } this._jailR = null; }   // ölen mahkûm listeden düşer
+    this.plotTick(C);
     if (this.jail.p && this.jail.p.some(r => this.clock >= r.u)) this.prisonFill(); const m = this.jail.me, P = this.player; if (!m || m.pl !== 'prison' || UI.state === 'fade' || P.hp <= 0) return;
     P.hunger = Math.max(P.hunger, 25); P.thirst = Math.max(P.thirst, 25);   // karavana
     if (m.day !== this.day) { if (m.day !== undefined) UI.feed(Tr`📅 ${Math.max(1, Math.ceil((m.u - this.clock) / 1440))} gün kaldı.`); m.day = this.day; }
     const h = this.hour, b = this.cmpB(C, 'cellblock'), c = this.prisonCells(b)[5], inC = Math.abs(P.x - c.in[0]) < 26 && P.y < c.door[1] - 6 && P.y > b.y * TS; if (!this.cmpIn(C, P.x, P.y, 6)) { this.prisonEscape(true); return; }
+    if (C.hole && !inC && (h >= 20 || h < 6)) { const s = this.cmpEye(C, 210); if (!s) { m.late = 0; return; } m.late = (m.late || 0) + 4; }   // firar gecesi: görülmedikçe kimse aramaz
     if ((h >= 20 || h < 6) && !inC && this.law.level === 0) { m.late = (m.late || 0) + 1; if (m.late === 1) { const e = this.cmpEye(C, 600); if (e) e.say(Tr('Sayım vakti! Hücrene!'), 3); UI.feed(Tr('🔔 Hücrene dön.'), 'warn'); } else if (m.late > 14) { m.late = 0; UI.fade(() => { P.x = c.in[0]; P.y = c.in[1]; P.vx = P.vy = 0; this.cam.x = P.x; this.cam.y = P.y; }, Tr('Gardiyanlar seni hücrene götürdü.'), true); } } else m.late = 0;
   },
   prisonOut() {   // ceza bitti: kapının önü, silahlar geri

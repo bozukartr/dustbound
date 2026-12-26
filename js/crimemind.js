@@ -95,7 +95,7 @@ const CrimeMind = {
   cmOther(C) { const e = C.e, P = this.player, L = C.t.buildings.filter(b => b !== C.b && b.enter && !b.shut && this.ncCanRob(b) && b !== this.insideB && (b.type === 'house' || !this.isOpen(b)) && !b.facing && !(C.who.res && b === C.who.res.home) && dist2(b.door.x, b.door.y, e.x, e.y) < 520 * 520 && dist2(b.door.x, b.door.y, P.x, P.y) > 150 * 150); return L.length ? this.wilHouse(C.t, C.who.res, L) : null; },
   /* hedefindeki kişi gözden kayboldu: eve girdi, kalabalığa karıştı. Başkasını arar, evine girer, kapısını çalar ya da vazgeçer */
   cmGone(C) {
-    const e = C.e, v = C.v, W = this.wil(e), r = v && v.res, hb = r && r.inside && r.inside !== 'away' && r.inside === r.home && !this.world.indoorPx(v.x, v.y) ? r.home : null; C.gone = (C.gone || 0) + 1; if (C.gone > 3) { this.ncEnd(C, 'off'); return true; }
+    const e = C.e, v = C.v, W = this.wil(e), r = v && v.res, hb = r && r.inside && r.inside !== 'away' && r.inside === r.home && !r.home.facing && !this.world.indoorPx(v.x, v.y) ? r.home : null; C.gone = (C.gone || 0) + 1; if (C.gone > 3) { this.ncEnd(C, 'off'); return true; }
     const nx = this.ncVictim(C.t, C.k, e, C.who.res, true), ok = nx && nx !== v, o = this.cmThink(C, 'gone', [
       ok && { k: 'next', v: 0.6, p: 0.6, c: 0.15, b: C.k === 'murder' && C.why && C.why.who ? -0.3 : 0.05, why: 'başkasını seçer' }, hb && C.k === 'rob' && this.ncCanRob(hb) && { k: 'house', v: 0.65, p: 0.35 + W.wits * 0.3, c: 0.2, b: W.greed * 0.1, why: 'peşinden evine girer' },
       hb && C.k === 'murder' && { k: 'lure', v: 0.7, p: 0.35 + W.nerve * 0.3, c: 0.3, b: W.temper * 0.12, why: 'kapısını çalar' }, { k: 'drop', v: 0.3, p: 1, c: 0, b: W.heart * 0.15 + C.gone * 0.06 - 0.06, why: 'bu gece olmaz' }]);
@@ -292,7 +292,7 @@ const CrimeMind = {
       const p = q.L && q.L[q.i]; if (!p || q.s > 34) { this.cmGiveUp(c, q, C); return true; } if (q.w > 0) { q.w -= dt; c.mv = 0; c.ang += Math.sin(this.t * 2.4 + c.id) * dt * 3.4; return true; }
       if (this.navGo(c, p[0], p[1], dt, 46, { near: 8 }) !== 'moving') { q.i++; q.w = 1.3; } return true;
     }
-    if (q.m === 'camp') { const b = C.who.res && C.who.res.home; if (!b) { this.ncFree(c); return true; } if (dist2(c.x, c.y, b.door.x + 16, b.door.y + 12) > 14 * 14) this.navGo(c, b.door.x + 16, b.door.y + 12, dt, 52, { near: 9 }); else { c.mv = 0; c.ang = turnTo(c.ang, Math.PI / 2 + Math.sin(this.t * 0.7) * 0.9, dt * 3); } if (dist2(c.x, c.y, e.x, e.y) < 90 * 90 && !e.hide && this.los(c.x, c.y, e.x, e.y)) { c.say(Tr('Seni bekliyordum.'), 2.4); this.cmFound(C, c); q.m = 'chase'; q.seen = C.seenT = this.t; } return true; }
+    if (q.m === 'camp') { const b = C.who.res && C.who.res.home; if (!b) { this.ncFree(c); return true; } const f = this.frontAt(b, 16, 12); if (dist2(c.x, c.y, f[0], f[1]) > 14 * 14) this.navGo(c, f[0], f[1], dt, 52, { near: 9 }); else { c.mv = 0; c.ang = turnTo(c.ang, Math.PI / 2 + Math.sin(this.t * 0.7) * 0.9, dt * 3); } if (dist2(c.x, c.y, e.x, e.y) < 90 * 90 && !e.hide && this.los(c.x, c.y, e.x, e.y)) { c.say(Tr('Seni bekliyordum.'), 2.4); this.cmFound(C, c); q.m = 'chase'; q.seen = C.seenT = this.t; } return true; }
     return false;
   },
   cmGiveUp(c, q, C) {
@@ -335,6 +335,7 @@ const CrimeMind = {
       const o = this.wilPick(r, [{ k: 'low', v: 0.5, p: 0.55, c: 0.2, b: 0.12 }, { k: 'confess', v: 0.3, p: 1, c: 0, b: W.heart * 0.34 - W.nerve * 0.2 - (w.k === 'murder' ? 0.12 : 0) }, { k: 'caught', v: 0.36, p: 0.5 + (1 - W.wits) * 0.4, c: 0, b: this.jailOffice(t) ? 0.02 : -1 }, { k: 'again', v: 0.5, p: 0.2 + W.nerve * 0.3, c: 0.4, b: W.greed * 0.2 - W.heart * 0.2 }], 'morning'); if (!o || o.k === 'low') continue;
       if (o.k === 'again') { this.wilLearn(r, w.k, true); continue; } if (!this.jailOffice(t)) continue; N.w.splice(N.w.indexOf(w), 1); if (!this.visited.has(t.id)) continue; this.jailPut(t, w.k, { res: r }); this.wilMem(r).jail = this.day; this.ncNews(t, w.k, { c: 1, nm: r.name, v: '' }); if (o.k === 'confess' && this.curTown === t.id) UI.feed(`⚖ ${Tr`${r.name} sabah kendi ayağıyla gelip teslim oldu.`}`, 'law');
     }
+    this.plotDay();
     if (N.k) N.k = N.k.filter(q => { if (this.day - q.d > 5) return false; if (!q.sell || q.paid) return true; const a = this.jailFind(q.r), b = q.s.by.r && this.jailFind(q.s.by.r); if (!a || !b || a.dead || b.dead) return true; q.paid = 1; const m = Math.min(4, this.wilPurse(b)); this.wilPay(b, -m); this.wilPay(a, m); this.wilSetWoe(b, 'grudge', { who: a.id, d: 9 }); return true; });   // sus payı: ödeyen, alandan nefret eder
   },
   /* iş bitti: para keseye girer, derdi çözülür, deneyim olur */

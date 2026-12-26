@@ -1522,6 +1522,7 @@ const GameSystems = {
     if (type === 'gun') this.townNote(x, y, 'gunfire');
     this.lastNoise = { x, y, t: this.t, type };   // tanıklar: yakın silah sesi başı çevirir (js/npcsense.js)
     Reflex.sound(x, y, r, type);   // duyan irkilir (js/reflex.js)
+    this.guardNoise(x, y, r);   // uyuklayan gardiyan uyanır, devriye bakmaya gider (js/plotters.js)
     const wanted = this.law.level > 0 && this.suspect();
     for (const e of this.ents) {
       if (e.dead) continue;
@@ -2021,9 +2022,9 @@ const GameSystems = {
           p.spawned = true;
           const b = W.buildings[p.building];
           const s = this.family.spouse;
-          const n = new NPC(b.door.x + 10, b.door.y + 10, 'spouse', { look: s.look, name: s.name, home: { x: b.door.x, y: b.door.y + 16, r: 40 } });
+          const f = this.frontAt(b, 10, 10), h = this.frontAt(b, 0, 16), n = new NPC(f[0], f[1], 'spouse', { look: s.look, name: s.name, home: { x: h[0], y: h[1], r: 40 } });
           n.poi = p.pid; n.keep = true; this.addEnt(n);
-          this.family.children.forEach((c, i) => { const k = new NPC(b.door.x - 10 - i * 8, b.door.y + 16, 'child', { look: c.look || (c.look = randomLook(c.sex)), name: c.name, home: { x: b.door.x, y: b.door.y + 20, r: 50 } }); k.child = true; k.poi = p.pid; k.keep = true; this.addEnt(k); });
+          this.family.children.forEach((c, i) => { const f = this.frontAt(b, -10 - i * 8, 16), k = new NPC(f[0], f[1], 'child', { look: c.look || (c.look = randomLook(c.sex)), name: c.name, home: { x: h[0], y: h[1], r: 50 } }); k.child = true; k.poi = p.pid; k.keep = true; this.addEnt(k); });
         } else if (d > 1100 && p.spawned) { p.spawned = false; for (const e of ents) if (e.poi === p.pid && !mine(e)) e.remove = true; }
       }
     }
@@ -2110,7 +2111,8 @@ const GameSystems = {
     const R = this.romances[t.id];
     if (R && !(this.family.spouse && this.family.spouse.id === R.id)) {
       const bs = t.buildings.filter(b => b.type !== 'station' && !b.shut), b = bs.length ? pick(bs) : t.buildings[0];
-      const npc = new NPC(b.door.x + 6, b.door.y + 12, 'romance', { look: R.look, name: R.name, home: { x: b.door.x, y: b.door.y + 16, r: 70 } });
+      const at = this.frontAt(b, 6, 12), hm = this.frontAt(b, 0, 16);   // kapı kuzeye de bakabilir: evin içinde belirmesin
+      const npc = new NPC(at[0], at[1], 'romance', { look: R.look, name: R.name, home: { x: hm[0], y: hm[1], r: 70 } });
       npc.town = t.id; npc.romId = R.id; this.addEnt(npc);
     }
     // bağlı atlar

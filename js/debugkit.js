@@ -122,6 +122,12 @@ const DebugKit = {
     const t = this.needTown(); if (!t) return this.FAR(); if (G._ncS) G.ncEnd(G._ncS, 'off'); let C = null; for (let n = 0; n < 12 && !C; n++) C = G.ncStart(t, k); if (!C) return Tr('Şimdi olmadı: kurban ya da at yok.');
     G.setWaypoint && G.setWaypoint(C.e.x, C.e.y); UI.feed(`${G.jailCrime(k)}: ${C.nm}${C.b ? ' → ' + C.pl8 : C.v ? ' → ' + C.vn : ''}`);
   },
+  /* hapishanede ve kalede planlar (js/plotters.js) */
+  plot(k) {
+    const C = G.cmp[k === 'des' ? 'fort' : 'prison']; if (!C || C.X === undefined) return Tr('Bu kayıtta kurulamadı.'); if (!C.up) this.cmp(k === 'des' ? 'fort' : 'prison', 'go'); if (!C.up) return this.FAR(); const L = C.ents.filter(e => e.post && !e.dead && !e.post.pl && (k === 'des' ? e.post.r === 'squad' : e.post.con));
+    if (L.length < 2) return Tr('Uygun kimse yok.'); if (k === 'fist') { G.plotFight(L[0], L[1]); return; } this.goHour(2); if (k === 'des') { const e = L[L.length - 1]; if (e.state === 'sleep') e.state = 'idle'; e.act3 = null; e.post.pl = { k: 'desert', st: 'bed', tm: 0 }; return; }
+    const w = L.slice(0, 2); G.jail.plot = { d: G.day, n: G.plotNight(), w: w.map(e => e.post.rec.id), st: 'plan', kn: 1 }; G.plotGo(C, w);
+  },
   /* yakındaki bir kasabalıya kendi kararıymış gibi bir iş yaptırır (js/npcdaily.js) */
   freeWill(k) {
     const P = G.player, L = G.ents.filter(e => G.wlFree(e) && !G.isKid(e) && dist2(e.x, e.y, P.x, P.y) < 600 * 600).sort((a, b) => dist2(a.x, a.y, P.x, P.y) - dist2(b.x, b.y, P.x, P.y)), e = L[0], o = L[1]; if (!e || (['row', 'dice', 'woo'].includes(k) && !o)) return Tr('Uygun kimse yok.');
@@ -216,7 +222,7 @@ const DebugKit = {
       ...A('town', Tr('Suç ve ceza'), [['crimeCop', Tr('Kanunu peşine sal'), () => { const C = G._ncS, c = C && G.ncCops(C, C.e.x, C.e.y, 2000)[0]; if (!c) return Tr('Sahne ya da kanun adamı yok.'); G.ncAlarm(C, c); }]]),
       { id: 'jailIn', t: 'town', s: Tr('Suç ve ceza'), n: Tr('Hücreye al'), b: Tr('Al'), k: 'pick', L: () => Object.keys(JAILK).map(q => [q, G.jailCrime(q)]), r: v => this.jail(v) },
       ...A('town', Tr('Suç ve ceza'), [['jailOut', Tr('Birini salıver'), () => this.jail('out')], ['jailMe', Tr('Hücreye gir / çık'), () => this.jail('me')]]),
-      ...A('world', Tr('Kale ve hapishane'), [['fortGo', Tr('Kaleye git'), () => this.cmp('fort', 'go'), c], ['fortPass', Tr('Ziyaret izni ver'), () => this.cmp('fort', 'pass')], ['fortAl', Tr('Alarm'), () => this.cmp('fort', 'al')], ['prGo', Tr('Hapishaneye git'), () => this.cmp('prison', 'go'), c], ['prMe', Tr('Mahkûm ol / çık'), () => { const m = G.jail.me; if (m && m.pl === 'prison') G.prisonOut(); else if (!m && !G.prisonIn(100, 8)) return Tr('Bu kayıtta kurulamadı.'); }]]),
+      ...A('world', Tr('Kale ve hapishane'), [['fortGo', Tr('Kaleye git'), () => this.cmp('fort', 'go'), c], ['fortPass', Tr('Ziyaret izni ver'), () => this.cmp('fort', 'pass')], ['fortAl', Tr('Alarm'), () => this.cmp('fort', 'al')], ['prGo', Tr('Hapishaneye git'), () => this.cmp('prison', 'go'), c], ['prRun', Tr('Firar başlat'), () => this.plot('run')], ['prFist', Tr('Avlu kavgası'), () => this.plot('fist')], ['fortRun', Tr('Kaçan er'), () => this.plot('des')], ['prMe', Tr('Mahkûm ol / çık'), () => { const m = G.jail.me; if (m && m.pl === 'prison') G.prisonOut(); else if (!m && !G.prisonIn(100, 8)) return Tr('Bu kayıtta kurulamadı.'); }]]),
       { id: 'reflex', t: 'town', s: Tr('Refleks'), n: Tr('Refleks'), b: Tr('Oynat'), k: 'pick', L: () => [['startle', Tr('İrkilme')], ['duck', Tr('Eğilme')], ['push', Tr('Sendeleme')], ['leap', Tr('Sıçrama')], ['brace', Tr('Yüzünü kapatma')], ['hands', Tr('Eller yukarı')], ['hit:torso', Tr('Vurulma: karın')], ['hit:leg', Tr('Vurulma: bacak')], ['hit:arm', Tr('Vurulma: kol')], ['hit:head', Tr('Vurulma: baş')]], r: v => this.reflex(v, true) },
 
       { id: 'film', t: 'play', s: Tr('Sinematikler'), n: Tr('Sinematik'), b: Tr('İzle'), k: 'pick', c: 1, L: () => this.FILMS(), r: v => this.film(v) },
@@ -234,6 +240,7 @@ const DebugKit = {
   /* son güncellemeler: [ad, gün, aletler] — en yenisi üstte. Yeni bir özellik eklenince buraya bir satır girer */
   NEWS() {
     return [
+      [Tr('Hapishane ve kale planları'), '26.12', ['prRun', 'prFist', 'fortRun']],
       [Tr('Kasabalının aklı'), '26.12', ['free', 'minds', 'woes']],
       [Tr('Hapishane: Ironstone'), '26.12', ['prGo', 'prMe']],
       [Tr('Askerî kale: Fort Calder'), '26.12', ['fortGo', 'fortPass', 'fortAl']],

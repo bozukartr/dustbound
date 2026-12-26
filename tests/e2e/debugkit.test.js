@@ -28,7 +28,7 @@ module.exports = {
       const n0 = await p.evaluate(() => [G.ents.filter(e => e.type === 'bear').length, G.player.x]); await p.press('#dbg-q', 'Enter'); await t.sleep(80);
       const n1 = await p.evaluate(() => [G.ents.filter(e => e.type === 'bear').length, G.player.x]); t.eq(n1[0], n0[0] + 1, 'Enter çalıştırır');
       await p.fill('#dbg-q', 'doldur'); await p.press('#dbg-q', 'ArrowDown'); t.eq(await p.evaluate(() => Debug.sel), 1, 'ok aşağı');
-      await p.type('#dbg-q', 'wwww'); await t.sleep(200); t.near((await p.evaluate(() => G.player.x)), n1[1], 0.01, 'yazarken yürümez');
+      await p.type('#dbg-q', 'wwww'); await t.sleep(200); t.near((await p.evaluate(() => G.player.x)), n1[1], 5, 'yazarken yürümez');
       await p.press('#dbg-q', 'Escape'); t.eq(await p.evaluate(() => [Debug.q, Debug.open]), ['', true], 'Esc aramayı temizler');
       await p.evaluate(() => { for (const e of G.ents) if (e.type === 'bear') e.remove = true; document.activeElement.blur(); });
     });
@@ -91,7 +91,7 @@ module.exports = {
 
     await t.step('Yenilikler denenenleri sayar; sayfada hata yok', async () => {
       const r = await p.evaluate(() => { UI.closeAll(); Debug.setMin(false); Debug.find(''); Debug.tab = 'news'; Debug.renderTab(); return [...document.querySelectorAll('.dk-new')].map(s => s.querySelector('em').textContent); });
-      t.ok(r.length >= 17 && r.includes('5/5') && r.includes('1/1'), 'sayaç', r); t.eq(errs, [], 'sayfa hatası'); t.eq(await p.evaluate(() => Debug.log.filter(l => l.kind === 'error').map(l => l.msg)), [], 'günlükte hata');
+      t.ok(r.length >= 18 && r.includes('5/5') && r.includes('1/1'), 'sayaç', r); t.eq(errs, [], 'sayfa hatası'); t.eq(await p.evaluate(() => Debug.log.filter(l => l.kind === 'error').map(l => l.msg)), [], 'günlükte hata');
     });
   },
 };

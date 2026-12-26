@@ -107,13 +107,13 @@ const CompoundSystems = {
       const C = this.cmp[k]; if (C.X === undefined) continue; const cx = (C.X + C.D.W / 2) * TS, cy = (C.Y + C.D.H / 2) * TS, d2 = dist2(P.x, P.y, cx, cy);
       if (!C.up) { if (d2 < 1050 * 1050) this.cmpSpawn(C); else continue; } else if (d2 > 1450 * 1450) { this.cmpClear(C); continue; }
       for (const e of C.ents) if (e.dead && e.post && C.dead[e.post.id] === undefined) C.dead[e.post.id] = this.day; C.ents = C.ents.filter(e => !e.remove);
-      if (C.van > 0) C.van--; this.cmpGate(C, this.cmpGateWant(C)); this.cmpGuard(C); if (k === 'prison') this.prisonTick(C);
+      if (C.van > 0) C.van--; this.cmpGate(C, this.cmpGateWant(C)); this.cmpGuard(C); if (k === 'prison') this.prisonTick(C); else this.fortTick(C);
     }
   },
   /* oyuncuyu gören görevli: gündüz uzaktan, gece ve çömelmişken yakından */
   cmpEye(C, r0) {
     const P = this.player, dark = this.hour >= 20.5 || this.hour < 5.5, lit = P.lantern || !dark, r = (r0 || 270) * (lit ? 1 : 0.6) * (P.crouch ? 0.5 : 1); let best = null, bd = r * r;
-    for (const e of C.ents) { if (!e.post || e.dead || e.bound || e.hide || e.state === 'sleep' || e.post.con) continue; const tw = e.post.r === 'tower', d = dist2(e.x, e.y, P.x, P.y) * (tw ? 0.7 : 1); if (d < bd && (tw ? !this.world.indoorPx(P.x, P.y) : this.los(e.x, e.y, P.x, P.y))) { bd = d; best = e; } }
+    for (const e of C.ents) { if (!e.post || e.dead || e.bound || e.hide || e.state === 'sleep' || e.post.con || (e.doze && dist2(e.x, e.y, P.x, P.y) > 34 * 34)) continue; const tw = e.post.r === 'tower', d = dist2(e.x, e.y, P.x, P.y) * (tw ? 0.7 : 1); if (d < bd && (tw ? !this.world.indoorPx(P.x, P.y) : this.los(e.x, e.y, P.x, P.y))) { bd = d; best = e; } }
     return best;
   },
   cmpOk(C) { const m = this.jail.me; return C.pass > this.clock || !!(m && m.pl === 'prison' && C.k === 'prison'); },
@@ -132,10 +132,11 @@ const CompoundSystems = {
   /* ---------------- görev (js/entities.js NPC.update kancası) ---------------- */
   postNpc(e, dt, pd) {
     const q = e.post, C = q.C; if (q.r === 'tower') { this.cmpTower(e, q, C, dt, pd); return true; }
+    if (q.pl && !e.hostile && !e.talk && this.plotStep(e, q, C, dt, pd)) return true;   // kendi planının peşinde (js/plotters.js)
     if (e.hostile || e.nc || e.feud) { q.legs = null; q.tk = null; e.act3 = null; e.floorSit = false; return false; }
     if (e.talk) { e.mv = 0; return true; } const P = this.player, h = this.hour;
     if (q.r === 'gate') {
-      if (dist2(e.x, e.y, q.x, q.y) > 36) { this.navGo(e, q.x, q.y, dt, 44, { near: 4 }); return true; } e.mv = 0; const a = pd < 110 ? Math.atan2(P.y - e.y, P.x - e.x) : Math.PI / 2; e.ang = turnTo(e.ang, a, dt * 3); if (pd > 60) this.standTick(e, dt, 0.06); return true;
+      if (dist2(e.x, e.y, q.x, q.y) > 36) { this.navGo(e, q.x, q.y, dt, 44, { near: 4 }); return true; } if (this.guardDoze(e, dt)) return true; e.mv = 0; const a = pd < 110 ? Math.atan2(P.y - e.y, P.x - e.x) : Math.PI / 2; e.ang = turnTo(e.ang, a, dt * 3); if (pd > 60) this.standTick(e, dt, 0.06); return true;
     }
     if (q.r === 'patrol') {
       const p = q.ring[q.pi]; if (q.t > 0) { q.t -= dt; e.mv = 0; e.ang += Math.sin(this.t * 1.3 + e.id) * dt * 0.8; return true; }
@@ -147,7 +148,7 @@ const CompoundSystems = {
   },
   /* Kuledeki nöbetçi: platformda durur, çevreyi tarar; alarmda oradan ateş eder */
   cmpTower(e, q, C, dt, pd) {
-    e.x = q.x; e.y = q.y; e.mv = 0; if (!e.act3) e.act3 = (p, root) => { root[13] += CMP_H; }; e.stuck = 0; const P = this.player, see = pd < 440 && !this.world.indoorPx(P.x, P.y) && P.hp > 0;
+    e.x = q.x; e.y = q.y; e.mv = 0; if (!e.act3) e.act3 = (p, root) => { root[13] += CMP_H; }; e.stuck = 0; if (this.plotTower(e, q, C, dt) || this.guardDoze(e, dt)) return; const P = this.player, see = pd < 440 && !this.world.indoorPx(P.x, P.y) && P.hp > 0;
     if (e.hostile && this.law.level === 0 && !e.personal) e.hostile = false;
     if (!e.hostile && this.law.level > 0 && this.suspect() && see && pd < 330) e.hostile = true;
     const a = Math.atan2(P.y - e.y, P.x - e.x); if (e.hostile && see) {
@@ -178,6 +179,11 @@ const CompoundSystems = {
   },
   /* oyuncudan uzakta, gözden ırakta: yürütmeden yerine koyar (kaleye yaklaşınca herkes işinin başındadır) */
   cmpSnap(e, q, tg) { e.x = tg.x; e.y = tg.y; q.tk = tg.id; q.legs = []; q.at = true; q.via = tg.b ? tg.via : null; e.act3 = null; e.floorSit = false; e.state = 'idle'; this.cmpSettle(e, tg); e._seat = e.state === 'sit' || e.state === 'sleep' ? e.state : null; },
+  /* koğuştan çıkış: yatağın yanından ara yola, kapıya, dışarı. İçerideyken true */
+  cmpExit(e, dt, sp) {
+    const B = this.world.buildingAtPx(e.x, e.y); if (!B) return false; const X = B.door.x, ay = Math.min((B.y + 4) * TS, B.door.y - 16), off = Math.abs(e.x - X) > 2.5;
+    if (off && e.y < B.door.y - 12) { if (Math.abs(e.y - ay) > 2.5) this.jailStep(e, e.x, ay, dt, sp); else this.jailStep(e, X, ay, dt, sp); } else this.jailStep(e, X, B.door.y + 10, dt, sp); return true;
+  },
   /* koğuştaki yataklar: [x, y, iç yol] */
   cmpBeds(b) {
     if (b._beds) return b._beds; const W = this.world, L = []; for (let ly = 1; ly < b.h - 1; ly++) for (let lx = 1; lx < b.w - 1; lx++) if (W.obj[(b.y + ly) * WW + b.x + lx] === O.BED) L.push([(b.x + lx) * TS + 8, (b.y + ly) * TS + 16]);
@@ -208,7 +214,7 @@ const CompoundSystems = {
   },
   fortSquad(e, q, C, dt, pd, h) {
     const tg = this.fortPlan(C, q.i, h); if (tg.k !== 'drill') { q.dr = 0; if (this.cmpTo(e, q, tg, dt)) { if (tg.k === 'stand') this.standTick(e, dt, 0.12); else if (tg.k === 'sit') this.sitTick(e, dt); } return true; }
-    if (q.tk) { q.tk = null; q.via = null; e.act3 = null; e.floorSit = false; if (e.state === 'sit' || e.state === 'sleep') e.state = 'idle'; } const B = this.world.buildingAtPx(e.x, e.y); if (B) { if (e.y < B.door.y - 16) this.jailStep(e, B.door.x, e.y > B.door.y - 40 ? B.door.y - 14 : (B.y + 4) * TS, dt, 34); else this.jailStep(e, B.door.x, B.door.y + 10, dt, 34); return true; }
+    if (q.tk) { q.tk = null; q.via = null; e.act3 = null; e.floorSit = false; if (e.state === 'sit' || e.state === 'sleep') e.state = 'idle'; } if (this.cmpExit(e, dt, 34)) return true;
     const s = this.fortSlot(C), i = q.i, ld = i === 0, row = (i - 1) % 5 >> 1, col = ld ? 0 : (i - 1) % 2 ? 1 : -1, bk = ld ? -14 : 8 + row * 15, sd = ld ? 13 : col * 7, c = Math.cos(s[2]), n = Math.sin(s[2]), x = s[0] - c * bk - n * sd, y = s[1] - n * bk + c * sd, d = Math.hypot(x - e.x, y - e.y);
     if (d > 60) { this.navGo(e, x, y, dt, 58, { near: 10 }); return true; } if (d > 1.2) { this.jailStep(e, x, y, dt, Math.min(60, 16 + d * 3)); if (d < 14) { e.ang = turnTo(e.ang, s[2], dt * 9); e.phase = this.t * 7.2; } } else { e.mv = 0; e.ang = turnTo(e.ang, s[2], dt * 6); }
     e.act3 = s[3] && d < 6 ? CMP_POSE.salute : null; if (ld && pd < 260 && (q.sh = (q.sh || rnd(3, 6)) - dt) <= 0) { q.sh = rnd(6, 11); e.say(s[3] ? pick([Tr('Selam dur!'), Tr('Rahat!')]) : pick([Tr('Sol! Sol! Sol, sağ, sol!'), Tr('Hizanı bozma, asker!'), Tr('Dizler yukarı! Bu bir gezinti değil!')]), 2.4); } return true;
@@ -217,7 +223,7 @@ const CompoundSystems = {
   /* ---------------- konuşma ve işler ---------------- */
   cmpActs(e) {
     const q = e.post, C = q.C, P = this.player; if (e.hostile || q.r === 'tower') return []; if (C.k === 'prison' && this.prisonStaffActs) { const a = this.prisonStaffActs(e, q, C); if (a) return a; } const A = [];
-    if (q.r === 'gate') { const ok = C.pass > this.clock; A.push(ok ? { n: Tr('Konuş'), fn: () => e.say(pick([Tr('Silahın kınında kalsın.'), Tr('Akşam yedide kapıda ol.')]), 2.6) } : { n: Tr('Ziyaret İzni İste'), fn: () => this.cmpAsk(e, C) }); }
+    if (q.r === 'gate') { const ok = C.pass > this.clock; A.push(ok ? { n: Tr('Konuş'), fn: () => e.say(pick([Tr('Silahın kınında kalsın.'), Tr('Akşam yedide kapıda ol.')]), 2.6) } : { n: Tr('Ziyaret İzni İste'), fn: () => this.cmpAsk(e, C) }, ...this.guardBribe(e, C)); }
     if (q.cmd) A.push({ n: Tr('Görev İste'), fn: () => this.fortJob(e, C) }); if (q.sut) A.push({ n: Tr('Alışveriş Yap'), fn: () => UI.openShop('sutler', Tr('Levazım')) });
     if (!A.length || q.cmd) A.push({ n: Tr('Konuş'), fn: () => e.say(this.freshLine(e, q.cmd ? [Tr('Bu kale kırk yıldır ayakta. Erlerim daha kırk dakikadır.'), Tr('Washington mektup yazar, ben kum yutarım.')] : [Tr('Bayrağı indir, bayrağı çek. Savaş böyleymiş.'), Tr('Dün gece kuleden bir çakala selam durmuşum.'), Tr('Bu çorbayı düşmana versek teslim olurdu.'), Tr('Dört ay kaldı. Saymıyorum. Yüz yirmi iki gün.')], 'er'), 3.2) });
     return A;
@@ -229,8 +235,8 @@ const CompoundSystems = {
   /* Komutanın işi: kaçak eri getir (ödül avı düzeni, js/ui.js openBountyBoard) */
   fortJob(e, C) {
     if (this.activeBounty) { e.say(Tr('Elindeki işi bitir, sonra konuşuruz.'), 3); return; } if (C.loot.job === this.day) { e.say(Tr('Bugünlük bu kadar. Yarın uğra.'), 3); return; }
-    const L = this.world.pois.filter(p => (p.kind === 'landmark' || p.kind === 'camp') && !p.gone).sort((a, b) => dist2(a.x, a.y, C.gx, C.gy) - dist2(b.x, b.y, C.gx, C.gy)).slice(1, 7), p = pick(L); if (!p) return; const nm = randomName('m'), r = Math.round(rnd(30, 55));
-    C.loot.job = this.day; this.activeBounty = { id: 'kale' + this.day, name: nm, crime: Tr('Asker kaçağı'), reward: r, x: p.x + rnd(-60, 60), y: p.y + rnd(-60, 60), where: p.n, done: false, spawned: false, hench: 0, k: 'bandit', lk: this.cmpLook(C, 'kacak' + this.day) };
+    const L = this.world.pois.filter(p => (p.kind === 'landmark' || p.kind === 'camp') && !p.gone).sort((a, b) => dist2(a.x, a.y, C.gx, C.gy) - dist2(b.x, b.y, C.gx, C.gy)).slice(1, 7), p = pick(L); if (!p) return; const des = C.loot.des && this.day - C.loot.des.d < 7 ? C.loot.des : null, nm = des ? des.nm : randomName('m'), r = Math.round(rnd(30, 55)); C.loot.des = null;   // gece kaçan er (js/plotters.js)
+    C.loot.job = this.day; this.activeBounty = { id: 'kale' + this.day, name: nm, crime: Tr('Asker kaçağı'), reward: r, x: p.x + rnd(-60, 60), y: p.y + rnd(-60, 60), where: p.n, done: false, spawned: false, hench: 0, k: 'bandit', lk: des ? des.lk : this.cmpLook(C, 'kacak' + this.day) };
     this.setWaypoint(p.x, p.y); e.say(Tr`${nm} iki gün önce tüfeğiyle birlikte gitti. Diri getirirsen ${fmtMoney(r)}.`, 4); UI.feed(Tr('📜 Ödül avı kabul edildi. Hedef haritada işaretlendi.'));
   },
   /* cephanelik: kilitli kapı, mühimmat dolabı, maaş kasası */
@@ -246,7 +252,7 @@ const CompoundSystems = {
   },
   /* duvardaki gevşek kazık: gizli giriş ve çıkış */
   cmpWallActs(add, R) {
-    this.prisonSpots(add); const P = this.player; for (const k in this.cmp || {}) { const C = this.cmp[k]; if (C.X === undefined || !C.D.loose) continue; const x = (C.X + C.D.loose[0]) * TS + 8, y = (C.Y + C.D.loose[1]) * TS + 8; if (dist2(P.x, P.y, x, y) > 26 * 26 || P.riding || P.carry || (this.jail.me && this.jail.me.pl === 'prison')) continue;
+    this.prisonSpots(add); const P = this.player; for (const k in this.cmp || {}) { const C = this.cmp[k]; if (C.X === undefined || !C.D.loose) continue; const x = (C.X + C.D.loose[0]) * TS + 8, y = (C.Y + C.D.loose[1]) * TS + 8; if (dist2(P.x, P.y, x, y) > 26 * 26 || P.riding || P.carry || (this.jail.me && this.jail.me.pl === 'prison' && !C.hole)) continue;
       add(x, y, C.k === 'fort' ? Tr('Gevşek Kazık') : Tr('Kırık Izgara'), [{ n: this.cmpIn(C, P.x, P.y, -6) ? Tr('Dışarı Sürün') : Tr('İçeri Sürün'), hold: 1.6, kneel: 'work', fn: () => { const out = P.y > y; UI.fade(() => { P.x = x; P.y = out ? y - 17 : y + 17; this.cam.x = P.x; this.cam.y = P.y; }, '', true); } }], 5); }
   },
 };

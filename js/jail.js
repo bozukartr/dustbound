@@ -28,7 +28,7 @@ const JailSystems = {
     const ok = (r) => r && JAILK[r.k] && typeof r.nm === 'string' && r.lk && isFinite(r.a) && isFinite(r.u);
     for (const id in d.c || {}) if (Array.isArray(d.c[id])) J.c[id] = d.c[id].filter(ok).slice(0, JAIL_MAX + 1);
     J.d = d.d && typeof d.d === 'object' ? d.d : {}; J.n = d.n | 0; J.p = Array.isArray(d.p) ? d.p.filter(ok) : null;
-    if (d.me && isFinite(d.me.u) && d.me.pl) J.me = d.me; if (d.em && Array.isArray(d.em.w)) J.em = d.em;
+    if (d.me && isFinite(d.me.u) && d.me.pl) J.me = d.me; if (d.em && Array.isArray(d.em.w)) J.em = d.em; if (d.plot && Array.isArray(d.plot.w)) J.plot = d.plot; J.pd = d.pd; J.str = d.str | 0;
     return J;
   },
   jailCrime(k) {
