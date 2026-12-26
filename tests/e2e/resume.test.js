@@ -20,7 +20,7 @@ module.exports = {
         const deer = new Animal(P.x + 60, P.y - 40, 'deer'); deer.dead = true; deer.hp = 0; deer.state = 'dead'; G.addEnt(deer);
         const road = G.world.roads.filter(r => !r.spur && r.pts.length > 10)[0];
         const w = new Wagon(road, 5, 1, true); G.addEnt(w);
-        const snap = () => G.ents.filter(e => !G.skipEnt(e)).map(e => ({ k: e.kind, name: e.kind === 'pelt' ? e.id : (e.name || e.type || e.g), x: e.x, y: e.y, dead: !!e.dead, res: e.res ? e.res.id : null, state: e.state }));
+        const snap = () => G.ents.filter(e => !G.skipEnt(e) || G.remCan(e)).map(e => ({ k: e.kind, name: e.kind === 'pelt' ? e.id : (e.name || e.type || e.g), x: e.x, y: e.y, dead: !!e.dead, res: e.res ? e.res.id : null, state: e.state }));
         G.saveGame(true);
         return { list: snap(), P: [P.x, P.y], clock: G.clock };
       });
@@ -29,7 +29,7 @@ module.exports = {
     await t.step('Devam Et ile aynı yerde, aynı kişiler ve aynı durumlar', async () => {
       await p.evaluate(() => { UI.closeAll(); G.state = 'menu'; G.ents = []; return G.loadGame(); });
       await p.waitForFunction(() => G.state === 'play', null, { timeout: 120000 });
-      const after = await p.evaluate(() => G.ents.filter(e => !G.skipEnt(e)).map(e => ({ k: e.kind, name: e.kind === 'pelt' ? e.id : (e.name || e.type || e.g), x: e.x, y: e.y, dead: !!e.dead, res: e.res ? e.res.id : null })));
+      const after = await p.evaluate(() => G.ents.filter(e => !G.skipEnt(e) || G.remCan(e)).map(e => ({ k: e.kind, name: e.kind === 'pelt' ? e.id : (e.name || e.type || e.g), x: e.x, y: e.y, dead: !!e.dead, res: e.res ? e.res.id : null })));
       const near = (a) => after.find(b => b.k === a.k && b.name === a.name && Math.hypot(b.x - a.x, b.y - a.y) < 2);
       const lost = before.list.filter(a => !near(a));
       t.ok(lost.length <= Math.ceil(before.list.length * 0.05), 'varlıkların neredeyse hepsi yerinde', { total: before.list.length, lost: lost.slice(0, 8) });

@@ -205,7 +205,7 @@ module.exports = {
         const ok = new Animal(P.x + 12, P.y, 'bear'); ok.legend = true; ok.keep = true; G.addEnt(ok); ok.hurt(9999, 'player', 'gun'); G.skin(ok);
         out.oldKing = [P.carry && P.carry.id, !!G.lgR('true').k];
         // sürüden ölen sıradan kurt kayda girer (yaşayanı girmez)
-        const w = new Animal(P.x + 20, P.y, 'wolf'); w.lgPack = 'ghost'; G.addEnt(w); out.packLive = G.skipEnt(w); w.hurt(9999, 'player', 'gun'); out.packDead = G.skipEnt(w);
+        const w = new Animal(P.x + 20, P.y, 'wolf'); w.lgPack = 'ghost'; G.addEnt(w); out.packLive = G.skipEnt(w); w.hurt(9999, 'player', 'gun'); out.packDead = !G.saveRem().some(q => q.type === 'wolf' && Math.abs(q.x - w.x) < 1);   // leşler js/remains.js'te kaydedilir
         P.carry = null; CLEAN();
         return out;
       });

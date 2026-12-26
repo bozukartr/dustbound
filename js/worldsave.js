@@ -24,6 +24,7 @@ const WorldSave = {
   skipEnt(e) {
     const P = this.player;
     if (!e || e.remove || e.hide || e === P || e === this.horse || e === P.carry || e.event || e.eventType || e.quest) return true;
+    if (e.dead && this.remCan(e)) return true;   // geride kalanlar ayrı kaydedilir (js/remains.js)
     if (e.city && e.rider !== P && !(e.kind === 'wagon' && e.owner === 'player' && e.loaded)) return true;   // şehir trafiği her açılışta yeniden kurulur
     if (e.kind === 'npc') return (e.nc && e.nc.r === 'crim') || e.ncTmp || e.post || e.staffOf || e.work !== undefined || e.role === 'clerk' || e.role === 'nomad' || e.role === 'hunter' || e.role === 'target'
       || e.role === 'spouse' || e.role === 'child' || e.role === 'stranger' || e.keep || e.job || e.cer || e.race || e.bountyId || e.nomad !== undefined;

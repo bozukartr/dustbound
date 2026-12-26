@@ -920,6 +920,7 @@ Test çalıştırıcı (`tests/run.js`) oyunu bağımlılıksız küçük bir su
 | `npcwill` | Kasabalının aklı: huy, tartma, sürpriz, deneyim, dertler ve yardım; gündüzden seçilen hedef; takip edilince hamleler, yol kesme, ortaklık, ıslık, kanunun araması ve sorusu, satılan sır, iftira, kapı çalma, dövüşen kurban, araya giren |
 | `npcdaily` | Gündelik özgür irade: ceset, yerdeki eşya, çalınan at ve ıslık (kayıt dahil), yara sarma, borç ödeme, hediye, yardım isteme, ihbar, sus payı, yakalama, öç, kavga ve araya girme, zar, çiçek, av, keşif, sıklık |
 | `lowpose` | Yerdeki duruşlar: dizler yerde, gövde öne eğik, eller işin üstünde; doğrulma; zarın sırası ve sonucu; ızgaradan sürünme |
+| `remains` | Geride kalanlar: bırakılan insan, hayvan ve at aynı yerde ve duruşta, kayıttan dönüş, çürüme aşamaları ve hızı, cenazeci, yol kıyısı |
 | `plotters` | Kale ve hapishane planları: uyuklama, ses, rüşvet, fısıldaşma ve ihbar, firar (başaran, yakalanan), oyuncunun katılması, avlu kavgası, grev, kaçan er, kayıt |
 | `mayor` | Belediye başkanlığı: her kasabada başkan, seçim günü, kürsü ve okul yeri; kampanya, konuşma, sandık kuyruğu, destek ve adaylık, kararların fiyata, vergiye, sokağa ve okula etkisi, görevden alınma, kayıt |
 | `film` | sinematik motoru: açılış filmiyle başlama, açılışta süreklilik (hiçbir çekimde kaybolan, beliren, sıçrayan ya da birden dönen oyuncu yok, sözler üst üste binmez), her Türkçe sözün kaydı, bütün kalite kademelerinin gölgelendiricileri, komutanın tüfeği ve kolları (silah her an elde, dirsek gövdenin dışında), gölge haritasının çekime uyması, dolu görüntü, yankısız konuşma, oyunun kamerasına yumuşak dönüş (aynı nokta ekranda aynı yerde, renk ve saydamlık basamaksız, takılma perdenin altında; 2B çizimde kararıp açılma) ve durumun geri gelmesi, basılı tutarak geçme |
@@ -1138,6 +1139,7 @@ js/npcwill.js   kasabalının aklı: huy, kese, dert, deneyim, seçenek tartma
 js/crimemind.js suç anında kararlar: suçlu, kurban, gören, kanun, oyuncuya karşı hamleler
 js/npcdaily.js  gündelik özgür irade: fırsat görme ve kendi kararıyla yapılan işler
 js/lowpose.js   yerdeki işlerin duruşları: dua, zar, kilit, sürünme
+js/remains.js   geride kalanlar: bırakılan ölüler, çürüme, kalıcı yerdeki eşyalar
 js/plotters.js  hapishane ve kale planları: firar, uyuklayan ve rüşvet alan gardiyan, avlu kavgası, kaçan er
 js/mayor.js     belediye başkanlığı: seçim, kürsü ve sandık, adaylık, başkanın kararları, okul
 js/bizfurn.js   işletme donanımının 2B ve 3B çizimi, kullanımı, dükkânı döşeme ve kendiliğinden yerleştirme

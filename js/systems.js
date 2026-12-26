@@ -1958,9 +1958,9 @@ const GameSystems = {
     this.memorialTick();
     const P = this.player, W = this.world;
     const ents = this.ents;
-    const fair = this._fairS, mine = (e) => e === this.horse || e === P.riding || e.owner === 'player' || (fair && (e.race || e.cer) && (fair.rid.includes(e) || fair.ppl.includes(e)));   // oyuncununki ya da üstünde olduğu: bölge kapanınca silinmez
-    // uzaktakileri temizle
-    this.graveSweep();
+    const fair = this._fairS, mine = (e) => (e.dead && this.remCan(e)) || e === this.horse || e === P.riding || e.owner === 'player' || (fair && (e.race || e.cer) && (fair.rid.includes(e) || fair.ppl.includes(e)));   // oyuncununki ya da üstünde olduğu: bölge kapanınca silinmez
+    // uzaktakileri temizle; ölüler silinmez, yerinde kalır (js/remains.js)
+    this.remTick(); this.graveSweep();
     for (const e of ents) {
       const d = dist(e.x, e.y, P.x, P.y);
       if (mine(e) || e.kind === 'camp' || e.keep) continue;
