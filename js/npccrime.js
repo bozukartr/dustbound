@@ -27,7 +27,7 @@ const CrimeSystems = {
   ncLoad(d) {
     const N = this.ncNew(); this._ncS = null; if (!d || typeof d !== 'object') return N;
     if (d.d && typeof d.d === 'object') for (const k in d.d) if (d.d[k] && Array.isArray(d.d[k].L)) N.d[k] = d.d[k];
-    N.w = Array.isArray(d.w) ? d.w.filter(q => q && q.nm && q.lk && JAILK[q.k]).slice(-4) : []; N.b = Array.isArray(d.b) ? d.b.filter(q => q && isFinite(q.x) && q.by).slice(-12) : []; N.s = d.s && d.s.by ? d.s : null; N.k = Array.isArray(d.k) ? d.k.filter(q => q && q.r && q.s && q.s.by).slice(-8) : []; N.n = d.n | 0; N.md = d.md; return N;
+    N.w = Array.isArray(d.w) ? d.w.filter(q => q && q.nm && q.lk && JAILK[q.k]).slice(-4) : []; N.b = Array.isArray(d.b) ? d.b.filter(q => q && isFinite(q.x) && q.by).slice(-12) : []; N.s = d.s && d.s.by ? d.s : null; N.k = Array.isArray(d.k) ? d.k.filter(q => q && q.r && q.s && q.s.by).slice(-8) : []; N.n = d.n | 0; N.md = d.md; N.cd = d.cd && typeof d.cd === 'object' ? d.cd : {}; return N;
   },
   /* suçu bilinen kişi: durdurmak, bağlamak, teslim etmek suç değildir */
   outlawed(e) { return !!(e && e.ncw && this.clock < e.ncw.u); },

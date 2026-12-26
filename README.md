@@ -651,6 +651,11 @@ Tuşların hepsi **Ayarlar → Tuş Atamaları** ekranından değiştirilebilir.
   - **Peşine takılırsan** fark eder: atlatır, dönüp sorar, köşede pusu kurup seni soyar ya da ortaklık önerir. **Ortak Ol** dersen gözcülük edersin (ıslık uyarır), payını alırsın; aç gözlü olan kaçabilir. Gece yalnız gezerken yolunu kesen olursa parayı verir, blöf yapar, vazgeçirir ya da silah çekersin.
   - **Kurban ve gören:** kurban verir, kaçar, "şerif arkanda" der, dövüşür. Gören bağırır, araya girer, susar ya da bildiğini satar (**Ne Gördün?**). Akrabasını kimse ele vermez.
   - **Kanun** yalnız gördüğünü kovalar: gözden kaybederse son gördüğü yere gider, saklanılacak köşelere bakar, sana sorar (doğruyu ya da yanlış yönü gösterebilirsin), öbürü çıkışı tutar; kim olduğunu biliyorsa evinde bekler. İftiraya uğrarsan gelip hesap sorar.
+  - **Gündelik özgür irade** (`js/npcdaily.js`): sakin programını yürütürken çevresine bakar ve bir fırsat görürse kendi kararını verir. Çoğu zaman en iyi karar yoluna devam etmektir; kasabada dakikada bir kadar bir şey olur.
+    - *Kendi aralarında:* kinli olan aradığını bulup hesap sorar (laf, yumruk ya da barış; **Araya Gir**), kaldırımda zar atılır (**Zara Katıl**), çiçek götürülür, çocuklar yarışır, biri şarkı söyler, biri nutuk atar, bankta kestirir, ata atlayıp ava gider ve avıyla döner. Ölünün başında kimi dua eder, kimi ceplerine bakar.
+    - *Sana karşı:* yaralıysan yaranı sarar, sevdiğine hediye verir, derdi olan yardım ister; borcunu ödediğin kişi kavganda yanına geçer. Başında ödül varsa ihbar eder, sus payı ister ya da kendi yakalamaya kalkar; kötülük ettiğin kişi karşına çıkar. Yerde bıraktığını dürüst olan getirir, aç gözlü olan cebine atar.
+    - *Atın:* bağsız bırakıp uzaklaşırsan nadiren biri çalmaya kalkar. **Islık çalarsan** atın onu sırtından atıp döner; kaçsa bile ıslıkla geri gelir, atını kaybetmezsin.
+    - *Keşif:* gece bir evi soyacak kişi gündüz önünde dolanır; **Neye Bakıyorsun?** dersen vazgeçebilir.
   - Hata ayıklama panelindeki **Düşünceleri göster** her kişinin başında seçtiğini, nedenini ve öbür seçeneklerin puanını yazar.
 - **Fort Calder, askerî kale** (`js/compound.js`): Çölün ortasında sivri kazıklarla çevrili bir kale. Dört köşesinde nöbetçili gözetleme kulesi, tören alanında bayrak ve toplar, içeride komutanlık, iki kışla, ahır, levazım, nöbetçi kulübesi ve taş cephanelik vardır.
   - **Günün düzeni:** sabah ve ikindi talim (iki sıra uygun adım, çavuş sayar, arada selam duruşu), öğlen dinlenme, akşam ateş başı, gece koğuşta uyku. İki devriye surun içini dolaşır, gece fenerle. Kapı sabah altıda açılır, akşam sekizde kapanır.
@@ -907,6 +912,7 @@ Test çalıştırıcı (`tests/run.js`) oyunu bağımlılıksız küçük bir su
 | `compound` | Kale: binalar en sonda ve numaraları sabit, sur kesintisiz (gece taranır), kapı, düz zemin; talim, ateş başı, uyku; izin koşulları, izinsiz giriş ve alarm, kule ateşi, gizlilik, cephanelik, gevşek kazık, kayıt, dolu yere kurulmama |
 | `prison` | Hapishane: yalnız ağır suçlular, gece kilit, iş, yemek, avlu, akşam dönüş; sevk ve tahliye; oyuncunun gelişi, çizgili giysi, avluya çıkış, taş kırma, sayım, kayıt, tahliye, tünel, emanet |
 | `npcwill` | Kasabalının aklı: huy, tartma, sürpriz, deneyim, dertler ve yardım; gündüzden seçilen hedef; takip edilince hamleler, yol kesme, ortaklık, ıslık, kanunun araması ve sorusu, satılan sır, iftira, kapı çalma, dövüşen kurban, araya giren |
+| `npcdaily` | Gündelik özgür irade: ceset, yerdeki eşya, çalınan at ve ıslık (kayıt dahil), yara sarma, borç ödeme, hediye, yardım isteme, ihbar, sus payı, yakalama, öç, kavga ve araya girme, zar, çiçek, av, keşif, sıklık |
 | `mayor` | Belediye başkanlığı: her kasabada başkan, seçim günü, kürsü ve okul yeri; kampanya, konuşma, sandık kuyruğu, destek ve adaylık, kararların fiyata, vergiye, sokağa ve okula etkisi, görevden alınma, kayıt |
 | `film` | sinematik motoru: açılış filmiyle başlama, açılışta süreklilik (hiçbir çekimde kaybolan, beliren, sıçrayan ya da birden dönen oyuncu yok, sözler üst üste binmez), her Türkçe sözün kaydı, bütün kalite kademelerinin gölgelendiricileri, komutanın tüfeği ve kolları (silah her an elde, dirsek gövdenin dışında), gölge haritasının çekime uyması, dolu görüntü, yankısız konuşma, oyunun kamerasına yumuşak dönüş (aynı nokta ekranda aynı yerde, renk ve saydamlık basamaksız, takılma perdenin altında; 2B çizimde kararıp açılma) ve durumun geri gelmesi, basılı tutarak geçme |
 | `restcine` | oturup beklemek: oturulacak yer ve filmin türü (lobi, salon, sokak, ateş), film oynatılamıyorsa oturma ve saat, Kalk ve yürüyünce kalkma, tehlikede yarıda kalma, üç çekim ve 4-5,5 saniye, sonunda oyuncu oturuyor |
@@ -1122,6 +1128,7 @@ js/compound.js  surlu yerleşkeler: yer seçimi, sur, kapı, kule, görevliler, 
 js/prison.js    Ironstone hapishanesi: mahkûmların günü, hücreler, oyuncunun cezası, taş ocağı, firar, emanet
 js/npcwill.js   kasabalının aklı: huy, kese, dert, deneyim, seçenek tartma
 js/crimemind.js suç anında kararlar: suçlu, kurban, gören, kanun, oyuncuya karşı hamleler
+js/npcdaily.js  gündelik özgür irade: fırsat görme ve kendi kararıyla yapılan işler
 js/mayor.js     belediye başkanlığı: seçim, kürsü ve sandık, adaylık, başkanın kararları, okul
 js/bizfurn.js   işletme donanımının 2B ve 3B çizimi, kullanımı, dükkânı döşeme ve kendiliğinden yerleştirme
 js/bizui.js     İşletme Defteri, dükkân kartı, tezgâhta sipariş verme, satış yazıları

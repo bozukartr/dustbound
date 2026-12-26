@@ -1692,7 +1692,7 @@ const GameSystems = {
     if (this.t - (this._whistleT === undefined ? -99 : this._whistleT) < 3) return;
     this._whistleT = this.t;
     Audio_.whistle();
-    this.qEvent('whistle'); this.ncWarn();
+    this.qEvent('whistle'); this.ncWarn(); this.wlWhistle();
     if (P.riding) {
       if (P.riding === h) {
         const line = this.oddLine('saddle',h.id,2,Tr('Atın kulaklarını geriye çevirdi. Seni bulmuş gibi görünüyor.'));
@@ -2908,6 +2908,7 @@ const GameSystems = {
     if (e.jail) return this.jailActs(e);   // tutuklu (js/jail.js)
     if (e.post) return this.cmpActs(e);   // asker, gardiyan (js/compound.js)
     if (e.nc) { const a = this.ncActs(e); if (a) return a; }   // suçüstü (js/npccrime.js)
+    if (e.wl) { const a = this.wlActs(e); if (a) return a; }   // kendi işinde (js/npcdaily.js)
     const cer = this.cerActs(e); if (cer) return cer;   // düğünde, cenazede (js/ceremony.js)
     const mr = this.mayActs(e); if (mr) return mr;   // aday, seçim memuru (js/mayor.js)
     const fav = this.favActs(e); if (fav) return fav;   // komşu ricası (js/favors.js)

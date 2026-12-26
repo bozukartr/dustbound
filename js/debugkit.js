@@ -122,6 +122,12 @@ const DebugKit = {
     const t = this.needTown(); if (!t) return this.FAR(); if (G._ncS) G.ncEnd(G._ncS, 'off'); let C = null; for (let n = 0; n < 12 && !C; n++) C = G.ncStart(t, k); if (!C) return Tr('Şimdi olmadı: kurban ya da at yok.');
     G.setWaypoint && G.setWaypoint(C.e.x, C.e.y); UI.feed(`${G.jailCrime(k)}: ${C.nm}${C.b ? ' → ' + C.pl8 : C.v ? ' → ' + C.vn : ''}`);
   },
+  /* yakındaki bir kasabalıya kendi kararıymış gibi bir iş yaptırır (js/npcdaily.js) */
+  freeWill(k) {
+    const P = G.player, L = G.ents.filter(e => G.wlFree(e) && !G.isKid(e) && dist2(e.x, e.y, P.x, P.y) < 600 * 600).sort((a, b) => dist2(a.x, a.y, P.x, P.y) - dist2(b.x, b.y, P.x, P.y)), e = L[0], o = L[1]; if (!e || (['row', 'dice', 'woo'].includes(k) && !o)) return Tr('Uygun kimse yok.');
+    if (k === 'aid') P.hp = Math.min(P.hp, P.maxHp * 0.35); if (['snitch', 'black', 'arrest'].includes(k)) G.law.bounty = Math.max(G.law.bounty, 30); if (k === 'row') G.wilSetWoe(e.res, 'grudge', { who: o.res.id }); if (k === 'horse' && (!G.horse || G.horse.dead || G.horse === P.riding)) return Tr('Uygun kimse yok.');
+    if (!G.wlStart(e, k, { h: G.horse, f: o, d: o, w: o })) return Tr('Uygun kimse yok.'); e.mind = { q: 'day', k, why: '', wild: 0, L: [], t: G.t };
+  },
   /* surlu yerleşkeler: git, izin, alarm (js/compound.js) */
   cmp(k, act) {
     const C = G.cmp[k], P = G.player; if (!C || C.X === undefined) return Tr('Bu kayıtta kurulamadı.');
@@ -205,6 +211,7 @@ const DebugKit = {
       ...A('town', Tr('Haber'), [['rumBad', Tr('Kötü haber yay'), () => this.gossip('kill')], ['rumGood', Tr('İyi haber yay'), () => this.gossip('help')], ['rumAll', Tr('Herkes duysun'), () => this.gossip('all')], ['rumClear', Tr('Haberleri sil'), () => this.gossip('clear')]].map(x => [...x, c])),
       ...A('town', Tr('Yakındaki bina'), [['bldUp', Tr('Seviye yükselt'), () => this.house(1), c], ['bldDown', Tr('Seviye düşür'), () => this.house(-1), c]]),
       { id: 'crime', t: 'town', s: Tr('Suç ve ceza'), n: Tr('Suç sahnesi'), b: Tr('Başlat'), k: 'pick', L: () => ['burgle', 'horse', 'rob', 'murder', 'pick'].map(q => [q, G.jailCrime(q)]), r: v => this.crimeGo(v) },
+      { id: 'free', t: 'town', s: Tr('Kasabalının aklı'), n: Tr('Kendi başına iş'), b: Tr('Başlat'), k: 'pick', L: () => [['aid', Tr('Yara sar')], ['gift', Tr('Hediye')], ['horse', Tr('Atı çal')], ['snitch', Tr('İhbar et')], ['black', Tr('Şantaj')], ['arrest', Tr('Ödül avı')], ['revenge', Tr('Öç')], ['row', Tr('Hesap sor')], ['dice', Tr('Zar')], ['woo', Tr('Çiçek götür')], ['sing', Tr('Şarkı')], ['preach', Tr('Nutuk')], ['nap', Tr('Kestir')], ['follow', Tr('Takip et')]], r: v => this.freeWill(v) },
       ...A('town', Tr('Kasabalının aklı'), [['minds', Tr('Düşünceleri göster'), () => { MindMarks.toggle(); return ['ok', MindMarks.on ? Tr('Açık') : Tr('Kapalı')]; }], ['woes', Tr('Dertlileri listele'), () => { const t = this.needTown(); if (!t) return this.FAR(); const L = G.residents(t).filter(r => !r.dead && G.wilWoe(r)); for (const r of L.slice(0, 6)) UI.feed(`${r.name}: ${G.wilWoeText(r, G.wilWoe(r)) || ''}`); return ['ok', String(L.length)]; }]]),
       ...A('town', Tr('Suç ve ceza'), [['crimeCop', Tr('Kanunu peşine sal'), () => { const C = G._ncS, c = C && G.ncCops(C, C.e.x, C.e.y, 2000)[0]; if (!c) return Tr('Sahne ya da kanun adamı yok.'); G.ncAlarm(C, c); }]]),
       { id: 'jailIn', t: 'town', s: Tr('Suç ve ceza'), n: Tr('Hücreye al'), b: Tr('Al'), k: 'pick', L: () => Object.keys(JAILK).map(q => [q, G.jailCrime(q)]), r: v => this.jail(v) },
@@ -227,7 +234,7 @@ const DebugKit = {
   /* son güncellemeler: [ad, gün, aletler] — en yenisi üstte. Yeni bir özellik eklenince buraya bir satır girer */
   NEWS() {
     return [
-      [Tr('Kasabalının aklı'), '26.12', ['minds', 'woes']],
+      [Tr('Kasabalının aklı'), '26.12', ['free', 'minds', 'woes']],
       [Tr('Hapishane: Ironstone'), '26.12', ['prGo', 'prMe']],
       [Tr('Askerî kale: Fort Calder'), '26.12', ['fortGo', 'fortPass', 'fortAl']],
       [Tr('Kasabalıların suçları'), '26.12', ['crime', 'crimeCop']],

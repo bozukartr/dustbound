@@ -55,7 +55,7 @@ const G = {
     this.memorials = []; this.cemeteries = []; this.dueRecords = []; this.visitDue = new Set(); this.oddities = new Map(); this.antics = {};
     this.campCleared = {}; this.chestsOpened = {}; this.graves = {}; this.dailyTalk = {}; this.robbed = {}; this.lostItems = []; this.events = [];
     this.dynCamps = []; this.campsGone = {}; this.dynCampSeq = 0;   // haydutların ele geçirdiği eski kamplar, toplanan haydut kampları
-    this.treasure = null; this.activeBounty = null; this.bounties = null; this.stash = {}; this.resMem = {}; this.fieldNotes = {}; this.ruinNotes = {}; this.heir = null; this._heirNpc = null; this._heirClub = null; this.settlement = null; this.kin = this.kinNew(false); this._cerS = null; this._cerR = null; this._fairS = this._fairF = this._race = null; this.raceSay(); this._fireS = null; this.tfire = this.fireNew(); this._mayS = null; this._mayF = null; this._mayB = null; this.may = this.mayNew(); this.rum = []; this.jail = this.jailNew(); this._jailR = null; this.ncr = this.ncNew(); this._ncS = null; this.cmp = {}; this.fav = this.favNew(); this._favE = this._favH = null; this._favW = 0; this._krC = null; this._feltOk = false; this.fireHeat = 0; this.heatLoad = 0; this.coldLoad = 0; this.debugUsed = false;
+    this.treasure = null; this.activeBounty = null; this.bounties = null; this.stash = {}; this.resMem = {}; this.fieldNotes = {}; this.ruinNotes = {}; this.heir = null; this._heirNpc = null; this._heirClub = null; this.settlement = null; this.kin = this.kinNew(false); this._cerS = null; this._cerR = null; this._fairS = this._fairF = this._race = null; this.raceSay(); this._fireS = null; this.tfire = this.fireNew(); this._mayS = null; this._mayF = null; this._mayB = null; this.may = this.mayNew(); this.rum = []; this.jail = this.jailNew(); this._jailR = null; this.ncr = this.ncNew(); this._ncS = null; this._wlC = null; this.cmp = {}; this.fav = this.favNew(); this._favE = this._favH = null; this._favW = 0; this._krC = null; this._feltOk = false; this.fireHeat = 0; this.heatLoad = 0; this.coldLoad = 0; this.debugUsed = false;
     if (typeof Bubbles !== 'undefined') Bubbles.clear();
     if (typeof AwareMarks !== 'undefined') AwareMarks.clear();
     if (typeof InteractMarks !== 'undefined') InteractMarks.clear();
@@ -1910,6 +1910,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(CompoundSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(PrisonSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(WillSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CrimeMind));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(DailySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CitySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcNav));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcMind));

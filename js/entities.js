@@ -1813,7 +1813,7 @@ class NPC extends Ent {
     if (!this.mounted) return;
     const P = G.player, a = Math.atan2(P.y - this.y, P.x - this.x), ha = this.hAng === undefined ? this.ang : this.hAng;
     const hp = G.horseFree(this.x, this.y, ha) ? [this.x, this.y] : G.horseDrop(this.x, this.y, ha);
-    const h = new Horse(hp[0], hp[1], 'mustang', { look: this.mounted, owner: 'npc' });
+    const h = G.mountDrop(this, hp);
     h.ang = ha; h.state = 'idle'; h.t = rnd(20, 40);
     G.addEnt(h);
     const side = ha + (Math.cos(a - ha - Math.PI / 2) >= 0 ? Math.PI / 2 : -Math.PI / 2), land = G.fallSpot(hp[0], hp[1], side, 11);
@@ -1848,7 +1848,7 @@ class NPC extends Ent {
     }
     if (this.mounted && (dmg > 25 || this.hp <= 0)) {
       const ha = this.hAng === undefined ? this.ang : this.hAng, hp = G.horseFree(this.x, this.y, ha) ? [this.x, this.y] : G.horseDrop(this.x, this.y, ha);
-      const h = new Horse(hp[0], hp[1], 'mustang', { look: this.mounted, owner: 'npc' });
+      const h = G.mountDrop(this, hp);
       h.state = 'flee'; h.t = 6; h.ang = Math.random() * TAU;
       G.addEnt(h);
       this.mounted = null;
@@ -1978,6 +1978,7 @@ class NPC extends Ent {
     if (this.feud && G.feudNpc(this, dt, pd)) return;   // soygun, kurban, savunma (js/npcfeud.js)
     if (this.post && G.postNpc(this, dt, pd)) return;   // asker, gardiyan, mahkûm (js/compound.js)
     if (this.nc && G.ncNpc(this, dt, pd)) return;   // suç işleyen, gören, kovalayan (js/npccrime.js)
+    if (this.wl && G.wlNpc(this, dt, pd)) return;   // kendi kararıyla bir işin peşinde (js/npcdaily.js)
     if (this.evAI && G.eventAI(this, dt, pd)) return;   // yol olaylarının kişileri: kaçıranların atlıları (js/roadevents.js)
     // aranırken kanun adamı seni ancak görür ya da duyarsa düşman olur: ışık, bakış yönü, duruş ve örtü (js/npcsense.js)
     if (this.isLaw && !this.hostile) { if (G.law.level > 0 && G.suspect()) G.senseTick(this, dt); else if (this.awState || this.lkp) G.senseReset(this); }

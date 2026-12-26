@@ -1222,7 +1222,7 @@ const TownLifeSystems = {
       if (plan.act === 'errand') plan = this.errandPlan(r) || { act: 'home', b: r.home };
       const key = planKeyOf(plan);
       if (e) {
-        if (e.nc || e.jail) continue;   // suç sahnesinde ya da hücreden çıkıyor
+        if (e.nc || e.jail || e.wl) continue;   // kendi işinde, suç sahnesinde ya da hücreden çıkıyor
         if (e.staffOf) continue;   // tezgâhtaki esnaf: dükkân kapanınca townStaff çıkarır
         if (e.shopFor !== undefined) { this.lifeExtras(e, t); continue; }   // oyuncunun dükkânına çağrılan müşteri: işi bitene dek (js/bizcore.js)
         if (e.planKey !== key) {
@@ -1284,7 +1284,7 @@ const TownLifeSystems = {
     if (o && o.kid) { n.child = true; n.kk = r.kk; n.maxHp = n.hp = 40; }
     if (plan.act === 'errand' && r.inside === plan.b) r.ei++;   // bu dükkândaki iş bitti
     r.inside = null; r.until = 0; r.ent = n;
-    this.addEnt(n);
+    this.addEnt(n); if (r.trip) this.wlBack(n);   // avdan döndü (js/npcdaily.js)
     this.lifeExtras(n, t);
   },
   /* Saloondaki sakin boş bir sandalyeye oturur */

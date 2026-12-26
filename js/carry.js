@@ -151,7 +151,7 @@ const CarrySystems = {
     if (e.mounted) {
       // at binicisiz kalır ve olduğu yerde durur (ürküp şahlanır): çalınabilir
       const ha = e.hAng === undefined ? e.ang : e.hAng, hp = this.horseFree(e.x, e.y, ha) ? [e.x, e.y] : this.horseDrop(e.x, e.y, ha);
-      const h = new Horse(hp[0], hp[1], 'mustang', { look: e.mounted, owner: 'npc' });
+      const h = this.mountDrop(e, hp);
       h.ang = ha; h.spd = 30;
       this.addEnt(h); Juice.rear(h);
       e.mounted = null;
@@ -257,7 +257,7 @@ const CarrySystems = {
   pullOffHorse(e) {
     if (!e.mounted) return;
     const P = this.player, ha = e.hAng === undefined ? e.ang : e.hAng, hp = this.horseFree(e.x, e.y, ha) ? [e.x, e.y] : this.horseDrop(e.x, e.y, ha);
-    const h = new Horse(hp[0], hp[1], 'mustang', { look: e.mounted, owner: 'npc' });
+    const h = this.mountDrop(e, hp);
     h.ang = ha;
     this.addEnt(h); Juice.rear(h);
     e.mounted = null; e.path = null;
