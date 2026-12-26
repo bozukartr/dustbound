@@ -4,7 +4,8 @@ module.exports = {
   name: 'Hata ayıklama aletleri',
   timeout: 200000,
   async run(t) {
-    const p = await t.newGame({ viewport: { width: 1280, height: 720 } }), errs = []; p.on('pageerror', (e) => errs.push(e.message));
+    const p = await t.newGame({ viewport: { width: 1280, height: 720 } }), errs = []; await p.evaluate(() => { G.wlTick = () => {}; });   // yanına gelen kasabalı oyuncuyu itmesin
+    p.on('pageerror', (e) => errs.push(e.message));
     await p.evaluate(() => {
       Debug.unlocked = true; if (!Debug.open) Debug.toggle(); G.debugUsed = false;
       window.tick = (s) => { for (let i = 0; i < s * 20; i++) G.update(1 / 20); };   // oyunu ileri sarar

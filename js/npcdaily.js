@@ -17,13 +17,14 @@ const WL = {
   R: 560, MAX: 3, STAY: 0.46,       // düşünenlerin uzaklığı, aynı anda en çok iş, "yoluna bak" puanı
   CD: { horse: 6 * 1440, revenge: 3 * 1440, arrest: 2 * 1440, black: 2 * 1440, snitch: 1440, gift: 1440, treat: 1440, beg: 900, row: 260, aid: 260, repay: 120, follow: 260, sing: 900, preach: 1700, race: 320, nap: 420, trip: 620, woo: 700, dice: 500, grab: 60, loot: 5, pray: 5, pet: 260 },   // aynı işin arası (oyun dk)
 };
+const WL_OF = { loot: 'body', pray: 'body', grab: 'it', horse: 'h', pet: 'h', row: 'f', repay: 'foe', race: 'o', woo: 'w', dice: 'd' };   // işin hedefi wlThink'in gördüklerinden hangisi
 const WL_LONG = ['horse', 'revenge', 'arrest', 'black', 'snitch'];   // arası kayda da yazılır
 
 const DailySystems = {
   wlCd(k) { const N = this.ncr, c = WL_LONG.includes(k) ? (N.cd || (N.cd = {})) : (this._wlC || (this._wlC = {})); return !(c[k] > this.clock); },
   wlCdSet(k) { const N = this.ncr, c = WL_LONG.includes(k) ? (N.cd || (N.cd = {})) : (this._wlC || (this._wlC = {})); c[k] = Math.round(this.clock + (WL.CD[k] || 60) * rnd(0.8, 1.3)); },
   wlFree(e) {
-    return e.kind === 'npc' && !!e.res && !e.res.temp && !e.dead && !e.remove && !e.hide && !e.bound && !e.hostile && !e.nc && !e.jail && !e.wl && !e.cer && !e.race && !e.job && !e.quest && !e.tale && !e.event && !e.staffOf && !e.seatB && !e.talk && !e.mourning && !e.feud && !e.fire && !e.favAsk && !e.witness && !e.guard && !e.bizS && e.shopFor === undefined && !e.browseB && !e.walkStyle
+    return e.kind === 'npc' && !!e.res && !e.res.temp && !e.dead && !e.remove && !e.hide && !e.bound && !e.hostile && !e.nc && !e.jail && !e.wl && !e.cer && !e.race && !e.job && !e.quest && !e.tale && !e.event && !e.staffOf && !e.seatB && !e.talk && !e.mourning && !e.feud && !e.fire && !e.favAsk && !e.witness && !e.guard && !e.bizS && e.shopFor === undefined && !e.browseB && !e.walkStyle && !e.mounted
       && (e.state === 'idle' || e.state === 'walk' || e.state === 'sit') && !(e.plan && ['cer', 'fire', 'lamps', 'church', 'school', 'in'].includes(e.plan.act)) && !this.world.indoorPx(e.x, e.y);
   },
   /* saniyede bir (js/ceremony.js lifeTick): sırası gelen bir kişi çevresine bakar */
@@ -63,7 +64,7 @@ const DailySystems = {
   },
   favHorseIs(h) { return !!(h && h.fav); },
   wlStart(e, k, o = {}) {
-    if (!this.wlFree(e)) return false; const w = { k, st: 'go', tm: 0, age: 0, o: o.body || o.it || o.h || (k === 'woo' ? o.w : k === 'dice' ? o.d : o.f || o.foe || o.o) || null, b: o.b || null, q: o.q || null }; if (k === 'trip') { w.o = this.ents.filter(q => q.kind === 'horse' && q.hitch && q.owner === 'npc' && !q.rider && !q.dead && !q.remove && !q.fav && dist2(q.x, q.y, e.x, e.y) < 420 * 420).sort((a, b) => dist2(a.x, a.y, e.x, e.y) - dist2(b.x, b.y, e.x, e.y))[0]; if (!w.o) return false; }
+    if (!this.wlFree(e) || (WL_OF[k] && !o[WL_OF[k]])) return false; const w = { k, st: 'go', tm: 0, age: 0, o: o[WL_OF[k]] || null, b: o.b || null, q: o.q || null }; if (k === 'trip') { w.o = this.ents.filter(q => q.kind === 'horse' && q.hitch && q.owner === 'npc' && !q.rider && !q.dead && !q.remove && !q.fav && dist2(q.x, q.y, e.x, e.y) < 420 * 420).sort((a, b) => dist2(a.x, a.y, e.x, e.y) - dist2(b.x, b.y, e.x, e.y))[0]; if (!w.o) return false; }
     if (k === 'nap') { const s = this.freeSeat(e.res.t, e); if (!s || dist2(s.x, s.y, e.x, e.y) > 320 * 320) return false; w.s = s; } if (e.state === 'sit') e.state = 'idle'; e.goal = null; e.nav = null; e.anim = null; e.pauseT = 0; e.carry2 = null; e.wl = w; this.wlCdSet(k); (e.res._did || (e.res._did = {}))[k] = this.clock + (WL.CD[k] || 60) * 3;   // aynı kişi aynı şeyi üst üste yapmaz
    
     if (k === 'row' || k === 'race' || k === 'dice' || k === 'woo') { const t = w.o; if (t.state === 'sit') t.state = 'idle'; t.goal = null; t.nav = null; t.anim = null; t.wl = { k: k + '2', st: 'go', tm: 0, age: 0, o: e }; } return true;
@@ -74,7 +75,7 @@ const DailySystems = {
   },
   /* NPC.update kancası */
   wlNpc(e, dt, pd) {
-    const w = e.wl, P = this.player; w.tm += dt; w.age += dt; if (!e.res || (w.o && w.o.kind === 'npc' && !w.o.dead && !w.o.res && w.k !== 'repay') || w.age > 100 || e.hostile || e.dead || e.bound || e.talk || (e.state !== 'idle' && e.state !== 'sit' && e.state !== 'walk')) { this.wlEnd(e); return false; } if (e.state === 'walk') e.state = 'idle';
+    const w = e.wl, P = this.player; w.tm += dt; w.age += dt; if (!e.res || (w.o && w.o.wl && !w.o.res) || w.age > 100 || e.hostile || e.dead || e.bound || e.talk || (e.state !== 'idle' && e.state !== 'sit' && e.state !== 'walk')) { this.wlEnd(e); return false; } if (e.state === 'walk') e.state = 'idle';
     if (w.k !== 'horse' && w.k !== 'trip' && this.perceive(e, dt)) return true; const S = this['wl_' + w.k]; if (!S) { this.wlEnd(e); return false; }
     const go = (x, y, sp, near = 8, ig = null) => this.navGo(e, x, y, dt, sp, { near, ignore: ig }), face = (o, k = 6) => { e.ang = turnTo(e.ang, Math.atan2(o.y - e.y, o.x - e.x), dt * k); }, st = (s) => { w.st = s; w.tm = 0; e.nav = null; e.navFb = null; }, say = (L, d = 2.6) => { const s = pick(L); e.say(s, d); if (pd > 180) Bubbles.add(e, s, d); };
     S.call(this, e, w, { dt, pd, P, go, face, st, say }); return true;
