@@ -4,6 +4,7 @@
    aynı duruşları st.kneel adıyla alır (js/entities.js kneelPose). Çizim: js/view3d.js actors. */
 const LOW = {
   DOWN: 0.52,      // yere inme ve doğrulma süresi (sn)
+  LAY: 0.6,        // yanarken yere kapanma ve ellerinin üstünde doğrulma
   UP: 0.45,        // kalkarken yürümeye başlamadan beklenen süre
   TURN: 2.9,       // zar: bir atışın süresi
   THROW: 1.56,     // zar: elden çıktığı an
@@ -70,7 +71,7 @@ const LowPose = {
     const leg = side < 0 ? 8 : 10, tilt = p[1] ? p[1][2] : 0;
     p[leg] = [-side * spread, 0, th - tilt]; p[leg + 1] = [0, 0, sh - th]; p[side < 0 ? 12 : 13] = [0, 0, toe];
   },
-  make(L, t, ph) { return LowPose['p_' + L.k](L, t, ph, L.t || 0); },
+  make(L, t, ph, m) { return LowPose['p_' + L.k](L, t, ph, L.t || 0, m); },
   /* çökmüşken iş değişti (demiri çekti, şimdi sürünüyor): ayağa kalkmadan bir duruştan öbürüne geçer. m: çizimdeki hareket kaydı */
   blend(m, low, t) {
     if (m.lowL !== m.low) { m.lowB = m.lowL && m.lowR && m.kneel > 0.5 ? { p: m.lowR.p, h: m.lowR.h, f: m.lowR.f, t } : null; m.lowL = m.low; }
@@ -116,12 +117,31 @@ const LowPose = {
     LowPose.knee(p, -1, 0.34 * a, -1.5 + 0.1 * Math.max(0, c)); LowPose.knee(p, 1, -0.34 * a, -1.5 + 0.1 * Math.max(0, -c));
     return { p, h: { left: [4 - 2.2 * a, 0.8 + 1.1 * Math.max(0, -c), -2.7], right: [4 + 2.2 * a, 0.8 + 1.1 * Math.max(0, c), 2.7] }, f: 'root' };
   },
-  /* üstü yanıyor: yere yatar, kollarını göğsünde kavuşturup sağa sola yuvarlanır. root: gövdenin yatışı ve dönüşü (js/view3d.js) */
-  p_roll(L, t, ph, s) {
-    const w = 2.3, a = 5.6 * Math.sin(s * w), v = Math.cos(s * w), k = Math.sin(s * 9 + ph), p = { t: { 1: [0, 0, 0] }, 1: [0, 0, 0.05], 2: [0.12 * v, 0.1 * v, -0.18], 3: [0.1 * v, 0.2 * v, -0.22] };
-    p[4] = [-0.15, 0, 0.75 + 0.1 * k]; p[5] = [0.5, 0, 1.75]; p[6] = [0.15, 0, 0.75 - 0.1 * k]; p[7] = [-0.5, 0, 1.75];
-    p[8] = [-0.06, 0, 0.42 + 0.28 * k]; p[9] = [0, 0, -0.75 - 0.3 * k]; p[10] = [0.06, 0, 0.36 - 0.28 * k]; p[11] = [0, 0, -0.7 + 0.3 * k];
-    return { p, h: null, f: 'root', eyes: 0.5, lay: { a, z: 2.75 * a } };
+  /* ---------------- üstü yanıyor: yere kapanıp yuvarlanma ----------------
+     Dizlerinin üstüne çöker, ellerini yere koyup öne kapanır; sonra bir yana tam bir tur, geri bir tur yuvarlanır. Omuzlar öncülük
+     eder, kalça arkadan gelir; üstte kalan kol ve bacak dönüşü sürükler. Bitince yüzüstü döner, ellerinin üstünde doğrulur.
+     Gövde gerçekten yer değiştirir (rollMove); a: gövdenin kendi ekseninde dönüşü (0 yüzüstü, π sırtüstü) */
+  ROLL: { AT: 0.5, T: 1.2, R: 3.1 },   // yuvarlanmanın başlaması, bir turun süresi, bir radyanda alınan yol
+  rollA(s) { const q = LowPose.ROLL; return s <= q.AT ? 0 : Math.PI * (1 - Math.cos(Math.PI * (s - q.AT) / q.T)); },
+  /* yuvarlanan kişiyi yana kaydırır. L: { t } sayaç; sd: yön; ang: başının baktığı yön */
+  rollMove(e, L, sd, ang) { const a = LowPose.rollA(L.t), d = (a - (L.ra || 0)) * LowPose.ROLL.R * sd; if (d) e.move(-Math.sin(ang) * d, Math.cos(ang) * d);
+    // omuz yere her vurduğunda toz ve kumaş sesi
+    if (Math.floor((a + 1) / Math.PI) !== Math.floor(((L.ra || 0) + 1) / Math.PI)) { Audio_.play('cloth', { x: e.x, y: e.y, vol: 0.7, rate: rnd(0.7, 0.9), dist: 420 }); if (typeof Phys !== 'undefined') Phys.dust(e.x + Math.cos(ang) * 4, e.y + Math.sin(ang) * 4, 5, 0.8); } L.ra = a;
+  },
+  p_roll(L, t, ph, s, m) {
+    const E = ActorMotion.ease, K = m ? m.kneel : 1, sd = L.sd || 1; if (L.lt !== s) { L.lt = s; L.fz = t; } const out = t - L.fz > 0.04 && K < 1 || s > LowPose.ROLL.AT + 0.3 && K < 0.98;   // sayaç durduysa kalkıyor
+    let a = LowPose.rollA(s); const v = out ? 0 : clamp((LowPose.rollA(s + 0.02) - LowPose.rollA(s - 0.02)) / 0.04 / 7, -1, 1), Q = out ? E((K - 0.4) / 0.42) : E((K - 0.4) / 0.6);
+    if (out) a = Math.atan2(Math.sin(a), Math.cos(a)) * E((K - 0.74) / 0.24);   // önce yüzüstü döner
+    a *= sd; const vs = v * sd, S = Math.sin(a), C = Math.cos(a), pos = Math.max(0, S), neg = Math.max(0, -S), push = Math.max(0, C) * (1 - Math.abs(v)), k = Math.sin(t * 13 + ph) * 0.06 * (out ? 0 : 1);
+    // across: üstteki kol ve bacak öne savrulur; back: arkaya atılır
+    const LA = pos * Math.max(0, -vs), LB = pos * Math.max(0, vs), RA = neg * Math.max(0, vs), RB = neg * Math.max(0, -vs), sup = (1 - C) / 2;
+    const arm = (sg, ac, bk) => [[-sg * (0.12 + 0.2 * bk), 0, 0.72 + 0.75 * ac - 0.95 * bk + 0.55 * push + k * sg], [sg * 0.5 * (1 - Math.max(ac, bk, push)), 0, 1.9 - 1.25 * ac - 1.2 * bk - 0.75 * push]];
+    const leg = (sg, ac, bk) => [[-sg * (0.07 + 0.1 * sup), 0, 0.12 + 0.24 * sup + 0.85 * ac - 0.3 * bk - k * sg], [0, 0, -0.28 - 0.3 * sup - 0.95 * ac - 0.75 * bk]];
+    const [l1, l2] = arm(-1, LA, LB), [r1, r2] = arm(1, RA, RB), [l3, l4] = leg(-1, LA, LB), [r3, r4] = leg(1, RA, RB);
+    const roll = { t: { 1: [0, 0, 0] }, 1: [0, -0.24 * vs, 0.03], 2: [0, 0.42 * vs, 0.12 - 0.42 * sup + 0.1 * push], 3: [0, 0.4 * vs, 0.3 - 0.62 * sup], 4: l1, 5: l2, 6: r1, 7: r2, 8: l3, 9: l4, 10: r3, 11: r4, 12: [0, 0, -0.55], 13: [0, 0, -0.55] };
+    const four = { t: { 1: [-3.2, -4.1, 0] }, 1: [0, 0, -0.62], 2: [0, 0, -0.5], 3: [0, 0, 0.62], 4: [0.1, 0, 1.32], 5: [0, 0, 0.3], 6: [-0.1, 0, 1.32], 7: [0, 0, 0.3] }; LowPose.knee(four, -1, 0.06); LowPose.knee(four, 1, -0.06);
+    const h = Math.sqrt((3.9 * S) ** 2 + (2.4 * C) ** 2) + 0.15;
+    return { p: Q <= 0 ? four : Q >= 1 ? roll : D3.POSE.mix(four, roll, Q, D3.LIVE_SK.n), h: null, f: 'root', eyes: 0.5, w: E(K / 0.4), lay: { a, h, q: Q } };
   },
   /* tutuşturma: kibriti çakar (çakmağı açar), alevi avucuyla rüzgârdan korur, sonra uzanıp hedefe tutar. low: tek diz üstünde, yerdekine */
   strike(s) { const E = ActorMotion.ease, k = E(s / 0.15) * (1 - E((s - 0.2) / 0.12)), r = E((s - 0.42) / 0.42); return { k, r, w: Math.sin(s * 11) * 0.12 * r }; },
@@ -133,8 +153,8 @@ const LowPose = {
     const { k, r, w } = LowPose.strike(s), p = { t: { 1: [-0.3, -4.0, 0] }, 2: [0, 0.04, -0.3 - 0.34 * r], 3: [0, 0, -0.3 + 0.12 * r] }; LowPose.foot(p, -1, 3.4, 0.12); LowPose.knee(p, 1, -0.04, -1.8, 0.65);
     return { p, h: { left: [lerp(3.6, 6.0, r), lerp(9.4, 5.0, r), lerp(-0.9, -1.2, r)], right: [lerp(3.7, 6.9, r) + 1.3 * k, lerp(9.5, 4.1, r) + 1.1 * k + w, lerp(0.7, 0.8, r) + 1.8 * k] }, f: 'root', tool: 1 };
   },
-  // q: yatış oranı (0 ayakta, 1 yerde)
-  layRoot(low, q) { const { a, z } = low.lay, M4 = D3.M4; return M4.mul(M4.translate(11 * q, 2.7 * q, z * q), M4.mul(M4.rotZ(q * Math.PI / 2), M4.rotY(a * q))); },
+  // öne kapanış: q yatış oranı (0 diz üstünde, 1 yüzüstü), h gövde ekseninin yerden yüksekliği, a eksenindeki dönüş
+  layRoot(low) { const { a, h, q } = low.lay, M4 = D3.M4; return M4.mul(M4.translate(-12.5 * q, h * q - 3 * Math.sin(Math.PI * q), 0), M4.mul(M4.rotZ(-q * Math.PI / 2), M4.rotY(a * q))); },
   /* zar: biri çömelir, biri tek diz üstünde. Atan zarları yerden toplar, avucunda sallar, alçaktan savurur; öteki eğilip izler.
      İyi gelirse yumruğunu sıkar, kötü gelirse elini dizine vurur */
   p_dice(L, t, ph) {

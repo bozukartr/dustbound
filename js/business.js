@@ -265,7 +265,7 @@ const BizSystems = {
     return k;
   },
   /* Kendi yük arabanın eylemleri */
-  myWagonActions(w) { return [{ n: Tr('Arabayı Sür'), fn: () => this.player.mount(w) }].concat(this.wagonLoadActs(w)); },
+  myWagonActions(w) { return (w.ridable ? [{ n: Tr('Arabayı Sür'), fn: () => this.player.mount(w) }] : []).concat(this.wagonLoadActs(w)); },
   /* Arabadaki yükleri indirme eylemleri (kendi ve ele geçirilen arabalar) */
   wagonLoadActs(w) {
     const P = this.player, acts = [];

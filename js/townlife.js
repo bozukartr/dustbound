@@ -427,6 +427,8 @@ class Wagon extends Ent {
     else if (at) this.ang = at.ang || 0;
     this.trail(true);
   }
+  /* sürülebilir mi: yanmıyor ve (otomobil değilse) atları koşulu */
+  get ridable() { return !this.fire && !this.charred && (!!this.motor || !!this.hc); }
   /* Üstünde yük var mı (js/business.js: sandıklar ve omuzdan konanlar) */
   get loaded() { return this.crates.length > 0 || this.load.length > 0; }
   /* Oyuncunun kendi yük arabası: sürücüsüz, açık kasalı, sandık taşır */
@@ -1642,7 +1644,7 @@ const TownLifeSystems = {
   /* ---------------- at arabası: gasp, sürme, yük arama ---------------- */
   wagonActions(w, add) {
     const P = this.player, acts = [];
-    if (w.rider) return;
+    if (w.rider || w.fire || w.charred) return;   // yanan arabaya binilmez, yükü aranmaz (js/blaze.js)
     // yol olayları (js/roadevents.js): kaçıranların arabası (kasada bağlı yolcu), doğrultulan yük arabası
     const ra = w.kidnap ? this.kidWagonActs(w) : w.wreck ? this.wrWagonActs(w) : null;
     if (ra) { if (ra.length) add(w.kidnap ? w.bx : w.x, w.kidnap ? w.by : w.y, w.kidnap ? Tr('Kaçırılan Yolcu') : w.name, ra, w.kidnap ? 6 : 3); return; }   // kasadaki yolcu önce gelir (yakındaki ceset ve atlardan)
@@ -1655,7 +1657,7 @@ const TownLifeSystems = {
       acts.push({ n: Tr('Selamla'), mt: 1, fn: () => this.greetDriver(w) });
       if (w.spd <= 30) acts.push({ n: Tr('Sürücüyü İndir'), hold: 0.5, fn: () => this.hijackWagon(w) });
     } else {
-      acts.push({ n: Tr('Arabayı Sür'), fn: () => this.driveWagon(w) });
+      if (w.ridable) acts.push({ n: Tr('Arabayı Sür'), fn: () => this.driveWagon(w) });
       if (w.cargo) acts.push({ n: w.stage ? Tr('Posta Çantasını Ara') : Tr('Yükü Ara'), hold: 1.2, fn: () => this.lootWagon(w) });
       if (w.loaded && this.cargoWagon(w)) acts.push(...this.wagonLoadActs(w));
     }

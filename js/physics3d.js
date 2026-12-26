@@ -1147,6 +1147,28 @@ const Phys = (() => {
   };
   function sweepCloth() { if (S.f % 120) return; for (const [e, c] of CLOTHS) if (S.f - c.f > 240) { c.dispose(); CLOTHS.delete(e); } }
 
+  /* ================= zemini izleme =================
+     Zemin karo karodur: yol dümdüz, yanındaki karo bir basamak yüksek olabilir. Tekerlek ve toynak her basamağı kare kare
+     izlerse kenarda hızlı giden bineğin eğimi titrer. Burada boy, eğim ve yatış, gövdenin bastığı dört noktadan alınıp
+     salınımsız yumuşatılır; ölçü biraz ileriden alınır (hız × gecikme), böylece yokuşta geride kalıp zemine gömülmez.
+     slot: aynı varlığın birden çok gövdesi (arabanın iki atı). hl, hw: yarı boy ve en. z(x, y): basılan yükseklik.
+     Dönen: { y, pitch: burnun kalkıklığı, roll: sağ yanın yüksekliği (radyan) } */
+  const RIDE_W = 13, RIDE_WS = [13, 11, 8.5];   // yumuşatmanın hızı (1/sn; boy, eğim, yatış): büyüdükçe zemini daha sıkı izler
+  function ride(e, slot, x, z, ang, hl, hw, zf) {
+    const key = '_rd_' + slot; let s = e[key]; if (s && s.f === S.f && S.f) return s;
+    const c = Math.cos(ang), q = Math.sin(ang), dt = S.dt || 0, old = s && S.f - s.f < 4 && Math.abs(x - s.x) + Math.abs(z - s.z) < 40;
+    if (!s) hide(e, key, s = { x, z, vx: 0, vz: 0, y: 0, pitch: 0, roll: 0, d: [0, 0, 0], f: -9 });
+    if (old && dt > 0) { const k = s.n++ ? 1 - Math.exp(-dt * 12) : 1; s.vx += ((x - s.x) / dt - s.vx) * k; s.vz += ((z - s.z) / dt - s.vz) * k; } else if (!old) { s.vx = s.vz = 0; s.n = 0; }
+    const L = 2 / RIDE_W, ox = x + cl(s.vx * L, -30, 30), oz = z + cl(s.vz * L, -30, 30), at = (u, w) => zf(ox + c * u - q * w, oz + q * u + c * w);
+    const fl = at(hl, -hw), fr = at(hl, hw), rl = at(-hl, -hw), rr = at(-hl, hw), T = [(fl + fr + rl + rr) / 4, Math.atan((fl + fr - rl - rr) / (4 * hl)), Math.atan((fr + rr - fl - rl) / (4 * hw))], K = ['y', 'pitch', 'roll'];
+    s.x = x; s.z = z; s.f = S.f;
+    if (!old || !S.on) { for (let i = 0; i < 3; i++) { s[K[i]] = T[i]; s.d[i] = 0; } return s; }
+    if (dt > 0) { for (let i = 0; i < 3; i++) { const w = RIDE_WS[i], E = Math.exp(-w * dt), d = s[K[i]] - T[i], m = (s.d[i] + w * d) * dt; s.d[i] = (s.d[i] - w * m) * E; s[K[i]] = T[i] + (d + m) * E; } }
+    return s;
+  }
+  // bineğin o anki boyu (kamera izler); yakın zamanda çizilmediyse null
+  function rideY(e) { const s = e && (e._rd_car || e._rd_wagon || e._rd_horse); return s && S.f - s.f < 3 ? s.y : null; }
+
   /* ================= araç yayları =================
      Gövde tekerleklerin üstünde yaylı durur: kalkışta kıçına oturur, frende burnuna yığılır, dönüşte dışa yatar, yolun
      bozukluğunda hafifçe sekip sallanır. Tekerlekler yerde kalır. k: yumuşaklık (at arabası 1, otomobil 0,8). */
@@ -1160,15 +1182,16 @@ const Phys = (() => {
     if (Math.abs(dx) + Math.abs(dz) > 60) { dx = dz = 0; s.vx = s.vz = 0; }
     s.x = x; s.z = z;
     const vx = dx / dt, vz = dz / dt, ax = (vx - s.vx) / dt, az = (vz - s.vz) / dt;
-    const c = Math.cos(ang), q = Math.sin(ang), f = 1 - Math.exp(-dt * 14);
+    const c = Math.cos(ang), q = Math.sin(ang), f = 1 - Math.exp(-dt * 6);
     s.ax += (cl(ax * c + az * q, -700, 700) - s.ax) * f; s.vx = vx; s.vz = vz;
     let da = ang - s.a; da = Math.atan2(Math.sin(da), Math.cos(da)); s.a = ang;
     s.w += (cl(da / dt, -6, 6) - s.w) * f;
-    const v = Math.hypot(vx, vz); s.d += v * dt;
-    const n = (fr, o) => (D3.noise3(s.d * fr + o, s.ph, 0.5) - 0.5) * 2, rough = onRoad(x, z) ? 0.45 : 1, r = cl(v / 55, 0, 1.3) * k * rough;
-    const y = spring(s, 'qy', n(0.05, 1) * 0.55 * r + n(0.17, 9) * 0.35 * r, 2.8, 0.24, dt);
-    const pz = spring(s, 'pz', cl(s.ax * 0.00034 * k, -0.075, 0.075) + n(0.06, 31) * 0.020 * r, 2.1, 0.26, dt);
-    const pr = spring(s, 'px', cl(s.w * v * 0.00042 * k, -0.085, 0.085) + n(0.05, 57) * 0.026 * r, 1.9, 0.24, dt);
+    // yolun bozukluğu: hızlandıkça sıklaşmaz (salınım en çok saniyede bir iki kez), yola girip çıkınca da birden değişmez
+    const v = Math.hypot(vx, vz); s.d += Math.min(v, 46) * dt; s.rg = s.rg === undefined ? 0.6 : s.rg + ((onRoad(x, z) ? 0.35 : 0.8) - s.rg) * (1 - Math.exp(-dt * 1.6));
+    const n = (fr, o) => (D3.noise3(s.d * fr + o, s.ph, 0.5) - 0.5) * 2, r = cl(v / 55, 0, 1.15) * k * s.rg;
+    const y = spring(s, 'qy', n(0.045, 1) * 0.6 * r, 1.9, 0.5, dt);
+    const pz = spring(s, 'pz', cl(s.ax * 0.00034 * k, -0.075, 0.075) + n(0.04, 31) * 0.014 * r, 1.6, 0.48, dt);
+    const pr = spring(s, 'px', cl(s.w * v * 0.00042 * k, -0.085, 0.085) + n(0.036, 57) * 0.016 * r, 1.5, 0.48, dt);
     s.y = y; s.pitch = pz; s.roll = pr;
     s.m = M4.mul(M4.translate(0, y, 0), M4.mul(M4.rotZ(pz), M4.rotX(pr)));
     return s.m;
@@ -1229,7 +1252,7 @@ const Phys = (() => {
     }
     return n;
   }
-  const api = { S, spring, begin, draw, pack, keep, person, poseOf, riseMix, topple, chunk, debris, bit, dust, dirt, splash, rings, fireball, leaves, soil, hoof, wade, chips, shed, timberHit, cloth, Cloth, susp, onRoad, drop, mixBones, Rag, Body, Limp, limp, GRAV, ease, hide,
+  const api = { S, ride, rideY, spring, begin, draw, pack, keep, person, poseOf, riseMix, topple, chunk, debris, bit, dust, dirt, splash, rings, fireball, leaves, soil, hoof, wade, chips, shed, timberHit, cloth, Cloth, susp, onRoad, drop, mixBones, Rag, Body, Limp, limp, GRAV, ease, hide,
     get on() { return !!S.on && G.settings.gfx === 2; }, off() { S.on = false; } };
   return api;
 })();
