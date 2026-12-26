@@ -265,7 +265,7 @@ Tuşların hepsi **Ayarlar → Tuş Atamaları** ekranından değiştirilebilir.
   - *3B fizik* (`js/physics3d.js`; yalnızca görüntüdür, isabet ve hasar kuralları aynıdır):
     - **Düşüş:** vurulan, bayılan ya da eyerden düşen kişi hazır bir hareketle değil, eklemleri olan bir gövde gibi yıkılır: vuruşun yönüne ve gücüne göre savrulur, zemine ve eğime oturur. Kalkarken o duruştan toparlanır. Vurulan at ve hayvan yana devrilir.
     - **Şapka ve parçalar:** şapka baştan uçar, döner, yerde sekip yuvarlanır. Kıymık, taş, toprak ve kovan gibi parçalar da sekip durur.
-    - **Maske:** V'ye basınca iki el kumaşı tutup burnun üstüne çeker (çuval baştan geçirilir), çıkarınca mendil boyunda asılı kalır. Mendil gerçek bir bez gibi hesaplanır: koşarken geride kalır, rüzgârda ve nefesle oynar, uçları arkada sallanır.
+    - **Maske:** V'ye basınca iki el kumaşı tutup burnun üstüne çeker (çuval baştan geçirilir), çıkarınca mendil boyunda asılı kalır. Bez kendi üst kenarının üstüne katlanmaz: oturunca ya da düşünce savrulsa da yüze yapışıp kalmaz; sinematiklerde de oyundaki yerindedir (yüzde ya da boyunda). Mendil gerçek bir bez gibi hesaplanır: koşarken geride kalır, rüzgârda ve nefesle oynar, uçları arkada sallanır.
     - **Dinamit:** kol arkaya gerilir, gövde döner, çubuk elden çıkıp dönerek uçar.
     - **Patlama:** parlama, büyüyen ateş topu, kararıp yükselen duman, savrulan toprak, yerde yayılan toz halkası.
     - **Su:** denizde kıyıya yürüyen dalgalar ve köpük, nehirde akıntı yönünde süzülen çizgiler, sığ dipte ışık ağı. Suya giren, yüzen ve atla geçen halka ve damla çıkarır; suya düşen şey su sütunu kaldırır.

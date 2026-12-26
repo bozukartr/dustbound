@@ -909,6 +909,8 @@
     if (!on && id === 'sack') return null;   // çıkarılan çuval çantaya girer
     return { kind: id, up: on ? 1 : 0, w: 0 };
   }
+  /* filmde oyuncuyu oynayan kişi: mendil oyundaki gibi yüzde ya da boyunda (js/film.js) */
+  const maskAsP = (P, L) => { const id = L.mask || (P.lastMask && P.has(P.lastMask) && ITEMS[P.lastMask].mask) || null; return !id || (id === 'sack' && !L.mask) ? null : { kind: id, up: L.mask ? 1 : 0, w: 0 }; };
   const WHEEL_TURN = 3.6;   // direksiyon simidi, ön tekerleğin açısının bu katı döner
   function horseSink(depth, t) {
     return Math.min(depth, 22) - Swimming.blend(depth, 22) * 0.45 * Math.sin(t * 3);
@@ -1221,7 +1223,7 @@
           if (firing && !P.aiming && !P.rsAim) ang = P.gunShot.ang;
         }
         // yüzdeki mendil ya da çuval bez fiziğiyle; takarken ve çıkarırken iki el kenarından tutup çeker
-        const MA = c.e === P ? maskState(P, L, t) : L.mask && c.e && c.e !== P && !st.lying && !st.dead && Math.abs(c.e.x - P.x) < 300 && Math.abs(c.e.y - P.y) < 300 ? { kind: L.mask, up: 1, w: 0 } : null;
+        const MA = c.e === P ? maskState(P, L, t) : c.e && c.e.asP ? maskAsP(P, L) : L.mask && c.e && c.e !== P && !st.lying && !st.dead && Math.abs(c.e.x - P.x) < 300 && Math.abs(c.e.y - P.y) < 300 ? { kind: L.mask, up: 1, w: 0 } : null;
         if (MA) { L.cloth = true; if (MA.kind === 'sack' && MA.up > 0.8) L.hood = true; }   // çuvalın altında saç kabarıklığı kalmaz
         if (gun && P.W.kind === 'long') L.backGun = false;
         if (gun && P.W.kind === 'pistol') L.gun = false;

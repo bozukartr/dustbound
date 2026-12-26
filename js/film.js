@@ -159,7 +159,7 @@ const Film = (() => {
     /* sinema oyuncusu: oyunun NPC'si, yüzü hareketli. fn(a, t, dt): her karede konumu ve hâli */
     actor(key, look, x, y, ang = 0, o = {}) {
       const n = new NPC(x, y, o.role || 'town', { look: Object.assign({}, look, { faceRig: ACTF }), name: key, money: 0, weapon: o.weapon || null, mounted: false });
-      n.ang = ang; if (o.age) n.age = o.age; n.quest = 'film'; n.keep = true; n.id = 9000 + this.actors.length * 7; if (o.horse) { n.mounted = Object.assign({ mane: '#1a1410', blanket: '#5a4a3a', saddle: true }, o.horse); n.hAng = ang; }
+      n.ang = ang; if (o.age) n.age = o.age; n.quest = 'film'; n.keep = true; n.asP = key === 'P'; n.id = 9000 + this.actors.length * 7; if (o.horse) { n.mounted = Object.assign({ mane: '#1a1410', blanket: '#5a4a3a', saddle: true }, o.horse); n.hAng = ang; }
       const H = Object.create(Cinema.kit.Human.prototype); H.look = look; H.sk = Cinema.kit.humanSk(); H.seed = (key.charCodeAt(0) * 31 + this.actors.length * 17) % 997; H.W = new Array(20); H.blinkPh = H.seed % 10; H.head = null; H.eyeOf = (B) => D3.M4.xform(B.subarray(48, 64), [0.9, 22, 0]);   // baş büyütülünce göz de yer değiştirir
       let P3 = null; H.draw = function (D, R, p) { this.R = R; Cinema.kit.bones(this.sk, p, this.W); this.head = this.eye(R, this.W); P3 = p; return this.W; };
       const S = this, a = { key, n, H, scale: o.scale || 1, headK: o.headK || 0, headY: o.headY || 0, x, y, ang, act: {}, fn: o.fn || null, get head() { return H.head || [n.x, S.z(n.x, n.y) + 22 * a.scale, n.y]; } };

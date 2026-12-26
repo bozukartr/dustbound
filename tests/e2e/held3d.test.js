@@ -35,11 +35,11 @@ module.exports = {
       try {
         await until(()=>G.wheelHold);
         await p.keyboard.press('KeyQ'); await until(()=>UI.wheelPage===2);
-        await p.evaluate(()=>{
+        await until(()=>{
+          if (UI.wheelHover && UI.wheelSelP[2]===0) return true;
           G.canvas.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:480,clientY:120,
             movementX:480-Input.mouse.x,movementY:120-Input.mouse.y}));
         });
-        await until(()=>UI.wheelHover && UI.wheelSelP[2]===0);
       } finally { await p.keyboard.up('Tab'); }
       await until(()=>G.player.heldTool==='axe' && !G.wheelOpen);
       await p.keyboard.down('KeyD');
@@ -53,7 +53,8 @@ module.exports = {
         t.ok(r.safe,'alet tutulurken silah tetiği kapalı',r);
         t.eq(r.ids,['woodaxe'],'harekette tek balta');
       } finally { await p.keyboard.up('KeyD'); }
-      await p.keyboard.press('Tab'); await until(()=>!G.player.heldTool && !G.wheelOpen);
+      // kısa basış: yavaş karede 120 ms'yi aşıp basılı tutma sayılmasın diye iki olay aynı anda verilir
+      await p.evaluate(()=>{ for (const k of ['keydown','keyup']) window.dispatchEvent(new KeyboardEvent(k,{code:'Tab',key:'Tab',bubbles:true})); }); await until(()=>!G.player.heldTool && !G.wheelOpen);
       t.eq(await p.evaluate(()=>renderHeld()),['firearm|cattleman'],'nişansız silah');
     });
     await t.step('Tüm çark modelleri tek tek çizilir. Yumrukta eller boştur', async ()=>{
