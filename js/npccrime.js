@@ -239,7 +239,7 @@ const CrimeSystems = {
         if (C.tm > 1.8) { C.brk = 0; this.cmIn(C, true); } return true;
       }
       case 'pick': {
-        e.act3 = NC_POSE.kneel; e.mv = 0; e.ang = turnTo(e.ang, -Math.PI / 2, dt * 7);
+        LowPose.hold(e, 'lock'); e.mv = 0; e.ang = turnTo(e.ang, -Math.PI / 2, dt * 7);
         const n = Math.floor(C.tm / 0.85); if (n !== C.pn) { C.pn = n; Audio_.play('lock_pin', { x: e.x, y: e.y, vol: 0.5 }); }
         if (C.tm > 1.5 && C.tm < 7 && !C.pal && !C.bold && (C.pw = (C.pw || 0) - dt) <= 0) { C.pw = 1.1; const w = this.ncWatched(C); if (w) return this.cmSeen(C, w, pd); }
         if (C.tm > 7.5) { if (!C.bad && chance(0.16 - this.wil(e).wits * 0.12)) { C.bad = 1; this.wilLearn(e, 'pick', false); e.say(pick([Tr('Lanet kilit!'), Tr('Uç kırıldı.')]), 2); return this.cmDoor(C); } this.wilLearn(e, 'pick', true); Audio_.play('door_open', { x: e.x, y: e.y, vol: 0.5 }); this.cmIn(C, false); }
@@ -284,7 +284,7 @@ const CrimeSystems = {
       case 'scrap': {   // kurbanla yumruk yumruğa
         const v = C.v; if (v.dead || v.remove || v.bound) { C.did = 1; const m = Math.round((v.money || 0) * 100) / 100; v.money = 0; C.cash = m; C.run = 1; if (v.nc) v.nc = null; this.ncGo(C, 'flee'); return true; } const r = this.npcBout(e, v, dt, C); if (r === 'x') { C.run = 1; this.ncGo(C, 'flee'); return true; } if (r === 'b') { e.collapse = null; if (v.nc) { v.nc = null; } this.ncHeld(C, null); C.by = 0; C.cop = v; v.nc = { r: 'cop', C, t: 60 }; v.say(pick([Tr('Şimdi şerife gidiyoruz.'), Tr('Bir daha kime bulaştığına bak.')]), 3); } return true;
       }
-      case 'purse': { const b = C.body; if (!b || !this.bodyOn(b)) { this.ncGo(C, 'flee'); return true; } if (dist2(e.x, e.y, b.x, b.y) > 13 * 13 && C.tm < 4) { go(b.x, b.y, 40, 11); return true; } e.mv = 0; e.act3 = NC_POSE.kneel; e.ang = turnTo(e.ang, Math.atan2(b.y - e.y, b.x - e.x), dt * 8); if (C.tm < 3.4) return true; C.cash = Math.round(((C.cash || 0) + rnd(1, 5)) * 100) / 100; this.ncGo(C, 'watch'); C.tm = 2.6; return true; }
+      case 'purse': { const b = C.body; if (!b || !this.bodyOn(b)) { this.ncGo(C, 'flee'); return true; } if (dist2(e.x, e.y, b.x, b.y) > 13 * 13 && C.tm < 4) { go(b.x, b.y, 40, 11); return true; } e.mv = 0; C.pt = (C.pt || 0) + dt; LowPose.hold(e, 'loot', { x: b.x, y: b.y, dur: 3 }); e.ang = turnTo(e.ang, Math.atan2(b.y - e.y, b.x - e.x), dt * 8); if (C.pt < 3) return true; C.cash = Math.round(((C.cash || 0) + rnd(1, 5)) * 100) / 100; this.ncGo(C, 'watch'); C.tm = 2.6; return true; }
       case 'cry': {   // kendi cinayetini ihbar eder
         e.weapon = null; const c = this.ncCops(C, e.x, e.y, 900)[0]; if (!C.cs) { C.cs = 1; e.say(pick([Tr('Yardım edin! Birini öldürmüşler!'), Tr('Cinayet! Gelin, çabuk!')]), 3); this.setAnim(e, 'gasp'); } if (!c || C.tm > 26) { this.ncEnd(C, 'free'); return true; }
         if (dist2(e.x, e.y, c.x, c.y) > 30 * 30) { go(c.x, c.y, 62, 24, c); return true; } e.mv = 0; e.ang = turnTo(e.ang, Math.atan2(c.y - e.y, c.x - e.x), dt * 6); if (!C.ct) { C.ct = C.tm; e.say(C.acc ? Tr('Şu yabancı! Cesedin başındaydı!') : Tr('Karanlıkta biri kaçtı. Yüzünü görmedim!'), 3.4); this.setAnim(e, 'point'); if (C.acc) this.cmBlame(C, c); else c.say(Tr('Sen burada kal. Bakıyorum.'), 2.6); } if (C.tm - C.ct > (C.acc ? 14 : 5)) { if (c.nc && c.nc.r === 'quiz') return true; this.ncEnd(C, 'free'); } return true;

@@ -86,7 +86,7 @@ const PlotSystems = {
     if (w.st === 'cell') { if (!w.L) w.L = [...c.via].reverse().concat([[b.door.x, b.door.y - 14], [b.door.x, b.door.y + 10]]); this.prisonOpen(C, w.c); if (this.jailStep(e, w.L[0][0], w.L[0][1], dt, 27)) { w.L.shift(); if (!w.L.length) { w.st = 'yard'; w.tm = 0; } } return true; }
     if ((w.ck = (w.ck || 0) - dt) <= 0 && !w.hot) { w.ck = 0.5; for (const g of C.ents) { const z = g.post; if (!z || z.con || g.dead || g.doze || g.bound || z.pl || !PLOT.EYE[z.r]) continue; const R = PLOT.EYE[z.r] * (g.lantern ? 1.15 : 1), d2 = dist2(g.x, g.y, e.x, e.y); if (d2 > R * R || !chance(0.05 + this.wil(g).wits * 0.16) || !this.los(g.x, g.y, e.x, e.y)) continue; this.plotAlarm(C, e, g); break; } }
     if (w.st === 'yard') { const r = this.navGo(e, X, Y + 25, dt, w.hot ? 74 : 30, { near: 6 }); if (r !== 'moving') { if (dist2(e.x, e.y, X, Y + 25) > 20 * 20 && w.tm < 40) { e.nav = null; e.navFb = null; return true; } w.st = 'crawl'; w.tm = 0; } return true; }
-    if (w.st === 'crawl') { e.mv = 0; e.act3 = NC_POSE.kneel; e.ang = turnTo(e.ang, -Math.PI / 2, dt * 8); if (w.tm < (w.hot ? 1.6 : 2.6)) return true; e.x = X; e.y = Y - 15; w.st = 'out'; w.tm = 0; e.act3 = null; if (pd < 220) e.say(pick([Tr('Temiz hava. On bir yıl sonra.'), Tr('Koş! Arkana bakma!')]), 2.4); return true; }
+    if (w.st === 'crawl') { if (!LowPose.crawl(e, w, X, Y + 21, Y - 15, dt, w.hot)) return true; w.st = 'out'; w.tm = 0; e.act3 = null; if (pd < 220) e.say(pick([Tr('Temiz hava. On bir yıl sonra.'), Tr('Koş! Arkana bakma!')]), 2.4); return true; }
     this.navGo(e, X + (w.i ? 160 : -160), Y - 640, dt, 72, { near: 20 }); if ((pd > 380 && !this.onScreen(e.x, e.y, 40)) || w.tm > 40) { const L = this.jail.plot; this.wilLearn(e, 'escape', true); this.plotFree(q.rec); e.remove = true; if (L) { L.w = L.w.filter(i => i !== q.rec.id); if (!L.w.length) L.st = 'done'; } } return true;
   },
   plotAlarm(C, e, g) {
@@ -115,6 +115,6 @@ const PlotSystems = {
   plotDesert(e, q, C, w, dt, pd) {
     if (w.tm < 0) { e.mv = 0; return true; } const X = (C.X + C.D.loose[0]) * TS + 8, Y = C.Y * TS, P = this.player; if (w.st === 'bed') { if (this.cmpExit(e, dt, 26)) return true; w.st = 'yard'; w.tm = 0; }
     if (w.st === 'yard') { e.act3 = NC_POSE.sneak; if (pd < 90 && !w.hey && this.los(e.x, e.y, P.x, P.y)) { w.hey = 1; e.say(pick([Tr('Beni görmedin. Lütfen.'), Tr('Annem hasta. İki yıldır izin yok.')]), 3); } if (this.navGo(e, X, Y + 25, dt, 32, { near: 6 }) === 'moving' && w.tm < 60) return true; w.st = 'crawl'; w.tm = 0; return true; }
-    if (w.st === 'crawl') { e.mv = 0; e.act3 = NC_POSE.kneel; if (w.tm < 2.4) return true; e.x = X; e.y = Y - 15; e.act3 = null; w.st = 'out'; w.tm = 0; return true; } this.navGo(e, X - 200, Y - 620, dt, 66, { near: 20 }); if ((pd > 380 && !this.onScreen(e.x, e.y, 40)) || w.tm > 40) { C.loot.des = { nm: e.name, lk: Object.assign({}, e.look), d: this.day }; C.dead[q.id] = this.day; e.remove = true; } return true;
+    if (w.st === 'crawl') { if (!LowPose.crawl(e, w, X, Y + 21, Y - 15, dt, false)) return true; w.st = 'out'; w.tm = 0; return true; } this.navGo(e, X - 200, Y - 620, dt, 66, { near: 20 }); if ((pd > 380 && !this.onScreen(e.x, e.y, 40)) || w.tm > 40) { C.loot.des = { nm: e.name, lk: Object.assign({}, e.look), d: this.day }; C.dead[q.id] = this.day; e.remove = true; } return true;
   },
 };

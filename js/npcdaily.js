@@ -70,7 +70,7 @@ const DailySystems = {
     if (k === 'row' || k === 'race' || k === 'dice' || k === 'woo') { const t = w.o; if (t.state === 'sit') t.state = 'idle'; t.goal = null; t.nav = null; t.anim = null; t.wl = { k: k + '2', st: 'go', tm: 0, age: 0, o: e }; } return true;
   },
   wlEnd(e, line, d = 2.4) {
-    const w = e.wl; if (!w) return; e.wl = null; e.act3 = null; e.gAim = false; e.floorSit = false; e.anim = null; e.swing = 0; e.goal = null; e.nav = null; e.navFb = null; if (w.arm) e.weapon = null; if (e.state === 'sit') e.state = 'idle'; if (w.k === 'horse' && this.horse && this.horse.thief === e) this.wlLoose(e, false); if (line) { e.say(line, d); if (dist2(e.x, e.y, this.player.x, this.player.y) > 180 * 180) Bubbles.add(e, line, d); }
+    const w = e.wl; if (!w) return; e.wl = null; e.act3 = null; if (e.low) { e.low.on = false; e.low.hold = 0; } e.gAim = false; e.floorSit = false; e.anim = null; e.swing = 0; e.goal = null; e.nav = null; e.navFb = null; if (w.arm) e.weapon = null; if (e.state === 'sit') e.state = 'idle'; if (w.k === 'horse' && this.horse && this.horse.thief === e) this.wlLoose(e, false); if (line) { e.say(line, d); if (dist2(e.x, e.y, this.player.x, this.player.y) > 180 * 180) Bubbles.add(e, line, d); }
     const o = w.o; if (o && o.wl && o.wl.o === e && (w.k === 'row' || w.k === 'race' || w.k === 'dice' || w.k === 'woo')) this.wlEnd(o);
   },
   /* NPC.update kancası */
@@ -85,15 +85,15 @@ const DailySystems = {
   /* ---------------- ölü, eşya ---------------- */
   wl_loot(e, w, q) {
     const b = w.o; if (!b || b.remove || b.looted || !this.bodyOn(b)) { this.wlEnd(e); return; } if (w.st === 'go') { if (q.go(b.x, b.y, 38, 11, b) !== 'moving') q.st(dist2(e.x, e.y, b.x, b.y) < 24 * 24 ? 'look' : 'x'); return; } if (w.st === 'x') { this.wlEnd(e); return; }
-    e.mv = 0; if (w.st === 'look') { e.ang += Math.sin(w.tm * 2.6) * q.dt * 3; if (w.tm > 1.8) q.st('take'); return; } q.face(b, 8); e.act3 = NC_POSE.kneel; if (q.pd < 130 && w.tm > 0.8 && !w.hey && this.los(e.x, e.y, q.P.x, q.P.y)) { w.hey = 1; q.say([Tr('Nabzına bakıyordum.'), Tr('Bana borcu vardı.')]); }
+    e.mv = 0; if (w.st === 'look') { e.ang += Math.sin(w.tm * 2.6) * q.dt * 3; if (w.tm > 1.8) q.st('take'); return; } q.face(b, 8); LowPose.hold(e, 'loot', { x: b.x, y: b.y, dur: 3.2 }); if (q.pd < 130 && w.tm > 0.8 && !w.hey && this.los(e.x, e.y, q.P.x, q.P.y)) { w.hey = 1; q.say([Tr('Nabzına bakıyordum.'), Tr('Bana borcu vardı.')]); }
     if (w.tm < 3.2) return; b.looted = true; b.wlSeen = 1; this.wilPay(e.res, Math.round((rnd(0.5, 3) + (b.money || 0)) * 100) / 100); b.money = 0; const c = this.ents.find(o => o.isLaw && !o.hide && !o.dead && dist2(o.x, o.y, e.x, e.y) < 200 * 200 && this.los(o.x, o.y, e.x, e.y)); this.wlEnd(e); if (c) { c.say(Tr('Hey! Ölüyü rahat bırak!'), 2.6); e.state = 'flee'; e.t = 7; e.threat = c; }
   },
   wl_pray(e, w, q) {
-    const b = w.o; if (!b || b.remove || !this.bodyOn(b)) { this.wlEnd(e); return; } if (w.st === 'go') { if (q.go(b.x, b.y, 34, 18, b) !== 'moving') q.st('pray'); return; } e.mv = 0; q.face(b); e.act3 = NC_POSE.kneel; if (!w.said && w.tm > 0.8) { w.said = 1; q.say([Tr`Toprağın bol olsun, ${b.name}.`, Tr('Kim yaptı bunu sana?'), Tr('Dün konuşmuştuk. Dün.')], 3.2); } if (w.tm > 5.5) { b.wlSeen = 1; this.wlEnd(e); e.shockT = this.clock + 200; }
+    const b = w.o; if (!b || b.remove || !this.bodyOn(b)) { this.wlEnd(e); return; } if (w.st === 'go') { if (q.go(b.x, b.y, 34, 18, b) !== 'moving') q.st('pray'); return; } e.mv = 0; q.face(b); LowPose.hold(e, LowPose.grief(e)); if (!w.said && w.tm > 0.8) { w.said = 1; q.say([Tr`Toprağın bol olsun, ${b.name}.`, Tr('Kim yaptı bunu sana?'), Tr('Dün konuşmuştuk. Dün.')], 3.2); } if (w.tm > 6.5) { b.wlSeen = 1; this.wlEnd(e); e.shockT = this.clock + 200; }
   },
   wl_grab(e, w, q) {
     const o = w.o, P = q.P, W = this.wil(e); if (w.st === 'back') { if (q.pd > 420 || w.tm > 20) { this.wlEnd(e); return; } if (q.pd > 24) { q.go(P.x, P.y, 50, 20, P); return; } o.remove = false; o.x = P.x + Math.cos(P.ang) * 11; o.y = P.y + Math.sin(P.ang) * 11; o.age = 0; o.keepT = 1; this.addEnt(o); this.wlEnd(e, pick([Tr('Bunu sen düşürdün galiba.'), Tr('Yerde buldum. Benim değil, sende dursun.')]), 3); return; }
-    if (!o || o.remove || !this.ents.includes(o)) { this.wlEnd(e); return; } if (q.go(o.x, o.y, 38, 9) === 'moving') return; if (w.st === 'go') { q.st('take'); return; } e.mv = 0; e.act3 = NC_POSE.kneel; if (w.tm < 0.9) return; e.act3 = null; o.remove = true; if (W.heart > 0.5 && q.pd < 340 && !q.P.masked) { q.st('back'); return; } this.wilPay(e.res, rnd(0.5, 3)); this.wlEnd(e, W.greed > 0.5 ? pick([Tr('Bulan alır.'), Tr('Bugün talihim döndü.')]) : null, 2);
+    if (!o || ((o.remove || !this.ents.includes(o)) && !w.took)) { this.wlEnd(e); return; } if (w.st !== 'take' && q.go(o.x, o.y, 38, 9) === 'moving') return; if (w.st === 'go') { q.st('take'); return; } e.mv = 0; LowPose.hold(e, 'pick', { x: o.x, y: o.y, dur: 1.05 }); if (w.tm < 0.6) return; if (!w.took) { o.remove = true; w.took = 1; } if (w.tm < 1) return; if (W.heart > 0.5 && q.pd < 340 && !q.P.masked) { q.st('back'); return; } this.wilPay(e.res, rnd(0.5, 3)); this.wlEnd(e, W.greed > 0.5 ? pick([Tr('Bulan alır.'), Tr('Bugün talihim döndü.')]) : null, 2);
   },
 
   /* ---------------- atın ---------------- */
@@ -158,9 +158,18 @@ const DailySystems = {
   wl_row2(e, w, q) { const o = w.o; if (!o || !o.wl || o.wl.o !== e) { this.wlEnd(e); return; } if (w.st === 'fight') return; if (dist2(o.x, o.y, e.x, e.y) < 60 * 60 || w.tm > 3) { e.mv = 0; q.face(o); } },
   /* kaldırım kenarında zar: kaybeden borçlanabilir; oyuncu da bir dolar koyabilir */
   wl_dice(e, w, q) {
-    const o = w.o; if (!o || o.dead || o.remove || !o.wl || o.wl.o !== e) { this.wlEnd(e); return; } if (w.st === 'go') { if (dist2(e.x, e.y, o.x, o.y) > 24 * 24) { q.go(o.x, o.y, 40, 20, o); return; } q.st('roll'); w.i = 0; Bubbles.add(e, pick([Tr('Bir el zar?'), Tr('Bir dolarına, hemen burada.')]), 2.4); return; }
-    e.mv = 0; q.face(o); e.act3 = o.act3 = NC_POSE.kneel; if (w.tm < 2.4 + w.i * 2.9) return; w.i++; if (w.i < 4) { const a = w.i % 2 ? e : o; Bubbles.add(a, pick([Tr('Yedi! Hadi yedi!'), Tr('Üç mü? Yine mi üç?'), Tr('Bir daha at, sayılmaz.'), Tr('Nefesini üfle, üfle!')]), 2.2); Audio_.play('chip', { x: e.x, y: e.y, vol: 0.4 }); return; }
-    const win = chance(0.5) ? e : o, lose = win === e ? o : e, m = Math.round(Math.min(this.wilPurse(lose.res), rnd(0.5, 3)) * 100) / 100; this.wilPay(win.res, m); this.wilPay(lose.res, -m); Bubbles.add(win, pick([Tr('Teşekkür ederim, gelin yine.'), Tr('Zarlar beni seviyor.')]), 2.4); if (w.bet) { const y = chance(0.5); if (y) { this.earn(2, Tr('Zar')); } UI.feed(y ? Tr('Zar senden yana düştü.') : Tr('Zar sana gülmedi.'), y ? 'ok' : 'warn'); }
+    const o = w.o; if (!o || o.dead || o.remove || !o.wl || o.wl.o !== e) { this.wlEnd(e); return; } if (w.st === 'go') { if (dist2(e.x, e.y, o.x, o.y) > 27 * 27) { q.go(o.x, o.y, 40, 24, o); return; } q.st('roll'); w.D = LowPose.diceNew(e, o); w.v = rndi(0, 1); Bubbles.add(e, pick([Tr('Bir el zar?'), Tr('Bir dolarına, hemen burada.')]), 2.4); return; }
+    // ikişer atış: kim attıysa zar onun elinden çıkar, toplamı büyük olan alır (duruş ve zarlar js/lowpose.js)
+    const D = w.D; e.mv = 0; q.face(o); D.t += q.dt; [e, o].forEach((a, i) => LowPose.hold(a, 'dice', { D, side: i, v: w.v, dd: LowPose.reach(D, a), hold: 0.25 }));
+    const T = LowPose.turn(D), by = T.who ? o : e, near = q.pd < 260, once = (k) => D.ev !== T.i + k && (D.ev = T.i + k, true);
+    if (T.i < 0) return; if (T.i < 4) {
+      if (T.u > 0.6 && T.u < 1.3) { if ((D.rt = (D.rt || 0) - q.dt) <= 0) { D.rt = 0.13; if (near) Audio_.play('chip', { x: by.x, y: by.y, vol: 0.12 }); } if (T.u < 0.8 && D.wish !== T.i) { D.wish = T.i; if (T.i % 3 === 1 || chance(0.35)) Bubbles.add(T.i % 3 === 1 ? (T.who ? e : o) : by, T.i % 3 === 1 ? Tr('Nefesini üfle, üfle!') : Tr('Yedi! Hadi yedi!'), 1.8); } }
+      if (T.u >= LOW.THROW && D.i !== T.i) LowPose.roll(D, T.i); if (T.u > LOW.THROW + 0.17 && T.u < 2.2 && once('a') && near) Audio_.play('chip', { x: D.x, y: D.y, vol: 0.4 });
+      if (T.u > 2.3 && once('b')) { const s = D.f[0] + D.f[1]; if (s === 7 || s === 11) Bubbles.add(by, s === 7 ? Tr('Yedi! İşte bu!') : Tr('On bir! Öde bakalım.'), 2); else if (s === 3) Bubbles.add(by, Tr('Üç mü? Yine mi üç?'), 2); else if (s < 6 && chance(0.6)) Bubbles.add(by, Tr('Bir daha at, sayılmaz.'), 2); }
+      return;
+    }
+    if (T.i === 4 && T.u < 1.5) return;
+    const win = D.sum[0] >= D.sum[1] ? e : o, lose = win === e ? o : e, m = Math.round(Math.min(this.wilPurse(lose.res), rnd(0.5, 3)) * 100) / 100; this.wilPay(win.res, m); this.wilPay(lose.res, -m); Bubbles.add(win, pick([Tr('Teşekkür ederim, gelin yine.'), Tr('Zarlar beni seviyor.')]), 2.4); if (w.bet) { const y = chance(0.5); if (y) { this.earn(2, Tr('Zar')); } UI.feed(y ? Tr('Zar senden yana düştü.') : Tr('Zar sana gülmedi.'), y ? 'ok' : 'warn'); }
     if (this.wil(lose).temper > 0.6 && chance(0.4)) { Bubbles.add(lose, Tr('Bu zarlar hileli!'), 2.4); this.wilSetWoe(lose.res, 'grudge', { who: win.res.id, d: 4 }); } else if (this.wilPurse(lose.res) < 1 && chance(0.4)) this.wilSetWoe(lose.res, 'debt', { a: rndi(4, 9) }); this.wilLearn(lose, 'dice', false); this.wilLearn(win, 'dice', true); this.wlEnd(e);
   },
   wl_dice2(e, w, q) { const o = w.o; if (!o || !o.wl || o.wl.o !== e) { this.wlEnd(e); return; } e.mv = 0; q.face(o); },

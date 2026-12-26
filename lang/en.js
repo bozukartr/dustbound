@@ -8570,5 +8570,7 @@ I18N.add('en', {
     "Avlu kavgası": "Yard fight",
     "Kaçan er": "Deserter",
     "Hapishane ve kale planları": "Prison and Fort Schemes",
+    "Yedi! İşte bu!": "Seven! There it is!",
+    "On bir! Öde bakalım.": "Eleven! Pay up.",
   },
 });

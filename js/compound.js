@@ -93,6 +93,7 @@ const CompoundSystems = {
   cmpSpawn(C) {
     C.up = true; C.ents = []; const D = C.D, gx = (D.gate[0] + D.gate[1] + 1) / 2;
     for (const s of [0, 1]) { const l = new TownProp((C.X + (s ? D.gate[1] + 1 : D.gate[0])) * TS, (C.Y + D.H - 1) * TS + 8, 'cmpgate', { n: (C.k === 'fort' ? 0 : 1) + s * 2 }); l.jd = { k: C.open ? 1 : 0, to: C.open ? 1 : 0, l: s }; l.update = function (dt) { G.cmpGateStep(this, dt); }; l.low = false; this.addEnt(l); (C.leaf || (C.leaf = []))[s] = l; C.ents.push(l); }
+    if (D.loose) { const h = new TownProp((C.X + D.loose[0]) * TS + 8, (C.Y + D.loose[1]) * TS + 8, 'cmphole', { n: C.k === 'fort' ? 0 : 1 }); this.addEnt(h); C.ents.push(h); }
     D.tw.forEach(([x, y], i) => this.cmpAdd(C, 'kule' + i, 'tower', x + 0.5, y + 0.5, { rank: this.cmpRank(C, 0), weapon: 'rifle', post: { base: Math.atan2(y - D.H / 2, x - D.W / 2) } }));
     for (const s of [-1, 1]) this.cmpAdd(C, 'kapi' + (s + 1), 'gate', gx + s * 3.6, D.H + 0.9, { rank: this.cmpRank(C, 0) });
     const M = 2.6, ring = [[M, 5], [M, D.H - 5], [D.W - M, D.H - 5], [D.W - M, 5]];

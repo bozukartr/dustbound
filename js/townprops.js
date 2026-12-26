@@ -27,6 +27,7 @@ class TownProp extends Ent {
       case 'podium': R('#6d4a2c', -13, -9, 26, 18); R('#8a6238', -12, -8, 24, 16); R(a, -12, 6, 24, 3); break;
       case 'poster': R('#6d4a2c', -0.8, -1, 1.6, 6); R('#eadfbe', -4, -7, 8, 9); R('#7a2b22', -3, -6, 6, 2); break;
       case 'cmpgate': { const q = this.n & 2 ? -31 : 0; R(this.n & 1 ? '#2e2e34' : '#5c4028', q, -1.6, 31, 3.2); for (let k = 0; k < 6; k++) R(this.n & 1 ? '#4a4b52' : '#7a5838', q + 1 + k * 5, -1.6, 3, 3.2); break; }
+      case 'cmphole': R('#14110f', -6, -4, 12, 8); for (let k = 0; k < 4; k++) R(this.n ? '#3a3b41' : '#7a5838', -14 + k * 2.2, 5, 1, 6); break;
       case 'celldoor': for (let k = 0; k < 5; k++) R('#2e2e34', 0.6 + k * 3, -0.8, 1.2, 1.6); R('#2e2e34', 0, -0.4, 14, 0.8); break;
       case 'table': R('#5b3f26', -10, -7, 20, 14); R('#7c5836', -9, -6, 18, 12); break;
     }
@@ -81,6 +82,17 @@ class TownProp extends Ent {
         const g = this.n & 2 ? -1 : 1;
         if (this.n & 1) { const I = C('#2b2c31'); for (const y of [2, 14, 25]) m.box(g * 15.6, y, 0, 15.4, 0.9, 0.8, I); for (let k = 0; k < 9; k++) m.cyl(g * (0.8 + k * 3.7), 1, 0, 0.62, 27, I, { seg: 6 }); for (let k = 0; k < 9; k++) m.cyl(g * (0.8 + k * 3.7), 28, 0, 0.62, 2.6, I, { seg: 5, r2: 0.05 }); break; }
         S(M.PLANKV); m.box(g * 15.6, 13, 0, 15.4, 12.4, 1.1, C('#77552f')); S(); for (const y of [5, 21]) m.box(g * 15.6, y, 1.4, 15.2, 1.2, 0.5, dark); m.tube([g * 1.5, 5, 1.5], [g * 29.5, 21, 1.5], 1, 1, dark, { seg: 4 }); for (const y of [5, 21]) m.box(g * 4, y, 2.1, 3.6, 0.7, 0.25, C('#2c2c30')); break;
+      }
+      case 'cmphole': {   // kuzey duvarındaki açıklık: kalede sökülmüş kazık, hapishanede yana çekilmiş ızgara; kök duvarın ortasında
+        const K = C('#0d0b0a'), st = this.n & 1, rim = st ? C('#96928a') : C('#4a331f');
+        for (const s of [-1, 1]) {
+          const z = s * (st ? 3.75 : 2.6); m.box(0, 4.8, z, 5.6, 4.8, 0.12, K); if (st) m.box(0, 9.9, z, 3.6, 0.7, 0.12, K);
+          if (st) { for (const x of [-6.4, 6.4]) for (let k = 0; k < 3; k++) m.box(x + (k % 2 ? 0.3 : -0.2), 1.7 + k * 3.3, z, 1, 1.5, 0.4, rim); for (const [x, y] of [[-4.6, 10.6], [0, 11.6], [4.6, 10.6]]) m.box(x, y, z, 1.9, 0.9, 0.4, rim); }
+          else for (const x of [-6.2, 6.2]) m.tube([x, 0, z], [x * 0.96, 12, z], 0.8, 0.7, rim, { seg: 6 });
+        }
+        if (st) { const I = C('#2f3035'), at = (u, v) => [-16.5 + u * 9, v * 10.5, 7.2 - v * 2.9]; for (let k = 0; k < 5; k++) m.tube(at(k / 4, 0), at(k / 4, 1), 0.42, 0.42, I, { seg: 5 }); for (const v of [0.08, 0.5, 0.95]) m.tube(at(0, v), at(1, v), 0.36, 0.36, I, { seg: 5 }); }
+        else m.tube([-9, 0, 6.5], [-13.5, 21, 3.2], 1.9, 1.5, C('#6e4e30'), { seg: 7, caps: true });
+        break;
       }
       case 'celldoor': {   // hücre kapısının kanadı: menteşe kökte, kilit kutusu uçta
         const I = C('#34353a'), K = C('#5a5348'); for (const y of [1.6, 13.6, 24.2]) m.box(7, y, 0, 7, 0.55, 0.55, I); for (const x of [0.5, 13.5]) m.box(x, 12.9, 0, 0.6, 11.8, 0.6, I);

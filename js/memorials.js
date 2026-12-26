@@ -135,7 +135,7 @@ const MemorialSystems = {
     if (!site || v.day !== this.day) { e.remove = true; return; }
     const x = r.tile%WW*TS+8, y = (Math.floor(r.tile/WW)+1)*TS+8;
     if (v.phase === 'pray') {
-      e.mv = 0;
+      e.mv = 0; if (v.time < 10.4) LowPose.hold(e,LowPose.grief(e));
       e.ang = turnTo(e.ang,Math.atan2(y-TS-e.y,x-e.x),dt*3);
       v.time += dt;
       if (v.time >= 2 && r.last !== this.day) this.finishVisit(r,this.day);
