@@ -1692,7 +1692,7 @@ const GameSystems = {
     if (this.t - (this._whistleT === undefined ? -99 : this._whistleT) < 3) return;
     this._whistleT = this.t;
     Audio_.whistle();
-    this.qEvent('whistle');
+    this.qEvent('whistle'); this.ncWarn();
     if (P.riding) {
       if (P.riding === h) {
         const line = this.oddLine('saddle',h.id,2,Tr('Atın kulaklarını geriye çevirdi. Seni bulmuş gibi görünüyor.'));

@@ -205,6 +205,7 @@ const DebugKit = {
       ...A('town', Tr('Haber'), [['rumBad', Tr('Kötü haber yay'), () => this.gossip('kill')], ['rumGood', Tr('İyi haber yay'), () => this.gossip('help')], ['rumAll', Tr('Herkes duysun'), () => this.gossip('all')], ['rumClear', Tr('Haberleri sil'), () => this.gossip('clear')]].map(x => [...x, c])),
       ...A('town', Tr('Yakındaki bina'), [['bldUp', Tr('Seviye yükselt'), () => this.house(1), c], ['bldDown', Tr('Seviye düşür'), () => this.house(-1), c]]),
       { id: 'crime', t: 'town', s: Tr('Suç ve ceza'), n: Tr('Suç sahnesi'), b: Tr('Başlat'), k: 'pick', L: () => ['burgle', 'horse', 'rob', 'murder', 'pick'].map(q => [q, G.jailCrime(q)]), r: v => this.crimeGo(v) },
+      ...A('town', Tr('Kasabalının aklı'), [['minds', Tr('Düşünceleri göster'), () => { MindMarks.toggle(); return ['ok', MindMarks.on ? Tr('Açık') : Tr('Kapalı')]; }], ['woes', Tr('Dertlileri listele'), () => { const t = this.needTown(); if (!t) return this.FAR(); const L = G.residents(t).filter(r => !r.dead && G.wilWoe(r)); for (const r of L.slice(0, 6)) UI.feed(`${r.name}: ${G.wilWoeText(r, G.wilWoe(r)) || ''}`); return ['ok', String(L.length)]; }]]),
       ...A('town', Tr('Suç ve ceza'), [['crimeCop', Tr('Kanunu peşine sal'), () => { const C = G._ncS, c = C && G.ncCops(C, C.e.x, C.e.y, 2000)[0]; if (!c) return Tr('Sahne ya da kanun adamı yok.'); G.ncAlarm(C, c); }]]),
       { id: 'jailIn', t: 'town', s: Tr('Suç ve ceza'), n: Tr('Hücreye al'), b: Tr('Al'), k: 'pick', L: () => Object.keys(JAILK).map(q => [q, G.jailCrime(q)]), r: v => this.jail(v) },
       ...A('town', Tr('Suç ve ceza'), [['jailOut', Tr('Birini salıver'), () => this.jail('out')], ['jailMe', Tr('Hücreye gir / çık'), () => this.jail('me')]]),
@@ -226,6 +227,7 @@ const DebugKit = {
   /* son güncellemeler: [ad, gün, aletler] — en yenisi üstte. Yeni bir özellik eklenince buraya bir satır girer */
   NEWS() {
     return [
+      [Tr('Kasabalının aklı'), '26.12', ['minds', 'woes']],
       [Tr('Hapishane: Ironstone'), '26.12', ['prGo', 'prMe']],
       [Tr('Askerî kale: Fort Calder'), '26.12', ['fortGo', 'fortPass', 'fortAl']],
       [Tr('Kasabalıların suçları'), '26.12', ['crime', 'crimeCop']],
@@ -402,3 +404,22 @@ const DebugKit = {
   },
 };
 if (typeof module === 'object' && module.exports) module.exports = DebugKit;
+
+/* ---------------- düşünceler ---------------- */
+/* Kişilerin başında son kararları: seçtikleri, nedeni, öbür seçenekler ve puanları (js/npcwill.js e.mind). Yıldız: huyuna rağmen beklenmedik seçim */
+const MindMarks = {
+  on: false, map: new Map(),
+  toggle() { this.on = !this.on; if (this.on) this.loop(); else this.clear(); return this.on; },
+  clear() { for (const el of this.map.values()) el.remove(); this.map.clear(); },
+  loop() { if (!this.on) return; this.draw(); requestAnimationFrame(() => this.loop()); },
+  text(e) { const M = e.mind, why = I18N.lang === 'tr' && M.why ? M.why : M.k, w = e.res && G.wilWoe(e.res), h = (s) => String(s).replace(/[&<>]/g, ''); return `<b>${M.wild ? '★ ' : ''}${h(why)}</b><br>${M.L.map(q => h(q[0]) + ' ' + q[1]).join(' · ')}${w ? '<br><i>' + h(w.k) + '</i>' : ''}`; },
+  draw() {
+    const P = G.player, C = G.cam; if (!P || G.state !== 'play') { this.clear(); return; } const L = new Set(), r = G.canvasRect(), kx = r.width / G.vw, d3 = typeof D3 !== 'undefined' && D3.markShift ? D3.markShift : null, root = document.getElementById('bubbles') || document.body;
+    for (const e of G.ents) {
+      if (e.kind !== 'npc' || !e.mind || e.dead || e.remove || G.t - e.mind.t > 25 || dist2(e.x, e.y, P.x, P.y) > 460 * 460) continue; L.add(e); let el = this.map.get(e);
+      if (!el) { el = document.createElement('div'); el.style.cssText = 'position:fixed;left:0;top:0;z-index:5;pointer-events:none;max-width:230px;padding:3px 7px;border-radius:5px;background:rgba(18,14,10,.82);border:1px solid rgba(214,170,92,.5);color:#eadfc8;font:11px/1.35 sans-serif;text-align:center'; root.appendChild(el); this.map.set(e, el); }
+      if (el._t !== e.mind.t) { el._t = e.mind.t; el.innerHTML = this.text(e); } let x = r.left + (e.x - C.ox) * kx, y = r.top + (e.y - C.oy + 13) * kx; const q = d3 && d3(e.x, e.y); if (q) { x += q[0]; y += q[1]; } el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, 0)`;
+    }
+    for (const [e, el] of this.map) if (!L.has(e)) { el.remove(); this.map.delete(e); }
+  },
+};
