@@ -17,7 +17,7 @@ module.exports = {
         NPC.prototype.walk = function (dt, sp, dir) { const ox = this.x, oy = this.y; w0.call(this, dt, sp, dir); const cur = (this.wspd || 0) * this.slow(); if (cur > 1 && Math.hypot(this.x - ox, this.y - oy) < cur * dt * 0.3) this.press = (this.press || 0) + dt; };
         for (const e of G.ents) e.press = 0;
         let walkers = 0;
-        for (let f = 0; f < 30 * 75; f++) { G.update(1 / 30); if (f === 900) walkers = G.ents.filter(e => e.kind === 'npc' && (e.nav || e.goal)).length; }
+        for (let f = 0; f < 30 * 75; f++) { G.update(1 / 30); if (f % 300 === 299) walkers = Math.max(walkers, G.ents.filter(e => e.kind === 'npc' && (e.nav || e.goal || e.wl)).length); }
         NPC.prototype.walk = w0;
         const npcs = G.ents.filter(e => e.kind === 'npc' && !e.dead);
         const w = npcs.reduce((a, e) => ((e.press || 0) > (a.press || 0) ? e : a), npcs[0]);
@@ -29,6 +29,7 @@ module.exports = {
       t.ok(r.worst < 5, 'hiçbir NPC uzun süre duvara yüklenmemeli', r);
       t.ok(r.total < 8, 'toplam takılma çok az olmalı', r);
     });
+    await p.evaluate(() => { G.wlTick = () => {}; });   // bundan sonraki adımlar tek tek davranışlara bakar: kimse kendi işine kalkmasın
     await t.step('yolda iki yönden gelen arabalar üst üste binmez, hepsi yoluna devam eder', async () => {
       const r = await p.evaluate(() => {
         const W = G.world, road = W.roads.filter(r => !r.spur && r.pts.length > 40)[0];
@@ -122,7 +123,7 @@ module.exports = {
     });
     await t.step('sohbetten yeni çıkan, yakında başlayan bir sohbete üçüncü kişi olarak da katılmaz', async () => {
       const r = await p.evaluate(() => {
-        const tw = TH.town('harlow'), [x, y, z] = G.ents.filter(e => e.res && !e.dead && !e.remove && !e.child && !e.talk).slice(0, 3);
+        const tw = TH.town('harlow'), [x, y, z] = G.ents.filter(e => e.res && !e.dead && !e.remove && !e.child && !e.talk && !e.wl).slice(0, 3);   // wl: kendi işinde, sohbete katılmaz
         if (!z) return { err: 'üç sakin yok' };
         // çevresinde başka sakin olmayan açık bir yer: üçüncü kişi yalnız z olabilir
         const s = TH.openSpot();

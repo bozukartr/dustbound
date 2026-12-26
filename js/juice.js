@@ -144,7 +144,7 @@ const Juice = {
      Oturan gerçekten oturur: kampta ateşe dönük yerde (bacaklar önde), kasabada bankta ya da sandalyede (dizler kırık);
      otururken de jest yapar. Uyuyan battaniyesinin altında yatar (başı eyerde, şapkası yüzünde, ayakları ateşe), göğsü
      nefesle iner kalkar, başından "z" yükselir. Duruş değişince kısa geçiş: oturur, uzanır, doğrulur ya da kalkar. */
-  seatChair(e) { return !e.camp; },
+  seatChair(e) { return !e.camp && !e.floorSit; },
   breath(e) { return Math.sin(G.t * 1.7 + e.id * 1.3); },
   BLANKETS: ['#7a3424', '#4a5a72', '#6a5434', '#3c5a3a', '#6a3a5a', '#5a4a3a'],
   blanketCol(e) { return this.BLANKETS[e.id % this.BLANKETS.length]; },

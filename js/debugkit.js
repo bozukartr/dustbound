@@ -109,6 +109,37 @@ const DebugKit = {
     else if (k === 'me') { if (G.mayMe(t)) return Tr('Zaten başkansın.'); R.el = { L: [{ id: 'me', n: G.player.name, k: 'tax', me: 1, b: 0 }] }; G.mayClose(t, R); R.c = Math.max(R.c, 100); }
     else G.mayPanel(t);
   },
+  /* şerif ofisi: içeri al, salıver, kendin yat (js/jail.js) */
+  jail(k) {
+    const t = this.needTown(), b = t && G.jailOffice(t); if (!t) return this.FAR(); if (!b) return Tr('Bu kasabada şerif ofisi yok.');
+    if (k === 'out') { const L = G.jailList(t); if (!L.length) return Tr('Hücre boş.'); G.jailFree(t, L[0]); }
+    else if (k === 'me') { if (G.jail.me) G.jailMeOut(); else G.jailMeIn(b, 2); }
+    else if (JAILK[k].w) G.jailPetty(t, k); else { const lk = randomLook(chance(0.85) ? 'm' : 'f'); G.jailPut(t, k, { lk, nm: randomName(lk.sex) }); }
+    G.jailTick();
+  },
+  /* kasabada bir suç başlat: suçlunun yanına götürür (js/npccrime.js) */
+  crimeGo(k) {
+    const t = this.needTown(); if (!t) return this.FAR(); if (G._ncS) G.ncEnd(G._ncS, 'off'); let C = null; for (let n = 0; n < 12 && !C; n++) C = G.ncStart(t, k); if (!C) return Tr('Şimdi olmadı: kurban ya da at yok.');
+    G.setWaypoint && G.setWaypoint(C.e.x, C.e.y); UI.feed(`${G.jailCrime(k)}: ${C.nm}${C.b ? ' → ' + C.pl8 : C.v ? ' → ' + C.vn : ''}`);
+  },
+  /* hapishanede ve kalede planlar (js/plotters.js) */
+  plot(k) {
+    const C = G.cmp[k === 'des' ? 'fort' : 'prison']; if (!C || C.X === undefined) return Tr('Bu kayıtta kurulamadı.'); if (!C.up) this.cmp(k === 'des' ? 'fort' : 'prison', 'go'); if (!C.up) return this.FAR(); const L = C.ents.filter(e => e.post && !e.dead && !e.post.pl && (k === 'des' ? e.post.r === 'squad' : e.post.con));
+    if (L.length < 2) return Tr('Uygun kimse yok.'); if (k === 'fist') { G.plotFight(L[0], L[1]); return; } this.goHour(2); if (k === 'des') { const e = L[L.length - 1]; if (e.state === 'sleep') e.state = 'idle'; e.act3 = null; e.post.pl = { k: 'desert', st: 'bed', tm: 0 }; return; }
+    const w = L.slice(0, 2); G.jail.plot = { d: G.day, n: G.plotNight(), w: w.map(e => e.post.rec.id), st: 'plan', kn: 1 }; G.plotGo(C, w);
+  },
+  /* yakındaki bir kasabalıya kendi kararıymış gibi bir iş yaptırır (js/npcdaily.js) */
+  freeWill(k) {
+    const P = G.player, L = G.ents.filter(e => G.wlFree(e) && !G.isKid(e) && dist2(e.x, e.y, P.x, P.y) < 600 * 600).sort((a, b) => dist2(a.x, a.y, P.x, P.y) - dist2(b.x, b.y, P.x, P.y)), e = L[0], o = L[1]; if (!e || (['row', 'dice', 'woo'].includes(k) && !o)) return Tr('Uygun kimse yok.');
+    if (k === 'aid') P.hp = Math.min(P.hp, P.maxHp * 0.35); if (['snitch', 'black', 'arrest'].includes(k)) G.law.bounty = Math.max(G.law.bounty, 30); if (k === 'row') G.wilSetWoe(e.res, 'grudge', { who: o.res.id }); if (k === 'horse' && (!G.horse || G.horse.dead || G.horse === P.riding)) return Tr('Uygun kimse yok.');
+    if (!G.wlStart(e, k, { h: G.horse, f: o, d: o, w: o })) return Tr('Uygun kimse yok.'); e.mind = { q: 'day', k, why: '', wild: 0, L: [], t: G.t };
+  },
+  /* surlu yerleşkeler: git, izin, alarm (js/compound.js) */
+  cmp(k, act) {
+    const C = G.cmp[k], P = G.player; if (!C || C.X === undefined) return Tr('Bu kayıtta kurulamadı.');
+    if (act === 'go') { P.x = C.gx; P.y = C.gy + 70; if (P.riding) { P.riding.x = P.x; P.riding.y = P.y; } G.cam.x = P.x; G.cam.y = P.y; if (G.horse && !G.horse.dead && G.horse !== P.riding) G.horseBeside(G.horse, P.x + 20, P.y + 10); G.cmpTick(); }
+    else if (act === 'pass') { C.pass = G.clock + 720; C.warn = C.al = 0; } else { C.warn = 10; C.al = 1; G.cmpGuard(C); }
+  },
   gossip(k) {
     if (k === 'all') { for (const R of G.rum) { R.tw = R.tw || {}; for (const t of G.world.towns) R.tw[t.id] = { c: G.clock, kn: [], all: 1 }; R.go = null; } return G.rum.length ? undefined : Tr('Yayılan haber yok.'); }
     if (k === 'clear') { G.rum.length = 0; return; }
@@ -185,6 +216,13 @@ const DebugKit = {
       ...A('town', Tr('Seçim'), [['mayCamp', Tr('Kampanya'), () => this.mayor('camp')], ['mayVote', Tr('Seçim günü'), () => this.mayor('vote')], ['mayCount', Tr('Sonucu açıkla'), () => this.mayor('count')], ['mayMe', Tr('Beni başkan yap'), () => this.mayor('me')], ['mayPanel', Tr('Belediye'), () => this.mayor('panel')]].map(x => [...x, c])),
       ...A('town', Tr('Haber'), [['rumBad', Tr('Kötü haber yay'), () => this.gossip('kill')], ['rumGood', Tr('İyi haber yay'), () => this.gossip('help')], ['rumAll', Tr('Herkes duysun'), () => this.gossip('all')], ['rumClear', Tr('Haberleri sil'), () => this.gossip('clear')]].map(x => [...x, c])),
       ...A('town', Tr('Yakındaki bina'), [['bldUp', Tr('Seviye yükselt'), () => this.house(1), c], ['bldDown', Tr('Seviye düşür'), () => this.house(-1), c]]),
+      { id: 'crime', t: 'town', s: Tr('Suç ve ceza'), n: Tr('Suç sahnesi'), b: Tr('Başlat'), k: 'pick', L: () => ['burgle', 'horse', 'rob', 'murder', 'pick'].map(q => [q, G.jailCrime(q)]), r: v => this.crimeGo(v) },
+      { id: 'free', t: 'town', s: Tr('Kasabalının aklı'), n: Tr('Kendi başına iş'), b: Tr('Başlat'), k: 'pick', L: () => [['aid', Tr('Yara sar')], ['gift', Tr('Hediye')], ['horse', Tr('Atı çal')], ['snitch', Tr('İhbar et')], ['black', Tr('Şantaj')], ['arrest', Tr('Ödül avı')], ['revenge', Tr('Öç')], ['row', Tr('Hesap sor')], ['dice', Tr('Zar')], ['woo', Tr('Çiçek götür')], ['sing', Tr('Şarkı')], ['preach', Tr('Nutuk')], ['nap', Tr('Kestir')], ['follow', Tr('Takip et')]], r: v => this.freeWill(v) },
+      ...A('town', Tr('Kasabalının aklı'), [['minds', Tr('Düşünceleri göster'), () => { MindMarks.toggle(); return ['ok', MindMarks.on ? Tr('Açık') : Tr('Kapalı')]; }], ['woes', Tr('Dertlileri listele'), () => { const t = this.needTown(); if (!t) return this.FAR(); const L = G.residents(t).filter(r => !r.dead && G.wilWoe(r)); for (const r of L.slice(0, 6)) UI.feed(`${r.name}: ${G.wilWoeText(r, G.wilWoe(r)) || ''}`); return ['ok', String(L.length)]; }]]),
+      ...A('town', Tr('Suç ve ceza'), [['crimeCop', Tr('Kanunu peşine sal'), () => { const C = G._ncS, c = C && G.ncCops(C, C.e.x, C.e.y, 2000)[0]; if (!c) return Tr('Sahne ya da kanun adamı yok.'); G.ncAlarm(C, c); }]]),
+      { id: 'jailIn', t: 'town', s: Tr('Suç ve ceza'), n: Tr('Hücreye al'), b: Tr('Al'), k: 'pick', L: () => Object.keys(JAILK).map(q => [q, G.jailCrime(q)]), r: v => this.jail(v) },
+      ...A('town', Tr('Suç ve ceza'), [['jailOut', Tr('Birini salıver'), () => this.jail('out')], ['jailMe', Tr('Hücreye gir / çık'), () => this.jail('me')]]),
+      ...A('world', Tr('Kale ve hapishane'), [['fortGo', Tr('Kaleye git'), () => this.cmp('fort', 'go'), c], ['fortPass', Tr('Ziyaret izni ver'), () => this.cmp('fort', 'pass')], ['fortAl', Tr('Alarm'), () => this.cmp('fort', 'al')], ['prGo', Tr('Hapishaneye git'), () => this.cmp('prison', 'go'), c], ['prRun', Tr('Firar başlat'), () => this.plot('run')], ['prFist', Tr('Avlu kavgası'), () => this.plot('fist')], ['fortRun', Tr('Kaçan er'), () => this.plot('des')], ['prMe', Tr('Mahkûm ol / çık'), () => { const m = G.jail.me; if (m && m.pl === 'prison') G.prisonOut(); else if (!m && !G.prisonIn(100, 8)) return Tr('Bu kayıtta kurulamadı.'); }]]),
       { id: 'reflex', t: 'town', s: Tr('Refleks'), n: Tr('Refleks'), b: Tr('Oynat'), k: 'pick', L: () => [['startle', Tr('İrkilme')], ['duck', Tr('Eğilme')], ['push', Tr('Sendeleme')], ['leap', Tr('Sıçrama')], ['brace', Tr('Yüzünü kapatma')], ['hands', Tr('Eller yukarı')], ['hit:torso', Tr('Vurulma: karın')], ['hit:leg', Tr('Vurulma: bacak')], ['hit:arm', Tr('Vurulma: kol')], ['hit:head', Tr('Vurulma: baş')]], r: v => this.reflex(v, true) },
 
       { id: 'film', t: 'play', s: Tr('Sinematikler'), n: Tr('Sinematik'), b: Tr('İzle'), k: 'pick', c: 1, L: () => this.FILMS(), r: v => this.film(v) },
@@ -202,6 +240,12 @@ const DebugKit = {
   /* son güncellemeler: [ad, gün, aletler] — en yenisi üstte. Yeni bir özellik eklenince buraya bir satır girer */
   NEWS() {
     return [
+      [Tr('Hapishane ve kale planları'), '26.12', ['prRun', 'prFist', 'fortRun']],
+      [Tr('Kasabalının aklı'), '26.12', ['free', 'minds', 'woes']],
+      [Tr('Hapishane: Ironstone'), '26.12', ['prGo', 'prMe']],
+      [Tr('Askerî kale: Fort Calder'), '26.12', ['fortGo', 'fortPass', 'fortAl']],
+      [Tr('Kasabalıların suçları'), '26.12', ['crime', 'crimeCop']],
+      [Tr('Şerifin hücresi ve tutuklular'), '26.12', ['jailIn', 'jailOut', 'jailMe']],
       [Tr('Binici animasyonları'), '25.12', ['horseMount', 'horseShy', 'wagon']],
       [Tr('NPC refleksleri'), '25.12', ['reflex']],
       [Tr('Yanma efekti ve yangın'), '25.12', ['fireStart', 'fireGrow', 'fireOut', 'fireLost', 'fireFix']],
@@ -374,3 +418,22 @@ const DebugKit = {
   },
 };
 if (typeof module === 'object' && module.exports) module.exports = DebugKit;
+
+/* ---------------- düşünceler ---------------- */
+/* Kişilerin başında son kararları: seçtikleri, nedeni, öbür seçenekler ve puanları (js/npcwill.js e.mind). Yıldız: huyuna rağmen beklenmedik seçim */
+const MindMarks = {
+  on: false, map: new Map(),
+  toggle() { this.on = !this.on; if (this.on) this.loop(); else this.clear(); return this.on; },
+  clear() { for (const el of this.map.values()) el.remove(); this.map.clear(); },
+  loop() { if (!this.on) return; this.draw(); requestAnimationFrame(() => this.loop()); },
+  text(e) { const M = e.mind, why = I18N.lang === 'tr' && M.why ? M.why : M.k, w = e.res && G.wilWoe(e.res), h = (s) => String(s).replace(/[&<>]/g, ''); return `<b>${M.wild ? '★ ' : ''}${h(why)}</b><br>${M.L.map(q => h(q[0]) + ' ' + q[1]).join(' · ')}${w ? '<br><i>' + h(w.k) + '</i>' : ''}`; },
+  draw() {
+    const P = G.player, C = G.cam; if (!P || G.state !== 'play') { this.clear(); return; } const L = new Set(), r = G.canvasRect(), kx = r.width / G.vw, d3 = typeof D3 !== 'undefined' && D3.markShift ? D3.markShift : null, root = document.getElementById('bubbles') || document.body;
+    for (const e of G.ents) {
+      if (e.kind !== 'npc' || !e.mind || e.dead || e.remove || G.t - e.mind.t > 25 || dist2(e.x, e.y, P.x, P.y) > 460 * 460) continue; L.add(e); let el = this.map.get(e);
+      if (!el) { el = document.createElement('div'); el.style.cssText = 'position:fixed;left:0;top:0;z-index:5;pointer-events:none;max-width:230px;padding:3px 7px;border-radius:5px;background:rgba(18,14,10,.82);border:1px solid rgba(214,170,92,.5);color:#eadfc8;font:11px/1.35 sans-serif;text-align:center'; root.appendChild(el); this.map.set(e, el); }
+      if (el._t !== e.mind.t) { el._t = e.mind.t; el.innerHTML = this.text(e); } let x = r.left + (e.x - C.ox) * kx, y = r.top + (e.y - C.oy + 13) * kx; const q = d3 && d3(e.x, e.y); if (q) { x += q[0]; y += q[1]; } el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, 0)`;
+    }
+    for (const [e, el] of this.map) if (!L.has(e)) { el.remove(); this.map.delete(e); }
+  },
+};

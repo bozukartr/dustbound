@@ -25,13 +25,15 @@
     pharmacy: [['hex', '#e8e4da'], ['paper', '#3a5a4a']], laundry: [['plank', '#7a6c5c'], ['plaster', '#c8c8c0']], gambling: [['plank', '#4a3020'], ['paper', '#5a1a1a']],
     brewery: [['brick', '#7a4a30'], ['brick', '#7a4a30']], mill: [['plank', '#9a8060'], ['plankv', '#8a7050']], county: [['plank', '#6e5232'], ['paper', '#8a8468']],
     post: [['plank', '#7a5a3a'], ['paper', '#5a6a70']], warehouse: [['plank', '#7a6a50'], ['plankv', '#6a5a48']], cantina: [['hex', '#9e5a3c'], ['plaster', '#d8b888']],
+    barracks: [['plank', '#6a5a42'], ['plankv', '#7a6a4e']], forthq: [['wide', '#6e5232'], ['paper', '#4a5a6e']], armory: [['stone', '#5a5650'], ['brick', '#5e5a54']], sutler: [['plank', '#6e5a3e'], ['plankv', '#7e6a4a']],
+    guardhut: [['plank', '#665540'], ['plankv', '#74644a']], cellblock: [['stone', '#55524c'], ['brick', '#66625c']], warden: [['plank', '#5e4a34'], ['plaster', '#8c8878']],
     hotel: [['plank', '#7a5434'], ['paper', '#6a4a3a']], ruin: [['plank', '#5a4834'], ['plankv', '#5e4e3e']],
   };
   const lum = (h) => { const c = C(h); return c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; };
   const FLOORMAT = { marble: MAT.CHECK, plank: MAT.FLOOR, straw: MAT.STRAW, checker: MAT.CHECK, hex: MAT.CHECK, brick: MAT.STONE, stone: MAT.STONE, parquet: MAT.FLOOR, ttile: MAT.CHECK, wide: MAT.FLOOR };
   const WALLMAT = { tile: MAT.PLASTER, paper: MAT.PAPER, plaster: MAT.PLASTER, plankv: MAT.PLANKV, log: MAT.LOG, brick: MAT.BRICK, stripe: MAT.PAPER, damask: MAT.PAPER, panel: MAT.PLANKV };
   // yalancı cepheli dükkânlar (geri kalanlar beşik çatılı)
-  const GABLE = new Set(['house', 'church', 'school', 'stable', 'barn', 'cabin', 'ranch', 'hs_shack', 'hs_cabin', 'hs_house', 'property', 'ruin', 'hermit', 'mill', 'lumber', 'warehouse', 'docks', 'mine']);
+  const GABLE = new Set(['house', 'church', 'school', 'stable', 'barn', 'cabin', 'ranch', 'hs_shack', 'hs_cabin', 'hs_house', 'property', 'ruin', 'hermit', 'mill', 'lumber', 'warehouse', 'docks', 'mine', 'barracks', 'guardhut', 'sutler', 'cellblock']);
   const GABLE_Z = new Set(['church', 'school', 'stable', 'barn', 'mill']);   // alınlığı sokağa bakan
   const LOGW = new Set(['cabin', 'hs_cabin', 'ranch']);
   // oyuncunun tasarladığı evin cephe ve çatı malzemeleri (js/homestead.js b.ext; HOME_FACADES, HOME_ROOFS)
@@ -207,7 +209,7 @@
     const HX = b.ext, LK = typeof BLook !== 'undefined' ? BLook.of(b) : null;   // oyuncunun tasarladığı ev: cephe ve çatı malzemesi, renkleri, pervaz, veranda; öbür binalarda seviyenin görünüşü (js/bldlook.js)
     const Hw = (LK && LK.Hw) || wallH(b);
     const wallC = C(HX ? HX.fc : LK ? LK.wall : d.wall || '#8a6a48'), roofC = C(HX ? HX.rc : LK ? LK.roof : d.roof || '#4a3424'), trim = HX ? C(HX.tr) : LK && LK.trim ? C(LK.trim) : mixc(wallC, C('#e8dcc0'), 0.55);
-    const extMat = HX ? EXT_MAT[HX.fa] || MAT.PLANKH : LK && LK.mat ? LK.mat : d.brick ? MAT.BRICK : LOGW.has(type) ? MAT.LOG : type === 'stable' || type === 'barn' ? MAT.PLANKV : type === 'church' || type === 'doctor' ? MAT.PLASTER : MAT.PLANKH;
+    const extMat = HX ? EXT_MAT[HX.fa] || MAT.PLANKH : LK && LK.mat ? LK.mat : d.brick ? MAT.BRICK : d.stone ? MAT.STONE : LOGW.has(type) ? MAT.LOG : type === 'stable' || type === 'barn' ? MAT.PLANKV : type === 'church' || type === 'doctor' ? MAT.PLASTER : MAT.PLANKH;
     const roofMat = HX ? ROOF_MAT[HX.ro] || MAT.SHINGLE : MAT.SHINGLE;
     const S = (LK && b.enter && b.floor !== -1 && BLook.inside(b, LK.lv)) || STD[type] || [['plank', '#7a5a3a'], ['paper', '#8a7058']];
     const enter = b.enter, cel = enter && b.floor === -1;   // harabenin mahzeni (js/ruins.js): taş döşeme ve duvar, kapı ve pencere yok
@@ -689,7 +691,11 @@
       case O.BED: FURN.bed(m, x, z + 8, 28, ruin ? '#5a5048' : BLANKET[Math.floor(rng() * BLANKET.length)]); if (opened(lx, ly)) FURN.strewn(m, x + 9, z + 10, rng); break;
       case O.STOVE: FURN.stove(m, x, z, Hw - 1, ruin, ruin && opened(lx, ly)); break;
       case O.DESK: FURN.desk(m, x - 7, x + 22, z, rng, opened(lx, ly), ruin); break;
-      case O.CELL: FURN.cell(m, x, z, L || R, at(lx, ly - 1) === o || at(lx, ly + 1) === o); break;
+      case O.CELL: case O.CELLDOOR: {   // hücre: köşesi köşe, ucu duvara dayalı
+        const bar = (q) => q === O.CELL || q === O.CELLDOOR, l = lx === 1 ? 19 : bar(at(lx - 1, ly)) ? 8 : 0, r = lx === b.w - 2 ? 19 : bar(at(lx + 1, ly)) ? 8 : 0, n = ly === 1 ? 19 : bar(at(lx, ly - 1)) ? 8 : 0, s = bar(at(lx, ly + 1)) ? 8 : 0;
+        const side = l === 19 || r === 19 ? bar(at(lx - 1, ly)) || bar(at(lx + 1, ly)) : l || r;
+        FURN.cell(m, x, z, side ? l : 0, side ? r : 0, n, s, o === O.CELLDOOR); break;
+      }
       case O.PEW: FURN.pew(m, x, z, L, R); break;
       case O.ALTAR: FURN.altar(m, x - 6, z); break;
       case O.LECTERN: FURN.lectern(m, x, z); break;
@@ -1082,6 +1088,10 @@
         case O.CACTUS: case O.SAGUARO: { m.set({ mat: MAT.FOLIAGE, flags: 0, wind: 0, bone: 0 }); const h = o === O.SAGUARO ? 30 : 12; m.cyl(x, y, z, 2.4, h, C('#4a6a3a'), { seg: 8, dome: 1.5 }); if (o === O.SAGUARO) { m.tube([x, y + 14, z], [x + 6, y + 16, z], 1.6, 1.6, C('#4a6a3a'), { seg: 6 }); m.tube([x + 6, y + 16, z], [x + 6, y + 24, z], 1.6, 1.6, C('#4a6a3a'), { seg: 6 }); } break; }
         case O.FENCEH: P3.fence(m, x, y, z, 'h', !isF(tx - 1, ty, o), !isF(tx + 1, ty, o)); break;
         case O.FENCEV: P3.fence(m, x, y, z, 'v', !isF(tx, ty - 1, o), !isF(tx, ty + 1, o)); break;
+        case O.PALIS: case O.SWALL: P3.wall(m, x, y, z, o === O.SWALL, isF(tx - 1, ty, o), isF(tx + 1, ty, o), isF(tx, ty - 1, o), isF(tx, ty + 1, o), rng); break;
+        case O.WTOWER: P3.watchtower(m, x, y, z, isF(tx - 2, ty, O.SWALL) || isF(tx + 2, ty, O.SWALL)); break;
+        case O.FLAGPOLE: P3.flagpole(m, x, y, z + 1); break;
+        case O.CANNON: P3.cannon(m, x, y, z); break;
         case O.CRATE: P3.crate(m, x, y, z, 5); break;
         case O.BARREL: P3.barrel(m, x, y, z, 4.2, 11); break;
         case O.LAMP: P3.lamp(m, x, y, z, false); break;

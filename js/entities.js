@@ -148,7 +148,8 @@ const ActorMotion = {
       if (seated) m.chair = !!st.chair;
       m.seat = approach(m.seat, +seated, 0.42);
       m.crouch = approach(m.crouch, +!!st.crouch, 0.22);
-      m.kneel = st.ground ? 0 : approach(m.kneel, +!!st.kneel, 0.3);
+      if (st.kneel) m.low = st.low || null; else if (!m.kneel) m.low = null;   // hangi iş için çöktü (js/lowpose.js): doğrulurken de aynı duruştan çıkar
+      m.kneel = st.ground ? 0 : approach(m.kneel, +!!st.kneel, m.low ? LOW.DOWN : 0.3);
       m.t = t; m.x = x; m.y = y;
     }
     if (st.seatK !== undefined) m.seat = st.seatK;
@@ -786,6 +787,7 @@ class Player extends Ent {
       w.wq = Juice.actQ({ k:'scoop', t:K.elapsed, dur:K.duration }) * (1 - (K.release || 0)); w.wt = K.elapsed; w.wash = true;   // yüzerken: iki el yüzde (js/view3d.js)
     }
     else if (K.duration) o.st.ground = GroundMotion.sample(K.k,dist(this.x,this.y,K.x,K.y),K.elapsed,K.duration,K.release);
+    o.st.low = K.k === 'pray' ? (K.low || (K.low = { k: 'bow', t: 0, v: 1 })) : null;   // mezar başında tek diz
     o.st.kneel = K.k; o.st.kneelT = K.t; o.st.kneelQ = K.k === 'loot' ? Math.min(1, K.t / ActorMotion.lootDuration) : K.k === 'mouth' ? Math.abs(Math.sin(K.t * Math.PI * 1.4)) : 0;
     return o;
   }
@@ -1550,6 +1552,7 @@ class Player extends Ent {
   lookNow() {
     const age = G.age;
     const L = this.look;
+    if (G.jail && G.jail.me && G.jail.me.pl === 'prison') return G.inmateLook(L);   // çizgili mahkûm giysisi (js/prison.js)
     const mask = this.masked ? ITEMS[this.mask].mask : null;
     if (!this._lk || this._lkAge !== age || this._lkCoat !== this.coat || this._lkHat !== L.hat || this._lkMask !== mask) {
       const grey = clamp((age - 42) / 30, 0, 1);
@@ -1812,7 +1815,7 @@ class NPC extends Ent {
     if (!this.mounted) return;
     const P = G.player, a = Math.atan2(P.y - this.y, P.x - this.x), ha = this.hAng === undefined ? this.ang : this.hAng;
     const hp = G.horseFree(this.x, this.y, ha) ? [this.x, this.y] : G.horseDrop(this.x, this.y, ha);
-    const h = new Horse(hp[0], hp[1], 'mustang', { look: this.mounted, owner: 'npc' });
+    const h = G.mountDrop(this, hp);
     h.ang = ha; h.state = 'idle'; h.t = rnd(20, 40);
     G.addEnt(h);
     const side = ha + (Math.cos(a - ha - Math.PI / 2) >= 0 ? Math.PI / 2 : -Math.PI / 2), land = G.fallSpot(hp[0], hp[1], side, 11);
@@ -1837,17 +1840,17 @@ class NPC extends Ent {
       // yumruk kavgası: kasabalıya yumruk hemen suç sayılmaz, karakterine göre karşılık verir (brawl.js)
       const fair = (how === 'fist' && G.brawlHit(this)) || (this.fistOK && how === 'melee' && this.state === 'fightFist');
       if (this.role === 'hunter') G.hunterFight();   // ödül avcısını vurmak suç değildir
-      else if (!this.hostile && this.role !== 'bandit' && !fair) {
+      else if (!this.hostile && this.role !== 'bandit' && !fair && !G.outlawed(this)) {
         // yumrukla ya da dipçikle bayıltmak da saldırıdır: bayılan ölmez (cinayet yazılmaz), vuruş da suçsuz kalmasın
         if ((this.hp > 0 || how === 'fist' || how === 'melee') && !this.assaulted) { this.assaulted = true; G.crime(this.isLaw ? 'assaultLaw' : 'assault', this.x, this.y, this); }
       }
       if (this.isLaw) this.hostile = true;
       if (this.role === 'bandit' || this.role === 'target') this.hostile = true;
-      if (!this.hostile && this.hp > 0 && !this.bound && !fair) { this.state = this.witness ? 'report' : 'flee'; this.t = 10; this.say(pick(LINES.flee)); }
+      if (!this.hostile && this.hp > 0 && !this.bound && !fair && !(this.nc && this.nc.r === 'crim')) { this.state = this.witness ? 'report' : 'flee'; this.t = 10; this.say(pick(LINES.flee)); }
     }
     if (this.mounted && (dmg > 25 || this.hp <= 0)) {
       const ha = this.hAng === undefined ? this.ang : this.hAng, hp = G.horseFree(this.x, this.y, ha) ? [this.x, this.y] : G.horseDrop(this.x, this.y, ha);
-      const h = new Horse(hp[0], hp[1], 'mustang', { look: this.mounted, owner: 'npc' });
+      const h = G.mountDrop(this, hp);
       h.state = 'flee'; h.t = 6; h.ang = Math.random() * TAU;
       G.addEnt(h);
       this.mounted = null;
@@ -1951,13 +1954,15 @@ class NPC extends Ent {
   }
   update(dt) {
     if (this.held && this.state !== 'report') this.held = false;   // silahla durdurulan tanıktı: vuruldu, bağlandı ya da kaçtı
+    if (this.low) LowPose.tick(this, dt);
     Juice.seatTrack(this);   // oturdu, uzandı, kalkıyor: kısa geçiş (js/juice.js)
     if (this.fall) { Juice.fallTick(this, dt); return; }   // eyerden ya da koltuktan düşüyor (js/juice.js)
     if (this.rise) { if (this.dead || this.bound) this.rise = null; else { Juice.riseTick(this, dt); return; } }   // yerden kalkıyor
     if (this.hop) { if (this.dead || this.bound) this.hop = null; else { Juice.hopTick(this, dt); return; } }   // ata biniyor ya da iniyor
     if (this.dead) { this.deadT = (this.deadT || 0) + dt; this.waterTick(dt); return; }
     if (this.bound) { this.boundUpdate(dt); if (!this.dead) this.waterTick(dt); return; }
-    if (this.hide) { if (this.job) G.jobUpdate(this, dt); return; }   // dükkânın içinde (sandık taşıyor)
+    if (this.hide) { if (this.job) G.jobUpdate(this, dt); else if (this.nc) G.ncNpc(this, dt, 999); return; }   // dükkânın içinde (sandık taşıyor), soyduğu evde (js/npccrime.js)
+    if (this.jail) { G.animTick(this, dt); if (!Reflex.held(this, dt)) G.jailNpc(this, dt, dist(this.x, this.y, G.player.x, G.player.y)); return; }   // hücrede (js/jail.js)
     if (G.floorHid(this)) { this.mv = 0; return; }   // oyuncu otelin üst katındayken alt kattakiler bekler
     if (this.mounted) {
       // binaya kaçan oyuncunun peşindeki atlı, kasabaya girince ya da yaklaşınca atından iner, sokaklardan yürüyerek
@@ -1968,12 +1973,16 @@ class NPC extends Ent {
     }
     G.animTick(this, dt);
     if (Reflex.held(this, dt)) return;   // irkildi, vuruldu, itildi: bir an olduğu yerde (js/reflex.js)
+    if (this.getUp > 0 && !this.low && (this.getUp -= dt) > 0 && this.state !== 'flee' && !this.hostile) { this.mv = 0; return; }   // diz üstünden doğruluyor
     if (G.railDodge(this, dt)) return;   // yaklaşan tren: raydan çekil ya da geçmeden bekle
     if (this.guard && G.guardNpc(this, dt)) return;   // koruman (js/guards.js)
     this.t -= dt; this.cool -= dt;
     const P = G.player;
     const pd = dist(this.x, this.y, P.x, P.y);
     if (this.feud && G.feudNpc(this, dt, pd)) return;   // soygun, kurban, savunma (js/npcfeud.js)
+    if (this.post && G.postNpc(this, dt, pd)) return;   // asker, gardiyan, mahkûm (js/compound.js)
+    if (this.nc && G.ncNpc(this, dt, pd)) return;   // suç işleyen, gören, kovalayan (js/npccrime.js)
+    if (this.wl && G.wlNpc(this, dt, pd)) return;   // kendi kararıyla bir işin peşinde (js/npcdaily.js)
     if (this.evAI && G.eventAI(this, dt, pd)) return;   // yol olaylarının kişileri: kaçıranların atlıları (js/roadevents.js)
     // aranırken kanun adamı seni ancak görür ya da duyarsa düşman olur: ışık, bakış yönü, duruş ve örtü (js/npcsense.js)
     if (this.isLaw && !this.hostile) { if (G.law.level > 0 && G.suspect()) G.senseTick(this, dt); else if (this.awState || this.lkp) G.senseReset(this); }
@@ -2057,7 +2066,7 @@ class NPC extends Ent {
       else if (!this.hostile && !this.mounted) G.standTick(this, dt, 0.25);   // beklerken: sigara, kol kavuşturma, saat...
       if (this.t <= 0 && this.home) {
         // yalnızca ulaşılabilir bir yer seç (kasabada A* ızgarası, dışarıda görüş hattı)
-        const h = this.home, s = G.reachSpot(h.x, h.y, h.r, this);
+        const h = this.home, s = (this.isLaw && G.lawPatrol(this)) || G.reachSpot(h.x, h.y, h.r, this);
         if (s) { this.target = s; this.state = 'walk'; this.t = 25; this.nav = null; } else this.t = rnd(1, 3);
       }
     }
@@ -2139,6 +2148,7 @@ class NPC extends Ent {
     const P = G.player;
     // gözler (js/npcsense.js): görmüyorsa son bilinen yere gider, gözetler, arar; şerif masasındaysa yerinden kalkmaz
     G.npcEyes(this, dt, P);
+    if (this.cool < 0.15) this.cool = rnd(0.2, 1.3);   // tutuklama bozulunca etrafındakiler aynı karede ateş etmez, herkes kendi tepkisini verir
     if (!this.sees && !(this.work !== undefined && G.insideB && G.insideB.id === this.work)) { G.npcSeek(this, dt, this.mounted ? 110 : 60); return; }
     const a = Math.atan2(P.y - this.y, P.x - this.x);
     // ofisine giren oyuncuyu masasındaki şerif yerinden kalkmadan silah zoruyla tutar
@@ -2177,7 +2187,7 @@ class NPC extends Ent {
     if (this.foe) {
       if ((this.seeT = (this.seeT || 0) - dt) <= 0) { this.seeT = 0.2; this.sees = pd < 900 && G.los(this.x, this.y, P.x, P.y); if (this.sees || !this.lkp) this.lkp = { x: P.x, y: P.y }; }
       this.lostT = this.sees ? 0 : (this.lostT || 0) + dt;
-      T = this.sees ? P : this.lkp;
+      T = this.sees ? P : this.lkp || (this.lkp = { x: P.x, y: P.y });
     } else T = G.npcEyes(this, dt, P);
     // moral (js/npcmorale.js): düşükse geri çekilir; kırılınca haydut kaçar ya da teslim olur, kanun adamı destek çağırır
     if (!this.foe && G.moraleStep(this, dt, P)) return;
@@ -2289,10 +2299,7 @@ class NPC extends Ent {
       Spr.human(ctx, this.x + fx, this.y + fy, this.ang + fa, this.look, { riding: true, mount: this, aim: !rl && this.hostile && (this.isLaw || !!this.aggro), wk: this.weapon ? WEAPONS[this.weapon].kind : null, reload: rl });
       return;
     }
-    if (this.mourning?.phase === 'pray' && !this.dead && !this.bound && this.state === 'idle') {
-      Spr.human(ctx, this.x, this.y, this.ang, this.look, { kneel:'pray', kneelT:this.mourning.time });
-      return;
-    }
+    if (this.low && !this.dead && !this.bound) { Spr.human(ctx, this.x, this.y, this.ang, this.look, LowPose.st(this)); return; }   // dua, zar, kilit, arama (js/lowpose.js)
     if (this.feud?.st === 'loot' && this.feud.searchT && !this.dead && !this.bound) {
       Spr.human(ctx, this.x, this.y, this.ang, this.look, GroundMotion.search(this));
       return;

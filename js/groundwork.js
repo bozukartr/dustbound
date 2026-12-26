@@ -179,8 +179,8 @@ const GroundworkSystems = {
     UI.curInteract = UI.holdTarget = UI.autoSearch = UI.workTarget = null;
     this.hintOnce('bury', Tr('Yürürsen yarıda kalır, dönünce sürer.'), 7);
   },
-  buryStop() {
-    const P = this.player, g = P.bury && P.bury.g;
+  buryStop(P = this.player) {
+    const g = P.bury && P.bury.g;
     if (!g) return;
     if (g.hb && g.body) {   // yarıda kesildi: çekilen kişi bırakıldığı yerde yatar, savrulan çukura düşmüş sayılır
       if (g.lay > 0) { g.lay = 1; g.body.x = g.x; g.body.y = g.y; } else { g.body.gr = null; g.hb = g.from3 = null; }
@@ -214,14 +214,14 @@ const GroundworkSystems = {
       B.ph = 'go'; B.t = 0; B.ax = A; B.way = this.graveRoute(g, [P.x, P.y], at);
       Audio_.thud(0.12, g.x, g.y);   // kürek yığına saplanır
     }
-    if (B.ph === 'go') { if (!walk(B.way, K.GO)) return; B.ph = 'grab'; B.t = 0; e.gr = g; g.from3 = null; g.hb = { fx: B.ax.fx, fy: B.ax.fy, dx: B.ax.dx, dy: B.ax.dy, k: 0, up: 0, arm: 0, pull: 0 }; Audio_.thud(0.08, e.x, e.y); }
+    if (B.ph === 'go') { if (!walk(B.way, K.GO)) return; B.ph = 'grab'; B.t = 0; e.gr = g; g.by = P; g.from3 = null; g.hb = { fx: B.ax.fx, fy: B.ax.fy, dx: B.ax.dx, dy: B.ax.dy, k: 0, up: 0, arm: 0, pull: 0 }; Audio_.thud(0.08, e.x, e.y); }
     const q = g.hb, lie = () => { e.x = q.fx + q.dx * 11; e.y = q.fy + q.dy * 11; e.ang = Math.atan2(q.dy, q.dx); e.kb = null; };
     if (B.ph === 'grab') {
       P.ang = turnTo(P.ang, Math.atan2(q.dy, q.dx), dt * 12);
       q.k = ActorMotion.ease(B.t / (K.GRAB * 0.8)); q.up = ActorMotion.ease((B.t - K.GRAB * 0.45) / (K.GRAB * 0.55)); B.bend = ActorMotion.ease(B.t / (K.GRAB * 0.5));
       if (B.t < K.GRAB) return;
       // çukurun yakın başına çekilir (ayak ucundan oraya dolaşmadan varılan)
-      const end = [1, -1].map(w => ({ w, p: [g.x + c * w * (K.HL + 7), g.y + s * w * (K.HL + 7)] })).map(o => Object.assign(o, { L: this.graveRoute(g, [P.x, P.y], o.p) })).map(o => { let d = 0, a = [P.x, P.y]; for (const p of o.L) { d += Math.hypot(p[0] - a[0], p[1] - a[1]); a = p; } o.d = d + (this.world.blocked(o.p[0], o.p[1], 3) ? 60 : 0); return o; }).sort((a, b) => a.d - b.d)[0];
+      const end = B.goal ? { L: B.goal, w: 1 } : [1, -1].map(w => ({ w, p: [g.x + c * w * (K.HL + 7), g.y + s * w * (K.HL + 7)] })).map(o => Object.assign(o, { L: this.graveRoute(g, [P.x, P.y], o.p) })).map(o => { let d = 0, a = [P.x, P.y]; for (const p of o.L) { d += Math.hypot(p[0] - a[0], p[1] - a[1]); a = p; } o.d = d + (this.world.blocked(o.p[0], o.p[1], 3) ? 60 : 0); return o; }).sort((a, b) => a.d - b.d)[0];
       B.ph = 'drag'; B.t = 0; B.way = end.L; B.end = end.w; B.step = 0; B.hv = 0;
     }
     if (B.ph === 'drag') {
@@ -237,6 +237,7 @@ const GroundworkSystems = {
       const hx = q.fx + q.dx * 14, hy = q.fy + q.dy * 14;
       if (Math.floor(B.gone / 3) !== B.gn) { B.gn = Math.floor(B.gone / 3); Ruts.scuff(hx, hy, B.lx, B.ly); B.lx = hx; B.ly = hy; if (Phys.on) Phys.dust(q.fx + q.dx * 9 + rnd(-3, 3), q.fy + q.dy * 9 + rnd(-3, 3), 1, 0.45, 0, 0, 0.14); if (B.gn % 2) Audio_.step(0.06, false, hx, hy); }
       if (L.length) return;
+      if (B.goal) { B.ph = 'done'; return; }   // çukursuz sürükleme (js/npccrime.js)
       B.ph = 'toss'; B.t = 0; B.d0 = Math.atan2(q.dy, q.dx); g.turn = B.end > 0 ? 0 : Math.PI; q.f0 = [q.fx, q.fy]; q.pull = 0;
     }
     if (B.ph === 'toss') {
@@ -253,9 +254,9 @@ const GroundworkSystems = {
   },
   /* her karede (Player.update): evreler sırayla ilerler */
   buryTick(P, dt, mv) {
-    const B = P.bury, g = B.g, e = g.body, K = GRAVE;
+    const B = P.bury, g = B.g, e = g.body, K = GRAVE, me = P === this.player;   // P: oyuncu ya da ceset gömen bir kasabalı
     P.vx = P.vy = 0; P.mv = 0; P.aiming = false;
-    if (g.remove || P.hp <= 0) { this.buryStop(); return; }
+    if (g.remove || P.hp <= 0) { this.buryStop(P); return; }
     if (e && !this.bodyOn(e)) { P.bury = null; UI._scanT = 0; this.graveSet(g, null); return; }
     B.out = mv && mv.m > 0.4 ? B.out + dt : 0;
     if (B.out > 0.28) { this.buryStop(); UI.feed(Tr('Mezar yarım kaldı.')); return; }
@@ -268,7 +269,7 @@ const GroundworkSystems = {
     }
     const face = Math.atan2(g.y - P.y, g.x - P.x), work = !(g.dig >= 1 && (g.lay < 1 || B.ph === 'back') && e);
     if (work) P.ang = turnTo(P.ang, face, dt * 7);
-    const speed = Input.down('work') || Input.down('sprint') ? 1.7 : 1, h = dt * speed;   // basılı tutunca daha çabuk
+    const speed = me && (Input.down('work') || Input.down('sprint')) ? 1.7 : 1, h = dt * speed;   // basılı tutunca daha çabuk
     B.t += h;
     const stroke = (k, n, cb) => {   // vuruş: u vuruşun evresi; 0,30'da kürek saplanır, 0,57'de toprak savrulur
       const q = B.t / K.STROKE, i = Math.floor(q), u = q - i;
@@ -280,7 +281,7 @@ const GroundworkSystems = {
     };
     if (g.dig < 1 || B.ph === 'dig') {
       if (B.ph !== 'dig') { B.ph = 'dig'; B.t = g.dig * K.DIGS * K.STROKE; B.stroke = B.toss = Math.floor(g.dig * K.DIGS) - 1; }
-      if (stroke('dig', K.DIGS, () => this.graveDirt(B, g, true))) { g.dig = 1; B.ph = null; }
+      if (stroke('dig', K.DIGS, () => this.graveDirt(B, g, true, P))) { g.dig = 1; B.ph = null; }
       if (g.dig < 1 || B.ph) return;
     }
     if (!e && g.fill < 0.6) g.lay = 1;   // boş çukur: yalnız kapatılır
@@ -292,8 +293,8 @@ const GroundworkSystems = {
     }
     if (g.fill < 1 || B.ph === 'fill') {
       if (B.ph !== 'fill') { B.ph = 'fill'; B.t = g.fill * K.FILLS * K.STROKE; B.stroke = B.toss = Math.floor(g.fill * K.FILLS) - 1; }
-      const end = stroke('fill', K.FILLS, () => this.graveDirt(B, g, false));
-      if (g.fill > 0.62 && g.body) this.buried(g);   // üstü örtüldü
+      const end = stroke('fill', K.FILLS, () => this.graveDirt(B, g, false, P));
+      if (g.fill > 0.62 && g.body) { if (me) this.buried(g); else this.ncBuried(g, P); }   // üstü örtüldü
       if (end) { g.fill = 1; B.ph = null; }
       if (g.fill < 1 || B.ph) return;
     }
@@ -302,11 +303,11 @@ const GroundworkSystems = {
     B.u = q - i;
     if (B.stroke !== i && B.u >= 0.5) { B.stroke = i; Audio_.thud(0.24, g.x, g.y); if (Phys.on) Phys.dust(g.x, g.y, 4, 0.55, 0, 0, 0.2); }
     g.flat = clamp(B.t / (K.PAT * K.PATS), 0, 0.99);
-    if (i >= K.PATS) { g.flat = 1; g.born = this.clock; this.buryStop(); }
+    if (i >= K.PATS) { g.flat = 1; g.born = this.clock; this.buryStop(P); }
   },
   /* küreğin savurduğu toprak: kazarken yığına, doldururken çukura düşer */
-  graveDirt(B, g, out) {
-    const P = this.player, q = out ? g.pileAt() : [0, 0], c = Math.cos(g.ang), s = Math.sin(g.ang), tx = g.x + c * q[0] - s * q[1], ty = g.y + s * q[0] + c * q[1], tip = B.tip || [P.x + Math.cos(P.ang) * 9, 7, P.y + Math.sin(P.ang) * 9];
+  graveDirt(B, g, out, P = this.player) {
+    const q = out ? g.pileAt() : [0, 0], c = Math.cos(g.ang), s = Math.sin(g.ang), tx = g.x + c * q[0] - s * q[1], ty = g.y + s * q[0] + c * q[1], tip = B.tip || [P.x + Math.cos(P.ang) * 9, 7, P.y + Math.sin(P.ang) * 9];
     if (Phys.on) { Phys.dirt(tip[0], tip[1], tip[2], (tx - tip[0]) * 2.1, 40, (ty - tip[2]) * 2.1, 34, 11, g.col); Phys.dust(tx, ty, 2, 0.5, 0, 0, 0.16); }
     else for (let i = 0; i < 9; i++) { const p = this.parts.add('chip', tip[0], tip[2], (tx - tip[0]) * 2 + rnd(-14, 14), (ty - tip[2]) * 2 + rnd(-10, 10), rnd(0.5, 0.9), rnd(0.8, 1.6), pick(['#5a4530', '#6b5238', '#4a3826'])); if (p) p.vz = rnd(24, 60); }
     Audio_.step(0.07, false, tx, ty);
@@ -322,7 +323,7 @@ const GroundworkSystems = {
     this.qEvent('bury', e);
   },
   graveActions(g) {
-    if (g.done) return [];
+    if (g.done) return this.ncCase(g) && this.player.has('shovel') ? [{ n: Tr('Toprağı Aç'), hold: 2.4, kneel: 'work', fn: () => this.ncExhume(g) }] : [];   // bir cinayetin izi (js/npccrime.js)
     return [{ n: g.dig < 1 || g.body || this.graveNear(g) ? Tr('Gömmeye Devam Et') : Tr('Mezarı Kapat'), fn: () => this.buryGo(g) }];
   },
   /* eski mezarlar sınırlı tutulur: uzaktaki en eskiler silinir */

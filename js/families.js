@@ -133,7 +133,7 @@ const KinSystems = {
   },
 
   /* günlük programın üstüne geçen olaylar: yangın, tören, panayır, seçim */
-  lifePlan(r) { return (this.firePlan && this.firePlan(r)) || this.cerPlan(r) || this.mayPlan(r) || (this.fairPlan && this.fairPlan(r)) || null; },
+  lifePlan(r) { return (this.firePlan && this.firePlan(r)) || this.cerPlan(r) || this.mayPlan(r) || (this.fairPlan && this.fairPlan(r)) || this.jailPlan(r) || null; },
   /* evlenmiş ya da çocuğu olan göçmen artık başka kasabaya taşınmaz */
   kinRooted(id) { const K = this.kin; return K.w.some(w => w[0] === id || w[1] === id) || K.ev.some(e => e.a === id || e.b === id) || !!(K.p[id] && K.p[id].o === 'keeper'); },
 

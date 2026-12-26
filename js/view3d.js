@@ -247,7 +247,7 @@
       skin: L.skin || '#e0b48c', hair: L.hairNow || L.hair || '#3a2618', hat: L.hat || 'none', hatCol: hatCol(L), coat: L.coat || '#5a4a3a', coatLen: L.coatLen || 0,
       outfit: L.outfit || 'jacket', shirt: L.shirt || '#d8cdb4', pants: L.pants || '#3a3024', beard: L.beard | 0, mask: L.mask || null, fem,
       longHair: fem ? [0, 1, 4, 5, 7].includes(hs) : [1, 4, 7].includes(hs), bun: fem && (hs === 2 || hs === 6),
-      kid: L.kid || 0, wrap: L.wrap || 0,
+      kid: L.kid || 0, wrap: L.wrap || 0, stripes: L.stripes ? 1 : 0, pick: st.hold === 'pick',
       gun: !!st.hasGun, backGun: !!st.backGun, rod: st.hold === 'rod', broom: st.hold === 'broom', paper: st.hold === 'paper', pail: st.hold === 'pail' ? (st.pail === 2 ? 2 : 1) : 0,
     };
   }
@@ -645,6 +645,38 @@
     const m = M4.mul(M4.translate(...hand), M4.mul(M4.rotY(-ang), M4.mul(M4.rotZ(angle), M4.scale(size,size,size))));
     const bones = K.bones(); bones.set(m,0); K.next();
     K.out.push({ mesh, bones });
+  }
+  /* Zar oyunu: iki zar ve ortadaki paralar. Zarlar atanın elinden çıkar, seker, yuvarlanır, gelen yüz üstte durur (js/lowpose.js) */
+  const DIE_TOP = [null, [0, 0], [0, Math.PI / 2], [Math.PI / 2, 0], [-Math.PI / 2, 0], [0, -Math.PI / 2], [Math.PI, 0]];   // yüzü üste getiren [x, z] dönmesi
+  function buildDie() {
+    const m = new Mesh(900), r = 0.42, ivory = C('#efe6d0'), pip = C('#1c1512'), N = [[0, 1, 0], [1, 0, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [0, -1, 0]];
+    m.box(0, 0, 0, r * 2, r * 2, r * 2, ivory);
+    const at = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, 1], [-1, 1], [1, -1]], 5: [[-1, -1], [1, 1], [-1, 1], [1, -1], [0, 0]], 6: [[-1, -1], [1, 1], [-1, 1], [1, -1], [-1, 0], [1, 0]] };
+    N.forEach((n, i) => {
+      const u = Math.abs(n[1]) ? [1, 0, 0] : [0, 1, 0], v = Math.abs(n[1]) ? [0, 0, 1] : [n[2], 0, n[0]];
+      for (const [a, b] of at[i + 1]) { const P = [0, 1, 2].map(j => n[j] * r + (u[j] * a + v[j] * b) * r * 0.52); m.ell(P[0], P[1], P[2], n[0] ? 0.03 : 0.1, n[1] ? 0.03 : 0.1, n[2] ? 0.03 : 0.1, pip, { nu: 6, nv: 4 }); }
+    });
+    return m;
+  }
+  function diceProps(K, low, sc) {
+    const D = low.dice, T = low.who; if (T.i < 0) return;
+    const put = (mesh, M) => { const b = K.bones(); b.set(M, 0); K.next(); K.out.push({ mesh, bones: b }); }, floor = (x, y) => G.world.groundZ(x, y);
+    const pot = meshFor('dice|pot', () => {
+      const m = new Mesh(500), g = C('#d9b24a'), s = C('#c9c6bc');
+      [[0, 0, g], [1.1, 0.5, s], [0.5, -0.9, g], [-0.9, 0.7, s], [-0.7, -0.6, s], [1.7, -0.5, s]].forEach(([x, z, c], i) => m.cyl(x, 0, z, 0.42, 0.12 + (i % 3) * 0.08, c, { seg: 9 }));
+      return m;
+    });
+    const side = D.ang + Math.PI / 2, px = D.x + Math.cos(side) * 5.2, py = D.y + Math.sin(side) * 5.2;
+    put(pot, M4.mul(M4.translate(px - sc.OX, floor(px, py) + 0.04, py - sc.OZ), M4.rotY(-D.ang)));
+    const end = T.i >= 4, fly = D.i === T.i, held = !end && !fly && T.u > 0.27, L = D.d;
+    if (!L || held) return;
+    const die = meshFor('dice|die', buildDie), q = fly ? clamp((T.u - LOW.THROW) / LOW.ROLL, 0, 1) : 1;
+    L.forEach((d, j) => {
+      const h = D.hand || [D.x - Math.cos(D.ang) * (T.who ? -5 : 5), floor(D.x, D.y) + 2.6, D.y - Math.sin(D.ang) * (T.who ? -5 : 5)], w = 1 - (1 - q) * (1 - q), g = floor(d[0], d[1]);
+      const x = lerp(h[0] + j * 0.7, d[0], w), y = lerp(h[2] + j * 0.5, d[1], w), hop = q < 0.22 ? lerp(Math.max(0, h[1] - g), 0, (q / 0.22) ** 2) : 1.7 * (1 - q) * (1 - q) * Math.abs(Math.sin((q - 0.22) * 13 + j * 0.5));
+      const f = DIE_TOP[D.f[j]], left = (1 - q) * (1 - q), R = M4.mul(M4.rotY(d[2] + left * 3), M4.mul(M4.rotX(f[0] + left * d[3]), M4.rotZ(f[1] + left * d[3] * 0.8)));
+      put(die, M4.mul(M4.translate(x - sc.OX, g + 0.46 + Math.max(0, hop), y - sc.OZ), R));
+    });
   }
   // Bando çalgıları: boru sağ elden, trampet ve keman göğüs kemiğinden konumlanır (js/bizfirm.js bandTick)
   const BAND_PROPS = { horn: 1, drum: 1, fiddle: 1 };
@@ -1090,7 +1122,7 @@
     pose[4] = [0.1 + 2.35 * arm, 0, 0.62 - 0.5 * arm]; pose[6] = [-pose[4][0], 0, pose[4][2]]; pose[5] = [0, 0, 1.35 - 1.0 * arm]; pose[7] = [0, 0, 1.35 - 0.85 * arm];
     let a = g.ang + (g.turn || 0), ox, oz, h;
     if (q) {
-      const f = haulPhi(q), sw = Math.sin((g.body === e && G.player.bury && G.player.bury.step) || 0);
+      const f = haulPhi(q), sw = Math.sin((g.body === e && g.by && g.by.bury && g.by.bury.step) || 0);
       a = Math.atan2(-q.dy, -q.dx); pose[8] = [0.05, 0, f]; pose[10] = [-0.05, 0, f + 0.04]; pose[9] = [0, 0, -0.10 * q.up]; pose[11] = [0, 0, -0.16 * q.up];
       pose[2] = [0, 0.06 * sw * q.up, -0.05]; pose[3] = [0, 0.4 + 0.25 * sw * q.up, -0.12]; pose[4][0] += 0.10 * sw * arm; pose[6][0] += 0.10 * sw * arm;
       const n = (9.4 - 8.35 * Math.cos(f)) * scl; ox = q.fx - q.dx * n; oz = q.fy - q.dy * n; h = haulFloor(g, q) + 2.4 * scl;
@@ -1184,7 +1216,7 @@
         const ph = ((c.e && c.e.id) || 0) * 1.7;
         const actor = c.e;
         if (actor && actor.gr && (actor.gr.lay > 0 || actor.gr.hb) && !actor.held && (actor.gr.body === actor || actor.remove)) { graveBody(K, actor, mesh, fh, X, Z, scl); continue; }   // sürükleniyor ya da mezarda
-        const digs = actor === P && P.bury && P.bury.w >= 1 ? P.bury : null;
+        const digs = actor && actor.bury && actor.bury.w >= 1 ? actor.bury : null;
         const hands = digs && (hauling(digs) || digs.ph === 'go' || digs.ph === 'back');   // kürek elinde değil
         if (digs) {   // mezar başında: kürekle çalışır ya da kişiyi bileklerinden çeker (js/groundwork.js)
           held = null; st.kneel = null; st.ground = null; st.hold = null;
@@ -1235,7 +1267,7 @@
         if ((st.kneel || st.ground) && Swimming.blend(wdep, 17) > 0.12) { dunk = st.ground && st.ground.wq !== undefined ? st.ground : null; st.kneel = null; st.ground = null; }
         const motion = ActorMotion.sample((veh ? c.look : c.e) || c.look || c, 'human', t, wx, wy, ang, st, g.timeScale || 1);
         ang = motion.ang;
-        let pose, y = 0, lie = false, ck = 0, seatRoot, grip = 0, hold = null;   // hold: iki elin tutunduğu yerler (direksiyon, dizgin, kürek)
+        let low = null, pose, y = 0, lie = false, ck = 0, seatRoot, grip = 0, hold = null;   // hold: iki elin tutunduğu yerler (direksiyon, dizgin, kürek)
         // Kollar nişana yumuşak geçer, nişan doğrultusu ve tetik aynı karede yanıt verir.
         if (c.e === P) {
           const dtGun = clamp(t - (motion.gunTime ?? t), 0, .12);
@@ -1336,7 +1368,10 @@
           if (st.cower && ck && c.e) Reflex.cower(pose, c.e, ck);
           if (st.kneel === 'loot') m.lootQ = st.kneelQ || 0;
           else if (!m.kneel || st.kneel) m.lootQ = null;
-          if (m.kneel) pose = POSE.mix(pose, m.lootQ != null ? POSE.loot(m.lootQ) : POSE.kneel(), ActorMotion.ease(m.kneel));
+          if (m.kneel) {
+            low = m.low && LowPose.KINDS.has(m.low.k) ? LowPose.blend(m, LowPose.make(m.low, t, ph), t) : null;   // dua, zar, kilit (js/lowpose.js)
+            pose = POSE.mix(pose, low ? low.p : m.lootQ != null ? POSE.loot(m.lootQ) : POSE.kneel(), ActorMotion.ease(m.kneel), low ? LIVE_SK.n : 12);
+          }
           if (m.shiftX || m.shiftY) {
             const shift = 1 - ActorMotion.ease(m.seat / 0.55);
             X += m.shiftX * shift; Z += m.shiftY * shift;
@@ -1498,6 +1533,11 @@
           else D3.contactHands(pose, B, grip ? saddle.body : root, grip || ActorMotion.ease(search), grip ? null : motion.lootQ);
           skelPose(LIVE_SK, pose, root, B);
         }
+        if (low && !lie) {
+          if (handsFree) { D3.contactHands(pose, B, low.f === 'chest' ? B.subarray(32, 48) : root, ActorMotion.ease(motion.kneel), null, low.h); skelPose(LIVE_SK, pose, root, B); }
+          if (low.who && low.who.u < LOW.THROW && motion.low.side === low.who.who) { const h = M4.xform(B.subarray(112, 128), HAND_R); motion.low.D.hand = [h[0] + sc.OX, h[1], h[2] + sc.OZ]; }   // zar bu elden çıkar
+          if (low.dice && c.e.low) diceProps(K, low, sc);
+        }
         if (MA) {
           if (MA.w > 0 && !lie && !hold?.reins) {
             const F = B.subarray(48, 64), y = MA.kind === 'sack' ? 17.6 + (1 - MA.up) * 6.5 : 17.6 + 4.0 * MA.up, x = MA.kind === 'sack' ? 1.6 : 2.0 + 0.9 * Math.sin(Math.PI * MA.up), z = MA.kind === 'sack' ? 2.9 : 1.9;
@@ -1507,7 +1547,7 @@
         }
         if (c.e === P && !lie) handOf(P, B, sc, g);
         if (hauling(digs)) { const G2 = haulGrip(digs, sc, scl); if (G2.w > 0) { D3.contactHands(pose, B, M4.ident(), G2.w, null, G2); skelPose(LIVE_SK, pose, root, B); } }
-        if (hands) plantShovel(K, digs.g);
+        if (hands) { if (digs.g.pileAt) plantShovel(K, digs.g); }   // çukursuz sürüklemede kürek yok (js/npccrime.js)
         else if (digs) buryShovel(K, B, P, digs);
         else if (chop) heldAxe(K,B,ang,scl,chop);
         else if (activity && !lie) heldProp(K, B, activity, ang, scl);
@@ -1527,7 +1567,7 @@
         const blinkTime = (t + ph) % (3.8 + 0.85 * Math.sin(ph));
         if (person && actor.rise) Phys.riseMix(actor, B, sc.OX, sc.OZ, LIVE_SK.piv);
         if (person) Phys.keep(actor, B, sc.OX, sc.OZ, st.tied || st.lasso);
-        const blink = lie ? +(!!st.dead || st.sleep !== undefined) : 1 - ActorMotion.ease(Math.abs(blinkTime - 1.83) / 0.095);
+        const blink = low && low.eyes ? low.eyes * ActorMotion.ease(motion.kneel) : lie ? +(!!st.dead || st.sleep !== undefined) : 1 - ActorMotion.ease(Math.abs(blinkTime - 1.83) / 0.095);
         if (c.e && c.e.face3) c.e.face3(B, out);   // yüz: ağız, göz, kaş (js/film.js)
         out.push(c.e === P ? { mesh, bones: B, blink, hero: true } : { mesh, bones: B, blink });
         if (LZ && out.length === n0 + 1) {

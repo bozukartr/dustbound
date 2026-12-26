@@ -37,6 +37,7 @@ const BodySystems = {
     }
     if (e.kind === 'npc') {
       if (e.bound || e.quest || e.cine) return null;
+      if (e.jail) return e.jail.path || e.state === 'sit' || e.state === 'sleep' ? null : { e, r: 3, m: 4, fixed: true, len: 0 };   // hücredeki (js/jail.js) itilmez
       const st = e.state;
       if (st === 'sit' || st === 'sleep' || st === 'tied' || st === 'downed' || st === 'hurt' || st === 'lassoed' || st === 'dead') return null;
       if (e.mounted) return { e, r: 5, m: 5, fixed: false, len: 11 };

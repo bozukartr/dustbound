@@ -3521,6 +3521,8 @@ const UI = {
         G.bounties.push({ id: 'b' + G.day + k, name: pick(NAMES[sex]) + ' "' + pick([Tr('Kara'), Tr('Deli'), Tr('Sessiz'), Tr('Kör'), Tr('Kızıl'), Tr('Tilki'), Tr('Çakal'), Tr('Topal')]) + '" ' + pick(NAMES.last), crime: gang ? Tr('Çete reisi') : pick(crimes), gang: gang ? 1 : 0, reward: (gang ? rndi(GANG_PAY[0], GANG_PAY[1]) : rndi(5, 20)) * 5, x: p.x + rnd(-60, 60), y: p.y + rnd(-60, 60), where: p.n, hench: gang ? rndi(GANG_MEN[0], GANG_MEN[1]) : rndi(1, 3) });
       }
     }
+    // kasabalarda suç işleyip kaçanların ilanı da asılır (js/npccrime.js)
+    for (const w of G.ncr.w) if (!G.bounties.some(b => b.nc === w.id) && !(G.activeBounty && G.activeBounty.nc === w.id) && !w.on) { const k = G.bounties.findIndex(b => !b.nc && !b.gang); if (k < 0) break; w.on = 1; G.bounties[k] = Object.assign({}, G.bounties[k], { name: w.nm, crime: G.jailCrime(w.k), nc: w.id, k: w.k, lk: w.lk }); }
     this.menu({
       title: Tr('Ödül İlanları'), cls: 'shop board', side: (it) => it.sideHtml || '',
       build: () => {

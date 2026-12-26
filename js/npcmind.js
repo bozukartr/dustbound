@@ -973,7 +973,7 @@ const NpcMind = {
   startTalk(a, b, t, lines) {
     const ppl = [a, b];
     // üçüncü kişi: yeni bir sohbetten çıkmış olan (bekleme süresinde) katılmaz
-    const c = this.ents.find(o => o !== a && o !== b && o.res && !o.dead && !o.hostile && !o.talk && !(o.talkCd > this.clock) && o.state !== 'flee' && dist2(o.x, o.y, a.x, a.y) < 34 * 34 && chance(0.4));
+    const c = this.ents.find(o => o !== a && o !== b && o.res && !o.nc && !o.wl && !o.jail && !o.dead && !o.hostile && !o.talk && !(o.talkCd > this.clock) && o.state !== 'flee' && dist2(o.x, o.y, a.x, a.y) < 34 * 34 && chance(0.4));
     if (c) ppl.push(c);
     const news = lines ? null : this.rumTalk(ppl, t);   // biri bildiğini ötekine anlatır (js/gossip.js)
     const script = (lines || news || this.freshLine(a, this.talkPool(a, b, t), 'talk', b)).map(l => this.fmtTalk(l, t));
@@ -1053,7 +1053,7 @@ const NpcMind = {
     const a = this.personalDay(r);
     if (a.hurry && this.hour < 11) return;
     if (e.talkCd > this.clock || !chance((a.talk ? .095 : .04) * M.chat)) return;
-    const o = this.ents.find(o => o !== e && o.res && !o.dead && !o.hostile && !o.talk && !(o.talkCd > this.clock) && o.state !== 'flee' && o.plan && !['home', 'in', 'away', 'church', 'school'].includes(o.plan.act) && dist2(o.x, o.y, e.x, e.y) < 38 * 38);
+    const o = this.ents.find(o => o !== e && o.res && !o.nc && !o.wl && !o.jail && !o.dead && !o.hostile && !o.talk && !(o.talkCd > this.clock) && o.state !== 'flee' && o.plan && !['home', 'in', 'away', 'church', 'school'].includes(o.plan.act) && dist2(o.x, o.y, e.x, e.y) < 38 * 38);
     if (!o) return;
     // çocuklar kendi aralarında, büyükler kendi aralarında (çoğunlukla)
     if (!!e.child !== !!o.child && chance(0.8)) return;

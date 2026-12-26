@@ -578,6 +578,16 @@
     }
   }
 
+  /* mahkûm giysisinin koyu şeritleri: gövdede, kollarda ve paçalarda kumaşın üstüne oturan halkalar */
+  const CON_BODY = [[10.32, 2.37, 3.20, -.08], [12.16, 2.29, 3.07, -.04], [13.47, 2.44, 3.32, -.05], [14.92, 2.60, 3.64, -.04], [16.14, 2.53, 3.94, -.08], [16.94, 2.28, 4.14, -.13], [17.59, 1.98, 3.87, -.19]];
+  const CON_ARM = [[10.29, .83, .78, .5, 4.55], [11.94, 1.03, .93, .38, 4.52], [13.2, 1.02, .92, .24, 4.45], [14.83, 1.14, 1.08, .05, 4.3], [16.35, 1.28, 1.17, -.10, 4.11], [17.13, 1.21, 1.17, -.12, 3.95]];
+  const CON_LEG = [[3.19, .96, .89, .08, 1.83], [4.27, 1.08, 1, .13, 1.81], [5.25, 1.08, 1.02, .24, 1.8], [6.69, 1.33, 1.25, .05, 1.79], [7.88, 1.56, 1.43, -.02, 1.74], [8.89, 1.65, 1.51, -.04, 1.71]];
+  function convictBands(m, small) {
+    const col = C('#2c2d33'), at = (R, y) => { let k = 0; while (k < R.length - 2 && R[k + 1][0] < y) k++; const a = R[k], b = R[k + 1], u = Math.max(0, Math.min(1, (y - a[0]) / (b[0] - a[0]))); return a.map((v, i) => v + (b[i] - v) * u); };
+    const band = (R, bone, y, h, sd, n) => { const a = at(R, y), b = at(R, y + h), o = 0.085; m.set({ bone, mat: MAT.SUIT }); m.surf(n, 1, (u, v) => { const q = v < 0.5 ? a : b, t = u * TAU; return [q[3] + Math.cos(t) * (q[1] + o), q[0], (q[4] || 0) * sd + Math.sin(t) * (q[2] + o)]; }, col, [a[3], y + h / 2, (a[4] || 0) * sd]); };
+    for (let k = 0; k < 5; k++) band(CON_BODY, 2, 10.75 + k * 1.42, 0.68, 0, small ? 14 : 20);
+    for (const sd of [-1, 1]) { const A = sd < 0 ? 4 : 6, G_ = sd < 0 ? 8 : 10, n = small ? 8 : 11; for (const y of [10.7, 11.95]) band(CON_ARM, A + 1, y, 0.62, sd, n); for (const y of [13.6, 14.9, 16.15]) band(CON_ARM, A, y, 0.62, sd, n); for (const y of [3.5, 4.5]) band(CON_LEG, G_ + 1, y, 0.5, sd, n); for (const y of [5.75, 6.95, 8.15]) band(CON_LEG, G_, y, 0.6, sd, n); }
+  }
   function buildHuman(L, ankles = false) {
     const m = new Mesh(6000);
     const skin = C(L.skin), coat = C(L.coat), pants = C(L.pants), shirt = C(L.shirt), hair = C(L.hair || '#3a2618');
@@ -599,6 +609,10 @@
     if (L.badge) { B(2, MAT.SOLID); m.box(2.55, 15.2, -1.7, 0.25, 0.62, 0.62, C('#e0c050')); }
     if (L.backGun) { B(2, MAT.SOLID); m.push(M4.mul(M4.translate(-3.0, 14.5, 0), M4.rotX(0.75))); m.box(0, 0, 0, 0.5, 7.5, 0.6, C('#4a3020')); m.box(0, 5.5, 0, 0.3, 4, 0.3, IRON); m.pop(); }
     for (const sd of [-1, 1]) sleeve(m, sd, L.smallFace, armC, layer, skin);
+    if (L.stripes) convictBands(m, L.smallFace);
+    if (L.pick) {   // kazma: sap sağ elde öne uzanır, demiri ucunda (js/prison.js)
+      B(7, MAT.SOLID); m.tube([-3.2, 9.1, 4.6], [10.5, 9.5, 4.3], 0.36, 0.42, C('#8a6a44'), { seg: 6 }); m.tube([10.3, 9.4, 4.3], [9.2, 13.6, 4.3], 0.62, 0.16, IRON, { seg: 6 }); m.tube([10.3, 9.4, 4.3], [9.2, 5.2, 4.3], 0.62, 0.16, IRON, { seg: 6 });
+    }
     if (L.rod) { B(7, MAT.SOLID); m.tube([0.6, 9.2, 4.55], [12, 16, 4.0], 0.3, 0.2, C('#6a4a28'), { seg: 4 }); }
     // süpürge: sap sağ elde, çalı ucu yerde önde; gazete: sağ kolun altında
     if (L.broom) {
@@ -1742,6 +1756,47 @@
       else m.box(x, y + hh, z, 0.45, 0.7, 8, rail, { top: shade(rail, 0.12) });
     }
   };
+  /* surlu yerleşkelerin duvarı (js/compound.js): sivri kazıklar ya da sıvalı taş; w, e, n, s: o yanda duvar sürüyor mu */
+  P3.wall = (m, x, y, z, stone, w, e, n, s, rng) => {
+    const hz = w || e || !(n || s), vt = n || s;
+    if (stone) {
+      const c = C('#7e7a72'), cap = C('#625e57'), H = 15; m.set({ mat: MAT.STONE, wind: 0, flags: 0, bone: 0 }); const seg = (x0, x1, z0, z1) => { m.box((x0 + x1) / 2, y + H, (z0 + z1) / 2, (x1 - x0) / 2, H, (z1 - z0) / 2, c, { top: cap }); m.set({ mat: MAT.SOLID }); m.box((x0 + x1) / 2, y + H * 2 + 0.7, (z0 + z1) / 2, (x1 - x0) / 2 + 0.5, 0.8, (z1 - z0) / 2 + 0.5, cap); m.set({ mat: MAT.STONE }); };
+      if (hz) seg(x - (w || !vt ? 8 : 3.6), x + (e || !vt ? 8 : 3.6), z - 3.6, z + 3.6); if (vt) seg(x - 3.6, x + 3.6, z - (n ? 8 : 3.6), z + (s ? 8 : 3.6));
+      m.set({ mat: MAT.SOLID }); const I = C('#26272b'); for (let k = -6; k <= 6; k += 4) { if (hz && !(k < 0 && vt && !w) && !(k > 0 && vt && !e)) m.cyl(x + k, y + H * 2 + 1.2, z, 0.45, 3.4, I, { seg: 4, r2: 0.05 }); else if (vt) m.cyl(x, y + H * 2 + 1.2, z + k, 0.45, 3.4, I, { seg: 4, r2: 0.05 }); }
+      return;
+    }
+    const log = (lx, lz) => { const r = 1.95 + rng() * 0.25, h = 25 + rng() * 2.4, c = C(['#6e4e30', '#65472b', '#775637', '#5e4128'][Math.floor(rng() * 4)]); m.set({ mat: MAT.LOG, wind: 0, flags: 0, bone: 0 }); m.cyl(lx, y, lz, r, h, c, { seg: 7 }); m.set({ mat: MAT.SOLID }); m.cyl(lx, y + h, lz, r, 4.2, C('#a98a5e'), { seg: 7, r2: 0.12 }); };
+    const L = D3.meshLod ? 2 : 0; if (hz) for (let k = 0; k < 4; k++) { const q = -6 + k * 4; if ((q < 0 && vt && !w && q < -2.5) || (q > 0 && vt && !e && q > 2.5)) continue; log(x + q, z + (rng() - 0.5) * 0.5); } if (vt) for (let k = 0; k < 4; k++) { const q = -6 + k * 4; if (hz && Math.abs(q) < 2.5 || (q < 0 && !n) || (q > 0 && !s)) continue; log(x + (rng() - 0.5) * 0.5, z + q); }
+    m.set({ mat: MAT.PLANKH }); const b = C('#53391f'); for (const h of [8, 19]) { if (hz) m.box(x + (w ? 0 : vt ? 4 : 0) - (e ? 0 : vt ? 4 : 0), y + h, z - 2.5, w && e || !vt ? 8 : 4, 0.8, 0.6, b); if (vt) m.box(x + 2.5, y + h, z + (n ? 0 : 4) - (s ? 0 : 4), 0.6, 0.8, n && s ? 8 : 4, b); }
+  };
+  /* gözetleme kulesi: dört ayak, çapraz bağlar, korkuluklu platform (y 38), kırma çatı, merdiven; taşlısı dolu gövdeli */
+  P3.watchtower = (m, x, y, z, stone) => {
+    const H = 38, w = C('#6d4c2e'), d = C('#4c341e'), l = C('#8a653f'); m.set({ mat: stone ? MAT.STONE : MAT.SOLID, wind: 0, flags: 0, bone: 0 });
+    if (stone) { m.box(x, y + H / 2 - 1, z, 13, H / 2 - 1, 13, C('#7b776f')); m.set({ mat: MAT.SOLID }); m.box(x, y + 7, z + 13.2, 4, 7, 0.4, C('#2a221a')); m.box(x, y + 25, z + 13.2, 1, 4, 0.3, C('#17130f')); }
+    else {
+      for (const a of [-1, 1]) for (const b of [-1, 1]) m.tube([x + a * 15, y, z + b * 15], [x + a * 12.6, y + H, z + b * 12.6], 1.7, 1.3, w, { seg: 6 });
+      for (const b of [-1, 1]) { m.tube([x - 14.4, y + 6, z + b * 14.6], [x + 13.2, y + 32, z + b * 13], 0.8, 0.8, d, { seg: 5 }); m.tube([x + 14.4, y + 6, z + b * 14.6], [x - 13.2, y + 32, z + b * 13], 0.8, 0.8, d, { seg: 5 }); m.tube([x + b * 14.6, y + 6, z - 14.4], [x + b * 13, y + 32, z + 13.2], 0.8, 0.8, d, { seg: 5 }); }
+      for (let k = 0; k < 9; k++) m.box(x + 5, y + 3 + k * 4, z + 15.4 - k * 0.24, 3, 0.45, 0.45, l); for (const s of [2.2, 7.8]) m.tube([x + s, y, z + 15.8], [x + s, y + H + 4, z + 13.4], 0.55, 0.55, d, { seg: 5 });
+    }
+    m.set({ mat: MAT.PLANKH }); m.box(x, y + H - 0.9, z, 15.6, 0.9, 15.6, C('#7c5a38')); m.set({ mat: MAT.SOLID });
+    for (const a of [-1, 1]) for (const b of [-1, 1]) m.box(x + a * 14.6, y + H + 14, z + b * 14.6, 0.9, 14, 0.9, w);
+    m.set({ mat: MAT.PLANKH }); for (const s of [-1, 1]) { m.box(x, y + H + 4.6, z + s * 14.8, 14.6, 3.6, 0.5, s > 0 ? C('#7a5836') : C('#6a4a2c')); m.box(x + s * 14.8, y + H + 4.6, z, 0.5, 3.6, 14.6, C('#70502f')); }
+    // kırma çatı
+    m.set({ mat: MAT.SHINGLE }); const T0 = y + H + 27, T1 = y + H + 39, r = 18.6, R = C(stone ? '#3b3d43' : '#54402c'), Q = [[-r, -r], [r, -r], [r, r], [-r, r]]; for (let k = 0; k < 4; k++) { const a = Q[k], b = Q[(k + 1) % 4], nx = (a[0] + b[0]) / 2 / r, nz = (a[1] + b[1]) / 2 / r, N = V3.norm([nx * 0.55, 0.84, nz * 0.55]); m.tri([x + a[0], T0, z + a[1]], [x + b[0], T0, z + b[1]], [x, T1, z], N, N, N, R); m.tri([x + b[0], T0, z + b[1]], [x + a[0], T0, z + a[1]], [x, T1, z], N, N, N, R); }
+    m.set({ mat: MAT.SOLID }); m.box(x, T0 - 0.4, z, r - 0.5, 0.35, r - 0.5, C('#2c2118'));
+  };
+  /* tören alanının bayrak direği: çizgili bayrak rüzgârda dalgalanır */
+  P3.flagpole = (m, x, y, z) => {
+    m.set({ mat: MAT.STONE, wind: 0, flags: 0, bone: 0 }); m.box(x, y + 1.4, z, 5, 1.4, 5, C('#8a857b')); m.box(x, y + 3.4, z, 3.2, 0.8, 3.2, C('#7a756c')); m.set({ mat: MAT.SOLID }); m.tube([x, y + 3, z], [x, y + 74, z], 0.95, 0.55, C('#e4dccb'), { seg: 8 }); m.ell(x, y + 75, z, 1.3, 1.3, 1.3, C('#cda23c'), { nu: 8, nv: 6 });
+    m.set({ mat: MAT.CLOTH, flags: F.TWOSIDED, wind: 0.7 }); const X0 = x + 0.9, W_ = 27, Y1 = y + 72, h = 1.35; for (let k = 0; k < 11; k++) { const yy = Y1 - k * h, x0 = k < 6 ? X0 + 11 : X0; for (let j = 0; j < 4; j++) { const a = x0 + (X0 + W_ - x0) * j / 4, b = x0 + (X0 + W_ - x0) * (j + 1) / 4, sg = (u) => Math.sin((u - X0) / W_ * 5) * 0.9; m.quad([a, yy - h, z + sg(a)], [b, yy - h, z + sg(b)], [b, yy, z + sg(b)], [a, yy, z + sg(a)], C(k % 2 ? '#e9e2d2' : '#a5342c'), [0, 0, 1]); } }
+    m.quad([X0, Y1 - 6 * h, z], [X0 + 11, Y1 - 6 * h, z + 0.75], [X0 + 11, Y1, z + 0.75], [X0, Y1, z], C('#263a63'), [0, 0, 1]); m.set({ wind: 0, flags: 0, mat: MAT.SOLID }); for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) m.box(X0 + 2.2 + a * 3.3, Y1 - 1.5 - b * 2.5, z + 0.9, 0.42, 0.42, 0.06, C('#ece6d8'));
+  };
+  /* sahra topu: iki tekerlek, namlu, kuyruk; güneye bakar */
+  P3.cannon = (m, x, y, z) => {
+    const I = C('#33343a'), W_ = C('#6a4a2c'); m.set({ mat: MAT.SOLID, wind: 0, flags: 0, bone: 0 }); for (const s of [-1, 1]) { m.push(M4.mul(M4.translate(x + s * 5.6, y + 5.2, z), M4.rotZ(Math.PI / 2))); m.cyl(0, -0.6, 0, 5.2, 1.2, C('#4a3220'), { seg: 14 }); m.cyl(0, -0.7, 0, 1.2, 1.5, I, { seg: 8 }); m.pop(); }
+    m.box(x, y + 5.2, z, 5.6, 0.7, 0.9, W_); m.tube([x, y + 5.6, z - 1], [x, y + 0.8, z - 12], 1.5, 1.0, W_, { seg: 5 }); m.tube([x, y + 7.6, z - 5], [x, y + 9.4, z + 9.5], 2.0, 1.45, I, { seg: 10, caps: true }); m.tube([x, y + 9.25, z + 8.4], [x, y + 9.5, z + 10], 1.85, 1.85, C('#2a2b30'), { seg: 10, caps: true }); m.ell(x, y + 7.4, z - 5.6, 1.2, 1.2, 1.2, I, { nu: 6, nv: 5 });
+    for (let a = 0; a < 3; a++) m.ell(x + 9 + (a % 2) * 2.4, y + 1.2 + (a === 2 ? 1.8 : 0), z + 2 + (a === 2 ? 0 : a * 0.6), 1.25, 1.25, 1.25, I, { nu: 7, nv: 5 });
+  };
   P3.hitch = (m, x, y, z) => {
     m.set({ mat: MAT.SOLID, wind: 0, flags: 0, bone: 0 });
     const w = C('#5a3e26');
@@ -2604,11 +2659,17 @@
       m.box(x, 22, wallZ + 1.2, 7.5, 1.0, 1.2, w); m.box(x, 6, wallZ + 1.2, 7.5, 1.0, 1.4, w);
       for (let k = -5; k <= 5; k += 3.4) { m.box(x + k, 14, wallZ + 2.2, 0.35, 8.5, 0.35, IRON); m.box(x + k, 7.5, wallZ + 2.4, 0.7, 3.5, 0.55, C('#6a4428')); }
     },
-    cell(m, x, z, hz, vt) {
+    /* Hücrenin parmaklığı: l, r, n, s dört yana uzunluk (0: o yanda yok); kapı karosunda yalnız kasa, kanat ayrı döner */
+    cell(m, x, z, l, r, n, s, door) {
       m.set({ mat: MAT.SOLID, flags: 0, bone: 0 });
-      const h = 26;
-      if (hz || !vt) { for (let k = -7; k <= 7; k += 3) m.box(x + k, h / 2, z, 0.4, h / 2, 0.4, IRON); m.box(x, h - 0.6, z, 8, 0.6, 0.6, IRON); m.box(x, 1.2, z, 8, 0.5, 0.5, IRON); m.box(x, h * 0.55, z, 8, 0.5, 0.5, IRON); }
-      if (vt) { for (let k = -7; k <= 7; k += 3) m.box(x, h / 2, z + k, 0.4, h / 2, 0.4, IRON); m.box(x, h - 0.6, z, 0.6, 0.6, 8, IRON); m.box(x, h * 0.55, z, 0.5, 0.5, 8, IRON); }
+      const h = 26, P = C('#2b2c30'), rail = (x0, x1, z0, z1, y, t) => m.box((x0 + x1) / 2, y, (z0 + z1) / 2, Math.max(t, (x1 - x0) / 2), t, Math.max(t, (z1 - z0) / 2), IRON);
+      if (door) { for (const k of [-7.6, 7.6]) m.box(x + k, h / 2 + 0.3, z, 0.75, h / 2 + 0.3, 0.75, P); rail(x - 8, x + 8, z, z, h - 0.4, 0.7); m.box(x, 0.25, z, 7, 0.25, 0.9, P); return; }
+      for (const [a, c, X] of [[-l, r, 1], [-n, s, 0]]) {
+        if (!(c - a)) continue;
+        for (const [y, t] of [[h - 0.6, 0.6], [h * 0.55, 0.45], [1.2, 0.5]]) X ? rail(x + a, x + c, z, z, y, t) : rail(x, x, z + a, z + c, y, t);
+        for (let k = Math.ceil((a + 1.2) / 2.8) * 2.8; k < c - 0.6; k += 2.8) m.cyl(X ? x + k : x, 0, X ? z : z + k, 0.42, h, IRON, { seg: 6 });
+      }
+      if ((l || r) && (n || s) || !(l && r) && !(n && s)) m.box(x, h / 2 + 0.3, z, 0.8, h / 2 + 0.3, 0.8, P);   // köşe direği
     },
     stall(m, x, z) {
       // ahır bölmesi: kuzey-güney uzanan yarım duvar ve direk
