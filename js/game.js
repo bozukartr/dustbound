@@ -59,7 +59,7 @@ const G = {
     if (typeof Bubbles !== 'undefined') Bubbles.clear();
     if (typeof AwareMarks !== 'undefined') AwareMarks.clear();
     if (typeof InteractMarks !== 'undefined') InteractMarks.clear();
-    this.woodlots = new Map(); this.treeFall = null; this.rem = [];
+    this.woodlots = new Map(); this.treeFall = null; this.rem = []; this._vult = [];
     this.waypoint = null; this.gps = null; if (typeof Nav !== 'undefined') Nav.clear(); this.skiff = null; this.fishing = null; this.camp = null; this.horse = null; this.hideout = null; this.pins = [];
     this.biz = []; this.lotsOwned = []; this.myWagon = null; this.myCar = null; this.haulers = []; this.raids = [];
     this.firm = this.firmInit(); this.heist = null; this.counter = null; this._band = null; this.gBuy = null; this._gt = null; this._bizC = undefined; this._bd = undefined; this._bizIn = null;   // şirket ve dükkânlar (js/bizcore.js, js/bizfirm.js)
@@ -1103,6 +1103,7 @@ const G = {
     const env = this.envCache || { rain: 0, snow: 0 };
     const b = this.world.biomeAt(P.x, P.y);
     const x0 = C.ox, y0 = C.oy, vw = this.vw, vh = this.vh;
+    this.vultTick(dt);   // leşin üstündeki akbabalar (js/remains.js)
     if (!this.isNight && env.rain < 0.3 && A.birds.length < 12 && Math.random() < dt * 0.04) {
       const dir = Math.random() < 0.5 ? 1 : -1, n = rndi(4, 8);
       const sy = y0 + rnd(0, vh), sx = dir > 0 ? x0 - 60 : x0 + vw + 60, vy = rnd(-15, 15);
@@ -1149,6 +1150,7 @@ const G = {
   },
   drawFlies(ctx) {
     const x0 = this.cam.ox, y0 = this.cam.oy;
+    ctx.fillStyle = 'rgba(18,14,12,0.85)'; this.remFlies((x, y, h) => ctx.fillRect(x - x0 - 0.5, y - h * 0.7 - y0 - 0.5, 1, 1));   // leşin sinekleri (js/remains.js); 3B'de flies3D
     ctx.globalCompositeOperation = 'lighter';
     for (const q of this.amb.flies) {
       const a = Math.max(0, Math.sin(q.t * 3 + q.life)) * Math.min(1, (q.life - q.t));
@@ -1587,7 +1589,7 @@ const G = {
     if (!weatherPass) this.drawWeather(ctx, dt);
     if (lit2d) this.drawLighting(ctx, fires);
     Juice.drawGlow(ctx, x0, y0);
-    if (this.amb.flies.length) this.drawFlies(ctx);
+    if (this.amb.flies.length || this.remBuzz()) this.drawFlies(ctx);
     FX.post(ctx, dt);
     Juice.drawScreen(ctx);
     // flaşlar

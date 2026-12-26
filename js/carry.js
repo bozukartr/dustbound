@@ -45,6 +45,7 @@ const CarrySystems = {
     const i = this.ents.indexOf(e);
     if (i >= 0) this.ents.splice(i, 1);
     P.carry = e; P.crouch = false; e.die = null; e.pose = null;
+    if (e.dead && e.bl && e.kind !== 'pelt' && this.rotStage(e) < 3 && (e.deadT || 0) > 4) this.remMarkAt('stain', e.x, e.y, e.kind === 'npc' ? 7 : clamp(e.def.len * 0.5, 3, 11));   // kaldırılan ölünün altındaki kan
     if (e.dead && this.rotStage(e) === 2) { P.clean = Math.max(0, P.clean - 25); UI.feed(Tr('Koku üstüne sindi.'), 'warn'); }
     Juice.lift(P, e);   // eğilip kaldırır, omzuna alır (js/juice.js)
     Audio_.play(e.kind === 'crate' ? 'crate' : 'cloth', { vol: 0.7, rate: 1.1 }) || Audio_.thud(0.25);
@@ -329,7 +330,7 @@ const CarrySystems = {
 
   /* ---------------- av satışı ---------------- */
   loadValue(e, shop) {
-    if (e.kind === 'pelt') return this.sellPrice(e.id, shop) * e.q;
+    if (e.kind === 'pelt') return this.sellPrice(e.id, shop) * e.q * [1, 0.5, 0][this.remWorn(e)];   // yerde kalıp bozulan post (js/remains.js)
     if (e.kind === 'animal') {
       const d = e.def, s = e.dead ? this.rotStage(e) : 0; let v = 0;   // beklemiş leşin eti, çürüyenin postu para etmez
       if (d.pelt && s < 2) v += this.sellPrice(d.pelt[0], shop) * d.pelt[1];
@@ -499,13 +500,13 @@ const CarrySystems = {
   /* ---------------- kayıt ---------------- */
   serCarry(e) {
     if (e.kind === 'crate') return { k: 'crate', g: e.g };
-    if (e.kind === 'pelt') return { k: 'pelt', id: e.id, q: e.q };
+    if (e.kind === 'pelt') return { k: 'pelt', id: e.id, q: e.q, rd: this.remWorn(e) ? e.rd : undefined };
     if (e.kind === 'animal') return { k: 'animal', type: e.type, male: e.male, look: e.look, legend: e.legend || undefined, live: e.dead ? undefined : 1, tieT: e.dead ? undefined : e.tieT, ...(e.dead ? this.remMark(e) : {}) };
     return { k: 'npc', role: e.role, name: e.name, look: e.look, dead: e.dead, state: e.state, tieT: e.tieT, money: e.money, weapon: e.weapon, looted: e.looted, bountyId: e.bountyId || null, quest: e.quest || null, evidence: !!e.evidence, hostile: e.hostile, assaulted: !!e.assaulted, ...(e.dead ? this.remMark(e) : {}) };
   },
   deserCarry(d) {
     if (d.k === 'crate') return new Crate(0, 0, d.g);
-    if (d.k === 'pelt') return new Pelt(0, 0, d.id, d.q || 1);
+    if (d.k === 'pelt') { const e = new Pelt(0, 0, d.id, d.q || 1); if (d.rd !== undefined) e.rd = d.rd; return e; }
     if (d.k === 'animal') { const a = new Animal(0, 0, d.type); a.dead = true; a.state = 'dead'; a.hp = 0; a.male = d.male; if (d.look) a.look = d.look; if (d.legend && LEGENDS[d.legend]) { this.legendApply(a, d.legend); a.keep = true; } if (d.live) { a.dead = false; a.state = 'tied'; a.hp = a.maxHp; a.tieT = d.tieT || 120; } this.remMark(d, a); return a; }
     const n = new NPC(0, 0, d.role, { name: d.name, look: d.look, hostile: d.hostile, weapon: d.weapon, money: d.money });
     n.looted = d.looted; n.evidence = d.evidence; n.assaulted = d.assaulted;

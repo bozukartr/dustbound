@@ -110,10 +110,15 @@
     m.pop(); return m;
   };
 
-  /* altındaki leke: önce kan, sonra koyu yağlı toprak; iskelette yalnız solgun iz */
-  D3.bodyStain = (st, seed) => {
-    const m = new Mesh(160), r = RNG(seed * 97 + 5), n = 16, col = [C('#5a1713'), C('#3d1612'), C('#2a2117'), C('#3a3020'), C('#574a34')][st], R = Array.from({ length: n }, (_, i) => 0.72 + 0.42 * r() + (i % 5 === seed % 5 ? 0.25 : 0));
-    m.set({ bone: 0, mat: MAT.SOLID, flags: F.NOSHADOW | F.NOOUTLINE, wind: 0 }); const P = (i) => { const a = i / n * PI * 2, k = R[i % n]; return [Math.cos(a) * k, 0, Math.sin(a) * k * 0.72]; }, up = [0, 1, 0];
-    for (let i = 0; i < n; i++) m.tri([0, 0.06, 0], P(i + 1), P(i), up, up, up, col, shade(col, 0.06), shade(col, 0.06)); return m;
+  /* akbaba: uçarken geniş kanatlı siluet (js/fauna3d.js uçuş iskeleti), yerde kambur, çıplak kızıl başlı */
+  D3.vultMesh = (perch) => {
+    const m = new Mesh(1600), blk = C('#241d1a'), brn = C('#3a2e27'), red = C('#a8423a'), pale = C('#cfc3a8'); if (!perch) {
+      m.set({ bone: 0, mat: MAT.SOLID, flags: 0 }); m.ell(0, 0, 0, 2.1, 0.62, 0.72, blk, { nu: 8, nv: 5 }); m.ell(2.0, 0.05, 0, 0.45, 0.36, 0.34, red, { nu: 6, nv: 4 }); m.tube([2.3, 0.02, 0], [2.8, -0.12, 0], 0.14, 0.02, pale, { seg: 4 }); m.tube([-1.4, 0, 0], [-3.1, 0, 0], 0.34, 0.8, blk, { seg: 5 });
+      for (const s of [-1, 1]) { m.set({ bone: s < 0 ? 1 : 2, flags: F.TWOSIDED }); m.quad([-1.3, 0, 0], [1.05, 0, 0], [0.95, 0, 2.33 * s], [-1.45, 0, 2.33 * s], brn, [0, 1, 0]); m.set({ bone: s < 0 ? 3 : 4, flags: F.TWOSIDED }); m.quad([-1.45, 0, 2.3 * s], [0.95, 0, 2.3 * s], [0.35, 0.1, 5.3 * s], [-1.5, 0.05, 4.9 * s], blk, [0, 1, 0]); for (let k = 0; k < 4; k++) m.tri([0.3 - k * 0.5, 0.08, 4.9 * s], [-0.05 - k * 0.5, 0.08, 4.9 * s], [0.2 - k * 0.62, 0.14, 6.6 * s], [0, 1, 0], [0, 1, 0], [0, 1, 0], blk, blk, blk); }
+      return m;
+    }
+    m.set({ bone: 0, mat: MAT.SOLID, flags: 0 }); m.ell(-0.3, 3.5, 0, 2.3, 1.55, 1.45, blk, { nu: 10, nv: 7 }); for (const s of [-1, 1]) { m.ell(-0.6, 3.7, s * 1.15, 2.3, 1.25, 0.42, brn, { nu: 8, nv: 6 }); m.tube([0.1, 2.4, s * 0.5], [0.2, 0.2, s * 0.6], 0.24, 0.18, pale, { seg: 5 }); m.tube([0.2, 0.15, s * 0.6], [0.95, 0.12, s * 0.7], 0.16, 0.08, pale, { seg: 4 }); }
+    m.tube([-2.0, 3.2, 0], [-4.0, 2.3, 0], 0.7, 0.55, blk, { seg: 6 }); m.ell(1.35, 4.3, 0, 0.85, 0.75, 0.95, C('#5a4c42'), { nu: 8, nv: 5 }); m.set({ bone: 1 }); m.tube([1.5, 4.5, 0], [2.5, 5.0, 0], 0.4, 0.3, red, { seg: 6 }); m.ell(2.75, 5.1, 0, 0.55, 0.45, 0.42, red, { nu: 7, nv: 5 }); m.tube([3.1, 5.05, 0], [3.75, 4.7, 0], 0.2, 0.03, pale, { seg: 5 }); return m;
   };
+  D3.VULT_SK = { n: 2, par: [-1, 0], piv: [[0, 0, 0], [1.4, 4.4, 0]] };
 })();

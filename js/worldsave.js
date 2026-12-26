@@ -24,7 +24,7 @@ const WorldSave = {
   skipEnt(e) {
     const P = this.player;
     if (!e || e.remove || e.hide || e === P || e === this.horse || e === P.carry || e.event || e.eventType || e.quest) return true;
-    if (e.dead && this.remCan(e)) return true;   // geride kalanlar ayrı kaydedilir (js/remains.js)
+    if (e.dead && this.remCan(e) || e.kind === 'horse' && this.remThing(e)) return true;   // geride kalanlar ayrı kaydedilir (js/remains.js)
     if (e.city && e.rider !== P && !(e.kind === 'wagon' && e.owner === 'player' && e.loaded)) return true;   // şehir trafiği her açılışta yeniden kurulur
     if (e.kind === 'npc') return (e.nc && e.nc.r === 'crim') || e.ncTmp || e.post || e.staffOf || e.work !== undefined || e.role === 'clerk' || e.role === 'nomad' || e.role === 'hunter' || e.role === 'target'
       || e.role === 'spouse' || e.role === 'child' || e.role === 'stranger' || e.keep || e.job || e.cer || e.race || e.bountyId || e.nomad !== undefined;
@@ -68,11 +68,11 @@ const WorldSave = {
         if (e.crates.length) b.crates = e.crates.slice();
         if (e.load.length) b.load = e.load.map(x => this.serCarry(x));
         if (e.rider === this.player) b.rid = 1;
-      } else if (e.kind === 'pelt') Object.assign(b, { id: e.id, q: e.q, ang: e.ang, age: e.age });
+      } else if (e.kind === 'pelt') Object.assign(b, { id: e.id, q: e.q, ang: e.ang, age: e.age, rd: e.rd });
       else if (e.kind === 'crate') Object.assign(b, { g: e.g });
       else if (e.kind === 'lamp') Object.assign(b, { lit: e.lit ? 1 : 0, lv: e.lv });
       else if (e.kind === 'grave') Object.assign(b, { ang: Math.round(e.ang * 100) / 100, dig: e.dig, fill: e.fill, flat: e.flat, side: e.side || 1, born: Math.round(e.born), who: e.who });   // içindeki kişi ayrı kaydedilir
-      else if (e.kind === 'gun') Object.assign(b, { w: e.w, n: e.n, ang: Math.round(e.ang * 100) / 100, age: Math.round(e.age) });
+      else if (e.kind === 'gun') Object.assign(b, { w: e.w, n: e.n, ang: Math.round(e.ang * 100) / 100, age: Math.round(e.age), rd: e.rd });
       else continue;
       out.push(b);
     }
@@ -129,11 +129,11 @@ const WorldSave = {
           if (Array.isArray(b.load)) e.load = b.load.map(x => this.deserCarry(x));
           if (b.rid) ride = e;
           if (!e.path && !e.route && !e.stopT && !b.rid && !e.loaded) e.remove = true;
-        } else if (b.k === 'pelt') { if (!ITEMS[b.id]) continue; e = new Pelt(b.x, b.y, b.id, b.q || 1); e.ang = b.ang || 0; e.age = b.age || 0; }
+        } else if (b.k === 'pelt') { if (!ITEMS[b.id]) continue; e = new Pelt(b.x, b.y, b.id, b.q || 1); e.ang = b.ang || 0; e.age = b.age || 0; e.rd = b.rd; }
         else if (b.k === 'crate') { if (!GOODS[b.g]) continue; e = new Crate(b.x, b.y, b.g); }
         else if (b.k === 'lamp') e = new GroundLamp(b.x, b.y, !!b.lit, b.lv || '');
         else if (b.k === 'grave') { e = new Grave(b.x, b.y, b.ang || 0); Object.assign(e, { dig: b.dig || 0, fill: b.fill || 0, flat: b.flat || 0, lay: b.flat || b.fill ? 1 : 0, side: b.side || 1, born: b.born || 0, who: b.who }); }
-        else if (b.k === 'gun') { if (!WEAPONS[b.w]) continue; e = new GunDrop(b.x, b.y, b.w, b.n === undefined ? null : b.n); e.ang = b.ang || 0; e.age = b.age || 0; }
+        else if (b.k === 'gun') { if (!WEAPONS[b.w]) continue; e = new GunDrop(b.x, b.y, b.w, b.n === undefined ? null : b.n); e.ang = b.ang || 0; e.age = b.age || 0; e.rd = b.rd; }
       } catch (err) { console.warn('varlık yüklenemedi', b, err); e = null; }
       made.push(e);
       if (e && !e.remove) this.addEnt(e);
