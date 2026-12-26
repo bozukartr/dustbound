@@ -8682,5 +8682,6 @@ I18N.add('en', {
     "Gören kalmadı. Kanunun haberi yok.": "No one left who saw it. The law doesn't know.",
     "{0} kurtuldu ve olanları anlattı.": "{0} got loose and told what happened.",
     "Kanunun duyması ve ödüller": "How the law hears, bounties",
+    "Suçu yalnız bir kanun adamı gördüyse peşine o düşer. Haber yayılınca atlılar en yakın şeriften yola çıkar; kasabada hemen, ıssızda geç gelirler.": "If only a lawman saw the crime, that lawman alone comes after you. Once word spreads, riders set out from the nearest sheriff: at once in town, late in the wild.",
   },
 });

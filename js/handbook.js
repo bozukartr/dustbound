@@ -195,6 +195,7 @@ const Handbook = {
       { id: 'law', ic: 'star', t: Tr('Kanun ve Ödül Avcıları'), b: () => li([
         Tr`Suçunu gören tanık, ${mi(800)} içindeki en yakın kanun adamına ya da şerif ofisine koşar. Ulaşırsa ya da süre dolarsa (kanun yakınsa 40, değilse 70 saniye) aranmaya başlarsın.`,
         Tr`Tanığa silah doğrultup ${g('interact')} ile tehdit edebilir ya da rüşvet verebilirsin; tanık kalmazsa suç kayda geçmez. Maskeliyken işlediğin suç maskeli bir yabancıya yazılır.`,
+        Tr('Suçu yalnız bir kanun adamı gördüyse peşine o düşer. Haber yayılınca atlılar en yakın şeriften yola çıkar; kasabada hemen, ıssızda geç gelirler.'),
         Tr('Radardaki kırmızı alan seni en son gördükleri yerin çevresidir ve her yıldızda büyür. Alanın dışına çıkıp 12 saniye görünmezsen aranman biter; başındaki ödül kalır.'),
         Tr('Ödülünü şerif ofisinde ödeyebilir ya da kanun adamına teslim olabilirsin (para cezası ya da birkaç gün hapis).'),
         Tr`Aranırken şerif ofisine girersen kanun ${TRUCE_SEC} saniye ateş etmez: kanun adamının yanında ya da şerifin masasında teslim olup cezanı ödeyebilir ya da hapis yatabilirsin. Ofisten çıkınca süre durur; ateş eder, silah doğrultur ya da suç işlersen ateşkes bozulur.`,
