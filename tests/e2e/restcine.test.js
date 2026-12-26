@@ -77,12 +77,13 @@ module.exports = {
     await t.step('film: üç çekim, 4-5,5 saniye; bitince oyun geri gelir, oyuncu oturuyor', async () => {
       await p.setViewportSize({ width: 480, height: 270 });
       const a = await p.evaluate(async () => {
-        window.__testNoCine = false; window.__d3Soft = true; window.__filmTier = 0; G.settings.gfx = 2; G.settings.gfxAuto = false; G.applySettings(); RT.hour(16); RT.sokak(); for (let i = 0; i < 60 && !Film.can(); i++) await new Promise(f => setTimeout(f, 100)); await new Promise(f => setTimeout(f, 600));
+        window.__testNoCine = false; window.__d3Soft = true; window.__filmTier = 0; G.settings.gfx = 2; G.settings.gfxAuto = false; G.applySettings(); G.player.addItem('mask_bandana', 1, true); G.player.lastMask = 'mask_bandana'; G.player.mask = null; const c0f = Phys.cloth; window.CLO = null; Phys.cloth = (e, k, up, ...q) => { if (e.asP) window.CLO = [k, up]; return c0f(e, k, up, ...q); }; RT.hour(16); RT.sokak(); for (let i = 0; i < 60 && !Film.can(); i++) await new Promise(f => setTimeout(f, 100)); await new Promise(f => setTimeout(f, 600));
         const c0 = G.clock; G.restWait(4); return { on: Film.on || !!Film.cur, cine: G.cine, h: (G.clock - c0) / 60, can: Film.can() };
       });
       t.ok(a.can && a.on && a.cine && a.h > 3.9, 'film hazırlanıyor', a);
       const b = await p.waitForFunction(() => Film.cur && Film.cur.phase === 'play' && { total: Film.cur.total, shots: Film.cur.shots.length, me: Film.cur.actors.some(q => q.key === 'P'), card: Film.cur.cards.map(c => c.html).join('') }, null, { timeout: 110000 }).then(h => h.jsonValue());
       t.ok(b.total > 4 && b.total < 5.5 && b.shots === 3 && b.me, 'süre ve çekimler', b);
+      const cl = await p.waitForFunction(() => window.CLO, null, { timeout: 30000 }).then(h => h.jsonValue()).catch(() => null); t.eq(cl, ['bandana', 0], 'takılı olmayan mendil filmde boyunda');
       t.ok(/4 saat sonra/.test(b.card), 'geçen süre yazıyor', b.card);
       await p.evaluate(() => { try { Film.seek(Film.cur.total - 0.2, 0.2); } catch (e) {} });
       await p.waitForFunction(() => !Film.cur && !G.cine, null, { timeout: 60000 });

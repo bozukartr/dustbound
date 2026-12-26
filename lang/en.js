@@ -8676,5 +8676,12 @@ I18N.add('en', {
     "Yakında ağaç yok.": "No tree nearby.",
     "Yakında yanabilecek bir bina yok.": "No burnable building nearby.",
     "Araba": "Wagon",
+    "Kanun adamı seni gördü. Haber henüz yayılmadı.": "A lawman saw you. Word hasn't spread yet.",
+    "Haber yayılmadan kimse kalmazsa kanun duymaz. Kasabada hemen duyulur.": "If no one is left before word spreads, the law never hears of it. In town it spreads at once.",
+    "Haber kanuna ulaştı.": "Word has reached the law.",
+    "Gören kalmadı. Kanunun haberi yok.": "No one left who saw it. The law doesn't know.",
+    "{0} kurtuldu ve olanları anlattı.": "{0} got loose and told what happened.",
+    "Kanunun duyması ve ödüller": "How the law hears, bounties",
+    "Suçu yalnız bir kanun adamı gördüyse peşine o düşer. Haber yayılınca atlılar en yakın şeriften yola çıkar; kasabada hemen, ıssızda geç gelirler.": "If only a lawman saw the crime, that lawman alone comes after you. Once word spreads, riders set out from the nearest sheriff: at once in town, late in the wild.",
   },
 });

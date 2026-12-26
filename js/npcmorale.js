@@ -57,7 +57,7 @@ const NpcMorale = {
       if (e.retreat && !e.backup) {
         e.backup = true;
         e.say(pick([Tr('Destek lazım!'), Tr('Adam yollayın!'), Tr('Vuruldum! Yardım edin!')]), 2);
-        if (this.law.level > 0) this.law.spawnT = Math.min(this.law.spawnT, 1.5);
+        if (this.law.level > 0 && !this.lawLoc) this.law.spawnT = Math.min(this.law.spawnT, Math.max(4, Math.min(this.law.spawnT, this.lawETA()) * 0.6));
       }
       return false;
     }

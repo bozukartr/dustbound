@@ -19,14 +19,14 @@ CMP.prison = {
     [O.LAMP, 13, 15], [O.LAMP, 34, 15], [O.LAMP, 13, 31], [O.LAMP, 32, 31], [O.LAMP, 19, 35], [O.LAMP, 26, 35], [O.LAMP, 19, 40], [O.LAMP, 26, 40]],
   yard: [16, 16, 33, 30], look: { coat: '#3c3c41', pants: '#2f3035', shirt: '#c8c0ae', hatCol: '#2a2a2e' },
 };
-const PRISON = { MAX: 10, MIN: 8, FINE: 75, DAYS: [6, 20], KEEP: 24, WORK: 8, DIG: 3 };   // görünen mahkûm, en az mahkûm, bu ödülden sonrası hapishane, ceza günü, kayıttaki en çok mahkûm, yarım güne kırılan taş, kaçış için kazılan gece
+const PRISON = { MAX: 10, MIN: 8, FINE: 45, DAYS: [6, 20], KEEP: 24, WORK: 8, DIG: 3 };   // görünen mahkûm, en az mahkûm, bu ödülden sonrası hapishane, ceza günü, kayıttaki en çok mahkûm, yarım güne kırılan taş, kaçış için kazılan gece
 const PRISON_ROCKS = [[8.4, 21.6, Math.PI], [9.6, 19.6, 0], [11.6, 24.4, 0], [7.4, 26.4, Math.PI], [9.4, 23.6, -1.6], [11.4, 26, 1.7], [6.4, 22.8, 2.2], [12.4, 20.4, 2.4], [10.6, 21.4, 2.8], [8.6, 24.8, 2]];   // taş kıranların yeri
 
 const PrisonSystems = {
   prison() { const C = this.cmp && this.cmp.prison; return C && C.X !== undefined ? C : null; },
   /* Ağır suç mu: ödül büyükse ya da dosyada kan ve büyük soygun varsa */
   prisonFor(fine) { return !!this.prison() && (fine >= PRISON.FINE || (this.law.rec || []).some(r => ['murder', 'murderLaw', 'bankrob', 'armoryrob', 'jailbreak'].includes(r.t))); },
-  prisonDays(fine) { return clamp(Math.ceil(fine / 14), PRISON.DAYS[0], PRISON.DAYS[1]); },
+  prisonDays(fine) { return clamp(Math.ceil(fine / 12), PRISON.DAYS[0], PRISON.DAYS[1]); },
   prisonFill() {
     const J = this.jail; if (!J.p) J.p = []; J.p = J.p.filter(r => this.clock < r.u); this._jailR = null;
     while (J.p.length > PRISON.KEEP) { const k = J.p.findIndex(r => !r.r); J.p.splice(k < 0 ? 0 : k, 1); }
@@ -169,7 +169,7 @@ const PrisonSystems = {
   },
   /* tünelden (ya da başka yoldan) dışarı: silahlar emanette kalır, başına ödül konur */
   prisonEscape(now) {
-    const C = this.prison(), m = this.jail.me, P = this.player, go = () => { this.jail.me = null; this._inK = null; this.jail.em = { w: m.w, wp: m.wp }; const add = Math.round(Math.max(40, (m.f || 0) * 0.6)); this.law.bounty = Math.round((this.law.bounty + add) * 100) / 100; this.recAdd('jailbreak', add); this.stat('escapes', 1);
+    const C = this.prison(), m = this.jail.me, P = this.player, go = () => { this.jail.me = null; this._inK = null; this.jail.em = { w: m.w, wp: m.wp }; const add = this.lawAdd('jailbreak', Math.max(18, (m.f || 0) * 0.4)); this.stat('escapes', 1);
       if (!now) { P.x = (C.X + C.D.loose[0]) * TS + 8; P.y = C.Y * TS - 14; P.vx = P.vy = 0; this.cam.x = P.x; this.cam.y = P.y; if (this.horse && !this.horse.dead) this.horseBeside(this.horse, P.x + 40, P.y - 20); } UI.toast(Tr('Firar'), Tr`Başına ${fmtMoney(add)} kondu. Silahların müdürün dolabında.`, 'bounty'); };
     if (now) go(); else UI.fade(go, Tr('Karanlıkta sürünüyorsun...'));
   },

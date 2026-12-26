@@ -1422,7 +1422,7 @@ const CRIME_CLS_N = ['Hafif suç', 'Orta suç', 'Soygun', 'Cinayet', 'Kanun adam
    teklifi suçunun ödülü; scandal kasabadaki söylentinin skandala dönmeye başladığı eşik; taint skandaldan sonra
    nüfuzun kaybı (taintYrs yıl); reformYear kurgusal Islah Komisyonu'nun kurulduğu yıl: sonrasında rüşvet reform kat
    pahalı, rüşvet almayan şerif çok (honest: önce / sonra), skandalda ceza */
-const BRIBE = { min: 3, cls: [0.7, 0.8, 0.9, 1], honor: [1, 2, 3, 5], heat: [1, 2, 4, 7], fail: 8, scandal: 10, taint: 15, taintYrs: 3,
+const BRIBE = { min: 3, cls: [0.7, 0.8, 0.9, 1], honor: [1, 2, 3, 5], heat: [1, 2, 4, 7], fail: 5, scandal: 10, taint: 15, taintYrs: 3,
   reformYear: 1915, reform: 1.4, honest: [0.2, 0.4] };
 /* Şerifi maaşa bağlama: lv gereken nüfuz basamağı; wage kasabanın basamağına (DEV_TIERS) göre günlük maaş (Islah
    Komisyonu'ndan sonra BRIBE.reform kat); sign anlaşmada peşin ödenen gün sayısı; heat bir yılda biriken söylenti; local

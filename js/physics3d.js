@@ -694,7 +694,7 @@ const Phys = (() => {
   class Cloth {
     constructor(kind) {
       this.kind = kind; this.sack = kind === 'sack';
-      this.nu = this.sack ? 13 : 10; this.nv = this.sack ? 5 : 6;
+      this.nu = this.sack ? 13 : 11; this.nv = this.sack ? 5 : 7;   // mendilin orta sütunu burnun sırtından, ikinci sırası burnun ucundan geçer
       const n = this.nu * this.nv;
       this.p = new Float64Array(n * 3); this.q = new Float64Array(n * 3); this.r = new Float64Array(n * 3);
       this.tail = this.sack ? null : [0, 1].map(() => ({ p: new Float64Array(12), q: new Float64Array(12) }));
@@ -712,7 +712,7 @@ const Phys = (() => {
         }
         const a = (u - 0.5) * 3.75, c = Math.cos(a), s = Math.sin(a), mid = Math.max(0, 1 - (Math.abs(u - 0.5) * 2) ** 1.5);
         // yüzde: burnun üstünden kulaklara; boyunda: gevşek halka, ucu göğse sarkar
-        const fx = 0.12 + c * 2.72, fz = s * 2.52, fy = 21.75 + 0.22 * (1 - c), fl = 1.1 + 4.2 * mid;
+        const tip = Math.max(0, 1 - Math.abs(u - 0.5) * 12), fx = 0.12 + c * 2.72 + tip * 0.46 * Math.exp(-(((v - 0.17) / 0.16) ** 2)), fz = s * 2.52, fy = 21.75 + 0.22 * (1 - c) + 0.2 * tip, fl = 1.1 + 4.1 * mid;
         const nx = -0.1 + c * 2.05, nz = s * 2.0, ny = 18.15 - 0.55 * c, nl = 0.9 + 3.0 * mid;
         const bulge = Math.sin(Math.PI * up) * 0.9 * Math.max(0, c);
         r[k] = nx + (fx - nx) * up + bulge + v * 0.10 * mid; r[k + 1] = ny + (fy - ny) * up - v * (nl + (fl - nl) * up); r[k + 2] = nz + (fz - nz) * up;
@@ -731,7 +731,7 @@ const Phys = (() => {
         if (this.tail) for (let s = 0; s < 2; s++) for (let i = 0; i < 4; i++) { W(-2.4 - i * 0.2, 21.6 - i * 0.75, (s ? 0.5 : -0.5) * (1 + i * 0.3), i * 3, this.tail[s].p); this.tail[s].q.set(this.tail[s].p); }
       } else {
         // baş ilerleyince bez geride kalır (eylemsizlik)
-        const k = 0.72, dx = cl(hx - h0[0], -5, 5) * k, dy = cl(hy - h0[1], -5, 5) * k, dz = cl(hz - h0[2], -5, 5) * k;
+        const k = 0.72, dx = cl(hx - h0[0], -5, 5) * k, dy = cl(hy - h0[1], -1.6, 5) * k, dz = cl(hz - h0[2], -5, 5) * k;
         for (let i = nu * 3; i < nu * nv * 3; i += 3) { p[i] -= dx; p[i + 1] -= dy; p[i + 2] -= dz; q[i] -= dx * 0.55; q[i + 1] -= dy * 0.55; q[i + 2] -= dz * 0.55; }
         if (this.tail) for (const c of this.tail) for (let i = 3; i < 12; i += 3) { c.p[i] -= dx; c.p[i + 1] -= dy; c.p[i + 2] -= dz; c.q[i] -= dx * 0.55; c.q[i + 1] -= dy * 0.55; c.q[i + 2] -= dz * 0.55; }
       }
@@ -739,7 +739,7 @@ const Phys = (() => {
       if (dt > 0) {
         const n = dt > 0.02 ? 3 : 2, h = dt / n, damp = Math.exp(-h * 5.5), t = S.t + (this.ph || (this.ph = Math.random() * 9));
         const br = this.sack ? 0 : Math.max(0, Math.sin(t * 1.9)) * 26 * up, gy = -120 * h * h, gust = 0.6 + 0.6 * Math.sin(t * 3.1) + 0.4 * Math.sin(t * 7.7);
-        const wx = wind.x * 85 * gust, wz = wind.y * 85 * gust, fx = M[0] * br, fy2 = M[1] * br, fz = M[2] * br, H = this.hl || (this.hl = [0, 0, 0]);
+        const wk = this.sack ? 85 : 85 - 50 * up, wx = wind.x * wk * gust, wz = wind.y * wk * gust, fx = M[0] * br, fy2 = M[1] * br, fz = M[2] * br, H = this.hl || (this.hl = [0, 0, 0]);
         for (let s = 0; s < n; s++) {
           for (let i = nu; i < nu * nv; i++) {
             const o = i * 3, v = Math.floor(i / nu) / (nv - 1), c = this.sack ? 0 : 1 - Math.abs((i % nu) / (nu - 1) - 0.5) * 2;
@@ -758,6 +758,8 @@ const Phys = (() => {
     lens() {   // bağların dinlenme boyları (biçim değişince)
       const { r, nu, nv } = this, L = this.L || (this.L = []), A = (a, b, k) => { L.push(a * 3, b * 3, Math.hypot(r[a * 3] - r[b * 3], r[a * 3 + 1] - r[b * 3 + 1], r[a * 3 + 2] - r[b * 3 + 2]), k); };
       L.length = 0;
+      // bez kendi üst kenarının üstüne katlanmaz: otururken, düşerken savrulsa da yüze yapışıp kalmaz
+      const Y = this.Y || (this.Y = new Float64Array(nu * nv)), hold = this.sack ? 0.8 : 0.55; for (let c = 0; c < nu * nv; c++) { const t = r[c % nu * 3 + 1]; Y[c] = t - HEAD0[1] - (t - r[c * 3 + 1]) * hold; }
       for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
         const c = j * nu + i;
         if (i + 1 < nu) A(c, c + 1, 1);
@@ -777,13 +779,13 @@ const Phys = (() => {
     }
     /* baş ve boyun elipsoidi, göğüs: içeri giren nokta yüzeye itilir */
     collide(M, Mc, H) {
-      const p = this.p, n = this.nu * this.nv * 3, dx = this.h[0], dy = this.h[1], dz = this.h[2];
+      const p = this.p, Y = this.Y, n = this.nu * this.nv * 3, dx = this.h[0], dy = this.h[1], dz = this.h[2];
       for (let i = this.nu * 3; i < n; i += 3) {
         const x = p[i], y = p[i + 1], z = p[i + 2];
         // başın yerel ekseni
-        let lx = M[0] * x + M[1] * y + M[2] * z, ly = M[4] * x + M[5] * y + M[6] * z, lz = M[8] * x + M[9] * y + M[10] * z, hit = false;
+        let lx = M[0] * x + M[1] * y + M[2] * z, ly = M[4] * x + M[5] * y + M[6] * z, lz = M[8] * x + M[9] * y + M[10] * z, hit = false; if (ly > Y[i / 3]) { ly = Y[i / 3]; hit = true; }
         const e = (cx, cy, rx, ry, rz) => { const a = (lx - cx) / rx, b = (ly - cy) / ry, c = lz / rz, d = a * a + b * b + c * c; if (d < 1 && d > 1e-6) { const s = 1 / Math.sqrt(d); lx = cx + (lx - cx) * s; ly = cy + (ly - cy) * s; lz *= s; hit = true; } };
-        e(0.28, 2.95, 2.66, 3.0, 2.48); e(0.0, -0.4, 1.6, 2.4, 1.6);
+        e(0.28, 2.95, 2.66, 3.0, 2.48); if (lx > 2) e(2.3, 2.52, 1.06, 0.8, 0.62); e(0.0, -0.4, 1.6, 2.4, 1.6);   // baş, burun, boyun
         if (hit) { p[i] = M[0] * lx + M[4] * ly + M[8] * lz; p[i + 1] = M[1] * lx + M[5] * ly + M[9] * lz; p[i + 2] = M[2] * lx + M[6] * ly + M[10] * lz; }
         // göğüs (gövde kemiği): düz bir elips silindir
         const wx = p[i] + dx - Mc[12], wy = p[i + 1] + dy - Mc[13], wz = p[i + 2] + dz - Mc[14], bx = Mc[0] * wx + Mc[1] * wy + Mc[2] * wz, by = Mc[4] * wx + Mc[5] * wy + Mc[6] * wz, bz = Mc[8] * wx + Mc[9] * wy + Mc[10] * wz;
@@ -843,7 +845,7 @@ const Phys = (() => {
   function cloth(e, kind, up, B, out) {
     let c = CLOTHS.get(e);
     if (c && c.kind !== kind) { c.dispose(); CLOTHS.delete(e); c = null; }
-    if (!c) { if (CLOTHS.size >= (mobile() ? 1 : 6) && e !== G.player) return false; CLOTHS.set(e, c = new Cloth(kind)); }
+    if (!c) { if (CLOTHS.size >= (mobile() ? 1 : 6) && e !== G.player && !e.asP) return false; CLOTHS.set(e, c = new Cloth(kind)); }
     c.f = S.f; c.M0 = B.subarray(48, 64);
     c.step(B.subarray(48, 64), B.subarray(32, 48), S.dt, up, G.insideB ? { x: 0, y: 0 } : FX.wind);
     out.push({ mesh: c.build(kind === 'sack' ? BURLAP : BANDANA, TRIM), bones: c.B });

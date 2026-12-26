@@ -60,6 +60,17 @@ module.exports = {
       t.ok(r.after < r.bits / 2, 'dağılıp kaybolur', r);
     });
 
+    await t.step('maske: baş birden alçalınca (otururken) bez yüze katlanıp kalmaz; mendil burnu örter', async () => {
+      const r = await p.evaluate(() => {
+        const I = (y) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, y, 0, 1]), H = 18.6, o = {};
+        // en kötü an: baş üç karede dokuz birim iner, sonra yarım saniye durur. over: üst kenarın üstüne çıkan en yüksek nokta
+        const run = (kind, up, free) => { const c = new Phys.Cloth(kind); let y = 0; const k = () => c.step(I(y), I(y), 1 / 30, up, { x: 0.5, y: 0 }); for (let i = 0; i < 20; i++) k(); if (free) c.Y.fill(1e9); for (let i = 0; i < 3; i++) { y -= 3; k(); } for (let i = 0; i < 15; i++) k(); let over = -9, nose = 0; const n = c.nu; for (let i = n; i < n * c.nv; i++) over = Math.max(over, c.p[i * 3 + 1] - c.p[i % n * 3 + 1]); const m = (n - 1) / 2; nose = Math.max(...[0, 1, 2].map(j => c.p[(j * n + m) * 3])); return [+over.toFixed(2), +nose.toFixed(2)]; };
+        for (const [k, u] of [['bandana', 1], ['bandana', 0], ['sack', 1]]) o[k + u] = run(k, u); o.free = run('sack', 1, true); return o;
+      });
+      for (const k of ['bandana1', 'bandana0', 'sack1']) t.ok(r[k][0] < 0.05, 'bez üst kenarının altında kalır: ' + k, r);
+      t.ok(r.free[0] > 0.5, 'sınır olmasa katlanırdı', r); t.ok(r.bandana1[1] > 3.12, 'mendil burnun ucunu örter', r);
+    });
+
     await t.step('maske: bez yüze çekilir ve başla birlikte kalır; dinamit kol savrulurken elden çıkar', async () => {
       const r = await p.evaluate(async () => {
         PT.clear(); const P = G.player; P.addItem('mask_bandana', 1, true); const c0 = Phys.cloth; let up = null; Phys.cloth = (e, kind, u, ...q) => { const ok = c0(e, kind, u, ...q); if (e === P && ok) up = u; return ok; };
@@ -84,10 +95,11 @@ module.exports = {
         await PT.run(16, ['KeyD', 'Space'], 8); const slip = Math.abs(h.vs), skid = h.skid; const ruts = Ruts.list.length - n0;
         await PT.run(60, ['KeyS'], 30);
         // duvar: önüne kapalı bir alan konmuş gibi
-        h.ang = 0; h.vf = h.spd = 200; h.vs = h.yawV = 0; h.trail(true); const hp = P.hp + h.hp, bl = G.world.blocked, x = h.x; G.godMode = false;
+        h.ang = 0; h.vf = h.spd = 200; h.vs = h.yawV = 0; h.trail(true); const bl = G.world.blocked, x = h.x; G.godMode = false;
         G.world.blocked = function (a, b, ...q) { return a > x + 30 || bl.call(this, a, b, ...q); };
-        await PT.run(40, ['KeyW', 'ShiftLeft'], 20); G.world.blocked = bl; G.godMode = true;
-        const out = { h0, h1, v, grip, slip, skid, ruts, hit: hp - P.hp - h.hp, stop: h.spd, dx: h.x - x };
+        const hu = P.hurt; let got = 0; P.hurt = function (d, ...q) { got += d; return hu.call(this, d, ...q); };   // hasar %25 olasılıkla otomobile geçer: çağrının kendisi ölçülür
+        await PT.run(40, ['KeyW', 'ShiftLeft'], 20); G.world.blocked = bl; G.godMode = true; delete P.hurt;
+        const out = { h0, h1, v, grip, slip, skid, ruts, hit: got, stop: h.spd, dx: h.x - x };
         P.hp = P.maxHp; P.dismount(); P.mountAnim = null; h.remove = true; return out;
       });
       t.ok(r.h0 < 1.6 && r.h1 < 1.6, 'iki el de simidin üstünde (dönerken de)', r);

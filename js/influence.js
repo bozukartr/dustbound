@@ -81,7 +81,7 @@ const InfluenceSystems = {
   /* Dosyanın en ağır suçu (0 hafif … 4 kanun adamı öldürme); kaydı olmayan eski ödül büyüklüğüne göre */
   recClass() {
     const L = this.law, R = (L.rec || []).filter(r => !r.m);
-    if (!R.length) return L.bounty >= 100 ? 3 : L.bounty >= 30 ? 2 : L.bounty >= 8 ? 1 : 0;
+    if (!R.length) return L.bounty >= 50 ? 3 : L.bounty >= 18 ? 2 : L.bounty >= 5 ? 1 : 0;
     return Math.max(...R.map(r => (CRIME_CLS[r.t] !== undefined ? CRIME_CLS[r.t] : 1)));
   },
 
@@ -154,7 +154,7 @@ const InfluenceSystems = {
   bribeFail(by) {
     const L = this.law, P = this.player;
     if (by) { by.honest = true; setTimeout(() => by.say(pick(LINES.lawRefuse), 2.5), 600); }
-    L.bounty += BRIBE.fail; this.recAdd('bribery', BRIBE.fail);
+    this.lawAdd('bribery', BRIBE.fail);
     L.desc = this.outfit(); L.masked = false;
     this.addHonor(-2);
     if (L.level <= 0) { L.level = 1; L.lastX = P.x; L.lastY = P.y; L.unseen = 0; L.spawnT = 4; if (by) by.hostile = true; }
@@ -163,8 +163,8 @@ const InfluenceSystems = {
   /* Aranma, ödül ve dosya silinir (teslim olup cezayı ödemekle ya da rüşvetle); keep: rüşveti alan kanun adamı yerinde kalır */
   lawClear(keep) {
     const L = this.law;
-    this.truce = null; this.truceUsed = 0;
-    L.level = 0; L.bounty = 0; L.maskBounty = 0; L.masked = false; L.resist = false; L.desc = null; L.arrestT = 0; L.fleeT = 0; L.warned = false; L.fleeWarn = false;
+    this.truce = null; this.truceUsed = 0; this.lawLoc = null;
+    this.lawLoc = null; L.level = 0; L.bounty = 0; L.maskBounty = 0; L.masked = false; L.resist = false; L.desc = null; L.arrestT = 0; L.fleeT = 0; L.warned = false; L.fleeWarn = false;
     this.recClear();
     for (const r of this.reports) r.done = true;
     for (const e of this.ents) if (e.kind === 'npc' && e.isLaw) { e.hostile = false; e.state = e.work !== undefined ? 'static' : 'idle'; if (!e.town && e !== keep) e.remove = true; }

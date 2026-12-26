@@ -474,15 +474,15 @@ const CarrySystems = {
       return null;
     };
     const night = this.hour >= 21 || this.hour < 5;
-    // yerdeki cesetler
-    for (const b of this.ents) {
+    // yerdeki cesetler (haberi henüz yayılmamış çatışmada görenler zaten bilir: js/lawword.js)
+    if (!this.lawLoc) for (const b of this.ents) {
       if (b.kind !== 'npc' || !b.dead || !b.evidence || b.remove || this.floorHid(b)) continue;   // oyuncu otelin üst katındayken alt kat beklemede: ceset bulunmaz
       if (dist2(b.x, b.y, P.x, P.y) > 900 * 900) continue;
       const n = seer(b.x, b.y, night ? 60 : 110);
       if (!n) continue;
       b.evidence = false;
       n.say(pick([Tr('Aman Tanrım! Burada bir ceset var!'), Tr('Yardım edin! Biri öldürülmüş!'), Tr('Şerifi çağırın! Ölü biri var!')]), 3);
-      if (dist(P.x, P.y, b.x, b.y) < 320) this.crime('murder', b.x, b.y, null, { noHonor: true });
+      if (dist(P.x, P.y, b.x, b.y) < 320) this.crime(b.isLaw ? 'murderLaw' : 'murder', b.x, b.y, null, { noHonor: true });
       else { n.state = 'flee'; n.t = 8; if (dist(P.x, P.y, b.x, b.y) < 700) UI.feed(Tr('Biri bir ceset buldu. Neyse ki sen uzaktaydın.'), 'law'); }
     }
     // omuzda taşınan ceset ya da bağlı biri görülürse

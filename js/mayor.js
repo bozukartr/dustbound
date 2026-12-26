@@ -70,7 +70,7 @@ const MayorSystems = {
       // hapishane, uzun uyku: kaçırılan seçim görülmeden yapılır
       if (R.n < d) { if (!R.el) this.mayOpen(t, R, true); this.mayClose(t, R, true); while (R.n < d + 1) R.n += Math.max(2, MAYOR.TERM * this.dpy); }
       const m = R.m; if (m && !m.me) { const r = this.kinIx(t).get(m.id); if (!r || r.dead) { R.m = null; if (R.n > d + 4 && !R.el) R.n = d + 4; if (this.visited.has(t.id)) UI.feed(Tr`🗳 ${t.n}: başkan ${m.n} artık görevde değil. Erken seçim var.`); } }
-      if (m && m.me && (this.law.bounty > 40 || this.honor < -60)) this.mayOut(t, R, Tr`🗳 ${t.n} seni başkanlıktan aldı.`);
+      if (m && m.me && (this.law.bounty > 25 || this.honor < -60)) this.mayOut(t, R, Tr`🗳 ${t.n} seni başkanlıktan aldı.`);
       if (!R.el && R.n - d <= MAYOR.CAMP && R.n >= d) this.mayOpen(t, R);
     }
   },
