@@ -98,6 +98,12 @@ const IK = {
   },
   dynamite: () => `<g transform="rotate(-20 16 16)">${OUT(_r(6, 9, 6, 19, IC.red, 1) + _r(13, 9, 6, 19, '#c8402c', 1) + _r(20, 9, 6, 19, IC.red, 1) + _r(5.5, 13, 21, 2.5, IC.B, 0) + _r(5.5, 22, 21, 2.5, IC.B, 0))}${_s('M16 9 Q16 4 20 3', IC.P, 1.3)}${_c(20.5, 3, 1.8, '#ffd060', NS)}</g>`,
   hide2: t => IK.pelt(t, 'rgba(0,0,0,0.12)'),
+  // ateş aletleri (js/firetools.js)
+  flame: (x, y, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})">${OUT(_p('M0 0 Q-6 -1 -5 -7 Q-4 -10 -2 -11 Q-2 -8 0 -9 Q1 -13 -1 -16 Q7 -12 6 -5 Q5 0 0 0Z', '#d8502a') + _p('M0 -0.5 Q-3 -2 -2.4 -5 Q0 -6 0.6 -9 Q4 -5 2.6 -2 Q1.6 -0.5 0 -0.5Z', '#ffd060', NS))}</g>`,
+  matches: () => OUT(_r(5, 15, 22, 12, IC.red, 1.5) + _r(5, 23, 22, 4, '#3a2418', 1, NS) + _e(16, 19, 7, 2.8, IC.L, 0, NS) + _r(8, 8, 2, 8, IC.L, 0) + _r(12, 9, 2, 7, IC.L, 0) + _c(9, 7.6, 1.7, '#7a1e18') + _c(13, 8.6, 1.7, '#7a1e18')) + IK.flame(23, 13, 0.62),
+  lighter: () => OUT(_r(9, 14, 14, 15, IC.metal, 2) + _r(11, 10, 7, 4.5, IC.metalD, 0.6) + `<g transform="rotate(58 23 14)">${_r(10, 6, 13, 8, IC.metal, 1.5)}</g>`) + IK.flame(14.5, 11, 0.6),
+  torch: () => `<g transform="rotate(24 16 18)">${OUT(_r(14.4, 15, 3.4, 16, IC.W, 1) + _r(12.6, 10, 7, 7, IC.P, 1.4))}${IK.flame(16, 13, 0.85)}</g>`,
+  molotov: () => OUT(_p('M11 17 Q11 13 14 12 V9 H18 V12 Q21 13 21 17 V28 Q21 30 19 30 H13 Q11 30 11 28Z', IC.green) + _r(13, 20, 6, 5, IC.L, 0.6) + _r(14.6, 5.5, 2.8, 4.5, IC.L, 0.6)) + IK.flame(16, 7, 0.45),
   // efsanevi eşyalar: köşede altın bir yıldız
   lgStar: () => OUT(_p('M26 2.5 L27.3 5.8 L30.8 6 L28.1 8.2 L29 11.6 L26 9.7 L23 11.6 L23.9 8.2 L21.2 6 L24.7 5.8Z', IC.gold)),
   claw: () => `<g stroke="${IC.D}" stroke-width="4.4" fill="none" stroke-linecap="round">${'<path d="M8 26 Q6 14 13 6 M15 27 Q14 15 21 8 M22 27 Q22 18 27 12"/>'}</g>` + _s('M8 26 Q6 14 13 6 M15 27 Q14 15 21 8 M22 27 Q22 18 27 12', '#3a3430', 2.4) + _s('M11.5 9 L13 6 M19.5 11 L21 8 M26 14.5 L27 12', IC.L, 1.2),
@@ -119,6 +125,7 @@ const IK = {
 
 /* ---------------- Eşya → ikon ---------------- */
 const ITEM_ICON = {
+  matches: IK.matches, lighter: IK.lighter, torch: IK.torch, molotov: IK.molotov,
   bun: IK.bun, pie: IK.pie, sausage: IK.sausage, bacon: IK.bacon, milk: IK.milk, lemonade: IK.lemonade, candy: IK.candy, soap_bar: IK.soap_bar, horseshoe: IK.horseshoe, salted_fish: IK.salted_fish,
   stakes: () => OUT(_p('M5 7H10V22L7.5 28L5 22Z M19 4H24V20L21.5 26L19 20Z',IC.W)
     + _p('M10 8L17 10L14 13L17 16L10 14Z M24 5L31 7L28 10L31 12L24 11Z',IC.red)
@@ -187,6 +194,7 @@ const WPN_ICON = {
   shotgun: () => OUT(_r(18, 7.6, 26, 2.2, IC.metal, 1) + _r(18, 9.8, 26, 2.2, shadeHex(IC.metal, -0.2), 1) + _p('M2 12 L12 8.5 L19 8.5 L19 12.5 L12 13.5 L4 18Z', IC.W) + _r(13, 8, 7, 5, IC.metalD, 1) + _p('M20 12 L32 12 L31 14 L21 14Z', IC.W)),
   bow: () => _s('M14 2.5 Q30 12 14 21.5', IC.D, 4) + _s('M14 2.5 Q30 12 14 21.5', IC.W, 2.2) + _s('M14 2.5 L14 21.5', IC.L, 0.8) + OUT(_s('M6 12 L40 12', IC.M, 1.4) + _p('M40 10 L45 12 L40 14Z', IC.metal) + _p('M6 12 L3 9.5 L8 12 L3 14.5Z', IC.red)),
   dynamite: () => `<g transform="translate(8 -4) scale(0.95)">${IK.dynamite()}</g>`,
+  torch: () => `<g transform="translate(6 -6) scale(0.98)">${IK.torch()}</g>`, molotov: () => `<g transform="translate(8 -6) scale(0.95)">${IK.molotov()}</g>`,
   lasso: () => _s('M24 12 m-10 0 a10 7.5 0 1 0 20 0 a10 7.5 0 1 0 -20 0 M24 12 m-7.5 0 a7.5 5.5 0 1 0 15 0 a7.5 5.5 0 1 0 -15 0 M24 12 m-5 0 a5 3.6 0 1 0 10 0 a5 3.6 0 1 0 -10 0', IC.D, 3.6)
     + _s('M24 12 m-10 0 a10 7.5 0 1 0 20 0 a10 7.5 0 1 0 -20 0 M24 12 m-7.5 0 a7.5 5.5 0 1 0 15 0 a7.5 5.5 0 1 0 -15 0 M24 12 m-5 0 a5 3.6 0 1 0 10 0 a5 3.6 0 1 0 -10 0', '#c8a870', 2)
     + _s('M33 16 Q40 20 45 15', IC.D, 3.6) + _s('M33 16 Q40 20 45 15', '#c8a870', 2),

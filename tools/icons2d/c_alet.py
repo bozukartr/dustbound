@@ -239,3 +239,42 @@ def f(t):
 def f(t):
     t.shape('M10 50C14 40 30 44 50 46C72 48 88 38 94 44C100 60 92 80 84 88C64 94 34 94 18 88C8 78 6 62 10 50Z', 'krem', 6, dark=.35, hl=0); t.shape('M14 40C20 32 34 40 50 42C66 42 78 34 88 34C94 48 88 66 80 76C62 82 38 82 22 76C12 64 10 52 14 40Z', 'pas', 8, hl=3); t.shape('M10 34C8 24 18 20 24 28C32 40 48 40 62 34C72 30 78 10 90 12C98 16 96 34 88 42C70 54 30 54 16 46C12 42 10 40 10 34Z', 'deri', 7, hl=3); t.shape('M10 18C8 10 26 8 26 16C25 20 22 22 22 30H15C15 24 11 22 10 18Z', 'kahve', 3, hl=1.4)
     t.shape('M40 50C48 46 58 48 60 56L56 90H44Z', 'kahve', 4, hl=1.8); t.cizgi('M38 92H62L66 112H34Z', 5); t.shape('M36 108H64V114H36Z', 'celik', 1.4, hatch=0, hl=.8, line=1.3); t.inks([[(20, 56), (30, 68), (28, 74)], [(78, 50), (74, 66)]], 1.1); [(t.shape(ell(x, y, 4), 'acik', 1, hatch=0, hl=.6, line=1.1), t.ink([(x, y + 4), (x - 2, y + 20)], 2.0), t.ink([(x, y + 4), (x + 3, y + 18)], 2.0)) for x, y in ((24, 58), (78, 56))]
+
+
+# ------------------------------------------------------------------ ateş (js/firetools.js)
+def alev(t, x, y, w, h, eg=0):
+    """üç katlı alev: dıştan içe kiremit, altın, krem; (x, y) dibinin ortası"""
+    q = lambda k: f'M{x} {y}C{x - w * k} {y - h * .06} {x - w * .92 * k} {y - h * .52 * k} {x - w * .30 * k + eg * .5} {y - h * .70 * k}C{x - w * .24 * k + eg * .6} {y - h * .56 * k} {x - w * .05 * k + eg} {y - h * .60 * k} {x + eg} {y - h * k}C{x + w * .42 * k + eg} {y - h * .74 * k} {x + w * 1.05 * k} {y - h * .46 * k} {x + w * .82 * k} {y - h * .20 * k}C{x + w * .68 * k} {y - h * .04} {x + w * .4 * k} {y} {x} {y}Z'
+    t.shape(q(1), 'kiremit', 0, hatch=0, hl=0, line=1.6); t.fill(q(.70), 'hardal'); t.fill(q(.42), 'krem')
+
+
+@item('matches')
+def f(t):
+    with t(rot=-7, cx=50, cy=62):
+        t.shape(rect(14, 40, 72, 44, 3), 'kiremit', 7, hl=2.6); t.shape(rect(14, 72, 72, 12, 2), 'koyu', 2, hatch=.8, hl=.8, line=1.3); t.shape(ell(50, 57, 22, 11), 'krem', 0, hatch=0, hl=0, line=1.3); t.text('COMET', 50, 57, 9.5, 'bordo'); [t.shape(ell(x, 57, 2.6), 'altin', 0, hatch=0, hl=0, line=1) for x in (21, 79)]
+        for i, x in enumerate((24, 33, 42)):
+            t.shape(rect(x, 18 + i * 3, 4.6, 24 - i * 3, .8), 'krem', 1, hatch=0, hl=0, line=1.2); t.shape(ell(x + 2.3, 17 + i * 3, 3.8, 5), 'bordo', 1.4, hatch=0, hl=.9, line=1.3)
+    t.shape(ribbon([(58, 40), (74, 22)], 4.6, None, 0), 'krem', 1, hatch=0, hl=0, line=1.2); alev(t, 77, 22, 11, 27, 3)
+
+
+@item('lighter')
+def f(t):
+    t.shape('M26 44H74V90C74 95 70 97 66 97H34C30 97 26 95 26 90Z', 'celik', 9, hl=3.4); t.inks([[(31, 88 - i * 6), (69, 88 - i * 6)] for i in range(6)], .7, taper=False, sm=0); t.shape(ell(50, 73, 13, 10), 'altin', 2.6, hatch=.6, hl=1.4, line=1.4); yildiz(t, 50, 73, 7.5, 'bordo', 0, 1)
+    t.shape(rect(35, 30, 24, 15, 1.5), 'demir', 3, hl=1.2); [t.shape(ell(40 + i * 7, 36, 1.7), 'koyu', 0, hatch=0, hl=0, line=.8) for i in range(3)]; t.shape(ell(66, 38, 6.5), 'demir', 1.6, hatch=.7, hl=.8, line=1.3)
+    with t(rot=62, cx=75, cy=44):
+        t.shape('M27 22C27 16 31 14 35 14H67C71 14 75 16 75 22V44H27Z', 'celik', 6, hl=2.6)
+    alev(t, 47, 31, 12, 34, 2)
+
+
+@item('torch')
+def f(t):
+    with t(rot=24, cx=50, cy=56):
+        t.shape(ribbon([(50, 104), (50, 46)], 8.4, lambda u: 1.08 - .22 * u), 'kahve', 3.2, hl=1.5); t.inks([[(48, 98), (49, 80), (48, 62)], [(52.5, 92), (52, 74)]], .9); t.shape('M39 54C37 44 39 34 43 30H57C61 34 63 44 61 54C56 58 44 58 39 54Z', 'krem', 4, dark=.4, hl=1.4); t.inks([[(39, 50), (50, 47), (61, 41)], [(39, 43), (50, 40), (60, 34)], [(41, 56), (52, 54), (61, 49)]], 1.3); t.shape(ribbon([(38, 55), (50, 58.5), (62, 55)], 4), 'deri', 1, hatch=0, hl=0, line=1.2)
+        alev(t, 50, 38, 21, 56, -5)
+
+
+@item('molotov')
+def f(t):
+    with t(rot=9, cx=50, cy=60):
+        t.shape('M31 56C31 46 41 44 42 34V26H58V34C59 44 69 46 69 56V92C69 98 64 101 58 101H42C36 101 31 98 31 92Z', 'yesil', 8, hl=3.2); t.fill('M34 63C42 60 58 66 66 62V91C66 96 62 98 58 98H42C38 98 34 96 34 91Z', mix('hardal', 'yesil', .28)); t.ink([(34, 63), (42, 61.5), (54, 64), (66, 62)], 1.3, False); t.shape(rect(38, 70, 24, 17, 1.5), 'krem', 0, hatch=0, hl=0, line=1.2); t.inks([[(42, 75), (58, 75)], [(42, 79), (58, 79)], [(42, 83), (52, 83)]], .9); t.inks([[(35.5, 58), (35.5, 88)]], 1.6)
+        t.shape(rect(40.5, 23, 19, 6, 2), 'yesil', 1.6, hl=1); t.shape('M45 30L44 18C43 12 49 14 50 8C53 14 58 11 57 18L55 30Z', 'krem', 2, dark=.35, hatch=.5, hl=0, line=1.4); alev(t, 51, 14, 13, 33, 4)

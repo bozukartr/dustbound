@@ -30,8 +30,8 @@ const FireSystems = {
     const P = this.player, L = t.buildings.filter(b => FIRE_B.has(b.type) && b.door && !b.staff && !b.shut && !b.wip && !b.burnt && !this.devProtected(b) && !this.hsaleOf(b)).map(b => [dist(b.door.x, b.door.y, P.x, P.y), b]).filter(q => q[0] > TFIRE.R[0] && q[0] < TFIRE.R[1] && !this.onScreen(q[1].door.x, q[1].door.y, 60));
     for (let k = 0; k < 4 && L.length; k++) { const q = L.splice(Math.floor(Math.random() * L.length), 1)[0][1]; if (this.fireLayout(t, q)) return q; } return null;
   },
-  fireStart(t, b) {
-    const F = this.tfire; F.cur = { t: t.id, b: this.bKey(b), h: 0.25, d: 0, me: 0, c: Math.round(this.clock) }; if (!this.fireOpen(t, b)) { F.cur = null; return false; }
+  fireStart(t, b, by) {   // by: kundaklandıysa 'player' ya da 'npc'
+    const F = this.tfire; F.cur = { t: t.id, b: this.bKey(b), h: 0.25, d: 0, me: 0, c: Math.round(this.clock) }; if (by) F.cur.by = by; if (!this.fireOpen(t, b)) { F.cur = null; return false; }
     F.next = this.day + rndi(TFIRE.GAP[0], TFIRE.GAP[1]); UI.toast(Tr('Yangın!'), Tr`${this.fireName(t, b)} yanıyor. Kova taşıyan lazım.`, 'warn'); return true;
   },
   /* kurtulan evin isi iki gün sonra temizlenir (oyuncu görmezken) */
@@ -55,7 +55,8 @@ const FireSystems = {
     return null;
   },
   fireOpen(t, b) {
-    const L = this.fireLayout(t, b); if (!L) return false; const S = this._fireS = { f: this.tfire.cur, t, b, L, e: { k: 'fire' }, props: [], ppl: [], who: new Map(), clk: 0, have: 0, n: 0, end: '', nm: this.fireName(t, b), ox: hash2(b.x, b.y, 13), fx: 0, fs: 0 };
+    let L = this.fireLayout(t, b); if (!L && this.tfire.cur.by) for (const d of [120, 90, 60, 40]) { const p = this.frontAt(b, 0, d); if (!L && !this.world.blocked(p[0], p[1], 8) && !this.world.buildingAtPx(p[0], p[1])) L = { src: p, own: 1, ch: [] }; }   // kundaklanan bina zincir kurulamasa da yanar
+    if (!L) return false; const S = this._fireS = { f: this.tfire.cur, t, b, L, e: { k: 'fire' }, props: [], ppl: [], who: new Map(), clk: 0, have: 0, n: 0, end: '', nm: this.fireName(t, b), ox: hash2(b.x, b.y, 13), fx: 0, fs: 0 };
     b.fire = 1; b.shut = true; this.world.buildingDirty(b); const [x, y] = L.src, acts = () => this.fireFillActs();
     if (L.own) { const p = this.cerProp(S, 'trough', x, y, 0); p.label = Tr('Su Teknesi'); p.acts = acts; }
     for (let k = 0; k < 4; k++) { const a = k * 1.9 + 0.7, px = x + Math.cos(a) * 19, py = y + Math.sin(a) * 15; if (!this.world.blocked(px, py, 3)) this.cerProp(S, 'bucket', px, py, k % 2); }

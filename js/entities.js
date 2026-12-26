@@ -330,7 +330,7 @@ class Horse extends Ent {
   }
   update(dt) {
     if (this.dead) return;
-    this.t -= dt;
+    this.t -= dt; if (this.fire && !this.rider) G.blzBeast(this, dt);   // üstü yanıyor (js/blaze.js)
     if ((this.inT = (this.inT || 0) - dt) <= 0) { this.inT = 0.5; this.outdoorCheck(); }
     if (this.rider) { Juice.idle(this, dt, this.spd > 3 || this.rearT > 0); return; }
     const P = G.player;
@@ -435,10 +435,10 @@ class Horse extends Ent {
     }
     return Math.atan2(wp[1] - this.y, wp[0] - this.x);
   }
-  hurt(dmg) {
+  hurt(dmg, by, how) {
     if (this.dead) return;
     this.hp -= dmg;
-    G.parts.burst('blood', this.x, this.y, 5, 30, 0.5, 1.5);
+    if (how !== 'fire') G.parts.burst('blood', this.x, this.y, 5, 30, 0.5, 1.5); else this._how = how;
     if (this.hp <= 0) {
       this.hp = 0; this.dead = true; if (this.owner === 'player' && this.breed === 'nag') G.qEvent('horseDead');   // seni çiftliğe getiren yaşlı kısrak (js/tale.js)
       if (this.load && this.load.length) G.dropHorseLoad(this);
@@ -638,6 +638,8 @@ class Player extends Ent {
     this.aiming = this.rsAim = this.deadeye = false;
     this.reloadT = this.draw_ = 0;
   }
+  /* silah elinde mi: dinamit, molotof ve meşale çantadaki eşyadır */
+  owns(id) { const W = WEAPONS[id]; return !!W && (W.item ? this.has(W.item) : this.weapons.has(id)); }
   equipWeapon(id) {
     this.heldTool = null;
     this.weapon = id;
@@ -696,14 +698,15 @@ class Player extends Ent {
   hurt(dmg, src, silent, by, weapon) {
     if (G.state !== 'play' || this.hp <= 0) return;
     // zehir içten içe tüketir: kan fışkırmaz, ekran sarsılmaz, ata da geçmez (görüntüsü poisonFx'te)
-    const inner = src === 'zehir';
-    if (this.riding && src && src !== 'fall' && !inner && Math.random() < 0.25) { this.riding.hurt(dmg); return; }
+    const inner = src === 'zehir', hot = src === 'yangin';   // alev: kan yok, sarsıntı yok, kızaran ekran (js/fx.js heat)
+    if (this.riding && src && src !== 'fall' && !inner && !hot && Math.random() < 0.25) { this.riding.hurt(dmg); return; }
     if (G.godMode) return;
     if (this.painT > 0) dmg *= 0.6;   // laudanum: acıyı uyuşturur
     G.logHurt(src, Math.min(dmg, this.hp), by, weapon);
-    if (by) this.hitT = G.t;   // birinin saldırısı (faytondaki yolculuk durur)
+    if (by && !hot) this.hitT = G.t;   // birinin saldırısı (faytondaki yolculuk durur)
     this.hp -= dmg;
-    if (!inner) {
+    if (hot) { this.hurtT = 0.2; G.fx.flash = Math.min(0.22, G.fx.flash + dmg / 60); }
+    else if (!inner) {
       this.hurtT = 0.4;
       if (by && by.x !== undefined && this.hp > 0) Juice.flinch(this, Math.atan2(this.y - by.y, this.x - by.x), dmg / 25, by.state === 'fightFist' ? 'fist' : '');   // isabet tepkisi
       G.fx.flash = Math.min(0.6, G.fx.flash + dmg / 40);
@@ -787,7 +790,8 @@ class Player extends Ent {
       w.wq = Juice.actQ({ k:'scoop', t:K.elapsed, dur:K.duration }) * (1 - (K.release || 0)); w.wt = K.elapsed; w.wash = true;   // yüzerken: iki el yüzde (js/view3d.js)
     }
     else if (K.duration) o.st.ground = GroundMotion.sample(K.k,dist(this.x,this.y,K.x,K.y),K.elapsed,K.duration,K.release);
-    o.st.low = K.k === 'pray' ? (K.low || (K.low = { k: 'bow', t: 0, v: 1 })) : null;   // mezar başında tek diz
+    o.st.low = K.k === 'pray' ? (K.low || (K.low = { k: 'bow', t: 0, v: 1 })) : K.k === 'roll' || K.k === 'light' || K.k === 'lightlow' ? (K.low || (K.low = { k: K.k, t: 0, v: 0 })) : null;   // mezar başında tek diz; yanarken yerde
+    if (K.low && K.low.k === K.k) K.low.t = K.t;
     o.st.kneel = K.k; o.st.kneelT = K.t; o.st.kneelQ = K.k === 'loot' ? Math.min(1, K.t / ActorMotion.lootDuration) : K.k === 'mouth' ? Math.abs(Math.sin(K.t * Math.PI * 1.4)) : 0;
     return o;
   }
@@ -1257,7 +1261,7 @@ class Player extends Ent {
       if ((I.pressed('melee') || (I.pressed('fire') && !this.riding)) && this.meleeCd <= 0) {
         this.melee();
         // yumrukla dövüşüyor ama heybesinde silah var: çark hatırlatılır
-        if (I.pressed('fire') && [...this.weapons].some(w => !WEAPONS[w].melee)) UI.coachWheel();
+        if (I.pressed('fire') && [...this.weapons].some(w => !WEAPONS[w].melee && !WEAPONS[w].item)) UI.coachWheel();
       }
       return;
     }
@@ -1267,7 +1271,7 @@ class Player extends Ent {
     }
     if (I.pressed('melee') && this.meleeCd <= 0 && !this.riding) { this.melee(true); return; }
     if (Wp.throw) {
-      if (I.pressed('fire') && this.fireCd <= 0) this.throwDynamite();
+      if (I.pressed('fire') && this.fireCd <= 0) { if (this.weapon === 'molotov') G.molotovFire(this); else this.throwDynamite(); }
       return;
     }
     if (this.weapon === 'bow') {
@@ -1383,7 +1387,7 @@ class Player extends Ent {
     const d = Math.min(this.aimDist, 140), a = this.aimAng;
     G.projs.push({ type: 'dynamite', x: this.x, y: this.y, sx: this.x, sy: this.y, tx: this.x + Math.cos(a) * d, ty: this.y + Math.sin(a) * d, t: 0, dur: 0.8, fuse: 2.4, wait: 0.11, owner: this });
     this.swing = 1;   // kol arkadan öne savrulur; çubuk elden kolun önüne gelince çıkar (wait)
-    this.tossAt = G.t;
+    this.tossAt = G.t; this.tossId = 'dynamite';
     Audio_.play('swing', { vol: 0.9, rate: 0.85 });
     if (!this.has('dynamite')) { this.weapon = 'fists'; }
   }
@@ -1477,9 +1481,10 @@ class Player extends Ent {
       if (e.hurt) e.hurt(dmg, 'player', this.weapon === 'knife' && !bash ? 'knife' : this.weapon === 'fists' && !bash ? 'fist' : 'melee');
       if (e.kind === 'npc' && !e.dead) Juice.flinch(e, ang, bash ? 1.1 : 0.9, 'fist');
       e.x += Math.cos(ang) * 5; e.y += Math.sin(ang) * 5;
-      hitAny = true;
+      hitAny = e;
       break;
     }
+    if (this.weapon === 'torch' && !bash) G.torchHit(this, hitAny, ang);   // js/firetools.js
     Audio_.play('swing', { rate: this.weapon === 'knife' && !bash ? 1.25 : 1 });   // kol savuruşu: kol animasyonu kadar
     if (hitAny) { if (!Audio_.play(this.weapon === 'knife' && !bash ? 'hit_flesh' : 'punch')) Audio_.thud(0.5); G.fx.shake = 2; G.skillXp('strength', 1); }
     this.sta = Math.max(0, this.sta - 5);
@@ -1543,7 +1548,7 @@ class Player extends Ent {
   aimKind() {
     const w = this.W;
     if (!w) return null;
-    if (w.melee) return this.weapon === 'knife' ? 'knife' : 'fists';
+    if (w.melee) return this.weapon === 'knife' || this.weapon === 'torch' ? 'knife' : 'fists';
     if (w.throw) return 'throw';
     if (w.lasso) return this.rope ? null : 'lasso';   // ipte biri varken ilmek dönmez
     return w.kind;
@@ -1595,7 +1600,7 @@ class Animal extends Ent {
     if (this.tale === 'silas' || this.tale === 'edith') return;   // hikâyenin yaşlı adamı ve kadını vurulamaz (js/tale.js)
     this.hp -= dmg;
     if (by === 'player') this.hits = (this.hits || 0) + 1;
-    G.parts.burst('blood', this.x, this.y, 3 + dmg / 15, 35, 0.5, 1.4);
+    if (how !== 'fire') G.parts.burst('blood', this.x, this.y, 3 + dmg / 15, 35, 0.5, 1.4); else this._how = how;
     if (this.def.shape === 'bird') G.parts.burst('feather', this.x, this.y, 5, 30, 1, 1, this.def.col);
     const src = this.hurtBy; this.hurtBy = null;   // vuran ya da ısıran (oyuncu değilse: NPC ya da yırtıcı, js/npcfeud.js)
     if (this.hp <= 0) {
@@ -1660,6 +1665,7 @@ class Animal extends Ent {
   update(dt) {
     if (this.dead) { this.parade = null; this.deadT += dt; return; }
     if (this.bound) { this.parade = null; this.boundUpdate(dt); return; }
+    if (this.fire) G.blzBeast(this, dt);   // üstü yanıyor: gözü dönmüş kaçar (js/blaze.js)
     const P = G.player, d = this.def;
     const pd = dist(this.x, this.y, P.x, P.y);
     this.t -= dt; this.atkCd -= dt; this.railT = (this.railT || 0) - dt;
@@ -1832,7 +1838,7 @@ class NPC extends Ent {
     if (by === 'player' && this.state === 'surrender') G.shotSurrendered(this);   // teslim olanı vurmak onurdan götürür (js/npcmorale.js)
     this.hp -= dmg;
     if (how !== 'drown') this.hitAt = G.t;   // vuruldu: fark etmemişse atışın geldiği yöne alarm (js/npcsense.js)
-    if (how !== 'drown') G.parts.burst('blood', this.x, this.y, 3 + Math.min(dmg, 200) / 12, 35, 0.6, 1.4);
+    if (how !== 'drown' && how !== 'fire') G.parts.burst('blood', this.x, this.y, 3 + Math.min(dmg, 200) / 12, 35, 0.6, 1.4);
     const src = this.hurtBy; this.hurtBy = null;   // vuran ya da ısıran (oyuncu değilse, js/npcfeud.js)
     if (by === 'player' && this.feud) this.feud.player = true;
     if (by !== 'player' && this.hp > 0 && src) G.feudHurt(this, src);   // başka bir NPC ya da yırtıcı: kaçar ya da karşılık verir
@@ -1847,7 +1853,7 @@ class NPC extends Ent {
       }
       if (this.isLaw) this.hostile = true;
       if (this.role === 'bandit' || this.role === 'target') this.hostile = true;
-      if (!this.hostile && this.hp > 0 && !this.bound && !fair && !(this.nc && this.nc.r === 'crim')) { this.state = this.witness ? 'report' : 'flee'; this.t = 10; this.say(pick(LINES.flee)); }
+      if (!this.hostile && this.hp > 0 && !this.bound && !fair && !(this.nc && this.nc.r === 'crim') && !(how === 'fire' && this.state === 'flee')) { this.state = this.witness ? 'report' : 'flee'; this.t = 10; this.say(pick(LINES.flee)); }
     }
     if (this.mounted && (dmg > 25 || this.hp <= 0)) {
       const ha = this.hAng === undefined ? this.ang : this.hAng, hp = G.horseFree(this.x, this.y, ha) ? [this.x, this.y] : G.horseDrop(this.x, this.y, ha);
@@ -1962,6 +1968,7 @@ class NPC extends Ent {
     if (this.hop) { if (this.dead || this.bound) this.hop = null; else { Juice.hopTick(this, dt); return; } }   // ata biniyor ya da iniyor
     if (this.dead) { this.deadT = (this.deadT || 0) + dt; this.waterTick(dt); return; }
     if (this.bound) { this.boundUpdate(dt); if (!this.dead) this.waterTick(dt); return; }
+    if (this.fire && G.blzNpc(this, dt)) return;   // üstü yanıyor (js/blaze.js)
     if (this.hide) { if (this.job) G.jobUpdate(this, dt); else if (this.nc) G.ncNpc(this, dt, 999); return; }   // dükkânın içinde (sandık taşıyor), soyduğu evde (js/npccrime.js)
     if (this.jail) { G.animTick(this, dt); if (!Reflex.held(this, dt)) G.jailNpc(this, dt, dist(this.x, this.y, G.player.x, G.player.y)); return; }   // hücrede (js/jail.js)
     if (G.floorHid(this)) { this.mv = 0; return; }   // oyuncu otelin üst katındayken alt kattakiler bekler
@@ -2207,6 +2214,7 @@ class NPC extends Ent {
     const reloading = this.reloadT > 0;
     // siper (js/npccombat.js): yaya NPC görürken (ya da siperdeyken yerini bilirken) bir engelin ardına geçer, yana çıkıp
     // ateş eder. Koruma hedefinde ve atlıyken yok
+    if (!this.mounted && !this.foe && (this.molA || this.molo !== 0) && G.npcMolotov(this, dt, P, pd)) return;   // js/firetools.js
     if (!this.mounted && !this.foe && (this.sees || this.cov) && G.coverStep(this, dt, T, P, W)) return;
     if (!this.sees) {
       // görmüyor: son bilinen yere yol bularak gider (kapının önü, kayanın ya da uçurumun ardı); yüzü yürüdüğü yöne,

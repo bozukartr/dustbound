@@ -289,7 +289,7 @@ const SaveMove = {
       return r;
     };
     d.robbed = keys(d.robbed); d.chestsOpened = keys(d.chestsOpened, true); d.graves = keys(d.graves, true); d.depths = keys(d.depths, true);
-    if (!same) { d.harvested = []; d.searched = []; d.woodlots = []; }
+    if (!same) { d.harvested = []; d.searched = []; d.woodlots = []; d.burnt = []; }
     if (d.hotelRent) { d.hotelRent.b = id(d.hotelRent.b); if (d.hotelRent.b === null) d.hotelRent = null; }
     if (d.estate && d.estate.estate) { const E = d.estate.estate, b = W.buildings[id(E.bid)]; const q = b && b.type === 'mansion' ? b : W.buildings.find(x => x.type === 'mansion'); if (q) E.bid = q.id; else d.estate.estate = null; }
     if (d.skiff) d.skiff.port = id(d.skiff.port);

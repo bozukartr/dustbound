@@ -12,9 +12,9 @@
    ========================================================== */
 
 const NPC_KEYS = ['mourning', 'ang', 'hp', 'maxHp', 'hostile', 'weapon', 'money', 'looted', 'state', 't', 'home', 'town', 'keepTown', 'poi', 'keepPoi', 'camp', 'romId',
-  'mounted', 'hAng', 'dead', 'deadT', 'tieT', 'downT', 'assaulted', 'evidence', 'child', 'kk', 'carry2', 'goHome', 'target', 'pi', 'pdir', 'aggro', 'robbed', 'greetDay', 'bribeTried', 'silenced', 'mag', 'spare'];
-const ANIMAL_KEYS = ['ang', 'hp', 'maxHp', 'dead', 'deadT', 'skinned', 'male', 'look', 'state', 't', 'home', 'poi', 'town', 'keepTown', 'tieT', 'tame', 'legend'];
-const HORSE_KEYS = ['ang', 'hp', 'dead', 'saddle', 'hitch', 'town', 'state', 'bond', 'owner'];
+  'mounted', 'hAng', 'dead', 'deadT', 'tieT', 'downT', 'assaulted', 'evidence', 'child', 'kk', 'carry2', 'goHome', 'target', 'pi', 'pdir', 'aggro', 'robbed', 'greetDay', 'bribeTried', 'silenced', 'mag', 'spare', 'char'];
+const ANIMAL_KEYS = ['ang', 'hp', 'maxHp', 'dead', 'deadT', 'skinned', 'male', 'look', 'state', 't', 'home', 'poi', 'town', 'keepTown', 'tieT', 'tame', 'legend', 'char'];
+const HORSE_KEYS = ['ang', 'hp', 'dead', 'saddle', 'hitch', 'town', 'state', 'bond', 'owner', 'char'];
 const WAGON_KEYS = ['ang', 'bx', 'by', 'bang', 'pi', 'dir', 'stage', 'max', 'cargo', 'body', 'hc', 'owner', 'route', 'ri', 'leg', 'parkT', 'exitPt', 'hp', 'name', 'motor', 'def'];
 /* Yüklemede güvenli hâle çevrilen anlık durumlar (kovalama, rapor, kementte...) */
 const SAFE_STATE = { flee: 'idle', report: 'idle', robbed: 'idle', robbing: 'idle', cower: 'idle', fightFist: 'idle', lassoed: 'tied', walk: 'idle', attack: 'idle', come: 'idle', hurt: 'hurt' };

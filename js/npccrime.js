@@ -14,13 +14,13 @@
    ========================================================== */
 const NC = {
   R: 1000,          // sahnenin oynandığı uzaklık (oyuncudan, px)
-  NIGHT: { burgle: 0.30, horse: 0.13, rob: 0.16, murder: 0.07 }, DAY: { pick: 0.26 },   // kasaba başına olasılık (gece, gün)
+  NIGHT: { burgle: 0.30, horse: 0.13, rob: 0.16, murder: 0.07, arson: 0.045 }, DAY: { pick: 0.26 },   // kasaba başına olasılık (gece, gün)
   SNEAK: 34, WALK: 44, RUN: 70, COP: 77, RIDE: 118,
-  PAY: { pick: 1.5, burgle: 4, horse: 6, rob: 6, murder: 12 },                 // ihbar ya da teslim karşılığı ($)
-  BRAVE: { pick: 0.05, burgle: 0.12, horse: 0.1, rob: 0.42, murder: 0.55 },  // köşeye sıkışınca silaha davranma
+  PAY: { pick: 1.5, burgle: 4, horse: 6, rob: 6, murder: 12, arson: 9 },                 // ihbar ya da teslim karşılığı ($)
+  BRAVE: { pick: 0.05, burgle: 0.12, horse: 0.1, rob: 0.42, murder: 0.55, arson: 0.25 },  // köşeye sıkışınca silaha davranma
   LONG: 1.6, WANT: 2 * 1440,   // WANT: suçu bilinen kişinin aranan sayıldığı süre (dk)
 };
-const NC_HOT = new Set(['pick', 'smash', 'out', 'sack', 'swipe', 'mount', 'ride', 'demand', 'scrap', 'chase', 'flee', 'kill', 'watch', 'purse', 'haul', 'dump', 'bury', 'lift']);   // görenin suç sayacağı anlar
+const NC_HOT = new Set(['pick', 'smash', 'out', 'sack', 'swipe', 'mount', 'ride', 'demand', 'scrap', 'chase', 'flee', 'kill', 'watch', 'purse', 'haul', 'dump', 'bury', 'lift', 'kindle']);   // görenin suç sayacağı anlar
 
 const CrimeSystems = {
   ncNew() { return { d: {}, w: [], b: [], s: null, n: 0, k: [] }; },   // k: susan ya da bildiğini satan görenler (js/crimemind.js)
@@ -80,7 +80,7 @@ const CrimeSystems = {
   },
   ncName(t, k) {   // zarar gören: ev ya da dükkân, kişi
     if (k === 'burgle') { const b = pick(t.buildings.filter(q => q.enter && !q.shut && this.ncCanRob(q))); return b ? this.ncPlace(t, b) : t.n; }
-    if (k === 'horse') return ''; return randomName(chance(0.6) ? 'm' : 'f');
+    if (k === 'horse') return ''; if (k === 'arson') { const b = pick(t.buildings.filter(q => this.blzCanB(q) && (q.type === 'house' || q.type === 'barn'))); return b ? this.ncPlace(t, b) : t.n; } return randomName(chance(0.6) ? 'm' : 'f');
   },
   ncPlace(t, b) { if (b.type !== 'house') return Tr(b.def.n); const r = this.residents(t).find(q => q.home === b && !q.dead && !OCCS[q.occ].kid); return r ? Tr`${r.name} evi` : Tr(b.def.n); },
   ncCanRob(b) { return (b.type === 'house' || (b.def.shop && b.type !== 'market' && b.type !== 'gunsmith')) && b.home === undefined && !b.owned && !this.bizOf(b) && b.type !== 'sheriff'; },
@@ -94,6 +94,9 @@ const CrimeSystems = {
       const L = t.buildings.filter(b => b.enter && !b.shut && this.ncCanRob(b) && b !== this.insideB && (b.type === 'house' || !this.isOpen(b)) && !b.facing && dist2(b.door.x, b.door.y, P.x, P.y) > 70 * 70).sort((a, b) => Math.abs(dist(a.door.x, a.door.y, P.x, P.y) - 220) - Math.abs(dist(b.door.x, b.door.y, P.x, P.y) - 220));
       const near = L.filter(b => dist2(b.door.x, b.door.y, P.x, P.y) < 620 * 620); C.b = opt.b && L.includes(opt.b) ? opt.b : L.length ? this.wilHouse(t, opt.who && opt.who.res, near.length > 2 ? near : L.slice(0, 5)) : null; if (!C.b) return null; C.v = null; C.pl8 = this.ncPlace(t, C.b);
     } else if (k === 'horse') { C.h = pick(this.ents.filter(h => h.kind === 'horse' && h.hitch && h.owner === 'npc' && !h.rider && !h.dead && !h.remove && !h.fav && h.town === t.id)); if (!C.h) return null; }
+    else if (k === 'arson') {   // kundakçı: gözden uzak bir ev ya da ambar (js/firetools.js igniteB)
+      if (this.tfire.cur || this._fireS || this.blzRain(P.x, P.y) > 0.2) return null; const L = t.buildings.filter(b => (b.type === 'house' || b.type === 'barn') && !b.facing && this.blzCanB(b) && b !== this.insideB && dist2(b.door.x, b.door.y, P.x, P.y) > 90 * 90 && dist2(b.door.x, b.door.y, P.x, P.y) < 900 * 900); while (L.length && !C.b) { const b = L.splice(Math.floor(Math.random() * L.length), 1)[0]; if (this.fireLayout(t, b)) C.b = b; } if (!C.b) return null; this.ncKindle(C);
+    }
     const w = opt.who || this.ncWho(t, k, true); let e = null;
     if (w.res) { const r = w.res; if (r.ent && !r.ent.remove) e = r.ent; else { r.inside = r.home; r.until = 0; this.spawnResident(r, { act: 'stroll' }); e = r.ent; } if (C.b && C.b === r.home) return null; }
     if (!e) {
@@ -101,9 +104,12 @@ const CrimeSystems = {
       e = new NPC(at[0], at[1], 'town', { look: w.lk, name: w.nm, money: rnd(0.2, 2) }); e.town = t.id; e.keepTown = true; e.home = { x: at[0], y: at[1], r: 60 }; this.addEnt(e); C.alien = at;
     }
     if (k === 'rob' || k === 'murder' || k === 'pick') { C.v = this.ncVictim(t, k, e, w.res); if (!C.v) { if (C.alien) e.remove = true; return null; } C.vn = C.v === P ? P.name : C.v.name; if (C.v !== P) C.v.nc = { r: 'vic', C, st: 'free' }; }
+    if (k === 'arson' && w.res) { const v = this.wilWoe(w.res), f = v && v.who && this.wilWho(w.res, v.who); if (f && f.home && f.home !== w.res.home && !f.home.facing && this.blzCanB(f.home) && this.fireLayout(t, f.home)) { C.b = f.home; this.ncKindle(C); } }   // kini olan, kin tuttuğunun evini yakar
     this.wil(e); C.e = e; C.who = w; C.look = e.look; C.nm = e.name; C.hp = e.hp; C.why = w.res ? this.wilWoe(w.res) : null; e.wl = null; e.nc = { r: 'crim', C }; e.anim = null; e.talk = null; e.goal = null; e.nav = null; e.carry2 = null; e.weapon = k === 'rob' || k === 'murder' ? 'cattleman' : null; if (e.state !== 'idle') e.state = 'idle';
     return this._ncS = C;
   },
+  // duvarın dibi: kapının bir yanı
+  ncKindle(C) { const b = C.b, W = this.world; C.pl8 = this.ncPlace(C.t, b); C.at = [b.door.x, b.door.y + 5]; for (const d of [18, -18, 26, -26, 12, -12]) { const x = b.door.x + d; if (x > b.x * TS + 4 && x < (b.x + b.w) * TS - 4 && !W.blocked(x, b.door.y + 5, 4)) { C.at = [x, b.door.y + 5]; return; } } },
   /* Kasabanın kenarında, ekranın dışında boş bir yer (yabancı buradan girer, kaçan buraya koşar) */
   ncEdge(t, from) {
     const P = this.player, L = (t.gates || []).map(g => [g.x * TS + 8, g.y * TS + 8]).filter(p => !this.world.blocked(p[0], p[1], 5)); if (!L.length) return null;
@@ -180,20 +186,24 @@ const CrimeSystems = {
     const sneak = () => { e.act3 = NC_POSE.sneak; };
     switch (C.st) {
       case 'go': {
-        const tg = C.b ? [C.b.door.x, C.b.door.y + 5] : C.h ? this.ncFlank(C) : [C.v.x, C.v.y], d = dist(e.x, e.y, tg[0], tg[1]);
+        const tg = C.at ? C.at : C.b ? [C.b.door.x, C.b.door.y + 5] : C.h ? this.ncFlank(C) : [C.v.x, C.v.y], d = dist(e.x, e.y, tg[0], tg[1]);
         if (C.v && C.v !== P && (C.v.dead || C.v.hide || this.world.indoorPx(C.v.x, C.v.y))) return this.cmGone(C);
         if (C.v === P && (P.riding || this.insideB || P.hp <= 0)) { this.ncEnd(C, 'off'); return true; }
         if (d < 150 && C.k !== 'pick' && !C.chat) { this.ncMask(C, true); sneak(); } if ((C.k === 'murder' || C.k === 'rob') && C.v !== P && !C.chat && !C.rush && this.cmHear(C, d, dt)) return true;
         const near = C.b ? 6 : C.h ? 5 : C.k === 'rob' ? 26 : C.k === 'murder' ? 13 : 11;
         const r = go(tg[0], tg[1], C.rush ? NC.RUN + 6 : d < 150 ? (C.k === 'pick' ? 48 : NC.SNEAK) : NC.WALK + (C.v ? 10 : 0), near, C.v || null);
-        if (r === 'fail' || C.tm > 75) { if (C.v && C.v !== P) return this.cmGone(C); if (C.b && !C.far) { C.far = 1; const b = this.cmOther(C); if (b) { C.b = b; C.pl8 = this.ncPlace(C.t, b); this.ncGo(C, 'go'); return true; } } this.ncEnd(C, 'off'); return true; }
+        if (r === 'fail' || C.tm > 75) { if (C.v && C.v !== P) return this.cmGone(C); if (C.b && !C.at && !C.far) { C.far = 1; const b = this.cmOther(C); if (b) { C.b = b; C.pl8 = this.ncPlace(C.t, b); this.ncGo(C, 'go'); return true; } } this.ncEnd(C, 'off'); return true; }
         if (r === 'arrived' || d < near + 2) this.ncGo(C, C.b || C.h ? 'look' : C.k === 'rob' ? 'demand' : C.k === 'murder' ? 'kill' : 'lift');
         return true;
       }
       case 'look': {
         sneak(); const to = C.b ? -Math.PI / 2 : Math.atan2(C.h.y - e.y, C.h.x - e.x); e.mv = 0; e.ang = turnTo(e.ang, to + Math.PI + Math.sin(C.tm * 2.1) * 1.5, dt * 5);
         if (C.tm < 2.8) return true;
-        const w = C.pal || C.bold ? null : this.ncWatched(C); return w ? this.cmSeen(C, w, pd) : this.cmDoor(C);
+        const w = C.pal || C.bold ? null : this.ncWatched(C); if (w) return this.cmSeen(C, w, pd); if (C.k !== 'arson') return this.cmDoor(C); this.ncGo(C, 'kindle'); return true;
+      }
+      case 'kindle': {   // meşaleyi yakar, duvara tutar
+        e.mv = 0; e.act3 = NC_POSE.torch; e.ang = turnTo(e.ang, -Math.PI / 2, dt * 7); if (!e.prop3) this.propSet(e, 'torch', 0); if (!e.prop3.lit && C.tm > 1.1) { this.propSet(e, 'torch', 1); this.blzFlare(e.x, e.y, 0.5); } if (C.tm < 3.6) return true;
+        if (!this.igniteB(C.b, e)) { this.propSet(e, null); this.ncEnd(C, 'off'); return true; } C.did = 1; e.say(pick([Tr('Şimdi ödeştik.'), Tr('Yan bakalım.'), Tr('Sabaha kül olur.')]), 2.2); this.propSet(e, null); this.ncGo(C, 'flee'); C.run = 1; return true;
       }
       case 'lure': {   // kinli olduğu kişinin kapısını çalar
         const b = C.lb, x = b.door.x, y = b.door.y + 5; if (!C.lk) { sneak(); const r = go(x, y, NC.WALK, 6); if (r === 'fail' || C.tm > 40) { this.ncEnd(C, 'off'); return true; } if (r !== 'arrived') return true; C.lk = 1; C.tm = 0; this.ncMask(C, false); Audio_.play('door_knock', { x: e.x, y: e.y }); return true; }
@@ -387,7 +397,7 @@ const CrimeSystems = {
   ncWitness(C, o, sure) {
     if (!sure && o.res) { const w = this.cmWitness(C, o); if (w && (w.k === 'hush' || w.k === 'sell')) { C.wit += w.k === 'sell' ? 0.5 : 0.25; (C.mum || (C.mum = new Set())).add(o); this.cmSecret(C, o, w.k === 'sell'); if (dist2(o.x, o.y, C.e.x, C.e.y) < 200 * 200) { o.state = 'flee'; o.t = 4; o.threat = C.e; } return; } if (w && w.k === 'stop') { C.wit++; o.nc = { r: 'cop', C, t: 26, civ: 1 }; o.goal = null; o.nav = null; o.anim = null; o.state = 'idle'; o.say(pick([Tr('Hey! Bırak onu!'), Tr('Dur orada, serseri!'), Tr('Benim kasabamda olmaz!')]), 2.6); this.cmFace(C, o); return; } }
     C.wit++; o.nc = { r: 'wit', C, t: 45, tt: 0 }; o.goal = null; o.nav = null; o.anim = null; if (o.state === 'sit' || o.state === 'walk') o.state = 'idle';
-    o.say({ burgle: pick([Tr('Hırsız var!'), Tr('Hey! Orası senin evin değil!')]), horse: pick([Tr('Atı çalıyorlar!'), Tr('Durdurun şu atlıyı!')]), rob: pick([Tr('Soygun var!'), Tr('Şerif! Şerif!')]), murder: pick([Tr('Cinayet! Yardım edin!'), Tr('Onu öldürdü! Gördüm!')]), pick: pick([Tr('Yankesici! Tutun!'), Tr('Keseyi aldı! Koşuyor!')]) }[C.k], 2.8); this.ncShout(C, o);
+    o.say({ burgle: pick([Tr('Hırsız var!'), Tr('Hey! Orası senin evin değil!')]), horse: pick([Tr('Atı çalıyorlar!'), Tr('Durdurun şu atlıyı!')]), rob: pick([Tr('Soygun var!'), Tr('Şerif! Şerif!')]), murder: pick([Tr('Cinayet! Yardım edin!'), Tr('Onu öldürdü! Gördüm!')]), arson: pick([Tr('Kundakçı! Evi yakıyor!'), Tr('Ateş! Durdurun onu!')]), pick: pick([Tr('Yankesici! Tutun!'), Tr('Keseyi aldı! Koşuyor!')]) }[C.k], 2.8); this.ncShout(C, o);
   },
   /* Bağırışı duyan kanun adamı koşar gelir */
   cmFace(C, o) { const e = C.e; if (e.hide || C.st === 'held' || C.st === 'march' || C.st === 'fight' || C.st === 'scrap' || C.st === 'flee' || C.st === 'ride') return; const W = this.wil(e), k = this.cmThink(C, 'stopped', [{ k: 'flee', v: 0.6, p: 0.65, c: 0.25, why: 'kaçar' }, { k: 'stand', v: 0.6, p: 0.15 + W.nerve * 0.5, c: 0.4, b: W.temper * 0.12, why: 'karşı durur' }]); if (C.v && C.v !== this.player && C.v.nc && C.v !== o) { C.v.nc.st = 'run'; C.v.nc.t = 5; C.v.anim = null; } if (k && k.k === 'stand') C.stand = o; this.ncGo(C, 'flee'); C.run = 1; },
@@ -403,7 +413,7 @@ const CrimeSystems = {
     if ((q.t -= dt) <= 0) { o.nc = null; return false; } q.tt -= dt; if (q.tt <= 0) { q.tt = 1.5; q.tg = this.reportTarget(o); }
     const g = q.tg; if (!g || (C.alarm && q.t < 40)) { o.nc = null; o.state = 'flee'; o.t = 5; o.threat = C.e; return false; }
     const x = g.door ? g.door.x : g.x, y = g.door ? g.door.y + 4 : g.y, near = g.door ? 9 : 22, r = this.navGo(o, x, y, dt, 64, { near, ignore: g.door ? null : g });
-    if (r === 'arrived' || dist2(o.x, o.y, x, y) < (near + 4) ** 2) { o.say({ burgle: Tr`Şerif! ${C.pl8} soyuluyor!`, horse: Tr('Bir at çaldılar! Şu yana sürdü!'), rob: Tr('Silahlı biri yol kesiyor!'), murder: Tr('Birini öldürdü! Koşun!'), pick: Tr('Şu koşan! Hırsız o!') }[C.k], 3); o.nc = null; const cop = g.kind === 'npc' ? g : this.ncCops(C, x, y, 900)[0]; if (cop) this.ncAlarm(C, cop); o.state = 'idle'; o.t = 3; }
+    if (r === 'arrived' || dist2(o.x, o.y, x, y) < (near + 4) ** 2) { o.say({ burgle: Tr`Şerif! ${C.pl8} soyuluyor!`, horse: Tr('Bir at çaldılar! Şu yana sürdü!'), rob: Tr('Silahlı biri yol kesiyor!'), murder: Tr('Birini öldürdü! Koşun!'), arson: Tr`Şerif! ${C.pl8} yakılıyor!`, pick: Tr('Şu koşan! Hırsız o!') }[C.k], 3); o.nc = null; const cop = g.kind === 'npc' ? g : this.ncCops(C, x, y, 900)[0]; if (cop) this.ncAlarm(C, cop); o.state = 'idle'; o.t = 3; }
     return true;
   },
   ncCops(C, x, y, r) { return this.ents.filter(o => o.kind === 'npc' && o.isLaw && !o.dead && !o.remove && !o.hide && !o.bound && !o.hostile && !o.work && !o.post && !o.nc && !o.feud && !o.guard && dist2(o.x, o.y, x, y) < r * r).sort((a, b) => dist2(a.x, a.y, x, y) - dist2(b.x, b.y, x, y)); },
@@ -535,6 +545,7 @@ const CrimeSystems = {
 };
 /* Duruşlar (js/view3d.js act3) */
 const NC_POSE = {
+  torch(p, root, t) { p[2] = [0, 0.1, (p[2] ? p[2][2] : 0) - 0.12]; p[3] = [0, Math.sin(t * 2.3) * 0.5, 0.05]; p[6] = [-0.12, 0, 1.15 + Math.sin(t * 2) * 0.04]; p[7] = [0, 0, 0.4]; p[4] = [0.2, 0, 0.3]; p[5] = [0, 0, 0.6]; },
   sneak(p, root, t) { const k = 0.34; p[2] = [0, 0, (p[2] ? p[2][2] : 0) - k]; p[3] = [0, Math.sin(t * 1.7) * 0.75, k * 0.8]; p[4] = [0.14, 0, 0.45]; p[5] = [0, 0, 0.9]; p[6] = [-0.14, 0, 0.5]; p[7] = [0, 0, 0.9]; root[13] -= 0.6; },
   kneel(p, root, t) { const K = D3.POSE.kneel(); for (const i in K) p[i] = K[i]; const w = Math.sin(t * 9) * 0.05; p[6] = [-0.16, 0, 1.35 + w]; p[7] = [0, 0, 0.55]; p[4] = [0.16, 0, 1.25 - w]; p[5] = [0, 0, 0.6]; p[3] = [0, Math.sin(t * 0.9) * 0.35, 0.05]; },
 };

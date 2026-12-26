@@ -71,7 +71,7 @@ class Grave extends Ent {
 const GroundworkSystems = {
   /* oyuncunun bulunduğu kat: '' yer seviyesi, yoksa bina, kat ve mahzen düzeyi */
   lampLv(x = this.player.x, y = this.player.y) { const B = this.upB; return B && this.upAt(x, y) ? B.id + ':' + B.floor + ':' + (B.depth ? B.depth.level : 0) : ''; },
-  lampsIn(fn) { if (this._fireS) this.fireLights(fn); for (const e of this.ents) if ((e.kind === 'lamp' ? e.lit : e.glow) && !e.remove && !this.floorHid(e)) fn(e); },
+  lampsIn(fn) { if (this._fireS) this.fireLights(fn); if (this.blzOn) this.blzLights(fn); if (this.toolLit) this.toolLights(fn); for (const e of this.ents) if ((e.kind === 'lamp' ? e.lit : e.glow) && !e.remove && !this.floorHid(e)) fn(e); },
   /* yanında (r içinde) yanan bir fener var mı */
   lampNear(x, y, r = 62) { let hit = false; this.lampsIn(e => { if (dist2(e.x, e.y, x, y) < r * r) hit = true; }); return hit; },
   dropLantern() {

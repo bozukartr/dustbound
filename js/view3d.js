@@ -594,7 +594,7 @@
   }
   function heldEquipment(K, B, P, id, ang, scale, pose) {
     const bow = id === 'bow', arrow = bow && pose.ready && P.ammo.arrow > 0;
-    const lit = id === 'dynamite' && (P.aiming || G.t - (P.tossAt ?? -9) < 0.1);
+    const lit = id === 'dynamite' ? P.aiming || G.t - (P.tossAt ?? -9) < 0.1 : id === 'molotov' ? !!P.wick || G.t - (P.tossAt ?? -9) < 0.1 : id === 'torch' ? !!P.torchOn : id === 'lighter' || id === 'matches' ? P.flick > 0 || !!(P.kneel && P.kneel.low && P.kneel.t > 0.34) : false;
     const key = 'gear|' + id + (lit ? '|lit' : arrow ? '|arrow' : '');
     const mesh = meshFor(key, () => D3.buildEquipment(id,lit,arrow));
     const hand = bow ? M4.xform(B.subarray(80,96),HAND_L) : M4.xform(B.subarray(112,128),HAND_R);
@@ -602,8 +602,14 @@
     const bones = K.bones(); K.next();
     bones.set(base,0);
     if (bow) D3.bowBones(bones,base,M4.xform(B.subarray(112,128),HAND_R),pose.ready,arrow);
-    if (lit) fuse(M4.xform(bones,[1.1,3.2,0]),K.sc);
+    if (lit) { if (id === 'dynamite') fuse(M4.xform(bones,[1.1,3.2,0]),K.sc); else Blaze.torch(P, M4.xform(bones, id === 'torch' ? [0,8.4,0] : id === 'molotov' ? [.5,3.6,0] : [0,1.6,0]), id === 'torch' ? 1 : id === 'molotov' ? .46 : .24, K.sc); }
+    if (P.lightA && P.lightA.t > .24) Blaze.torch(P, M4.xform(B.subarray(80,96),[HAND_L[0]+.3,HAND_L[1]-1.1,HAND_L[2]]), .24, K.sc);
     K.out.push({mesh,bones});
+  }
+  // NPC'nin elindeki meşale ya da molotof (e.prop3, js/firetools.js)
+  function propHand(K, B, e, ang, scale) {
+    const q = e.prop3, tq = q.id === 'torch', bones = K.bones(); K.next(); bones.set(carryFrame(M4.xform(B.subarray(112,128),HAND_R), ang, { yaw: tq ? -.25 : 0, pitch: tq ? -.55 : -.46, roll: 0 }, scale), 0);
+    K.out.push({ mesh: meshFor('gear|' + q.id + (q.lit ? '|lit' : ''), () => D3.buildEquipment(q.id, !!q.lit)), bones }); if (q.lit) Blaze.torch(e, M4.xform(bones, tq ? [0,8.4,0] : [.5,3.6,0]), tq ? 1 : .46, K.sc);
   }
   // yanan fitil: kıvılcım, ince duman, titreyen parıltı (p: yerel konum)
   function fuse(p, sc) {
@@ -1167,7 +1173,10 @@
     // ağı bu karede kurulamayan (meshFor lazy) atların sahipleri: binicileri de bu karede çizilmez (eyersiz binici görünmesin)
     const skipH = S.skipH || (S.skipH = new Set());
     skipH.clear();
+    // yananlar: çizilen modele kömürleşme işlenir, alevin yerleri kemiklerden toplanır (js/blazeview.js)
+    let bE = null, bK = '', bN = 0; const seal = () => { if (bE && out.length > bN) Blaze.mark(bE, bK, out, bN, sc); bE = null; }; Blaze.begin();
     for (const c of S.cap) {
+      seal(); { const q = c.k === 'animal' ? c.a : c.e; if (q && (q.fire || q.char > 0.02) && (c.k === 'animal' || c.k === 'wagon' || c.k === 'car' || c.k === 'h' && (q === P || q.kind === 'npc') || c.k === 'horse' && q.kind === 'horse')) { bE = q; bK = c.k; bN = out.length; } }
       let wx = c.x, wy = c.y, scl = 1, rot = 0;
       if (c.M) { const M = c.M; wx = M.a * c.x + M.c * c.y + M.e + S.x0; wy = M.b * c.x + M.d * c.y + M.f + S.y0; scl = Math.hypot(M.a, M.b) || 1; rot = Math.atan2(M.b, M.a); }
       let X = wx - sc.OX, Z = wy - sc.OZ, ang = (c.ang || 0) + rot;
@@ -1199,8 +1208,9 @@
         if (held === 'lantern') held = null;
         const toss = c.e === P && P.tossAt !== undefined ? t - P.tossAt : 9;   // dinamit atışı (js/models3d.js tossPose)
         if (toss >= 0 && toss < 0.72) { st.toss = toss; st.wk = 'throw'; }
-        if (toss >= 0 && toss < 0.10) held = 'dynamite'; else if (toss < 0.62 && held === 'dynamite') held = null;   // yenisi, kol toparlanınca ele gelir
-        if (held === 'fists' || (st.swing && held !== 'knife' && !(toss < 0.10)) || (held === 'dynamite' && !P.has(held) && !(toss < 0.10)) ||
+        if (c.e && c.e.molA) { const u = c.e.molA.go ? t - c.e.tossAt : -1; st.wk = 'throw'; st.aim = true; st.hasGun = false; if (u >= 0) st.toss = Math.min(0.719, u); }   // molotof atan haydut (js/firetools.js)
+        if (toss >= 0 && toss < 0.10) held = P.tossId || 'dynamite'; else if (toss < 0.62 && WEAPONS[held]?.throw) held = null;   // yenisi, kol toparlanınca ele gelir
+        if (held === 'fists' || (st.swing && held !== 'knife' && held !== 'torch' && !(toss < 0.10)) || (WEAPONS[held]?.item && !P.has(held) && !(toss < 0.10)) ||
             (held === 'lasso' && (P.rope || st.aim || g.projs.some(p =>
               p.owner === P && (p.type === 'lasso' || p.type === 'lassoback'))))) held = null;
         const gun = held && (P.W?.kind === 'pistol' || P.W?.kind === 'long') && held === P.weapon;
@@ -1390,6 +1400,7 @@
             y = ActorMotion.ease(m.seat) * (!m.chair ? -3.45 : st.lift ? st.lift : o === O.STOOL ? 1.8 : o === O.SOFA ? 0.8 : 0);
             pose = POSE.lower(pose, POSE.sit(t, ph, arms), m.seat, m.chair);
           }
+          if (c.e && !low && !m.seat && (c.e.fire || c.e === P && (P.shield || P._sh > 0.1))) Blaze.arms(pose, c.e, ang, t, ph);   // kolları savrulur, yüzünü sıcaktan korur (js/blazeview.js)
           if (rfx) Reflex.body(pose, c.e, ang, { low: m.seat > 0.4 || m.kneel > 0.4 });   // irkilme, vuruş, sendeleme: ayaklar yerinde kalır (js/reflex.js)
           if (st.ground) {
             POSE.ground(pose,st.ground);
@@ -1509,7 +1520,8 @@
           reach(pose, 1, [5.6-4*u,10.8+7.5*u,1.05]);
           reach(pose,-1, [4.4-3*u,10.6+6.5*u,-.45]);
         }
-        const lampMount = lantern && D3.lanternGrip(pose,held,
+        if (c.e === P && P.lightA && held && !lie) { const u = ActorMotion.ease(P.lightA.t / 0.3), q = [pose[4], pose[5]]; reach(pose, -1, P.lightA.k === 'torch' ? [6.4, 16.4, -0.9] : [5.4, 15.0, 0.4]); for (const i of [0, 1]) { const a = q[i] || [0, 0, 0], b = pose[4 + i]; pose[4 + i] = [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)]; } }   // sol eldeki alevle meşaleyi, fitili yakar
+        const lampMount = lantern && !P.lightA && D3.lanternGrip(pose,held,
           !canHold || work || chop || activity || st.reload || st.swing || st.ground || P.rope || g.binoc,
           motion.mv,ck);
         if (actor === P && !lampMount) motion.lamp = null;
@@ -1518,6 +1530,7 @@
         if (lie) root = M4.mul(M4.translate(X + Math.cos(ang) * 13 * scl, 2.6 * scl + fh, Z + Math.sin(ang) * 13 * scl), M4.mul(M4.rotY(-ang), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(scl, scl, scl))));
         else if (seatRoot) root = seatRoot;
         else root = M4.mul(M4.translate(X, y * scl + fh, Z), M4.mul(M4.rotY(-ang), M4.scale(scl, scl, scl)));
+        if (low && low.lay && !lie) root = M4.mul(root, LowPose.layRoot(low, ActorMotion.ease(motion.kneel)));   // yanarken yerde yuvarlanır
         if (c.e && c.e.act3) c.e.act3(pose, root, t, st);   // sinematik oyuncusu: duruş, jest, bakış (js/film.js)
         const B = bones(); skelPose(LIVE_SK, pose, root, B); next();
         // binekte tutunma: el boşsa iki el, bir elde silah ya da fener varsa öbürü dizginde, simitte ya da kürekte kalır
@@ -1542,7 +1555,7 @@
           skelPose(LIVE_SK, pose, root, B);
         }
         if (low && !lie) {
-          if (handsFree) { D3.contactHands(pose, B, low.f === 'chest' ? B.subarray(32, 48) : root, ActorMotion.ease(motion.kneel), null, low.h); skelPose(LIVE_SK, pose, root, B); }
+          if ((handsFree || low.tool) && low.h) { D3.contactHands(pose, B, low.f === 'chest' ? B.subarray(32, 48) : root, ActorMotion.ease(motion.kneel), null, low.h); skelPose(LIVE_SK, pose, root, B); }
           if (low.who && low.who.u < LOW.THROW && motion.low.side === low.who.who) { const h = M4.xform(B.subarray(112, 128), HAND_R); motion.low.D.hand = [h[0] + sc.OX, h[1], h[2] + sc.OZ]; }   // zar bu elden çıkar
           if (low.dice && c.e.low) diceProps(K, low, sc);
         }
@@ -1561,6 +1574,7 @@
         else if (activity && !lie) heldProp(K, B, activity, ang, scl);
         else if (BAND_PROPS[st.anim] && !lie) bandProp(K, B, st.anim, ang, scl, st.animT || 0);
         else if (fishing && !lie) rod3D(K,P,fishing);
+        else if (c.e && c.e.prop3 && !lie) propHand(K, B, c.e, ang, scl);
         else if (held && !lie) {
           if (gun) heldGun(K,B,P,ang,lift,kick);
           else if (held === 'axe') heldAxe(K,B,ang,scl,null,carryPose);
@@ -1701,10 +1715,16 @@
         out.push({ mesh, bones: B });
       }
     }
+    seal();
     otherLoads(K, P);
     Phys.draw(out, meshFor, sc.OX, sc.OZ, S.nearFn || (() => true));
     // havadaki ve yerdeki dinamit: takla atarak uçar, yere değince bir iki sekip yan yatar; fitili kıvılcım saçar
     for (const p of g.projs) {
+      if (p.type === 'molotov' && !(p.wait > 0)) {   // dönerek uçar, bezinin alevi arkasında iz bırakır
+        const f = Math.min(1, p.t / p.dur), a = Math.atan2(p.ty - p.sy, p.tx - p.sx), B = bones(); if (!p.hand) p.hand = p.owner === P && P._hand3D ? [P._hand3D.x, P._hand3D.y, P._hand3D.z] : [p.sx, p.sy, 17];
+        const k = 1 - ActorMotion.ease(f * 3.4), px = p.x + (p.hand[0] - p.x) * k, py = p.y + (p.hand[1] - p.y) * k, ph = p.z + (p.hand[2] - p.z) * k; B.set(M4.mul(M4.translate(px - sc.OX, fz(p.x, p.y) + ph, py - sc.OZ), M4.mul(M4.rotY(-a), M4.rotZ(-0.6 - f * 10.5))), 0); next();
+        out.push({ mesh: meshFor('gear|molotov|lit', () => D3.buildEquipment('molotov', true)), bones: B }); const v = 1 / Math.max(0.1, p.dur); Blaze.hands.push([...M4.xform(B, [0.5, 3.7, 0]), 0.62, (p.tx - p.sx) * v, (p.ty - p.sy) * v]); continue;
+      }
       if (p.type !== 'dynamite' || p.wait > 0) continue;
       const f = Math.min(1, p.t / p.dur), e = p.t - p.dur, hop = e > 0 ? Math.abs(Math.sin(e * 9)) * 5 * Math.exp(-e * 5.5) : 0;
       const h = fz(p.x, p.y) + 1 + (p.z || 0) + 19 * (1 - f) ** 1.6 + hop, a = Math.atan2(p.ty - p.sy, p.tx - p.sx), spin = e > 0 ? -Math.PI / 2 - Math.exp(-e * 6) * Math.sin(e * 14) * 0.8 : -Math.PI / 2 - (1 - f) * 11;
@@ -1715,6 +1735,7 @@
       fuse(M4.xform(B, [1.1, 3.2, 0]), sc);
     }
     if (S.falling || g.woodlots.size) timber(K,g);
+    if (Blaze.TREES.size || g.blz && g.blz.length) Blaze.trees(K, g);   // yanan ağaçlar
     // evi düzenleme (js/homestead.js): elde tutulan eşya imlecin karosunda, yerden biraz yukarıda süzülür
     const HE = g.homeEdit, gh = HE && typeof g.homeEditGhost === 'function' ? g.homeEditGhost() : null;
     if (gh) {
@@ -2514,6 +2535,7 @@
       }
     }
     if (g._fireS) n = Burn.bits(g, BITS, n, O, Q);
+    n = Blaze.bits(g, BITS, n, O, Q);
     n = Phys.pack(BITS, n, O, Q);
     n = beams(g, n, O, Q, env);
     // gece: yakındaki ışık tozu ve dumanı aydınlatır (fener, ateş, far)
@@ -2875,7 +2897,7 @@
       // kement ve kementteki kişiye uzanan ip (ok ve dinamit aşağıda, yükseklikleriyle)
       RP.st.h = 9;
       const PJ = g.projs, keep = PJ.slice();
-      try { g._rope3D = true; g.projs = keep.filter(q => q.type !== 'arrow' && q.type !== 'dynamite'); g.drawProjs(RP.ctx); } finally { g.projs = PJ; g._rope3D = false; }
+      try { g._rope3D = true; g.projs = keep.filter(q => q.type !== 'arrow' && q.type !== 'dynamite' && q.type !== 'molotov'); g.drawProjs(RP.ctx); } finally { g.projs = PJ; g._rope3D = false; }
       RP.st.h = 0;
     } finally { RP.end(); }
     ctx.restore();
@@ -3123,13 +3145,13 @@
           const sp = spread ? spread * d * g.hgSpreadMul(hk) + 2 + pulse * 2.4 : 3;
           marks(col, [[rx - 0.5, ry - 0.5, 1, 1], [rx - sp - 2.5, ry - 0.5, 2, 1], [rx + sp + 0.5, ry - 0.5, 2, 1], [rx - 0.5, ry - sp - 2.5, 1, 2], [rx - 0.5, ry + sp + 0.5, 1, 2]]);
           g.hgMark(X, rx, ry, sp, hk); X.fillStyle = col;
-          if (P.weapon === 'dynamite') {
+          if (P.W && P.W.throw) {
             // dinamit en çok 140 birim atılır: çember düşeceği yerde, zeminde
             base(null); X.globalAlpha = 1;
             const dd = Math.min(P.aimDist, 140), ex = P.x + Math.cos(P.aimAng) * dd, ey = P.y + Math.sin(P.aimAng) * dd;
             X.strokeStyle = 'rgba(255,200,100,0.6)'; X.lineWidth = 1; X.beginPath();
-            for (let k = 0; k <= 24; k++) { const a = k / 24 * TAU2; X[k ? 'lineTo' : 'moveTo'](ex + Math.cos(a) * 20, ey + Math.sin(a) * 20); }
-            X.stroke();
+            for (let k = 0; k <= 24; k++) { const a = k / 24 * TAU2, qx = ex + Math.cos(a) * 20, qy = ey + Math.sin(a) * 20; RP.st.h = fz(qx, qy) + 0.4; X[k ? 'lineTo' : 'moveTo'](qx, qy); }   // araziye oturur
+            RP.st.h = 0; X.stroke();
           }
         } else { X.globalAlpha = far ? 0.35 : 0.5; X.fillRect(rx - 0.5, ry - 0.5, 1, 1); }
         X.globalAlpha = 1;

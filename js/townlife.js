@@ -810,7 +810,7 @@ class Wagon extends Ent {
     }
     ctx.restore();
     // atlar önde, yan yana
-    for (const k of [-1, 1]) Spr.horse(ctx, this.x - s * k * WAGON_TEAM, this.y + c * k * WAGON_TEAM, this.ang, { col: this.hc[k < 0 ? 0 : 1], mane: '#1a1410' }, { phase: this.phase + (k > 0 ? 1.5 : 0), mv: this.mv });
+    if (this.hc) for (const k of [-1, 1]) Spr.horse(ctx, this.x - s * k * WAGON_TEAM, this.y + c * k * WAGON_TEAM, this.ang, { col: this.hc[k < 0 ? 0 : 1], mane: '#1a1410' }, { phase: this.phase + (k > 0 ? 1.5 : 0), mv: this.mv });
     // sürücü önde oturur (oyuncu sürüyorsa oyuncu)
     const st = this.seat, P = G.player;
     if (this.rider === P && !P.mountAnim) { Spr.human(ctx, st.x, st.y, P.aiming || P.rsAim ? P.ang : this.bang, P.lookNow(), { riding: true, aim: P.aiming, wk: P.aimKind(), draw: P.draw_ }); if (P.aiming) Juice.throwOver(ctx, st.x, st.y, P.ang, P.aimKind(), P.swing, P.lookNow().skin); }

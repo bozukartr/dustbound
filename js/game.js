@@ -59,7 +59,7 @@ const G = {
     if (typeof Bubbles !== 'undefined') Bubbles.clear();
     if (typeof AwareMarks !== 'undefined') AwareMarks.clear();
     if (typeof InteractMarks !== 'undefined') InteractMarks.clear();
-    this.woodlots = new Map(); this.treeFall = null; this.rem = []; this._vult = [];
+    this.woodlots = new Map(); this.treeFall = null; this.rem = []; this._vult = []; this.blzNew();
     this.waypoint = null; this.gps = null; if (typeof Nav !== 'undefined') Nav.clear(); this.skiff = null; this.fishing = null; this.camp = null; this.horse = null; this.hideout = null; this.pins = [];
     this.biz = []; this.lotsOwned = []; this.myWagon = null; this.myCar = null; this.haulers = []; this.raids = [];
     this.firm = this.firmInit(); this.heist = null; this.counter = null; this._band = null; this.gBuy = null; this._gt = null; this._bizC = undefined; this._bd = undefined; this._bizIn = null;   // şirket ve dükkânlar (js/bizcore.js, js/bizfirm.js)
@@ -417,11 +417,11 @@ const G = {
       depths: this.depths, below: this.upB?.depth ? { level:this.upB.depth.level, origin:this.upB.depth.origin, litBefore:this.upB.depth.litBefore, lit:!!P.lantern } : null,
       v: SAVE_V, mapId: this.world._mapId, bt: this.world._bt, mapProgress: this.mapProgress, clock: this.clock, pace: this.pace, cal: this.cal || 0, difficulty: this.difficulty, background: this.background,
       profile: this.profile,
-      player: { x: sat ? sat.x0 : P.x, y: sat ? sat.y0 : P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: P.riding ? (P.riding.kind === 'wagon' ? 2 : 1) : 0 },
+      player: { x: sat ? sat.x0 : P.x, y: sat ? sat.y0 : P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, struck: P.struck || 0, torchT: P.torchT || 0, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: P.riding ? (P.riding.kind === 'wagon' ? 2 : 1) : 0 },
       horse: h ? { breed: h.breed, name: h.name, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead, shod: h.shod } : null,
       weather: this.weather, loads: [this.heatLoad || 0, this.coldLoad || 0], law: this.law, honor: this.honor, bank: this.bank, scars: this.scars, stats: this.stats, skills: this.skills, achieved: this.achieved,
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
-      woodlots: [...this.woodlots], rem: this.saveRem(),
+      woodlots: [...this.woodlots], burnt: this.blzSave(), rem: this.saveRem(),
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, memorials: this.memorials, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
       sight: 1, opened: this.opened, hsale: this.saveHsale(), skiff: this.skiff, tale: this.saveTale(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, bathRent: this.bathRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, kin: this.kin, tfire: this.tfire, may: this.may, rum: this.rum, jail: this.jail, ncr: this.ncr, cmp: this.cmpSave(), fav: this.fav, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
@@ -580,6 +580,7 @@ const G = {
     this.hints = d.hints || {}; this.pins = Array.isArray(d.pins) ? d.pins.filter(p => p && isFinite(p.x) && isFinite(p.y)).slice(0, MAP_PINS) : []; this.resMem = d.resMem || {}; this.fieldNotes = d.fieldNotes || {}; this.settlement = d.settlement || null; this.kinLoad(d.kin); this._fairS = this._fairF = this._race = null; this.raceSay(); this._fireS = null; this.tfire = this.fireLoad(d.tfire); this._mayS = null; this._mayF = null; this._mayB = null; this.may = this.mayLoad(d.may); this.rum = Array.isArray(d.rum) ? d.rum : []; this.jail = this.jailLoad(d.jail); this.ncr = this.ncLoad(d.ncr); this.fav = this.favLoad(d.fav); this._favE = this._favH = null; this._favW = 0; this.debugUsed = !!d.debugUsed; this.playtime = d.playtime || 0;
     part('memorials', () => this.restoreMemorials(d.memorials || []), () => this.restoreMemorials([]));
     this.world.harvested = new Map(d.harvested || []);
+    part('burnt', () => this.blzRestore(d.burnt), () => { this.burnt = new Map(); });   // yanmış ağaç ve çalılar (js/blaze.js)
     part('woodlots', () => Woodcutting.restore(d.woodlots));
     this.world.searched = new Map(d.searched || []); this.ruinNotes = d.ruinNotes || {};   // harabe ve ofislerde aranan eşyalar (js/ruins.js)
     part('heir', () => this.loadHeir(d.heir), () => this.loadHeir(null));   // Ashcombe yadigârları (js/heirlooms.js)
@@ -594,7 +595,7 @@ const G = {
     p.weapons = (p.weapons || []).filter(w => WEAPONS[w]); if (!WEAPONS[p.weapon]) p.weapon = 'fists'; if (!WEAPONS[p.lastWeapon]) p.lastWeapon = 'fists';
     const P = this.player = new Player(p.x, p.y, { name: p.name, look: p.look });
     Object.assign(P, { inv: p.inv, ammo: p.ammo, clip: p.clip, weapon: p.weapon, lastWeapon: p.lastWeapon, money: p.money, hp: p.hp, sta: p.sta, de: p.de, hunger: p.hunger, thirst: p.thirst, energy: p.energy, clean: p.clean, deCore: p.deCore, sick: p.sick, immuneT: p.immuneT || 0, painT: p.painT || 0, limberT: p.limberT || 0, coolT: p.coolT || 0, poison: p.poison || 0, poisonBy: p.poisonBy || null, faintCd: p.faintCd || 0, canteen: p.canteen, coat: p.coat, mask: p.mask || null, lastMask: p.lastMask || null, lantern: p.lantern });
-    P.weapons = new Set(p.weapons);
+    P.weapons = new Set(p.weapons); P.struck = p.struck | 0; P.torchT = +p.torchT || 0;   // kibrit kutusu, yanan meşale (js/firetools.js)
     if (this.settings.gfx === 2 && p.heldTool && P.has(p.heldTool) && TOOL_SLOTS.some(s => s.includes(p.heldTool))) P.heldTool = p.heldTool;
     // otelin üst katında kaydedildiyse o kat geri kurulur (oyuncunun yeri zemin katta bir eşyanın içine düşebilir)
     this.hotelRent = d.hotelRent || null;
@@ -881,7 +882,7 @@ const G = {
       this.insideB = ib;
     }
     this.closingTick(ib, dt);
-    this.bizLive(dt); this.bandTick(dt); if (this._race) this.raceTick(dt); if (this._fireS) this.fireStep(dt); this.heistTick(dt); this.counterTick(dt);
+    this.bizLive(dt); this.bandTick(dt); if (this._race) this.raceTick(dt); if (this._fireS) this.fireStep(dt); this.blzTick(dt); this.fireToolTick(dt); this.heistTick(dt); this.counterTick(dt);
     this.floorTick();
     this.hotelStairsTick();
     this.estateTick(dt);
@@ -952,7 +953,7 @@ const G = {
   },
   quickWeapon() {
     const p = this.player;
-    const owned = id => id && id !== 'fists' && (id === 'dynamite' ? p.has(id) : p.weapons.has(id));
+    const owned = id => id && id !== 'fists' && p.owns(id);
     const next = p.heldTool ? (owned(p.weapon) ? p.weapon : 'fists') :
       p.weapon !== 'fists' ? 'fists' : owned(p.lastWeapon) ? p.lastWeapon :
       ['cattleman', ...p.weapons].find(owned);
@@ -1030,7 +1031,7 @@ const G = {
   cycleWeapon(d) {
     const P = this.player;
     const list = [];
-    for (const s of WHEEL_SLOTS) { const w = s.w.find(id => P.weapons.has(id) || (id === 'dynamite' && P.has('dynamite'))); if (w) list.push(w); }
+    for (const s of WHEEL_SLOTS) { const w = s.w.includes(P.weapon) && P.owns(P.weapon) ? P.weapon : s.w.find(id => P.owns(id)); if (w) list.push(w); }
     if (!list.length) return;
     let i = list.indexOf(P.weapon);
     i = (i + d + list.length) % list.length;
@@ -1171,6 +1172,7 @@ const G = {
     const S = this._fireS; if (S && !S.end && S.f.h > 0.1) { const b = S.b; src(clamp(P.x, b.x * TS, (b.x + b.w) * TS), clamp(P.y, b.y * TS, (b.y + b.h) * TS), 90 + 150 * clamp(S.f.h, 0, 1)); }   // yanan bina
     const tx = P.x >> 4, ty = P.y >> 4;
     for (let y = ty - 5; y <= ty + 5; y++) for (let x = tx - 5; x <= tx + 5; x++) if (W.inb(x, y) && W.obj[y * WW + x] === O.CAMPFIRE) src(x * TS + 8, y * TS + 8, 80);
+    if (this.blzOn) heat = Math.max(heat, this.blzWarm());   // yanan ağaç, araba, kişi (js/blaze.js)
     this.fireHeat = heat;
     this.nearFire = heat > 6;
   },
@@ -1257,6 +1259,8 @@ const G = {
         p.t += dt; p.x = p.e.x; p.y = p.e.y;
         Rope.step(p.rope, Rope.anchor(p.e, p.rope.P[3]), null, p.len, dt);
         if (p.t > p.life || p.e.remove) { p.e.ropeCut = 0; L.splice(i, 1); }
+      } else if (p.type === 'molotov') {
+        if (this.molotovStep(p, dt)) L.splice(i, 1);   // js/firetools.js
       } else if (p.type === 'dynamite') {
         if (p.wait > 0) { p.wait -= dt; p.x = p.sx; p.y = p.sy; p.z = 0; continue; }   // henüz elde
         p.t += dt; p.fuse -= dt;
@@ -1689,7 +1693,7 @@ const G = {
         if (P.deadeye) { ctx.fillStyle = 'rgba(24,12,6,0.85)'; for (const r of XR) ctx.fillRect(r[0] - 0.75, r[1] - 0.75, r[2] + 1.5, r[3] + 1.5); ctx.fillStyle = col; }
         for (const r of XR) ctx.fillRect(r[0], r[1], r[2], r[3]);
         this.hgMark(ctx, rx, ry, sp, hk); ctx.fillStyle = col;
-        if (P.weapon === 'dynamite') { ctx.strokeStyle = 'rgba(255,200,100,0.6)'; ctx.beginPath(); ctx.arc(rx, ry, 20, 0, TAU); ctx.stroke(); }
+        if (P.W && P.W.throw) { ctx.strokeStyle = 'rgba(255,200,100,0.6)'; ctx.beginPath(); ctx.arc(rx, ry, 20, 0, TAU); ctx.stroke(); }
       } else { ctx.globalAlpha = 0.5; ctx.fillRect(rx - 0.5, ry - 0.5, 1, 1); ctx.globalAlpha = 1; }
     }
     // dokunmatik, nişan kapalı: Ateş'in döneceği hedef (yumuşak kilit) soluk köşe işaretiyle
@@ -1916,6 +1920,8 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(WillSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CrimeMind));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DailySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(RemainSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(BlazeSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(FireToolSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(PlotSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CitySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcNav));

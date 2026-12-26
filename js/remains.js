@@ -25,8 +25,8 @@ const REM = {
     horse: ['ang', 'saddle', 'owner'],
   },
   // yerdeki eşyanın ömrü (gün) ve bozulmaya başladığı, büsbütün bozulduğu yaş
-  THING: { gun: { end: 60, old: 3, bad: 10 }, pelt: { end: 8, old: 1.5, bad: 4 }, hat: { end: 5 }, stain: { end: 2.5 }, ash: { end: 7 }, ride: { end: 2 } },
-  BODY: ['rot', 'rotC', 'rd', 'road', 'eaten', 'bl'],
+  THING: { gun: { end: 60, old: 3, bad: 10 }, pelt: { end: 8, old: 1.5, bad: 4 }, hat: { end: 5 }, stain: { end: 2.5 }, ash: { end: 7 }, ride: { end: 2 }, cart: { end: 9 } },
+  BODY: ['rot', 'rotC', 'rd', 'road', 'eaten', 'bl', 'char'],
 };
 const RemainSystems = {
   /* Kalıntı sayılan beden. Kendi düzeni olanlar dışarıda: ödül hedefi, hikâyenin insanı, mezardaki, taşınan, derisi yüzülmemiş efsane */
@@ -53,7 +53,7 @@ const RemainSystems = {
   remMark(e, to = {}) { for (const q of ['rot', 'rotC', 'rd', 'bl']) if (e[q] !== undefined) to[q] = e[q]; return to; },
   remName(e) {
     const s = this.rotStage(e), n = e.kind === 'animal' ? e.def.n : e.name || Tr('At');
-    if (e.kind === 'npc') return s > 2 ? Tr`${n} · kemikleri` : n; return s > 2 ? Tr`${n} İskeleti` : s === 2 ? Tr`${n} Leşi · çürümüş` : n + Tr(' Leşi');
+    if (e.char > 0.5 && s < 3) return Tr`${n} · yanmış`; if (e.kind === 'npc') return s > 2 ? Tr`${n} · kemikleri` : n; return s > 2 ? Tr`${n} İskeleti` : s === 2 ? Tr`${n} Leşi · çürümüş` : n + Tr(' Leşi');
   },
   /* çürümüş beden ve kemik: ne zamandır yattığı okunur; geyiğin boynuzu yıllarca durur */
   remActs(e) {
@@ -63,7 +63,7 @@ const RemainSystems = {
   remTell(e) {
     const d = Math.floor((this.clock - (e.rd === undefined ? this.clock : e.rd)) / 1440), s = this.rotStage(e);
     const a = d < 1 ? Tr('Bugün ölmüş.') : d === 1 ? Tr('Dünden beri burada yatıyor.') : Tr`${d} gündür burada yatıyor.`;
-    return a + ' ' + (s > 3 ? Tr('Geriye kemikleri kalmış.') : s === 3 ? Tr('Kemikleri görünüyor.') : s === 2 ? e.kind === 'npc' ? Tr('Çürümeye başlamış.') : Tr('Çürümüş. Ne postu ne eti işe yarar.') : '');
+    if (e.char > 0.5) return a + ' ' + Tr('Yanarak ölmüş, tanınmaz hâlde.'); return a + ' ' + (s > 3 ? Tr('Geriye kemikleri kalmış.') : s === 3 ? Tr('Kemikleri görünüyor.') : s === 2 ? e.kind === 'npc' ? Tr('Çürümeye başlamış.') : Tr('Çürümüş. Ne postu ne eti işe yarar.') : '');
   },
 
   /* ---------------- yerdeki eşya ---------------- */
@@ -193,7 +193,7 @@ const RemainSystems = {
   remStains() {
     const P = this.player, L = []; for (const e of this.ents) {
       if (e.remove || Math.abs(e.x - P.x) > 480 || Math.abs(e.y - P.y) > 380) continue;
-      if (e.rem1) { const a = clamp(this.remAge(e) / REM.THING[e.rem1].end, 0, 1); L.push([e.x, e.y, e.s, e.rem1 === 'ash' ? 5 : a < 0.25 ? 0 : 1, Math.round((1 - a) * 8) / 8, e.id]); continue; }
+      if (e.rem1) { const a = clamp(this.remAge(e) / REM.THING[e.rem1].end, 0, 1); L.push([e.x, e.y, e.s, e.rem1 !== 'stain' ? 5 : a < 0.25 ? 0 : 1, Math.round((1 - a) * 8) / 8, e.id]); continue; }
       if (!e.dead || e.gr || e.held || e === this.horse || !this.remCan(e)) continue; const s = e.rot ? this.rotStage(e) : 0; if (e.bl === 0 && s < 2 || s > 1 && this.world.indoorPx(e.x, e.y) || this.world.waterDepth(e.x, e.y) > 1) continue;
       const k = s ? 1 : 0.3 + 0.7 * Math.min(1, Math.floor((e.deadT || 0) / 1.4) / 5); L.push([e.x, e.y, (e.kind === 'npc' ? 8 : e.kind === 'horse' ? 12 : Math.max(2.6, e.def.len * 0.55)) * k * (s > 1 ? 1.15 : 1), s, 1, e.id]);
     }
@@ -240,8 +240,9 @@ class RemMark extends Ent {
   get n() { const T = REM.THING[this.rem1], a = clamp(G.remAge(this) / T.end, 0, 0.99); return Math.floor(a * 4) + (Math.abs(this.id) % 3) * 4 + Math.round(this.s) * 100; }
   set n(v) {}
   update() {}
-  draw(ctx) { const a = 1 - clamp(G.remAge(this) / REM.THING[this.rem1].end, 0, 1); ctx.globalAlpha = 0.25 + 0.6 * a; Spr.circ(ctx, this.x, this.y, this.s * (this.rem1 === 'ash' ? 0.7 : 0.8), this.rem1 === 'ash' ? '#3a3632' : '#4a1814'); ctx.globalAlpha = 1; }
+  draw(ctx) { const a = 1 - clamp(G.remAge(this) / REM.THING[this.rem1].end, 0, 1); ctx.globalAlpha = 0.25 + 0.6 * a; Spr.circ(ctx, this.x, this.y, this.s * (this.rem1 === 'ash' ? 0.7 : 0.8), this.rem1 !== 'stain' ? '#3a3632' : '#4a1814'); ctx.globalAlpha = 1; }
   build3(m) {
+    if (this.rem1 === 'cart') { Blaze.cart(m, this.s < 13, (this.id % 5) + 1); return; }   // yanmış arabanın enkazı (js/blazeview.js)
     const n = this.n, a = n % 4, seed = Math.floor(n / 4) % 3 + 1;   // ocağın taşları ve yarı yanmış odunu; külü zemin izinde (remGround)
     const C = D3.C; m.set({ mat: D3.MAT.STONE, flags: 0, bone: 0 }); for (let k = 0; k < 9 - a; k++) { const q = k / 9 * TAU + seed, R = 5.6 + (a > 1 ? (k % 3) * 0.9 : 0); m.ell(Math.cos(q) * R, 0.7, Math.sin(q) * R, 1.4, 1.0, 1.2, C(k % 2 ? '#7a756c' : '#8a857b'), { nu: 7, nv: 5 }); }
     m.set({ mat: D3.MAT.SOLID }); for (let k = 0; k < 3 - Math.min(2, a); k++) { const q = k * 1.1 + seed; m.tube([Math.cos(q) * -3, 0.6, Math.sin(q) * -3], [Math.cos(q) * 2.8, 1.1, Math.sin(q) * 2.8], 0.5, 0.36, C('#1f1a17'), { seg: 6 }); }

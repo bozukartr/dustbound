@@ -130,11 +130,11 @@ const BagGrid = {
   gridSide(it, rows, extra) { return this.itemSide(it, extra) + `<div class="ig-rows">${rows.map(([a, b, c]) => `<div${c ? ` class="${c}"` : ''}><span>${a}</span><b>${b}</b></div>`).join('')}</div>`; },
   useWord(I, worn) {
     const e = I.e || {};
-    if (I.c === 'food') return (e.thirst > 0 && !e.hunger) || e.drunk ? Tr('İç') : Tr('Ye');
+    if (I.arm) return Tr('Kuşan'); if (I.c === 'food') return (e.thirst > 0 && !e.hunger) || e.drunk ? Tr('İç') : Tr('Ye');
     if (I.c === 'clothing') return worn ? Tr('Çıkar') : I.mask || I.hat ? Tr('Tak') : Tr('Giy');
     return Tr('Kullan');
   },
-  bagUse(id, m) { if (ITEMS[id].c === 'tool') { this.pop(m); this.useTool(id); } else G.consume(id); },
+  bagUse(id, m) { if (WEAPONS[id] && WEAPONS[id].item) { this.pop(m); this.bagArm(id); } else if (ITEMS[id].c === 'tool') { this.pop(m); this.useTool(id); } else G.consume(id); },
   canteenItem(pane) {
     const P = G.player;
     return { pane, key: 'canteen', id: 'canteen', canteen: true, icon: Icons.item('canteen'), label: Tr('Matara'), n: `${P.canteen}/${CANTEEN_MAX}`, side: () => this.itemSide(ITEMS.canteen, Tr`Susuzluk +32`),
@@ -157,7 +157,7 @@ const BagGrid = {
         if (m.tab < 2 && P.has('canteen')) L.push(this.canteenItem(0));
         if (m.tab === 5) {
           for (const w of P.weapons) {
-            const W = WEAPONS[w], held = !P.heldTool && P.weapon === w; if (w === 'dynamite') continue;
+            const W = WEAPONS[w], held = !P.heldTool && P.weapon === w; if (W.item) continue;
             L.push({ pane: 0, key: w, weapon: w, wide: true, on: held, icon: Icons.weapon(w), label: W.n, n: W.clip ? `${P.clip[w] || 0} / ${P.ammo[W.ammo]}` : '', fn: () => this.bagArm(w), acts: [{ l: Tr('Kuşan'), fn: () => this.bagArm(w) }],
               side: () => `<div class="ps-big">${Icons.weapon(w, 'ic wpn big')}</div><div class="ps-t">${W.n}</div>${W.lasso ? `<div class="ps-d">${Tr('Yakala, bağla, taşı. Aranan suçluları canlı teslim et.')}</div>` : ''}${held ? `<div class="ps-e">${Tr('Elinde')}</div>` : ''}<div class="ig-rows">${W.dmg ? `<div><span>${Tr('Hasar')}</span><b>${W.dmg}${W.pellets ? ' x' + W.pellets : ''}</b></div>` : ''}${W.range && !W.melee ? `<div><span>${Tr('Menzil')}</span><b>${W.range}</b></div>` : ''}${W.clip ? `<div><span>${Tr('Şarjör')}</span><b>${W.clip}</b></div>` : ''}${W.ammo ? `<div><span>${AMMO[W.ammo].n}</span><b>${P.ammo[W.ammo]} / ${AMMO[W.ammo].max}</b></div>` : ''}</div>` });
           }

@@ -40,14 +40,14 @@ module.exports = {
         await p.keyboard.press('KeyQ'); await until(()=>UI.wheelPage === 2);
         const r=await p.evaluate(()=>{
           const ids=TOOL_SLOTS.flatMap((s,i)=>UI.wheelEntries(2,i).map(e=>e.id));
-          const missing=Object.keys(ITEMS).filter(id=>ITEMS[id].c==='tool' && id!=='bait' && !ids.includes(id));
+          const missing=Object.keys(ITEMS).filter(id=>ITEMS[id].c==='tool' && id!=='bait' && !WEAPONS[id] && !ids.includes(id));
           const view=UI._wheelActive;
           window.toolRing=view.root;
           return {missing, count:view.slots.length, labels:[...view.slots].map(s=>s.textContent),
             bait:view.slots[3].textContent.includes('×'+G.player.count('bait'))};
         });
         t.eq(r.missing,[], 'bütün aktif aletler listelenir');
-        t.ok(r.bait && r.count===10 && r.labels.slice(0,4).every((s,i)=>s.includes(['Balta','Kazma','Altın Eleği','Olta'][i])), 'dilim ve yem',r);
+        t.ok(r.bait && r.count===11 && r.labels.slice(0,4).every((s,i)=>s.includes(['Balta','Kazma','Altın Eleği','Olta'][i])), 'dilim ve yem',r);
         await p.mouse.move(640+150,360-48);
         await until(()=>UI.wheelSelP[2]===2);
         await p.keyboard.press('Escape');
@@ -137,7 +137,7 @@ module.exports = {
     await t.step('Kürek, at fırçası, fener ve matara ilgili işlemi yapar', async () => {
       const r=await p.evaluate(()=>{
         const P=G.player, h=G.horse;
-        TH.goto(...TH.openSpot()); G.treasure={x:P.x+5,y:P.y}; P.inv.treasure_map=1;
+        TH.goto(...TH.openSpot(undefined, undefined, 45)); G.treasure={x:P.x+5,y:P.y}; P.inv.treasure_map=1;
         selectTool('shovel'); finishTool();
         const dug=!G.treasure && !P.has('treasure_map') && P.has('shovel');
         h.dead=false; h.x=P.x+15; h.y=P.y; h.dirty=1;

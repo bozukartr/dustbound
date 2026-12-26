@@ -483,6 +483,7 @@ uniform float uHoleR, uHoleAll;
 uniform vec4 uWood, uWoodP;
 uniform vec4 uEyes[6];       // yakındaki insan ve hayvanlar: önlerindeki taç da açılır (ekran x, y, derinlik, yarıçap)
 uniform int uEyeN;
+uniform float uBurnS;   // küçük gövdelerin yanığı (js/blazeview.js): desenin ölçeği; bina 1
 uniform vec4 uBurn, uBurnK;    // yanan bina (js/burning.js): tutuşma noktası (x, y, z) ve yanığın yarıçapı (0: yanmıyor); alev, hasar, soğuma, tohum
 uniform vec4 uPit; uniform vec2 uPitR;   // açık mezar: merkez (x, z), yön (cos, sin); yarı boy ve en (0: yok). Zemin orada delinir
 uniform sampler2D uDecal;     // zemin izleri (ayak/toynak izi, birikinti, yanık): dünya pikseli başına bir doku pikseli
@@ -1042,9 +1043,11 @@ void main(){
   // yanan bina: yanık tutuştuğu noktadan yayılır. Kenarı sararır ve kor hâlinde ilerler, arkası timsah derisi gibi çatlayan
   // kömürdür; çatı hasarla delinir, deliğin ağzı kordur. Alev sönünce korlar kararır (uBurnK.z)
   if (uBurn.w > 0.0) {
-    vec2 bq = vPos.xz + vPos.y * vec2(0.62, -0.78);
+    bool tiny = uBurnS > 1.2; float bS = tiny ? uBurnS : 1.0; vec3 bp = tiny ? (vPos - uBurn.xyz) * bS : vPos;
+    vec2 bq = bp.xz + bp.y * vec2(0.62, -0.78);
     float b1 = vnoise(bq * 0.062 + uBurnK.w), b2 = vnoise(bq * 0.31 + uBurnK.w * 3.0), b3 = vnoise(bq * 0.94 - uBurnK.w);
-    float c = uBurn.w - length((vPos - uBurn.xyz) * vec3(1.0, 0.8, 0.9)) - (b1 - 0.5) * 46.0 - (b2 - 0.5) * 13.0;
+    float c = (uBurn.w - length((vPos - uBurn.xyz) * vec3(1.0, 0.8, 0.9))) * bS - (b1 - 0.5) * 46.0 - (b2 - 0.5) * 13.0;
+    if (tiny && (mat == 1.0 || oldMat == 1.0) && c > 7.0 + b3 * 34.0) discard;   // yaprak yanıp gider
     float hole = -1.0;
     if ((fl & 4) != 0 && (mat == 7.0 || mat == 32.0 || mat == 33.0)) {
       hole = min((c - 20.0) * 0.022, (uBurnK.y - 0.30) * 0.68) - (b1 * 0.62 + b2 * 0.30 + b3 * 0.08) * 0.92 + 0.10;
@@ -1917,7 +1920,7 @@ void main(){
           if (cut !== !!P.cut) { cut = !!P.cut; gl.uniform1f(U.uCutOn, cut ? 1 : 0); }
           if (height !== (P.cutH || 6)) { height = P.cutH || 6; gl.uniform1f(U.uCutH, height); }
           if (U.uWinLit && lit !== !!P.winLit) { lit = !!P.winLit; gl.uniform1f(U.uWinLit, lit ? 1 : 0); }
-          if (burn !== (P.burn || null) && U.uBurn) { burn = P.burn || null; const q = burn; if (q) { gl.uniform4f(U.uBurn, q[0], q[1], q[2], q[3]); gl.uniform4f(U.uBurnK, q[4], q[5], q[6], q[7]); } else gl.uniform4f(U.uBurn, 0, 0, 0, 0); }
+          if (burn !== (P.burn || null) && U.uBurn) { burn = P.burn || null; const q = burn; if (q) { if (U.uBurnS) gl.uniform1f(U.uBurnS, 1); gl.uniform4f(U.uBurn, q[0], q[1], q[2], q[3]); gl.uniform4f(U.uBurnK, q[4], q[5], q[6], q[7]); } else gl.uniform4f(U.uBurn, 0, 0, 0, 0); }
           if (fall !== (P.fall || 0)) { fall = P.fall || 0; gl.uniform3f(U.uFall, P.Hw || 34, fall, 1.7); }
           if (U.uHoleAll && hole !== !!P.holeAll) { hole = !!P.holeAll; gl.uniform1f(U.uHoleAll, hole ? 1 : 0); }
           if (P.ground && !FM) {
@@ -1947,17 +1950,18 @@ void main(){
         }
         gl.uniform1f(U.uCutOn, 0); if (burn) gl.uniform4f(U.uBurn, 0, 0, 0, 0); if (fall) gl.uniform3f(U.uFall, 0, 0, 0);
         if (U.uHoleAll) gl.uniform1f(U.uHoleAll, 0);
-        gl.uniform1i(U.uAnimated, 1);
+        gl.uniform1i(U.uAnimated, 1); let hot = null;
         for (let i = what & 2 ? 0 : actors.length; i < actors.length; i++) {
           if (!(flags[np + i] & pass)) continue;
           const a = actors[i];
           if (a.blink !== undefined) gl.uniform1f(U.uBlink, a.blink);
+          if (U.uBurn && (a.burn || null) !== hot) { hot = a.burn || null; if (hot) { gl.uniform1f(U.uBurnS, hot[8]); gl.uniform4f(U.uBurn, hot[0], hot[1], hot[2], hot[3]); gl.uniform4f(U.uBurnK, hot[4], hot[5], hot[6], hot[7]); } else gl.uniform4f(U.uBurn, 0, 0, 0, 0); }   // yanan canlı, ağaç, araba (js/blazeview.js)
           gl.uniformMatrix4fv(U.uBones, false, a.bones, 0, a.mesh.boneFloats);
           const q = FM ? null : pass === SHADOW ? a.mesh.low : crowd && !a.hero ? a.mesh.mid : null;
           if (q) a.mesh.draw(q[0], q[1]); else a.mesh.draw();
           draws++;
         }
-        gl.uniform1i(U.uAnimated, 0);
+        gl.uniform1i(U.uAnimated, 0); if (hot) gl.uniform4f(U.uBurn, 0, 0, 0, 0);
       };
       const common = (pr, shadowPass) => {
         const U = pr.U;

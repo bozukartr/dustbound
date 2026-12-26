@@ -1039,7 +1039,7 @@
         const q = tx + nx >= 0 && ty + ny >= 0 && tx + nx < WW && ty + ny < WH ? W.tile[(ty + ny) * WW + tx + nx] : T.WATER;
         if (isWaterT(q)) P3.bridgeRail(out, [tx * 16 + a[0] - OX + (nx ? -nx * 0.8 : 0), ty * 16 + a[1] - OZ + (ny ? -ny * 0.8 : 0)], [tx * 16 + b[0] - OX + (nx ? -nx * 0.8 : 0), ty * 16 + b[1] - OZ + (ny ? -ny * 0.8 : 0)]);
       }
-      if (!o || (W.flags[i] & 8)) continue;
+      if (!o || (W.flags[i] & 8) || W.fireTiles && W.fireTiles.has(i)) continue;   // yanan ağaç kendi modeliyle çizilir (js/blazeview.js)
       const x = tx * 16 + 8 - OX, z = ty * 16 + 8 - OZ, y = W.groundZ?.(x + OX, z + OZ + (TRUNK_O[o] ? 3 : 0)) || 0;
       const m = out;
       switch (o) {
@@ -1065,7 +1065,7 @@
           P3.pine(m, x, y, z + 3, sc, RNG(i ^ W.seed), o === O.SNOWPINE || snowy(tx, ty), form);
           break;
         }
-        case O.DEAD: P3.dead(m, x, y, z + 3, 1.1 + hash2(tx, ty, 175) * 0.6); break;
+        case O.DEAD: P3.dead(m, x, y, z + 3, 1.1 + hash2(tx, ty, 175) * 0.6, typeof G !== 'undefined' && G.burnt && G.burnt.has(i)); break;
         // çalı, ot öbeği, çiçek ve ekin mevsime uyar (2D'deki renkler): sonbaharda sararır, kışın solar; çiçekler kışın ve
         // sonbaharda, ot öbekleri karda görünmez
         case O.BUSH: {

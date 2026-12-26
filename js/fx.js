@@ -99,6 +99,7 @@ const FX = {
     };
     this.vigRed = vig('rgba(120,0,0,0)', 'rgba(110,4,0,0.95)', 0.42);
     this.vigGreen = vig('rgba(70,96,12,0)', 'rgba(58,84,8,0.92)', 0.4);
+    this.vigHot = vig('rgba(255,130,30,0)', 'rgba(214,74,8,0.9)', 0.36);
     this.frostC = null;
   },
   reset() {
@@ -609,10 +610,11 @@ const FX = {
       drunk: clamp((P.drunk - 22) / 55, 0, 1),
       frost: G.insideB ? 0 : clamp(G.coldness * 1.4 - 0.1, 0, 1),
       poison: G.state === 'play' && P.poison > 0 ? clamp(0.45 + 0.25 * P.poisonK + (1 - P.hp / P.maxHp) * 0.5, 0, 1) : 0,   // zehir güçlüyken ve can azaldıkça koyulaşır
+      heat: G.state === 'play' ? clamp(G._heatK || 0, 0, 1) : 0,   // alevin sıcağı (js/blaze.js)
       de: P.deadeye ? 1 : 0,
     };
     if (G.state === 'dead') tg.hurt = 1;
-    const rate = { gold: 0.5, blue: 0.5, desert: 0.7, rain: 0.5, cold: 0.6, swamp: 0.6, hurt: 1.6, drunk: 0.8, frost: 0.35, poison: 0.7, de: 6 };
+    const rate = { gold: 0.5, blue: 0.5, desert: 0.7, rain: 0.5, cold: 0.6, swamp: 0.6, hurt: 1.6, drunk: 0.8, frost: 0.35, poison: 0.7, heat: 7, de: 6 };
     if (!this.gradeInit) { this.gradeInit = true; for (const k in tg) g[k] = tg[k]; }
     else for (const k in tg) g[k] += (tg[k] - g[k]) * Math.min(1, dt * rate[k]);
   },
@@ -668,6 +670,11 @@ const FX = {
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, k * (0.42 + wave * 0.3 + rk * 0.4));
       ctx.drawImage(this.vigGreen, 0, 0, vw, vh);
       if (G.settings.grade) { ctx.globalAlpha = k * (0.1 + rk * 0.14); ctx.drawImage(G.canvas, Math.sin(t * 1.1) * 1.6 * k, Math.cos(t * 0.8) * 1.1 * k, G.vw, G.vh); }   // düşük kalitede tam ekran kopya yok
+    }
+    // --- alevin sıcağı: turuncu kenar, ateş gibi titrer
+    if (g.heat > 0.02) {
+      const k = g.heat, t = G.t, fl = 0.72 + 0.16 * Math.sin(t * 9.3) + 0.12 * Math.sin(t * 23.7);
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, k * fl * 0.85); ctx.drawImage(this.vigHot, 0, 0, vw, vh);
     }
     // --- düşük sağlık: renk çekilir, kalp atışıyla nabız gibi atan kırmızı kenar
     if (g.hurt > 0.02) {
