@@ -102,6 +102,7 @@ const BlazeSystems = {
   },
   /* oyuncu: sıcaklık can yakar, alevin içinde kalırsa tutuşur */
   blzPlayer(P, dt) {
+    if (P.kneel && P.kneel.k === 'roll' && P.kneel.low && P.kneel.a0 !== undefined) LowPose.rollMove(P, P.kneel.low, P.kneel.low.sd, P.kneel.a0);
     const H = P.dead || this.godMode ? { k: 0, touch: 0 } : this.heatAt(P.x, P.y, P), wet = this.blzWet(P.x, P.y); if (wet) H.k *= 0.4;
     const want = Math.max(P.fire ? 1 : 0, H.k); this._heatK = Math.abs(want - (this._heatK || 0)) < 0.004 ? want : (this._heatK || 0) + (want - (this._heatK || 0)) * Math.min(1, dt * (want > (this._heatK || 0) ? 7 : 2.4));
     P.scorch = H.touch && !wet && !P.fire ? (P.scorch || 0) + dt * (0.5 + H.touch) : Math.max(0, (P.scorch || 0) - dt * 0.7); if (P.scorch > BLZ.CATCH) { P.scorch = 0; this.ignite(P, H.by); }
@@ -132,14 +133,15 @@ const BlazeSystems = {
     if (how === 'water' || how === 'rain') { Audio_.play('splash', { x, y, vol: how === 'water' ? 0.8 : 0.3 }); if (typeof Blaze !== 'undefined') Blaze.steam(x, y, w ? 16 : 7); } else if (typeof Blaze !== 'undefined') Blaze.puff(x, y, w ? 10 : 5);
     if (w) { this.blzWreck(e, how); return; } if (e.dead) return; e.char = Math.min(e.char || 0, 0.55);
     if (e === this.player) { e.burnAcc = 0; UI.feed(how === 'water' ? Tr('Su alevi söndürdü.') : Tr('Alev söndü.')); return; }
-    if (e.kind === 'npc') { e.low = null; if (e.bound) return; if (e.hp < e.maxHp * 0.3 && how !== 'water') { e.down(rnd(14, 26)); return; } e.state = 'flee'; e.t = rnd(4, 8); e.getUp = how === 'roll' ? 0.5 : 0; if (chance(0.7)) e.say(pick([Tr('Söndü... Söndü mü?'), Tr('Az kalsın ölüyordum!'), Tr('Tanrım... Kollarım...')]), 2.5); }
+    if (e.kind === 'npc') { e.low = null; if (e.bound) return; if (e.hp < e.maxHp * 0.3 && how !== 'water') { e.down(rnd(14, 26)); return; } e.state = 'flee'; e.t = rnd(4, 8); e.getUp = how === 'roll' ? LOW.LAY : 0; if (how === 'roll') e.rollUp = this.t + LOW.LAY; if (chance(0.7)) e.say(pick([Tr('Söndü... Söndü mü?'), Tr('Az kalsın ölüyordum!'), Tr('Tanrım... Kollarım...')]), 2.5); }
   },
 
   /* ---------------- yanan kişi ve hayvan ne yapar ---------------- */
   /* js/entities.js NPC.update: true dönerse o karenin işi budur */
   blzNpc(e, dt) {
     const f = e.fire, W = this.world; if (!f) return false; e.talk = null; e.pauseT = 0; e.anim = null; if (e.state !== 'flee') { e.state = 'flee'; e.t = 6; }
-    if (f.act === 'roll') { if (f.t > f.at + 3.4) { f.act = 'run'; f.roll = false; } e.mv = 0; LowPose.hold(e, 'roll'); const s = Math.sin(e.low.t * 3.1) * 15 * dt; e.move(Math.cos(e.ang + Math.PI / 2) * s, Math.sin(e.ang + Math.PI / 2) * s); return true; }
+    if (f.act === 'roll') { if (f.t > f.at + LowPose.ROLL.AT + LowPose.ROLL.T * 3) { f.act = 'run'; f.roll = false; f.up = LOW.LAY; } e.mv = 0; const L = LowPose.hold(e, 'roll'); if (!L.sd) L.sd = (e.id & 1) ? 1 : -1; LowPose.rollMove(e, L, L.sd, e.ang); return true; }
+    if (f.up > 0) { f.up -= dt; e.mv = 0; return true; }   // yerden kalkıyor
     if (f.wat) { e.ang = turnTo(e.ang, Math.atan2(f.wat[1] - e.y, f.wat[0] - e.x), dt * 9); if (f.t > 9) f.wat = null; }
     else { if (f.t > f.at && f.roll && !W.indoorPx(e.x, e.y)) { f.act = 'roll'; f.at = f.t; return true; } if ((f.tn = (f.tn || 0) - dt) <= 0) { f.tn = rnd(0.35, 0.9); f.a = (f.a === undefined ? Math.random() * TAU : f.a) + rnd(-1.5, 1.5); } e.ang = turnTo(e.ang, f.a, dt * 7); }
     const sp = (e.child ? 62 : 84) * (0.75 + 0.25 * e.hp / e.maxHp) * dt * e.slow(); if (!e.move(Math.cos(e.ang) * sp, Math.sin(e.ang) * sp)) f.a = e.ang + rnd(1.5, 3.5);
@@ -201,7 +203,7 @@ const BlazeSystems = {
   blzWagonOK(w) { return !w.storyWagon && !w.coach && !w.kidnap && !w.hauler && !w.charred && !(w.event && w.event.quest); },
   /* tutuşan araba: sürücü atlar, atlar koşumu koparıp kaçar, araba durur */
   blzWagon(w, by) {
-    const P = this.player, own = !!w.mine; if (P.riding === w) P.dismount(true); if (w.rider && w.rider !== P) w.rider = null; if (w.driver) { const n = w.throwDriver(); if (n) { n.state = 'flee'; n.t = 12; n.say(pick([Tr('Araba yanıyor!'), Tr('Kaçın!')]), 2); } }
+    const P = this.player, own = !!w.mine; if (P.riding === w) { P.mountAnim = null; P.dismount(true); } if (w.rider && w.rider !== P) w.rider = null; if (w.driver) { const n = w.throwDriver(); if (n) { n.state = 'flee'; n.t = 12; n.say(pick([Tr('Araba yanıyor!'), Tr('Kaçın!')]), 2); } }
     w.stopT = 0; w.parkT = 0; w.path = null; w.route = null; w.spd = 0; w.max = 0; if (!w.motor && w.hc) { const c = Math.cos(w.ang), s = Math.sin(w.ang); w.hc.forEach((col, i) => { const k = i ? 6 : -6, h = new Horse(w.x - s * k, w.y + c * k, 'morgan', { owner: 'npc' }); h.look = Object.assign({}, h.look, { col }); h.ang = w.ang + (i ? 0.35 : -0.35); h.saddle = false; h.state = 'flee'; h.t = 9; this.addEnt(h); }); w.hc = null; Audio_.neigh(); }
     if (by === P && !own) this.crime('arson', w.bx, w.by); else if (own) UI.feed(Tr`${w.name} yanıyor!`, 'warn');
   },
@@ -211,7 +213,7 @@ const BlazeSystems = {
 
   /* ---------------- oyuncunun söndürmesi, ışık, ses ---------------- */
   blzHelp(e) { if (!e.fire) return; const mine = e.fire.by === this.player; this.blzOut(e, 'roll'); Audio_.play('cloth', { x: e.x, y: e.y, vol: 1, rate: 0.8 }); if (mine || e.dead) return; if (e.state === 'downed') return; e.pauseT = 2; e.state = 'idle'; e.say(pick([Tr('Hayatımı kurtardın!'), Tr('Sağ ol... Sağ ol!')]), 3); this.addHonor(2); if (e.res) { const m = this.mem(e.res); m.op = clamp((m.op || 0) + 25, -100, 100); } },
-  blzScan(add) { const P = this.player; if (!P.fire || P.dead) return; add(P.x, P.y, Tr('Yanıyorsun!'), [{ n: Tr('Yerde Yuvarlan'), hold: 1.5, kneel: 'roll', nofade: true, live: true, check: () => !!P.fire && !P.dead, fn: () => { if (P.fire) this.blzOut(P, 'roll'); } }], -20); },
+  blzScan(add) { const P = this.player; if (!P.fire || P.dead) return; add(P.x, P.y, Tr('Yanıyorsun!'), [{ n: Tr('Yerde Yuvarlan'), hold: 1.75, kneel: 'roll', nofade: true, live: true, check: () => !!P.fire && !P.dead, fn: () => { if (P.fire) this.blzOut(P, 'roll'); } }], -20); },
   blzLights(fn) {
     const P = this.cam || this.player, L = []; for (const q of this.blz) if (q.h > 0.1) L.push([dist2(q.x, q.y, P.x, P.y), q.x, q.y, q.h, q.k === 'tree' ? 24 : 7, q.k === 'tree' ? 1.15 : q.k === 'pool' ? 1 : 0.7, q.sd]); for (const e of this.blzEnts) if (e.fire && e.fire.h > 0.1) { const w = e.kind === 'wagon'; L.push([dist2(e.x, e.y, P.x, P.y), w ? e.bx : e.x, w ? e.by : e.y, e.fire.h, w ? 14 : 11, w ? 1.1 : 0.62, e.fire.sd]); }
     L.sort((a, b) => a[0] - b[0]); const n = typeof Pace !== 'undefined' && Pace.lite() ? 3 : 6; let c = 0; for (const [d, x, y, h, z, s, sd] of L) { if (c >= n || d > 620 * 620) break; if (c && L.slice(0, c).some(q => dist2(q[1], q[2], x, y) < 26 * 26)) continue; c++; fn({ x, y: y + 2, id: Math.round(sd * 10), h: z, r: (62 + 62 * h) * (0.6 + 0.5 * s), c: [1.0, 0.52, 0.2], k: [0.34 * h * s, 1.25 * h * s], fl: 0.13 }); }

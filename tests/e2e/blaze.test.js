@@ -54,10 +54,19 @@ module.exports = {
       });
       t.ok(r.go && !r.twice && r.solid, 'tutuştu', r); t.ok(r.max <= 26 && r.done === 0 && r.n >= 1 && r.obj && r.again === null, 'söndü, gövde kaldı', r); t.eq(r.load, [r.n, true, false], 'kayıttan'); t.eq(r.grow, [0, true], 'yeniden yeşerdi'); t.ok(r.re && r.rain[0] && r.rain[1], 'yağmur kurtardı', r);
     });
+    await t.step('yanan ya da atları kaçmış arabaya binilmez; binerken tutuşursa koltuktan atlanır', async () => {
+      const r = await p.evaluate(() => {
+        const P = G.player, o = {}; go(A[0], A[1]); clear(); const mk = () => { const w = Wagon.owned(A[0] + 26, A[1], 0); w.mine = false; w.cargo = true; G.addEnt(w); return w; }, acts = (w) => { let L = []; G.wagonActions(w, (x, y, l, a) => { L = a.map(q => q.n); }); return L; };
+        let w = mk(); up(1); o.before = acts(w); G.ignite(w, null); up(2); o.fire = !!w.fire && !w.hc; o.burning = acts(w); P.mount(w); o.no = P.riding === null || P.riding === undefined || P.riding === false; clear();
+        w = mk(); w.hc = null; o.bare = acts(w); P.mount(w); o.no2 = !P.riding; clear(); w = mk(); P.mount(w); o.anim = !!P.mountAnim && P.riding === w; G.ignite(w, null); up(3); o.off = !P.riding && !P.mountAnim && !w.rider; clear();
+        w = mk(); P.mount(w, true); up(4); o.ride = P.riding === w; G.ignite(w, null); up(3); o.off2 = !P.riding; clear(); return o;
+      });
+      t.ok(r.before.includes('Arabayı Sür') && r.fire && r.burning.length === 0 && r.no, 'yanan arabaya binilmez', r); t.ok(!r.bare.includes('Arabayı Sür') && r.no2, 'atsız araba sürülmez', r); t.ok(r.anim && r.off && r.ride && r.off2, 'tutuşunca iner', r);
+    });
     await t.step('at arabası yanar: sürücü atlar, atlar kaçar, enkazı günlerce kalır ve kayıttan döner', async () => {
       const r = await p.evaluate(() => {
-        const W = G.world, P = G.player, o = {}, rd = W.roads.filter(r => r.pts.length > 80).find(r => { const q = r.pts[40]; return !G.remCivil({ x: q[0], y: q[1] }); }), w = new Wagon(rd, 40, 1, false); P.x = w.bx + 70; P.y = w.by + 60; clear(); G.addEnt(w); up(1); G.law.bounty = 0; const h0 = G.ents.filter(e => e.kind === 'horse').length; let cr = 0; const c0 = G.crime; G.crime = function (k, ...q) { if (k === 'arson') cr++; return c0.call(this, k, ...q); };
-        o.on = G.ignite(w, P); up(4); G.crime = c0; o.crime = cr; o.drv = [!!w.driver, G.ents.some(e => e.kind === 'npc' && e.role === 'traveler')]; o.hs = G.ents.filter(e => e.kind === 'horse').length - h0; const x = w.bx, y = w.by; for (let k = 0; k < 80 && !w.remove; k++) up(20); o.gone = w.remove; const e = G.ents.find(q => q.rem1 === 'cart'); o.cart = !!e && dist(e.x, e.y, x, y) < 12; o.rec = G.saveRem().some(q => q.k === 'cart'); o.name = e && G.remThing(e); clear(); return o;
+        const W = G.world, P = G.player, o = {}, rd = W.roads.filter(r => r.pts.length > 80).find(r => { const q = r.pts[40]; return !G.remCivil({ x: q[0], y: q[1] }); }), w = new Wagon(rd, 40, 1, false); P.x = w.bx + 70; P.y = w.by + 60; clear(); G.addEnt(w); up(1); G.law.bounty = 0; const old = new Set(G.ents); let cr = 0; const c0 = G.crime; G.crime = function (k, ...q) { if (k === 'arson') cr++; return c0.call(this, k, ...q); };
+        o.on = G.ignite(w, P); up(4); G.crime = c0; o.crime = cr; o.drv = [!!w.driver, G.ents.some(e => e.kind === 'npc' && e.role === 'traveler')]; o.hs = G.ents.filter(e => e.kind === 'horse' && !old.has(e)).length; const x = w.bx, y = w.by; for (let k = 0; k < 80 && !w.remove; k++) up(20); o.gone = w.remove; const e = G.ents.find(q => q.rem1 === 'cart'); o.cart = !!e && dist(e.x, e.y, x, y) < 12; o.rec = G.saveRem().some(q => q.k === 'cart'); o.name = e && G.remThing(e); clear(); return o;
       });
       t.ok(r.on && r.crime === 1, 'tutuştu, kundakçılık', r); t.eq(r.drv, [false, true], 'sürücü indi'); t.eq(r.hs, 2, 'atlar kaçtı'); t.ok(r.gone && r.cart && r.rec, 'enkaz', r);
     });

@@ -149,7 +149,7 @@ const ActorMotion = {
       m.seat = approach(m.seat, +seated, 0.42);
       m.crouch = approach(m.crouch, +!!st.crouch, 0.22);
       if (st.kneel) m.low = st.low || null; else if (!m.kneel) m.low = null;   // hangi iş için çöktü (js/lowpose.js): doğrulurken de aynı duruştan çıkar
-      m.kneel = st.ground ? 0 : approach(m.kneel, +!!st.kneel, m.low ? LOW.DOWN : 0.3);
+      m.kneel = st.ground ? 0 : approach(m.kneel, +!!st.kneel, m.low ? m.low.k === 'roll' ? LOW.LAY : LOW.DOWN : 0.3);
       m.t = t; m.x = x; m.y = y;
     }
     if (st.seatK !== undefined) m.seat = st.seatK;
@@ -650,7 +650,7 @@ class Player extends Ent {
 
   /* Ata ya da arabaya bin: kısa bir sıçrama animasyonuyla eyere/koltuğa geçer (instant: yükleme vb.) */
   mount(h, instant) {
-    if (h.dead || this.mountAnim) return;
+    if (h.dead || this.mountAnim || (h.kind === 'wagon' && !h.ridable)) return;
     if (this.carry && h.motor) { UI.feed(Tr('Omzundaki yükle direksiyona geçemezsin. Önce yükü bırak.'), 'warn'); return; }
     if (this.carry && !(h.kind === 'wagon' ? G.stowOnWagon(h) : G.stowOnHorse(h))) return;
     this.riding = h; h.rider = this; h.state = 'idle'; if (h.kind === 'horse' && h !== G.horse) h.wasRid = 1;   // bırakırsan bir süre oralarda otlar (js/remains.js)
@@ -792,6 +792,7 @@ class Player extends Ent {
     else if (K.duration) o.st.ground = GroundMotion.sample(K.k,dist(this.x,this.y,K.x,K.y),K.elapsed,K.duration,K.release);
     o.st.low = K.k === 'pray' ? (K.low || (K.low = { k: 'bow', t: 0, v: 1 })) : K.k === 'roll' || K.k === 'light' || K.k === 'lightlow' ? (K.low || (K.low = { k: K.k, t: 0, v: 0 })) : null;   // mezar başında tek diz; yanarken yerde
     if (K.low && K.low.k === K.k) K.low.t = K.t;
+    if (K.k === 'roll') { if (K.a0 === undefined) { K.a0 = this.ang; K.low.sd = this._rollSd = -(this._rollSd || 1); } o.ang = K.a0; }   // yuvarlanırken yönü sabittir, her seferinde öbür yana
     o.st.kneel = K.k; o.st.kneelT = K.t; o.st.kneelQ = K.k === 'loot' ? Math.min(1, K.t / ActorMotion.lootDuration) : K.k === 'mouth' ? Math.abs(Math.sin(K.t * Math.PI * 1.4)) : 0;
     return o;
   }
@@ -833,7 +834,7 @@ class Player extends Ent {
       // Tuş erken bırakıldıysa eşya çekmeden başladığı hareketi geri sar.
       const interrupted=k.duration && !k.returning && k.hold<=0;
       if (interrupted) k.elapsed=Math.max(0,Math.min(.54,k.elapsed)-dt*1.6);
-      if ((interrupted ? !k.elapsed : k.hold<=0) || this.riding || this.carry || (k.duration && (this.mv>.15 || this.aiming))) this.kneel=null;
+      if ((interrupted ? !k.elapsed : k.hold<=0) || this.riding || this.carry || (k.duration && (this.mv>.15 || this.aiming))) { if (k.k === 'roll' && k.a0 !== undefined) { this.rollUp = G.t + Math.min(0.5, k.t); this.ang = k.a0; } this.kneel=null; }
     }
     if (this.swing > 0) this.swing = Math.max(0, this.swing - dt * 4);
     // yeniden doldurma
@@ -842,7 +843,8 @@ class Player extends Ent {
       if (this.reloadT <= 0) this.finishReload();
     }
     // takip (js/scenario.js): kontroller bırakılınca at akıl hocasının yanında gider
-    const mv = G.uiBlocksMove ? { x: 0, y: 0, m: 0 } : I.moveVec();
+    const lay = !!(this.kneel && this.kneel.k === 'roll') || this.rollUp > G.t;   // yerde yuvarlanırken ve kalkarken yürümez (js/lowpose.js)
+    const mv = G.uiBlocksMove || lay ? { x: 0, y: 0, m: 0 } : I.moveVec();
     // ateşin başında oturuyor (js/roadevents.js): yürümek, nişan almak, yara almak ya da yük kalkmaktır
     if (this.sitAt) {
       const S0 = this.sitAt;
@@ -853,7 +855,7 @@ class Player extends Ent {
       else { this.vx = this.vy = 0; this.mv = 0; this.aiming = false; this.x = S0.x; this.y = S0.y; this.ang = turnTo(this.ang, S0.ang, dt * 6); return; }
     }
     // nişan
-    this.aiming = !this.heldTool && !G.uiBlocksMove && I.down('aim') && this.weapon !== 'fists' && !this.carry && !this.swims &&
+    this.aiming = !this.heldTool && !lay && !G.uiBlocksMove && I.down('aim') && this.weapon !== 'fists' && !this.carry && !this.swims &&
       !(this.rope?.kind === 'animal' && dist2(this.x,this.y,this.rope.x,this.rope.y) <= 30*30);
     this.updateAim(dt, mv);
     this.steadyUpdate(dt);
@@ -1200,7 +1202,8 @@ class Player extends Ent {
     else if (urge && h.spd < 90) h.brk = false;
     if (h.brk && !urge && h.spd < 25) { h.brk = false; if (Math.random() < 0.6) Juice.rear(h); }
     const dir = h.back ? -1 : 1;
-    const sl = (isWaterT(t) ? h.slow() : t === T.SWAMP || t === T.MUD ? 0.8 : t === T.SNOW ? 0.85 : (t === T.ROAD || isStoneT(t) ? 1.05 : 1)) * (h.spd > 1 ? G.slopeMul(h.x, h.y, h.back ? h.ang + Math.PI : h.ang) : 1);
+    const sl0 = (isWaterT(t) ? h.slow() : t === T.SWAMP || t === T.MUD ? 0.8 : t === T.SNOW ? 0.85 : (t === T.ROAD || isStoneT(t) ? 1.05 : 1)) * (h.spd > 1 ? G.slopeMul(h.x, h.y, h.back ? h.ang + Math.PI : h.ang) : 1);
+    const sl = h._sl = h._sl === undefined ? sl0 : h._sl + (sl0 - h._sl) * (1 - Math.exp(-dt * 5));   // yolun kıyısında hız karodan karoya sıçramaz
     const vx = Math.cos(h.ang) * h.spd * sl * dt * dir, vy = Math.sin(h.ang) * h.spd * sl * dt * dir;
     const ox = h.x, oy = h.y;
     h.move(vx, vy);
@@ -1981,7 +1984,7 @@ class NPC extends Ent {
     }
     G.animTick(this, dt);
     if (Reflex.held(this, dt)) return;   // irkildi, vuruldu, itildi: bir an olduğu yerde (js/reflex.js)
-    if (this.getUp > 0 && !this.low && (this.getUp -= dt) > 0 && this.state !== 'flee' && !this.hostile) { this.mv = 0; return; }   // diz üstünden doğruluyor
+    if (this.getUp > 0 && !this.low && (this.getUp -= dt) > 0 && (this.state !== 'flee' || this.rollUp > G.t) && !this.hostile) { this.mv = 0; return; }   // diz üstünden doğruluyor
     if (G.railDodge(this, dt)) return;   // yaklaşan tren: raydan çekil ya da geçmeden bekle
     if (this.guard && G.guardNpc(this, dt)) return;   // koruman (js/guards.js)
     this.t -= dt; this.cool -= dt;

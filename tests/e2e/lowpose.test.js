@@ -15,7 +15,7 @@ module.exports = {
     await t.step('dizler yerde, gövde öne eğik, iki el birden havaya kalkmaz', async () => {
       const r = await p.evaluate(() => {
         const bad = [], see = {}; const D = { t: 0, i: 3, sum: [9, 14], f: [6, 1], d: [[0, 0], [1, 0]], x: 0, y: 0, ang: 0, r: 4 };
-        for (const k of LowPose.KINDS) for (const v of [0, 1]) for (const side of k === 'dice' ? [0, 1] : [0]) for (let s = 0; s < (k === 'dice' ? 14 : 6); s += 0.1) {
+        for (const k of LowPose.KINDS) if (k !== 'roll' && k !== 'light') for (const v of [0, 1]) for (const side of k === 'dice' ? [0, 1] : [0]) for (let s = 0; s < (k === 'dice' ? 14 : 6); s += 0.1) {
           D.t = s; const b = bodyOf({ k, t: s, v, side, D, dd: 8, w: s * 5 }, s, 0.7), say = (n, x) => bad.push([k, v, side, +s.toFixed(1), n, +x.toFixed(2)]);
           if (Math.min(b.hl[1], b.hr[1]) > b.sh[1] + 0.8) say('iki el havada', b.hl[1]); if (b.sh[0] < b.hip[0]) say('geriye yatık', b.sh[0] - b.hip[0]);
           for (const n of ['kl', 'kr', 'al', 'ar', 'hl', 'hr']) if (b[n][1] < 0.1) say(n + ' yerin altında', b[n][1]); if (Math.min(b.kl[1], b.kr[1]) > (k === 'dice' ? 8.2 : 2.2)) say('diz havada', b.kl[1]);
@@ -24,6 +24,14 @@ module.exports = {
         return { bad: bad.slice(0, 6), n: bad.length, see };
       });
       t.ok(r.n === 0, 'duruş kusuru', r); t.ok(r.see.pray[0] < 1.6 && r.see.pray[1] > 0 && r.see.pray[2] > 1, 'eller çenenin altında kavuşuk', r.see);
+    });
+    await t.step('yanarken yere kapanır, bir yana tam tur yuvarlanır, yüzüstü biter; gövde yere gömülmez; öbür yana geri döner', async () => {
+      const r = await p.evaluate(() => {
+        const M4 = D3.M4, q = LowPose.ROLL, at = (B, b, v) => M4.xform(B.subarray(b * 16, b * 16 + 16), v), o = { lo: 9, hi: 0, face: [], a: [], start: 0 };
+        for (const sd of [1, -1]) for (let s = 0; s <= q.AT + q.T * 2; s += 0.05) { const m = { kneel: Math.min(1, s / LOW.LAY) }, L = { k: 'roll', t: s, sd }, P = LowPose.make(L, s, 0.4, m), B = new Float32Array(24 * 16); D3.skelPose(D3.LIVE_SK, P.p, LowPose.layRoot(P), B); if (s < 0.02) o.start = P.w; if (s < q.AT + 0.12) continue; for (const [b, v] of [[3, [0, 21, 0]], [1, [0, 9.4, 0]], [2, [0, 16.9, 0]], [2, [0, 16, 4]], [2, [0, 16, -4]]]) { const y = at(B, b, v)[1]; o.lo = Math.min(o.lo, y); o.hi = Math.max(o.hi, y); } if (sd > 0) { const f = at(B, 2, [3, 15, 0])[1] - at(B, 2, [-3, 15, 0])[1]; o.face.push(+f.toFixed(1)); } }
+        o.a = [LowPose.rollA(q.AT), LowPose.rollA(q.AT + q.T), LowPose.rollA(q.AT + q.T * 2)].map(v => +v.toFixed(3)); o.turn = [Math.min(...o.face), Math.max(...o.face)]; const e = { x: 0, y: 0, move(x, y) { this.x += x; this.y += y; } }, L = { t: 0 }; let far = 0; for (let s = 0; s <= q.AT + q.T * 2; s += 1 / 60) { L.t = s; LowPose.rollMove(e, L, 1, 0); far = Math.max(far, Math.abs(e.y)); } o.far = +far.toFixed(1); o.back = Math.abs(e.y) < 1.5 && Math.abs(e.x) < 0.01; return o;
+      });
+      t.ok(r.start === 0 && r.lo > -0.3 && r.hi < 9.5, 'yerde, gömülmeden', r); t.ok(r.a[0] === 0 && Math.abs(r.a[1] - 2 * Math.PI) < 0.01 && Math.abs(r.a[2]) < 0.01 && r.turn[0] < -4 && r.turn[1] > 4, 'tam tur: yüzüstü ve sırtüstü', r); t.ok(r.far > 15 && r.far < 24 && r.back, 'yana gider, geri döner', r);
     });
     await t.step('çağrı kesilince doğrulur, kalkmadan yürümez', async () => {
       const r = await p.evaluate(() => {

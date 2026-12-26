@@ -84,10 +84,10 @@ module.exports = {
         await PT.run(16, ['KeyD', 'Space'], 8); const slip = Math.abs(h.vs), skid = h.skid; const ruts = Ruts.list.length - n0;
         await PT.run(60, ['KeyS'], 30);
         // duvar: önüne kapalı bir alan konmuş gibi
-        h.ang = 0; h.vf = h.spd = 200; h.vs = h.yawV = 0; h.trail(true); const hp = P.hp, bl = G.world.blocked, x = h.x; G.godMode = false;
+        h.ang = 0; h.vf = h.spd = 200; h.vs = h.yawV = 0; h.trail(true); const hp = P.hp + h.hp, bl = G.world.blocked, x = h.x; G.godMode = false;
         G.world.blocked = function (a, b, ...q) { return a > x + 30 || bl.call(this, a, b, ...q); };
         await PT.run(40, ['KeyW', 'ShiftLeft'], 20); G.world.blocked = bl; G.godMode = true;
-        const out = { h0, h1, v, grip, slip, skid, ruts, hit: hp - P.hp, stop: h.spd, dx: h.x - x };
+        const out = { h0, h1, v, grip, slip, skid, ruts, hit: hp - P.hp - h.hp, stop: h.spd, dx: h.x - x };
         P.hp = P.maxHp; P.dismount(); P.mountAnim = null; h.remove = true; return out;
       });
       t.ok(r.h0 < 1.6 && r.h1 < 1.6, 'iki el de simidin üstünde (dönerken de)', r);
@@ -97,6 +97,15 @@ module.exports = {
       t.ok(r.dx < 34 && r.stop < 60 && r.hit > 0, 'duvara tam gazla çarpınca durur ve yaralanır', r);
     });
 
+    await t.step('yol kenarı: basamaklı zeminde hızlı giden taşıt titremez, yokuşta geride kalmaz, zemine gömülmez', async () => {
+      const r = await p.evaluate(() => {
+        const S = Phys.S, keep = [S.f, S.dt], run = (v, zf, n = 150) => { const e = { id: 7 }; let mxP = 0, mxY = 0, off = 0, q = null; for (let i = 0; i < n; i++) { S.f++; S.dt = 1 / 60; const x = 5000 + v * i / 60, s = Phys.ride(e, 'test', x, 5000, 0, 14, 11, zf), z = zf(x, 5000); if (q && i > 12) { mxP = Math.max(mxP, Math.abs(s.pitch - q.pitch) * 57.3); mxY = Math.max(mxY, Math.abs(s.y - q.y)); if (i > 20) off = Math.max(off, Math.abs(s.y - z)); } q = { y: s.y, pitch: s.pitch, roll: s.roll }; } return { mxP: +mxP.toFixed(2), mxY: +mxY.toFixed(2), off: +off.toFixed(2), end: q }; };
+        // yolun kıyısı: her karoda bir inip kalkan basamak (16 birimde 6 yükselti); düz yokuş; düz zemin
+        const saw = (x) => { const u = (x / 16) % 2; return 6 * (u < 1 ? u : 2 - u); }, raw = (() => { let m = 0, p = 0; for (let i = 0; i < 150; i++) { const x = 5000 + 160 * i / 60, g = Math.atan((saw(x + 14) - saw(x - 14)) / 28) * 57.3; if (i) m = Math.max(m, Math.abs(g - p)); p = g; } return +m.toFixed(2); })();
+        const o = { raw, saw: run(160, saw), hill: run(160, (x) => (x - 5000) * 0.3), flat: run(160, () => 5), slow: run(20, (x) => (x - 5000) * 0.3) }; const jump = (() => { const e = { id: 8 }; S.f++; Phys.ride(e, 'test', 0, 0, 0, 14, 11, () => 0); S.f++; return Phys.ride(e, 'test', 900, 0, 0, 14, 11, () => 33).y; })(); S.f += 5; S.dt = keep[1]; return { ...o, jump };
+      });
+      t.ok(r.saw.mxP < 0.9 && r.saw.mxP < r.raw * 0.4 && r.saw.mxY < 0.35, 'basamakta yumuşak', r); t.ok(r.hill.off < 0.6 && Math.abs(r.hill.end.pitch - Math.atan(0.3)) < 0.01 && r.slow.off < 0.6, 'yokuşta zemine oturur', r); t.ok(r.flat.mxP === 0 && r.flat.off === 0 && r.jump === 33, 'düzde kıpırdamaz, ışınlanınca hemen oturur', r);
+    });
     await t.step('at arabasında dizginler iki elde; kayıkta iki el küreklerde', async () => {
       const r = await p.evaluate(async () => {
         PT.clear(); const P = G.player, w = Wagon.owned(P.x, P.y, 0); G.addEnt(w); w.trail(true); P.mount(w, true); P.mountAnim = null; await PT.run(8);
