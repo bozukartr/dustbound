@@ -3150,8 +3150,8 @@
             base(null); X.globalAlpha = 1;
             const dd = Math.min(P.aimDist, 140), ex = P.x + Math.cos(P.aimAng) * dd, ey = P.y + Math.sin(P.aimAng) * dd;
             X.strokeStyle = 'rgba(255,200,100,0.6)'; X.lineWidth = 1; X.beginPath();
-            for (let k = 0; k <= 24; k++) { const a = k / 24 * TAU2; X[k ? 'lineTo' : 'moveTo'](ex + Math.cos(a) * 20, ey + Math.sin(a) * 20); }
-            X.stroke();
+            for (let k = 0; k <= 24; k++) { const a = k / 24 * TAU2, qx = ex + Math.cos(a) * 20, qy = ey + Math.sin(a) * 20; RP.st.h = fz(qx, qy) + 0.4; X[k ? 'lineTo' : 'moveTo'](qx, qy); }   // araziye oturur
+            RP.st.h = 0; X.stroke();
           }
         } else { X.globalAlpha = far ? 0.35 : 0.5; X.fillRect(rx - 0.5, ry - 0.5, 1, 1); }
         X.globalAlpha = 1;
