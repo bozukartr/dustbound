@@ -43,7 +43,7 @@ const G = {
     this.ents = []; this.projs = []; this.trains = []; this.parts = new Particles();
     this.clock = 8 * 60; this.pace = 'normal'; this.cal = null; this.difficulty = 'story';
     this.weather = { type: 'clear', t: 180, i: 0, cloud: 0, fogI: 0 };
-    this.law = { level: 0, bounty: 0, lastX: 0, lastY: 0, unseen: 0, spawnT: 0, radius: 0, maskBounty: 0, masked: false, desc: null };
+    this.law = { level: 0, bounty: 0, lastX: 0, lastY: 0, unseen: 0, spawnT: 0, radius: 0, maskBounty: 0, masked: false, desc: null, v2: 1 }; this.lawLoc = null;
     this.reports = []; this.nomads = null; this.truce = null; this.truceUsed = 0; this.truceArm = false;
     this.talks = []; this.townNews = {}; this.teaseT = 0;
     this.honor = 0; this.bank = 0; this.scars = 0;
@@ -571,7 +571,7 @@ const G = {
     Underground.init(this);
     this.devPrep();   // kasabaların üretimdeki sokakları (oyuncunun ve gelişimin değişikliklerinden önce)
     Object.assign(this, { clock: d.clock, pace: d.pace, cal: calOf(d), difficulty: d.difficulty, background: d.background, profile: d.profile, honor: d.honor, bank: d.bank, scars: d.scars || 0 });
-    Object.assign(this.weather, d.weather); [this.heatLoad, this.coldLoad] = Array.isArray(d.loads) ? d.loads.map(v => +v || 0) : [0, 0]; Object.assign(this.law, d.law); this.law.level = 0; this.law.maskBounty = 0; this.law.masked = false; this.law.resist = false; this.law.arrestT = 0; this.law.warned = false;
+    Object.assign(this.weather, d.weather); [this.heatLoad, this.coldLoad] = Array.isArray(d.loads) ? d.loads.map(v => +v || 0) : [0, 0]; Object.assign(this.law, d.law); if (!(d.law && d.law.v2)) { this.law.v2 = 0; this.lawMigrate(); } this.lawLoc = null; this.law.level = 0; this.law.maskBounty = 0; this.law.masked = false; this.law.resist = false; this.law.arrestT = 0; this.law.warned = false;
     Object.assign(this.stats, d.stats); Object.assign(this.skills, d.skills); this.achieved = d.achieved || {};
     this.visited = new Set(d.visited); this.discovered = new Set(d.discovered); this.rumored = new Set(d.rumored || []);
     this.props = d.props || []; this.family = d.family || { spouse: null, children: [] }; this.romances = d.romances || {}; this.stable = d.stable || [];
@@ -1940,6 +1940,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(BizFurnUse));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(BizDeco));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(TycoonSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(InfluenceSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(LawWordSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(GuardSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(FeudSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(RoadEventSystems));

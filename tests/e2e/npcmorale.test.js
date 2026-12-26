@@ -135,7 +135,7 @@ module.exports = {
         L.level = 0; L.bounty = 0; L.resist = false; L.spawnT = 1e9;
         return out;
       });
-      t.ok(r.t > 0 && r.spawnT <= 1.5, 'destek çağırdı, ekip çabuk gelecek', r);
+      t.ok(r.t > 0 && r.spawnT >= 3.5 && r.spawnT <= 18, 'destek çağırdı, ekip çabuk gelecek', r);
       t.ok(!r.surr && !r.surr2, 'teslim olmadı', r);
     });
 

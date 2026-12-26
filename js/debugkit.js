@@ -262,6 +262,7 @@ const DebugKit = {
   /* son güncellemeler: [ad, gün, aletler] — en yenisi üstte. Yeni bir özellik eklenince buraya bir satır girer */
   NEWS() {
     return [
+      [Tr('Kanunun duyması ve ödüller'), '26.12', ['addBounty', 'clearLaw']],
       [Tr('Ateş'), '26.12', ['burn', 'fireKit', 'fireMolo', 'burnOut']],
       [Tr('Geride kalanlar'), '26.12', ['corpse', 'corpseAge']],
       [Tr('Hapishane ve kale planları'), '26.12', ['prRun', 'prFist', 'fortRun']],

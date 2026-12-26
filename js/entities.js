@@ -1901,7 +1901,7 @@ class NPC extends Ent {
   }
   /* Kementten, iplerden ya da baygınlıktan kurtulunca */
   recover() {
-    this.wrig = 0;
+    this.wrig = 0; if (this.lawMem) G.lawFreed(this);   // bağladığın kanun adamı kurtuldu (js/lawword.js)
     // yerde yatıyordu (kement, ip, baygınlık): doğrulup kalkar (js/juice.js rise)
     if (!this.dead && (this.state === 'lassoed' || this.state === 'tied' || this.state === 'downed')) {
       Juice.rise(this);

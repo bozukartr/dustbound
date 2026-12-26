@@ -113,7 +113,7 @@ module.exports = {
         WITH_RANDOM(0.01, () => TH.clickItem(/Dosyayı Kapat/)); out.after = G.law.bounty; UI.closeAll();
         return out;
       });
-      t.eq(r.res, 'honest', 'dürüst şerif'); t.eq(r.added, 8, 'rüşvet teklifi ödülü'); t.ok(r.rec.includes('bribery'), 'dosyada');
+      t.eq(r.res, 'honest', 'dürüst şerif'); t.ok(r.added > 4 && r.added <= 5, 'rüşvet teklifi ödülü', r.added); t.ok(r.rec.includes('bribery'), 'dosyada');
       t.ok(r.honest, 'kanun adamı bir daha teklif almaz');
       t.ok(!r.acts.some(a => /Rüşvet/.test(a)), 'aynı kanun adamına ikinci teklif yok', r.acts);
       t.ok(r.desk.some(l => /Dosyayı Kapat/.test(l)), 'şerif masasında seçenek', r.desk);
@@ -200,7 +200,7 @@ module.exports = {
           G.addEnt(new NPC(P.x - 30, P.y, 'town', {}));
           G.crime('assault', P.x, P.y, null);
           out.assault = [G.law.bounty, G.law.level, G.reports.filter(x => !x.done).length];
-          G.crime('robbery', P.x, P.y, null);
+          G.crime('robbery', P.x, P.y, null); G.lawOut(true);
           out.rob = [G.law.bounty, G.law.level];
           const pp = G.infl.pay[t0.id];
           out.bribe = G.bribePrice(t0); delete G.infl.pay[t0.id]; out.full = G.bribePrice(t0); G.infl.pay[t0.id] = pp;
@@ -218,7 +218,7 @@ module.exports = {
       });
       t.ok(r.here, 'şerif ofisinin önü maaştaki kasabada');
       t.eq(r.assault, [0, 0, 0], 'hafif suça göz yumuldu');
-      t.eq(r.rob, [4, 1], 'soygunun ödülü yarıya indi');
+      t.eq(r.rob, [2.5, 1], 'soygunun ödülü yarıya indi');
       t.ok(r.bribe < r.full * 0.6, 'rüşvet ucuz', r);
       t.eq(r.recogPaid, 0, 'maaştaki kasabada tanınmaz'); t.eq(r.recog, 1, 'anlaşma yoksa tanınır');
     });

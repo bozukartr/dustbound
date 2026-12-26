@@ -528,9 +528,9 @@ const GameSystems = {
   crime(type, x, y, victim, opts = {}) {
     if (type === 'robbery' || type === 'storerob' || type === 'storeNight' || type === 'bankrob') this.townNote(x, y, 'robbery');   // dilden dile (js/gossip.js)
     const C = {
-      murder: [50, 2, -12, Tr('Cinayet')], murderLaw: [100, 3, -15, Tr('Kanun adamı öldürme')], arson: [30, 2, -8, Tr('Kundakçılık')], assault: [5, 1, -3, Tr('Saldırı')], assaultLaw: [10, 2, -4, Tr('Kanun adamına saldırı')],
-      livestock: [3, 0, -3, Tr('Hayvan öldürme'), 1], livestockHurt: [0, 0, -1, ''], horsetheft: [25, 1, -4, Tr('At hırsızlığı')], cartheft: [25, 1, -4, Tr('Araç hırsızlığı')], robbery: [8, 1, -6, Tr('Soygun')],
-      storerob: [30, 2, -8, Tr('Dükkan soygunu')], storeNight: [15, 2, -6, Tr('Gece dükkan soygunu')], trespass: [1, 0, -2, Tr('Haneye tecavüz'), 1], jailbreak: [20, 2, -6, Tr('Mahkûm kaçırma')], trespassMil: [12, 2, -3, Tr('Yasak bölgeye girme')], armoryrob: [90, 3, -8, Tr('Kale soygunu')], bankrob: [200, 4, -15, Tr('Banka soygunu')], looting: [2, 1, -2, Tr('Ceset soyma')], theft: [8, 1, -1, Tr('Hırsızlık')], trample: [5, 1, -3, Tr('Ezme')],
+      murder: [30, 2, -12, Tr('Cinayet')], murderLaw: [50, 2, -15, Tr('Kanun adamı öldürme')], arson: [20, 2, -8, Tr('Kundakçılık')], assault: [3, 1, -3, Tr('Saldırı')], assaultLaw: [6, 1, -4, Tr('Kanun adamına saldırı')],
+      livestock: [3, 0, -3, Tr('Hayvan öldürme'), 1], livestockHurt: [0, 0, -1, ''], horsetheft: [12, 1, -4, Tr('At hırsızlığı')], cartheft: [15, 1, -4, Tr('Araç hırsızlığı')], robbery: [5, 1, -6, Tr('Soygun')],
+      storerob: [18, 2, -8, Tr('Dükkan soygunu')], storeNight: [10, 2, -6, Tr('Gece dükkan soygunu')], trespass: [1, 0, -2, Tr('Haneye tecavüz'), 1], jailbreak: [15, 2, -6, Tr('Mahkûm kaçırma')], trespassMil: [6, 2, -3, Tr('Yasak bölgeye girme')], armoryrob: [45, 3, -8, Tr('Kale soygunu')], bankrob: [90, 4, -15, Tr('Banka soygunu')], looting: [1, 1, -2, Tr('Ceset soyma')], theft: [4, 1, -1, Tr('Hırsızlık')], trample: [3, 1, -3, Tr('Ezme')],
     }[type];
     if (!C) return;
     let [bounty, lvl, honor, name, minor] = C;
@@ -542,7 +542,7 @@ const GameSystems = {
     if (this.truce && lvl > 0) this.lawResist(name);   // şerif ofisindeki ateşkes sırasında işlenen suç ateşkesi bozar
     const P = this.player;
     // dükkan ve banka soygununda alarm hemen verilir
-    let instant = type === 'storerob' || type === 'bankrob';
+    const alarm = type === 'storerob' || type === 'bankrob'; let instant = alarm;
     const ws = [];
     // nüfuz (js/influence.js): sözü geçen ve patronun suçunu görenlerin bir kısmı karışmaz (kanun adamı ve kurban hariç)
     const ilv = this.anonymous() || type === 'murderLaw' ? 0 : this.infLv(this.influence(this.world.townAt(x, y, 60) || this.nearestTown(x, y)));
@@ -563,7 +563,7 @@ const GameSystems = {
       for (const w of ws) if (w.res && w !== victim) this.resOpinion(w, type === 'trespass' || type === 'livestock' ? -3 : -10);
       if (victim && victim.res && !victim.dead) this.resOpinion(victim, -35, type === 'robbery' ? 'robbed' : 'hurt');
     }
-    if (!instant && !ws.length) { UI.feed(Tr('Kimse görmedi...')); return; }
+    if (!instant && !ws.length && !this.lawLoc) { UI.feed(Tr('Kimse görmedi...')); return; }
     // maaştaki şerifin kasabası (js/influence.js): hafif suça göz yumulur, orta suçun ödülü yarıya iner
     const pt = this.anonymous() ? null : this.payTownAt(x, y), cls = CRIME_CLS[type] !== undefined ? CRIME_CLS[type] : 1;
     if (pt && cls === 0) {
@@ -576,17 +576,26 @@ const GameSystems = {
     // küçük kabahat: kovalamaca yok, yalnızca para cezası
     if (minor) {
       if (this.anonymous()) { UI.feed(Tr('Maskeli olduğun için kimse seni tanımadı.')); return; }
-      this.law.bounty += bounty; this.recAdd(type, bounty);
+      bounty = this.lawAdd(type, bounty);
       const by = ws.find(e => e.isLaw) || ws[0];
       if (by) by.say(pick([Tr('Hey! O hayvanın bir sahibi var!'), Tr('Bunun cezasını ödeyeceksin!'), Tr('Şerife söyleyeceğim!')]), 2.5);
       UI.feed(Tr`${name}: ${fmtMoney(bounty)} para cezası yazıldı. Şerif ofisinde ödeyebilirsin.`, 'law');
       return;
     }
     const r = { type, name, bounty, lvl, masked: this.anonymous(), desc: this.outfit(), x, y, t: 0, victim, ws: [] };
+    if (alarm) { this.lawOut(true); this.applyCrime(r, true); return; }
+    // yalnız oradaki kanun adamı gördü: haber henüz yayılmadı (js/lawword.js)
+    if (this.lawLoc || instant && this.law.level === 0) { this.lawLocal(r, ws); return; }
     if (instant) { this.applyCrime(r, true); return; }
-    // tanıklar kanuna haber vermeye koşar
+    this.witnessRun(r, ws);
+  },
+  /* tanıklar kanuna haber vermeye koşar */
+  witnessRun(r, ws) {
+    const { type, name, bounty, lvl, x, y } = r;
     let R = this.reports.find(o => !o.done && o.masked === r.masked && (o.ws.some(w => ws.includes(w)) || (o.t < 30 && dist2(o.x, o.y, x, y) < 500 * 500)));
     if (R) {
+      R.parts = (R.parts || [{ t: R.type, b: R.bounty }]).concat(r.parts || [{ t: type, b: bounty }]);
+      R.vics = (R.vics || [R.victim]).concat(r.vics || [r.victim]).filter(Boolean);
       R.bounty += bounty; R.lvl = Math.max(R.lvl, lvl); R.name = lvl >= R.lvl ? name : R.name; R.desc = r.desc; R.t = Math.min(R.t, 8);
       if (type === 'murderLaw') R.type = type;
     } else {
@@ -612,20 +621,22 @@ const GameSystems = {
   suspect() { return !this.law.masked || this.player.masked; },
   applyCrime(r, instant) {
     const L = this.law, P = this.player;
-    this.favAlibi(r);   // senden yana tanıklık edecek biri varsa (js/favors.js)
+    const b0 = r.bounty; this.favAlibi(r); if (r.parts && b0 > 0 && r.bounty !== b0) for (const q of r.parts) q.b *= r.bounty / b0;   // senden yana tanıklık edecek biri varsa (js/favors.js)
     if (/murder|Law/.test(r.type) || (L.level > 0 && r.type === 'assault')) L.resist = true;   // öldürme ve kanuna saldırı: doğrudan çatışma
     const was = L.level > 0;
-    this.recAdd(r.type, r.bounty, r.masked);
-    if (r.masked) { L.maskBounty = (L.maskBounty || 0) + r.bounty; if (!was) L.masked = true; }
-    else { L.bounty += r.bounty; L.masked = false; L.desc = r.desc; if (L.maskBounty) { L.bounty += L.maskBounty; L.maskBounty = 0; } this.recUnmask(); }
+    for (const v of r.vics || [r.victim]) if (v && v.dead) v.evidence = false;   // bilinen cinayet: cesedi yeniden suç yazdırmaz
+    // her suç dosyaya ayrı girer, dosya kabardıkça daha az ekler (js/lawword.js)
+    let add = 0; for (const q of r.parts || [{ t: r.type, b: r.bounty }]) add += this.lawAdd(q.t, q.b, r.masked);
+    if (r.masked) { if (!was) L.masked = true; }
+    else { L.masked = false; L.desc = r.desc; if (L.maskBounty) { L.bounty = Math.min(LAWW.CAP, L.bounty + L.maskBounty); L.maskBounty = 0; } this.recUnmask(); }
     L.level = Math.max(L.level, r.lvl);
     if (r.type === 'murderLaw') L.level = Math.min(5, L.level + 1);
     L.lastX = instant ? P.x : r.x; L.lastY = instant ? P.y : r.y; L.unseen = 0;
-    L.spawnT = instant ? 2 : 5;
-    if (r.masked) UI.toast(r.name.toUpperCase(), Tr`Maskeli bir yabancı aranıyor (+${fmtMoney(r.bounty)})`, 'wanted');
-    else UI.wanted(r.name, r.bounty);
+    L.spawnT = was ? Math.min(Math.max(L.spawnT, 4), this.lawETA()) : this.lawETA() + (instant ? 0 : 2);   // atlılar en yakın şeriften yola çıkar
+    if (r.masked) UI.toast(r.name.toUpperCase(), Tr`Maskeli bir yabancı aranıyor (+${fmtMoney(add)})`, 'wanted');
+    else UI.wanted(r.name, add);
     if (r.masked) this.hintOnce('masked', Tr('Kanun maskeli birini arıyor. Kimse görmeden maskeni çıkar.'));
-    for (const e of this.ents) if (e.kind === 'npc' && e.isLaw && !e.dead && (instant || dist2(e.x, e.y, r.x, r.y) < 900 * 900)) e.hostile = true;
+    for (const e of this.ents) if (e.kind === 'npc' && e.isLaw && !e.dead && dist2(e.x, e.y, r.x, r.y) < 900 * 900) e.hostile = true;
     if (instant) for (const e of this.ents) if (e.kind === 'npc' && !e.dead && !e.bound && !e.hostile && e.role !== 'bandit' && e.state !== 'report' && dist2(e.x, e.y, r.x, r.y) < 300 * 300) { e.state = 'flee'; e.t = 10; }
   },
   reportTarget(e) {
@@ -642,7 +653,7 @@ const GameSystems = {
     if (by) by.say(pick(LINES.reported), 2.5);
     if (tg && tg.kind === 'npc') { tg.say(pick(LINES.law), 2); tg.hostile = true; }
     for (const w of r.ws) if (w.witness === r) { w.witness = null; w.held = false; if (!w.dead && !w.bound) { w.state = 'flee'; w.t = 8; } }
-    this.applyCrime(r, false);
+    this.lawOut(true); this.applyCrime(r, false);
     UI.feed(Tr`${Icons.glyph('witness', '#f0b050', 'ic inl')} Tanık kanuna ulaştı${r.masked ? Tr(' — ama yüzünü görmedi.') : '.'}`, 'law');
   },
   cancelReport(r, why) {
@@ -773,7 +784,7 @@ const GameSystems = {
     for (const r of this.reports) if (!r.done && r.masked) { r.masked = false; r.desc = this.outfit(); }
     if (L.maskBounty > 0 || L.masked) {
       mb = L.maskBounty || 0;
-      L.bounty += mb; L.maskBounty = 0; L.masked = false; L.desc = this.outfit();
+      L.bounty = Math.min(LAWW.CAP, L.bounty + mb); L.maskBounty = 0; L.masked = false; L.desc = this.outfit();
       this.recUnmask();
       if (L.level > 0) {
         L.lastX = P.x; L.lastY = P.y; L.unseen = 0;
@@ -787,26 +798,28 @@ const GameSystems = {
   lawUpdate(dt) {
     const L = this.law, P = this.player;
     if (L.level <= 0) {
+      this.lawLoc = null;
       // ateşkes yalnızca aranırken ofise dışarıdan girene verilir (ofisin içinde işlenen suçla başlayan aranmada yok)
       const off = this.officeIn();
       this.truce = null; this.truceUsed = 0; this.truceArm = !off;
       this.officeGreet(off);
       // tanınma (şerif ofisinin içinde değil: oraya gelen, başındaki ödülü ödemeye gelmiştir)
-      if (L.bounty >= 20 && !P.masked) {
+      if (L.bounty >= 12 && !P.masked) {
         const town = this.world.townAt(P.x, P.y);
         // kıyafet eşkâle ne kadar uyuyor? (şapka + palto)
         const D = L.desc, match = D ? (D.hat === P.look.hat) + (D.coat === (P.coat || null)) : 2;
-        const [need, near] = match === 2 ? [6, 70] : match === 1 ? [14, 45] : L.bounty >= 90 ? [20, 34] : [1e9, 0];
+        const [need, near] = match === 2 ? [6, 70] : match === 1 ? [14, 45] : L.bounty >= 55 ? [20, 34] : [1e9, 0];
         if (town && !this.onPay(town)) {   // maaştaki şerifin adamları seni tanımazdan gelir (js/influence.js)
           L.recog = (L.recog || 0) + dt;
           if (!off) for (const e of this.ents) if (e.kind === 'npc' && e.isLaw && !e.dead && dist(e.x, e.y, P.x, P.y) < near && L.recog > need && e.canSee(P.x, P.y, near)) {
-            L.level = 1; L.lastX = P.x; L.lastY = P.y; L.unseen = 0; e.hostile = true;
+            L.level = 1; L.lastX = P.x; L.lastY = P.y; L.unseen = 0; L.spawnT = this.lawETA(); e.hostile = true;
             UI.wanted(Tr('Tanındın! Başında ödül var'), 0); e.say(Tr('Seni tanıyorum! Başında ödül var!')); L.recog = 0; break;
           }
         } else L.recog = 0;
       }
       return;
     }
+    if (this.lawLoc) { this.lawWord(dt); if (L.level <= 0) return; }
     this.truceUpdate(dt);
     this.arrestUpdate(dt);
     const lawmen = this.ents.filter(e => e.kind === 'npc' && e.isLaw && !e.dead && !e.bound);
@@ -821,6 +834,7 @@ const GameSystems = {
     const out = dist(P.x, P.y, L.lastX, L.lastY) > L.radius;
     const need = this.hasPerk('outlaw') ? 7 : 12;
     if (out && L.unseen > need) {
+      this.lawOut(true);   // elinden kaçtığı kanun adamı olanları anlatır
       L.level = 0;
       if (L.masked && L.bounty <= 0) UI.feed(Tr('Maskeli yabancının izi kayboldu.'), 'law');
       else UI.feed(L.masked ? Tr('Maskeli yabancının izi kayboldu.') : Tr('Kanundan kaçtın. Ama başındaki ödül hâlâ duruyor.'), 'law');
@@ -832,8 +846,8 @@ const GameSystems = {
     }
     L.spawnT -= dt;
     if (L.spawnT <= 0) {
-      L.spawnT = 7;
-      const want = Math.min(8, 1 + L.level * 2), away = out && L.unseen > LAW_SPAWN.SEEN;
+      L.spawnT = clamp(this.lawETA() * 0.4, 9, 30);
+      const want = LAWW.WANT[Math.min(5, L.level)], away = out && L.unseen > LAW_SPAWN.SEEN;
       if (!away && lawmen.filter(e => e.hostile).length < want && this.suspect()) {
         for (let k = 0; k < 2; k++) {
           const pos = this.lawSpawnPos();
@@ -950,7 +964,7 @@ const GameSystems = {
     }
   },
   surrender(cop) {
-    const L = this.law, P = this.player;
+    const L = this.law, P = this.player; this.lawOut(true);
     if (this.taleMercy(cop, L.bounty + (L.maskBounty || 0))) return;   // ilk hafif suç: Reddick görmezden gelir (js/tale.js)
     if (P.masked) this.identify(cop);
     if (P.riding) P.dismount();
@@ -958,7 +972,7 @@ const GameSystems = {
     this.dropCarry(true);
     if (this.horse && this.horse.load.length) { const n = this.horse.load.length; this.dropHorseLoad(this.horse); if (n) UI.feed(Tr('Eyerindeki yükleri indirdiler.'), 'law'); }
     const fine = Math.round((L.bounty + (L.maskBounty || 0)) * 100) / 100;
-    const big = this.prisonFor(fine), days = big ? this.prisonDays(fine) : clamp(Math.ceil(fine / 15), 1, 7);   // ağır suç hapishaneye (js/prison.js)
+    const big = this.prisonFor(fine), days = big ? this.prisonDays(fine) : clamp(Math.ceil(fine / 8), 1, 7);   // ağır suç hapishaneye (js/prison.js)
     const sheriff = this.nearestTown(P.x, P.y, t => t.buildings.some(b => b.type === 'sheriff'));
     const office = sheriff && sheriff.buildings.find(b => b.type === 'sheriff');
     cop.say(pick([Tr('Akıllıca bir karar.'), Tr('Eller arkaya. Yavaşça.'), Tr('Hadi bakalım, şerif ofisine.')]), 3);
@@ -1559,8 +1573,8 @@ const GameSystems = {
     if (n.guard) { this.guardDied(n.guard, true); this.addHonor(-3); return; }   // kendi korumanı öldürdün (js/guards.js)
     this.stat('kills', 1);
     if (n.role === 'bandit' || n.role === 'target') { this.stat('bandits', 1); this.addHonor(1); this.skillXp('shooting', 6); }
-    else if (n.isLaw) { if (!n.hostile || this.law.level === 0) this.crime('murderLaw', n.x, n.y, n); else { if (this.anonymous()) this.law.maskBounty = (this.law.maskBounty || 0) + 30; else this.law.bounty += 30; this.recAdd('murderLaw', 30, this.anonymous()); this.law.level = Math.min(5, this.law.level + (chance(0.4) ? 1 : 0)); this.addHonor(-4); UI.wanted(Tr('Kanun adamı öldürüldü'), 30); } }
-    else if (!n.hostile && !this.outlawed(n)) { if (n.assaulted) { this.law.bounty = Math.max(0, this.law.bounty - 12); this.addHonor(3); } this.crime(how === 'trample' ? 'trample' : 'murder', n.x, n.y, n); }
+    else if (n.isLaw) { if (!n.hostile || this.law.level === 0 || this.lawLoc) this.crime('murderLaw', n.x, n.y, n); else { const v = this.lawAdd('murderLaw', LAWW.CHASE, this.anonymous()); this.law.level = Math.min(5, this.law.level + (chance(0.3) ? 1 : 0)); this.addHonor(-4); UI.wanted(Tr('Kanun adamı öldürüldü'), v); } }
+    else if (!n.hostile && !this.outlawed(n)) { if (n.assaulted) { this.law.bounty = Math.max(0, this.law.bounty - 3); this.addHonor(3); } this.crime(how === 'trample' ? 'trample' : 'murder', n.x, n.y, n); }
     // masum birinin cesedi kanıttır: bulunursa ve sen yakındaysan suç sana yazılır
     if (!(n.role === 'bandit' || n.role === 'target' || n.hostile && n.ncw || this.outlawed(n))) n.evidence = true;
     if (n.event && n.event.onDeath) n.event.onDeath(n);

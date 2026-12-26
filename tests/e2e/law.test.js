@@ -44,6 +44,7 @@ module.exports = {
       // kanun adamı suçu kendisi görür: rapor anında işler (tanığın koşusu ilk adımda sınandı)
       await p.evaluate(() => { G.player.addItem('mask_bandana', 1, true); if (!G.player.masked) G.toggleMask(); window.law = mk(60, 0, 'law'); law.state = 'static'; G.crime('robbery', G.player.x, G.player.y, null); });
       await p.waitForFunction(() => G.law.level > 0, null, { timeout: 30000 });   // yük altında oyun saati yavaş akar
+      t.ok(await p.evaluate(() => !!G.lawLoc && G.law.masked && G.law.maskBounty === 0), 'haber yayılana kadar ödül yazılmaz'); await p.evaluate(() => G.lawOut());
       const r = await p.evaluate(() => ({ masked: G.law.masked, mb: G.law.maskBounty, b: G.law.bounty }));
       t.ok(r.masked && r.mb > 0 && r.b === 0, 'ödül maskeli yabancıya yazılmalı', r);
       await p.evaluate(() => { for (const e of G.ents) if (e.kind === 'npc') { e.x = G.player.x + 700; e.y = G.player.y; e.hostile = false; } if (G.player.masked) G.toggleMask(); });
@@ -113,7 +114,7 @@ module.exports = {
       const P = G.player, b = G.world.buildings.find(x => x.town === 'harlow' && x.type === 'sheriff');
       if (P.riding) P.dismount();
       TH.clearNpcs(); G.reports.length = 0; P.money = 100; P.hp = P.maxHp; P.mask = null; P.aiming = false;
-      G.truce = null; G.truceUsed = 0;
+      G.truce = null; G.truceUsed = 0; G.lawLoc = null;
       Object.assign(G.law, { level: 0, bounty: 0, maskBounty: 0, masked: false, desc: null, unseen: 0, resist: false, arrestT: 0, fleeT: 0, warned: false, recog: 0, aimT: 0 });
       TH.goto(b.door.x, b.door.y + 30);
       const frame = () => new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));

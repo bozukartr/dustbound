@@ -11,7 +11,7 @@
    - Onları vurmak suç değildir; cesetlerinden para çıkar.
    ========================================================== */
 
-const HUNTER_MIN = 20;          // bu ödülün altında kimse zahmet etmez
+const HUNTER_MIN = 15;          // bu ödülün altında kimse zahmet etmez
 const HUNTER_LINES = {
   demand: ['Başında {b} ödül var, {ad}. Sağ ya da ölü, fark etmez. Silahını bırak!', '{ad}! Afişteki yüz sensin. {b} ödül… Teslim ol, kimse ölmesin.', 'Yakaladık seni, {ad}. {b} için seni şerife götürüyoruz. Ya da cesedini.'],
   last: ['Son kez söylüyorum!', 'Sabrımız tükeniyor.', 'Düşünme süren bitiyor!'],
@@ -36,7 +36,7 @@ const HunterSystems = {
     if (this.clock < L.hunterNext) return;
     if (this.world.townAt(P.x, P.y, 60) || this.insideB || UI.isModal()) return;
     // nüfuzlu ve korumalı birinin peşine düşmeye çekinirler (js/influence.js, js/guards.js)
-    const perHour = clamp(0.05 + L.bounty / 800, 0.05, 0.35) * (1 - this.influence() / 150) * (1 - 0.15 * this.guards.length);
+    const perHour = clamp(0.05 + L.bounty / 450, 0.05, 0.35) * (1 - this.influence() / 150) * (1 - 0.15 * this.guards.length);
     if (chance(perHour / 5.5)) this.hunterSpawn();
   },
   hunterSpawn() {
@@ -46,7 +46,7 @@ const HunterSystems = {
     for (let k = 0; k < 12 && !base; k++) { const c = this.findSpawnPos(P.x, P.y, 420, 560); if (c && TownPath.walkable(c, [P.x, P.y], 9)) base = c; }
     if (!base) base = this.findSpawnPos(P.x, P.y, 420, 560);
     if (!base) return false;
-    const n = L.bounty < 60 ? 2 : L.bounty < 150 ? 3 : 4;
+    const n = L.bounty < 35 ? 2 : L.bounty < 90 ? 3 : 4;
     const mounted = P.riding ? true : chance(0.5);
     const ents = [];
     for (let k = 0; k < n; k++) {

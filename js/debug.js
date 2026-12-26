@@ -190,7 +190,7 @@ const Debug = {
     G.godMode = o.god;
     if (o.ammo) for (const w of P.weapons) { const W = WEAPONS[w]; if (W.clip) P.clip[w] = W.clip; if (W.ammo) P.ammo[W.ammo] = AMMO[W.ammo].max; }
     if (o.stamina) { P.sta = P.maxSta; P.de = 100; if (P.riding && P.riding.maxSta) P.riding.sta = P.riding.maxSta; }
-    if (o.nolaw && G.law.level > 0) { G.law.level = 0; for (const e of G.ents) if (e.isLaw && e.hostile && !e.personal) { e.hostile = false; e.state = 'idle'; } }
+    if (o.nolaw && G.law.level > 0) { G.lawLoc = null; G.law.level = 0; for (const e of G.ents) if (e.isLaw && e.hostile && !e.personal) { e.hostile = false; e.state = 'idle'; } }
   },
   frameTick() {
     const p = this.perf, now = performance.now();
@@ -361,7 +361,7 @@ const Debug = {
       case 'horseHere': { const h = G.horse; if (h && !h.dead && !h.rider) { h.x = P.x + 18; h.y = P.y; h.state = 'idle'; h.spd = 0; } break; }
       case 'horseHeal': { const h = G.horse; if (h) { h.dead = false; h.hp = h.maxHp; h.sta = h.maxSta; } this.mark(); break; }
       case 'horseBond': { const h = G.horse; if (h) h.bond = 400; this.mark(); break; }
-      case 'clearLaw': G.law.level = 0; G.law.bounty = 0; G.law.maskBounty = 0; for (const r of G.reports) r.done = true; G.reports = []; for (const e of G.ents) if (e.isLaw && e.hostile) { e.hostile = false; e.state = 'idle'; } this.mark(); break;
+      case 'clearLaw': G.lawLoc = null; G.law.level = 0; G.law.bounty = 0; G.law.maskBounty = 0; for (const r of G.reports) r.done = true; G.reports = []; for (const e of G.ents) if (e.isLaw && e.hostile) { e.hostile = false; e.state = 'idle'; } this.mark(); break;
       case 'addBounty': G.law.bounty += 10; break;
       case 'h1': G.advanceClock(60); this.mark(); break;
       case 'h6': G.advanceClock(360); this.mark(); break;
