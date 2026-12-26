@@ -78,6 +78,7 @@ const GameSystems = {
     if (last) this.ruinDayTick();   // arka ofisler yeniden dolu, kırılan kapılar onarıldı (js/ruins.js)
     if (this.yearDay(d) === 0) this.devYear(this.yearAt(d));   // yıl dönümü: kasabaların gelişimi
     if (last && this.woodlots.size) Woodcutting.regrow(d);
+    if (last && this.burnt && this.burnt.size) this.blzRegrow(d);   // yanan ağaçlar yeniden yeşerir (js/blaze.js)
     this.settleDay(d);
     this.lifeDay(d);   // yaşlanma, evlilik, doğum, ölüm (js/families.js)
     this.memorialDay(d);
@@ -527,7 +528,7 @@ const GameSystems = {
   crime(type, x, y, victim, opts = {}) {
     if (type === 'robbery' || type === 'storerob' || type === 'storeNight' || type === 'bankrob') this.townNote(x, y, 'robbery');   // dilden dile (js/gossip.js)
     const C = {
-      murder: [50, 2, -12, Tr('Cinayet')], murderLaw: [100, 3, -15, Tr('Kanun adamı öldürme')], assault: [5, 1, -3, Tr('Saldırı')], assaultLaw: [10, 2, -4, Tr('Kanun adamına saldırı')],
+      murder: [50, 2, -12, Tr('Cinayet')], murderLaw: [100, 3, -15, Tr('Kanun adamı öldürme')], arson: [30, 2, -8, Tr('Kundakçılık')], assault: [5, 1, -3, Tr('Saldırı')], assaultLaw: [10, 2, -4, Tr('Kanun adamına saldırı')],
       livestock: [3, 0, -3, Tr('Hayvan öldürme'), 1], livestockHurt: [0, 0, -1, ''], horsetheft: [25, 1, -4, Tr('At hırsızlığı')], cartheft: [25, 1, -4, Tr('Araç hırsızlığı')], robbery: [8, 1, -6, Tr('Soygun')],
       storerob: [30, 2, -8, Tr('Dükkan soygunu')], storeNight: [15, 2, -6, Tr('Gece dükkan soygunu')], trespass: [1, 0, -2, Tr('Haneye tecavüz'), 1], jailbreak: [20, 2, -6, Tr('Mahkûm kaçırma')], trespassMil: [12, 2, -3, Tr('Yasak bölgeye girme')], armoryrob: [90, 3, -8, Tr('Kale soygunu')], bankrob: [200, 4, -15, Tr('Banka soygunu')], looting: [2, 1, -2, Tr('Ceset soyma')], theft: [8, 1, -1, Tr('Hırsızlık')], trample: [5, 1, -3, Tr('Ezme')],
     }[type];
@@ -1573,7 +1574,7 @@ const GameSystems = {
   playerDied(cause, by) {
     if (this.state !== 'play') return;
     this.state = 'dead';
-    const CAUSES = { train: Tr('tren kazası'), fist: Tr('kavga'), fall: Tr('attan düşme'), kaza: Tr('otomobil kazası'), patlama: Tr('patlama'), haydut: Tr('haydut kurşunu'), kanun: Tr('kanun adamlarının kurşunu'), avci: Tr('ödül avcısı kurşunu'), duello: Tr('düello kurşunu'), zehir: Tr('zehirlenme'), gocuk: Tr('göçük'),
+    const CAUSES = { train: Tr('tren kazası'), fist: Tr('kavga'), fall: Tr('attan düşme'), kaza: Tr('otomobil kazası'), patlama: Tr('patlama'), yangin: Tr('yanma'), haydut: Tr('haydut kurşunu'), kanun: Tr('kanun adamlarının kurşunu'), avci: Tr('ödül avcısı kurşunu'), duello: Tr('düello kurşunu'), zehir: Tr('zehirlenme'), gocuk: Tr('göçük'),
       hunger: Tr('açlık'), thirst: Tr('susuzluk'), cold: Tr('soğuk'), heat: Tr('sıcak çarpması'), tired: Tr('bitkinlik'), sick: Tr('hastalık'), test: Tr('bilinmeyen') };
     this.deathCause = ANIMALS[cause] ? ANIMALS[cause].n + Tr(' saldırısı') : (CAUSES[cause] || cause || Tr('bilinmeyen'));
     this.deathInfo = this.deathReport(cause);
@@ -1612,7 +1613,7 @@ const GameSystems = {
   /* Son anlar satırının adı (büyük harfle başlar) */
   hurtLabel(src) {
     if (ANIMALS[src]) return Tr`${ANIMALS[src].n} saldırısı`;
-    const S = { zehir: Tr('Zehir'), fall: Tr('Attan düşme'), patlama: Tr('Patlama'), train: Tr('Tren çarpması'), fist: Tr('Yumruk'), haydut: Tr('Haydut kurşunu'), kanun: Tr('Kanun adamlarının kurşunu'), avci: Tr('Ödül avcısı kurşunu'), duello: Tr('Düello kurşunu'), gocuk: Tr('Göçük'),
+    const S = { zehir: Tr('Zehir'), fall: Tr('Attan düşme'), patlama: Tr('Patlama'), yangin: Tr('Alev'), train: Tr('Tren çarpması'), fist: Tr('Yumruk'), haydut: Tr('Haydut kurşunu'), kanun: Tr('Kanun adamlarının kurşunu'), avci: Tr('Ödül avcısı kurşunu'), duello: Tr('Düello kurşunu'), gocuk: Tr('Göçük'),
       hunger: Tr('Açlık'), thirst: Tr('Susuzluk'), cold: Tr('Soğuk'), heat: Tr('Sıcak çarpması'), tired: Tr('Bitkinlik'), sick: Tr('Hastalık') };
     return S[src] || src;
   },
@@ -1650,6 +1651,7 @@ const GameSystems = {
       case 'fall': return Tr('Çatışmada attan in.');
       case 'kaza': return Tr('Dönüşten önce frene bas.');
       case 'patlama': return Tr('Dinamiti atınca uzaklaş.');
+      case 'yangin': return Tr('Yanarken yerde yuvarlan ya da suya gir.');
       case 'train': return Tr('Raylardan uzak dur; tren yaklaşırken raydan çekil.');
     }
     return '';
@@ -2611,6 +2613,7 @@ const GameSystems = {
     }
     if (this._mayS) this.mayScan(add);   // seçim kürsüsü (js/mayor.js)
     if (this._fireS) this.fireScan(add);   // kova doldurma ve dökme (js/townfire.js)
+    if (P.fire) this.blzScan(add);   // üstün yanıyor: yuvarlan (js/blaze.js)
     this.favScan(add, R);   // komşu ricası: doktorun tezgâhı, evin kapısı (js/favors.js)
     // varlıklar
     for (const e of this.ents) {
@@ -2906,6 +2909,7 @@ const GameSystems = {
     return best;
   },
   npcActions(e) {
+    if (e.fire) return [{ n: Tr('Üstünü Söndür'), hold: 0.9, live: true, check: () => !!e.fire, fn: () => this.blzHelp(e) }];   // üstü yanıyor (js/blaze.js)
     if (e.jail) return this.jailActs(e);   // tutuklu (js/jail.js)
     if (e.post) return this.cmpActs(e);   // asker, gardiyan (js/compound.js)
     if (e.nc) { const a = this.ncActs(e); if (a) return a; }   // suçüstü (js/npccrime.js)

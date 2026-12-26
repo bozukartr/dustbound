@@ -1167,7 +1167,10 @@
     // ağı bu karede kurulamayan (meshFor lazy) atların sahipleri: binicileri de bu karede çizilmez (eyersiz binici görünmesin)
     const skipH = S.skipH || (S.skipH = new Set());
     skipH.clear();
+    // yananlar: çizilen modele kömürleşme işlenir, alevin yerleri kemiklerden toplanır (js/blazeview.js)
+    let bE = null, bK = '', bN = 0; const seal = () => { if (bE && out.length > bN) Blaze.mark(bE, bK, out, bN, sc); bE = null; }; Blaze.begin();
     for (const c of S.cap) {
+      seal(); { const q = c.k === 'animal' ? c.a : c.e; if (q && (q.fire || q.char > 0.02) && (c.k === 'animal' || c.k === 'wagon' || c.k === 'car' || c.k === 'h' && (q === P || q.kind === 'npc') || c.k === 'horse' && q.kind === 'horse')) { bE = q; bK = c.k; bN = out.length; } }
       let wx = c.x, wy = c.y, scl = 1, rot = 0;
       if (c.M) { const M = c.M; wx = M.a * c.x + M.c * c.y + M.e + S.x0; wy = M.b * c.x + M.d * c.y + M.f + S.y0; scl = Math.hypot(M.a, M.b) || 1; rot = Math.atan2(M.b, M.a); }
       let X = wx - sc.OX, Z = wy - sc.OZ, ang = (c.ang || 0) + rot;
@@ -1390,6 +1393,7 @@
             y = ActorMotion.ease(m.seat) * (!m.chair ? -3.45 : st.lift ? st.lift : o === O.STOOL ? 1.8 : o === O.SOFA ? 0.8 : 0);
             pose = POSE.lower(pose, POSE.sit(t, ph, arms), m.seat, m.chair);
           }
+          if (c.e && !low && !m.seat && (c.e.fire || c.e === P && P.shield)) Blaze.arms(pose, c.e, ang, t, ph);   // kolları savrulur, yüzünü sıcaktan korur (js/blazeview.js)
           if (rfx) Reflex.body(pose, c.e, ang, { low: m.seat > 0.4 || m.kneel > 0.4 });   // irkilme, vuruş, sendeleme: ayaklar yerinde kalır (js/reflex.js)
           if (st.ground) {
             POSE.ground(pose,st.ground);
@@ -1518,6 +1522,7 @@
         if (lie) root = M4.mul(M4.translate(X + Math.cos(ang) * 13 * scl, 2.6 * scl + fh, Z + Math.sin(ang) * 13 * scl), M4.mul(M4.rotY(-ang), M4.mul(M4.rotZ(Math.PI / 2), M4.scale(scl, scl, scl))));
         else if (seatRoot) root = seatRoot;
         else root = M4.mul(M4.translate(X, y * scl + fh, Z), M4.mul(M4.rotY(-ang), M4.scale(scl, scl, scl)));
+        if (low && low.lay && !lie) root = M4.mul(root, LowPose.layRoot(low, ActorMotion.ease(motion.kneel)));   // yanarken yerde yuvarlanır
         if (c.e && c.e.act3) c.e.act3(pose, root, t, st);   // sinematik oyuncusu: duruş, jest, bakış (js/film.js)
         const B = bones(); skelPose(LIVE_SK, pose, root, B); next();
         // binekte tutunma: el boşsa iki el, bir elde silah ya da fener varsa öbürü dizginde, simitte ya da kürekte kalır
@@ -1542,7 +1547,7 @@
           skelPose(LIVE_SK, pose, root, B);
         }
         if (low && !lie) {
-          if (handsFree) { D3.contactHands(pose, B, low.f === 'chest' ? B.subarray(32, 48) : root, ActorMotion.ease(motion.kneel), null, low.h); skelPose(LIVE_SK, pose, root, B); }
+          if (handsFree && low.h) { D3.contactHands(pose, B, low.f === 'chest' ? B.subarray(32, 48) : root, ActorMotion.ease(motion.kneel), null, low.h); skelPose(LIVE_SK, pose, root, B); }
           if (low.who && low.who.u < LOW.THROW && motion.low.side === low.who.who) { const h = M4.xform(B.subarray(112, 128), HAND_R); motion.low.D.hand = [h[0] + sc.OX, h[1], h[2] + sc.OZ]; }   // zar bu elden çıkar
           if (low.dice && c.e.low) diceProps(K, low, sc);
         }
@@ -1701,6 +1706,7 @@
         out.push({ mesh, bones: B });
       }
     }
+    seal();
     otherLoads(K, P);
     Phys.draw(out, meshFor, sc.OX, sc.OZ, S.nearFn || (() => true));
     // havadaki ve yerdeki dinamit: takla atarak uçar, yere değince bir iki sekip yan yatar; fitili kıvılcım saçar
@@ -1715,6 +1721,7 @@
       fuse(M4.xform(B, [1.1, 3.2, 0]), sc);
     }
     if (S.falling || g.woodlots.size) timber(K,g);
+    if (Blaze.TREES.size || g.blz && g.blz.length) Blaze.trees(K, g);   // yanan ağaçlar
     // evi düzenleme (js/homestead.js): elde tutulan eşya imlecin karosunda, yerden biraz yukarıda süzülür
     const HE = g.homeEdit, gh = HE && typeof g.homeEditGhost === 'function' ? g.homeEditGhost() : null;
     if (gh) {
@@ -2514,6 +2521,7 @@
       }
     }
     if (g._fireS) n = Burn.bits(g, BITS, n, O, Q);
+    n = Blaze.bits(g, BITS, n, O, Q);
     n = Phys.pack(BITS, n, O, Q);
     n = beams(g, n, O, Q, env);
     // gece: yakındaki ışık tozu ve dumanı aydınlatır (fener, ateş, far)

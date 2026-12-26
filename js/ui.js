@@ -4085,7 +4085,7 @@ const UI = {
     const killer = D.who ? `<div class="ds-k">${Tr`Öldüren: <b>${escapeHtml(D.who)}</b>`}${wn ? ' · ' + wn : ''}${D.hits > 1 ? ' · ' + Tr('{0} isabet', D.hits) : ''}</div>` : '';
     const where = `<div class="ds-w">${g('pin', '#bcb09a')}${escapeHtml(D.place)}${D.near ? ' · ' + Tr`en yakın kasaba ${D.near.n}, ${fmtDist(D.near.d)} ${D.near.dir}` : ''} &nbsp; ${g('hourglass', '#bcb09a')}${D.time} · ${D.date}</div>`;
     // son anlar: eskiden yeniye; çubuk o satırın can kaybını en büyüğüne göre gösterir
-    const cont = { zehir: 1, hunger: 1, thirst: 1, cold: 1, heat: 1, tired: 1, sick: 1 };
+    const cont = { zehir: 1, yangin: 1, hunger: 1, thirst: 1, cold: 1, heat: 1, tired: 1, sick: 1 };
     const top = Math.max(1, ...D.log.map(e => e.sum));
     const rows = D.log.map(e => {
       const sub = [e.who ? escapeHtml(e.who) : '', e.weapon && WEAPONS[e.weapon] ? WEAPONS[e.weapon].n : '', cont[e.src] ? Tr`${fmtSec(Math.max(1, e.dur))} boyunca` : e.n > 1 ? Tr('{0} isabet', e.n) : ''].filter(Boolean).join(' · ');

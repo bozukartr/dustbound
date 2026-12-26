@@ -1408,7 +1408,7 @@ const INF_LV = [
 /* Suç dosyası sınıfları: 0 hafif, 1 orta, 2 soygun, 3 cinayet, 4 affedilmez (kanun adamı öldürme). Bir dosyanın rüşvetle
    kapanması için en ağır suçunun sınıfı + 1 nüfuz basamağı gerekir; affedilmez suç hiç kapanmaz. */
 const CRIME_CLS = { trespass: 0, livestock: 0, livestockHurt: 0, looting: 0, trample: 0, assault: 0, bribery: 0,
-  robbery: 1, horsetheft: 1, cartheft: 1, assaultLaw: 1, storeNight: 2, storerob: 2, bankrob: 2, murder: 3, murderLaw: 4 };
+  robbery: 1, horsetheft: 1, cartheft: 1, assaultLaw: 1, storeNight: 2, storerob: 2, bankrob: 2, arson: 2, murder: 3, murderLaw: 4 };
 const CRIME_CLS_N = ['Hafif suç', 'Orta suç', 'Soygun', 'Cinayet', 'Kanun adamı öldürme'];
 /* Rüşvet: min en düşük bedel; cls sınıf çarpanı (ödüle; bedel nüfuzla ucuzlar ve hep resmî cezanın altında kalır: şerifin
    cebine girer, bedeli onur ve söylentidir); honor onur kaybı ve heat söylenti (sınıfa göre); fail rüşvet

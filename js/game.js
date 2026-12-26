@@ -59,7 +59,7 @@ const G = {
     if (typeof Bubbles !== 'undefined') Bubbles.clear();
     if (typeof AwareMarks !== 'undefined') AwareMarks.clear();
     if (typeof InteractMarks !== 'undefined') InteractMarks.clear();
-    this.woodlots = new Map(); this.treeFall = null; this.rem = []; this._vult = [];
+    this.woodlots = new Map(); this.treeFall = null; this.rem = []; this._vult = []; this.blzNew();
     this.waypoint = null; this.gps = null; if (typeof Nav !== 'undefined') Nav.clear(); this.skiff = null; this.fishing = null; this.camp = null; this.horse = null; this.hideout = null; this.pins = [];
     this.biz = []; this.lotsOwned = []; this.myWagon = null; this.myCar = null; this.haulers = []; this.raids = [];
     this.firm = this.firmInit(); this.heist = null; this.counter = null; this._band = null; this.gBuy = null; this._gt = null; this._bizC = undefined; this._bd = undefined; this._bizIn = null;   // şirket ve dükkânlar (js/bizcore.js, js/bizfirm.js)
@@ -421,7 +421,7 @@ const G = {
       horse: h ? { breed: h.breed, name: h.name, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead, shod: h.shod } : null,
       weather: this.weather, loads: [this.heatLoad || 0, this.coldLoad || 0], law: this.law, honor: this.honor, bank: this.bank, scars: this.scars, stats: this.stats, skills: this.skills, achieved: this.achieved,
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
-      woodlots: [...this.woodlots], rem: this.saveRem(),
+      woodlots: [...this.woodlots], burnt: this.blzSave(), rem: this.saveRem(),
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, memorials: this.memorials, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
       sight: 1, opened: this.opened, hsale: this.saveHsale(), skiff: this.skiff, tale: this.saveTale(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, bathRent: this.bathRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, kin: this.kin, tfire: this.tfire, may: this.may, rum: this.rum, jail: this.jail, ncr: this.ncr, cmp: this.cmpSave(), fav: this.fav, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
@@ -580,6 +580,7 @@ const G = {
     this.hints = d.hints || {}; this.pins = Array.isArray(d.pins) ? d.pins.filter(p => p && isFinite(p.x) && isFinite(p.y)).slice(0, MAP_PINS) : []; this.resMem = d.resMem || {}; this.fieldNotes = d.fieldNotes || {}; this.settlement = d.settlement || null; this.kinLoad(d.kin); this._fairS = this._fairF = this._race = null; this.raceSay(); this._fireS = null; this.tfire = this.fireLoad(d.tfire); this._mayS = null; this._mayF = null; this._mayB = null; this.may = this.mayLoad(d.may); this.rum = Array.isArray(d.rum) ? d.rum : []; this.jail = this.jailLoad(d.jail); this.ncr = this.ncLoad(d.ncr); this.fav = this.favLoad(d.fav); this._favE = this._favH = null; this._favW = 0; this.debugUsed = !!d.debugUsed; this.playtime = d.playtime || 0;
     part('memorials', () => this.restoreMemorials(d.memorials || []), () => this.restoreMemorials([]));
     this.world.harvested = new Map(d.harvested || []);
+    part('burnt', () => this.blzRestore(d.burnt), () => { this.burnt = new Map(); });   // yanmış ağaç ve çalılar (js/blaze.js)
     part('woodlots', () => Woodcutting.restore(d.woodlots));
     this.world.searched = new Map(d.searched || []); this.ruinNotes = d.ruinNotes || {};   // harabe ve ofislerde aranan eşyalar (js/ruins.js)
     part('heir', () => this.loadHeir(d.heir), () => this.loadHeir(null));   // Ashcombe yadigârları (js/heirlooms.js)
@@ -881,7 +882,7 @@ const G = {
       this.insideB = ib;
     }
     this.closingTick(ib, dt);
-    this.bizLive(dt); this.bandTick(dt); if (this._race) this.raceTick(dt); if (this._fireS) this.fireStep(dt); this.heistTick(dt); this.counterTick(dt);
+    this.bizLive(dt); this.bandTick(dt); if (this._race) this.raceTick(dt); if (this._fireS) this.fireStep(dt); this.blzTick(dt); this.heistTick(dt); this.counterTick(dt);
     this.floorTick();
     this.hotelStairsTick();
     this.estateTick(dt);
@@ -1171,6 +1172,7 @@ const G = {
     const S = this._fireS; if (S && !S.end && S.f.h > 0.1) { const b = S.b; src(clamp(P.x, b.x * TS, (b.x + b.w) * TS), clamp(P.y, b.y * TS, (b.y + b.h) * TS), 90 + 150 * clamp(S.f.h, 0, 1)); }   // yanan bina
     const tx = P.x >> 4, ty = P.y >> 4;
     for (let y = ty - 5; y <= ty + 5; y++) for (let x = tx - 5; x <= tx + 5; x++) if (W.inb(x, y) && W.obj[y * WW + x] === O.CAMPFIRE) src(x * TS + 8, y * TS + 8, 80);
+    if (this.blzOn) heat = Math.max(heat, this.blzWarm());   // yanan ağaç, araba, kişi (js/blaze.js)
     this.fireHeat = heat;
     this.nearFire = heat > 6;
   },
@@ -1916,6 +1918,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(WillSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CrimeMind));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DailySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(RemainSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(BlazeSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(PlotSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CitySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcNav));

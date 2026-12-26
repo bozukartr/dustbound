@@ -204,6 +204,12 @@ const Audio_ = {
     const n = this.noiseSrc(); const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900;
     const ng = c.createGain(); this.env(ng, t, 0.002, v * 0.4, 0.06); n.connect(f); f.connect(ng); ng.connect(this.sfx); n.start(t); n.stop(t + 0.1);
   },
+  /* Alev alma: soluklu, kısa bir "fuuu". v: şiddet; (x, y) verilirse uzaklıkla azalır */
+  flare(v = 0.6, x, y) {
+    if (!this.ctx) return; const P = G.player; if (x !== undefined && P) { v *= clamp(1 - dist(x, y, P.x, P.y) / 520, 0, 1); if (v < 0.02) return; }
+    const c = this.ctx, t = c.currentTime, n = this.noiseSrc(), f = c.createBiquadFilter(), g = c.createGain(); f.type = 'bandpass'; f.Q.value = 0.7; f.frequency.setValueAtTime(240, t); f.frequency.exponentialRampToValueAtTime(1500, t + 0.16); f.frequency.exponentialRampToValueAtTime(320, t + 0.75);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.001, v * 0.55), t + 0.09); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.85); n.connect(f); f.connect(g); g.connect(this.sfx); n.start(t); n.stop(t + 0.9);
+  },
   /* Kalp atışı (düşük sağlık): "lub" daha dolgun, "dub" daha kısa ve tiz */
   heart(v = 0.3, dub) {
     if (!this.ctx) return;

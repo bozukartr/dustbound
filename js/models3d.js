@@ -1538,8 +1538,9 @@
       if (snowy) { m.ell(p1[0], p1[1] + 0.4 * s, p1[2], 1.1 * s, 0.5 * s, 1.1 * s, sn, { nu: 6, nv: 3, ymin: 0 }); }
     }
   };
-  P3.dead = (m, x, y, z, s) => {
-    const tr = C('#6a5a4a');
+  P3.dead = (m, x, y, z, s, burnt) => {
+    const tr = C(burnt ? '#1e1916' : '#6a5a4a');   // burnt: yanmış ağaç (js/blaze.js)
+    if (burnt) { m.set({ mat: MAT.SOLID, wind: 0, flags: 0, bone: 0 }); m.tube([x - 0.4, y + 8 * s, z], [x - 5 * s, y + 13 * s, z + 3 * s], 0.7 * s, 0.35 * s, tr, { seg: 5 }); m.tube([x, y - 0.6, z], [x, y + 0.5, z], 3.4 * s, 2.6 * s, C('#2b2521'), { seg: 9 }); }
     m.set({ mat: MAT.SOLID, wind: 0, flags: 0, bone: 0 });
     m.tube([x, y - 1, z], [x + 1, y + 22 * s, z], 1.8 * s, 0.8 * s, tr, { seg: 6 });
     m.tube([x + 0.5, y + 12 * s, z], [x + 8 * s, y + 20 * s, z + 2], 0.8 * s, 0.3 * s, tr, { seg: 5 });

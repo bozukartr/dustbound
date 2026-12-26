@@ -390,6 +390,7 @@ const CarrySystems = {
   },
   /* Yerdeki bir ceset, bağlı/baygın kişi, leş ya da post için eylemler; null: bu varlık bizim değil */
   carryableActions(e, add, d) {
+    if (e.fire && e.dead) return true;   // yanan bedene el sürülmez (js/blaze.js)
     const P = this.player;
     const take = { n: Tr('Omzuna Al'), fn: () => this.pickUp(e) };
     // iri hayvan omza sığmaz; yanında yük konabilen bir araba varsa doğrudan ona çekilir
@@ -419,7 +420,7 @@ const CarrySystems = {
       add(e.x, e.y, Tr`${e.def.n} (bağlı)`, [{ n: Tr('Kes'), hold: 0.8, kneel: 'work', fn: () => e.hurt(9999, 'player', 'knife') }, { n: Tr('Serbest Bırak'), hold: 0.6, kneel: 'work', fn: () => e.freeUp() }], 2, lift());
       return true;
     }
-    if ((e.kind === 'animal' || e.kind === 'horse' && e !== this.horse) && e.dead && this.rotStage(e) > (e.skinned || e.kind === 'horse' ? 0 : 1)) {   // çürümüş leş, kemik (js/remains.js)
+    if ((e.kind === 'animal' || e.kind === 'horse' && e !== this.horse) && e.dead && (this.rotStage(e) > (e.skinned || e.kind === 'horse' ? 0 : 1) || e.char > 0.5)) {   // çürümüş leş, kemik (js/remains.js)
       const L = this.remActs(e); add(e.x, e.y, this.remName(e), L); return true;
     }
     if (e.kind === 'animal' && e.dead && !e.skinned) {
