@@ -157,7 +157,7 @@ const BagGrid = {
         if (m.tab < 2 && P.has('canteen')) L.push(this.canteenItem(0));
         if (m.tab === 5) {
           for (const w of P.weapons) {
-            const W = WEAPONS[w], held = !P.heldTool && P.weapon === w; if (w === 'dynamite') continue;
+            const W = WEAPONS[w], held = !P.heldTool && P.weapon === w; if (W.item) continue;
             L.push({ pane: 0, key: w, weapon: w, wide: true, on: held, icon: Icons.weapon(w), label: W.n, n: W.clip ? `${P.clip[w] || 0} / ${P.ammo[W.ammo]}` : '', fn: () => this.bagArm(w), acts: [{ l: Tr('Kuşan'), fn: () => this.bagArm(w) }],
               side: () => `<div class="ps-big">${Icons.weapon(w, 'ic wpn big')}</div><div class="ps-t">${W.n}</div>${W.lasso ? `<div class="ps-d">${Tr('Yakala, bağla, taşı. Aranan suçluları canlı teslim et.')}</div>` : ''}${held ? `<div class="ps-e">${Tr('Elinde')}</div>` : ''}<div class="ig-rows">${W.dmg ? `<div><span>${Tr('Hasar')}</span><b>${W.dmg}${W.pellets ? ' x' + W.pellets : ''}</b></div>` : ''}${W.range && !W.melee ? `<div><span>${Tr('Menzil')}</span><b>${W.range}</b></div>` : ''}${W.clip ? `<div><span>${Tr('Şarjör')}</span><b>${W.clip}</b></div>` : ''}${W.ammo ? `<div><span>${AMMO[W.ammo].n}</span><b>${P.ammo[W.ammo]} / ${AMMO[W.ammo].max}</b></div>` : ''}</div>` });
           }

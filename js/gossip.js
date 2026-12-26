@@ -108,6 +108,7 @@ const GossipSystems = {
         const N = R.n || {}, w = N.nm;
         if (N.k === 'murder') return N.h ? pick([[Tr`${v} iki gündür ortada yok.`, Tr('Belki başka kasabaya gitti.'), Tr('Şapkasını almadan mı?')], [Tr`${v} nerede, bilen var mı?`, Tr('Kürekle birini görmüşler tepede.'), Tr('Gece vakti bahçe işi olmaz.')]])
           : w ? [Tr`${v} cinayetini ${w} işlemiş.`, Tr('Dün bana şapka çıkarmıştı.'), Tr('Şimdi şapkası da yok.')] : [far ? Tr`${s} kasabasında ${v} ölü bulunmuş.` : Tr`${v} ölü bulunmuş, duydun mu?`, Tr('Kim yapar bunu?'), Tr('Aramızdan biri. Kapını kilitle.')];
+        if (N.k === 'arson') return w ? [Tr`Kundakçı ${w} çıktı.`, Tr('Cebinde hep kibrit olurdu.'), Tr('Sigara içmezdi ki.')] : [far ? Tr`${s} kasabasında bir evi yakmaya kalkmışlar.` : Tr`${v} kundaklanmış.`, Tr('Kim yapar bunu?'), Tr('Kibriti olan herkes.')];
         if (N.k === 'horse') return w ? [Tr`At hırsızı ${w} çıktı.`, Tr('Yürüyerek gezerdi hep.'), Tr('Demek bundanmış.')] : [far ? Tr`${s} kasabasında at çalınmış.` : Tr('Dün gece bir at gitmiş.'), Tr('Kendi mi gitmiş?'), Tr('Üstünde biri varmış.')];
         if (N.k === 'rob') return w ? [Tr`${w} yol kesmiş. Yakalamışlar.`, Tr('Tabancası var mıymış?'), Tr('Varmış. Mermisi yokmuş.')] : [far ? Tr`${s} sokaklarında gece adam soyuyorlarmış.` : Tr`${v} dün gece soyulmuş.`, Tr('Ne almışlar?'), Tr('Parasını. Bir de uykusunu.')];
         return w ? [Tr`${v} hırsızı bulundu: ${w}.`, Tr('Ne çalmış?'), Tr('Bir kaşık takımı. Çatallar duruyormuş.')] : [Tr`${v} soyulmuş.`, Tr('Kapı kilitli değil miymiş?'), Tr('Kilitliymiş. Hâlâ kilitli. İçi boş.')];
@@ -138,6 +139,7 @@ const GossipSystems = {
         const N = R.n || {}, w = N.nm;
         if (w) return Tr`${w} hücrede. ${this.jailCrime(N.k)}. Kim derdi ki?`;
         if (N.k === 'murder') return N.h ? Tr`${v} kayıp. Gece kürek sesi duyan olmuş.` : Tr`${v} öldürüldü. Katil aramızda geziyor.`;
+        if (N.k === 'arson') return Tr('Kasabada bir kundakçı var. Kovayı kapının yanında tut.');
         if (N.k === 'horse') return Tr('At çalıyorlar. Seninkini sıkı bağla.'); if (N.k === 'rob') return Tr('Gece sokağa çıkma. Yol kesiyorlar.'); return Tr`${v} soyuldu. Bizim köpeği eve aldım.`;
       }
       case 'mayor': return far ? Tr`${s} kasabasının yeni başkanı ${v} olmuş.` : Tr`Başkan artık ${v}. Göreceğiz bakalım.`;

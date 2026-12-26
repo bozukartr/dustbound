@@ -638,6 +638,8 @@ class Player extends Ent {
     this.aiming = this.rsAim = this.deadeye = false;
     this.reloadT = this.draw_ = 0;
   }
+  /* silah elinde mi: dinamit, molotof ve meşale çantadaki eşyadır */
+  owns(id) { const W = WEAPONS[id]; return !!W && (W.item ? this.has(W.item) : this.weapons.has(id)); }
   equipWeapon(id) {
     this.heldTool = null;
     this.weapon = id;
@@ -788,8 +790,8 @@ class Player extends Ent {
       w.wq = Juice.actQ({ k:'scoop', t:K.elapsed, dur:K.duration }) * (1 - (K.release || 0)); w.wt = K.elapsed; w.wash = true;   // yüzerken: iki el yüzde (js/view3d.js)
     }
     else if (K.duration) o.st.ground = GroundMotion.sample(K.k,dist(this.x,this.y,K.x,K.y),K.elapsed,K.duration,K.release);
-    o.st.low = K.k === 'pray' ? (K.low || (K.low = { k: 'bow', t: 0, v: 1 })) : K.k === 'roll' ? (K.low || (K.low = { k: 'roll', t: 0, v: 0 })) : null;   // mezar başında tek diz; yanarken yerde
-    if (K.k === 'roll') K.low.t = K.t;
+    o.st.low = K.k === 'pray' ? (K.low || (K.low = { k: 'bow', t: 0, v: 1 })) : K.k === 'roll' || K.k === 'light' || K.k === 'lightlow' ? (K.low || (K.low = { k: K.k, t: 0, v: 0 })) : null;   // mezar başında tek diz; yanarken yerde
+    if (K.low && K.low.k === K.k) K.low.t = K.t;
     o.st.kneel = K.k; o.st.kneelT = K.t; o.st.kneelQ = K.k === 'loot' ? Math.min(1, K.t / ActorMotion.lootDuration) : K.k === 'mouth' ? Math.abs(Math.sin(K.t * Math.PI * 1.4)) : 0;
     return o;
   }
@@ -1259,7 +1261,7 @@ class Player extends Ent {
       if ((I.pressed('melee') || (I.pressed('fire') && !this.riding)) && this.meleeCd <= 0) {
         this.melee();
         // yumrukla dövüşüyor ama heybesinde silah var: çark hatırlatılır
-        if (I.pressed('fire') && [...this.weapons].some(w => !WEAPONS[w].melee)) UI.coachWheel();
+        if (I.pressed('fire') && [...this.weapons].some(w => !WEAPONS[w].melee && !WEAPONS[w].item)) UI.coachWheel();
       }
       return;
     }
@@ -1269,7 +1271,7 @@ class Player extends Ent {
     }
     if (I.pressed('melee') && this.meleeCd <= 0 && !this.riding) { this.melee(true); return; }
     if (Wp.throw) {
-      if (I.pressed('fire') && this.fireCd <= 0) this.throwDynamite();
+      if (I.pressed('fire') && this.fireCd <= 0) { if (this.weapon === 'molotov') G.molotovFire(this); else this.throwDynamite(); }
       return;
     }
     if (this.weapon === 'bow') {
@@ -1385,7 +1387,7 @@ class Player extends Ent {
     const d = Math.min(this.aimDist, 140), a = this.aimAng;
     G.projs.push({ type: 'dynamite', x: this.x, y: this.y, sx: this.x, sy: this.y, tx: this.x + Math.cos(a) * d, ty: this.y + Math.sin(a) * d, t: 0, dur: 0.8, fuse: 2.4, wait: 0.11, owner: this });
     this.swing = 1;   // kol arkadan öne savrulur; çubuk elden kolun önüne gelince çıkar (wait)
-    this.tossAt = G.t;
+    this.tossAt = G.t; this.tossId = 'dynamite';
     Audio_.play('swing', { vol: 0.9, rate: 0.85 });
     if (!this.has('dynamite')) { this.weapon = 'fists'; }
   }
@@ -1479,9 +1481,10 @@ class Player extends Ent {
       if (e.hurt) e.hurt(dmg, 'player', this.weapon === 'knife' && !bash ? 'knife' : this.weapon === 'fists' && !bash ? 'fist' : 'melee');
       if (e.kind === 'npc' && !e.dead) Juice.flinch(e, ang, bash ? 1.1 : 0.9, 'fist');
       e.x += Math.cos(ang) * 5; e.y += Math.sin(ang) * 5;
-      hitAny = true;
+      hitAny = e;
       break;
     }
+    if (this.weapon === 'torch' && !bash) G.torchHit(this, hitAny, ang);   // js/firetools.js
     Audio_.play('swing', { rate: this.weapon === 'knife' && !bash ? 1.25 : 1 });   // kol savuruşu: kol animasyonu kadar
     if (hitAny) { if (!Audio_.play(this.weapon === 'knife' && !bash ? 'hit_flesh' : 'punch')) Audio_.thud(0.5); G.fx.shake = 2; G.skillXp('strength', 1); }
     this.sta = Math.max(0, this.sta - 5);
@@ -1545,7 +1548,7 @@ class Player extends Ent {
   aimKind() {
     const w = this.W;
     if (!w) return null;
-    if (w.melee) return this.weapon === 'knife' ? 'knife' : 'fists';
+    if (w.melee) return this.weapon === 'knife' || this.weapon === 'torch' ? 'knife' : 'fists';
     if (w.throw) return 'throw';
     if (w.lasso) return this.rope ? null : 'lasso';   // ipte biri varken ilmek dönmez
     return w.kind;
@@ -2211,6 +2214,7 @@ class NPC extends Ent {
     const reloading = this.reloadT > 0;
     // siper (js/npccombat.js): yaya NPC görürken (ya da siperdeyken yerini bilirken) bir engelin ardına geçer, yana çıkıp
     // ateş eder. Koruma hedefinde ve atlıyken yok
+    if (!this.mounted && !this.foe && (this.molA || this.molo !== 0) && G.npcMolotov(this, dt, P, pd)) return;   // js/firetools.js
     if (!this.mounted && !this.foe && (this.sees || this.cov) && G.coverStep(this, dt, T, P, W)) return;
     if (!this.sees) {
       // görmüyor: son bilinen yere yol bularak gider (kapının önü, kayanın ya da uçurumun ardı); yüzü yürüdüğü yöne,

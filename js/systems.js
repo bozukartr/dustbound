@@ -2613,6 +2613,7 @@ const GameSystems = {
     }
     if (this._mayS) this.mayScan(add);   // seçim kürsüsü (js/mayor.js)
     if (this._fireS) this.fireScan(add);   // kova doldurma ve dökme (js/townfire.js)
+    this.fireToolScan(add, toolsOnly);   // kibrit, çakmak: "Ateşe Ver" (js/firetools.js)
     if (P.fire) this.blzScan(add);   // üstün yanıyor: yuvarlan (js/blaze.js)
     this.favScan(add, R);   // komşu ricası: doktorun tezgâhı, evin kapısı (js/favors.js)
     // varlıklar
@@ -3052,7 +3053,7 @@ const GameSystems = {
     if (e.money > 0.2) this.earn(e.money * (this.hasPerk('devil') ? 1.5 : 1), Tr('Ceset'));
     // kemerdeki yedek mermi; silahın kendisi öldüğünde yere düştü (dropNpcWeapon), yerden alınır
     if (e.weapon) { const W = WEAPONS[e.weapon]; if (W.ammo) { const n = rndi(3, 8); P.ammo[W.ammo] = Math.min(AMMO[W.ammo].max, P.ammo[W.ammo] + n); UI.feed(`+${n} ${AMMO[W.ammo].n}`); } }
-    if (chance(0.4)) P.addItem(pick(['jerky', 'bread', 'beans', 'tobacco', 'whiskey', 'cigarette', 'bandage']));
+    if (chance(0.4)) P.addItem(pick(['jerky', 'bread', 'beans', 'tobacco', 'whiskey', 'cigarette', 'bandage', 'matches']));
     if (chance(0.1)) P.addItem(pick(['pocket_watch', 'gold_ring', 'necklace', 'cig_card']));
     if (e.role === 'target' && chance(0.5)) P.addItem('treasure_map') && this.makeTreasure();
     if (innocent) this.crime('looting', e.x, e.y, e);

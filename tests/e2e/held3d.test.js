@@ -7,7 +7,7 @@ module.exports = {
     await p.evaluate(() => {
       UI.closeAll(); TH.clearNpcs(); G.godMode=true; G.eventT=G.travelT=1e6;
       const P=G.player;
-      for (const id of TOOL_SLOTS.flat().concat('dynamite')) P.addItem(id,1,true);
+      for (const id of TOOL_SLOTS.flat().concat('dynamite', 'torch', 'molotov')) P.addItem(id,1,true);
       for (const w of Object.keys(WEAPONS)) P.weapons.add(w);
       P.equipWeapon('cattleman'); P.clip.cattleman=6; P.ammo.arrow=6;
       window.__d3Soft=true; G.settings.gfx=2; G.settings.gfxAuto=false; G.settings.hyRes=1; G.applySettings();

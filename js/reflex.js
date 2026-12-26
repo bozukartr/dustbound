@@ -69,7 +69,7 @@ const Reflex = (() => {
   /* ---------------- olaylar ---------------- */
   /* silah, patlama, kapı kırılması: çevredekiler irkilir (js/systems.js noise) */
   function sound(x, y, r, type) {
-    const R = type === 'gun' ? Math.min(r, 520) : type === 'loud' ? Math.min(r, 240) : 0; if (!R) return;
+    const R = type === 'gun' ? Math.min(r, 520) : type === 'loud' || type === 'glass' ? Math.min(r, 240) : 0; if (!R) return;
     const P = G.player; if (dist2(x, y, P.x, P.y) > (RFX.R + R) * (RFX.R + R)) return;
     if (type === 'gun') shyAt(x, y, Math.min(260, R));
     for (const e of G.ents) {

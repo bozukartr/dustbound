@@ -417,7 +417,7 @@ const G = {
       depths: this.depths, below: this.upB?.depth ? { level:this.upB.depth.level, origin:this.upB.depth.origin, litBefore:this.upB.depth.litBefore, lit:!!P.lantern } : null,
       v: SAVE_V, mapId: this.world._mapId, bt: this.world._bt, mapProgress: this.mapProgress, clock: this.clock, pace: this.pace, cal: this.cal || 0, difficulty: this.difficulty, background: this.background,
       profile: this.profile,
-      player: { x: sat ? sat.x0 : P.x, y: sat ? sat.y0 : P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: P.riding ? (P.riding.kind === 'wagon' ? 2 : 1) : 0 },
+      player: { x: sat ? sat.x0 : P.x, y: sat ? sat.y0 : P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, struck: P.struck || 0, torchT: P.torchT || 0, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: P.riding ? (P.riding.kind === 'wagon' ? 2 : 1) : 0 },
       horse: h ? { breed: h.breed, name: h.name, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead, shod: h.shod } : null,
       weather: this.weather, loads: [this.heatLoad || 0, this.coldLoad || 0], law: this.law, honor: this.honor, bank: this.bank, scars: this.scars, stats: this.stats, skills: this.skills, achieved: this.achieved,
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
@@ -595,7 +595,7 @@ const G = {
     p.weapons = (p.weapons || []).filter(w => WEAPONS[w]); if (!WEAPONS[p.weapon]) p.weapon = 'fists'; if (!WEAPONS[p.lastWeapon]) p.lastWeapon = 'fists';
     const P = this.player = new Player(p.x, p.y, { name: p.name, look: p.look });
     Object.assign(P, { inv: p.inv, ammo: p.ammo, clip: p.clip, weapon: p.weapon, lastWeapon: p.lastWeapon, money: p.money, hp: p.hp, sta: p.sta, de: p.de, hunger: p.hunger, thirst: p.thirst, energy: p.energy, clean: p.clean, deCore: p.deCore, sick: p.sick, immuneT: p.immuneT || 0, painT: p.painT || 0, limberT: p.limberT || 0, coolT: p.coolT || 0, poison: p.poison || 0, poisonBy: p.poisonBy || null, faintCd: p.faintCd || 0, canteen: p.canteen, coat: p.coat, mask: p.mask || null, lastMask: p.lastMask || null, lantern: p.lantern });
-    P.weapons = new Set(p.weapons);
+    P.weapons = new Set(p.weapons); P.struck = p.struck | 0; P.torchT = +p.torchT || 0;   // kibrit kutusu, yanan meşale (js/firetools.js)
     if (this.settings.gfx === 2 && p.heldTool && P.has(p.heldTool) && TOOL_SLOTS.some(s => s.includes(p.heldTool))) P.heldTool = p.heldTool;
     // otelin üst katında kaydedildiyse o kat geri kurulur (oyuncunun yeri zemin katta bir eşyanın içine düşebilir)
     this.hotelRent = d.hotelRent || null;
@@ -882,7 +882,7 @@ const G = {
       this.insideB = ib;
     }
     this.closingTick(ib, dt);
-    this.bizLive(dt); this.bandTick(dt); if (this._race) this.raceTick(dt); if (this._fireS) this.fireStep(dt); this.blzTick(dt); this.heistTick(dt); this.counterTick(dt);
+    this.bizLive(dt); this.bandTick(dt); if (this._race) this.raceTick(dt); if (this._fireS) this.fireStep(dt); this.blzTick(dt); this.fireToolTick(dt); this.heistTick(dt); this.counterTick(dt);
     this.floorTick();
     this.hotelStairsTick();
     this.estateTick(dt);
@@ -953,7 +953,7 @@ const G = {
   },
   quickWeapon() {
     const p = this.player;
-    const owned = id => id && id !== 'fists' && (id === 'dynamite' ? p.has(id) : p.weapons.has(id));
+    const owned = id => id && id !== 'fists' && p.owns(id);
     const next = p.heldTool ? (owned(p.weapon) ? p.weapon : 'fists') :
       p.weapon !== 'fists' ? 'fists' : owned(p.lastWeapon) ? p.lastWeapon :
       ['cattleman', ...p.weapons].find(owned);
@@ -1031,7 +1031,7 @@ const G = {
   cycleWeapon(d) {
     const P = this.player;
     const list = [];
-    for (const s of WHEEL_SLOTS) { const w = s.w.find(id => P.weapons.has(id) || (id === 'dynamite' && P.has('dynamite'))); if (w) list.push(w); }
+    for (const s of WHEEL_SLOTS) { const w = s.w.includes(P.weapon) && P.owns(P.weapon) ? P.weapon : s.w.find(id => P.owns(id)); if (w) list.push(w); }
     if (!list.length) return;
     let i = list.indexOf(P.weapon);
     i = (i + d + list.length) % list.length;
@@ -1259,6 +1259,8 @@ const G = {
         p.t += dt; p.x = p.e.x; p.y = p.e.y;
         Rope.step(p.rope, Rope.anchor(p.e, p.rope.P[3]), null, p.len, dt);
         if (p.t > p.life || p.e.remove) { p.e.ropeCut = 0; L.splice(i, 1); }
+      } else if (p.type === 'molotov') {
+        if (this.molotovStep(p, dt)) L.splice(i, 1);   // js/firetools.js
       } else if (p.type === 'dynamite') {
         if (p.wait > 0) { p.wait -= dt; p.x = p.sx; p.y = p.sy; p.z = 0; continue; }   // henüz elde
         p.t += dt; p.fuse -= dt;
@@ -1691,7 +1693,7 @@ const G = {
         if (P.deadeye) { ctx.fillStyle = 'rgba(24,12,6,0.85)'; for (const r of XR) ctx.fillRect(r[0] - 0.75, r[1] - 0.75, r[2] + 1.5, r[3] + 1.5); ctx.fillStyle = col; }
         for (const r of XR) ctx.fillRect(r[0], r[1], r[2], r[3]);
         this.hgMark(ctx, rx, ry, sp, hk); ctx.fillStyle = col;
-        if (P.weapon === 'dynamite') { ctx.strokeStyle = 'rgba(255,200,100,0.6)'; ctx.beginPath(); ctx.arc(rx, ry, 20, 0, TAU); ctx.stroke(); }
+        if (P.W && P.W.throw) { ctx.strokeStyle = 'rgba(255,200,100,0.6)'; ctx.beginPath(); ctx.arc(rx, ry, 20, 0, TAU); ctx.stroke(); }
       } else { ctx.globalAlpha = 0.5; ctx.fillRect(rx - 0.5, ry - 0.5, 1, 1); ctx.globalAlpha = 1; }
     }
     // dokunmatik, nişan kapalı: Ateş'in döneceği hedef (yumuşak kilit) soluk köşe işaretiyle
@@ -1919,6 +1921,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(CrimeMind));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DailySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(RemainSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(BlazeSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(FireToolSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(PlotSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CitySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcNav));

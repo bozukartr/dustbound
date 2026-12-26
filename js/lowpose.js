@@ -11,7 +11,7 @@ const LOW = {
   LEAD: 0.95,      // zar: ilk atıştan önce çömelme payı
 };
 const LowPose = {
-  KINDS: new Set(['pray', 'bow', 'dice', 'lock', 'crawl', 'roll']),
+  KINDS: new Set(['pray', 'bow', 'dice', 'lock', 'crawl', 'roll', 'light', 'lightlow']),
   /* ---------------- oyun tarafı ---------------- */
   hold(e, k, o = null) {
     let L = e.low;
@@ -122,6 +122,16 @@ const LowPose = {
     p[4] = [-0.15, 0, 0.75 + 0.1 * k]; p[5] = [0.5, 0, 1.75]; p[6] = [0.15, 0, 0.75 - 0.1 * k]; p[7] = [-0.5, 0, 1.75];
     p[8] = [-0.06, 0, 0.42 + 0.28 * k]; p[9] = [0, 0, -0.75 - 0.3 * k]; p[10] = [0.06, 0, 0.36 - 0.28 * k]; p[11] = [0, 0, -0.7 + 0.3 * k];
     return { p, h: null, f: 'root', eyes: 0.5, lay: { a, z: 2.75 * a } };
+  },
+  /* tutuşturma: kibriti çakar (çakmağı açar), alevi avucuyla rüzgârdan korur, sonra uzanıp hedefe tutar. low: tek diz üstünde, yerdekine */
+  strike(s) { const E = ActorMotion.ease, k = E(s / 0.15) * (1 - E((s - 0.2) / 0.12)), r = E((s - 0.42) / 0.42); return { k, r, w: Math.sin(s * 11) * 0.12 * r }; },
+  p_light(L, t, ph, s) {
+    const { k, r, w } = LowPose.strike(s), p = { t: { 1: [0.3 * r, -1.1 - 0.8 * r, 0] }, 2: [0, 0.05, -0.12 - 0.24 * r], 3: [0, -0.05, -0.3 + 0.16 * r] }; LowPose.foot(p, -1, 2.2, 0.08); LowPose.foot(p, 1, -1.3, 0.08, 0, 0.3 * r);
+    return { p, h: { left: [lerp(3.7, 5.9, r), lerp(13.4, 12.6, r), lerp(-0.9, -1.0, r)], right: [lerp(3.8, 6.9, r) + 1.3 * k, lerp(13.5, 12.4, r) + 1.1 * k + w, lerp(0.7, 0.9, r) + 1.8 * k] }, f: 'root', tool: 1 };
+  },
+  p_lightlow(L, t, ph, s) {
+    const { k, r, w } = LowPose.strike(s), p = { t: { 1: [-0.3, -4.0, 0] }, 2: [0, 0.04, -0.3 - 0.34 * r], 3: [0, 0, -0.3 + 0.12 * r] }; LowPose.foot(p, -1, 3.4, 0.12); LowPose.knee(p, 1, -0.04, -1.8, 0.65);
+    return { p, h: { left: [lerp(3.6, 6.0, r), lerp(9.4, 5.0, r), lerp(-0.9, -1.2, r)], right: [lerp(3.7, 6.9, r) + 1.3 * k, lerp(9.5, 4.1, r) + 1.1 * k + w, lerp(0.7, 0.8, r) + 1.8 * k] }, f: 'root', tool: 1 };
   },
   // q: yatış oranı (0 ayakta, 1 yerde)
   layRoot(low, q) { const { a, z } = low.lay, M4 = D3.M4; return M4.mul(M4.translate(11 * q, 2.7 * q, z * q), M4.mul(M4.rotZ(q * Math.PI / 2), M4.rotY(a * q))); },

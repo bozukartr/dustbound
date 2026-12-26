@@ -11,6 +11,7 @@
 const Blaze = (() => {
   const h1 = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
   const rn = (v) => (Math.random() * 2 - 1) * v, lite = () => typeof Pace !== 'undefined' && Pace.lite(), on = () => typeof Phys !== 'undefined' && Phys.on;
+  const hands = [];  // elde ve havada yanan küçük alevler: [x, y, z, boy, hız x, hız z] (meşale, çakmak, kibrit, molotof)
   const live = [];   // bu karede çizilen yananlar: { p: [[x, y, z, boy], …], h, sd, vx, vz, w }
   const TREES = new Map();   // karo → { mesh, H, R }
   // insanda alevin tuttuğu yerler: kemik, kemiğin çizim uzayındaki yeri, boy (js/models3d.js iskelet sırası)
@@ -28,7 +29,9 @@ const Blaze = (() => {
     else { const hs = k === 'horse' || d && d.shape === 'horse', L = hs ? 11 : d ? d.len * 0.46 : 6, H = hs ? 18.5 : d ? D3.animalWaterline(d, e.type) * 1.12 : 6, s = hs ? 1.35 : clamp((d ? d.len : 9) / 11, 0.4, 1.6), n = L < 5 ? 3 : 5; for (let i = 0; i < n; i++) { const u = (i / (n - 1) - 0.5) * 2, p = xf(B, hs ? 1 : 0, u * L, H * (1 - 0.12 * Math.abs(u)), (i % 2 ? 1 : -1) * L * 0.1); p.push(s * (1 - 0.18 * Math.abs(u))); P.push(p); } }
     live.push({ p: P, h: f.h, sd: f.sd, vx, vz, w: w ? 1.5 : 1, base: z });
   }
-  function begin() { live.length = 0; }
+  function begin() { live.length = 0; hands.length = 0; }
+  /* elde yanan alev: p modelin o karedeki ucu; ışığı da buradan çıkar (js/firetools.js toolLights) */
+  function torch(e, p, s, sc) { const x = p[0] + sc.OX, y = p[2] + sc.OZ, dt = Math.max(0.008, Phys.S.dt || 0.016), q = e._fl3, k = q && G.t - q.t < 0.3; const vx = k ? lerp(q.vx, clamp((x - q.x) / dt, -140, 140), 0.25) : 0, vy = k ? lerp(q.vy, clamp((y - q.y) / dt, -140, 140), 0.25) : 0; if (!k || q.s <= s || q.t !== G.t) e._fl3 = { x, y, z: p[1] - G.world.groundZ(x, y), t: G.t, vx, vy, s }; hands.push([p[0], p[1], p[2], s, vx, vy]); }
   /* yanan kişi koşarken kollarını savurur, gövdesini büker; sıcağa yaklaşan oyuncu sol kolunu yüzüne siper eder */
   function arms(p, e, ang, t, ph) {
     if (e.fire && !e.dead) {
@@ -55,10 +58,15 @@ const Blaze = (() => {
 
   /* ---------------- alev, duman, kor ---------------- */
   function bits(g, B, n, OX, OZ) {
-    if (!live.length && !(g.blz && g.blz.length)) return n; const T = g.t % 1000, lt = lite(), W = FX.wind || { x: 0, y: 0 }, wx = W.x * 22, wz = W.y * 22, D = B.data, C = g.cam || g.player;
+    if (!live.length && !hands.length && !(g.blz && g.blz.length)) return n; const T = g.t % 1000, lt = lite(), W = FX.wind || { x: 0, y: 0 }, wx = W.x * 22, wz = W.y * 22, D = B.data, C = g.cam || g.player;
     const put = (x, y, z, s, bx, by, bz, a, hot, sd) => { const m = n; n = B.add(n, x, y, z, s, 1, 1, 1, a, bx, by, bz, 10, hot, sd, 1); if (n > m) D[m * 16 + 15] = T * (0.95 + (sd % 1) * 0.35) + sd * 3; };
     const smoke = (x, y, z, r, H, k, sd, N) => { for (let i = 0; i < N; i++) { const u = T / 3.6 + i / N + sd, cy = Math.floor(u), a = u - cy, h = h1(cy, i * 5 + sd), dr = a * a * 1.7 + a * 0.4, c = 0.12 + 0.1 * a + 0.05 * h, gl = Math.max(0, 1 - a * 5) * k; n = B.add(n, x + wx * dr + Math.sin(u * 5 + i) * r * a, y + a * H * (0.8 + 0.4 * h), z + wz * dr + Math.cos(u * 4 + i * 2) * r * a, (r * 0.55 + r * 1.7 * Math.sqrt(a)) * (0.7 + 0.5 * h), c + gl * 0.6, c * 0.95 + gl * 0.2, c * 0.9 + gl * 0.05, Math.min(1, a * 7) * Math.pow(1 - a, 1.1) * 0.6 * k, 0, 0, 0, 0, 5, h * 9 + i, 0.5 * gl); } };
     const ember = (x, y, z, r, H, k, sd, N) => { for (let i = 0; i < N; i++) { const u = T / 1.9 + i / N + sd, cy = Math.floor(u), a = u - cy, h = h1(cy + 2, i * 7 + sd), w = u * 9 * (h > 0.5 ? 1 : -1) + i; n = B.add(n, x + wx * a * a * 1.6 + Math.cos(w) * r * h, y + a * H * (0.6 + 0.6 * h), z + wz * a * a * 1.6 + Math.sin(w) * r * h, 0.38 + 0.3 * h, 2.6, 1.25 - 0.6 * a, 0.36 - 0.24 * a, Math.min(1, a * 9) * (1 - a) * k, 0, 0, 0, 2, 0.5, 0, 1); } };
+    for (let i = 0; i < hands.length; i++) {
+      const [x, y, z, s, vx, vz] = hands[i], sd = 3.3 + i * 7.1, bx = clamp(-vx * 0.05, -7, 7) * s + wx * 0.12 * s, bz = clamp(-vz * 0.05, -7, 7) * s + wz * 0.12 * s, fl = 0.86 + 0.14 * Math.sin(T * 9.1 + sd) + 0.07 * Math.sin(T * 21 + sd), h = (s > 0.8 ? 6.4 : 8.2 * s) * fl;
+      put(x, y - 0.8 * s, z, 2.5 * s, bx + Math.sin(T * 3.1 + sd) * 0.5 * s, h, bz, 1, 1, sd); put(x + Math.sin(sd) * 0.5 * s, y - 0.3 * s, z, 1.9 * s, bx * 1.2, h * 0.74, bz * 1.2, 1, 0.8, sd + 4); if (s < 0.4) { n = B.add(n, x, y + 1.2 * s, z, 3.1 * s, 1.9, 1.25, 0.55, 0.7, 0, 0, 0, 2, 0, 0, 1); continue; }
+      if (s > 0.8) { smoke(x + bx, y + 6, z + bz, 1.5, 17, 0.4, sd, lt ? 2 : 5); ember(x, y + 1, z, 1.6, 17, 0.9, sd, lt ? 2 : 5); }
+    }
     for (const e of live) {
       const k = e.h, bx = clamp(-e.vx * 0.075, -11, 11) + wx * 0.1, bz = clamp(-e.vz * 0.075, -11, 11) + wz * 0.1; let j = 0, mx = 0, my = 0, mz = 0;
       for (const [x, y, z, s] of e.p) { const sd = e.sd + j * 3.7, fl = 0.84 + 0.16 * Math.sin(T * 8.1 + sd) + 0.08 * Math.sin(T * 19 + sd * 2), h = (5.5 + 8.5 * k) * s * fl; put(x, y - 1.6 * s, z, (2.7 + 1.5 * k) * s, bx * s + Math.sin(T * 3 + sd) * 0.7, h, bz * s, Math.min(1, k * 2.6), 0.85, sd); if (!lt && j % 2 === 0) put(x + Math.sin(sd) * 1.6 * s, y - 0.6, z + Math.cos(sd) * 1.6 * s, 1.9 * s * (0.6 + 0.4 * k), bx * 1.2 * s, h * 0.72, bz * 1.2 * s, Math.min(1, k * 2), 0.6, sd + 9); mx += x; my += y; mz += z; j++; }
@@ -83,6 +91,11 @@ const Blaze = (() => {
   function steam(x, y, r) { if (!on()) { G.parts.burst('smoke', x, y, 6, 18, 0.8, 3, '220,225,230'); return; } const z = gz(x, y); for (let i = 0; i < (lite() ? 5 : 13); i++) Phys.bit({ x: x + rn(r), y: z + 3 + Math.random() * 8, z: y + rn(r), vx: rn(8), vy: 14 + Math.random() * 20, vz: rn(8), s: 3 + Math.random() * 2, c: [0.93, 0.94, 0.95], a: 0.4, d: 1.1 + Math.random() * 0.6, g: -0.03, drag: 0.9, grow: 1.9, soft: 5, swirl: 16 }); }
   // sönen gövdeden kalkan son duman
   function puff(x, y, r) { if (!on()) { G.parts.burst('smoke', x, y, 5, 14, 0.9, 3, '70,64,60'); return; } const z = gz(x, y); for (let i = 0; i < (lite() ? 4 : 9); i++) Phys.bit({ x: x + rn(r), y: z + 3 + Math.random() * 9, z: y + rn(r), vx: rn(5), vy: 10 + Math.random() * 14, vz: rn(5), s: 2.6 + Math.random() * 2, c: [0.2, 0.19, 0.18], a: 0.42, d: 1.6 + Math.random(), g: -0.03, drag: 0.8, grow: 1.8, soft: 5, swirl: 12, wait: Math.random() * 0.5 }); }
+  // molotofun kırılması: yeşil cam parçaları ve yayılan alev dalgası
+  function glass(x, y) {
+    if (!on()) { G.parts.burst('spark', x, y, 16, 70, 0.6, 1); return; } const z = gz(x, y), l = lite(); for (let i = 0; i < (l ? 10 : 26); i++) Phys.bit({ x: x + rn(3), y: z + 2 + Math.random() * 4, z: y + rn(3), vx: rn(80), vy: 18 + Math.random() * 60, vz: rn(80), s: 0.3 + Math.random() * 0.5, c: Math.random() < 0.7 ? [0.36, 0.62, 0.36] : [0.8, 0.92, 0.8], k: 1, d: 0.6 + Math.random() * 0.5, g: 1, drag: 0.4 });
+    for (let i = 0; i < (l ? 7 : 20); i++) { const a = i / (l ? 7 : 20) * TAU + rn(0.3), v = 40 + Math.random() * 50; Phys.bit({ x, y: z + 2, z: y, vx: Math.cos(a) * v, vy: 8 + Math.random() * 26, vz: Math.sin(a) * v, s: 4 + Math.random() * 4, a: 0.9, d: 0.4 + Math.random() * 0.35, g: -0.1, drag: 2.6, grow: 0.4, soft: 2, hot: 1.1 + Math.random() * 0.5, fade: 0.8 }); } Juice.flashes.push({ x, y, t: 0.12 });
+  }
   // çöken dalın, kasanın kor yağmuru
   function fallout(x, y, k = 1) {
     if (!on()) { G.parts.burst('spark', x, y - 8, 10, 40, 0.7, 1); return; } const z = gz(x, y); for (let i = 0; i < (lite() ? 10 : 26) * k; i++) Phys.bit({ x: x + rn(7 * k), y: z + 5 + Math.random() * 22, z: y + rn(7 * k), vx: rn(34), vy: rn(26) + 12, vz: rn(34), s: 0.4, c: [2.6, 1.2, 0.36], k: 3, d: 0.8 + Math.random(), g: 0.5, drag: 0.6, glow: 1, tail: 0.03, swirl: 14 });
@@ -98,5 +111,5 @@ const Blaze = (() => {
     if (car) { for (const [x, z] of [[-9, -6.6], [-9, 6.6], [9, -6.6], [9, 6.6]]) wheel(x, 0, z, 3.4, 0, 0.12 * (z > 0 ? 1 : -1)); m.box(8, 5, 0, 4.4, 2.4, 4.4, C('#2c2724')); }
     else { wheel(-10.5, 0, -8.2, 5.6, 0, 0.2); wheel(9.5, 0, 8.4, 4.6, 0, -0.28); wheel(-11, 0.6, 12.5, 5.6, 1, 0.05); wheel(14, 0.6, -10.5, 4.6, 1, 0.06); }
   }
-  return { mark, begin, arms, trees, bits, steam, puff, fallout, cart, live, TREES };
+  return { mark, begin, arms, trees, torch, hands, bits, steam, puff, fallout, glass, cart, live, TREES };
 })();

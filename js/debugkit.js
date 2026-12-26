@@ -135,6 +135,17 @@ const DebugKit = {
     const pos = G.findSpawnPos(P.x, P.y, 26, 60) || [P.x + 30, P.y], e = k === 'npc' ? new NPC(pos[0], pos[1], 'bandit', { money: rnd(1, 6), look: randomLook(chance(0.5) ? 'm' : 'f') }) : k === 'horse' ? new Horse(pos[0], pos[1], 'morgan', { owner: 'npc' }) : new Animal(pos[0], pos[1], k);
     e.ang = rnd(-3, 3); G.addEnt(e); if (k === 'horse') { e.dead = true; e.hp = 0; e.state = 'dead'; } else e.hurt(9999, 'npc', 'gun'); e.civil = false;
   },
+  /* ateş: en yakındakini tutuşturur, takımı verir, hepsini söndürür (js/blaze.js, js/firetools.js) */
+  burn(k) {
+    const P = G.player, W = G.world, near = (f, r = 500) => this.near(G.ents, f, r);
+    if (k === 'kit') { for (const [i, n] of [['matches', 3], ['lighter', 1], ['torch', 4], ['molotov', 5]]) P.addItem(i, n, true); return; }
+    if (k === 'out') { for (const e of [...G.blzEnts]) G.blzOut(e, 'help'); for (const q of G.blz) q.life = Math.min(q.life, q.t); if (G._fireS) { G.fireClean(); G.tfire.cur = null; } return; }
+    if (k === 'me') { return G.ignite(P, null) ? undefined : Tr('Suda tutuşmaz.'); }
+    if (k === 'tree') { let b = null, bd = 1e9; const cx = P.x >> 4, cy = P.y >> 4; for (let y = cy - 14; y <= cy + 14; y++) for (let x = cx - 14; x <= cx + 14; x++) { const i = y * WW + x; if (!W.inb(x, y) || G.blzKind(i) !== 'tree') continue; const d = dist2(x * TS + 8, y * TS + 8, P.x, P.y); if (d < bd) { bd = d; b = i; } } return b !== null && G.igniteTile(b, null) ? undefined : Tr('Yakında ağaç yok.'); }
+    if (k === 'home') { const b = G.fireBNear(P.x, P.y, 400).sort((a, c) => dist2(a.door.x, a.door.y, P.x, P.y) - dist2(c.door.x, c.door.y, P.x, P.y))[0]; return b && G.igniteB(b, null) ? undefined : Tr('Yakında yanabilecek bir bina yok.'); }
+    if (k === 'molo') { const pos = G.findSpawnPos(P.x, P.y, 80, 110); if (!pos) return Tr('Uygun kimse yok.'); const e = new NPC(pos[0], pos[1], 'bandit', { hostile: true, money: 3 }); e.molo = 2; e.molCd = 0.5; e.aggro = true; G._molT = 0; G.addEnt(e); return; }
+    const e = k === 'wagon' ? near(q => q.kind === 'wagon' && G.blzWagonOK(q)) : k === 'beast' ? near(q => (q.kind === 'animal' || q.kind === 'horse' && q !== G.horse) && !q.dead && !q.fire) : near(q => q.kind === 'npc' && !q.dead && !q.fire && !q.hide); return e && G.ignite(e, null) ? undefined : Tr('Uygun kimse yok.');
+  },
   /* yakındaki bir kasabalıya kendi kararıymış gibi bir iş yaptırır (js/npcdaily.js) */
   freeWill(k) {
     const P = G.player, L = G.ents.filter(e => G.wlFree(e) && !G.isKid(e) && dist2(e.x, e.y, P.x, P.y) < 600 * 600).sort((a, b) => dist2(a.x, a.y, P.x, P.y) - dist2(b.x, b.y, P.x, P.y)), e = L[0], o = L[1]; if (!e || (['row', 'dice', 'woo'].includes(k) && !o)) return Tr('Uygun kimse yok.');
@@ -223,12 +234,14 @@ const DebugKit = {
       ...A('town', Tr('Seçim'), [['mayCamp', Tr('Kampanya'), () => this.mayor('camp')], ['mayVote', Tr('Seçim günü'), () => this.mayor('vote')], ['mayCount', Tr('Sonucu açıkla'), () => this.mayor('count')], ['mayMe', Tr('Beni başkan yap'), () => this.mayor('me')], ['mayPanel', Tr('Belediye'), () => this.mayor('panel')]].map(x => [...x, c])),
       ...A('town', Tr('Haber'), [['rumBad', Tr('Kötü haber yay'), () => this.gossip('kill')], ['rumGood', Tr('İyi haber yay'), () => this.gossip('help')], ['rumAll', Tr('Herkes duysun'), () => this.gossip('all')], ['rumClear', Tr('Haberleri sil'), () => this.gossip('clear')]].map(x => [...x, c])),
       ...A('town', Tr('Yakındaki bina'), [['bldUp', Tr('Seviye yükselt'), () => this.house(1), c], ['bldDown', Tr('Seviye düşür'), () => this.house(-1), c]]),
-      { id: 'crime', t: 'town', s: Tr('Suç ve ceza'), n: Tr('Suç sahnesi'), b: Tr('Başlat'), k: 'pick', L: () => ['burgle', 'horse', 'rob', 'murder', 'pick'].map(q => [q, G.jailCrime(q)]), r: v => this.crimeGo(v) },
+      { id: 'crime', t: 'town', s: Tr('Suç ve ceza'), n: Tr('Suç sahnesi'), b: Tr('Başlat'), k: 'pick', L: () => ['burgle', 'horse', 'rob', 'murder', 'pick', 'arson'].map(q => [q, G.jailCrime(q)]), r: v => this.crimeGo(v) },
       { id: 'free', t: 'town', s: Tr('Kasabalının aklı'), n: Tr('Kendi başına iş'), b: Tr('Başlat'), k: 'pick', L: () => [['aid', Tr('Yara sar')], ['gift', Tr('Hediye')], ['horse', Tr('Atı çal')], ['snitch', Tr('İhbar et')], ['black', Tr('Şantaj')], ['arrest', Tr('Ödül avı')], ['revenge', Tr('Öç')], ['row', Tr('Hesap sor')], ['dice', Tr('Zar')], ['woo', Tr('Çiçek götür')], ['sing', Tr('Şarkı')], ['preach', Tr('Nutuk')], ['nap', Tr('Kestir')], ['follow', Tr('Takip et')]], r: v => this.freeWill(v) },
       ...A('town', Tr('Kasabalının aklı'), [['minds', Tr('Düşünceleri göster'), () => { MindMarks.toggle(); return ['ok', MindMarks.on ? Tr('Açık') : Tr('Kapalı')]; }], ['woes', Tr('Dertlileri listele'), () => { const t = this.needTown(); if (!t) return this.FAR(); const L = G.residents(t).filter(r => !r.dead && G.wilWoe(r)); for (const r of L.slice(0, 6)) UI.feed(`${r.name}: ${G.wilWoeText(r, G.wilWoe(r)) || ''}`); return ['ok', String(L.length)]; }]]),
       ...A('town', Tr('Suç ve ceza'), [['crimeCop', Tr('Kanunu peşine sal'), () => { const C = G._ncS, c = C && G.ncCops(C, C.e.x, C.e.y, 2000)[0]; if (!c) return Tr('Sahne ya da kanun adamı yok.'); G.ncAlarm(C, c); }]]),
       { id: 'jailIn', t: 'town', s: Tr('Suç ve ceza'), n: Tr('Hücreye al'), b: Tr('Al'), k: 'pick', L: () => Object.keys(JAILK).map(q => [q, G.jailCrime(q)]), r: v => this.jail(v) },
       ...A('town', Tr('Suç ve ceza'), [['jailOut', Tr('Birini salıver'), () => this.jail('out')], ['jailMe', Tr('Hücreye gir / çık'), () => this.jail('me')]]),
+      { id: 'burn', t: 'world', s: Tr('Ateş'), n: Tr('Tutuştur'), b: Tr('Yak'), k: 'pick', L: () => [['tree', Tr('Ağaç')], ['npc', Tr('İnsan')], ['beast', Tr('Hayvan')], ['wagon', Tr('Araba')], ['home', Tr('Bina')], ['me', Tr('Kendim')]], r: v => this.burn(v) },
+      ...A('world', Tr('Ateş'), [['fireKit', Tr('Ateş takımı ver'), () => this.burn('kit')], ['fireMolo', Tr('Molotoflu haydut'), () => this.burn('molo')], ['burnOut', Tr('Hepsini söndür'), () => this.burn('out')]]),
       { id: 'corpse', t: 'world', s: Tr('Geride kalanlar'), n: Tr('Ölü bırak'), b: Tr('Bırak'), k: 'pick', L: () => [['npc', Tr('İnsan')], ['horse', Tr('At')], ...['deer', 'elk', 'bison', 'cow', 'bear', 'wolf', 'boar', 'gator', 'rabbit', 'turkey', 'snake'].map(q => [q, ANIMALS[q].n])], r: v => this.corpse(v) },
       ...A('world', Tr('Geride kalanlar'), [['corpseAge', Tr('Yakındaki ölüleri yaşlandır'), () => this.corpse('age')]]),
       ...A('world', Tr('Kale ve hapishane'), [['fortGo', Tr('Kaleye git'), () => this.cmp('fort', 'go'), c], ['fortPass', Tr('Ziyaret izni ver'), () => this.cmp('fort', 'pass')], ['fortAl', Tr('Alarm'), () => this.cmp('fort', 'al')], ['prGo', Tr('Hapishaneye git'), () => this.cmp('prison', 'go'), c], ['prRun', Tr('Firar başlat'), () => this.plot('run')], ['prFist', Tr('Avlu kavgası'), () => this.plot('fist')], ['fortRun', Tr('Kaçan er'), () => this.plot('des')], ['prMe', Tr('Mahkûm ol / çık'), () => { const m = G.jail.me; if (m && m.pl === 'prison') G.prisonOut(); else if (!m && !G.prisonIn(100, 8)) return Tr('Bu kayıtta kurulamadı.'); }]]),
@@ -249,6 +262,7 @@ const DebugKit = {
   /* son güncellemeler: [ad, gün, aletler] — en yenisi üstte. Yeni bir özellik eklenince buraya bir satır girer */
   NEWS() {
     return [
+      [Tr('Ateş'), '26.12', ['burn', 'fireKit', 'fireMolo', 'burnOut']],
       [Tr('Geride kalanlar'), '26.12', ['corpse', 'corpseAge']],
       [Tr('Hapishane ve kale planları'), '26.12', ['prRun', 'prFist', 'fortRun']],
       [Tr('Kasabalının aklı'), '26.12', ['free', 'minds', 'woes']],

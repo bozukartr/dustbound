@@ -731,13 +731,14 @@ const UI = {
       if (tool === 'fishing_rod') ammo = Tr`Yem ×${P.count('bait')}`;
       else if (tool === 'canteen') ammo = P.canteen + '/' + CANTEEN_MAX;
       else if (tool === 'lantern') ammo = P.lantern ? Tr('Açık') : Tr('Kapalı');
+      else if (tool === 'matches') ammo = '×' + G.matchesLeft();
       else if (ITEMS[tool].max > 1) ammo = '×' + P.count(tool);
     } else if (W.clip) {
       const n = P.clip[P.weapon] || 0;
       ammo = `${n}<small>/${P.ammo[W.ammo]}</small>`;
       // şarjördeki fişekler: dolu ve boş yuvalar
       if (W.clip > 1 && W.clip <= 14) for (let k = 0; k < W.clip; k++) pips += k < n ? '<i></i>' : '<i class="e"></i>';
-    } else if (W.throw) ammo = `${P.count('dynamite')}`;
+    } else if (W.item) ammo = `${P.count(W.item)}`;
     else if (P.weapon === 'bow') ammo = `${P.ammo.arrow}`;
     this.setText('w-icon', tool ? Icons.item(tool, 'ic wpn') : Icons.weapon(P.weapon));
     this.setText('w-name', tool ? ITEMS[tool].n : W.n + (P.reloadT > 0 ? Tr(' <em>dolduruluyor…</em>') : ''));
@@ -1884,7 +1885,7 @@ const UI = {
     const P = G.player, sl = this.wheelSlots(page)[i];
     if (!sl) return [];
     if (page === 2) return sl.filter(id => P.has(id)).map(id => ({id, kind:'tool'}));
-    if (page === 0) return sl.w.filter(id => (id === 'dynamite' ? P.has('dynamite') : P.weapons.has(id))).map(id => ({ id, kind: 'w' }));
+    if (page === 0) return sl.w.filter(id => P.owns(id)).map(id => ({ id, kind: 'w' }));
     const out = [];
     for (const v of sl.v || []) {
       if (v === '@canteen' && P.has('canteen')) out.push({ id: v, kind: 'v' });
@@ -1908,13 +1909,13 @@ const UI = {
     if (e.kind === 'tool') {
       const id = e.id, item = ITEMS[id];
       const am = id === 'fishing_rod' ? (P.has('bait') ? Tr`Yem ×${P.count('bait')}` : Tr('Yemsiz')) :
-        id === 'canteen' ? `${P.canteen}/${CANTEEN_MAX}` : id === 'lantern' ? (P.lantern ? Tr('Açık') : Tr('Kapalı')) :
+        id === 'canteen' ? `${P.canteen}/${CANTEEN_MAX}` : id === 'lantern' ? (P.lantern ? Tr('Açık') : Tr('Kapalı')) : id === 'matches' ? '×' + G.matchesLeft() :
         item.max > 1 ? '×' + P.count(id) : '';
       return { n:item.n, ic:Icons.item(id), am, d:this.toolHint(id) };
     }
     if (e.kind === 'w') {
       const W = WEAPONS[e.id];
-      return { n: W.n, ic: Icons.weapon(e.id, 'ic wpn'), am: W.clip ? `${P.clip[e.id] || 0}<span>|</span>${P.ammo[W.ammo]}` : W.throw ? `x${P.count('dynamite')}` : '' };
+      return { n: W.n, ic: Icons.weapon(e.id, 'ic wpn'), am: W.clip ? `${P.clip[e.id] || 0}<span>|</span>${P.ammo[W.ammo]}` : W.item ? `x${P.count(W.item)}` : '' };
     }
     if (e.id === '@canteen') return { n: Tr('Matara'), ic: Icons.item('canteen'), am: `${P.canteen}/${CANTEEN_MAX}`, d: P.canteen > 0 ? Tr('Bir yudum su iç. (Susuzluk +32)') : Tr('Matara boş. Bir kuyu ya da nehirde doldur.') };
     if (e.id === '@lantern') return { n: P.lantern ? Tr('Feneri Söndür') : Tr('Feneri Yak'), ic: Icons.item('lantern'), am: P.lantern ? Tr('Açık') : Tr('Kapalı'), d: Tr('Karanlıkta yolunu aydınlatır.') };
@@ -2119,7 +2120,7 @@ const UI = {
     const dmg = (W.dmg * (W.pellets || 1)) / 160, rng = (W.range || 14) / 560, rate = W.rate ? clamp(0.35 / W.rate, 0, 1) : 0;
     let ammo = '';
     if (W.clip) ammo = `<div class="whc-am">${P.clip[e.id] || 0}<small> / ${P.ammo[W.ammo]}</small></div><div class="whc-at">${AMMO[W.ammo].n}</div>`;
-    else if (W.throw) ammo = `<div class="whc-am">x${P.count('dynamite')}</div>`;
+    else if (W.item) ammo = `<div class="whc-am">x${P.count(W.item)}</div>`;
     setCenter(`<div class="whc-cat">${sl.n}</div><div class="whc-n">${W.n}</div>${ammo}
       <div class="whc-stats">${W.lasso ? '' : bar(Tr('Hasar'), dmg)}${W.melee ? '' : bar(Tr('Menzil'), rng)}${bar(Tr('Hız'), rate)}</div>${W.lasso ? `<div class="whc-d">${Tr('Yakala, bağla, taşı. Aranan suçluları canlı teslim et.')}</div>` : ''}${nav}`);
   },
@@ -2135,6 +2136,7 @@ const UI = {
       case 'stakes': return Tr('Boş arazide inşaata başla.');
       case 'binoculars': return Tr('Uzağı incelemek için kullan.');
       case 'bait': return Tr('Yem, balık tutarken otomatik kullanılır.');
+      case 'matches': case 'lighter': return Tr('Ağaca, çalıya, arabaya, eve yaklaş ve tutuştur.');
       default: return ITEMS[id].d;
     }
   },
@@ -2168,6 +2170,7 @@ const UI = {
     }
     // Çark açıkken oyuncu veya hedef hareket etmiş olabilir.
     const hit = G.toolTargets().get(id);
+    if (!hit && (id === 'matches' || id === 'lighter')) { G.fireIdle(id); return; }   // boşta yakar (js/firetools.js)
     if (!hit) { this.feed(this.toolHint(id), 'warn'); return; }
     const {target, action:a} = hit;
     if (a.check && !a.check()) { if (a.fail) a.fail(); return; }
@@ -2199,7 +2202,7 @@ const UI = {
     const owned = e && e.id;
     if (owned && (P.heldTool || owned !== P.weapon)) {
       P.lastWeapon = owned === 'fists' ? P.weapon : owned;
-      P.equipWeapon(owned); Audio_.play('gun_draw'); if (owned === 'dynamite') P.weapons.add('dynamite'); }
+      P.equipWeapon(owned); Audio_.play('gun_draw'); if (WEAPONS[owned].item) P.weapons.add(owned); }
   },
 
   /* ================= ÇANTA ================= */
@@ -3243,7 +3246,7 @@ const UI = {
     });
   },
   robBank(b) {
-    if (!G.player.has('dynamite') && !G.player.isArmed) { this.feed(Tr('Banka soymak için silah ya da dinamit gerekli.'), 'warn'); return; }
+    if (!G.player.has('dynamite') && !G.player.has('molotov') && !G.player.isArmed) { this.feed(Tr('Banka soymak için silah ya da dinamit gerekli.'), 'warn'); return; }
     if (this.robbedRecently(b, 7)) { this.feed(Tr('Kasa boş.'), 'warn'); return; }
     this.confirm(Tr('Bankayı Soy'), Tr('Bütün kanun peşine düşecek (4 yıldız). Emin misin?'), () => {
       if (this.robbedRecently(b, 7)) return;

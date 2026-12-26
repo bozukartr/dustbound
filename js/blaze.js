@@ -35,7 +35,7 @@ const BlazeSystems = {
   // kaynaklar: d(x, y) uzaklık, R sıcaklığın yettiği yer, T alevin içi, h güç, e yananın kendisi
   blzSources() {
     const L = this._heat; L.length = 0; const S = this._fireS;
-    if (S) { const h = S.end === 'lost' ? S.fs * 0.6 : S.end ? 0 : clamp(S.f.h, 0, 1); if (h > 0.05) { const b = S.b; L.push({ x: b.x * TS, y: b.y * TS, x1: (b.x + b.w) * TS, y1: (b.y + b.h) * TS, R: 14 + 34 * h, T: 13, h, by: S.f.by || null, b: S }); } }
+    if (S) { const h = S.end === 'lost' ? S.fs * 0.6 : S.end ? 0 : clamp(S.f.h, 0, 1); if (h > 0.05) { const b = S.b; L.push({ x: b.x * TS, y: b.y * TS, x1: (b.x + b.w) * TS, y1: (b.y + b.h) * TS, R: 14 + 34 * h, T: 13, h, by: S.f.by === 'player' ? this.player : null, b: S }); } }
     for (const q of this.blz) if (q.h > 0.05) L.push(q.k === 'pool' ? { x: q.x, y: q.y, R: q.r + 11, T: q.r * 0.82, h: q.h, by: q.by } : { x: q.x, y: q.y, R: q.k === 'tree' ? 23 : 15, T: q.k === 'tree' ? 9 : 7, h: q.h, by: q.by });
     for (const e of this.blzEnts) { const f = e.fire; if (!f || f.h < 0.12) continue; if (e.kind === 'wagon') { const c = Math.cos(e.bang) * 13, s = Math.sin(e.bang) * 13; for (const k of [-1, 1]) L.push({ x: e.bx + c * k, y: e.by + s * k, R: 27, T: 11, h: f.h, by: f.by, e }); } else L.push({ x: e.x, y: e.y, R: 13, T: 5, h: f.h * 0.8, by: f.by, e }); }
     return L;

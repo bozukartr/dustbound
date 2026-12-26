@@ -135,6 +135,25 @@
         rail([[0,2.13,0],[.23,2.81,0],[1.1,3.17,0]],.13,black);
         if (lit) m.ell(1.11,3.2,0,.32,.35,.32,C('#ffb33a'),{nu:7,nv:5});
         break;
+      case 'molotov': {   // bezi yanan şişe (js/firetools.js)
+        const glass=C('#3f6b3c'), dark=C('#2c4d2b');
+        tube([0,-2.35,0],[0,.75,0],.86,glass,.86,12); disc(0,-2.35,0,.86,.12,dark); tube([0,-2.2,0],[0,-.35,0],.89,C('#b98a34'),.89,12); tube([0,-1.7,0],[0,-.55,0],.915,C('#e8dcba'),.915,12);
+        tube([0,.75,0],[0,1.6,0],.86,glass,.36,12); tube([0,1.6,0],[0,2.6,0],.36,glass,.34,10); tube([0,2.35,0],[0,2.62,0],.46,dark,.46,10);
+        rail([[0,2.5,0],[.12,3.05,.05],[.36,3.5,-.05]],.26,C('#efe6d0')); tube([.36,3.5,-.05],[.55,3.8,0],.26,lit?C('#4a3a30'):C('#e6dcc4'),.12);
+        break;
+      }
+      case 'torch':
+        tube([0,-3.2,0],[0,6.2,0],.42,C('#7a4c2a'),.36,8); for (const y of [-2.7,-1.9,-1.1]) tube([0,y,0],[0,y+.3,0],.47,hide);
+        tube([0,5.6,0],[0,8.6,0],.86,C(lit?'#33261e':'#d8c9a2'),1.02,10); disc(0,8.6,0,1.02,.34,C(lit?'#221913':'#cdbd94')); for (const y of [6.1,7.1,8.0]) tube([0,y,0],[0,y+.22,0],1.0,C(lit?'#1f1712':'#a8946a'),1.03,10);
+        break;
+      case 'lighter': {
+        m.box(0,.2,0,.62,1.0,.34,steel); m.box(-.08,1.42,0,.34,.3,.26,iron); if (lit) m.box(-.98,1.5,0,.28,.62,.34,steel); else m.box(0,1.55,0,.62,.36,.35,steel); m.box(.02,.2,.35,.3,.26,.03,brass);
+        break;
+      }
+      case 'matches':
+        if (lit) { tube([0,-.9,0],[0,1.5,0],.1,C('#e9d9b2'),.1,6); m.ell(0,1.55,0,.17,.24,.17,C('#3a1712'),{nu:7,nv:5}); }
+        else { m.box(0,0,0,.95,.36,.6,C('#b03a28')); m.box(0,0,.61,.95,.3,.02,C('#3a2418')); m.box(0,.37,0,.6,.02,.34,C('#efe6d0')); }
+        break;
       case 'lasso':
         for (const z of [-.29,.29]) {
           const loop=[];
@@ -171,6 +190,7 @@
   // Sabit tutuşlar bir kez çözülür. Yürüyüşün adım ve gövde salınımı korunur.
   const grips = {
     side: [[2.71,11.15,6.37]],
+    torch: [[5.6,13.4,7.6]], strikeR: [[4.6,12.9,3.4]], flick: [[4.9,13.8,4.4]],
     away: [[3.61,11.86,7.08]],
     lampR: [[5.42,16.55,7.55]],
     lampL: [null,[5.42,16.55,-7.55]],
@@ -206,7 +226,7 @@
   // Fener açma kısayolu kuşanılan silahı değiştirmez. İki el de doluyken
   // kemere as, tek elle kullanılan eşyanın yanında sol eli kullan.
   function lanternGrip(pose, held, busy, moving, crouch) {
-    if (busy || (held && WEAPONS[held]?.kind !== 'pistol' && held !== 'knife' && held !== 'dynamite')) return 'belt';
+    if (busy || (held && WEAPONS[held]?.kind !== 'pistol' && held !== 'knife' && held !== 'dynamite' && held !== 'molotov')) return 'belt';
     const left = !!held;
     grip(pose, left ? 'lampL' : 'lampR', .98 - Math.min(moving,1)*.10);
     pose[left ? 4 : 6][2] += crouch * .44;
@@ -277,9 +297,12 @@
       grip(pose,'mine',1); grip(pose,'lift',u);
       return {yaw:-.14, pitch:id==='pickaxe'?-.67+1.82*u:-.68+.59*u,roll:0};
     }
-    if ((st.aim || st.swing) && (id==='knife' || id==='dynamite')) {
+    if ((st.aim || st.swing) && (id==='knife' || id==='dynamite' || id==='molotov' || id==='torch')) {
+      if (id==='torch') { const s=st.swing||0; return {yaw:0,pitch:st.swing?.55*s-1.45*(1-s):-.35,roll:0}; }   // omuz arkasından öne iner
       return {yaw:0,pitch:id==='knife'?.54-(st.swing||0)*.84:-.46,roll:0};
     }
+    if ((id==='torch' || id==='molotov') && player.lightA) { grip(pose,'strikeR',1); return {yaw:.95,pitch:id==='torch'?-.5:-.3,roll:0}; }   // öbür eldeki alevle yakılır
+    if ((id==='lighter' || id==='matches') && !work && player.flick>0) { grip(pose,'flick',1); return {yaw:-.3,pitch:.05,roll:0}; }
     let name = 'side';
     switch (id) {
       case 'fishing_rod': name='rod'; pitch=.93; yaw=-.53; break;
@@ -290,7 +313,8 @@
       case 'stakes': name='away'; pitch=.34; break;
       case 'lasso': name='away'; pitch=0; yaw=-.6; break;
       case 'knife': pitch=.25; yaw=-.76; break;
-      case 'lockpick': case 'dynamite': case 'canteen': case 'horse_brush': name='away'; break;
+      case 'torch': name='torch'; pitch=-.5; yaw=-.45; roll=.12; break;
+      case 'lockpick': case 'dynamite': case 'molotov': case 'lighter': case 'matches': case 'canteen': case 'horse_brush': name='away'; break;
       case 'harmonica': name='away'; yaw=2.75; break;
       case 'binoculars': name='away'; yaw=-1.51; break;
     }

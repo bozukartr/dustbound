@@ -57,7 +57,7 @@ const CrimeMind = {
       { k: 'shake', v: 0.55, p: 0.4 + W.wits * 0.35 - C.tn * 0.12, c: 0.1, why: 'peşinde biri var' },
       { k: 'face', v: 0.5, p: 0.35 + W.nerve * 0.4, c: 0.2, b: W.temper * 0.12, why: 'yüzüne sorar' },
       dark && !C.did && !P.riding && { k: 'ambush', v: 0.4 + W.greed * 0.35 + W.temper * 0.2, p: 0.25 + W.nerve * 0.5 - (P.isArmed ? 0.12 : 0), c: 0.6, b: -W.heart * 0.3, why: 'takip edeni soyar' },
-      !C.off && !C.did && C.k !== 'murder' && C.k !== 'pick' && { k: 'offer', v: 0.6, p: bad, c: 0.35, b: W.wits * 0.08, why: 'ortak eder' },
+      !C.off && !C.did && C.k !== 'murder' && C.k !== 'arson' && C.k !== 'pick' && { k: 'offer', v: 0.6, p: bad, c: 0.35, b: W.wits * 0.08, why: 'ortak eder' },
       !C.did && { k: 'drop', v: 0.3, p: 1, c: 0, b: W.heart * 0.2 - W.greed * 0.15 + C.tn * 0.08, why: 'riske değmez' },
       { k: 'go', v: 0.3, p: 0.5, c: 0.4, b: W.whim * 0.1, why: 'aldırmaz' }]);
     if (!o || o.k === 'go') return false; C.back = C.st;
@@ -77,8 +77,8 @@ const CrimeMind = {
       { k: 'lurk', v: 0.55, p: 0.6 + W.wits * 0.2 - n * 0.08, c: 0.06, why: 'kuytuda bekler' },
       { k: 'act', v: 0.45, p: 0.35 + W.wits * 0.45 - (me ? 0.1 : 0) - n * 0.08, c: 0.08, why: 'masum rolü yapar' },
       !me && { k: 'stone', v: 0.55, p: 0.3 + W.wits * 0.4, c: 0.18, b: W.whim * 0.1, why: 'dikkatini dağıtır' },
-      C.b && n < 4 && { k: 'other', v: 0.5, p: 0.62, c: 0.08, why: 'başka kapıya bakar' },
-      me && !C.off && C.k !== 'murder' && C.k !== 'pick' && { k: 'offer', v: 0.6, p: bad, c: 0.3, why: 'ortak eder' },
+      C.b && !C.at && n < 4 && { k: 'other', v: 0.5, p: 0.62, c: 0.08, why: 'başka kapıya bakar' },
+      me && !C.off && C.k !== 'murder' && C.k !== 'arson' && C.k !== 'pick' && { k: 'offer', v: 0.6, p: bad, c: 0.3, why: 'ortak eder' },
       { k: 'rush', v: 0.5, p: 0.2 + W.nerve * 0.4 + clamp((wd - 60) / 300, 0, 0.2), c: 0.5, b: W.whim * 0.12, why: 'göze alır' },
       { k: 'drop', v: 0.28, p: 1, c: 0, b: n * 0.1 - 0.16 + W.heart * 0.12 - (C.why && WOES[C.why.k].g ? 0.08 : 0), why: 'vazgeçer' }]);
     if (!o) return true; const say = (L, d = 2.6) => e.say(pick(L), d);

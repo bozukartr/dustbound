@@ -13,7 +13,7 @@
 /* d: hücrede yatılan gün · y: yıl (hapishane) · w: ayık bir gecede tutuklanma payı (gündelik suçlar) */
 const JAILK = {
   drunk:  { d: [1, 1], w: 4 }, brawl: { d: [1, 2], w: 3 }, cheat: { d: [2, 3], w: 1.5 }, debt: { d: [2, 4], w: 1.5 }, pick: { d: [3, 5], w: 1 },
-  burgle: { d: [4, 7] }, horse: { y: [2, 4] }, rob: { y: [3, 6] }, bandit: { y: [4, 8] }, murder: { y: [12, 20] },
+  burgle: { d: [4, 7] }, horse: { y: [2, 4] }, rob: { y: [3, 6] }, bandit: { y: [4, 8] }, murder: { y: [12, 20] }, arson: { y: [5, 9] },
 };
 const JAIL_MAX = 3, JAIL_WAIT = 2;   // hücrenin aldığı kişi; ağır suçlunun sevke dek beklediği gün
 const JAIL_OCC = ['drifter', 'laborer', 'farmhand', 'miner', 'lumberman', 'dockhand', 'sweeper'];   // gündelik suçtan alınabilecek sakinler
@@ -34,7 +34,7 @@ const JailSystems = {
   jailCrime(k) {
     switch (k) {
       case 'drunk': return Tr('Sarhoşluk'); case 'brawl': return Tr('Kavga'); case 'cheat': return Tr('Kart hilesi'); case 'debt': return Tr('Ödenmeyen borç'); case 'pick': return Tr('Yankesicilik');
-      case 'burgle': return Tr('Ev soygunu'); case 'horse': return Tr('At hırsızlığı'); case 'rob': return Tr('Silahlı soygun'); case 'bandit': return Tr('Haydutluk'); case 'murder': return Tr('Cinayet');
+      case 'burgle': return Tr('Ev soygunu'); case 'horse': return Tr('At hırsızlığı'); case 'rob': return Tr('Silahlı soygun'); case 'bandit': return Tr('Haydutluk'); case 'murder': return Tr('Cinayet'); case 'arson': return Tr('Kundakçılık');
     }
     return '';
   },
@@ -49,6 +49,7 @@ const JailSystems = {
       horse: [Tr('At beni sevdi, ben ne yapayım?'), Tr('Sadece bir tur atacaktım.'), Tr('Sahibi arkamdan ağladı. Ata ağladı yani.')],
       rob: [Tr('Tabanca doluydu ama niyetim boştu.'), Tr('Yanlış arabayı seçtim. İçinden üç silah çıktı.'), Tr('Şu kapıya bir omuz atsan?')],
       bandit: [Tr('Bizimkiler gelir. Göreceksin.'), Tr('Yüzünü unutmam.'), Tr('Ödülüm kaçtı? Az vermişlerdir.')],
+      arson: [Tr('Ateş güzeldi. Pişman değilim.'), Tr('Bir kibrit. Hepsi bir kibritti.'), Tr('Üşümüştüm, sayın yargıç.')],
       murder: [Tr('Hak etti.'), Tr('Uyuyamıyorum. Gözleri açıktı.'), Tr('Bana öyle bakma.')],
     }[rec.k];
     return this.freshLine ? this.freshLine({ id: 'jail' + rec.id, x: 0, y: 0 }, L, 'jail') : pick(L);

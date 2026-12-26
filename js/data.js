@@ -152,6 +152,9 @@ const ITEMS = {
   pickaxe:      { n: 'Kazma', c: 'tool', p: 2.5, i: '⛏️', max: 1, d: 'Cevher kayalarını kazmak için.' },
   shovel:       { n: 'Kürek', c: 'tool', p: 2.1, i: '⚒️', max: 1, d: 'Hazine kazmak için.' },
   canteen:      { n: 'Matara', c: 'tool', p: 1.2, i: '🫗', max: 1, d: 'On yudum su taşır. Kuyu ve nehirlerde doldur.' },
+  matches:      { n: 'Kibrit', c: 'tool', p: 0.15, i: '🔥', max: 5, d: 'Kutuda on çöp. Rüzgârda sönebilir, ıslakta yanmaz.' },
+  lighter:      { n: 'Çakmak', c: 'tool', p: 4.5, i: '🔥', max: 1, d: 'Kapaklı, benzinli. Rüzgârda da yanar, bitmez.' },
+  torch:        { n: 'Meşale', c: 'tool', p: 0.35, i: '🔥', max: 4, d: 'Yolunu aydınlatır, vurduğunu tutuşturur. Yakmak için ateş gerekir.' },
   lantern:      { n: 'Fener', c: 'tool', p: 2.1, i: '🏮', max: 1, d: 'Karanlıkta yolunu aydınlatır.' },
   hay:          { n: 'Saman', c: 'horse', p: 0.1, i: '🌾', max: 15, d: 'Atını besler, sağlığını ve dayanıklılığını yeniler.' },
   horse_brush:  { n: 'At Fırçası', c: 'tool', p: 0.7, i: '🧹', max: 1, d: 'Atını temizler, bağınızı güçlendirir.' },
@@ -200,6 +203,7 @@ const ITEMS = {
   mask_bandana:  { n: 'Bandana', c: 'clothing', p: 0.3, i: '🎭', max: 1, mask: 'bandana', d: 'Yüzünün alt yarısını örter. Maskeliyken işlenen suçlar sana yazılmaz — ama maskeyi birileri görürken çıkarma.' },
   mask_sack:     { n: 'Çuval Maske', c: 'clothing', p: 0.1, i: '🎭', max: 1, mask: 'sack', d: 'Göz delikleri açılmış bir un çuvalı. Kimse yüzünü göremez; ama herkes sana bakar.' },
   // ---- Patlayıcı
+  molotov:       { n: 'Molotof Kokteyli', c: 'ammo', p: 1.1, i: '🍾', max: 5, d: 'Kırıldığı yeri ateşe verir. Fitili için kibrit ya da çakmak ister.' },
   dynamite:      { n: 'Dinamit', c: 'ammo', p: 0.5, i: '🧨', max: 5, d: 'Atılabilir. Dikkatli kullan.' },
 };
 Object.assign(ITEMS, {
@@ -666,17 +670,19 @@ const WEAPONS = {
   shotgun:   { n: 'Çift Namlulu Av Tüfeği', slot: 5, ammo: 'shotgun', dmg: 22, pellets: 7, rate: 0.5, clip: 2, reload: 2.2, spread: 0.2, range: 150, i: '💥', p: 42, kind: 'long' },
   bow:       { n: 'Av Yayı', slot: 6, ammo: 'arrow', dmg: 75, rate: 0.9, clip: 1, reload: 0.5, spread: 0.02, range: 320, i: '🏹', p: 5, kind: 'bow', silent: true, projectile: true },
   dynamite:  { n: 'Dinamit', slot: 7, item: 'dynamite', dmg: 220, rate: 1.0, i: '🧨', throw: true },
+  torch:     { n: 'Meşale', slot: 1, item: 'torch', melee: true, dmg: 14, rate: 0.6, range: 18, i: '🔥' },
+  molotov:   { n: 'Molotof Kokteyli', slot: 7, item: 'molotov', dmg: 40, rate: 1.1, i: '🍾', throw: true },
   lasso:     { n: 'Kement', slot: 8, dmg: 0, rate: 0.9, range: 120, i: '➰', p: 1.5, lasso: true },
 };
 const WHEEL_SLOTS = [
   { n: 'Silahsız', w: ['fists'] },
-  { n: 'Bıçak', w: ['knife'] },
+  { n: 'Yakın Dövüş', w: ['knife', 'torch'] },
   { n: 'Tabanca', w: ['schofield', 'cattleman'] },
   { n: 'Karabina', w: ['winchester', 'repeater'] },
   { n: 'Uzun Tüfek', w: ['rifle'] },
   { n: 'Av Tüfeği', w: ['shotgun'] },
   { n: 'Yay', w: ['bow'] },
-  { n: 'Atılabilir', w: ['dynamite'] },
+  { n: 'Atılabilir', w: ['dynamite', 'molotov'] },
   { n: 'Kement', w: ['lasso'] },
 ];
 /* Eşya çarkı (ikinci sayfa): her yuva bir kategori; yuvadaki eşyalar arasında ←/→ ile geçilir.
@@ -696,7 +702,7 @@ const ITEM_SLOTS = [
 // Alet çarkı. Sıralama envanterden bağımsızdır. Yem, oltayla otomatik kullanılır.
 const TOOL_SLOTS = [
   ['axe'], ['pickaxe'], ['gold_pan'], ['fishing_rod'], ['shovel'],
-  ['lockpick'], ['horse_brush'], ['bedroll', 'stakes', 'harmonica'], ['binoculars'], ['lantern', 'canteen'],
+  ['lockpick'], ['horse_brush'], ['bedroll', 'stakes', 'harmonica'], ['binoculars'], ['lantern', 'canteen'], ['lighter', 'matches'],
 ];
 
 /* Hayvanlar. b: biyom ağırlıkları. beh: flee | hostile | skittish | passive */
@@ -1024,24 +1030,24 @@ const JOBS = {
 
 /* Dükkan stokları ve alım oranları */
 const SHOPS = {
-  general: { n: 'Genel Mağaza', sell: ['beans', 'bread', 'milk', 'candy', 'soap_bar', 'jerky', 'peaches', 'corn', 'coffee', 'chocolate', 'health_cure', 'stamina_tonic', 'bandage', 'tobacco', 'cigarette', 'canteen', 'bedroll', 'fishing_rod', 'bait', 'gold_pan', 'pickaxe', 'axe', 'shovel', 'lantern', 'hay', 'horse_brush', 'horse_tonic', 'region_map', 'wildflower', 'harmonica', 'mask_bandana', 'sarsaparilla', 'liniment', 'binoculars', 'stakes'],
+  general: { n: 'Genel Mağaza', sell: ['beans', 'bread', 'milk', 'candy', 'soap_bar', 'jerky', 'peaches', 'corn', 'coffee', 'chocolate', 'health_cure', 'stamina_tonic', 'bandage', 'tobacco', 'cigarette', 'canteen', 'bedroll', 'fishing_rod', 'bait', 'gold_pan', 'pickaxe', 'axe', 'shovel', 'lantern', 'matches', 'torch', 'lighter', 'hay', 'horse_brush', 'horse_tonic', 'region_map', 'wildflower', 'harmonica', 'mask_bandana', 'sarsaparilla', 'liniment', 'binoculars', 'stakes'],
              ammo: ['pistol', 'repeater'], buy: { food: 0.5, herb: 0.6, valuable: 0.5, animal: 0.35, collect: 0.5, tool: 0.4, clothing: 0.4, horse: 0.4 } },
   // zengin şehrin pazarı: seçkin mallar, fiyatlar %25 yüksek; yiyecek ve otu iyi fiyata alır
   market:  { n: 'Pazar', mul: 1.25, sell: ['oysters', 'cheese', 'pastry', 'pie', 'milk', 'lemonade', 'fine_coffee', 'champagne', 'cigar', 'perfume', 'chocolate', 'apple'], buy: { food: 0.75, herb: 0.85, collect: 0.6 } },
-  saloon:  { n: 'Bar', sell: ['beer', 'whiskey', 'lemonade', 'stew', 'coffee', 'cigarette', 'bread', 'sarsaparilla'], buy: {} },
+  saloon:  { n: 'Bar', sell: ['beer', 'whiskey', 'lemonade', 'stew', 'coffee', 'cigarette', 'matches', 'bread', 'sarsaparilla'], buy: {} },
   club:    { n: 'Kulüp Barı', mul: 1.3, sell: ['cognac', 'cigar', 'champagne', 'fine_coffee', 'oysters', 'cheese', 'pastry'], buy: {} },
   doctor:  { n: 'Doktor', sell: ['health_cure', 'bandage', 'antidote', 'snake_oil', 'stamina_tonic', 'herbal_tonic', 'quinine', 'laudanum', 'liniment', 'smelling_salts'], buy: { herb: 1.0, med: 0.5 } },
   gunsmith:{ n: 'Silahçı', weapons: ['knife', 'lasso', 'cattleman', 'schofield', 'repeater', 'winchester', 'rifle', 'shotgun', 'bow'], ammo: ['pistol', 'repeater', 'rifle', 'shotgun', 'arrow'], sell: ['dynamite', 'binoculars'], buy: {} },
   sutler: { n: 'Levazım', mul: 0.9, sell: ['jerky', 'beans', 'coffee', 'bread', 'bandage', 'canteen', 'bedroll', 'tobacco', 'cigarette', 'binoculars', 'horse_tonic'], ammo: ['pistol', 'repeater', 'rifle', 'shotgun'], buy: {} },   // kalenin levazımı (js/compound.js)
   butcher: { n: 'Kasap', sell: ['cooked_game', 'cooked_big', 'sausage', 'bacon', 'salted_fish', 'jerky', 'raw_game', 'bait'], buy: { animal: 1.0, food: 0.7 } },
   tailor:  { n: 'Terzi', sell: ['coat_duster', 'coat_sheep', 'coat_fur', 'coat_poncho', 'coat_linen', 'hat_cowboy', 'hat_bowler', 'hat_flat', 'hat_wide', 'hat_boss', 'hat_straw', 'hat_top', 'hat_fur', 'hat_bonnet', 'mask_bandana'], buy: { clothing: 0.5 } },
-  fence:   { n: 'Kaçakçı', sell: ['dynamite', 'snake_oil', 'whiskey', 'tobacco', 'mask_bandana', 'mask_sack', 'lockpick', 'laudanum'], buy: { valuable: 1.0, collect: 0.9, clothing: 0.6 } },
-  nomad_traders: { n: 'Kervan', sell: ['coffee', 'tobacco', 'snake_oil', 'bandage', 'harmonica', 'lantern', 'mask_bandana', 'canteen', 'bedroll', 'chocolate', 'whiskey', 'quinine', 'binoculars'], buy: { animal: 0.7, valuable: 0.75, collect: 1.1, herb: 0.6 } },
+  fence:   { n: 'Kaçakçı', sell: ['dynamite', 'molotov', 'lighter', 'snake_oil', 'whiskey', 'tobacco', 'mask_bandana', 'mask_sack', 'lockpick', 'laudanum'], buy: { valuable: 1.0, collect: 0.9, clothing: 0.6 } },
+  nomad_traders: { n: 'Kervan', sell: ['coffee', 'tobacco', 'snake_oil', 'bandage', 'harmonica', 'lantern', 'matches', 'mask_bandana', 'canteen', 'bedroll', 'chocolate', 'whiskey', 'quinine', 'binoculars'], buy: { animal: 0.7, valuable: 0.75, collect: 1.1, herb: 0.6 } },
   nomad_drovers: { n: 'Sığırtmaçlar', sell: ['cooked_big', 'jerky', 'coffee', 'beans', 'hay', 'horse_tonic', 'horse_brush'], buy: { food: 0.6, animal: 0.6 } },
-  nomad_prospectors: { n: 'Arayıcılar', sell: ['gold_pan', 'pickaxe', 'shovel', 'lantern', 'coffee', 'beans', 'dynamite', 'binoculars'], buy: { valuable: 0.95 } },
+  nomad_prospectors: { n: 'Arayıcılar', sell: ['gold_pan', 'pickaxe', 'shovel', 'lantern', 'matches', 'torch', 'coffee', 'beans', 'dynamite', 'binoculars'], buy: { valuable: 0.95 } },
   nomad_trappers: { n: 'Kürkçüler', sell: ['bait', 'jerky', 'coat_fur', 'coat_sheep', 'stamina_tonic', 'bandage', 'liniment'], buy: { animal: 1.05, herb: 0.7 } },
   stable:  { n: 'Ahır', sell: ['hay', 'horseshoe', 'horse_brush', 'horse_reviver', 'horse_tonic'], buy: { horse: 0.5 } },
-  mine:    { n: 'Maden Deposu', sell: ['pickaxe', 'gold_pan', 'lantern', 'coffee', 'beans'], buy: { valuable: 0.85 } },
+  mine:    { n: 'Maden Deposu', sell: ['pickaxe', 'gold_pan', 'lantern', 'torch', 'matches', 'coffee', 'beans'], buy: { valuable: 0.85 } },
   docks:   { n: 'Liman Tüccarı', sell: ['fishing_rod', 'bait', 'salted_fish', 'whiskey', 'peaches', 'beans'], buy: { food: 0.8, animal: 0.6 } },
   trapper: { n: 'Tuzakçı', sell: ['coat_fur', 'coat_sheep', 'jerky', 'bait'], ammo: ['arrow'], buy: { animal: 1.15, food: 0.6 } },
   hermit:  { n: 'Münzevi', sell: ['herbal_tonic', 'snake_oil', 'antidote', 'mushroom', 'treasure_map', 'quinine'], buy: { herb: 1.2, collect: 1.0 } },
@@ -1055,7 +1061,7 @@ const SHOPS = {
   brewery: { n: 'İmalathane', sell: ['beer', 'whiskey'], buy: { food: 0.5 } },
   mill:    { n: 'Değirmen', sell: ['bread', 'corn', 'hay'], buy: { food: 0.6 } },
   warehouse:{ n: 'Toptancı', sell: ['beans', 'coffee', 'corn', 'tobacco', 'hay', 'whiskey', 'lantern', 'canteen', 'stakes'], ammo: ['pistol', 'repeater', 'rifle'], buy: { food: 0.45, animal: 0.45, valuable: 0.6, tool: 0.45 } },
-  peddler: { n: 'Seyyar Satıcı', sell: ['snake_oil', 'chocolate', 'whiskey', 'bandage', 'gold_ring', 'necklace', 'cig_card', 'liniment', 'sarsaparilla', 'lockpick'], ammo: ['pistol'], buy: { valuable: 0.7, collect: 0.8, animal: 0.5 } },
+  peddler: { n: 'Seyyar Satıcı', sell: ['snake_oil', 'chocolate', 'whiskey', 'bandage', 'gold_ring', 'necklace', 'matches', 'lighter', 'cig_card', 'liniment', 'sarsaparilla', 'lockpick'], ammo: ['pistol'], buy: { valuable: 0.7, collect: 0.8, animal: 0.5 } },
 };
 /* Herhangi bir dükkanda satılan eşyalar (satış fiyatı sınırı için) */
 const PURCHASABLE = new Set(Object.values(SHOPS).flatMap(S => S.sell || []));
@@ -1755,5 +1761,7 @@ const RECIPES = [
   { id: 'stamina', n: 'Enerji Toniği', need: { ginseng: 1, mint: 1, milkweed: 1 }, out: { stamina_tonic: 1 } },
   { id: 'bandage', n: 'Bandaj Hazırla', need: { yarrow: 1, milkweed: 1 }, out: { bandage: 1 } },
   { id: 'antidote', n: 'Panzehir', need: { snake_skin: 1, sage: 2 }, out: { antidote: 1 } },
+  { id: 'torch', n: 'Meşale Yap', need: { firewood: 1, bandage: 1 }, out: { torch: 2 } },
+  { id: 'molotov', n: 'Molotof Hazırla', need: { whiskey: 1, bandage: 1 }, out: { molotov: 1 } },
   { id: 'arrows', n: 'Ok Yap (x5)', need: { feather: 3 }, outAmmo: { arrow: 5 } },
 ];

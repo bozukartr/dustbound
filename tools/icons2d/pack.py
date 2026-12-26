@@ -6,7 +6,8 @@ import os, argparse, json
 from PIL import Image, ImageFilter
 A = argparse.ArgumentParser(); A.add_argument('dir'); A.add_argument('--root', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')); A.add_argument('--q', type=int, default=76)
 a = A.parse_args()
-WPN = ['fists', 'knife', 'cattleman', 'schofield', 'repeater', 'winchester', 'rifle', 'shotgun', 'bow', 'dynamite', 'lasso']
+WPN = ['fists', 'knife', 'cattleman', 'schofield', 'repeater', 'winchester', 'rifle', 'shotgun', 'bow', 'dynamite', 'lasso', 'torch', 'molotov']
+BOTH = {'dynamite', 'torch', 'molotov'}   # hem çantada hem silah çarkında: geniş çizimi w_<kimlik>
 
 
 def halo(im, r, k):
@@ -20,8 +21,8 @@ def cell(im, w, h, pad):
 
 
 L = sorted(f[:-4] for f in os.listdir(a.dir) if f.endswith('.png'))
-wp = [w for w in WPN if ('w_dynamite' if w == 'dynamite' else w) in L]
-it = [i for i in L if i not in WPN or i == 'dynamite']; it = [i for i in it if i != 'w_dynamite']
+wp = [w for w in WPN if ('w_' + w if w in BOTH else w) in L]
+it = [i for i in L if i not in WPN or i in BOTH]; it = [i for i in it if i[:2] != 'w_']
 out = os.path.join(a.root, 'img', 'icons'); os.makedirs(os.path.join(out, 'b'), exist_ok=True)
 src = lambda i: Image.open(os.path.join(a.dir, i + '.png')).convert('RGBA')
 C, S = 16, 128; rows = -(-len(it) // C); sh = Image.new('RGBA', (C * S, rows * S), (0, 0, 0, 0)); M = {}
@@ -31,7 +32,7 @@ for n, i in enumerate(it):
 sh.save(os.path.join(out, 'esya.webp'), 'WEBP', quality=a.q, method=6, alpha_quality=80)
 WC, WW, WH = 4, 256, 128; wr = -(-len(wp) // WC); ws = Image.new('RGBA', (WC * WW, wr * WH), (0, 0, 0, 0)); W = {}
 for n, i in enumerate(wp):
-    im = src('w_dynamite' if i == 'dynamite' else i); ws.paste(cell(im, WW, WH, 3), (n % WC * WW, n // WC * WH)); W[i] = n
+    im = src('w_' + i if i in BOTH else i); ws.paste(cell(im, WW, WH, 3), (n % WC * WW, n // WC * WH)); W[i] = n
     halo(im, 3, .45).save(os.path.join(out, 'b', 'w_' + i + '.webp'), 'WEBP', quality=a.q, method=6, alpha_quality=80)
 ws.save(os.path.join(out, 'silah.webp'), 'WEBP', quality=a.q, method=6, alpha_quality=80)
 live = {i + '.webp' for i in it} | {'w_' + i + '.webp' for i in wp}
