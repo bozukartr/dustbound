@@ -47,5 +47,18 @@ module.exports = {
       });
       t.ok(r.a.length === 3 && r.b.includes('Kasabalı'), 'hemen kaybolmaz', r); t.ok(!r.c.includes('Kasabalı'), 'ertesi gün kaldırılmış', r); t.ok(!r.d.includes('Yolcu') && r.g === 1 && r.d.includes('Issız'), 'yol kıyısı', r);
     });
+    await t.step('etkileşim: bir günlüğün eti, çürüyenin postu yok; kemik omza alınmaz, boynuz durur; ne zamandır yattığı okunur', async () => {
+      const r = await p.evaluate(() => {
+        const P = G.player, o = {}; go(A[0], A[1]); for (const e of G.ents) if (e.kind !== 'horse') e.remove = true; G.rem.length = 0; up(1); P.carry = null;
+        const an = (rot, d = 0) => { for (const e of G.ents) if (e.dead) e.remove = true; G.ents = G.ents.filter(e => !e.remove); const e = new Animal(P.x + 12, P.y, 'deer'); e.male = true; e.dead = true; e.hp = 0; e.state = 'dead'; e.rot = rot; e.rotC = G.clock; e.rd = G.clock - d * 1440; G.addEnt(e); return e; };
+        const acts = (e) => { let L = null; const lab = []; G.carryableActions(e, (x, y, l, a, w, lift) => { L = a.map(q => q.n).concat(lift ? [lift.n] : []); lab.push(l); }, 0); return [lab[0], L]; }; const inv = (k) => P.inv[k] || 0;
+        let e = an(0.1); o.fresh = acts(e); let m = inv('raw_game'), h = inv('deer_hide'); G.skin(e); o.f = [inv('raw_game') > m, inv('deer_hide') > h || !!P.carry]; P.carry = null;
+        e = an(1, 1); o.old = acts(e); m = inv('raw_game'); h = inv('deer_hide'); G.skin(e); o.o = [inv('raw_game') > m, inv('deer_hide') > h || !!P.carry]; P.carry = null;
+        e = an(2.2, 3); o.rot = acts(e); o.tell = G.remTell(e); e = an(9, 12); o.bone = acts(e); const a0 = inv('antler'); let boy; G.carryableActions(e, (x, y, l, a) => { boy = a[0]; }, 0); boy.fn(); o.ant = [inv('antler') - a0, acts(e)[1]]; e.remove = true;
+        const n = mk(P.x + 12, P.y, { name: 'Biri' }); n.dead = true; n.hp = 0; n.state = 'dead'; n.looted = true; n.rot = 2; n.rotC = G.clock; n.rd = G.clock; o.n2 = acts(n); n.rot = 9; o.n4 = acts(n); n.rot = 2; P.clean = 90; G.pickUp(n); const S = JSON.parse(JSON.stringify(G.serCarry(n))); o.car = [P.clean < 70, S.rot === 2, G.rotStage(G.deserCarry(S))]; P.carry = null; P.lift = null; return o;
+      });
+      t.ok(r.fresh[1].includes('Derisini Yüz') && r.fresh[1].includes('Omzuna Al') && r.f[0] && r.f[1], 'taze', r); t.ok(r.old[1].includes('Derisini Yüz') && !r.o[0] && r.o[1], 'bir günlük', r); t.eq(r.rot[1], ['İncele']); t.ok(/3 gündür/.test(r.tell) && /Çürümüş/.test(r.tell), 'süre', r.tell);
+      t.eq(r.bone[1], ['Boynuzunu Al', 'İncele']); t.eq(r.ant, [1, ['İncele']]); t.ok(r.n2[1].includes('Omzuna Al') && !r.n4[1].includes('Omzuna Al') && /kemikleri/.test(r.n4[0]), 'insan', r); t.eq(r.car, [true, true, 2]);
+    });
   },
 };

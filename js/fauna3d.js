@@ -806,6 +806,7 @@
     return {1: [up, 0, 0], 2: [-up, 0, 0], 3: [tip, 0, 0], 4: [-tip, 0, 0]};
   }
   Object.assign(D3, {
+    FAUNA: {forms, antlers, kit},   // js/bones3d.js
     animalWaterline,
     animalDims,
     animalSkel,

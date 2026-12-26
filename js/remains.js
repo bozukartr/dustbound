@@ -22,7 +22,7 @@ const REM = {
     animal: ['ang', 'skinned', 'male', 'look', 'clean', 'legend'],
     horse: ['ang', 'saddle', 'owner'],
   },
-  BODY: ['rot', 'rotC', 'rd', 'road', 'eaten'],
+  BODY: ['rot', 'rotC', 'rd', 'road', 'eaten', 'bl'],
 };
 const RemainSystems = {
   /* Kalıntı sayılan beden. Kendi düzeni olanlar dışarıda: ödül hedefi, hikâyenin insanı, mezardaki, taşınan, derisi yüzülmemiş efsane */
@@ -45,6 +45,23 @@ const RemainSystems = {
   rotStage(o) { const q = o.rot || 0; let s = 0; while (s < 4 && q >= REM.STAGE[s]) s++; return s; },
   rotEnd(o) { const d = (o.k || o.kind) === 'animal' ? ANIMALS[o.type] : null; return d && d.len < 8 ? REM.SMALL : REM.BONES; },
 
+  // taşınan bedenin yaşı da saklanır (js/carry.js serCarry): süre omuzda ve arabada da işler
+  remMark(e, to = {}) { for (const q of ['rot', 'rotC', 'rd', 'bl']) if (e[q] !== undefined) to[q] = e[q]; return to; },
+  remName(e) {
+    const s = this.rotStage(e), n = e.kind === 'animal' ? e.def.n : e.name || Tr('At');
+    if (e.kind === 'npc') return s > 2 ? Tr`${n} · kemikleri` : n; return s > 2 ? Tr`${n} İskeleti` : s === 2 ? Tr`${n} Leşi · çürümüş` : n + Tr(' Leşi');
+  },
+  /* çürümüş beden ve kemik: ne zamandır yattığı okunur; geyiğin boynuzu yıllarca durur */
+  remActs(e) {
+    const acts = [], s = this.rotStage(e), d = e.def, x = d && d.extra; if (e.kind === 'animal' && s > 2 && x && e.male && !e.eaten) acts.push({ n: Tr('Boynuzunu Al'), hold: 0.8, kneel: 'work', fn: () => { e.eaten = 1; this.player.addItem(x[0], 1); } });
+    acts.push({ n: Tr('İncele'), kneel: 'look', hold: 0.6, fn: () => UI.feed(this.remTell(e)) }); return acts;
+  },
+  remTell(e) {
+    const d = Math.floor((this.clock - (e.rd === undefined ? this.clock : e.rd)) / 1440), s = this.rotStage(e);
+    const a = d < 1 ? Tr('Bugün ölmüş.') : d === 1 ? Tr('Dünden beri burada yatıyor.') : Tr`${d} gündür burada yatıyor.`;
+    return a + ' ' + (s > 3 ? Tr('Geriye kemikleri kalmış.') : s === 3 ? Tr('Kemikleri görünüyor.') : s === 2 ? e.kind === 'npc' ? Tr('Çürümeye başlamış.') : Tr('Çürümüş. Ne postu ne eti işe yarar.') : '');
+  },
+
   /* ---------------- kayda çevirme ---------------- */
   remPack(e) {
     const b = { k: e.kind, x: Math.round(e.x * 10) / 10, y: Math.round(e.y * 10) / 10 }, take = (L) => { for (const q of L) if (e[q] !== undefined && e[q] !== null && e[q] !== false) b[q] = e[q]; };
@@ -65,12 +82,20 @@ const RemainSystems = {
     return e;
   },
 
+  /* Klasik ve Melez çizimde kemikler */
+  remDraw2(ctx, e) {
+    const L = e.kind === 'npc' ? 11 : Math.max(4, (e.def ? e.def.len : 18) * 0.5), W = L * 0.36; ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.ang || 0); ctx.strokeStyle = '#d8ccab'; ctx.fillStyle = '#e4d9bb'; ctx.lineWidth = 0.9; ctx.beginPath();
+    ctx.moveTo(-L * 0.8, 0); ctx.lineTo(L * 0.7, 0); for (let i = 0; i < 5; i++) { const x = -L * 0.2 + i * L * 0.17; ctx.moveTo(x, -W * 0.7); ctx.lineTo(x + 1, W * 0.7); } for (const s of [-1, 1]) { ctx.moveTo(-L * 0.7, 0); ctx.lineTo(-L * 1.25, s * W); ctx.moveTo(L * 0.55, 0); ctx.lineTo(L * 0.3, s * W * 1.5); } ctx.stroke();
+    ctx.beginPath(); ctx.arc(L * 0.95, 0, Math.max(1.4, L * 0.17), 0, TAU); ctx.fill(); ctx.restore();
+  },
+
   /* ---------------- dünya işleyişi: saniyede bir (systems.js spawnTick) ---------------- */
   remTick() {
     const P = this.player, L = this.rem || (this.rem = []), F2 = REM.FAR * REM.FAR, N2 = REM.NEAR * REM.NEAR;
     for (const e of this.ents) {
       if (!e.dead || e.remove || !this.remCan(e)) continue;
-      this.rotStep(e); const d2 = dist2(e.x, e.y, P.x, P.y);
+      this.rotStep(e); if (e.bl === undefined) e.bl = /drown|poison|fist|choke|strangle|fire|burn|cold|starve/.test(e._how || '') ? 0 : 1;   // kan izi
+      const d2 = dist2(e.x, e.y, P.x, P.y);
       if (d2 > F2) { const r = this.remPack(e); r.road = this.remRoad(e.x, e.y); L.push(r); e.remove = true; }
       else if (d2 > 200 * 200 && !this.onScreen(e.x, e.y, 60) && (e.rot > this.rotEnd(e) || this.remTaken(e))) e.remove = true;
     }

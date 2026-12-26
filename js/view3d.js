@@ -273,7 +273,7 @@
      (70 ms'lik takılma); şimdi birkaç kareye yayılır. Oyuncunun kendi ağı hiç bekletilmez */
   // yarım çözünürlükte (telefon) dünya birimi ekranda bir piksel: canlının ve taşıtın ağı da sadedir (adının sonunda ~; elde
   // taşınan alet ve silahınki değişmez, zaten hafiftir). Sinematik hep ayrıntılısını kurar
-  const LIVING = /^(live|h|horse|an|car|train|hat)\|/;
+  const LIVING = /^(live|h|horse|an|bones|car|train|hat)\|/;
   const simple = () => !!G.settings.hyRes && !S.hi && !(D3.film && D3.film.on);
   function meshFor(key, make, lazy) {
     const lod = simple() && LIVING.test(key) ? 2 : 0;
@@ -358,9 +358,17 @@
       return { X: roof ? rx + rd / 2 : X, Z: small ? -2.5 : 0, y: roof ? B.ry : y, q: small ? 0 : 1 };
     });
   }
+  // kan ve çürüme lekesi: ölünce birkaç saniyede yayılır, sonra koyulaşır, kurak yerde erken solar
+  function bodyStain(K, e, wx, wy, X, h, Z, st, r) {
+    if (e.bl === 0 && st < 2 || G.world.waterDepth(wx, wy) > 1 || G.world.indoorPx(wx, wy) && st > 1) return;
+    const k = st ? 1 : 0.35 + 0.65 * Math.min(1, (e.deadT || 0) / 7), s = r * k, B = K.bones();
+    B.set(M4.mul(M4.mul(M4.translate(X, h + 0.22, Z), groundTilt(wx, wy)), M4.mul(M4.rotY((e.id || 0) * 1.3), M4.scale(s, 1, s))), 0); K.next();
+    K.out.push({ mesh: meshFor('stain|' + st + '|' + (e.id || 0) % 4, () => D3.bodyStain(st, (e.id || 0) % 4)), bones: B });
+  }
   function animalMesh(a, lazy = false) {
-    const d = a.def || ANIMALS[a.type] || ANIMALS.wolf;
-    const col = a.skinned ? '#9a3a2a' : d.col;
+    const d = a.def || ANIMALS[a.type] || ANIMALS.wolf, st = a.dead && a.rot ? G.rotStage(a) : 0;
+    if (st >= 3) { const male = a.male !== false, k0 = 'bones|' + a.type + '|' + male + '|' + st + '|' + d.len + '|' + d.col + (a.skinned ? 's' : ''); let sk = S.skels.get(k0); if (!sk) S.skels.set(k0, sk = animalSkel(d, a.type)); return { mesh: meshFor(k0, () => D3.carcassBones(d, a.type, male, a.skinned ? 4 : st, sk), lazy), sk, d }; }
+    const col = st ? D3.rotHide(a.skinned ? '#9a3a2a' : d.col, st) : a.skinned ? '#9a3a2a' : d.col;
     const male = (d.antler || a.type === 'pronghorn' || a.type === 'cow') ? a.male !== false : true;
     const key = 'an|' + a.type + '|' + col + '|' + d.col2 + '|' + d.len + '|' + d.wid + '|' + male + '|' + (a.legend || '');
     let sk = S.skels.get(key);
@@ -380,7 +388,7 @@
   function loadModel(it, style, f) {
     if (it.kind === 'crate') return { mesh: meshFor('goods|' + it.g, () => { const m = new Mesh(1500); P3.goods(m, it.g); return m; }) };
     if (it.kind === 'pelt') return { mesh: meshFor('pelt|' + it.col + '|' + (it.big ? 1 : 0), () => { const m = new Mesh(800); P3.peltRoll(m, it.col, it.big); return m; }) };
-    if (it.kind === 'npc') { const L = humanLook(it.look || {}, {}); return { mesh: meshFor('h|' + JSON.stringify(L), () => buildHuman(L)), sk: HUMAN_SK, pose: style === 'lie' ? POSE.lie() : POSE.slung(f) }; }
+    if (it.kind === 'npc') { const L = humanLook(it.look || {}, {}), rs = it.dead && it.rot ? Math.min(2, G.rotStage(it)) : 0; if (rs) L.rot = rs; return { mesh: meshFor('h|' + JSON.stringify(L), () => buildHuman(L)), sk: HUMAN_SK, pose: style === 'lie' ? POSE.lie() : POSE.slung(f) }; }
     const am = animalMesh(it);
     return { mesh: am.mesh, sk: am.sk, pose: style === 'hang' ? hangRig(am.d).pose : {} };
   }
@@ -1210,11 +1218,13 @@
         if (gun && P.W.kind === 'pistol') L.gun = false;
         const fishing = c.e === P && st.hold === 'rod' && g.fishing;
         if (fishing) L.rod = false; // dynamic rod replaces the rigid NPC prop
+        const rotS = c.e && c.e.dead && c.e.rot && c.e !== P ? g.rotStage(c.e) : 0; if (rotS) L.rot = rotS;   // js/remains.js
         const key = liveKey(c.e, L);
         const mesh = meshFor(key, () => buildHuman(L, true), c.e !== P);
         if (!mesh || (c.e && c.e !== P && skipH.has(c.e))) continue;
         const ph = ((c.e && c.e.id) || 0) * 1.7;
         const actor = c.e;
+        if (actor && actor.dead && actor !== P && !actor.gr && !actor.held) bodyStain(K, actor, wx, wy, X, fh, Z, rotS, 7.5);
         if (actor && actor.gr && (actor.gr.lay > 0 || actor.gr.hb) && !actor.held && (actor.gr.body === actor || actor.remove)) { graveBody(K, actor, mesh, fh, X, Z, scl); continue; }   // sürükleniyor ya da mezarda
         const digs = actor && actor.bury && actor.bury.w >= 1 ? actor.bury : null;
         const hands = digs && (hauling(digs) || digs.ph === 'go' || digs.ph === 'back');   // kürek elinde değil
@@ -1577,7 +1587,9 @@
       } else if (c.k === 'horse') {
         const st = c.st, L = c.look || {};
         const HL = { col: L.col || '#7a5434', mane: L.mane || '#1a1410', blaze: !!L.blaze, saddle: !!st.saddle, bags: !!st.bags, blanket: L.blanket || L.rug || '#8a2a20' };
-        const mesh = meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL), !!c.e && c.e !== P.riding && c.e !== g.horse);
+        const hs = st.dead && c.e && c.e.rot && c.e !== g.horse ? g.rotStage(c.e) : 0; if (hs) { HL.col = D3.rotHide(HL.col, Math.min(2, hs)); if (hs >= 2) HL.bags = false; }
+        if (st.dead && c.e && !c.e.held && c.e !== g.horse) bodyStain(K, c.e, wx, wy, X, terrainZ, Z, hs, 11);
+        const mesh = hs >= 3 ? meshFor('bones|horse|' + hs + L.col, () => D3.carcassBones(ANIMALS.whorse, 'whorse', true, hs, HORSE_SK, L.col || '#7a5434')) : meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL), !!c.e && c.e !== P.riding && c.e !== g.horse);
         if (!mesh) { skipH.add(c.e); continue; }
         const ph = ((c.e && c.e.id) || 0) * 2.3;
         let pose, root, horseMotion, tilt = null;
@@ -1617,8 +1629,9 @@
         if (!a.dead && !a.bound) ang = m.ang;
         if (d.shape === 'horse') {
           // yabani at: at modeli, eyersiz
-          const HL = { col: a.skinned ? '#9a3a2a' : a.look?.col || d.col, mane: d.col2 || '#2a1c14', blaze: false, saddle: false, bags: false, blanket: '#8a2a20' };
-          const mesh = meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL), true);
+          const hs = a.dead && a.rot ? g.rotStage(a) : 0, hc = a.skinned ? '#9a3a2a' : a.look?.col || d.col; if (a.dead && !a.held) bodyStain(K, a, wx, wy, X, terrainZ, Z, hs, 11);
+          const HL = { col: hs ? D3.rotHide(hc, Math.min(2, hs)) : hc, mane: d.col2 || '#2a1c14', blaze: false, saddle: false, bags: false, blanket: '#8a2a20' };
+          const mesh = hs >= 3 ? meshFor('bones|horse|' + hs + hc, () => D3.carcassBones(d, a.type, true, hs, HORSE_SK, hc)) : meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL), true);
           if (!mesh) continue;
           const tip = Phys.topple(a, true), ta = tip ? tip.a : Math.PI / 2, tk = Math.sin(ta);
           const pose = tip ? fallenPose(tip) : animalPose(a, t, swim, m, HORSE_SK);
@@ -1630,7 +1643,7 @@
         }
         const { mesh, sk } = animalMesh(a, !a.dead && !a.bound && a.state !== 'lassoed');
         if (!mesh) continue;
-        if (!a.dead) D3.trackAnimal(m, a, sk, wx, wy, t);
+        if (!a.dead) D3.trackAnimal(m, a, sk, wx, wy, t); else if (!a.held) bodyStain(K, a, wx, wy, X, terrainZ, Z, a.rot ? g.rotStage(a) : 0, Math.max(2.4, d.len * 0.5));
         const tip = a.type !== 'snake' && d.shape !== 'bird' ? Phys.topple(a, d.len > 14) : null;
         let root;
         if (a.dead && a.type !== 'snake') {

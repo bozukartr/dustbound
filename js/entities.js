@@ -1770,6 +1770,7 @@ class Animal extends Ent {
     this.phase += dt * (2 + this.spd * 0.18);
   }
   draw(ctx) {
+    if (this.dead && this.rot > 3 && !G._capture3D && G.rotStage(this) > 2) { G.remDraw2(ctx, this); return; }   // kemik (js/remains.js)
     Spr.animal(ctx, this);
     // boynundaki ilmek, bağlıysa arka bacaklarında da ip: 2B'de enine şerit; 3B'de kemiğe bağlı model (js/view3d.js)
     if (this.bound && !this.dead && !(typeof D3 !== 'undefined' && D3.on3D && D3.on3D())) Rope.neck2D(ctx, this);
@@ -2299,6 +2300,7 @@ class NPC extends Ent {
       Spr.human(ctx, this.x + fx, this.y + fy, this.ang + fa, this.look, { riding: true, mount: this, aim: !rl && this.hostile && (this.isLaw || !!this.aggro), wk: this.weapon ? WEAPONS[this.weapon].kind : null, reload: rl });
       return;
     }
+    if (this.dead && this.rot > 3 && !G._capture3D && G.rotStage(this) > 2) { G.remDraw2(ctx, this); return; }
     if (this.low && !this.dead && !this.bound) { Spr.human(ctx, this.x, this.y, this.ang, this.look, LowPose.st(this)); return; }   // dua, zar, kilit, arama (js/lowpose.js)
     if (this.feud?.st === 'loot' && this.feud.searchT && !this.dead && !this.bound) {
       Spr.human(ctx, this.x, this.y, this.ang, this.look, GroundMotion.search(this));

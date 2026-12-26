@@ -589,6 +589,7 @@
     for (const sd of [-1, 1]) { const A = sd < 0 ? 4 : 6, G_ = sd < 0 ? 8 : 10, n = small ? 8 : 11; for (const y of [10.7, 11.95]) band(CON_ARM, A + 1, y, 0.62, sd, n); for (const y of [13.6, 14.9, 16.15]) band(CON_ARM, A, y, 0.62, sd, n); for (const y of [3.5, 4.5]) band(CON_LEG, G_ + 1, y, 0.5, sd, n); for (const y of [5.75, 6.95, 8.15]) band(CON_LEG, G_, y, 0.6, sd, n); }
   }
   function buildHuman(L, ankles = false) {
+    if (L.rot >= 3) return D3.boneMan(L, L.rot); if (L.rot) L = D3.rotLook(L);   // çürüyen beden, iskelet (js/bones3d.js)
     const m = new Mesh(6000);
     const skin = C(L.skin), coat = C(L.coat), pants = C(L.pants), shirt = C(L.shirt), hair = C(L.hair || '#3a2618');
     const style = L.outfit || 'jacket';
@@ -693,6 +694,7 @@
       m.cyl(-0.1, 24.6, 0, 2.5, 0.75, band, { seg: 14, r2: 2.42, top: false });
     }
   }
+  D3.hatOf = hatOf;
   D3.hatMesh = (hat, col) => {
     const m = new Mesh(1600);
     m.push(M4.translate(0.1, -24.6, 0));

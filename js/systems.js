@@ -3103,8 +3103,8 @@ const GameSystems = {
   },
   skin(a) {
     if (a.legend && LEGENDS[a.legend]) { this.legendSkin(a); return; }   // efsanevi av: eşsiz post ve ganimet (js/legends.js); hikâyenin Yaşlı Kral'ı sıradan ayı postu verir
-    const P = this.player, d = a.def;
-    a.skinned = true;
+    const P = this.player, d = a.def, old = this.rotStage(a) > 0;   // bir gün beklemiş: eti yenmez, postu sıradan
+    a.skinned = true; if (old) { a.clean = false; UI.feed(Tr('Eti bozulmuş. Yalnız postunu aldın.'), 'warn'); }
     const lvl = this.skill('hunting');
     if (d.pelt) {
       let n = d.pelt[1];
@@ -3117,7 +3117,7 @@ const GameSystems = {
         else this.placeDown(pe, a.x + rnd(-6, 6), a.y + rnd(-6, 6));
       } else P.addItem(d.pelt[0], n);
     }
-    if (d.meat) {
+    if (d.meat && !old) {
       let n = d.meat[1] + (this.hasPerk('hunt1') && chance(0.5) ? 1 : 0);
       P.addItem(d.meat[0], n);
     }
