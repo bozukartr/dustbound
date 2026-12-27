@@ -2125,14 +2125,42 @@ body.touch.wheel-hold #wheel { pointer-events: none; }
 .btn.tch.stk { width: 26px; padding: 0; border-radius: 50%; }
 .btn.tch.stk i { width: 10px; height: 10px; border-radius: 50%; background: #e6c27a; }
 body.touch .modal .btn.tch[data-act], body.touch #map-hint .btn.tch[data-act] { min-width: 34px; height: 34px; border-radius: 17px; font-size: 15px; }
-/* yön uyarısı: dokunmatik cihaz dik tutulunca */
-#rotate { display: none; position: fixed; inset: 0; z-index: 90; background: radial-gradient(ellipse at 50% 45%, #2a1c12, #0a0604 80%); align-items: center; justify-content: center; text-align: center; color: #efe6d2; }
-#rotate .rt-in { padding: 24px; max-width: 320px; }
-#rotate .rt-ph { width: 92px; height: 92px; animation: rtTurn 2.4s ease-in-out infinite; }
-#rotate .rt-t { font-family: var(--sc); font-size: 22px; letter-spacing: 1.5px; color: #f6ecd4; margin-top: 14px; }
-#rotate .rt-s { font-size: 15px; color: #c2b69f; margin-top: 8px; }
-@keyframes rtTurn { 0%, 20% { transform: rotate(0); } 50%, 75% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
-@media (orientation: portrait) { body.touchdev #rotate { display: flex; } }
+/* yön uyarısı: dokunmatik cihaz dik tutulunca (js/turnhint.js). --l telefonun uzun kenarı. Telefon ve içindeki manzara aynı anda
+   aynı açıyla ters yönlere döner: ufuk hep düz kalır */
+#rotate { --l: min(72vw, 44vh, 430px); --rt-d: 6.4s; display: none; opacity: 0; pointer-events: none; position: fixed; inset: 0; z-index: 90; align-items: center; justify-content: center; text-align: center;
+  background: var(--film), radial-gradient(circle at 50% 42%, #3a2415, #1a100a 48%, #080504 86%); transition: opacity 0.4s, display 0.4s allow-discrete; }
+@media (orientation: portrait) { body.touchdev #rotate { display: flex; opacity: 1; pointer-events: auto; } }
+#rotate .rt-art { position: relative; width: calc(var(--l) * 1.24); height: calc(var(--l) * 1.24); margin: 0 auto; animation: rtIn 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+#rotate .rt-ring { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; overflow: visible; }
+#rotate .rt-arc { stroke-dasharray: 100 200; animation: rtArc var(--rt-d) infinite; }
+#rotate .rt-tip { animation: rtTip var(--rt-d) infinite; }
+#rotate .rt-p { position: absolute; left: 50%; top: 50%; width: calc(var(--l) * 0.5); height: var(--l); margin: calc(var(--l) * -0.5) 0 0 calc(var(--l) * -0.25); border-radius: calc(var(--l) * 0.075); padding: calc(var(--l) * 0.036);
+  background: radial-gradient(circle at 50% 50%, #3d2516, #24150c 75%); border: 2.5px solid #c9a45c; box-shadow: inset 0 0 0 1.5px #120a06, inset 0 0 10px rgba(0, 0, 0, 0.7), 0 0 34px rgba(0, 0, 0, 0.75); will-change: transform; animation: rtTurn var(--rt-d) infinite; }
+#rotate .rt-ear { position: absolute; left: 50%; top: calc(var(--l) * 0.014); width: 22%; height: 3px; margin-left: -11%; border-radius: 2px; background: #c9a45c; opacity: 0.8; }
+#rotate .rt-nail { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe9b4, #a57c3a 70%); }
+#rotate .rt-nail:nth-of-type(2) { left: 7px; top: 7px; } #rotate .rt-nail:nth-of-type(3) { right: 7px; top: 7px; } #rotate .rt-nail:nth-of-type(4) { left: 7px; bottom: 7px; } #rotate .rt-nail:nth-of-type(5) { right: 7px; bottom: 7px; }
+#rotate .rt-glass { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: calc(var(--l) * 0.045); background: #100b09; box-shadow: 0 0 0 1px #c9a45c88; }
+#rotate .rt-w { position: absolute; left: 50%; top: 50%; width: var(--l); height: var(--l); margin: calc(var(--l) * -0.5) 0 0 calc(var(--l) * -0.5); overflow: hidden; will-change: transform; animation: rtLevel var(--rt-d) infinite; }
+#rotate .rt-l { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+#rotate .rt-m { width: 200%; will-change: transform; animation: rtPass 30s linear infinite; }
+#rotate .rt-near { animation-duration: 17s; } #rotate .rt-line { animation-duration: 6.5s; } #rotate .rt-land { animation-duration: 3.4s; }
+#rotate .rt-r { position: absolute; left: 32%; top: 34.5%; width: 34%; aspect-ratio: 884 / 838; overflow: hidden; }
+#rotate .rt-run { display: block; width: 1000%; height: 100%; will-change: transform; animation: rtRun 0.46s steps(10) infinite; }
+#rotate .rt-dust { position: absolute; left: 36%; top: 61%; }
+#rotate .rt-dust i { position: absolute; width: calc(var(--l) * 0.09); height: calc(var(--l) * 0.09); margin: calc(var(--l) * -0.045); border-radius: 50%; background: radial-gradient(circle, rgba(244, 184, 116, 0.62), rgba(214, 140, 80, 0) 68%); opacity: 0; will-change: transform; animation: rtDust 1.15s ease-out infinite; }
+#rotate .rt-dust i:nth-child(2) { animation-delay: 0.23s; } #rotate .rt-dust i:nth-child(3) { animation-delay: 0.46s; } #rotate .rt-dust i:nth-child(4) { animation-delay: 0.69s; } #rotate .rt-dust i:nth-child(5) { animation-delay: 0.92s; }
+#rotate .rt-t { font-family: var(--sc); font-size: clamp(20px, 6vw, 30px); letter-spacing: 1.5px; color: #f6ecd4; padding: 34px 20px 0; background: var(--rule) center 14px no-repeat; text-shadow: 0 2px 8px #000; }
+@keyframes rtIn { from { opacity: 0; transform: scale(0.94); } }
+@keyframes rtTurn { 0%, 12% { transform: rotate(0); animation-timing-function: ease-out; } 16% { transform: rotate(5deg); animation-timing-function: cubic-bezier(0.6, 0, 0.3, 1); } 29% { transform: rotate(-95deg); animation-timing-function: ease-in-out; } 33% { transform: rotate(-88.4deg); animation-timing-function: ease-in-out; }
+  37%, 84% { transform: rotate(-90deg); animation-timing-function: cubic-bezier(0.6, 0, 0.3, 1); } 96% { transform: rotate(1.5deg); animation-timing-function: ease-in-out; } 100% { transform: rotate(0); } }
+@keyframes rtLevel { 0%, 12% { transform: rotate(0) scale(1.34); animation-timing-function: ease-out; } 16% { transform: rotate(-5deg) scale(1.34); animation-timing-function: cubic-bezier(0.6, 0, 0.3, 1); } 29% { transform: rotate(95deg) scale(1.02); animation-timing-function: ease-in-out; } 33% { transform: rotate(88.4deg) scale(1); animation-timing-function: ease-in-out; }
+  37%, 84% { transform: rotate(90deg) scale(1); animation-timing-function: cubic-bezier(0.6, 0, 0.3, 1); } 96% { transform: rotate(-1.5deg) scale(1.34); animation-timing-function: ease-in-out; } 100% { transform: rotate(0) scale(1.34); } }
+@keyframes rtArc { 0%, 14% { stroke-dashoffset: 100; opacity: 0; animation-timing-function: cubic-bezier(0.6, 0, 0.3, 1); } 15% { opacity: 1; } 29%, 78% { stroke-dashoffset: 0; opacity: 1; } 86%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes rtTip { 0%, 26% { opacity: 0; } 30%, 78% { opacity: 1; } 86%, 100% { opacity: 0; } }
+@keyframes rtPass { to { transform: translateX(-50%); } }
+@keyframes rtRun { to { transform: translateX(-100%); } }
+@keyframes rtDust { 0% { opacity: 0; transform: translate(0, 0) scale(0.3); } 18% { opacity: 1; } 100% { opacity: 0; transform: translate(-190%, -45%) scale(1.7); } }
+@media (prefers-reduced-motion: reduce) { #rotate *, #rotate .rt-dust i { animation: none; } #rotate .rt-p { transform: rotate(-90deg); } #rotate .rt-w { transform: rotate(90deg); } }
 /* Kısa ekran (yatay telefon, küçük pencere): ana menüde başlık tek satıra iner, plaka alçalır; harita sığar */
 @media (max-height: 560px) {
   .mm-inner { padding: 1em 5vw 0.8em; }
