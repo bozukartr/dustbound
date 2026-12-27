@@ -1410,11 +1410,12 @@ class World {
   }
   /* Harita resminin bir parçasını yeniden çiz (karo dikdörtgeni); yakın harita parçaları da yenilenir */
   mapPatch(tx0, ty0, tw, th) {
-    if (this._mapD) for (let ty = Math.floor(ty0 / MAPT); ty * MAPT < ty0 + th; ty++) for (let tx = Math.floor(tx0 / MAPT); tx * MAPT < tx0 + tw; tx++) { this._mapD.tiles.delete(ty * 64 + tx); this._mapD.jobs.delete(ty * 64 + tx); }
+    if (this._mapD) for (let ty = Math.floor(ty0 / MAPT); ty * MAPT < ty0 + th; ty++) for (let tx = Math.floor(tx0 / MAPT); tx * MAPT < tx0 + tw; tx++) for (const k of [ty * 64 + tx, ty * 64 + tx + 4096]) { this._mapD.tiles.delete(k); this._mapD.jobs.delete(k); }
     if (!this.mapCanvas || tw <= 0 || th <= 0) return;
-    const job = this.mapRegion(tx0, ty0, tw, th, 1);
+    const ax = Math.max(0, tx0 & ~1), ay = Math.max(0, ty0 & ~1), bx = Math.min(WW, (tx0 + tw + 1) & ~1), by = Math.min(WH, (ty0 + th + 1) & ~1); if (bx <= ax || by <= ay) return;   // yarım boy resim için çift karolar
+    const job = this.mapJob(ax, ay, bx - ax, by - ay);
     let r; do r = job.next(); while (!r.done);
-    this.mapPut(r.value, tx0, ty0);
+    this.mapPut(r.value, ax, ay);
   }
   /* İç mekân yerleşimi: yerel karo koordinatları (0,0 sol üst; üst sıra arka duvar). Otelin kendi iki katlı planı
      vardır; diğer binalar INT_PLANS haritasından döşenir (zengin şehirde rich planı) */
@@ -2988,7 +2989,9 @@ class World {
   /* async: hepsi birden çizilmez (telefonda 3-4 saniye tutar). İlk açılışta kaba bir taslak konur; asıl resim MAPT karoluk
      bölgeler hâlinde oyun ya da harita ekranı sürerken gelir (mapFill, bakılan yere en yakın bölge önce). Mevsim değişince ya da
      yeni yapı kurulunca da aynı yol: bölgesi gelene kadar eski resim görünür.
-     mapK: karo başına piksel. Telefonda yarım: 37 MB yerine 9 MB; yakından bakınca zaten mapTile parçaları çizilir */
+     mapK: karo başına piksel. Telefonda yarım: 37 MB yerine 9 MB; yakından bakınca zaten mapTile parçaları çizilir.
+     Bölgeler tuvale yalnız putImageData ile, kendi yerlerine yazılır: ortak bir ara tuval kullanılmaz. Safari aynı ara tuvale art
+     arda konan resimleri karıştırıp son bölgeyi hepsinin yerine basıyordu (uzaklaşınca Harlow'un yerinde komşu arazi görünüyordu) */
   buildMapImage(async) {
     this._mapD = null;   // yakın parçalar yeni duruma (mevsim, yeni yapı) göre yeniden çizilir
     if (!async) {
@@ -3001,22 +3004,32 @@ class World {
     const left = new Set(); for (let y = 0; y * MAPT < WH; y++) for (let x = 0; x * MAPT < WW; x++) left.add(y * 64 + x);
     this._mapQ = { left, gen: null, k: 0, fresh: first || !!(this._mapQ && this._mapQ.fresh) };
   }
-  /* Kaba taslak: sekiz karoda bir örnek, yumuşatılarak büyütülür (birkaç ms) */
+  /* Kaba taslak: dört karoda bir örnek, yumuşatılarak büyütülür. Renkler asıl resmin ortalamasıdır (orman noktaları, eş yükselti
+     çizgileri): asıl resim gelince yalnız ayrıntı eklenir, renk değişmez */
   mapDraft() {
-    const S = 8, w = WW / S, h = WH / S, img = new ImageData(w, h), d = img.data, MC = World.MAPC || (World.MAPC = TINFO.map(t => hexToRgb(t.map))), E = this.elev;
+    const S = 4, w = WW / S, h = WH / S, img = new ImageData(w, h), d = img.data, MC = World.MAPC || (World.MAPC = TINFO.map(t => hexToRgb(t.map))), E = this.elev;
     for (let y = 0, q = 0; y < h; y++) for (let x = 0; x < w; x++, q += 4) {
-      const i = (y * S + 4) * WW + x * S + 4, t = this.surfaceTile(i), c = MC[t], road = t === T.TOWN || t === T.ROAD || t === T.BRIDGE || t === T.PLANK || isStoneT(t);
-      let r = road ? 196 : c[0], g = road ? 172 : c[1], b = road ? 132 : c[2]; const wt = isWaterT(t); if (wt) { r -= 26; g -= 14; b -= 5; } const sh = wt ? 0 : clamp(-((E[i + 2] - E[i - 2]) + (E[i + 2 * WW] - E[i - 2 * WW])), -40, 26);
+      const i = (y * S + 2) * WW + x * S + 2, t = this.surfaceTile(i), c = MC[t], road = t === T.TOWN || t === T.ROAD || t === T.BRIDGE || t === T.PLANK || isStoneT(t);
+      let r = road ? 196 : c[0], g = road ? 172 : c[1], b = road ? 132 : c[2]; const wt = isWaterT(t); if (wt) { r -= 26; g -= 14; b -= 5; }
+      else if (t === T.FOREST || t === T.SWAMP) { r -= 15; g -= 12; b -= 13; }
+      const dx = E[i + 1] - E[i - 1], dy = E[i + WW] - E[i - WW], sh = wt ? 0 : clamp(-(dx + dy) * 2.2, -46, 30) - Math.min(14, (Math.abs(dx) + Math.abs(dy)) * 2);
       if (this.season === 3 && SNOWABLE[t] && this.snowAmt(i, 0) > 0.25) { r = 238; g = 236; b = 230; }
       d[q] = (r + sh) * 0.94 + 18; d[q + 1] = (g + sh) * 0.92 + 12; d[q + 2] = (b + sh * 0.8) * 0.86 + 4; d[q + 3] = 255;
     }
     const c = makeCanvas(w, h), m = this.mapCanvas, x = m.getContext('2d'); c.getContext('2d').putImageData(img, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(c, 0, 0, m.width, m.height);
+    x.getImageData(0, 0, 1, 1);   // taslak hemen çizilsin: Safari bekleyen çizimi sonra gelen bölgelerin üstüne basmasın
   }
-  /* Çizilmiş bölgeyi genel resme koyar (telefonda yarım boyda) */
-  mapPut(img, tx, ty) {
-    const x = this.mapCanvas.getContext('2d'), k = this.mapK; if (k === 1) { x.putImageData(img, tx, ty); return; }
-    const c = World.MPUT || (World.MPUT = makeCanvas(MAPT, MAPT)); if (c.width !== img.width || c.height !== img.height) { c.width = img.width; c.height = img.height; }
-    c.getContext('2d').putImageData(img, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(c, tx * k, ty * k, img.width * k, img.height * k);
+  /* Çizilmiş bölgeyi genel resme koyar; (tx, ty): bölgenin köşesi, karo. Resim genel resmin ölçeğindedir (mapJob) */
+  mapPut(img, tx, ty) { this.mapCanvas.getContext('2d').putImageData(img, tx * this.mapK, ty * this.mapK); }
+  /* Genel resmin bir bölgesinin üreteci, genel resmin ölçeğinde */
+  mapJob(x, y, w, h) { return this.mapK === 1 ? this.mapRegion(x, y, w, h, 1) : this.mapHalf(x, y, w, h); }
+  /* iPhone, sayfa uzun süre arka planda kalınca tuvalleri silebilir: genel resim boşaldıysa baştan kurulur (harita açılırken ve
+     sayfaya dönünce bakılır). Resim baştan sona opaktır; boş piksel yalnız silinmiş tuvalde olur */
+  mapAlive() {
+    if (!this.mapCanvas) return true; const c = makeCanvas(3, 3), x = c.getContext('2d', { willReadFrequently: true }); let ok = true;
+    try { x.drawImage(this.mapCanvas, 0, 0, 3, 3); const d = x.getImageData(0, 0, 3, 3).data; for (let i = 3; i < 36; i += 4) if (d[i] < 250) ok = false; } catch (e) { return true; }
+    if (!ok) { this.mapCanvas = null; this.buildMapImage(true); if (typeof G !== 'undefined' && G.world === this) { UI._fogTex = null; if (UI.fogLayer) UI.fogLayer._k = ''; G.rebuildFog(); UI.mapDirty = true; } }
+    return ok;
   }
   /* Bekleyen bölgeleri süre payı (ms) içinde çizer; (cx, cy): bakılan karo. Bir bölge bittiyse true döner */
   /* en yakın n bölge hemen (oyuna girerken, perde açılmadan: radar ilk karede ayrıntılı) */
@@ -3028,18 +3041,22 @@ class World {
     return bd;
   }
   /* lazy: biten bölge hemen işlenmez, on ikisi birden işlenir. Radar resmi kullanırken her değişiklik tarayıcıya bütün resmi
-     (telefonda 9 MB) kopyalatır */
-  mapFill(budget, cx, cy, lazy) {
+     (telefonda 9 MB) kopyalatır.
+     view [x0, y0, x1, y1] (karo, harita ekranı): ekranda görünen bölgelerin hepsi bitince birden işlenir; ayrıntılı kareler kaba taslağın
+     içinde yama gibi durmaz */
+  mapFill(budget, cx, cy, lazy, view) {
     const Q = this._mapQ; if (!Q) return false; const t0 = performance.now(), wait = Q.wait || (Q.wait = []); let any = false;
     const flush = () => { while (wait.length) { const [img, x, y] = wait.pop(); this.mapPut(img, x, y); any = true; } };
-    if (!lazy) flush();
+    const seen = (k) => (k % 64) * MAPT < view[2] && (k % 64 + 1) * MAPT > view[0] && (k >> 6) * MAPT < view[3] && ((k >> 6) + 1) * MAPT > view[1];
+    const hold = () => { if (!view) return false; if (Q.gen && seen(Q.k)) return true; for (const k of Q.left) if (seen(k)) return true; return false; };
+    if (!lazy && !hold()) flush();
     do {
       if (!Q.gen) {
         if (!Q.left.size) { flush(); this._mapQ = null; break; }
         let b = -1, bd = Infinity; for (const k of Q.left) { const e = Math.hypot((k % 64 + 0.5) * MAPT - cx, ((k >> 6) + 0.5) * MAPT - cy); if (e < bd) { bd = e; b = k; } }
-        Q.left.delete(b); Q.k = b; const x = (b % 64) * MAPT, y = (b >> 6) * MAPT; Q.gen = this.mapRegion(x, y, Math.min(MAPT, WW - x), Math.min(MAPT, WH - y), 1);
+        Q.left.delete(b); Q.k = b; const x = (b % 64) * MAPT, y = (b >> 6) * MAPT; Q.gen = this.mapJob(x, y, Math.min(MAPT, WW - x), Math.min(MAPT, WH - y));
       }
-      const r = Q.gen.next(); if (r.done) { wait.push([r.value, (Q.k % 64) * MAPT, (Q.k >> 6) * MAPT]); Q.gen = null; Q.fresh = false; if (!lazy || wait.length >= 12) flush(); }
+      const r = Q.gen.next(); if (r.done) { wait.push([r.value, (Q.k % 64) * MAPT, (Q.k >> 6) * MAPT]); Q.gen = null; Q.fresh = false; if (lazy ? wait.length >= 12 : !hold()) flush(); }
     } while (performance.now() - t0 < budget);
     return any;
   }
@@ -3129,18 +3146,77 @@ class World {
     }
     return img;
   }
-  /* Yakın harita parçası (MAPT karoluk kare, karo başına 2x2 piksel): hazırsa kanvası döner; değilse çizimi sıraya
-     girer (mapWork çizer) ve null döner. Bir saniyedir istenmeyen sıradaki parça atılır (haritada hızla kaydırınca). */
-  mapTile(tx, ty) {
-    const D = this._mapD || (this._mapD = { tiles: new Map(), jobs: new Map() }), k = ty * 64 + tx, now = performance.now();
+  /* Aynı bölge yarım boyda: 2x2 karo bir piksel (telefonun genel resmi). mapRegion'un resminin küçültülmüşüyle aynı görünür ama
+     dörtte bir sürede biter; ara tuval ve küçültme yoktur. x0, y0, w, h çift sayıdır */
+  *mapHalf(x0, y0, w, h) {
+    const HW = w >> 1, HH = h >> 1, img = new ImageData(HW, HH), d = img.data, MC = World.MAPC || (World.MAPC = TINFO.map(t => hexToRgb(t.map))), E = this.elev, tile = this.tile, flags = this.flags, obj = this.obj, surf = this._surf;
+    const WT = World.WT || (World.WT = Uint8Array.from({ length: 256 }, (_, t) => (isWaterT(t) ? 1 : 0))), RT = World.RT || (World.RT = Uint8Array.from({ length: 256 }, (_, t) => (t === T.TOWN || t === T.ROAD || t === T.BRIDGE || t === T.PLANK || isStoneT(t) ? 1 : 0)));
+    const BD = World.BD || (World.BD = Uint8Array.from({ length: 256 }, (_, e) => (e / 9) | 0));   // eş yükselti basamağı
+    // su karoları ve kıyıya uzaklık, çevresindeki 4 pikselle (8 karo) birlikte; birim: 2 karo
+    const M = 4, RW = HW + 2 * M, RH = HH + 2 * M, wc = new Uint8Array(RW * RH), sd = new Uint8Array(RW * RH), tl = surf ? (i) => { const q = surf.get(i); return q ? q[0] : tile[i]; } : null;
+    for (let v = 0, l = 0; v < RH; v++) {
+      const y = clamp(y0 + (v - M) * 2, 0, WH - 2);
+      for (let u = 0; u < RW; u++, l++) { const x = clamp(x0 + (u - M) * 2, 0, WW - 2), i = y * WW + x; wc[l] = tl ? WT[tl(i)] + WT[tl(i + 1)] + WT[tl(i + WW)] + WT[tl(i + WW + 1)] : WT[tile[i]] + WT[tile[i + 1]] + WT[tile[i + WW]] + WT[tile[i + WW + 1]]; sd[l] = wc[l] >= 2 ? 3 : 0; }
+      if ((v & 31) === 31) yield;
+    }
+    for (let v = 1; v < RH; v++) for (let u = 1, l = v * RW + 1; u < RW; u++, l++) if (sd[l]) sd[l] = Math.min(sd[l], sd[l - 1] + 1, sd[l - RW] + 1);
+    for (let v = RH - 2; v >= 0; v--) for (let u = RW - 2, l = v * RW + u; u >= 0; u--, l--) if (sd[l]) sd[l] = Math.min(sd[l], sd[l + 1] + 1, sd[l + RW] + 1);
+    yield;
+    const nz = new Noise(this.seed + 901), XA = new Float64Array(HW), XB = new Float64Array(HW), PA = new Float64Array(HW), PB = new Float64Array(HW), winter = this.season === 3, autumn = this.season === 2;
+    for (let u = 0; u < HW; u++) { XA[u] = (x0 + u * 2 + 0.5) / 46; XB[u] = (x0 + u * 2 + 0.5) / 9 + 50; }
+    const hsh = (a, b, k) => { let q = (a * 374761393 + b * 668265263 + k * 1442695041) | 0; q = Math.imul(q ^ (q >>> 13), 1274126177); return ((q ^ (q >>> 16)) >>> 0) / 4294967296; };
+    const S4 = [0, 1, WW, WW + 1];
+    for (let v = 0, k4 = 0; v < HH; v++) {
+      const y = y0 + v * 2; nz.row(PA, XA, (y + 0.5) / 46, 1); nz.row(PB, XB, (y + 0.5) / 9, 1);
+      const my = y + 2 < WH ? 1 : 0;
+      for (let u = 0; u < HW; u++, k4 += 4) {
+        const x = x0 + u * 2, i = y * WW + x, l = (v + M) * RW + u + M, water = wc[l] >= 2, mx = x + 2 < WW ? 1 : 0;
+        // dört karonun rengi, çizgisi ve noktası; suyla kara karışıksa yalnız çoğunluk sayılır
+        let r = 0, g = 0, b = 0, sh = 0, n = 0, bl = 0, rail = 0;
+        for (let q = 0; q < 4; q++) {
+          const j = i + S4[q], up = surf && surf.get(j), t = up ? up[0] : tile[j]; if (WT[t] !== (water ? 1 : 0)) continue; n++;
+          const fl = up ? up[1] : flags[j]; if (fl & 8) bl++; else if (fl & 2) rail++;
+          const c = MC[t]; let r0 = c[0], g0 = c[1], b0 = c[2];
+          if (water) { if (t === T.DEEP) { r0 -= 8; g0 -= 4; } r += r0; g += g0; b += b0; continue; }
+          const X = x + (q & 1), Y = y + (q >> 1);
+          if (RT[t]) { r0 = 196; g0 = 172; b0 = 132; }
+          if (winter && SNOWABLE[t] && this.snowAmt(j, (hash2(X, Y, 71) - 0.5) * 0.8) > 0.25) { r0 = 238; g0 = 236; b0 = 230; } else if (autumn && LEAFY[t]) { r0 += 14; g0 -= 4; b0 -= 16; }
+          const e = BD[E[j]]; if (((q & 1) === 0 || mx) && BD[E[j + 1]] !== e || (q < 2 || my) && BD[E[j + WW]] !== e) { r0 = r0 * 0.8 + 16; g0 = g0 * 0.78 + 8; b0 *= 0.76; sh -= 6; }
+          if (isCliffT(t)) { if ((X + Y) % 3 === 0) sh -= 34; } else if (t === T.ROCK || t === T.REDROCK) { if ((X - Y) % 5 === 0) sh -= 14; } else if (t === T.DESERT || t === T.SAND || t === T.DRY) { if (hsh(X, Y, 17) < 0.05) sh -= 26; } else if (t === T.FOREST || t === T.SWAMP) { if (hsh(X, Y, 5) < 0.34) { r0 -= 46; g0 -= 38; b0 -= 40; } }
+          const o = up ? up[4] : obj[j]; if (o && SOLID_O[o] && o < 17 && t !== T.FOREST) sh -= 16;
+          r += r0; g += g0; b += b0;
+        }
+        r /= n; g /= n; b /= n; sh /= n;
+        if (water) {
+          const k = sd[l] * 2 - 1; r -= k * 5; g -= k * 3; b -= k; if (k <= 3 && (y + k * 3) % 5 < 2) { r -= 9; g -= 6; b -= 3; }
+          if (wc[l] < 4) { r = r * 0.7 + 21; g = g * 0.7 + 25; b = b * 0.7 + 26; }
+        } else {
+          const ex = E[i + (mx ? 2 : 1)] + E[i + WW + (mx ? 2 : 1)] - E[i - (x ? 1 : 0)] - E[i + WW - (x ? 1 : 0)], ey = E[i + (my ? 2 * WW : WW)] + E[i + 1 + (my ? 2 * WW : WW)] - E[i - (y ? WW : 0)] - E[i + 1 - (y ? WW : 0)];
+          sh += clamp(-(ex + ey) * 0.733, -46, 30);
+          // kıyı çizgisi: suya bakan kara kenarı mürekkeple
+          const ink = wc[l] ? 0.75 : wc[l - 1] === 4 || wc[l + 1] === 4 || wc[l - RW] === 4 || wc[l + RW] === 4 ? 0.5 : 0; if (ink) { r += (70 - r) * ink; g += (84 - g) * ink; b += (88 - b) * ink; sh *= 1 - ink; }
+        }
+        if (bl) { const a = bl / 4; r += (82 - r) * a; g += (56 - g) * a; b += (36 - b) * a; sh *= 1 - a; } else if (rail) { const a = rail / 4; r += (40 - r) * a; g += (30 - g) * a; b += (22 - b) * a; sh = sh * (1 - a) + 25 * a; }
+        sh += (PA[u] - 0.5) * 22 + (PB[u] - 0.5) * 6 + (hsh(x, y, 3) - 0.5) * 3.5;
+        d[k4] = (r + sh) * 0.94 + 18; d[k4 + 1] = (g + sh) * 0.92 + 12; d[k4 + 2] = b * 0.86 + sh * 0.7 + 4; d[k4 + 3] = 255;
+      }
+      if ((v & 7) === 7) yield;
+    }
+    return img;
+  }
+  /* Yakın harita parçası (MAPT karoluk kare, karo başına SxS piksel; S 2, ya da telefonda orta yakınlıkta 1): hazırsa kanvası
+     döner; değilse çizimi sıraya girer (mapWork çizer) ve varsa öteki boyu, yoksa null döner. Bir saniyedir istenmeyen sıradaki
+     parça atılır (haritada hızla kaydırınca). */
+  mapTile(tx, ty, S = 2) {
+    const D = this._mapD || (this._mapD = { tiles: new Map(), jobs: new Map() }), k = ty * 64 + tx + (S === 1 ? 4096 : 0), now = performance.now();
     const c = D.tiles.get(k);
     if (c) { c.used = now; return c; }
     const j = D.jobs.get(k);
-    if (j) j.t = now; else D.jobs.set(k, { gen: this.mapRegion(tx * MAPT, ty * MAPT, Math.min(MAPT, WW - tx * MAPT), Math.min(MAPT, WH - ty * MAPT), 2), t: now });
-    return null;
+    if (j) j.t = now; else D.jobs.set(k, { gen: this.mapRegion(tx * MAPT, ty * MAPT, Math.min(MAPT, WW - tx * MAPT), Math.min(MAPT, WH - ty * MAPT), S), t: now });
+    const o = D.tiles.get(k ^ 4096); if (o) o.used = now; return o || null;
   }
-  /* Sıradaki yakın harita parçalarını süre bütçesi (ms) içinde çizer; en çok 40 parça tutulur (en uzun süre
-     kullanılmayan atılır). Bir parça bittiyse true döner. */
+  /* Sıradaki yakın harita parçalarını süre bütçesi (ms) içinde çizer; en çok 40 MB parça tutulur (en uzun süre
+     kullanılmayan atılır; büyük parça 1 MB, orta boy çeyreği). Bir parça bittiyse true döner. */
   mapWork(budget) {
     const D = this._mapD;
     if (!D || !D.jobs.size) return false;
@@ -3156,14 +3232,14 @@ class World {
       c.getContext('2d').putImageData(r.value, 0, 0);
       c.used = performance.now();
       D.tiles.set(k, c); any = true;
-      if (D.tiles.size > 40) { let old = -1, ot = Infinity; for (const [q, v] of D.tiles) if (v.used < ot) { ot = v.used; old = q; } D.tiles.delete(old); }
+      for (;;) { let mb = 0, old = -1, ot = Infinity; for (const [q, v] of D.tiles) { mb += q < 4096 ? 1 : 0.25; if (v.used < ot) { ot = v.used; old = q; } } if (mb <= 40) break; D.tiles.delete(old); }
       if (performance.now() - t0 >= budget) break;
     }
     return any;
   }
   /* Harita resmini çiz: dünyadaki karo dikdörtgeni [wx0, wx1) × [wy0, wy1), hedefte (dx, dy) köşesinden karo başına
      sc pikselle; dünyanın dışında kalan kısım çizilmez. near: hazır yakın parçalar genel resmin üstüne çizilir
-     (hazır olmayanlar sıraya girer). */
+     (hazır olmayanlar sıraya girer); 1: orta boy parçalar. */
   drawMapRect(ctx, wx0, wy0, wx1, wy1, dx, dy, sc, near) {
     const ax = Math.max(0, wx0), ay = Math.max(0, wy0), bx = Math.min(WW, wx1), by = Math.min(WH, wy1);
     if (bx <= ax || by <= ay) return;
@@ -3171,10 +3247,10 @@ class World {
     const k = this.mapK; ctx.drawImage(this.mapCanvas, ax * k, ay * k, (bx - ax) * k, (by - ay) * k, X(ax), Y(ay), (bx - ax) * sc, (by - ay) * sc);
     if (!near) return;
     for (let ty = Math.floor(ay / MAPT); ty * MAPT < by; ty++) for (let tx = Math.floor(ax / MAPT); tx * MAPT < bx; tx++) {
-      const c = this.mapTile(tx, ty);
-      if (!c) continue;
+      const c = this.mapTile(tx, ty, near === 1 ? 1 : 2);
+      if (!c) continue; const q = c.width / Math.min(MAPT, WW - tx * MAPT);
       const qx = Math.max(ax, tx * MAPT), qy = Math.max(ay, ty * MAPT), rx = Math.min(bx, (tx + 1) * MAPT), ry = Math.min(by, (ty + 1) * MAPT);
-      ctx.drawImage(c, (qx - tx * MAPT) * 2, (qy - ty * MAPT) * 2, (rx - qx) * 2, (ry - qy) * 2, X(qx), Y(qy), (rx - qx) * sc, (ry - qy) * sc);
+      ctx.drawImage(c, (qx - tx * MAPT) * q, (qy - ty * MAPT) * q, (rx - qx) * q, (ry - qy) * q, X(qx), Y(qy), (rx - qx) * sc, (ry - qy) * sc);
     }
   }
 

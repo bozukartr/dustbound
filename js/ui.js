@@ -1318,7 +1318,7 @@ const UI = {
 
   /* ================= HARİTA ================= */
   openMap(focusX, focusY) {
-    const scr = $('#mapscreen');
+    const scr = $('#mapscreen'); G.world.mapAlive();
     scr.classList.remove('hidden'); document.body.classList.add('map-on');
     G.mapBack = true;   // arkadaki kare göstergesiz ve nişansız bir kez daha çizilir
     const P = G.player;
@@ -1616,8 +1616,10 @@ const UI = {
     const c = this.mctx, W = G.world, M = this.map, d = this.mapDPR, w = innerWidth, h = innerHeight, now = performance.now();
     const wp = G.waypoint, key = [M.cx, M.cy, M.zoom, w, h, d, G.fogVer || 0, wp ? wp.x + ',' + wp.y : '-'].join('|');
     const S = this.mapStatic || (this.mapStatic = document.createElement('canvas'));
-    if (W.mapWork(8)) this.mapDirty = true;   // yakın harita parçası hazır
-    if (W._mapQ && W.mapFill(10, M.cx, M.cy)) this.mapDirty = true;   // genel resmin bölgesi hazır
+    // dünya durduğundan süre resme ayrılır; görünüm oynarken (parmak, kaydırma) az, dururken çok
+    if (S._k !== key) this._mapMovT = now; const calm = now - (this._mapMovT || 0) > 120, far = M.zoom * d < (W.mapK < 1 ? 0.8 : 1.6);
+    if (W._mapQ && W.mapFill(calm && far ? 26 : 5, M.cx, M.cy, false, [M.cx - w / 2 / M.zoom, M.cy - h / 2 / M.zoom, M.cx + w / 2 / M.zoom, M.cy + h / 2 / M.zoom])) this.mapDirty = true;   // genel resmin ekrandaki bölgeleri hazır
+    if (W.mapWork(calm ? 14 : 5)) this.mapDirty = true;   // yakın harita parçası hazır
     if (this.mapDirty || S._k !== key || S._gps !== Nav.wp || S._qr !== Nav.q || (this._mapPend && now - (this._mapPendT || 0) > 200)) {
       this.mapDirty = false; S._k = key; S._gps = Nav.wp; S._qr = Nav.q; this._mapPend = false; this._mapPendT = now;
       if (S.width !== c.canvas.width || S.height !== c.canvas.height) { S.width = c.canvas.width; S.height = c.canvas.height; }
@@ -1642,7 +1644,8 @@ const UI = {
     // görünen kısım; yakından bakınca (ekranda karo başına 1,6 pikselden çok) yakın harita parçaları da çizilir
     const vx0 = -ox / M.zoom, vy0 = -oy / M.zoom, vx1 = (w - ox) / M.zoom, vy1 = (h - oy) / M.zoom;
     const nT = (Math.floor(Math.min(WW - 1, vx1) / MAPT) - Math.floor(Math.max(0, vx0) / MAPT) + 1) * (Math.floor(Math.min(WH - 1, vy1) / MAPT) - Math.floor(Math.max(0, vy0) / MAPT) + 1);
-    W.drawMapRect(c, vx0, vy0, vx1, vy1, 0, 0, M.zoom, M.zoom * d >= 1.6 && nT <= 30);
+    // telefonda genel resim yarım boy: orta yakınlıkta (0,8-1,6) karo başına bir piksellik parçalar
+    const dens = M.zoom * d; W.drawMapRect(c, vx0, vy0, vx1, vy1, 0, 0, M.zoom, dens >= 1.6 && nT <= 30 ? 2 : W.mapK < 1 && dens >= 0.8 && nT <= 80 ? 1 : 0);
     const toS = (wx, wy) => [ox + wx / TS * M.zoom, oy + wy / TS * M.zoom];
     const revealed = (wx, wy) => G.reveal[((wy / TS / 4) | 0) * FW + ((wx / TS / 4) | 0)];
     // yollar: çift çizgi (mürekkep kenar, kâğıt içi); patikalar kesikli
@@ -1659,7 +1662,8 @@ const UI = {
     // demiryolu: siyah hat ve traversler
     for (const l of W.lines) {
       c.strokeStyle = 'rgba(28,22,18,0.9)'; c.lineWidth = Math.max(1.2, M.zoom * 0.5); poly(l.pts, st);
-      c.lineWidth = Math.max(4, M.zoom * 2); c.setLineDash([1.2, Math.max(4, M.zoom * 3)]); poly(l.pts, st); c.setLineDash([]);
+      // traversler düz uçlu: yuvarlak uçlar aralığı doldurup hattı kalın siyah bir çizgiye çeviriyordu
+      c.lineCap = 'butt'; c.lineWidth = Math.max(4, M.zoom * 2); c.setLineDash([1.2, Math.max(4, M.zoom * 3)]); poly(l.pts, st); c.setLineDash([]); c.lineCap = 'round';
     }
     // enlem-boylam ızgarası: iki milde bir (uzaktan bakınca dört)
     const gstep = (M.zoom * 62.8 < 46 ? 125.6 : 62.8) * M.zoom;

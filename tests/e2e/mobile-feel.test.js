@@ -122,9 +122,8 @@ module.exports = {
         G.mobileBusy = false; UI._mapMv = performance.now(); o.uzakGiderken = cek(60); UI._mapMv = -1e9; UI._mapX = P.x; UI._mapY = P.y; o.uzakDururken = cek(120); G.jsMs = js;
         while (W._mapQ) W.mapFill(50, P.x / TS, P.y / TS);
         const w = W.mapCanvas.width, a = W.mapCanvas.getContext('2d').getImageData(0, 0, w, w).data; o.k = [k, W.mapK, w];
-        // tek seferde çizilen, aynı ölçeğe bölge bölge küçültülerek
-        const j = W.mapRegion(0, 0, 3072, 3072, 1); let v; do v = j.next(); while (!v.done); const c = document.createElement('canvas'); c.width = c.height = w; const x = c.getContext('2d'), s = document.createElement('canvas'); s.width = s.height = 3072; s.getContext('2d').putImageData(v.value, 0, 0);
-        x.imageSmoothingEnabled = true; x.drawImage(s, 0, 0, w, w); const b = x.getImageData(0, 0, w, w).data; let f = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) f++; o.fark = f / (a.length / 4); return o;
+        // tek seferde, aynı boyda çizilen
+        const j = W.mapHalf(0, 0, 3072, 3072); let v; do v = j.next(); while (!v.done); const b = v.value.data; let f = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) f++; o.fark = f / (a.length / 4); return o;
       });
       t.ok(r.taslak === 144 && r.yakin && r.kalan >= 4, 'oyuncunun çevresi', r); t.ok(r.cevre >= 1 && r.uzakDolu, 'dolu işlemcide yalnız çevre dolar', r); t.ok(r.uzakGiderken === 0 && r.uzakDururken > 0, 'uzak bölgeler oyuncu dururken', r);
       t.eq(r.k[2], r.k[1] * 3072, 'telefonda yarım ölçek'); t.ok(r.fark < 0.002, 'aynı resim', r);
