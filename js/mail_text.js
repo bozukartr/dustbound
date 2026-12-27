@@ -20,13 +20,13 @@ const mPal = (op = 0, f = () => true) => { const L = G.mailFolk(op).filter(f); i
 const mMag = (f) => { const L = G.magList().filter(f); return L.length ? { m: pick(L) } : null; };
 const mHere = (n) => ({ n, t: G.nearestTown(G.player.x, G.player.y).id });
 const mBiz = (f = () => true) => { const z = pick(G.biz.filter(z => !z.site && !z.fin && f(z))); return z ? { b: G.bizName(z), bid: z.bid } : null; };
-const mLife = (c) => { const L = MAG_LIFE[c.m](); return L[(c.q === undefined ? c.s || 0 : c.q) % L.length]; };
+const mLife = (c) => { const L = G.magHeir(c.m) ? HEIR_LIFE() : MAG_LIFE[c.m](); return L[(c.q === undefined ? c.s || 0 : c.q) % L.length]; };
 const mFolkLife = (c) => { const L = (FOLK_LIFE[c.g] || FOLK_LIFE.any)(); return L[(c.q || 0) % L.length]; };
 const OK = (say, fx = {}, o = {}) => Object.assign({ say, fx }, o);
 
 const LETTERS = {
   /* ================= patronlar ================= */
-  m_intro: { tier: 1, w: 9, cd: 3, ok: () => mMag(id => !G.magS(id).met), who: mN, plain: 1,
+  m_intro: { tier: 1, w: 9, cd: 3, ok: () => mMag(id => !G.magS(id).met && !G.magHeir(id)), who: mN, plain: 1,
     x: (c) => [({
       thorne: Tr('Kendimi tanıtayım: Augustus Thorne. Adınız bu ay iki ayrı toplantıda geçti, ikisinde de tanıyormuş gibi yapmak zorunda kaldım. Hoşuma gitmedi.\nBu bölgede iş yapan herkesi tanırım. Kim olduğunuzu ve ne yapmak istediğinizi sizden duymayı tercih ederim.'),
       voss: Tr`Adım Wilhelmina Voss. ${G.magCo(c.m)} benim yönetimimde. Bölgedeki işletmelerin listesini her ay yenileriz, bu ay adınız ilk sayfaya çıktı.\nRakip mi olacağız, komşu mu, baştan bilmek isterim. Kısa bir cevap yeterli.`,
@@ -188,6 +188,6 @@ const LETTERS = {
 /* süren hikâyeler: her adım bir mektup türü olur (m_q_thorne_1, f_q_kuyu_2a …) */
 {
   const put = (pre, S, base) => { for (const n in S) LETTERS[pre + n] = Object.assign({ w: 0, arc: pre, who: pre[0] === 'm' ? mN : mFolk, x: (c) => [S[n].x(c)], acts: (c) => S[n].a(c).map(([t, say, fx, next, d, go]) => Object.assign({ t, say, fx: fx || {} }, next ? { next: pre + next, d } : {}, go ? { go: () => go(c) } : {})) }, n === '1' ? base : {}); };
-  for (const id in MAG_ARCS) put('m_q_' + id + '_', MAG_ARCS[id], { tier: 1, w: 3, once: 1, ok: () => (G.magOn(id) && G.magS(id).met && G.magR(id) > 0 ? { m: id } : null) });
+  for (const id in MAG_ARCS) put('m_q_' + id + '_', MAG_ARCS[id], { tier: 1, w: 3, once: 1, ok: () => (G.magOn(id) && !G.magHeir(id) && G.magS(id).met && G.magR(id) > 0 ? { m: id } : null) });
   for (const k in FOLK_ARCS) { const A = FOLK_ARCS[k]; put('f_q_' + k + '_', A.s, { w: 2.2, cd: 70, ok: A.ok }); if (A.bare) for (const n in A.bare) LETTERS['f_q_' + k + '_' + n].plain = 1; }
 }

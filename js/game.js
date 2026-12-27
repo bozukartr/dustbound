@@ -1926,7 +1926,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(RemainSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(BlazeSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(FireToolSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(SabotageSystems));
-for (const S of [MagnateSystems, MailSystems, ParleySystems]) Object.defineProperties(G, Object.getOwnPropertyDescriptors(S));
+for (const S of [MagnateSystems, MailSystems, ParleySystems, SuccessionSystems]) Object.defineProperties(G, Object.getOwnPropertyDescriptors(S));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(PlotSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CitySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcNav));

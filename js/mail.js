@@ -83,7 +83,7 @@ const MailSystems = {
   },
   /* cevap: bedeli yetmezse olmaz */
   mailAct(e, a) {
-    const f = a.fx || {}, P = this.player; if (e.a !== undefined) return false; if (f.m < 0 && P.money < -f.m) { UI.feed(Tr('Yeterli paran yok.'), 'warn'); Audio_.ui('error'); return false; }
+    const f = a.fx || {}, P = this.player; if (e.a !== undefined) return false; if (a.can && !a.can()) { UI.feed(this.law.level > 0 ? Tr('Aranırken kimse sana tapu vermez.') : Tr('Yeterli paran yok.'), 'warn'); Audio_.ui('error'); return false; } if (f.m < 0 && P.money < -f.m) { UI.feed(Tr('Yeterli paran yok.'), 'warn'); Audio_.ui('error'); return false; }
     e.a = a.i; if (f.m < 0) P.money = Math.max(0, Math.round((P.money + f.m) * 100) / 100); else if (f.m > 0) { P.money += f.m; this.stats.earned += f.m; Audio_.ui('cash'); }
     if (f.r && e.c.m) this.magRel(e.c.m, f.r); if (f.met && e.c.m) this.magS(e.c.m).met = 1; if (f.ro && e.c.o) this.magRel(e.c.o, f.ro); if (f.rall) for (const id of this.magList()) this.magRel(id, f.rall);
     if (f.hon) this.addHonor(f.hon); if (f.op) this.mailOp(e.c, f.op); if (f.inf) this.fameUp(f.inf); if (f.mood) for (const z of this.biz) for (const s of z.staff || []) s.mood = clamp(s.mood + f.mood, 0, 100);
@@ -106,7 +106,7 @@ const MailSystems = {
   },
   /* saniyede bir (lifeTick) */
   mailTick() {
-    const M = this.mail; if (!M || this.state !== 'play') return; this.meetTick();
+    const M = this.mail; if (!M || this.state !== 'play') return; this.meetTick(); this.outTick(); this.sucTick();
     for (let i = M.out.length - 1; i >= 0; i--) if (M.out[i].at <= this.clock) { const o = M.out.splice(i, 1)[0]; try { this.mailSent(o); } catch (e) { console.warn('posta', e); } }
     if (this._post) return; const P = this.player, t = this.world.townAt(P.x, P.y, 10); if (!t || t.ghost || !this.taleQuiet() || this.tk) return;
     const W = this.mailWaiting().filter(e => !e.told); if (!W.length) return; const tel = W.filter(e => e.tel);

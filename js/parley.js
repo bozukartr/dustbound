@@ -73,9 +73,13 @@ const ParleySystems = {
     const w = this.meetWhen(); UI.toast(table ? Tr('Baronlar Masası') : Tr`Randevu: ${MAGNATES[o.who[0]].n}`, `${w.b} · ${w.h}`, 'ok'); if (!this.waypoint) this.setWaypoint(b.door.x, b.door.y, Tr('Toplantı')); return true;
   },
   meetDrop() { const M = this.meet; if (!M) return; for (const id of M.who) this.magRel(id, -6); this.meetClear(); UI.feed(Tr('Toplantıyı iptal ettin.')); },
-  meetClear() { const M = this.meet; if (M && M.L) for (const e of M.L) { if (e.dead || e.bound || e.hostile) { e.keep = false; continue; } e.leaveT = this.t; } if (M && M.L) this._meetGone = (this._meetGone || []).concat(M.L); this.meet = null; if (this.waypoint && this.waypoint.n === Tr('Toplantı')) this.setWaypoint(null); },
+  /* masadakiler ve korumaları kalkar, gözden uzakta kaybolur */
+  meetLeave(M) { if (!M || !M.L) return; const L = M.L.concat(M.G || []); for (const e of L) { if (e.dead || e.bound || e.hostile) { e.keep = false; continue; } e.leaveT = this.t; } this._meetGone = (this._meetGone || []).concat(L.filter(e => e.leaveT !== undefined)); },
+  /* patrona dokununca koruması ateş açar */
+  meetGuard(M) { for (const g of M.G || []) if (!g.dead && !g.hostile) { g.hostile = true; g.aggro = true; g.weapon = 'cattleman'; g.state = 'idle'; } },
+  meetClear() { const M = this.meet; this.meetLeave(M); this.meet = null; if (this.waypoint && this.waypoint.n === Tr('Toplantı')) this.setWaypoint(null); },
   /* masaya davet edilecekler: tanıdığın, düşman olmayanlar */
-  tableGuests() { const L = this.magList().filter(id => this.magS(id).met && this.magR(id) > -60 && !this.magS(id).dead), out = []; while (L.length && out.length < 4) { const i = Math.floor(Math.random() * L.length); out.push(L.splice(i, 1)[0]); } return out.sort((a, b) => (MAGNATES[b].tr === 'old') - (MAGNATES[a].tr === 'old')); },
+  tableGuests() { if (this.susp() >= SUC.BAN) return []; const L = this.magList().filter(id => this.magS(id).met && this.magR(id) > -60 && !this.magS(id).dead), out = []; while (L.length && out.length < 4) { const i = Math.floor(Math.random() * L.length); out.push(L.splice(i, 1)[0]); } return out.sort((a, b) => (MAGNATES[b].tr === 'old') - (MAGNATES[a].tr === 'old')); },
   /* saniyede bir (mailTick) */
   meetTick() {
     if (this._meetGone) { this._meetGone = this._meetGone.filter(e => { if (e.remove || e.dead || e.bound) return false; const out = this.t - e.leaveT; if (out > 5 && (!this.onScreen(e.x, e.y, 20) || this.world.indoorPx(e.x, e.y) && !this.insideB) || out > 25) { e.remove = true; return false; } return true; }); if (!this._meetGone.length) this._meetGone = null; }
@@ -83,11 +87,13 @@ const ParleySystems = {
     if (left < PAR.WARN && left > 0 && !M.told) { M.told = 1; const w = this.meetWhen(); UI.feed(Tr`⏰ Toplantı yaklaşıyor: ${w.b}, ${w.h}.`); }
     if (left < -PAR.LATE) { const id = M.who[0]; for (const q of M.who) this.magRel(q, -10); this.meetClear(); this.mailPut('m_wait', { m: id }, { delay: 200 }); UI.feed(Tr('Toplantıyı kaçırdın.'), 'warn'); return; }
     if (left < PAR.EARLY && !M.L && (this.insideB === b || dist2(P.x, P.y, b.door.x, b.door.y) < PAR.SEE ** 2)) this.meetSpawn(M, b);
-    if (M.L) { const bad = M.L.find(e => e.dead || e.hostile || e.bound); if (bad) { for (const id of M.who) this.magRel(id, -40); this.meetClear(); } }
+    if (M.L) { const bad = M.L.find(e => e.dead || e.hostile || e.bound); if (bad) { this.meetGuard(M); for (const id of M.who) this.magRel(id, -40); this.meetClear(); } }
   },
   meetSpawn(M, b) {
     const T = this.meetTable(b), W = this.world, Q = T.s.slice(), side = [[-13, -20], [13, -20], [0, 21], [-16, 21], [16, 21], [-34, -10], [34, -10]]; if (W.blocked(T.cx - 26, T.cy, 3)) Q.reverse(); M.me = Q[0]; M.t = T; M.L = [];
     M.who.forEach((id, i) => { let p = Q[1], sit = i === 0; if (!sit) { const s = side.find(q => !q.u && !W.blocked(T.cx + q[0], T.cy + q[1], 3.4) && W.buildingAtPx(T.cx + q[0], T.cy + q[1]) === b); if (s) { s.u = 1; p = [T.cx + s[0], T.cy + s[1], Math.atan2(-s[1], -s[0])]; } else p = [T.cx + 24 * (i % 2 ? 1 : -1), T.cy - 24, Math.PI / 2]; } const e = new NPC(p[0], p[1], 'stranger', { state: sit ? 'sit' : 'static', look: this.magLook(id), name: MAGNATES[id].n, sex: MAGNATES[id].sex, money: rnd(20, 60) }); e.weapon = null; e.keep = true; e.patron = id; e.ang = p[2]; e.home = { x: p[0], y: p[1], r: 4 }; this.addEnt(e); M.L.push(e); });
+    // bir patron öldürülmüşse ya da sana güvenmiyorsa koruması arkasında durur (js/succession.js)
+    M.G = []; if (this.susp() >= SUC.GUARD || this.magR(M.who[0]) < -40 || this.magHeir(M.who[0])) { const s = side.find(q => !q.u && !W.blocked(T.cx + q[0], T.cy + q[1], 3.4) && W.buildingAtPx(T.cx + q[0], T.cy + q[1]) === b); if (s) { const g = new NPC(T.cx + s[0], T.cy + s[1], 'stranger', { state: 'static', name: Tr('Koruma'), money: rnd(2, 8) }); g.weapon = null; g.keep = true; g.pg = 1; g.ang = Math.atan2(-s[1], -s[0]); g.home = { x: g.x, y: g.y, r: 4 }; this.addEnt(g); M.G.push(g); } }
   },
   /* patrona ya da masaya yaklaşınca */
   meetScan(add) { const M = this.meet; if (!M || !M.L || M.on || this.tk) return; const e = M.L[0]; add(M.t.cx, M.t.cy, M.k === 'table' ? Tr('Baronlar Masası') : MAGNATES[M.who[0]].n, [{ n: Tr('Masaya Otur'), fn: () => this.meetSit() }], 44); },
@@ -96,8 +102,6 @@ const ParleySystems = {
     M.on = 1; M.told = 1; M.sit = this.restSit({ x: M.me[0], y: M.me[1], ang: M.me[2], chair: true }); return M.k === 'table' ? this.tabStart(M) : this.parStart(M);
   },
   meetEnd(ok) { const M = this.meet; if (!M) return; if (M.sit) this.restStand(M.sit); if (ok) { for (const id of M.who) { const s = this.magS(id); s.no = (s.no || 0) + 1; s.met = 1; } this.stat('meetings', 1); this.fameUp(M.k === 'table' ? 3 : 1); } this.meetClear(); },
-  /* patron öldü (js/systems.js onNpcKill): işi dağılır, ötekiler seni unutmaz */
-  magDied(e) { const id = e.patron, m = MAGNATES[id]; if (!m) return; this.magS(id).dead = this.day; for (const o of this.magList()) if (o !== id) this.magRel(o, -22); if (m.oil !== undefined) { for (const f of this.tycoon.oil.f) if (f.own === m.oil) f.hurt = SAB.QUIT + 20; } else this.magYield(id); UI.toast(Tr`${m.n} Öldü`, Tr`${this.magCo(id)} başsız kaldı. Öteki patronlar bunu konuşuyor.`, 'warn'); },
 
   /* ---------------- baş başa ---------------- */
   parQ(...L) { if (this.tk) this.tk.q.unshift(...L); },
@@ -109,13 +113,13 @@ const ParleySystems = {
   /* karşılama: ilk görüşme, yeniden görüşme ya da soğuk; geç kaldıysan, ıslandıysan; yanan yeri; mektupta anlattığı derdi */
   parIntro(M, S) {
     const id = S.id, s = this.magS(id), tr = this.parTr(id), U = (x) => parU(x, id), L = [], sour = s.r < -25, first = !s.no;
-    L.push(['M', U(pick(sour ? PAR_HI.sour() : (first ? PAR_HI.first() : PAR_HI.again())[tr]))]); if (this.clock - M.at > 45) L.push(['M', U(PAR_HI.late()[0])]); else if (['rain', 'storm'].includes(this.weather.type) && chance(0.6)) L.push(['M', U(PAR_HI.wet()[0])]);
+    const heir = this.magHeir(id); L.push(['M', U(pick(heir && first ? HEIR_HI()[sour ? 'bad' : 'ok'] : sour ? PAR_HI.sour() : (first ? PAR_HI.first() : PAR_HI.again())[tr]))]); if (this.clock - M.at > 45) L.push(['M', U(PAR_HI.late()[0])]); else if (['rain', 'storm'].includes(this.weather.type) && chance(0.6)) L.push(['M', U(PAR_HI.wet()[0])]);
     L.push(['P', pick(first || sour ? PAR_HI.me1() : PAR_HI.me2())]);
     if (s.hd !== undefined && this.day - s.hd < 14 && s.hk !== s.hd) {
       s.hk = s.hd; const A = PAR_HURT_A(), o = (k, f) => ({ t: A[k][0], k, go: [['M', U(A[k][1])], () => f()] });
       L.push(['M', U(pick(PAR_HURT()))], { ask: [o('no', () => { this.magRel(id, chance(0.5) ? 4 : -3); }), o('yes', () => { this.magRel(id, 6); this.addHonor(2); S.mood = clamp(S.mood - 6, 0, 100); }), { t: A.pay[0], k: 'pay', go: [() => { if (this.sabTake(80)) { this.magRel(id, 18); S.mood = clamp(S.mood + 12, 0, 100); this.parQ(['M', U(A.pay[1])]); } else UI.feed(Tr('Yeterli paran yok.'), 'warn'); }] }] });
     } else {
-      const e = this.mail.in.filter(e => e.a !== undefined && e.k.startsWith('m_q_' + id + '_')).pop(); if (e && s.ar !== e.i) { s.ar = e.i; L.push(['M', PAR_ARC()[id]]); S.mood = clamp(S.mood + 8, 0, 100); }
+      const e = this.mail.in.filter(e => e.a !== undefined && e.k.startsWith('m_q_' + id + '_')).pop(); if (e && !heir && s.ar !== e.i) { s.ar = e.i; L.push(['M', PAR_ARC()[id]]); S.mood = clamp(S.mood + 8, 0, 100); }
     }
     return L;
   },
@@ -135,7 +139,7 @@ const ParleySystems = {
   },
   /* sohbet: anlatır, sorarsın, devam eder; anlatacakları bitince günlük hayatından */
   parChat(S) {
-    const id = S.id, s = this.magS(id), T = [...PAR_TALK[id](), ...MAG_LIFE[id]().map(x => [x])], t = T[(s.tl || 0) % T.length], cold = this.parTr(id) === 'cold', back = () => this.parMenu(S);
+    const id = S.id, s = this.magS(id), T = this.magTalks(id), t = T[(s.tl || 0) % T.length], cold = this.parTr(id) === 'cold', back = () => this.parMenu(S);
     s.tl = (s.tl || 0) + 1; S.chat++; S.mood = clamp(S.mood + (cold ? 4 : S.chat === 1 ? 10 : 5), 0, 100); this.magRel(id, cold ? 1 : 2.5); if (t.length < 2) return this.parQ(['M', t[0]], back);
     this.parQ(['M', t[0]], { ask: t.slice(1).map(([q, a], i) => ({ t: q, k: 'c' + i, go: [['M', a], back] })) });
   },

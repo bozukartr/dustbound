@@ -51,7 +51,7 @@ const BizSystems = {
     return { name: randomName(sex), look: randomLook(sex), trait: R !== undefined ? traits[Math.floor(R * traits.length) % traits.length] : pick(traits) };
   },
   /* pr: satmak istemeyen işletmeye yapılan teklifin bedeli (js/tycoon.js) */
-  buyBiz(b, pr = this.bizPrice(b)) {
+  buyBiz(b, pr = this.bizPrice(b), quiet = false) {
     if (this.law.level > 0) { UI.feed(Tr('Aranırken kimse sana tapu vermez.'), 'warn'); return false; }
     if (!this.spend(pr)) return false;
     if (this.tycoon) delete this.tycoon.dist[this.bKey(b)];
@@ -63,6 +63,7 @@ const BizSystems = {
     this.stat('businesses', 1);
     this.addHonor(1);
     this.tyBought(this.biz[this.biz.length - 1]);
+    if (quiet) return true;   // toptan alınan şirketin dükkânları (js/succession.js)
     Audio_.ui('cash');
     UI.toast(Tr('İşletme Satın Alındı'), kr ? Tr`${b.name} artık senin. ${kr.name} işletmeci olarak kalıyor.` : Tr`${b.name} artık senin.`, 'ok');
     this.bizIntro();

@@ -627,6 +627,7 @@ const GameSystems = {
     const b0 = r.bounty; this.favAlibi(r); if (r.parts && b0 > 0 && r.bounty !== b0) for (const q of r.parts) q.b *= r.bounty / b0;   // senden yana tanıklık edecek biri varsa (js/favors.js)
     if (/murder|Law/.test(r.type) || (L.level > 0 && r.type === 'assault')) L.resist = true;   // öldürme ve kanuna saldırı: doğrudan çatışma
     const was = L.level > 0;
+    for (const v of r.vics || [r.victim]) if (v && v.patron && v.dead) this.magKnown(v.patron, r.masked);   // patron cinayeti (js/succession.js)
     for (const v of r.vics || [r.victim]) if (v && v.dead) v.evidence = false;   // bilinen cinayet: cesedi yeniden suç yazdırmaz
     // her suç dosyaya ayrı girer, dosya kabardıkça daha az ekler (js/lawword.js)
     let add = 0; for (const q of r.parts || [{ t: r.type, b: r.bounty }]) add += this.lawAdd(q.t, q.b, r.masked);
@@ -2626,6 +2627,7 @@ const GameSystems = {
       const b = this.insideB;
       return { x: P.x, y: P.y, label: b.name, urgent: true, actions: [{ n: Tr('Dışarı Çık'), fn: () => this.leaveShop(b) }] };
     }
+    if (this._out) this.outScan(add);   // kendi kasabasında oturan patron (js/succession.js)
     if (this.meet) this.meetScan(add);   // toplantı masası (js/parley.js)
     if (this._mayS) this.mayScan(add);   // seçim kürsüsü (js/mayor.js)
     if (this._fireS) this.fireScan(add);   // kova doldurma ve dökme (js/townfire.js)

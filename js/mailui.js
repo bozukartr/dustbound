@@ -21,7 +21,7 @@ const MailUI = {
     const next = () => { this.pop(); if (!last) this.openLetters(L, i + 1); };
     this.menu({
       title: v0.tel ? Tr('Telgraf') : Tr('Mektup'), cls: 'small letter', wallet: v0.acts.some(a => a.fx && a.fx.m), sub: () => (L.length > 1 ? `${i + 1} / ${L.length}` : ''), build: () => {
-        const v = G.mailView(e), it = [{ html: this.paper(v) }]; for (const a of v.acts) { const m = a.fx && a.fx.m < 0 ? -a.fx.m : 0; it.push({ label: a.t, disabled: G.player.money < m, why: Tr('Yeterli paran yok.'), fn: () => { if (!this.letterSeen()) return; if (G.mailAct(e, a)) next(); } }); }
+        const v = G.mailView(e), it = [{ html: this.paper(v) }]; for (const a of v.acts) { const m = a.fx && a.fx.m < 0 ? -a.fx.m : 0; it.push({ label: a.t, disabled: G.player.money < m || !!a.can && !a.can(), why: Tr('Yeterli paran yok.'), fn: () => { if (!this.letterSeen()) return; if (G.mailAct(e, a)) next(); } }); }
         if (!last) it.push({ label: Tr`Sonraki (${L.length - 1 - i})`, cls: 'dim', fn: next }); else if (!v.acts.length) it.push({ label: Tr('Katla, Kaldır'), fn: next }); return it;
       },
     }); const S = $$('.panel.letter .p-list').pop(); if (S) S.scrollTop = 0;   // uzun mektup başından okunsun
@@ -74,11 +74,15 @@ const MailUI = {
     if (G.meet) { const w = G.meetWhen(); h += `<h3 class="jr-h">${G.meet.k === 'table' ? Tr('Baronlar Masası') : Tr('Randevu')}</h3><p class="jr-note">${G.meet.who.map(id => MAGNATES[id].n).join(', ')}<br>${w.b} · ${w.h} <button type="button" class="ml-b" data-meet="go">${Tr('Haritada Göster')}</button> <button type="button" class="ml-b" data-meet="no">${Tr('İptal Et')}</button></p>`; }
     h += `<h3 class="jr-h">${Tr('Mektuplar')}</h3>`; if (W) h += `<p class="jr-note">${Tr`Postanede seni bekleyen ${W} mektup var.`}</p>`;
     h += L.length ? `<div class="ml-list">${L.slice(0, 24).map(e => { const v = G.mailView(e); return `<button type="button" data-mail="${e.i}" class="${e.st < 2 ? 'new' : ''}${v.acts.length ? ' ask' : ''}"><b>${escapeHtml(v.who)}</b><span>${escapeHtml((v.pre || v.x[0]).slice(0, 62))}${(v.pre || v.x[0]).length > 62 ? '…' : ''}</span></button>`; }).join('')}</div>` : `<p class="jr-note">${Tr('Henüz mektup almadın.')}</p>`;
+    // satılık şirketler ve hakkında konuşulanlar (js/succession.js)
+    const E = G.estates(), sw = G.suspWord(); if (E.length) h += `<h3 class="jr-h">${Tr('Satılık Şirketler')}</h3>` + E.map(id => { const s = G.magS(id); return `<p class="jr-note"><b>${G.magCo(id)}</b> · ${Tr`${s.est.u - G.day} gün kaldı`}<br>${escapeHtml(G.estWhat(id))}<br><button type="button" class="ml-b" data-est="${id}">${Tr`Şirketi Satın Al (${fmtMoney(s.est.p)})`}</button></p>`; }).join('');
+    if (sw) h += `<p class="jr-note">${sw}</p>`;
     if (T) h += `<h3 class="jr-h">${Tr('Rakip Patronlar')}</h3><div class="mg-list">${G.magList().filter(id => G.magS(id).met || G.magS(id).r).map(id => this.magCard(id)).join('') || `<p class="jr-note">${Tr('Henüz hiçbiriyle tanışmadın. Postaneden yazabilirsin.')}</p>`}</div>`;
     return h;
   },
   mailTabBind(el, render) {
     for (const n of el.querySelectorAll('[data-mail]')) n.onclick = () => { const e = G.mail.in.find(q => q.i === +n.dataset.mail); if (e) this.openLetters([e]); };
+    for (const n of el.querySelectorAll('[data-est]')) n.onclick = () => { if (G.magBuyCo(n.dataset.est)) render(); };
     for (const n of el.querySelectorAll('[data-meet]')) n.onclick = () => { const b = G.meetB(); if (n.dataset.meet === 'go' && b) { G.setWaypoint(b.door.x, b.door.y, Tr('Toplantı')); this.feed(Tr('Toplantının yeri haritada işaretlendi.')); } else if (n.dataset.meet === 'no') { G.meetDrop(); render(); } };
   },
 };

@@ -25,6 +25,8 @@ const MAGNATES = {
   ames:     { n: 'Rosalind Ames', sec: 'konak', co: () => Tr('Ames Otelleri'), town: 'stclement', sex: 'f', tr: 'proud', gift: 'chocolate', seed: 133, look: { hat: 'top', coat: '#5a2a4a', hair: '#6a4028' } },
   sloane:   { n: 'Everett Sloane', sec: 'banka', co: () => Tr('Sloane Bankacılık'), town: 'stclement', sex: 'm', tr: 'cold', gift: 'pocket_watch', seed: 145, look: { hat: 'bowler', coat: '#24242a', beard: 0, hair: '#6a6660' } },
 };
+/* patron öldüyse yerine geçenin adı (js/succession.js) */
+for (const id in MAGNATES) { const m = MAGNATES[id], n = m.n, x = m.sex, H = () => (typeof G !== 'undefined' && G.mags && G.mags.m[id] && G.mags.m[id].heir) || null; m.n0 = n; Object.defineProperty(m, 'n', { enumerable: true, get() { const h = H(); return h ? h.n : n; } }); Object.defineProperty(m, 'sex', { enumerable: true, get() { const h = H(); return h ? h.sex : x; } }); }
 /* toplantıda hangi söz kime işler: ov övgü, hes hesap, dost içtenlik, sert baskı */
 const MAG_MOD = {
   proud: { ov: 20, hes: 2, dost: -2, sert: -24 }, cold: { ov: -10, hes: 20, dost: -6, sert: 0 }, warm: { ov: 4, hes: -2, dost: 20, sert: -26 },
@@ -34,9 +36,9 @@ const MAG_TIERS = [{ inf: 0, firm: 0 }, { inf: 25, firm: 1 }, { inf: 50, firm: 2
 const DEAL = { TRUCE: 14, PACT: 12, PACTX: 1.08, OILX: 1.1, SUPPLY: 10, SUPPLYX: 0.92, CALM: 12, GOV: 18, GOVX: 5 };
 
 const MagnateSystems = {
-  magInit() { this.mags = { m: {}, d: { truce: {}, pact: {}, calm: 0, supply: 0, gov: 0, jv: [] }, tier: 0 }; },
+  magInit() { this.mags = { m: {}, d: { truce: {}, pact: {}, calm: 0, supply: 0, gov: 0, jv: [] }, tier: 0, sus: 0 }; this._out = null; },
   saveMags() { return this.mags; },
-  loadMags(d) { this.magInit(); if (!d || typeof d !== 'object') return; const M = this.mags; for (const id in d.m || {}) if (MAGNATES[id] && d.m[id]) M.m[id] = d.m[id]; Object.assign(M.d, d.d || {}); if (!Array.isArray(M.d.jv)) M.d.jv = []; M.tier = d.tier | 0; },
+  loadMags(d) { this.magInit(); if (!d || typeof d !== 'object') return; const M = this.mags; for (const id in d.m || {}) if (MAGNATES[id] && d.m[id]) M.m[id] = d.m[id]; Object.assign(M.d, d.d || {}); if (!Array.isArray(M.d.jv)) M.d.jv = []; M.tier = d.tier | 0; M.sus = +d.sus || 0; for (const k of ['fame', 'detD', 'blk', 'gun', 'lastM']) if (d[k] !== undefined) M[k] = d[k]; for (const id in M.m) { const E = M.m[id].est; if (E && (!isFinite(E.p) || !isFinite(E.u))) M.m[id].est = null; } },
   magS(id) { const M = this.mags.m; return M[id] || (M[id] = { r: 0 }); },
   magR(id) { const s = this.mags && this.mags.m[id]; return s ? s.r : 0; },
   magRel(id, v) { const s = this.magS(id); s.r = clamp(Math.round((s.r + v) * 10) / 10, -100, 100); return s.r; },
@@ -47,7 +49,7 @@ const MagnateSystems = {
   /* iş başında mı: petrolcü sahası varken, ötekiler pazarda rakip dükkân kaldıkça */
   magOn(id) { const m = MAGNATES[id], s = this.mags && this.mags.m[id]; if (!m || s && s.dead) return false; if (m.oil !== undefined) return !!this.tycoon && this.tycoon.oil.f.some(f => f.own === m.oil); const S = this.sectors()[m.sec]; return !!S && S.n > S.own; },
   magList() { return Object.keys(MAGNATES).filter(id => this.magOn(id)); },
-  magLook(id) { const m = MAGNATES[id], L = randomLook(m.sex, new RNG(m.seed * 97 + 5)); return Object.assign(L, m.look, { sex: m.sex }); },
+  magLook(id) { const m = MAGNATES[id], h = this.magHeir(id); if (h) return Object.assign(randomLook(h.sex, new RNG(h.seed * 97 + 5)), { sex: h.sex }); const L = randomLook(m.sex, new RNG(m.seed * 97 + 5)); return Object.assign(L, m.look, { sex: m.sex }); },
   /* yakınlığın adı */
   magWord(r) { return r >= 60 ? Tr('dost') : r >= 25 ? Tr('sıcak') : r > -20 ? Tr('mesafeli') : r > -55 ? Tr('soğuk') : Tr('düşman'); },
   /* itibar ya da şirket basamağı: hangisi büyükse */
@@ -70,7 +72,7 @@ const MagnateSystems = {
 
   /* ---------------- günlük ---------------- */
   magDaily() {
-    const M = this.mags, D = M.d, T = this.magTier();
+    this.sucDaily(); const M = this.mags, D = M.d, T = this.magTier();
     if (T > M.tier) { M.tier = T; UI.toast([, Tr('Rakiplerin Seni Duydu'), Tr('Söz Sahibi'), Tr('Baronların Gözü Sende')][T], [, Tr('Patronlar artık sana yazacak. Postaneden sen de yazabilirsin.'), Tr('Rakiplerinle masaya oturabilirsin.'), Tr('Yakında bir davet gelir.')][T], 'ok'); }
     for (const id in M.m) { const s = M.m[id]; if (Math.abs(s.r) > 15) s.r -= Math.sign(s.r) * 0.35; }
     // ortak iş: her gün pay, sonunda hesap kapanır

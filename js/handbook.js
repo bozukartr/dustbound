@@ -245,6 +245,7 @@ const Handbook = {
         Tr`İtibarın ya da şirketin büyüdükçe rakip patronlar seni duyar: önce yazışırsınız (nüfuz ${MAG_TIERS[1].inf} ya da ${FIRM_LV[1].n}), sonra görüşürsünüz (${MAG_TIERS[2].inf} ya da ${FIRM_LV[2].n}), sonunda Baronlar Masası'na çağrılırsın (${MAG_TIERS[3].inf} ya da ${FIRM_LV[3].n}).`,
         Tr('Toplantıda konuyu sen açarsın: ateşkes, fiyat anlaşması, satın alma, ortak iş, ucuz mal. Övgü, hesap, içtenlik ya da baskıdan hangisinin işleyeceği karşındakinin huyuna bağlıdır. Huyunu ilk görüşmede öğrenirsin.'),
         Tr('Baronlar Masası iki konuyu oylar. Oy vermeden önce birine kulis yapabilirsin. Geçen karar herkes için geçerlidir.'),
+        Tr`Patronlar kendi kasabalarında öğlen ve akşam bir masada oturur. Biri öldürülürse avukatı ${SUC.EST} gün boyunca şirketini satar; alırsan bütün sahaları ya da dükkânları senin olur. Almazsan başına varisi geçer. Şirketi çabuk alan, şüpheyi de alır: dedektif gelir, masaya çağrılmazsın.`,
         Tr('Hediye yolla: herkesin sevdiği başka bir şey var. Kiminle aranın iyi olduğu, kapını kimin yakacağını da belirler.'),
       ]) },
       { id: 'influence', ic: 'cash', t: Tr('Nüfuz, Rüşvet ve Korumalar'), b: () => li([
