@@ -2160,6 +2160,34 @@
     P3.oilTank(m, x - 12, y, z + 9, 8, 13, '#6e3626');
     P3.oilTank(m, x + 12, y, z + 10, 9, 15, '#7a3a2a');
   };
+  /* yanmış petrol tesisi (js/sabotage.js): yerde is lekesi, kömürleşmiş kirişler, yırtılmış sac */
+  const soot = (m, x, y, z, rx, rz) => { m.set({ mat: MAT.SOLID, wind: 0, flags: F.NOSHADOW | F.NOOUTLINE, bone: 0 }); m.ell(x, y + 0.04, z, rx, 0.12, rz, C('#1c1815'), { nu: 14, nv: 3, ymin: 0 }); m.ell(x + rx * 0.2, y + 0.07, z - rz * 0.1, rx * 0.66, 0.12, rz * 0.62, C('#0f0d0b'), { nu: 12, nv: 3, ymin: 0 }); m.set({ flags: 0 }); };
+  P3.wellWreck = (m, x, y, z, h) => {
+    const ch = C('#1f1a17'), ch2 = C('#2e2620'), ash = C('#4a433d'), a0 = h * 6.28; soot(m, x, y, z, 15, 11);
+    m.box(x, y + 0.8, z, 9, 0.8, 9, ch2, { top: C('#262019') }); m.box(x - 12.3, y + 2.6, z - 2, 3.3, 2.6, 3.3, C('#2a2624'), { top: C('#3e3936') });
+    // ayakta kalan kırık ayaklar
+    for (const [i, [sx, sz, H]] of [[-1, -1, 17], [1, -1, 9], [-1, 1, 12], [1, 1, 5]].entries()) { const k = 5.6 / 46; m.tube([x + sx * 7.6, y, z + sz * 7.6], [x + sx * (7.6 - H * k), y + H, z + sz * (7.6 - H * k)], 0.7, 0.35, i & 1 ? ch : ch2, { seg: 4 }); }
+    m.tube([x - 6, y + 8, z - 6], [x + 6.6, y + 6, z - 6.4], 0.35, 0.3, ch, { seg: 4 }); m.tube([x - 6.4, y + 9, z - 6], [x - 6.6, y + 7, z + 6.4], 0.35, 0.3, ch, { seg: 4 });
+    // yere devrilmiş gövde ve kirişler
+    const c = Math.cos(a0), s = Math.sin(a0); for (const [u, v, l, e, y1] of [[2, -3, 30, 0.05, 3], [3, 3, 27, -0.08, 2.2], [-3, 0, 19, 0.6, 5], [4, 0, 15, -0.9, 1.4], [0, 5, 12, 1.4, 1.2]]) { const q = a0 + e, X = x + c * u - s * v, Z = z + s * u + c * v; m.tube([X, y + 1.2, Z], [X + Math.cos(q) * l, y + y1, Z + Math.sin(q) * l], 0.6, 0.45, v > 0 ? ch : ch2, { seg: 4 }); }
+    for (let k = 0; k < 5; k++) { const u = 8 + k * 5; m.tube([x + c * u + s * 3.6, y + 2, z + s * u - c * 3.6], [x + c * (u + 2) - s * 3.6, y + 2.1, z + s * (u + 2) + c * 3.6], 0.28, 0.28, ch, { seg: 3 }); }
+    for (let k = 0; k < 7; k++) { const a = k * 2.4 + h * 9, r = 5 + (k * 37 % 9); m.box(x + Math.cos(a) * r, y + 0.5, z + Math.sin(a) * r * 0.8, 0.9 + (k % 3) * 0.4, 0.5, 0.7, k & 1 ? ash : ch); }
+  };
+  P3.tankWreck = (m, x, y, z, r, h) => {
+    const rust = C('#4a2a20'), dk = C('#241c19'), n = 11; soot(m, x, y, z, r + 7, r + 4); m.set({ flags: F.HOLE });
+    // yırtılıp dışa açılmış sac şeritler
+    for (let k = 0; k < n; k++) { const a = k / n * 6.283 + h, H = 3 + ((k * 53 + (h * 20 | 0)) % 7) * 1.35, o = 1 + ((k * 31) % 5) * 0.9, w = 6.283 / n * r * 0.54, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r, tx = -Math.sin(a) * w, tz = Math.cos(a) * w, ox = Math.cos(a) * o, oz = Math.sin(a) * o; m.quad([X - tx, y, Z - tz], [X + tx, y, Z + tz], [X + tx * 0.6 + ox, y + H, Z + tz * 0.6 + oz], [X - tx * 0.8 + ox, y + H * 0.8, Z - tz * 0.8 + oz], k & 1 ? rust : dk, [Math.cos(a), 0.2, Math.sin(a)]); }
+    m.set({ flags: 0 }); m.cyl(x, y, z, r * 0.96, 0.7, C('#0d0b0a'), { seg: 16 }); m.box(x + r + 5, y + 0.9, z + 3, 3.4, 0.5, 2.6, rust); m.box(x - r - 4, y + 0.8, z - 2, 2.2, 0.5, 3, dk); m.box(x + 2, y + 0.9, z + r + 4, 2.8, 0.4, 1.8, rust);
+  };
+  P3.refWreck = (m, x, y, z, h) => {
+    const dk = C('#241f1c'), br = C('#4a2a22'); soot(m, x, y, z + 2, 31, 21);
+    m.set({ mat: MAT.BRICK, flags: F.HOLE }); m.cyl(x - 17.5, y, z - 8, 3.5, 17, br, { seg: 10, r2: 2.9, top: false }); m.set({ flags: 0 });
+    m.box(x - 9.5, y + 2, z - 7, 12.5, 2, 4, br, { top: C('#2a1c18') }); for (const [a, b, c] of [[-15, -1, 1.4], [-13, 1, 1], [-20, 0, 1.2], [-6, -1, 0.9], [-19, -14, 1.1]]) m.box(x + a, y + c * 0.6, z + b, c * 1.3, c * 0.6, c, br);
+    m.set({ mat: MAT.SOLID }); m.push(M4.mul(M4.translate(x - 16, y + 5.4, z - 6), M4.rotZ(-1.32))); m.cyl(0, 0, 0, 4.4, 17, dk, { seg: 12, bottom: true, topCol: C('#0f0d0c') }); m.pop();
+    // devrilen ayrıştırma kulesi
+    m.cyl(x + 9, y, z - 8, 4, 7, dk, { seg: 12, topCol: C('#0f0d0c') }); m.push(M4.mul(M4.translate(x + 8, y + 4, z - 10), M4.mul(M4.rotY(0.5 + h), M4.rotZ(-1.5)))); m.cyl(0, 0, 0, 4, 31, C('#35312e'), { seg: 12, bottom: true, topCol: C('#1a1716') }); for (const q of [9, 21]) m.cyl(0, q, 0, 5.6, 0.7, C('#1c1a19'), { seg: 12, bottom: true }); m.pop();
+    P3.tankWreck(m, x - 12, y, z + 9, 8, h); P3.tankWreck(m, x + 12, y, z + 10, 9, 1 - h);
+  };
   // hayvan iskeleti (küçük): kaburga kemerleri ve kafatası
   const bone = (m, pts, r, col) => { for (let i = 1; i < pts.length; i++) m.tube(pts[i - 1], pts[i], r, r, col, { seg: 4, caps: i === 1 || i === pts.length - 1 }); };
   const ribArc = (m, x, y, z, r, col, rr) => { const pts = []; for (let k = 0; k <= 6; k++) { const t = Math.PI * (0.08 + 0.84 * k / 6); pts.push([x, y + Math.sin(t) * r, z + Math.cos(t) * r]); } bone(m, pts, rr, col); };

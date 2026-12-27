@@ -1924,6 +1924,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(DailySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(RemainSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(BlazeSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(FireToolSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(SabotageSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(PlotSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CitySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcNav));

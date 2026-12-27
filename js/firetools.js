@@ -45,6 +45,7 @@ const FireToolSystems = {
       put(e.x, e.y, dist(e.x, e.y, x, y), e.dead && this.remName ? this.remName(e) : e.name || (e.def && e.def.n), 0, (by) => this.ignite(e, by));
     }
     const cx = x >> 4, cy = y >> 4; for (let b = cy - 2; b <= cy + 2; b++) for (let a = cx - 2; a <= cx + 2; a++) { if (!W.inb(a, b)) continue; const i = b * WW + a, k = this.blzKind(i); if (!k) continue; const px = a * TS + 8, py = b * TS + 8; put(px, py, dist(px, py, x, y), k === 'tree' ? Tr('Ağaç') : k === 'bush' ? Tr('Çalı') : Tr('Saman'), k === 'tree' ? 1 : 0, (by) => this.igniteTile(i, by)); }
+    if (this.tycoon) for (const [d, p] of this.sabNear(x, y, R + 4)) put(p.x + clamp(x - p.x, -p.r, p.r), p.y + clamp(y - p.y, -p.r, p.r), d, this.sabName(p), 1, (by) => this.sabIgnite(p, by));   // petrol tesisi (js/sabotage.js)
     for (const b of this.fireBNear(x, y, R)) { const px = clamp(x, b.x * TS, (b.x + b.w) * TS), py = clamp(y, b.y * TS, (b.y + b.h) * TS); put(px, py, dist(px, py, x, y) + 2, b.name, 1, (by) => this.igniteB(b, by)); }
     return best;
   },
@@ -118,7 +119,7 @@ const FireToolSystems = {
     const W = this.world, P = this.player; Audio_.play('cup', { x, y, vol: 1, rate: 1.35, dist: 700 }); if (this.blzWet(x, y)) { Audio_.play('splash', { x, y, vol: 0.7 }); if (typeof Blaze !== 'undefined') Blaze.steam(x, y, 6); return; }
     const wet = this.blzRain(x, y) > 0.6; this.ignitePool(x, y, wet ? FTL.POOL * 0.7 : FTL.POOL, by, wet ? 5 : BLZ.LIFE.pool); if (typeof Blaze !== 'undefined') Blaze.glass(x, y); Reflex.crack(x, y, 150, 1.1); this.fx.shake = Math.max(this.fx.shake || 0, 1.6);
     for (const e of [...this.ents, P]) { if (e.remove || this.floorHid(e)) continue; const w = e.kind === 'wagon', d = dist(w ? e.bx : e.x, w ? e.by : e.y, x, y); if (d < (w ? 24 : e.kind === 'horse' ? 18 : 13)) this.ignite(e, by, 0.5); }
-    const B = b || this.fireBNear(x, y, 13)[0]; if (B) this.igniteB(B, by); if (by === P) this.noise(x, y, 320, 'glass'); this.qEvent('molotov', { x, y, owner: by });
+    const B = b || this.fireBNear(x, y, 13)[0]; if (B) this.igniteB(B, by); if (this.tycoon) for (const [, p] of this.sabNear(x, y, 15)) this.sabIgnite(p, by); if (by === P) this.noise(x, y, 320, 'glass'); this.qEvent('molotov', { x, y, owner: by });
   },
 
   /* meşaleyle vuruş: önündeki tutuşur (js/entities.js melee) */

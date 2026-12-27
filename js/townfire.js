@@ -143,12 +143,14 @@ const FireSystems = {
   },
   fireLost(S) {
     const b = S.b, t = S.t, near = dist2(this.player.x, this.player.y, b.door.x, b.door.y) < 900 ** 2; this.fireEnd(S, 'lost'); S.fs = 0.9; const show = !!S.v && Phys.on && Burn.near(S); this.fireBurn(b, show); if (S.v && !show) S.v.roof = 0;
-    for (const r of this.residents(t)) if (r.home === b) { const L = t.buildings.filter(q => q.type === 'house' && !q.shut && q.home === undefined); r.home0 = b; r.home = L.length ? pick(L) : t.buildings.find(q => q.enter && !q.shut) || b; if (r.inside === b) r.inside = null; if (r.ent) r.ent.planKey = null; }
+    this.fireHomes(t, b); this.sabShop(b, S.f.by);
     this.rumAdd('fire', { t, x: b.door.x, y: b.door.y, n: S.nm }); if (!near) return;
     UI.toast(Tr`${S.nm} yandı`, S.f.me ? Tr('Elinden geleni yaptın.') : Tr('Yarın iskele kurulur.'), 'warn'); if (!show) Audio_.play('tree_fall', { x: b.door.x, y: b.door.y, dist: 900 }); this.fx.shake = Math.max(this.fx.shake || 0, 2.4);
     if (S.f.me) for (const r of this.fireFolk(S)) { const m = this.mem(r); m.op = clamp((m.op || 0) + (r.home0 === b ? 10 : 3), -100, 100); }
     if (!show && typeof Phys !== 'undefined' && Phys.on) { const x = (b.x + b.w / 2) * TS, y = (b.y + b.h) * TS; for (let i = 0; i < 5; i++) Phys.dust(x + rnd(-b.w, b.w) * 7, y + rnd(-20, 6), 12, 1.7); for (let i = 0; i < 60; i++) Phys.bit({ x: x + rnd(-b.w, b.w) * 7, y: (S.g ? S.g.z : 0) + rnd(10, 34), z: y - rnd(0, b.h * 14), vx: rnd(-40, 40), vy: rnd(30, 110), vz: rnd(-30, 40), s: 0.5, c: [2.6, 1.2, 0.36], k: 3, d: rnd(0.8, 1.9), glow: 1, drag: 0.8, tail: 0.035, swirl: 30 }); }
   },
+  /* yanan binada oturanlar başka eve taşınır */
+  fireHomes(t, b) { for (const r of this.residents(t)) if (r.home === b) { const L = t.buildings.filter(q => q.type === 'house' && !q.shut && q.home === undefined); r.home0 = b; r.home = L.length ? pick(L) : t.buildings.find(q => q.enter && !q.shut) || b; if (r.inside === b) r.inside = null; if (r.ent) r.ent.planKey = null; } },
   /* bina kararır ve kapanır; ertesi gün iskele, birkaç gün sonra yenisi (js/devworld.js devRaised). late: 3B'de çatı
      gözünün önünde çöker, yanmış hâli çöküş bitince kurulur (js/burning.js) */
   fireBurn(b, late) { const D = this.dev; (D.bn || (D.bn = {}))[this.bKey(b)] = 1; b.burnt = 1; b.fire = 0; this.devSetShut(b, true); delete b.wip; this.devWork(b, Math.max(1, bLv(b)), 1); if (!late) this.world.buildingDirty(b); },
