@@ -138,7 +138,7 @@ const FirmSystems = {
         if (s.asked !== this.bday) { s.asked = this.bday; s.mood = Math.min(100, s.mood + 2); }
         e.say(s.mood >= 35 && A.length && chance(0.7) ? pick(A).t : mood, 4);
       } },
-      { n: Tr`İkramiye Ver (${fmtMoney(bizR2(s.w * 2))})`, fn: () => { if (s.bon === this.bday) { e.say(Tr('Bugün verdin ya patron, sağ ol.'), 2.5); return false; } if (!this.staffBonus(z, s)) return false; s.bon = this.bday; face(); e.say(pick([Tr('Eline, kesene bereket patron!'), Tr('Bunu hiç beklemiyordum. Sağ ol!')]), 3); } },
+      { n: Tr`İkramiye Ver (${fmtMoney(bizR2(s.w * 2))})`, fn: () => { if (s.bon === this.bday) { e.say(Tr('Bugün verdin ya patron, sağ ol.'), 2.5); return false; } if (!this.staffBonus(z, s)) return false; s.bon = this.bday; face(); e.say(sayPick([Tr('Eline, kesene bereket patron!'), Tr('Bunu hiç beklemiyordum. Sağ ol!')]), 3); } },
       { n: Tr('Çalışanlar Sayfası'), fn: () => UI.openFirm(z, 3) },
     ];
   },

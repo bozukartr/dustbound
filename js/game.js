@@ -76,7 +76,7 @@ const G = {
     if (this.homeEdit) this.homeEditEnd(true);   // evi düzenleme kipi (js/homestead.js)
     this.reveal = new Uint8Array(FW * FW);
     if (!this.fogCanvas || this.fogCanvas.width !== FW) { this.fogCanvas = makeCanvas(FW, FW); this.fogCtx = this.fogCanvas.getContext('2d'); this.fogEdge = makeCanvas(FW, FW); this.fogEdgeCtx = this.fogEdge.getContext('2d'); }
-    this.travelT = 10; this.eventT = 70; this.evLast = [];
+    this.travelT = 10; this.eventT = 70; this.evLast = []; this.said = {};
     this.amb = { birds: [], tumbles: [], flies: [] };
     this.curTown = null; this.curRegion = null; this.hints = {};
     this.tale = null; this.tk = null; this.cine = false;
@@ -421,7 +421,7 @@ const G = {
       horse: h ? { breed: h.breed, name: h.name, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead, shod: h.shod } : null,
       weather: this.weather, loads: [this.heatLoad || 0, this.coldLoad || 0], law: this.law, honor: this.honor, bank: this.bank, scars: this.scars, stats: this.stats, skills: this.skills, achieved: this.achieved,
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
-      hsold: this.hsold || null, evLast: this.evLast || [], woodlots: [...this.woodlots], burnt: this.blzSave(), rem: this.saveRem(),
+      hsold: this.hsold || null, evLast: this.evLast || [], said: Object.fromEntries(SAID.KEEP.filter(k => this.said && this.said[k]).map(k => [k, this.said[k]])), woodlots: [...this.woodlots], burnt: this.blzSave(), rem: this.saveRem(),
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, memorials: this.memorials, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
       sight: 1, opened: this.opened, hsale: this.saveHsale(), skiff: this.skiff, tale: this.saveTale(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, bathRent: this.bathRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, kin: this.kin, tfire: this.tfire, may: this.may, rum: this.rum, jail: this.jail, ncr: this.ncr, cmp: this.cmpSave(), fav: this.fav, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
@@ -581,7 +581,7 @@ const G = {
     part('memorials', () => this.restoreMemorials(d.memorials || []), () => this.restoreMemorials([]));
     this.world.harvested = new Map(d.harvested || []);
     part('burnt', () => this.blzRestore(d.burnt), () => { this.burnt = new Map(); });   // yanmış ağaç ve çalılar (js/blaze.js)
-    part('woodlots', () => Woodcutting.restore(d.woodlots)); this.evLast = Array.isArray(d.evLast) ? d.evLast.slice(-ENC.KEEP) : []; this.hsold = d.hsold && Array.isArray(d.hsold.s) ? d.hsold : null;
+    part('woodlots', () => Woodcutting.restore(d.woodlots)); this.evLast = Array.isArray(d.evLast) ? d.evLast.slice(-ENC.KEEP) : []; this.said = {}; if (d.said) for (const k of SAID.KEEP) if (Array.isArray(d.said[k])) this.said[k] = d.said[k].slice(-SAID.WORLD); this.hsold = d.hsold && Array.isArray(d.hsold.s) ? d.hsold : null;
     this.world.searched = new Map(d.searched || []); this.ruinNotes = d.ruinNotes || {};   // harabe ve ofislerde aranan eşyalar (js/ruins.js)
     part('heir', () => this.loadHeir(d.heir), () => this.loadHeir(null));   // Ashcombe yadigârları (js/heirlooms.js)
     part('ruinNotes', () => this.applyRuinState());
@@ -1926,6 +1926,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(PlotSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CitySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcNav));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcMind));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(DialogSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcSense));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcCombat));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcMorale));

@@ -482,7 +482,7 @@ class Wagon extends Ent {
     if (this.kidnap) G.kidAlarm(this.kidnap);   // kaçıranların arabası (js/roadevents.js)
     // gövdeye ya da atlara gelen mermi sürücüye değmez: sürücü yalnızca atları kamçılar
     if (how !== 'body' && chance(this.kidnap ? 0.6 : 0.45)) { const n = this.throwDriver(); n.hurt(dmg, 'player', 'gun'); return; }
-    if (!(this.panicT > 0)) Bubbles.add(this, pick([Tr('Haydut var!'), Tr('Deh! Deh!'), Tr('Vurmayın!')]), 2);
+    if (!(this.panicT > 0)) Bubbles.add(this, sayPick([Tr('Haydut var!'), Tr('Deh! Deh!'), Tr('Vurmayın!')]), 2);
     this.panicT = 14;
   }
   /* Sürücü arabadan iner (düşer); NPC olarak dünyaya eklenir */
@@ -628,8 +628,8 @@ class Wagon extends Ent {
     if (!o || o.kind !== 'npc' || o.dead || o.bound || o.hostile || o.isLaw || o.state === 'sit' || o.dodgeT > 0) return;
     const side = Math.sign(-Math.sin(this.ang) * (o.x - this.x) + Math.cos(this.ang) * (o.y - this.y)) || 1;
     o.talk = null; o.pauseT = 0; o.dodgeT = 0.7; o.dodgeA = this.ang + side * Math.PI / 2; Reflex.leap(o, o.dodgeA, this);
-    if (this.honkT <= 0) { this.honkT = 4; if (this.motor) this.honk(); Bubbles.add(this, pick(this.motor ? [Tr('Dıt dıt!'), Tr('Yol verin!'), Tr('Çekilin, araba geliyor!')] : [Tr('Yol verin!'), Tr('Çekilin, araba geliyor!'), Tr('Hooop!')]), 1.8); }
-    if (chance(0.35)) setTimeout(() => { if (!o.dead && !o.remove) Bubbles.add(o, pick([Tr('Tamam, tamam!'), Tr('Gözünü aç biraz!'), Tr('Ezecektin az kalsın!')]), 1.8); }, 500);
+    if (this.honkT <= 0) { this.honkT = 4; if (this.motor) this.honk(); Bubbles.add(this, sayPick(this.motor ? [Tr('Dıt dıt!'), Tr('Yol verin!'), Tr('Çekilin, araba geliyor!')] : [Tr('Yol verin!'), Tr('Çekilin, araba geliyor!'), Tr('Hooop!')]), 1.8); }
+    if (chance(0.35)) setTimeout(() => { if (!o.dead && !o.remove) Bubbles.add(o, sayPick([Tr('Tamam, tamam!'), Tr('Gözünü aç biraz!'), Tr('Ezecektin az kalsın!')]), 1.8); }, 500);
   }
   /* Korna (yakındaysa duyulur) */
   honk() { const P = G.player; if (P && dist2(this.x, this.y, P.x, P.y) < 340 * 340) Audio_.horn(this.x, this.y); }
@@ -673,7 +673,7 @@ class Wagon extends Ent {
       if (!pt) {
         this.route = null;
         if (this.city) { G.cityNext(this); return; }   // şehir trafiği: sokak ağında yeni rota
-        if (this.leg === 'in') { this.parkT = rnd(35, 60); if (this.stage) Bubbles.add(this, pick([Tr('Posta geldi!'), Tr('Yolcular, inin!')]), 2.5); G.wagonArrive(this); }
+        if (this.leg === 'in') { this.parkT = rnd(35, 60); if (this.stage) Bubbles.add(this, sayPick([Tr('Posta geldi!'), Tr('Yolcular, inin!')]), 2.5); G.wagonArrive(this); }
         else { this.dir = -this.dir; this.slot = null; }   // yola geri dön
         return;
       }
@@ -717,7 +717,7 @@ class Wagon extends Ent {
     const rail = G.railWagon(this);
     if (rail === 'stop') {
       target = 0; this.railWaitT = (this.railWaitT || 0) + dt;
-      if (this.railWaitT > 1 && !(this.railSayT > G.t) && chance(0.4)) { this.railSayT = G.t + 15; Bubbles.add(this, pick([Tr('Tren geçsin, bekleyelim.'), Tr('Hooop! Tren var.'), Tr('Önce tren geçsin.')]), 2); }
+      if (this.railWaitT > 1 && !(this.railSayT > G.t) && chance(0.4)) { this.railSayT = G.t + 15; Bubbles.add(this, sayPick([Tr('Tren geçsin, bekleyelim.'), Tr('Hooop! Tren var.'), Tr('Önce tren geçsin.')]), 2); }
     } else if (rail === 'cross' && !(ob && A.d < 6)) { target = Math.max(target, this.max * 1.2); this.railWaitT = 0; }
     else this.railWaitT = 0;
     // son güvence: bu adım bir arabanın, atın ya da atlının içine giriyorsa atma (dönüş de sayılır)
@@ -739,7 +739,7 @@ class Wagon extends Ent {
     // yolu kapalı: bekler, geri çekilir, dolanır ya da geri döner; zorlamaz
     if (rail !== 'stop') Traffic.jamThink(this, A.o && A.d < 14 ? A.o : hit, A.o ? A.d : 0, dt); else this.hold = 0;
     if (this.remove) return;
-    if (block && P === ob && this.honkT <= 0) { this.honkT = 5; if (this.motor) this.honk(); Bubbles.add(this, pick(this.motor ? [Tr('Dıt dıt! Çekil yoldan!'), Tr('Hey! Çekil önümden!'), Tr('Açılın!')] : [Tr('Yoldan çekil!'), Tr('Hey! Çekil önümden!'), Tr('Açılın!')]), 2); }
+    if (block && P === ob && this.honkT <= 0) { this.honkT = 5; if (this.motor) this.honk(); Bubbles.add(this, sayPick(this.motor ? [Tr('Dıt dıt! Çekil yoldan!'), Tr('Hey! Çekil önümden!'), Tr('Açılın!')] : [Tr('Yoldan çekil!'), Tr('Hey! Çekil önümden!'), Tr('Açılın!')]), 2); }
     this.phase += dt * this.spd * 0.15; this.mv = this.spd / 60;
     // hedef noktaya varınca ya da onu geçince (arkada kalınca) bir sonrakine geç
     const d2 = dist2(this.x, this.y, pt[0], pt[1]);
@@ -1605,7 +1605,7 @@ const TownLifeSystems = {
     const d2 = dist2(e.x, e.y, P.x, P.y);
     if (d2 > 330 * 330) return;
     // gazeteci çocuk manşet bağırır
-    if (e.plan && e.plan.act === 'news' && chance(0.12)) Bubbles.add(e, (chance(0.45) && r.t && this.adShout(r.t)) || this.devShout() || pick(NEWS_SHOUT), 2.6);
+    if (e.plan && e.plan.act === 'news' && chance(0.12)) Bubbles.add(e, (chance(0.45) && r.t && this.adShout(r.t)) || this.devShout() || sayPick(NEWS_SHOUT), 2.6);
     // oyuncudan nefret eden kaçınır
     const m = this.resMem && this.resMem[r.id];
     if (m && m.op <= -40 && d2 < 70 * 70 && !P.masked && this.los(e.x, e.y, P.x, P.y) && !(e.avoidT > this.clock)) {
@@ -1635,7 +1635,7 @@ const TownLifeSystems = {
     const line = this.dayLine(r);
     if (line && m.planDay !== this.day) { m.planDay = this.day; return line; }
     if (m.op >= 30 && chance(0.6)) return this.fmtLine(this.freshLine(e, RES_LINES.friend));
-    if (chance(0.35) && OCC_GREET[r.occ]) return this.freshLine(e, OCC_GREET[r.occ]);
+    if (chance(0.45) && OCC_GREET[r.occ]) return this.freshLine(e, r.occ === 'keeper' && r.work && KEEP[r.work.type] ? KEEP[r.work.type].concat(OCC_GREET.keeper) : OCC_GREET[r.occ]);
     const voice = GREETS[r.occ === 'kid' ? 'kid' : this.moodOf(r)];
     if (voice && chance(.38)) return this.freshLine(e, voice);
     return null;
@@ -1679,7 +1679,7 @@ const TownLifeSystems = {
   hijackWagon(w) {
     const n = w.throwDriver(this.player);   // sürücü oyuncunun yanına çekilir, oyuncu koltuğa sıçrar
     n.assaulted = true; n.state = 'flee'; n.t = 10;
-    n.say(pick([Tr('Al arabayı, yeter ki vurma!'), Tr('Haydut! Yardım edin!'), Tr('Bunu yanına bırakmam!')]), 2.5);
+    n.say(sayPick([Tr('Al arabayı, yeter ki vurma!'), Tr('Haydut! Yardım edin!'), Tr('Bunu yanına bırakmam!')]), 2.5);
     this.crime(w.motor ? 'cartheft' : 'horsetheft', w.x, w.y, n);
     w.owner = 'player';
     this.player.mount(w);

@@ -243,12 +243,12 @@ const JailSystems = {
   jailFeed(e, food) {
     const q = e.jail, rec = q.rec; if (!this.player.has(food)) return; this.player.removeItem(food, 1); rec.fed = this.day; this.addHonor(1); this.setAnim(e, 'eat', 6);
     const r = rec.r ? this.jailFind(rec.r) : null; if (r) this.mem(r).op = clamp((this.mem(r).op || 0) + 8, -100, 100);
-    e.say(pick([Tr('Şerifin çorbasından sonra bu ziyafet.'), Tr('Bunu unutmam.'), Tr('Tanrı ne verdiyse, sen de verdin.')]), 3); q.say = 16;
+    e.say(sayPick([Tr('Şerifin çorbasından sonra bu ziyafet.'), Tr('Bunu unutmam.'), Tr('Tanrı ne verdiyse, sen de verdin.')]), 3); q.say = 16;
   },
   jailPay(t, e, price) {
     if (!this.spend(price)) return; const rec = e.jail.rec, r = rec.r ? this.jailFind(rec.r) : null, s = e.jail.b.staffNpc;
     this.addHonor(2); if (r) this.mem(r).op = clamp((this.mem(r).op || 0) + 25, -100, 100); if (s) s.say(Tr('Para tamam. Çık bakalım.'), 2.5);
-    this.jailFree(t, rec); if (e.jail) setTimeout(() => { if (!e.remove) e.say(pick([Tr('Sana borçlandım.'), Tr('Gökyüzü! Ne kadar da büyükmüş.'), Tr('Bir daha mı? Asla. Bugün için konuşuyorum.')]), 3); }, 1500);
+    this.jailFree(t, rec); if (e.jail) setTimeout(() => { if (!e.remove) e.say(sayPick([Tr('Sana borçlandım.'), Tr('Gökyüzü! Ne kadar da büyükmüş.'), Tr('Bir daha mı? Asla. Bugün için konuşuyorum.')]), 3); }, 1500);
   },
   jailDoorActs(b) {
     const J = this.jail, P = this.player, C = this.jailCell(b), me = J.me && J.me.pl === 'cell'; if (!C) return null;
@@ -284,7 +284,7 @@ const JailSystems = {
     if (C) { P.x = C.out[0]; P.y = C.out[1] + 2; P.ang = P.aimAng = Math.PI; this.jailDoorOpen(b, 1.2); }
     P.hunger = Math.max(P.hunger, 45); P.thirst = Math.max(P.thirst, 45); P.energy = 80; P.clean = Math.max(0, P.clean - 25);
     this.addHonor(2); this.cam.x = P.x; this.cam.y = P.y; UI.toast(Tr('Serbest Bırakıldın'), Tr`${m.d} gün hapis yattın. Borcun ödendi.`, 'ok');
-    const s = b && b.staffNpc; if (s && !s.dead && !s.remove) s.say(pick([Tr('Silahların burada. Seni bir daha o tarafta görmeyeyim.'), Tr('Çık. Kapıyı da çarpma.')]), 3);
+    const s = b && b.staffNpc; if (s && !s.dead && !s.remove) s.say(sayPick([Tr('Silahların burada. Seni bir daha o tarafta görmeyeyim.'), Tr('Çık. Kapıyı da çarpma.')]), 3);
   },
 };
 /* Duruşlar: kemik 4-5 sol kol, 6-7 sağ kol; z öne */

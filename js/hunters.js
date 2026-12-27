@@ -22,7 +22,7 @@ const HUNTER_LINES = {
 
 const HunterSystems = {
   hunterLine(kind) {
-    return this.fmtLine(pick(HUNTER_LINES[kind])).replace('{b}', fmtMoney(this.law.bounty));
+    return this.fmtLine(sayPick(HUNTER_LINES[kind])).replace('{b}', fmtMoney(this.law.bounty));
   },
   /* Her karede: grup yoksa arada bir çıkma olasılığına bakılır */
   hunterTick(dt) {

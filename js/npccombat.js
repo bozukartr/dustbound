@@ -86,7 +86,7 @@ const NpcCombat = {
       if (!C || exposed || this.t - C.t > 8 || (e.retreat && !C.ret)) {
         const N = this.coverFind(e, T.x, T.y);
         if (N && (!C || exposed || dist2(N.x, N.y, C.x, C.y) > 24 * 24)) {
-          if (!C && chance(0.25)) e.say(pick([Tr('Siper alın!'), Tr('Kayaların arkasına!'), Tr('Başını eğ!')]), 1.6);
+          if (!C && chance(0.25)) e.say(sayPick([Tr('Siper alın!'), Tr('Kayaların arkasına!'), Tr('Başını eğ!')]), 1.6);
           N.st = 'go'; N.seenT = C ? C.seenT : this.t; N.ret = !!e.retreat; e.cov = C = N; e.nav = null;
         }
         else if (C && !exposed) C.t = this.t;

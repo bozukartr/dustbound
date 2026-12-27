@@ -145,7 +145,7 @@ const FireToolSystems = {
     if (!Q) {
       if (!(e.molo > 0) || !e.sees || e.fire || e.reloadT > 0 || pd < 58 || pd > 132 || (e.molCd = (e.molCd === undefined ? rnd(1.5, 4) : e.molCd) - dt) > 0 || this._molT > this.t || this.insideB || this.blzWet(P.x, P.y) || this.blzRain(e.x, e.y) > 0.5) return false;
       for (const o of this.ents) if (o !== e && o.kind === 'npc' && !o.dead && o.hostile && dist2(o.x, o.y, P.x, P.y) < 34 * 34) return false;
-      this._molT = this.t + 9; e.molA = { t: 0 }; this.propSet(e, 'molotov', 0); e.say(pick([Tr('Yak şunu!'), Tr('Şişeyi görüyor musun?'), Tr('Biraz ısınalım!')]), 2); return true;
+      this._molT = this.t + 9; e.molA = { t: 0 }; this.propSet(e, 'molotov', 0); e.say(sayPick([Tr('Yak şunu!'), Tr('Şişeyi görüyor musun?'), Tr('Biraz ısınalım!')]), 2); return true;
     }
     Q.t += dt; e.mv = 0; e.ang = turnTo(e.ang, Math.atan2(P.y - e.y, P.x - e.x), dt * 8); if (!Q.lit && Q.t > 0.55) { Q.lit = 1; this.propSet(e, 'molotov', 1); this.blzFlare(e.x, e.y, 0.3); }
     if (!Q.go && Q.t > 1.15) { Q.go = 1; e.tossAt = this.t; const a = rnd(0, TAU), r = rnd(0, 13); this.molotovShot(e, P.x + (P.vx || 0) * 0.35 + Math.cos(a) * r, P.y + (P.vy || 0) * 0.35 + Math.sin(a) * r, 0.11); Audio_.play('swing', { x: e.x, y: e.y, vol: 0.9, rate: 0.8 }); }

@@ -184,7 +184,7 @@ const CeremonySystems = {
     }
   },
   /* yakındaki sakinler sevinir */
-  cerJoy(b, r, L) { for (const o of this.ents) if (o.res && !o.dead && !o.remove && dist2(o.x, o.y, b.door.x, b.door.y) < r * r) { this.setAnim(o, chance(0.6) ? 'wave' : 'laugh'); if (chance(0.3)) Bubbles.add(o, pick(L || [Tr('Yaşasın!'), Tr('Mutluluklar!'), Tr('Bir yastıkta kocayın!')]), 2.2); } },
+  cerJoy(b, r, L) { for (const o of this.ents) if (o.res && !o.dead && !o.remove && dist2(o.x, o.y, b.door.x, b.door.y) < r * r) { this.setAnim(o, chance(0.6) ? 'wave' : 'laugh'); if (chance(0.3)) Bubbles.add(o, sayPick(L || [Tr('Yaşasın!'), Tr('Mutluluklar!'), Tr('Bir yastıkta kocayın!')]), 2.2); } },
   /* bandonun düğünde ve panayırda çalacağı yer (js/bizfirm.js) */
   partyBand() {
     const S = this._cerS; if (S && S.e.k === 'wed' && S.st >= 9) return { id: 'wed' + S.e.d, town: S.e.t, b: S.at, z: 46, party: 1 };
@@ -212,7 +212,7 @@ const CeremonySystems = {
     const r = n.cres || n.res, role = n.cer ? n.cer.k : n.plan && n.plan.act === 'cer' ? n.plan.role : null; if (!r || !role) return null;
     if (e.k === 'wed') {
       if (role !== 'gelin' && role !== 'damat') return null; if (S.st < 9) return [{ n: Tr('Selamla'), mt: 1, fn: () => { face(); n.say(Tr('Sesim titriyor mu?'), 2.4); } }];
-      if (!e.gz) L.push({ n: Tr('Tebrik Et'), mt: 1, fn: () => { e.gz = 1; face(); this.setAnim(P, 'tiphat'); n.say(pick([Tr('Geldiğin için sağ ol. Kapımız sana açık.'), Tr('Sağ ol! Bugünü hiç unutmayacağız.')]), 3); for (const id of [e.a, e.b]) this.resOpinion({ res: { id } }, 5); } });
+      if (!e.gz) L.push({ n: Tr('Tebrik Et'), mt: 1, fn: () => { e.gz = 1; face(); this.setAnim(P, 'tiphat'); n.say(sayPick([Tr('Geldiğin için sağ ol. Kapımız sana açık.'), Tr('Sağ ol! Bugünü hiç unutmayacağız.')]), 3); for (const id of [e.a, e.b]) this.resOpinion({ res: { id } }, 5); } });
       if (!e.gift) L.push({ n: Tr`Hediye Ver (${fmtMoney(CER.GIFT)})`, fn: () => { if (!this.spend(CER.GIFT)) return; e.gift = 1; face(); n.say(Tr('Bu çok fazla... İlk sobamız senden olsun.'), 3); for (const id of [e.a, e.b]) this.resOpinion({ res: { id } }, 14); this.addHonor(2); } });
       return L.length ? L : [{ n: Tr('Selamla'), mt: 1, fn: () => { face(); n.say(Tr('Bir dans da sen et!'), 2.4); } }];
     }

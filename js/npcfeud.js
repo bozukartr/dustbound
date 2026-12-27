@@ -117,7 +117,7 @@ const FeudSystems = {
     v.feud = { k: 'rob', role: 'victim', r: b, st: 'walk', t: 40 };
     b.robCd = this.t + FEUD.ROB_CD;
     b.state = 'robbing'; b.nav = null;
-    if (opt.say !== false) b.say(pick([Tr('Hey sen! Olduğun yerde kal!'), Tr('Kıpırdama, yabancı!'), Tr('Dur bakalım, acelen ne?')]), 2.5);
+    if (opt.say !== false) b.say(sayPick([Tr('Hey sen! Olduğun yerde kal!'), Tr('Kıpırdama, yabancı!'), Tr('Dur bakalım, acelen ne?')]), 2.5);
   },
   /* soygun sahnesinin bitişi: ikisi de kendi hayatına döner (kurban kaçar ya da yoluna devam eder) */
   robEnd(b, v, how) {
@@ -136,7 +136,7 @@ const FeudSystems = {
     // oyuncu müdahale etti (vurdu ya da silahını çekip yaklaştı): soygun biter, haydut oyuncuyla çatışır
     if (b.aggro && !b.foe) { this.robEnd(b, v, F.player ? 'saved' : 'fled'); return false; }
     if (!b.foe && P.isArmed && (P.aiming || P.rsAim) && pd < 150 && this.los(b.x, b.y, P.x, P.y)) {
-      b.say(pick([Tr('Bu işe karışma!'), Tr('Senin derdin ne?!')]), 2);
+      b.say(sayPick([Tr('Bu işe karışma!'), Tr('Senin derdin ne?!')]), 2);
       b.aggro = true; b.awState = 'alert'; b.lkp = { x: P.x, y: P.y }; F.player = true;
       this.robEnd(b, v, 'saved');
       return false;
@@ -155,7 +155,7 @@ const FeudSystems = {
         const d = dist(b.x, b.y, v.x, v.y);
         const a = Math.atan2(v.y - b.y, v.x - b.x);
         if (d > 26) this.navGo(b, v.x, v.y, dt, 62, { near: 22 });
-        else { b.ang = turnTo(b.ang, a, dt * 6); F.st = 'demand'; F.t = rnd(3.5, 5.5); b.say(pick([Tr('Paran ya da canın!'), Tr('Keseni ver, yoksa ölürsün!'), Tr('Ellerini kaldır! Neyin varsa ver!')]), 3); }
+        else { b.ang = turnTo(b.ang, a, dt * 6); F.st = 'demand'; F.t = rnd(3.5, 5.5); b.say(sayPick([Tr('Paran ya da canın!'), Tr('Keseni ver, yoksa ölürsün!'), Tr('Ellerini kaldır! Neyin varsa ver!')]), 3); }
         b.lookAt = a;
         if (F.t <= 0) { this.robEnd(b, v, 'fled'); return true; }
         return true;
@@ -165,15 +165,15 @@ const FeudSystems = {
         if (F.t > 0) return true;
         // silahlı yolcu bazen direnir
         if (v.weapon && !v.dead && chance(0.35)) {
-          v.say(pick([Tr('Bunu hiç sanmıyorum!'), Tr('Benden bir şey alamazsın!')]), 2.5);
+          v.say(sayPick([Tr('Bunu hiç sanmıyorum!'), Tr('Benden bir şey alamazsın!')]), 2.5);
           this.defStart(v, b);
           F.st = 'fight'; b.aggro = true; b.foe = v; b.foeT = 20; b.state = 'idle';
           return false;
         }
         const m = Math.max(0, v.money || 0), took = Math.round(m * rnd(0.6, 1) * 100) / 100;
         v.money = Math.max(0, m - took); b.money = (b.money || 0) + took;
-        v.say(pick([Tr('Al, al! Hepsi bu!'), Tr('Tamam, tamam! Vurma!'), Tr('Bütün param bu, yemin ederim!')]), 2.5);
-        setTimeout(() => { if (!b.dead) b.say(pick([Tr('Akıllı adam. Şimdi kaybol!'), Tr('Bir dahaki sefere daha dolu gel.'), Tr('Teşekkürler, dostum. Ha ha!')]), 2.5); }, 1200);
+        v.say(sayPick([Tr('Al, al! Hepsi bu!'), Tr('Tamam, tamam! Vurma!'), Tr('Bütün param bu, yemin ederim!')]), 2.5);
+        setTimeout(() => { if (!b.dead) b.say(sayPick([Tr('Akıllı adam. Şimdi kaybol!'), Tr('Bir dahaki sefere daha dolu gel.'), Tr('Teşekkürler, dostum. Ha ha!')]), 2.5); }, 1200);
         F.st = 'leave'; F.t = 30;
         if (v.feud) v.feud.st = 'robbed';
         return true;
@@ -224,7 +224,7 @@ const FeudSystems = {
     v.mv = 0; v.state = 'cower';
     v.ang = turnTo(v.ang, Math.atan2(b.y - v.y, b.x - v.x), dt * 4);
     if (F.st === 'robbed' && b.feud.st === 'leave' && dist2(v.x, v.y, b.x, b.y) > 60 * 60) {
-      v.say(pick([Tr('Soyuldum! Şerife haber vermeliyim!'), Tr('Lanet haydutlar...')]), 2.5);
+      v.say(sayPick([Tr('Soyuldum! Şerife haber vermeliyim!'), Tr('Lanet haydutlar...')]), 2.5);
       this.robEnd(b, v, 'fled');
       return false;
     }
@@ -255,7 +255,7 @@ const FeudSystems = {
     const F = e.feud, tg = F.tgt, P = this.player;
     const gone = !tg || tg.dead || tg.remove || tg.bound || (tg.kind === 'npc' && (!tg.hostile || tg.state === 'surrender')) || (tg.kind === 'animal' && tg.state !== 'hunt' && tg.state !== 'attack' && tg.state !== 'eat');
     if (gone || (F.t -= dt) <= 0 || dist2(e.x, e.y, tg.x, tg.y) > 700 * 700) {
-      if (tg && tg.dead && !e.dead) e.say(pick([Tr('İşi bitti.'), Tr('Bir daha kimseyi soyamaz.'), Tr('Tehlike geçti.')]), 2);
+      if (tg && tg.dead && !e.dead) e.say(sayPick([Tr('İşi bitti.'), Tr('Bir daha kimseyi soyamaz.'), Tr('Tehlike geçti.')]), 2);
       this.defEnd(e);
       return false;
     }
@@ -376,6 +376,6 @@ const FeudSystems = {
       l.event = ev; this.addEnt(l);
       this.defStart(l, b, k === 0 ? pick([Tr('Kaçamazsın, haydut!'), Tr('Teslim ol, alçak!'), Tr('Peşindeyiz!')]) : null);
     }
-    b.say(pick([Tr('Beni asla yakalayamayacaksınız!'), Tr('Gelin bakalım, kanun köpekleri!')]), 2.5);
+    b.say(sayPick([Tr('Beni asla yakalayamayacaksınız!'), Tr('Gelin bakalım, kanun köpekleri!')]), 2.5);
   },
 };

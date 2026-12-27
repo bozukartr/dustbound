@@ -142,7 +142,7 @@ const CarrySystems = {
     if (e.weapon) { const W = WEAPONS[e.weapon]; if (W && W.ammo) { const n = rndi(2, 6); P.ammo[W.ammo] = Math.min(AMMO[W.ammo].max, (P.ammo[W.ammo] || 0) + n); UI.feed(`+${n} ${AMMO[W.ammo].n}`); } }
     if (chance(0.35)) P.addItem(pick(['jerky', 'bread', 'tobacco', 'whiskey', 'cigarette', 'bandage']));
     if (chance(0.1)) P.addItem(pick(['pocket_watch', 'gold_ring', 'necklace', 'cig_card']));
-    if (e.state === 'tied' && chance(0.6)) e.say(pick(LINES.robbed));
+    if (e.state === 'tied' && chance(0.6)) e.say(sayPick(LINES.robbed));
     if (innocent) this.crime('robbery', e.x, e.y, e);
     Audio_.ui('pick');
   },
@@ -166,7 +166,7 @@ const CarrySystems = {
     e.state = 'lassoed'; e.lasT = (outlaw ? rnd(4, 6) : rnd(6, 9)) + (e.quest === 'rival' ? 5 : 0); e.wrig = 0; e.aggro = false; e.path = null;
     P.rope = e;
     Audio_.thud(0.3);
-    e.say(pick([Tr('Hey! Bırak beni!'), Tr('Ne yapıyorsun?!'), Tr('Lanet olsun!')]), 2);
+    e.say(sayPick([Tr('Hey! Bırak beni!'), Tr('Ne yapıyorsun?!'), Tr('Lanet olsun!')]), 2);
     if (e.isLaw) e.hostile = true;
     if (!e.hostile && !outlaw && !e.assaulted) { e.assaulted = true; this.crime(e.isLaw ? 'assaultLaw' : 'assault', e.x, e.y, e); }
     this.hintOnce('lasso', Tr`Yaklaş, ${Input.glyph('work')} basılı tutup bağla. Uzaklaşırsan peşinden sürüklersin.`, 9);
@@ -281,7 +281,7 @@ const CarrySystems = {
     const outlaw = e.role === 'bandit' || e.role === 'target' || this.outlawed(e);
     e.state = 'tied'; e.tieT = rnd(110, 170) + this.skill('survival') * 8; e.wrig = 0; e.aggro = false; e.anim = null;
     Audio_.play('rope', { x: e.x, y: e.y });
-    e.say(pick([Tr('Bunu ödeyeceksin!'), Tr('Çöz beni!'), Tr('Hmmf!')]), 2);
+    e.say(sayPick([Tr('Bunu ödeyeceksin!'), Tr('Çöz beni!'), Tr('Hmmf!')]), 2);
     if (!e.hostile && !outlaw && !e.assaulted) { e.assaulted = true; this.crime(e.isLaw ? 'assaultLaw' : 'assault', e.x, e.y, e); }
     if (e.bountyId) this.bountyTargetDown(e);
     this.skillXp('strength', 2);
@@ -289,7 +289,7 @@ const CarrySystems = {
   untie(e) {
     const innocent = !(e.role === 'bandit' || e.role === 'target' || this.outlawed(e));
     e.recover();
-    if (innocent) { this.addHonor(1); e.say(pick([Tr('Bir daha yaklaşma bana!'), Tr('Deli misin sen?!')]), 2); }
+    if (innocent) { this.addHonor(1); e.say(sayPick([Tr('Bir daha yaklaşma bana!'), Tr('Deli misin sen?!')]), 2); }
   },
 
   /* ---------------- ödül avı ---------------- */
@@ -481,7 +481,7 @@ const CarrySystems = {
       const n = seer(b.x, b.y, night ? 60 : 110);
       if (!n) continue;
       b.evidence = false;
-      n.say(pick([Tr('Aman Tanrım! Burada bir ceset var!'), Tr('Yardım edin! Biri öldürülmüş!'), Tr('Şerifi çağırın! Ölü biri var!')]), 3);
+      n.say(sayPick([Tr('Aman Tanrım! Burada bir ceset var!'), Tr('Yardım edin! Biri öldürülmüş!'), Tr('Şerifi çağırın! Ölü biri var!')]), 3);
       if (dist(P.x, P.y, b.x, b.y) < 320) this.crime(b.isLaw ? 'murderLaw' : 'murder', b.x, b.y, null, { noHonor: true });
       else { n.state = 'flee'; n.t = 8; if (dist(P.x, P.y, b.x, b.y) < 700) UI.feed(Tr('Biri bir ceset buldu. Neyse ki sen uzaktaydın.'), 'law'); }
     }

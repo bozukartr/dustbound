@@ -60,11 +60,11 @@ const BrawlSystems = {
     else if (B.free === 1 && r < g + 0.4) {
       // öfkeyle yüzleşir, bir daha vurulursa karar verir
       e.state = 'glare'; e.t = 5; e.mv = 0;
-      e.say(pick([Tr('Hey! Dikkat etsene!'), Tr('Bir daha yaparsan pişman olursun.'), Tr('Ne yaptığını sanıyorsun sen?'), Tr('Elini kendine sakla, yabancı.')]), 2.5);
+      e.say(sayPick([Tr('Hey! Dikkat etsene!'), Tr('Bir daha yaparsan pişman olursun.'), Tr('Ne yaptığını sanıyorsun sen?'), Tr('Elini kendine sakla, yabancı.')]), 2.5);
       if (e.res) this.resOpinion(e, -4, 'hit');
     } else {
       e.state = 'flee'; e.t = 6;
-      e.say(pick([Tr('Delisin sen!'), Tr('Uzak dur benden!'), Tr('Yardım edin, deli bu!')]), 2);
+      e.say(sayPick([Tr('Delisin sen!'), Tr('Uzak dur benden!'), Tr('Yardım edin, deli bu!')]), 2);
       if (e.res) this.resOpinion(e, -6, 'hit');
     }
     return true;
@@ -72,13 +72,13 @@ const BrawlSystems = {
   brawlStart(e) {
     const B = e.brawl;
     e.state = 'fightFist'; e.fistOK = true; e.cool = 0.7; e.calmT = 0; B.fought = true; B.free = 0;
-    e.say(pick([Tr('Bunu sana ödeteceğim!'), Tr('Gel bakalım, göster kendini!'), Tr('Yanlış adama vurdun!'), Tr('Seni gidi... Kalk ellerini!')]), 2);
+    e.say(sayPick([Tr('Bunu sana ödeteceğim!'), Tr('Gel bakalım, göster kendini!'), Tr('Yanlış adama vurdun!'), Tr('Seni gidi... Kalk ellerini!')]), 2);
     if (e.res) this.resOpinion(e, -6, 'hit');
     // çevredekiler kavgaya bakar
     let n = 0;
     for (const o of this.ents) {
       if (n >= 2 || o === e || o.kind !== 'npc' || o.dead || o.hostile || o.isLaw || o.bound || dist2(o.x, o.y, e.x, e.y) > 150 * 150) continue;
-      if (chance(0.5)) { o.say(pick([Tr('Kavga! Kavga!'), Tr('Vur şuna!'), Tr('Ayırın şunları!'), Tr('Bir dolarına bahse girerim, yabancı kaybeder.')]), 2); n++; }
+      if (chance(0.5)) { o.say(sayPick([Tr('Kavga! Kavga!'), Tr('Vur şuna!'), Tr('Ayırın şunları!'), Tr('Bir dolarına bahse girerim, yabancı kaybeder.')]), 2); n++; }
     }
   },
   /* Kavganın sonu: NPC yeniliyor (teslim) */
@@ -86,7 +86,7 @@ const BrawlSystems = {
     const B = e.brawl;
     if (B) B.yielded = true;
     e.state = 'glare'; e.t = 6; e.mv = 0;
-    e.say(pick([Tr('Tamam, tamam! Yeter!'), Tr('Pes ediyorum, yeter!'), Tr('Kazandın... Bırak artık.')]), 2.5);
+    e.say(sayPick([Tr('Tamam, tamam! Yeter!'), Tr('Pes ediyorum, yeter!'), Tr('Kazandın... Bırak artık.')]), 2.5);
     if (!B) this.addHonor(-1);
   },
   /* Kavganın sonu: NPC oyuncuyu yere serdi (yumruk kavgasında ölüm yok) */
@@ -95,7 +95,7 @@ const BrawlSystems = {
     if (B) B.won = true;
     this.qEvent('brawlLost', e);
     e.state = 'glare'; e.t = 5; e.mv = 0;
-    e.say(pick([Tr('Bu sana ders olsun.'), Tr('Bir daha düşün, sonra vur.'), Tr('Kalk da evine git, yabancı.')]), 3);
+    e.say(sayPick([Tr('Bu sana ders olsun.'), Tr('Bir daha düşün, sonra vur.'), Tr('Kalk da evine git, yabancı.')]), 3);
     UI.feed(Tr`${e.name} seni yere serdi.`, 'warn');
   },
   /* Öfkeyle yüzleşme: oyuncuya bakar, süre bitince günlük işine döner */
@@ -111,7 +111,7 @@ const BrawlSystems = {
     e.calmT = (e.calmT || 0) + dt;
     if (e.calmT < 6 && pd < 250) return false;
     e.state = 'idle'; e.t = 2; e.calmT = 0; if (e.res) e.goal = null;
-    e.say(pick([Tr('Bir daha karşıma çıkma!'), Tr('Kaç bakalım, korkak.'), Tr('Hah! Gördün mü?')]), 2);
+    e.say(sayPick([Tr('Bir daha karşıma çıkma!'), Tr('Kaç bakalım, korkak.'), Tr('Hah! Gördün mü?')]), 2);
     return true;
   },
 
@@ -147,7 +147,7 @@ const BrawlSystems = {
         this.addHonor(0.5); this.skillXp('charisma', 1);
       } else {
         B.noT = this.t + 25;
-        e.say(pick([Tr('Özrünü kendine sakla.'), Tr('Şimdi mi aklın başına geldi?'), Tr('Kelimeler yetmez, yabancı.'), Tr('Defol karşımdan.')]), 3);
+        e.say(sayPick([Tr('Özrünü kendine sakla.'), Tr('Şimdi mi aklın başına geldi?'), Tr('Kelimeler yetmez, yabancı.'), Tr('Defol karşımdan.')]), 3);
       }
     }, 900);
   },

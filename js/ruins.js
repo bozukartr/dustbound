@@ -328,7 +328,7 @@ const RuinSystems = {
   },
   officeKnock(b) {
     const s = b.staffNpc && !b.staffNpc.dead && !b.staffNpc.remove ? b.staffNpc : null;
-    if (s && this.isOpen(b)) s.say(pick([Tr('Orası personele özel, bayım!'), Tr('O kapı sana göre değil. Bir şey mi lazım?')]), 3);
+    if (s && this.isOpen(b)) s.say(sayPick([Tr('Orası personele özel, bayım!'), Tr('O kapı sana göre değil. Bir şey mi lazım?')]), 3);
     else UI.feed(Tr('Kapı kilitli. Üstünde küçük bir levha: "Yalnızca personel".'), 'warn');
   },
   /* Kapı açıldı: maymuncukla sessiz (yalnızca görülürse suç), kırınca gürültülü */

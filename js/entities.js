@@ -1856,7 +1856,7 @@ class NPC extends Ent {
       }
       if (this.isLaw) this.hostile = true;
       if (this.role === 'bandit' || this.role === 'target') this.hostile = true;
-      if (!this.hostile && this.hp > 0 && !this.bound && !fair && !(this.nc && this.nc.r === 'crim') && !(how === 'fire' && this.state === 'flee')) { this.state = this.witness ? 'report' : 'flee'; this.t = 10; this.say(pick(LINES.flee)); }
+      if (!this.hostile && this.hp > 0 && !this.bound && !fair && !(this.nc && this.nc.r === 'crim') && !(how === 'fire' && this.state === 'flee')) { this.state = this.witness ? 'report' : 'flee'; this.t = 10; this.say(sayPick(LINES.flee)); }
     }
     if (this.mounted && (dmg > 25 || this.hp <= 0)) {
       const ha = this.hAng === undefined ? this.ang : this.hAng, hp = G.horseFree(this.x, this.y, ha) ? [this.x, this.y] : G.horseDrop(this.x, this.y, ha);
@@ -1909,8 +1909,8 @@ class NPC extends Ent {
       this.collapse = null;
     }
     if (this.role === 'bandit' || this.role === 'target' || this.isLaw && this.hostile) { this.state = 'idle'; this.hostile = true; this.aggro = true; }
-    else if (this.brawl && this.brawl.fought && !this.brawl.crime && this.state === 'downed') { this.brawl.yielded = true; this.state = 'glare'; this.t = 5; this.say(pick([Tr('Başım... Neyle vurdun sen?'), Tr('Tamam, kazandın.')]), 2); }
-    else { this.state = 'flee'; this.t = 10; this.say(pick(LINES.flee), 2); }
+    else if (this.brawl && this.brawl.fought && !this.brawl.crime && this.state === 'downed') { this.brawl.yielded = true; this.state = 'glare'; this.t = 5; this.say(sayPick([Tr('Başım... Neyle vurdun sen?'), Tr('Tamam, kazandın.')]), 2); }
+    else { this.state = 'flee'; this.t = 10; this.say(sayPick(LINES.flee), 2); }
   }
   boundUpdate(dt) {
     this.mv = 0;
@@ -1924,7 +1924,7 @@ class NPC extends Ent {
       this.wrig = this.tieT < 15 ? (this.wrig || 0) + dt : 0;
       if (this.tieT <= 0) {
         if (dist(this.x, this.y, G.player.x, G.player.y) < 400) UI.feed(Tr`${this.name} iplerini çözüp kurtuldu!`, 'warn');
-        this.say(pick([Tr('Bu ipler beni tutamaz!'), Tr('Sonunda!')]), 2);
+        this.say(sayPick([Tr('Bu ipler beni tutamaz!'), Tr('Sonunda!')]), 2);
         this.recover();
       }
     } else if (this.state === 'downed') {
@@ -1959,7 +1959,7 @@ class NPC extends Ent {
     }
     this.drownT = (this.drownT || 0) + dt;
     if (Math.random() < dt * 4) G.parts.add('splash', this.x + rnd(-3, 3), this.y + rnd(-3, 3), 0, 0, 0.4, 2);
-    if (this.drownT > 1 && !this.gurgled) { this.gurgled = true; this.say(pick([Tr('Blub... Çıkar beni!'), Tr('Boğuluyorum!'), Tr('Hhh... blub...')]), 2); }
+    if (this.drownT > 1 && !this.gurgled) { this.gurgled = true; this.say(sayPick([Tr('Blub... Çıkar beni!'), Tr('Boğuluyorum!'), Tr('Hhh... blub...')]), 2); }
     if (this.drownT > 7) this.hurt(9999, 'player', 'drown');
   }
   update(dt) {
@@ -1997,7 +1997,7 @@ class NPC extends Ent {
     if (this.evAI && G.eventAI(this, dt, pd)) return;   // yol olaylarının kişileri: kaçıranların atlıları (js/roadevents.js)
     // aranırken kanun adamı seni ancak görür ya da duyarsa düşman olur: ışık, bakış yönü, duruş ve örtü (js/npcsense.js)
     if (this.isLaw && !this.hostile) { if (G.law.level > 0 && G.suspect()) G.senseTick(this, dt); else if (this.awState || this.lkp) G.senseReset(this); }
-    if (this.isLaw && this.hostile && (G.law.level === 0 || !G.suspect()) && !this.personal) { if (G.law.level > 0 && pd < 300) this.say(pick([Tr('Nereye kayboldu bu maskeli?'), Tr('Onu gördün mü? Maskeli biri!'), Tr('İzini kaybettik!')]), 2); this.hostile = false; this.state = 'idle'; G.senseReset(this); }
+    if (this.isLaw && this.hostile && (G.law.level === 0 || !G.suspect()) && !this.personal) { if (G.law.level > 0 && pd < 300) this.say(sayPick([Tr('Nereye kayboldu bu maskeli?'), Tr('Onu gördün mü? Maskeli biri!'), Tr('İzini kaybettik!')]), 2); this.hostile = false; this.state = 'idle'; G.senseReset(this); }
     if (this.isLaw && !this.hostile && this.awState === 'suspect') { G.suspectStep(this, dt); return; }
     if (this.state === 'surrender') { G.surrenderStep(this, dt, pd); return; }   // ellerini kaldırmış (js/npcmorale.js)
     if (this.state === 'report') { this.reportUpdate(dt, pd); return; }
@@ -2090,7 +2090,7 @@ class NPC extends Ent {
     const toMe = Math.atan2(this.y - P.y, this.x - P.x);
     const aimed = P.isArmed && (P.aiming || P.rsAim) && pd < 150 && this.braveT <= 0 && Math.abs(angDiff(P.aimAng !== undefined ? P.aimAng : P.ang, toMe)) < 0.4 && G.los(P.x, P.y, this.x, this.y);
     if (aimed) {
-      if (!this.held) { this.held = true; this.say(pick(LINES.witnessHold), 2); }
+      if (!this.held) { this.held = true; this.say(sayPick(LINES.witnessHold), 2); }
       this.mv = 0; this.ang = turnTo(this.ang, toMe + Math.PI, dt * 5);
       return;
     }
@@ -2102,7 +2102,7 @@ class NPC extends Ent {
       const gx = tg.door ? tg.door.x : tg.x, gy = tg.door ? tg.door.y + 3 : tg.y;
       G.navStep(this, gx, gy, dt, 62 * (this.fear || 1), { ignore: tg.door ? null : tg, near: tg.door ? 8 : 14 });
       this.chatT = (this.chatT || 0) - dt;
-      if (this.chatT <= 0) { this.chatT = rnd(4, 7); this.say(pick(LINES.witness), 2); }
+      if (this.chatT <= 0) { this.chatT = rnd(4, 7); this.say(sayPick(LINES.witness), 2); }
       if (dist(this.x, this.y, tg.x, tg.y) < (tg.door ? 14 : 22)) G.deliverReport(r, this, tg);
       return;
     }
@@ -2114,7 +2114,7 @@ class NPC extends Ent {
     this.ang = turnTo(this.ang, a, dt * 5);
     this.walk(dt, (this.mounted ? 130 : 62) * (this.fear || 1));
     this.chatT = (this.chatT || 0) - dt;
-    if (this.chatT <= 0) { this.chatT = rnd(4, 7); this.say(pick(LINES.witness), 2); }
+    if (this.chatT <= 0) { this.chatT = rnd(4, 7); this.say(sayPick(LINES.witness), 2); }
     if (tg && dist(this.x, this.y, tg.x, tg.y) < (tg.door ? 14 : 22)) G.deliverReport(r, this, tg);
   }
   /* Yürü ya da (atlıysa) sür. dir verilirse o yöne gider, yüz yine this.ang'a bakar (yana kayarak ateş).
@@ -2172,7 +2172,7 @@ class NPC extends Ent {
       this.lookAt = a;
     } else { this.mv = 0; this.ang = turnTo(this.ang, a, dt * 6); this.lookAt = null; }
     this.arrT = (this.arrT || 0) - dt;
-    if (this.arrT <= 0 && pd < 220) { this.arrT = rnd(4, 7); this.say(pick(LINES.arrest), 2.5); }
+    if (this.arrT <= 0 && pd < 220) { this.arrT = rnd(4, 7); this.say(sayPick(LINES.arrest), 2.5); }
   }
   /* Silahlı NPC'nin mermisi sınırlıdır: şarjör silahın kapasitesi kadardır, yedek şarjörleri biter. */
   ammoInit() {
@@ -2183,7 +2183,7 @@ class NPC extends Ent {
   npcReload(W) {
     this.reloadT = this.reloadDur = (W.reload || 2) * rnd(1.15, 1.6);
     Audio_.play('reload_' + (this.weapon === 'shotgun' ? 'shotgun' : W.kind === 'long' ? 'repeater' : 'pistol'), { x: this.x, y: this.y, vol: 0.9 });
-    if (chance(0.6)) this.say(pick([Tr('Şarjör!'), Tr('Doldurmam lazım!'), Tr('Örtün beni!'), Tr('Mermi!')]), 1.6);
+    if (chance(0.6)) this.say(sayPick([Tr('Şarjör!'), Tr('Doldurmam lazım!'), Tr('Örtün beni!'), Tr('Mermi!')]), 1.6);
   }
   fight(dt, pd) {
     // onu vuran korumayı (js/guards.js), kanun adamını ya da direnen yolcuyu (js/npcfeud.js) bir süre hedef alır
@@ -2209,7 +2209,7 @@ class NPC extends Ent {
     if (this.reloadT > 0) { if ((this.reloadT -= dt) <= 0) { this.mag = clip; this.spare--; } }
     else if (this.spare > 0 && (this.mag <= 0 || (!this.sees && this.mag < clip / 2))) this.npcReload(W);
     else if (this.mag <= 0 && this.spare <= 0) {
-      if (!this.dry) { this.dry = true; this.say(pick([Tr('Mermim bitti!'), Tr('Lanet olsun, mermi yok!'), Tr('Boş! Geri çekilin!')]), 2); }
+      if (!this.dry) { this.dry = true; this.say(sayPick([Tr('Mermim bitti!'), Tr('Lanet olsun, mermi yok!'), Tr('Boş! Geri çekilin!')]), 2); }
       this.ang = turnTo(this.ang, Math.atan2(this.y - P.y, this.x - P.x), dt * 4);
       G.fleeStep(this, P.x, P.y, dt, this.mounted ? 140 : 80);
       return;
@@ -2279,7 +2279,7 @@ class NPC extends Ent {
     Juice.muzzle(this.x + Math.cos(this.ang) * 8, this.y + Math.sin(this.ang) * 8);
     if (pd < 500) FX.gunSmoke(this.x + Math.cos(this.ang) * 8, this.y + Math.sin(this.ang) * 8, this.ang, W.kind === 'long');
     Audio_.shot(Audio_.gunKind(this.weapon), 0.85, this.x, this.y);
-    if (chance(0.15)) this.say(pick(this.isLaw ? LINES.law : LINES.bandit), 2);
+    if (chance(0.15)) this.say(sayPick(this.isLaw ? LINES.law : LINES.bandit), 2);
     return true;
   }
   fistFight(dt, pd) {
@@ -2429,7 +2429,7 @@ class Train {
         if (!(this.honkT > 0)) {
           this.honkT = 6;
           if (this.pos[0] && dist(G.player.x, G.player.y, this.pos[0][0], this.pos[0][1]) < 600) Audio_.train();
-          if (ob.o.driver && !ob.o.rider) Bubbles.add(ob.o, pick([Tr('Tren! Çabuk, çekilin!'), Tr('Deh! Raydan çıkın!')]), 2);
+          if (ob.o.driver && !ob.o.rider) Bubbles.add(ob.o, sayPick([Tr('Tren! Çabuk, çekilin!'), Tr('Deh! Raydan çıkın!')]), 2);
         }
       } else this.blockT = 0;
       this.honkT = (this.honkT || 0) - dt;

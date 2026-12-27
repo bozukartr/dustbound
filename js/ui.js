@@ -782,7 +782,7 @@ const UI = {
      dokununca istenmeden para ödenmesin, aranan kişi selamlanmasın */
   menuFirst(it) { if (it.menu) return true; const a = it.actions.find(x => !x.q); return !it.alt && this.isWork(a) && this.eActs(it).length > 0; },
   /* hedefin öne çıkan eylemi (dünyadaki belirteç): E'ninki; E'de yoksa ya da E seçenekleri açıyorsa Q'nun işi */
-  primary(it) { const ea = this.eActs(it), wa = this.wActs(it); return (!this.menuFirst(it) && ea[0]) || wa[0] || ea[0] || null; },
+  primary(it) { if (it.ask) return { n: Tr('Cevap Ver') }; const ea = this.eActs(it), wa = this.wActs(it); return (!this.menuFirst(it) && ea[0]) || wa[0] || ea[0] || null; },
   /* iş tuşunun bu hedefte yapacağı bir şey var mı: basılı tutulan iş ya da kışkırtma */
   workFor(it) { return !!it && (this.wActs(it).length > 0 || !!this.qAct(it)); },
   // Yürüyüş tuşu bırakılınca kalan kısa süzülme ilk komutu yutmasın.
@@ -903,7 +903,7 @@ const UI = {
       const ga = shown._qg >= 0 ? all[shown._qg] : null;
       const title = `<div class="prompt-title">${shown.label}</div>`;
       // Öğrenilen satırı gizlemek hedefi, düğmeleri ve menüdeki seçenekleri değiştirmez.
-      const urgent = shown.far || shown.urgent;
+      const urgent = shown.far || shown.urgent || shown.ask;
       const showE = a0 && (urgent || this.holdTarget || ga === a0 || !InteractionGuide.known(a0));
       const showW = w0 && (urgent || this.workTarget || ga === w0 || !InteractionGuide.known(w0));
       const showQ = qa && (urgent || shown._qq || !InteractionGuide.known(qa));
@@ -919,15 +919,16 @@ const UI = {
       const peek = shown.peek && !InteractionGuide.known(shown.actions[shown.peek]);
       if (more && (urgent || showE || showW || showQ || ga || peek || (mf && ea.some(a => !InteractionGuide.known(a))))) {
         const key = I.glyph(mf ? 'interact' : 'context');
-        const opt = mf ? Tr`Seçenekler <em>(kısa bas)</em>` : Tr('Seçenekler'), gx = ga && ga !== a0 && ga !== w0 ? ga : null;
+        const opt = shown.ask ? Tr('Cevap Ver') : mf ? Tr`Seçenekler <em>(kısa bas)</em>` : Tr('Seçenekler'), gx = ga && ga !== a0 && ga !== w0 ? ga : null;
         lines.push(gx ? `<div class="prompt q-goal">${key}<span>${opt} → <b>${gx.n}</b></span></div>` : `<div class="prompt${mf ? '' : ' dim'}">${key}<span>${opt}${peek ? ' → ' + shown.actions[shown.peek].n : ''}</span></div>`);
+        if (shown.ask) for (const a of ea) lines.push(`<div class="prompt dim"><span>– ${a.n}</span></div>`);
         if (gx) tl.push(lines[lines.length - 1]);   // görevin istediği seçenek bir düğmede yazmaz: tarif kalır
       }
       if (showW) { lines.push(`<div class="prompt ${workPct > 0 ? 'holding' : ''}${ga === w0 ? ' q-goal' : ''}" style="--p:${workPct.toFixed(2)}">${I.glyph('work')}<span>${w0.n}${Tr(' <em>(basılı tut)</em>')}</span></div>`); if (workPct > 0) tl.push(lines[lines.length - 1]); }
       if (showQ) lines.push(`<div class="prompt${shown._qq ? ' q-goal' : ''}">${I.glyph('work')}<span>${qa.n}${w0 ? Tr(' <em>(kısa bas)</em>') : ''}</span></div>`);
       shown._quiet = !lines.length && !tch;
       if (lines.length) lines.unshift(title);
-      th = { e: a0 ? a0.n : more ? Tr('Seçenekler') : null, w: w0 ? w0.n : qa ? qa.n : null };
+      th = { e: a0 ? a0.n : more ? (shown.ask ? Tr('Cevap Ver') : Tr('Seçenekler')) : null, w: w0 ? w0.n : qa ? qa.n : null };
       if (tl.length) tl.unshift(title);
     }
     this.touchHint = th;
@@ -3056,7 +3057,7 @@ const UI = {
         // nüfuzluysan şerifi maaşa bağlayabilirsin; anlaşma sürerken maaşı kesebilirsin (js/influence.js)
         {
           const bt = G.bizTown(b.town), cop = G.officeCop(b);
-          if (G.onPay(bt)) it.push({ icon: '🤝', label: Tr('Şerifin Maaşını Kes'), right: Tr`${fmtMoney(G.infl.pay[bt.id].w)}/gün`, fn: () => this.confirm(Tr('Şerifin Maaşını Kes'), Tr('Anlaşma biter; küsen şerif ağzından laf kaçırabilir.'), () => { G.payEnd(bt, 'cut'); if (cop) cop.say(pick(LINES.payCut), 2.5); }) });
+          if (G.onPay(bt)) it.push({ icon: '🤝', label: Tr('Şerifin Maaşını Kes'), right: Tr`${fmtMoney(G.infl.pay[bt.id].w)}/gün`, fn: () => this.confirm(Tr('Şerifin Maaşını Kes'), Tr('Anlaşma biter; küsen şerif ağzından laf kaçırabilir.'), () => { G.payEnd(bt, 'cut'); if (cop) cop.say(sayPick(LINES.payCut), 2.5); }) });
           else if (bt && G.infLv(G.influence(bt)) >= 1 && !(cop && cop.bribeTried)) {
             const w = G.sheriffWage(bt), up = w * PAYROLL.sign, why = G.payWhy(bt);
             it.push({ icon: '🤝', label: Tr('Şerifi Maaşa Bağla'), right: Tr`${fmtMoney(up)} + ${fmtMoney(w)}/gün`, disabled: !!why || P.money < up, why: why || Tr('Yeterli paran yok.'), fn: () => { if (G.payOffer(cop, bt) === 'honest') this.closeAll(); } });
@@ -3307,7 +3308,7 @@ const UI = {
   rumor() {
     if (!G.spend(SVC.rumor)) return;
     const unk = G.world.pois.filter(p => (p.kind === 'landmark' || p.kind === 'camp') && !p.gone && !G.discovered.has(p.id) && !G.rumored.has(p.id));
-    const line = pick(LINES.rumor);
+    const line = sayPick(LINES.rumor);
     // tanınmış birine barmen bir kasabanın şerifinin rüşvet alıp almadığını da fısıldar (js/influence.js)
     const shs = G.infLv(G.influence()) >= 1 ? G.world.towns.filter(t => t.buildings.some(x => x.type === 'sheriff' && !x.shut) && !G.onPay(t)) : [];
     const sh = shs.length && chance(0.6) ? pick(shs) : null;

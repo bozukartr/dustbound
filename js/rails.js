@@ -127,7 +127,7 @@ const RailSystems = {
       e.ang = turnTo(e.ang, a, dt * 10); e.talk = null; e.pauseT = 0;
       if (e.mounted) e.walk(dt, 120); else e.walk(dt, D.eta < 2.5 ? 110 : 80);
       e.railT = 1.2;
-      if (!(e.railSayT > this.t) && chance(0.5)) { e.railSayT = this.t + 8; Bubbles.add(e, pick([Tr('Tren geliyor!'), Tr('Çekilin, tren!'), Tr('Raylardan uzak durun!')]), 1.8); }
+      if (!(e.railSayT > this.t) && chance(0.5)) { e.railSayT = this.t + 8; Bubbles.add(e, sayPick([Tr('Tren geliyor!'), Tr('Çekilin, tren!'), Tr('Raylardan uzak durun!')]), 1.8); }
       return true;
     }
     // rayın kenarında: önündeki yol raya giriyorsa tren geçene kadar bekle
@@ -138,7 +138,7 @@ const RailSystems = {
     if (A && A.moving && A.eta < RAIL_WARN && Math.abs(Math.sin(e.ang - A.tang)) > 0.4) {
       e.mv = 0; e.railT = 1.2;
       if (A.moving) e.lookAt = Math.atan2(A.tr.pos[0][1] - e.y, A.tr.pos[0][0] - e.x);
-      if (!(e.railSayT > this.t) && chance(0.25)) { e.railSayT = this.t + 12; Bubbles.add(e, pick([Tr('Treni bekleyelim.'), Tr('Önce tren geçsin.')]), 1.8); }
+      if (!(e.railSayT > this.t) && chance(0.25)) { e.railSayT = this.t + 12; Bubbles.add(e, sayPick([Tr('Treni bekleyelim.'), Tr('Önce tren geçsin.')]), 1.8); }
       return true;
     }
     return false;
@@ -216,7 +216,7 @@ const RailSystems = {
       }
       o.spd = 0;
       if (o.rider === this.player) { this.player.x = o.x; this.player.y = o.y; this.player.hurt(30, 'train'); }
-      else if (o.driver && !(o.panicT > 0)) { o.panicT = 6; Bubbles.add(o, pick([Tr('Tren! Az kalsın!'), Tr('Hooop! Kıl payı!')]), 2); }
+      else if (o.driver && !(o.panicT > 0)) { o.panicT = 6; Bubbles.add(o, sayPick([Tr('Tren! Az kalsın!'), Tr('Hooop! Kıl payı!')]), 2); }
     }
   },
 };

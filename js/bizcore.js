@@ -670,7 +670,7 @@ const BizCore = {
   bizShow(z, e, R) {
     const here = this.insideB && this.insideB.id === z.bid;
     if (!here && dist2(e.x, e.y, this.player.x, this.player.y) > 260 * 260) return;
-    if (R.sum > 0) { UI.bizFloat(e.x, e.y - 22, '+' + fmtMoney(R.sum + R.tip), R.tip ? 'tip' : ''); if (here) { Audio_.ui('cash'); if (chance(0.35)) e.say(pick([Tr('Teşekkürler!'), Tr('Tam aradığım buydu.'), Tr('Hayırlı işler.')]), 2); } }
+    if (R.sum > 0) { UI.bizFloat(e.x, e.y - 22, '+' + fmtMoney(R.sum + R.tip), R.tip ? 'tip' : ''); if (here) { Audio_.ui('cash'); if (chance(0.35)) e.say(sayPick([Tr('Teşekkürler!'), Tr('Tam aradığım buydu.'), Tr('Hayırlı işler.')]), 2); } }
     else { UI.bizFloat(e.x, e.y - 22, R.why === 'stock' ? Tr('Yok mu?') : R.why === 'price' ? Tr('Pahalı') : Tr('Çok bekledim'), 'bad'); if (here) e.say(R.why === 'stock' && R.miss ? Tr`${this.prodName(R.miss)} kalmamış mı?` : R.why === 'price' ? Tr('Bu fiyata almam.') : Tr('Bakan yok, gidiyorum.'), 2.2); }
   },
 };

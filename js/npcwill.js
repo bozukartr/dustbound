@@ -83,12 +83,12 @@ const WillSystems = {
     if (WOES[v.k].g === 1 && this.player.money >= v.a) return [{ n: Tr`Yardım Et (${fmtMoney(v.a)})`, fn: () => this.wilHelp(e, v) }]; if (v.k === 'grudge' && !(w && w.calm >= this.day)) return [{ n: Tr('Sakinleştir'), mt: 1, fn: () => this.wilCalm(e, v) }]; return [];
   },
   wilAsk(e, v) {
-    const r = e.res, W = this.wil(r), op = this.opOf(r); if (op < 5 && !chance(0.35 + W.whim * 0.4 + op / 100 + (this.player.drunk > 0 ? 0.05 : 0))) { e.say(pick([Tr('Seni ilgilendirmez.'), Tr('Derdim mi? Uzun kuyruk. Sıraya gir.'), Tr('Tanımadığıma anlatmam.')]), 2.6); this.setAnim(e, 'cross'); r._told = 0; e.askNo = this.t + 40; return; }
+    const r = e.res, W = this.wil(r), op = this.opOf(r); if (op < 5 && !chance(0.35 + W.whim * 0.4 + op / 100 + (this.player.drunk > 0 ? 0.05 : 0))) { e.say(sayPick([Tr('Seni ilgilendirmez.'), Tr('Derdim mi? Uzun kuyruk. Sıraya gir.'), Tr('Tanımadığıma anlatmam.')]), 2.6); this.setAnim(e, 'cross'); r._told = 0; e.askNo = this.t + 40; return; }
     const s = this.wilWoeText(r, v); if (!s) return; r._told = 1; e.say(s, 3.6); this.setAnim(e, v.k === 'grudge' ? 'fist' : 'shrug');
   },
   wilHelp(e, v) {
     const r = e.res, P = this.player; if (P.money < v.a) return; P.money = Math.round((P.money - v.a) * 100) / 100; Audio_.ui('cash'); this.wilPay(r, v.a); const w = this.wilMem(r); w.woe = { k: 'none', u: this.day + WOE_DAYS * 2 }; w.owe = 1; r._told = 0; this.resOpinion(e, 32, 'helped'); this.addHonor(3); this.rumAdd('help', { t: r.t, x: e.x, y: e.y, v: r.name, who: 1 });
-    e.say(pick([Tr('Bunu unutmam. Bir gün lazım olursam, seslen.'), Tr('Neden? Yok, sorma dedim. Sağ ol.'), Tr('Kimse bana böyle bir şey yapmadı.')]), 3.4); this.setAnim(e, 'tiphat');
+    e.say(sayPick([Tr('Bunu unutmam. Bir gün lazım olursam, seslen.'), Tr('Neden? Yok, sorma dedim. Sağ ol.'), Tr('Kimse bana böyle bir şey yapmadı.')]), 3.4); this.setAnim(e, 'tiphat');
   },
   wilCalm(e, v) {
     const r = e.res, W = this.wil(r), ok = chance(clamp(0.45 + this.skill('charisma') * 0.05 + this.opOf(r) / 160 - W.temper * 0.3, 0.1, 0.92)), w = this.wilMem(r); w.calm = this.day; if (ok) { w.woe = { k: 'none', u: this.day + WOE_DAYS }; this.addHonor(1); } e.say(ok ? pick([Tr('Haklısın. Bir kurşuna değmez.'), Tr('Peki. Bu geceyi uyuyarak geçireyim.')]) : pick([Tr('Kolay konuşuyorsun. Senin köpeğin değildi.'), Tr('Bu iş konuşarak bitmez.')]), 3); this.skillXp('charisma', 1);

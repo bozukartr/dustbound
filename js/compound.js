@@ -224,7 +224,7 @@ const CompoundSystems = {
   /* ---------------- konuşma ve işler ---------------- */
   cmpActs(e) {
     const q = e.post, C = q.C, P = this.player; if (e.hostile || q.r === 'tower') return []; if (C.k === 'prison' && this.prisonStaffActs) { const a = this.prisonStaffActs(e, q, C); if (a) return a; } const A = [];
-    if (q.r === 'gate') { const ok = C.pass > this.clock; A.push(ok ? { n: Tr('Konuş'), fn: () => e.say(pick([Tr('Silahın kınında kalsın.'), Tr('Akşam yedide kapıda ol.')]), 2.6) } : { n: Tr('Ziyaret İzni İste'), fn: () => this.cmpAsk(e, C) }, ...this.guardBribe(e, C)); }
+    if (q.r === 'gate') { const ok = C.pass > this.clock; A.push(ok ? { n: Tr('Konuş'), fn: () => e.say(sayPick([Tr('Silahın kınında kalsın.'), Tr('Akşam yedide kapıda ol.')]), 2.6) } : { n: Tr('Ziyaret İzni İste'), fn: () => this.cmpAsk(e, C) }, ...this.guardBribe(e, C)); }
     if (q.cmd) A.push({ n: Tr('Görev İste'), fn: () => this.fortJob(e, C) }); if (q.sut) A.push({ n: Tr('Alışveriş Yap'), fn: () => UI.openShop('sutler', Tr('Levazım')) });
     if (!A.length || q.cmd) A.push({ n: Tr('Konuş'), fn: () => e.say(this.freshLine(e, q.cmd ? [Tr('Bu kale kırk yıldır ayakta. Erlerim daha kırk dakikadır.'), Tr('Washington mektup yazar, ben kum yutarım.')] : [Tr('Bayrağı indir, bayrağı çek. Savaş böyleymiş.'), Tr('Dün gece kuleden bir çakala selam durmuşum.'), Tr('Bu çorbayı düşmana versek teslim olurdu.'), Tr('Dört ay kaldı. Saymıyorum. Yüz yirmi iki gün.')], 'er'), 3.2) });
     return A;

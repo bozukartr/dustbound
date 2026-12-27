@@ -72,6 +72,7 @@ const I18N = {
     ...(typeof TALKS !== 'undefined' ? [MOODS, TALKS, SMALL_TALK, TEASE, RETORT, REACT] : []),
     ...(typeof HELLO !== 'undefined' ? [HELLO, SNUB, THANKS, SNUB_TALK, PASS, TEAMSTER, TEAM_TALK, PASSENGER, DRUNK] : []),
     ...(typeof HUNTER_LINES !== 'undefined' ? [HUNTER_LINES] : []),
+    ...(typeof DLG_MORE !== 'undefined' ? [CTX, KEEP, LIFE, ASKS, HOME_LINES] : []),
     ...(typeof POKER_LINES !== 'undefined' ? [POKER_LINES] : []),
     ...(typeof SERVANT_LINES !== 'undefined' ? [SERVANT_LINES] : []),
     ...(typeof TOUCH_BTNS !== 'undefined' ? [TOUCH_BTNS, TOUCH_HELP] : []),
