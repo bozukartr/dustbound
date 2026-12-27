@@ -895,7 +895,7 @@
         const wave = Math.sin(Math.PI * swing) ** 2;
         const reach = ActorMotion.ease(swing) - cycle - contact / 2;
         const drive = stride * moving * (1 - 0.4 * crouch) - side * 3.5 * m.turn * pivot;
-        const x = reach * drive + seated * (m.chair ? 3.7 : 6.95) + 0.3 * crouch;
+        const x = reach * drive + seated * (m.chair ? 3.7 : 6.95) + 0.3 * crouch - side * 2.1 * (m.fs || 0) * (1 - moving);
         const height = wave * ((1.52 + 0.88 * run) * moving + pivot) + seated * 0.04;
         const toe = wave * (swing - 0.5) * 0.91 * moving;
         // Diz ve ayak bileği mafsallarının gerçek merkezlerine göre çöz.

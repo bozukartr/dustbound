@@ -155,7 +155,8 @@ module.exports = {
       t.ok(r.acts.includes('Karşılık Ver'), 'karşılık verme seçeneği', r.acts);
       await t.sleep(300);
       const b1 = await bubbles();
-      t.ok(b1.some(s => /koku|Rüzgâr|ahır|Kovboy|Nişan|atına|haydut|Şapkan/.test(s)), 'sataşma baloncuğu', b1);
+      const pool = await p.evaluate(() => Object.values(TEASE).flat().map(l => l.split(/\{\w+\}/).sort((a, b) => b.length - a.length)[0].trim()));   // js/npcacts.js ve js/dialog.js
+      t.ok(b1.some(s => pool.some(l => s.includes(l))), 'sataşma baloncuğu', b1);
       await p.evaluate(() => { const a = G.npcActions(TE).find(x => x.n === 'Karşılık Ver'); a.fn(); });
       await t.sleep(2100);
       const b2 = await bubbles();

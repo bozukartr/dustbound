@@ -1484,21 +1484,24 @@ class Player extends Ent {
   }
   melee(bash) {
     this.meleeCd = 0.5;
-    this.swing = 1;
+    this.swing = 1; Strike.start(this, bash ? (this.W.kind === 'long' ? 'long' : this.W.kind === 'pistol' ? 'pistol' : 'fists') : this.weapon === 'knife' || this.weapon === 'torch' ? this.weapon : 'fists');   // js/strike.js
     const Wp = bash ? WEAPONS.fists : this.W;
     let dmg = (bash ? 14 : Wp.dmg) * (1 + G.skill('strength') * 0.05) * (G.hasPerk('arm') ? 1.3 : 1);
     const reach = (Wp.range || 14) + 4;
     let hitAny = false;
     const ang = this.aiming ? this.aimAng : this.ang;
     for (const e of G.ents) {
-      if (e.dead || e === this.riding || e.kind === 'horse' && e.owner === 'player' || G.floorHid(e)) continue;   // otelin üst katından alttakine uzanılmaz
+      if (!e.hurt || e.dead || e.remove || e.hide || e === this.riding || e.kind === 'horse' && e.owner === 'player' || G.floorHid(e)) continue;   // kapı, kan lekesi, eşya vuruşu yemez ve yerinden oynamaz; otelin üst katından alttakine uzanılmaz
       const d = dist(this.x, this.y, e.x, e.y);
       if (d > reach + (e.r || 4)) continue;
       const da = Math.abs(angDiff(ang, Math.atan2(e.y - this.y, e.x - this.x)));
       if (da > 1.1 || !G.los(this.x, this.y, e.x, e.y)) continue;   // duvarın ardındakine bıçak da yumruk da değmez
       if (e.hurt) e.hurt(dmg, 'player', this.weapon === 'knife' && !bash ? 'knife' : this.weapon === 'fists' && !bash ? 'fist' : 'melee');
       if (e.kind === 'npc' && !e.dead) Juice.flinch(e, ang, bash ? 1.1 : 0.9, 'fist');
-      e.x += Math.cos(ang) * 5; e.y += Math.sin(ang) * 5;
+      if (e.kind === 'npc' || e.kind === 'animal' || e.kind === 'horse') {   // canlı geri sekler: ağırlığına göre, duvarın içine girmeden
+        const p = e.kind === 'npc' ? 5 : clamp(60 / ((e.r || 6) * (e.r || 6)), 0.4, 4), x = e.x + Math.cos(ang) * p, y = e.y + Math.sin(ang) * p;
+        if (!e.held && !e.bound && !G.world.blocked(x, y, Math.min(4, e.r || 4))) { e.x = x; e.y = y; }
+      }
       hitAny = e;
       break;
     }
@@ -2301,10 +2304,11 @@ class NPC extends Ent {
   fistFight(dt, pd) {
     const P = G.player;
     const a = Math.atan2(P.y - this.y, P.x - this.x);
-    this.ang = turnTo(this.ang, a, dt * 6);
-    if (pd > 14) this.walk(dt, 50);
+    this.ang = turnTo(this.ang, a, dt * 6); if (pd < 60) Strike.guard(this);
+    if (pd > 16) this.walk(dt, 50);
+    else if (pd < 12.5 && this.cool > 0.25 && !G.world.blocked(this.x - Math.cos(a) * 4, this.y - Math.sin(a) * 4, 3)) { this.x -= Math.cos(a) * dt * 18; this.y -= Math.sin(a) * dt * 18; this.mv = 0.25; }   // kol boyu açar
     else if (this.cool <= 0) {
-      this.cool = rnd(0.8, 1.4); this.swing = 1; Juice.hurtFrom(this.x, this.y); Audio_.play('punch', { x: this.x, y: this.y }) || Audio_.thud(0.4);
+      this.cool = rnd(0.8, 1.4); this.swing = 1; Strike.start(this, 'fists'); Juice.hurtFrom(this.x, this.y); Audio_.play('punch', { x: this.x, y: this.y }) || Audio_.thud(0.4);
       // yumruk kavgasında kimse ölmez: oyuncu yere serilince kavga biter
       const d = rndi(5, 9);
       if (P.hp - d <= 10) { P.hurt(Math.max(0, P.hp - 8), 'fist', false, this); G.brawlWin(this); return; }

@@ -817,7 +817,7 @@
     }
     return m;
   }
-  function heldGun(K, B, P, ang, lift, kick) {
+  function heldGun(K, B, P, ang, lift, kick, SK) {
     const long = P.W.kind === 'long', length = gunLen(P.weapon);
     const mesh = meshFor('firearm|' + P.weapon, () => firearm(P.weapon));
     // Yürürken namlu yere ve dışa bakar. Doldururken ikinci el silaha destek olur.
@@ -829,6 +829,7 @@
       yaw = angDiff(-ang,Math.atan2(-z,x));
       pitch = Math.atan2(y,Math.hypot(x,z));
     }
+    if (SK) { yaw = lerp(yaw, SK.gun.yaw, SK.w); pitch = lerp(pitch, SK.gun.pitch, SK.w); }
     const angle = (1-lift)*pitch + kick*(long ? .13 : .3);
     const root = M4.mul(M4.translate(...right), M4.mul(M4.rotY(-ang + yaw*(1-lift)), M4.rotZ(angle)));
     const bones = K.bones(); bones.set(root,0); K.next();
@@ -1215,13 +1216,16 @@
         if (toss >= 0 && toss < 0.72) { st.toss = toss; st.wk = 'throw'; }
         if (c.e && c.e.molA) { const u = c.e.molA.go ? t - c.e.tossAt : -1; st.wk = 'throw'; st.aim = true; st.hasGun = false; if (u >= 0) st.toss = Math.min(0.719, u); }   // molotof atan haydut (js/firetools.js)
         if (toss >= 0 && toss < 0.10) held = P.tossId || 'dynamite'; else if (toss < 0.62 && WEAPONS[held]?.throw) held = null;   // yenisi, kol toparlanınca ele gelir
+        // yakın dövüş (js/strike.js): gard ve vuruş; silah elde kalır, nişan ve eylem kolları karışmaz
+        const SK = c.e && c.e._stk && !st.lying && !st.dead && !st.reload && !st.act && !st.kneel && st.sit === undefined && !(c.e === P && (P.carry || P.mountAnim)) && !c.e.hop && st.wk !== 'throw' ? Strike.sample(c.e, t, st.mv || 0) : null;
+        if (SK) { st.aim = false; st.swing = 0; }
         if (held === 'fists' || (st.swing && held !== 'knife' && held !== 'torch' && !(toss < 0.10)) || (WEAPONS[held]?.item && !P.has(held) && !(toss < 0.10)) ||
             (held === 'lasso' && (P.rope || st.aim || g.projs.some(p =>
               p.owner === P && (p.type === 'lasso' || p.type === 'lassoback'))))) held = null;
         const gun = held && (P.W?.kind === 'pistol' || P.W?.kind === 'long') && held === P.weapon;
         const age = gun && P.gunShot?.weapon === P.weapon ? t - P.gunShot.t : Infinity;
         const firing = age >= 0 && age < 0.18;
-        if (gun && (P.rsAim || firing) && (!st.reload || firing)) {
+        if (gun && !(SK && SK.hit) && (P.rsAim || firing) && (!st.reload || firing)) {
           st.aim = true;
           if (firing && !P.aiming && !P.rsAim) ang = P.gunShot.ang;
         }
@@ -1295,7 +1299,7 @@
         if (c.e === P) {
           const dtGun = clamp(t - (motion.gunTime ?? t), 0, .12);
           motion.gunTime = t;
-          if (!gun || (st.reload && !firing)) motion.raise = 0;
+          if (!gun || (SK && SK.hit) || (st.reload && !firing)) motion.raise = 0;
           else if (firing) motion.raise = 1;
           else motion.raise = clamp((motion.raise || 0) + dtGun * (st.aim ? 10 : -8), 0, 1);
         }
@@ -1303,7 +1307,7 @@
         const rfx = c.e && !c.e.act3 && !st.lying && !st.dead && (c.e.rf || c.e.rs || c.e.handsT > 0) ? c.e : null;
         const kick = firing ? 1 - ActorMotion.ease(age / .18) : 0;
         const activity = !st.aim && !st.hold && !st.reload && !st.kneel && !st.lying && !mounting && Juice.activity(st);
-        const handsFree = !lantern && !held && !lift && !st.aim && !activity && !st.hold && !st.reload && !st.swing && st.rope == null;
+        const handsFree = !SK && !lantern && !held && !lift && !st.aim && !activity && !st.hold && !st.reload && !st.swing && st.rope == null;
         if (st.lying || st.dead) {
           pose = POSE.lie(); lie = true;
           if (st.sleep !== undefined) pose.t = { 2: [0.19 * st.sleep, 0, 0] };
@@ -1419,6 +1423,7 @@
             pose = POSE.lower(pose, POSE.sit(t, ph, arms), m.seat, m.chair);
           }
           if (c.e && !low && !m.seat && (c.e.fire || c.e === P && (P.shield || P._sh > 0.1))) Blaze.arms(pose, c.e, ang, t, ph);   // kolları savrulur, yüzünü sıcaktan korur (js/blazeview.js)
+          m.fs = 0; if (SK && !low && !m.seat && !m.kneel) Strike.body(pose, SK, m);
           if (rfx) Reflex.body(pose, c.e, ang, { low: m.seat > 0.4 || m.kneel > 0.4 });   // irkilme, vuruş, sendeleme: ayaklar yerinde kalır (js/reflex.js)
           if (st.ground) {
             POSE.ground(pose,st.ground);
@@ -1565,6 +1570,10 @@
             if (hl || hr) Rider.reins(S.straps, hold.horse.B, hl || hr, hr || hl, hold.slack || 0);
           }
         }
+        if (SK && SK.w > 0.01 && !lie) {   // eller vuruşun yolunda; atlıda yalnız sağ el
+          SK.wl = st.riding || lampMount === 'left' ? 0 : 1; D3.contactHands(pose, B, root, SK.w, null, SK); skelPose(LIVE_SK, pose, root, B);
+          if (carryPose && (SK.kind === 'knife' || SK.kind === 'torch')) { const w = SK.w; carryPose.yaw = lerp(carryPose.yaw, SK.gun.yaw, w); carryPose.pitch = lerp(carryPose.pitch, SK.gun.pitch, w); carryPose.roll *= 1 - w; }
+        }
         const search = !lie && !st.riding && !mounting && handsFree && motion.lootQ != null && motion.kneel;
         const ground = handsFree && !lie && !st.riding && !mounting && st.ground;
         if (ground || grip || search) {
@@ -1594,7 +1603,7 @@
         else if (fishing && !lie) rod3D(K,P,fishing);
         else if (c.e && c.e.prop3 && !lie) propHand(K, B, c.e, ang, scl);
         else if (held && !lie) {
-          if (gun) heldGun(K,B,P,ang,lift,kick);
+          if (gun) heldGun(K,B,P,ang,lift,kick,SK);
           else if (held === 'axe') heldAxe(K,B,ang,scl,null,carryPose);
           else if (held === 'fishing_rod') rod3D(K,P,{pitch:carryPose.pitch,bend:0},ang-carryPose.yaw);
           else heldEquipment(K,B,P,held,ang,scl,carryPose);
