@@ -823,14 +823,17 @@ const Phys = (() => {
       const tone = (i, j) => { const h = Math.abs(i + 0.5 - mid); switch (pt) {
         case 1: return (i + j) % 2 && j > 0 ? two : col; case 2: return (i + j * 2) % 3 === 1 && j > 0 ? D3.mixc(col, two, 0.8) : col; case 3: return D3.mixc(col, two, 0.38 * ((i % 3 === 1) + (j % 2)));
         case 4: return j % 2 ? two : col; case 5: return (j === 2 && h < 3) || (j === 4 && h < 2) ? two : j === 3 && h < 3 ? (i % 2 ? two : col) : col; case 6: return j % 3 === 2 ? two : col;
-        case 7: return j === 0 || (i + j) % 4 === 0 ? D3.mixc(col, two, 0.55) : col; case 8: return j === 2 && Math.abs(i - 6) < 3 ? two : (i + j) % 5 === 0 ? D3.shade(col, -0.18) : col; default: return col; } };
+        case 7: return j === 0 || (i + j) % 4 === 0 ? D3.mixc(col, two, 0.55) : col; case 8: return j === 2 && Math.abs(i - 6) < 3 ? two : (i + j) % 5 === 0 ? D3.shade(col, -0.18) : col; case 9: return (i * 3 + j * 5) % 7 === 0 ? two : (i + j) % 2 ? D3.shade(col, -0.09) : col; default: return col; } };
       for (let j = 0; j + 1 < nv; j++) for (let i = 0; i + 1 < nu; i++) {
         const a = j * nu + i, b = a + 1, c = a + nu + 1, d = a + nu, C1 = !this.sack && (j === nv - 2 || i === 0 || i === nu - 2) ? edge : tone(i, j);
         m.tri(P(a), P(b), P(c), N[a], N[b], N[c], C1); m.tri(P(a), P(c), P(d), N[a], N[c], N[d], C1);
       }
       if (this.sack) {   // çuvalın tepesi
-        const R = this.M0, top = (a, v) => { const x = 0.15 + Math.cos(a) * 3.05 * v, z = Math.sin(a) * 2.93 * v, y = 22.2 + (1 - this.up) * 6.5 + 3.7 * Math.sqrt(Math.max(0, 1 - v * v)) - HEAD0[1]; return [R[0] * x + R[4] * y + R[8] * z, R[1] * x + R[5] * y + R[9] * z, R[2] * x + R[6] * y + R[10] * z]; };
+        const R = this.M0, top = (a, v) => { const x = 0.15 + Math.cos(a) * 3.05 * v, z = Math.sin(a) * 2.93 * v, y = 22.2 + (1 - this.up) * 6.5 + 2.6 * Math.sqrt(Math.max(0, 1 - v * v * v)) - HEAD0[1]; return [R[0] * x + R[4] * y + R[8] * z, R[1] * x + R[5] * y + R[9] * z, R[2] * x + R[6] * y + R[10] * z]; };
         for (let i = 0; i < 12; i++) for (let k = 0; k < 3; k++) { const a0 = i / 12 * 6.2832, a1 = (i + 1) / 12 * 6.2832, v0 = 1 - k / 3, v1 = 1 - (k + 1) / 3, q = [top(a0, v0), top(a1, v0), top(a1, v1), top(a0, v1)], n = V3.norm(V3.add(V3.add(q[0], q[1]), V3.add(q[2], q[3]))); m.quad(q[0], q[1], q[2], q[3], i % 3 ? col : D3.shade(col, -0.08), n); }
+        // torbanın iki köşesi ve boyundaki ip: kafaya geçirilmiş un çuvalı
+        for (const sd of [-1, 1]) { const g = (x, y, z) => { y += (1 - this.up) * 6.5 - HEAD0[1]; return [R[0] * x + R[4] * y + R[8] * z, R[1] * x + R[5] * y + R[9] * z, R[2] * x + R[6] * y + R[10] * z]; }; m.tube(g(0.1, 24.0, sd * 1.5), g(0, 24.5, sd * 3.0), 0.85, 0.28, D3.shade(col, -0.1), { seg: 6 }); }
+        { const j = (nv - 2) * nu, rope = D3.C('#b79c66'); for (let i = 0; i + 1 < nu; i++) { const a = P(j + i), b = P(j + i + 1), na = N[j + i], nb = N[j + i + 1]; m.tube([a[0] + na[0] * 0.18, a[1], a[2] + na[2] * 0.18], [b[0] + nb[0] * 0.18, b[1], b[2] + nb[2] * 0.18], 0.27, 0.27, rope, { seg: 5, caps: false }); } }
         // göz delikleri
         for (const sd of [-1, 1]) { const f = (x, y, z) => { y -= HEAD0[1]; y += (1 - this.up) * 6.5; return [R[0] * x + R[4] * y + R[8] * z, R[1] * x + R[5] * y + R[9] * z, R[2] * x + R[6] * y + R[10] * z]; }; m.quad(f(3.26, 21.9, sd * 0.45), f(3.26, 21.9, sd * 1.35), f(3.24, 22.7, sd * 1.3), f(3.24, 22.7, sd * 0.5), this.v === 10 ? [0.62, 0.54, 0.44] : [0.08, 0.06, 0.05], V3.norm([R[0], R[1], R[2]])); }
       } else {

@@ -15,7 +15,7 @@
 const MASKV = [
   { c: ['#a82b21', '#edd9bd', '#d4574b'], p: 1 }, { c: ['#211e22', '#3b363c'], p: 0 }, { c: ['#2c4a72', '#e2d8c2', '#e2d8c2'], p: 2 }, { c: ['#2f5638', '#d8cca8', '#1c3524'], p: 3 },
   { c: ['#d9cdb2', '#8a4a34', '#8a4a34'], p: 4 }, { c: ['#1b1a1e', '#1b1a1e', '#e6dfcd'], p: 5 }, { c: ['#6b2647', '#c9a24a', '#c9a24a'], p: 7 }, { c: ['#c39d62', '#7a4e28', '#94683a'], p: 6, long: 1 },
-  { c: ['#5b5868', '#8d8996', '#8a3a34'], p: 6, long: 1 }, { c: ['#b8a070', '#edd9bd'], p: 0 }, { c: ['#242026', '#242026'], p: 0 }, { c: ['#957450', '#5c4026', '#3b2817'], p: 8 },
+  { c: ['#5b5868', '#8d8996', '#8a3a34'], p: 6, long: 1 }, { c: ['#8a6d42', '#edd9bd', '#6f5531'], p: 9 }, { c: ['#242026', '#242026'], p: 0 }, { c: ['#957450', '#5c4026', '#3b2817'], p: 8 },
 ];
 const maskV = (id) => (ITEMS[id] && ITEMS[id].mv !== undefined ? ITEMS[id].mv : ITEMS[id] && ITEMS[id].mask === 'sack' ? 9 : 0);
 
@@ -103,7 +103,7 @@ function dressRole(L, role) {
   return L;
 }
 /* maskeli suçlu: her kişinin kendi bezi */
-const crimeMask = (L) => { const R = lookRng(L, 53); return { mask: R.chance(0.88) ? 'bandana' : 'sack', maskV: R.pick([0, 1, 2, 3, 4, 5, 6, 7, 8]) }; };
+const crimeMask = (L) => { const R = lookRng(L, 53); const s = !R.chance(0.88); return { mask: s ? 'sack' : 'bandana', maskV: s ? R.pick([9, 10, 11]) : R.pick([0, 1, 2, 3, 4, 5, 6, 7, 8]) }; };
 
 /* ---------------- oyuncunun giydikleri (G nesnesine eklenir) ----------------
    P.wear: { s gömlek, p pantolon ya da etek, n boyun }: eşya kimlikleri. Alınmış gömlek paltosuz giyilince ceket çıkar */

@@ -656,7 +656,7 @@
     for (let k = 0; k < 5; k++) band(CON_BODY, 2, 10.75 + k * 1.42, 0.68, 0, small ? 14 : 20);
     for (const sd of [-1, 1]) { const A = sd < 0 ? 4 : 6, G_ = sd < 0 ? 8 : 10, n = small ? 8 : 11; for (const y of [10.7, 11.95]) band(CON_ARM, A + 1, y, 0.62, sd, n); for (const y of [13.6, 14.9, 16.15]) band(CON_ARM, A, y, 0.62, sd, n); for (const y of [3.5, 4.5]) band(CON_LEG, G_ + 1, y, 0.5, sd, n); for (const y of [5.75, 6.95, 8.15]) band(CON_LEG, G_, y, 0.6, sd, n); }
   }
-  const maskCol = (L) => (typeof MASKV !== 'undefined' && MASKV[L.maskV | 0] || {}).c || (L.mask === 'sack' ? ['#b8a070'] : ['#a02a20']);
+  const maskCol = (L) => (typeof MASKV !== 'undefined' && MASKV[L.maskV | 0] || {}).c || (L.mask === 'sack' ? ['#8a6d42'] : ['#a02a20']);
   function buildHuman(L, ankles = false) {
     if (L.rot >= 3) return D3.boneMan(L, L.rot); if (L.rot) L = D3.rotLook(L);   // çürüyen beden, iskelet (js/bones3d.js)
     const m = new Mesh(6000);
