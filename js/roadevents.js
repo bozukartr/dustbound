@@ -347,7 +347,7 @@ const RoadEventSystems = {
       const say = o.id === 'treasure_map' ? Tr`Ölü bir madencinin üstünden çıktı bu harita. Ne işe yarar bilmem; ${fmtMoney(o.price)}, senin olsun.`
         : Tr`Heybemde fazladan ${ITEMS[o.id].n} var. ${fmtMoney(o.price)} versen yeter.`;
       UI.subtitle(s.name, say, 3.4); s.say(say, 3.4);
-      setTimeout(() => { if (P.sitAt && P.sitAt.ev === ev && !o.sold) this.cfTradeMenu(ev); }, 900);
+      setTimeout(() => { if (P.sitAt && P.sitAt.ev === ev && !o.sold && s.grateful) this.cfTradeMenu(ev); }, 900);
       return;
     }
     // kahve ve hikâye: yorgunluk ve üşüme azalır, biraz zaman geçer
@@ -562,12 +562,12 @@ const RoadEventSystems = {
   wrDone(ev) {
     if (ev.done) return;
     ev.done = true; ev.st = 'loaded';
-    const d = ev.drv, w = ev.w, K = ROADEV.WRECK, n = ev.loaded || 0;
-    if (n > 0 && !ev.robbed) {
+    const d = ev.drv, w = ev.w, K = ROADEV.WRECK, n = ev.loaded || 0, ok = !!d && d.grateful;   // sürücü öldürüldüyse, kaçtıysa ödeyen de teşekkür eden de yok
+    if (ok && n > 0 && !ev.robbed) {
       this.earn(Math.max(0.5, Math.round(n * rnd(K.PAY[0], K.PAY[1]) * 4) / 4), Tr('Yardım'));
       this.addHonor(K.HONOR); this.stat('helped', 1); this.skillXp('charisma', 4);
     }
-    if (!d || d.dead || !w || w.remove) return;
+    if (!ok || !w || w.remove) return;
     // Ashcombe yadigârı (js/heirlooms.js): ilk yardımda arabacı yıllardır boynunda taşıdığı madalyonu verir; bir kez
     // verildiyse bu olaydan bir daha çıkmaz
     if (n > 0 && !ev.robbed && this.heirFrom('road')) {

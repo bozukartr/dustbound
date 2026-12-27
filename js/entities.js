@@ -1904,6 +1904,7 @@ class NPC extends Ent {
       if (G.player.rope === this) G.player.rope = null;
       const ps = this.state;
       this.hp = 0; this.dead = true; this.state = 'dead'; this.deadT = 0; this._how = how; this.held = false;
+      if (UI.subBy === this) UI.subCut();   // sözü yarım kalır
       G.recordDeath(this, by === 'player');
       Juice.die(this, how, ps, by === 'player' ? G.player : src);   // sendeleyip dizlerine çöker, yığılır (js/juice.js)
       G.dropNpcWeapon(this);
@@ -1952,10 +1953,13 @@ class NPC extends Ent {
     }
   }
   say(text, dur = 3) {
+    if (this.dead) return;   // ölü konuşmaz
     if (G.floorHid(this)) return;   // oyuncu otelin üst katında, bu kişi altta
     const d = dist(this.x, this.y, G.player.x, G.player.y);
-    if (d < 180) { UI.subtitle(this.name, text, dur); Bubbles.add(this, '', dur, true); }
+    if (d < 180) { UI.subtitle(this.name, text, dur); UI.subBy = this; Bubbles.add(this, '', dur, true); }
   }
+  /* yaptığın iyiliği görüp teşekkür edebilecek durumda mı: sağ, ayakta, bağlı değil, sana düşman olmamış, kaçmıyor */
+  get grateful() { return !this.dead && !this.remove && !this.bound && !this.hostile && this.state !== 'downed' && this.state !== 'flee'; }
   canSee(tx, ty, range) {
     const d = dist(this.x, this.y, tx, ty);
     if (d > range) return false;

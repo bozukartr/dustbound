@@ -95,7 +95,7 @@ const EncounterSystems = {
   encTick(ev) {
     const P = this.player, s = ev.s, d = Math.hypot(ev.x - P.x, ev.y - P.y); if (!s || s.remove) { if (d > ENC.FAR) { ev.gone = true; if (ev.pr) ev.pr.remove = true; } return; }
     if (d > ENC.FAR && Math.hypot(s.x - P.x, s.y - P.y) > ENC.FAR) { this.evDrop(s); if (ev.h && ev.h !== this.horse && ev.h !== P.riding) this.evDrop(ev.h); if (ev.pr) ev.pr.remove = true; ev.gone = true; return; }
-    if (s.dead) return;
+    if (s.dead) { if (ev.st === 'race') { ev.st = 'done'; ev.done = true; if (this.waypoint && this.waypoint.race) this.setWaypoint(null); } return; }   // yarışçı öldü: bitiş işareti kalkar
     if (ev.f) { if (d < 150) ev.met = 1; else if (ev.met && !ev.done && !ev.passed && d > 900) { ev.passed = 1; this.qEvent('passed'); } }
     if (!ev.called && d < ENC.CALL && this.los(s.x, s.y, P.x, P.y)) { ev.called = 1; if (!ev.f && !s.mounted) s.lookAt = Math.atan2(P.y - s.y, P.x - s.x); s.say(ev.line, 3.4); ev.t2 = this.t + rnd(9, 14); }
     else if (ev.called && !ev.done && ev.st === 'wait' && d < 110 && this.t > ev.t2) { ev.t2 = 1e9;   /* bir kez daha seslenir, sonra susar */ const L = ev.D.say().filter(l => l !== ev.line); if (L.length) { ev.line = pick(L); s.say(ev.line, 3.2); } }
@@ -128,7 +128,7 @@ const EncounterSystems = {
     ev.done = true; ev.st = 'helped'; const line = pick(D.ok());
     if (ev.k === 'faker') { this.encSpring(ev, line); return; }
     if (s.state === 'tied') { s.tieT = 0; if (s.recover) s.recover(); } if (s.lieK !== undefined && s.lieK < 3) Juice.rise(s); s.lieK = undefined; s.state = 'idle'; s.home = { x: s.x, y: s.y, r: 14 }; s.say(line, 3.4);
-    if (ev.k === 'drunk') { this.addHonor(1); if (chance(0.5)) setTimeout(() => { if (!s.dead) s.say(Tr('Al şunu. Bir daha içmeyeceğim. Bugün.'), 3); P.addItem('whiskey'); }, 2600); }
+    if (ev.k === 'drunk') { this.addHonor(1); if (chance(0.5)) setTimeout(() => { if (s.grateful) { s.say(Tr('Al şunu. Bir daha içmeyeceğim. Bugün.'), 3); P.addItem('whiskey'); } }, 2600); }
     else if (ev.k === 'trap') { this.addHonor(4); P.addItem(pick(['fox_pelt', 'rabbit_pelt', 'bait'].filter(q => ITEMS[q]))); this.stat('helped', 1); }
     else if (ev.k === 'tied') { this.addHonor(6); this.stat('helped', 1); const c = this.world.pois.filter(q => q.kind === 'camp' && !q.gone && !this.discovered.has(q.id)).sort((a, b) => dist2(a.x, a.y, s.x, s.y) - dist2(b.x, b.y, s.x, s.y))[0]; if (c && dist2(c.x, c.y, s.x, s.y) < 4200 * 4200) { this.rumored.add(c.id); UI.feed(Tr`🗺 Haydut kampı haritana işlendi: ${dirWord(c.x - s.x, c.y - s.y)}.`, 'ok'); } else this.earn(1, Tr('Minnet')); }
     else this.encThanks(ev);
