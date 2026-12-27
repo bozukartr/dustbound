@@ -90,7 +90,7 @@ const GameSystems = {
     let inc = 0;
     for (const id of this.props) { const P = PROPERTIES.find(p => p.id === id); if (P && P.income) inc += P.income; }
     if (inc > 0) { inc *= this.hasPerk('tycoon') ? 1.5 : 1; this.bank += inc; UI.feed(Tr`🏠 Mülk geliri bankaya yatırıldı: ${fmtMoney(inc)}`); this.stats.earned += inc; }
-    this.bizDaily(d); this.bizBuildTick(); this.tycoonDaily(d); this.haulDaily(); this.homeDaily(); this.hsaleDaily(); this.estateDaily(); this.infDaily(d); this.guardDaily();
+    this.bizDaily(d); this.bizBuildTick(); this.tycoonDaily(d); this.haulDaily(); this.homeDaily(); this.hsaleDaily(); this.estateDaily(); this.infDaily(d); this.guardDaily(); this.mailDaily();
     this.bounties = null; // ilanlar yenilenir
     const L = this.player.look;
     if (L.sex === 'm' && L.beard > 0) { L.beardLen = Math.min(1, (L.beardLen || 0.3) + 0.08); this.player._lk = null; }
@@ -1563,6 +1563,7 @@ const GameSystems = {
     this.qEvent('kill', a);
   },
   onNpcKill(n, how) {
+    if (n.mag) this.magDied(n);   // rakip patron (js/parley.js)
     if (n.guard) { this.guardDied(n.guard, true); this.addHonor(-3); return; }   // kendi korumanı öldürdün (js/guards.js)
     this.stat('kills', 1);
     if (n.role === 'bandit' || n.role === 'target') { this.stat('bandits', 1); this.addHonor(1); this.skillXp('shooting', 6); }
@@ -2574,6 +2575,7 @@ const GameSystems = {
     const boat = this.skiff;
     if (boat?.aboard) return scan ? null : Harbor.interaction(boat);
     if (scan && (P.carry || P.riding)) return null;
+    if (P.sitAt && this.meet && this.meet.on) return null;   // toplantıda: kalkış konuşma seçeneklerinden (js/parley.js)
     if (P.sitAt && P.sitAt.ev && P.sitAt.ev.rest) return scan ? null : { x: P.x, y: P.y, label: Tr('Oturuyorsun'), actions: [{ n: Tr('Kalk'), fn: () => this.campStand() }, { n: Tr('Bekle'), fn: () => UI.openWait() }] };
     if (this.bath) return scan ? null : { x: this.bath.x, y: this.bath.y, label: Tr('Küvet'), actions: [{ n: Tr('Küvetten Çık'), fn: () => this.bathEnd(false) }] };
     const cands = [], R = scan || 0;
@@ -2624,6 +2626,7 @@ const GameSystems = {
       const b = this.insideB;
       return { x: P.x, y: P.y, label: b.name, urgent: true, actions: [{ n: Tr('Dışarı Çık'), fn: () => this.leaveShop(b) }] };
     }
+    if (this.meet) this.meetScan(add);   // toplantı masası (js/parley.js)
     if (this._mayS) this.mayScan(add);   // seçim kürsüsü (js/mayor.js)
     if (this._fireS) this.fireScan(add);   // kova doldurma ve dökme (js/townfire.js)
     this.fireToolScan(add, toolsOnly);   // kibrit, çakmak: "Ateşe Ver" (js/firetools.js)
@@ -2631,7 +2634,7 @@ const GameSystems = {
     this.favScan(add, R);   // komşu ricası: doktorun tezgâhı, evin kapısı (js/favors.js)
     // varlıklar
     for (const e of this.ents) {
-      if (e.hide || this.floorHid(e)) continue;
+      if (e.hide || this.floorHid(e) || e.mag && !e.dead && !e.bound && !e.hostile || e.postie && !e.dead) continue;
       if (e.remove || e.fall) continue;   // eyerden düşen kişiyle o yarım saniyede etkileşim yok
       const d = e.kind === 'wagon' ? Math.min(dist(P.x, P.y, e.x, e.y), dist(P.x, P.y, e.bx, e.by), dist(P.x, P.y, e.bx - Math.cos(e.bang) * 12, e.by - Math.sin(e.bang) * 12))   // arabanın gövdesi atların arkasında; arkasından da yetişilir
         : e.type === 'wreck' ? this.wrReach(e) : dist(P.x, P.y, e.x, e.y);   // yan yatmış araba: gövdenin boyunca
@@ -3437,6 +3440,7 @@ const GameSystems = {
         if (where === 'home' && this.hasPerk('home')) { P.hp = P.maxHp; P.deCore = 100; }
         if (where === 'home' && this.family.spouse) { P.hp = P.maxHp; UI.feed(Tr`❤ ${this.family.spouse.name} ile huzurlu bir uyku.`); }
         if (where === 'hotel') P.clean = Math.max(P.clean, 60);
+        if (where === 'home') this.mailHome();   // kapının altından atılan mektuplar (js/mail.js)
         if (where === 'home' && this.insideB && this.insideB.type === 'mansion') this.estateWake();   // aşçının kahvaltısı
       }
       this.saveGame(true);

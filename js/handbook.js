@@ -240,6 +240,13 @@ const Handbook = {
         Tr`Bedeli var: işçi ve bekçi görürse haber verir ya da ateş eder, şüphe birikince dedektif gelir, şirket senin tesisini yakar. Sahana ${fmtMoney(SAB.GUARD)} yevmiyeyle bekçi tut.`,
         Tr('Elini kirletmek istemezsen kaçakçıya para ver. Adamın yakalanırsa adını söyler.'),
       ]) },
+      { id: 'mail', ic: 'mail', t: Tr('Posta, Telgraf ve Toplantılar'), b: () => li([
+        Tr('Mektupların postanede bekler (postane yoksa bakkalda); evinde uyanınca kapının altından atılmıştır. Telgrafı kasabada çırak koşturup getirir. Hepsi Günlük → Posta sekmesinde durur, oradan da cevaplanır.'),
+        Tr`İtibarın ya da şirketin büyüdükçe rakip patronlar seni duyar: önce yazışırsınız (nüfuz ${MAG_TIERS[1].inf} ya da ${FIRM_LV[1].n}), sonra görüşürsünüz (${MAG_TIERS[2].inf} ya da ${FIRM_LV[2].n}), sonunda Baronlar Masası'na çağrılırsın (${MAG_TIERS[3].inf} ya da ${FIRM_LV[3].n}).`,
+        Tr('Toplantıda konuyu sen açarsın: ateşkes, fiyat anlaşması, satın alma, ortak iş, ucuz mal. Övgü, hesap, içtenlik ya da baskıdan hangisinin işleyeceği karşındakinin huyuna bağlıdır. Huyunu ilk görüşmede öğrenirsin.'),
+        Tr('Baronlar Masası iki konuyu oylar. Oy vermeden önce birine kulis yapabilirsin. Geçen karar herkes için geçerlidir.'),
+        Tr('Hediye yolla: herkesin sevdiği başka bir şey var. Kiminle aranın iyi olduğu, kapını kimin yakacağını da belirler.'),
+      ]) },
       { id: 'influence', ic: 'cash', t: Tr('Nüfuz, Rüşvet ve Korumalar'), b: () => li([
         Tr`<b>Nüfuz</b> (0–100) servetinden (en çok 60), onurundan (−25…+25) ve varlıklarından (pazar hakimiyeti, banka, malikane, kulüp) gelir; işletmelerinin, bankanın ve malikanenin olduğu kasabada daha yüksektir. Basamaklar: ${INF_LV.map(L => `${L.n} (${L.min})`).join(', ')}.`,
         Tr`Başındaki ödülün dosyası, en ağır suçuna göre rüşvetle kapanır: hafif suç için ${INF_LV[1].n}, orta suç için ${INF_LV[2].n}, soygun için ${INF_LV[3].n}, cinayet için ${INF_LV[4].n} olmalısın. <b>Kanun adamı öldürmenin pazarlığı olmaz.</b> Tutuklamaya gelen kanun adamına, şerifin masasında ya da tutuklanınca teklif edersin; bedel resmî cezadan ucuzdur ve nüfuzun arttıkça düşer, ama onurun düşer ve kasabada söylenti birikir.`,

@@ -2238,7 +2238,7 @@ const UI = {
 
   /* ================= GÜNLÜK ================= */
   openJournal(tab = 0) {
-    const tabs = [Tr('Karakter'), Tr('Yetenekler'), Tr('Başarımlar'), Tr('İstatistikler'), Tr('İlişkiler'), Tr('İşlerim'), Tr('İsimler'), Tr('Kasabalar'), Tr('Keşifler'), Tr('Rehber')];
+    const tabs = [Tr('Karakter'), Tr('Yetenekler'), Tr('Başarımlar'), Tr('İstatistikler'), Tr('İlişkiler'), Tr('İşlerim'), Tr('İsimler'), Tr('Kasabalar'), Tr('Keşifler'), Tr('Posta'), Tr('Rehber')];
     const RB = tabs.length - 1;   // Rehber sekmesi: okunmamış yeni konu varsa rozet
     const el = el_('div', 'modal panel journal');
     const m = this.makeModal(el, { scroll: true, noFocus: true, onTab: (d) => { m.tab = (m.tab + d + tabs.length) % tabs.length; render(); Audio_.ui('move'); } });
@@ -2251,6 +2251,7 @@ const UI = {
       const pc = $('#jr-portrait', el);
       if (pc) Spr.portrait(pc.getContext('2d'), pc.width, pc.height, G.player.look, G.age);
       if (m.tab === RB) Handbook.bind(el);
+      if (m.tab === RB - 1) this.mailTabBind(el, render);
       const fb = $('[data-firm]', el); if (fb) fb.onclick = () => this.openFirm(G.bizOf(G.insideB));
       $$('[data-paper]', el).forEach(n => { n.onclick = () => { const [t, x] = TALE_PAPER[n.dataset.paper](); this.info(t, `<p class="note">${x}</p>`); }; });
     };
@@ -2310,6 +2311,7 @@ const UI = {
     if (t === 5) return this.bizJournal();
     if (t === 6) return G.taleJournal();
     if (t === 7) return this.townsJournal();
+    if (t === 9) return this.mailTab();   // js/mailui.js
     if (t === 8) return G.progressHtml() + G.unlocksHtml() + G.heirJournal() + this.fieldJournal();
     return this.guideHtml();
   },
@@ -2981,6 +2983,7 @@ const UI = {
         // tuşu ve sağ tık çıkar
         for (const a of G.taleBldgActs(b)) it.push({ icon: '✒', label: a.n, fn: () => { this.closeAll(); a.fn(); } });   // hikâye (js/tale.js)
         const z = G.bizOf(b), svcIt = [], crime = [], trade = [];
+        if (b.type === 'general') svcIt.push(...this.postItems(b));   // postanesi olmayan kasabada bakkal
         if (b.type === 'fence' && G.darkOpen()) crime.push({ icon: '🔥', label: Tr('Karanlık İşler'), fn: () => this.openDark(b) });
         for (const s of svc) {
           if (s === 'rob' || s === 'robbank') { if (!z) crime.push(...this.svcItems(b, s)); }
@@ -3033,6 +3036,7 @@ const UI = {
       // tanınmış birine iş arayan silahşorlar görünür; tutmak için nüfuzlu olmak gerekir (js/guards.js)
       case 'guards': if (G.guards.length || G.infLv(G.influence()) >= 1) it.push({ icon: '🛡', label: Tr('Koruma Tut'), right: G.guardMax() ? `${G.guards.length}/${G.guardMax()}` : '', fn: () => this.openGuards(b) }); break;
       case 'rob': if (!G.bizOf(b)) it.push({ icon: '🔫', label: Tr('Dükkanı Soy'), cls: 'danger', fn: () => this.robStore(b) }); break;
+      case 'mail': it.push(...this.postItems(b)); break;   // js/mailui.js
       case 'news': it.push({ icon: '📰', label: Tr('Gazete Oku'), right: fmtMoney(0.1), fn: () => this.readNews() }); break;
       case 'room': {
         if (!isHotel2(b)) { it.push({ icon: '🛏', label: Tr('Oda Tut ve Uyu'), right: fmtMoney(SVC.room * G.priceMul(true)), fn: () => this.openSleep('hotel', SVC.room * G.priceMul(true)) }); break; }
