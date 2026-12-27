@@ -234,6 +234,12 @@ const Handbook = {
         Tr`<b>Banka</b>: gelişmiş bir kasabanın büyük arsasına kurulur ya da kasabanın bankası teklifle alınır (itibar ${BANK.honor} ve üstü). Mevduat faizini, kredi politikasını ve bekçiyi sen seçersin. Kasada yeterli para yokken bir panik çıkarsa ${BANK.runDays} gün içinde sermaye eklemezsen banka batar.`,
         Tr`<b>Petrol</b>: ${OIL.year} yılından sonra kara sızıntılı arazileri satın alıp sondaj kulesi kur (${fmtMoney(OIL.well)}, ${OIL.wellDays} gün; kuyu kuru çıkabilir ya da fışkırabilir). Petrol her gün satılır; fiyatı otomobiller yaygınlaştıkça artar. İstasyonlu bir kasabaya kuracağın rafineri petrolünü ${dec(OIL.refMul)} katı fiyata sattırır.`,
       ]) },
+      { id: 'dark', ic: 'fire', t: Tr('Karanlık Rekabet'), b: () => li([
+        Tr('Rakibin petrol kulesi, deposu ve rafinerisi yanar: kibrit, meşale, molotof, dinamit ya da depoya sıkılan kurşun. Depo patlar, yakınındakileri de tutuşturur; uzaklaş.'),
+        Tr('Yanan tesis onarılana dek üretmez: petrolün pahalanır, pazar payın büyür. Üst üste darbe yiyen şirket sahasını ucuza satar, sonunda batar. Yanan dükkânın sahibi de ucuza satar.'),
+        Tr`Bedeli var: işçi ve bekçi görürse haber verir ya da ateş eder, şüphe birikince dedektif gelir, şirket senin tesisini yakar. Sahana ${fmtMoney(SAB.GUARD)} yevmiyeyle bekçi tut.`,
+        Tr('Elini kirletmek istemezsen kaçakçıya para ver. Adamın yakalanırsa adını söyler.'),
+      ]) },
       { id: 'influence', ic: 'cash', t: Tr('Nüfuz, Rüşvet ve Korumalar'), b: () => li([
         Tr`<b>Nüfuz</b> (0–100) servetinden (en çok 60), onurundan (−25…+25) ve varlıklarından (pazar hakimiyeti, banka, malikane, kulüp) gelir; işletmelerinin, bankanın ve malikanenin olduğu kasabada daha yüksektir. Basamaklar: ${INF_LV.map(L => `${L.n} (${L.min})`).join(', ')}.`,
         Tr`Başındaki ödülün dosyası, en ağır suçuna göre rüşvetle kapanır: hafif suç için ${INF_LV[1].n}, orta suç için ${INF_LV[2].n}, soygun için ${INF_LV[3].n}, cinayet için ${INF_LV[4].n} olmalısın. <b>Kanun adamı öldürmenin pazarlığı olmaz.</b> Tutuklamaya gelen kanun adamına, şerifin masasında ya da tutuklanınca teklif edersin; bedel resmî cezadan ucuzdur ve nüfuzun arttıkça düşer, ama onurun düşer ve kasabada söylenti birikir.`,

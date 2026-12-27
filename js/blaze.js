@@ -36,7 +36,7 @@ const BlazeSystems = {
   blzSources() {
     const L = this._heat; L.length = 0; const S = this._fireS;
     if (S) { const h = S.end === 'lost' ? S.fs * 0.6 : S.end ? 0 : clamp(S.f.h, 0, 1); if (h > 0.05) { const b = S.b; L.push({ x: b.x * TS, y: b.y * TS, x1: (b.x + b.w) * TS, y1: (b.y + b.h) * TS, R: 14 + 34 * h, T: 13, h, by: S.f.by === 'player' ? this.player : null, b: S }); } }
-    for (const q of this.blz) if (q.h > 0.05) L.push(q.k === 'pool' ? { x: q.x, y: q.y, R: q.r + 11, T: q.r * 0.82, h: q.h, by: q.by } : { x: q.x, y: q.y, R: q.k === 'tree' ? 23 : 15, T: q.k === 'tree' ? 9 : 7, h: q.h, by: q.by });
+    for (const q of this.blz) if (q.h > 0.05) L.push(q.k === 'pool' ? { x: q.x, y: q.y, R: q.r + 11, T: q.r * 0.82, h: q.h, by: q.by } : q.k === 'oil' ? { x: q.x, y: q.y, R: q.r + 30, T: q.r + 5, h: q.h, by: q.by } : { x: q.x, y: q.y, R: q.k === 'tree' ? 23 : 15, T: q.k === 'tree' ? 9 : 7, h: q.h, by: q.by });
     for (const e of this.blzEnts) { const f = e.fire; if (!f || f.h < 0.12) continue; if (e.kind === 'wagon') { const c = Math.cos(e.bang) * 13, s = Math.sin(e.bang) * 13; for (const k of [-1, 1]) L.push({ x: e.bx + c * k, y: e.by + s * k, R: 27, T: 11, h: f.h, by: f.by, e }); } else L.push({ x: e.x, y: e.y, R: 13, T: 5, h: f.h * 0.8, by: f.by, e }); }
     return L;
   },
@@ -167,6 +167,7 @@ const BlazeSystems = {
   blzStatic(q, ix, dt) {
     const rain = this.blzRain(q.x, q.y); q.t += dt * (1 + rain * 3.2); q.n = (q.n || 0) + dt; const u = q.t / q.life; q.h = clamp(Math.min(0.18 + u * (q.k === 'pool' ? 14 : 5.5), 1, (1 - u) * (q.k === 'tree' ? 4.5 : 3.2)), 0, 1) * (1 - 0.6 * Math.min(1, rain)); q.ch = clamp(u * 1.35, 0, 1);
     if (!(typeof Phys !== 'undefined' && Phys.on) && Math.random() < dt * 12) this.parts.add(Math.random() < 0.6 ? 'ember' : 'smoke', q.x + rnd(-q.r, q.r), q.y - (q.k === 'tree' ? rnd(4, 34) : rnd(0, 6)), rnd(-4, 4), -16, 0.9, 2, '70,60,55');
+    if (q.k === 'oil') this.sabBurn(q);   // petrol tesisi (js/sabotage.js)
     if ((q.sp -= dt) <= 0 && q.h > 0.5 && rain < 0.25) { q.sp = BLZ.SPREAD * rnd(0.8, 1.3); this.blzSpread(q); }
     if (u >= 1) { this.blz.splice(ix, 1); this.blzDone(q); }
   },
@@ -215,9 +216,9 @@ const BlazeSystems = {
   blzHelp(e) { if (!e.fire) return; const mine = e.fire.by === this.player; this.blzOut(e, 'roll'); Audio_.play('cloth', { x: e.x, y: e.y, vol: 1, rate: 0.8 }); if (mine || e.dead) return; if (e.state === 'downed') return; e.pauseT = 2; e.state = 'idle'; e.say(sayPick([Tr('Hayatımı kurtardın!'), Tr('Sağ ol... Sağ ol!')]), 3); this.addHonor(2); if (e.res) { const m = this.mem(e.res); m.op = clamp((m.op || 0) + 25, -100, 100); } },
   blzScan(add) { const P = this.player; if (!P.fire || P.dead) return; add(P.x, P.y, Tr('Yanıyorsun!'), [{ n: Tr('Yerde Yuvarlan'), hold: 1.75, kneel: 'roll', nofade: true, live: true, check: () => !!P.fire && !P.dead, fn: () => { if (P.fire) this.blzOut(P, 'roll'); } }], -20); },
   blzLights(fn) {
-    const P = this.cam || this.player, L = []; for (const q of this.blz) if (q.h > 0.1) L.push([dist2(q.x, q.y, P.x, P.y), q.x, q.y, q.h, q.k === 'tree' ? 24 : 7, q.k === 'tree' ? 1.15 : q.k === 'pool' ? 1 : 0.7, q.sd]); for (const e of this.blzEnts) if (e.fire && e.fire.h > 0.1) { const w = e.kind === 'wagon'; L.push([dist2(e.x, e.y, P.x, P.y), w ? e.bx : e.x, w ? e.by : e.y, e.fire.h, w ? 14 : 11, w ? 1.1 : 0.62, e.fire.sd]); }
+    const P = this.cam || this.player, L = []; for (const q of this.blz) if (q.h > 0.1) L.push([dist2(q.x, q.y, P.x, P.y), q.x, q.y, q.h, q.k === 'tree' ? 24 : q.k === 'oil' ? 30 : 7, q.k === 'oil' ? 1.7 : q.k === 'tree' ? 1.15 : q.k === 'pool' ? 1 : 0.7, q.sd]); for (const e of this.blzEnts) if (e.fire && e.fire.h > 0.1) { const w = e.kind === 'wagon'; L.push([dist2(e.x, e.y, P.x, P.y), w ? e.bx : e.x, w ? e.by : e.y, e.fire.h, w ? 14 : 11, w ? 1.1 : 0.62, e.fire.sd]); }
     L.sort((a, b) => a[0] - b[0]); const n = typeof Pace !== 'undefined' && Pace.lite() ? 3 : 6; let c = 0; for (const [d, x, y, h, z, s, sd] of L) { if (c >= n || d > 620 * 620) break; if (c && L.slice(0, c).some(q => dist2(q[1], q[2], x, y) < 26 * 26)) continue; c++; fn({ x, y: y + 2, id: Math.round(sd * 10), h: z, r: (62 + 62 * h) * (0.6 + 0.5 * s), c: [1.0, 0.52, 0.2], k: [0.34 * h * s, 1.25 * h * s], fl: 0.13 }); }
   },
   // yakındaki alevin çıtırtısı (js/game.js checkFire): 0-18 derece
-  blzWarm() { const P = this.player; let m = 0; for (const q of this.blz || []) { const d = dist(q.x, q.y, P.x, P.y), R = q.k === 'tree' ? 190 : 110; if (d < R) m = Math.max(m, 18 * q.h * clamp((R - d) / (R * 0.6), 0, 1)); } for (const e of this.blzEnts || []) { const d = dist(e.x, e.y, P.x, P.y); if (e.fire && d < 130) m = Math.max(m, 16 * e.fire.h * clamp((130 - d) / 80, 0, 1)); } return m; },
+  blzWarm() { const P = this.player; let m = 0; for (const q of this.blz || []) { const d = dist(q.x, q.y, P.x, P.y), R = q.k === 'oil' ? 260 : q.k === 'tree' ? 190 : 110; if (d < R) m = Math.max(m, 18 * q.h * clamp((R - d) / (R * 0.6), 0, 1)); } for (const e of this.blzEnts || []) { const d = dist(e.x, e.y, P.x, P.y); if (e.fire && d < 130) m = Math.max(m, 16 * e.fire.h * clamp((130 - d) / 80, 0, 1)); } return m; },
 };

@@ -1188,6 +1188,9 @@
         case O.DERRICK: P3.derrick(m, x, y, z, hash2(tx, ty, 77)); break;
         case O.OILTANK: P3.oilTank(m, x, y, z + 1.5, 8.5, 15); break;
         case O.REFINERY: P3.refinery(m, x, y, z, hash2(tx, ty, 77)); break;
+        case O.WELLWRECK: P3.wellWreck(m, x, y, z, hash2(tx, ty, 77)); break;
+        case O.TANKWRECK: P3.tankWreck(m, x, y, z + 1.5, 8.5, hash2(tx, ty, 78)); break;
+        case O.REFWRECK: P3.refWreck(m, x, y, z, hash2(tx, ty, 77)); break;
         // yaban yerleri
         case O.BONES: P3.bones(m, x, y, z); break;
         case O.BIGBONES: P3.bigBones(m, x, y, z); break;

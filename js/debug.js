@@ -325,7 +325,7 @@ const Debug = {
   /* ---------------- işlemler ---------------- */
   tpTo(v) {
     const W = G.world, k = v.slice(0, 1), id = v.slice(2);
-    if (k === 't') { const t = W.towns.find(x => x.id === id); this.teleport(t.spawn.x, t.spawn.y); } else { const p = W.pois.find(x => String(x.id) === id); if (p) this.teleport(p.x, p.y + 30); }
+    if (k === 't') { const t = W.towns.find(x => x.id === id); this.teleport(t.spawn.x, t.spawn.y); } else if (k === 'o') { const p = G.oilPos(+id); this.teleport(p.x, p.y + 110); } else { const p = W.pois.find(x => String(x.id) === id); if (p) this.teleport(p.x, p.y + 30); }
   },
   setWeather(type) {
     const W = G.weather;

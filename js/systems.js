@@ -531,7 +531,7 @@ const GameSystems = {
   crime(type, x, y, victim, opts = {}) {
     if (type === 'robbery' || type === 'storerob' || type === 'storeNight' || type === 'bankrob') this.townNote(x, y, 'robbery');   // dilden dile (js/gossip.js)
     const C = {
-      murder: [30, 2, -12, Tr('Cinayet')], murderLaw: [50, 2, -15, Tr('Kanun adamı öldürme')], arson: [20, 2, -8, Tr('Kundakçılık')], assault: [3, 1, -3, Tr('Saldırı')], assaultLaw: [6, 1, -4, Tr('Kanun adamına saldırı')],
+      murder: [30, 2, -12, Tr('Cinayet')], murderLaw: [50, 2, -15, Tr('Kanun adamı öldürme')], arson: [20, 2, -8, Tr('Kundakçılık')], sabotage: [24, 2, -6, Tr('Sabotaj')], assault: [3, 1, -3, Tr('Saldırı')], assaultLaw: [6, 1, -4, Tr('Kanun adamına saldırı')],
       livestock: [3, 0, -3, Tr('Hayvan öldürme'), 1], livestockHurt: [0, 0, -1, ''], horsetheft: [12, 1, -4, Tr('At hırsızlığı')], cartheft: [15, 1, -4, Tr('Araç hırsızlığı')], robbery: [5, 1, -6, Tr('Soygun')],
       storerob: [18, 2, -8, Tr('Dükkan soygunu')], storeNight: [10, 2, -6, Tr('Gece dükkan soygunu')], trespass: [1, 0, -2, Tr('Haneye tecavüz'), 1], jailbreak: [15, 2, -6, Tr('Mahkûm kaçırma')], trespassMil: [6, 2, -3, Tr('Yasak bölgeye girme')], armoryrob: [45, 3, -8, Tr('Kale soygunu')], bankrob: [90, 4, -15, Tr('Banka soygunu')], looting: [1, 1, -2, Tr('Ceset soyma')], theft: [4, 1, -1, Tr('Hırsızlık')], trample: [3, 1, -3, Tr('Ezme')],
     }[type];
@@ -1463,7 +1463,7 @@ const GameSystems = {
       const stop = W.ridgeHit(ox, oy, dx, dy, hd);
       if (stop < hd) { hd = stop; hit = null; cover = true; }
     }
-    if (owner === this.player) this.suppress(ox, oy, dx, dy, hd, hit);   // yakınından mermi geçen düşman titrer (js/npccombat.js)
+    if (owner === this.player) { this.suppress(ox, oy, dx, dy, hd, hit); this.sabShot(ox, oy, dx, dy, hd, dmg); }   // yakınından mermi geçen düşman titrer (js/npccombat.js)
     Reflex.whiz(ox, oy, dx, dy, hd, owner, hit);   // yanından geçtiği kişi eğilir (js/reflex.js)
     const ex = ox + dx * hd, ey = oy + dy * hd;
     this.parts.tracer(ox, oy, ex, ey);
@@ -1523,6 +1523,7 @@ const GameSystems = {
     Juice.explosion(x, y);
     this.noise(x, y, 900, 'gun');
     Reflex.blast(x, y, R);
+    this.sabBlast(x, y, owner);   // petrol tesisi, dükkân (js/sabotage.js)
     this.qEvent('blast', { x, y, owner });
   },
   noise(x, y, r, type) {
@@ -2802,7 +2803,7 @@ const GameSystems = {
         }
         case O.HAY: add(ox, oy, Tr('Saman'), [{ n: Tr('Saman Al'), fn: () => { const k = 'hay' + i; if (this.dailyTalk[k]) { UI.feed(Tr('Bugün zaten aldın.')); return; } this.dailyTalk[k] = 1; P.addItem('hay', 2); } }]); break;
         case O.STEAM: add(ox, oy, Tr('Sıcak Kaynak'), [{ n: Tr('Kaplıcada Dinlen'), fn: () => this.hotSpring() }]); break;
-        case O.SEEP: case O.DERRICK: case O.OILTANK: { const r = this.oilActs(tx, ty, o); if (r) add(ox, oy, r.label, r.acts); break; }
+        case O.SEEP: case O.DERRICK: case O.OILTANK: case O.WELLWRECK: case O.TANKWRECK: { const r = this.oilActs(tx, ty, o); if (r) add(ox, oy, r.label, r.acts); break; }
         case O.BIGBONES: case O.BONES: break;
         case O.GALLOWS:   // Darağacı Tepesi: direğin dibindeki oyukta Ashcombe yadigârı (js/heirlooms.js)
           if (!this.heirFound('hl_cufflinks')) add(ox, oy, Tr('Darağacı'), [{ n: Tr('Direğin Dibini Ara'), hold: 1.6, kneel: 'inspect', fn: () => this.heirGallows() }], 3);

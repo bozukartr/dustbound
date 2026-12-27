@@ -1438,6 +1438,14 @@ const ECO_NEWS = {
   skandal: { h: '{k}: RÜŞVET SKANDALI', t: '{k} şerifinin cebine giren paralar ortaya çıktı; gazetelerin parmak bastığı isim {p}. Şerif görevden alındı, yerine dürüstlüğüyle bilinen biri atandı.', s: '{k} rüşvet skandalında adı geçen: {p}' },
   islah: { h: 'ISLAH KOMİSYONU KURULDU', t: 'Eyalet, kanun adamlarının cebine giren paraları soruşturacak bir ıslah komisyonu kurdu. {k} şerifi "bizim kasabada öyle şey olmaz" diyor.', s: 'Islah Komisyonu kuruldu: rüşvete savaş!' },
   islahceza: { h: 'ISLAH KOMİSYONUNDAN RÜŞVET CEZASI', t: 'Islah Komisyonu, {k} şerifine rüşvet verdiği anlaşılan {p} için {m} ceza kesti. Şerif görevden alındı.', s: '{p} için rüşvet cezası: {m}!' },
+  // karanlık rekabet (js/sabotage.js)
+  sahayan: { h: '{c}: SAHA ALEVLER İÇİNDE', t: '{k} yakınlarındaki {c} sahasında gece gündüz yangın sürüyor. Kuleler devrildi, varil fiyatı yükseldi. Şirket "bu bir kaza değil" diyor.', s: '{c} sahası yandı!' },
+  rafyan: { h: '{k}: RAFİNERİ HAVAYA UÇTU', t: '{k} kasabasındaki {c} rafinerisi patladı; camlar istasyona kadar kırıldı. Gazyağı bulmak zorlaşacak.', s: '{c} rafinerisi patladı!' },
+  rakipraf: { h: '{c} RAFİNERİ AÇTI', t: '{c}, {k} istasyonunun yanındaki rafinerisini çalıştırdı. Ucuz gazyağı küçük üreticileri düşündürüyor.', s: '{c} {k} kasabasında rafineri açtı!' },
+  zorla: { h: '{c} SARSILIYOR', t: 'Üst üste gelen yangınlardan sonra {c}, {k} yakınlarındaki sahasını elden çıkarmaya hazır.', s: '{c} sahasını ucuza satıyor!' },
+  cekil: { h: '{c} KEPENK İNDİRDİ', t: '{c} yangınların yükünü kaldıramadı ve battı. {k} yakınlarındaki saha sahipsiz kaldı.', s: '{c} battı!' },
+  misil: { h: '{K}: PETROL SAVAŞI', t: '{k} yakınlarında {p} adına kayıtlı bir petrol tesisi gece yandı. Kasabada herkes {c} adını fısıldıyor.', s: 'Petrol savaşı kızışıyor!' },
+  dukyan: { h: '{K}: {Q} KÜL OLDU', t: '{k} kasabasındaki {q} gece yarısı yandı. Sahibi dükkânı yeniden yapıp satacağını söylüyor.', s: '{q} yandı!' },
   rafineri: { h: '{k}: RAFİNERİ AÇILDI', t: '{p}, {k} istasyonunun yanında bir rafineri kurdu. Baca gece gündüz tütüyor; ham petrol vagon vagon geliyor.', s: '{p} {k} istasyonunun yanında rafineri açtı!', good: 1 },
   // dükkânlar ve piyasa (js/bizfirm.js); {q} işletmenin adı ya da piyasa haberi
   ilan: { h: '{Q}: KAPIMIZ HERKESE AÇIK', t: '{k} kasabasındaki {q} bütün müşterilerini bekliyor: temiz tezgâh, taze mal, dürüst terazi. Bu ilanı gösterene güler yüz bedava.', s: '{q} müşterilerini bekliyor!', good: 1 },
@@ -1466,7 +1474,7 @@ const INF_LV = [
 /* Suç dosyası sınıfları: 0 hafif, 1 orta, 2 soygun, 3 cinayet, 4 affedilmez (kanun adamı öldürme). Bir dosyanın rüşvetle
    kapanması için en ağır suçunun sınıfı + 1 nüfuz basamağı gerekir; affedilmez suç hiç kapanmaz. */
 const CRIME_CLS = { trespass: 0, livestock: 0, livestockHurt: 0, looting: 0, trample: 0, assault: 0, bribery: 0,
-  robbery: 1, horsetheft: 1, cartheft: 1, assaultLaw: 1, storeNight: 2, storerob: 2, bankrob: 2, arson: 2, murder: 3, murderLaw: 4 };
+  robbery: 1, horsetheft: 1, cartheft: 1, assaultLaw: 1, storeNight: 2, storerob: 2, bankrob: 2, arson: 2, sabotage: 2, murder: 3, murderLaw: 4 };
 const CRIME_CLS_N = ['Hafif suç', 'Orta suç', 'Soygun', 'Cinayet', 'Kanun adamı öldürme'];
 /* Rüşvet: min en düşük bedel; cls sınıf çarpanı (ödüle; bedel nüfuzla ucuzlar ve hep resmî cezanın altında kalır: şerifin
    cebine girer, bedeli onur ve söylentidir); honor onur kaybı ve heat söylenti (sınıfa göre); fail rüşvet

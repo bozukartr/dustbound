@@ -795,6 +795,7 @@ const Spr = {
       case O.SEEP: this.oilSeep(g, x, y, h); break;
       case O.DERRICK: this.shadow(g, x + 9, y + 3, 15, 4, 0.28); this.split(g, o, y - 8, (c) => this.derrick(c, x, y, h)); break;
       case O.OILTANK: this.shadow(g, x + 6, y + 4, 12, 4.5, 0.3); this.split(g, o, y - 6, (c) => this.oilTank(c, x, y + 4, 8.5, 15, h)); break;
+      case O.WELLWRECK: case O.TANKWRECK: case O.REFWRECK: { const R = o === O.REFWRECK ? 26 : 11; g.fillStyle = 'rgba(18,14,12,0.75)'; g.beginPath(); g.ellipse(x, y + 3, R, R * 0.6, 0, 0, TAU); g.fill(); g.strokeStyle = '#241e1a'; g.lineWidth = 1.6; g.beginPath(); for (let k = 0; k < 7; k++) { const a = k * 2.4 + h * 6, r = R * (0.4 + (k % 3) * 0.2); g.moveTo(x + Math.cos(a) * r, y + 3 + Math.sin(a) * r * 0.5); g.lineTo(x + Math.cos(a) * r * 0.4, y - 4 - (k * 5 % 11)); } g.stroke(); break; }
       case O.REFINERY:
         this.shadow(g, x + 8, y + 12, 30, 8, 0.28);
         this.split(g, o, y - 8, (c) => { for (const [part] of REF_PARTS) this.refinery(c, x, y, part, h); });

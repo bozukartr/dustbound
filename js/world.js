@@ -106,6 +106,8 @@ const O = {
   CELLDOOR: 149,    // hücrenin parmaklık kapısı (js/jail.js); kanadı ayrı eşyadır
   // surlu yerleşkeler (js/compound.js): sivri kazıklı duvar, taş duvar, gözetleme kulesi (3x3), bayrak direği, top
   PALIS: 160, SWALL: 161, WTOWER: 162, FLAGPOLE: 163, CANNON: 164,
+  // yanmış petrol tesisi (js/sabotage.js): çökmüş kule, patlamış depo, rafineri enkazı (3×3)
+  WELLWRECK: 165, TANKWRECK: 166, REFWRECK: 167,
   LOTSIGN: 69,
   // zengin şehir: park ve meydan süsleri
   FOUNTAIN: 94, HEDGE: 95, FLOWERBED: 96, STATUE: 97,
@@ -117,7 +119,7 @@ const SOLID_O = new Uint8Array(192);
   O.DERRICK, O.OILTANK, O.REFINERY, O.RUBBLE, O.LADDER,
   O.COUNTER, O.BAR, O.TABLE, O.PIANO, O.CARDTABLE, O.BED, O.STOVE, O.DESK, O.CELL, O.CELLDOOR, O.PEW, O.ALTAR, O.SAFE, O.TUB, O.BCHAIR, O.RACK, O.WORKBENCH, O.STALL, O.TICKET,
   O.SHELF, O.PLANT, O.HOMECHEST, O.IBLOCK, O.MANNEQUIN, O.FOUNTAIN, O.HEDGE, O.STATUE, O.SOFA].forEach(o => (SOLID_O[o] = 1));   // otel merdiveninde yürünür; oda kapısı kapalıyken duvar bandı olur (buildingSolid)
-for (const o of [O.PALIS, O.SWALL, O.WTOWER, O.FLAGPOLE, O.CANNON]) SOLID_O[o] = 1;
+for (const o of [O.PALIS, O.SWALL, O.WTOWER, O.FLAGPOLE, O.CANNON, O.WELLWRECK, O.TANKWRECK, O.REFWRECK]) SOLID_O[o] = 1;
 /* boydan duvar olan nesneler: görüşü ve mermiyi keser, siper olur */
 const WALL_O = new Uint8Array(256); for (const o of [O.RUINWALL, O.PALIS, O.SWALL, O.WTOWER]) WALL_O[o] = 1;
 for (let o = O.ARMCHAIR; o <= O.GRAMO; o++) if (o !== O.STOOL) SOLID_O[o] = 1;   // bar taburesinin üstünden geçilir (sandalye gibi)
@@ -1356,7 +1358,7 @@ class World {
     // büyük nesneler (computeSolid'deki gibi; çevredekiler de bölgeye taşabilir)
     for (let y = Math.max(1, ty0 - 3); y <= Math.min(WH - 2, ty1 + 3); y++) for (let x = Math.max(4, tx0 - 3); x <= Math.min(WW - 5, tx1 + 3); x++) {
       const i = y * WW + x, o = this.obj[i];
-      if (o === O.SEQUOIA || o === O.WINDMILL || o === O.REFINERY || o === O.WTOWER) { for (let yy = -1; yy <= 1; yy++) for (let xx = -1; xx <= 1; xx++) this.solid[i + yy * WW + xx] = 1; }
+      if (o === O.SEQUOIA || o === O.WINDMILL || o === O.REFINERY || o === O.REFWRECK || o === O.WTOWER) { for (let yy = -1; yy <= 1; yy++) for (let xx = -1; xx <= 1; xx++) this.solid[i + yy * WW + xx] = 1; }
       else if (o === O.SHIP) { for (let xx = -3; xx <= 3; xx++) this.solid[i + xx] = 1; }
       else if (o === O.ARCH) { this.solid[i - 3] = this.solid[i + 3] = this.solid[i - 2] = this.solid[i + 2] = 1; this.solid[i] = 0; }
       else if (o === O.WAGON) this.solid[i + 1] = 1;
@@ -2877,14 +2879,14 @@ class World {
     // baseSolid ile aynı sonuç; 9,4 milyon karoda işlev çağrısı yerine (zemin, nesne) tablosu: telefonda ~1,3 sn yerine ~0,1 sn
     const N = WW * WH, S = this.solid, tile = this.tile, obj = this.obj, F = this.flags, L = new Uint8Array(TINFO.length << 8), big = [], BIG = new Uint8Array(256);
     for (let t = 0; t < TINFO.length; t++) for (let o = 0; o < 256; o++) L[t << 8 | o] = t === T.DEEP ? (SOLID_O[o] ? 1 : 2) : isCliffT(t) && !SOLID_O[o] ? 4 : TINFO[t].solid ? 1 : SOLID_O[o] ? (TRUNK_O[o] ? 5 : 1) : 0;
-    for (const o of [O.SEQUOIA, O.WINDMILL, O.REFINERY, O.WTOWER, O.SHIP, O.ARCH, O.WAGON]) BIG[o] = 1;
+    for (const o of [O.SEQUOIA, O.WINDMILL, O.REFINERY, O.REFWRECK, O.WTOWER, O.SHIP, O.ARCH, O.WAGON]) BIG[o] = 1;
     for (let i = 0; i < N; i++) { const o = obj[i]; S[i] = F[i] & 8 ? 1 : L[tile[i] << 8 | o]; if (BIG[o]) big.push(i); }
     if (this._deck) for (const i of this._deck.keys()) S[i] = 0;
     if (this._guards) for (const i of this._guards) S[i] = 1;
     // sekoya ve kemer daha büyük
     for (const i of big) {
       const o = obj[i];
-      if (o === O.SEQUOIA || o === O.WINDMILL || o === O.REFINERY || o === O.WTOWER) { for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) this.solid[i + y * WW + x] = 1; }
+      if (o === O.SEQUOIA || o === O.WINDMILL || o === O.REFINERY || o === O.REFWRECK || o === O.WTOWER) { for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) this.solid[i + y * WW + x] = 1; }
       if (o === O.SHIP) { for (let x = -3; x <= 3; x++) this.solid[i + x] = 1; }
       if (o === O.ARCH) { this.solid[i - 3] = this.solid[i + 3] = this.solid[i - 2] = this.solid[i + 2] = 1; this.solid[i] = 0; }
       if (o === O.WAGON) { this.solid[i + 1] = 1; }

@@ -31,6 +31,7 @@
      otomobiller benzine talebi büyütür. Sahiplenilmemiş sahaları zamanla
      kurgusal rakip şirketler alır; onlara teklif yapılabilir. İstasyonlu
      bir kasabaya kurulan rafineri petrolü daha pahalıya sattırır.
+   - Rakibin tesisini yakmak, misilleme, rakip rafineriler: js/sabotage.js
    ========================================================== */
 
 /* Petrol sahasının düzeni (merkezine göre karo): kuyuların, sızıntıların ve deponun yerleri */
@@ -184,6 +185,7 @@ const TycoonSystems = {
     if (this.yearDay(d) === 0) { const y = this.yearAt(d); this.oilYear(y); this.ecoYear(y); }
     this.bankDaily();
     this.oilDaily();
+    this.sabDaily();
     this.ecoFine();
     this.ecoCheck();
   },
@@ -378,7 +380,7 @@ const TycoonSystems = {
     return (this._oilF = out);
   },
   /* Sahaya konan nesnenin üstüne yazılabileceği küçük süsler */
-  oilClear(o) { return !o || o === O.TUFT || o === O.FLOWERS || o === O.DRYBUSH || o === O.BUSH || o === O.ROCK || o === O.SEEP || o === O.DERRICK || o === O.OILTANK; },
+  oilClear(o) { return !o || o === O.TUFT || o === O.FLOWERS || o === O.DRYBUSH || o === O.BUSH || o === O.ROCK || o === O.SEEP || o === O.DERRICK || o === O.OILTANK || o === O.WELLWRECK || o === O.TANKWRECK; },
   oilInit() {
     return { f: this.oilFields().map(F => ({ own: null, w: [], rem: F.res, known: false, emp: false })), ref: null, mk: 1, prod: 0, rev: 0, total: 0 };
   },
@@ -394,7 +396,7 @@ const TycoonSystems = {
   /* Bugünkü satış fiyatı: piyasa dalgası, rafineri ve petroldeki hakimiyetin */
   oilSell() {
     const O_ = this.tycoon.oil, R = O_.ref;
-    return this.oilPrice() * O_.mk * (R && R.done ? OIL.refMul : 1) * SECTOR_LV[this.sectors().petrol.lv].inc;
+    return this.oilPrice() * O_.mk * this.rrCut() * (R && R.done && !R.burnt ? OIL.refMul : 1) * SECTOR_LV[this.sectors().petrol.lv].inc;
   },
   /* Arazinin fiyatı petrolün fiyatıyla artar */
   oilLandPrice() { return Math.round(OIL.land * this.oilPrice() / this.oilPrice(OIL.year) / 5) * 5; },
@@ -404,11 +406,12 @@ const TycoonSystems = {
     if (!OIL_OK(w) || f.rem <= 0) return 0;
     return OIL.out * (w.s === 'gush' ? 2.5 : 1) * (0.3 + 0.7 * f.rem / F.res);
   },
-  oilCap(i) { const f = this.tycoon.oil.f[i]; let c = 0; for (const w of f.w) c += this.oilWellOut(i, w); return Math.min(c, f.rem); },
+  oilCap(i) { const f = this.tycoon.oil.f[i]; let c = 0; if (f.tk > this.day) return 0;   // depo yoksa petrol toplanamaz
+    for (const w of f.w) c += this.oilWellOut(i, w); return Math.min(c, f.rem); },
   oilOwnerName(f) { return f.own === 'p' ? Tr('Senin') : f.own === null ? Tr('Sahipsiz') : OIL_COS[f.own]; },
   /* Rakibin sahası için teklif: arazi ve kuyular, petroldeki hakimiyetinle ucuzlar; zor durumdaysa daha da */
   oilOfferPrice(i) {
-    const f = this.tycoon.oil.f[i], n = f.w.filter(w => w && w.s !== 'dry').length;
+    const f = this.tycoon.oil.f[i], n = f.w.filter(w => w && w.s !== 'dry' && w.s !== 'burn').length;
     return Math.round((this.oilLandPrice() + n * OIL.well * 1.1) * SECTOR_LV[this.sectors().petrol.lv].offer * (this.tycoon.dist['o' + i] ? DISTRESS_MUL : 1) / 5) * 5;
   },
   oilFreeSpot(i) { const f = this.tycoon.oil.f[i]; for (let k = 0; k < OIL_WELLS.length; k++) if (!f.w[k]) return k; return -1; },
@@ -418,8 +421,9 @@ const TycoonSystems = {
     const W = this.world, F = this.oilFields()[i], f = this.tycoon.oil.f[i];
     const set = (dx, dy, o) => { const x = F.x + dx, y = F.y + dy, k = y * WW + x; if (W.inb(x, y) && this.oilClear(W.obj[k])) { W.obj[k] = o; W.flags[k] |= 1; } };
     for (const [dx, dy] of OIL_SEEPS) set(dx, dy, O.SEEP);
-    OIL_WELLS.forEach(([dx, dy], k) => { const w = f.w[k]; set(dx, dy, w && w.s !== 'dry' ? O.DERRICK : 0); });
-    set(OIL_TANK[0], OIL_TANK[1], f.w.some(w => w && w.s !== 'dry' && w.s !== 'dig') ? O.OILTANK : 0);
+    OIL_WELLS.forEach(([dx, dy], k) => { const w = f.w[k], q = w && w.s === 'burn' && this.sabFire('well', i, k); set(dx, dy, w && w.s !== 'dry' ? (w.s === 'burn' && !(q && !q.st) ? O.WELLWRECK : O.DERRICK) : 0); });
+    const tq = this.sabFire('tank', i);
+    set(OIL_TANK[0], OIL_TANK[1], f.w.some(w => w && w.s !== 'dry' && w.s !== 'dig') ? (f.tk > this.day && !(tq && !tq.st) ? O.TANKWRECK : O.OILTANK) : 0);
     W.refreshArea(F.x - 7, F.y - 6, F.x + 7, F.y + 6);
   },
   oilApplyAll() {
@@ -435,7 +439,7 @@ const TycoonSystems = {
     if (y < OIL.year) return;
     Fs.forEach((F, i) => {
       const f = O_.f[i];
-      if (f.own === null && y >= F.cY) {
+      if (f.own === null && y >= Math.max(F.cY, f.left || 0)) {
         f.own = F.co; f.cy = y; f.known = true;
         this.ecoLog('rakip', this.oilTown(i), { c: F.co });
       }
@@ -466,7 +470,7 @@ const TycoonSystems = {
   /* ---- günlük: sondajlar, üretim, satış ---- */
   oilDaily() {
     const O_ = this.tycoon.oil, Fs = this.oilFields();
-    O_.mk = clamp(O_.mk * rnd(0.96, 1.04) + (1 - O_.mk) * 0.05, 0.6, 1.4);
+    O_.mk = clamp(O_.mk * rnd(0.96, 1.04) + (1 - O_.mk) * 0.05, 0.6, Math.max(1.4, Math.min(SAB.TOP, O_.mk)));   // sabotajla yükselen fiyat yavaş yavaş iner
     let mine = 0, changed = false;
     Fs.forEach((F, i) => {
       const f = O_.f[i];
@@ -556,7 +560,7 @@ const TycoonSystems = {
     };
     for (const town of [false, true]) for (let r = 5; r < 26; r++) for (let k = 0; k < r * 6; k++) {
       const a = k / (r * 6) * TAU, x = Math.round(cx + Math.cos(a) * r), y = Math.round(cy + Math.sin(a) * r);
-      if (!W.inb(x, y) || (!town && (W.flags[y * WW + x] & 4))) continue;
+      if (!W.inb(x, y) || (!town && (W.flags[y * WW + x] & 4)) || this.refList().some(([R]) => Math.abs(R.x - x) < 9 && Math.abs(R.y - y) < 9)) continue;
       let ok = true;
       for (let yy = -2; yy <= 2 && ok; yy++) for (let xx = -2; xx <= 2 && ok; xx++) if (!free(x + xx, y + yy)) ok = false;
       // baca ve kule yukarı uzanır: üstünde ray ya da bina kalmasın
@@ -577,15 +581,17 @@ const TycoonSystems = {
   },
   /* Rafineri dünyada: bitince 3×3 yapı ve çakıllı avlu */
   refApply() {
-    const R = this.tycoon && this.tycoon.oil.ref, W = this.world;
-    if (!R || !R.done || !W) return;
+    if (!this.tycoon || !this.world) return; for (const [R, i] of this.refList()) if (R.done) this.refPut(R, i);
+  },
+  refPut(R, n) {
+    const W = this.world, q = R.burnt && this.sabFire('ref', n);
     for (let yy = -2; yy <= 2; yy++) for (let xx = -2; xx <= 2; xx++) {
       const x = R.x + xx, y = R.y + yy, i = y * WW + x;
       if (!W.inb(x, y)) continue;
       W.tile[i] = T.GRAVEL; W.flags[i] |= 1;
       if (this.oilClear(W.obj[i])) W.obj[i] = 0;
     }
-    W.obj[R.y * WW + R.x] = O.REFINERY;
+    W.obj[R.y * WW + R.x] = R.burnt && !(q && q.st < 3) ? O.REFWRECK : O.REFINERY;
     W.refreshArea(R.x - 3, R.y - 4, R.x + 3, R.y + 3);
   },
 
@@ -596,7 +602,7 @@ const TycoonSystems = {
     const P = this.player, Fs = this.oilFields(), C = this.cam;
     this._oilT = (this._oilT || 0) - dt;
     if (this._oilT <= 0) {
-      this._oilT = 1;
+      this._oilT = 1; if (this.state === 'play') this.sabPost();
       Fs.forEach((F, i) => {
         const f = O_.f[i];
         if (f.known || dist2(P.x, P.y, F.x * TS, F.y * TS) > 420 * 420) return;
@@ -610,8 +616,7 @@ const TycoonSystems = {
     // duman: rafinerinin bacası ve üretimdeki kulelerin buhar kazanları (görüş alanında)
     if (!C || typeof FX === 'undefined') return;
     const inView = (x, y) => x > C.ox - 60 && x < C.ox + this.vw + 60 && y > C.oy - 40 && y < C.oy + this.vh + 120;
-    const R = O_.ref;
-    if (R && R.done) { const x = R.x * TS + 8 - 17.5, y = R.y * TS + 8 - 61; if (inView(x, y) && Math.random() < dt * 5) FX.puff(x + rnd(-1, 1), y, rnd(-2, 2), rnd(-14, -10), 2, rnd(3.2, 4.2), rnd(4, 5.5), 0.42, '70,64,60'); }
+    for (const [R] of this.refList()) if (R.done && !R.burnt) { const x = R.x * TS + 8 - 17.5, y = R.y * TS + 8 - 61; if (inView(x, y) && Math.random() < dt * 5) FX.puff(x + rnd(-1, 1), y, rnd(-2, 2), rnd(-14, -10), 2, rnd(3.2, 4.2), rnd(4, 5.5), 0.42, '70,64,60'); }
     Fs.forEach((F, i) => {
       const f = O_.f[i];
       if (f.own === null || f.rem <= 0) return;
@@ -634,16 +639,21 @@ const TycoonSystems = {
     const f = this.tycoon.oil.f[i];
     if (this.year < OIL.year) return { label: Tr('Kara Sızıntı'), acts: [{ n: Tr('İncele'), fn: () => UI.feed(Tr('Topraktan kara, kokulu bir sıvı sızıyor. Çiftçiler hayvanlarını uzak tutar.')) }] };
     if (!f.known) { f.known = true; this.secDirty(); }
-    const label = o === O.SEEP ? Tr('Petrol Sızıntısı') : o === O.OILTANK ? Tr('Petrol Deposu') : Tr('Sondaj Kulesi');
+    const label = o === O.SEEP ? Tr('Petrol Sızıntısı') : o === O.OILTANK ? Tr('Petrol Deposu') : o === O.WELLWRECK ? Tr('Yanmış Kule') : o === O.TANKWRECK ? Tr('Patlamış Depo') : Tr('Sondaj Kulesi');
     const acts = [{ n: Tr('Sahaya Bak'), fn: () => UI.openOilField(i) }];
     if (f.own === null) acts.push({ n: Tr`Araziyi Satın Al (${fmtMoney(this.oilLandPrice())})`, fn: () => UI.confirmOilLand(i) });
     else if (f.own === 'p' && this.oilFreeSpot(i) >= 0 && f.rem > 0) acts.push({ n: Tr`Sondaj Kulesi Kur (${fmtMoney(OIL.well)})`, fn: () => this.oilDrill(i) });
+    for (const q of this.sabFixList(i)) acts.push({ n: `${q.n} (${fmtMoney(q.m)})`, fn: () => this.sabFix(q) });
+    if (o !== O.SEEP) acts.push(...this.sabActs(this.sabPlants().find(p => p.i === i && p.k !== 'ref' && Math.abs(p.x - tx * TS - 8) < 8 && Math.abs(p.y - ty * TS - 8) < 8)));
     return { label, acts };
   },
   refActs(x, y) {
-    const R = this.tycoon && this.tycoon.oil.ref;
-    if (!R || !R.done || dist2(x, y, R.x * TS + 8, R.y * TS + 8) > 46 * 46) return null;
-    return { x: R.x * TS + 8, y: R.y * TS + 22, label: Tr('Rafinerin'), acts: [{ n: Tr('Rafineriye Bak'), fn: () => UI.openOilOverview() }] };
+    if (!this.tycoon) return null; for (const [R, i] of this.refList()) {
+      if (!R.done || dist2(x, y, R.x * TS + 8, R.y * TS + 8) > 46 * 46) continue; const at = { x: R.x * TS + 8, y: R.y * TS + 22 };
+      if (i < 0) return Object.assign(at, { label: Tr('Rafinerin'), acts: [{ n: Tr('Rafineriye Bak'), fn: () => UI.openOilOverview() }, ...this.sabFixList(-1).map(q => ({ n: `${q.n} (${fmtMoney(q.m)})`, fn: () => this.sabFix(q) }))] });
+      return Object.assign(at, { label: Tr`${OIL_COS[R.co]} Rafinerisi`, acts: [{ n: Tr('İncele'), fn: () => UI.feed(R.burnt ? Tr('Yanmış. Burası bir süre çalışmaz.') : Tr`Bu rafineri çalıştıkça petrolün ${this.pct(SAB.RIVCUT)} ucuza gidiyor.`) }, ...this.sabActs(this.sabPlants().find(p => p.k === 'ref' && p.i === i))] });
+    }
+    return null;
   },
 
   /* ---------------- haberler ---------------- */

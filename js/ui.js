@@ -2981,6 +2981,7 @@ const UI = {
         // tuşu ve sağ tık çıkar
         for (const a of G.taleBldgActs(b)) it.push({ icon: '✒', label: a.n, fn: () => { this.closeAll(); a.fn(); } });   // hikâye (js/tale.js)
         const z = G.bizOf(b), svcIt = [], crime = [], trade = [];
+        if (b.type === 'fence' && G.darkOpen()) crime.push({ icon: '🔥', label: Tr('Karanlık İşler'), fn: () => this.openDark(b) });
         for (const s of svc) {
           if (s === 'rob' || s === 'robbank') { if (!z) crime.push(...this.svcItems(b, s)); }
           else svcIt.push(...this.svcItems(b, s));
@@ -3705,14 +3706,15 @@ const UI = {
     });
   },
   /* ---- Petrol (js/tycoon.js) ---- */
-  oilWellWord(w) { return !w ? '' : w.s === 'dig' ? Tr`sondaj (${Math.max(0, w.t - G.day)} gün)` : w.s === 'dry' ? Tr('kuru') : w.s === 'gush' ? Tr('fışkıran') : Tr('üretimde'); },
+  oilWellWord(w) { return !w ? '' : w.s === 'dig' ? Tr`sondaj (${Math.max(0, w.t - G.day)} gün)` : w.s === 'dry' ? Tr('kuru') : w.s === 'burn' ? `<span class="st-low">${Tr('yandı')}</span>` : w.s === 'gush' ? Tr('fışkıran') : Tr('üretimde'); },
   oilCard(i) {
     const O_ = G.tycoon.oil, f = O_.f[i], F = G.oilFields()[i], cap = G.oilCap(i);
-    const wl = f.w.map(w => this.oilWellWord(w)).filter(Boolean);
+    const wl = f.w.map(w => this.oilWellWord(w)).filter(Boolean), sb = [f.tk > G.day ? Tr('Depo patladı') : '', typeof f.own === 'number' && f.hurt >= SAB.WEAK * 0.5 ? Tr('şirket zorda') : '', f.gd ? Tr('bekçisi var') : ''].filter(Boolean);
     return `<div><b>${Tr`Sahibi:`}</b> ${G.oilOwnerName(f)}</div>`
       + `<div><b>${Tr`Kuleler:`}</b> ${wl.length ? wl.join(', ') : Tr('henüz yok')} <span class="dim">(${wl.length}/${OIL_WELLS.length})</span></div>`
+      + (sb.length ? `<div><b>${Tr`Durum:`}</b> ${sb.join(', ')}</div>` : '')
       + `<div><b>${Tr`Rezerv:`}</b> <span class="${f.rem < F.res * 0.2 ? 'st-low' : ''}">${G.pct(f.rem / F.res)}</span> &nbsp; <b>${Tr`Günlük üretim:`}</b> ${Tr`${Math.round(cap)} varil`}</div>`
-      + `<div><b>${Tr`Varil fiyatı:`}</b> ${fmtMoney(G.oilPrice() * O_.mk)}${O_.ref && O_.ref.done ? ` <span class="dim">(${Tr`rafineriyle ${fmtMoney(G.oilSell())}`})</span>` : ''}</div>`;
+      + `<div><b>${Tr`Varil fiyatı:`}</b> ${fmtMoney(G.oilPrice() * O_.mk)}${O_.ref && O_.ref.done && !O_.ref.burnt ? ` <span class="dim">(${Tr`rafineriyle ${fmtMoney(G.oilSell())}`})</span>` : ''}</div>`;
   },
   openOilField(i) {
     const t = G.oilTown(i), f = G.tycoon.oil.f[i], pos = G.oilPos(i);
@@ -3725,6 +3727,8 @@ const UI = {
         else {
           const k = G.oilFreeSpot(i), no = k < 0 ? Tr('Sahada kule kuracak yer kalmadı.') : f.rem <= 0 ? Tr('Bu sahanın petrolü tükendi.') : '';
           it.push({ icon: '🛢', label: Tr('Sondaj Kulesi Kur'), right: fmtMoney(OIL.well), disabled: !!no || G.player.money < OIL.well, why: no || Tr('Yeterli paran yok.'), fn: () => G.oilDrill(i) });
+          for (const q of G.sabFixList(i)) it.push({ icon: '🔨', label: q.n, right: fmtMoney(q.m), disabled: G.player.money < q.m, why: Tr('Yeterli paran yok.'), fn: () => G.sabFix(q) });
+          it.push({ icon: '🛡', label: f.gd ? Tr('Bekçiyi Bırak') : Tr('Bekçi Tut'), right: f.gd ? '' : fmtMoney(SAB.GUARD) + Tr`/gün`, fn: () => { f.gd = f.gd ? 0 : 1; Audio_.ui('ok'); } });
         }
         it.push({ icon: '📍', label: Tr('Haritada İşaretle'), fn: () => { G.setWaypoint(pos.x, pos.y); this.feed(Tr('Petrol sahası haritada işaretlendi.')); } });
         it.push({ html: `<p class="dim">${Tr`Kuru kuyu olasılığı %${Math.round(OIL.dry * 100)}.`}</p>` });
@@ -3737,6 +3741,17 @@ const UI = {
     const pr = rival ? G.oilOfferPrice(i) : G.oilLandPrice();
     this.confirm(rival ? Tr('Satın Alma Teklifi') : Tr('Petrol Arazisi'), rival ? Tr`${OIL_COS[f.own]}, ${t.n} yakınlarındaki sahasını kuyularıyla birlikte ${fmtMoney(pr)} karşılığında devretmeye razı.` : Tr`${t.n} yakınlarındaki sızıntılı arazi — ${fmtMoney(pr)}.`,
       () => { if (G.oilBuyLand(i)) this.closeAll(); }, Tr('Vazgeç'), rival ? Tr`Teklif Et (${fmtMoney(pr)})` : Tr`Satın Al (${fmtMoney(pr)})`);
+  },
+  /* Kaçakçıda parayla yaptırılan karanlık işler (js/sabotage.js) */
+  openDark(b) {
+    const here = G.bizTown(b.town), WHAT = { well: Tr('Sahasını Yaktır'), ref: Tr('Rafinerisini Uçurt'), shop: Tr('Dükkânını Yaktır'), scare: Tr('Sahibine Gözdağı Verdir') };
+    this.menu({
+      title: Tr('Karanlık İşler'), wallet: true, cls: 'small', sub: () => b.name, build: () => {
+        const J = G.sabD().job, it = []; if (J) return [{ html: `<p class="dim">${Tr`Adam işte: ${J.n}. Yarın belli olur.`}</p>` }];
+        for (const k of ['well', 'ref', 'shop', 'scare']) { const L = G.sabTargets(here).filter(q => q.k === k); if (!L.length) continue; it.push({ header: WHAT[k] }); for (const q of L) it.push({ icon: k === 'scare' ? '✊' : '🔥', label: `${q.n} <span class="dim">— ${q.s}</span>`, right: fmtMoney(q.m), disabled: G.player.money < q.m, why: Tr('Yeterli paran yok.'), fn: () => { if (G.sabHire(q)) this.closeAll(); } }); }
+        if (!it.length) it.push({ html: `<p class="dim">${Tr('Şu an canını sıkan bir rakip yok.')}</p>` }); return it;
+      },
+    });
   },
   /* İlçe binası → Petrol: bilinen sahalar, rafineri */
   oilMarketItems(here) {
@@ -3758,7 +3773,8 @@ const UI = {
   },
   /* Petrol işlerinin özeti: fiyat, rafineri, sahalar */
   openOilOverview() {
-    this.menu({ title: Tr('Petrol İşlerin'), cls: 'small', wallet: true, empty: '', build: () => [{ html: this.oilJournal(true) || `<p class="dim">${Tr`Petrol ${OIL.year} yılından sonra değerlenecek.`}</p>` }, ...G.tycoon.oil.f.map((f, i) => i).filter(i => G.tycoon.oil.f[i].own === 'p').map(i => ({ icon: Icons.glyph('derrick', '#f0cc60'), label: G.oilName(i), right: Tr`${Math.round(G.oilCap(i))} varil/gün`, fn: () => this.openOilField(i) }))] });
+    const R = G.tycoon.oil.ref, own = () => (R && R.done ? [...G.sabFixList(-1).map(q => ({ icon: '🔨', label: q.n, right: fmtMoney(q.m), disabled: G.player.money < q.m, why: Tr('Yeterli paran yok.'), fn: () => G.sabFix(q) })), { icon: '🛡', label: R.gd ? Tr('Rafinerinin Bekçisini Bırak') : Tr('Rafineriye Bekçi Tut'), right: R.gd ? '' : fmtMoney(SAB.GUARD) + Tr`/gün`, fn: () => { R.gd = R.gd ? 0 : 1; Audio_.ui('ok'); } }] : []);
+    this.menu({ title: Tr('Petrol İşlerin'), cls: 'small', wallet: true, empty: '', build: () => [...own(), { html: this.oilJournal(true) || `<p class="dim">${Tr`Petrol ${OIL.year} yılından sonra değerlenecek.`}</p>` }, ...G.tycoon.oil.f.map((f, i) => i).filter(i => G.tycoon.oil.f[i].own === 'p').map(i => ({ icon: Icons.glyph('derrick', '#f0cc60'), label: G.oilName(i), right: Tr`${Math.round(G.oilCap(i))} varil/gün`, fn: () => this.openOilField(i) }))] });
   },
   oilJournal(full) {
     const O_ = G.tycoon && G.tycoon.oil;
@@ -3773,7 +3789,7 @@ const UI = {
     }
     const R = O_.ref;
     h += `<p class="jr-note">${Tr`Varil bugün ${fmtMoney(G.oilPrice() * O_.mk)}, seninki ${fmtMoney(G.oilSell())}. Dün ${Math.round(O_.prod)} varil satıldı (${fmtMoney(O_.rev)}), toplam ${fmtMoney(O_.total)}.`}</p>`;
-    h += `<p class="jr-note">${R ? (R.done ? Tr`Rafinerin ${G.bizTown(R.town).n} istasyonunun yanında çalışıyor.` : Tr`Rafinerin ${G.bizTown(R.town).n} istasyonunun yanında yapılıyor: ${Math.max(0, R.ready - G.day)} gün kaldı.`) : Tr('Rafinerin yok.')}</p>`;
+    h += `<p class="jr-note">${R ? (R.burnt ? Tr`Rafinerin yandı, çalışmıyor.` : R.done ? Tr`Rafinerin ${G.bizTown(R.town).n} istasyonunun yanında çalışıyor.` : Tr`Rafinerin ${G.bizTown(R.town).n} istasyonunun yanında yapılıyor: ${Math.max(0, R.ready - G.day)} gün kaldı.`) : Tr('Rafinerin yok.')}</p>`;
     return h;
   },
   /* İşletmenin sektörü ve oradaki hakimiyetin (js/tycoon.js) */
