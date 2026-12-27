@@ -2925,8 +2925,7 @@ const UI = {
         : Tr('Seçilen kart kullanılamadı; sistem ya da tarayıcı başka kartı seçti.'));
     }
     if (!launch && D.cards.length !== 1) N.push(Tr('Tarayıcı bu seçimi her zaman uygulamayabilir.'));
-    if (!GFX.OLD && G.settings.gfx !== 2) N.push(Tr('Ekran kartı 3B çizimi açamadı, oyun yedek çizimle sürüyor. Sürücüyü güncellemeyi dene.'));
-    if (GFX.OLD && D.soft && !G.hybridOn()) N.push(Tr('Ekran kartı kullanılamadığı için Melez çizim kapalı.'));
+    if (Pace.soft()) N.push(Tr('Donanım hızlandırması kapalı: 3B işlemciyle, düşük ayrıntıyla çiziliyor. Tarayıcının donanım hızlandırmasını aç ya da sürücüyü güncelle.'));
     return `<div class="st-gpu">${L.map(x => `<div>${x}</div>`).join('')}${N.map(x => `<div class="st-gpu-n">${x}</div>`).join('')}</div>`;
   },
   /* Masaüstünde kart değiştiyse ayarlardan çıkarken sorulur: kaydedip yeniden başlat (Steam'de kapat; Steam'den açılır) */

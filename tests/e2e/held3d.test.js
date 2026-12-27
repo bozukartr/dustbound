@@ -25,8 +25,11 @@ module.exports = {
         return render.call(this,sc,view,actors,...rest);
       };
       window.renderHeld=()=>{
-        G.t+=.12; G.render(.05);
+        // silah kılıftan çekilir, eldeki yerine konur (js/gunplay.js swap): araya zaman girince hareket bitmiş sayılır
+        G.t+=.6; G.render(.05);
         if (!D3.on3D()) throw Error(D3.state.err);
+        // yakındaki muhafızın sırtındaki tüfek oyuncunun elinde sayılmaz
+        const P=G.player, s=D3.state.scene; heldFrame=heldFrame.filter(a=>Math.hypot(a.bones[12]+s.OX-P.x,a.bones[14]+s.OZ-P.y)<16);
         return heldFrame.map(a=>a.name);
       };
     });

@@ -32,7 +32,7 @@ module.exports = {
       t.ok(await p.evaluate(() => G.hybridOn()), 'zorlanınca melez açılır');
     });
 
-    await t.step('Çizim Yöntemi satırı yok (GFX.OLD ile geri gelir); 3B açılamayınca (yazılım çizimi) yedek olarak Melez çizer', async () => {
+    await t.step('Çizim Yöntemi satırı yok (GFX.OLD ile geri gelir); test düzeneğinde (yazılım çizimi) Melez çizer', async () => {
       const r = await p.evaluate(() => { UI.openSettings(3); const no = !document.querySelector('.st-row[data-k="gfx"]'); UI.closeAll(); GFX.OLD = true; UI.openSettings(3); const has = !!document.querySelector('.st-row[data-k="gfx"]') && /Grafik|Graphics/.test(document.querySelector('.st-tabs .tab.on').textContent); UI.closeAll(); GFX.OLD = false; return { no, has, gfx: G.settings.gfx, auto: G.settings.gfxAuto, d3: D3.state.ok }; });
       t.ok(r.no && r.has, 'satır yalnız eski çizimler açıkken var', r);
       t.ok(r.gfx === 0 && r.auto && !r.d3, 'varsayılan 3B açılamadı (yazılım çizimi): sessizce Melez', r);

@@ -30,10 +30,8 @@ module.exports = {
       window.NPCX = (x, y, o = {}) => { const n = new NPC(x, y, o.role || 'traveler', o); n.say = () => {}; n.state = 'idle'; n.t = 999; G.addEnt(n); return n; };
     });
 
-    await t.step('3B varsayılan: yazılım çiziminde sessizce Melez\'e (o da yoksa Klasik\'e) döner; yumuşatma Hafif', async () => {
-      // tarayıcı ekran kartı yerine yazılımla çiziyor: varsayılan 3B açılamaz, bildirim çıkmaz
-      t.ok(boot.gfx === 0 && boot.saved === 0 && boot.auto === true && !boot.ok && boot.soft, 'varsayılan 3B yazılımda Melez\'e döndü ve kaydedildi', boot);
-      t.ok(!/3B çizim kapatıldı/.test(boot.toast), 'oyuncu seçmediği için bildirim yok', boot);
+    await t.step('3B varsayılan (test düzeneği yazılımda eski çizimle koşar); yumuşatma Hafif', async () => {
+      t.ok(boot.gfx === 0 && boot.saved === 0 && boot.auto === true && !boot.ok && boot.soft, 'test düzeneği eski çizimde', boot);
       t.eq(boot.smooth, 1, 'yumuşatma varsayılanı Hafif');
       const r = await p.evaluate(() => {
         // Klasik ve Melez oyundan kaldırıldı: ikisini seçmiş olan da 3B'de açılır, ayarda satır yok. Kod durur: GFX.OLD ile seçim geri gelir

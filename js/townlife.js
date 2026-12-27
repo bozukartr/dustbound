@@ -186,7 +186,7 @@ const TownPath = {
      dibinden ve dar aralıktan pahalı geçer: at dönemez, sokağın ortasından gider */
   route(t, ax, ay, bx, by, r, avoid) {
     const g = this.grid(t);
-    if (r === 6 && !avoid) { const R = this.cartRoute(g, ax, ay, bx, by); if (R) return R; }   // araba (geçecek kadar geniş yol yoksa yayanınki)
+    if (r === 6) { const R = this.cartRoute(g, ax, ay, bx, by, avoid); if (R) return R; if (avoid) return this.route(t, ax, ay, bx, by, r, null); }   // araba (duranların çevresinden yol yoksa bildiği yol; geçecek kadar geniş yol yoksa yayanınki)
     const pass = avoid ? this.masked(g, avoid, r) : g.pass;
     const ax0 = (ax >> 4) - g.x0, ay0 = (ay >> 4) - g.y0, bx0 = (bx >> 4) - g.x0, by0 = (by >> 4) - g.y0;
     const s = this.near(g, ax0, ay0, pass), e = this.near(g, bx0, by0, pass);
@@ -205,10 +205,13 @@ const TownPath = {
     if (!raw) return null;
     return this.simplify([[ax, ay], ...raw, [bx, by]], r, avoid);
   },
-  cartRoute(g, ax, ay, bx, by) {
-    const ax0 = (ax >> 4) - g.x0, ay0 = (ay >> 4) - g.y0, bx0 = (bx >> 4) - g.x0, by0 = (by >> 4) - g.y0, s = this.near(g, ax0, ay0, g.cart), e = this.near(g, bx0, by0, g.cart);
+  cartRoute(g, ax, ay, bx, by, avoid) {
+    if (avoid && !avoid.length) avoid = null;
+    let cart = g.cart; if (avoid) { cart = this._mc && this._mc.length === g.cart.length ? this._mc : (this._mc = new Uint8Array(g.cart.length)); cart.set(g.cart); this.maskInto(cart, g.x0, g.y0, g.w, g.h, avoid, 13); }
+    const ax0 = (ax >> 4) - g.x0, ay0 = (ay >> 4) - g.y0, bx0 = (bx >> 4) - g.x0, by0 = (by >> 4) - g.y0, s = this.near(g, ax0, ay0, cart), e = this.near(g, bx0, by0, cart);
     const off = (c, x, y) => !c || x < 0 || y < 0 || x >= g.w || y >= g.h || Math.abs(c[0] - x) + Math.abs(c[1] - y) > 4; if (off(s, ax0, ay0) || off(e, bx0, by0)) return null;
     const key = 'w' + s[0] + ',' + s[1] + '>' + e[0] + ',' + e[1]; let raw = g.cache.get(key);
+    if (avoid) { raw = this.astar(g, s, e, 14000, g.cc, cart, 0.9); return raw && this.simplify([[ax, ay], ...raw, [bx, by]], 6, avoid, g); }
     if (raw === undefined) { raw = this.astar(g, s, e, 14000, g.cc, g.cart, 0.9); if (g.cache.size > 400) g.cache.delete(g.cache.keys().next().value); g.cache.set(key, raw); }
     return raw && this.simplify([[ax, ay], ...raw, [bx, by]], 6, null, g);
   },
@@ -223,7 +226,7 @@ const TownPath = {
   },
   /* rota sadeleştirme: gövdeyle (r) düz gidilebilen (kaçınılacak noktalara değmeyen) ara noktalar atlanır */
   simplify(pts, r, avoid, cart) {
-    const out = [], ok = cart ? (a, b) => this.cartWay(cart, a, b) : (a, b) => this.walkable(a, b, r, avoid);
+    const out = [], ok = cart ? (a, b) => this.cartWay(cart, a, b) && (!avoid || Traffic.segFree(avoid, a, b, 12)) : (a, b) => this.walkable(a, b, r, avoid);
     let a = 0;
     while (a < pts.length - 1) {
       // düz gidilebilen en uzak nokta: önce en uzağı, olmazsa ikiye bölerek (nokta nokta geri gelmek dolambaçlı sokakta bir
@@ -521,37 +524,52 @@ class Wagon extends Ent {
       for (const k of [0, 1, -1]) slots.push([b.door.x + sd * (len + k * gap), b.curbY || b.door.y + 34, b]);
     }
     const taken = (x, y) => G.ents.some(o => (o.kind === 'horse' && !o.dead && !o.rider && Math.abs(o.y - y) < 22 && Math.abs(o.x - x - (this.x < x ? -1 : 1) * len * 0.4) < len * 0.6 + 14) || o !== this && o.kind === 'wagon' && ((o.slot && dist2(o.slot[0], o.slot[1], x, y) < (gap - 4) ** 2) || dist2(o.x, o.y, x, y) < (gap - 10) ** 2 || dist2(o.bx, o.by, x, y) < (WAGON_HL + 12) ** 2));
+    // park yeri gerçek gövdeyle denenir: yanı başındaki bağlı ata ya da arabaya değmeyecek
+    const fits = (x, y) => Traffic.fitsAt(this, x, y, this.x < x ? 0 : Math.PI);
     // gövde atların arkasında kalır: geldiği yana doğru (son yaklaşma cepheye paralel) boş olmalı
     const back = (x) => (this.x < x ? -1 : 1) * (len - WAGON_HL);
-    const slot = slots.find(([x, y]) => !G.mayAt(x, y, 110) && !taken(x, y) && !W.blocked(x, y, 9) && !W.blocked(x + back(x) * 0.55, y, 7) && !W.blocked(x + back(x), y, 7) && !W.indoorPx(x, y));
+    const slot = slots.find(([x, y]) => !G.mayAt(x, y, 110) && !taken(x, y) && !W.blocked(x, y, 9) && !W.blocked(x + back(x) * 0.55, y, 7) && !W.blocked(x + back(x), y, 7) && !W.indoorPx(x, y) && fits(x, y));
     if (!slot) return false;
-    // son yaklaşma cepheye paralel: araba dükkânın önüne yan yana durur
-    const side = this.x < slot[0] ? -1 : 1, pre = [slot[0] + side * 30 * WAGON_K, slot[1]];
-    let r = TownPath.cartFits(pre[0], pre[1]) && TownPath.walkable(pre, slot, 6) ? TownPath.find(t, this.x, this.y, pre[0], pre[1], 6) : null;
-    if (r) r.push([slot[0], slot[1]]); else r = TownPath.find(t, this.x, this.y, slot[0], slot[1], 6);
+    const r = this.approach(t, slot, Traffic.statics(this, 2400));
     if (!r || G.mayCart(r)) return false;
     this.stopT = t; this.route = r; this.ri = 0; this.leg = 'in'; this.exitPt = [this.x, this.y]; this.slot = slot; this.shop = slot[2];
     return true;
   }
+  /* Park yerine yol. Son yaklaşma cepheye paralel: araba dükkânın önüne yan yana durur, bunun için önce park yerinin yanındaki
+     bir noktaya gidilir. Hangi yandan geleceği o anki yerine ve yönüne göre seçilir; zaten yanaşmışsa o nokta atlanır: arkasında
+     kalan noktaya dönmek için olduğu yerde tur atmaz */
+  approach(t, slot, av) {
+    const X = slot[0], Y = slot[1], dx = X - this.x, dy = Y - this.y, d = Math.hypot(dx, dy), dir = Math.atan2(dy, dx), L = [];
+    if (d < 130 && Math.abs(dy) < 14 + Math.abs(dx) * 0.6) L.push([d + 55 * Math.abs(angDiff(this.ang, dir)), null]);
+    for (const s of this.x < X ? [-1, 1] : [1, -1]) {
+      const p = [X + s * 30 * WAGON_K, Y], to = Math.atan2(p[1] - this.y, p[0] - this.x), fin = s < 0 ? 0 : Math.PI, near = Math.hypot(p[0] - this.x, p[1] - this.y) < 170;
+      if (!TownPath.cartFits(p[0], p[1]) || !TownPath.walkable(p, slot, 6) || !Traffic.segFree(av, p, slot, 11) || (L.length && !Traffic.fitsAt(this, X, Y, fin))) continue;
+      L.push([Math.hypot(p[0] - this.x, p[1] - this.y) + 54 + (near ? 45 * (Math.abs(angDiff(this.ang, to)) + Math.abs(angDiff(to, fin))) : s === (this.x < X ? -1 : 1) ? 0 : 200), p]);
+    }
+    L.sort((a, b) => a[0] - b[0]);
+    for (const [, p] of L) { const r = p ? TownPath.find(t, this.x, this.y, p[0], p[1], 6, av) : TownPath.find(t, this.x, this.y, X, Y, 6, av); if (r) { if (p) r.push([X, Y]); return r; } }
+    return TownPath.find(t, this.x, this.y, X, Y, 6, av);
+  }
   /* park yerinden çıkış: önce sokağın ortasına doğru açılır, dönüşünü orada yapar (kasası verandaya savrulmasın) */
   leaveSlot() {
-    const t = this.stopT, E = this.exitPt, b = this.shop, c = Math.cos(this.ang), s = Math.sin(this.ang), k = b && (this.x - b.door.x) * -s + (this.y - b.door.y) * c < 0 ? -1 : 1;   // sokak tarafı
+    const t = this.stopT, E = this.exitPt, b = this.shop, c = Math.cos(this.ang), s = Math.sin(this.ang), k = b && (this.x - b.door.x) * -s + (this.y - b.door.y) * c < 0 ? -1 : 1, av = Traffic.statics(this);   // sokak tarafı
+    this.mvX = undefined; this.jamN = this.jamAll = this.hold = 0;
     for (const [f, o] of [[34, 30], [30, 20], [44, 12], [50, 0]]) {
-      const x = this.x + c * f - s * k * o, y = this.y + s * f + c * k * o; if (!TownPath.cartFits(x, y) || !TownPath.walkable([this.x, this.y], [x, y], 6)) continue;
-      const R = TownPath.find(t, x, y, E[0], E[1], 6); if (R) { R.unshift([x, y]); return R; }
+      const x = this.x + c * f - s * k * o, y = this.y + s * f + c * k * o; if (!TownPath.cartFits(x, y) || !TownPath.walkable([this.x, this.y], [x, y], 6) || !Traffic.segFree(av, [this.x, this.y], [x, y], 10)) continue;
+      const R = TownPath.find(t, x, y, E[0], E[1], 6, av); if (R) { R.unshift([x, y]); return R; }
     }
-    return TownPath.find(t, this.x, this.y, E[0], E[1], 6) || [E.slice()];
+    return TownPath.find(t, this.x, this.y, E[0], E[1], 6, av) || [E.slice()];
   }
   /* Noktaya varmadan ötekine geçtiyse (önü kapanmış, başkasının yanından dolanmış) araya bina girebilir: yolunu yeniden çizer */
   wayCheck(force) {
     this.reway = false; const R = this.route, n = R && R[this.ri], t = this.stopT; if (!n || !t || this.wayT > G.t) return; const g = TownPath.grid(t); if (!force && TownPath.cartWay(g, [this.x, this.y], n)) return;
-    this.wayT = G.t + 3; const last = R[R.length - 1], pre = this.leg === 'in' && R.length > 1 && this.ri < R.length - 1 ? R[R.length - 2] : null, to = pre || last, W = this.wallAway; let N = null; this.wallAway = null;
+    this.wayT = G.t + 3; const last = R[R.length - 1], inn = this.leg === 'in' && !!this.slot, to = last, W = this.wallAway, av = Traffic.statics(this); let N = null; this.wallAway = null;
     if (W) for (const f of [24, 8, 40]) {   // önce duvardan açılır
       const x = this.x + Math.cos(this.ang) * f + W[0] * 24, y = this.y + Math.sin(this.ang) * f + W[1] * 24; if (!TownPath.cartFits(x, y) || !TownPath.walkable([this.x, this.y], [x, y], 6)) continue;
-      N = TownPath.find(t, x, y, to[0], to[1], 6); if (N) { N.unshift([x, y]); break; }
+      N = TownPath.find(t, x, y, to[0], to[1], 6, av); if (N) { N.unshift([x, y]); break; }
     }
-    if (!N) N = TownPath.find(t, this.x, this.y, to[0], to[1], 6);
-    if (N && N.length) { if (pre) N.push(last); this.route = N; this.ri = 0; }
+    if (!N) N = inn ? this.approach(t, this.slot, av) : TownPath.find(t, this.x, this.y, to[0], to[1], 6, av);
+    if (N && N.length) { this.route = N; this.ri = 0; }
   }
   /* Çarpışma çemberleri: önde atlar (otomobilde ön nokta), gövdenin önü ve arkası. [x, y, r] */
   circles() {   // her çağrıda aynı diziler yerinde güncellenir (çağıran hemen okur): kare başına çöp yok
@@ -730,7 +748,7 @@ class Wagon extends Ent {
     // son güvence: bu adım bir arabanın, atın ya da atlının içine giriyorsa atma (dönüş de sayılır)
     Traffic.save(this);
     const ov0 = Traffic.touch(this), wl0 = Traffic.wall(this);
-    this.ang = turnTo(this.ang, a, dt * 2.6);
+    this.ang = turnTo(this.ang, a, dt * 2.6 * clamp((this.spd + 2) / 14, 0.12, 1));   // dururken olduğu yerde dönmez: yürüdükçe döner
     this.spd += clamp(target - this.spd, -90 * dt, (this.motor ? 48 : 30) * dt);
     const ox = this.x, oy = this.y;
     const step = this.spd * dt * (G.world.isWaterPx(ox, oy) ? this.slow() : 1);
@@ -750,7 +768,7 @@ class Wagon extends Ent {
     this.phase += dt * this.spd * 0.15; this.mv = this.spd / 60;
     // hedef noktaya varınca ya da onu geçince (arkada kalınca) bir sonrakine geç
     const d2 = dist2(this.x, this.y, pt[0], pt[1]);
-    const behind = off && prev ? Traffic.passed(this, prev, pt) : (pt[0] - this.x) * Math.cos(this.ang) + (pt[1] - this.y) * Math.sin(this.ang) < 0;
+    const back_ = (pt[0] - this.x) * Math.cos(this.ang) + (pt[1] - this.y) * Math.sin(this.ang) < 0, behind = off && prev ? Traffic.passed(this, prev, pt) || (back_ && d2 < 34 * 34) : back_;
     // hedefe 4 sn boyunca hiç yaklaşamıyorsa (etrafında dönüyorsa) o noktayı atla
     if (!(d2 < (this.bestD2 === undefined ? Infinity : this.bestD2) - 9)) this.wpT = (this.wpT || 0) + dt; else { this.bestD2 = d2; this.wpT = 0; }
     if (block || target < 1) this.wpT = 0;

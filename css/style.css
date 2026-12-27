@@ -2125,6 +2125,12 @@ body.touch.wheel-hold #wheel { pointer-events: none; }
 .btn.tch.stk { width: 26px; padding: 0; border-radius: 50%; }
 .btn.tch.stk i { width: 10px; height: 10px; border-radius: 50%; background: #e6c27a; }
 body.touch .modal .btn.tch[data-act], body.touch #map-hint .btn.tch[data-act] { min-width: 34px; height: 34px; border-radius: 17px; font-size: 15px; }
+/* 3B çizici kurulamıyor (js/view3d.js goDown): oyun durur, kendiliğinden yeniden denenir */
+#gl-down { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 20px; text-align: center; color: #efe6d2; background: var(--film), radial-gradient(circle at 50% 42%, #3a2415, #1a100a 48%, #080504 86%); }
+#gl-down .gd-in { max-width: 440px; }
+#gl-down .gd-t { font-family: var(--sc); font-size: clamp(20px, 3.4vw, 30px); letter-spacing: 1.5px; color: #f6ecd4; padding-bottom: 30px; background: var(--rule) center bottom 8px no-repeat; }
+#gl-down .gd-s { font-size: 16px; line-height: 1.45; color: #cbbfa6; }
+#gl-down button { margin-top: 20px; padding: 9px 30px 10px; font: 18px var(--sc); letter-spacing: 1px; color: #f6ecd4; background: linear-gradient(180deg, #8e1b12, #5a0e08); border: 1px solid var(--brass-line); cursor: pointer; }
 /* yön uyarısı: dokunmatik cihaz dik tutulunca (js/turnhint.js). --l telefonun uzun kenarı. Telefon ve içindeki manzara aynı anda
    aynı açıyla ters yönlere döner: ufuk hep düz kalır */
 #rotate { --l: min(72vw, 44vh, 430px); --rt-d: 6.4s; display: none; opacity: 0; pointer-events: none; position: fixed; inset: 0; z-index: 90; align-items: center; justify-content: center; text-align: center;

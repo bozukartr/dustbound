@@ -1718,16 +1718,19 @@ void main(){
     constructor() {
       this.cv = document.createElement('canvas');
       this.cv.width = 2; this.cv.height = 2;
-      // ekran kartı yoksa (tarayıcı yazılımla çiziyor) 3B açılmaz: saniyede bir kareye düşer. Testler yazılımda zorla açar
-      // (window.__d3Soft). Ekran kartı tercihi (Ayarlar → Görüntü → Ekran Kartı) bağlamın güç tercihine geçer
-      const force = !!window.__d3Soft, soft = (m) => Object.assign(new Error(m), { soft: true });
+      // ekran kartı yoksa (tarayıcı yazılımla çiziyor) 3B yine açılır, gölgesiz ve yarı çözünürlükte (this.soft, js/pace.js).
+      // Yalnız test düzeneği (window.__test2D) yazılımda 3B'yi istemedikçe (window.__d3Soft) açmaz. Ekran kartı tercihi (Ayarlar → Görüntü → Ekran Kartı) bağlamın güç tercihine geçer
+      const force = !!window.__d3Soft || !window.__test2D, soft = (m) => Object.assign(new Error(m), { soft: true });
       const pw = typeof G !== 'undefined' && G.gpuPower ? G.gpuPower() : 'high-performance';
       // çizim tamponu korunmaz: görüntü aynı karede ana tuvale kopyalanır (view3d draw); korumak telefon ekran kartında
       // her karede fazladan bir tampon kopyası demek
-      const gl = this.cv.getContext('webgl2', { antialias: false, alpha: false, depth: true, preserveDrawingBuffer: false, powerPreference: pw, failIfMajorPerformanceCaveat: !force });
+      const open = (strict) => this.cv.getContext('webgl2', { antialias: false, alpha: false, depth: true, preserveDrawingBuffer: false, powerPreference: pw, failIfMajorPerformanceCaveat: strict });
+      let gl = window.__d3Soft ? null : open(true); if (!gl && force) gl = open(false);
       if (!gl) { if (!force && document.createElement('canvas').getContext('webgl2')) throw soft('yazılım çizimi'); throw new Error('WebGL2 yok'); }
       const ri = gl.getExtension('WEBGL_debug_renderer_info');
-      if (!force && ri && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gl.getParameter(ri.UNMASKED_RENDERER_WEBGL))) {
+      const sw = !!ri && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gl.getParameter(ri.UNMASKED_RENDERER_WEBGL));
+      this.soft = sw && !window.__d3Soft;
+      if (!force && sw) {
         try { const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) {}
         throw soft('yazılım çizimi');
       }

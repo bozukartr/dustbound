@@ -90,5 +90,14 @@ module.exports = {
       const c = await p.evaluate(() => ({ sit: !!G.player.sitAt, state: G.state, h: G.hour, act: (G.findInteraction() || {}).label }));
       t.ok(c.sit && c.state === 'play' && c.h > 19.5 && c.h < 21, 'oyuncu oturuyor, saat ilerledi', c);
     });
+
+    await t.step('film oynarken ekran kartı bağlantısı koparsa film biter, oyun 3B sürer; sonraki film yine oynar', async () => {
+      const oyna = async () => { await p.evaluate(() => { G.player.sitAt = null; RT.sokak(); }); await p.waitForTimeout(500); await p.evaluate(() => { window.__testNoCine = false; G.restWait(1); }); await p.waitForFunction(() => Film.cur && Film.cur.phase === 'play' && Film.cur.t > 0.2, null, { timeout: 110000 }); };
+      await oyna(); await p.evaluate(() => { window.ESKIR = D3.renderer; D3.renderer.gl.getExtension('WEBGL_lose_context').loseContext(); });
+      await p.waitForFunction(() => !Film.cur && !G.cine && D3.renderer && D3.renderer !== ESKIR, null, { timeout: 40000 }); const f0 = await p.evaluate(() => D3.state.frames); await p.waitForFunction((f) => D3.state.frames > f + 2, f0, { timeout: 30000 });
+      t.ok(await p.evaluate(() => G.settings.gfx === 2 && D3.on3D()), 'oyun 3B'); await oyna();
+      const r = await p.evaluate(() => { const gl = D3.renderer.gl; while (gl.getError()); return new Promise(f => setTimeout(() => f({ err: gl.getError(), play: !!Film.cur && Film.cur.phase === 'play' && !Film.cur.failed }), 1500)); });
+      t.ok(r.play && r.err === 0, 'yeni film temiz çiziliyor', r); await p.evaluate(() => { window.__testNoCine = true; try { Film.seek(Film.cur.total - 0.2, 0.2); } catch (e) {} });
+    });
   },
 };
