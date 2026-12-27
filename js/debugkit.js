@@ -190,7 +190,7 @@ const DebugKit = {
     const P = G.player, W = G.world, p = this.perf, F = [...p.frames].filter(f => f > 0), avg = F.reduce((a, b) => a + b, 0) / Math.max(1, F.length), t = W.townAt(P.x, P.y, 20);
     return [`Frontier's End ${GAME_VERSION} · ${I18N.lang} · ${navigator.userAgent}`, `${Tr('Pencere')} ${innerWidth}×${innerHeight} · DPR ${window.devicePixelRatio || 1} · gfx ${G.settings.gfx}`, `${G.dateStr()} ${G.timeStr()} · ${Tr('Gün')} ${G.day + 1} · ${G.weather.type}`,
       `${Math.round(P.x)}, ${Math.round(P.y)} (${P.x >> 4}, ${P.y >> 4}) · ${t ? t.n : W.regionAt(P.x, P.y)}${G.insideB ? ' / ' + G.insideB.name : ''}`, `${Math.round(1000 / avg)} FPS · ${avg.toFixed(1)} ms · ${Tr('Güncelleme')} ${p.upd.toFixed(1)} · ${Tr('Çizim')} ${p.ren.toFixed(1)} · ${G.ents.length} ${Tr('varlık')}`,
-      ...this.log.filter(l => l.kind === 'error').slice(-8).map(l => `[${l.t}] ${l.msg}`)].join('\n');
+      ...[...((typeof D3 !== 'undefined' && D3.faults) || [])].slice(-8).map(([k, q]) => `3B ×${q.n} ${k} @ ${q.at}`), ...this.log.filter(l => l.kind === 'error').slice(-8).map(l => `[${l.t}] ${l.msg}`)].join('\n');
   },
   copy(txt) { try { navigator.clipboard.writeText(txt).then(() => this.say(Tr('Panoya kopyalandı.')), () => this.say(Tr('Pano kapalı.'), 1)); } catch (e) { this.say(Tr('Pano kapalı.'), 1); } return ['quiet']; },
 

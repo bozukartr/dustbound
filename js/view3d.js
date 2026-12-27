@@ -31,8 +31,11 @@
     cam: { c: 1, s: 0, st: Math.sin(PITCH), ct: Math.cos(PITCH), u: 0, w: 0, cx: 0, cy: 0, ox: 0, oy: 0, vw: 1, vh: 1, la: 0, ok: false } };
   // fare hassasiyeti (Ayarlar > Kontroller): 0..1, ortası 1×; çarpan 0,25× .. 4×
   const sensMul = () => { const v = +G.settings.d3Sens; return Math.pow(2, ((v >= 0 && v <= 1 ? v : 0.5) - 0.5) * 4); };
-  // 3B seçili ve çizici çalışıyor; on3D: 3B kamera kuruldu (yürüyüş, nişan ve 2D katmanlar onun izdüşümüne göre)
-  const want3D = () => G.settings.gfx === 2 && S.ok;
+  /* Dünya hep 3B çizilir; oyunda eski çizimlere (Klasik, Melez) giden hiçbir yol yoktur. Tek istisna test düzeneği: ekran kartı
+     olmayan makinede testler hızlı koşsun diye tests/run.js window.__test2D verir, eski çizim yalnız onunla çalışır */
+  const T2D = () => !!window.__test2D;
+  // on3D: 3B kamera kuruldu (yürüyüş, nişan ve 2D katmanlar onun izdüşümüne göre)
+  const want3D = () => !T2D() || (G.settings.gfx === 2 && S.ok);
   const on3D = () => want3D() && S.cam.ok;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -202,7 +205,7 @@
           if (e.rider === P) { e.draw(ctx); if (e.kind === 'horse' || P.mountAnim) { S.curEnt = P; P.draw(ctx); } }
           else if (e.child) { const kk = e.kk || 0.7; ctx.save(); ctx.translate(e.x, e.y); ctx.scale(kk, kk); ctx.translate(-e.x, -e.y); e.draw(ctx); ctx.restore(); }
           else e.draw(ctx);
-        } catch (err) { if (!S.drawErr) { S.drawErr = true; console.warn('3B: varlık çizimi', err); } }
+        } catch (err) { fault('varlık ' + e.kind, err); }
         // araba: gövdesi 3B çizilir, 2D gövde çizimi atılır (atlar ve sürücü yakalandı); yük arabasındaki sandıklar kasada
         if (e.kind === 'wagon' && !e.motor && e.bx !== undefined) {
           rec.log.length = mark;
@@ -1200,7 +1203,7 @@
     skipH.clear();
     // yananlar: çizilen modele kömürleşme işlenir, alevin yerleri kemiklerden toplanır (js/blazeview.js)
     let bE = null, bK = '', bN = 0; const seal = () => { if (bE && out.length > bN) Blaze.mark(bE, bK, out, bN, sc); bE = null; }; Blaze.begin();
-    for (const c of S.cap) {
+    for (const c of S.cap) { const nA = out.length; try {   // birinin çizimi hata verirse yalnız o atlanır
       seal(); { const q = c.k === 'animal' ? c.a : c.e; if (q && (q.fire || q.char > 0.02) && (c.k === 'animal' || c.k === 'wagon' || c.k === 'car' || c.k === 'h' && (q === P || q.kind === 'npc') || c.k === 'horse' && q.kind === 'horse')) { bE = q; bK = c.k; bN = out.length; } }
       let wx = c.x, wy = c.y, scl = 1, rot = 0;
       if (c.M) { const M = c.M; wx = M.a * c.x + M.c * c.y + M.e + S.x0; wy = M.b * c.x + M.d * c.y + M.f + S.y0; scl = Math.hypot(M.a, M.b) || 1; rot = Math.atan2(M.b, M.a); }
@@ -1808,7 +1811,8 @@
           out.push({ mesh: meshFor('stagedoor|' + c.col + fd.s, () => { const m = new Mesh(400); P3.stageDoor(m, c.col, fd.s); return m; }), bones: D });
         }
       }
-    }
+    } catch (e) { out.length = nA; bE = null; fault('canlı ' + c.k, e); } }
+    try {
     seal();
     otherLoads(K, P);
     Phys.draw(out, meshFor, sc.OX, sc.OZ, S.nearFn || (() => true));
@@ -1937,6 +1941,7 @@
       const B = bones(); B.set(M4.mul(M4.translate(q.x - sc.OX, W.groundZ(q.x, q.y) + r + hop, q.y - sc.OZ), M4.rotZ(-q.rot)), 0); next();
       out.push({ mesh, bones: B });
     }
+    } catch (e) { fault('sahnedeki hareketliler', e); }
     return out;
   }
 
@@ -2771,7 +2776,7 @@
       FX.drawGround(c);
       J.hats3D = true;   // şapkalar 3B gövde (js/physics3d.js)
       Juice.drawGround(c, x0, y0, x0 + N, y0 + N);
-    } catch (e) { if (!S.decErr) { S.decErr = true; console.warn('3B: zemin izleri', e); } }
+    } catch (e) { fault('zemin izleri', e); }
     finally { J.hats3D = false; C.ox = sv[0]; C.oy = sv[1]; g.vw = sv[2]; g.vh = sv[3]; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
     D3.renderer.decalUpload(DEC.cv);
     return [x0 - sc.OX, y0 - sc.OZ, N, N];
@@ -2788,33 +2793,70 @@
   }
 
   /* ---------------- çizim ---------------- */
-  /* 3B açılamadı (WebGL2 yok, tarayıcı ekran kartı yerine yazılımla çiziyor, bağlam koptu ya da çizim hatası): ayar
-     Melez'e döner (o da açılamıyorsa oyun Klasik çizer), kaydedilir ve bildirilir. 3B yeniden seçilirse yine bildirilir. */
-  function fallback(g, e) {
-    console.warn('3B çizim açılamadı', e);
-    // yazılım çizimi bilgisi korunur: aynı hata yeniden bildirilince (yalnızca ileti) testlerin zorla açması çalışsın
-    S.ok = false; S.soft = e && typeof e === 'object' ? !!e.soft : !!S.soft; S.err = String((e && e.message) || e);
-    g.settings.gfx = 0;
-    if (g.player) g.player.heldTool = null;
-    try { g.saveSettings(); } catch (x) {}
-    const hy = g.hybridOn();
-    // 3B oyuncunun kendi seçimiyse bildirilir; varsayılan 3B açılamadıysa oyun sessizce Melez (ya da Klasik) çizer
-    if (!g.settings.gfxAuto) try { UI.toast(Tr('3B çizim kapatıldı'), hy ? Tr('Ekran kartı 3B çizimi desteklemiyor; oyun Melez çizimle sürüyor.') : Tr('Ekran kartı 3B çizimi desteklemiyor; oyun Klasik çizimle sürüyor.'), 'warn'); } catch (x) {}
-    g.resize();
+  /* ---------------- hata dayanıklılığı ----------------
+     Hiçbir hata 3B'yi kapatmaz. Çizimin bir parçası hata verirse (bir kasabalı, bir iz, bir parıltı) yalnız o parça o karede
+     atlanır; karenin tamamı hata verirse ekranda önceki kare kalır, sonraki kare yeniden denenir. Her hata bir kez konsola
+     yazılır, sayısı hata ayıklama bilgisinde görünür (D3.faults) */
+  const FLT = D3.faults = new Map();
+  function fault(where, e) {
+    const k = where + ': ' + ((e && e.message) || e), q = FLT.get(k);
+    if (q) { q.n++; q.f = S.frames; return; }
+    if (FLT.size > 60) return;
+    FLT.set(k, { n: 1, f: S.frames, at: String((e && e.stack) || '').split('\n').slice(1, 4).map(x => x.trim()).join(' < ') });
+    console.error('3B ' + k, e);
   }
-  /* Bağlam koptu (telefonda uygulama arka plana geçince ya da bellek darlığında olur): ayar değişmez. Sayfa görünür olunca
-     eski bağlamın bütün GL nesneleri (model ağları, akan sahne parçaları, zemin dokusu) bırakılır, çizici ve sahne baştan
-     kurulur; arka arkaya üç kez kurulamazsa 3B kapanır (Melez). Kopukken o kareler 2D çizilir. */
+  const safe = (where, fn, def) => { try { return fn(); } catch (e) { fault(where, e); return def; } };
+  const clean = (c) => { for (let i = 0; i < 16; i++) c.restore(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.filter = 'none'; c.imageSmoothingEnabled = false; };
+  function broken(g, e) {
+    clean(g.ctx);
+    const gl = D3.renderer && D3.renderer.gl;
+    if (gl && gl.isContextLost()) { S.lost = true; return; }
+    fault('kare', e);
+    if ((S.bad = (S.bad || 0) + 1) % 90 === 0) rebuild();   // arka arkaya 90 kare: önbellekler ve çizici baştan kurulur
+  }
+  /* Bağlam koptu (telefonda uygulama arka plana geçince, bellek darlığında, ekran kartı sürücüsü yenilenince): eski bağlamın
+     bütün GL nesneleri (model ağları, akan sahne parçaları, zemin dokusu) bırakılır, çizici ve sahne baştan kurulur. Kaç kez
+     koparsa kopsun yeniden kurulur */
   function rebuild() {
     try { streamReset(); } catch (e) {}
-    S.meshes.clear(); S.skels.clear();
-    D3.renderer = null;
-    S.lost = false;
+    S.meshes.clear(); S.skels.clear(); S.lazy = new WeakMap();
+    const R = D3.renderer; D3.renderer = null; S.lost = false;
+    if (R) try { const x = R.gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) {}   // eski bağlam ekran kartında yer tutmasın
+  }
+  /* Çizici şu an kurulamıyor (sürücü yenileniyor ya da WebGL2 kapalı): oyun durur, kendiliğinden yeniden denenir; birkaç saniye
+     sürerse ne yapılacağını söyleyen bir kart çıkar. 3B açılınca oyun kaldığı yerden sürer */
+  const DOWN = { on: false, n: 0, t0: 0, el: null };
+  function goDown(e) {
+    if (DOWN.on) return;
+    DOWN.on = true; DOWN.n = 0; DOWN.t0 = performance.now(); console.warn('3B çizici kurulamadı, yeniden denenecek', e);
+    const again = () => {
+      if (!DOWN.on) return;
+      let ok = false; if (!document.hidden) try { openRenderer(); ok = true; } catch (x) {}
+      if (ok) { DOWN.on = false; if (DOWN.el) { DOWN.el.remove(); DOWN.el = null; } G.mapBack = true; return; }
+      if (!DOWN.el && performance.now() - DOWN.t0 > 2500) downCard();
+      setTimeout(again, Math.min(3000, 200 * 2 ** DOWN.n++));
+    };
+    setTimeout(again, 120);
+  }
+  function downCard() {
+    const el = DOWN.el = document.createElement('div'); el.id = 'gl-down';
+    el.innerHTML = `<div class="gd-in"><div class="gd-t">${Tr('3B çizim başlatılamadı')}</div><div class="gd-s">${Tr('Tarayıcının donanım hızlandırmasını aç ya da ekran kartı sürücüsünü güncelle. Oyun kendiliğinden yeniden deniyor.')}</div><button type="button">${Tr('Yenile')}</button></div>`;
+    el.querySelector('button').onclick = () => { try { if (G.state === 'play') G.saveGame(true); } catch (x) {} location.reload(); };
+    document.body.appendChild(el);
+  }
+  D3.down = () => DOWN.on;
+  /* yalnız test düzeneği (T2D): yazılım çiziminde 3B açılmadı, eski çizimle sürer */
+  function testFlat(g, e) {
+    S.ok = false; S.soft = e && typeof e === 'object' ? !!e.soft : !!S.soft; S.err = String((e && e.message) || e);
+    g.settings.gfx = 0; if (g.player) g.player.heldTool = null;
+    try { g.saveSettings(); } catch (x) {}
+    g.resize();
   }
   function openRenderer() {
     if (D3.renderer) return;
     D3.renderer = new Renderer();
-    D3.renderer.cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); S.lost = true; });
+    const cv = D3.renderer.cv;
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (D3.renderer && D3.renderer.cv === cv) S.lost = true; });   // bırakılan eski bağlam sayılmaz
   }
   /* ---------------- telefonda doğrudan görüntü ----------------
      3B görüntü ekrana kendi tuvalinden (#glc) gelir, oyunun tuvali (#game) onun üstünde saydam bir katmandır: işaretler, yağmur,
@@ -2850,28 +2892,22 @@
     try { G.render(0); } finally { S.flatOnce = false; }
     return true;
   };
-  const render = G.render;
+  const render2D = G.render;
   G.render = function (dt) {
-    if (this.settings.gfx === 2 && !S.ok) {
-      if (S.soft && window.__d3Soft) { S.ok = true; S.soft = false; }   // testler yazılım çizimini sonradan açtı
-      else fallback(this, S.err || '3B çizim yok');
+    if (T2D()) {
+      if (this.settings.gfx === 2 && !S.ok) { if (S.soft && window.__d3Soft) { S.ok = true; S.soft = false; } else testFlat(this, S.err || '3B çizim yok'); }
+      if (!want3D() || !this.world || !this.player) { if (S.gt) { S.gt = false; document.body.classList.remove('gltone'); } Phys.off(); return render2D.call(this, dt); }
     }
-    if (!want3D() || !this.world || !this.player) { if (S.gt) { S.gt = false; document.body.classList.remove('gltone'); } Phys.off(); return render.call(this, dt); }
+    if (!this.world || !this.player || DOWN.on) return;
+    if (S.lost) { if (document.hidden) return; rebuild(); }
+    try { openRenderer(); } catch (e) { if (T2D() && e && e.soft) { testFlat(this, e); return render2D.call(this, dt); } goDown(e); return; }
     try {
-      if (S.lost) {
-        if (document.hidden) return render.call(this, dt);
-        if ((S.relost = (S.relost || 0) + 1) > 3) throw new Error('3B bağlamı koptu');
-        rebuild();
-      }
-      openRenderer();
       if (this.alphaCv) mount(this);
+      if (D3.renderer.soft && this.ds === 2) this.resize();   // ekran kartı yok: yarı çözünürlük
       draw(this, dt);
-      if (S.relost && ++S.okN > 600) { S.relost = 0; S.okN = 0; }   // uzun süre sorunsuz: sayaç sıfırlanır
+      S.bad = 0;
       if (this.binoc) this.binocDraw();
-    } catch (e) {
-      fallback(this, e);
-      return render.call(this, dt);
-    }
+    } catch (e) { broken(this, e); }
   };
   // Telefonda uzaktaki canlıları iskelet ve ekipman kurmadan önce ele.
   // Gövde ve gölgenin ekrana değebileceği dikdörtgeni koru. Işıklar,
@@ -2935,20 +2971,20 @@
     for (const gh of Juice.ghosts || []) if (near(gh)) vis.push(gh);
     capture(g, vis, x0, y0);
     S.nearFn = (x, y, pad) => inV(x, y, mx, my, VR + pad);
-    sceneFx(g, sc, dt || 1 / 60, S.nearFn);
+    safe('sahne efektleri', () => sceneFx(g, sc, dt || 1 / 60, S.nearFn));
     if (typeof Juice.drawAfterCovers === 'function') {
       const dc = S.dummy || (S.dummy = document.createElement('canvas').getContext('2d'));
-      try { Juice.drawAfterCovers(dc, mx - VR, my - VR, mx + VR, my + VR, dt || 1 / 60); } catch (e) {}
+      try { Juice.drawAfterCovers(dc, mx - VR, my - VR, mx + VR, my + VR, dt || 1 / 60); } catch (e) { fault('üst katman', e); }
     }
-    Phys.begin(g, dt || 1 / 60, S.nearFn);
+    safe('fizik', () => Phys.begin(g, dt || 1 / 60, S.nearFn));
     let act = actors(g, sc, g.t);
     if (FM) {   // film: kesmenin ilk karesinde yüzler bir kez daha hesaplanır (bakışlar birbirinin yeni yerine göre), kamera en son kurulur
       if (FM.again) { FM.again = false; act = actors(g, sc, g.t); }
       if (FM.late) FM.late();
     }
     if (Pace.lite()) env.soft = 0;
-    buildingState(g, sc, env.night);
-    const lights = lightsOf(g, sc, mx, my, VR - 10, S0);
+    safe('binalar', () => buildingState(g, sc, env.night));
+    const lights = safe('ışıklar', () => lightsOf(g, sc, mx, my, VR - 10, S0), []);
     if (FM) { FM.render(g, sc, act, lights, env, dt); S.frames++; sweepMeshes(); return; }
     const IB = g.insideB, ip = IB && sc.bparts.get(IB.id);
     const indoor = ip ? [IB.x * 16 - sc.OX + 3, IB.y * 16 - sc.OZ + 12, (IB.x + IB.w) * 16 - sc.OX - 3, (IB.y + IB.h) * 16 - sc.OZ - 2, ip.Hw - 1] : null;
@@ -2965,13 +3001,13 @@
     // (otelin bodrumunda da dışı karanlık, içi lambalarla aydınlık: beşinci sayı)
     const CBv = g.upB && g.upB.floor === -1 ? g.upB : null;
     const cellar = CBv ? [CBv.x * 16 - sc.OX + 1, CBv.y * 16 - sc.OZ + 1, (CBv.x + CBv.w) * 16 - sc.OX - 1, (CBv.y + CBv.h) * 16 - sc.OZ - 1, g.cellarB() ? 1 : 0.7] : null;
-    const view = { lw, lh, ds, cam, wheel: g.wheelOpen, indoor, cellar, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, wood: woodView(g, sc, dt || 1 / 60), decal: decals(g, sc, mx, my), cloud: cloudOf(g, sc), shadows: shq };
+    const view = { lw, lh, ds, cam, wheel: g.wheelOpen, indoor, cellar, hole: { p: [P.x - sc.OX, 13 + fz(P.x, P.y), P.y - sc.OZ], r: 22 }, wood: safe('orman açıklığı', () => woodView(g, sc, dt || 1 / 60), null), decal: safe('zemin izleri', () => decals(g, sc, mx, my), null), cloud: safe('bulutlar', () => cloudOf(g, sc), null), shadows: shq };
     S.view = view;
     view.grade = gradeOf(g, ds, lh); view.match = S.match || null;
     // 3B'de hedef hücre başına uygulanır. Hareket ederken hiçbir lamba sıra kaybetmez.
     view.lightTarget = Pace.lights();
-    view.pit = S.pit || stairPit(g, sc);
-    view.bits = bitsOf(g, sc, mx, my, VR, lights, env);
+    view.pit = S.pit || safe('merdiven', () => stairPit(g, sc), null);
+    view.bits = safe('parçalar', () => bitsOf(g, sc, mx, my, VR, lights, env), null);
     D3.renderer.render(sc, view, act, lights, env, g.t);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2993,16 +3029,16 @@
       const PJ = g.projs, keep = PJ.slice();
       try { g._rope3D = true; g.projs = keep.filter(q => q.type !== 'arrow' && q.type !== 'dynamite' && q.type !== 'molotov'); g.drawProjs(RP.ctx); } finally { g.projs = PJ; g._rope3D = false; }
       RP.st.h = 0;
-    } finally { RP.end(); }
+    } catch (e) { fault('ek çizimler', e); } finally { RP.end(); }
     ctx.restore();
     ctx.save(); ctx.setTransform(ds, 0, 0, ds, 0, 0);
     try {
       projs3D(ctx, g);
       if (g.fishing?.tip) Juice.fishDraw(ctx,P,g.fishing,w2s);
-    } finally { ctx.restore(); }
+    } catch (e) { fault('mermiler', e); } finally { ctx.restore(); }
     // parçacıklar: yerdeki noktaları ve yükseklikleriyle (ekran pikseliyle çizilir)
     ctx.save(); ctx.setTransform(ds, 0, 0, ds, 0, 0);
-    try { parts3D(ctx, mx, my, VR); marks3D(ctx, g, sc, mx, my, VR); } finally { ctx.restore(); }
+    try { parts3D(ctx, mx, my, VR); marks3D(ctx, g, sc, mx, my, VR); } catch (e) { fault('parçacıklar', e); } finally { ctx.restore(); }
     // oyunun üst katmanı: arayüz, hava (2D ışık, parıltı ve teller 3B'de). Dünyaya bağlı çizimler yeniden izdüşüren
     // bağlamla, nişangâh ve işaretler dayanak noktasıyla çizilir; ekran efektleri olduğu gibi
     FX.glTint = true;
@@ -3018,7 +3054,7 @@
     swap(g, 'drawWorldUI', function (c, dt2) { worldUI(this, c, dt2, vis); });
     swap(Juice, 'drawGlow', scr(glow3D));
     ctx.setTransform(ds, 0, 0, ds, 0, 0);
-    try { g.renderTail(ctx, dt, x0, y0, x1, y1, [], false, weather3D, env); } finally { for (let i = swaps.length - 1; i >= 0; i--) { const [o, k, f] = swaps[i]; o[k] = f; } ctx.setTransform(1, 0, 0, 1, 0, 0); }
+    try { g.renderTail(ctx, dt, x0, y0, x1, y1, [], false, weather3D, env); } catch (e) { clean(ctx); fault('üst görüntü', e); } finally { for (let i = swaps.length - 1; i >= 0; i--) { const [o, k, f] = swaps[i]; o[k] = f; } ctx.setTransform(1, 0, 0, 1, 0, 0); }
     presented(g);
     S.frames++;
     sweepMeshes();

@@ -80,6 +80,8 @@ async function runFile(file, browser, url) {
       // Paralel sayfalar birbirinin odağını çalar; oyun odak kaybında duraklatma menüsünü
       // açtığı için testlerde pencere "blur" olayı yok sayılır.
       await p.addInitScript(() => { window.addEventListener('blur', (e) => { if (e.target === window) e.stopImmediatePropagation(); }, true); });
+      // ekran kartı olmayan makinede testler hızlı koşsun diye eski 2B çizim (oyunda yoktur, js/view3d.js T2D); real3D: oyunun kendi yolu
+      if (!o.real3D) await p.addInitScript(() => { window.__test2D = true; });
       // hoş geldin rehberi yalnızca onu sınayan testte açılır
       if (!o.guide) await p.addInitScript(() => { window.__testNoGuide = true; });
       // hikâyeli başlangıç ve sinematikleri yalnızca onları sınayan testler açar

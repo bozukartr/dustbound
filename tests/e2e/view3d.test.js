@@ -35,7 +35,7 @@ module.exports = {
       window.HOME = [G.player.x, G.player.y];
     });
 
-    await t.step('ekran kartı yoksa (yazılım çizimi) 3B açılmaz: ayar geri döner ve bildirilir', async () => {
+    await t.step('test düzeneği (window.__test2D): yazılım çiziminde 3B istenmedikçe eski çizimle hızlı koşar; oyunun kendi yolu only3d testinde', async () => {
       // çiziciyle aynı yoklama: büyük başarım kaybı uyarısı ya da çizicinin adı (SwiftShader, llvmpipe...)
       const soft = await p.evaluate(() => {
         const c = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
@@ -44,13 +44,10 @@ module.exports = {
         return !!ri && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(c.getParameter(ri.UNMASKED_RENDERER_WEBGL));
       });
       if (!soft) return;   // ekran kartlı makinede bu yol sınanamaz
-      // oyuncu 3B'yi kendisi seçti (gfxAuto false): açılamazsa bildirilir. Varsayılan 3B sessizce döner (bodies testi)
       await p.evaluate(() => { G.settings.gfx = 2; G.settings.gfxAuto = false; G.applySettings(); });
       await frames(3);
       const r = await p.evaluate(() => ({ gfx: G.settings.gfx, ok: D3.state.ok, toast: [...[...document.querySelectorAll('.toast')].map(e => e._key), ...(UI.toastQ || []).map(q => q.key)].join(' | ') }));
-      t.eq(r.gfx, 0, 'ayar Melez\'e döndü');
-      t.ok(!r.ok && /3B çizim kapatıldı/.test(r.toast) && /Klasik çizimle/.test(r.toast), 'bildirildi (melez de yazılımda açılmaz: Klasik)', r);
-      t.ok(warns.length > 0, 'konsola uyarı yazıldı');
+      t.eq(r.gfx, 0, 'eski çizim'); t.ok(!r.ok && !/3B çizim/.test(r.toast), 'sessizce', r);
       warns.length = 0;
       await p.evaluate(() => { UI.closeAll(); if (UI.toastQ) UI.toastQ.length = 0; for (const e of document.querySelectorAll('.toast')) e.remove(); });
     });

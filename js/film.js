@@ -90,10 +90,12 @@ const Film = (() => {
   /* bir yeri ({ at, lod, radius }) filmin kendi deposunda kur; ms: bu karede harcanabilecek süre. Hepsi hazırsa doğru döner */
   const keyOf = (q) => `${Math.round(q.at[0] / 64)},${Math.round(q.at[1] / 64)}`;
   function build(q, ms) {
+    if (stores.size && stores.gl !== (D3.renderer && D3.renderer.gl)) stores.clear();   // çizici yeniden kuruldu: eski yerlerin ağları öldü
     const F = FR(), key = keyOf(q), NT = F.nature, st = stores.get(key);
     const game = D3.swapStream(st); if (!st) { stores.set(key, D3.streamStore()); D3.streamStore().film = true; }
     const on0 = NT ? NT.on : false; if (NT) { NT.on = !!F.q.trees; NT.lod = q.lod || [q.at]; }
     try { D3.filmStream(G, q.at[0], q.at[1], Math.min(q.radius || 1e9, F.q.radius), { budget: ms }); } finally { if (NT) NT.on = on0; D3.swapStream(game); }
+    stores.gl = D3.renderer && D3.renderer.gl;
     return stores.get(key).stats.pend === 0;
   }
   /* sahnenin bütün yerleri: süre sırayla harcanır */
@@ -445,6 +447,7 @@ const Film = (() => {
   function frame(dt) {
     const S = cur; if (!S) return;
     S.real += dt; const F = FR();
+    if (D3.state.lost) { if (!document.hidden) { S.failed = true; end(S); } return; }   // ekran kartı bağlantısı koptu (telefon arka plandan döndü): film biter, oyun 3B'yi yeniden kurup sürer
     try {
       if (S.phase === 'prep') {
         const ms = S.enter === 'black' || S.wait ? 60 : 24, ok = buildAll(S, ms) && primeAll(S, ms), rdy = F.ready();

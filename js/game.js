@@ -31,7 +31,7 @@ const G = {
   cam: { x: 0, y: 0, ox: 0, oy: 0, sx(x) { return x - G.cam.ox; }, sy(y) { return y - G.cam.oy; } },
   scale: 3, vw: 640, vh: 360,
   settings: { awareMarks: true, imarks: true, master: 0.7, music: 0.4, sfx: 0.7, amb: 0.5, voice: 0.85, taleVoice: true, mixV: 2, zoom: 0, fps: false, shake: true, aimAssist: 2, aimSens: 1, d3Sens: 0.5, tone: 0, lang: null, padGlyphs: 0, guideNew: true, hudScale: 2, meters: 0, mapHide: [], tkSens: 0.5, tkSize: 2, tkOp: 1, tkLeft: false, tkFix: false, tkAuto: true, tkBuzz: true, tkPos: null, gfx: 2, gfxAuto: true, gfxV: 1, smooth: 1, gpu: 0,
-    // grafik (Ayarlar → Grafik): çizim 3B (gfxAuto: oyuncu kendisi seçmedi; ekran kartı desteklemezse sessizce Melez'e döner),
+    // grafik (Ayarlar → Grafik): çizim hep 3B,
     // hazır seviye Yüksek, kare hızı sınırsız, parlaklık normal (js/fx.js GFX)
     gfxPreset: 2, fpsCap: 0, bright: 2, ...GFX_PRESETS[2] },
   timers: { spawn: 0, disc: 0, ach: 0, fire: 0, amb: 0, gps: 0, hud: 0, radar: 0, dev: 0, leg: 0 },
@@ -208,6 +208,7 @@ const G = {
   },
   applySettings() {
     const S = this.settings;
+    if (!window.__test2D) S.gfx = 2;   // çizim yöntemi seçilmez: dünya hep 3B
     if (S.gfx !== 2 && this.player) this.player.heldTool = null;
     Object.assign(Audio_.vol, { master: S.master, music: S.music, sfx: S.sfx, amb: S.amb, voice: S.voice === undefined ? 0.85 : S.voice });
     Audio_.applyVolumes();
@@ -239,8 +240,8 @@ const G = {
   gpuPref() { return Platform.GPU_PREFS[this.settings.gpu] || 'auto'; },
   /* WebGL bağlamının güç tercihi: masaüstünde bu açılışın tercihi (kart süreç boyunca sabit), tarayıcıda ayar */
   gpuPower() { return (Platform.gpuLaunch || this.gpuPref()) === 'low' ? 'low-power' : 'high-performance'; },
-  /* Melez çizim açık mı: ayar Melez ve WebGL çalışıyor (Çizim Yöntemi: 0 Melez, 1 Klasik, 2 3B — js/view3d.js) */
-  hybridOn() { return (this.settings.gfx || 0) === 0 && typeof HY !== 'undefined' && HY.available(); },
+  /* Melez çizim açık mı: yalnız test düzeneğinde (window.__test2D); oyun hep 3B çizer (js/view3d.js) */
+  hybridOn() { return !!window.__test2D && (this.settings.gfx || 0) === 0 && typeof HY !== 'undefined' && HY.available(); },
   /* Arayüz ölçeği: kullanıcının seçimi × ekran boyuna göre temel; kısa ekranda taşmasın diye sınırlanır */
   hudScaleApply() {
     const S = this.settings, w = innerWidth, h = innerHeight;
@@ -702,7 +703,7 @@ const G = {
     Input.poll(dt);
     if (this.state !== 'play') Audio_.pianoLevel = 0;
     Audio_.update(dt);
-    if (Touch.held && this.state !== 'menu') { Input.endFrame(); requestAnimationFrame(t => this.frame(t)); return; }   // telefon dik tutuluyor: oyun ve film durur
+    if ((Touch.held || D3.down()) && this.state !== 'menu') { Input.endFrame(); requestAnimationFrame(t => this.frame(t)); return; }   // telefon dik tutuluyor ya da 3B çizici yeniden kuruluyor: oyun ve film durur
     if (Film.on) { Film.frame(dt); UI.update(dt); Input.endFrame(); requestAnimationFrame(t => this.frame(t)); return; }   // sinematik (js/film.js)
     try {
       if (this.state === 'play' || this.state === 'dead') this.update(dt);

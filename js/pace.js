@@ -64,9 +64,10 @@ const Pace = {
   /* ---------------- kademe ---------------- */
   top() { const S = G.settings; return !S.hyRes || (S.gfxMobile && S.gfxPreset === 1 && !this.noFull) ? this.FULL : this.BASE; },
   /* çözünürlük: dünya pikseli başına 2 mi 1 mi (G.resize) */
-  dense(d3) { const S = G.settings; return d3 && this.on() ? this.lv >= this.FULL : !S.hyRes; },
-  lite() { return this.on() && (this.lv <= this.LITE || (G.mobileBusy && !!G.settings.gfxMobile)); },
-  shadows() { const s = G.settings.shadows; return this.on() && this.lv <= this.MIN ? 0 : s; },
+  soft() { return typeof D3 !== 'undefined' && !!D3.renderer && !!D3.renderer.soft; },   // ekran kartı yok, 3B yazılımla çiziliyor
+  dense(d3) { const S = G.settings; if (d3 && this.soft()) return false; return d3 && this.on() ? this.lv >= this.FULL : !S.hyRes; },
+  lite() { return this.soft() || this.on() && (this.lv <= this.LITE || (G.mobileBusy && !!G.settings.gfxMobile)); },
+  shadows() { const s = G.settings.shadows; return this.soft() ? 0 : this.on() && this.lv <= this.MIN ? 0 : s; },
   lights() { const n = GFX.LIGHTS[G.settings.lightN] || 16; return this.on() && this.lv <= this.LITE ? Math.min(n, 8) : n; },
   /* ayarlar uygulanınca: grafik ayarı değiştiyse baştan başla (oyuncunun yeni seçimi hemen görünsün) */
   settings() {
@@ -145,6 +146,6 @@ const Pace = {
     const S = G.settings, g = typeof D3 !== 'undefined' && D3.renderer && D3.renderer.gl;
     return [`FE ${document.lastModified} ${innerWidth}x${innerHeight}@${window.devicePixelRatio || 1} ${(navigator.userAgent.match(/(iPhone OS [\d_]+|Android [\d.]+|Version\/[\d.]+)/g) || []).join(' ')}`,
       `ayar ${S.gfxPreset} hy${S.hyRes} sinir${S.fpsCap} oto${S.gfxMobile ? 1 : 0} dogrudan${typeof D3 !== 'undefined' && D3.state.direct ? 1 : 0} gl${g ? 1 : 0}`,
-      'sn;fps;js;ekranHz;kademe;en;cizim;canli;yogun', ...this.log.map(r => r.join(';'))].join('\n');
+      ...[...((typeof D3 !== 'undefined' && D3.faults) || [])].map(([k, q]) => `hata x${q.n} ${k} @ ${q.at}`), 'sn;fps;js;ekranHz;kademe;en;cizim;canli;yogun', ...this.log.map(r => r.join(';'))].join('\n');
   },
 };

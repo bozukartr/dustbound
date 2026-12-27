@@ -21,9 +21,8 @@ const GFX_PRESETS = [
   { hyRes: 0, shadows: 3, ao: 1, lightN: 2, lightOcc: 1, bloom: 1, clouds: 1, weather: 1, parts: 2, tracks: 1, smoke: 1, sway: 1, ambient: 1, grade: 1, vignette: 1 },
 ];
 const GFX = {
-  /* Eski çizimler (Melez: js/hybrid.js, Klasik: 2B) oyundan kaldırıldı, dünya hep 3B çizilir. Kodları durur: geri getirmek için
-     OLD: true yeterlidir (Ayarlar'da Çizim Yöntemi satırı ve yalnız Melez'e ait ayarlar yeniden görünür, oyuncunun seçimi
-     korunur). Kapalıyken de ekran kartı 3B'yi hiç açamazsa oyun kararmasın diye yedek olarak onlarla çizilir (js/view3d.js) */
+  /* Eski çizimler (Melez: js/hybrid.js, Klasik: 2B) oyundan kaldırıldı, dünya hep 3B çizilir; yedek olarak da kullanılmazlar.
+     Kodları durur, yalnız test düzeneği (window.__test2D) çalıştırır. OLD da yalnız orada etkilidir */
   OLD: false, OLD_KEYS: ['ao', 'lightOcc'],
   CUSTOM: 4,
   LIGHTS: [6, 10, 16],                        // ışık sayısı (Melez: ışık geçişi, Klasik: ışık lekeleri)
