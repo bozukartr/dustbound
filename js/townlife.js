@@ -1634,10 +1634,10 @@ const TownLifeSystems = {
     if (this.mayMe(r.t) && m.op > -10 && chance(0.4)) return pick(this.may.t[r.t.id].a < 35 ? [Tr('Başkan, verdiğin sözler ne oldu?'), Tr('Bir dahaki seçimi bekliyoruz, başkan.')] : [Tr('Selamlar, başkan.'), Tr('Oyum boşa gitmedi, başkan.'), Tr('Başkan bizim sokaktan geçiyor!')]);   // js/mayor.js
     const line = this.dayLine(r);
     if (line && m.planDay !== this.day) { m.planDay = this.day; return line; }
-    if (m.op >= 30 && chance(0.6)) return this.fmtLine(this.freshLine(e, RES_LINES.friend));
-    if (chance(0.45) && OCC_GREET[r.occ]) return this.freshLine(e, r.occ === 'keeper' && r.work && KEEP[r.work.type] ? KEEP[r.work.type].concat(OCC_GREET.keeper) : OCC_GREET[r.occ]);
+    if (m.op >= 30 && chance(0.5)) return this.fmtLine(this.freshLine(e, this.brief(RES_LINES.friend)));
+    if (chance(0.25) && OCC_GREET[r.occ]) return this.freshLine(e, r.occ === 'keeper' && r.work && KEEP[r.work.type] ? KEEP[r.work.type].concat(OCC_GREET.keeper) : OCC_GREET[r.occ]);
     const voice = GREETS[r.occ === 'kid' ? 'kid' : this.moodOf(r)];
-    if (voice && chance(.38)) return this.freshLine(e, voice);
+    if (voice && chance(.25)) return this.freshLine(e, voice);
     return null;
   },
 

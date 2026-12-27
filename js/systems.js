@@ -3010,7 +3010,7 @@ const GameSystems = {
       else if (P.riding?.kind === 'horse' && P.riding.name === P.name) joke = this.oddLine('names',e.id,1,Tr('İkinizden hangisine selam verdim, ben de bilmiyorum.'));
       else joke = this.oddLine('greet',e.id,4,Tr('Bir dahakine ben selam vereyim. Sen biraz dinlen.'));
     }
-    const cx = !ack && !joke && !P.masked && !e.hostile && !e.isLaw && town && P.clean >= 20 && P.drunk <= 50 && chance(rl ? 0.25 : 0.4) ? this.ctxLine(e) : null;   // mevsim, kasaba, atın, yaptıkların (js/dialog.js)
+    const cx = !ack && !joke && !P.masked && !e.hostile && !e.isLaw && town && P.clean >= 20 && P.drunk <= 50 && chance(rl ? 0.08 : 0.15) ? this.ctxLine(e) : null;   // mevsim, kasaba, atın, yaptıkların (js/dialog.js)
     if (this.fireNear(e.x, e.y)) line = this.freshLine(e, REACT.fire);
     else if (ack) line = ack;
     else if (joke) line = joke;
@@ -3030,7 +3030,7 @@ const GameSystems = {
       if (env.rain > 0.3 && chance(0.55)) pool = GREETS.rain;
       else if (this.coldness > 0.2 && chance(0.5)) pool = GREETS.snow;
       else if (this.hotness > 0.2 && chance(0.5)) pool = GREETS.hot;
-      line = this.freshLine(e, pool);
+      line = this.freshLine(e, this.brief(pool));
     }
     e.greetDay = this.day;
     this.qEvent('greet', e);

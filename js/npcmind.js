@@ -938,17 +938,15 @@ const NpcMind = {
     const p = this.player;
     if (p.masked || this.opOf(e.res) < -25) return e.say(Tr('Bu konuyu başkasına sor.'), 3);
     if (!e.favAsk && this.favCan(e) && chance(0.35) && this.favAsk(e)) return;   // söz arasında rica eder (js/favors.js)
-    const life = e.role === 'town' && chance(0.6) && this.lifeTalk(e);   // kendi hikâyesinden bir parça (js/dialog.js)
-    if (!life && e.res.occ !== 'kid' && this.opOf(e.res) >= 0 && chance(0.3) && this.askStart(e)) return;   // o sorar, sen seçersin
-    const t = e.res.t, [question, reply] = (life || this.freshLine(e, this.smallTalkPool(e), 'chat')).map(l => this.fmtTalk(l, t));
-    e.pauseT = Math.max(e.pauseT || 0, 4);
-    e.ang = Math.atan2(p.y - e.y, p.x - e.x);
-    UI.subtitle(p.name, question, 1.6, true);
-    clearTimeout(e.chatTimer);
-    e.chatTimer = setTimeout(() => {
-      if (this.player === p && !e.dead && !e.remove && !e.hostile && !e.bound && e.state !== 'flee' &&
-          dist2(e.x, e.y, p.x, p.y) < 72 * 72) e.say(reply, 3.5);
-    }, 1550);
+    const r = e.res, t = r.t, kid = r.occ === 'kid', m = this.mem(r), F = (l) => this.fmtTalk(l, t), S = []; if (m.tkD !== this.day) { m.tkD = this.day; m.tkN = 0; }
+    e.pauseT = Math.max(e.pauseT || 0, 4); e.ang = Math.atan2(p.y - e.y, p.x - e.x);
+    if (m.tkN >= this.chatMax(r)) return e.say(this.freshLine(e, SOLO.later, 'later'), 2);   // bugünlük konuştular (js/dialog.js)
+    if (this.askOk(e) && chance(TALK.ASK_P) && this.askStart(e)) { m.tkN++; return; }        // arada bir o sorar, sen seçersin
+    m.tkN++; const life = !kid && e.role === 'town' && chance(0.3) && this.lifeTalk(e), own = life ? life.self && chance(0.75) : !kid && (m.tkQ || chance(0.7));   // üst üste iki soru cevap olmaz
+    m.tkQ = own ? 0 : 1; if (own) { S.push([0, 0, F(life ? life[1] : this.soloLine(e))]); if (chance(0.35)) S.push([2300, 1, F(this.freshLine(p, SOLO.nod, 'nod'))]); }
+    else { const [q, a] = life || this.freshLine(e, this.smallTalkPool(e), 'chat'); S.push([0, 1, F(q)], [1550, 0, F(a)]); }
+    if (!kid && m.tkN >= this.chatMax(r)) S.push([3400, 0, F(this.freshLine(e, SOLO.close, 'close'))]);
+    this.chatRun(e, S);
   },
   talkPool(a, b, t) {
     const h = this.hour, env = this.envCache || {}, pools = [TALKS.any, TALKS.any, CHAT.any];

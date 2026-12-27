@@ -5,19 +5,21 @@
    CTX: duruma göre sözler (kasaba, mevsim, at, giysi, oyuncunun yaptıkları). KEEP: esnafın dükkânına göre sözleri.
    LIFE: kasabalıların hayat hikâyesi parçaları (q oyuncunun sorusu; a cevap|sonraki soru|sonraki cevap).
    ASKS: kasabalının sorusu ve oyuncunun seçebileceği cevaplar [söz, karşılık, yakınlık].
+   SOLO: kasabalının sorulmadan söylediği gündelik sözler; nod oyuncunun kısa karşılığı, close konuşmayı bitiren, later bugünlük yeter.
    Metinleri çoğaltmak yeter; seçim (freshLine, sayPick) en uzun süredir duyulmayanı bulur.
    ========================================================== */
 const DLG_MORE = {
   "GREETS.morning": ["Sabahın sesi güzel. Birazdan çekiçler başlar.", "Günaydın. Ayakkabımı ters giymişim, yeni fark ettim.", "Kalktın mı, yoksa hiç yatmadın mı?",
     "Günaydın. Horozu ben susturdum bugün.", "Çiy var çimenlerde. Paçana bak.", "Fırının dumanı çıkmış. Gün başladı demektir.", "Günaydın. Daha kimse kavga etmedi.",
-    "Kahveden önce konuşmam ama selam vereyim."],
+    "Kahveden önce konuşmam ama selam vereyim.", "Sabah oldu bile.", "İyi sabahlar.", "Uyandın demek."],
   "GREETS.day": ["Gölgem ayağımın dibinde. Öğlen olmuş.", "Selam. Bir yere mi yetişiyorsun?", "İyi günler. Kapıyı kapatmayı unutmadın, değil mi?", "Vay, tozun hâlâ üstünde. Uzaktan mı?",
     "Merhaba. Bugün üç kişiye selam verdim, dördüncü sensin.", "Ne taraftan geldin? O yol düzelmiş mi?", "Selam. Bir şey soracaktım ama unuttum.",
-    "İyi günler. İşim bitse ben de dolaşırdım."],
+    "İyi günler. İşim bitse ben de dolaşırdım.", "Ne haber?", "Kolay gelsin.", "İyi misin?", "Merhaba, geç otur."],
   "GREETS.evening": ["Lambalar yandı. Gün de bizi idare etti.", "İyi akşamlar. Ayaklarım bugünü sevmedi.", "Çorba kokusu alıyor musun? Bizden değil maalesef.",
-    "Gökyüzüne bak. Bedava, bir de bedava.", "Bugün de kimse beni soymadı. İyi gündü.", "Akşam serinliği. Bunun için bütün gün bekledim.", "İyi akşamlar. Eve mi, saloona mı?"],
+    "Gökyüzüne bak. Bedava, bir de bedava.", "Bugün de kimse beni soymadı. İyi gündü.", "Akşam serinliği. Bunun için bütün gün bekledim.", "İyi akşamlar. Eve mi, saloona mı?",
+    "Paydos mu?", "Akşam oldu.", "İyi istirahatler."],
   "GREETS.night": ["Ay bu gece iyi iş çıkarıyor.", "Ayak sesini duydum, elimi cebime attım. Kusura bakma.", "Baykuşla ikimiz kalmıştık. Hoş geldin.",
-    "Lambanın gazı bitti. Yolu ezbere yürüyorum.", "Bu saatte ya aşıksındır ya borçlu.", "Yıldızları sayıyordum. Seni görünce şaşırdım."],
+    "Lambanın gazı bitti. Yolu ezbere yürüyorum.", "Bu saatte ya aşıksındır ya borçlu.", "Yıldızları sayıyordum. Seni görünce şaşırdım.", "Geç kaldın.", "Kendine dikkat et."],
   "GREETS.rain": ["Çatının altına gel. Konuşmak için ıslanmaya gerek yok.", "Bir kova koydum, iki kova lazımmış.", "Yağmur kokusunu severim. Islak çorabı sevmem.",
     "Bu sokak birazdan dereye döner.", "Atlar da sevmiyor bunu. Kulaklarına bak."],
   "GREETS.snow": ["Sakalım buz tuttu. Sakalım yoktu ki.", "Ellerini cebinden çıkarma, selamını aldım say.", "Nefesimi görüyorum. Hâlâ yaşıyorum demek.",
@@ -26,9 +28,9 @@ const DLG_MORE = {
     "Sabah ıslattığım gömlek kurudu bile."],
   "GREETS.known": ["{ad}! Tam seni diyordum. Kötü değil, merak etme.", "Bak sen, {ad}. Yolun yine buraya düştü.", "{ad}, geçen gün söylediğini düşündüm. Haklısın.",
     "{ad}, zayıflamışsın. Yoksa ceketin mi büyüdü?", "Ha, {ad}. Atını yoldan tanıdım.", "{ad}! Gel, şu çocuklara o hikâyeyi bir daha anlat.",
-    "Sen misin {ad}? Gözlüğüm evde kaldı."],
+    "Sen misin {ad}? Gözlüğüm evde kaldı.", "Selam {ad}.", "Nasılsın {ad}?", "{ad}, iyi misin?"],
   "GREETS.again": ["Bugün seninle fazla görüştük. Yarına bir şey bırakalım.", "Bir tur daha mı attın?", "Selamımı da eskittin bugün.", "Yine ben. Yani yine sen.", "Sokak kısa, biliyorum.",
-    "Daha söyleyecek yeni bir şey olmadı.", "Ayaküstü üçüncü sohbet. Bir sandalye mi getirsem?"],
+    "Daha söyleyecek yeni bir şey olmadı.", "Ayaküstü üçüncü sohbet. Bir sandalye mi getirsem?", "Yine sen.", "Selam, selam.", "Evet?"],
   "GREETS.law": ["Bugün rapor yazmadım. Yarın da yazmak istemem.", "Selam. Ellerini görebiliyorum, güzel.", "Bir şey görürsen bana söyle, komşuna değil.",
     "Hücrenin yatağı sert. Bilgin olsun.", "Rozeti takınca herkes nazik oluyor.", "Yolun karşısındaki kavga bitti. Kaçırdın.", "Şapkan düzgün, atın sakin. Sorun yok."],
   "GREETS.clerk": ["Buyurun. Aradığınız raftaysa bulunur, değilse gelir.", "Dokunun, bakın. Koklamak da serbest.", "Az önce sayım yaptım. Bir şey eksik ama ne?",
@@ -70,7 +72,7 @@ const DLG_MORE = {
   "SNUB.kid": ["Ben de sana kurbağamı göstermem!"],
   THANKS: ["Bir selam, bir gün idare eder beni.", "Eksik olma!", "Ağzına sağlık.", "Gördün mü, o kadar zor değilmiş.", "Keyfim yerine geldi, sağ ol."],
   "RES_LINES.friend": ["Gel {ad}, iki lafın belini kıralım.", "Sofrada senin yerin hazır, {ad}.", "{ad}! Bugün iyi bir gün olacağını biliyordum.",
-    "Senden bahsederken gülümsüyorum, haberin olsun.", "Bir ihtiyacın olursa kapımı çalma, içeri gir."],
+    "Senden bahsederken gülümsüyorum, haberin olsun.", "Bir ihtiyacın olursa kapımı çalma, içeri gir.", "Selam {ad}.", "{ad}, nasılsın?", "İyi gördüm seni."],
   "RES_LINES.hate": ["Yüzünü görmek bile yetiyor.", "Bu sokak ikimize dar. Sen git.", "Ne yaptığını unutmadım. Unutmayacağım da.", "Gölgen üstüme düşmesin."],
   "OCC_GREET.laborer": ["Bugün kırk sandık. Saydım, saymaz olaydım.", "Elim boşken yakala beni, nadir olur.", "Bana ağır de, hafif de, hepsi aynı ücret.", "Sağ omzum sol omzumdan alçak artık."],
   "OCC_GREET.sweeper": ["On iki lamba var. Biri hep inat eder.", "Süpürüyorum, rüzgâr geri getiriyor. Anlaştık gibi.", "Fitili kısık tutarsan camı isletmez."],
@@ -175,13 +177,16 @@ const DLG_MORE = {
     "Sana kim öğretti bunu?|Dedem. Yanlış öğretmiş ama güzel öğretmiş.", "Şu izin hikâyesi ne?|Kahramanca olanı mı istersin, doğru olanı mı? Tavuk gagaladı.",
     "Buranın nesini seviyorsun?|Herkes adımı bilir. Nesini sevmiyorum? Herkes adımı bilir.", "Gazete okuyor musun?|Tersten başlarım. Kötü haber sona kalır.",
     "Kaç kardeşsiniz?|Beş. Anneme sorarsan bir tane yeterdi.", "Hiç kayboldun mu?|Kaybolmadım. Bir hafta başka yerdeydim.", "Bir şey mi arıyorsun?|Gözlüğümü. Bulsam arardım.",
-    "Komşularınla aran nasıl?|İyi. Çit yüksek.", "Hangi mevsimi seversin?|Bir sonrakini.", "Yaşın kaç?|Otuzdan sonra saymadım. Mumlar pahalı."],
+    "Komşularınla aran nasıl?|İyi. Çit yüksek.", "Hangi mevsimi seversin?|Bir sonrakini.", "Yaşın kaç?|Otuzdan sonra saymadım. Mumlar pahalı.",
+    "Nasıl gidiyor?|İyi, sağ ol. Sende ne var ne yok?", "Yoruldun mu bugün?|Biraz. Akşama az kaldı.", "Evdekiler nasıl?|İyiler, selamları var.",
+    "İşler yolunda mı?|Yolunda. Biraz yavaş ama yolunda.", "Bir şey lazım mı kasabadan?|Yok, sağ ol. Düşünmen yeter.", "Hava nasıl olacak dersin?|Böyle gider birkaç gün."],
   "SMALL_TALK.kid": ["Okulda ne öğrendin bugün?|Pencereden dışarı bakmayı.", "Neden çamur içindesin?|Yer ıslaktı, ben de düştüm. Üç kere.", "Cebin niye kıpırdıyor?|O Vali. Kurbağam.",
     "Bana bir masal anlat.|Bir varmış bir yokmuş, bir at varmış. Bitti.", "En korktuğun şey ne?|Teyzemin öpmesi.", "Şekerin var mı?|Vardı. Sorman geç oldu.",
     "Kaç yaşındasın?|Yarın altı buçuk!"],
   "SMALL_TALK.friend": ["Bir isteğin var mı?|Var. Kendine dikkat et. Bu kadar.", "Beni ilk gördüğünde ne düşündün?|Bu ya beş gün kalır ya beş yıl, dedim.",
     "Sana güvenebilir miyim?|Paranla değil. Sırrınla evet.", "Akşama ne yapıyoruz?|Sen anlatıyorsun, ben inanmıyorum. Her zamanki gibi.",
-    "Bir gün gidersem?|Bir tabak fazla koymaya devam ederim. Alışkanlık.", "Bugün moralim bozuk.|Gel otur. Konuşma. Ben de konuşmam."],
+    "Bir gün gidersem?|Bir tabak fazla koymaya devam ederim. Alışkanlık.", "Bugün moralim bozuk.|Gel otur. Konuşma. Ben de konuşmam.",
+    "İyi misin?|İyiyim. Sen gelince daha iyi oldum.", "Akşam uğrayayım mı?|Uğra tabii. Yemek var."],
   "SMALL_TALK.busy": ["Seni oyalamayayım.|Oyala, oyala. Dönünce iki iş var.", "Bugün hep koşuyorsun.|Dün yürüdüm, yetişmedi."],
   "SMALL_TALK.rain": ["Neden gülüyorsun yağmurda?|Kuyuyu kazarken susuzluktan ağlamıştım.", "Şapkan küçük kalmış.|Islanınca çekti. Kafam aynı."],
   "SMALL_TALK.night": ["Karanlıktan korkar mısın?|Karanlıktan değil, içindeki sandalyeden. Dizimi çarptım.", "Şu ışık ne?|Fırıncı. Dünya uyurken ekmek yapar."],
@@ -231,7 +236,7 @@ const DLG_MORE = {
     "Balık tuttun mu?|Şu kadar.|Kaç tane?|Şu kadar bir tane.|Göster.|Kaçtı.", "Bu sokağa bir ağaç lazım.|Sulayan olursa.|Yağmur sular.|O zaman yağmur diksin.",
     "Kavga mı ettiniz?|Hayır, konuştuk.|Tabak uçtu.|Yüksek sesle konuştuk.", "Yeni köpeğin ısırır mı?|Tanıyınca ısırmaz.|Ne zaman tanır?|Isırınca.",
     "Bunu sen mi diktin?|Belli mi?|Bir kolu uzun.|O taraf rüzgâr alıyor."],
-  "TALKS.morning": ["Horoz seninki mi?|Benim.|Satar mısın?|Ne yapacaksın?|Çorba.", "Gözlerin şişmiş.|Bebek üç dişini birden çıkarıyor.|Kolay gelsin.|Bana değil, komşulara söyle."],
+  "TALKS.morning": ["Horoz seninki mi?|Benim.|Satar mısın?|Ne yapacaksın?|Çorba.", "Gözlerin şişmiş.|Bebek üç dişini birden çıkarıyor.|Allah yardımcın olsun.|Bana değil, komşulara söyle."],
   "TALKS.evening": ["Dükkânı kilitledin mi?|Kilitledim.|Anahtar nerede?|...İçeride.", "Bugün ne kazandın?|Bir dost.|Para olarak?|Hiç."],
   "TALKS.night": ["Fenerin titriyor.|Elim titriyor.|Soğuktan mı?|Senden. Arkamdan gelme öyle.", "Kim var orada?|Ben.|Ben kim?|Bilmiyorsam başımız dertte."],
   "TALKS.rain": ["Çatıyı onaracaktın.|Yağmur yağarken olmaz.|Yağmazken?|O zaman akmıyor.", "Bu şemsiye kimin?|{x} unutmuş.|Verecek misin?|Yağmur dinince."],
@@ -433,6 +438,25 @@ const HOME_LINES = {
   antag: ["Annen seni böyle mi yolladı sokağa?", "Yüzüne bakınca saatim durdu.", "Kenara çekil, gölgen çirkin.", "Senden akıllı katır gördüm.",
     "Bu suratla mı doğdun, kaybettiğin bir bahis mi var?", "Ne dikiliyorsun, direk eksik miydi?", "Konuşma, nefesin boyayı soyuyor."],
 };
+const SOLO = {
+  any: ["Bu hafta çatıyı yapacağım. Söz verdim artık.", "Ekmek bugün erken bitti.", "Kardeşim gelecek cumaya. Oda hazırlıyorum.", "Dün iyi uyudum. Uzun zamandır ilk defa.",
+    "Şu köşedeki evi boyamışlar, güzel olmuş.", "Bugün işler sakin. Şikâyetim yok.", "Bahçeye domates diktim, bakalım.", "Kahve pahalandı. Yine de içiyorum.",
+    "Posta geldi mi diye bakacaktım.", "Omzum tutuldu bu sabah. Geçer.", "Yan komşu taşınıyor. Üzüldüm.", "Akşama misafir var, alışverişe çıktım.",
+    "Şu kapıyı yağlamam lazım. Hep erteliyorum.", "Atı nallattım, rahatladı hayvan.", "Geçen hafta zor geçti. Bu hafta daha iyi.", "Yeğenler büyüyor. Pantolon yetişmiyor.",
+    "Biraz para koydum kenara. Kış için.", "Bizim köpek yavruladı. Dört tane.", "Otelde iyi çorba var bugün, denersin.", "Bir haftadır kasabadan çıkmadım. İyi geldi.",
+    "Eski bir arkadaşla karşılaştım sabah. Güzeldi.", "Çizmeyi tamire verdim. Bunlar yedek.", "Ablamdan mektup geldi, iyiymiş.", "Erken paydos ederim belki bugün.",
+    "Şu işi bitireyim, eve gideceğim.", "Bıçakları biletecektim, unuttum yine."],
+  morning: ["Daha yeni çıktım evden.", "Sabahları seviyorum. Kimse acele etmiyor.", "Kahvaltı etmeden çıktım, acıktım şimdi.", "Bugün yapacak çok iş var."],
+  evening: ["Yoruldum bugün. Ama iyi yorgunluk.", "Eve gidip ayaklarımı uzatacağım.", "Güneş batınca hava hemen serinliyor.", "Bugün de bitti."],
+  night: ["Biraz hava alayım dedim.", "Uyku tutmadı. Birazdan dönerim.", "Gece güzel. Ses yok."],
+  rain: ["Çamaşırlar içeride neyse ki.", "Dinsin de gideceğim.", "Toprak istiyordu bunu."],
+  hot: ["Bugün çok sıcak. Gölgeden gidiyorum hep.", "Akşamı bekliyorum. Serinler belki."],
+  cold: ["Odunları taşıdım sabah. Sobayı yaktım.", "Ellerim dondu. İçeri gireceğim birazdan."],
+  nod: ["Öyle mi?", "Anladım.", "Hadi ya.", "Bak sen.", "Eh, öyle.", "Doğru diyorsun."],
+  close: ["Neyse, tutmayayım seni.", "Hadi, ben işime döneyim.", "Görüşürüz sonra.", "Konuşuruz yine.", "Hadi kolay gelsin.", "Eve geç kalıyorum. Görüşürüz.",
+    "Sağ ol, iyi geldi iki laf etmek."],
+  later: ["Sonra konuşuruz.", "Yarın uğra, olur mu?", "Şimdi işim var.", "Bugünlük bu kadar.", "Başka zaman."],
+};
 
 /* ---------------- havuzlara ekle ---------------- */
 {
@@ -446,7 +470,9 @@ const HOME_LINES = {
 
 /* ---------------- tekrar etmeyen seçim ----------------
    Her sözün kısa bir kimliği vardır. Konuşan son 24 sözünü, dünya kanal başına son 72 sözü hatırlar (kayıtta da). */
-const SAID = { OWN: 24, WORLD: 72, KEEP: ['greet', 'chat', 'talk', 'hello', 'ctx', 'ask'] };
+const SAID = { OWN: 24, WORLD: 72, KEEP: ['greet', 'chat', 'talk', 'hello', 'ctx', 'ask', 'solo', 'life', 'askDay'] };
+/* konuşmanın ölçüsü: bir kişiyle bir günde kaç laf (mizaca göre), kaç günde bir soru sorulur */
+const TALK = { MAX: { grumpy: 2, shy: 2, plain: 3, pious: 3, jolly: 4, gossip: 4 }, ASK_GAP: 2, ASK_P: 0.12, ASK_OP: 12, ASK_SAME: 12, SELF: { merak: 1, dert: 1, is: 1, sir: 1 } };
 const lineIds = new Map();
 const lineId = (l) => {
   const k = Array.isArray(l) ? l.join('|') : typeof l === 'object' ? l.q : String(l); let h = lineIds.get(k);
@@ -484,29 +510,51 @@ const DialogSystems = {
 
   /* ---------------- hayat hikâyesi ----------------
      Her kasabalının memleketi, eski işi, merakı, derdi, dileği, gönlü ve sırrı vardır; kişinin kimliğinden türer. Sohbet
-     ettikçe ve yakınlaştıkça sırayla anlatır, günler sonra devamı gelir. Hafızada: m.lf = { n, d, c, at: {tür: gün}, f: {tür: 1} } */
+     ettikçe ve yakınlaştıkça sırayla anlatır, günler sonra devamı gelir. Hafızada: m.lf = { n, d, at: {tür: gün}, f: {tür: 1}, a: {tür: hangi parça} } */
   lifeOf(r) {
     if (r._life) return r._life;
     const s = lineId(String(r.id)) % 100003, sh = (A, q) => A.map((k, i) => [hash2(s, i, q), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-    const L = [...sh(['yurt', 'is', 'ilk'], 11), ...sh(['merak', 'dert', 'dilek', 'yurek'], 23), 'sir'].map((k, i) => ({ k, a: (hash2(s, i, 57) * LIFE[k].a.length) | 0 }));
+    const F = (this.mem(r).lf || {}).a || {}, L = [...sh(['yurt', 'is', 'ilk'], 11), ...sh(['merak', 'dert', 'dilek', 'yurek'], 23), 'sir'].map((k, i) => ({ k, a: F[k] ?? (hash2(s, i, 57) * LIFE[k].a.length) | 0 }));
     Object.defineProperty(r, '_life', { value: L, configurable: true, enumerable: false }); return L;
   },
   LIFE_OP: [-10, 0, 3, 7, 12, 18, 24, 36],
-  /* sıradaki parça: [soru, cevap] ya da null; peek yalnız bakar */
-  lifeTalk(e, peek) {
+  /* sıradaki parça: [soru, cevap] ya da null; self: sorulmadan da anlatılır. Aynı hikâyeyi iki kişi anlatmaz */
+  lifeTalk(e) {
     const r = e.res; if (!r || r.temp || OCCS[r.occ]?.kid || r.occ === 'baby') return null;
-    const m = this.mem(r), f = m.lf || { n: 0, d: -1, c: 0, at: {}, f: {} }, L = this.lifeOf(r), today = f.d === this.day ? f.c : 0; if (today >= 2) return null;
-    const next = L[f.n], old = L.slice(0, f.n).find(q => !f.f[q.k] && LIFE[q.k].a[q.a].length > 2 && this.day - (f.at[q.k] ?? 0) >= 2); let out = null, set = null;
-    if (old && (!next || chance(0.6))) { const A = LIFE[old.k].a[old.a]; out = [A[1], A[2]]; set = () => { f.f[old.k] = 1; }; }
-    else if (next && this.opOf(r) >= this.LIFE_OP[f.n]) { out = [this.freshLine(e, LIFE[next.k].q, 'life'), LIFE[next.k].a[next.a][0]]; set = () => { f.at[next.k] = this.day; f.n++; }; }
-    if (out && !peek) { set(); f.c = today + 1; f.d = this.day; m.lf = f; m.op = clamp((m.op || 0) + 1, -100, 100); }
+    const m = this.mem(r), f = m.lf || { n: 0, d: -1, at: {}, f: {}, a: {} }, L = this.lifeOf(r); if (f.d === this.day) return null;
+    const next = L[f.n], old = L.slice(0, f.n).find(q => !f.f[q.k] && LIFE[q.k].a[q.a].length > 2 && this.day - (f.at[q.k] ?? 0) >= 2); let out = null;
+    if (old && (!next || chance(0.6))) { const A = LIFE[old.k].a[old.a]; out = [A[1], A[2]]; f.f[old.k] = 1; }
+    else if (next && this.opOf(r) >= this.LIFE_OP[f.n]) {
+      const A = LIFE[next.k].a, W = (this.said || (this.said = {})).life || (this.said.life = []); for (let i = 0; i < A.length && W.includes(lineId(A[next.a])); i++) next.a = (next.a + 1) % A.length;   // kasabada duyulmamış olanı
+      W.push(lineId(A[next.a])); if (W.length > SAID.WORLD) W.shift(); (f.a || (f.a = {}))[next.k] = next.a;
+      out = [this.freshLine(e, LIFE[next.k].q, 'lifeq'), A[next.a][0]]; out.self = !!TALK.SELF[next.k]; f.at[next.k] = this.day; f.n++;
+    }
+    if (out) { f.d = this.day; m.lf = f; m.op = clamp((m.op || 0) + 1, -100, 100); }
     return out;
   },
 
-  /* ---------------- kasabalı sorar, oyuncu seçer ---------------- */
+  /* ---------------- sohbetin akışı ----------------
+     Çoğu zaman kasabalı kendiliğinden gündelik bir şey söyler, oyuncu bazen kısaca karşılık verir; arada soru cevap olur.
+     Bir günde birkaç laftan sonra konuşma kendiliğinden biter. */
+  chatMax(r) { return (TALK.MAX[this.moodOf(r)] || 3) + (this.opOf(r) >= 30 ? 1 : 0); },
+  soloLine(e) {
+    const env = this.envCache || {}, tod = this.timeOfDay(); if (chance(0.22)) { const c = this.ctxLine(e); if (c) return c; }
+    const L = [...SOLO.any, ...(SOLO[tod] || []), ...((env.rain || 0) > 0.3 ? SOLO.rain.concat(SOLO.rain) : this.hotness > 0.3 ? SOLO.hot : this.coldness > 0.3 ? SOLO.cold : [])]; return this.freshLine(e, L, 'solo');
+  },
+  /* sırayla söylenen satırlar: [bekleme, kim (0 kasabalı, 1 oyuncu), söz]; oyuncu uzaklaşırsa ya da kişi kaçarsa kesilir */
+  chatRun(e, S) {
+    const p = this.player; clearTimeout(e.chatTimer);
+    const next = (i) => { if (i >= S.length) return; const [w, me, l] = S[i], go = () => { if (i && !(this.player === p && !e.dead && !e.remove && !e.hostile && !e.bound && e.state !== 'flee' && dist2(e.x, e.y, p.x, p.y) < 72 * 72)) return; if (me) UI.subtitle(p.name, l, 1.6, true); else e.say(l, clamp(1.8 + l.length * 0.035, 2.2, 4.2)); next(i + 1); }; if (w) e.chatTimer = setTimeout(go, w); else go(); }; next(0);
+  },
+  /* kısa sözler ağırlıklı olsun: her selam bir espri değil */
+  brief(L) { const s = L.filter(l => l.length <= 28); return s.length >= 3 && chance(0.6) ? s : L; },
+
+  /* ---------------- kasabalı sorar, oyuncu seçer ----------------
+     Seyrek: iki günde en çok bir kez, tanıdık biri; aynı kişi uzun süre yeniden sormaz. Cevap verilmezse bir şey olmaz. */
+  askOk(e) { const r = e.res, m = r && this.mem(r), D = (this.said && this.said.askDay || [])[0]; return !!r && !r.temp && !OCCS[r.occ]?.kid && this.opOf(r) >= TALK.ASK_OP && !(D !== undefined && this.day - D < TALK.ASK_GAP) && !(m.askD !== undefined && this.day - m.askD < TALK.ASK_SAME); },
   askStart(e) {
     const q = this.freshLine(e, ASKS, 'ask'); if (!q) return false;
-    e.askQ = { q, until: this.t + 16 }; e.pauseT = Math.max(e.pauseT || 0, 14); e.ang = Math.atan2(this.player.y - e.y, this.player.x - e.x); e.say(q.q, 6); return true;
+    if (e.res) this.mem(e.res).askD = this.day; this.said.askDay = [this.day]; e.askQ = { q, until: this.t + 12 }; e.pauseT = Math.max(e.pauseT || 0, 10); e.ang = Math.atan2(this.player.y - e.y, this.player.x - e.x); e.say(q.q, 6); return true;
   },
   askActs(e) {
     const A = e.askQ; if (!A) return null; if (this.t > A.until || e.dead || e.hostile || e.state === 'flee') { e.askQ = null; return null; }

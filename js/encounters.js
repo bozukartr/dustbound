@@ -72,8 +72,9 @@ const EncounterSystems = {
   evPick(types) {
     const P = this.player, h = this.world.climateAt(P.x, P.y), last = this.evLast || (this.evLast = []), pool = [];
     for (const t of types) if (!last.includes(t)) pool.push(t, t);
-    for (const [T, p] of [[FALLEN, 'f:'], [MEET, 'm:']]) for (const k in T) if (!last.includes(p + k) && (!T[k].at || T[k].at(h))) for (let i = 0; i < T[k].w; i++) pool.push(p + k);
-    return pool.length ? pick(pool) : pick(types);
+    // on olaydan altısı eski türler, ikisi yerde yatan, ikisi yolda karşılaşılan: yol hep konuşkanlarla dolmasın
+    const u = Math.random(), of = (T, p) => { const L = []; for (const k in T) if (!last.includes(p + k) && (!T[k].at || T[k].at(h))) for (let i = 0; i < T[k].w; i++) L.push(p + k); return L; }, F = of(FALLEN, 'f:'), M = of(MEET, 'm:');
+    const L = u < 0.2 ? F : u < 0.4 ? M : pool; return pick(L.length ? L : pool.length ? pool : F.concat(M));
   },
   evNote(k) { const L = this.evLast || (this.evLast = []); L.push(k); while (L.length > ENC.KEEP) L.shift(); },
   /* karşılaşmayı kur; yer uygun değilse false */
@@ -97,7 +98,7 @@ const EncounterSystems = {
     if (s.dead) return;
     if (ev.f) { if (d < 150) ev.met = 1; else if (ev.met && !ev.done && !ev.passed && d > 900) { ev.passed = 1; this.qEvent('passed'); } }
     if (!ev.called && d < ENC.CALL && this.los(s.x, s.y, P.x, P.y)) { ev.called = 1; if (!ev.f && !s.mounted) s.lookAt = Math.atan2(P.y - s.y, P.x - s.x); s.say(ev.line, 3.4); ev.t2 = this.t + rnd(9, 14); }
-    else if (ev.called && !ev.done && ev.st === 'wait' && d < 110 && this.t > ev.t2) { ev.t2 = this.t + rnd(16, 26); const L = ev.D.say().filter(l => l !== ev.line); if (L.length) { ev.line = pick(L); s.say(ev.line, 3.2); } }
+    else if (ev.called && !ev.done && ev.st === 'wait' && d < 110 && this.t > ev.t2) { ev.t2 = 1e9;   /* bir kez daha seslenir, sonra susar */ const L = ev.D.say().filter(l => l !== ev.line); if (L.length) { ev.line = pick(L); s.say(ev.line, 3.2); } }
     if (ev.k === 'music' && !ev.done && d < 260 && !s.anim) this.setAnim(s, 'fiddle', 6);
     if (ev.k === 'cold' && !ev.done && !s.anim) this.setAnim(s, 'rub', 4);
     if (ev.leave && this.t > ev.leave) { ev.leave = 0; this.encLeave(ev); }
