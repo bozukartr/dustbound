@@ -278,7 +278,7 @@ const G = {
     this.light.width = this.vw; this.light.height = this.vh;
     this.over.width = this.vw; this.over.height = this.vh;
     this.ctx.imageSmoothingEnabled = false;
-    if (UI.mapCanvas && UI.mapShown()) { UI.mapResize(); UI.mapDirty = true; }   // harita açıkken ekran çevrildi
+    if (UI.mapCanvas && UI.mapShown()) { UI.mapResize(); UI.mapDirty = this.mapBack = true; }   // harita açıkken ekran çevrildi
   },
 
   /* ---------------- Yeni oyun ---------------- */
@@ -723,8 +723,9 @@ const G = {
       if (still && this._wheelDrawAt === undefined) this._wheelDrawAt = ts;
       if ((!wheel && !still) || ts >= this._wheelDrawAt - 0.5) {
         this._wheelDrawAt = wheel ? ts + 50 : still ? ts + (this.state === 'menu' ? 30 : 100) : undefined;
-        this.hyOk = false;
-        if (this.world && this.player && (this.state === 'play' || this.state === 'dead' || this.state === 'faint') && !UI.mapShown()) this.render(dt + (this._wheelDt || 0));
+        if (!UI.mapShown() || this.mapBack) this.hyOk = false;   // harita arkasındaki kare olduğu gibi kalır, köşe karartması da
+        // harita açıkken dünya durur, arkasında son kare kalır; o kare silindiyse (boy değişti, uygulamaya dönüldü) bir kez çizilir
+        if (this.world && this.player && (this.state === 'play' || this.state === 'dead' || this.state === 'faint') && (!UI.mapShown() || this.mapBack)) { this.mapBack = false; this.render(dt + (this._wheelDt || 0)); }
         else if (this.state === 'menu' && !UI.loadOn) { if (FX.drunkCss) FX.clearCss(); UI.menuBg(dt + (this._wheelDt || 0)); }
         this._wheelDt = 0;
         Film.handTick(this);   // sinematikten dönüş: film görüntüsü oyunun çizilen karelerinin üstünden kalkar

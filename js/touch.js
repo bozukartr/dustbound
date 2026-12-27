@@ -202,7 +202,7 @@ const Touch = {
     this.avail = this.force || 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
     document.body.classList.toggle('touchdev', this.avail);
     if (!this.avail) return;
-    this.build();
+    this.build(); TurnHint.build();
     // dokunuş: dokunmatik düzen açılır (klavye, fare ya da kol kullanılınca Input başka cihaza geçer)
     window.addEventListener('pointerdown', (e) => {
       this.downN++;

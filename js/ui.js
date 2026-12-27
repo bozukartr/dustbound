@@ -1318,11 +1318,12 @@ const UI = {
   /* ================= HARİTA ================= */
   openMap(focusX, focusY) {
     const scr = $('#mapscreen');
-    scr.classList.remove('hidden');
+    scr.classList.remove('hidden'); document.body.classList.add('map-on');
+    G.mapBack = true;   // arkadaki kare göstergesiz ve nişansız bir kez daha çizilir
     const P = G.player;
     this.map.cx = (focusX !== undefined ? focusX : P.x) / TS; this.map.cy = (focusY !== undefined ? focusY : P.y) / TS;
     if (!this.map.zoomSet) { this.map.zoom = 1.3; this.map.zoomSet = true; }
-    const m = this.makeModal(scr, { customInput: true, keepEl: true, noFocus: true, transparent: true, onClose: () => scr.classList.add('hidden') });
+    const m = this.makeModal(scr, { customInput: true, keepEl: true, noFocus: true, transparent: true, onClose: () => { scr.classList.add('hidden'); document.body.classList.remove('map-on'); } });
     m.update = (dt) => this.mapUpdate(dt, m);
     this.stack.push(m);
     this.mouseExits(m);   // alttaki ipucunda Kapat tuşu tıklanır (panel değil: köşe düğmesi ve sağ tık yok, sağ tık hedefi kaldırır)
@@ -1621,7 +1622,7 @@ const UI = {
       if (S.width !== c.canvas.width || S.height !== c.canvas.height) { S.width = c.canvas.width; S.height = c.canvas.height; }
       this.drawMapStatic(S.getContext('2d'), w, h);
     }
-    c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(S, 0, 0);
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, c.canvas.width, c.canvas.height); c.drawImage(S, 0, 0);
     // görev işaretinin ve oyuncunun çevresinde nabız gibi atan halka
     const R = this._mapRings, pulse = Math.sin(now / 260) * 0.5 + 0.5;
     c.setTransform(d, 0, 0, d, 0, 0); c.lineWidth = 2;
@@ -1632,8 +1633,8 @@ const UI = {
     const W = G.world, M = this.map, d = this.mapDPR;
     const ok = (im) => !!im && (im.complete || !(this._mapPend = true));   // simge yüklenmediyse katman kısa süre sonra yeniden çizilir (bilinmeyen simge: çizilmez)
     c.setTransform(d, 0, 0, d, 0, 0);
-    // masa: koyu deri, haritanın çevresinde yanık kenarlı kâğıt
-    c.fillStyle = '#3a2a1c'; c.fillRect(0, 0, w, h);
+    // harita çerçevesinin dışı yarı saydam kahverengi, arkada oyun görünür; harita opak, yanık kenarlı kâğıt
+    c.clearRect(0, 0, w, h); c.fillStyle = `rgba(42,29,18,${MAP_DESK})`; c.fillRect(0, 0, w, h);
     const ox = w / 2 - M.cx * M.zoom, oy = h / 2 - M.cy * M.zoom, mw = WW * M.zoom, mh = WH * M.zoom;
     c.save(); c.shadowColor = 'rgba(0,0,0,0.7)'; c.shadowBlur = 30; c.fillStyle = '#d8c49c'; c.fillRect(ox - 14, oy - 14, mw + 28, mh + 28); c.restore();
     c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
@@ -4575,6 +4576,7 @@ function radarSegs(pts) {
 const RADAR_B = new Set(['general', 'land', 'saloon', 'sheriff', 'doctor', 'gunsmith', 'butcher', 'stable', 'hotel', 'station', 'bank', 'mine', 'lumber', 'docks', 'ranch', 'cabin', 'hermit', 'property', 'fence', 'bakery', 'smith', 'pharmacy', 'gambling', 'brewery', 'mill', 'county', 'post', 'warehouse', 'cantina', 'mansion', 'club', 'school']);
 /* Harita açıklamaları: [simge, ad]; MAP_LEGEND_B: simgenin bina türleri */
 const mapLegend = () => [['store', Tr('Mağaza')], ['glass', Tr('Saloon')], ['star', Tr('Şerif')], ['cross', Tr('Doktor')], ['gun', Tr('Silahçı')], ['horseshoe', Tr('Ahır')], ['bed', Tr('Otel')], ['train', Tr('İstasyon')], ['bank', Tr('Banka')], ['scroll', Tr('Tapu ve İlçe')], ['house', Tr('Mülk')], ['pick', Tr('İş')], ['derrick', Tr('Petrol')], ['tent', Tr('Haydut Kampı')], ['eye', Tr('Önemli Yer')], ['paw', Tr('Efsane')], ['question', Tr('Söylenti')], ['waypoint', Tr('Hedef')]];
+const MAP_DESK = 0.5;   // harita çerçevesinin dışındaki kahverenginin opaklığı: arkada oyun görünür (1 = opak)
 const MAP_PINS = 24;   // haritaya konabilecek en çok işaret
 const MAP_LEGEND_B = { store: ['general'], glass: ['saloon', 'cantina', 'gambling'], star: ['sheriff'], cross: ['doctor', 'pharmacy'], gun: ['gunsmith'], horseshoe: ['stable'], bed: ['hotel'], train: ['station'], bank: ['bank'], scroll: ['land', 'county'], pick: ['mine', 'smith', 'lumber'] };
 const BICON = { general: 'store', saloon: 'glass', sheriff: 'star', doctor: 'cross', gunsmith: 'gun', butcher: 'cleaver', stable: 'horseshoe', hotel: 'bed', bank: 'bank', station: 'train', church: 'church', school: 'book', land: 'scroll', barber: 'barber', tailor: 'scissors', fence: 'bag', mine: 'pick', lumber: 'axe', docks: 'anchor', ranch: 'wheat', cabin: 'fox', hermit: 'hut', property: 'house', bakery: 'wheat', smith: 'pick', pharmacy: 'cross', laundry: 'drop', gambling: 'glass', brewery: 'mug', mill: 'windmill', county: 'scroll', post: 'scroll', warehouse: 'bag', cantina: 'glass', mansion: 'house', club: 'cards' };

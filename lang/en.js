@@ -5359,7 +5359,6 @@ I18N.add('en', {
     "Seçmek için dokun": "Tap to select",
     "Telefonunu yatay çevir": "Turn your phone sideways",
     "3B: ekranın sağ yarısında sürükle: kamerayı döndür": "3D: drag on the right half of the screen to turn the camera",
-    "Frontier's End yatay ekranda oynanır.": "Frontier's End is played in landscape.",
     "Ateş": "Fire",
     "Ölçüm kopyalandı.": "Measurement copied.",
     "ekran": "display",

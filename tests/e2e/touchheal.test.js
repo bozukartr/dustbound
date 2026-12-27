@@ -63,6 +63,20 @@ module.exports = {
       t.ok(d.stick && d.ax[0] > 0.9, 'çubuk çalışıyor', d);
     });
 
+    await t.step('çevir sahnesi: telefon dönerken ufuk düz kalır, her telefonda ekrana sığar; yatayda hiçbir hareket çalışmaz', async () => {
+      const say = () => p.evaluate(() => document.getAnimations().filter(a => /^rt/.test(a.animationName)).length);
+      for (const [w, h] of [[320, 568], [390, 844], [768, 1024]]) {
+        await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(250);
+        const r = await p.evaluate(() => {
+          const q = (s) => document.querySelector('#rotate ' + s), aci = (e) => { const m = new DOMMatrix(getComputedStyle(e).transform); return Math.atan2(m.b, m.a) * 180 / Math.PI; }, L = document.getAnimations().filter(a => /^rt(Turn|Level)$/.test(a.animationName)), o = { ufuk: 0, don: [], kare: TurnHint.RIDER.length };
+          for (let ms = 0; ms < 6400; ms += 160) { for (const a of L) { a.pause(); a.currentTime = ms; } const a = aci(q('.rt-p')); o.ufuk = Math.max(o.ufuk, Math.abs(a + aci(q('.rt-w')))); o.don.push(Math.round(a)); }
+          for (const a of L) a.play(); const R = [q('.rt-art'), q('.rt-t')].map(e => e.getBoundingClientRect()); o.sig = R.every(b => b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight) && R[1].top >= R[0].bottom - 1; return o;
+        });
+        t.ok(r.sig, 'sığıyor ' + w, r); t.ok(r.ufuk < 0.6, 'ufuk düz', r.ufuk); t.ok(r.don[0] === 0 && r.don.filter(a => a === -90).length > 12 && r.kare === 10, 'dikeyden yataya', r.don);
+      }
+      t.ok(await say() > 10, 'oynuyor'); await p.setViewportSize({ width: W, height: H }); await p.waitForTimeout(900); t.eq(await say(), 0, 'yatayda durur');
+    });
+
     await t.step('telefon yeni boyu olay vermeden bildirirse görüntü kendiliğinden düzelir', async () => {
       const r = await p.evaluate(async () => { G.winW = 500; G.winH = 900; G.canvas.style.width = '10px'; await new Promise(f => setTimeout(f, 1700)); return [G.winW, G.winH, parseInt(G.canvas.style.width) > innerWidth]; });
       t.eq(r, [W, H, true], 'bir iki saniyede yeniden ölçüldü');
