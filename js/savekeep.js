@@ -304,7 +304,11 @@ const SaveMove = {
     const D = d.dev;
     if (D) {
       if (same) { for (const op of D.ops || []) if (op[0] === 'b') op[6] = id(op[6]); D.face = keys(D.face); D.shut = (D.shut || []).map(k => (/^\d+$/.test(k) ? id(+k) : k)).filter(k => k !== null); }
-      else for (const k of ['ops', 'face', 'shut', 'st', 'pend', 'nk', 'hs']) delete D[k];   // kasabaların düzeni değişti: gelişim binaları yeni sokaklara yeniden kurulur
+      else {
+        const f = d.fnd && d.fnd.id, own = f ? (D.ops || []).filter(o => o[1] === f) : [], K = new Set(own.filter(o => o[0] === 'b').map(o => o[5])), keep = { ops: own, face: Object.fromEntries(Object.entries(D.face || {}).filter(q => K.has(q[0]))), shut: (D.shut || []).filter(k => K.has(k)), st: f && D.st && D.st[f] !== undefined ? { [f]: D.st[f] } : {}, nk: D.nk };
+        for (const k of ['ops', 'face', 'shut', 'st', 'pend', 'nk', 'hs']) delete D[k];
+        if (own.length) { for (const o of own) if (o[0] === 'b') o[6] = Infinity; Object.assign(D, keep, { re: 1 }); }   // kurduğun kasabanın yapıları kalır (js/found.js)
+      }   // kasabaların düzeni değişti: gelişim binaları yeni sokaklara yeniden kurulur
     }
     // çevredeki dünya: yoldaki ve kasabadaki canlılar yeniden doğar; yerdeki eşya, mezar ve ölüler kalır
     if (d.world && d.world.ents) {

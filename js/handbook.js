@@ -248,6 +248,13 @@ const Handbook = {
         Tr`Patronlar kendi kasabalarında öğlen ve akşam bir masada oturur. Biri öldürülürse avukatı ${SUC.EST} gün boyunca şirketini satar; alırsan bütün sahaları ya da dükkânları senin olur. Almazsan başına varisi geçer. Şirketi çabuk alan, şüpheyi de alır: dedektif gelir, masaya çağrılmazsın.`,
         Tr('Hediye yolla: herkesin sevdiği başka bir şey var. Kiminle aranın iyi olduğu, kapını kimin yakacağını da belirler.'),
       ]) },
+      { id: 'found', ic: 'house', t: Tr('Kasaba Kurmak'), b: () => li([
+        Tr`Tapu dairesinden kuruluş beratı al (${fmtMoney(FND.CHARTER)}). Beğendiğin boş arazide kampını kur, kamptan Kasaba Kur'u seç. Başka kasabaya, haydut kampına, raya yakın ya da sulak yerde olmaz.`,
+        Tr('Meydandaki panoda Kasaba Defteri durur. Yapının yerini yürüyerek gösterirsin ya da kalfa bulur. Yan sokaklar yeni yer açar. Şantiyede çalışırsan iş çabuk biter.'),
+        Tr`Aile evsiz gelmez: bir ev ${FND.BEDS} kişi. Su, yiyecek, iş, güvenlik eksikse halk huysuzlanır, sonunda gider. Neyin eksik olduğunu kendileri söyler.`,
+        Tr('Esnaf kirasını kasaya öder, sen de başkan maaşı alırsın. İstersen dükkânı devralıp kendin işletirsin. Masraf önce kasadan çıkar.'),
+        Tr`Halk ${FND.ELECT} kişiyi geçince seçim yapılır. Seçimi kaybedersen kasaya karışamazsın, yapı kurmaya devam edersin.`,
+      ]) },
       { id: 'gang', ic: 'skull', t: Tr('Çeteler'), b: () => li([
         Tr`Haritadaki her haydut kampı bir çetedir. Saloonda haber yollarsan ${GANG.INV} gün boyunca kampına girebilirsin; silahını çekme.`,
         Tr('Reis önce bir iş ister. Bitirince üye olursun; iş yaptıkça sözün geçer, yanına adam verirler, sonunda reisliği isteyebilirsin: silahsız, yumrukla.'),

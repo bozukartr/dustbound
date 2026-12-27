@@ -2344,7 +2344,7 @@ const UI = {
       const tr = S.ghost ? ['gh', Tr('terk edilmiş')] : D.y <= START_YEAR ? ['eq', '—'] : S.g > 0.01 ? ['up', Tr('▲ büyüyor')] : S.g < -0.01 ? ['dn', Tr('▼ geriliyor')] : ['eq', Tr('■ durgun')];
       // nüfus; altında kuruluştan beri gelen yeni binalar ve tahta perdeyle kapananlar
       const nb = G.devBuilt(t), ns = G.devShutN(t), sub = [nb ? Tr`${nb} yeni bina` : '', ns ? Tr`${ns} kapalı` : ''].filter(Boolean).join(' · ');
-      h += `<tr><td>${t.n}${t.station ? ' 🚂' : ''}</td><td>${G.devTierName(t)}<div class="dv-bar"><i style="width:${S.ghost ? 0 : Math.round(clamp(S.prog, 0, 1) * 100)}%"></i></div></td><td>${G.population(t)}${sub ? `<div class="jr-sm">${sub}</div>` : ''}</td><td class="dv-${tr[0]}">${tr[1]}</td><td>${G.devKind(t).n}</td></tr>`;
+      h += `<tr><td>${t.fd ? escapeHtml(t.n) + ' ★' : t.n}${t.station ? ' 🚂' : ''}</td><td>${G.devTierName(t)}<div class="dv-bar"><i style="width:${S.ghost ? 0 : Math.round(clamp(S.prog, 0, 1) * 100)}%"></i></div></td><td>${G.population(t)}${sub ? `<div class="jr-sm">${sub}</div>` : ''}</td><td class="dv-${tr[0]}">${tr[1]}</td><td>${G.devKind(t).n}</td></tr>`;
     }
     h += '</table>';
     h += G.mayJournal(); if (G.memorials.length) h += '<h3 class="jr-sub">' + Tr('Son vefatlar') + '</h3>' + G.memorialList(G.memorials.slice(-8));
@@ -2957,7 +2957,7 @@ const UI = {
   openBuilding(b) {
     const d = b.def, P = G.player;
     const svc = d.svc;
-    const sub = TOWNS.find(t => t.id === b.town);
+    const sub = G.world.towns.find(t => t.id === b.town);
     this.menu({
       title: b.name, sub: () => Tr`${sub ? sub.n + ' • ' : ''}${G.timeStr()}`, wallet: true, cls: 'building',
       build: () => {
@@ -3098,7 +3098,7 @@ const UI = {
       case 'donate': it.push({ icon: '🙏', label: Tr('Kiliseye Bağış Yap'), right: fmtMoney(0.5), fn: () => { if (G.spend(0.5)) { G.addHonor(3); this.feed(Tr('Rahip sana teşekkür etti.')); } } }); break;
       case 'schoolgift': it.push({ icon: '📚', label: Tr('Okula Kitap Bağışla'), right: fmtMoney(1), fn: () => { if (G.dailyTalk.school) { this.feed(Tr('Bugünlük raf doldu.')); return; } if (G.spend(1)) { G.dailyTalk.school = 1; G.addHonor(4); this.feed(Tr('Öğretmen kitabın içine adını yazdı.')); } } }); break;
       case 'pray': it.push({ icon: '✝', label: Tr('Dua Et'), fn: () => { const k = 'pray'; if (G.dailyTalk[k]) { this.feed(Tr('Bugün zaten dua ettin.')); return; } G.dailyTalk[k] = 1; P.energy = Math.min(100, P.energy + 8); P.deCore = Math.min(100, P.deCore + 20); G.addHonor(0.5); this.feed(Tr('İçin huzurla doldu.')); G.advanceClock(20); } }); break;
-      case 'property': it.push({ icon: '📜', label: Tr('Satılık Mülkler'), fn: () => this.openLand() }); it.push({ icon: '🏪', label: Tr('Satılık İşletmeler ve Arsalar'), fn: () => this.openBizMarket(b) });
+      case 'property': it.push({ icon: '📜', label: Tr('Satılık Mülkler'), fn: () => this.openLand() }); it.push({ icon: '🏪', label: Tr('Satılık İşletmeler ve Arsalar'), fn: () => this.openBizMarket(b) }, ...this.fndLandRow());
         { const mb = b.town === 'stclement' && G.mansionB(); if (mb && G.unlocked('lux')) it.push({ icon: '🏛', label: G.estate ? Tr`${mb.name} (senin)` : Tr`Satılık: ${mb.name}`, right: G.estate ? '' : fmtMoney(G.mansionPrice()), fn: () => this.openMansion(mb) }); }
         it.push(...this.deedItems());
         break;

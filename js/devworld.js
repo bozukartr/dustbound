@@ -84,6 +84,7 @@ const DevWorldSystems = {
   /* Kasabanın sakin sayısı: basamağa göre; boşalan her ev iki kişi eksiltir, hayalet kasabada birkaç kişi */
   devPop(t) {
     const S = this.devOf(t);
+    if (t.fd) return Math.max(DEV_POP_GHOST, this.fndPop(t));   // oyuncunun kurduğu kasaba: kayıtlı halkı (js/found.js)
     if (!S) return TOWN_POP[t.sz] || 30;
     if (S.ghost) return DEV_POP_GHOST;
     let n = S.tier === this.devStartTier(t) ? TOWN_POP[t.sz] || DEV_POP[S.tier] : DEV_POP[S.tier];
@@ -106,10 +107,10 @@ const DevWorldSystems = {
   /* Dünya kurulur kurulmaz (oyuncunun ve gelişimin değişikliklerinden önce): sokak karoları (özgün yüzeyleriyle) ve
      kaldırım olabilecek karolar (sokağa bitişik doğal zemin; arsaların çevresi hariç). Şehirde (kaldırımları hazır)
      bunlar yalnız lamba yeri: taşıt yoluna bakan kaldırım taşları. */
-  devPrep() {
+  devPrep(only) {
     const W = this.world;
     this._devB = null;
-    for (const t of W.towns) {
+    for (const t of only ? [only] : W.towns) {
       t._din = null;
       const x0 = Math.max(0, t.x - 3), y0 = Math.max(0, t.y - 3), x1 = Math.min(WW - 1, t.x + t.w + 3), y1 = Math.min(WH - 1, t.y + t.h + 3);
       const st = [], so = [], isSt = new Set(), nearLot = (x, y) => (t.lots || []).some(L => x >= L.x - 2 && x <= L.x + L.w + 1 && y >= L.y - 2 && y <= L.y + L.h + 2);
@@ -175,10 +176,10 @@ const DevWorldSystems = {
       changed.add(b); have++; area = true;
     }
     // ---- tahta perde: zirveden düştükçe binalar boşalır, toparlanınca yeniden açılır
-    const cl = this.devClosable(t, s.ghost), c = s.ghost ? 1 : clamp((s.pk - v) * 0.4, 0, 0.8), nShut = Math.round(c * cl.length);
+    const cl = t.fd ? [] : this.devClosable(t, s.ghost), c = s.ghost ? 1 : clamp((s.pk - v) * 0.4, 0, 0.8), nShut = Math.round(c * cl.length);
     cl.forEach((b, k) => {
       const sh = k < nShut;
-      if (b.burnt || b.fire || !!b.shut === sh) return;
+      if (b.burnt || b.fire || b.fw || !!b.shut === sh) return;
       this.devSetShut(b, sh);
       changed.add(b);
       if (b.type !== 'house') this.devLog(y, t, sh ? 'shut' : 'reopen', b.type, quiet);
@@ -186,6 +187,7 @@ const DevWorldSystems = {
     // ---- binaların seviyesi: büyüyen kasabada yükselir (iskeleyle, yılın içine yayılarak), gerileyende boya solar
     const wait = [], up = [], W0 = D.wip || (D.wip = {});
     for (const b of t.buildings) {
+      if (b.fw) continue;   // yapımı sürüyor (js/found.js)
       if (W0[this.bKey(b)] && !b.burnt) { this.devRaised(b); changed.add(b); }   // geçen yılın işi bu yıla sarkmaz
       if (!this.devFaceOk(t, b) || b.shut) continue;
       const cur = bLv(b), r = roll(this.devKeyNum(b), 71), down = s.tier < start || s.pk - v > 0.6;
@@ -245,8 +247,8 @@ const DevWorldSystems = {
     return b;
   },
   /* type türünden bir binaya yer bul, kaydını yaz ve dik (yer yoksa null). Konut da (js/townhome.js housingFill) bunu kullanır */
-  devPlace(t, type, s, quiet, avoid) {
-    const spot = this.devSpot(t, type, avoid);
+  devPlace(t, type, s, quiet, avoid, at) {
+    const spot = at || this.devSpot(t, type, avoid);
     if (!spot) return null;
     const D = this.dev, key = 'd' + (D.nk++), def = BUILDINGS[type], W = this.world;
     // kapı yanında bağlama direği, yanda fıçı ya da sandık (boş yerlere)
@@ -318,8 +320,8 @@ const DevWorldSystems = {
      cephe hizası kaldırımdır (veranda kaldırımın üstünde). Döner: { x, y, path: [karo dizini...] } ya da null.
      avoid: bu karonun çevresinde dikilmez (oyuncu) */
   /* okul kasabanın kıyısına da yapılır (out: sınırın dışına taşabileceği karo) */
-  devSpot(t, type, avoid) {
-    const out = BUILDINGS[type].school ? 7 : 1, far = out > 1 ? 30 : 14, tries = out > 1 ? 40 : 10;
+  devSpot(t, type, avoid, at0) {   // at0: yalnız bu yere (r karo çevresine) bakılır (js/found.js)
+    const out = BUILDINGS[type].school ? 7 : t.fd ? 3 : 1, far = at0 || out > 3 ? 30 : t.fd ? 18 : 14, tries = out > 3 ? 40 : 10;
     const W = this.world, def = BUILDINGS[type], bw = def.w, bh = def.h, inside = this.devInside(t), grid = t.plan === 'grid';
     const gx0 = t.x - 3, gy0 = t.y - 3, GW = t.w + 6, GH = t.h + 8, N = GW * GH;
     // 0 boş, 1 yol kenarı (yürünür, dikilmez), 2 dolu, 3 taşıt yolu, 4 ayrılmış (yürünür, dikilmez), 5 kaldırım
@@ -335,6 +337,8 @@ const DevWorldSystems = {
       else if (o && !devVeg(o)) occ[k] = 2;
     }
     for (const L of t.lots || []) for (let y = L.y - 2; y <= L.y + L.h + 2; y++) for (let x = L.x - 2; x <= L.x + L.w + 1; x++) if (inG(x, y)) occ[at(x, y)] = 2;
+    if (t.fd) for (const L of t.fd.site) { for (let y = L.y - 1; y <= L.y + L.H + 1; y++) for (let x = L.x - 1; x <= L.x + L.W; x++) if (inG(x, y) && occ[at(x, y)] !== 3) occ[at(x, y)] = 2; for (const i of L.pa || []) { const x = i % WW, y = (i / WW) | 0; if (inG(x, y) && occ[at(x, y)] === 0) occ[at(x, y)] = 4; } }   // süren şantiyeler
+    if (t.fd) for (const i of this.fndPlan(t)) { const x = i % WW, y = (i / WW) | 0; if (inG(x, y) && occ[at(x, y)] === 0) occ[at(x, y)] = 4; }   // planlanan yan sokaklar
     // kapıların önü açık kalır
     for (const b of t.buildings) { const dx = b.doorI % WW; for (let y = b.y + b.h; y <= b.y + b.h + 2; y++) for (let x = dx - 1; x <= dx + 1; x++) if (inG(x, y) && occ[at(x, y)] === 0) occ[at(x, y)] = 4; }
     if (avoid) for (let y = avoid.y - 9; y <= avoid.y + 9; y++) for (let x = avoid.x - 9; x <= avoid.x + 9; x++) if (inG(x, y) && occ[at(x, y)] === 0) occ[at(x, y)] = 4;
@@ -374,6 +378,7 @@ const DevWorldSystems = {
     const sum = (S, x0, y0, x1, y1) => S[(y1 + 1) * (GW + 1) + x1 + 1] - S[y0 * (GW + 1) + x1 + 1] - S[(y1 + 1) * (GW + 1) + x0] + S[y0 * (GW + 1) + x0];
     const px = t.plaza ? t.plaza.x : t.cx / TS, py = t.plaza ? t.plaza.y : t.cy / TS, cand = [];
     for (let y = 1; y + bh + 2 < GH; y++) for (let x = 1; x + bw < GW - 1; x++) {
+      if (at0 && (Math.abs(gx0 + x - at0.x) > (at0.r || 0) || Math.abs(gy0 + y - at0.y) > (at0.r || 0))) continue;
       if (sum(SA, x - 1, y - 1, x + bw, y + bh - 1)) continue;                    // ayak izi ve bir karo çevresi
       if (sum(SB, x - 1, y + bh, x + bw, y + bh)) continue;                       // veranda sırası
       const wx = gx0 + x, wy = gy0 + y;
@@ -385,7 +390,7 @@ const DevWorldSystems = {
       let blocked = false;
       for (let xx = x - 1; xx <= x + bw && !blocked; xx++) { const k = (y + bh + 1) * GW + xx; if (occ[k] === 2) blocked = true; }
       if (blocked) continue;
-      const sc = dd * 2.2 + dist(wx + bw / 2, wy + bh / 2, px, py) / Math.max(12, t.rx || 40) * 14 + hash2(wx, wy, 29) * 3;
+      const sc = at0 ? dist2(wx, wy, at0.x, at0.y) : dd * 2.2 + dist(wx + bw / 2, wy + bh / 2, px, py) / Math.max(12, t.rx || 40) * 14 + hash2(wx, wy, 29) * 3;
       cand.push([sc, x, y]);
     }
     cand.sort((a, b) => a[0] - b[0]);
@@ -613,6 +618,7 @@ const DevWorldSystems = {
      kapanan dükkânın esnafı ve en son gelenler gider (yaşlılar ve serseriler en son); boşalan evin sakini açık bir eve
      taşınır. mk(meslek, ek, kimlik) sakini listeye ekler; setR, mk'nin kullanacağı rastgele sayı üretecini verir. */
   devResidents(t, list, mk, bag, setR) {
+    if (t.fd) return this.fndFolk(t, list, mk, setR);
     if (!this.dev || !this.dev.towns[t.id]) return;
     const sd = (k) => ((this.seed ^ Math.floor(hash2(t.cx | 0, t.cy | 0, 78) * 1e9) ^ Math.imul(k + 1, 2654435761)) >>> 0);
     for (const b of t.buildings) if (b.dkey !== undefined && b.enter && b.staff && b.type !== 'sheriff') { setR(new RNG(sd(100000 + this.devKeyNum(b)))); mk('keeper', { work: b }, t.id + ':' + b.dkey); }
@@ -690,7 +696,7 @@ const DevWorldSystems = {
       t._res = null; t._grid = null; t._lamps = null;
     }
     // görünür gelişimden önceki kayıt: kasabalar bugünkü durumlarına bir kerede getirilir
-    if (!d || !d.ops) for (const t of W.towns) { const S = D.towns[t.id]; if (S) this.devTownYear(t, this.dev.y, { tier: S.tier, prog: S.prog, ghost: S.ghost, pk: S.pk }, true); }
+    if (!d || !d.ops || d.re) for (const t of W.towns) if (!t.fd) { const S = D.towns[t.id]; if (S) this.devTownYear(t, this.dev.y, { tier: S.tier, prog: S.prog, ghost: S.ghost, pk: S.pk }, true); }
     // kayıtta bekleyen yıllar (yükleme ekranında görünmeden); konuttan önceki kayıtta kasabaların eksik evleri
     this.devFlush(true);
     this.housingFill();

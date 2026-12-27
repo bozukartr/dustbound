@@ -25,8 +25,8 @@ const DEV_CAMP_R = 6000;   // kasabanın güvenliğini etkileyen haydut kamplar�
 const DevSystems = {
   /* ---------------- sorgular ---------------- */
   devIdx(t) { return TOWNS.findIndex(d => d.id === t.id); },
-  devKind(t) { return TOWN_KINDS[TOWN_GROWTH[t.id]] || TOWN_KINDS.hub; },
-  devStartTier(t) { const K = this.devKind(t); return clamp({ s: 1, m: 2, l: 3 }[t.sz] || 1, K.min, K.max); },
+  devKind(t) { return TOWN_KINDS[t.fd ? t.fd.k : TOWN_GROWTH[t.id]] || TOWN_KINDS.hub; },
+  devStartTier(t) { if (t.fd) return 0; const K = this.devKind(t); return clamp({ s: 1, m: 2, l: 3 }[t.sz] || 1, K.min, K.max); },
   devOf(t) { return this.dev && t ? this.dev.towns[t.id] || null : null; },
   devTierName(t) { const S = this.devOf(t); return !S ? '' : S.ghost ? Tr('Hayalet Kasaba') : DEV_TIERS[S.tier]; },
   eraOf(y) { let e = ERAS[0]; for (const E of ERAS) if (y >= E.y) e = E; return e; },
@@ -57,7 +57,7 @@ const DevSystems = {
   },
   /* Oyuncunun kasabadaki yatırımı: işletmeler, çevredeki evleri, malikane ve mülkler */
   devInvest(t) {
-    let v = 0;
+    let v = t.fd ? 2 : 0;
     for (const z of this.biz) if (z.town === t.id) v += z.site ? 0.2 : z.lot !== undefined ? 0.7 : 0.5;
     for (const h of this.homes) if (h.done && this.devNear(h.tx * TS + 8, h.ty * TS + 8, 1500) === t) v += 0.25;
     if (this.estate) { const b = this.world.buildings[this.estate.bid]; if (b && b.town === t.id) v += 0.6; }
@@ -108,6 +108,7 @@ const DevSystems = {
     for (const t of this.world.towns) {
       const S = D.towns[t.id], K = this.devKind(t);
       if (!S) continue;
+      if (t.fd) { this.fndYear(t, S); if (!quiet) this.devPhysQueue(t, y, S); continue; }   // senin kurduğun kasaba nüfusuyla büyür (js/found.js)
       for (const f of this.devFates(t)) if (f.y === y) this.devLog(y, t, 'fate', f.id, quiet);
       const g = this.devGrowth(t, y, null, quiet);
       S.g = Math.round(g * 10000) / 10000;
@@ -162,7 +163,7 @@ const DevSystems = {
     if (e.k === 'eco') return this.ecoStory(e, t);   // ekonomi haberleri (js/tycoon.js)
     let N, good;
     if (e.k === 'fate') { const f = this.devFates(t).find(o => o.id === e.v); N = f && f.def; good = f && f.g > 0; }
-    else { N = e.k === 'up' ? DEV_NEWS.up[e.v] : DEV_NEWS[e.k]; good = e.k === 'up' || e.k === 'revive' || e.k === 'open' || e.k === 'reopen' || e.k === 'rise' || e.k === 'mayor'; }
+    else { N = e.k === 'up' ? DEV_NEWS.up[e.v] : DEV_NEWS[e.k]; good = e.k === 'up' || e.k === 'revive' || e.k === 'open' || e.k === 'reopen' || e.k === 'rise' || e.k === 'mayor' || e.k === 'found'; }
     if (!N) return null;
     // dükkân haberlerinde {b}: binanın türü (gazete başlığında büyük, metinde küçük harfle)
     const bn = BUILDINGS[e.v] ? BUILDINGS[e.v].n : '', lang = typeof I18N !== 'undefined' && I18N.lang === 'en' ? 'en' : 'tr';

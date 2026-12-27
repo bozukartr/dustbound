@@ -1005,6 +1005,7 @@ const DEV_NEWS = {
   open: { h: '{k}: YENİ {b}', t: '{k} kasabasında yeni bir {b} kapılarını açtı. Kasabalılar ilk gün kapıda kuyruk oldu.', s: '{k}: yeni {b} açıldı!' },
   reopen: { h: '{k}: {b} YENİDEN AÇILDI', t: '{k} kasabasında yıllardır kapalı duran {b} yeniden açıldı. Tahta perdeler söküldü, vitrin yeniden pırıl pırıl.', s: '{k}: {b} yeniden açıldı!' },
   rise: { h: '{k}: {b} BÜYÜYOR', t: '{k} kasabasındaki {b} binasına kat çıkılıyor. Ustalar iskeleyi kurdu; tuğlalar arabalarla geliyor.', s: '{k}: {b} büyüyor!' },
+  found: { h: 'HARİTADA YENİ BİR AD: {k}', t: 'Boş arazinin ortasında kazıklar çakıldı, kuyu kazıldı. {k} için ilk iki aile çadırlarını kurdu.', s: '{k}: yeni bir kasaba kuruluyor!' },
   mayor: { h: '{k} BAŞKANINI SEÇTİ', t: '{k} halkı sandığa gitti. Belediyenin başında artık {n} var.', s: '{k} seçimini yaptı: başkan {n}!' },
   shut: { h: '{k}: {b} KAPANDI', t: '{k} kasabasındaki {b} kepenk indirdi; sahibi eşyalarını arabasına yükleyip kasabadan ayrıldı.', s: '{k}: {b} kapandı!' },
 };

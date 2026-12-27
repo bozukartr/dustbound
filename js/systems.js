@@ -90,7 +90,7 @@ const GameSystems = {
     let inc = 0;
     for (const id of this.props) { const P = PROPERTIES.find(p => p.id === id); if (P && P.income) inc += P.income; }
     if (inc > 0) { inc *= this.hasPerk('tycoon') ? 1.5 : 1; this.bank += inc; UI.feed(Tr`🏠 Mülk geliri bankaya yatırıldı: ${fmtMoney(inc)}`); this.stats.earned += inc; }
-    this.bizDaily(d); this.bizBuildTick(); this.tycoonDaily(d); this.haulDaily(); this.homeDaily(); this.hsaleDaily(); this.estateDaily(); this.infDaily(d); this.guardDaily(); this.gangDaily(); this.mailDaily();
+    this.bizDaily(d); this.bizBuildTick(); this.tycoonDaily(d); this.haulDaily(); this.homeDaily(); this.hsaleDaily(); this.estateDaily(); this.infDaily(d); this.guardDaily(); this.gangDaily(); this.fndDaily(); this.mailDaily();
     this.bounties = null; // ilanlar yenilenir
     const L = this.player.look;
     if (L.sex === 'm' && L.beard > 0) { L.beardLen = Math.min(1, (L.beardLen || 0.3) + 0.08); this.player._lk = null; }
@@ -1206,7 +1206,7 @@ const GameSystems = {
   /* Çalışma saatleri: kasaba yapıları 06–22, her saat açık yapılar (otel, saloon...) hep. Dükkân sahibi bu saatlerde işe
      gelir; dükkânın açık olması ayrıca sahibinin gelip kapıyı açmasına bağlıdır (isOpen) */
   shopHours(b) {
-    if (b.wip && b.def.school) return false;   // yapılmakta olan okul
+    if (b.fw || b.wip && b.def.school) return false;   // yapılmakta olan okul
     if (b.shut) return false;   // kasaba gerilerken tahta perdeyle kapanan bina (js/devworld.js)
     const z = this.bizOf(b);
     if (z && z.hrs) return this.bizOpenAt(z);   // kendi dükkânının saatini sen belirlersin
@@ -2630,6 +2630,7 @@ const GameSystems = {
       const b = this.insideB;
       return { x: P.x, y: P.y, label: b.name, urgent: true, actions: [{ n: Tr('Dışarı Çık'), fn: () => this.leaveShop(b) }] };
     }
+    if (this.fndT) this.fndScan(add);   // kurduğun kasaba: şantiyeler, yapı yeri gösterme (js/found.js)
     if (this.gang) this.gangScan(add);   // çete işleri, reisi olduğun kamp (js/gang.js)
     if (this._out) this.outScan(add);   // kendi kasabasında oturan patron (js/succession.js)
     if (this.meet) this.meetScan(add);   // toplantı masası (js/parley.js)
@@ -2677,7 +2678,7 @@ const GameSystems = {
       }
       // kamp ateşindeki yabancının kampı (js/roadevents.js)
       if (e.kind === 'camp' && e.stranger) { const acts = this.cfActs(e.stranger); if (acts.length) add(e.x, e.y, Tr('Yolcunun Kampı'), acts, 3); continue; }
-      if (e.kind === 'camp') { add(e.x, e.y, Tr('Kamp'), [{ n: Tr('Kamp Menüsü'), fn: () => UI.openCamp() }, { n: Tr('Kampı Topla'), hold: 1.2, kneel: 'work', fn: () => this.packCamp() }, ...(this.gang.mem || e.hideout ? [] : [this.gang.own ? { n: Tr('Çeteyi Yönet'), fn: () => UI.openGang() } : { n: Tr('Çete Kur'), fn: () => UI.openGangFound() }])], 4); continue; }
+      if (e.kind === 'camp') { add(e.x, e.y, Tr('Kamp'), [{ n: Tr('Kamp Menüsü'), fn: () => UI.openCamp() }, { n: Tr('Kampı Topla'), hold: 1.2, kneel: 'work', fn: () => this.packCamp() }, ...(this.gang.mem || e.hideout ? [] : [this.gang.own ? { n: Tr('Çeteyi Yönet'), fn: () => UI.openGang() } : { n: Tr('Çete Kur'), fn: () => UI.openGangFound() }]), ...this.fndCampActs(e)], 4); continue; }
       // efsanenin izi: incelenince arama çemberi daralır (js/legends.js)
       if (e.kind === 'prop' && e.lgClue) { add(e.x, e.y, e.label, [{ n: Tr('İzi İncele'), hold: 0.8, kneel: 'look', fn: () => this.legendClue(e) }], 1); continue; }
       // devrilmiş yük arabası (js/roadevents.js)
@@ -2801,7 +2802,7 @@ const GameSystems = {
           add(ox, oy, Tr('Yol Tabelası'), [{ n: Tr('Tabelayı Oku'), fn: () => UI.showSign(ox, oy) }]); break;
         case O.BENCH: add(ox, oy, 'Bank', [{ n: Tr('Otur ve Bekle'), fn: () => UI.openWait() }]); break;
         case O.LOTSIGN: { const hs = this.hsale && this.hsale.list.find(e => e.i === i); if (hs) { add(ox, oy, Tr('Satılık Ev'), [{ n: Tr('İlanı Oku'), fn: () => UI.openHouseSale(hs) }]); break; } const lot = W.lots.find(l => l.sign === i); if (lot) add(ox, oy, this.lotOwned(lot) ? Tr('Arsan') : Tr('Satılık Arsa'), [{ n: this.lotOwned(lot) ? Tr('Arsaya Bak') : Tr('İlanı Oku'), fn: () => UI.showLot(lot) }]); break; }
-        case O.BOARD: add(ox, oy, Tr('İlan Panosu'), [{ n: Tr('İlanlara Bak'), fn: () => UI.openBountyBoard() }, ...this.mayBtn()]); break;
+        case O.BOARD: add(ox, oy, this.fndNearBoard() ? this.fndT.n : Tr('İlan Panosu'), [...(this.fndNearBoard() ? [{ n: Tr('Kasaba Defteri'), fn: () => UI.openFnd() }] : []), { n: Tr('İlanlara Bak'), fn: () => UI.openBountyBoard() }, ...this.mayBtn()]); break;
         case O.CAMPFIRE: {
           // temizlenmiş haydut kampının ateşi: kamp toplanır ya da sahiplenilir
           const cp = W.pois.find(p => p.kind === 'camp' && p.tx === tx && p.ty === ty && !p.gone);
@@ -2873,6 +2874,7 @@ const GameSystems = {
       }
       if (this.doorOpen(b)) continue;
       if (b.fire) continue; if (b.burnt) { add(b.door.x, b.door.y, b.name, [{ n: Tr('Yanık Bina'), fn: () => UI.feed(b.wip ? Tr`${b.name} yeniden yapılıyor.` : Tr`${b.name} yandı. Yarın iskele kurulur.`) }], 5); continue; }
+      if (b.fw) continue;   // yapımı sürüyor: şantiye işareti (js/found.js)
       if (b.shut) { add(b.door.x, b.door.y, b.name, [{ n: Tr('Tahta Perdeli'), fn: () => UI.feed(Tr`${b.name} kapanmış; kapısına ve pencerelerine tahta çakılmış.`) }], 5); continue; }
       const pickA = P.has('lockpick') ? [{ n: Tr('Maymuncukla Aç'), toolId: 'lockpick', fn: () => UI.openLockpick(b) }] : [];
       if (b.type === 'mansion') { add(b.door.x, b.door.y, b.name, [{ n: Tr('Malikaneyi İncele'), fn: () => UI.openMansion(b) }, ...pickA], 5); continue; }

@@ -27,10 +27,11 @@ const MayorSystems = {
     for (const id in d.t) { const R = d.t[id]; if (R && isFinite(R.n)) M.t[id] = Object.assign({ m: null, x: 1, l: 0, s: 0, c: 0, a: 50, w: 0, el: null, res: null, fr: 0 }, R); } return M;
   },
   /* köyden büyük, terk edilmemiş her kasabanın başkanı olur */
-  mayEl(t) { const S = t && this.devOf(t); return !!S && !S.ghost && S.tier >= 1; },
+  mayEl(t) { const S = t && this.devOf(t); return !!S && !S.ghost && (S.tier >= 1 || !!t.fd); },
   /* kasabanın kaydı; ilk seçimler günlere yayılır */
   mayRec(t) {
     if (!this.may || !this.mayEl(t)) return null; const R = this.may.t[t.id]; if (R) return R;
+    if (t.fd) return this.may.t[t.id] = { n: this.day + MAYOR.TERM * this.dpy * 2, m: { id: 'me', n: this.player ? this.player.name : '', k: 'law', d: this.day, me: 1 }, x: 1, l: 0, s: 0, c: 40, a: 62, w: 0, el: null, res: null, fr: 0 };   // kurucusu başkanıdır (js/found.js)
     const T = this.world.towns, i = T.map(q => [hash2(this.seed, this.devIdx(q), 881), q]).sort((a, b) => a[0] - b[0]).findIndex(q => q[1] === t);
     return this.may.t[t.id] = { n: this.day + 5 + Math.floor(i * (MAYOR.TERM * this.dpy - 3) / T.length), m: null, x: 1, l: 0, s: 0, c: 20, a: 50, w: 0, el: null, res: null, fr: 0 };
   },
@@ -71,6 +72,7 @@ const MayorSystems = {
       if (R.n < d) { if (!R.el) this.mayOpen(t, R, true); this.mayClose(t, R, true); while (R.n < d + 1) R.n += Math.max(2, MAYOR.TERM * this.dpy); }
       const m = R.m; if (m && !m.me) { const r = this.kinIx(t).get(m.id); if (!r || r.dead) { R.m = null; if (R.n > d + 4 && !R.el) R.n = d + 4; if (this.visited.has(t.id)) UI.feed(Tr`🗳 ${t.n}: başkan ${m.n} artık görevde değil. Erken seçim var.`); } }
       if (m && m.me && (this.law.bounty > 25 || this.honor < -60)) this.mayOut(t, R, Tr`🗳 ${t.n} seni başkanlıktan aldı.`);
+      if (t.fd && !R.el && R.n - d <= MAYOR.CAMP && this.fndPop(t) < FND.ELECT) R.n = d + 8;   // seçime yetecek halk yok
       if (!R.el && R.n - d <= MAYOR.CAMP && R.n >= d) this.mayOpen(t, R);
     }
   },
