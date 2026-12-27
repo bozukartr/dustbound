@@ -1206,6 +1206,8 @@ const Phys = (() => {
     s.m = M4.mul(M4.translate(0, y, 0), M4.mul(M4.rotZ(pz), M4.rotX(pr)));
     return s.m;
   }
+  /* biri basamağa bastı, oturdu, kapıyı çarptı: gövde o yana yatıp yaylanır (js/boarding.js) */
+  function rock(e, side, k) { const s = e._sus; if (!s) return; if (s.px) s.px[1] += side * 0.24 * k; if (s.qy) s.qy[1] -= 3.4 * k; }
   function onRoad(x, y) { const t = G.world.tileAtPx(x, y); return t === T.ROAD || t === T.COBBLE || t === T.PAVE || t === T.BRIDGE || t === T.PLANK || t === T.ASPHALT; }
 
   /* ================= kare =================
@@ -1262,7 +1264,7 @@ const Phys = (() => {
     }
     return n;
   }
-  const api = { S, ride, rideY, spring, begin, draw, pack, keep, person, poseOf, riseMix, topple, chunk, debris, bit, dust, dirt, splash, rings, fireball, leaves, soil, hoof, wade, chips, shed, timberHit, cloth, Cloth, susp, onRoad, drop, mixBones, Rag, Body, Limp, limp, GRAV, ease, hide,
+  const api = { S, rock, ride, rideY, spring, begin, draw, pack, keep, person, poseOf, riseMix, topple, chunk, debris, bit, dust, dirt, splash, rings, fireball, leaves, soil, hoof, wade, chips, shed, timberHit, cloth, Cloth, susp, onRoad, drop, mixBones, Rag, Body, Limp, limp, GRAV, ease, hide,
     get on() { return !!S.on && G.settings.gfx === 2; }, off() { S.on = false; } };
   return api;
 })();

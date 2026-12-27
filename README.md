@@ -276,6 +276,11 @@ Tuşların hepsi **Ayarlar → Tuş Atamaları** ekranından değiştirilebilir.
       - *Ürkme:* yakındaki silah ve patlama sesinde at gövdesini kaçırır, başını kaldırır, kulaklarını yatırır (yalnız görüntü). Bağı yüksek at daha sakindir.
       - *At arabası:* sürücü kalkışta ve arada bir dizgini şaklatır, frende geriye yaslanıp ayaklarını dayar, tekerlek sekince hoplar. Yolcu oturağın kenarına tutunur.
       - *Otomobil:* iki el direksiyondadır; geri giderken sağ omzunun üstünden arkaya bakar.
+    - **Arabaya biniş ve iniş** (`js/boarding.js`): kişi önce aracın çevresinden basamağın yanına yürür, sonra gerçek basamaklara basarak çıkar. Yol kapalıysa öbür yandan biner; aranırken daha hızlıdır.
+      - *At arabası:* bir ayak tekerlek göbeğine, öbürü jantın üstüne; eller yan tahtada. Tahtayı aşar, döner, oturur, dizgini alır. Gövde her adımda o yana yatıp yaylanır.
+      - *Posta arabası:* aynı yoldan ayak tahtasına çıkar. Yolcular yan kapıyı açıp demir basamaktan sırayla iner.
+      - *Otomobil:* kapıyı açar, marşpiyeye basar, oturur, kapıyı çeker. Sağ kapıdan binen koltukta sola kayar. Motor öksürerek çalışır, gövde sarsılır.
+      - Sürücü kasabalılar da aynı yolla iner ve biner.
       - *Kayık:* kürekçi kıça dönük oturur; öne uzanır, kürek suya girer, geriye yaslanıp çeker. Durunca kürekler suyun üstünde dinlenir.
       - *Tren:* makinist kabinin camından yola sarkar, düdük çalarken ipe asılır. Yolcu vagonunun camlarında oturanlar görünür.
   - *Tekerlek izi* (`Ruts`, js/driving.js; bütün çizimlerde): at arabası, posta arabası, fayton ve otomobil toprakta, kumda ve karda iz bırakır; iz zamanla silinir, yağmurda daha çabuk kaybolur. Kayan lastik koyu iz bırakır. At arabaları yolun bozukluğunda hafifçe sallanır.
@@ -941,6 +946,7 @@ Test çalıştırıcı (`tests/run.js`) oyunu bağımlılıksız küçük bir su
 | `lastride` | Tek Hayat'ta finalden önce ölünce cenaze sinematiği: yalnız o durumda oynar, 12-14 saniye, Silas uzakta ve sonra taşın başında, ardından ölüm ekranı gelir, silinen kayıt geri dönmez |
 | `fair` | Sokakta panayır: her kasabada yer ve yarış yolu, tezgâhlar, çalışanlar, sakinler, turnuvalar, at yarışı (oyuncu uzaklaşsa da biniciler silinmez), gece kapanış, kayıt |
 | `reflex` | Refleksler: silah sesinde sırayla irkilme, yakından geçen mermide eğilme, vurulan yeri tutma ve topallama, çarpınca sendeleme, eller yukarı, patlamada savrulma, yangında yüzünü siper etme |
+| `boarding` | arabaya ve otomobile biniş, iniş: gövdenin içinden geçmeden basamağa yürüme, basamaklar, kapı, motorun çalışması, sürücünün ve yolcuların inişi |
 | `rider` | bineklerin üstünde: her yürüyüşte üzengide kalan ayaklar, tırısta kalkıp oturma, dörtnal ve fren oturuşu, dönüşte içe yatma, biniş ve iniş, dizginin gem halkasına uzanması, ürken at, dizgin şaklatma, otomobilde geri bakış, kürek çekişi, camdaki makinist |
 | `burning` | Yanan bina (3B): yanığın yayılması, sırayla patlayan camlar, yanan kapı, çöken çatı, kurtulan evin isi, telefondaki parça sayısı |
 | `townfire` | Yangın: her kasabada zincir yeri, kovayla söndürme ve kazanılan gönül, yanan evin iskeleyle yeniden yapımı, yangın sürerken kayıt, tutuşma koşulları |
@@ -1162,6 +1168,7 @@ js/bizcore.js   işletme çekirdeği: müşteri, satış, üretim, depo, sipari�
 js/bizfirm.js   şirket: çalışanlar, tanıtım ve bando, olaylar, soygun, piyasa ve panayır, sözleşmeler, kredi, vergi, sigorta, ad ve tabela
 js/streetfair.js sokakta panayır: yer seçimi, tezgâhlar, çalışanlar, at yarışı, turnuvalar
 js/reflex.js    refleksler: irkilme, eğilme, vurulma, sendeleme, sıçrama, yüzünü siper etme, titreme, topallama; atın ürkmesi
+js/boarding.js  arabaya ve otomobile biniş, iniş (oyuncu, sürücü, yolcu)
 js/rider.js     bineklerin üstünde duruş (3B): at, at arabası, otomobil, kayık, tren; biniş ve iniş, dizgin, üzengi
 js/burning.js   yanan binanın görünüşü: yayılan yanık, alev dilleri, duman, korlar, patlayan cam, çöken çatı, is
 js/townfire.js  yangın: tutuşma, kova zinciri, alev ve duman, oyuncunun kovası, yanan evin yeniden yapımı

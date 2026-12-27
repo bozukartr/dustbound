@@ -474,7 +474,7 @@ class Wagon extends Ent {
   get seat() {
     // otomobilde sürücü solda, ön koltukta
     if (this.motor) { const c = Math.cos(this.bang) * CAR_K, s = Math.sin(this.bang) * CAR_K; return { x: this.bx + c * 0.5 + s * 2.2, y: this.by + s * 0.5 - c * 2.2 }; }
-    return { x: this.bx + Math.cos(this.bang) * 8 * WAGON_K, y: this.by + Math.sin(this.bang) * 8 * WAGON_K };
+    const f = (this.stage && !this.cab ? 10.6 : 8) * WAGON_K; return { x: this.bx + Math.cos(this.bang) * f, y: this.by + Math.sin(this.bang) * f };   // posta arabasında sürücü kabinin önündeki yüksek yerde oturur
   }
   /* Oyuncunun ateşi: sürücü isabet alabilir, almazsa atları kamçılayıp kaçar */
   hurt(dmg, by, how) {
@@ -637,6 +637,13 @@ class Wagon extends Ent {
      direksiyon verir (updateRiding); NPC'nin otomobilinde ön noktanın gidişiyle gövdenin arasındaki açıdır (arka dingil
      sürüklendiği için bu tam direksiyon açısıdır); park etmiş, sürücüsüz otomobil tekerleğini bırakıldığı açıda tutar */
   motorFx(dt) {
+    // motor yeni çalıştı: birkaç kez öksürür, gövde sallanır, egzozdan koyu duman çıkar
+    const run = !!(this.rider && !G.player.mountAnim || this.driver && !this.driverEnt);
+    if (run && this._run === false) this.fireT = 0.9; this._run = run;
+    if (this.fireT > 0) {
+      const a = Math.ceil(this.fireT * 9); this.fireT -= dt; const b = Math.ceil(this.fireT * 9);
+      if (a !== b) { Phys.rock(this, b & 1 ? 1 : -1, 0.55 * Math.max(0.3, this.fireT)); if (b % 2 === 0) { const c = Math.cos(this.bang), s = Math.sin(this.bang), r = CAR_DIM.len / 2 + 1; G.parts.add('smoke', this.bx - c * r + s * 3 * CAR_K, this.by - s * r - c * 3 * CAR_K, -c * 14 + rnd(-4, 4), -s * 14 + rnd(-4, 4), 1.3 * CAR_K, 1.8, 'rgba(62,60,64,0.62)'); } }
+    }
     if (this.driver && !this.rider) this.steer = (this.steer || 0) + (clamp(angDiff(this.bang, this.ang), -0.5, 0.5) - (this.steer || 0)) * Math.min(1, dt * 8);
     if (this.spd > 4 && Math.random() < dt * (2 + this.spd * 0.04) && G.onScreen(this.x, this.y, 40)) {
       const c = Math.cos(this.bang), s = Math.sin(this.bang), r = CAR_DIM.len / 2 + 1;

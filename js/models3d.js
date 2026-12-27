@@ -1966,6 +1966,13 @@
       m.box(1.8, 15, 0, 6.8, 7.2, 5.2, w, { top: shade(w, -0.35) });
       m.set({ mat: MAT.GLASS }); for (const sd of [-1, 1]) m.box(1.8, 17, sd * 5.25, 3.2, 2.4, 0.1, C('#3a4a54'));
       m.set({ mat: MAT.SOLID }); m.box(1.8, 22.6, 0, 7.4, 0.6, 5.8, iron); m.box(10, 11, 0, 2, 1.5, 4.5, d);
+      // sürücünün ayak tahtası, oturağın sırtı ve yan kolları; kabin kapısı ve altında demir basamak
+      m.box(13.3, 9.0, 0, 1.5, 0.3, 4.4, d); m.quad([14.7, 9.0, -4.4], [14.7, 9.0, 4.4], [16.0, 11.0, 4.4], [16.0, 11.0, -4.4], d); m.quad([14.7, 9.0, 4.4], [14.7, 9.0, -4.4], [16.0, 11.0, -4.4], [16.0, 11.0, 4.4], d);
+      for (const sd of [-1, 1]) {
+        m.tube([8.8, 14.6, sd * 4.6], [11.6, 13.6, sd * 4.6], 0.2, 0.2, iron, { seg: 4 }); m.tube([11.6, 13.6, sd * 4.6], [11.8, 12.4, sd * 4.6], 0.2, 0.2, iron, { seg: 4, caps: false });
+        for (const dx of [-2.5, 2.5]) m.box(1.8 + dx, 14.2, sd * 5.24, 0.12, 5.6, 0.06, iron); m.box(3.7, 13.6, sd * 5.4, 0.45, 0.14, 0.16, C('#c8a050'));
+        m.box(1.8, 3.9, sd * 6.75, 1.7, 0.18, 0.95, iron); for (const dx of [-1.4, 1.4]) m.tube([1.8 + dx, 3.9, sd * 6.7], [1.8 + dx, 6.4, sd * 5.2], 0.16, 0.16, iron, { seg: 4, caps: false });
+      }
       // arka bagaj: kabinin ardında yük tablası, alçak arka tahta; tavan köşesinden tablaya inen deri kayışlar
       m.set({ mat: MAT.PLANKH });
       m.box((B.x0 + B.x1) / 2, B.y - 0.6, 0, (B.x1 - B.x0) / 2 + 0.3, 0.6, 5.4, d);
@@ -1999,6 +2006,13 @@
     m.set({ bone: 0 });
     if (!noPole) m.tube([12, 6, 0], [24, 5, 0], 0.5, 0.5, d, { seg: 4 });
     m.pop();
+  };
+  /* posta arabasının açılan kapısı: 0. kemik karanlık eşik, 1. kemik kanat (js/boarding.js) */
+  P3.stageDoor = (m, col, sd) => {
+    const w = C(col || '#7a5836'), d = shade(w, -0.3), b = C('#c8a050'), dark = C('#140f0c');
+    m.set({ mat: MAT.SOLID, wind: 0, flags: F.NOSHADOW, bone: 0 }); m.box(1.8, 14.3, sd * 5.32, 2.45, 5.5, 0.05, dark);
+    m.set({ mat: MAT.PLANKH, flags: 0, bone: 1 }); m.box(1.8, 11.4, sd * 5.45, 2.4, 2.7, 0.18, w); m.box(1.8, 19.4, sd * 5.45, 2.4, 0.5, 0.18, w); for (const dx of [-2.1, 2.1]) m.box(1.8 + dx, 16.5, sd * 5.45, 0.3, 2.5, 0.18, d);
+    m.set({ mat: MAT.GLASS }); m.box(1.8, 16.5, sd * 5.45, 1.85, 2.4, 0.08, C('#3a4a54')); m.set({ mat: MAT.SOLID }); m.box(0.0, 13.3, sd * 5.7, 0.4, 0.14, 0.16, b); m.set({ bone: 0 });
   };
   // devrilmiş yük arabası (js/roadevents.js): gövde uzun ekseni çevresinde yan yatmış, açık kasası döküldüğü yana (side)
   // bakar; bir çift tekerlek yerde, öbürü havada; çeki oku yere düşmüş
@@ -2286,12 +2300,16 @@
      tekerlekler ölçekli çerçevenin dışında gerçek yarıçapla (yuvarlak kalır). Ön dingil FA, arka RA (gövde ortasına göre) */
   P3.carAxles = [[9.2, 5.75], [-8.6, 5.5]];
   P3.carRadius = k => 3.6 * (1 + (k - 1) * 0.9);
-  P3.car = (m, col, open = true) => {
+  /* cut: açık duran ön kapının yanı (−1 sol, 1 sağ); kapı ayrı ağ olarak çizilir (P3.carDoor) */
+  P3.carDoorX = (K) => { const k = K / 1.75; return [6.7 * k, 1.1 * k]; };
+  P3.car = (m, col, open = true, cut = 0, only = 0) => {
     const K = typeof CAR_K !== 'undefined' ? CAR_K : 1, k = K / 1.75, WR = P3.carRadius(K);
     const FX = P3.carAxles[0][0] * K, FZ = P3.carAxles[0][1] * K, RX = P3.carAxles[1][0] * K, RZ = P3.carAxles[1][1] * K;
     const blk = C(col === '#16161a' || !col ? '#26272f' : col), dark = C('#17171b'), brass = C('#b98a35'), rub = C('#1a1816'), wood = C('#9a6231'), lea = C('#5a3420'), leaD = C('#40241a'), stripe = C('#c9a25a');
     const set = (mat, bone = 0, flags = 0) => m.set({ mat, bone, flags, wind: 0, param: 0 });
     const ring = (at, R, r, c, seg = 18, sides = 6) => { for (let i = 0; i < seg; i++) m.tube(at(i / seg * TAU, R), at((i + 1) / seg * TAU, R), r, r, c, { seg: sides, caps: false }); };
+    const [DX1, DX0] = P3.carDoorX(K), DR = only || cut;
+    if (!only) {
     // ahşap parmaklıklı ince tekerlekler (kemik 1-4: dönüş ve direksiyon), pirinç göbek kapağı
     let w = 0;
     for (const [ax, az] of [[FX, FZ], [RX, RZ]]) for (const sd of [-1, 1]) {
@@ -2328,6 +2346,7 @@
       set(MAT.METAL); m.box(-1.1 * k, 5.75, sd * 9.95 * k, 7.9 * k, 0.42, 0.14, brass);
       m.tube([6.4 * k, 5.8, sd * 8.4 * k], [7.6 * k, WR + 4.6, sd * 8.4 * k], 0.2, 0.2, brass, { seg: 4, caps: false });
     }
+    }
     // gövde: sağ yandan arkaya, soldan öne dolanan tek kabuk; ön kapıda alçalır, arka köşeler yuvarlak
     set(MAT.PAINT, 0, F.TWOSIDED);
     const X1 = 9.6 * k, X0 = -18.4 * k, HW = 6.5 * k, CR = 4.4 * k, side = X1 - X0 - CR;
@@ -2342,16 +2361,27 @@
     const topY = (x) => 14.4 + 2.5 * sm(3.2 * k, -1.8 * k, x) - 0.7 * sm(-3.4 * k, -6 * k, x) + 1.9 * sm(-10 * k, -15 * k, x);
     const NU = 40, rows = [[7.2, -0.55], [9.0, 0.05], [12.0, 0.32], [1, 0.1]];
     const shell = (u, j) => { const [x, z, nx, nz] = at(u), [yy, o] = rows[j], y = j === 3 ? topY(x) : Math.min(yy, topY(x) - 1); return [x + nx * o, y, z + nz * o]; };
+    // kapının kapladığı dilimler
+    const isDoor = (i) => { const q = at((i + 0.5) / NU); return DR && q[3] * DR > 0.9 && q[0] > DX0 && q[0] < DX1; };
     for (let i = 0; i < NU; i++) for (let j = 0; j < 3; j++) {
+      if (only ? !isDoor(i) : isDoor(i)) continue;
       const a = shell(i / NU, j), b = shell((i + 1) / NU, j), c = shell((i + 1) / NU, j + 1), d = shell(i / NU, j + 1), q = at((i + 0.5) / NU), n = V3.norm([q[2], j === 0 ? -0.35 : j === 2 ? 0.10 : 0, q[3]]);
       m.quad(a, b, c, d, blk, n);
     }
+    if (only) {   // kapı: dış yüzü kabuğun parçası, içi deri kaplı; üst kenar fitili, çizgisi ve kolu
+      let x0 = 1e9, x1 = -1e9; for (let i = 0; i < NU; i++) if (isDoor(i)) for (const u of [i, i + 1]) { const x = at(u / NU)[0]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+      const z = only * (HW - 0.25), y1 = topY((x0 + x1) / 2) - 0.2, cx = (x0 + x1) / 2, hw = (x1 - x0) / 2;
+      set(MAT.SOLID); m.box(cx, (7.6 + y1) / 2, z, hw - 0.1, (y1 - 7.6) / 2, 0.22, lea); m.box(cx, 10.4, z - only * 0.26, hw - 0.7, 1.3, 0.12, leaD);
+      for (let i = 0; i < NU; i++) if (isDoor(i)) m.tube(shell(i / NU, 3), shell((i + 1) / NU, 3), 0.42, 0.42, leaD, { seg: 5, caps: false });
+      m.box(cx, 12.6, only * (HW + 0.36), hw, 0.24, 0.05, stripe); set(MAT.METAL); m.box(x0 + 0.9 * k, 13.1, only * (HW + 0.62), 0.9, 0.2, 0.22, brass); set(MAT.SOLID);
+      return;
+    }
     // üst kenarda deri fitil, yan boyunca ince altın çizgi, kapı aralıkları ve pirinç kollar
-    set(MAT.SOLID); for (let i = 0; i < NU; i++) m.tube(shell(i / NU, 3), shell((i + 1) / NU, 3), 0.42, 0.42, leaD, { seg: 5, caps: false });
+    set(MAT.SOLID); for (let i = 0; i < NU; i++) if (!isDoor(i)) m.tube(shell(i / NU, 3), shell((i + 1) / NU, 3), 0.42, 0.42, leaD, { seg: 5, caps: false });
     for (const sd of [-1, 1]) {
-      for (let i = 0; i < 9; i++) { const x0 = X1 - 1 - i * 2.75 * k, x1 = x0 - 2.75 * k; m.box((x0 + x1) / 2, 12.6, sd * (HW + 0.36), (x0 - x1) / 2 + 0.05, 0.24, 0.05, stripe); }
+      for (let i = 0; i < 9; i++) { const x0 = X1 - 1 - i * 2.75 * k, x1 = x0 - 2.75 * k; if (sd === cut && (x0 + x1) / 2 > DX0 && (x0 + x1) / 2 < DX1) continue; m.box((x0 + x1) / 2, 12.6, sd * (HW + 0.36), (x0 - x1) / 2 + 0.05, 0.24, 0.05, stripe); }
       for (const dx of [6.6, 1.2, -5.6, -11.2]) m.box(dx * k, 11.3, sd * (HW + 0.30), 0.13, 3.2, 0.10, dark);
-      set(MAT.METAL); for (const dx of [2.0, -6.4]) m.box(dx * k, 13.1, sd * (HW + 0.62), 0.9, 0.2, 0.22, brass); set(MAT.SOLID);
+      set(MAT.METAL); for (const dx of [2.0, -6.4]) if (!(sd === cut && dx > 0)) m.box(dx * k, 13.1, sd * (HW + 0.62), 0.9, 0.2, 0.22, brass); set(MAT.SOLID);
     }
     // kaput: radyatöre doğru daralan beş yüzlü kapak, yanlarında havalandırma yarıkları, pirinç menteşe
     const HX0 = 9.9 * k, HX1 = 18.0 * k, prof = (t, q) => { const wd = 4.5 - 1.2 * t, ht = 15.6 - 0.7 * t; return [[wd, 8.2], [wd, ht - 1.9], [wd * 0.55, ht - 0.25], [0, ht], [-wd * 0.55, ht - 0.25], [-wd, ht - 1.9], [-wd, 8.2]][q]; };
@@ -2424,6 +2454,7 @@
     m.box(-19.6 * k, 8.4, 3.4, 0.15, 0.95, 1.9, C('#d8d0b8')); set(MAT.METAL); m.tube([-19.0 * k, 9.6, -5.2 * k], [-20.0 * k, 9.6, -5.2 * k], 0.85, 0.8, brass, { seg: 8 });
     set(MAT.EMIT, 0, F.NOSHADOW); m.box(-20.1 * k, 9.6, -5.2 * k, 0.1, 0.5, 0.5, C('#b8402a')); set(MAT.SOLID);
   };
+  P3.carDoor = (m, col, side) => P3.car(m, col, true, 0, side);
   /* otomobilin sabit noktaları (yerel birim; view3d.js ışık, cam, direksiyon ve ellerin yeri için kullanır) */
   P3.carLamp = (K) => [18.9 * K / 1.75, 12.4, 5.5];
   P3.carGlass = (K) => { const k = K / 1.75; return { x0: 9.9 * k, y0: 15.4, x1: 8.7 * k, y1: 24.2, hw: 6.2 * k }; };

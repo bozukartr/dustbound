@@ -1282,8 +1282,8 @@
         const mount = c.e === P ? P.riding || P.mountAnim?.h : c.e;
         const veh = mount && mount.kind === 'wagon';
         const hop = c.e && (c.e.mountAnim || c.e.hop);
-        const mounting = hop && !(hop.h && hop.h.kind === 'wagon');
-        const saddle = !veh && (st.riding || mounting) && K.saddles.get(mount);
+        const mounting = hop && !(hop.wk > 0), wag = mounting && hop.h && hop.h.kind === 'wagon' ? hop.h : null;   // wag: arabaya ya da otomobile biniyor, iniyor
+        const saddle = !veh && !wag && (st.riding || mounting) && K.saddles.get(mount);
         // ayağı yere değmeyen (yüzen) kişi diz çökmez, eğilmez: yıkanma ve su içme yüzerken yapılır (dunk)
         const wdep = !st.riding && !mounting && !st.lying && !st.dead && st.sit === undefined && !fh && !(c.e === P && boat?.aboard) ? W.waterDepth(wx, wy) / scl : 0;
         let dunk = null;
@@ -1308,6 +1308,18 @@
           pose = POSE.lie(); lie = true;
           if (st.sleep !== undefined) pose.t = { 2: [0.19 * st.sleep, 0, 0] };
           if (st.writhe) POSE.writhe(pose, t, ph, st.writhe);
+        } else if (wag) {
+          // basamaklara basarak çıkar ya da iner (js/boarding.js)
+          const kind = hop.cab ? 'cabin' : Board.kindOf(wag), car = kind === 'car', rig = car ? carRig(K, wag) : wagonRig(K, wag), u = clamp(hop.t / hop.dur, 0, 1), k = hop.on ? u : 1 - u;
+          const gx = c.e === P ? (hop.on ? hop.fx : hop.tx) : hop.on ? hop.sx : c.e.x, gy = c.e === P ? (hop.on ? hop.fy : hop.ty) : hop.on ? hop.sy : c.e.y;
+          const from = M4.xform(M4.invert(rig.body), [gx - sc.OX, W.groundZ(gx, gy) - Math.min(8, W.waterDepth(gx, gy)), gy - sc.OZ]);
+          let seat, sitP, end;
+          if (car) { const [sx, sy, sz] = P3.carSeat(CAR_K), SW = P3.carWheel(CAR_K), rim = (a) => V3.add(SW.c, V3.add(V3.mul(SW.u, Math.cos(a) * SW.R), V3.mul(SW.v, Math.sin(a) * SW.R))); seat = [sx, sy, -sz]; sitP = POSE.drive(t, ph); end = { left: rim(-1.15), right: rim(1.15) }; }
+          else if (hop.cab) { seat = from; sitP = { t: { 1: [0, 0, 0] } }; }
+          else { const S0 = wag.seat, dx = S0.x - wag.bx, dz = S0.y - wag.by, ca = Math.cos(wag.bang), sa = Math.sin(wag.bang); seat = [dx * ca + dz * sa, (wag.stage ? 8.6 : 6.7) * WAGON_K + 4, dz * ca - dx * sa]; sitP = POSE.coach(t, ph, 0); end = { left: [seat[0] + 5.1, seat[1] + 9.3, seat[2] - 1.5], right: [seat[0] + 5.1, seat[1] + 9.0, seat[2] + 1.5] }; }
+          const q = Board.pose(t, ph, k, kind, hop.side || (from[2] >= 0 ? 1 : -1), from, seat, sitP, end);
+          pose = q.p; seatRoot = M4.mul(M4.mul(rig.body, M4.translate(q.at[0], q.at[1], q.at[2])), M4.rotY(-q.yaw)); ang = wag.bang + q.yaw;
+          hold = Object.assign(q.hold, { frame: rig.body, fix: 1, kl: q.hold.wl, kr: q.hold.wr, reins: !car && !hop.cab && k > 0.93 ? wag : null, wave: 0 });
         } else if (mounting && saddle) {
           // ayak üzengide, iki el eyer kaşında; bacak sağrının üstünden geçer (js/rider.js mount)
           const u = clamp(hop.t / hop.dur, 0, 1), k = hop.on ? u : 1 - u, face = saddle.ang;
@@ -1543,7 +1555,7 @@
         const two = (lift > 0.03 && P.W.kind === 'long') || (held && !gun && held !== 'knife') || activity || st.swing || st.reload || st.rope != null;
         if (hold && !lie) {
           const right = gun || lift > 0.03 || st.aim || lampMount === 'right' || held, left = lampMount === 'left' || two;
-          hold.wr = right || two ? 0 : 1; hold.wl = left ? 0 : 1;
+          hold.wr = right || two ? 0 : hold.fix ? hold.kr : 1; hold.wl = left ? 0 : hold.fix ? hold.kl : 1;
           if (rfx && hold.horse && hold.wr && c.e !== P) hold.wr = 1 - Reflex.loose(c.e);   // vurulan, irkilen atlının sağ eli dizginden kopar
           if (hold.horse && !hold.wl && hold.wr) { hold.two = 1; hold.right = [hold.left[0], hold.left[1], -hold.left[2]]; }   // sol eli doluysa dizgin sağda
           if (hold.wl || hold.wr) { D3.contactHands(pose, B, hold.frame, 1, null, hold); skelPose(LIVE_SK, pose, root, B); }
@@ -1676,7 +1688,8 @@
         if (!a.dead && (a.state === 'lassoed' || a.state === 'tied' || a.ropeCut > g.t) && d.shape !== 'snake') ropeBound(K, a, 'a', d, false, B, sc, g);
       } else if (c.k === 'car') {
         const open = carOpen(c.e);
-        const mesh = meshFor('car|' + c.col + (open ? '|o' : ''), () => { const m = new Mesh(24000); P3.car(m, c.col, open); return m; }, c.e.rider !== P);
+        const bd = Board.on(c.e), dk = bd ? Board.doorK(bd.k) : 0, cut = dk > 0.004 ? bd.s : 0;   // binen, inen kapıyı açtı mı (js/boarding.js)
+        const mesh = meshFor('car|' + c.col + (open ? '|o' : '') + (cut ? '|k' + cut : ''), () => { const m = new Mesh(24000); P3.car(m, c.col, open, cut); return m; }, c.e.rider !== P && !cut);
         const rig = carRig(K, c.e);
         if (!mesh) continue;
         const B = bones(), steer = rig.steer, SW = P3.carWheel(CAR_K);
@@ -1688,6 +1701,10 @@
         M4.mul(rig.body, axisRot(SW.c, SW.u, SW.v, steer * WHEEL_TURN), B.subarray(80, 96));
         next();
         out.push({ mesh, bones: B });
+        if (cut) {   // kapı ön menteşesinde döner
+          const D = bones(), hx = P3.carDoorX(CAR_K)[0], hz = cut * 6.6 * CAR_K / 1.75; D.set(M4.mul(rig.body, M4.mul(M4.translate(hx, 0, hz), M4.mul(M4.rotY(cut * dk * Board.DOOR.ang), M4.translate(-hx, 0, -hz)))), 0); next();
+          out.push({ mesh: meshFor('cardoor|' + c.col + cut, () => { const m = new Mesh(2000); P3.carDoor(m, c.col, cut); return m; }), bones: D });
+        }
         // ön cam: saydam iki kanat (tanecik geçişinde, sahnenin üstüne)
         const W2 = P3.carGlass(CAR_K), up = M4.xdir(rig.body, [(W2.x1 - W2.x0) / 4, (W2.y1 - W2.y0) / 4, 0]), sd = M4.xdir(rig.body, [0, 0, 1]);
         for (const f of [0.25, 0.75]) S.glass.push({ c: M4.xform(rig.body, [W2.x0 + (W2.x1 - W2.x0) * f, W2.y0 + (W2.y1 - W2.y0) * f, 0]), up, sd, hw: W2.hw, ph: c.x * 0.012 + c.y * 0.009 + ang * 0.7 });
@@ -1719,6 +1736,12 @@
         }
         next();
         out.push({ mesh, bones: B });
+        const fd = c.stage && Board.fare(c.e);
+        if (fd) {   // kabinin kapısı açık: karanlık eşik ve menteşesinde dönen kanat
+          const D = bones(), hx = Board.CAB.x + Board.CAB.w, hz = fd.s * 5.3, bd = M4.mul(rig.body, sc3); D.set(bd, 0);
+          D.set(M4.mul(bd, M4.mul(M4.translate(hx, 0, hz), M4.mul(M4.rotY(fd.s * fd.k * 1.75), M4.translate(-hx, 0, -hz)))), 16); next();
+          out.push({ mesh: meshFor('stagedoor|' + c.col + fd.s, () => { const m = new Mesh(400); P3.stageDoor(m, c.col, fd.s); return m; }), bones: D });
+        }
       }
     }
     seal();

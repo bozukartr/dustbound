@@ -382,7 +382,7 @@ const Juice = {
      (koruma, Sully) binerken arkadan tırısla gelir, inince öne doğru uzaklaşıp gözden kaybolur. Bu sürede yapay zekâ bekler. */
   HOP_T: 0.72,
   hop(e, on, o) {
-    e.hop = { on, t: 0, dur: o.dur || this.HOP_T, sx: o.sx, sy: o.sy, hx: o.hx, hy: o.hy, ha: o.ha === undefined ? e.ang : o.ha, fa: e.ang, ghost: !!o.ghost };
+    e.hop = { on, t: 0, dur: o.dur || this.HOP_T, sx: o.sx, sy: o.sy, hx: o.hx, hy: o.hy, ha: o.ha === undefined ? e.ang : o.ha, fa: e.ang, ghost: !!o.ghost, h: o.h || null, side: o.side || 1, then: o.then || null, cab: !!o.cab }; if (o.t) e.hop.t = o.t; if (o.h) { if (o.cab) (o.h.fare = o.h.fare || []).push(e); else o.h.boarder = e; }
     e.mv = 0; e.path = null; e.kb = null;
     if (o.ghost && o.look) this.ghostHorse(o.look, o.hx, o.hy, e.hop.ha, on, e.hop.dur);
     if (dist2(o.hx, o.hy, G.player.x, G.player.y) < 300 * 300) Audio_.step(0.2, true);
@@ -399,7 +399,8 @@ const Juice = {
   hopTick(e, dt) {
     const H = e.hop;
     e.mv = 0; e.kb = null; e.phase = (e.phase || 0) + dt * 10;
-    if ((H.t += dt) >= H.dur) { e.hop = null; if (H.on) { e.ang = H.ha; e.hAng = H.ha; } }
+    if (H.h) boardSounds(H, Math.min(1, H.t / H.dur));   // arabaya biniyor ya da iniyor (js/boarding.js)
+    if ((H.t += dt) >= H.dur) { e.hop = null; if (H.h && H.h.boarder === e) H.h.boarder = null; if (H.on) { e.ang = H.ha; e.hAng = H.ha; } else if (H.h) e.ang = H.ha + (H.cab ? 1 : -1) * H.side * Math.PI / 2; if (H.then) H.then(e); }
   },
   /* Klasik çizici: binerken bekleyen at (ghost değilse), gölge ve sıçrayan kişi */
   hopDraw(ctx, e) {

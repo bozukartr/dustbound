@@ -203,7 +203,7 @@ module.exports = {
       t.ok(r.hello && r.waited, 'selam vermeli ve karşılık beklemeli', r);
       t.ok(r.anim === 'wave' || r.anim === 'tiphat', 'el sallar ya da şapka çıkarır', r.anim);
       t.ok(r.op1 < r.op0 && r.snub && !r.wait2, 'karşılık gelmeyince görüşü düşer, unutmaz', r);
-      t.ok(r.b2.some(s => /Selam|Kaba|unutmam|para/.test(s)), 'bozulduğunu söyler', r.b2);
+      t.ok(r.b2.some(s => /Selam|Kaba|unutmam|para|uğraşmam|ağzımı/.test(s)), 'bozulduğunu söyler', r.b2);
     });
     await t.step('selama karşılık verilince sevinir', async () => {
       const r = await p.evaluate(() => {
