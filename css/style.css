@@ -433,7 +433,7 @@ body.modal-open #modals { background: radial-gradient(ellipse at 50% 45%, rgba(1
 .panel.building .p-title { font-size: 27px; letter-spacing: 2.5px; }
 .panel.building .p-list { padding-bottom: 12px; }
 .panel.context { top: auto; bottom: 90px; transform: translateX(-50%); width: min(380px, 90vw); }
-.p-head { position: relative; padding: 20px 28px 16px; }
+.p-head { position: relative; flex: none; padding: 20px 28px 16px; }
 /* başlık altı süs çizgisi: ortada pirinç baklava */
 .p-head::after { content: ''; position: absolute; left: 22px; right: 22px; bottom: -6px; height: 12px; pointer-events: none;
   background: var(--rule) center / 64px 12px no-repeat,

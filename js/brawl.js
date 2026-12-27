@@ -84,6 +84,7 @@ const BrawlSystems = {
   /* Kavganın sonu: NPC yeniliyor (teslim) */
   brawlYield(e) {
     const B = e.brawl;
+    if (e.gduel) setTimeout(() => this.gangDuelEnd(e, true), 0);   // reislik kavgası (js/gang.js)
     if (B) B.yielded = true;
     e.state = 'glare'; e.t = 6; e.mv = 0;
     e.say(sayPick([Tr('Tamam, tamam! Yeter!'), Tr('Pes ediyorum, yeter!'), Tr('Kazandın... Bırak artık.')]), 2.5);
@@ -92,6 +93,7 @@ const BrawlSystems = {
   /* Kavganın sonu: NPC oyuncuyu yere serdi (yumruk kavgasında ölüm yok) */
   brawlWin(e) {
     const B = e.brawl;
+    if (e.gduel) setTimeout(() => this.gangDuelEnd(e, false), 0);
     if (B) B.won = true;
     this.qEvent('brawlLost', e);
     e.state = 'glare'; e.t = 5; e.mv = 0;

@@ -6,7 +6,8 @@
    ========================================================== */
 const MailUI = {
   /* patronun yüzü (küçük resim, bir kez çizilir) */
-  magFace(id) { const F = this._mf || (this._mf = {}); if (F[id]) return F[id]; try { const c = makeCanvas(132, 158); Spr.portrait(c.getContext('2d'), 132, 158, G.magLook(id), MAGNATES[id].tr === 'old' ? 68 : 48); return (F[id] = c.toDataURL()); } catch (e) { return ''; } },
+  magFace(id) { const F = this._mf || (this._mf = {}), h = G.magHeir(id), k = id + (h ? h.n : ''); return F[k] || (F[k] = this.facePic(G.magLook(id), h ? 34 : MAGNATES[id].tr === 'old' ? 68 : 48)); },
+  facePic(look, age) { try { const c = makeCanvas(132, 158); Spr.portrait(c.getContext('2d'), 132, 158, look, age); return c.toDataURL(); } catch (e) { return ''; } },
   magTrait(id) { return { proud: Tr('Gururlu'), cold: Tr('Hesapçı'), warm: Tr('Babacan'), sly: Tr('Kurnaz'), hot: Tr('Çabuk parlar'), old: Tr('Eski toprak') }[MAGNATES[id].tr]; },
   magCard(id) {
     const s = G.magS(id), m = MAGNATES[id], L = [G.truceOn(id) ? Tr('ateşkes') : '', G.pactOn(G.secKey(id)) ? Tr('fiyat anlaşması') : ''].filter(Boolean);

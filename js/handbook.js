@@ -248,6 +248,13 @@ const Handbook = {
         Tr`Patronlar kendi kasabalarında öğlen ve akşam bir masada oturur. Biri öldürülürse avukatı ${SUC.EST} gün boyunca şirketini satar; alırsan bütün sahaları ya da dükkânları senin olur. Almazsan başına varisi geçer. Şirketi çabuk alan, şüpheyi de alır: dedektif gelir, masaya çağrılmazsın.`,
         Tr('Hediye yolla: herkesin sevdiği başka bir şey var. Kiminle aranın iyi olduğu, kapını kimin yakacağını da belirler.'),
       ]) },
+      { id: 'gang', ic: 'skull', t: Tr('Çeteler'), b: () => li([
+        Tr`Haritadaki her haydut kampı bir çetedir. Saloonda haber yollarsan ${GANG.INV} gün boyunca kampına girebilirsin; silahını çekme.`,
+        Tr('Reis önce bir iş ister. Bitirince üye olursun; iş yaptıkça sözün geçer, yanına adam verirler, sonunda reisliği isteyebilirsin: silahsız, yumrukla.'),
+        Tr`Kendi çeteni kurulu kampında kurarsın (${fmtMoney(GANG.FOUND)}). Adam saloonlardan, bağladığın haydutlardan ve mektupla gelir. En çok ${GANG.WITH} kişi yanında gezer, ötekiler kampta yaşar ya da işe yollanır.`,
+        Tr('Kasadan yemek yenir, pay bölünür. Aç kalan ya da payını beğenmeyen gider, kimi şerife gider. Adınız çok duyulursa kampı basarlar.'),
+        Tr('Üyesi olduğun çeteyi şerife ihbar edebilirsin. Kaçanlar bunu unutmaz.'),
+      ]) },
       { id: 'influence', ic: 'cash', t: Tr('Nüfuz, Rüşvet ve Korumalar'), b: () => li([
         Tr`<b>Nüfuz</b> (0–100) servetinden (en çok 60), onurundan (−25…+25) ve varlıklarından (pazar hakimiyeti, banka, malikane, kulüp) gelir; işletmelerinin, bankanın ve malikanenin olduğu kasabada daha yüksektir. Basamaklar: ${INF_LV.map(L => `${L.n} (${L.min})`).join(', ')}.`,
         Tr`Başındaki ödülün dosyası, en ağır suçuna göre rüşvetle kapanır: hafif suç için ${INF_LV[1].n}, orta suç için ${INF_LV[2].n}, soygun için ${INF_LV[3].n}, cinayet için ${INF_LV[4].n} olmalısın. <b>Kanun adamı öldürmenin pazarlığı olmaz.</b> Tutuklamaya gelen kanun adamına, şerifin masasında ya da tutuklanınca teklif edersin; bedel resmî cezadan ucuzdur ve nüfuzun arttıkça düşer, ama onurun düşer ve kasabada söylenti birikir.`,

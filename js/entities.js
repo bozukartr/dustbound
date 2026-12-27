@@ -1869,6 +1869,7 @@ class NPC extends Ent {
       // yumruk kavgası: kasabalıya yumruk hemen suç sayılmaz, karakterine göre karşılık verir (brawl.js)
       const fair = (how === 'fist' && G.brawlHit(this)) || (this.fistOK && how === 'melee' && this.state === 'fightFist');
       if (this.role === 'hunter') G.hunterFight();   // ödül avcısını vurmak suç değildir
+      if (this.gc !== undefined && !this.hostile && !this.gduel) G.gangTurn(this);   // dost çeteye el kaldırdın
       else if (!this.hostile && this.role !== 'bandit' && !fair && !G.outlawed(this)) {
         // yumrukla ya da dipçikle bayıltmak da saldırıdır: bayılan ölmez (cinayet yazılmaz), vuruş da suçsuz kalmasın
         if ((this.hp > 0 || how === 'fist' || how === 'melee') && !this.assaulted) { this.assaulted = true; G.crime(this.isLaw ? 'assaultLaw' : 'assault', this.x, this.y, this); }
@@ -2016,6 +2017,7 @@ class NPC extends Ent {
     if (this.feud && G.feudNpc(this, dt, pd)) return;   // soygun, kurban, savunma (js/npcfeud.js)
     if (this.post && G.postNpc(this, dt, pd)) return;   // asker, gardiyan, mahkûm (js/compound.js)
     if (this.nc && G.ncNpc(this, dt, pd)) return;   // suç işleyen, gören, kovalayan (js/npccrime.js)
+    if (this.gc !== undefined && G.gangNpc(this, dt, pd)) return;   // çetenin kampında yaşayan (js/gang.js)
     if (this.wl && G.wlNpc(this, dt, pd)) return;   // kendi kararıyla bir işin peşinde (js/npcdaily.js)
     if (this.evAI && G.eventAI(this, dt, pd)) return;   // yol olaylarının kişileri: kaçıranların atlıları (js/roadevents.js)
     // aranırken kanun adamı seni ancak görür ya da duyarsa düşman olur: ışık, bakış yönü, duruş ve örtü (js/npcsense.js)

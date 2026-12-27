@@ -90,7 +90,7 @@ const GameSystems = {
     let inc = 0;
     for (const id of this.props) { const P = PROPERTIES.find(p => p.id === id); if (P && P.income) inc += P.income; }
     if (inc > 0) { inc *= this.hasPerk('tycoon') ? 1.5 : 1; this.bank += inc; UI.feed(Tr`🏠 Mülk geliri bankaya yatırıldı: ${fmtMoney(inc)}`); this.stats.earned += inc; }
-    this.bizDaily(d); this.bizBuildTick(); this.tycoonDaily(d); this.haulDaily(); this.homeDaily(); this.hsaleDaily(); this.estateDaily(); this.infDaily(d); this.guardDaily(); this.mailDaily();
+    this.bizDaily(d); this.bizBuildTick(); this.tycoonDaily(d); this.haulDaily(); this.homeDaily(); this.hsaleDaily(); this.estateDaily(); this.infDaily(d); this.guardDaily(); this.gangDaily(); this.mailDaily();
     this.bounties = null; // ilanlar yenilenir
     const L = this.player.look;
     if (L.sex === 'm' && L.beard > 0) { L.beardLen = Math.min(1, (L.beardLen || 0.3) + 0.08); this.player._lk = null; }
@@ -529,6 +529,7 @@ const GameSystems = {
 
   /* ================= KANUN ================= */
   crime(type, x, y, victim, opts = {}) {
+    if (this.gang) this.gangCrime(type, x, y);   // çetenin işi (js/gang.js)
     if (type === 'robbery' || type === 'storerob' || type === 'storeNight' || type === 'bankrob') this.townNote(x, y, 'robbery');   // dilden dile (js/gossip.js)
     const C = {
       murder: [30, 2, -12, Tr('Cinayet')], murderLaw: [50, 2, -15, Tr('Kanun adamı öldürme')], arson: [20, 2, -8, Tr('Kundakçılık')], sabotage: [24, 2, -6, Tr('Sabotaj')], assault: [3, 1, -3, Tr('Saldırı')], assaultLaw: [6, 1, -4, Tr('Kanun adamına saldırı')],
@@ -1564,6 +1565,7 @@ const GameSystems = {
     this.qEvent('kill', a);
   },
   onNpcKill(n, how) {
+    if (n.gc !== undefined) this.gangKill(n);   // çete üyesi (js/gang.js)
     if (n.patron) this.magDied(n);   // rakip patron (js/parley.js)
     if (n.guard) { this.guardDied(n.guard, true); this.addHonor(-3); return; }   // kendi korumanı öldürdün (js/guards.js)
     this.stat('kills', 1);
@@ -2010,18 +2012,19 @@ const GameSystems = {
         const cleared = this.campCleared[p.pid];
         if (d < 600 && !p.spawned && !(cleared !== undefined && this.day - cleared < 3)) {
           p.spawned = true;
-          const n = rndi(3, 5);
+          const n = rndi(3, 5), gl = [];
           for (let k = 0; k < n; k++) {
             const pos = this.findSpawnPos(p.x, p.y, 20, 70);
             if (!pos) continue;
             const b = new NPC(pos[0], pos[1], 'bandit', { hostile: true, home: { x: p.x, y: p.y, r: 60 }, money: rnd(3, 15) });
-            b.poi = p.pid; b.camp = p.pid; this.addEnt(b);
+            b.poi = p.pid; b.camp = p.pid; this.addEnt(b); gl.push(b);
           }
+          this.gangSpawnCamp(p, gl);   // reisi, dost çeteyse tavrı (js/gang.js)
         } else if (p.spawned && d > 1100) { p.spawned = false; for (const e of ents) if (e.poi === p.pid && !e.dead && !mine(e)) e.remove = true; }
         if (p.spawned && !cleared) {
           const alive = ents.some(e => e.camp === p.pid && !e.dead && !e.remove && !e.bound);
           if (!alive && ents.some(e => e.camp === p.pid)) {
-            this.campCleared[p.pid] = this.day; UI.toast(Tr('Kamp Temizlendi'), p.n, 'bounty'); this.addHonor(4); this.devNote(p.x, p.y, 'camp', DEV_CAMP_R);
+            this.gangCampOut(p.pid); this.campCleared[p.pid] = this.day; UI.toast(Tr('Kamp Temizlendi'), p.n, 'bounty'); this.addHonor(4); this.devNote(p.x, p.y, 'camp', DEV_CAMP_R);
             for (const e of ents) if (e.camp === p.pid) e.camp = -1;
             if (this.campTakeable(p)) UI.feed(Tr`${p.n}: kamp boşaldı. Ateşin başında toplayabilir ya da sahiplenebilirsin.`);
           }
@@ -2627,6 +2630,7 @@ const GameSystems = {
       const b = this.insideB;
       return { x: P.x, y: P.y, label: b.name, urgent: true, actions: [{ n: Tr('Dışarı Çık'), fn: () => this.leaveShop(b) }] };
     }
+    if (this.gang) this.gangScan(add);   // çete işleri, reisi olduğun kamp (js/gang.js)
     if (this._out) this.outScan(add);   // kendi kasabasında oturan patron (js/succession.js)
     if (this.meet) this.meetScan(add);   // toplantı masası (js/parley.js)
     if (this._mayS) this.mayScan(add);   // seçim kürsüsü (js/mayor.js)
@@ -2673,7 +2677,7 @@ const GameSystems = {
       }
       // kamp ateşindeki yabancının kampı (js/roadevents.js)
       if (e.kind === 'camp' && e.stranger) { const acts = this.cfActs(e.stranger); if (acts.length) add(e.x, e.y, Tr('Yolcunun Kampı'), acts, 3); continue; }
-      if (e.kind === 'camp') { add(e.x, e.y, Tr('Kamp'), [{ n: Tr('Kamp Menüsü'), fn: () => UI.openCamp() }, { n: Tr('Kampı Topla'), hold: 1.2, kneel: 'work', fn: () => this.packCamp() }], 4); continue; }
+      if (e.kind === 'camp') { add(e.x, e.y, Tr('Kamp'), [{ n: Tr('Kamp Menüsü'), fn: () => UI.openCamp() }, { n: Tr('Kampı Topla'), hold: 1.2, kneel: 'work', fn: () => this.packCamp() }, ...(this.gang.mem || e.hideout ? [] : [this.gang.own ? { n: Tr('Çeteyi Yönet'), fn: () => UI.openGang() } : { n: Tr('Çete Kur'), fn: () => UI.openGangFound() }])], 4); continue; }
       // efsanenin izi: incelenince arama çemberi daralır (js/legends.js)
       if (e.kind === 'prop' && e.lgClue) { add(e.x, e.y, e.label, [{ n: Tr('İzi İncele'), hold: 0.8, kneel: 'look', fn: () => this.legendClue(e) }], 1); continue; }
       // devrilmiş yük arabası (js/roadevents.js)
@@ -2941,6 +2945,7 @@ const GameSystems = {
     const fr = this.fairActs(e); if (fr) return fr;   // panayırın çalışanları (js/streetfair.js)
     if (e.mourning) return [{ n:Tr('Başsağlığı Dile'), mt:1, fn:() => e.say(Tr('Sağ ol. Biraz yalnız kalacağım.'),3) }];
     if (e.guard) return this.guardActions(e);
+    if (e.gc !== undefined) { const a = this.gangActs(e); if (a) return a; }   // çete üyesi, reis (js/gang.js)
     if (e.servant) return this.servantActions(e);
     if (e.heirNpc) return this.heirActions(e);   // Ashcombe yadigârlarının koleksiyoncusu (js/heirlooms.js)
     if (e.role === 'hunter') return this.hunterActions(e);
@@ -3639,7 +3644,7 @@ const GameSystems = {
   },
   loseCamp() {
     const C = this.camp;
-    if (!C) return;
+    if (!C || this.gang.own && this.gang.own.g === null && this.gang.own.crew.some(m => m.st === 'camp')) return;   // adamların kampı tutuyor
     C.remove = true; this.camp = null;
     const p = this.addDynCamp(null, C.x, C.y);
     UI.toast(Tr('Kampın Ele Geçirildi'), Tr('Kampına haydutlar yerleşti. Haritada işaretli.'), 'bounty');

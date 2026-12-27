@@ -2271,6 +2271,7 @@ const UI = {
         <div class="jr-row">${Tr`<b>Nakit:</b> ${fmtMoney(P.money)} &nbsp; <b>Banka:</b> ${fmtMoney(G.bank)}`}</div>
         <div class="jr-row">${Tr`<b>Başındaki Ödül:</b> ${fmtMoney(G.law.bounty)}`}${G.law.bounty > 0 ? ` <span class="dim">(${Tr`dosya: ${CRIME_CLS_N[Math.min(4, G.recClass())]}`})</span>` : ''}</div>
         ${this.heatRow()}
+        ${G.gang && (G.gang.own || G.gang.mem) ? `<div class="jr-row">${Tr`<b>Çete:</b> ${escapeHtml(G.gang.own ? G.gang.own.n : G.gangN(G.gang.mem.g))} (${G.gang.own ? Tr('Reis') : G.gangRankN(G.gangRank())})`}</div>` : ''}
         ${G.guards.length ? `<div class="jr-row">${Tr`<b>Korumalar:</b> ${G.guards.map(g => `${escapeHtml(g.name)} (${GUARD_TRAITS[g.trait].n})`).join(', ')}`}</div>` : ''}
         <div class="jr-row">${Tr`<b>At:</b> ${G.horse ? Tr`${G.horse.name} (${G.horse.def.n}) — Bağ ${G.horse.bondLv}/4` : Tr('Yok')}`}</div>
         <div class="jr-row">${Tr`<b>Mülkler:</b> ${G.props.length ? G.props.map(id => PROPERTIES.find(p => p.id === id).n).join(', ') : Tr('Yok')}`}</div>
@@ -3034,7 +3035,7 @@ const UI = {
         break;
       }
       // tanınmış birine iş arayan silahşorlar görünür; tutmak için nüfuzlu olmak gerekir (js/guards.js)
-      case 'guards': if (G.guards.length || G.infLv(G.influence()) >= 1) it.push({ icon: '🛡', label: Tr('Koruma Tut'), right: G.guardMax() ? `${G.guards.length}/${G.guardMax()}` : '', fn: () => this.openGuards(b) }); break;
+      case 'guards': if (G.guards.length || G.infLv(G.influence()) >= 1) it.push({ icon: '🛡', label: Tr('Koruma Tut'), right: G.guardMax() ? `${G.guards.length}/${G.guardMax()}` : '', fn: () => this.openGuards(b) }); it.push(...this.gangSaloon(b)); break;
       case 'rob': if (!G.bizOf(b)) it.push({ icon: '🔫', label: Tr('Dükkanı Soy'), cls: 'danger', fn: () => this.robStore(b) }); break;
       case 'mail': it.push(...this.postItems(b)); break;   // js/mailui.js
       case 'news': it.push({ icon: '📰', label: Tr('Gazete Oku'), right: fmtMoney(0.1), fn: () => this.readNews() }); break;
@@ -3055,6 +3056,7 @@ const UI = {
         it.push({ icon: '🛁', label: Tr('Sıcak Banyo'), right: fmtMoney(SVC.bath), fn: () => { if (G.spend(SVC.bath)) { this.closeAll(); Juice.act(P, 'rinse'); P.clean = 100; P.warmBuff = 60; this.feed(Tr('🛁 Tertemiz oldun. Kokun bile değişti.')); G.advanceClock(30); } } }); break;
       case 'heal': { const c = SVC.heal * (G.hasPerk('saint') ? 0.5 : 1) * G.taleHeal(); it.push({ icon: '✚', label: Tr('Tedavi Ol (Sağlık, hastalık, zehir)'), right: fmtMoney(c), fn: () => { if (G.taleCover(c) || G.spend(c)) { P.hp = P.maxHp; P.sick = 0; P.poison = 0; this.feed(Tr('✚ Doktor seni muayene edip tedavi etti.')); G.advanceClock(30); } } }); break; }
       case 'bounty':
+        it.push(...this.gangSheriff());   // çeteni ele ver (js/gang.js)
         if (G.deedAt(b)) it.push({ icon: '📜', label: Tr('Tapu İşleri'), right: '', fn: () => this.openDeeds(b) });   // tapu dairesi olmayan kasabada şerif bakar
         // aranırken masada teslim olunur (ceza ya da hapis); aranmıyorsan başındaki ödül doğrudan ödenir
         if (G.law.level > 0 && G.suspect()) it.push({ icon: '⚖', label: Tr('Teslim Ol'), right: fmtMoney(G.law.bounty + (G.law.maskBounty || 0)), fn: () => G.turnIn(b) });
@@ -3853,7 +3855,7 @@ const UI = {
         const it = [];
         if (G.guards.length) {
           it.push({ header: Tr('Korumaların') });
-          for (const g of G.guards) it.push({ icon: '🛡', label: `${escapeHtml(g.name)} <span class="dim">(${GUARD_TRAITS[g.trait].n})</span>`, right: Tr('İşine Son Ver'), side: side(g.trait, g.name, `<div class="ps-p">${escapeHtml(G.guardStatus(g))}</div>`), fn: () => this.confirm(Tr('İşine Son Ver'), Tr`${g.name} ile yollarını ayırmak istiyor musun? Peşin ödediğin bedel geri gelmez.`, () => G.guardLeave(g, 'fired')) });
+          for (const g of G.guards.filter(g => !g.crew)) it.push({ icon: '🛡', label: `${escapeHtml(g.name)} <span class="dim">(${GUARD_TRAITS[g.trait].n})</span>`, right: Tr('İşine Son Ver'), side: side(g.trait, g.name, `<div class="ps-p">${escapeHtml(G.guardStatus(g))}</div>`), fn: () => this.confirm(Tr('İşine Son Ver'), Tr`${g.name} ile yollarını ayırmak istiyor musun? Peşin ödediğin bedel geri gelmez.`, () => G.guardLeave(g, 'fired')) });
         }
         const why = G.guardWhy();
         it.push({ header: Tr('İş Arayan Silahşorlar') });
