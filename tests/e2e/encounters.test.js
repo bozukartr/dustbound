@@ -35,7 +35,7 @@ module.exports = {
     });
     await t.step('yarış: üçten sayar, bitişe ilk varan alır', async () => {
       const r = await p.evaluate(async () => { const P = G.player, h = G.horse; const ev = PUT('m:racer'); h.x = P.x; h.y = P.y; h.hp = h.maxHp || 100; if (!P.riding) { P.mount(h); P.mountAnim = null; P.riding = h; } P.money = 100; const s = ev.s; let k = 0; while (ev.st !== 'race' && k++ < 6) G.encRace(ev); const a = [ev.st, P.money, !!ev.goal]; const T = G.t; ev.go = T - 1; const x0 = dist(s.x, s.y, ev.goal[0], ev.goal[1]); for (let i = 0; i < 40; i++) s.update(1 / 30); const x1 = dist(s.x, s.y, ev.goal[0], ev.goal[1]); P.x = h.x = ev.goal[0]; P.y = h.y = ev.goal[1]; s.update(1 / 30); return { a, run: x0 - x1, won: [ev.done, P.money] }; });
-      t.eq(r.a, ['race', 98, true]); t.ok(r.run > 60, 'rakip koşar', r); t.eq(r.won, [true, 102]);
+      t.eq(r.a, ['race', 98, true]); t.ok(r.run > 35, 'rakip koşar (ters yöne bakıyorsa önce döner)', r); t.eq(r.won, [true, 102]);
     });
   },
 };
