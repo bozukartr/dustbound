@@ -276,6 +276,23 @@ Tuşların hepsi **Ayarlar → Tuş Atamaları** ekranından değiştirilebilir.
       - *Ürkme:* yakındaki silah ve patlama sesinde at gövdesini kaçırır, başını kaldırır, kulaklarını yatırır (yalnız görüntü). Bağı yüksek at daha sakindir.
       - *At arabası:* sürücü kalkışta ve arada bir dizgini şaklatır, frende geriye yaslanıp ayaklarını dayar, tekerlek sekince hoplar. Yolcu oturağın kenarına tutunur.
       - *Otomobil:* iki el direksiyondadır; geri giderken sağ omzunun üstünden arkaya bakar.
+    - **Arabaya biniş ve iniş** (`js/boarding.js`): kişi önce aracın çevresinden basamağın yanına yürür, sonra gerçek basamaklara basarak çıkar. Yol kapalıysa öbür yandan biner; aranırken daha hızlıdır.
+      - *At arabası:* bir ayak tekerlek göbeğine, öbürü jantın üstüne; eller yan tahtada. Tahtayı aşar, döner, oturur, dizgini alır. Gövde her adımda o yana yatıp yaylanır.
+      - *Posta arabası:* aynı yoldan ayak tahtasına çıkar. Yolcular yan kapıyı açıp demir basamaktan sırayla iner.
+      - *Otomobil:* kapıyı açar, marşpiyeye basar, oturur, kapıyı çeker. Sağ kapıdan binen koltukta sola kayar. Motor öksürerek çalışır, gövde sarsılır.
+      - Sürücü kasabalılar da aynı yolla iner ve biner.
+    - **Yakın dövüş** (`js/strike.js`): güç bacaktan gelir; kalça döner, omuz öne geçer, yumruk en son çıkar ve garda döner. Ara vermeden vurdukça zincirlenir.
+      - *Yumruk:* sol direkt, sağ direkt, kroşe, aparkat. *Bıçak:* çapraz kesik, ters kesik, saplama. *Meşale:* omuzdan aşağı, yandan.
+      - *Dipçik:* tüfekle dipçik çakar ya da iter, tabancayla kabzayı indirir; silah elde kalır.
+      - Kavga eden kasabalılar da gard alır, aralarında kol boyu bırakır. Yumruk yalnız canlıları iter; kapı, sandık ve leke yerinde kalır.
+    - **Jestler ve el işleri** (`js/gestures.js`): el sallama, gösterme, omuz silkme, gülme, gerinme, kol kavuşturma, saate bakma gibi 18 jest gövdeyle oynar: ağırlık bir bacağa geçer, omuz ve baş katılır, eller en son varır.
+      - *Sargı ve merhem:* sargı bezi sol kola gerçekten dolanır, ucu çekilip sıkılır; merhem kola ovulur.
+      - *Alet:* balta ve kazma baş üstünden hızlanarak iner, dizler kırılır; kürek saplanır, kaldırılır, yana savrulur.
+      - *Geçişler:* kayığa büyük bir adımla binilir, kıyıya öyle çıkılır; kampta oturulacak yere yürünür.
+    - **Silahla el işleri** (`js/gunplay.js`):
+      - *Çekme ve koyma:* silah değişince eskisi kılıfına ya da omzun arkasına konur, yenisi oradan çekilir. Ateş edince hareket kesilir, gecikme olmaz.
+      - *Doldurma:* tabancada kovanlar itilir, fişekler kemerden tek tek girer; karabinada yan kapaktan doldurulur, sonunda kol çekilir; çiftenin namluları kırılır.
+      - Haydut, kanun adamı ve avcı da silahını elinde tutar: çeker, doldurur, tehlike geçince yerine koyar. Tüfeği olanın tüfeği sırtında durur.
       - *Kayık:* kürekçi kıça dönük oturur; öne uzanır, kürek suya girer, geriye yaslanıp çeker. Durunca kürekler suyun üstünde dinlenir.
       - *Tren:* makinist kabinin camından yola sarkar, düdük çalarken ipe asılır. Yolcu vagonunun camlarında oturanlar görünür.
   - *Tekerlek izi* (`Ruts`, js/driving.js; bütün çizimlerde): at arabası, posta arabası, fayton ve otomobil toprakta, kumda ve karda iz bırakır; iz zamanla silinir, yağmurda daha çabuk kaybolur. Kayan lastik koyu iz bırakır. At arabaları yolun bozukluğunda hafifçe sallanır.
@@ -654,7 +671,7 @@ Tuşların hepsi **Ayarlar → Tuş Atamaları** ekranından değiştirilebilir.
   - **İçeridekiler gerçek kişilerdir:** geceden kalan sarhoş, kavgacı, kart hilecisi, borçlu, yankesici. Çoğu kasabanın sakinidir ve yattığı sürece sokakta görülmez. Gündüz parmaklığa tutunur, volta atar, yatağın kenarına ya da duvar dibine oturur; gece biri yatakta, öbürleri yerde uyur. Yaklaşınca laf atarlar.
   - **Süre ve sevk:** küçük suçlar 1-7 gün yatar. Süresi dolana kapı açılır, ofisten yürüyerek çıkar ve gündelik hayatına döner. At hırsızı, soyguncu, haydut ve katil iki gün sonra hapishaneye sevk edilir.
   - **Yapabildiklerin:** konuşmak, suçunu sormak, yemek vermek (onur ve gönül kazandırır), kefaletini ödemek, kapıyı maymuncukla açıp kaçırmak (suçtur, içeridekilerin hepsi kaçar). Şerife canlı teslim ettiğin haydut da bu hücreye girer.
-  - **Hapse girersen** sen de aynı hücredesin: silahların alınır, kapı kilitlenir. Kapıdan **Cezanı Çek** deyince günler geçer; çıkarken silahların geri verilir. Hücredeyken kaydedilen oyun hücrede açılır.
+  - **Hapse girersen** beklemezsin: ceza yaklaşık 8 saniyelik bir filmle geçer (`js/jailcine.js`). Demir kapı kapanır, günler döner (hücrede duvara çentikler eklenir, Ironstone'da taş ocağında kazma sallarsın), gece parmaklığın başında durursun, sabah kapıdan çıkarsın. Silahların üstünde, kapının önünde serbestsin. Eski bir kayıt hücrede kapandıysa orada açılır; kapıdaki **Cezanı Çek** çalışır.
 - **Kasabalıların suçları** (`js/npccrime.js`): Suç işleyen yalnız sen değilsin. Her kasabada geceleri ev ve dükkân soyulur, bağlı at çalınır, yol kesilir, arada bir adam öldürülür; gündüz cep boşaltılır (seninki de). Suçlu çoğunlukla kasabanın gerçek bir sakinidir, bazen yoldan gelen bir yabancı.
   - **Adım adım:** evinden çıkar, mendilini takar, sokulur, çevresine bakar (seni ya da başkasını görürse bekler, vazgeçer, bahane uydurur), kapının kilidiyle uğraşır, içeride dolaşır, elinde yükle çıkar. At hırsızı atı okşayıp sakinleştirir, biner ve sürer. Katil cesedi ayaklarından sürükler: su yakınsa suya atar, değilse kasabanın kenarında çukur kazıp gömer. Yer izi kalır.
   - **Görenler ve kanun:** suçu gören bağırır ve kanuna koşar; bağırışı duyan kanun adamı gelir. Kovalamaca sokaklarda sürer, koşan yorulur, köşeye sıkışan bazen silaha davranır. Yakalananın mendili iner; elleri bağlı yürütülür ve ofisin kapısından geçip hücreye girer. Kasabanın bir kanun adamı artık sokakları dolaşır, gece elinde fenerle.
@@ -692,8 +709,8 @@ Tuşların hepsi **Ayarlar → Tuş Atamaları** ekranından değiştirilebilir.
   - **Kayıtlar bozulmaz:** kale dünya dosyasında yoktur. Oyun açılırken kayıttaki bütün binalardan sonra kurulur, bina numaraları kaymaz (`d.cmp`). Dört aday yeri vardır; oyuncunun evi, kampı, eşyası ya da kendisi oradaysa sıradakine geçilir.
 - **Ironstone hapishanesi** (`js/prison.js`): Çölde taş surlu, dört kuleli, demir kapılı bir hapishane. İçeride yalnız ağır suçlular vardır: at hırsızı, soyguncu, haydut, katil. Kasaba hücresinde iki gün bekleyen ağır suçlu buraya sevk edilir, cezası yıllarla ölçülür, bitince kasabasına döner. Gündüz oradaysan sevki görürsün: elleri bağlı mahkûm gardiyanın önünde yoldan yürür, kapı onlar için açılır.
   - **Günün düzeni:** altıda hücreler açılır ve sayım yapılır, sonra taş ocağında çalışılır; öğlen blokta yemek, öğleden sonra avluda volta, ikindi yeniden iş. Akşam sekizde herkes hücresine döner ve kapılar kilitlenir.
-  - **Sen de girebilirsin:** ödülün 45 doları geçtiyse ya da dosyanda cinayet, banka, kale soygunu ya da firar varsa teslim olunca buraya gelirsin (6-20 gün; öbür suçlarda kasabanın hücresi). Silahların emanete alınır, çizgili giyersin, son hücre senindir. Yatağından **Cezanı Çek** dersen günler geçer; taş kırarsan ceza günde en çok bir gün kısalır. Akşam sayımında hücrende değilsen gardiyanlar götürür.
-  - **Firar:** son hücrenin arka duvarındaki taş üç gece kazılınca tünel açılır (bir mahkûma sigara verirsen söyler). Kaçarsan başına ödül konur, silahların müdürün dolabında kalır: gizlice alırsın ya da ödülünü ödeyip kapıdan istersin.
+  - **Sen de girebilirsin:** ödülün 45 doları geçtiyse ya da dosyanda cinayet, banka, kale soygunu ya da firar varsa teslim olunca cezan burada geçer (6-20 gün; öbür suçlarda kasabanın hücresi). İçeride beklemezsin: kısa film oynar (`js/jailcine.js`), sabah kapının önünde silahlarınla serbestsin.
+  - **İçeride kapanmış eski kayıt** orada açılır: çizgili giyersin, taş kırarsan ceza kısalır, son hücrenin duvarı üç gece kazılınca tünel açılır, yatağından **Cezanı Çek** dersen günler geçer. Kaçarsan başına ödül konur, silahların müdürün dolabında kalır.
   - Dışarıdan gündüz ziyaret izniyle girilir, tanıdığın mahkûmla konuşulur. Yer seçimi, sur, kule, alarm ve kayıt kuralları kaleyle aynıdır.
 - Aranma seviyesi, arama alanı ve peşine düşen kanun adamları. Ödülünü şerif ofisinde ödeyebilirsin.
   - **Takviye yoktan belirmez:** yeni kanun adamları oyuncudan en az 520 px uzakta ve ekranın dışında (3B'de eğik kameranın görüşünün dışında) doğar, atlıdır ve en yakın şerifli kasabanın yönünden gelir. Görülüyorsan (çatışma, kovalamaca) senin çevrene gelirler; gözden kaybolduysan şimdiki yerini bilmezler, son görüldüğün yeri ararlar. Arama alanının dışına çıkıp gözden kaybolursan takviye gelmez, kaçışın süresi işler.
@@ -941,6 +958,11 @@ Test çalıştırıcı (`tests/run.js`) oyunu bağımlılıksız küçük bir su
 | `lastride` | Tek Hayat'ta finalden önce ölünce cenaze sinematiği: yalnız o durumda oynar, 12-14 saniye, Silas uzakta ve sonra taşın başında, ardından ölüm ekranı gelir, silinen kayıt geri dönmez |
 | `fair` | Sokakta panayır: her kasabada yer ve yarış yolu, tezgâhlar, çalışanlar, sakinler, turnuvalar, at yarışı (oyuncu uzaklaşsa da biniciler silinmez), gece kapanış, kayıt |
 | `reflex` | Refleksler: silah sesinde sırayla irkilme, yakından geçen mermide eğilme, vurulan yeri tutma ve topallama, çarpınca sendeleme, eller yukarı, patlamada savrulma, yangında yüzünü siper etme |
+| `boarding` | arabaya ve otomobile biniş, iniş: gövdenin içinden geçmeden basamağa yürüme, basamaklar, kapı, motorun çalışması, sürücünün ve yolcuların inişi |
+| `gestures` | jestlerin yumuşaklığı ve gövdenin katılması, sargı ve merhem, kazma, kürek, balta, kayığa ve kampa geçiş |
+| `gunplay` | silah değiştirme sırası, ateşle kesilme, dört tür doldurma, kasabalının silahı çekmesi ve koyması |
+| `jailcine` | hapis cezası: filmsiz ve filmli geçiş, süre, çentikler, kapının önünde silahlarıyla serbest kalma |
+| `strike` | yakın dövüş hareketleri: zincir, silaha göre vuruş, yumuşak yol, kasabalıların kavgası; yumruğun nesneleri yerinden oynatmaması |
 | `rider` | bineklerin üstünde: her yürüyüşte üzengide kalan ayaklar, tırısta kalkıp oturma, dörtnal ve fren oturuşu, dönüşte içe yatma, biniş ve iniş, dizginin gem halkasına uzanması, ürken at, dizgin şaklatma, otomobilde geri bakış, kürek çekişi, camdaki makinist |
 | `burning` | Yanan bina (3B): yanığın yayılması, sırayla patlayan camlar, yanan kapı, çöken çatı, kurtulan evin isi, telefondaki parça sayısı |
 | `townfire` | Yangın: her kasabada zincir yeri, kovayla söndürme ve kazanılan gönül, yanan evin iskeleyle yeniden yapımı, yangın sürerken kayıt, tutuşma koşulları |
@@ -1107,6 +1129,7 @@ js/story_film.js   açılış sinematiği ve kısa varışlar
 js/tale_film.js    hikâyenin sahneleri: uyanış, mezar taşı, yüzleşmeler, ateşin başı, kış sabahı, oyuncunun cenazesi
 js/restcine.js     oturup beklemek: oturulacak yeri bulma, oturma ve kalkma, yere göre üç çekimlik kısa film
 js/tripcine.js     tren ve at arabası yolculuğu: üç çekimlik kısa film
+js/jailcine.js     hapiste geçen günler: dört çekimlik kısa film (şerif hücresi, Ironstone)
 js/bridges.js      köprüler: eksen, rampa, yükseklik, geçilmez korkuluk, 3B parçaları; yolların köprüye oturması
 js/roadbed.js      rayın üstünden geçen yolların yanına alınması, yol ağı ve araba güzergâhı
 js/savekeep.js  kayıt koruması: yedekler, başka haritaya taşıma, dosyaya aktarma
@@ -1162,6 +1185,10 @@ js/bizcore.js   işletme çekirdeği: müşteri, satış, üretim, depo, sipari�
 js/bizfirm.js   şirket: çalışanlar, tanıtım ve bando, olaylar, soygun, piyasa ve panayır, sözleşmeler, kredi, vergi, sigorta, ad ve tabela
 js/streetfair.js sokakta panayır: yer seçimi, tezgâhlar, çalışanlar, at yarışı, turnuvalar
 js/reflex.js    refleksler: irkilme, eğilme, vurulma, sendeleme, sıçrama, yüzünü siper etme, titreme, topallama; atın ürkmesi
+js/boarding.js  arabaya ve otomobile biniş, iniş (oyuncu, sürücü, yolcu)
+js/gunplay.js   silah çekme, yerine koyma, doldurma (oyuncu ve kasabalılar)
+js/gestures.js  jestler, sargı ve merhem, aletle çalışma (gövdeyle)
+js/strike.js    yakın dövüş hareketleri: yumruk, bıçak, meşale, dipçik, gard
 js/rider.js     bineklerin üstünde duruş (3B): at, at arabası, otomobil, kayık, tren; biniş ve iniş, dizgin, üzengi
 js/burning.js   yanan binanın görünüşü: yayılan yanık, alev dilleri, duman, korlar, patlayan cam, çöken çatı, is
 js/townfire.js  yangın: tutuşma, kova zinciri, alev ve duman, oyuncunun kovası, yanan evin yeniden yapımı

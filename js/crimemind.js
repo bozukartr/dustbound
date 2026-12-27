@@ -219,8 +219,9 @@ const CrimeMind = {
   npcBout(a, b, dt, S) {
     const d = dist(a.x, a.y, b.x, b.y); S.bt = (S.bt || 0) + dt; if (S.ha === undefined) { S.ha = 34 + this.wil(a).nerve * 26; S.hb = 34 + this.wil(b).nerve * 26; S.ta = 0.5; S.tb = 0.9; a.anim = b.anim = null; }
     for (const [x, y, t, h] of [[a, b, 'ta', 'hb'], [b, a, 'tb', 'ha']]) {
-      if (x === b && x.swing > 0) x.swing -= dt * 4; const g = Math.atan2(y.y - x.y, y.x - x.x); x.ang = turnTo(x.ang, g, dt * 8); if (d > 15) { x.walk(dt, 46, g); continue; } x.mv = 0; if ((S[t] -= dt) > 0) continue; S[t] = rnd(0.7, 1.35);
-      x.swing = 1; const hit = chance(0.68); Audio_.play(hit ? 'punch' : 'swing', { x: x.x, y: x.y }) || (hit && Audio_.thud(0.4, x.x, x.y)); if (hit) { S[h] -= rnd(6, 13); Reflex.play(y, 'hit', g, { pow: rnd(0.5, 1), zone: pick(['head', 'body']) }); }
+      if (x === b && x.swing > 0) x.swing -= dt * 4; const g = Math.atan2(y.y - x.y, y.x - x.x); x.ang = turnTo(x.ang, g, dt * 8); Strike.guard(x); if (d > 17) { x.walk(dt, 46, g); continue; } x.mv = 0; if (d < 13.5 && !this.world.blocked(x.x - Math.cos(g) * 4, x.y - Math.sin(g) * 4, 3)) { x.x -= Math.cos(g) * dt * 16; x.y -= Math.sin(g) * dt * 16; x.mv = 0.25; }   // kol boyu açar
+      if ((S[t] -= dt) > 0) continue; S[t] = rnd(0.7, 1.35);
+      x.swing = 1; Strike.start(x, 'fists'); const hit = chance(0.68); Audio_.play(hit ? 'punch' : 'swing', { x: x.x, y: x.y }) || (hit && Audio_.thud(0.4, x.x, x.y)); if (hit) { S[h] -= rnd(6, 13); Reflex.play(y, 'hit', g, { pow: rnd(0.5, 1), zone: pick(['head', 'body']) }); }
     }
     const L = S.ha <= 0 ? a : S.hb <= 0 ? b : null; if (!L) { if (S.bt > 40) return 'x'; return null; } L.hp = Math.max(8, Math.min(L.hp, L.maxHp * 0.35)); L.swing = 0; (L === a ? b : a).swing = 0; Juice.unconscious(L, L === a ? b : a); L.down(rnd(10, 16), true); return L === a ? 'b' : 'a';
   },

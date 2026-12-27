@@ -1001,18 +1001,7 @@ const GameSystems = {
           if (r !== 'ok') this.surrender(cop);   // geri çevirdi ya da dürüst çıktı: tutukluluk sürer (dosya kabarmış olabilir)
         } }] : []),
         { label: big ? Tr`Hapishaneye Git (${days} gün)` : Tr`Hapse Gir (${days} gün)`, fn: () => {
-          UI.closeAll();
-          UI.fade(() => {
-            finish(false); this.qEvent('jail');
-            if (big && this.prisonIn(fine, days)) return;
-            if (office && this.jailMeIn(office, days)) return;   // hücrede yatar (js/jail.js)
-            if (office) { P.x = office.door.x; P.y = office.door.y + 10; if (G.horse && !G.horse.dead) this.horseBeside(G.horse, P.x, P.y + 6); }
-            this.advanceClock(days * 1440);
-            P.hunger = Math.max(P.hunger, 45); P.thirst = Math.max(P.thirst, 45); P.energy = 80; P.clean = Math.max(0, P.clean - 25);
-            this.addHonor(2);
-            this.cam.x = P.x; this.cam.y = P.y;
-            UI.toast(Tr('Serbest Bırakıldın'), Tr`${days} gün hapis yattın. Borcun ödendi.`, 'ok');
-          }, big ? Tr('Hapishane arabası bütün gece yol aldı.') : office && this.jailCell(office) ? Tr('Hücre kapısı kapandı.') : Tr`${days} gün sonra...`);
+          UI.closeAll(); this.jailServe(big, office, days, () => finish(false));   // ceza kısa bir filmle geçer (js/jailcine.js)
         } },
       ],
     });
@@ -2588,7 +2577,7 @@ const GameSystems = {
       ck = boat;
       add(boat.x,boat.y,Tr('Kürekli Kayık'),[{ n:Tr('Kayığa Bin'), fn:()=>{
         if (boat !== this.skiff || dist2(P.x,P.y,boat.x,boat.y)>38*38 || !Harbor.fits(W,boat.x,boat.y,boat.ang)) return;
-        boat.aboard = true; Harbor.movePlayer(boat,boat.ang);
+        boat.aboard = true; Harbor.movePlayer(boat,boat.ang,true);
       } }],45);
       ck = null;
     }

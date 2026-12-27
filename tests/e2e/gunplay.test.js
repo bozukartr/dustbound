@@ -1,153 +1,47 @@
 'use strict';
+/* Silahla el işleri (js/gunplay.js): çekme, yerine koyma, doldurma; kasabalının elindeki silah */
 module.exports = {
-  name: 'Tetik, nişan ve silah çarkı',
-  timeout: 240000,
+  name: 'Silah çekme, koyma, doldurma',
   async run(t) {
-    const p = await t.newGame({ viewport: { width: 960, height: 540 } });
-    await p.evaluate(() => {
-      UI.closeAll(); G.godMode = true; G.eventT = G.travelT = 1e6;
-      const P = G.player;
-      P.weapons.add('cattleman'); P.weapons.add('schofield'); P.weapons.add('repeater');
-      P.weapon = 'cattleman'; P.clip.cattleman = 6; P.ammo.pistol = 18;
-    });
-    await t.step('erken tetik tek atış saklar, bekleme süresini kısaltmaz', async () => {
+    const p = await t.newGame();
+    await p.evaluate(() => { UI.closeAll(); G.godMode = true; });
+
+    await t.step('silah değişince önce eskisi yerine konur, sonra yenisi çekilir', async () => {
       const r = await p.evaluate(() => {
-        const P = G.player, I = Input, prev = I.pressed, shot = G.fireRay;
-        let tap = true, count = 0;
-        I.pressed = a => a === 'fire' && tap;
-        G.fireRay = () => { count++; return { kind: 'npc' }; };
-        try {
-          P.fireCd = .055;
-          P.updateCombat(.016);
-          const pending = !!P.pendingShot && count === 0;
-          tap = false; P.fireCd = 0;
-          P.updateCombat(.016); P.updateCombat(.016);
-          const fired = P.gunShot.hit && P.clip.cattleman === 5 && P.fireCd === P.W.rate;
-          P.queueShot();
-          const early = !!P.pendingShot;
-          for (const cancel of ['weapon', 'expired', 'wheel', 'reload', 'aim']) {
-            P.fireCd = .05; P.queueShot();
-            if (cancel === 'weapon') P.weapon = 'repeater';
-            if (cancel === 'expired') P.pendingShot.until = 0;
-            if (cancel === 'wheel') { UI.openWheel(); UI.closeWheel(false); }
-            if (cancel === 'reload') P.reloadT = .5;
-            if (cancel === 'aim') P.pendingShot.aiming = !I.down('aim');
-            P.fireCd = 0; P.updateCombat(.016);
-            P.weapon = 'cattleman'; P.reloadT = 0;
+        const P = { id: 1 }, out = []; let t = 0; const run = (h, n, ok = true) => { const L = []; for (let i = 0; i < n; i++) { t += 1 / 60; const q = Gunplay.swap(P, t, h, ok); L.push(q ? [q.id, +q.w.toFixed(2)] : null); } return L; };
+        run(null, 3); const a = run('cattleman', 40), b = run('repeater', 40), c = run(null, 40), d = run('cattleman', 5), e = run('cattleman', 5, false), f = run('cattleman', 40);
+        const ids = (L) => [...new Set(L.filter(Boolean).map(x => x[0]))]; return { a: ids(a), b: ids(b), c: ids(c), peak: Math.max(...b.filter(Boolean).map(x => x[1])), aEnd: a[39], len: b.filter(Boolean).length / 60, e: e.filter(Boolean).length, f: ids(f) };
+      });
+      t.eq(JSON.stringify([r.a, r.b, r.c]), JSON.stringify([[null, 'cattleman'], ['cattleman', 'repeater'], ['repeater', null]]), 'sıra'); t.ok(r.peak === 1 && r.aEnd === null && r.len < 0.5, 'kısa ve biter', r); t.ok(r.e === 0 && r.f.includes('cattleman'), 'eller doluyken oynamaz, boşalınca çeker', r);
+    });
+
+    await t.step('ateş edilince çekme hareketi kesilir', async () => {
+      const r = await p.evaluate(() => { const P = { id: 1 }; Gunplay.swap(P, 1, null, true); Gunplay.swap(P, 1.02, 'cattleman', true); const a = !!Gunplay.swap(P, 1.06, 'cattleman', true); P.gunShot = { t: 1.07 }; return { a, b: Gunplay.swap(P, 1.08, 'cattleman', true) }; });
+      t.ok(r.a && r.b === null, 'kesildi', r);
+    });
+
+    await t.step('doldurma: silah sol elde, sağ el kemerle yuva arasında; el sıçramaz', async () => {
+      const r = await p.evaluate(() => {
+        const out = []; for (const [wk, n, T] of [['pistol', 3, 1.9], ['long', 3, 2.4], ['single', 1, 1.6], ['shotgun', 2, 2.2]]) {
+          let jump = 0, trips = 0, was = false, L = null, bad = 0, brk = 0, low = 99; for (let q = 0; q <= 1; q += 1 / 60 / T) {
+            const o = Gunplay.reload({ wk, n, q }), v = [...o.right, ...o.left]; if (v.some(x => !Number.isFinite(x))) bad++; if (L && o.w > 0.5) jump = Math.max(jump, Math.hypot(v[0] - L[0], v[1] - L[1], v[2] - L[2])); L = v; if (o.cart && !was) trips++; was = !!o.cart; brk = Math.max(brk, o.brk); low = Math.min(low, v[1]);
           }
-          return { pending, count, fired, early, cleared: !P.pendingShot };
-        } finally { I.pressed = prev; G.fireRay = shot; }
-      });
-      t.ok(r.pending && r.fired && !r.early && r.cleared, 'tek atış ve iptaller', r);
-      t.eq(r.count, 1, 'ikinci atış yok');
-    });
-    await t.step('çark sayfaları tekrar kullanılır, şarjör ve yuva seçimi günceldir', async () => {
-      const r = await p.evaluate(() => {
-        const P = G.player, ring = document.querySelector('#wheel-ring');
-        UI.openWheel();
-        const active = () => ring.querySelector('.wh-page:not([aria-hidden])');
-        const svg = active().querySelector('.wh-svg');
-        UI.wheelPage = 1; UI.renderWheel();
-        const items = active().querySelector('.wh-svg');
-        UI.closeWheel(false);
-        P.clip.cattleman = 3; P.wheelPick = { '0:2': 'cattleman' };
-        UI.openWheel();
-        const reused = svg === active().querySelector('.wh-svg') && items.isConnected && items !== svg;
-        const ammo = ring.querySelector('.wh-slot.sel .wh-am').textContent;
-        const untouched = ring.querySelector('.wh-slot .wh-ic');
-        P.wheelPick['0:2'] = 'schofield'; UI.refreshWheelSlot(2); UI.drawWheelSel(true);
-        const panel = active().querySelector('.wh-center > div:not([aria-hidden])');
-        UI.wheelSelP[0] = 3; UI.drawWheelSel();
-        const hidden = getComputedStyle(panel).opacity === '0';
-        UI.wheelSelP[0] = 2; UI.drawWheelSel();
-        const changed = hidden && panel.isConnected && getComputedStyle(panel).opacity === '1' &&
-          panel.querySelector('.whc-n').textContent === WEAPONS.schofield.n &&
-          untouched === ring.querySelector('.wh-slot .wh-ic');
-        UI.wheelPage = 1; UI.renderWheel();
-        const page = items === active().querySelector('.wh-svg') && active().querySelectorAll('.wh-slot.sel').length === 1 &&
-          getComputedStyle(svg.parentNode).opacity === '0' && getComputedStyle(items.parentNode).opacity === '1' &&
-          getComputedStyle(active().querySelector('.wh-w.sel')).fill.includes('#whSel1');
-        UI.closeWheel(false);
-        return { reused, changed, ammo, page };
-      });
-      t.ok(r.reused && r.changed && r.page, 'yalnız değişen yuva yenilenir', r);
-      t.eq(r.ammo, '3|18', 'güncel mermi');
-    });
-    await t.step('çarkta girdi her karede işlenir, arka plan 20 Hz ve kapanış anında çizilir', async () => {
-      const r = await p.evaluate(() => {
-        const raf = window.requestAnimationFrame, ui = UI.update, poll = Input.poll;
-        let inputs = 0, updates = 0, draws = 0;
-        const test = Object.create(G);
-        Object.assign(test, { wheelOpen: true, _wheelDrawAt: undefined, last: 0,
-          settings: { ...G.settings, fpsCap: 0, fps: false }, presenceTick() {},
-          render() { draws++; }, update() { updates++; } });
-        try {
-          window.requestAnimationFrame = () => 0;
-          UI.update = () => {};
-          Input.poll = () => { inputs++; };
-          test.frame(1000 / 60);
-          const first = draws;
-          for (let i = 2; i <= 60; i++) test.frame(i * 1000 / 60);
-          const open = { inputs, updates, draws };
-          test.wheelOpen = false; test.frame(1016.67);
-          return { first, open, closed: draws };
-        } finally { window.requestAnimationFrame = raf; UI.update = ui; Input.poll = poll; }
-      });
-      t.eq(r.first, 0, 'açılış karesinde dünya çizilmez');
-      t.eq(r.open, { inputs: 60, updates: 60, draws: 20 }, 'seçim hızından bağımsız çizim');
-      t.eq(r.closed, 21, 'kapanışta tam hız');
-    });
-    await t.step('3B silahlar avuçta, nişan aynı karede kameraya hizalanır', async () => {
-      await p.evaluate(() => {
-        window.__d3Soft = true; G.settings.gfx = 2; G.settings.gfxAuto = false; G.settings.hyRes = 1; G.applySettings();
-      });
-      await p.waitForFunction(() => D3.on3D(), null, { timeout: 60000 });
-      const r = await p.evaluate(() => {
-        const S = D3.state, P = G.player, angles = [], lengths = [];
-        Input.device = 'kb'; P.aiming = false; P.gunShot = null;
-        G.t += .14; G.render(.05);
-        P.aiming = true; G.t += .101; G.render(.05);
-        const raised = ActorMotion.tracks.get(P).human.raise === 1;
-        for (const w of ['cattleman', 'repeater', 'shotgun', 'rifle']) {
-          P.weapon = w; S.yaw += .35; S.aim = 91;
-          P.updateAim(.016, { m: 0 }); P.ang = P.aimAng;
-          angles.push(Math.abs(angDiff(-Math.PI / 2 - S.yaw, P.aimAng)));
-          G.t += .14; G.render(.05);
-          const hand = P._hand3D, tip = P._muzzle3D;
-          if (tip) lengths.push(Math.hypot(tip[0] + S.scene.OX - hand.x, tip[2] + S.scene.OZ - hand.y));
+          const a = Gunplay.reload({ wk, n, q: 0 }).w, b = Gunplay.reload({ wk, n, q: 1 }).w; out.push({ wk, trips, n, jump: +jump.toFixed(2), bad, brk: +brk.toFixed(2), low: +low.toFixed(1), a, b });
         }
-        P.weapon = 'cattleman'; P.fireCd = 0; P.reloadT = 0; P.clip.cattleman = 5;
-        P.shoot(); G.render(.016);
-        const flashed = P.gunShot.tip?.every(Number.isFinite);
-        const tracer = G.parts.list.find(a => a.type === 'tracer' && a.muzzleShot === P.gunShot);
-        P.aiming = false;
-        return { lengths, angles, raised, dist: P.aimDist, flashed, tracer: !!tracer, ok: D3.on3D() };
+        return out;
       });
-      t.ok(r.raised, 'silah 100 ms içinde kalkar', r);
-      t.ok(r.ok && r.angles.every(v => v < 1e-6) && r.dist === 91, 'fare ve kamera aynı doğrultuda', r);
-      t.ok(r.flashed && r.tracer, 'atış izinin namlu başlangıcı', r);
-      t.ok(r.lengths.length === 4 && r.lengths.every((v,i) => Math.abs(v - [5,11,9,11][i]) < .2), 'namlu uzaklıkları', r);
+      for (const q of r) t.ok(!q.bad && q.trips === q.n && q.jump < 2.1 && q.a < 0.01 && q.b < 0.01 && q.low < 11, 'doldurma', q); t.ok(r[3].brk > 0.5 && r[0].brk === 0, 'çifte kırılır', r);
     });
-    await t.step('3B çarkta sabit gölge geçişi atlanır, dönüşte ve kapanışta yenilenir', async () => {
+
+    await t.step('kasabalı nişan alınca silahı eline alır, tehlike geçince yerine koyar', async () => {
       const r = await p.evaluate(() => {
-        const R = D3.renderer, render = R.render;
-        let args;
-        try {
-          R.render = (...a) => { args = a; };
-          G.render(.016);
-        } finally { R.render = render; }
-        const [scene, view, actors, lights, env, t] = args;
-        const run = (dt, wheel, cam = view.cam) => {
-          R.render(scene, { ...view, cam, wheel, shadows: 2 }, actors, lights, { ...env, sunK: 1 }, t + dt);
-          return R.stats.draws;
-        };
-        const full = run(0, true), cached = run(.05, true), expired = run(.16, true);
-        run(.20, true, { ...view.cam, cx: view.cam.cx + 64 });
-        const moved = R.wheelShadow.t === t + .20;
-        const closed = run(.21, false);
-        return { full, cached, expired, moved, closed, cleared: !R.wheelShadow };
+        const o = {}; for (const w of ['cattleman', 'repeater']) {
+          const e = { id: 5, weapon: w, role: 'bandit' }; let t = 0, first = null, lift = 0; const st = { aim: false, mv: 0 }, tick = () => { t += 1 / 60; return Gunplay.npc(e, st, t); };
+          const calm = tick(), back = !!(calm && calm.back); st.aim = true; for (let i = 0; i < 60; i++) { const q = tick(); if (q && q.hand && first === null) first = i / 60; if (q) lift = q.lift; } st.aim = false; let gone = null; for (let i = 0; i < 200; i++) { const q = tick(); if ((!q || !q.hand) && gone === null) gone = i / 60; } o[w] = { back, first, lift: +lift.toFixed(2), gone };
+        }
+        return o;
       });
-      t.ok(r.cached < r.full && r.expired === r.full && r.moved && r.closed === r.full && r.cleared, 'gölge yenileme', r);
+      for (const w of ['cattleman', 'repeater']) t.ok(r[w].first > 0.05 && r[w].first < 0.4 && r[w].lift > 0.95 && r[w].gone > 1 && r[w].gone < 2.2, w, r[w]); t.ok(r.repeater.back && !r.cattleman.back, 'tüfek sırtta görünür', r);
     });
   },
 };

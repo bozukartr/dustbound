@@ -382,7 +382,7 @@ const Juice = {
      (koruma, Sully) binerken arkadan tırısla gelir, inince öne doğru uzaklaşıp gözden kaybolur. Bu sürede yapay zekâ bekler. */
   HOP_T: 0.72,
   hop(e, on, o) {
-    e.hop = { on, t: 0, dur: o.dur || this.HOP_T, sx: o.sx, sy: o.sy, hx: o.hx, hy: o.hy, ha: o.ha === undefined ? e.ang : o.ha, fa: e.ang, ghost: !!o.ghost };
+    e.hop = { on, t: 0, dur: o.dur || this.HOP_T, sx: o.sx, sy: o.sy, hx: o.hx, hy: o.hy, ha: o.ha === undefined ? e.ang : o.ha, fa: e.ang, ghost: !!o.ghost, h: o.h || null, side: o.side || 1, then: o.then || null, cab: !!o.cab }; if (o.t) e.hop.t = o.t; if (o.h) { if (o.cab) (o.h.fare = o.h.fare || []).push(e); else o.h.boarder = e; }
     e.mv = 0; e.path = null; e.kb = null;
     if (o.ghost && o.look) this.ghostHorse(o.look, o.hx, o.hy, e.hop.ha, on, e.hop.dur);
     if (dist2(o.hx, o.hy, G.player.x, G.player.y) < 300 * 300) Audio_.step(0.2, true);
@@ -399,7 +399,8 @@ const Juice = {
   hopTick(e, dt) {
     const H = e.hop;
     e.mv = 0; e.kb = null; e.phase = (e.phase || 0) + dt * 10;
-    if ((H.t += dt) >= H.dur) { e.hop = null; if (H.on) { e.ang = H.ha; e.hAng = H.ha; } }
+    if (H.h) boardSounds(H, Math.min(1, H.t / H.dur));   // arabaya biniyor ya da iniyor (js/boarding.js)
+    if ((H.t += dt) >= H.dur) { e.hop = null; if (H.h && H.h.boarder === e) H.h.boarder = null; if (H.on) { e.ang = H.ha; e.hAng = H.ha; } else if (H.h) e.ang = H.ha + (H.cab ? 1 : -1) * H.side * Math.PI / 2; if (H.then) H.then(e); }
   },
   /* Klasik çizici: binerken bekleyen at (ghost değilse), gölge ve sıçrayan kişi */
   hopDraw(ctx, e) {
@@ -432,9 +433,15 @@ const Juice = {
      Sağ el aşağıdan ağza gelir, elinde ne varsa görünür: ekmek, şişe, matara, tas, sigara, hap. Yürürken de olur (sol kol
      sallanır, atlıyken dizginde kalır); nişan alınca, ateş edince ya da doldururken yarıda kalır. Avuçla su (scoop) ve
      sargı (bandage) gibi elleri meşgul edenlerde durulur. */
-  ACT_T: { eat: 2.05, drink: 1.68, canteen: 1.86, cup: 1.6, smoke: 2.22, rinse: 2.1, subdue: .84, pill: 0.6, salts: 0.8, bandage: 1.3, rub: 1.2, scoop: 1.92 },
+  ACT_T: { eat: 2.05, drink: 1.68, canteen: 1.86, cup: 1.6, smoke: 2.22, rinse: 2.1, subdue: .84, pill: 0.6, salts: 0.8, bandage: 2.1, rub: 1.8, scoop: 1.92 },
   act(P, k, col) {
     P.act = { k, t: 0, dur: this.ACT_T[k] || 1, col: col || null, q: 0, puff: false };
+  },
+  /* oyuncu bir yere geçiyor (kayığa, kıyıya, ateşin başına): konumu hemen oradadır, görüntüsü oraya adım atar ya da yürür
+     (js/view3d.js). k: 'boat' büyük adım, 'walk' yürüyüş; kısa mesafede gerekmez */
+  stepFrom(P, x, y, ang, k) {
+    const d = dist(x, y, P.x, P.y); if (d < 3 || d > 90 || !Reflex.on3()) return; const W = G.world;
+    Phys.hide(P, 'stepA', { k, x, y, ang, z: W.groundZ(x, y) - Math.min(9, W.waterDepth(x, y)), t0: G.t, dur: k === 'walk' ? clamp(d / 62, 0.25, 1.1) : 0.62 + d / 130, d });
   },
   /* elin ağza yakınlığı (0 aşağıda, 1 ağızda) */
   actQ(A) {

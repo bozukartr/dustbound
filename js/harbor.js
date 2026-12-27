@@ -64,11 +64,13 @@ const Harbor = {
     this.movePlayer(pos, pos.ang);
     UI.feed(Tr`Hareket tuşlarıyla kürek çek. ${Input.glyph('interact')} ile balık tut, kıyıya çık veya limana dön.`);
   },
-  movePlayer(pos, ang) {
-    const p = G.player;
+  /* step: yakındaki kayığa ya da kıyıya adım atarak geçer (js/juice.js stepFrom); kamera süzülür */
+  movePlayer(pos, ang, step) {
+    const p = G.player, x0 = p.x, y0 = p.y, a0 = p.ang, cam = [G.cam.x, G.cam.y];
     Object.assign(p,{ x:pos.x, y:pos.y, ang, vx:0, vy:0, mv:0, crouch:false, sprinting:false, aiming:false, kneel:null });
     G.insideB = G.exitB = G.closing = null;
     G.cam.x = p.x; G.cam.y = p.y; G.cam.qx = undefined;
+    if (step) { [G.cam.x, G.cam.y] = cam; Juice.stepFrom(p, x0, y0, a0, 'boat'); Audio_.play('step_wood', { x: p.x, y: p.y }) || Audio_.step(0.2, true); }
     UI.curInteract = null; UI._scanT = 0;
   },
   load(s) {
@@ -127,7 +129,7 @@ const Harbor = {
     const actions = [];
     if (p.has('fishing_rod')) actions.push({ n:Tr('Balık Tut'), toolId: 'fishing_rod', fn:()=>{ b.speed = 0; UI.startFishing(); } });
     if (shore) actions.push({ n:Tr('Kıyıya Çık'), fn:()=>{
-      b.aboard = false; b.speed = 0; this.movePlayer(shore,shore.ang);
+      b.aboard = false; b.speed = 0; this.movePlayer(shore,shore.ang,true);
     } });
     actions.push({ n:Tr('Limana Dön'), fn:()=> {
       if (G.law.level) { UI.feed(Tr('Kanun peşindeyken limana dönemezsin.'),'warn'); return; }

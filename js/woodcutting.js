@@ -60,7 +60,7 @@ const Woodcutting = {
     const c = UI.workTarget && UI.wActs(UI.workTarget)[0]?.chop;
     if (!c || !c.start) return null;
     const phase = (UI.workT / this.period) % 1;
-    const up = phase < .46 ? phase / .46 : 1 - clamp((phase - .46) / .3, 0, 1);
+    const q = clamp((phase - .58) / .18, 0, 1), up = phase < .5 ? phase / .5 : 1 - q * q;   // kaldırır, tepede bir an durur, hızlanarak indirir (vuruş 0,76'da)
     return { up: up * up * (3 - 2 * up), reach: clamp(dist(G.player.x,G.player.y,c.x,c.y)-6, 5, 12) };
   },
   update() {

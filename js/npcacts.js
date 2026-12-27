@@ -210,25 +210,26 @@ const NpcActs = {
   wagonArrive(w) {
     if (!w.driver || w.hauler || w.mine || !w.stopT) return;
     const t = w.stopT, W = this.world, st = w.seat;
-    const at = (side) => { const a = w.bang + side * Math.PI / 2; return [st.x + Math.cos(a) * (WAGON_HW + 5), st.y + Math.sin(a) * (WAGON_HW + 5)]; };
-    let [x, y] = at(1);
-    if (W.blocked(x, y, 4) || W.indoorPx(x, y)) [x, y] = at(-1);
+    let sd = 1, [x, y] = Board.spot(w, 1);
+    if (W.blocked(x, y, 4) || W.indoorPx(x, y)) { sd = -1; [x, y] = Board.spot(w, -1); }
     const n = new NPC(x, y, 'teamster', { look: w.driver.look, name: w.driver.name, money: rnd(0.5, 3) });
     n.town = t.id; n.ang = w.bang + Math.PI / 2;
     // posta çantası yakındaki postaneye ya da istasyona götürülür (uzaksa bekler)
     const post = t.buildings.filter(b => (b.type === 'post' || b.type === 'station') && dist2(b.door.x, b.door.y, w.x, w.y) < 220 * 220)[0];
     n.job = { kind: 'teamster', w, phase: w.stage ? (post ? 'unload' : 'rest') : (w.cargo && w.shop ? 'unload' : 'rest'), trips: w.stage ? 1 : rndi(2, 4), t: 0, to: w.stage ? post : w.shop };
     w.awayDriver = w.driver; w.driver = null; w.driverEnt = n;
-    this.addEnt(n);
+    this.addEnt(n); Juice.hop(n, false, { hx: st.x, hy: st.y, ha: w.bang, h: w, side: sd, dur: Board.TIME[Board.kindOf(w)][1] * 1.1 });   // tekerleğe basarak iner (js/boarding.js)
     Bubbles.add(n, sayPick(TEAMSTER.arrive), 2.4);
     if (w.stage) {
       const dests = ['hotel', 'saloon', 'station', 'general'].map(ty => t.buildings.find(b => b.type === ty)).filter(Boolean);
-      for (let k = rndi(1, 2); k > 0 && dests.length; k--) {
-        let [px, py] = at(-1); px += rnd(-4, 4); py += rnd(-4, 4);
-        if (W.blocked(px, py, 4) || W.indoorPx(px, py)) continue;
+      // kapı yana açılır; yolcular sırayla demir basamaktan iner
+      const c = Math.cos(w.bang), sn = Math.sin(w.bang), X = Board.CAB.x * WAGON_K, at = (s) => { const z = s * 10.4 * WAGON_K; return [w.bx + c * X - sn * z, w.by + sn * X + c * z]; };
+      const ps = [-1, 1].find(s => { const [a, b] = at(s); return !W.blocked(a, b, 4) && !W.indoorPx(a, b); });
+      for (let k = rndi(1, 2), i = 0; ps && k > 0 && dests.length; k--, i++) {
+        const [px, py] = at(ps);
         const p = new NPC(px, py, 'traveler', { money: rnd(1, 6) });
-        p.town = t.id; p.job = { kind: 'passenger', b: pick(dests), t: rnd(0.8, 2) };
-        this.addEnt(p);
+        p.town = t.id; p.job = { kind: 'passenger', b: pick(dests), t: i ? 0.1 : rnd(0.1, 0.6) };
+        this.addEnt(p); Juice.hop(p, false, { hx: w.bx + c * X, hy: w.by + sn * X, ha: w.bang, h: w, side: ps, dur: 1.15, t: -0.3 - i * 1.7, cab: true });
         if (chance(0.6)) setTimeout(() => { if (!p.dead && !p.remove) Bubbles.add(p, this.fmtTalk(this.freshLine(p, PASSENGER, 'passenger'), t), 2.4); }, 700);
       }
     }
@@ -314,17 +315,24 @@ const NpcActs = {
         break;
       }
       case 'return': {
-        const st = w.seat, a = w.bang + Math.PI / 2;
-        let x = st.x + Math.cos(a) * (WAGON_HW + 5), y = st.y + Math.sin(a) * (WAGON_HW + 5);
-        if (this.world.blocked(x, y, 4)) { x = st.x - Math.cos(a) * (WAGON_HW + 5); y = st.y - Math.sin(a) * (WAGON_HW + 5); }
+        const st = w.seat; let sd = 1, [x, y] = Board.spot(w, 1);
+        if (this.world.blocked(x, y, 4)) { sd = -1; [x, y] = Board.spot(w, -1); }
         const r = this.navStep(e, x, y, dt, 34, { near: 6, straight: true, ignore: w });
         if (r !== 'moving') {
           // arabaya biner: yeniden sürücü koltuğunda
+          J.phase = 'board'; e.anim = null; if (dist2(e.x, e.y, x, y) > 14 * 14) sd = Board.sideOf(w, e.x, e.y);
+          Juice.hop(e, true, { sx: e.x, sy: e.y, hx: st.x, hy: st.y, ha: w.bang, h: w, side: sd, dur: Board.TIME[Board.kindOf(w)][0] * 1.1, then: () => {
+          if (w.remove || w.rider || w.driverEnt !== e) return;
           e.remove = true; w.driver = w.awayDriver || { look: e.look, name: e.name }; w.driverEnt = null; w.awayDriver = null;
           // oyuncu arabaya yük koymuşsa sürücü yola çıkmadan arkaya indirir
           const junk = w.loaded && this.wagonDump(w);
           w.parkT = 1; Bubbles.add(w, junk ? Tr('Bunlar da kimin? Arabamda işi yok!') : sayPick(TEAMSTER.leave), 2);
+          } });
         }
+        break;
+      }
+      case 'board': {   // binerken yarıda kaldıysa yeniden dener
+        if (!e.hop) J.phase = 'return'; e.mv = 0;
         break;
       }
     }

@@ -223,7 +223,7 @@ const GuardSystems = {
     // arada sen ya da masum biri varsa ateş etmez
     if (!this.guardClear(e, tg, d)) { e.cool = 0.3; if (!(e.gSide > 0)) e.gSide = 0.8; return; }
     e.cool = W.rate * rnd(1.8, 3);
-    e.mag--;
+    e.mag--; e.shotAt = this.t;
     const acc = T.acc + (tg.mounted ? 0.03 : 0), n = W.pellets ? 4 : 1, ox = e.x + Math.cos(e.ang) * 7, oy = e.y + Math.sin(e.ang) * 7;
     let hit = null;
     const acc2 = Math.max(0.01, acc + this.hgSpread(e, tg)), rng = W.range * this.hgRange(e, tg);   // yüksek zemin (js/highground.js)
