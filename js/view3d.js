@@ -3304,7 +3304,7 @@
       if (HP) {
         if (HP.t !== undefined && (HP.t -= dt) <= 0) g.homePreview = null;
         X.strokeStyle = HP.bad ? 'rgba(230,80,60,0.9)' : 'rgba(240,220,140,0.9)'; X.lineWidth = 1; X.setLineDash([3, 2]);
-        const ax = HP.tx * TS + 0.5, ay = HP.ty * TS + 0.5, bx = ax + HOME_FW * TS - 1, by = ay + HOME_FH * TS - 1;
+        const ax = HP.tx * TS + 0.5, ay = HP.ty * TS + 0.5, bx = ax + (HP.w || HOME_FW) * TS - 1, by = ay + (HP.h || HOME_FH) * TS - 1;
         X.beginPath(); X.moveTo(ax, ay); X.lineTo(bx, ay); X.lineTo(bx, by); X.lineTo(ax, by); X.closePath(); X.stroke(); X.setLineDash([]);
       }
       const wp = g.waypoint;

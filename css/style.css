@@ -433,7 +433,7 @@ body.modal-open #modals { background: radial-gradient(ellipse at 50% 45%, rgba(1
 .panel.building .p-title { font-size: 27px; letter-spacing: 2.5px; }
 .panel.building .p-list { padding-bottom: 12px; }
 .panel.context { top: auto; bottom: 90px; transform: translateX(-50%); width: min(380px, 90vw); }
-.p-head { position: relative; padding: 20px 28px 16px; }
+.p-head { position: relative; flex: none; padding: 20px 28px 16px; }
 /* başlık altı süs çizgisi: ortada pirinç baklava */
 .p-head::after { content: ''; position: absolute; left: 22px; right: 22px; bottom: -6px; height: 12px; pointer-events: none;
   background: var(--rule) center / 64px 12px no-repeat,
@@ -2590,3 +2590,39 @@ body.film #tale-card { z-index: 79; }
 /* ahırdaki atlar: donun rengi (js/horses.js) */
 .hdot { display: inline-block; width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(236, 222, 190, 0.55); vertical-align: middle; }
 .sd-pic .hpic { filter: drop-shadow(0 0 1px rgba(240, 228, 200, 0.95)) drop-shadow(0 4px 5px rgba(0, 0, 0, 0.75)); }
+
+/* ---------------- posta (js/mailui.js) ---------------- */
+.ml-paper { position: relative; margin: 6px 4px 12px; padding: 20px 22px 16px; color: #3a2616; background: radial-gradient(circle at 20% 10%, #f2e6c8, #e2cfa2 75%, #d2bb88); border: 1px solid #a88a58; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 34px rgba(120, 80, 30, 0.22); font-size: 17px; line-height: 1.5; text-align: left; }
+.ml-paper p { margin: 0 0 10px; color: inherit; overflow-wrap: anywhere; }
+.ml-paper .ml-s { text-align: right; font-style: italic; color: #6a4a2a; font-size: 16px; }
+.ml-paper .ml-s::before { content: '— '; }
+.ml-paper .ml-d { margin: -4px 0 8px; text-align: right; color: #7a5a36; font-size: 14px; }
+.ml-paper .ml-h { margin-bottom: 8px; }
+.ml-paper .ml-c { margin: 12px 0 0; text-align: right; color: #4a3420; }
+.ml-paper .ml-s.on::before { content: ''; }
+.ml-paper .ml-s small { display: block; font-size: 13px; opacity: 0.75; }
+.ml-paper .ml-n { margin: 12px 0 0; font-size: 15px; color: #5a4028; }
+.ml-paper .ml-a { margin: 12px 0 0; padding-top: 9px; border-top: 1px dashed #a88a58; font-size: 14px; color: #6a4a2a; }
+.ml-paper.tel { background: linear-gradient(180deg, #ecd98c, #e0c66e); border-color: #9a7a2a; letter-spacing: 0.03em; }
+.ml-paper.tel h5 { margin: -6px 0 12px; padding-bottom: 7px; border-bottom: 2px solid #6a4a1a; text-align: center; font-size: 13px; letter-spacing: 0.16em; color: #5a3c12; }
+.panel.letter { max-width: 560px; }
+@media (max-height: 480px) { .panel.letter { max-width: 720px; } }
+.panel.post { width: min(760px, 95vw); max-width: 760px; }
+.p-side .ml-paper { margin: 0; font-size: 15px; padding: 14px 15px 12px; }
+.mg-card { display: flex; gap: 12px; align-items: flex-start; text-align: left; margin-bottom: 10px; }
+.mg-card img { width: 66px; height: 79px; object-fit: cover; border: 1px solid var(--brass-faint); background: #2a2018; flex: none; }
+.mg-card b { display: block; font-size: 17px; } .mg-card span { display: block; opacity: 0.75; font-size: 14px; } .mg-card em { font-size: 14px; opacity: 0.9; } .mg-card p { margin: 3px 0 0; font-size: 14px; opacity: 0.85; }
+.mg-r { display: block; position: relative; height: 4px; width: 118px; margin: 7px 0 4px; background: linear-gradient(90deg, #8a2a1e, #6a5a3a 50%, #4a7a3a); }
+.mg-r::after { content: ''; position: absolute; left: var(--r); top: -3px; width: 3px; height: 10px; margin-left: -1px; background: #f4e6c4; }
+.mg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px 16px; margin-top: 8px; }
+.ml-list { display: grid; gap: 4px; }
+.ml-list button, .ml-b { font: inherit; color: inherit; background: rgba(201, 164, 92, 0.07); border: 1px solid var(--brass-faint); padding: 9px 11px; text-align: left; cursor: pointer; }
+.ml-list button { display: flex; gap: 10px; align-items: baseline; min-height: 42px; } .ml-list b { flex: none; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ml-list span { opacity: 0.72; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ml-list .new b::before { content: '• '; color: #f0cc60; } .ml-list .ask { border-left: 3px solid #c9a45c; }
+.ml-b { display: inline-block; margin: 6px 6px 0 0; padding: 8px 12px; }
+@media (max-width: 900px) { .ml-paper { font-size: 15px; padding: 14px 15px 11px; } .mg-card img { width: 54px; height: 65px; } }
+
+/* kurduğun kasaba (js/found.js) */
+.fnd-n { display: grid; grid-template-columns: auto 1fr; gap: 9px 14px; align-items: center; font-size: 15px; } .fnd-n span { color: #cbbd9f; } .fnd-n i { height: 7px; background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(200, 164, 92, 0.28); } .fnd-n b { display: block; height: 100%; background: #9fae6a; } .fnd-n b.md { background: #c9a04a; } .fnd-n b.lo { background: #a8402f; }
+.fnd-q { margin: 6px 4px 8px; font-size: 15px; line-height: 1.45; color: #c9bea6; } .fnd-q b { color: #e6cf98; font-weight: 400; display: block; font-size: 13px; letter-spacing: 0.4px; }
+.fndplan .p-list { min-height: min(330px, 56vh); }

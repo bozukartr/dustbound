@@ -168,7 +168,10 @@ function report(r) {
   // eski hikâyelerin (js/quests.js, js/story_*.js, js/storycine.js, js/opencine.js) testleri: o dosyalar artık oyuna yüklenmez
   const old = files.filter(f => RETIRED.includes(f.replace('.test.js', ''))); files = files.filter(f => !old.includes(f));
   if (old.length && !opt.filters.length) console.log(`(eski hikâyelerin ${old.length} testi atlanır: ${RETIRED.join(', ')})`);
+  // depo dışındaki bir deneme dosyası yoluyla da çalıştırılabilir (tests/e2e'ye geçici dosya koymadan)
+  const probes = process.argv.slice(2).filter(a => a.endsWith('.test.js') && path.isAbsolute(a) && fs.existsSync(a));
   if (opt.filters.length) files = files.filter(f => opt.filters.some(q => f.toLowerCase().includes(q)));
+  if (probes.length) files = probes;
   if (opt.list) { for (const f of files) console.log(f, '—', require(path.join(__dirname, 'e2e', f)).name); return; }
   if (!files.length) { console.log('Eşleşen test yok.'); process.exit(1); }
   const { chromium } = loadPlaywright();
@@ -179,7 +182,7 @@ function report(r) {
   const browser = await chromium.launch({ headless: !opt.headed, args: ['--autoplay-policy=no-user-gesture-required'] });
   console.log(`\x1b[1mFrontier's End testleri\x1b[0m — ${files.length} dosya, aynı anda ${opt.jobs}\n`);
   const t0 = Date.now();
-  const queue = files.map(f => path.join(__dirname, 'e2e', f));
+  const queue = files.map(f => (path.isAbsolute(f) ? f : path.join(__dirname, 'e2e', f)));
   const results = [];
   let failed = 0;
   await Promise.all(Array.from({ length: Math.min(opt.jobs, queue.length) }, async () => {

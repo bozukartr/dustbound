@@ -287,7 +287,7 @@ const BizCore = {
       ['decor', 0.95 + F.decor * 0.0045 + F.attr],
       ['bld', this.bizBuilding(z) ? 0.95 + 0.05 * bLv(this.bizBuilding(z)) : 1],
       ['rival', (rv.length ? 1 / (1 + 0.14 * rv.filter(b => !this.bizOf(b)).length + 0.07 * rv.filter(b => this.bizOf(b)).length) : 1.08) * war],
-      ['sector', S.inc],
+      ['sector', S.inc * this.dealInc(z.type)],
       ['ad', 1 + ad],
       ['season', (BIZ_SEASON[z.type] || [1, 1, 1, 1])[this.season] * wet * fair],
     ];

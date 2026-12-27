@@ -1005,6 +1005,7 @@ const DEV_NEWS = {
   open: { h: '{k}: YENİ {b}', t: '{k} kasabasında yeni bir {b} kapılarını açtı. Kasabalılar ilk gün kapıda kuyruk oldu.', s: '{k}: yeni {b} açıldı!' },
   reopen: { h: '{k}: {b} YENİDEN AÇILDI', t: '{k} kasabasında yıllardır kapalı duran {b} yeniden açıldı. Tahta perdeler söküldü, vitrin yeniden pırıl pırıl.', s: '{k}: {b} yeniden açıldı!' },
   rise: { h: '{k}: {b} BÜYÜYOR', t: '{k} kasabasındaki {b} binasına kat çıkılıyor. Ustalar iskeleyi kurdu; tuğlalar arabalarla geliyor.', s: '{k}: {b} büyüyor!' },
+  found: { h: 'HARİTADA YENİ BİR AD: {k}', t: 'Boş arazinin ortasında kazıklar çakıldı, kuyu kazıldı. {k} için ilk iki aile çadırlarını kurdu.', s: '{k}: yeni bir kasaba kuruluyor!' },
   mayor: { h: '{k} BAŞKANINI SEÇTİ', t: '{k} halkı sandığa gitti. Belediyenin başında artık {n} var.', s: '{k} seçimini yaptı: başkan {n}!' },
   shut: { h: '{k}: {b} KAPANDI', t: '{k} kasabasındaki {b} kepenk indirdi; sahibi eşyalarını arabasına yükleyip kasabadan ayrıldı.', s: '{k}: {b} kapandı!' },
 };
@@ -1059,7 +1060,7 @@ const BUILDINGS = {
   brewery:  { n: 'Bira İmalathanesi', w: 11, h: 8, wall: '#7a5030', roof: '#3a2818', sign: '#d8a040', svc: ['work', 'shop'], shop: 'brewery', work: 'brewery', brick: 1 },
   mill:     { n: 'Değirmen', w: 8, h: 7, wall: '#a88a60', roof: '#5a4030', sign: '#e0d0a0', svc: ['work', 'shop'], shop: 'mill', work: 'mill' },
   county:   { n: 'İlçe Binası', w: 10, h: 8, wall: '#b8a888', roof: '#3a3a44', sign: '#e8e0c0', svc: ['property'], brick: 1, tall: 1 },
-  post:     { n: 'Posta ve Telgraf', w: 8, h: 6, wall: '#8a9aa0', roof: '#3a4450', sign: '#e0e0e0', svc: ['stage', 'news', 'rumor'] },
+  post:     { n: 'Posta ve Telgraf', w: 8, h: 6, wall: '#8a9aa0', roof: '#3a4450', sign: '#e0e0e0', svc: ['mail', 'stage', 'news', 'rumor'] },
   warehouse:{ n: 'Toptancı Ambarı', w: 12, h: 8, wall: '#7a6a58', roof: '#40382e', sign: '#c8b080', svc: ['shop'], shop: 'warehouse' },
   // zengin şehrin açık hava pazarı: tenteli tezgâhlar, pahalı ama seçkin mallar
   market:   { n: 'Pazar Yeri', w: 12, h: 5, wall: '#8a6a48', roof: '#6a4a30', sign: '#e8d8a8', svc: ['shop'], shop: 'market', noInt: 1, market: 1 },
@@ -1422,6 +1423,9 @@ const ECO_NEWS = {
   hakim: { h: '{p}: {X} PAZARINDA SÖZ SAHİBİ', t: 'Bölgedeki {x} işletmelerinin yarısından fazlası artık tek elde: {p}. Rakipler fiyatlarını onunkine bakarak belirliyor.', s: '{p} {x} pazarına hakim oldu!' },
   tekel: { h: '{X} PAZARINDA TEKEL', t: 'Bölgedeki {x} işletmelerinin neredeyse hepsi {p} adına çalışıyor. Küçük esnaf "fiyatları artık o belirliyor" diye yakınıyor.', s: '{x} pazarında tekel: {p}!' },
   ceza: { h: 'TİCARET ODASINDAN TEKEL CEZASI', t: 'Ticaret odası, {x} pazarındaki tekeli yüzünden {p} için {m} ceza kesti. Kasabalılar kararı alkışladı.', s: '{p} için tekel cezası: {m}!' },
+  patronol: { h: '{Q} ÖLDÜRÜLDÜ', t: '{k} iş dünyasının tanınmış ismi {q} bir saldırıda hayatını kaybetti. Soruşturma sürüyor, şirketin geleceği belirsiz.', s: '{q} öldürüldü!' },
+  sirketal: { h: '{Q} EL DEĞİŞTİRDİ', t: '{q}, kurucusunun ölümünün ardından {p} tarafından satın alındı. Bazıları satışın çok çabuk olduğunu söylüyor.', s: '{q} artık {p} adına çalışıyor.' },
+  varis: { h: '{k}: ŞİRKETİN BAŞINA {Q} GEÇTİ', t: 'Cinayetin ardından satışa çıkan şirket ailede kaldı. {q} çalışanlara kimsenin işini kaybetmeyeceğini söyledi.', s: '{q} şirketin başına geçti.', good: 1 },
   zor: { h: '{K}: {B} ZOR DURUMDA', t: '{k} kasabasındaki {b} büyük rakibinin gölgesinde müşteri bulamıyor. Sahibi dükkânı ucuza satmaya razı.', s: '{k}: {b} satılığa çıktı!' },
   banka: { h: '{k}: YENİ BİR BANKA', t: '{p}, {k} kasabasında kendi bankasını açtı. Mermer tezgâhı ve çelik kasası görenleri hayran bırakıyor.', s: '{p} {k} kasabasında banka açtı!', good: 1 },
   bankal: { h: '{k} BANKASI EL DEĞİŞTİRDİ', t: '{k} bankasının hissedarları bankayı sattı. Yeni sahibi {p}; mevduat sahipleri yeni patronu merakla bekliyor.', s: '{k} bankasının yeni sahibi: {p}' },

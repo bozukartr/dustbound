@@ -80,7 +80,7 @@ const TownHomeSystems = {
     if (this.day < H.next) return;
     H.next = this.day + rndi(HSALE_GAP[0], HSALE_GAP[1]);
     if (H.list.length >= HSALE_MAX) return;
-    const towns = this.world.towns.filter(t => !t.ghost && !H.list.some(e => e.t === t.id) && t.buildings.some(b => this.hsaleOk(b)));
+    const towns = this.world.towns.filter(t => !t.ghost && !t.fd && !H.list.some(e => e.t === t.id) && t.buildings.some(b => this.hsaleOk(b)));
     if (!towns.length) return;
     const t = pick(towns), hs = t.buildings.filter(b => this.hsaleOk(b));
     if (hs.length > 1) this.hsaleAdd(pick(hs), t);   // kasabanın tek evi satılmaz
@@ -157,7 +157,7 @@ const TownHomeSystems = {
     if (!D || D.hs) return 0;
     D.hs = {}; let all = 0;
     for (const t of this.world.towns) {
-      const S = D.towns[t.id]; if (!S || S.ghost) continue;
+      const S = D.towns[t.id]; if (!S || S.ghost || t.fd) continue;
       const want = this.houseWant(t), made = []; let n = 0;
       for (; n < want; n++) { const b = this.devPlace(t, 'house', { tier: S.tier }, true); if (!b) break; made.push(b); }
       D.hs[t.id] = n; all += n;

@@ -86,14 +86,14 @@ const TycoonSystems = {
   secLvOf(share) { let lv = 0; SECTOR_LV.forEach((L, i) => { if (share >= L.min - 1e-9) lv = i; }); return lv; },
   secLv(type) { const k = this.secOf(type); return k ? this.sectors()[k].lv : 0; },
   /* Hakimiyetin gelir çarpanı (o sektördeki işletmelerin) */
-  secIncMul(type) { return SECTOR_LV[this.secLv(type)].inc; },
+  secIncMul(type) { return SECTOR_LV[this.secLv(type)].inc * this.dealInc(type); },
   typeUses(t, g) { return t === 'warehouse' ? GOODS[g].src.some(s => s[0] === 'warehouse') : (PRODS[t] || []).some(p => p.r[g]); },
   /* Toptan malın çarpanı: malı tüketen sektörlerden en güçlü olanının indirimi */
   secGoodsMul(g) {
     let m = 1;
     const S = this.sectors();
     for (const k in SECTORS) if (SECTORS[k].types.some(t => this.typeUses(t, g))) m = Math.min(m, SECTOR_LV[S[k].lv].goods);
-    return m;
+    return m * this.dealGoods();
   },
   /* b'yi alırsan sektördeki payın ve basamağın */
   secAfter(b) {
@@ -396,7 +396,7 @@ const TycoonSystems = {
   /* Bugünkü satış fiyatı: piyasa dalgası, rafineri ve petroldeki hakimiyetin */
   oilSell() {
     const O_ = this.tycoon.oil, R = O_.ref;
-    return this.oilPrice() * O_.mk * this.rrCut() * (R && R.done && !R.burnt ? OIL.refMul : 1) * SECTOR_LV[this.sectors().petrol.lv].inc;
+    return this.oilPrice() * O_.mk * this.rrCut() * (R && R.done && !R.burnt ? OIL.refMul : 1) * SECTOR_LV[this.sectors().petrol.lv].inc * this.dealOil();
   },
   /* Arazinin fiyatı petrolün fiyatıyla artar */
   oilLandPrice() { return Math.round(OIL.land * this.oilPrice() / this.oilPrice(OIL.year) / 5) * 5; },

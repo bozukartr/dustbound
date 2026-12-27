@@ -56,6 +56,7 @@ const InfluenceSystems = {
     if (this.biz.some(z => z.fin && !z.site)) assets += 5;
     if (this.estate) assets += 5;
     if (this.club) assets += 3;
+    if (this.mags) assets += this.fame() + this.dealGov();   // ün ve valinin desteği (js/mail.js, js/parley.js)
     let local = 0;
     if (t) {
       local += Math.min(10, 2 * this.biz.filter(z => !z.site && z.town === t.id).length);

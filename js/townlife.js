@@ -1007,8 +1007,7 @@ const TownLifeSystems = {
     if (has('mine') || t.id === 'silverridge') bag.push('miner', 'miner', 'miner');
     if (has('docks')) bag.push('dockhand', 'dockhand');
     if (has('lumber')) bag.push('lumberman', 'lumberman');
-    mk('sweeper'); mk('newsboy');
-    while (list.length < N) mk(R.pick(bag));
+    if (!t.fd) { mk('sweeper'); mk('newsboy'); while (list.length < N) mk(R.pick(bag)); }
     if (!this.kin) this.kin = this.kinNew(!!this.day);
     this.kinBase(list);
     if (this.devResidents) this.devResidents(t, list, mk, bag, (s) => { R = s; });
@@ -1018,7 +1017,7 @@ const TownLifeSystems = {
     const mem = this.resMem || {};
     for (let i = 0, n = list.length; i < n; i++) {
       let r = list[i];
-      while (mem[r.id] && mem[r.id].dead !== undefined && !mem[r.id].nat && this.day - mem[r.id].dead >= 3) {
+      while (!t.fd && mem[r.id] && mem[r.id].dead !== undefined && !mem[r.id].nat && this.day - mem[r.id].dead >= 3) {
         const o = this.kin.p[r.id], id = r.id + 'n', Q = this.kin.od && this.kin.od.includes(r.id) ? R : new RNG(this.personalSeed(id));   // od: eski kayıttaki yeni gelenler aynı kişi kalır
         const nr = { ...r, id, sd: undefined, look: randomLook(r.sex === 'f' ? 'f' : 'm', Q), name: Q.pick(NAMES[r.sex]) + ' ' + Q.pick(NAMES.last), ent: null };
         if (o && o.o) { nr.occ = o.o; nr.work = o.w !== undefined ? this.bByKey(o.w) : undefined; if (!nr.work && (nr.occ === 'keeper' || nr.occ === 'employee')) nr.occ = 'laborer'; }

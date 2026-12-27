@@ -35,7 +35,7 @@ const NpcCamp = {
     const watch = h >= CAMP.WATCH[0] || h < CAMP.WATCH[1];
     if ((e.sentryT = (e.sentryT || 0) - dt) <= 0) { e.sentryT = 1; e.isSentry = this.campSentry(e); }
     if (watch && e.isSentry) return this.campWatch(e, dt);
-    if (e.post) e.post = null;
+    if (e.cpost) e.cpost = null;
     // ateş başı: kimliğine göre bir yer
     if (!e.campSpot) {
       const a = (e.id * 2.39996) % TAU, r = rnd(CAMP.RING[0], CAMP.RING[1]);
@@ -64,8 +64,8 @@ const NpcCamp = {
   campWatch(e, dt) {
     const C = e.home;
     if (e.asleep || e.state === 'sit' || e.state === 'sleep') this.campWake(e);
-    if (!e.post) e.post = { k: e.id % 4, look: 0 };
-    const Q = e.post, a = Q.k * Math.PI / 2 + 0.4;
+    if (!e.cpost) e.cpost = { k: e.id % 4, look: 0 };
+    const Q = e.cpost, a = Q.k * Math.PI / 2 + 0.4;
     const px = C.x + Math.cos(a) * CAMP.POST, py = C.y + Math.sin(a) * CAMP.POST;
     if (Q.look <= 0) {
       const r = this.navStep(e, px, py, dt, 24, { near: 8 });

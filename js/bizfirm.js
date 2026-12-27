@@ -162,7 +162,7 @@ const FirmSystems = {
       if (k === 'broken') { const W = Object.keys(z.wear).filter(q => C[q] && z.wear[q] < 45 && z.wear[q] > 0); if (!W.length) continue; if (!chance(o * 2.4)) continue; const q = pick(W); z.wear[q] = 0; this.bizTouch(z); return this.bizEventAdd(z, k, { q }, 3); }
       if (k === 'rats') o *= z.cln < 40 ? 3 : z.cln > 75 ? 0.2 : 1;
       if (k === 'raise' && !z.staff.some(s => s.sk >= 2 && this.bday - s.since > 8)) continue;
-      if (k === 'rival' && (!rv.length || z.aw < 0.35)) continue;
+      if (k === 'rival' && (!rv.length || z.aw < 0.35 || this.dealCalm(z.type))) continue;
       if (k === 'thief') o *= (1 - F.sec) * (z.staff.some(s => s.role === 'guard') ? 0.15 : 1);
       if (k === 'press' && z.rat < 3.4) continue;
       if (k === 'recipe' && !z.staff.some(s => s.role === 'maker' && s.sk >= 2)) continue;

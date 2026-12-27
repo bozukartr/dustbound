@@ -444,13 +444,14 @@ const CarrySystems = {
       return true;
     }
     if (e.state === 'lassoed') { add(e.x, e.y, e.name, [{ n: Tr('Bağla'), hold: 1, kneel: 'work', fn: () => this.hogtie(e) }], 2); return true; }
-    if (e.state === 'surrender') { add(e.x, e.y, Tr`${e.name} (teslim oldu)`, [{ n: Tr('Bağla'), hold: 1, kneel: 'work', fn: () => this.hogtie(e) }], 2); return true; }
+    if (e.state === 'surrender') { add(e.x, e.y, Tr`${e.name} (teslim oldu)`, [{ n: Tr('Bağla'), hold: 1, kneel: 'work', fn: () => this.hogtie(e) }, ...this.gangBoundActs(e)], 2); return true; }
     // bağlı ya da baygın birinin üstü öldürmeden aranır (masumsa soygun sayılır)
     const search = { n: Tr('Üstünü Ara'), hold: ActorMotion.lootDuration, kneel: 'loot', check: () => (e.state === 'downed' || e.state === 'tied') && !e.looted && !e.dead && !e.remove, fn: () => this.searchNpc(e) };
     if (e.state === 'downed') { add(e.x, e.y, Tr`${e.name} (yaralı)`, [{ n: Tr('Bağla'), hold: 1, kneel: 'work', fn: () => this.hogtie(e) }].concat(e.looted ? [] : [search]), 2, take); return true; }
     if (e.state === 'tied') {
       const acts = [take, { n: Tr('Serbest Bırak'), hold: 0.8, kneel: 'work', fn: () => this.untie(e) }];
       if (!e.looted) acts.push(search);
+      acts.push(...this.gangBoundActs(e));   // çetene katılmasını iste (js/gang.js)
       add(e.x, e.y, Tr`${e.name} (bağlı)`, acts, 2);
       return true;
     }

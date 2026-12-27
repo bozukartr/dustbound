@@ -20,6 +20,8 @@
    ========================================================== */
 
 const GuardSystems = {
+  /* huyu; çetenden yanına aldığın adam ücret almaz, kaçmaz, kanuna direnirsen yanındadır (js/gang.js) */
+  guardT(g) { const T = GUARD_TRAITS[g.trait]; return g.crew ? g._T || (g._T = Object.assign({}, T, { loyal: 1, coward: 0, wage: 0 })) : T; },
   /* ---------------- işe alma ---------------- */
   guardMax() { return GUARD_MAX[this.infLv(this.influence())]; },
   guardFee(trait) { return GUARD_TRAITS[trait].wage * GUARD_HIRE; },
@@ -27,7 +29,7 @@ const GuardSystems = {
   guardWhy() {
     const max = this.guardMax();
     if (!max) return Tr`Koruma tutmak için ${INF_LV[GUARD_MAX.indexOf(1)].n} olmalısın.`;
-    if (this.guards.length >= max) return Tr`Nüfuzunla en çok ${max} koruma tutabilirsin.`;
+    if (this.guards.filter(g => !g.crew).length >= max) return Tr`Nüfuzunla en çok ${max} koruma tutabilirsin.`;
     return '';
   },
   /* Kasabada iş arayan silahşorlar: gün boyunca aynı kalır */
@@ -59,7 +61,7 @@ const GuardSystems = {
   guardLeave(g, why) {
     const i = this.guards.indexOf(g);
     if (i < 0) return;
-    this.guards.splice(i, 1);
+    this.guards.splice(i, 1); if (g.crew) this.gangLost(g, why === 'hurt' ? 'mine' : why);
     const e = g.ent;
     g.ent = null;
     if (e && !e.dead && !e.remove) {
@@ -78,10 +80,10 @@ const GuardSystems = {
   /* mine: onu sen öldürdün */
   guardDied(g, mine) {
     const i = this.guards.indexOf(g);
-    if (i >= 0) this.guards.splice(i, 1);
+    if (i >= 0) this.guards.splice(i, 1); if (g.crew) this.gangLost(g, mine ? 'mine' : '');
     if (g.ent) { g.ent.guard = null; g.ent.keep = false; g.ent.gAim = false; }
     g.ent = null;
-    UI.toast(Tr('Korumanı Kaybettin'), mine ? Tr`${g.name} senin kurşununla öldü.` : Tr`${g.name} seni korurken öldü.`, 'wanted');
+    UI.toast(g.crew ? Tr('Adamını Kaybettin') : Tr('Korumanı Kaybettin'), mine ? Tr`${g.name} senin kurşununla öldü.` : Tr`${g.name} seni korurken öldü.`, 'wanted');
   },
   /* Oyuncu kendi korumasını vurdu: ilkinde uyarır, ikincisinde gider */
   guardHit(e) {
@@ -95,8 +97,8 @@ const GuardSystems = {
   /* Ücretler (önce banka, sonra cüzdan); iki gün ödenmezse koruma gider. Gece dinlenen korumanın yaraları sarılır. */
   guardDaily() {
     for (const g of this.guards.slice()) {
-      const T = GUARD_TRAITS[g.trait];
-      if (this.payWage(T.wage)) g.unpaid = 0;
+      const T = this.guardT(g);
+      if (g.crew || this.payWage(T.wage)) g.unpaid = 0;
       else if (++g.unpaid >= 2) { this.guardLeave(g, 'unpaid'); continue; }
       else UI.feed(Tr`🛡 Koruman ${g.name} ücretini alamadı. Yarın da ödenmezse gidecek.`, 'warn');
       g.hp = T.hp; g.hits = 0;
@@ -127,7 +129,7 @@ const GuardSystems = {
     } else if (this.insideB && this.insideB.door) { const D = this.insideB.door; s = this.findSpawnPos(D.x + (k - 1) * 14, D.y + 18, 0, 30); }
     else s = this.findSpawnPos(P.x - Math.cos(P.ang) * 34, P.y - Math.sin(P.ang) * 34, 0, 40);
     s = s || [P.x, P.y + 20];
-    const T = GUARD_TRAITS[g.trait];
+    const T = this.guardT(g);
     const e = new NPC(s[0], s[1], 'guard', { name: g.name, look: Object.assign({}, g.look), hp: T.hp, weapon: T.weapon, money: 0 });
     e.hp = clamp(g.hp, 1, T.hp);
     e.guard = g; e.keep = true; e.personal = true; e.ang = P.ang;
@@ -145,7 +147,7 @@ const GuardSystems = {
 
   /* NPC.update'ten: korumanın davranışı (true: olağan davranış atlanır) */
   guardNpc(e, dt) {
-    const g = e.guard, L = this.law, T = GUARD_TRAITS[g.trait];
+    const g = e.guard, L = this.law, T = this.guardT(g);
     g.hp = e.hp;
     e.hostile = false; e.witness = null;
     if (e.state !== 'idle' && e.state !== 'walk') e.state = 'idle';
@@ -317,6 +319,7 @@ const GuardSystems = {
   guardActions(e) {
     const g = e.guard;
     if (!g) return [];
+    if (g.crew) return this.gangMateActs(e, g);
     return [
       g.wait ? { n: Tr('Peşimden Gel'), mt: 1, fn: () => { g.wait = null; e.say(sayPick(GUARD_LINES.follow), 2); } }
         : { n: Tr('Burada Bekle'), mt: 1, fn: () => { g.wait = { x: Math.round(e.x), y: Math.round(e.y) }; this.npcDismount(e); e.say(sayPick(GUARD_LINES.wait), 2); } },
@@ -330,7 +333,7 @@ const GuardSystems = {
   },
 
   /* ---------------- kayıt ---------------- */
-  saveGuards() { return this.guards.map(g => ({ id: g.id, name: g.name, look: g.look, trait: g.trait, hp: Math.round(g.ent && !g.ent.dead ? g.ent.hp : g.hp), unpaid: g.unpaid, since: g.since, wait: g.wait, hits: g.hits || 0 })); },
+  saveGuards() { return this.guards.map(g => ({ id: g.id, name: g.name, look: g.look, trait: g.trait, hp: Math.round(g.ent && !g.ent.dead ? g.ent.hp : g.hp), unpaid: g.unpaid, since: g.since, wait: g.wait, hits: g.hits || 0, crew: g.crew, tmp: g.tmp })); },
   loadGuards(d) { this.guards = (d || []).filter(g => GUARD_TRAITS[g.trait]).map(g => Object.assign({ hits: 0, wait: null }, g, { ent: null })); },
   /* uzak hedefe yolları izleyerek gider; takılırsa bulunduğu yerden dolanır */
   routeFollow(e, g, dt, sp) {

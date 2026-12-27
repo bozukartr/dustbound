@@ -79,13 +79,13 @@ module.exports = {
       const r = await p.evaluate(() => {
         const { s, g } = CAMPN(4, 'gece-kamp'), out = {};
         HOUR(21); RUN(12);
-        const sentry = g.filter(b => b.post);
+        const sentry = g.filter(b => b.cpost);
         out.sentry = sentry.length; out.sentryMin = sentry.length === 1 && sentry[0].id === Math.min(...g.map(b => b.id));
-        out.sit = g.filter(b => !b.post && b.state === 'sit' && dist(b.x, b.y, s[0], s[1]) < 45).length;
-        const k0 = sentry[0] && sentry[0].post.k; RUN(14); out.moved = sentry[0] && sentry[0].post.k !== k0;
+        out.sit = g.filter(b => !b.cpost && b.state === 'sit' && dist(b.x, b.y, s[0], s[1]) < 45).length;
+        const k0 = sentry[0] && sentry[0].cpost.k; RUN(14); out.moved = sentry[0] && sentry[0].cpost.k !== k0;
         HOUR(1); RUN(3);
-        out.sleep = g.filter(b => !b.post && b.asleep && b.state === 'sleep').length;
-        out.awake = g.filter(b => b.post && !b.asleep).length;
+        out.sleep = g.filter(b => !b.cpost && b.asleep && b.state === 'sleep').length;
+        out.awake = g.filter(b => b.cpost && !b.asleep).length;
         for (const b of g) b.remove = true;
         return out;
       });
@@ -144,7 +144,7 @@ module.exports = {
         RUN(5, () => G.ents.some(e => e.camp === p_.pid));
         const g = G.ents.filter(e => e.camp === p_.pid && !e.dead);
         RUN(20);
-        const out = { n: g.length, sentry: g.filter(b => b.post).length, sleep: g.filter(b => b.asleep).length, near: g.filter(b => b.asleep && dist(b.x, b.y, p_.x, p_.y) < 50).length, aggro: g.filter(b => b.aggro).length };
+        const out = { n: g.length, sentry: g.filter(b => b.cpost).length, sleep: g.filter(b => b.asleep).length, near: g.filter(b => b.asleep && dist(b.x, b.y, p_.x, p_.y) < 50).length, aggro: g.filter(b => b.aggro).length };
         return out;
       });
       t.ok(!r.skip, 'dünyada temizlenmemiş bir haydut kampı var', r);

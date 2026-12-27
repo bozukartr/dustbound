@@ -2238,7 +2238,7 @@ const UI = {
 
   /* ================= GÜNLÜK ================= */
   openJournal(tab = 0) {
-    const tabs = [Tr('Karakter'), Tr('Yetenekler'), Tr('Başarımlar'), Tr('İstatistikler'), Tr('İlişkiler'), Tr('İşlerim'), Tr('İsimler'), Tr('Kasabalar'), Tr('Keşifler'), Tr('Rehber')];
+    const tabs = [Tr('Karakter'), Tr('Yetenekler'), Tr('Başarımlar'), Tr('İstatistikler'), Tr('İlişkiler'), Tr('İşlerim'), Tr('İsimler'), Tr('Kasabalar'), Tr('Keşifler'), Tr('Posta'), Tr('Rehber')];
     const RB = tabs.length - 1;   // Rehber sekmesi: okunmamış yeni konu varsa rozet
     const el = el_('div', 'modal panel journal');
     const m = this.makeModal(el, { scroll: true, noFocus: true, onTab: (d) => { m.tab = (m.tab + d + tabs.length) % tabs.length; render(); Audio_.ui('move'); } });
@@ -2251,6 +2251,7 @@ const UI = {
       const pc = $('#jr-portrait', el);
       if (pc) Spr.portrait(pc.getContext('2d'), pc.width, pc.height, G.player.look, G.age);
       if (m.tab === RB) Handbook.bind(el);
+      if (m.tab === RB - 1) this.mailTabBind(el, render);
       const fb = $('[data-firm]', el); if (fb) fb.onclick = () => this.openFirm(G.bizOf(G.insideB));
       $$('[data-paper]', el).forEach(n => { n.onclick = () => { const [t, x] = TALE_PAPER[n.dataset.paper](); this.info(t, `<p class="note">${x}</p>`); }; });
     };
@@ -2270,6 +2271,7 @@ const UI = {
         <div class="jr-row">${Tr`<b>Nakit:</b> ${fmtMoney(P.money)} &nbsp; <b>Banka:</b> ${fmtMoney(G.bank)}`}</div>
         <div class="jr-row">${Tr`<b>Başındaki Ödül:</b> ${fmtMoney(G.law.bounty)}`}${G.law.bounty > 0 ? ` <span class="dim">(${Tr`dosya: ${CRIME_CLS_N[Math.min(4, G.recClass())]}`})</span>` : ''}</div>
         ${this.heatRow()}
+        ${G.gang && (G.gang.own || G.gang.mem) ? `<div class="jr-row">${Tr`<b>Çete:</b> ${escapeHtml(G.gang.own ? G.gang.own.n : G.gangN(G.gang.mem.g))} (${G.gang.own ? Tr('Reis') : G.gangRankN(G.gangRank())})`}</div>` : ''}
         ${G.guards.length ? `<div class="jr-row">${Tr`<b>Korumalar:</b> ${G.guards.map(g => `${escapeHtml(g.name)} (${GUARD_TRAITS[g.trait].n})`).join(', ')}`}</div>` : ''}
         <div class="jr-row">${Tr`<b>At:</b> ${G.horse ? Tr`${G.horse.name} (${G.horse.def.n}) — Bağ ${G.horse.bondLv}/4` : Tr('Yok')}`}</div>
         <div class="jr-row">${Tr`<b>Mülkler:</b> ${G.props.length ? G.props.map(id => PROPERTIES.find(p => p.id === id).n).join(', ') : Tr('Yok')}`}</div>
@@ -2310,6 +2312,7 @@ const UI = {
     if (t === 5) return this.bizJournal();
     if (t === 6) return G.taleJournal();
     if (t === 7) return this.townsJournal();
+    if (t === 9) return this.mailTab();   // js/mailui.js
     if (t === 8) return G.progressHtml() + G.unlocksHtml() + G.heirJournal() + this.fieldJournal();
     return this.guideHtml();
   },
@@ -2341,7 +2344,7 @@ const UI = {
       const tr = S.ghost ? ['gh', Tr('terk edilmiş')] : D.y <= START_YEAR ? ['eq', '—'] : S.g > 0.01 ? ['up', Tr('▲ büyüyor')] : S.g < -0.01 ? ['dn', Tr('▼ geriliyor')] : ['eq', Tr('■ durgun')];
       // nüfus; altında kuruluştan beri gelen yeni binalar ve tahta perdeyle kapananlar
       const nb = G.devBuilt(t), ns = G.devShutN(t), sub = [nb ? Tr`${nb} yeni bina` : '', ns ? Tr`${ns} kapalı` : ''].filter(Boolean).join(' · ');
-      h += `<tr><td>${t.n}${t.station ? ' 🚂' : ''}</td><td>${G.devTierName(t)}<div class="dv-bar"><i style="width:${S.ghost ? 0 : Math.round(clamp(S.prog, 0, 1) * 100)}%"></i></div></td><td>${G.population(t)}${sub ? `<div class="jr-sm">${sub}</div>` : ''}</td><td class="dv-${tr[0]}">${tr[1]}</td><td>${G.devKind(t).n}</td></tr>`;
+      h += `<tr><td>${t.fd ? escapeHtml(t.n) + ' ★' : t.n}${t.station ? ' 🚂' : ''}</td><td>${G.devTierName(t)}<div class="dv-bar"><i style="width:${S.ghost ? 0 : Math.round(clamp(S.prog, 0, 1) * 100)}%"></i></div></td><td>${G.population(t)}${sub ? `<div class="jr-sm">${sub}</div>` : ''}</td><td class="dv-${tr[0]}">${tr[1]}</td><td>${G.devKind(t).n}</td></tr>`;
     }
     h += '</table>';
     h += G.mayJournal(); if (G.memorials.length) h += '<h3 class="jr-sub">' + Tr('Son vefatlar') + '</h3>' + G.memorialList(G.memorials.slice(-8));
@@ -2954,7 +2957,7 @@ const UI = {
   openBuilding(b) {
     const d = b.def, P = G.player;
     const svc = d.svc;
-    const sub = TOWNS.find(t => t.id === b.town);
+    const sub = G.world.towns.find(t => t.id === b.town);
     this.menu({
       title: b.name, sub: () => Tr`${sub ? sub.n + ' • ' : ''}${G.timeStr()}`, wallet: true, cls: 'building',
       build: () => {
@@ -2981,6 +2984,7 @@ const UI = {
         // tuşu ve sağ tık çıkar
         for (const a of G.taleBldgActs(b)) it.push({ icon: '✒', label: a.n, fn: () => { this.closeAll(); a.fn(); } });   // hikâye (js/tale.js)
         const z = G.bizOf(b), svcIt = [], crime = [], trade = [];
+        if (b.type === 'general') svcIt.push(...this.postItems(b));   // postanesi olmayan kasabada bakkal
         if (b.type === 'fence' && G.darkOpen()) crime.push({ icon: '🔥', label: Tr('Karanlık İşler'), fn: () => this.openDark(b) });
         for (const s of svc) {
           if (s === 'rob' || s === 'robbank') { if (!z) crime.push(...this.svcItems(b, s)); }
@@ -3031,8 +3035,9 @@ const UI = {
         break;
       }
       // tanınmış birine iş arayan silahşorlar görünür; tutmak için nüfuzlu olmak gerekir (js/guards.js)
-      case 'guards': if (G.guards.length || G.infLv(G.influence()) >= 1) it.push({ icon: '🛡', label: Tr('Koruma Tut'), right: G.guardMax() ? `${G.guards.length}/${G.guardMax()}` : '', fn: () => this.openGuards(b) }); break;
+      case 'guards': if (G.guards.length || G.infLv(G.influence()) >= 1) it.push({ icon: '🛡', label: Tr('Koruma Tut'), right: G.guardMax() ? `${G.guards.length}/${G.guardMax()}` : '', fn: () => this.openGuards(b) }); it.push(...this.gangSaloon(b)); break;
       case 'rob': if (!G.bizOf(b)) it.push({ icon: '🔫', label: Tr('Dükkanı Soy'), cls: 'danger', fn: () => this.robStore(b) }); break;
+      case 'mail': it.push(...this.postItems(b)); break;   // js/mailui.js
       case 'news': it.push({ icon: '📰', label: Tr('Gazete Oku'), right: fmtMoney(0.1), fn: () => this.readNews() }); break;
       case 'room': {
         if (!isHotel2(b)) { it.push({ icon: '🛏', label: Tr('Oda Tut ve Uyu'), right: fmtMoney(SVC.room * G.priceMul(true)), fn: () => this.openSleep('hotel', SVC.room * G.priceMul(true)) }); break; }
@@ -3051,6 +3056,7 @@ const UI = {
         it.push({ icon: '🛁', label: Tr('Sıcak Banyo'), right: fmtMoney(SVC.bath), fn: () => { if (G.spend(SVC.bath)) { this.closeAll(); Juice.act(P, 'rinse'); P.clean = 100; P.warmBuff = 60; this.feed(Tr('🛁 Tertemiz oldun. Kokun bile değişti.')); G.advanceClock(30); } } }); break;
       case 'heal': { const c = SVC.heal * (G.hasPerk('saint') ? 0.5 : 1) * G.taleHeal(); it.push({ icon: '✚', label: Tr('Tedavi Ol (Sağlık, hastalık, zehir)'), right: fmtMoney(c), fn: () => { if (G.taleCover(c) || G.spend(c)) { P.hp = P.maxHp; P.sick = 0; P.poison = 0; this.feed(Tr('✚ Doktor seni muayene edip tedavi etti.')); G.advanceClock(30); } } }); break; }
       case 'bounty':
+        it.push(...this.gangSheriff());   // çeteni ele ver (js/gang.js)
         if (G.deedAt(b)) it.push({ icon: '📜', label: Tr('Tapu İşleri'), right: '', fn: () => this.openDeeds(b) });   // tapu dairesi olmayan kasabada şerif bakar
         // aranırken masada teslim olunur (ceza ya da hapis); aranmıyorsan başındaki ödül doğrudan ödenir
         if (G.law.level > 0 && G.suspect()) it.push({ icon: '⚖', label: Tr('Teslim Ol'), right: fmtMoney(G.law.bounty + (G.law.maskBounty || 0)), fn: () => G.turnIn(b) });
@@ -3092,7 +3098,7 @@ const UI = {
       case 'donate': it.push({ icon: '🙏', label: Tr('Kiliseye Bağış Yap'), right: fmtMoney(0.5), fn: () => { if (G.spend(0.5)) { G.addHonor(3); this.feed(Tr('Rahip sana teşekkür etti.')); } } }); break;
       case 'schoolgift': it.push({ icon: '📚', label: Tr('Okula Kitap Bağışla'), right: fmtMoney(1), fn: () => { if (G.dailyTalk.school) { this.feed(Tr('Bugünlük raf doldu.')); return; } if (G.spend(1)) { G.dailyTalk.school = 1; G.addHonor(4); this.feed(Tr('Öğretmen kitabın içine adını yazdı.')); } } }); break;
       case 'pray': it.push({ icon: '✝', label: Tr('Dua Et'), fn: () => { const k = 'pray'; if (G.dailyTalk[k]) { this.feed(Tr('Bugün zaten dua ettin.')); return; } G.dailyTalk[k] = 1; P.energy = Math.min(100, P.energy + 8); P.deCore = Math.min(100, P.deCore + 20); G.addHonor(0.5); this.feed(Tr('İçin huzurla doldu.')); G.advanceClock(20); } }); break;
-      case 'property': it.push({ icon: '📜', label: Tr('Satılık Mülkler'), fn: () => this.openLand() }); it.push({ icon: '🏪', label: Tr('Satılık İşletmeler ve Arsalar'), fn: () => this.openBizMarket(b) });
+      case 'property': it.push({ icon: '📜', label: Tr('Satılık Mülkler'), fn: () => this.openLand() }); it.push({ icon: '🏪', label: Tr('Satılık İşletmeler ve Arsalar'), fn: () => this.openBizMarket(b) }, ...this.fndLandRow());
         { const mb = b.town === 'stclement' && G.mansionB(); if (mb && G.unlocked('lux')) it.push({ icon: '🏛', label: G.estate ? Tr`${mb.name} (senin)` : Tr`Satılık: ${mb.name}`, right: G.estate ? '' : fmtMoney(G.mansionPrice()), fn: () => this.openMansion(mb) }); }
         it.push(...this.deedItems());
         break;
@@ -3849,7 +3855,7 @@ const UI = {
         const it = [];
         if (G.guards.length) {
           it.push({ header: Tr('Korumaların') });
-          for (const g of G.guards) it.push({ icon: '🛡', label: `${escapeHtml(g.name)} <span class="dim">(${GUARD_TRAITS[g.trait].n})</span>`, right: Tr('İşine Son Ver'), side: side(g.trait, g.name, `<div class="ps-p">${escapeHtml(G.guardStatus(g))}</div>`), fn: () => this.confirm(Tr('İşine Son Ver'), Tr`${g.name} ile yollarını ayırmak istiyor musun? Peşin ödediğin bedel geri gelmez.`, () => G.guardLeave(g, 'fired')) });
+          for (const g of G.guards.filter(g => !g.crew)) it.push({ icon: '🛡', label: `${escapeHtml(g.name)} <span class="dim">(${GUARD_TRAITS[g.trait].n})</span>`, right: Tr('İşine Son Ver'), side: side(g.trait, g.name, `<div class="ps-p">${escapeHtml(G.guardStatus(g))}</div>`), fn: () => this.confirm(Tr('İşine Son Ver'), Tr`${g.name} ile yollarını ayırmak istiyor musun? Peşin ödediğin bedel geri gelmez.`, () => G.guardLeave(g, 'fired')) });
         }
         const why = G.guardWhy();
         it.push({ header: Tr('İş Arayan Silahşorlar') });

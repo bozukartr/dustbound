@@ -118,7 +118,7 @@ const SabotageSystems = {
     const D = this.sabD(), n = () => this.reports.reduce((a, r) => a + r.ws.length, 0) + this.law.level * 10 + (this.lawLoc ? 1 : 0), co = OIL_COS[p.own], t = p.k === 'ref' ? this.bizTown((this.tycoon.oil.rr[p.i] || {}).town) : this.oilTown(p.i);
     // art arda tutuşanlar tek suçtur
     if (!(this.t - (this._sabC === undefined ? -99 : this._sabC) < 25)) {
-      const n0 = n(); this.crime('sabotage', p.x, p.y); D.heat = Math.min(100, D.heat + (n() > n0 ? SAB.SEEN : this.anonymous() ? SAB.MASKED : SAB.HEAT)); D.rev.push({ d: this.day + rndi(2, 5), c: p.own }); if (D.rev.length > 4) D.rev.shift();
+      const n0 = n(); this.crime('sabotage', p.x, p.y); this.magHurt(this.magOil(p.own), n() > n0 && !this.anonymous()); D.heat = Math.min(100, D.heat + (n() > n0 ? SAB.SEEN : this.anonymous() ? SAB.MASKED : SAB.HEAT)); D.rev.push({ d: this.day + rndi(2, 5), c: p.own }); if (D.rev.length > 4) D.rev.shift();
       UI.toast(Tr('Sabotaj'), p.k === 'ref' ? Tr`${co} rafinerisi yanıyor.` : Tr`${co} sahası yanıyor.`); this.ecoLog(p.k === 'ref' ? 'rafyan' : 'sahayan', t, { c: p.own }); if (t) this.rumAdd('fire', { t, x: p.x, y: p.y, n: Tr`${co} tesisi` });
     }
     this._sabC = this.t; for (const e of this.ents) if (e.oilPost !== undefined && !e.dead && !e.bound && !e.hostile) { if (e.weapon && this.witnessSees(e, this.player.x, this.player.y)) { e.say(sayPick([Tr('Kundakçı! Vurun!'), Tr('Sahaya ateş verdi!')]), 2.5); this.cmTurnOn(e); } else if (!e.weapon && e.state !== 'report') { e.state = 'flee'; e.t = 12; e.say(sayPick([Tr('Kaçın, patlayacak!'), Tr('Petrol tutuştu!')]), 2.5); } }
@@ -126,7 +126,7 @@ const SabotageSystems = {
   /* yanan dükkân: kundaklandıysa sahibi zorlanır, dükkân yeniden yapılınca ucuza satılır */
   sabShop(b, by) {
     if (!by || !this.tycoon || !b || !BIZ[b.type] || b.type === 'bank' || this.bizOf(b)) return; this.tycoon.dist[this.bKey(b)] = { y: this.year }; this.secDirty();
-    if (by === 'player') { const D = this.sabD(); D.heat = Math.min(100, D.heat + (this.anonymous() ? SAB.MASKED : SAB.HEAT) * 0.6); }
+    if (by === 'player') { const D = this.sabD(); D.heat = Math.min(100, D.heat + (this.anonymous() ? SAB.MASKED : SAB.HEAT) * 0.6); this.magHurt(this.magSec(this.secOf(b.type)), false); }
     if (by !== 'npc') UI.feed(Tr`${b.name}: sahibi pes etti. Yeniden yapılınca ucuza satacak.`);
   },
 
@@ -166,7 +166,7 @@ const SabotageSystems = {
   /* misilleme: bekçisi olmayan tesisin yanar */
   sabRevenge() {
     const D = this.sabD(), P = this.player, O_ = this.tycoon.oil; for (let k = D.rev.length - 1; k >= 0; k--) {
-      const v = D.rev[k]; if (this.day < v.d) continue; D.rev.splice(k, 1); if (!O_.f.some(f => f.own === v.c) || !chance(0.3 + D.heat / 140)) continue;
+      const v = D.rev[k]; if (this.day < v.d) continue; D.rev.splice(k, 1); if (!O_.f.some(f => f.own === v.c) || this.truceOn(this.magOil(v.c)) || !v.sure && !chance(0.3 + D.heat / 140)) continue;
       const L = this.sabPlants().filter(p => p.own === 'p' && dist2(p.x, p.y, P.x, P.y) > 1400 * 1400); if (!L.length) continue; const p = pick(L), g = p.k === 'ref' ? O_.ref.gd : O_.f[p.i].gd, co = OIL_COS[v.c];
       if (g && chance(0.78)) { UI.toast(Tr('Misilleme Boşa Çıktı'), Tr`Bekçin, ${co} adamlarını kovaladı.`, 'ok'); continue; }
       this.sabMark(p); if (p.k === 'ref') this.refApply(); else this.oilApply(p.i); const t = p.k === 'ref' ? this.bizTown(O_.ref.town) : this.oilTown(p.i);
