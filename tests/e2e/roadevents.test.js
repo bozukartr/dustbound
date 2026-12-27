@@ -96,7 +96,8 @@ module.exports = {
       const r = await p.evaluate(() => {
         const ev = KEV, w = ev.w, P = G.player;
         // çağrı mesafesinde (alarmdan uzakta): yolcu bağırır (araba doğar doğmaz bağırmış da olabilir)
-        const called = RUN(2, () => { P.x = w.bx - 250; P.y = w.by; return ev.called; });
+        const acik = (r) => { for (let k = 0; k < 16; k++) { const a = Math.PI + (k & 1 ? 1 : -1) * ((k + 1) >> 1) * Math.PI / 8; P.x = w.bx + Math.cos(a) * r; P.y = w.by + Math.sin(a) * r; if (G.los(w.bx, w.by, P.x, P.y)) return; } };   // ses araya bina girince duyulmaz: görüş açık yönden
+        const called = RUN(2, () => { acik(250); return ev.called; });
         const feed = TH.feeds.slice(F0).some(f => /kaçırıyor/.test(f)), st1 = ev.st;
         const alarm = RUN(2, () => { P.x = w.bx - 120; P.y = w.by; return ev.st === 'fight'; });
         const fight = { escFree: ev.esc.every(b => !b.evAI), panic: w.panicT > 0 };
@@ -267,17 +268,38 @@ module.exports = {
       await p.evaluate(() => G.wrEnd(WEV));
     });
 
+    await t.step('ölüye iyilik olmaz: kırık arabanın sahibi ya da devrilen arabanın sürücüsü öldüyse, bayıldıysa teşekkür, para, şeref yok', async () => {
+      const r = await p.evaluate(() => {
+        const out = {}, P = G.player, sub = UI.el.sub, oku = () => (sub.classList.contains('hidden') ? '' : sub.textContent), L = [], say0 = UI.subtitle; UI.subtitle = function (n, x, ...a) { L.push(n + ': ' + x); return say0.call(this, n, x, ...a); };
+        const olc = (fn) => { L.length = 0; const m = P.money, h = G.honor, n = G.stats.helped | 0; fn(); return { para: +(P.money - m).toFixed(2), seref: G.honor - h, yardim: (G.stats.helped | 0) - n, soz: L.slice() }; };
+        HOUR(13);
+        for (const k of ['sag', 'olu', 'baygin', 'kacan']) {
+          const ev = FORCEAT('wagon'), n = ev.who; TH.goto(ev.wagon.x, ev.wagon.y);   // dibinde: yandaki çiçek araya girmesin
+
+          if (k === 'olu') { n.say('Yardım et...', 5); out.once = oku(); n.hurt(999, 'player', 'gun'); out.kesildi = oku(); n.say('Ben öldüm.'); out.olu2 = oku(); } else if (k === 'baygin') { n.down(40, true); } else if (k === 'kacan') { n.state = 'flee'; n.t = 9; }
+          n.x = ev.wagon.x - 60; n.y = ev.wagon.y;   // araya girmesin: tuş arabayı göstersin
+          const acts = ACTS(); out[k] = Object.assign(olc(() => TH.act(/Tekerleği Tamir Et/)), { sec: acts.includes('Tekerleği Tamir Et'), bitti: ev.done, ad: n.name, acts });
+        }
+        const ev = FORCEAT('wreck', NEARTOWN); G.wrRight(ev); ev.drv.hurt(999, 'player', 'gun'); ev.loaded = ev.crates.length; for (const c of ev.crates) c.remove = true; ev.crates = []; out.sandik = Object.assign(olc(() => G.wrDone(ev)), { bitti: ev.done });
+        UI.subtitle = say0; G.wrEnd(ev); G.law.level = 0; return out;
+      });
+      t.ok(r.sag.sec && r.sag.bitti && r.sag.para > 0 && r.sag.seref >= 4 && r.sag.yardim === 1 && r.sag.soz.length === 1 && r.sag.soz[0].startsWith(r.sag.ad), 'sağken öder, kendi adıyla teşekkür eder', r.sag);
+      for (const k of ['olu', 'baygin', 'kacan']) t.ok(r[k].sec && r[k].bitti && r[k].para === 0 && r[k].seref === 0 && r[k].yardim === 0 && !r[k].soz.length, k + ': karşılığı yok', r[k]);
+      t.ok(/Yardım et/.test(r.once) && r.kesildi === '' && r.olu2 === '', 'ölünce sözü kesilir, ölü konuşmaz', [r.once, r.kesildi, r.olu2]);
+      t.ok(r.sandik.bitti && r.sandik.para === 0 && r.sandik.seref === 0 && !r.sandik.soz.length, 'sürücü ölüyken sandık yüklemenin karşılığı yok', r.sandik);
+    });
+
     await t.step('devrilmiş araba: sürücünün gözü önünde yağma suç sayılır', async () => {
       const r = await p.evaluate(() => {
         HOUR(13);
         const ev = FORCEAT('wreck', NEARTOWN);
         if (!ev) return { made: false };
         const cr = ev.crates[0], d = ev.drv, ox = cr.x - ev.x, oy = cr.y - ev.y, L = Math.hypot(ox, oy) || 1;
-        d.x = cr.x + ox / L * 34; d.y = cr.y + oy / L * 34;   // sürücü sandığın hemen ötesinde, görüyor
+        for (let k = 0; k < 12; k++) { const a = Math.atan2(oy, ox) + (k & 1 ? 1 : -1) * ((k + 1) >> 1) * Math.PI / 6; d.x = cr.x + Math.cos(a) * 34; d.y = cr.y + Math.sin(a) * 34; if (G.los(d.x, d.y, cr.x, cr.y)) break; }   // sürücü sandığın hemen ötesinde, görüyor
         TH.goto(cr.x + ox / L * 8, cr.y + oy / L * 8);   // sandığın arabaya göre öbür yanında
-        const acts = ACTS(), m0 = G.player.money, h0 = G.honor, l0 = G.law.level;
+        const acts = ACTS(), m0 = G.player.money, h0 = G.honor, l0 = G.law.level, n0 = ev.crates.length;
         TH.act(/Sandığı Aç/);
-        return { made: true, acts, robbed: !!ev.robbed, gone: !!cr.remove, dm: +(G.player.money - m0).toFixed(2), dh: G.honor - h0, law: G.law.level - l0 };
+        return { made: true, acts, robbed: !!ev.robbed, gone: ev.crates.length === n0 - 1, dm: +(G.player.money - m0).toFixed(2), dh: G.honor - h0, law: G.law.level - l0 };
       });
       t.ok(r.made && r.acts.includes('Sandığı Aç'), 'sandık açılabilir', r.acts);
       t.ok(r.robbed && r.gone && r.dm > 0, 'sandık yağmalandı', r);

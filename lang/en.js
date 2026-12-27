@@ -1254,7 +1254,6 @@ I18N.add('en', {
     "Kırık Araba": "Broken Wagon",
     "Tekerleği Tamir Et": "Fix the Wheel",
     "Tamir": "Repair",
-    "Yolcu": "Traveler",
     "Allah razı olsun dostum!": "God bless you, friend!",
     "Parlayan Bir Şey": "Something Shiny",
     "İncele": "Inspect",

@@ -422,8 +422,9 @@ const UI = {
     if (Input.device === 'touch') return this.coach('wheel', '<b>' + Tr('Silah Çarkı') + '</b> · ' + Tr('Silah düğmesine kısa dokun: yumruk / son silah • Basılı tut, parmağını kaydırıp bırak.'), 6);
     return this.coach('wheel', Tr`<b>Silah Çarkı</b> için ${Input.glyph('wheel')} tuşuna bas. Seçimini yapmak için tekrar bas.`, 6); },
   coachAim(dur = 5) { return this.coach('aim', Tr`<b>Nişan almak</b> için ${Input.glyph('aim')} basılı tut`, dur); },
+  subCut() { clearTimeout(this._subT); this.subBy = null; this.el.sub.classList.add('hidden'); },
   subtitle(name, text, dur = 3, self, hint) {
-    const s = this.el.sub;
+    const s = this.el.sub; this.subBy = null;
     s.innerHTML = `<span class="sn ${self ? 'self' : ''}">${escapeHtml(name)}:</span> ${escapeHtml(text)}${hint ? `<span class="sub-skip">${hint}</span>` : ''}`;
     s.classList.remove('hidden', 'soft');
     clearTimeout(this._subT);

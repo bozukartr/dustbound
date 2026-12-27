@@ -2408,7 +2408,7 @@ const GameSystems = {
       for (let k = 0; k < n; k++) { const p = this.highSpot(x, y, 10, 110, 10); if (p) { const b = new NPC(p[0], p[1], 'bandit', { hostile: true, home: { x: p[0], y: p[1], r: 50 } }); b.aggro = false; b.ang = Math.atan2(P.y - p[1], P.x - p[0]) + rnd(-0.6, 0.6); b.alertUntil = this.t + 600; this.addEnt(b); } }
     } else if (type === 'wagon') {
       const n = new NPC(x, y, 'stranger', { state: 'static', event: ev });
-      n.eventType = 'wagon'; this.addEnt(n);
+      n.eventType = 'wagon'; ev.who = n; this.addEnt(n);
       ev.wagon = { x: x + 14, y: y - 4 }; ev.pr = new EncProp(x + 22, y - 9, 'cart', ev, { ang: rnd(-0.5, 0.5) }); this.addEnt(ev.pr);
       setTimeout(() => n.say(Tr('Hey dostum! Arabamın tekerleği kırıldı, bir el atar mısın?')), 400);
     } else if (type === 'peddler') {
@@ -2431,6 +2431,15 @@ const GameSystems = {
       this.lostItems.push({ x, y, item: ev.item });
     }
     this.events.push(ev);
+  },
+
+  /* kırık arabanın tekerleği takıldı: sahibi oradaysa öder ve teşekkür eder; öldürüldüyse, bağlıysa, kaçtıysa karşılığı yoktur */
+  fixCart(ev) {
+    if (ev.done) return;
+    const n = ev.who; ev.done = true; this.skillXp('strength', 5);
+    if (!n || !n.grateful || dist2(n.x, n.y, ev.x, ev.y) > 200 * 200) return;
+    this.earn(rnd(0.25, 1), Tr('Tamir')); this.addHonor(4); this.stat('helped', 1);
+    n.say(sayPick([Tr('Allah razı olsun dostum!'), Tr('Sağ ol dostum! Kasabaya gelirsen bir içki benden.')]), 3);
   },
 
   /* ================= KEŞİF / HARİTA ================= */
@@ -2689,7 +2698,7 @@ const GameSystems = {
       }]);
     }
     // olay arabası
-    for (const ev of this.events) if (ev.wagon && !ev.done && dist2(P.x, P.y, ev.wagon.x, ev.wagon.y) < (R || 30) * (R || 30) && (ck = ev)) add(ev.wagon.x, ev.wagon.y, Tr('Kırık Araba'), [{ n: Tr('Tekerleği Tamir Et'), hold: 3, kneel: 'work', fn: () => { ev.done = true; this.earn(rnd(0.25, 1), Tr('Tamir')); this.addHonor(4); this.stat('helped', 1); UI.subtitle(Tr('Yolcu'), Tr('Allah razı olsun dostum!'), 3); this.skillXp('strength', 5); } }]);
+    for (const ev of this.events) if (ev.wagon && !ev.done && dist2(P.x, P.y, ev.wagon.x, ev.wagon.y) < (R || 30) * (R || 30) && (ck = ev)) add(ev.wagon.x, ev.wagon.y, Tr('Kırık Araba'), [{ n: Tr('Tekerleği Tamir Et'), hold: 3, kneel: 'work', fn: () => this.fixCart(ev) }]);
     for(const port of W._ports||[]){
       const {x,y}=port.harborPier,px=x-3*TS;
       if(dist2(P.x,P.y,px,y)<(R||30)**2){
