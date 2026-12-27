@@ -2290,7 +2290,7 @@ class NPC extends Ent {
     // tetiği çekmeden önce bir kez daha bakar: hedef az önce duvarın ardına geçtiyse ateş etmez
     if (!G.los(this.x, this.y, P.x, P.y)) { this.sees = false; this.seeT = 0.2; this.cool = 0.3; return false; }
     this.cool = W.rate * rnd(3.75, 4.75) + (this.isLaw ? 0 : 0.3);
-    this.mag--;
+    this.mag--; this.shotAt = G.t;
     const acc = Math.max(0.01, G.npcSpread(this, P, pd, moving) + G.hgSpread(this, P)), n = W.pellets ? 4 : 1;
     const dmg = this.weapon === 'shotgun' ? 7 : this.weapon === 'repeater' ? 13 : this.weapon === 'rifle' ? 22 : 11;
     for (let i = 0; i < n; i++) G.fireRay(this.x + Math.cos(this.ang) * 7, this.y + Math.sin(this.ang) * 7, facing + acc * (Math.random() - Math.random()), W.range * hr, dmg * (G.difficulty === 'hard' ? 1.25 : 1), this, { npc: true, gd: pd + rnd(4, 50) });

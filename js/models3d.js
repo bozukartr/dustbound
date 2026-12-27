@@ -1164,6 +1164,7 @@
       p[3][1] -= .065*q;
       return;
     }
+    if (st.reload && st.reload.q !== undefined && !st.act) return;   // eller js/gunplay.js'de
     if (st.reload || st.act) { p[6] = [-0.1, 0, 0.9]; p[7] = [0, 0, 1.6]; p[4] = [0.1, 0, 0.7]; p[5] = [0, 0, 1.2]; return; }
     if (st.rope !== undefined && st.rope !== null) { ropeArm(p, st); return; }
     if (st.aim && wk === 'lasso' && !(st.swing > 0)) { p[6] = [-0.3, 0, 2.75]; p[7] = [0, 0, 0.25]; return; }   // ilmeği baş üstünde çevirir

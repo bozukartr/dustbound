@@ -274,7 +274,7 @@
     const gait = Math.sin(t*2.6)*.022;
     let pitch = .08, yaw = -.65, roll = 0;
     if (gun === 'long' || gun === 'pistol') {
-      if (!st.reload) grip(pose, gun === 'long' ? 'rifle' : 'side', .94-.14*moving);
+      grip(pose, gun === 'long' ? 'rifle' : 'side', .94-.14*moving);
       return;
     }
     if (id === 'bow') {
