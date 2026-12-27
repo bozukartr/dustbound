@@ -288,7 +288,34 @@ const Traffic = {
     return true;
   },
   /* Yolu kapalı kalan araba ne yapar: bekler, geri çekilir, yanından dolanır, geri döner. ob: önündeki, gap: arası */
+  /* Duran iri gövdeler (bağlı ve başıboş at, park etmiş araba, duran atlı) kaçınılacak daireler olarak: araba yolunu bunların
+     çevresinden çizer (TownPath.cartRoute) */
+  statics(w, R = 320) {
+    const out = [], C = CAPS_B, E = G.ents, q = w.skirt, P = G.player;
+    if (q && w.skirtT > 0 && !q.remove && q.kind !== 'wagon' && q.kind !== 'horse') out.push({ x: q.x, y: q.y, r: 5 }); if (!P.riding && !P.dead && Math.abs(P.x - w.x) < R && Math.abs(P.y - w.y) < R && (P.mv || 0) < 0.05) out.push({ x: P.x, y: P.y, r: 5 });
+    for (let i = 0; i < E.length; i++) {
+      const o = E[i], k = o.kind;
+      if (o === w || o.remove || o.hide || o.dead || !(k === 'horse' || k === 'wagon' || (k === 'npc' && o.mounted)) || Math.abs(o.x - w.x) > R || Math.abs(o.y - w.y) > R) continue;
+      if (this.speed(o) > 4 || (k === 'wagon' && this.yields(o) && (o.spd || 0) > 1)) continue;
+      const n = this.caps(o, C);
+      for (let c = 0; c < n; c++) for (const f of [0, 0.5, 1]) out.push({ x: C[c * 5] + (C[c * 5 + 2] - C[c * 5]) * f, y: C[c * 5 + 1] + (C[c * 5 + 3] - C[c * 5 + 1]) * f, r: C[c * 5 + 4] });
+    }
+    return out;
+  },
+  /* araba (x, y) noktasında, a yönünde dursa gövdesi ve atları kimseye ve hiçbir duvara değmez mi */
+  fitsAt(w, x, y, a) {
+    this.save(w); w.x = x; w.y = y; w.ang = a; w.trail(true);
+    const ok = this.touch(w) <= 0 && !this.wall(w); this.restore(w); return ok;
+  },
+  /* a'dan b'ye giderken duran bir gövdeye sürtünür mü */
+  segFree(L, a, b, pad) {
+    for (const c of L) if (segSeg(a[0], a[1], b[0], b[1], c.x, c.y, c.x, c.y) < c.r + pad) return false;
+    return true;
+  },
   jamThink(w, ob, gap, dt) {
+    // aynı yerde geçen süre ve yapılan manevra: başka yola dönmeye karar verse de sıfırlanmaz, ancak oradan uzaklaşınca
+    if (w.mvX === undefined || Math.hypot(w.x - w.mvX, w.y - w.mvY) > 130) { w.mvX = w.x; w.mvY = w.y; w.mvN = 0; w.mvT = 0; }
+    w.mvT += dt;
     // deneme sayısı ancak takıldığı yerden iyice uzaklaşınca sıfırlanır (ileri geri gidip aynı yerde dönüp durmasın)
     if (w.jamN && Math.hypot(w.x - w.jamX, w.y - w.jamY) > 70) w.jamN = w.jamAll = 0;
     if (w.jamN || w.jamAll) w.jamAll += dt;
@@ -296,12 +323,12 @@ const Traffic = {
     if (!w.jamN && !w.hold) { w.jamX = w.x; w.jamY = w.y; w.jamAll = 0; }
     w.hold = (w.hold || 0) + dt; w.jamAll = Math.max(w.jamAll || 0, w.hold);
     if (w.hold < TRAF.THINK) return;
-    const P = G.player, back = (px) => { w.backD = px; w.hold = 0; w.jamN = (w.jamN || 0) + 1; w.lnT = 0; };
+    const P = G.player, back = (px) => { w.backD = px; w.hold = 0; w.jamN = (w.jamN || 0) + 1; w.mvN++; w.lnT = 0; if (w.route && !w.city) { w.reway = true; w.wayT = 0; } };   // kasabada: geri çekilince yolunu duranların çevresinden yeniden çizer
     const big = ob.kind === 'wagon' || ob.kind === 'horse' || ob.mounted, noBack = w.backNo > G.t;
     if (!big) {
       // yaya ya da hayvan: seslenir, bekler; çekilmiyorsa etrafından dolaşır, dolaşacak yer yoksa geri döner
-      if (w.hold > 3.2 && !(w.skirtT > 0)) { w.skirt = ob; w.skirtT = 7; w.lnT = 0; w.hold = 1.7; if (gap < 12 && !noBack) w.backD = 24; w.jamN = (w.jamN || 0) + 1; }
-      if (w.jamN > 4 && w.hold > 3) this.turnAway(w);
+      if (w.hold > 3.2 && !(w.skirtT > 0) && w.mvN < 3) { w.skirt = ob; w.skirtT = 7; w.lnT = 0; w.hold = 1.7; if (gap < 12 && !noBack) { back(24); w.hold = 1.7; } else w.jamN = (w.jamN || 0) + 1; }
+      if ((w.jamN > 4 || w.mvN >= 3) && w.hold > 3 && w.leg !== 'out') { this.turnAway(w); w.mvN = 2; }
       return;
     }
     w.skirt = ob; w.skirtT = 5;
@@ -312,10 +339,11 @@ const Traffic = {
       const mine = noBack ? false : ob.backNo > G.t || w.id < ob.id;
       if (!mine && w.hold < 7 && !(noBack && ob.backNo > G.t)) return;
     }
-    if (!noBack && (w.jamN || 0) < 3) { back(face ? 34 + 14 * (w.jamN || 0) : (w.lnNone ? 26 : 16) + 14 * (w.jamN || 0)); return; }
-    if (w.jamAll > TRAF.LAST) {
+    const tired = w.mvN >= 4 || w.mvT > 34;   // burada yeterince uğraştı: ileri geri gitmeyi bırakır
+    if (!noBack && !tired && (w.jamN || 0) < 3) { back(face ? 34 + 14 * (w.jamN || 0) : (w.lnNone ? 26 : 16) + 14 * (w.jamN || 0)); return; }
+    if (w.jamAll > TRAF.LAST || (tired && w.hold > 2.5)) {
       if (!G.onScreen(w.x, w.y, 60)) { w.remove = true; return; }
-      w.ghostT = 2.4; w.jamAll = w.hold = w.jamN = 0; w.ignoreO = ob; w.ignoreT = 2.4;
+      w.ghostT = 2.8; w.jamAll = w.hold = w.jamN = 0; w.mvX = undefined; w.ignoreO = ob; w.ignoreT = 2.8;
       return;
     }
     if ((w.jamN || 0) >= 3 && w.hold > 2.5) { this.turnAway(w); w.hold = 0; w.jamN = 1; }
@@ -376,7 +404,7 @@ const Traffic = {
       const c = w.cnode; w.cnode = w.cprev; w.cprev = c; w.route = null; G.cityNext(w);
     } else if (w.route && w.leg === 'in' && w.exitPt) {
       w.route = TownPath.find(w.stopT, w.x, w.y, w.exitPt[0], w.exitPt[1], 6) || [w.exitPt.slice()]; w.ri = 0; w.leg = 'out'; w.slot = null;
-    } else if (!w.route) w.dir = -w.dir;
+    } else if (!w.route) w.dir = -w.dir; else { w.reway = true; w.wayT = 0; }
     if (this.near(w)) Bubbles.add(w, sayPick([Tr('Buradan geçilmez, dönelim.'), Tr('Öbür yoldan gideyim bari.')]), 2.2);
   },
   /* uzun gövdenin (at, atlı) burnu bu adımda bir arabanın içine daha çok giriyor mu (js/entities.js moveOk) */
