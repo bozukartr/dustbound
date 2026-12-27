@@ -22,6 +22,19 @@ module.exports = {
       };
     });
 
+    await t.step('harita çerçevesinin dışında oyun görünür: harita (keşfedilmemiş yerler de) opak, dışı yarı saydam; göstergeler gizli; boy değişince görüntü silinmez', async () => {
+      const r = await p.evaluate(async () => {
+        const wait = (ms) => new Promise(f => setTimeout(f, ms)), o = {}, hud = () => +getComputedStyle(document.getElementById('hud-bl')).opacity, dolu = () => { const c = document.createElement('canvas'); c.width = c.height = 24; const g = c.getContext('2d'); g.drawImage(G.canvas, 0, 0, 24, 24); const q = g.getImageData(0, 0, 24, 24).data; let n = 0; for (let i = 0; i < q.length; i += 4) if (q[i] + q[i + 1] + q[i + 2] > 30) n++; return n; };
+        const at = (x, y) => UI.mapStatic.getContext('2d').getImageData(x * UI.mapDPR, y * UI.mapDPR, 1, 1).data[3] / 255, M = UI.map, tw = TH.town('harlow');
+        G.reveal.fill(0); G.rebuildFog(); G.revealAt(tw.cx, tw.cy, 900); G.rebuildFog(); UI.openMap(); M.zoom = 0.24; M.cx = WW / 2; M.cy = WH / 2; UI.mapDirty = true; await wait(400);
+        const S = (x, y) => [innerWidth / 2 + (x / TS - M.cx) * M.zoom, innerHeight / 2 + (y / TS - M.cy) * M.zoom], a = S(tw.cx + 260, tw.cy + 200);
+        o.acik = at(a[0], a[1]); o.kapali = at(...S(WW * TS * 0.55, WH * TS * 0.8)); o.cevre = at(innerWidth - 60, innerHeight / 2); o.hud = hud(); o.zemin = getComputedStyle(document.getElementById('mapscreen')).backgroundColor;
+        G.resize(); await wait(400); o.boy = dolu(); UI.closeAll(); await wait(300); o.sonra = hud(); return o;
+      });
+      t.ok(r.acik > 0.99 && r.kapali > 0.99, 'harita opak', r); t.ok(r.cevre > 0.35 && r.cevre < 0.7 && r.zemin === 'rgba(0, 0, 0, 0)', 'arkası görünür', r);
+      t.ok(r.hud === 0 && r.sonra === 1, 'göstergeler yalnız haritada gizli', r); t.ok(r.boy > 400, 'boy değişince oyun yeniden çizildi', r);
+    });
+
     await t.step('açıklamadaki göz türü haritada gizler ve gösterir; tercih saklanır, hedef konmaz', async () => {
       const r = await p.evaluate(() => {
         G.setWaypoint(null);

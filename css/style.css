@@ -74,7 +74,7 @@ body.deadeye #fx-deadeye { opacity: 1; }
 
 /* ---------------- HUD ---------------- */
 #hud { position: absolute; inset: 0; pointer-events: none; }
-body.modal-open #hud > :not(#toasts):not(#feed) { opacity: 0.0; }
+body.modal-open #hud > :not(#toasts):not(#feed), body.map-on #hud > :not(#toasts):not(#feed) { opacity: 0.0; }
 
 /* Sol alt gösterge kümesi: pirinç kadranlı radar (208 px), yayında madalyonlar. Her madalyon kadranın merkezine
    (--cx, --cy) konup kuzeyden saat yönünde açısıyla (--a) ve kadranın kenarından (--rb) uzaklığıyla (--d) yerleşir:
@@ -683,9 +683,9 @@ table.ctrl td { padding: 5px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0
 table.ctrl td.c-ps { color: #a8c0ff; }
 
 /* ---------------- Harita ---------------- */
-/* Masadaki harita: deri çerçeve, pirinç iç kenar ve köşe gönyeleri; üstte kurdeleli yer etiketi,
+/* Harita oyunun üstünde açılır: harita çerçevesinin dışı yarı saydam (js/ui.js MAP_DESK), arkada oyun görünür. Deri çerçeve, pirinç iç kenar ve köşe gönyeleri; üstte kurdeleli yer etiketi,
    solda açıklama kartı, sol altta konum kartı, altta tuş şeridi */
-#mapscreen { position: fixed; inset: 0; z-index: 25; background: #2a1d12; animation: mapIn 0.28s ease-out; }
+#mapscreen { position: fixed; inset: 0; z-index: 25; animation: mapIn 0.28s ease-out; }
 @keyframes mapIn { from { opacity: 0; } }
 #mapcanvas { position: absolute; inset: 0; cursor: crosshair; }
 #map-frame { position: absolute; inset: 0; pointer-events: none; border: 12px solid #150f0a;
