@@ -76,7 +76,7 @@ const G = {
     if (this.homeEdit) this.homeEditEnd(true);   // evi düzenleme kipi (js/homestead.js)
     this.reveal = new Uint8Array(FW * FW);
     if (!this.fogCanvas || this.fogCanvas.width !== FW) { this.fogCanvas = makeCanvas(FW, FW); this.fogCtx = this.fogCanvas.getContext('2d'); this.fogEdge = makeCanvas(FW, FW); this.fogEdgeCtx = this.fogEdge.getContext('2d'); }
-    this.travelT = 10; this.eventT = 70;
+    this.travelT = 10; this.eventT = 70; this.evLast = []; this.said = {};
     this.amb = { birds: [], tumbles: [], flies: [] };
     this.curTown = null; this.curRegion = null; this.hints = {};
     this.tale = null; this.tk = null; this.cine = false;
@@ -417,11 +417,11 @@ const G = {
       depths: this.depths, below: this.upB?.depth ? { level:this.upB.depth.level, origin:this.upB.depth.origin, litBefore:this.upB.depth.litBefore, lit:!!P.lantern } : null,
       v: SAVE_V, mapId: this.world._mapId, bt: this.world._bt, mapProgress: this.mapProgress, clock: this.clock, pace: this.pace, cal: this.cal || 0, difficulty: this.difficulty, background: this.background,
       profile: this.profile,
-      player: { x: sat ? sat.x0 : P.x, y: sat ? sat.y0 : P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, struck: P.struck || 0, torchT: P.torchT || 0, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: P.riding ? (P.riding.kind === 'wagon' ? 2 : 1) : 0 },
+      player: { x: sat ? sat.x0 : P.x, y: sat ? sat.y0 : P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, struck: P.struck || 0, torchT: P.torchT || 0, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, wear: P.wear, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: P.riding ? (P.riding.kind === 'wagon' ? 2 : 1) : 0 },
       horse: h ? { breed: h.breed, name: h.name, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead, shod: h.shod } : null,
       weather: this.weather, loads: [this.heatLoad || 0, this.coldLoad || 0], law: this.law, honor: this.honor, bank: this.bank, scars: this.scars, stats: this.stats, skills: this.skills, achieved: this.achieved,
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
-      woodlots: [...this.woodlots], burnt: this.blzSave(), rem: this.saveRem(),
+      hsold: this.hsold || null, evLast: this.evLast || [], said: Object.fromEntries(SAID.KEEP.filter(k => this.said && this.said[k]).map(k => [k, this.said[k]])), woodlots: [...this.woodlots], burnt: this.blzSave(), rem: this.saveRem(),
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, memorials: this.memorials, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
       sight: 1, opened: this.opened, hsale: this.saveHsale(), skiff: this.skiff, tale: this.saveTale(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, bathRent: this.bathRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, kin: this.kin, tfire: this.tfire, may: this.may, rum: this.rum, jail: this.jail, ncr: this.ncr, cmp: this.cmpSave(), fav: this.fav, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
@@ -581,7 +581,7 @@ const G = {
     part('memorials', () => this.restoreMemorials(d.memorials || []), () => this.restoreMemorials([]));
     this.world.harvested = new Map(d.harvested || []);
     part('burnt', () => this.blzRestore(d.burnt), () => { this.burnt = new Map(); });   // yanmış ağaç ve çalılar (js/blaze.js)
-    part('woodlots', () => Woodcutting.restore(d.woodlots));
+    part('woodlots', () => Woodcutting.restore(d.woodlots)); this.evLast = Array.isArray(d.evLast) ? d.evLast.slice(-ENC.KEEP) : []; this.said = {}; if (d.said) for (const k of SAID.KEEP) if (Array.isArray(d.said[k])) this.said[k] = d.said[k].slice(-SAID.WORLD); this.hsold = d.hsold && Array.isArray(d.hsold.s) ? d.hsold : null;
     this.world.searched = new Map(d.searched || []); this.ruinNotes = d.ruinNotes || {};   // harabe ve ofislerde aranan eşyalar (js/ruins.js)
     part('heir', () => this.loadHeir(d.heir), () => this.loadHeir(null));   // Ashcombe yadigârları (js/heirlooms.js)
     part('ruinNotes', () => this.applyRuinState());
@@ -594,7 +594,7 @@ const G = {
     { const inv = p.inv || {}, x = d.invX || {}; for (const k in x) if (ITEMS[k]) { inv[k] = (inv[k] || 0) + x[k]; delete x[k]; } for (const k in inv) if (!ITEMS[k]) { x[k] = (x[k] || 0) + inv[k]; delete inv[k]; } p.inv = inv; if (Object.keys(x).length) more.invX = x; else delete more.invX; }
     p.weapons = (p.weapons || []).filter(w => WEAPONS[w]); if (!WEAPONS[p.weapon]) p.weapon = 'fists'; if (!WEAPONS[p.lastWeapon]) p.lastWeapon = 'fists';
     const P = this.player = new Player(p.x, p.y, { name: p.name, look: p.look });
-    Object.assign(P, { inv: p.inv, ammo: p.ammo, clip: p.clip, weapon: p.weapon, lastWeapon: p.lastWeapon, money: p.money, hp: p.hp, sta: p.sta, de: p.de, hunger: p.hunger, thirst: p.thirst, energy: p.energy, clean: p.clean, deCore: p.deCore, sick: p.sick, immuneT: p.immuneT || 0, painT: p.painT || 0, limberT: p.limberT || 0, coolT: p.coolT || 0, poison: p.poison || 0, poisonBy: p.poisonBy || null, faintCd: p.faintCd || 0, canteen: p.canteen, coat: p.coat, mask: p.mask || null, lastMask: p.lastMask || null, lantern: p.lantern });
+    Object.assign(P, { inv: p.inv, ammo: p.ammo, clip: p.clip, weapon: p.weapon, lastWeapon: p.lastWeapon, money: p.money, hp: p.hp, sta: p.sta, de: p.de, hunger: p.hunger, thirst: p.thirst, energy: p.energy, clean: p.clean, deCore: p.deCore, sick: p.sick, immuneT: p.immuneT || 0, painT: p.painT || 0, limberT: p.limberT || 0, coolT: p.coolT || 0, poison: p.poison || 0, poisonBy: p.poisonBy || null, faintCd: p.faintCd || 0, canteen: p.canteen, coat: p.coat && ITEMS[p.coat] ? p.coat : null, wear: Object.fromEntries(Object.entries(p.wear || {}).filter(([k, v]) => ITEMS[v] && ITEMS[v].wear === k)), mask: p.mask || null, lastMask: p.lastMask || null, lantern: p.lantern });
     P.weapons = new Set(p.weapons); P.struck = p.struck | 0; P.torchT = +p.torchT || 0;   // kibrit kutusu, yanan meşale (js/firetools.js)
     if (this.settings.gfx === 2 && p.heldTool && P.has(p.heldTool) && TOOL_SLOTS.some(s => s.includes(p.heldTool))) P.heldTool = p.heldTool;
     // otelin üst katında kaydedildiyse o kat geri kurulur (oyuncunun yeri zemin katta bir eşyanın içine düşebilir)
@@ -1926,6 +1926,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(PlotSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CitySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcNav));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcMind));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(DialogSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcSense));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcCombat));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcMorale));
@@ -1941,9 +1942,12 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(BizDeco));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(TycoonSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(InfluenceSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(LawWordSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(WardrobeSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(HorseSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(GuardSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(FeudSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(RoadEventSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(EncounterSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(BodySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HighGround));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HaulSystems));

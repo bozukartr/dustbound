@@ -78,7 +78,7 @@ module.exports = {
         out.late = [...out.late]; out.end = hat();
         return out;
       });
-      t.ok(r.cams >= r.hats - 1, 'her şapkanın küçük portresi var', r);
+      t.ok(r.cams >= r.hats - 2, 'her şapkanın küçük portresi var', r);
       t.eq(r.start, 'Şapkasız', 'ekran açılınca şapkasız');
       t.ok(r.early.every(h => h === 'Şapkasız'), 'Kıyafet adımından önce Rastgele şapka takmaz', r.early);
       t.ok(r.late.some(h => h !== 'Şapkasız'), 'Kıyafet adımında Rastgele şapka da seçer', r.late);

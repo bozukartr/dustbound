@@ -72,7 +72,7 @@ const FavorSystems = {
   favTake(e) {
     const c = e.favAsk?.c; if (!c) return; e.favAsk = null; this._favE = null;
     c.u = Math.round(this.clock + FAV.H[c.k] * 60); this.fav.cur = c; this.fav.last = c.k;
-    e.say(pick([Tr('Eksik olma.'), Tr('Bunu unutmam.')]), 2.4); this.favMark(true); Audio_.ui('ok');
+    e.say(sayPick([Tr('Eksik olma.'), Tr('Bunu unutmam.')]), 2.4); this.favMark(true); Audio_.ui('ok');
   },
   favDrop(e, line) { e.favAsk = null; this._favE = null; this.fav.next = this.day + this.hour / 24 + 0.6; if (line) e.say(line, 2.4); },
 
@@ -97,7 +97,7 @@ const FavorSystems = {
     if (!h) {
       let p = c.st ? this.horseNear(P) || [P.x, P.y + 20, 0] : dist2(P.x, P.y, c.x, c.y) < 1000 * 1000 ? [c.x, c.y, hash2(c.x, c.y, 3) * TAU] : null; if (!p) return null;
       const R = new RNG(this.personalSeed('at:' + c.nm + c.id)), B = HORSE_BREEDS[c.breed], col = R.pick(B.cols);
-      h = this._favH = new Horse(p[0], p[1], c.breed, { owner: 'npc', name: c.nm, look: { col, mane: shadeHex(col, -0.45), blaze: R.chance(0.4), blanket: R.pick(['#8a2a20', '#2a4a6a', '#4a6a3a', '#6a4a2a']) } });
+      h = this._favH = new Horse(p[0], p[1], c.breed, { owner: 'npc', name: c.nm, look: horseCoat(c.breed, R.next()) });
       h.ang = p[2]; h.fav = 1; this.addEnt(h);
     }
     return h;
@@ -135,7 +135,7 @@ const FavorSystems = {
     if (!this._favW) { this._favW = 1; if (!this.waypoint) this.favMark(true); }
     this.favMark();
   },
-  favLead(h) { const P = this.player; h.graze = false; h.state = 'come'; h.t = 30; Audio_.neigh(h.x, h.y); UI.subtitle(P.name, pick([Tr('Tamam, tamam. Eve gidiyoruz.'), Tr('Sakin ol. Seni bekliyorlar.')]), 1.8, true); this.favStep(1); },
+  favLead(h) { const P = this.player; h.graze = false; h.state = 'come'; h.t = 30; Audio_.neigh(h.x, h.y); UI.subtitle(P.name, sayPick([Tr('Tamam, tamam. Eve gidiyoruz.'), Tr('Sakin ol. Seni bekliyorlar.')]), 1.8, true); this.favStep(1); },
 
   /* ---------------- eylemler ---------------- */
   /* npcActions'ın başı: rica eden, borçlu */
@@ -157,7 +157,7 @@ const FavorSystems = {
       if (!c.no) return [{ n: Tr('Borcunu Hatırlat'), mt: 1, fav: 1, fn: () => {
         UI.subtitle(P.name, Tr`${to} alacağını soruyor.`, 1.6, true); this.favHold(e);
         const ok = chance(clamp(0.4 + this.skill('charisma') * 0.05 + this.opOf(r) * 0.004 + (this.honor > 30 ? 0.12 : 0), 0.2, 0.92));
-        setTimeout(() => { if (e.dead || e.remove || this.fav.cur !== c) return; if (ok) this.favGot(e, Tr('Ben de getirecektim. Al, sayması senden.')); else { c.no = 1; e.say(pick([Tr('Haftaya. Geçen hafta da öyle demiştim, biliyorum.'), Tr('Üstümde yok. Evde de yok.')]), 3); } }, 1500);
+        setTimeout(() => { if (e.dead || e.remove || this.fav.cur !== c) return; if (ok) this.favGot(e, Tr('Ben de getirecektim. Al, sayması senden.')); else { c.no = 1; e.say(sayPick([Tr('Haftaya. Geçen hafta da öyle demiştim, biliyorum.'), Tr('Üstümde yok. Evde de yok.')]), 3); } }, 1500);
       } }, hi];
       return [{ n: Tr('Sıkıştır'), fn: () => { UI.subtitle(P.name, Tr('Şimdi. Burada.'), 1.4, true); this.favHold(e); this.addHonor(-1); this.resOpinion(e, -12); setTimeout(() => { if (!e.dead && !e.remove && this.fav.cur === c) this.favGot(e, Tr('Tamam! Al, elini çek.')); }, 1200); } }, hi];
     }
@@ -170,7 +170,7 @@ const FavorSystems = {
     const c = this.fav?.cur, P = this.player; if (!c) return;
     if (c.k !== 'med') return;
     const b = this.favB(c.st ? c.h : c.b); if (!b) return;
-    if (!c.st) { const s = b.staffNpc; if (this.insideB === b && s && !s.dead && !s.remove && dist2(P.x, P.y, s.x, s.y) < 60 * 60) add(s.x, s.y, s.name, [{ n: Tr`İlacı Al: ${c.who}`, fn: () => { s.say(pick([Tr('Yemekten sonra bir kaşık. Fazlası işe yaramaz.'), Tr('Hazır. Şişeyi güneşte bırakma.')]), 3); Audio_.ui('ok'); this.favStep(1); } }], 9); }
+    if (!c.st) { const s = b.staffNpc; if (this.insideB === b && s && !s.dead && !s.remove && dist2(P.x, P.y, s.x, s.y) < 60 * 60) add(s.x, s.y, s.name, [{ n: Tr`İlacı Al: ${c.who}`, fn: () => { s.say(sayPick([Tr('Yemekten sonra bir kaşık. Fazlası işe yaramaz.'), Tr('Hazır. Şişeyi güneşte bırakma.')]), 3); Audio_.ui('ok'); this.favStep(1); } }], 9); }
     else if (dist2(P.x, P.y, b.door.x, b.door.y) < (R || 26) ** 2) add(b.door.x, b.door.y, b.name, [this.favDrug()], 9);
   },
   favDrug() { return { n: Tr('İlacı Bırak'), mt: 1, fn: () => { Audio_.play('door_knock') || Audio_.thud(0.3); const r = this.favRes(this.fav.cur?.id); if (r) this.favDone(this.favEnt(r), r); } }; },

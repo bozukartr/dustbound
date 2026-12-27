@@ -56,7 +56,7 @@ const NpcMorale = {
       e.retreat = m < MORALE.RETREAT;
       if (e.retreat && !e.backup) {
         e.backup = true;
-        e.say(pick([Tr('Destek lazım!'), Tr('Adam yollayın!'), Tr('Vuruldum! Yardım edin!')]), 2);
+        e.say(sayPick([Tr('Destek lazım!'), Tr('Adam yollayın!'), Tr('Vuruldum! Yardım edin!')]), 2);
         if (this.law.level > 0 && !this.lawLoc) this.law.spawnT = Math.min(this.law.spawnT, Math.max(4, Math.min(this.law.spawnT, this.lawETA()) * 0.6));
       }
       return false;
@@ -73,7 +73,7 @@ const NpcMorale = {
     if (m >= MORALE.BREAK) return false;
     // kırıldı: yakındaysan ve görüyorsa teslim olur; uzaksa yarı yarıya kaçar
     if (sees || chance(0.5)) this.npcSurrender(e);
-    else { e.fleeing = true; e.cov = null; e.nav = null; e.say(pick([Tr('Kaçın!'), Tr('Benden bu kadar!'), Tr('Geri çekilin!')]), 2); }
+    else { e.fleeing = true; e.cov = null; e.nav = null; e.say(sayPick([Tr('Kaçın!'), Tr('Benden bu kadar!'), Tr('Geri çekilin!')]), 2); }
     return true;
   },
   /* Teslim ol: silahını yere atar, ellerini kaldırır (G.surrender oyuncunun kanuna teslim olmasıdır, js/systems.js) */
@@ -83,7 +83,7 @@ const NpcMorale = {
     e.state = 'surrender'; e.surrT = 0; e.awayT = 0; e.aggro = false; e.fleeing = false; e.retreat = false;
     e.cov = null; e.nav = null; e.search = null; e.lkp = null; e.awState = null; e.aw = 0; e.lookAt = null; e.mv = 0; e.spd = 0;
     e.anim = { k: 'handsup', t: 0, dur: 1e9 };
-    e.say(pick([Tr('Tamam, tamam! Teslim oluyorum!'), Tr('Ateş etme! Silahımı bıraktım!'), Tr('Yeter! Teslim!')]), 2.5);
+    e.say(sayPick([Tr('Tamam, tamam! Teslim oluyorum!'), Tr('Ateş etme! Silahımı bıraktım!'), Tr('Yeter! Teslim!')]), 2.5);
   },
   /* Teslim olmuş: durur, oyuncuya döner, ellerini kaldırır. Oyuncu uzaklaşıp ekrandan çıkınca bir süre sonra sıvışır */
   surrenderStep(e, dt, pd) {
@@ -91,7 +91,7 @@ const NpcMorale = {
     e.mv = 0; e.spd = 0; e.surrT += dt;
     e.ang = turnTo(e.ang, Math.atan2(P.y - e.y, P.x - e.x), dt * 3);
     if (!e.anim || e.anim.k !== 'handsup') e.anim = { k: 'handsup', t: 0, dur: 1e9 };
-    if (Math.random() < dt * 0.08) e.say(pick([Tr('Ateş etme...'), Tr('Silahsızım, bak!'), Tr('Beni şerife götür, vurma yeter.')]), 2);
+    if (Math.random() < dt * 0.08) e.say(sayPick([Tr('Ateş etme...'), Tr('Silahsızım, bak!'), Tr('Beni şerife götür, vurma yeter.')]), 2);
     e.awayT = pd > MORALE.LEAVE ? e.awayT + dt : 0;
     if (e.awayT > 20 && !this.onScreen(e.x, e.y, 40)) { e.remove = true; this.qEvent('fled', e); }
   },

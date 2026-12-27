@@ -99,6 +99,9 @@ const D3 = window.D3 = window.D3 || {};
     SOLID: 0, FOLIAGE: 1, WATER: 2, EMIT: 3, TERRAIN: 4, PLANKH: 5, PLANKV: 6, SHINGLE: 7, LOG: 8, FLOOR: 9,
     PAPER: 10, GLASS: 11, STRATA: 12, CLOTH: 13, HAIR: 14, FIRE: 15, STONE: 16, CHECK: 17, PLASTER: 18, BRICK: 19, STRAW: 20,
     FACE: 23, EYE: 24, LID: 25, LOCK: 26, BEARD: 27, SUIT: 28, HIDE: 29, TAIL: 30, PONCHO: 31, CLAYTILE: 32, TIN: 33, PAINT: 34, METAL: 35, BALLAST: 36,
+    // 40-47 desenli kumaş (js/wardrobe.js; 100-107 palto eteğinde, 110-117 pançoda), 50-57 at donu (60: film çimeni, js/film3d.js). wind: ikinci renk ya da tohum,
+    // param: desenin sıklığı ya da payı
+    FAB: 40, HIDEPAT: 50,
   };
   // aux.z: CUT kesitte kameraya bakan duvar alçalır; HIDECUT kesitte gizlenir (süs); ROOF kesitte gizlenir ama gölge düşürür;
   // HOLE oyuncunun önünü kapatınca oyuncunun çevresinde delinir (taç, saçak); CLOTH kumaş: rüzgârda dalgalanır (bayrak,
@@ -363,8 +366,9 @@ uniform bool uAnimated;
 uniform float uTime, uCutOn, uCutH, uShadowPass, uWind;
 uniform vec2 uCamH;       // yatayda sahneden kameraya doğru yön (dünya x, z)
 uniform vec3 uFall;       // yanan binanın çatısı (js/burning.js): duvar yüksekliği, iniş (0-1), tohum
-out vec3 vPos; out vec3 vNor; out vec4 vCol; out vec4 vAux; out vec4 vLS;
+out vec3 vPos; out vec3 vNor; out vec4 vCol; out vec4 vAux; out vec4 vLS; out vec2 vPat;
 mat4 pose(inout vec3 local, int material){
+  if (material >= 40 && material < 58) material = material < 50 ? 28 : 0; else if (material >= 100) material = material < 110 ? 30 : 31;   // desenli kumaş kendi türü gibi bükülür
   int bi = int(aAux.x * 255.0 + 0.5);
   mat4 B = uBones[bi];
   // Kapakların dış kenarı sabit kalır. İç kenarlar gözün önünde buluşur.
@@ -418,7 +422,8 @@ void main(){
     n = mat3(B) * aNor;
   }
   int fl = int(aAux.z * 255.0 + 0.5);
-  float w = aAux.y * uWind;
+  bool pat = (material >= 40 && material < 58) || material >= 100;
+  float w = pat ? 0.0 : aAux.y * uWind;
   if ((fl & 128) != 0) {
     // kumaş: yüzeyine dik dalga; dalga direkten (yerel x) ya da ipten (yerel y) uzaklaştıkça büyür
     float ph = uTime * (5.0 + uWind * 2.5) - aPos.x * 0.85 + aPos.y * 0.35 + wp.x * 0.013 + wp.z * 0.017;
@@ -451,7 +456,8 @@ void main(){
     }
   }
   vPos = wp.xyz; vNor = n; vCol = aCol; vAux = aAux;
-  if (material >= 23 && material < 32) vAux.xyw = local;   // canlılar (32 ve sonrası yapı malzemesi)
+  vPat = aAux.yw;
+  if ((material >= 23 && material < 32) || pat) vAux.xyw = local;   // canlılar (32 ve sonrası yapı malzemesi)
   vLS = uLVP * vec4(wp.xyz + normalize(n) * 0.8, 1.0);
   gl_Position = hide ? vec4(2.0, 2.0, 2.0, 1.0) : (uShadowPass > 0.5 ? uLVP : uVP) * wp;
 }`;
@@ -465,7 +471,7 @@ void main(){ o = vec4(1.0); }`;
   const FS_GBUF = `#version 300 es
 precision highp float;
 precision highp int;
-in vec3 vPos; in vec3 vNor; in vec4 vCol; in vec4 vAux; in vec4 vLS;
+in vec3 vPos; in vec3 vNor; in vec4 vCol; in vec4 vAux; in vec4 vLS; in vec2 vPat;
 uniform highp sampler2D uShadow;
 uniform highp sampler2D uTiles;
 uniform vec4 uTileRect;      // x0, z0 (yerel birim), genişlik, yükseklik (karo)
@@ -852,6 +858,46 @@ vec3 waterCol(vec3 p, out float glint){
   if (sp > 0.64 && face > 0.10 && tone > 0.10) glint = 1.0;
   return col;
 }
+// desenli kumaş ve at donu. l: canlının dinlenme uzayı (x ileri, y yukarı, z sağ): desen hareketle kaymaz, uzakta sönüp titremez
+vec3 pattern(float m, vec3 c, vec3 l, vec2 k){
+  float s = floor(k.x * 255.0 + 0.5) * 0.24;   // ara değerleme titremesin
+  if (m < 50.0) {
+    vec2 uv = vec2(l.x + l.z, l.y) * (0.5 + 2.5 * k.y);
+    float fw = max(fwidth(uv.x), fwidth(uv.y)), near = 1.0 - smoothstep(0.35, 0.9, fw), aa = clamp(fw, 0.02, 0.3);
+    vec3 lite = mix(c, vec3(0.93, 0.88, 0.77), 0.78), dark = c * 0.36, two = k.x > 0.5 ? dark : lite;
+    if (m == 40.0) { float q = abs(fract(uv.x) - 0.5); return mix(c, two, (1.0 - smoothstep(0.17 - aa, 0.17 + aa, q)) * mix(0.35, 1.0, near)); }                                      // çizgi
+    if (m == 41.0) {                                                                                                                              // ekose
+      vec2 q = abs(fract(uv * 0.62) - 0.5); vec2 b = 1.0 - smoothstep(vec2(0.15 - aa), vec2(0.15 + aa), q), t = 1.0 - smoothstep(vec2(0.0), vec2(0.03 + aa), abs(q - 0.34));
+      return mix(c, mix(mix(c, two, 0.42 * (b.x + b.y)), k.x > 0.5 ? lite : dark, 0.4 * max(t.x, t.y)), mix(0.4, 1.0, near));
+    }
+    if (m == 42.0) { vec2 g = uv * 1.05; g.x += 0.5 * mod(floor(g.y), 2.0); float d = length(fract(g) - 0.5); return mix(c, two, (1.0 - smoothstep(0.2 - aa, 0.2 + aa, d)) * near); }   // benek
+    if (m == 43.0) {                                                                                                                              // yatay renkli kuşaklar (serape)
+      float y = uv.y * 0.8, r = hash12(vec2(floor(y), 3.0 + s)), f = fract(y); vec3 e = r < 0.22 ? vec3(0.80, 0.64, 0.30) : r < 0.40 ? vec3(0.16, 0.30, 0.34) : r < 0.55 ? vec3(0.88, 0.83, 0.70) : r < 0.66 ? vec3(0.20, 0.14, 0.12) : c;
+      return f < 0.12 ? e * 0.72 : e;
+    }
+    if (m == 44.0) { vec2 q = step(0.5, fract(uv * 0.9)); return mix(c, two, 0.5 * (q.x + q.y) * mix(0.6, 1.0, near)); }                          // pötikare
+    if (m == 45.0) { float q = abs(fract(uv.x * 1.3) - 0.5); return mix(c, lite, (1.0 - smoothstep(0.03, 0.05 + aa, q)) * 0.55 * near); }        // ince çizgi
+    if (m == 46.0) {                                                                                                                              // çiçekli basma
+      vec2 g = uv * 0.8; vec2 i = floor(g), q = fract(g) - 0.5 - (vec2(hash12(i + 7.0), hash12(i + 19.0)) - 0.5) * 0.4; float a = atan(q.y, q.x), d = length(q) * (1.0 + 0.28 * cos(a * 5.0));
+      return mix(mix(c, two, (1.0 - smoothstep(0.17 - aa, 0.17 + aa, d)) * near), vec3(0.80, 0.55, 0.20), (1.0 - smoothstep(0.04, 0.07 + aa, d)) * near);
+    }
+    vec2 g = uv * vec2(1.0, 0.7); float q = abs(fract(g.x + abs(fract(g.y) - 0.5)) - 0.5); return mix(c, two, (1.0 - smoothstep(0.13 - aa, 0.13 + aa, q)) * mix(0.3, 0.9, near));  // zikzak
+  }
+  vec3 white = vec3(0.90, 0.87, 0.80); vec2 a = vec2(l.x * 0.17 + l.z * 0.07, l.y * 0.16 - l.z * 0.10) + s, b = vec2(l.x * 0.62 + l.z * 0.31, l.y * 0.6 - l.z * 0.27) + s * 1.7;
+  float n = vnoise(a) * 0.74 + vnoise(a * 2.3 + 5.0) * 0.26, f = vnoise(b), g = vnoise(b * 2.1 + 9.0), aa = clamp(fwidth(n) * 1.5, 0.008, 0.08);
+  if (m == 50.0) return mix(c, white, smoothstep(0.52 - 0.22 * k.y - aa, 0.52 - 0.22 * k.y + aa, n));                                          // alaca: iri beyaz yamalar
+  if (m == 51.0) {                                                                                                                                // sağrısı örtülü, benekli
+    float w = smoothstep(-1.5 - 5.0 * k.y, -4.5 - 5.0 * k.y, l.x + (n - 0.5) * 9.0) * smoothstep(11.0, 15.5, l.y); return mix(mix(c, white, w), c * 0.55, w * smoothstep(0.70, 0.75, g * 0.55 + f * 0.45));
+  }
+  if (m == 52.0) { float q = smoothstep(0.42, 0.66, g * 0.6 + f * 0.4) * smoothstep(9.0, 15.0, l.y); return mix(c, mix(c, white, 0.62), q); }   // bakla kırı: açık halkalar
+  if (m == 53.0) { float q = hash12(floor(vec2(l.x * 6.0 + l.z * 4.0, l.y * 6.0))) * 0.4 + f * 0.6; return mix(c, white, 0.40 * smoothstep(0.34, 0.66, q) * smoothstep(8.0, 13.0, l.y) * (1.0 - smoothstep(13.0, 15.5, l.x))); }  // demirkır
+  if (m == 54.0) {                                                                                                                                // kula: sırtta koyu çizgi, bacakta halkalar
+    float d = (1.0 - smoothstep(0.35, 0.75, abs(l.z))) * smoothstep(24.0, 25.0, l.y) * (1.0 - smoothstep(5.0, 7.0, l.x)), r = step(0.55, sin(l.y * 3.1)) * (1.0 - smoothstep(10.0, 13.0, l.y)) * smoothstep(5.0, 7.0, l.y); return c * (1.0 - 0.58 * max(d, r * 0.7));
+  }
+  if (m == 55.0) return mix(white, c * 0.7, smoothstep(0.64, 0.69, g * 0.6 + f * 0.4));                                                           // çilli: beyaz üstünde koyu benek
+  if (m == 56.0) { float w = smoothstep(17.5, 14.0, l.y + (n - 0.5) * 12.0 + (f - 0.5) * 3.0); return mix(c, white, w * smoothstep(2.0, 4.0, l.y)); }     // karnı ve bacakları ak
+  return mix(c * 0.72, c, smoothstep(0.35, 0.65, n));                                                                                             // isli
+}
 void main(){
   int fl = int(vAux.z * 255.0 + 0.5);
   if (((fl & 64) != 0 || uHoleAll > 0.5) && uHoleR > 0.0) {
@@ -877,6 +923,7 @@ void main(){
   if (uWood.z > 0.0 && mat == 0.0 && (fl & 66) == 64 && !gl_FrontFacing) alb = vec3(0.72, 0.56, 0.36);   // açıklıktaki kütüğün içi
   float glint = 0.0;
   vec3 ap = vPos;
+  if ((mat >= 40.0 && mat < 58.0) || mat >= 100.0) { alb = pattern(mat < 60.0 ? mat : 40.0 + mod(mat, 10.0), alb, vAux.xyw, vPat); mat = mat < 50.0 ? 28.0 : mat < 60.0 ? 0.0 : mat < 110.0 ? 30.0 : 31.0; oldMat = mat; }
   if (mat == 4.0) {
     if (uPitR.x > 0.0) {
       vec2 r = vPos.xz - uPit.xy, l = vec2(uPit.z * r.x + uPit.w * r.y, uPit.z * r.y - uPit.w * r.x) / uPitR; l *= l;

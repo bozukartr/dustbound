@@ -50,7 +50,7 @@ const GuardSystems = {
     const g = { id: 'g' + Date.now().toString(36) + rndi(0, 999), name: c.name, look: randomLook(c.sex, new RNG(c.seed)), trait: c.trait, hp: T.hp, unpaid: 0, since: this.day, wait: null, hits: 0 };
     this.guards.push(g);
     this.guardSpawn(g);
-    if (g.ent) g.ent.say(pick(GUARD_LINES.hire), 3);
+    if (g.ent) g.ent.say(sayPick(GUARD_LINES.hire), 3);
     UI.toast(Tr('Koruma Tutuldu'), Tr`${g.name} (${T.n}) artık seni koruyor. Ücreti her gün bankandan ödenir.`, 'ok');
     this.hintOnce('guards', Tr`Kanuna kendiliğinden ateş etmezler. Yanında ${Input.glyph('context')} ile yerini ya da işini konuş.`, 12);
     return true;
@@ -64,7 +64,7 @@ const GuardSystems = {
     g.ent = null;
     if (e && !e.dead && !e.remove) {
       e.guard = null; e.keep = false; e.gAim = false; e.role = 'traveler';
-      if (why !== 'hurt') e.say(pick(why === 'fired' ? GUARD_LINES.fired : GUARD_LINES.quit), 3);
+      if (why !== 'hurt') e.say(sayPick(why === 'fired' ? GUARD_LINES.fired : GUARD_LINES.quit), 3);
       // uzaklaşıp gözden kaybolur
       const a = Math.atan2(e.y - this.player.y, e.x - this.player.x) + rnd(-0.6, 0.6);
       this.npcDismount(e); e.state = 'walk'; e.goHome = true; e.t = 25; e.nav = null;
@@ -88,7 +88,7 @@ const GuardSystems = {
     const g = e.guard;
     if (!g || e.hp <= 0) return;
     if (++g.hits >= 2) this.guardLeave(g, 'hurt');
-    else e.say(pick([Tr('Dikkat et, patron! Bana ateş ediyorsun!'), Tr('Hey! Ben senin tarafındayım!')]), 2.5);
+    else e.say(sayPick([Tr('Dikkat et, patron! Bana ateş ediyorsun!'), Tr('Hey! Ben senin tarafındayım!')]), 2.5);
   },
 
   /* ---------------- günlük ---------------- */
@@ -140,7 +140,7 @@ const GuardSystems = {
     let h = 7;
     for (let i = 0; i < g.name.length; i++) h = (h * 31 + g.name.charCodeAt(i)) >>> 0;
     const R = new RNG(h);
-    return { col: R.pick(HORSE_BREEDS.mustang.cols), mane: '#1a1410', blanket: R.pick(['#5a4a3a', '#6a2a22', '#2a3a5a', '#3a4a2a']) };
+    return horseCoat(R.pick(MOUNT_BREEDS), R.next());
   },
 
   /* NPC.update'ten: korumanın davranışı (true: olağan davranış atlanır) */
@@ -172,7 +172,7 @@ const GuardSystems = {
     if (tg && !tg.dead && !tg.remove && !tg.bound && (tg.hostile || tg.state === 'attack')) { this.guardFight(e, tg, T, W, dt); return true; }
     e.gTgt = null; e.gAim = false; e.gCalled = false;
     if (!g.wait && !resist && this.guardHush(e, T, dt)) return true;
-    if (resist && !T.loyal) { if (!e.gAside) { e.gAside = true; e.say(pick(GUARD_LINES.aside), 2.5); } } else e.gAside = false;
+    if (resist && !T.loyal) { if (!e.gAside) { e.gAside = true; e.say(sayPick(GUARD_LINES.aside), 2.5); } } else e.gAside = false;
     this.guardFollow(e, g, dt, e.gAside ? 150 : 0);
     return true;
   },
@@ -201,9 +201,9 @@ const GuardSystems = {
   },
   guardFight(e, tg, T, W, dt) {
     const P = this.player;
-    if (T.coward && e.hp < e.maxHp * 0.5) { e.gFlee = 6; e.gAim = false; e.say(pick(GUARD_LINES.flee), 2.5); return; }
+    if (T.coward && e.hp < e.maxHp * 0.5) { e.gFlee = 6; e.gAim = false; e.say(sayPick(GUARD_LINES.flee), 2.5); return; }
     e.gAim = true;
-    if (!e.gCalled) { e.gCalled = true; if (chance(0.6)) e.say(pick(GUARD_LINES.fight), 2); }
+    if (!e.gCalled) { e.gCalled = true; if (chance(0.6)) e.say(sayPick(GUARD_LINES.fight), 2); }
     const d = dist(e.x, e.y, tg.x, tg.y), a = Math.atan2(tg.y - e.y, tg.x - e.x);
     if (!(e.reloadT > 0) && e.mag <= 0) e.npcReload(W);
     // menzile göre uzaklık tutar, yan adım atar; senden fazla uzaklaşmaz
@@ -265,14 +265,14 @@ const GuardSystems = {
       return true;
     }
     w.gTried = true; e.gW = null;
-    e.say(pick(GUARD_LINES.hush), 2.5);
+    e.say(sayPick(GUARD_LINES.hush), 2.5);
     if (chance(T.hush)) {
-      setTimeout(() => w.say(pick(LINES.silenced), 2.5), 600);
+      setTimeout(() => w.say(sayPick(LINES.silenced), 2.5), 600);
       this.silenceWitness(w);
       if (w.res) this.resOpinion(w, -15, 'threat');
       this.addHonor(-1);
       UI.feed(Tr`🛡 ${e.name} tanığı susturdu.`);
-    } else setTimeout(() => w.say(pick([Tr('Çekil yolumdan!'), Tr('Beni korkutamazsın!')]), 2), 600);
+    } else setTimeout(() => w.say(sayPick([Tr('Çekil yolumdan!'), Tr('Beni korkutamazsın!')]), 2), 600);
     return true;
   },
   /* Peşinden gelir (yaya ya da atlı); binadaysan kapıda, bekle dediysen o yerde durur. far: kanuna direnirken uzak durur */
@@ -318,8 +318,8 @@ const GuardSystems = {
     const g = e.guard;
     if (!g) return [];
     return [
-      g.wait ? { n: Tr('Peşimden Gel'), mt: 1, fn: () => { g.wait = null; e.say(pick(GUARD_LINES.follow), 2); } }
-        : { n: Tr('Burada Bekle'), mt: 1, fn: () => { g.wait = { x: Math.round(e.x), y: Math.round(e.y) }; this.npcDismount(e); e.say(pick(GUARD_LINES.wait), 2); } },
+      g.wait ? { n: Tr('Peşimden Gel'), mt: 1, fn: () => { g.wait = null; e.say(sayPick(GUARD_LINES.follow), 2); } }
+        : { n: Tr('Burada Bekle'), mt: 1, fn: () => { g.wait = { x: Math.round(e.x), y: Math.round(e.y) }; this.npcDismount(e); e.say(sayPick(GUARD_LINES.wait), 2); } },
       { n: Tr('İşine Son Ver'), mt: 1, fn: () => UI.confirm(Tr('İşine Son Ver'), Tr`${g.name} ile yollarını ayırmak istiyor musun? Peşin ödediğin bedel geri gelmez.`, () => this.guardLeave(g, 'fired')) },
     ];
   },

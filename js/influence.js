@@ -124,17 +124,17 @@ const InfluenceSystems = {
     if (why) { UI.feed(why, 'warn'); return 'no'; }
     const pr = this.bribePrice(t), c = Math.min(3, this.recClass());
     if (P.money < pr) { UI.feed(Tr('Yeterli paran yok.'), 'warn'); Audio_.ui('error'); return 'no'; }
-    UI.subtitle(P.name, pick(LINES.bribeOffer), 2, true);
+    UI.subtitle(P.name, sayPick(LINES.bribeOffer), 2, true);
     if (by) by.bribeTried = true;
     if (this.lawHonest(t) || (by && by.honest)) { this.bribeFail(by); return 'honest'; }
     const ch = this.onPay(t) ? 0.97 : clamp(0.55 + (this.influence(t) - INF_LV[c + 1].min) / 80 + this.skill('charisma') * 0.02, 0.2, 0.97);
     if (!chance(ch)) {
-      if (by) setTimeout(() => by.say(pick(LINES.lawGreedy), 2.5), 600);
+      if (by) setTimeout(() => by.say(sayPick(LINES.lawGreedy), 2.5), 600);
       UI.feed(Tr('Kanun adamı pazarlığa yanaşmadı.'), 'warn');
       return 'no';
     }
     P.money -= pr; Audio_.ui('cash');
-    if (by) setTimeout(() => by.say(pick(LINES.lawBribed), 2.5), 600);
+    if (by) setTimeout(() => by.say(sayPick(LINES.lawBribed), 2.5), 600);
     this.lawClear(by);
     this.addHonor(-BRIBE.honor[c]);
     this.skillXp('charisma', 2);
@@ -153,7 +153,7 @@ const InfluenceSystems = {
   /* Dürüst kanun adamına rüşvet teklifi: ayrı bir suç */
   bribeFail(by) {
     const L = this.law, P = this.player;
-    if (by) { by.honest = true; setTimeout(() => by.say(pick(LINES.lawRefuse), 2.5), 600); }
+    if (by) { by.honest = true; setTimeout(() => by.say(sayPick(LINES.lawRefuse), 2.5), 600); }
     this.lawAdd('bribery', BRIBE.fail);
     L.desc = this.outfit(); L.masked = false;
     this.addHonor(-2);
@@ -219,19 +219,19 @@ const InfluenceSystems = {
     if (why) { UI.feed(why, 'warn'); return 'no'; }
     const w = this.sheriffWage(t), up = w * PAYROLL.sign;
     if (P.money < up) { UI.feed(Tr('Yeterli paran yok.'), 'warn'); Audio_.ui('error'); return 'no'; }
-    UI.subtitle(P.name, pick(LINES.payOffer), 2, true);
+    UI.subtitle(P.name, sayPick(LINES.payOffer), 2, true);
     if (this.lawHonest(t) || (by && by.honest)) { if (by) by.bribeTried = true; this.bribeFail(by); return 'honest'; }
     const ch = clamp(0.5 + (this.influence(t) - INF_LV[PAYROLL.lv].min) / 60 + this.skill('charisma') * 0.02, 0.2, 0.95);
     if (!chance(ch)) {
       I.payTry[t.id] = this.day;
-      if (by) setTimeout(() => by.say(pick(LINES.lawGreedy), 2.5), 600);
+      if (by) setTimeout(() => by.say(sayPick(LINES.lawGreedy), 2.5), 600);
       UI.feed(Tr('Şerif anlaşmaya yanaşmadı. Başka bir gün yeniden dene.'), 'warn');
       return 'no';
     }
     P.money -= up; Audio_.ui('cash');
     I.pay[t.id] = { w, d: this.day, era: this.payEra(), miss: 0 };
     I.paid = (I.paid || 0) + up;
-    if (by) setTimeout(() => by.say(pick(LINES.payDeal), 2.5), 600);
+    if (by) setTimeout(() => by.say(sayPick(LINES.payDeal), 2.5), 600);
     this.addHonor(-3);
     this.skillXp('charisma', 3);
     UI.toast(Tr('Şerif Maaşında'), Tr`${t.n} şerifi hafif suçlara göz yumar, orta suçların ödülünü yarıya indirir.`, 'ok');

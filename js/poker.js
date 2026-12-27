@@ -272,11 +272,11 @@ const Poker = {
       else if (!Poker.aiAct(st)) break;
     }
   },
-  say(s, kind) { s.say = pick(POKER_LINES[kind]); s.sayT = 2.6; },
+  say(s, kind) { s.say = sayPick(POKER_LINES[kind]); s.sayT = 2.6; },
   /* Kumarbaz yeteneği: rakibin yüzünden elini sez (çoğu zaman doğru) */
   tell(s) {
     const str = chance(0.75) ? (s.bluff ? 0.1 : s.str) : rnd();
-    s.tell = pick(POKER_LINES[str > 0.6 ? 'tellStrong' : str < 0.3 ? 'tellWeak' : 'tellFlat']);
+    s.tell = sayPick(POKER_LINES[str > 0.6 ? 'tellStrong' : str < 0.3 ? 'tellWeak' : 'tellFlat']);
   },
 };
 

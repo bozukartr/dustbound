@@ -198,6 +198,7 @@ const GameSystems = {
     const amb = this.ambientTemp(P.x, P.y);
     let felt = amb;
     if (P.coat) felt += ITEMS[P.coat].coat.warm;
+    if (P.masked && ITEMS[P.mask].warm) felt += ITEMS[P.mask].warm;   // yün atkı, çöl atkısı
     if (P.coolT > 0 && amb > 20) felt -= 7;   // sarsaparilla: sıcakta serinletir
     // ateş (checkFire: yakınlığa göre) ve sıcak yemek ısıtır ama yalnızca rahat bir sıcaklığa dek: ateş başında sıcaktan bunalınmaz
     const warm = (this.fireHeat || 0) + (P.warmBuff > 0 ? 8 : 0);
@@ -398,6 +399,8 @@ const GameSystems = {
       else { P.coat = id; UI.feed(`${it.n} giyildi`); }
     } else if (it.mask) {
       this.toggleMask(id);
+    } else if (it.wear) {
+      this.wearItem(id);
     } else if (it.hat) {
       P.look.hat = P.look.hat === it.hat ? 'none' : it.hat;
       UI.feed(P.look.hat === 'none' ? Tr('Şapka çıkarıldı') : Tr`${it.n} takıldı`);
@@ -554,7 +557,7 @@ const GameSystems = {
       // tanık: kurban hep görür; ötekiler gece daha kısa mesafeden ve 120 px'in ötesinde ancak o yöne bakıyorsa (js/npcsense.js)
       const see = e === victim ? dist2(e.x, e.y, x, y) < 60 * 60 : this.witnessSees(e, x, y);
       if (!see) continue;
-      if (hush && !e.isLaw && e !== victim && chance(hush)) { if (chance(0.5)) e.say(pick(LINES.infSilent), 2); continue; }
+      if (hush && !e.isLaw && e !== victim && chance(hush)) { if (chance(0.5)) e.say(sayPick(LINES.infSilent), 2); continue; }
       if (e.isLaw) instant = true;
       ws.push(e);
     }
@@ -568,7 +571,7 @@ const GameSystems = {
     const pt = this.anonymous() ? null : this.payTownAt(x, y), cls = CRIME_CLS[type] !== undefined ? CRIME_CLS[type] : 1;
     if (pt && cls === 0) {
       const lw = ws.find(e => e.isLaw);
-      if (lw) lw.say(pick(LINES.lookAway), 2.5);
+      if (lw) lw.say(sayPick(LINES.lookAway), 2.5);
       UI.feed(Tr`🤝 ${pt.n} şerifi maaşında: kanun görmezden geldi.`, 'law');
       return;
     }
@@ -578,7 +581,7 @@ const GameSystems = {
       if (this.anonymous()) { UI.feed(Tr('Maskeli olduğun için kimse seni tanımadı.')); return; }
       bounty = this.lawAdd(type, bounty);
       const by = ws.find(e => e.isLaw) || ws[0];
-      if (by) by.say(pick([Tr('Hey! O hayvanın bir sahibi var!'), Tr('Bunun cezasını ödeyeceksin!'), Tr('Şerife söyleyeceğim!')]), 2.5);
+      if (by) by.say(sayPick([Tr('Hey! O hayvanın bir sahibi var!'), Tr('Bunun cezasını ödeyeceksin!'), Tr('Şerife söyleyeceğim!')]), 2.5);
       UI.feed(Tr`${name}: ${fmtMoney(bounty)} para cezası yazıldı. Şerif ofisinde ödeyebilirsin.`, 'law');
       return;
     }
@@ -650,8 +653,8 @@ const GameSystems = {
   deliverReport(r, by, tg) {
     if (r.done) return;
     r.done = true;
-    if (by) by.say(pick(LINES.reported), 2.5);
-    if (tg && tg.kind === 'npc') { tg.say(pick(LINES.law), 2); tg.hostile = true; }
+    if (by) by.say(sayPick(LINES.reported), 2.5);
+    if (tg && tg.kind === 'npc') { tg.say(sayPick(LINES.law), 2); tg.hostile = true; }
     for (const w of r.ws) if (w.witness === r) { w.witness = null; w.held = false; if (!w.dead && !w.bound) { w.state = 'flee'; w.t = 8; } }
     this.lawOut(true); this.applyCrime(r, false);
     UI.feed(Tr`${Icons.glyph('witness', '#f0b050', 'ic inl')} Tanık kanuna ulaştı${r.masked ? Tr(' — ama yüzünü görmedi.') : '.'}`, 'law');
@@ -672,18 +675,18 @@ const GameSystems = {
   intimidate(e) {
     const P = this.player, r = e.witness;
     if (!r) return;
-    UI.subtitle(P.name, pick([Tr('Tek kelime edersen geri gelirim.'), Tr('Hiçbir şey görmedin. Anlaşıldı mı?'), Tr('Çeneni kapalı tut, yaşarsın.')]), 2, true);
+    UI.subtitle(P.name, sayPick([Tr('Tek kelime edersen geri gelirim.'), Tr('Hiçbir şey görmedin. Anlaşıldı mı?'), Tr('Çeneni kapalı tut, yaşarsın.')]), 2, true);
     let ch = 0.55 + this.skill('charisma') * 0.03 + (this.honor < -30 ? 0.15 : 0) + (P.masked ? 0.05 : 0) - (r.victim === e ? 0.15 : 0) - (e.intimidated ? 0.3 : 0);
     if (e.isLaw) ch = 0;
     if (chance(ch)) {
-      setTimeout(() => e.say(pick(LINES.silenced), 2.5), 700);
+      setTimeout(() => e.say(sayPick(LINES.silenced), 2.5), 700);
       this.silenceWitness(e);
       this.resOpinion(e, -20, 'threat');
       this.addHonor(-2); this.skillXp('charisma', 2);
       UI.feed(Tr`${Icons.glyph('witness', '#efe6d2', 'ic inl')} Tanık susturuldu.`);
     } else {
       e.intimidated = true; e.held = false; e.braveT = 4; e.fear = 1.35;
-      setTimeout(() => e.say(pick([Tr('Yardım edin! Deli bu!'), Tr('Asla! Şerife gidiyorum!'), Tr('Beni korkutamazsın!')]), 2), 600);
+      setTimeout(() => e.say(sayPick([Tr('Yardım edin! Deli bu!'), Tr('Asla! Şerife gidiyorum!'), Tr('Beni korkutamazsın!')]), 2), 600);
       UI.feed(Tr('Tanık korkmadı ve kaçıyor!'), 'warn');
     }
   },
@@ -693,18 +696,18 @@ const GameSystems = {
     if (!r) return;
     const cost = this.bribeCost(e);
     if (P.money < cost) { UI.feed(Tr('Rüşvet için yeterli paran yok.'), 'warn'); Audio_.ui('error'); return; }
-    UI.subtitle(P.name, pick([Tr('Al şunu ve unut.'), Tr('Bu senin sessizliğin için.'), Tr('Kimse bir şey görmedi, değil mi?')]), 2, true);
+    UI.subtitle(P.name, sayPick([Tr('Al şunu ve unut.'), Tr('Bu senin sessizliğin için.'), Tr('Kimse bir şey görmedi, değil mi?')]), 2, true);
     const ch = 0.7 + this.skill('charisma') * 0.03 - (r.victim === e ? 0.35 : 0) - (r.type === 'murder' || r.type === 'murderLaw' ? 0.15 : 0) + this.influence(this.infTown()) / 250;
     e.bribeTried = true;
     if (chance(ch)) {
       P.money -= cost; Audio_.ui('cash');
-      setTimeout(() => e.say(pick(LINES.bribed), 2.5), 700);
+      setTimeout(() => e.say(sayPick(LINES.bribed), 2.5), 700);
       this.silenceWitness(e); e.state = 'idle'; e.t = 3;
       this.addHonor(-1); this.skillXp('charisma', 1.5);
       UI.feed(Tr`💵 -${fmtMoney(cost)} — tanık parayı aldı.`);
     } else {
       e.braveT = 4; e.held = false;
-      setTimeout(() => e.say(pick([Tr('Paranı istemiyorum!'), Tr('Beni satın alamazsın!'), Tr('Kanun seni bulacak!')]), 2), 600);
+      setTimeout(() => e.say(sayPick([Tr('Paranı istemiyorum!'), Tr('Beni satın alamazsın!'), Tr('Kanun seni bulacak!')]), 2), 600);
       UI.feed(Tr('Tanık rüşveti reddetti!'), 'warn');
     }
   },
@@ -727,8 +730,8 @@ const GameSystems = {
         for (const e of this.ents) {
           if (e.kind !== 'npc' || e.dead || e.hostile || e.remark > this.clock) continue;
           const d = dist(e.x, e.y, P.x, P.y);
-          if (e.isLaw && d < 110 && e.canSee(P.x, P.y, 110)) { e.say(pick(LINES.maskLaw), 2.5); e.remark = this.clock + 60; break; }
-          if (!e.isLaw && d < 60 && chance(0.25)) { e.say(pick(LINES.maskTown), 2); e.remark = this.clock + 90; break; }
+          if (e.isLaw && d < 110 && e.canSee(P.x, P.y, 110)) { e.say(sayPick(LINES.maskLaw), 2.5); e.remark = this.clock + 60; break; }
+          if (!e.isLaw && d < 60 && chance(0.25)) { e.say(sayPick(LINES.maskTown), 2); e.remark = this.clock + 90; break; }
         }
       }
     }
@@ -747,7 +750,7 @@ const GameSystems = {
       this.qEvent('mask', false);
       return;
     }
-    id = id || (P.lastMask && P.has(P.lastMask) ? P.lastMask : ['mask_bandana', 'mask_sack'].find(k => P.has(k)));
+    id = id || (P.lastMask && P.has(P.lastMask) ? P.lastMask : Object.keys(P.inv).find(k => ITEMS[k] && ITEMS[k].mask && P.has(k)));
     if (!id) P.maskAt = undefined;
     if (!id) { UI.feed(Tr('Maskenin yok. Bandana genel mağazada satılır.'), 'warn'); Audio_.ui('error'); return; }
     const was = P.masked;
@@ -791,7 +794,7 @@ const GameSystems = {
         for (const e of this.ents) if (e.kind === 'npc' && e.isLaw && !e.dead && dist2(e.x, e.y, P.x, P.y) < 700 * 700) e.hostile = true;
       }
     }
-    if (by && by.say) by.say(pick([Tr('Bu o! Maskeli adam bu!'), Tr('Yüzünü gördüm! Sensin!'), Tr('Seni tanıdım!')]), 2.5);
+    if (by && by.say) by.say(sayPick([Tr('Bu o! Maskeli adam bu!'), Tr('Yüzünü gördüm! Sensin!'), Tr('Seni tanıdım!')]), 2.5);
     UI.toast(Tr('KİMLİĞİN AÇIĞA ÇIKTI'), mb ? Tr`Maskeli suçlar artık senin adına: +${fmtMoney(mb)}` : Tr('Tanıklar yüzünü gördü.'), 'wanted');
     Audio_.ui('error');
   },
@@ -935,7 +938,7 @@ const GameSystems = {
     L.resist = true; L.arrestT = 0;
     const P = this.player;
     const cop = this.ents.find(e => e.kind === 'npc' && e.isLaw && e.hostile && !e.dead && dist(e.x, e.y, P.x, P.y) < 300);
-    if (cop) cop.say(pick([Tr('Ateş serbest!'), Tr('Direniyor! Vurun!'), Tr('Kendin istedin!'), Tr('Canlı ya da ölü!')]), 2.5);
+    if (cop) cop.say(sayPick([Tr('Ateş serbest!'), Tr('Direniyor! Vurun!'), Tr('Kendin istedin!'), Tr('Canlı ya da ölü!')]), 2.5);
     UI.feed(Tr`${why || Tr('Tutuklamaya direndin')} — kanun ateş açıyor!`, 'warn');
     for (const e of this.ents) if (e.kind === 'npc' && e.isLaw && e.hostile) e.cool = Math.min(e.cool, rnd(0.2, 0.8));
   },
@@ -954,7 +957,7 @@ const GameSystems = {
     const away = L.lastD !== undefined && d > L.lastD + 0.05;
     if (d > 70 && away) { L.fleeT = (L.fleeT || 0) + dt * (P.sprinting || P.riding ? 1.4 : 1); if (L.fleeT > 5) { this.lawResist(Tr('Kaçmaya çalıştın')); return; } }
     else L.fleeT = Math.max(0, (L.fleeT || 0) - dt * 0.4);
-    if (L.fleeT > 2 && !L.fleeWarn) { L.fleeWarn = true; cop.say(pick([Tr('Dur! Kaçarsan ateş ederim!'), Tr('Bir adım daha atarsan vururum!')]), 2.5); }
+    if (L.fleeT > 2 && !L.fleeWarn) { L.fleeWarn = true; cop.say(sayPick([Tr('Dur! Kaçarsan ateş ederim!'), Tr('Bir adım daha atarsan vururum!')]), 2.5); }
     L.lastD = d;
     // yakındayken beklemek
     if (d < 100) {
@@ -975,7 +978,7 @@ const GameSystems = {
     const big = this.prisonFor(fine), days = big ? this.prisonDays(fine) : clamp(Math.ceil(fine / 8), 1, 7);   // ağır suç hapishaneye (js/prison.js)
     const sheriff = this.nearestTown(P.x, P.y, t => t.buildings.some(b => b.type === 'sheriff'));
     const office = sheriff && sheriff.buildings.find(b => b.type === 'sheriff');
-    cop.say(pick([Tr('Akıllıca bir karar.'), Tr('Eller arkaya. Yavaşça.'), Tr('Hadi bakalım, şerif ofisine.')]), 3);
+    cop.say(sayPick([Tr('Akıllıca bir karar.'), Tr('Eller arkaya. Yavaşça.'), Tr('Hadi bakalım, şerif ofisine.')]), 3);
     Audio_.ui('back');
     const finish = (paid) => {
       this.lawClear();
@@ -1551,7 +1554,7 @@ const GameSystems = {
       else if (e.kind === 'npc' && !e.hostile && e.role !== 'bandit' && !e.guard && type === 'gun') {
         if (e.talk) e.talk = null;
         if (e.isLaw) { if (e.state !== 'hurt') Reflex.alert(e, x, y); continue; }   // kanun adamı kaçmaz, bakmaya gider
-        if (e.state !== 'hurt' && e.state !== 'static' && e.state !== 'report' && !e.bound) { e.state = e.role === 'town' && e.state !== 'flee' && chance(0.4) ? 'cower' : 'flee'; e.t = rnd(5, 10); if (chance(0.2)) e.say(pick(LINES.flee), 2); if (e.state === 'cower') setTimeout(() => { if (e.state === 'cower') e.state = 'idle'; }, 8000); }
+        if (e.state !== 'hurt' && e.state !== 'static' && e.state !== 'report' && !e.bound) { e.state = e.role === 'town' && e.state !== 'flee' && chance(0.4) ? 'cower' : 'flee'; e.t = rnd(5, 10); if (chance(0.2)) e.say(sayPick(LINES.flee), 2); if (e.state === 'cower') setTimeout(() => { if (e.state === 'cower') e.state = 'idle'; }, 8000); }
       } else if (e.kind === 'horse' && e.owner !== 'player' && !e.rider && type === 'gun' && !e.hitch) { e.state = 'flee'; e.t = 5; e.ang = Math.atan2(e.y - y, e.x - x); }
       // haydut ve ödül hedefi: yakın silah sesi alarm, uzak ses şüphe; ses tam yeri vermez (js/npcsense.js)
       else if (e.kind === 'npc' && (e.role === 'bandit' || e.role === 'target') && !e.bound && e.state !== 'surrender') this.senseNoise(e, x, y, r, type, d2);
@@ -2132,7 +2135,7 @@ const GameSystems = {
     }
     // bağlı atlar
     if (t.hitch && !t.ghost) for (const h of t.hitch) if (chance(0.6)) {   // hayalet kasabada bağlı at yok
-      const horse = new Horse(h.x, h.y + 10, pick(['morgan', 'tennessee', 'mustang', 'nag']), { owner: 'npc' });
+      const horse = new Horse(h.x, h.y + 10, pick(['morgan', 'tennessee', 'mustang', 'nag', 'mule', 'quarter', 'paint', 'saddler']), { owner: 'npc' });
       horse.ang = Math.PI / 2; horse.hitch = true; horse.town = t.id; this.addEnt(horse);
     }
     for (let i = 0; i < 3; i++) {
@@ -2230,7 +2233,7 @@ const GameSystems = {
       if (k === 0) { e.leader = true; e.shop = c.shop; e.name = e.name + (c.kind === 'traders' ? Tr(' (Tüccar)') : c.kind === 'prospectors' ? Tr(' (Arayıcı)') : c.kind === 'trappers' ? Tr(' (Kürkçü)') : Tr(' (Kâhya)')); }
     }
     // atlar ve sığırlar
-    for (let k = 0; k < 2; k++) { const h = add(new Horse(c.wagon.x + (k ? 14 : -14), c.wagon.y + 18, R.pick(['mustang', 'nag', 'morgan']), { owner: 'npc' })); h.hitch = true; h.ang = Math.PI / 2; }
+    for (let k = 0; k < 2; k++) { const h = add(new Horse(c.wagon.x + (k ? 14 : -14), c.wagon.y + 18, R.pick(['mule', 'nag', 'morgan', 'criollo', 'belgian']), { owner: 'npc' })); h.hitch = true; h.ang = Math.PI / 2; }
     if (c.kind === 'drovers') for (let k = 0; k < 6; k++) { const a = new Animal(c.x + R.range(-120, 120), c.y + R.range(70, 140), 'cow'); a.home = { x: c.x, y: c.y + 100, r: 90 }; add(a); }
     c.routineT = 0;
     this.nomadRoutine(c, true);
@@ -2273,12 +2276,12 @@ const GameSystems = {
       drovers: [Tr('Sürüyü Kansas\'a götürüyoruz. Kurtlara dikkat.'), Tr('İnek sayısı dün gece iki eksikti. Hırsız mı, kurt mu, bilemedim.'), Tr('Toz, ter ve boğa. Bizim hayatımız bu.')],
       prospectors: [Tr('Bu derede altın var, hissediyorum.'), Tr('Kazmasız adam, silahsız adam gibidir.'), Tr('Geçen hafta bir parmak kadar külçe buldum!')],
       trappers: [Tr('Kış erken geliyor bu yıl, postlar kalın.'), Tr('Ayı izleri gördüm doğu sırtında.'), Tr('Kasaba adamları postun değerini bilmez.')] };
-    e.say(pick((c && lines[c.kind]) || lines.traders), 3.5);
+    e.say(sayPick((c && lines[c.kind]) || lines.traders), 3.5);
     if (!this.dailyTalk['nt' + e.id]) { this.dailyTalk['nt' + e.id] = 1; this.skillXp('charisma', 1); }
   },
   nomadRest(e) {
     const P = this.player;
-    e.say(pick([Tr('Otur, kahve taze.'), Tr('Ateş herkese yeter, yabancı.'), Tr('Gel bakalım, bir hikâye anlat.')]), 3);
+    e.say(sayPick([Tr('Otur, kahve taze.'), Tr('Ateş herkese yeter, yabancı.'), Tr('Gel bakalım, bir hikâye anlat.')]), 3);
     P.energy = Math.min(100, P.energy + 12); P.warmBuff = Math.max(P.warmBuff, 120); P.deCore = Math.min(100, P.deCore + 10);
     this.advanceClock(60);
     const unk = this.world.pois.filter(p => p.kind === 'landmark' && !this.discovered.has(p.id) && !this.rumored.has(p.id));
@@ -2333,10 +2336,10 @@ const GameSystems = {
           const role = b.type === 'sheriff' ? 'law' : 'clerk', own = kr && keeperIn;
           const staff = b.type === 'sheriff' ? this.identity(this.sheriffId(t)) : own ? kr : mg;
           const n = new NPC(b.staff.x, b.staff.y, role, { state: 'static', home: { x: b.staff.x, y: b.staff.y, r: 6 }, money: rnd(1, 4), look: staff?.look, name: staff?.name });
-          n.ang = Math.PI / 2; n.town = t.id; n.work = b.id; n.keepTown = true;
+          n.ang = Math.PI / 2; n.town = t.id; n.work = b.id; n.keepTown = true; if (!own) n.look = role === 'law' ? dressRole(Object.assign({}, n.look), 'law') : dressOcc(Object.assign({}, n.look), 'keeper', b.type);   // işine göre giyim
           if (own) { n.res = kr; n.staffOf = b; kr.ent = n; kr.inside = null; }
           else if (shift) n.nightClerk = true;
-          if (b.type === 'church') { n.look = Object.assign({}, n.look, { coat: '#1a1a1e', hat: 'none', shirt: '#f0ece0' }); n.name = Tr('Peder ') + n.name.split(' ')[1]; }
+          if (b.type === 'church') { n.look = wearSet(Object.assign({}, n.look), SHOP_WEAR.church, n.look.sex === 'f'); n.name = Tr('Peder ') + n.name.split(' ')[1]; }
           this.taleStaff(n, b);   // hikâyenin insanı mı (js/tale.js)
           this.addEnt(n); b.staffNpc = n;
         } else if (!open && alive(b.staffNpc) && this.insideB !== b) {
@@ -2386,11 +2389,11 @@ const GameSystems = {
     }
     if (!pos) { this.eventT = 4; return; }
     const [x, y] = pos;
-    const types = ['injured', 'snakebite', 'robbery', 'robbery', 'ambush', 'wagon', 'peddler', 'lostitem', 'duel', 'hunt', 'lawchase', 'kidnap', 'kidnap'];
+    const types = ['robbery', 'robbery', 'ambush', 'wagon', 'peddler', 'lostitem', 'duel', 'hunt', 'lawchase', 'kidnap', 'kidnap'];
     if (this.isNight) types.push('wolves', 'wolves', 'hunt', 'campfire', 'campfire', 'campfire');
     if (this.wreckNear()) types.push('wreck', 'wreck', 'wreck');   // kasabanın çevresinde
-    let type = this.forceEvent || pick(types);
-    const forced = !!this.forceEvent;
+    let type = this.forceEvent || this.evPick(types);   // son çıkanlar beklemede (js/encounters.js)
+    const forced = !!this.forceEvent; if (type === 'injured' || type === 'snakebite') type = type === 'injured' ? 'f:shot' : 'f:snake'; if (!forced) this.evNote(type);
     this.forceEvent = null;
     const ev = { type, x, y, done: false };
     // yol olayları kendi yerlerini seçer (js/roadevents.js); yer bulunamazsa başka bir olay çıkar
@@ -2399,11 +2402,8 @@ const GameSystems = {
       if (forced) return;
       type = ev.type = pick(types.filter(t => t !== 'kidnap' && t !== 'campfire' && t !== 'wreck'));
     }
-    if (type === 'injured' || type === 'snakebite') {
-      const n = new NPC(x, y, 'stranger', { state: 'hurt', event: ev });
-      n.eventType = type; this.addEnt(n);
-      setTimeout(() => n.say(type === 'injured' ? Tr('Yardım edin... lütfen... vuruldum...') : Tr('Yılan... yılan soktu beni! Yardım edin!')), 400);
-    } else if (type === 'robbery') {
+    if (type[1] === ':') { if (!this.encMake(ev, type, x, y)) return; }
+    else if (type === 'robbery') {
       // yolda soygun: haydut yolcuya yaklaşıp soyar; oyuncu karışmazsa soygun tamamlanır ya da yolcu direnir (js/npcfeud.js)
       this.feudRobberyEvent(ev, x, y);
     } else if (type === 'hunt') {
@@ -2420,14 +2420,14 @@ const GameSystems = {
     } else if (type === 'wagon') {
       const n = new NPC(x, y, 'stranger', { state: 'static', event: ev });
       n.eventType = 'wagon'; this.addEnt(n);
-      ev.wagon = { x: x + 14, y: y - 4 };
+      ev.wagon = { x: x + 14, y: y - 4 }; ev.pr = new EncProp(x + 22, y - 9, 'cart', ev, { ang: rnd(-0.5, 0.5) }); this.addEnt(ev.pr);
       setTimeout(() => n.say(Tr('Hey dostum! Arabamın tekerleği kırıldı, bir el atar mısın?')), 400);
     } else if (type === 'peddler') {
-      const n = new NPC(x, y, 'stranger', { state: 'static', event: ev, look: Object.assign(randomLook('m'), { hat: 'bowler', coat: '#4a2a3a' }) });
+      const n = new NPC(x, y, 'stranger', { state: 'static', event: ev, look: wearSet(randomLook('m'), { outfit: 'frock', coat: '#4a2a3a', vestC: '#7a6238', vestP: 7, tie: 2, tieC: '#24344e', hat: 'bowler' }) });
       n.eventType = 'peddler'; this.addEnt(n);
       setTimeout(() => n.say(Tr('Tonikler, iksirler, mücevherler! Gel bak, yabancı!')), 400);
     } else if (type === 'duel') {
-      const n = new NPC(x, y, 'stranger', { state: 'static', event: ev, weapon: 'cattleman', money: rnd(5, 25), look: Object.assign(randomLook('m'), { hat: 'cowboy', coat: '#2a2622', coatLen: 1 }) });
+      const n = new NPC(x, y, 'stranger', { state: 'static', event: ev, weapon: 'cattleman', money: rnd(5, 25), look: wearSet(randomLook('m'), { outfit: 'frock', coat: '#2a2622', vestC: pick(WARD.vests), tie: 1, tieC: '#1d181a', hat: pick(['cowboy', 'gambler', 'boss']) }) });
       n.eventType = 'duel'; this.addEnt(n);
       setTimeout(() => n.say(Tr('Hey sen! Bu topraklara ikimiz fazlayız. Düello mu, yoksa korkak mısın?')), 400);
     } else if (type === 'wolves') {
@@ -2582,7 +2582,7 @@ const GameSystems = {
     const add = (x, y, label, actions, pri = 0, alt = null) => {
       if (toolsOnly && !actions.some(a => a.toolId)) return;
       const d = dist(P.x, P.y, x, y) - pri;
-      cands.push({ x, y, label, actions, d, alt, key: ck });
+      cands.push({ x, y, label, actions, d, alt, key: ck, menu: actions.ask, ask: actions.ask });   // ask: cevap bekleyen soru (js/dialog.js)
     };
     if (boat && !P.carry && !P.riding && !P.rope && dist2(P.x,P.y,boat.x,boat.y) <= 38*38) {
       ck = boat;
@@ -2652,6 +2652,7 @@ const GameSystems = {
           add(e.x, e.y, e.name, acts, 4);
         } else if (e.fav && !e.dead) {
           if (this.fav.cur && !this.fav.cur.st) add(e.x, e.y, e.name, [{ n: Tr('Dizginini Tut'), mt: 1, fn: () => this.favLead(e) }], 6);   // komşunun kaçan atı (js/favors.js)
+        } else if (e.enc && this.encHorseActs(e)) { const A = this.encHorseActs(e); if (A.length) add(e.x, e.y, e.name, A, 6);   // kaçan at
         } else if (!e.dead && !e.rider && e.owner === 'npc') {
           add(e.x, e.y, Tr('Başkasının Atı'), [{ n: Tr('Atı Çal'), fn: () => { this.crime('horsetheft', e.x, e.y); this.setHorse(e); P.mount(e); } }]);
         }
@@ -2932,6 +2933,7 @@ const GameSystems = {
     const cer = this.cerActs(e); if (cer) return cer;   // düğünde, cenazede (js/ceremony.js)
     const mr = this.mayActs(e); if (mr) return mr;   // aday, seçim memuru (js/mayor.js)
     const fav = this.favActs(e); if (fav) return fav;   // komşu ricası (js/favors.js)
+    if (e.askQ) { const a = this.askActs(e); if (a) return a; }   // sana soru sordu (js/dialog.js)
     const fr = this.fairActs(e); if (fr) return fr;   // panayırın çalışanları (js/streetfair.js)
     if (e.mourning) return [{ n:Tr('Başsağlığı Dile'), mt:1, fn:() => e.say(Tr('Sağ ol. Biraz yalnız kalacağım.'),3) }];
     if (e.guard) return this.guardActions(e);
@@ -2953,14 +2955,8 @@ const GameSystems = {
     // yol olaylarının kişileri (js/roadevents.js)
     if (e.eventType === 'campfire') return this.cfActs(ev);
     if (e.eventType === 'wreck') return this.wrNpcActs(e);
-    if (e.eventType === 'freed') return [{ n: Tr('Konuş'), mt: 1, fn: () => e.say(pick([Tr('Seni hiç unutmayacağım.'), Tr('Kasabaya varınca herkese anlatacağım.'), Tr('Bir daha o yoldan tek başıma geçmem.')]), 2.6) }];
-    if (e.eventType === 'injured' || e.eventType === 'snakebite') {
-      if (!ev.done) {
-        acts.push({ n: Tr('Yardım Et'), fn: () => this.helpStranger(e) });
-        acts.push({ n: Tr('Üstünü Ara (Soy)'), hold: ActorMotion.lootDuration, kneel: 'loot', check: () => !ev.done && !e.remove && !e.dead, fn: () => { ev.done = true; this.earn(rnd(0.25, 1.5), ''); this.crime('robbery', e.x, e.y, e); this.addHonor(-4); e.say(Tr('Seni... alçak...')); } });
-      } else acts.push({ n: Tr('Konuş'), fn: () => e.say(Tr('Sağ ol yabancı. Seni unutmayacağım.')) });
-      return acts;
-    }
+    if (e.eventType === 'freed') return [{ n: Tr('Konuş'), mt: 1, fn: () => e.say(sayPick([Tr('Seni hiç unutmayacağım.'), Tr('Kasabaya varınca herkese anlatacağım.'), Tr('Bir daha o yoldan tek başıma geçmem.')]), 2.6) }];
+    if (e.eventType === 'enc') return this.encActs(e);   // js/encounters.js
     if (e.witness && !e.witness.done) {
       if (P.isArmed && (P.aiming || P.rsAim || e.held)) acts.push({ n: Tr('Tehdit Et'), fn: () => this.intimidate(e) });
       if (!e.bribeTried) acts.push({ n: Tr`Rüşvet Ver (${fmtMoney(this.bribeCost(e))})`, fn: () => this.bribeWitness(e) });
@@ -2970,18 +2966,18 @@ const GameSystems = {
     if (e.mounted && !e.bound && !e.dead) acts.push({ n: Tr('Attan İndir'), hold: 0.4, pull: 1, fn: () => this.pullOffHorse(e) });
     if (e.eventType === 'wagon' && !ev.done) { acts.push({ n: Tr('Konuş'), fn: () => e.say(Tr('Arabanın yanındaki tekerleğe bir bak, tamir edebilir misin?')) }); return acts; }
     if (e.eventType === 'peddler') { acts.push({ n: Tr('Alışveriş Yap'), fn: () => UI.openShop('peddler', Tr('Seyyar Satıcı')) }); }
-    if (e.eventType === 'duel') { acts.push({ n: Tr('Düelloyu Kabul Et'), fn: () => UI.openDuel(e) }); acts.push({ n: Tr('Reddet'), fn: () => { e.say(pick([Tr('Korkak!'), Tr('Tahmin etmiştim, tavuk.'), Tr('Git anana ağla.')])); e.eventType = null; e.state = 'idle'; } }); return acts; }
+    if (e.eventType === 'duel') { acts.push({ n: Tr('Düelloyu Kabul Et'), fn: () => UI.openDuel(e) }); acts.push({ n: Tr('Reddet'), fn: () => { e.say(sayPick([Tr('Korkak!'), Tr('Tahmin etmiştim, tavuk.'), Tr('Git anana ağla.')])); e.eventType = null; e.state = 'idle'; } }); return acts; }
     if (e.role === 'farmer') {
       acts.push({ n: Tr('İş İste'), fn: () => UI.openWork('ranch', Tr('Çiftlik')) });
       acts.push({ n: Tr('Selamla'), mt: 1, fn: () => this.greet(e) });
       return acts;
     }
     if (e.role === 'spouse') {
-      acts.push({ n: Tr('Sohbet Et'), fn: () => { e.say(pick([Tr('Seni özledim.'), Tr('Bugün nasıldı?'), Tr('Eve erken gel, olur mu?'), Tr('Çocuklar seni soruyordu.')])); P.hp = Math.min(P.maxHp, P.hp + 10); } });
+      acts.push({ n: Tr('Sohbet Et'), fn: () => { e.say(sayPick([Tr('Seni özledim.'), Tr('Bugün nasıldı?'), Tr('Eve erken gel, olur mu?'), ...((this.family && this.family.children || []).length ? [Tr('Çocuklar seni soruyordu.')] : []), ...HOME_LINES.spouse])); P.hp = Math.min(P.maxHp, P.hp + 10); } });
       return acts;
     }
     if (e.role === 'nomad') { const a = this.nomadActions(e); if (P.aiming && P.isArmed && !e.robbed) a.push({ n: Tr('Soy'), fn: () => this.robNpc(e) }); return a; }
-    if (e.role === 'child') { acts.push({ n: Tr('Oyna'), fn: () => { e.say(pick([Tr('Baba/Anne bak ne buldum!'), Tr('Hikaye anlatır mısın?'), Tr('Ben de büyüyünce kovboy olacağım!')])); } }); return acts; }
+    if (e.role === 'child') { acts.push({ n: Tr('Oyna'), fn: () => { e.say(sayPick([Tr('Bak ne buldum!'), Tr('Hikaye anlatır mısın?'), Tr('Ben de büyüyünce kovboy olacağım!'), ...HOME_LINES.child])); } }); return acts; }
     acts.push({ n: Tr('Selamla'), mt: 1, fn: () => this.greet(e) });
     if (e.res && !e.res.temp && !e.bound) {
       if (e.role !== 'romance' && !e.mourning && !e.talk) acts.push({ n: Tr('Sohbet Et'), mt: 1, fn: () => this.smallTalk(e) });
@@ -3014,9 +3010,11 @@ const GameSystems = {
       else if (P.riding?.kind === 'horse' && P.riding.name === P.name) joke = this.oddLine('names',e.id,1,Tr('İkinizden hangisine selam verdim, ben de bilmiyorum.'));
       else joke = this.oddLine('greet',e.id,4,Tr('Bir dahakine ben selam vereyim. Sen biraz dinlen.'));
     }
+    const cx = !ack && !joke && !P.masked && !e.hostile && !e.isLaw && town && P.clean >= 20 && P.drunk <= 50 && chance(rl ? 0.08 : 0.15) ? this.ctxLine(e) : null;   // mevsim, kasaba, atın, yaptıkların (js/dialog.js)
     if (this.fireNear(e.x, e.y)) line = this.freshLine(e, REACT.fire);
     else if (ack) line = ack;
     else if (joke) line = joke;
+    else if (cx) line = cx;
     else if (P.masked) line = this.freshLine(e, LINES.maskTown);
     else if (rl) line = rl;
     else if (P.clean < 20 && chance(0.5)) line = this.freshLine(e, LINES.dirty);
@@ -3032,7 +3030,7 @@ const GameSystems = {
       if (env.rain > 0.3 && chance(0.55)) pool = GREETS.rain;
       else if (this.coldness > 0.2 && chance(0.5)) pool = GREETS.snow;
       else if (this.hotness > 0.2 && chance(0.5)) pool = GREETS.hot;
-      line = this.freshLine(e, pool);
+      line = this.freshLine(e, this.brief(pool));
     }
     e.greetDay = this.day;
     this.qEvent('greet', e);
@@ -3043,18 +3041,18 @@ const GameSystems = {
     if (!P.greeted.has(e.id)) { P.greeted.add(e.id); this.addHonor(0.3); this.skillXp('charisma', 1.5); }
   },
   antagonize(e) {
-    UI.subtitle(this.player.name, pick([Tr('Ne bakıyorsun öyle?'), Tr('Kıyafetlerin çok komik.'), Tr('Yolumdan çekil!'), Tr('Korkak herif.')]), 1.5, true);
+    UI.subtitle(this.player.name, sayPick([Tr('Ne bakıyorsun öyle?'), Tr('Kıyafetlerin çok komik.'), Tr('Yolumdan çekil!'), Tr('Korkak herif.')]), 1.5, true);
     this.addHonor(-0.5);
     if (e.role === 'traveler' || e.role === 'town') {
-      if (e.sex === 'm' && chance(0.45)) { e.say(pick(LINES.antag)); e.state = 'fightFist'; e.fistOK = true; e.cool = 1; e.calmT = 0; }
-      else { e.say(pick([Tr('Bırak beni!'), Tr('Delisin sen!'), Tr('Seni şerife şikayet edeceğim!')])); e.state = 'flee'; e.t = 6; }
-    } else e.say(pick(LINES.antag));
+      if (e.sex === 'm' && chance(0.45)) { e.say(sayPick(LINES.antag)); e.state = 'fightFist'; e.fistOK = true; e.cool = 1; e.calmT = 0; }
+      else { e.say(sayPick([Tr('Bırak beni!'), Tr('Delisin sen!'), Tr('Seni şerife şikayet edeceğim!')])); e.state = 'flee'; e.t = 6; }
+    } else e.say(sayPick(LINES.antag));
   },
   robNpc(e) {
     const mul = this.hasPerk('devil') ? 2 : 1;
     e.robbed = true;
     if (!e.bound) { e.state = 'robbed'; e.t = 3; }
-    e.say(pick(LINES.robbed));
+    e.say(sayPick(LINES.robbed));
     const v = Math.max(0.1, e.money) * mul;
     this.earn(v, Tr('Soygun'));
     if (chance(0.3)) this.player.addItem(pick(['pocket_watch', 'gold_ring', 'cig_card', 'tobacco']));
@@ -3069,6 +3067,7 @@ const GameSystems = {
     if (e.weapon) { const W = WEAPONS[e.weapon]; if (W.ammo) { const n = rndi(3, 8); P.ammo[W.ammo] = Math.min(AMMO[W.ammo].max, P.ammo[W.ammo] + n); UI.feed(`+${n} ${AMMO[W.ammo].n}`); } }
     if (chance(0.4)) P.addItem(pick(['jerky', 'bread', 'beans', 'tobacco', 'whiskey', 'cigarette', 'bandage', 'matches']));
     if (chance(0.1)) P.addItem(pick(['pocket_watch', 'gold_ring', 'necklace', 'cig_card']));
+    const mk = e.look && e.look.mask && chance(0.5) && Object.keys(ITEMS).find(k => ITEMS[k].mask === e.look.mask && maskV(k) === (e.look.maskV | 0)); if (mk && !P.has(mk)) P.addItem(mk);   // yüzündeki bez
     if (e.role === 'target' && chance(0.5)) P.addItem('treasure_map') && this.makeTreasure();
     if (innocent) this.crime('looting', e.x, e.y, e);
     Audio_.ui('pick');
@@ -3156,7 +3155,7 @@ const GameSystems = {
     const P = this.player;
     if (P.rope === a) P.rope = null;
     if (chance(0.65 + this.skill('riding') * 0.04 + (lassoed ? 0.25 : 0))) {
-      const h = new Horse(a.x, a.y, 'mustang', { look: { col: a.look.col, mane: shadeHex(a.look.col, -0.5), blaze: chance(0.3), blanket: '#6a4a2a' } });
+      const h = new Horse(a.x, a.y, 'mustang', { look: a.look.don ? Object.assign({}, a.look) : { col: a.look.col, mane: shadeHex(a.look.col, -0.5), blaze: chance(0.3), blanket: '#6a4a2a' } });
       h.ang = a.ang;
       a.remove = true;
       this.setHorse(h);
@@ -3360,29 +3359,14 @@ const GameSystems = {
     P.hp = P.maxHp; P.clean = 100; P.warmBuff = 240; P.sick = 0; P.energy = Math.min(100, P.energy + 15);
     UI.toast(Tr('Sıcak Kaynak'), Tr('Kemiklerin ısındı, yaraların iyileşti.'), 'ok');
   },
-  helpStranger(e) {
-    const P = this.player, ev = e.event;
-    const need = e.eventType === 'snakebite' ? ['antidote', 'snake_oil', 'herbal_tonic'] : ['bandage', 'health_cure', 'herbal_tonic'];
-    const have = need.find(id => P.has(id));
-    if (!have) { UI.feed(Tr`Yardım için ${need.map(n => ITEMS[n].n).join(' / ')} gerekli.`, 'warn'); e.say(Tr('Lütfen... bir şeyler bul...')); return; }
-    P.removeItem(have);
-    ev.done = true;
-    e.state = 'idle'; e.home = { x: e.x, y: e.y, r: 30 };
-    e.say(Tr('Hayatımı kurtardın! Bu küçük hediyeyi kabul et lütfen.'));
-    this.earn(rnd(1, 3), Tr('Minnet'));
-    if (chance(0.4)) P.addItem(pick(['gold_ring', 'pocket_watch', 'chocolate', 'whiskey']));
-    this.addHonor(8);
-    this.stat('helped', 1);
-    this.skillXp('charisma', 8);
-  },
   courtTalk(e, R) {
     const k = 'talk' + R.id;
-    if (this.dailyTalk[k]) { e.say(pick([Tr('Bugün yeterince konuştuk, yarın gel.'), Tr('Hep burada mısın sen?'), Tr('Yarın yine uğra.')])); return; }
+    if (this.dailyTalk[k]) { e.say(sayPick([Tr('Bugün yeterince konuştuk, yarın gel.'), Tr('Hep burada mısın sen?'), Tr('Yarın yine uğra.')])); return; }
     this.dailyTalk[k] = 1;
     let g = 4 + this.skill('charisma') * 0.8;
-    if (this.player.clean < 30) { g -= 3; e.say(pick(LINES.dirty)); }
+    if (this.player.clean < 30) { g -= 3; e.say(sayPick(LINES.dirty)); }
     else if (this.honor < -30) { g -= 1; e.say(Tr('Hakkında kötü şeyler duyuyorum...')); }
-    else e.say(pick([Tr('Seni görmek güzel.'), Tr('Bugün çok şıksın.'), Tr('Anlat bakalım, nerelerdeydin?'), Tr('Kasabada senden bahsediyorlar.'), Tr('Bir gün beni de at gezintisine çıkarır mısın?')]));
+    else e.say(sayPick([Tr('Seni görmek güzel.'), Tr('Bugün çok şıksın.'), Tr('Anlat bakalım, nerelerdeydin?'), Tr('Kasabada senden bahsediyorlar.'), Tr('Bir gün beni de at gezintisine çıkarır mısın?')]));
     R.rel = clamp(R.rel + g, 0, 100);
     this.skillXp('charisma', 3);
     UI.feed(Tr`❤ ${R.name}: Yakınlık ${Math.round(R.rel)}`);

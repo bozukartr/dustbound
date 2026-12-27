@@ -20,7 +20,7 @@ const CMP = {
     o: [[O.CANNON, 20, 34], [O.CANNON, 29, 34], [O.CANNON, 16, 14], [O.CANNON, 33, 14], [O.WELL, 13, 28], [O.TROUGH, 5, 26], [O.TROUGH, 7, 26], [O.HITCH, 12, 20], [O.HITCH, 12, 23], [O.HAY, 11, 17], [O.HAY, 12, 17], [O.CRATE, 36, 19], [O.CRATE, 37, 19], [O.CRATE, 37, 20], [O.BARREL, 36, 21], [O.BARREL, 47, 31], [O.BARREL, 47, 32], [O.CRATE, 47, 34],
       [O.BENCH, 20, 12], [O.BENCH, 30, 12], [O.LAMP, 18, 13], [O.LAMP, 32, 13], [O.LAMP, 18, 28], [O.LAMP, 32, 28], [O.LAMP, 21, 37], [O.LAMP, 28, 37], [O.LAMP, 21, 42], [O.LAMP, 28, 42], [O.CAMPFIRE, 9, 31], [O.TENT, 40, 25], [O.TENT, 44, 26]],
     yard: [15, 15, 34, 31],   // tören alanı
-    look: { coat: '#2a3a58', pants: '#56688a', shirt: '#ddd4c0', hatCol: '#26334c' },
+    look: { coat: '#2a3a58', pants: '#56688a', outfit: 'cavalry', shirt: '#ddd4c0', hatCol: '#26334c' },
   },
 };
 const CMP_H = 38;   // kule platformunun yüksekliği
@@ -84,7 +84,7 @@ const CompoundSystems = {
   },
 
   /* ---------------- görevliler ---------------- */
-  cmpLook(C, seed, o = {}) { const R = new RNG(this.personalSeed(C.k + ':' + seed)), lk = randomLook('m', R); return Object.assign(lk, C.D.look, { hat: 'flat', outfit: 'jacket', coatLen: 0 }, o); },
+  cmpLook(C, seed, o = {}) { const R = new RNG(this.personalSeed(C.k + ':' + seed)), lk = randomLook('m', R); return Object.assign(wearSet(lk, { outfit: 'jacket', sp: 0, pp: 0, skirt: 0 }), { hat: 'flat', coatLen: 0 }, C.D.look, o); },
   cmpAdd(C, id, r, x, y, o = {}) {
     if (C.dead[id] !== undefined) { if (this.day - C.dead[id] < 3) return null; delete C.dead[id]; }
     const R = new RNG(this.personalSeed(C.k + ':ad:' + id)), nm = (o.rank ? o.rank + ' ' : '') + R.pick(NAMES.last), e = new NPC(C.X * TS + x * TS, C.Y * TS + y * TS, o.role || 'law', { look: this.cmpLook(C, id, o.look), name: nm, weapon: o.weapon === undefined ? 'repeater' : o.weapon, state: 'idle', money: rnd(0.5, 2) });
@@ -224,7 +224,7 @@ const CompoundSystems = {
   /* ---------------- konuşma ve işler ---------------- */
   cmpActs(e) {
     const q = e.post, C = q.C, P = this.player; if (e.hostile || q.r === 'tower') return []; if (C.k === 'prison' && this.prisonStaffActs) { const a = this.prisonStaffActs(e, q, C); if (a) return a; } const A = [];
-    if (q.r === 'gate') { const ok = C.pass > this.clock; A.push(ok ? { n: Tr('Konuş'), fn: () => e.say(pick([Tr('Silahın kınında kalsın.'), Tr('Akşam yedide kapıda ol.')]), 2.6) } : { n: Tr('Ziyaret İzni İste'), fn: () => this.cmpAsk(e, C) }, ...this.guardBribe(e, C)); }
+    if (q.r === 'gate') { const ok = C.pass > this.clock; A.push(ok ? { n: Tr('Konuş'), fn: () => e.say(sayPick([Tr('Silahın kınında kalsın.'), Tr('Akşam yedide kapıda ol.')]), 2.6) } : { n: Tr('Ziyaret İzni İste'), fn: () => this.cmpAsk(e, C) }, ...this.guardBribe(e, C)); }
     if (q.cmd) A.push({ n: Tr('Görev İste'), fn: () => this.fortJob(e, C) }); if (q.sut) A.push({ n: Tr('Alışveriş Yap'), fn: () => UI.openShop('sutler', Tr('Levazım')) });
     if (!A.length || q.cmd) A.push({ n: Tr('Konuş'), fn: () => e.say(this.freshLine(e, q.cmd ? [Tr('Bu kale kırk yıldır ayakta. Erlerim daha kırk dakikadır.'), Tr('Washington mektup yazar, ben kum yutarım.')] : [Tr('Bayrağı indir, bayrağı çek. Savaş böyleymiş.'), Tr('Dün gece kuleden bir çakala selam durmuşum.'), Tr('Bu çorbayı düşmana versek teslim olurdu.'), Tr('Dört ay kaldı. Saymıyorum. Yüz yirmi iki gün.')], 'er'), 3.2) });
     return A;

@@ -268,3 +268,300 @@ def f(t):
     for x in (33, 67):
         t.shape(ell(x, 40, 9.4, 8, 8 if x < 50 else -8), INK, 0, hatch=0, hl=0, line=1); [t.ink([(x + 8.6 * math.cos(a), 40 + 7.4 * math.sin(a)), (x + 14 * math.cos(a), 40 + 12 * math.sin(a))], 1.3, False, sm=0) for a in np.linspace(0, 6.283, 9)[:-1]]
     t.ink([(30, 64), (42, 68), (56, 67), (70, 62)], 2.2, False); [t.ink([(33 + i * 6.4, 60 + (i % 2)), (35 + i * 6.4, 71)], 1.6, False, sm=0) for i in range(6)]; t.shape(poly((66, 16), (82, 20), (79, 32), (64, 28)), 'kahve', 1, hatch=0, hl=0, line=1.2); from c_silah import halat; halat(t, [(20, 84), (36, 90), (64, 90), (80, 84)], 4.4, 'krem'); halat(t, [(54, 90), (62, 98), (58, 108)], 3.6, 'krem')
+
+
+# ------------------------------------------------ yeni kesimler: gömlek, pantolon, etek, boyun, bezler (js/wardrobe.js)
+def cizgili(c, w=2.4, a=9):
+    return lambda t, m: [t.fill(ribbon([(x, 0), (x + 1, 112)], w, None, 0), c, clip=m, k=.85) for x in np.arange(6, 100, a)]
+
+
+def ekose(c, c2='krem', a=17):
+    def g(t, m):
+        [t.fill(ribbon([(x, 0), (x, 112)], a * .4, None, 0), c, clip=m, k=.6) for x in np.arange(8, 104, a)]; [t.fill(ribbon([(-4, y), (104, y)], a * .4, None, 0), c, clip=m, k=.6) for y in np.arange(10, 112, a)]
+        [t.fill(ribbon([(x + a * .5, 0), (x + a * .5, 112)], 1.1, None, 0), c2, clip=m, k=.8) for x in np.arange(8, 104, a)]; [t.fill(ribbon([(-4, y + a * .5), (104, y + a * .5)], 1.1, None, 0), c2, clip=m, k=.8) for y in np.arange(10, 112, a)]
+    return g
+
+
+def benek(c, r=1.9, a=9, gul=None):
+    def g(t, m):
+        for j in range(14):
+            for i in range(13):
+                x, y = i * a + (j % 2) * a / 2 - 2, j * a * .9 + 2
+                if gul:
+                    [t.fill(ell(x + 2.3 * math.cos(k), y + 2.3 * math.sin(k), 1.5), c, clip=m) for k in np.linspace(0, 6.283, 6)[:-1]]
+                t.fill(ell(x, y, r if not gul else 1.3), gul or c, clip=m)
+    return g
+
+
+def golge(t, m):
+    t.tara(m, np.clip(gaussian_filter(1 - t._sh(m, -7, -9), 11) * 1.2 - .12, 0, 1))
+
+
+def gomlek(t, c, desen=None, yk=None, dg='krem', uc=76):
+    ks = (lambda t, m, S: desen(t, m)) if desen else None; kol(t, c, uc, 18, yk or c, kur=ks); G = GOV.format(98, 104); m = t.shape(G, c, 8, hl=0, line=0)
+    if desen:
+        desen(t, m)
+    golge(t, m); t.cizgi(G, 1.6); t.inks([[(26, 44), (30, 60)], [(74, 44), (70, 60)], [(28, 80), (26, 96)], [(72, 80), (74, 96)]], 1.0); t.shape(rect(46.4, 26, 7.2, 76), c, 0, hatch=0, hl=0, line=1.1); dugme(t, [(50, y) for y in (38, 52, 66, 80, 94)], dg, 1.8)
+    [t.shape(poly((50 + q * 1, 24), (50 + q * 13, 10), (50 + q * 21, 18), (50 + q * 12, 35)), yk or c, 1.6, hatch=.4, hl=0, line=1.3) for q in (-1, 1)]
+
+
+def pantolon(t, c, desen=None, kemer='kahve', dikis=None):
+    G = 'M22 10H78C82 40 84 76 82 106L58 107C56 80 53 60 50 46C47 60 44 80 42 107L18 106C16 76 18 40 22 10Z'; m = t.shape(G, c, 8, hl=0, line=0)
+    if desen:
+        desen(t, m)
+    golge(t, m); t.cizgi(G, 1.7); t.shape('M21.4 8H78.6L79.4 18H20.6Z', kemer, 1.6, hatch=.5, hl=0, line=1.3); t.shape(rect(45, 7.6, 10, 11), 'altin', 1, hatch=0, hl=0, line=1.2)
+    [t.ink(q, 1.2, clip=m) for q in ([(50, 20), (50, 46)], [(26, 20), (30, 34), (21, 38)], [(74, 20), (70, 34), (79, 38)], [(30, 60), (30, 100)], [(70, 60), (70, 100)])]
+    if dikis:
+        [t.fill(ribbon(q, 1.0, None, 0), dikis, clip=m) for q in ([(22, 104), (22, 40)], [(78, 104), (78, 40)], [(54, 24), (55, 40), (50, 46)])]
+
+
+def etek(t, c, desen=None, farba=None):
+    G = 'M34 10C44 14 56 14 66 10C74 40 90 72 98 100C78 112 22 112 2 100C10 72 26 40 34 10Z'; m = t.shape(G, c, 9, hl=0, line=0)
+    if desen:
+        desen(t, m)
+    golge(t, m); t.cizgi(G, 1.7); t.inks([[(42, 20), (30, 60), (20, 104)], [(50, 20), (49, 60), (46, 108)], [(58, 20), (68, 60), (76, 106)], [(38, 40), (34, 60)], [(62, 40), (66, 62)]], 1.3, clip=m); t.shape('M33 6H67L68 15C56 18 44 18 32 15Z', 'kahve', 1.6, hatch=.5, hl=0, line=1.3)
+    if farba:
+        for i in range(9):
+            t.shape(ell(8 + i * 10.6, 100 + 5 * math.sin(math.pi * (i + .5) / 9), 7.4, 6), farba, 2, hatch=.4, hl=0, line=1.1)
+
+
+@item('shirt_white')
+def f(t):
+    gomlek(t, 'acik', None, None, 'krem')
+
+
+@item('shirt_plaid')
+def f(t):
+    gomlek(t, 'kiremit', ekose('siyah'), 'kiremit', 'krem')
+
+
+@item('shirt_stripe')
+def f(t):
+    gomlek(t, 'deniz', cizgili('acik', 3), 'acik', 'krem')
+
+
+@item('shirt_black')
+def f(t):
+    gomlek(t, 'siyah', None, None, 'altin')
+
+
+@item('shirt_dot')
+def f(t):
+    gomlek(t, 'yesil', benek('krem', 1.8), None, 'krem')
+
+
+@item('shirt_floral')
+def f(t):
+    gomlek(t, 'bordo', benek('krem', 1.4, 13, 'altin'), 'krem', 'altin')
+
+
+@item('pants_jean')
+def f(t):
+    pantolon(t, 'deniz', None, 'kahve', 'altin')
+
+
+@item('pants_pin')
+def f(t):
+    pantolon(t, 'demir', cizgili('krem', 1.0, 7), 'siyah')
+
+
+@item('pants_buck')
+def f(t):
+    pantolon(t, 'hardal', None, 'kahve'); [t.shape(poly((x, y), (x + q * 7, y + 5), (x, y + 4)), 'deri', 0, hatch=0, hl=0, line=.9) for q, x in ((-1, 19), (1, 81)) for y in range(44, 102, 6)]
+
+
+@item('pants_susp')
+def f(t):
+    with t(sy=.78, dy=24):
+        pantolon(t, 'kahve', None, 'siyah')
+    [t.shape(ribbon([(50 + q * 17, 38), (50 + q * 20, 16), (50 + q * 8, 2)], 5), 'bordo', 1, hatch=.4, hl=0, line=1.3) for q in (-1, 1)]; dugme(t, [(33, 38), (67, 38)], 'altin', 2.2)
+
+
+@item('pants_chaps')
+def f(t):
+    for q in (1, -1):
+        with t(sx=q):
+            t.shape('M54 16L84 12C88 44 96 76 98 104L62 108C60 78 56 46 54 16Z', 'deri', 8, hl=3); [t.shape(poly((86 + i * 1.3, 24 + i * 9), (97 + i * 1.3, 29 + i * 9), (87 + i * 1.3, 28 + i * 9)), 'kahve', 0, hatch=0, hl=0, line=.9) for i in range(9)]; t.inks([[(64, 30), (70, 92)], [(76, 30), (84, 84)]], 1.1); dugme(t, [(78, 34), (82, 54), (86, 74)], 'altin', 2.2)
+    t.shape('M14 6H86L88 20H12Z', 'kahve', 2.4, hatch=.5, hl=1); t.shape(rect(43, 5, 14, 16), 'altin', 1.6, hatch=0, hl=0, line=1.3)
+
+
+@item('pants_overall')
+def f(t):
+    G = 'M24 48C24 42 34 42 36 36L36 26H64V36C66 42 76 42 76 48C80 70 82 88 80 108L58 109C56 92 53 80 50 72C47 80 44 92 42 109L20 108C18 88 20 70 24 48Z'; [t.shape(ribbon([(50 + q * 11, 30), (50 + q * 16, 14), (50 + q * 7, 1)], 6), 'deniz', 1.2, hatch=.4, hl=0, line=1.3) for q in (-1, 1)]; m = t.shape(G, 'deniz', 8, hl=3); t.shape(rect(41, 34, 18, 14), 'deniz', 1.4, hatch=.4, hl=0, line=1.3); dugme(t, [(39, 30), (61, 30), (28, 56), (72, 56)], 'altin', 2.3); t.inks([[(50, 50), (50, 72)], [(30, 74), (30, 104)], [(70, 74), (70, 104)]], 1.2, clip=m); [t.fill(ribbon(q, 1.0, None, 0), 'altin', clip=m) for q in ([(24, 104), (24, 60)], [(76, 104), (76, 60)], [(38, 50), (62, 50)])]
+
+
+@item('skirt_plain')
+def f(t):
+    etek(t, 'bordo')
+
+
+@item('skirt_check')
+def f(t):
+    etek(t, 'yesil', ekose('acik', 'krem', 14), 'yesil')
+
+
+@item('tie_bow')
+def f(t):
+    for q in (1, -1):
+        with t(sx=q):
+            t.shape('M52 46C64 28 82 22 98 24C104 40 104 62 98 78C82 80 64 74 52 58Z', 'demir', 7, hl=4, light=.35); t.inks([[(58, 50), (78, 42)], [(58, 54), (78, 62)]], 1.4)
+    t.shape(ell(50, 52, 9, 12), 'siyah', 3, hl=1.6)
+
+
+@item('tie_string')
+def f(t):
+    for q in (1, -1):
+        t.shape(ribbon([(50 + q * 34, 8), (50 + q * 26, 30), (50 + q * 3, 46), (50 + q * 9, 78), (50 + q * 13, 100)], 4.6), 'siyah', 1, hatch=0, hl=0, line=1.2); t.shape('M%d 96L%d 96L%d 110L%d 110Z' % (50 + q * 13 - 4, 50 + q * 13 + 4, 50 + q * 13 + 2, 50 + q * 13 - 2), 'celik', 1, hatch=0, hl=0, line=1.1)
+    t.shape(ell(50, 48, 14, 17), 'celik', 3, hl=2); t.shape(ell(50, 48, 7.6, 9.6), 'deniz', 2, hatch=.4, hl=1.4, line=1.2)
+
+
+def fular(t, c, desen=None):
+    t.shape('M58 60C74 66 88 80 92 100C76 98 60 84 50 68Z', c, 3, hl=1); t.shape('M42 60C26 66 14 78 8 96C26 98 42 84 52 68Z', c, 3, hl=1); G = 'M10 26C28 12 72 12 90 26C88 42 70 58 50 66C30 58 12 42 10 26Z'; m = t.shape(G, c, 7, hl=0, line=0)
+    if desen:
+        desen(t, m)
+    golge(t, m); t.cizgi(G, 1.7); t.inks([[(18, 30), (36, 48)], [(82, 30), (64, 48)], [(34, 24), (46, 52)], [(66, 24), (54, 52)]], 1.2, clip=m); t.shape(ell(50, 64, 9, 8), c, 3, hl=1.4)
+
+
+@item('neck_red')
+def f(t):
+    fular(t, 'kiremit', benek('krem', 1.9, 10))
+
+
+@item('neck_gold')
+def f(t):
+    fular(t, 'hardal')
+
+
+@item('coat_frock')
+def f(t):
+    kol(t, 'demir', 74, manset='siyah'); G = 'M36 14C42 18 58 18 64 14L78 20C82 24 81 36 77 52L90 108C78 113 64 112 56 110L52 78L44 110C36 112 22 113 10 108L23 52C19 36 18 24 22 20Z'; t.shape(G, 'demir', 8, hl=3, light=.35); V = 'M40 30L60 30L56 74L50 78L44 74Z'; m = t.shape(V, 'bordo', 2, hl=0); benek('altin', 1.1, 7)(t, m); dugme(t, [(50, 44), (50, 54), (50, 64)], 'altin', 1.7); t.shape('M42 12H58L54 32L50 36L46 32Z', 'acik', 1, hatch=0, hl=0, line=1.1); yaka(t, 'siyah', 2); t.inks([[(30, 66), (22, 102)], [(70, 66), (78, 102)]], 1.2)
+
+
+@item('coat_denim')
+def f(t):
+    kol(t, 'deniz', 74, manset='deniz'); G = GOV.format(88, 92); m = t.shape(G, 'deniz', 8, hl=3); [t.fill(ribbon(q, 1.0, None, 0), 'altin', clip=m) for q in ([(18, 40), (48, 42)], [(82, 40), (52, 42)], [(30, 46), (34, 86)], [(70, 46), (66, 86)], [(20, 82), (80, 82)])]; t.ink([(50, 30), (50, 92)], 1.6); cep(t, 44, 'deniz', 27, 13); dugme(t, [(54, y) for y in (42, 54, 66, 78)], 'altin', 2); yaka(t, 'krem', 0); kil(t, t.maske('M34 14L60 12L70 24L52 40L30 26Z'), 'deri', None, 3, 60)
+
+
+@item('coat_cavalry')
+def f(t):
+    kol(t, 'deniz', 74, manset='altin'); G = GOV.format(90, 95); t.shape(G, 'deniz', 8, hl=3, light=.3); t.shape('M30 30C38 26 62 26 70 30L66 74L50 84L34 74Z', 'deniz', 2, hatch=.4, hl=0, line=1.3); dugme(t, [(50 + q * (15 - i * 1.6), 36 + i * 11) for q in (-1, 1) for i in range(4)], 'altin', 2.7); t.shape('M38 10H62L66 24C56 30 44 30 34 24Z', 'altin', 2, hatch=.5, hl=1); [t.shape(poly((50 + q * 22, 17), (50 + q * 34, 22), (50 + q * 33, 30), (50 + q * 21, 25)), 'altin', 1.4, hatch=.4, hl=0, line=1.2) for q in (-1, 1)]
+
+
+@item('coat_fringe')
+def f(t):
+    kol(t, 'hardal', 74, manset='deri'); G = GOV.format(92, 96); t.shape(G, 'hardal', 8, hl=3); [t.shape(poly((x, y), (x + 4, y), (x + 1.6, y + 13)), 'deri', 0, hatch=0, hl=0, line=.9) for x, y in [(22 + i * 5.2, 40 + 5 * math.sin(math.pi * i / 11)) for i in range(11)] + [(20 + i * 5.4, 91) for i in range(11)]]; [t.shape(poly((50 + q * (43 + i), 34 + i * 8), (50 + q * (52 + i), 39 + i * 8), (50 + q * (44 + i), 38 + i * 8)), 'deri', 0, hatch=0, hl=0, line=.9) for q in (-1, 1) for i in range(5)]; t.ink([(50, 32), (50, 92)], 1.5); yaka(t, 'deri', 0)
+
+
+@item('coat_mack')
+def f(t):
+    d = ekose('siyah', 'krem', 18); kol(t, 'kiremit', 74, manset='kiremit', kur=lambda t, m, S: d(t, m)); G = GOV.format(98, 102); m = t.shape(G, 'kiremit', 8, hl=0, line=0); d(t, m); golge(t, m); t.cizgi(G, 1.7); t.ink([(50, 32), (50, 100)], 1.6); dugme(t, [(55, y) for y in (44, 58, 72, 86)], 'koyu', 2.4); yaka(t, 'siyah', 0); cep(t, 74, 'kiremit', 26)
+
+
+@item('coat_serape')
+def f(t):
+    G = 'M40 12C46 18 54 18 60 12L104 34C106 60 104 84 100 100L0 100C-4 84 -6 60 -4 34Z'; m = t.shape(G, 'kiremit', 8, hl=0, line=0); [t.fill(rect(-8, y, 118, h), c, clip=m) for y, h, c in ((26, 5, 'altin'), (31, 7, 'deniz'), (42, 3, 'krem'), (52, 8, 'yesil'), (60, 3, 'altin'), (70, 6, 'siyah'), (76, 5, 'krem'), (86, 7, 'deniz'))]
+    [t.fill(poly((x - 4, 47), (x, 43), (x + 4, 47), (x, 51)), 'altin', clip=m) for x in range(0, 108, 11)]; golge(t, m); t.cizgi(G, 1.7); [t.ink([(x, 100), (x - 1, 109)], 1.1, False, sm=0) for x in range(2, 100, 5)]; t.inks([[(26, 26), (20, 98)], [(74, 26), (80, 98)], [(50, 32), (50, 98)]], 1.3, clip=m); t.shape('M40 12C46 18 54 18 60 12C62 20 56 27 50 31C44 27 38 20 40 12Z', 'koyu', 0, hatch=0, hl=0, line=1.5)
+
+
+@item('coat_vest')
+def f(t):
+    yelek(t, 'demir', 'bordo', cizgili('krem', .9, 6), 'siyah', 'altin', 'siyah')
+
+
+@item('coat_brocade')
+def f(t):
+    yelek(t, 'bordo', 'kahve', benek('altin', 1.3, 10, 'krem'), 'altin', 'altin', 'altin')
+
+
+@item('hat_sombrero')
+def f(t):
+    t.shape(ell(50, 74, 54, 22), 'hardal', 8, dark=.4, hl=3); t.cizgi(ell(50, 73, 47, 17.6), 1.2); [t.shape(ell(50 + 50.5 * math.cos(a), 74 + 19.6 * math.sin(a), 2.4), 'kiremit', .8, hatch=0, hl=0, line=.9) for a in np.linspace(0, 6.283, 19)[:-1]]; m = t.shape('M28 72C30 48 38 20 44 10C48 5 54 5 57 10C64 20 70 48 72 72C60 82 40 82 28 72Z', 'hardal', 9, dark=.4, hl=4); t.shape('M29.4 58C42 68 58 68 70.6 58L72 72C60 82 40 82 28 72Z', 'kiremit', 2, hatch=.5, hl=0); [t.fill(poly((36 + i * 7, 69), (39.5 + i * 7, 65), (43 + i * 7, 69), (39.5 + i * 7, 73)), 'altin') for i in range(4)]
+
+
+@item('hat_gambler')
+def f(t):
+    t.shape(ell(50, 72, 50, 16), 'siyah', 6, light=.35, hl=3); sapka(t, 'siyah', 'M24 68C24 50 26 38 32 34C44 29 58 29 68 34C74 38 76 50 76 68C62 78 38 78 24 68Z', 'M24 68C38 78 62 78 76 68V70C62 80 38 80 24 70Z', 'bordo', 'M24 58C38 67 62 67 76 58V68C62 78 38 78 24 68Z'); t.cizgi(ell(50, 35, 18, 4.6), 1.2); t.shape(ell(33, 66, 4, 4.6), 'altin', 1, hatch=0, hl=0, line=1.1)
+
+
+@item('hat_slouch')
+def f(t):
+    sapka(t, 'zeytin', 'M26 62C26 44 30 28 40 22C48 20 52 28 58 22C68 22 74 36 76 58C64 70 40 72 26 62Z', 'M0 66C8 56 20 58 28 61C44 69 60 68 72 58C82 46 90 30 98 32C104 50 96 74 74 84C50 94 12 88 0 66Z', 'kahve', 'M26 53C40 62 62 61 75 49L76 58C64 69 40 71 26 62Z', [[(46, 24), (50, 36), (56, 24)]]); t.ink([(8, 68), (28, 78), (56, 80), (80, 68), (94, 44)], 1.1)
+
+
+@item('hat_floral')
+def f(t):
+    t.shape(ell(50, 70, 52, 19, -2), 'krem', 6, dark=.36, hl=3); t.cizgi(ell(50, 69, 45, 15, -2), .9); sapka(t, 'krem', 'M27 66C26 44 34 30 50 30C66 30 74 44 73 66C60 75 40 75 27 66Z', 'M27 66C40 75 60 75 73 66V68C60 77 40 77 27 68Z', 'bordo', 'M27 56C40 65 60 65 73 56V66C60 75 40 75 27 66Z')
+    for x, y, c in ((30, 60, 'kiremit'), (42, 66, 'altin'), (55, 66, 'mor'), (66, 60, 'kiremit')):
+        [t.shape(ell(x + 4.4 * math.cos(a), y + 4.4 * math.sin(a), 3.4), c, .8, hatch=0, hl=0, line=.9) for a in np.linspace(0, 6.283, 6)[:-1]]; t.shape(ell(x, y, 2.6), 'hardal', .6, hatch=0, hl=0, line=.9)
+    t.shape('M72 62C82 66 86 76 84 86C78 82 72 74 70 66Z', 'yesil', 1.4, hatch=.3, hl=0, line=1.1)
+
+
+BEZ = 'M4 24C26 12 72 10 92 24C94 34 88 42 82 52C74 72 62 90 48 100C32 88 18 68 12 48C8 40 4 32 4 24Z'
+
+
+def bez(t, c, desen=None, uc=None):
+    t.shape('M84 26C98 14 106 20 104 32C98 40 92 38 84 32Z', uc or c, 2, hatch=.5, hl=0); t.shape('M84 30C98 38 104 52 98 62C90 58 84 46 80 34Z', uc or c, 2, hatch=.5, hl=0); m = t.shape(BEZ, c, 8, hl=0, line=0)
+    if desen:
+        desen(t, m)
+    golge(t, m); t.cizgi(BEZ, 1.7); t.inks([[(8, 30), (28, 24), (48, 23), (70, 24), (90, 30)], [(30, 44), (26, 58), (32, 72)], [(66, 44), (70, 56), (62, 74)], [(50, 40), (48, 58), (50, 78)]], 1.2, clip=m)
+
+
+@item('mask_black')
+def f(t):
+    bez(t, 'siyah')
+
+
+@item('mask_blue')
+def f(t):
+    bez(t, 'deniz', benek('acik', 2.4, 13))
+
+
+@item('mask_green')
+def f(t):
+    bez(t, 'yesil', ekose('siyah', 'krem', 16))
+
+
+@item('mask_stripe')
+def f(t):
+    bez(t, 'krem', lambda t, m: [t.fill(ribbon([(-4, y + 6), (48, y - 2), (104, y + 6)], 5), 'kiremit', clip=m) for y in range(34, 110, 13)], 'kiremit')
+
+
+@item('mask_skull')
+def f(t):
+    bez(t, 'siyah'); t.shape('M28 46C40 40 58 40 70 46C70 58 66 64 62 68L58 82C52 86 46 86 40 82L36 68C32 64 28 58 28 46Z', 'acik', 2, dark=.3, hatch=.3, hl=0, line=1.2); t.shape('M46 50L52 50L49.4 58Z', INK, 0, hatch=0, hl=0, line=.8); [t.ink([(x, 64), (x - .4, 79)], 1.5, False, sm=0) for x in (39, 44, 49, 54, 59)]; t.ink([(35, 71), (49, 74), (63, 71)], 1.4, False)
+
+
+@item('mask_silk')
+def f(t):
+    bez(t, 'mor', benek('altin', 1.5, 14, 'krem'), 'altin')
+
+
+def atki(t, c, k, k2):
+    t.shape(ribbon([(66, 40), (74, 70), (70, 106)], 20, None, 0), c, 5, hl=0); [t.fill(ribbon([(59, y), (84, y + 1)], 4.4, None, 0), k, clip=t.maske(ribbon([(66, 40), (74, 70), (70, 106)], 20, None, 0))) for y in (80, 90)]; [t.ink([(61 + i * 4, 105), (61 + i * 4, 113)], 1.1, False, sm=0) for i in range(5)]
+    G = 'M6 34C20 14 80 12 94 32C96 48 82 62 60 66C36 68 8 58 6 34Z'; m = t.shape(G, c, 8, hl=0, line=0); [t.fill(ribbon([(0, 30 + d), (50, 18 + d * 1.4), (100, 30 + d)], 5), q, clip=m) for d, q in ((12, k), (22, k2), (32, k))]; golge(t, m); t.cizgi(G, 1.7); t.inks([[(12, 36), (40, 30), (88, 36)], [(16, 48), (46, 46), (80, 50)]], 1.2, clip=m)
+
+
+@item('mask_sand')
+def f(t):
+    atki(t, 'hardal', 'deri', 'krem')
+
+
+@item('mask_wool')
+def f(t):
+    atki(t, 'demir', 'kiremit', 'celik')
+
+
+CUV = 'M20 18C16 10 24 4 32 10C42 4 58 4 68 10C76 4 84 10 80 18C90 34 92 56 84 72C80 78 78 82 78 84L86 102C64 110 36 110 14 102L22 84C22 82 20 78 16 72C8 56 10 34 20 18Z'
+
+
+@item('mask_hood')
+def f(t):
+    t.shape('M50 2C70 4 84 26 86 52C88 74 90 92 94 104C66 112 34 112 6 104C10 92 12 74 14 52C16 26 30 4 50 2Z', 'siyah', 9, hl=4, light=.35); [t.shape(ell(x, 46, 8.6, 6.4, 6 if x < 50 else -6), 'krem', 0, hatch=0, hl=0, line=1.4) for x in (34, 66)]; [t.shape(ell(x, 46, 3.6), INK, 0, hatch=0, hl=0, line=.8) for x in (35, 65)]; t.inks([[(50, 10), (49, 34)], [(26, 70), (20, 100)], [(74, 70), (80, 100)], [(50, 70), (50, 104)]], 1.3)
+
+
+@item('mask_stitch')
+def f(t):
+    t.shape(CUV, 'deri', 9, dark=.42, hl=3)
+    for x in (33, 67):
+        t.shape(ell(x, 38, 8.6, 9.4), INK, 0, hatch=0, hl=0, line=1); [t.ink([(x + 8 * math.cos(a), 38 + 8.6 * math.sin(a)), (x + 13 * math.cos(a), 38 + 13 * math.sin(a))], 1.3, False, sm=0) for a in np.linspace(.3, 6.58, 7)[:-1]]
+    t.ink([(24, 66), (38, 72), (50, 70), (62, 73), (78, 66)], 2.8, False); [t.ink([(28 + i * 6.4, 61 + (i % 3)), (30 + i * 6.4, 78 - (i % 2) * 2)], 1.8, False, sm=0) for i in range(8)]; t.shape(poly((56, 10), (76, 16), (72, 28), (54, 22)), 'kiremit', 1, hatch=0, hl=0, line=1.2)

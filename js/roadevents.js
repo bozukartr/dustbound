@@ -36,16 +36,18 @@ const RoadEventSystems = {
       if (ev.type === 'kidnap') this.kidTick(ev);
       else if (ev.type === 'campfire') this.cfTick(ev);
       else if (ev.type === 'wreck') this.wrTick(ev);
+      else if (ev.type === 'enc') this.encTick(ev);   // js/encounters.js
+      else if (ev.type === 'wagon' && ev.pr && dist2(ev.x, ev.y, P.x, P.y) > 2500 * 2500) ev.pr.remove = true;
     }
     // liste büyümesin: biten ya da çok uzakta kalan olaylar atılır (varlıkları zaten temizlenmiştir)
-    for (const ev of this.events) if ((ev.type === 'injured' || ev.type === 'snakebite') && !ev.passed) { const d = dist2(ev.x, ev.y, P.x, P.y); if (d < 150 * 150) ev.met = 1; else if (ev.met && !ev.done && d > 900 * 900) { ev.passed = 1; this.qEvent('passed'); } }
-    this.events = this.events.filter(ev => !ev.gone && !(dist2(ev.x, ev.y, P.x, P.y) > 2600 * 2600 && (ev.done || !ev.type || !['kidnap', 'campfire', 'wreck'].includes(ev.type))));
+    this.events = this.events.filter(ev => !ev.gone && !(dist2(ev.x, ev.y, P.x, P.y) > 2600 * 2600 && (ev.done || !ev.type || !['kidnap', 'campfire', 'wreck', 'enc'].includes(ev.type))));
   },
   /* olay NPC'lerinin kendi davranışı (NPC.update'ten; true dönerse olağan davranış atlanır) */
   eventAI(e, dt) {
     const A = e.evAI;
     if (!A) return false;
     if (A.k === 'escort') return this.kidEscort(e, A, dt);
+    if (A.k === 'race') return this.encRaceStep(e, A, dt);
     return false;
   },
   /* gece kampların ateşi (ışık ve ısı için): [x, y] */
@@ -127,7 +129,7 @@ const RoadEventSystems = {
     if (ev.st === 'go') {
       if (!ev.called && d < K.CALL && this.los(w.bx, w.by, P.x, P.y)) {   // bağırışı duyarsın (araba ekranın biraz dışında olabilir)
         ev.called = true;
-        Bubbles.add(w, pick([Tr('İmdat! Kurtarın beni!'), Tr('Yardım edin! Beni kaçırıyorlar!'), Tr('Hey! Buraya! Yardım edin!')]), 3);
+        Bubbles.add(w, sayPick([Tr('İmdat! Kurtarın beni!'), Tr('Yardım edin! Beni kaçırıyorlar!'), Tr('Hey! Buraya! Yardım edin!')]), 3);
         UI.feed(Tr('⚠ Haydutlar birini kaçırıyor!'), 'warn');
       }
       const near = d < K.ALARM || ev.esc.some(b => !b.dead && dist2(b.x, b.y, P.x, P.y) < K.ALARM * K.ALARM);
@@ -144,8 +146,8 @@ const RoadEventSystems = {
     ev.st = 'fight';
     const P = this.player, w = ev.w;
     for (const b of ev.esc) if (!b.dead && !b.bound) { b.evAI = null; this.senseAlert(b, { x: P.x, y: P.y }, 'see'); }
-    if (w && w.driver && !w.remove) { w.panicT = 40; Bubbles.add(w, pick([Tr('Deh! Deh! Kamçıla şunları!'), Tr('Hızlan! Peşimizde biri var!'), Tr('Deh! Kaçıyoruz!')]), 2.5); }
-    if (w && ev.cap && w.load.includes(ev.cap)) setTimeout(() => { if (!w.remove && w.load.includes(ev.cap)) Bubbles.add(w, pick([Tr('Buradayım! Kasadayım!'), Tr('Durdurun şu arabayı!')]), 2.5); }, 1600);
+    if (w && w.driver && !w.remove) { w.panicT = 40; Bubbles.add(w, sayPick([Tr('Deh! Deh! Kamçıla şunları!'), Tr('Hızlan! Peşimizde biri var!'), Tr('Deh! Kaçıyoruz!')]), 2.5); }
+    if (w && ev.cap && w.load.includes(ev.cap)) setTimeout(() => { if (!w.remove && w.load.includes(ev.cap)) Bubbles.add(w, sayPick([Tr('Buradayım! Kasadayım!'), Tr('Durdurun şu arabayı!')]), 2.5); }, 1600);
   },
   /* kasadaki yolcunun iplerini çöz: kasanın yanına iner, teşekkür eder, ödül verir */
   kidFree(ev) {
@@ -164,7 +166,7 @@ const RoadEventSystems = {
     Audio_.play('rope', { x, y });
     setTimeout(() => {
       if (c.dead) return;
-      c.say(pick([Tr('Tanrı seni korusun! Beni nereye götürdüklerini bilmiyordum bile.'), Tr('Hayatımı kurtardın, yabancı. Al, bu senin.'), Tr('Ellerim uyuşmuş... Sağ ol. Bunu kabul et lütfen.')]), 3.4);
+      c.say(sayPick([Tr('Tanrı seni korusun! Beni nereye götürdüklerini bilmiyordum bile.'), Tr('Hayatımı kurtardın, yabancı. Al, bu senin.'), Tr('Ellerim uyuşmuş... Sağ ol. Bunu kabul et lütfen.')]), 3.4);
       this.earn(Math.round(rnd(K.PAY[0], K.PAY[1]) * 4) / 4, Tr('Kurtarma'));
       if (chance(0.35)) P.addItem(pick(['gold_ring', 'pocket_watch', 'necklace']));
       this.addHonor(K.HONOR); this.stat('rescued', 1); this.stat('helped', 1); this.skillXp('charisma', 6);
@@ -254,7 +256,7 @@ const RoadEventSystems = {
     if (ev.st === 'wait' && !ev.greeted && s && !s.dead && d < ROADEV.CAMP.CALL && this.los(s.x, s.y, P.x, P.y)) {
       ev.greeted = true;
       s.lookAt = Math.atan2(P.y - s.y, P.x - s.x);
-      s.say(pick([Tr('Hey yabancı! Ateşe buyur, kahve yeni demlendi.'), Tr('Gece soğuk, dostum. Gel, otur biraz.'), Tr('Yalnız yolculuk zordur. Ateşime buyur.')]), 3.2);
+      s.say(sayPick([Tr('Hey yabancı! Ateşe buyur, kahve yeni demlendi.'), Tr('Gece soğuk, dostum. Gel, otur biraz.'), Tr('Yalnız yolculuk zordur. Ateşime buyur.')]), 3.2);
     }
   },
   cfEnd(ev) {
@@ -287,7 +289,7 @@ const RoadEventSystems = {
     P.sitAt = { x: sx, y: sy, ang: P.ang, ev };
     s.lookAt = Math.atan2(sy - s.y, sx - s.x);
     if (ev.res) {
-      s.say(pick([Tr('Ateş iyi geliyor, değil mi?'), Tr('Gece uzun. Acelen yoksa otur.'), Tr('Kahve bitti ama ateş hâlâ sıcak.')]), 2.6);
+      s.say(sayPick([Tr('Ateş iyi geliyor, değil mi?'), Tr('Gece uzun. Acelen yoksa otur.'), Tr('Kahve bitti ama ateş hâlâ sıcak.')]), 2.6);
       if (ev.offer && !ev.offer.sold) setTimeout(() => { if (P.sitAt && P.sitAt.ev === ev && !ev.offer.sold) this.cfTradeMenu(ev); }, 900);
       return;
     }
@@ -392,7 +394,7 @@ const RoadEventSystems = {
     P.addItem(o.id);
     if (o.id === 'treasure_map' && !this.treasure) { this.makeTreasure(); UI.help(Tr('Hazine haritası çantanda.'), 7); }
     Audio_.ui('cash');
-    if (s && !s.dead) s.say(pick([Tr('Hayrını gör.'), Tr('İyi yolculuklar, yabancı.'), Tr('Bereketli olsun.')]), 2.4);
+    if (s && !s.dead) s.say(sayPick([Tr('Hayrını gör.'), Tr('İyi yolculuklar, yabancı.'), Tr('Bereketli olsun.')]), 2.4);
     this.skillXp('trade', 2);
     return true;
   },
@@ -496,7 +498,7 @@ const RoadEventSystems = {
     const d = new NPC(dp[0], dp[1], 'teamster', { state: 'hurt', money: rnd(1, 4) });
     d.event = ev; d.eventType = 'wreck'; d.home = { x: d.x, y: d.y, r: 20 };
     this.addEnt(d);
-    setTimeout(() => { if (!d.dead && !ev.gone) d.say(pick([Tr('Ah... bacağım... Araba devrildi, yük her yere saçıldı!'), Tr('Biri yardım etsin! Tekerlek çukura girdi, araba yan yattı!')]), 3.2); }, 500);
+    setTimeout(() => { if (!d.dead && !ev.gone) d.say(sayPick([Tr('Ah... bacağım... Araba devrildi, yük her yere saçıldı!'), Tr('Biri yardım etsin! Tekerlek çukura girdi, araba yan yattı!')]), 3.2); }, 500);
     Object.assign(ev, { prop, dyn, crates, drv: d, town, st: 'wreck', x: bx, y: by, ang });
     return true;
   },
@@ -545,7 +547,7 @@ const RoadEventSystems = {
     for (let k = 0; k < 8; k++) this.parts.add('dust', p.x + rnd(-16, 16), p.y + rnd(-6, 6), rnd(-12, 12), rnd(-12, 4), 1.2, 3);
     this.fx.shake = Math.max(this.fx.shake, 2);
     const d = ev.drv;
-    if (d && !d.dead) d.say(pick([Tr('İşte bu! Şimdi sandıkları kasaya koyalım.'), Tr('Sağlam kolların varmış. Yükü toplayalım.')]), 3);
+    if (d && !d.dead) d.say(sayPick([Tr('İşte bu! Şimdi sandıkları kasaya koyalım.'), Tr('Sağlam kolların varmış. Yükü toplayalım.')]), 3);
     this.skillXp('strength', 3);
   },
   /* omuzdaki olay sandığını kasaya koy; hepsi yüklenince sürücü öder ve yoluna gider */
@@ -571,7 +573,7 @@ const RoadEventSystems = {
     if (n > 0 && !ev.robbed && this.heirFrom('road')) {
       d.say(Tr('Dur, al şunu. Yıllar önce yolda buldum; bana uğur getirmedi, belki sana getirir.'), 3.8);
       this.heirGive('hl_locket', Tr('Arabacı boynundaki zinciri çıkarıp avucuna armalı bir madalyon bıraktı.'));
-    } else d.say(pick([Tr('Sağ ol dostum! Kasabaya gelirsen bir içki benden.'), Tr('Sen olmasan yük de araba da giderdi. Hakkını helal et.')]), 3.2);
+    } else d.say(sayPick([Tr('Sağ ol dostum! Kasabaya gelirsen bir içki benden.'), Tr('Sen olmasan yük de araba da giderdi. Hakkını helal et.')]), 3.2);
     // sürücü koltuğa geçer, en yakın yoldan kasabaya gider (yol yoksa arabasının yanında kalır)
     setTimeout(() => {
       if (d.dead || d.remove || w.remove || w.rider) return;
@@ -611,7 +613,7 @@ const RoadEventSystems = {
     if (d && !d.dead && dist2(d.x, d.y, cr.x, cr.y) < 260 * 260 && this.los(d.x, d.y, cr.x, cr.y)) {
       this.crime('looting', cr.x, cr.y, d);
       this.addHonor(-4);
-      d.say(pick([Tr('Hey! O benim yüküm! Hırsız!'), Tr('Yardım edeceğini sandım... Yağmacı!')]), 3);
+      d.say(sayPick([Tr('Hey! O benim yüküm! Hırsız!'), Tr('Yardım edeceğini sandım... Yağmacı!')]), 3);
     } else this.addHonor(-1);
     if (!ev.crates.some(q => !q.remove) && ev.st === 'righted') this.wrDone(ev);
   },

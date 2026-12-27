@@ -692,7 +692,8 @@ const Phys = (() => {
      noktasına göre, dünya eksenlerinde tutulur. */
   const HEAD0 = [0, 18.6, 0];
   class Cloth {
-    constructor(kind) {
+    constructor(kind, v = kind === 'sack' ? 9 : 0) {
+      this.v = v; this.V = MASKV[v] || MASKV[0]; this.long = !!this.V.long;
       this.kind = kind; this.sack = kind === 'sack';
       this.nu = this.sack ? 13 : 11; this.nv = this.sack ? 5 : 7;   // mendilin orta sütunu burnun sırtından, ikinci sırası burnun ucundan geçer
       const n = this.nu * this.nv;
@@ -712,8 +713,8 @@ const Phys = (() => {
         }
         const a = (u - 0.5) * 3.75, c = Math.cos(a), s = Math.sin(a), mid = Math.max(0, 1 - (Math.abs(u - 0.5) * 2) ** 1.5);
         // yüzde: burnun üstünden kulaklara; boyunda: gevşek halka, ucu göğse sarkar
-        const tip = Math.max(0, 1 - Math.abs(u - 0.5) * 12), fx = 0.12 + c * 2.72 + tip * 0.46 * Math.exp(-(((v - 0.17) / 0.16) ** 2)), fz = s * 2.52, fy = 21.75 + 0.22 * (1 - c) + 0.2 * tip, fl = 1.1 + 4.1 * mid;
-        const nx = -0.1 + c * 2.05, nz = s * 2.0, ny = 18.15 - 0.55 * c, nl = 0.9 + 3.0 * mid;
+        const tip = Math.max(0, 1 - Math.abs(u - 0.5) * 12), fx = 0.12 + c * 2.72 + tip * 0.46 * Math.exp(-(((v - 0.17) / 0.16) ** 2)), fz = s * 2.52, fy = 21.75 + 0.22 * (1 - c) + 0.2 * tip, fl = this.long ? 2.3 + 5.4 * mid : 1.1 + 4.1 * mid;
+        const nx = -0.1 + c * 2.05, nz = s * 2.0, ny = 18.15 - 0.55 * c, nl = this.long ? 1.7 + 4.6 * mid : 0.9 + 3.0 * mid;
         const bulge = Math.sin(Math.PI * up) * 0.9 * Math.max(0, c);
         r[k] = nx + (fx - nx) * up + bulge + v * 0.10 * mid; r[k + 1] = ny + (fy - ny) * up - v * (nl + (fl - nl) * up); r[k + 2] = nz + (fz - nz) * up;
       }
@@ -806,7 +807,8 @@ const Phys = (() => {
       }
     }
     /* çizim ağı: iki yüzlü bez, açık renk kenar şeridi */
-    build(col, edge) {
+    build() {
+      const V = this.V, K = V.k || (V.k = V.c.map(D3.C)), col = K[0], edge = K[1], two = K[2] || col, pt = V.p, mid = (this.nu - 1) / 2;
       const m = this.mesh, { p, nu, nv } = this, P = (i) => [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]];
       m.count = 0; m.bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; m.boneMask = 0;
       m.set({ mat: D3.MAT.CLOTH, bone: 0, wind: 0, flags: D3.F.TWOSIDED | D3.F.NOOUTLINE * 0, param: 0 });
@@ -817,16 +819,23 @@ const Phys = (() => {
         const o = P(j * nu + i); if (n[0] * o[0] + n[2] * o[2] < 0) n = [-n[0], -n[1], -n[2]];
         N[j * nu + i] = n;
       }
-      const dot = D3.shade(col, 0.32);
+      // bezin deseni: karo başına bir renk (js/wardrobe.js MASKV)
+      const tone = (i, j) => { const h = Math.abs(i + 0.5 - mid); switch (pt) {
+        case 1: return (i + j) % 2 && j > 0 ? two : col; case 2: return (i + j * 2) % 3 === 1 && j > 0 ? D3.mixc(col, two, 0.8) : col; case 3: return D3.mixc(col, two, 0.38 * ((i % 3 === 1) + (j % 2)));
+        case 4: return j % 2 ? two : col; case 5: return (j === 2 && h < 3) || (j === 4 && h < 2) ? two : j === 3 && h < 3 ? (i % 2 ? two : col) : col; case 6: return j % 3 === 2 ? two : col;
+        case 7: return j === 0 || (i + j) % 4 === 0 ? D3.mixc(col, two, 0.55) : col; case 8: return j === 2 && Math.abs(i - 6) < 3 ? two : (i + j) % 5 === 0 ? D3.shade(col, -0.18) : col; case 9: return (i * 3 + j * 5) % 7 === 0 ? two : (i + j) % 2 ? D3.shade(col, -0.09) : col; default: return col; } };
       for (let j = 0; j + 1 < nv; j++) for (let i = 0; i + 1 < nu; i++) {
-        const a = j * nu + i, b = a + 1, c = a + nu + 1, d = a + nu, C1 = !this.sack && (j === nv - 2 || i === 0 || i === nu - 2) ? edge : !this.sack && (i + j) % 2 && j > 0 ? dot : col;
+        const a = j * nu + i, b = a + 1, c = a + nu + 1, d = a + nu, C1 = !this.sack && (j === nv - 2 || i === 0 || i === nu - 2) ? edge : tone(i, j);
         m.tri(P(a), P(b), P(c), N[a], N[b], N[c], C1); m.tri(P(a), P(c), P(d), N[a], N[c], N[d], C1);
       }
       if (this.sack) {   // çuvalın tepesi
-        const R = this.M0, top = (a, v) => { const x = 0.15 + Math.cos(a) * 3.05 * v, z = Math.sin(a) * 2.93 * v, y = 22.2 + (1 - this.up) * 6.5 + 3.7 * Math.sqrt(Math.max(0, 1 - v * v)) - HEAD0[1]; return [R[0] * x + R[4] * y + R[8] * z, R[1] * x + R[5] * y + R[9] * z, R[2] * x + R[6] * y + R[10] * z]; };
+        const R = this.M0, top = (a, v) => { const x = 0.15 + Math.cos(a) * 3.05 * v, z = Math.sin(a) * 2.93 * v, y = 22.2 + (1 - this.up) * 6.5 + 2.6 * Math.sqrt(Math.max(0, 1 - v * v * v)) - HEAD0[1]; return [R[0] * x + R[4] * y + R[8] * z, R[1] * x + R[5] * y + R[9] * z, R[2] * x + R[6] * y + R[10] * z]; };
         for (let i = 0; i < 12; i++) for (let k = 0; k < 3; k++) { const a0 = i / 12 * 6.2832, a1 = (i + 1) / 12 * 6.2832, v0 = 1 - k / 3, v1 = 1 - (k + 1) / 3, q = [top(a0, v0), top(a1, v0), top(a1, v1), top(a0, v1)], n = V3.norm(V3.add(V3.add(q[0], q[1]), V3.add(q[2], q[3]))); m.quad(q[0], q[1], q[2], q[3], i % 3 ? col : D3.shade(col, -0.08), n); }
+        // torbanın iki köşesi ve boyundaki ip: kafaya geçirilmiş un çuvalı
+        for (const sd of [-1, 1]) { const g = (x, y, z) => { y += (1 - this.up) * 6.5 - HEAD0[1]; return [R[0] * x + R[4] * y + R[8] * z, R[1] * x + R[5] * y + R[9] * z, R[2] * x + R[6] * y + R[10] * z]; }; m.tube(g(0.1, 24.0, sd * 1.5), g(0, 24.5, sd * 3.0), 0.85, 0.28, D3.shade(col, -0.1), { seg: 6 }); }
+        { const j = (nv - 2) * nu, rope = D3.C('#b79c66'); for (let i = 0; i + 1 < nu; i++) { const a = P(j + i), b = P(j + i + 1), na = N[j + i], nb = N[j + i + 1]; m.tube([a[0] + na[0] * 0.18, a[1], a[2] + na[2] * 0.18], [b[0] + nb[0] * 0.18, b[1], b[2] + nb[2] * 0.18], 0.27, 0.27, rope, { seg: 5, caps: false }); } }
         // göz delikleri
-        for (const sd of [-1, 1]) { const f = (x, y, z) => { y -= HEAD0[1]; y += (1 - this.up) * 6.5; return [R[0] * x + R[4] * y + R[8] * z, R[1] * x + R[5] * y + R[9] * z, R[2] * x + R[6] * y + R[10] * z]; }; m.quad(f(3.26, 21.9, sd * 0.45), f(3.26, 21.9, sd * 1.35), f(3.24, 22.7, sd * 1.3), f(3.24, 22.7, sd * 0.5), [0.08, 0.06, 0.05], V3.norm([R[0], R[1], R[2]])); }
+        for (const sd of [-1, 1]) { const f = (x, y, z) => { y -= HEAD0[1]; y += (1 - this.up) * 6.5; return [R[0] * x + R[4] * y + R[8] * z, R[1] * x + R[5] * y + R[9] * z, R[2] * x + R[6] * y + R[10] * z]; }; m.quad(f(3.26, 21.9, sd * 0.45), f(3.26, 21.9, sd * 1.35), f(3.24, 22.7, sd * 1.3), f(3.24, 22.7, sd * 0.5), this.v === 10 ? [0.62, 0.54, 0.44] : [0.08, 0.06, 0.05], V3.norm([R[0], R[1], R[2]])); }
       } else {
         for (const c of this.tail) for (let i = 0; i < 9; i += 3) { const a = [c.p[i], c.p[i + 1], c.p[i + 2]], b = [c.p[i + 3], c.p[i + 4], c.p[i + 5]]; m.tube(a, b, 0.42 - i * 0.02, 0.44 - i * 0.03, i === 6 ? edge : col, { seg: 4, caps: false }); }
         const k = this.tail[0].p; m.ell(k[0], k[1], k[2], 0.62, 0.55, 0.7, D3.shade(col, -0.12), { nu: 6, nv: 4 });
@@ -840,15 +849,14 @@ const Phys = (() => {
     dispose() { if (this.gpu && this.gpu.gl === (D3.renderer && D3.renderer.gl)) this.gpu.dispose(); this.gpu = null; }
   }
   const CLOTHS = new Map();   // kişi → bez; uzun süre görünmeyen atılır
-  const BANDANA = [0.66, 0.17, 0.13], TRIM = [0.93, 0.86, 0.74], BURLAP = [0.72, 0.63, 0.44];
   /* kişinin bezini ilerletir ve çizer. kind: 'bandana' | 'sack', up: 0 boyunda, 1 yüzde */
-  function cloth(e, kind, up, B, out) {
+  function cloth(e, kind, up, B, out, v = kind === 'sack' ? 9 : 0) {
     let c = CLOTHS.get(e);
-    if (c && c.kind !== kind) { c.dispose(); CLOTHS.delete(e); c = null; }
-    if (!c) { if (CLOTHS.size >= (mobile() ? 1 : 6) && e !== G.player && !e.asP) return false; CLOTHS.set(e, c = new Cloth(kind)); }
+    if (c && (c.kind !== kind || c.v !== v)) { c.dispose(); CLOTHS.delete(e); c = null; }
+    if (!c) { if (CLOTHS.size >= (mobile() ? 1 : 6) && e !== G.player && !e.asP) return false; CLOTHS.set(e, c = new Cloth(kind, v)); }
     c.f = S.f; c.M0 = B.subarray(48, 64);
     c.step(B.subarray(48, 64), B.subarray(32, 48), S.dt, up, G.insideB ? { x: 0, y: 0 } : FX.wind);
-    out.push({ mesh: c.build(kind === 'sack' ? BURLAP : BANDANA, TRIM), bones: c.B });
+    out.push({ mesh: c.build(), bones: c.B });
     return true;
   }
 

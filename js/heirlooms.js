@@ -178,7 +178,7 @@ const HeirloomSystems = {
   /* Sohbet: kalan parçalardan birinin ipucu; tamamlanınca teşekkür */
   heirChat(e) {
     const S = this.heirSt();
-    if (S.paid) { if (e) e.say(pick([Tr('Vitrinim tamamlandı. Kapım size hep açık.'), Tr('Ailemin hikâyesi sizin sayenizde yarım kalmadı.')]), 3.2); return; }
+    if (S.paid) { if (e) e.say(sayPick([Tr('Vitrinim tamamlandı. Kapım size hep açık.'), Tr('Ailemin hikâyesi sizin sayenizde yarım kalmadı.')]), 3.2); return; }
     const left = HEIRLOOMS.filter(h => !S.found[h.id]);
     if (!left.length) { if (e) e.say(Tr('Hepsini bulmuşsunuz! Getirin, ödemeyi hemen yapayım.'), 3.2); return; }
     const h = left[(this.day + this.heirN('given')) % left.length], tally = Tr`Bulunan: ${this.heirN('found')}/10 · Teslim edilen: ${this.heirN('given')}/10`;

@@ -121,7 +121,7 @@ const FirmSystems = {
       const q = z.at ? [z.at[0] + dx * 0.6, z.at[1]] : z.party ? this.frontAt(b, dx < 0 ? dx - 12 : dx + 14, (z.z || 40) - 18) : [D.x + dx, D.y + dy]; let x = q[0], y = q[1], ok = false;
       for (let i = 0; i < 6 && !ok; i++) { ok = !W.blocked(x, y, 5) && !W.buildingAtPx(x, y); if (!ok) { y += 5; } }
       if (!ok) continue;
-      const n = new NPC(x, y, 'town', { look: Object.assign(randomLook('m'), { hat: 'flat', hatCol: '#7a221c', coat: '#8a2a22' }), money: rnd(0.1, 0.6), state: 'static', home: { x, y, r: 4 } });
+      const n = new NPC(x, y, 'town', { look: wearSet(randomLook('m'), { outfit: 'cavalry', hat: 'flat', hatCol: '#7a221c', coat: '#8a2a22', sp: 0 }), money: rnd(0.1, 0.6), state: 'static', home: { x, y, r: 4 } });
       n.ang = Math.PI / 2; n.town = z.town; n.keepTown = true; n.work = b.id; n.band = k; n.smk = false;
       this.addEnt(n); B.L.push(n); this.setAnim(n, k);
     }
@@ -138,7 +138,7 @@ const FirmSystems = {
         if (s.asked !== this.bday) { s.asked = this.bday; s.mood = Math.min(100, s.mood + 2); }
         e.say(s.mood >= 35 && A.length && chance(0.7) ? pick(A).t : mood, 4);
       } },
-      { n: Tr`İkramiye Ver (${fmtMoney(bizR2(s.w * 2))})`, fn: () => { if (s.bon === this.bday) { e.say(Tr('Bugün verdin ya patron, sağ ol.'), 2.5); return false; } if (!this.staffBonus(z, s)) return false; s.bon = this.bday; face(); e.say(pick([Tr('Eline, kesene bereket patron!'), Tr('Bunu hiç beklemiyordum. Sağ ol!')]), 3); } },
+      { n: Tr`İkramiye Ver (${fmtMoney(bizR2(s.w * 2))})`, fn: () => { if (s.bon === this.bday) { e.say(Tr('Bugün verdin ya patron, sağ ol.'), 2.5); return false; } if (!this.staffBonus(z, s)) return false; s.bon = this.bday; face(); e.say(sayPick([Tr('Eline, kesene bereket patron!'), Tr('Bunu hiç beklemiyordum. Sağ ol!')]), 3); } },
       { n: Tr('Çalışanlar Sayfası'), fn: () => UI.openFirm(z, 3) },
     ];
   },

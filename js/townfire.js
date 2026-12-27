@@ -89,7 +89,7 @@ const FireSystems = {
     if (d > TFIRE.FAR || !S.t.spawned || this.clock - f.c > TFIRE.LONG) return f.d + Math.random() * 0.8 > 0.7 ? this.fireLost(S) : this.fireOut(S);   // oyuncu bırakıp gitti
     let n = 0; for (const e of this.ents) if (e.res && e.plan && e.plan.act === 'fire' && e.plan.i !== undefined && !e.dead && dist2(e.x, e.y, e.plan.x, e.plan.y) < 9 * 9) n++; S.have = n;
     if (S.n < 40 && S.n % 5 === 1 && !this.insideB) Audio_.play('church_bell', { x: b.door.x, y: b.door.y, dist: 1500, vol: 0.7 });
-    if (S.n % 9 === 4 && d < 420) { const own = S.n % 2, e = this.ents.find(e => e.res && e.plan && e.plan.act === 'fire' && !e.talk && (own ? e.plan.own : e.plan.i !== undefined && Math.random() < 0.3) && dist2(e.x, e.y, e.plan.x, e.plan.y) < 12 * 12); if (e) Bubbles.add(e, pick(own ? [Tr('Evimiz!'), Tr('Bir şey yapın!'), Tr('Herkes dışarıda mı?')] : [Tr('Kovayı ver!'), Tr('Durmayın!'), Tr('Su, su!'), Tr('Bir el daha lazım!')]), 2.2); }
+    if (S.n % 9 === 4 && d < 420) { const own = S.n % 2, e = this.ents.find(e => e.res && e.plan && e.plan.act === 'fire' && !e.talk && (own ? e.plan.own : e.plan.i !== undefined && Math.random() < 0.3) && dist2(e.x, e.y, e.plan.x, e.plan.y) < 12 * 12); if (e) Bubbles.add(e, sayPick(own ? [Tr('Evimiz!'), Tr('Bir şey yapın!'), Tr('Herkes dışarıda mı?')] : [Tr('Kovayı ver!'), Tr('Durmayın!'), Tr('Su, su!'), Tr('Bir el daha lazım!')]), 2.2); }
     this.raceSay('', d < 300 ? Tr`Alev %${Math.round(clamp(f.h, 0, 1) * 100)} · Hasar %${Math.round(clamp(f.d, 0, 1) * 100)}` : '');
   },
   /* her kare (js/game.js) */

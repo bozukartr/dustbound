@@ -125,7 +125,7 @@ const BagGrid = {
     const cat = BAG_CATS[tab], order = ITEM_CATS.map(c => c.id), rank = (id) => order.indexOf(ITEMS[id].c);
     return Object.keys(inv).filter(id => ITEMS[id] && inv[id] > 0 && id !== 'canteen' && (!cat || cat.includes(ITEMS[id].c))).sort((a, b) => rank(a) - rank(b) || ITEMS[a].n.localeCompare(ITEMS[b].n, I18N.lang));
   },
-  isWorn(id) { const P = G.player, it = ITEMS[id]; return P.coat === id || !!(it.hat && P.look.hat === it.hat) || !!(it.mask && P.masked && P.mask === id); },
+  isWorn(id) { const P = G.player, it = ITEMS[id]; return P.coat === id || !!(it.hat && P.look.hat === it.hat) || !!(it.mask && P.masked && P.mask === id) || !!(it.wear && P.wear && P.wear[it.wear] === id); },
   /* Ayrıntı kartı; rows: [[ad, değer]] */
   gridSide(it, rows, extra) { return this.itemSide(it, extra) + `<div class="ig-rows">${rows.map(([a, b, c]) => `<div${c ? ` class="${c}"` : ''}><span>${a}</span><b>${b}</b></div>`).join('')}</div>`; },
   useWord(I, worn) {

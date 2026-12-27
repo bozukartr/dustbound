@@ -145,10 +145,10 @@ const EstateSystems = {
     return g ? { x: g.gate.x + 16, y: g.gate.y, ang: Math.PI / 2 } : { x: b.door.x + 40, y: b.door.y + 18, ang: Math.PI / 2 };
   },
   servantActions(e) {
-    const k = e.servant, acts = [], line = () => e.say(pick(SERVANT_LINES[k]), 3);
+    const k = e.servant, acts = [], line = () => e.say(sayPick(SERVANT_LINES[k]), 3);
     if (k === 'cook') {
       if (this.breakfastReady()) acts.push({ n: Tr('Kahvaltı Et'), qe: ['eat', 'meal'], fn: () => this.breakfast() });
-      else acts.push({ n: Tr('Konuş'), fn: () => e.say(this.estate && this.estate.meal === this.day ? Tr('Yarın sabah yine sıcak bir kahvaltı hazırlarım, efendim.') : this.hour >= 11 ? Tr('Kahvaltı sabahları, beşle on bir arası, efendim.') : pick(SERVANT_LINES.cook), 3) });
+      else acts.push({ n: Tr('Konuş'), fn: () => e.say(this.estate && this.estate.meal === this.day ? Tr('Yarın sabah yine sıcak bir kahvaltı hazırlarım, efendim.') : this.hour >= 11 ? Tr('Kahvaltı sabahları, beşle on bir arası, efendim.') : sayPick(SERVANT_LINES.cook), 3) });
     } else if (k === 'butler') {
       acts.push({ n: Tr('Ganimeti Sandığa Kaldır'), fn: () => this.stowLoot(e) });
       if (this.carriage && this.carriage.driver) acts.push({ n: Tr('Faytonu Kapıya Getirt'), fn: () => this.coachCall(this.mansionB(), e) });
@@ -195,7 +195,7 @@ const EstateSystems = {
     h.hp = h.maxHp; h.sta = h.maxSta; h.dirty = 0;
     if (E.groomed !== this.day) { E.groomed = this.day; h.addBond(2); UI.feed(Tr`🐴 Seyis ${s.name} atın ${h.name} ile ilgilendi.`); }
     else if (asked) UI.feed(Tr`🐴 ${h.name} tımarlı ve dinç.`);
-    if (e) e.say(pick(SERVANT_LINES.groom), 3);
+    if (e) e.say(sayPick(SERVANT_LINES.groom), 3);
   },
   groomTick() {
     const E = this.estate, h = this.horse, b = this.mansionB();
@@ -209,7 +209,7 @@ const EstateSystems = {
     const e = this._serv && this._serv.butler;
     if (!e || e.dead || e.remove) return;
     e.ang = Math.atan2(this.player.y - e.y, this.player.x - e.x);
-    e.say(pick(SERVANT_LINES.greet), 3);
+    e.say(sayPick(SERVANT_LINES.greet), 3);
   },
 
   /* ---------------- kulüp ---------------- */

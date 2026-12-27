@@ -113,13 +113,13 @@ const NpcSense = {
     else if (e.aw >= SENSE.SUSPECT && e.awState !== 'suspect') this.senseSuspect(e);
     else if (e.aw < SENSE.CALM && e.awState === 'suspect') {
       e.awState = null; e.awPt = null; e.lookAt = null; e.nav = null;
-      if (chance(0.5)) e.say(pick([Tr('Rüzgârdı herhalde.'), Tr('Bir şey yok.'), Tr('Hayal görüyorum.')]), 1.8);
+      if (chance(0.5)) e.say(sayPick([Tr('Rüzgârdı herhalde.'), Tr('Bir şey yok.'), Tr('Hayal görüyorum.')]), 1.8);
     }
   },
   senseSuspect(e) {
     if (e.asleep || e.state === 'sit' || e.state === 'sleep') this.campWake(e);
     e.awState = 'suspect'; e.susT = 0; e.nav = null;
-    e.say(pick([Tr('Kim var orada?'), Tr('Bir ses duydum...'), Tr('Hm?'), Tr('Orada biri mi var?')]), 1.8);
+    e.say(sayPick([Tr('Kim var orada?'), Tr('Bir ses duydum...'), Tr('Hm?'), Tr('Orada biri mi var?')]), 1.8);
   },
   /* Şüphelenen NPC: durur, dönüp bakar; bir saniye sonra şüphelendiği yere temkinli yürür, varınca çevreye bakınır */
   suspectStep(e, dt) {
@@ -145,12 +145,12 @@ const NpcSense = {
     if (pt) e.lkp = { x: pt.x, y: pt.y };
     e.search = null; e.watchT = 0; e.atLkp = false;
     e.sees = how === 'see' && !!pt && dist2(pt.x, pt.y, this.player.x, this.player.y) < 4;
-    if (e.isLaw) { if (!e.hostile) { e.hostile = true; e.say(pick(LINES.law)); } }
+    if (e.isLaw) { if (!e.hostile) { e.hostile = true; e.say(sayPick(LINES.law)); } }
     else {
       e.aggro = true;
       if (first) e.say(how === 'body' ? pick([Tr('Vurulmuş! Etrafa bakın!'), Tr('Biri onu öldürmüş! Dağılın, arayın!'), Tr('Pusu var! Gözünüzü açın!')])
         : how === 'bound' ? pick([Tr('Biri onu bağlamış! Uyanın!'), Tr('Baskın var! Kalkın!'), Tr('Aramızda biri var! Silahlanın!')])
-        : how === 'call' ? pick([Tr('Geliyorum!'), Tr('Nerede?!'), Tr('Silahlanın!')]) : pick(LINES.bandit), 2);
+        : how === 'call' ? pick([Tr('Geliyorum!'), Tr('Nerede?!'), Tr('Silahlanın!')]) : sayPick(LINES.bandit), 2);
     }
     if (first && how !== 'call') this.senseCall(e, e.lkp, how === 'body' || how === 'bound');
   },
@@ -276,7 +276,7 @@ const NpcSense = {
     e.lookAt = null;
     if (r !== 'moving') {
       S.pause = rnd(1, 1.8);
-      if (chance(0.3)) e.say(pick([Tr('Nereye kayboldu?'), Tr('Şu kayaların arkasına bakın!'), Tr('Burada değil.'), Tr('Çıkar ortaya!'), Tr('İzi buradan gidiyor...')]), 1.8);
+      if (chance(0.3)) e.say(sayPick([Tr('Nereye kayboldu?'), Tr('Şu kayaların arkasına bakın!'), Tr('Burada değil.'), Tr('Çıkar ortaya!'), Tr('İzi buradan gidiyor...')]), 1.8);
     }
     return true;
   },
@@ -291,7 +291,7 @@ const NpcSense = {
     }
     e.lkp = null; e.sees = undefined; e.aggro = false; e.aw = 0.2; e.awState = null; e.alertUntil = this.t + SENSE.ALERT_T;
     e.state = 'idle'; e.t = rnd(1, 3);
-    e.say(pick([Tr('Gitti galiba.'), Tr('Kimse yok. Gözünüzü dört açın.'), Tr('Kaçtı... Bir dahaki sefere.')]), 2.2);
+    e.say(sayPick([Tr('Gitti galiba.'), Tr('Kimse yok. Gözünüzü dört açın.'), Tr('Kaçtı... Bir dahaki sefere.')]), 2.2);
   },
   /* Algıyı sıfırla: kanun adamı aranma bitince ya da düşmanlıktan vazgeçince */
   senseReset(e) {

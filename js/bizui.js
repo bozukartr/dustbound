@@ -28,7 +28,7 @@ const BizDesk = {
     UI.closeAll(); document.body.classList.add('counter-on');
     const s = b.staffNpc;
     this.counter = { z, b, q: [], cur: null, next: 1.5, n: 0, sum: 0, tips: 0, streak: 0, best: 0, sel: 0, x0: P.x, y0: P.y };
-    if (s && !s.remove) { s.say && s.say(pick([Tr('Tezgâh senin patron, ben bir mola vereyim.'), Tr('Buyur patron, geç bakalım.')]), 2.5); s.remove = true; b.staffNpc = null; }
+    if (s && !s.remove) { s.say && s.say(sayPick([Tr('Tezgâh senin patron, ben bir mola vereyim.'), Tr('Buyur patron, geç bakalım.')]), 2.5); s.remove = true; b.staffNpc = null; }
     P.x = b.staff.x; P.y = b.staff.y; P.ang = Math.PI / 2; P.vx = P.vy = P.mv = 0; P.aiming = false;
     this.hintOnce('counter', Tr('İstenen ürünün numarasına bas.'), 9);
     Audio_.ui('ok');
@@ -83,7 +83,7 @@ const BizDesk = {
       }
     }
     C.q.forEach((q, i) => { q.pat -= dt * (i ? 0.35 : 1); });
-    for (const q of C.q.slice()) if (q.pat <= 0) { this.counterDone(q, null); q.e.say(pick([Tr('Bekleyemem, işim var.'), Tr('Başka dükkâna giderim ben de.')]), 2.2); z.rat = clamp(z.rat - 0.012, 1, 5); z.cur.lw++; z.cur.n++; C.streak = 0; UI.bizFloat(q.e.x, q.e.y - 22, Tr('Çok bekledim'), 'bad'); }
+    for (const q of C.q.slice()) if (q.pat <= 0) { this.counterDone(q, null); q.e.say(sayPick([Tr('Bekleyemem, işim var.'), Tr('Başka dükkâna giderim ben de.')]), 2.2); z.rat = clamp(z.rat - 0.012, 1, 5); z.cur.lw++; z.cur.n++; C.streak = 0; UI.bizFloat(q.e.x, q.e.y - 22, Tr('Çok bekledim'), 'bad'); }
     UI.counterDraw(C);
   },
   counterInput() {
@@ -118,7 +118,7 @@ const BizDesk = {
     if (!p) return;
     C.sel = k;
     const w = c.want.find(q => !q.ok && q.p.id === p.id);
-    if (!w) { c.pat -= 3; C.streak = 0; Audio_.ui('error'); if (chance(0.5)) c.e.say(pick([Tr('Bunu istememiştim.'), Tr('Yok, öbüründen.')]), 1.6); C.shake = this.t; return; }
+    if (!w) { c.pat -= 3; C.streak = 0; Audio_.ui('error'); if (chance(0.5)) c.e.say(sayPick([Tr('Bunu istememiştim.'), Tr('Yok, öbüründen.')]), 1.6); C.shake = this.t; return; }
     if (this.prodReady(z, p)) { w.ok = 1; Audio_.ui('pick'); } else { w.ok = -1; Audio_.ui('error'); c.e.say(Tr`${this.prodName(p)} kalmamış mı? Peki...`, 1.6); }
     if (c.want.every(q => q.ok)) this.counterDone(c, c.want.map(q => q.p));
   },
@@ -135,7 +135,7 @@ const BizDesk = {
       const tip = f > 0.4 ? bizR2(Math.max(0.01, R.sum * (0.06 + 0.2 * f) * (1 + Math.min(1, C.streak * 0.08)) * (1 + (c.hi ? 0.2 : 0) + (c.chat || 0) * 0.15) * (this.hasPerk('counter') ? 1.5 : 1))) : 0;
       if (tip) { this.player.money += tip; C.tips += tip; }
       UI.bizFloat(c.e.x, c.e.y - 22, '+' + fmtMoney(R.sum + tip), tip ? 'tip' : '');
-      Audio_.ui('coin'); if (chance(0.4)) c.e.say(pick([Tr('Eline sağlık.'), Tr('Hızlısın maşallah.'), Tr('Hayırlı işler.')]), 1.8);
+      Audio_.ui('coin'); if (chance(0.4)) c.e.say(sayPick([Tr('Eline sağlık.'), Tr('Hızlısın maşallah.'), Tr('Hayırlı işler.')]), 1.8);
       this.skillXp('trade', 1); this.skillXp('charisma', 0.6); this.firmXp(0.3);
     } else UI.bizFloat(c.e.x, c.e.y - 22, R.why === 'price' ? Tr('Pahalı') : Tr('Yok mu?'), 'bad');
   },

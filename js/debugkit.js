@@ -224,7 +224,12 @@ const DebugKit = {
       ...A('spawn', Tr('İnsan'), [['hunters', Tr('Ödül avcıları'), 'hunters']]),
       { id: 'spawnAni', t: 'spawn', s: Tr('Hayvan'), n: Tr('Hayvan'), b: Tr('Oluştur'), k: 'pick', q: 12, def: 'deer', L: () => Object.keys(ANIMALS).map(k => [k, ANIMALS[k].n]), r: (v, n) => { const [x, y] = this.ahead(60); for (let k = 0; k < n; k++) G.addEnt(new Animal(x + rnd(-20, 20), y + rnd(-20, 20), v)); } },
       ...A('spawn', Tr('Araç ve binek'), [['wagon', Tr('Yük arabası'), 'wagon'], ['stage', Tr('Posta arabası'), 'stage'], ['horse', Tr('Sahipsiz at'), 'horse']]),
-      { id: 'event', t: 'spawn', s: Tr('Yol olayı'), n: Tr('Yol olayı'), b: Tr('Başlat'), k: 'pick', L: () => [['kidnap', Tr('Kaçırılan yolcu')], ['campfire', Tr('Kamp ateşindeki yabancı')], ['wreck', Tr('Devrilmiş araba')], ['robbery', Tr('Soygun')], ['ambush', Tr('Pusu')], ['duel', Tr('Düello')], ['peddler', Tr('Seyyar satıcı')], ['injured', Tr('Yaralı')], ['snakebite', Tr('Yılan sokması')], ['lostitem', Tr('Kayıp eşya')], ['wolves', Tr('Kurtlar')], ['lawchase', Tr('Kovalamaca')]], r: v => this.event(v) },
+      { id: 'event', t: 'spawn', s: Tr('Yol olayı'), n: Tr('Yol olayı'), b: Tr('Başlat'), k: 'pick', L: () => [['kidnap', Tr('Kaçırılan yolcu')], ['campfire', Tr('Kamp ateşindeki yabancı')], ['wreck', Tr('Devrilmiş araba')], ['robbery', Tr('Soygun')], ['ambush', Tr('Pusu')], ['duel', Tr('Düello')], ['peddler', Tr('Seyyar satıcı')], ['lostitem', Tr('Kayıp eşya')], ['wolves', Tr('Kurtlar')], ['lawchase', Tr('Kovalamaca')]], r: v => this.event(v) },
+      { id: 'horseB', t: 'spawn', s: Tr('Araç ve binek'), n: Tr('At ırkı'), b: Tr('Oluştur'), k: 'pick', L: () => Object.keys(HORSE_BREEDS).map(k => [k, HORSE_BREEDS[k].n]), r: v => { const [x, y] = this.ahead(40), h = new Horse(x, y, v, { owner: 'npc' }); G.addEnt(h); return ['ok', `${h.name}: ${donN(h.look)}`]; } },
+      { id: 'wardAll', t: 'player', s: Tr('Donanım'), n: Tr('Bütün giysiler'), b: Tr('Ver'), k: 'act', r: () => { let n = 0; for (const k in ITEMS) if (ITEMS[k].c === 'clothing' && !G.player.has(k) && G.player.addItem(k, 1, true)) n++; return ['ok', Tr`${n} giysi`]; } },
+      ...A('town', Tr('Konuşma'), [['askMe', Tr('Yakındaki soru sorsun'), () => { const e = this.near(G.ents, o => o.kind === 'npc' && o.res && !o.dead && !o.hide && !OCCS[o.res.occ].kid, 400); if (!e) return Tr('Yakında kasabalı yok.'); G.askStart(e); return ['ok', e.name]; }, c], ['lifeAll', Tr('Hayat hikâyesini anlat'), () => { const e = this.near(G.ents, o => o.kind === 'npc' && o.res && !o.dead && !o.hide && !OCCS[o.res.occ].kid, 400); if (!e) return Tr('Yakında kasabalı yok.'); return ['ok', G.lifeOf(e.res).map(q => G.fmtTalk(LIFE[q.k].a[q.a][0], e.res.t)).join(' / ')]; }]]),
+      { id: 'fallen', t: 'spawn', s: Tr('Yol olayı'), n: Tr('Yerde yatan'), b: Tr('Başlat'), k: 'pick', L: () => Object.keys(FALLEN).map(k => ['f:' + k, Tr(ENC_NAMES[k])]), r: v => this.event(v) },
+      { id: 'meet', t: 'spawn', s: Tr('Yol olayı'), n: Tr('Karşılaşma'), b: Tr('Başlat'), k: 'pick', L: () => Object.keys(MEET).map(k => ['m:' + k, Tr(ENC_NAMES[k])]), r: v => this.event(v) },
       ...A('spawn', Tr('Temizle'), [['killHostile', Tr('Düşmanları öldür'), 'killHostile', { w: 1 }], ['clearDead', Tr('Cesetleri kaldır'), 'clearDead'], ['clearAni', Tr('Yakındaki hayvanları sil'), 'clearAni']]),
 
       ...A('town', Tr('Yangın'), [['fireStart', Tr('Yangın çıkar'), () => this.fire('start')], ['fireGrow', Tr('Alevi harla'), () => this.fire('grow')], ['fireOut', Tr('Söndür'), () => this.fire('out')], ['fireLost', Tr('Çatıyı çökert'), () => this.fire('lost')], ['fireFix', Tr('Yananları onar'), () => this.fire('fix')]].map(x => [...x, c])),
@@ -262,6 +267,7 @@ const DebugKit = {
   /* son güncellemeler: [ad, gün, aletler] — en yenisi üstte. Yeni bir özellik eklenince buraya bir satır girer */
   NEWS() {
     return [
+      [Tr('Çeşitlilik'), '27.12', ['fallen', 'meet', 'horseB', 'wardAll', 'askMe', 'lifeAll']],
       [Tr('Kanunun duyması ve ödüller'), '26.12', ['addBounty', 'clearLaw']],
       [Tr('Ateş'), '26.12', ['burn', 'fireKit', 'fireMolo', 'burnOut']],
       [Tr('Geride kalanlar'), '26.12', ['corpse', 'corpseAge']],

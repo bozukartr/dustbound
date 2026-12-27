@@ -377,7 +377,7 @@ const Traffic = {
     } else if (w.route && w.leg === 'in' && w.exitPt) {
       w.route = TownPath.find(w.stopT, w.x, w.y, w.exitPt[0], w.exitPt[1], 6) || [w.exitPt.slice()]; w.ri = 0; w.leg = 'out'; w.slot = null;
     } else if (!w.route) w.dir = -w.dir;
-    if (this.near(w)) Bubbles.add(w, pick([Tr('Buradan geçilmez, dönelim.'), Tr('Öbür yoldan gideyim bari.')]), 2.2);
+    if (this.near(w)) Bubbles.add(w, sayPick([Tr('Buradan geçilmez, dönelim.'), Tr('Öbür yoldan gideyim bari.')]), 2.2);
   },
   /* uzun gövdenin (at, atlı) burnu bu adımda bir arabanın içine daha çok giriyor mu (js/entities.js moveOk) */
   noseHit(e, x, y, c, s) {

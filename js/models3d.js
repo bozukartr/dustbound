@@ -58,7 +58,9 @@
   }
 
   /* ---------------- insan ---------------- */
-  const BRIM = { cowboy: 4.1, boss: 4.2, wide: 4.6, straw: 4.6, fedora: 3.7 };
+  const BRIM = { cowboy: 4.1, boss: 4.2, wide: 4.6, straw: 4.6, fedora: 3.7, sombrero: 5.9, gambler: 4.0, slouch: 4.3, floral: 4.5 };
+  // öteki kenarlı şapkalar: kenarın kıvrımı, tepe yüksekliği, tepenin üst yarıçapı, çukur
+  const HATX = { sombrero: [1.6, 4.4, 1.35, .3], gambler: [.35, 2.3, 2.38, .05], slouch: [-.35, 2.9, 2.0, .35], floral: [.12, 2.2, 2.2, .5] };
   // Kesitler yükseklik, yarı genişlik, ön, arka ve burun sırtı.
   // X ileri, Z sağ. Göz kapağı ve dudaklar da bu yüzeyden başlar.
   const HEAD = [
@@ -324,12 +326,17 @@
     }, color, [mid[3] || 0, (rows[0][0] + rows[rows.length - 1][0]) / 2, mid[4] || 0]);
   }
 
+  /* desenli kumaş: m'ye malzemeyi kurar. p: desen (1 çizgi, 2 ekose, 3 benek, 4 kuşak, 5 pötikare, 6 ince çizgi, 7 basma,
+     8 zikzak; +10 ikinci rengi koyu); at: 0 giysi, 1 palto eteği, 2 panço (js/gl3d.js pattern) */
+  const FABS = [0, .50, .34, .46, .30, .56, .62, .30, .40];
+  const fab = (m, p, at = 0) => { const k = (p | 0) % 10, dk = (p | 0) >= 10; return m.set(k ? { mat: [40, 100, 110][at] + k - 1, wind: k === 4 ? ((p | 0) / 10 % 1) : dk ? .9 : .2, param: FABS[k] } : { mat: [MAT.SUIT, MAT.TAIL, MAT.PONCHO][at], wind: 0, param: 0 }); };
   // Bir kesitte ceketin sol ve sağ ön kenarları gömleğin bittiği yerden başlar.
   // Son sayı, gömleğin kesit üzerindeki yarı açıklık açısıdır.
   function jacket(m, L, coat, shirt, style) {
     const slim = L.fem ? 0.91 : 1, small = L.smallFace;
-    const linen = style === 'linen', fur = style === 'fur';
-    const trim = fur ? mixc(coat,C('#e8cda4'),.58) : shade(coat,.10);
+    const linen = style === 'linen' || style === 'overall', fur = style === 'fur', cav = style === 'cavalry', frock = style === 'frock', denim = style === 'denim';
+    const trim = fur || denim ? mixc(coat,C('#e8cda4'),denim ? .8 : .58) : cav ? C('#d6a634') : frock ? shade(coat,-.42) : shade(coat,.10);
+    const body = linen ? L.sp : L.cp;
     const rows = [
       [10.32, 2.37, 3.20, -.08, .22], [10.85, 2.43, 3.24, -.05, .18],
       [11.32, 2.32, 3.11, -.05, .155], [12.16, 2.29, 3.07, -.04, .15],
@@ -349,12 +356,12 @@
       const i = Math.round(v * N);
       return fn(i, rows[i][4], u);
     }, color, center, false);
-    panel(small ? 14 : 24, (i, gap, u) => chest(i, gap + (TAU - 2*gap)*u),
+    fab(m, body); panel(small ? 14 : 24, (i, gap, u) => chest(i, gap + (TAU - 2*gap)*u),
       ([x,y,z]) => shade(coat, -.12 * bell(y-10.8, .5) - .12 * bell(Math.abs(z)-3.2, .52) * bell(y-15.9, 1.2)));
-    panel(6, (i, gap, u) => chest(i, (2*u - 1)*gap, -.065 * Math.sin(u*Math.PI)),
+    fab(m, L.sp); panel(6, (i, gap, u) => chest(i, (2*u - 1)*gap, -.065 * Math.sin(u*Math.PI)),
       ([x,y,z]) => shade(shirt, -.095 * Math.min(1, Math.abs(z)) - .12 * bell(y-10.6, .52)));
     panel(2, (i, gap, u) => chest(i, (u-.5)*.109, -.015), shade(shirt, .045));
-    panel(1, (i, gap, u) => chest(i, -.059 + u*.014, -.01), shade(shirt,-.245));
+    panel(1, (i, gap, u) => chest(i, -.059 + u*.014, -.01), shade(shirt,-.245)); fab(m, 0);
     for (const side of [-1, 1]) {
       // Kıvrılan klapa, yaka çentiği ve gömleğin iki ucu.
       if (!linen && style !== 'poncho') {
@@ -396,7 +403,7 @@
       }
     }
     // Düğmeler gömlek patının yerel kesitini izler.
-    for (const i of [3,4,5,6,7]) {
+    if (!cav) for (const i of [3,4,5,6,7]) {
       const p = chest(i, 0, .028);
       m.ell(...p, .077, .117, .117, mixc(shirt, INK, .63), { nu: 6, nv: 3 });
     }
@@ -404,9 +411,10 @@
       shade(shirt,-.12), (p,a) => { p[1] -= .43*Math.max(0,Math.cos(a))**8; return p; });
     if (fur) garment(m,[[17.68,1.96,2.62],[18.1,2.02,2.58],[18.67,1.62,1.86],[18.73,1.14,1.28]],
       20,trim,(p,a) => { p[1] += .091*Math.sin(a*11)-.58*Math.max(0,Math.cos(a))**4; return p; });
+    dressUp(m, L, { chest, coat, shirt, style, small, center, cav, frock, denim });
     if (style === 'poncho') {
       // Ters V kesimli kenar ve ön yüzde iki dokuma şerit.
-      m.set({ mat: MAT.PONCHO, flags: F.TWOSIDED });
+      fab(m, L.cp, 2); m.set({ flags: F.TWOSIDED });
       const hem = [0,.035,.07,.12,.16,.20,.42,.67,.84,.90,.94,.97,.99,1];
       m.surf(32,hem.length-1,(u,v) => {
         const a = u*TAU, t = hem[Math.round(v*(hem.length-1))], c = Math.cos(a), z = Math.sin(a);
@@ -414,16 +422,69 @@
         const y = lerp(11.2+2.25*Math.abs(z),18.52,t);
         return [c*(1.38+1.68*r + fold),y,z*(1.54+4.34*r+fold),t];
       }, ([x,y,z,t]) => t===.035 || t===.16 ? C('#dab77b') : t<.16 ? shade(coat,-.36) : coat, center);
-      m.set({ mat: MAT.SUIT, flags: 0 });
+      fab(m, 0); m.set({ flags: 0 });
     }
+  }
+
+  /* gömleğin ve ceketin üstündekiler: askı, tulum önlüğü, yelek, süvari ceketinin düğmeleri, boyundaki fular, papyon, kravat */
+  function dressUp(m, L, o) {
+    const { chest, coat, shirt, small, center, cav, frock } = o, strip = (i0, i1, ang, w, off, col) => m.surf(1, i1 - i0, (u, v) => { const i = i0 + Math.round(v * (i1 - i0)); return chest(i, ang(i) + (u - .5) * w, off); }, col, center, false);
+    const over = L.susp || (o.style === 'overall' ? L.pants : 0);
+    if (over && (o.style === 'linen' || o.style === 'overall')) {   // askı: belden omza, omuzda birleşir
+      const c = C(over), bib = o.style === 'overall';
+      m.set({ mat: bib ? MAT.SUIT : MAT.HIDE });
+      for (const sd of [-1, 1]) { const t = i => (Math.max(0, i - 4) / 5) ** 2.2; strip(0, 9, i => sd * (.40 + .92 * t(i)), bib ? .17 : .12, .10, c); strip(0, 9, i => sd * (Math.PI - .34 - .98 * t(i)), bib ? .17 : .12, .10, c); if (!small) for (const i of [bib ? 6 : 1]) { const p = chest(i, sd * .42, .16); m.ell(...p, .09, .15, .15, BRASS, { nu: 6, nv: 3 }); } }
+      if (bib) { m.set({ mat: MAT.SUIT }); m.surf(8, 6, (u, v) => { const i = Math.round(v * 6); return chest(i, (u - .5) * (1.5 - .06 * i), .085); }, ([x, y, z]) => shade(c, y > 15.9 ? .10 : 0), center, false); if (!small) m.surf(4, 1, (u, v) => { const p = chest(4, (u - .5) * .66, .15); p[1] += (v - .35) * 1.3; return p; }, shade(c, -.14), center, false); }
+    }
+    if (frock || L.vestC) {   // ceketin altındaki yelek: V yaka, saat zinciri
+      const c = C(L.vestC || '#6a2f2a'); fab(m, L.vestP); m.surf(6, 6, (u, v) => { const i = Math.round(v * 6); return chest(i, (u - .5) * 2 * (.16 + .25 * Math.min(1, (6.4 - i) / 3.2)) * (i > 5 ? .8 : 1.2), .012); }, c, center, false); fab(m, 0);
+      if (!small) { for (const i of [2, 3, 4]) { const p = chest(i, 0, .05); m.ell(...p, .07, .11, .11, BRASS, { nu: 5, nv: 3 }); } m.tube(chest(3, .04, .06), chest(2, .34, .16), .05, .05, BRASS, { seg: 4 }); }
+    }
+    if (cav) {   // kapalı ön, çift sıra pirinç düğme
+      m.surf(6, 8, (u, v) => { const i = Math.round(v * 8); return chest(i, (u - .5) * 1.1, .03); }, coat, center, false);
+      for (const sd of [-1, 1]) for (const i of [2, 3, 4, 5, 6]) { const p = chest(i, sd * (.16 + .03 * i), .08); m.ell(...p, .09, .15, .15, BRASS, { nu: 6, nv: 3 }); }
+    }
+    const t = L.tie | 0; if (!t) return;
+    const c = C(L.tieC || '#2a2024'), f = (y, z, d = 0) => [1.62 + (18.2 - y) * .62 - Math.max(0, 17 - y) * .37 + d, y, z];
+    m.set({ mat: MAT.SUIT });
+    if (t === 1) { for (const sd of [-1, 1]) m.tube(f(17.9, sd * .22), f(15.2, sd * .26, .14), .075, .06, c, { seg: 4 }); m.ell(...f(17.2, 0, .14), .12, .26, .22, BRASS, { nu: 6, nv: 4 }); }                                            // ip kravat
+    else if (t === 2) { for (const sd of [-1, 1]) m.ell(...f(17.78, sd * .52, .12), .16, .32, .44, c, { nu: 7, nv: 4 }); m.ell(...f(17.78, 0, .16), .17, .2, .16, shade(c, .12), { nu: 5, nv: 3 }); }                                        // papyon
+    else if (t === 3) {   // boyuna bağlı fular: halka, önde üçgen
+      fab(m, L.tieP); garment(m, [[17.75, 1.66, 1.92], [18.2, 1.62, 1.78], [18.75, 1.42, 1.5], [18.95, 1.2, 1.26]], small ? 10 : 16, c, (p, a) => { p[1] -= .34 * Math.max(0, Math.cos(a)) ** 6; const q = .05 * Math.sin(a * 9); p[0] += q; p[2] += q; return p; });
+      m.surf(6, 3, (u, v) => { const w = (1 - v) * 1.15; return f(17.95 - 2.1 * v, (u - .5) * 2 * w, .16 + .10 * Math.sin(u * Math.PI)); }, ([x, y]) => shade(c, y < 16.4 ? -.1 : 0), center, false); fab(m, 0); m.ell(...f(17.92, 0, .22), .26, .3, .34, shade(c, -.08), { nu: 7, nv: 4 });
+    } else if (t === 4) { fab(m, L.tieP); m.surf(2, 6, (u, v) => { const i = 9 - Math.round(v * 6), w = i > 8 ? .10 : .07 + .05 * v; return chest(i, (u - .5) * 2 * w, .055 + .03 * Math.sin(u * Math.PI)); }, c, center, false); fab(m, 0); m.ell(...f(17.85, 0, .06), .17, .25, .24, shade(c, .06), { nu: 6, nv: 4 }); }   // kravat
+    else if (t === 5) garment(m, [[18.12, 1.5, 1.7], [18.62, 1.32, 1.46], [18.72, 1.1, 1.2]], small ? 10 : 14, ([x, y, z]) => (x > .6 && Math.abs(z) < .6 ? C('#efe9da') : C('#17161a')), (p, a) => { p[1] -= .36 * Math.max(0, Math.cos(a)) ** 8; return p; });   // rahip yakası
+  }
+
+  /* etek: iki bacağa bağlı iki geniş kesit; ortada üst üste biner, yürürken, otururken ve at üstünde bacakla gider */
+  function skirt(m, L, small) {
+    const c = C(L.pants), n = small ? 10 : 18, hem = L.skirt === 2 ? 3.4 : 1.15, ap = L.apron ? C(L.apron) : null, ruf = !small && L.skirt === 3;
+    m.set({ bone: 1 }); fab(m, L.pp); garment(m, [[8.2, 2.62, 3.72, -.1], [9.4, 2.46, 3.5, -.08], [10.2, 2.36, 3.24, -.08], [10.5, 2.2, 3.05, -.08]], small ? 12 : 20, c);
+    for (const sd of [-1, 1]) {
+      const leg = sd < 0 ? 8 : 10, fold = (p, a, v) => { const q = (.05 + .11 * v) * Math.sin(a * 7 + sd); p[0] += q * Math.cos(a); p[2] += q * Math.sin(a); return p; };
+      const R1 = [[5.25, 2.46, 2.72, .10, sd * 1.12], [6.8, 2.36, 2.62, .02, sd * 1.12], [8.3, 2.24, 2.46, -.04, sd * 1.12], [9.7, 2.08, 2.12, -.08, sd * 1.14]], R2 = [[hem, 3.06, 3.26, .16, sd * 1.16], [hem + .5, 3.0, 3.2, .16, sd * 1.16], [Math.max(3.6, hem + 1), 2.66, 2.92, .13, sd * 1.14], [5.25, 2.46, 2.72, .10, sd * 1.12]];
+      const col = ([x, y]) => shade(c, y < hem + .3 ? -.16 : ruf && y < hem + 1 ? .10 : -.03);
+      fab(m, L.pp); m.set({ flags: F.TWOSIDED, bone: leg }); garment(m, R1, n, col, (p, a) => fold(p, a, .4)); m.set({ bone: leg + 1 }); garment(m, R2, n, col, (p, a, v) => fold(p, a, 1 - v * .5));
+      if (ap) for (const [b, R] of [[leg, R1], [leg + 1, R2.slice(b0(hem))]]) { m.set({ bone: b, mat: MAT.SUIT, wind: 0, param: 0 }); m.surf(6, R.length - 1, (u, v) => { const r = R[Math.round(v * (R.length - 1))], a = lerp(sd > 0 ? -.72 : -.9, sd > 0 ? .9 : .72, u); return [r[3] + (r[1] + .2) * Math.cos(a), r[0], r[4] + (r[2] + .2) * Math.sin(a)]; }, ap, [0, 5, sd * 1.4], false); }
+      m.set({ flags: 0 }); fab(m, 0); boots(m, sd, L._ank ? (sd < 0 ? 12 : 13) : leg + 1, small, L.boot);
+    }
+    if (ap) { m.set({ bone: 1, mat: MAT.SUIT }); m.surf(8, 2, (u, v) => { const a = (u - .5) * 1.9, y = 8.2 + v * 2.2; return [-.08 + (2.72 - .2 * v) * Math.cos(a), y, (3.82 - .5 * v) * Math.sin(a)]; }, ap, [0, 9, 0], false); }
+  }
+  const b0 = (hem) => (hem > 3 ? 0 : 1);
+  /* bele bağlı önlük (pantolon üstüne): palto eteği gibi öndeki bacağa uyar; göğüslüğü yelekle birlikte iner */
+  function apronOn(m, L, small) {
+    const c = C(L.apron); m.set({ bone: 1, mat: MAT.TAIL, flags: F.TWOSIDED });
+    for (const sd of [-1, 1]) m.surf(5, 5, (u, v) => { const a = sd * (u * 1.05), y = 10.6 - 5.4 * v; return [-.05 + (2.62 + .42 * v) * Math.cos(a), y, (3.5 + .35 * v) * Math.sin(a) + sd * .02]; }, ([x, y]) => shade(c, y < 5.7 ? -.12 : 0), [0, 8, 0], false);
+    m.set({ flags: 0 });
   }
 
   function waist(m, L, pants, coat, style) {
     const slim = L.fem ? .91 : 1, small = L.smallFace;
-    m.set({ bone: 1, mat: MAT.SUIT });
+    m.set({ bone: 1 }); fab(m, L.pp);
     garment(m, [[7.45,.76,1.48,-.3],[7.92,1.59,2.98,-.24],[8.71,2.12,3.29,-.21],
       [9.52,2.32*slim,3.32,-.12],[10.4,2.34*slim,3.18*slim,-.08],[10.64,2.23*slim,3.10*slim,-.08]],
-      small ? 12 : 18, pants);
+      small ? 12 : 18, pants); fab(m, 0);
+    if (L.apron && !L.skirt) apronOn(m, L, small);
     const line = a => 10.14 - .21*Math.cos(a) + .054*Math.sin(a);
     function belt(a, h, lift) {
       return [-.08 + (2.42*slim + lift)*Math.cos(a), line(a) + h, (3.31*slim + lift)*Math.sin(a)];
@@ -446,7 +507,7 @@
     m.tube([bx+.202,line(0),-.54],[bx+.202,line(0),.17],.07,.05,BRASS,{seg: 5});
     if (!small) for (const a of [.34,.45,-.36]) m.ell(...belt(a,0,.13),.073,.083,.083,BRASS,{nu: 5,nv: 3});
     if (!L.coatLen || style === 'vest' || style === 'poncho') return;
-    m.set({ mat: MAT.TAIL, flags: F.TWOSIDED });
+    fab(m, L.cp, 1); m.set({ flags: F.TWOSIDED });
     const length = 2.45 + Math.min(1.4, L.coatLen)*4.45;
     for (const side of [-1,1]) {
       // İki ayrı etek parçası, ön açıklık ve arkada yırtmaç.
@@ -458,12 +519,12 @@
           (3.54*slim + flare + .33*v)*Math.sin(a)];
       }, shade(coat,-.055), [0,8,0], false);
     }
-    m.set({ flags: 0 });
+    fab(m, 0); m.set({ flags: 0 });
   }
 
-  function boots(m, side, ankle, small) {
-    const z = side * 1.85, n = small ? 8 : 12;
-    const sole = C('#271c17'), trim = C('#795033'), leather = shade(BOOT,.044);
+  function boots(m, side, ankle, small, col) {
+    const z = side * 1.85, n = small ? 8 : 12, bc = col ? C(col) : BOOT;
+    const sole = C('#271c17'), trim = col ? shade(bc, .3) : C('#795033'), leather = shade(bc,.044);
     m.set({ bone: side < 0 ? 9 : 11, mat: MAT.HIDE });
     // Dar bilek, bele doğru açılan konç ve iki yanda yukarı kıvrılan ağız.
     garment(m, [[.88,.78,.69,.02,z],[1.48,.89,.79,.07,z],[1.65,.97,.86,.055,z],
@@ -511,9 +572,9 @@
       n,sole);
   }
 
-  function trousers(m, side, ankles, small, pants) {
+  function trousers(m, side, ankles, small, pants, L) {
     const leg = side < 0 ? 8 : 10, n = small ? 8 : 12;
-    m.set({ bone: leg, mat: MAT.SUIT });
+    m.set({ bone: leg }); fab(m, L.pp);
     const seam = [5.25,1.08,1.02,.24,side*1.8];
     const fabric = ([x,y,z]) => shade(pants, -.13*bell(y-4.85,.16) + .043*bell(y-5.36,.19)
       - .10*bell(y-3.95,.16) - .14*bell(y-8.44,.4));
@@ -523,27 +584,34 @@
     m.set({ bone: leg + 1 });
     garment(m, [[3.19,.96,.89,.08,side*1.83],[3.86,1.03,.97,.11,side*1.83],
       [4.04,1.14,1.05,.11,side*1.82],[4.27,1.08,1,.13,side*1.81],
-      [4.83,1,1,.17,side*1.8],[5.02,1.1,1.04,.21,side*1.8],seam], n, fabric);
-    boots(m,side,ankles ? (side < 0 ? 12 : 13) : leg+1,small);
+      [4.83,1,1,.17,side*1.8],[5.02,1.1,1.04,.21,side*1.8],seam], n, fabric); fab(m, 0);
+    if (L.chaps) {   // deri tozluk: bacağın dışında ve önünde, kenarı saçaklı
+      const c = C(L.chaps), R = [[9.4, 1.75, 1.6, -.02, side * 1.7], [7.8, 1.78, 1.66, 0, side * 1.74], [6.4, 1.6, 1.52, .08, side * 1.79], [5.25, 1.36, 1.3, .22, side * 1.8]], Q = [[5.25, 1.36, 1.3, .22, side * 1.8], [4.1, 1.5, 1.42, .12, side * 1.82], [2.6, 1.72, 1.66, .06, side * 1.84], [1.5, 1.86, 1.8, .04, side * 1.85]];
+      for (const [b, W] of [[leg, R], [leg + 1, Q]]) { m.set({ bone: b, mat: MAT.SUIT, flags: F.TWOSIDED }); m.surf(8, 3, (u, v) => { const r = W[Math.round(v * 3)], a = side * lerp(-.55, 2.35, u); return [r[3] + r[1] * Math.cos(a), r[0], r[4] + r[2] * Math.sin(a)]; }, ([x, y, z]) => shade(c, .05 * Math.sin(y * 5)), [0, 5, side * 1.8], false); if (!small) for (let k = 0; k < 5; k++) { const v = k / 5, i = Math.min(2, Math.floor(v * 3)), r = W[i].map((q, j) => lerp(q, W[i + 1][j], v * 3 - i)), a = side * 2.35, x = r[3] + r[1] * Math.cos(a), z = r[4] + r[2] * Math.sin(a); m.tube([x, r[0], z], [x - .55, r[0] - .75, z + side * .25], .09, .03, shade(c, -.1), { seg: 3, caps: false }); } }
+      m.set({ flags: 0 });
+    }
+    boots(m,side,ankles ? (side < 0 ? 12 : 13) : leg+1,small,L.boot);
   }
 
-  function sleeve(m, side, small, coat, shirt, skin) {
-    const arm = side < 0 ? 4 : 6, n = small ? 8 : 10;
+  function sleeve(m, side, small, coat, shirt, skin, L) {
+    const arm = side < 0 ? 4 : 6, n = small ? 8 : 10, st = L.outfit, pt = st === 'vest' || st === 'poncho' || st === 'linen' || st === 'overall' ? L.sp : L.cp;
     const elbow = [13.2,1.02,.92,.24,side*4.45];
-    m.set({ bone: arm, mat: MAT.SUIT });
+    m.set({ bone: arm }); fab(m, pt);
     garment(m, [elbow,[13.56,1.14,1.01,.20,side*4.4],[14.83,1.14,1.08,.05,side*4.3],
       [16.35,1.28,1.17,-.10,side*4.11],[17.13,1.21,1.17,-.12,side*3.95],
       [17.64,.93,.94,-.13,side*3.70],[17.93,.32,.29,-.16,side*3.27]], n, coat);
+    if (st === 'fringe' && !small) { fab(m, 0); for (const [b, y0, y1] of [[arm, 13.6, 16.9], [arm + 1, 10.9, 13]]) { m.set({ bone: b }); for (let k = 0; k < 6; k++) { const y = lerp(y0, y1, k / 5), x = lerp(-.55, -1.25, (y - 10.9) / 6), z = side * lerp(4.75, 4.45, (y - 10.9) / 6); m.tube([x, y, z], [x - .5, y - 1.35, z + side * .12], .10, .03, shade(coat, .10), { seg: 3, caps: false }); } } fab(m, pt); }
     m.set({ bone: arm+1 });
     garment(m, [[10.29,.83,.78,.5,side*4.55],[10.79,.92,.84,.49,side*4.54],
       [10.88,.87,.82,.47,side*4.54],[11.94,1.03,.93,.38,side*4.52],
       [12.82,1.12,1.02,.32,side*4.45],[13.03,1,.92,.28,side*4.45],elbow],
-      n, ([x,y]) => shade(coat, y < 10.84 ? -.21 : -.10*bell(y-13,.11)));
+      n, ([x,y]) => (st === 'cavalry' && y < 10.9 ? C('#d6a634') : shade(coat, y < 10.84 ? -.21 : -.10*bell(y-13,.11)))); fab(m, 0);
     garment(m, [[9.9,.49,.45,.52,side*4.55],[9.9,.68,.64,.52,side*4.55],[10.38,.81,.75,.51,side*4.55]], n, shirt);
     if (!small) {
       m.ell(.73,10.57,side*5.39,.115,.105,.075,BRASS,{nu:6,nv:3});
     }
     m.set({ mat: MAT.FACE });
+    if (L.glove) { skin = C(L.glove); m.set({ mat: MAT.HIDE }); }
     m.ell(.6,9.27,side*4.55,.78,1.01,.63,skin,{nu:n,nv:6});
     m.ell(1.17,9.4,side*4.23,.37,.59,.34,shade(skin,-.055),{nu:6,nv:4});
   }
@@ -588,15 +656,16 @@
     for (let k = 0; k < 5; k++) band(CON_BODY, 2, 10.75 + k * 1.42, 0.68, 0, small ? 14 : 20);
     for (const sd of [-1, 1]) { const A = sd < 0 ? 4 : 6, G_ = sd < 0 ? 8 : 10, n = small ? 8 : 11; for (const y of [10.7, 11.95]) band(CON_ARM, A + 1, y, 0.62, sd, n); for (const y of [13.6, 14.9, 16.15]) band(CON_ARM, A, y, 0.62, sd, n); for (const y of [3.5, 4.5]) band(CON_LEG, G_ + 1, y, 0.5, sd, n); for (const y of [5.75, 6.95, 8.15]) band(CON_LEG, G_, y, 0.6, sd, n); }
   }
+  const maskCol = (L) => (typeof MASKV !== 'undefined' && MASKV[L.maskV | 0] || {}).c || (L.mask === 'sack' ? ['#8a6d42'] : ['#a02a20']);
   function buildHuman(L, ankles = false) {
     if (L.rot >= 3) return D3.boneMan(L, L.rot); if (L.rot) L = D3.rotLook(L);   // çürüyen beden, iskelet (js/bones3d.js)
     const m = new Mesh(6000);
     const skin = C(L.skin), coat = C(L.coat), pants = C(L.pants), shirt = C(L.shirt), hair = C(L.hair || '#3a2618');
     const style = L.outfit || 'jacket';
-    const layer = style === 'linen' ? coat : shirt;
-    const armC = mixc(style === 'vest' || style === 'poncho' ? layer : coat, SHD, 0.06);
+    const layer = style === 'linen' ? coat : shirt, bare = style === 'vest' || style === 'poncho' || style === 'overall';
+    const armC = mixc(bare ? layer : coat, SHD, 0.06);
     const B = (b, mat = MAT.CLOTH) => m.set({ bone: b, mat, flags: 0 });
-    for (const sd of [-1, 1]) trousers(m, sd, ankles, L.smallFace, pants);
+    if (L.skirt && !L.wrap) skirt(m, Object.assign({ _ank: ankles }, L), L.smallFace); else for (const sd of [-1, 1]) trousers(m, sd, ankles, L.smallFace, pants, L);
     if (L.wrap) {
       kidWrap(m, L, coat, shirt, skin);
       B(3, MAT.FACE); m.tube([0, 17.6, 0], [0.12, 19.9, 0], 0.84, 0.80, skin, { seg: 10, caps: false });
@@ -606,10 +675,10 @@
     waist(m, L, pants, coat, style);
     B(1, MAT.SOLID);
     if (L.gun) { m.box(-0.1, 8.5, 4.15, 1.15, 1.9, 0.55, LEATHER); m.box(-0.35, 10.7, 4.2, 0.55, 0.85, 0.45, GRIP); }
-    jacket(m, L, coat, layer, style);
+    jacket(m, L, style === 'overall' ? layer : coat, layer, style);
     if (L.badge) { B(2, MAT.SOLID); m.box(2.55, 15.2, -1.7, 0.25, 0.62, 0.62, C('#e0c050')); }
     if (L.backGun) { B(2, MAT.SOLID); m.push(M4.mul(M4.translate(-3.0, 14.5, 0), M4.rotX(0.75))); m.box(0, 0, 0, 0.5, 7.5, 0.6, C('#4a3020')); m.box(0, 5.5, 0, 0.3, 4, 0.3, IRON); m.pop(); }
-    for (const sd of [-1, 1]) sleeve(m, sd, L.smallFace, armC, layer, skin);
+    for (const sd of [-1, 1]) sleeve(m, sd, L.smallFace, armC, layer, skin, L);
     if (L.stripes) convictBands(m, L.smallFace);
     if (L.pick) {   // kazma: sap sağ elde öne uzanır, demiri ucunda (js/prison.js)
       B(7, MAT.SOLID); m.tube([-3.2, 9.1, 4.6], [10.5, 9.5, 4.3], 0.36, 0.42, C('#8a6a44'), { seg: 6 }); m.tube([10.3, 9.4, 4.3], [9.2, 13.6, 4.3], 0.62, 0.16, IRON, { seg: 6 }); m.tube([10.3, 9.4, 4.3], [9.2, 5.2, 4.3], 0.62, 0.16, IRON, { seg: 6 });
@@ -653,8 +722,8 @@
       else if (bd === 5) for (const sd of [-1, 1]) m.box(0.9, 21.2, sd * 2.2, 0.6, 1.1, 0.3, bc);
     }
     if (L.cloth) { /* mendil ve çuval bez fiziğiyle ayrı çizilir (js/physics3d.js Cloth) */ }
-    else if (L.mask === 'bandana') { B(3, MAT.CLOTH); m.ell(1.6, 20.2, 0, 1.4, 1.3, 2.25, C('#a02a20'), { nu: 10, nv: 6 }); }
-    else if (L.mask === 'sack') { B(3, MAT.CLOTH); m.ell(0.2, 22.0, 0, 2.7, 2.95, 2.6, C('#b8a070'), { nu: 12, nv: 8 }); }
+    else if (L.mask === 'bandana') { B(3, MAT.CLOTH); m.ell(1.6, 20.2, 0, 1.4, 1.3, 2.25, C(maskCol(L)[0]), { nu: 10, nv: 6 }); }
+    else if (L.mask === 'sack') { B(3, MAT.CLOTH); m.ell(0.2, 22.0, 0, 2.7, 2.95, 2.6, C(maskCol(L)[0]), { nu: 12, nv: 8 }); }
     if (!hatOn && L.mask !== 'sack' && !L.portrait) { B(3, MAT.HAIR); m.ell(-0.25, 22.9, 0, 2.35, 1.6, 2.35, hair, { nu: 12, nv: 6, ymin: -0.2 }); }
     if (L.longHair) { B(3, L.portrait ? MAT.LOCK : MAT.HAIR); m.ell(-1.6, 19.9, 0, 1.6, L.fem ? 3.6 : 2.8, 2.45, hair, { nu: 10, nv: 7 }); }
     if (L.bun && !L.hood) { B(3, MAT.HAIR); m.ell(-1.2, 24.4, 0, 1.4, 1.3, 1.4, shade(hair, -0.1), { nu: 8, nv: 5 }); }
@@ -688,7 +757,13 @@
       if (L.hat === 'bonnet') m.ell(1.4, 23.2, 0, 0.8, 2.4, 2.9, shade(hc, 0.12), { nu: 8, nv: 5 });
     } else {
       const wide = BRIM[L.hat] || 4.1;
-      if (L.faceRig && D3.film && D3.film.hat) { D3.film.hat(m, L.hat, hc, band, wide); return; }   // sinematik oyuncusu (js/film-nature.js)
+      if (L.faceRig && D3.film && D3.film.hat && !HATX[L.hat]) { D3.film.hat(m, L.hat, hc, band, wide); return; }   // sinematik oyuncusu (js/film-nature.js)
+      const hx = HATX[L.hat]; if (hx) {
+        brim(m, 2.3, wide, 24.55, hc, hx[0]); m.cyl(-0.1, 24.6, 0, 2.45, hx[1], hc, { seg: 14, r2: hx[2], dome: hx[3] }); m.cyl(-0.1, 24.6, 0, 2.5, 0.75, L.hat === 'sombrero' ? C('#c9a24a') : L.hat === 'floral' ? C('#a8485a') : band, { seg: 14, r2: 2.42, top: false });
+        if (L.hat === 'sombrero') for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; m.ell(Math.cos(a) * 5.2 - .1, 24.75 + 1.6 * (Math.sin(a) * .85) ** 2, Math.sin(a) * 5.0, .28, .1, .28, C('#c9a24a'), { nu: 5, nv: 3 }); }
+        if (L.hat === 'floral') for (const [a, c] of [[.5, '#d8c25a'], [.95, '#c85a6a'], [1.4, '#e8e0d0'], [1.85, '#8a5a9a']]) { const x = Math.cos(a) * 2.6 - .1, z = Math.sin(a) * 2.6; m.ell(x, 25.15, z, .46, .4, .46, C(c), { nu: 6, nv: 4 }); m.ell(x * 1.1, 25.3, z * 1.1, .16, .2, .16, C('#6a4a20'), { nu: 4, nv: 3 }); }
+        return;
+      }
       brim(m, 2.3, wide, 24.55, hc, L.hat === 'fedora' ? 0.25 : 0.7);
       m.cyl(-0.1, 24.6, 0, 2.45, L.hat === 'boss' ? 3.6 : L.hat === 'fedora' ? 2.5 : 3.0, hc, { seg: 14, r2: 2.15, dome: -0.55 });
       m.cyl(-0.1, 24.6, 0, 2.5, 0.75, band, { seg: 14, r2: 2.42, top: false });
@@ -1013,6 +1088,11 @@
       return p;
     },
     lie() { return { 2: [0, 0, 0], 3: [0, 0.4, 0], 4: [0.25, 0, 0.1], 6: [-0.25, 0, 0.1], 5: [0, 0, 0.2], 7: [0, 0, 0.2] }; },
+    /* yerde kıvranma: bir diz çekilip uzanır, el yaraya gider, baş yana döner */
+    writhe(p, t, ph, k) {
+      const a = Math.sin(t * 1.7 + ph), b = Math.sin(t * 1.1 + ph * 2), c = Math.max(0, a), j = (i, x, y, z) => { const q = p[i] || [0, 0, 0]; p[i] = [q[0] + x * k, q[1] + y * k, q[2] + z * k]; };
+      j(8, 0, 0, 0.85 * c); j(9, 0, 0, -1.25 * c); j(10, 0, 0, 0.18 * Math.max(0, -a)); j(11, 0, 0, -0.3 * Math.max(0, -a)); j(2, 0.12 * b, 0, 0.1 * c); j(3, 0, 0.45 * b, 0.1 * c); j(6, 0.1, 0.3, 0.5 + 0.12 * a); j(7, 0, 0, 1.15); j(4, 0, 0, 0.18 * b); return p;
+    },
     /* çömelme (sinsice): kalça alçak ve biraz geride, gövde öne eğik (CROUCH.lean), baş ileri bakar, kollar dizlerin önünde.
        Bacaklar iki eklemli ters kinematikle (uyluk 4,2, baldır 5,2) ayağı yere koyar; yürürken her ayak bir adım yolu izler
        (ileri giderken kalkar, geri giderken yere basar), kalça adımla hafifçe iner kalkar, gövde adıma göre burulur.
@@ -1236,32 +1316,35 @@
   }
   function buildHorse(L) {
     const m = new Mesh(8000);
-    const col = C(L.col || '#7a5434'), mane = C(L.mane || '#1a1410'), pts = mixc(col, [0.094, 0.055, 0.04], 0.62), muz = mixc(col, [0.14, 0.094, 0.07], 0.5), hoof = C('#2a2018');
-    const B = (b, mat = MAT.SOLID) => m.set({ bone: b, mat, flags: 0 });
-    B(1);
+    // don: eski görünüşte (don yok) bacak uçları hep koyudur; yenide yalnız koyu uçlu donlarda
+    const col = C(L.col || '#7a5434'), mane = C(L.mane || '#1a1410'), dk = !L.don || L.pts, pts = mixc(col, [0.094, 0.055, 0.04], dk ? 0.62 : 0.16), muz = mixc(col, [0.14, 0.094, 0.07], dk ? 0.5 : 0.26), hoof = C(L.sock === 15 ? '#8a7a62' : '#2a2018'), GW = L.gw || 1, white = C('#efe9dc');
+    const B = (b, mat = MAT.SOLID) => m.set({ bone: b, mat, flags: 0, wind: 0, param: 0 }), H = (b) => m.set(L.pat ? { bone: b, mat: 49 + L.pat, flags: 0, wind: L.ps || 0, param: L.pk || .5 } : { bone: b, mat: MAT.SOLID, flags: 0, wind: 0, param: 0 }), wz = (R) => R.map(r => [r[0], r[1], r[2] * (1 + (GW - 1) * .35), r[3] * GW]);
+    H(1);
     // Sağrı, bel, cidago ve göğüs. Eyerin ve koşumun bağlantı noktaları sabit.
-    loft(m, [
+    loft(m, wz([
       [-12.72, 21, 0, 0], [-12.02, 21.5, 3.52, 3.02], [-10.21, 21.4, 5.28, 4.2],
       [-7.5, 21.64, 5.4, 4.65], [-5, 21.28, 4.95, 4.16], [-3, 21.07, 4.89, 4.07],
       [0, 20.78, 5.08, 4.33], [3.4, 20.88, 5.5, 4.24], [5.9, 21.15, 5.96, 4.12],
       [8.1, 21.35, 5.24, 3.98], [10, 21.36, 3.47, 2.92], [10.95, 21.8, 0, 0],
-    ], ([x, y]) => shade(col, (y - 21) * 0.013 - (x < -9 ? 0.06 : 0)), 16);
-    B(2);
-    m.ell(8.14, 23.24, 0, 3.7, 3.88, 3.57, col, { nu: 12, nv: 8 });
-    m.tube([7.4, 23.4, 0], [14.4, 31.22, 0], 3.85, 1.88, col, { seg: 12 });
+    ]), ([x, y]) => shade(col, (y - 21) * 0.013 - (x < -9 ? 0.06 : 0)), 16);
+    H(2);
+    m.ell(8.14, 23.24, 0, 3.7, 3.88, 3.57 * GW, col, { nu: 12, nv: 8 });
+    m.tube([7.4, 23.4, 0], [14.4, 31.22, 0], 3.85 * (1 + (GW - 1) * .5), 1.88 * GW, col, { seg: 12 });
     m.tube([6.1, 25.1, 0], [13.96, 32.17, 0], 2.32, 1.62, shade(col, 0.04), { seg: 10 });
     B(2, MAT.HAIR);
     for (let i = 0; i < 11; i++) {
       const x = 5.65 + 0.78 * i, y = 26.55 + i * 0.64, z = 1.27 - 0.065 * i;
-      m.tube([x, y, 0], [x - 1.4, y - 1.8 - 0.6 * Math.sin(i * 2), z * 1.84], z, 0.09, shade(mane, i % 3 * 0.018), { seg: 7 });
+      if (L.maneS === 1) m.tube([x, y, 0], [x - .55, y + 1.5, 0], z * .5, .22, shade(mane, i % 3 * 0.03), { seg: 5 });   // kırkılmış dik yele
+      else if (L.maneS === 2) { for (const s of [1, i % 2 ? 1 : -1]) m.tube([x, y, 0], [x - 1.7, y - 5.2 - 1.3 * Math.sin(i * 1.7), s * (z * 1.4 + 1.9)], z, .16, shade(mane, i % 3 * 0.025), { seg: 7 }); }   // uzun yele
+      else m.tube([x, y, 0], [x - 1.4, y - 1.8 - 0.6 * Math.sin(i * 2), z * 1.84], z, 0.09, shade(mane, i % 3 * 0.018), { seg: 7 });
     }
-    B(3);
-    const blaze = C('#efe9dc');
+    H(3);
+    const blaze = white, face = L.face | 0, faceW = (p, n) => n[1] > .1 && (face === 1 ? Math.hypot((p[0] - 16.2) * .8, p[2] * 1.4) < .95 : face === 2 ? Math.abs(p[2]) < .36 && p[0] < 20.8 : face === 4 ? p[0] > 14.6 && Math.abs(p[2]) < 1.5 : L.blaze && Math.abs(p[2]) < 0.63 && p[0] < 20.4);
     loft(m, [
       [12.83, 31.25, 0, 0], [13.78, 31.24, 1.83, 1.5], [15.42, 31.35, 2.64, 2.01],
       [16.65, 31.21, 2.46, 1.94], [17.67, 30.68, 1.94, 1.56], [19.26, 28.83, 1.69, 1.34],
       [20.33, 27.65, 1.54, 1.57], [21.34, 27.4, 1.1, 1.28], [21.87, 27.45, 0, 0],
-    ], (p, n) => L.blaze && Math.abs(p[2]) < 0.63 && n[1] > 0.1 && p[0] < 20.4 ? blaze : p[0] > 19 ? muz : col, 14);
+    ], (p, n) => faceW(p, n) ? blaze : p[0] > 19 ? (face === 4 ? mixc(muz, white, .55) : muz) : col, 14); B(3);
     m.tube([15.35, 30.38, 0], [20.05, 26.65, 0], 1.62, 1.04, shade(muz, -0.06), { seg: 9 });
     for (const sd of [-1, 1]) {
       B(3);
@@ -1275,11 +1358,11 @@
         m.ell(19.32, 28.16, sd * 1.53, 0.32, 0.32, 0.17, C('#b99654'), { nu: 7, nv: 4 });
         m.tube([19.32, 28.16, sd * 1.52], [19.86, 29.8, 0], 0.16, 0.18, pts, { seg: 6 });
       }
-      B(sd < 0 ? 13 : 14);
+      B(sd < 0 ? 13 : 14); const EH = L.ear || 1;
       // kulak: tabanı dar, ortası geniş bir yaprak; önü oyuk, ucu hafifçe içe kıvrık
       m.surf(10, 7, (u, v) => {
         const a = u * Math.PI * 2, r = (0.60 + 0.58 * v) * Math.pow(Math.max(0, 1 - v ** 2.3), 0.75) + 0.03, f = Math.sin(a);
-        return [14.8 + 0.42 * v + r * (f > 0 ? -0.12 : 0.62) * f + (f > 0 ? 0.16 * r : 0), 32.95 + 3.25 * v, sd * (1.02 + 0.80 * v - 0.42 * v * v) + r * 0.86 * Math.cos(a) + sd * 0.10 * r * f, f, v];
+        return [14.8 + 0.42 * v + r * (f > 0 ? -0.12 : 0.62) * f + (f > 0 ? 0.16 * r : 0), 32.95 + 3.25 * v * EH, sd * (1.02 + 0.80 * v - 0.42 * v * v) + r * 0.86 * Math.cos(a) + sd * 0.10 * r * f, f, v];
       }, ([x, y, z, f, v]) => (f > 0.3 ? shade(col, 0.15 - 0.22 * v) : v > 0.72 ? pts : shade(col, 0.02)), [14.7, 34.2, sd * 1.35]);
     }
     B(3, MAT.HAIR);
@@ -1290,41 +1373,44 @@
     m.ell(-13.65, 19.8, 0, 1.57, 1.67, 1.54, mane, { nu: 9, nv: 6 });
     for (let j = -2; j <= 2; j++) {
       m.tube([-13.66, 19.99, j * 0.48], [-15.86 + j * 0.43, 7.15 + j * j * 0.72, j * 0.62],
-        1.27, 0.2, shade(mane, Math.abs(j) * 0.02), { seg: 7 });
+        1.27 * (L.maneS === 2 ? 1.2 : L.ear > 1.3 ? .72 : 1), 0.2, shade(mane, Math.abs(j) * 0.02), { seg: 7 });
     }
     const leg = (bu, bl, x, z, hind) => {
-      B(bu);
+      z *= 1 + (GW - 1) * .5; H(bu);
       if (hind) { m.ell(-7.0, 17.6, z * 1.05, 3.4, 4.6, 1.7, col, { nu: 10, nv: 7 }); m.tube([x, 19.8, z], [x - 0.9, 9.6, z], 2.2, 1.25, col, { seg: 8 }); }
       else {
         m.ell(x + 0.45, 18.7, z, 2.53, 4.36, 1.57, col, { nu: 10, nv: 7 });
         m.tube([x, 19.2, z], [x + 0.3, 9.2, z], 1.8, 1.15, col, { seg: 8 });
       }
-      B(bl);
+      const pl = L.pat === 1 || L.pat === 6 || L.pat === 7, pc = pl ? col : pts; if (pl) H(bl); else B(bl);   // desen bacağın altında da sürer
       const bx = hind ? x - 0.9 : x + 0.3;
-      const sock = L.blaze && (hind || z > 0) ? blaze : pts;
-      m.ell(bx, hind ? 9.6 : 9.2, z, 1.2, 1.34, 1.19, pts, { nu: 8, nv: 5 });
-      m.tube([bx, hind ? 9.6 : 9.2, z], [bx - (hind ? -0.3 : 0.1), 2.6, z], 0.98, 0.86, pts, { seg: 7 });
-      m.ell(bx + 0.1, 2.55, z, 1.05, 1.54, 0.95, sock, { nu: 8, nv: 5 });
+      const bit = (hind ? 4 : 1) << (z > 0 ? 1 : 0), sk = L.sock & bit ? 1 : 0, sock = sk || (!L.don && L.blaze && (hind || z > 0)) ? blaze : pts, th = L.feather ? 1.14 : 1;
+      m.ell(bx, hind ? 9.6 : 9.2, z, 1.2, 1.34, 1.19, pc, { nu: 8, nv: 5 });
+      m.tube([bx, hind ? 9.6 : 9.2, z], [bx - (hind ? -0.3 : 0.1), 2.6, z], 0.98, 0.86, pc, { seg: 7 }); B(bl);
+      m.ell(bx + 0.1, 2.55, z, 1.05 * th, 1.54, 0.95 * th, sock, { nu: 8, nv: 5 });
+      if (sk) { const y1 = 3.2 + 3.4 * (L.sockH || 0); m.tube([bx + (hind ? .22 : -.07) * (1 - (y1 - 2.6) / 7), y1, z], [bx + (hind ? .3 : -.1), 2.5, z], .99, .9, white, { seg: 7 }); }   // seki
+      if (L.feather) { m.set({ mat: MAT.HAIR }); const fc = sk ? white : mixc(pts, mane, .5); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; m.tube([bx + .1 + Math.cos(a) * .7, 3.4, z + Math.sin(a) * .7], [bx - .1 + Math.cos(a) * 1.75, .55, z + Math.sin(a) * 1.6], .55, .16, shade(fc, (k % 3) * .03), { seg: 4, caps: false }); } m.set({ mat: MAT.SOLID }); }   // paça tüyü
       m.cyl(bx + 0.34, 0, z, 1.24, 1.57, hoof, { seg: 8, r2: 0.95 });
     };
     leg(5, 6, 6.6, -2.6, false); leg(7, 8, 6.6, 2.6, false);
     leg(9, 10, -7.6, -2.7, true); leg(11, 12, -7.6, 2.7, true);
     if (L.saddle) {
-      const bl = C(L.blanket || '#8a2a20'), cream = C('#e6dcc4'), lc = C('#5a3820'), lh = C('#86603a');
+      const SZ = Math.max(1, GW), bl = C(L.blanket || '#8a2a20'), cream = C('#e6dcc4'), lc = C('#5a3820'), lh = C('#86603a');
       B(1, MAT.CLOTH); m.set({ flags: F.TWOSIDED });
-      const P = (u, v) => { const ph = (v - 0.5) * 2 * 1.35, x = -3.8 + u * 8.4; return [x, 20.9 + 5.55 * Math.cos(ph), 4.6 * Math.sin(ph)]; };
+      const P = (u, v) => { const ph = (v - 0.5) * 2 * 1.35, x = -3.8 + u * 8.4; return [x, 20.9 + 5.55 * (1 + (SZ - 1) * .4) * Math.cos(ph), 4.6 * SZ * Math.sin(ph)]; };
+      if (L.bp) m.set({ mat: [0, 43, 47, 41][L.bp], wind: L.bp === 1 ? .35 : .2, param: [0, .55, .25, .2][L.bp] });   // kilimin deseni
       m.surf(10, 12, P, (p) => { const e = Math.abs(p[0] - 0.4) > 3.6 || Math.abs(Math.atan2(p[2], p[1] - 20.9)) > 1.18; const s = Math.abs(p[0] - 0.4) > 3.0 && !e; return e ? cream : s ? shade(bl, -0.3) : bl; }, [0.4, 20.9, 0], false);
-      m.set({ flags: 0 });
+      m.set({ flags: 0, wind: 0, param: 0 });
       B(1);
       m.ell(0.3, 26.6, 0, 3.7, 1.05, 2.75, (p) => Math.hypot((p[0] - 0.3) / 3.7, p[2] / 2.75) < 0.62 ? lh : lc, { nu: 14, nv: 6 });
       m.cyl(3.55, 26.6, 0, 0.7, 2.95, lc, { seg: 8 });
       m.ell(3.55, 29.55, 0, 0.88, 0.45, 1.12, lh, { nu: 8, nv: 4 });
       m.box(-2.9, 27.6, 0, 0.6, 0.95, 2.25, lc);
       for (const sd of [-1, 1]) {
-        m.tube([0.35, 26.7, sd * 2.7], [0.4, 23.6, sd * 4.55], 0.42, 0.38, lc, { seg: 6, caps: false });
-        m.tube([0.4, 23.6, sd * 4.55], [0.75, 22.5, sd * 4.95], 0.38, 0.3, lc, { seg: 6 });
-        for (const q of [-1, 1]) m.tube([0.75, 22.6, sd * 4.95], [0.85 + q * 0.95, 20.7, sd * 5.05], 0.16, 0.2, C('#8d8068'), { seg: 5 });
-        m.box(0.85, 20.5, sd * 5.05, 1.05, 0.2, 0.72, C('#3a2a1c'));
+        m.tube([0.35, 26.7, sd * 2.7], [0.4, 23.6, sd * 4.55 * SZ], 0.42, 0.38, lc, { seg: 6, caps: false });
+        m.tube([0.4, 23.6, sd * 4.55 * SZ], [0.75, 22.5, sd * 4.95 * SZ], 0.38, 0.3, lc, { seg: 6 });
+        for (const q of [-1, 1]) m.tube([0.75, 22.6, sd * 4.95 * SZ], [0.85 + q * 0.95, 20.7, sd * 5.05 * SZ], 0.16, 0.2, C('#8d8068'), { seg: 5 });
+        m.box(0.85, 20.5, sd * 5.05 * SZ, 1.05, 0.2, 0.72, C('#3a2a1c'));
         if (L.bags) m.box(-5.4, 23.4, sd * 4.55, 1.6, 1.6, 0.75, C('#6a4424'));
       }
     }

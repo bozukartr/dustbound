@@ -220,7 +220,7 @@ const NpcActs = {
     n.job = { kind: 'teamster', w, phase: w.stage ? (post ? 'unload' : 'rest') : (w.cargo && w.shop ? 'unload' : 'rest'), trips: w.stage ? 1 : rndi(2, 4), t: 0, to: w.stage ? post : w.shop };
     w.awayDriver = w.driver; w.driver = null; w.driverEnt = n;
     this.addEnt(n);
-    Bubbles.add(n, pick(TEAMSTER.arrive), 2.4);
+    Bubbles.add(n, sayPick(TEAMSTER.arrive), 2.4);
     if (w.stage) {
       const dests = ['hotel', 'saloon', 'station', 'general'].map(ty => t.buildings.find(b => b.type === ty)).filter(Boolean);
       for (let k = rndi(1, 2); k > 0 && dests.length; k--) {
@@ -261,7 +261,7 @@ const NpcActs = {
     if (w.rider) {
       // araba çalınıyor
       e.hide = false; e.carry2 = null; e.anim = null; e.job = null; w.driverEnt = null;
-      Bubbles.add(e, pick(TEAMSTER.stolen), 2.6);
+      Bubbles.add(e, sayPick(TEAMSTER.stolen), 2.6);
       e.state = 'flee'; e.t = 6;
       return;
     }
@@ -277,7 +277,7 @@ const NpcActs = {
       }
       case 'load':
         e.mv = 0;
-        if ((J.t -= dt) <= 0) { e.carry2 = 'crate'; e.anim = null; J.phase = 'toDoor'; if (chance(0.35)) Bubbles.add(e, pick(TEAMSTER.carry), 1.8); }
+        if ((J.t -= dt) <= 0) { e.carry2 = 'crate'; e.anim = null; J.phase = 'toDoor'; if (chance(0.35)) Bubbles.add(e, sayPick(TEAMSTER.carry), 1.8); }
         break;
       case 'toDoor': {
         const B = J.to, r = this.navStep(e, B.door.x, B.door.y + 3, dt, 24, { near: 7 });
@@ -294,7 +294,7 @@ const NpcActs = {
         // atların yanında bekler
         if (!J.spot) { const px = w.x - s * 13 - c * 2, py = w.y + c * 13 - s * 2; J.spot = this.world.blocked(px, py, 4) ? [w.x + s * 13, w.y - c * 13] : [px, py]; }
         const r = this.navStep(e, J.spot[0], J.spot[1], dt, 30, { near: 6, straight: true, ignore: w });
-        if (r !== 'moving') { J.phase = 'idle'; e.ang = Math.atan2(w.y - e.y, w.x - e.x); if (chance(0.4)) Bubbles.add(e, pick(TEAMSTER.rest), 2.2); }
+        if (r !== 'moving') { J.phase = 'idle'; e.ang = Math.atan2(w.y - e.y, w.x - e.x); if (chance(0.4)) Bubbles.add(e, sayPick(TEAMSTER.rest), 2.2); }
         break;
       }
       case 'idle': {
@@ -302,7 +302,7 @@ const NpcActs = {
         if (!e.anim) {
           if (chance(dt * 0.5)) {
             const k = chance(0.3) ? 'pat' : this.pickIdle(e, false);
-            if (k === 'pat') { e.ang = Math.atan2(w.y - e.y, w.x - e.x); if (chance(0.4)) Bubbles.add(e, pick(TEAMSTER.horse), 1.8); }
+            if (k === 'pat') { e.ang = Math.atan2(w.y - e.y, w.x - e.x); if (chance(0.4)) Bubbles.add(e, sayPick(TEAMSTER.horse), 1.8); }
             this.setAnim(e, k);
           }
           // yakındaki biriyle yol sohbeti
@@ -323,7 +323,7 @@ const NpcActs = {
           e.remove = true; w.driver = w.awayDriver || { look: e.look, name: e.name }; w.driverEnt = null; w.awayDriver = null;
           // oyuncu arabaya yük koymuşsa sürücü yola çıkmadan arkaya indirir
           const junk = w.loaded && this.wagonDump(w);
-          w.parkT = 1; Bubbles.add(w, junk ? Tr('Bunlar da kimin? Arabamda işi yok!') : pick(TEAMSTER.leave), 2);
+          w.parkT = 1; Bubbles.add(w, junk ? Tr('Bunlar da kimin? Arabamda işi yok!') : sayPick(TEAMSTER.leave), 2);
         }
         break;
       }

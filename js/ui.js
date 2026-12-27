@@ -782,7 +782,7 @@ const UI = {
      dokununca istenmeden para ödenmesin, aranan kişi selamlanmasın */
   menuFirst(it) { if (it.menu) return true; const a = it.actions.find(x => !x.q); return !it.alt && this.isWork(a) && this.eActs(it).length > 0; },
   /* hedefin öne çıkan eylemi (dünyadaki belirteç): E'ninki; E'de yoksa ya da E seçenekleri açıyorsa Q'nun işi */
-  primary(it) { const ea = this.eActs(it), wa = this.wActs(it); return (!this.menuFirst(it) && ea[0]) || wa[0] || ea[0] || null; },
+  primary(it) { if (it.ask) return { n: Tr('Cevap Ver') }; const ea = this.eActs(it), wa = this.wActs(it); return (!this.menuFirst(it) && ea[0]) || wa[0] || ea[0] || null; },
   /* iş tuşunun bu hedefte yapacağı bir şey var mı: basılı tutulan iş ya da kışkırtma */
   workFor(it) { return !!it && (this.wActs(it).length > 0 || !!this.qAct(it)); },
   // Yürüyüş tuşu bırakılınca kalan kısa süzülme ilk komutu yutmasın.
@@ -903,7 +903,7 @@ const UI = {
       const ga = shown._qg >= 0 ? all[shown._qg] : null;
       const title = `<div class="prompt-title">${shown.label}</div>`;
       // Öğrenilen satırı gizlemek hedefi, düğmeleri ve menüdeki seçenekleri değiştirmez.
-      const urgent = shown.far || shown.urgent;
+      const urgent = shown.far || shown.urgent || shown.ask;
       const showE = a0 && (urgent || this.holdTarget || ga === a0 || !InteractionGuide.known(a0));
       const showW = w0 && (urgent || this.workTarget || ga === w0 || !InteractionGuide.known(w0));
       const showQ = qa && (urgent || shown._qq || !InteractionGuide.known(qa));
@@ -919,15 +919,16 @@ const UI = {
       const peek = shown.peek && !InteractionGuide.known(shown.actions[shown.peek]);
       if (more && (urgent || showE || showW || showQ || ga || peek || (mf && ea.some(a => !InteractionGuide.known(a))))) {
         const key = I.glyph(mf ? 'interact' : 'context');
-        const opt = mf ? Tr`Seçenekler <em>(kısa bas)</em>` : Tr('Seçenekler'), gx = ga && ga !== a0 && ga !== w0 ? ga : null;
+        const opt = shown.ask ? Tr('Cevap Ver') : mf ? Tr`Seçenekler <em>(kısa bas)</em>` : Tr('Seçenekler'), gx = ga && ga !== a0 && ga !== w0 ? ga : null;
         lines.push(gx ? `<div class="prompt q-goal">${key}<span>${opt} → <b>${gx.n}</b></span></div>` : `<div class="prompt${mf ? '' : ' dim'}">${key}<span>${opt}${peek ? ' → ' + shown.actions[shown.peek].n : ''}</span></div>`);
+        if (shown.ask) for (const a of ea) lines.push(`<div class="prompt dim"><span>– ${a.n}</span></div>`);
         if (gx) tl.push(lines[lines.length - 1]);   // görevin istediği seçenek bir düğmede yazmaz: tarif kalır
       }
       if (showW) { lines.push(`<div class="prompt ${workPct > 0 ? 'holding' : ''}${ga === w0 ? ' q-goal' : ''}" style="--p:${workPct.toFixed(2)}">${I.glyph('work')}<span>${w0.n}${Tr(' <em>(basılı tut)</em>')}</span></div>`); if (workPct > 0) tl.push(lines[lines.length - 1]); }
       if (showQ) lines.push(`<div class="prompt${shown._qq ? ' q-goal' : ''}">${I.glyph('work')}<span>${qa.n}${w0 ? Tr(' <em>(kısa bas)</em>') : ''}</span></div>`);
       shown._quiet = !lines.length && !tch;
       if (lines.length) lines.unshift(title);
-      th = { e: a0 ? a0.n : more ? Tr('Seçenekler') : null, w: w0 ? w0.n : qa ? qa.n : null };
+      th = { e: a0 ? a0.n : more ? (shown.ask ? Tr('Cevap Ver') : Tr('Seçenekler')) : null, w: w0 ? w0.n : qa ? qa.n : null };
       if (tl.length) tl.unshift(title);
     }
     this.touchHint = th;
@@ -1921,7 +1922,7 @@ const UI = {
     if (e.id === '@lantern') return { n: P.lantern ? Tr('Feneri Söndür') : Tr('Feneri Yak'), ic: Icons.item('lantern'), am: P.lantern ? Tr('Açık') : Tr('Kapalı'), d: Tr('Karanlıkta yolunu aydınlatır.') };
     if (e.id === '@harmonica') return { n: Tr('Mızıka Çal'), ic: Icons.item('harmonica'), am: '', d: Tr('Kısa bir ezgi çal. Ruhunu dinlendirir.') };
     const it = ITEMS[e.id];
-    const worn = (P.coat === e.id) || (it.hat && P.look.hat === it.hat) || (it.mask && P.masked && P.mask === e.id);
+    const worn = (P.coat === e.id) || (it.hat && P.look.hat === it.hat) || (it.mask && P.masked && P.mask === e.id) || (it.wear && P.wear && P.wear[it.wear] === e.id);
     const EN = { hunger: Tr('Açlık'), thirst: Tr('Susuzluk'), health: Tr('Sağlık'), stamina: Tr('Dayanıklılık'), energy: Tr('Uyku'), deadeye: Tr('Odak'), warmth: Tr('Sıcaklık'), drunk: Tr('Sarhoşluk') };
     const fx = it.e ? Object.keys(it.e).filter(k => EN[k]).map(k => `${EN[k]} ${it.e[k] > 0 ? '+' : ''}${it.e[k]}`).join(' • ') : '';
     return { n: it.n, ic: Icons.item(e.id), am: it.c === 'clothing' ? (worn ? Tr('Giyili') : '') : `x${P.count(e.id)}`, d: fx || it.d || '', worn, raw: !!it.raw };
@@ -3056,7 +3057,7 @@ const UI = {
         // nüfuzluysan şerifi maaşa bağlayabilirsin; anlaşma sürerken maaşı kesebilirsin (js/influence.js)
         {
           const bt = G.bizTown(b.town), cop = G.officeCop(b);
-          if (G.onPay(bt)) it.push({ icon: '🤝', label: Tr('Şerifin Maaşını Kes'), right: Tr`${fmtMoney(G.infl.pay[bt.id].w)}/gün`, fn: () => this.confirm(Tr('Şerifin Maaşını Kes'), Tr('Anlaşma biter; küsen şerif ağzından laf kaçırabilir.'), () => { G.payEnd(bt, 'cut'); if (cop) cop.say(pick(LINES.payCut), 2.5); }) });
+          if (G.onPay(bt)) it.push({ icon: '🤝', label: Tr('Şerifin Maaşını Kes'), right: Tr`${fmtMoney(G.infl.pay[bt.id].w)}/gün`, fn: () => this.confirm(Tr('Şerifin Maaşını Kes'), Tr('Anlaşma biter; küsen şerif ağzından laf kaçırabilir.'), () => { G.payEnd(bt, 'cut'); if (cop) cop.say(sayPick(LINES.payCut), 2.5); }) });
           else if (bt && G.infLv(G.influence(bt)) >= 1 && !(cop && cop.bribeTried)) {
             const w = G.sheriffWage(bt), up = w * PAYROLL.sign, why = G.payWhy(bt);
             it.push({ icon: '🤝', label: Tr('Şerifi Maaşa Bağla'), right: Tr`${fmtMoney(up)} + ${fmtMoney(w)}/gün`, disabled: !!why || P.money < up, why: why || Tr('Yeterli paran yok.'), fn: () => { if (G.payOffer(cop, bt) === 'honest') this.closeAll(); } });
@@ -3173,10 +3174,11 @@ const UI = {
             }
           }
           if (S.sell && S.sell.length) {
-            items.push({ header: Tr('Eşyalar') });
+            items.push({ header: Tr('Eşyalar') }); let kind = '';
             for (const id of S.sell) {
               const it = ITEMS[id];
               if (!it) continue;
+              const kd = shopId === 'tailor' ? it.coat ? Tr('Üst Giysi') : it.hat ? Tr('Şapka') : it.mask ? Tr('Maske ve Atkı') : it.wear === 's' ? Tr('Gömlek') : it.wear === 'p' ? Tr('Pantolon ve Etek') : Tr('Boyun') : ''; if (kd && kd !== kind) { if (kind) items.push({ header: kd }); else items[items.length - 1] = { header: kd }; kind = kd; }
               if (id === 'treasure_map' && (G.treasure || P.has('treasure_map'))) continue;
               const pr = (id === 'treasure_map' ? 50 : it.p) * G.priceMul(true) * regional;
               const n = P.count(id), cap = P.cap(id), full = n >= cap, poor = !full && P.money < pr;
@@ -3215,7 +3217,7 @@ const UI = {
           for (const id of ids) {
             const it = ITEMS[id], pr = G.sellPrice(id, shopId), n = P.count(id);
             if (it.c !== cat) { cat = it.c; items.push({ header: this.itemCat(it) || Tr('Eşyalar') }); }
-            const worn = P.coat === id || (P.masked && P.mask === id);
+            const worn = this.isWorn(id);
             items.push({
               qe: ['sell', { id }], icon: Icons.item(id), label: it.n, ok: sell, right: this.shopRight(n, fmtMoney(pr)), disabled: worn, why: Tr('Üzerindeki giysiyi satamazsın.'),
               sideHtml: this.shopSide({
@@ -3306,7 +3308,7 @@ const UI = {
   rumor() {
     if (!G.spend(SVC.rumor)) return;
     const unk = G.world.pois.filter(p => (p.kind === 'landmark' || p.kind === 'camp') && !p.gone && !G.discovered.has(p.id) && !G.rumored.has(p.id));
-    const line = pick(LINES.rumor);
+    const line = sayPick(LINES.rumor);
     // tanınmış birine barmen bir kasabanın şerifinin rüşvet alıp almadığını da fısıldar (js/influence.js)
     const shs = G.infLv(G.influence()) >= 1 ? G.world.towns.filter(t => t.buildings.some(x => x.type === 'sheriff' && !x.shut) && !G.onPay(t)) : [];
     const sh = shs.length && chance(0.6) ? pick(shs) : null;
@@ -3403,16 +3405,16 @@ const UI = {
     const P = G.player;
     this.menu({
       title: Tr('At Satın Al'), cls: 'shop trade', side: (it) => it.sideHtml || '', wallet: true, okLabel: Tr('Satın Al'),
-      build: () => Object.keys(HORSE_BREEDS).filter(k => HORSE_BREEDS[k].p > 0).map(k => {
-        const B = HORSE_BREEDS[k], pr = B.p * G.priceMul(true), poor = P.money < pr;
+      build: () => G.horseStock(b).map(q => {   // bu haftanın atları (js/horses.js)
+        const k = q.k, B = HORSE_BREEDS[k], pr = B.p * G.priceMul(true), poor = P.money < pr;
         return {
-          icon: '🐴', label: B.n, ok: Tr('Satın Al'), right: this.shopRight(null, fmtMoney(pr), poor),
+          icon: `<i class="hdot" style="background:${q.look.col};box-shadow:inset 0 -6px 0 ${q.look.mane}"></i>`, label: `${B.n} · ${donN(q.look)}`, ok: Tr('Satın Al'), right: this.shopRight(null, q.sold ? Tr('Satıldı') : fmtMoney(pr), poor), disabled: q.sold, why: Tr('Bu hafta satıldı.'),
           sideHtml: this.shopSide({
-            pic: Icons.glyph('horse', '#d9c8a4', 'ic g big'), name: B.n,
-            stats: [[Tr('Hız'), Math.round(B.spd * 100), B.spd / 1.3], [Tr('Dayanıklılık'), B.sta, B.sta / 170], [Tr('Sağlık'), B.hp, B.hp / 190]],
-            rows: [[Tr('Fiyat'), fmtMoney(pr), poor ? 'no' : '']], note: poor ? Tr('Yeterli paran yok.') : '', bad: poor,
+            pic: Icons.glyph('horse', q.look.col, 'ic g big hpic'), name: `${q.name} · ${B.n}`,
+            stats: [[Tr('Hız'), Math.round(B.spd * 100), B.spd / 1.3], [Tr('Dayanıklılık'), B.sta, B.sta / 195], [Tr('Sağlık'), B.hp, B.hp / 210]],
+            rows: [[Tr('Fiyat'), fmtMoney(pr), poor ? 'no' : ''], [Tr('Don'), donN(q.look)]], note: poor ? Tr('Yeterli paran yok.') : '', bad: poor,
           }),
-          fn: () => { if (G.spend(pr)) { const sp = G.horseSpot(b), h = new Horse(sp.x, sp.y, k, { owner: 'player' }); h.ang = sp.ang; G.setHorse(h); this.toast(Tr('Yeni At'), Tr`${h.name} (${B.n}) artık senin.`, 'horse'); Audio_.neigh(); G.qEvent('horse', h); } },
+          fn: () => { if (G.spend(pr)) { const sp = G.horseSpot(b), h = new Horse(sp.x, sp.y, k, { owner: 'player', look: q.look, name: q.name }); h.ang = sp.ang; G.horseSold(q.id); G.setHorse(h); this.toast(Tr('Yeni At'), Tr`${h.name} (${B.n}) artık senin.`, 'horse'); Audio_.neigh(); G.qEvent('horse', h); } },
         };
       }),
     });
@@ -4330,7 +4332,7 @@ const UI = {
     return m;
   },
   showCreate(slot) {
-    const look = randomLook(chance(0.5) ? 'm' : 'f');
+    const look = randomLook(chance(0.5) ? 'm' : 'f', null, true);
     // şapka Kıyafet adımında seçilir: saç ve yüz seçilirken görünsün diye karakter şapkasız başlar
     look.coatLen = 0; look.hat = 'none';
     const rndName = (sex) => pick(NAMES[sex]) + ' ' + pick(NAMES.last);
@@ -4488,7 +4490,7 @@ const UI = {
         n.onmouseenter = () => m && m.setFocus(n, true);
       });
       const rnd = $('#cr-rand', el); if (rnd) rnd.onclick = () => {
-        const nl = randomLook(look.sex);
+        const nl = randomLook(look.sex, null, true);
         // Kıyafet adımından önce Rastgele şapka takmaz: seçili şapka (başta şapkasız) kalır
         if (tab < 2) { nl.hat = look.hat; nl.hatCol = look.hatCol; }
         Object.assign(look, nl, { coatLen: 0 }); if (!customName) prof.name = rndName(look.sex); build(); m.setFocus($('#cr-rand', el), true);

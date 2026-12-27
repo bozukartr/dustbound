@@ -202,6 +202,47 @@ const ITEMS = {
   hat_bonnet:    { n: 'Bone', c: 'clothing', p: 3, i: '👒', max: 1, hat: 'bonnet', d: 'Yüzü güneşten koruyan kumaş başlık.' },
   mask_bandana:  { n: 'Bandana', c: 'clothing', p: 0.3, i: '🎭', max: 1, mask: 'bandana', d: 'Yüzünün alt yarısını örter. Maskeliyken işlenen suçlar sana yazılmaz — ama maskeyi birileri görürken çıkarma.' },
   mask_sack:     { n: 'Çuval Maske', c: 'clothing', p: 0.1, i: '🎭', max: 1, mask: 'sack', d: 'Göz delikleri açılmış bir un çuvalı. Kimse yüzünü göremez; ama herkes sana bakar.' },
+  // gömlek, pantolon, etek ve boyun (js/wardrobe.js wear: s, p, n; lk görünüşe kattığı), yeni kesimler ve bezler (mv: MASKV)
+  coat_frock: { n: 'Redingot', c: 'clothing', p: 14, i: '🧥', max: 1, coat: { style: 'frock', warm: 6, col: '#26242c', len: 0.95, vestC: '#6a2f2a', vestP: 7 }, d: 'Kentli işi, altında yeleğiyle. (+6°C)' },
+  coat_denim: { n: 'Kot Ceket', c: 'clothing', p: 3.5, i: '🧥', max: 1, coat: { style: 'denim', warm: 4, col: '#3f5a80', len: 0 }, d: 'Yakası kuzu yünü. (+4°C)' },
+  coat_cavalry: { n: 'Süvari Ceketi', c: 'clothing', p: 9, i: '🧥', max: 1, coat: { style: 'cavalry', warm: 7, col: '#27375a', len: 0 }, d: 'Alaydan elden düşme. (+7°C)' },
+  coat_fringe: { n: 'Saçaklı Deri Ceket', c: 'clothing', p: 18, i: '🧥', max: 1, coat: { style: 'fringe', warm: 6, col: '#a8763f', len: 0 }, d: 'Saçakları yağmuru koldan akıtır. (+6°C)' },
+  coat_mack: { n: 'Ekose Yün Ceket', c: 'clothing', p: 8, i: '🧥', max: 1, coat: { warm: 10, col: '#8a2f28', len: 0.3, cp: 12 }, d: 'Oduncuların sevdiği kalın yün. (+10°C)' },
+  coat_serape: { n: 'Serape', c: 'clothing', p: 7, i: '🧣', max: 1, coat: { style: 'poncho', warm: 4, col: '#9a3a2a', len: 0.5, cp: 4.62, rain: 1 }, d: 'Güneyin renkli dokuması; yağmurdan korur. (+4°C)' },
+  coat_vest: { n: 'Çizgili Yelek', c: 'clothing', p: 3, i: '🦺', max: 1, coat: { style: 'vest', warm: 2, col: '#3a3440', len: 0, cp: 6 }, d: '(+2°C)' },
+  coat_brocade: { n: 'Brokar Yelek', c: 'clothing', p: 6, i: '🦺', max: 1, coat: { style: 'vest', warm: 2, col: '#6a2230', len: 0, cp: 7 }, d: 'Kumar masasında göz alır. (+2°C)' },
+  shirt_white: { n: 'Beyaz Gömlek', c: 'clothing', p: 1.25, i: '👔', max: 1, wear: 's', lk: { shirt: '#ece8de', sp: 0 } },
+  shirt_plaid: { n: 'Ekose Gömlek', c: 'clothing', p: 1.5, i: '👕', max: 1, wear: 's', lk: { shirt: '#8a2f28', sp: 12 } },
+  shirt_stripe: { n: 'Çizgili Gömlek', c: 'clothing', p: 1.4, i: '👕', max: 1, wear: 's', lk: { shirt: '#45597a', sp: 1 } },
+  shirt_black: { n: 'Siyah Gömlek', c: 'clothing', p: 1.75, i: '👕', max: 1, wear: 's', lk: { shirt: '#232125', sp: 0 } },
+  shirt_dot: { n: 'Benekli Gömlek', c: 'clothing', p: 1.6, i: '👕', max: 1, wear: 's', lk: { shirt: '#355a52', sp: 3 } },
+  shirt_floral: { n: 'Basma Bluz', c: 'clothing', p: 1.5, i: '👚', max: 1, wear: 's', lk: { shirt: '#7a3f52', sp: 7 } },
+  pants_jean: { n: 'Kot Pantolon', c: 'clothing', p: 1.25, i: '👖', max: 1, wear: 'p', lk: { pants: '#34496a', pp: 0 } },
+  pants_pin: { n: 'İnce Çizgili Pantolon', c: 'clothing', p: 2.25, i: '👖', max: 1, wear: 'p', lk: { pants: '#2c2c34', pp: 6 } },
+  pants_buck: { n: 'Güderi Pantolon', c: 'clothing', p: 4, i: '👖', max: 1, wear: 'p', lk: { pants: '#9a7448', pp: 0 } },
+  pants_susp: { n: 'Askılı Pantolon', c: 'clothing', p: 1.75, i: '👖', max: 1, wear: 'p', lk: { pants: '#4a4034', pp: 0, susp: '#2a1f18' } },
+  pants_chaps: { n: 'Deri Tozluk', c: 'clothing', p: 6.5, i: '👖', max: 1, wear: 'p', lk: { chaps: '#6a4426' }, d: 'Çalı ve diken geçirmez.' },
+  pants_overall: { n: 'Askılı Tulum', c: 'clothing', p: 2, i: '👖', max: 1, wear: 'p', lk: { pants: '#3d5273', pp: 0, overall: 1 } },
+  skirt_plain: { n: 'Uzun Etek', c: 'clothing', p: 1.75, i: '👗', max: 1, wear: 'p', lk: { pants: '#5a3a44', pp: 0, skirt: 1 } },
+  skirt_check: { n: 'Farbalı Etek', c: 'clothing', p: 2, i: '👗', max: 1, wear: 'p', lk: { pants: '#3f5f5a', pp: 5, skirt: 3 } },
+  tie_bow: { n: 'Papyon', c: 'clothing', p: 0.35, i: '🎀', max: 1, wear: 'n', lk: { tie: 2, tieC: '#2a2024' } },
+  tie_string: { n: 'İp Kravat', c: 'clothing', p: 0.4, i: '👔', max: 1, wear: 'n', lk: { tie: 1, tieC: '#1d181a' } },
+  neck_red: { n: 'Kırmızı Fular', c: 'clothing', p: 0.5, i: '🧣', max: 1, wear: 'n', lk: { tie: 3, tieC: '#a8281f', tieP: 3 } },
+  neck_gold: { n: 'Hardal Fular', c: 'clothing', p: 0.5, i: '🧣', max: 1, wear: 'n', lk: { tie: 3, tieC: '#c39a3a', tieP: 0 } },
+  hat_sombrero: { n: 'Sombrero', c: 'clothing', p: 6, i: '👒', max: 1, hat: 'sombrero', d: 'Kenarı bir gölge taşır.' },
+  hat_gambler: { n: 'Kumarbaz Şapkası', c: 'clothing', p: 7, i: '🤠', max: 1, hat: 'gambler', d: 'Alçak, düz tepeli.' },
+  hat_slouch: { n: 'Yumuşak Fötr', c: 'clothing', p: 4, i: '🤠', max: 1, hat: 'slouch' },
+  hat_floral: { n: 'Çiçekli Şapka', c: 'clothing', p: 5, i: '👒', max: 1, hat: 'floral' },
+  mask_black: { n: 'Siyah Mendil', c: 'clothing', p: 0.35, i: '🎭', max: 1, mask: 'bandana', mv: 1 },
+  mask_blue: { n: 'Benekli Mavi Mendil', c: 'clothing', p: 0.35, i: '🎭', max: 1, mask: 'bandana', mv: 2 },
+  mask_green: { n: 'Yeşil Ekose Mendil', c: 'clothing', p: 0.4, i: '🎭', max: 1, mask: 'bandana', mv: 3 },
+  mask_stripe: { n: 'Çizgili Mendil', c: 'clothing', p: 0.35, i: '🎭', max: 1, mask: 'bandana', mv: 4 },
+  mask_skull: { n: 'Kurukafalı Mendil', c: 'clothing', p: 0.75, i: '🎭', max: 1, mask: 'bandana', mv: 5, d: 'Karanlıkta iki kere baktırır.' },
+  mask_silk: { n: 'İpek Fular', c: 'clothing', p: 2.5, i: '🎭', max: 1, mask: 'bandana', mv: 6, d: 'Soygunda bile şık.' },
+  mask_sand: { n: 'Çöl Atkısı', c: 'clothing', p: 0.8, i: '🧣', max: 1, mask: 'bandana', mv: 7, warm: -2, d: 'Uzun, ince dokuma. Yüze çekilince serin tutar. (-2°C)' },
+  mask_wool: { n: 'Yün Atkı', c: 'clothing', p: 1.2, i: '🧣', max: 1, mask: 'bandana', mv: 8, warm: 3, d: 'Yüze çekilince ısıtır. (+3°C)' },
+  mask_hood: { n: 'Kara Kukuleta', c: 'clothing', p: 0.5, i: '🎭', max: 1, mask: 'sack', mv: 10 },
+  mask_stitch: { n: 'Dikişli Çuval', c: 'clothing', p: 0.3, i: '🎭', max: 1, mask: 'sack', mv: 11, d: 'Ağzını biri özenle dikmiş.' },
   // ---- Patlayıcı
   molotov:       { n: 'Molotof Kokteyli', c: 'ammo', p: 1.1, i: '🍾', max: 5, d: 'Kırıldığı yeri ateşe verir. Fitili için kibrit ya da çakmak ister.' },
   dynamite:      { n: 'Dinamit', c: 'ammo', p: 0.5, i: '🧨', max: 5, d: 'Atılabilir. Dikkatli kullan.' },
@@ -806,16 +847,26 @@ const SADDLE = [
   { n: 'Avcı Eyeri', cap: 8, need: { bison_hide: 1, elk_hide: 1 }, fee: 14, h: 24 },
 ];
 
-const HORSE_BREEDS = {
-  nag:        { n: 'Yaşlı Kısrak', p: 0, spd: 0.86, sta: 85, hp: 90, cols: ['#6b4a2e', '#7a6a5a'] },
-  morgan:     { n: 'Morgan', p: 70, spd: 0.95, sta: 100, hp: 110, cols: ['#5a3b24', '#2b1d14', '#8a6040'] },
-  tennessee:  { n: 'Tennessee Walker', p: 120, spd: 1.0, sta: 110, hp: 115, cols: ['#8a5a34', '#c8a070', '#3a2a1e'] },
-  mustang:    { n: 'Mustang', p: 160, spd: 1.06, sta: 125, hp: 120, cols: ['#8a5a34', '#b07a48', '#2a1c14', '#d8c0a0'] },
-  shire:      { n: 'Shire', p: 220, spd: 0.92, sta: 170, hp: 190, cols: ['#1e1612', '#6a4a30'] },
-  standardbred:{ n: 'Standardbred', p: 300, spd: 1.13, sta: 135, hp: 125, cols: ['#3a2418', '#1a1410', '#7a4a2a'] },
-  arabian:    { n: 'Arap Atı', p: 925, spd: 1.25, sta: 155, hp: 135, cols: ['#ece8e0', '#1a1612', '#9a9088'] },
+const HORSE_BREEDS = {   // dons: ırkın donları (js/horses.js DONS); feather paça tüyü, maneS yele, gw gövde kalınlığı, ear kulak
+  nag:        { n: 'Yaşlı Kısrak', p: 0, spd: 0.86, sta: 85, hp: 90, cols: ['#6b4a2e', '#7a6a5a'], dons: ['doru', 'kestane', 'isli'] },
+  mule:       { n: 'Katır', p: 45, spd: 0.82, sta: 190, hp: 130, cols: ['#5a4636', '#7a6248'], dons: ['doru', 'isli', 'kula'], maneS: 1, ear: 1.7, gw: 0.94 },
+  morgan:     { n: 'Morgan', p: 70, spd: 0.95, sta: 100, hp: 110, cols: ['#5a3b24', '#2b1d14', '#8a6040'], dons: ['doru', 'yagiz', 'al', 'kestane'] },
+  saddler:    { n: 'Kentucky Saddler', p: 95, spd: 0.98, sta: 104, hp: 106, cols: ['#8a4a28', '#3a2a1e', '#c4964f'], dons: ['al', 'kestane', 'izabel', 'kir'] },
+  tennessee:  { n: 'Tennessee Walker', p: 120, spd: 1.0, sta: 110, hp: 115, cols: ['#8a5a34', '#c8a070', '#3a2a1e'], dons: ['yagiz', 'al', 'izabel', 'cilek', 'doru'] },
+  criollo:    { n: 'Criollo', p: 140, spd: 1.0, sta: 150, hp: 122, cols: ['#b8905c', '#a98a66'], dons: ['kula', 'kula', 'demir', 'cilek', 'isli'], maneS: 1 },
+  mustang:    { n: 'Mustang', p: 160, spd: 1.06, sta: 125, hp: 120, cols: ['#8a5a34', '#b07a48', '#2a1c14', '#d8c0a0'], dons: ['kula', 'doru', 'alaca', 'cilek', 'al', 'isli', 'demir'] },
+  quarter:    { n: 'Quarter Atı', p: 180, spd: 1.1, sta: 105, hp: 118, cols: ['#8a4a28', '#b8905c'], dons: ['al', 'kula', 'izabel', 'doru', 'bakla'], gw: 1.06 },
+  belgian:    { n: 'Belçika Kadanası', p: 190, spd: 0.88, sta: 180, hp: 205, cols: ['#a5673a', '#c4964f'], dons: ['al', 'cilek', 'izabel'], feather: 1, gw: 1.14 },
+  paint:      { n: 'Paint', p: 210, spd: 1.05, sta: 122, hp: 122, cols: ['#6b3f24', '#1f1a17'], dons: ['alaca', 'alaca', 'akkarin'] },
+  shire:      { n: 'Shire', p: 220, spd: 0.92, sta: 170, hp: 190, cols: ['#1e1612', '#6a4a30'], dons: ['yagiz', 'doru', 'kir'], feather: 1, gw: 1.16 },
+  appaloosa:  { n: 'Appaloosa', p: 240, spd: 1.04, sta: 140, hp: 125, cols: ['#6b3f24', '#3a2a22'], dons: ['benekli', 'benekli', 'cilli'] },
+  standardbred:{ n: 'Standardbred', p: 300, spd: 1.13, sta: 135, hp: 125, cols: ['#3a2418', '#1a1410', '#7a4a2a'], dons: ['doru', 'yagiz', 'kestane', 'bakla'] },
+  thoroughbred:{ n: 'Safkan İngiliz', p: 520, spd: 1.2, sta: 120, hp: 105, cols: ['#6b3f24', '#8a4a28'], dons: ['doru', 'al', 'yagiz', 'kir', 'bakla'], gw: 0.94 },
+  friesian:   { n: 'Friz Atı', p: 640, spd: 1.12, sta: 150, hp: 145, cols: ['#1d1815'], dons: ['yagiz'], feather: 1, maneS: 2, gw: 1.05 },
+  andalusian: { n: 'Endülüs', p: 700, spd: 1.16, sta: 146, hp: 150, cols: ['#cfcac2', '#6f6b69'], dons: ['bakla', 'kir', 'krem', 'demir'], maneS: 2 },
+  arabian:    { n: 'Arap Atı', p: 925, spd: 1.25, sta: 155, hp: 135, cols: ['#ece8e0', '#1a1612', '#9a9088'], dons: ['kir', 'yagiz', 'al', 'cilli', 'bakla'], gw: 0.93 },
 };
-const HORSE_NAMES = ['Boz', 'Rüzgar', 'Kömür', 'Duman', 'Yıldız', 'Tarçın', 'Kasırga', 'Pamuk', 'Şimşek', 'Bulut', 'Ceviz', 'Kara', 'Sultan', 'Fırtına', 'Toprak'];
+const HORSE_NAMES = ['Boz', 'Rüzgar', 'Kömür', 'Duman', 'Yıldız', 'Tarçın', 'Kasırga', 'Pamuk', 'Şimşek', 'Bulut', 'Ceviz', 'Kara', 'Sultan', 'Fırtına', 'Toprak', 'Alaca', 'Barut', 'Çakıl', 'Köpük', 'Kıvılcım', 'Mercan', 'Pusat', 'Saman', 'Sis', 'Şahin', 'Tay', 'Yaban', 'Zeytin', 'Düldül', 'Kuzgun', 'Kum', 'Paslı', 'Paşa', 'Bıldırcın', 'Söğüt'];
 
 /* ---- Kasabalar ---- */
 const TOWNS = [
@@ -1031,7 +1082,7 @@ const JOBS = {
 
 /* Dükkan stokları ve alım oranları */
 const SHOPS = {
-  general: { n: 'Genel Mağaza', sell: ['beans', 'bread', 'milk', 'candy', 'soap_bar', 'jerky', 'peaches', 'corn', 'coffee', 'chocolate', 'health_cure', 'stamina_tonic', 'bandage', 'tobacco', 'cigarette', 'canteen', 'bedroll', 'fishing_rod', 'bait', 'gold_pan', 'pickaxe', 'axe', 'shovel', 'lantern', 'matches', 'torch', 'lighter', 'hay', 'horse_brush', 'horse_tonic', 'region_map', 'wildflower', 'harmonica', 'mask_bandana', 'sarsaparilla', 'liniment', 'binoculars', 'stakes'],
+  general: { n: 'Genel Mağaza', sell: ['beans', 'bread', 'milk', 'candy', 'soap_bar', 'jerky', 'peaches', 'corn', 'coffee', 'chocolate', 'health_cure', 'stamina_tonic', 'bandage', 'tobacco', 'cigarette', 'canteen', 'bedroll', 'fishing_rod', 'bait', 'gold_pan', 'pickaxe', 'axe', 'shovel', 'lantern', 'matches', 'torch', 'lighter', 'hay', 'horse_brush', 'horse_tonic', 'region_map', 'wildflower', 'harmonica', 'mask_bandana', 'mask_black', 'mask_blue', 'shirt_plaid', 'pants_jean', 'sarsaparilla', 'liniment', 'binoculars', 'stakes'],
              ammo: ['pistol', 'repeater'], buy: { food: 0.5, herb: 0.6, valuable: 0.5, animal: 0.35, collect: 0.5, tool: 0.4, clothing: 0.4, horse: 0.4 } },
   // zengin şehrin pazarı: seçkin mallar, fiyatlar %25 yüksek; yiyecek ve otu iyi fiyata alır
   market:  { n: 'Pazar', mul: 1.25, sell: ['oysters', 'cheese', 'pastry', 'pie', 'milk', 'lemonade', 'fine_coffee', 'champagne', 'cigar', 'perfume', 'chocolate', 'apple'], buy: { food: 0.75, herb: 0.85, collect: 0.6 } },
@@ -1041,12 +1092,12 @@ const SHOPS = {
   gunsmith:{ n: 'Silahçı', weapons: ['knife', 'lasso', 'cattleman', 'schofield', 'repeater', 'winchester', 'rifle', 'shotgun', 'bow'], ammo: ['pistol', 'repeater', 'rifle', 'shotgun', 'arrow'], sell: ['dynamite', 'binoculars'], buy: {} },
   sutler: { n: 'Levazım', mul: 0.9, sell: ['jerky', 'beans', 'coffee', 'bread', 'bandage', 'canteen', 'bedroll', 'tobacco', 'cigarette', 'binoculars', 'horse_tonic'], ammo: ['pistol', 'repeater', 'rifle', 'shotgun'], buy: {} },   // kalenin levazımı (js/compound.js)
   butcher: { n: 'Kasap', sell: ['cooked_game', 'cooked_big', 'sausage', 'bacon', 'salted_fish', 'jerky', 'raw_game', 'bait'], buy: { animal: 1.0, food: 0.7 } },
-  tailor:  { n: 'Terzi', sell: ['coat_duster', 'coat_sheep', 'coat_fur', 'coat_poncho', 'coat_linen', 'hat_cowboy', 'hat_bowler', 'hat_flat', 'hat_wide', 'hat_boss', 'hat_straw', 'hat_top', 'hat_fur', 'hat_bonnet', 'mask_bandana'], buy: { clothing: 0.5 } },
-  fence:   { n: 'Kaçakçı', sell: ['dynamite', 'molotov', 'lighter', 'snake_oil', 'whiskey', 'tobacco', 'mask_bandana', 'mask_sack', 'lockpick', 'laudanum'], buy: { valuable: 1.0, collect: 0.9, clothing: 0.6 } },
-  nomad_traders: { n: 'Kervan', sell: ['coffee', 'tobacco', 'snake_oil', 'bandage', 'harmonica', 'lantern', 'matches', 'mask_bandana', 'canteen', 'bedroll', 'chocolate', 'whiskey', 'quinine', 'binoculars'], buy: { animal: 0.7, valuable: 0.75, collect: 1.1, herb: 0.6 } },
+  tailor:  { n: 'Terzi', sell: ['coat_duster', 'coat_sheep', 'coat_fur', 'coat_poncho', 'coat_linen', 'coat_frock', 'coat_denim', 'coat_cavalry', 'coat_fringe', 'coat_mack', 'coat_serape', 'coat_vest', 'coat_brocade', 'shirt_white', 'shirt_plaid', 'shirt_stripe', 'shirt_black', 'shirt_dot', 'shirt_floral', 'pants_jean', 'pants_pin', 'pants_buck', 'pants_susp', 'pants_chaps', 'pants_overall', 'skirt_plain', 'skirt_check', 'tie_bow', 'tie_string', 'neck_red', 'neck_gold', 'hat_cowboy', 'hat_bowler', 'hat_flat', 'hat_wide', 'hat_boss', 'hat_gambler', 'hat_slouch', 'hat_sombrero', 'hat_straw', 'hat_top', 'hat_fur', 'hat_bonnet', 'hat_floral', 'mask_bandana', 'mask_blue', 'mask_green', 'mask_stripe', 'mask_silk', 'mask_wool'], buy: { clothing: 0.5 } },
+  fence:   { n: 'Kaçakçı', sell: ['dynamite', 'molotov', 'lighter', 'snake_oil', 'whiskey', 'tobacco', 'mask_bandana', 'mask_black', 'mask_skull', 'mask_sack', 'mask_stitch', 'mask_hood', 'lockpick', 'laudanum'], buy: { valuable: 1.0, collect: 0.9, clothing: 0.6 } },
+  nomad_traders: { n: 'Kervan', sell: ['coffee', 'tobacco', 'snake_oil', 'bandage', 'harmonica', 'lantern', 'matches', 'mask_bandana', 'mask_sand', 'coat_serape', 'canteen', 'bedroll', 'chocolate', 'whiskey', 'quinine', 'binoculars'], buy: { animal: 0.7, valuable: 0.75, collect: 1.1, herb: 0.6 } },
   nomad_drovers: { n: 'Sığırtmaçlar', sell: ['cooked_big', 'jerky', 'coffee', 'beans', 'hay', 'horse_tonic', 'horse_brush'], buy: { food: 0.6, animal: 0.6 } },
   nomad_prospectors: { n: 'Arayıcılar', sell: ['gold_pan', 'pickaxe', 'shovel', 'lantern', 'matches', 'torch', 'coffee', 'beans', 'dynamite', 'binoculars'], buy: { valuable: 0.95 } },
-  nomad_trappers: { n: 'Kürkçüler', sell: ['bait', 'jerky', 'coat_fur', 'coat_sheep', 'stamina_tonic', 'bandage', 'liniment'], buy: { animal: 1.05, herb: 0.7 } },
+  nomad_trappers: { n: 'Kürkçüler', sell: ['bait', 'jerky', 'coat_fur', 'coat_sheep', 'coat_fringe', 'mask_wool', 'stamina_tonic', 'bandage', 'liniment'], buy: { animal: 1.05, herb: 0.7 } },
   stable:  { n: 'Ahır', sell: ['hay', 'horseshoe', 'horse_brush', 'horse_reviver', 'horse_tonic'], buy: { horse: 0.5 } },
   mine:    { n: 'Maden Deposu', sell: ['pickaxe', 'gold_pan', 'lantern', 'torch', 'matches', 'coffee', 'beans'], buy: { valuable: 0.85 } },
   docks:   { n: 'Liman Tüccarı', sell: ['fishing_rod', 'bait', 'salted_fish', 'whiskey', 'peaches', 'beans'], buy: { food: 0.8, animal: 0.6 } },
@@ -1585,12 +1636,13 @@ const LOOKS = {
   hairStyle: ['Kısa', 'Uzun', 'Toplu', 'Kazınmış', 'Dalgalı', 'Yana Taralı', 'Arkaya Taralı', 'Kıvırcık', 'Örgülü', 'Açık Alın'],
   hairStyleF: ['Kısa', 'Uzun', 'Topuz', 'Sıkı Toplu', 'Dalgalı', 'Yana Taralı', 'Kabarık Topuz', 'Kıvırcık', 'Tek Örgü', 'İki Örgü'],
   beard: ['Yok', 'Bıyık', 'Keçi Sakalı', 'Kirli Sakal', 'Gür Sakal', 'Favori', 'Pala Bıyık', 'Çene Sakalı', 'Kısa Sakal'],
-  hat: ['cowboy', 'boss', 'wide', 'straw', 'bowler', 'top', 'flat', 'fur', 'bonnet', 'none'],
-  hatF: ['bonnet'],   // yalnızca kadınlar
-  hatN: { cowboy: 'Kovboy', boss: 'Ova Şapkası', wide: 'Geniş Kenar', straw: 'Hasır', bowler: 'Melon', top: 'Silindir', flat: 'Kasket', fur: 'Kürk Başlık', bonnet: 'Bone', fedora: 'Fötr', cloche: 'Çan Şapka', none: 'Şapkasız' },
+  hat: ['cowboy', 'boss', 'gambler', 'slouch', 'wide', 'sombrero', 'straw', 'bowler', 'top', 'flat', 'fur', 'bonnet', 'floral', 'none'],
+  hatF: ['bonnet', 'floral'],   // yalnızca kadınlar
+  hatN: { cowboy: 'Kovboy', boss: 'Ova Şapkası', wide: 'Geniş Kenar', straw: 'Hasır', bowler: 'Melon', top: 'Silindir', flat: 'Kasket', fur: 'Kürk Başlık', bonnet: 'Bone', fedora: 'Fötr', cloche: 'Çan Şapka', sombrero: 'Sombrero', gambler: 'Kumarbaz', slouch: 'Yumuşak Fötr', floral: 'Çiçekli', none: 'Şapkasız' },
   // kuşbakışı ve 3D çizim için şapka biçimi: br = kenar yarıçapı (kuşbakışı), w3 = 3D kenar, h3 = 3D tepe yüksekliği
   hatShape: { cowboy: { br: 4.8, w3: 0.42, h3: 0.2 }, boss: { br: 4.9, w3: 0.44, h3: 0.24 }, wide: { br: 5.6, w3: 0.5, h3: 0.18 }, straw: { br: 5.4, w3: 0.48, h3: 0.16 },
     bowler: { br: 3.8, w3: 0.3, h3: 0.2 }, top: { br: 3.6, w3: 0.28, h3: 0.36 }, flat: { br: 3.4, w3: 0.24, h3: 0.12 }, fur: { br: 3.5, w3: 0.22, h3: 0.16 }, bonnet: { br: 3.4, w3: 0.2, h3: 0.14 },
+    sombrero: { br: 6.4, w3: 0.58, h3: 0.26 }, gambler: { br: 4.6, w3: 0.4, h3: 0.15 }, slouch: { br: 4.7, w3: 0.42, h3: 0.19 }, floral: { br: 5.0, w3: 0.44, h3: 0.16 },
     fedora: { br: 4.3, w3: 0.36, h3: 0.22 }, cloche: { br: 3.4, w3: 0.22, h3: 0.2 } },
   hatCol: ['#3a2a1e', '#6a5038', '#1a1614', '#8a7a64', '#c0a880', '#4a3a3a', '#4a4e56', '#2e3a2c', '#7a3a2a', '#d8c8a8'],
   coat: ['#5a4a3a', '#2e3a4a', '#6a3a2a', '#3a4a32', '#7a6a58', '#4a2a3a', '#2a2622'],

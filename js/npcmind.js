@@ -628,7 +628,7 @@ const NpcNav = {
     if (dist2(e.x, e.y, P.x, P.y) > 240 * 240 || !this.onScreen(e.x, e.y, -10)) return false;
     if (!chance(kind === 'player' || kind === 'alight' ? 0.85 : 0.5)) return false;
     e.thinkT = this.t + 25; this._thinkT = this.t + 5;
-    Bubbles.add(e, pick(L), 2.4);
+    Bubbles.add(e, sayPick(L), 2.4);
     return true;
   },
   /* Yol bularak git ama yol bulunamayınca duvara dayanma: navStep 'fail' dönünce (çıkmaz, kapalı yer, sıkışma) hedefe
@@ -874,22 +874,24 @@ const NpcMind = {
     };
     const own = history(speaker.res || speaker);
     const other = listener && history(listener.res || listener);
-    const recent = history(this.world);
+    const S = this.said || (this.said = {}), recent = S[channel] || (S[channel] = []);   // dünyanın hafızası kayıtta da kalır (js/dialog.js)
     // Önce konuşmacıların yakın zamanda kullanmadığı, sonra çevrede duyulmamış sözler.
     let best = Infinity, choices = [];
     for (const line of pool) {
-      const age = Math.max(own.lastIndexOf(line), other ? other.lastIndexOf(line) : -1);
-      const score = (age + 1) * 16 + recent.lastIndexOf(line) + 1;
+      const id = lineId(line), age = Math.max(own.lastIndexOf(id), other ? other.lastIndexOf(id) : -1);
+      const score = (age + 1) * 100 + recent.lastIndexOf(id) + 1;
       if (score < best) { best = score; choices = []; }
       if (score === best) choices.push(line);
     }
-    const result = pick(choices);
+    const result = pick(choices), id = lineId(result);
     for (const log of [own, other, recent]) if (log) {
-      log.push(result);
-      if (log.length > 8) log.shift();
+      log.push(id);
+      if (log.length > (log === recent ? SAID.WORLD : SAID.OWN)) log.shift();
     }
     return result;
   },
+  /* bu kişi bu sözü yakında söyledi mi? */
+  heardBy(e, line, channel) { const h = conversationHistory.get(e.res || e), L = h && h[channel]; return !!L && L.includes(lineId(line)); },
   moodOf(r) {
     if (r.mood) return r.mood;
     const h = hash2(r.id.length * 7 + r.id.charCodeAt(r.id.length - 1), r.name.length * 13 + r.name.charCodeAt(0), 919);
@@ -925,26 +927,26 @@ const NpcMind = {
     if (day.scared || (day.hurry && this.hour < 11)) return SMALL_TALK.busy;
     const heard = this.rumAsk(r); if (heard && chance(0.7)) return [heard];
     const pool = [...(SMALL_TALK[this.moodOf(r)] || []), ...(SMALL_TALK[r.occ] || [])];
-    const own = this.kinTalk(r); if (own.length && chance(0.6)) return own;   // ailesinden söz eder (js/families.js)
+    const own = this.kinTalk(r).filter(q => !this.heardBy(e, q, 'chat')); if (own.length && chance(0.5)) return own;   // ailesinden söz eder (js/families.js)
     if (this.opOf(r) >= 30) pool.push(...SMALL_TALK.friend);
     if (this.envCache?.rain > .3) pool.push(...SMALL_TALK.rain);
     if (this.timeOfDay() === 'night') pool.push(...SMALL_TALK.night);
     // Sıradan sorular da araya girsin, aynı kişi hep işinden söz etmesin.
-    return pool.length ? pool.concat([pick(SMALL_TALK.any)]) : SMALL_TALK.any;
+    const any = SMALL_TALK.any.filter(q => !this.heardBy(e, q, 'chat')); return any.length > 3 && chance(0.4) ? any : pool.length ? pool.concat(any.slice(0, 3)) : SMALL_TALK.any;
   },
   smallTalk(e) {
     const p = this.player;
     if (p.masked || this.opOf(e.res) < -25) return e.say(Tr('Bu konuyu başkasına sor.'), 3);
     if (!e.favAsk && this.favCan(e) && chance(0.35) && this.favAsk(e)) return;   // söz arasında rica eder (js/favors.js)
-    const [question, reply] = this.freshLine(e, this.smallTalkPool(e), 'chat');
-    e.pauseT = Math.max(e.pauseT || 0, 4);
-    e.ang = Math.atan2(p.y - e.y, p.x - e.x);
-    UI.subtitle(p.name, question, 1.6, true);
-    clearTimeout(e.chatTimer);
-    e.chatTimer = setTimeout(() => {
-      if (this.player === p && !e.dead && !e.remove && !e.hostile && !e.bound && e.state !== 'flee' &&
-          dist2(e.x, e.y, p.x, p.y) < 72 * 72) e.say(reply, 3.5);
-    }, 1550);
+    const r = e.res, t = r.t, kid = r.occ === 'kid', m = this.mem(r), F = (l) => this.fmtTalk(l, t), S = []; if (m.tkD !== this.day) { m.tkD = this.day; m.tkN = 0; }
+    e.pauseT = Math.max(e.pauseT || 0, 4); e.ang = Math.atan2(p.y - e.y, p.x - e.x);
+    if (m.tkN >= this.chatMax(r)) return e.say(this.freshLine(e, SOLO.later, 'later'), 2);   // bugünlük konuştular (js/dialog.js)
+    if (this.askOk(e) && chance(TALK.ASK_P) && this.askStart(e)) { m.tkN++; return; }        // arada bir o sorar, sen seçersin
+    m.tkN++; const life = !kid && e.role === 'town' && chance(0.3) && this.lifeTalk(e), own = life ? life.self && chance(0.75) : !kid && (m.tkQ || chance(0.7));   // üst üste iki soru cevap olmaz
+    m.tkQ = own ? 0 : 1; if (own) { S.push([0, 0, F(life ? life[1] : this.soloLine(e))]); if (chance(0.35)) S.push([2300, 1, F(this.freshLine(p, SOLO.nod, 'nod'))]); }
+    else { const [q, a] = life || this.freshLine(e, this.smallTalkPool(e), 'chat'); S.push([0, 1, F(q)], [1550, 0, F(a)]); }
+    if (!kid && m.tkN >= this.chatMax(r)) S.push([3400, 0, F(this.freshLine(e, SOLO.close, 'close'))]);
+    this.chatRun(e, S);
   },
   talkPool(a, b, t) {
     const h = this.hour, env = this.envCache || {}, pools = [TALKS.any, TALKS.any, CHAT.any];
@@ -997,7 +999,7 @@ const NpcMind = {
       if (T.i >= T.script.length) {
         // son: bazen gülerler
         const m = alive[0].res ? MOODS[this.moodOf(alive[0].res)] : MOODS.plain;
-        if (chance(m.laugh * 0.5)) { const who = pick(alive); Bubbles.add(who, pick(REACT.laughAlone), 1.6); this.setAnim(who, 'laugh'); }
+        if (chance(m.laugh * 0.5)) { const who = pick(alive); Bubbles.add(who, sayPick(REACT.laughAlone), 1.6); this.setAnim(who, 'laugh'); }
         T.i++; T.t = 1.2; continue;
       }
       const sp = alive[T.i % alive.length], line = T.script[T.i];
@@ -1021,7 +1023,7 @@ const NpcMind = {
       const body = this.ents.find(o => o.kind === 'npc' && o.dead && !o.remove && dist2(o.x, o.y, e.x, e.y) < 70 * 70 && (o.deadT || 0) < 600);
       if (body && this.los(e.x, e.y, body.x, body.y)) {
         this.setAnim(e, 'gasp'); e.shockT = this.clock + 90; e.pauseT = rnd(3, 6); e.ang = Math.atan2(body.y - e.y, body.x - e.x);
-        Bubbles.add(e, pick(REACT.corpse), 2.4);
+        Bubbles.add(e, sayPick(REACT.corpse), 2.4);
         this.townNote(body.x, body.y, 'death');
         return;
       }
@@ -1029,18 +1031,18 @@ const NpcMind = {
     // yangın yakınında kimse selam verip hâl hatır sormaz: durur bakar, seslenir
     if (this.fireNear(e.x, e.y)) {
       if (e.talk) e.talk = null; const b = this._fireS.b;
-      if (!(e.fireCd > this.clock) && e.state !== 'sit' && !(e.plan && e.plan.act === 'fire') && this.los(e.x, e.y, b.door.x, b.door.y)) { e.fireCd = this.clock + rnd(14, 34); e.pauseT = rnd(3, 6); e.ang = Math.atan2(b.door.y - e.y, b.door.x - e.x); this.setAnim(e, chance(0.5) ? 'point' : 'gasp'); if (chance(0.6)) Bubbles.add(e, pick(REACT.fire), 2.2); }
+      if (!(e.fireCd > this.clock) && e.state !== 'sit' && !(e.plan && e.plan.act === 'fire') && this.los(e.x, e.y, b.door.x, b.door.y)) { e.fireCd = this.clock + rnd(14, 34); e.pauseT = rnd(3, 6); e.ang = Math.atan2(b.door.y - e.y, b.door.x - e.x); this.setAnim(e, chance(0.5) ? 'point' : 'gasp'); if (chance(0.6)) Bubbles.add(e, sayPick(REACT.fire), 2.2); }
       return;
     }
     if (e.talk || e.state === 'sit' && !chance(0.3)) return;
     // yağmur başlayınca söylenip adımlarını sıklaştırır
-    if ((this.envCache || {}).rain > 0.3 && e.state !== 'sit' && !(e.rainCd > this.day) && chance(0.04)) { e.rainCd = this.day; Bubbles.add(e, pick(REACT.rainHurry), 1.8); }
+    if ((this.envCache || {}).rain > 0.3 && e.state !== 'sit' && !(e.rainCd > this.day) && chance(0.04)) { e.rainCd = this.day; Bubbles.add(e, sayPick(REACT.rainHurry), 1.8); }
     // oyuncuya sataşma
     // selam: önce o selam verir; karşılık bekler
     if (this.helloTick(e, r, M, d2)) return;
     // yolda karşılaşan sakinler birbirini selamlar; sarhoş serseri söylenir
     this.passTick(e);
-    if (e.walkStyle === 'drunk' && chance(0.08)) Bubbles.add(e, pick(DRUNK), 1.8);
+    if (e.walkStyle === 'drunk' && chance(0.08)) Bubbles.add(e, sayPick(DRUNK), 1.8);
     if (d2 < 60 * 60) {
       const m = this.mem(r);
       if (m.seenDay !== this.day) { m.seenDay = this.day; m.seenN = 0; }
@@ -1095,7 +1097,7 @@ const NpcMind = {
     else if (r.occ === 'drifter') add('drifter', 2);
     add('generic', 1);
     const k = pick(pool), t = r.t;
-    const line = this.fmtTalk(pick(TEASE[k]), t);
+    const line = this.fmtTalk(sayPick(TEASE[k]), t);
     e.teaseCd = this.clock + rnd(180, 360); this.teaseT = this.clock + rnd(0.4, 0.8) * 60;
     e.pauseT = Math.max(e.pauseT || 0, 2.2); e.ang = Math.atan2(P.y - e.y, P.x - e.x);
     Bubbles.add(e, line, 3.4);
@@ -1108,12 +1110,12 @@ const NpcMind = {
   retort(e) {
     const P = this.player, r = e.res;
     e.teased = null;
-    Bubbles.add(P, pick(RETORT.me), 2.6);
+    Bubbles.add(P, sayPick(RETORT.me), 2.6);
     const M = r ? MOODS[this.moodOf(r)] : MOODS.plain;
     const good = chance(0.35 + M.laugh * 0.6);
     setTimeout(() => {
       if (e.dead || e.remove) return;
-      Bubbles.add(e, pick(good ? RETORT.laugh : RETORT.sour), 2.4);
+      Bubbles.add(e, sayPick(good ? RETORT.laugh : RETORT.sour), 2.4);
       this.setAnim(e, good ? 'laugh' : 'cross');
       if (r) this.resOpinion(e, good ? 4 : -3);
     }, 1400);
@@ -1134,7 +1136,7 @@ const NpcMind = {
     if (P.isArmed && (P.aiming || P.rsAim) && d2 < 110 * 110 && e.state !== 'robbed' && e.state !== 'robbing' && e.state !== 'sit') {
       const toMe = Math.atan2(-dy, -dx);
       if (Math.abs(angDiff(P.aimAng, toMe)) < 0.3 && this.los(P.x, P.y, e.x, e.y)) {
-        if (!(e.handsT > 0)) { Bubbles.add(e, pick(REACT.handsUp), 2); if (e.res) this.resOpinion(e, -2, 'aimed'); }
+        if (!(e.handsT > 0)) { Bubbles.add(e, sayPick(REACT.handsUp), 2); if (e.res) this.resOpinion(e, -2, 'aimed'); }
         e.handsT = 1.2; e.talk = null; e.state = 'cower'; e.cowerT = 2.5; e.mv = 0;
         return true;
       }
@@ -1147,7 +1149,7 @@ const NpcMind = {
       if (Math.abs(angDiff(va, rel)) < 0.9) {
         const side = Math.sign(-Math.sin(va) * (-dx) + Math.cos(va) * (-dy)) || 1;
         e.dodgeT = 0.5; e.dodgeA = va + side * Math.PI / 2; e.talk = null; Reflex.leap(e, e.dodgeA, P);
-        if (chance(0.7)) Bubbles.add(e, pick(REACT.gallopDodge), 2);
+        if (chance(0.7)) Bubbles.add(e, sayPick(REACT.gallopDodge), 2);
         if (e.res) this.resOpinion(e, -1);
         this.townNote(e.x, e.y, 'gallop');
       }
@@ -1155,7 +1157,7 @@ const NpcMind = {
     // oyuncu yürürken üstüne gelip çarparsa söylenir
     if (d2 < 9 * 9 && !P.riding && (P.mv || 0) > 0.3 && !(e.bumpCd > this.t) && e.state !== 'sit') {
       e.bumpCd = this.t + 12;
-      Bubbles.add(e, pick(REACT.bump), 1.6);
+      Bubbles.add(e, sayPick(REACT.bump), 1.6);
       if (e.talk) e.talk = null;
     }
     // yakından geçen oyuncuya dönüp bakar (başını çevirir)

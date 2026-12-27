@@ -224,7 +224,7 @@ const FairSystems = {
   fairRide() { const S = this._fairS, P = this.player; if (!S || !S.open || this._race || !P.riding || P.riding.kind !== 'horse') return null; const e = S.ppl.find(n => n.cer && n.cer.k === 'hakem' && !n.dead && !n.remove && dist2(n.x, n.y, P.x, P.y) < 54 * 54); return e ? { n: Tr`Yarışa Yazıl (${fmtMoney(FAIR.FEE)})`, fn: () => this.raceJoin(e) } : null; },
   /* npcActions: panayırın çalışanları. null: olağan seçenekler */
   fairActs(e) {
-    const S = this._fairS, c = e.cer; if (!S || !c || !S.ppl.includes(e) || e.hostile) return null; const hi = { n: Tr('Selamla'), mt: 1, fn: () => { e.pauseT = 2; e.say(pick([Tr('Hoş geldin! Gez, bak, ye.'), Tr('Akşama kadar buradayız.')]), 2.6); } };
+    const S = this._fairS, c = e.cer; if (!S || !c || !S.ppl.includes(e) || e.hostile) return null; const hi = { n: Tr('Selamla'), mt: 1, fn: () => { e.pauseT = 2; e.say(sayPick([Tr('Hoş geldin! Gez, bak, ye.'), Tr('Akşama kadar buradayız.')]), 2.6); } };
     if (c.until < 0) return [{ n: Tr('Selamla'), mt: 1, fn: () => e.say(Tr('Topluyoruz artık. Yarın gel.'), 2.4) }];
     if (c.k === 'tezgah') return [{ n: Tr('Tezgâha Bak'), fn: () => UI.openShop(FAIR_ST[c.st][0], SHOPS[FAIR_ST[c.st][0]].n) }, hi];
     if (c.k === 'hakem') return [{ n: Tr`Yarışa Yazıl (${fmtMoney(FAIR.FEE)})`, mt: 1, fav: 1, fn: () => this.raceJoin(e) }, { n: Tr('Ödülü Sor'), mt: 1, fn: () => e.say(Tr`Birinciye ${fmtMoney(FAIR.PRIZE[0])}, ikinciye ${fmtMoney(FAIR.PRIZE[1])}, üçüncüye ${fmtMoney(FAIR.PRIZE[2])}.`, 4) }];

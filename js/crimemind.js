@@ -61,7 +61,7 @@ const CrimeMind = {
       !C.did && { k: 'drop', v: 0.3, p: 1, c: 0, b: W.heart * 0.2 - W.greed * 0.15 + C.tn * 0.08, why: 'riske değmez' },
       { k: 'go', v: 0.3, p: 0.5, c: 0.4, b: W.whim * 0.1, why: 'aldırmaz' }]);
     if (!o || o.k === 'go') return false; C.back = C.st;
-    if (o.k === 'drop') { this.ncMask(C, false); e.say(pick([Tr('Bu gece olmaz.'), Tr('Neyse. Uykum geldi.')]), 2.2); this.ncEnd(C, 'off'); return true; }
+    if (o.k === 'drop') { this.ncMask(C, false); e.say(sayPick([Tr('Bu gece olmaz.'), Tr('Neyse. Uykum geldi.')]), 2.2); this.ncEnd(C, 'off'); return true; }
     if (o.k === 'shake') { C.sp = this.cmTurn(C); if (!C.sp) return false; this.ncGo(C, 'shake'); return true; }
     if (o.k === 'ambush') { const s = this.cmHide(e, [P], 190, 40); if (!s) return false; C.sp = s; this.ncGo(C, 'ambush'); return true; }
     this.ncMask(C, false); this.ncGo(C, o.k); return true;
@@ -81,7 +81,7 @@ const CrimeMind = {
       me && !C.off && C.k !== 'murder' && C.k !== 'arson' && C.k !== 'pick' && { k: 'offer', v: 0.6, p: bad, c: 0.3, why: 'ortak eder' },
       { k: 'rush', v: 0.5, p: 0.2 + W.nerve * 0.4 + clamp((wd - 60) / 300, 0, 0.2), c: 0.5, b: W.whim * 0.12, why: 'göze alır' },
       { k: 'drop', v: 0.28, p: 1, c: 0, b: n * 0.1 - 0.16 + W.heart * 0.12 - (C.why && WOES[C.why.k].g ? 0.08 : 0), why: 'vazgeçer' }]);
-    if (!o) return true; const say = (L, d = 2.6) => e.say(pick(L), d);
+    if (!o) return true; const say = (L, d = 2.6) => e.say(sayPick(L), d);
     switch (o.k) {
       case 'lurk': { const s = this.cmHide(e, [w], 170, 36); if (!s) { C.tm = 0.8; return true; } this.ncMask(C, false); C.sp = s; C.lw = 0; this.ncGo(C, 'lurk'); return true; }
       case 'act': this.ncMask(C, false); this.ncGo(C, 'act'); if (me || wd < 90) say(C.b ? [Tr('Yanlış kapıymış. İyi geceler.'), Tr('Anahtarımı düşürmüştüm de.'), Tr('Güzel gece. Sadece hava alıyordum.')] : [Tr('Güzel at. Sadece bakıyordum.'), Tr('Yelesi dolaşmış, düzeltiyordum.')], 3); C.act = w; return true;
@@ -152,7 +152,7 @@ const CrimeMind = {
       case 'stash': C.nh = (C.nh || 0) + 1; C.sp = hs; C.sw = 0; this.ncGo(C, 'stash'); return true;
       case 'blend': C.bl = 1; this.cmDrop(C); this.cmGarb(C, true); C.sp = mix; C.sw = 0; this.ncGo(C, 'blend'); return true;
       case 'swipe': C.h = h; this.ncGo(C, 'swipe'); return true;
-      case 'loot': this.cmDrop(C); C.leg = (C.leg || 0) + 7; e.say(pick([Tr('Al, sizin olsun!'), Tr('Bir sandık için ölünmez!')]), 2); return false;
+      case 'loot': this.cmDrop(C); C.leg = (C.leg || 0) + 7; e.say(sayPick([Tr('Al, sizin olsun!'), Tr('Bir sandık için ölünmez!')]), 2); return false;
       case 'home': C.to = null; this.ncGo(C, 'home'); return true;
       case 'yield': this.ncHeld(C, cop); return true;
       case 'shoot': C.fo = 1; this.ncFight(C, cop); return true;
@@ -194,26 +194,26 @@ const CrimeMind = {
       { k: 'bluff', v: 0.72, p: 0.2 + W.wits * 0.5 - R.wits * 0.25, c: 0.3, b: W.whim * 0.08, why: 'arkanda biri var der' }, { k: 'fight', v: 0.8, p: 0.05 + W.nerve * 0.55 + (arm ? 0.12 : 0), c: 0.8, b: W.temper * 0.16, why: 'boyun eğmez' }], v);
     if (!o) return; C.vk = o.k; const e = C.e;
     if (o.k === 'run' || o.k === 'bluff') {
-      if (o.k === 'bluff') { v.say(pick([Tr('Şerif! Tam arkanda!'), Tr('Arkana bak. Yavaşça.')]), 2.2); if (chance(0.25 + R.wits * 0.55)) { C.vk = 'give'; e.say(pick([Tr('Bunu her gece biri dener.'), Tr('Güzel deneme.')]), 2.2); return; } C.fool = 1.5; e.ang = v.ang; }
-      else v.say(pick([Tr('Yardım edin!'), Tr('Beni yakalaman lazım önce!')]), 2);
+      if (o.k === 'bluff') { v.say(sayPick([Tr('Şerif! Tam arkanda!'), Tr('Arkana bak. Yavaşça.')]), 2.2); if (chance(0.25 + R.wits * 0.55)) { C.vk = 'give'; e.say(sayPick([Tr('Bunu her gece biri dener.'), Tr('Güzel deneme.')]), 2.2); return; } C.fool = 1.5; e.ang = v.ang; }
+      else v.say(sayPick([Tr('Yardım edin!'), Tr('Beni yakalaman lazım önce!')]), 2);
       v.anim = null; if (v.nc) v.nc.st = 'run'; v.nc.t = 7; v.nav = null; C.ran = 0.5; return;
     }
-    if (o.k === 'fight') { v.anim = null; v.say(pick([Tr('Benden bir şey alamazsın!'), Tr('Yumruğumu al, istersen!')]), 2.2); if (v.nc) v.nc.st = 'scrap'; if (chance(0.45)) { this.dropNpcWeapon(e); e.weapon = null; } e.gAim = false; this.ncGo(C, 'scrap'); return; }
-    v.say(pick([Tr('Al, al! Hepsi bu!'), Tr('Saatim babamındı!'), Tr('Tamam! Sadece vurma!')]), 2.5);
+    if (o.k === 'fight') { v.anim = null; v.say(sayPick([Tr('Benden bir şey alamazsın!'), Tr('Yumruğumu al, istersen!')]), 2.2); if (v.nc) v.nc.st = 'scrap'; if (chance(0.45)) { this.dropNpcWeapon(e); e.weapon = null; } e.gAim = false; this.ncGo(C, 'scrap'); return; }
+    v.say(sayPick([Tr('Al, al! Hepsi bu!'), Tr('Saatim babamındı!'), Tr('Tamam! Sadece vurma!')]), 2.5);
   },
   /* yolunu kestiği oyuncu: verir, blöf yapar, konuşur, silah çeker ya da kaçar (cevaplar ncActs) */
   ncStick(C, dt, pd) {
     const e = C.e, P = this.player, W = this.wil(e), a = Math.atan2(P.y - e.y, P.x - e.x); e.mv = 0; e.ang = turnTo(e.ang, a, dt * 8); e.gAim = true; e.weapon = e.weapon || 'cattleman';
     if (!C.said) { C.said = 1; C.pl = 1; C.pt = rnd(10, 13); this.ncSeen(C); e.say(C.amb ? pick([Tr('Beni mi arıyordun? Keseni çıkar.'), Tr('Peşimden gelen sendin. Bedelini öde.')]) : pick([Tr('Ellerini görebileyim. Keseni bırak.'), Tr('Güzel gece. Paran benim, canın senin.')]), 4); Juice.kick && Juice.kick(0.4); }
     if (P.hp <= 0 || P.riding && C.tm < 1) { this.ncEnd(C, 'off'); return true; } if (pd > 150) { if (!this.los(e.x, e.y, P.x, P.y) || pd > 260) { this.cmRan(C); return true; } }
-    if (P.isArmed && (P.aiming || P.rsAim) && Math.abs(angDiff(P.aimAng, a + Math.PI)) < 0.5) { const o = this.cmThink(C, 'drawn', [{ k: 'shoot', v: 0.6, p: 0.15 + W.nerve * 0.5, c: 0.75, b: W.temper * 0.12 - W.heart * 0.1, why: 'önce o ateş eder' }, { k: 'flee', v: 0.5, p: 0.6, c: 0.3, why: 'kolay lokma değil' }, { k: 'yield', v: 0.4, p: 1, c: 0, b: (1 - W.nerve) * 0.2, why: 'eli titriyor' }]); if (o && o.k === 'yield') this.ncHeld(C, null); else if (o && o.k === 'flee') { e.say(pick([Tr('Sakin ol! Şaka yaptım!'), Tr('Tamam, tamam! Gidiyorum!')]), 2.4); C.run = 1; this.ncGo(C, 'flee'); } else { this.ncEnd(C, 'fight'); this.cmTurnOn(e); } return true; }
-    if (C.tm > C.pt * 0.55 && !C.nag) { C.nag = 1; e.say(pick([Tr('Üçe kadar sayarım. İki dedim bile.'), Tr('Bütün gece bekleyemem!')]), 2.4); } if (C.tm > C.pt) this.cmRan(C); return true;
+    if (P.isArmed && (P.aiming || P.rsAim) && Math.abs(angDiff(P.aimAng, a + Math.PI)) < 0.5) { const o = this.cmThink(C, 'drawn', [{ k: 'shoot', v: 0.6, p: 0.15 + W.nerve * 0.5, c: 0.75, b: W.temper * 0.12 - W.heart * 0.1, why: 'önce o ateş eder' }, { k: 'flee', v: 0.5, p: 0.6, c: 0.3, why: 'kolay lokma değil' }, { k: 'yield', v: 0.4, p: 1, c: 0, b: (1 - W.nerve) * 0.2, why: 'eli titriyor' }]); if (o && o.k === 'yield') this.ncHeld(C, null); else if (o && o.k === 'flee') { e.say(sayPick([Tr('Sakin ol! Şaka yaptım!'), Tr('Tamam, tamam! Gidiyorum!')]), 2.4); C.run = 1; this.ncGo(C, 'flee'); } else { this.ncEnd(C, 'fight'); this.cmTurnOn(e); } return true; }
+    if (C.tm > C.pt * 0.55 && !C.nag) { C.nag = 1; e.say(sayPick([Tr('Üçe kadar sayarım. İki dedim bile.'), Tr('Bütün gece bekleyemem!')]), 2.4); } if (C.tm > C.pt) this.cmRan(C); return true;
   },
   ncStickActs(C) {
     const e = C.e, P = this.player, W = this.wil(e), m = Math.min(P.money, Math.round(clamp(P.money * 0.14, 1, 20) * 100) / 100), out = () => { C.run = 1; this.ncGo(C, 'flee'); }, tough = () => { C.tm = Math.max(C.tm, C.pt * 0.6); };
-    return [{ n: Tr`Paranı Ver (${fmtMoney(m)})`, mt: 1, fn: () => { P.money = Math.round((P.money - m) * 100) / 100; C.cash = m; C.mine = 1; C.did = 1; e.say(pick([Tr('Akıllıca. İyi geceler.'), Tr('Seninle iş yapmak güzeldi.')]), 2.6); out(); } },
-      ...(C.blf ? [] : [{ n: Tr('Blöf Yap'), mt: 1, fn: () => { C.blf = 1; UI.subtitle(P.name, pick([Tr('Şerif yardımcısı tam arkanda.'), Tr('Dostum çatıda. Tüfeği sana bakıyor.')]), 1.8, true); if (chance(clamp(0.62 - W.wits * 0.45 + this.skill('charisma') * 0.05, 0.08, 0.9))) { C.fool = 1.6; e.ang += Math.PI; this.skillXp('charisma', 2); C.blk = 1; } else { e.say(pick([Tr('Bunu her gece biri dener.'), Tr('Güzel deneme.')]), 2.2); tough(); } } }]),
-      ...(C.tlk ? [] : [{ n: Tr('Vazgeçir'), mt: 1, fn: () => { C.tlk = 1; const v = C.why; if (chance(clamp(0.12 + W.heart * 0.4 + this.honor / 260 + this.skill('charisma') * 0.05, 0.05, 0.85))) { e.say(v && v.k === 'sick' ? Tr('Evde hasta var. Başka çarem yoktu... Git, hadi.') : pick([Tr('Haklısın. Annem görse utanırdı.'), Tr('Git. Fikrimi değiştirmeden.')]), 3.4); this.skillXp('charisma', 3); this.ncMask(C, false); this.ncGo(C, 'home'); C.aim = 1; } else { e.say(pick([Tr('Vaaz pazar günü.'), Tr('Karnım laf ile doymuyor.')]), 2.4); tough(); } } }])];
+    return [{ n: Tr`Paranı Ver (${fmtMoney(m)})`, mt: 1, fn: () => { P.money = Math.round((P.money - m) * 100) / 100; C.cash = m; C.mine = 1; C.did = 1; e.say(sayPick([Tr('Akıllıca. İyi geceler.'), Tr('Seninle iş yapmak güzeldi.')]), 2.6); out(); } },
+      ...(C.blf ? [] : [{ n: Tr('Blöf Yap'), mt: 1, fn: () => { C.blf = 1; UI.subtitle(P.name, sayPick([Tr('Şerif yardımcısı tam arkanda.'), Tr('Dostum çatıda. Tüfeği sana bakıyor.')]), 1.8, true); if (chance(clamp(0.62 - W.wits * 0.45 + this.skill('charisma') * 0.05, 0.08, 0.9))) { C.fool = 1.6; e.ang += Math.PI; this.skillXp('charisma', 2); C.blk = 1; } else { e.say(sayPick([Tr('Bunu her gece biri dener.'), Tr('Güzel deneme.')]), 2.2); tough(); } } }]),
+      ...(C.tlk ? [] : [{ n: Tr('Vazgeçir'), mt: 1, fn: () => { C.tlk = 1; const v = C.why; if (chance(clamp(0.12 + W.heart * 0.4 + this.honor / 260 + this.skill('charisma') * 0.05, 0.05, 0.85))) { e.say(v && v.k === 'sick' ? Tr('Evde hasta var. Başka çarem yoktu... Git, hadi.') : pick([Tr('Haklısın. Annem görse utanırdı.'), Tr('Git. Fikrimi değiştirmeden.')]), 3.4); this.skillXp('charisma', 3); this.ncMask(C, false); this.ncGo(C, 'home'); C.aim = 1; } else { e.say(sayPick([Tr('Vaaz pazar günü.'), Tr('Karnım laf ile doymuyor.')]), 2.4); tough(); } } }])];
   },
   /* iki kişi yumruk yumruğa: 'a' ya da 'b' kazanınca döner (js/npcdaily.js de kullanır). Yenilen bayılır, ölmez */
   npcBout(a, b, dt, S) {
@@ -229,7 +229,7 @@ const CrimeMind = {
     const e = C.e, W = this.wil(e), v = C.v, me = v === this.player, o = this.cmThink(C, 'ran', [
       { k: 'chase', v: 0.6, p: 0.35 + W.nerve * 0.25, c: 0.25, b: W.greed * 0.12, why: 'kovalar' }, { k: 'let', v: 0.42, p: 1, c: 0, b: W.heart * 0.12 + W.wits * 0.06, why: 'değmez' },
       e.weapon && { k: 'shoot', v: 0.5, p: 0.3, c: 0.6, b: W.temper * 0.3 - W.heart * 0.4, why: 'öfkesine yenilir' }]);
-    if (o && o.k === 'shoot') { if (me) { this.ncEnd(C, 'fight'); this.cmTurnOn(e); } else this.cmShot(C); return; } if (o && o.k === 'chase' && !me) { this.ncGo(C, 'chase'); return; } e.say(pick([Tr('Koş bakalım!'), Tr('Aramızda kalsın!')]), 2); C.run = 1; this.ncGo(C, 'flee');
+    if (o && o.k === 'shoot') { if (me) { this.ncEnd(C, 'fight'); this.cmTurnOn(e); } else this.cmShot(C); return; } if (o && o.k === 'chase' && !me) { this.ncGo(C, 'chase'); return; } e.say(sayPick([Tr('Koş bakalım!'), Tr('Aramızda kalsın!')]), 2); C.run = 1; this.ncGo(C, 'flee');
   },
   cmShot(C) {   // kurbana ateş eder: yaralar, bazen öldürür
     const e = C.e, v = C.v, a = Math.atan2(v.y - e.y, v.x - e.x); e.ang = a; Audio_.shot('pistol', 0.9, e.x, e.y); this.parts.add('flash', e.x + Math.cos(a) * 8, e.y + Math.sin(a) * 8, 0, 0, 0.06, 3.5); this.noise(e.x, e.y, 620, 'gun'); C.did = 1; C.shot = 1; if (chance(0.6)) { v.hurtBy = null; const nc = v.nc; v.nc = null; v.hurt(chance(0.4) ? 999 : 34, 'npc', 'gun'); if (v.dead) { C.k = 'murder'; C.body = v; v.looted = false; } else v.nc = nc; } C.run = 1; this.ncGo(C, 'flee'); const c = this.ncCops(C, e.x, e.y, 700)[0]; if (c) C.ear = c;
@@ -238,11 +238,11 @@ const CrimeMind = {
   /* arkasından sessizce yaklaşan biri: kurban duyar mı */
   cmHear(C, d, dt) {
     const v = C.v, W = this.wil(v); if ((C.hr = (C.hr === undefined ? 0.7 : C.hr) - dt) > 0) return false; C.hr = 0.7; const fr = Math.abs(angDiff(v.ang, Math.atan2(C.e.y - v.y, C.e.x - v.x))) < 1.2; if (d > 95 || !chance((0.02 + W.wits * 0.1) * (fr ? 2.4 : 0.7))) return false;
-    v.ang = Math.atan2(C.e.y - v.y, C.e.x - v.x); v.say(pick([Tr('Kim var orada?'), Tr('Kimsin? Yaklaşma!'), Tr('Bu saatte ne arıyorsun?')]), 2.2); const X = this.wil(C.e), o = this.cmThink(C, 'heard', [
+    v.ang = Math.atan2(C.e.y - v.y, C.e.x - v.x); v.say(sayPick([Tr('Kim var orada?'), Tr('Kimsin? Yaklaşma!'), Tr('Bu saatte ne arıyorsun?')]), 2.2); const X = this.wil(C.e), o = this.cmThink(C, 'heard', [
       { k: 'rush', v: 0.7, p: 0.35 + X.nerve * 0.3 + (d < 50 ? 0.2 : 0), c: 0.4, b: X.temper * 0.1, why: 'üstüne atılır' }, { k: 'chat', v: 0.7, p: 0.15 + X.wits * 0.5, c: 0.2, why: 'tanıdık gibi yaklaşır' }, { k: 'drop', v: 0.35, p: 1, c: 0, b: X.heart * 0.2, why: 'cesareti kırılır' }]);
-    if (!o || o.k === 'drop') { this.ncMask(C, false); C.e.say(pick([Tr('Kusura bakma, birine benzettim.'), Tr('Hava alıyordum.')]), 2.6); this.ncEnd(C, 'off'); return true; }
-    if (o.k === 'chat') { this.ncMask(C, false); C.chat = 1; C.e.say(pick([Tr('Benim ben. Ateşin var mı?'), Tr('Saat kaç acaba?')]), 2.4); v.pauseT = 6; return false; }
-    C.rush = 1; if (v.nc) { v.nc.st = 'run'; v.nc.t = 6; } v.say(pick([Tr('Yardım edin!'), Tr('Dur! Yaklaşma!')]), 2); return false;
+    if (!o || o.k === 'drop') { this.ncMask(C, false); C.e.say(sayPick([Tr('Kusura bakma, birine benzettim.'), Tr('Hava alıyordum.')]), 2.6); this.ncEnd(C, 'off'); return true; }
+    if (o.k === 'chat') { this.ncMask(C, false); C.chat = 1; C.e.say(sayPick([Tr('Benim ben. Ateşin var mı?'), Tr('Saat kaç acaba?')]), 2.4); v.pauseT = 6; return false; }
+    C.rush = 1; if (v.nc) { v.nc.st = 'run'; v.nc.t = 6; } v.say(sayPick([Tr('Yardım edin!'), Tr('Dur! Yaklaşma!')]), 2); return false;
   },
 
   /* ---------------- gören ---------------- */
@@ -277,18 +277,18 @@ const CrimeMind = {
   /* arama, takip, çıkışı tutma. true: bu karede işi buradan yürüdü */
   cmCopMind(c, q, C, dt) {
     const e = C.e, P = this.player; if ((q.lk = (q.lk || 0) - dt) <= 0) {
-      q.lk = 0.22; const s = this.cmSees(c, C); if (s) { if (q.m && q.m !== 'chase' && q.seen !== undefined && this.t - (C.seenT || -99) > 3) c.say(pick([Tr('Orada!'), Tr('Buldum onu!'), Tr('Kaçma!')]), 2); q.seen = C.seenT = this.t; C.px = e.x; C.py = e.y; if (!C.mask) C.id = 1; if (q.m !== 'cut') q.m = 'chase'; q.L = null; q.ask = 0; if (C.st === 'stash') { this.cmFound(C, c); return true; } }
+      q.lk = 0.22; const s = this.cmSees(c, C); if (s) { if (q.m && q.m !== 'chase' && q.seen !== undefined && this.t - (C.seenT || -99) > 3) c.say(sayPick([Tr('Orada!'), Tr('Buldum onu!'), Tr('Kaçma!')]), 2); q.seen = C.seenT = this.t; C.px = e.x; C.py = e.y; if (!C.mask) C.id = 1; if (q.m !== 'cut') q.m = 'chase'; q.L = null; q.ask = 0; if (C.st === 'stash') { this.cmFound(C, c); return true; } }
       else if (C.seenT !== undefined && this.t - C.seenT < 1 && q.m !== 'cut') { q.m = 'chase'; q.L = null; } else if (q.m === 'chase' && this.t - Math.max(q.seen || -99, C.seenT || -99) > 1.3) { q.m = 'last'; c.nav = null; }
     }
-    if (C.st === 'blend' && dist2(c.x, c.y, e.x, e.y) < 80 * 80 && (q.sus = (q.sus === undefined ? 1 : q.sus) - dt) <= 0) { q.sus = 1.4; if (this.los(c.x, c.y, e.x, e.y) && chance(clamp(0.1 + this.wil(c).wits * 0.3 - this.wil(e).wits * 0.2 + (C.id ? 0.35 : 0), 0.03, 0.8))) { c.say(pick([Tr('Sen! Dur bakayım. Nefes nefesesin.'), Tr('Şapkan nerede? Az önce vardı.')]), 2.8); C.id = 1; q.seen = C.seenT = this.t; q.m = 'chase'; this.cmFound(C, c); return true; } }
+    if (C.st === 'blend' && dist2(c.x, c.y, e.x, e.y) < 80 * 80 && (q.sus = (q.sus === undefined ? 1 : q.sus) - dt) <= 0) { q.sus = 1.4; if (this.los(c.x, c.y, e.x, e.y) && chance(clamp(0.1 + this.wil(c).wits * 0.3 - this.wil(e).wits * 0.2 + (C.id ? 0.35 : 0), 0.03, 0.8))) { c.say(sayPick([Tr('Sen! Dur bakayım. Nefes nefesesin.'), Tr('Şapkan nerede? Az önce vardı.')]), 2.8); C.id = 1; q.seen = C.seenT = this.t; q.m = 'chase'; this.cmFound(C, c); return true; } }
     if (q.m === 'cut') {   // öbürü çıkışı tutar
       if (!q.gt) { const g = C.to || this.ncEdge(C.t, e); if (!g) { q.m = 'last'; return false; } q.gt = [g[0], g[1]]; } const d = dist2(c.x, c.y, q.gt[0], q.gt[1]); if (dist2(c.x, c.y, e.x, e.y) < 130 * 130 && this.t - (C.seenT || -99) < 1) { q.m = 'chase'; return false; }
       if (d > 26 * 26) this.navGo(c, q.gt[0], q.gt[1], dt, 72, { near: 18 }); else { c.mv = 0; c.gAim = true; c.ang = turnTo(c.ang, Math.atan2(C.t.cy - c.y, C.t.cx - c.x) + Math.sin(this.t * 0.9 + c.id) * 0.8, dt * 3); if ((q.cw = (q.cw || 0) + dt) > 22) { q.m = 'last'; } } return true;
     }
-    if (q.m === 'last') { c.gAim = false; if (C.px === undefined) { C.px = e.x; C.py = e.y; } if (this.navGo(c, C.px, C.py, dt, 70, { near: 12 }) !== 'moving') { q.m = 'seek'; q.L = this.cmSearch(c, C.px, C.py); q.i = 0; q.w = 1.2; q.s = 0; c.say(pick([Tr('Nereye kayboldu?'), Tr('Buralarda bir yerde.'), Tr('Ayak sesleri kesildi.')]), 2.2); } return true; }
+    if (q.m === 'last') { c.gAim = false; if (C.px === undefined) { C.px = e.x; C.py = e.y; } if (this.navGo(c, C.px, C.py, dt, 70, { near: 12 }) !== 'moving') { q.m = 'seek'; q.L = this.cmSearch(c, C.px, C.py); q.i = 0; q.w = 1.2; q.s = 0; c.say(sayPick([Tr('Nereye kayboldu?'), Tr('Buralarda bir yerde.'), Tr('Ayak sesleri kesildi.')]), 2.2); } return true; }
     if (q.m === 'seek') {
       q.s += dt; q.t = Math.max(q.t, 4); if (q.ask > 0) { q.ask -= dt; c.mv = 0; c.ang = turnTo(c.ang, Math.atan2(P.y - c.y, P.x - c.x), dt * 6); return true; }
-      if (!C.askd && dist2(c.x, c.y, P.x, P.y) < 120 * 120 && !P.masked && this.law.level === 0 && P.hp > 0 && this.los(c.x, c.y, P.x, P.y)) { C.askd = 1; q.ask = 7; c.say(pick([Tr('Sen! Koşan birini gördün mü?'), Tr('Buradan biri geçti mi?')]), 3.2); return true; }
+      if (!C.askd && dist2(c.x, c.y, P.x, P.y) < 120 * 120 && !P.masked && this.law.level === 0 && P.hp > 0 && this.los(c.x, c.y, P.x, P.y)) { C.askd = 1; q.ask = 7; c.say(sayPick([Tr('Sen! Koşan birini gördün mü?'), Tr('Buradan biri geçti mi?')]), 3.2); return true; }
       const p = q.L && q.L[q.i]; if (!p || q.s > 34) { this.cmGiveUp(c, q, C); return true; } if (q.w > 0) { q.w -= dt; c.mv = 0; c.ang += Math.sin(this.t * 2.4 + c.id) * dt * 3.4; return true; }
       if (this.navGo(c, p[0], p[1], dt, 46, { near: 8 }) !== 'moving') { q.i++; q.w = 1.3; } return true;
     }
@@ -296,14 +296,14 @@ const CrimeMind = {
     return false;
   },
   cmGiveUp(c, q, C) {
-    const W = this.wil(c); if (C.id && C.who.res && !C.camp && !C.over) { const o = this.cmThink(C, 'lost', [{ k: 'camp', v: 0.7, p: 0.3 + W.wits * 0.5, c: 0.1, why: 'evinde bekler' }, { k: 'quit', v: 0.35, p: 1, c: 0, why: 'yarın yakalar' }], c); if (o && o.k === 'camp') { C.camp = 1; q.m = 'camp'; q.t = 50; c.say(pick([Tr('Nasılsa evine dönecek.'), Tr('Kim olduğunu biliyorum. Acelesi yok.')]), 2.6); return; } }
-    c.say(pick([Tr('Kaçırdık.'), Tr('Yer yarıldı, içine girdi.'), Tr('Yarın bakarız. Yarın hep var.')]), 2.6); this.ncFree(c);
+    const W = this.wil(c); if (C.id && C.who.res && !C.camp && !C.over) { const o = this.cmThink(C, 'lost', [{ k: 'camp', v: 0.7, p: 0.3 + W.wits * 0.5, c: 0.1, why: 'evinde bekler' }, { k: 'quit', v: 0.35, p: 1, c: 0, why: 'yarın yakalar' }], c); if (o && o.k === 'camp') { C.camp = 1; q.m = 'camp'; q.t = 50; c.say(sayPick([Tr('Nasılsa evine dönecek.'), Tr('Kim olduğunu biliyorum. Acelesi yok.')]), 2.6); return; } }
+    c.say(sayPick([Tr('Kaçırdık.'), Tr('Yer yarıldı, içine girdi.'), Tr('Yarın bakarız. Yarın hep var.')]), 2.6); this.ncFree(c);
   },
   /* arayan kanun adamına cevap */
   cmCopActs(e, q) {
     const C = q.C; if (!(q.ask > 0)) return null; const go = (x, y, s) => { q.ask = 0; C.px = x; C.py = y; q.m = 'last'; e.nav = null; e.say(s, 2.2); };
     return [{ n: C.pl || dist2(C.e.x, C.e.y, this.player.x, this.player.y) < 300 * 300 ? Tr('Saklandığı Yeri Göster') : Tr('Kaçtığı Yönü Göster'), mt: 1, fn: () => { this.addHonor(1); C.told = 1; go(C.e.x, C.e.y, Tr('Sağ ol. Geride dur.')); } },
-      { n: Tr('Yanlış Yönü Göster'), mt: 1, fn: () => { this.addHonor(-2); C.sv = 1; const a = Math.atan2(e.y - C.e.y, e.x - C.e.x); go(e.x + Math.cos(a) * 260, e.y + Math.sin(a) * 260, Tr('O tarafa! Koş!')); } }, { n: Tr('Görmedim'), mt: 1, fn: () => { q.ask = 0; e.say(pick([Tr('Bir şey görürsen seslen.'), Tr('Kimse bir şey görmez zaten.')]), 2.4); } }];
+      { n: Tr('Yanlış Yönü Göster'), mt: 1, fn: () => { this.addHonor(-2); C.sv = 1; const a = Math.atan2(e.y - C.e.y, e.x - C.e.x); go(e.x + Math.cos(a) * 260, e.y + Math.sin(a) * 260, Tr('O tarafa! Koş!')); } }, { n: Tr('Görmedim'), mt: 1, fn: () => { q.ask = 0; e.say(sayPick([Tr('Bir şey görürsen seslen.'), Tr('Kimse bir şey görmez zaten.')]), 2.4); } }];
   },
   /* iftira: kanun adamı oyuncuya gelip sorar */
   cmBlame(C, c) { c.nc = { r: 'quiz', C: { over: 0, own: C, e: C.e }, t: 13, body: C.body }; c.nav = null; c.anim = null; c.say(Tr('Sen orada! Bir dakika.'), 2.4); },
@@ -314,7 +314,7 @@ const CrimeMind = {
   },
   cmVerdict(c, how) {
     const q = c.nc, C = q && q.C.own; c.nc = null; c.state = 'idle'; if (how === 'blame' && C && !C.over && !C.alarm) { const ok = chance(C.pl ? 0.92 : 0.45); if (ok) { c.say(Tr('Demek öyle. Hey! Kıpırdama!'), 3); this.addHonor(1); C.told = 1; C.cry = 0; this.ncAlarm(C, c, true); return; } c.say(Tr('O gelip haber verdi. Sen ise burada dikiliyordun.'), 3.2); }
-    const base = how === 'run' ? 0.1 : how === 'mute' ? 0.35 : 0.55, ok = chance(clamp(base + this.honor / 130 + this.skill('charisma') * 0.05, 0.04, 0.97)); if (how !== 'blame' && ok) c.say(pick([Tr('Tamam. Kasabadan ayrılma.'), Tr('Sana inanıyorum. Şimdilik.')]), 3); else if (how !== 'blame' || !ok) { this.law.bounty = Math.round((this.law.bounty + 6) * 100) / 100; if (this.recAdd) this.recAdd('assault', 6); c.say(how === 'run' ? Tr('Suçsuz olan kaçmaz!') : Tr('Adını yazdım. Bunu unutma.'), 3); UI.feed(Tr`Üstüne atılan suç: ${fmtMoney(6)} ödül`, 'law'); }
+    const base = how === 'run' ? 0.1 : how === 'mute' ? 0.35 : 0.55, ok = chance(clamp(base + this.honor / 130 + this.skill('charisma') * 0.05, 0.04, 0.97)); if (how !== 'blame' && ok) c.say(sayPick([Tr('Tamam. Kasabadan ayrılma.'), Tr('Sana inanıyorum. Şimdilik.')]), 3); else if (how !== 'blame' || !ok) { this.law.bounty = Math.round((this.law.bounty + 6) * 100) / 100; if (this.recAdd) this.recAdd('assault', 6); c.say(how === 'run' ? Tr('Suçsuz olan kaçmaz!') : Tr('Adını yazdım. Bunu unutma.'), 3); UI.feed(Tr`Üstüne atılan suç: ${fmtMoney(6)} ödül`, 'law'); }
   },
   cmQuizActs(c) { const q = c.nc, C = q.C.own, b = q.body; return [{ n: Tr('Ben Yapmadım'), mt: 1, fn: () => this.cmVerdict(c, 'deny') }, ...(C && C.e && !C.over ? [{ n: Tr`Katil: ${C.nm}`, mt: 1, fn: () => this.cmVerdict(c, 'blame') }] : [])]; },
 
