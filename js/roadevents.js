@@ -36,16 +36,18 @@ const RoadEventSystems = {
       if (ev.type === 'kidnap') this.kidTick(ev);
       else if (ev.type === 'campfire') this.cfTick(ev);
       else if (ev.type === 'wreck') this.wrTick(ev);
+      else if (ev.type === 'enc') this.encTick(ev);   // js/encounters.js
+      else if (ev.type === 'wagon' && ev.pr && dist2(ev.x, ev.y, P.x, P.y) > 2500 * 2500) ev.pr.remove = true;
     }
     // liste büyümesin: biten ya da çok uzakta kalan olaylar atılır (varlıkları zaten temizlenmiştir)
-    for (const ev of this.events) if ((ev.type === 'injured' || ev.type === 'snakebite') && !ev.passed) { const d = dist2(ev.x, ev.y, P.x, P.y); if (d < 150 * 150) ev.met = 1; else if (ev.met && !ev.done && d > 900 * 900) { ev.passed = 1; this.qEvent('passed'); } }
-    this.events = this.events.filter(ev => !ev.gone && !(dist2(ev.x, ev.y, P.x, P.y) > 2600 * 2600 && (ev.done || !ev.type || !['kidnap', 'campfire', 'wreck'].includes(ev.type))));
+    this.events = this.events.filter(ev => !ev.gone && !(dist2(ev.x, ev.y, P.x, P.y) > 2600 * 2600 && (ev.done || !ev.type || !['kidnap', 'campfire', 'wreck', 'enc'].includes(ev.type))));
   },
   /* olay NPC'lerinin kendi davranışı (NPC.update'ten; true dönerse olağan davranış atlanır) */
   eventAI(e, dt) {
     const A = e.evAI;
     if (!A) return false;
     if (A.k === 'escort') return this.kidEscort(e, A, dt);
+    if (A.k === 'race') return this.encRaceStep(e, A, dt);
     return false;
   },
   /* gece kampların ateşi (ışık ve ısı için): [x, y] */

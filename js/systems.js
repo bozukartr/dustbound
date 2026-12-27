@@ -2389,11 +2389,11 @@ const GameSystems = {
     }
     if (!pos) { this.eventT = 4; return; }
     const [x, y] = pos;
-    const types = ['injured', 'snakebite', 'robbery', 'robbery', 'ambush', 'wagon', 'peddler', 'lostitem', 'duel', 'hunt', 'lawchase', 'kidnap', 'kidnap'];
+    const types = ['robbery', 'robbery', 'ambush', 'wagon', 'peddler', 'lostitem', 'duel', 'hunt', 'lawchase', 'kidnap', 'kidnap'];
     if (this.isNight) types.push('wolves', 'wolves', 'hunt', 'campfire', 'campfire', 'campfire');
     if (this.wreckNear()) types.push('wreck', 'wreck', 'wreck');   // kasabanın çevresinde
-    let type = this.forceEvent || pick(types);
-    const forced = !!this.forceEvent;
+    let type = this.forceEvent || this.evPick(types);   // son çıkanlar beklemede (js/encounters.js)
+    const forced = !!this.forceEvent; if (type === 'injured' || type === 'snakebite') type = type === 'injured' ? 'f:shot' : 'f:snake'; if (!forced) this.evNote(type);
     this.forceEvent = null;
     const ev = { type, x, y, done: false };
     // yol olayları kendi yerlerini seçer (js/roadevents.js); yer bulunamazsa başka bir olay çıkar
@@ -2402,11 +2402,8 @@ const GameSystems = {
       if (forced) return;
       type = ev.type = pick(types.filter(t => t !== 'kidnap' && t !== 'campfire' && t !== 'wreck'));
     }
-    if (type === 'injured' || type === 'snakebite') {
-      const n = new NPC(x, y, 'stranger', { state: 'hurt', event: ev });
-      n.eventType = type; this.addEnt(n);
-      setTimeout(() => n.say(type === 'injured' ? Tr('Yardım edin... lütfen... vuruldum...') : Tr('Yılan... yılan soktu beni! Yardım edin!')), 400);
-    } else if (type === 'robbery') {
+    if (type[1] === ':') { if (!this.encMake(ev, type, x, y)) return; }
+    else if (type === 'robbery') {
       // yolda soygun: haydut yolcuya yaklaşıp soyar; oyuncu karışmazsa soygun tamamlanır ya da yolcu direnir (js/npcfeud.js)
       this.feudRobberyEvent(ev, x, y);
     } else if (type === 'hunt') {
@@ -2423,7 +2420,7 @@ const GameSystems = {
     } else if (type === 'wagon') {
       const n = new NPC(x, y, 'stranger', { state: 'static', event: ev });
       n.eventType = 'wagon'; this.addEnt(n);
-      ev.wagon = { x: x + 14, y: y - 4 };
+      ev.wagon = { x: x + 14, y: y - 4 }; ev.pr = new EncProp(x + 22, y - 9, 'cart', ev, { ang: rnd(-0.5, 0.5) }); this.addEnt(ev.pr);
       setTimeout(() => n.say(Tr('Hey dostum! Arabamın tekerleği kırıldı, bir el atar mısın?')), 400);
     } else if (type === 'peddler') {
       const n = new NPC(x, y, 'stranger', { state: 'static', event: ev, look: wearSet(randomLook('m'), { outfit: 'frock', coat: '#4a2a3a', vestC: '#7a6238', vestP: 7, tie: 2, tieC: '#24344e', hat: 'bowler' }) });
@@ -2655,6 +2652,7 @@ const GameSystems = {
           add(e.x, e.y, e.name, acts, 4);
         } else if (e.fav && !e.dead) {
           if (this.fav.cur && !this.fav.cur.st) add(e.x, e.y, e.name, [{ n: Tr('Dizginini Tut'), mt: 1, fn: () => this.favLead(e) }], 6);   // komşunun kaçan atı (js/favors.js)
+        } else if (e.enc && this.encHorseActs(e)) { const A = this.encHorseActs(e); if (A.length) add(e.x, e.y, e.name, A, 6);   // kaçan at
         } else if (!e.dead && !e.rider && e.owner === 'npc') {
           add(e.x, e.y, Tr('Başkasının Atı'), [{ n: Tr('Atı Çal'), fn: () => { this.crime('horsetheft', e.x, e.y); this.setHorse(e); P.mount(e); } }]);
         }
@@ -2957,13 +2955,7 @@ const GameSystems = {
     if (e.eventType === 'campfire') return this.cfActs(ev);
     if (e.eventType === 'wreck') return this.wrNpcActs(e);
     if (e.eventType === 'freed') return [{ n: Tr('Konuş'), mt: 1, fn: () => e.say(pick([Tr('Seni hiç unutmayacağım.'), Tr('Kasabaya varınca herkese anlatacağım.'), Tr('Bir daha o yoldan tek başıma geçmem.')]), 2.6) }];
-    if (e.eventType === 'injured' || e.eventType === 'snakebite') {
-      if (!ev.done) {
-        acts.push({ n: Tr('Yardım Et'), fn: () => this.helpStranger(e) });
-        acts.push({ n: Tr('Üstünü Ara (Soy)'), hold: ActorMotion.lootDuration, kneel: 'loot', check: () => !ev.done && !e.remove && !e.dead, fn: () => { ev.done = true; this.earn(rnd(0.25, 1.5), ''); this.crime('robbery', e.x, e.y, e); this.addHonor(-4); e.say(Tr('Seni... alçak...')); } });
-      } else acts.push({ n: Tr('Konuş'), fn: () => e.say(Tr('Sağ ol yabancı. Seni unutmayacağım.')) });
-      return acts;
-    }
+    if (e.eventType === 'enc') return this.encActs(e);   // js/encounters.js
     if (e.witness && !e.witness.done) {
       if (P.isArmed && (P.aiming || P.rsAim || e.held)) acts.push({ n: Tr('Tehdit Et'), fn: () => this.intimidate(e) });
       if (!e.bribeTried) acts.push({ n: Tr`Rüşvet Ver (${fmtMoney(this.bribeCost(e))})`, fn: () => this.bribeWitness(e) });
@@ -3363,21 +3355,6 @@ const GameSystems = {
     this.advanceClock(60);
     P.hp = P.maxHp; P.clean = 100; P.warmBuff = 240; P.sick = 0; P.energy = Math.min(100, P.energy + 15);
     UI.toast(Tr('Sıcak Kaynak'), Tr('Kemiklerin ısındı, yaraların iyileşti.'), 'ok');
-  },
-  helpStranger(e) {
-    const P = this.player, ev = e.event;
-    const need = e.eventType === 'snakebite' ? ['antidote', 'snake_oil', 'herbal_tonic'] : ['bandage', 'health_cure', 'herbal_tonic'];
-    const have = need.find(id => P.has(id));
-    if (!have) { UI.feed(Tr`Yardım için ${need.map(n => ITEMS[n].n).join(' / ')} gerekli.`, 'warn'); e.say(Tr('Lütfen... bir şeyler bul...')); return; }
-    P.removeItem(have);
-    ev.done = true;
-    e.state = 'idle'; e.home = { x: e.x, y: e.y, r: 30 };
-    e.say(Tr('Hayatımı kurtardın! Bu küçük hediyeyi kabul et lütfen.'));
-    this.earn(rnd(1, 3), Tr('Minnet'));
-    if (chance(0.4)) P.addItem(pick(['gold_ring', 'pocket_watch', 'chocolate', 'whiskey']));
-    this.addHonor(8);
-    this.stat('helped', 1);
-    this.skillXp('charisma', 8);
   },
   courtTalk(e, R) {
     const k = 'talk' + R.id;

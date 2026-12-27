@@ -221,7 +221,7 @@
         // yere konmuş fener ve mezar (js/groundwork.js), yere düşen silah: 3B model
         if (e.kind === 'lamp' || e.kind === 'grave' || e.kind === 'gun') { rec.log.length = mark; S.cap.push({ k: e.kind, e, M: null, x: e.x, y: e.y, ang: e.ang }); }
         // hikâyenin küçük eşyaları (js/tale.js)
-        if (e.kind === 'tale') { rec.log.length = mark; S.cap.push({ k: 'tale', e, M: null, x: e.x, y: e.y, ang: e.ang }); }
+        if (e.kind === 'tale' || e.kind === 'encp') { rec.log.length = mark; S.cap.push({ k: 'tale', e, M: null, x: e.x, y: e.y, ang: e.ang }); }
         // oyuncunun kampı: taş halka, odunlar, alev, çadır ve oturak kütüğü 3B model (ışığı lightsOf'ta)
         if (e.kind === 'camp') { rec.log.length = mark; S.cap.push({ k: 'campsite', M: null, x: e.x, y: e.y }); }
         // otomobil: gövdesi 3B; sürücü (2D'de tentenin altında gizli) ön koltukta oturur; oyuncu nişan alırken 2D çizim onu zaten verdi
@@ -1307,6 +1307,7 @@
         if (st.lying || st.dead) {
           pose = POSE.lie(); lie = true;
           if (st.sleep !== undefined) pose.t = { 2: [0.19 * st.sleep, 0, 0] };
+          if (st.writhe) POSE.writhe(pose, t, ph, st.writhe);
         } else if (mounting && saddle) {
           // ayak üzengide, iki el eyer kaşında; bacak sağrının üstünden geçer (js/rider.js mount)
           const u = clamp(hop.t / hop.dur, 0, 1), k = hop.on ? u : 1 - u, face = saddle.ang;

@@ -1088,6 +1088,11 @@
       return p;
     },
     lie() { return { 2: [0, 0, 0], 3: [0, 0.4, 0], 4: [0.25, 0, 0.1], 6: [-0.25, 0, 0.1], 5: [0, 0, 0.2], 7: [0, 0, 0.2] }; },
+    /* yerde kıvranma: bir diz çekilip uzanır, el yaraya gider, baş yana döner */
+    writhe(p, t, ph, k) {
+      const a = Math.sin(t * 1.7 + ph), b = Math.sin(t * 1.1 + ph * 2), c = Math.max(0, a), j = (i, x, y, z) => { const q = p[i] || [0, 0, 0]; p[i] = [q[0] + x * k, q[1] + y * k, q[2] + z * k]; };
+      j(8, 0, 0, 0.85 * c); j(9, 0, 0, -1.25 * c); j(10, 0, 0, 0.18 * Math.max(0, -a)); j(11, 0, 0, -0.3 * Math.max(0, -a)); j(2, 0.12 * b, 0, 0.1 * c); j(3, 0, 0.45 * b, 0.1 * c); j(6, 0.1, 0.3, 0.5 + 0.12 * a); j(7, 0, 0, 1.15); j(4, 0, 0, 0.18 * b); return p;
+    },
     /* çömelme (sinsice): kalça alçak ve biraz geride, gövde öne eğik (CROUCH.lean), baş ileri bakar, kollar dizlerin önünde.
        Bacaklar iki eklemli ters kinematikle (uyluk 4,2, baldır 5,2) ayağı yere koyar; yürürken her ayak bir adım yolu izler
        (ileri giderken kalkar, geri giderken yere basar), kalça adımla hafifçe iner kalkar, gövde adıma göre burulur.

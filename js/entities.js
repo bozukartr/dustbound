@@ -2029,7 +2029,7 @@ class NPC extends Ent {
       this.mv = 0;
       if (this.state === 'cower') Reflex.hands(this, dt);
       if (this.state === 'cower' && this.cowerT !== undefined && (this.cowerT -= dt) <= 0) { this.cowerT = undefined; this.state = 'idle'; this.t = 2; }
-      if (this.state === 'static' && pd < 60) this.ang = turnTo(this.ang, Math.atan2(P.y - this.y, P.x - this.x), dt * 3);
+      if (this.state === 'static' && pd < 60 && !(this.event && this.event.face !== undefined && !this.event.done)) this.ang = turnTo(this.ang, Math.atan2(P.y - this.y, P.x - this.x), dt * 3);
       if (this.state === 'sit' && !this.hostile) G.sitTick(this, dt);
       return;
     }
@@ -2318,7 +2318,7 @@ class NPC extends Ent {
       return;
     }
     if (this.state === 'hurt' && !this.dead) {
-      Spr.human(ctx, this.x, this.y, this.ang, this.look, { dead: true });
+      const lk = this.lieK | 0; Spr.human(ctx, this.x, this.y, this.ang, this.look, lk ? { lying: true, noPool: true, sleep: lk === 1 ? Juice.breath(this) : undefined, writhe: lk === 2 ? 1 : 0 } : { dead: true, writhe: 0.4 });
       return;
     }
     if (this.bound) {
