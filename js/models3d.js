@@ -34,11 +34,12 @@
   // Aynı çıktı tamponunda kemik görünümlerini tekrar kullan. Her eklem
   // için ayrı öteleme ve dönme matrisleri üretmeden Ry · Rz · Rx yaz.
   const boneViews = new WeakMap(), localBone = new Float32Array(16);
-  function skelPose(sk, pose, rootM, out) {
+  // from, to: yalnız o kemikler (el çözümünden sonra kollar: 4-8); üstlerindeki kemikler önceden hesaplanmış olmalı
+  function skelPose(sk, pose, rootM, out, from = 0, to = sk.n) {
     let W = boneViews.get(out);
     if (!W) boneViews.set(out, W = []);
     const L = localBone;
-    for (let i = 0; i < sk.n; i++) {
+    for (let i = from; i < to; i++) {
       const P = sk.piv[i], r = pose[i], tr = pose.t && pose.t[i];
       const parent = i ? W[sk.par[i]] : rootM;
       const dst = W[i] || (W[i] = out.subarray(i * 16, i * 16 + 16));
@@ -1286,7 +1287,7 @@
   // uzunluklarından, sonra omuzun eğim ve yönünü el vektöründen bul.
   // Açılar göğüs uzayındadır, gövdenin dönüşü tutuşu bozamaz.
   function contactHands(p, B, frame, weight, lootQ, ground = null) {
-    const local = M4.mul(M4.invert(B.subarray(32, 48)), frame);
+    const local = frame && M4.mul(M4.invert(B.subarray(32, 48)), frame);   // frame null: hedefler zaten göğsün ekseninde
     const pocket = lootQ == null ? 0 : ActorMotion.ease((lootQ - 0.68) / 0.28);
     for (const side of [-1, 1]) {
       const hold = ground && ground.wl !== undefined ? weight * (side < 0 ? ground.wl : ground.wr) : weight;   // tek elle tutma (öbür elde silah ya da fener)
@@ -1295,7 +1296,7 @@
       const s = lootQ == null ? 0 : Math.sin(lootQ * 16) * side;
       const target = ground ? (side<0 ? ground.left : ground.right) : lootQ == null ? [3.55, 29.55, side * 1.02] :
         V3.lerp([7 + s, 4.35 + 0.35 * s, side * (1.85 + 0.5 * s)], [1.5, 6.6, 3.15], pull);
-      const [x, y, z] = V3.sub(M4.xform(local, target), HUMAN_SK.piv[arm]);
+      const [x, y, z] = V3.sub(local ? M4.xform(local, target) : target, HUMAN_SK.piv[arm]);
       const a = Math.hypot(0.35, 3.7), b = Math.hypot(0.35, 3.95);
       const bend = Math.acos(clamp((x*x + y*y + z*z - 0.45**2 - a*a - b*b) / (2*a*b), -0.95, 0.9999))
         + Math.atan2(0.35, 3.7) - Math.atan2(0.35, 3.95);

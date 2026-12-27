@@ -1608,7 +1608,7 @@
           hold.wr = right || two ? 0 : hold.fix ? hold.kr : 1; hold.wl = left ? 0 : hold.fix ? hold.kl : 1;
           if (rfx && hold.horse && hold.wr && c.e !== P) hold.wr = 1 - Reflex.loose(c.e);   // vurulan, irkilen atlının sağ eli dizginden kopar
           if (hold.horse && !hold.wl && hold.wr) { hold.two = 1; hold.right = [hold.left[0], hold.left[1], -hold.left[2]]; }   // sol eli doluysa dizgin sağda
-          if (hold.wl || hold.wr) { D3.contactHands(pose, B, hold.frame, 1, null, hold); skelPose(LIVE_SK, pose, root, B); }
+          if (hold.wl || hold.wr) { D3.contactHands(pose, B, hold.frame, 1, null, hold); skelPose(LIVE_SK, pose, root, B, 4, 8); }
           if (hold.reins) reins(K, hold.reins, B, hold);
           if (hold.horse && hold.horse.B && (hold.wl || hold.wr) && S.straps.length < 40 && (c.e === P || dist2(wx, wy, P.x, P.y) < 300 * 300)) {
             const HD = (s) => M4.xform(B.subarray(s < 0 ? 80 : 112, s < 0 ? 96 : 128), [0.6, 9.25, s * 4.55]), hl = hold.wl ? HD(-1) : null, hr = hold.wr > 0.6 && hold.two > 0.45 ? HD(1) : null;
@@ -1616,18 +1616,18 @@
           }
         }
         if (SK && SK.w > 0.01 && !lie) {   // eller vuruşun yolunda; atlıda yalnız sağ el
-          SK.wl = st.riding || lampMount === 'left' ? 0 : 1; D3.contactHands(pose, B, root, SK.w, null, SK); skelPose(LIVE_SK, pose, root, B);
+          SK.wl = st.riding || lampMount === 'left' ? 0 : 1; D3.contactHands(pose, B, root, SK.w, null, SK); skelPose(LIVE_SK, pose, root, B, 4, 8);
           if (carryPose && (SK.kind === 'knife' || SK.kind === 'torch')) { const w = SK.w; carryPose.yaw = lerp(carryPose.yaw, SK.gun.yaw, w); carryPose.pitch = lerp(carryPose.pitch, SK.gun.pitch, w); carryPose.roll *= 1 - w; }
         }
         if (GS && !lie && (GS.wl || GS.wr)) {   // eller göğsün ekseninde; elde fener ya da eşya olan kol karışmaz
           if (st.riding && !st.act) { GS.wl = 0; if (GS.k === 'cross' || GS.k === 'hips') GS.wr = 0; } if (st.hold) GS.wr = GS.wl = 0; if (lampMount === 'left') GS.wl = 0;
-          if (GS.wl || GS.wr) { const L0 = GS.wl * GS.w, R0 = GS.wr * GS.w; GS.wl = L0; GS.wr = R0; D3.contactHands(pose, B, B.slice(32, 48), 1, null, GS); skelPose(LIVE_SK, pose, root, B); }
+          if (GS.wl || GS.wr) { const L0 = GS.wl * GS.w, R0 = GS.wr * GS.w; GS.wl = L0; GS.wr = R0; D3.contactHands(pose, B, null, 1, null, GS); skelPose(LIVE_SK, pose, root, B, 4, 8); }
           if (GS.k === 'bandage') bandage3D(K, B, GS);
         }
-        if (TW && !lie) { D3.contactHands(pose, B, root, 1, null, TW); skelPose(LIVE_SK, pose, root, B); if (carryPose) { carryPose.yaw = TW.yaw; carryPose.pitch = TW.pitch; carryPose.roll = 0; } }
+        if (TW && !lie) { D3.contactHands(pose, B, root, 1, null, TW); skelPose(LIVE_SK, pose, root, B, 4, 8); if (carryPose) { carryPose.yaw = TW.yaw; carryPose.pitch = TW.pitch; carryPose.roll = 0; } }
         const HP = SW || (GP && GP.w > 0.01 ? GP : null);
-        if (HP && HP.w > 0.01 && !lie) { D3.contactHands(pose, B, root, HP.w, null, { left: null, right: HP.p, wl: 0, wr: 1 }); skelPose(LIVE_SK, pose, root, B); }   // el kılıfta ya da omzun arkasında
-        if (RL && RL.w > 0.01 && !lie) { if (lampMount === 'left') RL.wl = 0; D3.contactHands(pose, B, root, RL.w, null, RL); skelPose(LIVE_SK, pose, root, B); }
+        if (HP && HP.w > 0.01 && !lie) { D3.contactHands(pose, B, root, HP.w, null, { left: null, right: HP.p, wl: 0, wr: 1 }); skelPose(LIVE_SK, pose, root, B, 4, 8); }   // el kılıfta ya da omzun arkasında
+        if (RL && RL.w > 0.01 && !lie) { if (lampMount === 'left') RL.wl = 0; D3.contactHands(pose, B, root, RL.w, null, RL); skelPose(LIVE_SK, pose, root, B, 4, 8); }
         const search = !lie && !st.riding && !mounting && handsFree && motion.lootQ != null && motion.kneel;
         const ground = handsFree && !lie && !st.riding && !mounting && st.ground;
         if (ground || grip || search) {
@@ -1636,19 +1636,19 @@
           skelPose(LIVE_SK, pose, root, B);
         }
         if (low && !lie) {
-          if ((handsFree || low.tool) && low.h) { D3.contactHands(pose, B, low.f === 'chest' ? B.subarray(32, 48) : root, ActorMotion.ease(motion.kneel), null, low.h); skelPose(LIVE_SK, pose, root, B); }
+          if ((handsFree || low.tool) && low.h) { D3.contactHands(pose, B, low.f === 'chest' ? B.subarray(32, 48) : root, ActorMotion.ease(motion.kneel), null, low.h); skelPose(LIVE_SK, pose, root, B, 4, 8); }
           if (low.who && low.who.u < LOW.THROW && motion.low.side === low.who.who) { const h = M4.xform(B.subarray(112, 128), HAND_R); motion.low.D.hand = [h[0] + sc.OX, h[1], h[2] + sc.OZ]; }   // zar bu elden çıkar
           if (low.dice && c.e.low) diceProps(K, low, sc);
         }
         if (MA) {
           if (MA.w > 0 && !lie && !hold?.reins) {
             const F = B.subarray(48, 64), y = MA.kind === 'sack' ? 17.6 + (1 - MA.up) * 6.5 : 17.6 + 4.0 * MA.up, x = MA.kind === 'sack' ? 1.6 : 2.0 + 0.9 * Math.sin(Math.PI * MA.up), z = MA.kind === 'sack' ? 2.9 : 1.9;
-            D3.contactHands(pose, B, F, MA.w, null, { left: [x, y, -z], right: [x, y, z] }); skelPose(LIVE_SK, pose, root, B);
+            D3.contactHands(pose, B, F, MA.w, null, { left: [x, y, -z], right: [x, y, z] }); skelPose(LIVE_SK, pose, root, B, 4, 8);
           }
           if (!Phys.cloth(c.e, MA.kind, MA.up, B, out, c.e === P || c.e.asP ? maskV(P.masked ? P.mask : P.lastMask) : L.maskV)) L.cloth = false;
         }
         if (c.e === P && !lie) handOf(P, B, sc, g);
-        if (hauling(digs)) { const G2 = haulGrip(digs, sc, scl); if (G2.w > 0) { D3.contactHands(pose, B, M4.ident(), G2.w, null, G2); skelPose(LIVE_SK, pose, root, B); } }
+        if (hauling(digs)) { const G2 = haulGrip(digs, sc, scl); if (G2.w > 0) { D3.contactHands(pose, B, M4.ident(), G2.w, null, G2); skelPose(LIVE_SK, pose, root, B, 4, 8); } }
         if (hands) { if (digs.g.pileAt) plantShovel(K, digs.g); }   // çukursuz sürüklemede kürek yok (js/npccrime.js)
         else if (digs) buryShovel(K, B, P, digs);
         else if (chop) heldAxe(K,B,ang,scl,chop);
