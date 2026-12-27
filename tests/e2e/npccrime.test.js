@@ -19,7 +19,7 @@ module.exports = { name: 'Kasabalıların suçları', timeout: 150000, async run
   await t.step('ev soygunu: gözetler, kilidi açar, içeri girer, elinde yükle çıkıp gider; gören yoksa aranmaz', async () => {
     const r = await p.evaluate(() => { let C, w0, L; for (let k = 0; k < 8; k++) { night(); blind(true); C = begin('burgle', T1, { fx: { door: 'pick', seen: 'lurk', tail: 'go' } }); w0 = G.ncr.w.length; C.wake = 0; L = run(C, 'sack', 3000); if (C.st === 'sack') break; }   // ev sahibi uyanırsa hırsız kaçar: yeniden
       const mid = [C.did, C.e.carry2, C.e.look.mask]; L.push(...run(C, 'yok', 2600)); blind(false); return [L, mid, C.over, C.e.nc, C.e.look.mask || null, C.e.carry2 || null, G.ncr.w.length - w0, G.rum.some(q => q.k === 'nc' && q.n.k === 'burgle')]; });
-    t.eq(r[0].slice(0, 5), ['go', 'look', 'pick', 'in', 'sack']); t.eq(r[1], [1, 'crate', 'bandana']); t.ok(r[2] && r[3] === null && r[4] === null && r[5] === null && r[6] === 0 && r[7], 'bitiş', r);
+    t.eq(r[0].slice(0, 5), ['go', 'look', 'pick', 'in', 'sack']); t.eq([r[1][0], r[1][1], ['bandana', 'sack'].includes(r[1][2])], [1, 'crate', true]); t.ok(r[2] && r[3] === null && r[4] === null && r[5] === null && r[6] === 0 && r[7], 'bitiş', r);
   });
   await t.step('at hırsızlığı: bağlı ata biner, kasabadan çıkar', async () => {
     const r = await p.evaluate(() => { for (let k = 0; k < 4; k++) { night(); tie(); blind(true); const C = begin('horse'); if (!C) continue; const h = C.h, L = run(C, 'ride', 3000); if (C.st !== 'ride') continue; const a = [h.remove, !!C.e.mounted, !G.ents.includes(h) || h.remove]; for (let i = 0; i < 1400 && !C.over; i++) G.update(1 / 20); blind(false); return [L, a, C.over, C.e.remove || !!C.e.jail || C.st === 'march']; } return null; });

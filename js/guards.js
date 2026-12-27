@@ -140,7 +140,7 @@ const GuardSystems = {
     let h = 7;
     for (let i = 0; i < g.name.length; i++) h = (h * 31 + g.name.charCodeAt(i)) >>> 0;
     const R = new RNG(h);
-    return { col: R.pick(HORSE_BREEDS.mustang.cols), mane: '#1a1410', blanket: R.pick(['#5a4a3a', '#6a2a22', '#2a3a5a', '#3a4a2a']) };
+    return horseCoat(R.pick(MOUNT_BREEDS), R.next());
   },
 
   /* NPC.update'ten: korumanın davranışı (true: olağan davranış atlanır) */

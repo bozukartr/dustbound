@@ -1921,7 +1921,7 @@ const UI = {
     if (e.id === '@lantern') return { n: P.lantern ? Tr('Feneri Söndür') : Tr('Feneri Yak'), ic: Icons.item('lantern'), am: P.lantern ? Tr('Açık') : Tr('Kapalı'), d: Tr('Karanlıkta yolunu aydınlatır.') };
     if (e.id === '@harmonica') return { n: Tr('Mızıka Çal'), ic: Icons.item('harmonica'), am: '', d: Tr('Kısa bir ezgi çal. Ruhunu dinlendirir.') };
     const it = ITEMS[e.id];
-    const worn = (P.coat === e.id) || (it.hat && P.look.hat === it.hat) || (it.mask && P.masked && P.mask === e.id);
+    const worn = (P.coat === e.id) || (it.hat && P.look.hat === it.hat) || (it.mask && P.masked && P.mask === e.id) || (it.wear && P.wear && P.wear[it.wear] === e.id);
     const EN = { hunger: Tr('Açlık'), thirst: Tr('Susuzluk'), health: Tr('Sağlık'), stamina: Tr('Dayanıklılık'), energy: Tr('Uyku'), deadeye: Tr('Odak'), warmth: Tr('Sıcaklık'), drunk: Tr('Sarhoşluk') };
     const fx = it.e ? Object.keys(it.e).filter(k => EN[k]).map(k => `${EN[k]} ${it.e[k] > 0 ? '+' : ''}${it.e[k]}`).join(' • ') : '';
     return { n: it.n, ic: Icons.item(e.id), am: it.c === 'clothing' ? (worn ? Tr('Giyili') : '') : `x${P.count(e.id)}`, d: fx || it.d || '', worn, raw: !!it.raw };
@@ -3173,10 +3173,11 @@ const UI = {
             }
           }
           if (S.sell && S.sell.length) {
-            items.push({ header: Tr('Eşyalar') });
+            items.push({ header: Tr('Eşyalar') }); let kind = '';
             for (const id of S.sell) {
               const it = ITEMS[id];
               if (!it) continue;
+              const kd = shopId === 'tailor' ? it.coat ? Tr('Üst Giysi') : it.hat ? Tr('Şapka') : it.mask ? Tr('Maske ve Atkı') : it.wear === 's' ? Tr('Gömlek') : it.wear === 'p' ? Tr('Pantolon ve Etek') : Tr('Boyun') : ''; if (kd && kd !== kind) { if (kind) items.push({ header: kd }); else items[items.length - 1] = { header: kd }; kind = kd; }
               if (id === 'treasure_map' && (G.treasure || P.has('treasure_map'))) continue;
               const pr = (id === 'treasure_map' ? 50 : it.p) * G.priceMul(true) * regional;
               const n = P.count(id), cap = P.cap(id), full = n >= cap, poor = !full && P.money < pr;
@@ -3215,7 +3216,7 @@ const UI = {
           for (const id of ids) {
             const it = ITEMS[id], pr = G.sellPrice(id, shopId), n = P.count(id);
             if (it.c !== cat) { cat = it.c; items.push({ header: this.itemCat(it) || Tr('Eşyalar') }); }
-            const worn = P.coat === id || (P.masked && P.mask === id);
+            const worn = this.isWorn(id);
             items.push({
               qe: ['sell', { id }], icon: Icons.item(id), label: it.n, ok: sell, right: this.shopRight(n, fmtMoney(pr)), disabled: worn, why: Tr('Üzerindeki giysiyi satamazsın.'),
               sideHtml: this.shopSide({
@@ -3403,16 +3404,16 @@ const UI = {
     const P = G.player;
     this.menu({
       title: Tr('At Satın Al'), cls: 'shop trade', side: (it) => it.sideHtml || '', wallet: true, okLabel: Tr('Satın Al'),
-      build: () => Object.keys(HORSE_BREEDS).filter(k => HORSE_BREEDS[k].p > 0).map(k => {
-        const B = HORSE_BREEDS[k], pr = B.p * G.priceMul(true), poor = P.money < pr;
+      build: () => G.horseStock(b).map(q => {   // bu haftanın atları (js/horses.js)
+        const k = q.k, B = HORSE_BREEDS[k], pr = B.p * G.priceMul(true), poor = P.money < pr;
         return {
-          icon: '🐴', label: B.n, ok: Tr('Satın Al'), right: this.shopRight(null, fmtMoney(pr), poor),
+          icon: `<i class="hdot" style="background:${q.look.col};box-shadow:inset 0 -6px 0 ${q.look.mane}"></i>`, label: `${B.n} · ${donN(q.look)}`, ok: Tr('Satın Al'), right: this.shopRight(null, q.sold ? Tr('Satıldı') : fmtMoney(pr), poor), disabled: q.sold, why: Tr('Bu hafta satıldı.'),
           sideHtml: this.shopSide({
-            pic: Icons.glyph('horse', '#d9c8a4', 'ic g big'), name: B.n,
-            stats: [[Tr('Hız'), Math.round(B.spd * 100), B.spd / 1.3], [Tr('Dayanıklılık'), B.sta, B.sta / 170], [Tr('Sağlık'), B.hp, B.hp / 190]],
-            rows: [[Tr('Fiyat'), fmtMoney(pr), poor ? 'no' : '']], note: poor ? Tr('Yeterli paran yok.') : '', bad: poor,
+            pic: Icons.glyph('horse', q.look.col, 'ic g big hpic'), name: `${q.name} · ${B.n}`,
+            stats: [[Tr('Hız'), Math.round(B.spd * 100), B.spd / 1.3], [Tr('Dayanıklılık'), B.sta, B.sta / 195], [Tr('Sağlık'), B.hp, B.hp / 210]],
+            rows: [[Tr('Fiyat'), fmtMoney(pr), poor ? 'no' : ''], [Tr('Don'), donN(q.look)]], note: poor ? Tr('Yeterli paran yok.') : '', bad: poor,
           }),
-          fn: () => { if (G.spend(pr)) { const sp = G.horseSpot(b), h = new Horse(sp.x, sp.y, k, { owner: 'player' }); h.ang = sp.ang; G.setHorse(h); this.toast(Tr('Yeni At'), Tr`${h.name} (${B.n}) artık senin.`, 'horse'); Audio_.neigh(); G.qEvent('horse', h); } },
+          fn: () => { if (G.spend(pr)) { const sp = G.horseSpot(b), h = new Horse(sp.x, sp.y, k, { owner: 'player', look: q.look, name: q.name }); h.ang = sp.ang; G.horseSold(q.id); G.setHorse(h); this.toast(Tr('Yeni At'), Tr`${h.name} (${B.n}) artık senin.`, 'horse'); Audio_.neigh(); G.qEvent('horse', h); } },
         };
       }),
     });
@@ -4330,7 +4331,7 @@ const UI = {
     return m;
   },
   showCreate(slot) {
-    const look = randomLook(chance(0.5) ? 'm' : 'f');
+    const look = randomLook(chance(0.5) ? 'm' : 'f', null, true);
     // şapka Kıyafet adımında seçilir: saç ve yüz seçilirken görünsün diye karakter şapkasız başlar
     look.coatLen = 0; look.hat = 'none';
     const rndName = (sex) => pick(NAMES[sex]) + ' ' + pick(NAMES.last);
@@ -4488,7 +4489,7 @@ const UI = {
         n.onmouseenter = () => m && m.setFocus(n, true);
       });
       const rnd = $('#cr-rand', el); if (rnd) rnd.onclick = () => {
-        const nl = randomLook(look.sex);
+        const nl = randomLook(look.sex, null, true);
         // Kıyafet adımından önce Rastgele şapka takmaz: seçili şapka (başta şapkasız) kalır
         if (tab < 2) { nl.hat = look.hat; nl.hatCol = look.hatCol; }
         Object.assign(look, nl, { coatLen: 0 }); if (!customName) prof.name = rndName(look.sex); build(); m.setFocus($('#cr-rand', el), true);

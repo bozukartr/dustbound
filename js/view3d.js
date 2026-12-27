@@ -242,11 +242,12 @@
     const fem = L.sex === 'f', hs = L.hairStyle | 0;
     return {
       portrait: true, smallFace: !(L.faceRig) && S.D > 0 && S.D < 5, faceRig: L.faceRig || null,
-      hatDrop: ['bowler', 'top', 'flat', 'cowboy', 'wide', 'straw', 'boss', 'fedora'].includes(L.hat) ? 0.57 : 0,
+      hatDrop: ['bowler', 'top', 'flat', 'cowboy', 'wide', 'straw', 'boss', 'fedora', 'sombrero', 'gambler', 'slouch', 'floral'].includes(L.hat) ? 0.57 : 0,
       eyes: L.eyes || '#3a2a1a', beardLen: Math.round((L.beardLen ?? 1) * 10) / 10, hairStyle: hs, age: Math.floor(age),
       skin: L.skin || '#e0b48c', hair: L.hairNow || L.hair || '#3a2618', hat: L.hat || 'none', hatCol: hatCol(L), coat: L.coat || '#5a4a3a', coatLen: L.coatLen || 0,
       outfit: L.outfit || 'jacket', shirt: L.shirt || '#d8cdb4', pants: L.pants || '#3a3024', beard: L.beard | 0, mask: L.mask || null, fem,
       longHair: fem ? [0, 1, 4, 5, 7].includes(hs) : [1, 4, 7].includes(hs), bun: fem && (hs === 2 || hs === 6),
+      sp: L.sp || 0, cp: L.cp || 0, pp: L.pp || 0, susp: L.susp || 0, vestC: L.vestC || 0, vestP: L.vestP || 0, tie: L.tie || 0, tieC: L.tieC || 0, tieP: L.tieP || 0, skirt: L.skirt || 0, apron: L.apron || 0, chaps: L.chaps || 0, glove: L.glove || 0, boot: L.boot || 0, badge: L.badge || 0, maskV: L.mask ? L.maskV || (L.mask === 'sack' ? 9 : 0) : 0,
       kid: L.kid || 0, wrap: L.wrap || 0, stripes: L.stripes ? 1 : 0, pick: st.hold === 'pick',
       gun: !!st.hasGun, backGun: !!st.backGun, rod: st.hold === 'rod', broom: st.hold === 'broom', paper: st.hold === 'paper', pail: st.hold === 'pail' ? (st.pail === 2 ? 2 : 1) : 0,
     };
@@ -294,10 +295,12 @@
   /* sinematik (js/film.js): oyuncunun ve atın ağı film başlamadan kurulur, sahnede belirince takılma olmaz */
   function warmActor(e) { S.hi = true; try { warmActor0(e); } finally { S.hi = false; } }
   function warmActor0(e) {
-    if (e.kind === 'npc') { const L = humanLook(e.look, {}, e.age); meshFor(liveKey(null, L), () => buildHuman(L, true)); if (e.mounted) warmHorse(e.mounted, true, false); }
+    if (e.kind === 'npc') { const L = humanLook(e.look, {}, e.age), mk = e.asP ? maskAsP(G.player, L) : L.mask ? { kind: L.mask } : null; if (mk) { L.cloth = true; if (mk.kind === 'sack') L.hood = true; } meshFor(liveKey(null, L), () => buildHuman(L, true)); if (e.mounted) warmHorse(e.mounted, true, false); }
     else if (e.kind === 'horse') warmHorse(e.look, !!e.saddle, false);
   }
-  function warmHorse(L, saddle, bags) { const HL = { col: L.col || '#7a5434', mane: L.mane || '#1a1410', blaze: !!L.blaze, saddle, bags, blanket: L.blanket || L.rug || '#8a2a20' }; meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL)); }
+  /* atın ağını belirleyen görünüş (js/horses.js) */
+  const horseHL = (L, saddle, bags) => ({ col: L.col || '#7a5434', mane: L.mane || '#1a1410', blaze: !!L.blaze, saddle, bags, blanket: saddle ? L.blanket || L.rug || '#8a2a20' : 0, bp: saddle ? L.bp || 0 : 0, don: L.don ? 1 : 0, pts: L.pts || 0, pat: L.pat || 0, ps: L.ps || 0, pk: L.pk || 0, face: L.face || 0, sock: L.sock || 0, sockH: L.sockH || 0, feather: L.feather || 0, maneS: L.maneS || 0, gw: L.gw || 1, ear: L.ear || 1 });
+  function warmHorse(L, saddle, bags) { const HL = horseHL(L, saddle, bags); meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL)); }
   function sweepMeshes() {
     if (S.frames % 600 !== 0) return;
     for (const [k, m] of S.meshes) if (S.frames - m.used > 1800) { m.dispose(); S.meshes.delete(k); S.skels.delete(k); }
@@ -1566,7 +1569,7 @@
             const F = B.subarray(48, 64), y = MA.kind === 'sack' ? 17.6 + (1 - MA.up) * 6.5 : 17.6 + 4.0 * MA.up, x = MA.kind === 'sack' ? 1.6 : 2.0 + 0.9 * Math.sin(Math.PI * MA.up), z = MA.kind === 'sack' ? 2.9 : 1.9;
             D3.contactHands(pose, B, F, MA.w, null, { left: [x, y, -z], right: [x, y, z] }); skelPose(LIVE_SK, pose, root, B);
           }
-          if (!Phys.cloth(c.e, MA.kind, MA.up, B, out)) L.cloth = false;
+          if (!Phys.cloth(c.e, MA.kind, MA.up, B, out, c.e === P || c.e.asP ? maskV(P.masked ? P.mask : P.lastMask) : L.maskV)) L.cloth = false;
         }
         if (c.e === P && !lie) handOf(P, B, sc, g);
         if (hauling(digs)) { const G2 = haulGrip(digs, sc, scl); if (G2.w > 0) { D3.contactHands(pose, B, M4.ident(), G2.w, null, G2); skelPose(LIVE_SK, pose, root, B); } }
@@ -1600,8 +1603,8 @@
         }
       } else if (c.k === 'horse') {
         const st = c.st, L = c.look || {};
-        const HL = { col: L.col || '#7a5434', mane: L.mane || '#1a1410', blaze: !!L.blaze, saddle: !!st.saddle, bags: !!st.bags, blanket: L.blanket || L.rug || '#8a2a20' };
-        const hs = st.dead && c.e && c.e.rot && c.e !== g.horse ? g.rotStage(c.e) : 0; if (hs) { HL.col = D3.rotHide(HL.col, Math.min(2, hs)); if (hs >= 2) HL.bags = false; }
+        const HL = horseHL(L, !!st.saddle, !!st.bags);
+        const hs = st.dead && c.e && c.e.rot && c.e !== g.horse ? g.rotStage(c.e) : 0; if (hs) { HL.col = D3.rotHide(HL.col, Math.min(2, hs)); if (hs >= 2) { HL.bags = false; HL.pat = 0; } }
         const mesh = hs >= 3 ? meshFor('bones|horse|' + hs + L.col, () => D3.carcassBones(ANIMALS.whorse, 'whorse', true, hs, HORSE_SK, L.col || '#7a5434')) : meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL), !!c.e && c.e !== P.riding && c.e !== g.horse);
         if (!mesh) { skipH.add(c.e); continue; }
         const ph = ((c.e && c.e.id) || 0) * 2.3;
@@ -1643,7 +1646,7 @@
         if (d.shape === 'horse') {
           // yabani at: at modeli, eyersiz
           const hs = a.dead && a.rot ? g.rotStage(a) : 0, hc = a.skinned ? '#9a3a2a' : a.look?.col || d.col;
-          const HL = { col: hs ? D3.rotHide(hc, Math.min(2, hs)) : hc, mane: d.col2 || '#2a1c14', blaze: false, saddle: false, bags: false, blanket: '#8a2a20' };
+          const HL = horseHL(a.skinned || hs > 1 ? { col: hc, mane: d.col2 || '#2a1c14' } : Object.assign({ mane: d.col2 || '#2a1c14' }, a.look, { col: hc }), false, false); if (hs) HL.col = D3.rotHide(hc, Math.min(2, hs));
           const mesh = hs >= 3 ? meshFor('bones|horse|' + hs + hc, () => D3.carcassBones(d, a.type, true, hs, HORSE_SK, hc)) : meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL), true);
           if (!mesh) continue;
           const tip = Phys.topple(a, true), ta = tip ? tip.a : Math.PI / 2, tk = Math.sin(ta);

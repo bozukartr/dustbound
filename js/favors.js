@@ -97,7 +97,7 @@ const FavorSystems = {
     if (!h) {
       let p = c.st ? this.horseNear(P) || [P.x, P.y + 20, 0] : dist2(P.x, P.y, c.x, c.y) < 1000 * 1000 ? [c.x, c.y, hash2(c.x, c.y, 3) * TAU] : null; if (!p) return null;
       const R = new RNG(this.personalSeed('at:' + c.nm + c.id)), B = HORSE_BREEDS[c.breed], col = R.pick(B.cols);
-      h = this._favH = new Horse(p[0], p[1], c.breed, { owner: 'npc', name: c.nm, look: { col, mane: shadeHex(col, -0.45), blaze: R.chance(0.4), blanket: R.pick(['#8a2a20', '#2a4a6a', '#4a6a3a', '#6a4a2a']) } });
+      h = this._favH = new Horse(p[0], p[1], c.breed, { owner: 'npc', name: c.nm, look: horseCoat(c.breed, R.next()) });
       h.ang = p[2]; h.fav = 1; this.addEnt(h);
     }
     return h;

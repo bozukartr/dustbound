@@ -129,7 +129,7 @@ const CrimeSystems = {
     const lk = randomLook(), n = new NPC(s.x, s.y, 'town', { look: lk, money: rnd(1, 6) }); n.town = t.id; n.keepTown = true; n.home = { x: s.x, y: s.y, r: 130 }; n.ncTmp = 1; this.addEnt(n); return n;
   },
   ncGo(C, st) { C.st = st; C.tm = 0; const e = C.e; e.nav = null; e.navFb = null; e.act3 = null; e.gAim = false; e.mv = 0; },
-  ncMask(C, on) { const e = C.e; if (on === !!C.mask) return; C.mask = on; e.look = on ? Object.assign({}, C.look, { mask: 'bandana' }) : C.look; e.name = on ? Tr('Maskeli Kişi') : C.nm; },
+  ncMask(C, on) { const e = C.e; if (on === !!C.mask) return; C.mask = on; e.look = on ? Object.assign({}, C.look, crimeMask(C.look)) : C.look; e.name = on ? Tr('Maskeli Kişi') : C.nm; },
 
   /* saniyede bir: gözler, süre, sahneden kopan oyuncu */
   ncScene() {
@@ -272,7 +272,7 @@ const CrimeSystems = {
       case 'swipe': { const h = C.h; if (!h || h.remove || h.rider) { this.ncGo(C, 'flee'); return true; } const r = go(h.x + 12, h.y + 8, NC.RUN + 2, 10, h); if (r === 'arrived' || dist2(e.x, e.y, h.x, h.y) < 20 * 20) this.ncGo(C, 'mount'); else if (r === 'fail' || C.tm > 9) { C.h = null; this.ncGo(C, 'flee'); } return true; }
       case 'mount': {
         const h = C.h; if (!h || h.remove || h.rider) { this.ncEnd(C, 'off'); return true; } e.anim = null;
-        const sx = e.x, sy = e.y; h.remove = true; e.mounted = { col: (h.look && h.look.col) || '#7a5434', mane: (h.look && h.look.mane) || '#1a1410', blanket: '#5a4a3a' }; e.x = h.x; e.y = h.y; e.ang = e.hAng = h.ang; C.did = 1;
+        const sx = e.x, sy = e.y; h.remove = true; e.mounted = Object.assign({ col: '#7a5434', mane: '#1a1410', blanket: '#5a4a3a' }, h.look); e.x = h.x; e.y = h.y; e.ang = e.hAng = h.ang; C.did = 1;
         Juice.hop(e, true, { sx, sy, hx: h.x, hy: h.y, ha: h.ang }); if (chance(0.7)) Audio_.neigh(e.x, e.y); this.ncGo(C, 'ride'); this.ncOwner(C); return true;
       }
       case 'ride': {

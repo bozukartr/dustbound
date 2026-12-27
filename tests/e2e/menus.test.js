@@ -348,7 +348,7 @@ module.exports = {
     await t.step('İngilizcede düğmeler çevrilir (Close / Back); dar pencerede ✕ panelin içinde, ekranın dışına taşmaz', async () => {
       const r = await p.evaluate(() => {
         UI.closeAll(); const l0 = I18N.lang; I18N.setLang('en');
-        const b = BT('general'); TH.inside(b); UI.openBuilding(b);
+        const b = BT('gunsmith'); /* genel mağaza önceki adımda senin oldu: menüsü başka */ TH.inside(b); UI.openBuilding(b);
         const root = TXT(UI.top().el.querySelector('.pf-back > span:last-child')), title = UI.top().el.querySelector('.p-close').title;
         TH.clickItem(/Shop/);
         const out = { root, title, back: TXT(UI.top().el.querySelector('.pf-back > span:last-child')), cap: [...UI.top().el.querySelectorAll('.p-cap > span')].map(TXT), depth: UI.stack.length };

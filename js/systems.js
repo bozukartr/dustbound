@@ -198,6 +198,7 @@ const GameSystems = {
     const amb = this.ambientTemp(P.x, P.y);
     let felt = amb;
     if (P.coat) felt += ITEMS[P.coat].coat.warm;
+    if (P.masked && ITEMS[P.mask].warm) felt += ITEMS[P.mask].warm;   // yün atkı, çöl atkısı
     if (P.coolT > 0 && amb > 20) felt -= 7;   // sarsaparilla: sıcakta serinletir
     // ateş (checkFire: yakınlığa göre) ve sıcak yemek ısıtır ama yalnızca rahat bir sıcaklığa dek: ateş başında sıcaktan bunalınmaz
     const warm = (this.fireHeat || 0) + (P.warmBuff > 0 ? 8 : 0);
@@ -398,6 +399,8 @@ const GameSystems = {
       else { P.coat = id; UI.feed(`${it.n} giyildi`); }
     } else if (it.mask) {
       this.toggleMask(id);
+    } else if (it.wear) {
+      this.wearItem(id);
     } else if (it.hat) {
       P.look.hat = P.look.hat === it.hat ? 'none' : it.hat;
       UI.feed(P.look.hat === 'none' ? Tr('Şapka çıkarıldı') : Tr`${it.n} takıldı`);
@@ -747,7 +750,7 @@ const GameSystems = {
       this.qEvent('mask', false);
       return;
     }
-    id = id || (P.lastMask && P.has(P.lastMask) ? P.lastMask : ['mask_bandana', 'mask_sack'].find(k => P.has(k)));
+    id = id || (P.lastMask && P.has(P.lastMask) ? P.lastMask : Object.keys(P.inv).find(k => ITEMS[k] && ITEMS[k].mask && P.has(k)));
     if (!id) P.maskAt = undefined;
     if (!id) { UI.feed(Tr('Maskenin yok. Bandana genel mağazada satılır.'), 'warn'); Audio_.ui('error'); return; }
     const was = P.masked;
@@ -2132,7 +2135,7 @@ const GameSystems = {
     }
     // bağlı atlar
     if (t.hitch && !t.ghost) for (const h of t.hitch) if (chance(0.6)) {   // hayalet kasabada bağlı at yok
-      const horse = new Horse(h.x, h.y + 10, pick(['morgan', 'tennessee', 'mustang', 'nag']), { owner: 'npc' });
+      const horse = new Horse(h.x, h.y + 10, pick(['morgan', 'tennessee', 'mustang', 'nag', 'mule', 'quarter', 'paint', 'saddler']), { owner: 'npc' });
       horse.ang = Math.PI / 2; horse.hitch = true; horse.town = t.id; this.addEnt(horse);
     }
     for (let i = 0; i < 3; i++) {
@@ -2230,7 +2233,7 @@ const GameSystems = {
       if (k === 0) { e.leader = true; e.shop = c.shop; e.name = e.name + (c.kind === 'traders' ? Tr(' (Tüccar)') : c.kind === 'prospectors' ? Tr(' (Arayıcı)') : c.kind === 'trappers' ? Tr(' (Kürkçü)') : Tr(' (Kâhya)')); }
     }
     // atlar ve sığırlar
-    for (let k = 0; k < 2; k++) { const h = add(new Horse(c.wagon.x + (k ? 14 : -14), c.wagon.y + 18, R.pick(['mustang', 'nag', 'morgan']), { owner: 'npc' })); h.hitch = true; h.ang = Math.PI / 2; }
+    for (let k = 0; k < 2; k++) { const h = add(new Horse(c.wagon.x + (k ? 14 : -14), c.wagon.y + 18, R.pick(['mule', 'nag', 'morgan', 'criollo', 'belgian']), { owner: 'npc' })); h.hitch = true; h.ang = Math.PI / 2; }
     if (c.kind === 'drovers') for (let k = 0; k < 6; k++) { const a = new Animal(c.x + R.range(-120, 120), c.y + R.range(70, 140), 'cow'); a.home = { x: c.x, y: c.y + 100, r: 90 }; add(a); }
     c.routineT = 0;
     this.nomadRoutine(c, true);
@@ -2333,10 +2336,10 @@ const GameSystems = {
           const role = b.type === 'sheriff' ? 'law' : 'clerk', own = kr && keeperIn;
           const staff = b.type === 'sheriff' ? this.identity(this.sheriffId(t)) : own ? kr : mg;
           const n = new NPC(b.staff.x, b.staff.y, role, { state: 'static', home: { x: b.staff.x, y: b.staff.y, r: 6 }, money: rnd(1, 4), look: staff?.look, name: staff?.name });
-          n.ang = Math.PI / 2; n.town = t.id; n.work = b.id; n.keepTown = true;
+          n.ang = Math.PI / 2; n.town = t.id; n.work = b.id; n.keepTown = true; if (!own) n.look = role === 'law' ? dressRole(Object.assign({}, n.look), 'law') : dressOcc(Object.assign({}, n.look), 'keeper', b.type);   // işine göre giyim
           if (own) { n.res = kr; n.staffOf = b; kr.ent = n; kr.inside = null; }
           else if (shift) n.nightClerk = true;
-          if (b.type === 'church') { n.look = Object.assign({}, n.look, { coat: '#1a1a1e', hat: 'none', shirt: '#f0ece0' }); n.name = Tr('Peder ') + n.name.split(' ')[1]; }
+          if (b.type === 'church') { n.look = wearSet(Object.assign({}, n.look), SHOP_WEAR.church, n.look.sex === 'f'); n.name = Tr('Peder ') + n.name.split(' ')[1]; }
           this.taleStaff(n, b);   // hikâyenin insanı mı (js/tale.js)
           this.addEnt(n); b.staffNpc = n;
         } else if (!open && alive(b.staffNpc) && this.insideB !== b) {
@@ -2423,11 +2426,11 @@ const GameSystems = {
       ev.wagon = { x: x + 14, y: y - 4 };
       setTimeout(() => n.say(Tr('Hey dostum! Arabamın tekerleği kırıldı, bir el atar mısın?')), 400);
     } else if (type === 'peddler') {
-      const n = new NPC(x, y, 'stranger', { state: 'static', event: ev, look: Object.assign(randomLook('m'), { hat: 'bowler', coat: '#4a2a3a' }) });
+      const n = new NPC(x, y, 'stranger', { state: 'static', event: ev, look: wearSet(randomLook('m'), { outfit: 'frock', coat: '#4a2a3a', vestC: '#7a6238', vestP: 7, tie: 2, tieC: '#24344e', hat: 'bowler' }) });
       n.eventType = 'peddler'; this.addEnt(n);
       setTimeout(() => n.say(Tr('Tonikler, iksirler, mücevherler! Gel bak, yabancı!')), 400);
     } else if (type === 'duel') {
-      const n = new NPC(x, y, 'stranger', { state: 'static', event: ev, weapon: 'cattleman', money: rnd(5, 25), look: Object.assign(randomLook('m'), { hat: 'cowboy', coat: '#2a2622', coatLen: 1 }) });
+      const n = new NPC(x, y, 'stranger', { state: 'static', event: ev, weapon: 'cattleman', money: rnd(5, 25), look: wearSet(randomLook('m'), { outfit: 'frock', coat: '#2a2622', vestC: pick(WARD.vests), tie: 1, tieC: '#1d181a', hat: pick(['cowboy', 'gambler', 'boss']) }) });
       n.eventType = 'duel'; this.addEnt(n);
       setTimeout(() => n.say(Tr('Hey sen! Bu topraklara ikimiz fazlayız. Düello mu, yoksa korkak mısın?')), 400);
     } else if (type === 'wolves') {
@@ -3069,6 +3072,7 @@ const GameSystems = {
     if (e.weapon) { const W = WEAPONS[e.weapon]; if (W.ammo) { const n = rndi(3, 8); P.ammo[W.ammo] = Math.min(AMMO[W.ammo].max, P.ammo[W.ammo] + n); UI.feed(`+${n} ${AMMO[W.ammo].n}`); } }
     if (chance(0.4)) P.addItem(pick(['jerky', 'bread', 'beans', 'tobacco', 'whiskey', 'cigarette', 'bandage', 'matches']));
     if (chance(0.1)) P.addItem(pick(['pocket_watch', 'gold_ring', 'necklace', 'cig_card']));
+    const mk = e.look && e.look.mask && chance(0.5) && Object.keys(ITEMS).find(k => ITEMS[k].mask === e.look.mask && maskV(k) === (e.look.maskV | 0)); if (mk && !P.has(mk)) P.addItem(mk);   // yüzündeki bez
     if (e.role === 'target' && chance(0.5)) P.addItem('treasure_map') && this.makeTreasure();
     if (innocent) this.crime('looting', e.x, e.y, e);
     Audio_.ui('pick');
@@ -3156,7 +3160,7 @@ const GameSystems = {
     const P = this.player;
     if (P.rope === a) P.rope = null;
     if (chance(0.65 + this.skill('riding') * 0.04 + (lassoed ? 0.25 : 0))) {
-      const h = new Horse(a.x, a.y, 'mustang', { look: { col: a.look.col, mane: shadeHex(a.look.col, -0.5), blaze: chance(0.3), blanket: '#6a4a2a' } });
+      const h = new Horse(a.x, a.y, 'mustang', { look: a.look.don ? Object.assign({}, a.look) : { col: a.look.col, mane: shadeHex(a.look.col, -0.5), blaze: chance(0.3), blanket: '#6a4a2a' } });
       h.ang = a.ang;
       a.remove = true;
       this.setHorse(h);

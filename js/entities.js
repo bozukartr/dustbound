@@ -4,18 +4,19 @@
    mermiler, parçacıklar
    ========================================================== */
 
-function randomLook(sex, R) {
+/* plain: kesim ve desen eklenmez (oyuncunun kendisi: giysisini dükkândan alır) */
+function randomLook(sex, R, plain) {
   const r = R || { pick, chance, next: Math.random };
   const p = a => (R ? R.pick(a) : pick(a));
   sex = sex || (Math.random() < 0.55 ? 'm' : 'f');
   const E = lookEra(typeof G !== 'undefined' && G.year > 0 ? G.year : START_YEAR);   // o yılın modası (data.js LOOK_ERAS)
-  return {
+  return (plain ? (l) => l : dressLook)({
     sex,
     skin: p(LOOKS.skin), hair: p(LOOKS.hair), hairStyle: sex === 'f' ? p([1, 2, 4, 0, 3, 5, 6, 7, 8, 9, 2, 1]) : p([0, 0, 3, 4, 1, 5, 6, 7, 2, 8, 9, 0]),
     beard: sex === 'm' ? p([0, 1, 2, 3, 4, 0, 5, 6, 7, 8, 0, 3]) : 0, beardLen: 0.6,
     hat: p(sex === 'f' ? E.hatF : E.hatM),
     hatCol: p(LOOKS.hatCol), coat: p(E.coat), shirt: p(E.shirt), pants: p(E.pants), eyes: p(LOOKS.eyes), coatLen: Math.random() < E.long ? 0.7 : 0,
-  };
+  }, typeof G !== 'undefined' && G.year > 0 ? G.year : START_YEAR);   // kesim, desen, boyun: js/wardrobe.js
 }
 function randomName(sex) { return pick(NAMES[sex]) + ' ' + pick(NAMES.last); }
 
@@ -297,8 +298,7 @@ class Horse extends Ent {
     const B = HORSE_BREEDS[breed];
     this.def = B;
     this.name = opts.name || pick(HORSE_NAMES);
-    this.look = opts.look || { col: pick(B.cols), mane: '#1a1410', blaze: Math.random() < 0.3, blanket: pick(['#8a2a20', '#2a4a6a', '#4a6a3a', '#6a4a2a']) };
-    if (!opts.look) this.look.mane = shadeHex(this.look.col, -0.45);
+    this.look = opts.look || horseCoat(breed);   // don, akıtma, seki (js/horses.js)
     this.maxHp = B.hp; this.hp = opts.hp || B.hp;
     this.maxSta = B.sta; this.sta = this.maxSta;
     this.owner = opts.owner || null;
@@ -540,7 +540,7 @@ class Player extends Ent {
     this.r = 3.6;
     this.vx = 0; this.vy = 0;   // yaya hız vektörü (yumuşak ivmelenme)
     this.name = profile.name;
-    this.look = profile.look;
+    this.look = plainLook(profile.look);
     this.sex = profile.look.sex;
     this.inv = {};
     this.weapons = new Set(['fists']);
@@ -559,7 +559,7 @@ class Player extends Ent {
     this.poisonBy = null;   // zehirleyen hayvan türü (ölüm ekranı için)
     this.immuneT = 0; this.painT = 0; this.limberT = 0; this.coolT = 0;   // ilaçların süreli etkileri (oyun dakikası)
     this.canteen = 6;
-    this.coat = null;
+    this.coat = null; this.wear = {};   // wear: alınmış gömlek, pantolon ya da etek, boyun (js/wardrobe.js)
     this.mask = null;
     this.lantern = false;
     this.crouch = false;
@@ -1561,12 +1561,12 @@ class Player extends Ent {
     const age = G.age;
     const L = this.look;
     if (G.jail && G.jail.me && G.jail.me.pl === 'prison') return G.inmateLook(L);   // çizgili mahkûm giysisi (js/prison.js)
-    const mask = this.masked ? ITEMS[this.mask].mask : null;
-    if (!this._lk || this._lkAge !== age || this._lkCoat !== this.coat || this._lkHat !== L.hat || this._lkMask !== mask) {
+    const mask = this.masked ? ITEMS[this.mask].mask : null, wk = G.wearKey(this) + '|' + (mask ? this.mask : '');
+    if (!this._lk || this._lkAge !== age || this._lkCoat !== this.coat || this._lkHat !== L.hat || this._lkMask !== wk) {
       const grey = clamp((age - 42) / 30, 0, 1);
       const coat = this.coat ? ITEMS[this.coat].coat : null;
-      this._lk = Object.assign({}, L, { hairNow: grey > 0 ? mixHex(L.hair, '#d8d4cc', grey) : L.hair, coat: coat && coat.col ? coat.col : L.coat, coatLen: coat ? coat.len : 0, outfit: coat?.style || 'jacket', mask });
-      this._lkAge = age; this._lkCoat = this.coat; this._lkHat = L.hat; this._lkMask = mask; this._lkP = null;
+      this._lk = Object.assign({}, L, { hairNow: grey > 0 ? mixHex(L.hair, '#d8d4cc', grey) : L.hair, coat: coat && coat.col ? coat.col : L.coat, coatLen: coat ? coat.len : 0, outfit: coat?.style || 'jacket', mask, maskV: mask ? maskV(this.mask) : 0, cp: coat?.cp || 0, vestC: coat?.vestC || 0, vestP: coat?.vestP || 0 }, G.wearLook(this, L));
+      this._lkAge = age; this._lkCoat = this.coat; this._lkHat = L.hat; this._lkMask = wk; this._lkP = null;
     }
     // küvette (js/hotel.js): şapkasız, ceketsiz
     if (this.sitAt && this.sitAt.ev && this.sitAt.ev.bath) return this._lkB && this._lkB._of === this._lk ? this._lkB : (this._lkB = Object.assign({}, this._lk, { hat: 'none', coat: this._lk.skin, coatLen: 0, outfit: 'linen', shirt: this._lk.skin, mask: null, _of: this._lk }));
@@ -1594,7 +1594,7 @@ class Animal extends Ent {
     this.atkCd = 0;
     this.deadT = 0;
     this.skinned = false;
-    if (this.def.shape === 'horse') this.look = { col: pick(HORSE_BREEDS.mustang.cols) };
+    if (this.def.shape === 'horse') this.look = horseCoat('mustang');
   }
   /* Kementte ya da bağlı: kaçamaz, saldıramaz */
   get bound() { return this.state === 'lassoed' || this.state === 'tied'; }
@@ -1792,7 +1792,7 @@ class NPC extends Ent {
     super(x, y);
     this.kind = 'npc';
     this.role = role;
-    this.look = opts.look || randomLook(opts.sex);
+    this.look = opts.look || dressRole(randomLook(opts.sex), role);
     this.sex = this.look.sex;
     this.name = opts.name || randomName(this.sex);
     this.r = 3.6;
@@ -1807,7 +1807,7 @@ class NPC extends Ent {
     this.strafe = 1; this.strafeT = 0;
     this.money = opts.money !== undefined ? opts.money : rnd(0.05, 1.5);   // 1890'da cepteki para: birkaç kuruş ile bir iki dolar
     this.looted = false;
-    this.mounted = opts.mounted ? { col: pick(HORSE_BREEDS.mustang.cols), mane: '#1a1410', blanket: '#5a4a3a' } : null;
+    this.mounted = opts.mounted ? horseCoat(MOUNT_BREEDS[Math.floor(Math.random() * MOUNT_BREEDS.length)]) : null;
     this.path = opts.path || null; this.pi = opts.pi || 0; this.pdir = opts.pdir || 1;
     this.event = opts.event || null;
     this.panic = 0;
@@ -2528,7 +2528,7 @@ class Prop extends Ent {
       // devrilmiş yük arabası (js/roadevents.js): gövde yan yatmış, yukarıda kalan iki tekerleğin yüzü gökyüzüne bakar,
       // çeki oku yerde; koşumlu iki at önünde bekler (3B'de at modelleri yakalanır, gövde 3B model)
       const c = Math.cos(this.ang), s = Math.sin(this.ang), hd = WAGON_OFF + WAGON_HITCH, hx = x + c * hd, hy = y + s * hd;
-      for (const k of [-1, 1]) Spr.horse(ctx, hx - s * k * WAGON_TEAM, hy + c * k * WAGON_TEAM, this.ang, { col: this.hc ? this.hc[k < 0 ? 0 : 1] : '#6a4a2e', mane: '#1a1410' }, { phase: k, mv: 0 });
+      for (const k of [-1, 1]) Spr.horse(ctx, hx - s * k * WAGON_TEAM, hy + c * k * WAGON_TEAM, this.ang, G.teamLook(this, k < 0 ? 0 : 1), { phase: k, mv: 0 });
       ctx.save(); ctx.translate(x, y); ctx.rotate(this.ang); ctx.scale(WAGON_K, WAGON_K);
       Spr.shadow(ctx, 0.5, 2.2, 12.5, 5, 0.3);
       const b = this.col, sd = this.side || 1;

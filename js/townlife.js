@@ -812,7 +812,7 @@ class Wagon extends Ent {
     }
     ctx.restore();
     // atlar önde, yan yana
-    if (this.hc) for (const k of [-1, 1]) Spr.horse(ctx, this.x - s * k * WAGON_TEAM, this.y + c * k * WAGON_TEAM, this.ang, { col: this.hc[k < 0 ? 0 : 1], mane: '#1a1410' }, { phase: this.phase + (k > 0 ? 1.5 : 0), mv: this.mv });
+    if (this.hc) for (const k of [-1, 1]) Spr.horse(ctx, this.x - s * k * WAGON_TEAM, this.y + c * k * WAGON_TEAM, this.ang, G.teamLook(this, k < 0 ? 0 : 1), { phase: this.phase + (k > 0 ? 1.5 : 0), mv: this.mv });
     // sürücü önde oturur (oyuncu sürüyorsa oyuncu)
     const st = this.seat, P = G.player;
     if (this.rider === P && !P.mountAnim) { Spr.human(ctx, st.x, st.y, P.aiming || P.rsAim ? P.ang : this.bang, P.lookNow(), { riding: true, aim: P.aiming, wk: P.aimKind(), draw: P.draw_ }); if (P.aiming) Juice.throwOver(ctx, st.x, st.y, P.ang, P.aimKind(), P.swing, P.lookNow().skin); }
@@ -961,7 +961,7 @@ const TownLifeSystems = {
     const houses = orig.filter(b => b.type === 'house');
     const hotel = t.buildings.find(b => b.type === 'hotel');
     const has = (ty) => t.buildings.find(b => b.type === ty);
-    const list = [];
+    const list = [], heat = this.world.climateAt(t.cx, t.cy);
     let R = R0;
     const mk = (occ, extra = {}, id) => {
       const o = OCCS[occ];
@@ -970,7 +970,7 @@ const TownLifeSystems = {
       if (occ === 'elder') { look.hair = '#c8c4bc'; look.beardLen = 0.9; }
       if (o.kid) { look.hat = R.pick(['none', 'none', 'flat']); look.beard = 0; }
       if (occ === 'miner') { look.coat = '#4a4038'; look.hat = 'flat'; }
-      const home = houses.length ? houses[list.length % houses.length] : hotel || t.buildings[0];
+      const home = houses.length ? houses[list.length % houses.length] : hotel || t.buildings[0]; dressOcc(look, occ, extra.work && extra.work.type, heat);
       const r = { id: id || t.id + ':' + list.length, t, occ, sex, look, name: R.pick(NAMES[sex]) + ' ' + R.pick(NAMES.last), home, jit: R.range(-0.6, 0.6), soc: R.next(), ent: null, inside: null, until: 0, errands: null, ei: 0 };
       Object.assign(r, extra);
       list.push(r);
@@ -997,7 +997,7 @@ const TownLifeSystems = {
         const o = this.kin.p[r.id], id = r.id + 'n', Q = this.kin.od && this.kin.od.includes(r.id) ? R : new RNG(this.personalSeed(id));   // od: eski kayıttaki yeni gelenler aynı kişi kalır
         const nr = { ...r, id, sd: undefined, look: randomLook(r.sex === 'f' ? 'f' : 'm', Q), name: Q.pick(NAMES[r.sex]) + ' ' + Q.pick(NAMES.last), ent: null };
         if (o && o.o) { nr.occ = o.o; nr.work = o.w !== undefined ? this.bByKey(o.w) : undefined; if (!nr.work && (nr.occ === 'keeper' || nr.occ === 'employee')) nr.occ = 'laborer'; }
-        this.kinSingle(nr, mem[r.id].dead + 3);
+        dressOcc(nr.look, nr.occ, nr.work && nr.work.type, heat); this.kinSingle(nr, mem[r.id].dead + 3);
         list[i] = nr; r = nr;
       }
     }

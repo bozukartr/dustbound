@@ -121,7 +121,7 @@ const FirmSystems = {
       const q = z.at ? [z.at[0] + dx * 0.6, z.at[1]] : z.party ? this.frontAt(b, dx < 0 ? dx - 12 : dx + 14, (z.z || 40) - 18) : [D.x + dx, D.y + dy]; let x = q[0], y = q[1], ok = false;
       for (let i = 0; i < 6 && !ok; i++) { ok = !W.blocked(x, y, 5) && !W.buildingAtPx(x, y); if (!ok) { y += 5; } }
       if (!ok) continue;
-      const n = new NPC(x, y, 'town', { look: Object.assign(randomLook('m'), { hat: 'flat', hatCol: '#7a221c', coat: '#8a2a22' }), money: rnd(0.1, 0.6), state: 'static', home: { x, y, r: 4 } });
+      const n = new NPC(x, y, 'town', { look: wearSet(randomLook('m'), { outfit: 'cavalry', hat: 'flat', hatCol: '#7a221c', coat: '#8a2a22', sp: 0 }), money: rnd(0.1, 0.6), state: 'static', home: { x, y, r: 4 } });
       n.ang = Math.PI / 2; n.town = z.town; n.keepTown = true; n.work = b.id; n.band = k; n.smk = false;
       this.addEnt(n); B.L.push(n); this.setAnim(n, k);
     }
