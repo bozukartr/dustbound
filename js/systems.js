@@ -2577,7 +2577,7 @@ const GameSystems = {
       ck = boat;
       add(boat.x,boat.y,Tr('Kürekli Kayık'),[{ n:Tr('Kayığa Bin'), fn:()=>{
         if (boat !== this.skiff || dist2(P.x,P.y,boat.x,boat.y)>38*38 || !Harbor.fits(W,boat.x,boat.y,boat.ang)) return;
-        boat.aboard = true; Harbor.movePlayer(boat,boat.ang);
+        boat.aboard = true; Harbor.movePlayer(boat,boat.ang,true);
       } }],45);
       ck = null;
     }

@@ -433,9 +433,15 @@ const Juice = {
      Sağ el aşağıdan ağza gelir, elinde ne varsa görünür: ekmek, şişe, matara, tas, sigara, hap. Yürürken de olur (sol kol
      sallanır, atlıyken dizginde kalır); nişan alınca, ateş edince ya da doldururken yarıda kalır. Avuçla su (scoop) ve
      sargı (bandage) gibi elleri meşgul edenlerde durulur. */
-  ACT_T: { eat: 2.05, drink: 1.68, canteen: 1.86, cup: 1.6, smoke: 2.22, rinse: 2.1, subdue: .84, pill: 0.6, salts: 0.8, bandage: 1.3, rub: 1.2, scoop: 1.92 },
+  ACT_T: { eat: 2.05, drink: 1.68, canteen: 1.86, cup: 1.6, smoke: 2.22, rinse: 2.1, subdue: .84, pill: 0.6, salts: 0.8, bandage: 2.1, rub: 1.8, scoop: 1.92 },
   act(P, k, col) {
     P.act = { k, t: 0, dur: this.ACT_T[k] || 1, col: col || null, q: 0, puff: false };
+  },
+  /* oyuncu bir yere geçiyor (kayığa, kıyıya, ateşin başına): konumu hemen oradadır, görüntüsü oraya adım atar ya da yürür
+     (js/view3d.js). k: 'boat' büyük adım, 'walk' yürüyüş; kısa mesafede gerekmez */
+  stepFrom(P, x, y, ang, k) {
+    const d = dist(x, y, P.x, P.y); if (d < 3 || d > 90 || !Reflex.on3()) return; const W = G.world;
+    Phys.hide(P, 'stepA', { k, x, y, ang, z: W.groundZ(x, y) - Math.min(9, W.waterDepth(x, y)), t0: G.t, dur: k === 'walk' ? clamp(d / 62, 0.25, 1.1) : 0.62 + d / 130, d });
   },
   /* elin ağza yakınlığı (0 aşağıda, 1 ağızda) */
   actQ(A) {

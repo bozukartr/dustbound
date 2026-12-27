@@ -323,7 +323,7 @@ const TaleSystems = {
     if (!sat) return [{ n: Tr('Ateşin Başına Otur'), fn: () => { if (P.riding) { UI.feed(Tr('Önce atından in.'), 'warn'); return; } this.taleSit(ev, ev.camp, ev.s); if (!ev.said) this.taleTalk('yabanci', { e: ev.s, names: { X: Tr('Yabancı') }, done() { ev.said = 1; this.taleHit('yabanci'); }, fail() {} }); } }];
     const a = [{ n: Tr('Kalk'), fn: () => this.campStand() }]; if (ev.said) a.unshift({ n: Tr('Ateşin Başında Uyu'), fn: () => this.taleSleep(ev) }); return this.tk ? [a[a.length - 1]] : a;
   },
-  taleSit(ev, c, s) { const P = this.player, C = ROADEV.CAMP, sx = c.x + C.SEAT[0], sy = c.y + C.SEAT[1]; P.x = sx; P.y = sy; P.vx = P.vy = 0; P.crouch = false; P.aiming = false; P.ang = Math.atan2(c.y - sy, c.x - sx); P.sitAt = { x: sx, y: sy, ang: P.ang, ev }; if (s) s.lookAt = Math.atan2(sy - s.y, sx - s.x); },
+  taleSit(ev, c, s) { const P = this.player, C = ROADEV.CAMP, sx = c.x + C.SEAT[0], sy = c.y + C.SEAT[1], x0 = P.x, y0 = P.y; P.x = sx; P.y = sy; Juice.stepFrom(P, x0, y0, P.ang, 'walk'); P.vx = P.vy = 0; P.crouch = false; P.aiming = false; P.ang = Math.atan2(c.y - sy, c.x - sx); P.sitAt = { x: sx, y: sy, ang: P.ang, ev }; if (s) s.lookAt = Math.atan2(sy - s.y, sx - s.x); },
   /* sabah: yabancı gitmiş, at yemlenmiş, matara dolu, kupa ateşin yanında */
   taleSleep(ev) {
     const P = this.player; UI.fade(() => {

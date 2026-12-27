@@ -923,7 +923,7 @@
       }
       const g = {};
       const hand = (side, xyz, key) => reach(g, side, xyz, 'idle-' + key);
-      if (st.hatK) hand(1, [2.7, 22.9, 2.4], 'hat');
+      if (st.hatK) { hand(1, [2.7, 22.9, 2.4], 'hat'); p[2] = [p[2][0], p[2][1], p[2][2] - 0.17 * f]; p[3] = [p[3][0], p[3][1], p[3][2] - 0.12 * f]; }   // selam: başıyla hafifçe eğilir
       else switch (st.anim) {
         case 'drink': case 'eat': case 'smoke':
           hand(1, [2.85, 20.2, 0.55], 'mouth');
@@ -1164,6 +1164,7 @@
       p[3][1] -= .065*q;
       return;
     }
+    if (st.act && !st.reload && ['rub', 'bandage'].includes(st.act.k) && st.act.t !== undefined) return;   // eller js/gestures.js'de
     if (st.reload && st.reload.q !== undefined && !st.act) return;   // eller js/gunplay.js'de
     if (st.reload || st.act) { p[6] = [-0.1, 0, 0.9]; p[7] = [0, 0, 1.6]; p[4] = [0.1, 0, 0.7]; p[5] = [0, 0, 1.2]; return; }
     if (st.rope !== undefined && st.rope !== null) { ropeArm(p, st); return; }

@@ -284,7 +284,7 @@ const RoadEventSystems = {
     if (P.riding) { UI.feed(Tr('Önce atından in.'), 'warn'); return; }
     if (P.carry) { UI.feed(Tr('Önce taşıdığını bırak.'), 'warn'); return; }
     const sx = c.x + C.SEAT[0], sy = c.y + C.SEAT[1];
-    P.x = sx; P.y = sy; P.vx = P.vy = 0; P.crouch = false; P.aiming = false;
+    const x0 = P.x, y0 = P.y; P.x = sx; P.y = sy; P.vx = P.vy = 0; P.crouch = false; P.aiming = false; Juice.stepFrom(P, x0, y0, P.ang, 'walk');   // yerine yürüyüp oturur
     P.ang = Math.atan2(c.y - sy, c.x - sx);
     P.sitAt = { x: sx, y: sy, ang: P.ang, ev };
     s.lookAt = Math.atan2(sy - s.y, sx - s.x);
