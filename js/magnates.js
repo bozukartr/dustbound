@@ -64,7 +64,7 @@ const MagnateSystems = {
   dealGov() { return this.dealD().gov > this.day ? DEAL.GOVX : 0; },
   /* oyuncu bir patronun tesisini yaktı ya da dükkânını kundakladı; seen: adı biliniyor */
   magHurt(id, seen) {
-    if (!id) return; const D = this.dealD(), t = this.truceOn(id); this.magRel(id, t ? -55 : seen ? -30 : -9); if (t) { delete D.truce[id]; for (const o of this.magList()) if (o !== id) this.magRel(o, -8); this.addHonor(-3); UI.feed(Tr`Ateşkesi bozdun. ${MAGNATES[id].n} bunu unutmaz.`, 'warn'); }
+    if (!id) return; const D = this.dealD(), t = this.truceOn(id); this.magS(id).hd = this.day; this.magRel(id, t ? -55 : seen ? -30 : -9); if (t) { delete D.truce[id]; for (const o of this.magList()) if (o !== id) this.magRel(o, -8); this.addHonor(-3); UI.feed(Tr`Ateşkesi bozdun. ${MAGNATES[id].n} bunu unutmaz.`, 'warn'); }
     if (this.magTier() > 0) this.mailPut('m_angry', { m: id }, { delay: rndi(300, 1100), tel: 1 });
   },
 

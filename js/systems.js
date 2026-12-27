@@ -1563,7 +1563,7 @@ const GameSystems = {
     this.qEvent('kill', a);
   },
   onNpcKill(n, how) {
-    if (n.mag) this.magDied(n);   // rakip patron (js/parley.js)
+    if (n.patron) this.magDied(n);   // rakip patron (js/parley.js)
     if (n.guard) { this.guardDied(n.guard, true); this.addHonor(-3); return; }   // kendi korumanı öldürdün (js/guards.js)
     this.stat('kills', 1);
     if (n.role === 'bandit' || n.role === 'target') { this.stat('bandits', 1); this.addHonor(1); this.skillXp('shooting', 6); }
@@ -2634,7 +2634,7 @@ const GameSystems = {
     this.favScan(add, R);   // komşu ricası: doktorun tezgâhı, evin kapısı (js/favors.js)
     // varlıklar
     for (const e of this.ents) {
-      if (e.hide || this.floorHid(e) || e.mag && !e.dead && !e.bound && !e.hostile || e.postie && !e.dead) continue;
+      if (e.hide || this.floorHid(e) || e.patron && !e.dead && !e.bound && !e.hostile || e.postie && !e.dead) continue;
       if (e.remove || e.fall) continue;   // eyerden düşen kişiyle o yarım saniyede etkileşim yok
       const d = e.kind === 'wagon' ? Math.min(dist(P.x, P.y, e.x, e.y), dist(P.x, P.y, e.bx, e.by), dist(P.x, P.y, e.bx - Math.cos(e.bang) * 12, e.by - Math.sin(e.bang) * 12))   // arabanın gövdesi atların arkasında; arkasından da yetişilir
         : e.type === 'wreck' ? this.wrReach(e) : dist(P.x, P.y, e.x, e.y);   // yan yatmış araba: gövdenin boyunca

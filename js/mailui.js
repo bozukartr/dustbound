@@ -12,17 +12,19 @@ const MailUI = {
     const s = G.magS(id), m = MAGNATES[id], L = [G.truceOn(id) ? Tr('ateşkes') : '', G.pactOn(G.secKey(id)) ? Tr('fiyat anlaşması') : ''].filter(Boolean);
     return `<div class="mg-card"><img src="${this.magFace(id)}" alt=""><div><b>${m.n}</b><span>${G.magCo(id)}</span><i class="mg-r" style="--r:${Math.round((s.r + 100) / 2)}%"></i><em>${G.magWord(s.r)}</em><p>${s.no ? Tr`Huyu: ${this.magTrait(id)}` : Tr('Yüzünü henüz görmedin.')}</p>${s.gk ? `<p>${Tr`Sevdiği: ${ITEMS[m.gift].n}`}</p>` : ''}${L.length ? `<p>${L.join(', ')}</p>` : ''}</div></div>`;
   },
-  paper(v) { return `<div class="ml-paper${v.tel ? ' tel' : ''}">${v.tel ? `<h5>${Tr('OVA TELGRAF ŞİRKETİ')}</h5>` : ''}${v.x.map(x => `<p>${escapeHtml(x)}</p>`).join('')}<div class="ml-s">${escapeHtml(v.who)}</div></div>`; },
+  paper(v) { return `<div class="ml-paper${v.tel ? ' tel' : ''}">${v.tel ? `<h5>${Tr('OVA TELGRAF ŞİRKETİ')}</h5>` : ''}${v.date ? `<div class="ml-d">${escapeHtml(v.date)}</div>` : ''}${v.hi ? `<p class="ml-h">${escapeHtml(v.hi)}</p>` : ''}${v.x.map(x => `<p>${escapeHtml(x)}</p>`).join('')}${v.bye ? `<div class="ml-c">${escapeHtml(v.bye)}</div>` : ''}<div class="ml-s${v.bye ? ' on' : ''}">${escapeHtml(v.who)}${v.co ? `<small>${escapeHtml(v.co)}</small>` : ''}</div>${v.ps ? `<p class="ml-n">${escapeHtml(v.ps)}</p>` : ''}${v.ans ? `<div class="ml-a">${Tr('Cevabın:')} ${escapeHtml(v.ans)}</div>` : ''}</div>`; },
+  /* cevap ekranda görünmüyorsa önce oraya kaydır (uzun mektup, küçük ekran) */
+  letterSeen() { const L = $$('.panel.letter .p-list').pop(), n = L && $('.p-item.focus', L); if (!n || n.getBoundingClientRect().top < L.getBoundingClientRect().bottom - 8) return true; n.scrollIntoView({ block: 'nearest' }); return false; },
   /* mektupları sırayla aç */
   openLetters(L, i = 0) {
     const e = L[i]; if (!e || !G.mail.in.includes(e)) return; e.st = 2; if (e.c.m && MAGNATES[e.c.m]) G.magS(e.c.m).met = 1; const v0 = G.mailView(e), last = i >= L.length - 1; Audio_.play('paper', { vol: 0.5 });
     const next = () => { this.pop(); if (!last) this.openLetters(L, i + 1); };
     this.menu({
       title: v0.tel ? Tr('Telgraf') : Tr('Mektup'), cls: 'small letter', wallet: v0.acts.some(a => a.fx && a.fx.m), sub: () => (L.length > 1 ? `${i + 1} / ${L.length}` : ''), build: () => {
-        const v = G.mailView(e), it = [{ html: this.paper(v) }]; for (const a of v.acts) { const m = a.fx && a.fx.m < 0 ? -a.fx.m : 0; it.push({ label: a.t, disabled: G.player.money < m, why: Tr('Yeterli paran yok.'), fn: () => { if (G.mailAct(e, a)) next(); } }); }
+        const v = G.mailView(e), it = [{ html: this.paper(v) }]; for (const a of v.acts) { const m = a.fx && a.fx.m < 0 ? -a.fx.m : 0; it.push({ label: a.t, disabled: G.player.money < m, why: Tr('Yeterli paran yok.'), fn: () => { if (!this.letterSeen()) return; if (G.mailAct(e, a)) next(); } }); }
         if (!last) it.push({ label: Tr`Sonraki (${L.length - 1 - i})`, cls: 'dim', fn: next }); else if (!v.acts.length) it.push({ label: Tr('Katla, Kaldır'), fn: next }); return it;
       },
-    });
+    }); const S = $$('.panel.letter .p-list').pop(); if (S) S.scrollTop = 0;   // uzun mektup başından okunsun
   },
   /* postane tezgâhı (postanesi olmayan kasabada bakkal) */
   postItems(b) {
@@ -49,7 +51,7 @@ const MailUI = {
     this.menu({
       title: MAGNATES[id].n, wallet: true, cls: 'post', sub: () => G.magCo(id), side: (it) => (it.sideHtml || this.magCard(id)), build: () => {
         const it = [{ icon: S.tel ? '📨' : '✉️', label: S.tel ? Tr('Telgrafla (bugün varır)') : Tr('Mektupla (bir iki gün)'), right: fmtMoney(S.tel ? MAIL.WIRE : MAIL.STAMP), fn: () => { S.tel = !S.tel; Audio_.ui('move'); } }];
-        for (const q of G.magMsgs(id)) { const x = pickX[q.k] || (pickX[q.k] = pick(q.x)), t = S.tel && !q.letter; it.push({ label: q.t, disabled: !!q.why || G.player.money < (t ? MAIL.WIRE : MAIL.STAMP), why: q.why || Tr('Yeterli paran yok.'), sideHtml: this.paper({ tel: t, x: [t ? x.toLocaleUpperCase(I18N.lang === 'tr' ? 'tr' : 'en').replace(/[.!?] ?/g, ' STOP ').trim() : x], who: G.player.name }), fn: () => (q.gift ? this.openGift((i) => { G.player.removeItem(i, 1); G.mailSend('gift', { m: id }, false, { it: i }); this.closeAll(); }) : (G.mailSend(q.k, { m: id }, t) && this.closeAll())) }); }
+        for (const q of G.magMsgs(id)) { const x = pickX[q.k] || (pickX[q.k] = pick(q.x)), t = S.tel && !q.letter; it.push({ label: q.t, disabled: !!q.why || G.player.money < (t ? MAIL.WIRE : MAIL.STAMP), why: q.why || Tr('Yeterli paran yok.'), sideHtml: this.paper({ tel: t, x: [t ? x.toLocaleUpperCase(I18N.lang === 'tr' ? 'tr' : 'en').replace(/[.!?] ?/g, ' STOP ').trim().replace(/ STOP$/, '') : x], who: G.player.name, hi: t ? '' : Tr`Sayın ${MAGNATES[id].n},`, bye: t ? '' : MAIL_BYE().cold }), fn: () => (q.gift ? this.openGift((i) => { G.player.removeItem(i, 1); G.mailSend('gift', { m: id }, false, { it: i }); this.closeAll(); }) : (G.mailSend(q.k, { m: id }, t) && this.closeAll())) }); }
         return it;
       },
     });
@@ -71,7 +73,7 @@ const MailUI = {
     const M = G.mail; if (!M) return ''; const L = M.in.filter(e => e.st > 0).slice().reverse(), W = G.mailWaiting().length, T = G.magTier(); let h = '';
     if (G.meet) { const w = G.meetWhen(); h += `<h3 class="jr-h">${G.meet.k === 'table' ? Tr('Baronlar Masası') : Tr('Randevu')}</h3><p class="jr-note">${G.meet.who.map(id => MAGNATES[id].n).join(', ')}<br>${w.b} · ${w.h} <button type="button" class="ml-b" data-meet="go">${Tr('Haritada Göster')}</button> <button type="button" class="ml-b" data-meet="no">${Tr('İptal Et')}</button></p>`; }
     h += `<h3 class="jr-h">${Tr('Mektuplar')}</h3>`; if (W) h += `<p class="jr-note">${Tr`Postanede seni bekleyen ${W} mektup var.`}</p>`;
-    h += L.length ? `<div class="ml-list">${L.slice(0, 24).map(e => { const v = G.mailView(e); return `<button type="button" data-mail="${e.i}" class="${e.st < 2 ? 'new' : ''}${v.acts.length ? ' ask' : ''}"><b>${escapeHtml(v.who)}</b><span>${escapeHtml(v.x[0].slice(0, 62))}${v.x[0].length > 62 ? '…' : ''}</span></button>`; }).join('')}</div>` : `<p class="jr-note">${Tr('Henüz mektup almadın.')}</p>`;
+    h += L.length ? `<div class="ml-list">${L.slice(0, 24).map(e => { const v = G.mailView(e); return `<button type="button" data-mail="${e.i}" class="${e.st < 2 ? 'new' : ''}${v.acts.length ? ' ask' : ''}"><b>${escapeHtml(v.who)}</b><span>${escapeHtml((v.pre || v.x[0]).slice(0, 62))}${(v.pre || v.x[0]).length > 62 ? '…' : ''}</span></button>`; }).join('')}</div>` : `<p class="jr-note">${Tr('Henüz mektup almadın.')}</p>`;
     if (T) h += `<h3 class="jr-h">${Tr('Rakip Patronlar')}</h3><div class="mg-list">${G.magList().filter(id => G.magS(id).met || G.magS(id).r).map(id => this.magCard(id)).join('') || `<p class="jr-note">${Tr('Henüz hiçbiriyle tanışmadın. Postaneden yazabilirsin.')}</p>`}</div>`;
     return h;
   },

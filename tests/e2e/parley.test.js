@@ -13,11 +13,11 @@ module.exports = {
 
     await t.step('yüz toplantı rastgele cevaplarla iki dilde takılmadan biter', async () => {
       const r = await p.evaluate(() => {
-        const o = { hata: [], n: 0 }, S = UI.subtitle, L0 = I18N.lang; UI.subtitle = function (w, s) { if (/undefined|NaN|\[object/.test(w + s)) o.hata.push(w + s); return S.apply(this, arguments); };
+        const o = { hata: [], n: 0, soz: new Set() }, S = UI.subtitle, L0 = I18N.lang; UI.subtitle = function (w, s) { o.soz.add(s); if (/undefined|NaN|\[object|\{\d|\{[^}]*\|/.test(w + s)) o.hata.push(w + s); return S.apply(this, arguments); };
         try { G.firm.xp = 5000; G.tycoon.oil.f[0].own = 'p'; [1, 2, 3, 4].forEach((i, k) => { G.tycoon.oil.f[i].own = k + 1; }); G.secDirty(); let q = 0; for (const id in MAGNATES) for (const rr of [-40, 10, 70]) { I18N.setLang(q++ % 2 ? 'en' : 'tr'); if (!G.magOn(id)) continue; G.magS(id).r = rr; if (!kur('one', [id]) || !G.meetSit()) { o.hata.push('kurulamadı ' + id); continue; } if (oyna() > 890 || G.meet || G.player.sitAt) o.hata.push('bitmedi ' + id); o.n++; } for (let i = 0; i < 40; i++) { I18N.setLang(i % 2 ? 'en' : 'tr'); const W = G.tableGuests(); if (!kur('table', W) || !G.meetSit()) { o.hata.push('masa'); continue; } if (oyna() > 890 || G.meet) o.hata.push('masa bitmedi'); o.n++; } } catch (e) { o.hata.push(e.stack.slice(0, 300)); }
-        UI.subtitle = S; I18N.setLang(L0); o.hata = [...new Set(o.hata)].slice(0, 5); return o;
+        UI.subtitle = S; I18N.setLang(L0); o.hata = [...new Set(o.hata)].slice(0, 5); o.soz = o.soz.size; return o;
       });
-      t.eq(r.hata, [], 'hatasız'); t.ok(r.n > 65, 'toplantı sayısı', r);
+      t.eq(r.hata, [], 'hatasız'); t.ok(r.n > 65 && r.soz > 420, 'toplantı sayısı ve söz çeşidi', r);
     });
 
     await t.step('pazarlık huya bağlı: doğru yaklaşım ve iyi ilişki işe yarar, yanlışı sabrı tüketir', async () => {
@@ -44,6 +44,14 @@ module.exports = {
       t.eq(r.oran, [1.08, 0.92, 1.1], 'çarpanlar'); t.eq(r.sakin, [false, true], 'fiyat savaşı yok'); t.ok(r.nufuz && r.korundu && !r.bozdu[0] && r.bozdu[1] < -40, 'ateşkes', r);
     });
 
+    await t.step('silahı dolu bir kasabalıyla konuşma kutusu çıkar (patron işareti şarjörle karışmaz); masadaki patronun ayrı kutusu yok', async () => {
+      const r = await p.evaluate(() => {
+        G.meet = null; G.insideB = null; UI.closeAll(); const T = G.world.towns.find(q => q.id === 'harlow'), P = G.player; P.x = T.spawn.x; P.y = T.spawn.y; const yap = (o) => { const e = Object.assign(new NPC(P.x + 9, P.y + 4, 'town', { state: 'static' }), o); G.addEnt(e); const L = [], f = G.findInteraction(); const ad = f && f.actions.map(a => a.n).join('|'); e.remove = true; G.ents = G.ents.filter(q => q !== e); return ad || ''; };
+        return [yap({ mag: 6 }), yap({ mag: 6, patron: 'voss' })];
+      });
+      t.ok(r[0].length > 2 && r[0] !== r[1], 'konuşma', r);
+    });
+
     await t.step('randevu: zamanı gelince patron masada bekler, gidilmezse küser ve yazar; iptal edilebilir', async () => {
       const r = await p.evaluate(() => {
         const o = {}; G.meet = null; G.mail.in = []; G.magS('ames').r = 20; G.magS('ames').met = 1; G.meetSet({ k: 'one', who: ['ames'] }); o.gelecek = G.meet.at > G.clock; o.ikinci = G.meetSet({ k: 'one', who: ['ames'] }); const b = G.meetB(); G.player.x = b.door.x; G.player.y = b.door.y + 20; G.clock = G.meet.at - 20; G.meetTick(); o.bekler = !!G.meet.L && G.meet.L.length; G.player.x += 9000; G.clock = G.meet.at + 200; G.meetTick(); o.kacti = [G.meet, G.mail.in.some(e => e.k === 'm_wait'), G.magR('ames') < 20]; G.meetSet({ k: 'one', who: ['ames'] }); G.meetDrop(); o.iptal = G.meet; return o;
@@ -54,7 +62,7 @@ module.exports = {
     await t.step('Baronlar Masası: çoğunluk önergeyi geçirir, oyuna göre yakınlık değişir, parası ödenir; ölen patronun yeri dağılır', async () => {
       const r = await p.evaluate(() => {
         const o = {}, who = ['holt', 'ames', 'devereux']; for (const id of who) G.magS(id).r = 0; const M = kur('table', who); G.meetSit(); M.S.L = ['okul', 'ates']; M.S.i = 1; M.S.V = [true, false, false]; const m0 = G.player.money + G.bank; G.tabVote(M, 'okul', 1); o.berabere = [G.player.money + G.bank - m0, G.magR('holt') > 0, G.magR('ames') < 0]; M.S.V = [true, true, false]; const h = G.honor; G.tabVote(M, 'okul', 1); o.gecti = [G.honor > h, G.player.money + G.bank - m0]; M.S.V = [true, true, true]; G.tabVote(M, 'ates', 0); o.ates = who.every(id => G.truceOn(id)); G.taleTalkEnd(false); o.bitti = [G.meet, !!G.player.sitAt];
-        o.onerge = Object.keys(MOTIONS).every(k => { const D = MOTIONS[k]; return D.x() && D.ap({ who }) && (!D.no || D.no()); }); const L = G.magList().length; G.magDied({ mag: 'holt' }); o.olum = [G.magOn('holt'), G.magList().length === L - 1, G.magR('ames') < -10]; return o;
+        o.onerge = Object.keys(MOTIONS).every(k => { const D = MOTIONS[k]; return MOT_SAY[k]({ m: 1 }).x[0] && MOT_SAY[k]({ m: 1 }).y.length > 2 && D.ap({ who }) && (!D.no || D.no()); }); const L = G.magList().length; G.magDied({ patron: 'holt' }); o.olum = [G.magOn('holt'), G.magList().length === L - 1, G.magR('ames') < -10]; return o;
       });
       t.eq(r.berabere, [0, true, true], 'geçmeyen önergenin parası döner'); t.eq(r.gecti, [true, -60], 'geçen önerge'); t.ok(r.ates && r.onerge && r.bitti[0] === null && !r.bitti[1], 'masa', r); t.eq(r.olum, [false, true, true], 'ölen patron');
     });

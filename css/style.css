@@ -2596,9 +2596,17 @@ body.film #tale-card { z-index: 79; }
 .ml-paper p { margin: 0 0 10px; color: inherit; overflow-wrap: anywhere; }
 .ml-paper .ml-s { text-align: right; font-style: italic; color: #6a4a2a; font-size: 16px; }
 .ml-paper .ml-s::before { content: '— '; }
+.ml-paper .ml-d { margin: -4px 0 8px; text-align: right; color: #7a5a36; font-size: 14px; }
+.ml-paper .ml-h { margin-bottom: 8px; }
+.ml-paper .ml-c { margin: 12px 0 0; text-align: right; color: #4a3420; }
+.ml-paper .ml-s.on::before { content: ''; }
+.ml-paper .ml-s small { display: block; font-size: 13px; opacity: 0.75; }
+.ml-paper .ml-n { margin: 12px 0 0; font-size: 15px; color: #5a4028; }
+.ml-paper .ml-a { margin: 12px 0 0; padding-top: 9px; border-top: 1px dashed #a88a58; font-size: 14px; color: #6a4a2a; }
 .ml-paper.tel { background: linear-gradient(180deg, #ecd98c, #e0c66e); border-color: #9a7a2a; letter-spacing: 0.03em; }
 .ml-paper.tel h5 { margin: -6px 0 12px; padding-bottom: 7px; border-bottom: 2px solid #6a4a1a; text-align: center; font-size: 13px; letter-spacing: 0.16em; color: #5a3c12; }
 .panel.letter { max-width: 560px; }
+@media (max-height: 480px) { .panel.letter { max-width: 720px; } }
 .panel.post { width: min(760px, 95vw); max-width: 760px; }
 .p-side .ml-paper { margin: 0; font-size: 15px; padding: 14px 15px 12px; }
 .mg-card { display: flex; gap: 12px; align-items: flex-start; text-align: left; margin-bottom: 10px; }

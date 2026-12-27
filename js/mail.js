@@ -17,6 +17,7 @@ const MAIL = { STAMP: 0.02, WIRE: 0.35, KEEP: 40, WAIT: 12, FOLK: 0.55, MAG: [0,
 const CATALOG = ['binoculars', 'lighter', 'harmonica', 'pocket_watch', 'fishing_rod', 'gold_pan', 'horse_tonic', 'health_cure', 'fine_coffee', 'chocolate', 'perfume', 'necklace', 'tie_bow', 'tie_string', 'hat_top', 'hat_floral', 'coat_brocade', 'mask_silk'];
 const CATALOG_X = ['harmonica', 'soap_bar', 'candy', 'mask_stitch', 'hat_straw', 'old_coin', 'snake_oil', 'gold_ring', 'horseshoe', 'feather', 'tie_bow', 'pocket_watch'];
 /* hediye olabilecekler */
+const MAIL_MONTHS = () => [Tr('Mart'), Tr('Nisan'), Tr('Mayıs'), Tr('Haziran'), Tr('Temmuz'), Tr('Ağustos'), Tr('Eylül'), Tr('Ekim'), Tr('Kasım'), Tr('Aralık'), Tr('Ocak'), Tr('Şubat')];   // yıl ilkbaharla başlar
 const MAIL_GIFTS = ['cognac', 'champagne', 'whiskey', 'beer', 'cigar', 'tobacco', 'fine_coffee', 'coffee', 'chocolate', 'pastry', 'pie', 'cheese', 'candy', 'perfume', 'pocket_watch', 'necklace', 'gold_ring', 'oysters', 'wildflower', 'peaches'];
 
 const MailSystems = {
@@ -39,14 +40,45 @@ const MailSystems = {
   /* o: { delay dakika, tel } */
   mailPut(k, c = {}, o = {}) {
     if (!LETTERS[k] || !this.mail) return null; const M = this.mail, e = { i: ++M.seq, k, c: Object.assign({}, c), v: Math.floor(Math.random() * 997), at: this.clock + (o.delay === undefined ? 30 : o.delay), st: 0 }; if (e.c.s === undefined) e.c.s = M.seq;
-    if (LETTERS[k].tel || o.tel) e.tel = 1; M.in.push(e); M.cd[k] = this.day;
+    if (!this.mailDress(e, o)) return null; if (LETTERS[k].tel || o.tel) e.tel = 1; M.in.push(e); M.cd[k] = this.day;
     const old = M.in.filter(q => q.st === 2); while (M.in.length > MAIL.KEEP && old.length) M.in.splice(M.in.indexOf(old.shift()), 1); return e;
   },
+  /* mektuba yazıldığı andaki gerçekler: tarih, kasabada olanlar, sıradaki günlük hayat parçası (tekrar etmesin). Ölüden mektup gelmez */
+  mailDress(e, o) {
+    const L = LETTERS[e.k], c = e.c, boss = /^[ma]/.test(e.k) && MAGNATES[c.m]; if (boss) { const s = this.magS(c.m); if (s.dead) return false; c.rr = Math.round(s.r); if (L.life) c.q = this.mailBag('L' + c.m, MAG_LIFE[c.m]().length); }
+    if (c.r !== undefined) { const t = this.world.towns.find(q => q.id === c.t), r = t && this.residents(t).find(q => q.id === c.r); if (r && r.dead) return false; }
+    if (L.bag) { const kid = c.o === 'kid' || c.o === 'newsboy', g = kid ? 'kid' : FOLK_LIFE[c.o] && chance(0.62) ? c.o : 'any'; c.g = g; c.q = this.mailBag('F' + g, FOLK_LIFE[g]().length); }
+    if (L.nw && c.o !== 'kid' && c.o !== 'newsboy' && chance(0.8)) { const N = this.mailNews(c); if (N) c.nw = N; }
+    const y = 365 / this.dpy; c.dt = (((this.yearDay() + this.hour / 24 + (o.delay || 0) / 1440) * y - rnd(5, 13)) % 365 + 365) % 365; return true;
+  },
+  mailBag(k, n) { const B = this.mail.bag || (this.mail.bag = {}); if (B[k] === undefined) B[k] = rndi(0, n - 1); return B[k]++ % n; },
+  /* yazanın kasabasında gerçekten olan bir şey (js/gossip.js), pazar, ailesi, dükkânın ya da mevsim */
+  mailNews(c) {
+    const t = this.world.towns.find(q => q.id === c.t); if (!t) return null; const M = this.mail, L = [], old = M.nwl || (M.nwl = []), put = (N, w) => { if (N.v !== c.n && !old.includes(N.k + (N.v || N.g || N.i || ''))) L.push([N, w]); };
+    for (const R of this.rum || []) {
+      if (!R.tw || !R.tw[t.id]) continue; const far = R.src !== t.id, N = { k: R.k, v: R.v, s: this.rumSrc(R) }; if (far) N.far = 1;
+      if (R.k === 'nc') { const q = R.n || {}; if (far) continue; N.k = q.k === 'murder' ? (q.h ? 'lost' : 'murder') : { arson: 'arson', horse: 'horse', rob: 'mug' }[q.k] || 'theft'; if (q.nm) N.w = q.nm; } else if (typeof R.n === 'string') N.n = R.n;
+      if (R.k === 'kill' || R.k === 'rob') { if (far) continue; if (R.who) N.k += 'u'; } if (far && !['fire', 'help', 'race', 'rich', 'bounty'].includes(R.k)) continue; put(N, far ? 2 : 6);
+    }
+    for (const n of (this.firm && this.firm.news) || []) if (GOODS[n.g]) put({ k: n.k > 1 ? 'up' : 'down', g: n.g }, 2.5);
+    const r = c.r !== undefined && this.residents(t).find(q => q.id === c.r); if (r && this.kinOf) for (const q of this.kinOf(r)) if (q.k === 'es') put({ k: 'es', v: q.r.name.split(' ')[0] }, 3); else if (q.k === 'evlat' && (OCCS[q.r.occ] || {}).kid && q.r.occ !== 'baby') put({ k: 'evlat', v: q.r.name.split(' ')[0] }, 2);
+    for (const z of this.biz) if (!z.site && z.rat && this.bizTown(z.town) === t) put({ k: z.rat >= 3.4 ? 'shop' : 'shopbad', v: this.bizName(z) }, z.rat >= 3.4 || z.rat < 2.6 ? 3 : 0.5);
+    if (this.law.bounty > 5) put({ k: 'wanted' }, 2.5); put({ k: 'se', s: this.season, i: rndi(0, 2) }, 3); if (!L.length) return null;
+    let s = L.reduce((a, q) => a + q[1], 0) * Math.random(), N = L[L.length - 1][0]; for (const q of L) if ((s -= q[1]) <= 0) { N = q[0]; break; } old.push(N.k + (N.v || N.g || N.i || '')); if (old.length > 14) old.shift(); return N;
+  },
+  mailDate(c) { if (c.dt === undefined) return ''; const D = [31, 30, 31, 30, 31, 31, 30, 31, 30, 31, 31, 28]; let d = Math.floor(c.dt), m = 0; while (m < 11 && d >= D[m]) d -= D[m++]; const id = c.m && MAGNATES[c.m] ? MAGNATES[c.m].town : c.t, t = this.world.towns.find(q => q.id === id); return t ? Tr`@mektup|${t.n}, ${d + 1} ${MAIL_MONTHS()[m]}` : ''; },
   mailWaiting() { return this.mail ? this.mail.in.filter(e => e.st === 0 && e.at <= this.clock) : []; },
   mailUnread() { return this.mail ? this.mail.in.filter(e => e.st === 1) : []; },
   /* metin her açılışta yeniden kurulur: dil değişse de doğru dilde görünür */
   mailView(e) {
-    const L = LETTERS[e.k]; try { const X = L.x(e.c).filter(Boolean), acts = L.acts && e.a === undefined ? L.acts(e.c).map((a, i) => Object.assign({ i }, a)).filter(a => !a.if || a.if()) : []; return { who: L.who(e.c), x: L.all ? X : [X[e.v % X.length]], acts, tel: !!e.tel, day: Math.floor(e.at / 1440) }; }
+    const L = LETTERS[e.k], c = e.c; try {
+      const X = L.x(c).filter(Boolean), A = L.acts ? L.acts(c) : [], acts = e.a === undefined ? A.map((a, i) => Object.assign({ i }, a)).filter(a => !a.if || a.if()) : [], main = X[e.v % X.length].split('\n'), v = { who: L.who(c), x: main, pre: main[0], acts, tel: !!e.tel, day: Math.floor(e.at / 1440) };
+      const said = e.a !== undefined && A[e.a]; if (said && said.t[0] === '"') v.ans = said.t; if (v.tel || L.bare) return v;
+      const boss = /^[ma]/.test(e.k), T = boss ? MAGNATES[c.m].tr : '', kid = !boss && (c.o === 'kid' || c.o === 'newsboy'), inst = L.hi === 'inst', S = (n) => hash2(e.v + 1, e.i || 1, n), one = (Q, n) => (Array.isArray(Q) ? Q[Math.floor(S(n) * Q.length) % Q.length] : Q), P = this.player, ad = P.name.split(' ')[0], hot = (c.rr || 0) >= 40, B = MAIL_BYE();
+      v.date = this.mailDate(c); v.hi = inst ? Tr`Sayın ${P.name},` : kid ? Tr`Selam ${ad}!` : boss ? (T === 'warm' || hot && T !== 'hot' && T !== 'old' ? Tr`Sevgili ${ad},` : T === 'hot' ? Tr`${ad},` : T === 'old' ? Tr`Evladım ${ad},` : Tr`Sayın ${P.name},`) : [Tr`Sevgili ${ad},`, Tr`Sevgili ${ad},`, Tr`Selam ${ad},`][Math.floor(S(3) * 3) % 3];
+      v.bye = boss ? B[T] : inst ? B.inst : kid ? B.kid : one(B.folk, 4); if (boss && !hot) v.co = this.magCo(c.m); if (L.plain || L.arc || inst) return v;
+      const op = kid ? '' : L.re ? (boss ? MAIL_RE()[T] : one(MAIL_OPEN.re(), 5)) : one(MAIL_OPEN[boss ? T : 'folk'](), 5), nw = c.nw && one(mailFact(c.nw), 6), ask = kid || S(7) < 0.25 ? '' : one(MAIL_ASK[boss ? T : 'folk'](), 8), x = main.slice(); if (op) x[0] = op + ' ' + x[0]; if (nw) x.push(nw); if (ask) { if (x.length > 1) x[x.length - 1] += ' ' + ask; else x.push(ask); } v.x = x; if (!boss && !kid && S(9) < 0.17) v.ps = one(MAIL_PS(), 10); return v;
+    }
     catch (x) { return { who: Tr('Okunmuyor'), x: [Tr('Mürekkep dağılmış.')], acts: [], tel: !!e.tel, day: this.day }; }
   },
   /* cevap: bedeli yetmezse olmaz */
@@ -55,7 +87,7 @@ const MailSystems = {
     e.a = a.i; if (f.m < 0) P.money = Math.max(0, Math.round((P.money + f.m) * 100) / 100); else if (f.m > 0) { P.money += f.m; this.stats.earned += f.m; Audio_.ui('cash'); }
     if (f.r && e.c.m) this.magRel(e.c.m, f.r); if (f.met && e.c.m) this.magS(e.c.m).met = 1; if (f.ro && e.c.o) this.magRel(e.c.o, f.ro); if (f.rall) for (const id of this.magList()) this.magRel(id, f.rall);
     if (f.hon) this.addHonor(f.hon); if (f.op) this.mailOp(e.c, f.op); if (f.inf) this.fameUp(f.inf); if (f.mood) for (const z of this.biz) for (const s of z.staff || []) s.mood = clamp(s.mood + f.mood, 0, 100);
-    if (f.it && ITEMS[f.it]) P.addItem(f.it, f.n || 1); if (a.go) a.go.call(this); if (a.say) UI.feed('✉️ ' + a.say); if (a.next) this.mailPut(a.next, Object.assign({}, e.c, a.ctx || {}), { delay: Math.round((a.d || 3) * 1440 + rnd(-300, 300)) });
+    if (f.it && ITEMS[f.it]) P.addItem(f.it, f.n || 1); if (a.go) a.go.call(this); if (a.say) UI.feed('✉️ ' + a.say); if (a.next && (a.nx === undefined || chance(a.nx))) this.mailPut(a.next, Object.assign({}, e.c, a.ctx || {}), { delay: Math.round((a.d || 3) * 1440 + rnd(-300, 300)) });
     if (e.k[0] === 'm' && !f.met && e.c.m) this.magS(e.c.m).met = 1; return true;
   },
   /* ün: gazete, kitap, bağış; haftalarca süren küçük nüfuz payı (js/influence.js) */
@@ -109,15 +141,17 @@ const MailSystems = {
   },
   /* patrona yazılabilecekler: { k, t, x: gidecek metin, if, why } */
   magMsgs(id) {
-    const s = this.magS(id), T = this.magTier(), r = s.r, m = MAGNATES[id], n = mMe(), L = [], put = (k, t, x, o = {}) => L.push(Object.assign({ k, t, x, why: this.sentAgo(k + ':' + id) < 3 ? Tr('Cevabını beklemeden bir daha yazma.') : '' }, o));
-    if (!s.met) put('hello', Tr('Kendini Tanıt'), [Tr`Adımı duymuş olabilirsiniz. Ben ${n}. Duyduklarınızın yarısı doğru.`, Tr`Komşu sayılırız. ${n} derler bana. Selam ederim.`]); else put('chat', Tr('Hâl Hatır Sor'), [Tr('İşler nasıl? Bizim tarafta toz var, bir de umut.'), Tr('Uzun zamandır ses çıkmadı. İyisinizdir umarım.'), Tr('Gazetede adınızı gördüm. Resim sizi yaşlı göstermiş.')]);
-    if (T >= 2) put('meet', Tr('Görüşme İste'), [Tr`Yazıyla olmuyor. Oturup konuşalım. Yeri siz seçin. — ${n}`], this.meet ? { why: Tr('Zaten bir randevun var.') } : {});
-    if (m.oil !== undefined && !this.truceOn(id) && (r < 0 || this.tycoon.oil.f.some(f => f.own === 'p'))) put('truce', Tr('Ateşkes Öner'), [Tr('Ne senin kuyun yansın ne benimki. Var mısın?')]);
-    if (this.magHas(id) && !this.pactOn(this.secKey(id))) put('pact', Tr('Fiyat Anlaşması Öner'), [Tr('Fiyat kırmayı bırakalım. Aynı rakam, iki tabela.')]);
-    put('gift', Tr('Hediye Yolla'), [Tr('Küçük bir şey. Karşılık beklemiyorum. Bekliyorsam da yazmam.')], { gift: 1, letter: 1 });
-    if (r >= 10) put('gossip', Tr('Ötekileri Sor'), [Tr('Sen herkesi tanırsın. Kim ne işler çeviriyor?')], { letter: 1 });
-    if (r < 0) put('sorry', Tr('Özür Dile'), [Tr('Ağzımdan çıkanı kulağım duymadı. Kusuruma bakma.'), Tr('Haklıydın. Bunu yazmak bir saatimi aldı.')]);
-    put('threat', Tr('Gözdağı Ver'), [Tr('Yolumdan çekil. İkinci mektup daha kısa olacak.')]); return L;
+    const s = this.magS(id), T = this.magTier(), r = s.r, m = MAGNATES[id], L = [], P = this.player, put = (k, t, x, o = {}) => L.push(Object.assign({ k, t, x, why: this.sentAgo(k + ':' + id) < 3 ? Tr('Cevabını beklemeden bir daha yazma.') : '' }, o));
+    const sen = 'warm hot old'.includes(m.tr), my = this.biz.find(z => !z.site), dk = my ? this.bizName(my) : '';
+    if (!s.met) put('hello', Tr('Kendini Tanıt'), sen ? [dk ? Tr`Ben ${P.name}. ${dk} benim. Adını herkesten duydum, bir de kendim yazayım dedim. İyi komşu olalım isterim.` : Tr`Ben ${P.name}. Yolda, saloonda, istasyonda hep senin adını duyuyorum. Tanışalım istedim.`] : [dk ? Tr`Ben ${P.name}. ${dk} benim. Bu bölgede iş yapacaksam sizi tanımam gerektiğini söylediler. Kendimi tanıtmak istedim.` : Tr`Ben ${P.name}. Adınızı birkaç yerde duydum. Fırsat bulmuşken kendimi tanıtmak istedim.`]);
+    else put('chat', Tr('Hâl Hatır Sor'), [...(sen ? [Tr('Epeydir haber alamadım, merak ettim. İşler nasıl, sen nasılsın? Buralarda değişen bir şey yok.'), Tr('Bugün yolda senin adamlardan birine rastladım, selam söyledi. Ben de yazayım dedim. İyisindir umarım.'), Tr('Bu hafta çok yoruldum, oturup kimseye yazamadım. İlk mektup senin. Ne var ne yok?')] : [Tr('Uzun zamandır yazışmadık. Umarım işleriniz yolundadır. Benim tarafta sakin bir hafta geçti.'), Tr('Gazetede adınızı gördüm, aklıma yazmak geldi. Sizin tarafta işler nasıl gidiyor?'), Tr('Özel bir sebebi yok, hatırınızı sormak istedim.')]), ...(dk ? [Tr`${dk} bu ara kalabalık, başımı kaşıyacak vaktim yok. Sizin tarafta durum nasıl?`] : [])]);
+    if (T >= 2) put('meet', Tr('Görüşme İste'), sen ? [Tr('Seninle oturup konuşmak istiyorum. Yazıyla uzuyor. Yeri sen seç, ben gelirim.')] : [Tr('Sizinle yüz yüze görüşmek isterim. Yeri ve saati siz belirleyin, ben uyarım.')], this.meet ? { why: Tr('Zaten bir randevun var.') } : {});
+    if (m.oil !== undefined && !this.truceOn(id) && (r < 0 || this.tycoon.oil.f.some(f => f.own === 'p'))) put('truce', Tr('Ateşkes Öner'), sen ? [Tr('Bu iş böyle gitmez. Benim adamlarım da korkuyor, seninkiler de. İki hafta kimse kimsenin kuyusuna yaklaşmasın. Ne dersin?')] : [Tr('İkimiz de yangına para veriyoruz. İki haftalık bir ateşkes öneriyorum. Uzatmak isterseniz sonra konuşuruz.')]);
+    if (this.magHas(id) && !this.pactOn(this.secKey(id))) put('pact', Tr('Fiyat Anlaşması Öner'), sen ? [Tr('Sen indiriyorsun, ben indiriyorum, ikimiz de yoruluyoruz. Aynı fiyatı yazalım, müşteri kimi severse ona gitsin.')] : [Tr('Fiyatlarımızı birbirimize göre indirmekten ikimiz de zarar ediyoruz. Ortak bir liste üzerinde anlaşabilir miyiz?')]);
+    put('gift', Tr('Hediye Yolla'), sen ? [Tr('Çarşıda görünce aklıma sen geldin. Küçük bir şey, güle güle kullan.')] : [Tr('Küçük bir hediye yolluyorum. Umarım beğenirsiniz.')], { gift: 1, letter: 1 });
+    if (r >= 10) put('gossip', Tr('Ötekileri Sor'), sen ? [Tr('Sen herkesi tanırsın, ben daha yeniyim. Ötekilerden ne haber? Kiminle konuşurken dikkat edeyim?')] : [Tr('Öteki patronları benden iyi tanıyorsunuz. Bilmem gereken bir şey var mı?')], { letter: 1 });
+    if (r < 0) put('sorry', Tr('Özür Dile'), sen ? [Tr('Olanları düşündüm. Haksızlık ettim, bunu başkasından duymanı istemedim, kendim yazıyorum. Kusura bakma.')] : [Tr('Aramızda olanlardan ötürü özür dilerim. Bunu yazmak bana kolay gelmedi, ama yazılması gerekiyordu.')]);
+    put('threat', Tr('Gözdağı Ver'), sen ? [Tr('Bunu bir kere yazıyorum. Benim yerlerimden uzak dur. Adamlarını da uzak tut.')] : [Tr('Bir uyarı olarak yazıyorum. İşlerimden uzak durun. Bir dahaki sefere mektup yollamam.')]); return L;
   },
   /* gönderilen yerine ulaştı: sonuç ve cevap */
   mailSent(o) {
@@ -149,7 +183,7 @@ const MailSystems = {
     const m = MAGNATES[id]; if (m.oil !== undefined) { for (const f of this.tycoon.oil.f) if (f.own === m.oil) f.hurt = (f.hurt || 0) + 16; return; }
     const L = this.world.buildings.filter(b => b.town && SECTORS[m.sec].types.includes(b.type) && this.bizOfferable(b)); if (L.length) { this.tycoon.dist[this.bKey(pick(L))] = { y: this.year }; this.secDirty(); }
   },
-  bizWire(z) { const m = (z.staff || []).length ? Math.round(z.staff.reduce((a, s) => a + s.mood, 0) / z.staff.length) : null; return [Tr`KASADA ${fmtMoney(z.cash || 0)} STOP`, z.rat ? Tr`PUAN ${z.rat.toFixed(1)} STOP` : '', m === null ? '' : m < 40 ? Tr('ÇALIŞANLAR HOMURDANIYOR STOP') : Tr('ÇALIŞANLAR KEYİFLİ STOP'), z.ev && z.ev.length ? Tr('SENİ BEKLEYEN BİR MESELE VAR STOP') : Tr('BAŞKA HABER YOK STOP')].filter(Boolean).join(' '); },
+  bizWire(z) { const m = (z.staff || []).length ? Math.round(z.staff.reduce((a, s) => a + s.mood, 0) / z.staff.length) : null; return [Tr`KASADA ${fmtMoney(z.cash || 0)}`, z.rat ? Tr`MÜŞTERİ PUANI ${z.rat.toFixed(1)}` : '', m === null ? '' : m < 40 ? Tr('ÇALIŞANLAR HALİNDEN MEMNUN DEĞİL') : Tr('ÇALIŞANLAR İYİ'), z.ev && z.ev.length ? Tr('KARAR BEKLEYEN BİR KONU VAR UĞRARSANIZ İYİ OLUR') : Tr('BAŞKA HABER YOK')].filter(Boolean).join(' STOP '); },
   /* katalog */
   catPrice(i) { return Math.round(ITEMS[i].p * 1.2 * this.priceMul(true) * 20) / 20; },
   catOrder(i) { const x = i === '?', p = x ? 2 : this.catPrice(i); if (!this.spend(p)) return false; this.mailPut(x ? 'p_mystery' : 'p_order', { i: x ? pick(CATALOG_X) : i }, { delay: rndi(2, 4) * 1440 }); Audio_.ui('cash'); UI.feed(Tr('📦 Sipariş yolda. Birkaç güne postaneye gelir.')); return true; },
