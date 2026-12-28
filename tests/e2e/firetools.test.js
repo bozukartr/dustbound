@@ -3,6 +3,7 @@ module.exports = {
   name: 'Ateş aletleri', timeout: 110000,
   async run(t) {
     const p = await t.newGame({ gfx: 0 });
+    await p.evaluate(() => { delete G.player.inv.matches; });   // başlangıç kutusu sayımı karıştırmasın
     await p.evaluate(() => {
       UI.closeAll(); UI.fade = f => f(); G.spawnEvent = () => {}; G.wlTick = () => {}; window.ncTick0 = G.ncTick; G.ncTick = () => {}; G.spawnTraveler = () => {}; G.spawnAnimals = () => {}; const U = G.update.bind(G), W = G.world;
       window.up = (n, heal = true) => { for (let i = 0; i < n; i++) { const P = G.player; P.hunger = P.thirst = P.energy = 90; P.poison = 0; if (heal) P.hp = P.maxHp; G.weather.type = 'clear'; G.weather.i = 0; const E = G.envCache; if (E) E.rain = window.RAIN || 0; U(0.05); FX.wind.x = FX.wind.y = 0; if (G.envCache) G.envCache.rain = window.RAIN || 0; } };

@@ -221,7 +221,7 @@ const BagGrid = {
     for (const k in R.outAmmo || {}) n = Math.min(n, Math.ceil((AMMO[k].max - P.ammo[k]) / R.outAmmo[k]));
     return Math.max(0, n);
   },
-  cookNo(R) { for (const k in R.need) if (this.cookHave(R, k) < R.need[k]) return Tr('Gerekli malzemeler eksik.'); return this.cookMax(R) ? '' : Tr`Çantada yer yok: ${R.out ? ITEMS[Object.keys(R.out)[0]].n : AMMO[Object.keys(R.outAmmo)[0]].n}`; },
+  cookNo(R) { if (this._cold) return Tr('Ateş yanmıyor.'); for (const k in R.need) if (this.cookHave(R, k) < R.need[k]) return Tr('Gerekli malzemeler eksik.'); return this.cookMax(R) ? '' : Tr`Çantada yer yok: ${R.out ? ITEMS[Object.keys(R.out)[0]].n : AMMO[Object.keys(R.outAmmo)[0]].n}`; },
   /* first: önce harcanacak eşya (ateşe atılan balığın türü) */
   cook(R, n = 1, first) {
     const P = G.player; n = Math.min(n, this.cookMax(R)); if (n < 1) return 0;
@@ -240,8 +240,8 @@ const BagGrid = {
   cookOf(id) { const it = ITEMS[id]; return it && it.raw && it.cook ? RECIPES.find(R => R.out && R.out[it.cook] && Object.keys(R.need).length === 1) || null : null; },
   recipeUses(R, id) { return !!R.need[id] || !!(R.anyFish && this.cookFish().includes(id)); },
   hearth(title, camp) {
-    const P = G.player;
-    const stokeNo = () => !camp || !G.camp ? Tr('Odun kamp ateşine atılır.') : G.camp.stokedUntil > G.clock ? Tr('Ateş zaten gür yanıyor.') : '';
+    const P = G.player, C = camp ? G.camp : null, lit = () => !C || C.lit !== false, tent = !C || C.tent !== false; this._cold = !lit();
+    const stokeNo = () => !camp || !G.camp ? Tr('Odun kamp ateşine atılır.') : !lit() ? Tr('Ateş yanmıyor.') : G.camp.stokedUntil > G.clock ? Tr('Ateş zaten gür yanıyor.') : '';
     const stoke = () => { if (Woodcutting.stoke()) Audio_.ui('pick'); };
     const bag = (id, m) => {
       const it = ITEMS[id], n = P.inv[id], R = this.cookOf(id), worn = this.isWorn(id), max = R ? Math.min(n, this.cookMax(R)) : 0, no = R && !max ? this.cookNo(R) : '';
@@ -258,16 +258,19 @@ const BagGrid = {
         side: () => `<div class="ps-big">${id ? Icons.item(id, 'ic big') : Icons.weapon('bow', 'ic wpn big')}</div><div class="ps-t">${R.n}</div>${it ? `<div class="ps-e">${this.itemEffects(it).join('<br>')}</div>` : ''}<div class="ig-rows">${need}</div>`,
         acts: [{ l: `${word} ×1`, fn: () => this.cook(R, 1), no }, n > 1 ? { l: Tr`Hepsini Yap (${n})`, fn: () => this.cook(R, n) } : null] };
     };
-    const tile = (key, icon, label, fn) => ({ pane: -1, tile: true, key, icon, label, acts: [{ l: label, fn }] });
+    const tile = (key, icon, label, fn, no) => ({ pane: -1, tile: true, key, icon, label, dis: !!no, acts: [{ l: label, fn, no }] });
+    const again = () => { this.pop(m); this.openCamp(); };
     const tiles = () => camp ? [
-      tile('sleep', '🛏', Tr('Uyu'), () => this.openSleep('camp')),
-      tile('wait', '⏳', Tr('Ateş Başında Bekle'), () => this.openWait()),
-      ...(P.has('harmonica') ? [tile('harp', '🎵', Tr('Mızıka Çal'), () => { Audio_.harmonica(); P.deCore = Math.min(100, P.deCore + 15); P.energy = Math.min(100, P.energy + 3); G.advanceClock(15); this.feed(Tr('🎵 Ateşin başında hüzünlü bir ezgi çaldın.')); })] : []),
+      ...(lit() ? [] : [tile('light', '🔥', Tr('Ateşi Yak'), () => { if (G.campLight()) again(); }, G.fireSrc() ? '' : Tr('Kibrit ya da çakmak gerek.'))]),
+      tile('sleep', '🛏', Tr('Uyu'), () => this.openSleep(tent ? 'camp' : lit() ? 'fire' : 'ground')),
+      tile('wait', '⏳', lit() ? Tr('Ateş Başında Bekle') : Tr('Otur ve Bekle'), () => this.openWait()),
+      ...(!tent && P.has('bedroll') ? [tile('tent', '⛺', Tr('Çadırı Kur'), () => { if (G.campTent()) again(); })] : []),
+      ...(P.has('harmonica') ? [tile('harp', '🎵', Tr('Mızıka Çal'), () => { Audio_.harmonica(); P.deCore = Math.min(100, P.deCore + 15); P.energy = Math.min(100, P.energy + 3); G.advanceClock(15); this.feed(lit() ? Tr('🎵 Ateşin başında hüzünlü bir ezgi çaldın.') : Tr('🎵 Mızıkayla kısa bir ezgi çaldın.')); })] : []),
       tile('save', '💾', Tr('Oyunu Kaydet'), () => G.saveGame()),
-      tile('pack', '⛺', Tr('Kampı Topla'), () => { G.packCamp(); this.pop(m); }),
+      tile('pack', tent ? '⛺' : '🫗', tent ? Tr('Kampı Topla') : Tr('Ateşi Söndür'), () => { G.packCamp(); this.pop(m); }),
     ] : [];
     const m = this.gridMenu({
-      title, cls: 'hearth' + (camp ? ' camp' : ''), sub: () => camp ? Tr`Ateşin başında ısınıyorsun • ${G.timeStr()}` : G.timeStr(), tip: Tr('Çiğ eti ateşe sürükle'),
+      title, cls: 'hearth' + (camp ? ' camp' : ''), sub: () => camp ? (lit() ? Tr`Ateşin başında ısınıyorsun • ${G.timeStr()}` : Tr`Ateş yanmıyor • ${G.timeStr()}`) : G.timeStr(), tip: Tr('Çiğ eti ateşe sürükle'),
       panes: [{ t: `<span>${Tr('Çanta')}</span>`, empty: Tr('Boş.') }, { t: `${Icons.glyph('fire', '#f0a040')}<span>${camp ? Tr('Ateş') : Tr('Ocak')}</span><small>${Tr('Pişir ve Üret')}</small>`, cls: 'ig-fire' }],
       build: (m) => [...tiles(), ...(P.has('canteen') ? [this.canteenItem(0)] : []), ...this.bagIds(P.inv, 0).map(id => bag(id, m)), ...RECIPES.map(recipe)],
       related: (a, b) => !!a && !!b && ((a.R && b.id && this.recipeUses(a.R, b.id)) || (b.R && a.id && this.recipeUses(b.R, a.id)) || false),

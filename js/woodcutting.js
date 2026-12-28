@@ -114,7 +114,7 @@ const Woodcutting = {
     }
   },
   stoke() {
-    if (!G.camp || G.camp.stokedUntil > G.clock || !G.player.removeItem('firewood')) return false;
+    if (!G.campLit() || G.camp.stokedUntil > G.clock || !G.player.removeItem('firewood')) return false;
     G.camp.stokedUntil = G.clock + 180;
     UI.feed(Tr('Ateş üç saat boyunca daha geniş bir alanı aydınlatacak.'));
     return true;

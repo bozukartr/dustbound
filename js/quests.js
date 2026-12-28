@@ -1198,6 +1198,7 @@ const STORY_SULLY = [
           const P = this.player, S = this.story;
           if (!P.has('binoculars')) P.addItem('binoculars', 1, true);
           if (!P.has('bedroll')) P.addItem('bedroll', 1, true);
+          if (!this.fireSrc()) P.addItem('matches', 1, true);
           P.addItem('raw_game', 2, true);
           return [
             S.campHow === 'follow' ? ['S', Tr('{kamp}, demek. Ardından gelmeseydin bunu öğrenemezdim; iyi iş çıkardın.')] : ['S', Tr('{kamp}... Biliyordum. Eski avcıların kamp yeri.')],

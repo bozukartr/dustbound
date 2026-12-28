@@ -225,8 +225,8 @@
         if (e.kind === 'lamp' || e.kind === 'grave' || e.kind === 'gun') { rec.log.length = mark; S.cap.push({ k: e.kind, e, M: null, x: e.x, y: e.y, ang: e.ang }); }
         // hikâyenin küçük eşyaları (js/tale.js)
         if (e.kind === 'tale' || e.kind === 'encp') { rec.log.length = mark; S.cap.push({ k: 'tale', e, M: null, x: e.x, y: e.y, ang: e.ang }); }
-        // oyuncunun kampı: taş halka, odunlar, alev, çadır ve oturak kütüğü 3B model (ışığı lightsOf'ta)
-        if (e.kind === 'camp') { rec.log.length = mark; S.cap.push({ k: 'campsite', M: null, x: e.x, y: e.y }); }
+        // oyuncunun kampı: taş halka, odunlar, alev, çadır ve oturak kütüğü 3B model (ışığı lightsOf'ta); çadırsız ya da sönük olabilir (js/camping.js)
+        if (e.kind === 'camp') { rec.log.length = mark; S.cap.push({ k: 'campsite', M: null, x: e.x, y: e.y, tent: e.tent !== false, lit: e.lit !== false }); }
         // otomobil: gövdesi 3B; sürücü (2D'de tentenin altında gizli) ön koltukta oturur; oyuncu nişan alırken 2D çizim onu zaten verdi
         if (e.kind === 'wagon' && e.motor && e.bx !== undefined) {
           S.cap.push({ k: 'car', e, M: null, x: e.bx, y: e.by, ang: e.bang, col: e.body || '#16161a' });
@@ -1798,7 +1798,7 @@
         const mesh = meshFor('tale|' + c.e.type + '|' + (c.e.n || 0), () => { const m = new Mesh(3000); c.e.build3(m, D3); return m; }), B = bones();
         B.set(M4.mul(M4.translate(X, fz(wx, wy) + (c.e.z || 0), Z), M4.rotY(-(c.e.ang || 0))), 0); next(); out.push({ mesh, bones: B });
       } else if (c.k === 'campsite') {
-        const mesh = meshFor('campsite', () => { const m = new Mesh(3000); P3.campsite(m); return m; });
+        const mesh = meshFor('campsite' + (c.tent ? '' : '|t') + (c.lit ? '' : '|s'), () => { const m = new Mesh(3000); P3.campsite(m, c.tent, c.lit); return m; });
         const B = bones(); B.set(M4.translate(X, terrainZ, Z), 0); next();
         out.push({ mesh, bones: B });
       } else if (c.k === 'wreck') {
@@ -2127,7 +2127,7 @@
     if (stairPath(g)) { const q = stairPath(g)[1]; add(q[0], q[1], fz(q[0], q[1]) + 12, 58, [1.0, 0.82, 0.4], 1.1 + 0.5 * Math.sin(g.t * 3.4)); }
     // oyuncunun kampının ve göçebe kamplarının ateşi (Melez çizimdeki gibi; kampın ateşi kurulduğu anda yanar)
     for (const e of g.ents) if (e.kind === 'tale' && e.lit && !e.remove) add(e.x, e.y, 8 + fz(e.x, e.y), 118 * Juice.flicker(e.id, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
-    if (g.camp) add(g.camp.x, g.camp.y, 8 + fz(g.camp.x, g.camp.y), (g.camp.stokedUntil > g.clock ? 148 : 96) * 1.2 * Juice.flicker(3.1, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
+    const kf = g.campLit(); if (kf) add(kf.x, kf.y, 8 + fz(kf.x, kf.y), (kf.stokedUntil > g.clock ? 148 : 96) * 1.2 * Juice.flicker(3.1, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);
     if (g.evFires) for (const [fx, fy] of g.evFires()) add(fx, fy, 8 + fz(fx, fy), 96 * 1.2 * Juice.flicker(fx * 0.37 + fy, g.t, 0.07), [1.0, 0.6, 0.28], 0.4 + nk);   // yol kenarındaki yabancının ateşi
     if (g.nomads) for (const c of g.nomads) if (c.spawned) add(c.x, c.y, 8 + fz(c.x, c.y), 100 * 1.2, [1.0, 0.6, 0.28], 0.4 + nk);
     // ışıklar döşemenin yüksekliğinde (iki katlı yapının merdiveni ve üst katı)

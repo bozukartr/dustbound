@@ -208,7 +208,7 @@ const GameSystems = {
     if (P.look.hat === 'wide' && amb > 28) felt -= 2;
     if (this.envCache && this.envCache.rain > 0.3 && !(P.coat && ITEMS[P.coat].coat.rain) && !this.insideB && !travel) felt -= 3;
     if (this.insideB || travel) felt = lerp(felt, 21, 0.6); // iç mekân: rüzgâr ve güneşten korunur
-    if (sleeping) felt = Math.max(felt, 18);
+    if (sleeping) felt = Math.max(felt, this._bedW === undefined ? 18 : this._bedW);
     // hissedilen sıcaklık yavaşça değişir: ateşe yaklaşınca ısınmak, uzaklaşınca soğumak zaman alır (~20 oyun dakikası)
     if (!this._feltOk || dtMin > 30) { this.feltTemp = felt; this._feltOk = true; }
     else this.feltTemp += (felt - this.feltTemp) * (1 - Math.exp(-dtMin / 20));
@@ -2682,7 +2682,8 @@ const GameSystems = {
       }
       // kamp ateşindeki yabancının kampı (js/roadevents.js)
       if (e.kind === 'camp' && e.stranger) { const acts = this.cfActs(e.stranger); if (acts.length) add(e.x, e.y, Tr('Yolcunun Kampı'), acts, 3); continue; }
-      if (e.kind === 'camp') { add(e.x, e.y, Tr('Kamp'), [{ n: Tr('Kamp Menüsü'), fn: () => UI.openCamp() }, { n: Tr('Kampı Topla'), hold: 1.2, kneel: 'work', fn: () => this.packCamp() }, ...(this.gang.mem || e.hideout ? [] : [this.gang.own ? { n: Tr('Çeteyi Yönet'), fn: () => UI.openGang() } : { n: Tr('Çete Kur'), fn: () => UI.openGangFound() }]), ...this.fndCampActs(e)], 4); continue; }
+      if (e.kind === 'camp' && e.tent === false) { add(e.x, e.y, Tr('Kamp Ateşi'), [{ n: Tr('Kamp Menüsü'), fn: () => UI.openCamp() }, ...this.campFireActs(e), { n: Tr('Ateşi Söndür'), hold: 0.8, kneel: 'work', fn: () => this.packCamp() }], 4); continue; }
+      if (e.kind === 'camp') { add(e.x, e.y, Tr('Kamp'), [{ n: Tr('Kamp Menüsü'), fn: () => UI.openCamp() }, ...this.campFireActs(e), { n: Tr('Kampı Topla'), hold: 1.2, kneel: 'work', fn: () => this.packCamp() }, ...(this.gang.mem || e.hideout ? [] : [this.gang.own ? { n: Tr('Çeteyi Yönet'), fn: () => UI.openGang() } : { n: Tr('Çete Kur'), fn: () => UI.openGangFound() }]), ...this.fndCampActs(e)], 4); continue; }
       // efsanenin izi: incelenince arama çemberi daralır (js/legends.js)
       if (e.kind === 'prop' && e.lgClue) { add(e.x, e.y, e.label, [{ n: Tr('İzi İncele'), hold: 0.8, kneel: 'look', fn: () => this.legendClue(e) }], 1); continue; }
       // devrilmiş yük arabası (js/roadevents.js)
@@ -3433,14 +3434,16 @@ const GameSystems = {
     if (this.law.level > 0) { UI.feed(Tr('Aranırken uyuyamazsın!'), 'warn'); return; }
     UI.fade(() => {
       // tehlike (restBreak) uykuyu böler: uykuda ölünmez
-      const steps = Math.round(hours * 6), hp0 = P.hp;
-      let why = null;
+      const steps = Math.round(hours * 6), hp0 = P.hp, rough = where === 'ground' || where === 'fire', [gain, cap] = CAMPING.REST[where] || CAMPING.REST.camp;   // yer, ateş başı, çadır, yatak (js/camping.js)
+      let why = null, wet = 0;
+      this._bedW = rough ? -99 : where === 'camp' && !this.campLit() ? 12 : 18;   // yatağın, tulumun sıcaklığı; yerde yalnız ateş ısıtır
       for (let k = 0; k < steps && !why; k++) {
         const h1 = P.hp;
         this.advanceClock(10);
         this.weatherUpdate(10);
         this.survivalUpdate(10, true);
-        P.energy = Math.min(100, P.energy + 12.5 / 6);
+        const rain = rough && !this.insideB && this.localWeather(P.x, P.y).rain > CAMPING.RAIN[0]; if (rain) wet++;
+        P.energy = Math.max(P.energy, Math.min(cap, P.energy + gain / 6 * (rain ? 0.5 : 1)));
         if (this.state !== 'play') return;
         why = this.restBreak(hp0, h1);
       }
@@ -3448,7 +3451,7 @@ const GameSystems = {
         UI.fadeText(Tr('Uykun bölündü...'));
         UI.help(Tr`Uykun bölündü. ${why}`, 8);
       } else {
-        P.sta = P.maxSta; P.de = Math.max(P.de, 50);
+        P.sta = Math.max(P.sta, P.maxSta * (rough ? 0.7 : 1)); if (!rough) P.de = Math.max(P.de, 50); else if (wet > 3) UI.feed(Tr('Yağmurda sırılsıklam uyandın.'));
         if (where === 'home' && this.hasPerk('home')) { P.hp = P.maxHp; P.deCore = 100; }
         if (where === 'home' && this.family.spouse) { P.hp = P.maxHp; UI.feed(Tr`❤ ${this.family.spouse.name} ile huzurlu bir uyku.`); }
         if (where === 'hotel') P.clean = Math.max(P.clean, 60);
@@ -3458,8 +3461,8 @@ const GameSystems = {
       this.saveGame(true);
       UI.feed(Tr('💾 Oyun kaydedildi'));
       // uyurken saldırı
-      if (!why && where === 'camp' && this.isNight && chance(0.1)) { this.eventT = 0; UI.help(Tr('Bir ses seni uyandırdı...'), 4); }
-      this.qEvent('sleep', where);
+      if (!why && CAMPING.NIGHT[where] && this.isNight && chance(CAMPING.NIGHT[where])) { this.eventT = 0; UI.help(Tr('Bir ses seni uyandırdı...'), 4); }
+      this.qEvent('sleep', rough ? 'camp' : where);   // hikâyede kırda geçen her gece sayılır
     }, Tr`${Math.round(hours)} saat uyudun...`);
   },
   /* Saatler onar dakikalık adımlarla geçer; tehlikede durur, nedenini döndürür (yoksa null) */
@@ -3602,20 +3605,22 @@ const GameSystems = {
     if (C0 && !C0.hideout && !C0.remove) {
       const d = dist(C0.x, C0.y, P.x, P.y);
       if (d < CAMP_OWN.near) { UI.openCamp(); return; }
-      {
+      if (C0.tent !== false) {   // çadırsız ateş geride kalabilir: yenisi yanınca eskisi geçer
         UI.feed(Tr`Kampın kurulu: ${fmtDist(d)} ${dirWord(C0.x - P.x, C0.y - P.y)}. Önce onu topla.`, 'warn');
+        if (P.energy < 60) this.groundSleep();   // yorgunsan burada kıvrılırsın
         return;
       }
     }
-    if (!P.has('bedroll')) { UI.feed(Tr('Uyku Tulumun yok. Genel mağazada satılır.'), 'warn'); return; }
+    const bed = P.has('bedroll'), src = this.fireSrc(); if (!bed && !src) { this.groundSleep(); return; }   // js/camping.js
     if (W.townAt(P.x, P.y, 30)) { UI.feed(Tr('Kasabaya bu kadar yakın kamp kuramazsın.'), 'warn'); return; }
     if (W.railNear(P.x, P.y + 14, CAMP_OWN.rail)) { UI.feed(Tr('Demiryoluna bu kadar yakın kamp kuramazsın.'), 'warn'); return; }
-    if (this.law.level > 0) { UI.feed(Tr('Aranırken kamp kuramazsın.'), 'warn'); return; }
-    for (const e of this.ents) if (!e.dead && ((e.kind === 'npc' && e.hostile && !e.bound) || (e.kind === 'animal' && e.state === 'attack')) && dist2(e.x, e.y, P.x, P.y) < 400 * 400) { UI.feed(Tr('Yakında tehlike var!'), 'warn'); return; }
+    const no = this.campNo(); if (no) { UI.feed(no, 'warn'); return; }
     if (W.blocked(P.x, P.y + 14, 6) || W.isWaterPx(P.x, P.y + 14)) { UI.feed(Tr('Burası kamp için uygun değil.'), 'warn'); return; }
-    if (this.camp) this.camp.remove = true;
-    this.camp = new Camp(P.x, P.y + 14);
+    const lit = !!src && this.campStrike(bed); if (!bed && !lit) { if (P.energy < 60) this.groundSleep(); return; }   // yağmur: ateş tutmadı
+    if (this.camp) this.campOut(this.camp);
+    this.camp = new Camp(P.x, P.y + 14, bed, lit);
     this.camp.seen = this.clock;
+    if (!lit) UI.feed(Tr('Ateş yakacak bir şeyin yok. Kibrit ya da çakmak bulunca yakarsın.'));
     this.addEnt(this.camp);
     this.stat('camps', 1);
     Audio_.ui('ok');
@@ -3623,14 +3628,14 @@ const GameSystems = {
     this.qEvent('camp');
   },
   /* kurulu kendi kampın yok (saklı kamp sayılmaz: kurulan kamp onun yerine geçer) */
-  campFree() { const C = this.camp; return !C || C.hideout || C.remove; },
+  campFree() { const C = this.camp; return !C || C.hideout || C.remove || C.tent === false; },
   /* Kampı topla (kamp menüsü): uyku tulumu sende kalır, yeni kamp kurulabilir */
   packCamp() {
     const C = this.camp;
     if (!C) return;
-    C.remove = true; this.ents = this.ents.filter(e => e !== C); this.camp = null; this.remMarkAt('ash', C.x, C.y, 6);   // sönmüş ocağın izi günlerce kalır (js/remains.js)
+    this.campOut(C);
     Audio_.play('cloth', { vol: 1.2, rate: 0.85 }) || Audio_.thud(0.25);
-    UI.feed(Tr('Kampı topladın.'));
+    UI.feed(C.tent === false ? Tr('Ateşi söndürdün.') : Tr('Kampı topladın.'));
   },
   /* ---------------- unutulan kamp ve haydut kampları ----------------
      Oyuncunun kampı (G.camp) dünyada kalır, haritada işaretlidir, kayıtla korunur. Yanında bulundukça "görülür"; iki
@@ -3640,12 +3645,12 @@ const GameSystems = {
      bir daha haydut gelmez) ya da kampın yoksa sahiplenilebilir. Hikâyenin kampı hikâye sürerken toplanmaz. */
   ownCampTick() {
     const C = this.camp, P = this.player;
-    if (!C || C.hideout || C.remove) return;
+    if (!C || C.hideout || C.remove || this.campFireTick(C)) return;
     if (C.seen === undefined || dist(C.x, C.y, P.x, P.y) < CAMP_OWN.see) { C.seen = this.clock; return; }
     const hr = Math.floor(this.clock / 60);
     if (C.chkH === hr) return;
     C.chkH = hr;
-    if (this.clock - C.seen > CAMP_OWN.lose && dist(C.x, C.y, P.x, P.y) > CAMP_OWN.far && Math.random() < CAMP_OWN.perHour) this.loseCamp();
+    if (C.tent !== false && this.clock - C.seen > CAMP_OWN.lose && dist(C.x, C.y, P.x, P.y) > CAMP_OWN.far && Math.random() < CAMP_OWN.perHour) this.loseCamp();
   },
   loseCamp() {
     const C = this.camp;
@@ -3696,7 +3701,7 @@ const GameSystems = {
     this.unstampCamp(p);
     p.gone = true; this.campsGone[p.id] = this.day; this._devCamps = null;
     if (claim && this.campFree() && P.has('bedroll')) {
-      if (this.camp) this.camp.remove = true;   // saklı kampın yerine
+      if (this.camp) this.campOut(this.camp);   // saklı kampın ya da çadırsız ateşin yerine
       this.camp = new Camp(p.x, p.y); this.camp.seen = this.clock; this.addEnt(this.camp);
       UI.feed(Tr`${p.n}: kamp artık senin.`);
     } else {
@@ -3730,7 +3735,7 @@ const GameSystems = {
   },
   saveCamps() {
     const C = this.camp;
-    return { own: C && !C.hideout && !C.remove ? { x: Math.round(C.x), y: Math.round(C.y), seen: C.seen, stokedUntil: C.stokedUntil } : null, dyn: this.dynCamps, gone: this.campsGone, seq: this.dynCampSeq || 0 };
+    return { own: C && !C.hideout && !C.remove ? { x: Math.round(C.x), y: Math.round(C.y), seen: C.seen, stokedUntil: C.stokedUntil, tent: C.tent !== false, lit: C.lit !== false } : null, dyn: this.dynCamps, gone: this.campsGone, seq: this.dynCampSeq || 0 };
   },
   loadCamps(d) {
     this.dynCamps = []; this.campsGone = {}; this.dynCampSeq = 0;
@@ -3739,6 +3744,6 @@ const GameSystems = {
     this.campsGone = d.gone || {};
     for (const r of d.dyn || []) { this.dynCamps.push(r); this.addDynCamp(r); }
     for (const p of this.world.pois) if (p.kind === 'camp' && !p.dyn && this.campsGone[p.id] !== undefined) { this.unstampCamp(p); p.gone = true; }
-    if (d.own) { const C = new Camp(d.own.x, d.own.y); C.seen = d.own.seen; C.stokedUntil = d.own.stokedUntil; this.camp = C; this.addEnt(C); }
+    if (d.own) { const C = new Camp(d.own.x, d.own.y, d.own.tent !== false, d.own.lit !== false); C.seen = d.own.seen; C.stokedUntil = d.own.stokedUntil; this.camp = C; this.addEnt(C); }
   },
 };

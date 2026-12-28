@@ -34,6 +34,8 @@ const Handbook = {
         Tr`Oyunda bir saat gerçekte yaklaşık <b>${hour} saniye</b>, bir gün yaklaşık <b>${dayMin} dakika</b> sürer.`,
         Tr`Bu hayatta bir yıl <b>${G.dpy} oyun günü</b> sürer (yaşlanma hızı yeni hayatta seçilir).`,
         Tr('Uyurken zaman hızla akar; açlık ve susuzluk uyurken yarı hızla azalır, uyku dolar.'),
+        Tr`Yatakta ve çadırda uyku tam dolar. Ateşin başında en çok <b>${CAMPING.REST.fire[1]}</b>, çıplak yerde en çok <b>${CAMPING.REST.ground[1]}</b>.`,
+        Tr`Kırda ${Input.glyph('camp')}: Uyku Tulumun varsa çadır, kibritin ya da çakmağın varsa ateş, hiçbiri yoksa yere kıvrılırsın.`,
       ]) },
       { id: 'health', ic: 'heart', t: Tr('Sağlık ve İyileşme'), b: () => li([
         Tr('Canın kendiliğinden dolar: açlık ve susuzluk 20\'nin, uyku 10\'un üstündeyken; hasta ya da zehirli değilken, sıcaktan ya da soğuktan bitkin değilken.'),

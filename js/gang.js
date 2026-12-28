@@ -88,7 +88,7 @@ const GangSystems = {
   gangFriend(i) { const S = this.gang; return !!S && (S.mem && S.mem.g === i || S.own && S.own.g === i || S.inv && S.inv.g === i && this.day <= S.inv.d || (S.rel[i] || 0) >= 45); },
   gangSize() { const O = this.gang.own; return O ? O.crew.length : 0; },
   gangMax() { const O = this.gang.own; return O ? GANG.MAX + GANG.TENT * (O.up.cadir || 0) : 0; },
-  gangHQ() { const O = this.gang && this.gang.own; if (!O) return null; if (O.g !== undefined && O.g !== null) { const p = this.gangPoi(O.g); return p && !p.gone ? { x: p.x, y: p.y } : null; } const C = this.camp; return C && !C.hideout && !C.remove ? { x: C.x, y: C.y - 6 } : null; },
+  gangHQ() { const O = this.gang && this.gang.own; if (!O) return null; if (O.g !== undefined && O.g !== null) { const p = this.gangPoi(O.g); return p && !p.gone ? { x: p.x, y: p.y } : null; } const C = this.camp; return C && !C.hideout && !C.remove && C.tent !== false ? { x: C.x, y: C.y - 6 } : null; },
 
   /* js/systems.js kampı kurunca: dost kampta haydutlar düşman değildir; reis de oradadır */
   gangSpawnCamp(p, L) {

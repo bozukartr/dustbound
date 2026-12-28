@@ -21,7 +21,7 @@ const RestSystems = {
     let best = null;
     const add = (x, y, ang, o = {}) => { const d = dist(P.x, P.y, x, y); if (!best || d < best.d) best = Object.assign({ x, y, ang, d, chair: true }, o); };
     // kamp ateşi: yanında yerde
-    if (!b && this.camp && dist(P.x, P.y, this.camp.x, this.camp.y) < 60) { const a = Math.atan2(P.y - this.camp.y, P.x - this.camp.x); return { x: this.camp.x + Math.cos(a) * 21, y: this.camp.y + Math.sin(a) * 17, ang: a + Math.PI, chair: false, k: 'ates', b: null, fire: [this.camp.x, this.camp.y] }; }
+    if (!b && this.campLit() && dist(P.x, P.y, this.camp.x, this.camp.y) < 60) { const a = Math.atan2(P.y - this.camp.y, P.x - this.camp.x); return { x: this.camp.x + Math.cos(a) * 21, y: this.camp.y + Math.sin(a) * 17, ang: a + Math.PI, chair: false, k: 'ates', b: null, fire: [this.camp.x, this.camp.y] }; }
     for (let y = ty - 3; y <= ty + 3; y++) for (let x = tx - 3; x <= tx + 3; x++) {
       if (!W.inb(x, y)) continue;
       const o = W.obj[y * WW + x], cx = x * TS + 8, cy = y * TS + 8, r = b && b.plan && b.plan.rot ? b.plan.rot[(x - b.x) + ',' + (y - b.y)] || 0 : 0, [fx, fy] = heTurn(0, 1, r), a = Math.atan2(fy, fx);

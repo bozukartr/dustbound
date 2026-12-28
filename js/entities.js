@@ -2736,16 +2736,19 @@ class GunDrop extends Ent {
 
 /* ---------------- Kamp ---------------- */
 class Camp extends Ent {
-  constructor(x, y) { super(x, y); this.kind = 'camp'; this.r = 0; }
-  update() { FX.fireSource(this.x, this.y); }
+  /* tent: çadırı var mı; lit: ateşi yanıyor mu (js/camping.js) */
+  constructor(x, y, tent = true, lit = true) { super(x, y); this.kind = 'camp'; this.r = 0; this.tent = tent; this.lit = lit; }
+  update() { if (this.lit !== false) FX.fireSource(this.x, this.y); }
   draw(ctx) {
     const x = this.x, y = this.y;
+    if (this.tent !== false) {
     Spr.shadow(ctx, x + 18, y - 4, 9, 4, 0.25);
     ctx.fillStyle = '#b8a880'; ctx.beginPath(); ctx.moveTo(x + 8, y - 2); ctx.lineTo(x + 16, y - 16); ctx.lineTo(x + 24, y - 2); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#98885e'; ctx.beginPath(); ctx.moveTo(x + 16, y - 16); ctx.lineTo(x + 24, y - 2); ctx.lineTo(x + 18, y - 2); ctx.closePath(); ctx.fill();
+    }
     ctx.fillStyle = '#6a4424'; ctx.fillRect(x - 16, y + 2, 10, 4);
     for (let k = 0; k < 7; k++) { const a = k / 7 * TAU; Spr.circ(ctx, x + Math.cos(a) * 4.5, y + Math.sin(a) * 3.5, 1.4, '#6a6660'); }
     Spr.line(ctx, x - 3, y - 1, x + 3, y + 1, '#4a3222', 1.8); Spr.line(ctx, x - 3, y + 1, x + 3, y - 1, '#4a3222', 1.8);
-    Spr.fire(ctx, x, y, G.t, 1);
+    if (this.lit !== false) Spr.fire(ctx, x, y, G.t, 1);
   }
 }

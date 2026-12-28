@@ -394,7 +394,7 @@ module.exports = {
         w.remove = true; G.myWagon = null;
         // gece kamp kurulur
         G.clock = Math.floor(G.clock / 1440) * 1440 + 23 * 60;
-        if (!P.has('bedroll')) P.addItem('bedroll', 1, true);
+        if (!P.has('bedroll')) P.addItem('bedroll', 1, true); if (!P.has('matches')) P.addItem('matches', 1, true);
         for (const e of G.ents) if (e.hostile) e.remove = true;
         G.law.level = 0; if (G.camp) G.packCamp();
         G.setupCamp(); UI.closeAll();
