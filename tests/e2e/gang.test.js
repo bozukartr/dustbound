@@ -41,7 +41,7 @@ module.exports = {
         UI.closeAll(); G.state = 'play'; UI.hudX = 0; const m0 = S.mem, w0 = S.own; S.mem = null; S.own = null; o.bos = T()[0]; G.player.x = G.gangPoi(1).x - 9000;
         S.mem = { g: 1, rep: 20, test: 0, job: null, d: G.day }; const J = S.mem.job = G.gangJob('tax', G.gangPoi(1)); J.u = G.day + 3; o.al = T(); o.sol = sol(); UI.hudX = 5; o.radar = T()[1]; UI.hudX = 0;
         const ad = J.b.map(k => G.bByKey(k).name.replace(G.world.towns.find(q => q.id === J.t).n + ' ', '')); o.iki = ad.every(n => o.al[2].includes(n)); J.dn = [0]; G.gangStep(J); o.bir = T(); o.kalan = o.bir[2].includes(ad[1]) && !o.bir[2].includes(ad[0]);
-        J.u = G.day; o.son = sol()[2]; J.u = G.day - 1; o.gec = sol()[2]; o.kart = /Çete İşi/.test(UI.pauseDossier()); J.dn = [0, 1]; G.setWaypoint(null); G.gangStep(J); o.bitti = T(); const q = G.gangPoi(1); o.yol = [G.waypoint.x === q.x, G.waypoint.y === q.y];
+        J.u = G.day; o.son = sol()[2]; J.u = G.day - 1; o.gec = sol()[2]; o.kart = /Süren iş/.test(UI.pauseDossier()) && /Haraç/.test(UI.pauseDossier()); J.dn = [0, 1]; G.setWaypoint(null); G.gangStep(J); o.bitti = T(); const q = G.gangPoi(1); o.yol = [G.waypoint.x === q.x, G.waypoint.y === q.y];
         el.click(); sol(); el.click(); o.dokun = T()[1]; const Y = JSON.parse(JSON.stringify(G.saveGang())); o.kayit = Y.mem.job.done; S.mem.job = null; o.yok = T()[0]; S.mem = m0; S.own = w0; return o;
       });
       t.eq([r.bos, r.al.slice(0, 2), r.sol.slice(0, 2), r.radar, r.iki, r.bir.slice(0, 2), r.kalan], [true, [false, true], [false, false], true, true, [false, true], true], 'parlar ve solar');

@@ -65,7 +65,7 @@ const UI = {
     };
     m.focusFirst = () => { const ns = m.navs(); const pref = ns.find(n => n.classList.contains('pref')); m.setFocus(pref || ns[0], true); };
     m.move = (dx, dy) => {
-      const ns = m.navs(), slide = () => { const s = opts.scroll && dy && $('.scroll', el); if (s) s.scrollTop += dy * 110; return !!s; };
+      const ns = m.navs(), slide = () => { if (dx && opts.page) opts.page(dx); const s = opts.scroll && dy && (opts.page ? opts.page() : $('.scroll', el)); if (s) s.scrollTop += dy * 110; return !!s; };
       if (!ns.length) { slide(); return; }
       if (!m.focusEl || !ns.includes(m.focusEl)) { m.setFocus(ns[0]); return; }
       if (dx && m.focusEl.dataset.lr !== undefined) { m.focusEl._lr && m.focusEl._lr(dx); Audio_.ui('move'); return; }
@@ -178,7 +178,7 @@ const UI = {
         else if (m.opts.onTab && I.pressed('tabR')) m.opts.onTab(1);
         else if (m.opts.onAlt && I.pressed('alt')) m.opts.onAlt(m);
         if (m.opts.scroll) {
-          const s = m.el.querySelector('.scroll');
+          const s = m.opts.page ? m.opts.page() : m.el.querySelector('.scroll');
           if (s) { const ax = Input.axes[3]; if (Math.abs(ax) > 0.2) s.scrollTop += ax * dt * 600; }
         }
       }
@@ -220,7 +220,7 @@ const UI = {
   menu(spec) {
     // kâğıtta açılan menü (js/evrak.js): tek sayfa ya da liste ve belge (iki sayfa)
     const ev = Evrak.skin(spec, this.top()), art = ev && spec.art !== undefined ? spec.art : '';
-    const el = el_('div', 'modal panel ' + (spec.cls || '') + (ev ? ` ev ev-${ev.tone}${spec.side ? ' two' : ''}` : ''));
+    const el = el_('div', 'modal panel ' + (spec.cls || '') + (ev ? ` ev ev-${ev.tone}${spec.side ? ' two' : ''}${ev.book ? ' defter' : ''}` : ''));
     let m;
     const render = () => {
       // Yenilemede satırı imlecin altında tut. Sekme değişince focusEl zaten temizlenir.
@@ -245,7 +245,7 @@ const UI = {
       }
       const sub = spec.sub ? (typeof spec.sub === 'function' ? spec.sub(m) : spec.sub) : '';
       let h = `<div class="p-head${wl ? ' has-wallet' : ''}${spec.purse ? ' has-purse' : ''}">${wl}<div class="p-title">${ev && !spec.side ? Evrak.title(spec.title) : spec.title}</div>${sub ? `<div class="p-sub">${sub}</div>` : ''}${art ? Evrak.art(art) : ''}</div>`;
-      if (ev) h = `<i class="ev-p"></i>${spec.side ? '<i class="ev-q"></i>' : ''}` + h;
+      if (ev) h = (ev.book ? '<i class="df-b"></i>' : `<i class="ev-p"></i>${spec.side ? '<i class="ev-q"></i>' : ''}`) + h;
       if (spec.tabs) h += `<div class="p-tabs">${Input.glyph('tabL')}${spec.tabs.map((t, i) => `<span class="tab ${i === m.tab ? 'on' : ''}" data-tab="${i}">${t}</span>`).join('')}${Input.glyph('tabR')}</div>`;
       // listHead: listenin üstünde kaymayan sütun başlığı (dükkânda Sende / Fiyat)
       const cap = spec.listHead ? spec.listHead(m) : '';
@@ -293,7 +293,7 @@ const UI = {
       onTab: spec.tabs ? (d) => { m.tab = (m.tab + d + spec.tabs.length) % spec.tabs.length; m.focusEl = null; render(); m.focusFirst(); Audio_.ui('move'); } : null,
       onFocus: (n) => {
         const it = m.items[+n.dataset.i];
-        if (spec.side) $('.p-side', el).innerHTML = it ? spec.side(it, m) || (ev ? Evrak.blank(ev, it) : '') : '';
+        if (spec.side) { const q = $('.p-side', el), h = it ? spec.side(it, m) || (ev ? Evrak.blank(ev, it) : '') : ''; if (!ev || !ev.book || q._h !== h) { q._h = h; q.innerHTML = h; } }   // defterde sayfa seçimle değişmez: yeniden kurulmaz
         // onay tuşunun adı seçili öğeye göre değişebilir (çantada Ye / Giy / Kullan)
         if ((typeof spec.okLabel === 'function' || (ev && spec.side)) && !spec.footer) { const f = $('.p-foot', el); if (f) f.innerHTML = this.footer(spec, it, m); }
       },
@@ -2300,35 +2300,23 @@ const UI = {
   },
   townsJournal() {
     const D = G.dev;
-    if (!D) return '';
+    if (!D) return ['', ''];
     const y = G.year, rank = (t) => (D.towns[t.id].ghost ? -1 : D.towns[t.id].tier);
-    let h = `<div class="jr-dev-h">${Tr`${y} • ${G.eraOf(y).n} dönemi`}</div>`;
-    h += `<p class="jr-note">${Tr`Toplam nüfus: ${G.population()}`}</p>`;
-    h += `<table class="jr-biz jr-towns"><tr><th>${Tr`Kasaba`}</th><th>${Tr`Durum`}</th><th>${Tr`Nüfus`}</th><th>${Tr`Gidişat`}</th><th>${Tr`Türü`}</th></tr>`;
+    let h = `${this.dfHead(Tr('Kasabalar'), Tr`${y} • ${G.eraOf(y).n} dönemi`)}<table class="jr-biz jr-towns"><tr><th>${Tr`Kasaba`}</th><th>${Tr`Durum`}</th><th>${Tr`Nüfus`}</th><th>${Tr`Gidişat`}</th></tr>`;
     for (const t of [...G.world.towns].sort((a, b) => rank(b) - rank(a) || a.n.localeCompare(b.n))) {
       const S = D.towns[t.id];
       const tr = S.ghost ? ['gh', Tr('terk edilmiş')] : D.y <= START_YEAR ? ['eq', '—'] : S.g > 0.01 ? ['up', Tr('▲ büyüyor')] : S.g < -0.01 ? ['dn', Tr('▼ geriliyor')] : ['eq', Tr('■ durgun')];
       // nüfus; altında kuruluştan beri gelen yeni binalar ve tahta perdeyle kapananlar
       const nb = G.devBuilt(t), ns = G.devShutN(t), sub = [nb ? Tr`${nb} yeni bina` : '', ns ? Tr`${ns} kapalı` : ''].filter(Boolean).join(' · ');
-      h += `<tr><td>${t.fd ? escapeHtml(t.n) + ' ★' : t.n}${t.station ? ' 🚂' : ''}</td><td>${G.devTierName(t)}<div class="dv-bar"><i style="width:${S.ghost ? 0 : Math.round(clamp(S.prog, 0, 1) * 100)}%"></i></div></td><td>${G.population(t)}${sub ? `<div class="jr-sm">${sub}</div>` : ''}</td><td class="dv-${tr[0]}">${tr[1]}</td><td>${G.devKind(t).n}</td></tr>`;
+      h += `<tr><td>${t.fd ? escapeHtml(t.n) + ' ★' : t.n}${t.station ? ' 🚂' : ''}<div class="jr-sm">${G.devKind(t).n}</div></td><td>${G.devTierName(t)}<div class="dv-bar"><i style="width:${S.ghost ? 0 : Math.round(clamp(S.prog, 0, 1) * 100)}%"></i></div></td><td>${G.population(t)}${sub ? `<div class="jr-sm">${sub}</div>` : ''}</td><td class="dv-${tr[0]}">${tr[1]}</td></tr>`;
     }
-    h += '</table>';
-    h += G.mayJournal(); if (G.memorials.length) h += '<h3 class="jr-sub">' + Tr('Son vefatlar') + '</h3>' + G.memorialList(G.memorials.slice(-8));
-    const news = (G.settlement?.news || []).slice(-10).reverse();
-    if (news.length) h += `<h3 class="jr-sub">${Tr('Kasaba haberleri')}</h3><ul class="jr-news">${news.map(n =>
-      `<li><b>${G.yearAt(n.d)}</b>${escapeHtml(n.text)}</li>`).join('')}</ul>`;
-    h += `<h3 class="jr-sub">${Tr`Son gelişmeler`}</h3>`;
-    const L = D.log.slice(-12).reverse().map(e => G.devStory(e)).filter(Boolean);
-    h += L.length ? `<ul class="jr-news">${L.map(s => `<li><b>${s.y}</b>${s.s}</li>`).join('')}</ul>`
-      : `<p class="jr-note">${Tr('Henüz bir gelişme yok.')}</p>`;
-    return h;
-  },
-  /* Nüfuz satırı (js/influence.js): basamak, puan, parçaları ve bulunduğun kasabadaki nüfuz */
-  infRow() {
-    if (!G.infl) return '';
-    const v = G.influence(), L = INF_LV[G.infLv(v)], p = G.infParts(), t = G.infTown(), lv = t ? G.influence(t) : v, sg = (x) => (x >= 0 ? '+' : '') + Math.round(x);
-    return `<div class="jr-row">${Tr`<b>Nüfuz:</b> ${L.n} (${v})`}<div class="infbar"><i style="width:${v}%"></i>${INF_LV.slice(1).map(l => `<b style="left:${l.min}%"></b>`).join('')}</div>`
-      + `<div class="jr-sm">${Tr`Servet ${sg(p.wealth)} · Onur ${sg(p.honor)} · Varlıklar ${sg(p.assets)}`}${p.taint ? ' · ' + Tr`Skandal ${sg(p.taint)}` : ''}${t && lv !== v ? ' · ' + Tr`${t.n} kasabasında ${lv}` : ''}</div><div class="jr-sm">${L.d}</div></div>`;
+    h += `</table><p class="jr-note">${Tr`Toplam nüfus: ${G.population()}`}</p>`;
+    // sağ sayfa: son gelişmeler, haberler, belediyeler, vefatlar
+    const L = D.log.slice(-12).reverse().map(e => G.devStory(e)).filter(Boolean), news = (G.settlement?.news || []).slice(-10).reverse(), li = (y, x) => `<li><b>${y}</b><span>${x}</span></li>`;
+    let r = this.dfHead(Tr('Son gelişmeler')) + (L.length ? `<ul class="jr-news">${L.map(q => li(q.y, q.s)).join('')}</ul>` : `<p class="jr-note">${Tr('Henüz bir gelişme yok.')}</p>`);
+    if (news.length) r += `<h3 class="jr-sub">${Tr('Kasaba haberleri')}</h3><ul class="jr-news">${news.map(n => li(G.yearAt(n.d), escapeHtml(n.text))).join('')}</ul>`;
+    r += G.mayJournal(); if (G.memorials.length) r += '<h3 class="jr-sub">' + Tr('Son vefatlar') + '</h3>' + G.memorialList(G.memorials.slice(-8));
+    return [h, r];
   },
   /* Rüşvet söylentileri, maaştaki şerifler ve skandal lekesi (js/influence.js) */
   heatRow() {
@@ -2349,12 +2337,13 @@ const UI = {
     if (!L.length && !G.lotsOwned.length) h += `<p class="jr-note">${Tr('Henüz bir işletmen yok. Satılıkların listesi ilçe binasında.')}</p>`;
     else {
       let tot = 0, cash = 0;
-      h += `<div class="jr-firm"><button type="button" class="jr-btn" data-firm="1">${Icons.glyph('book', '#f0d487')} ${Tr`İşletme Defterini Aç`} ${Input.glyph('firm')}</button></div><table class="jr-biz"><tr><th>${Tr`İşletme`}</th><th>${Tr`Kasaba`}</th><th>${Tr`Yönetici`}</th><th>${Tr`Mal`}</th><th>${Tr('@işletme|Kasa')}</th><th>${Tr('@gelir|Günlük')}</th></tr>`;
+      h += `<div class="jr-firm"><button type="button" class="jb-g nav" data-firm="1">${Tr`İşletme Defterini Aç`}${Input.device === 'touch' ? '' : ' ' + Input.glyph('firm')}</button></div><table class="jr-biz"><tr><th>${Tr`İşletme`}</th><th>${Tr`Mal`}</th><th>${Tr('@işletme|Kasa')}</th><th>${Tr('@gelir|Günlük')}</th></tr>`;
       for (const z of L) {
         const t = G.bizTown(z.town);
-        if (z.site) { h += `<tr><td>${BUILDINGS[z.type].n}</td><td>${t ? t.n : ''}</td><td>${escapeHtml(z.mgr.name)}</td><td colspan="3" class="dim">${Tr`İnşaat: ${Math.max(0, z.ready - G.day)} gün kaldı`}</td></tr>`; continue; }
+        const sub = `<div class="jr-sm">${t ? t.n + ' · ' : ''}${escapeHtml(z.mgr.name)}</div>`;
+        if (z.site) { h += `<tr><td>${BUILDINGS[z.type].n}${sub}</td><td colspan="3" class="dim">${Tr`İnşaat: ${Math.max(0, z.ready - G.day)} gün kaldı`}</td></tr>`; continue; }
         const est = G.bizDailyEst(z); tot += est; cash += z.cash;
-        h += `<tr><td>${escapeHtml(G.bizName(z))}</td><td>${t ? t.n : ''}</td><td>${escapeHtml(z.mgr.name)} <span class="dim">(${MGR_TRAITS[z.mgr.trait].n})</span></td><td class="st-${G.bizStockCls(z)}">${G.bizStockWord(z)}</td><td>${z.bank ? Tr('bankaya') : fmtMoney(z.cash)}</td><td>${this.fbMoney(est)}</td></tr>`;
+        h += `<tr><td>${escapeHtml(G.bizName(z))}${sub}</td><td class="st-${G.bizStockCls(z)}">${G.bizStockWord(z)}</td><td>${z.bank ? Tr('bankaya') : fmtMoney(z.cash)}</td><td>${this.fbMoney(est)}</td></tr>`;
       }
       h += `</table><p class="jr-note">${Tr`Kasalarda ${fmtMoney(cash)} var. Günlük ortalama kâr ${fmtMoney(tot)}.`}</p>`;
       const free = G.lotsOwned.filter(id => !G.biz.some(z => z.lot === id));
@@ -2402,8 +2391,8 @@ const UI = {
     if (G.tycoon && G.tycoon.fines) h += `<p class="jr-note st-low">${Tr`Ödenen tekel cezaları: ${fmtMoney(G.tycoon.fines)}`}</p>`;
     const banks = G.biz.filter(z => z.fin && !z.site);
     if (banks.length) {
-      h += `<h3 class="jr-h">${Tr`Bankaların`}</h3><table class="jr-biz"><tr><th>${Tr`Banka`}</th><th>${Tr`Mevduat`}</th><th>${Tr`Krediler`}</th><th>${Tr`Sermaye`}</th><th>${Tr`Güven`}</th><th>${Tr`Dünkü kâr`}</th></tr>`;
-      for (const z of banks) { const F = z.fin; h += `<tr><td>${G.bizName(z)}${F.run ? ` <span class="st-low">${Tr('(panik)')}</span>` : ''}</td><td>${fmtMoney(F.d)}</td><td>${fmtMoney(F.l)}</td><td class="${F.e < 0 ? 'st-low' : ''}">${fmtMoney(F.e)}</td><td>${G.bankTrustWord(F.tr)}</td><td class="${F.prof < 0 ? 'st-low' : ''}">${fmtMoney(F.prof)}</td></tr>`; }
+      h += `<h3 class="jr-h">${Tr`Bankaların`}</h3><table class="jr-biz"><tr><th>${Tr`Banka`}</th><th>${Tr`Mevduat`}</th><th>${Tr`Sermaye`}</th><th>${Tr`Dünkü kâr`}</th></tr>`;
+      for (const z of banks) { const F = z.fin; h += `<tr><td>${G.bizName(z)}${F.run ? ` <span class="st-low">${Tr('(panik)')}</span>` : ''}<div class="jr-sm">${Tr`Güven`}: ${G.bankTrustWord(F.tr)} · ${Tr`Krediler`}: ${fmtMoney(F.l)}</div></td><td>${fmtMoney(F.d)}</td><td class="${F.e < 0 ? 'st-low' : ''}">${fmtMoney(F.e)}</td><td class="${F.prof < 0 ? 'st-low' : ''}">${fmtMoney(F.prof)}</td></tr>`; }
       h += `</table>`;
     }
     return h;
@@ -2516,71 +2505,6 @@ const UI = {
   openWiki(n, label, end) {
     n.textContent = Platform.openUrl(`${WIKI_URL}?lang=${I18N.lang === 'en' ? 'en' : 'tr'}`) ? Tr('Rehber tarayıcında açıldı') : WIKI_URL;
     clearTimeout(this._wikiT); this._wikiT = setTimeout(() => { n.textContent = label; if (end) end(); }, 2600);
-  },
-  /* ================= DURAKLAT ================= */
-  /* Duraklatma: tam ekran; solda menü, sağda karakterin kayıt defteri kartı (portre, onur, konum, zaman, hava,
-     para, at, oynama süresi ve süren hedef). Oyun arkada bulanıklaşır. */
-  openPause() {
-    Audio_.ui('ok');
-    document.body.classList.add('paused');
-    const ic = (g) => Icons.glyph(g, '#d9c8a4'), card = this.pauseDossier();
-    this.menu({
-      title: Tr('Duraklatıldı'), cls: 'pause', closeBtn: false, sub: () => Tr`${G.player.name} • ${G.age} yaşında • ${G.dateStr()}`,
-      side: () => card, onClose: () => document.body.classList.remove('paused'),
-      items: [
-        { icon: ic('check'), label: Tr('Devam Et'), fn: () => this.pop() },
-        { icon: ic('map'), label: Tr('Harita'), fn: () => { this.pop(); this.openMap(); } },
-        { icon: ic('satchel'), label: Tr('Çanta'), fn: () => { this.pop(); this.openSatchel(); } },
-        { icon: ic('book'), label: Tr('Günlük'), fn: () => { this.pop(); this.openJournal(); } },
-        { icon: ic('question'), label: Tr('Rehber'), fn: () => { this.pop(); this.openWelcome(); } },
-        { icon: ic('quill'), label: G.difficulty === 'hard' ? Tr('Oyunu Kaydet') : Tr`Oyunu Kaydet (${G.slot}. yuva)`, fn: () => G.saveGame() },
-        { icon: ic('hourglass'), label: Tr('Kayıt Yükle'), fn: () => this.openSlots('load') },
-        { icon: ic('gear'), label: Tr('Ayarlar'), fn: () => this.openSettings() },
-        { icon: ic('pad'), label: Tr('Tuş Atamaları'), fn: () => this.openControls() },
-        ...(Platform.canQuit ? [{ icon: ic('door'), label: Tr('Oyundan Çık'), fn: () => this.confirm(Tr('Oyundan Çık'), Tr('Oyun kaydedilip kapatılsın mı?'), () => { G.saveGame(true); Platform.quit(); }, Tr('Vazgeç'), Tr('Kaydet ve Çık')) }] : []),
-        { icon: ic('back'), label: Tr('Ana Menüye Dön'), fn: () => this.confirm(Tr('Ana Menü'), Tr('Kaydedilmemiş ilerleme kaybolabilir. Kaydedip çıkılsın mı?'), () => { G.saveGame(true); this.closeAll(); this.showMainMenu(); }, Tr('Vazgeç'), Tr('Kaydet ve Çık')) },
-      ],
-    });
-  },
-  /* Portre görseli (kayıt defteri kartı için; görünüş ve yaş değişmedikçe önbellekten) */
-  portraitURL(look, age, w = 200, h = 240) {
-    const k = JSON.stringify(look) + age + w;
-    if (this._ptK === k) return this._ptU;
-    const c = makeCanvas(w, h);
-    try { Spr.portrait(c.getContext('2d'), w, h, look, age); this._ptU = c.toDataURL('image/png'); } catch (e) { this._ptU = ''; }
-    this._ptK = k;
-    return this._ptU;
-  },
-  pauseDossier() {
-    const P = G.player, W = G.world, t = W.townAt(P.x, P.y, 20), reg = W.regionAt(P.x, P.y);
-    const df = DIFFICULTIES.find(d => d.id === G.difficulty);
-    const h = G.horse && !G.horse.dead ? G.horse : null, hon = G.honor;
-    const hn = hon > 50 ? Tr('Saygın') : hon > 15 ? Tr('İyi') : hon < -50 ? Tr('Kötü Şöhretli') : hon < -15 ? Tr('Şüpheli') : Tr('Nötr');
-    const sec = G.playtime || 0, ph = Math.floor(sec / 3600), pm = Math.floor(sec / 60) % 60;
-    const row = (g, k, v) => `<div class="pz-row">${Icons.glyph(g, '#d9c8a4')}<div><span>${k}</span><b>${v}</b></div></div>`;
-    // süren hedef: ödül avı ya da haritadaki işaret
-    let ok = '', ot = '', od = '';
-    if (G.activeBounty && !G.activeBounty.done) { const B = G.activeBounty; ok = Tr('Ödül Avı'); ot = escapeHtml(B.name || ''); od = fmtDist(dist(P.x, P.y, B.bx || B.x, B.by || B.y)); }
-    else if (G.gangJobs().length) { const J = G.gangJobs()[0], p = G.gangJobAt(J); ok = Tr('Çete İşi'); ot = escapeHtml(G.gangJobNote(J)); od = p ? fmtDist(dist(P.x, P.y, p.x, p.y)) : ''; }
-    else if (G.waypoint) { ok = Tr('Hedef'); ot = Tr('Hedef işareti'); od = fmtDist(dist(P.x, P.y, G.waypoint.x, G.waypoint.y)); }
-    const law = G.law.level > 0 || G.law.bounty > 0 ? row('skull', Tr('Başındaki Ödül'), fmtMoney(G.law.bounty)) : '';
-    return `<div class="pz-card">
-      <div class="pz-top"><div class="pz-frame">${this.portraitURL(P.look, G.age) ? `<img src="${this.portraitURL(P.look, G.age)}" alt="">` : ''}</div>
-        <div class="pz-id"><div class="pz-k">${Tr('Kayıt Defteri')}</div><div class="pz-n">${escapeHtml(P.name)}</div>
-          <div class="pz-s">${Tr`${G.age} yaşında`}</div><div class="pz-s dim">${df ? df.n : ''}</div>
-          <div class="pz-bars"><div class="pz-bar"><span>${Tr('Onur')}</span><i class="hon"><b style="left:${(clamp((hon + 100) / 200, 0, 1) * 100).toFixed(1)}%"></b></i><em>${hn}</em></div></div>
-        </div></div>
-      <div class="pz-rows">
-        ${row('pin', Tr('Konum'), t ? `${t.n}, ${reg}` : reg)}
-        ${row('hourglass', Tr('Zaman'), `${G.timeStr()} • ${G.dateStr()}`)}
-        ${row(this.weatherGlyph(), Tr('Hava'), `${this.weatherName()} • ${Math.round(G.feltTemp)}°`)}
-        ${row('coin', Tr('Para'), `${fmtMoney(P.money)} • ${Tr('Banka')}: ${fmtMoney(G.bank)}`)}
-        ${row('horse', Tr('At'), h ? `${escapeHtml(h.name)} • ${Tr`Bağ ${h.bondLv}/4`}` : Tr('Atın yok'))}
-        ${row('quill', Tr('Oynama'), ph ? Tr`${ph} sa ${pm} dk` : Tr`${pm} dk`)}
-        ${law}
-      </div>
-      ${ok ? `<div class="pz-obj"><div class="pz-ok">${ok}</div><div class="pz-ot"><i></i><b>${ot}</b>${od ? `<span>${od}</span>` : ''}</div></div>` : ''}
-    </div>`;
   },
   /* Ayarlar: sekmeli (Genel / Ses / Görüntü / Grafik / Kontroller). Her satırın kendi denetimi var:
      ses için dilimli kaydırıcı, açık/kapalı için anahtar, seçenekler için düğme dizisi.

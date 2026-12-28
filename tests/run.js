@@ -90,6 +90,7 @@ async function runFile(file, browser, url) {
       if (!o.intro) await p.addInitScript(() => { window.__testNoIntro = true; });
       // ses örneklerini yalnızca ses testi yükler (öbür testler prosedürel sesle hızlı kalır)
       if (!o.sfx) await p.addInitScript(() => { window.__testNoSfx = true; });
+      if (!o.ink) await p.addInitScript(() => { window.__testNoInk = true; });   // defterdeki mürekkep portre (yazılım çiziciyle yavaş)
       if (o.init) await p.addInitScript(o.init);
       if (o.before) await o.before(p);   // ör. ağ isteklerini geciktirme (page.route)
       await p.goto(url + (o.path || 'index.html'));   // path: başka bir sayfa (ör. demo paketi)

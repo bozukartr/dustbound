@@ -69,16 +69,16 @@ const MailUI = {
     });
   },
   openCatalog() { this.menu({ title: Tr('Hatch ve Howell Kataloğu'), wallet: true, cls: 'post', okLabel: Tr('Satın Al'), side: (it) => it.sideHtml || '', build: () => [{ icon: '📦', label: Tr('Sürpriz Paket'), right: fmtMoney(2), disabled: G.player.money < 2, why: Tr('Yeterli paran yok.'), sideHtml: this.shopSide({ pic: Icons.glyph('crate', '#7a5230', 'ic g big'), name: Tr('Sürpriz Paket'), desc: Tr('Ne çıkarsa bahtına. İade yok.') }), fn: () => { G.catOrder('?'); } }, ...CATALOG.filter(i => ITEMS[i]).map(i => ({ label: ITEMS[i].n, right: fmtMoney(G.catPrice(i)), disabled: G.player.money < G.catPrice(i), why: Tr('Yeterli paran yok.'), sideHtml: this.shopSide({ pic: Icons.item(i, 'ic big'), name: ITEMS[i].n, tag: this.itemCat(ITEMS[i]), desc: ITEMS[i].d || '', eff: this.itemEffects(ITEMS[i]) }), fn: () => { G.catOrder(i); } }))] }); },
-  /* Günlük → Posta */
+  /* Günlük → Posta: solda mektuplar, sağda satılık şirketler ve patronlar */
   mailTab() {
-    const M = G.mail; if (!M) return ''; const L = M.in.filter(e => e.st > 0).slice().reverse(), W = G.mailWaiting().length, T = G.magTier(); let h = '';
-    h += `<h3 class="jr-h">${Tr('Mektuplar')}</h3>`; if (W) h += `<p class="jr-note">${Tr`Postanede seni bekleyen ${W} mektup var.`}</p>`;
-    h += L.length ? `<div class="ml-list">${L.slice(0, 24).map(e => { const v = G.mailView(e); return `<button type="button" data-mail="${e.i}" class="${e.st < 2 ? 'new' : ''}${v.acts.length ? ' ask' : ''}"><b>${escapeHtml(v.who)}</b><span>${escapeHtml((v.pre || v.x[0]).slice(0, 62))}${(v.pre || v.x[0]).length > 62 ? '…' : ''}</span></button>`; }).join('')}</div>` : `<p class="jr-note">${Tr('Henüz mektup almadın.')}</p>`;
+    const M = G.mail; if (!M) return ['', '']; const L = M.in.filter(e => e.st > 0).slice().reverse(), W = G.mailWaiting().length, T = G.magTier(), E = G.estates(), sw = G.suspWord(); let h = this.dfHead(Tr('Mektuplar')), r = '';
+    if (W) h += `<p class="jr-note">${Tr`Postanede seni bekleyen ${W} mektup var.`}</p>`;
+    h += L.length ? `<div class="ml-list">${L.slice(0, 24).map(e => { const v = G.mailView(e), x = v.pre || v.x[0]; return `<button type="button" data-mail="${e.i}" class="nav ${e.st < 2 ? 'new' : ''}${v.acts.length ? ' ask' : ''}"><b>${escapeHtml(v.who)}</b><span>${escapeHtml(x.slice(0, 62))}${x.length > 62 ? '…' : ''}</span></button>`; }).join('')}</div>` : `<p class="jr-note">${Tr('Henüz mektup almadın.')}</p>`;
     // satılık şirketler ve hakkında konuşulanlar (js/succession.js)
-    const E = G.estates(), sw = G.suspWord(); if (E.length) h += `<h3 class="jr-h">${Tr('Satılık Şirketler')}</h3>` + E.map(id => { const s = G.magS(id); return `<p class="jr-note"><b>${G.magCo(id)}</b> · ${Tr`${s.est.u - G.day} gün kaldı`}<br>${escapeHtml(G.estWhat(id))}<br><button type="button" class="ml-b" data-est="${id}">${Tr`Şirketi Satın Al (${fmtMoney(s.est.p)})`}</button></p>`; }).join('');
-    if (sw) h += `<p class="jr-note">${sw}</p>`;
-    if (T) h += `<h3 class="jr-h">${Tr('Rakip Patronlar')}</h3><div class="mg-list">${G.magList().filter(id => G.magS(id).met || G.magS(id).r).map(id => this.magCard(id)).join('') || `<p class="jr-note">${Tr('Henüz hiçbiriyle tanışmadın. Postaneden yazabilirsin.')}</p>`}</div>`;
-    return h;
+    if (E.length) r += this.dfHead(Tr('Satılık Şirketler')) + E.map(id => { const s = G.magS(id); return `<p class="df-p"><b>${G.magCo(id)}</b> · ${Tr`${s.est.u - G.day} gün kaldı`}<br>${escapeHtml(G.estWhat(id))}<br><button type="button" class="jb-g nav" data-est="${id}">${Tr`Şirketi Satın Al (${fmtMoney(s.est.p)})`}</button></p>`; }).join('');
+    if (sw) r += `<p class="jr-note">${sw}</p>`;
+    if (T) r += `${this.dfHead(Tr('Rakip Patronlar'))}<div class="mg-list">${G.magList().filter(id => G.magS(id).met || G.magS(id).r).map(id => this.magCard(id)).join('') || `<p class="jr-note">${Tr('Henüz hiçbiriyle tanışmadın. Postaneden yazabilirsin.')}</p>`}</div>`;
+    return [h, r || Evrak.art('bina-post', 'big')];
   },
   mailTabBind(el, render) {
     for (const n of el.querySelectorAll('[data-mail]')) n.onclick = () => { const e = G.mail.in.find(q => q.i === +n.dataset.mail); if (e) this.openLetters([e]); };

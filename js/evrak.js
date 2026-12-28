@@ -5,10 +5,11 @@
    liste, sağda seçilenin belgesi. Her işin kendi rengi ve üstünde kendi binasının çizimi vardır.
    Oyun içinde hiçbir şey çizilmez: kâğıtlar ve binalar önceden çizilmiş resimlerdir (img/evrak, tools/evrak-art.js), gerisi
    stil dosyasıdır (css/style.css .ev). Resimler binaya girerken arka planda alınır; menü açılınca hazırdır.
-   Duraklatma, ayarlar, çanta, sandık ve dünyadaki hızlı seçenekler koyu panelde kalır.
+   Günlük ve duraklat oyuncunun kendi defteridir: deri kaplı, iki sayfa (js/journal.js, .defter). Ayarlar, çanta, sandık ve
+   dünyadaki hızlı seçenekler koyu panelde kalır.
    ========================================================== */
 const Evrak = {
-  DARK: new Set(['atsahne', 'pause', 'context', 'controls', 'satchel', 'stash', 'hearth', 'igrid', 'poi', 'com', 'scn-failm', 'story-choice', 'live', 'firmbook']),
+  DARK: new Set(['atsahne', 'context', 'controls', 'satchel', 'stash', 'hearth', 'igrid', 'poi', 'com', 'scn-failm', 'story-choice', 'live', 'firmbook']),
   /* işin rengi: başlık, belge kenarı ve düğme */
   TONE: { land: 'yesil', county: 'yesil', doctor: 'yesil', pharmacy: 'yesil', ranch: 'yesil', lumber: 'yesil', market: 'yesil',
     bank: 'mavi', post: 'mavi', station: 'mavi', docks: 'mavi', tailor: 'mavi', laundry: 'mavi', school: 'mavi', church: 'mavi',
@@ -19,6 +20,7 @@ const Evrak = {
   skin(spec, under) {
     if (spec.ev === false || typeof G === 'undefined' || !G.player || G.state === 'menu') return null;
     for (const c of (spec.cls || '').split(' ')) if (this.DARK.has(c)) return null;
+    if (spec.cls === 'pause') return { ty: '', tone: 'kahve', book: 1 };   // oyuncunun defteri (js/journal.js)
     if (under && !under.ev && !spec.ev) return null;   // duraklatmanın, çantanın sorusu kendi panelinde
     const ty = spec.ev || (under && under.ev && under.ev.ty) || (G.insideB && G.insideB.type) || '';
     return { ty, tone: spec.tone || (spec.ev ? this.TONE[ty] : under && under.ev ? under.ev.tone : this.TONE[ty]) || 'kahve' };
@@ -29,7 +31,9 @@ const Evrak = {
   bina(ty, b) { return b && b.prop ? 'mulk-' + b.prop : this.ART.has(ty) ? 'bina-' + ty : ''; },
   load(n) { if (!n || this.got.has(n) || typeof Image === 'undefined') return; const i = new Image(); this.got.set(n, i); i.decoding = 'async'; i.onerror = () => { this.got.set(n, 0); setTimeout(() => this.got.delete(n), 30000); }; i.src = this.url(n); },
   /* kâğıtlar oyun başlayınca, binanın çizimi içeri girince: menü açılırken beklenmez */
-  warm() { for (const n of ['kagit', 'yaprak', 'alt', 'ince', 'belge-kahve', 'belge-kizil', 'belge-mavi', 'belge-yesil', 'dugme-kahve', 'dugme-kizil', 'dugme-mavi', 'dugme-yesil']) this.load(n); },
+  warm() { this.book(); for (const n of ['kagit', 'yaprak', 'alt', 'ince', 'belge-kahve', 'belge-kizil', 'belge-mavi', 'belge-yesil', 'dugme-kahve', 'dugme-kizil', 'dugme-mavi', 'dugme-yesil']) this.load(n); },
+  /* defterin kapağı ekranın biçimine göre: alçak ekranda geniş olanı */
+  book() { for (const n of [innerHeight <= 560 ? 'defter-genis' : 'defter', 'etiket', 'etiket-on', 'ince']) this.load(n); },
   enter(b) { if (b && b !== this.b) { this.b = b; if (!this.w) { this.w = 1; this.warm(); } this.load(this.bina(b.type, b)); if (b.def && b.def.svc && b.def.svc.includes('property')) for (const q of PROPERTIES) this.load('mulk-' + q.id); if (b.type === 'sheriff') { for (const n of ['ilan', 'civi', 'baski']) this.load(n); for (const q of G.bounties || []) this.load('yuz-' + (q.f !== undefined ? q.f : 'yok')); } } },
   /* başlık harflerinin altındaki koyu kat aynı yazıdır (data-t); içinde etiket olan başlık düz yazılır */
   title(t) { const s = String(t), n = s.replace(/&[a-z#0-9]+;/gi, 'x').length; return /</.test(s) ? `<span>${s}</span>` : `<span class="ev-t" data-t="${s.replace(/"/g, '&quot;')}" style="--n:${Math.max(8, n)}">${s}</span>`; },

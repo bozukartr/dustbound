@@ -235,7 +235,7 @@ module.exports = {
         UI.closeAll();
         const i = G.tycoon.oil.f.findIndex(f => f.own === 'p');
         UI.openOilField(i); out.field = TH.menuLabels(); UI.closeAll();
-        UI.openJournal('is'); out.jr = document.querySelector('.scroll.jr').textContent; UI.closeAll();
+        UI.openJournal('is'); out.jr = document.querySelector('.journal').textContent; UI.closeAll();
         UI.openMap(); out.map = !!document.querySelector('#mapscreen:not(.hidden)'); UI.closeMap ? UI.closeMap() : UI.closeAll();
         return out;
       });

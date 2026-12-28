@@ -6,6 +6,7 @@
      node tools/evrak-art.js bina [tür …]     → bina-<tür>.webp: oyunun kendi dünyasındaki dükkânın cephesi
      node tools/evrak-art.js yuz              → yuz-<sıra>.webp, yuz-yok: ödül ilanındaki gravürler (js/evrak.js WANTED_LOOK)
      node tools/evrak-art.js ilan             → ilan, civi, baski: aranıyor ilanının kâğıdı
+     node tools/evrak-art.js defter           → defter, defter-genis: açık günlük (deri kapak, iki sayfa); etiket, etiket-on: sekmeleri
      node tools/evrak-art.js mulk [ad …]      → mulk-<ad>.webp: satılık mülkler (js/data.js PROPERTIES)
    Çizgi ve boya js/inkart.js ile js/inkmodel.js'nindir; dünyanın ham görüntüsü tools/menu-art.js'teki gibi alınır.
    ========================================================== */
@@ -104,6 +105,44 @@ function wanted() {
   return out;
 }
 
+/* ---------------- sayfada: oyuncunun defteri (günlük ve duraklat) ---------------- */
+/* açık defter, çevresi saydam: w0 × h0 kapağıyla birlikte defter, dışında 24 nokta gölge payı. Masaüstü ve telefon için iki oran */
+function notebook() {
+  InkArt.paper(); const out = {}, N = (v) => InkArt.wave(v);
+  const book = (w0, h0, s, seed, q) => {
+    const pad = 24, cv = 13, W = Math.round((w0 + pad * 2) * s), H = Math.round((h0 + pad * 2) * s), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), r = PortraitArt.rng(seed * 77 + 5), mid = W / 2, X0 = pad * s, Y0 = pad * s, X1 = W - X0, Y1 = H - Y0;
+    // deri kapak: köşeleri yuvarlak, kenarı dikişli, elde aşınmış
+    const P = InkArt.pen(W, H, s), cover = (d, R) => { const a = X0 + d * s, b = Y0 + d * s, e = X1 - d * s, f = Y1 - d * s, k = R * s; P.beginPath(); P.moveTo(a + k, b); P.lineTo(e - k, b); P.quadraticCurveTo(e, b, e, b + k); P.lineTo(e, f - k); P.quadraticCurveTo(e, f, e - k, f); P.lineTo(a + k, f); P.quadraticCurveTo(a, f, a, f - k); P.lineTo(a, b + k); P.quadraticCurveTo(a, b, a + k, b); P.closePath(); };
+    g.save(); g.shadowColor = 'rgba(8,4,2,.7)'; g.shadowBlur = 18 * s; g.shadowOffsetY = 7 * s; g.fillStyle = '#4d2e1a'; g.beginPath(); g.roundRect(X0 + 1, Y0 + 1, X1 - X0 - 2, Y1 - Y0 - 2, 13 * s); g.fill(); g.restore();
+    cover(0, 14); P.line(2.0, { whole: true, jit: 0.2 }); g.save(); g.beginPath(); g.roundRect(X0, Y0, X1 - X0, Y1 - Y0, 14 * s); g.clip(); g.fillStyle = '#54311b'; g.fillRect(0, 0, W, H); for (let i = 0; i < 420; i++) { const e = r() * 4 | 0, u = r(), x = e < 2 ? X0 + u * (X1 - X0) : (e < 3 ? X0 : X1) + (r() - 0.5) * 30 * s, y = e > 1 ? Y0 + u * (Y1 - Y0) : (e ? Y0 : Y1) + (r() - 0.5) * 30 * s, k = (4 + r() * 22) * s; g.beginPath(); g.ellipse(x, y, k, k * (0.3 + r() * 0.5), r() * 3, 0, TAU); g.fillStyle = r() < 0.5 ? `rgba(24,10,4,${0.05 + r() * 0.10})` : `rgba(168,104,58,${0.04 + r() * 0.09})`; g.fill(); } g.lineWidth = 3 * s; g.strokeStyle = 'rgba(190,128,78,.35)'; g.beginPath(); g.roundRect(X0 + 1.5 * s, Y0 + 1.5 * s, X1 - X0 - 3 * s, Y1 - Y0 - 3 * s, 13 * s); g.stroke(); g.restore(); g.drawImage(P.I.canvas, 0, 0);
+    g.save(); g.setLineDash([7 * s, 4.5 * s]); g.lineWidth = 1.5 * s; g.lineCap = 'round'; for (const [o, k] of [[0.9, 'rgba(30,14,6,.6)'], [0, '#c79a5f']]) { g.strokeStyle = k; g.beginPath(); g.roundRect(X0 + 4.6 * s, Y0 + 4.6 * s + o * s, X1 - X0 - 9.2 * s, Y1 - Y0 - 9.2 * s, 9 * s); g.stroke(); } g.restore();
+    // sayfa yığını ve üstteki iki sayfa
+    const x0 = X0 + cv * s, x1 = X1 - cv * s, y0 = Y0 + (cv - 1) * s, y1 = Y1 - (cv + 1) * s, page = (d) => { g.beginPath(); g.moveTo(x0 - d, y0 + 2 * s + d * 0.4); g.quadraticCurveTo((x0 + mid) / 2, y0 - 2 * s, mid, y0 + 3 * s); g.quadraticCurveTo((x1 + mid) / 2, y0 - 2 * s, x1 + d, y0 + 2 * s + d * 0.4); g.lineTo(x1 + d, y1 + d * 0.8); g.quadraticCurveTo((x1 + mid) / 2, y1 - 2 * s + d * 0.8, mid, y1 + 3 * s + d * 0.8); g.quadraticCurveTo((x0 + mid) / 2, y1 - 2 * s + d * 0.8, x0 - d, y1 + d * 0.8); g.closePath(); };
+    g.strokeStyle = InkArt.INK; for (const [d, k] of [[4.6, '#c4ad80'], [3.2, '#d3bf93'], [1.7, '#dfcda4']]) { page(d * s); g.fillStyle = k; g.fill(); g.lineWidth = 0.75 * s; g.stroke(); }
+    g.save(); page(0); g.clip(); g.fillStyle = g.createPattern(InkArt._sheet, 'repeat'); g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#fffaf0'; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 16; i++) { const x = r() * W, y = r() * H, k = (50 + r() * 150) * s, f = g.createRadialGradient(x, y, k * 0.1, x, y, k); f.addColorStop(0, `rgba(196,150,84,${0.04 + r() * 0.06})`); f.addColorStop(1, 'rgba(196,150,84,0)'); g.fillStyle = f; g.fillRect(0, 0, W, H); }
+    // eskimiş kenarlar
+    for (const [x, y, u, v] of [[x0, 0, 1, 0], [x1, 0, -1, 0], [0, y0, 0, 1], [0, y1, 0, -1]]) { const d = 62 * s, f = g.createLinearGradient(x, y, x + u * d, y + v * d); f.addColorStop(0, 'rgba(146,94,42,.50)'); f.addColorStop(0.3, 'rgba(146,94,42,.24)'); f.addColorStop(1, 'rgba(146,94,42,0)'); g.fillStyle = f; g.fillRect(0, 0, W, H); }
+    // bardak izi, mürekkep damlası
+    { const x = W * 0.935, y = H * 0.885, k = 43 * s; for (const [d, a, l] of [[0, 0.15, 2.6], [-3.4, 0.08, 5]]) { g.beginPath(); for (let i = 0; i <= 70; i++) { const t = 0.5 + i / 70 * 5.2, u = k + d * s + (Math.sin(t * 2.3) + Math.sin(t * 5.1 + 1) * 0.5) * 0.9 * s; i ? g.lineTo(x + Math.cos(t) * u, y + Math.sin(t) * u) : g.moveTo(x + Math.cos(t) * u, y + Math.sin(t) * u); } g.lineWidth = l * s; g.strokeStyle = `rgba(120,70,26,${a})`; g.stroke(); } }
+    g.globalCompositeOperation = 'source-over';
+    // sırt: ortada derin gölge, iki yanda kabaran kâğıdın ışığı
+    { const d = 74 * s, f = g.createLinearGradient(mid - d, 0, mid + d, 0); for (const [o, k] of [[0, 0], [0.30, 0.07], [0.43, 0.24], [0.497, 0.62], [0.505, 0.55], [0.56, 0.20], [0.70, 0.05], [1, 0]]) f.addColorStop(o, `rgba(64,34,14,${k})`); g.fillStyle = f; g.fillRect(mid - d, 0, d * 2, H); for (const u of [-1, 1]) { const e = g.createLinearGradient(mid + u * 40 * s, 0, mid + u * 150 * s, 0); e.addColorStop(0, 'rgba(255,250,228,0)'); e.addColorStop(0.35, 'rgba(255,250,228,.30)'); e.addColorStop(1, 'rgba(255,250,228,0)'); g.fillStyle = e; g.fillRect(u > 0 ? mid + 40 * s : mid - 150 * s, 0, 110 * s, H); } }
+    g.restore(); page(0); g.lineWidth = 1.15 * s; g.strokeStyle = InkArt.INK; g.stroke();
+    // sırt çizgisi ve kısa tarama
+    const K = InkArt.pen(W, H, s), L = []; for (let i = 0; i <= 30; i++) L.push([mid + N(i * 0.4) * 0.8 * s, y0 + 3 * s + (y1 - y0) * i / 30]); K.ribbon(L, 1.1 * K.pw, { jit: 0.3 }); for (let i = 0; i < 46; i++) { const y = y0 + 10 * s + (y1 - y0 - 16 * s) * (i + 0.5) / 46, l = (7 + (i * 7) % 10) * s; K.ribbon([[mid - 1, y], [mid - l * 0.5, y + 2 * s], [mid - l, y + 5 * s]], 0.5 * K.pw, { al: 0.42 }); } g.drawImage(K.I.canvas, 0, 0);
+    // kurdele ayraç: sırttan çıkar, alttan sarkar
+    const B = InkArt.pen(W, H, s), bx = mid + 16 * s, w = 8 * s, yb = Y1 + 13 * s, C = (t) => bx + (Math.sin(t * 2.6) * 7 - 10 * (1 - t) ** 6) * s; B.beginPath(); const Q = 24; for (let i = 0; i <= Q; i++) { const t = i / Q, y = y0 + 4 * s + (yb - y0) * t; i ? B.lineTo(C(t), y) : B.moveTo(C(t), y); } B.lineTo(C(1) + w * 0.5, yb - 5 * s); for (let i = Q; i >= 0; i--) { const t = i / Q, y = y0 + 4 * s + (yb - y0) * t; B.lineTo(C(t) + w, y); } B.closePath(); B.paint('#9c2a1c'); B.base = '#9c2a1c'; B.k = 1; B.form(3 * s, 0.5); B.k = s; B.line(1.0, { whole: true });
+    g.save(); g.shadowColor = 'rgba(50,24,8,.45)'; g.shadowBlur = 4 * s; g.shadowOffsetX = 2 * s; g.shadowOffsetY = 1.5 * s; g.drawImage(InkArt.finish(B, { slip: 0.5 }), 0, 0); g.restore();
+    return c.toDataURL('image/webp', q);
+  };
+  out.defter = book(1120, 652, 1.6, 1, 0.8); out['defter-genis'] = book(828, 348, 2, 2, 0.8);
+  // sekme etiketi: kâğıttan kesilmiş kulak, altı açık (sayfanın üstüne oturur)
+  const tag = (on) => { const s = 2, w = 132 * s, h = 40 * s, P = InkArt.pen(w, h, s), m = 3 * s; const path = () => { P.beginPath(); P.moveTo(m, h + 8 * s); P.lineTo(m + 3 * s, 11 * s); P.quadraticCurveTo(m + 4 * s, m, m + 14 * s, m); P.lineTo(w * 0.5, m + 1.2 * s); P.lineTo(w - m - 14 * s, m); P.quadraticCurveTo(w - m - 4 * s, m, w - m - 3 * s, 11 * s); P.lineTo(w - m, h + 8 * s); P.closePath(); }; path(); P.paint(on ? '#efe0b9' : '#c7a873'); P.base = on ? '#efe0b9' : '#c7a873'; P.k = 1; P.form(4 * s, on ? 0.25 : 0.6); P.k = s; path(); P.line(1.35, { whole: true, jit: 0.25 }); const c = InkArt.finish(P, { slip: 0 }), o = document.createElement('canvas'); o.width = w; o.height = h; const g = o.getContext('2d'); g.fillStyle = on ? '#efe0b9' : '#c7a873'; g.beginPath(); g.moveTo(m + 2, h); g.lineTo(m + 4 * s, 11 * s); g.quadraticCurveTo(m + 5 * s, m + 2, m + 14 * s, m + 2); g.lineTo(w - m - 14 * s, m + 2); g.quadraticCurveTo(w - m - 5 * s, m + 2, w - m - 4 * s, 11 * s); g.lineTo(w - m - 2, h); g.closePath(); g.fill(); g.drawImage(c, 0, 0); return o.toDataURL('image/webp', 0.86); };
+  out.etiket = tag(0); out['etiket-on'] = tag(1);
+  return out;
+}
+
 /* ---------------- sayfada: bir binanın çekimi ---------------- */
 /* o türden, önü en açık bina seçilir; kamera cephenin çaprazında, arada ağaç ve direk yok */
 function shoot(kind, key) {
@@ -133,7 +172,7 @@ function paint(W, H) {
   p.on('pageerror', e => console.log('sayfa hatası:', String(e.stack || e).slice(0, 300)));
   await p.addInitScript(() => { window.__d3Soft = true; window.__filmTier = 2; window.__testNoCine = true; window.__testNoIntro = true; window.__testNoGuide = true; try { localStorage.setItem('frontiersend_settings_v1', JSON.stringify({ lang: 'tr', gfx: 2 })); } catch (e) { /* depolama yok */ } });
   await p.goto(`http://127.0.0.1:${srv.address().port}/`); await p.waitForFunction(() => typeof G !== 'undefined' && G.state === 'menu', null, { timeout: 60000 });
-  if (KIND === 'yuz') (await p.evaluate(faces)).forEach((u, i, L) => save('yuz-' + (i === L.length - 1 ? 'yok' : i), u)); else if (KIND === 'ilan') { const o = await p.evaluate(wanted); for (const k in o) save(k, o[k]); } else if (KIND === 'kagit') { const o = await p.evaluate(papers); for (const k in o) if (!ONLY.length || ONLY.includes(k)) save(k, o[k]); } else {
+  if (KIND === 'yuz') (await p.evaluate(faces)).forEach((u, i, L) => save('yuz-' + (i === L.length - 1 ? 'yok' : i), u)); else if (KIND === 'ilan' || KIND === 'defter') { const o = await p.evaluate(KIND === 'ilan' ? wanted : notebook); for (const k in o) save(k, o[k]); } else if (KIND === 'kagit') { const o = await p.evaluate(papers); for (const k in o) if (!ONLY.length || ONLY.includes(k)) save(k, o[k]); } else {
     const ma = fs.readFileSync(path.join(__dirname, 'menu-art.js'), 'utf8'), mp = fs.readFileSync(path.join(__dirname, 'menu-art-paint.js'), 'utf8'), grab = ma.slice(ma.indexOf('function grab()'), ma.indexOf('/* ---------------- sayfada: resim')), world = mp.slice(mp.indexOf('const world ='), mp.indexOf('/* gökyüzü, uzak tepeler'));
     await p.evaluate(() => { UI.closeAll(); document.querySelector('#mainmenu').classList.add('hidden'); UI.showCreate(1); for (let k = 0; k < 8 && document.querySelector('#cr-go'); k++) document.querySelector('#cr-go').click(); });
     await p.waitForFunction(() => G.state === 'play', null, { timeout: 200000 }); await p.evaluate(`window.__grab=${grab}; window.__world=(()=>{${world} return world;})(); window.__shoot=${shoot}; window.__paint=${paint};`);

@@ -1,5 +1,5 @@
 'use strict';
-/* Günlük (js/journal.js): altı sekme, Rehber yerine Wiki düğmesi; süren işler tek listede ve haritada; yön tuşlarıyla kayma */
+/* Oyuncunun defteri (js/journal.js): açık defterde iki sayfa, altı sekme, Rehber yerine Wiki düğmesi; süren işler tek listede ve haritada; yön tuşlarıyla kayma */
 module.exports = {
   name: 'Günlük',
   timeout: 120000,
@@ -7,7 +7,7 @@ module.exports = {
     const p = await t.newGame();
     await p.evaluate(() => {
       UI.closeAll(); window.__testNoGuide = true;
-      window.J = () => document.querySelector('.journal'); window.on = () => J().querySelector('.tab.on').textContent; window.tx = () => J().querySelector('.scroll').innerText.replace(/\s+/g, ' ');
+      window.J = () => document.querySelector('.journal'); window.on = () => J().querySelector('.tab.on').textContent; window.tx = () => J().innerText.replace(/\s+/g, ' ');
       window.bos = () => { G.gang.mem = G.gang.own = G.gang.inv = null; G.activeBounty = null; G.fav.cur = null; G.meet = null; G.setWaypoint(null); };
     });
     const key = async (k) => { await p.keyboard.press(k, { delay: 60 }); await t.sleep(180); };
@@ -48,13 +48,13 @@ module.exports = {
 
     await t.step('Karakter, İnsanlar, İlerleme bir arada; tanınmayanlar yazılmaz; yeni not ve mektup noktası', async () => {
       const r = await p.evaluate(() => {
-        const o = {}, V = [...G.visited], tl = G.tale; UI.openJournal('ben'); o.ben = [J().querySelectorAll('.skill').length === Object.keys(SKILLS).length, J().querySelectorAll('.jr-st > div').length, !!J().querySelector('#jr-portrait'), /Hayat Hedefi/.test(tx())];
+        const o = {}, V = [...G.visited], tl = G.tale; UI.openJournal('ben'); o.ben = [J().querySelectorAll('.skill').length === Object.keys(SKILLS).length, J().querySelectorAll('.df-f').length >= 27, !!J().querySelector('img.df-fig'), J().querySelectorAll('.df-g').length, J().querySelector('.df-l .ev-t').textContent === G.player.name];
         G.visited.clear(); G.visited.add(G.world.towns[0].id); G.taleNew(true); G.tale.nt.push([Object.keys(TALE_NOTES)[0], G.day]); G.tale.fresh = 1; const m = G.mail.in.length; G.mail.in.push({ i: 99999, k: 'x', st: 1 }); UI.closeAll(); UI.openJournal('ben'); o.nokta = [...J().querySelectorAll('.tab-new')].map(q => q.parentNode.textContent); G.mail.in.length = m;
         UI.closeAll(); UI.openJournal('insan'); o.insan = [J().querySelectorAll('.rel').length, /\?\?\?/.test(tx()), J().querySelectorAll('.tale-n').length > 0, /daha tanımadığın \d+ kişi/.test(tx()), G.tale.fresh]; G.tale = tl; G.visited.clear(); for (const v of V) G.visited.add(v);
         const A = ACHIEVEMENTS[9].id, a0 = G.achieved[A]; G.achieved[A] = 1; UI.closeAll(); UI.openJournal('iler'); o.iler = [J().querySelectorAll('.pg').length, J().querySelectorAll('.ach').length === ACHIEVEMENTS.length, J().querySelector('.ach').classList.contains('got')]; if (!a0) delete G.achieved[A];
         UI.closeAll(); return o;
       });
-      t.eq(r.ben, [true, 22, true, false], 'karakter'); t.eq(r.nokta, ['İnsanlar', 'Posta'], 'noktalar'); t.eq(r.insan, [1, false, true, true, 0], 'insanlar'); t.eq(r.iler, [1, true, true], 'ilerleme');
+      t.eq(r.ben, [true, true, true, 2, true], 'karakter'); t.eq(r.nokta, ['İnsanlar', 'Posta'], 'noktalar'); t.eq(r.insan, [1, false, true, true, 0], 'insanlar'); t.eq(r.iler, [1, true, true], 'ilerleme');
     });
 
     await t.step('Wiki düğmesi ve X tuşu rehberi oyunun diliyle açar; seçilecek öğe yokken yön tuşu sayfayı kaydırır', async () => {
@@ -62,13 +62,24 @@ module.exports = {
       await p.click('.journal .pf-wiki'); await t.sleep(250);
       const a = await p.evaluate(() => [window.__opened.slice(), J().querySelector('.pf-wiki span').textContent, on()]); t.eq(a, [['https://bozukartr.github.io/frontiersend/?lang=tr'], 'Rehber tarayıcında açıldı', 'İlerleme'], 'düğme');
       await key('x'); t.eq(await p.evaluate(() => window.__opened.length), 2, 'X');
-      await key('ArrowDown'); t.ok(await p.evaluate(() => J().querySelector('.scroll').scrollTop > 60), 'aşağı kayar');
+      await key('ArrowDown'); t.ok(await p.evaluate(() => J().querySelector('.df-l').scrollTop > 60), 'aşağı: sol sayfa kayar');
+      await key('ArrowRight'); await key('ArrowDown'); t.ok(await p.evaluate(() => J().querySelector('.df-r').scrollTop > 60), 'sağ tuşuyla sağ sayfaya geçilir');
       await p.evaluate(() => UI.closeAll());
+    });
+
+    await t.step('portre bir kez çizilir, görünüş değişince yenilenir; defterin üstüne koyu pencere açılınca defter gizlenir', async () => {
+      const r = await p.evaluate(async () => {
+        const o = {}, bekle = async (f) => { for (let i = 0; i < 60 && !f(); i++) await new Promise(q => setTimeout(q, 50)); }, src = () => (document.querySelector('img.df-fig') || { getAttribute() {} }).getAttribute('src');
+        UI.closeAll(); UI.openJournal('ben'); await bekle(src); const a = src(); o.a = /^blob:/.test(a || ''); UI.closeAll(); UI.openJournal('ben'); o.ayni = src() === a; UI.closeAll();
+        const h = G.player.look.hat; G.player.look.hat = h === 'none' ? 'cowboy' : 'none'; UI.openJournal('ben'); await bekle(() => src() && src() !== a); o.yeni = src() !== a && !!src(); G.player.look.hat = h; UI.closeAll();
+        UI.openPause(); const v = () => getComputedStyle(document.querySelector('.defter')).visibility; o.v = [v()]; UI.openSettings(); o.v.push(v()); UI.pop(); o.v.push(v()); UI.confirm('Soru', 'x', () => {}); o.v.push(v()); UI.closeAll(); return o;
+      });
+      t.eq(r, { a: true, ayni: true, yeni: true, v: ['visible', 'hidden', 'visible', 'visible'] }, 'portre ve üst üste pencereler');
     });
 
     await t.step('iki dilde bütün sekmeler dolu, bozuk değer yok, yana taşma yok', async () => {
       const r = await p.evaluate(() => {
-        const o = []; if (G.horse) G.horse.name = 'Buck'; for (const l of ['en', 'tr']) { I18N.setLang(l); for (const [k] of UI.jrTabs()) { UI.closeAll(); UI.openJournal(k); const x = J().innerText, s = J().querySelector('.scroll'); if (/undefined|NaN|\[object/.test(x) || (l === 'en' && /[ğışĞİŞ]/.test(x))) o.push(l + ' ' + k + ' ' + x.slice(0, 90)); if (s.scrollWidth > s.clientWidth + 1) o.push(l + ' ' + k + ' taşma'); } } UI.closeAll(); return o;
+        const o = []; if (G.horse) G.horse.name = 'Buck'; for (const l of ['en', 'tr']) { I18N.setLang(l); for (const [k] of UI.jrTabs()) { UI.closeAll(); UI.openJournal(k); const x = J().innerText; if (/undefined|NaN|\[object/.test(x) || (l === 'en' && /[ğışĞİŞ]/.test(x))) o.push(l + ' ' + k + ' ' + x.slice(0, 90)); for (const s of J().querySelectorAll('.jr')) if (s.scrollWidth > s.clientWidth + 1) o.push(l + ' ' + k + ' taşma'); } } UI.closeAll(); return o;
       });
       t.eq(r, [], 'sekmeler');
     });

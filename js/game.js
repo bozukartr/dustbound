@@ -398,7 +398,7 @@ const G = {
   /* yeni oyunun ertelenen işleri: film oynuyorsa karanlıkta teker teker (js/film.js feed), yoksa hemen */
   lateRun(one) { const L = this._late; while (L && L.length) { try { L.shift()(); } catch (e) { console.warn(e); } if (one) return true; } this._late = null; return false; },
   startPlay() {
-    this.state = 'play'; UI.scene.close();
+    this.state = 'play'; UI.scene.close(); setTimeout(() => Evrak.book(), 3000);
     setTimeout(() => { if (this.state === 'play' && typeof Film !== 'undefined') Film.heat(); }, 9000);   // ilk filmin gölgelendiricileri
     UI.showLoading(false);
     UI.hideScreens();
@@ -1907,7 +1907,7 @@ const G = {
     for (const e of this.ents) if (e.kind === 'animal' && e.state === 'attack') e.remove = true;
     this.advanceClock(18 * 60);
     this.cam.x = P.x; this.cam.y = P.y;
-    this.state = 'play'; UI.scene.close();
+    this.state = 'play'; UI.scene.close(); setTimeout(() => Evrak.book(), 3000);
     Audio_.playMusic('explore');
     const msg = Tr`${t.n} doktoru seni ölümün kıyısından döndürdü. <b>${fmtMoney(lost)}</b> kaybettin ve vücudunda kalıcı izler kaldı (maks. sağlık -3).`;
     if (!this.hintOnce('death', msg, 9)) UI.help(msg, 9);
