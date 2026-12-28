@@ -539,8 +539,8 @@
   }
   /* ana menüdeki atın yükü (js/menu-life.js): L kayıt özetindeki yükler (G.saveFace), hs atın ölçeği. İnsan ve av oyundaki bez
      bebektir (Phys.loose): sağrıda enine atılı (kişinin başı ve kolları bizden yana). Küçük av yandan ayaklarıyla asılı bir sarkaçtır. Sandık ve post bağının içinde yaylanır.
-     step(HB, dt, push): HB atın gövde kemiği; dt < 0: yerine konur ve durulur; push: dokunuşun hızı [x, y, z]; wind: esinti.
-     tie: yükü saran ip [x, alt, üst, yarı boy, yükün kendi kemiğinde mi] (atın ölçüsünde), grip: elin değeceği yer */
+     step(HB, dt, wind): HB atın gövde kemiği; dt < 0: yerine konur ve durulur; wind: esinti.
+     tie: yükü saran ip [x, alt, üst, yarı boy, yükün kendi kemiğinde mi] (atın ölçüsünde) */
   function saddleLoads(L, hs = 1) {
     return L.slice(0, 4).map((d, k) => {
       const it = d.k === 'crate' ? { kind: 'crate', g: d.g } : d.k === 'pelt' ? new Pelt(0, 0, d.id, d.q || 1) : d.k === 'animal' ? { kind: 'animal', type: d.type, def: ANIMALS[d.type], male: d.male, look: d.look, dead: true } : { kind: 'npc', look: d.look || {}, dead: true };
@@ -554,10 +554,10 @@
         // küçük av: ayaklarından asılı sarkaç (a: öne arkaya, b: attan dışarı, c: kendi ekseninde); başı ve ön ayakları geriden gelir
         if (hang) {
           const pose0 = hangRig(it.def).pose, Q = { a: [0, 0], b: [0.05, 0], c: [0, 0], n: [0, 0] }, len = 6.2; let p0 = null, v0 = null;
-          return { mesh, bones, tie: [xs, 27, side * 5.9, 0, false], grip: [xs, 23, side * 6.6], step(HB, dt, push, wind = 0) {
+          return { mesh, bones, tie: [xs, 27, side * 5.9, 0, false], step(HB, dt, wind = 0) {
             const c = M4.xform(HB, [xs, 25.2, side * 5.9]), ax = (v, k) => (v[0] * HB[k] + v[1] * HB[k + 1] + v[2] * HB[k + 2]) / hs; if (dt < 0) { p0 = v0 = null; Q.a[0] = Q.c[0] = Q.n[0] = 0; Q.b[0] = 0.05; for (const q in Q) Q[q][1] = 0; }
             if (dt > 0) {
-              const v = p0 ? c.map((q, i) => (q - p0[i]) / dt) : [0, 0, 0], ac = v0 ? v.map((q, i) => clamp((q - v0[i]) / dt, -260, 260)) : [0, 0, 0]; v0 = v; ac[0] -= wind; if (push) { Q.a[1] += ax(push, 0) / len; Q.b[1] += Math.abs(ax(push, 8)) / len * 0.6 + 0.8; Q.c[1] += 1.6; }
+              const v = p0 ? c.map((q, i) => (q - p0[i]) / dt) : [0, 0, 0], ac = v0 ? v.map((q, i) => clamp((q - v0[i]) / dt, -260, 260)) : [0, 0, 0]; v0 = v; ac[0] -= wind;
               const fa = -ax(ac, 0) / len, fb = -ax(ac, 8) * side / len, n = Math.ceil(dt * 150), h = dt / n;
               for (let i = 0; i < n; i++) { for (const [q, w, z, f] of [[Q.a, 25, 0.8, fa], [Q.b, 25, 1.1, fb], [Q.c, 7, 0.7, fa * 0.8], [Q.n, 46, 1.6, -Q.a[1] * 5]]) { q[1] += (f - w * q[0] - z * q[1]) * h; q[0] += q[1] * h; } if (Q.b[0] < 0.03) { Q.b[0] = 0.03; Q.b[1] = Math.abs(Q.b[1]) * 0.3; } }
               Q.a[0] = clamp(Q.a[0], -0.8, 0.8); Q.b[0] = Math.min(Q.b[0], 0.9); Q.n[0] = clamp(Q.n[0], -0.5, 0.5);
@@ -567,23 +567,22 @@
           } };
         }
         const body = Phys.loose(sk, s), caps = (HB) => { const o = []; for (const c of CAP_HORSE) o.push(...M4.xform(HB, [c[0], c[1], c[2]]), ...M4.xform(HB, [c[3], c[4], c[5]]), c[6] * hs); return o; };
-        return { mesh, bones, body, tie: [xb, D ? yb - D.bodyR * 0.2 : yb, yb + (D ? D.bodyR * 1.86 : 4.0), D ? D.bodyR * 1.04 : 2.3, false], grip: beast ? [xb + 0.6, yb - 0.6, -5.4] : [xb + 1.6, yb + 1.4, -4.6], step(HB, dt, push, wind = 0) {
+        return { mesh, bones, body, tie: [xb, D ? yb - D.bodyR * 0.2 : yb, yb + (D ? D.bodyR * 1.86 : 4.0), D ? D.bodyR * 1.04 : 2.3, false], step(HB, dt, wind = 0) {
           const M = Float64Array.from(M4.mul(HB, A)), o = { M, C: caps(HB), sk, wig: 1.3, side: sk ? null : dirOf(HB, [0, 0, -1 / hs]) };
           if (dt < 0) {
             let B = null; if (!sk) { B = new Float32Array(16 * 24); skelPose(HUMAN_SK, POSE.slung(HORSE_F), M, B); } body.M = body.C = null; body.place(M, B);
             for (let i = 0; i < 110; i++) { body.calmT = -9; body.step(1 / 60, o); for (let j = 0; j < body.v.length; j++) body.v[j] *= 0.94; } body.v.fill(0); body.calmT = 0;
-          } else { if (push) { const P = body.spec.pins; for (let i = 0; i < body.spec.n; i++) if (!P.includes(i)) for (let q = 0; q < 3; q++) body.v[i * 3 + q] += push[q]; body.bv -= 9; } if (wind && dt > 0) { const P = body.spec.pins; for (let i = 0; i < body.spec.n; i++) if (!P.includes(i)) body.v[i * 3] += wind * dt; } if (dt > 0) body.step(dt, o); else if (!body.M) body.M = M; }
+          } else { if (wind && dt > 0) { const P = body.spec.pins; for (let i = 0; i < body.spec.n; i++) if (!P.includes(i)) body.v[i * 3] += wind * dt; } if (dt > 0) body.step(dt, o); else if (!body.M) body.M = M; }
           body.write(bones, 0, 0, false);
         } };
       }
       // sandık, post, at gibi katı yük: taşıyanın ivmesiyle yatar, yaylanıp yerine döner (a: öne arkaya, b: yana, y: sekme)
       const mesh = new Mesh(1500), A = horseLoadA(it, xh, yt), crate = it.kind === 'crate', hy = crate ? P3.goodsH(it.g)[1] * 1.6 : P3.peltR(it.big) * 1.9, hx = crate ? P3.goodsH(it.g)[0] * 0.8 : P3.peltR(it.big), Q = { y: [0, 0], a: [0, 0], b: [0, 0] }; let p0 = null, v0 = null;
       if (crate) P3.goods(mesh, it.g); else P3.peltRoll(mesh, it.col, it.big);
-      return { mesh, bones, tie: [xh, yt, yt + hy + 0.08, hx + 0.08, true], grip: [xh + 0.4, yt + hy * 0.5, crate ? -P3.goodsH(it.g)[2] * 0.8 - 0.8 : -4.6], step(HB, dt, push) {
+      return { mesh, bones, tie: [xh, yt, yt + hy + 0.08, hx + 0.08, true], step(HB, dt) {
         const c = M4.xform(HB, [xh, yt + hy * 0.5, 0]); if (dt < 0) { p0 = v0 = null; for (const q in Q) Q[q][0] = Q[q][1] = 0; }
         if (dt > 0) {
           const v = p0 ? c.map((q, i) => (q - p0[i]) / dt) : [0, 0, 0], ac = v0 ? v.map((q, i) => clamp((q - v0[i]) / dt, -240, 240)) : [0, 0, 0], ax = (ac[0] * HB[0] + ac[1] * HB[1] + ac[2] * HB[2]) / hs, az = (ac[0] * HB[8] + ac[1] * HB[9] + ac[2] * HB[10]) / hs; v0 = v;
-          if (push) { Q.a[1] += (push[0] * HB[0] + push[2] * HB[2]) * 0.05; Q.b[1] -= (push[0] * HB[8] + push[2] * HB[10]) * 0.05; Q.y[1] -= 5; }
           const n = Math.ceil(dt * 150), h = dt / n; for (let i = 0; i < n; i++) for (const [q, w, z, f] of [[Q.a, 15, 0.13, ax * 0.16], [Q.b, 13, 0.13, -az * 0.16], [Q.y, 24, 0.2, -ac[1] * 0.7]]) { q[1] += (f - w * w * q[0] - 2 * z * w * q[1]) * h; q[0] += q[1] * h; }
           Q.y[0] = clamp(Q.y[0], -0.35, 0.6); Q.a[0] = clamp(Q.a[0], -0.16, 0.16); Q.b[0] = clamp(Q.b[0], -0.2, 0.2);
         }
