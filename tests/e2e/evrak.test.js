@@ -48,7 +48,7 @@ module.exports = {
         const W = WANTED_LOOK[A.f]; return { art, txt, face, fits, wide, nm: B[0].name, where: B[0].where, f, uniq: new Set(f).size === f.length, sex: B.every(b => WANTED_LOOK[b.f].sex === b.lk.sex), n: !!n, same: !!n && ['skin', 'hair', 'hat', 'coat', 'beard'].every(k => n.look[k] === W[k]), af: A.f };
       });
       t.ok(new RegExp(`yuz-${r.f[0]}\\.webp`).test(r.art), 'ilandaki yüz', r);
-      t.ok(r.fits.length === 3 && r.fits[0][0] === 'ARANIYOR' && Math.abs(r.fits[0][1] - r.wide) < 3, 'başlık ilanın enini doldurur', r.fits); t.ok(/ÖDÜL/.test(r.fits[2][0]) && r.fits[1][0].split(' ')[0] === r.nm.split(' ')[0].toUpperCase(), 'ad ve ödül', r.fits); t.ok(r.txt.includes(r.where) && r.face > 0.4, 'yer yazar, portre ilanın yarısına yakın', r);
+      t.ok(r.fits.length === 3 && r.fits[0][0] === 'ARANIYOR' && Math.abs(r.fits[0][1] - r.wide) < 3, 'başlık ilanın enini doldurur', r.fits); t.ok(/ÖDÜL/.test(r.fits[2][0]) && r.fits[1][0].split(' ')[1] === r.nm.split(' ')[1].toUpperCase() && r.nm.split(' ').length === 2, 'lakap ve ad, ödül', r.fits); t.ok(r.txt.includes(r.where) && r.face > 0.4, 'yer yazar, portre ilanın yarısına yakın', r);
     });
     await p.close();
     await t.step('telefon: kâğıtlar sığar ve okunur; ilk dokunuş satırı seçer, belgedeki düğme satın alır', async () => {

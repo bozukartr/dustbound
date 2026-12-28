@@ -528,7 +528,12 @@ const G = {
   },
   hasSave() { return !!this.latestSave(); },
   /* ana menüdeki çizim (js/menu-scene.js): kişinin görünüşü ve atı. Oyundan ya da kayıt dosyasından */
-  saveFace(P, h = this.horse) { const c = P.coat && ITEMS[P.coat] ? ITEMS[P.coat].coat : null, L = Object.assign({}, P.look, c ? { coat: c.col || P.look.coat, coatLen: c.len || 0, outfit: c.style || 'jacket', cp: c.cp || 0, vestC: c.vestC || 0, vestP: c.vestP || 0 } : {}); delete L.mask; return { look: L, horse: h && !h.dead ? h.look : null }; },
+  /* ana menüdeki kişinin özeti (js/menu-scene.js): görünüş, at ve yükü, varlık (0-3), itibar, saat, silah, başındaki ödül.
+     d: eski kaydın kendisi (özetinde bunlar yoktu); verilmezse şimdiki oyun */
+  saveFace(P, h = this.horse, d = null) { const F = this.saveLook(P, h), load = d ? (d.carry && d.carry.h) || [] : h && h.load && !h.dead ? h.load.map(e => this.serCarry(e)) : []; let v = 0; if (!d) v = this.player ? this.netWorth() : 0; else { v = (+P.money || 0) + (+d.bank || 0) + (d.biz && Array.isArray(d.biz.list) ? d.biz.list.length * 400 : 0); for (const id of d.props || []) { const q = PROPERTIES.find(p => p.id === id); if (q) v += q.p; } }
+    const clock = d ? d.clock || 0 : this.clock, W = [...(P.weapons || [])];
+    return Object.assign(F, { load: h && !h.dead ? load.slice(0, 4).map(e => (e.k === 'npc' ? { k: 'npc', look: e.look } : e.k === 'animal' ? { k: 'animal', type: e.type, male: e.male, legend: e.legend } : { k: e.k, g: e.g, id: e.id, q: e.q })) : [], w: v < 80 ? 0 : v < 900 ? 1 : v < 6000 ? 2 : 3, h: Math.round((d ? d.honor : this.honor) || 0), hr: Math.round(clock % 1440 / 6) / 10, gun: W.some(k => WEAPONS[k] && WEAPONS[k].kind === 'pistol') ? 1 : 0, bty: ((d ? d.law && d.law.bounty : this.law.bounty) || 0) > 5 ? 1 : 0 }); },
+  saveLook(P, h) { const c = P.coat && ITEMS[P.coat] ? ITEMS[P.coat].coat : null, L = Object.assign({}, P.look, c ? { coat: c.col || P.look.coat, coatLen: c.len || 0, outfit: c.style || 'jacket', cp: c.cp || 0, vestC: c.vestC || 0, vestP: c.vestP || 0 } : {}); delete L.mask; return { look: L, horse: h && !h.dead ? h.look : null }; },
   saveInfo() { const L = this.latestSave(); return L ? Object.assign({ slot: L.n, kind: L.kind }, L.meta) : null; },
   deleteSlot(n) {
     if (!n) return;

@@ -4,14 +4,16 @@
    Oyunun kendi dünyasından (Harlow, güneybatıdaki tepeden) alınan ham görüntü kalem ve suluboyayla çizilir: js/inkart.js ve
    js/inkmodel.js'nin aynı çizgisi. Dört katman çıkar: gök, bulut, ova (uzak tepeler, kasaba), sırt (öndeki tepe).
    Karakter ve at oyunun içinde, oyuncunun kendi görünüşüyle çizilir (js/menu-scene.js).
-     node tools/menu-art.js            → img/menu/{gok,bulut,ova,sirt}.webp
-     node tools/menu-art.js --prova    → yalnız birleşik önizleme: tests/output/menu.jpg
+     node tools/menu-art.js [hâl …]    → img/menu/{gok,bulut,ova,sirt}-{safak,gunduz,aksam,gece}.webp
+     node tools/menu-art.js --prova    → yalnız birleşik önizlemeler: tests/output/menu-<hâl>.jpg
    ========================================================== */
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), PROVA = process.argv.includes('--prova'), OUT = path.join(ROOT, 'img', 'menu');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 /* kamera: göz, bakılan yer (dünya noktası; y yükseklik), görüş açısı, güneş [yön, yükseklik] */
-const VIEW = { at: [25552, 19664], eye: [23900, 190, 20900], to: [25800, 20, 19500], fov: 30, sun: [205, 20] };
+const VIEW = { at: [25552, 19664], eye: [23900, 190, 20900], to: [25800, 20, 19500], fov: 30 };
+/* günün dört hâli: güneşin (gece ayın) [yönü, yüksekliği]. Boya renkleri menu-art-paint.js MENU_DAY'dedir */
+const DAYS = { safak: [264, 15], gunduz: [222, 46], aksam: [205, 20], gece: [252, 38] }, ONLY = process.argv.slice(2).filter(a => a[0] !== '-');
 const W = 1920, H = 1080;
 
 /* ---------------- sayfada: ham görüntü ---------------- */
@@ -46,13 +48,14 @@ const paintSrc = fs.readFileSync(path.join(__dirname, 'menu-art-paint.js'), 'utf
   await p.waitForFunction(() => G.state === 'play', null, { timeout: 200000 });
   await p.evaluate((V) => {
     UI.closeAll(); G.godMode = true; Object.assign(G.settings, { gfx: 2, gfxAuto: false, shadows: 3 }); G.applySettings(); window.__testNoCine = false;
-    Film.add('menuresmi', (S) => { S.enter = S.exit = 'black'; S.at = V.at; S.lod = [V.at]; S.radius = 1700; S.hour = 17.6; S.noCam = true; S.shot(9, () => ({ eye: V.eye, at: V.to, fov: V.fov, look: { dof: 0, focus: 900 } }), { look: Object.assign({}, FILM_LIGHT.dusk, { sun: V.sun, fogD: 20000, cloud: 0, mtn: [0, 1, 0] }) }); S.amb = {}; });
+    Film.add('menuresmi', (S) => { S.enter = S.exit = 'black'; S.at = V.at; S.lod = [V.at]; S.radius = 1700; S.hour = 17.6; S.noCam = true; for (const s of V.suns) S.shot(9, () => ({ eye: V.eye, at: V.to, fov: V.fov, look: { dof: 0, focus: 900 } }), { look: Object.assign({}, FILM_LIGHT.dusk, { sun: s, fogD: 20000, cloud: 0, mtn: [0, 1, 0] }) }); S.amb = {}; });
     Film.play('menuresmi', {}).catch(e => { window.__err = String(e && e.stack || e); });
-  }, VIEW);
+  }, Object.assign({ suns: Object.values(DAYS) }, VIEW));
   await p.waitForFunction(() => window.__err || (Film.cur && Film.cur.phase === 'play'), null, { timeout: 120000 }); const er = await p.evaluate(() => window.__err); if (er) throw new Error(er);
   console.log('sahne kuruldu'); await p.evaluate(`window.__grab = ${grab.toString()}`); await p.evaluate(paintSrc);
-  const r = await p.evaluate(({ W, H }) => { Film.seek(1, 0.2); Film.seek(1.02, 0.02); return MenuPaint(__grab(), W, H); }, { W, H });
-  console.log(JSON.stringify(r.info)); const save = (f, u) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64')); console.log(path.relative(ROOT, f), Math.round(fs.statSync(f).size / 1024) + ' KB'); };
-  if (!PROVA) for (const k in r.layers) save(path.join(OUT, k + '.webp'), r.layers[k]); save(path.join(ROOT, 'tests', 'output', 'menu.jpg'), r.all);
+  const save = (f, u) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64')); console.log(path.relative(ROOT, f), Math.round(fs.statSync(f).size / 1024) + ' KB'); };
+  for (const [i, k] of Object.keys(DAYS).entries()) { if (ONLY.length && !ONLY.includes(k)) continue;
+    const r = await p.evaluate(({ W, H, i, k }) => { Film.seek(i * 9 + 1, 0.2); Film.seek(i * 9 + 1.02, 0.02); return MenuPaint(__grab(), W, H, k); }, { W, H, i, k }); console.log(k, JSON.stringify(r.info));
+    if (!PROVA) for (const n in r.layers) save(path.join(OUT, `${n}-${k}.webp`), r.layers[n]); save(path.join(ROOT, 'tests', 'output', `menu-${k}.jpg`), r.all); }
   await b.close(); srv.close();
 })().catch(e => { console.error(String(e.stack || e).slice(0, 800)); process.exit(1); });

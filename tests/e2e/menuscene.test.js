@@ -1,18 +1,19 @@
 'use strict';
-/* Ana menü sahnesi (js/menu-scene.js): oyunun dünyasından elle çizilmiş resim, önünde son oynanan kişi ve atı, yol tabelası */
+/* Ana menü sahnesi (js/menu-scene.js, menu-life.js, inklive.js): oyunun dünyasından elle çizilmiş resim ve günün akışı, önünde son
+   oynanan kişi ve atı (canlı), yol tabelası */
 module.exports = {
   name: 'Ana menü: resim, kişi, tabela', timeout: 170000,
   async run(t) {
     const media = [], p = await t.page({ before: async page => { page.on('request', q => { if (/\.(mp4|webm)/i.test(q.url())) media.push(q.url()); }); } });
-    const drawn = (n = 1) => p.waitForFunction((n) => UI.scene.frames.length >= n, n, { timeout: 30000 });
+    const drawn = (n = 1) => p.waitForFunction((n) => UI.scene.person_ && UI.scene.person_.ready && UI.scene.shots >= n, n, { timeout: 30000 });
     const FACE = { look: { sex: 'f', skin: '#e8c4a2', hair: '#8a3f1c', hairStyle: 9, beard: 0, hat: 'gambler', hatCol: '#4a3a30', coat: '#4a6a78', outfit: 'duster', coatLen: 1, shirt: '#e6dcc4', pants: '#4a4038', eyes: '#4a6a4a', tie: 0 }, horse: { col: '#d8c8a8', mane: '#f0e6d0' } };
     const life = (o) => p.evaluate((o) => { G._si = G._si || G.saveInfo; G.saveInfo = () => (o ? Object.assign({ slot: 9, kind: 'auto', name: 'Clara Quinn', age: 24, money: 300, place: 'Harlow', year: 1893, playtime: 60, biz: 1 }, o) : null); UI.showMainMenu(); }, o);
     // kişinin çizimi: ortalama renk ve dolu nokta sayısı
-    const who = () => p.evaluate(() => { const c = document.querySelector('#mm-who'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0, h = 0, b = 0; for (let i = 0; i < d.length; i += 16) if (d[i + 3] > 200) { n++; h = (h * 31 + d[i] * 3 + d[i + 2]) | 0; if (d[i + 2] > d[i] + 14) b++; } return { fill: n / (d.length / 16), h, blue: b / Math.max(1, n) }; });
+    const who = () => p.evaluate(() => { const c = UI.scene.snap(), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0, h = 0, b = 0; for (let i = 0; i < d.length; i += 16) if (d[i + 3] > 200) { n++; h = (h * 31 + d[i] * 3 + d[i + 2]) | 0; if (d[i + 2] > d[i] + 14) b++; } return { fill: n / (d.length / 16), h, blue: b / Math.max(1, n) }; });
 
-    await t.step('dört katman resim yüklenir, video yok; kişi ve atı çizilir', async () => {
-      await drawn(); const r = await p.evaluate(async () => { const L = [...document.querySelectorAll('#mm-scene img')]; await Promise.all(L.map(i => i.decode())); return { n: L.length, ok: L.every(i => i.naturalWidth >= 1600), v: !!document.querySelector('#mainmenu video'), mix: [...document.querySelectorAll('#mainmenu, #mainmenu *, #loading *')].filter(n => getComputedStyle(n).mixBlendMode !== 'normal').length }; });
-      t.eq([r.n, r.ok, r.v, r.mix, media.length], [4, true, false, 0, 0], 'katmanlar'); const w = await who(); t.ok(w.fill > 0.14 && w.fill < 0.6, 'kişi ve at', w);
+    await t.step('dört katman resim günün hâliyle yüklenir, video yok; kişi ve atı çizilir', async () => {
+      await drawn(); const r = await p.evaluate(async () => { const A = [...document.querySelectorAll('#mm-scene img')], L = A.filter(i => i.src); await Promise.all(L.map(i => i.decode())); return { n: [A.length, new Set(L.map(i => i.parentNode.className)).size, L.length < A.length], ok: L.every(i => i.naturalWidth >= 1600), v: !!document.querySelector('#mainmenu video'), mix: [...document.querySelectorAll('#mainmenu, #mainmenu *, #loading *')].filter(n => getComputedStyle(n).mixBlendMode !== 'normal').length }; });
+      t.eq([r.n, r.ok, r.v, r.mix, media.length], [[16, 4, true], true, false, 0, 0], 'katmanlar'); const w = await who(); t.ok(w.fill > 0.14 && w.fill < 0.6, 'kişi ve at', w);
     });
 
     await t.step('kayıt yoksa Yeni Hayat, varsa Devam Et (adı ve yeri); resimdeki kişi kaydın kişisidir', async () => {
@@ -20,12 +21,37 @@ module.exports = {
       await life({ face: FACE }); await drawn(); const b = await who(); t.ok(a.h !== b.h, 'resim değişti'); t.ok(b.blue > a.blue, 'mavi paltosuyla', { a, b });
       const r = await p.evaluate(() => ({ ids: [...document.querySelectorAll('#mm-items .mm-item')].map(n => n.dataset.id).slice(0, 5), s: document.querySelector('.mm-hero .mm-s').textContent })); t.eq(r, { ids: ['cont', 'new', 'load', 'online', 'set'], s: 'Clara Quinn, Harlow' });
       const g = await p.evaluate((F) => { const o = G.saveFace({ look: F.look, coat: 'coat_vest' }, { look: F.horse }); return [o.look.outfit, o.look.hat, o.horse.col, JSON.stringify(G.saveFace({ look: F.look, coat: null }, { look: F.horse, dead: true }).horse)]; }, FACE); t.eq(g, ['vest', 'gambler', '#d8c8a8', 'null'], 'özet giysiyi de taşır; ölü at yok');
+      const e = await p.evaluate((F) => { const o = G.saveFace({ look: F.look, money: 50, weapons: ['cattleman'] }, { look: F.horse }, { clock: 1440 * 3 + 600, bank: 2000, honor: 44.4, props: [], law: { bounty: 0 }, carry: { h: [{ k: 'pelt', id: 'deer_hide', q: 1 }, { k: 'npc', look: { sex: 'f' }, money: 5, name: 'X' }] } }); return [o.w, o.h, o.hr, o.gun, o.bty, JSON.stringify(o.load)]; }, FACE); t.eq(e, [2, 44, 10, 1, 0, '[{"k":"pelt","id":"deer_hide","q":1},{"k":"npc","look":{"sex":"f"}}]'], 'varlık, itibar, saat, silah, yük');
     });
     await t.step('eski sürümün kayıt özetinde görünüş yoksa kayıt dosyasından okunur', async () => {
       const r = await p.evaluate((F) => { const g = Platform.get; Platform.get = (k) => (k === slotKey(9, 'auto') ? JSON.stringify({ v: 1, player: { look: F.look }, horse: { look: F.horse } }) : g.call(Platform, k)); UI.showMainMenu(); Platform.get = g; return [UI.scene.face && UI.scene.face.look.hat, UI.scene.face && UI.scene.face.horse.col]; }, FACE).catch(e => String(e)); await life({}); t.ok(Array.isArray(r), 'okundu', r);
       const q = await p.evaluate((F) => { const g = Platform.get; Platform.get = (k) => (k === slotKey(9, 'auto') ? JSON.stringify({ v: 1, player: { look: F.look }, horse: { look: F.horse } }) : g.call(Platform, k)); UI.scene.setLife({ slot: 9, kind: 'auto' }); Platform.get = g; return [UI.scene.face.look.hat, UI.scene.face.horse.col]; }, FACE); t.eq(q, ['gambler', '#d8c8a8']);
     });
 
+    await t.step('gün akar: hâller birbirine erir, güneş ve ay yer değiştirir, gece fener yanar; sahne kaydın saatinde açılır', async () => {
+      const r = await p.evaluate(async (F) => {
+        const M = UI.scene, o = {}, at = (h) => { M.hour = h; M.sky(); const v = {}; for (const i of document.querySelectorAll('#mm-scene .mm-ova img')) if (+i.style.opacity > 0.01) v[i.dataset.d] = +i.style.opacity; const L = M.light(); return { v, sun: document.querySelector('.mm-gunes').style.visibility !== 'hidden', moon: document.querySelector('.mm-ay').style.visibility !== 'hidden', lamp: L.lamp > 0.9 }; };
+        o.noon = at(12); o.mid = at(16.8); o.night = at(23); const bad = []; for (let h = 0; h < 24; h += 0.25) { const q = at(h), n = Object.values(q.v); if (!n.includes(1) || n.length > 2 || (!q.sun && !q.moon)) bad.push([h, q]); } o.bad = bad.slice(0, 3);
+        const h0 = M.hour = 12; for (let i = 0; i < 20; i++) M.update(0.1); o.flow = M.hour > h0; M.setLife({ slot: 9, kind: 'auto', age: 30, face: Object.assign({ w: 1, h: 0, hr: 22.3 }, F) }); M.open(); o.open = M.hour; return o;
+      }, FACE);
+      t.eq(r.noon, { v: { gunduz: 1 }, sun: true, moon: false, lamp: false }, 'öğle'); t.eq([Object.keys(r.mid.v), r.mid.v.gunduz], [['gunduz', 'aksam'], 1], 'ikindi'); t.eq(r.night, { v: { gece: 1 }, sun: false, moon: true, lamp: true }, 'gece'); t.eq(r.bad, [], 'her saatte resim ve gök cismi'); t.ok(r.flow, 'saat ilerler'); t.eq(r.open, 22.3, 'kaydın saati');
+    });
+    await t.step('kişi canlıdır: ayakları yerinde durur, sigarasını çıkarır, yakar, içer, atar; at başını eğip yeri koklar', async () => {
+      const r = await p.evaluate(() => {
+        const L = new MenuLife.Life({ look: MenuScene.BLANK, horse: { col: '#8a5a34' }, w: 1, h: 0 }, 30); while (!L.step()); const M = D3.M4, o = { foot: 0, jump: 0, nan: 0, cig: [], lit: 0 }, foot = () => [9, 11].map(i => M.xform(L.B.subarray(i * 16, i * 16 + 16), [0.25, 0, i === 9 ? -1.8 : 1.8])), hand = () => M.xform(L.B.subarray(112, 128), [0.6, 9.25, 4.55]); L.frame(0); const f0 = foot(); let h0 = hand(), hi = 0, lo = 99;
+        for (let t = 0.05; t < MenuLife.LOOP * 2; t += 0.05) { const f = L.frame(t), g = foot(), h = hand(); g.forEach((q, i) => { o.foot = Math.max(o.foot, Math.hypot(...q.map((v, k) => v - f0[i][k]))); }); o.jump = Math.max(o.jump, Math.hypot(...h.map((v, k) => v - h0[k]))); h0 = h; for (const p of f.parts) if (!isFinite(p.bones[0] + p.bones[12] + p.bones[13])) o.nan++; if (f.parts.includes(L.cig)) o.cig.push(t); if (f.parts.includes(L.match)) o.lit++; hi = Math.max(hi, M.xform(L.HB.subarray(48, 64), [17, 30, 0])[1]); lo = Math.min(lo, M.xform(L.HB.subarray(48, 64), [17, 30, 0])[1]); }
+        o.from = o.cig[0] - MenuLife.SMOKE[0]; o.n = o.cig.length; o.nod = hi - lo; delete o.cig; return o;
+      });
+      t.ok(r.foot < 0.35, 'ayaklar yerinde', r); t.ok(r.jump < 2.2, 'el sıçramaz', r); t.eq(r.nan, 0, 'bozuk kemik yok'); t.ok(r.from > 1.5 && r.from < 2.5 && r.n > 900 && r.lit > 100, 'önce cebine uzanır, sonra sigara ve kibrit', r); t.ok(r.nod > 14, 'at başını yere eğer', r);
+    });
+    await t.step('atın yükü, varlık ve itibar resme yansır', async () => {
+      const r = await p.evaluate(() => {
+        const mk = (F) => { const L = new MenuLife.Life(Object.assign({ look: MenuScene.BLANK, horse: { col: '#8a5a34' }, w: 1, h: 0 }, F), 30); while (!L.step()); L.frame(2); return L; }, D = [{ k: 'animal', type: 'deer', male: true }, { k: 'animal', type: 'rabbit' }, { k: 'pelt', id: 'deer_hide', q: 1 }, { k: 'npc', look: { sex: 'm' } }], o = {};
+        const L = mk({ load: D }), X = L.HB.subarray(16, 32), back = D3.M4.xform(X, [-7, 25, 0]); o.load = L.load.length; o.near = L.load.every(q => Math.hypot(q.bones[12] - back[0], q.bones[13] - back[1], q.bones[14] - back[2]) < 26); o.crate = mk({ load: [{ k: 'crate', g: 'flour' }, { k: 'crate', g: 'yok' }] }).load.length;
+        const n = (F) => { const q = mk(F); return [q.fixed.length, q.birds.length, !!q.chain]; }; o.poor = n({ w: 0 }); o.rich = n({ w: 3 }); o.good = n({ h: 60 }); o.bad = n({ h: -60 }); return o;
+      });
+      t.eq([r.load, r.near, r.crate], [4, true, 1], 'yükler eyerin arkasında; tanınmayan mal atlanır'); t.ok(r.rich[0] > r.poor[0] && r.rich[2] && !r.poor[2], 'zenginde sandık, kasa, köstek', r); t.ok(r.good[1] === 3 && r.bad[1] === 3 && r.bad[0] > r.good[0], 'kuşlar; kötü ünde ilan', r);
+    });
     await t.step('yazılar tahtaya büyük harfle oyulmuş: Türkçede İ, yabancı kelimede I; çizim yazının üstünde, metin okuyucuda kalır', async () => {
       await life({ face: FACE }); await t.sleep(200);
       const r = await p.evaluate(() => { const o = {}; for (const n of document.querySelectorAll('#mm-sign .mm-n, #mm-sign .mm-s, #mm-wiki .mm-wb b')) { const c = n.previousElementSibling, a = n.getBoundingClientRect(), b = c.getBoundingClientRect(), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let hi = 0, lo = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { if (d[i] > 225 && d[i + 1] > 205) hi++; else if (d[i] < 70) lo++; } o[n._cut] = { txt: n.textContent, off: Math.round(Math.abs((a.left + a.right - b.left - b.right) / 2)), hi: hi > 40, lo: lo > 40, see: getComputedStyle(n).color }; } return o; });
@@ -48,7 +74,7 @@ module.exports = {
 
     await t.step('oyuna girince durur ve çizimler bellekten iner; dönünce yeniden çizer', async () => {
       await life(null); await drawn(); await p.evaluate(() => { document.querySelector('.mm-item[data-id="new"]').click(); }); await p.waitForFunction(() => document.getElementById('mainmenu').classList.contains('hidden')); const t0 = await p.evaluate(() => UI.scene.time); await t.sleep(250); t.eq(await p.evaluate(() => UI.scene.time), t0, 'menü kapalıyken durur');
-      t.eq(await p.evaluate(() => { UI.scene.close(); return [UI.scene.frames.length, !!InkModel.gl]; }), [0, false], 'bellek'); await p.evaluate(() => { UI.closeAll(); UI.showMainMenu(); }); await drawn(); t.ok((await who()).fill > 0.14, 'yeniden çizildi');
+      t.eq(await p.evaluate(() => { UI.scene.close(); return [UI.scene.shots, !!UI.scene.live, !!document.querySelector('#mm-who')]; }), [0, false, false], 'bellek'); await p.evaluate(() => { UI.closeAll(); UI.showMainMenu(); }); await drawn(); t.ok((await who()).fill > 0.14, 'yeniden çizildi');
     });
   },
 };

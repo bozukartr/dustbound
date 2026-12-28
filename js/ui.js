@@ -3579,11 +3579,13 @@ const UI = {
         const cands = W.pois.filter(p => (p.kind === 'landmark' || p.kind === 'camp') && !p.gone);
         const p = pick(cands);
         const sex = chance(0.85) ? 'm' : 'f', used = G.bounties.map(q => q.f), f = pick(WANTED_LOOK.map((_, i) => i).filter(i => WANTED_LOOK[i].sex === sex && !used.includes(i)));   // f: ilandaki yüzün sırası; hedef aynı görünüşle belirir
-        G.bounties.push({ f, lk: Object.assign({}, WANTED_LOOK[f]), id: 'b' + G.day + k, name: pick(NAMES[sex]) + ' "' + pick([Tr('Kara'), Tr('Deli'), Tr('Sessiz'), Tr('Kör'), Tr('Kızıl'), Tr('Tilki'), Tr('Çakal'), Tr('Topal')]) + '" ' + pick(NAMES.last), crime: gang ? Tr('Çete reisi') : pick(crimes), gang: gang ? 1 : 0, reward: (gang ? rndi(GANG_PAY[0], GANG_PAY[1]) : rndi(5, 20)) * 5, x: p.x + rnd(-60, 60), y: p.y + rnd(-60, 60), where: p.n, hench: gang ? rndi(GANG_MEN[0], GANG_MEN[1]) : rndi(1, 3) });
+        // aranan kişi lakabıyla bilinir: Zehir Buck. Aynı lakap ve ad iki ilanda birden olmaz
+        const free = (L, w) => { const q = L.filter(x => !G.bounties.some(b => b.name.split(' ')[w] === x)); return pick(q.length ? q : L); }, nk = free(Evrak.nicks(WANTED_LOOK[f]), 0), nm = free(NAMES[sex], 1);
+        G.bounties.push({ f, lk: Object.assign({}, WANTED_LOOK[f]), id: 'b' + G.day + k, nk, name: nk + ' ' + nm, crime: gang ? Tr('Çete reisi') : pick(crimes), gang: gang ? 1 : 0, reward: (gang ? rndi(GANG_PAY[0], GANG_PAY[1]) : rndi(5, 20)) * 5, x: p.x + rnd(-60, 60), y: p.y + rnd(-60, 60), where: p.n, hench: gang ? rndi(GANG_MEN[0], GANG_MEN[1]) : rndi(1, 3) });
       }
     }
     // kasabalarda suç işleyip kaçanların ilanı da asılır (js/npccrime.js)
-    for (const w of G.ncr.w) if (!G.bounties.some(b => b.nc === w.id) && !(G.activeBounty && G.activeBounty.nc === w.id) && !w.on) { const k = G.bounties.findIndex(b => !b.nc && !b.gang); if (k < 0) break; w.on = 1; G.bounties[k] = Object.assign({}, G.bounties[k], { name: w.nm, crime: G.jailCrime(w.k), nc: w.id, k: w.k, lk: w.lk, f: undefined }); }
+    for (const w of G.ncr.w) if (!G.bounties.some(b => b.nc === w.id) && !(G.activeBounty && G.activeBounty.nc === w.id) && !w.on) { const k = G.bounties.findIndex(b => !b.nc && !b.gang); if (k < 0) break; w.on = 1; G.bounties[k] = Object.assign({}, G.bounties[k], { name: w.nm, crime: G.jailCrime(w.k), nc: w.id, k: w.k, lk: w.lk, nk: '', f: undefined }); }
     this.menu({
       title: Tr('Ödül İlanları'), cls: 'shop board', ev: 'sheriff', side: (it) => it.sideHtml || '', okLabel: Tr('Bu İşi Al'),
       build: () => {

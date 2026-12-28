@@ -537,6 +537,21 @@
     const D = animalDims(it.def || {}, it.type);
     return M4.mul(M4.translate(xh, yt + D.W * 0.5, 0), M4.mul(YOKE, M4.translate(0, -D.yb, 0)));
   }
+  /* ana menüdeki atın yükü (js/menu-life.js): L kayıt özetindeki yükler (G.loadFace). place(HB): atın gövde kemiğine göre yerleştirir */
+  function saddleLoads(L) {
+    return L.slice(0, 4).map((d, k) => {
+      const it = d.k === 'crate' ? { kind: 'crate', g: d.g } : d.k === 'pelt' ? new Pelt(0, 0, d.id, d.q || 1) : d.k === 'animal' ? { kind: 'animal', type: d.type, def: ANIMALS[d.type], male: d.male, look: d.look, dead: true } : { kind: 'npc', look: d.look || {}, dead: true };
+      if (it.kind === 'animal' && !it.def || it.kind === 'crate' && !GOODS[it.g]) return null;
+      // ağlar ekran kartına değil belleğe kurulur: menünün çizicisi ayrıdır
+      const xh = -6.5 - k * 2.8, yt = 27.1 - Math.max(0, -xh - 7.4) ** 2 * 0.1, A = horseLoadA(it, xh, yt), bones = new Float32Array(24 * 16); let mesh, sk = null, pose = {}, L0 = A;
+      if (it.kind === 'npc') { mesh = buildHuman(humanLook(it.look, {})); sk = HUMAN_SK; pose = POSE.slung(HORSE_F); }
+      else if (it.kind === 'animal') { sk = animalSkel(it.def, it.type); mesh = buildAnimal({ ...it.def }, it.type, it.male !== false, d.legend || null, sk); const D = animalDims(it.def, it.type), sd = k % 2 ? 1 : -1;
+        if (loadStyle(it) === 'hang') { pose = hangRig(it.def).pose; L0 = M4.mul(M4.translate(-4.6 - (k >> 1) * 3.4, 25.2, sd * 5.9), M4.mul(R_HANG, M4.translate(sk.legs[sk.legs.length - 1].foot[0] * -sk.s, 0, 0))); }   // küçük av ayağından asılı
+        else { pose = { 2: [0, 0, -0.95], 3: [0, 0, -0.14], 4: [0, 0, 0.12], 5: [0, 0, 0.16], 6: [0, 0, -0.10] }; L0 = M4.mul(M4.translate(xh + 0.3, yt + k * 1.4 + D.bodyR * 0.72, 0), M4.mul(M4.rotY(sd * Math.PI / 2), M4.translate(0, -D.yb, 0))); } }   // büyük av sağrıya enine atılı, ayakları iki yanda sarkar
+      else { mesh = new Mesh(1500); if (it.kind === 'crate') P3.goods(mesh, it.g); else P3.peltRoll(mesh, it.col, it.big); }
+      return { mesh, bones, place(HB) { const M = M4.mul(HB, L0); if (sk) skelPose(sk, pose, M, bones); else for (let i = 0; i < 24; i++) bones.set(M, i * 16); } };
+    }).filter(Boolean);
+  }
   // eyerdeki, yük arabasındaki ve yerdeki yükler (atların kemikleri actors() içinde bulundu)
   function otherLoads(K, P) {
     const sc = K.sc;
@@ -3458,7 +3473,7 @@
   /* dünya arayüzü dışındaki bütün 2D katmanlarda (ayarlar, testler) kullanılanlar */
   /* oyunun şu anki ışığı: film son çekiminde buna yumuşar (js/film.js) */
   const gameLight = (g) => { const S0 = sunState(g), d = S0.dir; return { env: envOf(g, S0), sun: [Math.atan2(d[0], -d[1]) * 180 / Math.PI, Math.asin(d[2]) * 180 / Math.PI] }; };
-  Object.assign(D3, { gameLight, camFrame, w2s, s2w, lookBy, sensMul, AIM_H, AIM_MIN, LOOK_YAW, AIM_K, want3D, on3D, streamReset, openRenderer, warmActor, humanLook, horseHL, meshFor, firearm, gunPose, HAND_R, HAND_L, filmDraw: draw, filmStream: stream, dropStream, commitUps, staleJobs, swapStream, streamStore: () => SC,
+  Object.assign(D3, { gameLight, camFrame, w2s, s2w, lookBy, sensMul, AIM_H, AIM_MIN, LOOK_YAW, AIM_K, want3D, on3D, streamReset, openRenderer, warmActor, humanLook, horseHL, saddleLoads, meshFor, firearm, gunPose, HAND_R, HAND_L, filmDraw: draw, filmStream: stream, dropStream, commitUps, staleJobs, swapStream, streamStore: () => SC,
     radarRot: () => (on3D() ? S.yaw : 0) });
   Object.defineProperty(D3, 'stream', { get: () => SC, configurable: true });   // etkin sahne deposu (sinematik kendi deposunu takar: swapStream)
 })();

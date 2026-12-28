@@ -45,11 +45,13 @@ const Evrak = {
     const u = /[ĞİÖÜ]/.test(t) ? 101 : 77, d = /[ÇŞQ$]/.test(t) ? 25 : 5;   // harfin noktası, çengeli sığsın
     return `<svg class="po-x ${cls}" viewBox="0 ${-u} ${w} ${u + d}" role="img" aria-label="${escapeHtml(t)}"><text style="font:100px ${font.replace(/"/g, "'")}" textLength="${w}" lengthAdjust="spacingAndGlyphs">${escapeHtml(t)}</text></svg>`;
   },
-  /* büyük harf: yabancı ad kendi kuralıyla, tırnak içindeki lakap oyunun diliyle */
-  caps(n) { const L = I18N.lang; return String(n).split(' ').map(w => w.toLocaleUpperCase(w[0] === '"' ? L : 'en')).join(' '); },
+  /* lakaplar (tek sözcük); kızıl, sarı ve sakal gerçekten öyle olana takılır */
+  nicks(L = {}) { return [Tr('Zehir'), Tr('Parmaksız'), Tr('Barut'), Tr('Kuzgun'), Tr('Kara'), Tr('Deli'), Tr('Sessiz'), Tr('Tilki'), Tr('Çakal'), Tr('Topal'), Tr('Uğursuz'), Tr('Kesik'), Tr('Demir'), Tr('Hayalet'), Tr('Şeytan'), Tr('Bıçak'), Tr('Uykusuz'), Tr('Dilsiz'), Tr('Akrep'), Tr('Kumarbaz')].concat(L.hair === '#8a3a1a' ? [Tr('Kızıl'), Tr('Kızıl')] : [], L.beard === 4 ? [Tr('Sakallı')] : []); },
+  /* büyük harf: yabancı ad kendi kuralıyla, lakap (nk; eski ilanlarda tırnak içinde) oyunun diliyle */
+  caps(n, nk = '') { const L = I18N.lang; return String(n).split(' ').map((w, i) => w.toLocaleUpperCase(w[0] === '"' || (nk && !i && w === nk) ? L : 'en')).join(' '); },
   ilan(b) {
     const n = 'yuz-' + (b.f !== undefined ? b.f : 'yok'), RY = '"Rye"'; this.load(n);
-    return `<div class="ilan">${this.fit(Tr('ARANIYOR'), 'po-w', RY)}<div class="po-f" style="background-image:url(${this.url(n)})"></div>${this.fit(this.caps(b.name), 'po-n', RY)}<div class="po-c">${b.crime}</div>${this.fit(Tr`@ilan|${fmtMoney(b.reward).replace(/\.00$/, '')} ÖDÜL`, 'po-r', RY)}<div class="po-l">${Tr`Son görüldüğü yer: ${b.where}`}</div></div>`;
+    return `<div class="ilan">${this.fit(Tr('ARANIYOR'), 'po-w', RY)}<div class="po-f" style="background-image:url(${this.url(n)})"></div>${this.fit(this.caps(b.name, b.nk), 'po-n', RY)}<div class="po-c">${b.crime}</div>${this.fit(Tr`@ilan|${fmtMoney(b.reward).replace(/\.00$/, '')} ÖDÜL`, 'po-r', RY)}<div class="po-l">${Tr`Son görüldüğü yer: ${b.where}`}</div></div>`;
   },
   /* sağ sayfanın belgesi: çizim, ad, ayrıntılar, açıklama */
   doc(o) {

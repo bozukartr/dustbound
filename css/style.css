@@ -782,13 +782,20 @@ table.ctrl td.c-ps { color: #a8c0ff; }
 /* Ana menü (js/menu-scene.js): elle çizilmiş resim, solda yol tabelası. Tabelanın ölçüleri em: tek taban pencereye göre büyür */
 #mainmenu { background: linear-gradient(180deg, #3d6c82, #c9b48c 34%, #f2ba7c 52%, #b99a5c 60%, #5d4630); --mu: clamp(11px, min(2.22vh, 1.28vw), 34px); }
 #mm-scene { --px: 0; position: absolute; right: 0; bottom: 0; pointer-events: none; user-select: none; }
-#mm-scene > * { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#mm-scene > * { position: absolute; inset: 0; width: 100%; height: 100%; display: block; } #mm-scene > div { isolation: isolate; } #mm-scene img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* güneş ve ay: yerlerini js/menu-scene.js verir; --low ufka yakınlık */
+#mm-scene .mm-gunes, #mm-scene .mm-ay { inset: 0 auto auto 0; width: 0; height: 0; will-change: transform; }
+.mm-gunes::before, .mm-gunes::after, .mm-ay::before, .mm-ay::after { content: ''; position: absolute; border-radius: 50%; transform: translate(-50%, -50%); }
+.mm-gunes::before { width: 74vw; height: 74vw; opacity: calc(0.35 + 0.65 * var(--low, 1)); background: radial-gradient(circle, rgba(255, 238, 190, 0.9), rgba(255, 222, 160, 0.5) 10%, rgba(255, 190, 120, 0.2) 40%, rgba(255, 170, 110, 0) 70%); }
+.mm-gunes::after { width: 3.7vw; height: 3.7vw; background: radial-gradient(circle, #fffbe8 40%, #fff0c4 92%); box-shadow: 0 0 1.4vw rgba(255, 236, 184, 0.9); }
+.mm-ay::before { width: 22vw; height: 22vw; background: radial-gradient(circle, rgba(206, 220, 246, 0.34), rgba(170, 192, 232, 0.12) 34%, rgba(150, 176, 224, 0) 70%); }
+.mm-ay::after { width: 3.3vw; height: 3.3vw; background: radial-gradient(circle at 34% 36%, rgba(150, 146, 136, 0.42) 0 12%, transparent 17%), radial-gradient(circle at 60% 28%, rgba(150, 146, 136, 0.3) 0 8%, transparent 12%), radial-gradient(circle at 56% 66%, rgba(150, 146, 136, 0.38) 0 17%, transparent 23%), radial-gradient(circle, #f6f0de 60%, #d9d3c0 100%); box-shadow: 0 0 0 1px rgba(20, 22, 34, 0.5); }
 .mm-bulut { animation: mmDrift 150s ease-in-out infinite alternate; will-change: transform; }
 @keyframes mmDrift { from { transform: scale(1.06) translateX(-2.4%); } to { transform: scale(1.06) translateX(2.4%); } }
 #mm-scene .mm-ova { transform: translateX(calc(var(--px) * -0.35%)); }
 #mm-scene .mm-sirt { transform: translateX(calc(var(--px) * -1.1%)) scale(1.012); }
-#mm-scene #mm-who { inset: auto; left: 50%; top: -0.22%; width: 61.25%; height: auto; aspect-ratio: 1; opacity: 0; transition: opacity 0.5s; transform: translateX(calc(var(--px) * -1.8%)); }
-#mm-scene #mm-who.in { opacity: 1; }
+#mm-scene #mm-who, #mm-scene #mm-fx { inset: auto; left: 50%; top: -0.22%; width: 61.25%; height: auto; aspect-ratio: 1; transform: translateX(calc(var(--px) * -1.8%)); }
+#mm-scene #mm-who { opacity: 0; transition: opacity 0.5s; } #mm-scene #mm-who.in { opacity: 1; }
 .mm-title { position: absolute; left: calc(var(--mu) * 2.6 + var(--sl, 0px)); top: calc(var(--mu) * 1.5 + var(--st, 0px)); margin: 0; font-size: calc(var(--mu) * 5); line-height: 0; pointer-events: none; animation: mmTitle 0.9s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
 .mm-title canvas { display: block; }
 @keyframes mmTitle { from { opacity: 0; transform: translateY(-14px); } }
@@ -873,7 +880,7 @@ table.ctrl td.c-ps { color: #a8c0ff; }
 .cat .ct-fig { position: relative; flex: 1; min-height: 0; width: 100%; margin-top: calc(var(--u) * 6); }
 .cat #cr-portrait { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* figürün arkası: menüdeki resmin soluk bir köşesi */
-.cat .ct-fig::before { content: ''; position: absolute; left: -2%; right: 6%; top: 14%; bottom: -1%; background: url(../img/menu/ova.webp) 46% 100% / auto 190% no-repeat; opacity: 0.62; -webkit-mask-image: radial-gradient(50% 50% at 46% 55%, #000 35%, transparent 98%); mask-image: radial-gradient(50% 50% at 46% 55%, #000 35%, transparent 98%); }
+.cat .ct-fig::before { content: ''; position: absolute; left: -2%; right: 6%; top: 14%; bottom: -1%; background: url(../img/menu/ova-aksam.webp) 46% 100% / auto 190% no-repeat; opacity: 0.62; -webkit-mask-image: radial-gradient(50% 50% at 46% 55%, #000 35%, transparent 98%); mask-image: radial-gradient(50% 50% at 46% 55%, #000 35%, transparent 98%); }
 .cat[data-tab="0"] .ct-fig::before { top: 0; right: -2%; }
 .cat .ct-lead { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke: var(--ink); stroke-width: 1.1; stroke-linecap: round; } .cat .ct-lead circle { fill: var(--ink); stroke: none; }
 .cat .ct-lab { position: absolute; right: 0; width: calc(var(--u) * 158); line-height: 1.15; } .cat .ct-lab b { display: block; font-family: var(--f-sc); font-weight: normal; font-size: calc(var(--u) * 17); color: var(--red); } .cat .ct-lab > span { font-size: calc(var(--u) * 16); }
