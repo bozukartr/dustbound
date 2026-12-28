@@ -3,7 +3,7 @@
    FRONTIER'S END — ana menüdeki kişi ve atın canlılığı (yalnız menüde; oyundaki bekleyiş js/models3d.js'dedir)
    Kişi: ağırlığını bir bacağından öbürüne verir (ayakları yerinde, dizleri kendiliğinden bükülür), soluk alır, bakışını gezdirir
    (önce gözü, sonra başı, en son gövdesi döner), göz kırpar. Arada cebinden sigarasını çıkarır, kibriti çakar, rüzgâra siper eder,
-   içer, izmariti fırlatır; atının burnunu sever, yükünün bağını yoklar. Kalan işlerin sırası her turda ve saate göre değişir:
+   içer, izmariti fırlatır; atına döner (adım atarak), yanağını sıvazlar, yükünün bağını yoklar. Kalan işlerin sırası her turda ve saate göre değişir:
    şapkasına dokunur, saatine bakar, ensesini ovar, kemerini çeker, kollarını kavuşturur, çakıl tekmeler; öğle sıcağında alnını
    siler, soğukta ellerini ovup üfler, esner.
    At: bacak dinlendirir, sinek kovalar, başını silker, silkinir, ön ayağıyla eşeler, yeri koklar, sahibine sokulur, uyuklar.
@@ -26,16 +26,17 @@ const MenuLife = (() => {
   const LOOP = 122, SMOKE = [5, 34.5], DRAG = [12.4, 18.8, 25.2], PET = [51, 11.5], PACK = [77, 8.4], KS = 0.823;
   const DUR = { hat: 3.2, watch: 4.4, neck: 4.4, roll: 3.6, brow: 4.8, warm: 6.2, yawn: 4.6, belt: 3.4, scuff: 5.6, arms: 9.4 };
   const isCold = (h) => h < 8.2 || h > 20.3;
-  /* n: tur, hr: saat. Sigara, atını sevme ve yükü yoklama hep vardır; aradaki beş boşluğa sıra her turda başka */
-  const plan = (F, n, hr) => {
+  /* n: tur, hr: saat, tied: yükün sarkan ipi var. Sigara, atını sevme ve (ipi varsa) yükü yoklama hep vardır; aradaki boşluklara
+     sıra her turda başka */
+  const plan = (F, n, hr, tied) => {
     const P = ['hat', 'roll', 'scuff', 'belt', 'arms', F.w >= 2 ? 'watch' : 'neck'].map((a, i) => [rn(n, i + 40), a]); if (isCold(hr)) P.push([-1, 'warm'], [rn(n, 50) * 0.7, 'yawn']); else if (hr > 10.5 && hr < 17) P.push([-1, 'brow']);
-    P.sort((a, b) => a[0] - b[0]); if (P[0][1] === 'arms') P.push(P.shift()); return [['smoke', ...SMOKE], ['pet', ...PET], ['pack', ...PACK], ...[43.2, 66.2, 88.6, 101, 111.4].map((a, i) => [P[i][1], a + rn(n, i + 60) * 0.6, DUR[P[i][1]]])];
+    P.sort((a, b) => a[0] - b[0]); if (P[0][1] === 'arms') P.push(P.shift()); return [['smoke', ...SMOKE], ['pet', ...PET], ...(tied ? [['pack', ...PACK]] : []), ...[43.2, 66.2, 88.6, 101, 111.4, ...(tied ? [] : [77])].map((a, i) => [P[i][1], a + rn(n, i + 60) * 0.6, DUR[P[i][1]]])];
   };
 
   /* gevşek ip: tanecikleri dünyadadır, atın gövdesine yaslanır. tip: ucuna asılı şey (matara) */
   class Rope {
     constructor(n, len, make) { this.n = n; this.len = len; this.p = new Float64Array(n * 3 + 3); this.q = new Float64Array(n * 3 + 3); this.bones = new Float32Array(24 * 16); this.mesh = make; }
-    step(HB, at, dt, drag = 1.6, r = 0.2, wind = 0) {
+    step(HB, at, dt, drag = 1.6, r = 0.2, wind = 0, hold = null) {
       const M = D3.M4, a = M.xform(HB, at), n = this.n, p = this.p, q = this.q, L = this.len * KS, c0 = M.xform(HB, [-8.4, 21.3, 0]), c1 = M.xform(HB, [6, 21, 0]), cr = 5.45 * KS + r, cx = c1.map((v, i) => v - c0[i]), cc = cx[0] ** 2 + cx[1] ** 2 + cx[2] ** 2;
       if (dt < 0) { for (let i = 0; i <= n; i++) { p[i * 3] = a[0]; p[i * 3 + 1] = a[1] - i * L; p[i * 3 + 2] = a[2]; } q.set(p); dt = 1; }
       const st = Math.min(90, Math.max(1, Math.ceil(dt * 100))), h = Math.min(dt / st, 1 / 60), a0 = [p[0], p[1], p[2]], k = Math.exp(-drag * h);
@@ -43,6 +44,7 @@ const MenuLife = (() => {
         for (let i = 1; i <= n; i++) for (let j = 0; j < 3; j++) { const o = i * 3 + j, v = (p[o] - q[o]) * k; q[o] = p[o]; p[o] += v - (j === 1 ? 150 * h * h : j === 0 ? -wind * h * h : 0); }
         for (let j = 0; j < 3; j++) p[j] = q[j] = a0[j] + (a[j] - a0[j]) * s / st;
         for (let it = 0; it < 8; it++) for (let i = 1; i <= n; i++) {
+          if (hold && i === hold[0]) for (let j = 0; j < 3; j++) p[i * 3 + j] = q[i * 3 + j] = hold[1][j];   // eldeki boğum
           const o = i * 3, b = o - 3, d = [p[o] - p[b], p[o + 1] - p[b + 1], p[o + 2] - p[b + 2]], l = Math.hypot(...d) || 1e-5, e = (l - L) / l, w = i === 1 ? 1 : 0.5; for (let j = 0; j < 3; j++) { p[o + j] -= d[j] * e * w; if (i > 1) p[b + j] += d[j] * e * 0.5; }
           const g = [p[o] - c0[0], p[o + 1] - c0[1], p[o + 2] - c0[2]], u = clamp((g[0] * cx[0] + g[1] * cx[1] + g[2] * cx[2]) / cc, 0, 1), f = g.map((v, j) => v - cx[j] * u), m = Math.hypot(...f), R = cr + (i === n && this.tip ? this.tip : 0); if (m < R && m > 1e-4) for (let j = 0; j < 3; j++) p[o + j] += f[j] * (R - m) / m;
         }
@@ -55,13 +57,26 @@ const MenuLife = (() => {
     /* F: kaydın özeti { look, horse, load, w: varlık 0-3, h: itibar, gun, bty } */
     constructor(F, age) {
       this.F = F; this.B = new Float32Array(24 * 16); this.HB = new Float32Array(24 * 16); this.fixed = []; this.need = []; this.hr = isFinite(F.hr) ? +F.hr : 17.6; this.pt = null; this.ropes = []; this.load = [];
-      this.need.push(() => { const L = Object.assign(InkModel.look(F.look), {}), HL = D3.humanLook(L, { hasGun: !!F.gun }, age); this.man = D3.buildHuman(HL); });
+      this.need.push(() => { const L = Object.assign(InkModel.look(F.look), {}), HL = D3.humanLook(L, { hasGun: !!F.gun }, age); this.man = D3.buildHuman(HL); this.wrists(); });
       if (F.horse) { this.need.push(() => { this.nag = D3.buildHorse(D3.horseHL(F.horse, !F.horse.bare, F.w > 0 && !(F.load || []).length)); }); if (F.load && F.load.length) this.need.push(() => { this.load = D3.saddleLoads(F.load, KS); }); if (!F.horse.bare) this.need.push(() => this.tack()); this.need.push(() => { this.horse(0); this.sway(-1); }); }
       this.need.push(() => this.props());
     }
     /* hazırlık her karede bir parça */
     step() { const f = this.need.shift(); if (f) f(); return !this.need.length; }
     get ready() { return !this.need.length; }
+
+    /* palto eteği biraz bollaşır (bacak yana kayınca pantolon taşmasın). Bilek: elin köşeleri ön koldan ayrılıp boş kemiklere (22 sağ, 23 sol) bağlanır; açık el (dört parmak, başparmak) ayrı ağdır */
+    wrists() {
+      const m = this.man, F = m.f32, U = m.u8; let c = null; for (let i = 0; i < m.count; i++) { const b = U[i * 32 + 28], y = F[i * 8 + 1]; if (U[i * 32 + 27] === 30 && y < 10.9) { const k = 1 + 0.13 * clamp((10.9 - y) / 1.1, 0, 1); F[i * 8] *= k; F[i * 8 + 2] *= k; } if ((b === 5 || b === 7) && y < 10.35 && U[i * 32 + 27] === D3.MAT.FACE) { U[i * 32 + 28] = b === 7 ? 22 : 23; if (y < 9.6 && b === 7) c = [U[i * 32 + 24] / 255, U[i * 32 + 25] / 255, U[i * 32 + 26] / 255]; } }
+      if (!c) return; const g = new D3.Mesh(1600), T = (b, a, q, r1, r2) => { g.set({ mat: D3.MAT.FACE, bone: b }); g.tube(a, q, r1, r2, c, { seg: 8 }); }; g.set({ mat: D3.MAT.FACE, bone: 0 }); g.ell(0.58, 9.5, 4.55, 0.74, 0.82, 0.40, c, { nu: 14, nv: 9 }); g.tube([0.55, 10.35, 4.55], [0.57, 9.9, 4.55], 0.42, 0.5, c, { seg: 9 });
+      this.fing = [[-0.02, 8.86, 0.60, 0.46], [0.34, 8.80, 0.70, 0.54], [0.70, 8.82, 0.68, 0.50], [1.06, 8.92, 0.60, 0.44]].map(([x, y, a, b], i) => { T(1 + i, [x, y + 0.15, 4.55], [x, y - a, 4.55], 0.215, 0.20); T(5 + i, [x, y - a, 4.55], [x, y - a - b, 4.55], 0.20, 0.155); return [x, y, y - a]; });
+      T(9, [1.02, 9.85, 4.40], [1.50, 9.20, 4.18], 0.25, 0.22); T(9, [1.50, 9.20, 4.18], [1.62, 8.66, 4.05], 0.22, 0.17); this.palm = { mesh: g, bones: new Float32Array(24 * 16) };
+    }
+    /* sağ elin açık hâli: M elin çerçevesi, c: parmakların kapanması (0 açık, 1 yumruk) */
+    fingers(M, c) {
+      const X = D3.M4, B = this.palm.bones, piv = (q, a) => X.mul(X.translate(...q), X.mul(X.rotX(a), X.translate(-q[0], -q[1], -q[2]))); for (let i = 0; i < 24; i++) B.set(M, i * 16);
+      this.fing.forEach(([x, y, y2], i) => { const a = X.mul(M, piv([x, y, 4.55], 0.10 + 1.45 * c + 0.03 * i)); B.set(a, (1 + i) * 16); B.set(X.mul(a, piv([x, y2, 4.55], 0.12 + 1.6 * c)), (5 + i) * 16); }); B.set(X.mul(M, X.mul(X.translate(1.02, 9.85, 4.4), X.mul(X.rotZ(-0.35 * c + 0.12), X.mul(X.rotX(0.75 * c), X.translate(-1.02, -9.85, -4.4))))), 9 * 16);
+    }
 
     /* yükün bağları, ipin sallanan uçları, matara */
     tack() {
@@ -72,7 +87,7 @@ const MenuLife = (() => {
         if (!w) { line(m, [[x + 1.2, 27.0, y1 * 0.55], [x + 0.6, 26.3, y1 * 0.88], [x, 25.1, y1]], 0.15); return; }   // küçük av: eyere bağlı kısa ip
         if (own) { const q = new Mesh(1400); q.set({ mat: MAT.SOLID }); for (const z of [-1.5, 1.5]) line(q, over(z), 0.17); l.lash = { mesh: q, bones: new Float32Array(24 * 16) }; } else for (const z of [-1.2, 1.2]) line(m, over(z), 0.18);
         if (k < 2) { const make = (n, s) => { const r = new Mesh(700); r.set({ mat: MAT.SOLID }); for (let i = 0; i < n; i++) { r.set({ bone: i }); r.tube([0, 0, 0], [0, -s, 0], 0.17, 0.17, i % 2 ? rope : dark, { seg: 6 }); } r.ell(0, -s, 0, 0.3, 0.34, 0.3, dark, { nu: 8, nv: 6 }); for (const e of [-1, 0, 1]) r.tube([0, -s, 0], [e * 0.22, -s - 0.75, e * 0.08], 0.07, 0.04, rope, { seg: 4 }); return r; };
-          const a = new Rope(6, 1.15, make(6, 1.15)); a.at = [x + 1.1, 24.4, -4.35]; const b = new Rope(4, 1.1, make(4, 1.1)); b.at = [x + 0.7, 24.5, -4.3]; this.ropes.push(a, b); }
+          const a = new Rope(6, 1.15, make(6, 1.15)); a.at = [Math.max(-8.3, x - 1.4), 24.2, -4.4]; const b = new Rope(4, 1.1, make(4, 1.1)); b.at = [Math.max(-8.7, x - 1.8), 24.3, -4.35]; this.ropes.push(a, b); }
       });
       if (m.count) { this.lash = { mesh: m, bones: new Float32Array(24 * 16), set: all }; }
       // matara: kayışıyla eyerin arkasında
@@ -82,7 +97,7 @@ const MenuLife = (() => {
     /* yük ve ipler: dt < 0 yerine koyar ve durultur */
     sway(dt) {
       const X = this.HB.subarray(16, 32), P = dt ? this.push : null, w = -34 * (this.gust || 0) * (0.7 + 0.5 * S(this.pt * 4.1) + 0.3 * S(this.pt * 7.7)); for (const l of this.load) { if (dt > 0.05) { const n = Math.ceil(dt / 0.034); for (let i = 0; i < n; i++) l.step(X, dt / n, i ? null : P, w); } else l.step(X, dt, P, w); if (l.lash) { const M = D3.M4.mul(l.bones.subarray(0, 16), l.inv || (l.inv = D3.M4.invert(D3.M4.mul(D3.M4.invert(X), l.bones.subarray(0, 16))))); for (let i = 0; i < 24; i++) l.lash.bones.set(M, i * 16); } }
-      if (dt) for (const r of this.ropes) r.step(X, r.at, dt, r.tip ? 1.1 : 1.8, r.tip ? 0.1 : 0.2, r.tip ? w * 0.5 : w); if (this.lash) this.lash.set(this.lash); if (dt) this.push = null;
+      if (dt) for (const r of this.ropes) r.step(X, r.at, dt, r.tip ? 1.1 : 1.8, r.tip ? 0.1 : 0.2, r.tip ? w * 0.5 : w, r === this.ropes[0] ? this.hold : null); if (this.lash) this.lash.set(this.lash); if (dt) this.push = null;
     }
 
     /* ---------------- çevredeki eşya ---------------- */
@@ -121,7 +136,7 @@ const MenuLife = (() => {
 
     /* ---------------- kişi ---------------- */
     man_(t) {
-      const F = this.F, M4 = D3.M4, A = {}, u0 = t % LOOP, turn = Math.floor(t / LOOP); if (this.pn !== turn) { this.pn = turn; this.pl = plan(F, turn, this.hr); } for (const [n, a, d] of this.pl) if (u0 >= a && u0 < a + d) { A.n = n; A.u = u0 - a; A.d = d; }
+      const F = this.F, M4 = D3.M4, A = {}, u0 = t % LOOP, turn = Math.floor(t / LOOP); if (this.pn !== turn) { this.pn = turn; this.pl = plan(F, turn, this.hr, this.ropes.some(q => !q.tip)); } for (const [n, a, d] of this.pl) if (u0 >= a && u0 < a + d) { A.n = n; A.u = u0 - a; A.d = d; }
       const was = A.n === this.an ? this.au : -1, hit = (at) => was < at && A.u >= at; this.an = A.n; this.au = A.u; this.mist = 0; this.dust = null;   // hit: bu karede o ana gelindi
       const sm = A.n === 'smoke' ? A.u : -1, shy = F.h <= -30 ? 1 : 0, proud = F.h >= 35 ? 1 : 0;
       // ağırlık: -1 sol bacak, 1 sağ. Yana kayarken kalça hafifçe iner
@@ -131,6 +146,8 @@ const MenuLife = (() => {
       const bp = (t * 0.235) % 1, br = (bp < 0.4 ? ez(0, 0.4, bp) : 1 - ez(0.42, 0.95, bp)) * (1 - deep) + deep * 1.9;
       // bakış: gözler önde, baş ardından, gövde en son
       const G8 = shy ? [[-0.62, -0.06], [0.42, -0.10], [-0.2, -0.26], [0.86, 0.0], [-0.85, 0.02]] : [[-0.58, 0.04], [0.40, 0.03], [-0.34, 0.20], [0.78, 0.05], [-0.15, -0.10], [-0.80, 0.06], [0.52, 0.0]], pickG = (v, n) => G8[Math.floor(v * G8.length * 0.999)], lookAt = (T, d) => hold(T, 5.2, 21, d, pickG);
+      // adım atarak dönüş (atına, yüküne): önce o yandaki ayak, sonra öbürü; gövde ikisinin arasında döner
+      const TW = A.n === 'pet' ? -0.60 : A.n === 'pack' ? 0.55 : 0, lead = TW < 0 ? 1 : 0, st = [0, 1].map(i => TW ? (i === lead ? [ez(0.30, 0.85, A.u), ez(A.d - 1.45, A.d - 0.90, A.u)] : [ez(0.80, 1.35, A.u), ez(A.d - 0.95, A.d - 0.40, A.u)]) : [0, 0]), psi = TW ? TW * ez(0.25, 1.5, A.u) * (1 - ez(A.d - 1.55, A.d - 0.35, A.u)) : 0, root = M4.rotY(YAW + psi); this.yaw = YAW + psi;
       let gz = lookAt(t, 0.62), ge = lookAt(t + 0.13, 0.16), gb = lookAt(t - 0.25, 1.1); const aim = (y, p, k) => { gz = mix(gz, [y, p], k); ge = mix(ge, [y, p], k); gb = mix(gb, [y, p], k * 0.7); };
       const scuff = A.n === 'scuff' ? bump(A.u, 0, 0.9, 4.7, 5.6) : 0; if (scuff) wt += (-0.95 - wt) * scuff;
       const p = [], T = p.t = {}, pel = wt * 0.62 + drift, roll = -wt * 0.055, low = -0.10 - 0.34 * mv;
@@ -144,7 +161,7 @@ const MenuLife = (() => {
       if (rest > 0) { Lh = [1.95, 10.5, -2.5]; wl = rest; }   // sol başparmağı kemerinde
       const HIP = [0.55, 10.7, 3.55], go = (K) => track([[0, HIP], ...K, [A.d, HIP]], A.u).slice(), left = (q, k) => { Lh = Lh ? mix(Lh, q, k) : q; wl = Math.max(wl, k); };
       // elin dünyadaki hedefi göğsün ekseninde: gövde dönüşü belli olunca çözülür
-      let reachR = null, reachL = null;
+      let reachL = null, reachK = 0, touch = null; this.hold = null;
       if (sm >= 0) {
         const K = [[0, [0.55, 10.7, 3.55]], [0.95, [3.0, 14.4, -0.7]], [1.25, [2.75, 14.1, -0.9]], [1.55, [2.95, 14.35, -0.75]], [1.95, [2.8, 14.15, -0.85]], [2.5, [4.9, 14.9, 0.6]], [3.25, [4.35, 19.15, 0.95]], [3.65, [4.35, 19.1, 0.95]], [4.35, [1.0, 9.7, 3.7]], [4.55, [0.7, 9.4, 3.7]], [4.72, [3.0, 10.9, 4.1]], [5.55, [4.75, 18.6, 0.75]], [6.95, [4.75, 18.65, 0.75]], [7.35, [4.9, 15.6, 2.6]], [7.75, [4.9, 15.2, 2.8]], [8.25, [4.35, 19.15, 0.95]], [9.25, [4.35, 19.15, 0.95]], [10.5, [4.1, 12.6, 3.5]]];
         for (const d of DRAG) K.push([d, [4.1 + 0.2 * S(d), 12.6, 3.5]], [d + 1.05, [4.35, 19.15, 0.95]], [d + 2.0, [4.35, 19.15, 0.95]], [d + 3.15, [4.15, 12.7 - 0.3 * S(d), 3.5]]); K.push([31.0, [3.9, 13.0, 3.0]], [31.25, [5.4, 13.6, 4.3]], [31.9, [4.4, 12.2, 3.9]], [33.6, [0.55, 10.7, 3.55]]);
@@ -164,24 +181,47 @@ const MenuLife = (() => {
       else if (A.n === 'belt') { const k = bump(A.u, 0, 0.7, 2.6, 3.4), tug = Math.max(bump(A.u, 0.8, 1.0, 1.15, 1.45), bump(A.u, 1.6, 1.8, 1.95, 2.3)); R = mix(HIP, [2.25, 9.9 + 0.55 * tug, 2.3], k); wr = 1; left([2.25, 9.9 + 0.55 * tug, -2.3], k); T[1][1] += 0.16 * tug; roll2 = 0.035 * S(A.u * 5.2) * k; bow = 0.05 * k; }
       else if (A.n === 'arms') { const k = bump(A.u, 0, 1.1, A.d - 1.2, A.d), b2 = 0.12 * br; R = mix(HIP, [2.75, 13.35 + b2, -1.55], k); wr = 1; left([3.55, 12.9 + b2, 1.75], bump(A.u, 0.25, 1.25, A.d - 1.4, A.d - 0.2)); p[2][2] += 0.04 * k; }
       else if (A.n === 'scuff') { left([1.95, 10.5, -2.5], scuff); aim(-0.30, -0.36, scuff * (1 - bump(A.u, 3.9, 4.2, 5.0, 5.4))); bow = 0.12 * scuff; }
-      else if (A.n === 'pet' && this.nag) {   // atının burnunu sıvazlar, sonra boynuna iki kez vurur
-        const u = A.u, H = this.HB.subarray(48, 64), N = this.HB.subarray(32, 48), k = bump(u, 0.9, 2.1, 9.6, 11.2), up = (1 + S((u - 2.1) * 2.5 - 1.57)) / 2, pat = bump(u, 7.5, 8.1, 9.7, 10.6), tap = Math.max(bump(u, 8.45, 8.55, 8.6, 8.8), bump(u, 8.95, 9.05, 9.1, 9.3));
-        const nose = M4.xform(H, [21.7 - 3.1 * up, 28.4 + 2.2 * up, 1.0]), neck = M4.xform(N, [11.6, 28.4, 3.0 + 0.9 * (1 - tap)]); reachR = mix(nose, neck, 0 * pat); wr = k; if (pat > 0) reachR = mix(nose, M4.xform(H, [16.2, 27.6, 2.2 + 1.1 * (1 - tap)]), pat); void neck;
-        tw = -0.16 * bump(u, 0.4, 1.8, 9.8, 11.4); aim(-0.98, 0.06, bump(u, 0.1, 0.8, 10.2, 11.3)); const nud = bump(u, 3.9, 4.15, 4.3, 5.1) + 0.8 * bump(u, 6.3, 6.5, 6.65, 7.4); T[1][2] -= 0.42 * nud; roll2 = 0.035 * nud; tilt = -0.07 * bump(u, 1.5, 2.4, 7.5, 9); jaw = 0.10 * bump(u, 3, 3.3, 3.8, 4.4) * (1 + S(u * 14)); squint += 0.18 * k;
-      } else if (A.n === 'pack' && this.nag) {   // atına döner, yükün bağını yoklar (yük yoksa sağrısına vurur)
-        const u = A.u, l = this.load[0], X = this.HB.subarray(16, 32), k = bump(u, 0.6, 1.7, 6.7, 8.0), pull = bump(u, 3.4, 3.8, 4.3, 4.6) + bump(u, 5.0, 5.3, 5.6, 5.9) * 0.8, tap = Math.max(bump(u, 1.95, 2.05, 2.1, 2.35), bump(u, 2.5, 2.6, 2.65, 2.9)), g = l ? [Math.max(l.grip[0], -7), Math.min(l.grip[1], 28), Math.min(-4.6, l.grip[2])] : [-4.6, 23.4, -5.1];
-        tw = 0.86 * bump(u, 0.1, 1.5, 6.9, 8.3); reachL = M4.xform(X, [g[0], g[1] + (l ? -1.3 * pull : 0), g[2] - 0.2 - 1.1 * (1 - tap) * (1 - bump(u, 2.9, 3.3, 6.2, 6.7))]); wl = Math.max(wl, k); aim(1.32, -0.02, bump(u, 0.05, 0.9, 6.7, 7.7)); bow = 0.05 * k;
-        for (const [a, q] of [[2.05, [0, -4, -26]], [2.6, [0, -4, -26]], [3.75, [4, -30, 10]], [4.5, [-3, 26, -6]], [5.3, [4, -26, 10]], [5.8, [-3, 22, -6]]]) if (hit(a)) this.push = q;
+      else if (A.n === 'pet' && this.nag) {   // ata döner, yanağını sıvazlar: eli göz altından burnunun yanına iner, kalkıp geri döner; sonunda iki kez hafifçe vurur
+        const u = A.u, H = this.HB.subarray(48, 64), k = bump(u, 0.95, 2.7, 9.2, 10.95), w = clamp((u - 2.85) / 1.62, 0, 2.999), f = w % 1, down = ez(0, 0.62, f) * (1 - ez(0.66, 1, f)), off = u < 2.85 || w > 2.99 ? 0 : 0.75 * bump(f, 0.62, 0.74, 0.86, 1), end = ez(7.7, 8.3, u), tap = 0.9 * end * (1 - Math.max(bump(u, 8.35, 8.5, 8.55, 8.7), bump(u, 8.8, 8.95, 9.05, 9.3))), s = (0.46 + 0.46 * down) * (1 - end) + 0.52 * end;
+        const N = [-H[8], -H[9], -H[10]], l = Math.hypot(...N), up = [-(5.6 * H[0] - 4.8 * H[4]), -(5.6 * H[1] - 4.8 * H[5]), -(5.6 * H[2] - 4.8 * H[6])], m = Math.hypot(...up); touch = { side: 1, C: M4.xform(H, [16 + 5.6 * s, 31.1 - 4.8 * s, -1.80 + 0.35 * s]), N: N.map(v => v / l), up: up.map(v => v / m), off: off + tap + 1.3 * (1 - ez(0.8, 1, k)), k, c: 1 - ez(0.35, 0.8, k) };
+        tw = -0.15 * bump(u, 0.4, 1.8, 9.6, 11.2); aim(-0.52, 0.10, bump(u, 0.1, 0.9, 9.9, 11.2)); const nud = bump(u, 3.9, 4.15, 4.3, 5.1) + 0.8 * bump(u, 6.3, 6.5, 6.65, 7.4); T[1][0] += 0.05 * k - 0.25 * nud; T[1][2] += 0.25 * bump(u, 1, 2.2, 9.3, 10.6); bow = 0.03 * k; p[2][2] -= 0.07 * k; tilt = -0.07 * bump(u, 1.5, 2.4, 7.5, 9); jaw = 0.10 * bump(u, 3, 3.3, 3.8, 4.4) * (1 + S(u * 14)); squint += 0.18 * k;
+      } else if (A.n === 'pack' && this.ropes.length) {   // yüküne döner, sarkan ipi avucuna alıp iki kez asılır
+        const u = A.u, q = this.ropes[0], n = 4, k = bump(u, 0.8, 2.1, 6.45, 8.0), pull = bump(u, 3.2, 3.55, 3.9, 4.3) + 0.8 * bump(u, 4.7, 5.0, 5.35, 5.8), X = this.HB.subarray(16, 32), nd = [q.p[n * 3], q.p[n * 3 + 1], q.p[n * 3 + 2]]; if (u < 2.05 || !this.knot) this.knot = M4.xform(M4.invert(X), nd); const at = M4.xform(X, this.knot), grab = u > 2.05 && u < 6.45;
+        if (grab) { at[1] -= 1.15 * pull; at[0] += 0.25 * pull; } reachL = grab ? at : nd; this.hold = grab ? [n, at] : null; reachK = k; T[1][2] += 0.35 * k;
+        tw = 0.60 * bump(u, 0.3, 1.6, 6.9, 8.2); aim(0.80, -0.04, bump(u, 0.05, 0.9, 6.7, 7.7)); bow = 0.05 * k + 0.05 * pull; T[1][1] -= 0.10 * pull; p[2][2] -= 0.05 * pull;
+        for (const [a, w] of [[3.4, [4, -30, 10]], [4.1, [-3, 26, -6]], [4.85, [4, -26, 10]], [5.5, [-3, 22, -6]]]) if (hit(a)) this.push = w;
       }
       p[1][0] += roll2; p[1][1] += tw * 0.38; p[2][1] += tw * 0.62;
-      if (reachR || reachL) { D3.skelPose(D3.HUMAN_SK, p, M4.rotY(YAW), this.B, 0, 3); const I = M4.invert(this.B.subarray(32, 48)); if (reachR) R = M4.xform(I, reachR); if (reachL) Lh = M4.xform(I, reachL); }
+      if (reachL || touch) {
+        D3.skelPose(D3.HUMAN_SK, p, root, this.B, 0, 3); const W = this.B.subarray(32, 48), I = M4.invert(W); if (reachL && reachK > 0) { const h = M4.xform(I, reachL), k = reachK, e = ez(0, 0.14, k), q = [1.05, 9.55, -4.75].map((v, i) => (1 - k) ** 2 * v + 2 * k * (1 - k) * [3.4, 11.6, -6.6][i] + k * k * h[i]); Lh = Lh && wl > 0 ? mix(Lh, q, e) : q; wl += (1 - wl) * e; } if (touch) { const h = this.settle(p, root, W, I, touch), k = touch.k; R = HIP.map((v, i) => (1 - k) ** 2 * v + 2 * k * (1 - k) * [5.0, 12.6, 4.9][i] + k * k * h[i]); wr = 1; }   // el kalçadan önden dolaşarak kalkar, gövdenin içinden geçmez
+      }
       { const hip = [0.55, 10.7 + 0.05 * br, 3.55]; D3.contactHands(p, null, null, 1, null, { right: R ? mix(hip, R, wr) : hip, left: Lh || [0, 11, -4], wr: 1, wl }); }
       p[3] = [tilt - roll * 0.4 - roll2, gz[0] - p[2][1] - p[1][1], gz[1] * 0.85 - bow - 0.02 * br + 0.03 * proud - 0.07 * shy - p[2][2]];
       // bacaklar: ayaklar yerinde, kalça nereye giderse diz onu izler
       { const r = p[1], piv = [0, 9.6, 0], R1 = M4.mul(M4.rotY(r[1]), M4.mul(M4.rotZ(r[2]), M4.rotX(r[0]))), I = (v) => [0, 1, 2].map(k => R1[k * 4] * v[0] + R1[k * 4 + 1] * v[1] + R1[k * 4 + 2] * v[2]); let sx = 0, sy = 0, sz = 0; if (scuff) { const u = A.u, a = bump(u, 0.9, 1.4, 1.6, 2.1), b = bump(u, 2.2, 2.7, 2.9, 3.4), c = bump(u, 3.75, 3.95, 4.05, 4.7); sx = (1.5 + 1.7 * a + 1.5 * b + 3.0 * c) * scuff; sz = (0.5 * a - 0.5 * b) * scuff; sy = 0.10 * scuff + 0.35 * Math.max(bump(u, 1.4, 1.7, 1.8, 2.1), bump(u, 2.7, 3.0, 3.1, 3.5)) + 1.0 * c + 0.7 * bump(u, 0.1, 0.5, 0.6, 1.0) + 0.7 * bump(u, 4.7, 5.0, 5.1, 5.5); if (u > 1.0 && u < 1.45 || u > 2.3 && u < 2.75 || u > 3.8 && u < 3.95) this.dust = [M4.xform(M4.rotY(YAW), [0.8 + sx, 0.2, 2.3 + sz]), 1]; if (hit(3.9)) this.peb = { t, o: M4.xform(M4.rotY(YAW), [3.4, 0.25, 2.3]) }; }
-        for (const [i, z, fx, fz, fy] of [[8, -1.75, 0.95, -2.15, 0], [10, 1.75, -0.75 + sx, 2.45 + sz, sy]]) { const q = M4.xform(R1, [0, 9.4 - piv[1], z]), h = [0, 1, 2].map(k => q[k] + piv[k] + T[1][k]), v = I([fx - h[0], fy - h[1], fz - h[2]]), [a, k] = D3.legIK(v[0], Math.hypot(v[1], v[2])); p[i] = [Math.asin(clamp(-v[2] / (4.2 + 5.2 * C(k)), -0.6, 0.6)), 0, a]; p[i + 1] = [0, 0, k]; } }
-      D3.skelPose(D3.HUMAN_SK, p, M4.rotY(YAW), this.B); this.face(t + turn * 0.1, ge, gz, jaw, squint, Math.max(0, ember * 0.6));
+        const cs = (a, x, z) => [C(a) * x + S(a) * z, C(a) * z - S(a) * x];
+        for (const [i, z, bx, bz, by] of [[8, -1.75, 0.95, -2.15, 0], [10, 1.75, -0.75 + sx, 2.45 + sz, sy]]) {
+          // basılan yer: duruştaki yeri ile döndükten sonraki yeri; adım havada geçer
+          const [g, b] = st[i === 8 ? 0 : 1], kf = g * (1 - b), fa = TW * kf, w0 = [bx, bz], w1 = cs(TW, bx * 0.2, bz), [fx, fz] = cs(-psi, w0[0] + (w1[0] - w0[0]) * kf, w0[1] + (w1[1] - w0[1]) * kf), fy = by + 1.1 * (S(PI * g) + S(PI * b)) * (TW ? 1 : 0), yw = fa - psi - r[1], q = M4.xform(R1, [0, 9.4 - piv[1], z]), h = [0, 1, 2].map(k => q[k] + piv[k] + T[1][k]), V = I([fx - h[0], fy - h[1], fz - h[2]]), vv = cs(-yw, V[0], V[2]), v = [vv[0], V[1], vv[1]], [a, k] = D3.legIK(v[0], Math.hypot(v[1], v[2])); p[i] = [Math.asin(clamp(-v[2] / (4.2 + 5.2 * C(k)), -0.6, 0.6)), yw, a]; p[i + 1] = [0, 0, k]; } }
+      D3.skelPose(D3.HUMAN_SK, p, root, this.B); this.face(t + turn * 0.1, ge, gz, jaw, squint, Math.max(0, ember * 0.6)); this.hands(touch);
       Object.assign(this, { sm, ember, blow, mouthCig, act: A });
+    }
+    /* avucu yüzeye yaslayan kol: C değen yer, N yüzeyin dışa bakan yönü, up parmakların gideceği yön, off yüzeyden uzaklık. Bilek
+       ön koldan en çok 50 derece kırılır; elin hedefini (göğsün ekseninde) verir, parmak yönünü H.F'ye yazar */
+    settle(p, root, W, I, H) {
+      const M4 = D3.M4, arm = H.side > 0 ? 6 : 4, B = this.B, un = (v) => { const l = Math.hypot(...v) || 1; return v.map(q => q / l); }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], N = H.N, keep = [p[arm], p[arm + 1]]; let fa = un(M4.xform(W, [-0.1, 16.9, 4.1 * H.side]).map((v, i) => H.C[i] - v)), loc = null;
+      for (let n = 0; n < 4; n++) {
+        const raw = H.up.map((v, i) => 0.75 * v + 0.55 * fa[i]), d = dot(raw, N); let F = un(raw.map((v, i) => v - N[i] * d)); for (let q = 0; q < 6 && dot(F, fa) < 0.64; q++) F = un(F.map((v, i) => v + 0.28 * fa[i])); H.F = F;
+        const tgt = H.C.map((v, i) => v + N[i] * (0.36 + H.off) - F[i] * 0.95 + fa[i] * 0.95); loc = M4.xform(I, tgt); D3.contactHands(p, null, null, 1, null, { right: loc, left: loc, wr: H.side > 0 ? 1 : 0, wl: H.side > 0 ? 0 : 1 });
+        D3.skelPose(D3.HUMAN_SK, p, root, B, 3, arm + 2); const b = B.subarray(arm * 16 + 16, arm * 16 + 32), e = M4.xform(b, D3.HUMAN_SK.piv[arm + 1]), h = M4.xform(b, [0.6, 9.25, 4.55 * H.side]); fa = un(h.map((v, i) => v - e[i]));
+      }
+      p[arm] = keep[0]; p[arm + 1] = keep[1]; return loc;
+    }
+    /* eller: kendi hâlinde ön kolun devamıdır; yüzeye değen el yüzeyin yönüne döner ve açılır */
+    hands(H) {
+      const B = this.B, M4 = D3.M4; this.open = false; B.copyWithin(22 * 16, 7 * 16, 8 * 16); B.copyWithin(23 * 16, 5 * 16, 6 * 16); if (!H || !this.palm || H.k <= 0.02) return;
+      const b = B.subarray(112, 128), k = ez(0.3, 0.95, H.k), w = M4.xform(b, [0.55, 10.25, 4.55]), Y = H.F.map(v => -v), Z = H.N, X = [Y[1] * Z[2] - Y[2] * Z[1], Y[2] * Z[0] - Y[0] * Z[2], Y[0] * Z[1] - Y[1] * Z[0]], un = (v) => { const l = Math.hypot(...v) || 1; return v.map(q => q / l); }, col = (i, T) => [0, 1, 2].map(j => b[i * 4 + j] * (1 - k) + T[j] * k), y = un(col(1, Y)), x0 = col(0, X), d = x0[0] * y[0] + x0[1] * y[1] + x0[2] * y[2], x = un(x0.map((v, i) => v - y[i] * d)), z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
+      const M = new Float32Array([...x, 0, ...y, 0, ...z, 0, 0, 0, 0, 1]), o = M4.xform(M, [0.55, 10.25, 4.55]); for (let i = 0; i < 3; i++) M[12 + i] = w[i] - o[i]; this.fingers(M, H.c); this.open = true; for (let i = 0; i < 12; i++) B[22 * 16 + i] = 0; for (let i = 0; i < 3; i++) B[22 * 16 + 12 + i] = w[i]; B[22 * 16 + 15] = 1;
     }
     face(t, ge, gz, jaw, squint, suck) {
       const B = this.B, H = B.subarray(48, 64), c = Math.floor(t / 3.3), u = t - c * 3.3 - 0.3 - rn(c, 7) * 2.2, dbl = rn(c, 8) > 0.72 ? 0.34 : 9, one = (v) => clamp(v / 0.07, 0, 1) * clamp((0.20 - v) / 0.11, 0, 1), bl = squint + (1 - squint) * Math.max(one(u), one(u - dbl)), dart = (s) => { const n = Math.floor(t * 1.4), k = ez(0, 0.1, t * 1.4 - n); return (rn(n - 1, s) * (1 - k) + rn(n, s) * k) - 0.5; };
@@ -201,7 +241,7 @@ const MenuLife = (() => {
       if (sniff > 0) { const g = D3.HPOSE.graze(t, 0.7); for (const i of [1, 2, 3]) { p[i] = mix(p[i] || [0, 0, 0], g[i] || [0, 0, 0], sniff * (i > 1 ? 0.92 : 1)); const a = P[i] || [0, 0, 0], b = (g.t && g.t[i]) || [0, 0, 0]; P[i] = mix(a, b, sniff); } for (let i = 5; i < 13; i++) p[i] = mix(p[i] || [0, 0, 0], g[i] || [0, 0, 0], sniff); }
       { const chew = bump(c, 39.5 + v, 40.5 + v, 46, 47); if (chew > 0) add(3, 0.016 * S(t * 5.1) * chew, 0, 0.022 * S(t * 5.1 + 1) * chew); }   // ağzındaki otu çiğner
       // kameraya, sahibine; burnunu omzuna dayar, itip çeker; uyuklarken başı düşer, sonra irkilip kalkar
-      to(cam, [0, 0.52, -0.10 + 0.02 * S(t * 0.9)], [0.10, 0.46, 0.02]); { const n = bump(c, 54.9, 55.15, 55.3, 56.1) + 0.8 * bump(c, 57.3, 57.5, 57.65, 58.4), b = 0.02 * S(t * 1.7); to(near, [-0.13, 0.97 + 0.05 * n + b, -0.36 + 0.05 * n + 0.03 * S(t * 1.1)], [0.14 + 0.10 * S(t * 0.8), 0.72 + 0.06 * n, -0.10 + b]); }
+      to(cam, [0, 0.52, -0.10 + 0.02 * S(t * 0.9)], [0.10, 0.46, 0.02]); { const n = bump(c, 54.9, 55.15, 55.3, 56.1) + 0.8 * bump(c, 57.3, 57.5, 57.65, 58.4), b = 0.02 * S(t * 1.7); to(near, [-0.10, 0.95 + b, -0.39 + 0.04 * n + 0.02 * S(t * 1.1)], [0.03 * S(t * 0.8), 0.57 + 0.09 * n, -0.05 + b]); }
       if (doze > 0) { const d = 0.05 * S(t * 0.7) - 0.10 * bump(c, 114.4, 116.4, 116.5, 116.9); to(doze, [0.02, 0.08, -0.58 + d], [0, 0.05, 0.24 - d * 0.5]); for (const [i, s] of [[13, -1], [14, 1]]) p[i] = mix(p[i] || [0, 0, 0], [s * 0.34, s * 0.7, 0.3], doze); }
       if (near > 0) for (const i of [13, 14]) p[i] = mix(p[i] || [0, 0, 0], [0, 0, -0.08 + 0.12 * S(t * 3.1 + i)], near * 0.8);
       if (shake > 0) { const s = S(t * 24) * shake; add(2, 0.13 * s, 0.05 * s, 0.05 * shake); add(3, 0.34 * S(t * 24 - 0.9) * shake, 0, -0.08 * shake); for (const i of [13, 14]) add(i, 0.7 * S(t * 24 - 1.8 + i) * shake, 0, 0); add(1, 0.022 * s, 0, 0); for (const i of [5, 7, 9, 11]) add(i, -0.022 * s, 0, 0); }
@@ -233,7 +273,7 @@ const MenuLife = (() => {
         const s = 31 + q.i * 7, n = Math.floor(t / 2.6 + q.i * 0.37), u = (t / 2.6 + q.i * 0.37 - n) * 2.6, hop = q.y ? 0 : (rn(n, s) - 0.5) * 2.4, hop0 = q.y ? 0 : (rn(n - 1, s) - 0.5) * 2.4, k = ez(0, 0.26, u), a = rn(n, s + 1) * 1.6 - 0.8 + (q.x > 0 ? PI : 0), a0 = rn(n - 1, s + 1) * 1.6 - 0.8 + (q.x > 0 ? PI : 0), x = q.x + hop0 + (hop - hop0) * k, y = q.y + (q.y ? 0 : S(k * PI) * 0.7), yaw = a0 + (a - a0) * k, pk = q.y || rn(n, s + 2) < 0.4 ? 0 : bump((u * 1.7) % 1, 0.1, 0.25, 0.4, 0.6) * (u > 0.6 ? 1 : 0), ht = hold(t + q.i, 0.9, s + 3, 0.08, (v) => (v - 0.5) * 1.5);
         const base = M.mul(M.translate(x, y, q.z), M.mul(M.rotY(yaw), M.scale(q.s, q.s, q.s))), bd = M.mul(base, M.mul(M.translate(0, 0.9, 0), M.mul(M.rotZ(-0.75 * pk), M.translate(0, -0.9, 0)))); put(q.body, bd); put(q.head, M.mul(bd, M.mul(M.translate(0.7, 1.5, 0), M.mul(M.rotY(ht * (1 - pk)), M.translate(-0.7, -1.5, 0))))); q.body.yaw = q.head.yaw = yaw;
       }
-      const parts = [...this.fixed.filter(p => !this.birds.some(q => q.body === p || q.head === p)), { mesh: this.man, bones: this.B, yaw: YAW }]; if (this.nag) { parts.push({ mesh: this.nag, bones: this.HB, yaw: HY }); for (const l of this.load) { parts.push({ mesh: l.mesh, bones: l.bones, yaw: HY }); if (l.lash) parts.push(l.lash); } if (this.lash) parts.push(this.lash); for (const q of this.ropes) parts.push({ mesh: q.mesh, bones: q.bones, yaw: HY }); }
+      const parts = [...this.fixed.filter(p => !this.birds.some(q => q.body === p || q.head === p)), { mesh: this.man, bones: this.B, yaw: this.yaw }]; if (this.open) parts.push({ mesh: this.palm.mesh, bones: this.palm.bones, yaw: this.yaw }); if (this.nag) { parts.push({ mesh: this.nag, bones: this.HB, yaw: HY }); for (const l of this.load) { parts.push({ mesh: l.mesh, bones: l.bones, yaw: HY }); if (l.lash) parts.push(l.lash); } if (this.lash) parts.push(this.lash); for (const q of this.ropes) parts.push({ mesh: q.mesh, bones: q.bones, yaw: HY }); }
       if (this.peb) { const u = t - this.peb.t, q = this.peb.o; if (u > 0 && u < 6) { const f = Math.min(u, 0.62), h = Math.max(0, 9 * f - 14.5 * f * f), w = u < 0.62 ? u : 0.62 + (1 - Math.exp(-(u - 0.62) * 3)) * 0.35; put(this.stone, M.mul(M.translate(q[0] - w * 13, q[1] + h, q[2] + w * 5), M.rotZ(w * 14))); } }
       // soluk buharı ve toz: [yer, yön, kuvvet]; js/menu-scene.js çizer
       const puff = []; if (this.mist > 0.05) puff.push([lip, lipD, this.mist]); else if (isCold(this.hr) && sm < 0) { const b = (t * 0.235) % 1, k = bump(b, 0.45, 0.52, 0.70, 0.85); if (k > 0.05) puff.push([lip, lipD, k * 0.4]); } if (this.nag && this.snort > 0.05) { const N = this.HB.subarray(48, 64); puff.push([M.xform(N, [21.9, 27.6, 0]), dir(N, [0.8, -0.6, 0]), this.snort]); }
