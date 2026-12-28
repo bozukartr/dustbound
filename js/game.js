@@ -437,7 +437,7 @@ const G = {
       // küçük resim tuvalden okunur ve ekran kartının kareyi bitirmesini bekletir: oyun akarken yapılan sessiz kayıtta
       // (otomatik kayıt, hikâye adımı) alınmaz, yuvada önceki resim kalır, yenisi oyun durunca (menü açılınca, pencere arka
       // plana geçince, kapanırken) alınır (flushThumb). Elle kayıtta hemen alınır
-      const live = silent && this.state === 'play' && !UI.isModal() && !document.hidden;
+      const live = silent && this.state === 'play' && !UI.halts() && !document.hidden;
       const meta = this.slotMetaNow(!live);
       meta.savedAt = data.savedAt;
       if (live) { const old = M[this.slot] && M[this.slot][kind]; meta.thumb = old ? old.thumb : null; this._thumbDue = { n: this.slot, kind, savedAt: meta.savedAt }; }
@@ -723,7 +723,7 @@ const G = {
       // Açılışta son dünya karesini koru, çark 3B çizimi beklemesin.
       if (wheel && this._wheelDrawAt === undefined) this._wheelDrawAt = ts + 1000 / 60;
       // telefonda pencere açıkken dünya durur: arkadaki görüntü saniyede 10 kez tazelenir (pil ve ısı). Ana menünün ateşi 30 kare
-      const still = Touch.on && !wheel && ((this.state === 'play' && UI.isModal() && UI.state !== 'fade') || this.state === 'menu');
+      const still = Touch.on && !wheel && ((this.state === 'play' && UI.halts() && UI.state !== 'fade') || this.state === 'menu');
       if (still && this._wheelDrawAt === undefined) this._wheelDrawAt = ts;
       if ((!wheel && !still) || ts >= this._wheelDrawAt - 0.5) {
         this._wheelDrawAt = wheel ? ts + 50 : still ? ts + (this.state === 'menu' ? 30 : 100) : undefined;
@@ -781,7 +781,7 @@ const G = {
     const P = this.player, I = Input;
     // hikâye sinematiği oynarken dünya bekler
     if (this.cine) { P.pendingShot = null; this.cancelWheel(); this.uiBlocksMove = true; return; }
-    const modal = UI.isModal() || UI.state === 'fade';
+    const modal = UI.isModal() || UI.state === 'fade', halt = UI.halts() || UI.state === 'fade';   // halt: dünya durur; canlı panelde (balık tutma) yalnız girdi panelindir
     this.uiBlocksMove = modal || this.state !== 'play' || !!this.counter;
     if (this.binoc) { if (modal || this.state !== 'play') this.binocOff(); else this.binocUpdate(dt); }
     // evi düzenleme (js/homestead.js): oyuncu durur, tuşlar düzenlemeye gider; katalog penceresi açıkken bekler
@@ -789,9 +789,9 @@ const G = {
     if (this.tk && this.state === 'play' && !modal) this.taleKeys();   // konuşma seçenekleri tuşları silahtan önce alır
     if (this.state === 'play' && !modal && !this.homeEdit) this.handleGlobalInput(dt);
     else this.cancelWheel();
-    if (modal || this.state !== 'play') { Bubbles.clear(); AwareMarks.clear(); } else { this.talkTick(dt); Bubbles.update(dt); AwareMarks.update(); }
+    if (halt || this.state !== 'play') { Bubbles.clear(); AwareMarks.clear(); } else { this.talkTick(dt); Bubbles.update(dt); AwareMarks.update(); }
     if (this.uiBlocksMove || this.wheelOpen || this.binoc || this.homeEdit || this.wheelStart != null) P.pendingShot = null;
-    if (modal) { this.updateCamera(dt); return; }
+    if (halt) { this.updateCamera(dt); return; }
     // Kısa isabet duraklamasında basılan tetik kaybolmasın.
     if (this.hitStopT > 0) {
       if (!this.uiBlocksMove && !this.wheelOpen && !this.binoc && !this.homeEdit && I.pressed('fire')) P.queueShot();

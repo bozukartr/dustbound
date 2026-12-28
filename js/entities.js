@@ -717,6 +717,7 @@ class Player extends Ent {
     if (this.riding && src && src !== 'fall' && !inner && !hot && Math.random() < 0.25) { this.riding.hurt(dmg); return; }
     if (G.godMode) return;
     if (this.painT > 0) dmg *= 0.6;   // laudanum: acıyı uyuşturur
+    if (G.fishing && (by || hot)) G.fishing.stop = 1;   // yaralandı: oltayı bırakır (js/ui.js startFishing)
     G.logHurt(src, Math.min(dmg, this.hp), by, weapon);
     if (by && !hot) this.hitT = G.t;   // birinin saldırısı (faytondaki yolculuk durur)
     this.hp -= dmg;
@@ -881,7 +882,7 @@ class Player extends Ent {
     // saldırılar
     if (!G.uiBlocksMove && !G.wheelOpen) this.updateCombat(dt);
     // fener ışığı
-    if (I.pressed('lantern') && !G.wheelOpen) this._lampT = 0;
+    if (I.pressed('lantern') && !G.wheelOpen && !G.fishing) this._lampT = 0;
     if (this._lampT >= 0 && I.down('lantern')) {
       if ((this._lampT += dt) >= 0.42) { this._lampT = -1; G.dropLantern(); }   // basılı tutunca yere koyar (js/groundwork.js)
     } else if (this._lampT >= 0) {   // kısa basış: yakar ya da söndürür
@@ -889,7 +890,7 @@ class Player extends Ent {
       if (this.has('lantern')) { this.lantern = !this.lantern; G.bystanderRemark('lantern'); Audio_.ui('pick'); UI.feed(this.lantern ? Tr('🏮 Fener yakıldı') : Tr('🏮 Fener söndürüldü')); if (this.lantern) G.hintOnce('lampdrop', Tr`${I.glyph('lantern')} basılı tut: feneri yere bırak.`, 6); }
       else UI.feed(Tr('Fenerin yok. Genel mağazadan alabilirsin.'), 'warn');
     }
-    if (!G.wheelOpen) {
+    if (!G.wheelOpen && !G.fishing) {   // balık tutarken tuşlar oltanındır
       if (I.pressed('crouch') && !this.riding && !G.skiff?.aboard) { this.crouch = !this.crouch; G.bystanderRemark('squat'); }
       if (I.pressed('mask')) G.toggleMask();
       if (I.pressed('whistle')) { if (this.riding && this.riding.motor) this.riding.honk(); else G.whistle(); }   // otomobilde korna

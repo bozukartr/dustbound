@@ -33,6 +33,8 @@ const UI = {
     if (document.fonts) for (const f of ["400 1em 'Old Standard TT'", "italic 400 1em 'Old Standard TT'", "700 1em 'Playfair Display'", "900 1em 'Playfair Display'", "400 1em 'Playfair Display SC'", "700 1em 'Playfair Display SC'", "400 1em 'Frontier Caps'", "700 1em 'Frontier Caps'", "400 1em 'Frontier Hand'"]) document.fonts.load(f, 'AaİıŞşĞğ').catch(() => {});
   },
   isModal() { return this.stack.length > 0; },
+  /* pencere dünyayı durduruyor mu: canlı panel (balık tutma) girdiyi alır ama dünya, saat ve canlılar akmayı sürdürür */
+  halts() { const m = this.stack[this.stack.length - 1]; return !!m && !m.opts.live; },
   top() { return this.stack[this.stack.length - 1]; },
   /* Telefonda sekme şeridi tek satırda kayar: seçili sekme görünür kalsın (ortaya kaydırılır). Pencere ilk çizildiğinde
      henüz sayfada olmayabilir: bir kare sonra ölçülür */
@@ -4031,9 +4033,11 @@ const UI = {
     // dünyada olta (js/juice.js fishDraw): oyuncu suya döner; panel kapanınca biter
     G.fishing = { st, vt: 0, ph: st.phase, p0: 0, caught: false };
     if (!P.riding) Juice.fishFace(P);
-    const m = this.makeModal(el, { customInput: true, transparent: true, onClose: () => { G.fishing = null; } });
+    const m = this.makeModal(el, { customInput: true, transparent: true, live: true, onClose: () => { G.fishing = null; } }), rode = !!P.riding;
     m.update = (dt) => {
       const I = Input;
+      // dünya sürüyor: yaralanınca, bayılınca, başka bir işe geçince olta bırakılır
+      if (G.state !== 'play' || P.dead || !!P.riding !== rode || G.fishing && G.fishing.stop) { this.pop(m); if (G.state === 'play' && !P.dead) this.feed(Tr('Oltayı bıraktın.'), 'warn'); return; }
       if (G.fishing) Juice.fishTick(G.fishing, dt);
       if (m.born >= this.frame - 1) return;
       if (I.pressed('back')) { this.pop(m); return; }
@@ -4053,7 +4057,7 @@ const UI = {
           st.landed = true; Audio_.play('plop') || Audio_.play('step_water',{vol:.36});
           Input.rumble(.08,.16,55);
         }
-        G.advanceClock(dt * MIN_PER_SEC * 3);
+        G.advanceClock(dt * MIN_PER_SEC * 2);   // dünyanın kendi saatinin üstüne: beklerken zaman üç kat akar
         if (st.t > st.wait) { st.phase = 'bite'; st.t = 0; Input.rumble(.5,.7,190); Audio_.play('plop', { vol: 1.5, rate: 0.8 }); Audio_.play('plop', { vol: 1.2, rate: 1.05, when: 0.16 }); }
         if (I.pressed('confirm')) { st.msg = Tr('Çok erken çektin!'); st.phase = 'end'; }
       } else if (st.phase === 'bite') {

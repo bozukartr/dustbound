@@ -218,7 +218,7 @@ const Juice = {
      Balık tutma paneli açıkken dünyada: oyuncu suya döner, oltayı iki eliyle tutar. Atış için gerilirken kamış geriye
      kalkar, bırakınca öne savrulur, şamandıra yay çizip suya iner; bekleyişte halkalarla yüzer, vurunca batıp çıkar,
      sararken kamış gerginlikle eğilir ve şamandıra köpük izi bırakarak yaklaşır (gergin misina düz, gevşek misina
-     sarkık); tutunca misinanın ucunda balık çırpınır. Panel açıkken dünya durduğundan zaman panelin saatidir (F.vt). */
+     sarkık); tutunca misinanın ucunda balık çırpınır. Panel açıkken dünya yaşar (UI.halts); oltanın zamanı panelin saatidir (F.vt). */
   fishFace(P) {
     const W = G.world; let best = null, bn = 0;
     for (let i = 0; i < 24; i++) {
