@@ -90,7 +90,7 @@ const BizSystems = {
     if (z.cash < 0.01) { UI.feed(Tr('Kasa boş.')); return; }
     const v = z.cash; z.cash = 0;
     this.player.money += v;
-    UI.feed(`💵 +${fmtMoney(v)} — ${Tr('@işletme|Kasa')}`, 'money');
+    UI.gainMoney(v, Tr('@işletme|Kasa'));
     Audio_.ui('cash');
     this.skillXp('trade', 2);
   },

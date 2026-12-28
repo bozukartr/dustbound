@@ -1914,6 +1914,7 @@ const G = {
 };
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(GameSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CarrySystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(LootSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(TownLifeSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DriveSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(GroundworkSystems));

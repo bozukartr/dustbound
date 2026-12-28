@@ -588,7 +588,7 @@ class Player extends Ent {
     const add = Math.max(0, Math.min(n, this.cap(id) - cur));
     if (add > 0) this.inv[id] = cur + add;
     if (!silent) {
-      if (add > 0) UI.feed(`${Icons.item(it.id, 'ic inl')} +${add} ${it.n}`);
+      if (add > 0) UI.gainItem(id, add);
       if (add < n) UI.feed(Tr`Çantada yer yok: ${it.n}`, 'warn');
     }
     if (add > 0 && it.c === 'collect') G.stat('collectibles', add);
@@ -608,7 +608,7 @@ class Player extends Ent {
       this.weapons.add(w);
       const W = WEAPONS[w];
       if (W.clip) this.clip[w] = W.clip;
-      if (!silent) { UI.feed(Tr`${Icons.weapon(w, 'ic wpn inl')} Yeni silah: ${W.n}`); setTimeout(() => UI.coachWheel(), 1500); }
+      if (!silent) { UI.gain({ key: 'w:' + w, ic: Icons.weapon(w, 'ic wpn'), n: W.n, v: 1, f: () => '', s: Tr('Yeni silah'), k: 'wpn' }); setTimeout(() => UI.coachWheel(), 1500); }
     }
   }
   get maxHp() {

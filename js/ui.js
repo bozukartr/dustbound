@@ -9,6 +9,9 @@ const CYL_SVG = '<svg class="w-cyl" viewBox="-10 -10 20 20"><circle r="9.2" fill
 /* koç ipuçlarının susması için gereken kullanım sayısı (çarkı iki kez aç, nişanla üç kez ateş et) */
 const COACH_NEED = { wheel: 2, aim: 3 };
 
+/* Ele geçen şeyin bildirimi (UI.gain): ekranda kalma, dokunmatikte kalma, çıkış (sn), art arda gelenlerin arası (ms), altın ışıltılı görünen eşyanın en düşük fiyatı */
+const GAIN = { LIFE: 2.6, TOUCH: 2.2, OUT: 0.13, STEP: 45, RARE: 6 };
+
 const UI = {
   stack: [],
   frame: 0,
@@ -336,6 +339,37 @@ const UI = {
     this.feedItems.push({ e, t: life, html, k, n: 1 });
     const max = touch ? 3 : 6;
     while (this.feedItems.length > max) { const f = this.feedItems.shift(); f.e.remove(); }
+    this.feedFit();
+  },
+  /* Ele geçen şey (eşya, mermi, silah, para): çizimi, yanında adı; birden çoksa sayısı. Çabuk girer, çabuk çıkar; bir
+     arada gelenler GAIN.STEP arayla dizilir, ekrandakinin aynısı gelirse sayısı artar.
+     o: { key, ic: simge, n: ad, v: sayı, f: sayının yazılışı, s: küçük not, k: 'wpn' | 'money' | 'rare' } */
+  gain(o) {
+    const touch = Input.device === 'touch', life = touch ? GAIN.TOUCH : GAIN.LIFE, f = o.f || (v => '+' + v), F = this.feedItems, now = performance.now();
+    if (MobileNotes.active()) MobileNotes.add(`${o.ic} ${o.n || ''} ${f(o.v)}`, 'info', true);   // deftere de geçer, önizlemesi çıkmaz
+    const old = F.find(q => q.key === o.key && !q.out);
+    if (old) {
+      old.v += o.v; old.t = life; old.q.textContent = f(old.v);
+      if (old.e.animate) try { old.e.firstChild.firstChild.animate([{ transform: 'scale(1.18)', filter: 'brightness(1.6)' }, { transform: 'none', filter: 'none' }], { duration: 120, easing: 'ease-out' }); } catch (x) {}
+      return;
+    }
+    const at = Math.max(now, Math.min((this._gnT || 0) + GAIN.STEP, now + GAIN.STEP * 5)), d = at - now; this._gnT = at;
+    const e = el_('div', 'fg ' + (o.k || ''), `<span class="fg-i">${o.ic}</span><span class="fg-t">${o.n ? `<b>${o.n}</b>` : ''}<i></i>${o.s ? `<small>${o.s}</small>` : ''}</span>`);
+    if (d) e.style.setProperty('--d', Math.round(d) + 'ms');
+    const q = e.querySelector('i'); q.textContent = f(o.v);
+    this.el.feed.appendChild(e); F.push({ e, q, key: o.key, v: o.v, t: life + d / 1000 });
+    while (F.length > (touch ? 4 : 7)) this.feedDrop(0, true);
+    this.feedFit();
+  },
+  gainItem(id, n) { const it = ITEMS[id]; this.gain({ key: 'i:' + id, ic: Icons.item(id), n: it.n, v: n, f: q => q > 1 ? '×' + q : '', k: it.legend || it.heir || it.p >= GAIN.RARE ? 'rare' : '' }); },
+  gainAmmo(a, n) { if (n > 0) this.gain({ key: 'a:' + a, ic: Icons.ammo(a), n: AMMO[a].n, v: n }); },
+  gainMoney(v, why) { this.gain({ key: 'm:' + (why || ''), ic: Icons.cash(), v, f: q => '+' + fmtMoney(q), s: why, k: 'money' }); },
+  /* kısa ekranda yer kalmayınca en eski satır bütünüyle çıkar, yarım kesilmez */
+  feedFit() { while (this.feedItems.length > 1 && this.feedItems[0].e.offsetTop < -1) this.feedDrop(0, true); },
+  /* satırı kaldırır; altındakiler yerine kayarak gelir */
+  feedDrop(i, now) {
+    const f = this.feedItems[i], L = this.feedItems.slice(i + 1), h = now ? 0 : f.e.offsetHeight + 4; f.e.remove(); this.feedItems.splice(i, 1);
+    if (h) for (const o of L) if (o.e.animate) try { o.e.animate([{ transform: `translateY(${h}px)` }, { transform: 'none' }], { duration: 110, easing: 'ease-out' }); } catch (x) {}
   },
   /* süre gerçek zamanla akar: kare hızı düşükken (telefon) oyun adımı kısıldığında satırlar ekranda uzamasın;
      oyun durunca (pencere açıkken) akış da bekler */
@@ -345,8 +379,9 @@ const UI = {
     for (let i = this.feedItems.length - 1; i >= 0; i--) {
       const f = this.feedItems[i];
       f.t -= rdt;
-      if (f.t < 0.6) f.e.style.opacity = Math.max(0, f.t / 0.6);
-      if (f.t <= 0) { f.e.remove(); this.feedItems.splice(i, 1); }
+      if (f.key) { if (f.t < GAIN.OUT && !f.out) { f.out = true; f.e.classList.add('out'); } }
+      else if (f.t < 0.6) f.e.style.opacity = Math.max(0, f.t / 0.6);
+      if (f.t <= 0) this.feedDrop(i);
     }
   },
   /* Duyurular sırayla gelir: ekranda en fazla iki pankart (dokunmatikte bir ve daha kısa: telefonda ekran dar);

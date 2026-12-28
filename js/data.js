@@ -129,6 +129,41 @@ const ITEMS = {
   dino_bone:    { n: 'Dinozor Kemiği', c: 'collect', p: 5.75, i: '🦴', max: 30, d: 'Taşlaşmış kadim bir kemik.' },
   old_coin:     { n: 'Eski Sikke', c: 'collect', p: 2.1, i: '🪙', max: 50, d: 'İspanyol döneminden kalma bir sikke.' },
   cig_card:     { n: 'Sigara Kartı', c: 'collect', p: 0.2, i: '🃏', max: 50, d: 'Paketlerden çıkan koleksiyon kartı.' },
+  // ---- Cepten çıkanlar (js/loot.js): ölünün, bağlının, soyulanın üstünden
+  silver_ring:   { n: 'Gümüş Yüzük', c: 'valuable', p: 3.5, i: '💍', max: 20, gift: 10, iconRef: 'gold_ring', d: 'İçi aşınmış, taşı hâlâ yerinde.' },
+  wedding_band:  { n: 'Nikâh Halkası', c: 'valuable', p: 7, i: '💍', max: 20, iconRef: 'gold_ring', d: 'İçine iki harf ve bir tarih kazınmış.' },
+  earrings:      { n: 'Küpe', c: 'valuable', p: 5, i: '💧', max: 20, gift: 16, iconRef: 'necklace', d: 'Yeşil taşlı bir çift küpe.' },
+  cameo:         { n: 'Kabartma Broş', c: 'valuable', p: 6, i: '📿', max: 20, gift: 18, iconRef: 'necklace', d: 'Deniz kabuğuna oyulmuş bir kadın yüzü.' },
+  silver_locket: { n: 'Gümüş Madalyon', c: 'valuable', p: 4.5, i: '🤍', max: 20, gift: 12, iconRef: 'necklace', d: 'İçinde bir tutam saç var.' },
+  tie_pin:       { n: 'Kravat İğnesi', c: 'valuable', p: 3, i: '📍', max: 20, d: 'Ucunda kırmızı bir taş.' },
+  watch_chain:   { n: 'Saat Kösteği', c: 'valuable', p: 4, i: '⛓️', max: 20, iconRef: 'pocket_watch', d: 'Saati yok, zinciri ağır.' },
+  silver_cross:  { n: 'Gümüş Haç', c: 'valuable', p: 2.2, i: '✝️', max: 20, d: 'Kenarları parmakla ovulmaktan yuvarlanmış.' },
+  gold_tooth:    { n: 'Altın Diş', c: 'valuable', p: 2.5, i: '🦷', max: 20, d: 'Sahibinin artık işine yaramıyor.' },
+  snuffbox:      { n: 'Enfiye Kutusu', c: 'valuable', p: 1.8, i: '📦', max: 20, d: 'Pirinç, kapağı mineli. Yarısı dolu.' },
+  pocket_compass: { n: 'Cep Pusulası', c: 'valuable', p: 2.5, i: '🧭', max: 20, iconRef: 'pocket_watch', d: 'İbresi biraz titriyor ama kuzeyi buluyor.' },
+  hip_flask:     { n: 'Cep Matarası', c: 'trinket', p: 1.5, i: '🥃', max: 20, d: 'Deri kaplı. İçi viski kokuyor, boş.' },
+  belt_buckle:   { n: 'Kemer Tokası', c: 'trinket', p: 1.2, i: '🐂', max: 20, d: 'Üstünde öküz kafatası var.' },
+  spurs:         { n: 'Mahmuz', c: 'trinket', p: 1.3, i: '⭐', max: 20, d: 'Tek kalmış. Yürürken şıngırdar.' },
+  spectacles:    { n: 'Gözlük', c: 'trinket', p: 1.2, i: '👓', max: 20, d: 'Bir sapı telle bağlanmış.' },
+  lawman_badge:  { n: 'Kanun Rozeti', c: 'trinket', p: 1.5, i: '⭐', max: 20, d: 'Teneke yıldız. Arkasındaki iğne eğri.' },
+  straight_razor: { n: 'Ustura', c: 'trinket', p: 0.9, i: '🪒', max: 20, d: 'Sheffield çeliği, ağzı yeni bilenmiş.' },
+  pocket_knife:  { n: 'Çakı', c: 'trinket', p: 0.5, i: '🔪', max: 20, d: 'Bıçağı kısa, sapı kırmızı kemik.' },
+  hairpin:       { n: 'Saç Tokası', c: 'trinket', p: 0.6, i: '🌸', max: 20, gift: 6, d: 'Mine çiçekli, iki dişli.' },
+  pipe:          { n: 'Pipo', c: 'trinket', p: 0.5, i: '🚬', max: 20, d: 'Ağızlığında diş izi var.' },
+  lace_kerchief: { n: 'Dantel Mendil', c: 'trinket', p: 0.4, i: '🤍', max: 20, gift: 8, d: 'Köşesine bir E harfi işlenmiş.' },
+  sewing_kit:    { n: 'Dikiş Takımı', c: 'trinket', p: 0.35, i: '🧵', max: 20, d: 'İki makara, üç düğme, bir iğne.' },
+  prayer_book:   { n: 'Dua Kitabı', c: 'trinket', p: 0.4, i: '📖', max: 20, d: 'Kenarına doğum tarihleri yazılmış.' },
+  tin_whistle:   { n: 'Düdük', c: 'trinket', p: 0.25, i: '📯', max: 20, d: 'Teneke düdük, ipi kopmuş.' },
+  horn_comb:     { n: 'Boynuz Tarak', c: 'trinket', p: 0.25, i: '🪮', max: 20, d: 'Bir iki dişi eksik.' },
+  pocket_book:   { n: 'Not Defteri', c: 'trinket', p: 0.15, i: '📓', max: 20, d: 'Borçlar, birkaç isim, silinmiş bir adres.' },
+  brass_key:     { n: 'Pirinç Anahtar', c: 'trinket', p: 0.1, i: '🗝️', max: 20, d: 'Dokuz numara. Hangi kapının, bilinmez.' },
+  card_deck:     { n: 'İskambil Destesi', c: 'collect', p: 0.3, i: '🂠', max: 20, iconRef: 'cig_card', d: 'Bir kartın köşesi kıvrık.' },
+  dice_pair:     { n: 'Bir Çift Zar', c: 'collect', p: 0.25, i: '🎲', max: 20, d: 'Biri hep altı geliyor.' },
+  old_photo:     { n: 'Eski Fotoğraf', c: 'collect', p: 0.2, i: '🖼️', max: 20, iconRef: 'cig_card', d: 'Çatık kaşlı bir adam, arkasında 1871 yazıyor.' },
+  ticket_stub:   { n: 'Tren Bileti', c: 'collect', p: 0.05, i: '🎫', max: 20, iconRef: 'cig_card', d: 'Delinmiş, tek yön.' },
+  hardtack:      { n: 'Peksimet', c: 'food', p: 0.05, i: '🍘', max: 20, e: { hunger: 12, thirst: -4 }, iconRef: 'bread', d: 'Taş gibi. Kahveye batırmak lazım.' },
+  sardines:      { n: 'Sardalya', c: 'food', p: 0.18, i: '🐟', max: 15, e: { hunger: 20, health: 3 }, iconRef: 'beans', d: 'Yağda, anahtarla açılan teneke kutuda.' },
+  boiled_egg:    { n: 'Haşlanmış Yumurta', c: 'food', p: 0.04, i: '🥚', max: 15, e: { hunger: 9 }, d: 'Kabuğu çatlak, sabahtan kalma.' },
   // Ashcombe yadigârları (js/heirlooms.js): on eşsiz parça; satılmaz, atılmaz. Saint Clement'teki özel kulüpte Cornelius
   // Ashcombe'a teslim edilir; on parçanın hepsi gelince 20.000 $ öder. p: 0, dükkânlar almaz
   hl_watch:     { n: 'Ashcombe Cep Saati', c: 'heirloom', p: 0, i: '⌚', max: 1, heir: 1, d: 'Kapağına Ashcombe arması kazınmış altın cep saati. Soyulan posta arabasının enkazında kalmış; hâlâ tıkır tıkır işliyor.' },
@@ -688,7 +723,7 @@ for (const k in ITEMS) { const it = ITEMS[k]; it.id = k; if (!it.max) it.max = 1
 
 const ITEM_CATS = [
   { id: 'food', n: 'Yiyecek' }, { id: 'med', n: 'İlaç' }, { id: 'herb', n: 'Bitki' },
-  { id: 'animal', n: 'Av Ürünü' }, { id: 'valuable', n: 'Değerli' }, { id: 'collect', n: 'Koleksiyon' }, { id: 'heirloom', n: 'Yadigâr' },
+  { id: 'animal', n: 'Av Ürünü' }, { id: 'valuable', n: 'Değerli' }, { id: 'collect', n: 'Koleksiyon' }, { id: 'trinket', n: 'Kişisel Eşya' }, { id: 'heirloom', n: 'Yadigâr' },
   { id: 'tool', n: 'Alet' }, { id: 'horse', n: 'At' }, { id: 'doc', n: 'Belge' }, { id: 'clothing', n: 'Giysi' }, { id: 'ammo', n: 'Patlayıcı' },
 ];
 
@@ -1116,6 +1151,8 @@ const SHOPS = {
   warehouse:{ n: 'Toptancı', sell: ['beans', 'coffee', 'corn', 'tobacco', 'hay', 'whiskey', 'lantern', 'canteen', 'stakes'], ammo: ['pistol', 'repeater', 'rifle'], buy: { food: 0.45, animal: 0.45, valuable: 0.6, tool: 0.45 } },
   peddler: { n: 'Seyyar Satıcı', sell: ['snake_oil', 'chocolate', 'whiskey', 'bandage', 'gold_ring', 'necklace', 'matches', 'lighter', 'cig_card', 'liniment', 'sarsaparilla', 'lockpick'], ammo: ['pistol'], buy: { valuable: 0.7, collect: 0.8, animal: 0.5 } },
 };
+// değerli ya da koleksiyon alan dükkân kişisel eşyayı da alır, hangisine çok veriyorsa o orandan
+for (const S of Object.values(SHOPS)) { const q = Math.max(S.buy && S.buy.valuable || 0, S.buy && S.buy.collect || 0); if (q) S.buy.trinket = q; }
 /* Herhangi bir dükkanda satılan eşyalar (satış fiyatı sınırı için) */
 const PURCHASABLE = new Set(Object.values(SHOPS).flatMap(S => S.sell || []));
 /* Hizmet ücretleri ($): ürün değildir ama genel fiyat düzeyini izler. Otel odası kasabanın fiyat çarpanıyla çarpılır;

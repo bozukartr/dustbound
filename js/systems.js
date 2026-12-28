@@ -486,7 +486,7 @@ const GameSystems = {
   earn(v, why) {
     this.player.money += v;
     this.stats.earned += v;
-    UI.feed(`💵 +${fmtMoney(v)}${why ? ' — ' + why : ''}`, 'money');
+    UI.gainMoney(v, why);
     Audio_.ui('cash');
   },
   spend(v) {
@@ -3070,7 +3070,7 @@ const GameSystems = {
     e.say(sayPick(LINES.robbed));
     const v = Math.max(0.1, e.money) * mul;
     this.earn(v, Tr('Soygun'));
-    if (chance(0.3)) this.player.addItem(pick(['pocket_watch', 'gold_ring', 'cig_card', 'tobacco']));
+    if (chance(LOOT.ROB)) for (const id of this.pockets(e, { n: 1, live: true })) this.player.addItem(id);   // js/loot.js
     this.crime('robbery', e.x, e.y, e);
   },
   lootBody(e) {
@@ -3079,9 +3079,8 @@ const GameSystems = {
     const innocent = !(e.role === 'bandit' || e.role === 'target' || (e.isLaw && e.hostile) || this.outlawed(e));
     if (e.money > 0.2) this.earn(e.money * (this.hasPerk('devil') ? 1.5 : 1), Tr('Ceset'));
     // kemerdeki yedek mermi; silahın kendisi öldüğünde yere düştü (dropNpcWeapon), yerden alınır
-    if (e.weapon) { const W = WEAPONS[e.weapon]; if (W.ammo) { const n = rndi(3, 8); P.ammo[W.ammo] = Math.min(AMMO[W.ammo].max, P.ammo[W.ammo] + n); UI.feed(`+${n} ${AMMO[W.ammo].n}`); } }
-    if (chance(0.4)) P.addItem(pick(['jerky', 'bread', 'beans', 'tobacco', 'whiskey', 'cigarette', 'bandage', 'matches']));
-    if (chance(0.1)) P.addItem(pick(['pocket_watch', 'gold_ring', 'necklace', 'cig_card']));
+    if (e.weapon) { const W = WEAPONS[e.weapon]; if (W.ammo) { const n = rndi(3, 8); P.ammo[W.ammo] = Math.min(AMMO[W.ammo].max, P.ammo[W.ammo] + n); UI.gainAmmo(W.ammo, n); } }
+    for (const id of this.pockets(e)) P.addItem(id);   // kim olduğuna göre (js/loot.js)
     const mk = e.look && e.look.mask && chance(0.5) && Object.keys(ITEMS).find(k => ITEMS[k].mask === e.look.mask && maskV(k) === (e.look.maskV | 0)); if (mk && !P.has(mk)) P.addItem(mk);   // yüzündeki bez
     if (e.role === 'target' && chance(0.5)) P.addItem('treasure_map') && this.makeTreasure();
     if (innocent) this.crime('looting', e.x, e.y, e);
@@ -3128,7 +3127,7 @@ const GameSystems = {
       const add = Math.min(g.n, AMMO[W.ammo].max - P.ammo[W.ammo]);
       if (add <= 0) { UI.feed(Tr('Daha fazla taşıyamazsın.'), 'warn'); return; }
       P.ammo[W.ammo] += add; g.n -= add;
-      UI.feed(`+${add} ${AMMO[W.ammo].n}`);
+      UI.gainAmmo(W.ammo, add);
       if (g.n <= 0) g.remove = true;   // mermisi alınan silah yerde bırakılmaz
     }
     Audio_.ui('pick');
@@ -3256,7 +3255,7 @@ const GameSystems = {
       random: [['beans', 1], ['bandage', 1], ['old_coin', 1]],
     }[loot] || [['beans', 1]];
     for (const [id, n] of pool) {
-      if (id.startsWith('ammo_')) { const a = id.slice(5); P.ammo[a] = Math.min(AMMO[a].max, P.ammo[a] + n); UI.feed(`+${n} ${AMMO[a].n}`); continue; }
+      if (id.startsWith('ammo_')) { const a = id.slice(5); P.ammo[a] = Math.min(AMMO[a].max, P.ammo[a] + n); UI.gainAmmo(a, n); continue; }
       if (chance(0.85)) P.addItem(id, Math.max(1, Math.round(n * good)));
     }
     const money = rnd(0.5, 4) * good * (loot === 'ship' || loot === 'ghost' ? 3 : 1);

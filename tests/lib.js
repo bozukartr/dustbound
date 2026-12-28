@@ -52,6 +52,8 @@ function pageHelpers() {
   };
   const f0 = UI.feed.bind(UI);
   UI.feed = (t, k) => { TH.feeds.push(String(t).replace(/<[^>]*>/g, '')); return f0(t, k); };
+  const g0 = UI.gain.bind(UI);
+  UI.gain = (o) => { TH.feeds.push([(o.f || (v => '+' + v))(o.v), o.n, o.s].filter(Boolean).join(' ')); return g0(o); };   // ele geçenler de aynı deftere
 }
 
 module.exports = { loadPlaywright, AssertionError, sleep, pageHelpers };

@@ -334,7 +334,7 @@ const TycoonSystems = {
     v = Math.min(v, this.bankFree(z));
     if (v < 0.01) { UI.feed(Tr('Kasada çekilebilecek sermaye yok.'), 'warn'); return false; }
     z.fin.e -= v; this.player.money += v;
-    UI.feed(`💵 +${fmtMoney(v)} — ${Tr('Sermaye')}`, 'money');
+    UI.gainMoney(v, Tr('Sermaye'));
     Audio_.ui('cash');
     return true;
   },

@@ -48,7 +48,7 @@ const HeirloomSystems = {
     const n = this.heirN('found');
     if (!Audio_.play('discover')) Audio_.chime();
     if (line) UI.feed(line);
-    UI.feed(`${Icons.item(id, 'ic inl')} ${it.n}`);
+    UI.gainItem(id, 1);
     UI.toast(it.n, Tr`Ashcombe yadigârı · ${n}/10`, 'heir');
     this.stat('heirlooms', 1);
     this.skillXp('survival', 3);

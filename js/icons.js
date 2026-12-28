@@ -396,6 +396,7 @@ const Icons = {
     return s;
   },
   ammo(a, cls = 'ic') { return this.art('item', 'am_' + a, cls) || this.glyph('ammo', '#d9c8a4', cls + ' g'); },
+  cash(cls = 'ic') { return this.art('item', 'cash', cls) || this.glyph('cash', '#cdf0ae', cls + ' g'); },
   /* Terzinin diktiği takım: çanta (bag) ya da eyer (saddle) */
   gear(k, cls = 'ic') { const id = k === 'bag' ? 'satchel' : 'saddle'; return this.art('item', id, cls) || this.glyph(k === 'bag' ? 'satchel' : 'horseshoe', '#efe6d2', cls); },
   weapon(id, cls = 'ic wpn') {
