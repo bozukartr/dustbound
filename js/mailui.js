@@ -68,7 +68,7 @@ const MailUI = {
       },
     });
   },
-  openCatalog() { this.menu({ title: Tr('Hatch ve Howell Kataloğu'), wallet: true, cls: 'post', side: (it) => it.sideHtml || '', build: () => [{ icon: '📦', label: Tr('Sürpriz Paket'), right: fmtMoney(2), disabled: G.player.money < 2, why: Tr('Yeterli paran yok.'), sideHtml: `<div class="ps-e">${Tr('Ne çıkarsa bahtına. İade yok.')}</div>`, fn: () => { G.catOrder('?'); } }, ...CATALOG.filter(i => ITEMS[i]).map(i => ({ label: ITEMS[i].n, right: fmtMoney(G.catPrice(i)), disabled: G.player.money < G.catPrice(i), why: Tr('Yeterli paran yok.'), sideHtml: `<div class="ps-t">${ITEMS[i].n}</div><div class="ps-e">${ITEMS[i].d || ''}</div>`, fn: () => { G.catOrder(i); } }))] }); },
+  openCatalog() { this.menu({ title: Tr('Hatch ve Howell Kataloğu'), wallet: true, cls: 'post', okLabel: Tr('Satın Al'), side: (it) => it.sideHtml || '', build: () => [{ icon: '📦', label: Tr('Sürpriz Paket'), right: fmtMoney(2), disabled: G.player.money < 2, why: Tr('Yeterli paran yok.'), sideHtml: this.shopSide({ pic: Icons.glyph('crate', '#7a5230', 'ic g big'), name: Tr('Sürpriz Paket'), desc: Tr('Ne çıkarsa bahtına. İade yok.') }), fn: () => { G.catOrder('?'); } }, ...CATALOG.filter(i => ITEMS[i]).map(i => ({ label: ITEMS[i].n, right: fmtMoney(G.catPrice(i)), disabled: G.player.money < G.catPrice(i), why: Tr('Yeterli paran yok.'), sideHtml: this.shopSide({ pic: Icons.item(i, 'ic big'), name: ITEMS[i].n, tag: this.itemCat(ITEMS[i]), desc: ITEMS[i].d || '', eff: this.itemEffects(ITEMS[i]) }), fn: () => { G.catOrder(i); } }))] }); },
   /* Günlük → Posta */
   mailTab() {
     const M = G.mail; if (!M) return ''; const L = M.in.filter(e => e.st > 0).slice().reverse(), W = G.mailWaiting().length, T = G.magTier(); let h = '';

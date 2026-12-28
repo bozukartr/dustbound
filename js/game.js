@@ -899,7 +899,7 @@ const G = {
       // kapı sesi: saloonda yaylı kanatlar, öbür binalarda menteşe gıcırtısı
       const db = ib || this.insideB;
       if (db && db.door) Audio_.play(db.type === 'saloon' || db.type === 'cantina' ? 'saloon_door' : 'door_open', { x: db.door.x, y: db.door.y, vol: 0.8 });
-      this.insideB = ib;
+      this.insideB = ib; Evrak.enter(ib);
     }
     this.closingTick(ib, dt);
     this.bizLive(dt); this.bandTick(dt); if (this._race) this.raceTick(dt); if (this._fireS) this.fireStep(dt); this.blzTick(dt); this.fireToolTick(dt); this.heistTick(dt); this.counterTick(dt);
