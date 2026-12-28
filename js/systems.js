@@ -62,18 +62,19 @@ const GameSystems = {
   timeStr() { const h = Math.floor(this.hour), m = Math.floor(this.clock % 60); return pad2(h) + ':' + pad2(m); },
   dateStr() { return Tr`${SEASONS[this.season]} ${this.year} • Gün ${this.yearDay() + 1}`; },
 
-  advanceClock(mins) {
+  /* live: oyun kendi akışında (bekleme, yolculuk değil): gün dönümünün kaydı sonraki kareye kalır */
+  advanceClock(mins, live) {
     const prevDay = this.day, prevAge = this.age;
     this.clock += mins;
     this.haulTick(mins);
     if (this.homeRenoTick) this.homeRenoTick(mins);   // evin bölmelerini ören ustalar (js/homestead.js)
-    if (this.day !== prevDay) for (let d = prevDay + 1; d <= this.day; d++) this.onNewDay(d, d === this.day);
+    if (this.day !== prevDay) for (let d = prevDay + 1; d <= this.day; d++) this.onNewDay(d, d === this.day, live);
     this.bizTick();   // dükkânların müşterisi, üretimi, teslimatı (js/bizcore.js)
     if (this.age !== prevAge) for (let a = prevAge + 1; a <= this.age; a++) this.onBirthday(a);
     this.devAnnounce();
   },
   /* last: birden çok gün birden geçerken (bekleme, yolculuk) kayıt yalnızca son günde alınır */
-  onNewDay(d, last = true) {
+  onNewDay(d, last = true, live = false) {
     this.census(d-1);
     if (last) this.ruinDayTick();   // arka ofisler yeniden dolu, kırılan kapılar onarıldı (js/ruins.js)
     if (this.yearDay(d) === 0) this.devYear(this.yearAt(d));   // yıl dönümü: kasabaların gelişimi
@@ -95,8 +96,9 @@ const GameSystems = {
     const L = this.player.look;
     if (L.sex === 'm' && L.beard > 0) { L.beardLen = Math.min(1, (L.beardLen || 0.3) + 0.08); this.player._lk = null; }
     this.dailyTalk = {};
-    if (last) this.saveGame(true);
+    if (last) { if (live) this.soon(() => { if (this.state === 'play') this.saveGame(true); }); else this.saveGame(true); }
   },
+  soon(f) { this._soon.push(f); },
   onBirthday(age) {
     if (age >= 33) this.hintOnce('aging', Tr('Yaşın ilerliyor: dayanıklılığın her yıl biraz azalır.'), 8);
     UI.toast(Tr`${age} Yaşındasın`, pick([Tr('Doğum günün kutlu olsun.'), Tr('Bir yıl daha geride kaldı.'), Tr('Batı seni yaşlandırıyor ama yıkamıyor.'), Tr('Zaman akıp gidiyor.')]), 'year');
@@ -1968,7 +1970,9 @@ const GameSystems = {
     } else this._pStuck = false;
     return n;
   },
-  spawnTick() {
+  /* split: oyun döngüsünden; ağır olan iki yarı ayrı karelerde görülür */
+  spawnTick(split) {
+    if (split) for (const t of this.world.towns) if (!t._res && !t.ghost) { this.residents(t); break; }   // sakin listeleri azar azar hazır olur (gece yarısı hepsi birden kurulmasın)
     this.memorialTick();
     const P = this.player, W = this.world;
     const ents = this.ents;
@@ -1991,7 +1995,7 @@ const GameSystems = {
     }
     // kasaba hayatı: sakinlerin günlük programı, dükkân çalışanları, yol trafiği
     for (const t of W.towns) if (t.spawned) { this.townTick(t); this.townStaff(t); if (t.net) this.cityTick(t); else this.townRiderTick(t); }
-    this.lifeTick();   // düğün, cenaze ve kasabanın öbür olayları
+    if (split) { this.soon(() => this.lifeTick(1)); this.soon(() => this.lifeTick(2)); } else this.lifeTick();   // düğün, cenaze ve kasabanın öbür olayları
     this.trafficTick();
     this.nomadTick();
     // çiftlikler & kamplar

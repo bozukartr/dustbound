@@ -4,7 +4,7 @@
    Sinematikler oyunun kendi 3B dünyasında, fragmanın kamerası ve ışığıyla (js/film3d.js) canlı oynar.
      Film.add(ad, kur)            sahne tanımı: kur(S, o) çekimleri, oyuncuları ve sesleri hazırlar
      await Film.play(ad, o)       oynatır; bitince (ya da geçilince) oyun kaldığı yerden sürer
-     Film.warm(ad, o)             sahnenin geçeceği yeri arka planda önceden kurar (başlarken beklenmesin)
+     Film.warm(ad, o, ms, key)    sahneyi arka planda önceden hazırlar (her çağrıda ms kadar iş; bitince doğru döner)
    Geçişler: enter/exit 'game' olunca siyah perde yoktur. Kamera oyunun kamerasından süzülerek inip sahneye girer, sonunda
    aynı yoldan oyuncunun üstüne döner; film görüntüsü oyunun görüntüsüyle erir (S.gameCam, S.glide). 'black' olunca
    kararır ve açılır (2B çizimlerde hep böyledir); ses resimden önce başlar, sonra susar.
@@ -87,49 +87,112 @@ const Film = (() => {
     if (Film.off) return false;
     try { const F = FR(); F.tier = tier(); F.warm(); return true; } catch (e) { console.warn('film açılamadı', e); Film.off = true; return false; }
   }
-  /* bir yeri ({ at, lod, radius }) filmin kendi deposunda kur; ms: bu karede harcanabilecek süre. Hepsi hazırsa doğru döner */
+  /* ---------------- hazırlık: yalnız görülecek olan, sırasıyla ----------------
+     Film ilk çekimin gördüğü parçalar ve çimen kurulunca başlar; gerisi film oynarken kurulur (feed): her çekim, öncekiler
+     oynarken hazırlanır, kesmede hazır olur; hiçbir çekimin görmediği yer hiç kurulmaz. Oyunun sahnesinde kurulu parçalar yeniden
+     kurulmaz, ödünç alınır (js/view3d.js borrow): oturulan yer, yolculuğun varışı. */
   const keyOf = (q) => `${Math.round(q.at[0] / 64)},${Math.round(q.at[1] / 64)}`;
-  function build(q, ms) {
-    if (stores.size && stores.gl !== (D3.renderer && D3.renderer.gl)) stores.clear();   // çizici yeniden kuruldu: eski yerlerin ağları öldü
-    const F = FR(), key = keyOf(q), NT = F.nature, st = stores.get(key);
-    const game = D3.swapStream(st); if (!st) { stores.set(key, D3.streamStore()); D3.streamStore().film = true; }
-    const on0 = NT ? NT.on : false; if (NT) { NT.on = !!F.q.trees; NT.lod = q.lod || [q.at]; }
-    try { D3.filmStream(G, q.at[0], q.at[1], Math.min(q.radius || 1e9, F.q.radius), { budget: ms }); } finally { if (NT) NT.on = on0; D3.swapStream(game); }
-    stores.gl = D3.renderer && D3.renderer.gl;
-    return stores.get(key).stats.pend === 0;
+  const gameStore = () => (cur && cur.phase === 'play' && cur.swap) || D3.streamStore();
+  /* bir yeri ({ at, lod }) filmin kendi deposunda kur; o: { budget, pri, only, hold }, at: çizimin ortası. Dönen: deponun kendisi */
+  function store(q, o, S, at = q.at) {
+    if (stores.size && stores.gl !== (D3.renderer && D3.renderer.gl)) { for (const s of stores.values()) { s.terr = null; try { D3.dropStream(s); } catch (e) {} } stores.clear(); }   // çizici yeniden kuruldu: eski yerlerin ağları öldü
+    const F = FR(), key = keyOf(q), NT = F.nature, st = stores.get(key), game = gameStore();
+    const back = D3.swapStream(st), now = D3.streamStore(); if (!st) stores.set(key, now);
+    now.film = true; now.fine = !!(NT && F.q.trees); if (now !== game) now.donor = game;
+    if (S && now.S !== S) { const o = now.touch; now.S = S; now.touch = S.touch; if (!o || !same(o, S.touch)) D3.staleJobs(new Set([...(o || []), ...S.touch])); }   // arka planda önceden kurulmuş yer: sahnenin kaldırdığı nesneler
+    const on0 = NT ? NT.on : false, lod0 = NT && NT.lod; if (NT) { NT.on = now.fine; NT.lod = q.lod || [q.at]; }
+    try { D3.filmStream(G, at[0], at[1], Math.min((S && S.radius) || 1e9, F.q.radius), o); } finally { if (NT) { NT.on = on0; NT.lod = lod0; } D3.swapStream(back); }
+    stores.gl = D3.renderer && D3.renderer.gl; return now;
   }
-  /* sahnenin bütün yerleri: süre sırayla harcanır */
-  function buildAll(S, ms) {
-    const t0 = performance.now();
-    // yeni oyunun açılışı: oyunun kendi sahnesi de film başlamadan kurulur (sonunda oyuna dönüş takılmasın)
-    if (S.noCam && D3.want3D() && !S.gameOk) { D3.filmStream(G, G.player.x, G.player.y, 460, { budget: ms }); if (D3.streamStore().stats.pend) return false; S.gameOk = true; }
-    for (const q of S.places) { const left = ms - (performance.now() - t0); if (q.ok) continue; if (left < 1) return false; if (!build(q, left)) return false; q.ok = true; }
-    return true;
+  /* parçanın sırası: çekimin kameralarından birinin gördüğü (ya da gölgesi düşebilecek kadar yakın) parça uzaklığıyla, ötekiler
+     1e6'dan sonra. ph: oyunun sade ağaçlı bloğunun yettiği uzaklık (filmin ağaçları yakında daha ayrıntılıdır); far: bundan uzaktaki
+     parça beklenmez (film eriyerek açılırken gelir) */
+  const seen = (cams, ph, far = 1e9) => (j) => {
+    const r = j.kind === 'b' ? Math.hypot(j.b.w, j.b.h) * 8 + 70 : j.kind === 'r' ? 380 : 235, y = j.gz === undefined ? (j.gz = G.world.groundZ(j.x, j.y) + 25) : j.gz; let best = 1e9, v = 0;
+    for (const c of cams) {
+      const dx = j.x - c.eye[0], dz = j.y - c.eye[2], dy = y - c.eye[1], d = Math.max(0, Math.hypot(dx, dz) - r); let in_ = d < 60 || Math.hypot(j.x - c.at[0], j.y - c.at[2]) < r + 90;
+      if (!in_) { in_ = true; for (const p of c.planes) if (p[0] * dx + p[1] * dy + p[2] * dz + p[3] < -r * (p.n || (p.n = Math.hypot(p[0], p[1], p[2])))) { in_ = false; break; } }
+      if (in_) v = 1; best = Math.min(best, in_ ? d : d + 4000);
+    }
+    return !v ? 1e6 + best : best > far || (j.ph && best > ph) ? 5e5 + best : best;
+  };
+  /* çizilen alanın ortası: kameranın biraz önü (yerin ortasından en çok yarıçapın beşte biri kadar uzakta) */
+  function middle(S, c, P) {
+    const F = FR(), ov = c.over || 0, f = V.norm(V.sub(F.at, F.eye)), rd = Math.min(S.radius || 1e9, F.q.radius), w = c.center || [F.eye[0] + f[0] * rd * 0.35, F.eye[2] + f[2] * rd * 0.35].map((v, i) => v + (F.at[i * 2] - v) * ov);
+    return [P[0] + cl(w[0] - P[0], -rd * 0.2, rd * 0.2), P[1] + cl(w[1] - P[1], -rd * 0.2, rd * 0.2)];
   }
-  /* çimen: her çekimin başı, ortası ve sonunda (konuşmalarda her kamerada) görünecek hücreler film başlamadan kurulur */
-  function primeAll(S, ms) {
-    const F = FR(), N = F.nature; if (!N || !N.prime || S.real > 6) return true;
-    if (!S.pq) { S.pq = []; let pi = 0; for (const c of S.shots) { if (c.place !== undefined) pi = c.place; for (const u of [0, 0.5, 1]) S.pq.push([pi, c, c.cam, u * c.d, u]); } if (S.dg) for (const k in S.dg.cams) for (const t of [0, 3]) S.pq.push([S.pi, S.dg, S.dg.cams[k], t, S.dg]); }
-    const until = performance.now() + ms;
-    while (S.pq.length) {
-      const [pi, c, cam, t, u] = S.pq[0], st = stores.get(keyOf(S.places[pi]));
-      try {
-        const q = cam.call(S, t, u, S); F.look = Object.assign({}, F.LOOK, S.look || {}, c.look || {}, q.look || {}); F.fov = q.fov || 34; F.roll = q.roll || 0; F.eye = q.eye.slice(); F.at = q.at.slice(); F.near = q.near || 5; F.begin();
-        if (!N.prime(st && st.pal, until)) return false;
-      } catch (e) {}   // kamera sahnenin sürmesine bağlı: çimeni oynarken kurulur
-      S.pq.shift();
+  /* filmin çekimleri ve her birinin birkaç anındaki kamerası (konuşmada bütün kameraları) */
+  function groups(S) {
+    if (S.gs) return S.gs; const F = FR(), keep = [F.look, F.fov, F.roll, F.eye, F.at, F.near, F.far], t0 = S.t; let pi = 0; S.gs = [];
+    const add = (c, L) => {
+      const g = { pi, c, cams: [] };
+      for (const [cam, t, u] of L) try {   // kamera sahnenin sürmesine bağlıysa o an atlanır: çekim oynarken tamamlanır
+        S.t = (c.t0 || 0) + t; const q = cam.call(S, t, u, S); F.look = Object.assign({}, F.LOOK, S.look || {}, c.look || {}, q.look || {}); F.fov = q.fov || 34; F.roll = q.roll || 0; F.eye = q.eye.slice(); F.at = q.at.slice(); F.near = q.near || 5; F.far = q.far || 9000; F.begin();
+        if (F.planes.every(p => p.every(isFinite))) if (!g.at) g.at = middle(S, q, S.places[pi].at); g.cams.push({ eye: F.eye, at: F.at, planes: F.planes, fov: F.fov, look: F.look });
+      } catch (e) {}
+      S.gs.push(g);
+    };
+    for (const c of S.shots) { if (c.place !== undefined) pi = c.place; add(c, [0, 0.5, 1].map(u => [c.cam, u * c.d, u])); }
+    if (S.dg) { pi = S.pi; for (const k in S.dg.cams) add(S.dg, [0, 3].map(t => [S.dg.cams[k], t, S.dg])); }
+    S.t = t0; [F.look, F.fov, F.roll, F.eye, F.at, F.near, F.far] = keep; return S.gs;
+  }
+  const near2 = (q) => Math.hypot(q.at[0] - G.player.x, q.at[1] - G.player.y) < 700;
+  /* filmden sonra oyunun açılacağı yer (S.noCam: oyuncu film sırasında yer değiştirdi): oyunun kendi sahnesi. Sahnenin geçici olarak
+     kaldırdığı nesneler bu sırada yerlerindedir */
+  function buildGame(S, ms, g) {
+    if (!S.noCam || S.gameOk || !D3.want3D()) return true;
+    const W = G.world, L = S.objs, back = D3.swapStream(gameStore()); for (const q of L) W.obj[q[0]] = q[2];
+    try { const st = D3.streamStore(); D3.filmStream(G, G.player.x, G.player.y, 460, { budget: ms, pri: g && seen(g.cams, 0) }); if (!st.stats.pend) S.gameOk = true; return S.gameOk || !!(g && st.terr && !st.stats.need); }
+    finally { for (const q of L) W.obj[q[0]] = q[1]; D3.swapStream(back); }
+  }
+  /* bir çekimin göreceği her şey: önce sahne, sonra çimen. until: bu karede sürenin bittiği an; first: film başlamadan, ilk çekimin
+     yakını; fine: sade kurulan uzak ağaçların ayrıntılısı */
+  const FAR = 460;
+  function buildGroup(S, g, until, first, fine) {
+    const F = FR(), q = S.places[g.pi], left = () => until - performance.now();
+    if (!g.scene || fine) {
+      if (S.noCam && near2(q) && !g.game) { if (!buildGame(S, left(), g)) return false; g.game = true; if (left() < 0.3) return false; }   // varış: önce oyunun sahnesi, film ondan ödünç alır
+      const st = store(q, { budget: Math.max(0.3, left()), pri: seen(first ? g.cams.slice(0, 1) : g.cams, fine ? 1500 : FAR, first ? FAR : 1e9), quick: fine ? 0 : FAR * 0.8, only: true, hold: !first && S.phase === 'play' && g.pi === S.pi }, S, g.at || q.at);
+      if (!st.terr || st.stats.need) return false; if (first) g.near = true; else g.scene = true;
+    }
+    if (!g.grass && !fine) {
+      const N = F.nature; if (N && N.prime && !(first && S.real > 6)) {
+        const st = stores.get(keyOf(q)), keep = [F.look, F.fov, F.eye, F.planes]; g.k = g.k || 0;
+        try { while (g.k < (first ? Math.min(1, g.cams.length) : g.cams.length)) { const c = g.cams[g.k]; F.look = c.look; F.fov = c.fov; F.eye = c.eye; F.planes = c.planes; if (!N.prime(st && st.pal, until, first ? 330 : 1e9)) return false; g.k++; } } finally { [F.look, F.fov, F.eye, F.planes] = keep; }
+      }
+      if (!first) g.grass = true;
     }
     return true;
   }
+  /* oyuncuların ağları: ilk çekimde görünenler (first) film başlamadan, ötekiler çekimleri gelmeden, karede bir tane */
+  function buildCast(S, until, first) {
+    const L = S.cast || (S.cast = S.ents.slice()), b = first && S.shots[0] && S.shots[0].block, has = (c, e) => !c.block || !e.fk || !!c.block[e.fk];
+    if (!first && L.length > 1 && !S.castO) { S.castO = 1; const n = (e) => { const i = S.shots.findIndex((c, k) => k > S.si && has(c, e)); return i < 0 ? 999 : i; }; L.sort((x, y) => n(x) - n(y)); }
+    for (let i = 0; i < L.length;) { const e = L[i]; if (b && e.fk && !b[e.fk]) { i++; continue; } if (performance.now() > until) return false; L.splice(i, 1); try { D3.warmActor(e); } catch (x) { console.warn(x); } if (!first) return !L.length; }
+    return true;
+  }
+  /* film oynarken: sıradaki çekimler, sonra oyunun açılacağı yer. Kesme yaklaşırken eksik varsa bütçe büyür */
+  function feed(S) {
+    if (S.fed) return; const F = FR(), t0 = performance.now(), L = groups(S), base = cl(S.dt * 220, F.tier === 0 ? 5 : 6, 24);   // yavaş çizen ekranda kare uzundur: pay da büyür
+    let i = 0; while (i < L.length && (L[i].grass || (S.shots.indexOf(L[i].c) >= 0 && S.shots.indexOf(L[i].c) < S.si))) i++;
+    const c = L[i] && L[i].c, cut = c && c.t0 !== undefined && !L[i].scene ? c.t0 - S.t : 9, open = S.enter === 'game' && S.t < 0.5, ms = S.blk > 0.97 ? 40 : open || (cut > 0 && cut < 0.9) ? base * 2 : base, until = t0 + ms;
+    const dark = S.blk > 0.97; if (dark && G._late && G.lateRun(true)) return;   // karanlıkta görünmeyecek işler: ertelenenler, oyunun ilk karesi
+    if (dark && S.gameOk && S.raw && !S.dried && S.t > 3) { S.dried = true; dry(S); return; }
+    for (; i < L.length; i++) if (!L[i].grass && !buildGroup(S, L[i], until, false)) break;
+    if (i >= L.length && F.q.trees) for (const g of L) if (!g.fine) { const k = S.shots.indexOf(g.c); if ((k < 0 || k > S.si) && !buildGroup(S, g, until, false, true)) { i = -1; break; } g.fine = true; }   // süren çekimde değişmez: gelecek kesmeler için
+    const cast = performance.now() < until && (S.t > 0.9 || dark) && (dark || S.t > (S.castT || 0)) ? ((S.castT = S.t + 0.25), buildCast(S, until, false)) : S.cast && !S.cast.length;
+    if (i >= L.length && cast && buildGame(S, Math.max(1, until - performance.now()))) S.fed = !G._late && (S.dried || !S.raw || S.t > S.total - 2);
+    S.tm.feed = (S.tm.feed || 0) + performance.now() - t0;
+  }
   function drop(keep) {
-    for (const [k, st] of stores) { if (keep && keep.includes(k)) continue; const game = D3.swapStream(st); try { D3.streamReset(); } catch (e) {} D3.swapStream(game); stores.delete(k); }
+    for (const [k, st] of stores) { if (keep && keep.includes(k)) continue; try { D3.dropStream(st); } catch (e) {} stores.delete(k); }
   }
 
   /* ---------------- sahne nesnesi ---------------- */
   class Stage {
     constructor(id, o) {
       this.id = id; this.o = o; this.shots = []; this.lines = []; this.cards = []; this.cues = []; this.amb = {}; this.places = [{ at: [G.player.x, G.player.y] }]; this.pi = 0;
-      this.enter = 'black'; this.exit = 'black'; this.actors = []; this.ents = []; this.undo = []; this.extra = []; this.res = 1; this.t = -1; this.phase = 'prep'; this.real = 0; this.si = -1; this.hour = 12; this.wx = { type: 'clear', i: 0, cloud: 0.1 };
+      this.enter = 'black'; this.exit = 'black'; this.actors = []; this.ents = []; this.undo = []; this.objs = []; this.touch = new Set(); this.extra = []; this.res = 1; this.t = -1; this.phase = 'prep'; this.real = 0; this.si = -1; this.hour = 12; this.wx = { type: 'clear', i: 0, cloud: 0.1 };
     }
     get at() { return this.places[this.pi].at; }
     set at(v) { this.places[this.pi].at = v; }
@@ -161,7 +224,7 @@ const Film = (() => {
     /* sinema oyuncusu: oyunun NPC'si, yüzü hareketli. fn(a, t, dt): her karede konumu ve hâli */
     actor(key, look, x, y, ang = 0, o = {}) {
       const n = new NPC(x, y, o.role || 'town', { look: Object.assign({}, look, { faceRig: ACTF }), name: key, money: 0, weapon: o.weapon || null, mounted: false });
-      n.ang = ang; if (o.age) n.age = o.age; n.quest = 'film'; n.keep = true; n.asP = key === 'P'; n.id = 9000 + this.actors.length * 7; if (o.horse) { n.mounted = Object.assign({ mane: '#1a1410', blanket: '#5a4a3a', saddle: true }, o.horse); n.hAng = ang; }
+      n.ang = ang; if (o.age) n.age = o.age; n.quest = 'film'; n.keep = true; n.asP = key === 'P'; n.id = 9000 + this.actors.length * 7; n.fk = key; if (o.horse) { n.mounted = Object.assign({ mane: '#1a1410', blanket: '#5a4a3a', saddle: true }, o.horse); n.hAng = ang; }
       const H = Object.create(Cinema.kit.Human.prototype); H.look = look; H.sk = Cinema.kit.humanSk(); H.seed = (key.charCodeAt(0) * 31 + this.actors.length * 17) % 997; H.W = new Array(20); H.blinkPh = H.seed % 10; H.head = null; H.eyeOf = (B) => D3.M4.xform(B.subarray(48, 64), [0.9, 22, 0]);   // baş büyütülünce göz de yer değiştirir
       let P3 = null; H.draw = function (D, R, p) { this.R = R; Cinema.kit.bones(this.sk, p, this.W); this.head = this.eye(R, this.W); P3 = p; return this.W; };
       const S = this, a = { key, n, H, scale: o.scale || 1, headK: o.headK || 0, headY: o.headY || 0, x, y, ang, act: {}, fn: o.fn || null, get head() { return H.head || [n.x, S.z(n.x, n.y) + 22 * a.scale, n.y]; } };
@@ -210,14 +273,14 @@ const Film = (() => {
     blade(ang, k) { return ang + RIFLE.BLADE * ease(k); }
     /* at: oyunun atı; fn(h, t, dt) */
     horse(look, x, y, ang, fn) {   // fn: işlev ya da kurgulu sahnede atın anahtarı
-      const h = new Horse(x, y, 'mustang', { look: Object.assign({ mane: '#1a1410', blanket: '#5a4a3a' }, look), owner: 'npc' }); h.ang = ang; h.saddled = true; const S = this, a = { key: fn, x, y, ang, act: {} };
+      const h = new Horse(x, y, 'mustang', { look: Object.assign({ mane: '#1a1410', blanket: '#5a4a3a' }, look), owner: 'npc' }); h.ang = ang; h.saddled = true; if (typeof fn === 'string') h.fk = fn; const S = this, a = { key: fn, x, y, ang, act: {} };
       h.update = function (dt) { if (S.blocked && typeof fn === 'string') { if (!blocked(S, a, this, dt)) return; } const x0 = this.x, y0 = this.y; if (a.b) { put(S, a, a.b, S.u); this.x = a.x; this.y = a.y; this.ang = a.ang; } else if (typeof fn === 'function') fn.call(S, this, S.t, dt); const v = dt > 0 ? Math.hypot(this.x - x0, this.y - y0) / dt : 0; this.spd = v; this.mv = Math.min(1.6, v / 60); this.phase = (this.phase || 0) + dt * (3 + v * 0.1); };
       this.ents.push(h); return h;
     }
     /* sahneye özel ağ (çit, kapı, battaniye...): oyunun 3B parçalarıyla kurulur, film bitince atılır */
     mesh(fn) { this.meshFns = this.meshFns || []; this.meshFns.push(fn); }
     /* çevredeki nesneyi kaldır ya da koy (yalnız film süresince; bitince eski hâline döner) */
-    obj(x, y, o, solid = 0) { const W = G.world, tx = x >> 4, ty = y >> 4, i = ty * WW + tx, o0 = W.obj[i], s0 = W.solid[i]; if (o0 === o) return; W.obj[i] = o; W.solid[i] = solid; this.undo.push(() => { W.obj[i] = o0; W.solid[i] = s0; }); }
+    obj(x, y, o, solid = 0) { const W = G.world, tx = x >> 4, ty = y >> 4, i = ty * WW + tx, o0 = W.obj[i], s0 = W.solid[i]; if (o0 === o) return; W.obj[i] = o; W.solid[i] = solid; this.objs.unshift([i, o, o0]); this.touch.add('o' + (tx & ~15) + ',' + (ty & ~15)); this.undo.push(() => { W.obj[i] = o0; W.solid[i] = s0; }); }
     clear(x, y, r) { const W = G.world; for (let ty = (y - r) >> 4; ty <= (y + r) >> 4; ty++) for (let tx = (x - r) >> 4; tx <= (x + r) >> 4; tx++) { const X = tx * 16 + 8, Y = ty * 16 + 8; if ((X - x) ** 2 + (Y - y) ** 2 <= r * r && W.obj[ty * WW + tx]) this.obj(X, Y, 0, 0); } }
     clearLine(a, b, r) { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / r) + 1; for (let i = 0; i <= n; i++) this.clear(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, r); }
     /* ışık: her karede eklenen nokta ışık (ateş, fener) */
@@ -268,15 +331,33 @@ const Film = (() => {
     SCENES[id].call(S, S, S.o); S.blocked = S.shots.some(c => c.block); plan(S); void S.dur;
     return S;
   }
-  function warm(id, o, ms = 4) {
-    if (cur || !SCENES[id] || !can()) return false;
-    const S = { places: o.places || [{ at: o.at, lod: o.lod }] }; FR().ready();
-    for (const k of stores.keys()) if (!S.places.some(q => keyOf(q) === k)) { drop(S.places.map(keyOf)); break; }
-    return buildAll(S, ms);
+  /* Arka planda hazırlık (bekleme penceresi, bilet gişesi açıkken): sahne bir kez kurulur, dünyada yaptığı geçici değişiklikler hemen
+     geri alınır; her çağrıda ms kadar iş görülür: çekimlerin göreceği parçalar, çimen, oyuncuların ağları. Film başlarken hepsi
+     hazırdır. key: aynı film için başka bir yer seçilince değişir; at: sahne oyuncuyu burada sanır (yolculuğun varışı) */
+  let pre = null, preT = 0, heatT = 0;
+  /* film çizicisinin gölgelendiricileri menüde ya da oyunun başında, arka planda derlenir */
+  function heat() { clearTimeout(heatT); if (cur || !can()) return; try { if (FR().step()) return; } catch (e) { return; } heatT = setTimeout(heat, 90); }
+  const same = (a, b) => a.size === b.size && [...a].every(k => b.has(k));
+  function warm(id, o, ms = 4, key = '', at = null) {
+    if (cur || !SCENES[id] || !can()) return true;
+    clearTimeout(preT); preT = setTimeout(() => { if (!cur) { pre = null; drop(); const N = FR().nature; if (N) N.reset(); } }, 60000);   // kullanılmadıysa bellek boşalır
+    const gl = D3.renderer && D3.renderer.gl, until = performance.now() + ms, P = G.player;
+    if (!pre || pre.id !== id || pre.key !== key || pre.gl !== gl || pre.W !== G.world) {
+      const k = [P.x, P.y, P.ang]; let S; if (at) { P.x = at[0]; P.y = at[1]; }
+      try { S = make(id, o); groups(S); } catch (e) { console.warn(e); return true; } finally { [P.x, P.y, P.ang] = k; }
+      for (const u of S.undo) u(); S.undo = []; pre = { id, key, gl, W: G.world, S, i: 0, e: 0 }; drop(S.places.map(keyOf)); return false;
+    }
+    const S = pre.S, L = S.gs, W = G.world; if (pre.ok) return true; if (!FR().step()) return false;
+    for (const q of S.objs) W.obj[q[0]] = q[1];
+    try {
+      for (; pre.i < L.length; pre.i++) { const g = L[pre.i]; if (S.noCam && (at ? Math.hypot(S.places[g.pi].at[0] - at[0], S.places[g.pi].at[1] - at[1]) < 700 : near2(S.places[g.pi]))) continue; if (!buildGroup(S, g, until, false)) return false; }   // varış yeri filmde kurulur (oyunun sahnesi orada daha yok)
+    } finally { for (const q of S.objs) W.obj[q[0]] = q[2]; }
+    for (; pre.e < S.ents.length; pre.e++) { if (performance.now() > until) return false; try { D3.warmActor(S.ents[pre.e]); } catch (e) {} }
+    return pre.ok = true;
   }
-  function keepState() {
+  function keepState(only) {   // only: durum yalnız saklanır, oyununki boşaltılmaz
     const P = G.player, k = { ents: G.ents, clock: G.clock, weather: G.weather, env: G.envCache, trains: G.trains, camp: G.camp, inB: G.insideB, parts: G.parts.list, smoke: FX.smoke, leaves: FX.leaves, projs: G.projs, lantern: P.lantern, treeFall: G.treeFall, skiff: G.skiff, cine: G.cine, amb: G.amb, extra: D3.extraParts, hit: G.hitStopT, flies: Juice.flies, ghosts: Juice.ghosts };
-    G.ents = []; G.trains = []; G.camp = null; G.insideB = null; G.parts.list = []; FX.smoke = []; FX.leaves = []; G.projs = []; P.lantern = false; G.treeFall = null; G.skiff = null; G.amb = {}; D3.extraParts = null; Juice.flies = []; Juice.ghosts = [];
+    if (!only) { G.ents = []; G.trains = []; G.camp = null; G.insideB = null; G.parts.list = []; FX.smoke = []; FX.leaves = []; G.projs = []; P.lantern = false; G.treeFall = null; G.skiff = null; G.amb = {}; D3.extraParts = null; Juice.flies = []; Juice.ghosts = []; }
     return () => {
       Object.assign(G, { ents: k.ents, clock: k.clock, weather: k.weather, trains: k.trains, camp: k.camp, insideB: k.inB, projs: k.projs, treeFall: k.treeFall, skiff: k.skiff, amb: k.amb, hitStopT: k.hit });
       G.parts.list = k.parts; FX.smoke = k.smoke; FX.leaves = k.leaves; P.lantern = k.lantern; D3.extraParts = k.extra; Juice.flies = k.flies; Juice.ghosts = k.ghosts; if (k.env) G.envCache = k.env;
@@ -286,14 +367,17 @@ const Film = (() => {
   function setHour(h) { G.clock = Math.floor(G.clock / 1440) * 1440 + h * 60; }
 
   function play(id, o = {}) {
+    const T0 = performance.now(), tm = { id, T0, wait: 0, busy: 0, worst: 0, n: 0 }, mark = (k) => { tm[k] = Math.round((performance.now() - T0) * 10) / 10; };   // hazırlığın süreleri (ms, Film.stat; ölçüm ve test)
     if (cur || !SCENES[id] || !can()) return Promise.resolve(false);
+    mark('can');
     // film sırasında dünya geçici olarak değişir (kamp, tekne, canlılar, saat): kayıt şimdi alınır, filmde kaydedilmez.
     // Telefonda film oynarken uygulama kapanırsa oyun filmden hemen öncesinden sürer
     if (G.state === 'play' && G.player) try { G.saveGame(true); } catch (e) { console.warn(e); }
-    let S;
+    let S; mark('save');
     try { S = make(id, o); } catch (e) { console.warn('film sahnesi kurulamadı', id, e); return Promise.resolve(false); }
     // 2B çizimlerde (Klasik, Melez) dünyanın bakış açısı başkadır: film karesi oyunun karesine oturmaz, erirken evler çift görünür.
     // Orada kamera yükselirken görüntü kararır, oyun karanlıktan açılır
+    mark('make'); S.tm = Film.stat = tm; S.mark = mark;
     if (!D3.want3D()) { if (S.exit === 'game') S.exit = 'black'; if (S.enter === 'game') S.enter = 'black'; }
     dom(); if (hand) handEnd(); if (D3.flat) D3.flat(); cur = S; Film.on = true; Film.cur = S; Audio_.cineHush();   // oyunun müziği film hazırlanırken söner
     S.cine0 = G.cine; G.cine = true;
@@ -314,6 +398,7 @@ const Film = (() => {
     S.voT = performance.now(); S.voReady = false;
     Promise.race([Promise.all(S.lines.map(l => Audio_.voPreload(tSex(Tr(l.text)), I18N.lang, l.sex)).concat(S.dg ? texts(S.dg.q).map(x => Audio_.voPreload(x, I18N.lang)) : [])), new Promise(r => setTimeout(r, 4000))]).catch(() => {}).then(() => { S.voReady = true; });
     if (o.test) S.test = o.test;
+    frame(0);   // hazırlığın ilk adımı hemen
     return S.p;
   }
   const talkOf = (S) => { S.talk = Cinema.kit.talk(S.lines.map(l => ({ t: l.t, d: l.d, k: l.who || '~', x: l.x, env: l.env, dir: l.dir })), new Proxy({}, { get: (_, k) => (typeof k === 'string' ? k : undefined) })); };
@@ -373,21 +458,24 @@ const Film = (() => {
     if (S.stretch) S.stretch.call(S);   // sahne çekimlerini satırlara göre uzatabilir
     void S.dur;
   }
-  /* yeni oyunun açılışında oyunun kendi görüntüsü henüz hiç çizilmemiştir. İlk karesi (gölgelendiriciler, ağlar, dokular) film
-     başlamadan, siyah ekranın altında çizilir: film bitince oyun takılmadan açılır */
-  function dry() {
-    if (!G.world || !G.player || !D3.want3D()) return; const st = G.state, P = G.player;
+  /* yeni oyunun açılışında oyunun kendi görüntüsü henüz hiç çizilmemiştir. İlk karesi (gölgelendiriciler, ağlar, dokular) filmin iki
+     bölümü arasındaki karanlıkta çizilir: film bitince oyun takılmadan açılır. O an oyunun durumu yerine konur, sonra filminki döner */
+  function dry(S) {
+    if (!G.world || !G.player || !D3.want3D()) return; const F = FR(), N = F.nature, back = keepState(true), sw = D3.swapStream(S.swap), on = N && N.on; S.restore(); F.on = false; if (N) N.on = false;
+    try { dry0(); } finally { back(); D3.swapStream(sw); F.on = true; if (N) N.on = on; F.resetHistory(); }
+  }
+  function dry0() {
+    const st = G.state, P = G.player;
     try { G.world.setSeason(G.season); D3.state.la = null; D3.state.cam.ok = false; G.cam.x = P.x; G.cam.y = P.y; G.cam.qx = undefined; G.state = 'play'; for (let i = 0; i < 2; i++) G.render(1 / 60); } catch (e) { console.warn(e); } finally { G.state = st; }
   }
   function begin(S) {   // S.gl: film bitince oyunun ışığı (kamera inerken ona yumuşar)
     const F = FR(); S.phase = 'play'; if (S.wait && S.enter === 'game') S.k0 = +getComputedStyle(el.black).opacity || 0; el.black.style.transition = 'none'; try { const c0 = G.clock; if (S.endHour !== undefined) setHour(S.endHour); S.gl = D3.gameLight(G); G.clock = c0; } catch (e) {} S.restore = keepState(); S.pi = 0; S.swap = D3.swapStream(stores.get(keyOf(S.places[0]))); G.ents = S.ents; S.hour0 = null;
-    F.on = true; F.budget = 1e9; F.xl = []; F.extra = []; F.shFix = false; F.inB = S.inB || null; F.resetHistory();
+    F.on = true; F.budget = 1e9; F.pri = null; F.only = true; F.hold = true; F.xl = []; F.extra = []; F.shFix = false; F.inB = S.inB || null; F.resetHistory();
     if (F.nature) { F.nature.on = !!F.q.trees; F.nature.lod = S.lod || [S.at]; }
     weather(S, S.wx); setHour(S.hour);
     if (S.meshFns) { D3.extraParts = []; const gl = D3.renderer.gl; for (const fn of S.meshFns) { const m = new D3.Mesh(4096); fn.call(S, m, D3); D3.extraParts.push({ mesh: new D3.GPUMesh(gl, m, gl.TRIANGLES) }); } S.props = D3.extraParts; }
     schedule(S); S.total = S.dur; S.t = 0; S.u = 0; S.si = -1; S.fps = []; S.cueI = 0; S.cues.sort((a, b) => a.at - b.at);
     Audio_.cineStart(S.amb, S.music || { start: 0 });
-    for (const e of S.ents) try { D3.warmActor(e); } catch (x) { console.warn(x); }
     if (S.start) S.start.call(S);
     for (const e of G.ents) e.update(0);
   }
@@ -412,8 +500,7 @@ const Film = (() => {
     if (h > 0) { const t = S.t, d = V.len(V.sub(F.at, F.eye)) * 0.0035 * h, n = (a, b) => Math.sin(t * a + b) * 0.6 + Math.sin(t * a * 2.17 + b * 1.7) * 0.4; F.at[0] += n(0.83, 1) * d; F.at[1] += n(1.07, 4) * d * 0.8; F.at[2] += n(0.71, 2) * d; F.eye[0] += n(0.53, 7) * 0.10 * h; F.eye[1] += n(0.61, 3) * 0.10 * h; }
     const ov = c.over || 0; if (ov < 1) F.eye[1] = Math.max(F.eye[1], S.z(F.eye[0], F.eye[2]) + (c.low === undefined ? 4 : c.low));
     // kaliteye göre kapatılan geçişler kendiliğinden atlanır; sahne ortası kameranın önünde
-    const f = V.norm(V.sub(F.at, F.eye)), rd = Math.min(S.radius || 1e9, F.q.radius), w = c.center || [F.eye[0] + f[0] * rd * 0.35, F.eye[2] + f[2] * rd * 0.35].map((v, i) => v + (F.at[i * 2] - v) * ov);
-    F.radius = rd; F.center = [S.at[0] + cl(w[0] - S.at[0], -rd * 0.2, rd * 0.2), S.at[1] + cl(w[1] - S.at[1], -rd * 0.2, rd * 0.2)];
+    const f = V.norm(V.sub(F.at, F.eye)); F.radius = Math.min(S.radius || 1e9, F.q.radius); F.center = middle(S, c, S.at);
     F.xl = []; for (const fn of S.extra) fn();
     // gölge kutusu: yakında kameranın önü, yükselen kamerada bakılan yer
     if (ov > 0) { const h = V.norm([f[0], 0, f[2]]), d = F.shR * 0.78; F.shC = [0, 2].map(i => Math.round((F.eye[i] + h[i] * d + (F.at[i] - F.eye[i] - h[i] * d) * ov) / 16) * 16); F.shFix = true; }
@@ -422,7 +509,8 @@ const Film = (() => {
   }
   function draw(S, dt) {
     const F = FR(), c = S.shots[S.si], u = cl((S.t - c.t0) / c.d), cam = () => applyCam(S, c.cam.call(S, S.t - c.t0, u, S), dt);
-    cam(); F.late = cam;   // yüzü izleyen kamera, oyuncular bu karede yerlerini aldıktan sonra bir kez daha kurulur: kesmede kayma olmaz
+    feed(S); cam(); const all = S.cut || F.sync; F.budget = all ? 1e9 : F.tier === 0 ? 6 : 9; F.hold = !all; F.quick = F.sync ? 0 : FAR * 0.8; F.pri = seen([F], F.sync ? 1e9 : 300); S.cut = false;   // kesmenin ilk karesinde eksik kalmaz; çekim sürerken görüşe giren parça karenin bir bölümünde kurulur
+    F.late = cam;   // yüzü izleyen kamera, oyuncular bu karede yerlerini aldıktan sonra bir kez daha kurulur: kesmede kayma olmaz
     try { D3.filmDraw(G, dt); } finally { F.late = null; }
     el.ax.drawImage(D3.renderer.cv, 0, 0);
   }
@@ -438,7 +526,8 @@ const Film = (() => {
     if (!first && c.cut === 'cross') { el.b.width = el.a.width; el.b.height = el.a.height; el.bx.drawImage(el.a, 0, 0); S.cross = { t: 0, d: c.crossD || 1.2 }; el.b.style.opacity = 1; }
     if (c.res) fit(S);
     let pi = S.pi; for (let j = i; j >= 0; j--) if (S.shots[j].place !== undefined) { pi = S.shots[j].place; break; }
-    if (pi !== S.pi) { S.pi = pi; D3.swapStream(stores.get(keyOf(S.places[S.pi]))); if (F.nature) F.nature.lod = S.lod || [S.at]; }
+    if (pi !== S.pi) { S.pi = pi; if (!stores.has(keyOf(S.places[pi]))) store(S.places[pi], { budget: 0.1, pri: seen([], 0), only: true }, S); D3.swapStream(stores.get(keyOf(S.places[S.pi]))); if (F.nature) F.nature.lod = S.lod || [S.at]; }
+    D3.commitUps(); S.cut = !first;   // arka planda kurulan ayrıntılı ağaçlar kesmede yerine geçer
     F.resetHistory(); F.again = true;
     if (c.hour !== undefined) setHour(c.hour); if (c.wx) weather(S, c.wx);
     S.u = S.t - c.t0; if (c.enter) { c.enter.call(S, S); for (const e of G.ents) e.update(0); }
@@ -450,16 +539,18 @@ const Film = (() => {
     if (D3.state.lost) { if (!document.hidden) { S.failed = true; end(S); } return; }   // ekran kartı bağlantısı koptu (telefon arka plandan döndü): film biter, oyun 3B'yi yeniden kurup sürer
     try {
       if (S.phase === 'prep') {
-        const ms = S.enter === 'black' || S.wait ? 60 : 24, ok = buildAll(S, ms) && primeAll(S, ms), rdy = F.ready();
-        if ((ok && rdy && S.voReady && S.real > (S.enter === 'game' ? 0.7 : S.dim ? 0.6 : 0.2)) || S.real > 14) { buildAll(S, 1e9); F.compile(); if (G.state !== 'play') dry(); begin(S); } else return;
+        const f0 = performance.now(), g = groups(S)[0], ok = (!g || buildGroup(S, g, f0 + 50, true)) && buildCast(S, f0 + 50, true), rdy = F.ready();
+        if (ok && !S.tm.scene) S.mark('scene'); if (rdy && !S.tm.shader) S.mark('shader'); if (S.voReady && !S.tm.voice) S.mark('voice');
+        const w = performance.now() - f0; S.tm.n++; S.tm.busy += w; S.tm.worst = Math.max(S.tm.worst, w);
+        if ((ok && rdy && S.voReady && S.real > (S.dim ? 0.5 : 0.04) && (!S.dim || S.real > 1.4 || +getComputedStyle(el.black).opacity > 0.97)) || S.real > 14) { clearTimeout(preT); pre = null; F.compile(); S.raw = G.state !== 'play'; S.mark('wait'); begin(S); S.mark('begin'); } else return;
       }
       if (S.phase === 'play') {
         if (S.test) { S.test(S); return; }
-        skipTick(S, dt); S.t += dt; flow(S); askUI(S);
+        S.dt = dt; skipTick(S, dt); S.t += dt; flow(S); askUI(S);
         if (S.t >= S.total && !S.leaving) leave(S, false);
         if (S.phase !== 'play') return;
         const i = shotAt(S, Math.min(S.t, S.total - 1e-3)); if (i !== S.si) enterShot(S, i);
-        sound(S); step(S, dt); draw(S, dt); overlay(S, dt); measure(S, dt);
+        sound(S); step(S, dt); draw(S, dt); if (!S.tm.first) S.mark('first'); overlay(S, dt); measure(S, dt);
       }
     } catch (e) { console.error('film', e); if (!S.failed) { S.failed = true; end(S); } }
   }
@@ -579,5 +670,5 @@ const Film = (() => {
   }
   return { on: false, off: false, cur: null, handTick, get handing() { return !!hand; },
     /* devir sürüyor mu (görüntü daha oyuna kalkmadı) ve bitince çözülen söz */
-    get hand() { return hand && !hand.seen ? hand : null; }, settled: () => (hand && !hand.seen ? hand.p : Promise.resolve()), add: (id, fn) => { SCENES[id] = fn; }, has: (id) => !!SCENES[id], can, play, warm, frame, drop, make, ease, V, PXM, get el() { return el; }, seek, _b: build, _end: end };
+    get hand() { return hand && !hand.seen ? hand : null; }, settled: () => (hand && !hand.seen ? hand.p : Promise.resolve()), add: (id, fn) => { SCENES[id] = fn; }, has: (id) => !!SCENES[id], can, play, warm, heat, frame, drop, make, ease, V, PXM, get el() { return el; }, seek, _end: end };
 })();

@@ -1413,7 +1413,7 @@ class World {
   /* Harita resminin bir parçasını yeniden çiz (karo dikdörtgeni); yakın harita parçaları da yenilenir */
   mapPatch(tx0, ty0, tw, th) {
     if (this._mapD) for (let ty = Math.floor(ty0 / MAPT); ty * MAPT < ty0 + th; ty++) for (let tx = Math.floor(tx0 / MAPT); tx * MAPT < tx0 + tw; tx++) for (const k of [ty * 64 + tx, ty * 64 + tx + 4096]) { this._mapD.tiles.delete(k); this._mapD.jobs.delete(k); }
-    if (!this.mapCanvas || tw <= 0 || th <= 0) return;
+    if (!this.mapCanvas || tw <= 0 || th <= 0 || this._mapHold) return;   // _mapHold: ardından bütün resim yenilenecek
     const ax = Math.max(0, tx0 & ~1), ay = Math.max(0, ty0 & ~1), bx = Math.min(WW, (tx0 + tw + 1) & ~1), by = Math.min(WH, (ty0 + th + 1) & ~1); if (bx <= ax || by <= ay) return;   // yarım boy resim için çift karolar
     const job = this.mapJob(ax, ay, bx - ax, by - ay);
     let r; do r = job.next(); while (!r.done);
@@ -1937,18 +1937,22 @@ class World {
 
 
   /* ---- Kaba maliyet ızgarası (A*) ---- */
-  buildCost() {
+  buildCost() { for (const s of this.costSteps()) void s; }
+  *costSteps() {
     const C = new Float32Array(CW * CHH), tile = this.tile, F = this.flags;
     const TC = [30, 9, 2.2, 2.4, 2, 2, 3, 4, 4, 5, 70, 4, 0.6, 1.5, 3, 1, 3, 70, 70, 1, 12];
-    for (let cy = 0; cy < CHH; cy++) for (let cx = 0; cx < CW; cx++) {
-      let c = 0, mx = 0;
-      for (let y = 0; y < CG; y++) for (let x = 0, i = (cy * CG + y) * WW + cx * CG; x < CG; x++, i++) {
-        const v = TC[tile[i]];
-        c += v; if (v > mx) mx = v;
-        if (F[i] & 8) mx = 1e6;
+    const row = (cy) => {
+      for (let cx = 0; cx < CW; cx++) {
+        let c = 0, mx = 0;
+        for (let y = 0; y < CG; y++) for (let x = 0, i = (cy * CG + y) * WW + cx * CG; x < CG; x++, i++) {
+          const v = TC[tile[i]];
+          c += v; if (v > mx) mx = v;
+          if (F[i] & 8) mx = 1e6;
+        }
+        C[cy * CW + cx] = Math.max(c / 16, mx * 0.6);
       }
-      C[cy * CW + cx] = Math.max(c / 16, mx * 0.6);
-    }
+    };
+    for (let cy = 0; cy < CHH; cy++) { row(cy); if (cy % 48 === 47) yield; }
     for (const t of this.towns) {
       for (let y = t.y; y < t.y + t.h; y++) for (let x = t.x; x < t.x + t.w; x++) {
         const c = ((y / CG) | 0) * CW + ((x / CG) | 0);
@@ -2873,14 +2877,16 @@ class World {
     if (TINFO[tile].solid) return 1;
     return SOLID_O[obj] ? (TRUNK_O[obj] ? 5 : 1) : 0;
   }
-  computeSolid() {
+  computeSolid() { for (const s of this.solidSteps()) void s; }
+  *solidSteps() {
     if (this._heights) this._heights = null;
     this.pathVer++;
     // baseSolid ile aynı sonuç; 9,4 milyon karoda işlev çağrısı yerine (zemin, nesne) tablosu: telefonda ~1,3 sn yerine ~0,1 sn
     const N = WW * WH, S = this.solid, tile = this.tile, obj = this.obj, F = this.flags, L = new Uint8Array(TINFO.length << 8), big = [], BIG = new Uint8Array(256);
     for (let t = 0; t < TINFO.length; t++) for (let o = 0; o < 256; o++) L[t << 8 | o] = t === T.DEEP ? (SOLID_O[o] ? 1 : 2) : isCliffT(t) && !SOLID_O[o] ? 4 : TINFO[t].solid ? 1 : SOLID_O[o] ? (TRUNK_O[o] ? 5 : 1) : 0;
     for (const o of [O.SEQUOIA, O.WINDMILL, O.REFINERY, O.REFWRECK, O.WTOWER, O.SHIP, O.ARCH, O.WAGON]) BIG[o] = 1;
-    for (let i = 0; i < N; i++) { const o = obj[i]; S[i] = F[i] & 8 ? 1 : L[tile[i] << 8 | o]; if (BIG[o]) big.push(i); }
+    const part = (a, b) => { for (let i = a; i < b; i++) { const o = obj[i]; S[i] = F[i] & 8 ? 1 : L[tile[i] << 8 | o]; if (BIG[o]) big.push(i); } };
+    for (let a = 0; a < N; a += 1 << 20) { part(a, Math.min(N, a + (1 << 20))); yield; }
     if (this._deck) for (const i of this._deck.keys()) S[i] = 0;
     if (this._guards) for (const i of this._guards) S[i] = 1;
     // sekoya ve kemer daha büyük
@@ -2891,7 +2897,7 @@ class World {
       if (o === O.ARCH) { this.solid[i - 3] = this.solid[i + 3] = this.solid[i - 2] = this.solid[i + 2] = 1; this.solid[i] = 0; }
       if (o === O.WAGON) { this.solid[i + 1] = 1; }
     }
-    for (const b of this.buildings) if (b.enter) this.buildingSolid(b);
+    let n = 0; for (const b of this.buildings) if (b.enter) { this.buildingSolid(b); if (++n % 60 === 0) yield; }
   }
   buildingSolid(b) {
     if(b.facing)return Facade.solid(this,b);
@@ -2994,7 +3000,8 @@ class World {
      mapK: karo başına piksel. Telefonda yarım: 37 MB yerine 9 MB; yakından bakınca zaten mapTile parçaları çizilir.
      Bölgeler tuvale yalnız putImageData ile, kendi yerlerine yazılır: ortak bir ara tuval kullanılmaz. Safari aynı ara tuvale art
      arda konan resimleri karıştırıp son bölgeyi hepsinin yerine basıyordu (uzaklaşınca Harlow'un yerinde komşu arazi görünüyordu) */
-  buildMapImage(async) {
+  buildMapImage(async) { for (const s of this.mapSteps(async)) void s; }
+  *mapSteps(async) {
     this._mapD = null;   // yakın parçalar yeni duruma (mevsim, yeni yapı) göre yeniden çizilir
     if (!async) {
       const job = this.mapRegion(0, 0, WW, WH, 1); let r; do r = job.next(); while (!r.done);
@@ -3002,22 +3009,24 @@ class World {
     }
     const first = !this.mapCanvas;
     if (first) { this.mapK = G.isMobile() ? 0.5 : 1; this.mapCanvas = makeCanvas(WW * this.mapK, WH * this.mapK); }
-    if (first || (this._mapQ && this._mapQ.fresh)) this.mapDraft();
+    if (first || (this._mapQ && this._mapQ.fresh)) yield* this.draftSteps();
     const left = new Set(); for (let y = 0; y * MAPT < WH; y++) for (let x = 0; x * MAPT < WW; x++) left.add(y * 64 + x);
     this._mapQ = { left, gen: null, k: 0, fresh: first || !!(this._mapQ && this._mapQ.fresh) };
   }
   /* Kaba taslak: dört karoda bir örnek, yumuşatılarak büyütülür. Renkler asıl resmin ortalamasıdır (orman noktaları, eş yükselti
      çizgileri): asıl resim gelince yalnız ayrıntı eklenir, renk değişmez */
-  mapDraft() {
+  mapDraft() { for (const s of this.draftSteps()) void s; }
+  *draftSteps() {
     const S = 4, w = WW / S, h = WH / S, img = new ImageData(w, h), d = img.data, MC = World.MAPC || (World.MAPC = TINFO.map(t => hexToRgb(t.map))), E = this.elev;
-    for (let y = 0, q = 0; y < h; y++) for (let x = 0; x < w; x++, q += 4) {
+    const row = (y) => { for (let x = 0, q = y * w * 4; x < w; x++, q += 4) {
       const i = (y * S + 2) * WW + x * S + 2, t = this.surfaceTile(i), c = MC[t], road = t === T.TOWN || t === T.ROAD || t === T.BRIDGE || t === T.PLANK || isStoneT(t);
       let r = road ? 196 : c[0], g = road ? 172 : c[1], b = road ? 132 : c[2]; const wt = isWaterT(t); if (wt) { r -= 26; g -= 14; b -= 5; }
       else if (t === T.FOREST || t === T.SWAMP) { r -= 15; g -= 12; b -= 13; }
       const dx = E[i + 1] - E[i - 1], dy = E[i + WW] - E[i - WW], sh = wt ? 0 : clamp(-(dx + dy) * 2.2, -46, 30) - Math.min(14, (Math.abs(dx) + Math.abs(dy)) * 2);
       if (this.season === 3 && SNOWABLE[t] && this.snowAmt(i, 0) > 0.25) { r = 238; g = 236; b = 230; }
       d[q] = (r + sh) * 0.94 + 18; d[q + 1] = (g + sh) * 0.92 + 12; d[q + 2] = (b + sh * 0.8) * 0.86 + 4; d[q + 3] = 255;
-    }
+    } };
+    for (let y = 0; y < h; y++) { row(y); if (y % 96 === 95) yield; }
     const c = makeCanvas(w, h), m = this.mapCanvas, x = m.getContext('2d'); c.getContext('2d').putImageData(img, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(c, 0, 0, m.width, m.height);
     x.getImageData(0, 0, 1, 1);   // taslak hemen çizilsin: Safari bekleyen çizimi sonra gelen bölgelerin üstüne basmasın
   }

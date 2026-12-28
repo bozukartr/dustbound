@@ -10,7 +10,7 @@
   const TR = D3.film;
   const { P3, C, MAT, F, V3, M4, noise3, RNG } = D3, TAU2 = Math.PI * 2, base = { oak: P3.oak, pine: P3.pine, bush: P3.bush, rock: P3.rock, tuft: P3.tuft };
   const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], nrm = V3.norm;
-  const N = TR.nature = { on: false, lod: null, near: 340, mid: 800, far: 1600 };
+  const N = TR.nature = { on: false, seen: false, lod: null, near: 340, mid: 800, far: 1600 };
   const lodAt = (x, z) => { let d = 1e9; for (const p of N.lod || [[TR.eye[0], TR.eye[2]]]) d = Math.min(d, Math.hypot(p[0] - x, p[1] - z)); return d < N.near ? 2 : d < N.mid ? 1 : d < N.far ? 0 : -1; };
   /* yaprak kümesi: elipsoidin yüzeyine dağılmış küçük eşkenar yapraklar; yüzey yönü taçtan dışa (yumuşak ışık) */
   function leaves(m, cx, cy, cz, rx, ry, rz, cols, rng, lod, o = {}) {
@@ -30,7 +30,7 @@
     const L = V3.len(V3.sub(b, a)), j = () => (rng() - 0.5) * L * bow * 2; let p = a, r = r1; for (let i = 1; i <= 3; i++) { const k = i / 3, q = i === 3 ? b : [a[0] + (b[0] - a[0]) * k + j(), a[1] + (b[1] - a[1]) * k + j() * 0.6 + Math.sin(k * 3.14) * L * bow * 0.6, a[2] + (b[2] - a[2]) * k + j()], r3 = r1 + (r2 - r1) * k; m.tube(p, q, r, r3, col, { seg, caps: false }); p = q; r = r3; }
   };
   P3.oak = (m, x, y, z, s, rng, pal, form = 'oak') => {
-    const lod = N.on ? lodAt(x, z) : -1; if (lod < 0) return base.oak(m, x, y, z, s, rng, pal, form);
+    N.seen = true; const lod = N.on ? lodAt(x, z) : -1; if (lod < 0) return base.oak(m, x, y, z, s, rng, pal, form);
     const birch = form === 'birch', slender = birch || form === 'poplar', fruit = form === 'apple', tr = C(birch ? '#cfc8b4' : slender ? '#7a6c52' : '#54412f');
     const h = 39 * s, w = (slender ? 0.57 : fruit ? 0.82 : 1.15) * (0.82 + 0.24 * s), r = (slender ? 1.14 : 1.65) * (0.69 + 0.36 * s), bend = (rng() - 0.5) * w * 5, cols = (pal || [C('#314d22'), C('#3f6129'), C('#557a35')]).map(c => mix3(c, [c[1] * 0.92, c[1] * 0.95, c[1] * 0.45], 0.25));
     m.set({ mat: MAT.SOLID, wind: 0, flags: 0, bone: 0 }); const seg = lod === 2 ? 10 : 6, bark = (p) => mul(tr, 0.78 + 0.42 * noise3(p[0] * 1.7, p[1] * 0.45, p[2] * 1.7)), top = [x + bend, y + h * 0.66, z], q1 = [x + bend * 0.2 + (rng() - 0.5) * 2 * w, y + h * 0.3, z + (rng() - 0.5) * 2 * w];
@@ -46,7 +46,7 @@
   };
   /* iğne yapraklı: katman katman sarkan dallar; her dal iki yanı iğneli bir tüy */
   P3.pine = (m, x, y, z, s, rng, snowy, form = 'pine') => {
-    const lod = N.on ? lodAt(x, z) : -1; if (lod < 0 || form === 'cypress') return base.pine(m, x, y, z, s, rng, snowy, form);
+    N.seen = true; const lod = N.on ? lodAt(x, z) : -1; if (lod < 0 || form === 'cypress') return base.pine(m, x, y, z, s, rng, snowy, form);
     const giant = form === 'sequoia', fir = form === 'fir', h = 46 * s, r = giant ? 5.4 : 1.3 + 0.4 * s, bs = giant ? 0.42 : fir ? 0.10 : 0.20 + rng() * 0.14, width = (giant ? 19 : fir ? 14 : 12.5) * (0.79 + 0.14 * s), tr = C(giant ? '#80442c' : '#4e3a2a');
     const bark = (p) => mul(tr, 0.72 + 0.5 * noise3(p[0] * 1.5, p[1] * 0.3, p[2] * 1.5)); m.set({ mat: MAT.SOLID, wind: 0, flags: 0, bone: 0 }); const seg = lod === 2 ? (giant ? 16 : 9) : 6;
     m.tube([x, y - 2, z], [x, y + 2.5, z], r * 1.6, r * 1.08, bark, { seg, caps: false }); m.tube([x, y + 2.5, z], [x + (rng() - 0.5) * r, y + h * 0.5, z], r * 1.08, r * 0.62, bark, { seg, caps: false }); m.tube([x, y + h * 0.5, z], [x, y + h * 0.99, z], r * 0.62, r * 0.05, bark, { seg: Math.min(seg, 6), caps: false });
@@ -70,27 +70,27 @@
     m.set({ wind: 0, flags: 0 });
   };
   P3.bush = (m, x, y, z, s, rng, cols) => {
-    const lod = N.on ? lodAt(x, z) : -1; if (lod < 0) return base.bush(m, x, y, z, s, rng, cols);
+    N.seen = true; const lod = N.on ? lodAt(x, z) : -1; if (lod < 0) return base.bush(m, x, y, z, s, rng, cols);
     cols = (cols || (rng() > 0.5 ? [C('#3a5a26'), C('#4a6e30'), C('#5e8440')] : [C('#40562a'), C('#506a34'), C('#688246')])).map(c => mix3(c, [c[1] * 0.95, c[1] * 0.93, c[1] * 0.5], 0.3)); const n = 4 + Math.floor(rng() * 3), B = [];
     for (let i = 0; i < n; i++) { const a = rng() * 6.28, r = rng() * 4.4 * s, rr = (2.9 + rng() * 2.4) * s; B.push([x + Math.cos(a) * r, y + rr * 0.72, z + Math.sin(a) * r, rr, rr * 0.85]); }
     m.set({ mat: MAT.SOLID, wind: 0, flags: F.NOSHADOW, bone: 0 }); if (lod) for (const b of B) limb(m, [x + (b[0] - x) * 0.2, y - 0.4, z + (b[2] - z) * 0.2], [b[0], b[1] + b[4] * 0.5, b[2]], 0.34, 0.1, C('#4c3c2c'), rng, 3, 0.12);
     const w = { mat: MAT.FOLIAGE, wind: 0.5, windBase: y, windH: 10 * s, flags: F.TWOSIDED, bone: 0 }; for (const b of B) { m.set(w); m.ell(b[0], b[1], b[2], b[3] * 0.62, b[4] * 0.62, b[3] * 0.62, mul(cols[0], 0.5), { nu: 7, nv: 4, amp: 0.18, seed: b[0], ymin: -0.6 }); leaves(m, b[0], b[1], b[2], b[3], b[4], b[3], cols, rng, lod, { others: B, me: b, size: 0.72, dens: 1.7, wide: 0.42 }); } m.set({ wind: 0, flags: 0 });
   };
   P3.rock = (m, x, y, z, r, rng, col) => {
-    if (!N.on) return base.rock(m, x, y, z, r, rng, col);
+    N.seen = true; if (!N.on) return base.rock(m, x, y, z, r, rng, col);
     const c1 = C(col || '#77706a'), c2 = mix3(c1, [0.66, 0.62, 0.55], 0.35), sd = rng() * 60, big = r > 3, nu = big ? 22 : 9, nv = big ? 14 : 6, rz = r * (0.8 + rng() * 0.3), cut = Array.from({ length: 9 }, () => { const u = rng() * 1.7 - 0.7, a = rng() * 6.28, q = Math.sqrt(Math.max(0, 1 - u * u)); return [Math.cos(a) * q, u, Math.sin(a) * q, 0.68 + rng() * 0.26]; });
     m.set({ mat: MAT.STONE, wind: 0, flags: 0, bone: 0 });
     const P = (u, v) => { const th = u * TAU2, yy = -0.55 + 1.55 * v, sv = Math.sqrt(Math.max(0, 1 - Math.min(1, yy * yy))), d = [Math.cos(th) * sv, yy, Math.sin(th) * sv]; let q = 1 + (noise3(d[0] * 1.6 + sd, d[1] * 1.6, d[2] * 1.6 - sd) - 0.5) * 0.36; for (const c of cut) { const k = d[0] * c[0] + d[1] * c[1] + d[2] * c[2]; if (k * q > c[3]) q = c[3] / k; } q += (noise3(d[0] * 5.1 + sd, d[1] * 5.1, d[2] * 5.1) - 0.5) * 0.07; return [x + d[0] * r * q, y + r * 0.2 + d[1] * r * 0.78 * q, z + d[2] * rz * q]; };
     m.surf(nu, nv, P, (p, n) => mul(mix3(c1, c2, Math.max(0, Math.min(1, n[1] * 0.9 + (noise3(p[0] * 0.4, p[1] * 0.4, p[2] * 0.4) - 0.5)))), 0.80 + 0.34 * noise3(p[0] * 1.3, p[1] * 1.3, p[2] * 1.3)), [x, y + r * 0.2, z]);
   };
   P3.tuft = (m, x, y, z, rng, cols, hgt = 3.2) => {
-    if (!N.on) return base.tuft(m, x, y, z, rng, cols, hgt); const lod = lodAt(x, z); if (lod < 1) return base.tuft(m, x, y, z, rng, cols, hgt);
+    N.seen = true; if (!N.on) return base.tuft(m, x, y, z, rng, cols, hgt); const lod = lodAt(x, z); if (lod < 1) return base.tuft(m, x, y, z, rng, cols, hgt);
     m.set({ mat: 60, wind: 0, flags: F.TWOSIDED | F.NOSHADOW, bone: 0 }); const n = (lod === 2 ? 34 : 14) * (hgt > 5 ? 1.2 : 1);
     for (let i = 0; i < n; i++) blade(m, x + (rng() - 0.5) * 7 * Math.sqrt(rng()), y - 0.2, z + (rng() - 0.5) * 7 * Math.sqrt(rng()), hgt * (0.7 + rng() * 0.8), 0.22 + rng() * 0.16, rng, mul(cols[Math.floor(rng() * cols.length)], 0.8 + rng() * 0.35), 1);
     m.set({ wind: 0, flags: 0 });
   };
   /* kaktüs: oyunun silindiri yerine oluklu, kubbeli gövde ve kıvrılan kollar */
-  const MP = D3.Mesh.prototype, cyl0 = MP.cyl, tube0 = MP.tube; const cact = (m, c) => N.on && m.st.mat === MAT.FOLIAGE && !Array.isArray(c[0]) && typeof c !== 'function' && c[1] > c[0] && c[1] < 0.5 && !m.st.wind && !m.st.flags;
+  const MP = D3.Mesh.prototype, cyl0 = MP.cyl, tube0 = MP.tube; const cact = (m, c) => m.st.mat === MAT.FOLIAGE && !m.st.wind && !m.st.flags && !Array.isArray(c[0]) && typeof c !== 'function' && c[1] > c[0] && c[1] < 0.5 && ((N.seen = true), N.on);
   const rib = (m, path, r, c) => { const nu = 26, nv = path.length + 5, L = path.length - 1, at = (v) => { const k = Math.min(1, v / 0.86) * L, i = Math.min(L - 1, Math.floor(k)), f = k - i; return path[i].map((q, j) => q + (path[i + 1][j] - q) * f); }, dome = (v) => v < 0.86 ? 1 : Math.sqrt(Math.max(0, 1 - ((v - 0.86) / 0.14) ** 2)); m.surf(nu, nv * 2, (u, v) => { const p = at(v), q = at(Math.min(1, v + 0.03)), ax = nrm([q[0] - p[0] || 0, q[1] - p[1] || 1e-3, q[2] - p[2] || 0]), e1 = nrm(V3.cross(ax, [0.02, 0.01, 1])), e2 = V3.cross(ax, e1), a = u * TAU2, R = r * dome(v) * (0.90 + 0.13 * Math.cos(a * 9)) * (0.94 + 0.12 * Math.sin(v * 7 + p[0])), up = v > 0.86 ? (v - 0.86) / 0.14 * r * 0.9 : 0; return [p[0] + (e1[0] * Math.cos(a) + e2[0] * Math.sin(a)) * R + ax[0] * up, p[1] + (e1[1] * Math.cos(a) + e2[1] * Math.sin(a)) * R + ax[1] * up, p[2] + (e1[2] * Math.cos(a) + e2[2] * Math.sin(a)) * R + ax[2] * up]; }, (p, n) => mul(mix3(c, [0.42, 0.46, 0.27], 0.45), 0.72 + 0.4 * noise3(p[0] * 0.8, p[1] * 0.5, p[2] * 0.8)), [path[0][0], path[0][1] - 1, path[0][2]]); };
   MP.cyl = function (x, y, z, r, h, c, o) { if (cact(this, c) && r > 2 && r < 3) { rib(this, [[x, y - 1, z], [x + 0.2, y + h * 0.5, z], [x, y + h, z]], r * 0.95, c); return; } return cyl0.call(this, x, y, z, r, h, c, o); };
   MP.tube = function (a, b, r1, r2, c, o) { if (cact(this, c) && r1 > 1 && r1 < 2.4 && Math.abs(r1 - r2) < 0.6) { rib(this, [a, V3.lerp(a, b, 0.5), b], r1 * 0.95, c); return; } return tube0.call(this, a, b, r1, r2, c, o); };
@@ -145,23 +145,28 @@
   const cellAt = (cx, cz) => { const key = cx * 10007 + cz; let c = cells.get(key); if (!c) cells.set(key, c = build(cx, cz)); return c; };
   /* bu görüntüde gerekecek hücreleri film başlamadan kur (js/film.js, her çekimin birkaç anı için çağırır): çimen eskiden
      sahne oynarken kuruluyordu ve kesmelerde kare 300 ms'yi aşıyordu. until: bu karede sürenin bittiği an; hepsi hazırsa doğru */
-  N.prime = (pal, until) => {
+  N.prime = (pal, until, far = 1e9) => {
     if (TR.look.grass === 0) return true; N.pal = pal || N.pal;
     const e = TR.eye, R = Math.min(Rm, TR.q.grass, TR.look.grassR || Rm), z = Math.min(3.2, Math.max(1, 34 / TR.fov)), Rv = Math.min(R * z, 2200), L = [];
     for (let cz = Math.floor((e[2] - Rv) / CS); cz <= (e[2] + Rv) / CS; cz++) for (let cx = Math.floor((e[0] - Rv) / CS); cx <= (e[0] + Rv) / CS; cx++) {
-      const D = Math.hypot(cx * CS + 32 - e[0], cz * CS + 32 - e[2]) - 46; if (D <= Rv && !cells.has(cx * 10007 + cz) && vis(cx * CS, cz * CS)) L.push([D, cx, cz]);
+      const D = Math.hypot(cx * CS + 32 - e[0], cz * CS + 32 - e[2]) - 46; if (D <= Math.min(Rv, far) && !cells.has(cx * 10007 + cz) && vis(cx * CS, cz * CS)) L.push([D, cx, cz]);
     }
-    L.sort((a, b) => a[0] - b[0]); for (const [, cx, cz] of L) { if (performance.now() > until) return false; cellAt(cx, cz).used = tick; } return true;
+    L.sort((a, b) => a[0] - b[0]); for (const [, cx, cz] of L) { if (performance.now() > until) return false; cellAt(cx, cz).used = 1e12; } return true;   // çekimine dek atılmaz
   };
   /* bu karede çizilecek hücreler. Önceden kurulmamış hücre kalan süreye sığarsa kurulur, yoksa sonraki kareye kalır */
   N.parts = () => {
     if (!TR.on || TR.look.grass === 0) return []; const out = [], e = TR.eye, R = Math.min(Rm, TR.q.grass, TR.look.grassR || Rm), zoom = Math.max(1, 34 / TR.fov); tick++; N.zoom = Math.min(3.2, zoom);
-    const Rv = Math.min(R * N.zoom, 2200), c0 = Math.floor((e[0] - Rv) / CS), c1 = Math.floor((e[0] + Rv) / CS), d0 = Math.floor((e[2] - Rv) / CS), d1 = Math.floor((e[2] + Rv) / CS), until = TR.sync ? Infinity : performance.now() + (TR.tier === 0 ? 4 : 9); let made = 0;
+    const Rv = Math.min(R * N.zoom, 2200), c0 = Math.floor((e[0] - Rv) / CS), c1 = Math.floor((e[0] + Rv) / CS), d0 = Math.floor((e[2] - Rv) / CS), d1 = Math.floor((e[2] + Rv) / CS), until = TR.sync ? Infinity : performance.now() + (TR.tier === 0 ? 4 : 9), miss = []; let made = 0;
+    const add = (c, D) => {
+      c.used = tick; if (!c.g) return;
+      const dn = Math.max(0, D) / N.zoom; let lo = 0, hi = c.n; while (lo < hi) { const q = (lo + hi) >> 1; if (c.Rs[q] > dn) lo = q + 1; else hi = q; } c.part.mesh.c = c.S + lo * 9; if (c.part.mesh.c) out.push(c.part);
+    };
     for (let cz = d0; cz <= d1; cz++) for (let cx = c0; cx <= c1; cx++) {
       const X = cx * CS + 32, Z = cz * CS + 32, dx = X - e[0], dz = Z - e[2], D = Math.hypot(dx, dz) - 46; if (D > Rv) continue;
-      if (!vis(cx * CS, cz * CS)) continue; let c = cells.get(cx * 10007 + cz); if (!c) { if (made && performance.now() > until) continue; c = cellAt(cx, cz); made++; } c.used = tick; if (!c.g) continue;
-      const dn = Math.max(0, D) / N.zoom; let lo = 0, hi = c.n; while (lo < hi) { const q = (lo + hi) >> 1; if (c.Rs[q] > dn) lo = q + 1; else hi = q; } c.part.mesh.c = c.S + lo * 9; if (c.part.mesh.c) out.push(c.part);
+      if (!vis(cx * CS, cz * CS)) continue; const c = cells.get(cx * 10007 + cz); if (c) add(c, D); else miss.push([D, cx, cz]);
     }
+    // eksik hücreler yakından uzağa; kameranın dibindekiler (karede en çok dört) süreye bakmaz
+    miss.sort((a, b) => a[0] - b[0]); for (const [D, cx, cz] of miss) { if (made && performance.now() > until && !(D < 150 && made < 4)) break; add(cellAt(cx, cz), D); made++; }
     if (cells.size > 900) for (const [k, c] of cells) if (tick - c.used > 40) { if (c.g) c.g.dispose(); cells.delete(k); }
     N.made = made; return out;
   };

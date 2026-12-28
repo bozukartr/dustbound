@@ -32,7 +32,9 @@ const RoadBed = {
   },
 
   /* ---------------- yolları raydan ayır ---------------- */
-  mount(W, sites = []) {
+  mount(W, sites = []) { for (const s of this.steps(W, sites)) void s; },
+  /* adım adım (harita menüde arka planda hazırlanırken kareler takılmasın: js/fixed-world.js) */
+  *steps(W, sites = []) {
     W._rnet = null;
     if (!W.rails || !W.rails.length || !W.roads || !W.roads.length) return;
     const RD = this.rails(W), K = RBED, PX = CG * TS, cache = new Map(), old = [], redo = new Set();
@@ -91,12 +93,12 @@ const RoadBed = {
         r.pts = Q; redo.add(r);
       }
     };
-    for (const r of W.roads) if (!r.spur) fix(r);
+    yield; for (const r of W.roads) if (!r.spur) { fix(r); yield; }
     if (!redo.size) return;
     // çiftlik yolları: ucu kaldırılan yola bağlıysa yenisine uzanır
     const gone = (x, y) => old.some(P => P.some(p => dist2(p[0], p[1], x, y) < 40 * 40)), kept = (x, y) => W.roads.some(r => !r.spur && r.pts.some(p => dist2(p[0], p[1], x, y) < 34 * 34));
     for (const r of W.roads) if (r.spur) {
-      fix(r);
+      yield; fix(r);
       for (const end of [0, 1]) {
         const P = end ? r.pts.slice().reverse() : r.pts, e = P[0]; if (!gone(e[0], e[1]) || kept(e[0], e[1])) continue;
         let k = 0; while (k < P.length - 2 && RD(P[k][0], P[k][1]) < K.FAR) k++;
@@ -105,6 +107,7 @@ const RoadBed = {
         old.push(P.slice(0, k + 1)); lay(M, true); const Q = M.concat(P.slice(k + 1)); r.pts = end ? Q.reverse() : Q; redo.add(r);
       }
     }
+    yield;
     // eski yolun toprağı: yakınındaki doğal zemine döner (rayın altı da)
     const by = new Set(); for (const P of old) for (const p of P) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) by.add(((p[1] >> 6) + j) * 4096 + (p[0] >> 6) + k);
     const keep = new Set(); for (const r of W.roads) for (let i = 1; i < r.pts.length; i++) if (by.has((r.pts[i][1] >> 6) * 4096 + (r.pts[i][0] >> 6))) for (let u = 0; u < 1; u += 0.25) { const x = lerp(r.pts[i - 1][0], r.pts[i][0], u) / TS, y = lerp(r.pts[i - 1][1], r.pts[i][1], u) / TS; for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) if (Math.hypot(Math.floor(x) + k + 0.5 - x, Math.floor(y) + j + 0.5 - y) < 1.75) keep.add((Math.floor(y) + j) * WW + Math.floor(x) + k); }

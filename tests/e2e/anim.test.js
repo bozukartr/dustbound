@@ -323,6 +323,7 @@ module.exports = {
           if (wet(x * TS + 24, y * TS + 8) && wet(x * TS + 40, y * TS + 8) && wet(x * TS + 56, y * TS + 8)) best = [x * TS + 8, y * TS + 8];
         }
         if (!best) return { none: true };
+        window.__kiyi = best;
         TH.goto(best[0], best[1]); P.ang = Math.PI; P.addItem('fishing_rod', 1);
         UI.startFishing();
         const F = G.fishing, open = !!F, faced = wet(P.x + Math.cos(P.ang) * 24, P.y + Math.sin(P.ang) * 24);
@@ -347,6 +348,22 @@ module.exports = {
       t.eq(r.errs, [], 'Klasik ve Melez çizimde hata yok');
       t.ok(r.closed, 'panel kapanınca olta kalkar');
       t.eq(r.dist, 40, 'en uzun atış 40 piksel (sıçrama da orada)');
+    });
+
+    await t.step('balık tutarken dünya durmaz: saat, canlılar ve olta birlikte ilerler; yaralanınca olta bırakılır; öbür pencereler dünyayı durdurur', async () => {
+      const r = await p.evaluate(async () => {
+        const best = window.__kiyi; if (!best) return { none: true };
+        const P = G.player, o = {}, bekle = (ms) => new Promise(q => setTimeout(q, ms)); UI.closeAll(); TH.goto(best[0], best[1]); P.hp = P.maxHp; G.hitStopT = 0; const gm = G.godMode; G.godMode = false;
+        const s = G.findSpawnPos(P.x, P.y, 60, 140) || [P.x - 60, P.y]; const n = new NPC(s[0], s[1], 'town', {}); n.keep = true; G.addEnt(n); let adim = 0; const u = n.update; n.update = function (dt) { adim++; return u.call(this, dt); };
+        UI.startFishing(); const F = G.fishing, x0 = P.x; F.st.phase = 'wait'; F.st.t = 0; F.st.wait = 1e9; F.st.range = 20;
+        const t0 = G.t, c0 = G.clock; await bekle(900); o.t = G.t - t0; o.saat = G.clock - c0; o.adim = adim; o.yer = Math.abs(P.x - x0) < 1; o.acik = G.fishing === F; o.dur = [UI.isModal(), UI.halts(), G.uiBlocksMove];
+        const cr = P.crouch; Input.tapAction('crouch'); await bekle(120); o.tus = P.crouch === cr;
+        UI.openPause(); await bekle(60); const t1 = G.t; await bekle(300); o.duraklat = G.t - t1; UI.pop(); await bekle(80); o.surdu = G.fishing === F;
+        P.hurt(6, 'x', true, n); await bekle(200); o.birak = [G.fishing === null, UI.isModal()]; n.remove = true; P.hp = P.maxHp; G.godMode = gm; return o;
+      });
+      if (r.none) { t.ok(true, 'kıyı yok (atlandı)'); return; }
+      t.ok(r.t > 0.3 && r.saat > 0 && r.adim > 3, 'dünya yaşıyor', r); t.ok(r.yer && r.acik && r.tus, 'oyuncu yerinde, tuşlar oltanın', r); t.eq(r.dur, [true, false, true], 'panel girdiyi alır, dünyayı durdurmaz');
+      t.ok(r.duraklat < 0.02 && r.surdu, 'duraklatma dünyayı durdurur, kapanınca balık sürer', r); t.eq(r.birak, [true, false], 'yaralanınca olta bırakılır');
     });
   },
 };

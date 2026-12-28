@@ -279,18 +279,28 @@
   // taşınan alet ve silahınki değişmez, zaten hafiftir). Sinematik hep ayrıntılısını kurar
   const LIVING = /^(live|h|horse|an|bones|car|train|hat)\|/;
   const simple = () => !!G.settings.hyRes && !S.hi && !(D3.film && D3.film.on);
+  /* make bir üreteç de döndürebilir (D3.humanSteps, horseSteps): lazy ise model parça parça kurulur, ekran kartına ayrı karede gider */
+  const MJ = new Map();
   function meshFor(key, make, lazy) {
+    if (lazy && D3.film && D3.film.on) lazy = false;   // filmde çekimin kişisi bir kare bile eksik kalmaz (ağları çekimden önce kurulur: js/film.js buildCast)
     const lod = simple() && LIVING.test(key) ? 2 : 0;
     if (lod) key += '~';
     let m = S.meshes.get(key);
     if (!m) {
       if (S.mfF !== S.frames) { S.mfF = S.frames; S.mfT = 0; }
       if (lazy && S.mfT > 3) return null;
-      const t0 = performance.now();
+      const t0 = performance.now(), spent = () => S.mfT + performance.now() - t0;
       D3.meshLod = lod;
-      try { m = new GPUMesh(D3.renderer.gl, make(), D3.renderer.gl.TRIANGLES, true, null, LIVING.test(key)); } finally { D3.meshLod = 0; }
+      try {
+        let q = MJ.get(key), src = q ? q.m || q.g : make();
+        if (src && src.next) {
+          if (!q && lazy) MJ.set(key, q = { g: src, m: null, f: 0 }); if (q) q.f = S.frames;
+          for (;;) { const r = src.next(); if (r.done) { src = r.value; break; } if (lazy && spent() > 2.2) return null; }
+          if (q) { q.m = src; if (lazy && spent() > 1.2) return null; }
+        }
+        MJ.delete(key); m = new GPUMesh(D3.renderer.gl, src, D3.renderer.gl.TRIANGLES, true, null, LIVING.test(key));
+      } finally { D3.meshLod = 0; S.mfT = spent(); }
       S.meshes.set(key, m);
-      S.mfT += performance.now() - t0;
     }
     m.used = S.frames;
     return m;
@@ -306,6 +316,7 @@
   function warmHorse(L, saddle, bags) { const HL = horseHL(L, saddle, bags); meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL)); }
   function sweepMeshes() {
     if (S.frames % 600 !== 0) return;
+    for (const [k, q] of MJ) if (S.frames - q.f > 900) MJ.delete(k);
     for (const [k, m] of S.meshes) if (S.frames - m.used > 1800) { m.dispose(); S.meshes.delete(k); S.skels.delete(k); }
   }
   /* ---------------- taşınan yükler ----------------
@@ -1272,7 +1283,7 @@
         if (fishing) L.rod = false; // dynamic rod replaces the rigid NPC prop
         const rotS = c.e && c.e.dead && c.e.rot && c.e !== P ? g.rotStage(c.e) : 0; if (rotS) L.rot = rotS;   // js/remains.js
         const key = liveKey(c.e, L);
-        const mesh = meshFor(key, () => buildHuman(L, true), c.e !== P);
+        const mesh = meshFor(key, () => D3.humanSteps(L, true), c.e !== P);
         if (!mesh || (c.e && c.e !== P && skipH.has(c.e))) continue;
         const ph = ((c.e && c.e.id) || 0) * 1.7;
         const actor = c.e;
@@ -1686,7 +1697,7 @@
         const st = c.st, L = c.look || {};
         const HL = horseHL(L, !!st.saddle, !!st.bags);
         const hs = st.dead && c.e && c.e.rot && c.e !== g.horse ? g.rotStage(c.e) : 0; if (hs) { HL.col = D3.rotHide(HL.col, Math.min(2, hs)); if (hs >= 2) { HL.bags = false; HL.pat = 0; } }
-        const mesh = hs >= 3 ? meshFor('bones|horse|' + hs + L.col, () => D3.carcassBones(ANIMALS.whorse, 'whorse', true, hs, HORSE_SK, L.col || '#7a5434')) : meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL), !!c.e && c.e !== P.riding && c.e !== g.horse);
+        const mesh = hs >= 3 ? meshFor('bones|horse|' + hs + L.col, () => D3.carcassBones(ANIMALS.whorse, 'whorse', true, hs, HORSE_SK, L.col || '#7a5434')) : meshFor('horse|' + JSON.stringify(HL), () => D3.horseSteps(HL), !!c.e && c.e !== P.riding && c.e !== g.horse);
         if (!mesh) { skipH.add(c.e); continue; }
         const ph = ((c.e && c.e.id) || 0) * 2.3;
         let pose, root, horseMotion, tilt = null;
@@ -1728,7 +1739,7 @@
           // yabani at: at modeli, eyersiz
           const hs = a.dead && a.rot ? g.rotStage(a) : 0, hc = a.skinned ? '#9a3a2a' : a.look?.col || d.col;
           const HL = horseHL(a.skinned || hs > 1 ? { col: hc, mane: d.col2 || '#2a1c14' } : Object.assign({ mane: d.col2 || '#2a1c14' }, a.look, { col: hc }), false, false); if (hs) HL.col = D3.rotHide(hc, Math.min(2, hs));
-          const mesh = hs >= 3 ? meshFor('bones|horse|' + hs + hc, () => D3.carcassBones(d, a.type, true, hs, HORSE_SK, hc)) : meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL), true);
+          const mesh = hs >= 3 ? meshFor('bones|horse|' + hs + hc, () => D3.carcassBones(d, a.type, true, hs, HORSE_SK, hc)) : meshFor('horse|' + JSON.stringify(HL), () => D3.horseSteps(HL), true);
           if (!mesh) continue;
           const tip = Phys.topple(a, true), ta = tip ? tip.a : Math.PI / 2, tk = Math.sin(ta);
           const pose = tip ? fallenPose(tip) : animalPose(a, t, swim, m, HORSE_SK);
@@ -2212,25 +2223,51 @@
      hiçbir şey yeniden kurulmaz (swapStream) */
   const newStore = () => ({ world: null, jobs: new Map(), planned: new Map(), byChunk: null, nB: -1, terr: null, terrT: 0, terrStale: false, terrV: 0, terrJob: null, terrUrgent: false, pal: null, dirty: new Map(), list: null, scene: null, stats: { built: 0, ms: 0 } });
   let SC = newStore();
+  const LIVE = new Set([SC]);   // yaşayan depolar: dünya değişince hepsinin parçası bayatlar (önceden kurulan film yerleri de)
   /* depoyu değiştir: verilmezse boş bir depo açılır; öncekini döndürür */
-  function swapStream(next) { const old = SC; SC = next || newStore(); return old; }
+  function swapStream(next) { const old = SC; SC = next || newStore(); LIVE.add(SC); return old; }
+  const dropStream = (st) => { const old = swapStream(st); try { streamReset(); } finally { SC = old; LIVE.delete(st); } };
   const ckey = (cx, cy) => cy * 4096 + cx;
+  /* Ağların sahipliği: film, oyunun kurulu parçalarını yeniden kurmaz, ödünç alır (borrow). Ağ, son sahibi bırakınca silinir */
+  const keepMesh = (m) => { if (m) m._h = (m._h || 1) + 1; return m; };
+  const freeMesh = (m) => { if (!m) return; if (m._h > 1) { m._h--; return; } m.dispose(); };
+  const freeTex = (t) => { if (t._h > 1) { t._h--; return; } D3.renderer.gl.deleteTexture(t); };
   function dropJob(j) {
-    if (j.part) { j.part.mesh.dispose(); if (j.part.ann) j.part.ann.mesh.dispose(); }
-    if (j.mesh) j.mesh.dispose();
-    j.part = j.mesh = null; j.ready = false; j.gen = null;
+    if (j.part) { freeMesh(j.part.mesh); if (j.part.ann) freeMesh(j.part.ann.mesh); }
+    if (j.mesh) freeMesh(j.mesh);
+    if (j.up) { const u = j.up; j.up = null; dropJob(u); }
+    j.part = j.mesh = null; j.ready = false; j.gen = null; j.tj = null;
   }
+  const JF = ['part', 'mesh', 'subs', 'fires', 'leafy', 'herbs', 'arts', 'steam', 'regrow', 'nat'];
+  /* filmin işi oyunun deposunda hazırsa alınır. Filmin yakın ağaçları daha ayrıntılıdır (SC.fine): o bloklar yer tutar, arka planda
+     yenilenir. Sahnenin geçici olarak değiştirdiği bloklar (SC.touch) alınmaz */
+  function borrow(j) {
+    const D = SC.donor; if (!D || D === SC || D.world !== SC.world || D.lod > SC.lod) return;   // oyununki daha sadeyse alınmaz
+    if (j.kind === 'o' && SC.touch && SC.touch.has(j.key)) return;
+    const q = D.jobs.get(j.key); if (!q || !q.ready || q.stale) return;
+    for (const k of JF) j[k] = q[k];
+    if (j.part) { keepMesh(j.part.mesh); if (j.part.ann) keepMesh(j.part.ann.mesh); } keepMesh(j.mesh);
+    j.ready = true; if (SC.fine && j.kind === 'o' && j.nat) { j.stale = true; j.ph = true; }
+  }
+  /* arka planda kurulan ayrıntılı blok yerine geçer (çekim değişirken: göz önünde ağaç değişmez) */
+  function commitUps() {
+    let n = 0;
+    for (const j of SC.jobs.values()) { const u = j.up; if (!u) continue; j.up = null; const p = j.part, m = j.mesh; for (const k of JF) j[k] = u[k]; if (p && p !== j.part) { freeMesh(p.mesh); if (p.ann) freeMesh(p.ann.mesh); } if (m && m !== j.mesh) freeMesh(m); j.stale = j.ph = false; n++; }
+    if (n) SC.list = null; return n;
+  }
+  /* etkin depoda bu anahtarların parçaları yeniden kurulur (sahne nesne kaldırdı ya da koydu) */
+  function staleJobs(keys) { for (const k of keys) { const j = SC.jobs.get(k); if (j && j.ready) markStale(j); } }
   // iş bayatladı (dünya değişti): yeniden kurulur; yarım kalmış kurulum eski veriyle sürmesin, baştan başlar
-  function markStale(j) { j.stale = true; j.gen = null; }
+  function markStale(j) { j.stale = true; j.gen = null; j.ph = false; j.tj = null; if (j.up) { const u = j.up; j.up = null; dropJob(u); } }
   // zemin değişti: pencere yeniden kurulur (sürüm: o sırada süren kurulum bitince bayat sayılıp yeniden kurulsun)
   // urgent: mevsim değişti, pencere beklemeden (o karede) yeniden kurulur; sık olan küçük değişiklikler arka planda
-  function terrDirty(urgent) { SC.terrStale = true; SC.terrV++; if (urgent) SC.terrUrgent = true; }
+  function terrDirty(urgent, st = SC) { st.terrStale = true; st.terrV++; if (urgent) st.terrUrgent = true; }
   function streamReset() {
     releaseTree();
     for (const j of SC.jobs.values()) dropJob(j);
     SC.jobs.clear(); SC.planned.clear(); SC.dirty.clear();
     SC.byChunk = null; SC.nB = -1; SC.list = null;
-    if (SC.terr) { SC.terr.mesh.dispose(); D3.renderer.gl.deleteTexture(SC.terr.tex); SC.terr = null; }
+    if (SC.terr) { freeMesh(SC.terr.mesh); freeTex(SC.terr.tex); SC.terr = null; }
     SC.terrJob = null;
     if (SC.wires) { SC.wires.dispose(); SC.wires = null; }
     SC.wireSig = null;
@@ -2243,7 +2280,7 @@
   }
   function addJob(key, kind, x, y, extra, ck) {
     if (SC.jobs.has(key)) return;
-    SC.jobs.set(key, Object.assign({ key, kind, x, y, ck, ready: false, stale: false, part: null, mesh: null }, extra));
+    const j = Object.assign({ key, kind, x, y, ck, ready: false, stale: false, part: null, mesh: null }, extra); SC.jobs.set(key, j); if (SC.donor) borrow(j);
     SC.planned.get(ck).push(key);
     SC.list = null;
   }
@@ -2271,40 +2308,40 @@
     if (j.kind === 'b') { j.part = D3.buildingPart(gl, W, j.b); if (j.part) j.part.depth = j.b.depth || null; }
     else if (j.kind === 'o') {
       if (!j.gen) j.gen = D3.objectsBegin(gl, W, j.tx, j.ty, j.tx + BLK, j.ty + BLK);
-      if (!j.gen.step(until)) return false;
-      const r = j.gen.finish(); j.gen = null;
+      const NT = D3.film && D3.film.nature; if (NT) NT.seen = false; const ok = j.gen.step(until); if (NT && NT.seen) j.gen.nat = true; if (!ok) return false;
+      j.nat = !!j.gen.nat; const r = j.gen.finish(); j.gen = null;   // nat: ağacı, çalısı ya da kayası var (filmde ayrıntılısı kurulur)
       j.mesh = r.mesh; j.subs = r.subs; j.fires = r.fires; j.leafy = r.leafy; j.herbs = r.herbs; j.arts = r.arts; j.steam = r.steam; j.regrow = r.regrow;
     }
     else j.mesh = D3.railsPart(gl, W, j.px, j.py, j.px + CH * 16, j.py + CH * 16);
-    if (op && op !== j.part) { op.mesh.dispose(); if (op.ann) op.ann.mesh.dispose(); }
-    if (om && om !== j.mesh) om.dispose();
-    j.ready = true; j.stale = false; SC.list = null; SC.stats.built++;
+    if (op && op !== j.part) { freeMesh(op.mesh); if (op.ann) freeMesh(op.ann.mesh); }
+    if (om && om !== j.mesh) freeMesh(om);
+    j.ready = true; j.stale = j.ph = false; SC.list = null; SC.stats.built++;
     return true;
   }
   // dünya değişti: değişen yerin nesne bloğu, ray parçası ve (içine değiyorsa) binası yeniden kurulur, zemin dokusu yenilenir
   if (typeof World !== 'undefined') {
     const inv = World.prototype.invalidateChunkAt;
     World.prototype.invalidateChunkAt = function (px, py, keepCover) {
-      if (this === SC.world && !this._quiet) { const k = Math.floor(px / 256) + ',' + Math.floor(py / 256); if (!SC.dirty.has(k)) SC.dirty.set(k, [px, py, null]); }
+      if (!this._quiet) for (const st of LIVE) if (this === st.world) { const k = Math.floor(px / 256) + ',' + Math.floor(py / 256); if (!st.dirty.has(k)) st.dirty.set(k, [px, py, null]); }
       return inv.call(this, px, py, keepCover);
     };
     // mevsim değişti: nesneler (kışın karlı yerde otlar, çit ve süslerin karı) yeniden kurulur
     const ss = World.prototype.setSeason;
     World.prototype.setSeason = function (...a) {
       const r = ss.apply(this, a);
-      if (r !== false && this === SC.world) { for (const j of SC.jobs.values()) if (j.kind === 'o') markStale(j); terrDirty(true); }
+      if (r !== false) for (const st of LIVE) if (this === st.world) { for (const j of st.jobs.values()) if (j.kind === 'o') markStale(j); terrDirty(true, st); }
       return r;
     };
     const bd = World.prototype.buildingDirty;
     World.prototype.buildingDirty = function (b) {
-      if (this === SC.world) SC.dirty.set('b' + b.id, [0, 0, b]);
+      for (const st of LIVE) if (this === st.world) st.dirty.set('b' + b.id, [0, 0, b]);
       return bd.call(this, b);
     };
     // oyuncunun evi yeniden döşendi (js/homestead.js): yalnız binanın parçası
     const rf = World.prototype.refurnish;
     if (rf) World.prototype.refurnish = function (b) {
       const r = rf.call(this, b);
-      if (this === SC.world) SC.dirty.set('b' + b.id, [0, 0, b]);
+      for (const st of LIVE) if (this === st.world) st.dirty.set('b' + b.id, [0, 0, b]);
       return r;
     };
   }
@@ -2401,8 +2438,39 @@
       if (!j.ready || j.stale) pend.push(j);
       else if (!visReady && inV(j.x, j.y, mx, my, VR)) visReady = true;
     }
+    const pri = film && film.pri;   // filmde öncelik: çekimin göreceği parçalar önce (js/film.js); 1e6'dan büyüğü bu çekimde görünmez
+    // zemin dokusu penceresi: kamera 40 karo kayınca ya da zemin değişince (en sık yarım saniyede bir) yeni pencere arka
+    // planda satır satır kurulur (karede ~1,5 ms), bitince yer değiştirir. 64 karoyu aşınca (ışınlanma, ilk açılış) ya da
+    // pencere hiç yoksa beklenmez: kalan satırlar o karede tamamlanır
+    const terrain = () => {
+      const ttx = Math.floor(mx / 16), tty = Math.floor(my / 16);
+      if (SC.donor && !SC.terr && !SC.terrJob) {   // zemin penceresi oyununkinin içindeyse yeniden kurulmaz
+        const N = SC.donor, D = N.terr;
+        if (D && N.world === W && !N.terrStale && !D.below && D.version === W._groundVersion && D.heights === W._heights && Math.max(Math.abs(ttx - (D.rect[0] + TWIN / 2)), Math.abs(tty - (D.rect[1] + TWIN / 2))) <= TSHIFT) { keepMesh(D.mesh); keepMesh(D.tex); SC.terr = Object.assign({}, D); SC.terrT = now; }
+      }
+      const T0 = SC.terr;
+      const off = T0 ? Math.max(Math.abs(ttx - (T0.rect[0] + TWIN / 2)), Math.abs(tty - (T0.rect[1] + TWIN / 2))) : Infinity;
+      const hard = off > TSHIFT || SC.terrUrgent, soft = off > TSOFT || (SC.terrStale && now - SC.terrT > 500);
+      let TJ = SC.terrJob;
+      const hold = below && T0;   // yeraltındayken yüzeyin zemini dondurulur
+      if (hard && TJ && (Math.max(Math.abs(ttx - TJ.cx), Math.abs(tty - TJ.cy)) > TSOFT || (SC.terrUrgent && TJ.v !== SC.terrV))) TJ = SC.terrJob = null;
+      if (!hold && !TJ && (hard || soft)) {
+        const reuse = T0 && off <= TSOFT && T0.version === W._groundVersion && T0.heights === W._heights ? T0 : null;
+        const x = reuse ? T0.rect[0] : ttx - TWIN / 2, y = reuse ? T0.rect[1] : tty - TWIN / 2;
+        TJ = SC.terrJob = { job: D3.terrainBegin(gl, W, x, y, TWIN, TWIN, reuse), cx: x + TWIN / 2, cy: y + TWIN / 2, v: SC.terrV };
+      }
+      if (!hold && TJ && TJ.job.step((off > TSHIFT || (SC.terrUrgent && (below || film || (T0 && T0.below)))) && !(film && film.budget < 100) ? Infinity : SC.terrUrgent && !film ? performance.now() + clamp((g.frameMs || 16.7) * 0.3, 2.5, 5) : film ? now + film.budget : performance.now() + clamp((g.frameMs || 16.7) * 0.1, 0.6, 1.6))) {
+        SC.terr = TJ.job.finish(); SC.terrJob = null; SC.terr.below = !!below;
+        // kurulum sürerken zemin yeniden değiştiyse pencere bayat kalır, yarım saniye sonra yeniden kurulur
+        SC.terrT = now; SC.terrStale = TJ.v !== SC.terrV;
+        if (!SC.terrStale) SC.terrUrgent = false;
+        if (T0) { if (T0.mesh !== SC.terr.mesh) freeMesh(T0.mesh); freeTex(T0.tex); }
+      }
+    };
+    if (pri) terrain();   // film: önce zemin
     if (pend.length) {
-      pend.sort((a, b) => ((a.x - mx) ** 2 + (a.y - my) ** 2) - ((b.x - mx) ** 2 + (b.y - my) ** 2));
+      if (pri) { for (const j of pend) j.pr = pri(j); pend.sort((a, b) => a.pr - b.pr); }
+      else pend.sort((a, b) => ((a.x - mx) ** 2 + (a.y - my) ** 2) - ((b.x - mx) ** 2 + (b.y - my) ** 2));
       // bütçe ekranın kare süresine göre: 60 Hz'de görünür alanda eksik varken ~8 ms, yoksa ~3 ms; 144 Hz'de yarısı.
       // Eskiden sabit 14 ms'ydi ve bölünemeyen büyük bloklar onu da aşıp kareyi 20-50 ms'ye çıkarıyordu
       // yavaş işlemcide (telefon) karenin geri kalanından artan süreyle de sınırlıdır: kurulum kareyi taşırmaz
@@ -2412,31 +2480,24 @@
       const j0 = pend[0]; if (!film && j0.stale && j0.ready && (j0.x - mx) ** 2 + (j0.y - my) ** 2 < 220 * 220) budget = Math.max(budget, clamp(fm * 0.35, 2.5, 6));
       for (const j of pend) {
         if (performance.now() - now > budget) break;
-        try { if (!buildJob(gl, W, j, now + budget)) break; }
+        if (pri) {
+          if (film.only && j.pr >= 5e5) break;   // yalnız eksikliği görünecek olanlar
+          if (j.up) continue;
+          if (j.ph && film.hold) {   // yer tutan blok: ayrıntılısı yanında kurulur, çekim değişince yerine geçer (commitUps)
+            const t = j.tj || (j.tj = { key: j.key, kind: j.kind, x: j.x, y: j.y, tx: j.tx, ty: j.ty, ready: false, part: null, mesh: null });
+            try { if (!buildJob(gl, W, t, now + budget)) break; j.up = t; j.tj = null; } catch (e) { j.tj = null; j.stale = j.ph = false; }
+            continue;
+          }
+        }
+        // film: uzaktaki blok önce oyunun sade ağaçlarıyla kurulur (çok daha çabuk), ayrıntılısı arka planda gelir
+        const NT = SC.fine && film && D3.film.nature, q = NT && j.kind === 'o' && (j.gen ? j.qk : !j.ready && j.pr > (film.quick || 1e9)), on = q && NT.on; if (NT) j.qk = q;
+        if (q) NT.on = false;
+        try { if (!buildJob(gl, W, j, now + budget)) break; if (q && j.nat) j.stale = j.ph = true; }
         catch (e) { j.gen = null; j.ready = true; j.stale = false; if (!S.jobErr) { S.jobErr = true; console.warn('3B: sahne parçası kurulamadı', e); } }
+        finally { if (q) NT.on = on; }
       }
     }
-    // zemin dokusu penceresi: kamera 40 karo kayınca ya da zemin değişince (en sık yarım saniyede bir) yeni pencere arka
-    // planda satır satır kurulur (karede ~1,5 ms), bitince yer değiştirir. 64 karoyu aşınca (ışınlanma, ilk açılış) ya da
-    // pencere hiç yoksa beklenmez: kalan satırlar o karede tamamlanır
-    const ttx = Math.floor(mx / 16), tty = Math.floor(my / 16), T0 = SC.terr;
-    const off = T0 ? Math.max(Math.abs(ttx - (T0.rect[0] + TWIN / 2)), Math.abs(tty - (T0.rect[1] + TWIN / 2))) : Infinity;
-    const hard = off > TSHIFT || SC.terrUrgent, soft = off > TSOFT || (SC.terrStale && now - SC.terrT > 500);
-    let TJ = SC.terrJob;
-    const hold = below && T0;   // yeraltındayken yüzeyin zemini dondurulur
-    if (hard && TJ && (Math.max(Math.abs(ttx - TJ.cx), Math.abs(tty - TJ.cy)) > TSOFT || (SC.terrUrgent && TJ.v !== SC.terrV))) TJ = SC.terrJob = null;
-    if (!hold && !TJ && (hard || soft)) {
-      const reuse = T0 && off <= TSOFT && T0.version === W._groundVersion && T0.heights === W._heights ? T0 : null;
-      const x = reuse ? T0.rect[0] : ttx - TWIN / 2, y = reuse ? T0.rect[1] : tty - TWIN / 2;
-      TJ = SC.terrJob = { job: D3.terrainBegin(gl, W, x, y, TWIN, TWIN, reuse), cx: x + TWIN / 2, cy: y + TWIN / 2, v: SC.terrV };
-    }
-    if (!hold && TJ && TJ.job.step(hard && !(film && film.budget < 100) ? Infinity : film ? performance.now() + film.budget : performance.now() + clamp((g.frameMs || 16.7) * 0.1, 0.6, 1.6))) {
-      SC.terr = TJ.job.finish(); SC.terrJob = null; SC.terr.below = !!below;
-      // kurulum sürerken zemin yeniden değiştiyse pencere bayat kalır, yarım saniye sonra yeniden kurulur
-      SC.terrT = now; SC.terrStale = TJ.v !== SC.terrV;
-      if (!SC.terrStale) SC.terrUrgent = false;
-      if (T0) { if (T0.mesh !== SC.terr.mesh) T0.mesh.dispose(); gl.deleteTexture(T0.tex); }
-    }
+    if (!pri) terrain();
     if (!SC.list) {
       const parts = [], bparts = new Map(), fires = [], leafy = [], herbs = [], arts = [], steam = [];
       for (const j of SC.jobs.values()) {
@@ -2453,6 +2514,7 @@
       SC.list = { parts, bparts, fires, leafy, herbs, arts, steam };
     }
     SC.stats.ms = performance.now() - now; SC.stats.jobs = SC.jobs.size; SC.stats.pend = pend.length;
+    if (pri) { let n = 0; for (const j of pend) if (j.pr < 5e5 && (!j.ready || j.stale) && !j.up) n++; SC.stats.need = n; }   // bu çekim için eksik kalan
     if (!SC.terr) { SC.stats.pend++; return null; }   // sinematik deposu arka planda kuruluyor (js/film.js)
     const sc = SC.scene || (SC.scene = { OX: 0, OZ: 0, lines: null });
     sc.parts = [...(below ? [] : [SC.terr]), ...SC.list.parts, ...(D3.extraParts || [])];
@@ -3396,7 +3458,7 @@
   /* dünya arayüzü dışındaki bütün 2D katmanlarda (ayarlar, testler) kullanılanlar */
   /* oyunun şu anki ışığı: film son çekiminde buna yumuşar (js/film.js) */
   const gameLight = (g) => { const S0 = sunState(g), d = S0.dir; return { env: envOf(g, S0), sun: [Math.atan2(d[0], -d[1]) * 180 / Math.PI, Math.asin(d[2]) * 180 / Math.PI] }; };
-  Object.assign(D3, { gameLight, camFrame, w2s, s2w, lookBy, sensMul, AIM_H, AIM_MIN, LOOK_YAW, AIM_K, want3D, on3D, streamReset, openRenderer, warmActor, meshFor, firearm, gunPose, HAND_R, HAND_L, filmDraw: draw, filmStream: stream, swapStream, streamStore: () => SC,
+  Object.assign(D3, { gameLight, camFrame, w2s, s2w, lookBy, sensMul, AIM_H, AIM_MIN, LOOK_YAW, AIM_K, want3D, on3D, streamReset, openRenderer, warmActor, meshFor, firearm, gunPose, HAND_R, HAND_L, filmDraw: draw, filmStream: stream, dropStream, commitUps, staleJobs, swapStream, streamStore: () => SC,
     radarRot: () => (on3D() ? S.yaw : 0) });
   Object.defineProperty(D3, 'stream', { get: () => SC, configurable: true });   // etkin sahne deposu (sinematik kendi deposunu takar: swapStream)
 })();

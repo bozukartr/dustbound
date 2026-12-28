@@ -99,6 +99,10 @@ const FixedWorld = (() => {
     for(let i=0;i<text.length;i++){ const c=text.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c; }
     return 'world4-'+(a>>>0).toString(36)+'-'+(b>>>0).toString(36);
   }
+  /* Arka planda hazırlık (menü): iş 8 ms'lik dilimlere bölünür, menü takılmaz. Oyuna girilince (bg = false) kalanı ara vermeden biter */
+  let bg=false;
+  const pause = () => new Promise(r=>setTimeout(r,12));
+  async function slices(steps) { let t=performance.now(); for (const s of steps) { void s; if (bg && performance.now()-t>8) { await pause(); t=performance.now(); } } if (bg) await pause(); }
   async function decode(p, progress=()=>{}) {
     valid(p?.format==='frontiers-end-world' && p.version===4 && p.width===WW && p.height===WH &&
       p.tilePixels===TS && typeof p.wideRivers==='boolean' && (p.seed|0)===p.seed && p.layers);
@@ -110,7 +114,7 @@ const FixedWorld = (() => {
     for (const [i,k] of grids.entries()) {
       progress(Tr('Harita yükleniyor…'),.06+.08*i);
       const buf=new Uint8Array(w[k].buffer);
-      await inflate(p.layers[k],buf.byteLength,buf);
+      await inflate(p.layers[k],buf.byteLength,buf); if (bg) await pause();
     }
     const data=graph(await inflate(p.layers.records,96*1024*1024));
     for(const k of fields) {
@@ -133,15 +137,15 @@ const FixedWorld = (() => {
     w._ports=w.buildings.filter(b=>b.type==='docks' && b.harborPier);
     for(const b of w._ports)valid(int(b.harborPier.x,0,WW*TS-1)&&int(b.harborPier.y,0,WH*TS-1));
     mountSpans(w,p.spans);
-    RoadBed.mount(w,p.discoveries);   // rayla aynı çizgideki yollar rayın yanına alınır (js/roadbed.js)
-    Bridges.mount(w);   // suyu geçen yollar ve raylar (js/bridges.js)
+    await slices(RoadBed.steps(w,p.discoveries));   // rayla aynı çizgideki yollar rayın yanına alınır (js/roadbed.js)
+    await slices(Bridges.steps(w));   // suyu geçen yollar ve raylar (js/bridges.js)
     indexSites(w,p.discoveries);
     DT.mount(w);   // salonların duvarına dart tahtası (js/darts.js)
     Jail.mount(w);   // şerif ofislerinin hücresi (js/jail.js)
     w._bt=SaveMove.table(w);   // kayda yazılır: harita değişirse eski bina numaraları buradan çevrilir
     w.rng=new RNG(w.seed*7+13);
     progress(Tr('Harita çiziliyor...'),.82);
-    w.buildCost(); w.computeSolid();
+    await slices(w.costSteps()); await slices(w.solidSteps());
     for (const t of w.towns) {
       const {x,y}=t.spawn;
       if (w.blocked(x,y,5)) {
@@ -156,7 +160,7 @@ const FixedWorld = (() => {
         valid(free);
       }
     }
-    w.buildMapImage(true);   // taslak; asıl resim oyun sürerken gelir (World.mapFill)
+    await slices(w.mapSteps(true));   // taslak; asıl resim oyun sürerken gelir (World.mapFill)
     return w;
   }
   /* Harita dosyası (5,9 MB) menüde arka planda indirilir: oyuna girerken ağ beklenmez. Dosya bir kez kullanılır; sonraki
@@ -167,21 +171,34 @@ const FixedWorld = (() => {
     if (warmed || window.native?.readWorld || navigator.connection?.saveData) return;
     const p=warmed=get({priority:'low'}); p.catch(()=>{ if (warmed===p) warmed=null; });
   }
-  async function load() {
-    UI.showLoading(true); UI.loading(Tr('Harita yükleniyor…'),.01);
+  /* Dünya menüde, arka planda bütünüyle hazırlanır; ilk oyuna girişte yükleme ekranı görünmeden kullanılır. Bir kez: oyundan menüye
+     dönüldüğünde eski dünya bellekte durur, ikincisi kurulmaz */
+  let ahead=null;
+  function prep() {
+    if (ahead || G.world || G.state!=='menu') return;
+    bg=true; const p=ahead=open(()=>{}); p.done=false; p.then(()=>{ p.done=true; },()=>{ if (ahead===p) ahead=null; }).then(()=>{ bg=false; });
+  }
+  async function open(progress) {
     let p;
     try {
       if (window.native?.readWorld) p=JSON.parse(await window.native.readWorld());
       else {
         const w=warmed; warmed=null;
-        const buf=(w && await w.catch(()=>null)) || await get();
-        p=JSON.parse(new TextDecoder().decode(buf));
+        const buf=(w && await w.catch(()=>null)) || await get(), text=new TextDecoder().decode(buf); if (bg) await pause();
+        p=JSON.parse(text); if (bg) await pause();
       }
-      return await decode(p,(label,n)=>UI.loading(label,n));
-    } catch(e) {
+      return await decode(p,progress);
+    } catch(e) { e.old=p?.format==='frontiers-end-world' && p.version<4; throw e; }
+  }
+  async function load() {
+    const a=ahead; ahead=null; bg=false;
+    UI.showLoading(true,!!(a && a.done)); UI.loading(Tr('Harita yükleniyor…'),.01);   // hazırsa yükleme ekranı görünmez, perde kararır
+    if (a) try { const w=await a; await pause(); return w; } catch(e) { /* baştan denenir */ }
+    try { return await open((label,n)=>UI.loading(label,n)); }
+    catch(e) {
       console.warn('world.json',e);
       UI.showLoading(false);
-      const msg=p?.format==='frontiers-end-world' && p.version<4 ? 'Eski projeyi Dünya Editörü 4 ile aç ve world.json olarak kaydet.'
+      const msg=e.old ? 'Eski projeyi Dünya Editörü 4 ile aç ve world.json olarak kaydet.'
         : 'js/world.json açılamadı. Dünya Editörü 4 ile kaydettiğin haritayı kontrol et.';
       throw Object.assign(Error(msg),{mapError:true});
     }
@@ -232,5 +249,5 @@ const FixedWorld = (() => {
         check:()=>available(g,s),fn:()=>visit(g,s)}],8,'editor:'+s.id);
     }
   }
-  return {load,decode,nearby,warm};
+  return {load,decode,nearby,warm,prep,get ready() { return !!(ahead && ahead.done); }};
 })();

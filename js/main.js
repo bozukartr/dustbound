@@ -36,7 +36,7 @@ window.addEventListener('load', () => {
   Platform.watchFullscreen(() => !!G.settings.fullscreen);
   Platform.watchKeyboard();
   // pencere odağı kaybedince (Alt+Tab, Steam arayüzü) oyunu duraklat
-  window.addEventListener('blur', () => { if (G.state === 'play' && !UI.isModal()) UI.openPause(); });
+  window.addEventListener('blur', () => { if (G.state === 'play' && !UI.halts()) UI.openPause(); });
   // masaüstü: kayıtlar beklemeden yazılır (Platform.setLater); yazılamazsa oyuncu haberdar olsun
   Platform.onStoreError = (key, msg) => { try { UI.feed(Tr('Kayıt başarısız: ') + msg, 'warn'); } catch (e) {} };
   // masaüstü: pencere kapatılırken oyunu kaydet
@@ -48,7 +48,7 @@ window.addEventListener('load', () => {
   const quickSave = () => { try { if (G.state === 'play' && G.player) { G.saveGame(true); G.flushThumb(); } } catch (e) {} };
   window.addEventListener('pagehide', quickSave);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') { G.mapBack = true; setTimeout(() => { if (G.world && G.state === 'play') G.world.mapAlive(); }, 600); return; }   // arka planda silinen harita resmi yeniden kurulur
-    quickSave(); if (Touch.avail && G.state === 'play' && !UI.isModal() && !Film.on && !G.cine) UI.openPause(); });   // iPhone arka plana geçerken 'blur' vermeyebilir
+    quickSave(); if (Touch.avail && G.state === 'play' && !UI.halts() && !Film.on && !G.cine) UI.openPause(); });   // iPhone arka plana geçerken 'blur' vermeyebilir
   // ilk kullanıcı etkileşiminde ses bağlamını aç. Dokunmatikte tarayıcı sesi ancak parmak kalkınca (pointerup, touchend)
   // açtırır; dokunuşun başı (pointerdown) yetmez
   // İlk açılıştan sonra da dokunuş sonunda kesilen sesi ve engellenen parçayı yeniden dene.

@@ -12793,5 +12793,6 @@ I18N.add('en', {
     "Aile evsiz gelmez: bir ev {0} kişi. Su, yiyecek, iş, güvenlik eksikse halk huysuzlanır, sonunda gider. Neyin eksik olduğunu kendileri söyler.": "No family comes without a house, and a house sleeps {0}. If water, food, work or safety runs short people grow unhappy and in the end they leave. They'll tell you what's missing.",
     "Esnaf kirasını kasaya öder, sen de başkan maaşı alırsın. İstersen dükkânı devralıp kendin işletirsin. Masraf önce kasadan çıkar.": "Shopkeepers pay rent into the treasury and you draw a mayor's salary. You can take over a shop and run it yourself. Costs come out of the treasury first.",
     "Halk {0} kişiyi geçince seçim yapılır. Seçimi kaybedersen kasaya karışamazsın, yapı kurmaya devam edersin.": "Once there are more than {0} people, elections are held. If you lose, the treasury is out of your hands but you can go on building.",
+    "Oltayı bıraktın.": "You dropped the fishing rod.",
   },
 });

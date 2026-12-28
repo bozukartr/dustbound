@@ -338,7 +338,7 @@ const EstateSystems = {
     if (P.carry) { UI.feed(Tr('Omzundaki yükle faytona binemezsin.'), 'warn'); return false; }
     if (P.riding) P.dismount();
     const h = this.horse, p = w || o.from, late = o.late || 0, mins = (o.mins || this.coachMins(d)) + late * 60;
-    const horse = !!h && !h.dead && !h.rider && dist(h.x, h.y, p.x, p.y) < (o.stage ? 4000 : 500), pts = [[p.x, p.y], ...this.haulRoute(p.x, p.y, d.x, d.y, { r: 6 })];
+    const horse = !!h && !h.dead && !h.rider && dist(h.x, h.y, p.x, p.y) < (o.stage ? 4000 : 500), pts = this.tripRoute(p, d);
     if (!o.stage) this.qEvent('coachRide', d);
     this.tripGo('araba', () => ({ pts, stage: !!o.stage, body: w.body, hc: w.hc, driver: w.driver, horse, sub: o.stage ? Tr('Posta Arabası') : Tr('Özel Fayton') }), d.n, mins, () => { w = this.rideArrive(w, pts, o.stage, horse); }, () => {
       UI.feed(Tr`🐴 Yolculuk bitti: ${d.n}.`);
@@ -466,13 +466,14 @@ Object.assign(UI, {
   /* Faytona bin: gideceğin yer */
   openCoach(w) {
     const dests = G.coachDests();
-    this.menu({
+    const M = this.menu({
       title: Tr('Özel Faytonun'), cls: 'small', sub: () => Tr`Arabacı: ${G.carriage && G.carriage.driver ? G.carriage.driver.name : '—'} · ${G.timeStr()}`,
       build: () => dests.map(d => {
         const m = G.coachMins(d), hrs = m / 60;
-        return { icon: Icons.glyph(d.icon, '#efe6d2'), label: d.n, right: hrs >= 1 ? Tr`~${Math.round(hrs * 10) / 10} sa` : Tr`~${Math.max(5, Math.round(m / 5) * 5)} dk`, fn: () => { this.closeAll(); G.rideStart(w, d); } };
+        return { icon: Icons.glyph(d.icon, '#efe6d2'), label: d.n, right: hrs >= 1 ? Tr`~${Math.round(hrs * 10) / 10} sa` : Tr`~${Math.max(5, Math.round(m / 5) * 5)} dk`, warm: () => G.tripWarm('araba', null, null, { w, x: d.x, y: d.y }), fn: () => { this.closeAll(); G.rideStart(w, d); } };
       }),
       empty: Tr('Gidecek bir yer yok.'),
     });
+    this.warmWhile(M);
   },
 });

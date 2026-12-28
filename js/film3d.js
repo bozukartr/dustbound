@@ -455,6 +455,8 @@ void main(){ vec2 uv = gl_FragCoord.xy / uRes, c0 = uv - 0.5; vec2 ca = c0 * dot
     warm() { bind(); },
     ready() { if (!PR) return false; if (PR.ok || !this.par) return true; return PR.all.every(P => gl.getProgramParameter(P.p, this.par.COMPLETION_STATUS_KHR)); },
     compile() { programs(); },
+    /* derlemenin son adımı (bağlama ve ad çözümü) program program: oyun sürerken arka planda. Hepsi bitince doğru döner */
+    step() { bind(); if (PR.ok) return true; if (!this.ready()) return false; const P = PR.all.find(p => !p.U); if (P) { finish(P); return false; } programs(); return true; },
     free() { if (gl && glOf === gl) { dropTargets(); dropAux(); } if (this.nature) this.nature.reset(); this.resetHistory(); },
     // kare başı: taban, izdüşüm, eleme düzlemleri
     begin() {

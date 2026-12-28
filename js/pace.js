@@ -86,7 +86,7 @@ const Pace = {
   },
   /* her çizilen karenin sonunda: iki saniyelik ölçümler */
   tick(ts) {
-    if (!this.on() || G.state !== 'play' || UI.isModal() || UI.mapShown() || document.hidden || G.wheelOpen || Film.on || Film.handing) { this.w = null; this.grace = ts + 1500; return; }
+    if (!this.on() || G.state !== 'play' || UI.halts() || UI.mapShown() || document.hidden || G.wheelOpen || Film.on || Film.handing) { this.w = null; this.grace = ts + 1500; return; }
     if (ts < this.grace || this.want >= 0) return;
     const w = this.w; if (!w || ts - w.last > 1000) { this.w = { t0: ts, last: ts, n: 0, js: 0 }; return; }
     w.last = ts; w.n++; w.js += G.jsMs || 0;

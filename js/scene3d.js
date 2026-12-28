@@ -1271,7 +1271,20 @@
      trenle büyür (TRAIN_K, js/data.js). Traversler yarı gömülü.
      Travers ve ray dilimi, orta noktası [x0, x1) × [z0, z1) içindeyse bu parçaya girer (komşu parçalarla çakışmaz). */
   const TS_RAIL = 4 * TRAIN_K, UP = [0, 1, 0];
-  function railMesh(m, r, x0, z0, x1, z1, OX, OZ, W = null) {
+  /* 512 pikselik karelere göre ray parçaları: bir karenin ağı bütün hatları baştan sona dolaşmadan kurulur. Dönen: kare → [[hat,
+     parçaların sırası, her noktaya dek uzunluk], ...] */
+  const RCELL = 512;
+  function railIndex(W) {
+    const R = W.rails || [], C = W._railIx; if (C && C.R === R && C.n === R.length) return C.m; const m = new Map();
+    for (const r of R) {
+      const acc = new Float64Array(r.length); for (let i = 1; i < r.length; i++) { const l = Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]); acc[i] = acc[i - 1] + (l < 1e-3 ? 0 : l); }
+      for (let i = 1; i < r.length; i++) for (const p of [r[i - 1], r[i]]) for (const dx of [-32, 32]) for (const dz of [-32, 32]) {
+        const k = Math.floor((p[1] + dz) / RCELL) * 4096 + Math.floor((p[0] + dx) / RCELL); let L = m.get(k); if (!L) m.set(k, L = []); let q = L[L.length - 1]; if (!q || q[0] !== r) L.push(q = [r, [], acc]); if (q[1][q[1].length - 1] !== i) q[1].push(i);
+      }
+    }
+    W._railIx = { R, n: R.length, m }; return m;
+  }
+  function railMesh(m, r, seg, acc, x0, z0, x1, z1, OX, OZ, W = null) {
     const tie = C('#4a3522'), tieTop = C('#5a4430'), steel = C('#6e6e72'), steelTop = C('#b4b4b8');
     const own = (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1;
     const near = (p) => p[0] > x0 - 32 && p[0] < x1 + 32 && p[1] > z0 - 32 && p[1] < z1 + 32;
@@ -1287,25 +1300,23 @@
       const p = r[i], a = r[Math.max(0, i - 1)], b = r[Math.min(r.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       return [p[0] - OX - (b[1] - a[1]) / l * BW * s, s ? 0.08 : 0.34, p[1] - OZ + (b[0] - a[0]) / l * BW * s];
     }, MIDC = [1, 0, 0], EDGC = [0, 0, 0];
-    for (let i = 1; i < r.length; i++) {
+    for (const i of seg) {
       const A = r[i - 1], B = r[i];
       if (!own((A[0] + B[0]) / 2, (A[1] + B[1]) / 2) || rz(A[0], A[1]) > 0.3 || rz(B[0], B[1]) > 0.3) continue;
       const a = side(i - 1, 0), b = side(i, 0);
       for (const s of [-1, 1]) { const c = side(i - 1, s), d = side(i, s); m.tri(a, b, d, UP, UP, UP, MIDC, MIDC, EDGC); m.tri(a, d, c, UP, UP, UP, MIDC, EDGC, EDGC); }
     }
     m.set({ mat: MAT.PLANKH, flags: 0, param: 0, wind: 0, bone: 0 });
-    let acc = 0;
-    for (let i = 0; i < r.length - 1; i++) {
-      const A = r[i], B = r[i + 1];
+    for (const i of seg) {
+      const A = r[i - 1], B = r[i];
       const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
       if (L < 1e-3) continue;
-      if (!near(A) && !near(B)) { acc += L; continue; }
+      if (!near(A) && !near(B)) continue;
       const ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L, na = Math.atan2(ux, -uz);
-      for (let s0 = (TS_RAIL - (acc % TS_RAIL)) % TS_RAIL; s0 <= L; s0 += TS_RAIL) {
+      for (let s0 = (TS_RAIL - (acc[i - 1] % TS_RAIL)) % TS_RAIL; s0 <= L; s0 += TS_RAIL) {
         const px = A[0] + ux * s0, pz = A[1] + uz * s0;
         if (own(px, pz)) obox(px - OX, 0.35 + rz(px, pz), pz - OZ, na, RAIL_TIE + 0.2, 0.7, 0.85 * TRAIN_K, tie, tieTop);
       }
-      acc += L;
     }
     m.set({ mat: MAT.SOLID });
     const offAt = (i, off) => {
@@ -1314,7 +1325,7 @@
       return [ax - (by - cy) / L * off, ay + (bx - cx) / L * off];
     };
     for (const off of [-RAIL_GAUGE, RAIL_GAUGE]) {
-      for (let i = 1; i < r.length; i++) {
+      for (const i of seg) {
         if (!near(r[i]) && !near(r[i - 1])) continue;
         const p = offAt(i, off), q = offAt(i - 1, off);
         if (!own((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)) continue;
@@ -1406,7 +1417,7 @@
   // demiryolu: orta noktası [x0, x1) × [z0, z1) (piksel) içinde kalan traversler ve ray dilimleri
   function railsPart(gl, W, x0, z0, x1, z1) {
     const m = new Mesh(4096);
-    for (const r of W.rails || []) railMesh(m, r, x0, z0, x1, z1, 0, 0, W);
+    for (const [r, seg, acc] of railIndex(W).get(Math.floor(z0 / RCELL) * 4096 + Math.floor(x0 / RCELL)) || []) railMesh(m, r, seg, acc, x0, z0, x1, z1, 0, 0, W);   // kare: 512 piksel (js/view3d.js CH)
     return m.count ? new GPUMesh(gl, m, gl.TRIANGLES, true) : null;
   }
   // zemin penceresi: yükseklik ağı; rengi gölgelendiricide karo dokusundan (karo türü), pencere kamerayla kayar
@@ -1437,12 +1448,14 @@
     gm.set({ mat: MAT.TERRAIN, flags: 0, param: 0 });
     // üçgenler 32 sütunluk şeritler halinde sıralanır: çizici yalnız görünen şeritlerin görünen satırlarını gönderir (gl3d.js)
     const strip = tw % 32 ? tw : 32;
-    let y = -2;
+    let y = -2, hb = null, hx = 0;
     return {
       rect: [tx0, ty0, tw, th],
       step(until) {
         do {
           if (y > th) break;
+          const by = (ty0 + y + 1) >> 6;   // satırın girdiği tepe blokları teker teker hesaplanır: hepsi bir kareye binmez
+          if (by !== hb && W.terrainCorner) { for (let x1 = (tx0 + tw + 1) >> 6, x0 = (tx0 - 1) >> 6; x0 + hx <= x1;) { W.terrainCorner(((x0 + hx) << 6) + 1, ty0 + y + 1); hx++; if (performance.now() > until) return false; } hb = by; hx = 0; }
           const prev = ((y + 3) % 3) * pitch, cur = ((y + 4) % 3) * pitch, next = ((y + 5) % 3) * pitch;
           for (let x = -1; x <= stride; x++) rows[next + x + 1] = W.surfaceCorner?.(tx0 + x, ty0 + y + 1) || 0;
           if (y >= 0) {

@@ -62,7 +62,7 @@ const RestSystems = {
     const ok = !!s && (sat || !P.sitAt) && typeof Film !== 'undefined' && Film.has('otur') && Film.can();
     if (!ok) { if (s && !P.sitAt) this.restSit(s); this.passTime(hours); return; }
     if (!sat) this.restSit(s);
-    const crowd = this.restCrowd(s), why = this.passHours(hours), done = (this.clock - h0) / 60;
+    const crowd = this._warmC || this.restCrowd(s), why = this.passHours(hours), done = (this.clock - h0) / 60;
     if (this.state !== 'play') return;
     if (why || done < 0.4) { UI.fade(() => {}, why ? Tr('Beklemeyi bıraktın...') : Tr`${hours} saat geçti...`); if (why) UI.help(Tr`Beklemeyi bıraktın. ${why}`, 8); return; }
     const hr = Math.max(1, Math.round(done)), H0 = (h0 / 60) % 24, end = () => { this.cine = false; this.camSnap && !P.sitAt && this.camSnap(); };
@@ -76,10 +76,10 @@ const RestSystems = {
     return { keeper: keep && { look: keep.look, x: keep.x, y: keep.y }, looks: L.filter(e => e !== keep && e.look).slice(0, 4).map(e => e.look) };
   },
   /* Beklemeden önce filmin geçeceği yer hazırlanır (pencere açıkken arka planda): başlarken beklenmez */
-  restWarm() {
-    const s = this.restSpot();
-    if (!s || typeof Film === 'undefined' || !Film.has('otur') || !Film.can() || Film.on) return true;
-    return Film.warm('otur', { places: [{ at: [s.x, s.y], radius: 560 }] }, 5);
+  restWarm(ms = 12) {
+    if (typeof Film === 'undefined' || !Film.has('otur') || Film.on) return true;
+    const P = this.player, sat = P.sitAt && P.sitAt.ev && P.sitAt.ev.spot, s = sat || this.restSpot(), h = (this.clock / 60) % 24; if (!s) return true;
+    return Film.warm('otur', { s, h0: h, h1: h + 3, txt: '', crowd: this._warmC || (this._warmC = this.restCrowd(s)), sat: !!sat }, ms, [s.x, s.y, Math.round(s.ang * 9), this.day].join());
   },
 };
 

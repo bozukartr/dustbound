@@ -34,10 +34,11 @@ const G = {
     // grafik (Ayarlar → Grafik): çizim hep 3B,
     // hazır seviye Yüksek, kare hızı sınırsız, parlaklık normal (js/fx.js GFX)
     gfxPreset: 2, fpsCap: 0, bright: 2, ...GFX_PRESETS[2] },
-  timers: { spawn: 0, disc: 0, ach: 0, fire: 0, amb: 0, gps: 0, hud: 0, radar: 0, dev: 0, leg: 0 },
+  timers: { spawn: 0, disc: 0.07, ach: 0.31, fire: 0.13, amb: 0.02, gps: 0.19, hud: 0, radar: 0, dev: 0.23, leg: 0.41, stk: 0.67 },   // saniyelik işler aynı kareye düşmesin
   coldness: 0, hotness: 0, feltTemp: 20, nearFire: false, heatLoad: 0, coldLoad: 0,
 
   resetState() {
+    this._soon = [];
     this.wheelOpen = this.wheelHold = false; this.wheelStart = null;
     this._saveMore = null; this._saveLost = null; this.loadNote = null;   // yüklenen kaydın tanınmayan ve açılamayan bölümleri
     this.ents = []; this.projs = []; this.trains = []; this.parts = new Particles();
@@ -335,6 +336,7 @@ const G = {
       if (home) { h.x = home.horse[0]; h.y = home.horse[1]; h.ang = home.horse[2]; P.ang = home.ang; h.name = Tr('Yaşlı Kısrak'); }
       this.setHorse(h, true);
     }
+    if (this.world._mapLate) { this.world._mapLate = false; this._late = [() => this.world.buildMapImage(true)]; }   // haritanın kaba resmi filmin karanlığında
     this.taleNew(tale); this.taleWorld();   // hikâye (js/tale.js)
     this.initRomances();
     this.rebuildFog();
@@ -348,6 +350,7 @@ const G = {
     // beklenir, böylece oyunun ilk saniyelerindeki zamanlama aynı kalır
     if (window.__testNoCine) await new Promise(r => setTimeout(r, 7800));
     else try { await Film.play(tale ? 'acilis' : 'varis'); } catch (e) { console.warn(e); }
+    this.lateRun();
     this.unlock('begin');
     this.unlockInit();   // baştan sağlanan koşullar bildirimsiz (js/unlocks.js)
     this.startPlay();
@@ -387,13 +390,17 @@ const G = {
     Audio_.revWarm();   // mekân yankıları yükleme ekranında hazırlanır (menüde ve oyunda takılma olmasın)
     UI.loading(Tr('Hazır.'), 1);
   },
+  /* yeni oyunun ertelenen işleri: film oynuyorsa karanlıkta teker teker (js/film.js feed), yoksa hemen */
+  lateRun(one) { const L = this._late; while (L && L.length) { try { L.shift()(); } catch (e) { console.warn(e); } if (one) return true; } this._late = null; return false; },
   startPlay() {
     this.state = 'play';
+    setTimeout(() => { if (this.state === 'play' && typeof Film !== 'undefined') Film.heat(); }, 9000);   // ilk filmin gölgelendiricileri
     UI.showLoading(false);
     UI.hideScreens();
     $('#hud').classList.remove('hidden');
     this.cam.x = this.player.x; this.cam.y = this.player.y;
     this.world.setSeason(this.season);
+    if (this.world._mapLate) { this.world._mapLate = false; this.world.buildMapImage(true); }
     if (this.world._mapQ) this.world.mapNear(4, this.player.x / TS, this.player.y / TS);
     // görünür chunk'ları önceden üret
     this.prefetch(true);
@@ -411,7 +418,7 @@ const G = {
     kind = kind || (silent || this.difficulty === 'hard' ? 'auto' : 'manual');
     if (!this.slot) this.slot = this.freeSlot() || 1;
     const P = this.player, sat = P.sitAt && P.sitAt.ev && isFinite(P.sitAt.ev.x0) ? P.sitAt.ev : null;   // sandalyede ya da küvetteyken: oturmadan önce durduğu yer (eşyanın içi değil)
-    const enc = (arr) => { let s = ''; for (let i = 0; i < arr.length; i += 8) { let b = 0; for (let k = 0; k < 8; k++) if (arr[i + k]) b |= 1 << k; s += String.fromCharCode(b); } return btoa(s); };
+    const enc = (a) => { const w = new Uint32Array(a.buffer, a.byteOffset, a.length >> 2), n = w.length >> 1, o = new Uint8Array(n), nib = (x) => Math.imul(x & 0x01010101, 0x10204080) >>> 28; for (let j = 0; j < n; j++) { const x = w[j * 2], y = w[j * 2 + 1]; if (x | y) o[j] = nib(x) | nib(y) << 4; } let s = ''; for (let i = 0; i < n; i += 8192) s += String.fromCharCode.apply(null, o.subarray(i, i + 8192)); return btoa(s); };
     const h = this.horse;
     this.noteBountyState();
     const data = {
@@ -437,7 +444,7 @@ const G = {
       // küçük resim tuvalden okunur ve ekran kartının kareyi bitirmesini bekletir: oyun akarken yapılan sessiz kayıtta
       // (otomatik kayıt, hikâye adımı) alınmaz, yuvada önceki resim kalır, yenisi oyun durunca (menü açılınca, pencere arka
       // plana geçince, kapanırken) alınır (flushThumb). Elle kayıtta hemen alınır
-      const live = silent && this.state === 'play' && !UI.isModal() && !document.hidden;
+      const live = silent && this.state === 'play' && !UI.halts() && !document.hidden;
       const meta = this.slotMetaNow(!live);
       meta.savedAt = data.savedAt;
       if (live) { const old = M[this.slot] && M[this.slot][kind]; meta.thumb = old ? old.thumb : null; this._thumbDue = { n: this.slot, kind, savedAt: meta.savedAt }; }
@@ -723,7 +730,7 @@ const G = {
       // Açılışta son dünya karesini koru, çark 3B çizimi beklemesin.
       if (wheel && this._wheelDrawAt === undefined) this._wheelDrawAt = ts + 1000 / 60;
       // telefonda pencere açıkken dünya durur: arkadaki görüntü saniyede 10 kez tazelenir (pil ve ısı). Ana menünün ateşi 30 kare
-      const still = Touch.on && !wheel && ((this.state === 'play' && UI.isModal() && UI.state !== 'fade') || this.state === 'menu');
+      const still = Touch.on && !wheel && ((this.state === 'play' && UI.halts() && UI.state !== 'fade') || this.state === 'menu');
       if (still && this._wheelDrawAt === undefined) this._wheelDrawAt = ts;
       if ((!wheel && !still) || ts >= this._wheelDrawAt - 0.5) {
         this._wheelDrawAt = wheel ? ts + 50 : still ? ts + (this.state === 'menu' ? 30 : 100) : undefined;
@@ -781,7 +788,7 @@ const G = {
     const P = this.player, I = Input;
     // hikâye sinematiği oynarken dünya bekler
     if (this.cine) { P.pendingShot = null; this.cancelWheel(); this.uiBlocksMove = true; return; }
-    const modal = UI.isModal() || UI.state === 'fade';
+    const modal = UI.isModal() || UI.state === 'fade', halt = UI.halts() || UI.state === 'fade';   // halt: dünya durur; canlı panelde (balık tutma) yalnız girdi panelindir
     this.uiBlocksMove = modal || this.state !== 'play' || !!this.counter;
     if (this.binoc) { if (modal || this.state !== 'play') this.binocOff(); else this.binocUpdate(dt); }
     // evi düzenleme (js/homestead.js): oyuncu durur, tuşlar düzenlemeye gider; katalog penceresi açıkken bekler
@@ -789,9 +796,9 @@ const G = {
     if (this.tk && this.state === 'play' && !modal) this.taleKeys();   // konuşma seçenekleri tuşları silahtan önce alır
     if (this.state === 'play' && !modal && !this.homeEdit) this.handleGlobalInput(dt);
     else this.cancelWheel();
-    if (modal || this.state !== 'play') { Bubbles.clear(); AwareMarks.clear(); } else { this.talkTick(dt); Bubbles.update(dt); AwareMarks.update(); }
+    if (halt || this.state !== 'play') { Bubbles.clear(); AwareMarks.clear(); } else { this.talkTick(dt); Bubbles.update(dt); AwareMarks.update(); }
     if (this.uiBlocksMove || this.wheelOpen || this.binoc || this.homeEdit || this.wheelStart != null) P.pendingShot = null;
-    if (modal) { this.updateCamera(dt); return; }
+    if (halt) { this.updateCamera(dt); return; }
     // Kısa isabet duraklamasında basılan tetik kaybolmasın.
     if (this.hitStopT > 0) {
       if (!this.uiBlocksMove && !this.wheelOpen && !this.binoc && !this.homeEdit && I.pressed('fire')) P.queueShot();
@@ -855,7 +862,8 @@ const G = {
     Antics.update(this,sdt);
     if (this.state !== 'play') { this.updateCamera(dt); return; }
     const dmin = sdt * MIN_PER_SEC;
-    this.advanceClock(dmin);
+    if (this._soon.length) this._soon.shift()();   // aynı kareye binmesin diye bırakılan işler: karede bir
+    this.advanceClock(dmin, true);
     this.weatherUpdate(dmin);
     this.survivalUpdate(dmin, false);
     // dead eye
@@ -895,7 +903,7 @@ const G = {
     // çıkılan binanın kapısı, oyuncu kapıdan uzaklaşana kadar açık kalır
     if (this.exitB && (ib || dist2(P.x, P.y, this.exitB.door.x, this.exitB.door.y) > 30 * 30)) this.exitB = null;
     const T_ = this.timers;
-    T_.spawn -= dt; if (T_.spawn <= 0) { T_.spawn = 1; this.spawnTick(); }
+    T_.spawn -= dt; if (T_.spawn <= 0) { T_.spawn = 1; this.spawnTick(true); }
     T_.dev -= dt; if (T_.dev <= 0) { T_.dev = 0.5; this.devTick(); }
     if ((T_.stk = (T_.stk || 0) - dt) <= 0) { T_.stk = 1; this.unstickOwned(); if (ib && ib.off) this.officeSync(ib); }   // satın alınan işletmenin arka ofisi açılır (js/ruins.js)   // katının içinde kalan at, araç ya da oyuncu (js/systems.js)
     T_.leg -= dt; if (T_.leg <= 0) { T_.leg = 0.5; this.legendTick(); }   // efsaneler ve siparişler (js/legends.js)   // görüş alanından çıkan kasabanın bekleyen gelişimi
