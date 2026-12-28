@@ -12,7 +12,7 @@
    ========================================================== */
 
 /* Sekmeler: eşya türleri. İlk sekme hepsi */
-const BAG_CATS = [null, ['food'], ['med', 'herb'], ['animal', 'valuable', 'collect', 'heirloom'], ['tool', 'horse', 'doc', 'clothing', 'ammo']];
+const BAG_CATS = [null, ['food'], ['med', 'herb'], ['animal', 'valuable', 'trinket', 'collect', 'heirloom'], ['tool', 'horse', 'doc', 'clothing', 'ammo']];
 const COOK_MIN = 10;   // bir pişirme ya da üretimin süresi (oyun dakikası)
 
 const BagGrid = {

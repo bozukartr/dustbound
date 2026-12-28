@@ -20,7 +20,7 @@ const REM = {
   CIVIL: 600,                    // yerleşik yerde cenazecinin gelmesi (dakika)
   ROAD: 80, FOUND: 0.35,         // yol kıyısı (px) ve günde bulunma olasılığı
   KEYS: {
-    npc: ['ang', 'money', 'looted', 'weapon', 'evidence', 'assaulted', 'child', 'kk', 'memorialId', 'town', 'hostile'],
+    npc: ['ang', 'money', 'looted', 'weapon', 'evidence', 'assaulted', 'child', 'kk', 'memorialId', 'town', 'hostile', 'lw'],
     animal: ['ang', 'skinned', 'male', 'look', 'clean', 'legend'],
     horse: ['ang', 'saddle', 'owner'],
   },
@@ -98,7 +98,8 @@ const RemainSystems = {
   remPack(e) {
     const b = { k: e.kind, x: Math.round(e.x * 10) / 10, y: Math.round(e.y * 10) / 10 }, take = (L) => { for (const q of L) if (e[q] !== undefined && e[q] !== null && e[q] !== false) b[q] = e[q]; };
     take(REM.KEYS[e.kind]); take(REM.BODY); if (b.ang !== undefined) b.ang = Math.round(b.ang * 100) / 100; if (b.rot !== undefined) b.rot = Math.round(b.rot * 1000) / 1000;
-    if (e.kind === 'npc') { b.role = e.role; b.name = e.name; b.look = e.look; const q = typeof Phys !== 'undefined' && Phys.poseOf ? Phys.poseOf(e) : e.pose; if (q) b.pose = q; }
+    if (e.kind === 'npc') { b.role = e.role; b.name = e.name; b.look = e.look; if (!e.looted && !b.lw) b.lw = this.lootWho(e).join(' ');   // cebi hâlâ dolu: kimdi (js/loot.js)
+      const q = typeof Phys !== 'undefined' && Phys.poseOf ? Phys.poseOf(e) : e.pose; if (q) b.pose = q; }
     else if (e.kind === 'animal') b.type = e.type; else { b.breed = e.breed; b.name = e.name; b.look = e.look; }
     return b;
   },

@@ -139,9 +139,8 @@ const CarrySystems = {
     e.looted = true; e.robbed = true;
     const P = this.player, innocent = !(e.role === 'bandit' || e.role === 'target' || e.hostile || this.outlawed(e));
     if (e.money > 0.05) { this.earn(e.money * (this.hasPerk('devil') ? 1.5 : 1), Tr('Üstünü aradın')); e.money = 0; }
-    if (e.weapon) { const W = WEAPONS[e.weapon]; if (W && W.ammo) { const n = rndi(2, 6); P.ammo[W.ammo] = Math.min(AMMO[W.ammo].max, (P.ammo[W.ammo] || 0) + n); UI.feed(`+${n} ${AMMO[W.ammo].n}`); } }
-    if (chance(0.35)) P.addItem(pick(['jerky', 'bread', 'tobacco', 'whiskey', 'cigarette', 'bandage']));
-    if (chance(0.1)) P.addItem(pick(['pocket_watch', 'gold_ring', 'necklace', 'cig_card']));
+    if (e.weapon) { const W = WEAPONS[e.weapon]; if (W && W.ammo) { const n = rndi(2, 6); P.ammo[W.ammo] = Math.min(AMMO[W.ammo].max, (P.ammo[W.ammo] || 0) + n); UI.gainAmmo(W.ammo, n); } }
+    for (const id of this.pockets(e, { live: true })) P.addItem(id);   // js/loot.js
     if (e.state === 'tied' && chance(0.6)) e.say(sayPick(LINES.robbed));
     if (innocent) this.crime('robbery', e.x, e.y, e);
     Audio_.ui('pick');

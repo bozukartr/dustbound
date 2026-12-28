@@ -100,8 +100,9 @@ const MobileNotes = {
     this.preview = null;
     this.paint();
   },
-  add(html, kind = 'info') {
-    if (typeof Film !== 'undefined' && Film.hand) { Film.settled().then(() => this.add(html, kind)); return; }   // sinematikten dönülürken beklenir
+  /* quiet: ekranda kendi bildirimi var (UI.gain), deftere sessizce yazılır */
+  add(html, kind = 'info', quiet) {
+    if (typeof Film !== 'undefined' && Film.hand) { Film.settled().then(() => this.add(html, kind, quiet)); return; }   // sinematikten dönülürken beklenir
     this.sync();
     const now = performance.now();
     let note = this.items[0];
@@ -111,9 +112,10 @@ const MobileNotes = {
       note = { html, kind, count:1 };
       this.items.unshift(note);
       if (this.items.length > 40) this.items.pop();
-      this.unread = Math.min(this.unread+1,this.items.length);
+      if (!quiet) this.unread = Math.min(this.unread+1,this.items.length);
     }
     note.at = now;
+    if (quiet) { this.unread = Math.min(this.unread, this.items.length); return; }
     // Kritik uyarı, art arda gelen ganimet mesajlarının altında kalmaz.
     if (now >= this.until || this.preview?.kind !== 'warn' || kind === 'warn') {
       this.preview = note;
