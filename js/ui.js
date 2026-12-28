@@ -625,10 +625,10 @@ const UI = {
       case 'cold': {
         const cur = P.coat ? ITEMS[P.coat].coat.warm : 0;
         const coat = Object.keys(P.inv).filter(id => ITEMS[id] && ITEMS[id].coat && ITEMS[id].coat.warm > cur).sort((a, b) => ITEMS[b].coat.warm - ITEMS[a].coat.warm)[0];
-        return [Tr('Ateşe yaklaş ya da bir binaya gir.') + (P.has('bedroll') ? ' ' + Tr`Kamp ateşi için ${g('camp')} tuşuna bas.` : ''), coat ? Tr`Daha kalın giysin var: ${ITEMS[coat].n}` : ''];
+        return [Tr('Ateşe yaklaş ya da bir binaya gir.') + (G.fireSrc() ? ' ' + Tr`Kamp ateşi için ${g('camp')} tuşuna bas.` : ''), coat ? Tr`Daha kalın giysin var: ${ITEMS[coat].n}` : ''];
       }
       case 'heat': return [Tr('Bir binaya ya da serin suya gir, su iç.')];
-      case 'tired': return [Tr`Uyu: otel, evin ya da kamp (${g('camp')}).`];
+      case 'tired': return [Tr`Uyu: otel, evin ya da kır (${g('camp')}).`];
     }
     return [];
   },
@@ -873,7 +873,7 @@ const UI = {
         const acts = target && this.allActs(target).length > 1 ? this.allActs(target).slice() : [];
         const menuTarget = acts.length ? target : { label: Tr('Seçenekler') };
         if (I.device === 'pad') {
-          if (I.binds.pad.camp == null) acts.push({ n: typeof G.homeEditable === 'function' && G.homeEditable() ? Tr('Evi Düzenle') : typeof G.homeExtNear === 'function' && G.homeExtNear() ? Tr('Evi Tasarla') : Tr('Kamp Kur'), fn: () => G.setupCamp() });
+          if (I.binds.pad.camp == null) acts.push({ n: typeof G.homeEditable === 'function' && G.homeEditable() ? Tr('Evi Düzenle') : typeof G.homeExtNear === 'function' && G.homeExtNear() ? Tr('Evi Tasarla') : G.campWord(), fn: () => G.setupCamp() });
           if (I.binds.pad.radar == null) acts.push({ n: Tr('Geniş Radar'), fn: () => this.expandHud() });
         }
         if (acts.length) {
@@ -1154,7 +1154,7 @@ const UI = {
       if (p.gone || (!G.discovered.has(p.id) && !G.rumored.has(p.id))) continue;   // toplanan kamp haritadan kalkar
       icon(p.x, p.y, G.rumored.has(p.id) && !G.discovered.has(p.id) ? 'question' : (p.icon || PICON[p.kind === 'landmark' ? p.type : p.kind] || 'eye'), '#efe6d2', p.kind === 'camp' ? 'rgba(130,20,14,0.9)' : null);
     }
-    if (G.camp) icon(G.camp.x, G.camp.y, 'tent', '#efe6d2');
+    if (G.camp) icon(G.camp.x, G.camp.y, G.camp.tent === false ? 'fire' : 'tent', '#efe6d2');
     // gözcülükle işaretlenenler (js/binoculars.js): yırtıcı ve haydut kırmızı
     for (const e of G.ents) if (e.spotT > G.t && !e.dead && !e.remove && !e.hide) { const K = G.spotKind(e); icon(e.x, e.y, K.ic, '#f0e4c8', K.bad ? 'rgba(150,24,18,0.9)' : 'rgba(40,30,20,0.85)', 11); }
     if (G.tycoon && G.year >= OIL.year) G.tycoon.oil.f.forEach((f, i) => { if (!f.known) return; const p = G.oilPos(i); if (Math.abs(p.x - P.x) < 1400 && Math.abs(p.y - P.y) < 1400) icon(p.x, p.y, 'derrick', '#efe6d2', f.own === 'p' ? 'rgba(150,110,20,0.95)' : null, 14); });
@@ -1778,7 +1778,7 @@ const UI = {
     // efsaneler: söylenti çemberi, bilinen in ve sular (js/legends.js)
     if (!hid.has('paw')) G.legendMap(c, toS, M.zoom, badge);
     if (G.activeBounty && !G.activeBounty.done && G.activeBounty.status !== 'carried') badge(G.activeBounty.bx || G.activeBounty.x, G.activeBounty.by || G.activeBounty.y, 'skull', 'rgba(150,20,20,0.9)');
-    if (G.camp) badge(G.camp.x, G.camp.y, 'tent', 'rgba(30,20,12,0.85)', '#efe6d2');
+    if (G.camp) badge(G.camp.x, G.camp.y, G.camp.tent === false ? 'fire' : 'tent', 'rgba(30,20,12,0.85)', '#efe6d2');
     { const F = G.fairNow(), t = F && W.towns.find(q => q.id === F.t), s = t && G.visited.has(t.id) && G.fairSite(t); if (s && !s.none) badge(s.x, s.y + 90, 'horseshoe', 'rgba(165,52,43,0.95)', '#f6e8c8', 10); }   // panayır yeri
     for (const e of G.ents) if (e.spotT > G.t && !e.dead && !e.remove && !e.hide) { const K = G.spotKind(e); badge(e.x, e.y, K.ic, K.bad ? 'rgba(150,24,18,0.9)' : 'rgba(40,30,20,0.85)', '#f0e4c8', 6); }   // gözcülük
     // işletmelerin (altın) ve yük araban
@@ -3375,10 +3375,11 @@ const UI = {
   openSleep(where, cost) {
     const P = G.player;
     // sabah 07:00; hikâye adımı erken kalkmayı istiyorsa (ör. Sully baskın için şafaktan önce uyandırır) o saat
-    const untilMorning = ((7 - G.hour) + 24) % 24 || 24;
+    const untilMorning = ((7 - G.hour) + 24) % 24 || 24, cap = (CAMPING.REST[where] || CAMPING.REST.camp)[1];
     const opts = [[2, Tr('2 Saat Kestir')], [4, Tr('4 Saat Uyu')], [8, Tr('8 Saat Uyu')], [Math.round(untilMorning * 6) / 6, Tr`Sabaha Kadar (${Math.round(untilMorning)} saat)`]];
     this.menu({
-      title: where === 'hotel' ? Tr('Otel Odası') : where === 'home' ? Tr('Evin') : Tr('Kamp'), cls: 'small', sub: Tr`Uyku: ${Math.round(P.energy)}/100 • ${G.timeStr()}`,
+      title: where === 'hotel' ? Tr('Otel Odası') : where === 'home' ? Tr('Evin') : where === 'ground' ? Tr('Yere Kıvrıl') : where === 'fire' ? Tr('Ateşin Başı') : Tr('Kamp'), cls: 'small',
+      sub: Tr`Uyku: ${Math.round(P.energy)}/100 • ${G.timeStr()}` + (cap < 100 ? ' • ' + Tr`Burada en çok ${cap}` : ''),
       // uyku görevi "sabaha kadar" ister: o seçenek parlar
       items: opts.map(([h, n], k) => ({ label: n, qe: k === opts.length - 1 ? ['sleep', where] : ['nap'], fn: () => { if (cost && !G.spend(cost)) return; this.closeAll(); G.sleep(h, where); } })).concat([{ label: Tr('Vazgeç'), fn: () => this.pop() }]),
     });

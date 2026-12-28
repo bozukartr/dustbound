@@ -179,7 +179,7 @@ const ITEMS = {
   // hikâye (js/tale.js): postadan çıkan oyuncak; satılmaz
   tale_horse:   { n: 'Tahta At', c: 'heirloom', p: 0, i: '🐴', max: 1, tale: 1, d: 'Elle oyulmuş küçük bir at. Bir bacağı kırılmış, sonra yapıştırılmış.' },
   // ---- Aletler
-  bedroll:      { n: 'Uyku Tulumu', c: 'tool', p: 4.25, i: '🛏️', max: 1, d: 'Vahşi doğada kamp kurmanı sağlar.' },
+  bedroll:      { n: 'Uyku Tulumu', c: 'tool', p: 4.25, i: '🛏️', max: 1, d: 'Küçük çadırıyla. Kırda yatakta gibi dinlenirsin.' },
   fishing_rod:  { n: 'Olta', c: 'tool', p: 2.1, i: '🎣', max: 1, d: 'Su kenarında balık tutmanı sağlar.' },
   gold_pan:     { n: 'Altın Eleği', c: 'tool', p: 1.5, i: '🥘', max: 1, d: 'Nehir yataklarında altın aramak için.' },
   axe:          { n: 'Balta', c: 'tool', p: 2.25, i: '🪓', max: 1, d: 'Kasaba dışında, yaya olarak ağaç kesmek için.' },
@@ -187,8 +187,8 @@ const ITEMS = {
   pickaxe:      { n: 'Kazma', c: 'tool', p: 2.5, i: '⛏️', max: 1, d: 'Cevher kayalarını kazmak için.' },
   shovel:       { n: 'Kürek', c: 'tool', p: 2.1, i: '⚒️', max: 1, d: 'Hazine kazmak için.' },
   canteen:      { n: 'Matara', c: 'tool', p: 1.2, i: '🫗', max: 1, d: 'On yudum su taşır. Kuyu ve nehirlerde doldur.' },
-  matches:      { n: 'Kibrit', c: 'tool', p: 0.15, i: '🔥', max: 5, d: 'Kutuda on çöp. Rüzgârda sönebilir, ıslakta yanmaz.' },
-  lighter:      { n: 'Çakmak', c: 'tool', p: 4.5, i: '🔥', max: 1, d: 'Kapaklı, benzinli. Rüzgârda da yanar, bitmez.' },
+  matches:      { n: 'Kibrit', c: 'tool', p: 0.15, i: '🔥', max: 5, d: 'Kutuda on çöp. Kamp ateşini yakar. Islakta yanmaz.' },
+  lighter:      { n: 'Çakmak', c: 'tool', p: 4.5, i: '🔥', max: 1, d: 'Kapaklı, benzinli. Kamp ateşini de yakar, bitmez.' },
   torch:        { n: 'Meşale', c: 'tool', p: 0.35, i: '🔥', max: 4, d: 'Yolunu aydınlatır, vurduğunu tutuşturur. Yakmak için ateş gerekir.' },
   lantern:      { n: 'Fener', c: 'tool', p: 2.1, i: '🏮', max: 1, d: 'Karanlıkta yolunu aydınlatır.' },
   hay:          { n: 'Saman', c: 'horse', p: 0.1, i: '🌾', max: 15, d: 'Atını besler, sağlığını ve dayanıklılığını yeniler.' },

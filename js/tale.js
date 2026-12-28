@@ -448,7 +448,7 @@ const TaleSystems = {
   taleHills() {
     const T = this.tale, L = [], W = this.world, g = this.taleGhost(), hm = (this.homes || []).find(q => q.b || q.x !== undefined), pr = this.props.map(id => W.pois.find(p => p.prop === id)).find(Boolean), z = this.biz.find(q => !q.fin), zb = z && W.buildings.find(b => this.bizOf(b) === z);
     const c = hm ? [hm.x !== undefined ? hm.x : hm.b.door.x, hm.y !== undefined ? hm.y : hm.b.door.y] : pr ? [pr.x, pr.y] : zb && zb.door ? [zb.door.x, zb.door.y] : null;
-    if (c && isFinite(c[0])) L.push(['ev', c[0], c[1]]); if ((this.taleReady() || T.end) && this.camp && !this.camp.remove && !c) L.push(['kamp', this.camp.x, this.camp.y]);
+    if (c && isFinite(c[0])) L.push(['ev', c[0], c[1]]); if ((this.taleReady() || T.end) && this.campLit() && !c) L.push(['kamp', this.camp.x, this.camp.y]);
     if (g && (this.taleReady() || T.end || this.season === 1)) L.push(['kasaba', g.x, g.y]); return L;
   },
   taleHillTick(night, near) {

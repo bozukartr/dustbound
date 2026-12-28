@@ -24,12 +24,13 @@ const FireToolSystems = {
   /* yakacak bir şey: çakmak varsa çakmak */
   fireSrc() { const P = this.player; return P.has('lighter') ? 'lighter' : P.has('matches') ? 'matches' : null; },
   matchesLeft() { const P = this.player; return Math.max(0, P.count('matches') * FTL.BOX - (P.struck || 0)); },
+  matchUse(n) { const P = this.player; P.struck = (P.struck || 0) + n; while (P.struck >= FTL.BOX) { P.struck -= FTL.BOX; P.removeItem('matches', 1); if (!P.has('matches')) { P.struck = 0; UI.feed(Tr('Son kibrit çöpüydü.')); } } },
   /* bir kez çakar; yanmazsa false. Kibrit çöpü her çakışta gider */
   strike(tool) {
     const P = this.player, w = FX.wind || { x: 0, y: 0 }, rain = this.blzRain(P.x, P.y), wind = this.insideB ? 0 : Math.hypot(w.x, w.y); if (!P.has(tool)) return false;
     if (this.blzWet(P.x, P.y) && this.world.waterDepth(P.x, P.y) > 10) return false;
     if (tool === 'matches') {
-      P.struck = (P.struck || 0) + 1; Audio_.play('cloth', { vol: 0.7, rate: 2.3 }); if (P.struck >= FTL.BOX) { P.struck = 0; P.removeItem('matches', 1); if (!P.has('matches')) UI.feed(Tr('Son kibrit çöpüydü.')); }
+      this.matchUse(1); Audio_.play('cloth', { vol: 0.7, rate: 2.3 });
       if (rain > 0.3) { UI.feed(Tr('Kibrit ıslandı, yanmadı.'), 'warn'); return false; } if (chance(clamp((wind - 0.7) * 0.4, 0, 0.45))) { UI.feed(Tr('Rüzgâr kibriti söndürdü.'), 'warn'); return false; } return true;
     }
     Audio_.play('gun_dry', { vol: 0.5, rate: 1.7 }); if (rain > 0.8) { UI.feed(Tr('Bu yağmurda çakmak da tutmuyor.'), 'warn'); return false; } return true;
@@ -90,7 +91,7 @@ const FireToolSystems = {
     if (camp) P.lightA = { k: 'torch', t: 0, dur: 0.6, free: 1 }; else if (tool) P.lightA = { k: 'torch', t: 0, dur: FTL.LIGHT[tool], tool }; else { P.torchWait = 3; this.hintOnce('torchlight', Tr('Meşaleyi yakmak için kibrit, çakmak ya da yanan bir ateş gerekir.'), 6); }
   },
   torchLit(P) { P.torchOn = 1; if (!(P.torchT > 0)) P.torchT = FTL.TORCH; this.blzFlare(P.x, P.y, 0.7); },
-  campFireNear(x, y, r) { const W = this.world, near = (a, b) => dist2(a, b, x, y) < r * r; if (this.camp && near(this.camp.x, this.camp.y)) return true; if (this.nomads && this.nomads.some(c => c.spawned && near(c.x, c.y))) return true; const tx = x >> 4, ty = y >> 4; for (let b = ty - 2; b <= ty + 2; b++) for (let a = tx - 2; a <= tx + 2; a++) if (W.inb(a, b) && W.obj[b * WW + a] === O.CAMPFIRE && near(a * TS + 8, b * TS + 8)) return true; return false; },
+  campFireNear(x, y, r) { const W = this.world, near = (a, b) => dist2(a, b, x, y) < r * r; const K = this.campLit(); if (K && near(K.x, K.y)) return true; if (this.nomads && this.nomads.some(c => c.spawned && near(c.x, c.y))) return true; const tx = x >> 4, ty = y >> 4; for (let b = ty - 2; b <= ty + 2; b++) for (let a = tx - 2; a <= tx + 2; a++) if (W.inb(a, b) && W.obj[b * WW + a] === O.CAMPFIRE && near(a * TS + 8, b * TS + 8)) return true; return false; },
   /* molotofun fitili: nişan alınca yakılır, nişan bırakılınca söndürülür */
   wickTick(P, dt) {
     if (P.weapon !== 'molotov' || P.heldTool || P.dead || P.carry) { P.wick = 0; P.throwQ = 0; if (P.lightA && P.lightA.k === 'rag') P.lightA = null; return; }

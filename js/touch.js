@@ -970,7 +970,7 @@ const Touch = {
       B.wheel.ic.innerHTML = s || Icons.glyph('gun', '#f3e6c8', 'ic tg');
     }
     this.ctxLabel('interact', 'e', H.e); this.ctxLabel('work', 'w', H.w);
-    this.ctxLabel('camp', 'c', this._home === 1 ? Tr('Evi Düzenle') : this._home === 2 ? Tr('Evi Tasarla') : '');   // kendi evinin içinde ya da önünde
+    this.ctxLabel('camp', 'c', this._home === 1 ? Tr('Evi Düzenle') : this._home === 2 ? Tr('Evi Tasarla') : P.has('bedroll') ? '' : G.campWord());   // kendi evinin içinde ya da önünde
   },
   /* üst sıranın bağlama göre görünen düğmeleri (saniyede dört kez yoklanır) */
   ctxRow(P, ride) {

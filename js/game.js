@@ -1083,7 +1083,7 @@ const G = {
     const P = this.player, g = k => Input.glyph(k);
     if (P.hunger < 30) this.hintOnce('hunger', Tr`Acıktın. ${g('satchel')} ile çantanı aç ya da ${g('quick')} ile atıştır.`);
     else if (P.thirst < 30) this.hintOnce('thirst', Tr`Susadın. Mataranı iç (${g('quick')}) ya da su başında ${g('interact')} ile iç.`);
-    else if (P.energy < 25) this.hintOnce('sleep', Tr`Yorgunsun. Bir otelde, evinde ya da kampta (${g('camp')}) uyu.`);
+    else if (P.energy < 25) this.hintOnce('sleep', Tr`Yorgunsun. Otelde, evinde ya da kırda ${g('camp')} ile uyu.`);
     else if (this.coldness > 0.05) this.hintOnce('cold', Tr('Üşüyorsun. Kalın bir palto giy ya da ateş yak.'));
     else if (this.hotness > 0.05) this.hintOnce('hot', Tr('Sıcak basıyor. Su iç, bir binaya gir.'));
     else if (this.isNight) this.hintOnce('night', Tr`Gece çöktü. ${g('lantern')} ile fenerini yak.`);
@@ -1091,7 +1091,7 @@ const G = {
     else if (P.riding && !P.riding.motor && Input.device === 'kb') this.hintOnce('rideKb', Tr`${g('moveUp')} sür, ${g('moveLeft')} ${g('moveRight')} dön, ${g('moveDown')} dur. ${g('sprint')} basılı tut: dörtnal. ${g('interact')} ile in.`, 10);
     else if (P.riding && !P.riding.motor) this.hintOnce('ride', Tr`${g('sprint')} basılı tut: dörtnal. ${g('interact')} ile in.`);
     else if (this.law.level > 0) this.hintOnce('law', Tr('Aranıyorsun! Kırmızı alanın dışına çık, görünme.'));
-    else if (!this.world.townAt(P.x, P.y, 60) && this.hour >= 17) this.hintOnce('camp', P.has('bedroll') ? Tr`Akşam oluyor. ${g('camp')} ile kamp kurabilirsin.` : Tr`Kamp için Uyku Tulumu gerekir (genel mağazada ${fmtMoney(ITEMS.bedroll.p)}).`, 10);
+    else if (!this.world.townAt(P.x, P.y, 60) && this.hour >= 17) this.hintOnce('camp', this.fireSrc() ? Tr`Akşam oluyor. ${g('camp')} ile kamp kurabilirsin.` : Tr`Akşam oluyor. Kamp ateşi için kibrit ya da çakmak gerek (genel mağazada kibrit ${fmtMoney(ITEMS.matches.p)}).`, 10);
     else if (this.world.nearWater(P.x, P.y, 20)) this.hintOnce('water', Tr`${g('interact')} ile su iç, ${g('context')} ile diğer seçenekler.`);
   },
   /* Hızlı kullanımda ne kullanılacağı (tehlike kartı da gösterir): zehirliyken önce panzehir, sonra can, su,
@@ -1179,7 +1179,7 @@ const G = {
     // ateşin ısısı mesafeyle azalır: dibinde +18°, kenarda birkaç derece
     let heat = 0;
     const src = (x, y, R) => { const d = dist(x, y, P.x, P.y); if (d < R) heat = Math.max(heat, 18 * clamp((R - d) / (R * 0.6), 0, 1)); };
-    if (this.camp) src(this.camp.x, this.camp.y, this.camp.stokedUntil > this.clock ? 140 : 90);
+    const K = this.campLit(); if (K) src(K.x, K.y, K.stokedUntil > this.clock ? 140 : 90);
     if (this.nomads) for (const c of this.nomads) if (c.spawned) src(c.x, c.y, 80);
     for (const [fx, fy] of this.evFires()) src(fx, fy, 80);   // yol kenarındaki yabancının ateşi (js/roadevents.js)
     const S = this._fireS; if (S && !S.end && S.f.h > 0.1) { const b = S.b; src(clamp(P.x, b.x * TS, (b.x + b.w) * TS), clamp(P.y, b.y * TS, (b.y + b.h) * TS), 90 + 150 * clamp(S.f.h, 0, 1)); }   // yanan bina
@@ -1828,7 +1828,7 @@ const G = {
       lights.push([L.x, L.y, L.r * fl, L.type === 'window' ? 0.75 : 1]);
     }
     for (const [x, y] of fires) lights.push([x, y, 80 * Juice.flicker(x * 0.37 + y, this.t, 0.07), 1]);
-    if (this.camp) lights.push([this.camp.x, this.camp.y, (this.camp.stokedUntil > this.clock ? 140 : 90) * Juice.flicker(3.1, this.t, 0.07), 1]);
+    const K = this.campLit(); if (K) lights.push([K.x, K.y, (K.stokedUntil > this.clock ? 140 : 90) * Juice.flicker(3.1, this.t, 0.07), 1]);
     for (const [fx, fy] of this.evFires()) if (inView(fx, fy, 100)) lights.push([fx, fy, 90 * Juice.flicker(fx * 0.37 + fy, this.t, 0.07), 1]);
     for (const f of Juice.flashes) if (inView(f.x, f.y, 80)) lights.push([f.x, f.y, 80, f.t * 12]);
     if (this.nomads) for (const c of this.nomads) if (c.spawned && inView(c.x, c.y, 100)) lights.push([c.x, c.y, 95 + Math.sin(this.t * 10) * 5, 1]);
@@ -1915,6 +1915,7 @@ const G = {
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(GameSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CarrySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(LootSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(CampingSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(TownLifeSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DriveSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(GroundworkSystems));
