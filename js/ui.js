@@ -3498,25 +3498,6 @@ const UI = {
       build: () => G.stable.map((s, i) => ({ icon: '🐴', label: `${s.name} (${HORSE_BREEDS[s.breed].n})`, fn: () => { G.stable.splice(i, 1); const sp = G.horseSpot(b, G.horse), h = new Horse(sp.x, sp.y, s.breed, { owner: 'player', name: s.name, look: s.look, bond: s.bond }); h.ang = sp.ang; h.named = s.named; G.setHorse(h); this.feed(Tr`🐴 ${h.name} ahırdan çıkarıldı.`); this.pop(); } })),
     });
   },
-  /* Banka: solda yatırma, sağda çekme sütunu; başlıkta hesap ve cüzdan yan yana */
-  openBank() {
-    const P = G.player;
-    this.menu({
-      title: Tr('Banka'), wallet: true, cls: 'small bank', purse: () => [[Tr('Hesap'), fmtMoney(G.bank)]],
-      sub: () => Tr('Yıllık %2 faiz. Ölünce kaybolmaz.'),
-      build: () => {
-        // satırlar çift çift dizilir (yatır, çek): liste iki sütunlu ızgaradır
-        const it = [{ header: Tr('Para Yatır') }, { header: Tr('Para Çek') }];
-        for (const v of [1, 10, 50]) {
-          it.push({ label: Tr`${fmtMoney(v)} Yatır`, qe: ['deposit', v], disabled: P.money < v, why: Tr('Yeterli paran yok.'), fn: () => { P.money -= v; G.bank += v; G.qEvent('deposit', v); } });
-          it.push({ label: Tr`${fmtMoney(v)} Çek`, disabled: G.bank < v, why: Tr('Hesabında bu kadar para yok.'), fn: () => { G.bank -= v; P.money += v; } });
-        }
-        it.push({ label: Tr('Tümünü Yatır'), right: fmtMoney(P.money), qe: ['deposit', P.money], disabled: P.money < 0.01, why: Tr('Yeterli paran yok.'), fn: () => { G.qEvent('deposit', P.money); G.bank += P.money; P.money = 0; } });
-        it.push({ label: Tr('Tümünü Çek'), right: fmtMoney(G.bank), disabled: G.bank < 0.01, why: Tr('Hesabında bu kadar para yok.'), fn: () => { P.money += G.bank; G.bank = 0; } });
-        return it;
-      },
-    });
-  },
   openTrain(b) {
     const P = G.player;
     const here = G.world.towns.find(t => t.id === b.town);
@@ -3607,11 +3588,11 @@ const UI = {
       title: Tr('Ödül İlanları'), cls: 'shop board', ev: 'sheriff', side: (it) => it.sideHtml || '', okLabel: Tr('Bu İşi Al'),
       build: () => {
         const it = [];
-        const A = G.activeBounty, tb = G.insideB && G.world.towns.find(t => t.id === G.insideB.town), tn = tb ? tb.n : '';
+        const A = G.activeBounty;
         if (A) it.push({ html: `<p class="active-b">${Tr`Aktif: <b>${A.name}</b> — ${A.done ? Tr('Etkisiz hale getirildi. Ödülü bir şerif ofisinden al.') : Tr('{0} civarında.', A.where)}`}</p>` });
         for (const b of G.bounties) {
           it.push({ icon: '📜', label: b.name, right: fmtMoney(b.reward), disabled: !!A, why: Tr('Önce aktif ödül avını tamamla.'),
-            sideHtml: Evrak.ilan(b, tn),
+            sideHtml: Evrak.ilan(b),
             fn: () => { G.activeBounty = Object.assign({}, b, { done: false, spawned: false }); G.bounties = G.bounties.filter(x => x !== b); G.setWaypoint(b.x, b.y); this.feed(Tr('📜 Ödül avı kabul edildi. Hedef haritada işaretlendi.')); } });
         }
         return it;

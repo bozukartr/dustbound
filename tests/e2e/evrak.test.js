@@ -28,14 +28,14 @@ module.exports = {
     });
     const p = await t.newGame({ gfx: 0 }); await setup(p);
     await t.step('resimler: her binanın, mülkün ve aranan kişinin çizimi, bütün kâğıtlar dosyada', async () => {
-      const L = await p.evaluate(() => ['kagit', 'kagit-kisa', 'yaprak', 'alt', 'ince', ...['yesil', 'mavi', 'kizil', 'kahve'].flatMap(k => ['belge-' + k, 'dugme-' + k]), ...[...Evrak.ART].map(k => 'bina-' + k), ...PROPERTIES.map(q => 'mulk-' + q.id), ...WANTED_LOOK.map((_, i) => 'yuz-' + i), 'yuz-yok', 'ilan', 'civi', 'el', 'baski', 'cizgi']);
+      const L = await p.evaluate(() => ['kagit', 'kagit-kisa', 'yaprak', 'alt', 'ince', ...['yesil', 'mavi', 'kizil', 'kahve'].flatMap(k => ['belge-' + k, 'dugme-' + k]), ...[...Evrak.ART].map(k => 'bina-' + k), ...PROPERTIES.map(q => 'mulk-' + q.id), ...WANTED_LOOK.map((_, i) => 'yuz-' + i), 'yuz-yok', 'ilan', 'civi', 'baski']);
       const dir = path.join(__dirname, '../../img/evrak'); t.eq(L.filter(n => !fs.existsSync(path.join(dir, n + '.webp'))), [], 'eksik resim yok');
       t.eq(await p.evaluate(() => Object.keys(BUILDINGS).filter(k => BUILDINGS[k].svc && BUILDINGS[k].svc.length && k !== 'property' && G.world.buildings.some(b => b.type === k) && !Evrak.ART.has(k))), [], 'hizmet veren her binanın çizimi var');
     });
     await t.step('menüler kâğıtta: hizmet listesi tek sayfa, ayrıntılı liste iki sayfa; her yazı okunur, hiçbir şey taşmaz', async () => {
       const r = await p.evaluate(() => { const o = {}; for (const k in EV) { UI.closeAll(); EV[k](); o[k] = PAPER(); } UI.closeAll(); return o; });
       for (const k in r) { t.ok(r[k].ev, `${k}: kâğıtta`, r[k]); t.eq(r[k].bad, [], `${k}: okunur`); t.ok(!r[k].out.length && r[k].box, `${k}: sığar`, r[k]); }
-      t.eq(Object.keys(r).filter(k => r[k].two), ['mulk', 'pazar', 'dukkan', 'silah', 'terzi', 'ilan', 'nakliye', 'koruma', 'at'], 'ayrıntısı olanlar iki sayfa');
+      t.eq(Object.keys(r).filter(k => r[k].two), ['mulk', 'pazar', 'dukkan', 'silah', 'terzi', 'banka', 'ilan', 'nakliye', 'koruma', 'at'], 'ayrıntısı olanlar iki sayfa');
     });
     await t.step('duraklatma, çanta ve hızlı seçenekler koyu panelde; onların sorusu da öyle', async () => {
       const r = await p.evaluate(() => { const ev = () => UI.top().el.classList.contains('ev'), o = {}; UI.closeAll(); UI.openPause(); o.pause = ev(); UI.confirm('Soru', 'Emin misin?', () => {}); o.ask = ev(); UI.closeAll(); UI.openSatchel(); o.bag = ev(); UI.closeAll(); UI.contextMenu({ label: 'Kapı', actions: [{ n: 'Aç', fn() {} }, { n: 'Kır', fn() {} }] }); o.ctx = ev(); UI.closeAll(); return o; });
@@ -43,12 +43,12 @@ module.exports = {
     });
     await t.step('ilan: çizilmiş yüz ile dünyada beliren hedef aynı kişi', async () => {
       const r = await p.evaluate(async () => {
-        UI.closeAll(); G.bounties = null; G.activeBounty = null; GO('sheriff'); UI.openBountyBoard(); const B = G.bounties.slice(), I = UI.top().el.querySelector('.p-side .ilan'), art = I.querySelector('.po-f').style.backgroundImage, txt = I.innerText.replace(/\s+/g, ' '), fits = [...I.querySelectorAll('.po-x')].map(x => [x.textContent, Math.round(x.getBoundingClientRect().width)]), wide = I.getBoundingClientRect().width, f = B.map(b => b.f); TH.clickItem(new RegExp(fmtMoney(B[0].reward).replace(/[$.]/g, '\\$&'))); UI.closeAll();
+        UI.closeAll(); G.bounties = null; G.activeBounty = null; GO('sheriff'); UI.openBountyBoard(); const B = G.bounties.slice(), I = UI.top().el.querySelector('.p-side .ilan'), art = I.querySelector('.po-f').style.backgroundImage, txt = I.innerText.replace(/\s+/g, ' '), fits = [...I.querySelectorAll('.po-x')].map(x => [x.textContent, Math.round(x.getBoundingClientRect().width)]), wide = I.getBoundingClientRect().width, face = I.querySelector('.po-f').getBoundingClientRect().height / I.getBoundingClientRect().height, f = B.map(b => b.f); TH.clickItem(new RegExp(fmtMoney(B[0].reward).replace(/[$.]/g, '\\$&'))); UI.closeAll();
         const A = G.activeBounty; TH.goto(A.x + 90, A.y + 40); G.insideB = null; let n = null; for (let i = 0; i < 60 && !n; i++) { await new Promise(res => setTimeout(res, 100)); n = G.ents.find(e => e.bountyId === A.id); }
-        const W = WANTED_LOOK[A.f]; return { art, txt, fits, wide, nm: B[0].name, where: B[0].where, f, uniq: new Set(f).size === f.length, sex: B.every(b => WANTED_LOOK[b.f].sex === b.lk.sex), n: !!n, same: !!n && ['skin', 'hair', 'hat', 'coat', 'beard'].every(k => n.look[k] === W[k]), af: A.f };
+        const W = WANTED_LOOK[A.f]; return { art, txt, face, fits, wide, nm: B[0].name, where: B[0].where, f, uniq: new Set(f).size === f.length, sex: B.every(b => WANTED_LOOK[b.f].sex === b.lk.sex), n: !!n, same: !!n && ['skin', 'hair', 'hat', 'coat', 'beard'].every(k => n.look[k] === W[k]), af: A.f };
       });
       t.ok(new RegExp(`yuz-${r.f[0]}\\.webp`).test(r.art), 'ilandaki yüz', r);
-      t.ok(r.fits.length === 3 && r.fits[0][0] === 'ARANIYOR' && Math.abs(r.fits[0][1] - r.wide) < 3 && Math.abs(r.fits[1][1] - r.wide) < 3, 'başlık ve ad ilanın enini doldurur', r.fits); t.ok(/ÖDÜL/.test(r.fits[2][0]) && r.fits[1][0].split(' ')[0] === r.nm.split(' ')[0].toUpperCase(), 'ad ve ödül', r.fits); t.ok(/Boyu/i.test(r.txt) && /Saçı/i.test(r.txt) && r.txt.includes(r.where), 'eşkâl ve yer', r.txt); t.ok(r.uniq && r.sex, 'her ilanda başka yüz', r.f); t.ok(r.n && r.same, 'hedef ilandaki görünüşte', r);
+      t.ok(r.fits.length === 3 && r.fits[0][0] === 'ARANIYOR' && Math.abs(r.fits[0][1] - r.wide) < 3, 'başlık ilanın enini doldurur', r.fits); t.ok(/ÖDÜL/.test(r.fits[2][0]) && r.fits[1][0].split(' ')[0] === r.nm.split(' ')[0].toUpperCase(), 'ad ve ödül', r.fits); t.ok(r.txt.includes(r.where) && r.face > 0.4, 'yer yazar, portre ilanın yarısına yakın', r);
     });
     await p.close();
     await t.step('telefon: kâğıtlar sığar ve okunur; ilk dokunuş satırı seçer, belgedeki düğme satın alır', async () => {

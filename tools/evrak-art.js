@@ -5,7 +5,7 @@
      node tools/evrak-art.js kagit            → kagit, kagit-kisa, yaprak, belge-*, dugme-*, alt, ince, muhur
      node tools/evrak-art.js bina [tür …]     → bina-<tür>.webp: oyunun kendi dünyasındaki dükkânın cephesi
      node tools/evrak-art.js yuz              → yuz-<sıra>.webp, yuz-yok: ödül ilanındaki gravürler (js/evrak.js WANTED_LOOK)
-     node tools/evrak-art.js ilan             → ilan, civi, el, baski, cizgi: aranıyor ilanının kâğıdı ve süsleri
+     node tools/evrak-art.js ilan             → ilan, civi, baski: aranıyor ilanının kâğıdı
      node tools/evrak-art.js mulk [ad …]      → mulk-<ad>.webp: satılık mülkler (js/data.js PROPERTIES)
    Çizgi ve boya js/inkart.js ile js/inkmodel.js'nindir; dünyanın ham görüntüsü tools/menu-art.js'teki gibi alınır.
    ========================================================== */
@@ -51,13 +51,13 @@ function papers() {
 
 /* ---------------- sayfada: aranıyor ilanı ---------------- */
 /* yüzler tek mürekkeple basılmış gravür gibidir: yüzeyin biçimini izleyen çizgiler koyulukla kalınlaşır, en koyu yerde ikinci
-   yönde tarama gelir; arkada düz çizgili zemin, kemerli çerçeve. Sonuncusu yüzü bilinmeyen kişinin karaltısı (yuz-yok) */
+   yönde tarama gelir; arkada düz çizgili zemin, sade çerçeve. Sonuncusu yüzü bilinmeyen kişinin karaltısı (yuz-yok) */
 function faces() {
-  const W = 330, H = 375, T = InkArt.tile(), Q = InkArt.tile(1), sm = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
+  const W = 520, H = 520, T = InkArt.tile(), Q = InkArt.tile(1), sm = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
   const print = (l, blank) => {
-    const k = 27.6, D = 112, y0 = l.hat === 'none' ? 20.0 : 20.7, ss = 8 / 3, part = InkModel.human(l, null, -Math.PI / 2 + 0.42), cam = { eye: [0, y0 + 0.4, D], at: [0, y0, 0], fov: 2 * Math.atan(H / k / 2 / D) * 180 / Math.PI, mid: [0, 16, 0], box: 13 };
-    const R = InkModel.shoot([part], cam, W * ss, H * ss, [-0.62, 0.55, 0.62]), fig = InkModel.draw(R, ss * 0.95, { pen: 1, sat: 1, lines: [0, 0.6, 1.05, 2.0] }).getContext('2d').getImageData(0, 0, R.w, R.h).data;
-    const c = document.createElement('canvas'); c.width = W * ss; c.height = H * ss; const g = c.getContext('2d'), I = g.createImageData(c.width, c.height), d = I.data, P = 5.1 * ss / 2;
+    const k = 49, D = 112, y0 = l.hat === 'none' ? 21.0 : 21.6, ss = 2, part = InkModel.human(l, null, -Math.PI / 2 + 0.42), cam = { eye: [0, y0 + 0.4, D], at: [0, y0, 0], fov: 2 * Math.atan(H / k / 2 / D) * 180 / Math.PI, mid: [0, 16, 0], box: 13 };
+    const R = InkModel.shoot([part], cam, W * ss, H * ss, [-0.62, 0.55, 0.62]), fig = InkModel.draw(R, ss * 1.35, { pen: 1, sat: 1, lines: [0, 0.6, 1.05, 2.0] }).getContext('2d').getImageData(0, 0, R.w, R.h).data;
+    const c = document.createElement('canvas'); c.width = W * ss; c.height = H * ss; const g = c.getContext('2d'), I = g.createImageData(c.width, c.height), d = I.data, P = 6.6 * ss / 2;
     for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
       const i = y * c.width + x, u = x / c.width - 0.5, v = y / c.height, n = T[(y & 255) * 256 + (x & 255)] - 0.5, n2 = Q[(y & 255) * 256 + (x & 255)] - 0.5, rx = x - R.x, ry = y - R.y, j = rx >= 0 && ry >= 0 && rx < R.w && ry < R.h ? ry * R.w + rx : -1, on = j >= 0 && fig[j * 4 + 3] > 40;
       let dark, ph, ph2, edge = 0;
@@ -68,16 +68,15 @@ function faces() {
       d[i * 4] = 38; d[i * 4 + 1] = 24; d[i * 4 + 2] = 17; d[i * 4 + 3] = 255 * Math.max(a1, a2, edge) * (0.94 + n * 0.12);
     }
     g.putImageData(I, 0, 0);
-    // kemerli çerçeve: dışı silinir, iki çizgi
-    const F = (m) => { const r = c.width / 2 - m, p = new Path2D(); p.moveTo(m, c.height - m); p.lineTo(m, m + r * 0.52); p.ellipse(c.width / 2, m + r * 0.52, r, r * 0.52, 0, Math.PI, Math.PI * 2); p.lineTo(c.width - m, c.height - m); p.closePath(); return p; };
-    g.globalCompositeOperation = 'destination-in'; g.fill(F(15 * ss / 2)); g.globalCompositeOperation = 'source-over'; g.strokeStyle = '#261811'; g.lineWidth = 5.4 * ss / 2; g.stroke(F(4.5 * ss / 2)); g.lineWidth = 1.7 * ss / 2; g.stroke(F(15 * ss / 2));
+    // sade çerçeve
+    g.lineWidth = 7 * ss / 2; g.strokeStyle = '#261811'; g.strokeRect(3.5 * ss / 2, 3.5 * ss / 2, c.width - 7 * ss / 2, c.height - 7 * ss / 2);
     const o = document.createElement('canvas'); o.width = W; o.height = H; const q = o.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, W, H);
     // saydamlık az basamaklı: dosya küçük kalır
     const E = q.getImageData(0, 0, W, H), e = E.data; for (let i = 0; i < e.length; i += 4) { e[i] = 38; e[i + 1] = 24; e[i + 2] = 17; e[i + 3] = Math.round(e[i + 3] / 36.4) * 36.4; } q.putImageData(E, 0, 0); return o.toDataURL('image/webp', 0.4);
   };
   return [...WANTED_LOOK.map(l => print(l)), print({ sex: 'm', skin: '#a8734c', hair: '#1a1410', hairStyle: 0, beard: 0, hat: 'cowboy', hatCol: '#2a2422', coat: '#28303a', shirt: '#2a272b', pants: '#2a2a30', eyes: '#3a2a1a', coatLen: 0.7, outfit: 'jacket' }, true)];
 }
-/* ilanın kâğıdı (duvarda kalmış: kat izi, su lekesi, yırtık köşe), çivisi, işaret eden eli, baskı izi ve süslü çizgisi */
+/* ilanın kâğıdı (duvarda kalmış: kat izi, su lekesi, yırtık köşe), çivisi ve baskı izi */
 function wanted() {
   InkArt.paper(); const out = {}, s = 1.7, r = PortraitArt.rng(771), N = (v) => InkArt.wave(v);
   { const w0 = 540, h0 = 600, pad = 20, W = Math.round((w0 + pad * 2) * s), H = Math.round((h0 + pad * 2) * s), m = pad * s, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), P = [], x1 = W - m, y1 = H - m, bite = (d) => (r() < 0.07 ? d * s * r() : 0);
@@ -100,17 +99,8 @@ function wanted() {
     for (let i = 0; i < 26; i++) { const x = r() * W, y = r() * H, a = r() * 6.3, l = (24 + r() * 90) * s; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a + 0.3) * l * 0.5, y + Math.sin(a + 0.3) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l); g.lineWidth = 1.2 * s; g.strokeStyle = 'rgba(92,54,22,.13)'; g.stroke(); g.translate(1.3 * s, 1.3 * s); g.strokeStyle = 'rgba(255,248,220,.26)'; g.stroke(); g.setTransform(1, 0, 0, 1, 0, 0); }
     g.restore(); const p = InkArt.pen(W, H, s); p.ribbon(Object.assign(P.slice(), { closed: true }), 0.9 * p.pw, { whole: true, jit: 0.14, al: 0.8 }); g.drawImage(p.I.canvas, 0, 0); out.ilan = c.toDataURL('image/webp', 0.78); }
   { const w = 34 * 2, c = document.createElement('canvas'); c.width = c.height = w; const g = c.getContext('2d'), o = w / 2; g.save(); g.shadowColor = 'rgba(20,8,2,.75)'; g.shadowBlur = 7; g.shadowOffsetX = 5; g.shadowOffsetY = 8; const f = g.createRadialGradient(o - 5, o - 6, 1, o, o, 15); f.addColorStop(0, '#b9b2a8'); f.addColorStop(0.35, '#6d6660'); f.addColorStop(1, '#2b2623'); g.fillStyle = f; g.beginPath(); for (let i = 0; i <= 9; i++) { const a = i / 9 * TAU, q = 13.5 + N(i % 9 * 2.3) * 1.6; g.lineTo(o + Math.cos(a) * q, o + Math.sin(a) * q); } g.fill(); g.restore(); g.lineWidth = 2; g.strokeStyle = '#1a1210'; g.stroke(); g.beginPath(); g.moveTo(o - 6, o + 2); g.lineTo(o + 4, o - 4); g.lineWidth = 1.6; g.strokeStyle = 'rgba(20,14,12,.55)'; g.stroke(); out.civi = c.toDataURL('image/webp', 0.9); }
-  // işaret eden el: kol yeni, dört kıvrık parmak, uzanan işaret parmağı; tek mürekkep
-  { const w = 150 * 2, h = 70 * 2, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.scale(2, 2); g.lineJoin = g.lineCap = 'round'; const INK = '#261811', S = (d, lw, fill) => { const p = new Path2D(d); if (fill) { g.fillStyle = fill; g.fill(p); } g.lineWidth = lw; g.strokeStyle = INK; g.stroke(p); };
-    S('M4 17 L30 14 L31 57 L4 54 Z', 2.2, INK); S('M31 13 L41 12 L42 58 L31 58 Z', 2.2, '#e9d5a4');
-    S('M42 17 C54 10 66 9 78 14 C84 11 92 11 96 15 L138 17 C146 18 146 28 138 28 L98 29 C101 33 100 38 96 40 C98 45 95 50 90 50 C90 55 86 58 81 57 C66 60 52 58 42 54 Z', 2.4, '#e9d5a4');
-    for (const d of ['M98 29 L82 29 C77 29 76 38 82 39 L96 40', 'M82 39 C77 40 77 49 82 49 L90 50', 'M82 49 C78 50 78 56 81 57', 'M78 14 C74 18 68 20 62 20', 'M96 15 C92 19 88 20 84 20', 'M131 18 C129 21 129 25 131 27']) S(d, 1.7);
-    for (let i = 0; i < 8; i++) S(`M${46 + i * 3.6} ${52 - i * 0.5} L${50 + i * 3.6} ${43 + i * 0.4}`, 1.0); for (let i = 0; i < 7; i++) S(`M${100 + i * 5} 27 L${103 + i * 5} 24`, 0.9); for (let i = 0; i < 4; i++) { g.strokeStyle = '#e9d5a4'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(8, 23 + i * 9); g.lineTo(27, 21 + i * 9.6); g.stroke(); }
-    out.el = c.toDataURL('image/webp', 0.9); }
   // baskı izi: mürekkebin tutmadığı benekler (yazının maskesi)
   { const w = 512, c = document.createElement('canvas'); c.width = c.height = w; const g = c.getContext('2d'), I = g.createImageData(w, w), T = InkArt.tile(), Q = InkArt.tile(1); for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const n = Q[(y & 255) * 256 + (x & 255)], m = T[(y & 255) * 256 + (x & 255)], z = r(), v = m * 0.62 + n * 0.38, q = Math.max(0, Math.min(1, (v - 0.27) / 0.16)); I.data[(y * w + x) * 4 + 3] = 255 * Math.round((0.70 + 0.28 * q - (z < 0.012 ? 0.4 : z * 0.05)) * 12) / 12; } g.putImageData(I, 0, 0); out.baski = c.toDataURL('image/webp', 0.6); }
-  // çizgi: iki yandan incelen, ortası süslü
-  { const w = 440 * 2, h = 18 * 2, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.scale(2, 2); g.fillStyle = '#261811'; const cx = 220, cy = 9; g.fillRect(0, cy - 3.2, 182, 2.4); g.fillRect(0, cy + 1.6, 182, 0.9); g.fillRect(258, cy - 3.2, 182, 2.4); g.fillRect(258, cy + 1.6, 182, 0.9); const D = (x, a) => { g.beginPath(); g.moveTo(x - a * 1.5, cy); g.lineTo(x, cy - a); g.lineTo(x + a * 1.5, cy); g.lineTo(x, cy + a); g.fill(); }; D(cx, 6.4); D(cx - 19, 3.8); D(cx + 19, 3.8); D(cx - 32, 2.2); D(cx + 32, 2.2); out.cizgi = c.toDataURL('image/webp', 0.9); }
   return out;
 }
 
