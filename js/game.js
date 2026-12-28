@@ -329,11 +329,16 @@ const G = {
     if (P.has('coat_sheep')) P.coat = 'coat_sheep';
     const hat = profile.look.hat;
     if (hat !== 'none') P.inv['hat_' + hat] = 1;
+    // katalogdan alınanlar (js/catalog.js): üstlük giyilir, ötekiler heybede; harcanmayan para cepte
+    if (profile.coat) { P.inv[profile.coat] = 1; P.coat = profile.coat; }
+    for (const id of profile.items || []) P.inv[id] = (P.inv[id] || 0) + 1;
+    if (profile.money !== undefined) P.money = profile.money;
     if (BG.horse) {
       // başlangıç atı oyuncunun yanında boş bir yerde (lamba, çit, fıçı, kaya, ağaç üstünde değil)
       const f = this.spiralFree(sx + 20, sy + 10, 160, (x, y) => this.horseFree(x, y, 0) ? [x, y] : null) || [sx + 20, sy + 10];
       const h = new Horse(f[0], f[1], BG.horse, { owner: 'player', name: pick(HORSE_NAMES) });
       if (home) { h.x = home.horse[0]; h.y = home.horse[1]; h.ang = home.horse[2]; P.ang = home.ang; h.name = Tr('Yaşlı Kısrak'); }
+      if (profile.horse) { this.horseRename(h, profile.horse.name); h.named = profile.horse.own || undefined; }
       this.setHorse(h, true);
     }
     if (this.world._mapLate) { this.world._mapLate = false; this._late = [() => this.world.buildMapImage(true)]; }   // haritanın kaba resmi filmin karanlığında
@@ -393,7 +398,7 @@ const G = {
   /* yeni oyunun ertelenen işleri: film oynuyorsa karanlıkta teker teker (js/film.js feed), yoksa hemen */
   lateRun(one) { const L = this._late; while (L && L.length) { try { L.shift()(); } catch (e) { console.warn(e); } if (one) return true; } this._late = null; return false; },
   startPlay() {
-    this.state = 'play';
+    this.state = 'play'; UI.scene.close();
     setTimeout(() => { if (this.state === 'play' && typeof Film !== 'undefined') Film.heat(); }, 9000);   // ilk filmin gölgelendiricileri
     UI.showLoading(false);
     UI.hideScreens();
@@ -484,7 +489,7 @@ const G = {
   slotMetaNow(thumb = true) {
     const P = this.player, t = this.curTown ? this.world.towns.find(x => x.id === this.curTown) : null;
     const reg = this.world.regionAt ? this.world.regionAt(P.x, P.y) : null;
-    return { name: P.name, age: this.age, money: P.money, bg: this.background, diff: this.difficulty, day: this.day, year: this.year, place: t ? t.n : (reg ? (reg.n || reg) : ''), savedAt: Date.now(), playtime: Math.round(this.playtime), biz: (this.biz || []).length, thumb: thumb ? this.slotThumb() : null, v: SAVE_V };
+    return { name: P.name, age: this.age, money: P.money, bg: this.background, diff: this.difficulty, day: this.day, year: this.year, place: t ? t.n : (reg ? (reg.n || reg) : ''), savedAt: Date.now(), playtime: Math.round(this.playtime), biz: (this.biz || []).length, thumb: thumb ? this.slotThumb() : null, face: this.saveFace(P), v: SAVE_V };
   },
   /* Yuvanın küçük resmi: ekranda görünen alan, JPEG */
   slotThumb() {
@@ -522,6 +527,8 @@ const G = {
     return best;
   },
   hasSave() { return !!this.latestSave(); },
+  /* ana menüdeki çizim (js/menu-scene.js): kişinin görünüşü ve atı. Oyundan ya da kayıt dosyasından */
+  saveFace(P, h = this.horse) { const c = P.coat && ITEMS[P.coat] ? ITEMS[P.coat].coat : null, L = Object.assign({}, P.look, c ? { coat: c.col || P.look.coat, coatLen: c.len || 0, outfit: c.style || 'jacket', cp: c.cp || 0, vestC: c.vestC || 0, vestP: c.vestP || 0 } : {}); delete L.mask; return { look: L, horse: h && !h.dead ? h.look : null }; },
   saveInfo() { const L = this.latestSave(); return L ? Object.assign({ slot: L.n, kind: L.kind }, L.meta) : null; },
   deleteSlot(n) {
     if (!n) return;
@@ -1904,7 +1911,7 @@ const G = {
     for (const e of this.ents) if (e.kind === 'animal' && e.state === 'attack') e.remove = true;
     this.advanceClock(18 * 60);
     this.cam.x = P.x; this.cam.y = P.y;
-    this.state = 'play';
+    this.state = 'play'; UI.scene.close();
     Audio_.playMusic('explore');
     const msg = Tr`${t.n} doktoru seni ölümün kıyısından döndürdü. <b>${fmtMoney(lost)}</b> kaybettin ve vücudunda kalıcı izler kaldı (maks. sağlık -3).`;
     if (!this.hintOnce('death', msg, 9)) UI.help(msg, 9);

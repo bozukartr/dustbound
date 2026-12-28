@@ -182,7 +182,7 @@ const STORY_CAST = {
       say: [[3.4, CH, Tr('Bir... iki... üç...'), { name: N.C }]], tail: 3.6, cues: [[2.4, 'hawk', { vol: 0.16 }]] });
 
     /* ================ 3. on dört yıl sonra ================ */
-    const farm = bg === 'farm' && o.start !== false, me = S.actor('P', look, P.x, P.y, P.ang, { age: 18 });
+    const farm = bg === 'farm' && o.start !== false, me = S.actor('P', Object.assign({}, P.lookNow ? P.lookNow() : look, { gun: false, backGun: false }), P.x, P.y, P.ang, { age: 18 });   // katalogdan aldığı üstlük üstünde
     const card = [2.2, 4.2, `<small>${Tr('On dört yıl sonra')}</small>1890`, 'place'];
     const say3 = [[2.6, null, Tr('On dört yıl oldu. Nereden geldiğini hiç sormadı.')], [0.9, null, Tr('Bir gün sorar. Şimdilik kendi yolunu bulsun.')]];
     let s17;

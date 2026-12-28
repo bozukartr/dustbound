@@ -253,17 +253,17 @@
     }
     if (L.hood) return;   // başa geçirilmiş çuval: saç ve kulak kumaşın içinde kalır
     // Ayrımın iki yanındaki saç alnı ve şakakları sarar.
-    const hs = L.hairStyle, bare = !L.hat || L.hat === 'none';
+    const hs = L.hairStyle, bare = !L.hat || L.hat === 'none', K = kid ? '' : hairKind(L), pulled = ['tail', 'braid', 'lowbun', 'topbun', 'plaits', 'slick', 'pomp'].includes(K);
     if (L.fem || hs !== 3) {
-      const wave = hs === 4 || hs === 7, lift = bare ? (wave ? 0.65 : 0.39) : 0;
+      const wave = K ? K === 'wavy' || K === 'curly' : hs === 4 || hs === 7, lift = bare ? (wave ? 0.65 : K === 'slick' ? 0.24 : pulled && K !== 'pomp' ? 0.2 : 0.39) : 0;
       const part = hs === 5 ? -0.88 : L.fem ? 0 : 0.78;
       m.set({ mat: MAT.LOCK });
       m.surf(small ? 22 : 40, small ? 5 : 9, (u, v) => {
         const a = (u - 0.5) * TAU, c = Math.cos(a), side = Math.sin(a);
         const temple = Math.abs(a);
-        const fringe = (hs === 5 ? .22 * side : 0) + (hs === 9 ? .25 : 0);
+        const fringe = (hs === 5 ? .30 * side : 0) + (kid ? (hs === 9 ? .25 : 0) : K === 'thin' ? .22 + .62 * bell(temple - .60, .30) : K === 'slick' ? .42 : pulled ? .20 : 0);
         const hairline = (kid ? 23.32 : 23.48) + fringe + .16 * bell(a - part, .18) - .24 * bell(a + .31, .43);
-        const behind = (L.longHair ? 20.35 : 20.84) + 1.58 * bell(temple - 1.56, .37);
+        const behind = (L.longHair ? 20.35 : K === 'bob' ? 20.1 : 20.84) + 1.58 * bell(temple - 1.56, .37);
         const edge = lerp(hairline, behind, ActorMotion.ease((temple - .68) / .67))
           - .68 * bell(temple - 1.22, .128);
         const t = Math.sin(v * Math.PI / 2), y = lerp(edge, topY, t), f = section(y);
@@ -271,10 +271,11 @@
         const sweep = Math.max(c, 0) * (0.065 + 0.11 * Math.cos(5*a + v*4));
         const thickness = (.15 + curl + sweep + .05 * Math.sin(v*Math.PI)) * (1 - v**5);
         const z = side * f(1) * extent(y), x = depth(y, z, c, f(2), f(3), f(4));
-        return [x + thickness * c, y + t * (.14 + lift + curl*(1-t)), z + thickness * side];
+        const up = (K === 'pomp' && bare ? .95 * Math.max(0, c) ** 1.3 : K === 'side' && bare ? .26 * side : 0) * Math.sin(Math.PI * Math.min(1, v * 1.02)) ** .8;   // öne kabartma, yana tarama
+        return [x + thickness * c - (K === 'slick' ? .16 * t * Math.max(0, c) : 0), y + t * (.14 + lift + up + curl*(1-t)), z + thickness * side];
       }, (p) => shade(hair, 0.038 * Math.sin(13 * Math.atan2(p[2], p[0]) + p[1])), [0, 22.2, 0]);
       // Saç ayrımından şakaklara doğru incelen, saç çizgisini kıran tutamlar.
-      if (bare && !small && hs !== 9) {
+      if (bare && !small && !pulled && K !== 'curly' && (kid ? hs !== 9 : K !== 'thin')) {
         for (const side of [-1, 1]) {
           const span = side < 0 ? part + 1.18 : 1.18 - part;
           m.surf(14, 4, (u, v) => {
@@ -314,6 +315,28 @@
       }
       m.ell(0.05, 21.58, side * (kid ? 2.30 : 2.18), 0.39, 0.65, 0.29, skin, { nu: 8, nv: 5 });
       m.ell(0.19, 21.62, side * (kid ? 2.51 : 2.39), 0.20, 0.37, 0.09, shade(skin, -0.24), { nu: 6, nv: 4 });
+    }
+  }
+  /* Saçın biçimi: katalogda seçilen her ad oyunda da ayrı görünür (js/data.js LOOKS.hairStyle, hairStyleF) */
+  const HAIR_M = ['short', 'long', 'tail', 'bald', 'wavy', 'side', 'slick', 'curly', 'braid', 'thin'], HAIR_F = ['bob', 'long', 'topbun', 'lowbun', 'wavy', 'side', 'pomp', 'curly', 'braid', 'plaits'];
+  const hairKind = (L) => (L.fem ? HAIR_F : HAIR_M)[L.hairStyle | 0] || 'short';
+  /* saç çizgisinin dışına çıkan parçalar: topuz, kuyruk, örgü, bukle, küt kesim. Şapkalıyken tepedekiler enseye iner */
+  function hairParts(m, L, hair, hatOn) {
+    const K = hairKind(L), small = L.smallFace, tie = C(L.fem ? '#8a3a34' : '#3a2a20'), O = { nu: small ? 6 : 9, nv: small ? 4 : 6 };
+    const bun = (x, y, r) => { m.ell(x, y, 0, r, r * .92, r * 1.06, shade(hair, -.05), O); if (!small) m.ell(x - .1, y + .12, 0, r * .62, r * 1.02, r * .55, shade(hair, .05), O); };
+    // örgü: noktalar arasında sıra sıra düğüm, ucunda bağ
+    const plait = (P, r0) => { let len = 0; for (let i = 1; i < P.length; i++) len += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2]); const n = Math.round(len / (r0 * (small ? 1.7 : 1.08))); for (let i = 0; i <= n; i++) { const t = i / n * (P.length - 1), k = Math.min(P.length - 2, Math.floor(t)), f = t - k, a = P[k], b = P[k + 1], r = r0 * (1 - .28 * i / n), q = i % 2 ? 1 : -1; m.ell(a[0] + (b[0] - a[0]) * f + q * .07, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f + q * .11, r, r * .86, r, shade(hair, q * .055), { nu: small ? 5 : 8, nv: small ? 3 : 5 }); } const e = P[P.length - 1]; m.ell(e[0], e[1] - r0 * .55, e[2], r0 * .42, r0 * .3, r0 * .42, tie, { nu: 6, nv: 4 }); m.ell(e[0], e[1] - r0 * 1.15, e[2], r0 * .36, r0 * .55, r0 * .36, hair, { nu: 6, nv: 4 }); };
+    if (K === 'topbun') { if (hatOn) bun(-2.35, 20.95, .92); else bun(-1.05, 25.25, 1.28); }
+    else if (K === 'pomp') bun(hatOn ? -2.35 : -2.0, hatOn ? 20.95 : 23.6, hatOn ? .92 : 1.12);
+    else if (K === 'lowbun') bun(-2.45, 20.85, 1.1);
+    else if (K === 'tail') { m.tube([-2.05, 21.5, 0], [-2.95, 20.2, 0], .52, .62, hair, { seg: 7 }); m.tube([-2.95, 20.2, 0], [-2.75, 17.3, 0], .62, .12, hair, { seg: 7 }); m.ell(-2.15, 21.45, 0, .42, .5, .6, tie, { nu: 7, nv: 5 }); }
+    else if (K === 'braid') plait(L.fem ? [[-1.75, 20.6, .9], [-.6, 19.0, 2.35], [1.75, 17.4, 2.25], [2.15, 14.4, 1.9]] : [[-2.15, 21.2, 0], [-2.75, 19.4, 0], [-2.55, 15.6, 0]], L.fem ? .62 : .52);
+    else if (K === 'plaits') for (const s of [-1, 1]) plait([[-.35, 21.1, s * 2.25], [.3, 19.2, s * 2.7], [1.95, 17.3, s * 2.35], [2.15, 14.8, s * 2.05]], .5);
+    else if (K === 'bob') { m.ell(-1.05, 20.95, 0, 1.75, 2.0, 2.42, hair, { nu: 10, nv: 7 }); for (const s of [-1, 1]) { m.tube([.35, 23.2, s * 2.02], [.28, 20.3, s * 2.28], .55, .62, hair, { seg: 7 }); m.ell(.32, 20.2, s * 2.25, .72, .6, .55, hair, { nu: 7, nv: 5 }); } }
+    else if (K === 'curly') {
+      const rows = L.fem ? [[25.1, .95, .5], [24.2, 2.15, .85], [22.9, 2.6, .95], [21.5, 2.75, .98], [20.1, 2.7, .95], [18.9, 2.35, .8]] : [[25.0, 1.0, .5], [24.25, 2.1, .72], [23.1, 2.45, .72], [21.9, 2.5, .6]];
+      rows.forEach(([y, R, r], j) => { if (hatOn && y > 22.4) return; const n = small ? 7 : 11; for (let i = 0; i < n; i++) { const a = (i + (j % 2) * .5) / n * TAU, c = Math.cos(a), face = y > 23.6 ? 2 : y > 22.5 ? .30 : .12; if (c > face) continue; const q = 1 + .16 * Math.sin(i * 5.3 + j * 2.1); m.ell(-.25 + R * .98 * c, y + .16 * Math.sin(i * 3.7 + j), R * Math.sin(a), r * q, r * q * .92, r * q, shade(hair, .06 * Math.sin(i * 2.9 + j * 4)), { nu: small ? 5 : 8, nv: small ? 3 : 5 }); } });
+      if (!hatOn) for (const z of [-1.25, -.42, .42, 1.25]) m.ell(1.75 - Math.abs(z) * .22, 24.15 + .1 * Math.sin(z * 9), z, .62, .52, .56, shade(hair, .03 * Math.sin(z * 7)), { nu: small ? 5 : 8, nv: small ? 3 : 5 });
     }
   }
   // Yatay kesitler: yükseklik, derinlik yarıçapı, genişlik yarıçapı, merkez X ve Z.
@@ -730,7 +753,8 @@
     else if (L.mask === 'sack') { B(3, MAT.CLOTH); m.ell(0.2, 22.0, 0, 2.7, 2.95, 2.6, C(maskCol(L)[0]), { nu: 12, nv: 8 }); }
     if (!hatOn && L.mask !== 'sack' && !L.portrait) { B(3, MAT.HAIR); m.ell(-0.25, 22.9, 0, 2.35, 1.6, 2.35, hair, { nu: 12, nv: 6, ymin: -0.2 }); }
     if (L.longHair) { B(3, L.portrait ? MAT.LOCK : MAT.HAIR); m.ell(-1.6, 19.9, 0, 1.6, L.fem ? 3.6 : 2.8, 2.45, hair, { nu: 10, nv: 7 }); }
-    if (L.bun && !L.hood) { B(3, MAT.HAIR); m.ell(-1.2, 24.4, 0, 1.4, 1.3, 1.4, shade(hair, -0.1), { nu: 8, nv: 5 }); }
+    if (L.portrait && !L.kid && !L.hood && !(L.mask === 'sack' && !L.cloth)) { B(3, MAT.LOCK); hairParts(m, L, hair, hatOn); }
+    else if (L.bun && !L.hood) { B(3, MAT.HAIR); m.ell(-1.2, 24.4, 0, 1.4, 1.3, 1.4, shade(hair, -0.1), { nu: 8, nv: 5 }); }
     if (hatOn) {
       // Şapka kenarını saç çizgisine oturt.
       if (L.hatDrop) m.push(M4.translate(0, -L.hatDrop, 0));
