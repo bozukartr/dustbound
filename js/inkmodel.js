@@ -113,8 +113,8 @@ void main(){
       const t = X[j + 2]; if (t > 40) { q[j] = 42; q[j + 1] = 26; q[j + 2] = 18; q[j + 3] = t * (l < 60 ? 0.35 : 0.5) * sm(0, 60, d[j] + d[j + 1]); }
     }
     G2.putImageData(D, 0, 0); g.S.putImageData(S, 0, 0); g.I.putImageData(I, 0, 0); InkArt.hatch(g, o); G2.drawImage(g.H.canvas, 0, 0);
-    const E = edges(R), L = join(trace(E, thin(E, w, h), w), 3.2 * s), W = o.lines || [0, 0.75, 1.25, 2.3], at = (x, y) => C[((y | 0) * w + (x | 0)) * 4 + 3] - 1;
-    for (const p0 of L) { const n = p0.p.length; if (n < (p0.k === 1 ? 10 : 4) * s) continue; const m0 = p0.p[n >> 1], eye = [24, 25].includes(at(m0[0], m0[1])), p = smooth(p0.p, Math.max(2, Math.round((eye ? 1.2 : 2.4) * s)));
+    const E = edges(R), L = join(trace(E, thin(E, w, h), w), 5 * s), W = o.lines || [0, 0.75, 1.25, 2.3], at = (x, y) => C[((y | 0) * w + (x | 0)) * 4 + 3] - 1;
+    for (const p0 of L) { const n = p0.p.length; if (n < (p0.k === 1 ? 10 : p0.k === 2 ? 4 : 2) * s) continue; const m0 = p0.p[n >> 1], eye = [24, 25].includes(at(m0[0], m0[1])), p = smooth(p0.p, Math.max(2, Math.round((eye ? 1.2 : 2.4) * s)));
       g.ribbon(p, W[p0.k] * g.pw * (eye ? 0.55 : 1), { jit: eye ? 0.05 : p0.k === 3 ? 0.16 : 0.24, flat: p0.k > 1, whole: true }); }
     G2.drawImage(g.I.canvas, 0, 0); return c;
   }
