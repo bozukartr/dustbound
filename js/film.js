@@ -542,7 +542,7 @@ const Film = (() => {
         const f0 = performance.now(), g = groups(S)[0], ok = (!g || buildGroup(S, g, f0 + 50, true)) && buildCast(S, f0 + 50, true), rdy = F.ready();
         if (ok && !S.tm.scene) S.mark('scene'); if (rdy && !S.tm.shader) S.mark('shader'); if (S.voReady && !S.tm.voice) S.mark('voice');
         const w = performance.now() - f0; S.tm.n++; S.tm.busy += w; S.tm.worst = Math.max(S.tm.worst, w);
-        if ((ok && rdy && S.voReady && S.real > (S.dim ? 0.5 : 0.04)) || S.real > 14) { clearTimeout(preT); pre = null; F.compile(); S.raw = G.state !== 'play'; S.mark('wait'); begin(S); S.mark('begin'); } else return;
+        if ((ok && rdy && S.voReady && S.real > (S.dim ? 0.5 : 0.04) && (!S.dim || S.real > 1.4 || +getComputedStyle(el.black).opacity > 0.97)) || S.real > 14) { clearTimeout(preT); pre = null; F.compile(); S.raw = G.state !== 'play'; S.mark('wait'); begin(S); S.mark('begin'); } else return;
       }
       if (S.phase === 'play') {
         if (S.test) { S.test(S); return; }

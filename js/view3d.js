@@ -279,18 +279,28 @@
   // taşınan alet ve silahınki değişmez, zaten hafiftir). Sinematik hep ayrıntılısını kurar
   const LIVING = /^(live|h|horse|an|bones|car|train|hat)\|/;
   const simple = () => !!G.settings.hyRes && !S.hi && !(D3.film && D3.film.on);
+  /* make bir üreteç de döndürebilir (D3.humanSteps, horseSteps): lazy ise model parça parça kurulur, ekran kartına ayrı karede gider */
+  const MJ = new Map();
   function meshFor(key, make, lazy) {
+    if (lazy && D3.film && D3.film.on) lazy = false;   // filmde çekimin kişisi bir kare bile eksik kalmaz (ağları çekimden önce kurulur: js/film.js buildCast)
     const lod = simple() && LIVING.test(key) ? 2 : 0;
     if (lod) key += '~';
     let m = S.meshes.get(key);
     if (!m) {
       if (S.mfF !== S.frames) { S.mfF = S.frames; S.mfT = 0; }
       if (lazy && S.mfT > 3) return null;
-      const t0 = performance.now();
+      const t0 = performance.now(), spent = () => S.mfT + performance.now() - t0;
       D3.meshLod = lod;
-      try { m = new GPUMesh(D3.renderer.gl, make(), D3.renderer.gl.TRIANGLES, true, null, LIVING.test(key)); } finally { D3.meshLod = 0; }
+      try {
+        let q = MJ.get(key), src = q ? q.m || q.g : make();
+        if (src && src.next) {
+          if (!q && lazy) MJ.set(key, q = { g: src, m: null, f: 0 }); if (q) q.f = S.frames;
+          for (;;) { const r = src.next(); if (r.done) { src = r.value; break; } if (lazy && spent() > 2.2) return null; }
+          if (q) { q.m = src; if (lazy && spent() > 1.2) return null; }
+        }
+        MJ.delete(key); m = new GPUMesh(D3.renderer.gl, src, D3.renderer.gl.TRIANGLES, true, null, LIVING.test(key));
+      } finally { D3.meshLod = 0; S.mfT = spent(); }
       S.meshes.set(key, m);
-      S.mfT += performance.now() - t0;
     }
     m.used = S.frames;
     return m;
@@ -306,6 +316,7 @@
   function warmHorse(L, saddle, bags) { const HL = horseHL(L, saddle, bags); meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL)); }
   function sweepMeshes() {
     if (S.frames % 600 !== 0) return;
+    for (const [k, q] of MJ) if (S.frames - q.f > 900) MJ.delete(k);
     for (const [k, m] of S.meshes) if (S.frames - m.used > 1800) { m.dispose(); S.meshes.delete(k); S.skels.delete(k); }
   }
   /* ---------------- taşınan yükler ----------------
@@ -1272,7 +1283,7 @@
         if (fishing) L.rod = false; // dynamic rod replaces the rigid NPC prop
         const rotS = c.e && c.e.dead && c.e.rot && c.e !== P ? g.rotStage(c.e) : 0; if (rotS) L.rot = rotS;   // js/remains.js
         const key = liveKey(c.e, L);
-        const mesh = meshFor(key, () => buildHuman(L, true), c.e !== P);
+        const mesh = meshFor(key, () => D3.humanSteps(L, true), c.e !== P);
         if (!mesh || (c.e && c.e !== P && skipH.has(c.e))) continue;
         const ph = ((c.e && c.e.id) || 0) * 1.7;
         const actor = c.e;
@@ -1686,7 +1697,7 @@
         const st = c.st, L = c.look || {};
         const HL = horseHL(L, !!st.saddle, !!st.bags);
         const hs = st.dead && c.e && c.e.rot && c.e !== g.horse ? g.rotStage(c.e) : 0; if (hs) { HL.col = D3.rotHide(HL.col, Math.min(2, hs)); if (hs >= 2) { HL.bags = false; HL.pat = 0; } }
-        const mesh = hs >= 3 ? meshFor('bones|horse|' + hs + L.col, () => D3.carcassBones(ANIMALS.whorse, 'whorse', true, hs, HORSE_SK, L.col || '#7a5434')) : meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL), !!c.e && c.e !== P.riding && c.e !== g.horse);
+        const mesh = hs >= 3 ? meshFor('bones|horse|' + hs + L.col, () => D3.carcassBones(ANIMALS.whorse, 'whorse', true, hs, HORSE_SK, L.col || '#7a5434')) : meshFor('horse|' + JSON.stringify(HL), () => D3.horseSteps(HL), !!c.e && c.e !== P.riding && c.e !== g.horse);
         if (!mesh) { skipH.add(c.e); continue; }
         const ph = ((c.e && c.e.id) || 0) * 2.3;
         let pose, root, horseMotion, tilt = null;
@@ -1728,7 +1739,7 @@
           // yabani at: at modeli, eyersiz
           const hs = a.dead && a.rot ? g.rotStage(a) : 0, hc = a.skinned ? '#9a3a2a' : a.look?.col || d.col;
           const HL = horseHL(a.skinned || hs > 1 ? { col: hc, mane: d.col2 || '#2a1c14' } : Object.assign({ mane: d.col2 || '#2a1c14' }, a.look, { col: hc }), false, false); if (hs) HL.col = D3.rotHide(hc, Math.min(2, hs));
-          const mesh = hs >= 3 ? meshFor('bones|horse|' + hs + hc, () => D3.carcassBones(d, a.type, true, hs, HORSE_SK, hc)) : meshFor('horse|' + JSON.stringify(HL), () => buildHorse(HL), true);
+          const mesh = hs >= 3 ? meshFor('bones|horse|' + hs + hc, () => D3.carcassBones(d, a.type, true, hs, HORSE_SK, hc)) : meshFor('horse|' + JSON.stringify(HL), () => D3.horseSteps(HL), true);
           if (!mesh) continue;
           const tip = Phys.topple(a, true), ta = tip ? tip.a : Math.PI / 2, tk = Math.sin(ta);
           const pose = tip ? fallenPose(tip) : animalPose(a, t, swim, m, HORSE_SK);
@@ -2448,7 +2459,7 @@
         const x = reuse ? T0.rect[0] : ttx - TWIN / 2, y = reuse ? T0.rect[1] : tty - TWIN / 2;
         TJ = SC.terrJob = { job: D3.terrainBegin(gl, W, x, y, TWIN, TWIN, reuse), cx: x + TWIN / 2, cy: y + TWIN / 2, v: SC.terrV };
       }
-      if (!hold && TJ && TJ.job.step(hard && !(film && film.budget < 100) ? Infinity : film ? now + film.budget : performance.now() + clamp((g.frameMs || 16.7) * 0.1, 0.6, 1.6))) {
+      if (!hold && TJ && TJ.job.step((off > TSHIFT || (SC.terrUrgent && (below || film || (T0 && T0.below)))) && !(film && film.budget < 100) ? Infinity : SC.terrUrgent && !film ? performance.now() + clamp((g.frameMs || 16.7) * 0.3, 2.5, 5) : film ? now + film.budget : performance.now() + clamp((g.frameMs || 16.7) * 0.1, 0.6, 1.6))) {
         SC.terr = TJ.job.finish(); SC.terrJob = null; SC.terr.below = !!below;
         // kurulum sürerken zemin yeniden değiştiyse pencere bayat kalır, yarım saniye sonra yeniden kurulur
         SC.terrT = now; SC.terrStale = TJ.v !== SC.terrV;

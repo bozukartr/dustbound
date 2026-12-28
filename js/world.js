@@ -3009,13 +3009,14 @@ class World {
     }
     const first = !this.mapCanvas;
     if (first) { this.mapK = G.isMobile() ? 0.5 : 1; this.mapCanvas = makeCanvas(WW * this.mapK, WH * this.mapK); }
-    if (first || (this._mapQ && this._mapQ.fresh)) yield* this.mapDraft();
+    if (first || (this._mapQ && this._mapQ.fresh)) yield* this.draftSteps();
     const left = new Set(); for (let y = 0; y * MAPT < WH; y++) for (let x = 0; x * MAPT < WW; x++) left.add(y * 64 + x);
     this._mapQ = { left, gen: null, k: 0, fresh: first || !!(this._mapQ && this._mapQ.fresh) };
   }
   /* Kaba taslak: dört karoda bir örnek, yumuşatılarak büyütülür. Renkler asıl resmin ortalamasıdır (orman noktaları, eş yükselti
      çizgileri): asıl resim gelince yalnız ayrıntı eklenir, renk değişmez */
-  *mapDraft() {
+  mapDraft() { for (const s of this.draftSteps()) void s; }
+  *draftSteps() {
     const S = 4, w = WW / S, h = WH / S, img = new ImageData(w, h), d = img.data, MC = World.MAPC || (World.MAPC = TINFO.map(t => hexToRgb(t.map))), E = this.elev;
     const row = (y) => { for (let x = 0, q = y * w * 4; x < w; x++, q += 4) {
       const i = (y * S + 2) * WW + x * S + 2, t = this.surfaceTile(i), c = MC[t], road = t === T.TOWN || t === T.ROAD || t === T.BRIDGE || t === T.PLANK || isStoneT(t);

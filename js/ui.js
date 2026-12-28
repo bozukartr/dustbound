@@ -1620,8 +1620,9 @@ const UI = {
     const S = this.mapStatic || (this.mapStatic = document.createElement('canvas'));
     // dünya durduğundan süre resme ayrılır; görünüm oynarken (parmak, kaydırma) az, dururken çok
     if (S._k !== key) this._mapMovT = now; const calm = now - (this._mapMovT || 0) > 120, far = M.zoom * d < (W.mapK < 1 ? 0.8 : 1.6);
-    if (W._mapQ && W.mapFill(calm && far ? 26 : 5, M.cx, M.cy, false, [M.cx - w / 2 / M.zoom, M.cy - h / 2 / M.zoom, M.cx + w / 2 / M.zoom, M.cy + h / 2 / M.zoom])) this.mapDirty = true;   // genel resmin ekrandaki bölgeleri hazır
-    if (W.mapWork(calm ? 14 : 5)) this.mapDirty = true;   // yakın harita parçası hazır
+    if (W._mapQ && W.mapFill(calm && far ? 14 : 5, M.cx, M.cy, false, [M.cx - w / 2 / M.zoom, M.cy - h / 2 / M.zoom, M.cx + w / 2 / M.zoom, M.cy + h / 2 / M.zoom])) this._mapNew = true;   // genel resmin ekrandaki bölgeleri hazır
+    if (W.mapWork(calm ? 10 : 5)) this._mapNew = true;   // yakın harita parçası hazır
+    if (this._mapNew && now - (this._mapPendT || 0) > 150) { this._mapNew = false; this.mapDirty = true; }   // gelen parçalar toplanıp birlikte çizilir
     if (this.mapDirty || S._k !== key || S._gps !== Nav.wp || S._qr !== Nav.q || (this._mapPend && now - (this._mapPendT || 0) > 200)) {
       this.mapDirty = false; S._k = key; S._gps = Nav.wp; S._qr = Nav.q; this._mapPend = false; this._mapPendT = now;
       if (S.width !== c.canvas.width || S.height !== c.canvas.height) { S.width = c.canvas.width; S.height = c.canvas.height; }

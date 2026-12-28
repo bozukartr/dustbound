@@ -35,7 +35,8 @@ const FairSystems = {
     let best = null;
     for (let y = 0; y + h <= Y; y++) for (let x = 0; x + w <= X; x++) {
       if (S[(y + h) * N + x + w] - S[y * N + x + w] - S[(y + h) * N + x] + S[y * N + x]) continue;
-      const z = (i, j) => W.groundZ((x0 + x + i) * TS, (y0 + y + j) * TS), a = [z(0, 0), z(w, 0), z(0, h), z(w, h), z(w / 2, h / 2)], d = Math.hypot(x0 + x + w / 2 - cx, y0 + y + h / 2 - cy) + (Math.max(...a) - Math.min(...a)) * 1.5; if (best && d >= best.d) continue; const e = d + south(x0 + x, y0 + y) * 14 + (road(x0 + x, y0 + y) ? 26 : 0); if (!best || e < best.d) best = { d: e, x: x0 + x, y: y0 + y };
+      const d0 = Math.hypot(x0 + x + w / 2 - cx, y0 + y + h / 2 - cy); if (best && d0 >= best.d) continue;
+      const z = (i, j) => W.groundZ((x0 + x + i) * TS, (y0 + y + j) * TS), a = [z(0, 0), z(w, 0), z(0, h), z(w, h), z(w / 2, h / 2)], d = d0 + (Math.max(...a) - Math.min(...a)) * 1.5; if (best && d >= best.d) continue; const e = d + south(x0 + x, y0 + y) * 14 + (road(x0 + x, y0 + y) ? 26 : 0); if (!best || e < best.d) best = { d: e, x: x0 + x, y: y0 + y };
     }
     return t._fair = best ? { u: F.until, x: (best.x + w / 2) * TS, y: best.y * TS } : { u: F.until, none: 1 };
   },

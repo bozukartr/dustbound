@@ -34,10 +34,11 @@ const G = {
     // grafik (Ayarlar → Grafik): çizim hep 3B,
     // hazır seviye Yüksek, kare hızı sınırsız, parlaklık normal (js/fx.js GFX)
     gfxPreset: 2, fpsCap: 0, bright: 2, ...GFX_PRESETS[2] },
-  timers: { spawn: 0, disc: 0, ach: 0, fire: 0, amb: 0, gps: 0, hud: 0, radar: 0, dev: 0, leg: 0 },
+  timers: { spawn: 0, disc: 0.07, ach: 0.31, fire: 0.13, amb: 0.02, gps: 0.19, hud: 0, radar: 0, dev: 0.23, leg: 0.41, stk: 0.67 },   // saniyelik işler aynı kareye düşmesin
   coldness: 0, hotness: 0, feltTemp: 20, nearFire: false, heatLoad: 0, coldLoad: 0,
 
   resetState() {
+    this._soon = [];
     this.wheelOpen = this.wheelHold = false; this.wheelStart = null;
     this._saveMore = null; this._saveLost = null; this.loadNote = null;   // yüklenen kaydın tanınmayan ve açılamayan bölümleri
     this.ents = []; this.projs = []; this.trains = []; this.parts = new Particles();
@@ -417,7 +418,7 @@ const G = {
     kind = kind || (silent || this.difficulty === 'hard' ? 'auto' : 'manual');
     if (!this.slot) this.slot = this.freeSlot() || 1;
     const P = this.player, sat = P.sitAt && P.sitAt.ev && isFinite(P.sitAt.ev.x0) ? P.sitAt.ev : null;   // sandalyede ya da küvetteyken: oturmadan önce durduğu yer (eşyanın içi değil)
-    const enc = (arr) => { let s = ''; for (let i = 0; i < arr.length; i += 8) { let b = 0; for (let k = 0; k < 8; k++) if (arr[i + k]) b |= 1 << k; s += String.fromCharCode(b); } return btoa(s); };
+    const enc = (a) => { const w = new Uint32Array(a.buffer, a.byteOffset, a.length >> 2), n = w.length >> 1, o = new Uint8Array(n), nib = (x) => Math.imul(x & 0x01010101, 0x10204080) >>> 28; for (let j = 0; j < n; j++) { const x = w[j * 2], y = w[j * 2 + 1]; if (x | y) o[j] = nib(x) | nib(y) << 4; } let s = ''; for (let i = 0; i < n; i += 8192) s += String.fromCharCode.apply(null, o.subarray(i, i + 8192)); return btoa(s); };
     const h = this.horse;
     this.noteBountyState();
     const data = {
@@ -861,7 +862,8 @@ const G = {
     Antics.update(this,sdt);
     if (this.state !== 'play') { this.updateCamera(dt); return; }
     const dmin = sdt * MIN_PER_SEC;
-    this.advanceClock(dmin);
+    if (this._soon.length) this._soon.shift()();   // aynı kareye binmesin diye bırakılan işler: karede bir
+    this.advanceClock(dmin, true);
     this.weatherUpdate(dmin);
     this.survivalUpdate(dmin, false);
     // dead eye
@@ -901,7 +903,7 @@ const G = {
     // çıkılan binanın kapısı, oyuncu kapıdan uzaklaşana kadar açık kalır
     if (this.exitB && (ib || dist2(P.x, P.y, this.exitB.door.x, this.exitB.door.y) > 30 * 30)) this.exitB = null;
     const T_ = this.timers;
-    T_.spawn -= dt; if (T_.spawn <= 0) { T_.spawn = 1; this.spawnTick(); }
+    T_.spawn -= dt; if (T_.spawn <= 0) { T_.spawn = 1; this.spawnTick(true); }
     T_.dev -= dt; if (T_.dev <= 0) { T_.dev = 0.5; this.devTick(); }
     if ((T_.stk = (T_.stk || 0) - dt) <= 0) { T_.stk = 1; this.unstickOwned(); if (ib && ib.off) this.officeSync(ib); }   // satın alınan işletmenin arka ofisi açılır (js/ruins.js)   // katının içinde kalan at, araç ya da oyuncu (js/systems.js)
     T_.leg -= dt; if (T_.leg <= 0) { T_.leg = 0.5; this.legendTick(); }   // efsaneler ve siparişler (js/legends.js)   // görüş alanından çıkan kasabanın bekleyen gelişimi

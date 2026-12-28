@@ -658,7 +658,10 @@
     for (const sd of [-1, 1]) { const A = sd < 0 ? 4 : 6, G_ = sd < 0 ? 8 : 10, n = small ? 8 : 11; for (const y of [10.7, 11.95]) band(CON_ARM, A + 1, y, 0.62, sd, n); for (const y of [13.6, 14.9, 16.15]) band(CON_ARM, A, y, 0.62, sd, n); for (const y of [3.5, 4.5]) band(CON_LEG, G_ + 1, y, 0.5, sd, n); for (const y of [5.75, 6.95, 8.15]) band(CON_LEG, G_, y, 0.6, sd, n); }
   }
   const maskCol = (L) => (typeof MASKV !== 'undefined' && MASKV[L.maskV | 0] || {}).c || (L.mask === 'sack' ? ['#8a6d42'] : ['#a02a20']);
-  function buildHuman(L, ankles = false) {
+  /* İnsan ve at ağı adım adım (üreteç): oyun sürerken yeni bir kasabalının modeli birkaç kareye yayılır (js/view3d.js meshFor) */
+  const whole = (g) => { let r; do r = g.next(); while (!r.done); return r.value; };
+  const buildHuman = (L, ankles) => whole(humanSteps(L, ankles));
+  function* humanSteps(L, ankles = false) {
     if (L.rot >= 3) return D3.boneMan(L, L.rot); if (L.rot) L = D3.rotLook(L);   // çürüyen beden, iskelet (js/bones3d.js)
     const m = new Mesh(6000);
     const skin = C(L.skin), coat = C(L.coat), pants = C(L.pants), shirt = C(L.shirt), hair = C(L.hair || '#3a2618');
@@ -666,20 +669,20 @@
     const layer = style === 'linen' ? coat : shirt, bare = style === 'vest' || style === 'poncho' || style === 'overall';
     const armC = mixc(bare ? layer : coat, SHD, 0.06);
     const B = (b, mat = MAT.CLOTH) => m.set({ bone: b, mat, flags: 0 });
-    if (L.skirt && !L.wrap) skirt(m, Object.assign({ _ank: ankles }, L), L.smallFace); else for (const sd of [-1, 1]) trousers(m, sd, ankles, L.smallFace, pants, L);
+    if (L.skirt && !L.wrap) skirt(m, Object.assign({ _ank: ankles }, L), L.smallFace); else for (const sd of [-1, 1]) { trousers(m, sd, ankles, L.smallFace, pants, L); yield; }
     if (L.wrap) {
       kidWrap(m, L, coat, shirt, skin);
       B(3, MAT.FACE); m.tube([0, 17.6, 0], [0.12, 19.9, 0], 0.84, 0.80, skin, { seg: 10, caps: false });
       liveHead(m, L, skin, hair);
       return m;
     }
-    waist(m, L, pants, coat, style);
+    waist(m, L, pants, coat, style); yield;
     B(1, MAT.SOLID);
     if (L.gun) { m.box(-0.1, 8.5, 4.15, 1.15, 1.9, 0.55, LEATHER); m.box(-0.35, 10.7, 4.2, 0.55, 0.85, 0.45, GRIP); }
-    jacket(m, L, style === 'overall' ? layer : coat, layer, style);
+    jacket(m, L, style === 'overall' ? layer : coat, layer, style); yield;
     if (L.badge) { B(2, MAT.SOLID); m.box(2.55, 15.2, -1.7, 0.25, 0.62, 0.62, C('#e0c050')); }
     if (L.backGun) { B(2, MAT.SOLID); m.push(M4.mul(M4.translate(-3.0, 14.5, 0), M4.rotX(0.75))); m.box(0, 0, 0, 0.5, 7.5, 0.6, C('#4a3020')); m.box(0, 5.5, 0, 0.3, 4, 0.3, IRON); m.pop(); }
-    for (const sd of [-1, 1]) sleeve(m, sd, L.smallFace, armC, layer, skin, L);
+    for (const sd of [-1, 1]) { sleeve(m, sd, L.smallFace, armC, layer, skin, L); yield; }
     if (L.stripes) convictBands(m, L.smallFace);
     if (L.pick) {   // kazma: sap sağ elde öne uzanır, demiri ucunda (js/prison.js)
       B(7, MAT.SOLID); m.tube([-3.2, 9.1, 4.6], [10.5, 9.5, 4.3], 0.36, 0.42, C('#8a6a44'), { seg: 6 }); m.tube([10.3, 9.4, 4.3], [9.2, 13.6, 4.3], 0.62, 0.16, IRON, { seg: 6 }); m.tube([10.3, 9.4, 4.3], [9.2, 5.2, 4.3], 0.62, 0.16, IRON, { seg: 6 });
@@ -705,7 +708,7 @@
     m.tube([0, 17.4, 0], [0.12, 19.6, 0], 1.08, 1.0, skin, { seg: 8, caps: false });
     const hatOn = L.hat && L.hat !== 'none';
     if (L.portrait && (L.mask !== 'sack' || L.cloth)) {
-      liveHead(m, L, skin, hair);
+      liveHead(m, L, skin, hair); yield;
     } else {
       const faceCol = (p, n) => (n[0] > 0.12 && p[1] < 23.1 - Math.abs(p[2]) * 0.12) || (n[0] > -0.35 && p[1] < 20.6) ? skin : hair;
       B(3, MAT.HAIR);
@@ -1317,7 +1320,8 @@
       return [x, y + ry * Math.cos(TAU * u), z + rz * Math.sin(TAU * u)];
     }, color, [mid[0], mid[1], mid[4] || 0]);
   }
-  function buildHorse(L) {
+  const buildHorse = (L) => whole(horseSteps(L));
+  function* horseSteps(L) {
     const m = new Mesh(8000);
     // don: eski görünüşte (don yok) bacak uçları hep koyudur; yenide yalnız koyu uçlu donlarda
     const col = C(L.col || '#7a5434'), mane = C(L.mane || '#1a1410'), dk = !L.don || L.pts, pts = mixc(col, [0.094, 0.055, 0.04], dk ? 0.62 : 0.16), muz = mixc(col, [0.14, 0.094, 0.07], dk ? 0.5 : 0.26), hoof = C(L.sock === 15 ? '#8a7a62' : '#2a2018'), GW = L.gw || 1, white = C('#efe9dc');
@@ -1330,7 +1334,7 @@
       [0, 20.78, 5.08, 4.33], [3.4, 20.88, 5.5, 4.24], [5.9, 21.15, 5.96, 4.12],
       [8.1, 21.35, 5.24, 3.98], [10, 21.36, 3.47, 2.92], [10.95, 21.8, 0, 0],
     ]), ([x, y]) => shade(col, (y - 21) * 0.013 - (x < -9 ? 0.06 : 0)), 16);
-    H(2);
+    yield; H(2);
     m.ell(8.14, 23.24, 0, 3.7, 3.88, 3.57 * GW, col, { nu: 12, nv: 8 });
     m.tube([7.4, 23.4, 0], [14.4, 31.22, 0], 3.85 * (1 + (GW - 1) * .5), 1.88 * GW, col, { seg: 12 });
     m.tube([6.1, 25.1, 0], [13.96, 32.17, 0], 2.32, 1.62, shade(col, 0.04), { seg: 10 });
@@ -1341,7 +1345,7 @@
       else if (L.maneS === 2) { for (const s of [1, i % 2 ? 1 : -1]) m.tube([x, y, 0], [x - 1.7, y - 5.2 - 1.3 * Math.sin(i * 1.7), s * (z * 1.4 + 1.9)], z, .16, shade(mane, i % 3 * 0.025), { seg: 7 }); }   // uzun yele
       else m.tube([x, y, 0], [x - 1.4, y - 1.8 - 0.6 * Math.sin(i * 2), z * 1.84], z, 0.09, shade(mane, i % 3 * 0.018), { seg: 7 });
     }
-    H(3);
+    yield; H(3);
     const blaze = white, face = L.face | 0, faceW = (p, n) => n[1] > .1 && (face === 1 ? Math.hypot((p[0] - 16.2) * .8, p[2] * 1.4) < .95 : face === 2 ? Math.abs(p[2]) < .36 && p[0] < 20.8 : face === 4 ? p[0] > 14.6 && Math.abs(p[2]) < 1.5 : L.blaze && Math.abs(p[2]) < 0.63 && p[0] < 20.4);
     loft(m, [
       [12.83, 31.25, 0, 0], [13.78, 31.24, 1.83, 1.5], [15.42, 31.35, 2.64, 2.01],
@@ -1350,6 +1354,7 @@
     ], (p, n) => faceW(p, n) ? blaze : p[0] > 19 ? (face === 4 ? mixc(muz, white, .55) : muz) : col, 14); B(3);
     m.tube([15.35, 30.38, 0], [20.05, 26.65, 0], 1.62, 1.04, shade(muz, -0.06), { seg: 9 });
     for (const sd of [-1, 1]) {
+      yield;
       B(3);
       m.ell(20.89, 27.83, sd * 1.26, 0.39, 0.28, 0.21, HEYE, { nu: 7, nv: 5 });
       m.ell(16.86, 32.04, sd * 1.77, 0.41, 0.35, 0.24, HEYE, { nu: 9, nv: 5 });
@@ -1395,8 +1400,8 @@
       if (L.feather) { m.set({ mat: MAT.HAIR }); const fc = sk ? white : mixc(pts, mane, .5); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; m.tube([bx + .1 + Math.cos(a) * .7, 3.4, z + Math.sin(a) * .7], [bx - .1 + Math.cos(a) * 1.75, .55, z + Math.sin(a) * 1.6], .55, .16, shade(fc, (k % 3) * .03), { seg: 4, caps: false }); } m.set({ mat: MAT.SOLID }); }   // paça tüyü
       m.cyl(bx + 0.34, 0, z, 1.24, 1.57, hoof, { seg: 8, r2: 0.95 });
     };
-    leg(5, 6, 6.6, -2.6, false); leg(7, 8, 6.6, 2.6, false);
-    leg(9, 10, -7.6, -2.7, true); leg(11, 12, -7.6, 2.7, true);
+    yield; leg(5, 6, 6.6, -2.6, false); leg(7, 8, 6.6, 2.6, false); yield;
+    leg(9, 10, -7.6, -2.7, true); leg(11, 12, -7.6, 2.7, true); yield;
     if (L.saddle) {
       const SZ = Math.max(1, GW), bl = C(L.blanket || '#8a2a20'), cream = C('#e6dcc4'), lc = C('#5a3820'), lh = C('#86603a');
       B(1, MAT.CLOTH); m.set({ flags: F.TWOSIDED });
@@ -3080,5 +3085,5 @@
     generic(m, x, z, col = '#6a4a2c', h = 8) { m.set({ mat: MAT.SOLID, flags: 0, bone: 0 }); m.box(x, h / 2, z, 6, h / 2, 5, C(col), { top: shade(C(col), 0.1) }); },
   };
 
-  Object.assign(D3, { HUMAN_SK, LIVE_SK, HORSE_SK, skelPose, contactHands, buildHuman, POSE, CROUCH, legIK, armPose, reach, ropeAttach, buildRopeBind, loft, buildHorse, HPOSE, P3, FURN });
+  Object.assign(D3, { HUMAN_SK, LIVE_SK, HORSE_SK, skelPose, contactHands, buildHuman, humanSteps, POSE, CROUCH, legIK, armPose, reach, ropeAttach, buildRopeBind, loft, buildHorse, horseSteps, HPOSE, P3, FURN });
 })();
