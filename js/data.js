@@ -1645,7 +1645,7 @@ const SKILLS = {
    başlamış eski kayıtlar için durur; testler window.__fullVersion ile onlardan da başlatır (js/game.js newGame) */
 const BACKGROUNDS = [
   { id: 'farm', n: 'Çiftçi Çocuğu', d: 'Harlow ovalarında büyüdün. Toprağı ve hayvanları bilirsin.', town: 'harlow', money: 6,
-    skills: { survival: 2, riding: 1 }, items: { bread: 3, beans: 2, apple: 4, canteen: 1 }, weapons: ['knife', 'lasso', 'cattleman'], ammo: { pistol: 24 }, horse: 'nag' },
+    skills: { survival: 2, riding: 1 }, items: { apple: 2, matches: 1, canteen: 1 }, weapons: ['knife', 'lasso', 'cattleman'], ammo: { pistol: 24 }, horse: 'nag' },
   { id: 'immigrant', n: 'Göçmen', d: 'Okyanusu aşıp Saint Clement limanına ayak bastın. Cebinde biraz para, kafanda hayaller.', town: 'stclement', money: 15,
     skills: { trade: 2, charisma: 2 }, items: { bread: 2, chocolate: 1, canteen: 1, pocket_watch: 1 }, weapons: ['knife'], ammo: {}, horse: null },
   { id: 'outlaw', n: 'Kanun Kaçağı', d: 'Genç yaşta yanlış insanlarla takıldın. Başında küçük bir ödül var; çetenin kasaba dışındaki saklı kampında uyanıyorsun.', town: 'dustcreek', start: 'hideout', money: 10, bounty: 20,

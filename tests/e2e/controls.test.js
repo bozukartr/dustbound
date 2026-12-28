@@ -53,7 +53,7 @@ module.exports = {
       const weapon=await p.evaluate(()=>{ const P=G.player; P.addItem('lantern',1,true); P.lantern=false; return P.weapon; });
       await tap(4); await tap(5); await tap(5);
       t.eq(await p.evaluate(()=>UI.wheelPage),2,'aletler sekmesi');
-      await p.evaluate(()=>{ __pad.axes[2]=-.59; __pad.axes[3]=-.81; }); await frames(4);
+      await p.evaluate(()=>{ const a=TOOL_SLOTS.findIndex(s=>s.includes('lantern'))/TOOL_SLOTS.length*Math.PI*2; __pad.axes[2]=Math.sin(a); __pad.axes[3]=-Math.cos(a); }); await frames(4);   // fenerin dilimi, yuva sayısı değişse de
       await p.evaluate(()=>{ __pad.axes[2]=__pad.axes[3]=0; });
       await tap(0);
       t.eq(await p.evaluate(()=>[G.wheelOpen,G.player.lantern,G.player.weapon]),[false,true,weapon],'fener yanar, silah korunur');
@@ -90,7 +90,7 @@ module.exports = {
       await p.waitForFunction(() => !G.player.mountAnim);
       await tap(13);
       const labels = await p.evaluate(() => TH.menuLabels());
-      t.ok(labels.includes('Geniş Radar') && labels.includes('Kamp Kur'), 'kolda kamp ve radar', labels);
+      t.ok(labels.includes('Geniş Radar') && labels.includes(await p.evaluate(() => G.campWord())), 'kolda kamp ve radar', labels);   // kampın adı çantadakine göre (js/camping.js)
       await tap(1);
       await p.keyboard.press('KeyN'); await until(() => document.getElementById('hud').classList.contains('hud-x'));
       t.ok(await p.evaluate(() => document.getElementById('hud').classList.contains('hud-x')), 'radar genişlemeli');
