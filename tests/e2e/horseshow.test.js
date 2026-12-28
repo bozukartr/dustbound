@@ -23,12 +23,14 @@ module.exports = {
       t.ok(!r.on && !r.cine && r.neu && r.col && r.paid && r.sold, 'at alındı', r); t.ok(r.ask && r.ents && r.inB && r.far, 'dünya yerinde, ad sorusu açık', r);
       await p.evaluate(() => UI.closeAll()); await p.waitForFunction(() => !Film.handing && !document.body.classList.contains('film') && !document.body.classList.contains('film-menu'), null, { timeout: 30000 });
     });
-    await t.step('Geri sahneyi kapatır; 3B film açılamıyorsa liste kâğıtta açılır', async () => {
+    await t.step('Geri sahneyi kapatır ve menüde yeniden hazırlanır; 3B film açılamıyorsa liste kâğıtta açılır', async () => {
+      const a = await p.evaluate(() => { const o = {}; UI.openBuilding(BB); UI.openHorseShop(BB); o.on = Film.on; UI.pop(); o.off = Film.on; o.cls = UI.top().el.className; return o; });
+      await p.waitForFunction(() => !Film.handing && Film.pre && Film.pre.id === 'atsat' && Film.pre.ok, null, { timeout: 90000 });
       const r = await p.evaluate(async () => {
-        const o = {}; UI.openBuilding(BB); UI.openHorseShop(BB); o.on = Film.on; UI.pop(); o.off = Film.on; o.cls = UI.top().el.className; await new Promise(q => setTimeout(q, 1500)); UI.closeAll();
+        const o = {}; UI.closeAll();
         window.__testNoCine = true; UI.openHorseShop(BB); o.paper = UI.top().el.className; o.n = UI.top().navs().length; o.film = Film.on; UI.closeAll(); return o;
       });
-      t.ok(r.on && !r.off && /building/.test(r.cls), 'ahırın menüsüne dönülür', r); t.ok(/ ev /.test(r.paper) && r.n === 9 && !r.film, 'kâğıtta dokuz at', r);
+      t.ok(a.on && !a.off && /building/.test(a.cls), 'ahırın menüsüne dönülür', a); t.ok(/ ev /.test(r.paper) && r.n === 9 && !r.film, 'kâğıtta dokuz at', r);
     });
   },
 };
