@@ -38,11 +38,12 @@ module.exports = {
     });
     await t.step('kişi canlıdır: ayakları yerinde durur, sigarasını çıkarır, yakar, içer, atar; at başını eğip yeri koklar', async () => {
       const r = await p.evaluate(() => {
-        const L = new MenuLife.Life({ look: MenuScene.BLANK, horse: { col: '#8a5a34' }, w: 1, h: 0 }, 30); while (!L.step()); const M = D3.M4, o = { foot: 0, jump: 0, nan: 0, cig: [], lit: 0 }, foot = () => [9, 11].map(i => M.xform(L.B.subarray(i * 16, i * 16 + 16), [0.25, 0, i === 9 ? -1.8 : 1.8])), hand = () => M.xform(L.B.subarray(112, 128), [0.6, 9.25, 4.55]); L.frame(0); const f0 = foot(); let h0 = hand(), hi = 0, lo = 99;
-        for (let t = 0.05; t < MenuLife.LOOP * 2; t += 0.05) { const f = L.frame(t), g = foot(), h = hand(); g.forEach((q, i) => { o.foot = Math.max(o.foot, Math.hypot(...q.map((v, k) => v - f0[i][k]))); }); o.jump = Math.max(o.jump, Math.hypot(...h.map((v, k) => v - h0[k]))); h0 = h; for (const p of f.parts) if (!isFinite(p.bones[0] + p.bones[12] + p.bones[13])) o.nan++; if (f.parts.includes(L.cig)) o.cig.push(t); if (f.parts.includes(L.match)) o.lit++; hi = Math.max(hi, M.xform(L.HB.subarray(48, 64), [17, 30, 0])[1]); lo = Math.min(lo, M.xform(L.HB.subarray(48, 64), [17, 30, 0])[1]); }
-        o.from = o.cig[0] - MenuLife.SMOKE[0]; o.n = o.cig.length; o.nod = hi - lo; delete o.cig; return o;
+        const L = new MenuLife.Life({ look: MenuScene.BLANK, horse: { col: '#8a5a34' }, w: 1, h: 0 }, 30); while (!L.step()); const M = D3.M4, o = { foot: 0, jump: 0, nan: 0, cig: [], lit: 0 }, foot = () => [9, 11].map(i => M.xform(L.B.subarray(i * 16, i * 16 + 16), [0.25, 0, i === 9 ? -1.8 : 1.8])), hand = () => M.xform(L.B.subarray(112, 128), [0.6, 9.25, 4.55]); L.frame(0); const f0 = foot(); let h0 = hand(), hi = 0, lo = 99; o.acts = new Set(); o.pet = 99;
+        for (let t = 0.05; t < MenuLife.LOOP * 2; t += 0.05) { const f = L.frame(t), g = foot(), h = hand(); if (L.act.n) o.acts.add(L.act.n); if (L.act.n === 'pet' && L.act.u > 3 && L.act.u < 7) o.pet = Math.min(o.pet, Math.hypot(...M.xform(L.HB.subarray(48, 64), [20, 29.6, 1]).map((v, k) => v - h[k]))); if (L.act.n !== 'scuff') g.forEach((q, i) => { o.foot = Math.max(o.foot, Math.hypot(...q.map((v, k) => v - f0[i][k]))); }); o.jump = Math.max(o.jump, Math.hypot(...h.map((v, k) => v - h0[k]))); h0 = h; for (const p of f.parts) if (!isFinite(p.bones[0] + p.bones[12] + p.bones[13])) o.nan++; if (f.parts.includes(L.cig)) o.cig.push(t); if (f.parts.includes(L.match)) o.lit++; hi = Math.max(hi, M.xform(L.HB.subarray(48, 64), [17, 30, 0])[1]); lo = Math.min(lo, M.xform(L.HB.subarray(48, 64), [17, 30, 0])[1]); }
+        o.from = o.cig[0] - MenuLife.SMOKE[0]; o.n = o.cig.length; o.nod = hi - lo; o.n = o.n | 0; delete o.cig; o.acts = [...o.acts]; o.cold = MenuLife.plan({ w: 1 }, 0, 23).map(q => q[0]); o.hot = MenuLife.plan({ w: 1 }, 0, 13).map(q => q[0]); o.room = []; for (const hr of [1, 7, 13, 18, 22]) for (let n = 0; n < 40; n++) { const P = MenuLife.plan({ w: n % 4 }, n, hr).sort((a, b) => a[1] - b[1]); for (let i = 0; i < P.length; i++) if (P[i][1] + P[i][2] > (i + 1 < P.length ? P[i + 1][1] : MenuLife.LOOP + 5)) o.room.push([hr, n, P[i][0]]); } return o;
       });
       t.ok(r.foot < 0.35, 'ayaklar yerinde', r); t.ok(r.jump < 2.2, 'el sıçramaz', r); t.eq(r.nan, 0, 'bozuk kemik yok'); t.ok(r.from > 1.5 && r.from < 2.5 && r.n > 900 && r.lit > 100, 'önce cebine uzanır, sonra sigara ve kibrit', r); t.ok(r.nod > 14, 'at başını yere eğer', r);
+      t.ok(r.acts.length >= 7 && r.acts.includes('pack') && r.pet < 2.4, 'atının burnunu sever, yükünü yoklar, turlarda başka işler', r); t.ok(r.cold.includes('warm') && !r.cold.includes('brow') && r.hot.includes('brow') && !r.hot.includes('warm'), 'soğukta ellerini ovar, sıcakta alnını siler', r); t.eq(r.room, [], 'işler birbirine binmez');
     });
     await t.step('atın yükü, varlık ve itibar resme yansır', async () => {
       const r = await p.evaluate(() => {
@@ -51,6 +52,18 @@ module.exports = {
         const n = (F) => { const q = mk(F); return [q.fixed.length, q.birds.length, !!q.chain]; }; o.poor = n({ w: 0 }); o.rich = n({ w: 3 }); o.good = n({ h: 60 }); o.bad = n({ h: -60 }); return o;
       });
       t.eq([r.load, r.near, r.crate], [4, true, 1], 'yükler eyerin arkasında; tanınmayan mal atlanır'); t.ok(r.rich[0] > r.poor[0] && r.rich[2] && !r.poor[2], 'zenginde sandık, kasa, köstek', r); t.ok(r.good[1] === 3 && r.bad[1] === 3 && r.bad[0] > r.good[0], 'kuşlar; kötü ünde ilan', r);
+    });
+    await t.step('yükün fiziği: durunca sakin, at silkinince ve el değince sallanır, hiçbir kare hızında savrulmaz', async () => {
+      const r = await p.evaluate(() => {
+        const M = D3.M4, o = {}; UI.scene.update = () => {};
+        for (const [n, load, b, q] of [['beden', { k: 'npc', look: { sex: 'm' } }, 3, [0, 22, 0]], ['geyik', { k: 'animal', type: 'deer', male: true }, 10, [0, 0, 0]], ['tavşan', { k: 'animal', type: 'rabbit' }, 2, [4, 4, 0]], ['çuval', { k: 'crate', g: 'flour' }, 0, [0, 3, 0]]]) {
+          const L = new MenuLife.Life({ look: MenuScene.BLANK, horse: { col: '#8a5a34' }, w: 1, h: 0, load: [load] }, 30); while (!L.step()); const at = () => M.xform(L.load[0].bones.subarray(b * 16, b * 16 + 16), q), low = () => M.xform(M.invert(L.HB.subarray(16, 32)), at());
+          const run = (t0, t1, st) => { let v = 0, a = null; for (let x = t0; x < t1; x += st) { L.frame(x); L.frame(x + 1e-9); const c = at(); if (a) v = Math.max(v, Math.hypot(...c.map((e, i) => e - a[i])) / st); a = c; } return v; };
+          const d0 = low(), R = [run(42.6, 44.6, 1 / 30), run(71.5, 76, 1 / 30), run(78.9, 83, 1 / 30)]; let far = 0; for (const st of [1 / 1000, 1 / 240, 1 / 60, 0.1, 0.8]) { run(9, 9 + Math.min(12, st * 900), st); far = Math.max(far, Math.hypot(...low().map((e, i) => e - d0[i]))); } o[n] = [R[0] < 2.2, R[1] > R[0] * 1.5, R[2] > R[0] * 1.5, far < 3.4, R.map(e => +e.toFixed(1)).join('/') + ' ' + far.toFixed(1)];
+        }
+        const L = new MenuLife.Life({ look: MenuScene.BLANK, horse: { col: '#8a5a34' }, w: 1, h: 0 }, 30); while (!L.step()); L.frame(3); o.rope = L.ropes.length; delete UI.scene.update; return o;
+      });
+      for (const n of ['beden', 'geyik', 'tavşan', 'çuval']) t.eq(r[n].slice(0, 4), [true, true, true, true], `${n} (sakin/silkinme/dokunuş, sapma): ${r[n][4]}`); t.eq(r.rope, 1, 'yüksüz atta yalnız matara');
     });
     await t.step('yazılar tahtaya büyük harfle oyulmuş: Türkçede İ, yabancı kelimede I; çizim yazının üstünde, metin okuyucuda kalır', async () => {
       await life({ face: FACE }); await t.sleep(200);

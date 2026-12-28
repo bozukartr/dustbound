@@ -3,11 +3,15 @@
    FRONTIER'S END — ana menüdeki kişi ve atın canlılığı (yalnız menüde; oyundaki bekleyiş js/models3d.js'dedir)
    Kişi: ağırlığını bir bacağından öbürüne verir (ayakları yerinde, dizleri kendiliğinden bükülür), soluk alır, bakışını gezdirir
    (önce gözü, sonra başı, en son gövdesi döner), göz kırpar. Arada cebinden sigarasını çıkarır, kibriti çakar, rüzgâra siper eder,
-   içer, izmariti fırlatır; şapkasına dokunur, saatine bakar, ensesini ovar.
-   At: bacak dinlendirir, sinek kovalar, başını silker, ön ayağını vurur, yeri koklar. Son kayıttaki yükü eyerinin arkasındadır.
+   içer, izmariti fırlatır; atının burnunu sever, yükünün bağını yoklar. Kalan işlerin sırası her turda ve saate göre değişir:
+   şapkasına dokunur, saatine bakar, ensesini ovar, kemerini çeker, kollarını kavuşturur, çakıl tekmeler; öğle sıcağında alnını
+   siler, soğukta ellerini ovup üfler, esner.
+   At: bacak dinlendirir, sinek kovalar, başını silker, silkinir, ön ayağıyla eşeler, yeri koklar, sahibine sokulur, uyuklar.
+   Son kayıttaki yükü eyerinin arkasındadır ve fiziği vardır (js/view3d.js saddleLoads): at kıpırdadıkça, el değdikçe sallanır.
+   Matara ve bağların uçları da iptir.
    Çevresi hayatına göredir: fakirin çıkını, işini bilenin yatak rulosu, zenginin deri sandığı ve para kasası; iyi ünlünün
    çevresinde serçeler, kötü ünlünün çevresinde kargalar ve kendi ilanı.
-   Her şey saniyeye (t) bağlıdır: aynı t aynı kareyi verir.
+   Duruşlar saniyeye (t) bağlıdır: aynı t aynı duruşu verir. Fizik önceki kareden sürer; zaman atlarsa yeniden durulur.
    ========================================================== */
 const MenuLife = (() => {
   const S = Math.sin, C = Math.cos, PI = Math.PI, ez = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * v * (v * (v * 6 - 15) + 10); }, mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), rn = (n, s) => { const v = S(n * 127.1 + s * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -19,20 +23,67 @@ const MenuLife = (() => {
   const YAW = -PI / 2 - 0.55, HY = PI - 0.30, HP = [3.5, 0, -11];   // kişinin ve atın yönü, atın yeri
 
   /* ---------------- işler: [ad, başlangıç, süre] bir turda ---------------- */
-  const LOOP = 66, SMOKE = [5, 34.5], DRAG = [12.4, 18.8, 25.2];
-  const LIST = (F) => [['smoke', ...SMOKE], ['hat', 43, 3.2], [F.w >= 2 ? 'watch' : 'neck', 50, 4.4], ['roll', 58.5, 3.6]];
+  const LOOP = 122, SMOKE = [5, 34.5], DRAG = [12.4, 18.8, 25.2], PET = [51, 11.5], PACK = [77, 8.4], KS = 0.823;
+  const DUR = { hat: 3.2, watch: 4.4, neck: 4.4, roll: 3.6, brow: 4.8, warm: 6.2, yawn: 4.6, belt: 3.4, scuff: 5.6, arms: 9.4 };
+  const isCold = (h) => h < 8.2 || h > 20.3;
+  /* n: tur, hr: saat. Sigara, atını sevme ve yükü yoklama hep vardır; aradaki beş boşluğa sıra her turda başka */
+  const plan = (F, n, hr) => {
+    const P = ['hat', 'roll', 'scuff', 'belt', 'arms', F.w >= 2 ? 'watch' : 'neck'].map((a, i) => [rn(n, i + 40), a]); if (isCold(hr)) P.push([-1, 'warm'], [rn(n, 50) * 0.7, 'yawn']); else if (hr > 10.5 && hr < 17) P.push([-1, 'brow']);
+    P.sort((a, b) => a[0] - b[0]); if (P[0][1] === 'arms') P.push(P.shift()); return [['smoke', ...SMOKE], ['pet', ...PET], ['pack', ...PACK], ...[43.2, 66.2, 88.6, 101, 111.4].map((a, i) => [P[i][1], a + rn(n, i + 60) * 0.6, DUR[P[i][1]]])];
+  };
+
+  /* gevşek ip: tanecikleri dünyadadır, atın gövdesine yaslanır. tip: ucuna asılı şey (matara) */
+  class Rope {
+    constructor(n, len, make) { this.n = n; this.len = len; this.p = new Float64Array(n * 3 + 3); this.q = new Float64Array(n * 3 + 3); this.bones = new Float32Array(24 * 16); this.mesh = make; }
+    step(HB, at, dt, drag = 1.6, r = 0.2, wind = 0) {
+      const M = D3.M4, a = M.xform(HB, at), n = this.n, p = this.p, q = this.q, L = this.len * KS, c0 = M.xform(HB, [-8.4, 21.3, 0]), c1 = M.xform(HB, [6, 21, 0]), cr = 5.45 * KS + r, cx = c1.map((v, i) => v - c0[i]), cc = cx[0] ** 2 + cx[1] ** 2 + cx[2] ** 2;
+      if (dt < 0) { for (let i = 0; i <= n; i++) { p[i * 3] = a[0]; p[i * 3 + 1] = a[1] - i * L; p[i * 3 + 2] = a[2]; } q.set(p); dt = 1; }
+      const st = Math.min(90, Math.max(1, Math.ceil(dt * 100))), h = Math.min(dt / st, 1 / 60), a0 = [p[0], p[1], p[2]], k = Math.exp(-drag * h);
+      for (let s = 1; s <= st; s++) {
+        for (let i = 1; i <= n; i++) for (let j = 0; j < 3; j++) { const o = i * 3 + j, v = (p[o] - q[o]) * k; q[o] = p[o]; p[o] += v - (j === 1 ? 150 * h * h : j === 0 ? -wind * h * h : 0); }
+        for (let j = 0; j < 3; j++) p[j] = q[j] = a0[j] + (a[j] - a0[j]) * s / st;
+        for (let it = 0; it < 8; it++) for (let i = 1; i <= n; i++) {
+          const o = i * 3, b = o - 3, d = [p[o] - p[b], p[o + 1] - p[b + 1], p[o + 2] - p[b + 2]], l = Math.hypot(...d) || 1e-5, e = (l - L) / l, w = i === 1 ? 1 : 0.5; for (let j = 0; j < 3; j++) { p[o + j] -= d[j] * e * w; if (i > 1) p[b + j] += d[j] * e * 0.5; }
+          const g = [p[o] - c0[0], p[o + 1] - c0[1], p[o + 2] - c0[2]], u = clamp((g[0] * cx[0] + g[1] * cx[1] + g[2] * cx[2]) / cc, 0, 1), f = g.map((v, j) => v - cx[j] * u), m = Math.hypot(...f), R = cr + (i === n && this.tip ? this.tip : 0); if (m < R && m > 1e-4) for (let j = 0; j < 3; j++) p[o + j] += f[j] * (R - m) / m;
+        }
+      }
+      const side = [HB[0] / KS, HB[1] / KS, HB[2] / KS]; for (let i = 0; i < n; i++) { const b = i * 3, y = [p[b] - p[b + 3], p[b + 1] - p[b + 4], p[b + 2] - p[b + 5]], l = Math.hypot(...y) || 1; for (let j = 0; j < 3; j++) y[j] /= l; const e = side[0] * y[0] + side[1] * y[1] + side[2] * y[2], x = side.map((v, j) => v - y[j] * e), m = Math.hypot(...x) || 1; for (let j = 0; j < 3; j++) x[j] /= m; const z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; this.bones.set([x[0] * KS, x[1] * KS, x[2] * KS, 0, y[0] * KS, y[1] * KS, y[2] * KS, 0, z[0] * KS, z[1] * KS, z[2] * KS, 0, p[b], p[b + 1], p[b + 2], 1], i * 16); }
+    }
+  }
 
   class Life {
     /* F: kaydın özeti { look, horse, load, w: varlık 0-3, h: itibar, gun, bty } */
     constructor(F, age) {
-      this.F = F; this.B = new Float32Array(24 * 16); this.HB = new Float32Array(24 * 16); this.queue = []; this.parts = []; this.fixed = []; this.smoke = []; this.last = 0; this.need = [];
+      this.F = F; this.B = new Float32Array(24 * 16); this.HB = new Float32Array(24 * 16); this.fixed = []; this.need = []; this.hr = isFinite(F.hr) ? +F.hr : 17.6; this.pt = null; this.ropes = []; this.load = [];
       this.need.push(() => { const L = Object.assign(InkModel.look(F.look), {}), HL = D3.humanLook(L, { hasGun: !!F.gun }, age); this.man = D3.buildHuman(HL); });
-      if (F.horse) { this.need.push(() => { this.nag = D3.buildHorse(D3.horseHL(F.horse, !F.horse.bare, F.w > 0 && !(F.load || []).length)); }); if (F.load && F.load.length) this.need.push(() => { this.load = D3.saddleLoads(F.load); }); }
+      if (F.horse) { this.need.push(() => { this.nag = D3.buildHorse(D3.horseHL(F.horse, !F.horse.bare, F.w > 0 && !(F.load || []).length)); }); if (F.load && F.load.length) this.need.push(() => { this.load = D3.saddleLoads(F.load, KS); }); if (!F.horse.bare) this.need.push(() => this.tack()); this.need.push(() => { this.horse(0); this.sway(-1); }); }
       this.need.push(() => this.props());
     }
     /* hazırlık her karede bir parça */
     step() { const f = this.need.shift(); if (f) f(); return !this.need.length; }
     get ready() { return !this.need.length; }
+
+    /* yükün bağları, ipin sallanan uçları, matara */
+    tack() {
+      const { Mesh, C: K, MAT } = D3, rope = K('#c8ae7c'), dark = K('#a98d5c'), m = new Mesh(2400), all = (p) => { for (let i = 0; i < 24; i++) p.bones.set(this.HB.subarray(16, 32), i * 16); }; m.set({ mat: MAT.SOLID });
+      const line = (m, P, r) => { for (let i = 1; i < P.length; i++) m.tube(P[i - 1], P[i], r, r, i % 2 ? rope : dark, { seg: 6 }); };
+      this.load.forEach((l, k) => {
+        const [x, y0, y1, w, own] = l.tie, over = (z) => { const P = []; for (let i = 0; i <= 18; i++) { const a = -0.6 + (PI + 1.2) * i / 18; P.push([x + w * C(a), (y0 + y1) / 2 + (y1 - y0) / 2 * S(a), z]); } return P; };
+        if (!w) { line(m, [[x + 1.2, 27.0, y1 * 0.55], [x + 0.6, 26.3, y1 * 0.88], [x, 25.1, y1]], 0.15); return; }   // küçük av: eyere bağlı kısa ip
+        if (own) { const q = new Mesh(1400); q.set({ mat: MAT.SOLID }); for (const z of [-1.5, 1.5]) line(q, over(z), 0.17); l.lash = { mesh: q, bones: new Float32Array(24 * 16) }; } else for (const z of [-1.2, 1.2]) line(m, over(z), 0.18);
+        if (k < 2) { const make = (n, s) => { const r = new Mesh(700); r.set({ mat: MAT.SOLID }); for (let i = 0; i < n; i++) { r.set({ bone: i }); r.tube([0, 0, 0], [0, -s, 0], 0.17, 0.17, i % 2 ? rope : dark, { seg: 6 }); } r.ell(0, -s, 0, 0.3, 0.34, 0.3, dark, { nu: 8, nv: 6 }); for (const e of [-1, 0, 1]) r.tube([0, -s, 0], [e * 0.22, -s - 0.75, e * 0.08], 0.07, 0.04, rope, { seg: 4 }); return r; };
+          const a = new Rope(6, 1.15, make(6, 1.15)); a.at = [x + 1.1, 24.4, -4.35]; const b = new Rope(4, 1.1, make(4, 1.1)); b.at = [x + 0.7, 24.5, -4.3]; this.ropes.push(a, b); }
+      });
+      if (m.count) { this.lash = { mesh: m, bones: new Float32Array(24 * 16), set: all }; }
+      // matara: kayışıyla eyerin arkasında
+      const c = new Mesh(1600), lea = K('#6a3a20'), felt = K('#7d7a5c'); c.set({ mat: MAT.SOLID, bone: 0 }); c.tube([0, 0, 0], [0, -1.3, 0], 0.14, 0.14, lea, { seg: 6 }); c.set({ bone: 1 }); c.tube([0, 0, 0], [0, -1.3, 0], 0.14, 0.14, lea, { seg: 6 }); c.set({ bone: 2 }); c.tube([0, 0, 0], [0, -0.5, 0], 0.14, 0.14, lea, { seg: 6 }); c.cyl(0, -1.15, 0, 0.3, 0.75, K('#8d8a84'), { seg: 9 }); c.ell(0, -2.35, 0, 1.55, 1.6, 0.62, felt, { nu: 18, nv: 12 }); c.tube([-1.5, -2.35, 0], [1.5, -2.35, 0], 0.64, 0.64, lea, { seg: 10, caps: false });
+      const r = new Rope(3, 1.3, c); r.at = [-2.6, 25.2, -4.55]; r.tip = 0.55; this.ropes.push(r);
+    }
+    /* yük ve ipler: dt < 0 yerine koyar ve durultur */
+    sway(dt) {
+      const X = this.HB.subarray(16, 32), P = dt ? this.push : null, w = -34 * (this.gust || 0) * (0.7 + 0.5 * S(this.pt * 4.1) + 0.3 * S(this.pt * 7.7)); for (const l of this.load) { if (dt > 0.05) { const n = Math.ceil(dt / 0.034); for (let i = 0; i < n; i++) l.step(X, dt / n, i ? null : P, w); } else l.step(X, dt, P, w); if (l.lash) { const M = D3.M4.mul(l.bones.subarray(0, 16), l.inv || (l.inv = D3.M4.invert(D3.M4.mul(D3.M4.invert(X), l.bones.subarray(0, 16))))); for (let i = 0; i < 24; i++) l.lash.bones.set(M, i * 16); } }
+      if (dt) for (const r of this.ropes) r.step(X, r.at, dt, r.tip ? 1.1 : 1.8, r.tip ? 0.1 : 0.2, r.tip ? w * 0.5 : w); if (this.lash) this.lash.set(this.lash); if (dt) this.push = null;
+    }
 
     /* ---------------- çevredeki eşya ---------------- */
     props() {
@@ -65,21 +116,23 @@ const MenuLife = (() => {
       this.match = put(mk(300, (m) => { m.tube([0, 0, 0], [1.15, 0, 0], 0.07, 0.07, K('#d9b987'), { seg: 5 }); m.set({ mat: MAT.FIRE }); m.ell(1.3, 0.22, 0, 0.2, 0.42, 0.2, K('#ffb03a'), { nu: 8, nv: 6 }); }), at(0, 0));
       this.watch = put(mk(700, (m) => { m.tube([0, 0, -0.12], [0, 0, 0.12], 0.66, 0.66, brass, { seg: 16, caps: true }); m.tube([0, 0, 0.12], [0, 0, 0.15], 0.52, 0.52, K('#f2ead6'), { seg: 16, caps: true }); m.box(0.1, 0.12, 0.17, 0.07, 0.42, 0.03, iron); m.cyl(0, 0.66, 0, 0.14, 0.2, brass, { seg: 7 }); }), at(0, 0));
       if (F.w >= 2 && !(F.look.coatLen > 0.5 && F.look.outfit !== 'vest')) { this.chain = put(mk(500, (m) => { let q = null; for (let i = 0; i <= 10; i++) { const u = i / 10, r = [2.62 - 0.35 * Math.abs(u - 0.5), 11.9 - S(u * PI) * 0.85, -0.3 + u * 2.1]; if (q) m.tube(q, r, 0.09, 0.09, brass, { seg: 5 }); q = r; } }), at(0, 0)); }
-      this.fixed = this.fixed.filter(p => ![this.cig, this.match, this.watch, this.chain].includes(p)); void rope; void dark;
+      this.stone = put(mk(200, (m) => m.ell(0, 0, 0, 0.36, 0.26, 0.3, K('#8d8272'), { nu: 8, nv: 6 })), at(0, 0)); this.fixed = this.fixed.filter(p => ![this.cig, this.match, this.watch, this.chain, this.stone].includes(p)); void rope; void dark;
     }
 
     /* ---------------- kişi ---------------- */
     man_(t) {
-      const F = this.F, M4 = D3.M4, A = {}, u0 = t % LOOP, turn = Math.floor(t / LOOP); for (const [n, a, d] of LIST(F)) if (u0 >= a && u0 < a + d) { A.n = n; A.u = u0 - a; A.d = d; }
+      const F = this.F, M4 = D3.M4, A = {}, u0 = t % LOOP, turn = Math.floor(t / LOOP); if (this.pn !== turn) { this.pn = turn; this.pl = plan(F, turn, this.hr); } for (const [n, a, d] of this.pl) if (u0 >= a && u0 < a + d) { A.n = n; A.u = u0 - a; A.d = d; }
+      const was = A.n === this.an ? this.au : -1, hit = (at) => was < at && A.u >= at; this.an = A.n; this.au = A.u; this.mist = 0; this.dust = null;   // hit: bu karede o ana gelindi
       const sm = A.n === 'smoke' ? A.u : -1, shy = F.h <= -30 ? 1 : 0, proud = F.h >= 35 ? 1 : 0;
       // ağırlık: -1 sol bacak, 1 sağ. Yana kayarken kalça hafifçe iner
-      const wt = hold(t, 9.4, 4, 1.7, (v, n) => (n % 2 ? 1 : -1) * (0.55 + 0.45 * v)), mv = Math.abs(hold(t + 0.35, 9.4, 4, 1.7, (v, n) => (n % 2 ? 1 : -1)) - hold(t - 0.35, 9.4, 4, 1.7, (v, n) => (n % 2 ? 1 : -1))), drift = 0.05 * S(t * 0.83) + 0.035 * S(t * 1.37 + 1) + 0.02 * S(t * 2.9 + 2);
+      let wt = hold(t, 9.4, 4, 1.7, (v, n) => (n % 2 ? 1 : -1) * (0.55 + 0.45 * v)); const mv = Math.abs(hold(t + 0.35, 9.4, 4, 1.7, (v, n) => (n % 2 ? 1 : -1)) - hold(t - 0.35, 9.4, 4, 1.7, (v, n) => (n % 2 ? 1 : -1))), drift = 0.05 * S(t * 0.83) + 0.035 * S(t * 1.37 + 1) + 0.02 * S(t * 2.9 + 2);
       // soluk: alış kısa, veriş uzun; nefes çekerken derin
       let deep = 0, ember = 0, blow = 0; if (sm > 0) { for (const d of [8.35, ...DRAG.map(q => q + 1.1)]) { deep += bump(sm, d, d + 0.75, d + 1.7, d + 3.1); ember = Math.max(ember, bump(sm, d, d + 0.2, d + 0.7, d + 1.0)); blow = Math.max(blow, bump(sm, d + 1.75, d + 1.9, d + 2.9, d + 3.3)); } }
       const bp = (t * 0.235) % 1, br = (bp < 0.4 ? ez(0, 0.4, bp) : 1 - ez(0.42, 0.95, bp)) * (1 - deep) + deep * 1.9;
       // bakış: gözler önde, baş ardından, gövde en son
       const G8 = shy ? [[-0.62, -0.06], [0.42, -0.10], [-0.2, -0.26], [0.86, 0.0], [-0.85, 0.02]] : [[-0.58, 0.04], [0.40, 0.03], [-0.34, 0.20], [0.78, 0.05], [-0.15, -0.10], [-0.80, 0.06], [0.52, 0.0]], pickG = (v, n) => G8[Math.floor(v * G8.length * 0.999)], lookAt = (T, d) => hold(T, 5.2, 21, d, pickG);
       let gz = lookAt(t, 0.62), ge = lookAt(t + 0.13, 0.16), gb = lookAt(t - 0.25, 1.1); const aim = (y, p, k) => { gz = mix(gz, [y, p], k); ge = mix(ge, [y, p], k); gb = mix(gb, [y, p], k * 0.7); };
+      const scuff = A.n === 'scuff' ? bump(A.u, 0, 0.9, 4.7, 5.6) : 0; if (scuff) wt += (-0.95 - wt) * scuff;
       const p = [], T = p.t = {}, pel = wt * 0.62 + drift, roll = -wt * 0.055, low = -0.10 - 0.34 * mv;
       T[1] = [0.05 * S(t * 0.6), low + 0.04 * br, pel]; p[1] = [roll, gb[0] * 0.10, -0.012];
       p[2] = [-roll * 1.5 - 0.018 * drift, gb[0] * 0.17, 0.02 + 0.03 * br - 0.03 * shy + 0.02 * proud]; T[2] = [0.02 * br, 0.10 * br, 0];
@@ -87,8 +140,11 @@ const MenuLife = (() => {
       const lag = hold(t - 0.3, 9.4, 4, 2.0, (v, n) => (n % 2 ? 1 : -1)), rest = hold(t, 21, 9, 1.4, (v) => (v > 0.45 ? 1 : 0));
       p[4] = [0.13 + 0.03 * lag, 0, -0.04 + 0.05 * S(t * 0.9) * 0.4 + 0.03 * lag]; p[5] = [0, 0, 0.26 + 0.03 * br];
       p[6] = [-0.30 - 0.015 * br, 0, -0.42 + 0.02 * br]; p[7] = [0.62, 0, 1.12];
-      let R = null, wr = 0, Lh = null, wl = 0, bow = 0, nod = 0, tilt = 0, jaw = 0, squint = 0.10 + 0.10 * shy, mouthCig = 0;
+      let R = null, wr = 0, Lh = null, wl = 0, bow = 0, tw = 0, tilt = 0, jaw = 0, squint = 0.10 + 0.10 * shy, mouthCig = 0, roll2 = 0;
       if (rest > 0) { Lh = [1.95, 10.5, -2.5]; wl = rest; }   // sol başparmağı kemerinde
+      const HIP = [0.55, 10.7, 3.55], go = (K) => track([[0, HIP], ...K, [A.d, HIP]], A.u).slice(), left = (q, k) => { Lh = Lh ? mix(Lh, q, k) : q; wl = Math.max(wl, k); };
+      // elin dünyadaki hedefi göğsün ekseninde: gövde dönüşü belli olunca çözülür
+      let reachR = null, reachL = null;
       if (sm >= 0) {
         const K = [[0, [0.55, 10.7, 3.55]], [0.95, [3.0, 14.4, -0.7]], [1.25, [2.75, 14.1, -0.9]], [1.55, [2.95, 14.35, -0.75]], [1.95, [2.8, 14.15, -0.85]], [2.5, [4.9, 14.9, 0.6]], [3.25, [4.35, 19.15, 0.95]], [3.65, [4.35, 19.1, 0.95]], [4.35, [1.0, 9.7, 3.7]], [4.55, [0.7, 9.4, 3.7]], [4.72, [3.0, 10.9, 4.1]], [5.55, [4.75, 18.6, 0.75]], [6.95, [4.75, 18.65, 0.75]], [7.35, [4.9, 15.6, 2.6]], [7.75, [4.9, 15.2, 2.8]], [8.25, [4.35, 19.15, 0.95]], [9.25, [4.35, 19.15, 0.95]], [10.5, [4.1, 12.6, 3.5]]];
         for (const d of DRAG) K.push([d, [4.1 + 0.2 * S(d), 12.6, 3.5]], [d + 1.05, [4.35, 19.15, 0.95]], [d + 2.0, [4.35, 19.15, 0.95]], [d + 3.15, [4.15, 12.7 - 0.3 * S(d), 3.5]]); K.push([31.0, [3.9, 13.0, 3.0]], [31.25, [5.4, 13.6, 4.3]], [31.9, [4.4, 12.2, 3.9]], [33.6, [0.55, 10.7, 3.55]]);
@@ -100,10 +156,30 @@ const MenuLife = (() => {
       else if (A.n === 'watch') { const k = bump(A.u, 0.1, 0.9, 3.3, 4.3); R = track([[0, [0.55, 10.7, 3.55]], [0.8, [2.7, 12.1, 1.5]], [1.5, [4.9, 14.0, 1.1]], [3.0, [4.9, 14.0, 1.1]], [3.6, [2.7, 12.1, 1.5]], [4.4, [0.55, 10.7, 3.55]]], A.u); wr = k; const n = bump(A.u, 1.0, 1.5, 2.8, 3.4); bow = 0.32 * n; aim(0.10, -0.06, n); A.watch = A.u > 0.85 && A.u < 3.62; }
       else if (A.n === 'neck') { const k = bump(A.u, 0, 0.9, 3.1, 4.2), s = S(A.u * 8.5) * 0.5; R = track([[0, [0.55, 10.7, 3.55]], [0.9, [-0.4, 20.6, 2.4]], [3.1, [-0.4, 20.6, 2.4]], [4.3, [0.55, 10.7, 3.55]]], A.u).slice(); R[1] += s * k; R[0] += s * 0.4 * k; wr = k; tilt = -0.16 * k; bow = 0.12 * k; }
       else if (A.n === 'roll') { const k = bump(A.u, 0, 0.8, 2.6, 3.5); tilt = 0.20 * S(A.u * 1.9) * k; T[2][1] += 0.45 * bump(A.u, 0.2, 0.9, 1.3, 2.2); p[2][2] += 0.06 * k; aim(-0.1, 0.08, k * 0.6); }
+      else if (A.n === 'brow') { const k = bump(A.u, 0, 0.9, 3.9, 4.8), n = bump(A.u, 0.9, 1.3, 2.6, 3.1); R = go([[0.95, [3.3, 21.7, 3.1]], [1.3, [3.45, 21.9, 2.4]], [2.35, [3.5, 21.8, -0.5]], [2.7, [3.4, 21.0, 1.6]], [3.1, [4.9, 14.6, 4.6]], [3.3, [4.4, 13.2, 4.3]]]); wr = k; bow = -0.10 * n; squint += 0.45 * n; aim(-0.05, 0.12, k * 0.8); jaw = 0.16 * bump(A.u, 2.7, 3.0, 3.6, 4.2); }   // alnının terini siler, elini silkeler
+      else if (A.n === 'warm') {   // avuçlarını birbirine sürter, içine üfler
+        const k = bump(A.u, 0, 0.9, 5.2, 6.2), up = bump(A.u, 2.1, 2.6, 3.7, 4.2), s = S(A.u * 13) * 0.42 * (1 - up), y = 14.9 + 4.0 * up, x = 3.95 + 0.1 * up; R = mix(HIP, [x + s, y + s * 0.5, 0.62 + 0.25 * up], k); wr = 1; left([x - s, y - s * 0.5, -0.62 - 0.25 * up], k);
+        bow = 0.14 * k + 0.08 * up; aim(-0.05, -0.05, k); jaw = 0.30 * up; this.mist = bump(A.u, 2.6, 2.75, 3.5, 3.8); blow = 0; T[2][1] += 0.25 * k;
+      } else if (A.n === 'yawn') { const k = bump(A.u, 0.6, 1.7, 2.9, 3.6), h = bump(A.u, 0.4, 1.5, 3.1, 4.2); left([3.75, 19.6, -0.35], h); jaw = 0.95 * k; bow = -0.17 * k; squint += 0.85 * k; T[2][1] += 0.45 * k; p[2][2] -= 0.05 * k; tilt = 0.07 * S(A.u * 9) * bump(A.u, 3.4, 3.6, 4.1, 4.5); aim(0.12, 0.05, h); }
+      else if (A.n === 'belt') { const k = bump(A.u, 0, 0.7, 2.6, 3.4), tug = Math.max(bump(A.u, 0.8, 1.0, 1.15, 1.45), bump(A.u, 1.6, 1.8, 1.95, 2.3)); R = mix(HIP, [2.25, 9.9 + 0.55 * tug, 2.3], k); wr = 1; left([2.25, 9.9 + 0.55 * tug, -2.3], k); T[1][1] += 0.16 * tug; roll2 = 0.035 * S(A.u * 5.2) * k; bow = 0.05 * k; }
+      else if (A.n === 'arms') { const k = bump(A.u, 0, 1.1, A.d - 1.2, A.d), b2 = 0.12 * br; R = mix(HIP, [2.75, 13.35 + b2, -1.55], k); wr = 1; left([3.55, 12.9 + b2, 1.75], bump(A.u, 0.25, 1.25, A.d - 1.4, A.d - 0.2)); p[2][2] += 0.04 * k; }
+      else if (A.n === 'scuff') { left([1.95, 10.5, -2.5], scuff); aim(-0.30, -0.36, scuff * (1 - bump(A.u, 3.9, 4.2, 5.0, 5.4))); bow = 0.12 * scuff; }
+      else if (A.n === 'pet' && this.nag) {   // atının burnunu sıvazlar, sonra boynuna iki kez vurur
+        const u = A.u, H = this.HB.subarray(48, 64), N = this.HB.subarray(32, 48), k = bump(u, 0.9, 2.1, 9.6, 11.2), up = (1 + S((u - 2.1) * 2.5 - 1.57)) / 2, pat = bump(u, 7.5, 8.1, 9.7, 10.6), tap = Math.max(bump(u, 8.45, 8.55, 8.6, 8.8), bump(u, 8.95, 9.05, 9.1, 9.3));
+        const nose = M4.xform(H, [21.7 - 3.1 * up, 28.4 + 2.2 * up, 1.0]), neck = M4.xform(N, [11.6, 28.4, 3.0 + 0.9 * (1 - tap)]); reachR = mix(nose, neck, 0 * pat); wr = k; if (pat > 0) reachR = mix(nose, M4.xform(H, [16.2, 27.6, 2.2 + 1.1 * (1 - tap)]), pat); void neck;
+        tw = -0.16 * bump(u, 0.4, 1.8, 9.8, 11.4); aim(-0.98, 0.06, bump(u, 0.1, 0.8, 10.2, 11.3)); const nud = bump(u, 3.9, 4.15, 4.3, 5.1) + 0.8 * bump(u, 6.3, 6.5, 6.65, 7.4); T[1][2] -= 0.42 * nud; roll2 = 0.035 * nud; tilt = -0.07 * bump(u, 1.5, 2.4, 7.5, 9); jaw = 0.10 * bump(u, 3, 3.3, 3.8, 4.4) * (1 + S(u * 14)); squint += 0.18 * k;
+      } else if (A.n === 'pack' && this.nag) {   // atına döner, yükün bağını yoklar (yük yoksa sağrısına vurur)
+        const u = A.u, l = this.load[0], X = this.HB.subarray(16, 32), k = bump(u, 0.6, 1.7, 6.7, 8.0), pull = bump(u, 3.4, 3.8, 4.3, 4.6) + bump(u, 5.0, 5.3, 5.6, 5.9) * 0.8, tap = Math.max(bump(u, 1.95, 2.05, 2.1, 2.35), bump(u, 2.5, 2.6, 2.65, 2.9)), g = l ? [Math.max(l.grip[0], -7), Math.min(l.grip[1], 28), Math.min(-4.6, l.grip[2])] : [-4.6, 23.4, -5.1];
+        tw = 0.86 * bump(u, 0.1, 1.5, 6.9, 8.3); reachL = M4.xform(X, [g[0], g[1] + (l ? -1.3 * pull : 0), g[2] - 0.2 - 1.1 * (1 - tap) * (1 - bump(u, 2.9, 3.3, 6.2, 6.7))]); wl = Math.max(wl, k); aim(1.32, -0.02, bump(u, 0.05, 0.9, 6.7, 7.7)); bow = 0.05 * k;
+        for (const [a, q] of [[2.05, [0, -4, -26]], [2.6, [0, -4, -26]], [3.75, [4, -30, 10]], [4.5, [-3, 26, -6]], [5.3, [4, -26, 10]], [5.8, [-3, 22, -6]]]) if (hit(a)) this.push = q;
+      }
+      p[1][0] += roll2; p[1][1] += tw * 0.38; p[2][1] += tw * 0.62;
+      if (reachR || reachL) { D3.skelPose(D3.HUMAN_SK, p, M4.rotY(YAW), this.B, 0, 3); const I = M4.invert(this.B.subarray(32, 48)); if (reachR) R = M4.xform(I, reachR); if (reachL) Lh = M4.xform(I, reachL); }
       { const hip = [0.55, 10.7 + 0.05 * br, 3.55]; D3.contactHands(p, null, null, 1, null, { right: R ? mix(hip, R, wr) : hip, left: Lh || [0, 11, -4], wr: 1, wl }); }
-      p[3] = [tilt - roll * 0.4, gz[0] - p[2][1] - p[1][1], gz[1] * 0.85 - bow - 0.02 * br + 0.03 * proud - 0.07 * shy - p[2][2]];
+      p[3] = [tilt - roll * 0.4 - roll2, gz[0] - p[2][1] - p[1][1], gz[1] * 0.85 - bow - 0.02 * br + 0.03 * proud - 0.07 * shy - p[2][2]];
       // bacaklar: ayaklar yerinde, kalça nereye giderse diz onu izler
-      { const r = p[1], piv = [0, 9.6, 0], R1 = M4.mul(M4.rotY(r[1]), M4.mul(M4.rotZ(r[2]), M4.rotX(r[0]))), I = (v) => [0, 1, 2].map(k => R1[k * 4] * v[0] + R1[k * 4 + 1] * v[1] + R1[k * 4 + 2] * v[2]); for (const [i, z, fx, fz] of [[8, -1.75, 0.95, -2.15], [10, 1.75, -0.75, 2.45]]) { const q = M4.xform(R1, [0, 9.4 - piv[1], z]), h = [0, 1, 2].map(k => q[k] + piv[k] + T[1][k]), v = I([fx - h[0], -h[1], fz - h[2]]), [a, k] = D3.legIK(v[0], Math.hypot(v[1], v[2])); p[i] = [Math.asin(clamp(-v[2] / (4.2 + 5.2 * C(k)), -0.6, 0.6)), 0, a]; p[i + 1] = [0, 0, k]; } }
+      { const r = p[1], piv = [0, 9.6, 0], R1 = M4.mul(M4.rotY(r[1]), M4.mul(M4.rotZ(r[2]), M4.rotX(r[0]))), I = (v) => [0, 1, 2].map(k => R1[k * 4] * v[0] + R1[k * 4 + 1] * v[1] + R1[k * 4 + 2] * v[2]); let sx = 0, sy = 0, sz = 0; if (scuff) { const u = A.u, a = bump(u, 0.9, 1.4, 1.6, 2.1), b = bump(u, 2.2, 2.7, 2.9, 3.4), c = bump(u, 3.75, 3.95, 4.05, 4.7); sx = (1.5 + 1.7 * a + 1.5 * b + 3.0 * c) * scuff; sz = (0.5 * a - 0.5 * b) * scuff; sy = 0.10 * scuff + 0.35 * Math.max(bump(u, 1.4, 1.7, 1.8, 2.1), bump(u, 2.7, 3.0, 3.1, 3.5)) + 1.0 * c + 0.7 * bump(u, 0.1, 0.5, 0.6, 1.0) + 0.7 * bump(u, 4.7, 5.0, 5.1, 5.5); if (u > 1.0 && u < 1.45 || u > 2.3 && u < 2.75 || u > 3.8 && u < 3.95) this.dust = [M4.xform(M4.rotY(YAW), [0.8 + sx, 0.2, 2.3 + sz]), 1]; if (hit(3.9)) this.peb = { t, o: M4.xform(M4.rotY(YAW), [3.4, 0.25, 2.3]) }; }
+        for (const [i, z, fx, fz, fy] of [[8, -1.75, 0.95, -2.15, 0], [10, 1.75, -0.75 + sx, 2.45 + sz, sy]]) { const q = M4.xform(R1, [0, 9.4 - piv[1], z]), h = [0, 1, 2].map(k => q[k] + piv[k] + T[1][k]), v = I([fx - h[0], fy - h[1], fz - h[2]]), [a, k] = D3.legIK(v[0], Math.hypot(v[1], v[2])); p[i] = [Math.asin(clamp(-v[2] / (4.2 + 5.2 * C(k)), -0.6, 0.6)), 0, a]; p[i + 1] = [0, 0, k]; } }
       D3.skelPose(D3.HUMAN_SK, p, M4.rotY(YAW), this.B); this.face(t + turn * 0.1, ge, gz, jaw, squint, Math.max(0, ember * 0.6));
       Object.assign(this, { sm, ember, blow, mouthCig, act: A });
     }
@@ -115,17 +191,33 @@ const MenuLife = (() => {
 
     /* ---------------- at ---------------- */
     horse(t) {
-      const M = D3.M4, c = t % 47, shake = bump(c, 15.2, 15.5, 16.5, 17.1), stomp = bump(c, 27.0, 27.25, 27.3, 27.5) + bump(c, 27.7, 27.95, 28.0, 28.2), sniff = bump(c, 33.0, 35.0, 39.6, 41.4), man = bump(c, 6.5, 7.6, 11.6, 13.0), nod = bump(c, 21, 21.3, 21.5, 21.9) + bump(c, 21.9, 22.2, 22.4, 22.9) * 0.7;
-      const p = D3.HPOSE.stand(t, 0.7, nod, stomp, man * 0.55), P = p.t || (p.t = {}), add = (i, x, y, z) => { const q = p[i] = (p[i] || [0, 0, 0]).slice(); q[0] += x; q[1] += y; q[2] += z; };
+      const M = D3.M4, turn = Math.floor(t / LOOP), v = (rn(turn, 77) - 0.5) * 2, c = t % LOOP, near = bump(c, 50.2, 52.0, 60.4, 62.3), HS = D3.horseShift;
+      const shake = bump(c, 21.0 + v, 21.3 + v, 22.4 + v, 23.0 + v), shud = bump(c, 72.2 + v, 72.45 + v, 73.7 + v, 74.3 + v), sniff = bump(c, 31.0 + v, 33.0 + v, 38.4 + v, 40.2 + v), man = Math.max(bump(c, 8.5, 9.6, 14.5, 16.0), bump(c, 78, 79.2, 83.6, 85)), cam = bump(c, 90.5 + v, 92.0 + v, 96.0 + v, 97.6 + v), doze = bump(c, 107.5, 111, 119.2, 119.9);
+      const nod = bump(c, 26.0 + v, 26.3 + v, 26.5 + v, 26.9 + v) + bump(c, 26.9 + v, 27.2 + v, 27.4 + v, 27.9 + v) * 0.7 + bump(c, 63.4, 63.6, 63.8, 64.3), PW = [101.0, 102.1, 103.2].map(q => bump(c, q + v, q + 0.42 + v, q + 0.5 + v, q + 0.95 + v)), stomp = bump(c, 45.0 + v, 45.25 + v, 45.3 + v, 45.5 + v) + bump(c, 86.4, 86.65, 86.7, 86.9) + PW.reduce((a, b) => Math.max(a, b), 0) * 0.95;
+      // gövdesi: ağırlığını yana, öne verir; ayak vurunca, silkinince sarsılır (yük bunu duyar)
+      const jolt = [45.5 + v, 86.9, 102.0 + v, 103.1 + v, 104.2 + v].reduce((a, q) => a + (c > q ? Math.exp(-(c - q) * 7) * S((c - q) * 21) : 0), 0);
+      HS[0] = hold(t, 13, 31, 1.5, (q) => (q - 0.5) * 1.2) + 0.7 * near; HS[1] = 0.5 * jolt + 0.25 * doze; HS[2] = hold(t, 8.3, 33, 1.1, (q) => (q - 0.5) * 2.1) + 0.10 * S(t * 0.9);
+      const p = D3.HPOSE.stand(t, 0.7, nod, stomp, man * 0.55), P = p.t || (p.t = {}), add = (i, x, y, z) => { const q = p[i] = (p[i] || [0, 0, 0]).slice(); q[0] += x; q[1] += y; q[2] += z; }, to = (k, a, b) => { if (k > 0) { p[2] = mix(p[2] || [0, 0, 0], a, k); p[3] = mix(p[3] || [0, 0, 0], b, k); } }; HS[0] = HS[1] = HS[2] = 0;
       if (sniff > 0) { const g = D3.HPOSE.graze(t, 0.7); for (const i of [1, 2, 3]) { p[i] = mix(p[i] || [0, 0, 0], g[i] || [0, 0, 0], sniff * (i > 1 ? 0.92 : 1)); const a = P[i] || [0, 0, 0], b = (g.t && g.t[i]) || [0, 0, 0]; P[i] = mix(a, b, sniff); } for (let i = 5; i < 13; i++) p[i] = mix(p[i] || [0, 0, 0], g[i] || [0, 0, 0], sniff); }
-      if (shake > 0) { const s = S(t * 24) * shake; add(2, 0.13 * s, 0.05 * s, 0.05 * shake); add(3, 0.34 * S(t * 24 - 0.9) * shake, 0, -0.08 * shake); for (const i of [13, 14]) add(i, 0.7 * S(t * 24 - 1.8 + i) * shake, 0, 0); add(1, 0.012 * s, 0, 0); }
-      const fly = Math.pow(Math.max(0, S(t * 0.71 + 1.3)), 14); add(4, 0.55 * S(t * 7.4) * fly, 0, -0.1 * fly); add(15, 0.8 * S(t * 7.4 - 1.0) * fly, 0, 0); add(1, 0.006 * S(t * 41) * bump((t * 0.21) % 1, 0.4, 0.42, 0.46, 0.5), 0, 0);   // kuyruğun savruluşu, derisini titretmesi
-      const k = 0.823, r = M.mul(M.translate(...HP), M.mul(M.rotY(HY), M.scale(k, k, k))); D3.skelPose(D3.HORSE_SK, p, r, this.HB); const b = 1 + 0.011 * S(t * 1.3 + 0.7); for (let i = 24; i < 27; i++) this.HB[i] *= b;   // böğrü solukla kabarır
+      { const chew = bump(c, 39.5 + v, 40.5 + v, 46, 47); if (chew > 0) add(3, 0.016 * S(t * 5.1) * chew, 0, 0.022 * S(t * 5.1 + 1) * chew); }   // ağzındaki otu çiğner
+      // kameraya, sahibine; burnunu omzuna dayar, itip çeker; uyuklarken başı düşer, sonra irkilip kalkar
+      to(cam, [0, 0.52, -0.10 + 0.02 * S(t * 0.9)], [0.10, 0.46, 0.02]); { const n = bump(c, 54.9, 55.15, 55.3, 56.1) + 0.8 * bump(c, 57.3, 57.5, 57.65, 58.4), b = 0.02 * S(t * 1.7); to(near, [-0.13, 0.97 + 0.05 * n + b, -0.36 + 0.05 * n + 0.03 * S(t * 1.1)], [0.14 + 0.10 * S(t * 0.8), 0.72 + 0.06 * n, -0.10 + b]); }
+      if (doze > 0) { const d = 0.05 * S(t * 0.7) - 0.10 * bump(c, 114.4, 116.4, 116.5, 116.9); to(doze, [0.02, 0.08, -0.58 + d], [0, 0.05, 0.24 - d * 0.5]); for (const [i, s] of [[13, -1], [14, 1]]) p[i] = mix(p[i] || [0, 0, 0], [s * 0.34, s * 0.7, 0.3], doze); }
+      if (near > 0) for (const i of [13, 14]) p[i] = mix(p[i] || [0, 0, 0], [0, 0, -0.08 + 0.12 * S(t * 3.1 + i)], near * 0.8);
+      if (shake > 0) { const s = S(t * 24) * shake; add(2, 0.13 * s, 0.05 * s, 0.05 * shake); add(3, 0.34 * S(t * 24 - 0.9) * shake, 0, -0.08 * shake); for (const i of [13, 14]) add(i, 0.7 * S(t * 24 - 1.8 + i) * shake, 0, 0); add(1, 0.022 * s, 0, 0); for (const i of [5, 7, 9, 11]) add(i, -0.022 * s, 0, 0); }
+      if (shud > 0) { const s = S(t * 25) * shud; add(1, 0.075 * s, 0, 0); for (const i of [5, 7, 9, 11]) add(i, -0.075 * s, 0, 0); add(2, 0.10 * S(t * 25 - 1.1) * shud, 0, -0.10 * shud); add(3, 0.20 * S(t * 25 - 2) * shud, 0, -0.04 * shud); add(4, 0.4 * S(t * 25 - 2.4) * shud, 0, 0); for (const i of [13, 14]) add(i, 0.5 * S(t * 25 - 2.6 + i) * shud, 0, 0); }   // yelesinden kuyruğuna silkinir
+      const fly = Math.pow(Math.max(0, S(t * 0.71 + 1.3)), 14), gust = this.gust = Math.pow(Math.max(0, S(t * 0.23 + 0.6)), 6); add(4, 0.55 * S(t * 7.4) * fly + 0.10 * gust, 0, -0.1 * fly); add(15, 0.8 * S(t * 7.4 - 1.0) * fly + (0.16 + 0.05 * S(t * 5.3)) * gust, 0, 0); add(1, 0.006 * S(t * 41) * bump((t * 0.21) % 1, 0.4, 0.42, 0.46, 0.5), 0, 0);   // kuyruğun savruluşu, derisini titretmesi, esinti
+      const r = M.mul(M.translate(...HP), M.mul(M.rotY(HY), M.scale(KS, KS, KS))); D3.skelPose(D3.HORSE_SK, p, r, this.HB); const b = 1 + (0.011 + 0.008 * doze) * S(t * 1.3 + 0.7); this.belly = b;
+      // burnundan soluk: silkelenince, uyuklarken ve soğukta görünür
+      const bp = (t * 0.21) % 1; this.snort = Math.max(isCold(this.hr) ? 0.5 * bump(bp, 0.45, 0.5, 0.7, 0.85) : 0, isCold(this.hr) ? bump(c, 63.5, 63.6, 63.9, 64.3) + bump(c, 22.6 + v, 22.8 + v, 23.1 + v, 23.5 + v) : 0);
+      { const q = PW.findIndex((w, i) => c > 101.0 + 1.1 * i + v + 0.5 && c < 101.0 + 1.1 * i + v + 0.8); if (q >= 0 || c > 45.5 + v && c < 45.6 + v || c > 86.9 && c < 87) this.hoof = [M.xform(this.HB.subarray(6 * 16, 7 * 16), [6.9, 0.3, -2.6]), 1]; else this.hoof = null; }
     }
 
     /* ---------------- eldeki ve uçan şeyler ---------------- */
     frame(t) {
-      this.man_(t); if (this.nag) this.horse(t); const M = D3.M4, B = this.B, out = [], lamps = [], put = (p, m) => { for (let i = 0; i < 24; i++) p.bones.set(m, i * 16); out.push(p); };
+      let dt = this.pt === null || t < this.pt - 1e-6 || t - this.pt > 2.5 ? -1 : (this.ac = (this.ac || 0) + Math.max(0, t - this.pt)); this.pt = t; if (dt < 0) this.ac = 0; else if (dt < 0.007) dt = 0; else this.ac = 0;   // çok kısa adım birikir: fizik onda patlar
+      if (dt < 0) { this.an = this.peb = null; this.push = null; } if (this.nag) this.horse(t); this.man_(t); if (this.nag) { this.sway(dt); for (let i = 24; i < 27; i++) this.HB[i] *= this.belly; }   // böğrü solukla kabarır
+      const M = D3.M4, B = this.B, out = [], lamps = [], put = (p, m) => { for (let i = 0; i < 24; i++) p.bones.set(m, i * 16); out.push(p); };
       const hand = M.xform(B.subarray(112, 128), [0.75, 9.0, 4.45]), W = B.subarray(32, 48), H = B.subarray(48, 64), dir = (F, d) => { const q = [0, 1, 2].map(i => F[i] * d[0] + F[4 + i] * d[1] + F[8 + i] * d[2]), l = Math.hypot(...q); return q.map(v => v / l); }, frame = (o, x, s = 1) => { const y0 = Math.abs(x[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], z = [x[1] * y0[2] - x[2] * y0[1], x[2] * y0[0] - x[0] * y0[2], x[0] * y0[1] - x[1] * y0[0]], l = Math.hypot(...z), Z = z.map(v => v / l), y = [Z[1] * x[2] - Z[2] * x[1], Z[2] * x[0] - Z[0] * x[2], Z[0] * x[1] - Z[1] * x[0]]; return new Float32Array([x[0] * s, x[1] * s, x[2] * s, 0, y[0] * s, y[1] * s, y[2] * s, 0, Z[0] * s, Z[1] * s, Z[2] * s, 0, o[0], o[1], o[2], 1]); };
       const sm = this.sm, lip = M.xform(H, [2.75, 20.3, 0.32]), lipD = dir(H, [0.97, 0.02, 0.22]); this.tip = null;
       if (sm > 1.95 && sm < 32.4) {
@@ -141,9 +233,12 @@ const MenuLife = (() => {
         const s = 31 + q.i * 7, n = Math.floor(t / 2.6 + q.i * 0.37), u = (t / 2.6 + q.i * 0.37 - n) * 2.6, hop = q.y ? 0 : (rn(n, s) - 0.5) * 2.4, hop0 = q.y ? 0 : (rn(n - 1, s) - 0.5) * 2.4, k = ez(0, 0.26, u), a = rn(n, s + 1) * 1.6 - 0.8 + (q.x > 0 ? PI : 0), a0 = rn(n - 1, s + 1) * 1.6 - 0.8 + (q.x > 0 ? PI : 0), x = q.x + hop0 + (hop - hop0) * k, y = q.y + (q.y ? 0 : S(k * PI) * 0.7), yaw = a0 + (a - a0) * k, pk = q.y || rn(n, s + 2) < 0.4 ? 0 : bump((u * 1.7) % 1, 0.1, 0.25, 0.4, 0.6) * (u > 0.6 ? 1 : 0), ht = hold(t + q.i, 0.9, s + 3, 0.08, (v) => (v - 0.5) * 1.5);
         const base = M.mul(M.translate(x, y, q.z), M.mul(M.rotY(yaw), M.scale(q.s, q.s, q.s))), bd = M.mul(base, M.mul(M.translate(0, 0.9, 0), M.mul(M.rotZ(-0.75 * pk), M.translate(0, -0.9, 0)))); put(q.body, bd); put(q.head, M.mul(bd, M.mul(M.translate(0.7, 1.5, 0), M.mul(M.rotY(ht * (1 - pk)), M.translate(-0.7, -1.5, 0))))); q.body.yaw = q.head.yaw = yaw;
       }
-      const parts = [...this.fixed.filter(p => !this.birds.some(q => q.body === p || q.head === p)), { mesh: this.man, bones: this.B, yaw: YAW }]; if (this.nag) { parts.push({ mesh: this.nag, bones: this.HB, yaw: HY }); if (this.load) for (const l of this.load) { l.place(this.HB.subarray(16, 32)); parts.push({ mesh: l.mesh, bones: l.bones, yaw: HY }); } }
-      parts.push(...out); return { parts, lamps, mouth: lip, mouthD: lipD };
+      const parts = [...this.fixed.filter(p => !this.birds.some(q => q.body === p || q.head === p)), { mesh: this.man, bones: this.B, yaw: YAW }]; if (this.nag) { parts.push({ mesh: this.nag, bones: this.HB, yaw: HY }); for (const l of this.load) { parts.push({ mesh: l.mesh, bones: l.bones, yaw: HY }); if (l.lash) parts.push(l.lash); } if (this.lash) parts.push(this.lash); for (const q of this.ropes) parts.push({ mesh: q.mesh, bones: q.bones, yaw: HY }); }
+      if (this.peb) { const u = t - this.peb.t, q = this.peb.o; if (u > 0 && u < 6) { const f = Math.min(u, 0.62), h = Math.max(0, 9 * f - 14.5 * f * f), w = u < 0.62 ? u : 0.62 + (1 - Math.exp(-(u - 0.62) * 3)) * 0.35; put(this.stone, M.mul(M.translate(q[0] - w * 13, q[1] + h, q[2] + w * 5), M.rotZ(w * 14))); } }
+      // soluk buharı ve toz: [yer, yön, kuvvet]; js/menu-scene.js çizer
+      const puff = []; if (this.mist > 0.05) puff.push([lip, lipD, this.mist]); else if (isCold(this.hr) && sm < 0) { const b = (t * 0.235) % 1, k = bump(b, 0.45, 0.52, 0.70, 0.85); if (k > 0.05) puff.push([lip, lipD, k * 0.4]); } if (this.nag && this.snort > 0.05) { const N = this.HB.subarray(48, 64); puff.push([M.xform(N, [21.9, 27.6, 0]), dir(N, [0.8, -0.6, 0]), this.snort]); }
+      parts.push(...out); return { parts, lamps, mouth: lip, mouthD: lipD, puff, dust: [this.dust, this.hoof].filter(Boolean) };
     }
   }
-  return { Life, YAW, HP, LOOP, SMOKE };
+  return { Life, YAW, HP, LOOP, SMOKE, PET, PACK, plan };
 })();
