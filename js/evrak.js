@@ -30,13 +30,37 @@ const Evrak = {
   load(n) { if (!n || this.got.has(n) || typeof Image === 'undefined') return; const i = new Image(); this.got.set(n, i); i.decoding = 'async'; i.onerror = () => { this.got.set(n, 0); setTimeout(() => this.got.delete(n), 30000); }; i.src = this.url(n); },
   /* kâğıtlar oyun başlayınca, binanın çizimi içeri girince: menü açılırken beklenmez */
   warm() { for (const n of ['kagit', 'yaprak', 'alt', 'ince', 'belge-kahve', 'belge-kizil', 'belge-mavi', 'belge-yesil', 'dugme-kahve', 'dugme-kizil', 'dugme-mavi', 'dugme-yesil']) this.load(n); },
-  enter(b) { if (b && b !== this.b) { this.b = b; if (!this.w) { this.w = 1; this.warm(); } this.load(this.bina(b.type, b)); if (b.def && b.def.svc && b.def.svc.includes('property')) for (const q of PROPERTIES) this.load('mulk-' + q.id); } },
+  enter(b) { if (b && b !== this.b) { this.b = b; if (!this.w) { this.w = 1; this.warm(); } this.load(this.bina(b.type, b)); if (b.def && b.def.svc && b.def.svc.includes('property')) for (const q of PROPERTIES) this.load('mulk-' + q.id); if (b.type === 'sheriff') { for (const n of ['ilan', 'civi', 'el', 'baski', 'cizgi']) this.load(n); for (const q of G.bounties || []) this.load('yuz-' + (q.f !== undefined ? q.f : 'yok')); } } },
   /* başlık harflerinin altındaki koyu kat aynı yazıdır (data-t); içinde etiket olan başlık düz yazılır */
   title(t) { const s = String(t), n = s.replace(/&[a-z#0-9]+;/gi, 'x').length; return /</.test(s) ? `<span>${s}</span>` : `<span class="ev-t" data-t="${s.replace(/"/g, '&quot;')}" style="--n:${Math.max(8, n)}">${s}</span>`; },
   /* kişi ve kasaba adı: yabancı ad Türkçe büyük harf kuralıyla yazılmaz (VIRGIL); tırnak içindeki lakap Türkçedir */
   name(n) { return String(n).split(' ').map(w => (w[0] === '"' ? w : `<span lang="en">${w}</span>`)).join(' '); },
   /* ayrıntısı olmayan satırda sağ sayfa: işin binası ve satırın adı */
   blank(ev, it) { const a = this.bina(ev.ty); return `${a ? this.art(a, 'big') : ''}<div class="ps-t">${it.label}</div>`; },
+  /* ---------------- aranıyor ilanı ---------------- */
+  /* dönemin ağaç harf dizgisi: satır, yazısı uzun da olsa kısa da olsa ilanın enini doldurur */
+  _en: new Map(),
+  fit(t, cls, font) {
+    const k = font + t; let w = this._en.get(k); if (!w) { const c = this._cx || (this._cx = document.createElement('canvas').getContext('2d')); c.font = `100px ${font}`; w = Math.ceil(c.measureText(t).width); if (this._en.size > 60) this._en.clear(); this._en.set(k, w); }
+    const u = /[ĞİÖÜ]/.test(t) ? 101 : 77, d = /[ÇŞQ$]/.test(t) ? 25 : 5;   // harfin noktası, çengeli sığsın
+    return `<svg class="po-x ${cls}" viewBox="0 ${-u} ${w} ${u + d}" preserveAspectRatio="none" role="img" aria-label="${escapeHtml(t)}"><text style="font:100px ${font.replace(/"/g, "'")}" textLength="${w}" lengthAdjust="spacingAndGlyphs">${escapeHtml(t)}</text></svg>`;
+  },
+  /* büyük harf: yabancı ad kendi kuralıyla, tırnak içindeki lakap oyunun diliyle */
+  caps(n) { const L = I18N.lang; return String(n).split(' ').map(w => w.toLocaleUpperCase(w[0] === '"' ? L : 'en')).join(' '); },
+  /* eşkâl: görünüşten okunur; boy ve yaş ilanın kendisinden, hep aynı */
+  eskal(b) {
+    const L = b.lk || {}, near = (c, A) => { const q = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), p = q(c || A[0]); let m = 0, d = 1e9; A.forEach((h, i) => { const o = q(h), e = Math.hypot(p[0] - o[0], p[1] - o[1], p[2] - o[2]); if (e < d) { d = e; m = i; } }); return m; }, s = [...String(b.name)].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7), r = (k) => hash2(s, k, 5);
+    const hair = L.hairStyle === 3 && L.sex !== 'f' ? Tr('Kazınmış') : [Tr('Siyah'), Tr('Koyu kahve'), Tr('Kahverengi'), Tr('Açık kahve'), Tr('Kumral'), Tr('Kızıl'), Tr('Sarı')][near(L.hair, LOOKS.hair)], bd = L.sex === 'f' ? -1 : L.beard || 0, cm = Math.round((L.sex === 'f' ? 158 : 168) + r(1) * 20);
+    return [[Tr('Boyu'), I18N.lang === 'tr' ? `${Math.floor(cm / 100)},${String(cm % 100).padStart(2, '0')} m` : `${Math.floor(cm / 30.48)}′ ${Math.round(cm / 2.54) % 12}″`], [Tr('Yaşı'), Math.round(22 + r(2) * 26)], [Tr('Saçı'), hair], [Tr('Gözü'), [Tr('Kahverengi'), Tr('Mavi'), Tr('Yeşil'), Tr('Ela')][near(L.eyes, LOOKS.eyes)]], bd < 0 ? null : [Tr('Sakalı'), Tr(LOOKS.beard[bd])], [Tr('Şapkası'), L.hat && L.hat !== 'none' ? Tr(LOOKS.hatN[L.hat] || 'Kovboy') : Tr('Yok')]].filter(Boolean);
+  },
+  ilan(b, town) {
+    const E = this.eskal(b), h = Math.ceil(E.length / 2), ul = (A, c) => `<dl class="${c}">${A.map(([l, v]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl>`, n = 'yuz-' + (b.f !== undefined ? b.f : 'yok'), RY = '"Rye"', SC = '"Playfair Display SC"'; this.load(n);
+    return `<div class="ilan"><div class="po-h">${town ? Tr`@ilan|${town} Şerifliği` : Tr('Şeriflik Dairesi')}</div>${this.fit(Tr('ARANIYOR'), 'po-w', RY)}<div class="po-d"><i></i>${Tr('ölü ya da diri')}<i></i></div>
+      <div class="po-m">${ul(E.slice(0, h), 'l')}<div class="po-f" style="background-image:url(${this.url(n)})"></div>${ul(E.slice(h), 'r')}</div>
+      ${this.fit(this.caps(b.name), 'po-n', SC)}<div class="po-c">${Tr`@ilan|Suçu: ${b.crime}`}</div>
+      <div class="po-r"><b></b>${this.fit(Tr`@ilan|${fmtMoney(b.reward).replace(/\.00$/, '')} ÖDÜL`, '', RY)}<b></b></div>
+      <div class="po-s">${Tr('Canlısına tamamı, ölüsüne yarısı ödenir.')}</div><div class="po-l">${Tr`Son görüldüğü yer: ${b.where}`}.${b.hench ? ` <span>${Tr('Yalnız gezmez.')}</span>` : ''}</div></div>`;
+  },
   /* sağ sayfanın belgesi: çizim, ad, ayrıntılar, açıklama */
   doc(o) {
     return `${o.art ? this.art(o.art, 'big') : ''}<div class="ps-t">${this.title(o.name)}</div>${o.facts && o.facts.length ? `<div class="ev-f">${o.facts.filter(Boolean).map(([l, v, c]) => `<div${c ? ` class="${c}"` : ''}><i>${l}</i>${v}</div>`).join('')}</div>` : ''}${o.desc ? `<div class="ps-d">${o.desc}</div>` : ''}${o.note ? `<div class="ps-p">${o.note}</div>` : ''}`;

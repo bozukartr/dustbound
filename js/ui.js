@@ -3607,12 +3607,11 @@ const UI = {
       title: Tr('Ödül İlanları'), cls: 'shop board', ev: 'sheriff', side: (it) => it.sideHtml || '', okLabel: Tr('Bu İşi Al'),
       build: () => {
         const it = [];
-        const A = G.activeBounty, sp = null;
-        if (sp) it.push({ html: sp });
+        const A = G.activeBounty, tb = G.insideB && G.world.towns.find(t => t.id === G.insideB.town), tn = tb ? tb.n : '';
         if (A) it.push({ html: `<p class="active-b">${Tr`Aktif: <b>${A.name}</b> — ${A.done ? Tr('Etkisiz hale getirildi. Ödülü bir şerif ofisinden al.') : Tr('{0} civarında.', A.where)}`}</p>` });
         for (const b of G.bounties) {
           it.push({ icon: '📜', label: b.name, right: fmtMoney(b.reward), disabled: !!A, why: Tr('Önce aktif ödül avını tamamla.'),
-            sideHtml: `<div class="poster"><div class="po-w">${Tr('ARANIYOR')}</div>${b.f !== undefined ? Evrak.art('yuz-' + b.f, 'big yuz') : ''}<div class="po-n">${Evrak.name(b.name)}</div><div class="po-c">${b.crime}</div><div class="po-r">${fmtMoney(b.reward)}</div><div class="po-l">${Tr`Son görüldüğü yer: ${b.where}`}</div></div>`,
+            sideHtml: Evrak.ilan(b, tn),
             fn: () => { G.activeBounty = Object.assign({}, b, { done: false, spawned: false }); G.bounties = G.bounties.filter(x => x !== b); G.setWaypoint(b.x, b.y); this.feed(Tr('📜 Ödül avı kabul edildi. Hedef haritada işaretlendi.')); } });
         }
         return it;
