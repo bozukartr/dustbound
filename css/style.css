@@ -2096,7 +2096,7 @@ body.touch #weapon-hud #w-key, body.touch #weapon-hud.learn::after { display: no
    satır (aynısı art arda gelirse ×2), pankart üst düğme sırasının sağındaki boşlukta tek ve küçük, yardım kutusu
    düğmelerin altında ince; görev kartı dar. Silah kartında ad yazmaz (Silah düğmesi simgeyi taşır), mermisiz silahta
    kart görünmez */
-body.touch #feed { left: calc(var(--tk) * 8px - 6px); padding-left: 6px; top: calc(var(--tk) * 126px); transform: none; max-height: none; gap: calc(var(--tk) * 3px); }
+body.touch #feed { left: calc(var(--sl) + var(--tk) * 8px - 6px); padding-left: 6px; top: calc(var(--st) + var(--tk) * 126px); transform: none; max-height: none; gap: calc(var(--tk) * 3px); }
 body.touch .feed-item { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 34vw; box-sizing: border-box;
   padding: 1px 14px 2px 7px; font-size: calc(var(--tk) * 11.5px); line-height: 1.3; background: linear-gradient(90deg, rgba(14, 9, 6, 0.74), rgba(14, 9, 6, 0)); }
 body.touch .feed-item .ic { vertical-align: -0.15em; margin-right: 3px; } body.touch .feed-item::before { display: none; }

@@ -43,6 +43,8 @@ module.exports = {
       await p.evaluate(() => { UI.closeAll(); UI.openMap(); }); await t.sleep(300);
       t.eq(await under(['#map-legend', '#map-me', '#map-hint', '#map-pins']), [], 'harita');
       t.eq(await p.evaluate(() => UI.safe()), { t: 0, r: 59, b: 21, l: 59 }, 'tuvaldeki süsler için pay');
+      await p.evaluate(() => { UI.closeAll(); UI.gainItem('apple', 2); UI.gainMoney(4.5); UI.feed('Uzun bir deneme bildirimi'); }); await t.sleep(450);
+      t.eq(await under(['.fg', '.fg-i', '.fg-t', '.feed-item', '#hud-xinfo']), [], 'soldaki eşya bildirimleri'); t.ok(await p.evaluate(() => document.querySelectorAll('#feed .fg').length >= 2), 'bildirimler ekranda');
       await p.evaluate(() => UI.closeAll()); await frames(3);
     });
 
