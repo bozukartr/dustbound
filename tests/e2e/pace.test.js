@@ -10,15 +10,16 @@ module.exports = {
     const errs = []; p.on('pageerror', (e) => errs.push(e.message));
     await p.evaluate(() => { UI.closeAll(); G.godMode = true; TH.clearNpcs(); Input.device = 'touch'; Touch.live = true; });
     await p.touchscreen.tap(426, 12); await p.waitForFunction(() => Touch.on && D3.on3D(), null, { timeout: 30000 });
+    await p.evaluate(() => { UI.closeAll(); }); await p.waitForFunction(() => !UI.halts(), null, { timeout: 5000 });   // dokunuş bildirim düğmesine denk geldiyse açılan defter kapanır
 
     /* Sahte ekran: yenileme hızı (hz), kademeye göre karenin süresi (cost) ve işlemci süresi (js); gerçek döngü durur */
     await p.evaluate(() => {
       window.SIM = {
         begin(set = {}) {
           this.raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; this.S = { ...G.settings }; this.kay = G.storeSettings; this.n = 0; G.storeSettings = () => { this.n++; };
-          for (const k of ['gfxSharp']) delete G.settings[k];
+          for (const k of ['gfxSharp', 'gfxHot']) delete G.settings[k];
           Object.assign(G.settings, { gfxMobile: true, fpsCap: 3 }, set); if (set.gfxPreset === undefined) GFX.apply(G.settings, 1);
-          Pace.hot = Pace.noFull = Pace.lock = false; Pace.sysN = 0; Pace.probeT = Pace.upT = -1e9; Pace.sig = ''; Pace.settings(); Pace.grace = 0; this.ts = performance.now(); G.last = this.ts; G._due = undefined; G.resize();
+          Pace.hot = Pace.noFull = Pace.lock = false; Pace.sysN = Pace.q = Pace.scr = Pace.boot = Pace.said = Pace.idleT = 0; Pace.probeT = Pace.upT = Pace.askT = -1e9; Pace.sig = ''; Pace.settings(); Pace.grace = 0; this.ts = performance.now(); G.last = this.ts; G._due = undefined; G.resize();
         },
         run(sec, { hz = 60, cost = () => 8, js = 4, rnd = 0, jit = 0 }) {
           const iv = 1000 / hz, end = this.ts + sec * 1000; let drawn = 0, gap = 0, last = 0, r = 7; const R = () => (r = (r * 16807) % 2147483647) / 2147483647, gaps = [];
@@ -29,7 +30,7 @@ module.exports = {
           }
           gap = Math.max(...gaps.slice(5)); return { fps: Math.round(drawn / sec), lv: Pace.lv, lock: Pace.lock, hot: Pace.hot, gap: Math.round(gap), ds: G.ds };
         },
-        end() { Object.assign(G.settings, this.S); if (!('gfxSharp' in this.S)) delete G.settings.gfxSharp; G.storeSettings = this.kay; Pace.hot = Pace.noFull = Pace.lock = false; Pace.sysN = 0; Pace.sig = ''; Pace.settings(); Pace.grace = Pace.lockT = 0; Pace.probeT = Pace.upT = Pace.kT = -1e9; Pace.w = null; G._due = undefined; G.last = performance.now(); G.resize(); window.requestAnimationFrame = this.raf; requestAnimationFrame((q) => G.frame(q)); },
+        end() { Object.assign(G.settings, this.S); if (!('gfxHot' in this.S)) delete G.settings.gfxHot; Pace.q = Pace.boot = 0; if (!('gfxSharp' in this.S)) delete G.settings.gfxSharp; G.storeSettings = this.kay; Pace.hot = Pace.noFull = Pace.lock = false; Pace.sysN = 0; Pace.sig = ''; Pace.settings(); Pace.grace = Pace.lockT = 0; Pace.probeT = Pace.upT = Pace.kT = -1e9; Pace.w = null; G._due = undefined; G.last = performance.now(); G.resize(); window.requestAnimationFrame = this.raf; requestAnimationFrame((q) => G.frame(q)); },
       };
     });
 
@@ -63,6 +64,33 @@ module.exports = {
         o.push(once === [S.gfxPreset, S.fpsCap, S.shadows].join(), SIM.n); SIM.end(); return o;
       });
       t.eq([r[1].fps, r[1].lv, r[1].hot, r[1].lock, r[1].goal, r[1].gap], [30, 2, true, false, 30, 33], 'kısılmışken'); t.eq([r[2].fps, r[2].hot, r[2].lv >= 2], [60, false, true], 'sonra'); t.eq(r.slice(3), [true, 0], 'ayarlar');
+    });
+
+    await t.step('30\'un nedeni ayrılır: ağır gelen çizim telefonun kısması sanılmaz, kademe iner ve 60 gelir; kısan telefon bir kez söylenir', async () => {
+      const r = await p.evaluate(() => {
+        const o = {}, feeds = () => TH.feeds.filter(f => /30/.test(f)).length; TH.feeds.length = 0;
+        SIM.begin(); const c = { cost: (l) => [12, 22, 22, 40][l], js: 4 }; SIM.run(40, c); const q = SIM.run(30, c); o.yuk = [q.fps, q.hot, q.lv, feeds()]; SIM.end();
+        SIM.begin(); SIM.run(8, {}); const h = SIM.run(30, { hz: 30, js: 5 }); o.kisma = [h.fps, h.hot, h.lv, feeds()]; SIM.run(60, { hz: 30, js: 5 }); o.bir = feeds();
+        // kısma bitti ama çizim ağır: 33 ms sürer; ara ölçüm bunu görür, kademe iner
+        const s = SIM.run(260, c); o.bitti = [s.hot, SIM.run(20, c).fps]; SIM.end(); return o;
+      });
+      t.eq(r.yuk, [60, false, 0, 0], 'yük oyunda'); t.eq([r.kisma, r.bir], [[30, true, 2, 1], 1], 'telefon kısıyor'); t.eq(r.bitti, [false, 60], 'kısma bitince');
+    });
+
+    await t.step('pencere açıkken ölçüm: kısma hemen anlaşılır, bitince hemen geri döner; ana menüde kısıksa açılıştan bilinir', async () => {
+      const r = await p.evaluate(() => {
+        SIM.begin(); const h = UI.halts, o = []; UI.halts = () => true; SIM.run(3, { hz: 30 }); o.push(Pace.hot, Math.round(Pace.scr)); SIM.run(62, { hz: 60 }); o.push(Pace.hot, Math.round(Pace.scr)); UI.halts = h; SIM.end();
+        SIM.begin(); const st = G.state; G.state = 'menu'; SIM.run(6, { hz: 30 }); o.push(Pace.hot, Pace.boot > 1); G.state = st; const f0 = TH.feeds.length; SIM.run(10, { hz: 30 }); o.push(TH.feeds.slice(f0).some(f => /tutuyor/.test(f))); SIM.end(); return o;
+      });
+      t.eq(r, [true, 33, false, 17, true, true, true], 'boş ölçüm');
+    });
+
+    await t.step('tam çözünürlükte ısınan telefon sonraki açılışta yarımla başlar, birkaç gün sonra yeniden dener; oyuncu Tam seçtiyse karışılmaz', async () => {
+      const r = await p.evaluate(() => {
+        const S = G.settings, ac = () => { Pace.sig = ''; Pace.hot = Pace.noFull = false; Pace.settings(); return Pace.lv; }, o = []; SIM.begin(); S.gfxSharp = 1; o.push(ac()); SIM.run(8, {}); SIM.run(20, { hz: 30, js: 5 }); o.push(S.gfxSharp === undefined, ac());
+        S.gfxHot -= 5 * 864e5; o.push(ac(), SIM.run(40, { cost: () => 9 }).lv); S.gfxHot = Date.now(); S.hyRes = false; o.push(ac()); SIM.end(); return o;
+      });
+      t.eq(r, [3, true, 2, 2, 3, 3], 'kademe');
     });
 
     await t.step('hiçbir kademede tutmuyorsa 30\'a sabitlenir, ara ara 60 denenir; telefon rahatlayınca 60\'a döner', async () => {
@@ -107,7 +135,7 @@ module.exports = {
       await p.evaluate(() => { G.settings.fps = true; G.applySettings(); window.__cp = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (s) => { window.__cp = s; return Promise.resolve(); } } }); });
       await t.sleep(900); const c = await p.evaluate(() => { const r = document.querySelector('#fps').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
       await p.touchscreen.tap(c[0], c[1]); await t.sleep(200); const s = await p.evaluate(() => window.__cp);
-      t.ok(/^FE .*852x393/.test(s) && /ekranHz/.test(s), 'rapor', s.slice(0, 200));
+      t.ok(/^FE .*852x393/.test(s) && /yenileme\/bos/.test(s), 'rapor', s.slice(0, 200));
       await p.evaluate(() => { G.settings.fps = false; G.applySettings(); });
     });
     t.eq(errs, [], 'sayfada hata yok');

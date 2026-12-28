@@ -5352,7 +5352,6 @@ I18N.add('en', {
     "3B: ekranın sağ yarısında sürükle: kamerayı döndür": "3D: drag on the right half of the screen to turn the camera",
     "Ateş": "Fire",
     "Ölçüm kopyalandı.": "Measurement copied.",
-    "ekran": "display",
     "@nişan|Bırak": "Let Go",
     "Vur": "Hit",
     "Nişan": "Aim",
@@ -12881,5 +12880,10 @@ I18N.add('en', {
     "Kapaklı, benzinli. Kamp ateşini de yakar, bitmez.": "Lidded, runs on benzine. Lights a campfire too, never runs out.",
     "Yatakta ve çadırda uyku tam dolar. Ateşin başında en çok <b>{0}</b>, çıplak yerde en çok <b>{1}</b>.": "A bed or a tent restores sleep fully. By a fire <b>{0}</b> at most, on bare ground <b>{1}</b> at most.",
     "Kırda {0}: Uyku Tulumun varsa çadır, kibritin ya da çakmağın varsa ateş, hiçbiri yoksa yere kıvrılırsın.": "Outdoors {0}: with a Bedroll you pitch a tent, with matches or a lighter you light a fire, with neither you bed down on the ground.",
+    "telefon 30'da tutuyor": "phone is holding 30",
+    "Telefon oyunu 30 karede tutuyor. Düşük Güç Modu açıksa kapat, 60 olur.": "Your phone is holding the game at 30 fps. If Low Power Mode is on, turn it off to get 60.",
+    "Telefon oyunu 30 karede tutuyor. Pil tasarrufu açıksa kapat, 60 olur.": "Your phone is holding the game at 30 fps. If battery saver is on, turn it off to get 60.",
+    "Telefon kare hızını 30'a indirdi: ısınmış ya da Düşük Güç Modu açılmış olabilir.": "Your phone dropped the game to 30 fps: it may be hot, or Low Power Mode came on.",
+    "Telefon kare hızını 30'a indirdi: ısınmış ya da pil tasarrufu açılmış olabilir.": "Your phone dropped the game to 30 fps: it may be hot, or battery saver came on.",
   },
 });

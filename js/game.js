@@ -764,8 +764,8 @@ const G = {
           const s = HY.stat.seg, v = (k) => s[k] || 0;
           t += ` (2D ${(v('parçalar') + v('zemin ayrıntıları') + v('canlılar') + v('üst katman') + v('2D üst katman')).toFixed(1)} · GL ${v('ışık (GPU komutları)').toFixed(1)} · ${Tr('bekleme')} ${v('GPU bekleme').toFixed(1)})`;
         }
-        // telefonda: ekranın verdiği yenileme (iPhone ısınınca ve Düşük Güç Modu'nda 30'a iner) ya da oyunun geçici 30 sınırı
-        if (Pace.on() && Pace.vs > 24) t += ` · ${Tr('ekran')} ${Math.round(1000 / Pace.vs)} Hz`; else if (Pace.lock) t += ' · 30';
+        // telefonda: kısan telefonsa yazar (boş ölçümle anlaşılır, js/pace.js), oyunun geçici sınırıysa 30
+        if (Pace.on() && Pace.hot) t += ' · ' + Tr('telefon 30\'da tutuyor'); else if (Pace.lock) t += ' · 30';
         $('#fps').textContent = t; this._fc = 0; this._ft = 0; this._fw = 0;
       }
     }

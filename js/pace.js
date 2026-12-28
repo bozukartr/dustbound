@@ -7,7 +7,7 @@
       katıysa kareler eşit aralıkla düşer (60 Hz'de 60: her yenileme, 30: ikide bir), değilse (144 Hz'de 60) ortalamada tutar.
 
    2) Telefonda çizim kademesi (tick): kare hızı düşünce çizim bir kademe hafifler, düzelince geri döner. Oyuncunun ayarları
-      değişmez, seçili grafik seviyesi üst sınırdır. Saklanan tek şey: bu telefon tam çözünürlüğü taşıdı mı (gfxSharp).
+      değişmez, seçili grafik seviyesi üst sınırdır. Saklananlar: bu telefon tam çözünürlüğü taşıdı mı (gfxSharp), en son ne zaman ısındı (gfxHot).
         FULL  tam çözünürlük (ayar Tam ise ya da telefon rahatsa kendiliğinden)
         BASE  seçili ayar, yarım çözünürlük
         LITE  kenar yumuşatma yok, en çok 8 ışık, az tanecik ve yağmur
@@ -15,9 +15,11 @@
       MIN'de de 48 kare tutmuyorsa kare hızı bir süre 30'a sabitlenir (30 ile 45 arasında oynayan hız sabit 30'dan takılgan
       görünür) ve ara ara 60 yeniden denenir.
 
-      Telefonun kendi kısması: iPhone Düşük Güç Modu'nda ve ısınınca sayfaya saniyede 30 yenileme verir. Bu, yenileme aralığının
-      33 ms'de düzgün durmasından ve işlemcinin boş kalmasından anlaşılır. Önce kademe düşürülüp nedenin oyun olmadığı görülür,
-      sonra ayar geri verilir: kalite boşuna düşmez, telefon 60'a dönünce oyun da döner.
+      Telefonun kendi kısması: iPhone Düşük Güç Modu'nda ve ısınınca sayfaya saniyede 30 yenileme verir. Ağır gelen çizim de
+      yenilemeleri aynı düzgünlükte 33 ms'ye indirir; ikisi dışarıdan aynı görünür. Ayırmak için boş ölçüm (ask): birkaç
+      yenileme hiçbir şey çizilmez. Boşken de 33 ms ise kısan telefondur (hot): kalite düşmez, 30 kare tam hız sayılır, oyuncuya
+      bir kez söylenir. Boşken 17 ms ise yük oyundadır: kademe iner. Pencere ve ana menü açıkken ölçüm bedavadır.
+      Isınan telefon birkaç gün tam çözünürlükle açılmaz (gfxHot).
    ========================================================= */
 const Pace = {
   MIN: 0, LITE: 1, BASE: 2, FULL: 3,
@@ -26,8 +28,10 @@ const Pace = {
   lock: false, lockT: 0, probe: 20000,   // 30'a sabitleme, ne zamandan beri, kaç ms sonra yeniden denenir
   hot: false, noFull: false, // telefon 30'a kısıyor; bu oturumda tam çözünürlük denenmez
   need: [0, 8000, 10000, 24000],   // o kademeye çıkmak için kaç ms rahat oynamalı (çıkıp tutunamazsa uzar)
-  bad: 0, good: 0, upT: -1e9, sysN: 0, sysLv: 0, grace: 0, w: null, sig: '',
+  bad: 0, good: 0, upT: -1e9, sysN: 0, grace: 0, w: null, sig: '',
   ring: new Float64Array(15), srt: new Float64Array(15), n: 0, tp: 0, drawn: -1e9,
+  q: 0, qt: 0, qs: [], askT: -1e9, idleT: 0, scr: 0, boot: 0, said: 0,   // boş ölçüm: kalan yenileme, örnekler; scr: ölçülen gerçek aralık (ms); boot: açılışta kısık mıydı
+  COOL: 4 * 864e5,           // ısınan telefon bu kadar süre tam çözünürlükle açılmaz
   log: [],
 
   on() { return this.mob === undefined ? (this.mob = G.isMobile()) : this.mob; },
@@ -44,6 +48,7 @@ const Pace = {
   forget() { this.n = 0; this.vs = 0; this.even = 0; this.tp = 0; this.drawn = -1e9; },
   /* bu yenilemede kare çizilsin mi (cap: saniyede en çok kare, 0 sınırsız) */
   due(ts, cap) {
+    if (this.q) { this.quiet(ts); return false; }
     if (!cap || !G.last) { G._due = undefined; this.tickVs(ts); return true; }
     if (G._due === undefined) this.forget();
     this.tickVs(ts);
@@ -56,13 +61,40 @@ const Pace = {
     if (ts < G._due - 1.5) return false;
     G._due += iv; this.drawn = ts; return true;
   },
+  /* Boş ölçüm: dört yenileme çizilmez (60'ta 70, 30'da 130 ms). İlk ikisi önceki karenin yükünü taşır, sayılmaz; kalanların en kısası
+     telefonun verdiği gerçek aralıktır */
+  ask(ts) { if (this.q || !this.on() || document.hidden) return; this.q = 4; this.qt = this.askT = ts; this.qs.length = 0; },
+  quiet(ts) {
+    const d = ts - this.qt; this.qt = this.tp = ts; if (--this.q < 2 && d > 1) this.qs.push(d);
+    if (this.q) return; this.w = null; this.grace = Math.max(this.grace, ts + 300); if (this.qs.length) this.verdict(ts, Math.min(...this.qs));
+  },
+  verdict(ts, v) {
+    if (v >= 45) return; this.scr = v; const slow = v > 28, S = G.settings;
+    if (G.state === 'menu') { this.boot = slow ? this.boot + 1 : 0; if (this.boot === 1) this.askT = ts - 59000; if (this.boot > 1 && !this.hot) { this.hot = true; this.note(ts, 'telefon 30'); } else if (!slow && this.hot) this.cool(ts); return; }
+    if (slow) {
+      if (this.hot) return; this.hot = true; this.lock = false; this.sysN = 0;
+      this.noFull = true; if (this.lv === this.FULL && !this.boot) { S.gfxHot = Date.now(); delete S.gfxSharp; G.storeSettings(); }   // tam çözünürlükte ısınmış
+      this.note(ts, 'telefon 30'); return;
+    }
+    if (this.hot) { this.cool(ts); return; }
+    if (this.sysN >= 2) {   // ekran 60 veriyor, kareyi dolduran bizim çizim
+      this.sysN = 0; this.fail(this.lv); if (this.lv > this.MIN) this.set(this.lv - 1, ts, 'yük'); else { this.hold(ts); this.set(this.LITE, ts, '30'); }
+    }
+  },
+  cool(ts) { this.hot = false; this.boot = this.sysN = 0; this.bad = this.good = 0; this.w = null; this.note(ts, 'telefon 60'); },
+  /* neden 30: oyuncuya bir kez. Açılışta zaten kısıksa büyük olasılıkla Düşük Güç Modu; oyun sırasında indiyse ısı ya da o mod, kesin bilinemez */
+  tell() {
+    const k = this.boot ? 1 : 2; if (this.said) return; this.said = k; const ios = /iPhone|iPad|Mac/.test(navigator.userAgent);
+    UI.feed(k === 1 ? (ios ? Tr('Telefon oyunu 30 karede tutuyor. Düşük Güç Modu açıksa kapat, 60 olur.') : Tr('Telefon oyunu 30 karede tutuyor. Pil tasarrufu açıksa kapat, 60 olur.'))
+      : ios ? Tr('Telefon kare hızını 30\'a indirdi: ısınmış ya da Düşük Güç Modu açılmış olabilir.') : Tr('Telefon kare hızını 30\'a indirdi: ısınmış ya da pil tasarrufu açılmış olabilir.'), 'warn');
+  },
   /* geçerli sınır: ayardaki sınır, telefonda gerekirse geçici 30 */
   cap() { const c = GFX.FPS[G.settings.fpsCap] || 0; return (this.lock || this.hot) && G.state === 'play' && !Film.on ? Math.min(c || 30, 30) : c; },
   /* beklenen kare hızı: telefon kendisi 30'a kısıyorsa 30 tam hızdır */
   goal() { return Math.min(this.cap() || 60, 60); },
 
   /* ---------------- kademe ---------------- */
-  top() { const S = G.settings; return !S.hyRes || (S.gfxMobile && S.gfxPreset === 1 && !this.noFull) ? this.FULL : this.BASE; },
+  top() { const S = G.settings; return !S.hyRes || (S.gfxMobile && S.gfxPreset === 1 && !this.noFull && !(Date.now() - S.gfxHot < this.COOL)) ? this.FULL : this.BASE; },
   /* çözünürlük: dünya pikseli başına 2 mi 1 mi (G.resize) */
   soft() { return typeof D3 !== 'undefined' && !!D3.renderer && !!D3.renderer.soft; },   // ekran kartı yok, 3B yazılımla çiziliyor
   dense(d3) { const S = G.settings; if (d3 && this.soft()) return false; return d3 && this.on() ? this.lv >= this.FULL : !S.hyRes; },
@@ -86,6 +118,9 @@ const Pace = {
   },
   /* her çizilen karenin sonunda: iki saniyelik ölçümler */
   tick(ts) {
+    const idle = G.state === 'menu' || G.state === 'play' && (UI.halts() || UI.mapShown());   // dünya zaten duruyor: ölçüm görünmez
+    if (!idle) this.idleT = 0; else if (!this.idleT) this.idleT = ts;
+    if (idle && this.on() && !Film.on && !Film.handing && ts - this.askT > (this.scr ? 60000 : 0) && ts - this.idleT > (G.state === 'play' ? 700 : 2500)) this.ask(ts);
     if (!this.on() || G.state !== 'play' || UI.halts() || UI.mapShown() || document.hidden || G.wheelOpen || Film.on || Film.handing) { this.w = null; this.grace = ts + 1500; return; }
     if (ts < this.grace || this.want >= 0) return;
     const w = this.w; if (!w || ts - w.last > 1000) { this.w = { t0: ts, last: ts, n: 0, js: 0 }; return; }
@@ -97,16 +132,13 @@ const Pace = {
     this.fps = fps; this.js = js; this.keep(ts, fps, js);
     // telefonun kısması: yenilemeler 28-40 ms'de düzgün, oyunun işi kareyi doldurmuyor
     const sys = (GFX.FPS[G.settings.fpsCap] || 60) > 34 && this.vs > 28 && this.vs < 40 && this.even >= 0.7 && js < 15;
-    if (sys) {
-      this.bad = this.good = 0; this.sysN++;
-      if (this.sysN === 2 && this.lv > this.LITE) { this.sysLv = this.lv; this.set(this.LITE, ts, 'dene'); }
-      else if (this.sysN >= 4 && !this.hot) { this.hot = true; this.noFull = true; this.lock = false; if (this.lv < this.BASE) this.set(this.BASE, ts, 'telefon 30'); else this.note(ts, 'telefon 30'); }
-      return;
+    if (this.hot) {
+      this.tell(); if (this.vs < 25) { this.cool(ts); return; }
+      if (ts - this.askT > 180000) this.ask(ts);   // kısma bitti ama yük yenilemeyi 33 ms'de tutuyor olabilir
+      this.bad = this.good = 0; return;
     }
-    if (this.sysN && this.vs < 25) {   // yenileme hızlandı: telefon kısmayı bıraktı, ya da ekran kartının yüküydü ve hafifleyince geçti
-      if (!this.hot && this.sysN >= 2 && this.sysLv > this.LITE) { this.fail(this.sysLv); if (this.sysLv - 1 > this.lv) this.set(this.sysLv - 1, ts, 'yavaş'); this.sysLv = 0; }
-      this.sysN = 0; if (this.hot) { this.hot = false; this.note(ts, 'telefon 60'); }
-    }
+    if (sys && !this.lock) { this.bad = this.good = 0; if (++this.sysN >= 2 && ts - this.askT > 2500) this.ask(ts); return; }
+    this.sysN = 0;
     if (this.lock) {
       if (fps < 24) { if (++this.bad >= 2 && this.lv > this.MIN) this.set(this.lv - 1, ts, 'yavaş'); return; }
       this.bad = 0;
@@ -139,13 +171,13 @@ const Pace = {
   keep(ts, fps, js) {
     if (ts - (this.kT || -1e9) < 9000) return;
     this.kT = ts; const D = typeof D3 !== 'undefined' && D3.renderer;
-    this.push([Math.round(ts / 1000), Math.round(fps), +js.toFixed(1), Math.round(1000 / (this.vs || 16.7)), this.lv, G.canvas.width, D ? D.stats.draws : 0, G.ents.length, G.mobileBusy ? 1 : 0]);
+    this.push([Math.round(ts / 1000), Math.round(fps), +js.toFixed(1), Math.round(1000 / (this.vs || 16.7)) + '/' + (this.scr ? Math.round(1000 / this.scr) : '?'), this.lv, G.canvas.width, D ? D.stats.draws : 0, G.ents.length, G.mobileBusy ? 1 : 0]);
   },
   push(r) { this.log.push(r); if (this.log.length > 400) this.log.shift(); },
   report() {
     const S = G.settings, g = typeof D3 !== 'undefined' && D3.renderer && D3.renderer.gl;
     return [`FE ${document.lastModified} ${innerWidth}x${innerHeight}@${window.devicePixelRatio || 1} ${(navigator.userAgent.match(/(iPhone OS [\d_]+|Android [\d.]+|Version\/[\d.]+)/g) || []).join(' ')}`,
       `ayar ${S.gfxPreset} hy${S.hyRes} sinir${S.fpsCap} oto${S.gfxMobile ? 1 : 0} dogrudan${typeof D3 !== 'undefined' && D3.state.direct ? 1 : 0} gl${g ? 1 : 0}`,
-      ...[...((typeof D3 !== 'undefined' && D3.faults) || [])].map(([k, q]) => `hata x${q.n} ${k} @ ${q.at}`), 'sn;fps;js;ekranHz;kademe;en;cizim;canli;yogun', ...this.log.map(r => r.join(';'))].join('\n');
+      ...[...((typeof D3 !== 'undefined' && D3.faults) || [])].map(([k, q]) => `hata x${q.n} ${k} @ ${q.at}`), 'sn;fps;js;yenileme/bos;kademe;en;cizim;canli;yogun', ...this.log.map(r => r.join(';'))].join('\n');
   },
 };
