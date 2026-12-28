@@ -306,7 +306,7 @@ const MayorSystems = {
       it.push({ focusKey: 'out', label: Tr('İstifa Et'), fn: () => UI.confirm(Tr('İstifa Et'), Tr('Dört gün sonra yeni seçim yapılır.'), () => { this.mayOut(t, R, Tr`🗳 ${t.n} başkanlığından istifa ettin.`); m0.render(); }) }); if (last) it.push(last); return it;
     } });
   },
-  /* Günlük → Kasabalar */
+  /* Günlük → Dünya */
   mayJournal() {
     const L = this.world.towns.filter(t => this.mayEl(t) && (this.visited.has(t.id) || this.mayMe(t))).map(t => { const R = this.mayRec(t), d = R.n - this.day; return `<tr><td>${t.n}</td><td>${escapeHtml(this.mayName(t))}</td><td>${d > 0 ? Tr`${d} gün` : Tr('Bugün')}</td></tr>`; });
     return L.length ? `<h3 class="jr-sub">${Tr('Belediyeler')}</h3><table class="jr-biz"><tr><th>${Tr`Kasaba`}</th><th>${Tr('Başkan')}</th><th>${Tr('Seçime')}</th></tr>${L.join('')}</table>` : '';

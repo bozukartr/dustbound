@@ -252,8 +252,8 @@ module.exports = {
     await t.step('ilerleme: Rehber\'de tamamlanma yüzdesi ve geçmiş görevlerin özetleri; Görevler sekmesinde çubuk; bitiş kartı kendiliğinden kapanır', async () => {
       const r = await p.evaluate(() => {
         const P = G.scnProgress(), st = P.parts.find(x => x.k === 'story');
-        UI.openJournal(8); const hb = document.querySelector('.journal').textContent; UI.closeAll();
-        UI.openJournal(6); const qj = document.querySelector('.journal').textContent, bars = document.querySelectorAll('.journal .pg-bar').length; UI.closeAll();
+        UI.openJournal('iler'); const hb = document.querySelector('.journal').textContent; UI.closeAll();
+        UI.openJournal('insan'); const qj = document.querySelector('.journal').textContent, bars = document.querySelectorAll('.journal .pg-bar').length; UI.closeAll();
         return { pct: P.pct, st: st && [st.have, st.total], hb, qj, bars, m: (hb.match(/Bölüm \d+ · /g) || []).length };
       });
       t.ok(r.st && r.st[0] === 16 && r.st[1] === 16, 'hikâye 16/16', r.st);

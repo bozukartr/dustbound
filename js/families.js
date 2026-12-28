@@ -297,7 +297,7 @@ const KinSystems = {
   },
 
   /* ---------------- günlük ---------------- */
-  /* Günlük → İlişkiler: oyuncunun tanıdıkları ve aileleri */
+  /* Günlük → İnsanlar: oyuncunun tanıdıkları ve aileleri */
   kinJournal() {
     const P = [], mem = this.resMem || {};
     for (const t of this.world.towns) if (this.visited.has(t.id)) for (const r of this.residents(t)) { const m = mem[r.id]; if (m && !r.dead && (m.op >= 15 || m.slain)) P.push([m, r]); }

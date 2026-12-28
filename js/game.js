@@ -1074,22 +1074,12 @@ const G = {
     for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; for (const r of [150, 300]) if (this.world.isWaterPx(P.x + Math.cos(a) * r, P.y + Math.sin(a) * r)) n++; }
     return n < 5 ? 0 : Math.min(1, (n - 3) / 6);
   },
-  /* Bir ipucunu yalnızca bir kez göster; true: gösterildi. İpucunun el kitabında bir konusu varsa o konu "yeni"
-     diye işaretlenir ve ipucu oraya yönlendirir. */
+  /* Bir ipucunu yalnızca bir kez göster; true: gösterildi */
   hintOnce(key, html, dur = 8) {
     this.hints = this.hints || {};
     if (this.hints[key]) return false;
     this.hints[key] = 1;
-    const tp = Handbook.HINT_TOPIC[key];
-    if (tp && this.guideFlag(tp)) html += `<span class="hl-more">${Tr`Ayrıntılar: ${Input.glyph('journal')} Günlük → Rehber`}</span>`;
     UI.help(html, dur);
-    return true;
-  },
-  /* El kitabında bir konuyu "yeni" diye işaretle (her konu bir kez); true: şimdi işaretlendi */
-  guideFlag(topic) {
-    this.hints = this.hints || {};
-    if (this.hints['g:' + topic]) return false;
-    this.hints['g:' + topic] = 1; this.hints['new:' + topic] = 1;
     return true;
   },
   hintTick() {

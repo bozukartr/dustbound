@@ -8,7 +8,7 @@
 const ALWAYS_OPEN = new Set(['saloon', 'hotel', 'sheriff', 'station', 'church', 'mine', 'lumber', 'docks', 'ranch', 'stable', 'barn', 'cantina', 'gambling', 'warehouse', 'club']);   // gece de açık binalar
 const MIN_PER_SEC = 2.2; // gerçek saniye başına oyun dakikası
 const TRUCE_SEC = 30;    // aranan oyuncu şerif ofisine girince kanunun ateş etmeden teslim olmasını beklediği süre (sn)
-/* Hayatta kalma ayarları (Rehber ve tehlike kartı da bunları okur). Süreler oyun dakikası, can oranları en yüksek cana göre. */
+/* Hayatta kalma ayarları (tehlike kartı da bunları okur). Süreler oyun dakikası, can oranları en yüksek cana göre. */
 const SURV = {
   WARM_CAP: 26,                 // ateş ve sıcak yemek hissedilen sıcaklığı yalnızca bu dereceye dek yükseltir (ateş başında sıcaktan bunalınmaz)
   LOAD2: 1, LOAD3: 2.5, LOAD_MAX: 3,   // sıcak/soğuk yükü: 2. aşama (bitkinlik) ve 3. aşama (sıcak çarpması/donma) eşikleri, tavan

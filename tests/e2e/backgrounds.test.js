@@ -70,7 +70,7 @@ module.exports = {
       await p.evaluate(async () => { delete G.story.id; G.saveGame(true); await G.loadGame(); });
       await p.waitForFunction(() => G.state === 'play', null, { timeout: 60000 });
       await t.helpers(p);
-      const r = await p.evaluate(() => ({ def: G.storyDef().id, ch: G.story.ch, hud: document.getElementById('hud-quest').textContent, j: (() => { UI.openJournal(6); const h = document.querySelector('.journal').textContent; UI.closeAll(); return h; })(), errs: window.__errs }));
+      const r = await p.evaluate(() => ({ def: G.storyDef().id, ch: G.story.ch, hud: document.getElementById('hud-quest').textContent, j: (() => { UI.openJournal('insan'); const h = document.querySelector('.journal').textContent; UI.closeAll(); return h; })(), errs: window.__errs }));
       t.eq(r.def, 'sully', 'tanım Sully'); t.eq(r.ch, 0, 'bölüm korunur');
       t.ok(/Sully/.test(r.hud) && /Sully'nin Senedi/.test(r.j), 'izleyici ve günlük', r.hud);
       t.eq(r.errs, [], 'konsol hatası yok');

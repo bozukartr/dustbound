@@ -115,7 +115,7 @@ module.exports = {
       const r = await p.evaluate(() => {
         const z = G.biz[0]; UI.openBuilding(G.bizBuilding(z)); const panel = TH.menuLabels(); UI.closeAll();
         UI.openBizMarket(TH.town('stclement').buildings.find(b => b.type === 'county')); const market = TH.menuLabels().length; UI.closeAll();
-        UI.openJournal(5); const jr = document.querySelectorAll('.jr-biz tr').length, fb = !!document.querySelector('[data-firm]'); UI.closeAll();
+        UI.openJournal('is'); const jr = document.querySelectorAll('.jr-biz tr').length, fb = !!document.querySelector('[data-firm]'); UI.closeAll();
         return { panel, market, jr, fb };
       });
       t.ok(r.panel.some(x => /Kasayı Al/.test(x)) && !r.panel.some(x => /Soy/.test(x)), 'kendi işletmende kasa var, soygun yok', r.panel);

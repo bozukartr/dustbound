@@ -33,8 +33,7 @@ module.exports = {
       await spy();
       await settled();
       await p.hover('#mm-wiki');
-      await t.sleep(350);
-      t.eq(await p.evaluate(() => getComputedStyle(document.querySelector('.mm-wiki-tip')).opacity), '1', 'üzerine gelince adı görünür');
+      t.ok(await p.waitForFunction(() => getComputedStyle(document.querySelector('.mm-wiki-tip')).opacity === '1', null, { timeout: 4000 }).then(() => true, () => false), 'üzerine gelince adı görünür');
       await p.click('#mm-wiki');
       const r = await p.evaluate(() => ({ opened: window.__opened, tip: document.querySelector('.mm-wiki-tip').textContent, state: G.state }));
       t.eq(r.opened.length, 1, 'bir kez açılır');

@@ -29,7 +29,7 @@ module.exports = {
     await t.step('kaçan at: haritada işaretli, koşana ürker, dizgini tutulunca peşinden gelir, sahibine verilir', async () => {
       const a = await p.evaluate(() => {
         closeF(); G.favAsk(FE, 'horse'); fact(FE, /Dinle/); fact(FE, /Hallederim/); const c = G.fav.cur, W = G.world, T = FT; const d = Math.max(T.x * TS - c.x, c.x - (T.x + T.w) * TS, T.y * TS - c.y, c.y - (T.y + T.h) * TS);
-        const o = { d, way: G.waypoint && G.waypoint.fav && G.waypoint.n === c.nm, free: !W.blocked(c.x, c.y, 8), jr: G.favJournal().includes(c.who) }; TH.goto(c.x + 70, c.y); G.favTick(); const h = G._favH; o.h = !!h; if (!h) return o;
+        const o = { d, way: G.waypoint && G.waypoint.fav && G.waypoint.n === c.nm, free: !W.blocked(c.x, c.y, 8), jr: G.favNow().who === c.who && UI.jobsHtml().includes(escapeHtml(c.who)) }; TH.goto(c.x + 70, c.y); G.favTick(); const h = G._favH; o.h = !!h; if (!h) return o;
         G.player.sprinting = true; G.favTick(); o.shy = h.state === 'flee'; G.player.sprinting = false; h.state = 'idle'; h.x = c.x; h.y = c.y; G.player.x = h.x + 18; G.player.y = h.y; G.player.riding = null; const it = G.findInteraction ? G.findInteraction() : null; o.it = it && it.actions.map(a => a.n);
         G.favLead(h); o.st = c.st; o.way2 = G.waypoint && G.waypoint.n === c.who; G.player.x += 260; return o;
       });

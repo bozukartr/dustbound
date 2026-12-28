@@ -45,12 +45,12 @@ module.exports = {
         const P = G.player, b = G.world.buildings.find(q => G.bizForSale(q)); P.money = 3000; TST = []; G.buyBiz(b); P.money = 20;
         const o = { goods: HAS(OP('warehouse', G.world.buildings.find(q => q.type === 'warehouse' && !G.bizOf(q)).town), /Toptan Mal Al/), haul: HAS(OP('stable'), /Nakliyeci Tut/) };
         UI.openFirm(); o.firm = TABS('.firmbook').length; UI.closeAll();
-        G.unlockTick(); G.unlockTick(); o.said = TST.filter(q => q[0] === 'open').map(q => q[1]); o.offer = HAS(OP('hotel'), /Teklifi/); o.news = !!G.hints['new:firm'];
+        G.unlockTick(); G.unlockTick(); o.said = TST.filter(q => q[0] === 'open').map(q => q[1]); o.offer = HAS(OP('hotel'), /Teklifi/);
         const z = G.biz[0]; G.biz = []; o.kept = HAS(OP('stable'), /Nakliyeci Tut/); G.biz = [z]; return o;
       });
       t.ok(r.goods && r.haul && r.firm === 4, 'açıldı', r);
       t.eq(r.said.filter(n => /Toptan/.test(n)).length, 1, 'bir kez bildirilir');
-      t.ok(r.news, 'el kitabındaki konu yeni işaretli'); t.ok(!r.offer, 'rakip teklifi henüz yok'); t.ok(r.kept, 'açılan kapanmaz');
+      t.ok(!r.offer, 'rakip teklifi henüz yok'); t.ok(r.kept, 'açılan kapanmaz');
     });
     await t.step('ikinci işletme rakipleri, para fayton ve malikaneyi, teslim edilen suçlular azılı çeteyi açar', async () => {
       const r = await p.evaluate(() => {

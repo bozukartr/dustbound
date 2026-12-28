@@ -165,7 +165,7 @@ module.exports = {
         const gfx0 = G.settings.gfx, tw = G.world.towns[0];
         G.settings.gfx = 1; G.applySettings(); setHour(19); go(tw.spawn.x, tw.spawn.y); play(2, 'Klasik çizim');
         G.settings.gfx = gfx0; G.applySettings();
-        I18N.setLang('en'); play(2, 'İngilizce'); UI.openJournal(0); const j = document.querySelector('.journal').innerText; UI.closeAll();
+        I18N.setLang('en'); play(2, 'İngilizce'); UI.openJournal('ben'); const j = document.querySelector('.journal').innerText; UI.closeAll();
         I18N.setLang('tr'); play(0.5, 'Türkçeye dönüş');
         const m = j.match(/.{0,30}(NaN|undefined|\[object Object\]).{0,30}/);
         if (m) bad.push('Günlük (İngilizce): «' + m[0].replace(/\s+/g, ' ') + '»');

@@ -1,7 +1,7 @@
 'use strict';
 /* ==========================================================
    FRONTIER'S END — işletme arayüzü
-   - İşletme Defteri (K, Günlük → İşlerim, dükkânın tezgâhı): tam ekran. Solda şirket ve dükkânlar, sağda sekmeler.
+   - İşletme Defteri (K, Günlük → İşler, dükkânın tezgâhı): tam ekran. Solda şirket ve dükkânlar, sağda sekmeler.
      Şirket: Genel Bakış, Sözleşmeler, Piyasa, Finans. Dükkân: Genel, Raf, Depo, Çalışanlar, Donanım, Tanıtım, Defter.
      Her düğme data-do / data-a taşır (FB.H işler); .fb-step artı eksi düğmesidir (sol sağ tuşları da değiştirir).
    - HUD: kendi dükkânının içinde ya da kapısındayken dükkân kartı; bekleyen karar varsa küçük bir uyarı.

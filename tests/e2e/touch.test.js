@@ -487,7 +487,7 @@ module.exports = {
 
     await t.step('telefonda pencereler ekranı doldurur; sekmeler tek satırda kayar ve seçili sekme görünür; satırlar parmak boyu', async () => {
       const r = await p.evaluate(() => {
-        UI.closeAll(); UI.openJournal(6);
+        UI.closeAll(); UI.openJournal('posta');
         const el = UI.top().el, bar = el.querySelector('.p-tabs'), on = bar.querySelector('.tab.on');
         const rb = bar.getBoundingClientRect(), pn = el.getBoundingClientRect();
         return { barH: Math.round(rb.height), wrap: getComputedStyle(bar).flexWrap, panel: [Math.round(pn.left), Math.round(pn.top), Math.round(pn.right), Math.round(pn.bottom)], onTab: on.textContent };
@@ -495,7 +495,7 @@ module.exports = {
       await frames(2);
       const vis = await p.evaluate(() => { const bar = UI.top().el.querySelector('.p-tabs'), b = bar.getBoundingClientRect(), o = bar.querySelector('.tab.on').getBoundingClientRect(); return o.left >= b.left - 1 && o.right <= b.right + 1; });
       t.ok(r.barH < 52 && r.wrap === 'nowrap', 'sekmeler tek satır', r);
-      t.ok(vis, 'seçili sekme (Görevler) şeritte görünür', r.onTab);
+      t.ok(vis, 'seçili sekme (Posta) şeritte görünür', r.onTab);
       t.ok(r.panel[0] >= 0 && r.panel[1] >= 0 && r.panel[2] <= W && r.panel[3] <= H && r.panel[3] - r.panel[1] > H * 0.9, 'Günlük ekranı dolduruyor ve taşmıyor', r.panel);
       await p.evaluate(() => { UI.closeAll(); UI.openSatchel(); });
       await frames(2);

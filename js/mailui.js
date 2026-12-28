@@ -72,7 +72,6 @@ const MailUI = {
   /* Günlük → Posta */
   mailTab() {
     const M = G.mail; if (!M) return ''; const L = M.in.filter(e => e.st > 0).slice().reverse(), W = G.mailWaiting().length, T = G.magTier(); let h = '';
-    if (G.meet) { const w = G.meetWhen(); h += `<h3 class="jr-h">${G.meet.k === 'table' ? Tr('Baronlar Masası') : Tr('Randevu')}</h3><p class="jr-note">${G.meet.who.map(id => MAGNATES[id].n).join(', ')}<br>${w.b} · ${w.h} <button type="button" class="ml-b" data-meet="go">${Tr('Haritada Göster')}</button> <button type="button" class="ml-b" data-meet="no">${Tr('İptal Et')}</button></p>`; }
     h += `<h3 class="jr-h">${Tr('Mektuplar')}</h3>`; if (W) h += `<p class="jr-note">${Tr`Postanede seni bekleyen ${W} mektup var.`}</p>`;
     h += L.length ? `<div class="ml-list">${L.slice(0, 24).map(e => { const v = G.mailView(e); return `<button type="button" data-mail="${e.i}" class="${e.st < 2 ? 'new' : ''}${v.acts.length ? ' ask' : ''}"><b>${escapeHtml(v.who)}</b><span>${escapeHtml((v.pre || v.x[0]).slice(0, 62))}${(v.pre || v.x[0]).length > 62 ? '…' : ''}</span></button>`; }).join('')}</div>` : `<p class="jr-note">${Tr('Henüz mektup almadın.')}</p>`;
     // satılık şirketler ve hakkında konuşulanlar (js/succession.js)
@@ -84,7 +83,6 @@ const MailUI = {
   mailTabBind(el, render) {
     for (const n of el.querySelectorAll('[data-mail]')) n.onclick = () => { const e = G.mail.in.find(q => q.i === +n.dataset.mail); if (e) this.openLetters([e]); };
     for (const n of el.querySelectorAll('[data-est]')) n.onclick = () => { if (G.magBuyCo(n.dataset.est)) render(); };
-    for (const n of el.querySelectorAll('[data-meet]')) n.onclick = () => { const b = G.meetB(); if (n.dataset.meet === 'go' && b) { G.setWaypoint(b.door.x, b.door.y, Tr('Toplantı')); this.feed(Tr('Toplantının yeri haritada işaretlendi.')); } else if (n.dataset.meet === 'no') { G.meetDrop(); render(); } };
   },
 };
 Object.assign(UI, MailUI);
