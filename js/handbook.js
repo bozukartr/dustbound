@@ -213,6 +213,7 @@ const Handbook = {
       ]) },
       { id: 'money', ic: 'coin', t: Tr('Para Kazanma ve Banka'), b: () => `<p>${Tr`Avlan ve postları kasapta sat. Bitki topla. Madende, kerestecide, limanda ya da çiftliklerde <b>çalış</b>. Nehirde altın ele. Ödül ilanlarını takip et. Ya da… kanunun yanlış tarafında yaşa.`}</p>` + li([
         Tr('Bankadaki para ölünce kaybolmaz ve her doğum gününde %2 faiz kazanır. Mülklerin günlük geliri bankaya yatar.'),
+        Tr`Bankadan <b>bireysel kredi</b> çekebilirsin: sınırın itibarına ve malına bağlıdır, taksiti her gün hesabından kesilir. ${BANKING.miss} taksit üst üste aksarsa borç başına ödül olur. <b>Vadeli hesap</b> daha çok faiz verir, vadesinden önce bozulursa faizsiz döner.`,
       ]) },
       { id: 'biz', ic: 'store', t: Tr('İşletmeler'), b: () => li([
         Tr`Dükkân sahiplerinin bir kısmı dükkânını satar: tezgâhta ya da ilçe binasında satın al; boş arsalara yenisini kurabilirsin. Dükkân sen yokken de çalışır. Her şeyi <b>İşletme Defteri</b>'nden (${Input.glyph('firm')}) yönetirsin; para kasada birikir, uğrayıp al ya da bankaya bağla.`,

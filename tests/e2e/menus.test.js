@@ -286,17 +286,17 @@ module.exports = {
         return {
           hdr: hd.map(TXT), sameRow: Math.abs(R(hd[0]).top - R(hd[1]).top) < 2 && R(hd[0]).right <= R(hd[1]).left + 1,
           pair: !!d1 && !!w1 && Math.abs(R(d1).top - R(w1).top) < 2 && R(d1).right <= R(w1).left + 1, half: R(d1).width / R(el.querySelector('.p-list')).width,
-          wDis: w1.classList.contains('dis'), dDis: d1.classList.contains('dis'), allR: TXT(all.querySelector('.pi-r')),
+          wDis: w1.classList.contains('dis'), dDis: d1.classList.contains('dis'), allR: !!all && !all.classList.contains('dis'), book: TXT(el.querySelector('.p-side .ps-t')),
           box: box.map(n => [TXT(n.querySelector('span')), TXT(n.querySelector('b'))]), boxRow: box.length === 2 && Math.abs(R(box[0]).top - R(box[1]).top) < 3 && R(box[0]).right <= R(box[1]).left,
-          over: Math.max(R(el.querySelector('.p-title')).bottom, R(el.querySelector('.p-sub')).bottom) > R(el.querySelector('.p-purse .p-wallet')).top + 1,
+          over: R(el.querySelector('.p-title')).bottom > R(el.querySelector('.p-purse .p-wallet')).top + 1,
           n: UI.top().el.querySelectorAll('.p-item').length, xy: (() => { const q = R(ROW(/^\$10[.,]00 Yatır$/)); return [q.left + 60, q.top + q.height / 2]; })(),
         };
       });
       t.eq(r.hdr, ['Para Yatır', 'Para Çek'], 'sütun başlıkları'); t.ok(r.sameRow && r.pair, 'yatırma solda, çekme sağda aynı hizada', r);
       t.ok(r.half > 0.4 && r.half <= 0.5, 'satır yarım genişlik', r.half); t.eq(r.n, 8, 'dörder satır');
-      t.ok(r.wDis && !r.dDis, 'hesap boşken çekme kapalı'); t.ok(/75/.test(r.allR), 'Tümünü Yatır cüzdanı gösterir', r.allR);
+      t.ok(r.wDis && !r.dDis, 'hesap boşken çekme kapalı'); t.ok(r.allR, 'Tümünü Yatır açık'); t.eq(r.book, 'Hesap Cüzdanı', 'sağda hesap cüzdanı');
       t.ok(r.box.length === 2 && r.box[0][0] === 'Hesap' && r.box[1][0] === 'Cüzdan' && /0/.test(r.box[0][1]) && /75/.test(r.box[1][1]) && r.boxRow, 'başlıkta hesap ve cüzdan yan yana', r.box);
-      t.ok(!r.over, 'başlık ve açıklama kutuların altına girmez');
+      t.ok(!r.over, 'başlık kutuların altına girmez');
       await click(r.xy);
       const a = await p.evaluate(() => {
         const P = G.player, el = UI.top().el, box = [...el.querySelectorAll('.p-purse .p-wallet b')].map(TXT);

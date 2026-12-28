@@ -305,7 +305,7 @@ const G = {
     this.devPrep();
     this.devInit();
     this.housingFill(); this.hsaleInit();   // kasabaların evleri nüfusa göre; satılık evler (js/townhome.js)
-    this.tycoonInit(); this.loadMail(null); this.gangInit(); this.fndInit();
+    this.acct = this.acctInit(); this.tycoonInit(); this.loadMail(null); this.gangInit(); this.fndInit();
     this.infInit();
     this.cmpMount(null);   // kale ve hapishane, bütün binalardan sonra (js/compound.js)
     const BG = BACKGROUNDS.find(b => b.id === profile.bg);
@@ -436,7 +436,7 @@ const G = {
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
       hsold: this.hsold || null, evLast: this.evLast || [], said: Object.fromEntries(SAID.KEEP.filter(k => this.said && this.said[k]).map(k => [k, this.said[k]])), woodlots: [...this.woodlots], burnt: this.blzSave(), rem: this.saveRem(),
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, memorials: this.memorials, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
-      sight: 1, opened: this.opened, hsale: this.saveHsale(), skiff: this.skiff, tale: this.saveTale(), gang: this.saveGang(), fnd: this.saveFnd(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, bathRent: this.bathRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), mail: this.saveMail(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, kin: this.kin, tfire: this.tfire, may: this.may, rum: this.rum, jail: this.jail, ncr: this.ncr, cmp: this.cmpSave(), fav: this.fav, debugUsed: !!this.debugUsed, savedAt: Date.now(),
+      sight: 1, opened: this.opened, hsale: this.saveHsale(), skiff: this.skiff, tale: this.saveTale(), gang: this.saveGang(), acct: this.acct, fnd: this.saveFnd(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, bathRent: this.bathRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), mail: this.saveMail(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, kin: this.kin, tfire: this.tfire, may: this.may, rum: this.rum, jail: this.jail, ncr: this.ncr, cmp: this.cmpSave(), fav: this.fav, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
     // bu sürümün tanımadığı bölümler (kayıt daha yeni bir sürümden) ve açılamayan bölümlerin ham hâli silinmez (js/savekeep.js)
     for (const k in this._saveMore) if (!(k in data)) data[k] = this._saveMore[k];
@@ -647,6 +647,7 @@ const G = {
     part('tycoon', () => this.loadTycoon(d.tycoon), () => this.loadTycoon(null));
     part('infl', () => this.loadInfl(d.infl), () => this.loadInfl(null));
     part('mail', () => this.loadMail(d.mail), () => this.loadMail(null));
+    part('acct', () => this.loadAcct(d.acct), () => { this.acct = this.acctInit(); });   // hesap cüzdanı, bireysel kredi, vadeli hesap (js/bank.js)
     part('gang', () => this.loadGang(d.gang), () => this.gangInit());
     part('guards', () => this.loadGuards(d.guards), () => { this.guards = []; });
     part('legends', () => this.loadLegends(d.legends), () => this.loadLegends(null));
@@ -1945,7 +1946,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(RemainSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(BlazeSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(FireToolSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(SabotageSystems));
-for (const S of [MagnateSystems, MailSystems, ParleySystems, SuccessionSystems, GangSystems, FoundSystems]) Object.defineProperties(G, Object.getOwnPropertyDescriptors(S));
+for (const S of [BankSystems, MagnateSystems, MailSystems, ParleySystems, SuccessionSystems, GangSystems, FoundSystems]) Object.defineProperties(G, Object.getOwnPropertyDescriptors(S));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(PlotSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CitySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcNav));
