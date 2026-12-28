@@ -52,4 +52,12 @@ const HorseSystems = {
     return out.sort((x, y) => HORSE_BREEDS[x].p - HORSE_BREEDS[y].p).map((k, i) => { const u = R.next(), id = b.id + ':' + k; return { k, id, look: horseCoat(k, u), name: R.pick(HORSE_NAMES), sold: S.includes(id) }; });
   },
   horseSold(id) { const wk = Math.floor(this.day / 7); if (!this.hsold || this.hsold.w !== wk) this.hsold = { w: wk, s: [] }; this.hsold.s.push(id); },
+  /* ata ad verme: alınca, evcilleştirince ve yanındaki eylemden. Boş bırakılırsa ya da vazgeçilirse önerilen ad kalır */
+  horseRename(h, v) { v = String(v || '').replace(/[<>&"`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim(); if (v) h.name = v; h.named = true; return h.name; },
+  nameHorse(h, done) { UI.askText(Tr('Atının Adı'), h.name, (v) => { this.horseRename(h, v); if (done) done(); else UI.feed(Tr`🐴 Adı artık ${h.name}.`); }, 16, done); },
+  /* evcilleştirilen at: oyuncu eyere oturunca sorulur; peşinde biri varsa ya da başka pencere açıksa sorulmaz, ad atın yanından verilir */
+  nameTamed(h) {
+    const tell = () => UI.toast(Tr('At Evcilleştirildi'), Tr`${h.name} artık senin.`, 'horse');
+    setTimeout(() => { if (this.horse !== h || h.dead || this.state !== 'play') return; if (UI.top() || this.law.level > 0 || this.ents.some(e => e.hostile && !e.dead && !e.remove && dist2(e.x, e.y, h.x, h.y) < 260 * 260)) tell(); else this.nameHorse(h, tell); }, 1300);
+  },
 };

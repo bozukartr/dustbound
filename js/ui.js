@@ -1425,19 +1425,19 @@ const UI = {
     this.mapPinsRender(); this.mapDirty = true; Audio_.ui('back'); this.feed(Tr`İşaret silindi: ${p.n}`);
   },
   /* Kısa bir metin sor (işaret adı): Enter kaydeder, Esc vazgeçer; boş bırakılırsa önerilen ad kalır.
-     Yazarken oyun tuşları susar (Input.textFocus); kolda önerilen adla Kaydet seçilir. */
-  askText(title, value, done, max = 24) {
+     no: vazgeçilince çağrılır. Yazarken oyun tuşları susar (Input.textFocus); kolda önerilen adla Kaydet seçilir. */
+  askText(title, value, done, max = 24, no = null) {
     let inp = null;
     const close = () => { Input.textFocus = false; this.pop(m); };
-    const save = () => { const v = (inp && inp.value.trim()) || value; close(); done(v); };
+    const save = () => { const v = (inp && inp.value.trim()) || value; close(); done(v); }, drop = () => { close(); if (no) no(); };
     const m = this.menu({
-      title, cls: 'small ask', onBack: close,
-      items: [{ html: `<input class="ask-in" maxlength="${max}" value="${escapeHtml(value)}">` }, { label: Tr('Kaydet'), fn: save }, { label: Tr('Vazgeç'), fn: close }],
+      title, cls: 'small ask', onBack: drop,
+      items: [{ html: `<input class="ask-in" maxlength="${max}" value="${escapeHtml(value)}">` }, { label: Tr('Kaydet'), fn: save }, { label: Tr('Vazgeç'), fn: drop }],
     });
     inp = m.el.querySelector('.ask-in');
     inp.onfocus = () => (Input.textFocus = true);
     inp.onblur = () => (Input.textFocus = false);
-    inp.onkeydown = (e) => { if (e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); if (e.code === 'Enter') save(); else close(); } };
+    inp.onkeydown = (e) => { if (e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); if (e.code === 'Enter') save(); else drop(); } };
     if (Input.device !== 'pad') setTimeout(() => { if (m.alive) { inp.focus(); inp.select(); } }, 0);
     return m;
   },
@@ -3128,7 +3128,7 @@ const UI = {
         }
         it.push(...this.coachItems(b));
         break;
-      case 'horsecare': if (G.horse && !G.horse.dead) it.push({ icon: '🧽', label: Tr`${G.horse.name}'i Tımar Ettir`, right: fmtMoney(SVC.horsecare), fn: () => { if (dist(G.horse.x, G.horse.y, P.x, P.y) > 200) { this.feed(Tr('Atın burada değil.'), 'warn'); return; } if (G.spend(SVC.horsecare)) { G.horse.hp = G.horse.maxHp; G.horse.sta = G.horse.maxSta; G.horse.addBond(5); this.feed(Tr`🐴 ${G.horse.name} tımar edildi.`); } } }); break;
+      case 'horsecare': if (G.horse && !G.horse.dead) it.push({ icon: '🧽', label: Tr`Tımar Ettir: ${G.horse.name}`, right: fmtMoney(SVC.horsecare), fn: () => { if (dist(G.horse.x, G.horse.y, P.x, P.y) > 200) { this.feed(Tr('Atın burada değil.'), 'warn'); return; } if (G.spend(SVC.horsecare)) { G.horse.hp = G.horse.maxHp; G.horse.sta = G.horse.maxSta; G.horse.addBond(5); this.feed(Tr`🐴 ${G.horse.name} tımar edildi.`); } } }); break;
       case 'bank': it.push({ icon: '🏦', qn: 'deposit', label: Tr('Banka İşlemleri'), right: fmtMoney(G.bank), fn: () => this.openBank() }); break;
       case 'robbank': if (!G.bizOf(b)) it.push({ icon: '💣', label: Tr('Bankayı Soy'), cls: 'danger', fn: () => this.robBank(b) }); break;
       case 'train': it.push({ icon: '🚂', label: Tr('Tren Bileti Al'), fn: () => this.openTrain(b) }); break;
@@ -3475,7 +3475,7 @@ const UI = {
             stats: [[Tr('Hız'), Math.round(B.spd * 100), B.spd / 1.3], [Tr('Dayanıklılık'), B.sta, B.sta / 195], [Tr('Sağlık'), B.hp, B.hp / 210]],
             rows: [[Tr('Fiyat'), fmtMoney(pr), poor ? 'no' : ''], [Tr('Don'), donN(q.look)]], note: poor ? Tr('Yeterli paran yok.') : '', bad: poor,
           }),
-          fn: () => { if (G.spend(pr)) { const sp = G.horseSpot(b), h = new Horse(sp.x, sp.y, k, { owner: 'player', look: q.look, name: q.name }); h.ang = sp.ang; G.horseSold(q.id); G.setHorse(h); this.toast(Tr('Yeni At'), Tr`${h.name} (${B.n}) artık senin.`, 'horse'); Audio_.neigh(); G.qEvent('horse', h); } },
+          fn: () => { if (G.spend(pr)) { const sp = G.horseSpot(b), h = new Horse(sp.x, sp.y, k, { owner: 'player', look: q.look, name: q.name }); h.ang = sp.ang; G.horseSold(q.id); G.setHorse(h); Audio_.neigh(); G.qEvent('horse', h); G.nameHorse(h, () => this.toast(Tr('Yeni At'), Tr`${h.name} (${B.n}) artık senin.`, 'horse')); } },
         };
       }),
     });
@@ -3483,7 +3483,7 @@ const UI = {
   openStable(b) {
     this.menu({
       title: Tr('Ahırdaki Atların'), cls: 'small',
-      build: () => G.stable.map((s, i) => ({ icon: '🐴', label: `${s.name} (${HORSE_BREEDS[s.breed].n})`, fn: () => { G.stable.splice(i, 1); const sp = G.horseSpot(b, G.horse), h = new Horse(sp.x, sp.y, s.breed, { owner: 'player', name: s.name, look: s.look, bond: s.bond }); h.ang = sp.ang; G.setHorse(h); this.feed(Tr`🐴 ${h.name} ahırdan çıkarıldı.`); this.pop(); } })),
+      build: () => G.stable.map((s, i) => ({ icon: '🐴', label: `${s.name} (${HORSE_BREEDS[s.breed].n})`, fn: () => { G.stable.splice(i, 1); const sp = G.horseSpot(b, G.horse), h = new Horse(sp.x, sp.y, s.breed, { owner: 'player', name: s.name, look: s.look, bond: s.bond }); h.ang = sp.ang; h.named = s.named; G.setHorse(h); this.feed(Tr`🐴 ${h.name} ahırdan çıkarıldı.`); this.pop(); } })),
     });
   },
   /* Banka: solda yatırma, sağda çekme sütunu; başlıkta hesap ve cüzdan yan yana */
@@ -4535,9 +4535,9 @@ const UI = {
       const ok = allSeen(), fresh = ok && !stamped; stamped = ok;
       $('#cr-desc', el).innerHTML = `
         <div class="bk-band">${Tr`Tasdik`}</div>
-        <div class="cr-facts">${F(Tr`Ana, Baba`, Tr('Bilinmiyor'), 'full')}${F(Tr`İkamet`, Tr`${town.n}, bir çiftlik`, 'full')}
+        <div class="cr-facts">${F(Tr`İkamet`, Tr`${town.n}, bir çiftlik`, 'full')}
           ${F(Tr`Beceriler`, sk, 'full')}${F(Tr`At`, HORSE_BREEDS[BG.horse].n)}${F(Tr`Cüzdan`, fmtMoney(BG.money))}</div>
-        <p class="bk-d"><span>${Tr('Dört yaşındayken bir atlı getirdi. Adını söyledi, nereden geldiğini söylemedi.')}</span></p><div class="cr-items">${items}</div>
+        <div class="cr-items">${items}</div>
         <div class="bk-st"><div class="bk-stamp2 ${ok ? fresh ? 'press' : '' : 'wait'}">${Tr`Geçerlidir`}</div><div class="bk-stamp">${town.n}<b>★</b>${Tr`18 Nis ${START_YEAR}`}</div></div>`;
     };
     const setTab = (t, focusRows) => { tab = (t + TABS.length) % TABS.length; seen.add(tab); build(); if (focusRows) { const f = $('.cr-list .nav', el); if (f) m.setFocus(f, true); } else m.setFocus($('#cr-go', el), true); Audio_.ui('move'); };

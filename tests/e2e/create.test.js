@@ -94,16 +94,17 @@ module.exports = {
       t.ok(!r.labels.includes('Pantolon') && r.labels.includes('Şapka') && r.labels.includes('Ceket') && r.labels.includes('Gömlek'), 'Kıyafet: pantolon satırı yok', r.labels);
       t.eq(r.end, 'Şapkasız', 'şapka satırından şapkasıza dönülür');
     });
-    await t.step('geçmiş seçilmez: Yolculuk yalnızca zorluk, yaşlanma, hikâye; arka yüz hikâyenin sırrını açmaz', async () => {
+    await t.step('geçmiş seçilmez: Yolculuk yalnızca zorluk, yaşlanma, hikâye; ekranın hiçbir yeri hikâyeyi ele vermez', async () => {
       const r = await p.evaluate(() => {
         document.querySelectorAll('.cr-tab')[3].click();
         const back = document.querySelector('#cr-desc').textContent;
-        return { rows: [...document.querySelectorAll('.opt .cr-l')].map(n => n.textContent), cards: document.querySelectorAll('.cr-card').length, all: document.querySelector('.create').textContent, back };
+        const T = document.querySelectorAll('.cr-tab'), whole = [...T].map(b => { b.click(); return document.querySelector('.create').textContent; }).join(' '); T[3].click();
+        return { whole, rows: [...document.querySelectorAll('.opt .cr-l')].map(n => n.textContent), cards: document.querySelectorAll('.cr-card').length, all: document.querySelector('.create').textContent, back };
       });
       t.eq(r.rows, ['Zorluk', 'Yaşlanma', 'Hikâye'], 'üç seçenek'); t.eq(r.cards, 0, 'geçmiş kartı yok');
       t.ok(!/Tam Sürümde|Göçmen|Kanun Kaçağı|Tuzakçı/.test(r.all), 'kilitli geçmişlerden söz edilmez', r.all);
-      t.ok(/Bilinmiyor/.test(r.back) && /Harlow/.test(r.back) && /bir atlı/.test(r.back), 'arka yüz hikâyenin bilinen başı', r.back);
-      t.ok(!/Silas|Hollow Rock|kinin/i.test(r.back), 'sır açılmaz', r.back);
+      t.ok(/Harlow/.test(r.back), 'arka yüzde yaşadığı yer', r.back);
+      t.ok(!/Silas|Hollow Rock|kinin|atlı|dört yaş|Bilinmiyor|1876|on dört yıl/i.test(r.whole), 'dört bölümde de hikâyeden söz edilmez', r.whole);
     });
 
     await t.step('saç küçük portreden, zorluk yazının üstünden seçilir; Geri ilk bölümde ana menüye döner', async () => {

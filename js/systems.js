@@ -1737,7 +1737,7 @@ const GameSystems = {
     if (this.horse && this.horse !== h && !this.horse.dead) {
       const old = this.horse;
       if (old.load && old.load.length) this.dropHorseLoad(old);
-      this.stable.push({ breed: old.breed, name: old.name, look: old.look, bond: old.bond });
+      this.stable.push({ breed: old.breed, name: old.name, look: old.look, bond: old.bond, named: old.named });
       if (this.stable.length > 3) this.stable.shift();
       old.remove = true;
       if (!silent) UI.feed(Tr`${old.name} ahıra gönderildi.`);
@@ -2661,7 +2661,7 @@ const GameSystems = {
           if (P.has('hay')) acts.push({ n: Tr('Saman Ver'), fn: () => this.consume('hay') });
           if (P.has('horse_tonic')) acts.push({ n: Tr('At Toniği Ver'), fn: () => this.consume('horse_tonic') });
           acts.push({ n: Tr('Heybeyi Aç'), fn: () => UI.openSatchel() });
-          acts.push(...this.horseLoadActions(e));
+          acts.push(...this.horseLoadActions(e), { n: e.named ? Tr('Adını Değiştir') : Tr('Ad Ver'), fn: () => this.nameHorse(e) });
           add(e.x, e.y, e.name, acts, 4);
         } else if (e.fav && !e.dead) {
           if (this.fav.cur && !this.fav.cur.st) add(e.x, e.y, e.name, [{ n: Tr('Dizginini Tut'), mt: 1, fn: () => this.favLead(e) }], 6);   // komşunun kaçan atı (js/favors.js)
@@ -3178,7 +3178,7 @@ const GameSystems = {
       P.mount(h);
       this.stat('tamed', 1);
       this.skillXp('riding', 20);
-      UI.toast(Tr('At Evcilleştirildi'), Tr`Ona bir isim verdin: ${h.name}`, 'horse');
+      this.nameTamed(h);
       Audio_.neigh();
     } else {
       a.state = 'flee'; a.t = 6; a.fleeFrom(P);
