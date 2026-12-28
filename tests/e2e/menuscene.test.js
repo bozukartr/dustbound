@@ -26,9 +26,16 @@ module.exports = {
       const q = await p.evaluate((F) => { const g = Platform.get; Platform.get = (k) => (k === slotKey(9, 'auto') ? JSON.stringify({ v: 1, player: { look: F.look }, horse: { look: F.horse } }) : g.call(Platform, k)); UI.scene.setLife({ slot: 9, kind: 'auto' }); Platform.get = g; return [UI.scene.face.look.hat, UI.scene.face.horse.col]; }, FACE); t.eq(q, ['gambler', '#d8c8a8']);
     });
 
-    await t.step('Online: zincirli ve kilitli tahta; nedeni yazmaz, tıklanınca yalnız sarsılır', async () => {
-      await life(null); const r = await p.evaluate(() => { const n = document.querySelector('.mm-item[data-id="online"]'), d0 = UI.stack.length, c = n.querySelector('.mm-chain'); n.click(); const x = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0, gold = 0; for (let i = 0; i < x.length; i += 4) if (x[i + 3] > 200) { k++; if (x[i] > 150 && x[i + 2] < 90) gold++; } return { text: n.textContent.trim(), dis: n.getAttribute('aria-disabled'), same: UI.stack.length === d0 && G.state === 'menu', rattle: n.classList.contains('rattle'), chain: k > 400, gold: gold > 60, all: document.querySelector('#mainmenu').textContent }; });
-      t.eq([r.text, r.dis, r.same, r.rattle, r.chain, r.gold], ['Online', 'true', true, true, true, true]); t.ok(!/tam sürüm|yakında|kilit/i.test(r.all), 'menüde açıklama yok', r.all);
+    await t.step('yazılar tahtaya büyük harfle oyulmuş: Türkçede İ, yabancı kelimede I; çizim yazının üstünde, metin okuyucuda kalır', async () => {
+      await life({ face: FACE }); await t.sleep(200);
+      const r = await p.evaluate(() => { const o = {}; for (const n of document.querySelectorAll('#mm-sign .mm-n, #mm-sign .mm-s, #mm-wiki .mm-wb b')) { const c = n.previousElementSibling, a = n.getBoundingClientRect(), b = c.getBoundingClientRect(), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let hi = 0, lo = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { if (d[i] > 225 && d[i + 1] > 205) hi++; else if (d[i] < 70) lo++; } o[n._cut] = { txt: n.textContent, off: Math.round(Math.abs((a.left + a.right - b.left - b.right) / 2)), hi: hi > 40, lo: lo > 40, see: getComputedStyle(n).color }; } return o; });
+      t.eq(Object.keys(r).sort(), ['WIKI', 'DEVAM ET', 'CLARA QUINN, HARLOW', 'YENİ HAYAT', 'KAYIT YÜKLE', 'ONLINE', 'AYARLAR', 'REHBER', 'KONTROLLER', 'HAKKINDA'].sort(), 'büyük harf');
+      const bad = Object.entries(r).filter(([k, v]) => v.off > 6 || !v.hi || !v.lo || v.see !== 'rgba(0, 0, 0, 0)'); t.eq(bad, [], 'oyuk: açık iç, koyu kenar; yerinde'); t.eq(r['YENİ HAYAT'].txt, 'Yeni Hayat', 'metin duruyor');
+    });
+
+    await t.step('Online: kilitsiz, yarım kalmış oyma (sonraki harfler yalnız çizilmiş); nedeni yazmaz, tıklanınca yalnız sarsılır', async () => {
+      await life(null); await t.sleep(200); const r = await p.evaluate(() => { const n = document.querySelector('.mm-item[data-id="online"]'), d0 = UI.stack.length, c = n.querySelector('.mm-cv'); n.click(); const g = c.getContext('2d'), part = (a, b) => { const x0 = Math.round(c.width * a), w = Math.round(c.width * (b - a)), d = g.getImageData(x0, 0, w, c.height).data; let k = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] > 225 && d[i + 1] > 205) k++; return k; }; return { text: n.textContent.trim(), dis: n.getAttribute('aria-disabled'), same: UI.stack.length === d0 && G.state === 'menu', rattle: n.classList.contains('rattle'), left: part(0, 0.42), right: part(0.6, 1), chain: !!n.querySelector('.mm-chain'), all: document.querySelector('#mainmenu').textContent }; });
+      t.eq([r.text, r.dis, r.same, r.rattle, r.chain], ['Online', 'true', true, true, false]); t.ok(r.left > 60 && r.right < r.left * 0.08, 'ilk harfler açılmış, sonrakiler taslak', r); t.ok(!/tam sürüm|yakında|kilit/i.test(r.all), 'menüde açıklama yok', r.all);
     });
 
     await t.step('her pencere boyunda: resim boşluk bırakmaz, tabela ekranda ve kişiye değmez', async () => {

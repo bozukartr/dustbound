@@ -4308,8 +4308,8 @@ const UI = {
       n.onclick = () => {
         Audio_.unlock();
         const id = n.dataset.id;
-        // Online henüz yok: tahtası zincirli, yalnız sarsılır
-        if (id === 'online') { Audio_.play('lock_pin', { rate: 0.7, vol: 1.2 }); n.classList.remove('rattle'); void n.offsetWidth; n.classList.add('rattle'); return; }
+        // Online henüz yok: yazısı yarım oyulmuş, tahta yalnız sarsılır
+        if (id === 'online') { Audio_.tok(); n.classList.remove('rattle'); void n.offsetWidth; n.classList.add('rattle'); return; }
         Audio_.ui('ok');
         if (id === 'cont') { this.pop(m); mm.classList.add('hidden'); this.loadSave(); }
         else if (id === 'load' || id === 'file') this.openSlots('load');

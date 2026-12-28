@@ -3,7 +3,8 @@
    FRONTIER'S END — ana menünün sahnesi
    Arkadaki resim oyunun kendi dünyasıdır (Harlow; tools/menu-art.js pişirir: gök, bulut, ova, sırt). Öndeki kişi ve at burada,
    oyunun modellerinden çizilir (js/inkmodel.js): kayıt varsa son oynanan kişi, kendi giysisi ve atıyla. Düğmeler sırta dikili
-   yol tabelasının tahtalarıdır; Online'ın tahtası boyanmamış ve zincirlidir.
+   yol tabelasının tahtalarıdır; yazıları tahtaya oyulmuştur. Online'ın
+   tahtası boyanmamış, yazısı yarım kalmış bir oymadır.
    Yükü azdır: bulut CSS ile süzülür, çizimler bir kez yapılır; geniş ekranda at birkaç kareyle kıpırdanır.
    ========================================================== */
 class MenuScene {
@@ -26,20 +27,26 @@ class MenuScene {
     if (!this.shown) return; const W = this.root.clientWidth, H = this.root.clientHeight; if (!W || !H) return; const w = Math.max(W, H * 16 / 9), h = w * 9 / 16;
     this.w = w; this.el.style.width = w + 'px'; this.el.style.height = h + 'px'; const k = `${W}x${H}x${this.dpr}|${I18N.lang}`; if (redraw || k !== this._lay) { this._lay = k; this.boards(); this.person(); }
   }
-  open() { this._lay = ''; for (const i of this.el.querySelectorAll('img[data-src]')) { i.src = i.dataset.src; i.removeAttribute('data-src'); } this.layout(true); document.fonts.load('40px Rye').then(() => { if (this.shown) this.layout(true); }, () => {}); }
+  open() { this._lay = ''; for (const i of this.el.querySelectorAll('img[data-src]')) { i.src = i.dataset.src; i.removeAttribute('data-src'); } this.layout(true); document.fonts.load('40px Rye', 'AĞİŞÇ').then(() => { if (this.shown) this.layout(true); }, () => {}); }
 
   /* oyun başladı: çizimler bellekten iner */
   close() { this.frames = []; this.queue = []; this.key = this._lay = ''; this._on = null; this.who.width = this.who.height = 1; this.who.classList.remove('in'); InkModel.free(); }
 
   /* ---------------- tabela ---------------- */
+  static get GAP() { return 0.035; }
+  /* büyük harf: Türkçede i → İ. Yabancı kelimede ve adda (Online, Wiki, Quinn) i → I */
+  static caps(n) { const t = n.textContent, tr = I18N.lang === 'tr' && !n.closest('.locked, #mm-wiki') && (!n.classList.contains('mm-s') || /[ğışçöüİĞŞÇÖÜ]/.test(t)); return t.toLocaleUpperCase(tr ? 'tr' : 'en'); }
   boards() {
     const s = this.dpr, u = parseFloat(getComputedStyle(this.sign).fontSize) / 16, put = (host, cls, w, h, ox, oy, cv) => { let c = host.querySelector(':scope > .' + cls); if (c) c.remove(); c = cv; c.className = cls; c.setAttribute('aria-hidden', 'true'); Object.assign(c.style, { left: ox + 'px', top: oy + 'px', width: w + 'px', height: h + 'px' }); host.prepend(c); };
-    const COL = ['#87552f', '#94613a', '#7c4e2b', '#8f5a30', '#845631'];
+    const COL = ['#87552f', '#94613a', '#7c4e2b', '#8f5a30', '#845631'], cx = document.createElement('canvas').getContext('2d'), T9 = [...this.sign.querySelectorAll('.mm-n, .mm-s'), ...this.root.querySelectorAll('#mm-wiki .mm-wb b')];
+    // yazılar tahtaya büyük harfle oyulur (InkArt.carve): önce her yazının eni verilir, tahta ona göre uzar
+    for (const n of T9) { const px = parseFloat(getComputedStyle(n).fontSize), t = n._cut = MenuScene.caps(n); let q = px; cx.font = px + 'px Rye'; const w = cx.measureText(t).width + [...t].length * MenuScene.GAP * px, max = n.classList.contains('mm-s') ? 15.5 * 16 * u : 1e9; if (w > max) q = Math.max(px * 0.62, px * max / w); n._px = q; n.style.width = Math.ceil(w * q / px) + 'px'; }
     let i = 0; for (const n of this.sign.querySelectorAll('.mm-board')) {
       const w = n.offsetWidth, h = n.offsetHeight; if (!w) continue; const M = 5 * u, raw = n.classList.contains('locked'), hero = n.classList.contains('mm-hero'), nx = parseFloat(getComputedStyle(n).getPropertyValue('--nx')) || 3.6;
-      put(n, 'mm-bd', w + M * 2, h + M * 2, -M, -M, InkArt.plank(Math.round((w + M * 2) * s), Math.round((h + M * 2) * s), { s: s * u, seed: i + 2, col: raw ? '#98907f' : hero ? '#a03a24' : COL[i % COL.length], raw, cut: n.classList.contains('arrow') ? 26 : 0, nail: [(M + nx * 16 * u - 6 * u) / u, (M + nx * 16 * u + 6 * u) / u] })); i++;
-      if (raw) { const cw = w + M * 2, ch = h + 26 * u, X = cw / u; put(n, 'mm-chain', cw, ch, -M, -6 * u, InkArt.chain(Math.round(cw * s), Math.round(ch * s), s * u, X - 92, X - 16, 7, (h + 3 * u) / u)); n.append(n.querySelector('.mm-chain')); }
+      put(n, 'mm-bd', w + M * 2, h + M * 2, -M, -M, InkArt.plank(Math.round((w + M * 2) * s), Math.round((h + M * 2) * s), { s: s * u, seed: i + 2, col: raw ? '#7d766a' : hero ? '#a03a24' : COL[i % COL.length], raw, cut: n.classList.contains('arrow') ? 26 : 0, nail: [(M + nx * 16 * u - 6 * u) / u, (M + nx * 16 * u + 6 * u) / u] })); i++;
     }
+    // Online yarım kalmış bir oymadır: ilk harfler açılmış, L yarıda, gerisi yalnız çizilmiş
+    for (const n of T9) { const o = n.previousElementSibling, k = InkArt.carve(n._cut, n._px * s, { space: MenuScene.GAP, done: n.closest('.locked') ? [1, 1, 0.55, 0, 0, 0] : null }), c = k.c; if (o && o.classList.contains('mm-cv')) o.remove(); c.className = 'mm-cv'; c.setAttribute('aria-hidden', 'true'); Object.assign(c.style, { left: n.offsetLeft - k.x / s + 'px', top: n.offsetTop + n.offsetHeight / 2 + n._px * 0.365 - k.y / s + 'px', width: c.width / s + 'px', height: c.height / s + 'px' }); n.before(c); n.classList.add('cut'); }
     const P = this.sign.querySelector('.mm-post'); if (P) { const w = P.offsetWidth, h = P.offsetHeight; if (w) put(P, 'mm-bd', w, h, 0, 0, InkArt.post(Math.round(w * s), Math.round(h * s), s * u)); }
     const T = this.root.querySelector('#mm-logo'); if (T) { const px = parseFloat(getComputedStyle(T).fontSize), c = InkArt.title("FRONTIER'S END", Math.round(px * s)); c.setAttribute('aria-hidden', 'true'); c.style.width = c.width / s + 'px'; c.style.height = c.height / s + 'px'; const o = T.querySelector('canvas'); if (o) o.remove(); T.append(c); }
     const K = this.root.querySelector('#mm-wiki .mm-wb'); if (K) { const w = K.offsetWidth, h = K.offsetHeight, k = w / 74; if (w) put(K, 'mm-bd', w, h, 0, 0, InkArt.plank(Math.round(w * s), Math.round(h * s), { s: s * k, seed: 9, col: '#94613a' })); }
