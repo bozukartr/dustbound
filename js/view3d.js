@@ -249,7 +249,7 @@
       eyes: L.eyes || '#3a2a1a', beardLen: Math.round((L.beardLen ?? 1) * 10) / 10, hairStyle: hs, age: Math.floor(age),
       skin: L.skin || '#e0b48c', hair: L.hairNow || L.hair || '#3a2618', hat: L.hat || 'none', hatCol: hatCol(L), coat: L.coat || '#5a4a3a', coatLen: L.coatLen || 0,
       outfit: L.outfit || 'jacket', shirt: L.shirt || '#d8cdb4', pants: L.pants || '#3a3024', beard: L.beard | 0, mask: L.mask || null, fem,
-      longHair: fem ? [0, 1, 4, 5, 7].includes(hs) : [1, 4, 7].includes(hs), bun: fem && (hs === 2 || hs === 6),
+      longHair: L.kid ? (fem ? [0, 1, 4, 5, 7] : [1, 4, 7]).includes(hs) : fem ? [1, 4, 5].includes(hs) : [1, 4].includes(hs), bun: fem && (hs === 2 || hs === 6),
       sp: L.sp || 0, cp: L.cp || 0, pp: L.pp || 0, susp: L.susp || 0, vestC: L.vestC || 0, vestP: L.vestP || 0, tie: L.tie || 0, tieC: L.tieC || 0, tieP: L.tieP || 0, skirt: L.skirt || 0, apron: L.apron || 0, chaps: L.chaps || 0, glove: L.glove || 0, boot: L.boot || 0, badge: L.badge || 0, maskV: L.mask ? L.maskV || (L.mask === 'sack' ? 9 : 0) : 0,
       kid: L.kid || 0, wrap: L.wrap || 0, stripes: L.stripes ? 1 : 0, pick: st.hold === 'pick',
       gun: !!st.hasGun, backGun: !!st.backGun, rod: st.hold === 'rod', broom: st.hold === 'broom', paper: st.hold === 'paper', pail: st.hold === 'pail' ? (st.pail === 2 ? 2 : 1) : 0,
@@ -3458,7 +3458,7 @@
   /* dünya arayüzü dışındaki bütün 2D katmanlarda (ayarlar, testler) kullanılanlar */
   /* oyunun şu anki ışığı: film son çekiminde buna yumuşar (js/film.js) */
   const gameLight = (g) => { const S0 = sunState(g), d = S0.dir; return { env: envOf(g, S0), sun: [Math.atan2(d[0], -d[1]) * 180 / Math.PI, Math.asin(d[2]) * 180 / Math.PI] }; };
-  Object.assign(D3, { gameLight, camFrame, w2s, s2w, lookBy, sensMul, AIM_H, AIM_MIN, LOOK_YAW, AIM_K, want3D, on3D, streamReset, openRenderer, warmActor, meshFor, firearm, gunPose, HAND_R, HAND_L, filmDraw: draw, filmStream: stream, dropStream, commitUps, staleJobs, swapStream, streamStore: () => SC,
+  Object.assign(D3, { gameLight, camFrame, w2s, s2w, lookBy, sensMul, AIM_H, AIM_MIN, LOOK_YAW, AIM_K, want3D, on3D, streamReset, openRenderer, warmActor, humanLook, horseHL, meshFor, firearm, gunPose, HAND_R, HAND_L, filmDraw: draw, filmStream: stream, dropStream, commitUps, staleJobs, swapStream, streamStore: () => SC,
     radarRot: () => (on3D() ? S.yaw : 0) });
   Object.defineProperty(D3, 'stream', { get: () => SC, configurable: true });   // etkin sahne deposu (sinematik kendi deposunu takar: swapStream)
 })();

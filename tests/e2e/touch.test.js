@@ -55,30 +55,26 @@ module.exports = {
     const inView = (B) => B.every(b => b[1] >= 0 && b[2] >= 0 && b[3] <= W && b[4] <= H);
     const overlap = (B) => { const o = []; for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const A = B[i], C = B[j]; if (A[1] < C[3] - 1 && C[1] < A[3] - 1 && A[2] < C[4] - 1 && C[2] < A[4] - 1) o.push(A[0] + '/' + C[0]); } return o; };
 
-    await t.step('telefon ana menüsü: seçenekler simgeli, parmak boyu düğmeler (ilki geniş); hepsi ekranda, birbirine binmez', async () => {
-      await p.evaluate(() => Promise.all(document.querySelector('#mm-items').getAnimations({ subtree: true }).filter(a => a.effect.getComputedTiming().endTime < 1e5).map(a => a.finished.catch(() => {}))));   // düğmeler sırayla kayarak gelir: yerlerine otursunlar
-      const B = await boxes('#mm-items .mm-item');
-      t.ok(B.length >= 4 && inView(B), 'düğmeler ekranda', B);
-      t.ok(B.every(b => b[4] - b[2] >= 40), 'en az 40 px yükseklik', B);
-      t.eq(overlap(B), [], 'birbirine binmez');
-      t.ok(B[0][3] - B[0][1] > (B[1][3] - B[1][1]) * 1.6, 'ilk seçenek geniş', B);
-      t.ok(await p.evaluate(() => getComputedStyle(document.querySelector('#mm-items .mm-ic')).display !== 'none'), 'simgeler görünür');
+    await t.step('telefon ana menüsü: tahtalar parmak boyu, hepsi ekranda, birbirine binmez; ilki geniş', async () => {
+      const B = await boxes('#mm-items .mm-item'), big = B.filter(b => !['guide', 'ctrl', 'about'].includes(b[0]));
+      t.ok(B.length >= 6 && inView(B), 'tahtalar ekranda', B);
+      t.ok(big.every(b => b[4] - b[2] >= 43) && B.every(b => b[4] - b[2] >= 30 && b[3] - b[1] >= 60), 'parmak boyu', B);
+      t.eq(overlap(big.map(b => [b[0], b[1], b[2] + 2, b[3], b[4] - 2])), [], 'birbirine binmez');
+      t.ok(B[0][3] - B[0][1] > (B[1][3] - B[1][1]) * 1.15, 'ilk seçenek geniş', B);
     });
 
-    await t.step('telefonda karakter ekranı: sekmeler, satırlar ve düğmeler parmak boyu ve ekranda; Hikâye adımında solda belgenin arka yüzü', async () => {
+    await t.step('telefonda karakter kataloğu: sekmeler, satırlar, raflar ve düğmeler parmak boyu ve ekranda; solda hep figür', async () => {
       await tap('.mm-item[data-id="new"]');
       await p.waitForFunction(() => !!document.querySelector('#cr-go'), null, { timeout: 20000 });
       await t.sleep(300);
-      const tabs = await boxes('.cr-tab'), rows = await boxes('.cr-left .cr-row.nav'), btns = await boxes('.cr-btns .p-item');
-      t.ok(tabs.length === 4 && inView(tabs) && tabs.every(b => b[4] - b[2] >= 36), 'sekmeler ekranda, parmak boyu', tabs);
-      t.ok(rows.length >= 4 && rows.every(b => b[4] - b[2] >= 40), 'satırlar en az 40 px', rows);
+      const tabs = await boxes('.cr-tab'), rows = await boxes('.cr-list .cr-row.nav'), btns = await boxes('.ct-foot .p-item');
+      t.ok(tabs.length === 3 && inView(tabs) && tabs.every(b => b[4] - b[2] >= 36), 'sekmeler ekranda, parmak boyu', tabs);
+      t.ok(rows.length >= 4 && rows.every(b => b[4] - b[2] >= 34), 'satırlar', rows);
       t.ok(inView(btns) && btns.every(b => b[4] - b[2] >= 40), 'alt düğmeler ekranda, parmak boyu', btns);
-      const side = () => p.evaluate(() => ({ stage: getComputedStyle(document.querySelector('.cr-stage')).display !== 'none', back: getComputedStyle(document.querySelector('.cr-right')).display !== 'none', tab: document.querySelector('.create').dataset.tab }));
-      t.eq(await side(), { stage: true, back: false, tab: '0' }, 'Kimlik: solda portre');
-      await tap('.cr-tab[data-t="3"]');
-      t.eq(await side(), { stage: false, back: true, tab: '3' }, 'Hikâye: solda belgenin arka yüzü');
+      await tap('.cr-tab[data-t="1"]'); const shop = await boxes('.ct-it'); t.ok(shop.length >= 20 && shop.every(b => b[3] - b[1] >= 44 && b[4] - b[2] >= 44), 'mağaza rafları parmak boyu', shop);
+      await tap('.cr-tab[data-t="2"]'); const fig = await boxes('#cr-portrait'); t.ok(fig.length === 1 && inView(fig) && fig[0][4] - fig[0][2] > 180, 'figür', fig);
       const go = await boxes('#cr-go');
-      t.ok(inView(go), 'Hayata Başla ekranda', go);
+      t.ok(inView(go), 'Siparişi Ver ekranda', go);
       // ana menüye dön (yeni hayat aşağıda klavyeyle başlar)
       await p.evaluate(() => { UI.closeAll(); UI.showMainMenu(); });
       await frames(3);

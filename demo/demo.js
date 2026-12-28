@@ -69,8 +69,8 @@
   UI.showMainMenu = function (...a) {
     const r = showMainMenu.apply(this, a);
     const v = document.querySelector('#mm-foot .mm-ver'); if (v && !/DEMO/.test(v.textContent)) v.textContent += ' · DEMO';
-    const s = document.querySelector('#mainmenu .mm-sub');
-    if (s && !document.getElementById('demo-tag')) s.insertAdjacentHTML('afterend', '<div id="demo-tag" class="mm-pre" style="margin-top:6px"></div>');
+    const s = document.querySelector('#mainmenu #mm-foot');
+    if (s && !document.getElementById('demo-tag')) s.insertAdjacentHTML('afterend', '<div id="demo-tag" class="mm-demo"></div>');
     const tag = document.getElementById('demo-tag'); if (tag) tag.textContent = T('Demo — Çiftçi Çocuğu, ilk on dört gün', 'Demo — Farm Kid, first fourteen days');
     return r;
   };

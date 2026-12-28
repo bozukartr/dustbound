@@ -27,8 +27,7 @@ const UI = {
     this.rctx = this.el.radar.getContext('2d');
     this.mapCanvas = $('#mapcanvas');
     this.mctx = this.mapCanvas.getContext('2d');
-    this.menuCanvas = $('#menubg');
-    this.camp = new MenuCamp(this.menuCanvas);
+    this.scene = new MenuScene($('#mainmenu'));
     this.map = { zoom: 1, cx: 512, cy: 512, drag: null };
     $$('[data-g]').forEach(n => { n.innerHTML = Icons.glyph(n.dataset.g, n.closest('.core') ? (n.dataset.g === 'deadeye' ? '#7a1a10' : '#1a1612') : '#efe6d2'); });
     this.setupMapMouse();
@@ -1425,19 +1424,19 @@ const UI = {
     this.mapPinsRender(); this.mapDirty = true; Audio_.ui('back'); this.feed(Tr`İşaret silindi: ${p.n}`);
   },
   /* Kısa bir metin sor (işaret adı): Enter kaydeder, Esc vazgeçer; boş bırakılırsa önerilen ad kalır.
-     Yazarken oyun tuşları susar (Input.textFocus); kolda önerilen adla Kaydet seçilir. */
-  askText(title, value, done, max = 24) {
+     no: vazgeçilince çağrılır. Yazarken oyun tuşları susar (Input.textFocus); kolda önerilen adla Kaydet seçilir. */
+  askText(title, value, done, max = 24, no = null) {
     let inp = null;
     const close = () => { Input.textFocus = false; this.pop(m); };
-    const save = () => { const v = (inp && inp.value.trim()) || value; close(); done(v); };
+    const save = () => { const v = (inp && inp.value.trim()) || value; close(); done(v); }, drop = () => { close(); if (no) no(); };
     const m = this.menu({
-      title, cls: 'small ask', onBack: close,
-      items: [{ html: `<input class="ask-in" maxlength="${max}" value="${escapeHtml(value)}">` }, { label: Tr('Kaydet'), fn: save }, { label: Tr('Vazgeç'), fn: close }],
+      title, cls: 'small ask', onBack: drop,
+      items: [{ html: `<input class="ask-in" maxlength="${max}" value="${escapeHtml(value)}">` }, { label: Tr('Kaydet'), fn: save }, { label: Tr('Vazgeç'), fn: drop }],
     });
     inp = m.el.querySelector('.ask-in');
     inp.onfocus = () => (Input.textFocus = true);
     inp.onblur = () => (Input.textFocus = false);
-    inp.onkeydown = (e) => { if (e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); if (e.code === 'Enter') save(); else close(); } };
+    inp.onkeydown = (e) => { if (e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); if (e.code === 'Enter') save(); else drop(); } };
     if (Input.device !== 'pad') setTimeout(() => { if (m.alive) { inp.focus(); inp.select(); } }, 0);
     return m;
   },
@@ -3128,7 +3127,7 @@ const UI = {
         }
         it.push(...this.coachItems(b));
         break;
-      case 'horsecare': if (G.horse && !G.horse.dead) it.push({ icon: '🧽', label: Tr`${G.horse.name}'i Tımar Ettir`, right: fmtMoney(SVC.horsecare), fn: () => { if (dist(G.horse.x, G.horse.y, P.x, P.y) > 200) { this.feed(Tr('Atın burada değil.'), 'warn'); return; } if (G.spend(SVC.horsecare)) { G.horse.hp = G.horse.maxHp; G.horse.sta = G.horse.maxSta; G.horse.addBond(5); this.feed(Tr`🐴 ${G.horse.name} tımar edildi.`); } } }); break;
+      case 'horsecare': if (G.horse && !G.horse.dead) it.push({ icon: '🧽', label: Tr`Tımar Ettir: ${G.horse.name}`, right: fmtMoney(SVC.horsecare), fn: () => { if (dist(G.horse.x, G.horse.y, P.x, P.y) > 200) { this.feed(Tr('Atın burada değil.'), 'warn'); return; } if (G.spend(SVC.horsecare)) { G.horse.hp = G.horse.maxHp; G.horse.sta = G.horse.maxSta; G.horse.addBond(5); this.feed(Tr`🐴 ${G.horse.name} tımar edildi.`); } } }); break;
       case 'bank': it.push({ icon: '🏦', qn: 'deposit', label: Tr('Banka İşlemleri'), right: fmtMoney(G.bank), fn: () => this.openBank() }); break;
       case 'robbank': if (!G.bizOf(b)) it.push({ icon: '💣', label: Tr('Bankayı Soy'), cls: 'danger', fn: () => this.robBank(b) }); break;
       case 'train': it.push({ icon: '🚂', label: Tr('Tren Bileti Al'), fn: () => this.openTrain(b) }); break;
@@ -3475,7 +3474,7 @@ const UI = {
             stats: [[Tr('Hız'), Math.round(B.spd * 100), B.spd / 1.3], [Tr('Dayanıklılık'), B.sta, B.sta / 195], [Tr('Sağlık'), B.hp, B.hp / 210]],
             rows: [[Tr('Fiyat'), fmtMoney(pr), poor ? 'no' : ''], [Tr('Don'), donN(q.look)]], note: poor ? Tr('Yeterli paran yok.') : '', bad: poor,
           }),
-          fn: () => { if (G.spend(pr)) { const sp = G.horseSpot(b), h = new Horse(sp.x, sp.y, k, { owner: 'player', look: q.look, name: q.name }); h.ang = sp.ang; G.horseSold(q.id); G.setHorse(h); this.toast(Tr('Yeni At'), Tr`${h.name} (${B.n}) artık senin.`, 'horse'); Audio_.neigh(); G.qEvent('horse', h); } },
+          fn: () => { if (G.spend(pr)) { const sp = G.horseSpot(b), h = new Horse(sp.x, sp.y, k, { owner: 'player', look: q.look, name: q.name }); h.ang = sp.ang; G.horseSold(q.id); G.setHorse(h); Audio_.neigh(); G.qEvent('horse', h); G.nameHorse(h, () => this.toast(Tr('Yeni At'), Tr`${h.name} (${B.n}) artık senin.`, 'horse')); } },
         };
       }),
     });
@@ -3483,7 +3482,7 @@ const UI = {
   openStable(b) {
     this.menu({
       title: Tr('Ahırdaki Atların'), cls: 'small',
-      build: () => G.stable.map((s, i) => ({ icon: '🐴', label: `${s.name} (${HORSE_BREEDS[s.breed].n})`, fn: () => { G.stable.splice(i, 1); const sp = G.horseSpot(b, G.horse), h = new Horse(sp.x, sp.y, s.breed, { owner: 'player', name: s.name, look: s.look, bond: s.bond }); h.ang = sp.ang; G.setHorse(h); this.feed(Tr`🐴 ${h.name} ahırdan çıkarıldı.`); this.pop(); } })),
+      build: () => G.stable.map((s, i) => ({ icon: '🐴', label: `${s.name} (${HORSE_BREEDS[s.breed].n})`, fn: () => { G.stable.splice(i, 1); const sp = G.horseSpot(b, G.horse), h = new Horse(sp.x, sp.y, s.breed, { owner: 'player', name: s.name, look: s.look, bond: s.bond }); h.ang = sp.ang; h.named = s.named; G.setHorse(h); this.feed(Tr`🐴 ${h.name} ahırdan çıkarıldı.`); this.pop(); } })),
     });
   },
   /* Banka: solda yatırma, sağda çekme sütunu; başlıkta hesap ve cüzdan yan yana */
@@ -4290,36 +4289,28 @@ const UI = {
     const mm = $('#mainmenu');
     mm.classList.remove('hidden');
     const info = G.saveInfo();
-    if (this.camp) this.camp.setLife(info);
-    // ilk öğe plakadır: kayıt varsa son hayat (resmi, kişisi, serveti), yoksa Yeni Hayat. Alttaki küçük sıra yardımcı sayfalar
+    this.scene.setLife(info);
+    // tahtalar: kayıt varsa en üstte Devam Et (kişisiyle), yoksa Yeni Hayat; en altta yardımcı sayfalar
     const items = [];
-    if (info) items.push(['load', Tr('Kayıt Yükle'), Tr`${SLOTS} kayıt yuvası`], ['new', Tr('Yeni Hayat'), Tr('18 yaşında, sıfırdan')]);
-    items.push(['set', Tr('Ayarlar'), Tr('Görüntü, ses, dil')]);
+    if (info) items.push(['cont', Tr('Devam Et'), [info.name, info.place].filter(Boolean).map(escapeHtml).join(', ')]);
+    items.push(['new', Tr('Yeni Hayat')]); if (info) items.push(['load', Tr('Kayıt Yükle')]);
+    items.push(['online', Tr('Online')], ['set', Tr('Ayarlar')]);
     // hiç kayıt yokken de dosyadan ya da yedekten alınabilsin (yeni telefon, ana ekrana eklenen uygulama)
-    if (!info && !window.DEMO) items.push(['file', Tr('Kaydım Var'), Tr('Dosyadan al ya da yedeğe dön')]);
-    if (Platform.canQuit) items.push(['quit', Tr('Masaüstüne Çık'), '']);
+    if (!info && !window.DEMO) items.push(['file', Tr('Kaydım Var')]);
+    if (Platform.canQuit) items.push(['quit', Tr('Masaüstüne Çık')]);
     const minis = [['guide', Tr('Rehber')], ['ctrl', Tr('Kontroller')], ['about', Tr('Hakkında')]];
-    const MMI = { cont: 'horse', load: 'chest', new: 'quill', set: 'gear', file: 'chest', guide: 'book', ctrl: 'pad', about: 'question', quit: 'door' };
-    const ic = (id) => `<span class="mm-ic">${Icons.glyph(MMI[id] || 'star', 'currentColor')}</span>`;
-    let hero;
-    if (info) {
-      const hm = (sec) => { const h = Math.floor(sec / 3600), mi = Math.floor(sec / 60) % 60; return h ? Tr`${h} sa ${mi} dk` : Tr`${mi} dk`; };
-      const fact = (g, tx) => `<span>${Icons.glyph(g, 'currentColor')}${tx}</span>`;
-      hero = `<div class="mm-item mm-hero nav" data-id="cont" style="--i:0"><div class="mm-ph">${info.thumb ? `<img src="${info.thumb}" alt="">` : ic('cont')}</div>
-        <div class="mm-tx"><div class="mm-n">${Tr('Devam Et')}</div><div class="mm-who">${escapeHtml(info.name)}</div>
-        <div class="mm-s">${[Tr`${info.age} yaşında`, info.place ? escapeHtml(info.place) : '', info.year ? Tr`Yıl ${info.year}` : ''].filter(Boolean).join(' • ')}</div>
-        <div class="mm-facts">${fact('coin', fmtMoney(info.money))}${info.biz ? fact('store', Tr`${info.biz} işletme`) : ''}${fact('hourglass', hm(info.playtime || 0))}</div></div></div>`;
-    } else hero = `<div class="mm-item mm-hero nav" data-id="new" style="--i:0"><div class="mm-ph">${ic('new')}</div><div class="mm-tx"><div class="mm-n">${Tr('Yeni Hayat')}</div><div class="mm-s">${Tr('Bir karakter yarat ve 18 yaşında başla')}</div></div></div>`;
-    $('#mm-items').innerHTML = hero + items.map(([id, n, s], i) => `<div class="mm-item nav" data-id="${id}" style="--i:${i + 1}">${ic(id)}<div class="mm-tx"><div class="mm-n">${n}</div>${s ? `<div class="mm-s">${s}</div>` : ''}</div></div>`).join('')
-      + `<div class="mm-minis" style="--i:${items.length + 1}">${minis.map(([id, n]) => `<div class="mm-item mini nav" data-id="${id}">${ic(id)}<div class="mm-tx"><div class="mm-n">${n}</div></div></div>`).join('')}</div>`;
+    $('#mm-items').innerHTML = items.map(([id, n, s], i) => `<div class="mm-item mm-board nav ${i ? '' : 'mm-hero'} ${id === 'online' ? 'locked' : i % 2 ? '' : 'arrow'}" data-id="${id}" ${id === 'online' ? 'aria-disabled="true"' : ''} style="--i:${i}"><span class="mm-n">${n}</span>${s ? `<span class="mm-s">${s}</span>` : ''}</div>`).join('')
+      + `<div class="mm-minis mm-board" style="--i:${items.length}">${minis.map(([id, n]) => `<div class="mm-item mini nav" data-id="${id}"><span class="mm-n">${n}</span></div>`).join('')}</div>`;
     this.mmFoot();
     const m = this.makeModal(mm, { keepEl: true, transparent: true, onBack: () => {} });
     $$('.mm-item', mm).forEach(n => {
       n.onmouseenter = () => m.setFocus(n, true);
       n.onclick = () => {
         Audio_.unlock();
-        Audio_.ui('ok');
         const id = n.dataset.id;
+        // Online henüz yok: yazısı yarım oyulmuş, tahta yalnız sarsılır
+        if (id === 'online') { Audio_.tok(); n.classList.remove('rattle'); void n.offsetWidth; n.classList.add('rattle'); return; }
+        Audio_.ui('ok');
         if (id === 'cont') { this.pop(m); mm.classList.add('hidden'); this.loadSave(); }
         else if (id === 'load' || id === 'file') this.openSlots('load');
         else if (id === 'new') { if (info) this.openSlots('new'); else { this.pop(m); this.showCreate(1); } }
@@ -4353,7 +4344,7 @@ const UI = {
     m.focusFirst();
     this.updatePauseState();
     Audio_.playMusic('menu');
-    this.menuBg(0);
+    this.scene.open();
     clearTimeout(this._warmT); this._warmT = setTimeout(() => { if (G.state !== 'menu') return; FixedWorld.warm(); this._warmT = setTimeout(() => this.prepWorld(), 1200); }, 1500);   // harita dosyası menüde iner
   },
   /* Kayıt yuvaları. mode: 'load' (yükle) ya da 'new' (yeni hayat için yuva seç) */
@@ -4413,207 +4404,10 @@ const UI = {
     this.push(m);
     return m;
   },
-  showCreate(slot) {
-    const look = randomLook(chance(0.5) ? 'm' : 'f', null, true);
-    // şapka Kıyafet adımında seçilir: saç ve yüz seçilirken görünsün diye karakter şapkasız başlar
-    look.coatLen = 0; look.hat = 'none';
-    const rndName = (sex) => pick(NAMES[sex]) + ' ' + pick(NAMES.last);
-    // tek hikâye: herkes Harlow'daki çiftlikte büyüdü (js/story_film.js, açılış)
-    const BG = BACKGROUNDS.find(b => b.id === 'farm');
-    const prof = { name: rndName(look.sex), look, bg: BG.id, difficulty: 'story', pace: 'normal', story: true, slot: slot || G.freeSlot() || 1 };
-    // oyuncu kendi ismini yazdıysa cinsiyet değişince ya da Rastgele'de korunur
-    let customName = false, started = false;
-    const el = el_('div', 'modal create');
-    const TABS = [Tr('Kimlik'), Tr('Görünüm'), Tr('Kıyafet'), Tr('Yolculuk')];
-    // her bölüme en az bir kez bakılmadan hayata başlanamaz
-    const seen = new Set([0]);
-    const allSeen = () => seen.size === TABS.length;
-    /* cam: küçük portrelerden seçilir (x, y, genişlik: 200x240'lık portreden kesilen yer) · sw: renk · öbürleri: seçenekler yan yana */
-    const rows = [
-      { t: 0, k: 'sex', n: Tr('Cinsiyet'), opts: ['m', 'f'], lab: v => (v === 'm' ? Tr('Erkek') : Tr('Kadın')) },
-      { t: 0, k: 'skin', n: Tr('Ten Rengi'), opts: LOOKS.skin, sw: 1 },
-      { t: 0, k: 'eyes', n: Tr('Göz Rengi'), opts: LOOKS.eyes, sw: 1 },
-      { t: 1, k: 'hair', n: Tr('Saç Rengi'), opts: LOOKS.hair, sw: 1 },
-      { t: 1, k: 'hairStyle', n: Tr('Saç'), opts: LOOKS.hairStyle.map((_, i) => i), lab: v => hairStyleN(look, v), cam: [36, 34, 128] },
-      { t: 1, k: 'beard', n: Tr('Sakal'), opts: LOOKS.beard.map((_, i) => i), lab: v => LOOKS.beard[v], male: 1, cam: [52, 72, 96] },
-      // bone yalnızca kadınlarda; seçenek listesi cinsiyete göre
-      { t: 2, k: 'hat', n: Tr('Şapka'), get opts() { return look.sex === 'f' ? LOOKS.hat : LOOKS.hat.filter(h => !LOOKS.hatF.includes(h)); }, lab: v => LOOKS.hatN[v], cam: [18, 4, 164] },
-      { t: 2, k: 'hatCol', n: Tr('Şapka Rengi'), opts: LOOKS.hatCol, sw: 1 },
-      { t: 2, k: 'coat', n: Tr('Ceket'), opts: LOOKS.coat, sw: 1 },
-      { t: 2, k: 'shirt', n: Tr('Gömlek'), opts: LOOKS.shirt, sw: 1 },
-      { t: 3, k: 'difficulty', n: Tr('Zorluk'), opts: DIFFICULTIES.map(b => b.id), lab: v => DIFFICULTIES.find(b => b.id === v).n, d: v => DIFFICULTIES.find(b => b.id === v).d, prof: 1 },
-      { t: 3, k: 'pace', n: Tr('Yaşlanma'), opts: LIFE_PACES.map(b => b.id), lab: v => LIFE_PACES.find(b => b.id === v).n, d: v => LIFE_PACES.find(b => b.id === v).d, prof: 1 },
-      { t: 3, k: 'story', n: Tr('Hikâye'), opts: [true, false], lab: v => (v ? Tr('Açık') : Tr('Kapalı')), prof: 1 },
-    ];
-    let tab = 0;
-    const get = r => (r.prof ? prof[r.k] : look[r.k]);
-    const rowHtml = (r, i) => {
-      const v = get(r), open = `<div class="cr-row nav opt ${r.sw ? 'sw' : r.cam ? 'cam' : 'ring'}" data-i="${i}" data-lr>`, l = `<span class="cr-l">${r.n}</span>`;
-      if (r.cam) return `${open}<span class="cr-cl">${l}<span class="v">${r.lab(v)}</span></span><span class="cr-cams">${r.opts.map((o, j) => `<i class="cr-cam ${o === v ? 'on' : ''}" data-j="${j}" title="${r.lab(o)}"></i>`).join('')}</span></div>`;
-      if (r.sw) return `${open}${l}<span class="cr-chips">${r.opts.map((o, j) => `<i class="chip ${o === v ? 'on' : ''}" data-j="${j}" style="background:${o}"></i>`).join('')}</span></div>`;
-      return `${open}${l}<span class="cr-ch">${r.opts.map((o, j) => `<i class="${o === v ? 'v on' : ''}" data-j="${j}">${r.lab(o)}</i>`).join('')}</span>${r.d ? `<em class="cr-d ${v === 'hard' ? 'red' : ''}">${r.d(v)}</em>` : ''}</div>`;
-    };
-    const rowsHtml = () => {
-      let h = '';
-      if (tab === 0) h += `<div class="cr-row nav" id="cr-name-row"><span class="cr-l">${Tr`İsim`}</span><span class="cr-name-w"><input id="cr-name" maxlength="28" autocomplete="off" spellcheck="false" value="${escapeHtml(prof.name)}"><span class="cr-rand" id="cr-rn" title="${Tr('Rastgele isim')}">${Icons.glyph('dice', '#c9a45c')}</span></span></div>`;
-      rows.forEach((r, i) => { if (r.t === tab && !(r.male && look.sex !== 'm')) h += rowHtml(r, i); });
-      if (tab === 0) {
-        const fix = (k, v) => `<div class="cr-row cr-fix"><span class="cr-l">${k}</span><span class="v">${v}</span></div>`;
-        h += fix(Tr`Doğum Yılı`, START_YEAR - 18) + fix(Tr`Veriliş`, Tr`${TOWNS.find(t => t.id === BG.town).n}, 18 Nisan ${START_YEAR}`);
-      }
-      return h;
-    };
-    const last = TABS.length - 1;
-    const html = () => `
-      <div class="cr-head">
-        <div class="cr-title"><div class="p-title">${Tr`Yeni Bir Hayat`}</div><div class="cr-sub">${Tr`Amerika, ${START_YEAR}`}</div></div>
-        <div class="cr-tabs">${Input.glyph('tabL')}${TABS.map((n, i) => `<span class="cr-tab ${i === tab ? 'on' : ''} ${seen.has(i) ? 'seen' : 'new'}" data-t="${i}">${n}</span>`).join('')}${Input.glyph('tabR')}</div>
-      </div>
-      <div class="cr-stage">
-        <div class="cd-band">${Tr`Seyahat Belgesi`}<small>${Tr`Batı Toprakları`}</small></div>
-        <div class="cd-row"><div class="cr-frame"><canvas id="cr-portrait" width="400" height="480"></canvas></div>
-        <div class="cr-under"><div class="cr-plate"><div class="cr-pk">${Tr`Hamil`}</div><div class="cr-pn" id="cr-pn"></div><div class="cr-ps" id="cr-ps"></div></div></div></div>
-      </div>
-      <div class="cr-left"><div class="cr-list">${rowsHtml()}</div></div>
-      <div class="cr-right" id="cr-desc"></div>
-      <div class="cr-foot"><div class="cr-keys">${Tr`${Input.glyph('up')}${Input.glyph('down')} Seç &nbsp; ◀ ▶ Değiştir`}</div>
-        <div class="cr-btns">${tab < last ? `<div class="p-item nav" id="cr-rand">${Tr`${Icons.glyph('dice', '#e8dcc6')} Rastgele`}</div>` : ''}<div class="p-item nav" id="cr-prev">${Tr`Geri`} ${Input.glyph('back')}</div><div class="p-item nav pref ${tab === last && allSeen() ? 'go' : 'next'}" id="cr-go">${tab < last ? Tr`İleri` : !allSeen() ? TABS[TABS.findIndex((t, i) => !seen.has(i))] : Tr`Hayata Başla`} ${Input.glyph('confirm')}</div></div></div>`;
-    /* Küçük portreler: her seçeneğin tuvali bir kez yapılır, görünüş değişince karede birkaçı yenilenir (yenisi çizilene dek eskisi durur) */
-    const cams = new Map(); let camQ = [], camOn = false;
-    const camStep = () => {
-      const t0 = performance.now();
-      while (camQ.length && performance.now() - t0 < 6) {
-        const { c, r, v, key } = camQ.shift(), [x, y, w] = r.cam, g = c.cv.getContext('2d'), k = c.cv.width / w;
-        g.setTransform(k, 0, 0, k, -x * k, -y * k);
-        PortraitArt.draw(g, 200, 240, Object.assign({}, look, r.k === 'hat' ? {} : { hat: 'none' }, { [r.k]: v }), 18);
-        c.key = key;   // çizilince işaretlenir: sırası gelmeden ekran yenilenirse yeniden sıraya girer
-      }
-      camOn = camQ.length > 0 && el.isConnected; if (camOn) requestAnimationFrame(camStep);
-    };
-    const drawCams = () => {
-      camQ = [];
-      $$('.opt.cam', el).forEach(n => {
-        const r = rows[+n.dataset.i], opts = r.opts;
-        $$('.cr-cam', n).forEach(b => {
-          const v = opts[+b.dataset.j], id = r.k + v; let c = cams.get(id);
-          if (!c) { const cv = document.createElement('canvas'); cv.width = 96; cv.height = 116; cams.set(id, c = { cv, key: '' }); }
-          const key = [look.sex, look.skin, look.eyes, look.hair, look.coat, look.shirt, r.k === 'hairStyle' || look.hairStyle, r.k === 'beard' || look.beard, r.k !== 'hat' || look.hatCol].join();
-          b.appendChild(c.cv); if (c.key !== key) camQ.push({ c, r, v, key });
-        });
-      });
-      if (camQ.length && !camOn) { camOn = true; requestAnimationFrame(camStep); }
-    };
-    let m, ptQ = false, stamped = false;
-    // portre bir sonraki karede çizilir: ok tuşu basılı tutulunca art arda değişiklikler tek çizimde birleşir
-    const drawPortrait = () => {
-      if (ptQ) return; ptQ = true;
-      requestAnimationFrame(() => { ptQ = false; const c = $('#cr-portrait', el); if (c) Spr.portrait(c.getContext('2d'), 400, 480, look, 18); });
-    };
-    const fitName = () => {
-      // isim kutusu da uzun isimde küçülür: yazılan isim kutuda kaymadan bütünüyle görünür
-      const inp = $('#cr-name', el);
-      if (inp) for (let s = 25; s >= 13; s -= 1) { inp.style.fontSize = `calc(var(--u) * ${s})`; if (inp.scrollWidth <= inp.clientWidth + 1) break; }
-      const pn = $('#cr-pn', el), box = $('.cr-under', el); if (!pn || !box) return;
-      // önce kelimeler bölünmeden sığdırılır; en küçük boyda da sığmayan tek uzun kelime harf aralarından kırılır
-      pn.style.overflowWrap = 'normal';
-      for (let s = 46; s >= 18; s -= 2) {
-        pn.style.fontSize = `calc(var(--u) * ${s})`;
-        if (box.scrollHeight <= box.clientHeight + 1 && pn.scrollWidth <= pn.clientWidth + 1) return;
-      }
-      pn.style.overflowWrap = 'anywhere';
-    };
-    const refresh = () => {
-      drawPortrait();
-      const town = TOWNS.find(t => t.id === BG.town);
-      $('#cr-pn', el).textContent = prof.name || '—';
-      $('#cr-ps', el).textContent = Tr`${look.sex === 'm' ? Tr('Erkek') : Tr('Kadın')}, 18 yaşında`;
-      fitName(); drawCams();
-      const sk = Object.keys(BG.skills).map(k => `<span class="cr-tag">${SKILLS[k].n} +${BG.skills[k]}</span>`).join(', ');
-      const items = Object.keys(G.startKit(BG)).map(id => `<span class="cr-it" title="${ITEMS[id].n}">${Icons.item(id)}</span>`).join('') + BG.weapons.filter(w => w !== 'knife').map(w => `<span class="cr-it wpn" title="${WEAPONS[w].n}">${Icons.weapon(w, 'ic wpn')}</span>`).join('');
-      // arka yüz: kişinin kendisi hakkında bildiği (açılış filmiyle aynı), üstündekiler ve damgalar; "Geçerlidir" bütün bölümler doldurulunca basılır
-      const F = (k, v, cls = '') => `<div class="bk-f ${cls}"><span>${k}</span><b>${v}</b></div>`;
-      const ok = allSeen(), fresh = ok && !stamped; stamped = ok;
-      $('#cr-desc', el).innerHTML = `
-        <div class="bk-band">${Tr`Tasdik`}</div>
-        <div class="cr-facts">${F(Tr`Ana, Baba`, Tr('Bilinmiyor'), 'full')}${F(Tr`İkamet`, Tr`${town.n}, bir çiftlik`, 'full')}
-          ${F(Tr`Beceriler`, sk, 'full')}${F(Tr`At`, HORSE_BREEDS[BG.horse].n)}${F(Tr`Cüzdan`, fmtMoney(BG.money))}</div>
-        <p class="bk-d"><span>${Tr('Dört yaşındayken bir atlı getirdi. Adını söyledi, nereden geldiğini söylemedi.')}</span></p><div class="cr-items">${items}</div>
-        <div class="bk-st"><div class="bk-stamp2 ${ok ? fresh ? 'press' : '' : 'wait'}">${Tr`Geçerlidir`}</div><div class="bk-stamp">${town.n}<b>★</b>${Tr`18 Nis ${START_YEAR}`}</div></div>`;
-    };
-    const setTab = (t, focusRows) => { tab = (t + TABS.length) % TABS.length; seen.add(tab); build(); if (focusRows) { const f = $('.cr-list .nav', el); if (f) m.setFocus(f, true); } else m.setFocus($('#cr-go', el), true); Audio_.ui('move'); };
-    const build = () => {
-      // isim kutusu odaktayken sayfa yeniden çizilirse blur gelmez: yazı modu açık kalmasın
-      Input.textFocus = false;
-      el.dataset.tab = tab;   // telefonda Yolculuk adımında solda portrenin yerine belgenin arka yüzü (css: .create[data-tab])
-      el.innerHTML = html();
-      const nameIn = $('#cr-name', el);
-      if (nameIn) {
-        nameIn.onfocus = () => (Input.textFocus = true);
-        nameIn.onblur = () => (Input.textFocus = false);
-        nameIn.oninput = () => { prof.name = nameIn.value; $('#cr-pn', el).textContent = prof.name || '—'; fitName(); };
-        nameIn.onkeydown = (e) => { if (e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); nameIn.blur(); } };
-        $('#cr-name-row', el).onclick = () => nameIn.focus();
-        nameIn.addEventListener('input', () => { customName = !!nameIn.value.trim(); });
-        const rn = () => { prof.name = rndName(look.sex); customName = false; nameIn.value = prof.name; refresh(); };
-        $('#cr-rn', el).onclick = (e) => { e.stopPropagation(); rn(); };
-        $('#cr-name-row', el)._lr = rn;
-        $('#cr-name-row', el).dataset.lr = '';
-      }
-      $$('.cr-tab', el).forEach(n => (n.onclick = () => setTab(+n.dataset.t, true)));
-      $$('.opt', el).forEach(n => {
-        const r = rows[+n.dataset.i];
-        const setV = (v) => {
-          if (r.prof) prof[r.k] = v; else look[r.k] = v;
-          if (r.k === 'sex') { if (v === 'f') look.beard = 0; else if (LOOKS.hatF.includes(look.hat)) look.hat = 'none'; if (!customName) prof.name = rndName(v); }
-          const i = +n.dataset.i; build(); const back = $(`.opt[data-i="${i}"]`, el); if (back) m.setFocus(back, true);
-        };
-        n._lr = (d) => { const i = r.opts.indexOf(get(r)); setV(r.opts[(i + d + r.opts.length) % r.opts.length]); };
-        n.onclick = (e) => { const j = e.target.closest('[data-j]'); if (j) { setV(r.opts[+j.dataset.j]); return; } n._lr(1); };
-        n.onmouseenter = () => m && m.setFocus(n, true);
-      });
-      const rnd = $('#cr-rand', el); if (rnd) rnd.onclick = () => {
-        const nl = randomLook(look.sex, null, true);
-        // Kıyafet adımından önce Rastgele şapka takmaz: seçili şapka (başta şapkasız) kalır
-        if (tab < 2) { nl.hat = look.hat; nl.hatCol = look.hatCol; }
-        Object.assign(look, nl, { coatLen: 0 }); if (!customName) prof.name = rndName(look.sex); build(); m.setFocus($('#cr-rand', el), true);
-      };
-      $('#cr-prev', el).onclick = () => m.onBack();
-      $('#cr-go', el).onclick = () => {
-        if (started || !m.alive) return;   // çift tıklama yeni hayatı iki kez başlatmasın
-        if (tab < TABS.length - 1) { setTab(tab + 1); return; }
-        // bakılmamış bölüm varsa oraya götür
-        const miss = TABS.findIndex((t, i) => !seen.has(i));
-        if (miss >= 0) { setTab(miss); return; }
-        // < > & " isimde olmasın (isim birçok yerde metin içine yazılır)
-        prof.name = (prof.name || '').replace(/[<>&"]/g, '').replace(/\s+/g, ' ').trim() || rndName(look.sex);
-        look.beardLen = 0.4;
-        Input.textFocus = false;
-        started = true;
-        this.pop(m);
-        G.newGame({ name: prof.name, look, bg: prof.bg, difficulty: prof.difficulty, pace: prof.pace, story: prof.story, slot: prof.slot }, true)
-          .catch(e => {
-            this.showLoading(false); this.showMainMenu();
-            if (!e.mapError) console.error(e);
-            this.info(Tr('Oyun açılamadı'), '<p>' + escapeHtml(e.mapError ? e.message : Tr('Başlangıç hatası.')) + '</p>');
-          });
-      };
-      refresh();
-    };
-    m = this.makeModal(el, { onBack: () => { if (tab > 0) { setTab(tab - 1); return; } this.pop(m); this.showMainMenu(); }, onTab: (d) => setTab(tab + d, true) });
-    build();
-    // pencere boyu değişince ya da yazı tipleri yüklenince imza yeniden sığdırılır
-    m.update = () => { const w = innerWidth + 'x' + innerHeight + (document.fonts ? document.fonts.status : ''); if (w !== m.crSize) { m.crSize = w; fitName(); } };
-    this.push(m); setTimeout(() => this.prepWorld(true), 700);
-    const go = $('#cr-go', el); m.setFocus(go, true);
-    // klavyeyle oynayan doğrudan ismini yazabilsin (Enter yazmayı bitirir, ikinci Enter ileri götürür);
-    // Steam Deck'te kendiliğinden odaklanmaz: ekran klavyesi yalnızca isim satırı seçilince açılır
-    // kolda, Steam Deck'te ve dokunmatikte ad kutusu kendiliğinden seçilmez (ekran klavyesi açılıp karakteri örtmesin)
-    if (Input.device !== 'pad' && Input.device !== 'touch' && !Platform.deck) { const ni = $('#cr-name', el); if (ni) { ni.focus(); ni.select(); } }
-  },
 
-  // Intro ayrı oynar. Kamp sadece ana menü görünürken oyun saatiyle ilerler.
+  // sahne yalnız ana menü görünürken ilerler
   menuBg(dt) {
-    if (!document.hidden && !$('#mainmenu').classList.contains('hidden')) this.camp.update(dt);
+    if (!document.hidden && this.scene.shown) this.scene.update(dt);
   },
 };
 

@@ -13,21 +13,20 @@ module.exports = {
     const settled = () => p.waitForFunction(() => document.getElementById('mm-wiki').getAnimations().every(a => a.playState === 'finished'), null, { timeout: 5000 }).catch(() => {});
     const hit = (a, b) => a && b && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
 
-    await t.step('düğme sağ üst köşede, logo (SVG amblem ve WIKI kurdelesi), menüyle çakışmıyor', async () => {
+    await t.step('tahta sağ üst köşede ipe asılı, menüyle ve başlıkla çakışmıyor', async () => {
       await settled();
       const w = await rect('#mm-wiki');
       t.ok(w && w.r <= w.w && w.l > w.w * 0.75 && w.t < w.h * 0.2, 'sağ üst köşede', w);
       t.ok(w.r - w.l >= 60, 'okunur büyüklükte', w);
-      const r = await p.evaluate(() => { const e = document.getElementById('mm-wiki'); return { svg: !!e.querySelector('svg circle') && !!e.querySelector('svg path'), text: e.querySelector('svg text').textContent, label: e.getAttribute('aria-label'), nav: e.classList.contains('nav') }; });
-      t.ok(r.svg, 'SVG amblem');
-      t.eq(r.text, 'WIKI', 'kurdele yazısı');
+      const r = await p.evaluate(() => { const e = document.getElementById('mm-wiki'); return { rope: e.querySelectorAll('.mm-rope').length, text: e.querySelector('.mm-wb b').textContent, label: e.getAttribute('aria-label'), nav: e.classList.contains('nav') }; });
+      t.eq([r.rope, r.text], [2, 'Wiki'], 'ipler ve yazı');
       t.eq(r.label, 'Oyun Rehberi (Wiki)', 'erişilebilir ad');
       t.ok(r.nav, 'menüde yön tuşlarıyla seçilebilir');
-      const items = await rect('#mm-items'), title = await rect('.mm-title h1', true);
+      const items = await rect('#mm-items'), title = await rect('#mm-logo canvas');
       t.ok(!hit(w, items) && !hit(w, title), 'menü öğelerine ve başlığa değmez', { w, items, title });
       // kayıt varken son hayatın plakasıyla da çakışmaz (sahte kayıt bilgisi yalnız ölçüm için)
       const card = await p.evaluate(() => { const si = G.saveInfo; G.saveInfo = () => ({ name: 'Deneme', age: 30, money: 100, bg: 'farm', place: '', year: 1891, playtime: 60 }); UI.showMainMenu(); const b = document.querySelector('.mm-hero').getBoundingClientRect(); G.saveInfo = si; UI.showMainMenu(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; });
-      t.ok(!hit(await rect('#mm-wiki'), card), 'son hayatın plakasına değmez', card);
+      t.ok(!hit(await rect('#mm-wiki'), card), 'Devam Et tahtasına değmez', card);
     });
 
     await t.step('tıklanınca rehber oyunun diliyle açılır, düğme açıldığını söyler', async () => {

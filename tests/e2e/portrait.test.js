@@ -41,26 +41,15 @@ module.exports = {
     await t.step('karakter ekranı: kadın saç adları, bone yalnızca kadında, cinsiyet değişince bone düşer', async () => {
       await t.sleep(300); await p.keyboard.press('Enter'); await t.sleep(500);
       const r = await p.evaluate(() => {
-        const rowsAt = (tab) => { document.querySelectorAll('.cr-tab')[tab].click(); return [...document.querySelectorAll('.cr-row.opt')]; };
-        const find = (tab, re) => rowsAt(tab).find(n => re.test(n.querySelector('.cr-l').textContent));
-        const setSex = (sx) => { for (let i = 0; i < 2 && !(sx === 'f' ? /Kadın/ : /Erkek/).test(find(0, /Cinsiyet/).querySelector('.on').textContent); i++) find(0, /Cinsiyet/)._lr(1); };
-        const cycle = (tab, re, n) => { const seen = []; for (let i = 0; i < n; i++) { const row = find(tab, re); seen.push(row.querySelector('.v').textContent.trim()); row._lr(1); } return seen; };
-        setSex('f');
-        const fHair = cycle(1, /^Saç$/, LOOKS.hairStyle.length), fHats = cycle(2, /^Şapka$/, LOOKS.hat.length);
-        // bone seçiliyken erkeğe geç
-        for (let k = 0; k < 12 && !/Bone/.test(find(2, /^Şapka$/).textContent); k++) find(2, /^Şapka$/)._lr(1);
-        setSex('m');
-        const afterHat = find(2, /^Şapka$/).querySelector('.v').textContent.trim();
-        const mHair = cycle(1, /^Saç$/, LOOKS.hairStyle.length), mHats = cycle(2, /^Şapka$/, LOOKS.hat.length), mBeard = cycle(1, /Sakal/, LOOKS.beard.length);
-        return { fHair, fHats, mHair, mHats, mBeard, afterHat };
+        const tab = (i) => document.querySelectorAll('.cr-tab')[i].click(), sex = (j) => { tab(0); document.querySelectorAll('.opt[data-i="0"] i')[j].click(); }, titles = (re) => { tab(0); const row = [...document.querySelectorAll('.opt.cam')].find(n => re.test(n.querySelector('.cr-l').textContent)); return [...row.querySelectorAll('.cr-cam')].map(n => n.title); }, hats = () => { tab(1); return [...document.querySelectorAll('.ct-shelf.hat .ct-it')].map(n => n.title); };
+        sex(1); const fHair = titles(/^Saç$/), fHats = hats(); document.querySelector('.ct-it[data-id="hat_bonnet"]').click(); const worn = document.querySelector('.ct-shelf.hat .ct-it.on').title; sex(0); const mHats = hats(), after = document.querySelectorAll('.ct-shelf.hat .ct-it.on').length;
+        return { fHair, fHats, worn, after, mHair: titles(/^Saç$/), mHats, mBeard: titles(/Sakal/) };
       });
-      t.ok(r.fHair.includes('Topuz') && r.fHair.includes('İki Örgü') && !r.fHair.includes('Kazınmış'), 'kadın saç adları', r.fHair);
-      t.eq(new Set(r.fHair).size, 10, 'kadında 10 saç stili');
+      t.ok(r.fHair.includes('Topuz') && r.fHair.includes('İki Örgü') && !r.fHair.includes('Kazınmış') && new Set(r.fHair).size === 10, 'kadın saç adları', r.fHair);
       t.ok(r.mHair.includes('Kazınmış') && r.mHair.includes('Açık Alın') && new Set(r.mHair).size === 10, 'erkekte 10 saç stili', r.mHair);
       t.eq(new Set(r.mBeard).size, 9, 'erkekte 9 sakal seçeneği');
-      t.ok(r.fHats.includes('Bone') && new Set(r.fHats).size === 10, 'kadında bone dahil 10 şapka seçeneği', r.fHats);
-      t.ok(!r.mHats.includes('Bone') && new Set(r.mHats).size === 9, 'erkekte bone yok', r.mHats);
-      t.ok(r.afterHat !== 'Bone', 'erkeğe geçince bone düşer', r.afterHat);
+      t.ok(r.fHats.some(n => /Bone/.test(n)) && !r.mHats.some(n => /Bone/.test(n)) && r.fHats.length > r.mHats.length, 'bone yalnız kadında', r);
+      t.ok(/Bone/.test(r.worn) && r.after === 0, 'erkeğe geçince bone düşer', r);
     });
 
     await t.step('yeni şapkayla başlayan oyuncunun envanterinde şapkası olur; kuşbakışı ve 3D çizim hatasız', async () => {
@@ -94,10 +83,7 @@ module.exports = {
       const q = await t.page({ init: errInit });
       await t.sleep(300); await q.keyboard.press('Enter'); await t.sleep(400);
       await q.evaluate(() => {
-        const find = (tab, re) => { document.querySelectorAll('.cr-tab')[tab].click(); return [...document.querySelectorAll('.cr-row.opt')].find(n => re.test(n.querySelector('.cr-l').textContent)); };
-        for (let i = 0; i < 2 && !/Kadın/.test(find(0, /Cinsiyet/).querySelector('.on').textContent); i++) find(0, /Cinsiyet/)._lr(1);
-        for (let k = 0; k < 12 && !/Bone/.test(find(2, /^Şapka$/).textContent); k++) find(2, /^Şapka$/)._lr(1);
-        document.querySelectorAll('.cr-tab')[0].click();
+        const tab = (i) => document.querySelectorAll('.cr-tab')[i].click(); document.querySelectorAll('.opt[data-i="0"] i')[1].click(); tab(1); document.querySelector('.ct-it[data-id="hat_bonnet"]').click(); tab(0);
         for (let k = 0; k < 8 && document.querySelector('#cr-go'); k++) document.querySelector('#cr-go').click();
       });
       await q.waitForFunction(() => G.state === 'play', null, { timeout: 150000 });

@@ -22,11 +22,11 @@ module.exports = {
 
     await t.step('menü: kayıt yokken de dosyadan almaya gidilir; menü ve karakter ekranı çentiğin altında kalmaz', async () => {
       await p.evaluate(() => Promise.all(document.querySelector('#mm-items').getAnimations({ subtree: true }).filter(a => a.effect.getComputedTiming().endTime < 1e5).map(a => a.finished.catch(() => 0))));
-      t.eq(await under(['.mm-item', '.mm-title h1', '#mm-wiki', '.mm-ver']), [], 'ana menü');
+      t.eq(await under(['.mm-item', '#mm-logo canvas', '#mm-wiki', '.mm-ver']), [], 'ana menü');
       await tap('.mm-item[data-id="file"]');
       t.ok(await p.evaluate(() => UI.top().el.classList.contains('slots') && /Dosyadan Al/.test(UI.top().el.textContent)), 'yuva ekranı, Dosyadan Al');
       await p.evaluate(() => { UI.pop(); UI.closeAll(); UI.showCreate(1); }); await t.sleep(300);
-      t.eq(await under(['.cr-tab', '.cr-stage', '.cr-left', '.create button']), [], 'karakter ekranı');
+      t.eq(await under(['.cr-tab', '.ct-title', '.cr-list', '.ct-slip', '.ct-foot .p-item']), [], 'karakter ekranı');
     });
 
     await p.evaluate(() => { UI.closeAll(); UI.showMainMenu(); }); await frames(3);
@@ -43,6 +43,8 @@ module.exports = {
       await p.evaluate(() => { UI.closeAll(); UI.openMap(); }); await t.sleep(300);
       t.eq(await under(['#map-legend', '#map-me', '#map-hint', '#map-pins']), [], 'harita');
       t.eq(await p.evaluate(() => UI.safe()), { t: 0, r: 59, b: 21, l: 59 }, 'tuvaldeki süsler için pay');
+      await p.evaluate(() => { UI.closeAll(); UI.gainItem('apple', 2); UI.gainMoney(4.5); UI.feed('Uzun bir deneme bildirimi'); }); await t.sleep(450);
+      t.eq(await under(['.fg', '.fg-i', '.fg-t', '.feed-item', '#hud-xinfo']), [], 'soldaki eşya bildirimleri'); t.ok(await p.evaluate(() => document.querySelectorAll('#feed .fg').length >= 2), 'bildirimler ekranda');
       await p.evaluate(() => UI.closeAll()); await frames(3);
     });
 

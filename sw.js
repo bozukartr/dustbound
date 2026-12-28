@@ -19,7 +19,7 @@
 const PRE = 'fe-core-', NOTE = 'fe-note', SES = 'fe-ses-';
 const ROOT = new URL('./', self.location).href;
 const isSes = (p) => /^audio\/.+\.(ogg|mp3|json)$/.test(p);
-const isCore = (p) => p === '' || p === 'index.html' || /^(js|lang|css|fonts|web)\//.test(p) || /^img\/icons\/[^/]+$/.test(p);   // görsel tabakaları haritalarıyla (js/iconart.js) aynı yayından gelmeli; tek tek büyük resimler takıma girmez
+const isCore = (p) => p === '' || p === 'index.html' || /^(js|lang|css|fonts|web)\//.test(p) || /^img\/(icons|menu)\/[^/]+$/.test(p);   // görsel tabakaları haritalarıyla (js/iconart.js) aynı yayından gelmeli; tek tek büyük resimler takıma girmez
 
 /* ---------------- küçük not defteri (önbellekte durur: çalışan uykuya geçince bellek silinir) ---------------- */
 const get = async (k) => { const r = await (await caches.open(NOTE)).match(ROOT + '__' + k); return r ? r.json() : null; };
