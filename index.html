@@ -297,11 +297,13 @@
     <!-- Ana menü: oyunun dünyasından elle çizilmiş resim, önünde son oynanan kişi ve atı; düğmeler yol tabelasının tahtaları (js/menu-scene.js) -->
     <div id="mainmenu" class="screen hidden">
       <div id="mm-scene" aria-hidden="true">
-        <img class="mm-gok" src="img/menu/gok.webp" alt="" draggable="false">
-        <img class="mm-bulut" src="img/menu/bulut.webp" alt="" draggable="false">
-        <img class="mm-ova" src="img/menu/ova.webp" alt="" draggable="false">
-        <img class="mm-sirt" src="img/menu/sirt.webp" alt="" draggable="false">
-        <canvas id="mm-who"></canvas>
+        <div class="mm-gok"><img data-src="img/menu/gok-safak.webp" data-d="safak" alt="" draggable="false"><img data-src="img/menu/gok-gunduz.webp" data-d="gunduz" alt="" draggable="false"><img data-src="img/menu/gok-aksam.webp" data-d="aksam" alt="" draggable="false"><img data-src="img/menu/gok-gece.webp" data-d="gece" alt="" draggable="false"></div>
+        <i class="mm-gunes"></i>
+        <i class="mm-ay"></i>
+        <div class="mm-bulut"><img data-src="img/menu/bulut-safak.webp" data-d="safak" alt="" draggable="false"><img data-src="img/menu/bulut-gunduz.webp" data-d="gunduz" alt="" draggable="false"><img data-src="img/menu/bulut-aksam.webp" data-d="aksam" alt="" draggable="false"><img data-src="img/menu/bulut-gece.webp" data-d="gece" alt="" draggable="false"></div>
+        <div class="mm-ova"><img data-src="img/menu/ova-safak.webp" data-d="safak" alt="" draggable="false"><img data-src="img/menu/ova-gunduz.webp" data-d="gunduz" alt="" draggable="false"><img data-src="img/menu/ova-aksam.webp" data-d="aksam" alt="" draggable="false"><img data-src="img/menu/ova-gece.webp" data-d="gece" alt="" draggable="false"></div>
+        <div class="mm-sirt"><img data-src="img/menu/sirt-safak.webp" data-d="safak" alt="" draggable="false"><img data-src="img/menu/sirt-gunduz.webp" data-d="gunduz" alt="" draggable="false"><img data-src="img/menu/sirt-aksam.webp" data-d="aksam" alt="" draggable="false"><img data-src="img/menu/sirt-gece.webp" data-d="gece" alt="" draggable="false"></div>
+        <canvas id="mm-fx"></canvas>
       </div>
       <h1 class="mm-title" id="mm-logo" aria-label="Frontier's End"></h1>
       <div class="mm-sign" id="mm-sign">
@@ -434,8 +436,11 @@
   <script src="js/brawl.js"></script>
   <script src="js/binoculars.js"></script>
   <script src="js/menu-scene.js"></script>
+  <script src="js/evrak.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/inkmodel.js"></script>
+  <script src="js/inklive.js"></script>
+  <script src="js/menu-life.js"></script>
   <script src="js/catalog.js"></script>
   <script src="js/invgrid.js"></script>
   <script src="js/imarks.js"></script>
@@ -452,6 +457,7 @@
   <script src="js/unlocks.js"></script>
   <script src="js/bizui.js"></script>
   <script src="js/mailui.js"></script>
+  <script src="js/bank.js"></script>
   <script src="js/gang.js"></script>
   <script src="js/found.js"></script>
   <script src="js/hotel.js"></script>
@@ -469,6 +475,7 @@
   <script src="js/tale.js"></script>
   <script src="js/tale_film.js"></script>
   <script src="js/restcine.js"></script>
+  <script src="js/horseshow.js"></script>
   <script src="js/jailcine.js"></script>
   <script src="js/tripcine.js"></script>
   <script src="js/fx.js"></script>

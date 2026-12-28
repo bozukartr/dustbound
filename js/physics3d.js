@@ -945,6 +945,7 @@ const Phys = (() => {
     /* o: { M gövdenin çerçevesi, at asılı avın tutulduğu nokta [x, y, z] ve ekseni, C çarpışan kapsüller (7'şerli), hold tutulan
        noktalar [tanecik a, b, pay, x, y, z, güç], side katlanan kişinin gövdesinin düştüğü yan [x, y, z, güç], floor yere değsin mi, calm dinlenme duruşuna dönme payı, live çırpınır } */
     step(dt, o) {
+      dt += this.lag || 0; if (dt < 0.0025 && this.M) { this.lag = dt; this.t = S.t; return; } this.lag = 0;   // çok kısa adım (ağır çekim, yüksek Hz) birikir: düzeltme hıza çevrilince beden savrulurdu
       const X = this.spec, N = X.n, p = this.p, v = this.v, q = this.q, R = X.rest, s = this.s, hang = o.at, pins = hang ? X.hang : X.pins, M1 = o.M, M0 = this.M || M1, C1 = o.C, C0 = this.C && this.C.length === C1.length ? this.C : C1;
       const n = Math.max(1, Math.min(8, Math.ceil(dt * 170))), h = dt / n, rv = this.rv, L = X.links, nl = L.length / 5;
       if (o.floor) for (let i = 0; i < N; i++) this.g[i] = floorAt(p[i * 3], p[i * 3 + 2]) + X.rad[i] * s; else if (this.g[0] > -1e8) this.g.fill(-1e9);
@@ -958,7 +959,7 @@ const Phys = (() => {
       }
       // taşıyanla birlikte katı gidiş (dönüşü de): her tanecik çerçevenin o noktadaki hızına doğru frenlenir (eklem sürtünmesi).
       // Uzuvlar kamçı gibi değil, ağır bir sarkaç gibi bir kez gidip gelir
-      const rf = this.rf || (this.rf = new Float64Array(N * 3)), wig = o.live && this.kn > 0 ? 2.5 : X.sk && X.sk.k === 'snake' ? 4 : 8;
+      const rf = this.rf || (this.rf = new Float64Array(N * 3)), wig = o.wig ? o.wig : o.live && this.kn > 0 ? 2.5 : X.sk && X.sk.k === 'snake' ? 4 : 8;
       for (let i = 0; i < N; i++) {
         const j = i * 3, x = p[j] - M0[12], y = p[j + 1] - M0[13], z = p[j + 2] - M0[14], s2 = M0[0] * M0[0] + M0[1] * M0[1] + M0[2] * M0[2] || 1;
         const a = (x * M0[0] + y * M0[1] + z * M0[2]) / s2, b = (x * M0[4] + y * M0[5] + z * M0[6]) / s2, c = (x * M0[8] + y * M0[9] + z * M0[10]) / s2;
@@ -966,7 +967,7 @@ const Phys = (() => {
       }
       // taşıyan duruyorsa beden de ağır ağır durulur (titremez)
       let mov = 0; for (let j = 0; j < N * 3; j++) mov = Math.max(mov, Math.abs(rf[j]), Math.abs(v[j]) * 0.27);
-      this.calmT = mov < 6 && !(this.kn > 0) && this.offT <= 0 ? (this.calmT || 0) + dt : 0;
+      this.calmT = mov < (o.wig ? 1.2 : 6) && !(this.kn > 0) && this.offT <= 0 ? (this.calmT || 0) + dt : 0;
       const jf = 1 - Math.exp(-(wig + 26 * cl((this.calmT - 0.35) / 0.5, 0, 1)) * h);
       for (let u = 1; u <= n; u++) {
         const f = u / n;
@@ -1144,6 +1145,9 @@ const Phys = (() => {
     }
     return L;
   }
+  /* ana menüdeki atın yükü (js/view3d.js saddleLoads): aynı bez bebek, oyunun dünyasına ve saatine bağlı değil. sk hayvanın
+     iskeleti (insanda null), s ölçek */
+  const loose = (sk, s) => new Limp(sk ? animalLimp(sk) : HUMAN_L, s);
   /* tutunma noktaları şimdiki yerinden M'dekine: aradaki fark offT söndükçe kapanır */
   Limp.prototype.shift = function (M, pins, far, at) {
     const R = this.spec.rest, p = this.p, o = this.off; let m = 0;
@@ -1264,7 +1268,7 @@ const Phys = (() => {
     }
     return n;
   }
-  const api = { S, rock, ride, rideY, spring, begin, draw, pack, keep, person, poseOf, riseMix, topple, chunk, debris, bit, dust, dirt, splash, rings, fireball, leaves, soil, hoof, wade, chips, shed, timberHit, cloth, Cloth, susp, onRoad, drop, mixBones, Rag, Body, Limp, limp, GRAV, ease, hide,
+  const api = { S, rock, ride, rideY, spring, begin, draw, pack, keep, person, poseOf, riseMix, topple, chunk, debris, bit, dust, dirt, splash, rings, fireball, leaves, soil, hoof, wade, chips, shed, timberHit, cloth, Cloth, susp, onRoad, drop, mixBones, Rag, Body, Limp, limp, loose, GRAV, ease, hide,
     get on() { return !!S.on && G.settings.gfx === 2; }, off() { S.on = false; } };
   return api;
 })();

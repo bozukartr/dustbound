@@ -34,6 +34,7 @@ const InfluenceSystems = {
   /* Varlıkların toplam değeri ($) */
   netWorth() {
     let v = Math.max(0, this.player.money) + Math.max(0, this.bank);
+    if (this.acct) { for (const q of this.acct.cds) v += q.v; if (this.acct.loan) v = Math.max(0, v - this.acct.loan.left); }
     for (const z of this.biz) if (!z.site) v += BIZ[z.type].p * this.bizTownMul(this.bizTown(z.town)) + (z.fin ? Math.max(0, z.fin.e) : 0);
     const T = this.tycoon;
     if (T) {

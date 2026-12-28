@@ -35,7 +35,7 @@ module.exports = {
       t.eq(r.depth, 2, 'dükkân bina menüsünün üstünde açılır'); t.ok(/trade/.test(r.cls), 'dükkân ekranı', r.cls);
       t.ok(r.rootX, 'bina menüsünde ✕ var'); t.eq(r.n, 1, 'yeniden çizimde tek düğme kalır');
       t.eq(r.rootBack, 'Kapat', 'ilk pencerenin düğmesi'); t.eq(r.back, 'Geri', 'üstüne açılan pencerenin düğmesi');
-      t.ok(r.dx > 4 && r.dx < 20 && r.dy > 4 && r.dy < 20 && r.w >= 26, 'düğme panelin sağ üst köşesinin üstünde', r);
+      t.ok(r.dx > -70 && r.dx < 20 && r.dy > -70 && r.dy < 20 && r.w >= 26, 'düğme sağ sayfanın sağ üst köşesinde', r);
       t.eq(r.title, 'Kapat', 'ipucu');
       await frames();   // yeni açılan pencere ilk iki karede girdiyi yok sayar (onu açan tuş tetiklemesin)
       await click(r.xy);
@@ -57,10 +57,10 @@ module.exports = {
       t.eq(r.ok, 'Satın Al', 'onay düğmesi seçili satırın eylemini yazar'); t.eq(r.btns, ['confirm', 'back'], 'alt düğmeler'); t.ok(r.key, 'düğmede tuş simgesi durur');
       await frames();
       await click(r.xy);
-      const a = await p.evaluate(() => ({ ammo: G.player.ammo.pistol, money: G.player.money, tab: XY('.p-foot .pf-hint [data-act="tabR"]'), head: XY('.p-tabs [data-act="tabL"]') }));
+      const a = await p.evaluate(() => ({ ammo: G.player.ammo.pistol, money: G.player.money, tab: XY('.p-tabs [data-act="tabR"]'), head: XY('.p-tabs [data-act="tabL"]') }));
       t.eq(a.ammo, r.box, 'onay düğmesi seçili satırı satın alır'); t.ok(a.money < r.m0, 'para düşer', a);
       await click(a.tab);
-      t.eq(await p.evaluate(() => UI.top().tab), 1, 'alttaki sekme tuşu sekmeyi değiştirir');
+      t.eq(await p.evaluate(() => UI.top().tab), 1, 'sekmelerin yanındaki tuş sekmeyi değiştirir');
       await click(a.head);
       t.eq(await p.evaluate(() => UI.top().tab), 0, 'üstteki sekme tuşu da tıklanır');
       await click(await p.evaluate(() => XY('.p-foot .pf-back')));
@@ -155,7 +155,7 @@ module.exports = {
     });
 
     /* ---------------- dükkân ---------------- */
-    await t.step('dükkân: sütun başlığı, sende ve fiyat sütunları, paran yetmeyince kırmızı fiyat, odaktaki satırda eylem etiketi', async () => {
+    await t.step('dükkân: sütun başlığı, sende ve fiyat sütunları, paran yetmeyince kırmızı fiyat, eylem düğmesi belgede', async () => {
       await p.mouse.move(4, 4);
       const r = await p.evaluate(() => {
         UI.closeAll(); const P = G.player; P.money = 1; P.inv = {}; P.addItem('bread', 2, true);
@@ -165,12 +165,12 @@ module.exports = {
         m.setFocus(row, true);
         const own = row.querySelector('.sh-own'), pr = row.querySelector('.sh-pr'), capR = cap.map(n => n.getBoundingClientRect());
         const side = el.querySelector('.p-side'), box = side.querySelector('.sd-box'), sr = side.getBoundingClientRect(), br = box.getBoundingClientRect();
-        const chip = getComputedStyle(row, '::after'), plain = getComputedStyle(dear, '::after');
+        const btn = el.querySelector('.pf-btn[data-act="confirm"]'), bq = btn.getBoundingClientRect(), eq = el.getBoundingClientRect();
         return {
           cap: cap.map(TXT), ownX: Math.abs(own.getBoundingClientRect().right - capR[1].right), prX: Math.abs(pr.getBoundingClientRect().right - capR[2].right),
           own: TXT(own), pr: TXT(pr), prNo: pr.classList.contains('no'), dearNo: dear.querySelector('.sh-pr').classList.contains('no'), dearDis: dear.classList.contains('dis'),
           dearRed: getComputedStyle(dear.querySelector('.sh-pr')).color, prCol: getComputedStyle(ROW(new RegExp('^' + ITEMS.beans.n + '$')).querySelector('.sh-pr')).color,
-          chip: chip.content, chipW: parseFloat(chip.width), plain: plain.content, ok: row.dataset.ok,
+          btn: TXT(btn.querySelector('span:last-child')), btnIn: bq.left > sr.left - 60 && bq.right < eq.right && bq.top > sr.bottom - 4 && bq.bottom < eq.bottom, ok: row.dataset.ok,
           pic: !!side.querySelector('.sd-pic svg, .sd-pic .ic'), name: TXT(side.querySelector('.ps-t')), tag: TXT(side.querySelector('.sd-tag')), eff: !!side.querySelector('.ps-e'),
           rows: [...box.querySelectorAll('.sd-row')].map(TXT), gap: sr.bottom - br.bottom, sideW: sr.width / el.getBoundingClientRect().width,
           price: ITEMS.bread.p * G.priceMul(true), cat: ITEM_CATS.find(c => c.id === ITEMS.bread.c).n, capN: P.cap('bread'),
@@ -180,10 +180,10 @@ module.exports = {
       t.ok(r.ownX < 3 && r.prX < 3, 'sayılar başlıklarının altında hizalı', r);
       t.eq(r.own, '2', 'sendeki sayı'); t.ok(!r.prNo, 'alabildiğin eşyanın fiyatı düz');
       t.ok(r.dearNo && !r.dearDis && r.dearRed !== r.prCol, 'paran yetmeyen eşyanın fiyatı kırmızı (satır kapalı değil)', r);
-      t.ok(r.ok === 'Satın Al' && /Satın Al/.test(r.chip) && r.chipW > 30, 'odaktaki satırda eylem etiketi', r); t.ok(r.plain === 'none' || r.plain === 'normal', 'odakta olmayan satırda etiket yok', r.plain);
+      t.ok(r.ok === 'Satın Al' && r.btn === 'Satın Al' && r.btnIn, 'eylem düğmesi sağ sayfanın altında', r);
       t.ok(r.pic && r.name === 'Ekmek' && r.tag === r.cat && r.eff, 'ayrıntı: resim, ad, tür, etkiler', r);
       t.ok(/^Fiyat/.test(r.rows[0]) && r.rows[1] === `Sende2 / ${r.capN}`, 'ayrıntı kutusunda fiyat ve taşıma sınırı', r.rows);
-      t.ok(r.gap >= 0 && r.gap < 24, 'fiyat kutusu ayrıntı panelinin dibinde', r.gap); t.ok(r.sideW > 0.3 && r.sideW < 0.45, 'ayrıntı paneli dar sütun', r.sideW);
+      t.ok(r.gap >= 0, 'fiyat satırları belgenin içinde', r.gap); t.ok(r.sideW > 0.38 && r.sideW < 0.55, 'belge sağ sayfada', r.sideW);
     });
 
     await t.step('dükkân: satıra tıklamak satın alır; sayı, cüzdan ve ayrıntı güncellenir; sınırda ve parasızken nedeni yazar', async () => {
@@ -272,11 +272,11 @@ module.exports = {
       t.ok(!r.all.some(k => /^(Çık|Kapat)$/.test(k)), 'çıkış satırı yok', r.all);
       t.ok(r.plain.length >= 2 && !r.plain.some(k => k[0] === '#'), 'tek bölümlü binada başlık yok', r.plain);
       t.ok(r.mine[0] === '#İşletmen' && r.mine.indexOf('#Hizmetler') > r.mine.indexOf('Toptan Mal Al') && r.mine.indexOf('Alışveriş') > r.mine.indexOf('#Hizmetler') && !r.mine.includes('#Kanunsuz') && !r.mine.includes('Dükkanı Soy') && !r.mine.includes('#İşletme'), 'kendi işletmende önce işletme kartı ve toptan mal, soygun yok', r.mine);
-      t.ok(r.w > 560 && r.w <= 600, 'bina menüsü biraz geniş', r.w);
+      t.ok(r.w > 500 && r.w <= 540, 'bina menüsü tek sayfa', r.w);
     });
 
     /* ---------------- banka ---------------- */
-    await t.step('banka: yatırma ve çekme iki sütunda; hesap ve cüzdan başlıkta yan yana güncellenir', async () => {
+    await t.step('banka: yatırma ve çekme iki sütunda; hesap ve cüzdan başlığın altında yan yana güncellenir', async () => {
       await p.mouse.move(4, 4);
       const r = await p.evaluate(() => {
         UI.closeAll(); const P = G.player; P.money = 75; G.bank = 0; UI.openBank();
@@ -286,17 +286,17 @@ module.exports = {
         return {
           hdr: hd.map(TXT), sameRow: Math.abs(R(hd[0]).top - R(hd[1]).top) < 2 && R(hd[0]).right <= R(hd[1]).left + 1,
           pair: !!d1 && !!w1 && Math.abs(R(d1).top - R(w1).top) < 2 && R(d1).right <= R(w1).left + 1, half: R(d1).width / R(el.querySelector('.p-list')).width,
-          wDis: w1.classList.contains('dis'), dDis: d1.classList.contains('dis'), allR: TXT(all.querySelector('.pi-r')),
+          wDis: w1.classList.contains('dis'), dDis: d1.classList.contains('dis'), allR: !!all && !all.classList.contains('dis'), book: TXT(el.querySelector('.p-side .ps-t')),
           box: box.map(n => [TXT(n.querySelector('span')), TXT(n.querySelector('b'))]), boxRow: box.length === 2 && Math.abs(R(box[0]).top - R(box[1]).top) < 3 && R(box[0]).right <= R(box[1]).left,
-          over: R(el.querySelector('.p-title')).right > R(el.querySelector('.p-purse')).left || R(el.querySelector('.p-sub')).right > R(el.querySelector('.p-purse')).left,
+          over: R(el.querySelector('.p-title')).bottom > R(el.querySelector('.p-purse .p-wallet')).top + 1,
           n: UI.top().el.querySelectorAll('.p-item').length, xy: (() => { const q = R(ROW(/^\$10[.,]00 Yatır$/)); return [q.left + 60, q.top + q.height / 2]; })(),
         };
       });
       t.eq(r.hdr, ['Para Yatır', 'Para Çek'], 'sütun başlıkları'); t.ok(r.sameRow && r.pair, 'yatırma solda, çekme sağda aynı hizada', r);
       t.ok(r.half > 0.4 && r.half <= 0.5, 'satır yarım genişlik', r.half); t.eq(r.n, 8, 'dörder satır');
-      t.ok(r.wDis && !r.dDis, 'hesap boşken çekme kapalı'); t.ok(/75/.test(r.allR), 'Tümünü Yatır cüzdanı gösterir', r.allR);
+      t.ok(r.wDis && !r.dDis, 'hesap boşken çekme kapalı'); t.ok(r.allR, 'Tümünü Yatır açık'); t.eq(r.book, 'Hesap Cüzdanı', 'sağda hesap cüzdanı');
       t.ok(r.box.length === 2 && r.box[0][0] === 'Hesap' && r.box[1][0] === 'Cüzdan' && /0/.test(r.box[0][1]) && /75/.test(r.box[1][1]) && r.boxRow, 'başlıkta hesap ve cüzdan yan yana', r.box);
-      t.ok(!r.over, 'başlık ve açıklama kutuların altına girmez');
+      t.ok(!r.over, 'başlık kutuların altına girmez');
       await click(r.xy);
       const a = await p.evaluate(() => {
         const P = G.player, el = UI.top().el, box = [...el.querySelectorAll('.p-purse .p-wallet b')].map(TXT);

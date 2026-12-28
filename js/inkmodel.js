@@ -143,5 +143,5 @@ void main(){
   }
   /* oyun başlayınca çizici ve ağlar bellekten iner; menüye dönünce yeniden kurulur */
   function free() { if (!gl) return; meshes.clear(); GEO.clear(); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); gl = null; W0 = H0 = 0; tx = null; }
-  return { shoot, draw, picture, figure, free, human, horse, lines, smooth, get gl() { return gl; } };
+  return { shoot, draw, picture, figure, free, human, horse, lines, smooth, VS, RIG, look, persp, get gl() { return gl; } };
 })();

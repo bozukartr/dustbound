@@ -91,7 +91,7 @@ const GameSystems = {
     let inc = 0;
     for (const id of this.props) { const P = PROPERTIES.find(p => p.id === id); if (P && P.income) inc += P.income; }
     if (inc > 0) { inc *= this.hasPerk('tycoon') ? 1.5 : 1; this.bank += inc; UI.feed(Tr`🏠 Mülk geliri bankaya yatırıldı: ${fmtMoney(inc)}`); this.stats.earned += inc; }
-    this.bizDaily(d); this.bizBuildTick(); this.tycoonDaily(d); this.haulDaily(); this.homeDaily(); this.hsaleDaily(); this.estateDaily(); this.infDaily(d); this.guardDaily(); this.gangDaily(); this.fndDaily(); this.mailDaily();
+    this.bizDaily(d); this.bizBuildTick(); this.tycoonDaily(d); this.haulDaily(); this.homeDaily(); this.hsaleDaily(); this.estateDaily(); this.infDaily(d); this.guardDaily(); this.gangDaily(); this.fndDaily(); this.mailDaily(); this.acctDaily();
     this.bounties = null; // ilanlar yenilenir
     const L = this.player.look;
     if (L.sex === 'm' && L.beard > 0) { L.beardLen = Math.min(1, (L.beardLen || 0.3) + 0.08); this.player._lk = null; }
@@ -115,7 +115,7 @@ const GameSystems = {
       this.stats.children = this.family.children.length;
       UI.toast(Tr('Bir Çocuğun Oldu!'), Tr`${name} dünyaya geldi.`, 'family');
     }
-    if (this.bank > 0) this.bank *= 1.02;
+    if (this.bank > 0) this.bankMove('int', bizR2(this.bank * BANKING.rate));
   },
 
   /* ================= HAVA ================= */
@@ -1124,9 +1124,9 @@ const GameSystems = {
       case O.TICKET: return staff ? { label: Tr('Bilet Gişesi'), acts: svc('train') } : counter(Tr('Bilet Gişesi'));
       case O.DESK:
         if (b.type === 'sheriff') return { label: Tr('Şerifin Masası'), acts: [...svc('bounty', 'board'), { n: Tr('Konuş'), fn: () => U.openBuilding(b) }, ...this.mayBtn()] };
-        if (b.type === 'land') return { label: Tr('Tapu Memuru'), acts: svc('property') };
+        if (b.type === 'land') return counter(Tr('Tapu Memuru'));   // öbür tezgâhlar gibi: E memurun bütün işlerini açar
         if (b.type === 'ranch' || b.type === 'lumber' || b.type === 'brewery') return { label: Tr('İş Masası'), acts: svc('work') };
-        if (b.type === 'county') return { label: Tr('İlçe Memuru'), acts: [...svc('property'), { n: Tr('Konuş'), fn: () => U.openBuilding(b) }, ...this.mayBtn()] };
+        if (b.type === 'county') { const c = counter(Tr('İlçe Memuru')); c.acts.push(...this.mayBtn()); return c; }
         return counter(Tr('Masa'));
       case O.BED:
         if (b.type === 'hotel') {

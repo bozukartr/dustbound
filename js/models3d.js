@@ -3109,5 +3109,5 @@
     generic(m, x, z, col = '#6a4a2c', h = 8) { m.set({ mat: MAT.SOLID, flags: 0, bone: 0 }); m.box(x, h / 2, z, 6, h / 2, 5, C(col), { top: shade(C(col), 0.1) }); },
   };
 
-  Object.assign(D3, { HUMAN_SK, LIVE_SK, HORSE_SK, skelPose, contactHands, buildHuman, humanSteps, POSE, CROUCH, legIK, armPose, reach, ropeAttach, buildRopeBind, loft, buildHorse, horseSteps, HPOSE, P3, FURN });
+  Object.assign(D3, { HUMAN_SK, LIVE_SK, HORSE_SK, horseShift: HX, skelPose, contactHands, buildHuman, humanSteps, POSE, CROUCH, legIK, armPose, reach, ropeAttach, buildRopeBind, loft, buildHorse, horseSteps, HPOSE, P3, FURN });
 })();

@@ -305,7 +305,7 @@ const G = {
     this.devPrep();
     this.devInit();
     this.housingFill(); this.hsaleInit();   // kasabaların evleri nüfusa göre; satılık evler (js/townhome.js)
-    this.tycoonInit(); this.loadMail(null); this.gangInit(); this.fndInit();
+    this.acct = this.acctInit(); this.tycoonInit(); this.loadMail(null); this.gangInit(); this.fndInit();
     this.infInit();
     this.cmpMount(null);   // kale ve hapishane, bütün binalardan sonra (js/compound.js)
     const BG = BACKGROUNDS.find(b => b.id === profile.bg);
@@ -436,7 +436,7 @@ const G = {
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
       hsold: this.hsold || null, evLast: this.evLast || [], said: Object.fromEntries(SAID.KEEP.filter(k => this.said && this.said[k]).map(k => [k, this.said[k]])), woodlots: [...this.woodlots], burnt: this.blzSave(), rem: this.saveRem(),
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, memorials: this.memorials, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
-      sight: 1, opened: this.opened, hsale: this.saveHsale(), skiff: this.skiff, tale: this.saveTale(), gang: this.saveGang(), fnd: this.saveFnd(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, bathRent: this.bathRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), mail: this.saveMail(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, kin: this.kin, tfire: this.tfire, may: this.may, rum: this.rum, jail: this.jail, ncr: this.ncr, cmp: this.cmpSave(), fav: this.fav, debugUsed: !!this.debugUsed, savedAt: Date.now(),
+      sight: 1, opened: this.opened, hsale: this.saveHsale(), skiff: this.skiff, tale: this.saveTale(), gang: this.saveGang(), acct: this.acct, fnd: this.saveFnd(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, bathRent: this.bathRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), mail: this.saveMail(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, kin: this.kin, tfire: this.tfire, may: this.may, rum: this.rum, jail: this.jail, ncr: this.ncr, cmp: this.cmpSave(), fav: this.fav, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
     // bu sürümün tanımadığı bölümler (kayıt daha yeni bir sürümden) ve açılamayan bölümlerin ham hâli silinmez (js/savekeep.js)
     for (const k in this._saveMore) if (!(k in data)) data[k] = this._saveMore[k];
@@ -528,7 +528,12 @@ const G = {
   },
   hasSave() { return !!this.latestSave(); },
   /* ana menüdeki çizim (js/menu-scene.js): kişinin görünüşü ve atı. Oyundan ya da kayıt dosyasından */
-  saveFace(P, h = this.horse) { const c = P.coat && ITEMS[P.coat] ? ITEMS[P.coat].coat : null, L = Object.assign({}, P.look, c ? { coat: c.col || P.look.coat, coatLen: c.len || 0, outfit: c.style || 'jacket', cp: c.cp || 0, vestC: c.vestC || 0, vestP: c.vestP || 0 } : {}); delete L.mask; return { look: L, horse: h && !h.dead ? h.look : null }; },
+  /* ana menüdeki kişinin özeti (js/menu-scene.js): görünüş, at ve yükü, varlık (0-3), itibar, saat, silah, başındaki ödül.
+     d: eski kaydın kendisi (özetinde bunlar yoktu); verilmezse şimdiki oyun */
+  saveFace(P, h = this.horse, d = null) { const F = this.saveLook(P, h), load = d ? (d.carry && d.carry.h) || [] : h && h.load && !h.dead ? h.load.map(e => this.serCarry(e)) : []; let v = 0; if (!d) v = this.player ? this.netWorth() : 0; else { v = (+P.money || 0) + (+d.bank || 0) + (d.biz && Array.isArray(d.biz.list) ? d.biz.list.length * 400 : 0); for (const id of d.props || []) { const q = PROPERTIES.find(p => p.id === id); if (q) v += q.p; } }
+    const clock = d ? d.clock || 0 : this.clock, W = [...(P.weapons || [])];
+    return Object.assign(F, { load: h && !h.dead ? load.slice(0, 4).map(e => (e.k === 'npc' ? { k: 'npc', look: e.look } : e.k === 'animal' ? { k: 'animal', type: e.type, male: e.male, legend: e.legend } : { k: e.k, g: e.g, id: e.id, q: e.q })) : [], w: v < 80 ? 0 : v < 900 ? 1 : v < 6000 ? 2 : 3, h: Math.round((d ? d.honor : this.honor) || 0), hr: Math.round(clock % 1440 / 6) / 10, gun: W.some(k => WEAPONS[k] && WEAPONS[k].kind === 'pistol') ? 1 : 0, bty: ((d ? d.law && d.law.bounty : this.law.bounty) || 0) > 5 ? 1 : 0 }); },
+  saveLook(P, h) { const c = P.coat && ITEMS[P.coat] ? ITEMS[P.coat].coat : null, L = Object.assign({}, P.look, c ? { coat: c.col || P.look.coat, coatLen: c.len || 0, outfit: c.style || 'jacket', cp: c.cp || 0, vestC: c.vestC || 0, vestP: c.vestP || 0 } : {}); delete L.mask; return { look: L, horse: h && !h.dead ? h.look : null }; },
   saveInfo() { const L = this.latestSave(); return L ? Object.assign({ slot: L.n, kind: L.kind }, L.meta) : null; },
   deleteSlot(n) {
     if (!n) return;
@@ -647,6 +652,7 @@ const G = {
     part('tycoon', () => this.loadTycoon(d.tycoon), () => this.loadTycoon(null));
     part('infl', () => this.loadInfl(d.infl), () => this.loadInfl(null));
     part('mail', () => this.loadMail(d.mail), () => this.loadMail(null));
+    part('acct', () => this.loadAcct(d.acct), () => { this.acct = this.acctInit(); });   // hesap cüzdanı, bireysel kredi, vadeli hesap (js/bank.js)
     part('gang', () => this.loadGang(d.gang), () => this.gangInit());
     part('guards', () => this.loadGuards(d.guards), () => { this.guards = []; });
     part('legends', () => this.loadLegends(d.legends), () => this.loadLegends(null));
@@ -899,7 +905,7 @@ const G = {
       // kapı sesi: saloonda yaylı kanatlar, öbür binalarda menteşe gıcırtısı
       const db = ib || this.insideB;
       if (db && db.door) Audio_.play(db.type === 'saloon' || db.type === 'cantina' ? 'saloon_door' : 'door_open', { x: db.door.x, y: db.door.y, vol: 0.8 });
-      this.insideB = ib;
+      this.insideB = ib; Evrak.enter(ib);
     }
     this.closingTick(ib, dt);
     this.bizLive(dt); this.bandTick(dt); if (this._race) this.raceTick(dt); if (this._fireS) this.fireStep(dt); this.blzTick(dt); this.fireToolTick(dt); this.heistTick(dt); this.counterTick(dt);
@@ -1945,7 +1951,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(RemainSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(BlazeSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(FireToolSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(SabotageSystems));
-for (const S of [MagnateSystems, MailSystems, ParleySystems, SuccessionSystems, GangSystems, FoundSystems]) Object.defineProperties(G, Object.getOwnPropertyDescriptors(S));
+for (const S of [BankSystems, MagnateSystems, MailSystems, ParleySystems, SuccessionSystems, GangSystems, FoundSystems]) Object.defineProperties(G, Object.getOwnPropertyDescriptors(S));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(PlotSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CitySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(NpcNav));

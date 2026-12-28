@@ -47,7 +47,7 @@ module.exports = {
       });
       t.ok(!r.inside && r.d < 80, 'dışarı, kapının önüne', r);
     });
-    await t.step('dükkânda cüzdan sağ üstte büyük görünür, alışverişte güncellenir', async () => {
+    await t.step('dükkânda cüzdan sol sayfanın altında büyük görünür, alışverişte güncellenir', async () => {
       const r = await p.evaluate(async () => {
         UI.closeAll(); const P = G.player; P.money = 50;
         UI.openShop('general');
@@ -57,10 +57,10 @@ module.exports = {
         const item = [...panel.querySelectorAll('.p-item')].find(n => !n.classList.contains('dis'));
         item.click(); await new Promise(res => setTimeout(res, 50));
         const w2 = document.querySelector('.panel.shop .p-wallet');
-        const out = { right: pr.right - wr.right, top: wr.top - pr.top, fs, before, after: w2.querySelector('b').textContent, spent: w2.classList.contains('spent'), money: fmtMoney(P.money), sub: !!panel.querySelector('.p-sub') };
+        const out = { left: wr.left - pr.left, bottom: pr.bottom - wr.bottom, fs, before, after: w2.querySelector('b').textContent, spent: w2.classList.contains('spent'), money: fmtMoney(P.money), sub: !!panel.querySelector('.p-sub') };
         UI.closeAll(); return out;
       });
-      t.ok(r.right < 40 && r.top < 60, 'sağ üst köşede', r); t.ok(r.fs >= 26, 'büyük yazı', r.fs);
+      t.ok(r.left > 0 && r.left < 60 && r.bottom > 0 && r.bottom < 60, 'sol altta', r); t.ok(r.fs >= 24, 'büyük yazı', r.fs);
       t.ok(/50/.test(r.before), 'cüzdandaki para gösterilir', r.before);
       t.ok(r.after !== r.before && r.after === r.money && r.spent, 'alınca güncellenir ve parlar', r);
     });
