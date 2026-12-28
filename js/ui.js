@@ -80,7 +80,7 @@ const UI = {
         const prim = dx ? ddx * dx : ddy * dy;
         if (prim <= 2) continue;
         const perp = dx ? Math.abs(ddy) : Math.abs(ddx);
-        const s = prim + perp * 2.5;
+        const s = prim + perp * (opts.column && dy ? 0.2 : 2.5);   // column: eğri dizilmiş tek sütun (ana menü), sırası yüksekliğidir
         if (s < bs) { bs = s; best = n; }
       }
       if (!best && dy && opts.wrap !== false) best = dy > 0 ? ns[0] : ns[ns.length - 1];
@@ -4315,7 +4315,7 @@ const UI = {
     $('#mm-items').innerHTML = items.map(([id, n, s], i) => `<div class="mm-item mm-board nav ${i ? '' : 'mm-hero'} ${id === 'online' ? 'locked' : i % 2 ? '' : 'arrow'}" data-id="${id}" ${id === 'online' ? 'aria-disabled="true"' : ''} style="--i:${i}"><span class="mm-n">${n}</span>${s ? `<span class="mm-s">${s}</span>` : ''}</div>`).join('')
       + `<div class="mm-minis mm-board" style="--i:${items.length}">${minis.map(([id, n]) => `<div class="mm-item mini nav" data-id="${id}"><span class="mm-n">${n}</span></div>`).join('')}</div>`;
     this.mmFoot();
-    const m = this.makeModal(mm, { keepEl: true, transparent: true, onBack: () => {} });
+    const m = this.makeModal(mm, { keepEl: true, transparent: true, column: true, onBack: () => {} });
     $$('.mm-item', mm).forEach(n => {
       n.onmouseenter = () => m.setFocus(n, true);
       n.onclick = () => {
