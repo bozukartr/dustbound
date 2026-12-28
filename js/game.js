@@ -335,6 +335,7 @@ const G = {
       if (home) { h.x = home.horse[0]; h.y = home.horse[1]; h.ang = home.horse[2]; P.ang = home.ang; h.name = Tr('Yaşlı Kısrak'); }
       this.setHorse(h, true);
     }
+    if (this.world._mapLate) { this.world._mapLate = false; this._late = [() => this.world.buildMapImage(true)]; }   // haritanın kaba resmi filmin karanlığında
     this.taleNew(tale); this.taleWorld();   // hikâye (js/tale.js)
     this.initRomances();
     this.rebuildFog();
@@ -348,6 +349,7 @@ const G = {
     // beklenir, böylece oyunun ilk saniyelerindeki zamanlama aynı kalır
     if (window.__testNoCine) await new Promise(r => setTimeout(r, 7800));
     else try { await Film.play(tale ? 'acilis' : 'varis'); } catch (e) { console.warn(e); }
+    this.lateRun();
     this.unlock('begin');
     this.unlockInit();   // baştan sağlanan koşullar bildirimsiz (js/unlocks.js)
     this.startPlay();
@@ -387,13 +389,17 @@ const G = {
     Audio_.revWarm();   // mekân yankıları yükleme ekranında hazırlanır (menüde ve oyunda takılma olmasın)
     UI.loading(Tr('Hazır.'), 1);
   },
+  /* yeni oyunun ertelenen işleri: film oynuyorsa karanlıkta teker teker (js/film.js feed), yoksa hemen */
+  lateRun(one) { const L = this._late; while (L && L.length) { try { L.shift()(); } catch (e) { console.warn(e); } if (one) return true; } this._late = null; return false; },
   startPlay() {
     this.state = 'play';
+    setTimeout(() => { if (this.state === 'play' && typeof Film !== 'undefined') Film.heat(); }, 9000);   // ilk filmin gölgelendiricileri
     UI.showLoading(false);
     UI.hideScreens();
     $('#hud').classList.remove('hidden');
     this.cam.x = this.player.x; this.cam.y = this.player.y;
     this.world.setSeason(this.season);
+    if (this.world._mapLate) { this.world._mapLate = false; this.world.buildMapImage(true); }
     if (this.world._mapQ) this.world.mapNear(4, this.player.x / TS, this.player.y / TS);
     // görünür chunk'ları önceden üret
     this.prefetch(true);

@@ -835,6 +835,7 @@ table.ctrl td.c-ps { color: #a8c0ff; }
 @keyframes mmWiki { from { opacity: 0; transform: scale(0.8) rotate(-8deg); } }
 
 /* ---------------- Yükleme ---------------- */
+#loading.bare { background: #000; animation: ld-bare 0.25s ease-in; } #loading.bare > * { visibility: hidden; } @keyframes ld-bare { from { opacity: 0; } }
 #loading { background: radial-gradient(ellipse at 50% 42%, #2a1c12, #0c0806 70%, #040302); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .ld-inner { position: relative; text-align: center; width: min(720px, 90vw); }
 .ld-title { font-family: var(--west); font-size: clamp(34px, 5.6vw, 72px); letter-spacing: 4px; line-height: 1; white-space: nowrap; background: linear-gradient(180deg, #fff6dc 0%, #f0dcae 46%, #c9a45c 54%, #e8cf98 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 3px 0 #3a1a0e); }

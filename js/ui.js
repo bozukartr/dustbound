@@ -3350,8 +3350,18 @@ const UI = {
   openWait() {
     // pencere açıkken oturma filminin yeri arka planda hazırlanır (js/restcine.js)
     const m = this.menu({ title: Tr('Zaman Geçir'), cls: 'small', items: [[1, Tr('1 Saat Bekle')], [3, Tr('3 Saat Bekle')], [6, Tr('6 Saat Bekle')]].map(([h, n]) => ({ label: n, fn: () => { this.closeAll(); G.restWait(h); } })).concat([{ label: Tr('Vazgeç'), fn: () => this.pop() }]) });
-    const warm = () => { if (!m.alive || (typeof Film !== 'undefined' && Film.on)) return; try { if (G.restWarm()) return; } catch (e) { return; } setTimeout(warm, 34); };
-    setTimeout(warm, 60);
+    G._warmC = null; this.warmWhile(m, () => G.restWarm());
+  },
+  /* Pencere açıkken ardından gelecek film arka planda hazırlanır: seçili satırın warm işi (ya da f) kare kare sürer, bitince doğru döner */
+  warmWhile(m, f = null) {
+    let sel = null, at = 0, done = null;
+    const tick = () => {
+      if (!m.alive || (typeof Film !== 'undefined' && Film.on)) return; const now = performance.now();
+      const it = m.items && m.items[m.focusEl ? +m.focusEl.dataset.i : 0], k = f || (it && it.warm && it.label);
+      if (k !== sel) { sel = k; at = now; } else if (k && k !== done && now - at > (f ? 40 : 160)) try { if ((f || it.warm)()) done = k; } catch (e) { console.warn(e); done = k; }
+      setTimeout(tick, k && k !== done ? 14 : 120);
+    };
+    setTimeout(tick, 60);
   },
   openWork(jobId, place) {
     const J = JOBS[jobId];
@@ -3462,13 +3472,13 @@ const UI = {
     const P = G.player;
     const here = G.world.towns.find(t => t.id === b.town);
     const stations = G.world.towns.filter(t => t.station && t !== here);
-    this.menu({
+    const M = this.menu({
       title: Tr('Tren Bileti'), sub: Tr`${here.n} İstasyonu`, cls: 'small', wallet: true,
       build: () => stations.map(t => {
         const pr = G.trainPrice(here, t);
         // yolculuğun süresi (oyun saati): rayın boyu trenin hızıyla (js/trainride.js)
         const m = G.trainMins(here, t), tm = m >= 60 ? Tr`~${Math.round(m / 6) / 10} sa` : Tr`~${Math.max(5, Math.round(m / 5) * 5)} dk`;
-        return { icon: '🚂', label: t.n, right: `${fmtMoney(pr)} • ${tm}`, fn: () => {
+        return { icon: '🚂', label: t.n, right: `${fmtMoney(pr)} • ${tm}`, warm: () => G.tripWarm('tren', here, t), fn: () => {
           if (G.law.level > 0) { this.feed(Tr('Aranırken trene binemezsin!'), 'warn'); return; }
           if (!G.spend(pr)) return;
           this.closeAll();
@@ -3476,6 +3486,7 @@ const UI = {
         } };
       }),
     });
+    this.warmWhile(M);
   },
   /* Yolcu posta arabası: tren olmayan kasabalara da gider; daha yavaş ve pahalı, yolda gecikme olabilir */
   openStage(b) {
@@ -3484,13 +3495,13 @@ const UI = {
     // gidilebilecek yerler: ziyaret edilmiş kasabalar ve buraya yakın (komşu) kasabalar
     const dests = Wd.towns.filter(t => t !== here && (G.visited.has(t.id) || dist(here.cx, here.cy, t.cx, t.cy) < 14000))
       .sort((a, c) => dist(here.cx, here.cy, a.cx, a.cy) - dist(here.cx, here.cy, c.cx, c.cy));
-    this.menu({
+    const M = this.menu({
       title: Tr('Posta Arabası'), sub: Tr`${here.n} Durağı`, cls: 'small', wallet: true,
       build: () => dests.map(t => {
         const d = dist(here.cx, here.cy, t.cx, t.cy);
         const pr = G.stagePrice(here, t);
         const hrs = Math.max(1, Math.round(G.stageMins(here, t) / 60));
-        return { icon: '🐴', label: t.n + (G.visited.has(t.id) ? '' : Tr(' (yeni)')), right: Tr`${fmtMoney(pr)} • ${hrs} sa`, fn: () => {
+        return { icon: '🐴', label: t.n + (G.visited.has(t.id) ? '' : Tr(' (yeni)')), right: Tr`${fmtMoney(pr)} • ${hrs} sa`, warm: () => { const p = G.stageStop(here), q = G.stageStop(t); return G.tripWarm('araba', null, null, { from: p, x: q.x, y: q.y }); }, fn: () => {
           if (G.law.level > 0) { this.feed(Tr('Aranırken arabacı seni almaz!'), 'warn'); return; }
           if (!G.spend(pr)) return;
           this.closeAll();
@@ -3499,6 +3510,7 @@ const UI = {
       }),
       empty: Tr('Buradan kalkan bir sefer yok.'),
     });
+    this.warmWhile(M);
   },
   openBarber() {
     const P = G.player, L = P.look;
@@ -4184,14 +4196,16 @@ const UI = {
 
   /* ================= EKRANLAR ================= */
   hideScreens() { $$('.screen').forEach(s => s.classList.add('hidden')); },
-  showLoading(on) {
-    this.loadOn = !!on;   // yüklenirken arkada görünmeyen menü çizilmez (G.frame)
+  showLoading(on, bare) {   // bare: beklenecek bir şey yok, yalnız siyah perde
+    this.loadOn = !!on; $('#loading').classList.toggle('bare', !!bare);   // yüklenirken arkada görünmeyen menü çizilmez (G.frame)
     $('#loading').classList.toggle('hidden', !on);
     if (!on) return;
     $('#ld-tip').textContent = pick(TIPS).replace(/^[^:]{2,14}:\s*/, '');   // "İpucu:" başlığı kutunun üstünde
     $('#ld-rider').innerHTML = Icons.glyph('horse', '#ecd9b2');
   },
   loading(msg, p) { $('#ld-msg').textContent = msg; const v = Math.round(p * 100) + '%'; $('#ld-fill').style.width = v; $('#ld-rider').style.left = v; },
+  /* menüde boş durulurken dünya ve film çizicisi hazırlanır: Başla ya da Devam Et deyince beklenmez */
+  prepWorld(force) { if (G.state !== 'menu' || (!force && navigator.connection && navigator.connection.saveData)) return; FixedWorld.prep(); if (typeof Film !== 'undefined') Film.heat(); },
   /* Kaydı aç (ana menüde Devam Et, Kayıt Yükle). Açılamazsa (dosya bozuk ya da eksik, eski sürüm, yüklemede hata)
      nedeni söylenir: oyun içinden açılmak istendiyse ve oyun bozulmadıysa oyun sürer; yoksa ana menüye dönülür
      (menü gizlenmiş ya da yükleme ekranı açık kalıp boş ekranda kalınmaz). */
@@ -4303,7 +4317,7 @@ const UI = {
     this.updatePauseState();
     Audio_.playMusic('menu');
     this.menuBg(0);
-    clearTimeout(this._warmT); this._warmT = setTimeout(() => { if (G.state === 'menu') FixedWorld.warm(); }, 1500);   // harita dosyası menüde iner
+    clearTimeout(this._warmT); this._warmT = setTimeout(() => { if (G.state !== 'menu') return; FixedWorld.warm(); this._warmT = setTimeout(() => this.prepWorld(), 1200); }, 1500);   // harita dosyası menüde iner
   },
   /* Kayıt yuvaları. mode: 'load' (yükle) ya da 'new' (yeni hayat için yuva seç) */
   openSlots(mode) {
@@ -4552,7 +4566,7 @@ const UI = {
     build();
     // pencere boyu değişince ya da yazı tipleri yüklenince imza yeniden sığdırılır
     m.update = () => { const w = innerWidth + 'x' + innerHeight + (document.fonts ? document.fonts.status : ''); if (w !== m.crSize) { m.crSize = w; fitName(); } };
-    this.push(m);
+    this.push(m); setTimeout(() => this.prepWorld(true), 700);
     const go = $('#cr-go', el); m.setFocus(go, true);
     // klavyeyle oynayan doğrudan ismini yazabilsin (Enter yazmayı bitirir, ikinci Enter ileri götürür);
     // Steam Deck'te kendiliğinden odaklanmaz: ekran klavyesi yalnızca isim satırı seçilince açılır

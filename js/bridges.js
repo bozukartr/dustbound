@@ -105,24 +105,26 @@ const Bridges = {
     for (let t = 0; t < it; t++) P = P.map((p, i) => i && i < P.length - 1 ? [(P[i - 1][0] + 2 * p[0] + P[i + 1][0]) / 4, (P[i - 1][1] + 2 * p[1] + P[i + 1][1]) / 4] : p);
     return P;
   },
-  mount(W) {
+  mount(W) { for (const s of this.steps(W)) void s; },
+  *steps(W) {   // adım adım (js/fixed-world.js)
     const B = W._brg = { list: [], M: new Map(), D: new Map(), S: new Uint8Array(this.SN * Math.ceil(WH / 16)) }, K = BRIDGE;
     const built = (p, r) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const x = (p[0] >> 4) + i, y = (p[1] >> 4) + j; if (W.inb(x, y) && W.flags[y * WW + x] & 8) return true; } return false; };
     // demiryolu: çizgi olduğu gibi kalır (trenler üstünde yürür); uzun, yatık rampa. Rampa binaya dayanıyorsa kısalır
     for (const r of W.rails || []) for (const [a, z] of this.runs(W, r)) {
+      yield;
       let A = null; for (const ext of [K.RAMP_RAIL, 190, 140, 100]) { A = this.axis(r, a, z, ext, W); if (!A.pts.some(p => built(p, 3))) break; }
       if (A.wb - A.wa < 14) continue;
       B.list.push(new Bridge('rail', A.pts, A.wa, A.wb, 15, K.HW_RAIL));
     }
     // yollar: aynı yerden geçen ikinci yol var olan köprüyü kullanır
-    for (const r of W.roads || []) { const pts = this.landed(W, r.pts); for (const [a, z] of this.runs(W, pts)) {
+    for (const r of W.roads || []) { yield; const pts = this.landed(W, r.pts); for (const [a, z] of this.runs(W, pts)) {
       const m = pts[(a + z) >> 1], old = B.list.find(b => { const q = b.loc(m[0], m[1], 0, b.n - 1); return q.ok && Math.abs(q.v) < 34; });
       if (old) { old.road = true; continue; }
       const A = this.axis(pts, a, z, K.RAMP, W), wet = A.wb - A.wa; if (wet < 14) continue;
       const S = this.smooth(A.pts, wet > 500 ? 14 : 26), b = new Bridge('road', S, A.wa, A.wb, clamp(13 + wet * 0.03, 14, 22), r.spur ? K.HW_S : K.HW), k = b.L / (A.pts.reduce((d, p, i) => i ? d + Math.hypot(p[0] - A.pts[i - 1][0], p[1] - A.pts[i - 1][1]) : 0, 0) || 1);
       B.list.push(k > 0.5 ? new Bridge('road', S, A.wa * k, A.wb * k, clamp(13 + wet * 0.03, 14, 22), b.hw) : b);
     } }
-    for (const b of B.list) this.lay(W, B, b);
+    for (const b of B.list) { this.lay(W, B, b); yield; }
     for (const r of W.roads || []) this.snap(B, r.pts);
     W.bridges = B.list;
   },

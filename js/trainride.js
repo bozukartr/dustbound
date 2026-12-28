@@ -83,6 +83,20 @@ const TrainRideSystems = {
   },
   /* Yolculuk: önce saat ilerler ve oyuncu varış yerine konur (arrive), film eski görüntünün üstünden başlar, bitince kamera
      oyuncunun yanına iner (done). Film oynatılamıyorsa (WebGL yok, testler) karartma */
+  /* Bilet penceresi açıkken seçili yolculuğun filmi arka planda hazırlanır (UI.warmWhile): bilet alınınca beklenmez. Doğru: hazır */
+  tripWarm(id, A, B, d) {
+    if (typeof Film === 'undefined' || !Film.has(id) || Film.on) return true; const h = (this.clock / 60) % 24, o = { h0: h, h1: h + 2, name: '' }; let at, key;
+    if (id === 'tren') {
+      const R = this.railRoute(A, B), V = R ? null : this.railVia(A, B), line = R || (V && V.line); if (!line) return true;
+      const tr = new Train(line, 0), s = line.len; at = [B.station.door.x, B.station.door.y + 30]; key = A.id + B.id; Object.assign(o, { line, end: { line, s, dir: 1, car: tr.at(s) } });
+    } else { const w = d.w, p = w || d.from, pts = this.tripRoute(p, d); at = [d.x, d.y]; key = [p.x, p.y, d.x, d.y].map(Math.round).join(); Object.assign(o, { pts, stage: !w, body: w && w.body, hc: w && w.hc, driver: w && w.driver, end: [d.x, d.y, 0] }); }
+    return Film.warm(id, o, 12, key, at);
+  },
+  /* arabanın yolu: pencere açıkken bulunan yol bilet alınca yeniden aranmaz */
+  tripRoute(p, d) {
+    const k = [p.x, p.y, d.x, d.y].map(Math.round).join(), C = this._tripR; if (C && C.k === k) return C.pts;
+    const pts = [[p.x, p.y], ...this.haulRoute(p.x, p.y, d.x, d.y, { r: 6 })]; this._tripR = { k, pts }; return pts;
+  },
   tripGo(id, film, name, mins, arrive, done) {
     const run = (f) => { try { f(); } catch (e) { console.warn('yolculuk', e); } }, h0 = (this.clock / 60) % 24;
     const go = () => run(() => { if (mins > 1) { this.advanceClock(mins); this.survivalUpdate(mins, false, true); } arrive(); this.insideB = this.exitB = null; this.camSnap(); });

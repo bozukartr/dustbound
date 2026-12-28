@@ -155,7 +155,7 @@ const TownHomeSystems = {
   housingFill() {
     const D = this.dev;
     if (!D || D.hs) return 0;
-    D.hs = {}; let all = 0;
+    D.hs = {}; let all = 0; this.world._mapHold = true;
     for (const t of this.world.towns) {
       const S = D.towns[t.id]; if (!S || S.ghost || t.fd) continue;
       const want = this.houseWant(t), made = []; let n = 0;
@@ -163,7 +163,7 @@ const TownHomeSystems = {
       D.hs[t.id] = n; all += n;
       if (n) this.devRefresh(t, new Set(made));
     }
-    if (all) this.world.buildMapImage(true);
+    this.world._mapHold = false; if (all) { if (this.player) this.world.buildMapImage(true); else this.world._mapLate = true; }
     return all;
   },
 
