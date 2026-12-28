@@ -182,6 +182,22 @@ module.exports = {
       t.eq([r.sheriff, r.harlow], [true, false], 'tapu dairesi olmayan kasabada şerif bakar'); t.ok(r.gen.includes('Tapu İşleri'), 'şerifi olmayan kasabada mağaza bakar', r.gen); t.ok(r.way, 'en yakın yer hedef olur', r);
       t.ok(r.legal, 'şerif ofisinde tapuya bağlanır', r.items);
     });
+    await t.step('tapu dairesinde ve ilçe binasında masa, memurun bütün işlerini tek menüde açar', async () => {
+      const r = await p.evaluate(() => {
+        const W = G.world, o = {};
+        for (const k of ['land', 'county']) {
+          const b = W.buildings.find(q => q.type === k && !q.shut); if (!b) continue;
+          let i = -1; for (let y = b.y; y < b.y + b.h && i < 0; y++) for (let x = b.x; x < b.x + b.w; x++) if (W.obj[y * WW + x] === O.DESK) { i = y * WW + x; break; }
+          const own = b.staffNpc; b.staffNpc = { name: 'Memur' };
+          G.clock = Math.floor(G.clock / 24) * 24 + 11; const f = G.furnActions(b, O.DESK, i);
+          UI.closeAll(); f.acts[0].fn(); o[k] = { first: f.acts[0].n, all: f.acts.map(a => a.n), menu: TH.menuLabels(), want: UI.svcItems(b, 'property').map(a => a.label) };
+          UI.closeAll(); b.staffNpc = own;
+        }
+        return o;
+      });
+      t.ok(r.land, 'tapu dairesi var');
+      for (const k in r) { t.ok(/ile Konuş$/.test(r[k].first), 'ilk eylem memurla konuşmak', r[k].all); t.ok(r[k].want.length > 2 && r[k].want.every(l => r[k].menu.some(m => m.includes(l))), 'satılık mülk, işletme ve arazi tapusu aynı menüde', r[k]); }
+    });
     await t.step('iç tasarımlar farklıdır; kayıt/yükleme yapıları, ekleri ve tasarımı korur', async () => {
       const r = await p.evaluate(async () => {
         const sig = (b) => { const a = []; for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) { const o = G.world.obj[y * WW + x]; if (isFurnO(o)) a.push((x - b.x) + ',' + (y - b.y) + ':' + o); } return a.join(' '); };

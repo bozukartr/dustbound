@@ -29,8 +29,8 @@ module.exports = {
       };
     });
     await t.step('hikâye açık başlar: oyuncu çiftlikte, görev paneli yok, defter boş', async () => {
-      const r = await p.evaluate(() => ({ on: G.taleOn, P: [Math.round(G.player.x), Math.round(G.player.y)], h: G.horse && G.horse.name, tr: Object.keys(G.tale.tr).length, hq: document.querySelector('#hud-quest').classList.contains('hidden'), j: G.taleJournal() }));
-      t.ok(r.on, 'hikâye açık'); t.ok(Math.hypot(r.P[0] - 22902, r.P[1] - 21722) < 30, 'çiftliğin çitinde', r.P); t.eq(r.h, 'Yaşlı Kısrak', 'at'); t.eq(r.tr, 0, 'iz yok'); t.ok(r.hq, 'görev paneli gizli'); t.ok(/Henüz boş/.test(r.j), 'defter boş');
+      const r = await p.evaluate(() => ({ on: G.taleOn, P: [Math.round(G.player.x), Math.round(G.player.y)], h: G.horse && G.horse.breed === 'nag' && HORSE_NAMES.map(n => Tr(n)).includes(G.horse.name), tr: Object.keys(G.tale.tr).length, hq: document.querySelector('#hud-quest').classList.contains('hidden'), j: G.taleJournal() }));
+      t.ok(r.on, 'hikâye açık'); t.ok(Math.hypot(r.P[0] - 22902, r.P[1] - 21722) < 30, 'çiftliğin çitinde', r.P); t.ok(r.h, 'yaşlı kısrak, katalogda verilen adla'); t.eq(r.tr, 0, 'iz yok'); t.ok(r.hq, 'görev paneli gizli'); t.ok(/Henüz boş/.test(r.j), 'defter boş');
     });
     await t.step('Silas ilk sabah konuşur: ad yazmaz, günde en çok bir cümle', async () => {
       const r = await p.evaluate(async () => {

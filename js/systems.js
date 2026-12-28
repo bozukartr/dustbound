@@ -1124,9 +1124,9 @@ const GameSystems = {
       case O.TICKET: return staff ? { label: Tr('Bilet Gişesi'), acts: svc('train') } : counter(Tr('Bilet Gişesi'));
       case O.DESK:
         if (b.type === 'sheriff') return { label: Tr('Şerifin Masası'), acts: [...svc('bounty', 'board'), { n: Tr('Konuş'), fn: () => U.openBuilding(b) }, ...this.mayBtn()] };
-        if (b.type === 'land') return { label: Tr('Tapu Memuru'), acts: svc('property') };
+        if (b.type === 'land') return counter(Tr('Tapu Memuru'));   // öbür tezgâhlar gibi: E memurun bütün işlerini açar
         if (b.type === 'ranch' || b.type === 'lumber' || b.type === 'brewery') return { label: Tr('İş Masası'), acts: svc('work') };
-        if (b.type === 'county') return { label: Tr('İlçe Memuru'), acts: [...svc('property'), { n: Tr('Konuş'), fn: () => U.openBuilding(b) }, ...this.mayBtn()] };
+        if (b.type === 'county') { const c = counter(Tr('İlçe Memuru')); c.acts.push(...this.mayBtn()); return c; }
         return counter(Tr('Masa'));
       case O.BED:
         if (b.type === 'hotel') {
