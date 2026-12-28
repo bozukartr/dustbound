@@ -1029,6 +1029,38 @@ const PortraitArt = {
           for (let a = 0; a < TAU; a += 0.09) { ctx.beginPath(); ctx.moveTo(100 + Math.cos(a) * 34, by + 1 + Math.sin(a) * 5); ctx.lineTo(100 + Math.cos(a) * 80, by + 1 + Math.sin(a) * 12); ctx.stroke(); }
         } : null,
       });
+    } else if (t === 'sombrero' || t === 'gambler' || t === 'slouch' || t === 'floral') {
+      // sombrero: sivri yüksek tepe, sırma işli çok geniş kenar; kumarbaz: basık düz tepe, düz sert kenar; yumuşak fötr: çökük tepe, sarkan
+      // kenar; çiçekli: alçak yuvarlak tepe, kurdele ve çiçekler (3B'deki karşılıkları js/models3d.js)
+      const gold = '#c9a24a', K = { sombrero: [84, 54, 15, 9], gambler: [71, 31, 3, 5], slouch: [70, 39, -5, 13], floral: [74, 29, 1, 9] }[t], [bw, ch, up, dip] = K;
+      this.hatShadow(ctx, P, t === 'gambler' ? 15 : 20);
+      this.ell(ctx, 100, by - 5, bw - 8, t === 'gambler' ? 10 : 13, this.sh(hc, -0.4));
+      const crownP = () => {
+        ctx.beginPath(); ctx.moveTo(67, by);
+        if (t === 'sombrero') { ctx.bezierCurveTo(68, by - ch * 0.5, 82, by - ch * 0.86, 90, by - ch); ctx.quadraticCurveTo(100, by - ch - 5, 110, by - ch); ctx.bezierCurveTo(118, by - ch * 0.86, 132, by - ch * 0.5, 133, by); }
+        else if (t === 'gambler') { ctx.lineTo(70, by - ch + 5); ctx.quadraticCurveTo(71, by - ch, 78, by - ch - 0.5); ctx.quadraticCurveTo(100, by - ch - 2, 122, by - ch - 0.5); ctx.quadraticCurveTo(129, by - ch, 130, by - ch + 5); ctx.lineTo(133, by); }
+        else if (t === 'slouch') { ctx.bezierCurveTo(63, by - ch * 0.6, 70, by - ch + 1, 84, by - ch + 1); ctx.bezierCurveTo(94, by - ch + 1, 97, by - ch + 9, 105, by - ch + 7); ctx.bezierCurveTo(114, by - ch + 3, 121, by - ch + 6, 127, by - ch + 13); ctx.bezierCurveTo(134, by - ch * 0.5, 135, by - ch * 0.3, 133, by); }
+        else { ctx.bezierCurveTo(66, by - ch * 0.95, 80, by - ch, 100, by - ch); ctx.bezierCurveTo(120, by - ch, 134, by - ch * 0.95, 133, by); }
+        ctx.closePath();
+      };
+      this.crown(ctx, P, crownP, hc, () => {
+        if (t === 'gambler') { this.ell(ctx, 100, by - ch + 2.4, 27, 2.6, this.sh(hc, -0.42)); this.soft(ctx, 94, by - ch + 0.6, 24, 1.6, this.sh(hc, 0.35), 0.6); }
+        if (t === 'slouch') { this.soft(ctx, 103, by - ch + 13, 15, 5, this.sh(hc, -0.5), 0.8); this.soft(ctx, 80, by - ch * 0.45, 4, 10, this.sh(hc, -0.35), 0.5); this.soft(ctx, 120, by - ch * 0.4, 5, 10, this.sh(hc, -0.5), 0.6); }
+        if (t === 'sombrero') { this.soft(ctx, 100, by - ch + 4, 8, 4, this.sh(hc, 0.3), 0.5); for (const k of [-1, 1]) this.soft(ctx, 100 + k * 17, by - ch * 0.5, 4, 14, this.sh(hc, -0.4), 0.5); }
+        this.soft(ctx, 83, by - ch * 0.6, 11, 17, this.sh(hc, 0.25), 0.5);
+      });
+      const band = t === 'sombrero' ? gold : t === 'floral' ? '#a84858' : this.sh(hc, -0.6), bh = t === 'gambler' ? 8 : t === 'floral' ? 9 : 6;
+      this.clip(ctx, crownP, () => this.hatBand(ctx, 60, 140, by - bh - 4, bh, band, false));
+      this.brim(ctx, P, bw, by, up, hc, { dip, tex: true, fn: t === 'sombrero' ? () => {
+        // sırma: kenarın iki yanında zikzak, ucunda şerit
+        ctx.strokeStyle = this.sh(gold, 0.05); ctx.lineWidth = 1.2;
+        for (const k of [-1, 1]) { ctx.beginPath(); for (let i = 0; i <= 9; i++) { const u = i / 9, x = 100 + k * (36 + u * 40), y = by + 3 - u * u * (up + 1) + (i % 2 ? -2.2 : 1.4); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); }
+      } : null });
+      if (t === 'floral') {
+        const rose = (x, y, r, c) => { for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + x; this.ell(ctx, x + Math.cos(a) * r * 0.72, y + Math.sin(a) * r * 0.6, r * 0.58, r * 0.5, this.sh(c, i > 2 ? -0.22 : 0.08)); } this.ell(ctx, x, y, r * 0.5, r * 0.44, this.sh(c, -0.34)); this.soft(ctx, x - r * 0.3, y - r * 0.4, r * 0.5, r * 0.3, this.sh(c, 0.5), 0.55); };
+        for (const [x, y, a] of [[108, by - 3, 0.5], [138, by - 5, -0.4], [128, by - 17, -1.1]]) { ctx.save(); ctx.translate(x, y); ctx.rotate(a); this.ell(ctx, 0, 0, 7, 2.6, '#4c6238'); this.ell(ctx, 0, -0.7, 5.6, 1, '#7c9258'); ctx.restore(); }
+        rose(133, by - 9, 6.2, '#e8e0d0'); rose(114, by - 7, 6.6, '#d8c25a'); rose(124, by - 11, 7.6, '#c85a6a'); rose(141, by - 3, 4.4, '#8a5a9a');
+      }
     } else if (t === 'fedora') {
       // fötr: ortası boyuna çukur, önden iki yanı tutamlı tepe; geniş kurdele; önü aşağı kıvrık orta boy kenar
       this.hatShadow(ctx, P, 14);

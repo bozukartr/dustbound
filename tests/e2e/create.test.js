@@ -14,6 +14,15 @@ module.exports = {
     // tuşlar her karede bir okunur: ardışık basışlar arasında iki kare beklenir (yük altında kare uzar)
     const frames = (n) => p.evaluate((n) => new Promise(res => { const f0 = G.fno || 0, k = () => ((G.fno || 0) - f0 >= n ? res() : requestAnimationFrame(k)); requestAnimationFrame(k); }), n);
     const tabIs = (i) => p.waitForFunction((i) => [...document.querySelectorAll('.cr-tab')].findIndex(n => n.classList.contains('on')) === i, i, { timeout: 10000 }).catch(() => {});
+    await t.step('portre: her şapka çiziliyor, kafa şapka çizgisinden kesik kalmıyor (oyundaki bütün şapkalar)', async () => {
+      const r = await p.evaluate(() => {
+        const c = document.createElement('canvas'); c.width = 200; c.height = 240; const g = c.getContext('2d', { willReadFrequently: true }), out = [];
+        const top = (hat, sex) => { Spr.portrait(g, 200, 240, { sex, skin: '#f0c8a0', hair: '#1a1410', hairStyle: 3, beard: 0, beardLen: 0.4, hat, hatCol: '#2e3a2c', coat: '#444444', shirt: '#8898a8', pants: '#444444', eyes: '#3a2a1a', coatLen: 0 }, 18); const d = g.getImageData(80, 62, 40, 10).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 185 && d[i + 1] > 140 && d[i + 2] < 190) n++; return n / 400; };
+        for (const h in LOOKS.hatN) for (const s of ['m', 'f']) if (top(h, s) > 0.3) out.push(h + ' ' + s); return { out, n: Object.keys(LOOKS.hatN).length, eksik: LOOKS.hat.filter(h => !LOOKS.hatN[h]) };
+      });
+      t.eq([r.out, r.eksik], [[], []], 'tepesi açık kalan şapka yok'); t.ok(r.n >= 16, 'şapka sayısı', r.n);
+    });
+
     await t.step('ekran açılınca isim yazılabilir, ana düğme bir sonraki bölüme götürür', async () => {
       await t.sleep(300); await p.keyboard.press('Enter'); await tabIs(0); await frames(2); await t.sleep(200);
       const r = await st();
@@ -74,7 +83,7 @@ module.exports = {
         // Kıyafet adımında Rastgele şapkayı da seçer
         for (let k = 0; k < 20; k++) { document.querySelector('#cr-rand').click(); out.late.add(hat()); }
         // oyuna şapkasız başlasın
-        for (let k = 0; k < 12 && hat() !== 'Şapkasız'; k++) row('Şapka').click();
+        for (let k = 0; k < 20 && hat() !== 'Şapkasız'; k++) row('Şapka').click();
         out.late = [...out.late]; out.end = hat();
         return out;
       });
