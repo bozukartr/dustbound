@@ -697,6 +697,7 @@ const UI = {
     if (!all && G.state === 'play' && !window.__testNoGuide) G.hintOnce('meters', Tr`Dolu göstergeler söner. Hepsini görmek için ${Input.glyph('radar')} tuşuna bas.`, 9);
     this.setText('hud-time', G.timeStr());
     this.bizHud();   // kendi dükkânının kartı ya da bekleyen karar (js/bizui.js)
+    this.gangHud();  // süren çete işi (js/gang.js)
     this.setText('hud-date', G.dateStr());
     this.setText('hud-age', Tr`${G.age} yaşında`);
     // gün kadranı: hava simgesi (gece ay, yağmurda bulut) saate göre halkada döner, öğle üstte; ortada hissedilen
@@ -2641,6 +2642,7 @@ const UI = {
     // süren hedef: ödül avı ya da haritadaki işaret
     let ok = '', ot = '', od = '';
     if (G.activeBounty && !G.activeBounty.done) { const B = G.activeBounty; ok = Tr('Ödül Avı'); ot = escapeHtml(B.name || ''); od = fmtDist(dist(P.x, P.y, B.bx || B.x, B.by || B.y)); }
+    else if (G.gangJobs().length) { const J = G.gangJobs()[0], p = G.gangJobAt(J); ok = Tr('Çete İşi'); ot = escapeHtml(G.gangJobNote(J)); od = p ? fmtDist(dist(P.x, P.y, p.x, p.y)) : ''; }
     else if (G.waypoint) { ok = Tr('Hedef'); ot = Tr('Hedef işareti'); od = fmtDist(dist(P.x, P.y, G.waypoint.x, G.waypoint.y)); }
     const law = G.law.level > 0 || G.law.bounty > 0 ? row('skull', Tr('Başındaki Ödül'), fmtMoney(G.law.bounty)) : '';
     return `<div class="pz-card">

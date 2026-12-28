@@ -12957,5 +12957,9 @@ I18N.add('en', {
     "Dilsiz": "Mute",
     "Akrep": "Scorpion",
     "Sakallı": "Whiskers",
+    "Çetenin işi kaçtı, vakti geçti.": "The gang's job slipped away. Its time ran out.",
+    "son gün": "last day",
+    "gecikti": "overdue",
+    "Çete İşi": "Gang Job",
   },
 });

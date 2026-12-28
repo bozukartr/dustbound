@@ -120,15 +120,25 @@ const GangSystems = {
     return J;
   },
   gangJobText(J) {
-    const t = J.t && this.world.towns.find(q => q.id === J.t), b = J.b ? J.b.map(k => this.bByKey(k)).filter(Boolean) : [], T = t ? t.n : '';
-    return { till: () => Tr`${T}: bir dükkânın kasasını boşalt.`, mug: () => Tr`Yolda ${J.need} kişiyi soy.`, horse: () => Tr`${J.need} at çal.`, cart: () => Tr('Bir at arabası kaçır.'), free: () => Tr('Şerif ofisinden ya da hapishaneden bir mahkûm kaçır.'), camp: () => Tr`${this.gangN(J.c)}: kampını dağıt.`, parcel: () => Tr`${T}: paketi gece ${b[0] ? b[0].name : ''} kapısına bırak.`, tax: () => Tr`${T}: ${b.map(q => q.name).join(', ')} haracını topla.` }[J.k]() + (J.need > 1 && J.n ? ` (${J.n}/${J.need})` : '');
+    const t = J.t && this.world.towns.find(q => q.id === J.t), T = t ? t.n : '', nm = (q) => q.name.replace(T + ' ', ''), dn = J.dn || [], b = J.b ? J.b.map((k, i) => J.done || !dn.includes(i) ? this.bByKey(k) : null).filter(Boolean) : [];   // yapılmış kapılar yazılmaz, kasabanın adı bir kez geçer
+    return { till: () => Tr`${T}: bir dükkânın kasasını boşalt.`, mug: () => Tr`Yolda ${J.need} kişiyi soy.`, horse: () => Tr`${J.need} at çal.`, cart: () => Tr('Bir at arabası kaçır.'), free: () => Tr('Şerif ofisinden ya da hapishaneden bir mahkûm kaçır.'), camp: () => Tr`${this.gangN(J.c)}: kampını dağıt.`, parcel: () => Tr`${T}: paketi gece ${b[0] ? nm(b[0]) : ''} kapısına bırak.`, tax: () => Tr`${T}: ${b.map(nm).join(', ')} haracını topla.` }[J.k]() + (J.need > 1 && J.n ? ` (${J.n}/${J.need})` : '');
   },
-  gangJobGo(J) { let x, y; if (J.k === 'camp') { const p = this.gangPoi(J.c); x = p.x; y = p.y; this.discovered.add(p.id); } else if (J.b) { const b = J.b.map(k => this.bByKey(k)).find((b, i) => b && !(J.dn || []).includes(i)); if (b) { x = b.door.x; y = b.door.y; } } else if (J.t) { const t = this.world.towns.find(q => q.id === J.t); x = t.cx; y = t.cy; } if (x) this.setWaypoint(x, y, GANG_JOBN()[J.k]); },
+  /* işin yeri: rakip kamp, sıradaki kapı ya da kasaba; iş bittiyse payın alınacağı kamp. Belli bir yeri yoksa null */
+  gangJobAt(J) {
+    if (J.done) { const S = this.gang, own = S.own && S.own.job === J; return (own ? this.gangHQ() : S.mem && this.gangPoi(S.mem.g)) || null; }
+    if (J.k === 'camp') return this.gangPoi(J.c) || null;
+    if (J.b) { const b = J.b.map(k => this.bByKey(k)).find((b, i) => b && !(J.dn || []).includes(i)); return b ? b.door : null; }
+    const t = J.t && this.world.towns.find(q => q.id === J.t); return t ? { x: t.cx, y: t.cy } : null;
+  },
+  gangJobGo(J) { const p = this.gangJobAt(J); if (!p) return false; if (!J.done && J.k === 'camp') this.discovered.add(p.id); this.setWaypoint(p.x, p.y, J.done ? Tr('Çete Kampı') : GANG_JOBN()[J.k]); return true; },
+  /* işin son günü: bugün son gün, geçtiyse gecikti (pay azalır) */
+  gangJobLeft(J) { const n = J.u - this.day; return n > 0 ? Tr`${n} gün` : n === 0 ? Tr('son gün') : Tr('gecikti'); },
+  gangJobNote(J) { return !J.done ? this.gangJobText(J) : this.gang.own && this.gang.own.job === J ? Tr('Kampa dön, payı böl.') : Tr('Reise dön, payını al.'); },
   gangJobs() { const S = this.gang; return S ? [S.mem && S.mem.job, S.own && S.own.job].filter(Boolean) : []; },
   /* G.crime'dan: işin suçu mu, doğru kasabada mı */
   gangCrime(type, x, y) { for (const J of this.gangJobs()) { const D = GANG_JOB[J.k]; if (J.done || !D.c || !D.c.includes(type)) continue; if (J.t) { const t = this.world.townAt(x, y, 80); if (!t || t.id !== J.t) continue; } this.gangStep(J); } if (this.gang.own && ['storerob', 'bankrob', 'murder', 'murderLaw', 'jailbreak'].includes(type) && !this.anonymous()) this.gang.own.heat = Math.min(100, this.gang.own.heat + 5); },
   gangCampOut(pid) { for (const J of this.gangJobs()) if (!J.done && J.k === 'camp' && this.gangPoi(J.c).pid === pid) this.gangStep(J); },
-  gangStep(J) { if (++J.n < J.need) { UI.feed(this.gangJobText(J)); return; } J.done = 1; const own = this.gang.own && this.gang.own.job === J; UI.toast(Tr('İş Tamam'), own ? Tr('Kampa dön, payı böl.') : Tr('Reise dön, payını al.'), 'ok'); const p = own ? this.gangHQ() : this.gangPoi(this.gang.mem.g); if (p) this.setWaypoint(p.x, p.y, Tr('Çete Kampı')); },
+  gangStep(J) { if (++J.n < J.need) { Audio_.ui('ok'); return; } J.done = 1; UI.toast(Tr('İş Tamam'), this.gangJobNote(J), 'ok'); this.gangJobGo(J); },
   /* haraç ve paket: kapıda ya da tezgâhta */
   gangScan(add) {
     const P = this.player; for (const J of this.gangJobs()) { if (J.done || !J.b) continue; J.b.forEach((k, i) => { if ((J.dn || []).includes(i)) return; const b = this.bByKey(k); if (!b || !b.door) return; const inn = this.insideB === b, near = dist2(P.x, P.y, b.door.x, b.door.y + 8) < 34 * 34; if (J.k === 'parcel') { if (near && !inn) add(b.door.x, b.door.y + 6, b.name, [{ n: Tr('Paketi Bırak'), hold: 1, kneel: 'work', check: () => true, fn: () => this.gangParcel(J, i) }], 8); } else if (inn && b.counter ? dist2(P.x, P.y, b.counter.x, b.counter.y) < 46 * 46 : inn || near) add(P.x, P.y - 4, b.name, [{ n: Tr('Haracı İste'), hold: 0.8, fn: () => this.gangTax(J, i, b) }], 9); }); }
@@ -233,7 +243,7 @@ const GangSystems = {
     const hq = !!this.gangHQ(), base = 46 + { eq: 8, me: -14, they: 24 }[O.pol] + (U.ocak ? 8 : 0) + (hq ? 0 : -20) - (hungry ? 26 : 0); for (const m of O.crew) m.loy = clamp(m.loy + clamp((base - m.loy) * 0.14, -6, 4), 0, 100); if (hungry) UI.feed(Tr`${O.n}: kasa boş, adamların aç yattı.`, 'warn'); O.heat = Math.max(0, O.heat - (camp.length > 6 ? 1.5 : 3));
     // kaçan, ihbar eden
     for (const m of O.crew.slice()) if (m.loy < 14 && m.st === 'camp' && chance(0.35)) { O.crew.splice(O.crew.indexOf(m), 1); for (const e of this.ents) if (e.gm === m.id) e.remove = true; if (chance(0.4)) { O.heat = Math.min(100, O.heat + 38); const v = Math.round(O.purse * 0.5); O.purse -= v; UI.toast(Tr('İhanet'), Tr`${m.name} kasadan ${fmtMoney(v)} alıp şerife gitti.`, 'wanted'); } else UI.feed(Tr`${m.name} gece atını alıp gitmiş.`, 'warn'); }
-    if (O.job && !O.job.done && D > O.job.u + 3) O.job = null;
+    if (O.job && !O.job.done && D > O.job.u + 3) { O.job = null; UI.feed(Tr('Çetenin işi kaçtı, vakti geçti.'), 'warn'); }
     if (O.heat >= 55 && chance(0.16)) this.gangRaid(); else if (hq) for (const i in S.rel) if (S.rel[i] <= -30 && this.gangPoi(i) && !this.gangPoi(i).gone && chance(0.05)) { this.gangRival(+i); break; }
     if (n < this.gangMax() && chance(0.09)) this.mailPut('s_join', { q: rndi(0, 2), n: randomName('m'), sd: rndi(1, 1e9) }, { delay: rndi(60, 900) });
   },
@@ -266,6 +276,19 @@ Object.assign(LETTERS, {
 });
 /* ---------------- ekranlar ---------------- */
 const GangUI = {
+  /* HUD'da süren iş: saatin altında silik tek satır (ad, kaçı bitti, kalan gün). İş alınınca, ilerleyince, bitince ve yerine
+     yaklaşınca parlayıp ne yapılacağını söyler, sonra yine solar. Geniş Radar tuşu ya da telefonda dokunmak da parlatır.
+     İş bitene ya da bırakılana dek orada kalır; ayrıntısı Günlük → İşler'dedir. */
+  gangHud() {
+    const el = this.cache.gjob || (this.cache.gjob = $('#hud-job')); if (!el) return; if (!el._tap) { el._tap = 1; el.addEventListener('click', () => { if (G.state === 'play') { el._t = 7; Audio_.ui('move'); } }); }
+    const L = G.state === 'play' || G.state === 'dead' ? G.gangJobs() : [], P = G.player, N = L.length && GANG_JOBN(), lit = (n) => { el._t = Math.max(el._t || 0, n); }; let h = '', k = '';
+    for (const J of L) {
+      const p = G.gangJobAt(J), near = p && dist2(P.x, P.y, p.x, p.y) < 760 * 760; k += J.k + J.pay + ':' + J.n + (J.done ? 'b' : '') + '|'; if (near && el._near !== J) lit(6); if (near) el._near = J; else if (el._near === J && p && dist2(P.x, P.y, p.x, p.y) > 1100 * 1100) el._near = null;
+      h += `<div class="hj${J.done ? ' done' : J.u <= G.day ? ' late' : ''}"><p><b>${J.done ? Tr('İş Tamam') : N[J.k]}</b>${J.need > 1 && !J.done ? `<em>${J.n}/${J.need}</em>` : ''}${J.done ? '' : `<i>${G.gangJobLeft(J)}</i>`}</p><div class="hj-x">${escapeHtml(G.gangJobNote(J).replace(/ \(\d+\/\d+\)$/, ''))}</div></div>`;
+    }
+    if (el._k !== k) { el._k = k; if (k) lit(8); } if (el._t > 0) el._t -= 0.1;   // hudUpdate saniyede 10 kez
+    if (el._h !== h) { el._h = h; el.innerHTML = h; el.classList.toggle('hidden', !h); } const on = !!h && (el._t > 0 || this.hudX > 0); if (el._on !== on) { el._on = on; el.classList.toggle('lit', on); }
+  },
   gangSide(m) { const T = GUARD_TRAITS[m.tr], S = { camp: Tr('kampta'), with: Tr('yanında'), job: Tr('işte'), hurt: Tr('yaralı'), jail: Tr('hapiste') }[m.st]; return `<div class="mg-card"><img src="${this.gangFacePic(m)}" alt=""><div><b>${escapeHtml(m.name)}</b><small>${T.n} · ${S || ''}</small><small>${Tr('Ustalık')} ${'★'.repeat(m.sk)}${'☆'.repeat(5 - m.sk)}</small><div class="mg-bar"><i style="left:${clamp(m.loy, 2, 98)}%"></i></div><em>${m.loy >= 70 ? Tr('sadık') : m.loy >= 40 ? Tr('memnun') : m.loy >= 20 ? Tr('huzursuz') : Tr('gitmeyi düşünüyor')}</em></div></div>`; },
   gangFacePic(m) { const C = this._gfp || (this._gfp = {}); return C[m.id + m.name] || (C[m.id + m.name] = this.facePic(m.look, 36)); },
   /* kendi çeten */
