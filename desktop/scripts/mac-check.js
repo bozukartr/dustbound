@@ -14,6 +14,7 @@ const ok = (v, m, d) => { console.log((v ? 'GEÇTİ  ' : 'KALDI  ') + m + (d ===
   const m = await a.evaluate(({ app, Menu }) => ({ arch: process.arch, platform: process.platform, packaged: app.isPackaged, veri: app.getPath('userData'), menu: ((Menu.getApplicationMenu() || {}).items || []).map(i => [i.label, i.submenu.items.filter(q => q.role).map(q => q.role).join(',')]) }));
   ok(m.packaged, 'paketlenmiş uygulama açıldı', m); if (m.platform === 'darwin') ok(m.menu.some(q => /quit/.test(q[1])) && m.menu.some(q => /paste/.test(q[1])), 'menü çubuğunda çıkış ve yapıştır');
   const gl = await w.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'), e = g && g.getExtension('WEBGL_debug_renderer_info'); return g ? g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER) : null; }); ok(!!gl, 'WebGL2', gl);
+  if (!gl) console.log('EKRAN KARTI', JSON.stringify(await a.evaluate(async ({ app }) => ({ durum: app.getGPUFeatureStatus(), kart: ((await app.getGPUInfo('basic')) || {}).gpuDevice }))));
   const r = await w.evaluate(async () => {
     window.__testNoStory = true; const o = {}, t0 = performance.now();
     await G.newGame({ name: 'Deneme', look: randomLook('m'), pace: 'normal', difficulty: 'normal', bg: 'farm', slot: 3, story: false }); if (G.state !== 'play') G.startPlay(); UI.closeAll(); o.giris = Math.round(performance.now() - t0);

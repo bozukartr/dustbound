@@ -56,7 +56,7 @@ jobs:
       matrix:
         include:
           - { os: macos-15, ad: apple }
-          - { os: macos-15-intel, ad: intel }
+          - { os: macos-15-intel, ad: intel, arg: '--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader' }   # GitHub'ın Intel Mac'inde ekran kartı yok
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -82,7 +82,7 @@ jobs:
         run: |
           mkdir -p ekran
           APP="/Applications/Frontier's End.app"
-          sw_vers; spctl --status || true
+          sw_vers; spctl --status || true; system_profiler SPAudioDataType SPDisplaysDataType || true
           xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" "$APP"
           spctl -a -t exec -vv "$APP" || true
           (open "$APP" || true) & sleep 25
@@ -94,9 +94,12 @@ jobs:
           open "$APP"; sleep 15
           pgrep -f "Frontier's End.app/Contents/MacOS" > /dev/null && echo "KARANTİNASIZ AÇILDI"
           screencapture -x ekran/masaustu.png || true
+          log show --last 3m --style compact --predicate 'subsystem == "com.apple.TCC" AND eventMessage CONTAINS "kTCCServiceMicrophone"' 2>/dev/null | cut -c1-400 | head -12 || true
           osascript -e "tell application \"Frontier's End\" to quit" || true; sleep 4
           pkill -f "Frontier's End" || true
       - name: Oyunu dene
+        env:
+          ELECTRON_ARGS: ${{ matrix.arg }}
         run: |
           npm install --no-save --prefix /tmp/pw playwright-core@1.56.0
           PW=/tmp/pw/node_modules/playwright-core node desktop/scripts/mac-check.js "/Applications/Frontier's End.app" ekran
