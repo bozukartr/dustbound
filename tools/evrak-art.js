@@ -2,7 +2,7 @@
 /* ==========================================================
    FRONTIER'S END — dükkân menülerinin kâğıtları ve çizimleri (img/evrak/*.webp)
    Hepsi önceden çizilip dosyaya yazılır; oyun menü açarken hiçbir şey çizmez (js/evrak.js, css/style.css .ev).
-     node tools/evrak-art.js kagit            → kagit, kagit-kisa, yaprak, belge-*, dugme-*, alt, ince, muhur
+     node tools/evrak-art.js kagit            → kagit, kagit-kisa, yaprak, kart, belge-*, dugme-*, alt, ince, muhur
      node tools/evrak-art.js bina [tür …]     → bina-<tür>.webp: oyunun kendi dünyasındaki dükkânın cephesi
      node tools/evrak-art.js yuz              → yuz-<sıra>.webp, yuz-yok: ödül ilanındaki gravürler (js/evrak.js WANTED_LOOK)
      node tools/evrak-art.js ilan             → ilan, civi, baski: aranıyor ilanının kâğıdı
@@ -31,7 +31,7 @@ function papers() {
     const box = (d, wd, o) => { const a = m + d * s, b = W - a, e = a, f = H - a; for (const L of [line([a, e], [b, e], 30), line([b, e], [b, f], 30), line([b, f], [a, f], 30), line([a, f], [a, e], 30)]) p.ribbon(L, wd * p.pw, Object.assign({ flat: true, jit: 0.45 }, o)); };
     if (frame) { box(9, 1.0); box(13.5, 0.55, { al: 0.8 }); } g.drawImage(p.I.canvas, 0, 0); return c.toDataURL('image/webp', q);
   };
-  out.kagit = sheet(516, 600, 1, true); out['kagit-kisa'] = sheet(516, 320, 4, true); out.yaprak = sheet(660, 640, 2, false);
+  out.kagit = sheet(516, 600, 1, true); out['kagit-kisa'] = sheet(516, 320, 4, true); out.yaprak = sheet(660, 640, 2, false); out.kart = sheet(200, 200, 7, true, 0.85);   // kart: harita kartları (kenar dilimli çerçeve)
   /* belgenin örgülü kenarı: 26 nokta kalınlık; kenar dilimi tam iki dalga boyu, köşede çark. border-image ile döşenir */
   const belge = (col) => {
     const K = 26, L = 60, n = 2, W = (K * 2 + L) * s, c = document.createElement('canvas'); c.width = c.height = W; const p = InkArt.pen(W, W, s), k = K * s, l = L * s, mid = k / 2, am = 6.2 * s;

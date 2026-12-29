@@ -18,7 +18,7 @@ const NAV = {
   NEAR: 110,       // görev hedefine bu kadar yakında rota çizilmez (px)
   TURN: 0.6,       // dönüş sayılan yön değişimi (rad)
   RECALC: 2.5,     // yeniden hesaplama en sık (sn)
-  COL: { q: [232, 184, 74], wp: [176, 80, 200] },
+  COL: { q: [232, 184, 74], wp: [176, 44, 30] },
 };
 
 const Nav = {
@@ -313,10 +313,12 @@ const Nav = {
       const col = NAV.COL[k];
       c.lineCap = 'round'; c.lineJoin = 'round';
       c.beginPath();
-      const s0 = toS(r.px, r.py); c.moveTo(s0[0], s0[1]);
-      for (let i = r.i + 1; i < r.pts.length; i++) { const s = toS(r.pts[i][0], r.pts[i][1]); c.lineTo(s[0], s[1]); }
-      c.strokeStyle = 'rgba(40,24,10,0.55)'; c.lineWidth = 5; c.stroke();
-      c.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},0.95)`; c.lineWidth = 3; c.setLineDash([8, 5]); c.stroke(); c.setLineDash([]);
+      // haritaya mürekkeple çizilmiş gibi: köşeleri yumuşak, kesik çizgi; altında kâğıdın açığı (koyu arazide de okunsun)
+      let a = toS(r.px, r.py).slice(); c.moveTo(a[0], a[1]);
+      for (let i = r.i + 1; i < r.pts.length; i++) { const s = toS(r.pts[i][0], r.pts[i][1]).slice(); c.quadraticCurveTo(a[0], a[1], (a[0] + s[0]) / 2, (a[1] + s[1]) / 2); a = s; }
+      c.lineTo(a[0], a[1]);
+      c.strokeStyle = 'rgba(247,234,200,0.55)'; c.lineWidth = 6.5; c.stroke(); c.lineCap = 'butt';
+      c.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},0.95)`; c.lineWidth = 3.4; c.setLineDash([12, 7]); c.stroke(); c.setLineDash([]);
     }
   },
 

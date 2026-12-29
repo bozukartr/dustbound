@@ -22,6 +22,21 @@ module.exports = {
       };
     });
 
+    await t.step('kartlar: açıklamalar konum kartına binmez, başlığından kapanır ve öyle kalır; alçak ekranda kapalı başlar, yer seçilince kapanır; rota kırmızı mürekkep', async () => {
+      const r = await p.evaluate(async () => {
+        const o = {}, w = (ms) => new Promise(f => setTimeout(f, ms)), L = () => document.querySelector('#map-legend'), box = (q) => document.querySelector(q).getBoundingClientRect(), old = G.settings.mapLg; delete G.settings.mapLg;
+        UI.closeAll(); const P = G.player, q = G.world.towns.find(t => dist(t.cx, t.cy, P.x, P.y) > 3000); G.setWaypoint(q.cx, q.cy, 'Deneme'); G.pins = []; UI.openMap(); await w(900);
+        o.acik = !L().classList.contains('kapali'); o.binme = box('#map-legend').bottom <= box('#map-me').top; const l = L().querySelector('.ml-l'); o.sigar = innerHeight < 700 || l.scrollHeight <= l.clientHeight + 1; o.pins = getComputedStyle(document.querySelector('#map-pins')).display;
+        const c = UI.mapStatic, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i + 1] < 85 && d[i + 2] < 75) k++; o.kizil = k > 60;
+        L().querySelector('.ml-t').click(); o.kapandi = L().classList.contains('kapali'); UI.closeAll(); UI.openMap(); o.kaldi = L().classList.contains('kapali'); L().querySelector('.ml-t').click(); o.yine = !L().classList.contains('kapali');
+        UI.closeAll(); G.setWaypoint(null); if (old === undefined) delete G.settings.mapLg; else G.settings.mapLg = old; return o;
+      });
+      t.eq(r, { acik: true, binme: true, sigar: true, pins: 'none', kizil: true, kapandi: true, kaldi: true, yine: true }, 'kartlar');
+      const v = p.viewportSize(); await p.setViewportSize({ width: 844, height: 390 }); await t.sleep(300);
+      const k = await p.evaluate(() => { const L = document.querySelector('#map-legend'), o = []; delete G.settings.mapLg; G.visited.add(G.world.towns[0].id); UI.openMap(); o.push(L.classList.contains('kapali')); L.querySelector('.ml-t').click(); o.push(L.classList.contains('kapali')); UI.mapLegendPick(2); o.push(L.classList.contains('kapali')); UI.closeAll(); G.setWaypoint(null); delete G.settings.mapLg; return o; });
+      t.eq(k, [true, false, true], 'alçak ekran'); await p.setViewportSize(v); await t.sleep(300);
+    });
+
     await t.step('harita çerçevesinin dışında oyun görünür: harita (keşfedilmemiş yerler de) opak, dışı yarı saydam; göstergeler gizli; boy değişince görüntü silinmez', async () => {
       const r = await p.evaluate(async () => {
         const wait = (ms) => new Promise(f => setTimeout(f, ms)), o = {}, hud = () => +getComputedStyle(document.getElementById('hud-bl')).opacity, dolu = () => { const c = document.createElement('canvas'); c.width = c.height = 24; const g = c.getContext('2d'); g.drawImage(G.canvas, 0, 0, 24, 24); const q = g.getImageData(0, 0, 24, 24).data; let n = 0; for (let i = 0; i < q.length; i += 4) if (q[i] + q[i + 1] + q[i + 2] > 30) n++; return n; };
