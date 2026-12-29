@@ -29,7 +29,7 @@ module.exports = {
     await t.step('oyun içinde dil değişince duraklatma menüsü yeni dilde', async () => {
       await t.newGame({ page: p });
       await p.evaluate(() => { UI.openPause(); UI.openSettings(0, 'lang'); document.querySelector('.st-row[data-k="lang"] [data-v="tr"]').click(); }); await t.sleep(400);
-      const titles = await p.evaluate(() => UI.stack.map(m => (m.el.querySelector('.p-title') || {}).textContent));
+      const titles = await p.evaluate(() => UI.stack.map(m => (m.el.querySelector('.p-title, .df-h') || {}).textContent));
       t.eq(titles, ['Duraklatıldı', 'Ayarlar'], 'açık pencereler Türkçe');
     });
   },

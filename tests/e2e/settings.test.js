@@ -46,6 +46,15 @@ module.exports = {
       t.eq(await p.evaluate(() => JSON.parse(localStorage.getItem('frontiersend_settings_v1')).fullscreen), true, 'tercih kaydedilir');
       await p.evaluate(() => G.setFullscreenPref(false)); await p.keyboard.press('Escape'); await t.sleep(200);
     });
+    await t.step('defterde: Ayarlar ve Tuş Atamaları iki sayfada; odak ilk satırda, aşağı ok sol sayfadan sağ sayfaya geçer; uzun sekme bölünür, satır taşmaz', async () => {
+      const r = await p.evaluate(async () => {
+        const o = {}, w = (ms) => new Promise(f => setTimeout(f, ms)), in_ = (a, b) => a.left >= b.left - 1 && a.right <= b.right + 1, box = (n) => n.getBoundingClientRect(); UI.closeAll();
+        o.tasan = []; for (let i = 0; i < 5; i++) { UI.openSettings(i); await w(30); const m = UI.top(); if (!m.el.classList.contains('defter')) o.tasan.push('koyu ' + i); for (const n of m.el.querySelectorAll('.st-row')) if (!in_(box(n.querySelector('.st-ctl')), box(n))) o.tasan.push(n.dataset.k); if (i === 1) o.ilk = m.focusEl.dataset.k; if (i === 0) o.sag = !!m.el.querySelector('.df-r .st-art .ic'); UI.pop(); }
+        UI.openSettings(3); await w(30); let m = UI.top(); const L = [...m.el.querySelectorAll('.df-l .st-row')], S = [...m.el.querySelectorAll('.df-r .st-row')]; o.bol = L.length > 4 && S.length > 4; m.setFocus(L[L.length - 1], true); m.move(0, 1); o.gec = m.focusEl === S[0]; m.move(0, -1); o.don = m.focusEl === L[L.length - 1]; UI.pop();
+        UI.openControls(0); await w(30); m = UI.top(); const K = [...m.el.querySelectorAll('.p-item')], b = box(m.el.querySelector('.p-list')), son = box(K[K.length - 1]); o.tuslar = K.length === GAME_ACTIONS.length && son.bottom <= b.bottom + 1 && box(K[0]).left < b.left + b.width / 3 && son.left > b.left + b.width / 2; UI.pop(); return o;
+      });
+      t.eq(r, { tasan: [], sag: true, ilk: 'master', bol: true, gec: true, don: true, tuslar: true }, 'defter');
+    });
     await t.step('klavye tuşu atama, takas ve iptal', async () => {
       await p.evaluate(() => UI.openControls(0)); await t.sleep(200);
       const pick = (re) => p.evaluate((src) => { const m = UI.top(); const e = [...m.el.querySelectorAll('.p-item')].find(x => new RegExp(src).test(x.textContent)); m.setFocus(e); e.click(); }, re);
