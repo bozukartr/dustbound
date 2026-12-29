@@ -644,51 +644,51 @@ table.stats td:last-child { text-align: right; font-family: var(--type); }
 
 /* ---------------- Harita ---------------- */
 /* Harita oyunun üstünde açılır: harita çerçevesinin dışı yarı saydam (js/ui.js MAP_DESK), arkada oyun görünür. Deri çerçeve, pirinç iç kenar ve köşe gönyeleri; üstte kurdeleli yer etiketi,
-   solda açıklama kartı, sol altta konum kartı, altta tuş şeridi */
+   solda açıklamalar, sol altta konum kartı, altta tuşlar: hepsi kâğıt. Rota kırmızı mürekkeple kesik çizgi (js/nav.js), hedef elle atılmış X */
 #mapscreen { position: fixed; inset: 0; z-index: 25; animation: mapIn 0.28s ease-out; }
 @keyframes mapIn { from { opacity: 0; } }
 #mapcanvas { position: absolute; inset: 0; cursor: crosshair; }
 #map-frame { position: absolute; inset: 0; pointer-events: none; border: 12px solid #150f0a;
   box-shadow: inset 0 0 0 1px #000, inset 0 0 0 3px rgba(201, 164, 92, 0.85), inset 0 0 0 4px #150f0a, inset 0 0 0 5px rgba(201, 164, 92, 0.35), inset 0 0 60px rgba(30, 16, 5, 0.55); }
 #map-frame::after { content: ''; position: absolute; inset: 1px; background: var(--corners); opacity: 0.95; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8)); }
-#map-legend { position: absolute; left: 30px; top: 30px; padding: 11px 10px 9px; min-width: 186px; color: #efe6d2; font-size: 15px;
-  background: var(--grain), linear-gradient(180deg, rgba(30, 22, 15, 0.95), rgba(16, 11, 8, 0.95)); border: 1px solid var(--brass-line); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 236, 200, 0.06); }
-#map-legend::after { content: ''; position: absolute; inset: -1px; background: var(--corners); pointer-events: none; opacity: 0.8; }
-#map-legend div { display: flex; gap: 9px; align-items: center; margin: 0; }
-#map-legend .ml-i { cursor: pointer; padding: 2px 8px; border-left: 2px solid transparent; transition: background 0.12s, border-color 0.12s; }
-#map-legend .ml-i:hover { background: rgba(201, 164, 92, 0.12); }
-#map-legend .ml-i.on { background: linear-gradient(90deg, rgba(142, 27, 18, 0.85), rgba(142, 27, 18, 0.15)); border-left-color: var(--brass-hi); color: #fff; }
-#map-legend span { width: 22px; height: 22px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 40% 35%, #3a2a1c, #1a120b); box-shadow: 0 0 0 1px rgba(201, 164, 92, 0.45); }
-#map-legend span .ic { width: 14px; height: 14px; }
+/* haritanın kartları: kenarı yıpranmış, çift çizgili kâğıt (img/evrak/kart.webp dokuz parça gerilir); yazı mürekkep */
+#map-legend, #map-pins, #map-me, #map-hint { --ink: #2a1a12; --red: #a5281c; --dim: #5a4030; color: var(--ink); font-family: 'Old Standard TT', Georgia, serif; border: 0 solid transparent; border-image: url(../img/evrak/kart.webp) 62 fill / 39px / 20px stretch; }
+#map-legend { position: absolute; left: 34px; top: 34px; width: 212px; box-sizing: border-box; padding: 16px 22px 15px; font-size: 16px; max-height: calc(100vh - 34px - 64px - 22px - var(--meh, 150px)); display: flex; flex-direction: column; z-index: 2; }
+.ml-l { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
+#map-legend .ml-i { display: flex; gap: 9px; align-items: center; margin: 0; padding: 1.5px 0; cursor: pointer; }
+#map-legend .ml-i:hover, #map-legend .ml-i.on { color: var(--red); } #map-legend .ml-i.on { background: url(../img/evrak/alt.webp) center bottom / 100% 5px no-repeat; }
+#map-legend span { width: 21px; height: 21px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 40% 35%, #4a3524, #22160d); }
+#map-legend span .ic { width: 13px; height: 13px; } #map-legend span[style*="none"] .ic { width: 19px; height: 19px; }
 /* açıklamadaki göz: türü haritada gizle / göster */
-#map-legend .ml-eye { margin-left: auto; position: relative; width: 20px; height: 20px; flex: none; display: flex; align-items: center; justify-content: center; opacity: 0.5; border-radius: 3px; }
+#map-legend .ml-eye { margin-left: auto; position: relative; width: 20px; height: 20px; flex: none; display: flex; align-items: center; justify-content: center; opacity: 0.42; }
 #map-legend .ml-eye .ic { width: 14px; height: 14px; }
-#map-legend .ml-eye:hover { opacity: 1; background: rgba(201, 164, 92, 0.18); }
-#map-legend .ml-i.off { color: rgba(239, 230, 210, 0.45); }
-#map-legend .ml-i.off span { opacity: 0.45; }
-#map-legend .ml-i.off .ml-eye { opacity: 0.95; }
-#map-legend .ml-i.off .ml-eye::after { content: ''; position: absolute; left: 2px; right: 2px; top: 50%; height: 2px; margin-top: -1px; background: #e0503a; transform: rotate(-35deg); }
-/* oyuncunun işaretleri: sağ üstte liste (tıkla: hedef, ×: sil) */
-#map-pins { position: absolute; right: 30px; top: 30px; padding: 11px 10px 9px; min-width: 186px; max-width: 260px; max-height: 46vh; overflow-y: auto; color: #efe6d2; font-size: 15px;
-  background: var(--grain), linear-gradient(180deg, rgba(30, 22, 15, 0.95), rgba(16, 11, 8, 0.95)); border: 1px solid var(--brass-line); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 236, 200, 0.06); }
-#map-pins .ml-t { display: flex; }
-#map-pins .mp-i { display: flex; gap: 9px; align-items: center; cursor: pointer; padding: 2px 8px; border-left: 2px solid transparent; transition: background 0.12s; }
-#map-pins .mp-i:hover { background: rgba(201, 164, 92, 0.12); }
-#map-pins .mp-i span { width: 22px; height: 22px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 40% 35%, #2a5a6a, #12303a); box-shadow: 0 0 0 1px rgba(201, 164, 92, 0.45); }
-#map-pins .mp-i span .ic { width: 14px; height: 14px; }
+#map-legend .ml-eye:hover { opacity: 1; }
+#map-legend .ml-i.off { color: rgba(42, 26, 18, 0.45); }
+#map-legend .ml-i.off span { opacity: 0.4; }
+#map-legend .ml-i.off .ml-eye { opacity: 0.9; }
+#map-legend .ml-i.off .ml-eye::after { content: ''; position: absolute; left: 2px; right: 2px; top: 50%; height: 2px; margin-top: -1px; background: #b3271a; transform: rotate(-35deg); }
+/* başlığa basınca açıklamalar kapanır, açılır */
+#map-legend.kapali .ml-l { display: none; } #map-legend.kapali { width: auto; padding-bottom: 11px; }
+#map-legend .ml-t i { width: 7px; height: 7px; margin: -4px 0 0 auto; border: solid var(--ink); border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); opacity: 0.7; } #map-legend:not(.kapali) .ml-t i { margin-top: 4px; transform: rotate(225deg); }
+/* oyuncunun işaretleri: sağ üstte liste (tıkla: hedef, ×: sil); işaret yokken görünmez */
+#map-pins { position: absolute; right: 34px; top: 34px; box-sizing: border-box; padding: 16px 22px 15px; min-width: 190px; max-width: 250px; max-height: 46vh; overflow-y: auto; scrollbar-width: none; font-size: 16px; }
+#map-pins:has(> .mp-e) { display: none; }
+#map-pins .mp-i { display: flex; gap: 9px; align-items: center; cursor: pointer; padding: 2px 0; }
+#map-pins .mp-i:hover { color: var(--red); }
+#map-pins .mp-i span { width: 21px; height: 21px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 40% 35%, #2a5a6a, #12303a); }
+#map-pins .mp-i span .ic { width: 13px; height: 13px; }
 #map-pins .mp-i em { font-style: normal; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#map-pins .mp-x { margin-left: auto; padding: 0 5px; color: var(--brass); font-weight: normal; opacity: 0.6; }
-#map-pins .mp-x:hover { opacity: 1; color: #f0806a; }
-#map-pins .mp-e { font-size: 13px; color: #b8ab92; font-style: italic; padding: 2px 8px; max-width: 220px; }
+#map-pins .mp-x { margin-left: auto; padding: 0 4px; font-size: 18px; font-weight: normal; opacity: 0.55; }
+#map-pins .mp-x:hover { opacity: 1; color: var(--red); }
 /* konum kartında hedefe yol ve tahmini süre (yaya, at, fayton) */
-.mme-eta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; font-size: 13px; color: #d8ccb4; }
+.mme-eta { display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 2px; font-size: 14.5px; color: #4a3426; }
 .mme-eta span { display: inline-flex; align-items: center; gap: 4px; }
 .mme-eta .ic { width: 14px; height: 14px; }
 /* kısa metin sorusu (işaret adı) */
 .ask-in { width: 100%; box-sizing: border-box; padding: 8px 10px; font: inherit; font-size: 18px; color: #f8f0dc; background: rgba(10, 7, 5, 0.6); border: 1px solid var(--brass-line); outline: none; }
 .ask-in:focus { border-color: var(--brass-hi); }
-.ml-t { font-family: var(--sc); font-size: 15px; letter-spacing: 3px; color: var(--gold); text-transform: uppercase; justify-content: center; padding: 0 0 8px; margin-bottom: 5px !important; position: relative; }
-.ml-t::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: -2px; height: 12px; background: var(--rule) center / 64px 12px no-repeat, linear-gradient(90deg, transparent, rgba(201, 164, 92, 0.45) 15%, rgba(201, 164, 92, 0.45) calc(50% - 38px), transparent calc(50% - 38px), transparent calc(50% + 38px), rgba(201, 164, 92, 0.45) calc(50% + 38px), rgba(201, 164, 92, 0.45) 85%, transparent) center / 100% 1px no-repeat; }
+.ml-t { display: flex; align-items: center; width: 100%; margin: 0 0 6px; padding: 0 0 7px; font: 400 17px var(--f-sc, 'Frontier Caps', 'Playfair Display SC', Georgia, serif); letter-spacing: 0.05em; text-align: left; color: #2a1a12; border: 0; background: url(../img/evrak/ince.webp) center bottom / 100% 5px no-repeat; }
+#map-legend .ml-t { cursor: pointer; } #map-legend .ml-t:hover { color: var(--red); } #map-legend.kapali .ml-t { margin: 0; padding: 0; background: none; } #map-legend.kapali .ml-t i { margin-left: 12px; }
 /* üstte, imlecin altındaki yer: kurdeleli kâğıt etiket */
 #map-info { position: absolute; left: 50%; top: 24px; transform: translateX(-50%); text-align: center; color: var(--ink); padding: 8px 34px 10px; max-width: 560px; pointer-events: none;
   background: var(--grain), linear-gradient(180deg, #f2e6c8, #dcc79d); border: 1px solid #6a4a24; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(120, 80, 30, 0.3); }
@@ -698,20 +698,19 @@ table.stats td:last-child { text-align: right; font-family: var(--type); }
 .mi-n { font-family: var(--sc); font-size: 24px; letter-spacing: 1px; }
 .mi-d { font-size: 15px; font-style: italic; color: #4a3420; }
 /* sol altta: neredesin, saat ve hava, görev hedefi */
-#map-me { position: absolute; left: 30px; bottom: 64px; min-width: 240px; max-width: 340px; padding: 11px 16px 12px; color: #efe6d2;
-  background: var(--grain), linear-gradient(180deg, rgba(30, 22, 15, 0.94), rgba(16, 11, 8, 0.94)); border: 1px solid var(--brass-line); border-left: 3px solid var(--brass); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5); pointer-events: none; }
+#map-me { position: absolute; left: 34px; bottom: 64px; box-sizing: border-box; min-width: 240px; max-width: 396px; padding: 15px 23px 15px; pointer-events: none; }
 #map-me:empty { display: none; }
-.mme-k { font-family: var(--sc); font-size: 12px; letter-spacing: 3px; color: var(--gold); text-transform: uppercase; }
-.mme-p { font-family: var(--sc); font-size: 22px; color: #f8f0dc; line-height: 1.15; }
-.mme-r { font-style: italic; color: #b8ab92; font-size: 14px; }
-.mme-t { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(201, 164, 92, 0.22); font-size: 14px; color: #d8ccb4; }
+.mme-k { font: 400 13px 'Frontier Caps', 'Playfair Display SC', Georgia, serif; letter-spacing: 0.08em; color: #6b3a1c; }
+.mme-p { font: 400 22px/1.15 'Frontier Caps', 'Playfair Display SC', Georgia, serif; color: #2a1a12; }
+.mme-r { font-style: italic; color: #5a4030; font-size: 15px; }
+.mme-t { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 14.5px; white-space: nowrap; color: #4a3426; }
 .mme-t .ic { width: 15px; height: 15px; }
-.mme-q { display: flex; align-items: center; gap: 7px; margin-top: 6px; font-size: 15px; color: #fff4dc; }
-.mme-q i { width: 8px; height: 8px; flex: none; transform: rotate(45deg); border: 2px solid var(--gold); background: rgba(201, 164, 92, 0.35); }
-.mme-q span { margin-left: auto; font-family: var(--type); font-size: 13px; color: var(--gold); white-space: nowrap; }
-@media (max-height: 680px) { #map-legend, #map-pins { font-size: 13px; padding: 8px 8px 6px; } #map-legend span { width: 18px; height: 18px; } #map-legend span .ic { width: 12px; height: 12px; } .mme-t { display: none; } }
-#map-hint { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 7px 20px 8px; font-size: 15px; white-space: nowrap; display: flex; align-items: center; gap: 4px; color: #e6dac4;
-  background: linear-gradient(180deg, rgba(26, 18, 12, 0.96), rgba(14, 10, 7, 0.96)); border: 1px solid var(--brass-line); border-bottom: none; box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.35); }
+.mme-q { display: flex; align-items: center; gap: 8px; margin-top: 7px; padding-top: 8px; font-size: 16.5px; color: #a5281c; background: url(../img/evrak/ince.webp) center top / 100% 5px no-repeat; }
+.mme-q i { width: 9px; height: 13px; flex: none; background: #a5281c; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.mme-q span { margin-left: auto; padding-left: 12px; color: #2a1a12; white-space: nowrap; }
+@media (max-height: 760px) { #map-legend, #map-pins { font-size: 14.5px; } #map-legend { width: 200px; padding: 14px 21px 13px; } #map-legend .ml-i { padding: 0; } #map-legend span { width: 19px; height: 19px; } #map-legend span .ic { width: 12px; height: 12px; } #map-legend .ml-t { font-size: 15.5px; padding-bottom: 5px; margin-bottom: 4px; } }
+@media (max-height: 680px) { .mme-t { display: none; } }
+#map-hint { position: absolute; left: 50%; bottom: 17px; transform: translateX(-50%); padding: 7px 20px 8px; font-size: 15px; white-space: nowrap; display: flex; align-items: center; gap: 4px; border-image-width: 26px; border-image-outset: 13px; }
 #map-cursor { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2px solid rgba(40, 20, 10, 0.85); border-radius: 50%; pointer-events: none; display: none; box-shadow: 0 0 0 1px rgba(240, 220, 170, 0.7); }
 #map-cursor::before, #map-cursor::after { content: ''; position: absolute; background: rgba(40, 20, 10, 0.85); }
 #map-cursor::before { left: 15px; top: -9px; width: 2px; height: 48px; clip-path: polygon(0 0, 100% 0, 100% 18px, 0 18px, 0 30px, 100% 30px, 100% 100%, 0 100%); }
@@ -1274,7 +1273,7 @@ body.film #hud, body.film #bubbles, body.film #awaremarks, body.film #touch { op
 .awm { position: fixed; left: 0; top: 0; --k: 0; pointer-events: none; }
 /* Ekran kenarı yön oku (js/nav.js): hedef ekranın dışındayken; görev altın, kişisel hedef mor */
 .nava { position: fixed; left: 0; top: 0; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 2px; transition: opacity 0.3s; --c: #e8b84a; }
-.nava.wp { --c: #c068d8; }
+.nava.wp { --c: #d9553d; }
 .nava.off { opacity: 0; }
 .nava svg { display: block; width: calc(20px * var(--hs, 1)); height: calc(20px * var(--hs, 1)); overflow: visible; filter: drop-shadow(0 0 1.5px #000) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7)); }
 .nava path { fill: var(--c); stroke: rgba(30, 18, 8, 0.6); stroke-width: 0.8; stroke-linejoin: round; }
@@ -2052,21 +2051,19 @@ body.touch .modal .btn.tch[data-act], body.touch #map-hint .btn.tch[data-act] { 
   .mm-minis.mm-board { margin-top: 0; }
 }
 @media (max-height: 500px) {
-  #map-legend { left: calc(18px + var(--sl)); top: calc(18px + var(--st)); min-width: 0; max-height: calc(100vh - 96px - var(--sb)); overflow-y: auto; font-size: 12px; padding: 6px 6px 4px; }
-  #map-legend .ml-i { padding: 1px 6px; }
-  #map-legend span { width: 16px; height: 16px; }
-  #map-legend span .ic { width: 11px; height: 11px; }
-  #map-pins { right: calc(18px + var(--sr)); top: auto; bottom: calc(54px + var(--sb)); max-height: 32vh; min-width: 0; max-width: 200px; font-size: 12px; padding: 6px 6px 4px; }
-  #map-pins:has(> .mp-e) { display: none; }
+  #map-legend, #map-pins, #map-me { border-image-width: 28px; border-image-outset: 14px; }
+  #map-legend { left: calc(22px + var(--sl)); top: calc(22px + var(--st)); width: 176px; max-height: calc(100vh - 92px - var(--st) - var(--sb)); padding: 10px 16px 9px; font-size: 14.5px; }
+  #map-legend .ml-t { min-height: 26px; font-size: 15px; } #map-legend .ml-i { min-height: 30px; padding: 0; } #map-legend span { width: 20px; height: 20px; } #map-legend .ml-eye { width: 30px; height: 30px; }
+  /* işaretlerin listesi kapalı duran açıklamaların altında; açıklamalar açılınca çekilir (pusula ve ölçek açıkta kalır) */
+  #map-pins { right: auto; left: calc(22px + var(--sl)); top: calc(94px + var(--st)); max-height: calc(100vh - 172px - var(--st) - var(--sb)); min-width: 0; max-width: 196px; font-size: 14px; padding: 10px 16px 9px; } #map-legend:not(.kapali) ~ #map-pins { visibility: hidden; }
   #map-info { top: calc(16px + var(--st)); padding: 4px 22px 5px; max-width: 44vw; }
   .mi-n { font-size: 18px; }
   .mi-d { font-size: 12px; }
-  #map-me { left: auto; right: calc(18px + var(--sr)); top: calc(18px + var(--st)); bottom: auto; min-width: 0; max-width: 220px; padding: 7px 10px 8px; }
+  #map-me { left: auto; right: calc(22px + var(--sr)); top: calc(22px + var(--st)); bottom: auto; min-width: 0; max-width: 246px; padding: 9px 17px 10px; }
   .mme-p { font-size: 17px; }
-  .mme-k { font-size: 10px; }
-  .mme-q { font-size: 13px; }
-  #map-hint { font-size: 13px; padding: 5px 12px 6px; bottom: calc(8px + var(--sb)); }
-  .ml-t { font-size: 12px; letter-spacing: 2px; padding-bottom: 5px; }
+  .mme-k { display: none; }
+  .mme-q { font-size: 14.5px; margin-top: 4px; padding-top: 6px; } .mme-eta { font-size: 13px; } .mme-r { font-size: 13px; }
+  #map-hint { font-size: 13.5px; padding: 3px 14px 4px; bottom: calc(15px + var(--sb)); }
 }
 
 /* ==========================================================

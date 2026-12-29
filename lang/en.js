@@ -1338,7 +1338,6 @@ I18N.add('en', {
     "Senin işaretin · tıkla: hedef, sağ tık: sil": "Your pin · click: set target, right-click: remove",
     " İşaret &nbsp; ": " Pin &nbsp; ",
     " Gizle/Göster &nbsp; ": " Hide/Show &nbsp; ",
-    "Sol Tık: Hedef &nbsp; Shift+Tık: İşaret &nbsp; Açıklamaya Tık: En Yakın Yer &nbsp; Sağ Tık / X: Kaldır &nbsp; Tekerlek: Yakınlaştır &nbsp; Sürükle: Kaydır": "Left Click: Target &nbsp; Shift+Click: Pin &nbsp; Click Legend: Nearest &nbsp; Right Click / X: Remove &nbsp; Wheel: Zoom &nbsp; Drag: Pan",
     "Hedef: {0}": "Target: {0}",
     "Gerektiğinde": "When Needed",
     "Her Zaman": "Always",
@@ -5106,7 +5105,6 @@ I18N.add('en', {
     /* ---------------- Dokunmatik (telefon ve tablet) ---------------- */
     "Haritada bir yere basılı tut: oraya işaret koy": "Press and hold a spot on the map to place a marker there",
     "📍 Hedef kaldırıldı": "📍 Waypoint removed",
-    "Dokun: Hedef &nbsp; Basılı Tut: İşaret &nbsp; Sürükle: Kaydır &nbsp; İki Parmak: Yakınlaştır &nbsp; {0} Kapat": "Tap: Waypoint &nbsp; Hold: Marker &nbsp; Drag: Pan &nbsp; Two Fingers: Zoom &nbsp; {0} Close",
     "Dokunmatik": "Touch",
     "Seçmek için dokun": "Tap to select",
     "Telefonunu yatay çevir": "Turn your phone sideways",
@@ -12718,5 +12716,7 @@ I18N.add('en', {
     "Eşin": "Your spouse",
     "Süren iş": "Current job",
     "Kasabalar": "Towns",
+    "Dokun: Hedef &nbsp; Basılı Tut: İşaret &nbsp; {0} Kapat": "Tap: Set Target &nbsp; Hold: Marker &nbsp; {0} Close",
+    "Sol Tık: Hedef &nbsp; Sağ Tık: Kaldır &nbsp; Shift+Tık: İşaret &nbsp; Açıklamaya Tık: En Yakın Yer": "Left Click: Set Target &nbsp; Right Click: Clear &nbsp; Shift+Click: Marker &nbsp; Click a Legend Entry: Nearest One",
   },
 });

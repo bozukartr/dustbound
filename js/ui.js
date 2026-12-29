@@ -1170,7 +1170,7 @@ const UI = {
     if (G.nomads) for (const nc of G.nomads) if (nc.era >= 0 && G.discovered.has(G.nomadId(nc))) icon(nc.x, nc.y, 'tent', '#f0e4c8', 'rgba(120,80,20,0.9)', 13);
     if (G.activeBounty && !G.activeBounty.done && G.activeBounty.status !== 'carried') icon(G.activeBounty.bx || G.activeBounty.x, G.activeBounty.by || G.activeBounty.y, 'skull', '#fff', 'rgba(150,20,20,0.95)', 15, true);
     if (G.firm && G.firm.con.length) for (const c of G.conActive()) { const b = G.conBuilding(c); if (b) icon(b.door.x, b.door.y, 'crate', '#f6e2a0', 'rgba(120,60,20,0.95)', 14); }   // sözleşmenin teslim yeri
-    if (G.waypoint) icon(G.waypoint.x, G.waypoint.y, 'waypoint', '#fff', 'rgba(140,40,140,0.95)', 15, true);
+    if (G.waypoint) icon(G.waypoint.x, G.waypoint.y, 'hedef', '#a5281c', 'rgba(244,231,197,0.98)', 15, true);
     // canlılar
     for (let ei = 0; ei < G.ents.length; ei++) {
       const e = G.ents[ei];
@@ -1377,13 +1377,20 @@ const UI = {
     this.mapDirty = true;
     this.map.lg = -1; this.map.lgPick = null;
     const lg = $('#map-legend');
-    const lbg = { tent: 'radial-gradient(circle at 40% 35%, #a02418, #5a0e08)', waypoint: 'radial-gradient(circle at 40% 35%, #a03aa0, #5a145a)', question: 'radial-gradient(circle at 40% 35%, #6a5a3a, #2a2014)' };
+    const lbg = { tent: 'radial-gradient(circle at 40% 35%, #a02418, #5a0e08)', waypoint: 'none', question: 'radial-gradient(circle at 40% 35%, #6a5a3a, #2a2014)' };
     // her türün yanında göz: haritada gizle / göster (hedef işareti hep görünür)
     const hid = new Set(G.settings.mapHide || []);
-    lg.innerHTML = `<div class="ml-t">${Tr`Açıklamalar`}</div>` + mapLegend().map(([a, b], i) => `<div class="ml-i${hid.has(a) ? ' off' : ''}" data-i="${i}" data-k="${a}"><span${lbg[a] ? ` style="background:${lbg[a]}"` : ''}>${Icons.glyph(a, '#f0e4c8')}</span>${b}${a !== 'waypoint' ? `<b class="ml-eye" title="${Tr('Haritada göster / gizle')}">${Icons.glyph('eye', '#efe6d2')}</b>` : ''}</div>`).join('');
+    lg.innerHTML = `<button type="button" class="ml-t">${Tr`Açıklamalar`}<i></i></button><div class="ml-l">` + mapLegend().map(([a, b], i) => `<div class="ml-i${hid.has(a) ? ' off' : ''}" data-i="${i}" data-k="${a}"><span${lbg[a] ? ` style="background:${lbg[a]}"` : ''}>${a === 'waypoint' ? Icons.glyph('hedef', '#a5281c') : Icons.glyph(a, '#f0e4c8')}</span>${b}${a !== 'waypoint' ? `<b class="ml-eye" title="${Tr('Haritada göster / gizle')}">${Icons.glyph('eye', '#4a3222')}</b>` : ''}</div>`).join('') + '</div>';
     this._mme = null; this.mapMeT = 0;
     $$('.ml-i', lg).forEach(n => { n.onclick = (e) => { e.stopPropagation(); if (e.target.closest('.ml-eye')) this.mapToggleCat(n.dataset.k); else this.mapLegendPick(+n.dataset.i); }; });
+    // açıklamalar başlığından açılıp kapanır; alçak ekranda (telefon) kapalı başlar, seçim ayarlarda kalır
+    $('.ml-t', lg).onclick = (e) => { e.stopPropagation(); this.mapLegendOpen(lg.classList.contains('kapali'), true); };
+    this.mapLegendOpen(G.settings.mapLg !== undefined ? G.settings.mapLg : innerHeight > 500);
     this.mapPinsRender();
+  },
+  mapLegendOpen(on, keep) {
+    $('#map-legend').classList.toggle('kapali', !on);
+    if (keep) { G.settings.mapLg = on; G.saveSettings(); Audio_.ui('move'); }
   },
   /* Açıklamadaki bir türü haritada gizle ya da göster; tercih ayarlarda saklanır */
   mapToggleCat(k) {
@@ -1457,7 +1464,7 @@ const UI = {
     else if (same(Nav.q)) d = Nav.left(Nav.q);
     else d = dist(P.x, P.y, tx, ty) * 1.3;
     const f = (spd) => { const m = d / spd * MIN_PER_SEC; return m >= 60 ? Tr`~${Math.round(m / 6) / 10} sa` : Tr`~${Math.max(1, Math.round(m))} dk`; };
-    const g = (k) => Icons.glyph(k, '#d8ccb4');
+    const g = (k) => Icons.glyph(k, '#4a3222');
     const out = [`${g('feet')}${f(58)}`];
     const h = G.horse;
     if (h && !h.dead) out.push(`${g('horse')}${f(95 * h.def.spd)}`);
@@ -1493,11 +1500,12 @@ const UI = {
     M.lgPick = { i, k };
     const t = ts[k];
     M.cx = t.x / TS; M.cy = t.y / TS; M.zoom = Math.max(M.zoom, 2.2); this.mapDirty = true;
+    if (innerHeight <= 500 && Input.device !== 'pad') this.mapLegendOpen(false);   // telefonda liste kapanır, bulunan yer görünür
     if (!t.keep) { G.setWaypoint(t.x, t.y, t.n); this.feed(Tr`📍 Hedef: ${t.n}${ts.length > 1 ? ` (${k + 1}/${ts.length})` : ''}`); }
     return t;
   },
   mapLegendFocus(i) {
-    this.map.lg = i;
+    this.map.lg = i; if (i >= 0 && Input.device === 'pad') this.mapLegendOpen(true);
     $$('#map-legend .ml-i').forEach(n => n.classList.toggle('on', +n.dataset.i === i));
   },
   mapResize() {
@@ -1630,7 +1638,7 @@ const UI = {
     if (I.pressed('alt2') && I.device === 'pad') { M.cx = G.player.x / TS; M.cy = G.player.y / TS; this.mapDirty = true; }
     if (I.pressed('back') || I.pressed('map')) { this.pop(m); return; }
     $('#map-cursor').style.display = I.device === 'pad' ? 'block' : 'none';
-    if ((this.mapMeT -= dt) <= 0) { this.mapMeT = 0.5; const h = this.mapMe(); if (this._mme !== h) { this._mme = h; $('#map-me').innerHTML = h; } }
+    if ((this.mapMeT -= dt) <= 0) { this.mapMeT = 0.5; const h = this.mapMe(); if (this._mme !== h) { this._mme = h; const me = $('#map-me'); me.innerHTML = h; $('#mapscreen').style.setProperty('--meh', me.offsetHeight + 'px'); } }   // açıklamalar kartın üstünde biter
     this.mapHover();
     this.drawMap();
   },
@@ -1649,8 +1657,8 @@ const UI = {
     else if (lh) html = lh;
     else html = `<div class="mi-n">${G.world.regionAt(wx, wy)}</div>`;
     if (this._mh !== html) { this._mh = html; $('#map-info').innerHTML = html; }
-    const hint = Input.device === 'touch' ? Tr`Dokun: Hedef &nbsp; Basılı Tut: İşaret &nbsp; Sürükle: Kaydır &nbsp; İki Parmak: Yakınlaştır &nbsp; ${Input.glyph('back')} Kapat`
-      : Tr`${Input.device === 'pad' ? Input.padGlyph(PS.UP) + Input.padGlyph(PS.DOWN) + Tr(' Açıklamalar &nbsp; ') + Input.glyph('confirm') + Tr(' Hedef Koy &nbsp; ') + Input.glyph('alt') + Tr(' Hedefi Kaldır &nbsp; ') + Input.glyph('tabL') + Tr(' İşaret &nbsp; ') + Input.glyph('tabR') + Tr(' Gizle/Göster &nbsp; ') + Input.padGlyph(PS.R2) + Input.padGlyph(PS.L2) + Tr(' Yakınlaştır &nbsp; ') + Input.glyph('alt2') + Tr(' Konumum') : Tr('Sol Tık: Hedef &nbsp; Shift+Tık: İşaret &nbsp; Açıklamaya Tık: En Yakın Yer &nbsp; Sağ Tık / X: Kaldır &nbsp; Tekerlek: Yakınlaştır &nbsp; Sürükle: Kaydır')} &nbsp; ${Input.glyph('back')} Kapat`;
+    const hint = Input.device === 'touch' ? Tr`Dokun: Hedef &nbsp; Basılı Tut: İşaret &nbsp; ${Input.glyph('back')} Kapat`
+      : Tr`${Input.device === 'pad' ? Input.padGlyph(PS.UP) + Input.padGlyph(PS.DOWN) + Tr(' Açıklamalar &nbsp; ') + Input.glyph('confirm') + Tr(' Hedef Koy &nbsp; ') + Input.glyph('alt') + Tr(' Hedefi Kaldır &nbsp; ') + Input.glyph('tabL') + Tr(' İşaret &nbsp; ') + Input.glyph('tabR') + Tr(' Gizle/Göster &nbsp; ') + Input.padGlyph(PS.R2) + Input.padGlyph(PS.L2) + Tr(' Yakınlaştır &nbsp; ') + Input.glyph('alt2') + Tr(' Konumum') : Tr('Sol Tık: Hedef &nbsp; Sağ Tık: Kaldır &nbsp; Shift+Tık: İşaret &nbsp; Açıklamaya Tık: En Yakın Yer')} &nbsp; ${Input.glyph('back')} Kapat`;
     if (this._mhint !== hint) { this._mhint = hint; $('#map-hint').innerHTML = hint; }
   },
   /* Harita: durağan katman (kâğıt, arazi, yollar, sis, etiketler, simgeler, işaretler) ayrı tuvalde tutulur. Harita açıkken
@@ -1808,7 +1816,8 @@ const UI = {
       const [x, y] = toS(pn.x, pn.y);
       c.font = 'italic 13px "IM Fell English", serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(236,224,196,0.85)'; c.strokeText(pn.n, x, y + 21); c.fillStyle = '#1a2a30'; c.fillText(pn.n, x, y + 21);
     }
-    if (G.waypoint) badge(G.waypoint.x, G.waypoint.y, 'waypoint', 'rgba(140,40,140,0.95)');
+    // hedef: kırmızı mürekkeple atılmış X
+    if (G.waypoint) { const [x, y] = toS(G.waypoint.x, G.waypoint.y), im = Icons.img('hedef', '#a5281c', 48), hl = Icons.img('hedef', '#f7eac8', 48); if (ok(im) && ok(hl)) { for (const [a, b] of [[-1.6, 0], [1.6, 0], [0, -1.6], [0, 1.6]]) c.drawImage(hl, x - 13 + a, y - 13 + b, 26, 26); c.drawImage(im, x - 13, y - 13, 26, 26); } }
     // oyuncu: koyu rozet, pirinç kenar ve yön oku (nabız gibi atan halkalar her karede drawMap'te)
     const P = G.player;
     const [px, py] = toS(P.x, P.y);
@@ -1885,7 +1894,7 @@ const UI = {
     const P = G.player, W = G.world, t = W.townAt(P.x, P.y, 20), reg = W.regionAt(P.x, P.y);
     let q = '';
     if (G.waypoint) q = `<div class="mme-q"><i></i>${G.waypoint.n ? Tr`Hedef: ${escapeHtml(G.waypoint.n)}` : Tr('Hedef işareti')}<span>${fmtDist(dist(P.x, P.y, G.waypoint.x, G.waypoint.y))}</span></div>` + this.mapEta(G.waypoint.x, G.waypoint.y);
-    return `<div class="mme-k">${Tr('Konumun')}</div><div class="mme-p">${t ? t.n : reg}</div>${t ? `<div class="mme-r">${reg}</div>` : ''}<div class="mme-t">${Icons.glyph(this.weatherGlyph(), '#efe6d2')}${this.weatherName()} • ${Math.round(G.feltTemp)}° • ${G.timeStr()} • ${G.dateStr()}</div>${q}`;
+    return `<div class="mme-k">${Tr('Konumun')}</div><div class="mme-p">${t ? t.n : reg}</div>${t ? `<div class="mme-r">${reg}</div>` : ''}<div class="mme-t">${Icons.glyph(this.weatherGlyph(), '#4a3222')}${this.weatherName()} • ${Math.round(G.feltTemp)}° • ${G.timeStr()} • ${G.dateStr()}</div>${q}`;
   },
   /* Genel haritanın bölgeleri oyun sürerken. Oyuncunun çevresi (radar gösterir): boş karelerde, işlemci hep doluysa on karede bir. Uzak
      bölgeler yalnız harita açılınca görünür: oyuncu dururken ve işlemci boşken dolar, giderken kareden pay almaz */

@@ -33,7 +33,7 @@ const Evrak = {
   /* kâğıtlar oyun başlayınca, binanın çizimi içeri girince: menü açılırken beklenmez */
   warm() { this.book(); for (const n of ['kagit', 'yaprak', 'alt', 'ince', 'belge-kahve', 'belge-kizil', 'belge-mavi', 'belge-yesil', 'dugme-kahve', 'dugme-kizil', 'dugme-mavi', 'dugme-yesil']) this.load(n); },
   /* defterin kapağı ekranın biçimine göre: alçak ekranda geniş olanı */
-  book() { for (const n of [innerHeight <= 560 ? 'defter-genis' : 'defter', 'etiket', 'etiket-on', 'ince']) this.load(n); },
+  book() { for (const n of [innerHeight <= 560 ? 'defter-genis' : 'defter', 'etiket', 'etiket-on', 'ince', 'alt', 'kart']) this.load(n); },
   enter(b) { if (b && b !== this.b) { this.b = b; if (!this.w) { this.w = 1; this.warm(); } this.load(this.bina(b.type, b)); if (b.def && b.def.svc && b.def.svc.includes('property')) for (const q of PROPERTIES) this.load('mulk-' + q.id); if (b.type === 'sheriff') { for (const n of ['ilan', 'civi', 'baski']) this.load(n); for (const q of G.bounties || []) this.load('yuz-' + (q.f !== undefined ? q.f : 'yok')); } } },
   /* başlık harflerinin altındaki koyu kat aynı yazıdır (data-t); içinde etiket olan başlık düz yazılır */
   title(t) { const s = String(t), n = s.replace(/&[a-z#0-9]+;/gi, 'x').length; return /</.test(s) ? `<span>${s}</span>` : `<span class="ev-t" data-t="${s.replace(/"/g, '&quot;')}" style="--n:${Math.max(8, n)}">${s}</span>`; },
