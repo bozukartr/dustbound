@@ -1388,7 +1388,7 @@
      sonucunu verir. Sık ormanlı bir blok tek seferde 20 ms'yi aşabiliyordu (atla giderken kare takılması).
      Blok çeyrek çeyrek (8×8 karo) kurulur; her çeyreğin kendi kutusu vardır (subs): ekranın dışında kalan çeyrek çizilmez. */
   function objectsBegin(gl, W, tx0, ty0, tx1, ty1) {
-    const m = new Mesh(8192), info = { fires: [], leafy: [], herbs: [], arts: [], steam: [], regrow: false };
+    const m = Mesh.scene(8192), info = { fires: [], leafy: [], herbs: [], arts: [], steam: [], regrow: false };
     const quads = [], subs = [], box = m.bb;
     for (let y = ty0; y < ty1; y += 8) for (let x = tx0; x < tx1; x += 8) quads.push([x, y, Math.min(tx1, x + 8), Math.min(ty1, y + 8)]);
     let it = null, first = 0;
@@ -1409,7 +1409,7 @@
       },
       finish() {
         m.bb = box;
-        const mesh = m.count ? new GPUMesh(gl, m, gl.TRIANGLES, true) : null;
+        const mesh = m.count ? new GPUMesh(gl, m, gl.TRIANGLES, true) : null; m.done();
         return Object.assign(info, { mesh, subs: mesh ? subs.map(([a, n, bb]) => new MeshRange(mesh, a, n, bb)) : [] });
       },
     };
@@ -1428,6 +1428,18 @@
   }
   // Doku ve geometri aynı pencereye aittir. İki komşu satırdan normal
   // hesaplamak için pencerenin dışından da birer örnek al.
+  // zemin üçgenlerinin sırası pencerenin yalnız boyuna bağlıdır: bir kez kurulur. Üçgenler 32 sütunluk şeritler hâlindedir:
+  // çizici yalnız görünen şeritlerin görünen satırlarını gönderir (gl3d.js)
+  let GRID = null;
+  function terrainGrid(tw, th, strip) {
+    if (GRID && GRID.tw === tw && GRID.th === th) return GRID.a;
+    const a = new Uint32Array(tw * th * 6), stride = tw + 1;
+    for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) {
+      const q = Math.floor(x / strip), i = y * stride + x; let k = ((q * th + y) * strip + x - q * strip) * 6;
+      a[k++] = i; a[k++] = i + stride + 1; a[k++] = i + 1; a[k++] = i; a[k++] = i + stride; a[k++] = i + stride + 1;
+    }
+    GRID = { tw, th, a }; return a;
+  }
   function terrainBegin(gl, W, tx0, ty0, tw, th, reuse = null) {
     // Mevsim ve nesne değişiminde aynı köşe ağını ikinci kez kurma.
     if (reuse) {
@@ -1443,11 +1455,9 @@
     }
     const version = W._groundVersion;
     const bytes = new Uint8Array(tw * th * 4), stride = tw + 1, pitch = stride + 2;
-    const gm = new Mesh(stride * (th + 1)), grid = new Uint32Array(tw * th * 6);
+    const strip = tw % 32 ? tw : 32, gm = Mesh.scene(stride * (th + 1)), grid = terrainGrid(tw, th, strip);
     const rows = new Float32Array(3 * pitch), col = [0.4, 0.5, 0.3];
     gm.set({ mat: MAT.TERRAIN, flags: 0, param: 0 });
-    // üçgenler 32 sütunluk şeritler halinde sıralanır: çizici yalnız görünen şeritlerin görünen satırlarını gönderir (gl3d.js)
-    const strip = tw % 32 ? tw : 32;
     let y = -2, hb = null, hx = 0;
     return {
       rect: [tx0, ty0, tw, th],
@@ -1461,15 +1471,9 @@
           if (y >= 0) {
             if (y < th) tileRows(W, bytes, tx0, ty0, tw, y, y + 1);
             for (let x = 0; x <= tw; x++) {
-              const i = cur + x + 1, a = y * stride + x;
+              const i = cur + x + 1;
               gm.vw([(tx0 + x) * TS, rows[i], (ty0 + y) * TS],
                 [(rows[i - 1] - rows[i + 1]) / (2 * TS), 1, (rows[prev + x + 1] - rows[next + x + 1]) / (2 * TS)], col);
-              if (x < tw && y < th) {
-                const q = Math.floor(x / strip);
-                let k = ((q * th + y) * strip + x - q * strip) * 6;
-                grid[k++] = a; grid[k++] = a + stride + 1; grid[k++] = a + 1;
-                grid[k++] = a; grid[k++] = a + stride; grid[k++] = a + stride + 1;
-              }
             }
           }
           y++;
@@ -1477,8 +1481,8 @@
         return y > th;
       },
       finish() {
-        const tex = D3.renderer.tileTexture(bytes, tw, th);
-        return { mesh: new GPUMesh(gl, gm, gl.TRIANGLES, false, grid), ground: true, strip, version, heights: W._heights, tex, rect: [tx0, ty0, tw, th] };
+        const tex = D3.renderer.tileTexture(bytes, tw, th), mesh = new GPUMesh(gl, gm, gl.TRIANGLES, false, grid); gm.done();
+        return { mesh, ground: true, strip, version, heights: W._heights, tex, rect: [tx0, ty0, tw, th] };
       },
     };
   }

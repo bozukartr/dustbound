@@ -744,6 +744,7 @@ table.stats td:last-child { text-align: right; font-family: var(--type); }
 .mm-sign { position: absolute; left: calc(var(--mu) * 3.2 + var(--sl, 0px)); top: calc(var(--mu) * 9 + var(--st, 0px)); bottom: 0; font-size: var(--mu); }
 .mm-bd { position: absolute; z-index: -1; pointer-events: none; display: block; }
 .mm-cv { position: absolute; pointer-events: none; display: block; }
+#mainmenu.mm-bos #mm-sign, #mainmenu.mm-bos #mm-logo, #mainmenu.mm-bos #mm-wiki { opacity: 0; }   /* tabela çizilirken (bir iki kare) */
 #mainmenu .cut { color: transparent; text-shadow: none; }   /* yazının oyulmuş çizimi üstündedir; metin ekran okuyucu ve ölçü içindir */
 .mm-post { position: absolute; z-index: 0; left: 2.7em; top: -1.1em; bottom: 0; width: 1.9em; }
 .mm-items { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 0.62em; }
