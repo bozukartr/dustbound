@@ -71,6 +71,15 @@ module.exports = {
       t.ok(fs.existsSync(path.join(DESK, 'steam', 'icons', 'community_icon.jpg')), 'topluluk simgesi var');
     });
 
+    await t.step('Mac: geçici imza, tek paket iki işlemci, yönerge ve simge pakette; menü çubuğunda çıkış ve yapıştır, oyunun tuşları yok', async () => {
+      const K = JSON.parse(fs.readFileSync(path.join(DESK, 'package.json'), 'utf8')), M = K.build.mac, src = fs.readFileSync(path.join(DESK, 'main.js'), 'utf8');
+      t.ok(/--mac dmg --universal/.test(K.scripts['dist:mac']) && M.x64ArchFiles, 'evrensel dmg', K.scripts['dist:mac']);
+      t.eq([M.identity, M.hardenedRuntime], ['-', false], 'imzasız uygulamayı Apple Silicon açmaz; sıkı kip geçici imzayla Steam kütüphanesini yükletmez');
+      for (const f of [M.icon, ...K.build.dmg.contents.map(c => c.path).filter(f => f && !f.startsWith('/'))]) t.ok(fs.existsSync(path.join(DESK, f)), 'dosya var', f);
+      const fn = src.slice(src.indexOf('function macMenu()'), src.indexOf('let win = null')), roles = [...fn.matchAll(/I\('(\w+)'/g)].map(q => q[1]);
+      t.ok(['quit', 'copy', 'paste', 'hide'].every(q => roles.includes(q)) && !roles.some(q => /reload|close/.test(q)), 'menü', roles); t.ok(/darwin' \? macMenu\(\) : null/.test(src), 'yalnız Mac\'te');
+    });
+
     await t.step('başarım listesi ve simgeleri oyundaki başarımlarla aynı', async () => {
       const ctx = vm.createContext({});
       vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', 'data.js'), 'utf8') + ';this.A = ACHIEVEMENTS.map(a => "ACH_" + a.id.toUpperCase());', ctx);
