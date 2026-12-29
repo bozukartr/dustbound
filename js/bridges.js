@@ -124,15 +124,16 @@ const Bridges = {
       const S = this.smooth(A.pts, wet > 500 ? 14 : 26), b = new Bridge('road', S, A.wa, A.wb, clamp(13 + wet * 0.03, 14, 22), r.spur ? K.HW_S : K.HW), k = b.L / (A.pts.reduce((d, p, i) => i ? d + Math.hypot(p[0] - A.pts[i - 1][0], p[1] - A.pts[i - 1][1]) : 0, 0) || 1);
       B.list.push(k > 0.5 ? new Bridge('road', S, A.wa * k, A.wb * k, clamp(13 + wet * 0.03, 14, 22), b.hw) : b);
     } }
-    for (const b of B.list) { this.lay(W, B, b); yield; }
-    for (const r of W.roads || []) this.snap(B, r.pts);
+    for (const b of B.list) { yield* this.lay(W, B, b); yield; }
+    for (const r of W.roads || []) { this.snap(B, r.pts); yield; }
     W.bridges = B.list;
   },
   /* karoları hazırla: köprünün altı ve çevresi */
-  lay(W, B, b) {
+  *lay(W, B, b) {
     b.b0 = Math.max(0, W.groundZ(b.p[0][0], b.p[0][1])); b.b1 = Math.max(0, W.groundZ(b.p[b.n][0], b.p[b.n][1]));
     const R = b.hw + 6 + (b.H + 2) / BRIDGE.SIDE, r = Math.ceil(R / 16) + 1, seen = new Map();
     for (let k = 0; k < b.n; k++) {
+      if (k % 16 === 15) yield;
       const x = (b.p[k][0] + b.p[k + 1][0]) / 2, y = (b.p[k][1] + b.p[k + 1][1]) / 2, tx = x >> 4, ty = y >> 4;
       const d = B.D.get(ty * WW + tx); if (d) d.push([b, k]); else B.D.set(ty * WW + tx, [[b, k]]);
       for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
@@ -140,7 +141,8 @@ const Bridges = {
         const q = (ty + j) * WW + tx + i, s = seen.get(q); if (s) { s[1] = Math.min(s[1], k); s[2] = Math.max(s[2], k); } else seen.set(q, [b, k, k]);
       }
     }
-    for (const [i, s] of seen) {
+    let n = 0; for (const [i, s] of seen) {
+      if (++n % 64 === 0) yield;
       s[1] = Math.max(0, s[1] - 1); s[2] = Math.min(b.n - 1, s[2] + 1);
       const L = B.M.get(i); if (L) L.push(s); else B.M.set(i, [s]);
       const tx = i % WW, ty = (i / WW) | 0; B.S[(ty >> 4) * this.SN + (tx >> 4)] = 1;

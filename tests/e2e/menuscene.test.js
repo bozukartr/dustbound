@@ -7,7 +7,8 @@ module.exports = {
     const media = [], p = await t.page({ before: async page => { page.on('request', q => { if (/\.(mp4|webm)/i.test(q.url())) media.push(q.url()); }); } });
     const drawn = (n = 1) => p.waitForFunction((n) => UI.scene.person_ && UI.scene.person_.ready && UI.scene.shots >= n, n, { timeout: 30000 });
     const FACE = { look: { sex: 'f', skin: '#e8c4a2', hair: '#8a3f1c', hairStyle: 9, beard: 0, hat: 'gambler', hatCol: '#4a3a30', coat: '#4a6a78', outfit: 'duster', coatLen: 1, shirt: '#e6dcc4', pants: '#4a4038', eyes: '#4a6a4a', tie: 0 }, horse: { col: '#d8c8a8', mane: '#f0e6d0' } };
-    const life = (o) => p.evaluate((o) => { G._si = G._si || G.saveInfo; G.saveInfo = () => (o ? Object.assign({ slot: 9, kind: 'auto', name: 'Clara Quinn', age: 24, money: 300, place: 'Harlow', year: 1893, playtime: 60, biz: 1 }, o) : null); UI.showMainMenu(); }, o);
+    const flat = () => p.waitForFunction(() => UI.scene.w && !UI.scene.bs, null, { timeout: 15000 });   // tabela karelere yayılarak çizilir
+    const life = (o) => p.evaluate((o) => { G._si = G._si || G.saveInfo; G.saveInfo = () => (o ? Object.assign({ slot: 9, kind: 'auto', name: 'Clara Quinn', age: 24, money: 300, place: 'Harlow', year: 1893, playtime: 60, biz: 1 }, o) : null); UI.showMainMenu(); }, o).then(flat);
     // kişinin çizimi: ortalama renk ve dolu nokta sayısı
     const who = () => p.evaluate(() => { const c = UI.scene.snap(), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0, h = 0, b = 0; for (let i = 0; i < d.length; i += 16) if (d[i + 3] > 200) { n++; h = (h * 31 + d[i] * 3 + d[i + 2]) | 0; if (d[i + 2] > d[i] + 14) b++; } return { fill: n / (d.length / 16), h, blue: b / Math.max(1, n) }; });
 
@@ -124,7 +125,7 @@ module.exports = {
 
     await t.step('her pencere boyunda: resim boşluk bırakmaz, tabela ekranda ve kişiye değmez', async () => {
       const bad = []; for (const [w, h] of [[1280, 720], [1920, 1080], [1024, 768], [2560, 1080], [960, 540]]) {
-        await p.setViewportSize({ width: w, height: h }); await life({ face: FACE }); await t.sleep(250);
+        await p.setViewportSize({ width: w, height: h }); await life({ face: FACE }); await t.sleep(250); await flat();
         const r = await p.evaluate(() => { const B = (s) => { const b = (typeof s === 'string' ? document.querySelector(s) : s).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }, S = B('#mm-scene'), W = B('#mm-who'), T = B('#mm-logo canvas'), out = []; if (S[0] > 0.5 || S[1] > 0.5 || S[2] < innerWidth - 0.5 || S[3] < innerHeight - 0.5) out.push('boşluk ' + S); const man = W[0] + (W[2] - W[0]) * 0.22; for (const n of document.querySelectorAll('.mm-board')) { const b = B(n); if (b[0] < 0 || b[1] < T[3] - 14 || b[3] > innerHeight) out.push('tahta ' + b.map(Math.round)); if (b[2] > man) out.push('kişiye değiyor ' + b.map(Math.round)); } if (T[0] < 0 || T[2] > innerWidth) out.push('başlık'); return out; });
         if (r.length) bad.push(w + 'x' + h + ': ' + r.join('; ')); }
       t.eq(bad, []); await p.setViewportSize({ width: 1280, height: 720 });

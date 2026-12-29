@@ -1952,7 +1952,7 @@ class World {
         C[cy * CW + cx] = Math.max(c / 16, mx * 0.6);
       }
     };
-    for (let cy = 0; cy < CHH; cy++) { row(cy); if (cy % 48 === 47) yield; }
+    for (let cy = 0; cy < CHH; cy++) { row(cy); if (cy % 12 === 11) yield; }
     for (const t of this.towns) {
       for (let y = t.y; y < t.y + t.h; y++) for (let x = t.x; x < t.x + t.w; x++) {
         const c = ((y / CG) | 0) * CW + ((x / CG) | 0);
@@ -2886,7 +2886,7 @@ class World {
     for (let t = 0; t < TINFO.length; t++) for (let o = 0; o < 256; o++) L[t << 8 | o] = t === T.DEEP ? (SOLID_O[o] ? 1 : 2) : isCliffT(t) && !SOLID_O[o] ? 4 : TINFO[t].solid ? 1 : SOLID_O[o] ? (TRUNK_O[o] ? 5 : 1) : 0;
     for (const o of [O.SEQUOIA, O.WINDMILL, O.REFINERY, O.REFWRECK, O.WTOWER, O.SHIP, O.ARCH, O.WAGON]) BIG[o] = 1;
     const part = (a, b) => { for (let i = a; i < b; i++) { const o = obj[i]; S[i] = F[i] & 8 ? 1 : L[tile[i] << 8 | o]; if (BIG[o]) big.push(i); } };
-    for (let a = 0; a < N; a += 1 << 20) { part(a, Math.min(N, a + (1 << 20))); yield; }
+    for (let a = 0; a < N; a += 1 << 18) { part(a, Math.min(N, a + (1 << 18))); yield; }
     if (this._deck) for (const i of this._deck.keys()) S[i] = 0;
     if (this._guards) for (const i of this._guards) S[i] = 1;
     // sekoya ve kemer daha büyük
@@ -2897,7 +2897,7 @@ class World {
       if (o === O.ARCH) { this.solid[i - 3] = this.solid[i + 3] = this.solid[i - 2] = this.solid[i + 2] = 1; this.solid[i] = 0; }
       if (o === O.WAGON) { this.solid[i + 1] = 1; }
     }
-    let n = 0; for (const b of this.buildings) if (b.enter) { this.buildingSolid(b); if (++n % 60 === 0) yield; }
+    let n = 0; for (const b of this.buildings) if (b.enter) { this.buildingSolid(b); if (++n % 20 === 0) yield; }
   }
   buildingSolid(b) {
     if(b.facing)return Facade.solid(this,b);
@@ -3026,7 +3026,7 @@ class World {
       if (this.season === 3 && SNOWABLE[t] && this.snowAmt(i, 0) > 0.25) { r = 238; g = 236; b = 230; }
       d[q] = (r + sh) * 0.94 + 18; d[q + 1] = (g + sh) * 0.92 + 12; d[q + 2] = (b + sh * 0.8) * 0.86 + 4; d[q + 3] = 255;
     } };
-    for (let y = 0; y < h; y++) { row(y); if (y % 96 === 95) yield; }
+    for (let y = 0; y < h; y++) { row(y); if (y % 24 === 23) yield; } yield;
     const c = makeCanvas(w, h), m = this.mapCanvas, x = m.getContext('2d'); c.getContext('2d').putImageData(img, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(c, 0, 0, m.width, m.height);
     x.getImageData(0, 0, 1, 1);   // taslak hemen çizilsin: Safari bekleyen çizimi sonra gelen bölgelerin üstüne basmasın
   }

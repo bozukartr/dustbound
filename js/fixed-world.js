@@ -8,31 +8,11 @@ const FixedWorld = (() => {
   const valid = ok => { if (!ok) throw Error('Geçersiz dünya verisi'); };
   const int = (n,a,b) => Number.isInteger(n) && n>=a && n<=b;
   const fields = ['buildings','towns','pois','roads','rails','lines','lights','chests','signs','lots','riverPaths','ponds'];
-  async function inflate(src, limit, target) {
-    valid(typeof src === 'string' && src.length <= 32*1024*1024);
-    let bytes;
-    if (Uint8Array.fromBase64) bytes = Uint8Array.fromBase64(src);
-    else { const s = atob(src), n = s.length; bytes = new Uint8Array(n); for (let i = 0; i < n; i++) bytes[i] = s.charCodeAt(i); }
-    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
-    const decoder = new TextDecoder('utf-8',{fatal:true});
-    let off=0, text='';
-    try {
-      for (;;) {
-        const {value,done}=await stream.read();
-        if (done) break;
-        valid(off+value.length<=limit);
-        if (target) target.set(value,off);
-        else text+=decoder.decode(value,{stream:true});
-        off+=value.length;
-      }
-    } finally { await stream.cancel().catch(()=>{}); }
-    if (target) valid(off===limit);
-    else return JSON.parse(text+decoder.decode());
-  }
-  // Restore shared references (town.buildings, lots, rail lines) in two passes.
-  function graph(table) {
+  const { inflate }=WorldUnpack;   // js/world-unpack.js
+  // Restore shared references (town.buildings, lots, rail lines) in two passes. out[0]: the root record.
+  function* graph(table,out) {
     valid(Array.isArray(table) && table.length<2000000);
-    const nodes=table.map(([kind,v])=>{
+    const node=([kind,v])=>{
       valid(Array.isArray(v));
       switch(kind) {
         case 'a': return [];
@@ -41,22 +21,23 @@ const FixedWorld = (() => {
         case 'u': return Uint8Array.from(v);
         default: throw Error('Bilinmeyen kayıt türü');
       }
-    });
+    }, nodes=[];
+    for (let i=0;i<table.length;i++) { nodes.push(node(table[i])); if ((i&2047)===2047) yield; }
     function read(v) {
       if (v===null || typeof v!=='object') return v;
       valid(Array.isArray(v) && v.length===1 && int(v[0],0,nodes.length-1));
       return nodes[v[0]];
     }
-    table.forEach(([kind,list],i)=>{
-      const node=nodes[i];
+    for (let i=0;i<table.length;i++) {
+      const [kind,list]=table[i], node=nodes[i]; if ((i&1023)===1023) yield;
       if (kind==='a') for (const v of list) node.push(read(v));
       if (kind==='m') for (const [k,v] of list) node.set(read(k),read(v));
       if (kind==='o') for (const [k,v] of list) {
         valid(typeof k==='string' && !['__proto__','prototype','constructor'].includes(k));
         node[k]=read(v);
       }
-    });
-    return nodes[0];
+    }
+    out[0]=nodes[0];
   }
   function indexSites(w,sites) {
     valid(Array.isArray(sites) && sites.length<=5000);
@@ -92,31 +73,31 @@ const FixedWorld = (() => {
     }
     w._authored={cells,sectors};
   }
-  // Content tag, independent of formatting. A save from another map is moved to this one (js/savekeep.js SaveMove).
-  function tag(p) {
-    const text=JSON.stringify([p.layers,p.discoveries,p.wideRivers,p.seed,...(p.spans?.length?[p.spans]:[])]);
-    let a=2166136261,b=5381;
-    for(let i=0;i<text.length;i++){ const c=text.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c; }
-    return 'world4-'+(a>>>0).toString(36)+'-'+(b>>>0).toString(36);
-  }
-  /* Arka planda hazırlık (menü): iş 8 ms'lik dilimlere bölünür, menü takılmaz. Oyuna girilince (bg = false) kalanı ara vermeden biter */
+  /* Arka planda hazırlık (menü): iş 7 ms'lik dilimlere bölünür, her dilim bir kare çizildikten hemen sonra çalışır: menünün karesinden
+     geriye kalan boşluğu kullanır, menü takılmaz. Oyuna girilince (bg = false) kalanı ara vermeden biter */
   let bg=false;
-  const pause = () => new Promise(r=>setTimeout(r,12));
-  async function slices(steps) { let t=performance.now(); for (const s of steps) { void s; if (bg && performance.now()-t>8) { await pause(); t=performance.now(); } } if (bg) await pause(); }
-  async function decode(p, progress=()=>{}) {
+  const pause = () => new Promise(r=>{ let n=0; const go=()=>{ if(!n){ n=1; r(); } }; setTimeout(go,60); if(!document.hidden) requestAnimationFrame(()=>setTimeout(go,0)); });
+  async function slices(steps) { let t=performance.now(); for (const s of steps) { void s; if (bg && performance.now()-t>7) { await pause(); t=performance.now(); } } if (bg) await pause(); }
+  /* u: harita iş parçacığı (js/world-unpack.js); yoksa katmanlar burada açılır */
+  async function decode(p, progress=()=>{}, u=null, id='') {
     valid(p?.format==='frontiers-end-world' && p.version===4 && p.width===WW && p.height===WH &&
       p.tilePixels===TS && typeof p.wideRivers==='boolean' && (p.seed|0)===p.seed && p.layers);
-    const id=tag(p);
+    if (!u) { const out=[]; await slices(WorldUnpack.tag(p,out)); id=out[0]; }
     // Internal decoration and NPC variation use the same fixed value as the editor.
     const w=new World(p.seed,p.wideRivers);
-    w._mapId=id;
-    const grids=['tile','obj','flags','bid','heat','elev','bcell'];
-    for (const [i,k] of grids.entries()) {
+    w._mapId=id; if (bg) await pause();
+    for (const [i,k] of WorldUnpack.GRIDS.entries()) {
       progress(Tr('Harita yükleniyor…'),.06+.08*i);
       const buf=new Uint8Array(w[k].buffer);
-      await inflate(p.layers[k],buf.byteLength,buf); if (bg) await pause();
+      if (u) { const m=await u.next('grid'); valid(m.k===k && m.buf.byteLength===buf.length); buf.set(new Uint8Array(m.buf)); }
+      else await inflate(p.layers[k],buf.byteLength,buf);
+      if (bg) await pause();
     }
-    const data=graph(await inflate(p.layers.records,96*1024*1024));
+    let table;
+    if (u) { table=[]; for (;;) { const m=await u.next('rows'); for (const r of m.rows) table.push(r); if (bg) await pause(); if (table.length>=m.n || !m.rows.length) break; } u.close(); }
+    else table=await inflate(p.layers.records,WorldUnpack.LIMIT);
+    const root=[]; await slices(graph(table,root)); table=null;
+    const data=root[0];
     for(const k of fields) {
       valid(k==='chests'? data[k] instanceof Map : Array.isArray(data[k]));
       w[k]=data[k];
@@ -132,7 +113,7 @@ const FixedWorld = (() => {
       b.def=BUILDINGS[b.type];
     });
     { const T_=w.tile, B_=w.bid, N=WW*WH; let mt=0, b0=0, b1=-1;
-      for (let i=0;i<N;i++) { const t=T_[i], b=B_[i]; if (t>mt) mt=t; if (b<b0) b0=b; if (b>b1) b1=b; }
+      await slices((function*(){ for (let i=0;i<N;) { const e=Math.min(N,i+(1<<20)); let m=mt,l=b0,h=b1; for (;i<e;i++) { const t=T_[i], b=B_[i]; if (t>m) m=t; if (b<l) l=b; if (b>h) h=b; } mt=m; b0=l; b1=h; yield; } })());
       valid(mt<TINFO.length && b0>=-1 && b1<w.buildings.length); }
     w._ports=w.buildings.filter(b=>b.type==='docks' && b.harborPier);
     for(const b of w._ports)valid(int(b.harborPier.x,0,WW*TS-1)&&int(b.harborPier.y,0,WH*TS-1));
@@ -178,17 +159,24 @@ const FixedWorld = (() => {
     if (ahead || G.world || G.state!=='menu') return;
     bg=true; const p=ahead=open(()=>{}); p.done=false; p.then(()=>{ p.done=true; },()=>{ if (ahead===p) ahead=null; }).then(()=>{ bg=false; });
   }
+  let alone=false;   // iş parçacığı bir kez hata verdi: dosya sayfada açılır
   async function open(progress) {
-    let p;
+    let p, u=null;
     try {
       if (window.native?.readWorld) p=JSON.parse(await window.native.readWorld());
       else {
         const w=warmed; warmed=null;
-        const buf=(w && await w.catch(()=>null)) || await get(), text=new TextDecoder().decode(buf); if (bg) await pause();
+        const buf=(w && await w.catch(()=>null)) || await get();
+        if (!alone) { const len={}; for (const k of WorldUnpack.GRIDS) len[k]=({tile:1,obj:1,flags:1,heat:1,elev:1,bid:2})[k]*WW*WH || CW*CHH; u=await WorldUnpack.open(buf,len); }
+        if (u) {
+          let m; try { m=await u.next('head'); p=m.p; return await decode(p,progress,u,m.id); }
+          catch(e) { u.close(); if (p?.version<4) throw e; console.warn('world-unpack',e); alone=true; return await open(progress); }
+        }
+        const text=new TextDecoder().decode(buf); if (bg) await pause();
         p=JSON.parse(text); if (bg) await pause();
       }
       return await decode(p,progress);
-    } catch(e) { e.old=p?.format==='frontiers-end-world' && p.version<4; throw e; }
+    } catch(e) { if (e.old===undefined) e.old=p?.format==='frontiers-end-world' && p.version<4; throw e; }
   }
   async function load() {
     const a=ahead; ahead=null; bg=false;

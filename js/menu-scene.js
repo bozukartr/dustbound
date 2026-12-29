@@ -7,8 +7,9 @@
    giysisi, atı, atındaki yük; çevresindeki eşya varlığına, kuşlar itibarına göredir. Sigaranın dumanı ayrı tuvaldedir.
    Düğmeler sırta dikili yol tabelasının tahtalarıdır; yazıları tahtaya oyulmuştur. Online'ın tahtası boyanmamış, yazısı yarım
    kalmış bir oymadır.
-   Yükü: resimler CSS ile üst üste durur, saniyede birkaç kez saydamlığı değişir; kişi telefonda saniyede 30 karedir, yetişemezse
-   çözünürlüğü düşer. Ekran kartı yoksa arada bir çizilir.
+   Yükü: resimler CSS ile üst üste durur, saniyede birkaç kez saydamlığı değişir (her biri kendi katmanında: ekran yeniden boyanmaz);
+   kişi telefonda saniyede 30, bilgisayarda en çok 60 karedir, yetişemezse çözünürlüğü düşer. Ekran kartı yoksa arada bir çizilir.
+   Tabela yazı tipi inince bir kez, karelere yayılarak çizilir; ölçü değişmedikçe çizimler yeniden kullanılır.
    ========================================================== */
 const MENU_DAYS = [[0, 'gece'], [4.7, 'gece'], [6.3, 'safak'], [8.6, 'gunduz'], [15.8, 'gunduz'], [17.7, 'aksam'], [18.9, 'aksam'], [20.5, 'gece'], [24, 'gece']];
 /* kişinin ışığı: yönü (x sağ, y yukarı, z bize doğru), ışıkta ve gölgede renk, kalem, yer gölgesi, fenerin payı */
@@ -21,6 +22,7 @@ const MENU_LIGHT = {
 class MenuScene {
   constructor(root) {
     this.root = root; this.el = root.querySelector('#mm-scene'); this.fx = root.querySelector('#mm-fx'); this.sign = root.querySelector('#mm-sign'); this.time = 0; this.key = ''; this.life = null; this.px = this.py = 0; this.shots = 0; this.hour = 17.6; this.lt = 0; this.q = 1;
+    this.mouse = matchMedia('(pointer: fine)'); this.art = new Map();
     addEventListener('resize', () => { clearTimeout(this._rz); this._rz = setTimeout(() => this.layout(true), 160); });
     // geniş ekranda imleçle hafif derinlik; dokunmatikte yok
     addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && this.shown) { this.px = e.clientX / innerWidth - 0.5; this.py = e.clientY / innerHeight - 0.5; } }, { passive: true });
@@ -36,31 +38,38 @@ class MenuScene {
   /* sahneyi pencereye oturt: 16:9 resim, sağ alta dayalı (kişi hep görünür), boşluk kalmaz */
   layout(redraw) {
     if (!this.shown) return; const W = this.root.clientWidth, H = this.root.clientHeight; if (!W || !H) return; const w = Math.max(W, H * 16 / 9), h = w * 9 / 16;
-    this.w = w; this.el.style.width = w + 'px'; this.el.style.height = h + 'px'; const k = `${W}x${H}x${this.dpr}|${I18N.lang}`; if (redraw || k !== this._lay) { this._lay = k; this.boards(); this.person(); }
+    this.w = w; this.el.style.width = w + 'px'; this.el.style.height = h + 'px'; const k = `${W}x${H}x${this.dpr}|${I18N.lang}`; if (redraw || k !== this._lay) { this._lay = k; this.root.classList.toggle('mm-bos', !this.sign.querySelector('.mm-bd')); this.bs = this.boardSteps(); this.person(); }
   }
-  open() { this._lay = ''; this.hour = this.face && isFinite(this.face.hr) ? this.face.hr : 17.6; this.skyT = 0; this.sky(); this.layout(true); document.fonts.load('40px Rye', 'AĞİŞÇ').then(() => { if (this.shown) this.layout(true); }, () => {}); }
+  open() { this._lay = ''; this.hour = this.face && isFinite(this.face.hr) ? this.face.hr : 17.6; this.skyT = 0; this.sky();
+    // yazılar Rye ile oyulur: yazı tipi inmeden çizilirse tabela iki kez çizilirdi. Gelmezse beklenmez
+    const n = this.wait = (this.wait || 0) + 1, go = () => { if (n === this.wait && this.shown && !this._lay) { this.inked = true; this.layout(true); } }; this.root.classList.toggle('mm-bos', !this.sign.querySelector('.mm-bd')); this.w = 0; this.inked = false;
+    if (document.fonts.check('40px Rye', 'AĞİŞÇ')) go(); else { document.fonts.load('40px Rye', 'AĞİŞÇ').then(go, go); setTimeout(go, 1500); } }
 
   /* oyun başladı: çizici ve ağlar bellekten iner */
-  close() { this.key = this._lay = ''; if (this.live) this.live.free(); if (this.who) this.who.remove(); this.who = this.live = this.person_ = null; this.smoke = []; this.shots = 0; InkModel.free(); }
+  close() { this.key = this._lay = ''; if (this.live) this.live.free(); if (this.who) this.who.remove(); this.who = this.live = this.person_ = null; this.smoke = []; this.shots = 0; this.bs = null; this.art.clear(); InkModel.free(); }
 
   /* ---------------- tabela ---------------- */
   static get GAP() { return 0.035; }
   /* büyük harf: Türkçede i → İ. Yabancı kelimede ve adda (Online, Wiki, Quinn) i → I */
   static caps(n) { const t = n.textContent, tr = I18N.lang === 'tr' && !n.closest('.locked, #mm-wiki') && (!n.classList.contains('mm-s') || /[ğışçöüİĞŞÇÖÜ]/.test(t)); return t.toLocaleUpperCase(tr ? 'tr' : 'en'); }
-  boards() {
+  /* tabela baştan sona (sınama); menüde boardSteps karelere yayılır */
+  boards() { for (const _ of this.boardSteps()) void _; this.bs = null; this.root.classList.remove('mm-bos'); }
+  /* aynı ölçüdeki çizim bir kez yapılır (dil, pencere boyu değişmedikçe saklanır) */
+  made(key, f) { const A = this.art; let v = A.get(key); if (!v) { v = f(); A.set(key, v); } else A.delete(key), A.set(key, v); if (A.size > 44) A.delete(A.keys().next().value); return v; }
+  *boardSteps() {
     const s = this.dpr, u = parseFloat(getComputedStyle(this.sign).fontSize) / 16, put = (host, cls, w, h, ox, oy, cv) => { let c = host.querySelector(':scope > .' + cls); if (c) c.remove(); c = cv; c.className = cls; c.setAttribute('aria-hidden', 'true'); Object.assign(c.style, { left: ox + 'px', top: oy + 'px', width: w + 'px', height: h + 'px' }); host.prepend(c); };
     const COL = ['#87552f', '#94613a', '#7c4e2b', '#8f5a30', '#845631'], cx = document.createElement('canvas').getContext('2d'), T9 = [...this.sign.querySelectorAll('.mm-n, .mm-s'), ...this.root.querySelectorAll('#mm-wiki .mm-wb b')];
     // yazılar tahtaya büyük harfle oyulur (InkArt.carve): önce her yazının eni verilir, tahta ona göre uzar
     for (const n of T9) { const px = parseFloat(getComputedStyle(n).fontSize), t = n._cut = MenuScene.caps(n); let q = px; cx.font = px + 'px Rye'; const w = cx.measureText(t).width + [...t].length * MenuScene.GAP * px, max = n.classList.contains('mm-s') ? 15.5 * 16 * u : 1e9; if (w > max) q = Math.max(px * 0.62, px * max / w); n._px = q; n.style.width = Math.ceil(w * q / px) + 'px'; }
     let i = 0; for (const n of this.sign.querySelectorAll('.mm-board')) {
       const w = n.offsetWidth, h = n.offsetHeight; if (!w) continue; const M = 5 * u, raw = n.classList.contains('locked'), hero = n.classList.contains('mm-hero'), nx = parseFloat(getComputedStyle(n).getPropertyValue('--nx')) || 3.6;
-      put(n, 'mm-bd', w + M * 2, h + M * 2, -M, -M, InkArt.plank(Math.round((w + M * 2) * s), Math.round((h + M * 2) * s), { s: s * u, seed: i + 2, col: raw ? '#7d766a' : hero ? '#a03a24' : COL[i % COL.length], raw, cut: n.classList.contains('arrow') ? 26 : 0, nail: [(M + nx * 16 * u - 6 * u) / u, (M + nx * 16 * u + 6 * u) / u] })); i++;
+      put(n, 'mm-bd', w + M * 2, h + M * 2, -M, -M, ((W, H, o) => this.made('t' + JSON.stringify([W, H, o]), () => InkArt.plank(W, H, o)))(Math.round((w + M * 2) * s), Math.round((h + M * 2) * s), { s: s * u, seed: i + 2, col: raw ? '#7d766a' : hero ? '#a03a24' : COL[i % COL.length], raw, cut: n.classList.contains('arrow') ? 26 : 0, nail: [(M + nx * 16 * u - 6 * u) / u, (M + nx * 16 * u + 6 * u) / u] })); i++; yield;
     }
     // Online yarım kalmış bir oymadır: ilk harfler açılmış, L yarıda, gerisi yalnız çizilmiş
-    for (const n of T9) { const o = n.previousElementSibling, k = InkArt.carve(n._cut, n._px * s, { space: MenuScene.GAP, done: n.closest('.locked') ? [1, 1, 0.55, 0, 0, 0] : null }), c = k.c; if (o && o.classList.contains('mm-cv')) o.remove(); c.className = 'mm-cv'; c.setAttribute('aria-hidden', 'true'); Object.assign(c.style, { left: n.offsetLeft - k.x / s + 'px', top: n.offsetTop + n.offsetHeight / 2 + n._px * 0.365 - k.y / s + 'px', width: c.width / s + 'px', height: c.height / s + 'px' }); n.before(c); n.classList.add('cut'); }
-    const P = this.sign.querySelector('.mm-post'); if (P) { const w = P.offsetWidth, h = P.offsetHeight; if (w) put(P, 'mm-bd', w, h, 0, 0, InkArt.post(Math.round(w * s), Math.round(h * s), s * u)); }
-    const T = this.root.querySelector('#mm-logo'); if (T) { const px = parseFloat(getComputedStyle(T).fontSize), c = InkArt.title("FRONTIER'S END", Math.round(px * s)); c.setAttribute('aria-hidden', 'true'); c.style.width = c.width / s + 'px'; c.style.height = c.height / s + 'px'; const o = T.querySelector('canvas'); if (o) o.remove(); T.append(c); }
-    const K = this.root.querySelector('#mm-wiki .mm-wb'); if (K) { const w = K.offsetWidth, h = K.offsetHeight, k = w / 74; if (w) put(K, 'mm-bd', w, h, 0, 0, InkArt.plank(Math.round(w * s), Math.round(h * s), { s: s * k, seed: 9, col: '#94613a' })); }
+    for (const n of T9) { const o = n.previousElementSibling, raw = !!n.closest('.locked'), at = [...T9].indexOf(n), k = this.made(`y${at}|${n._cut}|${n._px * s}|${raw}`, () => InkArt.carve(n._cut, n._px * s, { space: MenuScene.GAP, done: raw ? [1, 1, 0.55, 0, 0, 0] : null })), c = k.c; if (o && o.classList.contains('mm-cv')) o.remove(); c.className = 'mm-cv'; c.setAttribute('aria-hidden', 'true'); Object.assign(c.style, { left: n.offsetLeft - k.x / s + 'px', top: n.offsetTop + n.offsetHeight / 2 + n._px * 0.365 - k.y / s + 'px', width: c.width / s + 'px', height: c.height / s + 'px' }); n.before(c); n.classList.add('cut'); yield; }
+    const P = this.sign.querySelector('.mm-post'); if (P) { const w = P.offsetWidth, h = P.offsetHeight; if (w) put(P, 'mm-bd', w, h, 0, 0, this.made(`d${w * s}|${h * s}`, () => InkArt.post(Math.round(w * s), Math.round(h * s), s * u))); yield; }
+    const T = this.root.querySelector('#mm-logo'); if (T) { const px = parseFloat(getComputedStyle(T).fontSize), c = this.made('b' + Math.round(px * s), () => InkArt.title("FRONTIER'S END", Math.round(px * s))); c.setAttribute('aria-hidden', 'true'); c.style.width = c.width / s + 'px'; c.style.height = c.height / s + 'px'; const o = T.querySelector('canvas'); if (o && o !== c) o.remove(); T.append(c); yield; }
+    const K = this.root.querySelector('#mm-wiki .mm-wb'); if (K) { const w = K.offsetWidth, h = K.offsetHeight, k = w / 74; if (w) put(K, 'mm-bd', w, h, 0, 0, this.made(`w${w * s}|${h * s}`, () => InkArt.plank(Math.round(w * s), Math.round(h * s), { s: s * k, seed: 9, col: '#94613a' }))); }
   }
 
   /* ---------------- kişi ve at ---------------- */
@@ -77,6 +86,15 @@ class MenuScene {
     const c = this.who = document.createElement('canvas'); c.id = 'mm-who'; this.fx.before(c); this.live = InkLive.make(c); if (!this.live) { c.remove(); this.who = null; this.person_ = null; } return this.live;
   }
 
+  /* ilk çizimden önce: çizici kurulur, gölgelendiriciler derlenir, ağlar ekran kartına gider; her karede bir parça */
+  warm(P) {
+    if (P.up) return true; const had = this.live && !this.live.lost, live = this.canvas(); if (!live || !had) return false;
+    try { if (!live.ready()) return false; } catch (e) { console.warn('canlı çizim', e); live.free(); this.who.remove(); this.who = this.live = this.person_ = null; return false; }
+    const q = P.wait || (P.wait = [...new Set([...P.frame(this.lt).parts, P.lit, P.dim].map(p => p.mesh))]), t = performance.now(); while (q.length && performance.now() - t < 4) live.up(q.pop());
+    if (!q.length) { P.wait = null; P.up = true; live.size(this.px4(live)); } return false;
+  }
+  px4(live) { return Math.ceil(Math.round(live.soft ? Math.min(this.box, 560) : this.box * this.q) / 4) * 4; }
+
   /* ---------------- günün akışı ---------------- */
   mixDay(h) { let i = 1; while (h > MENU_DAYS[i][0]) i++; const a = MENU_DAYS[i - 1], b = MENU_DAYS[i], k = clamp((h - a[0]) / (b[0] - a[0]), 0, 1); return [a[1], b[1], a[1] === b[1] ? 0 : k * k * (3 - 2 * k)]; }
   light() { const [a, b, k] = this.mixDay(this.hour), A = MENU_LIGHT[a], B = MENU_LIGHT[b], o = {}; for (const q in A) o[q] = Array.isArray(A[q]) ? A[q].map((v, i) => v + (B[q][i] - v) * k) : A[q] + (B[q] - A[q]) * k; return o; }
@@ -84,12 +102,11 @@ class MenuScene {
   sky() {
     const [a, b, k] = this.mixDay(this.hour), nxt = MENU_DAYS[(MENU_DAYS.findIndex(q => q[0] > this.hour) + 1) % MENU_DAYS.length][1];
     if (!this.lay) { this.lay = {}; for (const n of ['gok', 'bulut', 'ova', 'sirt']) { this.lay[n] = {}; for (const i of this.el.querySelectorAll(`.mm-${n} img`)) { i.style.opacity = 0; this.lay[n][i.dataset.d] = i; } } }
-    for (const n in this.lay) { const L = this.lay[n]; for (const d of [a, b, nxt]) if (!L[d].src) L[d].src = L[d].dataset.src; const ok = a === b || k < 0.004 || (L[b].complete && L[b].naturalWidth);
-      for (const d in L) { const o = d === a ? (n === 'bulut' && ok ? 1 - k * 0.9 : 1) : d === b && ok ? k : 0, v = o.toFixed(3), i = L[d]; if (i._o !== v) { i._o = v; i.style.opacity = v; i.style.visibility = o > 0.003 ? '' : 'hidden'; i.style.zIndex = d === b && a !== b ? 1 : 0; } } }
+    for (const n in this.lay) { const L = this.lay[n]; for (const d of [a, b, nxt]) if (!L[d].src) { const i = L[d]; i.src = i.dataset.src; if (i.decode) i.decode().then(() => { i._ok = 1; }, () => { i._ok = 1; }); else i._ok = 1; } const ok = a === b || k < 0.004 || (L[b]._ok && L[b].complete && L[b].naturalWidth);
+      for (const d in L) { const o = d === a ? (n === 'bulut' && ok ? 1 - k * 0.9 : 1) : d === b && ok ? k : 0, v = o.toFixed(3), i = L[d]; if (i._o !== v) { i._o = v; i.style.opacity = v; i.style.visibility = o > 0.003 ? '' : 'hidden'; i.style.willChange = o > 0.003 && a !== b ? 'opacity' : ''; i.style.zIndex = d === b && a !== b ? 1 : 0; } } }
     // güneş sağdan doğar, soldan batar; ay da öyle
     const h = this.hour, q = (h - 5.5) / 13.6, m = ((h + 24 - 18.6) % 24) / 11.6, put = (e, u, x0, x1, top) => { const on = u > -0.04 && u < 1.04; e.style.visibility = on ? '' : 'hidden'; if (on) e.style.transform = `translate(${((x0 + (x1 - x0) * u) * this.w).toFixed(1)}px, ${((0.575 - Math.sin(Math.PI * clamp(u, 0, 1)) * top + (u < 0 || u > 1 ? 0.03 : 0)) * this.w * 9 / 16).toFixed(1)}px)`; };
     const [S, M] = this._sm || (this._sm = [this.el.querySelector('.mm-gunes'), this.el.querySelector('.mm-ay')]); put(S, q, 0.70, 0.355, 0.50); put(M, m, 0.74, 0.40, 0.44); const low = 1 - clamp(Math.sin(Math.PI * clamp(q, 0, 1)) * 1.9, 0, 1); S.style.setProperty('--low', low.toFixed(2)); M.style.opacity = clamp(Math.min(m, 1 - m) * 9, 0, 1).toFixed(2);
-    this.root.style.setProperty('--gece', (this.light().lamp).toFixed(2));
   }
 
   /* ---------------- duman, kor, fenerin halesi, ateşböcekleri ---------------- */
@@ -118,7 +135,7 @@ class MenuScene {
   /* kişiyi çiz; L: günün ışığı */
   shoot(dt) {
     const P = this.person_, live = this.canvas(); if (!live || !P) return; P.hr = this.hour; const L = this.light(), f = P.frame(this.lt), on = L.lamp > 0.25, lamps = f.lamps.slice(0, on ? 1 : 2); if (on) lamps.push([...P.lamp, L.lamp * (0.94 + 0.06 * Math.sin(this.lt * 11) * Math.sin(this.lt * 7.3))]); f.parts.push(on ? P.lit : P.dim);
-    const size = Math.round(live.soft ? Math.min(this.box, 560) : this.box * this.q), cam = { eye: [8, 17, 112], at: [8, 15.5, -4], fov: 24, near: 60, far: 200, mid: [4, 10, -4], box: 34 };
+    const size = this.px4(live), cam = { eye: [8, 17, 112], at: [8, 15.5, -4], fov: 24, near: 60, far: 200, mid: [4, 10, -4], box: 34 };
     if (!live.draw(f.parts, cam, { sun: L.sun, light: L.light, shade: L.shade, ink: L.ink, dark: L.dark, lamps, lamp: [1.05, 0.74, 0.42] }, size)) return;
     this.effects(f, dt, L); this.shots++; this.who.classList.add('in');
   }
@@ -126,13 +143,14 @@ class MenuScene {
   snap() { if (!this.person_ || !this.person_.ready) return null; this.shoot(0); const c = document.createElement('canvas'); c.width = c.height = this.who.width; c.getContext('2d').drawImage(this.who, 0, 0); return c; }
 
   update(dt) {
-    this.time += dt; if (!this.w) this.layout(); const d = Math.min(dt, 0.1), P = this.person_;
+    this.time += dt; if (!this.w && this.inked) this.layout(true); const busy = !!this.bs; if (busy) { const t = performance.now(); do if (this.bs.next().done) { this.bs = null; this.root.classList.remove('mm-bos'); break; } while (performance.now() - t < 5); }
+    const d = Math.min(dt, 0.1), P = this.person_;
     this.hour = (this.hour + d * (this.hour > 20.6 || this.hour < 4.6 ? 0.19 : 0.13)) % 24; if ((this.skyT -= d) <= 0) { this.skyT = 0.12; this.sky(); }   // bir gün üç dakikaya yakın
-    if (P && !P.ready) { try { P.step(); } catch (e) { this.person_ = null; console.warn('menü çizimi', e); } }
-    else if (P) {
-      this.lt += d; this.acc = (this.acc || 0) + d; const live = this.live, soft = live && live.soft, gap = soft ? 1.6 : matchMedia('(pointer: fine)').matches && G.settings.gfx > 0 ? 0 : 0.031;
+    if (P && !busy && !P.ready) { try { P.step(); } catch (e) { this.person_ = null; console.warn('menü çizimi', e); } }
+    else if (P && P.ready && this.warm(P)) {
+      this.lt += d; this.acc = (this.acc || 0) + d; const live = this.live, soft = live && live.soft, gap = soft ? 1.6 : this.mouse.matches && G.settings.gfx > 0 ? 0.0162 : 0.031;
       if (!this.shots || this.acc >= gap - 0.004) { const el = this.acc; this.acc = 0; this.shoot(Math.min(el, 0.1)); if (!soft && this.shots > 30) { this.slow = (this.slow || 0) * 0.97 + (el > Math.max(gap, 0.0166) * 1.7 ? 0.03 : 0); if (this.slow > 0.55 && this.q > 0.55) { this.q *= 0.82; this.slow = 0; } } }
     }
-    if (matchMedia('(pointer: fine)').matches) { this.ax = (this.ax || 0) + (this.px - (this.ax || 0)) * Math.min(1, dt * 3); this.el.style.setProperty('--px', this.ax.toFixed(4)); }
+    if (this.mouse.matches) { this.ax = (this.ax || 0) + (this.px - (this.ax || 0)) * Math.min(1, dt * 3); const v = this.ax.toFixed(3); if (v !== this._ax) this.el.style.setProperty('--px', this._ax = v); }
   }
 }

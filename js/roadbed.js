@@ -72,7 +72,7 @@ const RoadBed = {
       for (const p of P) { const c = cell(p[1], CHH) * CW + cell(p[0], CW); if (RD(p[0], p[1]) >= K.CLEAR - 24) cache.set(c, 0.6); }
       for (let i = 1; i < P.length; i++) for (let u = 0; u < 1; u += 0.34) { const x = lerp(P[i - 1][0], P[i][0], u) / TS, y = lerp(P[i - 1][1], P[i][1], u) / TS; W.carveCircle(x - 0.5, y - 0.5, 2.1, (tx, ty, d, k) => { if (!(W.flags[k] & 8)) W.obj[k] = 0; }); }
     };
-    const fix = (r) => {
+    const fix = function* (r) {   // uzun yolda arama uzun sürer: her bölümden sonra ara verilebilir
       const P = r.pts, near = P.map(p => RD(p[0], p[1]) < K.NEAR), runs = [];
       for (let i = 0; i < P.length; i++) if (near[i]) { const L = runs[runs.length - 1]; if (L && len(P, L[1], i) < K.JOIN) L[1] = i; else runs.push([i, i]); }
       let out = P, moved = false;
@@ -85,7 +85,7 @@ const RoadBed = {
         for (let j = Math.max(0, a - 60); j < a; j++) { let k = -1; for (let q = 0; q < M.length / 2; q++) if (dist2(M[q][0], M[q][1], P[j][0], P[j][1]) < 22 * 22) k = q; if (k > 0) { a = j; M = M.slice(k); break; } }
         for (let j = Math.min(P.length - 1, b + 60); j > b; j--) { let k = -1; for (let q = M.length - 1; q > M.length / 2; q--) if (dist2(M[q][0], M[q][1], P[j][0], P[j][1]) < 22 * 22) k = q; if (k > 0 && k < M.length - 1) { b = j; M = M.slice(0, k + 1); break; } }
         old.push(P.slice(a, b + 1)); lay(M, r.spur);
-        out = out.slice(0, a).concat(M, out.slice(b + 1)); moved = true;
+        out = out.slice(0, a).concat(M, out.slice(b + 1)); moved = true; yield;
       }
       if (moved) {   // birleşme yerlerindeki köşeleri yumuşat
         const Q = out.map(p => [p[0], p[1]]);
@@ -93,12 +93,12 @@ const RoadBed = {
         r.pts = Q; redo.add(r);
       }
     };
-    yield; for (const r of W.roads) if (!r.spur) { fix(r); yield; }
+    yield; for (const r of W.roads) if (!r.spur) { yield* fix(r); yield; }
     if (!redo.size) return;
     // çiftlik yolları: ucu kaldırılan yola bağlıysa yenisine uzanır
     const gone = (x, y) => old.some(P => P.some(p => dist2(p[0], p[1], x, y) < 40 * 40)), kept = (x, y) => W.roads.some(r => !r.spur && r.pts.some(p => dist2(p[0], p[1], x, y) < 34 * 34));
     for (const r of W.roads) if (r.spur) {
-      yield; fix(r);
+      yield; yield* fix(r);
       for (const end of [0, 1]) {
         const P = end ? r.pts.slice().reverse() : r.pts, e = P[0]; if (!gone(e[0], e[1]) || kept(e[0], e[1])) continue;
         let k = 0; while (k < P.length - 2 && RD(P[k][0], P[k][1]) < K.FAR) k++;

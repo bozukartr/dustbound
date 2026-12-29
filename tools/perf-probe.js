@@ -5,6 +5,7 @@
 
      npm run perf -- fly                  → 3B'de uzun yol (25 sn)
      npm run perf -- town --gfx 1         → Klasik çizimde kasabada yürüyüş
+     npm run perf -- menu --nogl --prof   → ana menünün sahnesi (kişi, yüklü at, gök); --saat H günün saati, --trace boyama işi
      npm run perf -- city --wrap          → en kalabalık şehir, yöntem başına öz süre
      npm run perf -- crowd                → şehir merkezinde 30 ek kasabalıyla sabit kamera
      npm run perf -- fight --nogl --prof  → şehirde çatışma: kalabalık, on iki haydut, dinamit; yalnız oyunun kendi işi
@@ -138,9 +139,16 @@ function traceSummary(file) {
     window.__testNoGuide = true; window.__testNoCine = true; window.__testNoIntro = true; window.__testNoStory = true; window.__testSeed = 424242;
     if (gfx === 2) window.__d3Soft = true;   // ekran kartı yoksa da 3B açılsın (yazılımla)
   }, { gfx: GFX });
+  const MENU = scen === 'menu';
+  if (MENU && has('nogl')) await p.addInitScript(() => { const N = window.__gl = { calls: 0, tris: 0 }, P = WebGL2RenderingContext.prototype; P.drawArrays = (m, f, n) => { N.calls++; N.tris += n / 3; }; });
   await p.goto(url + 'index.html');
   await p.waitForFunction(() => typeof G !== 'undefined' && G.state === 'menu', null, { timeout: 60000 });
   await sleep(800);
+  if (MENU) {   // yüklü atıyla varlıklı biri; ekran kartı yoksa da her karede çizilir
+    await p.evaluate((h) => { const S = UI.scene; S.face = { look: MenuScene.BLANK, horse: { col: '#8a5a34', mane: '#1a1410', blaze: true }, load: [{ k: 'animal', type: 'deer', male: true }], w: 3, h: 40 }; S.layout(true); S.hour = h; S.skyT = 0; }, +opt('saat', 17.2));
+    await p.waitForFunction(() => { const S = UI.scene; if (S.live && S.live.soft) S.live.soft = false; return S.shots > 3; }, null, { timeout: 60000 }); await sleep(2500);
+    if (opt('cpu', null)) { const c = await ctx.newCDPSession(p); await c.send('Emulation.setCPUThrottlingRate', { rate: +opt('cpu') }); }
+  } else {
   // telefonda kare hızı bekçisi ölçüm sırasında seviyeyi değiştirmesin
   await p.evaluate(([gfx, hy]) => { G.settings.gfx = gfx; if (hy !== null) G.settings.hyRes = hy; G.settings.gfxMobile = false; G.saveSettings(); }, [GFX, opt('hyres', null) === null ? null : +opt('hyres')]);
   await p.keyboard.press('Enter');
@@ -158,6 +166,7 @@ function traceSummary(file) {
   if (MOB) { await p.evaluate(() => { Input.device = 'touch'; Touch.live = true; }); await sleep(300); }   // parmakla oynanan düzen: radar, HUD ve düğmeler telefondaki gibi
   if (MOB) console.log('telefon', JSON.stringify(await p.evaluate(() => ({ seviye: G.settings.gfxPreset, hyRes: G.settings.hyRes, golge: G.settings.shadows, tuval: [G.canvas.width, G.canvas.height] }))));
   if (opt('cpu', null)) { const c = await ctx.newCDPSession(p); await c.send('Emulation.setCPUThrottlingRate', { rate: +opt('cpu') }); console.log('işlemci', opt('cpu') + ' kat yavaş'); }
+  }
   await p.evaluate(`(${instrument.toString()})(${has('wrap')}, ${THR})`);
   if (scen === 'crowd') {
     await p.evaluate(() => {
@@ -198,7 +207,7 @@ function traceSummary(file) {
     });
     await sleep(6000);
   }
-  if (has('nogl')) await p.evaluate(() => {
+  if (has('nogl') && !MENU) await p.evaluate(() => {
     const g = D3.renderer && D3.renderer.gl; if (!g) return; const N = window.__gl = { calls: 0, tris: 0, frames: 0 };
     g.drawElements = (m, n) => { N.calls++; N.tris += n / 3; }; g.drawArrays = (m, f, n) => { N.calls++; N.tris += n / 3; };
     g.drawElementsInstanced = (m, n, t, o, k) => { N.calls++; N.tris += n / 3 * k; }; g.drawArraysInstanced = (m, f, n, k) => { N.calls++; N.tris += n / 3 * k; };
@@ -229,7 +238,7 @@ function traceSummary(file) {
   if (has('prof')) { prof = await ctx.newCDPSession(p); await prof.send('Profiler.enable'); await prof.send('Profiler.setSamplingInterval', { interval: 200 }); await prof.send('Profiler.start'); }
   const T0 = Date.now();
   const mount = () => p.evaluate(() => { const P = G.player, h = G.horse; if (h) { h.x = P.x + 6; h.y = P.y; P.mount(h, true); P.mountAnim = null; } });
-  if (scen === 'crowd' || scen === 'fight') {
+  if (scen === 'crowd' || scen === 'fight' || MENU) {
     if (has('nogl')) await p.evaluate(() => { __gl.calls = __gl.tris = 0; });
     await sleep(SECS * 1000);
   } else if (scen === 'town' || scen === 'city') {
@@ -276,6 +285,7 @@ function traceSummary(file) {
     await sleep(SECS * 1000);
   } else { console.error('bilinmeyen senaryo: ' + scen); process.exit(2); }
   if (has('trace')) await browser.stopTracing();
+  if (MENU) console.log('MENÜ', JSON.stringify(await p.evaluate(() => { const S = UI.scene; return { kisiTuvali: S.who && S.who.width, etkiTuvali: S.fx.width, q: +S.q.toFixed(2), saat: +S.hour.toFixed(1), cizilen: S.shots }; })));
   const R = await p.evaluate(() => { const P = window.__perf; return { frames: P.frames, stream: P.stream, spikes: P.spikes, iso: P.iso, tot: [...P.tot].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k, v]) => [k, v / Math.max(1, P.frames.length)]) }; });
   const ms = R.frames.map(f => f[1]).sort((a, b) => a - b);
   if (has('dom')) {   // sayfanın hangi öğeleri ne sıklıkta değişiyor (her değişiklik biçem, yerleşim ve katman işi doğurur)
