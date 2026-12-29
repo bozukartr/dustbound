@@ -44,6 +44,13 @@ module.exports = {
       await p.evaluate(() => UI.openSlots('load')); await t.sleep(300);
       const r = await p.evaluate(() => ({ cards: document.querySelectorAll('.sl-card').length, empty: document.querySelectorAll('.sl-card.empty').length, btns: document.querySelectorAll('.sl-btn.nav[data-act="load"]').length }));
       t.eq(r.cards, 3, 'yuva sayısı'); t.eq(r.empty, 2, 'boş yuva sayısı'); t.eq(r.btns, 2, 'yüklenebilir kayıt düğmesi');
+      // defter: solda yuvalar, sağda seçilenin sayfası; karta tıklamak seçer, seçiliye tıklamak en yeni kaydı açmayı sorar
+      const d = await p.evaluate(async () => {
+        const m = UI.top(), on = () => +m.el.querySelector('.sl-page.on').dataset.n, C = (k) => m.el.querySelector(`.sl-card[data-n="${k}"]`), o = { book: m.el.classList.contains('defter'), a: on() };
+        C(2).click(); o.b = on(); o.kal = UI.top() === m; m.move(1, 0); o.dosya = m.focusEl.dataset.act; m.move(-1, 0); o.geri = m.focusEl === C(2); m.move(0, -1); o.c = on(); m.move(1, 0); o.yuk = m.focusEl.dataset.act; m.move(0, 1); o.elle = m.focusEl.dataset.kind; m.move(-1, 0);
+        C(1).click(); o.sor = UI.top() !== m && UI.top().el.classList.contains('ev'); UI.pop(); return o;
+      });
+      t.eq(d, { book: true, a: 1, b: 2, kal: true, dosya: 'file', geri: true, c: 1, yuk: 'load', elle: 'manual', sor: true }, 'kayıt sayfası');
       await p.evaluate(() => UI.closeAll());
     });
     await t.step('ana menüden 2. yuvaya yeni hayat', async () => {
@@ -90,7 +97,7 @@ module.exports = {
         const seen = () => {
           const top = UI.top();
           return { state: G.state, menu: !document.getElementById('mainmenu').classList.contains('hidden'), loading: !document.getElementById('loading').classList.contains('hidden'),
-            modal: top && top.el ? top.el.innerText.replace(/\s+/g, ' ') : '' };
+            modal: top && top.el ? top.el.textContent.replace(/\s+/g, ' ') : '' };
         };
         // 3. yuvada geçerli bir kayıt; sonra dosyası yarıda kesilir (eşitleme ya da disk hatası gibi)
         UI.closeAll(); G.startPlay(); G.difficulty = 'story'; G.slot = 3; G.saveGame(true);
@@ -104,7 +111,7 @@ module.exports = {
         const cont = document.querySelector('#mm-items .mm-item[data-id="cont"]');
         out.cont = !!cont;
         if (cont) cont.click();
-        await wait(500);
+        for (let i = 0; i < 40 && !(UI.top() && UI.top().el.classList.contains('soru')); i++) await wait(100);   // yedekler ayrı depodan okunur
         out.menu = seen(); UI.closeAll();
         // dosya sağlam ama yükleme yarıda hata verirse yükleme ekranında kalınmaz
         G.startPlay(); G.saveGame(true);

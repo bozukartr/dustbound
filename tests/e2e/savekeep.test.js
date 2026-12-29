@@ -11,7 +11,7 @@ module.exports = {
       const a = await p.evaluate(async () => { G.player.money = 777; G.saveGame(); G.player.money = 888; G.saveGame(true); await SaveKeep._q; const L = await SaveKeep.infos(); G.state = 'menu'; for (const k of [slotKey(1, 'auto'), slotKey(1, 'manual'), SLOT_META]) localStorage.removeItem(k); return { ids: L.map(i => i.id).filter(i => i[0] === 'c'), has: G.hasSave() }; });
       t.eq(a.ids.sort(), ['c:1:auto', 'c:1:manual'], 'kopyalar'); t.ok(!a.has, 'silindi');
       await reload();
-      const r = await p.evaluate(async () => { const L = G.slotList()[0], top = UI.top(); const o = { auto: !!L.auto, manual: !!L.manual, money: L.auto && L.auto.money, note: top.el.innerText, cont: !!document.querySelector('#mm-items [data-id="cont"]') }; await UI.loadSave(1, 'manual'); o.loaded = G.player.money; return o; });
+      const r = await p.evaluate(async () => { const L = G.slotList()[0], top = UI.top(); const o = { auto: !!L.auto, manual: !!L.manual, money: L.auto && L.auto.money, note: top.el.textContent, cont: !!document.querySelector('#mm-items [data-id="cont"]') }; await UI.loadSave(1, 'manual'); o.loaded = G.player.money; return o; });
       t.ok(r.auto && r.manual && r.cont, 'iki kayıt da geri geldi', r); t.eq(r.money, 888, 'özeti'); t.ok(/Kayıtların Geri Geldi/i.test(r.note), 'haber verilir', r.note); t.eq(r.loaded, 777, 'açılır');
     });
     await t.step('yarım kalmış kayıt ve kaybolan özet açılışta onarılır; silinen yuva geri gelmez', async () => {

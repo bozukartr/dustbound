@@ -69,6 +69,7 @@ const UI = {
       if (!ns.length) { slide(); return; }
       if (!m.focusEl || !ns.includes(m.focusEl)) { m.setFocus(ns[0]); return; }
       if (dx && m.focusEl.dataset.lr !== undefined) { m.focusEl._lr && m.focusEl._lr(dx); Audio_.ui('move'); return; }
+      const own = opts.step && opts.step(dx, dy, m.focusEl, ns); if (own) { m.setFocus(own); return; }   // iki sayfada sıra: sol sayfa bitince sağ sayfa
       const r = m.focusEl.getBoundingClientRect();
       const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       let best = null, bs = Infinity;
@@ -289,7 +290,7 @@ const UI = {
       if (it.close && m.alive) this.pop(m);
     };
     m = this.makeModal(el, {
-      noClose: spec.noClose, closeBtn: spec.closeBtn, onBack: spec.onBack, onClose: spec.onClose, onAlt: spec.onAlt ? (mm) => { const i = mm.focusEl ? +mm.focusEl.dataset.i : -1; spec.onAlt(m.items[i], m); if (m.alive) render(); } : null,
+      noClose: spec.noClose, closeBtn: spec.closeBtn, step: spec.step, onBack: spec.onBack, onClose: spec.onClose, onAlt: spec.onAlt ? (mm) => { const i = mm.focusEl ? +mm.focusEl.dataset.i : -1; spec.onAlt(m.items[i], m); if (m.alive) render(); } : null,
       onTab: spec.tabs ? (d) => { m.tab = (m.tab + d + spec.tabs.length) % spec.tabs.length; m.focusEl = null; render(); m.focusFirst(); Audio_.ui('move'); } : null,
       onFocus: (n) => {
         const it = m.items[+n.dataset.i];
@@ -2467,12 +2468,13 @@ const UI = {
     const touch = typeof Touch !== 'undefined' && Touch.avail;
     if (!touch && tab === 2) tab = 0;
     const m = this.menu({
-      title: Tr('Tuş Atamaları'), cls: 'shop controls', tabs: touch ? [Tr('Klavye / Fare'), Tr('Oyun Kolu'), Tr('Dokunmatik')] : [Tr('Klavye / Fare'), Tr('Oyun Kolu')], tab,
+      title: Tr('Tuş Atamaları'), cls: 'controls', step: this.pageStep, tabs: touch ? [Tr('Klavye / Fare'), Tr('Oyun Kolu'), Tr('Dokunmatik')] : [Tr('Klavye / Fare'), Tr('Oyun Kolu')], tab,
       sub: (mm) => mm.tab === 2 ? '' : mm.tab === 0 ? Tr('Bir eyleme, sonra yeni tuşa bas. Esc vazgeçer.') : Tr('Bir eyleme, sonra koldaki yeni tuşa bas.'),
       altLabel: Tr('Varsayılana Dön'), okLabel: Tr('Değiştir'),
-      side: (it) => it.sideHtml || '',
+      side: (it) => it.sideHtml || ' ',   // yalnız dokunmatik sekmesinde: sağ sayfada düğmenin anlatımı
       build: (mm) => {
-        if (mm.tab === 2) return TOUCH_HELP.map(([ic, n, d]) => ({ label: `${ic ? Icons.glyph(ic, '#e6c27a') : ''} ${n}`, right: '', sideHtml: `<div class="ps-t">${n}</div><div class="ps-d">${d || MobileNotes.aimHelp}</div>`, fn: () => {} }));
+        mm.el.classList.toggle('tk', mm.tab === 2);
+        if (mm.tab === 2) return TOUCH_HELP.map(([ic, n, d]) => ({ label: n, sideHtml: `<div class="ps-t">${n}</div><div class="ps-d">${d || MobileNotes.aimHelp}</div>`, fn: () => {} }));
         const dev = mm.tab === 0 ? 'kb' : 'pad';
         const items = [];
         for (const g of GAME_ACTIONS) {
@@ -2481,7 +2483,6 @@ const UI = {
           const wait = capturing === g.id;
           items.push({
             label: g.n, right: wait ? Tr('<em class="cap">Bir tuşa bas…</em>') : cur, cls: wait ? 'capturing' : '',
-            sideHtml: `<div class="ps-t">${g.n}</div><div class="ps-d">${Tr`Şu an: ${cur}`}</div><div class="ps-e">${dev === 'kb' ? Tr('Enter ya da tık ile değiştir.') : Tr`${Input.padGlyph(PS.X)} ile değiştir.`}</div>`,
             fn: () => {
               if (capturing) return;
               capturing = g.id;
@@ -2499,8 +2500,7 @@ const UI = {
             },
           });
         }
-        items.push({ header: ' ' });
-        items.push({ label: Tr('Bu Sekmeyi Varsayılana Döndür'), cls: 'danger', fn: () => { Input.resetBinds(dev); G.saveSettings(); } });
+        mm.el.style.setProperty('--n', Math.ceil(items.length / 2));   // yarısı sol sayfada, yarısı sağda
         return items;
       },
       onAlt: () => { if (m.tab === 2) return; const dev = m.tab === 0 ? 'kb' : 'pad'; Input.resetBinds(dev); G.saveSettings(); this.feed(Tr('Tuşlar varsayılana döndü.')); },
@@ -2510,6 +2510,8 @@ const UI = {
   },
 
 
+  /* iki sayfaya yayılan listede yukarı / aşağı: sol sayfa bitince sağ sayfanın başı */
+  pageStep(dx, dy, at, ns) { return dy ? ns[(ns.indexOf(at) + dy + ns.length) % ns.length] : null; },
   /* Oyunun çevrimiçi rehberi (wiki), oyunun diliyle. n: açıldığını, açılamazsa adresini kısaca yazan etiket */
   openWiki(n, label, end) {
     n.textContent = Platform.openUrl(`${WIKI_URL}?lang=${I18N.lang === 'en' ? 'en' : 'tr'}`) ? Tr('Rehber tarayıcında açıldı') : WIKI_URL;
@@ -2538,13 +2540,13 @@ const UI = {
     // telefonda kol takılı değilken kol ve fare satırları görünmez; dokunmatik ekranı olan her cihazda dokunmatik satırları vardır
     const phone = Touch.avail && G.isMobile() && !Input.pad;
     const TABS = [
-      { n: Tr('@ayar|Genel'), g: 'gear', rows: [
+      { n: Tr('@ayar|Genel'), a: 'pocket_watch', rows: [
         ['lang', 'Dil / Language', 'lang'],
         ['shake', Tr('Ekran Sarsıntısı'), 'bool'],
         ['fps', Tr('FPS Göster'), 'bool'],
         ['guideNew', Tr('Yeni Hayatta Rehber'), 'bool'],
       ] },
-      { n: Tr('Ses'), g: 'note', rows: [
+      { n: Tr('Ses'), a: 'harmonica', rows: [
         ['master', Tr('Ana Ses'), 'vol'],
         ['music', Tr('Müzik'), 'vol'],
         ['sfx', Tr('Efektler'), 'vol'],
@@ -2552,7 +2554,7 @@ const UI = {
         ['voice', Tr('Konuşmalar'), 'vol'],
         ['taleVoice', Tr('Uzaktan Gelen Ses'), 'bool', Tr('Sinematiklerdeki konuşmaları etkilemez.')],
       ] },
-      { n: Tr('Görüntü'), g: 'eye', rows: [
+      { n: Tr('Görüntü'), a: 'binoculars', rows: [
         ...(Platform.canFullscreen === false ? [] : [['fullscreen', Tr('Tam Ekran'), 'fs']]),
         ['zoom', Tr('Piksel Ölçeği'), 'opt', Tr('Küçük ölçek daha geniş bir alan gösterir.')],
         ['hudScale', Tr('Arayüz Boyutu'), 'opt'],
@@ -2560,7 +2562,7 @@ const UI = {
         ['imarks', Tr('Etkileşim Belirteçleri'), 'bool', Tr('Yakındaki işlerin üstündeki simgeler.')],
         ['meters', Tr('Göstergeler'), 'opt', Tr('Gerektiğinde: halkalar doluyken söner.')],
       ] },
-      { n: Tr('Grafik'), g: 'sun', rows: [
+      { n: Tr('Grafik'), a: 'spectacles', rows: [
         ['gfxPreset', Tr('Hazır Ayar'), 'opt'],
         ['_hDraw', Tr('Çizim'), 'hdr'],
         ['gfx', Tr('Çizim Yöntemi'), 'opt', Tr('3B açılamazsa oyun Melez çizime geçer.')],
@@ -2588,7 +2590,7 @@ const UI = {
         ['tone', Tr('Görüntü Tonu'), 'opt'],
         ['bright', Tr('Parlaklık'), 'opt'],
       ] },
-      { n: Tr('Kontroller'), g: 'pad', rows: [
+      { n: Tr('Kontroller'), a: 'saddle', rows: [
         ...(Touch.avail ? [
           ...(phone ? [] : [['_hTk', Tr('Dokunmatik'), 'hdr']]),
           ['tkEdit', Tr('Düğmeleri Yerleştir'), 'link'],
@@ -2610,8 +2612,9 @@ const UI = {
         phone ? ['keys', Tr('Düğmeler Ne İşe Yarar'), 'link'] : ['keys', Tr('Tuş Atamaları'), 'link'],
       ] },
     ];
-    const el = el_('div', 'modal panel settings');
+    const el = el_('div', 'modal panel ev ev-kahve defter settings');
     let m;
+    Evrak.book();
     const cur = (k, t) => t === 'fs' ? Platform.isFullscreen() : t === 'lang' ? I18N.lang : k === 'zoom' ? (S.zoom || 0) : S[k];
     const valTxt = (k, t) => {
       const v = cur(k, t);
@@ -2627,7 +2630,7 @@ const UI = {
       if (t === 'bool' || t === 'fs' || t === 'tog') return `<div class="st-tog ${v ? 'on' : ''}"><span>${Tr('Kapalı')}</span><span>${Tr('Açık')}</span><b></b></div>`;
       if (t === 'lang') return `<div class="st-seg">${I18N.LANGS.map(l => `<span class="${l[0] === v ? 'on' : ''}" data-v="${l[0]}">${l[1]}</span>`).join('')}</div>`;
       if (t === 'opt') return `<div class="st-seg">${OPTL[k].map((o, i) => `<span class="${i === (v === undefined ? 1 : v) ? 'on' : ''}" data-v="${i}">${o}</span>`).join('')}</div>`;
-      return `<span class="st-link">${Icons.glyph('pad', 'currentColor')} ›</span>`;
+      return '<i class="st-link"></i>';
     };
     // eski çizimler kapalıyken (GFX.OLD) çizim yöntemi seçilmez, yalnız Melez'e ait satırlar ve çizim etiketleri görünmez
     if (!GFX.OLD) for (const T of TABS) T.rows = T.rows.filter(r => r[0] !== 'gfx' && r[4] !== 'hy').map(r => (r[4] ? r.slice(0, 4) : r));
@@ -2691,11 +2694,17 @@ const UI = {
       const T = TABS[m.tab];
       OPTL.gpu = this.gpuOpts();
       const fk = m.focusEl ? m.focusEl.dataset.k : focusKey;
-      el.innerHTML = `<div class="p-head st-head"><div class="p-title">${Tr`Ayarlar`}</div></div>
-        <div class="p-tabs st-tabs">${Input.glyph('tabL')}${TABS.map((x, i) => `<span class="tab ${i === m.tab ? 'on' : ''}" data-tab="${i}">${Icons.glyph(x.g, 'currentColor')}${x.n}</span>`).join('')}${Input.glyph('tabR')}</div>
-        <div class="p-body st-body"><div class="p-list scroll st-list">${T.rows.map(r => r[2] === 'hdr' ? `<div class="st-hdr">${r[1]}</div>` : `<div class="p-item nav st-row${hyOnly(r) ? ' st-dim' : ''}" data-k="${r[0]}" data-t="${r[2]}" ${r[2] !== 'link' ? 'data-lr' : ''}><span class="pi-l">${r[1]}${r[4] === 'hy' ? `<i class="st-tag">${Tr('Melez')}</i>` : r[4] === 'd3' ? `<i class="st-tag">${Tr('3B')}</i>` : r[4] === 'hy3' ? `<i class="st-tag">${Tr('Melez')}</i><i class="st-tag">${Tr('3B')}</i>` : ''}</span><span class="st-ctl">${control(r[0], r[2])}</span></div>`).join('')}</div><div class="p-side st-side"></div></div>
-        <div class="p-foot st-foot"><span class="st-hint">${Tr`${Input.glyph('left')}${Input.glyph('right')} Değiştir &nbsp; ${Input.glyph('tabL')}${Input.glyph('tabR')} Sekme`}</span>
-          <span class="st-btns"><button class="st-btn nav" data-act="reset">${Input.glyph('alt')} ${Tr`Sekmeyi Varsayılana Döndür`}</button><button class="st-btn nav pref" data-act="close">${Input.glyph('back')} ${Tr`Kaydet ve Kapat`}</button></span></div>`;
+      // sığmayan sekme iki sayfaya bölünür (bölüm başlığından); kısa sekmede sağ sayfada bir çizim ve seçili ayarın açıklaması durur
+      const n = T.rows.length, low = innerHeight <= 560, many = n > (low ? (T.rows.some(r => r[2] === 'vol') ? 4 : 5) : 8), half = Math.ceil(n / 2);
+      const hd = T.rows.reduce((b, r, i) => (r[2] === 'hdr' && i && Math.abs(i - half) < Math.abs(b - half) ? i : b), -99), cut = !many ? n : Math.abs(hd - half) < 4 ? hd : half;
+      const row = r => r[2] === 'hdr' ? `<div class="st-hdr">${r[1]}</div>` : `<div class="p-item nav st-row${hyOnly(r) ? ' st-dim' : ''}" data-k="${r[0]}" data-t="${r[2]}" ${r[2] !== 'link' ? 'data-lr' : ''}><span class="pi-l">${r[1]}${r[4] === 'hy' ? `<i class="st-tag">${Tr('Melez')}</i>` : r[4] === 'd3' ? `<i class="st-tag">${Tr('3B')}</i>` : r[4] === 'hy3' ? `<i class="st-tag">${Tr('Melez')}</i><i class="st-tag">${Tr('3B')}</i>` : ''}</span><span class="st-ctl">${control(r[0], r[2])}</span></div>`;
+      el.classList.toggle('az', !many);
+      const top = m._tab === m.tab ? $$('.st-list', el).map(q => q.scrollTop) : [], note = '<div class="st-side"></div>'; m._tab = m.tab;
+      el.innerHTML = `<i class="df-b"></i><div class="p-tabs st-tabs">${Input.glyph('tabL')}${TABS.map((x, i) => `<span class="tab ${i === m.tab ? 'on' : ''}" data-tab="${i}">${x.n}</span>`).join('')}${Input.glyph('tabR')}</div>
+        <div class="df-l st-p"><h2 class="df-h">${Tr`Ayarlar`}</h2><div class="p-list scroll st-list">${T.rows.slice(0, cut).map(row).join('')}</div>${many ? note : ''}</div>
+        <div class="df-r st-p">${many ? `<div class="p-list scroll st-list">${T.rows.slice(cut).map(row).join('')}</div>` : `<div class="st-art">${Icons.item(T.a, 'ic big')}</div>${note}`}</div>
+        <div class="p-foot st-foot"><button class="st-btn nav" data-act="reset">${Input.glyph('alt')} ${Tr`Sekmeyi Varsayılana Döndür`}</button><button class="st-btn nav" data-act="close">${Input.glyph('back')} ${Tr`Kaydet ve Kapat`}</button></div>`;
+      $$('.st-list', el).forEach((q, i) => { q.scrollTop = top[i] || 0; });
       $('[data-act="close"]', el).onclick = () => { Audio_.ui('ok'); m.onBack(); };
       $('[data-act="reset"]', el).onclick = () => m.opts.onAlt(m);
       this.tabsInView(el);
@@ -2763,7 +2772,7 @@ const UI = {
         };
         sl.onclick = (e) => e.stopPropagation();
       });
-      $$('.tab', el).forEach(n => (n.onclick = () => { m.tab = +n.dataset.tab; m.focusEl = null; focusKey = null; render(); }));
+      $$('.tab', el).forEach(n => (n.onclick = () => { m.tab = +n.dataset.tab; m.focusEl = null; focusKey = null; render(); Audio_.play('paper', { vol: 0.35 }); }));
       $$('.st-row', el).forEach(n => {
         const k = n.dataset.k, t = n.dataset.t, row = T.rows.find(r => r[0] === k);
         n._lr = (d) => change(k, t, d);
@@ -2776,12 +2785,13 @@ const UI = {
         n.onmouseenter = () => { if (m.focusEl !== n) m.setFocus(n, true); };
       });
       const target = $$('.st-row', el).find(n => n.dataset.k === fk) || $('.st-row', el);
-      m.focusEl = null;
+      target.classList.add('pref'); m.focusEl = null;
       m.setFocus(target, true);
     };
     m = this.makeModal(el, {
       onBack: () => { G.saveSettings(); this.pop(); this.gpuRestartAsk(); },
-      onTab: (d) => { m.tab = (m.tab + d + TABS.length) % TABS.length; m.focusEl = null; focusKey = null; render(); Audio_.ui('move'); },
+      step: this.pageStep,
+      onTab: (d) => { m.tab = (m.tab + d + TABS.length) % TABS.length; m.focusEl = null; focusKey = null; render(); Audio_.play('paper', { vol: 0.35 }); },
       onAlt: () => {
         const g0 = S.gpu || 0;
         for (const r of TABS[m.tab].rows) if (r[0] in DEF) S[r[0]] = DEF[r[0]];
@@ -2792,7 +2802,7 @@ const UI = {
       },
       onFocus: (n) => { const sd = $('.st-side', el); if (sd && n._row) sd.innerHTML = side(n._row); },
     });
-    m.tab = tab;
+    m.tab = tab; m.ev = { ty: '', tone: 'kahve', book: 1 };
     render();
     this.push(m);
     gpuLoad();
@@ -4191,41 +4201,55 @@ const UI = {
     this.updatePauseState();
     Audio_.playMusic('menu');
     this.scene.open();
-    clearTimeout(this._warmT); this._warmT = setTimeout(() => { if (G.state !== 'menu') return; FixedWorld.warm(); this._warmT = setTimeout(() => this.prepWorld(), 1200); }, 1500);   // harita dosyası menüde iner
+    clearTimeout(this._warmT); this._warmT = setTimeout(() => { if (G.state !== 'menu') return; FixedWorld.warm(); Evrak.book(); this._warmT = setTimeout(() => this.prepWorld(), 1200); }, 1500);   // harita dosyası menüde iner
   },
-  /* Kayıt yuvaları. mode: 'load' (yükle) ya da 'new' (yeni hayat için yuva seç) */
+  /* Kayıt yuvaları: defterin solunda üç hayat, sağında seçilenin sayfası. mode: 'load' (yükle) ya da 'new' (yeni hayat için yuva seç) */
   openSlots(mode) {
-    const el = el_('div', 'modal panel slots');
+    const el = el_('div', 'modal panel ev ev-kahve defter slots');
     let m;
-    const when = (t) => { const d = new Date(t); return d.toLocaleDateString(I18N.lang === 'en' ? 'en-US' : 'tr-TR', { day: 'numeric', month: 'short' }) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+    Evrak.book();
+    const load = mode === 'load', when = (t) => this.keepWhen(t);
     const hm = (s) => { const h = Math.floor(s / 3600), mi = Math.floor(s / 60) % 60; return h ? Tr`${h} sa ${mi} dk` : Tr`${mi} dk`; };
     const inGame = G.state === 'play' || G.state === 'dead';
+    const photo = (q) => `<div class="sl-thumb${q ? '' : ' none'}">${q && q.thumb ? `<img src="${q.thumb}" alt="">` : ''}</div>`;
+    const small = (a, k, t) => `<div class="sl-btn nav ${a === 'del' ? 'del' : 'keep'}" data-act="${a}" data-n="${k}"><b>${t}</b></div>`;
+    const show = (k) => { m.sel = k; $$('.sl-card', el).forEach(q => q.classList.toggle('sec', +q.dataset.n === k)); $$('.sl-page', el).forEach(q => q.classList.toggle('on', +q.dataset.n === k)); };
     const render = () => {
-      const L = G.slotList();
-      el.innerHTML = `<div class="p-head"><div class="p-title">${mode === 'new' ? Tr('Yeni Hayat: Yuva Seç') : Tr('Kayıt Yükle')}</div><div class="p-sub">${mode === 'new' ? Tr('Dolu bir yuva seçersen içindeki hayat silinir.') : ''}</div></div>
-        <div class="p-body"><div class="p-list scroll sl-list">${L.map(sl => {
-          const meta = sl.auto && sl.manual ? (sl.auto.savedAt > sl.manual.savedAt ? sl.auto : sl.manual) : sl.auto || sl.manual;
-          const cur = inGame && G.slot === sl.n;
-          if (!meta) return `<div class="sl-card empty ${mode === 'new' ? 'nav' + (sl.n === G.freeSlot() ? ' pref' : '') : ''}" data-act="new" data-n="${sl.n}"><div class="sl-num">${sl.n}</div><div class="sl-thumb none">${Icons.glyph('quill', 'rgba(201,164,92,0.5)')}</div><div class="sl-info"><div class="sl-name">${Tr('Boş Yuva')}</div></div>${mode === 'load' ? `<div class="sl-acts"><div class="sl-btn nav keep" data-act="file" data-n="${sl.n}"><b>${Tr('Dosyadan Al')}</b></div><div class="sl-btn nav keep" data-act="keep" data-n="${sl.n}"><b>${Tr('Yedekler')}</b></div></div>` : ''}</div>`;
-          const df = DIFFICULTIES.find(d => d.id === meta.diff);
-          const btn = (kind) => sl[kind] ? `<div class="sl-btn nav" data-act="load" data-kind="${kind}" data-n="${sl.n}"><b>${kind === 'auto' ? Tr('Otomatik Kayıt') : Tr('Manuel Kayıt')}</b><span>${when(sl[kind].savedAt)} • ${Tr`${sl[kind].age} yaş`}</span></div>` : `<div class="sl-btn off"><b>${kind === 'auto' ? Tr('Otomatik Kayıt') : Tr('Manuel Kayıt')}</b><span>${Tr('yok')}</span></div>`;
-          return `<div class="sl-card ${cur ? 'cur' : ''} ${mode === 'new' ? 'nav' : ''}" data-act="new" data-n="${sl.n}"><div class="sl-num">${sl.n}</div>
-            <div class="sl-thumb">${meta.thumb ? `<img src="${meta.thumb}" alt="">` : Icons.glyph('horse', 'rgba(201,164,92,0.5)')}</div>
-            <div class="sl-info"><div class="sl-name">${escapeHtml(meta.name)}${cur ? ` <em>${Tr('şu an oynanan')}</em>` : ''}</div>
-              <div class="sl-row">${Tr`${meta.age} yaşında`} • ${df ? df.n : ''}</div>
-              <div class="sl-row dim">${meta.place ? escapeHtml(meta.place) + ' • ' : ''}${Tr`Yıl ${meta.year || ''}`} • ${fmtMoney(meta.money)} • ${Tr`Oynama: ${hm(meta.playtime || 0)}`}</div></div>
-            ${mode === 'load' ? `<div class="sl-acts">${btn('auto')}${btn('manual')}<div class="sl-two"><div class="sl-btn nav keep" data-act="keep" data-n="${sl.n}"><b>${Tr('Yedekler')}</b></div><div class="sl-btn nav del" data-act="del" data-n="${sl.n}"><b>${Tr('Sil')}</b></div></div></div>` : ''}</div>`;
-        }).join('')}</div></div>
-        <div class="p-foot">${this.footBtn('confirm', Tr('Seç'))}${this.footBtn('back', this.backLabel(m), 'pf-back')}</div>`;
+      const L = G.slotList().map(sl => ({ ...sl, meta: sl.auto && sl.manual ? (sl.auto.savedAt > sl.manual.savedAt ? sl.auto : sl.manual) : sl.auto || sl.manual }));
+      const free = G.freeSlot(), sel = L.some(q => q.n === m.sel) ? m.sel : !load ? free || 1 : inGame ? G.slot : ([...L].sort((a, b) => ((b.meta || {}).savedAt || 0) - ((a.meta || {}).savedAt || 0))[0] || L[0]).n;
+      const card = ({ n, meta: q }) => `<div class="sl-card nav${q ? '' : ' empty'}${n === sel ? ' pref' : ''}" data-act="${load ? 'pick' : 'new'}" data-n="${n}">${photo(q)}<div class="sl-info"><div class="sl-name">${q ? Evrak.name(escapeHtml(q.name)) : Tr('Boş Yuva')}</div>${q ? `<div class="sl-row">${[q.place ? escapeHtml(q.place) : '', when(q.savedAt)].filter(Boolean).join(' · ')}</div>` : ''}</div></div>`;
+      const page = (sl) => {
+        const q = sl.meta, k = sl.n, df = q && DIFFICULTIES.find(d => d.id === q.diff);
+        if (!q) return `<div class="sl-page" data-n="${k}">${photo()}<div class="sl-big">${Tr('Boş Yuva')}</div>${load ? `<div class="sl-two">${small('file', k, Tr('Dosyadan Al'))}${small('keep', k, Tr('Yedekler'))}</div>` : ''}</div>`;
+        const btn = (kind) => { const t = kind === 'auto' ? Tr('Otomatik Kayıt') : Tr('Manuel Kayıt'), v = sl[kind]; return v ? `<div class="sl-btn sl-load nav" data-act="load" data-kind="${kind}" data-n="${k}"><b>${t}</b><span>${when(v.savedAt)} · ${Tr`${v.age} yaş`}</span></div>` : `<div class="sl-btn sl-load off"><b>${t}</b><span>${Tr('yok')}</span></div>`; };
+        return `<div class="sl-page" data-n="${k}">${photo(q)}<div class="sl-big">${Evrak.name(escapeHtml(q.name))}</div>
+          <div class="sl-row">${[Tr`${q.age} yaşında`, df ? df.n : '', inGame && G.slot === k ? Tr('şu an oynanan') : ''].filter(Boolean).join(' · ')}</div>
+          <div class="sl-row">${[q.place ? escapeHtml(q.place) : '', Tr`Yıl ${q.year || ''}`, fmtMoney(q.money), Tr`Oynama: ${hm(q.playtime || 0)}`].filter(Boolean).join(' · ')}</div>
+          ${load ? `<div class="sl-acts">${btn('auto')}${btn('manual')}</div><div class="sl-two">${small('keep', k, Tr('Yedekler'))}${small('del', k, Tr('Sil'))}</div>` : `<div class="sl-warn">${Tr('Seçersen bu hayat silinir.')}</div>`}</div>`;
+      };
+      el.innerHTML = `<i class="df-b"></i><div class="df-l"><h2 class="df-h">${load ? Tr('Kayıt Yükle') : Tr('Yeni Hayat: Yuva Seç')}</h2><div class="sl-list">${L.map(card).join('')}</div></div>
+        <div class="df-r">${L.map(page).join('')}</div>
+        <div class="p-foot">${this.footBtn('confirm', load ? Tr('Yükle') : Tr('Seç'))}${this.footBtn('back', this.backLabel(m), 'pf-back')}</div>`;
       $$('.nav', el).forEach(n => {
-        n.onmouseenter = () => { if (m.focusEl !== n) m.setFocus(n, true); };
-        n.onclick = (e) => { e.stopPropagation(); act(n); };
+        const pick = n.dataset.act === 'pick';   // kayıt yüklerken kart yalnız seçilir (üstünden geçince değişmez); seçiliye basınca en yeni kaydı açılır
+        if (!pick) n.onmouseenter = () => { if (m.focusEl !== n) m.setFocus(n, true); };
+        n.onclick = (e) => { e.stopPropagation(); if (pick && m.sel !== +n.dataset.n) { m.setFocus(n); return; } act(n); };
       });
-      m.focusFirst();
+      show(sel); m.focusFirst();
+    };
+    // ◀ ▶ iki sayfa arasında; ▲ ▼ kendi sayfasında
+    const step = (dx, dy, at, ns) => {
+      const card = at.classList.contains('sl-card'), C = ns.filter(q => q.classList.contains('sl-card')), B = ns.filter(q => !q.classList.contains('sl-card'));
+      if (dy) { if (!card) return null; return C[(C.indexOf(at) + dy + C.length) % C.length]; }
+      if (card) return dx > 0 ? B[0] : null;
+      return dx < 0 && !(at.previousElementSibling && at.previousElementSibling.classList.contains('nav') && at.parentElement.classList.contains('sl-two')) ? C.find(q => +q.dataset.n === m.sel) : null;
     };
     const act = (n) => {
       const k = +n.dataset.n, a = n.dataset.act;
-      if (a === 'new') {
+      if (a === 'pick') {   // en yeni kayıt; boş yuvada sayfasındaki ilk düğme
+        const B = $$('.sl-page.on .sl-load.nav', el), sl = G.slotList().find(x => x.n === k), b = B.length > 1 && sl.manual.savedAt > sl.auto.savedAt ? B[1] : B[0];
+        if (b) act(b); else m.setFocus($('.sl-page.on .nav', el));
+      } else if (a === 'new') {
         const used = G.slotList().find(x => x.n === k);
         const go = () => { this.closeAll(); $('#mainmenu').classList.add('hidden'); this.showCreate(k); };
         if (used.auto || used.manual) this.confirm(Tr('Yuvanın Üzerine Yaz'), Tr`${k}. yuvadaki hayat silinecek ve yerine yenisi başlayacak. Emin misin?`, go, Tr('Vazgeç'), Tr('Sil ve Başla'));
@@ -4245,7 +4269,8 @@ const UI = {
         }, Tr('Vazgeç'), Tr('Sil'));
       }
     };
-    m = this.makeModal(el, {});
+    m = this.makeModal(el, { step, onFocus: (n) => { if (n.classList.contains('sl-card')) show(+n.dataset.n); } });
+    m.ev = { ty: '', tone: 'kahve', book: 1 };
     render();
     this.push(m);
     return m;

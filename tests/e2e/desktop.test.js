@@ -129,7 +129,7 @@ module.exports = {
       t.ok(/yeniden açılınca geçerli/.test(r2.side), 'yeniden açınca geçerli olacağı yazılır', r2.side);
       t.eq(r2.power, 'high-performance', 'bu açılışta WebGL hâlâ açılış tercihiyle (kart süreç boyunca sabit)');
       await p.keyboard.press('Escape'); await t.sleep(300);
-      const ask = await p.evaluate(() => UI.top() && UI.top().el.innerText);
+      const ask = await p.evaluate(() => UI.top() && UI.top().el.textContent);
       t.ok(/Ekran Kartı/.test(ask) && /Kaydet ve Çık/.test(ask), 'Steam açıkken kaydedip kapatma sorulur', ask);
       await p.evaluate(() => UI.top().el.querySelector('.p-item').click()); await t.sleep(200);
       t.eq(await p.evaluate(() => window.__native.quit), 1, 'evet: oyun kapanır (Steam\'den yeniden açılır)');

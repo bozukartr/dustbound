@@ -5,11 +5,11 @@
    liste, sağda seçilenin belgesi. Her işin kendi rengi ve üstünde kendi binasının çizimi vardır.
    Oyun içinde hiçbir şey çizilmez: kâğıtlar ve binalar önceden çizilmiş resimlerdir (img/evrak, tools/evrak-art.js), gerisi
    stil dosyasıdır (css/style.css .ev). Resimler binaya girerken arka planda alınır; menü açılınca hazırdır.
-   Günlük ve duraklat oyuncunun kendi defteridir: deri kaplı, iki sayfa (js/journal.js, .defter). Ayarlar, çanta, sandık ve
-   dünyadaki hızlı seçenekler koyu panelde kalır.
+   Günlük, duraklat, ayarlar, tuş atamaları ve kayıtlar oyuncunun kendi defteridir: deri kaplı, iki sayfa (.defter). Ana menüde
+   açılan pencereler de kâğıttır. Çanta, sandık ve dünyadaki hızlı seçenekler koyu panelde kalır.
    ========================================================== */
 const Evrak = {
-  DARK: new Set(['atsahne', 'context', 'controls', 'satchel', 'stash', 'hearth', 'igrid', 'poi', 'com', 'scn-failm', 'story-choice', 'live', 'firmbook']),
+  DARK: new Set(['atsahne', 'context', 'satchel', 'stash', 'hearth', 'igrid', 'poi', 'com', 'scn-failm', 'story-choice', 'live', 'firmbook']),
   /* işin rengi: başlık, belge kenarı ve düğme */
   TONE: { land: 'yesil', county: 'yesil', doctor: 'yesil', pharmacy: 'yesil', ranch: 'yesil', lumber: 'yesil', market: 'yesil',
     bank: 'mavi', post: 'mavi', station: 'mavi', docks: 'mavi', tailor: 'mavi', laundry: 'mavi', school: 'mavi', church: 'mavi',
@@ -18,9 +18,10 @@ const Evrak = {
   got: new Map(),
   /* menü kâğıtta mı açılır, hangi renkte: altındaki kâğıdın rengi, yoksa içinde bulunulan bina */
   skin(spec, under) {
-    if (spec.ev === false || typeof G === 'undefined' || !G.player || G.state === 'menu') return null;
+    if (spec.ev === false || typeof G === 'undefined' || (!G.player && G.state !== 'menu')) return null;
     for (const c of (spec.cls || '').split(' ')) if (this.DARK.has(c)) return null;
-    if (spec.cls === 'pause') return { ty: '', tone: 'kahve', book: 1 };   // oyuncunun defteri (js/journal.js)
+    if (spec.cls === 'pause' || spec.cls === 'controls') return { ty: '', tone: 'kahve', book: 1 };   // oyuncunun defteri (js/journal.js)
+    if (G.state === 'menu') return { ty: '', tone: 'kahve' };
     if (under && !under.ev && !spec.ev) return null;   // duraklatmanın, çantanın sorusu kendi panelinde
     const ty = spec.ev || (under && under.ev && under.ev.ty) || (G.insideB && G.insideB.type) || '';
     return { ty, tone: spec.tone || (spec.ev ? this.TONE[ty] : under && under.ev ? under.ev.tone : this.TONE[ty]) || 'kahve' };
