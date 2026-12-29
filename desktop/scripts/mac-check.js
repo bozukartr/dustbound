@@ -13,8 +13,10 @@ const ok = (v, m, d) => { console.log((v ? 'GEÇTİ  ' : 'KALDI  ') + m + (d ===
   await w.screenshot({ path: path.join(OUT, 'menu.png') });
   const m = await a.evaluate(({ app, Menu }) => ({ arch: process.arch, platform: process.platform, packaged: app.isPackaged, veri: app.getPath('userData'), menu: ((Menu.getApplicationMenu() || {}).items || []).map(i => [i.label, i.submenu.items.filter(q => q.role).map(q => q.role).join(',')]) }));
   ok(m.packaged, 'paketlenmiş uygulama açıldı', m); if (m.platform === 'darwin') ok(m.menu.some(q => /quit/.test(q[1])) && m.menu.some(q => /paste/.test(q[1])), 'menü çubuğunda çıkış ve yapıştır');
-  const gl = await w.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'), e = g && g.getExtension('WEBGL_debug_renderer_info'); return g ? g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER) : null; }); ok(!!gl, 'WebGL2', gl);
-  if (!gl) console.log('EKRAN KARTI', JSON.stringify(await a.evaluate(async ({ app }) => ({ durum: app.getGPUFeatureStatus(), kart: ((await app.getGPUInfo('basic')) || {}).gpuDevice }))));
+  const gl = await w.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'), e = g && g.getExtension('WEBGL_debug_renderer_info'); return g ? g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER) : null; }); const bye = async () => { const p = a.process(), end = new Promise(r => p.once('exit', (c) => r(c))); await a.evaluate(({ app }) => { setTimeout(() => app.quit(), 50); }); const code = await Promise.race([end, new Promise(r => setTimeout(() => r('kapanmadı'), 15000))]); ok(code === 0, 'çıkış', code); if (code === 'kapanmadı') p.kill('SIGKILL'); };
+  // GitHub'ın Intel Mac'inde ekran kartı yok (yalın Electron da WebGL açamaz): orada menü ve çıkış denenir, oyun Rosetta ile Apple makinesinde
+  if (!gl && process.env.GL_YOK) { console.log('ATLANDI  3B oyun: bu makinede WebGL yok'); ok(!err.length, 'sayfa hatası yok', err); return bye(); }
+  ok(!!gl, 'WebGL2', gl);
   const r = await w.evaluate(async () => {
     window.__testNoStory = true; const o = {}, t0 = performance.now();
     await G.newGame({ name: 'Deneme', look: randomLook('m'), pace: 'normal', difficulty: 'normal', bg: 'farm', slot: 3, story: false }); if (G.state !== 'play') G.startPlay(); UI.closeAll(); o.giris = Math.round(performance.now() - t0);
@@ -26,5 +28,5 @@ const ok = (v, m, d) => { console.log((v ? 'GEÇTİ  ' : 'KALDI  ') + m + (d ===
   const s = await w.evaluate(async () => { G.player.money = 4321; G.saveGame(true); G.player.money = 1; await new Promise(r => setTimeout(r, 1500)); const y = await G.loadGame(3, 'auto'); return { y, para: G.player.money, ad: G.player.name }; });
   ok(s.y && s.para === 4321, 'kaydet ve yükle', s); ok(fs.readdirSync(path.join(m.veri, 'saves')).length > 0, 'kayıt dosyaları', fs.readdirSync(path.join(m.veri, 'saves')).slice(0, 4));
   ok(!err.length, 'sayfa hatası yok', err);
-  const p = a.process(), end = new Promise(r => p.once('exit', (c) => r(c))); await a.evaluate(({ app }) => { setTimeout(() => app.quit(), 50); }); const code = await Promise.race([end, new Promise(r => setTimeout(() => r('kapanmadı'), 15000))]); ok(code === 0, 'çıkış', code); if (code === 'kapanmadı') p.kill('SIGKILL');
+  await bye();
 })().catch(e => { console.log('HATA', String(e.stack || e).slice(0, 1500)); process.exit(1); });

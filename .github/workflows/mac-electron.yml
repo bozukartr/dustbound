@@ -56,14 +56,15 @@ jobs:
       matrix:
         include:
           - { os: macos-15, ad: apple }
-          - { os: macos-15-intel, ad: intel, arg: '--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader' }   # GitHub'ın Intel Mac'inde ekran kartı yok
+          - { os: macos-15-intel, ad: intel }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          sparse-checkout: desktop/scripts
+          sparse-checkout: |
+            desktop/scripts
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -98,11 +99,33 @@ jobs:
           osascript -e "tell application \"Frontier's End\" to quit" || true; sleep 4
           pkill -f "Frontier's End" || true
       - name: Oyunu dene
-        env:
-          ELECTRON_ARGS: ${{ matrix.arg }}
         run: |
           npm install --no-save --prefix /tmp/pw playwright-core@1.56.0
+          [ "${{ matrix.ad }}" = intel ] && export GL_YOK=1
           PW=/tmp/pw/node_modules/playwright-core node desktop/scripts/mac-check.js "/Applications/Frontier's End.app" ekran
+      # paketin Intel yarısı, ekran kartı olan Apple makinesinde
+      - name: Intel sürümünü dene (Rosetta)
+        if: matrix.ad == 'apple'
+        run: |
+          arch -x86_64 /usr/bin/true || softwareupdate --install-rosetta --agree-to-license
+          printf '#!/bin/sh\nexec arch -x86_64 "/Applications/Frontier'"'"'s End.app/Contents/MacOS/Frontier'"'"'s End" "$@"\n' > /tmp/fe-intel.sh; chmod +x /tmp/fe-intel.sh; cat /tmp/fe-intel.sh
+          EXE=/tmp/fe-intel.sh PW=/tmp/pw/node_modules/playwright-core node desktop/scripts/mac-check.js "/Applications/Frontier's End.app" ekran/intel
+      # oyundan bağımsız kıyas: değiştirilmemiş Electron bu makinede WebGL açabiliyor mu
+      - name: Yalın Electron ile kıyas
+        if: matrix.ad == 'intel'
+        continue-on-error: true
+        run: |
+          V=$(node -p "require('./desktop/package-lock.json').packages['node_modules/electron'].version")
+          mkdir -p /tmp/yalin/app && cd /tmp/yalin
+          curl -sL -o e.zip "https://github.com/electron/electron/releases/download/v$V/electron-v$V-darwin-x64.zip" && unzip -q e.zip
+          echo '{"main":"m.js"}' > app/package.json
+          cat > app/m.js <<'J'
+          const { app, BrowserWindow } = require('electron');
+          app.on('child-process-gone', (e, d) => console.log('SÜREÇ', JSON.stringify(d)));
+          app.whenReady().then(async () => { const w = new BrowserWindow({ show: true }); await w.loadURL('data:text/html,<p>x'); await new Promise(r => setTimeout(r, 4000));
+            console.log('YALIN WebGL2:', await w.webContents.executeJavaScript("(()=>{const g=document.createElement('canvas').getContext('webgl2'),e=g&&g.getExtension('WEBGL_debug_renderer_info');return g?g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER):null})()"), JSON.stringify(app.getGPUFeatureStatus())); app.quit(); });
+          J
+          ./Electron.app/Contents/MacOS/Electron app 2>&1 | grep -aE "YALIN|SÜREÇ|gpu|GPU" | cut -c1-400 | head -20
       - uses: actions/upload-artifact@v4
         if: always()
         with:
