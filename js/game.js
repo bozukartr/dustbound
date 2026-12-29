@@ -398,7 +398,7 @@ const G = {
   /* yeni oyunun ertelenen işleri: film oynuyorsa karanlıkta teker teker (js/film.js feed), yoksa hemen */
   lateRun(one) { const L = this._late; while (L && L.length) { try { L.shift()(); } catch (e) { console.warn(e); } if (one) return true; } this._late = null; return false; },
   startPlay() {
-    this.state = 'play'; UI.scene.close();
+    this.state = 'play'; UI.scene.close(); setTimeout(() => Evrak.book(), 3000);
     setTimeout(() => { if (this.state === 'play' && typeof Film !== 'undefined') Film.heat(); }, 9000);   // ilk filmin gölgelendiricileri
     UI.showLoading(false);
     UI.hideScreens();
@@ -1074,22 +1074,12 @@ const G = {
     for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; for (const r of [150, 300]) if (this.world.isWaterPx(P.x + Math.cos(a) * r, P.y + Math.sin(a) * r)) n++; }
     return n < 5 ? 0 : Math.min(1, (n - 3) / 6);
   },
-  /* Bir ipucunu yalnızca bir kez göster; true: gösterildi. İpucunun el kitabında bir konusu varsa o konu "yeni"
-     diye işaretlenir ve ipucu oraya yönlendirir. */
+  /* Bir ipucunu yalnızca bir kez göster; true: gösterildi */
   hintOnce(key, html, dur = 8) {
     this.hints = this.hints || {};
     if (this.hints[key]) return false;
     this.hints[key] = 1;
-    const tp = Handbook.HINT_TOPIC[key];
-    if (tp && this.guideFlag(tp)) html += `<span class="hl-more">${Tr`Ayrıntılar: ${Input.glyph('journal')} Günlük → Rehber`}</span>`;
     UI.help(html, dur);
-    return true;
-  },
-  /* El kitabında bir konuyu "yeni" diye işaretle (her konu bir kez); true: şimdi işaretlendi */
-  guideFlag(topic) {
-    this.hints = this.hints || {};
-    if (this.hints['g:' + topic]) return false;
-    this.hints['g:' + topic] = 1; this.hints['new:' + topic] = 1;
     return true;
   },
   hintTick() {
@@ -1917,7 +1907,7 @@ const G = {
     for (const e of this.ents) if (e.kind === 'animal' && e.state === 'attack') e.remove = true;
     this.advanceClock(18 * 60);
     this.cam.x = P.x; this.cam.y = P.y;
-    this.state = 'play'; UI.scene.close();
+    this.state = 'play'; UI.scene.close(); setTimeout(() => Evrak.book(), 3000);
     Audio_.playMusic('explore');
     const msg = Tr`${t.n} doktoru seni ölümün kıyısından döndürdü. <b>${fmtMoney(lost)}</b> kaybettin ve vücudunda kalıcı izler kaldı (maks. sağlık -3).`;
     if (!this.hintOnce('death', msg, 9)) UI.help(msg, 9);

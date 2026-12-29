@@ -297,7 +297,7 @@ const KinSystems = {
   },
 
   /* ---------------- günlük ---------------- */
-  /* Günlük → İlişkiler: oyuncunun tanıdıkları ve aileleri */
+  /* Günlük → İnsanlar: oyuncunun tanıdıkları ve aileleri */
   kinJournal() {
     const P = [], mem = this.resMem || {};
     for (const t of this.world.towns) if (this.visited.has(t.id)) for (const r of this.residents(t)) { const m = mem[r.id]; if (m && !r.dead && (m.op >= 15 || m.slain)) P.push([m, r]); }
@@ -308,7 +308,7 @@ const KinSystems = {
     h += `<h3 class="jr-sub">${Tr('Tanıdıklar')}</h3><table class="jr-biz jr-kin">`;
     for (const [m, r] of P.slice(0, 24)) {
       const F = this.kinOf(r).filter(q => q.k !== 'dede' && q.k !== 'torun').slice(0, 5).map(q => this.kinWord(q, 0) + ' ' + this.firstName(q.r)).join(', ');
-      h += `<tr><td>${escapeHtml(r.name)}, ${Math.floor(r.age)}<div class="jr-sm">${escapeHtml(this.occName(r))} · ${r.t.n}</div></td><td>${escapeHtml(F) || '—'}</td><td class="${m.slain ? 'dv-dn' : m.op >= 40 ? 'dv-up' : 'dv-eq'}">${m.slain ? Tr`${m.slain.n.split(' ')[0]} için seni affetmiyor` : m.op >= 60 ? Tr('dost') : m.op >= 40 ? Tr('Yakın') : Tr('Tanıdık')}</td></tr>`;
+      h += `<tr><td>${escapeHtml(r.name)}, ${Math.floor(r.age)}<div class="jr-sm">${escapeHtml(this.occName(r))} · ${r.t.n}${F ? `<br>${escapeHtml(F)}` : ''}</div></td><td class="${m.slain ? 'dv-dn' : m.op >= 40 ? 'dv-up' : 'dv-eq'}">${m.slain ? Tr`${m.slain.n.split(' ')[0]} için seni affetmiyor` : m.op >= 60 ? Tr('dost') : m.op >= 40 ? Tr('Yakın') : Tr('Tanıdık')}</td></tr>`;
     }
     return h + '</table>';
   },

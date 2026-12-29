@@ -152,7 +152,7 @@ const DevSystems = {
     if (!D || !D.fresh.length) return;
     const L = D.fresh.splice(0), show = L.slice(-3);
     for (const e of show) { const s = this.devStory(e); if (s) UI.feed('📰 ' + s.s); }
-    if (L.length > show.length) UI.feed(Tr`📰 ${L.length - show.length} gelişme daha: Günlük → Kasabalar`);
+    if (L.length > show.length) UI.feed(Tr`📰 ${L.length - show.length} gelişme daha: Günlük → Dünya`);
   },
 
   /* ---------------- haberler ---------------- */

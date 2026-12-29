@@ -138,7 +138,6 @@ const LegendSystems = {
     if (!ids.length) return null;
     const id = pick(ids);
     this.lg(id).r = 1;
-    this.guideFlag('legends');
     return this.legendRumorText(id);
   },
   legendRumorText(id) {
@@ -246,7 +245,6 @@ const LegendSystems = {
     if (R.c.length >= 3) { R.f = 1; tail = Tr`İnin yeri artık belli; haritana işlendi. ${L.n} ${this.legendWhen(L.when)} görünür.`; }
     else tail = first ? Tr`${L.n}: haritanda arama çemberi açıldı.` : Tr`Arama çemberi daraldı (${R.c.length}/3 iz).`;
     UI.toast(L.n, `${legendClueText(id, i)} ${tail}`, 'legend');
-    this.guideFlag('legends');
   },
   /* Efsanevi hayvan: koşul tutunca ininde belirir, koşul bitince ya da uzaklaşınca kaybolur */
   legendBeast(id, sp, d) {
@@ -260,7 +258,6 @@ const LegendSystems = {
         const W = this.lg(id); W.r = 1; W.f = 1;
         UI.toast(L.n, L.d, 'legend');
         if (a.def.beh === 'hostile') Audio_.growl(a.type, a.x, a.y);
-        this.guideFlag('legends');
       }
       // ürkek efsane gözden kaçtı: o gün dönmez
       if (L.wary && a.state === 'flee' && da > 950) { a.remove = true; this.lg(id).gone = this.day; UI.feed(Tr`${L.n} kaçtı; bugün geri gelmez.`, 'warn'); return; }
@@ -272,7 +269,6 @@ const LegendSystems = {
       if (d < 230 && R.hd !== this.day) {   // inin başındasın ama efsane yok: ne zaman geldiği söylenir
         const W = this.lg(id); W.hd = this.day; W.r = 1; W.f = 1;
         UI.toast(L.n, Tr`Burası onun ini; ama şimdi ortalıkta yok. ${L.n} ${this.legendWhen(L.when)} görünür.`, 'legend');
-        this.guideFlag('legends');
       }
       return;
     }
@@ -341,7 +337,6 @@ const LegendSystems = {
     this.stat('legends', 1);
     if (Audio_.chime) Audio_.chime();
     UI.toast(L.n, Tr('Efsanevi bir av! Derisini yüz: postu eşsizdir.'), 'legend');
-    this.guideFlag('legends');
   },
   /* Derisini yüz: efsanevi post (büyüğü omza), ganimet ve iki kat et */
   legendSkin(a) {
@@ -378,7 +373,6 @@ const LegendSystems = {
     if (d < 260 && !R.f && now) {
       const W = this.lg(id); W.f = 1; W.r = 1;
       UI.toast(F.n, Tr`Suda dev bir gölge kıpırdadı. Burası onun suyu; yalnızca ${this.legendWhen(F.when)} vurur.`, 'legend');
-      this.guideFlag('legends');
     } else if (d < 200 && R.f && !now && R.hd !== this.day) {
       this.lg(id).hd = this.day;
       UI.feed(Tr`${F.n} bu suda yaşıyor; yalnızca ${this.legendWhen(F.when)} vurur.`);
@@ -403,7 +397,6 @@ const LegendSystems = {
     this.skillXp('survival', 30);
     if (Audio_.chime) Audio_.chime();
     UI.toast(F.n, Tr`Efsanevi bir balık! ${fmtKg(R.kg)}`, 'legend');
-    this.guideFlag('legends');
     return R.kg;
   },
   /* Misina koptu ya da balık kaçtı: o gün bir daha vurmaz */

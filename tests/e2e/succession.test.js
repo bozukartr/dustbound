@@ -54,7 +54,7 @@ module.exports = {
 
     await t.step('kayıtta kalır: tereke, varis, şüphe; Günlük\'te satılık şirket düğmesi', async () => {
       const r = await p.evaluate(() => {
-        temiz(); const o = {}; G.magDied({ patron: 'latch', x: -9e5, y: -9e5 }); G.magS('sloane').heir = { n: 'Miriam Sloane', sex: 'f', seed: 9 }; G.mags.sus = 33; const d = JSON.parse(JSON.stringify(G.saveMail())); G.loadMail(null); o.bos = [G.estates().length, MAGNATES.sloane.n, G.susp()]; G.loadMail(d); o.geri = [G.estates(), MAGNATES.sloane.n, G.susp()]; UI.openJournal(9); const b = document.querySelector('[data-est="latch"]'); o.dugme = !!b; G.player.money = 90000; const n = G.biz.length; b.click(); o.al = G.biz.length > n; UI.closeAll(); return o;
+        temiz(); const o = {}; G.magDied({ patron: 'latch', x: -9e5, y: -9e5 }); G.magS('sloane').heir = { n: 'Miriam Sloane', sex: 'f', seed: 9 }; G.mags.sus = 33; const d = JSON.parse(JSON.stringify(G.saveMail())); G.loadMail(null); o.bos = [G.estates().length, MAGNATES.sloane.n, G.susp()]; G.loadMail(d); o.geri = [G.estates(), MAGNATES.sloane.n, G.susp()]; UI.openJournal('posta'); const b = document.querySelector('[data-est="latch"]'); o.dugme = !!b; G.player.money = 90000; const n = G.biz.length; b.click(); o.al = G.biz.length > n; UI.closeAll(); return o;
       });
       t.eq([r.bos, r.geri, r.dugme, r.al], [[0, 'Everett Sloane', 0], [['latch'], 'Miriam Sloane', 33], true, true], 'kayıt');
     });

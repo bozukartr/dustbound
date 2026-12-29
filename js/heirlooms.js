@@ -151,7 +151,7 @@ const HeirloomSystems = {
     if (e) { e.lookAt = Math.atan2(this.player.y - e.y, this.player.x - e.x); e.say(Tr('Oturun, lütfen.'), 2.5); }
     const nephew = S.nephew ? Tr('Amcam Cornelius bu işi yarım bıraktı; sözünü ben tutacağım.<br><br>') : '';
     UI.info(this.heirName(), Tr`${nephew}"Yıllar önce ailemin yadigârlarını doğudan batıya taşıyan posta arabası yolda soyuldu. Haydutlar ganimeti bölüştü ve dağıldı; parçalar o günden beri elden ele geçti. Saatim, babamın mühür yüzüğü, annemin madalyonu, tapumuz... <b>on parça</b>.<br><br>Hepsini getirene <b>${fmtMoney(HEIR_REWARD)}</b> öderim. Bulduğunuz her parçayı bana bırakabilirsiniz; vitrinimde bekler. Onuncusu geldiğinde ödemeyi yaparım.<br><br>Yıllardır topladığım söylentileri yazdım; listeyi alın."<br><br><i>Liste günlüğüne, Görevler sekmesine eklendi.</i>`);
-    this.hintOnce('heirlist', Tr('Ashcombe\'un listesi <b>Günlük → Görevler</b> sekmesinde: her yadigârın nerede olabileceği yazıyor.'), 8);
+    this.hintOnce('heirlist', Tr('Ashcombe\'un listesi <b>Günlük → Dünya</b> sekmesinde: her yadigârın nerede olabileceği yazıyor.'), 8);
   },
   /* Teslim: çantadaki yadigârlar vitrine; onuncu gelince 20.000 $ */
   heirDeliver(e) {
@@ -204,7 +204,7 @@ const HeirloomSystems = {
     }
     return '';
   },
-  /* Günlük → Görevler: liste (Ashcombe'la tanışınca ipuçlarıyla) */
+  /* Günlük → Dünya: liste (Ashcombe'la tanışınca ipuçlarıyla) */
   heirJournal() {
     const S = this.heirSt(), nF = this.heirN('found'), nG = this.heirN('given');
     if (!S.met && !nF) return '';

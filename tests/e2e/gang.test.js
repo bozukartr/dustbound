@@ -35,6 +35,19 @@ module.exports = {
       t.eq([r.bad, r.paket, r.birak, r.harac], [[], ['Paketi Bırak'], 1, [2, 1, true]], 'işler');
     });
 
+    await t.step('süren iş HUD\'da: alınınca parlar, solar, ilerleyince yeniden parlar; bitince ve bırakılınca; duraklat kartında da yazar', async () => {
+      const r = await p.evaluate(async () => {
+        const o = {}, S = G.gang, el = document.querySelector('#hud-job'), T = () => { UI.hudUpdate(); return [el.classList.contains('hidden'), el.classList.contains('lit'), el.textContent]; }, sol = () => { el._t = 0; return T(); };
+        UI.closeAll(); G.state = 'play'; UI.hudX = 0; const m0 = S.mem, w0 = S.own; S.mem = null; S.own = null; o.bos = T()[0]; G.player.x = G.gangPoi(1).x - 9000;
+        S.mem = { g: 1, rep: 20, test: 0, job: null, d: G.day }; const J = S.mem.job = G.gangJob('tax', G.gangPoi(1)); J.u = G.day + 3; o.al = T(); o.sol = sol(); UI.hudX = 5; o.radar = T()[1]; UI.hudX = 0;
+        const ad = J.b.map(k => G.bByKey(k).name.replace(G.world.towns.find(q => q.id === J.t).n + ' ', '')); o.iki = ad.every(n => o.al[2].includes(n)); J.dn = [0]; G.gangStep(J); o.bir = T(); o.kalan = o.bir[2].includes(ad[1]) && !o.bir[2].includes(ad[0]);
+        J.u = G.day; o.son = sol()[2]; J.u = G.day - 1; o.gec = sol()[2]; o.kart = /Süren iş/.test(UI.pauseDossier()) && /Haraç/.test(UI.pauseDossier()); J.dn = [0, 1]; G.setWaypoint(null); G.gangStep(J); o.bitti = T(); const q = G.gangPoi(1); o.yol = [G.waypoint.x === q.x, G.waypoint.y === q.y];
+        el.click(); sol(); el.click(); o.dokun = T()[1]; const Y = JSON.parse(JSON.stringify(G.saveGang())); o.kayit = Y.mem.job.done; S.mem.job = null; o.yok = T()[0]; S.mem = m0; S.own = w0; return o;
+      });
+      t.eq([r.bos, r.al.slice(0, 2), r.sol.slice(0, 2), r.radar, r.iki, r.bir.slice(0, 2), r.kalan], [true, [false, true], [false, false], true, true, [false, true], true], 'parlar ve solar');
+      t.ok(/Haraç/.test(r.al[2]) && /3 gün/.test(r.al[2]) && /1\/2/.test(r.bir[2]) && /son gün/.test(r.son) && /gecikti/.test(r.gec), 'yazılar', r); t.ok(/İş Tamam/.test(r.bitti[2]) && /Reise dön/.test(r.bitti[2]) && r.bitti[1], 'bitti', r.bitti); t.eq([r.kart, r.yol, r.dokun, r.kayit, r.yok], [true, [true, true], true, 1, true], 'kart, yol, dokunma, kayıt');
+    });
+
     await t.step('ödünç adam işe gelir; dost çeteye el kalkınca atılırsın ve düşman olurlar', async () => {
       const r = await p.evaluate(() => {
         const o = {}, S = G.gang, L = kamp(1); S.mem.rep = 60; S.mem.job = G.gangJob('mug', G.gangPoi(1)); G.gangTalkLead(L[0]); oyna(K('mate')); o.adam = G.guards.filter(g => g.tmp).length; o.T = G.guardT(G.guards.find(g => g.tmp)).loyal; o.maas = (() => { const m = G.player.money, b = G.bank; G.guardDaily(); return G.player.money === m && G.bank === b; })(); L[1].hurt(5, 'player', 'gun'); o.atildi = [S.mem, L[0].hostile, L[2].role, G.gangRel(1) <= -60, G.guards.filter(g => g.tmp).length]; G.law.level = 0; return o;
@@ -73,7 +86,7 @@ module.exports = {
 
     await t.step('ekranlar iki dilde açılır; kayıt, eski kayıt ve bozuk kayıt', async () => {
       const r = await p.evaluate(() => {
-        const o = { bad: [] }, O = G.gang.own, L0 = I18N.lang, b = G.world.buildings.find(q => q.type === 'saloon' && q.town); for (const m of O.crew) G.gangBack(m); O.crew.push(G.gangMate()); G.gangTake(O.crew[1]); O.job = G.gangJob('mug', G.gangHQ()); for (const l of ['tr', 'en']) { I18N.setLang(l); for (const f of [() => UI.openGang(), () => UI.openGangJob(), () => UI.openGangSend(), () => UI.openGangUp(), () => UI.openGangHire(b), () => UI.openGangAsk(b)]) { f(); const x = document.querySelector('.panel.post'); if (!x || /undefined|NaN/.test(x.textContent)) o.bad.push(l + f); UI.closeAll(); } for (const i in GANG_SAY) for (const q of Object.values(GANG_SAY[i]())) if (!q) o.bad.push(i); } I18N.setLang(L0); UI.openJournal(0); o.gunluk = document.body.textContent.includes(O.n); UI.closeAll();
+        const o = { bad: [] }, O = G.gang.own, L0 = I18N.lang, b = G.world.buildings.find(q => q.type === 'saloon' && q.town); for (const m of O.crew) G.gangBack(m); O.crew.push(G.gangMate()); G.gangTake(O.crew[1]); O.job = G.gangJob('mug', G.gangHQ()); for (const l of ['tr', 'en']) { I18N.setLang(l); for (const f of [() => UI.openGang(), () => UI.openGangJob(), () => UI.openGangSend(), () => UI.openGangUp(), () => UI.openGangHire(b), () => UI.openGangAsk(b)]) { f(); const x = document.querySelector('.panel.post'); if (!x || /undefined|NaN/.test(x.textContent)) o.bad.push(l + f); UI.closeAll(); } for (const i in GANG_SAY) for (const q of Object.values(GANG_SAY[i]())) if (!q) o.bad.push(i); } I18N.setLang(L0); UI.openJournal('ben'); o.gunluk = document.body.textContent.includes(O.n); UI.closeAll();
         const d = JSON.parse(JSON.stringify(G.saveGang())), g = JSON.parse(JSON.stringify(G.saveGuards())); G.gangInit(); G.loadGuards([]); o.bos = [G.gang.own, G.gang.mem]; G.loadGuards(g); G.loadGang(d); o.geri = [G.gang.own.n, G.gang.own.crew.length, G.guards.length, G.gang.own.job.k]; G.loadGuards(g); G.loadGang(null); o.eski = [G.gang.own, G.gang.mem]; G.loadGang({ own: { n: 'x', crew: [null, { name: 'a' }] }, mem: { g: 99 } }); o.bozuk = [G.gang.own.crew.length, G.gang.mem]; G.gangDaily(); G.gangTick(); return o;
       });
       t.eq([r.bad, r.gunluk], [[], true], 'ekranlar'); t.eq([r.bos, r.geri, r.eski, r.bozuk], [[null, null], ['Toz Süvarileri', 2, 1, 'mug'], [null, null], [0, null]], 'kayıt');

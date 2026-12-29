@@ -165,6 +165,7 @@ const MobileNotes = {
       (en ? 'Guide' : 'Rehber')+'</button></header><div class="scroll">'+
       live('hud-danger',en ? 'Survival' : 'Hayatta kalma')+
       live('hud-quest',en ? 'Current objective' : 'Güncel hedef')+
+      live('hud-job',en ? 'Gang job' : 'Çete işi')+
       this.items.map(n => '<section class="tn-'+n.kind+'"><h3>'+titles[n.kind]+
         (n.count > 1 ? ' ×'+n.count : '')+'</h3>'+n.html+'</section>').join('')+
       '<section><h3>'+(en ? 'Aiming' : 'Nişan')+'</h3>'+this.aimHelp+'</section></div>';

@@ -119,16 +119,17 @@ module.exports = {
       t.eq(r.d1, '350 yarda', 'kısa mesafe yarda'); t.eq(r.d2, '2,0 mil', 'mil (Türkçe ondalık)'); t.eq(r.d3, '12 mil', 'uzak');
     });
 
-    await t.step('duraklatma: tam ekran, kayıt defteri kartı, oyun bulanıklaşır', async () => {
+    await t.step('duraklatma: oyuncunun defteri, solda seçenekler sağda sayfası; oyun bulanıklaşır', async () => {
       const r = await p.evaluate(() => {
         UI.closeAll(); UI.openPause();
-        const el = UI.top().el, card = el.querySelector('.pz-card');
-        const out = { pause: el.classList.contains('pause'), title: el.querySelector('.p-title').textContent, card: !!card, name: card && card.textContent.includes(G.player.name), img: !!(card && card.querySelector('.pz-frame img')), rows: card ? card.querySelectorAll('.pz-row').length : 0, paused: document.body.classList.contains('paused'), w: el.getBoundingClientRect().width, vw: innerWidth };
+        const el = UI.top().el, card = el.querySelector('.p-side'), q = el.getBoundingClientRect();
+        const out = { pause: el.classList.contains('pause'), title: el.querySelector('.p-title').textContent, card: !!card, name: card && card.textContent.includes(G.player.name), img: !!(card && card.querySelector('img.df-fig')), book: el.classList.contains('defter') && !!el.querySelector('.df-b'), rows: card ? card.querySelectorAll('.df-f').length : 0, paused: document.body.classList.contains('paused'), in: q.left >= 0 && q.top >= 0 && q.right <= innerWidth && q.bottom <= innerHeight };
+        card.firstChild._ayni = 1; UI.top().move(0, 1); UI.top().move(0, 1); out.kalir = el.querySelector('.p-side').firstChild._ayni === 1;
         UI.closeAll(); out.after = document.body.classList.contains('paused');
         return out;
       });
       t.ok(r.pause && r.title === 'Duraklatıldı', 'duraklatma', r); t.ok(r.card && r.name && r.img && r.rows >= 6, 'kart: isim, portre, satırlar', r);
-      t.ok(r.paused && !r.after, 'arka plan bulanıklığı açılır ve kapanır', r); t.ok(r.w >= r.vw - 2, 'tam ekran', r);
+      t.ok(r.paused && !r.after, 'arka plan bulanıklığı açılır ve kapanır', r); t.ok(r.book && r.in, 'defter ekrana sığar', r); t.ok(r.kalir, 'seçim değişince sağ sayfa yeniden kurulmaz');
     });
 
     await t.step('harita: çerçeve, konum kartı, dokulu keşfedilmemiş alan', async () => {

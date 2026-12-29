@@ -803,7 +803,7 @@ const ANIMALS = {
   chicken:  { n: 'Tavuk', hp: 6, spd: 50, len: 4, wid: 3, col: '#e8e4dc', col2: '#c83020', beh: 'flee', sense: 50, pelt: ['feather', 2], meat: ['raw_bird', 1], xp: 1, b: {}, grp: [1, 1], shape: 'bird', owned: 1 },
 };
 
-/* Balık türleri suyun iklimine göre (balık tutma ve Rehber): soğuk sular (iklim < 0,3), sıcak sular ve bataklık
+/* Balık türleri suyun iklimine göre (balık tutma): soğuk sular (iklim < 0,3), sıcak sular ve bataklık
    (iklim > 0,7, bataklık ya da çamur), ılıman sular */
 const FISH_POOLS = {
   cold: ['fish_trout', 'fish_salmon', 'fish_pike', 'fish_perch'],

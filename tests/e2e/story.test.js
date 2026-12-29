@@ -287,7 +287,7 @@ module.exports = {
     });
 
     await t.step('günlükte Görevler sekmesi; yeni hayatta hikâye bırakılabilir', async () => {
-      const r = await p.evaluate(() => { UI.openJournal(6); const h = document.querySelector('.journal').textContent; UI.closeAll(); return h; });
+      const r = await p.evaluate(() => { UI.openJournal('insan'); const h = document.querySelector('.journal').textContent; UI.closeAll(); return h; });
       t.ok(/Sully/.test(r) && /Bölüm 10|Chapter 10/.test(r), 'görev günlüğü', r.slice(0, 120));
       await p.evaluate(() => { G.story.done = false; G.story.on = true; G.storyAbandon(); });
       const s = await S();

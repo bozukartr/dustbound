@@ -129,10 +129,10 @@ module.exports = {
       t.ok(/HARLOW ŞEHİR OLDU/.test(r.paper), 'okunan gazete', r.paper);
     });
 
-    await t.step('Günlük\'ün Kasabalar sekmesi kasabaların durumunu ve son gelişmeleri gösterir', async () => {
-      const r = await p.evaluate(() => { UI.openJournal(7); const el = document.querySelector('.journal'), out = { tx: el.textContent, rows: el.querySelectorAll('.jr-towns tr').length, news: el.querySelectorAll('.jr-news li').length }; UI.closeAll(); return out; });
+    await t.step('Günlük\'ün Dünya sekmesi kasabaların durumunu ve son gelişmeleri gösterir', async () => {
+      const r = await p.evaluate(() => { UI.openJournal('dunya'); const el = document.querySelector('.journal'), out = { tx: el.textContent, rows: el.querySelectorAll('.jr-towns tr').length, news: el.querySelectorAll('.jr-news li').length }; UI.closeAll(); return out; });
       t.eq(r.rows, 1 + 13, 'başlık ve 13 kasaba');
-      t.ok(/Kasabalar/.test(r.tx) && /Saint Clement/.test(r.tx) && /dönemi/.test(r.tx), 'sekme içeriği', r.tx.slice(0, 200));
+      t.ok(/Dünya/.test(r.tx) && /Saint Clement/.test(r.tx) && /dönemi/.test(r.tx), 'sekme içeriği', r.tx.slice(0, 200));
       t.ok(r.news >= 1 && /Harlow şehir oldu!/.test(r.tx), 'son gelişmeler', r.news);
     });
 

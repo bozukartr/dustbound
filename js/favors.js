@@ -213,9 +213,11 @@ const FavorSystems = {
     delete this.resMem[q.id].alibi; r.bounty = Math.round(r.bounty * 50) / 100; UI.feed(Tr`🗝 ${q.name} o saatte yanında olduğunu söyledi. Ödül yarıya indi.`, 'ok');
   },
   favDisc(r) { return (this.resMem[r.id] || {}).disc >= this.day ? FAV.DISC : 1; },
+  /* üstlendiğin rica: { who, x: ne yapılacak, h: kalan saat } (Günlük → İşler) */
+  favNow() { const c = this.fav?.cur; return c ? { who: c.who, h: Math.max(1, Math.round((c.u - this.clock) / 60)), x: c.k === 'horse' ? (c.st ? Tr`${c.nm} yanında. Sahibine götür.` : Tr`Atı ${c.nm} kasabanın dışında dolanıyor.`) : c.k === 'med' ? (c.st ? Tr('İlaç sende. Evine bırak.') : Tr('İlacı doktorda hazır.')) : c.st ? Tr`${fmtMoney(c.p)} sende. Sahibine ver.` : Tr`${c.on} ona ${fmtMoney(c.p)} borçlu.` } : null; },
+  /* sana borçlu olanlar: indirim, tanıklık */
   favJournal() {
-    const c = this.fav?.cur, L = [], h = c ? Math.max(1, Math.round((c.u - this.clock) / 60)) : 0;
-    if (c) L.push([c.who, c.k === 'horse' ? (c.st ? Tr`${c.nm} yanında. Sahibine götür.` : Tr`Atı ${c.nm} kasabanın dışında dolanıyor.`) : c.k === 'med' ? (c.st ? Tr('İlaç sende. Evine bırak.') : Tr('İlacı doktorda hazır.')) : c.st ? Tr`${fmtMoney(c.p)} sende. Sahibine ver.` : Tr`${c.on} ona ${fmtMoney(c.p)} borçlu.`, Tr`${h} saat`]);
+    const L = [];
     for (const t of this.world.towns) { if (!this.visited.has(t.id)) continue; for (const r of this.residents(t)) { const m = this.resMem[r.id]; if (!m || r.dead) continue; if (m.disc >= this.day && r.work) L.push([r.work.name, Tr('Beşte bir indirim'), Tr`${m.disc - this.day + 1} gün`]); if (m.alibi) L.push([r.name, Tr('Bir kez senden yana tanıklık edecek.'), t.n]); } }
     return L.length ? `<h3 class="jr-sub">${Tr('Ricalar')}</h3><ul class="jr-news">${L.map(([a, b, d]) => `<li><b>${escapeHtml(a)}</b> · ${escapeHtml(b)} <span>${escapeHtml(d)}</span></li>`).join('')}</ul>` : '';
   },

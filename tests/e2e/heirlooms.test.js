@@ -152,7 +152,7 @@ module.exports = {
         out.acts = G.npcActions(e).map(a => a.n);
         // tanış: liste günlüğe düşer
         G.npcActions(e).find(a => /ile Konuş/.test(a.n)).fn(); UI.closeAll();
-        const j = UI.journalTab(8);
+        const j = UI.journalTab('dunya').join('');
         out.journal = /Ashcombe Yadigârları/.test(j) && (j.match(/jr-note/g) || []).length >= 10;
         window.HN = e;
         return out;

@@ -6,29 +6,29 @@
    önceki adımı olmadan anlamı olmayanlar vardır.
    - Açılan bir daha kapanmaz (G.opened, kayda girer): dükkânını satsan da toptancı seni tanır.
    - Liste zaten koşulu olan özellikleri de (koruma, banka, petrol, otomobil) gösterir: sırada ne olduğu tek yerde yazar
-     (Günlük → Keşifler ve Rehber → İlerleme).
+     (Günlük → İlerleme).
    - Yeni bir özellik eklerken: tabloya satır, kullanıldığı menüde G.unlocked('kimlik').
    ========================================================== */
 
-/* how: koşul, what: ne açılır, now: [eldeki, gereken] (sayılabilen koşulda), tp: el kitabındaki konu */
+/* how: koşul, what: ne açılır, now: [eldeki, gereken] (sayılabilen koşulda) */
 const UNLOCKS = {
-  post: { ic: 'scissors', tp: 'craft', n: () => Tr('Postundan Sipariş'), how: () => Tr('Bir hayvan avla.'), what: () => Tr('Terzi postundan giysi diker, saraç eyerini büyütür.'),
+  post: { ic: 'scissors', n: () => Tr('Postundan Sipariş'), how: () => Tr('Bir hayvan avla.'), what: () => Tr('Terzi postundan giysi diker, saraç eyerini büyütür.'),
     ok: (g) => g.stats.animals > 0 || (g.orders || []).length > 0 },
-  trade: { ic: 'crate', tp: 'firm', n: () => Tr('Toptan Mal ve Nakliye'), how: () => Tr('İlk işletmeni al ya da arsana kur.'), what: () => Tr('Toptancılar sana mal satar, nakliyeci tutabilirsin.'),
+  trade: { ic: 'crate', n: () => Tr('Toptan Mal ve Nakliye'), how: () => Tr('İlk işletmeni al ya da arsana kur.'), what: () => Tr('Toptancılar sana mal satar, nakliyeci tutabilirsin.'),
     ok: (g) => g.biz.length > 0 },
-  gang: { ic: 'skull', tp: 'law', n: () => Tr('Azılı Çeteler'), how: () => Tr`Şerife ${WANTED_AT} suçlu teslim et.`, now: (g) => [g.stats.captures || 0, WANTED_AT], what: () => Tr('Şerifin panosuna çete reisleri de asılır.'),
+  gang: { ic: 'skull', n: () => Tr('Azılı Çeteler'), how: () => Tr`Şerife ${WANTED_AT} suçlu teslim et.`, now: (g) => [g.stats.captures || 0, WANTED_AT], what: () => Tr('Şerifin panosuna çete reisleri de asılır.'),
     ok: (g) => (g.stats.captures || 0) >= WANTED_AT },
-  rivals: { ic: 'scales', tp: 'tycoon', n: () => Tr('Rakipleri Satın Alma'), how: () => Tr`İkinci işletmeni aç ya da şirketini ${FIRM_LV[1].n} basamağına çıkar.`, now: (g) => [g.biz.length, 2], what: () => Tr('Satılık olmayan dükkânlara da teklif verebilirsin.'),
+  rivals: { ic: 'scales', n: () => Tr('Rakipleri Satın Alma'), how: () => Tr`İkinci işletmeni aç ya da şirketini ${FIRM_LV[1].n} basamağına çıkar.`, now: (g) => [g.biz.length, 2], what: () => Tr('Satılık olmayan dükkânlara da teklif verebilirsin.'),
     ok: (g) => g.biz.length > 1 || (g.biz.length > 0 && g.firmLv() > 0) },
-  lux: { ic: 'house', tp: 'estate', n: () => Tr('Fayton ve Malikane'), how: () => Tr`Adın duyulsun (${INF_LV[1].n}) ya da ${fmtMoney(LUX_AT)} biriktir.`, what: () => Tr('Ahırda özel fayton, ilçe binasında malikane çıkar.'),
+  lux: { ic: 'house', n: () => Tr('Fayton ve Malikane'), how: () => Tr`Adın duyulsun (${INF_LV[1].n}) ya da ${fmtMoney(LUX_AT)} biriktir.`, what: () => Tr('Ahırda özel fayton, ilçe binasında malikane çıkar.'),
     ok: (g) => !!g.estate || !!g.carriage || g.player.money + g.bank >= LUX_AT || g.infLv(g.influence()) >= 1 },
-  guards: { ic: 'shield', tp: 'influence', n: () => Tr('Koruma ve Maaşlı Şerif'), how: () => Tr`${INF_LV[PAYROLL.lv].n} ol: nüfuzun ${INF_LV[PAYROLL.lv].min} olsun.`, now: (g) => [g.influence(), INF_LV[PAYROLL.lv].min], what: () => Tr('Saloonda silahlı koruma tutar, şerifi maaşa bağlarsın.'),
+  guards: { ic: 'shield', n: () => Tr('Koruma ve Maaşlı Şerif'), how: () => Tr`${INF_LV[PAYROLL.lv].n} ol: nüfuzun ${INF_LV[PAYROLL.lv].min} olsun.`, now: (g) => [g.influence(), INF_LV[PAYROLL.lv].min], what: () => Tr('Saloonda silahlı koruma tutar, şerifi maaşa bağlarsın.'),
     ok: (g) => g.guards.length > 0 || g.infLv(g.influence()) >= PAYROLL.lv },
-  bank: { ic: 'bank', tp: 'tycoon', n: () => Tr('Banka Sahipliği'), how: () => Tr`Onurun ${BANK.honor} olsun.`, now: (g) => [Math.max(0, Math.floor(g.honor)), BANK.honor], what: () => Tr('Gelişmiş bir kasabanın büyük arsasına banka kurabilirsin.'),
+  bank: { ic: 'bank', n: () => Tr('Banka Sahipliği'), how: () => Tr`Onurun ${BANK.honor} olsun.`, now: (g) => [Math.max(0, Math.floor(g.honor)), BANK.honor], what: () => Tr('Gelişmiş bir kasabanın büyük arsasına banka kurabilirsin.'),
     ok: (g) => g.honor >= BANK.honor },
-  oil: { ic: 'derrick', tp: 'tycoon', n: () => Tr('Petrol'), how: () => Tr`${OIL.year} yılına ulaş.`, what: () => Tr('Kara sızıntılı araziler satılır.'),
+  oil: { ic: 'derrick', n: () => Tr('Petrol'), how: () => Tr`${OIL.year} yılına ulaş.`, what: () => Tr('Kara sızıntılı araziler satılır.'),
     ok: (g) => g.year >= OIL.year },
-  car: { ic: 'car', tp: null, n: () => Tr('Otomobil'), how: () => Tr`${CAR_YEAR} yılına ulaş.`, what: () => Tr('Ahırlar otomobil de satar.'),
+  car: { ic: 'car', n: () => Tr('Otomobil'), how: () => Tr`${CAR_YEAR} yılına ulaş.`, what: () => Tr('Ahırlar otomobil de satar.'),
     ok: (g) => g.year >= CAR_YEAR },
 };
 const WANTED_AT = 3;    // azılı çetelerin ilanı için teslim edilecek suçlu
@@ -49,7 +49,6 @@ const UnlockSystems = {
     const U = UNLOCKS[id]; this.opened[id] = this.day + 1;
     if (silent) return;
     UI.toast(U.n(), U.what(), 'open'); Audio_.chime();
-    if (U.tp) this.guideFlag(U.tp);
   },
   /* Saniyede bir (başarımlarla birlikte) */
   unlockTick() { for (const id in UNLOCKS) this.unlocked(id); },

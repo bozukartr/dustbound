@@ -1,0 +1,777 @@
+{
+ "time": {
+  "ic": "hourglass",
+  "tr": {
+   "t": "Zaman",
+   "x": [
+    "Oyunda bir saat gerçekte yaklaşık 27 saniye, bir gün yaklaşık 11 dakika sürer.",
+    "Bu hayatta bir yıl 12 oyun günü sürer (yaşlanma hızı yeni hayatta seçilir).",
+    "Uyurken zaman hızla akar; açlık ve susuzluk uyurken yarı hızla azalır, uyku dolar.",
+    "Yatakta ve çadırda uyku tam dolar. Ateşin başında en çok 75, çıplak yerde en çok 50.",
+    "Kırda B: Uyku Tulumun varsa çadır, kibritin ya da çakmağın varsa ateş, hiçbiri yoksa yere kıvrılırsın."
+   ]
+  },
+  "en": {
+   "t": "Time",
+   "x": [
+    "One game hour lasts about 27 seconds of real time, a day about 11 minutes.",
+    "In this life a year lasts 12 game days (the aging pace is chosen when a new life begins).",
+    "Time flies while you sleep; hunger and thirst drop at half speed and sleep refills.",
+    "A bed or a tent restores sleep fully. By a fire 75 at most, on bare ground 50 at most.",
+    "Outdoors B: with a Bedroll you pitch a tent, with matches or a lighter you light a fire, with neither you bed down on the ground."
+   ]
+  }
+ },
+ "health": {
+  "ic": "heart",
+  "tr": {
+   "t": "Sağlık ve İyileşme",
+   "x": [
+    "Canın kendiliğinden dolar: açlık ve susuzluk 20'nin, uyku 10'un üstündeyken; hasta ya da zehirli değilken, sıcaktan ya da soğuktan bitkin değilken.",
+    "Hızı oyun saatinde 7 can; açlık ve susuzluk 60'ın üstündeyse 13, uyurken 8 fazlası.",
+    "Canın %20'nin altına inince yürüyüşün %15 yavaşlar.",
+    "Doktor $2.00 karşılığında canını, hastalığını ve zehrini tamamen iyileştirir (30 oyun dakikası).",
+    "Her ölüm kalıcı bir iz bırakır: en yüksek can 3 azalır (en çok 30)."
+   ]
+  },
+  "en": {
+   "t": "Health and Healing",
+   "x": [
+    "Health refills on its own while hunger and thirst are above 20 and sleep above 10, and you aren't sick, poisoned or worn down by heat or cold.",
+    "It refills 7 health per game hour; 13 if hunger and thirst are above 60, and 8 more while sleeping.",
+    "Below 20% health you walk 15% slower.",
+    "A doctor fully heals your health, sickness and poison for $2.00 (30 game minutes).",
+    "Every death leaves a lasting scar: max health drops by 3 (up to 30)."
+   ]
+  }
+ },
+ "needs": {
+  "ic": "meat",
+  "tr": {
+   "t": "Açlık, Susuzluk ve Uyku",
+   "x": [
+    "Oyun saatinde açlık 2,8, susuzluk 4, uyku 3,4 azalır. Koşarken açlık ve susuzluk 1,5 kat hızlı azalır; sıcakta susuzluk 2,5 kata kadar hızlanır; çok sarhoşken uyku 1,5 kat hızlı azalır.",
+    "Hayatta Kalma yeteneğinin her seviyesi açlık ve susuzluğu %4 yavaşlatır.",
+    "Sıfıra inerlerse can gider: açlıkta saatte 2, susuzlukta 4, uykusuzlukta 3.",
+    "Uyurken ya da beklerken tehlike seni kaldırır: sıcaktan ya da soğuktan bitkin düşmek, susuzluğun ya da açlığın 5'e inmesi, canının belirgin düşmesi. Uykuda ölmezsin.",
+    "Uyku 20'nin altındayken koşu dayanıklılığı 1,5 kat hızlı tükenir; 15'in altında dayanıklılık yavaş dolar; 10'un altında en yüksek dayanıklılık %40 düşer.",
+    "Matara 10 yudum alır, her yudum susuzluğu 32 doldurur (T ile hızlıca iç). Kuyu, çeşme ve nehir başında dolar.",
+    "Nehir ya da gölden içmek susuzluğu 40 doldurur ama %6 (bataklıkta %20) hastalık riski taşır; kuyu ve çeşme temizdir.",
+    "Otelde oda resepsiyondan kiralanır ($1.00, bir gün geçerli; otel senin işletmense ücretsiz). Odan üst kattadır: merdivenden çık, odandaki yatakta uyu. Öbür odalar kilitlidir."
+   ]
+  },
+  "en": {
+   "t": "Hunger, Thirst and Sleep",
+   "x": [
+    "Per game hour hunger drops 2.8, thirst 4, sleep 3.4. Sprinting drains hunger and thirst 1.5× faster; heat speeds thirst up to 2.5×; when very drunk, sleep drains 1.5× faster.",
+    "Each level of the Survival skill slows hunger and thirst by 4%.",
+    "At zero they drain health per hour: 2 from hunger, 4 from thirst, 3 from lack of sleep.",
+    "Danger gets you up while you sleep or wait: being worn down by heat or cold, thirst or hunger dropping to 5, or your health falling noticeably. You won't die in your sleep.",
+    "Below 20 sleep, sprinting drains stamina 1.5× faster; below 15 stamina refills slowly; below 10 max stamina drops by 40%.",
+    "The canteen holds 10 sips; each sip restores 32 thirst (drink quickly with T). Refill it at wells, pumps and rivers.",
+    "Drinking from a river or lake restores 40 thirst but carries a 6% chance of sickness (20% in swamps); wells and fountains are clean.",
+    "Hotel rooms are rented at the front desk ($1.00, valid for one day; free if the hotel is your business). Your room is upstairs: take the stairs, then sleep in your room's bed. The other rooms are locked."
+   ]
+  }
+ },
+ "temp": {
+  "ic": "snow",
+  "tr": {
+   "t": "Sıcak ve Soğuk",
+   "x": [
+    "Sağ üstteki rozet hissedilen sıcaklıktır: bölge, mevsim, gece (çölde daha çok soğur), yağmur ve kar, giydiğin palto ve ateşe yakınlık belirler. Bina içinde 21 °C'ye yaklaşır.",
+    "Sıcak yemek ve içecek bir süre +8 °C ısıtır; sarsaparilla sıcakta −7 °C serinletir; geniş kenarlı şapka sıcakta −2 °C; yağmurluk olmadan yağmur −3 °C.",
+    "Ateş ve sıcak yemek seni en çok 26 °C'ye dek ısıtır: ateş başında sıcaktan bunalmazsın.",
+    "Hissedilen sıcaklık yavaş değişir: ateşe yaklaşınca ya da uzaklaşınca yaklaşık 20 oyun dakikasında oturur.",
+    "Senin için şu an: 1,8 °C altında üşürsün, 34,2 °C üstünde sıcak basar (1. aşama). Hayatta Kalma yeteneğinin her seviyesi eşikleri 0,4 °C genişletir.",
+    "Sıcak ve soğuk hemen can götürmez: maruz kaldıkça vücudunda bir yük birikir ve üç aşamada ağırlaşır.",
+    "1. Sıcak basıyor / Üşüyorsun: sıcakta susuzluk, soğukta açlık hızlanır; dayanıklılık %40'a kadar yavaş dolar. Can gitmez.",
+    "2. Sıcaktan bitkinsin / Titriyorsun: %12 yavaş yürürsün, elin titrer (nişan dağılımı 1,5 kat), can kendiliğinden dolmaz.",
+    "3. Sıcak çarpması / Donma: maruz kalmayı sürdürdükçe can gider: sıcakta saatte 3-10, soğukta 3-12.",
+    "En kızgın sıcakta ya da ayazda 2. aşama yaklaşık 1,3 saatte, 3. aşama 3,1 saatte gelir; hafif sıcakta ya da soğukta 5 ve 12,5 saatte.",
+    "Bina içinde yük hızla azalır. Su içmek, suya girmek ve sarsaparilla sıcağın; ateş, sıcak yemek ve içecek soğuğun yükünü hızla azaltır. Sağ üstteki kart 2. aşamada çıkar; çubuğu dolunca 3. aşama başlar."
+   ]
+  },
+  "en": {
+   "t": "Heat and Cold",
+   "x": [
+    "The badge at the top right is the felt temperature: set by region, season, night (deserts cool off more), rain and snow, your coat and how close you are to a fire. Indoors it tends toward 21 °C.",
+    "Hot food and drinks warm you +8 °C for a while; sarsaparilla cools you −7 °C in the heat; a wide-brimmed hat −2 °C in the heat; rain without a slicker −3 °C.",
+    "A fire and hot food warm you up to 26 °C at most: you can't overheat by a fire.",
+    "Felt temperature changes slowly: it settles about 20 game minutes after you approach or leave a fire.",
+    "For you right now: below 1.8 °C you feel the cold, above 34.2 °C the heat gets to you (stage 1). Each level of the Survival skill widens these limits by 0.4 °C.",
+    "Heat and cold don't drain health right away: exposure builds up a load on your body that worsens in three stages.",
+    "1. Feeling the heat / Feeling cold: heat speeds up thirst, cold speeds up hunger; stamina refills up to 40% slower. No health loss.",
+    "2. Heat exhaustion / Shivering: you walk 12% slower, your hands shake (aim spread ×1.5) and health stops refilling.",
+    "3. Heatstroke / Freezing: while the exposure goes on you lose health: 3-10 per hour in heat, 3-12 in cold.",
+    "In the fiercest heat or frost, stage 2 arrives in about 1.3 hours and stage 3 in 3.1 hours; in mild heat or cold, in 5 and 12.5 hours.",
+    "The load drops quickly indoors. Drinking water, wading into water and sarsaparilla ease the heat load; a fire and hot food and drink ease the cold load. The card at top right appears at stage 2; when its bar fills, stage 3 begins."
+   ]
+  }
+ },
+ "poison": {
+  "ic": "skull",
+  "tr": {
+   "t": "Zehir ve Hastalık",
+   "x": [
+    "Yılan sokması seni 6 oyun saati (yaklaşık 164 saniye) zehirler: zehir başta güçlüdür (saatte 16 can), azaldıkça zayıflar; tek sokma toplam ~48 can götürür.",
+    "Zehir tek başına canını %15'in altına indirmez ama zehirliyken can kendiliğinden dolmaz. Asıl tehlike zehirliyken yeni bir sokma ya da yara almaktır; zehirliyken her yeni sokma zehri 2 saat uzatır (en çok 12 saat).",
+    "Panzehir ve Yılan Yağı zehri anında söker, doktor da tedavi eder. T zehirliyken önce panzehiri kullanır.",
+    "Laudanum 3 saat boyunca aldığın her hasarı (zehir dahil) %40 azaltır. At sırtındayken yılan seni zehirleyemez.",
+    "Hastalık kaynakları: çiğ et ve balık (%30-45 ihtimal), nehir ve göl suyu, 62 yaşından sonra her doğum gününde artan bir ihtimal.",
+    "Hastalık birkaç oyun saati sürer (kirli su 6, çiğ et 8, yaşlılık 30 saat); bu sürede saatte 2,5 can gider ve can kendiliğinden dolmaz.",
+    "Kinin hastalığı iyileştirir ve bir gün yeni hastalığa karşı korur; Bitki Toniği ve Yılan Yağı da iyileştirir.",
+    "Zehirliyken ya da can götüren başka bir durumdayken sağ üstte çıkan kart, ne kadar süreceğini, bu gidişle ölüme kalan süreyi ve ne yapman gerektiğini gösterir."
+   ]
+  },
+  "en": {
+   "t": "Poison and Sickness",
+   "x": [
+    "A snakebite poisons you for 6 game hours (about 164 seconds): the venom is strongest at first (16 health per hour) and weakens as it fades; one bite drains ~48 health in total.",
+    "Venom alone never takes your health below 15%, but health doesn't refill while you're poisoned. The real danger is another bite or wound while poisoned; each new bite adds 2 hours to the venom (up to 12 hours).",
+    "Antidote and Snake Oil draw the poison out at once, and a doctor can treat it. T uses an antidote first while you're poisoned.",
+    "Laudanum cuts all damage you take (poison included) by 40% for 3 hours. Snakes can't poison you on horseback.",
+    "Sickness comes from raw meat and fish (30-45% chance), river and lake water, and after 62 a growing chance on each birthday.",
+    "Sickness lasts several game hours (dirty water 6, raw meat 8, old age 30); meanwhile it drains 2.5 health per hour and health stops refilling.",
+    "Quinine cures sickness and protects you from new sickness for a day; Herbal Tonic and Snake Oil also cure it.",
+    "When you're poisoned or in another condition that drains health, a card at the top right shows how long it lasts, the time left until death at this rate and what to do."
+   ]
+  }
+ },
+ "meds": {
+  "ic": "cross",
+  "tr": {
+   "t": "İlaçlar",
+   "x": [
+    "Doktor ve eczanede, bir kısmı seyyar satıcı, kervan ve münzevide satılır. Süreli etkiler HUD'da simgeyle görünür.",
+    "Sabun | 8¢ | ",
+    "Sigara | 10¢ | Dayanıklılık -5, Odak +30",
+    "Bandaj | 20¢ | Sağlık +25",
+    "Çiğneme Tütünü | 20¢ | Odak +40",
+    "Sarsaparilla | 20¢ | Susuzluk +30, 3 saat sıcakta serinletir",
+    "Koklatma Tuzu | 60¢ | Uyku +30, Sarhoşluğu anında giderir",
+    "Enerji Toniği | 70¢ | Dayanıklılık +100, Uyku +10",
+    "Bitki Toniği | 70¢ | Sağlık +35, Uyku +5, Hastalığı iyileştirir",
+    "Kas Merhemi | 85¢ | 2 saat koşarken daha geç yorulursun",
+    "Sağlık İksiri | $1.00 | Sağlık +60",
+    "Yılan Yağı | $1.00 | Odak +100, Hastalığı iyileştirir, Zehri yok eder",
+    "Kinin | $1.20 | Hastalığı iyileştirir, 24 saat hastalığa karşı korur",
+    "Puro | $1.25 | Dayanıklılık -3, Odak +70",
+    "Panzehir | $1.50 | Sağlık +10, Zehri yok eder",
+    "Laudanum | $1.50 | Uyku -15, Sarhoşluk +15, 3 saat alınan hasar %40 azalır"
+   ]
+  },
+  "en": {
+   "t": "Medicine",
+   "x": [
+    "Sold by doctors and pharmacies, some by peddlers, caravans and the hermit. Timed effects show as icons on the HUD.",
+    "Soap | 8¢ | ",
+    "Cigarette | 10¢ | Stamina -5, Focus +30",
+    "Bandage | 20¢ | Health +25",
+    "Chewing Tobacco | 20¢ | Focus +40",
+    "Sarsaparilla | 20¢ | Thirst +30, Keeps you cool in the heat for 3 hours",
+    "Smelling Salts | 60¢ | Sleep +30, Sobers you up instantly",
+    "Stamina Tonic | 70¢ | Stamina +100, Sleep +10",
+    "Herbal Tonic | 70¢ | Health +35, Sleep +5, Cures illness",
+    "Liniment | 85¢ | You tire more slowly when running for 2 hours",
+    "Health Cure | $1.00 | Health +60",
+    "Snake Oil | $1.00 | Focus +100, Cures illness, Cures poison",
+    "Quinine | $1.20 | Cures illness, Protects from sickness for 24 hours",
+    "Cigar | $1.25 | Stamina -3, Focus +70",
+    "Antidote | $1.50 | Health +10, Cures poison",
+    "Laudanum | $1.50 | Sleep -15, Drunkenness +15, Damage taken reduced by 40% for 3 hours"
+   ]
+  }
+ },
+ "deadeye": {
+  "ic": "deadeye",
+  "tr": {
+   "t": "Odak",
+   "x": [
+    "Silahla nişan alırken Alt ile açılır; Odak çubuğu 12'nin üstünde olmalı. Zaman %35 hızına yavaşlar.",
+    "Açıkken saniyede 18 tükenir; biterse ya da nişanı bırakırsan kapanır. Kapalıyken saniyede 0,6 + (çekirdek ÷ 60) dolar.",
+    "Çubuğun içindeki çekirdek oyun saatinde 1,2 azalır; aşağıdakiler çubuğu doldurur, çekirdeğe yarısı kadar eklenir:",
+    "Yılan Yağı +100 · Puro +70 · İthal Kahve +60 · Çiğneme Tütünü +40 · Şampanya +30 · Sigara +30 · Kahve +25 · Konyak +25 · Viski +10 · Adaçayı +10"
+   ]
+  },
+  "en": {
+   "t": "Focus",
+   "x": [
+    "Turn it on with Alt while aiming a gun; the Focus bar must be above 12. Time slows to 35% speed.",
+    "While on it drains 18 per second and ends when empty or when you stop aiming. While off it refills 0.6 + (core ÷ 60) per second.",
+    "The core inside the bar drops 1.2 per game hour; these refill the bar and add half as much to the core:",
+    "Snake Oil +100 · Cigar +70 · Imported Coffee +60 · Chewing Tobacco +40 · Champagne +30 · Cigarette +30 · Coffee +25 · Cognac +25 · Whiskey +10 · Sage +10"
+   ]
+  }
+ },
+ "horse": {
+  "ic": "horse",
+  "tr": {
+   "t": "At",
+   "x": [
+    "Bağ seviyeleri: 1 (başlangıç), 2 (50 puan), 3 (150), 4 (300).",
+    "Bağ kazanma: kendi atınla her mil yaklaşık 1 puan, okşamak 3, fırçalamak (At Fırçası) 5, saman vermek 6.",
+    "Bağı 2'nin altındaki at, üstünde değilken yakında silah patlarsa %30 ihtimalle kaçar.",
+    "Saman +40 can ve tam dayanıklılık, At Toniği tam dayanıklılık ve +15 can verir; At Diriltici yere yığılan atını %50 canla kaldırır.",
+    "Dörtnal, atın dayanıklılığını saniyede 3,4 tüketir: ortalama bir at yarım dakika dörtnala gider. Yolda %20, bağ seviyesi başına %6 daha az yorulur. Tırısta saniyede 6, adımda 9, dururken 14 dolar.",
+    "Dayanıklılığı biten at durmaz: %25 dolana dek tırısta soluklanır, sonra yeniden dörtnala kalkar.",
+    "Atının canı biterse yere yığılır; üstündeysen düşer ve 12 can kaybedersin.",
+    "Islıkla (H) çağırırsın; at çok uzaktaysa yakınına gelir. Islık 3 saniyede bir çalınır.",
+    "Klavyede at ve araba dizginle sürülür: W ileri (gaz), A D sola ve sağa döner (dururken yerinde, dörtnalda daha geniş), S frendir; durunca basılı tutarsan geri gidersin. Kolda sol analog atı gösterdiği yöne çevirir."
+   ]
+  },
+  "en": {
+   "t": "Horse",
+   "x": [
+    "Bond levels: 1 (start), 2 (50 points), 3 (150), 4 (300).",
+    "Gaining bond: about 1 point per mile on your own horse, 3 for patting, 5 for brushing (Horse Brush), 6 for feeding hay.",
+    "A horse with bond below 2 may bolt (30%) at nearby gunfire when you're not riding it.",
+    "Hay gives +40 health and full stamina, Horse Tonic full stamina and +15 health; a Horse Reviver gets a downed horse up with 50% health.",
+    "Galloping uses 3.4 of the horse's stamina per second: an average horse gallops for half a minute. It tires 20% less on roads and 6% less per bond level. It recovers 6 per second at a trot, 9 at a walk and 14 standing still.",
+    "A horse that runs out of stamina doesn't stop: it catches its breath at a trot until 25% is back, then gallops again.",
+    "If your horse's health runs out it goes down; if you're riding, you fall and lose 12 health.",
+    "Whistle (H) to call it; if it's very far away it comes closer. You can whistle once every 3 seconds.",
+    "On the keyboard you steer horses and wagons with the reins: W drives forward, A D turn left and right (in place when standing, wider at a gallop), S brakes; keep holding it once stopped to back up. On a controller the left stick turns the horse toward where it points."
+   ]
+  }
+ },
+ "hunt": {
+  "ic": "paw",
+  "tr": {
+   "t": "Av",
+   "x": [
+    "Vahşi hayvan kasabalarda görülmez. Kasaba dışında çevrende hep 14 kadar hayvan dolaşır; yenileri 0,8 mil–1,3 mil ötede, oranın arazisine göre doğar (tablo). Gece kurt ve çakal daha sık görülür; ayı ve puma her yerde seyrektir.",
+    "Ürkek hayvan seni tablodaki uzaklıktan fark eder. Çömelirsen bu uzaklık yarıya iner, gece %20 kısalır; koşarken %30, at sırtında %20 uzar. Avcılık yeteneğinin her seviyesi %3, Vahşi Batı'nın Avcısı başarımı %30 kısaltır.",
+    "Rüzgâr kokunu taşır: rüzgâr senden hayvana doğru esiyorsa ürkek hayvan seni rüzgârın gücüne göre 2,5 katına kadar uzaktan sezer. Rüzgârı karşına alarak yaklaş; yaprakların, tozun ve bulutların gidişi rüzgârın yönünü gösterir.",
+    "Silah sesi 1,2 mil içindeki ürkek hayvanları kaçırır, 0,4 mil içindeki saldırganları üstüne çeker. Av yayının sesi yalnızca 180 yarda duyulur; tam gerilmiş ok 75 hasar verir. Ok satan dükkânlar: Silahçı, Tuzakçı; 3 tüyden 5 ok da yapabilirsin.",
+    "Yaralanan ürkek hayvan kaçar, saldırgan olan üstüne gelir. Hayvanlar derin suya girmez; sığ suya yalnızca timsah ve sana saldıran hayvan girer. Çıngıraklı yılanın sokması seni 6 oyun saati zehirler (at sırtındayken zehirlemez). Vahşi hayvanla yakın dövüşe girme: uzaktan vur ya da atla uzaklaş.",
+    "Hayvan | Post | Nerede | Davranış | Verdikleri",
+    "TavşanYalnız | 20¢ | Çayır, Kurak ova, Orman, Karlı dağ, Çöl | Ürkek: seni 250 yarda uzaktan fark edip kaçar | Tavşan Postu, Çiğ Av Eti ×1",
+    "Yaban Hindisi2–4 arası sürü | 16¢ | Orman, Çayır | Ürkek: seni 320 yarda uzaktan fark edip kaçar | Tüy ×4, Çiğ Kuş Eti ×1",
+    "TilkiYalnız | $2.50 | Orman, Çayır, Karlı dağ | Ürkek: seni 0,2 mil uzaktan fark edip kaçar | Tilki Postu, Çiğ Av Eti ×1",
+    "Antilop2–4 arası sürü | $1.50 | Kurak ova, Çöl | Ürkek: seni 0,3 mil uzaktan fark edip kaçar | Antilop Derisi, Çiğ Av Eti ×2",
+    "Geyik1–3 arası sürü | $1.50 | Orman, Çayır | Ürkek: seni 0,2 mil uzaktan fark edip kaçar | Geyik Derisi, Çiğ Av Eti ×2, Geyik Boynuzu (erkekte)",
+    "Kızıl Geyik1–3 arası sürü | $3.00 | Kayalık, Karlı dağ, Orman | Ürkek: seni 0,3 mil uzaktan fark edip kaçar | Kızıl Geyik Derisi, Çiğ İri Et ×2, Geyik Boynuzu (erkekte)",
+    "Yabani At2–4 arası sürü | $1.50 | Kurak ova, Çayır | Ürkek: seni 0,3 mil uzaktan fark edip kaçar | At Derisi, Çiğ İri Et ×2",
+    "Bizon3–6 arası sürü | $8.00 | Kurak ova, Çayır | Ürkek: seni 320 yarda uzaktan fark edip kaçar | Bizon Derisi, Çiğ İri Et ×4",
+    "Çakal1–3 arası sürü · gece 1,8 kat sık | $1.50 | Çöl, Kurak ova, Kızıl kayalık | Fırsatçı: gece ya da canın azken 210 yarda içinde saldırır (7 hasar), yoksa kaçar | Çakal Postu, Çiğ Av Eti ×1",
+    "Çıngıraklı YılanYalnız | 50¢ | Çöl, Kızıl kayalık, Kurak ova, Bataklık | Saldırgan: 130 yarda içinde saldırır, 6 hasar, zehirler | Yılan Derisi",
+    "Kurt2–3 arası sürü · gece 3 kat sık | $4.25 | Karlı dağ, Kayalık, Orman | Saldırgan: 0,3 mil içinde saldırır, 12 hasar | Kurt Postu, Çiğ Av Eti ×1",
+    "Yaban Domuzu1–2 arası sürü | $1.20 | Bataklık, Orman | Saldırgan: 280 yarda içinde saldırır, 14 hasar | Yaban Domuzu Derisi, Çiğ Av Eti ×2",
+    "PumaYalnız | $7.00 | Kayalık, Kızıl kayalık, Orman | Saldırgan: 0,3 mil içinde saldırır, 24 hasar | Puma Postu, Çiğ Av Eti ×2",
+    "TimsahYalnız | $5.00 | Bataklık | Saldırgan: 260 yarda içinde saldırır, 30 hasar | Timsah Derisi, Çiğ İri Et ×2",
+    "Boz AyıYalnız | $12.00 | Orman, Karlı dağ, Kayalık | Saldırgan: 0,2 mil içinde saldırır, 34 hasar | Ayı Postu, Çiğ İri Et ×4",
+    "Tablodaki post fiyatı kasabalardaki Kasap & Tuzakçı dükkânının verdiğidir. Hayvan ürünü alanlar ve verdikleri: Tuzakçı %115, Kürkçüler %105, Kasap %100, Kervan %70, Sığırtmaçlar %60, Liman Tüccarı %60, Seyyar Satıcı %50, Toptancı %45, Genel Mağaza %35. Nerede bulunurlar: Tuzakçı — Tuzakçı Kulübesi (Orman, Çayır); Kürkçüler — gezgin Kürkçü Kampı (Orman, Karlı dağ, Bataklık).",
+    "Leşin yanında Q basılı tutup Derisini Yüz: postu, eti ve erkek geyikten boynuzu alırsın. Küçük post çantaya girer; büyük post (Geyik, Kızıl Geyik, Antilop, Bizon, Boz Ayı, Puma, Yaban Domuzu, Timsah) omzuna alınır (elin doluysa ya da at sırtındaysan yere bırakılır), atının yanında eyere yükleyebilirsin. Eyer 4 birim taşır: büyük leş 2, küçük leş ve post 1. Yük taşırken koşamaz, silah kullanamazsın.",
+    "Leşi yüzmeden bütün olarak omzuna alıp satabilirsin: post ve etin toplamından %10 fazlasına gider. Bizon, Boz Ayı, Timsah, Yabani At omza alınamayacak kadar iridir: derisini yüz ya da yanına bir araba çekip doğrudan Arabaya Yükle (iki yer kaplar).",
+    "Leşi 1,0 mil uzakta 3 dakikadan fazla bırakırsan ya da 2,4 mil uzaklaşırsan kaybolur; yere bıraktığın post 3,2 mil uzaklaşınca kaybolur.",
+    "Çiğ eti kampta ya da evindeki ocakta pişir (Pişir ve Üret); çiğ yersen hastalanabilirsin. 1 yılan derisi ve 2 adaçayından panzehir yapılır.",
+    "Kement hayvanı yakalar; kementteki hayvan çırpınıp bir süre sonra kurtulur (ayı bir iki saniyede, yabani at 7–10 saniyede). Tavşan, Geyik, Kızıl Geyik, Antilop, Kurt, Çakal, Tilki, Puma, Yaban Domuzu, Yaban Hindisi yanına gidip Q basılı tutarak bağlanır. Bağlı hayvan 2,5–3,7 dakika sonra kurtulur (Avcılık her seviyede 10 saniye uzatır) ve suda boğulur; Kes ile öldürür ya da serbest bırakırsın.",
+    "Yabani at evcilleştirilir: yaya ve çömelerek yaklaşırsan seni ancak 60 yarda kala fark eder. Yanındayken Q basılı tutup Sakinleştir ve Evcilleştir: %65 ihtimal, Binicilik yeteneğinin her seviyesi %4, kementteyse %25 ekler. Başarırsan yeni atın olur, eskisi ahıra gider.",
+    "Avcılık yeteneği avladıkça (iri av daha çok), deri yüzdükçe ve hayvan bağladıkça gelişir; 5. seviyeden sonra deri yüzerken %30 ihtimalle bir post fazla çıkar.",
+    "Temiz vuruş: tek kurşunla ya da tek okla, ilk isabette düşen hayvanın büyük postu kusursuz çıkar ve daha pahalıya satılır.",
+    "Av başarımları: İlk Av (İlk hayvanını avla): Deri yüzünce +1 et şansı; Avcı (25 hayvan avla): Post satış fiyatları +%15; Vahşi Batı'nın Avcısı (100 hayvan avla): Hayvanlar seni %30 daha geç fark eder; Ayı Boğuşan (Bir boz ayı avla): Maksimum sağlık +15.",
+    "Dürbünle uzaktaki hayvanların adını görürsün; saldırganların adı kırmızı yazılır.",
+    "İnek ve tavuk çiftlik hayvanıdır: vurmak onurunu 1, öldürmek 3 düşürür (tavukta 1); biri görürse suç olur (ödül $3.00, tavukta 50¢)."
+   ]
+  },
+  "en": {
+   "t": "Hunting",
+   "x": [
+    "Wild animals are never seen in towns. Outside town about 14 animals roam around you at all times; new ones appear 0.8 mi–1.3 mi away, according to the land there (see the table). Wolves and coyotes are more common at night; bears and cougars are rare everywhere.",
+    "A skittish animal notices you from the distance in the table. Crouching halves that distance and night shortens it by 20%; running makes it 30% longer, riding 20% longer. Each level of the Hunting skill shortens it by 3%, the Hunter of the Wild West achievement by 30%.",
+    "The wind carries your scent: if it blows from you toward an animal, a skittish one senses you from up to 2.5 times as far, depending on the wind's strength. Approach into the wind; drifting leaves, dust and clouds show which way it blows.",
+    "A gunshot scares off skittish animals within 1.2 mi and draws aggressive ones within 0.4 mi. A hunting bow is heard only within 180 yd; a fully drawn arrow deals 75 damage. Shops that sell arrows: Gunsmith, Trapper; you can also make 5 arrows from 3 feathers.",
+    "A wounded skittish animal runs; an aggressive one comes at you. Animals never enter deep water; only alligators and animals attacking you go into shallow water. A rattlesnake bite poisons you for 6 game hours (it cannot poison you on horseback). Don't fight wild animals up close: shoot from afar or ride away.",
+    "Animal | Pelt | Where | Behavior | Yields",
+    "RabbitAlone | 20¢ | Grassland, Dry plains, Forest, Snowy mountains, Desert | Skittish: notices you from 250 yd and runs | Rabbit Pelt, Raw Game Meat ×1",
+    "Wild Turkeyherds of 2–4 | 16¢ | Forest, Grassland | Skittish: notices you from 320 yd and runs | Feather ×4, Raw Bird Meat ×1",
+    "FoxAlone | $2.50 | Forest, Grassland, Snowy mountains | Skittish: notices you from 0.2 mi and runs | Fox Pelt, Raw Game Meat ×1",
+    "Pronghornherds of 2–4 | $1.50 | Dry plains, Desert | Skittish: notices you from 0.3 mi and runs | Pronghorn Hide, Raw Game Meat ×2",
+    "Deerherds of 1–3 | $1.50 | Forest, Grassland | Skittish: notices you from 0.2 mi and runs | Deer Hide, Raw Game Meat ×2, Antler (males)",
+    "Elkherds of 1–3 | $3.00 | Rocky hills, Snowy mountains, Forest | Skittish: notices you from 0.3 mi and runs | Elk Hide, Raw Big Game Meat ×2, Antler (males)",
+    "Wild Horseherds of 2–4 | $1.50 | Dry plains, Grassland | Skittish: notices you from 0.3 mi and runs | Horse Hide, Raw Big Game Meat ×2",
+    "Bisonherds of 3–6 | $8.00 | Dry plains, Grassland | Skittish: notices you from 320 yd and runs | Bison Hide, Raw Big Game Meat ×4",
+    "Coyoteherds of 1–3 · 1.8× as common at night | $1.50 | Desert, Dry plains, Red rock | Opportunist: at night or when you are badly hurt it attacks within 210 yd (7 damage), otherwise it runs | Coyote Pelt, Raw Game Meat ×1",
+    "RattlesnakeAlone | 50¢ | Desert, Red rock, Dry plains, Swamp | Aggressive: attacks within 130 yd, 6 damage, venomous | Snakeskin",
+    "Wolfherds of 2–3 · 3× as common at night | $4.25 | Snowy mountains, Rocky hills, Forest | Aggressive: attacks within 0.3 mi, 12 damage | Wolf Pelt, Raw Game Meat ×1",
+    "Wild Boarherds of 1–2 | $1.20 | Swamp, Forest | Aggressive: attacks within 280 yd, 14 damage | Boar Hide, Raw Game Meat ×2",
+    "CougarAlone | $7.00 | Rocky hills, Red rock, Forest | Aggressive: attacks within 0.3 mi, 24 damage | Cougar Pelt, Raw Game Meat ×2",
+    "AlligatorAlone | $5.00 | Swamp | Aggressive: attacks within 260 yd, 30 damage | Alligator Skin, Raw Big Game Meat ×2",
+    "Grizzly BearAlone | $12.00 | Forest, Snowy mountains, Rocky hills | Aggressive: attacks within 0.2 mi, 34 damage | Bear Pelt, Raw Big Game Meat ×4",
+    "The pelt price in the table is what the Butcher & Trapper shop in town pays. Who buys animal goods and how much they pay: Trapper %115, Trappers %105, Butcher %100, Caravan %70, Drovers %60, Dock Merchant %60, Peddler %50, Wholesaler %45, General Store %35. Where to find them: the Trapper — Trapper's Cabin (Forest, Grassland); the Trappers — the roaming Trappers' Camp (Forest, Snowy mountains, Swamp).",
+    "Hold Q by a carcass to Skin it: you get the pelt, the meat, and antlers from a male deer. Small pelts go in your bag; a large pelt (Deer, Elk, Pronghorn, Bison, Grizzly Bear, Cougar, Wild Boar, Alligator) goes on your shoulder (if your hands are full or you are riding, it is put on the ground), and next to your horse you can load it onto the saddle. The saddle holds 4 units: a large carcass 2, a small carcass or pelt 1. You can't run or use a weapon while carrying a load.",
+    "You can also shoulder a whole carcass and sell it without skinning: it fetches 10% more than its pelt and meat together. Bison, Grizzly Bear, Alligator, Wild Horse are too big to shoulder: skin them, or bring a wagon alongside and Load onto Wagon directly (takes two spaces).",
+    "A carcass disappears if you leave it more than 3 minutes while you are 1.0 mi away, or once you are 2.4 mi away; a pelt you put down disappears once you are 3.2 mi away.",
+    "Cook raw meat at a camp or at the stove in your home (Cook and Craft); eating it raw can make you sick. An antidote is made from 1 snake skin and 2 sage.",
+    "The Lasso catches an animal; a lassoed animal struggles and breaks free after a while (a bear within a second or two, a wild horse in 7–10 seconds). Walk up and hold Q to hog-tie these: Rabbit, Deer, Elk, Pronghorn, Wolf, Coyote, Fox, Cougar, Wild Boar, Wild Turkey. A tied animal breaks free after 2.5–3.7 minutes (each Hunting level adds 10 seconds) and drowns in water; Slaughter it or let it go.",
+    "A Wild Horse can be tamed: on foot and crouching, it notices you only within 60 yd. Next to it, hold Q to Calm and Tame: a 65% chance, plus 4% per Riding level and 25% if it is on your lasso. If you succeed it becomes your horse and your old one goes to the stable.",
+    "The Hunting skill grows as you hunt (big game counts more), skin and tie animals; from level 5, skinning has a 30% chance to yield an extra pelt.",
+    "Clean kill: an animal that drops to the first hit, with a single bullet or arrow, gives a perfect large hide that sells for more.",
+    "Hunting achievements: First Hunt (Hunt your first animal): +1 meat chance when skinning; Hunter (Hunt 25 animals): Pelt sale prices +15%; Hunter of the Wild West (Hunt 100 animals): Animals notice you 30% later; Bear Wrestler (Hunt a grizzly bear): Max health +15.",
+    "Binoculars show the names of distant animals; aggressive ones are written in red.",
+    "Cows and chickens are livestock: hurting one costs 1 honor, killing one 3 (1 for a chicken); if someone sees it, it is a crime (bounty $3.00, 50¢ for a chicken)."
+   ]
+  }
+ },
+ "fish": {
+  "ic": "fish",
+  "tr": {
+   "t": "Balık Avı",
+   "x": [
+    "Olta ($2.10) satan dükkânlar: Genel Mağaza, Liman Tüccarı. Nehir ya da göl kenarında X → Balık Tut.",
+    "Oltayı atmak için Enter basılı tut ve bırak; beklerken zaman hızlı akar. Balık vurunca 1,1 saniye içinde Enter tuşuna bas; erken çekersen balık kaçar.",
+    "Makarayı sarmak için Enter basılı tut: balık yaklaşır ama misina gerilir, gerginlik dolarsa misina kopar. Bırakınca gerginlik düşer ama balık uzaklaşır; çok uzaklaşırsa kaçar. Değerli balık daha sert çeker.",
+    "Solucan Yem (4¢) balığın vurmasını hızlandırır: bekleme %40 kısalır, her tutuşta %50 ihtimalle bir yem biter. Oltanın Ustası başarımı (20 balık tut) beklemeyi bir %40 daha kısaltır.",
+    "Hangi balığın vuracağı suyun iklimine göre değişir (tablo). Her balık Hayatta Kalma yeteneğini geliştirir. Çiğ balık hasta edebilir; kampta ya da ocakta pişir.",
+    "Balığı en iyi alanlar (tablodaki değerin yüzdesiyle): Liman Tüccarı %80, Pazar %75, Kasap %70.",
+    "Balık | Değer | Nerede | Doyurur",
+    "Levrek | 20¢ | Her yerde | Açlık +10",
+    "Karabalık | 30¢ | Ilıman sular, Güneyin sıcak suları ve bataklık | Açlık +12",
+    "Alabalık | 42¢ | Kuzeyin ve dağların soğuk suları, Ilıman sular | Açlık +12",
+    "Yayın Balığı | 50¢ | Ilıman sular, Güneyin sıcak suları ve bataklık | Açlık +16",
+    "Somon | 60¢ | Kuzeyin ve dağların soğuk suları | Açlık +18",
+    "Turna Balığı | 60¢ | Kuzeyin ve dağların soğuk suları, Ilıman sular | Açlık +18",
+    "Uskumru | 75¢ |  | Açlık +14",
+    "Morina | $1.15 |  | Açlık +19"
+   ]
+  },
+  "en": {
+   "t": "Fishing",
+   "x": [
+    "Shops that sell a Fishing Rod ($2.10): General Store, Dock Merchant. At the edge of a river or lake: X → Fish.",
+    "Hold and release Enter to cast; time passes quickly while you wait. When a fish bites, press Enter within 1.1 seconds; pull too early and it gets away.",
+    "Hold Enter to reel in: the fish comes closer but the line tightens, and it snaps if the tension fills up. Letting go eases the tension but the fish swims away; if it gets too far, it escapes. Valuable fish pull harder.",
+    "Worm Bait (4¢) makes fish bite sooner: the wait is 40% shorter, and each catch has a 50% chance to use up one bait. The Master Angler achievement (Catch 20 fish) cuts the wait by another 40%.",
+    "Which fish bite depends on the water's climate (see the table). Every catch improves the Survival skill. Raw fish can make you sick; cook it at a camp or a stove.",
+    "Best buyers of fish (as a share of the value in the table): Dock Merchant %80, Market %75, Butcher %70.",
+    "Fish | Value | Where | Fills",
+    "Perch | 20¢ | Everywhere | Hunger +10",
+    "Bass | 30¢ | Temperate waters, Warm southern waters and swamps | Hunger +12",
+    "Trout | 42¢ | Cold waters of the north and the mountains, Temperate waters | Hunger +12",
+    "Catfish | 50¢ | Temperate waters, Warm southern waters and swamps | Hunger +16",
+    "Salmon | 60¢ | Cold waters of the north and the mountains | Hunger +18",
+    "Pike | 60¢ | Cold waters of the north and the mountains, Temperate waters | Hunger +18",
+    "Mackerel | 75¢ |  | Hunger +14",
+    "Cod | $1.15 |  | Hunger +19"
+   ]
+  }
+ },
+ "legends": {
+  "ic": "trophy",
+  "tr": {
+   "t": "Efsaneler",
+   "x": [
+    "Dünyada birkaç nadir yer var: altı efsanevi hayvanın ini ve dört efsanevi balığın suyu. Her biri yalnızca belli bir saatte ya da havada görünür ve bir hayatta bir kez avlanır ya da tutulur.",
+    "Söylenti: barmen ve münzevi arada bir efsane anlatır, gazetenin av köşesinde de çıkabilir. Tuzakçı kulübesinde Av Efsanelerini Sor, liman deposunda Balıkçı Efsanelerini Dinle (50¢) bir efsaneyi kesin anlatır. Söylenti haritada bir arama çemberi açar (hayvanda 2,2 mil, balıkta 1,3 mil yarıçap).",
+    "İzler: inin çevresinde üç iz var (tüy tutamı, pençe izi, yarım leş, sürünme izi). Yanında Q basılı tutup İzi İncele: her iz çemberi daraltır (1,4 mil, 0,9 mil), üçüncüsünde in haritaya işlenir. Söylentisini duymadığın bir efsanenin izini bulursan söylenti sayılır.",
+    "Efsane yalnızca vakti gelince ininin yakınında, sürüsüyle ya da tek başına belirir; vakti değilken ine varırsan ne zaman geldiği söylenir. Sen uzaklaşınca ya da vakti geçince kaybolur. Kemente dayanmaz, bağlanamaz; her birinin bir huyu vardır (tablo).",
+    "Avlayınca derisini yüz: eşsiz post (büyükleri omza alınır, yere bıraksan da kaybolmaz), iki kat et ve bazılarından ganimet. Terzi her efsanevi posttan eşsiz bir giysi diker (Terzi ve Zanaat); postu satarsan iyi para eder.",
+    "Efsane | Nerede | Ne zaman | Huyu | Verdikleri | Durum",
+    "Ak HayaletKurt | ? | ? | Kar beyazı dev bir kurt. Sürüsüyle geceleri avlanır; vurup çekilir, karanlıkta yeniden belirir. | Ak Hayalet Postu | Bilinmiyor",
+    "Yaralı PençeBoz Ayı | ? | ? | Yüzünde üç derin yara izi olan dev bir boz ayı. Gündüz dolaşır; canı yarıya inince kudurur. | Yaralı Pençe Postu, Yaralı Pençe'nin Pençesi | Bilinmiyor",
+    "Altın GölgePuma | ? | ? | Altın tüylü, gölge gibi sessiz bir puma. Şafakta ve akşam alacasında avlanır; yaralanınca kayalara çekilip yeniden saldırır. | Altın Gölge Postu | Bilinmiyor",
+    "Taç BoynuzKızıl Geyik | ? | ? | Boynuzları taç gibi dallanan dev bir kızıl geyik. Şafakta ya da siste görünür; çok ürkektir, kaçarsa o gün geri gelmez. | Taç Boynuz Derisi, Taç Boynuz'un Boynuzları | Bilinmiyor",
+    "Demir BoynuzBizon | ? | ? | Sürünün başındaki kara dev bir bizon boğası. Gündüz otlar; vurulunca kaçmaz, üstüne saldırır. | Demir Boynuz Derisi, Demir Boynuz'un Boynuzu | Bilinmiyor",
+    "Yaşlı DişTimsah | ? | ? | Bataklığın en yaşlı timsahı; boyu bir arabayı geçer. Gece ya da yağmurda kıyıya çıkar. | Yaşlı Diş Derisi, Yaşlı Diş'in Dişi | Bilinmiyor",
+    "Efsanevi balık yalnızca kendi suyunda (0,3 mil içinde) ve vaktinde vurur: o anda olta vurursa %40 ihtimalle (yemle %55) odur. Vakti gelince suda kıpırtı ve sıçrayan balık görürsün.",
+    "Sıradan balıktan on kat sert çeker ve arada kaçmaya atılır: Kaçmaya çalışıyor! yazınca makarayı bırak, gerginlik düşünce yeniden sar. Misina koparsa ya da balık kaçarsa o gün bir daha vurmaz.",
+    "Balık | Nerede | Ne zaman | Ağırlık | Değer | Durum",
+    "Gölün Hayaleti | ? | ? | 14–19 kg | $25.00 | Bilinmiyor",
+    "Bakır Pul | ? | ? | 16–22 kg | $30.00 | Bilinmiyor",
+    "Yaşlı Bıyık | ? | ? | 38–52 kg | $35.00 | Bilinmiyor",
+    "Demir Çene | ? | ? | 17–24 kg | $28.00 | Bilinmiyor",
+    "Efsane başarımları: Efsane Avcısı (Efsanevi bir hayvan avla): Efsanelerin arama çemberi %25 daha dar; Vahşinin Efendisi (Altı efsanevi hayvanın hepsini avla): Av ürünleri her dükkânda %10 daha değerli; Derinlerin Ustası (Dört efsanevi balığın hepsini tut): Misina %15 daha zor gerilir."
+   ]
+  },
+  "en": {
+   "t": "Legends",
+   "x": [
+    "The world holds a few rare places: the lairs of six legendary animals and the waters of four legendary fish. Each shows itself only at a certain hour or in certain weather, and can be hunted or caught once per life.",
+    "Rumors: the bartender and the hermit now and then tell of a legend, and one may turn up in the newspaper's hunting column. At a trapper's cabin Ask About Hunting Legends, at the dock warehouse Hear the Anglers' Legends (50¢) for a sure tale. A rumor opens a search circle on the map (2.2 mi radius for an animal, 1.3 mi for a fish).",
+    "Signs: three signs lie around each lair (a tuft of fur, claw marks, a half-eaten carcass, a drag mark). Hold Q beside one to Examine the Sign: each one narrows the circle (1.4 mi, 0.9 mi) and the third marks the lair on your map. Finding the sign of a legend you never heard of counts as hearing the rumor.",
+    "A legend appears near its lair, alone or with its pack, only when its hour comes; reach the lair at the wrong time and you learn when it comes. It vanishes when you leave or its hour passes. No lasso holds it and it cannot be hogtied; each one has its own temper (table).",
+    "Skin it once it falls: a one-of-a-kind pelt (large ones go on your shoulder and never vanish, even if you set them down), double meat, and a trophy from some. A tailor sews a unique garment from every legendary pelt (Tailor and Crafting); sold, the pelt fetches a fine price.",
+    "Legend | Where | When | Temper | Yields | Status",
+    "The Pale GhostWolf | ? | ? | A giant snow-white wolf. It hunts with its pack at night; it strikes and pulls back, then emerges from the dark again. | Pale Ghost Pelt | Unknown",
+    "ScarclawGrizzly Bear | ? | ? | A giant grizzly with three deep scars across its face. It roams by day; once half its life is gone, it flies into a rage. | Scarclaw Pelt, Scarclaw's Claw | Unknown",
+    "Golden ShadowCougar | ? | ? | A golden-furred cougar, silent as a shadow. It hunts at dawn and dusk; wounded, it slips back into the rocks and strikes again. | Golden Shadow Pelt | Unknown",
+    "CrownhornElk | ? | ? | A giant elk whose antlers branch like a crown. It appears at dawn or in fog; it is very skittish, and once it flees it won't return that day. | Crownhorn Hide, Crownhorn's Antlers | Unknown",
+    "IronhornBison | ? | ? | A giant black bison bull at the head of its herd. It grazes by day; shot, it doesn't run but charges you. | Ironhorn Hide, Ironhorn's Horn | Unknown",
+    "Old ToothAlligator | ? | ? | The swamp's oldest alligator, longer than a wagon. It comes ashore at night or in the rain. | Old Tooth Skin, Old Tooth's Fang | Unknown",
+    "A legendary fish bites only in its own waters (within 0.3 mi) and at its hour: a bite then is the legend 40% of the time (55% with bait). When its hour comes you see ripples and a fish leaping.",
+    "It pulls ten times harder than an ordinary fish and makes runs for it: when It's making a run! appears, let the reel go, then wind again as the tension drops. If the line snaps or the fish gets away, it won't bite again that day.",
+    "Fish | Where | When | Weight | Value | Status",
+    "Lake Ghost | ? | ? | 14–19 kg | $25.00 | Unknown",
+    "Copperscale | ? | ? | 16–22 kg | $30.00 | Unknown",
+    "Old Whiskers | ? | ? | 38–52 kg | $35.00 | Unknown",
+    "Ironjaw | ? | ? | 17–24 kg | $28.00 | Unknown",
+    "Legend achievements: Legend Hunter (Hunt a legendary animal): Legends' search circles 25% smaller; Master of the Wild (Hunt all six legendary animals): Animal goods worth 10% more at every shop; Master of the Deep (Catch all four legendary fish): Line tension builds 15% slower."
+   ]
+  }
+ },
+ "craft": {
+  "ic": "scissors",
+  "tr": {
+   "t": "Terzi ve Zanaat",
+   "x": [
+    "Postlar satmanın ötesinde işe yarar: kasabalardaki terzide Postundan Diktir dersen terzi kendi postundan, dükkânda bulunmayan giysiler diker ve heybeni büyütür. Ahırdaki saraç da eyerini büyütür.",
+    "Postlar çantandan, omzundan ya da kapıdaki atının eyerinden alınır; ücret peşin. Sipariş birkaç saatte hazır olur, hazır olunca haber gelir; aynı kasabanın terzisinden (eyerde ahırından) teslim alırsın.",
+    "Dikilen giysiyi I Çanta → Alet & Giysi sekmesinden giyersin. Efsanevi giysiler için o efsanenin postu gerekir (Efsaneler).",
+    "Giysi | Gerekenler | Ücret | Süre | Etkisi",
+    "Geyik Derisi Ceket | Geyik Derisi ×2 | $3.00 | 12 sa | +7°C, yağmur geçirmez",
+    "Kurt Postu Palto | Kurt Postu ×3 | $5.00 | 24 sa | +15°C, hayvanlar seni %15 geç fark eder",
+    "Puma Postu Yelek | Puma Postu, Geyik Derisi | $5.00 | 24 sa | +6°C, hayvanlar seni %20 geç fark eder",
+    "Timsah Derisi Yelek | Timsah Derisi, Yılan Derisi ×2 | $6.00 | 24 sa | +1°C, hayvan saldırısı %15 az yaralar",
+    "Bizon Postu Manto | Bizon Derisi | $6.00 | 24 sa | +20°C, yağmur geçirmez",
+    "Ayı Postu Kürk | Ayı Postu, Tilki Postu | $7.00 | 24 sa | +22°C",
+    "Ak Hayalet Pelerini | Ak Hayalet Postu, Kurt Postu ×2 | $20.00 | 48 sa | +18°C, hayvanlar seni %40 geç fark eder",
+    "Yaralı Pençe Kürkü | Yaralı Pençe Postu, Ayı Postu | $25.00 | 48 sa | +28°C, hayvan saldırısı %30 az yaralar, saldırgan hayvanlar %40 daha yakından saldırır",
+    "Altın Gölge Ceketi | Altın Gölge Postu, Puma Postu | $20.00 | 48 sa | +9°C, hayvanlar seni %20 geç fark eder, Odak %25 yavaş tükenir",
+    "Taç Boynuz Ceketi | Taç Boynuz Derisi, Geyik Derisi ×2 | $20.00 | 48 sa | +10°C, yağmur geçirmez, koşarken dayanıklılık %25 yavaş tükenir",
+    "Demir Boynuz Mantosu | Demir Boynuz Derisi, Bizon Derisi | $25.00 | 48 sa | +24°C, yağmur geçirmez, hayvan saldırısı %15 az yaralar",
+    "Yaşlı Diş Yeleği | Yaşlı Diş Derisi, Timsah Derisi | $22.00 | 48 sa | +2°C, hayvan saldırısı %25 az yaralar, yılan sokması zehirlemez",
+    "Heybe | Gerekenler | Ücret | Süre | Etkisi",
+    "Deri Heybe | Geyik Derisi ×2, Antilop Derisi | $4.00 | 12 sa | taşıma sınırı ×1,5",
+    "Kürk Astarlı Heybe | Kızıl Geyik Derisi, Kurt Postu ×2, Tilki Postu ×2 | $9.00 | 24 sa | taşıma sınırı ×2",
+    "Avcı Heybesi | Bizon Derisi, Ayı Postu, Puma Postu | $18.00 | 36 sa | taşıma sınırı ×3",
+    "Eyer | Gerekenler | Ücret | Süre | Etkisi",
+    "Yük Eyeri | Geyik Derisi ×2, Yaban Domuzu Derisi | $6.00 | 12 sa | 6 birim yük",
+    "Avcı Eyeri | Bizon Derisi, Kızıl Geyik Derisi | $14.00 | 24 sa | 8 birim yük",
+    "Heybe yığılan eşyaların (yiyecek, ilaç, bitki, av ürünü, değerli ve koleksiyon eşyası) taşıma sınırını büyütür; alet, belge, giysi ve patlayıcı aynı kalır. Basamaklar sırayla diktirilir. Şimdiki heyben: Heybe; eyerin: Eyer (4 birim; büyük leş 2, küçük leş ve post 1).",
+    "Kendi Postundan başarımı (Terziye kendi postundan bir giysi diktir): Terzi ve saraç siparişleri %25 daha çabuk hazırlanır."
+   ]
+  },
+  "en": {
+   "t": "Tailor and Crafting",
+   "x": [
+    "Pelts are good for more than selling: ask a town tailor to Sew From Your Pelts and they make garments no shop carries from your own pelts, and enlarge your saddlebags. The saddler at the stable enlarges your saddle.",
+    "Pelts are taken from your satchel, your shoulder or your horse's saddle at the door; the fee is paid up front. An order is ready in a few hours, you are told when it is, and you pick it up from the same town's tailor (or stable, for a saddle).",
+    "Wear a sewn garment from I Satchel → the Tools & Clothing tab. Legendary garments need that legend's pelt (Legends).",
+    "Clothing | Needs | Fee | Time | Effect",
+    "Buckskin Jacket | Deer Hide ×2 | $3.00 | 12 h | +7°C, rainproof",
+    "Wolf Pelt Coat | Wolf Pelt ×3 | $5.00 | 24 h | +15°C, animals notice you 15% later",
+    "Cougar Pelt Vest | Cougar Pelt, Deer Hide | $5.00 | 24 h | +6°C, animals notice you 20% later",
+    "Gator Skin Vest | Alligator Skin, Snakeskin ×2 | $6.00 | 24 h | +1°C, animal attacks wound 15% less",
+    "Bison Robe | Bison Hide | $6.00 | 24 h | +20°C, rainproof",
+    "Bear Fur Coat | Bear Pelt, Fox Pelt | $7.00 | 24 h | +22°C",
+    "Pale Ghost Cloak | Pale Ghost Pelt, Wolf Pelt ×2 | $20.00 | 48 h | +18°C, animals notice you 40% later",
+    "Scarclaw Fur | Scarclaw Pelt, Bear Pelt | $25.00 | 48 h | +28°C, animal attacks wound 30% less, hostile animals charge from 40% closer",
+    "Golden Shadow Jacket | Golden Shadow Pelt, Cougar Pelt | $20.00 | 48 h | +9°C, animals notice you 20% later, Focus drains 25% slower",
+    "Crownhorn Jacket | Crownhorn Hide, Deer Hide ×2 | $20.00 | 48 h | +10°C, rainproof, stamina drains 25% slower while running",
+    "Ironhorn Mantle | Ironhorn Hide, Bison Hide | $25.00 | 48 h | +24°C, rainproof, animal attacks wound 15% less",
+    "Old Tooth Vest | Old Tooth Skin, Alligator Skin | $22.00 | 48 h | +2°C, animal attacks wound 25% less, snakebites don't poison",
+    "Saddlebags | Needs | Fee | Time | Effect",
+    "Leather Saddlebags | Deer Hide ×2, Pronghorn Hide | $4.00 | 12 h | carry limit ×1.5",
+    "Fur-Lined Saddlebags | Elk Hide, Wolf Pelt ×2, Fox Pelt ×2 | $9.00 | 24 h | carry limit ×2",
+    "Hunter's Saddlebags | Bison Hide, Bear Pelt, Cougar Pelt | $18.00 | 36 h | carry limit ×3",
+    "Saddle | Needs | Fee | Time | Effect",
+    "Pack Saddle | Deer Hide ×2, Boar Hide | $6.00 | 12 h | 6 load units",
+    "Hunter's Saddle | Bison Hide, Elk Hide | $14.00 | 24 h | 8 load units",
+    "Saddlebags raise the carry limit of stacking items (food, medicine, herbs, animal goods, valuables and collectibles); tools, documents, clothing and explosives stay the same. Each step must be sewn in order. Your saddlebags now: Saddlebags; your saddle: Saddle (4 units; large carcass 2, small carcass and pelt 1).",
+    "From Your Own Pelt achievement (Have a tailor sew a garment from your own pelt): Tailor and saddler orders ready 25% sooner."
+   ]
+  }
+ },
+ "law": {
+  "ic": "star",
+  "tr": {
+   "t": "Kanun ve Ödül Avcıları",
+   "x": [
+    "Suçunu gören tanık, 1,6 mil içindeki en yakın kanun adamına ya da şerif ofisine koşar. Ulaşırsa ya da süre dolarsa (kanun yakınsa 40, değilse 70 saniye) aranmaya başlarsın.",
+    "Tanığa silah doğrultup E ile tehdit edebilir ya da rüşvet verebilirsin; tanık kalmazsa suç kayda geçmez. Maskeliyken işlediğin suç maskeli bir yabancıya yazılır.",
+    "Suçu yalnız bir kanun adamı gördüyse peşine o düşer. Haber yayılınca atlılar en yakın şeriften yola çıkar; kasabada hemen, ıssızda geç gelirler.",
+    "Radardaki kırmızı alan seni en son gördükleri yerin çevresidir ve her yıldızda büyür. Alanın dışına çıkıp 12 saniye görünmezsen aranman biter; başındaki ödül kalır.",
+    "Ödülünü şerif ofisinde ödeyebilir ya da kanun adamına teslim olabilirsin (para cezası ya da birkaç gün hapis).",
+    "Aranırken şerif ofisine girersen kanun 30 saniye ateş etmez: kanun adamının yanında ya da şerifin masasında teslim olup cezanı ödeyebilir ya da hapis yatabilirsin. Ofisten çıkınca süre durur; ateş eder, silah doğrultur ya da suç işlersen ateşkes bozulur.",
+    "Başındaki ödül $15.00 ve üstündeyse birkaç saat sonra kasaba dışında ödül avcıları peşine düşebilir; ödül arttıkça daha sık ve daha kalabalık gelirler (2-4 kişi). Parayla anlaşabilir (ödülün %60'ı), teslim olabilir ya da çatışabilirsin; onları öldürmek suç değildir."
+   ]
+  },
+  "en": {
+   "t": "Law and Bounty Hunters",
+   "x": [
+    "A witness to your crime runs to the nearest lawman or sheriff's office within 1.6 mi. If they get there, or time runs out (40 seconds if the law is near, 70 if not), you become wanted.",
+    "Point a gun at a witness and press E to intimidate or bribe them; with no witnesses the crime goes unrecorded. Crimes committed masked are pinned on a masked stranger.",
+    "If only a lawman saw the crime, that lawman alone comes after you. Once word spreads, riders set out from the nearest sheriff: at once in town, late in the wild.",
+    "The red area on the radar surrounds where you were last seen and grows with each star. Get out of it and stay unseen for 12 seconds to lose them; your bounty remains.",
+    "You can pay your bounty at a sheriff's office or surrender to a lawman (a fine or a few days in jail).",
+    "If you walk into a sheriff's office while wanted, the law holds fire for 30 seconds: turn yourself in next to a lawman or at the sheriff's desk and pay your fine or serve jail time. The clock stops while you're outside; shooting, drawing on a lawman or committing a crime breaks the truce.",
+    "With a bounty of $15.00 or more, bounty hunters may come after you outside towns a few hours later; the bigger the bounty, the more often and the more of them (2-4). Pay them off (60% of the bounty), surrender or fight; killing them is no crime."
+   ]
+  }
+ },
+ "death": {
+  "ic": "grave",
+  "tr": {
+   "t": "Ölüm ve Doktor",
+   "x": [
+    "Sıcak, soğuk, susuzluk, açlık, uykusuzluk ya da hastalık canını bitirmek üzereyken (can %10) ölmeden önce bayılırsın: 2-4 saat sonra olduğun yerde en az %15 canla kendine gelirsin. Yoldan geçen biri de seni en yakın doktora götürebilir (kasabaya yakınsan daha olası; doktor $3.00 alır). Aranırken kimse yardım etmez.",
+    "Kendine geldikten sonraki 12 oyun saatinde can yine biterse bu kez bayılmadan ölürsün. Kurşun, hayvan saldırısı, düşme ve zehir seni bayıltmaz.",
+    "Ölünce bir doktor seni kurtarır: cebindeki paranın dörtte biri gider (bankadaki para güvende), kalıcı iz kalır (en yüksek can −3), aranıyorsan aranman biter ama ödül kalır.",
+    "18 saat sonra %60 canla uyanırsın; açlık ve susuzluk en az 50, uyku en az 60 olur; zehir ve hastalık geçer.",
+    "Ölüm ekranı ölüm sebebini, seni öldüreni, son iki dakikada aldığın hasarı ve bir öğüt gösterir.",
+    "Tek Hayat zorluğunda ölüm kalıcıdır: kayıt silinir."
+   ]
+  },
+  "en": {
+   "t": "Death and the Doctor",
+   "x": [
+    "When heat, cold, thirst, hunger, lack of sleep or sickness is about to finish you off (health 10%), you pass out before dying: 2-4 hours later you come to where you fell with at least 15% health. A passerby may also carry you to the nearest doctor (more likely near a town; the doctor charges $3.00). Nobody helps you while you're wanted.",
+    "If your health runs out again within 12 game hours of coming to, you die without passing out. Bullets, animal attacks, falls and venom never make you pass out.",
+    "When you die a doctor saves you: you lose a quarter of the cash on you (money in the bank is safe), get a lasting scar (max health −3), and stop being wanted but keep your bounty.",
+    "You wake 18 hours later with 60% health; hunger and thirst at least 50, sleep at least 60; poison and sickness are gone.",
+    "The death screen shows the cause of death, who killed you, the damage you took in the last two minutes and a tip.",
+    "On One Life difficulty death is permanent: the save is deleted."
+   ]
+  }
+ },
+ "money": {
+  "ic": "coin",
+  "tr": {
+   "t": "Para Kazanma ve Banka",
+   "x": [
+    "Avlan ve postları kasapta sat. Bitki topla. Madende, kerestecide, limanda ya da çiftliklerde çalış. Nehirde altın ele. Ödül ilanlarını takip et. Ya da… kanunun yanlış tarafında yaşa.",
+    "Bankadaki para ölünce kaybolmaz ve her doğum gününde %2 faiz kazanır. Mülklerin günlük geliri bankaya yatar.",
+    "Bankadan bireysel kredi çekebilirsin: sınırın itibarına ve malına bağlıdır, taksiti her gün hesabından kesilir. 4 taksit üst üste aksarsa borç başına ödül olur. Vadeli hesap daha çok faiz verir, vadesinden önce bozulursa faizsiz döner."
+   ]
+  },
+  "en": {
+   "t": "Making Money and the Bank",
+   "x": [
+    "Hunt and sell pelts to the butcher. Gather herbs. Work at the mine, the lumber mill, the docks or on farms. Pan for gold in rivers. Follow the bounty posters. Or… live on the wrong side of the law.",
+    "Money in the bank is never lost on death and earns 2% interest on each birthday. Daily income from your properties goes to the bank.",
+    "The bank gives personal loans: your limit depends on your name and property, and a payment is taken from your account every day. Miss 4 in a row and the debt becomes a price on your head. A time deposit pays more interest, but none if you break it early."
+   ]
+  }
+ },
+ "biz": {
+  "ic": "store",
+  "tr": {
+   "t": "İşletmeler",
+   "x": [
+    "Dükkân sahiplerinin bir kısmı dükkânını satar: tezgâhta ya da ilçe binasında satın al; boş arsalara yenisini kurabilirsin. Dükkân sen yokken de çalışır. Her şeyi İşletme Defteri'nden (K) yönetirsin; para kasada birikir, uğrayıp al ya da bankaya bağla.",
+    "Müşteri; fiyata, puana, tanınırlığa, ürün çeşidine, temizliğe, görünüme, rakiplere ve havaya bakar. Defterde kaçan müşterinin nedeni yazar: mal yoktu, pahalıydı ya da çok bekledi.",
+    "Her ürün depodaki gerçek maldan yapılır. Malı toptancı, nakliyecilerin ya da sen getirirsin; kendin taşımak en ucuzudur. Usta boş kaldıkça toptan mal da üretir; kendi değirmenin fırınına un verir.",
+    "Tezgâhtar kuyruğu kısaltır, usta üretimi ve kaliteyi artırır, hamal temizler, bekçi hırsızı caydırır. Emsalinin altında ücret alan mutsuz olur ve gider; işini yapan ustalaşır.",
+    "Donanım gerçekten işe yarar ve yıpranır: yazar kasa hızlandırır, buz dolabı bozulmayı azaltır, vitrin müşteri çeker. Dükkânı Döşe ile her şeyi kendin yerleştirirsin.",
+    "Dükkânında Tezgâha Geç dersen siparişleri kendin verirsin: hızlı ve doğru olursan bahşiş ve puan kazanırsın."
+   ]
+  },
+  "en": {
+   "t": "Businesses",
+   "x": [
+    "Some shopkeepers will sell their shop: buy it at the counter or the county office, or build a new one on an empty lot. A shop works even while you're away. You run everything from the Business Ledger (K); money builds up in the till, so stop by to collect it or have it sent to the bank.",
+    "Customers look at prices, rating, renown, product range, cleanliness, looks, rivals and the weather. The ledger tells you why customers were lost: no stock, too pricey or too long a wait.",
+    "Every product is made from real goods in the depot. The wholesaler, your haulers or you bring them; hauling them yourself is cheapest. In spare time craftsmen make wholesale goods too; your own mill supplies your bakery with flour.",
+    "Clerks shorten the line, craftsmen raise output and quality, porters clean, guards deter thieves. Workers paid below the going rate grow unhappy and leave; those who stay master the job.",
+    "Equipment really works and wears out: a cash register speeds things up, an icebox cuts spoilage, a display case draws customers. With Furnish the Shop you place everything yourself.",
+    "Choose Mind the Counter in your shop to fill orders yourself: be quick and correct and you'll earn tips and a better rating."
+   ]
+  }
+ },
+ "firm": {
+  "ic": "crate",
+  "tr": {
+   "t": "Şirket ve Sözleşmeler",
+   "x": [
+    "Ciro, sözleşme ve yüksek puan şirketini büyütür: her dükkâna ek çalışan, ek nakliyeci, aynı anda 5 sözleşmeye kadar, toptan malda %12 indirime kadar.",
+    "Ordu, demiryolu, oteller ve kilise piyasanın üstünde fiyatla mal ister. Sandıkları binanın kapısına götür ya da nakliyecine ver; süresini kaçırırsan cayma bedeli ödersin.",
+    "Mal fiyatları kasabadan kasabaya ve günden güne değişir. Piyasa sayfasında ucuz ve pahalı kasabaları görür, malı alıp satarak da kazanırsın.",
+    "Dolu kasa soyguncu çeker. Haber gelince yetişirsen haydutları dağıtıp kasanı kurtarırsın; bekçi, çelik kasa ve sigorta zararı azaltır.",
+    "Şirket kredisi günlük taksitle ödenir; art arda beş taksit ödenmezse banka bir dükkânına el koyar. Yıl dönümünde işletme vergisi kesilir."
+   ]
+  },
+  "en": {
+   "t": "Company and Contracts",
+   "x": [
+    "Sales, contracts and high ratings grow your company: extra workers in every shop, extra haulers, up to 5 contracts at a time and up to 12% off wholesale goods.",
+    "The army, the railroad, hotels and the church pay above market price for goods. Take the crates to the building's door or hand the job to a hauler; miss the deadline and you pay a penalty.",
+    "Goods prices change from town to town and day to day. The market page shows which towns are cheap and which are dear, so you can earn by trading too.",
+    "A full till draws robbers. If you get there when word comes, you can drive the bandits off and save your money; a guard, a steel safe and insurance cut the losses.",
+    "A company loan is paid back in daily installments; miss five in a row and the bank seizes one of your shops. Business tax is due once a year."
+   ]
+  }
+ },
+ "tycoon": {
+  "ic": "derrick",
+  "tr": {
+   "t": "Tekel, Banka ve Petrol",
+   "x": [
+    "Her sektörde payın, bütün kasabalardaki o türden işletmelerin değerinden seninkilerin oranıdır. Payın %25'i geçince güçlü, %50'yi geçince hakim, %75'i geçince tekel olursun: o sektördeki işletmelerin %5 / %15 / %30 daha çok kazanır, toptan mal ucuzlar.",
+    "Satmak istemeyen bir işletmeye teklif yapabilirsin: bedeli piyasa fiyatının 2 katından başlar, hakimiyetin arttıkça 1,3 katına iner. Hakim olduğun pazarda zorlanan rakipler ucuza satılığa çıkar.",
+    "Tekelciler sevilmez: ilk tekelde itibarın düşer; 1905 yılından sonra ticaret odası zaman zaman ceza keser.",
+    "Banka: gelişmiş bir kasabanın büyük arsasına kurulur ya da kasabanın bankası teklifle alınır (itibar 10 ve üstü). Mevduat faizini, kredi politikasını ve bekçiyi sen seçersin. Kasada yeterli para yokken bir panik çıkarsa 2 gün içinde sermaye eklemezsen banka batar.",
+    "Petrol: 1900 yılından sonra kara sızıntılı arazileri satın alıp sondaj kulesi kur ($450.00, 3 gün; kuyu kuru çıkabilir ya da fışkırabilir). Petrol her gün satılır; fiyatı otomobiller yaygınlaştıkça artar. İstasyonlu bir kasabaya kuracağın rafineri petrolünü 1,8 katı fiyata sattırır."
+   ]
+  },
+  "en": {
+   "t": "Monopoly, Banking and Oil",
+   "x": [
+    "In each sector, your share is the value of your businesses of that kind against all of them in every town. Above 25% you are strong, above 50% dominant, above 75% a monopoly: your businesses in that sector earn 5% / 15% / 30% more, and wholesale goods get cheaper.",
+    "You can make an offer for a business whose owner won't sell: it starts at 2 times the market price and drops to 1.3 times as your hold grows. In a market you dominate, struggling rivals come up for sale cheap.",
+    "Nobody loves a monopolist: your first monopoly costs you honor, and after 1905 the trade chamber fines you now and then.",
+    "Bank: founded on the large lot of a developed town, or a town's bank bought with an offer (honor 10 or more). You set the deposit rate, the lending policy and the guard. If a panic breaks out while the vault is short and you don't add capital within 2 days, the bank fails.",
+    "Oil: after 1900, buy land with black seeps and raise derricks ($450.00, 3 days; a well may come up dry or gush). Oil is sold every day; its price rises as automobiles spread. A refinery in a town with a station sells your oil for 1.8 times the price."
+   ]
+  }
+ },
+ "dark": {
+  "ic": "fire",
+  "tr": {
+   "t": "Karanlık Rekabet",
+   "x": [
+    "Rakibin petrol kulesi, deposu ve rafinerisi yanar: kibrit, meşale, molotof, dinamit ya da depoya sıkılan kurşun. Depo patlar, yakınındakileri de tutuşturur; uzaklaş.",
+    "Yanan tesis onarılana dek üretmez: petrolün pahalanır, pazar payın büyür. Üst üste darbe yiyen şirket sahasını ucuza satar, sonunda batar. Yanan dükkânın sahibi de ucuza satar.",
+    "Bedeli var: işçi ve bekçi görürse haber verir ya da ateş eder, şüphe birikince dedektif gelir, şirket senin tesisini yakar. Sahana $3.00 yevmiyeyle bekçi tut.",
+    "Elini kirletmek istemezsen kaçakçıya para ver. Adamın yakalanırsa adını söyler."
+   ]
+  },
+  "en": {
+   "t": "Dark Competition",
+   "x": [
+    "A rival's derrick, oil tank and refinery all burn: matches, torch, molotov, dynamite, or bullets in the tank. The tank explodes and sets fire to whatever is close, so get away.",
+    "A burned site makes nothing until it is repaired: your oil sells for more and your market share grows. A company hit again and again sells its field cheap and finally goes under. The owner of a burned shop sells cheap too.",
+    "It has a price: workers and watchmen who see you report it or shoot, a detective comes when suspicion builds, and the company burns your site in return. Hire a watchman for your field at $3.00 a day.",
+    "If you would rather keep your hands clean, pay the fence. If your man is caught, he gives your name."
+   ]
+  }
+ },
+ "mail": {
+  "ic": "mail",
+  "tr": {
+   "t": "Posta, Telgraf ve Toplantılar",
+   "x": [
+    "Mektupların postanede bekler (postane yoksa bakkalda); evinde uyanınca kapının altından atılmıştır. Telgrafı kasabada çırak koşturup getirir. Hepsi Günlük → Posta sekmesinde durur, oradan da cevaplanır.",
+    "İtibarın ya da şirketin büyüdükçe rakip patronlar seni duyar: önce yazışırsınız (nüfuz 25 ya da Tüccar), sonra görüşürsünüz (50 ya da Büyük Tüccar), sonunda Baronlar Masası'na çağrılırsın (75 ya da Sanayici).",
+    "Toplantıda konuyu sen açarsın: ateşkes, fiyat anlaşması, satın alma, ortak iş, ucuz mal. Övgü, hesap, içtenlik ya da baskıdan hangisinin işleyeceği karşındakinin huyuna bağlıdır. Huyunu ilk görüşmede öğrenirsin.",
+    "Baronlar Masası iki konuyu oylar. Oy vermeden önce birine kulis yapabilirsin. Geçen karar herkes için geçerlidir.",
+    "Patronlar kendi kasabalarında öğlen ve akşam bir masada oturur. Biri öldürülürse avukatı 8 gün boyunca şirketini satar; alırsan bütün sahaları ya da dükkânları senin olur. Almazsan başına varisi geçer. Şirketi çabuk alan, şüpheyi de alır: dedektif gelir, masaya çağrılmazsın.",
+    "Hediye yolla: herkesin sevdiği başka bir şey var. Kiminle aranın iyi olduğu, kapını kimin yakacağını da belirler."
+   ]
+  },
+  "en": {
+   "t": "Mail, Telegrams and Meetings",
+   "x": [
+    "Your letters wait at the post office (or the general store where there is none); when you wake at home they have been pushed under the door. In town a messenger runs telegrams to you. Everything is kept under Journal → Mail, and you can answer from there too.",
+    "As your name or your company grows, rival bosses hear of you: first you write to each other (influence 25 or Merchant), then you meet (50 or Great Merchant), and in the end you are called to the Barons' Table (75 or Industrialist).",
+    "You raise the subject at a meeting: a truce, a price deal, a purchase, a joint venture, cheap goods. Whether praise, figures, candor or pressure works depends on the nature of the person across from you. You learn it at your first meeting.",
+    "The Barons' Table votes on two matters. Before you vote you can lean on one of them. What passes holds for everyone.",
+    "Bosses sit at a table in their own town at noon and in the evening. If one is murdered, a lawyer offers the company for 8 days; buy it and all its fields or shops are yours. If you don't, the heir takes over. Whoever buys quickly buys suspicion too: a detective comes, and you're not asked to the table.",
+    "Send gifts: everybody likes something different. Who you get along with also decides who comes to burn your door."
+   ]
+  }
+ },
+ "found": {
+  "ic": "house",
+  "tr": {
+   "t": "Kasaba Kurmak",
+   "x": [
+    "Tapu dairesinden kuruluş beratı al ($200.00). Beğendiğin boş arazide kampını kur, kamptan Kasaba Kur'u seç. Başka kasabaya, haydut kampına, raya yakın ya da sulak yerde olmaz.",
+    "Meydandaki panoda Kasaba Defteri durur. Yapının yerini yürüyerek gösterirsin ya da kalfa bulur. Yan sokaklar yeni yer açar. Şantiyede çalışırsan iş çabuk biter.",
+    "Aile evsiz gelmez: bir ev 5 kişi. Su, yiyecek, iş, güvenlik eksikse halk huysuzlanır, sonunda gider. Neyin eksik olduğunu kendileri söyler.",
+    "Esnaf kirasını kasaya öder, sen de başkan maaşı alırsın. İstersen dükkânı devralıp kendin işletirsin. Masraf önce kasadan çıkar.",
+    "Halk 18 kişiyi geçince seçim yapılır. Seçimi kaybedersen kasaya karışamazsın, yapı kurmaya devam edersin."
+   ]
+  },
+  "en": {
+   "t": "Founding a Town",
+   "x": [
+    "Buy a town charter at the land office ($200.00). Pitch your camp on open land you like and choose Found a Town there. It can't be near another town, a bandit camp or the railroad, or on wet ground.",
+    "The Town Ledger is at the notice board on the square. You walk to show where a building goes, or let the foreman decide. Side streets make more room. Work on the site yourself and it's done sooner.",
+    "No family comes without a house, and a house sleeps 5. If water, food, work or safety runs short people grow unhappy and in the end they leave. They'll tell you what's missing.",
+    "Shopkeepers pay rent into the treasury and you draw a mayor's salary. You can take over a shop and run it yourself. Costs come out of the treasury first.",
+    "Once there are more than 18 people, elections are held. If you lose, the treasury is out of your hands but you can go on building."
+   ]
+  }
+ },
+ "gang": {
+  "ic": "skull",
+  "tr": {
+   "t": "Çeteler",
+   "x": [
+    "Haritadaki her haydut kampı bir çetedir. Saloonda haber yollarsan 3 gün boyunca kampına girebilirsin; silahını çekme.",
+    "Reis önce bir iş ister. Bitirince üye olursun; iş yaptıkça sözün geçer, yanına adam verirler, sonunda reisliği isteyebilirsin: silahsız, yumrukla.",
+    "Kendi çeteni kurulu kampında kurarsın ($25.00). Adam saloonlardan, bağladığın haydutlardan ve mektupla gelir. En çok 3 kişi yanında gezer, ötekiler kampta yaşar ya da işe yollanır.",
+    "Kasadan yemek yenir, pay bölünür. Aç kalan ya da payını beğenmeyen gider, kimi şerife gider. Adınız çok duyulursa kampı basarlar.",
+    "Üyesi olduğun çeteyi şerife ihbar edebilirsin. Kaçanlar bunu unutmaz."
+   ]
+  },
+  "en": {
+   "t": "Gangs",
+   "x": [
+    "Every bandit camp on the map is a gang. Send word from a saloon and you may enter their camp for 3 days. Keep your gun holstered.",
+    "The boss wants one job from you first. Do it and you're a member. As you do more your word counts, they lend you people, and in the end you can ask to lead: no guns, only fists.",
+    "You found your own gang at your camp ($25.00). People come from saloons, from bandits you've tied up and by letter. At most 3 ride with you; the rest live at camp or go out on jobs.",
+    "The kitty pays for food and the take is split. Those who go hungry or dislike their share leave, and some go to the sheriff. If your name gets around too much the camp is raided.",
+    "You can inform on the gang you belong to. The ones who get away won't forget it."
+   ]
+  }
+ },
+ "influence": {
+  "ic": "cash",
+  "tr": {
+   "t": "Nüfuz, Rüşvet ve Korumalar",
+   "x": [
+    "Nüfuz (0–100) servetinden (en çok 60), onurundan (−25…+25) ve varlıklarından (pazar hakimiyeti, banka, malikane, kulüp) gelir; işletmelerinin, bankanın ve malikanenin olduğu kasabada daha yüksektir. Basamaklar: Sıradan (0), Tanınmış (25), Nüfuzlu (50), Sözü Geçen (75), Patron (90).",
+    "Başındaki ödülün dosyası, en ağır suçuna göre rüşvetle kapanır: hafif suç için Tanınmış, orta suç için Nüfuzlu, soygun için Sözü Geçen, cinayet için Patron olmalısın. Kanun adamı öldürmenin pazarlığı olmaz. Tutuklamaya gelen kanun adamına, şerifin masasında ya da tutuklanınca teklif edersin; bedel resmî cezadan ucuzdur ve nüfuzun arttıkça düşer, ama onurun düşer ve kasabada söylenti birikir.",
+    "Bazı kasabaların şerifi rüşvet almaz: ona teklif yapmak ayrı bir suçtur (barmen kimin rüşvet aldığını fısıldayabilir). Söylenti büyürse skandal çıkar: gazeteye düşersin, onurun ve 3 yıl boyunca nüfuzun düşer, kasabaya dürüst bir şerif atanır. 1915 yılında kurulan Islah Komisyonu'ndan sonra rüşvet pahalanır ve skandalda ceza kesilir.",
+    "Nüfuzlu olunca şerifin masasında Şerifi Maaşa Bağla seçeneği açılır: peşin 10 günlük maaş, sonra her gün maaş. O kasabada hafif suçlara göz yumulur, orta suçların ödülü yarıya iner, eski ödülünle tanınmazsın, rüşvet yarı fiyatına ve neredeyse kesin kabul edilir. Maaş iki gün ödenmezse ya da kesersen küsen şerif konuşur; yeni gelen şerif rüşvet almıyorsa anlaşma biter.",
+    "Nüfuzlu olunca saloon, cantina ve kumarhanelerden koruma tutabilirsin (Nüfuzlu: 1, Sözü Geçen: 2, Patron: 3): peşin bedel ve günlük ücret; iki gün ödenmezse giderler. Keskin Nişancı uzaktan vurur, İri Yarı dayanıklıdır ve tanıkları korkutur, Sadık asla kaçmaz, Ucuz olan canı yanınca kaçar.",
+    "Korumalar peşinden gelir, binaya girince kapıda bekler; haydutlara, sana saldıran ödül avcılarına ve vahşi hayvanlara ateş eder, arada masum biri varsa ateş etmez. Kanuna kendiliğinden asla ateş etmezler: kanuna direnirsen yalnızca Sadık olan yanında savaşır ve vurduğu kanun adamı senin suçun sayılır. Kanuna koşan tanığı susturmaya çalışırlar. Korumanın yanında X ile bir yeri tutmasını isteyebilir ya da işine son verebilirsin."
+   ]
+  },
+  "en": {
+   "t": "Influence, Bribery and Bodyguards",
+   "x": [
+    "Influence (0–100) comes from your wealth (up to 60), your honor (−25…+25) and your holdings (market dominance, bank, mansion, club); it is higher in towns where you own businesses, a bank or your mansion. Levels: Nobody (0), Known (25), Influential (50), Powerful (75), Boss (90).",
+    "The file behind your bounty can be closed with a bribe depending on its worst crime: you must be Known for a minor crime, Influential for a moderate one, Powerful for robbery and Boss for murder. There is no deal for killing a lawman. Make the offer to a lawman coming to arrest you, at the sheriff's desk or once arrested; it costs less than the official fine and drops as your influence grows, but your honor falls and rumors build up in town.",
+    "Some towns' sheriffs won't take bribes: making them an offer is a crime of its own (a bartender may whisper who takes them). If the rumors grow, a scandal breaks: you make the papers, your honor drops, your influence suffers for 3 years, and an honest sheriff is appointed. After the Reform Commission is formed in 1915, bribes cost more and scandals bring fines.",
+    "Once you are Influential, the sheriff's desk offers Put the Sheriff on the Payroll: 10 days' wages up front, then a wage every day. In that town minor crimes are overlooked, bounties for moderate crimes are halved, no one recognizes you for an old bounty, and bribes cost half and are almost always accepted. If the wage goes unpaid for two days or you stop paying, the resentful sheriff talks; if a new sheriff who won't take bribes arrives, the deal ends.",
+    "Once you are Influential, you can hire bodyguards in saloons, cantinas and gambling halls (Influential: 1, Powerful: 2, Boss: 3): a fee up front and a daily wage; unpaid for two days, they leave. The Sharpshooter shoots from afar, the Brawny is hard to bring down and scares witnesses, the Loyal never runs, and the Cheap one runs once hurt.",
+    "Bodyguards follow you and wait at the door when you go inside; they fire at bandits, at bounty hunters who attack you and at wild animals, but not with an innocent in the way. They never fire at the law on their own: if you resist arrest, only the Loyal one fights at your side, and any lawman they shoot counts as your crime. They try to silence witnesses running to the law. Next to a bodyguard, press X to have them hold a spot or to let them go."
+   ]
+  }
+ },
+ "estate": {
+  "ic": "house",
+  "tr": {
+   "t": "Malikane, Kulüp ve Özel Fayton",
+   "x": [
+    "Saint Clement Malikanesi $3500.00: kapısından ya da tapu dairesinden satın alınır, ev gibi kullanılır (yatakta uyku ve kayıt, sandık, ocak, küvet).",
+    "Hizmetçiler üst kattaki çalışma masasından tutulur; günlük ücret aşçı 60¢, seyis 45¢, uşak 75¢. Ücretler önce bankadan ödenir; iki gün ücretini alamayan işi bırakır.",
+    "Aşçı sabah 5 ile 11 arası günde bir kahvaltı hazırlar. Seyis bahçe kapısına getirdiğin atı tımarlar, besler ve dinlendirir. Uşak post, değerli eşya ve koleksiyonu sandığa kaldırır, faytonu kapıya getirtir.",
+    "Kulüp üyeliği $250.00; aranırken, maskeliyken ya da kirliyken içeri alınmazsın. Üst katta poker girişi 50¢-$2.50, bilardo bahsi $1.00-$5.00 (kazanan iki katını alır).",
+    "Özel fayton ahırdan $400.00, arabacının günlüğü 75¢. Bin ve gideceğin yeri seç: yolu izle ya da Enter tuşunu basılı tutarak atla (zaman yine geçer). E ile inersin. Biri saldırırsa ya da kanun görünürse arabacı durur."
+   ]
+  },
+  "en": {
+   "t": "Mansion, Club and Private Carriage",
+   "x": [
+    "Saint Clement Mansion $3500.00: bought at its door or at the land office, it works like a home (sleep and save in the bed, chest, stove, bathtub).",
+    "Servants are hired at the upstairs writing desk; daily wages: cook 60¢, stable hand 45¢, butler 75¢. Wages are paid from the bank first; anyone unpaid for two days quits.",
+    "The cook makes breakfast once a day between 5 and 11 in the morning. The stable hand grooms, feeds and rests the horse you bring to the garden gate. The butler stows pelts, valuables and collectibles in the chest and has the carriage brought round.",
+    "Club membership $250.00; you won't be let in while wanted, masked or dirty. Upstairs, the poker ante is 50¢-$2.50 and the billiards bet $1.00-$5.00 (the winner takes double).",
+    "Private carriage from the stable $400.00, the coachman's daily wage 75¢. Board and choose where to go: watch the ride or skip it by holding Enter (time still passes). E gets you off. The coachman stops if someone attacks or the law shows up."
+   ]
+  }
+ },
+ "aging": {
+  "ic": "hourglass",
+  "tr": {
+   "t": "Yaşlanma",
+   "x": [
+    "Hayata 18 yaşında başlarsın; yaş sınırı yoktur, oyun ancak ölünce biter. Hedefin itibar sahibi ve zengin biri olmak.",
+    "32 yaşından sonra en yüksek dayanıklılık her yıl %1,1 azalır (en çok %50); 50'den sonra en yüksek can her yıl %1,2 azalır (en çok %35).",
+    "42'den sonra saçın ağarır, 60'tan sonra yürüyüşün yılda %1,2 yavaşlar (en çok %25), 62'den sonra her doğum gününde hastalanma ihtimali artar."
+   ]
+  },
+  "en": {
+   "t": "Aging",
+   "x": [
+    "You start life at 18; there is no age limit and the game only ends when you die. Your goal is to become a respected and wealthy person.",
+    "After 32, max stamina drops 1.1% a year (up to 50%); after 50, max health drops 1.2% a year (up to 35%).",
+    "After 42 your hair turns grey, after 60 you walk 1.2% slower each year (up to 25%), and after 62 the chance of falling ill grows on each birthday."
+   ]
+  }
+ }
+}

@@ -37,9 +37,9 @@ module.exports = {
       for (const k in r) { t.ok(r[k].ev, `${k}: kâğıtta`, r[k]); t.eq(r[k].bad, [], `${k}: okunur`); t.ok(!r[k].out.length && r[k].box, `${k}: sığar`, r[k]); }
       t.eq(Object.keys(r).filter(k => r[k].two), ['mulk', 'pazar', 'dukkan', 'silah', 'terzi', 'banka', 'ilan', 'nakliye', 'koruma', 'at'], 'ayrıntısı olanlar iki sayfa');
     });
-    await t.step('duraklatma, çanta ve hızlı seçenekler koyu panelde; onların sorusu da öyle', async () => {
-      const r = await p.evaluate(() => { const ev = () => UI.top().el.classList.contains('ev'), o = {}; UI.closeAll(); UI.openPause(); o.pause = ev(); UI.confirm('Soru', 'Emin misin?', () => {}); o.ask = ev(); UI.closeAll(); UI.openSatchel(); o.bag = ev(); UI.closeAll(); UI.contextMenu({ label: 'Kapı', actions: [{ n: 'Aç', fn() {} }, { n: 'Kır', fn() {} }] }); o.ctx = ev(); UI.closeAll(); return o; });
-      t.eq(r, { pause: false, ask: false, bag: false, ctx: false }, 'koyu panel');
+    await t.step('duraklatma ve günlük defterde, sorusu kâğıtta; çanta ve hızlı seçenekler koyu panelde', async () => {
+      const r = await p.evaluate(() => { const ev = () => UI.top().el.classList.contains('ev'), o = {}; UI.closeAll(); UI.openPause(); o.pause = ev() && UI.top().el.classList.contains('defter'); UI.confirm('Soru', 'Emin misin?', () => {}); o.ask = ev(); UI.closeAll(); UI.openJournal(); o.jr = ev() && UI.top().el.classList.contains('defter'); UI.closeAll(); UI.openSatchel(); o.bag = ev(); UI.closeAll(); UI.contextMenu({ label: 'Kapı', actions: [{ n: 'Aç', fn() {} }, { n: 'Kır', fn() {} }] }); o.ctx = ev(); UI.closeAll(); return o; });
+      t.eq(r, { pause: true, ask: true, jr: true, bag: false, ctx: false }, 'defter, kâğıt, koyu panel');
     });
     await t.step('ilan: çizilmiş yüz ile dünyada beliren hedef aynı kişi', async () => {
       const r = await p.evaluate(async () => {

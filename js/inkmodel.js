@@ -139,7 +139,7 @@ void main(){
   }
   /* boydan ya da baş figürü: v = { k: bir birim kaç nokta, x, y: kadrajın ortası (model birimi) } */
   function figure(l, wear, W, H, v) {
-    const D = 112, yaw = v.yaw === undefined ? -Math.PI / 2 + 0.36 : v.yaw; return picture([human(l, wear, yaw)], { eye: [v.x, v.y + 1.2, D], at: [v.x, v.y, 0], fov: 2 * Math.atan(H / v.k / 2 / D) * 180 / Math.PI, mid: [0, 14, 0] }, W, H, { pen: clamp(v.k / 20.6 * 1.05, 0.42, 1.7), ss: clamp(Math.sqrt(2.3e6 / (W * H)), 1.1, 2) });
+    const D = 112, yaw = v.yaw === undefined ? -Math.PI / 2 + 0.36 : v.yaw; return picture([human(l, wear, yaw, v.age)], { eye: [v.x, v.y + 1.2, D], at: [v.x, v.y, 0], fov: 2 * Math.atan(H / v.k / 2 / D) * 180 / Math.PI, mid: [0, 14, 0] }, W, H, { pen: clamp(v.k / 20.6 * 1.05, 0.42, 1.7), ss: clamp(Math.sqrt(2.3e6 / (W * H)), 1.1, 2) });
   }
   /* oyun başlayınca çizici ve ağlar bellekten iner; menüye dönünce yeniden kurulur */
   function free() { if (!gl) return; meshes.clear(); GEO.clear(); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); gl = null; W0 = H0 = 0; tx = null; }
