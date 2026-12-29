@@ -45,12 +45,12 @@ module.exports = {
       t.ok(r.foot < 0.35, 'ayaklar yerinde', r); t.ok(r.jump < 2.2, 'el sıçramaz', r); t.eq(r.nan, 0, 'bozuk kemik yok'); t.ok(r.from > 1.5 && r.from < 2.5 && r.n > 900 && r.lit > 100, 'önce cebine uzanır, sonra sigara ve kibrit', r); t.ok(r.nod > 14, 'at başını yere eğer', r);
       t.ok(r.acts.length >= 7 && r.pet < 2.4, 'atını sever, turlarda başka işler', r); t.ok(r.cold.includes('warm') && !r.cold.includes('brow') && r.hot.includes('brow') && !r.hot.includes('warm'), 'soğukta ellerini ovar, sıcakta alnını siler', r); t.eq(r.room, [], 'işler birbirine binmez');
     });
-    await t.step('atını sever: kol ve el insan eklemlerinin sınırındadır, avuç yüze bakar, hiçbir şeyin içinden geçmez', async () => {
+    await t.step('atını sever: kol, ön kol ve el insan eklemlerinin sınırındadır (ön kol ters dönmez), avuç çenesinin altına bakar, hiçbir şeyin içinden geçmez', async () => {
       const r = await p.evaluate(() => {
         UI.scene.update = () => {}; const M = D3.M4, un = (v) => { const l = Math.hypot(...v) || 1; return v.map(q => q / l); }, sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], o = {};
         const L = new MenuLife.Life({ look: MenuScene.BLANK, horse: { col: '#8a5a34' }, w: 1, h: 0, load: [{ k: 'animal', type: 'deer', male: true }] }, 30); while (!L.step());
         for (const [n, [a, d], arm, s, h0, h1] of [['pet', MenuLife.PET, 6, 1, 2.75, 9.1]]) {
-          const q = o[n] = { wrist: 0, palm: 0, elbow: [180, 0], drop: 9, body: 9, face: 9, touch: 0, jump: 0, foot: 0, air: 0, back: 9 }; let ph = null, f0 = null;
+          const q = o[n] = { wrist: 0, palm: 0, elbow: [180, 0], drop: 9, body: 9, face: 9, touch: 0, twist: 0, jump: 0, foot: 0, air: 0, back: 9 }; let ph = null, f0 = null;
           for (let u = 0; u < d; u += 1 / 30) {
             L.frame(a + u); const B = L.B, b = (i) => B.subarray(i * 16, i * 16 + 16), W = b(2), I = M.invert(W), sh = M.xform(W, [-0.1, 16.9, 4.1 * s]), el = M.xform(b(arm + 1), D3.HUMAN_SK.piv[arm + 1]), hb = L.open ? L.palm.bones.subarray(0, 16) : b(arm + 1), wr = M.xform(b(arm + 1), [0.55, 10.25, 4.55 * s]), hd = M.xform(hb, [0.58, 9.4, 4.55 * s]), fore = un(sub(wr, el)), up = un(sub(el, sh));
             const deg = (c) => Math.acos(Math.max(-1, Math.min(1, c))) * 57.3; q.wrist = Math.max(q.wrist, deg(dot(un([-hb[4], -hb[5], -hb[6]]), fore)));
@@ -59,15 +59,18 @@ module.exports = {
             const f = [9, 11].map(i => M.xform(b(i), [0.25, 0, i === 9 ? -1.8 : 1.8])); if (u > 1.5 && u < d - 1.6) { if (!f0) f0 = f; f.forEach((v, i) => { q.foot = Math.max(q.foot, Math.hypot(...sub(v, f0[i]))); }); } f.forEach(v => { q.air = Math.max(q.air, v[1]); });
             if (u > h0 && u < h1) {
               const e = 180 - deg(dot(up, fore)); q.elbow = [Math.min(q.elbow[0], e), Math.max(q.elbow[1], e)]; q.drop = Math.min(q.drop, (sh[1] + wr[1]) / 2 - el[1]); q.back = Math.min(q.back, dot(un(sub(hd, sh)), un([W[0], W[1], W[2]])));
-              const H = L.HB.subarray(48, 64), N = un([-H[8], -H[9], -H[10]]), c = M.xform(M.invert(H), hd); q.palm = Math.max(q.palm, deg(dot(un([-hb[8], -hb[9], -hb[10]]), N.map(v => -v)))); q.face = Math.min(q.face, -c[2]); q.touch = Math.max(q.touch, -c[2]);
+              const H = L.HB.subarray(48, 64), N = un([0, 1, 2].map(i => -0.651 * H[i] - 0.759 * H[4 + i])), c = M.xform(M.invert(H), hd), pal = [-hb[8], -hb[9], -hb[10]], b2 = -0.651 * (c[0] - 16) - 0.759 * (c[1] - 31.1);   // b2: çenenin altına uzaklık
+              q.palm = Math.max(q.palm, deg(dot(un(pal), N.map(v => -v)))); q.face = Math.min(q.face, b2); q.touch = Math.max(q.touch, b2);
+              // ön kolun burulması: 0 başparmak omza bakar, 90 avuç aşağı ya da yukarı; insan kolu 80-90'dan öteye dönmez
+              const bi = un(up.map((v, i) => -v + fore[i] * dot(up, fore))), cr = [fore[1] * bi[2] - fore[2] * bi[1], fore[2] * bi[0] - fore[0] * bi[2], fore[0] * bi[1] - fore[1] * bi[0]], m = dot(cr, [W[8], W[9], W[10]]) * s > 0 ? cr.map(v => -v) : cr; q.twist = Math.max(q.twist, Math.abs(Math.atan2(-dot(pal, bi), dot(pal, m))) * 57.3);
             }
           }
           for (const k in q) q[k] = Array.isArray(q[k]) ? q[k].map(v => Math.round(v)) : +q[k].toFixed(2);
         }
         delete UI.scene.update; return o;
       });
-      const a = r.pet; t.ok(a.wrist < 60, 'bilek en çok 60 derece kırılır', a); t.ok(a.palm < 20, 'avuç atın yüzüne bakar', a); t.ok(a.elbow[0] > 75 && a.elbow[1] < 165, 'dirsek ne katlanır ne kilitlenir', a); t.ok(a.drop > 0.3 && a.back > 0.5, 'dirsek aşağıda, kol gövdenin önünde', a);
-      t.ok(a.body > 0.95, 'kol gövdenin içinden geçmez', a); t.ok(a.face > 1.7 && a.touch < 3.6, 'el yüzün içine girmez, yüzünden uzaklaşmaz', a); t.ok(a.jump < 0.75, 'el sıçramaz', a); t.ok(a.foot < 0.35 && a.air > 0.6 && a.air < 1.6, 'adımını kaldırıp atar, sonra ayakları yerinde', a);
+      const a = r.pet; t.ok(a.wrist < 60, 'bilek en çok 60 derece kırılır', a); t.ok(a.palm < 20, 'avuç atın çenesine bakar', a); t.ok(a.twist < 70, 'ön kol ters dönmez', a); t.ok(a.elbow[0] > 75 && a.elbow[1] < 165, 'dirsek ne katlanır ne kilitlenir', a); t.ok(a.drop > 0.3 && a.back > 0.5, 'dirsek aşağıda, kol gövdenin önünde', a);
+      t.ok(a.body > 0.95, 'kol gövdenin içinden geçmez', a); t.ok(a.face > 1.6 && a.touch < 3.6, 'el çenenin içine girmez, çeneden uzaklaşmaz', a); t.ok(a.jump < 0.75, 'el sıçramaz', a); t.ok(a.foot < 0.35 && a.air > 0.6 && a.air < 1.6, 'adımını kaldırıp atar, sonra ayakları yerinde', a);
     });
     await t.step('sigara: cebinden elinde çıkar, göğsüne girmez, parmaklarında durur; kibritin alevi tam ucundadır, sigara ancak o zaman yanar', async () => {
       const r = await p.evaluate(() => {
