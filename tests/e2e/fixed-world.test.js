@@ -26,5 +26,13 @@ module.exports = {
     t.ok(result.id && result.ok && result.restored===result.id && result.found,'Harita ve keşif durumu geri yüklenmeli');
     t.ok(result.same && result.fresh && result.refs,'Sabit şehirler ve bina ilişkileri korunmalı');
     t.ok(result.moved,'Diğer dünyanın kaydı bu haritaya taşınmalı');
+    // harita dosyası ayrı iş parçacığında açılır (js/world-unpack.js); açılamazsa sayfada: ikisi aynı dünyayı kurar
+    const two=await page.evaluate(async()=>{
+      const sum=(a)=>{ let x=2166136261; const u=new Uint8Array(a.buffer); for(let i=0;i<u.length;i++) x=Math.imul(x^u[i],16777619); return x>>>0; };
+      const sig=(w)=>[w._mapId,...['tile','obj','flags','bid','heat','elev','bcell','solid','cost'].map(k=>sum(w[k])),w.buildings.length,sum(new TextEncoder().encode(JSON.stringify([w.roads.map(r=>r.pts),w.rails,w.bridges.map(b=>b.p),w.towns.map(q=>q.spawn)])))].join(' ');
+      const W=window.Worker; let n=0; window.Worker=class extends W { constructor(...a) { super(...a); n++; } };
+      const a=sig(await FixedWorld.load()); window.Worker=undefined; const b=sig(await FixedWorld.load()); window.Worker=W; return {a,b,n};
+    });
+    t.eq(two.n,1,'iş parçacığı kullanılmalı'); t.eq(two.a,two.b,'iki yol aynı dünyayı kurmalı');
   }
 };

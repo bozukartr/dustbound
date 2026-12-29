@@ -143,10 +143,17 @@ const D3 = window.D3 = window.D3 || {};
       this.bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
     }
     grow() {
-      const nb = new ArrayBuffer(this.cap * 2 * 32);
-      new Uint8Array(nb).set(this.u8);
-      this.buf = nb; this.cap *= 2; this.f32 = new Float32Array(nb); this.u8 = new Uint8Array(nb);
+      const old = this.pooled ? this.u8 : null, nb = Mesh.take(this.cap * 2) || new ArrayBuffer(this.cap * 2 * 32), u8 = new Uint8Array(nb);
+      u8.set(this.u8); if (old) Mesh.give(this.buf);
+      this.buf = nb; this.cap = nb.byteLength / 32; this.f32 = new Float32Array(nb); this.u8 = u8;
     }
+    /* Sahne parçası kurulurken 1-2 MB'lık geçici köşe belleği açılıyordu; atla giderken saniyede birkaç parça, sık çöp toplama
+       demek. Kurulumu biten parçanın belleği sıradakine geçer (en çok üç tane saklanır). Yalnız pooled ağlar: ekran kartına
+       verildikten sonra kimse okumaz */
+    static take(cap) { const P = Mesh.pool; let k = -1; for (let i = 0; i < P.length; i++) if (P[i].byteLength >= cap * 32 && (k < 0 || P[i].byteLength < P[k].byteLength)) k = i; return k < 0 ? null : P.splice(k, 1)[0]; }
+    static give(buf) { const P = Mesh.pool; if (buf.byteLength > 4 << 20) return; P.push(buf); if (P.length > 3) { let k = 0; for (let i = 1; i < P.length; i++) if (P[i].byteLength < P[k].byteLength) k = i; P.splice(k, 1); } }
+    static scene(cap) { const m = new Mesh(1), b = Mesh.take(cap) || new ArrayBuffer(cap * 32); m.pooled = true; m.buf = b; m.cap = b.byteLength / 32; m.f32 = new Float32Array(b); m.u8 = new Uint8Array(b); return m; }
+    done() { if (this.pooled && this.buf) { Mesh.give(this.buf); this.pooled = false; this.buf = this.f32 = this.u8 = null; this.cap = 0; } }
     set(o) { Object.assign(this.st, o); return this; }
     push(m) { this.stack.push(this.M); this.M = M4.mul(this.M, m); return this; }
     pop() { this.M = this.stack.pop(); return this; }
@@ -330,6 +337,7 @@ const D3 = window.D3 = window.D3 || {};
     }
     bytes() { return new Uint8Array(this.buf, 0, this.count * 32); }
   }
+  Mesh.pool = [];
   /* çizgi ağı: teller (tek piksel) */
   class LineMesh extends Mesh {
     line(a, b, col) { this.vw(a, [0, 1, 0], col); this.vw(b, [0, 1, 0], col); }
@@ -1588,7 +1596,7 @@ void main(){
   function indexMesh(mesh) {
     if (mesh.count < 96) return null;
     if (indices.length < mesh.count) {
-      indices = new Uint32Array(Math.max(mesh.count, 16384));
+      indices = new Uint32Array(Math.max(32768, 1 << (32 - Math.clz32(mesh.count - 1))));   // ikinin kuvveti: biraz büyük her parçada yeniden ayrılmasın
       vertices = new Uint32Array(indices.length * 8);
       short = new Uint16Array(indices.length);
     }

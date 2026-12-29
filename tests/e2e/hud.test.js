@@ -90,5 +90,14 @@ module.exports = {
       if (r.n > 1) t.ok(r.w2.x !== r.w1.x || r.w2.y !== r.w1.y, 'ikinci seçim sıradakine geçer', r);
       t.eq(r.none, null, 'bilinen yer yoksa işaret konmaz');
     });
+
+    await t.step('radarın zemini saklanır: dururken çizilmez; yol alınca, sis açılınca ve harita parçası gelince yenilenir', async () => {
+      const r = await p.evaluate(() => {
+        const g = UI.radarGround; let n = 0; UI.radarGround = function (...a) { n++; return g.apply(this, a); }; const P = G.player, x0 = P.x, y0 = P.y, st = G.state; const draw = (k = 6) => { n = 0; for (let i = 0; i < k; i++) UI.drawRadar(); return n; }, L = () => UI._rLay;
+        G.world._mapQ = null; UI._rLay = null; const o = { ilk: draw(1) }; o.dur = draw(20); L().t -= 2000; o.ayni = draw(); L().t -= 2000; G.fogVer++; o.sis = draw(); L().t -= 2000; G.world._mapVer++; o.parca = draw();
+        P.x += 45 * TS; o.yol = draw(); o.yer = Math.abs(L().x - P.x / TS) < 3; P.x = x0; P.y = y0; UI.radarGround = g; G.state = st; draw(); return o;
+      });
+      t.eq(r, { ilk: 1, dur: 0, ayni: 0, sis: 1, parca: 1, yol: 1, yer: true });
+    });
   },
 };

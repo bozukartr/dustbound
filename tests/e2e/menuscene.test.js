@@ -131,6 +131,15 @@ module.exports = {
       t.eq(bad, []); await p.setViewportSize({ width: 1280, height: 720 });
     });
 
+    await t.step('kişinin çizim bölgesi hiçbir saatte kırpmaz; tabela aynı boyda yeniden çizilmez', async () => {
+      await life({ face: FACE }); await drawn(3); const r = await p.evaluate(() => {
+        const S = UI.scene, L = S.live, k = L.rect, out = []; const px = () => { const c = S.snap(); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data; }, h0 = S.hour, lt = S.lt, up = S.update; S.update = () => {};
+        for (const h of [6, 12, 18.6, 23]) { S.hour = h; const a = px(), box = L.box.slice(); L.rect = (p, s, w) => [0, 0, w, w]; const b = px(); L.rect = k; let n = 0, f = 0; for (let i = 0; i < a.length; i += 4) { if (b[i + 3]) f++; if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2] || a[i + 3] !== b[i + 3]) n++; } out.push([h, n, f > 1000, box[2] * box[3] < 0.9 * L.w * L.w]); }
+        S.hour = h0; S.lt = lt; S.update = up; const B = () => [...document.querySelectorAll('#mm-sign .mm-bd')], b0 = B(); let made = 0; const pl = InkArt.plank; InkArt.plank = function (...q) { made++; return pl.apply(this, q); }; UI.showMainMenu(); S.boards(); InkArt.plank = pl; const b1 = B(); return { out, made, n: b1.length, same: b1.every(c => b0.includes(c)) };
+      });
+      t.eq(r.out.filter(q => q[1] || !q[2] || !q[3]), [], 'bölge'); t.eq([r.made, r.same, r.n > 5], [0, true, true], 'tabela saklanır');
+    });
+
     await t.step('oyuna girince durur ve çizimler bellekten iner; dönünce yeniden çizer', async () => {
       await life(null); await drawn(); await p.evaluate(() => { document.querySelector('.mm-item[data-id="new"]').click(); }); await p.waitForFunction(() => document.getElementById('mainmenu').classList.contains('hidden')); const t0 = await p.evaluate(() => UI.scene.time); await t.sleep(250); t.eq(await p.evaluate(() => UI.scene.time), t0, 'menü kapalıyken durur');
       t.eq(await p.evaluate(() => { UI.scene.close(); return [UI.scene.shots, !!UI.scene.live, !!document.querySelector('#mm-who')]; }), [0, false, false], 'bellek'); await p.evaluate(() => { UI.closeAll(); UI.showMainMenu(); }); await drawn(); t.ok((await who()).fill > 0.14, 'yeniden çizildi');

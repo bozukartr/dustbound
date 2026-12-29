@@ -163,7 +163,7 @@ function traceSummary(file) {
   await p.evaluate(() => { UI.closeAll(); UI.el.help.classList.add('hidden'); });
   console.log('durum', JSON.stringify(await p.evaluate(() => ({ cizim: ['Melez', 'Klasik', '3B'][G.settings.gfx], d3: typeof D3 !== 'undefined' && !!D3.on3D && D3.on3D(), varlik: G.ents.length }))));
   if (opt('set', null)) await p.evaluate((kv) => { for (const x of kv.split(',')) { const [k, v] = x.split('='); G.settings[k] = isNaN(+v) ? v : +v; } G.saveSettings(); G.resize(); }, opt('set'));
-  if (MOB) { await p.evaluate(() => { Input.device = 'touch'; Touch.live = true; }); await sleep(300); }   // parmakla oynanan düzen: radar, HUD ve düğmeler telefondaki gibi
+  if (MOB) { await p.evaluate(() => { Input.device = 'touch'; Touch.live = true; Object.defineProperty(Input, 'device', { get: () => 'touch', set() {} }); }); await sleep(300); }   // parmakla oynanan düzen: radar, HUD ve düğmeler telefondaki gibi; ölçümün bastığı tuşlar düzeni klavyeye çevirmez
   if (MOB) console.log('telefon', JSON.stringify(await p.evaluate(() => ({ seviye: G.settings.gfxPreset, hyRes: G.settings.hyRes, golge: G.settings.shadows, tuval: [G.canvas.width, G.canvas.height] }))));
   if (opt('cpu', null)) { const c = await ctx.newCDPSession(p); await c.send('Emulation.setCPUThrottlingRate', { rate: +opt('cpu') }); console.log('işlemci', opt('cpu') + ' kat yavaş'); }
   }

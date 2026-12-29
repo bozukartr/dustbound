@@ -809,23 +809,26 @@ const Phys = (() => {
     /* çizim ağı: iki yüzlü bez, açık renk kenar şeridi */
     build() {
       const V = this.V, K = V.k || (V.k = V.c.map(D3.C)), col = K[0], edge = K[1], two = K[2] || col, pt = V.p, mid = (this.nu - 1) / 2;
-      const m = this.mesh, { p, nu, nv } = this, P = (i) => [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]];
+      const m = this.mesh, { p, nu, nv } = this;
+      // köşeler, normaller ve desenin renkleri bir kez ayrılır, her karede yerinde yazılır (kişi başına karede 800 küçük dizi çöp oluyordu)
+      const XP = this.XP || (this.XP = Array.from({ length: nu * nv }, () => [0, 0, 0])), P = (i) => XP[i]; for (let i = 0; i < nu * nv; i++) { const o = XP[i], k = i * 3; o[0] = p[k]; o[1] = p[k + 1]; o[2] = p[k + 2]; }
       m.count = 0; m.bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; m.boneMask = 0;
       m.set({ mat: D3.MAT.CLOTH, bone: 0, wind: 0, flags: D3.F.TWOSIDED | D3.F.NOOUTLINE * 0, param: 0 });
-      const N = this.N || (this.N = []);
+      const N = this.N || (this.N = Array.from({ length: nu * nv }, () => [0, 0, 0]));
       for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
         const a = P(j * nu + Math.max(0, i - 1)), b = P(j * nu + Math.min(nu - 1, i + 1)), c = P(Math.max(0, j - 1) * nu + i), d = P(Math.min(nv - 1, j + 1) * nu + i);
-        let n = V3.cross(V3.sub(d, c), V3.sub(b, a)); const l = V3.len(n) || 1; n = [n[0] / l, n[1] / l, n[2] / l];
-        const o = P(j * nu + i); if (n[0] * o[0] + n[2] * o[2] < 0) n = [-n[0], -n[1], -n[2]];
-        N[j * nu + i] = n;
+        const ux = d[0] - c[0], uy = d[1] - c[1], uz = d[2] - c[2], vx = b[0] - a[0], vy = b[1] - a[1], vz = b[2] - a[2], n = N[j * nu + i], o = P(j * nu + i);
+        let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
+        if (x * o[0] + z * o[2] < 0) { x = -x; y = -y; z = -z; } n[0] = x; n[1] = y; n[2] = z;
       }
       // bezin deseni: karo başına bir renk (js/wardrobe.js MASKV)
       const tone = (i, j) => { const h = Math.abs(i + 0.5 - mid); switch (pt) {
         case 1: return (i + j) % 2 && j > 0 ? two : col; case 2: return (i + j * 2) % 3 === 1 && j > 0 ? D3.mixc(col, two, 0.8) : col; case 3: return D3.mixc(col, two, 0.38 * ((i % 3 === 1) + (j % 2)));
         case 4: return j % 2 ? two : col; case 5: return (j === 2 && h < 3) || (j === 4 && h < 2) ? two : j === 3 && h < 3 ? (i % 2 ? two : col) : col; case 6: return j % 3 === 2 ? two : col;
         case 7: return j === 0 || (i + j) % 4 === 0 ? D3.mixc(col, two, 0.55) : col; case 8: return j === 2 && Math.abs(i - 6) < 3 ? two : (i + j) % 5 === 0 ? D3.shade(col, -0.18) : col; case 9: return (i * 3 + j * 5) % 7 === 0 ? two : (i + j) % 2 ? D3.shade(col, -0.09) : col; default: return col; } };
+      const TN = this.TN || (this.TN = []);
       for (let j = 0; j + 1 < nv; j++) for (let i = 0; i + 1 < nu; i++) {
-        const a = j * nu + i, b = a + 1, c = a + nu + 1, d = a + nu, C1 = !this.sack && (j === nv - 2 || i === 0 || i === nu - 2) ? edge : tone(i, j);
+        const a = j * nu + i, b = a + 1, c = a + nu + 1, d = a + nu, C1 = TN[a] || (TN[a] = !this.sack && (j === nv - 2 || i === 0 || i === nu - 2) ? edge : tone(i, j));
         m.tri(P(a), P(b), P(c), N[a], N[b], N[c], C1); m.tri(P(a), P(c), P(d), N[a], N[c], N[d], C1);
       }
       if (this.sack) {   // çuvalın tepesi

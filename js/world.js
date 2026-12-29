@@ -3002,7 +3002,7 @@ class World {
      arda konan resimleri karıştırıp son bölgeyi hepsinin yerine basıyordu (uzaklaşınca Harlow'un yerinde komşu arazi görünüyordu) */
   buildMapImage(async) { for (const s of this.mapSteps(async)) void s; }
   *mapSteps(async) {
-    this._mapD = null;   // yakın parçalar yeni duruma (mevsim, yeni yapı) göre yeniden çizilir
+    this._mapD = null; this._mapVer = (this._mapVer || 0) + 1;   // yakın parçalar yeni duruma (mevsim, yeni yapı) göre yeniden çizilir
     if (!async) {
       const job = this.mapRegion(0, 0, WW, WH, 1); let r; do r = job.next(); while (!r.done);
       const c = makeCanvas(WW, WH); c.getContext('2d').putImageData(r.value, 0, 0); this.mapCanvas = c; this.mapK = 1; this._mapQ = null; return;
@@ -3031,7 +3031,7 @@ class World {
     x.getImageData(0, 0, 1, 1);   // taslak hemen çizilsin: Safari bekleyen çizimi sonra gelen bölgelerin üstüne basmasın
   }
   /* Çizilmiş bölgeyi genel resme koyar; (tx, ty): bölgenin köşesi, karo. Resim genel resmin ölçeğindedir (mapJob) */
-  mapPut(img, tx, ty) { this.mapCanvas.getContext('2d').putImageData(img, tx * this.mapK, ty * this.mapK); }
+  mapPut(img, tx, ty) { this._mapVer = (this._mapVer || 0) + 1; this.mapCanvas.getContext('2d').putImageData(img, tx * this.mapK, ty * this.mapK); }
   /* Genel resmin bir bölgesinin üreteci, genel resmin ölçeğinde */
   mapJob(x, y, w, h) { return this.mapK === 1 ? this.mapRegion(x, y, w, h, 1) : this.mapHalf(x, y, w, h); }
   /* iPhone, sayfa uzun süre arka planda kalınca tuvalleri silebilir: genel resim boşaldıysa baştan kurulur (harita açılırken ve
@@ -3242,7 +3242,7 @@ class World {
       const c = makeCanvas(r.value.width, r.value.height);
       c.getContext('2d').putImageData(r.value, 0, 0);
       c.used = performance.now();
-      D.tiles.set(k, c); any = true;
+      D.tiles.set(k, c); any = true; this._mapVer = (this._mapVer || 0) + 1;   // radarın katmanı yenilenir (js/ui.js)
       for (;;) { let mb = 0, old = -1, ot = Infinity; for (const [q, v] of D.tiles) { mb += q < 4096 ? 1 : 0.25; if (v.used < ot) { ot = v.used; old = q; } } if (mb <= 40) break; D.tiles.delete(old); }
       if (performance.now() - t0 >= budget) break;
     }
