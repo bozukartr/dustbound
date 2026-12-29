@@ -17,7 +17,7 @@ const ok = (v, m, d) => { console.log((v ? 'GEÇTİ  ' : 'KALDI  ') + m + (d ===
   const r = await w.evaluate(async () => {
     window.__testNoStory = true; const o = {}, t0 = performance.now();
     await G.newGame({ name: 'Deneme', look: randomLook('m'), pace: 'normal', difficulty: 'normal', bg: 'farm', slot: 3, story: false }); if (G.state !== 'play') G.startPlay(); UI.closeAll(); o.giris = Math.round(performance.now() - t0);
-    const T = G.world.towns[0]; G.godMode = true; G.clock = 11 * 60; G.player.x = T.cx; G.player.y = T.cy + 40; await new Promise(r => setTimeout(r, 6000));
+    const T = G.world.towns[0]; G.godMode = true; G.clock = 11 * 60; G.player.x = T.cx; G.player.y = T.cy + 40; await new Promise(r => setTimeout(r, 6000)); UI.closeAll(); await new Promise(r => setTimeout(r, 7000));
     const B = []; let l = 0; const t1 = performance.now(); await new Promise(done => { const f = (n) => { if (l) B.push(n - l); l = n; if (B.length < 5 || (B.length < 240 && performance.now() - t1 < 12000)) requestAnimationFrame(f); else done(); }; requestAnimationFrame(f); }); B.sort((p, q) => p - q);
     o.durum = G.state; o.b3 = !!(D3.renderer && !D3.state.lost); o.cizim = D3.renderer.stats.draws; o.kare = +B[B.length >> 1].toFixed(1); return o;
   });

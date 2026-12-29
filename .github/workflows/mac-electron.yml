@@ -4,7 +4,7 @@ name: Frontier's End Mac
 on:
   push:
     branches: [claude/admiring-tesla-h1fxnc]
-    paths: ['.github/workflows/mac-electron.yml', 'desktop/scripts/mac-check.js']
+    paths: ['.github/workflows/mac-electron.yml', 'desktop/scripts/mac-check.js', 'desktop/build/mac/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -85,8 +85,9 @@ jobs:
           sw_vers; spctl --status || true
           xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" "$APP"
           spctl -a -t exec -vv "$APP" || true
-          (open "$APP" || true) & sleep 12
-          screencapture -x ekran/gatekeeper.png || true
+          (open "$APP" || true) & sleep 25
+          screencapture -x ekran/gatekeeper-25.png || true
+          sleep 50; screencapture -x ekran/gatekeeper-75.png || true
           pgrep -fl "Frontier's End" | head -3 || true
           pkill -f "Frontier's End" || true
           xattr -dr com.apple.quarantine "$APP"
