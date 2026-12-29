@@ -114,6 +114,16 @@ function gpuInfo() {
 }
 
 /* ---------------- Pencere ---------------- */
+/* macOS'ta Cmd+Q, Cmd+H, kopyala ve yapıştır menü çubuğundan çalışır: menü boş olursa oyun klavyeyle kapatılamaz, kayıt kodu
+   yapıştırılamaz. Cmd+W ve Cmd+R yok: W ile yürürken Cmd'ye basılırsa oyun kapanmasın, sayfa yenilenmesin */
+function macMenu() {
+  const tr = /^tr/i.test(app.getLocale()), L = (a, b) => (tr ? a : b), I = (role, a, b, o) => Object.assign({ role, label: L(a, b) }, o), sep = { type: 'separator' };
+  return Menu.buildFromTemplate([
+    { label: PKG.productName, submenu: [I('about', "Frontier's End Hakkında", "About Frontier's End"), sep, I('hide', "Frontier's End'i Gizle", "Hide Frontier's End"), I('hideOthers', 'Diğerlerini Gizle', 'Hide Others'), I('unhide', 'Tümünü Göster', 'Show All'), sep, I('quit', "Frontier's End'den Çık", "Quit Frontier's End")] },
+    { label: L('Düzen', 'Edit'), submenu: [I('undo', 'Geri Al', 'Undo'), I('redo', 'Yinele', 'Redo'), sep, I('cut', 'Kes', 'Cut'), I('copy', 'Kopyala', 'Copy'), I('paste', 'Yapıştır', 'Paste'), I('selectAll', 'Tümünü Seç', 'Select All')] },
+    { label: L('Pencere', 'Window'), submenu: [I('minimize', 'Simge Durumuna Küçült', 'Minimize'), I('togglefullscreen', 'Tam Ekran', 'Full Screen')] },
+  ]);
+}
 let win = null, allowClose = false;
 function createWindow() {
   win = new BrowserWindow({
@@ -135,7 +145,7 @@ function createWindow() {
       additionalArguments: ['--fe-gpu=' + GPU_PLAN.pref],   // bu açılışta uygulanan ekran kartı tercihi (preload.js)
     },
   });
-  Menu.setApplicationMenu(null);
+  Menu.setApplicationMenu(process.platform === 'darwin' ? macMenu() : null);
   win.once('ready-to-show', () => { win.show(); gpuInfo(); });
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   // dış bağlantılar sistem tarayıcısında açılsın, oyun sayfası başka yere gitmesin

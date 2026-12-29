@@ -14,7 +14,7 @@
     "dev": "npm run prepare-app && electron . --dev",
     "dist:win": "npm run prepare-app && electron-builder --win --x64",
     "dist:linux": "npm run prepare-app && electron-builder --linux --x64",
-    "dist:mac": "npm run prepare-app && electron-builder --mac --universal",
+    "dist:mac": "npm run prepare-app && electron-builder --mac dmg --universal",
     "achievements": "node scripts/achievements.js",
     "steam-assets": "node scripts/steam-assets.js"
   },
@@ -34,6 +34,17 @@
     "asarUnpack": ["node_modules/steamworks.js/**/*"],
     "win": { "target": "dir", "icon": "build/icon.png", "files": ["build/icon.png", "!node_modules/steamworks.js/dist/{linux64,osx}/**", "!node_modules/steamworks.js/dist/win64/*.lib"] },
     "linux": { "target": "dir", "icon": "build/icon.png", "category": "Game", "files": ["build/icon.png", "!node_modules/steamworks.js/dist/{win64,osx}/**"] },
-    "mac": { "target": "dir", "icon": "build/icon.png", "category": "public.app-category.role-playing-games", "files": ["build/icon.png", "!node_modules/steamworks.js/dist/{win64,linux64}/**"] }
+    "mac": { "target": "dir", "icon": "build/icon.png", "category": "public.app-category.role-playing-games", "identity": "-", "hardenedRuntime": false, "x64ArchFiles": "**/steamworks.js/dist/osx/**", "files": ["build/icon.png", "!node_modules/steamworks.js/dist/{win64,linux64}/**"] },
+    "dmg": {
+      "title": "Frontier's End",
+      "artifactName": "Frontiers-End-${version}-mac.dmg",
+      "window": { "width": 560, "height": 420 },
+      "iconSize": 96,
+      "contents": [
+        { "x": 150, "y": 140, "type": "file" },
+        { "x": 410, "y": 140, "type": "link", "path": "/Applications" },
+        { "x": 280, "y": 300, "type": "file", "path": "build/mac/Once Oku - Read Me.txt" }
+      ]
+    }
   }
 }

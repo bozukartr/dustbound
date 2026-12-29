@@ -1,0 +1,26 @@
+FRONTIER'S END (macOS)
+
+TÜRKÇE
+1. Frontier's End simgesini Applications (Uygulamalar) klasörüne sürükle.
+2. Uygulamalar'dan aç. Mac, geliştiriciyi tanımadığını söyler: "Bitti" de.
+   (Çöp Sepeti'ne taşıma.)
+3. Sistem Ayarları > Gizlilik ve Güvenlik'e gir, en aşağıda
+   "Frontier's End" yazan satırda "Yine de Aç" düğmesine bas.
+Bunu yalnız ilk açılışta yaparsın.
+
+"Yine de Aç" çıkmazsa Terminal'e şunu yapıştır:
+xattr -dr com.apple.quarantine "/Applications/Frontier's End.app"
+
+Çıkış: Cmd+Q. Tam ekran: Ctrl+Cmd+F ya da oyunun Ayarlar'ı.
+
+
+ENGLISH
+1. Drag Frontier's End onto the Applications folder.
+2. Open it from Applications. macOS says it cannot verify the developer:
+   press "Done" (do not move it to the Trash).
+3. Go to System Settings > Privacy & Security, scroll down to
+   "Frontier's End" and press "Open Anyway".
+You only do this once.
+
+If "Open Anyway" does not show up, paste this into Terminal:
+xattr -dr com.apple.quarantine "/Applications/Frontier's End.app"

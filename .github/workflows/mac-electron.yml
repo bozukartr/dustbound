@@ -1,0 +1,107 @@
+# Mac sürümü: Intel ve Apple Silicon için tek .dmg. Apple geliştirici imzası yok; geçici (ad-hoc) imzalıdır, ilk açılışta
+# Sistem Ayarları > Gizlilik ve Güvenlik > "Yine de Aç" gerekir (desktop/README.md). Paket iki tür Mac'te açılıp denenir
+name: Frontier's End Mac
+on:
+  push:
+    branches: [claude/admiring-tesla-h1fxnc]
+    paths: ['.github/workflows/mac-electron.yml', 'desktop/scripts/mac-check.js']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paket:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Kitaplıklar
+        working-directory: desktop
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        run: npm ci
+      - name: Paketle
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run dist:mac
+      - name: Denetle
+        working-directory: desktop
+        run: |
+          set -e
+          git rev-parse HEAD
+          APP="dist/mac-universal/Frontier's End.app"
+          lipo -archs "$APP/Contents/MacOS/Frontier's End" | tee /dev/stderr | grep -q "x86_64 arm64"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dv "$APP" 2>&1 | grep -E "Signature|Identifier|Format"
+          plutil -p "$APP/Contents/Info.plist" | grep -E "LSMinimumSystemVersion|CFBundleShortVersionString|CFBundleIdentifier"
+          ls -la dist/*.dmg; shasum -a 256 dist/*.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Frontiers-End-Mac
+          path: desktop/dist/*.dmg
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
+  dene:
+    needs: paket
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, ad: apple }
+          - { os: macos-15-intel, ad: intel }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: desktop/scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Frontiers-End-Mac
+      - name: Kur
+        run: |
+          set -e
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/fe Frontiers-End-*.dmg
+          ls -la /tmp/fe
+          cp -R "/tmp/fe/Frontier's End.app" /Applications/
+          hdiutil detach /tmp/fe
+      - name: İnternetten inmiş gibi aç (Gatekeeper)
+        continue-on-error: true
+        run: |
+          mkdir -p ekran
+          APP="/Applications/Frontier's End.app"
+          sw_vers; spctl --status || true
+          xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" "$APP"
+          spctl -a -t exec -vv "$APP" || true
+          (open "$APP" || true) & sleep 12
+          screencapture -x ekran/gatekeeper.png || true
+          pgrep -fl "Frontier's End" | head -3 || true
+          pkill -f "Frontier's End" || true
+          xattr -dr com.apple.quarantine "$APP"
+          open "$APP"; sleep 15
+          pgrep -f "Frontier's End.app/Contents/MacOS" > /dev/null && echo "KARANTİNASIZ AÇILDI"
+          screencapture -x ekran/masaustu.png || true
+          osascript -e "tell application \"Frontier's End\" to quit" || true; sleep 4
+          pkill -f "Frontier's End" || true
+      - name: Oyunu dene
+        run: |
+          npm install --no-save --prefix /tmp/pw playwright-core@1.56.0
+          PW=/tmp/pw/node_modules/playwright-core node desktop/scripts/mac-check.js "/Applications/Frontier's End.app" ekran
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ekran-${{ matrix.ad }}
+          path: ekran
+          retention-days: 7

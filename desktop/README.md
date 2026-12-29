@@ -11,11 +11,25 @@ npm start              # oyunu masaüstü penceresinde aç (Steam açıksa Steam
 npm run dev            # geliştirici modu: F12 geliştirici araçları
 npm run dist:win       # Windows paketi → dist/win-unpacked/
 npm run dist:linux     # Linux / Steam Deck paketi → dist/linux-unpacked/
+npm run dist:mac       # Mac paketi (yalnız Mac'te) → dist/Frontiers-End-<sürüm>-mac.dmg
 npm run achievements   # steam/achievements.csv ve .md listesini yeniden üret
 npm run steam-assets   # başarım simgeleri + Steam istemci/topluluk simgeleri (build/icon.png'den)
 ```
 
 `npm start` ve `dist:*` önce `scripts/prepare.js` ile oyun dosyalarını `desktop/app/` içine kopyalar. Bu klasör ve `dist/` git'e girmez. Her paket yalnızca kendi platformunun Steam kütüphanesini taşır (Windows'ta `steam_api64.dll`, Linux'ta `libsteam_api.so`).
+
+## Mac sürümü
+
+Tek `.dmg`, hem Intel hem Apple Silicon (M1 ve sonrası) için. Mac'in yoksa GitHub paketler: **Actions → Frontier's End Mac** (`.github/workflows/mac-electron.yml`). Akış paketi üretir, sonra iki tür Mac'te kurup açar: ana menü, yeni oyun, 3B kasaba, kaydet ve yükle, çıkış (`scripts/mac-check.js`). Dosya akışın **Artifacts** bölümünden iner.
+
+Paketin ücretli Apple geliştirici imzası yoktur, geçici (ad-hoc) imzalıdır (`mac.identity: "-"`). Apple Silicon hiç imzasız uygulamayı açmaz ve "bozuk" der; geçici imza bunu önler. Mac yine de ilk açılışta geliştiriciyi doğrulayamadığını söyler:
+
+1. Uygulamayı Applications'a sürükle, aç, uyarıda **Bitti** de.
+2. **Sistem Ayarları → Gizlilik ve Güvenlik** → en altta **Yine de Aç**.
+
+Düğme çıkmazsa Terminal'de `xattr -dr com.apple.quarantine "/Applications/Frontier's End.app"`. Aynı yönerge paketin içindedir (`build/mac/`). Uyarının hiç çıkmaması için Apple Developer üyeliği (yıllık ücretli) ve notarization gerekir.
+
+macOS'ta menü çubuğu vardır (`macMenu`, `main.js`): Cmd+Q, Cmd+H, kopyala ve yapıştır oradan çalışır. Oyunun tuşlarıyla karışmasın diye Cmd+W ve Cmd+R yoktur.
 
 ## Steam AppID
 
@@ -65,5 +79,5 @@ Oyun sayfası `contextIsolation` ve `sandbox` açıkken çalışır; Node erişi
 
 ## Bilinen eksikler
 
-- macOS paketi imzasız. Mac için Apple Developer imzası ve notarization gerekir.
+- macOS paketinde Apple Developer imzası ve notarization yok (yukarıda **Mac sürümü**).
 - Mağaza ekran görüntüleri `steam/screenshots/en/` altında (yeniden çekmek için `node tools/steam-shots.js`). Kapsül resimleri ve fragman henüz yok.
