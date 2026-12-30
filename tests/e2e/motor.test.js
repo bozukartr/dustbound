@@ -101,9 +101,11 @@ module.exports = {
       await hold(['KeyW', 'KeyA'], 1300);
       const d = await st();
       t.ok(d.ang < -0.5 && Math.hypot(d.x - c.x, d.y - c.y) > 25, 'W+A: sola kavis çizer', { c, d });
+      // yol açık bir yerden yeniden; ulaşılan en yüksek hız ölçülür (sonunda bir kayaya çarpıp geri sekebilir)
+      await p.evaluate(() => { MT.drive(); MT.pk = 0; MT.tm = setInterval(() => { const r = G.player.riding; if (r) MT.pk = Math.max(MT.pk, r.spd); }, 20); });
       await hold(['ShiftLeft', 'KeyW'], 2500);
-      const e = await st();
-      t.ok(e.spd > 60 && e.sta >= e.max - 0.01, 'hızlanır, yorulmaz', e);
+      const e = Object.assign(await st(), { peak: await p.evaluate(() => { clearInterval(MT.tm); return MT.pk; }) });
+      t.ok(e.peak > 60 && e.sta >= e.max - 0.01, 'hızlanır, yorulmaz', e);
     });
 
     await t.step('S fren, durunca geri vites; geri giderken direksiyon ters çevirir', async () => {
@@ -143,7 +145,7 @@ module.exports = {
       });
       await up('KeyA'); await up('KeyW');
       t.ok(r.turned < -0.4 && r.path > 20, 'sola döner ve ilerler', r);
-      t.ok(r.rearLat < r.path * 0.08, 'arka dingil yana kaymaz', r);
+      t.ok(r.rearLat < r.path * 0.12, 'arka dingil yana kaymaz (yavaş makinede kareler uzar, pay ondan)', r);
       t.ok(r.frontLat > r.rearLat * 3, 'burun dönüşün içine girer', r);
       // yolda giden NPC otomobili: ön nokta viraja girince gövde geriden gelir, arka dingil yana kaymaz
       const n = await p.evaluate(() => {

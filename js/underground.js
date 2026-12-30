@@ -5,9 +5,9 @@ const Underground = (() => {
   // Local furniture positions in the three mountain shelters. The last pair is
   // the unobstructed end of the scrape marks. Never displace an editor discovery.
   const cabins = [
-    [684,622,3,3,3,2,O.SACKS,O.CABINET,'Dar dolap','Karaçam · Kaçak matbaa'],
-    [1264,449,1,2,1,3,O.SACKS,O.DRESSER,'Şifonyer','Çifte Yankı · Posta mahzeni'],
-    [846,2080,4,1,4,2,O.CHAIR,O.BOOKCASE,'Kitaplık','Kızıl Boğaz · Erzak odası']
+    [684,622,3,3,3,2,O.SACKS,O.CABINET,()=>Tr('Dar dolap'),()=>Tr('Karaçam · Kaçak matbaa')],
+    [1264,449,1,2,1,3,O.SACKS,O.DRESSER,()=>Tr('Şifonyer'),()=>Tr('Çifte Yankı · Posta mahzeni')],
+    [846,2080,4,1,4,2,O.CHAIR,O.BOOKCASE,()=>Tr('Kitaplık'),()=>Tr('Kızıl Boğaz · Erzak odası')]
   ];
   const at = (b,x,y) => (b.y+y)*WW+b.x+x;
   const point = (b,x,y) => [(b.x+x)*TS+8,(b.y+y)*TS+8];
@@ -19,7 +19,7 @@ const Underground = (() => {
       if(k<0) continue;
       const [,,x,y,u,v,old,obj,label,name]=cabins[k], a=at(b,x,y), z=at(b,u,v);
       if(w.obj[a]!==old || w.obj[z] || w.bid[z]!==b.id || w._authored?.cells.has(a) || w._authored?.cells.has(z)) continue;
-      b.secret={k,x,y,u,v,a,z,obj,label,name};
+      b.secret={k,x,y,u,v,a,z,obj,get label(){return label();},get name(){return name();}};
       arrange(g,b,!!g.depths['slide'+b.id]);
     }
   }

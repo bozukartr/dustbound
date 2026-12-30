@@ -15,44 +15,12 @@
 </head>
 <body>
 <h1>Frontier's End — Steam görselleri</h1>
-<p>Steam simgeleri <code>build/icon.png</code> çiziminden küçültülür; başarım simgeleri (kazanılmış + kilitli) oyunun kendi glif setinden üretilir.
-Hepsini dosyalara yazmak için: <code>cd desktop &amp;&amp; npm run steam-assets</code>.
-Steamworks başarım simgeleri 64×64 JPG ister; simge boyutu aşağıdan değiştirilebilir.</p>
-<button id="dl">Hepsini indir</button> <label>Başarım boyutu <input id="sz" type="number" value="64" min="32" max="512" step="32"></label>
+<p>Steam simgeleri <code>build/icon.png</code> çiziminden küçültülür. Dosyalara yazmak için: <code>cd desktop &amp;&amp; npm run steam-assets</code>.
+Başarım simgeleri burada değil, <code>tools/icons2d/basarim.py</code> ile çizilir.</p>
+<button id="dl">Hepsini indir</button>
 <div class="grid" id="grid"></div>
-<script src="../../js/util.js"></script>
-<script src="../../js/icons.js"></script>
-<script src="../../js/data.js"></script>
 <script>
 'use strict';
-/* Başarım → glif */
-const ACH_GLYPH = {
-  begin: 'star', story: 'scroll', tale_book: 'quill', tale_stone: 'church', tale_five: 'scroll', tale_last: 'fire', hunt1: 'paw', hunt25: 'fox', hunt100: 'trophy', bear: 'paw', legend1: 'paw', legend6: 'trophy', legendfish: 'fish', tailor: 'scissors', explore5: 'map', explore20: 'waypoint', towns: 'train',
-  rider: 'horseshoe', walker: 'feet', eater: 'meat', herbs: 'wheat', fisher: 'anchor', longshot: 'eye', gunslinger: 'gun', rich: 'bag',
-  tycoon: 'bank', boss: 'store', counter: 'cash', patron: 'talk', supplier: 'crate', fivestar: 'star', magnate: 'refinery', worker: 'pick', samaritan: 'heart', outlaw: 'mask', saint: 'church', devil: 'skull', home: 'house', married: 'heartp',
-  parent: 'candle', gambler: 'cards', arm: 'fist', desert: 'sun', cold: 'snow', gold: 'coin', collector: 'chest', tamer: 'horse',
-  camper: 'fire', treasure: 'map', train: 'train', deadeye: 'deadeye', age30: 'hourglass', age50: 'hourglass', age65: 'hourglass', age80: 'trophy',
-};
-const svgImg = (name, col) => new Promise(res => {
-  const src = Icons.glyph(name, col).replace(/<span[^>]*>|<\/span>/g, '');
-  const svg = src.includes('xmlns') ? src : src.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
-  const im = new Image(); im.onload = () => res(im); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-});
-/* Rozet: koyu deri zemin, pirinç çerçeve, ortada glif. Kilitli: gri tonlu ve soluk. */
-async function badge(size, glyph, locked) {
-  const c = document.createElement('canvas'); c.width = c.height = size;
-  const g = c.getContext('2d'), r = size / 2;
-  const bg = g.createRadialGradient(r, r * 0.8, size * 0.1, r, r, r);
-  bg.addColorStop(0, locked ? '#3a3a3a' : '#5a2a14'); bg.addColorStop(1, locked ? '#161616' : '#1e0f08');
-  g.fillStyle = bg; g.fillRect(0, 0, size, size);
-  g.lineWidth = size * 0.06; g.strokeStyle = locked ? '#6a6a6a' : '#c9a45c';
-  g.beginPath(); g.arc(r, r, r - size * 0.09, 0, Math.PI * 2); g.stroke();
-  g.lineWidth = size * 0.02; g.strokeStyle = locked ? '#444' : '#7a5a2a';
-  g.beginPath(); g.arc(r, r, r - size * 0.17, 0, Math.PI * 2); g.stroke();
-  const im = await svgImg(glyph, locked ? '#8a8a8a' : '#f0d9a0');
-  const s = size * 0.5; g.globalAlpha = locked ? 0.8 : 1; g.drawImage(im, r - s / 2, r - s / 2, s, s);
-  return c;
-}
 /* Uygulama simgesi: build/icon.png (kaynak çizim). Steam'in istediği boyutlar ondan küçültülür. */
 const srcIcon = new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = '../build/icon.png'; });
 async function appIcon(size) {
@@ -74,21 +42,13 @@ const add = (name, canvas, type = 'image/png', q) => {
 };
 async function build() {
   files.length = 0; document.getElementById('grid').innerHTML = '';
-  await document.fonts.load('40px Rye');
   // Steamworks > Store Assets / Community: topluluk simgesi 184×184 JPG; istemci simgesi .ico (scripts/steam-assets.js bu PNG'lerden paketler)
   add('community_icon.jpg', await appIcon(184), 'image/jpeg', 0.92);
   for (const z of [16, 24, 32, 48, 64, 128, 256]) add(`client_icon_${z}.png`, await appIcon(z));
-  const sz = +document.getElementById('sz').value || 64;
-  for (const A of ACHIEVEMENTS) {
-    const api = 'ACH_' + A.id.toUpperCase(), gl = ACH_GLYPH[A.id] || 'star';
-    add(api + '.jpg', await badge(sz, gl, false), 'image/jpeg', 0.92);
-    add(api + '_locked.jpg', await badge(sz, gl, true), 'image/jpeg', 0.92);
-  }
   window.__ready = true;
 }
 window.exportAll = () => files.map(f => ({ name: f.name, data: f.canvas.toDataURL(f.type, f.q) }));
 document.getElementById('dl').onclick = () => { for (const f of exportAll()) { const a = document.createElement('a'); a.href = f.data; a.download = f.name; a.click(); } };
-document.getElementById('sz').onchange = build;
 build();
 </script>
 </body>

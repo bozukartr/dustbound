@@ -56,7 +56,7 @@ module.exports = {
         const g = Object.create(G);
         const towns = G.world.towns.map(t => ({ ...t, _res:null, spawned:false,
           buildings:t.buildings.map(b => ({ ...b, staffNpc:null })) }));
-        Object.assign(g, { world: { towns }, ents:[], settlement:null, resMem:{}, clock:0, horse:null });
+        Object.assign(g, { world: { towns, climateAt: (x, y) => G.world.climateAt(x, y) }, ents:[], settlement:null, resMem:{}, clock:0, horse:null });
         const office = towns.find(t => t.buildings.some(b => b.type === 'sheriff' && !b.shut));
         const id = g.sheriffId(office), start = g.population(), term = g.serviceYears(office);
         let n = start, monotone = true;

@@ -71,6 +71,30 @@ module.exports = {
       t.ok(fs.existsSync(path.join(DESK, 'steam', 'icons', 'community_icon.jpg')), 'topluluk simgesi var');
     });
 
+    await t.step('Mac: geçici imza, tek paket iki işlemci, yönerge ve simge pakette; menü çubuğunda çıkış ve yapıştır, oyunun tuşları yok', async () => {
+      const K = JSON.parse(fs.readFileSync(path.join(DESK, 'package.json'), 'utf8')), M = K.build.mac, src = fs.readFileSync(path.join(DESK, 'main.js'), 'utf8');
+      t.ok(/--mac dmg --universal/.test(K.scripts['dist:mac']) && M.x64ArchFiles, 'evrensel dmg', K.scripts['dist:mac']);
+      t.eq([M.identity, M.hardenedRuntime], ['-', false], 'imzasız uygulamayı Apple Silicon açmaz; sıkı kip geçici imzayla Steam kütüphanesini yükletmez');
+      for (const f of [M.icon, ...K.build.dmg.contents.map(c => c.path).filter(f => f && !f.startsWith('/'))]) t.ok(fs.existsSync(path.join(DESK, f)), 'dosya var', f);
+      const fn = src.slice(src.indexOf('function macMenu()'), src.indexOf('let win = null')), roles = [...fn.matchAll(/I\('(\w+)'/g)].map(q => q[1]);
+      t.ok(['quit', 'copy', 'paste', 'hide'].every(q => roles.includes(q)) && !roles.some(q => /reload|close/.test(q)), 'menü', roles); t.ok(/darwin' \? macMenu\(\) : null/.test(src), 'yalnız Mac\'te');
+    });
+
+    await t.step('hata günlüğü ve çökme: aynı hata bir kez yazılır, dolan dosya devredilir, sayfa çökünce yeniden açılır, arka arkaya çökünce kapanır', async () => {
+      const C = require(path.join(DESK, 'crash.js')), dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'fe-log-')), f = path.join(dir, 'logs', 'error.log');
+      const L = C.logger(path.join(dir, 'logs'), 'deneme'); t.ok(!fs.existsSync(f), 'hata yokken dosya oluşmaz');
+      for (let i = 0; i < 5; i++) L.write('sayfa', 'aynı hata'); L.write('sayfa', 'başka hata'); L.flush();
+      const s = fs.readFileSync(f, 'utf8'); t.eq([(s.match(/aynı hata/g) || []).length, /×5/.test(s), /başka hata/.test(s), /deneme/.test(s)], [1, true, true, true], 'günlük');
+      fs.writeFileSync(f, 'x'.repeat(C.MAX + 1)); C.logger(path.join(dir, 'logs'), 'yeni').write('sayfa', 'z'); t.ok(fs.existsSync(path.join(dir, 'logs', 'error.old.log')) && fs.statSync(f).size < 500, 'dolan dosya devredilir');
+      const H = {}, out = { reload: 0, exit: null, box: 0 }; let kapaniyor = false;
+      C.attach({ app: { getLocale: () => 'tr', exit: c => { out.exit = c; } }, dialog: { showErrorBox: () => out.box++ }, log: L, closing: () => kapaniyor, win: { isDestroyed: () => false, webContents: { on: (k, fn) => { H[k] = fn; }, reload: () => out.reload++ } } });
+      H['render-process-gone']({}, { reason: 'clean-exit' }); t.eq(out.reload, 0, 'olağan kapanış çökme sayılmaz');
+      for (let i = 0; i < 3; i++) H['render-process-gone']({}, { reason: 'crashed', exitCode: 5 }); t.eq(out, { reload: 2, exit: 1, box: 1 }, 'iki kez yeniden açılır, üçüncüde bildirip kapanır');
+      kapaniyor = true; H['render-process-gone']({}, { reason: 'crashed' }); t.eq(out.reload, 2, 'kapanırken yeniden açılmaz');
+      const M = fs.readFileSync(path.join(DESK, 'main.js'), 'utf8'), B = JSON.parse(fs.readFileSync(path.join(DESK, 'package.json'), 'utf8')).build;
+      const need = [...M.matchAll(/require\('\.\/([\w.]+)'\)/g)].map(m => m[1]); t.eq(need.filter(q => !B.files.includes(q)), [], 'ana sürecin bütün dosyaları pakette');
+      fs.rmSync(dir, { recursive: true, force: true });
+    });
     await t.step('başarım listesi ve simgeleri oyundaki başarımlarla aynı', async () => {
       const ctx = vm.createContext({});
       vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', 'data.js'), 'utf8') + ';this.A = ACHIEVEMENTS.map(a => "ACH_" + a.id.toUpperCase());', ctx);
@@ -80,6 +104,16 @@ module.exports = {
       const miss = ctx.A.flatMap(a => [a + '.jpg', a + '_locked.jpg']).filter(f => !icons.has(f));
       t.eq(miss, [], 'her başarımın kazanılmış ve kilitli simgesi var');
       t.eq(icons.size, ctx.A.length * 2, 'fazla simge yok');
+    });
+    await t.step('her başarımın çizimi kendine özgü; oyundaki tabaka aynı sırada', async () => {
+      const page = await t.page({}); const r = await page.evaluate(async () => {
+        const pic = async (u) => { const im = new Image(); im.src = u; await im.decode(); return im; }, px = (im, x, y, w, h) => { const c = document.createElement('canvas'); c.width = c.height = 24; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#22150e'; g.fillRect(0, 0, 24, 24); g.drawImage(im, x, y, w, h, 0, 0, 24, 24); const d = g.getImageData(0, 0, 24, 24).data, o = []; let m = 0; for (let i = 0; i < d.length; i += 4) { const v = d[i] * 0.3 + d[i + 1] * 0.6 + d[i + 2] * 0.1; o.push(v); m += v / 576; } let n = 0; for (let i = 0; i < 576; i++) { o[i] -= m; n += o[i] * o[i]; } n = Math.sqrt(n) || 1; return o.map(v => v / n); };
+        const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0), D = 'desktop/steam/achievement-icons/ACH_', ims = await Promise.all(ACHIEVEMENTS.map(A => pic(D + A.id.toUpperCase() + '.jpg'))), H = ims.map(im => px(im, 0, 0, im.width, im.height)), sh = await pic('img/icons/basarim.webp');
+        const near = [], wrong = []; for (let i = 0; i < H.length; i++) { for (let j = 0; j < i; j++) { const k = dot(H[i], H[j]); if (k > 0.86) near.push([ACHIEVEMENTS[i].id, ACHIEVEMENTS[j].id, +k.toFixed(2)]); } const c = px(sh, i % ACH_ART.cols * 128, Math.floor(i / ACH_ART.cols) * 128, 128, 128); if (dot(c, H[i]) < 0.8) wrong.push([ACHIEVEMENTS[i].id, +dot(c, H[i]).toFixed(2)]); }
+        return { near, wrong, size: [...new Set(ims.map(im => im.width + 'x' + im.height))], ids: ACH_ART.ids.join() === ACHIEVEMENTS.map(A => A.id).join(), html: /background-position:.*%/.test(Icons.ach('bear')) };
+      });
+      t.eq(r, { near: [], wrong: [], size: ['256x256'], ids: true, html: true }, 'iki başarım aynı çizimi kullanmaz');
+      await page.close();
     });
 
     await t.step('ekran kartı: açılış anahtarları, Linux PRIME değişkenleri, kart listesi (desktop/gpu.js)', async () => {

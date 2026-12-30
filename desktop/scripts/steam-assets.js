@@ -2,10 +2,9 @@
 'use strict';
 /* ==========================================================
    Steam görsellerini dosyalara yazar (tools/steam-assets.html'i başsız tarayıcıda açar):
-     steam/achievement-icons/ACH_*.jpg      başarım simgeleri (kazanılmış + kilitli, 64×64)
      steam/icons/community_icon.jpg         topluluk simgesi (184×184)
      steam/icons/client_icon.ico            istemci simgesi (16–256, PNG gömülü ICO)
-   Kaynak çizim: build/icon.png. Playwright depo kökünden (npm install) ya da genel kurulumdan yüklenir.
+   Kaynak çizim: build/icon.png. Başarım simgeleri ayrı çizilir: tools/icons2d/basarim.py. Playwright depo kökünden (npm install) ya da genel kurulumdan yüklenir.
    ========================================================== */
 const fs = require('fs'), path = require('path'), http = require('http');
 const ROOT = path.join(__dirname, '..', '..'), DESK = path.join(__dirname, '..');
@@ -42,18 +41,16 @@ function ico(pngs) {
     await page.goto(`http://127.0.0.1:${srv.address().port}/desktop/tools/steam-assets.html`);
     await page.waitForFunction(() => window.__ready, null, { timeout: 60000 });
     const files = await page.evaluate(() => exportAll());
-    const ACH = path.join(DESK, 'steam', 'achievement-icons'), ICO = path.join(DESK, 'steam', 'icons');
-    fs.rmSync(ACH, { recursive: true, force: true }); fs.mkdirSync(ACH, { recursive: true }); fs.mkdirSync(ICO, { recursive: true });
+    const ICO = path.join(DESK, 'steam', 'icons');
+    fs.mkdirSync(ICO, { recursive: true });
     const bin = (f) => Buffer.from(f.data.split(',')[1], 'base64');
     const client = [];
-    let nAch = 0;
     for (const f of files) {
-      if (f.name.startsWith('ACH_')) { fs.writeFileSync(path.join(ACH, f.name), bin(f)); nAch++; }
-      else if (f.name.startsWith('client_icon_')) client.push({ size: +f.name.match(/\d+/)[0], buf: bin(f) });
+      if (f.name.startsWith('client_icon_')) client.push({ size: +f.name.match(/\d+/)[0], buf: bin(f) });
       else fs.writeFileSync(path.join(ICO, f.name), bin(f));
     }
     client.sort((a, b) => a.size - b.size);
     fs.writeFileSync(path.join(ICO, 'client_icon.ico'), ico(client));
-    console.log(`${nAch} başarım simgesi → steam/achievement-icons/; topluluk ve istemci simgeleri → steam/icons/`);
+    console.log('topluluk ve istemci simgeleri → steam/icons/');
   } finally { await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

@@ -128,7 +128,7 @@ module.exports = {
       const scan = await p.evaluate(() => { const c = G.findInteraction(IMARK.SCAN); return Array.isArray(c) && c.every(x => 'key' in x); });
       t.ok(scan, 'tarama kipi anahtarlı aday listesi döner');
     });
-    await t.step('Kalabalıkta duran oyuncuya iki simge, yürüyene bir simge, koşana yalnız görev gösterilir', async () => {
+    await t.step('Kalabalıkta duran oyuncuya iki simge, yürüyene bir simge gösterilir, koşana hiç gösterilmez', async () => {
       const r = await p.evaluate(() => {
         const P = G.player, M = InteractMarks;
         const old = { mv:P.mv, sprinting:P.sprinting, it:UI.curInteract, scan:G.findInteraction, goal:G.qPromptGoal, story:G.story };
@@ -158,7 +158,7 @@ module.exports = {
           M.clear();
         }
       });
-      t.eq(r, {idle:[2,1,1], walk:[1,1,0], run:[0,1,0], rest:[0,1,0]}, 'sıradan, görev ve genişleyen simge sayısı');
+      t.eq(r, {idle:[2,0,1], walk:[1,0,0], run:[0,0,0], rest:[0,0,0]}, 'sıradan, altın halkalı (eski hikâye; artık yok) ve genişleyen simge sayısı');
     });
     await t.step('Kullanılan eylem gizlenir, E ve X çalışır, N geçici olarak ipucunu geri getirir', async () => {
       await atWell();
@@ -196,22 +196,19 @@ module.exports = {
       });
       t.ok(refused, 'matarasız deneme kullanılmış sayılmadı');
     });
-    await t.step('Bilinen eylem görev olduğunda ve aynı hedefte yeni bir iş varken ipucu görünür', async () => {
+    await t.step('Bilinen eylem gizliyken aynı hedefteki yeni işin ipucu görünür', async () => {
       const r = await p.evaluate(() => {
         const goal = G.qPromptGoal, it = G.findInteraction(), drink = it.actions[0];
         try {
-          G.qPromptGoal = target => target.actions.findIndex(a => a.n === drink.n);
-          UI._scanT = 0; UI.interactUpdate(.01);
-          const quest = UI.el.prompts.querySelector('.q-goal')?.textContent.includes(drink.n) && InteractMarks.focus()?.q;
           G.qPromptGoal = () => -1;
           UI._scanT = 1;
           UI.curInteract = {label: it.label, x:it.x, y:it.y, actions:[drink, {n:'test-work', hold:1}]};
           UI.interactUpdate(.01);
           const text = UI.el.prompts.textContent;
-          return {quest, independent: text.includes('test-work') && !text.includes(drink.n)};
+          return {independent: text.includes('test-work') && !text.includes(drink.n)};
         } finally { G.qPromptGoal = goal; UI._scanT = 0; }
       });
-      t.ok(r.quest && r.independent, 'görev ve öğrenilmemiş Q işi', r);
+      t.ok(r.independent, 'öğrenilmemiş Q işi', r);
     });
   },
 };

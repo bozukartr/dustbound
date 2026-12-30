@@ -20,6 +20,8 @@ module.exports = {
         raf, act: null,
         async run(n, keys = [], ev = 4) { for (const k of keys) { Input.keys.add(k); Input.justKeys.add(k); } for (let i = 0; i < n; i++) { Input.poll(1 / 60); G.update(1 / 60); Input.endFrame(); if (i % ev === ev - 1 || i === n - 1) { G.render(ev / 60); G.ctx.getImageData(0, 0, 1, 1); await new Promise(r => setTimeout(r, 0)); } } for (const k of keys) Input.keys.delete(k); },
         clear() { const P = G.player; if (P.riding) { P.dismount(); P.mountAnim = null; } PT.sp = PT.sp || TH.openSpot(undefined, undefined, 200) || TH.openSpot(undefined, undefined, 150) || TH.openSpot(); TH.goto(...PT.sp); TH.clearNpcs(); G.ents = G.ents.filter(e => !['wagon', 'grave', 'lamp', 'gun', 'horse'].includes(e.kind)); P.crouch = P.aiming = false; P.ang = 0; G.clock = Math.floor(G.clock / 1440) * 1440 + 11 * 60; },
+        // yeni gelenin modeli birkaç kareye yayılarak hazırlanır: çizilene dek ilerlet
+        async seen(e) { for (let i = 0; i < 40 && !(e._b3 || e._top); i++) await PT.run(4); },
         npc(dx, dy) { const P = G.player, e = new NPC(P.x + dx, P.y + dy, 'bandit', { sex: 'm' }); e.look.hat = 'cowboy'; e.hostile = false; e.state = 'idle'; e.t = 99; G.addEnt(e); return e; },
         car() { const P = G.player, h = Wagon.ownedCar(P.x, P.y, 0); G.addEnt(h); h.trail(true); P.mount(h, true); P.mountAnim = null; P.ang = 0; return h; },
         // çizilen insanlardan iki eli de verilen noktalara en yakın olanın uzaklığı
@@ -30,8 +32,8 @@ module.exports = {
 
     await t.step('vurulan kişi eklemli gövdeyle yıkılır, vuruş yönüne gider, zemine oturup durulur; şapkası uçar', async () => {
       const r = await p.evaluate(async () => {
-        PT.clear(); const e = PT.npc(34, 0); await PT.run(8);
-        const x0 = e.x; e.hurt(500, 'player', 'gun'); Juice.knock(e, 0, 70); Juice.hatOff(e, 0, 63); const hat = Juice.hats[Juice.hats.length - 1], hx = hat && hat.x; await PT.run(4);
+        PT.clear(); const e = PT.npc(34, 0); await PT.seen(e); await PT.run(4);
+        const x0 = e.x; e.hurt(500, 'player', 'gun'); Juice.knock(e, 0, 70); Juice.hatOff(e, 0, 63); const hat = Juice.hats[Juice.hats.length - 1], hx = hat && hat.x; for (let i = 0; i < 8 && !e._rag; i++) await PT.run(2, [], 1);
         const g = !!e._rag, B = new Float32Array(224), Z = G.world.groundZ(e.x, e.y); let top = 0;
         const h0 = (() => { e._rag.write(B, 0, 0, 0); return B[3 * 16 + 1] * 0 + D3.M4.xform(B.subarray(48, 64), D3.LIVE_SK.piv[3])[1] - Z; })();
         await PT.run(110); const R = e._rag; R.write(B, 0, 0, 0);
@@ -48,7 +50,7 @@ module.exports = {
 
     await t.step('vurulan at yana devrilir; patlama ateş topu, duman ve parça savurur', async () => {
       const r = await p.evaluate(async () => {
-        PT.clear(); const P = G.player, h = new Horse(P.x + 50, P.y, 'mustang', { owner: 'npc' }); G.addEnt(h); await PT.run(4);
+        PT.clear(); const P = G.player, h = new Horse(P.x + 50, P.y, 'mustang', { owner: 'npc' }); G.addEnt(h); await PT.seen(h); await PT.run(4);
         h.hurt(9999, 'player', 'gun'); await PT.run(70);
         const top = !!h._top, dead = h.dead;
         PT.clear(); await PT.run(2); G.explode(P.x + 90, P.y + 10, G.player); await PT.run(6);
@@ -87,7 +89,7 @@ module.exports = {
 
     await t.step('otomobil: iki el direksiyonda; toprakta tekerlek izi; el freni arkayı savurur; duvara çarpınca durur', async () => {
       const r = await p.evaluate(async () => {
-        PT.clear(); const P = G.player, h = PT.car(); await PT.run(8);
+        PT.clear(); const P = G.player, h = PT.car(); await PT.run(150, [], 25);   // önce motoru çalıştırır
         const K = CAR_K, W = D3.P3.carWheel(K), wheel = () => { const c = D3.M4.xform(h._rig.body, W.c); return PT.hands((l, r) => Math.max(...[l, r].map(q => Math.abs(Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]) - W.R)))); };
         const h0 = wheel(); const n0 = Ruts.list.length;
         await PT.run(70, ['KeyW', 'ShiftLeft'], 10); const v = h.spd;

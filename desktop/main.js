@@ -9,10 +9,11 @@
      (Windows: %APPDATA%/Frontier's End/saves). Steam Auto-Cloud bu
      klasörü eşitleyecek şekilde ayarlanır (desktop/README.md).
    ========================================================== */
-const { app, BrowserWindow, ipcMain, Menu, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const GPU = require('./gpu.js');
+const Crash = require('./crash.js');
 // A packaged game reads exactly the same asset as the web build.
 ipcMain.handle('map:read', () => fs.promises.readFile(path.join(__dirname, 'app', 'js', 'world.json'), 'utf8'));
 
@@ -44,6 +45,11 @@ const steamCall = (fn, fallback) => { if (!steam) return fallback; try { return 
 /* ---------------- Kayıt dosyaları ---------------- */
 const SAVE_DIR = path.join(app.getPath('userData'), 'saves');
 const DESK_CFG = path.join(app.getPath('userData'), 'desktop.json');
+/* hata günlüğü (crash.js): <kullanıcı klasörü>/logs/error.log */
+const log = Crash.logger(path.join(app.getPath('userData'), 'logs'), `${PKG.productName} ${PKG.version} · ${process.platform} ${process.arch} · Electron ${process.versions.electron}`);
+process.on('uncaughtExceptionMonitor', (e) => log.write('ana süreç', e && e.stack || e));
+app.on('child-process-gone', (e, d) => { if (d && d.reason !== 'clean-exit' && d.reason !== 'killed') log.write('yan süreç', `${d.type} ${d.reason} (${d.exitCode})`); });
+app.on('will-quit', () => log.flush());
 fs.mkdirSync(SAVE_DIR, { recursive: true });
 const fileOf = (key) => path.join(SAVE_DIR, String(key).replace(/[^a-z0-9_.-]/gi, '_') + '.json');
 /* Okunan ve yazılan değerler bellekte de tutulur: oyun her kayıtta yuva özetini yeniden okur, diske gitmeye gerek yok;
@@ -114,6 +120,16 @@ function gpuInfo() {
 }
 
 /* ---------------- Pencere ---------------- */
+/* macOS'ta Cmd+Q, Cmd+H, kopyala ve yapıştır menü çubuğundan çalışır: menü boş olursa oyun klavyeyle kapatılamaz, kayıt kodu
+   yapıştırılamaz. Cmd+W ve Cmd+R yok: W ile yürürken Cmd'ye basılırsa oyun kapanmasın, sayfa yenilenmesin */
+function macMenu() {
+  const tr = /^tr/i.test(app.getLocale()), L = (a, b) => (tr ? a : b), I = (role, a, b, o) => Object.assign({ role, label: L(a, b) }, o), sep = { type: 'separator' };
+  return Menu.buildFromTemplate([
+    { label: PKG.productName, submenu: [I('about', "Frontier's End Hakkında", "About Frontier's End"), sep, I('hide', "Frontier's End'i Gizle", "Hide Frontier's End"), I('hideOthers', 'Diğerlerini Gizle', 'Hide Others'), I('unhide', 'Tümünü Göster', 'Show All'), sep, I('quit', "Frontier's End'den Çık", "Quit Frontier's End")] },
+    { label: L('Düzen', 'Edit'), submenu: [I('undo', 'Geri Al', 'Undo'), I('redo', 'Yinele', 'Redo'), sep, I('cut', 'Kes', 'Cut'), I('copy', 'Kopyala', 'Copy'), I('paste', 'Yapıştır', 'Paste'), I('selectAll', 'Tümünü Seç', 'Select All')] },
+    { label: L('Pencere', 'Window'), submenu: [I('minimize', 'Simge Durumuna Küçült', 'Minimize'), I('togglefullscreen', 'Tam Ekran', 'Full Screen')] },
+  ]);
+}
 let win = null, allowClose = false;
 function createWindow() {
   win = new BrowserWindow({
@@ -135,8 +151,9 @@ function createWindow() {
       additionalArguments: ['--fe-gpu=' + GPU_PLAN.pref],   // bu açılışta uygulanan ekran kartı tercihi (preload.js)
     },
   });
-  Menu.setApplicationMenu(null);
+  Menu.setApplicationMenu(process.platform === 'darwin' ? macMenu() : null);
   win.once('ready-to-show', () => { win.show(); gpuInfo(); });
+  Crash.attach({ app, win, log, dialog, closing: () => allowClose });
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   // dış bağlantılar sistem tarayıcısında açılsın, oyun sayfası başka yere gitmesin
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });

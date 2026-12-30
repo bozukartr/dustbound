@@ -11,11 +11,25 @@ npm start              # oyunu masaüstü penceresinde aç (Steam açıksa Steam
 npm run dev            # geliştirici modu: F12 geliştirici araçları
 npm run dist:win       # Windows paketi → dist/win-unpacked/
 npm run dist:linux     # Linux / Steam Deck paketi → dist/linux-unpacked/
+npm run dist:mac       # Mac paketi (yalnız Mac'te) → dist/Frontiers-End-<sürüm>-mac.dmg
 npm run achievements   # steam/achievements.csv ve .md listesini yeniden üret
-npm run steam-assets   # başarım simgeleri + Steam istemci/topluluk simgeleri (build/icon.png'den)
+npm run steam-assets   # Steam istemci/topluluk simgeleri (build/icon.png'den)
 ```
 
 `npm start` ve `dist:*` önce `scripts/prepare.js` ile oyun dosyalarını `desktop/app/` içine kopyalar. Bu klasör ve `dist/` git'e girmez. Her paket yalnızca kendi platformunun Steam kütüphanesini taşır (Windows'ta `steam_api64.dll`, Linux'ta `libsteam_api.so`).
+
+## Mac sürümü
+
+Tek `.dmg`, hem Intel hem Apple Silicon (M1 ve sonrası) için. Mac'in yoksa GitHub paketler: **Actions → Frontier's End Mac** (`.github/workflows/mac-electron.yml`). Akış paketi üretir, sonra iki tür Mac'te kurup açar: ana menü, yeni oyun, 3B kasaba, kaydet ve yükle, çıkış (`scripts/mac-check.js`). Dosya akışın **Artifacts** bölümünden iner.
+
+Paketin ücretli Apple geliştirici imzası yoktur, geçici (ad-hoc) imzalıdır (`mac.identity: "-"`). Apple Silicon hiç imzasız uygulamayı açmaz ve "bozuk" der; geçici imza bunu önler. Mac yine de ilk açılışta geliştiriciyi doğrulayamadığını söyler:
+
+1. Uygulamayı Applications'a sürükle, aç, uyarıda **Bitti** de.
+2. **Sistem Ayarları → Gizlilik ve Güvenlik** → en altta **Yine de Aç**.
+
+Düğme çıkmazsa Terminal'de `xattr -dr com.apple.quarantine "/Applications/Frontier's End.app"`. Aynı yönerge paketin içindedir (`build/mac/`). Uyarının hiç çıkmaması için Apple Developer üyeliği (yıllık ücretli) ve notarization gerekir.
+
+macOS'ta menü çubuğu vardır (`macMenu`, `main.js`): Cmd+Q, Cmd+H, kopyala ve yapıştır oradan çalışır. Oyunun tuşlarıyla karışmasın diye Cmd+W ve Cmd+R yoktur.
 
 ## Steam AppID
 
@@ -31,7 +45,7 @@ Paketlenmiş sürüm Steam dışından açılırsa `restartAppIfNecessary` oyunu
 
 | Özellik | Nasıl |
 |---|---|
-| **Başarımlar** | Oyunda bir başarım kazanılınca `ACH_<KİMLİK>` API adıyla Steam'e işlenir. Kayıt yüklenince daha önce kazanılanlar da eşitlenir. Liste: `steam/achievements.md` / `.csv`. Simgeler: `steam/achievement-icons/` (64×64 JPG; `ACH_X.jpg` kazanılmış, `ACH_X_locked.jpg` kilitli), `npm run steam-assets` ile üretilir. Farklı boyut için `tools/steam-assets.html` sayfasını yerel bir sunucudan aç (depo kökünde `npx http-server .` → `/desktop/tools/steam-assets.html`). |
+| **Başarımlar** | Oyunda bir başarım kazanılınca `ACH_<KİMLİK>` API adıyla Steam'e işlenir. Kayıt yüklenince daha önce kazanılanlar da eşitlenir. Liste: `steam/achievements.md` / `.csv`. Simgeler: `steam/achievement-icons/` (256×256 JPG; `ACH_X.jpg` kazanılmış, `ACH_X_locked.jpg` kilitli). 55 başarımın her biri ayrı çizimdir, hepsi tek stildedir: koyu zemin, krem, tek kırmızı vurgu. Çizimler `../tools/icons2d/b_*.py` içinde; yeniden üretmek için ana README'deki **Başarım simgeleri** satırına bak. |
 | **Bulut kayıt** | Kayıt ve ayarlar kullanıcı klasörüne JSON dosyası olarak yazılır: Windows `%APPDATA%\Frontier's End\saves\`, Linux `~/.config/Frontier's End/saves/`, macOS `~/Library/Application Support/Frontier's End/saves/`. Her yazım önce geçici dosyaya yapılır, bir önceki kayıt `.bak` olarak saklanır. Oyun kayıtları beklemeden yazılır (`store:setAsync`): ana süreç yazımları anahtar başına sıraya alır, arka arkaya gelenlerden yalnız sonuncusunu diske yazar, okumayı bellekten verir; yazılamazsa oyun "Kayıt başarısız" der. Çıkışta bekleyen yazımlar bitene dek (en çok 8 sn) beklenir. |
 | **Rich Presence** | Arkadaş listesinde "In the main menu" ya da "Age 34 · Harlow". Çeviri dosyaları: `steam/rich_presence_english.vdf`, `steam/rich_presence_turkish.vdf`. |
 | **Overlay** | `electronEnableSteamOverlay(true)` ile Shift+Tab çalışır. `true`: kütüphanenin 60 Hz'lik "pencereyi yeniden boya" zamanlayıcısı kurulmaz (oyun her karede zaten çizer; zamanlayıcı ekranın ritminden bağımsız boyatıp kare aralıklarını bozuyordu). Pencere odağı kaybedilince oyun duraklar. |
@@ -57,7 +71,11 @@ Paketlenmiş sürüm Steam dışından açılırsa `restartAppIfNecessary` oyunu
    ```
    steamcmd +login <kullanıcı> +run_app_build <depo>/desktop/steam/scripts/app_build.vdf +quit
    ```
-7. **İçerik anketi / yapay zekâ beyanı:** Oyundaki müzikler (Suno, ücretli plan) ile yapay zekâ yardımıyla yazılmış metinler ve çeviri beyan edilmeli.
+7. **İçerik anketi / yapay zekâ beyanı:** Oyundaki müzikler (Suno, ücretli plan), seslendirmeler (ElevenLabs, `audio/vo/`) ile yapay zekâ yardımıyla yazılmış metinler ve çeviri beyan edilmeli. Hepsi önceden üretilmiştir; oyun çalışırken yapay zekâ kullanmaz.
+
+## Hata günlüğü
+
+Oyun sayfasının hataları ve çökmeleri `logs/error.log` dosyasına yazılır (Windows `%APPDATA%\Frontier's End\logs\`, Linux `~/.config/Frontier's End/logs/`, macOS `~/Library/Application Support/Frontier's End/logs/`). Hata yoksa dosya oluşmaz, 512 KB'ı geçince `error.old.log` olur, hiçbir yere gönderilmez. Oyuncudan hata bildirirken bu dosyayı isteyebilirsin. Sayfa çökerse oyun kendiliğinden yeniden açılır (son kayıt durur); bir dakikada üçüncü kez çökerse dosyanın yerini söyleyip kapanır (`crash.js`).
 
 ## Güvenlik notları
 
@@ -65,5 +83,7 @@ Oyun sayfası `contextIsolation` ve `sandbox` açıkken çalışır; Node erişi
 
 ## Bilinen eksikler
 
-- macOS paketi imzasız. Mac için Apple Developer imzası ve notarization gerekir.
-- Mağaza ekran görüntüleri `steam/screenshots/en/` altında (yeniden çekmek için `node tools/steam-shots.js`). Kapsül resimleri ve fragman henüz yok.
+- macOS paketinde Apple Developer imzası ve notarization yok (yukarıda **Mac sürümü**).
+- Mağaza görüntüleri (`../steam/screenshots/`, 6 adet 1920×1080, `node tools/steam-shots.js`) oyuncunun kamerası ve arayüzüyle çekilir; ışıkları oyunun kendi ışığından zengindir (yalnız çekim aracında). Oyunun kendi ışığıyla çekmek için `--duz`.
+- Kapsül resimleri depoda yok.
+- `steam/scripts/` altında Mac deposu tanımlı değil (Windows ve Linux var).

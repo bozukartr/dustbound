@@ -142,11 +142,11 @@ module.exports = {
         const b = W.buildings.find(q => q.enter && q.town && q.w >= 7 && q.h >= 6 && G.doorOpen(q) && !W.blocked(q.door.x - 60, q.door.y + 50, 6) && !W.indoorPx(q.door.x - 60, q.door.y + 50));
         P.x = b.door.x; P.y = b.door.y + 14;
         const n = new NPC(b.door.x - 60, b.door.y + 50, 'bandit', { hostile: true, weapon: 'repeater' }); n.aggro = true; G.addEnt(n);
-        const fast = setInterval(() => { n.cool = Math.min(n.cool, 0.05); }, 40);
-        await wait(600);
+        // oyun adımıyla ilerler: yavaş makinede de aynı süre oynanır
+        const run = (sec) => { for (let f = 0; f < sec * 30; f++) { n.cool = Math.min(n.cool, 0.05); G.update(1 / 30); } };
+        run(0.6);
         // içeri gir, odada gezin: kapı çizgisine girip çıkar (haydut siperden ara ara çıkar: js/npccombat.js)
-        for (let k = 0; k < 40; k++) { P.x = (b.x + 1.5 + (k % 4) * (b.w - 3) / 3) * TS; P.y = (b.y + 1.6 + ((k >> 2) % 3) * (b.h - 3) / 2) * TS; await wait(180); }
-        clearInterval(fast);
+        for (let k = 0; k < 40; k++) { P.x = (b.x + 1.5 + (k % 4) * (b.w - 3) / 3) * TS; P.y = (b.y + 1.6 + ((k >> 2) % 3) * (b.h - 3) / 2) * TS; run(0.35); if (k % 8 === 7) await wait(0); }
         n.remove = true;
         return { total: SHOTS.get(n) || 0, blind: BLIND_SHOTS };
       });

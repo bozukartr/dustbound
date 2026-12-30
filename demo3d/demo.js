@@ -161,7 +161,7 @@
   UI.showMainMenu = function (...a) {
     const r = showMainMenu.apply(this, a);
     const v = document.querySelector('#mm-foot .mm-ver'); if (v && !/3B|3D/.test(v.textContent)) v.textContent += T_(' · 3B TEST', ' · 3D TEST');
-    const s = document.querySelector('#mainmenu .mm-sub');
+    const s = document.querySelector('#mm-logo');
     if (s && !document.getElementById('d3-tag')) s.insertAdjacentHTML('afterend', '<div id="d3-tag" class="mm-pre" style="margin-top:6px"></div>');
     const tag = document.getElementById('d3-tag'); if (tag) tag.textContent = T_('3B test demosu — Harlow kasabasında sınırlı alan', '3D test demo — a bounded area of Harlow');
     return r;

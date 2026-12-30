@@ -393,20 +393,20 @@ const UI = {
   },
   /* Duyurular sırayla gelir: ekranda en fazla iki pankart (dokunmatikte bir ve daha kısa: telefonda ekran dar);
      kuyruk doluysa her biri daha kısa kalır. Aynı duyuru ekranda ya da kuyrukta zaten varsa yeniden eklenmez. */
-  toast(title, sub, kind) {
-    if (MobileNotes.active()) return MobileNotes.add('<strong>'+Icons.iconize(title)+'</strong>'+
+  toast(title, sub, kind, ach) {
+    if (MobileNotes.active()) return MobileNotes.add((ach ? Icons.ach(ach, 'inl')+' ' : '')+'<strong>'+Icons.iconize(title)+'</strong>'+
       (sub ? ' · '+Icons.iconize(sub) : ''),kind === 'wanted' ? 'warn' : 'news');
     const Q = this.toastQ || (this.toastQ = []), key = title + '|' + (sub || '');
     if (Q.some(t => t.key === key) || [...this.el.toasts.children].some(e => e._key === key && !e.classList.contains('out'))) return;
-    Q.push({ title, sub, kind, key });
+    Q.push({ title, sub, kind, key, ach });
     this.toastPump();
   },
   toastPump() {
     if (Film.hand) { if (!this._toastH) { this._toastH = true; Film.settled().then(() => { this._toastH = false; this.toastPump(); }); } return; }   // sinematikten dönülürken bildirim çıkmaz
     const Q = this.toastQ, touch = Input.device === 'touch';
     while (Q && Q.length && this.el.toasts.querySelectorAll('.toast:not(.out)').length < (touch ? 1 : 2)) {
-      const { title, sub, kind, key } = Q.shift();
-      const e = el_('div', 'toast tk-' + (kind || 'none'), `<div class="t-k">${{ ach: Tr('BAŞARIM'), open: Tr('YENİ AÇILDI'), skill: Tr('YETENEK'), year: Tr('YAŞ'), family: Tr('AİLE'), bounty: Tr('ÖDÜL'), horse: Tr('AT'), legend: Tr('EFSANE'), heir: Tr('YADİGÂR'), ok: '' }[kind] || ''}</div><div class="t-t">${Icons.iconize(title)}</div><div class="t-s">${Icons.iconize(sub || '')}</div>`);
+      const { title, sub, kind, key, ach } = Q.shift();
+      const e = el_('div', 'toast tk-' + (kind || 'none') + (ach ? ' t-pa' : ''), `${ach ? Icons.ach(ach) : ''}<div class="t-k">${{ ach: Tr('BAŞARIM'), open: Tr('YENİ AÇILDI'), skill: Tr('YETENEK'), year: Tr('YAŞ'), family: Tr('AİLE'), bounty: Tr('ÖDÜL'), horse: Tr('AT'), legend: Tr('EFSANE'), heir: Tr('YADİGÂR'), ok: '' }[kind] || ''}</div><div class="t-t">${Icons.iconize(title)}</div><div class="t-s">${Icons.iconize(sub || '')}</div>`);
       e._key = key;
       this.el.toasts.appendChild(e);
       this.toastDodge();
@@ -571,7 +571,7 @@ const UI = {
     if (this.moneyP !== P || this.moneyV == null) { this.moneyP = P; this.moneyV = P.money; }
     const d = P.money - this.moneyV;
     if (Math.abs(d) >= 0.005) {
-      if (!this.moneyRoll) { this.moneyRoll = true; e.classList.remove('gain', 'loss'); e.classList.add(d > 0 ? 'gain' : 'loss'); }
+      const up = d > 0 ? 1 : -1; if (this.moneyRoll !== up) { this.moneyRoll = up; e.classList.toggle('gain', up > 0); e.classList.toggle('loss', up < 0); }   // yuvarlanırken yön değişirse renk de değişir
       this.moneyV += d * Math.min(1, dt * 6);
       if (Math.abs(P.money - this.moneyV) < 0.02 || !Juice.motion) this.moneyV = P.money;
       if ((this.coinT = (this.coinT || 0) - dt) <= 0) { this.coinT = 0.085; Audio_.play('coin_tick', { rate: d > 0 ? 1.12 : 0.88 }); }

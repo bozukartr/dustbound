@@ -1,0 +1,2 @@
+/* çekimde görünmeyen: ipucu, bildirim, kare sayacı, konuşma balonu (tools/steam-shots.js) */
+#toasts, #feed, #help, #loc-title, #fps, #bubbles { display: none !important; }

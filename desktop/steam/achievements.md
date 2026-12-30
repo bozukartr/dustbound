@@ -1,6 +1,6 @@
 # Başarımlar (55)
 
-Steamworks > Stats & Achievements sayfasına bu API adlarıyla girilir. Simgeler: `steam/achievement-icons/` (<api>.jpg kazanılmış, <api>_locked.jpg kilitli; 64×64, `npm run steam-assets` ile üretilir).
+Steamworks > Stats & Achievements sayfasına bu API adlarıyla girilir. Simgeler: `steam/achievement-icons/` (<api>.jpg kazanılmış, <api>_locked.jpg kilitli; 256×256, `tools/icons2d/basarim.py` ile çizilir).
 
 | API adı | English | Türkçe |
 |---|---|---|
