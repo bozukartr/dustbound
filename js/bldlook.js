@@ -6,8 +6,8 @@
      1 sade ahşap                                        (evde boyalı, iki katlı)
      2 boyalı: beyaz pervaz, köşe tahtaları, saçak     4 iki kat (evde tuğla)
                                                        5 üç katlı şehir binası (yalnız büyük dükkânlar ve kamu)
-   Seviye kasabayla yükselir (js/devworld.js) ya da oyuncu kendi dükkânını geliştirir (G.bizRaise). Çarpışma ve iç plan
-   değişmez; iç mekânda yalnız döşeme ve duvar kaplaması seviyeyi izler. Çalışma sürerken cephede iskele kurulur (b.wip);
+   Seviye kasabayla yükselir (js/devworld.js) ya da oyuncu kendi dükkânını geliştirir (G.bizRaise). Çarpışma
+   değişmez; iç mekânda döşeme ve duvar kaplaması seviyeyi izler, iki katlı görünenin içinde de üst kat olur (js/upstairs.js). Çalışma sürerken cephede iskele kurulur (b.wip);
    kapanan binanın kapısı ve pencereleri tahtayla çakılır (b.shut).
    ========================================================== */
 

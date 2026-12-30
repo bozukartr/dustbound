@@ -65,6 +65,19 @@ module.exports = {
       t.eq(r, { sat: [false, true], seyis: 0.15, seyis2: 0.6, kur: [false, true] }, 'satış, seyis, kasaba kurma');
     });
 
+    await t.step('istasyon işletme olarak alınır ya da arsaya kurulur: kendi pompandan ücretsiz, deponun benzininden dolar; mal ve arsa 1912\'den önce çıkmaz', async () => {
+      const r = await p.evaluate(() => {
+        const out = {}, W = G.world, y = (n) => { G.clock = (n - START_YEAR) * G.dpy * 1440 + 10 * 60; }; const wh = W.buildings.find(b => b.type === 'warehouse' && !b.shut), lot = W.lots.find(l => l.w >= 8 && l.h >= 6);
+        y(1905); out.once = [G.goodsAt(wh).some(q => q.g === 'fuel'), G.lotTypes(lot).includes('gas'), G.whProds().some(q => q.good === 'fuel')]; y(1928); out.sonra = [G.goodsAt(wh).some(q => q.g === 'fuel'), G.lotTypes(lot).includes('gas'), G.whProds().some(q => q.good === 'fuel')];
+        out.satilik = W.buildings.filter(b => b.type === 'gas' && G.bizForSale(b)).length; const q = W.pumps.find(q => W.buildings.find(b => G.bKey(b) === q.k).type === 'gas'), b = W.buildings.find(b => G.bKey(b) === q.k); G.player.money = 5000; out.al = G.buyBiz(b, 560); const z = G.bizOf(b);
+        const [x, yy, a] = BZ.kiyi(q), w = BZ.car(x, yy, a), P = G.player; z.g.fuel = 2; w.fuel = 0; P.money = 7; out.ad = G.findInteraction().actions[0].n; G.findInteraction().actions[0].fn(); for (let i = 0; i < 150; i++) G.fuelTick(1 / 30); out.doldu = [w.fuel, P.money, +z.g.fuel.toFixed(2)];
+        z.g.fuel = 0; w.fuel = 0.2; G.findInteraction().actions[0].fn(); out.bos = [!G._fill, w.fuel]; for (let h = 0; h < 48; h++) G.bizHour && G.bizHour(z, h % 24);
+        // arsaya kurulan istasyonun kendi pompaları
+        const n = W.pumps.length; P.money = 9000; G.buyLot(lot); const ok = G.startBuild(lot, 'gas', 'std'), zz = G.biz.find(k => k.lot === lot.id); zz.ready = G.day; G.bizBuildTick(); G.fuelSync(false); out.kur = ok && !zz.site && W.pumps.length > n && W.pumps.some(k => G.fuelMine(k) === zz); return out;
+      });
+      t.eq([r.once, r.sonra], [[false, false, false], [true, true, true]], 'mal ve arsa'); t.ok(r.satilik >= 1 && r.al, 'satılık istasyon', r); t.ok(r.ad === 'Depoyu Doldur' && r.doldu[0] === 1 && r.doldu[1] === 7 && Math.abs(r.doldu[2] - 1.84) < 0.011, 'kendi pompandan', r); t.eq(r.bos, [true, 0.2], 'depo boşsa dolmaz'); t.ok(r.kur, 'arsaya kurulan istasyonun kendi pompası', r);
+    });
+
     await t.step('kayıt ve yükleme: benzin ve pompalar kalır; yakıttan önceki kayıtta araba dolu, istasyonlar yetişir', async () => {
       const r = await p.evaluate(async () => {
         const H = () => { let h = 7; const W = G.world; for (const A of [W.tile, W.obj, W.solid]) for (let i = 0; i < A.length; i++) h = Math.imul(h ^ A[i], 16777619); return h >>> 0; }, out = {};

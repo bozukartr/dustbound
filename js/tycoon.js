@@ -93,7 +93,7 @@ const TycoonSystems = {
     let m = 1;
     const S = this.sectors();
     for (const k in SECTORS) if (SECTORS[k].types.some(t => this.typeUses(t, g))) m = Math.min(m, SECTOR_LV[S[k].lv].goods);
-    return m * this.dealGoods();
+    return m * this.dealGoods() * (g === 'fuel' && this.fuelRef() ? 0.8 : 1);   // rafinerin varken benzin fıçısı ucuz
   },
   /* b'yi alırsan sektördeki payın ve basamağın */
   secAfter(b) {

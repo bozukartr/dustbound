@@ -308,6 +308,7 @@ const G = {
     this.acct = this.acctInit(); this.tycoonInit(); this.loadMail(null); this.gangInit(); this.fndInit();
     this.infInit();
     this.cmpMount(null);   // kale ve hapishane, bütün binalardan sonra (js/compound.js)
+    this.upReady(null);    // iki katlı görünen binaların üst katı (js/upstairs.js)
     const BG = BACKGROUNDS.find(b => b.id === profile.bg);
     const town = this.world.towns.find(t => t.id === BG.town);
     // kanun kaçağı kasabada değil, çetenin saklı kampında başlar (kanun adamları tanımasın)
@@ -660,6 +661,7 @@ const G = {
     part('haul', () => this.loadHaul(d.haul), () => { this.haulers = []; this.raids = []; });
     // işletmelerin alanları, döşemesi ve tabelası; eski kayıt yeni düzene geçer. Olmazsa işletmeler kapanır, ham hâli saklanır
     part('biz', () => this.bizReady(), () => { this.biz = []; this.bizReady(); });
+    part('up', () => this.upReady(d));   // iki katlı görünen binaların üst katı (js/upstairs.js)
     part('skiff', () => { this.skiff = Harbor.load(d.skiff); }, () => { this.skiff = null; });
     if (this.skiff?.aboard) P.ang = this.skiff.ang;
     // kurulu kamp, haydutların ele geçirdiği eski kamplar ve toplanan kamplar (kamp yerlerinin haydutları anlık görüntüde)
@@ -719,6 +721,7 @@ const G = {
     Pace.begin(ts);
     const tf0 = performance.now();
     this.fno = (this.fno || 0) + 1;   // kare sayacı (kare başına iş bütçeleri için)
+    if (BgWork.last) BgWork.note(ts - BgWork.last, this.jsMs || 0); BgWork.last = ts; BgWork.begin(this.jsMs || 6, this.frameMs);   // js/pace.js
     const dt = clamp((ts - this.last) / 1000, 0, 0.05);   // zaman geri gitmez, uzun duraksama tek kareye yayılmaz
     // ekranın kare aralığı (yumuşatılmış): arka plan işlerinin bütçesi buna göre; 144 Hz'de 60 Hz'in bütçesi kareyi taşırır
     this.frameMs = this.frameMs ? this.frameMs + (clamp(ts - this.last, 2, 50) - this.frameMs) * 0.1 : 16.7;
@@ -729,8 +732,8 @@ const G = {
     if ((Touch.held || D3.down()) && this.state !== 'menu') { Input.endFrame(); requestAnimationFrame(t => this.frame(t)); return; }   // telefon dik tutuluyor ya da 3B çizici yeniden kuruluyor: oyun ve film durur
     if (Film.on) { Film.frame(dt); UI.update(dt); Input.endFrame(); requestAnimationFrame(t => this.frame(t)); return; }   // sinematik (js/film.js)
     try {
-      if (this.state === 'play' || this.state === 'dead') this.update(dt);
-      UI.update(dt);
+      const w0 = performance.now(); if (this.state === 'play' || this.state === 'dead') this.update(dt);
+      const w1 = performance.now(); UI.update(dt); const w2 = performance.now(); BgWork.u = w1 - w0; BgWork.i = w2 - w1; BgWork.d = 0;
       const ending = this.state === 'dead' || this.state === 'faint' ? this.state : '';
       if (this._ending !== ending) {
         this._ending = ending;
@@ -749,7 +752,7 @@ const G = {
         this._wheelDrawAt = wheel ? ts + 50 : still ? ts + (this.state === 'menu' ? 30 : 100) : undefined;
         if (!UI.mapShown() || this.mapBack) this.hyOk = false;   // harita arkasındaki kare olduğu gibi kalır, köşe karartması da
         // harita açıkken dünya durur, arkasında son kare kalır; o kare silindiyse (boy değişti, uygulamaya dönüldü) bir kez çizilir
-        if (this.world && this.player && (this.state === 'play' || this.state === 'dead' || this.state === 'faint') && (!UI.mapShown() || this.mapBack)) { this.mapBack = false; this.render(dt + (this._wheelDt || 0)); }
+        if (this.world && this.player && (this.state === 'play' || this.state === 'dead' || this.state === 'faint') && (!UI.mapShown() || this.mapBack)) { this.mapBack = false; const w3 = performance.now(); this.render(dt + (this._wheelDt || 0)); BgWork.d = performance.now() - w3; }
         else if (this.state === 'menu' && !UI.loadOn) { if (FX.drunkCss) FX.clearCss(); UI.menuBg(dt + (this._wheelDt || 0)); }
         this._wheelDt = 0;
         Film.handTick(this);   // sinematikten dönüş: film görüntüsü oyunun çizilen karelerinin üstünden kalkar
@@ -909,7 +912,7 @@ const G = {
     }
     this.closingTick(ib, dt);
     this.bizLive(dt); this.bandTick(dt); if (this._race) this.raceTick(dt); if (this._fireS) this.fireStep(dt); this.blzTick(dt); this.fireToolTick(dt); this.heistTick(dt); this.counterTick(dt); if (this._fill) this.fuelTick(dt);
-    this.floorTick();
+    this.floorTick(); this.upTick();
     this.hotelStairsTick();
     this.estateTick(dt);
     this.heirSync();   // Ashcombe yadigârlarının koleksiyoncusu kulüpte (js/heirlooms.js)
@@ -1984,6 +1987,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(UnlockSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(RestSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(JailCineSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HotelSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(UpFloorSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(RuinSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(EstateSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HeirloomSystems));

@@ -1094,6 +1094,7 @@ const GameSystems = {
       if (b.def.svc.includes('rob') && !this.bizOf(b)) acts.push({ n: Tr('Kasayı Boşalt'), fn: () => U.robStore(b, true) });
       return { label, acts };
     };
+    if (b._up && b.floor === 1) { const r = this.upFurn(b, o, i); if (r !== undefined) return r; }   // js/upstairs.js
     // arka ofis (js/ruins.js): kapısı ve içindeki eşyalar
     if (b.off && (o === O.RDOOR || inAnnex(b, i % WW, Math.floor(i / WW)))) { const r = this.officeFurn(b, o, i); if (r !== undefined) return r; }
     if (this.tradingHouse(b) && !this.bizOf(b) && (!this.shopHours(b) || (this.nightEntry(b) && !this.isOpen(b)))) {

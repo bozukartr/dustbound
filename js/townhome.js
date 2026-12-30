@@ -43,7 +43,7 @@ const TownHomeSystems = {
   hsaleInit() { this.hsale = { next: this.day + rndi(4, 10), list: [] }; },
   hsaleOf(b) { return b && this.hsale ? this.hsale.list.find(e => this.bByKey(e.k) === b) || null : null; },
   /* Satılığa çıkabilecek ev: kasabanın sıradan evi; hikâyenin, oyuncunun, içinde bulunduğu ya da kapanmış ev değil */
-  hsaleOk(b) { return b.type === 'house' && b.enter && !b.shut && b.home === undefined && b.town && !this.devProtected(b) && !this.hsaleOf(b) && !this.taleHouse(b); },
+  hsaleOk(b) { return b.type === 'house' && b.enter && !b.facing && !b.shut && b.home === undefined && b.town && !this.devProtected(b) && !this.hsaleOf(b) && !this.taleHouse(b); },
   taleHouse(b) { return typeof this.taleBldgActs === 'function' && this.tk ? this.taleBldgActs(b).length > 0 : false; },
   hsalePrice(t, b) {
     const S = this.devOf(t), k = (S && !S.ghost ? S.tier : 0);
@@ -95,7 +95,8 @@ const TownHomeSystems = {
     }
     const src = planOfB(b);
     if (src && src.rug) P.rug = src.rug.map(r => r.slice());
-    const D = b.w >> 1, free = (x, y) => x >= 1 && x <= w && y >= 1 && y <= F && !(x === D && y >= F - 1) && this.heCell(P, x, y) === '.';
+    UpFloor.intoPlan(b, P);   // merdivenin yeri (js/upstairs.js)
+    const D = b.w >> 1, free = (x, y) => x >= 1 && x <= w && y >= 1 && y <= F && !UpFloor.strip(b, x, y) && !(x === D && y >= F - 1) && this.heCell(P, x, y) === '.';
     const put = (k) => {
       for (let y = 1; y <= F; y++) for (const x of [...Array(w).keys()].map(i => i % 2 ? w - (i >> 1) : 1 + (i >> 1))) {
         const c = this.heCells(k, x, y);

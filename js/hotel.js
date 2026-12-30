@@ -134,14 +134,14 @@ const HotelSystems = {
     const barred = () => this.law.level > 0 || P.carry;
     if (!up && q.v < STAIR.SWAP[0]) {
       if (q.hi === 1 && barred()) {
-        P.y = b.y * TS + STAIR.SWAP[1] + 3; P.vx = P.vy = 0;
+        this.stairPut(b, q.u, STAIR.SWAP[1] + 3, P.x < b.x * TS + b.w * 8);
         if (!(this.t < this._stairWarnT)) { UI.feed(this.law.level > 0 ? (b.type === 'hotel' ? Tr('"Kanun peşindeyken yukarı çıkamazsın!" diye bağırıyor resepsiyondaki.') : Tr('Kanun peşindeyken yukarı çıkıp saklanamazsın.')) : Tr('Omzunda yükle merdiveni çıkamazsın.'), 'warn'); this._stairWarnT = this.t + 3; }
         return;
       }
       this.setFloor(b, q.hi);
     } else if (up && q.v > STAIR.SWAP[1]) {
       if (q.lo === -1 && barred()) {   // bodruma da aranırken ya da yükle inilmez
-        P.y = b.y * TS + STAIR.SWAP[0] - 3; P.vx = P.vy = 0;
+        this.stairPut(b, q.u, STAIR.SWAP[0] - 3, P.x < b.x * TS + b.w * 8);
         if (!(this.t < this._stairWarnT)) { UI.feed(this.law.level > 0 ? Tr('"Kanun peşindeyken aşağı inemezsin!" diye bağırıyor resepsiyondaki.') : Tr('Omzunda yükle merdivenden inemezsin.'), 'warn'); this._stairWarnT = this.t + 3; }
         return;
       }
@@ -154,9 +154,12 @@ const HotelSystems = {
     const P = this.player, UP = upPlan(b), from = b.floor | 0;
     if (!UP || !this.setFloor(b, lv)) return;
     const left = lv === -1 || from === -1 ? downPlan(b).stairs.includes(1) : UP.stairs.includes(1), top = lv === 1 || (from === -1 && lv === 0), u = top ? (STAIR.U0 + STAIR.DIV) / 2 : (STAIR.FL + STAIR.U1) / 2;
-    P.x = left ? b.x * TS + u : (b.x + b.w) * TS - u; P.y = b.y * TS + STAIR.V1 + 8;
-    P.vx = P.vy = 0; P.ang = Math.PI / 2; P.mv = 0;
+    this.stairPut(b, u, STAIR.V1 + 8, left); P.ang = Math.PI / 2 - (b.facing | 0) * Math.PI / 2; P.mv = 0;
     this.cam.x = P.x; this.cam.y = P.y;
+  },
+  /* Oyuncuyu merdiven şeridinin yerel (u, v) noktasına koy (left: soldaki merdiven); döndürülmüş evde de doğru yere */
+  stairPut(b, u, v, left) {
+    const P = this.player; [P.x, P.y] = Facade.point(b, left ? u : b.w * TS - u, v); P.vx = P.vy = 0;
   },
   /* İki katlı yapıda (x, y) noktasının döşeme yüksekliği (3B; dünya pikseli): merdiven kolunda rampa, sahanlıkta üst kat
      hizası (STAIR.H); balkon ve binanın geri kalanı o anki katın hizasında. Başka her yerde 0. Bodrum merdiveninde lobiden
@@ -189,6 +192,7 @@ const HotelSystems = {
   upRoomAt(b, lx, ly) {
     const UP = planNow(b);
     if (!UP) return -1;
+    if (b.facing) [lx, ly] = Facade.inv(b, (b.x + lx) * TS + 8, (b.y + ly) * TS + 8).map(v => v >> 4);
     return UP.rooms.findIndex(R => lx >= R.area[0] && lx <= R.area[2] && ly >= R.area[1] && ly <= R.area[3]);
   },
   /* Üst katta eşya (karo i) oyuncuyla aynı odada mı: duvarın öbür yanındaki eşya kullanılmaz (kapılar hariç) */

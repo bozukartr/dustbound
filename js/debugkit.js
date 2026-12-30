@@ -173,6 +173,11 @@ const DebugKit = {
     const b = this.near(G.world.buildings, q => q.door && !q.burnt && !q.ext && !q.wip && bLvCap(q.type) > 1, 420); if (!b) return Tr('Yakında uygun bina yok.');
     const lv = clamp(bLv(b) + d, 0, bLvCap(b.type)); if (lv === bLv(b)) return d > 0 ? Tr('Bina en yüksek seviyede.') : Tr('Bina en düşük seviyede.'); G.devSetFace(b, lv); G.world.buildingDirty(b); return ['ok', `${b.name}: ${Tr(BL_NAMES[lv])}`];
   },
+  /* Yakındaki iki katlı binanın öbür katına geç (js/upstairs.js) */
+  upstairs() {
+    const b = G.insideB && upPlan(G.insideB) ? G.insideB : this.near(G.world.buildings, q => q.enter && upPlan(q), 420); if (!b) return Tr('Yakında üst katı olan bina yok.');
+    if (G.player.riding) return Tr('Önce binekten in.'); G.hotelStairs(b, b.floor === 1 ? 0 : 1);
+  },
   trip(kind, id) {
     const W = G.world, P = G.player, B = W.towns.find(t => t.id === id), A = kind === 'train' ? this.near(W.towns.map(t => ({ t, x: t.cx, y: t.cy })), q => q.t.station && q.t !== B).t : this.town();
     if (A === B) return Tr('Zaten oradasın.'); if (P.carry) return Tr('Önce omzundaki yükü bırak.'); this.setMin(true); return (kind === 'train' ? G.trainStart(A, B) : G.stageStart(A, B)) === false ? Tr('Yolculuk başlatılamadı.') : undefined;
@@ -243,7 +248,7 @@ const DebugKit = {
       ...A('town', Tr('Ricalar'), [['favHorse', Tr('Kaçan at'), () => this.favor('horse')], ['favMed', Tr('İlaç'), () => this.favor('med')], ['favDebt', Tr('Alacak'), () => this.favor('debt')], ['favDone', Tr('Ricayı bitir'), () => this.favor('done')]].map(x => [...x, c])),
       ...A('town', Tr('Seçim'), [['mayCamp', Tr('Kampanya'), () => this.mayor('camp')], ['mayVote', Tr('Seçim günü'), () => this.mayor('vote')], ['mayCount', Tr('Sonucu açıkla'), () => this.mayor('count')], ['mayMe', Tr('Beni başkan yap'), () => this.mayor('me')], ['mayPanel', Tr('Belediye'), () => this.mayor('panel')]].map(x => [...x, c])),
       ...A('town', Tr('Haber'), [['rumBad', Tr('Kötü haber yay'), () => this.gossip('kill')], ['rumGood', Tr('İyi haber yay'), () => this.gossip('help')], ['rumAll', Tr('Herkes duysun'), () => this.gossip('all')], ['rumClear', Tr('Haberleri sil'), () => this.gossip('clear')]].map(x => [...x, c])),
-      ...A('town', Tr('Yakındaki bina'), [['bldUp', Tr('Seviye yükselt'), () => this.house(1), c], ['bldDown', Tr('Seviye düşür'), () => this.house(-1), c]]),
+      ...A('town', Tr('Yakındaki bina'), [['bldUp', Tr('Seviye yükselt'), () => this.house(1), c], ['bldDown', Tr('Seviye düşür'), () => this.house(-1), c], ['bldFloor', Tr('Üst kata çık, in'), () => this.upstairs(), c]]),
       { id: 'crime', t: 'town', s: Tr('Suç ve ceza'), n: Tr('Suç sahnesi'), b: Tr('Başlat'), k: 'pick', L: () => ['burgle', 'horse', 'rob', 'murder', 'pick', 'arson'].map(q => [q, G.jailCrime(q)]), r: v => this.crimeGo(v) },
       { id: 'free', t: 'town', s: Tr('Kasabalının aklı'), n: Tr('Kendi başına iş'), b: Tr('Başlat'), k: 'pick', L: () => [['aid', Tr('Yara sar')], ['gift', Tr('Hediye')], ['horse', Tr('Atı çal')], ['snitch', Tr('İhbar et')], ['black', Tr('Şantaj')], ['arrest', Tr('Ödül avı')], ['revenge', Tr('Öç')], ['row', Tr('Hesap sor')], ['dice', Tr('Zar')], ['woo', Tr('Çiçek götür')], ['sing', Tr('Şarkı')], ['preach', Tr('Nutuk')], ['nap', Tr('Kestir')], ['follow', Tr('Takip et')]], r: v => this.freeWill(v) },
       ...A('town', Tr('Kasabalının aklı'), [['minds', Tr('Düşünceleri göster'), () => { MindMarks.toggle(); return ['ok', MindMarks.on ? Tr('Açık') : Tr('Kapalı')]; }], ['woes', Tr('Dertlileri listele'), () => { const t = this.needTown(); if (!t) return this.FAR(); const L = G.residents(t).filter(r => !r.dead && G.wilWoe(r)); for (const r of L.slice(0, 6)) UI.feed(`${r.name}: ${G.wilWoeText(r, G.wilWoe(r)) || ''}`); return ['ok', String(L.length)]; }]]),
@@ -272,6 +277,7 @@ const DebugKit = {
   /* son güncellemeler: [ad, gün, aletler] — en yenisi üstte. Yeni bir özellik eklenince buraya bir satır girer */
   NEWS() {
     return [
+      [Tr('Üst katlar'), '30.12', ['bldUp', 'bldFloor']],
       [Tr('Çeşitlilik'), '27.12', ['fallen', 'meet', 'horseB', 'wardAll', 'askMe', 'lifeAll']],
       [Tr('Kanunun duyması ve ödüller'), '26.12', ['addBounty', 'clearLaw']],
       [Tr('Ateş'), '26.12', ['burn', 'fireKit', 'fireMolo', 'burnOut']],
@@ -402,7 +408,7 @@ const DebugKit = {
       case 'perf':
         h = this.sec(Tr('Kare süresi'), `<canvas id="dbg-graph" width="720" height="120"></canvas>` + this.rows([[Tr('Ortalama / en uzun'), 'pavg'], [Tr('Güncelleme'), 'pupd'], [Tr('Çizim'), 'pren']]));
         if (GFX.OLD || G.hy) h += this.sec(Tr('Melez çizimin işlemci dökümü'), this.rows(this.SEGS().map(([k, n], i) => [n, 'sg' + i])) + this.rows([[Tr('Yükseklik tamponu: çizim / yama'), 'sgfg']]));
-        h += this.sec(Tr('Darboğaz ölçümü'), `<p class="dbg-note">${Tr('Çizim aşamaları sırayla kapatılıp ölçülür. Yarım dakika yerinde dur.')}</p><div class="dk-grid">${this.btn(Tr('Ölç'), 'bench')}${this.btn(Tr('Sonucu kopyala'), 'benchCopy')}</div><div class="dbg-bench" id="dbg-bench">${this.benchHtml || ''}</div>`); break;
+        h += this.sec(Tr('Darboğaz ölçümü'), `<p class="dbg-note">${Tr('Çizim aşamaları sırayla kapatılıp ölçülür. Yarım dakika yerinde dur.')}</p><div class="dk-grid">${this.btn(Tr('Ölç'), 'bench')}${this.btn(Tr('Uzun kareleri kopyala'), 'slowCopy')}${this.btn(Tr('Sonucu kopyala'), 'benchCopy')}</div><div class="dbg-bench" id="dbg-bench">${this.benchHtml || ''}</div>`); break;
       case 'town': {
         const id = this.townSel || this.town().id;
         const pick = `<div class="dk-pick"><select id="dbg-town" aria-label="${Tr('Kasaba')}">${W.towns.map(t => `<option value="${t.id}"${t.id === id ? ' selected' : ''}>${this.esc(t.n)}${t.spawned ? ' ●' : ''}</option>`).join('')}</select><button data-act="townReload">${Tr('Yenile')}</button></div>`;

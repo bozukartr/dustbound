@@ -1383,6 +1383,7 @@ const GOODS = {
   wear:  { n: 'Giyim Kolisi', p: 10, look: 'bale', c: '#5a6a8a', src: [['tailor', 1], ['docks', 1.05], ['warehouse', 1.1]] },
   arms:  { n: 'Cephane Sandığı', p: 12, look: 'crate', c: '#5a6a40', src: [['gunsmith', 1], ['warehouse', 1.1]] },
   lux:   { n: 'Lüks Eşya Kolisi', p: 16, look: 'crate', c: '#7a2a3a', src: [['docks', 1], ['warehouse', 1.15]] },
+  fuel:  { n: 'Benzin Fıçısı', p: 3.4, look: 'barrel', c: '#9a2e24', from: 1912, src: [['warehouse', 1], ['docks', 1.08]] },   // otomobil çağında (js/fuel.js)
   // satılmaz: Demiryolu hikâyesinde kesim yerinden ray kampına taşınan traversler
   ties:  { n: 'Travers Demeti', p: 0.8, look: 'ties', src: [] },
   // satılmaz: Sully'nin çiftliğinde samanlıktan ambara taşınan balyalar (Bölüm 6)
@@ -1401,6 +1402,7 @@ const BIZ = {
   pharmacy: { tier: 2, p: 500 },
   cantina:  { tier: 2, p: 535 },
   stable:   { tier: 2, p: 585 },
+  gas:      { tier: 2, p: 560, from: 1912 },   // from: bu yıldan önce kurulmaz
   general:  { tier: 2, p: 635 },
   gunsmith: { tier: 2, p: 680 },
   lumber:   { tier: 2, p: 760 },
@@ -1441,7 +1443,7 @@ const SECTORS = {
   gida:   { n: 'Gıda ve Erzak', types: ['general', 'bakery', 'butcher', 'mill'], ic: 'wheat' },
   icki:   { n: 'İçki ve Eğlence', types: ['saloon', 'cantina', 'brewery', 'gambling'], ic: 'glass' },
   hizmet: { n: 'Hizmet ve Zanaat', types: ['barber', 'laundry', 'tailor', 'pharmacy'], ic: 'scissors' },
-  demir:  { n: 'Demir ve Ahır', types: ['smith', 'stable', 'gunsmith'], ic: 'horseshoe' },
+  demir:  { n: 'Demir ve Ahır', types: ['smith', 'stable', 'gas', 'gunsmith'], ic: 'horseshoe' },
   ticaret:{ n: 'Toptan ve Kereste', types: ['warehouse', 'lumber'], ic: 'crate' },
   konak:  { n: 'Konaklama', types: ['hotel'], ic: 'bed' },
   banka:  { n: 'Bankacılık', types: ['bank'], ic: 'bank' },

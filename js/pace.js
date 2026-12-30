@@ -181,3 +181,40 @@ const Pace = {
       ...[...((typeof D3 !== 'undefined' && D3.faults) || [])].map(([k, q]) => `hata x${q.n} ${k} @ ${q.at}`), 'sn;fps;js;yenileme/bos;kademe;en;cizim;canli;yogun', ...this.log.map(r => r.join(';'))].join('\n');
   },
 };
+
+/* =========================================================
+   Arka plan işlerinin ortak kare payı
+   Sahne akışı, yeni kişi ve at modelleri, radarın zemini ve harita resmi karenin boş kalan süresinde kurulur. Eskiden her birinin
+   kendi bütçesi vardı; ikisi üçü aynı kareye denk gelince kare taşıyordu. Şimdi hepsi aynı paydan harcar: karenin asıl işi
+   (oyun, çizim) düşüldükten sonra kalan süre. Eksikliği görünen iş önce gelir: kurulacak blok ya da model varken harita resmi bekler
+   (ama en çok sekiz kare). Uzun kareler nedeniyle birlikte kaydedilir (report; hata ayıklama panelinde).
+   ========================================================= */
+const BgWork = {
+  left: 4, used: 0, core: 6, held: 0, need: false,
+  slow: [], u: 0, i: 0, d: 0, last: 0, mesh: 0,
+  /* Karenin başında: önceki karenin asıl işi yumuşatılır, bu karenin payı bulunur */
+  begin(js, fm) {
+    const c = Math.max(0, js - this.used); this.core += (Math.min(c, 40) - this.core) * 0.12;
+    this.used = 0; this.mesh = 0; this.left = clamp((fm || 16.7) * 0.82 - this.core, 1, (fm || 16.7) * 0.5);
+  },
+  spend(ms) { this.used += ms; },
+  /* Görünmeyen iş (harita resmi) bu kare en çok ms harcayabilir mi; 0: beklesin */
+  idle(ms) {
+    const r = this.left - this.used;
+    if ((this.need || r < 0.6) && ++this.held < 8) return 0;
+    this.held = 0; return clamp(r * 0.6, 0.4, ms);
+  },
+  /* Görünen iş: en az min, en çok max */
+  room(min, max) { return clamp(this.left - this.used, min, max); },
+  /* Uzun kare: ekranın aralığını bir buçuk kat aşan her kare, süresinin dökümüyle (oyun, arayüz, çizim; kalanı ekran kartı ya da sistem) */
+  note(gap, js) {
+    const vs = Pace.vs || 16.7; if (gap < vs * 1.55 || gap > 900 || G.state !== 'play') return;
+    const P = G.player, t = P && G.world.townAt(P.x, P.y, 60), st = typeof D3 !== 'undefined' && D3.stream ? D3.stream.stats || {} : {};
+    this.slow.push([Math.round(performance.now() / 1000), gap.toFixed(0), js.toFixed(1), this.u.toFixed(1), this.i.toFixed(1), this.d.toFixed(1), (st.ms || 0).toFixed(1), st.pend || 0, this.mesh.toFixed(1), G.ents.length, t ? t.id : '-', P && P.riding ? P.riding.kind : '-'].join(';')); if (this.slow.length > 240) this.slow.shift();
+  },
+  report() {
+    const S = G.settings, r = typeof D3 !== 'undefined' && D3.renderer && D3.renderer.gl, x = r && r.getExtension('WEBGL_debug_renderer_info');
+    return [`FE ${document.lastModified} ${innerWidth}x${innerHeight}@${window.devicePixelRatio || 1} ekran ${(Pace.vs || 0).toFixed(1)}ms ayar ${S.gfxPreset} hy${S.hyRes} golge${S.shadows} isik${S.lightN} sinir${S.fpsCap}`, x ? String(r.getParameter(x.UNMASKED_RENDERER_WEBGL)).slice(0, 90) : '',
+      `asil ${this.core.toFixed(1)}ms`, 'sn;aralik;js;oyun;arayuz;cizim;akis;bekleyen;model;canli;yer;binek', ...this.slow].join('\n');
+  },
+};

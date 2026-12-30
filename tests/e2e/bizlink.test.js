@@ -20,7 +20,7 @@ module.exports = {
           if (!T.maker || !(T.hrs[1] !== T.hrs[0])) bad.push(k + ': usta ya da saat');
           if (!TIER_PLANS[k] && k !== 'hotel') bad.push(k + ': tasarım yok');
           if (!G.secOf(k)) bad.push(k + ': sektörsüz');
-          if (!G.world.buildings.some(b => b.type === k)) bad.push(k + ': dünyada yok');
+          if (!BIZ[k].from && !G.world.buildings.some(b => b.type === k)) bad.push(k + ': dünyada yok');   // from: sonradan açılır (benzin istasyonu, js/fuel.js)
           if (!(G.bizTypeEst(k, TH.town('stclement')).net > 0)) bad.push(k + ': zararına');
         }
         return bad;

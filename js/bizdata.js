@@ -129,6 +129,13 @@ const PRODS = {
     { id: 'saw', n: 'Ölçüye Biçme', ic: 'g:axe', p: 0.5, w: 2, r: {}, k: 'svc', t: 16, eq: 'lathe' },
     { id: 'b_wood', k: 'bulk', out: 'wood', r: { coal: 0.15 }, t: 118, w: 0, eq: 'lathe' },
   ],
+  gas: [
+    { id: 'tank', n: 'Depo Doldurma', ic: 'g:gas', p: 1.15, w: 8, r: { fuel: 0.16 }, k: 'svc', t: 4 },
+    { id: 'gascan', it: 'gascan', w: 3, r: { fuel: 0.09 }, k: 'shelf', t: 1, par: 10 },
+    { id: 'oil', n: 'Yağ Değişimi', ic: 'g:drop', p: 0.55, w: 2, r: { fuel: 0.04 }, k: 'svc', t: 10 },
+    { id: 'tire', n: 'Lastik Yaması', ic: 'g:wheel', p: 0.4, w: 2.5, r: { tools: 0.006 }, k: 'svc', t: 14 },
+    { id: 'cup', n: 'Bir Fincan Kahve', ic: 'coffee', p: 0.1, w: 3, r: { coffee: 0.006 }, k: 'svc', t: 1 },
+  ],
   brewery: [
     { id: 'beer', it: 'beer', w: 10, r: { drink: 0.008 }, k: 'svc', t: 0.8 },
     { id: 'whiskey', it: 'whiskey', w: 4, r: { drink: 0.05 }, k: 'shelf', t: 1.5, par: 12, eq: 'still' },
@@ -164,6 +171,7 @@ const BIZ_T = {
   pharmacy: { cust: 27, items: 1.3, cv: 'day', cap: 8, hrs: [8, 20], maker: 'Eczacı Kalfası' },
   cantina:  { cust: 56, items: 1.8, cv: 'eve', cap: 10, hrs: [10, 24], maker: 'Aşçı' },
   stable:   { cust: 23, items: 1.5, cv: 'day', cap: 12, hrs: [6, 20], maker: 'Seyis' },
+  gas:      { cust: 27, items: 1.25, cv: 'day', cap: 14, hrs: [6, 21], maker: 'Tamirci' },
   general:  { cust: 48, items: 1.7, cv: 'day', cap: 14, hrs: [7, 20], maker: 'Reyon Görevlisi' },
   gunsmith: { cust: 17, items: 1.2, cv: 'day', cap: 9, hrs: [8, 19], maker: 'Silah Ustası' },
   lumber:   { cust: 13, items: 1.4, cv: 'morning', cap: 24, hrs: [6, 18], maker: 'Hızarcı', bulk: 40 },
@@ -182,7 +190,7 @@ const BIZ_CURVE = {
 /* Mevsimin talebe etkisi: [ilkbahar, yaz, sonbahar, kış] */
 const BIZ_SEASON = {
   bakery: [1, 0.95, 1.05, 1.1], cantina: [1, 1.1, 1, 0.9], saloon: [1, 1.05, 1, 1.05], hotel: [1.05, 1.15, 1, 0.85], tailor: [1, 0.9, 1.15, 1.15],
-  pharmacy: [1, 0.9, 1.05, 1.25], mill: [0.9, 1, 1.25, 0.9], lumber: [1.05, 1.1, 1.05, 0.95], stable: [1, 1.1, 1.05, 0.9], smith: [1.05, 1.05, 1.05, 0.9],
+  pharmacy: [1, 0.9, 1.05, 1.25], mill: [0.9, 1, 1.25, 0.9], lumber: [1.05, 1.1, 1.05, 0.95], stable: [1, 1.1, 1.05, 0.9], smith: [1.05, 1.05, 1.05, 0.9], gas: [1.05, 1.15, 1, 0.8],
 };
 
 /* ---- Çalışanlar ----

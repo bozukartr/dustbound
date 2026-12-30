@@ -386,7 +386,7 @@ const RuinSystems = {
   ruinDayTick() {
     const W = this.world, S = W && W.searched;
     if (!S) return;
-    for (const [k, d] of S) if (d < this.day) { const i = k < 0 ? -k - 1 : k; S.delete(k); W.invalidateChunkAt((i % WW) * TS + 8, Math.floor(i / WW) * TS + 8, true); }
+    for (const [k, d] of S) if (d < this.day) { const i = k < 0 ? -k - 1 : k >= UP_KEY ? k - UP_KEY : k; S.delete(k); W.invalidateChunkAt((i % WW) * TS + 8, Math.floor(i / WW) * TS + 8, true); }
     this.officeSyncAll();
   },
 };

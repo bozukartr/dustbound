@@ -210,7 +210,7 @@ const UI = {
       if (Film.on) this.timers.radar = 0;   // sinematikte radar görünmez
       else if (this.timers.radar <= 0 && !this.mapShown()) { this.timers.radar = Touch.on ? 1 / (G.mobileBusy ? 8 : 12) : 1 / 20; this.drawRadar(); }
       // radarın yakın harita parçaları her karede küçük bir payla pişer (eskiden radar çizilirken 3 ms'lik tek hamle: o kare uzuyordu)
-      else if (!this.mapShown() && G.world) { const W = G.world; W.mapWork(Touch.on && G.mobileBusy ? 0.35 : 0.7); if (W._mapQ) this.mapTrickle(W); }
+      else if (!this.mapShown() && G.world) { const W = G.world, D = W._mapD, m = (D && D.jobs.size) || W._mapQ ? BgWork.idle(Touch.on ? 0.8 : 2.5) : 0; if (m) { const a = performance.now(); W.mapWork(Math.min(m, Touch.on && G.mobileBusy ? 0.35 : 0.7)); if (W._mapQ) this.mapTrickle(W, m); BgWork.spend(performance.now() - a); } }
       InteractMarks.update(dt);   // etkileşim belirteçleri: kamera bu karede yerine oturduktan sonra (js/imarks.js)
       Nav.edge();                 // hedef ekranın dışındaysa kenarda yön oku (js/nav.js)
       this.feedUpdate(dt);
@@ -1224,7 +1224,7 @@ const UI = {
      yaklaşınca, yakınlaşma ya da gün ışığı değişince, yeni harita parçası hazır olunca, sis açılınca. Yenileme arka katmanda
      adım adım sürer (her radar çizimi bir adım), bitince iki katman yer değiştirir: bir kareye yığılmaz. */
   radarLayer(c, tx, ty, z, dk, C, R) {
-    const M = 1.4, W = G.world, L = this._rLay || (this._rLay = { cv: makeCanvas(8, 8), bk: makeCanvas(8, 8), t: -1e9, keep: [] }), now = performance.now(), D = Touch.on ? dk : dk * 1.5, N = Math.round(2 * R * M * D), night = 1 - G.daylight;   // D: masaüstünde katman bir buçuk kat sık, dönerken bulanıklaşmaz
+    const M = 1.4, W = G.world, L = this._rLay || (this._rLay = { cv: makeCanvas(8, 8), bk: makeCanvas(8, 8), t: -1e9, keep: [] }), now = performance.now(), D = Touch.on ? dk : dk * 1.25, N = Math.round(2 * R * M * D), night = 1 - G.daylight;   // D: masaüstünde katman bir buçuk kat sık, dönerken bulanıklaşmaz
     const off = Math.hypot(L.x - tx, L.y - ty) * z / (R * (M - 1) * 0.92), zoom = Math.abs(L.z / z - 1) / (Touch.on ? 0.13 : 0.06), ver = (W._mapVer || 0) * 1e5 + (G.fogVer || 0), age = now - L.t;
     for (const j of L.keep) j.t = now;   // sıradaki yakın parçalar hâlâ isteniyor (World.mapWork bir saniyede bırakır)
     const swap = () => { const J = L.job; L.job = null; [L.cv, L.bk] = [L.bk, L.cv]; L.keep = W._mapD ? [...W._mapD.jobs.values()].filter(j => j.t >= J.t) : []; Object.assign(L, J.at); };
@@ -1235,7 +1235,8 @@ const UI = {
       L.job = { t: now, at: { w: W, n: N, x: tx, y: ty, z, night, ver, t: now }, g: this.radarGround(q, tx, ty, z / M, z >= 1.2, 1 / M, C, R) };
     };
     if (L.w !== W || L.n !== N || off > 1 || zoom > 1) { begin(); for (const s of L.job.g) void s; swap(); }
-    else if (L.job || off > 0.7 || zoom > 0.7 || Math.abs(L.night - night) > 0.05 || (age > 1500 && ver !== L.ver) || age > 12000) { if (!L.job) begin(); if (L.job.g.next().done) swap(); }
+    // sahne kurulurken yenileme bekler; kenara yaklaşınca (off) beklemez
+    else if (L.job || off > 0.55 || zoom > 0.7 || Math.abs(L.night - night) > 0.05 || (age > 1500 && ver !== L.ver) || age > 12000) { if (off < 0.8 && zoom < 0.9 && BgWork.need && (L.hold = (L.hold || 0) + 1) < 12) { /* bekle */ } else { const a = performance.now(); L.hold = 0; if (!L.job) begin(); if (L.job.g.next().done) swap(); else { const q = L.px || (L.px = makeCanvas(1, 1).getContext('2d')); q.drawImage(L.bk, 0, 0, 1, 1); }   /* tuval bu adımın çizgilerini şimdi işler: hepsi son karede birikmez */ BgWork.spend(performance.now() - a); } }
     const e = R * M * z / L.z;
     c.imageSmoothingEnabled = true;
     c.drawImage(L.cv, C + (L.x - tx) * z - e, C + (L.y - ty) * z - e, 2 * e, 2 * e);
@@ -1263,7 +1264,7 @@ const UI = {
     };
     c.lineCap = 'round'; c.lineJoin = 'round';
     for (let ri = 0; ri < W.roads.length; ri++) {
-      const r = W.roads[ri];
+      const r = W.roads[ri]; if (ri && ri % 24 === 0) yield;
       if (!poly(r.pts, 2)) continue;
       c.strokeStyle = 'rgba(92,62,36,0.85)'; c.lineWidth = (r.spur ? 1.6 : 2.6) * lw; c.stroke();
       c.strokeStyle = 'rgba(214,190,140,0.9)'; c.lineWidth = (r.spur ? 0.6 : 1.1) * lw; c.stroke();
@@ -1906,13 +1907,13 @@ const UI = {
   },
   /* Genel haritanın bölgeleri oyun sürerken. Oyuncunun çevresi (radar gösterir): boş karelerde, işlemci hep doluysa on karede bir. Uzak
      bölgeler yalnız harita açılınca görünür: oyuncu dururken ve işlemci boşken dolar, giderken kareden pay almaz */
-  mapTrickle(W) {
+  mapTrickle(W, m = 2.5) {
     const busy = G.jsMs >= 9 || (Touch.on && (G.mobileBusy || (typeof D3 !== 'undefined' && D3.streamStore && D3.streamStore().stats.pend)));
     const P = G.player, cx = P.x / TS, cy = P.y / TS, far = W.mapNext(cx, cy) > 330;
     if (Math.abs(P.x - (this._mapX || 0)) + Math.abs(P.y - (this._mapY || 0)) > 24) { this._mapX = P.x; this._mapY = P.y; this._mapMv = performance.now(); }
     if (far && Touch.on && (busy || performance.now() - (this._mapMv || 0) < 1500)) return;
     if (busy && (this._mapSkip = (this._mapSkip || 0) + 1) < 10) return;
-    this._mapSkip = 0; W.mapFill(Touch.on ? 0.8 : 2.5, cx, cy, far);
+    this._mapSkip = 0; W.mapFill(Math.min(m, Touch.on ? 0.8 : 2.5), cx, cy, far);
   },
   /* Çentik ve alt çubuk payı, piksel (tuvaldeki süsler ve düğme yerleri için; CSS'teki --sl, --sr, --st, --sb). iPhone payı açılıştan
      biraz sonra bildirebilir, telefon baş aşağı dönünce yan değiştirir: iki saniyede bir yeniden okunur, değiştiyse düğmeler yerleşir */
@@ -3464,8 +3465,9 @@ const UI = {
         const it = [];
         const A = G.activeBounty;
         if (A) it.push({ html: `<p class="active-b">${Tr`Aktif: <b>${A.name}</b> — ${A.done ? Tr('Etkisiz hale getirildi. Ödülü bir şerif ofisinden al.') : Tr('{0} civarında.', A.where)}`}</p>` });
+        if (A && !A.done) it.push({ icon: '✕', label: Tr('Bu İşi Bırak'), fn: () => G.bountyDrop() });
         for (const b of G.bounties) {
-          it.push({ icon: '📜', label: b.name, right: fmtMoney(b.reward), disabled: !!A, why: Tr('Önce aktif ödül avını tamamla.'),
+          it.push({ icon: '📜', label: b.name, right: fmtMoney(b.reward), disabled: !!A, why: Tr('Önce aktif ödül avını bitir ya da bırak.'),
             sideHtml: Evrak.ilan(b),
             fn: () => { G.activeBounty = Object.assign({}, b, { done: false, spawned: false }); G.bounties = G.bounties.filter(x => x !== b); G.setWaypoint(b.x, b.y); this.feed(Tr('📜 Ödül avı kabul edildi. Hedef haritada işaretlendi.')); } });
         }
