@@ -84,6 +84,6 @@ Oyun sayfası `contextIsolation` ve `sandbox` açıkken çalışır; Node erişi
 ## Bilinen eksikler
 
 - macOS paketinde Apple Developer imzası ve notarization yok (yukarıda **Mac sürümü**).
-- `steam/screenshots/en/` altındaki mağaza görüntüleri **eski 2B çizimden**; bugünkü 3B oyunla yeniden çekilmeden mağazaya yüklenmemeli (`tools/steam-shots.js` de 3B'ye uyarlanmalı).
+- Mağaza görüntüleri (`../steam/screenshots/`, 6 adet 1920×1080, `node tools/steam-shots.js`) oyuncunun kamerası ve arayüzüyle çekilir; ışıkları oyunun kendi ışığından zengindir (yalnız çekim aracında). Oyunun kendi ışığıyla çekmek için `--duz`.
 - Kapsül resimleri depoda yok.
 - `steam/scripts/` altında Mac deposu tanımlı değil (Windows ve Linux var).
