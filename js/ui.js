@@ -3464,8 +3464,9 @@ const UI = {
         const it = [];
         const A = G.activeBounty;
         if (A) it.push({ html: `<p class="active-b">${Tr`Aktif: <b>${A.name}</b> — ${A.done ? Tr('Etkisiz hale getirildi. Ödülü bir şerif ofisinden al.') : Tr('{0} civarında.', A.where)}`}</p>` });
+        if (A && !A.done) it.push({ icon: '✕', label: Tr('Bu İşi Bırak'), fn: () => G.bountyDrop() });
         for (const b of G.bounties) {
-          it.push({ icon: '📜', label: b.name, right: fmtMoney(b.reward), disabled: !!A, why: Tr('Önce aktif ödül avını tamamla.'),
+          it.push({ icon: '📜', label: b.name, right: fmtMoney(b.reward), disabled: !!A, why: Tr('Önce aktif ödül avını bitir ya da bırak.'),
             sideHtml: Evrak.ilan(b),
             fn: () => { G.activeBounty = Object.assign({}, b, { done: false, spawned: false }); G.bounties = G.bounties.filter(x => x !== b); G.setWaypoint(b.x, b.y); this.feed(Tr('📜 Ödül avı kabul edildi. Hedef haritada işaretlendi.')); } });
         }

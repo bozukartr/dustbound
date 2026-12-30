@@ -105,7 +105,7 @@ const JournalUI = {
     if (S && S.inv && G.day <= S.inv.d) { const q = G.gangPoi(S.inv.g); L.push({ ic: 'talk', t: G.gangN(S.inv.g), x: Tr('Kampta seni bekliyorlar. Silahını çekmeden gir.'), u: G.gangJobLeft({ u: S.inv.d }), go: at(q.x, q.y, Tr('Çete Kampı')) }); }
     if (B) {
       const near = (b) => dist2(b.door.x, b.door.y, P.x, P.y), o = B.done && G.world.buildings.filter(b => b.type === 'sheriff' && b.door).sort((a, b) => near(a) - near(b))[0];
-      L.push({ ic: 'skull', t: Tr`Ödül Avı: ${B.name}`, x: B.done ? Tr('Teslim ettin. Ödülünü şerif ofisinden al.') : Tr('Canlı getirirsen ödülün tamamı, ölüsüne yarısı.'), r: fmtMoney(B.reward), go: B.done ? o && at(o.door.x, o.door.y, o.name) : at(B.bx || B.x, B.by || B.y, B.name) });
+      L.push({ ic: 'skull', t: Tr`Ödül Avı: ${B.name}`, x: B.done ? Tr('Teslim ettin. Ödülünü şerif ofisinden al.') : Tr('Canlı getirirsen ödülün tamamı, ölüsüne yarısı.'), r: fmtMoney(B.reward), go: B.done ? o && at(o.door.x, o.door.y, o.name) : at(B.bx || B.x, B.by || B.y, B.name), no: B.done ? null : () => G.bountyDrop() });
     }
     const f = G.favNow(); if (f) L.push({ ic: 'heartp', t: f.who, x: f.x, u: Tr`${f.h} saat`, late: f.h <= 3, go: G.favPoint() && (() => { G.setWaypoint(null); G.favMark(true); }) });
     if (G.meet) { const w = G.meetWhen(), b = G.meetB(); L.push({ ic: 'mail', t: G.meet.k === 'table' ? Tr('Baronlar Masası') : Tr('Randevu'), x: G.meet.who.map(id => MAGNATES[id].n).join(', '), w: w.b, u: w.h, go: b && at(b.door.x, b.door.y, Tr('Toplantı')), no: () => G.meetDrop() }); }

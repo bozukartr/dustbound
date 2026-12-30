@@ -298,6 +298,16 @@ const CarrySystems = {
     B.noted = 1;
     UI.toast(Tr('Hedef Etkisiz'), Tr`${e.name} — bağla ve şerif ofisine canlı teslim et: ${fmtMoney(B.reward)}`, 'bounty');
   },
+  /* Süren ödül avını bırak (günlükten ya da ilan panosundan): ilan panoya döner, istersen yeniden alınır. Aranan ve adamları sıradan
+     haydut olur, uzaklaşınca kaybolur; haritadaki işareti ve hedefi silinir. Etkisiz hâle getirilenin ödülü beklerken bırakılmaz */
+  bountyDrop() {
+    const B = this.activeBounty; if (!B || B.done) return false;
+    for (const e of [...this.ents, ...this.stowedAll()]) if (e.camp === 'b' + B.id || e.bountyId === B.id) { e.keep = false; if (e.bountyId) { e.bountyId = undefined; e.role = 'bandit'; } }
+    const w = this.waypoint; if (w && [[B.x, B.y], [B.bx, B.by]].some(q => q[0] === w.x && q[1] === w.y)) this.setWaypoint(null);
+    const { done, spawned, status, bx, by, noted, ...I } = B, back = this.bounties && String(B.id)[0] === 'b'; void [done, spawned, status, bx, by, noted];
+    if (back) this.bounties.unshift(I); else if (B.nc) { const q = this.ncr.w.find(q => q.id === B.nc); if (q) q.on = 0; }
+    this.activeBounty = null; UI.feed(Tr`${B.name} peşini bıraktın.`); return true;
+  },
   /* Şerifin bu kişi için ödeyeceği para (0: aranmıyor) */
   wantedValue(e) {
     if (e.kind !== 'npc') return 0;
