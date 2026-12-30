@@ -29,9 +29,10 @@ module.exports = {
     await t.step('Blok sınırında sürekli, iki üçgenle birebir uyumlu sırt ve yaya tırmanış', async () => {
       const r = await p.evaluate(() => {
         const P = G.player, W = G.world, tx = 640, ty = 640, x = tx * TS, y = ty * TS + 8;
+        W._banks = W._deck = null;   // buradan geçen gerçek yolun şevi ve köprüsü kurulan sırta karışmasın
         for (let j = -30; j <= 30; j++) for (let i = -30; i <= 54; i++) {
           const k = (ty + j) * WW + tx + i, high = i >= 0 && i < 40;
-          W.flags[k] = W.obj[k] = 0; W.tile[k] = high ? T.CLIFF : T.ROAD; W.elev[k] = high ? Math.min(255, (Math.min(i, 39 - i) + 1) * 18) : 0;   // haritadaki sırtlar gibi basamak basamak yükselir
+          W.flags[k] = W.obj[k] = 0; W.tile[k] = high ? T.CLIFF : T.ROAD; W.elev[k] = high ? 255 : 0;
         }
         W.refreshArea(tx - 30, ty - 30, tx + 54, ty + 30);
         let error = 0, step = 0;
