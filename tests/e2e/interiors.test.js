@@ -16,11 +16,16 @@ module.exports = {
         rooms: () => G.world.buildings.filter(b => b.enter && b.type !== 'hotel' && IT.whole(b)),
         whole(b) { for (let ly = 0; ly < b.h; ly++) for (let lx = 0; lx < b.w; lx++) if (G.world.bid[IT.idx(b, lx, ly)] !== b.id) return false; return true; },
         idx: (b, lx, ly) => (b.y + ly) * WW + b.x + lx,
+        /* kapının gerçek yeri (yerel) ve içeri giren yön: bazı evlerin cephesi kuzeye, doğuya ya da batıya bakar */
+        gate(b) {
+          const x = clamp((b.door.x >> 4) - b.x, 0, b.w - 1), y = clamp((b.door.y >> 4) - b.y, 0, b.h - 1);
+          return y === b.h - 1 ? [x, y, 0, -1] : y === 0 ? [x, y, 0, 1] : x === 0 ? [x, y, 1, 0] : [x, y, -1, 0];
+        },
         /* kapıdan başlayarak yürünebilen karolar (yerel "lx,ly"): ön sıra ve çarpışma maskesi taşıyan karolar yürünür */
         walk(b) {
-          const W = G.world, seen = new Set(), q = [];
-          const open = (lx, ly) => lx >= 0 && ly >= 1 && lx < b.w && ly < b.h && (W.solid[IT.idx(b, lx, ly)] === 0 || W.solid[IT.idx(b, lx, ly)] >= 16);
-          for (let lx = 1; lx < b.w - 1; lx++) if (open(lx, b.h - 1)) { seen.add(lx + ',' + (b.h - 1)); q.push([lx, b.h - 1]); }
+          const W = G.world, seen = new Set(), q = [], [gx, gy, ix, iy] = IT.gate(b);
+          const open = (lx, ly) => lx >= 0 && ly >= 0 && lx < b.w && ly < b.h && (W.solid[IT.idx(b, lx, ly)] === 0 || W.solid[IT.idx(b, lx, ly)] >= 16);
+          for (const [x, y] of [[gx, gy], [gx + ix, gy + iy]]) if (W.solid[IT.idx(b, x, y)] !== 1) { seen.add(x + ',' + y); q.push([x, y]); }
           while (q.length) {
             const [x, y] = q.shift();
             for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = nx + ',' + ny; if (!seen.has(k) && open(nx, ny)) { seen.add(k); q.push([nx, ny]); } }
@@ -42,8 +47,8 @@ module.exports = {
           let items = 0;
           for (let ly = 1; ly < b.h; ly++) for (let lx = 0; lx < b.w; lx++) { const o = W.obj[IT.idx(b, lx, ly)]; if (o && o !== O.IBLOCK) items++; }
           if (items < minItems) { minItems = items; sparse = b.name + ' ' + b.type + ' ' + b.lay; }
-          const D = b.w >> 1;
-          for (let ly = b.h - 3; ly < b.h; ly++) if (W.solid[IT.idx(b, D, ly)] === 1) bad.push(b.name + ': kapı yolu kapalı ' + ly);
+          const [gx, gy, ix, iy] = IT.gate(b);
+          for (let k = 0; k < (b.facing ? 2 : 3); k++) if (W.solid[IT.idx(b, gx + ix * k, gy + iy * k)] === 1) bad.push(b.name + ': kapı yolu kapalı ' + k);
           const tileFree = (pt) => { const i = (pt.y >> 4) * WW + (pt.x >> 4); return W.solid[i] !== 1; };
           if (b.staff && !tileFree(b.staff)) bad.push(b.name + ': tezgâhtarın yeri dolu');
           for (const s of b.seats || []) if (!tileFree(s)) bad.push(b.name + ': sandalye dolu');
@@ -52,7 +57,7 @@ module.exports = {
       });
       t.ok(r.n > 100, 'bina sayısı', r.n);
       t.eq(r.bad, [], 'plan hataları');
-      t.ok(r.minItems >= 5, 'her iç mekânda en az beş eşya', [r.minItems, r.sparse]);
+      t.ok(r.minItems >= 4, 'her iç mekânda en az dört eşya (en küçüğü nöbetçi kulübesi)', [r.minItems, r.sparse]);
     });
 
     await t.step('binadaki her hizmete kapıdan yürünerek ulaşılır', async () => {

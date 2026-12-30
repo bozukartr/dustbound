@@ -73,6 +73,25 @@ const FixedWorld = (() => {
     }
     w._authored={cells,sectors};
   }
+  /* Haritaya elle konan sokak lambasının dosyada ışığı yoksa eklenir (yoksa direk gece karanlık durur, elektrik gelince de öyle kalır) */
+  function lampLights(w) {
+    const lit=new Set(); for (const l of w.lights) if (l.type==='lamp') lit.add((l.y>>4)*WW+(l.x>>4));
+    for (let i=w.obj.indexOf(O.LAMP);i>=0;i=w.obj.indexOf(O.LAMP,i+1)) if (!lit.has(i)) w.lights.push({x:(i%WW)*TS+8,y:((i/WW)|0)*TS+2,r:55,type:'lamp'});
+  }
+  /* Harita dosyasındaki yazılar Türkçedir (bina, yer ve keşif adları, notlar): oyunun diline çevrilir, dil değişince yeniden
+     (js/i18n.js setLang). Oyunda değişmiş bir ad (satın alınan ev, yeniden adlandırılan yer) olduğu gibi kalır */
+  function texts(w) {
+    const L=w._tx=[], names=new Map(w.towns.map(t=>[t.id,t.n+' ']));
+    const add=(o,keys,head='')=>{ for (const k of keys) if (o && typeof o[k]==='string' && o[k]) L.push([o,k,o[k],o[k],head]); };
+    for (const b of w.buildings) { const h=names.get(b.town)||''; add(b,['name'],b.name?.startsWith(h) ? h : ''); }
+    for (const p of w.pois) add(p,['n','desc','title','note']);
+    for (const t of w.towns) add(t,['desc']);
+    if (w._authored) for (const s of w._authored.cells.values()) add(s,['title','text','hint']);
+  }
+  function speak(w) {
+    if (!w?._tx) return;
+    for (const r of w._tx) { const [o,k,src,last,head]=r; if (o[k]===last) o[k]=r[3]=I18N.place(src,head); }
+  }
   /* Arka planda hazırlık (menü): iş 7 ms'lik dilimlere bölünür, her dilim bir kare çizildikten hemen sonra çalışır: menünün karesinden
      geriye kalan boşluğu kullanır, menü takılmaz. Oyuna girilince (bg = false) kalanı ara vermeden biter */
   let bg=false;
@@ -121,8 +140,10 @@ const FixedWorld = (() => {
     await slices(RoadBed.steps(w,p.discoveries));   // rayla aynı çizgideki yollar rayın yanına alınır (js/roadbed.js)
     await slices(Bridges.steps(w));   // suyu geçen yollar ve raylar (js/bridges.js)
     indexSites(w,p.discoveries);
+    lampLights(w);
     DT.mount(w);   // salonların duvarına dart tahtası (js/darts.js)
     Jail.mount(w);   // şerif ofislerinin hücresi (js/jail.js)
+    texts(w); speak(w);
     w._bt=SaveMove.table(w);   // kayda yazılır: harita değişirse eski bina numaraları buradan çevrilir
     w.rng=new RNG(w.seed*7+13);
     progress(Tr('Harita çiziliyor...'),.82);
@@ -237,5 +258,5 @@ const FixedWorld = (() => {
         check:()=>available(g,s),fn:()=>visit(g,s)}],8,'editor:'+s.id);
     }
   }
-  return {load,decode,nearby,warm,prep,get ready() { return !!(ahead && ahead.done); }};
+  return {load,decode,nearby,warm,prep,speak,get ready() { return !!(ahead && ahead.done); }};
 })();

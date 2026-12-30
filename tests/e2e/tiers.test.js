@@ -50,7 +50,7 @@ module.exports = {
 
     await t.step('planlar geçerli: boyut, kapı yolu, ulaşılabilir eşya ve işletmeci, zorunlu eşyalar', async () => {
       const r = await p.evaluate(() => {
-        const bad = [], WALK = new Set(['.', '@', 'c', '1']), FUNC = new Set('TPpBSDUYHVeM'), GROUP = 'CRL';
+        const bad = [], WALK = new Set(['.', '@', 'c', '1', 'φ']), FUNC = new Set('TPpBSDUYHVeM'), GROUP = 'CRL';
         const REQ = {
           hs_shack: 'BH', hs_cabin: 'BHS', hs_house: 'BBHSU', barber: 'YY@', laundry: 'CU@', bakery: 'C@', butcher: 'C@', tailor: 'CM@', mill: 'C@', smith: 'Cfv@',
           pharmacy: 'C@', cantina: 'R1TP@', stable: 'LCZ~@', general: 'C@', saloon: 'R1TPp@', brewery: 'DV', gambling: 'RPe@', bank: 'C@$D',

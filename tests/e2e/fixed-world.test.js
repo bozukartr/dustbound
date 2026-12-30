@@ -26,6 +26,8 @@ module.exports = {
     t.ok(result.id && result.ok && result.restored===result.id && result.found,'Harita ve keşif durumu geri yüklenmeli');
     t.ok(result.same && result.fresh && result.refs,'Sabit şehirler ve bina ilişkileri korunmalı');
     t.ok(result.moved,'Diğer dünyanın kaydı bu haritaya taşınmalı');
+    // haritadaki her sokak lambası ışık verir (dosyada ışığı olmayanlara yüklenirken eklenir)
+    t.eq(await page.evaluate(()=>{ const w=G.world, lit=new Set(w.lights.filter(l=>l.type==='lamp').flatMap(l=>{ const i=(l.y>>4)*WW+(l.x>>4); return [i,i+WW]; })); let n=0; for(let i=w.obj.indexOf(O.LAMP);i>=0;i=w.obj.indexOf(O.LAMP,i+1)) if(!lit.has(i)) n++; return n; }),0,'sönük sokak lambası olmamalı');
     // harita dosyası ayrı iş parçacığında açılır (js/world-unpack.js); açılamazsa sayfada: ikisi aynı dünyayı kurar
     const two=await page.evaluate(async()=>{
       const sum=(a)=>{ let x=2166136261; const u=new Uint8Array(a.buffer); for(let i=0;i<u.length;i++) x=Math.imul(x^u[i],16777619); return x>>>0; };

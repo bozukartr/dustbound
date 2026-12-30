@@ -47,6 +47,7 @@ const I18N = {
     if (typeof document !== 'undefined') document.documentElement.lang = code;
     this.localizeTables();
     this.localizeDom();
+    if (typeof G !== 'undefined' && G.world && typeof FixedWorld !== 'undefined') FixedWorld.speak(G.world);   // haritadaki adlar ve notlar
   },
   /* Anahtarı çevir; yoksa Türkçe kaynağı döndür (bağlam önekini atarak) */
   look(key) {
@@ -57,6 +58,16 @@ const I18N = {
     }
     if (key.charCodeAt(0) === 64 /* @ */) { const b = key.indexOf('|'); if (b > 0) return key.slice(b + 1); }
     return key;
+  },
+
+  /* Haritadaki ad: bütünü, kasaba adından (head: "Harlow ") sonrası, "{0} Kulübü" kalıbı ya da "… Çiftliği Ambarı" */
+  place(s, head = '') {
+    const D = this.dict; if (!D) return s;
+    const rest = s.slice(head.length), m = / Ambarı$/.exec(s);
+    if (D[s] !== undefined) return D[s];
+    if (D[rest] !== undefined) return head + D[rest];
+    if (head && D['{0} ' + rest] !== undefined) return D['{0} ' + rest].replace('{0}', head.trim());
+    return m && !head ? (D['{0} Ambarı'] || '{0} Ambarı').replace('{0}', this.place(s.slice(0, m.index))) : s;
   },
 
   /* ---- Veri tabloları ---- */

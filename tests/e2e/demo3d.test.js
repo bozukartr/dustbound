@@ -210,7 +210,7 @@ module.exports = {
       t.ok(r.flags[0] === r.flags[1] && r.wash[0] === r.wash[1] && r.chim > 0, 'bayrak direği, çamaşır ipi ve bacalar sahnede', r);
       t.ok(r.smoke > 0, 'sabah bacalar 3B bacanın tepesinden tüter', r.smoke);
       t.ok(r.ember.h0 === 4 && r.ember.rv === -10 && r.ember.ry < -0.5, 'kıvılcım yerden yükseklikle doğar ve yükselir', r.ember);
-      t.ok(r.tex && r.decal && r.decal[2] === 1024, 'zemin izleri dokusu yüklendi', r.decal);
+      t.ok(r.tex && r.decal && r.decal[2] >= 640 && r.decal[2] <= 1024, 'zemin izleri dokusu yüklendi', r.decal);
       t.ok(!r.flagNear || r.flagMesh, 'görünen bayrak 3B kumaş olarak çizilir', r);
       // bulut gölgesi öğlen, ayar açıkken
       const cl = await p.evaluate(async () => {

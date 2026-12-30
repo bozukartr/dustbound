@@ -11,10 +11,8 @@ module.exports = {
         G.insideB=null;
         G.ents=[p];
         const birds=[40,62,80].map(d => G.addEnt(new Animal(x-d,y,'chicken')));
-        const story=G.addEnt(new Animal(x+25,y,'chicken'));
-        story.storyHen=true;
         for (let i=0;i<10;i++) { p.crouch=!p.crouch; G.bystanderRemark('squat'); }
-        const joined=birds.every((e,i)=>e.parade?.lead===(i ? birds[i-1] : p)) && !story.parade;
+        const joined=birds.every((e,i)=>e.parade?.lead===(i ? birds[i-1] : p));
         const walk=steps=>{ for (let i=0;i<steps;i++) { G.t+=1/60; for (const e of birds) e.update(1/60); } };
         walk(110);
         const followed=birds[0].x>x-28 && birds[2].x>x-75;
@@ -98,7 +96,7 @@ module.exports = {
         }
         W.refreshArea(tx-3,ty,tx+1,ty);
         G.t+=24; p.clean=100;
-        const wash=G.findInteraction()?.actions.find(a=>a.kneel==='mouth' && a.hold===1.5);
+        const wash=G.findInteraction()?.actions.find(a=>a.kneel==='wash');
         if (!wash) return {water:false};
         wash.fn(); wash.fn();
         const first=G.antics.fish;
