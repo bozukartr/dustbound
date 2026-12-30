@@ -14,7 +14,7 @@
 const BL_TIER = { eco: 0, std: 1, adv: 2, lux: 3 };   // oyuncunun kurduğu yapının kademesi
 const BL_TALL = new Set(['hotel', 'bank', 'county', 'general', 'saloon', 'gambling', 'post', 'pharmacy', 'tailor']);   // üç kata çıkabilen
 const BL_LOW = new Set(['stable', 'barn', 'church', 'school', 'station', 'docks', 'warehouse', 'mill', 'lumber', 'mine', 'ranch', 'cabin', 'property']);   // ahşap kalan
-const BL_NONE = new Set(['market', 'lighthouse', 'mineentrance', 'hermit', 'ruin', 'lot']);
+const BL_NONE = new Set(['armsworks', 'fabhq', 'fabmess', 'fabstore', 'market', 'lighthouse', 'mineentrance', 'hermit', 'ruin', 'lot']);
 const bLvCap = (type) => BL_NONE.has(type) || !BUILDINGS[type] || BUILDINGS[type].ruin ? 1 : BL_LOW.has(type) ? 2 : BL_TALL.has(type) ? 5 : 4;
 /* Binanın seviyesi: kayıttaki (b.face), oyuncunun kurduğunda kademesi, yoksa kasabanın başlangıçtaki hâline göre (b.lv0) */
 function bLv(b) {

@@ -18,7 +18,7 @@ module.exports = {
           if (!P || P.filter(q => q.w > 0).length < 3) bad.push(k + ': en az üç ürün');
           if (!(T.cust > 0 && T.items > 0 && T.cap > 0) || !BIZ_CURVE[T.cv] || BIZ_CURVE[T.cv].length !== 24) bad.push(k + ': müşteri ya da saat eğrisi');
           if (!T.maker || !(T.hrs[1] !== T.hrs[0])) bad.push(k + ': usta ya da saat');
-          if (!TIER_PLANS[k] && k !== 'hotel') bad.push(k + ': tasarım yok');
+          if (!TIER_PLANS[k] && k !== 'hotel' && !BIZ[k].big) bad.push(k + ': tasarım yok');
           if (!G.secOf(k)) bad.push(k + ': sektörsüz');
           if (!BIZ[k].from && !G.world.buildings.some(b => b.type === k)) bad.push(k + ': dünyada yok');   // from: sonradan açılır (benzin istasyonu, js/fuel.js)
           if (!(G.bizTypeEst(k, TH.town('stclement')).net > 0)) bad.push(k + ': zararına');

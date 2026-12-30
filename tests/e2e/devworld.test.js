@@ -77,7 +77,7 @@ module.exports = {
         const dev = W.buildings.filter(b => b.dkey).map(b => b.id), before = __reach(__reach0), devReach = __reach(dev);
         return {
           overlap: [...new Set(overlap)], onStreet: [...new Set(onStreet)], streetLost: [...new Set(streetLost)], dev: dev.length,
-          lost: __reach0.filter(id => !before.includes(id)), devBad: dev.filter(id => !devReach.includes(id)),
+          lost: __reach0.filter(id => !before.includes(id)), devBad: dev.filter(id => !devReach.includes(id) && G.world.buildings[id].type !== 'armsworks' && !G.world.buildings[id].fh),   // fabrika ve işçi evleri kasabanın dışında, kendi yolundadır (factory sınaması)
           lv: W.towns.map(t => G.devStreetLv(t)), avg: ms.reduce((a, b) => a + b, 0) / ms.length, max: Math.max(...ms),
           types: [...new Set(W.buildings.filter(b => b.dkey).map(b => b.type))],
         };

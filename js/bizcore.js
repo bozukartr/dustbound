@@ -70,7 +70,7 @@ const BizCore = {
     if (z.type === 'warehouse') { for (const p of this.whProds()) if (GOODS[p.good].p < 7) z.g[p.good] = 2; return; }
     const need = this.bizNeed(z);
     for (const g in need) z.g[g] = bizR2(Math.max(0.4, need[g] * n));
-    for (const p of PRODS[z.type]) if (p.k === 'shelf') z.sh[p.id] = Math.round(p.par * 0.5);
+    for (const p of PRODS[z.type]) if (p.k === 'shelf') z.sh[p.id] = Math[p.wp ? 'floor' : 'round'](p.par * 0.5);   // silah pahalıdır: yarımı yuvarlanmaz
   },
 
   /* ---------------- ürünler ve fiyat ---------------- */
@@ -81,14 +81,15 @@ const BizCore = {
     const L = PRODS[z.type] || [], y = this.year, F = z.site ? null : this.bizFx(z);
     return L.filter(p => (!p.from || y >= p.from) && (!p.only || (F && F.prod[p.only])));
   },
-  prodName(p) { return p.good ? GOODS[p.good].n : p.out ? GOODS[p.out].n : p.it ? ITEMS[p.it].n : p.n; },
+  prodName(p) { return p.good ? GOODS[p.good].n : p.out ? GOODS[p.out].n : p.it ? ITEMS[p.it].n : p.wp ? WEAPONS[p.wp].n : p.am ? AMMO[p.am].n : p.n; },
   prodIcon(p, cls = 'ic') {
     if (p.good || p.out) return UI.goodIcon(p.good || p.out, cls);
+    if (p.wp) return Icons.weapon(p.wp, cls); if (p.am) return Icons.ammo(p.am, cls);
     const s = p.it || p.ic || 'g:coin';
     return s.startsWith('g:') ? Icons.glyph(s.slice(2), '#e8d8b0', cls + ' g') : s.startsWith('w:') ? Icons.weapon(s.slice(2), cls) : s.startsWith('gd:') ? UI.goodIcon(s.slice(3), cls) : Icons.item(s, cls);
   },
   /* Önerilen (piyasa) fiyat; toptancıda malın o kasabadaki değeri */
-  prodBase(z, p) { return p.good ? this.goodTown(p.good, z.town) * 1.24 : p.it ? ITEMS[p.it].p : p.p || 0; },
+  prodBase(z, p) { return p.good ? this.goodTown(p.good, z.town) * 1.24 : p.it ? ITEMS[p.it].p : p.wp ? WEAPONS[p.wp].p : p.am ? AMMO[p.am].p : p.p || 0; },
   prodMul(z, p) { return z.pm[p.id] || 1; },
   bizCut(z) { let c = 1; for (const a of z.ads) if (BIZ_ADS[a.k].cut) c = Math.min(c, 1 - BIZ_ADS[a.k].cut); return c; },
   prodPrice(z, p) { return bizR2(Math.max(0.01, this.prodBase(z, p) * this.prodMul(z, p) * this.bizCut(z))); },
@@ -104,7 +105,7 @@ const BizCore = {
   /* Malın o kasabadaki değeri: kasabaya göre farklı; üreticisi oradaysa ucuz */
   goodTown(g, tid) {
     const t = typeof tid === 'string' ? this.bizTown(tid) : tid, K = GOODS[g];
-    if (!t) return K.p * this.goodMk(g);
+    if (!t) return K.p * this.goodMk(g) * (this.fabMk ? this.fabMk(g) : 1);
     const C = this._gt || (this._gt = {}), k = t.id + g;
     let f = C[k];
     if (f === undefined || C._s !== this.seed) {
@@ -112,7 +113,7 @@ const BizCore = {
       const i = Object.keys(GOODS).indexOf(g), maker = K.src[0] && t.buildings.some(b => b.type === K.src[0][0]);
       f = C[k] = (0.88 + 0.3 * hash2(t.cx | 0, i * 31 + (t.cy | 0), 611)) * (maker ? 0.88 : 1.06);
     }
-    return K.p * f * this.goodMk(g);
+    return K.p * f * this.goodMk(g) * (this.fabMk ? this.fabMk(g) : 1);
   },
   /* b dükkânına toptan mal satılır mı: { k: ödenen pay, n: bugün alacağı sandık } */
   goodsBuyer(b, g) {
@@ -123,6 +124,7 @@ const BizCore = {
     if (b.type === 'market') return ['veg', 'milk', 'fish', 'meat', 'flour', 'wheat'].includes(g) ? { k: 0.88, n: Math.max(0, 5 - used) } : null;
     const L = PRODS[b.type];
     if (!L || !L.some(p => p.r[g])) return null;
+    if (b.type === 'armsworks') return this.fabBuyer(b, g, used);   // fabrika malı çok alır, eksilen malzemeye fazla öder (js/factory.js)
     return { k: 0.92, n: Math.max(0, 3 - used) };
   },
   goodsBuyPrice(b, g) { const q = this.goodsBuyer(b, g); return q ? bizR2(this.goodTown(g, b.town) * q.k * (1 + this.skill('trade') * 0.01)) : 0; },
@@ -134,7 +136,7 @@ const BizCore = {
     let done = 0;
     for (const it of this.cratesNear(b)) { if (done >= n) break; if (it.g !== g) continue; this.crateTake(it); done++; }
     if (!done) { UI.feed(q.n ? Tr('Yanında bu maldan yok.') : Tr('Bugün bundan daha fazla almazlar.'), 'warn'); return 0; }
-    this.gBuy.m[b.id + g] = (this.gBuy.m[b.id + g] || 0) + done;
+    this.gBuy.m[b.id + g] = (this.gBuy.m[b.id + g] || 0) + done; if (b.type === 'armsworks') this.fabGive(g, done);
     this.earn(bizR2(pr * done), Tr`${done} ${GOODS[g].n}`);
     this.skillXp('trade', 2 * done); this.firmXp(pr * done * 0.25);
     Audio_.play('crate', { vol: 0.8 }) || Audio_.thud(0.2);
@@ -142,11 +144,11 @@ const BizCore = {
   },
   /* Yanındaki sandıklar: omuz, at, araba: [{ g, from, h, w, e }] */
   cratesNear(b) {
-    const P = this.player, out = [], h = this.nearHorse(200), w = this.myWagonNear(b.door.x, b.door.y, 140);
+    const P = this.player, out = [], D = this.goodsDoor(b), h = this.nearHorse(200), w = this.myWagonNear(D.x, D.y, 140);
     if (P.carry && P.carry.kind === 'crate') out.push({ g: P.carry.g, from: 'p' });
     if (h) for (const e of h.load) if (e.kind === 'crate') out.push({ g: e.g, from: 'h', h, e });
     if (w) for (const g of w.crates) out.push({ g, from: 'w', w });
-    for (const e of this.ents) if (e.kind === 'crate' && !e.remove && dist2(e.x, e.y, b.door.x, b.door.y) < 64 * 64) out.push({ g: e.g, from: 'g', e });   // kapının önüne indirilmiş sandık
+    for (const e of this.ents) if (e.kind === 'crate' && !e.remove && dist2(e.x, e.y, D.x, D.y) < 64 * 64) out.push({ g: e.g, from: 'g', e });   // kapının önüne indirilmiş sandık
     return out;
   },
   crateTake(it) {
@@ -459,8 +461,8 @@ const BizCore = {
     if (!sel) return;
     let f = Math.min((z.mt - keep) / sel.t, this.goodsFor(z, sel.r), this.depotFree(z) + Object.values(sel.r).reduce((a, v) => a + v, 0) * 0.5);
     // saklanacak paydan fazlası ancak satışı malzemesini karşılıyorsa yapılır (çok üretilen mal ucuza gider)
-    const more = (z.g[sel.out] || 0) - this.bizKeep(z, sel.out);
-    if (more > 0) { let mc = 0; for (const g in sel.r) mc += sel.r[g] * this.goodCost(z, g) * 1.12; const pv = this.goodTown(sel.out, z.town); if (0.86 * pv * Math.exp(-pv * more / BULK_DEEP) < mc) f = 0; }
+    const more = (z.g[sel.out] || 0) + (z.shp && z.shp[sel.out] || 0) - this.bizKeep(z, sel.out);
+    if (more > 0) { let mc = 0; for (const g in sel.r) mc += sel.r[g] * this.goodCost(z, g) * 1.12; const pv = this.goodTown(sel.out, z.town); if (0.86 * pv * Math.exp(-pv * more / this.bulkDeep(z.type)) < mc) f = 0; }
     if (f <= 0) return;
     this.goodsUse(z, sel.r, f); z.g[sel.out] = (z.g[sel.out] || 0) + f; z.mt -= f * sel.t;
     z.made = z.made || {}; z.made[sel.out] = (z.made[sel.out] || 0) + f;
@@ -518,13 +520,16 @@ const BizCore = {
     z.broke = miss > 0 && z.cash + this.bank < 5;
   },
   bizArrive(z, c) {
-    for (let i = z.ord.length - 1; i >= 0; i--) if (c >= z.ord[i].at) { const o = z.ord.splice(i, 1)[0]; z.g[o.g] = (z.g[o.g] || 0) + o.n; z._pk = 0; }
+    for (let i = z.ord.length - 1; i >= 0; i--) if (c >= z.ord[i].at && !(z.ord[i].w !== undefined && this.fabHeld(z.ord[i]))) {   // fabrikanın malı arabayla gelir (js/factoryyard.js)
+      const o = z.ord.splice(i, 1)[0]; z.g[o.g] = (z.g[o.g] || 0) + o.n; z._pk = 0; }
   },
 
   /* Ürettiği maldan depoda saklanan pay (kendi zinciri, sözleşme ve dükkânın kendi kullanımı için) */
   bizKeep(z, g) { return z.exp[g] === undefined ? 2 : z.exp[g]; },
   /* Toptancıya verilen fazlalık: v sandığın bedeli; bir günde ne kadar çok satılırsa o kadar ucuza gider */
-  bulkPrice(g, town, v) { const V = this.goodTown(g, town) * v; return bizR2(0.86 * BULK_DEEP * (1 - Math.exp(-V / BULK_DEEP))); },
+  bulkPrice(g, town, v, type) { const V = this.goodTown(g, town) * v, D = this.bulkDeep(type); return bizR2(0.86 * D * (1 - Math.exp(-V / D))); },
+  bulkDeep(type) { return type && BIZ_T[type] && BIZ_T[type].deep || BULK_DEEP; },   // fabrikanın pazarı bütün bölgedir
+  crewWage(type) { const T_ = BIZ_T[type]; return T_ && T_.crew ? T_.crew * T_.cw : 0; },   // fabrikanın gündelikçi işçileri (js/factory.js)
 
   /* ---------------- gün sonu ---------------- */
   bizDaily(day = this.day) {
@@ -536,13 +541,13 @@ const BizCore = {
       const D = z.cur, B = BIZ[z.type], F = this.bizFx(z);
       // toptan fazlası: saklanacak paydan artanı satılır
       for (const p of PRODS[z.type] || []) if (p.k === 'bulk' || p.by) for (const g of p.k === 'bulk' ? [p.out] : Object.keys(p.by)) {
-        const keep = this.bizKeep(z, g), v = Math.floor((z.g[g] || 0) - keep);
-        if (keep >= 99 || v < 1) continue;
-        const pr = this.bulkPrice(g, z.town, v);
-        z.g[g] -= v; z.cash += pr; D.bulk += pr; D.mo['b_' + g] = pr; D.it['b_' + g] = v;
+        const keep = this.bizKeep(z, g), gone = z.shp && z.shp[g] || 0, left = keep >= 99 ? 0 : Math.max(0, Math.floor((z.g[g] || 0) - keep)), v = left + gone;   // gone: gün içinde arabayla giden (js/factoryyard.js)
+        if (v < 1) continue; if (gone) z.shp[g] = 0;
+        const pr = this.bulkPrice(g, z.town, v, z.type);
+        z.g[g] -= left; z.cash += pr; D.bulk += pr; D.mo['b_' + g] = pr; D.it['b_' + g] = v;
       }
       // ücretler ve bakım
-      let wage = MGR_WAGE[B.tier]; for (const s of z.staff) wage += s.w;
+      let wage = MGR_WAGE[B.tier] + this.crewWage(z.type); for (const s of z.staff) wage += s.w;
       D.wage = wage; D.up = bizR2(B.p * 0.0007 + F.up); D.tax = bizR2(B.p * this.bizTownMul(this.bizTown(z.town)) * FIRM_FIN.tax * this.mayFirm(z.town) / this.dpy);
       if (z.ins) D.up += bizR2(this.bizValue(z) * FIRM_FIN.ins);
       this.firm.tax += D.tax;
@@ -556,6 +561,7 @@ const BizCore = {
       D.sp = sp;
       // kullanım ortalaması
       for (const g in z.used || {}) z.use[g] = z.use[g] ? z.use[g] * 0.6 + z.used[g] * 0.4 : z.used[g];
+      if (z.type === 'armsworks') this.fabDay(z.made || {}, z);   // günün üretimi pazarı etkiler (js/factory.js)
       z.used = {}; z.made = {};
       // temizlik, tanınırlık, puan; donanım aşınması
       const po = this.roleSum(z, 'porter'), neat = this.hasTrait(z, 'neat') ? 14 : 0;
@@ -603,8 +609,8 @@ const BizCore = {
     let rev = 0, cost = 0;
     for (const p of L) { const q = n * T_.items * p.w / W; rev += q * this.prodBase(z, p); cost += q * this.prodCost(z, p); }
     const bulk = type === 'warehouse' ? [] : PRODS[type].filter(p => p.k === 'bulk');
-    if (bulk.length) { const m = this.bizWorkUnit(type).b * 0.75 * 11; let bv = -1e9, br = 0, bc = 0; for (const p of bulk) { const q = m / p.t, r = this.bulkPrice(p.out, z.town, q), c = q * Object.keys(p.r).reduce((a, g) => a + p.r[g] * this.goodTown(g, z.town), 0); if (r - c > bv) { bv = r - c; br = r; bc = c; } } rev += br; cost += bc; }
-    const fix = MGR_WAGE[B.tier] + B.p * 0.0007 + B.p * FIRM_FIN.tax / this.dpy;
+    if (bulk.length) { const m = this.bizWorkUnit(type).b * 0.75 * 11; let bv = -1e9, br = 0, bc = 0; for (const p of bulk) { const q = m / p.t, r = this.bulkPrice(p.out, z.town, q, type), c = q * Object.keys(p.r).reduce((a, g) => a + p.r[g] * this.goodTown(g, z.town), 0); if (r - c > bv) { bv = r - c; br = r; bc = c; } } rev += br; cost += bc; }
+    const fix = MGR_WAGE[B.tier] + this.crewWage(type) + B.p * 0.0007 + B.p * FIRM_FIN.tax / this.dpy;
     return { rev, cost, fix, net: rev - cost - fix, n };
   },
   /* İşletmenin değeri: yapı, donanım, mal */

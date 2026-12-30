@@ -14,7 +14,7 @@
    Kayıt: plan.up dışında yazılmaz; binanın seviyesinden her yüklemede aynı sonuç çıkar (upReady).
    ========================================================== */
 const UpFloor = {
-  SKIP: new Set(['hotel', 'mansion', 'club', 'market', 'lighthouse', 'mineentrance', 'hermit', 'ruin', 'barracks', 'forthq', 'armory', 'sutler', 'guardhut', 'cellblock', 'warden', 'property']),
+  SKIP: new Set(['hotel', 'mansion', 'club', 'market', 'lighthouse', 'mineentrance', 'hermit', 'ruin', 'barracks', 'forthq', 'armory', 'sutler', 'guardhut', 'cellblock', 'warden', 'property', 'armsworks', 'fabhq', 'fabmess', 'fabstore']),
   /* Köşede kalması gereken eşya: varsa merdiven o köşeye konmaz */
   KEEP: new Set([O.SAFE, O.CELL, O.CELLDOOR, O.BCHAIR, O.TUB, O.BILLIARD, O.ROULETTE, O.CARDTABLE, O.PIANO, O.ORGAN, O.FORGE, O.OVEN, O.DARTBOARD, O.TICKET, O.TELEGRAPH, O.IBLOCK, O.BED, O.TRAPDOOR, O.LADDER]),
   MOVE: new Set([O.SAFE, O.PIANO, O.WASHSTAND, O.GCLOCK, O.DISPLAY]),   // köşedeyse yandaki boş yere çekilir

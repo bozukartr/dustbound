@@ -82,7 +82,8 @@ const DevWorldSystems = {
     return false;
   },
   /* Kasabanın sakin sayısı: basamağa göre; boşalan her ev iki kişi eksiltir, hayalet kasabada birkaç kişi */
-  devPop(t) {
+  devPop(t) { return this.devPop0(t) + this.fabPop(t); },   // fabrikayla gelenler (js/factory.js)
+  devPop0(t) {
     const S = this.devOf(t);
     if (t.fd) return Math.max(DEV_POP_GHOST, this.fndPop(t));   // oyuncunun kurduğu kasaba: kayıtlı halkı (js/found.js)
     if (!S) return TOWN_POP[t.sz] || 30;
@@ -93,7 +94,7 @@ const DevWorldSystems = {
   },
   /* Kasabanın sokak düzeyi (0 toprak, 1 çakıl, 2 arnavut kaldırımı, 3 asfalt) */
   devStreetLv(t) { const D = this.dev, v = D && D.st && D.st[t.id]; return v !== undefined ? v : t.modern ? 2 : 0; },
-  devBuilt(t) { return t.buildings.filter(b => b.dkey !== undefined).length; },
+  devBuilt(t) { return t.buildings.filter(b => b.dkey !== undefined && b.type !== 'armsworks' && !b.fh).length; },
   devShutN(t) { return t.buildings.filter(b => b.shut).length; },
   /* Kasabanın içi (üretimdeki gürültülü elips; ızgara planlı şehirde dikdörtgen) */
   devInside(t) {
@@ -331,7 +332,7 @@ const DevWorldSystems = {
       const wx = gx0 + x, wy = gy0 + y, k = y * GW + x;
       if (!W.inb(wx, wy)) { occ[k] = 2; continue; }
       const i = wy * WW + wx, tt = W.tile[i], f = W.flags[i], o = W.obj[i];
-      if (f & 8) occ[k] = 2;
+      if (f & 8 || this.fabIn(wx, wy)) occ[k] = 2;   // fabrikanın bahçesine kasaba yayılmaz (js/factory.js)
       else if (tt === T.PAVE) occ[k] = o && !devVeg(o) && o !== O.LAMP && o !== O.ELAMP && o !== O.UPOLE ? 2 : 5;
       else if (tt === T.ROAD || isStoneT(tt) || tt === T.BRIDGE) occ[k] = 3;
       else if ((f & 2) || tt === T.PLANK || tt === T.FARM || isWaterT(tt) || isCliffT(tt) || tt === T.SWAMP || tt === T.MUD) occ[k] = 2;
@@ -623,7 +624,7 @@ const DevWorldSystems = {
     if (!this.dev || !this.dev.towns[t.id]) return;
     const sd = (k) => ((this.seed ^ Math.floor(hash2(t.cx | 0, t.cy | 0, 78) * 1e9) ^ Math.imul(k + 1, 2654435761)) >>> 0);
     for (const b of t.buildings) if (b.dkey !== undefined && b.enter && b.staff && b.type !== 'sheriff') { setR(new RNG(sd(100000 + this.devKeyNum(b)))); mk('keeper', { work: b }, t.id + ':' + b.dkey); }
-    const N = this.devPop(t), homes = t.buildings.filter(b => b.type === 'house' && !b.shut && b.home === undefined).sort((a, b) => (b.dkey !== undefined) - (a.dkey !== undefined));
+    const N = this.devPop0(t), homes = t.buildings.filter(b => b.type === 'house' && !b.shut && b.home === undefined && !this.fabHome(b)).sort((a, b) => (b.dkey !== undefined) - (a.dkey !== undefined));
     for (let k = 0; list.length < N && k < 200; k++) { const R = new RNG(sd(k)); setR(R); const r = mk(R.pick(bag), {}, t.id + ':x' + k); if (homes.length) r.home = homes[k % homes.length]; }
     // gidenler: kapanan dükkânın esnafı; sonra sondan başa (yaşlı ve serseri en son)
     for (let i = list.length - 1; i >= 0; i--) if (list[i].work && list[i].work.shut) list.splice(i, 1);

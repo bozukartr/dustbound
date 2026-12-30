@@ -66,7 +66,7 @@ const HotelSystems = {
     if (!downPlan(b)) return false;
     const has = this.bathRoom(b);
     if (has >= 0) { UI.feed(Tr`🛁 ${has + 1} numaralı banyo hazır. Merdiven sağda.`); this.stairShow(b, 'bath'); return true; }
-    const own = !!this.bizOf(b);
+    const own = !!this.bizOf(b), mine = own && this.ownSvc(b, ['tub']); if (mine && mine.ok) mine.pay();   // kendi otelin: sabun ve kömür depodan
     if (!own && !this.spend(SVC.bath)) return false;
     const k = Math.floor(hash2(b.id, this.day * 24 + Math.floor(this.hour), 77) * 4) % 4;
     this.bathRent = { b: b.id, room: k, until: this.clock + 180 };

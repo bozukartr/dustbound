@@ -29,6 +29,7 @@ const BizSystems = {
   /* Sahibi satmaya razı mı: dünya tohumuna bağlı, her oyunda aynı */
   bizForSale(b) {
     if (!b || !BIZ[b.type] || !b.town || b.def.lock || b.shut || this.bizOf(b)) return false;
+    if (BIZ[b.type].big) return true;   // büyük fabrika: parası olana (js/factory.js)
     // banka satılık çıkmaz (zor durumda değilse): teklifle alınır (js/tycoon.js)
     return this.bizDistress(b) || (b.type !== 'bank' && hash2(b.id, 17, (this.seed % 9973) + 3) < 0.6);
   },
@@ -114,7 +115,8 @@ const BizSystems = {
       const s = GOODS[g].src.find(x => x[0] === b.type);
       if (!s || !this.goodOn(g)) continue;
       // kasabaya ve güne göre değişir; hakim olduğun pazarda tedarikçi indirim yapar (js/tycoon.js)
-      out.push({ g, p: bizR2(this.goodTown(g, b.town) * s[1] * this.secGoodsMul(g) * (1 - FIRM_LV[this.firmLv()].disc)) });
+      if (b.type === 'armsworks' && this.fabStock(g) < 1) continue;   // fabrikada ancak yapılan sandık satılır (js/factory.js)
+      out.push({ g, lim: b.type === 'armsworks' ? this.fabStock(g) : undefined, p: bizR2(this.goodTown(g, b.town) * s[1] * this.secGoodsMul(g) * (1 - FIRM_LV[this.firmLv()].disc)) });
     }
     return out;
   },
@@ -157,15 +159,15 @@ const BizSystems = {
   buyGoods(b, g, p, n) {
     const own = this.bizOf(b);
     if (own) { n = Math.min(n, Math.floor((own.g[g] || 0) + 0.001)); if (n < 1) return; own.g[g] -= n; own._pk = 0; }
-    else if (!this.spend(p * n)) return;
-    const P = this.player, w = this.myWagonNear(b.door.x, b.door.y, 120), h = this.nearHorse(160);
+    else { if (b.type === 'armsworks') n = Math.min(n, this.fabStock(g)); if (n < 1 || !this.spend(p * n)) return; if (b.type === 'armsworks') this.fabTake(g, n); }
+    const P = this.player, D = this.goodsDoor(b), w = this.myWagonNear(D.x, D.y, 120), h = this.nearHorse(160);
     let toW = 0, toH = 0, toP = 0, toG = 0;
     for (let k = 0; k < n; k++) {
       if (w && this.wagonUsed(w) < this.wagonCap(w)) { w.crates.push(g); toW++; continue; }
       if (h && this.loadWeight(h.load) + 2 <= this.horseCap()) { h.load.push(new Crate(0, 0, g)); toH++; continue; }
       if (!P.carry && !P.riding) { P.carry = new Crate(0, 0, g); toP++; continue; }
       const a = rnd(0, TAU);
-      this.addEnt(new Crate(b.door.x + Math.cos(a) * rnd(8, 18), b.door.y + 8 + Math.abs(Math.sin(a)) * 12, g));
+      this.addEnt(new Crate(D.x + Math.cos(a) * rnd(8, 18), D.y + 8 + Math.abs(Math.sin(a)) * 12, g));
       toG++;
     }
     const parts = [];
@@ -184,7 +186,7 @@ const BizSystems = {
     if (!z || z.site || z.fin) return [];
     const out = this.cratesNear(b).filter(it => this.bizTakes(z, it.g)), P = this.player;
     if (!this.bizTakes(z, 'meat')) return out;
-    const dead = (e) => e && e.kind === 'animal' && e.dead, h = this.nearHorse(200), w = this.myWagonNear(b.door.x, b.door.y, 140);
+    const dead = (e) => e && e.kind === 'animal' && e.dead, h = this.nearHorse(200), D = this.goodsDoor(b), w = this.myWagonNear(D.x, D.y, 140);
     if (dead(P.carry)) out.push({ g: 'meat', from: 'p', meat: P.carry });
     if (h) for (const e of h.load) if (dead(e)) out.push({ g: 'meat', from: 'h', h, e, meat: e });
     if (w) for (const e of w.load) if (dead(e)) out.push({ g: 'meat', from: 'h', h: w, e, meat: e });
@@ -353,7 +355,7 @@ const BizSystems = {
     return true;
   },
   /* Bu arsaya sığan işletme türleri */
-  lotTypes(lot) { return Object.keys(BIZ).filter(k => TIER_PLANS[k] && !(this.year < BIZ[k].from) && BUILDINGS[k].w <= lot.w && BUILDINGS[k].h <= lot.h); },
+  lotTypes(lot) { return Object.keys(BIZ).filter(k => !BIZ[k].big && TIER_PLANS[k] && !(this.year < BIZ[k].from) && BUILDINGS[k].w <= lot.w && BUILDINGS[k].h <= lot.h); },
   startBuild(lot, type, tier = 'std') {
     if (!BUILD_TIERS[tier]) return false;
     const why = this.bizBuildWhy(type, lot);

@@ -60,7 +60,7 @@ const LootSystems = {
     const w = [e.child ? 'child' : e.sex === 'f' ? 'f' : 'm'], r = e.res, L = e.look || {}, h = L.hair ? hexToRgb(L.hair) : [0, 0, 0], put = (k) => { if (k && LOOT[k] && !w.includes(k)) w.push(k); };
     if (e.child) return w;
     const post = e.post && e.post.C && e.post.C.k;
-    if (post) put(e.post.con ? 'convict' : post === 'fort' ? 'soldier' : 'jailer');
+    if (post) put(e.post.con ? 'convict' : post === 'fort' ? 'soldier' : post === 'fab' ? 'laborer' : 'jailer');
     else if (e.role === 'law' || e.role === 'guard') put('law'); else if (e.role === 'bandit' || e.role === 'target' || e.role === 'gang') put('bandit'); else put(e.role);
     if (r) { put(r.occ); if (r.work && (r.occ === 'keeper' || r.occ === 'employee')) put(r.work.type); }
     const b = e.staffOf; if (b && b.type) { put('keeper'); put(b.type); }

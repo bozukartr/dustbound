@@ -299,6 +299,7 @@ const GLYPHS = {
   map: k => _p('M3 7 L11 4 L21 7 L29 4 V25 L21 28 L11 25 L3 28Z', k) + _s('M11 4 V25 M21 7 V28', 'rgba(0,0,0,0.4)', 1.2) + _s('M7 18 L13 14 L18 19 L25 12', 'rgba(0,0,0,0.6)', 1.6),
   satchel: k => _p('M5 12 Q5 8 9 8 H23 Q27 8 27 12 V25 Q27 28 24 28 H8 Q5 28 5 25Z', k) + _p('M5 12 Q16 20 27 12', 'none', ' stroke="rgba(0,0,0,0.5)" stroke-width="1.5"') + _r(14, 14, 4, 5, 'rgba(0,0,0,0.55)', 1) + _s('M11 8 Q11 3 16 3 Q21 3 21 8', k, 2),
   book: k => _p('M4 6 Q10 4 16 7 Q22 4 28 6 V26 Q22 24 16 27 Q10 24 4 26Z', k) + _s('M16 7 V27', 'rgba(0,0,0,0.5)', 1.3),
+  factory: k => _p('M3 29 V16 L10 11 V16 L17 11 V16 L24 11 V29Z', k) + _p('M25.4 29 L26 5 H29 L29.6 29Z', k) + _r(6, 20, 3.6, 4, 'rgba(0,0,0,0.6)') + _r(12.4, 20, 3.6, 4, 'rgba(0,0,0,0.6)') + _r(18.8, 20, 3.4, 9, 'rgba(0,0,0,0.6)'),
   gear: k => _c(16, 16, 8, k) + [0, 45, 90, 135, 180, 225, 270, 315].map(a => `<rect x="14" y="2.5" width="4" height="6" rx="1" fill="${k}" transform="rotate(${a} 16 16)"/>`).join('') + _c(16, 16, 3.2, 'rgba(0,0,0,0.6)'),
   pad: k => _p('M7 10 H25 Q30 10 30.5 17 L31 24 Q31 28 27 27 L23 22 H9 L5 27 Q1 28 1 24 L1.5 17 Q2 10 7 10Z', k) + _c(24, 15, 1.6, 'rgba(0,0,0,0.6)') + _c(21, 18, 1.6, 'rgba(0,0,0,0.6)') + _s('M8 13 V19 M5 16 H11', 'rgba(0,0,0,0.6)', 1.8),
   cash: k => _r(3, 8, 26, 16, k, 2) + _c(16, 16, 4.5, 'rgba(0,0,0,0.45)') + _c(7, 12, 1.4, 'rgba(0,0,0,0.4)') + _c(25, 20, 1.4, 'rgba(0,0,0,0.4)'),
@@ -354,7 +355,7 @@ const GOOD_ART = {
 GOOD_ART.hay = GOOD_ART.bale;
 /* Kabın üstündeki yuvarlak etikette malın işareti: [glif, renk] */
 const GOOD_EM = { dry: ['bowl', '#8a3a24'], drink: ['glass', '#8a3a24'], flour: ['wheat', '#a87a24'], grain: ['wheat', '#5a7a2a'], feed: ['horse', '#6a4a24'], meat: ['meat', '#a8302a'], cloth: ['scissors', '#5a3a6a'], iron: ['horseshoe', '#3a4048'], meds: ['cross', '#c02a20'], wheat: ['wheat', '#c89a2a'],
-  fish: ['fish', '#2a5a7a'], salt: ['snow', '#5a7a8a'], sugar: ['drop', '#c86a8a'], coffee: ['mug', '#5a3418'], tobac: ['fire', '#7a4a1a'], hide: ['paw', '#6a3a1a'], coal: ['fire', '#1a1a1c'], soap: ['soap', '#2a6a7a'], tools: ['hammer', '#3a4048'], wear: ['bag', '#2a4a7a'], arms: ['ammo', '#7a5a1a'], lux: ['star', '#8a1a3a'] };
+  fish: ['fish', '#2a5a7a'], salt: ['snow', '#5a7a8a'], sugar: ['drop', '#c86a8a'], coffee: ['mug', '#5a3418'], tobac: ['fire', '#7a4a1a'], hide: ['paw', '#6a3a1a'], coal: ['fire', '#1a1a1c'], soap: ['soap', '#2a6a7a'], tools: ['hammer', '#3a4048'], wear: ['bag', '#2a4a7a'], arms: ['ammo', '#7a5a1a'], guns: ['gun', '#4a2a14'], lux: ['star', '#8a1a3a'] };
 const GOOD_COL = { crate: '#e8dcc0', barrel: '#8a3a24', sack: '#d8c494', bale: '#8a6a8a', basket: '#5f8a3a', churn: '#b8bec2', ties: '#8a6238', hay: '#d0ae54' };
 
 /* Tabaka haritası (js/iconart.js); yoksa her şey SVG çizilir */

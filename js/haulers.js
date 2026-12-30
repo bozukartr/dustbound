@@ -84,9 +84,8 @@ const HaulSystems = {
       if ((h.lost = (h.lost || 0) + 1) > 40) { let v = 0; for (const g of h.cargo) v += GOODS[g].p * 0.7; h.cargo = []; h.lost = 0; this.bank += v; UI.feed(Tr`🚚 ${h.name} elinde kalan yükü sattı: ${fmtMoney(v)} hesabına yattı.`); }
       return;
     }
-    const J = this.haulJobs(h)[0];
-    if (!J) return;
-    const s = this.haulSupply(h, J);
+    const L = this.haulJobs(h); if (!L.length) return;
+    let J = null, s = null; for (const q of L.slice(0, 6)) { s = this.haulSupply(h, q); if (s) { J = q; break; } }   // en acilin malı bulunmuyorsa sıradaki iş
     if (!s) { h.waitT = 90; return; }
     h.tgt = J.b.id; h.con = J.con ? J.con.id : null; h.src = s.b.id; h.list = s.list; h.g = s.list[0].g;
     this.haulGo(h, 'toSrc', s.b.door.x, s.b.door.y + 10);
@@ -96,7 +95,7 @@ const HaulSystems = {
     const busy = new Set(this.haulers.filter(o => o !== h && o.state !== 'idle' && o.state !== 'rest').map(o => o.tgt)), out = [];
     for (const c of this.conActive()) {
       const b = c.hl && this.conBuilding(c);
-      if (b && !busy.has(b.id)) out.push({ b, con: c, need: [{ g: c.g, n: Math.min(HAUL_CAP, c.n - c.done), w: 2 }], u: (c.until - this.day) * 0.35 });
+      if (b && !busy.has(b.id)) out.push({ b, con: c, need: [{ g: c.g, n: Math.min(HAUL_CAP, c.n - c.done), w: 2 }], u: -1 + (c.until - this.day) * 0.01 });   // nakliyeciye verdiğin sözleşme depo doldurmaktan önce gelir
     }
     for (const z of this.biz) {
       if (z.site || z.fin || z.src !== 'haul' || busy.has(z.bid)) continue;
@@ -143,13 +142,14 @@ const HaulSystems = {
       let poor = false;
       for (const q of h.list || []) {
         const it = at && at.find(x => x.g === q.g);
-        let n = Math.min(q.n, HAUL_CAP - h.cargo.length, own ? this.bizSpare(own, q.g) : it ? 99 : 0);
+        let n = Math.min(q.n, HAUL_CAP - h.cargo.length, own ? this.bizSpare(own, q.g) : it ? (it.lim === undefined ? 99 : it.lim) : 0);
         const p = own ? (z ? this.chainPrice(z, q.g) : 0) : it ? it.p : 0;
         while (n > 0 && p * n > this.haulFunds() + 0.001) { n--; poor = true; }
         if (n < 1) continue;
         this.haulPay(p * n, z);
         if (own) { own.g[q.g] -= n; own.cash += p * n; if (p) { own.cur.bulk = bizR2(own.cur.bulk + p * n); this.bizMoved(own, q.g, n, p * n); } }
         if (z) z.cur.oth += (p - this.goodTown(q.g, z.town)) * n;
+        if (it && it.lim !== undefined) this.fabTake(q.g, n);   // fabrikanın bitmiş sandığı (js/factory.js)
         for (let k = 0; k < n; k++) h.cargo.push(q.g);
       }
       if (!h.cargo.length) { h.state = 'idle'; h.waitT = poor ? 240 : 30; if (poor) UI.feed(Tr`🚚 ${h.name} mal alamadı: bankada ve kasalarda para yok.`, 'warn'); return; }

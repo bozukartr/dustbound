@@ -125,7 +125,7 @@ const CeremonySystems = {
   /* ---------------- sahne: saniyede bir ---------------- */
   lifeTick(h) {   // h: yarısı (1, 2)
     if (h !== 2) { this.cerTick(); this.rumTick(); this.favTick(); this.fairTick(); this.fireTick(); this.mailTick(); }
-    if (h !== 1) { this.gangTick(); this.mayTick(); this.jailTick(); this.ncTick(); this.cmpTick(); this.wlTick(); }
+    if (h !== 1) { this.gangTick(); this.mayTick(); this.jailTick(); this.ncTick(); this.cmpTick(); this.fabTick(); this.wlTick(); }
   },
   cerClean() {
     const S = this._cerS; if (!S) return; for (const p of S.props) p.remove = true; for (const n of S.ppl) if (!n.dead) { n.cer = Object.assign(n.cer || {}, { until: -1 }); if (!this.onScreen(n.x, n.y, 40)) n.remove = true; }

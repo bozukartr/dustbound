@@ -2925,17 +2925,17 @@ const UI = {
   },
   /* Bir bina hizmetinin menü öğeleri (bina menüsü ve iç mekân eşyaları ortak kullanır) */
   svcItems(b, s) {
-    const d = b.def, P = G.player, it = [];
+    const d = b.def, P = G.player, it = [], mine = (...ids) => G.ownSvc(b, ids), fee = (M, v) => (M ? (M.ok ? Tr('Ücretsiz') : Tr('malzeme yok')) : fmtMoney(v)), pay = (M, v) => (M ? M.pay() : G.spend(v));   // kendi dükkânının hizmeti (js/ownshop.js)
     switch (s) {
       case 'shop': {
-        it.push({ icon: '🛒', label: Tr('Alışveriş'), qn: ['buy', 'sell', 'drink'], fn: () => this.openShop(d.shop, b.name) });
+        it.push({ icon: '🛒', label: Tr('Alışveriş'), qn: ['buy', 'sell', 'drink'], fn: () => this.openShop(d.shop, b.name, b) });
         if (b.type === 'docks') it.push(Harbor.offer(b));
         const L = G.sellables(d.shop);
         if (L.length) it.push({ icon: '🦌', qe: ['sell', { carried: L.length }], label: Tr`Getirdiğin Avı Sat (${L.length})`, right: fmtMoney(L.reduce((a, c) => a + G.loadValue(c.e, d.shop), 0)), fn: () => { G.sellCarried(d.shop); this.pop(); } });
         break;
       }
-      case 'meal': it.push({ icon: '🍲', qe: ['eat', 'meal'], label: Tr('Sıcak Yemek Ye'), right: fmtMoney(0.5 * G.priceMul(true)), fn: () => { if (G.spend(0.5 * G.priceMul(true))) { this.closeAll(); Juice.act(P, 'eat'); P.hunger = Math.min(100, P.hunger + 60); P.thirst = Math.min(100, P.thirst + 25); P.hp = Math.min(P.maxHp, P.hp + 20); P.warmBuff = 120; G.stat('eaten', 1); this.feed(Tr('🍲 Doyasıya yedin.')); G.advanceClock(20); G.qEvent('eat', 'meal'); } } });
-        it.push({ icon: '🥃', qe: ['drink', 'whiskey'], label: Tr('Bir Viski İç'), right: fmtMoney(0.2), fn: () => { if (G.spend(0.2)) { this.closeAll(); P.addItem('whiskey', 1, true); G.consume('whiskey'); G.qEvent('drink', 'whiskey'); } } }); break;
+      case 'meal': { const M = mine('stew', 'meal'), W = mine('shot'); it.push({ icon: '🍲', qe: ['eat', 'meal'], label: Tr('Sıcak Yemek Ye'), right: fee(M, 0.5 * G.priceMul(true)), fn: () => { if (pay(M, 0.5 * G.priceMul(true))) { this.closeAll(); Juice.act(P, 'eat'); P.hunger = Math.min(100, P.hunger + 60); P.thirst = Math.min(100, P.thirst + 25); P.hp = Math.min(P.maxHp, P.hp + 20); P.warmBuff = 120; G.stat('eaten', 1); this.feed(Tr('🍲 Doyasıya yedin.')); G.advanceClock(20); G.qEvent('eat', 'meal'); } } });
+        it.push({ icon: '🥃', qe: ['drink', 'whiskey'], label: Tr('Bir Viski İç'), right: fee(W, 0.2), fn: () => { if (pay(W, 0.2)) { this.closeAll(); P.addItem('whiskey', 1, true); G.consume('whiskey'); G.qEvent('drink', 'whiskey'); } } }); break; }
       case 'poker': it.push({ icon: '♠', label: Tr('Poker Oyna'), fn: () => this.openPoker(b) }); break;
       case 'blackjack': it.push({ icon: '🃏', label: Tr('Yirmi Bir Oyna'), fn: () => this.openBlackjack(b) }); break;
       case 'billiards': if (G.hasFurn(b, O.BILLIARD)) it.push({ icon: '🎱', label: Tr('Bilardo Oyna'), fn: () => this.openBilliards(b) }); break;
@@ -2969,7 +2969,7 @@ const UI = {
           it.push({ icon: '🛁', label: k >= 0 ? Tr`Banyon: ${k + 1} Numara` : Tr('Banyo Tut'), right: k >= 0 ? Tr('Bodrumda') : G.bizOf(b) ? Tr('Ücretsiz') : fmtMoney(SVC.bath), fn: () => { if (G.rentBath(b)) this.closeAll(); } });
           break;
         }
-        it.push({ icon: '🛁', label: Tr('Sıcak Banyo'), right: fmtMoney(SVC.bath), fn: () => { if (G.spend(SVC.bath)) { this.closeAll(); Juice.act(P, 'rinse'); P.clean = 100; P.warmBuff = 60; this.feed(Tr('🛁 Tertemiz oldun. Kokun bile değişti.')); G.advanceClock(30); } } }); break;
+        const T = mine('tub'); it.push({ icon: '🛁', label: Tr('Sıcak Banyo'), right: fee(T, SVC.bath), fn: () => { if (pay(T, SVC.bath)) { this.closeAll(); Juice.act(P, 'rinse'); P.clean = 100; P.warmBuff = 60; this.feed(Tr('🛁 Tertemiz oldun. Kokun bile değişti.')); G.advanceClock(30); } } }); break;
       case 'heal': { const c = SVC.heal * (G.hasPerk('saint') ? 0.5 : 1) * G.taleHeal(); it.push({ icon: '✚', label: Tr('Tedavi Ol (Sağlık, hastalık, zehir)'), right: fmtMoney(c), fn: () => { if (G.taleCover(c) || G.spend(c)) { P.hp = P.maxHp; P.sick = 0; P.poison = 0; this.feed(Tr('✚ Doktor seni muayene edip tedavi etti.')); G.advanceClock(30); } } }); break; }
       case 'bounty':
         it.push(...this.gangSheriff());   // çeteni ele ver (js/gang.js)
@@ -3006,7 +3006,7 @@ const UI = {
         }
         it.push(...this.coachItems(b));
         break;
-      case 'horsecare': if (G.horse && !G.horse.dead) it.push({ icon: '🧽', label: Tr`Tımar Ettir: ${G.horse.name}`, right: fmtMoney(SVC.horsecare), fn: () => { if (dist(G.horse.x, G.horse.y, P.x, P.y) > 200) { this.feed(Tr('Atın burada değil.'), 'warn'); return; } if (G.spend(SVC.horsecare)) { G.horse.hp = G.horse.maxHp; G.horse.sta = G.horse.maxSta; G.horse.addBond(5); this.feed(Tr`🐴 ${G.horse.name} tımar edildi.`); } } }); break;
+      case 'horsecare': if (G.horse && !G.horse.dead) { const M = mine('groom', 'shoe'); it.push({ icon: '🧽', label: Tr`Tımar Ettir: ${G.horse.name}`, right: fee(M, SVC.horsecare), fn: () => { if (dist(G.horse.x, G.horse.y, P.x, P.y) > 200) { this.feed(Tr('Atın burada değil.'), 'warn'); return; } if (pay(M, SVC.horsecare)) { G.horse.hp = G.horse.maxHp; G.horse.sta = G.horse.maxSta; G.horse.addBond(5); this.feed(Tr`🐴 ${G.horse.name} tımar edildi.`); } } }); } break;
       case 'bank': it.push({ icon: '🏦', qn: 'deposit', label: Tr('Banka İşlemleri'), right: fmtMoney(G.bank), fn: () => this.openBank() }); break;
       case 'robbank': if (!G.bizOf(b)) it.push({ icon: '💣', label: Tr('Bankayı Soy'), cls: 'danger', fn: () => this.robBank(b) }); break;
       case 'train': it.push({ icon: '🚂', label: Tr('Tren Bileti Al'), fn: () => this.openTrain(b) }); break;
@@ -3018,7 +3018,7 @@ const UI = {
         { const mb = b.town === 'stclement' && G.mansionB(); if (mb && G.unlocked('lux')) it.push({ icon: '🏛', label: G.estate ? Tr`${mb.name} (senin)` : Tr`Satılık: ${mb.name}`, right: G.estate ? '' : fmtMoney(G.mansionPrice()), fn: () => this.openMansion(mb) }); }
         it.push(...this.deedItems());
         break;
-      case 'barber': it.push({ icon: '💈', label: Tr('Tıraş Ol / Saç Kestir'), right: fmtMoney(SVC.barber), fn: () => this.openBarber() }); break;
+      case 'barber': it.push({ icon: '💈', label: Tr('Tıraş Ol / Saç Kestir'), right: fee(mine('cut'), SVC.barber), fn: () => this.openBarber(b) }); break;
       case 'work':
         it.push({ icon: '⚒', qn: 'work', label: JOBS[d.work].n, fn: () => this.openWork(d.work, b.name) });
         if (d.work === 'lumber' && P.has('firewood')) it.push({
@@ -3054,82 +3054,98 @@ const UI = {
       + (rows || o.note ? `<div class="sd-box">${rows}${o.note ? `<div class="sd-note${o.bad ? ' bad' : ''}">${o.note}</div>` : ''}</div>` : '') + `</div>`;
   },
   itemCat(it) { const c = ITEM_CATS.find(x => x.id === it.c); return c ? c.n : ''; },
-  openShop(shopId, title) {
-    const S = SHOPS[shopId], P = G.player;
+  openShop(shopId, title, b) {
+    const S = SHOPS[shopId], P = G.player, z = G.ownZ(b, shopId);   // z: kendi dükkânın — para yok, stoktan düşer (js/ownshop.js)
+    const own = (kind, id) => (z ? G.ownStock(z, kind, id) : null), take = (Q, pr) => (Q ? G.ownTake(z, Q) : G.spend(pr));
+    const lack = (Q, pr) => (Q && Q.how !== 'cost' ? Q.n < 1 : P.money < pr), left = (Q) => (Q.how === 'raf' ? Tr`rafta ${Q.n}` : Tr`depodan ${Q.n}`);
+    const cell = (Q, pr) => (Q && Q.how !== 'cost' ? (Q.n < 1 ? Tr('bitti') : left(Q)) : fmtMoney(pr)), row = (Q, pr, no, l) => (Q && Q.how !== 'cost' ? [Q.how === 'raf' ? Tr('Rafta') : Tr('Depodan'), Q.n, no ? 'no' : ''] : [l, fmtMoney(pr), no ? 'no' : '']);
+    const none = (Q) => (Q && Q.how !== 'cost' ? (Q.how === 'raf' ? Tr('Rafta kalmadı.') : Tr('Depoda malzemesi kalmadı.')) : broke);
     const regional = S.mul || 1;   // pazar gibi seçkin dükkânlar daha pahalı satar
     const broke = Tr('Yeterli paran yok.');
     this.menu({
-      title: title || S.n, cls: 'shop trade', tabs: [Tr('Satın Al'), Tr('Sat')], side: (it) => it.sideHtml || '',
+      title: title || S.n, cls: 'shop trade', tabs: z ? [Tr('Stoktan Al'), Tr('Rafa Koy / Sat')] : [Tr('Satın Al'), Tr('Sat')], side: (it) => it.sideHtml || '',
       wallet: true, okLabel: (it) => (it && it.ok) || Tr('Al / Sat'),
-      listHead: () => this.shopCap(Tr('Fiyat')),
+      listHead: () => this.shopCap(z ? Tr('Stok') : Tr('Fiyat')),
       build: (m) => {
         const items = [];
         if (m.tab === 0) {
-          const buy = Tr('Satın Al');
+          const buy = z ? Tr('Al') : Tr('Satın Al');
           if (S.weapons) {
             items.push({ header: Tr('Silahlar') });
             for (const w of S.weapons) {
-              const W = WEAPONS[w], pr = W.p * G.priceMul(true) * regional;
-              const own = P.weapons.has(w), poor = !own && P.money < pr;
+              const W = WEAPONS[w], Q = own('w', w), pr = Q ? Q.v : W.p * G.priceMul(true) * regional;
+              const has = P.weapons.has(w), poor = !has && lack(Q, pr);
               const slot = WHEEL_SLOTS[W.slot];
               items.push({
-                icon: Icons.weapon(w), label: W.n, ok: buy, right: this.shopRight(own ? '✓' : null, fmtMoney(pr), poor), disabled: own, why: Tr('Bu silah sende var.'),
+                icon: Icons.weapon(w), label: W.n, ok: buy, right: this.shopRight(has ? '✓' : null, cell(Q, pr), poor), disabled: has, why: Tr('Bu silah sende var.'),
                 sideHtml: this.shopSide({
                   pic: Icons.weapon(w, 'ic wpn big'), name: W.n, tag: slot ? slot.n : '',
                   desc: W.lasso ? Tr('Yakala, bağla, taşı. Aranan suçluları canlı teslim et.') : W.melee ? Tr('Yakın dövüş silahı.') : '',
                   stats: W.lasso || W.melee ? [] : [[Tr('Hasar'), W.dmg + (W.pellets ? ' x' + W.pellets : ''), W.dmg * (W.pellets || 1) / 160], [Tr('Menzil'), W.range, W.range / 560], [Tr('Şarjör'), W.clip, W.clip / 14]],
-                  rows: [...(W.ammo ? [[Tr('Mühimmat'), AMMO[W.ammo].n]] : []), [Tr('Fiyat'), fmtMoney(pr), poor ? 'no' : '']],
-                  note: own ? Tr('Bu silah sende var.') : poor ? broke : W.ammo ? Tr`Yanında ${AMMO[W.ammo].box} ${AMMO[W.ammo].n.toLocaleLowerCase(I18N.lang)} gelir.` : '', bad: poor,
+                  rows: [...(W.ammo ? [[Tr('Mühimmat'), AMMO[W.ammo].n]] : []), row(Q, pr, poor, Tr('Fiyat'))],
+                  note: has ? Tr('Bu silah sende var.') : poor ? none(Q) : W.ammo ? Tr`Yanında ${AMMO[W.ammo].box} ${AMMO[W.ammo].n.toLocaleLowerCase(I18N.lang)} gelir.` : '', bad: poor,
                 }),
-                fn: () => { if (G.spend(pr)) { P.giveWeapon(w); if (W.ammo) P.ammo[W.ammo] = Math.min(AMMO[W.ammo].max, P.ammo[W.ammo] + AMMO[W.ammo].box); Audio_.ui('cash'); } },
+                fn: () => { if (take(Q, pr)) { P.giveWeapon(w); if (W.ammo) P.ammo[W.ammo] = Math.min(AMMO[W.ammo].max, P.ammo[W.ammo] + AMMO[W.ammo].box); Audio_.ui('cash'); } },
               });
             }
           }
           if (S.ammo) {
             items.push({ header: Tr('Mühimmat') });
             for (const a of S.ammo) {
-              const A = AMMO[a], pr = A.p * G.priceMul(true), full = P.ammo[a] >= A.max, poor = !full && P.money < pr;
+              const A = AMMO[a], Q = own('a', a), pr = Q ? Q.v : A.p * G.priceMul(true), full = P.ammo[a] >= A.max, poor = !full && lack(Q, pr);
               items.push({
                 qe: ['buy', { id: 'ammo_' + a, ammo: a, shop: shopId }], icon: Icons.ammo(a), label: `${A.n} (x${A.box})`, ok: buy,
-                right: this.shopRight(P.ammo[a], fmtMoney(pr), poor), disabled: full, why: Tr('Taşıyabileceğin en fazla mühimmat bu.'),
+                right: this.shopRight(P.ammo[a], cell(Q, pr), poor), disabled: full, why: Tr('Taşıyabileceğin en fazla mühimmat bu.'),
                 sideHtml: this.shopSide({
                   pic: Icons.ammo(a, 'ic big'), name: A.n, tag: Tr('Mühimmat'), desc: Tr`Kutu başına ${A.box} adet.`,
-                  rows: [[Tr('Kutu Fiyatı'), fmtMoney(pr), poor ? 'no' : ''], [Tr('Sende'), `${P.ammo[a]} / ${A.max}`]],
-                  note: full ? Tr('Taşıyabileceğin en fazla mühimmat bu.') : poor ? broke : '', bad: full || poor,
+                  rows: [row(Q, pr, poor, Tr('Kutu Fiyatı')), [Tr('Sende'), `${P.ammo[a]} / ${A.max}`]],
+                  note: full ? Tr('Taşıyabileceğin en fazla mühimmat bu.') : poor ? none(Q) : '', bad: full || poor,
                 }),
-                fn: () => { if (G.spend(pr)) { P.ammo[a] = Math.min(A.max, P.ammo[a] + A.box); Audio_.ui('cash'); G.qEvent('buy', { id: 'ammo_' + a, ammo: a, shop: shopId }); } },
+                fn: () => { if (take(Q, pr)) { P.ammo[a] = Math.min(A.max, P.ammo[a] + A.box); Audio_.ui('cash'); G.qEvent('buy', { id: 'ammo_' + a, ammo: a, shop: shopId }); } },
               });
             }
           }
           if (S.sell && S.sell.length) {
             items.push({ header: Tr('Eşyalar') }); let kind = '';
-            for (const id of S.sell) {
+            const sell = z ? [...new Set([...S.sell, ...PRODS[z.type].filter(p => p.k === 'shelf' && p.it).map(p => p.it)])] : S.sell;   // kendi rafında olup listede olmayan da
+            for (const id of sell) {
               const it = ITEMS[id];
               if (!it) continue;
               const kd = shopId === 'tailor' ? it.coat ? Tr('Üst Giysi') : it.hat ? Tr('Şapka') : it.mask ? Tr('Maske ve Atkı') : it.wear === 's' ? Tr('Gömlek') : it.wear === 'p' ? Tr('Pantolon ve Etek') : Tr('Boyun') : ''; if (kd && kd !== kind) { if (kind) items.push({ header: kd }); else items[items.length - 1] = { header: kd }; kind = kd; }
               if (id === 'gascan' && G.year < CAR_YEAR) continue;   // js/fuel.js
               if (id === 'treasure_map' && (G.treasure || P.has('treasure_map'))) continue;
-              const pr = (id === 'treasure_map' ? 50 : it.p) * G.priceMul(true) * regional;
-              const n = P.count(id), cap = P.cap(id), full = n >= cap, poor = !full && P.money < pr;
+              const Q = own('i', id), pr = Q ? Q.v : (id === 'treasure_map' ? 50 : it.p) * G.priceMul(true) * regional;
+              const n = P.count(id), cap = P.cap(id), full = n >= cap, poor = !full && lack(Q, pr);
               items.push({
-                qe: ['buy', { id, shop: shopId }], icon: Icons.item(id), label: it.n, ok: buy, right: this.shopRight(n, fmtMoney(pr), poor), disabled: full, why: Tr('Daha fazla taşıyamazsın.'),
+                qe: ['buy', { id, shop: shopId }], icon: Icons.item(id), label: it.n, ok: buy, right: this.shopRight(n, cell(Q, pr), poor), disabled: full, why: Tr('Daha fazla taşıyamazsın.'),
                 sideHtml: this.shopSide({
                   pic: Icons.item(id, 'ic big'), name: it.n, tag: this.itemCat(it), desc: it.d || '', eff: this.itemEffects(it),
-                  rows: [[Tr('Fiyat'), fmtMoney(pr), poor ? 'no' : ''], [Tr('Sende'), `${n} / ${cap}`]],
-                  note: full ? Tr('Daha fazla taşıyamazsın.') : poor ? broke : '', bad: full || poor,
+                  rows: [row(Q, pr, poor, Tr('Fiyat')), [Tr('Sende'), `${n} / ${cap}`]],
+                  note: full ? Tr('Daha fazla taşıyamazsın.') : poor ? none(Q) : '', bad: full || poor,
                 }),
-                fn: () => { if (G.spend(pr)) { P.addItem(id, 1, true); if (id === 'treasure_map') G.makeTreasure(); if (it.autoUse) G.consume(id); Audio_.ui('cash'); G.qEvent('buy', { id, shop: shopId }); if (shopId === 'saloon' && (id === 'beer' || id === 'whiskey' || id === 'sarsaparilla')) G.qEvent('drink', id); } },
+                fn: () => { if (take(Q, pr)) { P.addItem(id, 1, true); if (id === 'treasure_map') G.makeTreasure(); if (it.autoUse) G.consume(id); Audio_.ui('cash'); G.qEvent('buy', { id, shop: shopId }); if (shopId === 'saloon' && (id === 'beer' || id === 'whiskey' || id === 'sarsaparilla')) G.qEvent('drink', id); } },
               });
             }
           }
         } else {
           const sell = Tr('Sat');
           const order = ITEM_CATS.map(c => c.id), rank = (id) => { const k = order.indexOf(ITEMS[id].c); return k < 0 ? 99 : k; };
-          const ids = Object.keys(P.inv).filter(id => G.sellPrice(id, shopId) > 0 && id !== 'canteen').sort((a, b) => rank(a) - rank(b) || ITEMS[a].n.localeCompare(ITEMS[b].n, I18N.lang));
-          if (!ids.length) items.push({ html: `<p class="p-empty">${Tr`Bu dükkanın satın alacağı bir eşyan yok.`}</p>` });
+          const shelf = (kind, id) => { const p = z && G.ownProd(z, kind, id); return !!p && p.k === 'shelf'; };   // kendi dükkânında rafta satılan şey rafa konur
+          const guns = S.weapons ? S.weapons.filter(w => P.weapons.has(w)) : [];
+          const ids = Object.keys(P.inv).filter(id => (G.sellPrice(id, shopId) > 0 || shelf('i', id)) && id !== 'canteen').sort((a, b) => rank(a) - rank(b) || ITEMS[a].n.localeCompare(ITEMS[b].n, I18N.lang));
+          if (!ids.length && !guns.length) items.push({ html: `<p class="p-empty">${Tr`Bu dükkanın satın alacağı bir eşyan yok.`}</p>` });
+          if (guns.length) items.push({ header: Tr('Silahların') });
+          for (const w of guns) {
+            const W = WEAPONS[w], put = shelf('w', w), pr = put ? 0 : G.gunPrice(w);
+            items.push({
+              icon: Icons.weapon(w), label: W.n, ok: put ? Tr('Rafa Koy') : sell, right: this.shopRight(null, put ? Tr('rafa') : fmtMoney(pr)),
+              sideHtml: this.shopSide({ pic: Icons.weapon(w, 'ic wpn big'), name: W.n, tag: Tr('Kullanılmış'), rows: [put ? [Tr('Rafta'), own('w', w).n] : [Tr('Alış Fiyatı'), fmtMoney(pr)]] }),
+              fn: () => { if (put) G.ownPut(z, 'w', w); else G.earn(pr, ''); G.gunDrop(w); Audio_.ui(put ? 'pick' : 'cash'); if (!put) G.skillXp('trade', 1 + pr * 0.05); },
+            });
+          }
           const val = (id) => G.sellPrice(id, shopId) * P.count(id);
           if (ids.length > 1) {
-            const game = ids.filter(id => ITEMS[id].c === 'animal');
+            const game = ids.filter(id => ITEMS[id].c === 'animal' && !shelf('i', id));
             if (game.length) {
               const tA = game.reduce((s, id) => s + val(id), 0);
               items.push({
@@ -3138,23 +3154,23 @@ const UI = {
                   pic: Icons.glyph('paw', '#d9c8a4', 'ic g big'), name: Tr('Tüm Av Ürünlerini Sat'), tag: this.itemCat({ c: 'animal' }),
                   rows: [...game.map(id => [`${ITEMS[id].n} <small>×${P.count(id)}</small>`, fmtMoney(val(id))]), [Tr('Toplam'), fmtMoney(tA), 'sum']],
                 }),
-                fn: () => { for (const id of ids) if (ITEMS[id].c === 'animal') { const n = P.count(id); P.removeItem(id, n); } G.earn(tA, Tr('Satış')); G.qEvent('sell', { all: 1 }); },
+                fn: () => { for (const id of game) { const n = P.count(id); P.removeItem(id, n); } G.earn(tA, Tr('Satış')); G.qEvent('sell', { all: 1 }); },
               });
             }
           }
           let cat = null;
           for (const id of ids) {
-            const it = ITEMS[id], pr = G.sellPrice(id, shopId), n = P.count(id);
+            const it = ITEMS[id], put = shelf('i', id), pr = put ? 0 : G.sellPrice(id, shopId), n = P.count(id);
             if (it.c !== cat) { cat = it.c; items.push({ header: this.itemCat(it) || Tr('Eşyalar') }); }
             const worn = this.isWorn(id);
             items.push({
-              qe: ['sell', { id }], icon: Icons.item(id), label: it.n, ok: sell, right: this.shopRight(n, fmtMoney(pr)), disabled: worn, why: Tr('Üzerindeki giysiyi satamazsın.'),
+              qe: ['sell', { id }], icon: Icons.item(id), label: it.n, ok: put ? Tr('Rafa Koy') : sell, right: this.shopRight(n, put ? Tr('rafa') : fmtMoney(pr)), disabled: worn, why: Tr('Üzerindeki giysiyi satamazsın.'),
               sideHtml: this.shopSide({
                 pic: Icons.item(id, 'ic big'), name: it.n, tag: this.itemCat(it), desc: it.d || '', eff: this.itemEffects(it),
-                rows: [[Tr('Birim Fiyat'), fmtMoney(pr)], [Tr('Sende'), n], ...(n > 1 ? [[Tr('Hepsinin Değeri'), fmtMoney(pr * n)]] : [])],
+                rows: [put ? [Tr('Rafta'), own('i', id).n] : [Tr('Birim Fiyat'), fmtMoney(pr)], [Tr('Sende'), n], ...(n > 1 && !put ? [[Tr('Hepsinin Değeri'), fmtMoney(pr * n)]] : [])],
                 note: worn ? Tr('Üzerindeki giysiyi satamazsın.') : '', bad: worn,
               }),
-              fn: () => { P.removeItem(id, 1); G.earn(pr, ''); G.skillXp('trade', 1 + pr * 0.1); G.qEvent('sell', { id }); },
+              fn: () => { P.removeItem(id, 1); if (put) { G.ownPut(z, 'i', id); Audio_.ui('pick'); return; } G.earn(pr, ''); G.skillXp('trade', 1 + pr * 0.1); G.qEvent('sell', { id }); },
             });
           }
         }
@@ -3415,16 +3431,16 @@ const UI = {
     });
     this.warmWhile(M);
   },
-  openBarber() {
-    const P = G.player, L = P.look;
+  openBarber(b) {
+    const P = G.player, L = P.look, pay = () => { const M = b && G.ownSvc(b, ['cut', 'shave']); return M ? M.pay() : G.spend(SVC.barber); };
     this.menu({
-      title: Tr('Berber'), cls: 'small', wallet: true, sub: Tr`Her işlem ${fmtMoney(SVC.barber)}`,
+      title: Tr('Berber'), cls: 'small', wallet: true, sub: b && G.ownSvc(b, ['cut']) ? Tr('Kendi dükkânın: ücretsiz') : Tr`Her işlem ${fmtMoney(SVC.barber)}`,
       build: () => {
         const it = [{ header: Tr('Saç') }];
-        LOOKS.hairStyle.forEach((_, i) => it.push({ label: hairStyleN(L, i) + (L.hairStyle === i ? ' ✔' : ''), fn: () => { if (G.spend(SVC.barber)) { L.hairStyle = i; P._lk = null; P.clean = Math.min(100, P.clean + 10); } } }));
+        LOOKS.hairStyle.forEach((_, i) => it.push({ label: hairStyleN(L, i) + (L.hairStyle === i ? ' ✔' : ''), fn: () => { if (pay()) { L.hairStyle = i; P._lk = null; P.clean = Math.min(100, P.clean + 10); } } }));
         if (L.sex === 'm') {
           it.push({ header: Tr('Sakal') });
-          LOOKS.beard.forEach((n, i) => it.push({ label: n + (L.beard === i ? ' ✔' : ''), fn: () => { if (G.spend(SVC.barber)) { L.beard = i; L.beardLen = 0.2; P._lk = null; } } }));
+          LOOKS.beard.forEach((n, i) => it.push({ label: n + (L.beard === i ? ' ✔' : ''), fn: () => { if (pay()) { L.beard = i; L.beardLen = 0.2; P._lk = null; } } }));
         }
         return it;
       },
@@ -3731,8 +3747,8 @@ const UI = {
       title: own ? Tr('Depodan Mal Al') : Tr('Toptan Mal'), wallet: true, sub: () => own ? G.bizName(own) : b.name, cls: 'small goods', side: (it) => it.side || '',
       build: () => {
         const it = [], need = G.goodsNeeded(), side = (g) => { const K = GOODS[g], use = Object.keys(BIZ_T).filter(t => t !== 'warehouse' && G.typeUses(t, g)).map(t => BUILDINGS[t].n); return `<div class="ps-big">${Icons.good(g, 'ic big')}</div><div class="ps-t">${K.n}</div>${use.length ? `<div class="ps-e">${Tr`Kullananlar: ${use.join(', ')}`}</div>` : ''}<div class="ps-p">${Tr`Bu kasabadaki değeri: ${fmtMoney(G.goodTown(g, b.town))}`}</div>`; };
-        for (const { g, p, own: n } of own || G.unlocked('trade') ? G.goodsAt(b) : []) {
-          const w = need[g] || 0, S = side(g), con = G.conActive().find(c => c.g === g);
+        for (const { g, p, own: nn, lim } of own || G.unlocked('trade') ? G.goodsAt(b) : []) {
+          const n = nn || lim, w = need[g] || 0, S = side(g), con = G.conActive().find(c => c.g === g);
           it.push({ header: `${GOODS[g].n}${n ? ` ×${n}` : ''}${w && !own ? Tr` — işletmelerinin ihtiyacı: ${w}` : ''}${con ? ` · ${Tr`sözleşme: ${con.n - con.done}`}` : ''}` });
           for (const k of [1, 2, 4, 8]) if (!n || k <= n) it.push({ icon: Icons.good(g), label: Tr`${k} sandık`, right: own ? '' : fmtMoney(p * k), side: S, disabled: !own && G.player.money < p * k, why: Tr('Yeterli paran yok.'), fn: () => { G.buyGoods(b, g, p, k); this.closeAll(); } });
         }
@@ -4339,7 +4355,7 @@ const mapLegend = () => [['store', Tr('Mağaza')], ['glass', Tr('Saloon')], ['st
 const MAP_DESK = 0.5;   // harita çerçevesinin dışındaki kahverenginin opaklığı: arkada oyun görünür (1 = opak)
 const MAP_PINS = 24;   // haritaya konabilecek en çok işaret
 const MAP_LEGEND_B = { store: ['general'], glass: ['saloon', 'cantina', 'gambling'], star: ['sheriff'], cross: ['doctor', 'pharmacy'], gun: ['gunsmith'], horseshoe: ['stable'], bed: ['hotel'], train: ['station'], bank: ['bank'], scroll: ['land', 'county'], pick: ['mine', 'smith', 'lumber'], gas: ['gas'] };
-const BICON = { gas: 'gas', general: 'store', saloon: 'glass', sheriff: 'star', doctor: 'cross', gunsmith: 'gun', butcher: 'cleaver', stable: 'horseshoe', hotel: 'bed', bank: 'bank', station: 'train', church: 'church', school: 'book', land: 'scroll', barber: 'barber', tailor: 'scissors', fence: 'bag', mine: 'pick', lumber: 'axe', docks: 'anchor', ranch: 'wheat', cabin: 'fox', hermit: 'hut', property: 'house', bakery: 'wheat', smith: 'pick', pharmacy: 'cross', laundry: 'drop', gambling: 'glass', brewery: 'mug', mill: 'windmill', county: 'scroll', post: 'scroll', warehouse: 'bag', cantina: 'glass', mansion: 'house', club: 'cards' };
+const BICON = { armsworks: 'factory', gas: 'gas', general: 'store', saloon: 'glass', sheriff: 'star', doctor: 'cross', gunsmith: 'gun', butcher: 'cleaver', stable: 'horseshoe', hotel: 'bed', bank: 'bank', station: 'train', church: 'church', school: 'book', land: 'scroll', barber: 'barber', tailor: 'scissors', fence: 'bag', mine: 'pick', lumber: 'axe', docks: 'anchor', ranch: 'wheat', cabin: 'fox', hermit: 'hut', property: 'house', bakery: 'wheat', smith: 'pick', pharmacy: 'cross', laundry: 'drop', gambling: 'glass', brewery: 'mug', mill: 'windmill', county: 'scroll', post: 'scroll', warehouse: 'bag', cantina: 'glass', mansion: 'house', club: 'cards' };
 const PICON = { hideout: 'tent', railcamp: 'train', trappercamp: 'fox', fathercabin: 'hut', camp: 'tent', farm: 'wheat', property: 'house', home: 'hut', crater: 'crater', sequoia: 'tree', ruins: 'ruins', ghost: 'ghost', mine: 'mine', hotspring: 'spring', dino: 'bones', hanging: 'gallows', wreck: 'wheel', lighthouse: 'lighthouse', hermit: 'hut', trapper: 'fox', battlefield: 'swords', fortruin: 'fort', windmill: 'windmill', oasis: 'palm', lookout: 'eye', cave: 'paw', graveyard: 'grave', shipwreck: 'anchor', arch: 'arch' };
 const TIPS = [
   'İpucu: Çömelerek hayvanlara daha kolay yaklaşabilirsin.',

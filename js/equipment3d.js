@@ -182,6 +182,10 @@
           m.box(.75,0,0,.73,.31,.07,edge);
         }
         break;
+      case 'hammer':   // demirci çekici (js/factory3d.js)
+        tube([-1.6,0,0],[6.2,0,0],.36,wood,.3); band(-1.5,.4,hide); m.box(6.1,0,0,.95,1.9,.95,iron); m.box(6.1,2,0,1.05,.2,1.05,steel); m.box(6.1,-2,0,1.05,.2,1.05,steel); break;
+      case 'oilcan':   // ince ağızlı yağdanlık
+        tube([0,-2.4,0],[0,.2,0],1.7,brass,.55,14); tube([0,.2,0],[3.6,2.2,0],.24,brass,.12); rail([[-1.2,-1.8,0],[-2.3,-1,0],[-1.6,.1,0],[-.4,.2,0]],.18,brass); break;
       default: throw new Error('Eksik elde taşıma modeli: '+id);
     }
     return m;

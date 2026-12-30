@@ -25,7 +25,7 @@
     pharmacy: [['hex', '#e8e4da'], ['paper', '#3a5a4a']], laundry: [['plank', '#7a6c5c'], ['plaster', '#c8c8c0']], gambling: [['plank', '#4a3020'], ['paper', '#5a1a1a']],
     brewery: [['brick', '#7a4a30'], ['brick', '#7a4a30']], mill: [['plank', '#9a8060'], ['plankv', '#8a7050']], county: [['plank', '#6e5232'], ['paper', '#8a8468']],
     post: [['plank', '#7a5a3a'], ['paper', '#5a6a70']], warehouse: [['plank', '#7a6a50'], ['plankv', '#6a5a48']], cantina: [['hex', '#9e5a3c'], ['plaster', '#d8b888']],
-    barracks: [['plank', '#6a5a42'], ['plankv', '#7a6a4e']], forthq: [['wide', '#6e5232'], ['paper', '#4a5a6e']], armory: [['stone', '#5a5650'], ['brick', '#5e5a54']], sutler: [['plank', '#6e5a3e'], ['plankv', '#7e6a4a']],
+    armsworks: [['wide', '#5e4d3a'], ['brick', '#7d5b4c']], fabhq: [['wide', '#6e5232'], ['paper', '#4e5a52']], fabmess: [['wide', '#74603f'], ['plaster', '#b5a88c']], fabstore: [['plank', '#665540'], ['brick', '#75564a']], barracks: [['plank', '#6a5a42'], ['plankv', '#7a6a4e']], forthq: [['wide', '#6e5232'], ['paper', '#4a5a6e']], armory: [['stone', '#5a5650'], ['brick', '#5e5a54']], sutler: [['plank', '#6e5a3e'], ['plankv', '#7e6a4a']],
     guardhut: [['plank', '#665540'], ['plankv', '#74644a']], cellblock: [['stone', '#55524c'], ['brick', '#66625c']], warden: [['plank', '#5e4a34'], ['plaster', '#8c8878']],
     hotel: [['plank', '#7a5434'], ['paper', '#6a4a3a']], ruin: [['plank', '#5a4834'], ['plankv', '#5e4e3e']],
   };
@@ -33,7 +33,7 @@
   const FLOORMAT = { marble: MAT.CHECK, plank: MAT.FLOOR, straw: MAT.STRAW, checker: MAT.CHECK, hex: MAT.CHECK, brick: MAT.STONE, stone: MAT.STONE, parquet: MAT.FLOOR, ttile: MAT.CHECK, wide: MAT.FLOOR };
   const WALLMAT = { tile: MAT.PLASTER, paper: MAT.PAPER, plaster: MAT.PLASTER, plankv: MAT.PLANKV, log: MAT.LOG, brick: MAT.BRICK, stripe: MAT.PAPER, damask: MAT.PAPER, panel: MAT.PLANKV };
   // yalancı cepheli dükkânlar (geri kalanlar beşik çatılı)
-  const GABLE = new Set(['house', 'church', 'school', 'stable', 'barn', 'cabin', 'ranch', 'hs_shack', 'hs_cabin', 'hs_house', 'property', 'ruin', 'hermit', 'mill', 'lumber', 'warehouse', 'docks', 'mine', 'barracks', 'guardhut', 'sutler', 'cellblock']);
+  const GABLE = new Set(['house', 'church', 'school', 'stable', 'barn', 'cabin', 'ranch', 'hs_shack', 'hs_cabin', 'hs_house', 'property', 'ruin', 'hermit', 'mill', 'lumber', 'warehouse', 'docks', 'mine', 'barracks', 'guardhut', 'sutler', 'cellblock', 'fabmess']);
   const GABLE_Z = new Set(['church', 'school', 'stable', 'barn', 'mill']);   // alınlığı sokağa bakan
   const LOGW = new Set(['cabin', 'hs_cabin', 'ranch']);
   // oyuncunun tasarladığı evin cephe ve çatı malzemeleri (js/homestead.js b.ext; HOME_FACADES, HOME_ROOFS)
@@ -247,13 +247,13 @@
     wallBox(X1 - 3, X1, Z0, Z1, 0, Hw, extMat, wallC, F.CUT, SIDE.e);
     wallBox(X1 - 5, X1 - 3, Z0 + 12, Z1 - 4, 0, Hw, enter ? inMat : extMat, enter ? inC : wallC, F.CUT, SIDE.e);
     // ön duvar: kapı ve pencere açıklıkları; kesitte alçalır
-    const dx = b.door.x - OX, DW = type === 'stable' || type === 'barn' ? 9 : 7, DH = type === 'stable' || type === 'barn' ? 30 : 27;
+    const fab = type === 'armsworks', barnD = type === 'stable' || type === 'barn' || type === 'fabstore' || fab, dx = b.door.x - OX, DW = fab ? 10 : barnD ? 9 : 7, DH = barnD ? 30 : 27;
     const nWin = Math.max(1, Math.floor(b.w / 3)), wins = [];
     for (let k = 0; k < nWin; k++) { const cx = X0 + (k + 0.5) * Wd / nWin; if (Math.abs(cx - dx) >= 10) wins.push(cx); }
     // iki katlı yapı (otel, malikane, kulüp): oyuncu üst kattayken üst kat STAIR.H yüksekliğinde çizilir; kapı zemin katta kalır
     const UPP = enter && typeof upPlan === 'function' ? upPlan(b) : null, up = !!UPP && b.floor === 1, FH = up ? STAIR.H : 0;
     const ops = cel ? [] : [{ u0: dx - DW, u1: dx + DW, y0: 0, y1: DH, door: true }];
-    const WY0 = 11, WY1 = 25, WW2 = 5;
+    const WY0 = fab ? 9 : 11, WY1 = 25, WW2 = fab ? 6.8 : 5;
     const shopW = LK && LK.stone && !LK.house;   // tuğla dükkânda geniş vitrin
     if (!cel) for (const cx of wins) { const w = shopW ? Math.min(8, Math.abs(cx - dx) - DW - 2.4) : WW2; ops.push({ u0: cx - w, u1: cx + w, y0: shopW ? 7 : WY0, y1: WY1 }); }
     if (!cel) for (let s = 1; s < (LK ? LK.st : d.tall ? 2 : 1); s++) for (let k = 0; k < nWin; k++) { const cx = X0 + (k + 0.5) * Wd / nWin; if (!LK || LK.lv < 3 ? wins.includes(cx) : true) ops.push({ u0: cx - WW2, u1: cx + WW2, y0: 14 + 19 * s, y1: 26 + 19 * s }); }
@@ -295,10 +295,10 @@
       m.box(dx, DH + 0.7, Z1 + 0.3, DW + 1.2, 0.7, 0.4, trim);
       m.box(dx - DW - 0.6, DH / 2, Z1 + 0.3, 0.6, DH / 2, 0.4, trim); m.box(dx + DW + 0.6, DH / 2, Z1 + 0.3, 0.6, DH / 2, 0.4, trim);
       if (type === 'saloon' || type === 'cantina' || type === 'gambling') swing = [b.door.x, Z1 - 1 + OZ, DW];
-      else leaf = { x: b.door.x, z: Z1 + OZ, w: DW, h: DH, barn: type === 'stable' || type === 'barn' };
+      else leaf = { x: b.door.x, z: Z1 + OZ, w: DW, h: DH, barn: barnD };
     }
     // veranda: döşeme, direkler, saçak (oyuncu altındayken delinir)
-    const porch = !d.ruin && type !== 'station' && type !== 'barn' && type !== 'hermit' && (!HX || HX.po > 0), deep = !!HX && HX.po === 2;
+    const porch = !d.ruin && !fab && type !== 'station' && type !== 'barn' && type !== 'hermit' && type !== 'fabstore' && (!HX || HX.po > 0), deep = !!HX && HX.po === 2;
     const pTop = Math.min(Hw - 1, type === 'stable' ? DH + 5 : 34), pPH = pTop - (deep ? 3 : 2), pAD = deep ? 7.5 : 6.5;   // saçağın üst kenarı, ucu, derinliği
     m.set({ mat: MAT.FLOOR, flags: 0, param: 0 });
     m.box(X0 + Wd / 2, 0.45, Z1 + 8, Wd / 2, 0.45, 8, C(b.modern ? '#a89c88' : '#86663f'));
@@ -343,7 +343,8 @@
       for (const s of [-1, 1]) for (const f of [0.35, 0.7]) m.tube(at(a0 + 1, Hw - 1.4 + rise * f, mid + s * half * (1 - f)), at(a0 + L - 1, Hw - 1.4 + rise * f, mid + s * half * (1 - f)), 0.5, 0.5, rc, { seg: 4 });
     }
     m.set({ mat: roofMat, flags: F.ROOF | F.TWOSIDED, param: 0 });
-    if (!gable) {
+    const stack = fab ? Fab3D.shell(m, b, { X0, X1, Z0, Z1, Hw, wallC, roofC, dx }) : null;   // testere dişli çatı ve baca (js/factory3d.js)
+    if (fab) { /* çatısı kuruldu */ } else if (!gable) {
       // yalancı cepheli dükkân: kuzeye hafif eğik düz çatı
       m.quad([X0 - 1, Hw + 1, Z1], [X1 + 1, Hw + 1, Z1], [X1 + 1, Hw - 3, Z0 - ov], [X0 - 1, Hw - 3, Z0 - ov], roofC);
     } else if (b.burnt || (!gz && d.ruin)) {
@@ -421,7 +422,7 @@
       const txt = typeof SIGN_TEXT === 'undefined' ? '' : signOf(b);
       const R = txt ? signRuns(txt) : null, need = R && R.runs.length ? (R.x1 - R.x0) / 2 + 4 : 0;
       let sy, sz = Z1, sw, cap = Wd / 2 - 2;
-      if (!gable) { sw = Wd * 0.32; sy = Hw + 6.5; }
+      if (!gable) { sw = fab ? 66 : Wd * 0.32; sy = Hw + 6.5; }
       else if (gz) { sw = Math.min(Wd * 0.34, 32); sy = Hw + sh + 1.2; cap = Wd / 2 - (2 * sh + 1.2) / 0.6 - 2; }
       else if (porch) { sw = Math.min(Wd * 0.34, 32); sy = pPH + sh + 0.3; sz = Z1 + pAD - 1.4; }
       else { sw = Math.min(Wd * 0.34, 32); sy = Hw - 7; }
@@ -431,14 +432,16 @@
       m.box(sx, sy, sz + 0.75, sw - 1, sh - 1, 0.35, sc);
       if (txt && signText(m, txt, sx, sy, sz + 1.16, sw - 1, sh - 1, rich ? C('#ead490') : C('#1a120c'))) { signTxt = txt; signBox = [sy, sz - Z1, sw]; }
     }
+    if (type === 'fabstore') Fab3D.dock(m, b, { X0, X1, Z1, dx });   // rampa ve sundurması (js/factory3d.js)
     if (LK && !cel) BLook.extras(m, b, LK, { X0, X1, Z0, Z1, Hw, dx, DW, DH, gable, gz, trim, wallC, roofC, porch, wins: ops.filter(o => !o.door).map(o => ({ cx: (o.u0 + o.u1) / 2, hw: (o.u1 - o.u0) / 2, y0: o.y0, y1: o.y1 })) });
     // baca: ocaklı yapıda arka duvarda (duman bu tepeden çıkar)
     const extra = {};
     if (signTxt) { extra.sign = signTxt; extra.signBox = signBox; }   // tabelaya işlenen yazı; levhanın yüksekliği, cepheden uzaklığı, yarım genişliği
     if (swing) extra.swing = swing;
     if (leaf) extra.leaf = leaf;
+    if (stack) extra.chimney = [stack[0] + OX, stack[1] + OZ, stack[2]];
     let hearthX = null;
-    for (let ly = 1; ly < b.h - 1 && hearthX === null; ly++) for (let lx = 1; lx < b.w - 1; lx++) { if (HEARTHS.has(W.obj[(b.y + ly) * WW + b.x + lx])) { hearthX = X0 + lx * 16 + 8; break; } }
+    if (!fab) for (let ly = 1; ly < b.h - 1 && hearthX === null; ly++) for (let lx = 1; lx < b.w - 1; lx++) { if (HEARTHS.has(W.obj[(b.y + ly) * WW + b.x + lx])) { hearthX = X0 + lx * 16 + 8; break; } }
     if (hearthX !== null) {
       const top = Hw + (gable && !gz ? 0.5 * Hd / 2 : gz ? 10 : 4) + 9;
       m.set({ mat: MAT.STONE, flags: F.ROOF, param: 0 });
@@ -673,6 +676,7 @@
   const BLANKET = ['#8a2a2a', '#2a4a6a', '#6a5a2a', '#4a6a3a'];
   function furnItem(m, b, o, lx, ly, x, z, wz, at, Hw, rng, ruin, opened) {
     const L = at(lx - 1, ly) === o, R = at(lx + 1, ly) === o;
+    if (o >= O.FBOILER) { Fab3D.furn(m, o, x, z, lx, ly, at); return; }   // fabrikanın makineleri (js/factory3d.js)
     if (o >= O.TILL) { BizArt.model(m, o, x, z, wz, rng); return; }   // işletme donanımı (js/bizfurn.js)
     switch (o) {
       case O.COUNTER: FURN.counter(m, x, z, b.type === 'bank' ? 'bank' : 'counter', L, R); break;
@@ -905,6 +909,7 @@
     if (barRow <= 3) for (let x = barX0; x <= barX1; x += 16) FURN.backbar(m, x, wallZ, rng, ruin);
     if (ruin) { ruinDecor(m, b, at, X0, Z0, Hw, rng, cel); return; }   // harabede tablo yok: toz, kum, enkaz, örümcek ağı
     if (cel) return;   // otelin bodrumu: çıplak duvar
+    if (b.type === 'armsworks') { Fab3D.posts(m, X0, Z0); return; }   // tavan milinin direkleri (js/factory3d.js)
     if (b.type === 'school') {   // kara tahta: tebeşir satırları, altında tebeşirlik; yanında harita
       const x = X0 + b.w * 8, ch = C('#d8dccc'); m.set({ mat: MAT.SOLID, flags: 0, param: 0 }); m.box(x, 22, wallZ + 0.3, 17, 7.6, 0.3, C('#6a4a2c')); m.box(x, 22, wallZ + 0.55, 16, 6.7, 0.2, C('#25322c')); m.box(x, 14, wallZ + 1.2, 16, 0.4, 1, C('#6a4a2c'));
       for (let k = 0; k < 9; k++) { const w = 1.6 + rng() * 2.6; m.box(x - 12 + (k % 3) * 10.5 + rng() * 2, 26 - Math.floor(k / 3) * 3.6, wallZ + 0.78, w, 0.28, 0.05, ch); }

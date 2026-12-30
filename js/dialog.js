@@ -311,6 +311,7 @@ const KEEP = {
   saloon: ["Bardak temiz. Sorarsan diye söylüyorum.", "Viski, bira, dert. Üçünü de dinlerim.", "Piyanist bugün ayık. Fırsat bu.",
     "Dün gece iki sandalye kırıldı. İkisi de aynı kafada."],
   doctor: ["Dilini çıkar. Yok, selam veriyorum sandın.", "Sağlıklı görünüyorsun. Bu benim işime yaramaz.", "Kaşınıyorsa kaşıma. Acıyorsa bastırma. Bitti, bedava."],
+  armsworks: ["Gürültüye alışırsın. Alışınca da sessizlik uyutmaz.", "Kömür biterse biz de biteriz. Bu kadar basit.", "Elini kayıştan uzak tut. Kayış özür dilemez.", "Haftada bir namlu geri gelir. Onu da hep aynı adam getirir."],
   gunsmith: ["Namluyu bana değil, duvara. Sağ ol.", "Silahını en son ne zaman temizledin? Hayır, sevmek sayılmaz.", "Sessiz müşteri severim. Kurşun yeterince konuşuyor."],
   butcher: ["Taze. Bu sabah bana bakıyordu.", "Bıçaklarım keskin, fiyatlarım kör.", "Köpekler dükkânımı sever. Müşteri diye yazıyorum."],
   stable: ["Atına bakayım. Sana değil, ona soracağım nasılsın diye.", "Şu boksta biri var, kapıyı açma. Isırıyor. Adı Melek.", "Saman taze, su soğuk. Keşke ben de at olsam."],

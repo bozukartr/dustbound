@@ -1096,6 +1096,12 @@ const BUILDINGS = {
   brewery:  { n: 'Bira İmalathanesi', w: 11, h: 8, wall: '#7a5030', roof: '#3a2818', sign: '#d8a040', svc: ['work', 'shop'], shop: 'brewery', work: 'brewery', brick: 1 },
   mill:     { n: 'Değirmen', w: 8, h: 7, wall: '#a88a60', roof: '#5a4030', sign: '#e0d0a0', svc: ['work', 'shop'], shop: 'mill', work: 'mill' },
   gas:      { n: 'Benzin İstasyonu', w: 8, h: 6, wall: '#e2d8c0', roof: '#7a2a22', sign: '#f0dca8', svc: ['shop'], shop: 'gas' },   // js/fuel.js
+  // büyük fabrika: kasabanın dışında, çitli bahçesinde (js/factory.js); arsaya kurulmaz
+  armsworks:{ n: 'Silah Fabrikası', w: 26, h: 13, wall: '#8a4a38', roof: '#3c4044', sign: '#c8b080', svc: ['shop', 'work'], shop: 'armsworks', work: 'factory', brick: 1, tall: 1 },
+  // fabrikanın ek yapıları (js/factoryyard.js)
+  fabhq:   { n: 'Yönetim Ofisi', w: 10, h: 7, wall: '#8a4a38', roof: '#3c4044', sign: '#c8b080', svc: [], brick: 1 },
+  fabmess: { n: 'Kantin', w: 15, h: 9, wall: '#93583f', roof: '#4a3a30', sign: '#c8b080', svc: ['meal'], brick: 1 },
+  fabstore:{ n: 'Mal Kabul ve Sevkiyat', w: 14, h: 8, wall: '#7e4536', roof: '#3c4044', sign: '#c8b080', svc: [], brick: 1 },
   county:   { n: 'İlçe Binası', w: 10, h: 8, wall: '#b8a888', roof: '#3a3a44', sign: '#e8e0c0', svc: ['property'], brick: 1, tall: 1 },
   post:     { n: 'Posta ve Telgraf', w: 8, h: 6, wall: '#8a9aa0', roof: '#3a4450', sign: '#e0e0e0', svc: ['mail', 'stage', 'news', 'rumor'] },
   warehouse:{ n: 'Toptancı Ambarı', w: 12, h: 8, wall: '#7a6a58', roof: '#40382e', sign: '#c8b080', svc: ['shop'], shop: 'warehouse' },
@@ -1115,6 +1121,7 @@ const JOBS = {
   docks:  { n: 'Limanda Yük Taşı', hours: 4, pay: [1.3, 2.4], energy: 22, hunger: 14, thirst: 16, skill: 'strength', xp: 16, desc: 'Gemilerden sandık indir.' },
   brewery:{ n: 'İmalathanede Çalış', hours: 4, pay: [1.2, 2.0], energy: 18, hunger: 12, thirst: 18, skill: 'strength', xp: 14, bonus: [['beer', 0.5]], desc: 'Arpa çuvalları taşı, fıçıları doldur.' },
   mill:   { n: 'Değirmende Çalış', hours: 4, pay: [1.0, 1.7], energy: 18, hunger: 14, thirst: 14, skill: 'strength', xp: 14, bonus: [['bread', 0.5]], desc: 'Tahıl çuvallarını taşı, taşları çevir.' },
+  factory:{ n: 'Fabrikada Çalış', hours: 5, pay: [1.7, 2.7], energy: 26, hunger: 16, thirst: 20, skill: 'strength', xp: 20, bonus: [['iron_ore', 0.2]], desc: 'Demiri ocağa ver, çekicin altına koy, namluyu tornaya bağla.' },
   ranch:  { n: 'Çiftlikte Çalış', hours: 4, pay: [1.0, 1.8], energy: 18, hunger: 14, thirst: 16, skill: 'survival', xp: 16, bonus: [['corn', 0.6], ['apple', 0.4]], desc: 'Saman balyala, hayvanları besle.' },
 };
 
@@ -1129,6 +1136,7 @@ const SHOPS = {
   club:    { n: 'Kulüp Barı', mul: 1.3, sell: ['cognac', 'cigar', 'champagne', 'fine_coffee', 'oysters', 'cheese', 'pastry'], buy: {} },
   doctor:  { n: 'Doktor', sell: ['health_cure', 'bandage', 'antidote', 'snake_oil', 'stamina_tonic', 'herbal_tonic', 'quinine', 'laudanum', 'liniment', 'smelling_salts'], buy: { herb: 1.0, med: 0.5 } },
   gunsmith:{ n: 'Silahçı', weapons: ['knife', 'lasso', 'cattleman', 'schofield', 'repeater', 'winchester', 'rifle', 'shotgun', 'bow'], ammo: ['pistol', 'repeater', 'rifle', 'shotgun', 'arrow'], sell: ['dynamite', 'binoculars'], buy: {} },
+  armsworks:{ n: 'Fabrika Satışı', mul: 0.92, weapons: ['cattleman', 'schofield', 'repeater', 'winchester', 'rifle', 'shotgun'], ammo: ['pistol', 'repeater', 'rifle', 'shotgun'], sell: [], buy: {} },   // js/factory.js
   sutler: { n: 'Levazım', mul: 0.9, sell: ['jerky', 'beans', 'coffee', 'bread', 'bandage', 'canteen', 'bedroll', 'tobacco', 'cigarette', 'binoculars', 'horse_tonic'], ammo: ['pistol', 'repeater', 'rifle', 'shotgun'], buy: {} },   // kalenin levazımı (js/compound.js)
   butcher: { n: 'Kasap', sell: ['cooked_game', 'cooked_big', 'sausage', 'bacon', 'salted_fish', 'jerky', 'raw_game', 'bait'], buy: { animal: 1.0, food: 0.7 } },
   tailor:  { n: 'Terzi', sell: ['coat_duster', 'coat_sheep', 'coat_fur', 'coat_poncho', 'coat_linen', 'coat_frock', 'coat_denim', 'coat_cavalry', 'coat_fringe', 'coat_mack', 'coat_serape', 'coat_vest', 'coat_brocade', 'shirt_white', 'shirt_plaid', 'shirt_stripe', 'shirt_black', 'shirt_dot', 'shirt_floral', 'pants_jean', 'pants_pin', 'pants_buck', 'pants_susp', 'pants_chaps', 'pants_overall', 'skirt_plain', 'skirt_check', 'tie_bow', 'tie_string', 'neck_red', 'neck_gold', 'hat_cowboy', 'hat_bowler', 'hat_flat', 'hat_wide', 'hat_boss', 'hat_gambler', 'hat_slouch', 'hat_sombrero', 'hat_straw', 'hat_top', 'hat_fur', 'hat_bonnet', 'hat_floral', 'mask_bandana', 'mask_blue', 'mask_green', 'mask_stripe', 'mask_silk', 'mask_wool'], buy: { clothing: 0.5 } },
@@ -1381,7 +1389,8 @@ const GOODS = {
   herbs: { n: 'Şifalı Ot Demeti', p: 2.2, look: 'basket', c: '#7f9a5a', src: [['ranch', 1.1], ['doctor', 1.2], ['warehouse', 1.2]] },
   tools: { n: 'Alet Sandığı', p: 11, look: 'crate', c: '#6a7078', src: [['smith', 1], ['warehouse', 1.1]] },
   wear:  { n: 'Giyim Kolisi', p: 10, look: 'bale', c: '#5a6a8a', src: [['tailor', 1], ['docks', 1.05], ['warehouse', 1.1]] },
-  arms:  { n: 'Cephane Sandığı', p: 12, look: 'crate', c: '#5a6a40', src: [['gunsmith', 1], ['warehouse', 1.1]] },
+  arms:  { n: 'Cephane Sandığı', p: 12, look: 'crate', c: '#5a6a40', src: [['gunsmith', 1], ['warehouse', 1.1], ['armsworks', 0.9]] },
+  guns:  { n: 'Silah Sandığı', p: 40, look: 'crate', c: '#6a4a30', src: [['gunsmith', 1.05], ['warehouse', 1.1], ['armsworks', 0.9]] },   // tabanca, karabina, tüfek (js/bizdata.js gunsmith; en ucuzu fabrikada, js/factory.js)
   lux:   { n: 'Lüks Eşya Kolisi', p: 16, look: 'crate', c: '#7a2a3a', src: [['docks', 1], ['warehouse', 1.15]] },
   fuel:  { n: 'Benzin Fıçısı', p: 3.4, look: 'barrel', c: '#9a2e24', from: 1912, src: [['warehouse', 1], ['docks', 1.08]] },   // otomobil çağında (js/fuel.js)
   // satılmaz: Demiryolu hikâyesinde kesim yerinden ray kampına taşınan traversler
@@ -1411,6 +1420,8 @@ const BIZ = {
   brewery:  { tier: 3, p: 1500 },
   warehouse:{ tier: 3, p: 1650 },
   gambling: { tier: 3, p: 1825 },
+  // büyük fabrika (js/factory.js): dünyada bir tane; her zaman satılık, arsaya kurulmaz. sw: sektör payındaki ağırlığı
+  armsworks:{ tier: 3, p: 7500, sw: 2000, big: 1 },
   // banka satılık çıkmaz: teklifle alınır ya da gelişmiş bir kasabadaki büyük arsaya kurulur; geliri faiz farkıdır (BANK)
   bank:     { tier: 3, p: 2000 },
 };
@@ -1443,7 +1454,7 @@ const SECTORS = {
   gida:   { n: 'Gıda ve Erzak', types: ['general', 'bakery', 'butcher', 'mill'], ic: 'wheat' },
   icki:   { n: 'İçki ve Eğlence', types: ['saloon', 'cantina', 'brewery', 'gambling'], ic: 'glass' },
   hizmet: { n: 'Hizmet ve Zanaat', types: ['barber', 'laundry', 'tailor', 'pharmacy'], ic: 'scissors' },
-  demir:  { n: 'Demir ve Ahır', types: ['smith', 'stable', 'gas', 'gunsmith'], ic: 'horseshoe' },
+  demir:  { n: 'Demir ve Ahır', types: ['smith', 'stable', 'gas', 'gunsmith', 'armsworks'], ic: 'horseshoe' },
   ticaret:{ n: 'Toptan ve Kereste', types: ['warehouse', 'lumber'], ic: 'crate' },
   konak:  { n: 'Konaklama', types: ['hotel'], ic: 'bed' },
   banka:  { n: 'Bankacılık', types: ['bank'], ic: 'bank' },

@@ -148,8 +148,8 @@ const TownHomeSystems = {
 
   /* ---------------- nüfusa göre konut ---------------- */
   houseWant(t) {
-    const n = t.buildings.filter(b => b.type === 'house').length;
-    return clamp(Math.round(this.devPop(t) / HOUSE_PER) - n, 0, HOUSE_ADD[t.sz] || 4);
+    const n = t.buildings.filter(b => b.type === 'house' && !b.fh).length;
+    return clamp(Math.round(this.devPop0(t) / HOUSE_PER) - n, 0, HOUSE_ADD[t.sz] || 4);
   },
   /* Kasabaların eksik evleri (yeni oyunda ve bu özellikten önceki kayıt açılırken bir kez). Oyuncunun gözü önünde olmaz:
      dünya kurulurken çağrılır. Evler gelişimin bina kaydına girer (D.hs: kaçı konut için; gelişimin payından düşülmez) */

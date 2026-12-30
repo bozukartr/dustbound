@@ -83,7 +83,7 @@ const CrimeSystems = {
     if (k === 'horse') return ''; if (k === 'arson') { const b = pick(t.buildings.filter(q => this.blzCanB(q) && (q.type === 'house' || q.type === 'barn'))); return b ? this.ncPlace(t, b) : t.n; } return randomName(chance(0.6) ? 'm' : 'f');
   },
   ncPlace(t, b) { if (b.type !== 'house') return Tr(b.def.n); const r = this.residents(t).find(q => q.home === b && !q.dead && !OCCS[q.occ].kid); return r ? Tr`${r.name} evi` : Tr(b.def.n); },
-  ncCanRob(b) { return (b.type === 'house' || (b.def.shop && b.type !== 'market' && b.type !== 'gunsmith')) && b.home === undefined && !b.owned && !this.bizOf(b) && b.type !== 'sheriff'; },
+  ncCanRob(b) { return (b.type === 'house' || (b.def.shop && b.type !== 'market' && b.type !== 'gunsmith' && b.type !== 'armsworks')) && b.home === undefined && !b.owned && !this.bizOf(b) && b.type !== 'sheriff'; },
   ncWanted(t, k, w) { const L = this.ncr.w; if (k === 'burgle' || k === 'pick' || L.some(q => q.nm === w.nm)) return; L.push({ id: ++this.ncr.n, nm: w.nm, lk: w.lk, k, t: t.id, d: this.day, r: w.res ? w.res.id : undefined }); while (L.length > 4) L.shift(); },
   ncNews(t, k, o) { if (this.rum.filter(r => r.k === 'nc').length >= 5) return; this.rumAdd('nc', { t, x: o.x, y: o.y, who: 0, v: o.v || '', n: { k, c: o.c ? 1 : 0, nm: o.nm || null, h: o.hid ? 1 : 0 } }); },
 

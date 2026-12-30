@@ -32,13 +32,14 @@ const OCCS = {
   farmhand:  { n: 'Çiftlik İşçisi', away: 1 },
   dockhand:  { n: 'Liman İşçisi', away: 1 },
   lumberman: { n: 'Oduncu', away: 1 },
+  factory:   { n: 'Fabrika İşçisi' },   // js/factory.js
 };
 /* Dükkân sahiplerinin meslek adı, çalıştığı yere göre */
 const KEEPER_N = {
   general: 'Bakkal', saloon: 'Barmen', doctor: 'Doktor', gunsmith: 'Silahçı', butcher: 'Kasap', stable: 'Seyis', hotel: 'Otelci', bank: 'Bankacı',
   station: 'İstasyon Memuru', church: 'Peder', school: 'Öğretmen', barber: 'Berber', tailor: 'Terzi', fence: 'Kaçakçı', mine: 'Maden Kâtibi', docks: 'Liman Kâtibi', lumber: 'Kereste Ustası',
   bakery: 'Fırıncı', smith: 'Demirci', pharmacy: 'Eczacı', laundry: 'Çamaşırcı', gambling: 'Krupiye', brewery: 'Bira Ustası', mill: 'Değirmenci',
-  county: 'İlçe Memuru', gas: 'Pompacı', post: 'Telgrafçı', warehouse: 'Ambar Kâtibi', cantina: 'Cantinero', club: 'Kulüp Kâhyası',
+  county: 'İlçe Memuru', gas: 'Pompacı', post: 'Telgrafçı', warehouse: 'Ambar Kâtibi', cantina: 'Cantinero', club: 'Kulüp Kâhyası', armsworks: 'Fabrika Müdürü',
 };
 const TOWN_POP = { l: 56, m: 38, s: 22 };
 const PUBLIC_B = ['saloon', 'hotel', 'general', 'station', 'church', 'barber', 'cantina', 'gambling', 'post'];
@@ -481,7 +482,7 @@ class Wagon extends Ent {
   }
   /* Oyuncunun ateşi: sürücü isabet alabilir, almazsa atları kamçılayıp kaçar */
   hurt(dmg, by, how) {
-    if (by !== 'player' || this.rider === G.player || !this.driver || this.hauler || this.coach) return;
+    if (by !== 'player' || this.rider === G.player || !this.driver || this.hauler || this.coach || (this.fabT && G.bizOf(G.fabB()))) return;
     if (this.kidnap) G.kidAlarm(this.kidnap);   // kaçıranların arabası (js/roadevents.js)
     // gövdeye ya da atlara gelen mermi sürücüye değmez: sürücü yalnızca atları kamçılar
     if (how !== 'body' && chance(this.kidnap ? 0.6 : 0.45)) { const n = this.throwDriver(); n.hurt(dmg, 'player', 'gun'); return; }
@@ -670,6 +671,7 @@ class Wagon extends Ent {
   }
   update(dt) {
     if (this.hauler) { G.haulSync(this, dt); return; }
+    if (this.fabT) { G.fabCart(this, dt); return; }   // fabrikanın mal ve sevkiyat arabası (js/factoryyard.js)
     if (this.coach) { this.spd = 0; this.mv = 0; this.trail(); return; }   // özel fayton ve durakta bekleyen posta arabası
     if (this.motor) this.motorFx(dt);
     if (this.rider) {
@@ -1011,7 +1013,8 @@ const TownLifeSystems = {
     if (!this.kin) this.kin = this.kinNew(!!this.day);
     this.kinBase(list);
     if (this.devResidents) this.devResidents(t, list, mk, bag, (s) => { R = s; });
-    this.kinExtra(t, list, t.buildings.filter(b => b.type === 'house' && !b.shut && b.home === undefined));
+    this.fabFolk(t, list, mk, (s) => { R = s; });   // fabrikayla gelen haneler (js/factory.js)
+    this.kinExtra(t, list, t.buildings.filter(b => b.type === 'house' && !b.shut && b.home === undefined && !this.fabHome(b)));
     R = R0;   // ölenlerin yerine gelenler eskisi gibi kasabanın tohumundan
     // ölenlerin yerine birkaç gün sonra yenileri gelir (aynı iş ve ev)
     const mem = this.resMem || {};
@@ -1032,6 +1035,7 @@ const TownLifeSystems = {
     for (const r of list) if (jobs.length && r.occ === 'laborer' && hash2(this.personalSeed(r.id),8,22) < .36) {
       r.occ = 'employee'; r.work = jobs[Math.floor(hash2(this.personalSeed(r.id),9,22)*jobs.length)];
     }
+    this.fabHire(t, list);
     for (const p of this.settlement?.people || []) {
       if (p.town === t.id && mem[p.id]?.dead === undefined) list.push(this.immigrant(p,t));
     }
@@ -1048,7 +1052,7 @@ const TownLifeSystems = {
   },
   mem(r) { this.resMem = this.resMem || {}; return this.resMem[r.id] || (this.resMem[r.id] = { op: 0 }); },
   opOf(r) { const m = this.resMem && this.resMem[r.id], g = this.rumOp(r), v = (m && m.op) || 0; return g ? clamp(v + g, -100, 100) : v; },   // kayıt oluşturmadan okur
-  occName(r) { const R = r.t && this.may && this.may.t[r.t.id]; if (R && R.m && R.m.id === r.id) return Tr('Belediye Başkanı'); return r.record?.retired ? Tr('Emekli şerif') : r.occ === 'employee' ? Tr`${r.work.name} çalışanı` : r.occ === 'keeper' ? KEEPER_N[r.work.type] || OCCS.keeper.n : OCCS[r.occ].n; },
+  occName(r) { const R = r.t && this.may && this.may.t[r.t.id]; if (R && R.m && R.m.id === r.id) return Tr('Belediye Başkanı'); return r.record?.retired ? Tr('Emekli şerif') : r.occ === 'employee' ? Tr`${r.work.name} çalışanı` : r.occ === 'keeper' ? KEEPER_N[r.work.type] || OCCS.keeper.n : r.fr ? this.fabRoleN(r) : OCCS[r.occ].n; },
   keeperOf(b) {
     const t = this.world.towns.find(x => x.id === b.town);
     if (!t) return null;
@@ -1104,6 +1108,7 @@ const TownLifeSystems = {
     if (a.scared) return Tr('Dünden beri içim rahat değil. Bugün fazla oyalanmak istemiyorum.');
     if (r.ent?.plan?.act === 'sit' && a.relax && r.occ !== 'elder') return Tr('İş biraz beklesin. Şurada soluklanacağım.');
     if (a.hurry && h < 11 && ['employee','laborer','keeper','farmhand','miner','dockhand','lumberman'].includes(r.occ)) return Tr('Saati görmedim, geç kaldım. Akşam konuşsak?');
+    if (r.occ === 'factory') return h < 12 ? (a.late ? Tr('Düdük çoktan çaldı. Ustabaşı beni kapıda bekliyordur.') : Tr('Düdük çalmadan kapıda olmam lazım. Akşam konuşuruz.')) : a.tired ? Tr('Kulağım hâlâ çınlıyor. Eve gidip susacağım.') : Tr('Bütün gün çekiç dinledim. Şimdi biraz insan sesi iyi gelir.');
     if (r.occ === 'employee' && h >= 18) return Tr`${r.work.name} bugün beni epey yordu. Paydos ettim.`;
     if (r.occ === 'employee') return Tr`${r.work.name} için çalışıyorum. Bugün de dükkânı ben toparlayacağım.`;
     if (r.occ === 'keeper' && h < a.end && a.short && !ALWAYS_OPEN.has(r.work.type) && !this.bizOf(r.work)) return Tr('Bugün kepengi erken indireceğim. Alacağın varsa şimdi al.');
@@ -1157,6 +1162,7 @@ const TownLifeSystems = {
       return { act };
     };
     if (r.record?.to && this.hour >= 17) return { act:'away' };
+    if (r.occ === 'factory' || (r.occ === 'keeper' && r.work.type === 'armsworks')) { if (this.fabDuty(r)) return { act: 'in', b: r.work }; if (r.occ === 'keeper') return home; }   // js/factory.js
     if (r.occ === 'keeper') {
       const oz = this.bizOf(r.work), shift = oz ? this.shopHours(r.work) : this.hour >= a.start && this.hour < a.end;   // kendi dükkânının saati (z.hrs)
       if (shift && this.shopHours(r.work) && !r.work.def.lock) return { act:'in', b:r.work };
@@ -1172,6 +1178,9 @@ const TownLifeSystems = {
     const saloon = b('saloon') || b('cantina') || b('gambling');
     const evening = h >= 18 && h < 21.5;
     switch (r.occ) {
+      case 'factory':
+        if (evening) return a.talk && saloon ? { act: 'saloon', b: saloon } : leisure('stroll');
+        return home;
       case 'employee': {
         const start = 7.5+a.delay, end = 17.75+a.duty-a.short*.6;
         if (h >= start && h < end && this.isOpen(r.work)) {
@@ -1248,7 +1257,7 @@ const TownLifeSystems = {
       if (plan.act === 'errand') plan = this.errandPlan(r) || { act: 'home', b: r.home };
       const key = planKeyOf(plan);
       if (e) {
-        if (e.nc || e.jail || e.wl) continue;   // kendi işinde, suç sahnesinde ya da hücreden çıkıyor
+        if (e.nc || e.jail || e.wl || e.post) continue;   // kendi işinde, suç sahnesinde ya da hücreden çıkıyor
         if (e.staffOf) continue;   // tezgâhtaki esnaf: dükkân kapanınca townStaff çıkarır
         if (e.shopFor !== undefined) { this.lifeExtras(e, t); continue; }   // oyuncunun dükkânına çağrılan müşteri: işi bitene dek (js/bizcore.js)
         if (e.planKey !== key) {
@@ -1264,6 +1273,7 @@ const TownLifeSystems = {
         this.lifeExtras(e, t);
         continue;
       }
+      if (this.fabBusy(r)) continue;   // fabrika yolunda ya da iş başında (js/factory.js)
       // gizli (içeride ya da kasaba dışında)
       if (!near) { r.inside = this.indoorAct(plan) ? plan.b : plan.act === 'away' ? 'away' : r.inside; continue; }
       // oyuncu aynı yapının içindeyse içerideki sakin içeride görünür (tezgâhın önünde bakınır; çıkacaksa kapıya yürür)
@@ -1390,7 +1400,7 @@ const TownLifeSystems = {
       case 'home': case 'in': case 'saloon': case 'shelter': case 'church': case 'school': case 'errand':
         { const [dx,dy]=Facade.vector(p.b.facing,0,3);e.goal={x:p.b.door.x+dx,y:p.b.door.y+dy,kind:'door',b:p.b};break; }
       case 'away': { const gt = t.gates.reduce((a, g) => dist2(g.x * TS, g.y * TS, e.x, e.y) < dist2(a.x * TS, a.y * TS, e.x, e.y) ? g : a, t.gates[0]); e.goal = { x: gt.x * TS + 8, y: gt.y * TS + 8, kind: 'gate' }; break; }
-      case 'haul': { const bs = t.buildings.filter(b => b.enter && b.type !== 'house' && !b.shut); const b = pick(bs); e.goal = b ? { x: b.door.x + rnd(-8, 8), y: b.door.y + 8, kind: 'spot', pause: [3, 6], toggle: 'crate' } : street(); break; }
+      case 'haul': { const bs = t.buildings.filter(b => b.enter && b.type !== 'house' && b.type !== 'armsworks' && !b.shut); const b = pick(bs); e.goal = b ? { x: b.door.x + rnd(-8, 8), y: b.door.y + 8, kind: 'spot', pause: [3, 6], toggle: 'crate' } : street(); break; }
       case 'sweep': e.goal = street(140); if (e.goal) e.goal.pause = [2, 5]; e.carry2 = 'broom'; break;
       case 'news': e.goal = street(200); if (e.goal) e.goal.pause = [1, 3]; e.carry2 = 'paper'; break;
       case 'stroll': e.goal = street(260); if (e.goal) e.goal.pause = [2, 7]; break;
@@ -1679,7 +1689,7 @@ const TownLifeSystems = {
     if (w.driver) {
       // sürücüyle araba giderken de selamlaşılır; durmuş arabanın sürücüsü zorla indirilebilir (seçeneklerde)
       acts.push({ n: Tr('Selamla'), mt: 1, fn: () => this.greetDriver(w) });
-      if (w.spd <= 30) acts.push({ n: Tr('Sürücüyü İndir'), hold: 0.5, fn: () => this.hijackWagon(w) });
+      if (w.spd <= 30 && !(w.fabT && this.bizOf(this.fabB()))) acts.push({ n: Tr('Sürücüyü İndir'), hold: 0.5, fn: () => this.hijackWagon(w) });
     } else {
       if (w.ridable) acts.push({ n: Tr('Arabayı Sür'), fn: () => this.driveWagon(w) });
       if (w.cargo) acts.push({ n: w.stage ? Tr('Posta Çantasını Ara') : Tr('Yükü Ara'), hold: 1.2, fn: () => this.lootWagon(w) });

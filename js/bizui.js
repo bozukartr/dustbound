@@ -506,7 +506,7 @@ const BizUI = {
   fbShop4(z) {
     if (z.site) return this.fbSite(z); if (z.fin) return this.fbBank(z);
     const C = G.bizEqCount(z), here = G.insideB === G.bizBuilding(z), F = G.bizFx(z);
-    let h = `<div class="fb-acts">${this.fbBtn('deco', '', Tr('Döşeme Modu: Dükkânını Düzenle'), { cls: 'gold', ic: Icons.glyph('hammer', '#2a1a08'), dis: here ? 0 : Tr('Dükkânın içinde olmalısın.') })}<span class="dim">${Tr`Görünüm puanı ${Math.round(F.decor)} · günlük bakım ${fmtMoney(BIZ[z.type].p * 0.0007 + F.up)}`}</span></div>`;
+    let h = `<div class="fb-acts">${this.fbBtn('deco', '', Tr('Döşeme Modu: Dükkânını Düzenle'), { cls: 'gold', ic: Icons.glyph('hammer', '#2a1a08'), dis: BIZ[z.type].big ? Tr('Fabrikada makinelerin yeri değişmez.') : here ? 0 : Tr('Dükkânın içinde olmalısın.') })}<span class="dim">${Tr`Görünüm puanı ${Math.round(F.decor)} · günlük bakım ${fmtMoney(BIZ[z.type].p * 0.0007 + F.up)}`}</span></div>`;
     for (const c of BIZ_EQ_CATS) {
       const L = Object.keys(BIZ_EQ).filter(k => BIZ_EQ[k].c === c.id && (!BIZ_EQ[k].t || BIZ_EQ[k].t.includes(z.type)) && (!BIZ_EQ[k].from || G.year >= BIZ_EQ[k].from));
       if (!L.length || c.id === 'decor' || c.id === 'rug') continue;
