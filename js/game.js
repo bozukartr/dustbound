@@ -308,6 +308,7 @@ const G = {
     this.acct = this.acctInit(); this.tycoonInit(); this.loadMail(null); this.gangInit(); this.fndInit();
     this.infInit();
     this.cmpMount(null);   // kale ve hapishane, bütün binalardan sonra (js/compound.js)
+    this.upReady(null);    // iki katlı görünen binaların üst katı (js/upstairs.js)
     const BG = BACKGROUNDS.find(b => b.id === profile.bg);
     const town = this.world.towns.find(t => t.id === BG.town);
     // kanun kaçağı kasabada değil, çetenin saklı kampında başlar (kanun adamları tanımasın)
@@ -660,6 +661,7 @@ const G = {
     part('haul', () => this.loadHaul(d.haul), () => { this.haulers = []; this.raids = []; });
     // işletmelerin alanları, döşemesi ve tabelası; eski kayıt yeni düzene geçer. Olmazsa işletmeler kapanır, ham hâli saklanır
     part('biz', () => this.bizReady(), () => { this.biz = []; this.bizReady(); });
+    part('up', () => this.upReady(d));   // iki katlı görünen binaların üst katı (js/upstairs.js)
     part('skiff', () => { this.skiff = Harbor.load(d.skiff); }, () => { this.skiff = null; });
     if (this.skiff?.aboard) P.ang = this.skiff.ang;
     // kurulu kamp, haydutların ele geçirdiği eski kamplar ve toplanan kamplar (kamp yerlerinin haydutları anlık görüntüde)
@@ -910,7 +912,7 @@ const G = {
     }
     this.closingTick(ib, dt);
     this.bizLive(dt); this.bandTick(dt); if (this._race) this.raceTick(dt); if (this._fireS) this.fireStep(dt); this.blzTick(dt); this.fireToolTick(dt); this.heistTick(dt); this.counterTick(dt); if (this._fill) this.fuelTick(dt);
-    this.floorTick();
+    this.floorTick(); this.upTick();
     this.hotelStairsTick();
     this.estateTick(dt);
     this.heirSync();   // Ashcombe yadigârlarının koleksiyoncusu kulüpte (js/heirlooms.js)
@@ -1985,6 +1987,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(UnlockSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(RestSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(JailCineSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HotelSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(UpFloorSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(RuinSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(EstateSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HeirloomSystems));

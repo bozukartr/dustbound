@@ -491,7 +491,7 @@ const HomeSystems = {
      planının kopyası) kayıtla saklanır; bina onu b.plan olarak kullanır (js/world.js furnish, refurnish). */
   homeEditable() {
     const b = this.insideB, P = this.player;
-    if (!b || b.home === undefined || !P || P.riding || this.state !== 'play') return null;
+    if (!b || b.home === undefined || b.floor || !P || P.riding || this.state !== 'play') return null;
     const h = this.homeOf(b);
     return h && h.done && !h.sealed ? h : null;
   },
@@ -580,7 +580,7 @@ const HomeSystems = {
   },
   heReach(P, b, extra, cut = this.heCut(P, extra)) {
     const W = b.w, H = b.h, F = H - 2, seen = new Uint8Array(W * H), q = [(H - 1) * W + (W >> 1)];
-    const free = (x, y) => x >= 1 && x <= W - 2 && ((y >= 1 && y <= F && (this.heCell(P, x, y) === '.' || this.heCell(P, x, y) === '@')) || y === H - 1);
+    const free = (x, y) => x >= 1 && x <= W - 2 && !(y <= 3 && UpFloor.strip(b, x, y)) && ((y >= 1 && y <= F && (this.heCell(P, x, y) === '.' || this.heCell(P, x, y) === '@')) || y === H - 1);
     seen[q[0]] = 1;
     while (q.length) {
       const i = q.pop(), x = i % W, y = (i / W) | 0;
@@ -594,6 +594,7 @@ const HomeSystems = {
   /* Yatak, sandık, ocak ve küvetten kapıdan ulaşılamayanın adı ya da '' (extra: denenen duvar) */
   heBlocked(P, b, extra) {
     const cut = this.heCut(P, extra), seen = this.heReach(P, b, extra, cut), W = b.w;
+    if (b._up && !seen[4 * W + b._up.stairs[0]]) return Tr('merdivenin önü');
     if (P.shop) return this.bizBlocked(P, b, seen);   // dükkân: çalışanın yeri ve arka ofisin kapısı (js/bizfurn.js)
     // komşu karo ulaşılır ve araya bölme girmiyor (çaprazda iki köşe yolundan biri açık)
     const near = (x, y, dx, dy) => {
@@ -647,6 +648,7 @@ const HomeSystems = {
       const e = this.heEdge(E), foot = { edge: e, x: E.cx, y: E.cy, w: 1, h: 1 };
       if (!this.heEdgeOk(b, e)) return { why: Tr('Bu kenar dış duvar: bölme yalnızca odanın içine örülür.'), foot, out: true };
       if (this.heEdgeAt(P, e)) return { why: Tr('Bu kenarda zaten bir bölme var. Önce onu kaldır.'), foot, occ: true };
+      if (b._up && e.y <= 4 && (e.x === b._up.stairs[0] || (e.v === 8 && e.x === b._up.stairs[0] - 1))) return { why: Tr('Burası merdivenin yeri.'), foot };
       if (e.v === 1 && e.x === D && e.y >= F) return { why: Tr('Kapının önü açık kalmalı.'), foot };
       // iki karoluk eşya bölünmez
       const a = e.v === 8 ? this.heItemAt(P, e.x, e.y) : this.heItemAt(P, e.x, e.y - 1), c = e.v === 8 ? this.heItemAt(P, e.x + 1, e.y) : this.heItemAt(P, e.x, e.y);
@@ -667,6 +669,7 @@ const HomeSystems = {
       if (x < 1 || x > b.w - 2 || y < 1) return { why: Tr`${this.heName(k)} buraya sığmaz.`, foot, out: true };
       if (y > F) return { why: y === E.cy ? Tr('Ön sıra yürüyüş yolu: buraya eşya konmaz.') : Tr`${this.heName(k)} iki karo uzunluğunda: önünde yer yok.`, foot, out: y === E.cy };
       if (x === D && y >= F - 1) return { why: Tr('Kapının önü boş kalmalı.'), foot };
+      if (UpFloor.strip(b, x, y)) return { why: Tr('Burası merdivenin yeri.'), foot };
       if (this.heCell(P, x, y) === '@' || (P.at && Math.floor(P.at[0]) === x && Math.floor(P.at[1]) === y)) return { why: Tr('Burası tezgâhtaki kişinin yeri: boş kalmalı.'), foot };
       if (this.heCell(P, x, y) !== '.') return { why: Tr`${this.heName(k)} iki karo kaplar: yanı dolu.`, foot };
       const tx = b.x + x, ty = b.y + y;

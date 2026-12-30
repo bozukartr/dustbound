@@ -891,10 +891,11 @@
     const turned = !!(b.plan && b.plan.rot && Object.keys(b.plan.rot).length);
     const busyX = [];
     let barX0 = 1e9, barX1 = -1e9, barRow = 99;
-    for (let ly = 1; ly < b.h - 1; ly++) for (let lx = 1; lx < b.w - 1; lx++) {
+    const F1 = b.floor === 1 ? b.h : b.h - 1;   // üst katta ön duvarın dibinde de eşya durur (alt katta orası yürüyüş yolu)
+    for (let ly = 1; ly < F1; ly++) for (let lx = 1; lx < b.w - 1; lx++) {
       const o = at(lx, ly);
       if (!o) continue;
-      const x = X0 + lx * 16 + 8, z = Z0 + ly * 16 + 8, back = ly === 1 && BACKWALL_O.has(o), wz = back ? wallZ : z - 6;
+      const x = X0 + lx * 16 + 8, z = Z0 + ly * 16 + (ly === b.h - 1 ? 4 : 8), back = ly === 1 && BACKWALL_O.has(o), wz = back ? wallZ : z - 6;
       if (back && !(turned && rotOf(b, lx, ly))) busyX.push(x);
       if (o === O.BAR) { barX0 = Math.min(barX0, x); barX1 = Math.max(barX1, x); barRow = Math.min(barRow, ly); }
       if (turned) furnTurned(m, b, o, lx, ly, rotOf(b, lx, ly), x, z, wz, at, Hw, rng, ruin, opened, true);
@@ -1357,6 +1358,8 @@
       for(let i=0;i<m.count*8;i+=8){
         [f[i],f[i+2]]=turn(f[i],f[i+2]);
         [f[i+3],f[i+5]]=Facade.vector(r,f[i+3],f[i+5]);
+        const q=i*4;   // duvarın baktığı yön de döner: içerideyken kameranın önündeki duvar alçalır (SIDE, js/gl3d.js)
+        if((m.u8[q+30]&3)&&m.u8[q+31]<252)m.u8[q+31]=Math.round(((m.u8[q+31]/255-r*.25+1.002)%1)*255)%252;
       }
       const box=m.bb,[a,c]=turn(box[0],box[2]),[d,e]=turn(box[3],box[5]);
       m.bb=[Math.min(a,d),box[1],Math.min(c,e),Math.max(a,d),box[4],Math.max(c,e)];

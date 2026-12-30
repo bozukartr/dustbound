@@ -279,9 +279,9 @@ const BizDeco = {
       const p = planOfB(b) || { m: [] };
       z.plan = { m: Array.from({ length: F }, (_, r) => ((p.m[r] || '') + '.'.repeat(w)).slice(0, w)), rug: (p.rug || []).map(r => r.slice()) };
       if (p.at) z.plan.at = p.at.slice();
-      for (let ly = 1; ly <= F; ly++) for (let lx = 1; lx <= w; lx++) { const c = this.heCell(z.plan, lx, ly); if (c !== '.' && c !== '@' && !W.obj[(b.y + ly) * WW + b.x + lx]) this.heSet(z.plan, lx, ly, '.'); }
+      for (let ly = 1; ly <= F; ly++) for (let lx = 1; lx <= w; lx++) { const c = this.heCell(z.plan, lx, ly); if (c !== '.' && c !== '@' && !W.obj[(b.y + ly) * WW + b.x + lx] && !UpFloor.strip(b, lx, ly)) this.heSet(z.plan, lx, ly, '.'); }
     }
-    const P = z.plan;
+    const P = z.plan; if (!P.up) UpFloor.intoPlan(b, P);
     P.shop = 1; for (const k of ['rug', 'walls', 'doors', 'reno']) if (!P[k]) P[k] = [];
     b.plan = P;
     return P;
@@ -304,6 +304,7 @@ const BizDeco = {
   bizDecoStart(z) {
     const b = this.bizBuilding(z), P = this.player;
     if (!b || this.insideB !== b) { UI.feed(Tr('Dükkânı döşemek için içeride olmalısın.'), 'warn'); return false; }
+    if (b.floor) { UI.feed(Tr('Dükkân zemin kattan döşenir.'), 'warn'); return false; }
     if (P.carry) { UI.feed(Tr('Elindekini bırakmadan düzenleyemezsin.'), 'warn'); return false; }
     if (this.homeEdit) return false;
     if (this.counter) this.counterEnd(true);

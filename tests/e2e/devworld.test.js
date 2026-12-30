@@ -94,7 +94,7 @@ module.exports = {
     });
 
     await t.step('kayıt ve yükleme: dünya birebir aynı kurulur, bina numaraları değişmez', async () => {
-      const before = await p.evaluate(() => { G.saveGame(); return __H(); });
+      const before = await p.evaluate(() => { __far(); UpFloor.syncAll(G.world); G.saveGame(); return __H(); });   // sırada bekleyen üst katlar (js/upstairs.js) yüklemede de kurulur
       const r = await p.evaluate(async () => {
         const w = [], cw = console.warn; console.warn = (...a) => { w.push(a.join(' ')); cw(...a); };
         await G.loadGame(G.slot, 'manual');

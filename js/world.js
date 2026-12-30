@@ -211,7 +211,7 @@ const CLUB_UP = {
 const FLOOR0_WALL = { club: [[5, 1, 8], [5, 2, 8], [5, 3, 8], [5, 4, 8], [5, 5, 8], [5, 7, 8], [5, 8, 8], [5, 9, 8]] };
 /* İki katlı yapılar: tür → üst kat planı (bina o boyda olmalı) */
 const UPPER = { hotel: HOTEL_UP, mansion: MANSION_UP, club: CLUB_UP };
-const upPlan = (b) => { const P = b && UPPER[b.type]; return P && b.w === P.w && b.h === P.h ? P : null; };
+const upPlan = (b) => { const P = b && (UPPER[b.type] || b._up); return P && b.w === P.w && b.h === P.h ? P : null; };
 /* Bodrumu olan yapı (otel) ve oyuncunun o an bulunduğu katın planı (üst kat ya da bodrum; zemin katta null) */
 const downPlan = (b) => b && b.type === 'hotel' && b.w === HOTEL_DOWN.w && b.h === HOTEL_DOWN.h ? HOTEL_DOWN : null;
 const planNow = (b) => !b ? null : b.floor === 1 ? upPlan(b) : b.floor === -1 ? downPlan(b) : null;
@@ -236,7 +236,7 @@ const STAIR = { H: 26, U0: 5, DIV: 17, FL: 19, U1: 32, V0: 16, LAND: 32, V1: 64,
 /* (px, py) iki katlı yapı b'nin bir merdiven şeridindeyse yerel { u, v, up: o anki kat şeridin üst katı mı, lo, hi }, değilse null */
 const stairUV = (b, px, py) => {
   if (!upPlan(b)) return null;
-  const lx = px - b.x * TS, v = py - b.y * TS, W = b.w * TS;
+  const [lx, v] = Facade.inv(b, px, py), W = b.w * TS;
   if (v < STAIR.V0 || v >= STAIR.V1) return null;
   const left = lx < STAIR.U1;
   if (!left && lx < W - STAIR.U1) return null;
@@ -265,7 +265,7 @@ const floorDoors = (b) => (b && b.plan && b.floor !== 1 && b.floor !== -1 && b.p
 const floorFrames = (b) => (b && b.plan && b.floor !== 1 && b.floor !== -1 && b.plan.reno) || [];
 /* Üst katın ön duvar pencereleri (yerel piksel x): öndeki her odanın ortasında, geniş odada iki */
 const upWins = (b) => {
-  const out = [];
+  const out = [], G0 = upPlan(b).wins; if (G0) return G0;   // js/upstairs.js
   for (const R of upPlan(b).rooms) if (R.side === 1) { const a = R.area[0], z = R.area[2] + 1, n = Math.max(1, Math.floor((z - a) / 5)); for (let k = 0; k < n; k++) out.push((a + (k + 0.5) * (z - a) / n) * TS); }
   return out;
 };
@@ -518,8 +518,8 @@ const RUIN_PLANS = {
     },
   },
 };
-/* Aranmış eşyanın anahtarı (dünyanın searched haritasında): karo; mahzendeki eşyada eksi (aynı karonun iki katı) */
-const searchKey = (b, i) => b && b.floor === -1 ? -(i + 1) : i;
+/* Aranmış eşyanın anahtarı (dünyanın searched haritasında): karo; mahzendeki eşyada eksi, üst kattakinde UP_KEY fazlası (aynı karonun katları) */
+const UP_KEY = 1e8, searchKey = (b, i) => b && b.floor === -1 ? -(i + 1) : b && b.floor === 1 ? UP_KEY + i : i;
 /* Harabenin mahzen planı (yoksa null) */
 const cellarPlan = (b) => (b && b.type === 'ruin' && RUIN_PLANS[b.rk] && RUIN_PLANS[b.rk].cellar) || null;
 /* ---- Arka ofis: ana binanın arkasına bitişik ek yapı (js/ruins.js) ----
@@ -860,7 +860,7 @@ class World {
   /* Merdiven şeridinde (px±r, py±r) kutusu bir korkuluğa ya da kapalı yere değiyor mu (STAIR; o anki kata göre) */
   stairBox(b, px, py, r) {
     if (!upPlan(b)) return false;
-    const S = STAIR, lx = px - b.x * TS, W = b.w * TS, v = py - b.y * TS;
+    const S = STAIR, W = b.w * TS, [lx, v] = Facade.inv(b, px, py);
     const va = Math.max(v - r, S.V0), vb = Math.min(v + r, S.V1);
     if (va >= vb) return false;
     for (const left of [true, false]) {
@@ -1493,10 +1493,12 @@ class World {
      yerleştirilir; ocak ve şömine ışıkları, çarpışma ve yol bulma yenilenir. Çizim: halı kaplaması (IntDeco), binaya
      değen 2D ve melez parçaları (bina örtüsü aynı kalır); 3B'de yalnız binanın parçası (js/view3d.js bu yöntemi sarar) */
   refurnish(b) {
+    const up = b.floor === 1 && !!upPlan(b), open = b.openRoom; if (up) this.setFloor(b, 0);   // oyuncu üst kattayken zemin kat yenilendi
     for (let ly = 1; ly < b.h - 1; ly++) for (let lx = 1; lx < b.w - 1; lx++) this.obj[(b.y + ly) * WW + b.x + lx] = 0;
     for (let k = this.lights.length - 1; k >= 0; k--) { const L = this.lights[k]; if (L.type === 'hearth' && L.b === b.id) this.lights.splice(k, 1); }
     this._lN = -1;
     this.furnish(b);
+    b._upNo = null; if (b._up && typeof UpFloor !== 'undefined') UpFloor.ground(this, b);   // js/upstairs.js
     b.mask0 = null;   // bölmeler değişmiş olabilir
     this.buildingSolid(b);
     this.pathVer++;
@@ -1507,6 +1509,7 @@ class World {
       this.chunks.delete(k); this.jobs.delete(k);
       if (typeof G !== 'undefined' && G.hy) (this.hyDirty || (this.hyDirty = [])).push([px, py, 1]);
     }
+    if (up) this.setFloor(b, 1, open);
   }
   /* Tezgâhın arkasına geçit: dükkân sahibi sabah kapıdan girip yerine yürür, akşam oradan kapıya yürüyüp çıkar
      (js/townlife.js). Kapıdan çalışanın yerine en ucuz yol aranır: boş döşeme 1, kaldırılabilir eşya (raf, sandalye...) 6,
@@ -1521,8 +1524,8 @@ class World {
     const tc = (lx, ly) => {
       if (lx < 0 || ly < 1 || lx >= W || ly >= H) return Infinity;
       const o = at(lx, ly);
-      if (!o || !SOLID_O[o]) return 1;
       if (o === O.STAIRS || o === O.STAIRSD) return Infinity;
+      if (!o || !SOLID_O[o]) return 1;
       if (o === O.COUNTER) return lx > 0 && lx < W - 1 && at(lx - 1, ly) === O.COUNTER && at(lx + 1, ly) === O.COUNTER ? 40 : 5;
       return BIG.has(o) ? 40 : 6;
     };
@@ -2958,7 +2961,7 @@ class World {
     // bodrumu (HOTEL_DOWN); 0: zemin kat
     const UP = upPlan(b), CEL = cellarPlan(b), DN = downPlan(b), PN = lv === 1 ? UP : lv === -1 ? DN : null;
     if (lv === -1 ? !CEL && !DN : lv === 1 ? !UP : !UP && !CEL) return false;
-    const n = b.w * b.h, at = (k) => (b.y + Math.floor(k / b.w)) * WW + b.x + k % b.w;
+    const n = b.w * b.h, at = (k) => b.facing ? Facade.index(b, k % b.w, Math.floor(k / b.w)) : (b.y + Math.floor(k / b.w)) * WW + b.x + k % b.w;
     // zemin katın nesneleri o kattan ayrılırken kopyalanır (sonradan değişen eşya, ör. kaldırılan moloz, kopyada kalsın)
     if (!b.floor || !b.fl0) { b.fl0 = b.fl0 || new Uint8Array(n); if (!b.floor) for (let k = 0; k < n; k++) b.fl0[k] = this.obj[at(k)]; }
     if (lv === -1 && CEL && !b.flC) {
@@ -4263,6 +4266,11 @@ const Facade = {
     return [(b.x+([2,3].includes(b.facing)?b.w:0))*TS+u,(b.y+([1,2].includes(b.facing)?b.h:0))*TS+v];
   },
   index(b,x,y){const [u,v]=this.point(b,x*TS+8,y*TS+8);return (u>>4)+(v>>4)*WW},
+  // dünya pikseli → binanın yerel pikseli (point'in tersi; dönmemiş binada yalnız öteleme)
+  inv(b,x,y){
+    const r=b.facing|0,u=x-b.x*TS,v=y-b.y*TS,W=b.w*TS,H=b.h*TS;
+    return r===1?[H-v,u]:r===2?[W-u,H-v]:r===3?[v,W-u]:[u,v];
+  },
   step(b){return [WW,1,-WW,-1][b.facing||0]},
   local(a,b) {
     const [w,h]=this.dims(b),obj={},q=Object.create(a);
