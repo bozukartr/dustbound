@@ -80,6 +80,21 @@ module.exports = {
       t.ok(['quit', 'copy', 'paste', 'hide'].every(q => roles.includes(q)) && !roles.some(q => /reload|close/.test(q)), 'menü', roles); t.ok(/darwin' \? macMenu\(\) : null/.test(src), 'yalnız Mac\'te');
     });
 
+    await t.step('hata günlüğü ve çökme: aynı hata bir kez yazılır, dolan dosya devredilir, sayfa çökünce yeniden açılır, arka arkaya çökünce kapanır', async () => {
+      const C = require(path.join(DESK, 'crash.js')), dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'fe-log-')), f = path.join(dir, 'logs', 'error.log');
+      const L = C.logger(path.join(dir, 'logs'), 'deneme'); t.ok(!fs.existsSync(f), 'hata yokken dosya oluşmaz');
+      for (let i = 0; i < 5; i++) L.write('sayfa', 'aynı hata'); L.write('sayfa', 'başka hata'); L.flush();
+      const s = fs.readFileSync(f, 'utf8'); t.eq([(s.match(/aynı hata/g) || []).length, /×5/.test(s), /başka hata/.test(s), /deneme/.test(s)], [1, true, true, true], 'günlük');
+      fs.writeFileSync(f, 'x'.repeat(C.MAX + 1)); C.logger(path.join(dir, 'logs'), 'yeni').write('sayfa', 'z'); t.ok(fs.existsSync(path.join(dir, 'logs', 'error.old.log')) && fs.statSync(f).size < 500, 'dolan dosya devredilir');
+      const H = {}, out = { reload: 0, exit: null, box: 0 }; let kapaniyor = false;
+      C.attach({ app: { getLocale: () => 'tr', exit: c => { out.exit = c; } }, dialog: { showErrorBox: () => out.box++ }, log: L, closing: () => kapaniyor, win: { isDestroyed: () => false, webContents: { on: (k, fn) => { H[k] = fn; }, reload: () => out.reload++ } } });
+      H['render-process-gone']({}, { reason: 'clean-exit' }); t.eq(out.reload, 0, 'olağan kapanış çökme sayılmaz');
+      for (let i = 0; i < 3; i++) H['render-process-gone']({}, { reason: 'crashed', exitCode: 5 }); t.eq(out, { reload: 2, exit: 1, box: 1 }, 'iki kez yeniden açılır, üçüncüde bildirip kapanır');
+      kapaniyor = true; H['render-process-gone']({}, { reason: 'crashed' }); t.eq(out.reload, 2, 'kapanırken yeniden açılmaz');
+      const M = fs.readFileSync(path.join(DESK, 'main.js'), 'utf8'), B = JSON.parse(fs.readFileSync(path.join(DESK, 'package.json'), 'utf8')).build;
+      const need = [...M.matchAll(/require\('\.\/([\w.]+)'\)/g)].map(m => m[1]); t.eq(need.filter(q => !B.files.includes(q)), [], 'ana sürecin bütün dosyaları pakette');
+      fs.rmSync(dir, { recursive: true, force: true });
+    });
     await t.step('başarım listesi ve simgeleri oyundaki başarımlarla aynı', async () => {
       const ctx = vm.createContext({});
       vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', 'data.js'), 'utf8') + ';this.A = ACHIEVEMENTS.map(a => "ACH_" + a.id.toUpperCase());', ctx);

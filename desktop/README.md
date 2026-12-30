@@ -71,7 +71,11 @@ Paketlenmiş sürüm Steam dışından açılırsa `restartAppIfNecessary` oyunu
    ```
    steamcmd +login <kullanıcı> +run_app_build <depo>/desktop/steam/scripts/app_build.vdf +quit
    ```
-7. **İçerik anketi / yapay zekâ beyanı:** Oyundaki müzikler (Suno, ücretli plan) ile yapay zekâ yardımıyla yazılmış metinler ve çeviri beyan edilmeli.
+7. **İçerik anketi / yapay zekâ beyanı:** Oyundaki müzikler (Suno, ücretli plan), seslendirmeler (ElevenLabs, `audio/vo/`) ile yapay zekâ yardımıyla yazılmış metinler ve çeviri beyan edilmeli. Hepsi önceden üretilmiştir; oyun çalışırken yapay zekâ kullanmaz.
+
+## Hata günlüğü
+
+Oyun sayfasının hataları ve çökmeleri `logs/error.log` dosyasına yazılır (Windows `%APPDATA%\Frontier's End\logs\`, Linux `~/.config/Frontier's End/logs/`, macOS `~/Library/Application Support/Frontier's End/logs/`). Hata yoksa dosya oluşmaz, 512 KB'ı geçince `error.old.log` olur, hiçbir yere gönderilmez. Oyuncudan hata bildirirken bu dosyayı isteyebilirsin. Sayfa çökerse oyun kendiliğinden yeniden açılır (son kayıt durur); bir dakikada üçüncü kez çökerse dosyanın yerini söyleyip kapanır (`crash.js`).
 
 ## Güvenlik notları
 
