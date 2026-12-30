@@ -32,7 +32,7 @@ for (let i = 0; i < argv.length; i++) {
   else opt.filters.push(a.toLowerCase());
 }
 
-const RETIRED = ['story', 'story_outlaw', 'story_rail', 'story_trapper', 'story_immigrant', 'story_sully2', 'raid', 'hunt', 'chores', 'mentor', 'talkskip', 'questguide', 'backgrounds', 'opening', 'cinema', 'cineactors', 'drunk'];
+const RETIRED = ['story', 'story_outlaw', 'story_rail', 'story_trapper', 'story_immigrant', 'story_sully2', 'raid', 'hunt', 'chores', 'mentor', 'talkskip', 'questguide', 'backgrounds', 'opening', 'cinema', 'cineactors', 'drunk', 'worldcache'];
 
 /* ---------------- statik sunucu ---------------- */
 function serve() {
