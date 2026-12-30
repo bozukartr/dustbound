@@ -109,11 +109,51 @@ const GuardSystems = {
   /* ---------------- dünyada ---------------- */
   /* Her kare: varlığı olmayan koruma yanına gelir, ölen kaydedilir */
   guardTick() {
+    this.guardTrail();
     for (const g of this.guards.slice()) {
       const e = g.ent;
       if (e && e.dead) { this.guardDied(g); continue; }
       if (!e || e.remove) { g.ent = null; this.guardSpawn(g); }
     }
+  },
+  /* Binekte geçtiğin yol (22 birimde bir nokta): geride kalan ya da önü kapanan atlı koruma aynı yerden gelir */
+  guardTrail() {
+    const P = this.player, T = this._gTrail || (this._gTrail = []), l = T[T.length - 1];
+    if (!P.riding || !this.guards.length) { T.length = 0; return; }
+    const d = l ? dist(l[0], l[1], P.x, P.y) : 99; if (d > 160) T.length = 0;   // yolculuk, taşınma: eski yol geçersiz
+    if (d >= 22) { T.push([P.x, P.y]); if (T.length > 64) T.shift(); }
+  },
+  /* Yolun atlının önünde açık olan en ilerideki noktası */
+  guardWay(e) {
+    const T = this._gTrail || [];
+    for (let i = T.length - 1; i >= 0; i -= i > T.length - 5 ? 1 : 3) if (dist2(T[i][0], T[i][1], e.x, e.y) < 330 * 330 && TownPath.walkable([e.x, e.y], T[i], 5)) return T[i];
+    return null;
+  },
+  /* Binekteyken: koruma yanında ve ardında sıralanır, bineğinin hızıyla gider; geride kaldıysa hızlanıp yetişir. Yeri kapalıysa (duvar,
+     ağaç, su) hemen ardına düşer, önü kapalıysa geçtiğin yolu izler. Çok geride kaldıysa (hızlı otomobil) o yolun ekran dışındaki
+     noktasından dörtnala gelir. Dururken false: olağan bekleyiş sürer */
+  guardRide(e, k, dt, d) {
+    const P = this.player, R = P.riding, W = this.world, v = Math.abs(R.motor ? R.vf || 0 : R.spd || 0);
+    if (v < 14 && d < 110) return false;
+    const ha = (R.kind === 'wagon' && R.bang !== undefined ? R.bang : R.ang) + (R.back ? Math.PI : 0), c = Math.cos(ha), s = Math.sin(ha), row = k >> 1, wide = (k % 2 ? 1 : -1) * (R.kind === 'wagon' ? 36 : 27);
+    if (d > 400 && !this.onScreenResident(e, 30)) {   // gözden uzakta yeniden katılır
+      const T = this._gTrail || []; for (let i = T.length - 1; i > 0; i--) {
+        const [x, y] = T[i - 1], a = Math.atan2(T[i][1] - y, T[i][0] - x); if (dist2(x, y, P.x, P.y) < 200 * 200 || this.onScreenResident({ x, y }, 24) || !this.horseFree(x, y, a, e)) continue;
+        e.x = x; e.y = y; e.hAng = e.ang = a; e.wspd = v; e.wT = this.t; e.nav = null; e.rr = null; e.gGoal = null; e.stuck = 0; return true;
+      }
+      if (d > 520) return false;
+    }
+    let tx = P.x - c * (14 + row * 30) - s * wide, ty = P.y - s * (14 + row * 30) + c * wide;
+    if (!(this.t < e.gWT)) {
+      e.gWT = this.t + 0.2; e.gRow = W.blocked(tx, ty, 6) || W.indoorPx(tx, ty) || W.isWaterPx(tx, ty) || !TownPath.walkable([P.x, P.y], [tx, ty], 4);
+      e.gWay = d > 46 && !TownPath.walkable([e.x, e.y], e.gRow ? [P.x, P.y] : [tx, ty], 5) ? this.guardWay(e) : null;
+    }
+    if (e.gRow) { tx = P.x - c * (34 + k * 26); ty = P.y - s * (34 + k * 26); }
+    const along = (tx - e.x) * c + (ty - e.y) * s, L = clamp(v * 0.45, 8, 90), w = e.gWay, off = dist(tx, ty, e.x, e.y);
+    const gx = w ? w[0] : tx + c * L, gy = w ? w[1] : ty + s * L;
+    const sp = clamp(v * (R._sl || 1) + (off > 120 ? off * 0.9 : along * 1.5), Math.min(26, v), Math.min(R.motor ? 250 : 340, Math.max(120, v * 1.35 + 60)));
+    e.ang = turnTo(e.ang, Math.atan2(gy - e.y, gx - e.x), dt * 6); e.walk(dt, sp); e.gAim = false;
+    return true;
   },
   /* Ekranın hemen dışında (yolu açık) bir nokta: koruma oradan koşarak gelir */
   guardEdge(x, y) {
@@ -170,8 +210,8 @@ const GuardSystems = {
     const resist = L.level > 0 && L.resist && !this.truce;
     if (resist && !T.loyal && L.level >= 3) { this.guardLeave(g, 'law'); return true; }
     if ((e.gScan = (e.gScan || 0) - dt) <= 0) { e.gScan = 0.3; e.gTgt = this.guardThreat(e, T, resist); }
-    const tg = e.gTgt;
-    if (tg && !tg.dead && !tg.remove && !tg.bound && (tg.hostile || tg.state === 'attack')) { this.guardFight(e, tg, T, W, dt); return true; }
+    const tg = e.gTgt, R = this.player.riding, gone = e.mounted && R && (R.spd || 0) > 90 && !g.wait && dist(e.x, e.y, this.player.x, this.player.y) > 170;   // atını sürüp uzaklaşıyorsun: çatışmayı bırakıp yetişir
+    if (tg && !gone && !tg.dead && !tg.remove && !tg.bound && (tg.hostile || tg.state === 'attack')) { this.guardFight(e, tg, T, W, dt); return true; }
     e.gTgt = null; e.gAim = false; e.gCalled = false;
     if (!g.wait && !resist && this.guardHush(e, T, dt)) return true;
     if (resist && !T.loyal) { if (!e.gAside) { e.gAside = true; e.say(sayPick(GUARD_LINES.aside), 2.5); } } else e.gAside = false;
@@ -288,6 +328,7 @@ const GuardSystems = {
     if (ride && !e.mounted) this.npcMount(e, this.guardHorse(g));   // gözü önündeyse atı gelir, eyere sıçrar
     else if (!ride && e.mounted && (!this.onScreen(e.x, e.y, 20) || dist(e.x, e.y, gx, gy) < 120)) this.npcDismount(e);
     const d = dist(e.x, e.y, gx, gy);
+    if (ride && e.mounted && !far && this.guardRide(e, k, dt, d)) return;
     // çok geride kaldıysa (yolculuk, tren) gözden uzakta yanına gelir
     if (!g.wait && d > 520 && !this.onScreen(e.x, e.y, 40)) {
       const s = this.insideB ? this.findSpawnPos(gx, gy, 0, 30) : this.guardEdge(gx, gy);
