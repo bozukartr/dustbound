@@ -470,7 +470,7 @@ const GameSystems = {
     const A = ACHIEVEMENTS.find(a => a.id === id);
     this.achieved[id] = this.day + 1;
     Platform.achievement(id);
-    UI.toast(A.n, A.perk ? Tr('Kazanım: ') + A.perk : A.d, 'ach');
+    UI.toast(A.n, A.perk ? Tr('Kazanım: ') + A.perk : A.d, 'ach', id);
     Audio_.chime();
   },
 

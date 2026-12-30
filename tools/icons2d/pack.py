@@ -39,8 +39,10 @@ live = {i + '.webp' for i in it} | {'w_' + i + '.webp' for i in wp}
 old = [f for f in os.listdir(os.path.join(out, 'b')) if f not in live]
 if old:
     print('haritada olmayan eski resimler:', ' '.join(old))
+yol = os.path.join(a.root, 'js', 'iconart.js'); ach = [l for l in open(yol, encoding='utf-8') if l.startswith('const ACH_ART')] if os.path.exists(yol) else []   # başarım haritası basarim.py'nindir
 with open(os.path.join(a.root, 'js', 'iconart.js'), 'w', encoding='utf-8') as f:
     f.write("'use strict';\n/* tools/icons2d/pack.py üretir, elle değiştirilmez: eşya ve silah görsellerinin tabakadaki yeri (soldan sağa, yukarıdan aşağı).\n   img/icons/esya.webp, img/icons/silah.webp; büyük görünüm img/icons/b/<kimlik>.webp */\n")
     f.write('const ICON_ART = {\n  item: { cols: %d, rows: %d, ids: %s },\n  wpn: { cols: %d, rows: %d, ids: %s },\n};\n' % (C, rows, json.dumps(' '.join(it)) + ".split(' ')", WC, wr, json.dumps(' '.join(wp)) + ".split(' ')"))
+    f.writelines(ach)
 kb = lambda p: os.path.getsize(p) // 1024
 print(len(it), 'eşya,', len(wp), 'silah; tabaka', kb(os.path.join(out, 'esya.webp')), '+', kb(os.path.join(out, 'silah.webp')), 'KB; büyükler', sum(kb(os.path.join(out, 'b', f)) for f in live), 'KB')

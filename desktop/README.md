@@ -13,7 +13,7 @@ npm run dist:win       # Windows paketi → dist/win-unpacked/
 npm run dist:linux     # Linux / Steam Deck paketi → dist/linux-unpacked/
 npm run dist:mac       # Mac paketi (yalnız Mac'te) → dist/Frontiers-End-<sürüm>-mac.dmg
 npm run achievements   # steam/achievements.csv ve .md listesini yeniden üret
-npm run steam-assets   # başarım simgeleri + Steam istemci/topluluk simgeleri (build/icon.png'den)
+npm run steam-assets   # Steam istemci/topluluk simgeleri (build/icon.png'den)
 ```
 
 `npm start` ve `dist:*` önce `scripts/prepare.js` ile oyun dosyalarını `desktop/app/` içine kopyalar. Bu klasör ve `dist/` git'e girmez. Her paket yalnızca kendi platformunun Steam kütüphanesini taşır (Windows'ta `steam_api64.dll`, Linux'ta `libsteam_api.so`).
@@ -45,7 +45,7 @@ Paketlenmiş sürüm Steam dışından açılırsa `restartAppIfNecessary` oyunu
 
 | Özellik | Nasıl |
 |---|---|
-| **Başarımlar** | Oyunda bir başarım kazanılınca `ACH_<KİMLİK>` API adıyla Steam'e işlenir. Kayıt yüklenince daha önce kazanılanlar da eşitlenir. Liste: `steam/achievements.md` / `.csv`. Simgeler: `steam/achievement-icons/` (64×64 JPG; `ACH_X.jpg` kazanılmış, `ACH_X_locked.jpg` kilitli), `npm run steam-assets` ile üretilir. Farklı boyut için `tools/steam-assets.html` sayfasını yerel bir sunucudan aç (depo kökünde `npx http-server .` → `/desktop/tools/steam-assets.html`). |
+| **Başarımlar** | Oyunda bir başarım kazanılınca `ACH_<KİMLİK>` API adıyla Steam'e işlenir. Kayıt yüklenince daha önce kazanılanlar da eşitlenir. Liste: `steam/achievements.md` / `.csv`. Simgeler: `steam/achievement-icons/` (256×256 JPG; `ACH_X.jpg` kazanılmış, `ACH_X_locked.jpg` kilitli). 55 başarımın her biri ayrı çizimdir, hepsi tek stildedir: koyu zemin, krem, tek kırmızı vurgu. Çizimler `../tools/icons2d/b_*.py` içinde; yeniden üretmek için ana README'deki **Başarım simgeleri** satırına bak. |
 | **Bulut kayıt** | Kayıt ve ayarlar kullanıcı klasörüne JSON dosyası olarak yazılır: Windows `%APPDATA%\Frontier's End\saves\`, Linux `~/.config/Frontier's End/saves/`, macOS `~/Library/Application Support/Frontier's End/saves/`. Her yazım önce geçici dosyaya yapılır, bir önceki kayıt `.bak` olarak saklanır. Oyun kayıtları beklemeden yazılır (`store:setAsync`): ana süreç yazımları anahtar başına sıraya alır, arka arkaya gelenlerden yalnız sonuncusunu diske yazar, okumayı bellekten verir; yazılamazsa oyun "Kayıt başarısız" der. Çıkışta bekleyen yazımlar bitene dek (en çok 8 sn) beklenir. |
 | **Rich Presence** | Arkadaş listesinde "In the main menu" ya da "Age 34 · Harlow". Çeviri dosyaları: `steam/rich_presence_english.vdf`, `steam/rich_presence_turkish.vdf`. |
 | **Overlay** | `electronEnableSteamOverlay(true)` ile Shift+Tab çalışır. `true`: kütüphanenin 60 Hz'lik "pencereyi yeniden boya" zamanlayıcısı kurulmaz (oyun her karede zaten çizer; zamanlayıcı ekranın ritminden bağımsız boyatıp kare aralıklarını bozuyordu). Pencere odağı kaybedilince oyun duraklar. |

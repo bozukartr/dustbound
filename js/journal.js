@@ -146,7 +146,7 @@ const JournalUI = {
   jrAch() {
     const S = G.stats, A1 = (A) => {
       const got = G.achieved[A.id], prog = A.s ? Math.min(A.v, Math.floor(S[A.s] || (A.s === 'age' ? G.age : 0))) : 0;
-      return `<div class="ach ${got ? 'got' : ''}">${Icons.glyph('trophy', got ? '#a5281c' : 'rgba(42,26,18,0.28)')}<div><b>${A.n}</b>${!got && A.s ? `<em>${prog}/${A.v}</em>` : ''}<p>${A.d}</p>${A.perk ? `<small>${A.perk}</small>` : ''}</div></div>`;
+      return `<div class="ach ${got ? 'got' : ''}">${Icons.ach(A.id)}<div><b>${A.n}</b>${!got && A.s ? `<em>${prog}/${A.v}</em>` : ''}<p>${A.d}</p>${A.perk ? `<small>${A.perk}</small>` : ''}</div></div>`;
     };
     // önce kazanılanlar
     const L = [...ACHIEVEMENTS].sort((a, b) => !!G.achieved[b.id] - !!G.achieved[a.id]);

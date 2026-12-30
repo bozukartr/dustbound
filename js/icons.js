@@ -372,6 +372,11 @@ const Icons = {
     return `<x-ic class="${cls} pic${kind === 'wpn' ? ' pw' : ''}${lg ? ' lg' : ''}" style="background-position:${pos(q[0], A.cols)}% ${pos(q[1], A.rows)}%" aria-hidden="true">`
       + (/\bbig\b/.test(cls) ? `<b style="background-image:url(img/icons/b/${kind === 'wpn' ? 'w_' : ''}${id}.webp)"></b>` : '') + '</x-ic>';
   },
+  /* Başarımın kendi çizimi (img/icons/basarim.webp; yalnız gösterildiğinde iner) */
+  ach(id, cls = '') {
+    const A = typeof ACH_ART === 'undefined' ? null : ACH_ART, i = A ? A.ids.indexOf(id) : -1; if (i < 0) return this.glyph('trophy');
+    return `<x-ic class="ic pa ${cls}" style="background-position:${i % A.cols / (A.cols - 1) * 100}% ${Math.floor(i / A.cols) / (A.rows - 1) * 100}%;background-size:${A.cols * 100}% ${A.rows * 100}%" aria-hidden="true"></x-ic>`;
+  },
   /* Tabakaları ana menüdeyken indirip çözer; gelmezse SVG çizimlere döner */
   loadArt() {
     if (this.sheets || typeof Image === 'undefined') return;

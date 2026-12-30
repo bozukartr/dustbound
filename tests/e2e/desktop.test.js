@@ -105,6 +105,16 @@ module.exports = {
       t.eq(miss, [], 'her başarımın kazanılmış ve kilitli simgesi var');
       t.eq(icons.size, ctx.A.length * 2, 'fazla simge yok');
     });
+    await t.step('her başarımın çizimi kendine özgü; oyundaki tabaka aynı sırada', async () => {
+      const page = await t.page({}); const r = await page.evaluate(async () => {
+        const pic = async (u) => { const im = new Image(); im.src = u; await im.decode(); return im; }, px = (im, x, y, w, h) => { const c = document.createElement('canvas'); c.width = c.height = 24; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#22150e'; g.fillRect(0, 0, 24, 24); g.drawImage(im, x, y, w, h, 0, 0, 24, 24); const d = g.getImageData(0, 0, 24, 24).data, o = []; let m = 0; for (let i = 0; i < d.length; i += 4) { const v = d[i] * 0.3 + d[i + 1] * 0.6 + d[i + 2] * 0.1; o.push(v); m += v / 576; } let n = 0; for (let i = 0; i < 576; i++) { o[i] -= m; n += o[i] * o[i]; } n = Math.sqrt(n) || 1; return o.map(v => v / n); };
+        const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0), D = 'desktop/steam/achievement-icons/ACH_', ims = await Promise.all(ACHIEVEMENTS.map(A => pic(D + A.id.toUpperCase() + '.jpg'))), H = ims.map(im => px(im, 0, 0, im.width, im.height)), sh = await pic('img/icons/basarim.webp');
+        const near = [], wrong = []; for (let i = 0; i < H.length; i++) { for (let j = 0; j < i; j++) { const k = dot(H[i], H[j]); if (k > 0.86) near.push([ACHIEVEMENTS[i].id, ACHIEVEMENTS[j].id, +k.toFixed(2)]); } const c = px(sh, i % ACH_ART.cols * 128, Math.floor(i / ACH_ART.cols) * 128, 128, 128); if (dot(c, H[i]) < 0.8) wrong.push([ACHIEVEMENTS[i].id, +dot(c, H[i]).toFixed(2)]); }
+        return { near, wrong, size: [...new Set(ims.map(im => im.width + 'x' + im.height))], ids: ACH_ART.ids.join() === ACHIEVEMENTS.map(A => A.id).join(), html: /background-position:.*%/.test(Icons.ach('bear')) };
+      });
+      t.eq(r, { near: [], wrong: [], size: ['256x256'], ids: true, html: true }, 'iki başarım aynı çizimi kullanmaz');
+      await page.close();
+    });
 
     await t.step('ekran kartı: açılış anahtarları, Linux PRIME değişkenleri, kart listesi (desktop/gpu.js)', async () => {
       const GPU = require(path.join(DESK, 'gpu.js')), os = require('os');
