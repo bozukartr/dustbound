@@ -1988,6 +1988,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(RestSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(JailCineSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HotelSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(UpFloorSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(OwnShop));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(RuinSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(EstateSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HeirloomSystems));

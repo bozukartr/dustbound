@@ -354,7 +354,7 @@ const GOOD_ART = {
 GOOD_ART.hay = GOOD_ART.bale;
 /* Kabın üstündeki yuvarlak etikette malın işareti: [glif, renk] */
 const GOOD_EM = { dry: ['bowl', '#8a3a24'], drink: ['glass', '#8a3a24'], flour: ['wheat', '#a87a24'], grain: ['wheat', '#5a7a2a'], feed: ['horse', '#6a4a24'], meat: ['meat', '#a8302a'], cloth: ['scissors', '#5a3a6a'], iron: ['horseshoe', '#3a4048'], meds: ['cross', '#c02a20'], wheat: ['wheat', '#c89a2a'],
-  fish: ['fish', '#2a5a7a'], salt: ['snow', '#5a7a8a'], sugar: ['drop', '#c86a8a'], coffee: ['mug', '#5a3418'], tobac: ['fire', '#7a4a1a'], hide: ['paw', '#6a3a1a'], coal: ['fire', '#1a1a1c'], soap: ['soap', '#2a6a7a'], tools: ['hammer', '#3a4048'], wear: ['bag', '#2a4a7a'], arms: ['ammo', '#7a5a1a'], lux: ['star', '#8a1a3a'] };
+  fish: ['fish', '#2a5a7a'], salt: ['snow', '#5a7a8a'], sugar: ['drop', '#c86a8a'], coffee: ['mug', '#5a3418'], tobac: ['fire', '#7a4a1a'], hide: ['paw', '#6a3a1a'], coal: ['fire', '#1a1a1c'], soap: ['soap', '#2a6a7a'], tools: ['hammer', '#3a4048'], wear: ['bag', '#2a4a7a'], arms: ['ammo', '#7a5a1a'], guns: ['gun', '#4a2a14'], lux: ['star', '#8a1a3a'] };
 const GOOD_COL = { crate: '#e8dcc0', barrel: '#8a3a24', sack: '#d8c494', bale: '#8a6a8a', basket: '#5f8a3a', churn: '#b8bec2', ties: '#8a6238', hay: '#d0ae54' };
 
 /* Tabaka haritası (js/iconart.js); yoksa her şey SVG çizilir */

@@ -70,7 +70,7 @@ const BizCore = {
     if (z.type === 'warehouse') { for (const p of this.whProds()) if (GOODS[p.good].p < 7) z.g[p.good] = 2; return; }
     const need = this.bizNeed(z);
     for (const g in need) z.g[g] = bizR2(Math.max(0.4, need[g] * n));
-    for (const p of PRODS[z.type]) if (p.k === 'shelf') z.sh[p.id] = Math.round(p.par * 0.5);
+    for (const p of PRODS[z.type]) if (p.k === 'shelf') z.sh[p.id] = Math[p.wp ? 'floor' : 'round'](p.par * 0.5);   // silah pahalıdır: yarımı yuvarlanmaz
   },
 
   /* ---------------- ürünler ve fiyat ---------------- */
@@ -81,14 +81,15 @@ const BizCore = {
     const L = PRODS[z.type] || [], y = this.year, F = z.site ? null : this.bizFx(z);
     return L.filter(p => (!p.from || y >= p.from) && (!p.only || (F && F.prod[p.only])));
   },
-  prodName(p) { return p.good ? GOODS[p.good].n : p.out ? GOODS[p.out].n : p.it ? ITEMS[p.it].n : p.n; },
+  prodName(p) { return p.good ? GOODS[p.good].n : p.out ? GOODS[p.out].n : p.it ? ITEMS[p.it].n : p.wp ? WEAPONS[p.wp].n : p.am ? AMMO[p.am].n : p.n; },
   prodIcon(p, cls = 'ic') {
     if (p.good || p.out) return UI.goodIcon(p.good || p.out, cls);
+    if (p.wp) return Icons.weapon(p.wp, cls); if (p.am) return Icons.ammo(p.am, cls);
     const s = p.it || p.ic || 'g:coin';
     return s.startsWith('g:') ? Icons.glyph(s.slice(2), '#e8d8b0', cls + ' g') : s.startsWith('w:') ? Icons.weapon(s.slice(2), cls) : s.startsWith('gd:') ? UI.goodIcon(s.slice(3), cls) : Icons.item(s, cls);
   },
   /* Önerilen (piyasa) fiyat; toptancıda malın o kasabadaki değeri */
-  prodBase(z, p) { return p.good ? this.goodTown(p.good, z.town) * 1.24 : p.it ? ITEMS[p.it].p : p.p || 0; },
+  prodBase(z, p) { return p.good ? this.goodTown(p.good, z.town) * 1.24 : p.it ? ITEMS[p.it].p : p.wp ? WEAPONS[p.wp].p : p.am ? AMMO[p.am].p : p.p || 0; },
   prodMul(z, p) { return z.pm[p.id] || 1; },
   bizCut(z) { let c = 1; for (const a of z.ads) if (BIZ_ADS[a.k].cut) c = Math.min(c, 1 - BIZ_ADS[a.k].cut); return c; },
   prodPrice(z, p) { return bizR2(Math.max(0.01, this.prodBase(z, p) * this.prodMul(z, p) * this.bizCut(z))); },

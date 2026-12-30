@@ -1382,6 +1382,7 @@ const GOODS = {
   tools: { n: 'Alet Sandığı', p: 11, look: 'crate', c: '#6a7078', src: [['smith', 1], ['warehouse', 1.1]] },
   wear:  { n: 'Giyim Kolisi', p: 10, look: 'bale', c: '#5a6a8a', src: [['tailor', 1], ['docks', 1.05], ['warehouse', 1.1]] },
   arms:  { n: 'Cephane Sandığı', p: 12, look: 'crate', c: '#5a6a40', src: [['gunsmith', 1], ['warehouse', 1.1]] },
+  guns:  { n: 'Silah Sandığı', p: 40, look: 'crate', c: '#6a4a30', src: [['gunsmith', 1.05], ['warehouse', 1.1]] },   // tabanca, karabina, tüfek (js/bizdata.js gunsmith)
   lux:   { n: 'Lüks Eşya Kolisi', p: 16, look: 'crate', c: '#7a2a3a', src: [['docks', 1], ['warehouse', 1.15]] },
   fuel:  { n: 'Benzin Fıçısı', p: 3.4, look: 'barrel', c: '#9a2e24', from: 1912, src: [['warehouse', 1], ['docks', 1.08]] },   // otomobil çağında (js/fuel.js)
   // satılmaz: Demiryolu hikâyesinde kesim yerinden ray kampına taşınan traversler

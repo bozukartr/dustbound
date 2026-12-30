@@ -71,15 +71,30 @@ const PRODS = {
     { id: 'shovel', it: 'shovel', w: 0.7, r: { tools: 0.1 }, k: 'shelf', t: 1, par: 3 },
     { id: 'lantern', it: 'lantern', w: 0.6, r: { tools: 0.1 }, k: 'shelf', t: 1, par: 3 },
     { id: 'coat_linen', it: 'coat_linen', w: 0.5, r: { wear: 0.15 }, k: 'shelf', t: 1, par: 3 },
-    { id: 'ammo', n: 'Tabanca Mermisi', ic: 'g:ammo', p: 0.5, w: 1.6, r: { arms: 0.016 }, k: 'shelf', t: 0.3, par: 8 },
+    { id: 'ammo', am: 'pistol', w: 1.6, r: { arms: 0.016 }, k: 'shelf', t: 0.3, par: 8 },
   ],
   gunsmith: [
-    { id: 'ammo', n: 'Tabanca Mermisi', ic: 'g:ammo', p: 0.5, w: 6, r: { arms: 0.016 }, k: 'shelf', t: 0.3, par: 14 },
-    { id: 'shells', n: 'Saçma Fişeği', ic: 'g:ammo', p: 0.7, w: 3, r: { arms: 0.021 }, k: 'shelf', t: 0.3, par: 10 },
+    // am: mermi kutusu (AMMO), wp: silah (WEAPONS); adı, simgesi ve fiyatı oradan. Silahlar silah sandığından çıkar, ustanın
+    // boş zamanında sandık da yapılır (b_guns)
+    { id: 'ammo', am: 'pistol', w: 5, r: { arms: 0.016 }, k: 'shelf', t: 0.3, par: 14 },
+    { id: 'cart', am: 'repeater', w: 2.6, r: { arms: 0.02 }, k: 'shelf', t: 0.3, par: 12 },
+    { id: 'shells', am: 'shotgun', w: 2.4, r: { arms: 0.021 }, k: 'shelf', t: 0.3, par: 10 },
+    { id: 'rcart', am: 'rifle', w: 1, r: { arms: 0.028 }, k: 'shelf', t: 0.3, par: 6 },
+    { id: 'arrow', am: 'arrow', w: 0.5, r: { wood: 0.08 }, k: 'shelf', t: 4, par: 6 },
     { id: 'clean', n: 'Silah Bakımı', ic: 'w:cattleman', p: 0.4, w: 4, r: { iron: 0.02 }, k: 'svc', t: 16 },
-    { id: 'knife', n: 'Av Bıçağı', ic: 'w:knife', p: 3, w: 1, r: { iron: 0.16, wood: 0.05 }, k: 'shelf', t: 45, par: 3 },
-    { id: 'revolver', n: 'Drover Tabanca', ic: 'w:cattleman', p: 28, w: 0.16, r: { iron: 0.9, wood: 0.4, arms: 0.4 }, k: 'shelf', t: 300, par: 1 },
+    { id: 'knife', wp: 'knife', w: 1, r: { iron: 0.16, wood: 0.05 }, k: 'shelf', t: 45, par: 3 },
+    { id: 'lasso', wp: 'lasso', w: 0.5, r: { hide: 0.12 }, k: 'shelf', t: 8, par: 3 },
+    { id: 'bow', wp: 'bow', w: 0.12, r: { wood: 0.5, hide: 0.12 }, k: 'shelf', t: 60, par: 1 },
+    { id: 'revolver', wp: 'cattleman', w: 0.1, r: { guns: 0.4 }, k: 'shelf', t: 3, par: 3 },
+    { id: 'schofield', wp: 'schofield', w: 0.055, r: { guns: 0.48 }, k: 'shelf', t: 3, par: 2 },
+    { id: 'repeater', wp: 'repeater', w: 0.055, r: { guns: 0.54 }, k: 'shelf', t: 3, par: 2 },
+    { id: 'winchester', wp: 'winchester', w: 0.035, r: { guns: 0.72 }, k: 'shelf', t: 3, par: 2 },
+    { id: 'shotgun', wp: 'shotgun', w: 0.05, r: { guns: 0.6 }, k: 'shelf', t: 3, par: 2 },
+    { id: 'rifle', wp: 'rifle', w: 0.025, r: { guns: 0.87 }, k: 'shelf', t: 3, par: 1 },
+    { id: 'dynamite', it: 'dynamite', w: 0.4, r: { arms: 0.025 }, k: 'shelf', t: 0.3, par: 6 },
+    { id: 'binoculars', it: 'binoculars', w: 0.12, r: { guns: 0.085 }, k: 'shelf', t: 0.5, par: 1 },
     { id: 'b_arms', k: 'bulk', out: 'arms', r: { iron: 0.9, coal: 0.6, wood: 0.4 }, t: 160, w: 0 },
+    { id: 'b_guns', k: 'bulk', out: 'guns', r: { iron: 2.6, wood: 1.2, coal: 2 }, t: 620, w: 0 },
   ],
   saloon: [
     { id: 'beer', it: 'beer', w: 14, r: { drink: 0.008 }, k: 'svc', t: 0.8 },
@@ -173,7 +188,7 @@ const BIZ_T = {
   stable:   { cust: 23, items: 1.5, cv: 'day', cap: 12, hrs: [6, 20], maker: 'Seyis' },
   gas:      { cust: 27, items: 1.25, cv: 'day', cap: 14, hrs: [6, 21], maker: 'Tamirci' },
   general:  { cust: 48, items: 1.7, cv: 'day', cap: 14, hrs: [7, 20], maker: 'Reyon Görevlisi' },
-  gunsmith: { cust: 17, items: 1.2, cv: 'day', cap: 9, hrs: [8, 19], maker: 'Silah Ustası' },
+  gunsmith: { cust: 17, items: 1.2, cv: 'day', cap: 12, hrs: [8, 19], maker: 'Silah Ustası' },
   lumber:   { cust: 13, items: 1.4, cv: 'morning', cap: 24, hrs: [6, 18], maker: 'Hızarcı', bulk: 40 },
   saloon:   { cust: 62, items: 2, cv: 'eve', cap: 12, hrs: [10, 24], maker: 'Aşçı' },
   hotel:    { cust: 31, items: 1.6, cv: 'eve', cap: 16, hrs: [0, 24], maker: 'Aşçı' },
@@ -309,7 +324,7 @@ const FIRM_COLS = ['#8a2a22', '#1f4a3a', '#24406a', '#6a4a1e', '#4a2a5a', '#2a2a
 
 /* ---- Sözleşmeler ---- who isteyen, kind 'g' toptan mal ya da 'p' ürün; mul piyasa fiyatının katı */
 const FIRM_ORDERS = [
-  { id: 'army', who: 'Fort Redstone Garnizonu', g: ['dry', 'meat', 'drink', 'wear', 'arms', 'feed'], n: [5, 12], days: 5, mul: 1.45, lv: 1 },
+  { id: 'army', who: 'Fort Redstone Garnizonu', g: ['dry', 'meat', 'drink', 'wear', 'arms', 'guns', 'feed'], n: [5, 12], days: 5, mul: 1.45, lv: 1 },
   { id: 'rail', who: 'Demiryolu Şantiyesi', g: ['coal', 'wood', 'tools', 'dry', 'iron'], n: [4, 12], days: 4, mul: 1.4, lv: 0 },
   { id: 'hotel', who: 'Kasaba Oteli', g: ['flour', 'veg', 'milk', 'meat', 'soap', 'coffee'], n: [2, 6], days: 3, mul: 1.4, lv: 0 },
   { id: 'saloon', who: 'Kasaba Saloonu', g: ['drink', 'tobac', 'meat'], n: [2, 6], days: 3, mul: 1.4, lv: 0 },

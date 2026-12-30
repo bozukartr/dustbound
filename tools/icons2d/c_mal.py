@@ -299,3 +299,27 @@ def f(t):
         for x, y in ((52, 30), (66, 22)):
             t.shape(poly((x, y), (x + 16, y - 1), (x + 18, y + 5), (x + 2, y + 6)), 'demir', 1.4, hatch=0, hl=.8, line=1.3); t.shape(ribbon([(x + 6, y + 2), (x + 7, y - 9)], 3.6, None, 0), 'celik', 0, hatch=0, hl=0, line=1.2); t.shape(ell(x + 7, y - 10, 4.4, 2.4), 'celik', .8, hatch=0, hl=0, line=1.2)
     deste(t, 'kahve', 22, 17, ((3, 0), (2, 11), (1, 22)), ip)
+
+
+@item('gd_guns')
+def f(t):
+    """silah sandığı: samanın içinden dikilen iki tüfek ve bir tabanca kabzası"""
+    def ic(t):
+        for x, r, c, d in ((28, -13, 'pas', 0), (46, -3, 'kiremit', 1)):
+            with t(rot=r, cx=x, cy=52):
+                t.shape(rect(x - 2.6, -10, 5.2, 34, .8), 'celik', 1.8, hl=1.2, line=1.4); t.shape(rect(x - 1.3, -13, 2.6, 4, .4), 'demir', 0, hatch=0, hl=0, line=1.2)
+                t.shape(poly((x - 4.4, 8), (x + 4.4, 8), (x + 5.4, 30), (x - 5.4, 30)), c, 2.2, hl=1.4, line=1.4); t.shape(rect(x - 5, 5, 10, 4.4, 1), 'altin', 0, hatch=0, hl=.6, line=1.2)
+                t.shape(poly((x - 6, 30), (x + 6, 30), (x + 6.6, 56), (x - 6.6, 56)), 'celik' if d else 'altin', 1.8, hatch=.6, hl=1.2, line=1.3)
+        with t(rot=16, cx=70, cy=50):
+            t.shape('M62 50L64 30C62 24 64 16 70 13C77 11 82 16 81 22L78 50Z', 'pas', 3, hl=1.8); t.shape(ell(72, 25, 2.2, 2.2), 'altin', 0, hatch=0, hl=0, line=1); t.inks([[(67, 33), (77, 33)], [(66.6, 38), (77, 38)], [(66, 43), (77, 43)]], .9)
+        for q in range(13):
+            x = 14 + q * 5.8; t.ink([(x, 54), (x + (-4 if q % 2 else 4), 42 - q % 3 * 3)], 1.7)
+            t.shape(ribbon([(x - 3, 54), (x + (3 if q % 2 else -3), 44 - q % 3 * 2)], 2.2), 'hardal', 0, hatch=0, hl=0, line=.9)
+    kasa(t, mix('pas', INK, .42), 'RIFLES', ic, 'krem', 'handle with care')
+
+
+@item('gd_fuel')
+def f(t):
+    """benzin fıçısı: kırmızı sac fıçı, tapa ve el pompası"""
+    fici(t, 'kiremit', 'GASOLINE', None, 'krem', 'keep from fire', 'celik'); t.shape(ell(34, 23, 5.4, 2.8), 'altin', 0, hatch=0, hl=.6, line=1.3)
+    t.shape(rect(60, 2, 5.4, 22, 1), 'celik', 1.6, hl=1, line=1.4); t.shape(rect(52, -3, 22, 5, 2), 'demir', 1, hatch=0, hl=.8, line=1.4); t.cizgi(ribbon([(65, 12), (78, 13), (82, 20), (82, 28)], .1), 3.4)
