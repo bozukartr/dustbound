@@ -52,12 +52,12 @@ const MailUI = {
     this.menu({
       title: MAGNATES[id].n, wallet: true, cls: 'post', sub: () => G.magCo(id), side: (it) => (it.sideHtml || this.magCard(id)), build: () => {
         const it = [{ icon: S.tel ? '📨' : '✉️', label: S.tel ? Tr('Telgrafla (bugün varır)') : Tr('Mektupla (bir iki gün)'), right: fmtMoney(S.tel ? MAIL.WIRE : MAIL.STAMP), fn: () => { S.tel = !S.tel; Audio_.ui('move'); } }];
-        for (const q of G.magMsgs(id)) { const x = pickX[q.k] || (pickX[q.k] = pick(q.x)), t = S.tel && !q.letter; it.push({ label: q.t, disabled: !!q.why || G.player.money < (t ? MAIL.WIRE : MAIL.STAMP), why: q.why || Tr('Yeterli paran yok.'), sideHtml: this.paper({ tel: t, x: [t ? x.toLocaleUpperCase(I18N.lang === 'tr' ? 'tr' : 'en').replace(/[.!?] ?/g, ' STOP ').trim().replace(/ STOP$/, '') : x], who: G.player.name, hi: t ? '' : Tr`Sayın ${MAGNATES[id].n},`, bye: t ? '' : MAIL_BYE().cold }), fn: () => (q.gift ? this.openGift((i) => { G.player.removeItem(i, 1); G.mailSend('gift', { m: id }, false, { it: i }); this.closeAll(); }) : (G.mailSend(q.k, { m: id }, t) && this.closeAll())) }); }
+        for (const q of G.magMsgs(id)) { const x = pickX[q.k] || (pickX[q.k] = pick(q.x)), t = S.tel && !q.letter; it.push({ label: q.t, disabled: !!q.why || G.player.money < (t ? MAIL.WIRE : MAIL.STAMP), why: q.why || Tr('Yeterli paran yok.'), sideHtml: this.paper({ tel: t, x: [t ? x.toLocaleUpperCase(I18N.lang === 'tr' ? 'tr' : 'en').replace(/[.!?] ?/g, ' STOP ').trim().replace(/ STOP$/, '') : x], who: G.player.name, hi: t ? '' : Tr`Sayın ${MAGNATES[id].n},`, bye: t ? '' : MAIL_BYE().cold }), fn: () => (q.gift ? this.openGiftFor((i) => { G.player.removeItem(i, 1); G.mailSend('gift', { m: id }, false, { it: i }); this.closeAll(); }) : (G.mailSend(q.k, { m: id }, t) && this.closeAll())) }); }
         return it;
       },
     });
   },
-  openGift(f) { const L = MAIL_GIFTS.filter(i => ITEMS[i] && G.player.has(i)); this.menu({ title: Tr('Ne Yollayacaksın?'), cls: 'small', build: () => (L.length ? L.map(i => ({ label: ITEMS[i].n, right: `×${G.player.count(i)}`, fn: () => f(i) })) : [{ html: `<p class="dim">${Tr('Çantanda hediye olacak bir şey yok. İçki, puro, kahve, çikolata, turta iş görür.')}</p>` }]) }); },
+  openGiftFor(f) { const L = MAIL_GIFTS.filter(i => ITEMS[i] && G.player.has(i)); this.menu({ title: Tr('Ne Yollayacaksın?'), cls: 'small', build: () => (L.length ? L.map(i => ({ label: ITEMS[i].n, right: `×${G.player.count(i)}`, fn: () => f(i) })) : [{ html: `<p class="dim">${Tr('Çantanda hediye olacak bir şey yok. İçki, puro, kahve, çikolata, turta iş görür.')}</p>` }]) }); },
   openFolk(q) {
     const c = { r: q.r.id, n: q.r.name, t: q.t.id, o: q.r.occ }, ago = (k) => G.sentAgo(k + ':' + c.r) < 3, w = Tr('Cevabını beklemeden bir daha yazma.');
     this.menu({

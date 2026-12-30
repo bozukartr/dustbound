@@ -571,7 +571,7 @@ const UI = {
     if (this.moneyP !== P || this.moneyV == null) { this.moneyP = P; this.moneyV = P.money; }
     const d = P.money - this.moneyV;
     if (Math.abs(d) >= 0.005) {
-      if (!this.moneyRoll) { this.moneyRoll = true; e.classList.remove('gain', 'loss'); e.classList.add(d > 0 ? 'gain' : 'loss'); }
+      const up = d > 0 ? 1 : -1; if (this.moneyRoll !== up) { this.moneyRoll = up; e.classList.toggle('gain', up > 0); e.classList.toggle('loss', up < 0); }   // yuvarlanırken yön değişirse renk de değişir
       this.moneyV += d * Math.min(1, dt * 6);
       if (Math.abs(P.money - this.moneyV) < 0.02 || !Juice.motion) this.moneyV = P.money;
       if ((this.coinT = (this.coinT || 0) - dt) <= 0) { this.coinT = 0.085; Audio_.play('coin_tick', { rate: d > 0 ? 1.12 : 0.88 }); }
