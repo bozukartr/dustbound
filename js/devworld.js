@@ -142,7 +142,8 @@ const DevWorldSystems = {
   },
   /* Bekleyen yılları uygula: görünmeyen kasabalarınkini sırayla (aynı kasabanın yılları sırasını korur). force: hepsi
      (ekran kararmışken, yüklemede). budget: en çok bu kadar kasaba-yılı (oyun sırasında kareye yayılır) */
-  devFlush(force, budget = Infinity) {
+  devFlush(force, budget) { const n = this.devFlushYears(force, budget); if (force) this.roadForce(); return n; },
+  devFlushYears(force, budget = Infinity) {
     const D = this.dev;
     if (!D || !D.pend || !D.pend.length || !this.world) return 0;
     const wait = new Set();
@@ -159,7 +160,7 @@ const DevWorldSystems = {
     return n;
   },
   /* Oyun sırasında yarım saniyede bir: görüş alanından çıkan kasabanın bekleyen yılı (bir seferde bir kasaba-yılı) */
-  devTick() { if (this.dev && this.dev.pend && this.dev.pend.length) this.devFlush(false, 1); this.devWorks(); },
+  devTick() { if (this.dev && this.dev.pend && this.dev.pend.length) this.devFlush(false, 1); this.devWorks(); this.roadTick(); },
 
   /* Bir kasabanın bir yılı. s: o yılın durumu { tier, prog, ghost, pk }. catchup: eski kaydı yetiştirme (sınırsız adım) */
   devTownYear(t, y, s, catchup) {
@@ -678,6 +679,7 @@ const DevWorldSystems = {
         if (b && b.id !== op[6]) console.warn('gelişim binasının numarası kaydınkinden farklı:', op[5], op[6], b.id);
       } else if (op[0] === 'l') { this.devLampsApply(op); D.lamps[op[1]] = (D.lamps[op[1]] || 0) + op[2].length; }
       else if (op[0] === 'e') this.devElecApply(op);
+      else if (op[0] === 'w') this.roadWideApply(op);
     }
     this.bqFlush();
     for (const k in D.face) { const b = this.bByKey(k); if (b) b.face = D.face[k]; }
@@ -698,7 +700,7 @@ const DevWorldSystems = {
     // görünür gelişimden önceki kayıt: kasabalar bugünkü durumlarına bir kerede getirilir
     if (!d || !d.ops || d.re) for (const t of W.towns) if (!t.fd) { const S = D.towns[t.id]; if (S) this.devTownYear(t, this.dev.y, { tier: S.tier, prog: S.prog, ghost: S.ghost, pk: S.pk }, true); }
     // kayıtta bekleyen yıllar (yükleme ekranında görünmeden); konuttan önceki kayıtta kasabaların eksik evleri
-    this.devFlush(true);
+    this.devFlush(true);   // yolları genişlemeden kaydedilmiş dünya da burada yetişir (js/roadwide.js)
     this.housingFill();
     W.refreshChunks();
     if (D.ops.length) W.buildMapImage(true);

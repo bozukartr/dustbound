@@ -644,7 +644,7 @@ const G = {
     part('estate', () => this.loadEstate(d.estate), () => this.loadEstate(null));
     part('cmp', () => this.bqAdd(d.cmp && d.cmp.fort && isFinite(d.cmp.fort.b) ? d.cmp.fort.b : 1e10, () => this.cmpMount(d.cmp, this._keepOff.concat(d.hideout ? [{ x: d.hideout.x >> 4, y: d.hideout.y >> 4, r: 14 }] : []))), () => { this.cmp = {}; });   // kale ve hapishane (js/compound.js); loadDev kuyruğu boşaltmadan sıraya girer
     part('dev', () => this.loadDev(d.dev), () => this.loadDev(null));
-    part('dev', () => this.bqFlush()); this._bq = null; part('fnd', () => this.fndReady());
+    part('dev', () => this.bqFlush()); this._bq = null; part('fnd', () => this.fndReady()); part('dev', () => this.roadSync(true));   // genişleyen kır yolları (js/roadwide.js)
     part('homes', () => this.loadHsale(d.hsale), () => this.hsaleInit());
     let paid = []; if (moved) part('biz', () => { paid = SaveMove.end(this); });
     // eski kayıtta oyuncu sonradan kurulan bir arka ofisin yerindeyse kapı açılır: içeride kilitli kalmaz, çıkınca kilitlenir
@@ -1989,4 +1989,5 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(EstateSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(HeirloomSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DevSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DevWorldSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(RoadWideSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(TaleSystems));

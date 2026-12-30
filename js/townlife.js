@@ -711,7 +711,7 @@ class Wagon extends Ent {
     if (this.backD > 0) { this.scanAhead(); Traffic.backStep(this, dt); return; }
     // sağdan gidiş: hedef nokta yolun sağ şeridine kaydırılır. Önünde duran ya da karşıdan gelen varsa boş şeride süzülür
     const sa = prev ? Math.atan2(pt[1] - prev[1], pt[0] - prev[0]) : Math.atan2(pt[1] - this.y, pt[0] - this.x);
-    const lane = this.city ? 0 : this.route ? 3 : WAGON_HW + 1;   // şehir rotası noktaları zaten sağ şeritte
+    const lane = this.city ? 0 : G.roadLane(this, this.route ? 3 : WAGON_HW + 1, pt[0], pt[1], sa, dt);   // şehir rotası noktaları zaten sağ şeritte; genişlemiş yolda şeritler açılır
     const slotIn = this.route && this.leg === 'in' && this.ri >= this.route.length - 1;   // park yerine son yaklaşma: şeridinde kalır
     const off = Traffic.laneTick(this, lane, this.motor ? CAR_DIM.w / 2 : WAGON_HW, this.motor ? 90 : 116, dt, 8 + this.spd * 0.4) && !slotIn;
     let tx = pt[0] - Math.sin(sa) * lane, ty = pt[1] + Math.cos(sa) * lane;
