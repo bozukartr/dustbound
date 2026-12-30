@@ -747,9 +747,12 @@ const UI = {
     // at
     const h = G.horse;
     const hc = this.cache.hc || (this.cache.hc = $('#horse-cores'));
-    const showH = h && !h.dead && (P.riding === h || dist(P.x, P.y, h.x, h.y) < 120);
+    const showH = h && !h.dead && !(P.riding && P.riding.motor) && (P.riding === h || dist(P.x, P.y, h.x, h.y) < 120);
     hc.classList.toggle('hidden', !showH);
     if (showH) { this.setCore('core-hhp', h.hp / h.maxHp, h.bondLv / 4, cOn('hhp', h.hp / h.maxHp, 1, 0)); this.setCore('core-hsta', h.sta / h.maxSta, 1, cOn('hsta', h.sta / h.maxSta, 1, 0)); }
+    // sürdüğün otomobilin benzini (js/fuel.js): halka ve içi birlikte azalır
+    const car = P.riding && P.riding.motor ? P.riding : null, cc = this.cache.cc || (this.cache.cc = $('#car-cores')); cc.classList.toggle('hidden', !car);
+    if (car) { const f = G.fuelOf(car); this.setCore('core-fuel', f, f, true); }
     // durum simgeleri
     const st = [];
     const gi = (g, t, col, blink) => st.push(`<span title="${t}" class="${blink ? 'blink' : ''}">${Icons.glyph(g, col)}</span>`);
@@ -3103,6 +3106,7 @@ const UI = {
               const it = ITEMS[id];
               if (!it) continue;
               const kd = shopId === 'tailor' ? it.coat ? Tr('Üst Giysi') : it.hat ? Tr('Şapka') : it.mask ? Tr('Maske ve Atkı') : it.wear === 's' ? Tr('Gömlek') : it.wear === 'p' ? Tr('Pantolon ve Etek') : Tr('Boyun') : ''; if (kd && kd !== kind) { if (kind) items.push({ header: kd }); else items[items.length - 1] = { header: kd }; kind = kd; }
+              if (id === 'gascan' && G.year < CAR_YEAR) continue;   // js/fuel.js
               if (id === 'treasure_map' && (G.treasure || P.has('treasure_map'))) continue;
               const pr = (id === 'treasure_map' ? 50 : it.p) * G.priceMul(true) * regional;
               const n = P.count(id), cap = P.cap(id), full = n >= cap, poor = !full && P.money < pr;
@@ -4327,13 +4331,13 @@ function radarSegs(pts) {
   }
   return S;
 }
-const RADAR_B = new Set(['general', 'land', 'saloon', 'sheriff', 'doctor', 'gunsmith', 'butcher', 'stable', 'hotel', 'station', 'bank', 'mine', 'lumber', 'docks', 'ranch', 'cabin', 'hermit', 'property', 'fence', 'bakery', 'smith', 'pharmacy', 'gambling', 'brewery', 'mill', 'county', 'post', 'warehouse', 'cantina', 'mansion', 'club', 'school']);
+const RADAR_B = new Set(['general', 'land', 'saloon', 'sheriff', 'doctor', 'gunsmith', 'butcher', 'stable', 'hotel', 'station', 'bank', 'mine', 'lumber', 'docks', 'ranch', 'cabin', 'hermit', 'property', 'fence', 'bakery', 'smith', 'pharmacy', 'gambling', 'brewery', 'mill', 'county', 'post', 'warehouse', 'cantina', 'mansion', 'club', 'school', 'gas']);
 /* Harita açıklamaları: [simge, ad]; MAP_LEGEND_B: simgenin bina türleri */
-const mapLegend = () => [['store', Tr('Mağaza')], ['glass', Tr('Saloon')], ['star', Tr('Şerif')], ['cross', Tr('Doktor')], ['gun', Tr('Silahçı')], ['horseshoe', Tr('Ahır')], ['bed', Tr('Otel')], ['train', Tr('İstasyon')], ['bank', Tr('Banka')], ['scroll', Tr('Tapu ve İlçe')], ['house', Tr('Mülk')], ['pick', Tr('İş')], ['derrick', Tr('Petrol')], ['tent', Tr('Haydut Kampı')], ['eye', Tr('Önemli Yer')], ['paw', Tr('Efsane')], ['question', Tr('Söylenti')], ['waypoint', Tr('Hedef')]];
+const mapLegend = () => [['store', Tr('Mağaza')], ['glass', Tr('Saloon')], ['star', Tr('Şerif')], ['cross', Tr('Doktor')], ['gun', Tr('Silahçı')], ['horseshoe', Tr('Ahır')], ['bed', Tr('Otel')], ['train', Tr('İstasyon')], ['bank', Tr('Banka')], ['scroll', Tr('Tapu ve İlçe')], ['house', Tr('Mülk')], ['pick', Tr('İş')], ['derrick', Tr('Petrol')], ...(typeof G !== 'undefined' && G.year >= CAR_YEAR ? [['gas', Tr('Benzin')]] : []), ['tent', Tr('Haydut Kampı')], ['eye', Tr('Önemli Yer')], ['paw', Tr('Efsane')], ['question', Tr('Söylenti')], ['waypoint', Tr('Hedef')]];
 const MAP_DESK = 0.5;   // harita çerçevesinin dışındaki kahverenginin opaklığı: arkada oyun görünür (1 = opak)
 const MAP_PINS = 24;   // haritaya konabilecek en çok işaret
-const MAP_LEGEND_B = { store: ['general'], glass: ['saloon', 'cantina', 'gambling'], star: ['sheriff'], cross: ['doctor', 'pharmacy'], gun: ['gunsmith'], horseshoe: ['stable'], bed: ['hotel'], train: ['station'], bank: ['bank'], scroll: ['land', 'county'], pick: ['mine', 'smith', 'lumber'] };
-const BICON = { general: 'store', saloon: 'glass', sheriff: 'star', doctor: 'cross', gunsmith: 'gun', butcher: 'cleaver', stable: 'horseshoe', hotel: 'bed', bank: 'bank', station: 'train', church: 'church', school: 'book', land: 'scroll', barber: 'barber', tailor: 'scissors', fence: 'bag', mine: 'pick', lumber: 'axe', docks: 'anchor', ranch: 'wheat', cabin: 'fox', hermit: 'hut', property: 'house', bakery: 'wheat', smith: 'pick', pharmacy: 'cross', laundry: 'drop', gambling: 'glass', brewery: 'mug', mill: 'windmill', county: 'scroll', post: 'scroll', warehouse: 'bag', cantina: 'glass', mansion: 'house', club: 'cards' };
+const MAP_LEGEND_B = { store: ['general'], glass: ['saloon', 'cantina', 'gambling'], star: ['sheriff'], cross: ['doctor', 'pharmacy'], gun: ['gunsmith'], horseshoe: ['stable'], bed: ['hotel'], train: ['station'], bank: ['bank'], scroll: ['land', 'county'], pick: ['mine', 'smith', 'lumber'], gas: ['gas'] };
+const BICON = { gas: 'gas', general: 'store', saloon: 'glass', sheriff: 'star', doctor: 'cross', gunsmith: 'gun', butcher: 'cleaver', stable: 'horseshoe', hotel: 'bed', bank: 'bank', station: 'train', church: 'church', school: 'book', land: 'scroll', barber: 'barber', tailor: 'scissors', fence: 'bag', mine: 'pick', lumber: 'axe', docks: 'anchor', ranch: 'wheat', cabin: 'fox', hermit: 'hut', property: 'house', bakery: 'wheat', smith: 'pick', pharmacy: 'cross', laundry: 'drop', gambling: 'glass', brewery: 'mug', mill: 'windmill', county: 'scroll', post: 'scroll', warehouse: 'bag', cantina: 'glass', mansion: 'house', club: 'cards' };
 const PICON = { hideout: 'tent', railcamp: 'train', trappercamp: 'fox', fathercabin: 'hut', camp: 'tent', farm: 'wheat', property: 'house', home: 'hut', crater: 'crater', sequoia: 'tree', ruins: 'ruins', ghost: 'ghost', mine: 'mine', hotspring: 'spring', dino: 'bones', hanging: 'gallows', wreck: 'wheel', lighthouse: 'lighthouse', hermit: 'hut', trapper: 'fox', battlefield: 'swords', fortruin: 'fort', windmill: 'windmill', oasis: 'palm', lookout: 'eye', cave: 'paw', graveyard: 'grave', shipwreck: 'anchor', arch: 'arch' };
 const TIPS = [
   'İpucu: Çömelerek hayvanlara daha kolay yaklaşabilirsin.',

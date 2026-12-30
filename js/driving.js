@@ -58,6 +58,7 @@ Object.assign(Player.prototype, {
         if (mv.spd !== undefined) lim = Math.min(mv.spd, lim) * (0.35 + 0.65 * Math.max(0, Math.cos(da)));   // takipte hız akıl hocasına uyar
       }
     }
+    const dry = G.fuelDry(h); if (dry) gas = 0;   // benzini biten araba kendi hızıyla gider, durur (js/fuel.js)
     if (this.aiming) lim = Math.min(lim, 70);
     const boost = full && gas && !rev && mv.spd === undefined;
     this.galloping = boost;
@@ -134,7 +135,7 @@ Object.assign(Player.prototype, {
     // motorun devri: vites içinde yükselir, vites değişince düşer; patinajda bağırır
     const g0 = D.GEARS[h.gear - 1], g1 = h.gear < 4 ? D.GEARS[h.gear] : 210;
     h.rev = clamp(0.22 + 0.78 * (v - g0) / (g1 - g0), 0.12, 1) * (gas ? 1 : 0.6) + h.spinW * 0.35;
-    Audio_.engineTick(h, dt, h.spd, h.x, h.y, 1.6, h.rev);
+    if (!dry) { Audio_.engineTick(h, dt, h.spd, h.x, h.y, 1.6, h.rev); G.fuelBurn(h, dt, boost); }
     if (h.skid > 0.3) Audio_.skidTick(h, dt, h.skid, mu0 > 400, h.x, h.y);
     if (h.spd > 55) this.carHits(h);
     this.x = h.x; this.y = h.y; this.ang = (this.aiming || this.rsAim) ? this.aimAng : h.ang;

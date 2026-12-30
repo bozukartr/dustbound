@@ -62,7 +62,7 @@ const G = {
     if (typeof InteractMarks !== 'undefined') InteractMarks.clear();
     this.woodlots = new Map(); this.treeFall = null; this.rem = []; this._vult = []; this.blzNew();
     this.waypoint = null; this.gps = null; if (typeof Nav !== 'undefined') Nav.clear(); this.skiff = null; this.fishing = null; this.camp = null; this.horse = null; this.hideout = null; this.pins = [];
-    this.biz = []; this.lotsOwned = []; this.myWagon = null; this.myCar = null; this.haulers = []; this.raids = [];
+    this.biz = []; this.lotsOwned = []; this.myWagon = null; this.myCar = null; this._fill = null; this.haulers = []; this.raids = [];
     this.firm = this.firmInit(); this.heist = null; this.counter = null; this._band = null; this.gBuy = null; this._gt = null; this._bizC = undefined; this._bd = undefined; this._bizIn = null;   // şirket ve dükkânlar (js/bizcore.js, js/bizfirm.js)
     this.playtime = 0; this.autoT = 0; this.posse = null; this.pokerTables = {}; this.homes = []; this.homeSeq = 0; this.hsale = null; this.homePreview = null; this.hitStopT = 0; Juice.reset();
     this.dmgLog = []; this.deathInfo = null;   // ölüm ekranının son anlar dökümü
@@ -908,7 +908,7 @@ const G = {
       this.insideB = ib; Evrak.enter(ib);
     }
     this.closingTick(ib, dt);
-    this.bizLive(dt); this.bandTick(dt); if (this._race) this.raceTick(dt); if (this._fireS) this.fireStep(dt); this.blzTick(dt); this.fireToolTick(dt); this.heistTick(dt); this.counterTick(dt);
+    this.bizLive(dt); this.bandTick(dt); if (this._race) this.raceTick(dt); if (this._fireS) this.fireStep(dt); this.blzTick(dt); this.fireToolTick(dt); this.heistTick(dt); this.counterTick(dt); if (this._fill) this.fuelTick(dt);
     this.floorTick();
     this.hotelStairsTick();
     this.estateTick(dt);
@@ -1990,4 +1990,5 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(HeirloomSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DevSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(DevWorldSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(RoadWideSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(FuelSystems));   // otomobilin benzini ve istasyonlar (js/fuel.js)
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(TaleSystems));

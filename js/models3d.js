@@ -1948,6 +1948,21 @@
     m.cyl(x, y, z, 1.4, 10, ir, { seg: 8 }); m.box(x + 2.2, y + 7.5, z, 2, 0.5, 0.5, ir); m.tube([x - 0.5, y + 10.5, z], [x - 6, y + 13, z], 0.4, 0.4, ir, { seg: 4 });
     m.box(x + 2, y + 0.6, z + 3, 3, 0.6, 2.5, C('#6a4a2c'));
   };
+  // benzin pompası: beton ayak, kırmızı sac gövde, gösterge, cam haznesi ve tepede ışıklı küre; hortum sokağa bakan yanda
+  P3.gasPump = (m, x, y, z, a = 0) => {
+    m.push(M4.mul(M4.translate(x, y, z), M4.rotY(a)));
+    m.set({ mat: MAT.SOLID, wind: 0, flags: 0, bone: 0 });
+    const red = C('#b23226'), dk = C('#7c2018'), cream = C('#e8dfc8'), ir = C('#2c2a2a'), br = C('#a8823c');
+    m.box(0, 0.5, 0, 4.6, 0.7, 3.6, C('#a49c8c'));
+    m.box(0, 1.6, 0, 2.7, 0.5, 2.2, dk); m.box(0, 7.4, 0, 2.3, 5.4, 1.8, red); m.box(0, 13.1, 0, 2.7, 0.4, 2.2, dk);
+    for (const s of [1, -1]) { m.box(0, 9.7, s * 1.86, 1.5, 1.5, 0.12, cream); m.box(0.25, 10, s * 2.0, 0.12, 0.8, 0.06, ir); m.box(0, 5.2, s * 1.86, 1.3, 1.9, 0.08, dk); }
+    m.cyl(0, 13.5, 0, 1.75, 5.2, C('#c9b98a'), { seg: 12 }); for (const [cx, cz] of [[1.8, 0], [-1.8, 0], [0, 1.8], [0, -1.8]]) m.cyl(cx, 13.4, cz, 0.16, 5.5, br, { seg: 4 });
+    m.cyl(0, 18.7, 0, 2.2, 0.6, dk, { seg: 12, r2: 1.7 });
+    m.set({ mat: MAT.EMIT, flags: F.NOSHADOW }); m.ell(0, 21.4, 0, 2.3, 2.3, 2.3, C('#f2e8cc'), { nu: 12, nv: 8 });
+    m.set({ mat: MAT.SOLID, flags: 0 });
+    m.box(2.6, 8.2, 0, 0.35, 0.9, 0.5, br); const h = [[2.4, 11.8, 0.3], [3.8, 9.4, 0.9], [4.0, 5.4, 1.1], [3.5, 3.4, 0.9], [2.9, 5.2, 0.5], [2.75, 8.4, 0.2]]; for (let k = 1; k < h.length; k++) m.tube(h[k - 1], h[k], 0.3, 0.3, ir, { seg: 5, caps: false });
+    m.pop();
+  };
   P3.board = (m, x, y, z) => {
     m.set({ mat: MAT.SOLID, wind: 0, flags: 0, bone: 0 });
     const w = C('#5a3e26');

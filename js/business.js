@@ -324,7 +324,7 @@ const BizSystems = {
     if (this.player.riding === w) { UI.feed(Tr('Zaten direksiyondasın.')); return; }
     if (!this.spend(SVC.fetchWagon)) return;
     const p = this.vehSpot(b, true, -1, w);
-    w.x = p.x; w.y = p.y; w.ang = p.ang; w.spd = 0; w.acc = 0; w.bx = undefined; w.trail(true);
+    w.x = p.x; w.y = p.y; w.ang = p.ang; w.spd = 0; w.acc = 0; w.bx = undefined; w.trail(true); w.fuel = Math.max(this.fuelOf(w), FUEL.SPARE);
     if (!this.ents.includes(w)) { w.remove = false; this.addEnt(w); }
     UI.feed(Tr('Seyis otomobilini ahırın önüne getirdi.'));
   },
@@ -384,7 +384,7 @@ const BizSystems = {
     const ground = this.ents.filter(e => e.kind === 'crate' && !e.remove).map(e => ({ x: Math.round(e.x), y: Math.round(e.y), g: e.g }));
     const c = this.myCar;
     return { list: this.biz.map(z => this.bizPack(z)), firm: this.firm, gbuy: this.gBuy, lots: this.lotsOwned, wagon: w ? { x: Math.round(w.x), y: Math.round(w.y), ang: w.ang, crates: w.crates, load: (w.load || []).map(e => this.serCarry(e)), riding: this.player.riding === w } : null, ground,
-      car: c ? { x: Math.round(c.x), y: Math.round(c.y), ang: c.ang, riding: this.player.riding === c } : null };
+      car: c ? { x: Math.round(c.x), y: Math.round(c.y), ang: c.ang, fuel: Math.round(this.fuelOf(c) * 1000) / 1000, riding: this.player.riding === c } : null };
   },
   loadBiz(d) {
     if (!d) return;
@@ -399,7 +399,7 @@ const BizSystems = {
       if (d.wagon.riding && !this.player.riding) { w.x = this.player.x; w.y = this.player.y; w.trail(true); this.player.mount(w, true); }
     }
     if (d.car) {
-      const w = this.spawnMyCar(d.car.x, d.car.y, d.car.ang || 0);
+      const w = this.spawnMyCar(d.car.x, d.car.y, d.car.ang || 0); if (isFinite(d.car.fuel)) w.fuel = clamp(+d.car.fuel, 0, 1);
       if (d.car.riding && !this.player.riding) { w.x = this.player.x; w.y = this.player.y; w.trail(true); this.player.mount(w, true); }
     }
     for (const c of d.ground || []) this.addEnt(new Crate(c.x, c.y, c.g));

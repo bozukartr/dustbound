@@ -26,6 +26,7 @@ const FND_B = {
   house: [70, 2, 0, 0], general: [0, 3, 0, 1], saloon: [0, 3, 0, 1], stable: [0, 3, 0, 1], doctor: [180, 3, 0, 1], smith: [0, 3, 0, 1], sheriff: [220, 3, 0, 1], church: [200, 4, 0, 1],
   butcher: [0, 2, 8, 2], bakery: [0, 2, 8, 2], laundry: [0, 2, 10, 2], barber: [0, 2, 10, 2], tailor: [0, 2, 14, 2], gunsmith: [0, 3, 14, 2], pharmacy: [0, 3, 14, 2], hotel: [0, 5, 12, 2], cantina: [0, 3, 6, 2],
   mine: [300, 3, 6, 3], lumber: [0, 4, 6, 3], mill: [0, 4, 6, 3], brewery: [0, 5, 24, 3], warehouse: [0, 4, 20, 3], gambling: [0, 5, 24, 3],
+  gas: [240, 3, 10, 2],   // otomobil çağında (js/fuel.js)
   post: [170, 3, 8, 4], school: [140, 3, 8, 4], land: [160, 2, 16, 4], bank: [0, 5, 24, 4], county: [420, 5, 30, 4],
 };
 const FND_WORKS = { mine: ['mine'], lumber: ['lumber'], farm: ['mill'], cattle: ['mill'], desert: [] };   // türüne göre iş yeri
@@ -35,6 +36,7 @@ const FND_BN = () => ({
   house: Tr('Beş kişi barındırır. Evi olmayan aile gelmez.'), general: Tr('Un, tuz, çivi. Yokluğu ilk hissedilen dükkân.'), saloon: Tr('Akşamları herkes burada. Biraz gürültü, çok kira.'),
   stable: Tr('Posta arabası uğrar, at bakılır.'), doctor: Tr('Hastalık çıkınca kasaba boşalmaz.'), smith: Tr('Çivi, nal, menteşe. İnşaatlar da hızlanır.'), sheriff: Tr('İki kanun adamı. Baskınlar azalır.'), church: Tr('Pazar günü, düğün ve cenaze burada olur.'),
   butcher: Tr('Avcının getirdiği eti alır, halka satar.'), bakery: Tr('Sabah ekmeği.'), laundry: Tr('Çamaşır ve sıcak banyo.'), barber: Tr('Tıraş ve kasabanın bütün dedikodusu.'), tailor: Tr('Kumaş ve dikiş.'), gunsmith: Tr('Silah ve fişek.'), pharmacy: Tr('Doktorun yazdığı ilaçlar.'), hotel: Tr('Yolcu kalınca para bırakır.'), cantina: Tr('Saloonun ucuzu. Yemeği daha iyi.'),
+  gas: Tr('Otomobili olan burada durur.'),
   mine: Tr('Altı kişiye iş. Damar burada, taşı çıkaran lazım.'), lumber: Tr('Altı kişiye iş. Kereste yerinden gelir, inşaat ucuzlar.'), mill: Tr('Altı kişiye iş. Çevredeki tarlaların unu.'), brewery: Tr('Dört kişiye iş, saloona ucuz bira.'), warehouse: Tr('Mal toptan gelir, dükkânlar boş kalmaz.'), gambling: Tr('Kirası yüksek, kavgası da.'),
   post: Tr('Mektup ve telgraf. Uzaktaki akrabalar da gelmeye başlar.'), school: Tr('Çocuklu aileler kalır.'), land: Tr('Tapu işleri burada görülür.'), bank: Tr('Parası olan da yerleşir.'), county: Tr('Artık haritada küçük harfle yazılmaz.'),
 });
@@ -185,7 +187,7 @@ const FoundSystems = {
   fndCan(p) { const R = this.may.t[this.fndT.id]; return this.player.money + (this.mayMe(this.fndT) && R ? R.c : 0) >= p; },
   fndPay(p) { if (!this.fndCan(p)) return false; const R = this.may.t[this.fndT.id], c = this.mayMe(this.fndT) && R ? Math.min(R.c, p) : 0; if (p - c > 0.004 && !this.spend(Math.round((p - c) * 100) / 100)) return false; if (c) R.c = bizR2(R.c - c); this.fnd.sp = (this.fnd.sp || 0) + p; return true; },
   fndWhy(ty) { const n = FND_B[ty][2], pop = this.fndPop(); if (pop < n) return Tr`En az ${n} kişi gerek, şu an ${pop}.`; if (ty === 'school' && this.maySchool(this.fndT)) return Tr('Zaten var.'); return this.fndCan(this.fndPrice(ty)) ? '' : Tr('Yeterli para yok.'); },
-  fndTypes() { const k = this.fnd.k; return Object.keys(FND_B).filter(ty => (FND_B[ty][3] !== 3 || !['mine', 'lumber', 'mill'].includes(ty) || (FND_WORKS[k] || []).includes(ty)) && (ty !== 'cantina' || k === 'desert' || k === 'cattle')); },
+  fndTypes() { const k = this.fnd.k; return Object.keys(FND_B).filter(ty => (FND_B[ty][3] !== 3 || !['mine', 'lumber', 'mill'].includes(ty) || (FND_WORKS[k] || []).includes(ty)) && (ty !== 'cantina' || k === 'desert' || k === 'cattle') && (ty !== 'gas' || this.year >= CAR_YEAR)); },
   /* elle seçilen yer: adım adım önünde gezen dikdörtgen */
   fndPlace(ty) { this.fndPl = { ty, t: 0 }; UI.closeAll(); this.fndGhost(true); UI.feed(Tr('Yürü ve dön; yapı önünde gezer. Kapısı güneye bakar.')); },
   fndGhost(force) {

@@ -108,6 +108,7 @@ const O = {
   PALIS: 160, SWALL: 161, WTOWER: 162, FLAGPOLE: 163, CANNON: 164,
   // yanmış petrol tesisi (js/sabotage.js): çökmüş kule, patlamış depo, rafineri enkazı (3×3)
   WELLWRECK: 165, TANKWRECK: 166, REFWRECK: 167,
+  GASPUMP: 168,   // benzin pompası (js/fuel.js)
   LOTSIGN: 69,
   // zengin şehir: park ve meydan süsleri
   FOUNTAIN: 94, HEDGE: 95, FLOWERBED: 96, STATUE: 97,
@@ -119,13 +120,13 @@ const SOLID_O = new Uint8Array(192);
   O.DERRICK, O.OILTANK, O.REFINERY, O.RUBBLE, O.LADDER,
   O.COUNTER, O.BAR, O.TABLE, O.PIANO, O.CARDTABLE, O.BED, O.STOVE, O.DESK, O.CELL, O.CELLDOOR, O.PEW, O.ALTAR, O.SAFE, O.TUB, O.BCHAIR, O.RACK, O.WORKBENCH, O.STALL, O.TICKET,
   O.SHELF, O.PLANT, O.HOMECHEST, O.IBLOCK, O.MANNEQUIN, O.FOUNTAIN, O.HEDGE, O.STATUE, O.SOFA].forEach(o => (SOLID_O[o] = 1));   // otel merdiveninde yürünür; oda kapısı kapalıyken duvar bandı olur (buildingSolid)
-for (const o of [O.PALIS, O.SWALL, O.WTOWER, O.FLAGPOLE, O.CANNON, O.WELLWRECK, O.TANKWRECK, O.REFWRECK]) SOLID_O[o] = 1;
+for (const o of [O.PALIS, O.SWALL, O.WTOWER, O.FLAGPOLE, O.CANNON, O.WELLWRECK, O.TANKWRECK, O.REFWRECK, O.GASPUMP]) SOLID_O[o] = 1;
 /* boydan duvar olan nesneler: görüşü ve mermiyi keser, siper olur */
 const WALL_O = new Uint8Array(256); for (const o of [O.RUINWALL, O.PALIS, O.SWALL, O.WTOWER]) WALL_O[o] = 1;
 for (let o = O.ARMCHAIR; o <= O.GRAMO; o++) if (o !== O.STOOL) SOLID_O[o] = 1;   // bar taburesinin üstünden geçilir (sandalye gibi)
 /* Gövdesi ince olan nesneler: tam kare yerine gövde boyutunda yuvarlak çarpışır (solid = 5) */
 const TRUNK_O = new Uint8Array(192);
-[O.PINE, O.OAK, O.DEAD, O.CACTUS, O.CYPRESS, O.BIRCH, O.SNOWPINE, O.APPLE, O.LAMP, O.POLE, O.FIELDNOTE, O.SIGN, O.SAGUARO, O.ELAMP, O.UPOLE, O.FLAGPOLE].forEach(o => (TRUNK_O[o] = 1));
+[O.PINE, O.OAK, O.DEAD, O.CACTUS, O.CYPRESS, O.BIRCH, O.SNOWPINE, O.APPLE, O.LAMP, O.POLE, O.FIELDNOTE, O.SIGN, O.SAGUARO, O.ELAMP, O.UPOLE, O.FLAGPOLE, O.GASPUMP].forEach(o => (TRUNK_O[o] = 1));
 const TRUNK_R = 3.6, TRUNK_DY = 9;   // gövde yarıçapı ve karo içindeki dikey konumu
 /* Toplanabilirler: eşya, adet aralığı, yenilenme (gün), alet */
 const HARVEST = {
@@ -440,6 +441,7 @@ const INT_PLANS = {
     std: [{ m: ['b@..φ..gp', 'RRR......', '1.1..e=..', '.P.....P.', '.........', '.P.....P.'], rug: [[4.6, 2.6, 3.6, 2, 'o', '#3a1418']] }],
     rich: [{ m: ['b@.φF..Gp', 'RRR......', '1.1..e=..', '.P.....P.', '.........', 'Ql=...l=Q'], rug: [[4.5, 2.55, 3.8, 2.1, 'o', '#4a1420'], [1.2, 3.6, 2.8, 1.8, 'o', '#1e2a3a'], [6.8, 3.6, 2.8, 1.8, 'o', '#1e2a3a']] }],
   },
+  gas: { std: [{ m: ['s.@.sb', '.CCC..', '......', 'xb...n'] }], rich: [{ m: ['s.@.sb', '.CCC..', '......', 'gb...m'], rug: [[1.4, 3.05, 3.4, 0.9, 'r', '#6a2a22']] }] },
   brewery: {
     std: [{ m: ['D=..V.V.V', '.........', '.....bbbb', 'nn.......', 'x......bb', 'xx.....W.'], at: [1.5, 2.2] }],
     rich: [{ m: ['D=.kV.V.V', '.........', '.....bbbb', 'nn.......', 'x......bb', 'xx.%...W.'], at: [1.5, 2.2] }],

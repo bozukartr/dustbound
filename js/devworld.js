@@ -53,7 +53,7 @@ const DEV_SHOPS = [
    (istasyon, malikane, kulüp, pazar) */
 const DEV_SHUT = {
   house: 0, gambling: 1, tailor: 1, barber: 1, pharmacy: 1, laundry: 1, bakery: 1, brewery: 1, bank: 1, land: 1, county: 1, warehouse: 1, gunsmith: 1, fence: 1,
-  hotel: 2, smith: 2, butcher: 2, mill: 2, cantina: 3, doctor: 3, post: 3, stable: 3, general: 4, saloon: 4, sheriff: 5, church: 5, mine: 5, lumber: 5, docks: 5, ranch: 5,
+  gas: 2, hotel: 2, smith: 2, butcher: 2, mill: 2, cantina: 3, doctor: 3, post: 3, stable: 3, general: 4, saloon: 4, sheriff: 5, church: 5, mine: 5, lumber: 5, docks: 5, ranch: 5,
 };
 const DEV_HITCH = new Set(['saloon', 'general', 'sheriff', 'hotel', 'cantina', 'gambling', 'warehouse']);
 const DEV_LVB = { bank: 0.6, hotel: 0.5, county: 0.5, general: 0.3, gambling: 0.3, saloon: 0.25, post: 0.2, house: -0.25 };   // önce gelişen türler
@@ -142,7 +142,7 @@ const DevWorldSystems = {
   },
   /* Bekleyen yılları uygula: görünmeyen kasabalarınkini sırayla (aynı kasabanın yılları sırasını korur). force: hepsi
      (ekran kararmışken, yüklemede). budget: en çok bu kadar kasaba-yılı (oyun sırasında kareye yayılır) */
-  devFlush(force, budget) { const n = this.devFlushYears(force, budget); if (force) this.roadForce(); return n; },
+  devFlush(force, budget) { const n = this.devFlushYears(force, budget); if (force) { this.roadForce(); this.fuelSync(true, 99); } return n; },
   devFlushYears(force, budget = Infinity) {
     const D = this.dev;
     if (!D || !D.pend || !D.pend.length || !this.world) return 0;
@@ -160,7 +160,7 @@ const DevWorldSystems = {
     return n;
   },
   /* Oyun sırasında yarım saniyede bir: görüş alanından çıkan kasabanın bekleyen yılı (bir seferde bir kasaba-yılı) */
-  devTick() { if (this.dev && this.dev.pend && this.dev.pend.length) this.devFlush(false, 1); this.devWorks(); this.roadTick(); },
+  devTick() { if (this.dev && this.dev.pend && this.dev.pend.length) this.devFlush(false, 1); this.devWorks(); this.roadTick(); this.fuelSync(false); },
 
   /* Bir kasabanın bir yılı. s: o yılın durumu { tier, prog, ghost, pk }. catchup: eski kaydı yetiştirme (sınırsız adım) */
   devTownYear(t, y, s, catchup) {
@@ -320,9 +320,9 @@ const DevWorldSystems = {
      yolunu kapatmayan en iyi boş yer. Organik kasabada bina sokaktan en az bir karo geride durur; ızgara planlı şehirde
      cephe hizası kaldırımdır (veranda kaldırımın üstünde). Döner: { x, y, path: [karo dizini...] } ya da null.
      avoid: bu karonun çevresinde dikilmez (oyuncu) */
-  /* okul kasabanın kıyısına da yapılır (out: sınırın dışına taşabileceği karo) */
+  /* okul ve benzin istasyonu kasabanın kıyısına da yapılır (out: sınırın dışına taşabileceği karo) */
   devSpot(t, type, avoid, at0) {   // at0: yalnız bu yere (r karo çevresine) bakılır (js/found.js)
-    const out = BUILDINGS[type].school ? 7 : t.fd ? 3 : 1, far = at0 || out > 3 ? 30 : t.fd ? 18 : 14, tries = out > 3 ? 40 : 10;
+    const out = BUILDINGS[type].school || type === 'gas' ? 7 : t.fd ? 3 : 1, far = at0 || out > 3 ? 30 : t.fd ? 18 : 14, tries = out > 3 ? 40 : 10;
     const W = this.world, def = BUILDINGS[type], bw = def.w, bh = def.h, inside = this.devInside(t), grid = t.plan === 'grid';
     const gx0 = t.x - 3, gy0 = t.y - 3, GW = t.w + 6, GH = t.h + 8, N = GW * GH;
     // 0 boş, 1 yol kenarı (yürünür, dikilmez), 2 dolu, 3 taşıt yolu, 4 ayrılmış (yürünür, dikilmez), 5 kaldırım
@@ -669,7 +669,7 @@ const DevWorldSystems = {
   devPhysLoad(d) {
     const D = this.dev, W = this.world;
     D.ops = (d && d.ops) || []; D.face = (d && d.face) || {}; D.st = (d && d.st) || {}; D.lamps = {}; D.elec = {}; D.pend = (d && d.pend) || []; D.wip = (d && d.wip) || {}; D.nk = (d && d.nk) || 0; if (d && d.hs) D.hs = d.hs;
-    W.wires = {};
+    W.wires = {}; W.pumps = [];
     D.shut = {};
     for (const k of (d && d.shut) || []) D.shut[k] = 1;
     for (const op of D.ops) {
@@ -680,6 +680,7 @@ const DevWorldSystems = {
       } else if (op[0] === 'l') { this.devLampsApply(op); D.lamps[op[1]] = (D.lamps[op[1]] || 0) + op[2].length; }
       else if (op[0] === 'e') this.devElecApply(op);
       else if (op[0] === 'w') this.roadWideApply(op);
+      else if (op[0] === 'g') this.fuelApply(op);
     }
     this.bqFlush();
     for (const k in D.face) { const b = this.bByKey(k); if (b) b.face = D.face[k]; }

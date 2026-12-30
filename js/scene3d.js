@@ -1099,6 +1099,7 @@
         case O.WELL: P3.well(m, x, y, z); break;
         case O.TROUGH: P3.trough(m, x, y, z); break;
         case O.PUMP: P3.pump(m, x, y, z); break;
+        case O.GASPUMP: { const st = (i) => { const q = W.tile[i]; return q === T.ROAD || isStoneT(q) && q !== T.PAVE; }, i = ty * WW + tx; P3.gasPump(m, x, y, z, st(i + 1) || st(i + 2) || st(i - 1) || st(i - 2) ? (st(i + 1) || st(i + 2) ? Math.PI / 2 : -Math.PI / 2) : 0); break; }
         case O.HAY: P3.haybale(m, x, y, z, 0); break;
         // Kırdaki eski eşyalar bina kabuğu olmadan da görünür.
         case O.PIANO: FURN.piano(m,x,z); break;

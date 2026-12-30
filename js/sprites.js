@@ -12,7 +12,7 @@ const SIGN_TEXT = {
   hotel: 'HOTEL', bank: 'BANK', station: 'STATION', land: 'LAND', barber: 'BARBER', tailor: 'TAILOR', fence: 'TRADER', mine: 'MINING CO',
   lumber: 'LUMBER', docks: 'DOCKS', ranch: 'RANCH', school: 'SCHOOL', property: 'FOR SALE', cabin: 'FURS', hermit: '', church: '',
   bakery: 'BAKERY', smith: 'BLACKSMITH', pharmacy: 'DRUGS', laundry: 'LAUNDRY', gambling: 'GAMBLING HALL', brewery: 'BREWERY',
-  mill: 'MILL', county: 'COUNTY', post: 'POST & TELEGRAPH', warehouse: 'WHOLESALE', cantina: 'CANTINA', market: 'MARKET',
+  gas: 'GASOLINE', mill: 'MILL', county: 'COUNTY', post: 'POST & TELEGRAPH', warehouse: 'WHOLESALE', cantina: 'CANTINA', market: 'MARKET',
   club: 'PRIVATE CLUB', mansion: '',
   forthq: 'HEADQUARTERS', armory: 'ARMORY', sutler: 'SUTLER', warden: 'WARDEN',
 };
@@ -805,6 +805,12 @@ const Spr = {
         this.circ(g, x, y, 6.5, '#7a746a'); this.circ(g, x, y, 4.5, '#1e2a30'); this.circ(g, x, y, 3.5, '#2e4450');
         o.fillStyle = '#5a3e26'; o.fillRect(x - 6, y - 14, 1.5, 12); o.fillRect(x + 4.5, y - 14, 1.5, 12);
         o.fillStyle = '#6a3a24'; o.beginPath(); o.moveTo(x - 9, y - 12); o.lineTo(x, y - 19); o.lineTo(x + 9, y - 12); o.closePath(); o.fill();
+        break;
+      }
+      case O.GASPUMP: {
+        this.shadow(g, x + 2, y + 2, 5, 2.2, 0.28);
+        g.fillStyle = '#c03428'; g.fillRect(x - 3, y - 13, 6, 15); g.fillStyle = '#e8e0cc'; g.fillRect(x - 2, y - 11, 4, 4); g.fillStyle = '#f0e6c4'; g.beginPath(); g.arc(x, y - 16, 3, 0, TAU); g.fill();
+        this.line(g, x + 3, y - 9, x + 5, y - 2, '#221e1c', 1);
         break;
       }
       case O.PUMP: {

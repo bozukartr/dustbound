@@ -340,6 +340,7 @@ const HY = (() => {
         for (let k = 0; k < 16; k++) { const half = Math.round(k * 18 / 16); rect(P(x) - half, Q(y - 20) + k, half * 2, 1, (xx) => (xx + k) % 5 === 0 ? rgb('#4a2a18') : xx < P(x) ? rgb('#7a4428') : rgb('#5a3420'), 20 - k * 0.3, [0, 0.4, 0.9]); }
         return true;
       }
+      case O.GASPUMP: LAYER = 0; rect(P(x - 3), Q(y - 14), 12, 32, rgb('#b23226'), facadeH(y + 2), SOUTH); return true;
       case O.PUMP: {
         LAYER = 0;
         rect(P(x - 2), Q(y - 8), 8, 20, (xx) => xx - P(x - 2) < 2 ? rgb('#6a7078') : rgb('#3a4048'), facadeH(y + 2), SOUTH);
