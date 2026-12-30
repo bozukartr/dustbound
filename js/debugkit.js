@@ -154,6 +154,12 @@ const DebugKit = {
     if (k === 'aid') P.hp = Math.min(P.hp, P.maxHp * 0.35); if (['snitch', 'black', 'arrest'].includes(k)) G.law.bounty = Math.max(G.law.bounty, 30); if (k === 'row') G.wilSetWoe(e.res, 'grudge', { who: o.res.id }); if (k === 'horse' && (!G.horse || G.horse.dead || G.horse === P.riding)) return Tr('Uygun kimse yok.');
     if (!G.wlStart(e, k, { h: G.horse, f: o, d: o, w: o })) return Tr('Uygun kimse yok.'); e.mind = { q: 'day', k, why: '', wild: 0, L: [], t: G.t };
   },
+  /* büyük fabrika: git, deposunu doldur ya da kömürsüz bırak (js/factory.js) */
+  factory(k) {
+    const N = G.fabNow(), b = G.fabB(), P = G.player; if (!N) return Tr('Bu kayıtta kurulamadı.');
+    if (k === 'go') { P.x = b.door.x; P.y = b.door.y + 50; if (P.riding) { P.riding.x = P.x; P.riding.y = P.y; } G.cam.x = P.x; G.cam.y = P.y; G.fabTick(); } else for (const g of FAB.RAW) N.g[g] = k === 'fill' ? 14 : g === 'coal' ? 0 : N.g[g];
+    G._fabN = null;
+  },
   /* surlu yerleşkeler: git, izin, alarm (js/compound.js) */
   cmp(k, act) {
     const C = G.cmp[k], P = G.player; if (!C || C.X === undefined) return Tr('Bu kayıtta kurulamadı.');
@@ -260,6 +266,7 @@ const DebugKit = {
       { id: 'corpse', t: 'world', s: Tr('Geride kalanlar'), n: Tr('Ölü bırak'), b: Tr('Bırak'), k: 'pick', L: () => [['npc', Tr('İnsan')], ['horse', Tr('At')], ...['deer', 'elk', 'bison', 'cow', 'bear', 'wolf', 'boar', 'gator', 'rabbit', 'turkey', 'snake'].map(q => [q, ANIMALS[q].n])], r: v => this.corpse(v) },
       ...A('world', Tr('Geride kalanlar'), [['corpseAge', Tr('Yakındaki ölüleri yaşlandır'), () => this.corpse('age')]]),
       ...A('world', Tr('Kale ve hapishane'), [['fortGo', Tr('Kaleye git'), () => this.cmp('fort', 'go'), c], ['fortPass', Tr('Ziyaret izni ver'), () => this.cmp('fort', 'pass')], ['fortAl', Tr('Alarm'), () => this.cmp('fort', 'al')], ['prGo', Tr('Hapishaneye git'), () => this.cmp('prison', 'go'), c], ['prRun', Tr('Firar başlat'), () => this.plot('run')], ['prFist', Tr('Avlu kavgası'), () => this.plot('fist')], ['fortRun', Tr('Kaçan er'), () => this.plot('des')], ['prMe', Tr('Mahkûm ol / çık'), () => { const m = G.jail.me; if (m && m.pl === 'prison') G.prisonOut(); else if (!m && !G.prisonIn(100, 8)) return Tr('Bu kayıtta kurulamadı.'); }]]),
+      ...A('world', Tr('Silah fabrikası'), [['fabGo', Tr('Fabrikaya git'), () => this.factory('go'), c], ['fabFill', Tr('Deposunu doldur'), () => this.factory('fill')], ['fabOut', Tr('Kömürünü bitir'), () => this.factory('out')]]),
       { id: 'reflex', t: 'town', s: Tr('Refleks'), n: Tr('Refleks'), b: Tr('Oynat'), k: 'pick', L: () => [['startle', Tr('İrkilme')], ['duck', Tr('Eğilme')], ['push', Tr('Sendeleme')], ['leap', Tr('Sıçrama')], ['brace', Tr('Yüzünü kapatma')], ['hands', Tr('Eller yukarı')], ['hit:torso', Tr('Vurulma: karın')], ['hit:leg', Tr('Vurulma: bacak')], ['hit:arm', Tr('Vurulma: kol')], ['hit:head', Tr('Vurulma: baş')]], r: v => this.reflex(v, true) },
 
       { id: 'film', t: 'play', s: Tr('Sinematikler'), n: Tr('Sinematik'), b: Tr('İzle'), k: 'pick', c: 1, L: () => this.FILMS(), r: v => this.film(v) },

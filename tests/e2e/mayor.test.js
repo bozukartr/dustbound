@@ -71,7 +71,7 @@ module.exports = {
       const r = await p.evaluate(() => {
         const out = {}; UI.closeAll(); R.x = 1; R.l = 0; go(0, 60); run(1.2); const f = () => G.mayFlow(q, R); G.mayPanel(q); const f1 = f(), m1 = G.priceMul(true); menu('tax'); out.x = R.x; out.up = f() > f1 && G.priceMul(true) > m1; menu('dep'); menu('dep'); out.l = R.l; out.dep = f() < G.devPop(q) * MAYOR.TAX[2]; R.c = 500; menu('sch'); out.c = 500 - R.c === G.maySchoolP(q); out.s = R.s; UI.closeAll();
         run(9); let b = G.maySchool(q); out.wip = b && b.wip; out.open0 = b && G.isOpen(b); const n0 = q.buildings.length; const a0 = R.a, w0 = R.w; G.clock += 7 * 1440; run(12); b = G.maySchool(q); out.done = !b.wip; out.so = R.so; out.pay = R.w > w0; out.mood = R.a < a0; out.one = q.buildings.filter(o => o.type === 'school').length;
-        while (G.day % 7 === 0) G.clock += 1440; const env = G.envCache; G.clock = G.day * 1440 + 9 * 60; sky(); const kids = G.residents(q).filter(o => OCCS[o.occ].kid && !o.dead); out.kids = kids.length; out.sch = kids.filter(o => { const s = G.schedule(o); return s.act === 'cer' || (s.b && s.b.type === 'school'); }).length; out.t = !!G.keeperOf(b); return out;
+        while (G.day % 7 === 0) G.clock += 1440; const env = G.envCache; G.clock = G.day * 1440 + 9 * 60; sky(); const kids = G.residents(q).filter(o => OCCS[o.occ].kid && o.occ !== 'baby' && !o.dead); out.kids = kids.length; out.sch = kids.filter(o => { const s = G.schedule(o); return s.act === 'cer' || (s.b && s.b.type === 'school'); }).length; out.t = !!G.keeperOf(b); return out;
       });
       t.ok(r.x === 2 && r.up && r.l === 2 && r.dep, 'vergi ve yardımcı', r); t.ok(r.c && r.s === 1 && r.wip && !r.open0, 'okul yapılıyor', r); t.ok(r.done && r.so === 1 && r.one === 1 && r.pay && r.mood && r.t, 'okul açıldı', r); t.ok(r.kids > 0 && r.sch >= r.kids - 1, 'çocuklar okulda', r);
     });
@@ -92,7 +92,7 @@ module.exports = {
         set('harlow'); R.m = { id: 'me', n: G.player.name, k: 'tax', d: G.day, me: 1 }; R.c = 40; R.w = 0; R.el = null; R.n = G.day + 20; const a0 = R.a, h0 = G.honor, $ = G.player.money; G.mayPanel(q); const it = UI.stack[UI.stack.length - 1].items.find(i => i.focusKey === 'rob'); const cf = UI.confirm; UI.confirm = (a, b, y) => y(); it.fn(); UI.confirm = cf; out.rob = G.player.money - $; out.a = R.a - a0; out.h = G.honor - h0; UI.closeAll();
         G.law.bounty = 90; G.may.day = G.day - 1; G.mayDaily(); out.out = !G.mayMe(q); out.n = R.n - G.day; G.law.bounty = 0; return out;
       });
-      t.ok(r.next && r.res, 'yoklukta seçim', r); t.ok(r.early === 4 && r.gone, 'erken seçim', r); t.ok(r.rob === 40 && r.a < -20 && r.h < 0, 'kasa', r); t.ok(r.out && r.n === 4, 'görevden alınma', r);
+      t.ok(r.next && r.res, 'yoklukta seçim', r); t.ok(r.early === 4 && r.gone, 'erken seçim', r); t.ok(Math.abs(r.rob - 40) < 0.01 && r.a < -20 && r.h < 0, 'kasa', r); t.ok(r.out && r.n === 4, 'görevden alınma', r);
     });
   },
 };

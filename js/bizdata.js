@@ -96,6 +96,17 @@ const PRODS = {
     { id: 'b_arms', k: 'bulk', out: 'arms', r: { iron: 0.9, coal: 0.6, wood: 0.4 }, t: 160, w: 0 },
     { id: 'b_guns', k: 'bulk', out: 'guns', r: { iron: 2.6, wood: 1.2, coal: 2 }, t: 620, w: 0 },
   ],
+  // büyük fabrika (js/factory.js): asıl işi toptan sandık; makineler aynı malla daha çok iş çıkarır. Tezgâhında az satar
+  armsworks: [
+    { id: 'ammo', am: 'pistol', w: 3, r: { arms: 0.014 }, k: 'shelf', t: 0.2, par: 20 },
+    { id: 'rcart', am: 'rifle', w: 1.4, r: { arms: 0.025 }, k: 'shelf', t: 0.2, par: 10 },
+    { id: 'revolver', wp: 'cattleman', w: 0.3, r: { guns: 0.36 }, k: 'shelf', t: 1, par: 4 },
+    { id: 'repeater', wp: 'repeater', w: 0.16, r: { guns: 0.48 }, k: 'shelf', t: 1, par: 3 },
+    { id: 'shotgun', wp: 'shotgun', w: 0.14, r: { guns: 0.54 }, k: 'shelf', t: 1, par: 3 },
+    { id: 'rifle', wp: 'rifle', w: 0.08, r: { guns: 0.78 }, k: 'shelf', t: 1, par: 2 },
+    { id: 'b_guns', k: 'bulk', out: 'guns', r: { iron: 1.9, wood: 0.9, coal: 1.5 }, t: 100, w: 0 },
+    { id: 'b_arms', k: 'bulk', out: 'arms', r: { iron: 0.6, wood: 0.3, coal: 0.4 }, t: 40, w: 0 },
+  ],
   saloon: [
     { id: 'beer', it: 'beer', w: 14, r: { drink: 0.008 }, k: 'svc', t: 0.8 },
     { id: 'shot', n: 'Bir Kadeh Viski', ic: 'whiskey', p: 0.2, w: 8, r: { drink: 0.012 }, k: 'svc', t: 0.8, eq: 'bottles' },
@@ -189,6 +200,8 @@ const BIZ_T = {
   gas:      { cust: 27, items: 1.25, cv: 'day', cap: 14, hrs: [6, 21], maker: 'Tamirci' },
   general:  { cust: 48, items: 1.7, cv: 'day', cap: 14, hrs: [7, 20], maker: 'Reyon Görevlisi' },
   gunsmith: { cust: 17, items: 1.2, cv: 'day', cap: 12, hrs: [8, 19], maker: 'Silah Ustası' },
+  // deep: toptan pazarının derinliği ($, js/bizcore.js bulkPrice; malı trenle bütün bölgeye gider); crew, cw: vardiyadaki işçiler ve gündelikleri
+  armsworks:{ cust: 9, items: 1.1, cv: 'day', cap: 90, hrs: [7, 18], maker: 'Ustabaşı', bulk: 70, deep: 420, crew: 14, cw: 0.3 },
   lumber:   { cust: 13, items: 1.4, cv: 'morning', cap: 24, hrs: [6, 18], maker: 'Hızarcı', bulk: 40 },
   saloon:   { cust: 62, items: 2, cv: 'eve', cap: 12, hrs: [10, 24], maker: 'Aşçı' },
   hotel:    { cust: 31, items: 1.6, cv: 'eve', cap: 16, hrs: [0, 24], maker: 'Aşçı' },

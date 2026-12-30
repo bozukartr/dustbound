@@ -679,7 +679,7 @@
   }
   // NPC'nin elindeki meşale ya da molotof (e.prop3, js/firetools.js)
   function propHand(K, B, e, ang, scale) {
-    const q = e.prop3, tq = q.id === 'torch', bones = K.bones(); K.next(); bones.set(carryFrame(M4.xform(B.subarray(112,128),HAND_R), ang, { yaw: tq ? -.25 : 0, pitch: tq ? -.55 : -.46, roll: 0 }, scale), 0);
+    const q = e.prop3, tq = q.id === 'torch', bones = K.bones(); K.next(); bones.set(carryFrame(M4.xform(B.subarray(112,128),HAND_R), ang, { yaw: q.yaw !== undefined ? q.yaw : tq ? -.25 : 0, pitch: q.pit !== undefined ? q.pit : tq ? -.55 : -.46, roll: 0 }, scale), 0);
     K.out.push({ mesh: meshFor('gear|' + q.id + (q.lit ? '|lit' : ''), () => D3.buildEquipment(q.id, !!q.lit)), bones }); if (q.lit) Blaze.torch(e, M4.xform(bones, tq ? [0,8.4,0] : [.5,3.6,0]), tq ? 1 : .46, K.sc);
   }
   // yanan fitil: kıvılcım, ince duman, titreyen parıltı (p: yerel konum)
@@ -1956,6 +1956,8 @@
         out.push({ mesh, bones: B });
       }
     }
+    // silah fabrikasının dönen makineleri: oyuncu içerideyken (js/factory3d.js)
+    if (g.insideB && g.insideB.type === 'armsworks' && !g.insideB.burnt) { const N = g.fabNow(); if (N) Fab3D.moving((mesh, M) => { const B = bones(); B.set(M, 0); next(); out.push({ mesh, bones: B }); }, meshFor, N, t, sc.OX, sc.OZ, S.fabS || (S.fabS = {})); }
     // kapı kanatları: yapı açıkken içe açık, kapalıyken (kapanış saati, kilitli ev, tahta perde, içine girilmeyen yapı)
     // kasada; durum değişince yaklaşık yarım saniyede döner (oyunun kapı kuralı G.doorOpen; 2D'de kapı hep kapalı çizilir)
     const nowL = performance.now(), dtL = Math.min(0.25, Math.max(0, (nowL - (S.leafT || nowL)) / 1000));
@@ -2638,6 +2640,12 @@
     };
     const fireSmoke = FX.fireSmoke;
     FX.fireSmoke = function (...a) { S.fctx = { dy: 5, h: 7 }; try { return fireSmoke.apply(this, a); } finally { S.fctx = null; } };
+    // fabrikanın bacası: makineler dönerken koyu ve yüksek duman, kazan sönerken incelir (js/factory.js)
+    const fabSmoke = (fx, b, ch, dt, K) => {
+      if (b.shut || (ch[0] - K.cx) ** 2 + (ch[1] - K.cy) ** 2 > 900 * 900) return; const N = G.fabNow(); if (!N || !(N.on || N.why === 'lunch')) return;
+      if (Math.random() > (G.settings.smoke ? 6.5 : 3.2) * (N.on ? 1 : 0.35) * dt) return; S.fctx = { dy: 0, h: ch[2] };
+      try { const d = N.on ? '104,98,94' : '176,172,168'; fx.puff(ch[0] + rnd(-1.5, 1.5), ch[1], rnd(-2, 3), rnd(-13, -9), rnd(2.4, 3.2), rnd(3.4, 4.8), rnd(4.6, 6.4), 0.42, d); } finally { S.fctx = null; }
+    };
     // 3B'de bacalar: ocaklı binaların gerçek bacasının tepesinden (oyunun sabah, akşam ve soğuk kuralıyla)
     const chimneys = FX.chimneys;
     FX.chimneys = function (dt, ...a) {
@@ -2646,6 +2654,7 @@
       const rate = G.settings.smoke ? 2.6 : 1.3, K = S.cam;
       for (const part of S.scene.bparts.values()) {
         const ch = part.chimney, b = part.b;
+        if (ch && b.type === 'armsworks') { fabSmoke(this, b, ch, dt, K); continue; }
         if (!ch || b.def.ruin || b === IB || b.shut) continue;
         if ((ch[0] - K.cx) ** 2 + (ch[1] - K.cy) ** 2 > 640 * 640) continue;
         const k = hash2(b.x, b.y, 11);

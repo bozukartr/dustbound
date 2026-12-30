@@ -25,7 +25,7 @@ const DailySystems = {
   wlCdSet(k) { const N = this.ncr, c = WL_LONG.includes(k) ? (N.cd || (N.cd = {})) : (this._wlC || (this._wlC = {})); c[k] = Math.round(this.clock + (WL.CD[k] || 60) * rnd(0.8, 1.3)); },
   wlFree(e) {
     return e.kind === 'npc' && !!e.res && !e.res.temp && !e.dead && !e.remove && !e.hide && !e.bound && !e.hostile && !e.nc && !e.jail && !e.wl && !e.cer && !e.race && !e.job && !e.quest && !e.tale && !e.event && !e.staffOf && !e.seatB && !e.talk && !e.mourning && !e.feud && !e.fire && !e.favAsk && !e.witness && !e.guard && !e.bizS && e.shopFor === undefined && !e.browseB && !e.walkStyle && !e.mounted
-      && (e.state === 'idle' || e.state === 'walk' || e.state === 'sit') && !(e.plan && ['cer', 'fire', 'lamps', 'church', 'school', 'in'].includes(e.plan.act)) && !this.world.indoorPx(e.x, e.y);
+      && (e.state === 'idle' || e.state === 'walk' || e.state === 'sit') && !(e.plan && ['cer', 'fire', 'lamps', 'church', 'school', 'in'].includes(e.plan.act)) && !this.world.indoorPx(e.x, e.y) && !this.fabBusy(e.res);   // fabrika işçisi mesaisinde boşta değildir (js/factory.js)
   },
   /* saniyede bir (js/ceremony.js lifeTick): sırası gelen bir kişi çevresine bakar */
   wlTick() {

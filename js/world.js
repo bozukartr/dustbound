@@ -109,18 +109,21 @@ const O = {
   // yanmış petrol tesisi (js/sabotage.js): çökmüş kule, patlamış depo, rafineri enkazı (3×3)
   WELLWRECK: 165, TANKWRECK: 166, REFWRECK: 167,
   GASPUMP: 168,   // benzin pompası (js/fuel.js)
+  // büyük fabrika (js/factory.js; çizimi js/factory3d.js): buhar kazanı, buhar makinesi, şahmerdan, kayışlı torna, montaj tezgâhı,
+  // deneme atışının kum sandığı, kömürlük, demir rafı
+  FBOILER: 169, FENGINE: 170, FHAMMER: 171, FLATHE: 172, FBENCH: 173, FTRAP: 174, FCOAL: 175, FIRON: 176,
   LOTSIGN: 69,
   // zengin şehir: park ve meydan süsleri
   FOUNTAIN: 94, HEDGE: 95, FLOWERBED: 96, STATUE: 97,
 };
-const isFurnO = o => (o >= 70 && o <= 93) || (o >= 98 && o <= 159) || (o >= 17 && o <= 19);
+const isFurnO = o => (o >= 70 && o <= 93) || (o >= 98 && o <= 159) || (o >= 17 && o <= 19) || (o >= 169 && o <= 176);
 const SOLID_O = new Uint8Array(192);
 [O.PINE, O.OAK, O.DEAD, O.CACTUS, O.SAGUARO, O.BOULDER, O.CYPRESS, O.BIRCH, O.SNOWPINE, O.APPLE, O.FENCEH, O.FENCEV, O.CRATE, O.BARREL, O.LAMP, O.WELL, O.TROUGH, O.TENT, O.HAY,
   O.HEADSTONE, O.FIELDNOTE, O.SIGN, O.WINDMILL, O.POLE, O.RUINWALL, O.WAGON, O.HITCH, O.BIGBONES, O.SEQUOIA, O.GALLOWS, O.BOARD, O.PUMP, O.SHIP, O.LOTSIGN, O.ELAMP, O.UPOLE,
   O.DERRICK, O.OILTANK, O.REFINERY, O.RUBBLE, O.LADDER,
   O.COUNTER, O.BAR, O.TABLE, O.PIANO, O.CARDTABLE, O.BED, O.STOVE, O.DESK, O.CELL, O.CELLDOOR, O.PEW, O.ALTAR, O.SAFE, O.TUB, O.BCHAIR, O.RACK, O.WORKBENCH, O.STALL, O.TICKET,
   O.SHELF, O.PLANT, O.HOMECHEST, O.IBLOCK, O.MANNEQUIN, O.FOUNTAIN, O.HEDGE, O.STATUE, O.SOFA].forEach(o => (SOLID_O[o] = 1));   // otel merdiveninde yürünür; oda kapısı kapalıyken duvar bandı olur (buildingSolid)
-for (const o of [O.PALIS, O.SWALL, O.WTOWER, O.FLAGPOLE, O.CANNON, O.WELLWRECK, O.TANKWRECK, O.REFWRECK, O.GASPUMP]) SOLID_O[o] = 1;
+for (const o of [O.PALIS, O.SWALL, O.WTOWER, O.FLAGPOLE, O.CANNON, O.WELLWRECK, O.TANKWRECK, O.REFWRECK, O.GASPUMP, O.FBOILER, O.FENGINE, O.FHAMMER, O.FLATHE, O.FBENCH, O.FTRAP, O.FCOAL, O.FIRON]) SOLID_O[o] = 1;
 /* boydan duvar olan nesneler: görüşü ve mermiyi keser, siper olur */
 const WALL_O = new Uint8Array(256); for (const o of [O.RUINWALL, O.PALIS, O.SWALL, O.WTOWER]) WALL_O[o] = 1;
 for (let o = O.ARMCHAIR; o <= O.GRAMO; o++) if (o !== O.STOOL) SOLID_O[o] = 1;   // bar taburesinin üstünden geçilir (sandalye gibi)
@@ -305,6 +308,8 @@ const INT_KEY = {
   'λ': O.SEWING, 'μ': O.MANGLE, 'ν': O.COPPER, 'ξ': O.STILL, 'ο': O.QUERN, 'π': O.BELLOWS, 'ρ': O.LATHE, 'σ': O.HOOKS, 'τ': O.SLOT, 'υ': O.GRAMO, 'φ': O.DARTBOARD,
   // harabe ve mahzen (RUIN_PLANS): moloz yığını, mahzen kapağı, mahzenden çıkan merdiven, iskelet
   '*': O.RUBBLE, '+': O.TRAPDOOR, '!': O.LADDER, '&': O.BONES,
+  // büyük fabrika
+  'Β': O.FBOILER, 'Γ': O.FENGINE, 'Δ': O.FHAMMER, 'Λ': O.FLATHE, 'Π': O.FBENCH, 'Ω': O.FTRAP, 'Κ': O.FCOAL, 'Ι': O.FIRON,
 };
 const INT_PLANS = {
   general: {
@@ -336,6 +341,19 @@ const INT_PLANS = {
   guardhut: { std: [{ m: ['r..S', 'T...', 'b...'] }] },
   cellblock: { std: [{ m: ['B.XB.XB.XB.XB.XB..', '|.X|.X|.X|.X|.X|..', 'X?XX?XX?XX?XX?XX?X', '..................', '..................', '..T...T....T...T..', '..................', 'b.n...........S..b'] }] },
   warden: { std: [{ m: ['d.@.i.$', '.D=....', '.c.....', '......h', 'g.....a'], rug: [[1.2, 2.9, 3.4, 1.7, 'g', '#3a3a30']] }] },
+  // silah fabrikası (js/factory.js): arka duvarda kazan ile makine, ocaklar ve şahmerdanlar; ortada tornalar, önde montaj;
+  // sol önde müdürün masası, sağ önde bitmiş sandıkların paletleri (|: üstü js/factory.js'te dolup boşalır)
+  armsworks: { std: [{ m: [
+    'Β===.Γ====...f.Δ.f.Δ...Ω',
+    '====.=====....v...v.....',
+    '........................',
+    'Λ=|Λ=|Λ=|....|Λ=|Λ=|....',
+    '........................',
+    '........................',
+    'Π=.Π=.Π=......Π=.Π=.....',
+    '$.......................',
+    '.D=.r.β........Π=..||.||',
+    'g......ΚΚ.ΙΙ............'], at: [2.5, 8] }] },
   doctor: {
     std: [{ m: ['i@s.jk', 'CCC..B', '.....|', 'cc....', 'g....i'], rug: [[1.2, 3.2, 2.6, 1.5, 'p', '#3a5a6a']] }],
     rich: [{ m: ['i@i.kk', 'CCC..B', 'j....|', 'aa....', 'G.Q..i'], rug: [[1, 3.15, 3.4, 1.9, 'o', '#2a4a5a']] }],

@@ -20,7 +20,7 @@ module.exports = {
       const r = await p.evaluate(() => {
         const W = G.world, o = { two: 0, up: 0, none: [], st: [], bad: [], turned: 0 };
         for (const b of W.buildings) {
-          if (!b.enter) continue; const L = BLook.of(b), st = L ? L.st : 1; if (UpFloor.storeys(b) !== st) o.st.push(b.type); if (st < 2) continue; o.two++; if (!upPlan(b)) { o.none.push(b.type + ' ' + b.town); continue; } o.up++; if (!b._up) continue; if (b.facing) o.turned++;
+          if (!b.enter) continue; const L = BLook.of(b), st = L ? L.st : 1; if (UpFloor.storeys(b) !== st) o.st.push(b.type); if (st < 2 || b.type === 'armsworks') continue; o.two++;   /* fabrika tek, yüksek tavanlı bir salon */ if (!upPlan(b)) { o.none.push(b.type + ' ' + b.town); continue; } o.up++; if (!b._up) continue; if (b.facing) o.turned++;
           const left = b._up.stairs[0] === 1, w = b.w * 16, d = (b.w >> 1) * 16 + 8, f = __flood(b, d, b.type === 'house' ? b.h * 16 - 24 : b.h * 16 - 8), S = [];
           if (!__has(f, left ? 24 : w - 24, 72)) o.bad.push([b.type, b.town, 'merdivene yol yok']); if (b.staff && !__has(f, ...Facade.inv(b, b.staff.x, b.staff.y), 10)) o.bad.push([b.type, b.town, 'tezgâha yol yok']);
           W.setFloor(b, 1); const g = __flood(b, left ? 11 : w - 11, 72); b._up.rooms.forEach((R, i) => { if (!__has(g, (R.area[0] + R.area[2] + 1) * 8, R.side === 2 ? 40 : 100, 14)) o.bad.push([b.type, b.town, 'oda ' + i]);

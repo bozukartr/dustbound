@@ -1117,6 +1117,7 @@ const GameSystems = {
     if (b.type === 'mansion') { const r = this.mansionFurn(b, o); if (r !== undefined) return r; }
     if (b.type === 'club') { const r = this.clubFurn(b, o); if (r !== undefined) return r; }
     if (b.cmp) { const r = this.cmpFurn(b, o, i); if (r !== undefined) return r; }
+    if (b.type === 'armsworks') { const r = this.fabFurn(b, o); if (r !== undefined) return r; }
     if (o === O.DARTBOARD) return { label: Tr('Dart Tahtası'), acts: svc('darts') };
     if (o >= O.TILL) return this.bizFurnActs(b, o, i);   // işletme donanımı (js/bizfurn.js)
     switch (o) {
@@ -1992,7 +1993,7 @@ const GameSystems = {
     for (const t of W.towns) {
       const d = dist(t.cx, t.cy, P.x, P.y);
       if (d < 1100 && !t.spawned) this.spawnTown(t);
-      else if (d > 1500 && t.spawned) { t.spawned = false; t._res = null; for (const e of ents) if (e.town === t.id && !mine(e)) e.remove = true; }
+      else if (d > 1500 && t.spawned) { t.spawned = false; t._res = null; for (const e of ents) if (e.town === t.id && !mine(e) && !e.post && !(this._fabB && e.work === this._fabB.id)) e.remove = true; }
     }
     // kasaba hayatı: sakinlerin günlük programı, dükkân çalışanları, yol trafiği
     for (const t of W.towns) if (t.spawned) { this.townTick(t); this.townStaff(t); if (t.net) this.cityTick(t); else this.townRiderTick(t); }
@@ -2128,7 +2129,7 @@ const GameSystems = {
     // romantik NPC
     const R = this.romances[t.id];
     if (R && !(this.family.spouse && this.family.spouse.id === R.id)) {
-      const bs = t.buildings.filter(b => b.type !== 'station' && !b.shut), b = bs.length ? pick(bs) : t.buildings[0];
+      const bs = t.buildings.filter(b => b.type !== 'station' && b.type !== 'armsworks' && !b.shut), b = bs.length ? pick(bs) : t.buildings[0];
       const at = this.frontAt(b, 6, 12), hm = this.frontAt(b, 0, 16);   // kapı kuzeye de bakabilir: evin içinde belirmesin
       const npc = new NPC(at[0], at[1], 'romance', { look: R.look, name: R.name, home: { x: hm[0], y: hm[1], r: 70 } });
       npc.town = t.id; npc.romId = R.id; this.addEnt(npc);
@@ -2139,7 +2140,7 @@ const GameSystems = {
       horse.ang = Math.PI / 2; horse.hitch = true; horse.town = t.id; this.addEnt(horse);
     }
     for (let i = 0; i < 3; i++) {
-      const b = pick(t.buildings);
+      const b = pick(t.buildings.filter(b => b.type !== 'armsworks'));
       const c = new Animal(b.door.x + rnd(-20, 20), b.door.y + 16, 'chicken');
       c.home = { x: b.door.x, y: b.door.y + 16, r: 40 }; c.town = t.id; c.keepTown = true; this.addEnt(c);
     }
@@ -2293,10 +2294,10 @@ const GameSystems = {
   },
 
   /* Dükkan çalışanları, saloon müşterileri, piyanist: saate göre gelir ve gider */
-  townStaff(t) {
+  townStaff(t, one) {   // one: yalnız bu yapı (kasabadan uzak fabrika, js/factory.js)
     const h = this.hour, day = this.day;
     const alive = e => e && !e.dead && !e.remove;
-    for (const b of t.buildings) {
+    for (const b of one ? [one] : t.buildings) {
       if (!b.enter) continue;
       // çalışan
       if (b.staff) {
@@ -2345,7 +2346,7 @@ const GameSystems = {
         } else if (!open && alive(b.staffNpc) && this.insideB !== b) {
           // kapanış: sahibi tezgâhtan kalkıp kapıdan çıkar, evine gider (kapıyı arkasından kilitler); uzaktaysa görünmeden
           const s = b.staffNpc;
-          if (s.staffOf === b && s.res && dist2(t.cx, t.cy, this.player.x, this.player.y) < 1400 * 1400) this.leaveWork(s, b, s.res);
+          if (s.staffOf === b && s.res && (one || dist2(t.cx, t.cy, this.player.x, this.player.y) < 1400 * 1400)) this.leaveWork(s, b, s.res);
           else { s.remove = true; b.staffNpc = null; }
         }
       }
@@ -2944,7 +2945,7 @@ const GameSystems = {
   npcActions(e) {
     if (e.fire) return [{ n: Tr('Üstünü Söndür'), hold: 0.9, live: true, check: () => !!e.fire, fn: () => this.blzHelp(e) }];   // üstü yanıyor (js/blaze.js)
     if (e.jail) return this.jailActs(e);   // tutuklu (js/jail.js)
-    if (e.post) return this.cmpActs(e);   // asker, gardiyan (js/compound.js)
+    if (e.post) { const a = this.cmpActs(e); if (a) return a; }   // asker, gardiyan, işçi (js/compound.js); yoldaki işçi kasabalı gibi konuşur
     if (e.nc) { const a = this.ncActs(e); if (a) return a; }   // suçüstü (js/npccrime.js)
     if (e.wl) { const a = this.wlActs(e); if (a) return a; }   // kendi işinde (js/npcdaily.js)
     const cer = this.cerActs(e); if (cer) return cer;   // düğünde, cenazede (js/ceremony.js)

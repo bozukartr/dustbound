@@ -142,13 +142,14 @@ const HaulSystems = {
       let poor = false;
       for (const q of h.list || []) {
         const it = at && at.find(x => x.g === q.g);
-        let n = Math.min(q.n, HAUL_CAP - h.cargo.length, own ? this.bizSpare(own, q.g) : it ? 99 : 0);
+        let n = Math.min(q.n, HAUL_CAP - h.cargo.length, own ? this.bizSpare(own, q.g) : it ? (it.lim === undefined ? 99 : it.lim) : 0);
         const p = own ? (z ? this.chainPrice(z, q.g) : 0) : it ? it.p : 0;
         while (n > 0 && p * n > this.haulFunds() + 0.001) { n--; poor = true; }
         if (n < 1) continue;
         this.haulPay(p * n, z);
         if (own) { own.g[q.g] -= n; own.cash += p * n; if (p) { own.cur.bulk = bizR2(own.cur.bulk + p * n); this.bizMoved(own, q.g, n, p * n); } }
         if (z) z.cur.oth += (p - this.goodTown(q.g, z.town)) * n;
+        if (it && it.lim !== undefined) this.fabTake(q.g, n);   // fabrikanın bitmiş sandığı (js/factory.js)
         for (let k = 0; k < n; k++) h.cargo.push(q.g);
       }
       if (!h.cargo.length) { h.state = 'idle'; h.waitT = poor ? 240 : 30; if (poor) UI.feed(Tr`🚚 ${h.name} mal alamadı: bankada ve kasalarda para yok.`, 'warn'); return; }

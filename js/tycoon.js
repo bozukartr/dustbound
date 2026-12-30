@@ -45,7 +45,7 @@ const TycoonSystems = {
     return null;
   },
   /* Bir işletmenin pazardaki ağırlığı: fiyatı × kasaba çarpanı */
-  secWeight(b) { return BIZ[b.type].p * this.bizTownMul(this.bizTown(b.town)); },
+  secWeight(b) { return (BIZ[b.type].sw || BIZ[b.type].p) * this.bizTownMul(this.bizTown(b.town)); },
   /* Bütün sektörlerin durumu: { k: { tot, mine, n, own, share, lv } }. Sahiplik ya da binalar değişmedikçe önbellekli. */
   sectors() {
     const W = this.world;
@@ -108,7 +108,7 @@ const TycoonSystems = {
     let best = null, bv = -1;
     for (const z of this.biz) {
       if (z.site || this.secOf(z.type) !== k) continue;
-      const v = BIZ[z.type].p * this.bizTownMul(this.bizTown(z.town));
+      const v = (BIZ[z.type].sw || BIZ[z.type].p) * this.bizTownMul(this.bizTown(z.town));
       if (v > bv) { bv = v; best = this.bizTown(z.town); }
     }
     return best || this.nearestTown(this.player.x, this.player.y);
