@@ -482,7 +482,7 @@ class Wagon extends Ent {
   }
   /* Oyuncunun ateşi: sürücü isabet alabilir, almazsa atları kamçılayıp kaçar */
   hurt(dmg, by, how) {
-    if (by !== 'player' || this.rider === G.player || !this.driver || this.hauler || this.coach) return;
+    if (by !== 'player' || this.rider === G.player || !this.driver || this.hauler || this.coach || (this.fabT && G.bizOf(G.fabB()))) return;
     if (this.kidnap) G.kidAlarm(this.kidnap);   // kaçıranların arabası (js/roadevents.js)
     // gövdeye ya da atlara gelen mermi sürücüye değmez: sürücü yalnızca atları kamçılar
     if (how !== 'body' && chance(this.kidnap ? 0.6 : 0.45)) { const n = this.throwDriver(); n.hurt(dmg, 'player', 'gun'); return; }
@@ -671,6 +671,7 @@ class Wagon extends Ent {
   }
   update(dt) {
     if (this.hauler) { G.haulSync(this, dt); return; }
+    if (this.fabT) { G.fabCart(this, dt); return; }   // fabrikanın mal ve sevkiyat arabası (js/factoryyard.js)
     if (this.coach) { this.spd = 0; this.mv = 0; this.trail(); return; }   // özel fayton ve durakta bekleyen posta arabası
     if (this.motor) this.motorFx(dt);
     if (this.rider) {
@@ -1051,7 +1052,7 @@ const TownLifeSystems = {
   },
   mem(r) { this.resMem = this.resMem || {}; return this.resMem[r.id] || (this.resMem[r.id] = { op: 0 }); },
   opOf(r) { const m = this.resMem && this.resMem[r.id], g = this.rumOp(r), v = (m && m.op) || 0; return g ? clamp(v + g, -100, 100) : v; },   // kayıt oluşturmadan okur
-  occName(r) { const R = r.t && this.may && this.may.t[r.t.id]; if (R && R.m && R.m.id === r.id) return Tr('Belediye Başkanı'); return r.record?.retired ? Tr('Emekli şerif') : r.occ === 'employee' ? Tr`${r.work.name} çalışanı` : r.occ === 'keeper' ? KEEPER_N[r.work.type] || OCCS.keeper.n : OCCS[r.occ].n; },
+  occName(r) { const R = r.t && this.may && this.may.t[r.t.id]; if (R && R.m && R.m.id === r.id) return Tr('Belediye Başkanı'); return r.record?.retired ? Tr('Emekli şerif') : r.occ === 'employee' ? Tr`${r.work.name} çalışanı` : r.occ === 'keeper' ? KEEPER_N[r.work.type] || OCCS.keeper.n : r.fr ? this.fabRoleN(r) : OCCS[r.occ].n; },
   keeperOf(b) {
     const t = this.world.towns.find(x => x.id === b.town);
     if (!t) return null;
@@ -1688,7 +1689,7 @@ const TownLifeSystems = {
     if (w.driver) {
       // sürücüyle araba giderken de selamlaşılır; durmuş arabanın sürücüsü zorla indirilebilir (seçeneklerde)
       acts.push({ n: Tr('Selamla'), mt: 1, fn: () => this.greetDriver(w) });
-      if (w.spd <= 30) acts.push({ n: Tr('Sürücüyü İndir'), hold: 0.5, fn: () => this.hijackWagon(w) });
+      if (w.spd <= 30 && !(w.fabT && this.bizOf(this.fabB()))) acts.push({ n: Tr('Sürücüyü İndir'), hold: 0.5, fn: () => this.hijackWagon(w) });
     } else {
       if (w.ridable) acts.push({ n: Tr('Arabayı Sür'), fn: () => this.driveWagon(w) });
       if (w.cargo) acts.push({ n: w.stage ? Tr('Posta Çantasını Ara') : Tr('Yükü Ara'), hold: 1.2, fn: () => this.lootWagon(w) });

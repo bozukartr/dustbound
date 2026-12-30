@@ -127,7 +127,7 @@ const Traffic = {
     return Math.cos(angDiff(oa, a)) < -0.35 ? 2 : 0;
   },
   /* kendi aklıyla yol verebilen araba (park etmiş, sürücüsüz, oyuncunun ya da nakliyecinin arabası veremez) */
-  yields(w) { return w.kind === 'wagon' && !!w.driver && !w.rider && !w.driverEnt && !(w.parkT > 0) && !w.hauler && !w.coach; },
+  yields(w) { return w.kind === 'wagon' && !!w.driver && !w.rider && !w.driverEnt && !(w.parkT > 0) && !w.hauler && !w.coach && !w.fabT; },
   /* Boş şerit: yol çizgisine göre yan uzaklık (sağ +); hiç yoksa null. base: kendi şeridi, hw: yarı eni, reach: ne kadar
      ileriye bakar */
   laneFind(e, base, hw, reach) {

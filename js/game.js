@@ -1938,6 +1938,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(MayorSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(JailSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CrimeSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CompoundSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(FactoryYard));   // fabrikanın ofisi, kantini, ambarı ve arabaları (js/factoryyard.js)
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(FactorySystems));   // büyük silah fabrikası (js/factory.js)
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(PrisonSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(WillSystems));

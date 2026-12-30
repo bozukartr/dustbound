@@ -201,7 +201,7 @@ const BIZ_T = {
   general:  { cust: 48, items: 1.7, cv: 'day', cap: 14, hrs: [7, 20], maker: 'Reyon Görevlisi' },
   gunsmith: { cust: 17, items: 1.2, cv: 'day', cap: 12, hrs: [8, 19], maker: 'Silah Ustası' },
   // deep: toptan pazarının derinliği ($, js/bizcore.js bulkPrice; malı trenle bütün bölgeye gider); crew, cw: vardiyadaki işçiler ve gündelikleri
-  armsworks:{ cust: 9, items: 1.1, cv: 'day', cap: 90, hrs: [7, 18], maker: 'Ustabaşı', bulk: 70, deep: 420, crew: 14, cw: 0.3 },
+  armsworks:{ cust: 9, items: 1.1, cv: 'day', cap: 90, hrs: [7, 18], maker: 'Ustabaşı', bulk: 70, deep: 420, crew: 19, cw: 0.23 },
   lumber:   { cust: 13, items: 1.4, cv: 'morning', cap: 24, hrs: [6, 18], maker: 'Hızarcı', bulk: 40 },
   saloon:   { cust: 62, items: 2, cv: 'eve', cap: 12, hrs: [10, 24], maker: 'Aşçı' },
   hotel:    { cust: 31, items: 1.6, cv: 'eve', cap: 16, hrs: [0, 24], maker: 'Aşçı' },

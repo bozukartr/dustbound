@@ -1117,7 +1117,7 @@ const GameSystems = {
     if (b.type === 'mansion') { const r = this.mansionFurn(b, o); if (r !== undefined) return r; }
     if (b.type === 'club') { const r = this.clubFurn(b, o); if (r !== undefined) return r; }
     if (b.cmp) { const r = this.cmpFurn(b, o, i); if (r !== undefined) return r; }
-    if (b.type === 'armsworks') { const r = this.fabFurn(b, o); if (r !== undefined) return r; }
+    if (b.type === 'armsworks' || b.fab) { const r = this.fabFurn(b, o); if (r !== undefined) return r; }
     if (o === O.DARTBOARD) return { label: Tr('Dart Tahtası'), acts: svc('darts') };
     if (o >= O.TILL) return this.bizFurnActs(b, o, i);   // işletme donanımı (js/bizfurn.js)
     switch (o) {
@@ -1322,6 +1322,7 @@ const GameSystems = {
     if (b.shut) return false;
     if (b.type === 'property') return this.props.includes(b.prop);
     if (b.forced === this.day || b.picked === this.day) return true;
+    if (b.fab) return this.fabDoorOpen(b);   // fabrikanın ofisi, kantini, ambarı (js/factoryyard.js)
     if (b.cmp) return this.cmpDoorOpen(b);   // kale, hapishane (js/compound.js)
     if (b.home !== undefined) { const h = this.homeOf(b); return !!h && !h.sealed; }   // kendi yapın: mühürlenmediyse hep açık   // kırılan ya da maymuncukla açılan kapı o gün açık kalır
     if (b.type === 'mansion') return !!this.estate;   // malikane yalnızca sahibine

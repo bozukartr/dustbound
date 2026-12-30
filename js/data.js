@@ -1098,6 +1098,10 @@ const BUILDINGS = {
   gas:      { n: 'Benzin İstasyonu', w: 8, h: 6, wall: '#e2d8c0', roof: '#7a2a22', sign: '#f0dca8', svc: ['shop'], shop: 'gas' },   // js/fuel.js
   // büyük fabrika: kasabanın dışında, çitli bahçesinde (js/factory.js); arsaya kurulmaz
   armsworks:{ n: 'Silah Fabrikası', w: 26, h: 13, wall: '#8a4a38', roof: '#3c4044', sign: '#c8b080', svc: ['shop', 'work'], shop: 'armsworks', work: 'factory', brick: 1, tall: 1 },
+  // fabrikanın ek yapıları (js/factoryyard.js)
+  fabhq:   { n: 'Yönetim Ofisi', w: 10, h: 7, wall: '#8a4a38', roof: '#3c4044', sign: '#c8b080', svc: [], brick: 1 },
+  fabmess: { n: 'Kantin', w: 15, h: 9, wall: '#93583f', roof: '#4a3a30', sign: '#c8b080', svc: ['meal'], brick: 1 },
+  fabstore:{ n: 'Mal Kabul ve Sevkiyat', w: 14, h: 8, wall: '#7e4536', roof: '#3c4044', sign: '#c8b080', svc: [], brick: 1 },
   county:   { n: 'İlçe Binası', w: 10, h: 8, wall: '#b8a888', roof: '#3a3a44', sign: '#e8e0c0', svc: ['property'], brick: 1, tall: 1 },
   post:     { n: 'Posta ve Telgraf', w: 8, h: 6, wall: '#8a9aa0', roof: '#3a4450', sign: '#e0e0e0', svc: ['mail', 'stage', 'news', 'rumor'] },
   warehouse:{ n: 'Toptancı Ambarı', w: 12, h: 8, wall: '#7a6a58', roof: '#40382e', sign: '#c8b080', svc: ['shop'], shop: 'warehouse' },

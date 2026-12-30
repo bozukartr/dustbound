@@ -160,14 +160,14 @@ const BizSystems = {
     const own = this.bizOf(b);
     if (own) { n = Math.min(n, Math.floor((own.g[g] || 0) + 0.001)); if (n < 1) return; own.g[g] -= n; own._pk = 0; }
     else { if (b.type === 'armsworks') n = Math.min(n, this.fabStock(g)); if (n < 1 || !this.spend(p * n)) return; if (b.type === 'armsworks') this.fabTake(g, n); }
-    const P = this.player, w = this.myWagonNear(b.door.x, b.door.y, 120), h = this.nearHorse(160);
+    const P = this.player, D = this.goodsDoor(b), w = this.myWagonNear(D.x, D.y, 120), h = this.nearHorse(160);
     let toW = 0, toH = 0, toP = 0, toG = 0;
     for (let k = 0; k < n; k++) {
       if (w && this.wagonUsed(w) < this.wagonCap(w)) { w.crates.push(g); toW++; continue; }
       if (h && this.loadWeight(h.load) + 2 <= this.horseCap()) { h.load.push(new Crate(0, 0, g)); toH++; continue; }
       if (!P.carry && !P.riding) { P.carry = new Crate(0, 0, g); toP++; continue; }
       const a = rnd(0, TAU);
-      this.addEnt(new Crate(b.door.x + Math.cos(a) * rnd(8, 18), b.door.y + 8 + Math.abs(Math.sin(a)) * 12, g));
+      this.addEnt(new Crate(D.x + Math.cos(a) * rnd(8, 18), D.y + 8 + Math.abs(Math.sin(a)) * 12, g));
       toG++;
     }
     const parts = [];
@@ -186,7 +186,7 @@ const BizSystems = {
     if (!z || z.site || z.fin) return [];
     const out = this.cratesNear(b).filter(it => this.bizTakes(z, it.g)), P = this.player;
     if (!this.bizTakes(z, 'meat')) return out;
-    const dead = (e) => e && e.kind === 'animal' && e.dead, h = this.nearHorse(200), w = this.myWagonNear(b.door.x, b.door.y, 140);
+    const dead = (e) => e && e.kind === 'animal' && e.dead, h = this.nearHorse(200), D = this.goodsDoor(b), w = this.myWagonNear(D.x, D.y, 140);
     if (dead(P.carry)) out.push({ g: 'meat', from: 'p', meat: P.carry });
     if (h) for (const e of h.load) if (dead(e)) out.push({ g: 'meat', from: 'h', h, e, meat: e });
     if (w) for (const e of w.load) if (dead(e)) out.push({ g: 'meat', from: 'h', h: w, e, meat: e });

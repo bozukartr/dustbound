@@ -131,12 +131,24 @@ const Fab3D = (() => {
   }
   /* tavandaki milin direkleri (içeride duran parça; js/scene3d.js interior sonrası) */
   function posts(m, X0, Z0) { S(m, MAT.SOLID, F.HOLE); const z = Z0 + 4.5 * 16; for (const lx of [3.5, 6.5, 9.5, 14.5, 17.5, 20.5]) { const x = X0 + lx * 16; m.cyl(x, 0, z, 1.5, 0.8, IRON, { seg: 10 }); m.cyl(x, 0, z, 0.85, LSH.y - 2, C('#2f4a3c'), { seg: 9 }); m.box(x, LSH.y - 1.2, z, 1.5, 1.4, 2, C('#2f4a3c')); } S(m); }
-  return { shell, furn, moving, posts, pulley };
+  /* ambarın rampası: tahta sundurma, direkler, araba tamponları, kapının üstünde vinç kolu, el arabası ve kantar (js/scene3d.js) */
+  function dock(m, b, q) {
+    const { X0, X1, Z1, dx } = q, Wd = X1 - X0, zE = Z1 + 31, zS = Z1 + 13, y0 = 40, y1 = 36;
+    S(m, MAT.PLANKH); m.box((X0 + X1) / 2, 1.1, zE + 0.5, Wd / 2, 1.1, 1, shade(WOOD, -0.25)); S(m);
+    for (let k = 0; k <= 7; k++) { const x = X0 + 3 + (Wd - 6) * k / 7; if (Math.abs(x - dx) < 9) continue; m.cyl(x, 0, zE + 1.4, 1.5, 4.6, shade(WOOD, -0.35), { seg: 9 }); m.cyl(x, 3, zE + 1.4, 1.7, 0.7, IRON, { seg: 9 }); }
+    S(m, MAT.SOLID, F.HIDECUT, SIDE.s); for (const k of [0, 0.32, 0.68, 1]) { const x = X0 + 2 + (Wd - 4) * k; m.tube([x, y1 - 12, Z1 + 0.6], [x, y1 - 0.8, zS - 1], 0.7, 0.7, shade(WOOD, -0.3), { seg: 6 }); m.box(x, y1 - 5, Z1 + 0.6, 0.8, 8, 0.6, shade(WOOD, -0.3)); }
+    m.box((X0 + X1) / 2, y1 - 0.6, zS - 1, Wd / 2, 0.8, 0.8, shade(WOOD, -0.25)); S(m, MAT.SHINGLE, F.HIDECUT | F.HOLE | F.TWOSIDED, SIDE.s); m.quad([X0 - 1, y1, zS + 1], [X1 + 1, y1, zS + 1], [X1 + 1, y0, Z1], [X0 - 1, y0, Z1], C('#4a4540')); S(m, MAT.SOLID, F.HIDECUT, SIDE.s); m.box((X0 + X1) / 2, y1 - 0.3, zS + 1, Wd / 2 + 1, 0.6, 0.35, C('#2e2a27'));
+    // kantar: demir tabla, direk, terazi kolu
+    const kx = dx + 40, kz = Z1 + 12; S(m); m.box(kx, 1, kz, 6, 1, 5, IRON); m.box(kx, 2.1, kz, 5.4, 0.2, 4.4, STEEL); m.box(kx + 5, 8.6, kz - 4, 0.6, 7.6, 0.6, C('#2f4a3c')); m.box(kx + 1.4, 16.4, kz - 4, 5.4, 0.4, 0.4, BRASS); m.cyl(kx - 1.4, 14.6, kz - 4, 0.9, 1.6, BRASS, { seg: 9 });
+    // iki tekerlekli el arabası, duvara dayalı
+    const hx = dx - 74; m.push(M4.mul(M4.translate(hx, 0, Z1 + 5), M4.rotX(-0.3))); for (const s of [-1, 1]) { m.box(s * 2.6, 9.5, 0, 0.5, 9, 0.5, WOOD); bar(m, s * 3.4 - 0.4, 1.8, 1, 'x', 1.8, 0.8, IRON, 12); } for (const y of [4, 9, 14]) m.box(0, y, 0, 2.6, 0.4, 0.4, WOOD); m.box(0, 1.2, 3, 3, 0.35, 2.4, IRON); m.pop(); S(m);
+  }
+  return { shell, furn, moving, posts, pulley, dock };
 })();
 
 /* ---------------- bahçedeki yığınlar ---------------- */
 class FabProp extends TownProp {
-  constructor(x, y, type, o) { super(x, y, type, o); this.low = type !== 'ftank'; }
+  constructor(x, y, type, o) { super(x, y, type, o); this.low = type !== 'ftank' && type !== 'fmeal'; }
   draw(ctx) { ctx.fillStyle = { fcoal: '#26272a', fwood: '#9a744a', firon: '#6a6e74', fcrate: '#8a6038', ftank: '#5a4632' }[this.type] || '#555'; ctx.fillRect(this.x - 14, this.y - 8, 28, 16); }
   build3(m, D3_) {
     const { C, MAT, F, shade, P3 } = D3_, S = (mat = MAT.SOLID, flags = 0) => m.set({ mat, flags, param: 0, wind: 0, bone: 0 }), n = this.n, wood = C('#6f4c2d'), R = D3_.RNG(97 + n * 7); S();
@@ -150,6 +162,8 @@ class FabProp extends TownProp {
     } else if (this.type === 'fcrate') {   // iki palet, on iki sandık
       for (const s of [-24, 24]) { S(MAT.PLANKH); m.box(s, 1.6, 0, 15, 0.5, 7.4, wood); S(); for (const x of [-12, 0, 12]) m.box(s + x, 0.6, 0, 1, 0.6, 7.2, shade(wood, -0.3)); }
       for (let k = 0; k < n; k++) { const p = k % 4, j = k >> 2; P3.crate(m, [-31, -17, 17, 31][p] + (R() - 0.5), 2.1 + j * 11.6, (R() - 0.5) * 1.6, 5.7, ['#9a6e40', '#8a6038', '#a57a48'][k % 3]); S(); m.box([-31, -17, 17, 31][p], 2.1 + j * 11.6 + 5.6, 6.6, 3, 1.6, 0.15, C('#2a2018')); }
+    } else if (this.type === 'fmeal') {   // kantin masası: iki kâse, ekmek, maşrapalar
+      if (n) for (const s of [-1, 1]) { m.cyl(s * 3.6, 11.5, 1, 1.5, 0.9, C('#8a8f94'), { seg: 11, r2: 1.9 }); m.cyl(s * 3.6, 12.2, 1, 1.6, 0.2, C('#7a4a26'), { seg: 11 }); m.cyl(s * 4.4, 11.5, -2.6, 0.8, 1.7, C('#a8adb2'), { seg: 9 }); m.ell(s * 1, 12, -2.4 + s * 0.6, 1.5, 0.8, 0.9, C('#b98246'), { nu: 9, nv: 6 }); }
     } else if (this.type === 'ftank') {   // su kulesi
       S(); for (const x of [-12, 12]) for (const z of [-12, 12]) m.tube([x * 1.15, 0, z * 1.15], [x * 0.8, 40, z * 0.8], 1.3, 1.1, wood, { seg: 7 }); for (const z of [-1, 1]) for (const y of [4, 21]) { m.tube([-13, y, z * 13 * (1 - y / 130)], [11, y + 16, z * 11 * (1 - y / 130)], 0.6, 0.6, shade(wood, -0.2), { seg: 5 }); m.tube([z * 13 * (1 - y / 130), y, -13], [z * 11 * (1 - y / 130), y + 16, 11], 0.6, 0.6, shade(wood, -0.2), { seg: 5 }); }
       S(MAT.PLANKH); m.box(0, 41, 0, 14, 1, 14, wood); S(MAT.PLANKV); m.cyl(0, 42, 0, 13, 22, C('#7a5636'), { seg: 22, r2: 12.4 }); S(); for (const y of [45, 52, 59]) m.cyl(0, y, 0, 13.3 - (y - 42) * 0.025, 0.9, C('#3b3e43'), { seg: 22 }); S(MAT.SHINGLE, F.TWOSIDED); m.cyl(0, 64, 0, 14.6, 8, C('#4a3c34'), { seg: 22, r2: 0.4 }); S(); m.tube([0, 41, 0], [0, 0, 0], 1.4, 1.4, C('#4a4e54'), { seg: 8 });
@@ -164,6 +178,12 @@ const FAB_POSE = (() => {
   const strike = (u, h) => (u < 0.32 ? 1 - E(u / 0.32) : u < h - 0.13 ? 0 : u < h ? ((u - h + 0.13) / 0.13) ** 2 : 1);
   const beat = (e, w) => { const k = FabBeat.of(w, e.post ? e.post.i : 0); return [FabBeat.at(k, G.t), k.hit]; }, lean = (p, z, y = 0, head = -0.2) => { p[2] = [0, y, z]; p[3] = [0, -y * 0.5, head]; };
   return {
+    /* tesisin görevlileri (js/factoryyard.js) */
+    write(p) { const t = G.t * 3.1, k = 0.5 + 0.5 * Math.sin(t), l = 0.5 + 0.5 * Math.sin(G.t * 0.35); lean(p, -0.2, 0.05 * Math.sin(G.t * 0.3), -0.32); mix(p, 1, [7.4, 12.8, 1.4 - l * 2], [7.9, 13, 2.1 - l * 2], k, 'yaz' + Math.round(l * 6)); mix(p, -1, [7.2, 12.6, -2.6], null, 0, 'kagit'); },
+    note(p) { const k = 0.5 + 0.5 * Math.sin(G.t * 2.6); lean(p, -0.05, 0.12 * Math.sin(G.t * 0.4), -0.3); mix(p, 1, [5.6, 17, 0.6], [6, 16.4, 1.3], k, 'not1'); mix(p, -1, [5.8, 15.4, -1], null, 0, 'not2'); },
+    stir(p) { const a = G.t * 2.2; lean(p, -0.16, 0.06 * Math.sin(a), -0.34); mix(p, 1, [7.4, 16.4, 0.4], [8.6, 16.2, 2.2], 0.5 + 0.5 * Math.sin(a), 'kar1'); mix(p, -1, [6.8, 13.4, -3.4], null, 0, 'kar2'); },
+    serve(p) { const u = (G.t * 0.42) % 1, k = u < 0.5 ? E(u * 2) : E(2 - u * 2); lean(p, -0.14 - 0.08 * k, 0.25 * (1 - k), -0.2); mix(p, 1, [5, 14.6, 4.6], [8.6, 14, 1], k, 'ser1'); mix(p, -1, [7, 13, -2.6], [8, 13.6, -1.4], k, 'ser2'); },
+    eat(p) { const u = (G.t * 0.5 + (this.post ? this.post.i * 0.31 : 0)) % 1, k = u < 0.45 ? E(u / 0.45) : u < 0.6 ? 1 : E((1 - u) / 0.4); p[2] = [0, 0, -0.2 + 0.05 * k]; p[3] = [0, 0, -0.18]; mix(p, 1, [6.6, 13.4, 1.8], [3.6, 19.4, 0.6], k, 'ye1'); mix(p, -1, [6.6, 13.2, -2.4], null, 0, 'ye2'); },
     tool: { smith: 'hammer', stoke: 'shovel', engine: 'oilcan', pack: 'hammer' },
     smith(p) { const [u, h] = beat(this, 'smith'), s = strike(u, h); lean(p, -0.1 - 0.15 * s, 0.08 - 0.12 * s, -0.24); mix(p, 1, [3.2, 23.5, 5.2], [8.4, 12.4, 1.6], s, 'dov'); mix(p, -1, [7.4, 11.6, -2.6], null, 0, 'masa'); if (this.prop3) this.prop3.pit = lerp(1.7, -0.12, s); },
     pack(p) { const [u, h] = beat(this, 'pack'), s = strike(u, h); lean(p, -0.2, 0, -0.3); mix(p, 1, [7, 16.5, 2.8], [8, 13.6, 1.6], s, 'civi'); mix(p, -1, [7.6, 12.6, -2.2], null, 0, 'tut'); if (this.prop3) this.prop3.pit = lerp(0.95, -0.1, s); },

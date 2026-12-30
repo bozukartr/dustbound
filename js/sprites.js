@@ -14,7 +14,7 @@ const SIGN_TEXT = {
   bakery: 'BAKERY', smith: 'BLACKSMITH', pharmacy: 'DRUGS', laundry: 'LAUNDRY', gambling: 'GAMBLING HALL', brewery: 'BREWERY',
   gas: 'GASOLINE', mill: 'MILL', county: 'COUNTY', post: 'POST & TELEGRAPH', warehouse: 'WHOLESALE', cantina: 'CANTINA', market: 'MARKET',
   club: 'PRIVATE CLUB', mansion: '',
-  armsworks: 'ARMS WORKS', forthq: 'HEADQUARTERS', armory: 'ARMORY', sutler: 'SUTLER', warden: 'WARDEN',
+  armsworks: 'ARMS WORKS', fabhq: 'OFFICE', fabmess: 'CANTEEN', fabstore: 'RECEIVING & SHIPPING', forthq: 'HEADQUARTERS', armory: 'ARMORY', sutler: 'SUTLER', warden: 'WARDEN',
 };
 
 /* Binanın tabelası: oyuncunun dükkânına verdiği ad (b.sgn, js/bizfirm.js bizSign) ya da türünün yazısı */
@@ -98,7 +98,7 @@ const IntDeco = (() => {
      brick (tuğla örgü), ttile (pişmiş toprak), straw (saman). Duvar: paper (desenli kâğıt), stripe (çizgili), damask
      (işlemeli kâğıt), plaster (sıva), plankv (dikey tahta), log (kütük), brick (tuğla), panel (ahşap lambri), tile (çini) */
   const STD = {
-    armsworks: [['wide', '#5a4a38'], ['brick', '#7a5a4c']], barracks: [['plank', '#6a5a42'], ['plankv', '#7a6a4e']], forthq: [['wide', '#6e5232'], ['paper', '#4a5a6e']], armory: [['stone', '#5a5650'], ['brick', '#5e5a54']], sutler: [['plank', '#6e5a3e'], ['plankv', '#7e6a4a']],
+    armsworks: [['wide', '#5a4a38'], ['brick', '#7a5a4c']], fabhq: [['wide', '#6e5232'], ['paper', '#4e5a52']], fabmess: [['wide', '#74603f'], ['plaster', '#b5a88c']], fabstore: [['plank', '#665540'], ['brick', '#75564a']], barracks: [['plank', '#6a5a42'], ['plankv', '#7a6a4e']], forthq: [['wide', '#6e5232'], ['paper', '#4a5a6e']], armory: [['stone', '#5a5650'], ['brick', '#5e5a54']], sutler: [['plank', '#6e5a3e'], ['plankv', '#7e6a4a']],
     guardhut: [['plank', '#665540'], ['plankv', '#74644a']], cellblock: [['stone', '#55524c'], ['brick', '#66625c']], warden: [['plank', '#5e4a34'], ['plaster', '#8c8878']],
     general: [['plank', '#7a5a3a'], ['paper', '#7e6044']], saloon: [['plank', '#5e4028'], ['paper', '#6a2a24']], sheriff: [['plank', '#6e5a40'], ['plankv', '#8a7a60']],
     doctor: [['plank', '#a08a6a'], ['plaster', '#d8d0c0']], gunsmith: [['plank', '#6a4a30'], ['plankv', '#5e4e3e']], butcher: [['plank', '#8a6a4a', 'saw'], ['plaster', '#bfae94']],
