@@ -266,6 +266,15 @@ def f(t):
     alev(t, 47, 31, 12, 34, 2)
 
 
+@item('gascan')
+def f(t):
+    t.shape('M22 34C22 30 25 28 29 28H60L78 40V92C78 97 75 100 70 100H29C25 100 22 97 22 92Z', 'kiremit', 9, hl=3.2)
+    t.shape(rect(29, 50, 42, 34, 3), 'kiremit', 3, hatch=.5, hl=1.4); t.inks([[(31, 52), (69, 82)], [(69, 52), (31, 82)]], 1.6)
+    t.shape('M30 28V20C30 16 33 14 37 14H50C54 14 57 16 57 20V28H51V21H36V28Z', 'demir', 2.6, hl=1.2)
+    with t(rot=38, cx=72, cy=32):
+        t.shape(rect(66, 14, 12, 22, 2), 'demir', 2.4, hl=1.2); t.shape(rect(64.5, 9, 15, 7, 2), 'altin', 2, hl=1.4)
+
+
 @item('torch')
 def f(t):
     with t(rot=24, cx=50, cy=56):

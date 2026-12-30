@@ -2335,7 +2335,7 @@ class NPC extends Ent {
     const rl = this.weapon && this.reloadT > 0 && !this.dead ? Juice.reloadSt(this, this.weapon, this.reloadDur) : null;
     if (this.mounted && !this.dead) {
       Spr.horse(ctx, this.x, this.y, this.hAng === undefined ? this.ang : this.hAng, this.mounted, { phase: this.phase, mv: this.mv, saddle: true });
-      Spr.human(ctx, this.x + fx, this.y + fy, this.ang + fa, this.look, { riding: true, mount: this, aim: !rl && this.hostile && (this.isLaw || !!this.aggro), wk: this.weapon ? WEAPONS[this.weapon].kind : null, reload: rl });
+      Spr.human(ctx, this.x + fx, this.y + fy, this.ang + fa, this.look, { riding: true, mount: this, aim: !rl && (this.hostile && (this.isLaw || !!this.aggro) || !!this.gAim), wk: this.weapon ? WEAPONS[this.weapon].kind : null, reload: rl });
       return;
     }
     if (this.dead && this.rot > 3 && !G._capture3D && G.rotStage(this) > 2) { G.remDraw2(ctx, this); return; }

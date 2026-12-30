@@ -323,6 +323,7 @@ const KEEP = {
   bakery: ["Sıcak! Parmağını yakarsın dedim. Yaktın.", "Sabah üçte kalkıyorum. Saat bana kızıyor."],
   smith: ["Kıvılcıma bakma, gözünü alır. Güzel ama.", "Kapı menteşesi mi, kılıç mı? Kılıç yapmıyorum."],
   post: ["Mektubun yok. Üzülme, benim de yok.", "Tel tıkırdıyor. Ya haber ya fare."],
+  gas: ["Kontağı kapat, sigaranı da. İkisi birden olmaz.", "Eskiden saman satardım. At daha az masraflıydı, doğruya doğru.", "Yağına da bakayım mı? Bakmayı biliyorum, değiştirmeyi öğreniyorum."],
   laundry: ["Kırmızıyla beyazı karıştırma dedim. Bak, pembe şerif oldu.", "Cebini boşalt. Geçen hafta bir kurbağa yıkadım."],
 };
 const LIFE = {

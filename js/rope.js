@@ -209,7 +209,14 @@ const Rope = {
   },
   /* 3B'de kementle ilgili her şey: nişandaki ilmek, uçan ilmek ve ipi, geri sarılan ip, kementteki canlıya uzanan ip
      (ip avuçtan çıkar, halkaya bağlanır; sargının kendisi model, js/view3d.js ropeBound) */
+  // benzin hortumu: pompadan depoya sarkan kauçuk boru (js/fuel.js); araba yanaştığı yandan dolar
+  hose3D(c, f, w2s, fz) {
+    const w = f.w, p = f.p, a = w.bang, s = Math.sign((p.y - w.by) * Math.cos(a) - (p.x - w.bx) * Math.sin(a)) || 1, x1 = w.bx - Math.cos(a) * 7 - Math.sin(a) * 7 * s, y1 = w.by - Math.sin(a) * 7 + Math.cos(a) * 7 * s;
+    const z0 = fz(p.x, p.y) + 11, z1 = fz(x1, y1) + 8, L = Math.hypot(x1 - p.x, y1 - p.y), sag = clamp(60 / (L + 6), 1.5, 7), N = 12, k = (u) => w2s(lerp(p.x, x1, u), lerp(p.y, y1, u), Math.max(fz(lerp(p.x, x1, u), lerp(p.y, y1, u)) + 0.4, lerp(z0, z1, u) - Math.sin(u * Math.PI) * sag));
+    for (const [col, lw] of [['rgba(0,0,0,0.35)', 2.4], ['#241d1a', 1.5]]) { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); for (let i = 0; i <= N; i++) { const q = k(i / N); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); } c.stroke(); }
+  },
   all3D(c, g, w2s, fz) {
+    if (g._fill) this.hose3D(c, g._fill, w2s, fz);
     const P = g.player, H = this.fresh(P._hand3D);
     let mine = false;
     for (const p of g.projs) {

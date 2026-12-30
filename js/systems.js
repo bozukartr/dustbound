@@ -2626,7 +2626,7 @@ const GameSystems = {
       if (so) for (const a of so.acts) acts.push(Object.assign({}, a, { n: a.n + ': ' + so.name }));
       const fr = this.fairRide(), hi = !fr && so && so.acts[0].mt && (so.acts[0].fav || so.acts[0].n === Tr('Selamla') && (so.e.kind === 'wagon' ? !(this.t - (so.e.hiT || -99) < 40) : so.e.greetDay !== this.day));
       if (hi) acts.unshift(acts.splice(k, 1)[0]);
-      const fv = hi ? null : fr || this.favRide(); if (fv) acts.unshift(fv);   // komşunun kaçan atı, ilacın bırakılacağı kapı (js/favors.js)
+      const fv = hi ? null : fr || this.fuelRide() || this.favRide(); if (fv) acts.unshift(fv);   // komşunun kaçan atı, ilacın bırakılacağı kapı (js/favors.js)
       // at sırtından kapı/tren vb. yok
       return { x: P.x, y: P.y, label: P.riding.name || Tr('At'), actions: acts, riding: true, peek: hi || fv ? 0 : so ? k : 0, long: hi || fv ? { a: acts[1], t: 0.45 } : null };
     }
@@ -2776,6 +2776,7 @@ const GameSystems = {
         case O.FOUNTAIN:
           add(ox, oy, Tr('Çeşme'), [{ n: Tr('Su İç'), fn: () => this.drinkWater(true) }, { n: Tr('Matarayı Doldur'), fn: () => this.fillCanteen() }, { n: Tr('Yüzünü Yıka'), fn: () => { Juice.act(P, 'rinse'); P.clean = Math.min(100, P.clean + 25); UI.feed(Tr('Biraz temizlendin.')); } }, { n: Tr('Bozuk Para At'), fn: () => { if (this.spend(0.01)) { P.deCore = Math.min(100, (P.deCore || 0) + 5); UI.feed(Tr('Bir dilek tuttun. İçin biraz ferahladı.')); } } }]);
           break;
+        case O.GASPUMP: { const acts = this.fuelPumpActs(ox, oy); if (acts) add(ox, oy, Tr('Benzin Pompası'), acts); break; }
         case O.WELL: case O.PUMP: case O.TROUGH:
           { const acts = [{ n: Tr('Su İç'), fn: () => this.drinkWater(true) }, { n: Tr('Matarayı Doldur'), fn: () => this.fillCanteen() }, { n: Tr('Yüzünü Yıka'), fn: () => { Juice.act(P, 'rinse'); P.clean = Math.min(100, P.clean + 25); UI.feed(Tr('Biraz temizlendin.')); } }];
             const hm = o === O.TROUGH ? this.homeAtIdx(i) : null;

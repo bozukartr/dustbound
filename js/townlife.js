@@ -38,7 +38,7 @@ const KEEPER_N = {
   general: 'Bakkal', saloon: 'Barmen', doctor: 'Doktor', gunsmith: 'Silahçı', butcher: 'Kasap', stable: 'Seyis', hotel: 'Otelci', bank: 'Bankacı',
   station: 'İstasyon Memuru', church: 'Peder', school: 'Öğretmen', barber: 'Berber', tailor: 'Terzi', fence: 'Kaçakçı', mine: 'Maden Kâtibi', docks: 'Liman Kâtibi', lumber: 'Kereste Ustası',
   bakery: 'Fırıncı', smith: 'Demirci', pharmacy: 'Eczacı', laundry: 'Çamaşırcı', gambling: 'Krupiye', brewery: 'Bira Ustası', mill: 'Değirmenci',
-  county: 'İlçe Memuru', post: 'Telgrafçı', warehouse: 'Ambar Kâtibi', cantina: 'Cantinero', club: 'Kulüp Kâhyası',
+  county: 'İlçe Memuru', gas: 'Pompacı', post: 'Telgrafçı', warehouse: 'Ambar Kâtibi', cantina: 'Cantinero', club: 'Kulüp Kâhyası',
 };
 const TOWN_POP = { l: 56, m: 38, s: 22 };
 const PUBLIC_B = ['saloon', 'hotel', 'general', 'station', 'church', 'barber', 'cantina', 'gambling', 'post'];
@@ -711,7 +711,7 @@ class Wagon extends Ent {
     if (this.backD > 0) { this.scanAhead(); Traffic.backStep(this, dt); return; }
     // sağdan gidiş: hedef nokta yolun sağ şeridine kaydırılır. Önünde duran ya da karşıdan gelen varsa boş şeride süzülür
     const sa = prev ? Math.atan2(pt[1] - prev[1], pt[0] - prev[0]) : Math.atan2(pt[1] - this.y, pt[0] - this.x);
-    const lane = this.city ? 0 : this.route ? 3 : WAGON_HW + 1;   // şehir rotası noktaları zaten sağ şeritte
+    const lane = this.city ? 0 : G.roadLane(this, this.route ? 3 : WAGON_HW + 1, pt[0], pt[1], sa, dt);   // şehir rotası noktaları zaten sağ şeritte; genişlemiş yolda şeritler açılır
     const slotIn = this.route && this.leg === 'in' && this.ri >= this.route.length - 1;   // park yerine son yaklaşma: şeridinde kalır
     const off = Traffic.laneTick(this, lane, this.motor ? CAR_DIM.w / 2 : WAGON_HW, this.motor ? 90 : 116, dt, 8 + this.spd * 0.4) && !slotIn;
     let tx = pt[0] - Math.sin(sa) * lane, ty = pt[1] + Math.cos(sa) * lane;
@@ -1674,7 +1674,7 @@ const TownLifeSystems = {
     if (ra) { if (ra.length) add(w.kidnap ? w.bx : w.x, w.kidnap ? w.by : w.y, w.kidnap ? Tr('Kaçırılan Yolcu') : w.name, ra, w.kidnap ? 6 : 3); return; }   // kasadaki yolcu önce gelir (yakındaki ceset ve atlardan)
     if (w.coach) { if (!w.hired) add(w.x, w.y, w.name, this.coachActions(w), 3); return; }
     const nb = dist2(P.x, P.y, w.bx, w.by) < dist2(P.x, P.y, w.x, w.y), ax = nb ? w.bx : w.x, ay = nb ? w.by : w.y;   // arkasından da (gövdeye yakınsan gövdede)
-    if (w.mine) { add(ax, ay, w.name, this.myWagonActions(w), 3); return; }
+    if (w.mine) { add(ax, ay, w.name, this.fuelActs(w, this.myWagonActions(w)), 3); return; }
     if (w.hauler) { this.haulerActions(w, add); return; }
     if (w.driver) {
       // sürücüyle araba giderken de selamlaşılır; durmuş arabanın sürücüsü zorla indirilebilir (seçeneklerde)
@@ -1685,7 +1685,7 @@ const TownLifeSystems = {
       if (w.cargo) acts.push({ n: w.stage ? Tr('Posta Çantasını Ara') : Tr('Yükü Ara'), hold: 1.2, fn: () => this.lootWagon(w) });
       if (w.loaded && this.cargoWagon(w)) acts.push(...this.wagonLoadActs(w));
     }
-    add(ax, ay, w.name, acts, nb ? -6 : 3);   // gövdenin yanında duran kişi ve yerdeki şey önce gelir
+    add(ax, ay, w.name, this.fuelActs(w, acts), nb ? -6 : 3);   // gövdenin yanında duran kişi ve yerdeki şey önce gelir
   },
   /* Sürücüyü selamla: araba durmaz, sürücü yerinden karşılık verir (posta arabacısının vakti dar) */
   greetDriver(w) { w.hiT = this.t;

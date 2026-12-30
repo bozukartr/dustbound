@@ -86,7 +86,7 @@ body.modal-open #hud > :not(#toasts):not(#feed), body.map-on #hud > :not(#toasts
 #radar-wrap { position: absolute; left: 0; bottom: 0; width: 208px; height: 208px; transform-origin: left bottom; transition: transform 0.35s ease; }
 #radar { width: 208px; height: 208px; border-radius: 50%; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.55); }   /* drop-shadow süzgeci bileşik tuvalde her karede yeniden uygulanıyordu */
 #hud.hud-x #radar-wrap { transform: scale(1.3); }
-#cores, #horse-cores, #needs { position: absolute; inset: 0; pointer-events: none; }
+#cores, #horse-cores, #car-cores, #needs { position: absolute; inset: 0; pointer-events: none; }
 .arc { position: absolute; left: 0; top: 0; --a: 0deg; --d: 25px;
   transform: translate(calc(var(--cx) - 50%), calc(var(--cy) - 50%)) rotate(var(--a)) translateY(calc(-1 * (var(--rb) + var(--d)))) rotate(calc(-1 * var(--a)));
   transition: transform 0.35s ease, opacity 0.45s ease; }
@@ -100,7 +100,7 @@ body.modal-open #hud > :not(#toasts):not(#feed), body.map-on #hud > :not(#toasts
 .core.small { width: 32px; height: 32px; --d: 21px; }
 .core.small .fill { inset: 3px; }
 #core-hp { --a: 26deg; } #core-sta { --a: 48deg; } #core-de { --a: 70deg; }
-#core-hhp { --a: -20deg; } #core-hsta { --a: -40deg; }
+#core-hhp { --a: -20deg; } #core-hsta { --a: -40deg; } #core-fuel { --a: -30deg; }
 /* durum simgeleri: küçük deri rozetler, kümenin altında */
 #status-icons { position: absolute; left: 226px; bottom: 0; display: flex; gap: 4px; transition: transform 0.35s ease; }
 #status-icons span { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 40% 35%, rgba(46, 33, 22, 0.95), rgba(16, 11, 7, 0.95)); box-shadow: 0 0 0 1px rgba(201, 164, 92, 0.6), 0 2px 5px rgba(0, 0, 0, 0.5); }

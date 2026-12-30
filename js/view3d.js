@@ -81,6 +81,7 @@
   function camFrame(g, dt) {
     const K = S.cam, vw = g.vw, vh = g.vh, P = g.player;
     const reset = S.la === null;
+    if (S.back !== undefined) { const q = angDiff(S.yaw, S.back); S.yaw += q * (1 - Math.exp(-dt * 5)); if (Math.abs(q) < 0.01) S.back = undefined; }   // kolda balık tutma bitince eski yönüne döner
     const c = Math.cos(S.yaw), s = Math.sin(S.yaw), st = Math.sin(S.pitch), ct = Math.cos(S.pitch);
     const fx = -s, fy = -c;                                   // kameranın baktığı yön (zeminde)
     const ahead = g.insideB || g.binoc ? 0 : 1;
@@ -3186,10 +3187,12 @@
   // hikâye sinematiği oynarken (js/cinema.js, #cinema.on) fare kamerayı döndürmez, kilit bırakılır; bitince geri gelir
   const cineOn = () => { const e = document.getElementById('cinema'); return !!e && e.classList.contains('on') && !e.classList.contains('out'); };
   // evi düzenlerken (G.homeEdit) fare imleçtir: kilit bırakılır, bakış dönmez (sağ tuşla sürükleyince kamera döner)
-  const playing = () => typeof G !== 'undefined' && G.state === 'play' && want3D() && !!G.world && !(UI.isModal && UI.isModal()) && !cineOn() && !G.homeEdit;
+  // bakışı açık bırakan pencere (freeLook: balık tutma, js/ui.js startFishing): dünya sürer, fare yine kameranındır
+  const lookModal = () => { const m = UI.isModal && UI.isModal() ? UI.top() : null; return !!m && !!m.opts.freeLook; };
+  const playing = () => typeof G !== 'undefined' && G.state === 'play' && want3D() && !!G.world && (!(UI.isModal && UI.isModal()) || lookModal()) && !cineOn() && !G.homeEdit;
   const locked = () => !!G.canvas && document.pointerLockElement === G.canvas;
   function lookBy(dx, dy) {
-    const k = sensMul();
+    const k = sensMul(); S.back = undefined;
     S.yaw -= dx * LOOK_YAW * k;
     if (S.yaw > Math.PI) S.yaw -= TAU2; else if (S.yaw <= -Math.PI) S.yaw += TAU2;
     S.aim = Math.max(AIM_MIN, S.aim - dy * AIM_K * k);   // üst sınır kamera karesinde (ekranın tepesi)
@@ -3473,7 +3476,7 @@
   const uiUpdate = UI.update;
   UI.update = function (...a) {
     const r = uiUpdate.apply(this, a);
-    const now = performance.now(), md = !!(UI.isModal && UI.isModal());
+    const now = performance.now(), md = !!(UI.isModal && UI.isModal()); if (lookModal()) S.lookT = now;
     if (S.md && !md) S.closeT = now;   // pencerenin kapandığı an
     S.md = md;
     // fare kilidi: menü, harita, konuşma ya da 2D'de bırakılır; yalnız oyun içi pencere kapanınca kendiliğinden geri gelir
@@ -3497,7 +3500,9 @@
       // pencere kapandıktan hemen sonra geri alınan kilit hemen düştüyse (aynı Esc basışı) duraklatılmaz: kilit bir
       // sonraki tuşta ya da tıklamada geri gelir
       if (playing() && !locked()) {
-        if (now - (S.lockT || 0) < 450 && now - (S.closeT || 0) < 1500) S.relock = false;
+        if (lookModal()) { S.relock = true; UI.pop(); }   // Esc oltayı bıraktırır, duraklatmaz
+        else if (now - (S.lookT || 0) < 500) S.relock = true;
+        else if (now - (S.lockT || 0) < 450 && now - (S.closeT || 0) < 1500) S.relock = false;
         else { S.relock = true; try { UI.openPause(); } catch (e) {} }
       }
     }

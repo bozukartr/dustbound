@@ -80,6 +80,25 @@ module.exports = {
       t.ok(r.mounted, 'atlıyken atlı'); t.ok(r.dismounted, 'inince yaya');
     });
 
+    await t.step('hızlı bir atla dörtnala giderken korumalar yanında kalır, atını itmez; durunca iner', async () => {
+      const r = await p.evaluate(() => {
+        const P = G.player, h = G.horse, out = {}, keep = { why: G.guardWhy, sp: G.spend, mv: Input.moveVec, dn: Input.down, def: h.def, fr: G.frame }; G.frame = () => {};
+        const s = OPEN(), sal = G.world.buildings.find(b => b.type === 'saloon'), tw = G.world.towns.find(x => x.id === sal.town); G.guardWhy = () => null; G.spend = () => true;
+        for (const c of G.guardCandidates(tw).slice(0, 2)) G.hireGuard(c);
+        // en uzun açık doğrultu
+        let best = [0, 0]; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; let n = 0; while (n < 90 && !G.world.blocked(P.x + Math.cos(a) * n * 16, P.y + Math.sin(a) * n * 16, 8) && !G.world.isWaterPx(P.x + Math.cos(a) * n * 16, P.y + Math.sin(a) * n * 16) && !G.world.indoorPx(P.x + Math.cos(a) * n * 16, P.y + Math.sin(a) * n * 16)) n++; if (n > best[0]) best = [n, a]; }
+        h.dead = false; h.def = HORSE_BREEDS.arabian; h.x = P.x; h.y = P.y; h.ang = best[1]; P.mount(h, true); P.mountAnim = null; for (let i = 0; i < 45; i++) G.update(1 / 30);
+        out.mounted = G.guards.every(g => g.ent && g.ent.mounted && !g.ent.hop); Input.moveVec = () => ({ x: Math.cos(best[1]), y: Math.sin(best[1]), m: 1 }); Input.down = a => a === 'sprint' || keep.dn.call(Input, a);
+        let on = 0, n = 0, top = 0; for (let i = 0; i < 300; i++) { h.sta = h.maxSta; G.update(1 / 30); top = Math.max(top, h.spd); if (i > 40) for (const g of G.guards) { n++; if (g.ent && G.onScreen(g.ent.x, g.ent.y)) on++; } }
+        out.top = Math.round(top); out.on = +(on / n).toFixed(2); out.n = G.guards.length;
+        // korumanın atı oyuncununkine değince kendi çekilir
+        Input.moveVec = () => ({ x: 0, y: 0, m: 0 }); Input.down = keep.dn; for (let i = 0; i < 90; i++) G.update(1 / 30); const e = GUARD(), x = P.x, y = P.y; h.spd = 0; e.x = x + 3; e.y = y + 3; for (let i = 0; i < 10; i++) G.bodyTick(1 / 30); out.push = +dist(P.x, P.y, x, y).toFixed(2); out.apart = dist(e.x, e.y, P.x, P.y) > 5;
+        P.dismount(); P.mountAnim = null; for (let i = 0; i < 150; i++) G.update(1 / 30); out.foot = G.guards.every(g => g.ent && !g.ent.mounted);
+        Input.moveVec = keep.mv; h.def = keep.def; G.guardWhy = keep.why; G.spend = keep.sp; while (G.guards.length > 1) { const g = G.guards.pop(); if (g.ent) { g.ent.guard = null; g.ent.remove = true; } } G.frame = keep.fr; G.last = performance.now(); requestAnimationFrame(q => G.frame(q)); return out;
+      });
+      t.ok(r.mounted && r.n === 3, 'üç koruma da ata bindi', r); t.ok(r.top > 185, 'at hızlı', r); t.ok(r.on > 0.85, 'korumalar ekranda', r); t.ok(r.push < 0.1 && r.apart, 'oyuncunun atı itilmedi', r); t.ok(r.foot, 'inince onlar da indi', r);
+    });
+
     await t.step('haydutlara ateş eder, vurduğu haydut onu hedef alır; arada masum varken ateş etmez', async () => {
       const r = await p.evaluate(async () => {
         const out = {}, P = G.player;

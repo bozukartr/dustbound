@@ -109,7 +109,7 @@ const BodySystems = {
           const best = Traffic.pen(A.C, 1, B.C, 1), nx = PENR.x, ny = PENR.y;
           if (best <= 0) continue;
           this.bodyHit(A.e, B.e, best);
-          const tot = best * K, wa = A.fixed ? 0 : B.fixed ? 1 : B.m / (A.m + B.m), wb = 1 - wa;
+          const tot = best * K, wa = A.fixed ? 0 : B.fixed ? 1 : P.riding && A.e.guard && B.e === P.riding ? 1 : P.riding && B.e.guard && A.e === P.riding ? 0 : B.m / (A.m + B.m), wb = 1 - wa;   // koruman senin atını itmez, kendi çekilir
           const okA = wa > 0 && this.bodyPush(A, -nx * tot * wa, -ny * tot * wa);
           const okB = wb > 0 && this.bodyPush(B, nx * tot * wb, ny * tot * wb);
           // biri duvara dayandıysa itişin kalanını öbürü alır

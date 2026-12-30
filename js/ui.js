@@ -747,9 +747,12 @@ const UI = {
     // at
     const h = G.horse;
     const hc = this.cache.hc || (this.cache.hc = $('#horse-cores'));
-    const showH = h && !h.dead && (P.riding === h || dist(P.x, P.y, h.x, h.y) < 120);
+    const showH = h && !h.dead && !(P.riding && P.riding.motor) && (P.riding === h || dist(P.x, P.y, h.x, h.y) < 120);
     hc.classList.toggle('hidden', !showH);
     if (showH) { this.setCore('core-hhp', h.hp / h.maxHp, h.bondLv / 4, cOn('hhp', h.hp / h.maxHp, 1, 0)); this.setCore('core-hsta', h.sta / h.maxSta, 1, cOn('hsta', h.sta / h.maxSta, 1, 0)); }
+    // sürdüğün otomobilin benzini (js/fuel.js): halka ve içi birlikte azalır
+    const car = P.riding && P.riding.motor ? P.riding : null, cc = this.cache.cc || (this.cache.cc = $('#car-cores')); cc.classList.toggle('hidden', !car);
+    if (car) { const f = G.fuelOf(car); this.setCore('core-fuel', f, f, true); }
     // durum simgeleri
     const st = [];
     const gi = (g, t, col, blink) => st.push(`<span title="${t}" class="${blink ? 'blink' : ''}">${Icons.glyph(g, col)}</span>`);
@@ -3103,6 +3106,7 @@ const UI = {
               const it = ITEMS[id];
               if (!it) continue;
               const kd = shopId === 'tailor' ? it.coat ? Tr('Üst Giysi') : it.hat ? Tr('Şapka') : it.mask ? Tr('Maske ve Atkı') : it.wear === 's' ? Tr('Gömlek') : it.wear === 'p' ? Tr('Pantolon ve Etek') : Tr('Boyun') : ''; if (kd && kd !== kind) { if (kind) items.push({ header: kd }); else items[items.length - 1] = { header: kd }; kind = kd; }
+              if (id === 'gascan' && G.year < CAR_YEAR) continue;   // js/fuel.js
               if (id === 'treasure_map' && (G.treasure || P.has('treasure_map'))) continue;
               const pr = (id === 'treasure_map' ? 50 : it.p) * G.priceMul(true) * regional;
               const n = P.count(id), cap = P.cap(id), full = n >= cap, poor = !full && P.money < pr;
@@ -3921,7 +3925,7 @@ const UI = {
     const el = el_('div', 'modal fishing');
     const sea = !!G.skiff?.aboard;
     const waitTime = () => rnd(3,10) * (P.has('bait') ? .6 : 1) * (G.hasPerk('fisher') ? .6 : 1);
-    const st = { phase: 'cast', t: 0, wait: waitTime(), tension: 0.3, dist: 1, fish: null, power: 0 };
+    const st = { phase: 'cast', t: 0, wait: waitTime(), tension: 0.3, dist: 1, fish: null, power: 0 }, V3 = typeof D3 !== 'undefined' && D3.on3D && D3.on3D() ? D3 : null, yaw0 = V3 && V3.state.yaw;
     const tile = W.biomeAt(P.x, P.y);
     const heat = W.climateAt(P.x, P.y);
     const pool = fishPool(tile, heat);
@@ -3944,17 +3948,21 @@ const UI = {
     // dünyada olta (js/juice.js fishDraw): oyuncu suya döner; panel kapanınca biter
     G.fishing = { st, vt: 0, ph: st.phase, p0: 0, caught: false };
     if (!P.riding) Juice.fishFace(P);
-    const m = this.makeModal(el, { customInput: true, transparent: true, live: true, onClose: () => { G.fishing = null; } }), rode = !!P.riding;
+    const m = this.makeModal(el, { customInput: true, transparent: true, live: true, freeLook: true, onClose: () => { G.fishing = null; if (V3 && Input.device === 'pad' && Math.abs(angDiff(V3.state.yaw, yaw0)) > 0.02) V3.state.back = yaw0; } }), rode = !!P.riding;
     m.update = (dt) => {
       const I = Input;
       // dünya sürüyor: yaralanınca, bayılınca, başka bir işe geçince olta bırakılır
       if (G.state !== 'play' || P.dead || !!P.riding !== rode || G.fishing && G.fishing.stop) { this.pop(m); if (G.state === 'play' && !P.dead) this.feed(Tr('Oltayı bıraktın.'), 'warn'); return; }
       if (G.fishing) Juice.fishTick(G.fishing, dt);
-      if (m.born >= this.frame - 1) return;
+      // kamera serbesttir (js/view3d.js lookModal): fareyle, parmakla panelin dışında sürükleyerek (js/touch.js), kolda sağ çubukla
+      if (V3 && I.device === 'pad') { const a = I.aimVec(); if (a.m > 0.15) V3.lookBy(a.x * dt * 2.2 / V3.LOOK_YAW / V3.sensMul(), a.y * dt * 120 / V3.AIM_K / V3.sensMul()); }
+      // onay tuşu ya da sol fare düğmesi
+      const was = st.hd, dn = st.hd = I.down('confirm') || I.device === 'kb' && !!I.mouse.b[0]; if (m.born >= this.frame - 1) return;
+      const pr = I.pressed('confirm') || dn && !was, rl = I.released('confirm') || was && !dn;
       if (I.pressed('back')) { this.pop(m); return; }
       if (st.phase === 'cast') {
-        if (I.down('confirm')) st.power = Math.min(1, st.power + dt * 1.2);
-        if (I.released('confirm') && st.power > 0.1) {
+        if (dn) st.power = Math.min(1, st.power + dt * 1.2);
+        if (rl && st.power > 0.1) {
           st.range = Juice.castRange(P,st.power);
           if (!st.range) { st.phase = 'end'; st.msg = Tr('Şamandıra karada kaldı. Yeniden dene.'); draw(); return; }
           const x = P.x + Math.cos(P.ang)*st.range, y = P.y + Math.sin(P.ang)*st.range;
@@ -3970,10 +3978,10 @@ const UI = {
         }
         G.advanceClock(dt * MIN_PER_SEC * 2);   // dünyanın kendi saatinin üstüne: beklerken zaman üç kat akar
         if (st.t > st.wait) { st.phase = 'bite'; st.t = 0; Input.rumble(.5,.7,190); Audio_.play('plop', { vol: 1.5, rate: 0.8 }); Audio_.play('plop', { vol: 1.2, rate: 1.05, when: 0.16 }); }
-        if (I.pressed('confirm')) { st.msg = Tr('Çok erken çektin!'); st.phase = 'end'; }
+        if (pr) { st.msg = Tr('Çok erken çektin!'); st.phase = 'end'; }
       } else if (st.phase === 'bite') {
         st.t += dt;
-        if (I.pressed('confirm')) {
+        if (pr) {
           st.phase = 'reel';
           // efsanevi balığın suyunda ve vaktindeysen o vurmuş olabilir (js/legends.js): çok sert çeker, arada kaçmaya atılır
           const lg = G.legendFishBite();
@@ -3991,9 +3999,9 @@ const UI = {
         const vt = G.fishing.vt;
         const pull = (0.5 + Math.sin(vt * 4 + Math.sin(vt * 1.3) * 3) * 0.5) * st.str * (st.surge > 0 ? 1.8 : 1);
         const line = G.hasPerk('legendfish') ? 0.85 : 1;   // Derinlerin Ustası: misina daha zor gerilir
-        st.winding = I.down('confirm');
+        st.winding = dn;
         if (st.winding) Audio_.hold('reel', 'reel', 0.5 + st.tension * 0.5, 0.85 + st.tension * 0.4);
-        if (I.down('confirm')) { st.tension += dt * (L ? 0.3 + pull * 0.28 : 0.35 + pull * 0.5) * line; st.dist -= dt * (L ? (st.surge > 0 ? 0.02 : 0.17) : 0.18); }
+        if (dn) { st.tension += dt * (L ? 0.3 + pull * 0.28 : 0.35 + pull * 0.5) * line; st.dist -= dt * (L ? (st.surge > 0 ? 0.02 : 0.17) : 0.18); }
         else { st.tension -= dt * (L ? 0.6 : 0.55); st.dist += dt * (L ? 0.03 : 0.04) * pull; }
         st.tension = clamp(st.tension, 0, 1.01); st.dist = clamp(st.dist, 0, 1.2);
         if (st.tension >= 1) { st.msg = L ? Tr`Misina koptu! ${LEGEND_FISH[L].n} derinlere kaçtı; bugün bir daha vurmaz.` : Tr('Misina koptu!'); st.phase = 'end'; Audio_.ui('error'); if (L) G.legendFishLost(L); }
@@ -4013,7 +4021,7 @@ const UI = {
           if (P.has('bait') && chance(0.5)) P.removeItem('bait', 1);
         }
       } else if (st.phase === 'end') {
-        if (I.pressed('confirm')) { st.phase = 'cast'; st.power = 0; Object.assign(st,{legend:null, surge:0, wait:waitTime(), landed:false, fish:null, dist:1, tension:.3, winding:false, range:0}); }
+        if (pr) { st.phase = 'cast'; st.power = 0; Object.assign(st,{legend:null, surge:0, wait:waitTime(), landed:false, fish:null, dist:1, tension:.3, winding:false, range:0}); }
       }
       draw();
     };
@@ -4323,13 +4331,13 @@ function radarSegs(pts) {
   }
   return S;
 }
-const RADAR_B = new Set(['general', 'land', 'saloon', 'sheriff', 'doctor', 'gunsmith', 'butcher', 'stable', 'hotel', 'station', 'bank', 'mine', 'lumber', 'docks', 'ranch', 'cabin', 'hermit', 'property', 'fence', 'bakery', 'smith', 'pharmacy', 'gambling', 'brewery', 'mill', 'county', 'post', 'warehouse', 'cantina', 'mansion', 'club', 'school']);
+const RADAR_B = new Set(['general', 'land', 'saloon', 'sheriff', 'doctor', 'gunsmith', 'butcher', 'stable', 'hotel', 'station', 'bank', 'mine', 'lumber', 'docks', 'ranch', 'cabin', 'hermit', 'property', 'fence', 'bakery', 'smith', 'pharmacy', 'gambling', 'brewery', 'mill', 'county', 'post', 'warehouse', 'cantina', 'mansion', 'club', 'school', 'gas']);
 /* Harita açıklamaları: [simge, ad]; MAP_LEGEND_B: simgenin bina türleri */
-const mapLegend = () => [['store', Tr('Mağaza')], ['glass', Tr('Saloon')], ['star', Tr('Şerif')], ['cross', Tr('Doktor')], ['gun', Tr('Silahçı')], ['horseshoe', Tr('Ahır')], ['bed', Tr('Otel')], ['train', Tr('İstasyon')], ['bank', Tr('Banka')], ['scroll', Tr('Tapu ve İlçe')], ['house', Tr('Mülk')], ['pick', Tr('İş')], ['derrick', Tr('Petrol')], ['tent', Tr('Haydut Kampı')], ['eye', Tr('Önemli Yer')], ['paw', Tr('Efsane')], ['question', Tr('Söylenti')], ['waypoint', Tr('Hedef')]];
+const mapLegend = () => [['store', Tr('Mağaza')], ['glass', Tr('Saloon')], ['star', Tr('Şerif')], ['cross', Tr('Doktor')], ['gun', Tr('Silahçı')], ['horseshoe', Tr('Ahır')], ['bed', Tr('Otel')], ['train', Tr('İstasyon')], ['bank', Tr('Banka')], ['scroll', Tr('Tapu ve İlçe')], ['house', Tr('Mülk')], ['pick', Tr('İş')], ['derrick', Tr('Petrol')], ...(typeof G !== 'undefined' && G.year >= CAR_YEAR ? [['gas', Tr('Benzin')]] : []), ['tent', Tr('Haydut Kampı')], ['eye', Tr('Önemli Yer')], ['paw', Tr('Efsane')], ['question', Tr('Söylenti')], ['waypoint', Tr('Hedef')]];
 const MAP_DESK = 0.5;   // harita çerçevesinin dışındaki kahverenginin opaklığı: arkada oyun görünür (1 = opak)
 const MAP_PINS = 24;   // haritaya konabilecek en çok işaret
-const MAP_LEGEND_B = { store: ['general'], glass: ['saloon', 'cantina', 'gambling'], star: ['sheriff'], cross: ['doctor', 'pharmacy'], gun: ['gunsmith'], horseshoe: ['stable'], bed: ['hotel'], train: ['station'], bank: ['bank'], scroll: ['land', 'county'], pick: ['mine', 'smith', 'lumber'] };
-const BICON = { general: 'store', saloon: 'glass', sheriff: 'star', doctor: 'cross', gunsmith: 'gun', butcher: 'cleaver', stable: 'horseshoe', hotel: 'bed', bank: 'bank', station: 'train', church: 'church', school: 'book', land: 'scroll', barber: 'barber', tailor: 'scissors', fence: 'bag', mine: 'pick', lumber: 'axe', docks: 'anchor', ranch: 'wheat', cabin: 'fox', hermit: 'hut', property: 'house', bakery: 'wheat', smith: 'pick', pharmacy: 'cross', laundry: 'drop', gambling: 'glass', brewery: 'mug', mill: 'windmill', county: 'scroll', post: 'scroll', warehouse: 'bag', cantina: 'glass', mansion: 'house', club: 'cards' };
+const MAP_LEGEND_B = { store: ['general'], glass: ['saloon', 'cantina', 'gambling'], star: ['sheriff'], cross: ['doctor', 'pharmacy'], gun: ['gunsmith'], horseshoe: ['stable'], bed: ['hotel'], train: ['station'], bank: ['bank'], scroll: ['land', 'county'], pick: ['mine', 'smith', 'lumber'], gas: ['gas'] };
+const BICON = { gas: 'gas', general: 'store', saloon: 'glass', sheriff: 'star', doctor: 'cross', gunsmith: 'gun', butcher: 'cleaver', stable: 'horseshoe', hotel: 'bed', bank: 'bank', station: 'train', church: 'church', school: 'book', land: 'scroll', barber: 'barber', tailor: 'scissors', fence: 'bag', mine: 'pick', lumber: 'axe', docks: 'anchor', ranch: 'wheat', cabin: 'fox', hermit: 'hut', property: 'house', bakery: 'wheat', smith: 'pick', pharmacy: 'cross', laundry: 'drop', gambling: 'glass', brewery: 'mug', mill: 'windmill', county: 'scroll', post: 'scroll', warehouse: 'bag', cantina: 'glass', mansion: 'house', club: 'cards' };
 const PICON = { hideout: 'tent', railcamp: 'train', trappercamp: 'fox', fathercabin: 'hut', camp: 'tent', farm: 'wheat', property: 'house', home: 'hut', crater: 'crater', sequoia: 'tree', ruins: 'ruins', ghost: 'ghost', mine: 'mine', hotspring: 'spring', dino: 'bones', hanging: 'gallows', wreck: 'wheel', lighthouse: 'lighthouse', hermit: 'hut', trapper: 'fox', battlefield: 'swords', fortruin: 'fort', windmill: 'windmill', oasis: 'palm', lookout: 'eye', cave: 'paw', graveyard: 'grave', shipwreck: 'anchor', arch: 'arch' };
 const TIPS = [
   'İpucu: Çömelerek hayvanlara daha kolay yaklaşabilirsin.',
