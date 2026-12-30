@@ -75,7 +75,7 @@ const BizCore = {
 
   /* ---------------- ürünler ve fiyat ---------------- */
   /* Toptancının ürünleri deposunda tuttuğu mallardır */
-  whProds() { return this._whP || (this._whP = Object.keys(GOODS).filter(g => GOODS[g].src.some(s => s[0] === 'warehouse')).map(g => ({ id: 'g_' + g, good: g, w: 6 / Math.sqrt(GOODS[g].p), r: { [g]: 1 }, k: 'svc', t: 6 }))); },
+  whProds() { const n = Object.keys(GOODS).filter(g => this.goodOn(g)).length; if (this._whN !== n) { this._whN = n; this._whP = null; } return this._whP || (this._whP = Object.keys(GOODS).filter(g => this.goodOn(g) && GOODS[g].src.some(s => s[0] === 'warehouse')).map(g => ({ id: 'g_' + g, good: g, w: 6 / Math.sqrt(GOODS[g].p), r: { [g]: 1 }, k: 'svc', t: 6 }))); },
   bizProds(z) {
     if (z.type === 'warehouse') return this.whProds();
     const L = PRODS[z.type] || [], y = this.year, F = z.site ? null : this.bizFx(z);

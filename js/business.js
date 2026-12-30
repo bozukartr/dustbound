@@ -102,6 +102,8 @@ const BizSystems = {
   },
 
   /* ---------------- toptan mal ---------------- */
+  /* Mal piyasada mı (benzin otomobil çağında çıkar) */
+  goodOn(g) { return !(this.year < GOODS[g].from); },
   /* Bu binada satılan mallar: [{ g, p, own }]. Kendi işletmende deposundaki mal, bedelsiz alınır (own: kaç sandık) */
   goodsAt(b) {
     const out = [];
@@ -110,7 +112,7 @@ const BizSystems = {
     if (z) { if (!z.site && !z.fin) for (const g in GOODS) { const n = GOODS[g].src.length ? Math.floor((z.g[g] || 0) + 0.001) : 0; if (n > 0) out.push({ g, p: 0, own: n }); } return out; }
     for (const g in GOODS) {
       const s = GOODS[g].src.find(x => x[0] === b.type);
-      if (!s) continue;
+      if (!s || !this.goodOn(g)) continue;
       // kasabaya ve güne göre değişir; hakim olduğun pazarda tedarikçi indirim yapar (js/tycoon.js)
       out.push({ g, p: bizR2(this.goodTown(g, b.town) * s[1] * this.secGoodsMul(g) * (1 - FIRM_LV[this.firmLv()].disc)) });
     }
@@ -351,7 +353,7 @@ const BizSystems = {
     return true;
   },
   /* Bu arsaya sığan işletme türleri */
-  lotTypes(lot) { return Object.keys(BIZ).filter(k => TIER_PLANS[k] && BUILDINGS[k].w <= lot.w && BUILDINGS[k].h <= lot.h); },
+  lotTypes(lot) { return Object.keys(BIZ).filter(k => TIER_PLANS[k] && !(this.year < BIZ[k].from) && BUILDINGS[k].w <= lot.w && BUILDINGS[k].h <= lot.h); },
   startBuild(lot, type, tier = 'std') {
     if (!BUILD_TIERS[tier]) return false;
     const why = this.bizBuildWhy(type, lot);

@@ -389,7 +389,7 @@ const BizUI = {
     if (N.length || fair) h += `<div class="fb-news">${N.map(n => `<p>${this.goodIcon(n.g)}<span>${MARKET_NEWS[n.i].t} <small>${Tr`${Math.max(0, n.until - G.day)} gün daha`}</small></span></p>`).join('')}${fair ? `<p>${Icons.glyph('star', '#f0cc60')}<span>${Tr`${fair.n} kasabasında panayır var: dükkânlar dolup taşıyor.`}</span></p>` : ''}</div>`;
     h += `<table class="fb-tab fb-mk"><tr><th colspan="2">${Tr('Mal')}</th><th>${Tr('Fiyat')}</th><th>${Tr('Gidiş')}</th><th>${Tr('Satan')}</th><th>${Tr('İsteyen dükkânların')}</th></tr>`;
     for (const g in GOODS) {
-      const K = GOODS[g]; if (!K.src.length) continue;
+      const K = GOODS[g]; if (!K.src.length || !G.goodOn(g)) continue;
       const p = G.goodTown(g, t), d = p / K.p - 1, mk = G.goodMk(g) - 1, sell = K.src.filter(s => t.buildings.some(b => b.type === s[0] && !b.shut)).map(s => BUILDINGS[s[0]].n), use = G.biz.filter(z => !z.site && !z.fin && G.bizTakes(z, g) && z.type !== 'warehouse').length, own = G.bizMakers(g).length;
       h += `<tr><td class="gi">${this.goodIcon(g)}</td><td>${K.n}${own ? ` <span class="fb-tag">${Tr('sen üretiyorsun')}</span>` : ''}</td><td class="num">${fmtMoney(p)}</td><td class="num ${mk > 0.08 ? 'st-low' : mk < -0.08 ? 'st-ok' : ''}">${mk > 0.02 ? '▲' : mk < -0.02 ? '▼' : '•'} %${Math.abs(Math.round(mk * 100))}</td><td class="dim">${sell.length ? sell.join(', ') : Tr('bu kasabada yok')}</td><td class="num">${use || ''}</td></tr>`;
     }
