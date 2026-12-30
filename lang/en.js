@@ -2933,6 +2933,8 @@ I18N.add('en', {
     "Benzin Pompası": "Gas Pump",
     "Benzin": "Gasoline",
     "Benzin Bidonu": "Gas Can",
+    "Uzun kareleri kopyala": "Copy long frames",
+    "Kare kaydı kopyalandı: {0} uzun kare.": "Frame log copied: {0} long frames.",
     "Benzin Fıçısı": "Gasoline Barrel",
     "Depo Doldurma": "Tank Fill-Up",
     "Yağ Değişimi": "Oil Change",

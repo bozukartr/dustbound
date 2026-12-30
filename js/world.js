@@ -3263,7 +3263,10 @@ class World {
     const ax = Math.max(0, wx0), ay = Math.max(0, wy0), bx = Math.min(WW, wx1), by = Math.min(WH, wy1);
     if (bx <= ax || by <= ay) return;
     const X = (x) => dx + (x - wx0) * sc, Y = (y) => dy + (y - wy0) * sc;
-    const k = this.mapK; ctx.drawImage(this.mapCanvas, ax * k, ay * k, (bx - ax) * k, (by - ay) * k, X(ax), Y(ay), (bx - ax) * sc, (by - ay) * sc);
+    // yakın parçaların hepsi hazırsa genel resme hiç dokunulmaz: 3072 piksellik tuvalin her okunuşu, sonraki parça yazılırken bütün resmin
+    // kopyalanmasına yol açıyordu
+    let all = !!near && !!this._mapD; if (all) for (let ty = Math.floor(ay / MAPT); all && ty * MAPT < by; ty++) for (let tx = Math.floor(ax / MAPT); tx * MAPT < bx; tx++) if (!this.mapTile(tx, ty, near === 1 ? 1 : 2)) { all = false; break; }
+    const k = this.mapK; if (!all) ctx.drawImage(this.mapCanvas, ax * k, ay * k, (bx - ax) * k, (by - ay) * k, X(ax), Y(ay), (bx - ax) * sc, (by - ay) * sc);
     if (!near) return;
     for (let ty = Math.floor(ay / MAPT); ty * MAPT < by; ty++) for (let tx = Math.floor(ax / MAPT); tx * MAPT < bx; tx++) {
       const c = this.mapTile(tx, ty, near === 1 ? 1 : 2);

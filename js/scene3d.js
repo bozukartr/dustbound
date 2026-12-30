@@ -1421,6 +1421,14 @@
     for (const [r, seg, acc] of railIndex(W).get(Math.floor(z0 / RCELL) * 4096 + Math.floor(x0 / RCELL)) || []) railMesh(m, r, seg, acc, x0, z0, x1, z1, 0, 0, W);   // kare: 512 piksel (js/view3d.js CH)
     return m.count ? new GPUMesh(gl, m, gl.TRIANGLES, true) : null;
   }
+  /* Aynı parça adım adım (js/view3d.js buildJob0): her adım çizginin en çok sekiz kısa parçası */
+  function railsBegin(gl, W, x0, z0, x1, z1) {
+    const m = new Mesh(4096), L = railIndex(W).get(Math.floor(z0 / RCELL) * 4096 + Math.floor(x0 / RCELL)) || []; let i = 0, k = 0;
+    return {
+      step(until) { while (i < L.length) { const [r, seg, acc] = L[i]; railMesh(m, r, seg.slice(k, k + 8), acc, x0, z0, x1, z1, 0, 0, W); if ((k += 8) >= seg.length) { i++; k = 0; } if (performance.now() > until) break; } return i >= L.length; },
+      finish() { return m.count ? new GPUMesh(gl, m, gl.TRIANGLES, true) : null; },
+    };
+  }
   // zemin penceresi: yükseklik ağı; rengi gölgelendiricide karo dokusundan (karo türü), pencere kamerayla kayar
   function terrainPart(gl, W, tx0, ty0, tw, th) {
     const job = terrainBegin(gl, W, tx0, ty0, tw, th);
@@ -1488,5 +1496,5 @@
     };
   }
 
-  Object.assign(D3, { STD, furnGhost, rugGhost, wallGhost, buildingPart, objectsPart, objectsBegin, railsPart, terrainPart, terrainBegin, palette, poleDir, signRuns, signText });
+  Object.assign(D3, { STD, furnGhost, rugGhost, wallGhost, buildingPart, objectsPart, objectsBegin, railsPart, railsBegin, terrainPart, terrainBegin, palette, poleDir, signRuns, signText });
 })();

@@ -719,6 +719,7 @@ const G = {
     Pace.begin(ts);
     const tf0 = performance.now();
     this.fno = (this.fno || 0) + 1;   // kare sayacı (kare başına iş bütçeleri için)
+    if (BgWork.last) BgWork.note(ts - BgWork.last, this.jsMs || 0); BgWork.last = ts; BgWork.begin(this.jsMs || 6, this.frameMs);   // js/pace.js
     const dt = clamp((ts - this.last) / 1000, 0, 0.05);   // zaman geri gitmez, uzun duraksama tek kareye yayılmaz
     // ekranın kare aralığı (yumuşatılmış): arka plan işlerinin bütçesi buna göre; 144 Hz'de 60 Hz'in bütçesi kareyi taşırır
     this.frameMs = this.frameMs ? this.frameMs + (clamp(ts - this.last, 2, 50) - this.frameMs) * 0.1 : 16.7;
@@ -729,8 +730,8 @@ const G = {
     if ((Touch.held || D3.down()) && this.state !== 'menu') { Input.endFrame(); requestAnimationFrame(t => this.frame(t)); return; }   // telefon dik tutuluyor ya da 3B çizici yeniden kuruluyor: oyun ve film durur
     if (Film.on) { Film.frame(dt); UI.update(dt); Input.endFrame(); requestAnimationFrame(t => this.frame(t)); return; }   // sinematik (js/film.js)
     try {
-      if (this.state === 'play' || this.state === 'dead') this.update(dt);
-      UI.update(dt);
+      const w0 = performance.now(); if (this.state === 'play' || this.state === 'dead') this.update(dt);
+      const w1 = performance.now(); UI.update(dt); const w2 = performance.now(); BgWork.u = w1 - w0; BgWork.i = w2 - w1; BgWork.d = 0;
       const ending = this.state === 'dead' || this.state === 'faint' ? this.state : '';
       if (this._ending !== ending) {
         this._ending = ending;
@@ -749,7 +750,7 @@ const G = {
         this._wheelDrawAt = wheel ? ts + 50 : still ? ts + (this.state === 'menu' ? 30 : 100) : undefined;
         if (!UI.mapShown() || this.mapBack) this.hyOk = false;   // harita arkasındaki kare olduğu gibi kalır, köşe karartması da
         // harita açıkken dünya durur, arkasında son kare kalır; o kare silindiyse (boy değişti, uygulamaya dönüldü) bir kez çizilir
-        if (this.world && this.player && (this.state === 'play' || this.state === 'dead' || this.state === 'faint') && (!UI.mapShown() || this.mapBack)) { this.mapBack = false; this.render(dt + (this._wheelDt || 0)); }
+        if (this.world && this.player && (this.state === 'play' || this.state === 'dead' || this.state === 'faint') && (!UI.mapShown() || this.mapBack)) { this.mapBack = false; const w3 = performance.now(); this.render(dt + (this._wheelDt || 0)); BgWork.d = performance.now() - w3; }
         else if (this.state === 'menu' && !UI.loadOn) { if (FX.drunkCss) FX.clearCss(); UI.menuBg(dt + (this._wheelDt || 0)); }
         this._wheelDt = 0;
         Film.handTick(this);   // sinematikten dönüş: film görüntüsü oyunun çizilen karelerinin üstünden kalkar

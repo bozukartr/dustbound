@@ -281,27 +281,27 @@
   const LIVING = /^(live|h|horse|an|bones|car|train|hat)\|/;
   const simple = () => !!G.settings.hyRes && !S.hi && !(D3.film && D3.film.on);
   /* make bir üreteç de döndürebilir (D3.humanSteps, horseSteps): lazy ise model parça parça kurulur, ekran kartına ayrı karede gider */
-  const MJ = new Map();
+  const MJ = new Map(), lastMesh = new WeakMap();
   function meshFor(key, make, lazy) {
     if (lazy && D3.film && D3.film.on) lazy = false;   // filmde çekimin kişisi bir kare bile eksik kalmaz (ağları çekimden önce kurulur: js/film.js buildCast)
     const lod = simple() && LIVING.test(key) ? 2 : 0;
     if (lod) key += '~';
     let m = S.meshes.get(key);
     if (!m) {
-      if (S.mfF !== S.frames) { S.mfF = S.frames; S.mfT = 0; }
-      if (lazy && S.mfT > 3) return null;
+      if (S.mfF !== S.frames) { S.mfF = S.frames; S.mfT = 0; S.mfC = BgWork.room(1.2, 3); }   // karenin ortak payından (js/pace.js)
+      if (lazy && S.mfT > S.mfC) { BgWork.need = true; return null; }
       const t0 = performance.now(), spent = () => S.mfT + performance.now() - t0;
       D3.meshLod = lod;
       try {
         let q = MJ.get(key), src = q ? q.m || q.g : make();
         if (src && src.next) {
           if (!q && lazy) MJ.set(key, q = { g: src, m: null, f: 0 }); if (q) q.f = S.frames;
-          for (;;) { const r = src.next(); if (r.done) { src = r.value; break; } if (lazy && spent() > 2.2) return null; }
-          if (q) { q.m = src; if (lazy && spent() > 1.2) return null; }
+          for (;;) { const r = src.next(); if (r.done) { src = r.value; break; } if (lazy && spent() > S.mfC * 0.75) { BgWork.need = true; return null; } }
+          if (q) { q.m = src; if (lazy && spent() > S.mfC * 0.4) { BgWork.need = true; return null; } }
         }
         MJ.delete(key); m = new GPUMesh(D3.renderer.gl, src, D3.renderer.gl.TRIANGLES, true, null, LIVING.test(key));
-      } finally { D3.meshLod = 0; S.mfT = spent(); }
-      S.meshes.set(key, m);
+      } finally { D3.meshLod = 0; const q0 = S.mfT; S.mfT = spent(); BgWork.spend(S.mfT - q0); BgWork.mesh = S.mfT; }
+      S.meshes.set(m.key = key, m);
     }
     m.used = S.frames;
     return m;
@@ -1337,7 +1337,9 @@
         if (fishing) L.rod = false; // dynamic rod replaces the rigid NPC prop
         const rotS = c.e && c.e.dead && c.e.rot && c.e !== P ? g.rotStage(c.e) : 0; if (rotS) L.rot = rotS;   // js/remains.js
         const key = liveKey(c.e, L);
-        const mesh = meshFor(key, () => D3.humanSteps(L, true), c.e !== P);
+        // görünüşü değişen (maske, şapka, giysi) kişinin yeni modeli parça parça kurulur; hazır olana kadar eskisi çizilir
+        const om = c.e && lastMesh.get(c.e), old = om && S.meshes.get(om.key) === om ? om : null; let mesh = meshFor(key, () => D3.humanSteps(L, true), c.e !== P || !!old);
+        if (mesh) { if (c.e && om !== mesh) lastMesh.set(c.e, mesh); } else if (old) { mesh = old; mesh.used = S.frames; }
         if (!mesh || (c.e && c.e !== P && skipH.has(c.e))) continue;
         const ph = ((c.e && c.e.id) || 0) * 1.7;
         const actor = c.e;
@@ -2357,16 +2359,26 @@
     D3.meshLod = SC.lod || 0;
     try { return buildJob0(gl, W, j, until); } finally { D3.meshLod = 0; }
   }
+  /* Bölünemeyen adımların (bina, bloğun ekran kartına hazırlanması) yumuşatılmış süresi: karede yer kalmadıysa sonraki kareye kalır.
+     Karenin ilk işiyse her hâlde yapılır */
+  const COST = { b: 3, f: 1.5 };
+  const late = (k, until) => { const n = performance.now(); return until !== Infinity && n - SC.loopT > 0.35 && n + COST[k] > until; };
+  const timed = (k, fn) => { const a = performance.now(), r = fn(); COST[k] += (Math.min(performance.now() - a, 12) - COST[k]) * 0.2; return r; };
   function buildJob0(gl, W, j, until) {
     const op = j.part, om = j.mesh;
-    if (j.kind === 'b') { j.part = D3.buildingPart(gl, W, j.b); if (j.part) j.part.depth = j.b.depth || null; }
+    if (j.kind === 'b' && late('b', until)) return false;
+    if (j.kind === 'b') timed('b', () => { j.part = D3.buildingPart(gl, W, j.b); if (j.part) j.part.depth = j.b.depth || null; });
     else if (j.kind === 'o') {
       if (!j.gen) j.gen = D3.objectsBegin(gl, W, j.tx, j.ty, j.tx + BLK, j.ty + BLK);
-      const NT = D3.film && D3.film.nature; if (NT) NT.seen = false; const ok = j.gen.step(until); if (NT && NT.seen) j.gen.nat = true; if (!ok) return false;
-      j.nat = !!j.gen.nat; const r = j.gen.finish(); j.gen = null;   // nat: ağacı, çalısı ya da kayası var (filmde ayrıntılısı kurulur)
+      const NT = D3.film && D3.film.nature; if (NT) NT.seen = false; const ok = j.gen.step(until); if (NT && NT.seen) j.gen.nat = true; if (!ok || late('f', until)) return false;
+      j.nat = !!j.gen.nat; const r = timed('f', () => j.gen.finish()); j.gen = null;   // nat: ağacı, çalısı ya da kayası var (filmde ayrıntılısı kurulur)
       j.mesh = r.mesh; j.subs = r.subs; j.fires = r.fires; j.leafy = r.leafy; j.herbs = r.herbs; j.arts = r.arts; j.steam = r.steam; j.regrow = r.regrow;
     }
-    else j.mesh = D3.railsPart(gl, W, j.px, j.py, j.px + CH * 16, j.py + CH * 16);
+    else {
+      if (!j.gen) j.gen = D3.railsBegin(gl, W, j.px, j.py, j.px + CH * 16, j.py + CH * 16);
+      if (!j.gen.step(until) || late('f', until)) return false;
+      j.mesh = timed('f', () => j.gen.finish()); j.gen = null;
+    }
     if (op && op !== j.part) { freeMesh(op.mesh); if (op.ann) freeMesh(op.ann.mesh); }
     if (om && om !== j.mesh) freeMesh(om);
     j.ready = true; j.stale = j.ph = false; SC.list = null; SC.stats.built++;
@@ -2528,10 +2540,11 @@
       // bütçe ekranın kare süresine göre: 60 Hz'de görünür alanda eksik varken ~8 ms, yoksa ~3 ms; 144 Hz'de yarısı.
       // Eskiden sabit 14 ms'ydi ve bölünemeyen büyük bloklar onu da aşıp kareyi 20-50 ms'ye çıkarıyordu
       // yavaş işlemcide (telefon) karenin geri kalanından artan süreyle de sınırlıdır: kurulum kareyi taşırmaz
-      const fm = g.frameMs || 16.7, left = fm * 0.85 - Math.max(0, (g.jsMs || 0) - (SC.stats.ms || 0));
+      const fm = g.frameMs || 16.7, left = film ? fm : Math.min(fm * 0.85 - Math.max(0, (g.jsMs || 0) - (SC.stats.ms || 0)), BgWork.left - BgWork.used - (MJ.size ? 1.2 : 0));
       let budget = film ? film.budget : visReady ? (pend.some(j => !j.ready && inV(j.x, j.y, mx, my, VR + 120)) ? clamp(Math.min(fm * 0.5, left), 2.5, 9) : clamp(Math.min(fm * 0.2, left), 1, 4)) : 600;
       // oyuncunun yanında değişen blok (toplanan ot, kesilen ağaç, evde konan eşya) beklemez: birkaç karede yenilenir
       const j0 = pend[0]; if (!film && j0.stale && j0.ready && (j0.x - mx) ** 2 + (j0.y - my) ** 2 < 220 * 220) budget = Math.max(budget, clamp(fm * 0.35, 2.5, 6));
+      SC.loopT = performance.now();
       for (const j of pend) {
         if (performance.now() - now > budget) break;
         if (pri) {
@@ -2567,7 +2580,7 @@
       }
       SC.list = { parts, bparts, fires, leafy, herbs, arts, steam };
     }
-    SC.stats.ms = performance.now() - now; SC.stats.jobs = SC.jobs.size; SC.stats.pend = pend.length;
+    SC.stats.ms = performance.now() - now; SC.stats.jobs = SC.jobs.size; SC.stats.pend = pend.length; if (!film) { BgWork.need = pend.length > 0; BgWork.spend(SC.stats.ms); }
     if (pri) { let n = 0; for (const j of pend) if (j.pr < 5e5 && (!j.ready || j.stale) && !j.up) n++; SC.stats.need = n; }   // bu çekim için eksik kalan
     if (!SC.terr) { SC.stats.pend++; return null; }   // sinematik deposu arka planda kuruluyor (js/film.js)
     const sc = SC.scene || (SC.scene = { OX: 0, OZ: 0, lines: null });

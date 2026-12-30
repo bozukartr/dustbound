@@ -402,7 +402,7 @@ const DebugKit = {
       case 'perf':
         h = this.sec(Tr('Kare süresi'), `<canvas id="dbg-graph" width="720" height="120"></canvas>` + this.rows([[Tr('Ortalama / en uzun'), 'pavg'], [Tr('Güncelleme'), 'pupd'], [Tr('Çizim'), 'pren']]));
         if (GFX.OLD || G.hy) h += this.sec(Tr('Melez çizimin işlemci dökümü'), this.rows(this.SEGS().map(([k, n], i) => [n, 'sg' + i])) + this.rows([[Tr('Yükseklik tamponu: çizim / yama'), 'sgfg']]));
-        h += this.sec(Tr('Darboğaz ölçümü'), `<p class="dbg-note">${Tr('Çizim aşamaları sırayla kapatılıp ölçülür. Yarım dakika yerinde dur.')}</p><div class="dk-grid">${this.btn(Tr('Ölç'), 'bench')}${this.btn(Tr('Sonucu kopyala'), 'benchCopy')}</div><div class="dbg-bench" id="dbg-bench">${this.benchHtml || ''}</div>`); break;
+        h += this.sec(Tr('Darboğaz ölçümü'), `<p class="dbg-note">${Tr('Çizim aşamaları sırayla kapatılıp ölçülür. Yarım dakika yerinde dur.')}</p><div class="dk-grid">${this.btn(Tr('Ölç'), 'bench')}${this.btn(Tr('Uzun kareleri kopyala'), 'slowCopy')}${this.btn(Tr('Sonucu kopyala'), 'benchCopy')}</div><div class="dbg-bench" id="dbg-bench">${this.benchHtml || ''}</div>`); break;
       case 'town': {
         const id = this.townSel || this.town().id;
         const pick = `<div class="dk-pick"><select id="dbg-town" aria-label="${Tr('Kasaba')}">${W.towns.map(t => `<option value="${t.id}"${t.id === id ? ' selected' : ''}>${this.esc(t.n)}${t.spawned ? ' ●' : ''}</option>`).join('')}</select><button data-act="townReload">${Tr('Yenile')}</button></div>`;

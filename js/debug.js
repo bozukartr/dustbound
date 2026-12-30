@@ -391,6 +391,7 @@ const Debug = {
       case 'forget': G.resMem = {}; break;
       case 'logClear': this.log = []; this.refreshLog(); break;
       case 'bench': this.bench(); break;
+      case 'slowCopy': if (navigator.clipboard) navigator.clipboard.writeText(BgWork.report()).catch(() => {}); UI.feed(Tr`Kare kaydı kopyalandı: ${BgWork.slow.length} uzun kare.`); break;
       case 'benchCopy': if (this.benchTxt && navigator.clipboard) navigator.clipboard.writeText(this.benchTxt).catch(() => {}); UI.feed(Tr('Ölçüm panoya kopyalandı.')); break;
       case 'logCopy': { const txt = this.log.map(l => `[${l.t}] ${l.kind.toUpperCase()} ${l.msg}`).join('\n'); if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {}); UI.feed(Tr('Günlük panoya kopyalandı.')); break; }
     }

@@ -139,5 +139,38 @@ module.exports = {
       await p.evaluate(() => { G.settings.fps = false; G.applySettings(); });
     });
     t.eq(errs, [], 'sayfada hata yok');
+
+    await t.step('ortak arka plan payı: görünen iş varken görünmeyen bekler (en çok 8 kare), dolu karede az harcanır; uzun kare dökümüyle yazılır', async () => {
+      const r = await p.evaluate(() => {
+        const o = {}, B = BgWork, K = { ...B, slow: B.slow }, st = G.state, vs = Pace.vs;
+        const kare = (js, n = 60) => { for (let i = 0; i < n; i++) { B.used = 0; B.begin(js, 16.7); } return B.left; };
+        o.bos = kare(3); o.dolu = kare(15); kare(3); B.need = true; B.held = 0; o.bekle = []; for (let i = 0; i < 9; i++) o.bekle.push(B.idle(4)); B.need = false; o.serbest = B.idle(4); B.spend(B.left); o.bitti = B.room(1.2, 3); B.held = 0; o.bitik = B.idle(4);
+        B.slow = []; Pace.vs = 16.7; G.state = 'play'; B.note(17, 5); o.kisa = B.slow.length; B.note(40, 22); o.uzun = B.slow.length; o.rapor = B.report().split('\n').pop(); Object.assign(B, K); G.state = st; Pace.vs = vs; return o;
+      });
+      t.ok(r.bos > 5 && r.dolu <= 1.01, 'boş karede geniş, dolu karede dar pay', r); t.ok(r.bekle.slice(0, 7).every(v => v === 0) && r.bekle[7] > 0 && r.serbest > 1, 'görünen iş önce; bekleme sınırlı', r);
+      t.ok(r.bitti === 1.2 && r.bitik === 0, 'payı biten karede yalnız en az iş', r); t.ok(r.kisa === 0 && r.uzun === 1 && /;40;22\.0;/.test(r.rapor), 'yalnız uzun kare, dökümüyle', r);
+    });
+
+    await t.step('görünüşü değişen oyuncu hiçbir karede kaybolmaz; yeni modeli birkaç karede hazır olur (iki model kalitesinde)', async () => {
+      const r = await p.evaluate(() => {
+        const o = [], P = G.player, R = D3.renderer, S = D3.state, render = R.render, kay = { hat: P.look.hat, hy: G.settings.hyRes }; let ag = null;
+        R.render = function (sc, view, actors, ...rest) { ag = actors; return render.call(this, sc, view, actors, ...rest); };
+        try {
+          for (const hy of [1, 0]) {
+            G.settings.hyRes = hy; for (let i = 0; i < 4; i++) G.render(0.016); const adlar = () => { const m = new Map(); for (const [k, v] of S.meshes) m.set(v, k); return ag.map(a => m.get(a.mesh)).filter(k => /^live\|/.test(k || '')); };
+            const ilk = adlar(), eski = ilk.length; P.look.hat = P.look.hat === '#123456' ? '#654321' : '#123456'; let yok = 0, n = 0; for (; n < 90; n++) { G.render(0.016); const a = adlar(); if (a.length < eski) yok++; if (a.some(k => !ilk.includes(k))) break; } o.push({ hy, eski, yok, n });
+          }
+        } finally { R.render = render; P.look.hat = kay.hat; G.settings.hyRes = kay.hy; } return o;
+      });
+      t.ok(r.every(q => q.eski >= 1 && q.yok === 0 && q.n < 90), 'eski model yenisi gelene dek çizilir', r);
+    });
+
+    await t.step('ray dilimi adım adım kurulunca tek seferdekiyle aynı', async () => {
+      const r = await p.evaluate(() => {
+        const W = G.world, gl = D3.renderer.gl, q = W.rails[0], s = q[q.length >> 1], C = 512, x0 = Math.floor(s[0] / C) * C, y0 = Math.floor(s[1] / C) * C;
+        const a = D3.railsPart(gl, W, x0, y0, x0 + C, y0 + C), g = D3.railsBegin(gl, W, x0, y0, x0 + C, y0 + C); let n = 1; while (!g.step(0)) n++; const b = g.finish(); return { a: a && a.count, b: b && b.count, n };
+      });
+      t.ok(r.a > 100 && r.a === r.b && r.n > 1, 'aynı köşe sayısı, birden çok adım', r);
+    });
   },
 };
