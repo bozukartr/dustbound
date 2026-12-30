@@ -3921,7 +3921,7 @@ const UI = {
     const el = el_('div', 'modal fishing');
     const sea = !!G.skiff?.aboard;
     const waitTime = () => rnd(3,10) * (P.has('bait') ? .6 : 1) * (G.hasPerk('fisher') ? .6 : 1);
-    const st = { phase: 'cast', t: 0, wait: waitTime(), tension: 0.3, dist: 1, fish: null, power: 0 };
+    const st = { phase: 'cast', t: 0, wait: waitTime(), tension: 0.3, dist: 1, fish: null, power: 0 }, V3 = typeof D3 !== 'undefined' && D3.on3D && D3.on3D() ? D3 : null, yaw0 = V3 && V3.state.yaw;
     const tile = W.biomeAt(P.x, P.y);
     const heat = W.climateAt(P.x, P.y);
     const pool = fishPool(tile, heat);
@@ -3944,17 +3944,21 @@ const UI = {
     // dünyada olta (js/juice.js fishDraw): oyuncu suya döner; panel kapanınca biter
     G.fishing = { st, vt: 0, ph: st.phase, p0: 0, caught: false };
     if (!P.riding) Juice.fishFace(P);
-    const m = this.makeModal(el, { customInput: true, transparent: true, live: true, onClose: () => { G.fishing = null; } }), rode = !!P.riding;
+    const m = this.makeModal(el, { customInput: true, transparent: true, live: true, freeLook: true, onClose: () => { G.fishing = null; if (V3 && Input.device === 'pad' && Math.abs(angDiff(V3.state.yaw, yaw0)) > 0.02) V3.state.back = yaw0; } }), rode = !!P.riding;
     m.update = (dt) => {
       const I = Input;
       // dünya sürüyor: yaralanınca, bayılınca, başka bir işe geçince olta bırakılır
       if (G.state !== 'play' || P.dead || !!P.riding !== rode || G.fishing && G.fishing.stop) { this.pop(m); if (G.state === 'play' && !P.dead) this.feed(Tr('Oltayı bıraktın.'), 'warn'); return; }
       if (G.fishing) Juice.fishTick(G.fishing, dt);
-      if (m.born >= this.frame - 1) return;
+      // kamera serbesttir (js/view3d.js lookModal): fareyle, parmakla panelin dışında sürükleyerek (js/touch.js), kolda sağ çubukla
+      if (V3 && I.device === 'pad') { const a = I.aimVec(); if (a.m > 0.15) V3.lookBy(a.x * dt * 2.2 / V3.LOOK_YAW / V3.sensMul(), a.y * dt * 120 / V3.AIM_K / V3.sensMul()); }
+      // onay tuşu ya da sol fare düğmesi
+      const was = st.hd, dn = st.hd = I.down('confirm') || I.device === 'kb' && !!I.mouse.b[0]; if (m.born >= this.frame - 1) return;
+      const pr = I.pressed('confirm') || dn && !was, rl = I.released('confirm') || was && !dn;
       if (I.pressed('back')) { this.pop(m); return; }
       if (st.phase === 'cast') {
-        if (I.down('confirm')) st.power = Math.min(1, st.power + dt * 1.2);
-        if (I.released('confirm') && st.power > 0.1) {
+        if (dn) st.power = Math.min(1, st.power + dt * 1.2);
+        if (rl && st.power > 0.1) {
           st.range = Juice.castRange(P,st.power);
           if (!st.range) { st.phase = 'end'; st.msg = Tr('Şamandıra karada kaldı. Yeniden dene.'); draw(); return; }
           const x = P.x + Math.cos(P.ang)*st.range, y = P.y + Math.sin(P.ang)*st.range;
@@ -3970,10 +3974,10 @@ const UI = {
         }
         G.advanceClock(dt * MIN_PER_SEC * 2);   // dünyanın kendi saatinin üstüne: beklerken zaman üç kat akar
         if (st.t > st.wait) { st.phase = 'bite'; st.t = 0; Input.rumble(.5,.7,190); Audio_.play('plop', { vol: 1.5, rate: 0.8 }); Audio_.play('plop', { vol: 1.2, rate: 1.05, when: 0.16 }); }
-        if (I.pressed('confirm')) { st.msg = Tr('Çok erken çektin!'); st.phase = 'end'; }
+        if (pr) { st.msg = Tr('Çok erken çektin!'); st.phase = 'end'; }
       } else if (st.phase === 'bite') {
         st.t += dt;
-        if (I.pressed('confirm')) {
+        if (pr) {
           st.phase = 'reel';
           // efsanevi balığın suyunda ve vaktindeysen o vurmuş olabilir (js/legends.js): çok sert çeker, arada kaçmaya atılır
           const lg = G.legendFishBite();
@@ -3991,9 +3995,9 @@ const UI = {
         const vt = G.fishing.vt;
         const pull = (0.5 + Math.sin(vt * 4 + Math.sin(vt * 1.3) * 3) * 0.5) * st.str * (st.surge > 0 ? 1.8 : 1);
         const line = G.hasPerk('legendfish') ? 0.85 : 1;   // Derinlerin Ustası: misina daha zor gerilir
-        st.winding = I.down('confirm');
+        st.winding = dn;
         if (st.winding) Audio_.hold('reel', 'reel', 0.5 + st.tension * 0.5, 0.85 + st.tension * 0.4);
-        if (I.down('confirm')) { st.tension += dt * (L ? 0.3 + pull * 0.28 : 0.35 + pull * 0.5) * line; st.dist -= dt * (L ? (st.surge > 0 ? 0.02 : 0.17) : 0.18); }
+        if (dn) { st.tension += dt * (L ? 0.3 + pull * 0.28 : 0.35 + pull * 0.5) * line; st.dist -= dt * (L ? (st.surge > 0 ? 0.02 : 0.17) : 0.18); }
         else { st.tension -= dt * (L ? 0.6 : 0.55); st.dist += dt * (L ? 0.03 : 0.04) * pull; }
         st.tension = clamp(st.tension, 0, 1.01); st.dist = clamp(st.dist, 0, 1.2);
         if (st.tension >= 1) { st.msg = L ? Tr`Misina koptu! ${LEGEND_FISH[L].n} derinlere kaçtı; bugün bir daha vurmaz.` : Tr('Misina koptu!'); st.phase = 'end'; Audio_.ui('error'); if (L) G.legendFishLost(L); }
@@ -4013,7 +4017,7 @@ const UI = {
           if (P.has('bait') && chance(0.5)) P.removeItem('bait', 1);
         }
       } else if (st.phase === 'end') {
-        if (I.pressed('confirm')) { st.phase = 'cast'; st.power = 0; Object.assign(st,{legend:null, surge:0, wait:waitTime(), landed:false, fish:null, dist:1, tension:.3, winding:false, range:0}); }
+        if (pr) { st.phase = 'cast'; st.power = 0; Object.assign(st,{legend:null, surge:0, wait:waitTime(), landed:false, fish:null, dist:1, tension:.3, winding:false, range:0}); }
       }
       draw();
     };

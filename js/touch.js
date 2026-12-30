@@ -236,6 +236,7 @@ const Touch = {
     document.addEventListener('pointerdown', (e) => this.menuDown(e), true);
     document.addEventListener('pointerup', (e) => this.menuUp(e), true);
     document.addEventListener('pointercancel', (e) => this.menuUp(e), true);
+    document.addEventListener('pointermove', (e) => this.menuMove(e), { capture: true, passive: true });
     this.fit();
   },
   /* bayat parmak kayıtlarını siler (keep: şimdi basan parmak). Silinen kayıt yarıda kesilmiş sayılır: ateş etmez, seçmez */
@@ -266,6 +267,7 @@ const Touch = {
   menuDown(e) {
     if (e.pointerType !== 'touch' || typeof UI === 'undefined' || !UI.isModal()) return;
     const top = UI.top(), root = top && top.el, t = e.target;
+    if (root && !root.contains(t) && top.opts.freeLook && this.camLook()) { this.lk = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; }   // balık tutarken panelin dışında sürüklemek kamerayı döndürür
     if (!root || !root.contains(t)) return;
     const a = t.closest ? t.closest('[data-act]') : null;
     let act = a && root.contains(a) ? a.dataset.act : null;
@@ -277,7 +279,13 @@ const Touch = {
     this.mk.set(e.pointerId, code);
     this.menuT = performance.now(); this.menuAct = act;
   },
+  menuMove(e) {
+    const L = this.lk; if (!L || L.id !== e.pointerId) return;
+    const dx = e.clientX - L.x, dy = e.clientY - L.y; L.x = e.clientX; L.y = e.clientY;
+    if (UI.isModal() && UI.top().opts.freeLook && D3.lookBy) { const k = this.sens(); D3.lookBy(dx * k, dy * k); }
+  },
   menuUp(e) {
+    if (this.lk && this.lk.id === e.pointerId) this.lk = null;
     const code = this.mk.get(e.pointerId);
     if (code === undefined) return;
     this.mk.delete(e.pointerId);
