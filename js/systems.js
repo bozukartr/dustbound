@@ -41,10 +41,13 @@ const LAW_SPAWN = { MIN: 520, R: [560, 680, 800], SEEN: 3, PAD: 60 };
 const GameSystems = {
   /* ================= ZAMAN ================= */
   get dpy() { return paceOf(this.pace).dpy; },
+  get dpe() { return this.dpy * PACE_ECO; },   // para işlerinin yılı (js/data.js)
+  /* yaşlanma hızı oyun sırasında değişir: bugünkü yaş, tarih ve mevsim yerinde kalır */
+  paceSet(id) { const c = this.cal || [[0, this.dpy, 0]]; this.pace = id; this.cal = calTurn(c, this.day, this.dpy); },
   /* takvim (js/data.js calOf): d. günde geçmiş yıl, takvim yılı, yılın kaçıncı günü; a gününden b gününe geçen yıl */
   yearsAt(d = this.day) { return calYears(this.cal, this.dpy, d); },
   yearAt(d) { return START_YEAR + Math.floor(this.yearsAt(d)); },
-  yearDay(d = this.day) { const c = this.cal; return c && d < c.d ? d % c.o : (d + (c ? c.s : 0)) % this.dpy; },
+  yearDay(d = this.day) { if (!this.cal) return d % this.dpy; const [, n, s] = calSeg(this.cal, d); return (d + s) % n; },
   yearsBetween(a, b) { return this.yearsAt(b) - this.yearsAt(a) + 1e-9; },
   get day() { return Math.floor(this.clock / 1440); },
   get hour() { return (this.clock / 60) % 24; },

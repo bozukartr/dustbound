@@ -548,7 +548,7 @@ const BizCore = {
       }
       // ücretler ve bakım
       let wage = MGR_WAGE[B.tier] + this.crewWage(z.type); for (const s of z.staff) wage += s.w;
-      D.wage = wage; D.up = bizR2(B.p * 0.0007 + F.up); D.tax = bizR2(B.p * this.bizTownMul(this.bizTown(z.town)) * FIRM_FIN.tax * this.mayFirm(z.town) / this.dpy);
+      D.wage = wage; D.up = bizR2(B.p * 0.0007 + F.up); D.tax = bizR2(B.p * this.bizTownMul(this.bizTown(z.town)) * FIRM_FIN.tax * this.mayFirm(z.town) / this.dpe);
       if (z.ins) D.up += bizR2(this.bizValue(z) * FIRM_FIN.ins);
       this.firm.tax += D.tax;
       z.broke = !this.bizPay(z, wage + D.up) && (z.cash = 0, true);
@@ -610,7 +610,7 @@ const BizCore = {
     for (const p of L) { const q = n * T_.items * p.w / W; rev += q * this.prodBase(z, p); cost += q * this.prodCost(z, p); }
     const bulk = type === 'warehouse' ? [] : PRODS[type].filter(p => p.k === 'bulk');
     if (bulk.length) { const m = this.bizWorkUnit(type).b * 0.75 * 11; let bv = -1e9, br = 0, bc = 0; for (const p of bulk) { const q = m / p.t, r = this.bulkPrice(p.out, z.town, q, type), c = q * Object.keys(p.r).reduce((a, g) => a + p.r[g] * this.goodTown(g, z.town), 0); if (r - c > bv) { bv = r - c; br = r; bc = c; } } rev += br; cost += bc; }
-    const fix = MGR_WAGE[B.tier] + this.crewWage(type) + B.p * 0.0007 + B.p * FIRM_FIN.tax / this.dpy;
+    const fix = MGR_WAGE[B.tier] + this.crewWage(type) + B.p * 0.0007 + B.p * FIRM_FIN.tax / this.dpe;
     return { rev, cost, fix, net: rev - cost - fix, n };
   },
   /* İşletmenin değeri: yapı, donanım, mal */

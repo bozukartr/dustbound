@@ -2542,7 +2542,7 @@ const UI = {
       gfxPreset: [Tr('Düşük'), Tr('Orta'), Tr('Yüksek'), Tr('Ultra'), Tr('Özel')], hyRes: [Tr('Tam'), Tr('Yarım')], smooth: [Tr('Kapalı'), Tr('Hafif'), Tr('Güçlü')],
       fpsCap: [Tr('Sınırsız'), '144', '120', '60', '30'], shadows: [Tr('Kapalı'), Tr('Düşük'), Tr('Yüksek'), Tr('Ultra')],
       lightN: GFX.LIGHTS.map(String), weather: [Tr('Az'), Tr('Tam')], parts: [Tr('Az'), Tr('Normal'), Tr('Çok')], smoke: [Tr('Az'), Tr('Tam')],
-      bright: ['−20%', '−10%', Tr('Normal'), '+10%', '+20%'],
+      bright: ['−20%', '−10%', Tr('Normal'), '+10%', '+20%'], pace: LIFE_PACES.map(q => q.n),
       tkSize: TOUCH_SIZES.map(v => Math.round(v * 100) + '%'),
     };
     // telefonda kol takılı değilken kol ve fare satırları görünmez; dokunmatik ekranı olan her cihazda dokunmatik satırları vardır
@@ -2553,6 +2553,7 @@ const UI = {
         ['shake', Tr('Ekran Sarsıntısı'), 'bool'],
         ['fps', Tr('FPS Göster'), 'bool'],
         ['guideNew', Tr('Yeni Hayatta Rehber'), 'bool'],
+        ...(G.state === 'play' ? [['pace', Tr('Yaşlanma'), 'opt', Tr('Bir yıl yavaşta 30, normalde 20, hızlıda 10 oyun günüdür.')]] : []),   // yaş ve tarih yerinde kalır (js/systems.js paceSet)
       ] },
       { n: Tr('Ses'), a: 'harmonica', rows: [
         ['master', Tr('Ana Ses'), 'vol'],
@@ -2623,7 +2624,7 @@ const UI = {
     const el = el_('div', 'modal panel ev ev-kahve defter settings');
     let m;
     Evrak.book();
-    const cur = (k, t) => t === 'fs' ? Platform.isFullscreen() : t === 'lang' ? I18N.lang : k === 'zoom' ? (S.zoom || 0) : S[k];
+    const cur = (k, t) => t === 'fs' ? Platform.isFullscreen() : t === 'lang' ? I18N.lang : k === 'pace' ? LIFE_PACES.findIndex(q => q.id === G.pace) : k === 'zoom' ? (S.zoom || 0) : S[k];
     const valTxt = (k, t) => {
       const v = cur(k, t);
       if (t === 'vol') return Math.round(v * 100) + '%';
@@ -2659,6 +2660,7 @@ const UI = {
         this.relocalize(m.tab, 'lang');
         return;
       }
+      if (k === 'pace') { const n = LIFE_PACES.length, i = direct !== undefined ? direct : (cur(k, t) + d + n) % n; G.paceSet(LIFE_PACES[i].id); Audio_.ui('move'); render(); return; }
       if (t === 'fs') { G.setFullscreenPref(direct !== undefined ? direct : !Platform.isFullscreen()); setTimeout(() => { if (m.alive) render(); }, 250); return; }
       if (k === 'gpu') {
         const v = direct !== undefined ? direct : ((S.gpu || 0) + d + 3) % 3;

@@ -33,10 +33,10 @@
      sırayla dikilir: bina numaraları kayıttan kayda aynı kalır.
    ========================================================== */
 
-const DEV_POP = [12, 22, 38, 56, 80];   // basamağa göre sakin sayısı (başlangıç basamağında küçük/orta/büyük kasabanınki)
+const DEV_POP = [12, 22, 38, 52, 68];   // basamağa göre sakin sayısı (başlangıç basamağında küçük/orta/büyük kasabanınki)
 const DEV_POP_GHOST = 3;
-const DEV_BPT = { s: 5, m: 6, l: 5 };     // basamak başına yeni bina
-const DEV_BMAX = { s: 16, m: 18, l: 12 }; // kasabaya en çok bu kadar yeni bina
+const DEV_BPT = { s: 6, m: 7, l: 6 };     // basamak başına yeni bina
+const DEV_BMAX = { s: 20, m: 22, l: 14 }; // kasabaya en çok bu kadar yeni bina
 const DEV_LPT = { s: 3, m: 4, l: 5 };     // basamak başına yeni sokak lambası
 const DEV_ELEC = [1938, 1926, 1916, 1909, 1902];   // basamağa göre kasabaya elektriğin geldiği yıl (hayalet kasabaya gelmez)
 const DEV_POLE_GAP = 6;                             // elektrik direkleri arasında en az bu kadar karo
@@ -170,13 +170,7 @@ const DevWorldSystems = {
     const changed = new Set(), quiet = !!catchup;
     let area = false;
     // ---- yeni binalar: kasabanın ulaştığı en yüksek gelişmişliğe göre (yıkılmaz; gerilerken boşalır)
-    const want = s.ghost ? 0 : Math.min(DEV_BMAX[t.sz] || 12, Math.floor(Math.max(0, s.pk - this.devV0(t)) * (DEV_BPT[t.sz] || 5)));
-    let have = this.devBuilt(t) - ((D.hs && D.hs[t.id]) || 0);   // konut için dikilen evler gelişimin payından sayılmaz
-    for (let k = 0; have < want && k < (catchup ? 40 : 2); k++) {
-      const b = this.devNewBuilding(t, y, have, s, quiet);
-      if (!b) break;
-      changed.add(b); have++; area = true;
-    }
+    for (let k = 0; k < (catchup ? 40 : 3); k++) { const b = this.devGrow(t, y, s, quiet); if (!b) break; changed.add(b); area = true; }   // js/growth.js
     // ---- tahta perde: zirveden düştükçe binalar boşalır, toparlanınca yeniden açılır
     const cl = t.fd ? [] : this.devClosable(t, s.ghost), c = s.ghost ? 1 : clamp((s.pk - v) * 0.4, 0, 0.8), nShut = Math.round(c * cl.length);
     cl.forEach((b, k) => {
@@ -250,7 +244,7 @@ const DevWorldSystems = {
   },
   /* type türünden bir binaya yer bul, kaydını yaz ve dik (yer yoksa null). Konut da (js/townhome.js housingFill) bunu kullanır */
   devPlace(t, type, s, quiet, avoid, at) {
-    const spot = at || this.devSpot(t, type, avoid);
+    const spot = at || this.devFind(t, type, avoid);
     if (!spot) return null;
     const D = this.dev, key = 'd' + (D.nk++), def = BUILDINGS[type], W = this.world;
     // kapı yanında bağlama direği, yanda fıçı ya da sandık (boş yerlere)
@@ -321,11 +315,15 @@ const DevWorldSystems = {
      yolunu kapatmayan en iyi boş yer. Organik kasabada bina sokaktan en az bir karo geride durur; ızgara planlı şehirde
      cephe hizası kaldırımdır (veranda kaldırımın üstünde). Döner: { x, y, path: [karo dizini...] } ya da null.
      avoid: bu karonun çevresinde dikilmez (oyuncu) */
+  /* içeride yer yoksa kasaba dışa doğru büyür: kıyıda gittikçe uzağa bakılır */
+  devFind(t, type, avoid) {
+    let s = this.devSpot(t, type, avoid); if (!t.fd) for (const w of DEV_WIDE) { if (s) break; s = this.devSpot(t, type, avoid, null, w); } return s;
+  },
   /* okul ve benzin istasyonu kasabanın kıyısına da yapılır (out: sınırın dışına taşabileceği karo) */
-  devSpot(t, type, avoid, at0) {   // at0: yalnız bu yere (r karo çevresine) bakılır (js/found.js)
-    const out = BUILDINGS[type].school || type === 'gas' ? 7 : t.fd ? 3 : 1, far = at0 || out > 3 ? 30 : t.fd ? 18 : 14, tries = out > 3 ? 40 : 10;
+  devSpot(t, type, avoid, at0, wide = 0) {   // at0: yalnız bu yere (r karo çevresine) bakılır (js/found.js); wide: kıyıda aranacak uzaklık
+    const out = Math.max(wide, BUILDINGS[type].school || type === 'gas' ? 7 : t.fd ? 3 : 1), far = at0 || out > 3 ? 30 : t.fd ? 18 : 14, tries = out > 3 ? 40 : 10, pad = Math.max(3, wide);
     const W = this.world, def = BUILDINGS[type], bw = def.w, bh = def.h, inside = this.devInside(t), grid = t.plan === 'grid';
-    const gx0 = t.x - 3, gy0 = t.y - 3, GW = t.w + 6, GH = t.h + 8, N = GW * GH;
+    const gx0 = t.x - pad, gy0 = t.y - pad, GW = t.w + pad * 2, GH = t.h + pad * 2 + 2, N = GW * GH;
     // 0 boş, 1 yol kenarı (yürünür, dikilmez), 2 dolu, 3 taşıt yolu, 4 ayrılmış (yürünür, dikilmez), 5 kaldırım
     const occ = new Uint8Array(N), at = (x, y) => (y - gy0) * GW + (x - gx0), inG = (x, y) => x >= gx0 && y >= gy0 && x < gx0 + GW && y < gy0 + GH;
     for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
@@ -433,7 +431,7 @@ const DevWorldSystems = {
   devSetFace(b, f) { this.dev.face[this.bKey(b)] = f; b.face = f; },
   /* Binada çalışma: wait gün sonra iskele kurulur, birkaç gün sonra seviye lv olur */
   devWork(b, lv, wait) {
-    const d0 = this.day + wait, d1 = d0 + Math.max(1, Math.round(this.dpy * (0.25 + lv * 0.1)));
+    const d0 = this.day + wait, d1 = d0 + Math.max(1, Math.round(this.dpe * (0.25 + lv * 0.1)));
     (this.dev.wip || (this.dev.wip = {}))[this.bKey(b)] = [d0, d1, lv];
     return d1 - d0;
   },
@@ -624,7 +622,7 @@ const DevWorldSystems = {
     if (!this.dev || !this.dev.towns[t.id]) return;
     const sd = (k) => ((this.seed ^ Math.floor(hash2(t.cx | 0, t.cy | 0, 78) * 1e9) ^ Math.imul(k + 1, 2654435761)) >>> 0);
     for (const b of t.buildings) if (b.dkey !== undefined && b.enter && b.staff && b.type !== 'sheriff') { setR(new RNG(sd(100000 + this.devKeyNum(b)))); mk('keeper', { work: b }, t.id + ':' + b.dkey); }
-    const N = this.devPop0(t), homes = t.buildings.filter(b => b.type === 'house' && !b.shut && b.home === undefined && !this.fabHome(b)).sort((a, b) => (b.dkey !== undefined) - (a.dkey !== undefined));
+    const x = this.popNew(t), N = x < 0 ? this.devPop0(t) : list.length + x, homes = t.buildings.filter(b => b.type === 'house' && !b.shut && b.home === undefined && !this.fabHome(b)).sort((a, b) => (b.dkey !== undefined) - (a.dkey !== undefined));
     for (let k = 0; list.length < N && k < 200; k++) { const R = new RNG(sd(k)); setR(R); const r = mk(R.pick(bag), {}, t.id + ':x' + k); if (homes.length) r.home = homes[k % homes.length]; }
     // gidenler: kapanan dükkânın esnafı; sonra sondan başa (yaşlı ve serseri en son)
     for (let i = list.length - 1; i >= 0; i--) if (list[i].work && list[i].work.shut) list.splice(i, 1);
@@ -653,7 +651,7 @@ const DevWorldSystems = {
   /* ---------------- yenileme ---------------- */
   devRefresh(t, changed) {
     const W = this.world;
-    W.refreshArea(t.x - 3, t.y - 3, t.x + t.w + 3, t.y + t.h + 4);
+    W.refreshArea(t.x - 13, t.y - 13, t.x + t.w + 13, t.y + t.h + 14);
     for (const b of changed || []) W.buildingDirty(b);
     t._lamps = null;
     if (this.dev && this.dev.elec && this.dev.elec[t.id]) this.devWires(t);   // yeni bina bir telin altına düştüyse tel başka direğe geçer
@@ -695,7 +693,7 @@ const DevWorldSystems = {
       if (S && S.ghost) this.devLights(t, true);
       if (S && S.pk === undefined) S.pk = Math.max(this.devV0(t), this.devVit(S));
       // çarpışma (yeni binalar ve lambalar), harita resmi; sakinler ve yol ızgarası yeniden kurulur
-      if (D.ops.some(op => op[1] === t.id) || lv !== undefined) W.refreshArea(t.x - 3, t.y - 3, t.x + t.w + 3, t.y + t.h + 4);
+      if (D.ops.some(op => op[1] === t.id) || lv !== undefined) W.refreshArea(t.x - 13, t.y - 13, t.x + t.w + 13, t.y + t.h + 14);
       if (D.elec[t.id]) this.devWires(t);   // sonradan dikilen binalarla son hâli
       t._res = null; t._grid = null; t._lamps = null;
     }

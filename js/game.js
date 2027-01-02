@@ -430,7 +430,7 @@ const G = {
     this.noteBountyState();
     const data = {
       depths: this.depths, below: this.upB?.depth ? { level:this.upB.depth.level, origin:this.upB.depth.origin, litBefore:this.upB.depth.litBefore, lit:!!P.lantern } : null,
-      v: SAVE_V, mapId: this.world._mapId, bt: this.world._bt, mapProgress: this.mapProgress, clock: this.clock, pace: this.pace, cal: this.cal || 0, difficulty: this.difficulty, background: this.background,
+      v: SAVE_V, mapId: this.world._mapId, bt: this.world._bt, mapProgress: this.mapProgress, clock: this.clock, pace: this.pace, cal: this.cal || [[0, this.dpy, 0]], difficulty: this.difficulty, background: this.background,
       profile: this.profile,
       player: { x: sat ? sat.x0 : P.x, y: sat ? sat.y0 : P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, struck: P.struck || 0, torchT: P.torchT || 0, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, wear: P.wear, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: P.riding ? (P.riding.kind === 'wagon' ? 2 : 1) : 0 },
       horse: h ? { breed: h.breed, name: h.name, named: h.named, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead, shod: h.shod } : null,
@@ -680,6 +680,7 @@ const G = {
     if (d.below && !Underground.restore(this,d) && this.world.blocked(P.x,P.y,4,true,!p.riding)) {
       const t=this.nearestTown(P.x,P.y); P.x=t.spawn.x; P.y=t.spawn.y;
     }
+    part('pop', () => this.popHeal());   // sınırsız kalabalıklaşmış eski kayıt (js/growth.js)
     try { SaveMove.settle(this, d, this._fresh); } catch (e) { console.warn('kayıttaki yer denetlenemedi', e); } this._keepOff = this._fresh = null;   // dünyada artık kapalı olan bir yerde kaydedilmişse en yakın boş yere
     Platform.syncAchievements(this.achieved);
     this._saveLost = Object.keys(lost).length ? lost : null;
@@ -1929,6 +1930,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(DriveSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(GroundworkSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(MemorialSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(KinSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(GrowthSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CeremonySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(GossipSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(FavorSystems));

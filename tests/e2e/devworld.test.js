@@ -174,13 +174,14 @@ module.exports = {
 
     await t.step('nüfus basamağa göre değişir; kasabanın eski sakinleri aynı kalır, yeni dükkâna esnaf gelir', async () => {
       const r = await p.evaluate(() => {
-        const T = TH.town('harlow'), L = G.residents(T), byId = new Map(L.map(x => [x.id, x.name]));
+        const T = TH.town('harlow'), n0 = G.popAlive(T), cap = G.popCap(T), d0 = G.settlement ? G.settlement.last : G.day; for (let k = 1; k < 60; k++) G.settleDay(d0 + k); G.settlement.last = d0;   // yeni yerler gün gün gelenlerle dolar
+        const L = G.residents(T), byId = new Map(L.map(x => [x.id, x.name]));
         const same = __res0.filter(([id, n]) => byId.has(id)).every(([id, n]) => byId.get(id) === n);
         const kept = __res0.filter(([id]) => byId.has(id)).length;
         const dshops = T.buildings.filter(b => b.dkey && b.enter && b.staff && b.type !== 'sheriff' && !b.shut);
-        return { n: L.length, pop: G.devPop(T), same, kept, keepers: dshops.every(b => !!G.keeperOf(b)), ds: dshops.length };
+        return { n0, n: G.popAlive(T), cap, same, kept, keepers: dshops.every(b => !!G.keeperOf(b)), ds: dshops.length };
       });
-      t.eq(r.n, r.pop, 'sakin sayısı');
+      t.ok(r.n > r.n0 && r.n >= r.cap * 0.85 && r.n <= r.cap * 1.1, 'sakin sayısı', r);
       t.ok(r.same && r.kept >= 10, 'eski sakinlerin adı aynı', r);
       t.ok(r.keepers, 'yeni dükkânların esnafı', r);
     });

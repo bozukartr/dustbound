@@ -125,7 +125,7 @@ const MayorSystems = {
   maySchoolTry(t, R) {
     const b0 = this.maySchool(t), D = this.dev, S = this.devOf(t), P = this.player; if (b0) { R.s = 2; if (!b0.wip && !D.wip[this.bKey(b0)] && !R.so) { R.so = 1; if (this.curTown === t.id || this.mayMe(t)) UI.toast(Tr('Okul Açıldı'), Tr`${t.n} · Çocuklar yarın derse başlıyor`, 'biz'); } return; }
     if (R.s !== 1 || (R._st = (R._st || 0) + 1) % 6 !== 1) return; const cost = this.mayMe(t) ? 0 : this.maySchoolP(t); if (R.c < cost) return;   // seçilen başkan parayı biriktirir, senin okulun peşin ödendi
-    const spot = this.devSpot(t, 'school', { x: P.x >> 4, y: P.y >> 4 }), def = BUILDINGS.school;
+    const spot = this.devFind(t, 'school', { x: P.x >> 4, y: P.y >> 4 }), def = BUILDINGS.school;
     if (!spot) { R.s = 0; if (this.mayMe(t)) { R.c = bizR2(R.c + this.maySchoolP(t)); UI.feed(Tr`🗳 ${t.n}: okula uygun yer yok, para kasaya döndü.`, 'warn'); } else { R.x = 1; } return; }
     if (this.devSeenB({ x: spot.x, y: spot.y, w: def.w, h: def.h })) return; const b = this.devPlace(t, 'school', S, false, { x: P.x >> 4, y: P.y >> 4 }); if (!b) return;
     if (D.hs) D.hs[t.id] = (D.hs[t.id] || 0) + 1; R.c = bizR2(R.c - cost); R.s = 2; R.so = 0; this.devWork(b, Math.max(1, bLv(b)), 0); b.wip = true; this.devRefresh(t, new Set([b])); this.unstickOwned();
