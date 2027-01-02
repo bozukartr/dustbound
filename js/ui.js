@@ -4101,17 +4101,19 @@ const UI = {
     if (lg) lg.onclick = () => { this.pop(m); G.deleteSave(); this.showLegacy(); };
     $('#ds-menu', el).onclick = () => { this.closeAll(); if (hard) G.deleteSave(); this.showMainMenu(); };
   },
-  showLegacy() {
+  /* hayatın özeti. fin: 'ecel' ya da 'emekli' (js/finale.js), yoksa ölüm */
+  showLegacy(fin) {
     const P = G.player, S = G.stats;
     const born = START_YEAR - START_AGE;
     const ach = Object.keys(G.achieved).length;
-    const epit = G.honor > 50 ? Tr('Dürüst biriydi; iyi yaşadı, iyi öldü.') : G.honor < -50 ? Tr('Kanunun kovaladığı, halkın korktuğu biriydi.') : Tr('Batının tozunda iz bırakan sıradan bir hayat.');
+    const epit = fin === 'emekli' ? (G.honor < -50 ? Tr('Kapısını kilitler, pencereye sırtını dönmez.') : Tr('Kapısı açık, kahvesi ocakta.')) : G.honor > 50 ? Tr('Dürüst biriydi; iyi yaşadı, iyi öldü.') : G.honor < -50 ? Tr('Kanunun kovaladığı, halkın korktuğu biriydi.') : Tr('Batının tozunda iz bırakan sıradan bir hayat.');
     const el = el_('div', 'modal legacy');
     el.innerHTML = `<div class="paper"><div class="np-h">${'THE FRONTIER GAZETTE'}</div><div class="np-d">${Tr`${G.dateStr()} • Fiyatı 5 sent`}</div>
-      <div class="np-t">${Tr('ACI KAYIP')}</div>
+      <div class="np-t">${fin === 'emekli' ? Tr('SİLAHINI DUVARA ASTI') : fin ? Tr('BİR ÖMÜR') : Tr('ACI KAYIP')}</div>
       <div class="np-body"><canvas id="lg-portrait" width="160" height="192"></canvas>
       <div><h2>${escapeHtml(P.name)}</h2><div class="np-y">${born} – ${G.year}</div>
-      <p>${Tr`${escapeHtml(P.name)}, ${G.age} yaşında ${G.deathCause} sebebiyle hayatını kaybetti.`} ${G.family.spouse ? Tr`Geride eşi ${G.family.spouse.name}` + (G.family.children.length ? Tr` ve ${G.family.children.length} çocuğunu (${G.family.children.map(c => c.name).join(', ')})` : '') + Tr(' bıraktı.') : Tr('Arkasında bir aile bırakmadı.')}</p>
+      <p>${fin === 'emekli' ? Tr`${escapeHtml(P.name)}, ${G.age} yaşında köşesine çekildi.` : fin ? Tr`${escapeHtml(P.name)}, ${G.age} yaşında uykusunda öldü.` : Tr`${escapeHtml(P.name)}, ${G.age} yaşında ${G.deathCause} sebebiyle hayatını kaybetti.`} ${fin === 'emekli' ? '' : G.family.spouse ? Tr`Geride eşi ${G.family.spouse.name}` + (G.family.children.length ? Tr` ve ${G.family.children.length} çocuğunu (${G.family.children.map(c => c.name).join(', ')})` : '') + Tr(' bıraktı.') : Tr('Arkasında bir aile bırakmadı.')}</p>
+      ${G.finLines().length ? `<ul class="np-l">${G.finLines().map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>` : ''}
       <p><i>"${epit}"</i></p>
       <table class="stats"><tr><td>${Tr`Yaşanan gün`}</td><td>${G.day}</td></tr><tr><td>${Tr`Avlanan hayvan`}</td><td>${S.animals}</td></tr><tr><td>${Tr`Kazanılan para`}</td><td>${fmtMoney(S.earned)}</td></tr><tr><td>${Tr`Keşfedilen yer`}</td><td>${G.discovered.size}</td></tr><tr><td>${Tr`Başarımlar`}</td><td>${ach}/${ACHIEVEMENTS.length}</td></tr><tr><td>${Tr`Onur`}</td><td>${Math.round(G.honor)}</td></tr></table></div></div>
       <div class="ds-items"><div class="p-item nav pref" id="lg-menu">${Tr('Ana Menü')}</div></div></div>`;

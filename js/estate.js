@@ -57,7 +57,7 @@ const EstateSystems = {
     const U = UI, P = this.player;
     if (!this.estate) return o === O.DESK ? null : undefined;
     switch (o) {
-      case O.BED: return { label: Tr('Yatağın'), acts: [{ n: Tr('Uyu'), qe: ['sleep', 'home'], fn: () => U.openSleep('home') }, { n: Tr('Oyunu Kaydet'), fn: () => this.saveGame() }] };
+      case O.BED: return { label: Tr('Yatağın'), acts: [{ n: Tr('Uyu'), qe: ['sleep', 'home'], fn: () => U.openSleep('home') }, { n: Tr('Oyunu Kaydet'), fn: () => this.saveGame() }, ...this.finActs()] };
       case O.HOMECHEST: return { label: Tr('Sandık'), acts: [{ n: Tr('Sandığı Aç'), fn: () => U.openStash() }] };
       case O.STOVE: return { label: Tr('Ocak'), acts: [{ n: Tr('Yemek Pişir'), fn: () => U.openCook() }] };
       case O.TUB: return { label: Tr('Küvet'), acts: [{ n: Tr('Sıcak Banyo'), fn: () => { P.clean = 100; P.warmBuff = Math.max(P.warmBuff, 60); UI.feed(Tr('🛁 Malikanenin banyosunda sıcak bir banyo yaptın.')); this.advanceClock(30); } }] };

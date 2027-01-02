@@ -57,7 +57,7 @@ module.exports = {
 
     await t.step('kredi, vergi, sigorta ve ödenmeyen kredide el koyma', async () => {
       const r = await p.evaluate(() => QUIET(() => { const b0 = G.bank, m0 = G.player.money, mx = G.loanMax(); G.loanTake(100); const L = Object.assign({}, G.firm.loan), got = G.bank + G.player.money - b0 - m0; G.advanceClock(1440); const paid = L.left - G.firm.loan.left;
-        G.firm.tax = 12; G.firm.due = 0; const d = G.dpy - (G.bday % G.dpy); G.bank = 0; G.advanceClock(1440 * d); const due = G.firm.due; G.bank = 200; G.taxPay(); const due2 = G.firm.due;
+        G.firm.tax = 12; G.firm.due = 0; const d = G.dpy - (G.bday % G.dpy); const ln = G.firm.loan; G.firm.loan = null; G.bank = 0; G.advanceClock(1440 * d); G.firm.loan = ln; const due = G.firm.due; G.bank = 200; G.taxPay(); const due2 = G.firm.due;
         Z.cash = 100; Z.ins = false; G.robLoss(Z); const a = 100 - Z.cash; Z.cash = 100; Z.ins = true; G.robLoss(Z); const c = 100 - Z.cash; Z.ins = false;
         const n0 = G.biz.length; G.bank = 0; for (const z of G.biz) { z.cash = 0; z.bank = false; } let k = 0; for (; k < 9 && G.firm.loan; k++) { G.bank = 0; G.firmDaily(); } return { mx, got, paid, pay: L.pay, due, due2, a, c, k, n0, n1: G.biz.length }; }));
       t.ok(r.mx >= 100 && Math.abs(r.got - 100) < 0.01, 'kredi verilir', r); t.near(r.paid, r.pay, 0.02, 'günlük taksit'); t.ok(r.due > 10, 'yıl dönümünde vergi', r.due); t.eq(r.due2, 0, 'vergi ödenir'); t.ok(r.a > 5 && r.c < r.a * 0.35, 'sigorta zararın çoğunu karşılar', r); t.ok(r.n1 === r.n0 - 1 && r.k <= 6, 'beş ödenmeyen taksitte dükkâna el konur', r);

@@ -136,7 +136,7 @@
     return { x, y, lx, ly, px, py, f };
   }
   const seat = (S, a) => { a.n.state = 'sit'; };
-  Film.taleKit = { pair, fireStage, stoneMesh, seat, myLook };   // hikâye filminin köprü sahneleri aynı parçalarla kurulur (tools/story-film)
+  Film.taleKit = { pair, fireStage, stoneMesh, headstone, seat, myLook };   // hikâye filminin köprü sahneleri aynı parçalarla kurulur (tools/story-film)
   Film.add('ates', (S, o) => {
     const H = o.at, F = fireStage(S, H), T = G.tale; S.enter = 'black'; S.exit = 'game'; S.fadeIn = 2.2; S.hour = 22.6; S.look = Object.assign({}, NIGHT, { sat: 0.70 }); S.noCam = true; S.endHour = 5.6;   // son: şafak (js/tale.js taleEnded)
     const A = S.actor('A', STORY_CAST.silas, F.lx, F.ly, Math.atan2(F.y - F.ly, F.x - F.lx), { age: 66 }), B = S.actor('P', myLook(), F.px, F.py, Math.atan2(F.y - F.py, F.x - F.px), { age: G.age }); seat(S, A); seat(S, B);

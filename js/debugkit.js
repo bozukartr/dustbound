@@ -42,7 +42,7 @@ const DebugKit = {
     const who = (w, k, town, n) => ['yuz:' + w + ':' + k + ':' + town, n];
     return [['acilis', Tr('Açılış')], ['varis', Tr('Varış')], ['uyanis', Tr('Ölümden dönüş')], who('garrick', 'garrick1', 'stclement', 'Garrick 1'), who('garrick', 'garrick2', 'stclement', 'Garrick 2'), who('reddick', 'reddick1', 'fortmercy', 'Reddick 1'), who('reddick', 'reddick2', 'fortmercy', 'Reddick 2'),
       who('marsh', 'marsh2', 'stclement', 'Marsh 1'), who('marsh', 'marsh3', 'stclement', 'Marsh 2'), who('oakes', 'oakes1', 'millbrook', 'Oakes 1'), who('oakes', 'oakes2', 'millbrook', 'Oakes 2'), who('reyes', 'reyes2', '', 'Reyes'),
-      ['tas', Tr('Mezar taşı')], ['ates', Tr('Ateşin başı')], ['sonkis', Tr('Son kış')], ['cenaze', Tr('Cenaze (Tek Hayat)')]];
+      ['tas', Tr('Mezar taşı')], ['ates', Tr('Ateşin başı')], ['sonkis', Tr('Son kış')], ['cenaze', Tr('Cenaze (Tek Hayat)')], ['veda', Tr('Son akşam')], ['taslar', Tr('Taşın başı')]];
   },
   /* Bir filmi izletir; hikâye, onur, para ve saat filmden önceki hâline döner */
   film(v) {
@@ -60,6 +60,7 @@ const DebugKit = {
       const c = this.near(G.cemeteries || []); if (!c) { back(); return Tr('Mezarlık bulunamadı.'); }
       o.at = [(c.tx + 4) * TS + 8, c.ty * TS + 8]; o.folk = G.residents(this.town()).filter(r => !r.dead && r.occ !== 'baby').slice(0, 5).map(r => ({ look: r.look, age: r.age || 40, kid: OCCS[r.occ].kid }));
     }
+    if (id === 'veda' || id === 'taslar') { Object.assign(o, { k: 'ecel' }, G.finStage()); if (id === 'taslar' && !o.grave) { back(); return Tr('Mezarlık bulunamadı.'); } }
     this.setMin(true); Film.play(id, o).then(r => { back(); if (r === false) this.say(Tr('Film açılamadı.'), 1); }, back);
   },
 

@@ -171,7 +171,7 @@ const UpFloorSystems = {   // G'ye katılır (js/game.js)
   /* Üst kattaki eşya: kendi dükkânında yatak kullanılır; başkasınınki aranabilir (hırsızlıktır, js/ruins.js). undefined: olağan eylem */
   upFurn(b, o, i) {
     if (!this.upSameRoom(b, i)) return null; const own = this.bizOf(b) || b.home !== undefined;
-    if (o === O.BED) return own ? { label: Tr('Yatağın'), acts: [{ n: Tr('Uyu'), fn: () => UI.openSleep('home') }, { n: Tr('Oyunu Kaydet'), fn: () => this.saveGame() }] } : null;
+    if (o === O.BED) return own ? { label: Tr('Yatağın'), acts: [{ n: Tr('Uyu'), fn: () => UI.openSleep('home') }, { n: Tr('Oyunu Kaydet'), fn: () => this.saveGame() }, ...this.finActs()] } : null;
     if (o === O.CHAIR || o === O.SOFA || o === O.ARMCHAIR || o === O.PIANO || o === O.STOVE) return undefined;
     const S = own ? null : this.searchSpec(o); if (!S || o === O.TABLE || o === O.CARDTABLE || o === O.WASHSTAND) return null;
     const run = this.searchRun(b, i, o); if (this.searchedAt(b, run[0])) return null;
