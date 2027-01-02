@@ -91,7 +91,7 @@ module.exports = {
         G.dev.yr = {};
         return { crime: g0 - g1, help: g2 - g0 };
       });
-      t.near(r.crime, 0.018, 1e-9, 'üç suç'); t.near(r.help, 0.015, 1e-9, 'temizlenen kamp ve teslim edilen kaçak');
+      const k = await p.evaluate(() => DEV_RUSH); t.near(r.crime, 0.018 * k, 1e-9, 'üç suç'); t.near(r.help, 0.015 * k, 1e-9, 'temizlenen kamp ve teslim edilen kaçak');
     });
 
     await t.step('kader olayları dünyadan dünyaya değişir', async () => {

@@ -59,14 +59,13 @@ module.exports = {
         Object.assign(g, { world: { towns, climateAt: (x, y) => G.world.climateAt(x, y) }, ents:[], settlement:null, resMem:{}, clock:0, horse:null });
         const office = towns.find(t => t.buildings.some(b => b.type === 'sheriff' && !b.shut));
         const id = g.sheriffId(office), start = g.population(), term = g.serviceYears(office);
-        let n = start, monotone = true;
+        let steady = true, top = 0;
         for (let d = 1; d <= g.dpy*term; d++) {
           g.clock = d*1440+480;
           g.settleDay(d);
           const now = g.population();
           g.settleDay(d);
-          monotone &&= now > n && g.population() === now;
-          n = now;
+          steady &&= g.population() === now; top = Math.max(top, now);
           if (d === 1) {
             const p = g.settlement.people[0];
             p.to = towns.find(t => t.id !== p.town && !t.ghost).id;
@@ -76,7 +75,7 @@ module.exports = {
         g.settlement = JSON.parse(JSON.stringify(g.settlement));
         const all = towns.flatMap(t => g.residents(t));
         const migrant = all.find(r => r.id === 'arrival:1:0');
-        return { monotone, distinct: new Set(all.map(r => r.id)).size === all.length,
+        const cap = towns.reduce((a, t) => a + g.popCap(t), 0); return { steady, grew: g.settlement.people.length > 3, held: top < Math.max(start, cap) * 1.25, distinct: new Set(all.map(r => r.id)).size === all.length,
           moved: !!migrant?.record.from && g.opOf(migrant) === 22, employee: all.some(r => r.occ === 'employee' && r.work),
           retired: all.some(r => r.id === id && r.occ === 'elder' && r.record.retired === term) && id !== g.sheriffId(office) };
       });

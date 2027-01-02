@@ -39,7 +39,7 @@ const RemainSystems = {
   // ılık havada iri beden için 1: soğukta ve karda neredeyse durur, sıcakta hızlanır; küçük av çabuk çürür. Takvimin temposuna uyar
   rotRate(o) {
     const k = o.k || o.kind, d = k === 'animal' ? ANIMALS[o.type] : null, T = -4 + this.world.climateAt(o.x, o.y) * 36 + SEASON_TEMP[this.season];
-    return clamp(0.15 + 0.047 * T, 0.15, 1.6) * (d ? d.len < 8 ? 1.7 : d.len < 14 ? 1.15 : 0.9 : 1) * (o.skinned ? 1.3 : 1) * 12 / this.dpy;
+    return clamp(0.15 + 0.047 * T, 0.15, 1.6) * (d ? d.len < 8 ? 1.7 : d.len < 14 ? 1.15 : 0.9 : 1) * (o.skinned ? 1.3 : 1) * 12 / this.dpe;
   },
   rotStep(o) {
     const c = this.clock; if (o.rotC === undefined || o.rot === undefined) { o.rot = o.rot || 0; o.rotC = c; if (o.rd === undefined) o.rd = c; return; }
@@ -68,7 +68,7 @@ const RemainSystems = {
 
   /* ---------------- yerdeki eşya ---------------- */
   // kaç gündür orada (takvimin temposuyla)
-  remAge(o) { return o.rd === undefined ? 0 : (this.clock - o.rd) / 1440 * 12 / this.dpy; },
+  remAge(o) { return o.rd === undefined ? 0 : (this.clock - o.rd) / 1440 * 12 / this.dpe; },
   // 0 iyi, 1 bozulmaya başlamış, 2 bozuk; efsanevi post bozulmaz
   remWorn(o) { const T = REM.THING[o.kind || o.k], a = this.remAge(o); return !T || !T.old || o.k === 'pelt' && ITEMS[o.id].legend || o.kind === 'pelt' && ITEMS[o.id].legend ? 0 : a >= T.bad ? 2 : a >= T.old ? 1 : 0; },
   // kayda geçen eşya: düşen silah, bırakılan post, iz ve sürüp bıraktığın eyerli at

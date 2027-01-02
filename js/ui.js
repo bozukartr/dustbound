@@ -2542,7 +2542,7 @@ const UI = {
       gfxPreset: [Tr('Düşük'), Tr('Orta'), Tr('Yüksek'), Tr('Ultra'), Tr('Özel')], hyRes: [Tr('Tam'), Tr('Yarım')], smooth: [Tr('Kapalı'), Tr('Hafif'), Tr('Güçlü')],
       fpsCap: [Tr('Sınırsız'), '144', '120', '60', '30'], shadows: [Tr('Kapalı'), Tr('Düşük'), Tr('Yüksek'), Tr('Ultra')],
       lightN: GFX.LIGHTS.map(String), weather: [Tr('Az'), Tr('Tam')], parts: [Tr('Az'), Tr('Normal'), Tr('Çok')], smoke: [Tr('Az'), Tr('Tam')],
-      bright: ['−20%', '−10%', Tr('Normal'), '+10%', '+20%'],
+      bright: ['−20%', '−10%', Tr('Normal'), '+10%', '+20%'], pace: LIFE_PACES.map(q => q.n),
       tkSize: TOUCH_SIZES.map(v => Math.round(v * 100) + '%'),
     };
     // telefonda kol takılı değilken kol ve fare satırları görünmez; dokunmatik ekranı olan her cihazda dokunmatik satırları vardır
@@ -2553,6 +2553,7 @@ const UI = {
         ['shake', Tr('Ekran Sarsıntısı'), 'bool'],
         ['fps', Tr('FPS Göster'), 'bool'],
         ['guideNew', Tr('Yeni Hayatta Rehber'), 'bool'],
+        ...(G.state === 'play' ? [['pace', Tr('Yaşlanma'), 'opt', Tr('Bir yıl yavaşta 30, normalde 20, hızlıda 10 oyun günüdür.')]] : []),   // yaş ve tarih yerinde kalır (js/systems.js paceSet)
       ] },
       { n: Tr('Ses'), a: 'harmonica', rows: [
         ['master', Tr('Ana Ses'), 'vol'],
@@ -2623,7 +2624,7 @@ const UI = {
     const el = el_('div', 'modal panel ev ev-kahve defter settings');
     let m;
     Evrak.book();
-    const cur = (k, t) => t === 'fs' ? Platform.isFullscreen() : t === 'lang' ? I18N.lang : k === 'zoom' ? (S.zoom || 0) : S[k];
+    const cur = (k, t) => t === 'fs' ? Platform.isFullscreen() : t === 'lang' ? I18N.lang : k === 'pace' ? LIFE_PACES.findIndex(q => q.id === G.pace) : k === 'zoom' ? (S.zoom || 0) : S[k];
     const valTxt = (k, t) => {
       const v = cur(k, t);
       if (t === 'vol') return Math.round(v * 100) + '%';
@@ -2659,6 +2660,7 @@ const UI = {
         this.relocalize(m.tab, 'lang');
         return;
       }
+      if (k === 'pace') { const n = LIFE_PACES.length, i = direct !== undefined ? direct : (cur(k, t) + d + n) % n; G.paceSet(LIFE_PACES[i].id); Audio_.ui('move'); render(); return; }
       if (t === 'fs') { G.setFullscreenPref(direct !== undefined ? direct : !Platform.isFullscreen()); setTimeout(() => { if (m.alive) render(); }, 250); return; }
       if (k === 'gpu') {
         const v = direct !== undefined ? direct : ((S.gpu || 0) + d + 3) % 3;
@@ -4099,17 +4101,19 @@ const UI = {
     if (lg) lg.onclick = () => { this.pop(m); G.deleteSave(); this.showLegacy(); };
     $('#ds-menu', el).onclick = () => { this.closeAll(); if (hard) G.deleteSave(); this.showMainMenu(); };
   },
-  showLegacy() {
+  /* hayatın özeti. fin: 'ecel' ya da 'emekli' (js/finale.js), yoksa ölüm */
+  showLegacy(fin) {
     const P = G.player, S = G.stats;
     const born = START_YEAR - START_AGE;
     const ach = Object.keys(G.achieved).length;
-    const epit = G.honor > 50 ? Tr('Dürüst biriydi; iyi yaşadı, iyi öldü.') : G.honor < -50 ? Tr('Kanunun kovaladığı, halkın korktuğu biriydi.') : Tr('Batının tozunda iz bırakan sıradan bir hayat.');
+    const epit = fin === 'emekli' ? (G.honor < -50 ? Tr('Kapısını kilitler, pencereye sırtını dönmez.') : Tr('Kapısı açık, kahvesi ocakta.')) : G.honor > 50 ? Tr('Dürüst biriydi; iyi yaşadı, iyi öldü.') : G.honor < -50 ? Tr('Kanunun kovaladığı, halkın korktuğu biriydi.') : Tr('Batının tozunda iz bırakan sıradan bir hayat.');
     const el = el_('div', 'modal legacy');
     el.innerHTML = `<div class="paper"><div class="np-h">${'THE FRONTIER GAZETTE'}</div><div class="np-d">${Tr`${G.dateStr()} • Fiyatı 5 sent`}</div>
-      <div class="np-t">${Tr('ACI KAYIP')}</div>
+      <div class="np-t">${fin === 'emekli' ? Tr('SİLAHINI DUVARA ASTI') : fin ? Tr('BİR ÖMÜR') : Tr('ACI KAYIP')}</div>
       <div class="np-body"><canvas id="lg-portrait" width="160" height="192"></canvas>
       <div><h2>${escapeHtml(P.name)}</h2><div class="np-y">${born} – ${G.year}</div>
-      <p>${Tr`${escapeHtml(P.name)}, ${G.age} yaşında ${G.deathCause} sebebiyle hayatını kaybetti.`} ${G.family.spouse ? Tr`Geride eşi ${G.family.spouse.name}` + (G.family.children.length ? Tr` ve ${G.family.children.length} çocuğunu (${G.family.children.map(c => c.name).join(', ')})` : '') + Tr(' bıraktı.') : Tr('Arkasında bir aile bırakmadı.')}</p>
+      <p>${fin === 'emekli' ? Tr`${escapeHtml(P.name)}, ${G.age} yaşında köşesine çekildi.` : fin ? Tr`${escapeHtml(P.name)}, ${G.age} yaşında uykusunda öldü.` : Tr`${escapeHtml(P.name)}, ${G.age} yaşında ${G.deathCause} sebebiyle hayatını kaybetti.`} ${fin === 'emekli' ? '' : G.family.spouse ? Tr`Geride eşi ${G.family.spouse.name}` + (G.family.children.length ? Tr` ve ${G.family.children.length} çocuğunu (${G.family.children.map(c => c.name).join(', ')})` : '') + Tr(' bıraktı.') : Tr('Arkasında bir aile bırakmadı.')}</p>
+      ${G.finLines().length ? `<ul class="np-l">${G.finLines().map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>` : ''}
       <p><i>"${epit}"</i></p>
       <table class="stats"><tr><td>${Tr`Yaşanan gün`}</td><td>${G.day}</td></tr><tr><td>${Tr`Avlanan hayvan`}</td><td>${S.animals}</td></tr><tr><td>${Tr`Kazanılan para`}</td><td>${fmtMoney(S.earned)}</td></tr><tr><td>${Tr`Keşfedilen yer`}</td><td>${G.discovered.size}</td></tr><tr><td>${Tr`Başarımlar`}</td><td>${ach}/${ACHIEVEMENTS.length}</td></tr><tr><td>${Tr`Onur`}</td><td>${Math.round(G.honor)}</td></tr></table></div></div>
       <div class="ds-items"><div class="p-item nav pref" id="lg-menu">${Tr('Ana Menü')}</div></div></div>`;

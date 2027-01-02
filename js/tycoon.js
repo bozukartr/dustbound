@@ -168,7 +168,7 @@ const TycoonSystems = {
     if (this.year < TEKEL_YEAR) return;
     const S = this.sectors();
     for (const k in S) {
-      if (S[k].lv < 3 || !chance(1 / (TEKEL_ODDS * this.dpy))) continue;
+      if (S[k].lv < 3 || !chance(1 / (TEKEL_ODDS * this.dpe))) continue;
       const m = Math.round(S[k].val * TEKEL_FINE);
       // önce bankadan, yetmezse cepten; ödenemeyen kısım itibarından düşer
       let left = m;
@@ -246,7 +246,7 @@ const TycoonSystems = {
     else if (L.length > 1) UI.feed(sum >= 0 ? Tr`🏦 Bankaların dün ${fmtMoney(sum)} kâr etti.` : Tr`🏦 Bankaların dün ${fmtMoney(-sum)} zarar etti.`, sum >= 0 ? '' : 'warn');
   },
   bankDay(z) {
-    const F = z.fin, t = this.bizTown(z.town), S = this.devOf(t), dpy = this.dpy;
+    const F = z.fin, t = this.bizTown(z.town), S = this.devOf(t), dpy = this.dpe;
     const R = BANK.rates[F.rd], L = BANK.lends[F.rl];
     // panik sürüyor: süre dolduysa banka batar
     if (F.run) { if (this.day >= F.run.until) this.bankFail(z); return 0; }
@@ -461,7 +461,7 @@ const TycoonSystems = {
       f.own = F.co; f.cy = F.cY; f.known = true;
       const n = Math.min(OIL_WELLS.length, 1 + Math.floor((y - F.cY) / OIL.rivalGap));
       for (let k = 0; k < n; k++) f.w[k] = { s: 'ok' };
-      f.rem = Math.max(F.res * 0.3, F.res - (y - F.cY) * this.dpy * n * OIL.out * 0.6);
+      f.rem = Math.max(F.res * 0.3, F.res - (y - F.cY) * this.dpe * n * OIL.out * 0.6);
     });
     this.oilApplyAll();
     this.secDirty();

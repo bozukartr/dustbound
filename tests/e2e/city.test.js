@@ -31,7 +31,7 @@ module.exports = {
         const fronts = new Set(), bad = [];
         let n = 0, doorOk = 0;
         for (const b of T0.buildings) {
-          if (b.type === 'station') continue;
+          if (b.type === 'station' || b.dkey !== undefined) continue;   // sonradan dikilen evler planın dışında, kıyıda olabilir (js/growth.js)
           n++; fronts.add(b.y + b.h);
           const x = b.x + (b.w >> 1), y = b.y + b.h, below = [1, 2, 3].map(k => W.tile[(y + k) * WW + x]);
           if (W.tile[y * WW + x] === T.PAVE && below.includes(T.COBBLE)) doorOk++; else bad.push(b.type);

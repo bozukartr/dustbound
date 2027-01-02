@@ -41,10 +41,13 @@ const LAW_SPAWN = { MIN: 520, R: [560, 680, 800], SEEN: 3, PAD: 60 };
 const GameSystems = {
   /* ================= ZAMAN ================= */
   get dpy() { return paceOf(this.pace).dpy; },
+  get dpe() { return this.dpy * PACE_ECO; },   // para işlerinin yılı (js/data.js)
+  /* yaşlanma hızı oyun sırasında değişir: bugünkü yaş, tarih ve mevsim yerinde kalır */
+  paceSet(id) { const c = this.cal || [[0, this.dpy, 0]]; this.pace = id; this.cal = calTurn(c, this.day, this.dpy); },
   /* takvim (js/data.js calOf): d. günde geçmiş yıl, takvim yılı, yılın kaçıncı günü; a gününden b gününe geçen yıl */
   yearsAt(d = this.day) { return calYears(this.cal, this.dpy, d); },
   yearAt(d) { return START_YEAR + Math.floor(this.yearsAt(d)); },
-  yearDay(d = this.day) { const c = this.cal; return c && d < c.d ? d % c.o : (d + (c ? c.s : 0)) % this.dpy; },
+  yearDay(d = this.day) { if (!this.cal) return d % this.dpy; const [, n, s] = calSeg(this.cal, d); return (d + s) % n; },
   yearsBetween(a, b) { return this.yearsAt(b) - this.yearsAt(a) + 1e-9; },
   get day() { return Math.floor(this.clock / 1440); },
   get hour() { return (this.clock / 60) % 24; },
@@ -96,6 +99,7 @@ const GameSystems = {
     const L = this.player.look;
     if (L.sex === 'm' && L.beard > 0) { L.beardLen = Math.min(1, (L.beardLen || 0.3) + 0.08); this.player._lk = null; }
     this.dailyTalk = {};
+    if (last) this.finDaily(d);   // ömrün sonu (js/finale.js)
     if (last) { if (live) this.soon(() => { if (this.state === 'play') this.saveGame(true); }); else this.saveGame(true); }
   },
   soon(f) { this._soon.push(f); },
@@ -1137,7 +1141,7 @@ const GameSystems = {
           return k >= 0 && k === this.hotelRoom(b) && this.hotelInRoom(b, k) ? { label: Tr`${k + 1} Numaralı Oda`, acts: [{ n: Tr('Uyu'), fn: () => U.openSleep('hotel') }] } : null;   // yalnızca kiraladığın odanın içinden
         }
         if (b.type === 'doctor') return { label: Tr('Muayene Yatağı'), acts: svc('heal') };
-        if (b.type === 'property' && this.props.includes(b.prop)) return { label: Tr('Yatağın'), acts: [{ n: Tr('Uyu'), fn: () => U.openSleep('home') }, { n: Tr('Oyunu Kaydet'), fn: () => this.saveGame() }] };
+        if (b.type === 'property' && this.props.includes(b.prop)) return { label: Tr('Yatağın'), acts: [{ n: Tr('Uyu'), fn: () => U.openSleep('home') }, { n: Tr('Oyunu Kaydet'), fn: () => this.saveGame() }, ...this.finActs()] };
         return null;
       case O.TUB: if (b.floor === -1 && downPlan(b)) return this.upSameRoom(b, i) && !this.bath ? { label: Tr('Küvet'), acts: [{ n: Tr('Küvete Gir'), fn: () => this.bathStart(b, i) }] } : null;
         return b.def.svc.includes('bath') ? { label: Tr('Küvet'), acts: svc('bath') } : null;
@@ -2001,6 +2005,7 @@ const GameSystems = {
     if (split) { this.soon(() => this.lifeTick(1)); this.soon(() => this.lifeTick(2)); } else this.lifeTick();   // düğün, cenaze ve kasabanın öbür olayları
     this.trafficTick();
     this.nomadTick();
+    this.finTick();
     // çiftlikler & kamplar
     for (const p of W.pois) {
       const d = dist(p.x, p.y, P.x, P.y);

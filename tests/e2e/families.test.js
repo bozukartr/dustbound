@@ -114,10 +114,10 @@ module.exports = {
         for (let y = 0; y < 20; y++) G.advanceClock(1440 * G.dpy); const ms = (performance.now() - t0) / (20 * G.dpy), L = G.residents(TH.town('harlow')), vac = [];
         for (const T of G.world.towns) if (!T.ghost) for (const b of T.buildings) if (b.enter && b.staff && !b.shut && b.type !== 'sheriff' && !G.keeperOf(b)) vac.push(T.id + ':' + b.type);
         const snap = () => JSON.stringify(G.world.towns.map(T => G.residents(T).filter(r => !r.dead).map(r => { const m = G.kinMate(r); return [r.id, r.name, r.occ, m && m.id, r.ma, r.work && r.work.id].join(); }).sort())), a = snap(); for (const T of G.world.towns) T._res = null; G.day; const b = snap();
-        return { n0, n1: G.population(), ms, grown: L.filter(r => id.includes(r.id) && !OCCS[r.occ].kid).length, kids: id.length, b: G.kin.b.length, w: G.kin.w.length, nat: Object.values(G.resMem).filter(m => m.nat).length, vac, kb: JSON.stringify(G.kin).length, same: a === b };
+        return { n0, n1: G.population(), ms, grown: L.filter(r => id.includes(r.id) && !OCCS[r.occ].kid).length, kids: id.length, b: G.kin.b.length, w: G.kin.w.length, nat: Object.values(G.resMem).filter(m => m.nat).length, vac, kb: JSON.stringify(G.kin).length, same: a === b, left: id.filter(i => !L.some(r => r.id === i)).length, over: G.world.towns.filter(T => !T.ghost && G.popAlive(T) > G.popCap(T) + 4).map(T => T.id) };
       });
-      t.ok(r.grown === r.kids && r.b > 20 && r.w > 10 && r.nat > 5, 'zaman işlemedi', r);
-      t.ok(!r.vac.length && r.n1 > r.n0 * 0.9 && r.n1 < r.n0 * 2.6, 'nüfus dengesi', r);
+      t.ok(r.grown + r.left === r.kids && r.grown > 0 && r.b > 20 && r.w > 10 && r.nat > 5, 'zaman işlemedi', r);
+      t.ok(!r.vac.length && !r.over.length && r.n1 > r.n0 * 0.9 && r.n1 < r.n0 * 1.7, 'nüfus dengesi', r);
       t.ok(r.kb < 60000 && r.ms < 40, 'kayıt büyüdü ya da gün dönümü yavaş', r);
       t.ok(r.same, 'yeniden kurulan kasaba farklı', r);
     });

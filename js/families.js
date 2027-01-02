@@ -27,7 +27,7 @@ const KinSystems = {
   /* ---------------- durum ---------------- */
   /* old: aileler gelmeden önceki bir kayıt. od: o gün yerine yenisi gelmiş ölüler (yeni gelenlerin adı ve yüzü eski sırayla çıkar) */
   kinNew(old) {
-    const K = { v: 1, d0: old ? this.day : 0, sn: old ? 0 : 1, p: {}, b: [], w: [], ev: [], last: old ? this.day : 0 };
+    const K = { v: 1, v2: old ? 0 : 1, d0: old ? this.day : 0, sn: old ? 0 : 1, p: {}, b: [], w: [], ev: [], last: old ? this.day : 0 };
     if (old) K.od = Object.keys(this.resMem || {}).filter(k => this.resMem[k].dead !== undefined && this.day - this.resMem[k].dead >= 3);
     return K;
   },
@@ -96,9 +96,9 @@ const KinSystems = {
   /* oyun sırasında doğan */
   kinChild(c, t, by) {
     const ma = by.get(c.ma), pa = by.get(c.pa), R = new RNG(this.personalSeed(c.id)), sx = R.chance(0.5) ? 'f' : 'm', sex = c.s || sx, look = randomLook(sex, R), par = pa || ma;
-    if (R.chance(0.7) && par) look.hair = c.hr || par.look0 || par.look.hair; if (par) look.skin = par.look.skin; look.hat = 'none'; look.coatLen = 0;
-    const home = (ma && ma.home) || (pa && pa.home) || t.buildings.find(b => b.type === 'house' && !b.shut) || t.buildings[0];
-    return { id: c.id, t, occ: 'kid', sex, look, name: R.pick(NAMES[sex]) + ' ' + c.n, home, jit: R.range(-0.5, 0.5), soc: R.next(), ent: null, inside: home, until: 0, errands: null, ei: 0, a0: 0, arr: c.d, ma: c.ma, pa: c.pa, sp: null, born: 1 };
+    if (R.chance(0.7) && par) look.hair = c.hr || par.look0 || par.look.hair; if (c.sk || par) look.skin = c.sk || (c.sk = par.look.skin); look.hat = 'none'; look.coatLen = 0;
+    const home = (ma && ma.home) || (pa && pa.home) || null;
+    return { id: c.id, t, occ: 'kid', sex, look, name: R.pick(NAMES[sex]) + ' ' + c.n, home: home || t.buildings.find(b => b.type === 'house' && !b.shut) || t.buildings[0], jit: R.range(-0.5, 0.5), soc: R.next(), ent: null, inside: home, until: 0, errands: null, ei: 0, a0: 0, arr: c.d, ma: c.ma, pa: c.pa, sp: null, born: 1 };
   },
 
   /* ---------------- listeye uygula ---------------- */
@@ -109,6 +109,7 @@ const KinSystems = {
     let by = new Map(list.map(r => [r.id, r]));
     for (const c of K.b) if (c.t === t.id && !(mem[c.id] && mem[c.id].dead !== undefined)) { const r = this.kinChild(c, t, by); list.push(r); by.set(r.id, r); }
     for (const w of K.w) this.kinWed(by.get(w[0]), by.get(w[1]));
+    this.popHomes(t, list);   // haneler evlere dengeli dağılır (js/growth.js)
     for (const r of list) { if (r.sp && !by.has(r.sp)) r.sp = null; this.kinJobSet(r); this.kinStage(r); }
     t._kix = null;
   },
@@ -174,6 +175,7 @@ const KinSystems = {
     const K = this.kin; if (!K || K.last >= d || !this.dev) return; K.last = d;
     if (this.cerDay) this.cerDay(d);   // dünün töreni kapanır, bugünkü evlilikler kütüğe geçer (js/ceremony.js)
     for (const t of this.world.towns) if (!t.ghost) this.lifeTown(t, d);
+    this.popDay(d);   // yer kalmayınca göç (js/growth.js)
   },
   lifeSay(text, d) { const S = this.census(d - 1); S.news.push({ d, text }); if (S.news.length > 18) S.news.shift(); },
   lifeTown(t, d) {
@@ -201,8 +203,9 @@ const KinSystems = {
       const a = b && W.filter(w => Math.abs(b.age - w.age - 2) < 12 && !(w.ma && w.ma === b.ma) && !(w.pa && w.pa === b.pa) && w.home !== b.home).sort((x, y) => Math.abs(b.age - x.age - 2) - Math.abs(b.age - y.age - 2))[0];
       if (a) this.wedPlan(t, a, b, d + 2, d);
     }
-    // doğum: ölenlerin yeri dolunca seyrekleşir (kasaba kalabalığa boğulmaz)
-    const room = L.filter(r => !r.dead).length < this.devPop(t) + this.settlement.people.filter(p => p.town === t.id).length ? 1 : 0.2;
+    // doğum: kasabada yer varken; yer dolunca seyrekleşir, çocuk çoksa hiç olmaz (js/growth.js)
+    let alive = 0, small = 0; for (const r of L) if (!r.dead) { alive++; if (r.occ === 'baby' || OCCS[r.occ].kid) small++; }
+    const room = small >= alive * POP.KIDS ? 0 : alive < this.popCap(t) ? 1 : POP.FULL;
     const kids = new Map(); for (const r of L) for (const p of [r.ma, r.pa]) if (p && !r.dead) kids.set(p, (kids.get(p) || 0) + 1);
     for (const m of [...L]) {
       if (m.dead || m.sex !== 'f' || m.age < KIN.MOM[0] || m.age > KIN.MOM[1] || (kids.get(m.id) || 0) >= KIN.KIDS || m.record?.to) continue;

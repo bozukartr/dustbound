@@ -20,6 +20,7 @@
      Günlük'ün Kasabalar sekmesi her kasabanın durumunu gösterir.
    ========================================================== */
 
+const DEV_RUSH = 1.6;      // büyüme hızı çarpanı (gerilemeye uygulanmaz)
 const DEV_CAMP_R = 6000;   // kasabanın güvenliğini etkileyen haydut kamplarının uzaklığı (px; kamplar kasabalardan 4–11 bin piksel uzakta)
 
 const DevSystems = {
@@ -76,7 +77,9 @@ const DevSystems = {
     w.fate = 0;
     for (const f of this.devFates(t)) if (y >= f.y && (!f.d || y < f.y + f.d)) w.fate += f.g;
     w.may = quiet ? 0 : this.mayGrow(t);   // okul, vergi, yardımcılar (js/mayor.js)
-    let g = w.base + w.rail + w.luck + w.safety + w.fate + w.may;
+    w.era = y < 1935 ? 0.014 : 0.004;   // batıya gelenler: 1930'lara dek çoğu kasaba büyür
+    let g = w.base + w.rail + w.luck + w.safety + w.fate + w.may + w.era;
+    if (g > 0) g *= DEV_RUSH;   // büyüyen kasaba bir ömür içinde gözle görülür değişir
     // oyuncunun yatırımı: büyüyeni hızlandırır, gerileyeni yavaşlatır (doymalı)
     const L = quiet ? 0 : 1 - Math.exp(-this.devInvest(t));
     w.player = L * (0.003 + (g > 0 ? 0.5 * g : Math.min(-g, 0.06)));

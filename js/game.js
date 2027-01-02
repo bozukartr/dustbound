@@ -42,7 +42,7 @@ const G = {
     this.wheelOpen = this.wheelHold = false; this.wheelStart = null;
     this._saveMore = null; this._saveLost = null; this.loadNote = null;   // yüklenen kaydın tanınmayan ve açılamayan bölümleri
     this.ents = []; this.projs = []; this.trains = []; this.parts = new Particles();
-    this.clock = 8 * 60; this.pace = 'normal'; this.cal = null; this.difficulty = 'story';
+    this.life = null; this._fin = null; this.clock = 8 * 60; this.pace = 'normal'; this.cal = null; this.difficulty = 'story';
     this.weather = { type: 'clear', t: 180, i: 0, cloud: 0, fogI: 0 };
     this.law = { level: 0, bounty: 0, lastX: 0, lastY: 0, unseen: 0, spawnT: 0, radius: 0, maskBounty: 0, masked: false, desc: null, v2: 1 }; this.lawLoc = null;
     this.reports = []; this.nomads = null; this.truce = null; this.truceUsed = 0; this.truceArm = false;
@@ -430,7 +430,7 @@ const G = {
     this.noteBountyState();
     const data = {
       depths: this.depths, below: this.upB?.depth ? { level:this.upB.depth.level, origin:this.upB.depth.origin, litBefore:this.upB.depth.litBefore, lit:!!P.lantern } : null,
-      v: SAVE_V, mapId: this.world._mapId, bt: this.world._bt, mapProgress: this.mapProgress, clock: this.clock, pace: this.pace, cal: this.cal || 0, difficulty: this.difficulty, background: this.background,
+      v: SAVE_V, mapId: this.world._mapId, bt: this.world._bt, mapProgress: this.mapProgress, clock: this.clock, pace: this.pace, cal: this.cal || [[0, this.dpy, 0]], difficulty: this.difficulty, background: this.background,
       profile: this.profile,
       player: { x: sat ? sat.x0 : P.x, y: sat ? sat.y0 : P.y, name: P.name, look: P.look, inv: P.inv, weapons: [...P.weapons], ammo: P.ammo, clip: P.clip, weapon: P.weapon, lastWeapon: P.lastWeapon, heldTool: P.heldTool, struck: P.struck || 0, torchT: P.torchT || 0, money: P.money, hp: P.hp, sta: P.sta, de: P.de, hunger: P.hunger, thirst: P.thirst, energy: P.energy, clean: P.clean, deCore: P.deCore, sick: P.sick, immuneT: P.immuneT, painT: P.painT, limberT: P.limberT, coolT: P.coolT, poison: P.poison, poisonBy: P.poisonBy, faintCd: P.faintCd, canteen: P.canteen, coat: P.coat, wear: P.wear, mask: P.masked ? P.mask : null, lastMask: P.lastMask || null, lantern: P.lantern, riding: P.riding ? (P.riding.kind === 'wagon' ? 2 : 1) : 0 },
       horse: h ? { breed: h.breed, name: h.name, named: h.named, look: h.look, hp: h.hp, bond: h.bond, x: h.x, y: h.y, dead: h.dead, shod: h.shod } : null,
@@ -438,7 +438,7 @@ const G = {
       visited: [...this.visited], discovered: [...this.discovered], rumored: [...this.rumored], props: this.props, family: this.family, romances: this.romances, stable: this.stable,
       hsold: this.hsold || null, evLast: this.evLast || [], said: Object.fromEntries(SAID.KEEP.filter(k => this.said && this.said[k]).map(k => [k, this.said[k]])), woodlots: [...this.woodlots], burnt: this.blzSave(), rem: this.saveRem(),
       campCleared: this.campCleared, chestsOpened: this.chestsOpened, robbed: this.robbed, graves: this.graves, memorials: this.memorials, harvested: [...this.world.harvested], treasure: this.treasure, activeBounty: this.activeBounty, stash: this.stash,
-      sight: 1, opened: this.opened, hsale: this.saveHsale(), skiff: this.skiff, tale: this.saveTale(), gang: this.saveGang(), acct: this.acct, fnd: this.saveFnd(), hideout: this.hideout, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, bathRent: this.bathRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), mail: this.saveMail(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, kin: this.kin, tfire: this.tfire, may: this.may, rum: this.rum, jail: this.jail, ncr: this.ncr, fab: this.fabSave(), cmp: this.cmpSave(), fav: this.fav, debugUsed: !!this.debugUsed, savedAt: Date.now(),
+      sight: 1, opened: this.opened, hsale: this.saveHsale(), skiff: this.skiff, tale: this.saveTale(), gang: this.saveGang(), acct: this.acct, fnd: this.saveFnd(), hideout: this.hideout, life: this.life, camps: this.saveCamps(), upB: this.upB ? this.upB.id : null, upF: this.upB ? this.upB.floor : 0, searched: [...this.world.searched], ruinNotes: this.ruinNotes, heir: this.saveHeir(), hotelRent: this.hotelRent, bathRent: this.bathRent, reveal: enc(this.reveal), hints: this.hints, pins: this.pins, carry: this.saveCarry(), biz: this.saveBiz(), haul: this.saveHaul(), homes: this.saveHomes(), estate: this.saveEstate(), dev: this.saveDev(), tycoon: this.saveTycoon(), infl: this.saveInfl(), mail: this.saveMail(), guards: this.saveGuards(), legends: this.saveLegends(), world: this.saveEnts(), poker: this.pokerTables, playtime: Math.round(this.playtime), resMem: this.resMem, fieldNotes: this.fieldNotes, settlement: this.settlement, kin: this.kin, tfire: this.tfire, may: this.may, rum: this.rum, jail: this.jail, ncr: this.ncr, fab: this.fabSave(), cmp: this.cmpSave(), fav: this.fav, debugUsed: !!this.debugUsed, savedAt: Date.now(),
     };
     // bu sürümün tanımadığı bölümler (kayıt daha yeni bir sürümden) ve açılamayan bölümlerin ham hâli silinmez (js/savekeep.js)
     for (const k in this._saveMore) if (!(k in data)) data[k] = this._saveMore[k];
@@ -680,6 +680,8 @@ const G = {
     if (d.below && !Underground.restore(this,d) && this.world.blocked(P.x,P.y,4,true,!p.riding)) {
       const t=this.nearestTown(P.x,P.y); P.x=t.spawn.x; P.y=t.spawn.y;
     }
+    this.life = Object.assign(this.finNew(), d.life && typeof d.life === 'object' ? d.life : {});   // ömrün sonu (js/finale.js)
+    part('pop', () => this.popHeal());   // sınırsız kalabalıklaşmış eski kayıt (js/growth.js)
     try { SaveMove.settle(this, d, this._fresh); } catch (e) { console.warn('kayıttaki yer denetlenemedi', e); } this._keepOff = this._fresh = null;   // dünyada artık kapalı olan bir yerde kaydedilmişse en yakın boş yere
     Platform.syncAchievements(this.achieved);
     this._saveLost = Object.keys(lost).length ? lost : null;
@@ -1929,6 +1931,8 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors(DriveSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(GroundworkSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(MemorialSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(KinSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(GrowthSystems));
+Object.defineProperties(G, Object.getOwnPropertyDescriptors(FinaleSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(CeremonySystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(GossipSystems));
 Object.defineProperties(G, Object.getOwnPropertyDescriptors(FavorSystems));

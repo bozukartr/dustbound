@@ -344,7 +344,7 @@ const FirmSystems = {
 
   /* ---------------- kredi, vergi, sigorta ---------------- */
   loanMax() { return Math.max(0, Math.round(this.firmValue() * FIRM_LV[this.firmLv()].loan * (this.tale && this.tale.noCap ? 3 : 1) / 10) * 10); },
-  loanTotal(v) { return bizR2(v * (1 + FIRM_FIN.rate * (this.hasPerk('magnate') ? 0.5 : 1) * (this.tale && this.tale.half ? 0.5 : 1) * FIRM_FIN.days / this.dpy / 2)); },
+  loanTotal(v) { return bizR2(v * (1 + FIRM_FIN.rate * (this.hasPerk('magnate') ? 0.5 : 1) * (this.tale && this.tale.half ? 0.5 : 1) * FIRM_FIN.days / this.dpe / 2)); },
   loanTake(v) {
     const F = this.firm;
     if (F.loan) { UI.feed(Tr('Önce eski krediyi kapat.'), 'warn'); return false; }

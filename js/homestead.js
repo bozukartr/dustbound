@@ -471,7 +471,7 @@ const HomeSystems = {
     const ok = h && h.done && !h.sealed;
     const sealed = label => ({ label, acts: [{ n: Tr('Mühürlü'), fn: () => UI.feed(Tr('Yapın mühürlü. Önce tapuya bağlamalısın.'), 'warn') }, { n: Tr('Tapu Nereden Alınır?'), fn: () => this.deedWay() }] });
     switch (o) {
-      case O.BED: return ok ? { label: Tr('Yatağın'), acts: [{ n: Tr('Uyu'), fn: () => U.openSleep('home') }, { n: Tr('Oyunu Kaydet'), fn: () => this.saveGame() }] } : sealed(Tr('Yatak'));
+      case O.BED: return ok ? { label: Tr('Yatağın'), acts: [{ n: Tr('Uyu'), fn: () => U.openSleep('home') }, { n: Tr('Oyunu Kaydet'), fn: () => this.saveGame() }, ...this.finActs()] } : sealed(Tr('Yatak'));
       case O.STOVE: return ok ? { label: Tr('Ocak'), acts: [{ n: Tr('Yemek Pişir'), fn: () => U.openCook() }] } : undefined;
       case O.HOMECHEST: return ok ? { label: Tr('Sandık'), acts: [{ n: Tr('Sandığı Aç'), fn: () => U.openStash() }] } : sealed(Tr('Sandık'));
       case O.TUB: return ok ? { label: Tr('Küvet'), acts: [{ n: Tr('Sıcak Banyo'), fn: () => { P.clean = 100; P.warmBuff = Math.max(P.warmBuff, 60); UI.feed(Tr('🛁 Kendi küvetinde yıkandın.')); this.advanceClock(30); } }] } : null;

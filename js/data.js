@@ -1676,22 +1676,31 @@ const DIFFICULTIES = [
   { id: 'story', n: 'Normal', d: 'Ölürsen doktor kurtarır, paran azalır.' },
   { id: 'hard',  n: 'Tek Hayat', d: 'Ölünce kayıt silinir.' },
 ];
-/* dpy: bir yılın oyun günü; was: önceki sürümlerdeki uzunluk (eski kayıtlar) */
+/* dpy: bir yılın oyun günü; was: önceki sürümlerdeki uzunluklar, yeniden eskiye (eski kayıtlar) */
 const LIFE_PACES = [
-  { id: 'slow',   n: 'Yavaş', d: 'Bir yıl 18 oyun günü.', dpy: 18, was: 10 },
-  { id: 'normal', n: 'Normal', d: 'Bir yıl 12 oyun günü.', dpy: 12, was: 6 },
-  { id: 'fast',   n: 'Hızlı', d: 'Bir yıl 6 oyun günü.', dpy: 6, was: 3 },
+  { id: 'slow',   n: 'Yavaş', d: 'Bir yıl 30 oyun günü.', dpy: 30, was: [18, 10] },
+  { id: 'normal', n: 'Normal', d: 'Bir yıl 20 oyun günü.', dpy: 20, was: [12, 6] },
+  { id: 'fast',   n: 'Hızlı', d: 'Bir yıl 10 oyun günü.', dpy: 10, was: [6, 3] },
 ];
+const PACE_ECO = 0.6;   // para işlerinin yılı (faiz, vergi, aidat): yıl uzadı ama günlük kazanç ve gider aynı kaldı
 const paceOf = (id) => LIFE_PACES.find(p => p.id === id) || LIFE_PACES[1];
-/* Kaydın takvimi. Yıllar daha kısayken başlamış hayatta tarih geri atlamaz: d gününe kadar bir yıl o gün sürmüştür, sonrası
-   yeni uzunlukla işler. s, o günün yılını ve mevsimini yerinde tutan kaydırmadır. null: baştan beri yeni uzunluk */
+/* Hayatın takvimi: [[d, n, s], …]; d. günden sonra bir yıl n gündür. s, o günün yılını ve mevsimini yerinde tutan
+   kaydırmadır: yıl uzunluğu değişince (yeni sürüm ya da Ayarlar) tarih ve yaş atlamaz. null: baştan beri bugünkü uzunluk */
+const calSeg = (cal, d) => { let S = cal[0]; for (const q of cal) if (d >= q[0]) S = q; return S; };
+/* d. günden sonra yıl n gün olsun */
+function calTurn(cal, d, n) {
+  const [, o, s] = calSeg(cal, d); if (o === n) return cal; if (d <= 0) return [[0, n, 0]];
+  const y = Math.floor((d + s) / o), k = d + s - y * o, x = k * n / o, se = (v, l) => Math.floor(v / l * 4);
+  const m = [Math.round(x), Math.floor(x), Math.ceil(x)].find(v => v < n && se(v, n) === se(k, o));   // mevsim de değişmez
+  return [...cal.filter(q => q[0] < d), [d, n, y * n + (m === undefined ? Math.min(n - 1, Math.floor(x)) : m) - d]];
+}
 function calOf(save) {
-  if (save.cal !== undefined) return save.cal || null;
-  const p = paceOf(save.pace), d = Math.floor((save.clock || 0) / 1440);
-  return d ? { d, o: p.was, s: Math.floor(d / p.was) * p.dpy + Math.floor(d % p.was * p.dpy / p.was) - d } : null;
+  const p = paceOf(save.pace), d = Math.floor((save.clock || 0) / 1440), c = save.cal;
+  // takvimden önceki kayıt (en eski uzunluk), tek değişimli eski biçim { d, o, s }, baştan beri bir önceki uzunluk (0)
+  return calTurn(Array.isArray(c) ? c : c === undefined ? [[0, p.was[1], 0]] : c ? [[0, c.o, 0], [c.d, p.was[0], c.s]] : [[0, p.was[0], 0]], d, p.dpy);
 }
 /* d. güne kadar geçen yıl (kesirli) */
-const calYears = (cal, dpy, d) => cal && d < cal.d ? d / cal.o : (d + (cal ? cal.s : 0)) / dpy;
+const calYears = (cal, dpy, d) => { if (!cal) return d / dpy; const [, n, s] = calSeg(cal, d); return (d + s) / n; };
 
 /* Görünüm seçenekleri */
 const LOOKS = {

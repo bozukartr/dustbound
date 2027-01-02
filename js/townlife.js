@@ -929,13 +929,13 @@ const TownLifeSystems = {
     }
     if (!active.length) return;
     // İş ve tren bağlantısı yeni gelenler için çekici. Bir yere yığıldıkça ağırlığı azalır.
-    const counts = new Map(active.map(t => [t, this.population(t)]));
+    const counts = new Map(active.map(t => [t, this.population(t)])), room = new Map(active.map(t => [t, t.fd ? 0 : this.popRoom(t)]));
     const destination = (except, reason) => {
       const options = active.filter(t => t.id !== except);
       const weights = options.map(t => {
         const trade = reason === 'work' ? this.jobs(t).length : 0;
         const train = t.station ? (reason === 'travel' ? 4 : 1) : 0;
-        return (1 + (t.tier || 1) + train + trade) / counts.get(t);
+        return (1 + (t.tier || 1) + train + trade) / Math.max(1, counts.get(t)) * (room.get(t) > 0 ? 1 : 0.1);
       });
       let a = R.next()*weights.reduce((v,w) => v+w,0);
       return options.find((t,i) => (a -= weights[i]) <= 0);
@@ -968,15 +968,16 @@ const TownLifeSystems = {
         if (to) { p.to = to.id; p.reason = reason; planned = true; }
       }
     }
-    // En az bir yeni gelen. Kasaba gerilerse eksilen nüfusu başka kasabalar karşılar.
-    const now = this.population(), incoming = Math.max(1,S.total+1-now);
+    // Yer oldukça yeni gelen olur; kasabalar doluyken ara sıra biri gelir, yeri dolan kasabadan biri gider (js/growth.js).
+    let free = 0; for (const v of room.values()) free += Math.max(0, v);
+    const incoming = free > 0 ? clamp(Math.ceil(free / 12), 1, 4) : R.chance(0.2) ? 1 : 0;
     for (let i = 0; i < incoming; i++) {
       const t = destination(), id = 'arrival:' + d + ':' + i;
       join({ id, day:d, town:t.id },t);
-      counts.set(t,counts.get(t)+1);
+      counts.set(t,counts.get(t)+1); room.set(t,room.get(t)-1);
       if (!i) news(Tr`${this.identity(id).name}, ${t.n} kasabasına yerleşti.`);
     }
-    S.total = now + incoming;
+    S.total = this.population();
   },
   residents(t) {
     if (t._res) return t._res;
@@ -1029,7 +1030,7 @@ const TownLifeSystems = {
       }
     }
     // eceliyle ölenin yerine kimse gelmez: birkaç gün sonra adı yalnızca mezar taşında kalır
-    for (let i = list.length - 1; i >= 0; i--) { const m = mem[list[i].id]; if (m && m.nat && this.day - m.dead >= 3) list.splice(i, 1); }
+    for (let i = list.length - 1; i >= 0; i--) { const m = mem[list[i].id]; if (m && (m.gone !== undefined || (m.nat && this.day - m.dead >= 3))) list.splice(i, 1); }   // gone: göç etti (js/growth.js)
     // Yeni iş rolleri eski sakinlerin kimlik ve yüz sırasını değiştirmez.
     const jobs = this.jobs(t);
     for (const r of list) if (jobs.length && r.occ === 'laborer' && hash2(this.personalSeed(r.id),8,22) < .36) {

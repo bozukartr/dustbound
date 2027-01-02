@@ -262,7 +262,7 @@ const InfluenceSystems = {
       else if (++p.miss >= 2) { this.payEnd(t, 'unpaid'); continue; }
       else { UI.feed(Tr`🤝 ${t.n} şerifi maaşını alamadı. Yarın da ödenmezse anlaşma biter.`, 'warn'); continue; }
       p.miss = 0; I.paid = (I.paid || 0) + p.w;
-      const h = (I.heat[id] || 0) + PAYROLL.heat / this.dpy;
+      const h = (I.heat[id] || 0) + PAYROLL.heat / this.dpe;
       I.heat[id] = h;
       if (h >= BRIBE.scandal && chance(0.1 * (this.year >= BRIBE.reformYear ? 1.5 : 1))) this.scandal(t);
     }

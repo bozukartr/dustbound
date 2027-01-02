@@ -593,14 +593,21 @@ const TaleSystems = {
   /* Silas'ın ölümü: bir kış sabahı. Ateş sönmüş, kupa yıkanıp ters çevrilmiştir */
   /* Tek Hayat'ta finalden önce ölüm: ölüm ekranından önce oyuncunun cenazesi (js/tale_film.js). done: ölüm ekranı */
   taleFuneral(done) {
-    const T = this.tale, W = this.world, P = this.player; if (this.difficulty !== 'hard' || !T || T.end || T.silas === 'öldü' || !Film.has('cenaze') || !Film.can()) return done();
-    const L = (this.cemeteries || []).slice().sort((a, b) => dist2(a.x, a.y, P.x, P.y) - dist2(b.x, b.y, P.x, P.y)), c = L[0]; if (!c) return done();
-    // kütükte boş bir yer: yolun sağında, ortaya yakın
+    const T = this.tale, P = this.player; if (this.difficulty !== 'hard' || !T || T.end || T.silas === 'öldü' || !Film.has('cenaze') || !Film.can()) return done();
+    const at = this.taleGraves(P.x, P.y); if (!at) return done();
+    const end = () => { Audio_.mode = null; Audio_.playMusic('death'); done(); }; Film.play('cenaze', { at, folk: this.taleMourn() }).then(end, end);
+  },
+  /* en yakın mezarlıkta, kütükte boş bir yer: yolun sağında, ortaya yakın */
+  taleGraves(x, y) {
+    const W = this.world, c = (this.cemeteries || []).slice().sort((a, b) => dist2(a.x, a.y, x, y) - dist2(b.x, b.y, x, y))[0]; if (!c) return null;
     let at = null, bd = 1e9; for (const col of [5, 6, 7, 8]) for (let row = 1; row < 7; row++) { const tx = c.tx + (col - 4) * 2, ty = c.ty - 8 + row * 2, d = Math.abs(col - 6) + Math.abs(row - 4) * 0.8 + (W.memorialPlots.has(ty * WW + tx) ? 50 : 0); if (d < bd) { bd = d; at = [tx * TS + 8, ty * TS + 8]; } }
-    // gelenler: ailen ve seni sevenler; kimsen yoksa yalnız papaz
-    const F = this.family, folk = []; if (F.spouse && F.spouse.look) folk.push({ look: F.spouse.look, age: 34 }); for (const k of F.children.slice(0, 2)) { const a = this.year - k.born; if (a > 3) folk.push({ look: randomLook(k.sex, new RNG(this.personalSeed(k.name))), kid: a < 14, age: a }); }
+    return at;
+  },
+  /* cenazene gelenler: ailen ve seni sevenler; kimsen yoksa yalnız papaz */
+  taleMourn() {
+    const W = this.world, P = this.player, F = this.family, folk = []; if (F.spouse && F.spouse.look) folk.push({ look: F.spouse.look, age: Math.max(34, this.age - 4) }); for (const k of F.children.slice(0, 2)) { const a = this.year - k.born, R = new RNG(this.personalSeed(k.name)), look = randomLook(k.sex, R); look.skin = P.look.skin; if (a < 45 && R.chance(0.6)) look.hair = P.look.hair; if (a > 3) folk.push({ look, kid: a < 14, age: a }); }
     const near = this.nearestTown(P.x, P.y), fr = Object.keys(this.resMem).filter(i => this.resMem[i].op >= 15 && this.resMem[i].dead === undefined).sort((a, b) => this.resMem[b].op - this.resMem[a].op).slice(0, 12); for (const t of [near, ...W.towns.filter(q => q !== near)]) { if (!t || folk.length > 6 || !fr.length) break; const ix = this.kinIx(t); for (const i of fr) { const r = ix.get(i); if (r && folk.length < 7) folk.push({ look: r.look, age: Math.min(80, this.ageOf(r)), kid: !!OCCS[r.occ].kid }); } }
-    const end = () => { Audio_.mode = null; Audio_.playMusic('death'); done(); }; Film.play('cenaze', { at, folk }).then(end, end);
+    return folk;
   },
   taleSilasDies() {
     const T = this.tale, S = this.stats, q = this.taleHills()[0], at = q && this.taleHillAt(q[1], q[2], q[0]); T.silas = 'öldü'; T.deadDay = this.day; T.meDay = this.day + Math.max(2, Math.round(this.dpy / 2)); T.kids = S.children || 0; T.shops = S.businesses || 0; T.helps = S.helped || 0; T.q = []; T.work = 0;
