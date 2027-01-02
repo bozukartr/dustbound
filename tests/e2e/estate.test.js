@@ -26,7 +26,7 @@ module.exports = {
         return {
           names: [MB && MB.name, CB && CB.name], mansions: W.buildings.filter(b => b.type === 'mansion').length, clubs: W.buildings.filter(b => b.type === 'club').length,
           garden: !!g && g.x === MB.x + MB.w && g.h === MB.h, fountain: g && objIn(O.FOUNTAIN), hedge: g && objIn(O.HEDGE), rooms: [upPlan(MB).rooms.length, upPlan(CB).rooms.length],
-          lessHouses: planned - TH.town('stclement').buildings.filter(b => b.type === 'house').length,
+          lessHouses: planned - TH.town('stclement').buildings.filter(b => b.type === 'house' && b.dkey === undefined).length,   // sonradan dikilen konutlar sayılmaz (js/growth.js)
         };
       });
       t.eq([r.mansions, r.clubs], [1, 1], 'tek malikane ve tek kulüp');
@@ -151,7 +151,7 @@ module.exports = {
       const r = await p.evaluate(() => {
         const P = G.player; UI.closeAll();
         const out = { door0: G.doorOpen(CB), furn0: G.clubFurn(CB, O.CARDTABLE).acts.map(a => a.n) };
-        TH.goto(CB.door.x, CB.door.y + 12);
+        TH.goto(CB.door.x, CB.door.y + 12); TH.clearNpcs();   // kapıdan geçen kasabalı araya girmesin
         out.acts = TH.actions();
         P.clean = 10; TH.feeds.length = 0;
         out.dirty = G.joinClub(CB); out.dirtyFeed = TH.feeds.slice(-1)[0] || '';
