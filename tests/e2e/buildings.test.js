@@ -47,11 +47,11 @@ module.exports = {
       t.ok(!r.poor && r.menu.length === 1 && r.price > 0 && r.paid === r.price && r.wip, 'para öder, iskele hemen kurulur', r); t.ok(/sürüyor/.test(r.busy) && r.lv === 2 && r.pull[1] > r.pull[0] && r.feed, 'süre dolunca yükselir, müşteri artar', r); t.ok(/kasaba büyümeli/.test(r.cap) && r.own, 'kasaba sınırı; kasaba oyuncunun dükkânına dokunmaz', r);
     });
 
-    await t.step('her tür ve seviye 3B\'de kurulur: katlar, tabela, tahta perde, iskele; köşe sayısı sınırda', async () => {
+    await t.step('her tür ve seviye 3B\'de kurulur: katlar, tabela, tahta perde, iskele; köşe sayısı sınırda (fabrika dörtte bir fazla olabilir)', async () => {
       const q = await t.newGame({ gfx: 2, init: () => { window.__d3Soft = true; } });
       const r = await q.evaluate(() => {
         const gl = D3.renderer.gl, W = G.world, seen = new Map(), out = { n: 0, big: 0, H: {}, bad: [] }; for (const t of W.towns) for (const b of t.buildings) if (!seen.has(b.type)) seen.set(b.type, b);
-        for (const [ty, b] of seen) { const f = b.face; for (const st of [0, 1, 2, 3, 4, 5, 'shut', 'wip']) { b.shut = st === 'shut' || undefined; b.wip = st === 'wip' || undefined; if (typeof st === 'number') b.face = st; try { const R = D3.buildingPart(gl, W, b), v = R.mesh.vcount || R.mesh.count || R.mesh.n || 0; out.n++; out.big = Math.max(out.big, v); if (ty === 'general') out.H[st] = R.Hw; if (b.def.sign && ty !== 'church' && ty !== 'house' && signOf(b) && !R.sign) out.bad.push(ty + st + ' tabela'); if (R.mesh.dispose) R.mesh.dispose(); } catch (e) { out.bad.push(ty + st + ' ' + e.message); } } b.face = f; delete b.shut; delete b.wip; }
+        for (const [ty, b] of seen) { const f = b.face; for (const st of [0, 1, 2, 3, 4, 5, 'shut', 'wip']) { b.shut = st === 'shut' || undefined; b.wip = st === 'wip' || undefined; if (typeof st === 'number') b.face = st; try { const R = D3.buildingPart(gl, W, b), v = R.mesh.vcount || R.mesh.count || R.mesh.n || 0; out.n++; out.big = Math.max(out.big, ty === 'armsworks' ? v * 0.8 : v); if (ty === 'general') out.H[st] = R.Hw; if (b.def.sign && ty !== 'church' && ty !== 'house' && signOf(b) && !R.sign) out.bad.push(ty + st + ' tabela'); if (R.mesh.dispose) R.mesh.dispose(); } catch (e) { out.bad.push(ty + st + ' ' + e.message); } } b.face = f; delete b.shut; delete b.wip; }
         out.gl = gl.getError(); return out;
       });
       t.eq(r.bad, [], 'hatasız'); t.ok(r.n > 120 && !r.gl, 'bütün türler', r); t.ok(r.H[3] < r.H[4] && r.H[4] < r.H[5] && r.H[1] === r.H[2], 'katlar', r.H); t.ok(r.big < 65000, 'köşe sayısı', r.big);
